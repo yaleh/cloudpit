@@ -6,6 +6,7 @@ import chokidar, { type FSWatcher } from 'chokidar';
 
 import { DEBUG_AGENT_PROVIDER_ID, getDebugAgentProjectsRoot } from '@/modules/debug-agent/index.js';
 import { sessionSynchronizerService } from '@/modules/providers/services/session-synchronizer.service.js';
+import { writeCrashReportSync } from '@/shared/process-crash-guard.js';
 import { readSessionBroadcastPort } from '@/shared/ports/session-broadcast.port.js';
 import type { LLMProvider } from '@/shared/types.js';
 
@@ -627,15 +628,45 @@ class SessionsWatcher {
   /**
    * Starts provider filesystem watchers and performs initial DB synchronization.
    */
-  async start(): Promise<void> {
+  async start(options: SessionsWatcherStartOptions = {}): Promise<void> {
+    const isolateInitialSyncFailure = options.isolateInitialSyncFailure ?? true;
     console.log('Setting up session watchers');
 
-    const initialSync = await sessionSynchronizerService.synchronizeSessions();
-    console.log('Initial session synchronization complete', {
-      processedByProvider: initialSync.processedByProvider,
-      prunedOrphans: initialSync.prunedOrphans,
-      failures: initialSync.failures,
-    });
+    // The initial synchronization opens the SQLite database, and the database
+    // lives on a filesystem that can be briefly unopenable (`unable to open
+    // database file`). This used to be an unguarded `await`: the rejection
+    // escaped `initializeSessionsWatcher()` into the server's `async`
+    // `listen` callback, which has no `.catch`, so Node's default
+    // unhandled-rejection handler exited the whole process (1) and tore down
+    // every resident session scope with it. A watcher is a capability, not a
+    // reason to kill the server: report the full stack synchronously and keep
+    // going. The first file event retries the sync through `onUpdate`.
+    //
+    // `isolateInitialSyncFailure: false` is the pre-fix behaviour, kept as a
+    // real code path so the failure-guard criterion can show the red baseline
+    // against THIS tree rather than trusting a git checkout.
+    let initialSync: Awaited<ReturnType<typeof sessionSynchronizerService.synchronizeSessions>> | null = null;
+    if (isolateInitialSyncFailure) {
+      try {
+        initialSync = await sessionSynchronizerService.synchronizeSessions();
+      } catch (error) {
+        writeCrashReportSync('initial-session-sync-failure', error, 'served-through');
+      }
+    } else {
+      initialSync = await sessionSynchronizerService.synchronizeSessions();
+    }
+
+    if (initialSync) {
+      console.log('Initial session synchronization complete', {
+        processedByProvider: initialSync.processedByProvider,
+        prunedOrphans: initialSync.prunedOrphans,
+        failures: initialSync.failures,
+      });
+    } else {
+      console.log('Initial session synchronization incomplete; starting watchers anyway', {
+        retry: 'the next watched file event re-runs the sync',
+      });
+    }
 
     const requestedMode = process.env[WATCHER_MODE_ENV_VAR];
 
@@ -850,8 +881,46 @@ async function onUpdate(
  * Exported for the server bootstrap, which calls it once at startup; the
  * watcher lifetime itself is `SessionsWatcher.start()`.
  */
-export async function initializeSessionsWatcher(): Promise<void> {
-  await sessionsWatcher.start();
+/**
+ * How the watcher's start pass handles a failed initial synchronization.
+ *
+ * `isolateInitialSyncFailure` defaults to `true`: the failure is reported and
+ * the watchers still start. `false` restores the pre-fix behaviour (the
+ * rejection escapes) and exists only so the failure-guard criterion can measure
+ * the red baseline on this tree.
+ */
+export type SessionsWatcherStartOptions = {
+  isolateInitialSyncFailure?: boolean;
+};
+
+export async function initializeSessionsWatcher(options: SessionsWatcherStartOptions = {}): Promise<void> {
+  await sessionsWatcher.start(options);
+}
+
+/**
+ * Starts the watchers without ever letting a watcher/DB open failure reach the
+ * process's top level.
+ *
+ * This is the guard the server bootstrap awaits. `SessionsWatcher.start()`
+ * already isolates the initial sync and each root, but a failure in a step
+ * OUTSIDE those `try` blocks (resolving roots, probing a native watcher,
+ * counting a root's files) would still reject here. Left unguarded that
+ * rejection becomes an unhandled rejection in the `async` `listen` callback and
+ * Node exits 1 — killing every resident session the server is hosting. The
+ * report is written synchronously with the full stack so the failure is
+ * diagnosable even though the process keeps running.
+ *
+ * `start` is injectable so the criterion can drive the guard with a failing
+ * start pass directly; production always uses the default.
+ */
+export async function startSessionsWatcherSafely(
+  start: () => Promise<void> = initializeSessionsWatcher,
+): Promise<void> {
+  try {
+    await start();
+  } catch (error) {
+    writeCrashReportSync('watcher-start-failure', error, 'served-through');
+  }
 }
 
 /**

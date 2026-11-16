@@ -68,6 +68,12 @@ export type {
 } from './services/sessions/index.js';
 
 export { initializeSessionsWatcher } from './services/sessions-watcher.service.js';
+// startSessionsWatcherSafely: the guarded start the server bootstrap awaits.
+// Consumed by `server/index.ts` (so a watcher/DB open failure cannot become an
+// unhandled rejection in the `async` `listen` callback) and by the failure-guard
+// criterion (`sessions-watcher-failure-guard.test.ts`), which drives both the
+// raw and the guarded entry in real child processes.
+export { startSessionsWatcherSafely } from './services/sessions-watcher.service.js';
 export { closeSessionsWatcher } from './services/sessions-watcher.service.js';
 // resolveProviderWatchPaths / ensureProviderWatchRoots: the observation set's own
 // seam, driven by the debug-agent gate criterion (`debug-agent-gate.test.ts`), which

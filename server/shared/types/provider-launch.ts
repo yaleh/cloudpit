@@ -709,6 +709,29 @@ export type FetchHistoryOptions = {
 };
 
 /**
+ * The machine-readable marker a history read returns when the transcript's last
+ * turn ended mid-tool-call and the session is not running.
+ *
+ * A resident turn interrupted by a server crash leaves exactly one durable
+ * trace: the assistant's `tool_use` row has no matching `tool_result` and no
+ * message follows it. The transcript is the only evidence that survives the
+ * process, so this reading is derived from it rather than from in-memory state.
+ * A *live* turn has the same shape on disk, which is why the reader withholds
+ * the marker while `running` is true — it names an interrupted turn, not a tool
+ * that is still working.
+ *
+ * This task does NOT replay the interrupted turn; it surfaces the interruption
+ * so a client can render it instead of leaving a spinner on a tool call that
+ * will never return. The field is the user-visible signal entry point.
+ */
+export type TurnInterruptedReading = {
+  /** The `tool_use.id` whose result never arrived. */
+  readonly toolUseId: string;
+  /** Why the turn reads as interrupted. A closed vocabulary, so clients can switch on it. */
+  readonly reason: 'transcript-ended-mid-tool-call';
+};
+
+/**
  * Standardized response payload returned from provider history readers.
  *
  * Use this as the contract for APIs that return paginated conversation history.
@@ -727,6 +750,13 @@ export type FetchHistoryResult = {
   offset: number;
   limit: number | null;
   tokenUsage?: unknown;
+  /**
+   * Set when the transcript's final turn stopped mid-tool-call and the session
+   * is not running — the durable marker a crash-interrupted turn leaves behind.
+   * `null`/absent for an idle, cleanly-ended, or live transcript. Optional so
+   * providers without an on-disk turn tail need no second code path.
+   */
+  turnInterrupted?: TurnInterruptedReading | null;
 };
 
 // ---------------------------
