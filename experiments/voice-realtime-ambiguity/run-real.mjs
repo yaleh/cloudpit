@@ -51,7 +51,10 @@ import { WebSocket } from 'ws';
 
 // tsx 的 register 必须先跑：出货适配器/出货 bridge 内部按 `.js` 拼 specifier 引用兄弟模块（tsx 把它们
 // 映到 .ts），而 `register()` 对**静态** import 已经太晚——所以对 .ts 一律用动态 import。
-register();
+// 必须命名 `server/tsconfig.json`（与 AC-307 给 `run.mjs` 的注册同形）：裸 `register()` 读根 tsconfig
+// （`@/*` → `src/*`），而 B 臂 import 的 `server/modules/voice-realtime/index.ts` barrel 的运行时半区
+// 一旦再引入 `@/`，就会在产出任何读数之前死掉；server tsconfig 同时覆盖 `@/*` 与 `@shared/*`。
+register({ tsconfig: fileURLToPath(new URL('../../server/tsconfig.json', import.meta.url)) });
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '..', '..');
@@ -85,7 +88,7 @@ const MODULE_PATHS = {
     new URL('../../server/modules/voice-realtime/frames/voice-realtime-bridge.service.ts', import.meta.url),
   ),
   transport: fileURLToPath(
-    new URL('../../server/modules/voice-realtime/voice-realtime-dashscope-transport.ts', import.meta.url),
+    new URL('../../server/modules/voice-realtime/core/voice-realtime-dashscope-transport.ts', import.meta.url),
   ),
 };
 const REGISTRY_SPECIFIER = pathToFileURL(MODULE_PATHS.registry).href;

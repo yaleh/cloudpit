@@ -572,3 +572,36 @@ test('AC-307 guard: `node experiments/voice-realtime-ambiguity/run.mjs` resolves
       `repo-root tsconfig and dies with \`Cannot find package '@/modules'\`\n--- stderr ---\n${result.stderr}`,
   );
 });
+
+// ── AC-309 guard: the REAL-audio paired criterion runner's probe paths point at shipped modules ──
+//
+// The AC-309 criterion is the literal command `node experiments/voice-realtime-ambiguity/run-real.mjs`.
+// It proves its readings come from the SHIPPING tree through `assertShippingModules()`, which checks
+// a handful of HARD-CODED paths (registry, baseline, barrel, bridge, transport). Those paths do not
+// appear in any import graph — the runner dynamic-imports through specifiers built from this table —
+// so a god-package split that moves a module (e.g. `voice-realtime-dashscope-transport.ts` into
+// `core/`) updates every importer and test yet silently leaves the table pointing at the old path,
+// reding the criterion with `[probe] transport: … does not exist` while every reading it printed is
+// still correct. This guard runs the criterion end to end; the ambient tsx env is WASHED for the same
+// reason the AC-307 guard washes it — an inherited tsconfig would hide the runner's own registration.
+test('AC-309 guard: `node experiments/voice-realtime-ambiguity/run-real.mjs` exits 0 under a washed tsx env', () => {
+  const repoRoot = fileURLToPath(new URL('../../../../', import.meta.url));
+  const runner = fileURLToPath(
+    new URL('../../../../experiments/voice-realtime-ambiguity/run-real.mjs', import.meta.url),
+  );
+
+  // Wash every ambient variable that could hand the runner a tsconfig in place of its own register.
+  const env = { ...process.env };
+  delete env.TSX_TSCONFIG_PATH;
+  delete env.TSX_TS_CONFIG_PATH;
+
+  const result = spawnSync(process.execPath, [runner], { cwd: repoRoot, env, encoding: 'utf8' });
+
+  assert.equal(
+    result.status,
+    0,
+    'the AC-309 criterion runner must exit 0 under a washed env — its `assertShippingModules()` ' +
+      'probe resolves HARD-CODED shipping paths that no import graph follows, so a module move must ' +
+      `be reflected in that table\n--- stderr ---\n${result.stderr}`,
+  );
+});
