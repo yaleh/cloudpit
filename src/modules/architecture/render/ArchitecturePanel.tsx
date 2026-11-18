@@ -1,4 +1,4 @@
-import { type ComponentType, type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
+import { type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -18,7 +18,7 @@ import { resolveCurationItems, useProjectSearch } from '@/modules/architecture/h
 
 
 
-import { nodeFileOf, type ArchitectureDiagramView } from '@/modules/architecture/layout/plantuml/archguardToPlantUml';
+import { nodeFileOf } from '@/modules/architecture/layout/plantuml/archguardToPlantUml';
 import { rankArchitectureDetail, type ArchitectureDetailTier } from '@/modules/architecture/dom/readout/detailRanking';
 
 import { applyFilter, ARCHITECTURE_ELEMENT_KINDS, hiddenTotal, relationsForPreset, type ArchitectureElementRelationFilter, type ArchitectureRelationPreset } from '@/modules/architecture/dom/readout/elementRelationFilter';
@@ -28,7 +28,7 @@ import { shortTouchDockForm, TOUCH_TARGET_STYLE, useTouchLayout } from '@/module
 import { fitToLayoutBudget, LAYOUT_NODE_BUDGET } from '@/modules/architecture/dom/planning/layoutBudget';
 import { buildReadout, drawnKindCounts } from '@/modules/architecture/dom/readout/readoutNumbers';
 import { type ArchitectureHintRect } from '@/modules/architecture/dom/readout/hoverHintPlacement';
-import type { ArchitectureDetailReading, ArchitectureDiffHighlight, ArchitectureRendererEdge, ArchitectureRendererGraph, ArchitectureRendererHover, ArchitectureRendererNode, ArchitectureRendererProps } from '@/modules/architecture/dom/rendererContract';
+import type { ArchitectureDetailReading, ArchitectureRendererEdge, ArchitectureRendererGraph, ArchitectureRendererHover, ArchitectureRendererNode } from '@/modules/architecture/dom/rendererContract';
 
 import { createSelectionState, reduceSelection, selectionInScope, selectionsInScope, type ArchitectureSelection, type ArchitectureSelectionScope } from '@/modules/architecture/dom/interaction/selectionModel';
 import { useArchitectureGraph } from '@/modules/architecture/dom/planning/useArchitectureGraph';
@@ -47,122 +47,7 @@ import { addHidden, EMPTY_HIDDEN, truncationReading, type ArchitectureGranularit
 import { BROWSER_CURATION_STORAGE, BROWSER_PANEL_STORAGE, readStoredTouchHintDismissed, writeStoredTouchHintDismissed } from '@/modules/architecture/layout/panel/panelPersistence';
 import { ArchitecturePanelShell } from '@/modules/architecture/render/architecturePanelShell';
 import { EMPTY_VIEW_UNRESOLVED_LIMIT, nodeIdShapeOf, parseDeepLinkDiffHighlight, readReadoutExpandedInSession, READOUT_EXPANDED_SESSION_KEY } from '@/modules/architecture/render/architecturePanelShared';
-
-
-
-type ArchitecturePanelProps = {
-  /** The selected project's DB id; the endpoint resolves it to a project root. */
-  projectId: string | null;
-  /** The selected session whose transcript supplies the graph's seeds. */
-  sessionId: string | null;
-  /**
-   * The project's display name and the session's title, for the text page's
-   * copied header. Optional: a standalone embed falls back to the ids.
-   */
-  projectName?: string | null;
-  sessionTitle?: string | null;
-  /**
-   * The graph renderer implementation, defaulting to the PlantUML/ELK renderer.
-   * Any component implementing the renderer contract can be swapped in here
-   * without the panel knowing which library draws the graph; tests pass a
-   * stand-in to prove exactly that.
-   */
-  renderer?: ArchitecturePanelRenderer;
-  /**
-   * Switches the workspace to the Chat tab. The inspector's mention hits call
-   * it after asking the shared locator seam to centre the message; the panel
-   * does not know how the chat is implemented.
-   */
-  onOpenChat?: () => void;
-  /**
-   * Which subgraph opens first. The shipped default is the class (entity)
-   * diagram; sibling callers that want the file graph (and the existing test
-   * fixtures that encode file ids) can ask for it explicitly without a toggle.
-   */
-  initialGranularity?: ArchitectureGranularity;
-  /**
-   * Render the panel as the standalone page (`/session/:sessionId/architecture`):
-   * it fills the viewport, its "Put in chat input" actions travel over the
-   * BroadcastChannel instead of writing this page's draft, and the Back entry
-   * appears in the toolbar. The workspace passes nothing, so the in-page tab
-   * keeps its shipped behavior.
-   */
-  standalone?: boolean;
-  /**
-   * The standalone page's "Back to session" action, supplied by the route that
-   * owns navigation; the panel only draws the entry.
-   */
-  onBackToSession?: () => void;
-  /**
-   * The standalone page's query string (`location.search`). It decides the
-   * FIRST paint only; a null/absent value leaves every stored knob in charge.
-   */
-  deepLinkSearch?: string;
-  /**
-   * The structural differences an observation tile asked this tab to mark (the
-   * wall's architecture preview). A deep link's `diffNode`/`diffEdge`/`diffPkg`/
-   * `diffPkgEdge` parameters carry the same set, so a preview can open this page
-   * without a caller-side prop. Absent/null leaves the drawing exactly as before.
-   */
-  diffHighlight?: ArchitectureDiffHighlight | null;
-};
-
-
-/**
- * The renderer plus the two optional focus props this panel adds on top of the
- * shared contract. They stay optional so a stand-in written against
- * `ArchitectureRendererProps` alone is still a valid `renderer`.
- */
-type ArchitecturePanelRenderer = ComponentType<
-  ArchitectureRendererProps & {
-    readonly focusNodeId?: string | null;
-    readonly focusToken?: number;
-    /** Whether the focus request also opens the node's neighbourhood. */
-    readonly focusDrill?: boolean;
-    /** Reports the drawn view so the export menu can rebuild that document. */
-    readonly onViewChange?: (view: ArchitectureDiagramView) => void;
-    /** Manual curation, all optional so a stand-in renderer can ignore them. */
-    readonly canCurate?: boolean;
-    readonly pinnedNodeIds?: readonly string[];
-    readonly onPinNode?: (node: ArchitectureRendererNode) => void;
-    readonly onUnpinNode?: (node: ArchitectureRendererNode) => void;
-    readonly onRemoveNode?: (node: ArchitectureRendererNode) => void;
-    readonly onHideRelation?: (edge: ArchitectureRendererEdge) => void;
-    readonly onSoloNode?: (node: ArchitectureRendererNode) => void;
-    /** The context menu's "Put in chat input"; the panel composes the message. */
-    readonly onPutNodeInChat?: (node: ArchitectureRendererNode) => void;
-    readonly onUndo?: () => void;
-    /** Multi-select: additive clicks, the marquee, and the whole set's styling. */
-    readonly onToggleNodeClick?: (node: ArchitectureRendererNode) => void;
-    readonly onToggleEdgeClick?: (edge: ArchitectureRendererEdge) => void;
-    readonly onBoxSelect?: (selections: readonly ArchitectureSelection[]) => void;
-    readonly onMultiSelectStart?: (node: ArchitectureRendererNode) => void;
-    readonly multiSelectMode?: boolean;
-    /**
-     * Whether the panel is the page-internal fullscreen overlay. The renderer
-     * measures the chrome painted over the viewport-sized canvas and fits
-     * inside what is left; the standalone page (which shares the full-bleed
-     * geometry) keeps the ordinary Fit reading.
-     */
-    readonly fullscreen?: boolean;
-    /**
-     * The project whose graph is drawn; the renderer remembers the reader's
-     * explicit readable mode per project under it.
-     */
-    readonly projectId?: string | null;
-    /**
-     * The coarse drawer's covered band, in CSS pixels: the renderer reserves it
-     * so neither a fitted drawing nor the selected box hides behind the drawer.
-     */
-    readonly bottomObscuredPx?: number;
-    readonly selectedNodeIds?: readonly string[];
-    readonly selectedRelations?: readonly {
-      readonly from: string;
-      readonly to: string;
-      readonly relationType: string;
-    }[];
-  }
->;
+import type { ArchitecturePanelProps, ArchitecturePanelRenderer } from '@/modules/architecture/render/architecturePanelModel';
 
 /**
  * Rendered by WorkspaceMain when the architecture tab is active. It requests the
@@ -1781,12 +1666,6 @@ const textFilterSummary = t('architecture.text.filterSummary', {
     visibleHover,
   };
 }
-
-/** The panel model: every branch screen and the ready view scope. */
-export type ArchitecturePanelModel = ReturnType<typeof useArchitecturePanelModel>;
-
-/** The ready arm, as the leaf view modules receive it. */
-export type ArchitecturePanelScope = ArchitecturePanelModel;
 
 /** The architecture tab: the owner hook plus the leaf view shell. */
 export default function ArchitecturePanel(props: ArchitecturePanelProps) {

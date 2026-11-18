@@ -21,7 +21,7 @@
 
 import { ArchitectureEmptyState } from '@/modules/architecture/render/ArchitectureEmptyState';
 import { ArchitecturePanelReadyView } from '@/modules/architecture/render/architecturePanelReadyView';
-import type { ArchitecturePanelModel } from '@/modules/architecture/render/ArchitecturePanel';
+import type { ArchitecturePanelModel } from '@/modules/architecture/render/architecturePanelModel';
 
 /** The panel root: the branch screens, then the ready tree. */
 export function ArchitecturePanelShell({ model }: { readonly model: ArchitecturePanelModel }) {

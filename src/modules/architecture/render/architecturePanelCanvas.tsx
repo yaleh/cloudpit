@@ -13,7 +13,7 @@ import { ArchitectureEmptyState } from '@/modules/architecture/render/Architectu
 import { ArchitectureSelectionTray } from '@/modules/architecture/render/inspector';
 import { nodeIdShapeOf } from '@/modules/architecture/render/architecturePanelShared';
 import type { ArchitecturePanelActions } from '@/modules/architecture/render/useArchitecturePanelActions';
-import type { ArchitecturePanelScope } from '@/modules/architecture/render/ArchitecturePanel';
+import type { ArchitecturePanelScope } from '@/modules/architecture/render/architecturePanelModel';
 
 /** The ready arm of the panel model. */
 type ReadyScope = Extract<ArchitecturePanelScope, { branch: 'ready' }> & ArchitecturePanelActions;
