@@ -22,6 +22,14 @@
  *
  * This file is types only: no runtime value may be added here, or the leaf would carry
  * behaviour and stop being a leaf.
+ *
+ * WHY NOT `src/shared/types.ts`. The module standard puts a type read by several files in the
+ * shared file, but this contract is a composite of MODULE-PRIVATE readings (the curation, chrome,
+ * search and filter controllers, the renderer contract, the panel's DOM handlers). Copying it into
+ * the shared barrel would drag those internals into shared code and out through a barrel that is
+ * also the frontend/server wire surface, which the same standard forbids. It stays a module-private
+ * leaf with a descriptive name, reading exactly like `ArchitecturePanelActionArgs`/
+ * `ArchitecturePanelActions` in `useArchitecturePanelActions.ts` — the other half of the same model.
  */
 import type { ComponentType, Dispatch, KeyboardEvent as ReactKeyboardEvent, MutableRefObject, ReactElement } from 'react';
 import type { TFunction, i18n as I18n } from 'i18next';
@@ -203,11 +211,14 @@ type CurationGroupId = 'pins' | 'excluded';
  * The branch screens' shared arms: the panel renders one of these before the graph is ready.
  * `no-session` names only the translator; the other two also carry the standalone chrome.
  */
+
+/** Nothing selected yet: the shell renders the empty state and says curation needs a session. */
 export type ArchitecturePanelNoSessionScope = {
   readonly branch: 'no-session';
   readonly t: TFunction<'translation', undefined>;
 };
 
+/** The graph request is in flight: the standalone chrome plus the loading line. */
 export type ArchitecturePanelLoadingScope = {
   readonly branch: 'loading';
   readonly t: TFunction<'translation', undefined>;
@@ -216,6 +227,7 @@ export type ArchitecturePanelLoadingScope = {
   readonly standaloneBackButton: ReactElement | null;
 };
 
+/** The graph request failed: the same chrome, the message, and the retry action. */
 export type ArchitecturePanelErrorScope = {
   readonly branch: 'error';
   readonly t: TFunction<'translation', undefined>;
