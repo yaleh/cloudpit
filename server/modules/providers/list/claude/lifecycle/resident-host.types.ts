@@ -92,9 +92,6 @@ import {
   ResidentInputQueue,
   ResidentRound
 } from './resident-ledger-runtime.js';
-import {
-  ClaudeResidentOutcomeContext
-} from './claude-resident-outcome-registry.js';
 
 /**
  * One resident host: the process, the queue it reads, and the turns waiting on it.

@@ -47,10 +47,10 @@ import {
 } from '@/modules/providers/list/claude/claude-host-driver.provider.js';
 import {
   CLAUDE_RESIDENT_OUTCOME_HANDLERS,
-  createDefaultClaudeResidentOutcomeRegistry,
 } from '@/modules/providers/list/claude/claude-resident-outcome-handlers.js';
 import {
   ClaudeResidentOutcomeRegistry,
+  createDefaultClaudeResidentOutcomeRegistry,
   type ClaudeResidentOutcomeContext,
   type ClaudeResidentOutcomeHandler,
 } from '@/modules/providers/list/claude/claude-resident-outcome-registry.js';
