@@ -30,8 +30,8 @@ import type { TurnDetectionOverride } from "./transport/voice-realtime-turn-dete
 import type { UpstreamPoolRotation } from './core/voice-realtime-upstream-pool.js';
 import type {
   VoiceRealtimeOutboundFrame,
-  VoiceRealtimeProxySeams,
 } from './connection/voice-realtime-contract.js';
+import type { VoiceRealtimeProxySeams } from './connection/voice-realtime-proxy-seams.js';
 
 /** The sample rate the Realtime session's `pcm16` input expects. */
 const PCM_SAMPLE_RATE = 16_000;

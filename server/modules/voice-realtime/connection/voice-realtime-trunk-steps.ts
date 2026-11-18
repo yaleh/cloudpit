@@ -46,12 +46,9 @@
  */
 import type { RealtimeBridge } from "../frames/voice-realtime-bridge.service.js";
 import type { UplinkVadGate } from "../frames/voice-realtime-uplink-vad-gate.js";
-import type {
-  ModelInterruptDecision,
-  VoiceRealtimeInboundFrame,
-  VoiceRealtimeOutboundFrame,
-  VoiceRealtimeProxySeams,
-} from './voice-realtime-ws-proxy.service.js';
+import type { VoiceRealtimeAudioCapture } from "../transport/voice-realtime-audio-capture.js";
+import type { ModelInterruptDecision } from './voice-realtime-instructions.js';
+import type { VoiceRealtimeInboundFrame, VoiceRealtimeOutboundFrame } from './voice-realtime-contract.js';
 
 /**
  * The moments in a connection's life the table can hold steps for.
@@ -112,6 +109,18 @@ export type VoiceRealtimeTrunkPayloads = {
 };
 
 /**
+ * The seam members a lifecycle step may reach.
+ *
+ * A NARROW structural view, not the full `VoiceRealtimeProxySeams`: the seam bag names this
+ * table, so importing it here would close a file-level cycle (routine finding
+ * `file-scc-server-voice-realtime-connection-15`). The shipped steps read exactly
+ * `audioCapture`, and the proxy's seam bag is structurally assignable to it.
+ */
+export type VoiceRealtimeTrunkSeams = {
+  readonly audioCapture?: VoiceRealtimeAudioCapture;
+};
+
+/**
  * What a registered step may reach.
  *
  * Only the connection-scoped ports a lifecycle step has ever needed: the injected seams,
@@ -121,7 +130,7 @@ export type VoiceRealtimeTrunkPayloads = {
  */
 export type VoiceRealtimeTrunkContext<T extends VoiceRealtimeTrunkTiming = VoiceRealtimeTrunkTiming> = {
   readonly timing: T;
-  readonly seams: VoiceRealtimeProxySeams;
+  readonly seams: VoiceRealtimeTrunkSeams;
   readonly send: (frame: VoiceRealtimeOutboundFrame) => void;
   readonly bridge: RealtimeBridge;
   readonly teardown: () => void;

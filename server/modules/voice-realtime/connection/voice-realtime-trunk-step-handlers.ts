@@ -30,7 +30,8 @@ import {
   type VoiceRealtimeTrunkStep,
   type VoiceRealtimeTrunkTiming,
 } from './voice-realtime-trunk-steps.js';
-import type { ModelInterruptDecision, VoiceRealtimeInboundFrame } from './voice-realtime-ws-proxy.service.js';
+import type { ModelInterruptDecision } from './voice-realtime-instructions.js';
+import type { VoiceRealtimeInboundFrame } from './voice-realtime-contract.js';
 
 /**
  * The file this step set was defined in.

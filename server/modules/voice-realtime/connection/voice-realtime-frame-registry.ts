@@ -39,15 +39,16 @@
  * `tests/voice-realtime-frame-registry.test.ts` (the criterion).
  */
 import type { RealtimeBridge } from "../frames/voice-realtime-bridge.service.js";
+import type { VoiceRealtimeAudioCapture } from "../transport/voice-realtime-audio-capture.js";
 import type { LocalSpeechBoundary, LocalSpeechGate } from "../transport/voice-realtime-local-speech.js";
+import type { VoiceRealtimeTransport } from "../frames/voice-realtime-mode.js";
 import type { SilenceTailGate, SilenceTailOptions } from "../transport/voice-realtime-silence-tail.js";
-import type { SpeakerWindowAccumulator } from '../core/voice-realtime-speaker-seam.js';
+import type { SpeakerWindowAccumulator, VoiceSpeakerTrackerSeam } from '../core/voice-realtime-speaker-seam.js';
 import type { UplinkVadGate } from "../frames/voice-realtime-uplink-vad-gate.js";
 import type {
   VoiceRealtimeInboundFrame,
   VoiceRealtimeNarratorQueue,
   VoiceRealtimeOutboundFrame,
-  VoiceRealtimeProxySeams,
 } from './voice-realtime-contract.js';
 
 /**
@@ -102,6 +103,13 @@ export type VoiceRealtimeFrameConnectionState = {
   runOutputPending: VoiceRealtimeRunOutputPending | null;
 };
 
+export type VoiceRealtimeFrameSeams = {
+  readonly log?: (line: string) => void;
+  readonly audioCapture?: VoiceRealtimeAudioCapture;
+  readonly speakerTracker?: VoiceSpeakerTrackerSeam;
+  readonly transport?: VoiceRealtimeTransport;
+};
+
 /**
  * The connection seams an inbound-frame handler is allowed to reach.
  *
@@ -115,9 +123,15 @@ export type VoiceRealtimeFrameConnectionState = {
  * from the proxy module). It is handed in rather than imported so this file and its
  * sibling handler file have no runtime edge back into `voice-realtime-ws-proxy.service.ts`
  * — the proxy imports the handlers, so a value import back would close a module cycle.
+ *
+ * `seams` is the NARROW structural view above rather than the full
+ * `VoiceRealtimeProxySeams`: the seam bag names this registry, so importing it here would
+ * close the same file-level cycle from the other side (routine finding
+ * `file-scc-server-voice-realtime-connection-15`). Every handler reads only these four
+ * members, and the proxy's seam bag is structurally assignable to it.
  */
 export type VoiceRealtimeFrameContext = {
-  readonly seams: VoiceRealtimeProxySeams;
+  readonly seams: VoiceRealtimeFrameSeams;
   readonly send: (frame: VoiceRealtimeOutboundFrame) => void;
   readonly segmentedRelay: boolean;
   readonly contextMaxChars: number;
