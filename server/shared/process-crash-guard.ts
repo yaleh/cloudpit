@@ -29,6 +29,8 @@
 
 import { writeSync } from 'node:fs';
 
+import { errorMessage } from './utils/core.js';
+
 /** What the process did after a report was written. */
 export type CrashDisposition = 'exit-code=1' | 'served-through';
 
@@ -38,11 +40,6 @@ function errorName(error: unknown): string {
     return error.name;
   }
   return error === null ? 'null' : typeof error;
-}
-
-/** Reads the error's `message`, stringifying a non-`Error` throw. */
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 /**
