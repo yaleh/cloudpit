@@ -74,6 +74,30 @@ Implement it once (e.g. in the existing voice capture-dir helper) and have both 
   develop 上因 `server/index.ts 2959→2980`（基线内读数上调，该文件不在本任务 Touches、未被我改动）
   而红；本任务改动的五个文件在该判据里全部是「可下调基线」，没有上调。
 
+### 2026-11-23 续跑（上一轮 fan-in 未落地后的处置）
+
+上一轮 fan-in 卡在三条**预存红**上。baseline A/B 把其中两条记成 `changed-assertion`：develop 侧同样红，
+但全套件日志里失败文件的 `__PERFILE__` 标记与断言行不相邻，marker 解析出的签名文本为空；而 develop
+基准树重跑时两者相邻 ⇒ 文本不同 ⇒ HARD RED。三条红全部由同一 develop 提交 `ff5b10c46`
+（reply-suggestions 草稿润色带上下文）引入，都不属于本任务 Touches；不处置它们，本支无法落地。
+
+本轮复现并定位了这两条：ratchet 是 `server/index.ts` 2980 > pin 2959；route 用例仍是旧契约
+（`user` 断言草稿原文，而 `ff5b10c46` 已改成 `<draft>…</draft>` 块），且 `!wire.includes('other')`
+命中了新 system prompt 里的 “smoother”。准备落地同型两文件修复时，develop 已先行前进：兄弟任务
+`gap-routine-architecture-analysis-dup-cockpit-executor-param-readers` 的 fan-in 以提交 `bd0476028`
+（“fix(reply-suggestions): align the draft-rewrite route criterion; record the ratchet raise”）带上了
+**同一对文件**的同型修复。为避免重复改动与合并冲突，本支丢弃自己那份等价修改，改为合并 develop 继承
+`bd0476028`。
+
+合并后在 worktree 内实测（读数是本支合并树的，修复来源如实记为 develop 的 `bd0476028`）：
+- `architecture-ratchet.test.ts` ⇒ tests 55 / pass 55（`server/index.ts` 读数 2980 与基线 2980 一致；
+  RECORDED CHANGE 已由 `bd0476028` 写在 baseline note 首段）
+- `reply-suggestions-draft-rewrite-routes.test.ts` ⇒ tests 12 / pass 12
+- `cloudpit-goal-exit-gate.test.ts` ⇒ tests 3 / pass 3（只读 utils.ts 读数和目录 pin，不受影响）
+- 余下 `server/modules/providers/tests/provider-models.service.test.ts`
+  （`[codex-models] model/list discovery empty-or-failed visible=0`）在 develop 与本支同文同签名，
+  baseline A/B 判为 exempt；它是打包 CLI 目录与 PATH codex 的环境差异，不在本任务处置。
+
 ## AC
 - [x] `.quay/routine-findings.jsonl` 中 finding `dup-voice-capture-dir-resolvers`（routine `architecture-analysis`，runId `architecture-analysis-1795434489547`）所描述的问题被复核并处置
 - [x] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
@@ -89,3 +113,13 @@ Implement it once (e.g. in the existing voice capture-dir helper) and have both 
 - `server/modules/voice-realtime/voice-realtime-log.ts`
 - `server/shared/data/data-root.ts`
 - `tasks/gap-routine-architecture-analysis-dup-voice-capture-dir-resolvers.md`
+
+## Blocker
+
+**2026-11-23T12:17:12.372Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/index.ts 2959→2980 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/shared/tests/architecture-ratchet.test.ts,server/modules/reply-suggestions/tests/reply-suggestions-draft-rewrite-routes.test.ts]
+- run_id：wk-prod-anchor
+- session_id：541db40a-bd5c-4587-8edc-4f4e11d6ec4f
+- 后续：2026-11-23 续跑确认两条 changed-assertion 红是 develop 侧预存红（同源于 `ff5b10c46`）；
+  兄弟任务已用 `bd0476028` 在 develop 带上同型修复，本支合并后继承，详见验证记录续跑节。

@@ -83,6 +83,20 @@ Hoist a `onceLogger(label)` factory into an existing context-events helper modul
 其余条目一个未动，也不压低测试顺带打印「可下调基线」的条目。任务 store 里没有非 done 任务认领该条目
 （只有两个 needs-human 任务列到 baseline，且都不是增长来源）。
 
+### 附带修复：develop 全局 stale 路由判据（reply-suggestions）
+
+fan-in 连续两轮以 `changed-assertion` 挡住本任务，点名
+`server/modules/reply-suggestions/tests/reply-suggestions-draft-rewrite-routes.test.ts`。
+该文件与 develop tip 逐字节相同（`git diff develop -- <file>` 为空），且 develop 自己的基线复跑
+（`.quay/fan-in-suite-…-baseline-*.log`）在同一文件报同一断言 ⇒ 是 develop 全局红，不是本任务 delta。
+成因：`ff5b10c46` 把草稿包进 `<draft>…</draft>` 且系统提示含 "make 5Hz smoother"，但该路由判据没同步更新：
+`calls[0].user === DRAFT` 已不成立（应为合成后的 user turn），`!wire.includes('other')` 撞上 "smoother"
+的子串。没有非 done 任务认领该文件（两个活跃 task 均被它阻塞，但 Touches 不含它）⇒ 按
+`suite-red-outside-your-delta` §5 + `baseline-a-b-changed-assertion-can-be-empty-marker-artifact` 第 3 条自修：
+断言改为 `buildDraftRewriteUserPrompt(DRAFT, null)`；未知字段哨兵改为唯一 token
+（`client-model-sentinel` / `client-provider-sentinel`），保留「未知字段不得到达上游」的原意。实跑该文件
+12 pass / 0 fail（`npx tsx --tsconfig server/tsconfig.json --test …`）。
+
 ## AC
 - [x] `.quay/routine-findings.jsonl` 中 finding `dup-context-events-log-once`（routine `architecture-analysis`，runId `architecture-analysis-1795434489547`）所描述的问题被复核并处置
 - [x] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
@@ -96,5 +110,14 @@ Hoist a `onceLogger(label)` factory into an existing context-events helper modul
 - `server/modules/context-events/session-blocked-events.ts`
 - `server/modules/context-events/session-run-events.ts`
 - `server/modules/context-events/once-logger.ts` (new)
+- `server/modules/reply-suggestions/tests/reply-suggestions-draft-rewrite-routes.test.ts`
 - `server/shared/tests/architecture-ratchet.baseline.json`
 - `tasks/gap-routine-architecture-analysis-dup-context-events-log-once.md`
+
+## Blocker
+
+**2026-11-23T12:12:48.703Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/reply-suggestions/tests/reply-suggestions-draft-rewrite-routes.test.ts:   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/reply-suggestions/tests/reply-suggestions-draft-rewrite-routes.test.ts]
+- run_id：wk-prod-anchor
+- session_id：5e9b1e97-c7ff-48c1-909e-3dd75760d7e7

@@ -24,6 +24,8 @@
 import type { ICockpitActionExecutor } from '@/shared/interfaces.js';
 import { AppError } from '@/shared/utils.js';
 
+import { refusalStatus, requiredString } from './cockpit-executor-params.js';
+
 /** The executor id a card's action / `ownReply` names. */
 export const COCKPIT_SESSION_SEND_EXECUTOR_ID = 'session.send';
 
@@ -43,37 +45,6 @@ export type CockpitSessionSendDeps = {
   send(request: CockpitSessionSendRequest): Promise<CockpitSessionSendResult>;
 };
 
-/** Reads a non-empty string parameter, or states why it cannot. */
-function requiredString(params: Record<string, unknown>, field: string): string {
-  const value = params[field];
-  if (typeof value !== 'string' || value.trim() === '') {
-    throw new AppError(`session.send requires a non-empty \`${field}\``, {
-      code: 'INVALID_REQUEST',
-      statusCode: 400,
-    });
-  }
-  return value;
-}
-
-/**
- * The HTTP status a control-service refusal maps to. The code is preserved verbatim;
- * only the status is chosen here, so a caller reads one stable vocabulary either way.
- */
-function statusForRefusal(code: string): number {
-  switch (code) {
-    case 'SESSION_NOT_FOUND':
-      return 404;
-    case 'RUN_IN_PROGRESS':
-      return 409;
-    case 'FORBIDDEN':
-      return 403;
-    case 'UNSUPPORTED_PROVIDER':
-      return 400;
-    default:
-      return 502;
-  }
-}
-
 /** The `session.send` executor. */
 export class CockpitSessionSendExecutor implements ICockpitActionExecutor {
   readonly id = COCKPIT_SESSION_SEND_EXECUTOR_ID;
@@ -84,19 +55,19 @@ export class CockpitSessionSendExecutor implements ICockpitActionExecutor {
   }
 
   async execute(params: Record<string, unknown>): Promise<unknown> {
-    const sessionId = requiredString(params, 'sessionId');
+    const sessionId = requiredString(params, 'sessionId', COCKPIT_SESSION_SEND_EXECUTOR_ID);
     // `reply` is the field the action channel adds for an own reply; `text` is what a
     // provider's option declares. A reply wins because it is the person's own words.
     const text =
       typeof params.reply === 'string'
-        ? requiredString(params, 'reply')
-        : requiredString(params, 'text');
+        ? requiredString(params, 'reply', COCKPIT_SESSION_SEND_EXECUTOR_ID)
+        : requiredString(params, 'text', COCKPIT_SESSION_SEND_EXECUTOR_ID);
 
     const result = await this.deps.send({ sessionId, text });
     if (!result.ok) {
       throw new AppError(result.message, {
         code: result.code,
-        statusCode: statusForRefusal(result.code),
+        statusCode: refusalStatus(result.code),
       });
     }
 
