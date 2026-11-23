@@ -36,15 +36,56 @@ Implement it once (e.g. in the existing voice capture-dir helper) and have both 
 - statement: 修复后 `<none>` 不再以同一 subject 复发（同 concept_key 的后续记录数应为 0）
 - recorded_at: 2026-11-23T11:48:09.547Z
 
+## 复核与处置结论
+
+**处置：修掉（不是「已注意到」）。** 复核时发现同一规则在 server 树里共 FOUR 份副本，不止 finding 点名的两份：
+`resolveVoiceCaptureDir`、`resolveVoiceRealtimeCaptureDir`、`resolveVoiceRealtimeLogDir`
+（`server/modules/voice-realtime/voice-realtime-log.ts`）、`resolveVoiceDataDir`
+（`server/modules/voice/voice-data.ts`）。四者的差异只有导出名与目录名字面量；留两份不动的做法会
+让同一个 clone 以另一对文件名复发，所以一次性收进同一实现。
+
+实现落在既有的数据路径叶子模块 `server/shared/data/data-root.ts`（两种模块本来就从该 barrel 读
+`defaultAuthDatabasePath`，不新增任何 import 边/文件/包目录）：
+`resolveDirectoryBesideDatabase(rawDirectory, databasePath, directoryName)`。
+四个导出解析器变成单行委托，公名与各自目录常量都保留，调用点零改动。
+
+## 验证记录
+
+命令与实测读数（worktree `gap-routine-architecture-analysis-dup-voice-capture-dir-resolvers`，commit `edff73dcc`）：
+
+- L_D phase-declare: codeLines=134 ratio=0 flagged=false（`--ld-reading` 对本任务 `git diff --numstat 89e6cb53c HEAD` 退出 0，NOT prose-heavy）
+- 规则副本数：`grep -rn "path.dirname(database)" server/ --include=*.ts` ⇒ 1 处命中，只在
+  `server/shared/data/data-root.ts:158`（唯一实现）。findings 的 102-token clone 已不存在：
+  两个被点名函数各自只有一行委托。
+- `grep -rn "resolveDirectoryBesideDatabase" server/ --include=*.ts` ⇒ 1 定义 + 4 调用点。
+- `npx tsc --noEmit -p server/tsconfig.json` ⇒ exit 0。
+- 受影响测试（voice-capture-off/audio/text/isolation/secrets、voice-data、voice-realtime-audio-capture
+  三件、voice-realtime-log 两件）⇒ tests 89 / pass 89 / fail 0。
+- false-forms 复制式判据（voice-capture-raw/audio/off/text/isolation/secrets）⇒ tests 29 / pass 29 / fail 0。
+- `server/shared/tests/server-import-cycle-budget.test.ts`（AC-394 live 目录环读数）⇒ 14 pass；
+  `files=694 staticEdges=2808 dynamicEdges=4 sccs=[]`、`nodes=106 unresolvedInternal=17 budget=19`
+  —— 与 develop 记录一致，未新增目录边，未新增 unresolved。
+- 行数棘轮：被改的四个文件全部下降（voice-capture.ts 1086→1072、voice-realtime-log.ts 996→985、
+  voice-data.ts 537→521、voice-realtime-audio-capture.ts 622→616），`data-root.ts` 315 行 < 800。
+- L_G 说明（不冒充读数）：`archguard-runner.js --root .` 在本工作区六个 scope 全部 `analyze exited 1`
+  ⇒ fail-closed `NOT EVALUATED`，⛔ 不报 0 cycles；本仓的 live 等价读数是上面的 AC-394
+  `sccs=[]` / `unresolvedInternal=17`。
+- 预存红（与本任务无关，如实记录）：`server/shared/tests/architecture-ratchet.test.ts` 的 AC1 在
+  develop 上因 `server/index.ts 2959→2980`（基线内读数上调，该文件不在本任务 Touches、未被我改动）
+  而红；本任务改动的五个文件在该判据里全部是「可下调基线」，没有上调。
+
 ## AC
-- [ ] `.quay/routine-findings.jsonl` 中 finding `dup-voice-capture-dir-resolvers`（routine `architecture-analysis`，runId `architecture-analysis-1795434489547`）所描述的问题被复核并处置
-- [ ] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
+- [x] `.quay/routine-findings.jsonl` 中 finding `dup-voice-capture-dir-resolvers`（routine `architecture-analysis`，runId `architecture-analysis-1795434489547`）所描述的问题被复核并处置
+- [x] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
 
 ## DoD
-- [ ] 上面的判据实跑通过
-- [ ] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+- [x] 上面的判据实跑通过
+- [x] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
 
 ## Touches
 - `server/modules/voice-realtime/transport/voice-realtime-audio-capture.ts`
 - `server/modules/voice/voice-capture.ts`
+- `server/modules/voice/voice-data.ts`
+- `server/modules/voice-realtime/voice-realtime-log.ts`
+- `server/shared/data/data-root.ts`
 - `tasks/gap-routine-architecture-analysis-dup-voice-capture-dir-resolvers.md`
