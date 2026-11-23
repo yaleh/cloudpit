@@ -89,3 +89,11 @@ Implement it once (e.g. in the existing voice capture-dir helper) and have both 
 - `server/modules/voice-realtime/voice-realtime-log.ts`
 - `server/shared/data/data-root.ts`
 - `tasks/gap-routine-architecture-analysis-dup-voice-capture-dir-resolvers.md`
+
+## Blocker
+
+**2026-11-23T12:17:12.372Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/index.ts 2959→2980 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/shared/tests/architecture-ratchet.test.ts,server/modules/reply-suggestions/tests/reply-suggestions-draft-rewrite-routes.test.ts]
+- run_id：wk-prod-anchor
+- session_id：541db40a-bd5c-4587-8edc-4f4e11d6ec4f
