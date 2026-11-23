@@ -25,6 +25,7 @@ import type {
 import { sessionRunOutcome } from '@/shared/ports/session-run-events.port.js';
 
 import type { AppendContextEventResult, ContextEventDraft } from './context-event-writer.js';
+import { onceLogger } from './once-logger.js';
 
 // The outcome mapping is shared with the run registry, which states the event; re-export it so
 // the lifecycle criterion reads every rule through this module.
@@ -90,14 +91,9 @@ export function createSessionRunEventWriter(options: {
   let written = 0;
   let rejected = 0;
   const rejectedByReason: Record<string, number> = {};
-  const loggedReasons = new Set<string>();
   let tail: Promise<void> = Promise.resolve();
 
-  const logOnce = (reason: string, detail: string): void => {
-    if (loggedReasons.has(reason)) return;
-    loggedReasons.add(reason);
-    log(`[session-run-events] ${reason}: ${detail}`);
-  };
+  const logOnce = onceLogger('session-run-events', log);
 
   const append = async (event: SessionRunEvent): Promise<void> => {
     try {
