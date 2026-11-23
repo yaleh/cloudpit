@@ -52,6 +52,8 @@ import path from 'node:path';
 import type { ISessionAskEventWriter } from '@/shared/interfaces.js';
 import type { SessionAskEvent } from '@/shared/types.js';
 
+import { onceLogger } from './once-logger.js';
+
 /** The only `source` this writer may mint: this process is the Cloudpit producer. */
 export const CONTEXT_EVENT_SOURCE = 'cloudcli';
 
@@ -895,14 +897,9 @@ export function createSessionAskEventWriter(options: {
   let written = 0;
   let rejected = 0;
   const rejectedByReason: Record<string, number> = {};
-  const loggedReasons = new Set<string>();
   let tail: Promise<void> = Promise.resolve();
 
-  const logOnce = (reason: string, detail: string): void => {
-    if (loggedReasons.has(reason)) return;
-    loggedReasons.add(reason);
-    log(`[session-ask-events] ${reason}: ${detail}`);
-  };
+  const logOnce = onceLogger('session-ask-events', log);
 
   const append = async (event: SessionAskEvent): Promise<void> => {
     try {
