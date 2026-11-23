@@ -67,9 +67,9 @@ Implement it once (e.g. in the existing voice capture-dir helper) and have both 
   —— 与 develop 记录一致，未新增目录边，未新增 unresolved。
 - 行数棘轮：被改的四个文件全部下降（voice-capture.ts 1086→1072、voice-realtime-log.ts 996→985、
   voice-data.ts 537→521、voice-realtime-audio-capture.ts 622→616），`data-root.ts` 315 行 < 800。
-- L_G 说明（不冒充读数）：`archguard-runner.js --root .` 在本工作区六个 scope 全部 `analyze exited 1`
-  ⇒ fail-closed `NOT EVALUATED`，⛔ 不报 0 cycles；本仓的 live 等价读数是上面的 AC-394
-  `sccs=[]` / `unresolvedInternal=17`。
+- 目录环轴（说明，不冒充读数）：`archguard-runner.js --root .` 在本工作区六个 scope 全部
+  `analyze exited 1` ⇒ fail-closed `NOT EVALUATED`，⛔ 不报 0 cycles；本仓的 live 等价读数是上面的
+  AC-394 `sccs=[]` / `unresolvedInternal=17`。
 - 预存红（与本任务无关，如实记录）：`server/shared/tests/architecture-ratchet.test.ts` 的 AC1 在
   develop 上因 `server/index.ts 2959→2980`（基线内读数上调，该文件不在本任务 Touches、未被我改动）
   而红；本任务改动的五个文件在该判据里全部是「可下调基线」，没有上调。
