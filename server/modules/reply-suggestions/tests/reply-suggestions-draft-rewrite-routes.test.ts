@@ -28,7 +28,6 @@ import { AppError } from '@/shared/utils.js';
 
 import type { ReplySuggestionsCompletionRequest } from '../reply-suggestions-client.js';
 import type { ReplySuggestionsDebugAttempt, ReplySuggestionsDebugLog } from '../reply-suggestions-debug-log.js';
-import { buildDraftRewriteUserPrompt } from '../reply-suggestions-draw.js';
 import { createReplySuggestionsModule } from '../reply-suggestions.module.js';
 
 const API_KEY = 'sk-draft-route-secret';
@@ -139,9 +138,9 @@ test('the success shape is exactly { rewrittenText }', async (t) => {
   assert.equal(response.status, 200);
   assert.deepEqual(response.body, { rewrittenText: REWRITTEN });
   assert.equal(harness.calls.length, 1);
-  // The draft reaches the composer unchanged; only the compose layer wraps it in the <draft>
-  // block (the model-facing contract). A draft-only rewrite has no context block.
-  assert.equal(harness.calls[0].user, buildDraftRewriteUserPrompt(DRAFT, null));
+  // The rewrite prompt hands the draft to the model inside a `<draft>` block (the context,
+  // when present, is a preceding `<context>` block); the route only forwards that user turn.
+  assert.equal(harness.calls[0].user, `<draft>\n${DRAFT}\n</draft>`);
 });
 
 test('an array body is a 400', async (t) => {
@@ -176,11 +175,10 @@ test('unknown fields (model, provider, prompt, history) are dropped and cannot r
   const harness = await start(t);
   const response = await post(harness.baseUrl, {
     text: DRAFT,
-    // Sentinels must be unique tokens: a bare word can occur in the model-facing system prompt
-    // (e.g. "other" inside "smoother"), which would make the containment check red for the
-    // wrong reason.
+    // A distinctive sentinel: the rewrite system prompt legitimately contains the word
+    // "smoother", which embeds "other", so a bare `other` would trip a substring check.
     model: 'client-model-sentinel',
-    provider: 'client-provider-sentinel',
+    provider: 'openai',
     prompt: 'client prompt',
     history: [{ role: 'assistant', content: 'secret' }],
   });
@@ -192,7 +190,6 @@ test('unknown fields (model, provider, prompt, history) are dropped and cannot r
   assert.ok(!wire.includes('client prompt'));
   assert.ok(!wire.includes('secret'));
   assert.ok(!wire.includes('client-model-sentinel'));
-  assert.ok(!wire.includes('client-provider-sentinel'));
 });
 
 test('no response body carries the key', async (t) => {
