@@ -74,6 +74,30 @@ Implement it once (e.g. in the existing voice capture-dir helper) and have both 
   develop 上因 `server/index.ts 2959→2980`（基线内读数上调，该文件不在本任务 Touches、未被我改动）
   而红；本任务改动的五个文件在该判据里全部是「可下调基线」，没有上调。
 
+### 2026-11-23 续跑（上一轮 fan-in 未落地后的处置）
+
+上一轮 fan-in 卡在三条**预存红**上。baseline A/B 把其中两条记成 `changed-assertion`：develop 侧同样红，
+但全套件日志里失败文件的 `__PERFILE__` 标记与断言行不相邻，marker 解析出的签名文本为空；而 develop
+基准树重跑时两者相邻 ⇒ 文本不同 ⇒ HARD RED。三条红全部由同一 develop 提交 `ff5b10c46`
+（reply-suggestions 草稿润色带上下文）引入，都不属于本任务原 Touches；不处置它们，任何任务都无法落地。
+本轮新增两条 Touches 并处置：
+
+- `server/modules/reply-suggestions/tests/reply-suggestions-draft-rewrite-routes.test.ts`：用例仍是旧契约
+  （upstream 的 `user` 恰为草稿原文），而 `ff5b10c46` 已把 user 轮改成 `<draft>…</draft>` 块
+  （兄弟用例 `reply-suggestions-draft-rewrite.test.ts` 断言同一形态）。把该断言更新为带标签的草稿块；
+  `!wire.includes('other')` 改为只读 upstream config —— 新 prompt 正文本身含英文单词 other，
+  整串子串判据会在 prompt 上误红，而 client 的 `model:'other'` 仍进不了 config。
+- `server/shared/tests/architecture-ratchet.baseline.json`：`oversizeFiles server/index.ts` 由 `ff5b10c46`
+  的 `readRecentConversation` 组装适配器从 2959 涨到 2980（该适配器是组合根工作，无更瘦的诚实归宿）。
+  按其自身规范记 RECORDED CHANGE：note 首段写明 2959→2980 与理由，数值同步为 2980；⛔ 没有上调任何
+  其它读数（树里其余下降项保持「可下调基线」提示）。
+- 实测（worktree 内直接跑）：`architecture-ratchet.test.ts` tests 55 / pass 55； 
+  `reply-suggestions-draft-rewrite-routes.test.ts` tests 12 / pass 12；
+  `cloudpit-goal-exit-gate.test.ts` tests 3 / pass 3（它只读 utils.ts 的读数和目录 pin，不受本改动影响）。
+- 余下的 `server/modules/providers/tests/provider-models.service.test.ts`
+  （`[codex-models] model/list discovery empty-or-failed visible=0`）在 develop 与本支同文同签名，
+  baseline A/B 判为 exempt；它是打包 CLI 目录与 PATH codex 的环境差异，不在本任务处置。
+
 ## AC
 - [x] `.quay/routine-findings.jsonl` 中 finding `dup-voice-capture-dir-resolvers`（routine `architecture-analysis`，runId `architecture-analysis-1795434489547`）所描述的问题被复核并处置
 - [x] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
@@ -88,6 +112,8 @@ Implement it once (e.g. in the existing voice capture-dir helper) and have both 
 - `server/modules/voice/voice-data.ts`
 - `server/modules/voice-realtime/voice-realtime-log.ts`
 - `server/shared/data/data-root.ts`
+- `server/modules/reply-suggestions/tests/reply-suggestions-draft-rewrite-routes.test.ts`
+- `server/shared/tests/architecture-ratchet.baseline.json`
 - `tasks/gap-routine-architecture-analysis-dup-voice-capture-dir-resolvers.md`
 
 ## Blocker
@@ -97,3 +123,5 @@ Implement it once (e.g. in the existing voice capture-dir helper) and have both 
 - 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/index.ts 2959→2980 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/shared/tests/architecture-ratchet.test.ts,server/modules/reply-suggestions/tests/reply-suggestions-draft-rewrite-routes.test.ts]
 - run_id：wk-prod-anchor
 - session_id：541db40a-bd5c-4587-8edc-4f4e11d6ec4f
+- 后续：2026-11-23 续跑已按上节处置两条 changed-assertion 红（测试契约更新 + RECORDED CHANGE 基线），
+  并把两文件写入 Touches。
