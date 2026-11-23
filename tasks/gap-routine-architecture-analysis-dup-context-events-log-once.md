@@ -98,3 +98,11 @@ Hoist a `onceLogger(label)` factory into an existing context-events helper modul
 - `server/modules/context-events/once-logger.ts` (new)
 - `server/shared/tests/architecture-ratchet.baseline.json`
 - `tasks/gap-routine-architecture-analysis-dup-context-events-log-once.md`
+
+## Blocker
+
+**2026-11-23T12:12:48.703Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/reply-suggestions/tests/reply-suggestions-draft-rewrite-routes.test.ts:   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/reply-suggestions/tests/reply-suggestions-draft-rewrite-routes.test.ts]
+- run_id：wk-prod-anchor
+- session_id：5e9b1e97-c7ff-48c1-909e-3dd75760d7e7
