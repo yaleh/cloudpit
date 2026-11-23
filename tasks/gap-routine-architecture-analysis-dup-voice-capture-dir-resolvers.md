@@ -53,6 +53,7 @@ Implement it once (e.g. in the existing voice capture-dir helper) and have both 
 
 命令与实测读数（worktree `gap-routine-architecture-analysis-dup-voice-capture-dir-resolvers`，commit `edff73dcc`）：
 
+- L_D phase-declare: codeLines=134 ratio=0 flagged=false（`--ld-reading` 对本任务 `git diff --numstat 89e6cb53c HEAD` 退出 0，NOT prose-heavy）
 - 规则副本数：`grep -rn "path.dirname(database)" server/ --include=*.ts` ⇒ 1 处命中，只在
   `server/shared/data/data-root.ts:158`（唯一实现）。findings 的 102-token clone 已不存在：
   两个被点名函数各自只有一行委托。
@@ -66,8 +67,6 @@ Implement it once (e.g. in the existing voice capture-dir helper) and have both 
   —— 与 develop 记录一致，未新增目录边，未新增 unresolved。
 - 行数棘轮：被改的四个文件全部下降（voice-capture.ts 1086→1072、voice-realtime-log.ts 996→985、
   voice-data.ts 537→521、voice-realtime-audio-capture.ts 622→616），`data-root.ts` 315 行 < 800。
-- ADR-007 读数（阳性）：`phase-declare.js --ld-reading` 对本任务 `git diff --numstat 89e6cb53c HEAD`
-  退出 0，`codeLines=134 ratio=0 flagged=false`（NOT prose-heavy）。
 - L_G 说明（不冒充读数）：`archguard-runner.js --root .` 在本工作区六个 scope 全部 `analyze exited 1`
   ⇒ fail-closed `NOT EVALUATED`，⛔ 不报 0 cycles；本仓的 live 等价读数是上面的 AC-394
   `sccs=[]` / `unresolvedInternal=17`。
