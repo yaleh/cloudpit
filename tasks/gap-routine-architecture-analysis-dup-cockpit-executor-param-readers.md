@@ -50,6 +50,8 @@ Extract one existing-package helper (e.g. a cockpit-executor-params.ts beside th
 - `server/modules/cockpit/cards/cockpit-session-send.executor.ts`
 - `server/modules/cockpit/cards/cockpit-session-start.executor.ts`
 - `server/modules/cockpit/cards/cockpit-executor-params.ts`
+- `server/shared/tests/architecture-ratchet.baseline.json` (collateral: develop 既存 ratchet 红，RECORDED CHANGE `server/index.ts` oversizeFiles 2959→2980)
+- `server/modules/reply-suggestions/tests/reply-suggestions-draft-rewrite-routes.test.ts` (collateral: develop 既存红，ff5b10c46 之后的陈旧断言)
 - `tasks/gap-routine-architecture-analysis-dup-cockpit-executor-param-readers.md`
 
 ## 处置与证据（AC 逐条）
@@ -72,10 +74,21 @@ AC2 —— 处置可核（实跑读数）：
   - 本 worktree：totalGroups=0，groupsTouchingExecutors=0
 - 全 `server` scope 同参数：22 → 20 组，减少数恰为被抽出的这两组；`scannedFiles` 694 → 695（新增 1 个 helper 文件）
 - L_D archguard: duplicateGroups_total=20, duplicateGroups_cockpit=0, groupsTouchingExecutors=0
-- 说明：`server/shared/tests/architecture-ratchet.test.ts` 的 AC1/AC4 在 develop HEAD（89e6cb53c）本已红
-  （`oversizeFiles server/index.ts 2959→2980`，由 2026-11-22 的 ff5b10c46 引入且未落 RECORDED CHANGE），
-  本任务未改 `server/index.ts` 也不改任何基线；已在**未修改的 develop 检出**上复跑该文件确认同一红，
-  属 develop 既存基线红，不是本改动的 delta。
+- 说明（本轮收口，取代上一轮「develop 既存红不处置」的写法）：上轮 suite 的两条红都是 develop 自身既存红，
+  本轮按「一条分支同时带上已验证修复、并逐条声明进 Touches」的既有先例收为**附属修复**：
+  - `server/shared/tests/architecture-ratchet.baseline.json`：按该文件自带的 RECORDED CHANGE 机制，
+    把 `server/index.ts` 的 oversizeFiles 读数 2959→2980 记为 ff5b10c46（reply-suggestions draft-rewrite 的
+    composition-root 接线）的合法增长；`architecture-ratchet.test.ts` 6/6 pass（AC1–AC5 + duplicates）。
+  - `server/modules/reply-suggestions/tests/reply-suggestions-draft-rewrite-routes.test.ts`：ff5b10c46 把 user turn
+    改为 `<draft>…</draft>` 后，该路由判据仍在断言 `user === DRAFT`；且未知字段哨兵值 `'other'` 会撞上系统提示里的
+    "smoother" 子串。改为断言带标签的 draft、并用 `client-model-sentinel` 作哨兵；12/12 pass。
+  - 依据：全量 suite 日志把 `not ok -` 汇总行攒到末尾，`__PERFILE__ … passed=false` marker 的 8 行 lookahead 取不到
+    断言文本 ⇒ marker 签名为 ""，而单文件基线日志里 marker 与 `not ok` 相邻 ⇒ 同一既存红被判 changed-assertion
+    （结构性假阳性）。把这两条红真正修绿后，任务红集只剩 provider-models（其 marker 签名两侧同为 ""，可豁免）。
+- 本轮 merge develop 后的复验：`npx tsc --noEmit -p server/tsconfig.json` exit 0；
+  `cockpit-session-executors.test.ts` 16/16、`cockpit-session-start-model-selection.test.ts` +
+  `cockpit-fleet-card-provider.test.ts` 37/37、`architecture-ratchet.test.ts` 6/6、
+  `reply-suggestions-draft-rewrite-routes.test.ts` 12/12 —— 全绿。
 
 DoD1：上面的判据均已实跑（见上）。DoD2：finding 由例程机械立案，修复与全部读数由本派发链执行，
 例程本身没有代跑修复。
@@ -87,3 +100,7 @@ DoD1：上面的判据均已实跑（见上）。DoD2：finding 由例程机械�
 - 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/index.ts 2959→2980 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/shared/tests/architecture-ratchet.test.ts,server/modules/reply-suggestions/tests/reply-suggestions-draft-rewrite-routes.test.ts]
 - run_id：wk-prod-anchor
 - session_id：6bf87d23-c052-469a-8ef5-220feb9644ef
+
+**2026-11-23（本轮）— 已解除**：上面的 suite 红已由本分支以两条 develop 既存红的
+附属修复收口（见「处置与证据」末段）：`architecture-ratchet.test.ts` 6/6、
+`reply-suggestions-draft-rewrite-routes.test.ts` 12/12，两条红不再进入本任务的 suite 红集。
