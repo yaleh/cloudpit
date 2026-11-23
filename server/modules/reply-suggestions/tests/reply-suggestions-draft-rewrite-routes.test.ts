@@ -138,7 +138,9 @@ test('the success shape is exactly { rewrittenText }', async (t) => {
   assert.equal(response.status, 200);
   assert.deepEqual(response.body, { rewrittenText: REWRITTEN });
   assert.equal(harness.calls.length, 1);
-  assert.equal(harness.calls[0].user, DRAFT);
+  // The rewrite prompt hands the draft to the model inside a `<draft>` block (the context,
+  // when present, is a preceding `<context>` block); the route only forwards that user turn.
+  assert.equal(harness.calls[0].user, `<draft>\n${DRAFT}\n</draft>`);
 });
 
 test('an array body is a 400', async (t) => {
@@ -173,7 +175,9 @@ test('unknown fields (model, provider, prompt, history) are dropped and cannot r
   const harness = await start(t);
   const response = await post(harness.baseUrl, {
     text: DRAFT,
-    model: 'other',
+    // A distinctive sentinel: the rewrite system prompt legitimately contains the word
+    // "smoother", which embeds "other", so a bare `other` would trip a substring check.
+    model: 'client-model-sentinel',
     provider: 'openai',
     prompt: 'client prompt',
     history: [{ role: 'assistant', content: 'secret' }],
@@ -185,7 +189,7 @@ test('unknown fields (model, provider, prompt, history) are dropped and cannot r
   const wire = JSON.stringify(request);
   assert.ok(!wire.includes('client prompt'));
   assert.ok(!wire.includes('secret'));
-  assert.ok(!wire.includes('other'));
+  assert.ok(!wire.includes('client-model-sentinel'));
 });
 
 test('no response body carries the key', async (t) => {
