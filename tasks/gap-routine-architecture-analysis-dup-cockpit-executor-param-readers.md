@@ -79,3 +79,11 @@ AC2 —— 处置可核（实跑读数）：
 
 DoD1：上面的判据均已实跑（见上）。DoD2：finding 由例程机械立案，修复与全部读数由本派发链执行，
 例程本身没有代跑修复。
+
+## Blocker
+
+**2026-11-23T12:08:24.292Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/index.ts 2959→2980 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/shared/tests/architecture-ratchet.test.ts,server/modules/reply-suggestions/tests/reply-suggestions-draft-rewrite-routes.test.ts]
+- run_id：wk-prod-anchor
+- session_id：6bf87d23-c052-469a-8ef5-220feb9644ef
