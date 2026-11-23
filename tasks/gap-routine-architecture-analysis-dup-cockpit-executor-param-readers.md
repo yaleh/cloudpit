@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-cockpit-executor-param-readers
 title: "architecture-analysis: Two sibling executors in the same package carry
   byte-identical param readers (`requiredString`, only the error prefix differs)
   and the same SESSION_NOT_FOUND"
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
