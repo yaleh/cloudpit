@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-context-events-log-once
 title: "architecture-analysis: The same dedupe-by-reason closure
   (`loggedReasons` Set + early return + log(`${label}: ${reason}: ${detail}`)`)
   is emitted three times inside modules/context"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
