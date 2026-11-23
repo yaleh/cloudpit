@@ -47,7 +47,7 @@
 import { appendFileSync, chmodSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import path from 'node:path';
 
-import { defaultAuthDatabasePath } from "../../../shared/data-root.js";
+import { resolveDirectoryBesideDatabase } from "../../../shared/data-root.js";
 
 /** The directory's leaf name under the database's parent — `~/.cloudpit/voice-realtime-capture`. */
 const CAPTURE_DIRECTORY_NAME = 'voice-realtime-capture';
@@ -181,21 +181,15 @@ export function voiceRealtimeCaptureStartupLine(directory: string, enabled: bool
 /**
  * Where capture WAVs go, from the two values the composition root read.
  *
- * The inputs are ARGUMENTS for the same reason the journal resolver's are: an explicit directory wins;
- * otherwise the default sits BESIDE THE DATABASE, so a deployment that moved its database moves its
- * capture with it. This only COMPUTES a path — the writer creates the directory on the first frame.
+ * The rule lives in `shared/data-root.js`'s {@link resolveDirectoryBesideDatabase}, shared with the
+ * journal, voice-capture and voice-data resolvers; this wrapper supplies only this module's
+ * directory name. The inputs are ARGUMENTS for the same reason the journal resolver's are: an
+ * explicit directory wins, otherwise the default sits BESIDE THE DATABASE, so a deployment that
+ * moved its database moves its capture with it. This only COMPUTES a path — the writer creates the
+ * directory on the first frame.
  */
 export function resolveVoiceRealtimeCaptureDir(raw: string | undefined, databasePath: string | undefined): string {
-  const explicit = raw === undefined ? '' : raw.trim();
-  if (explicit !== '') {
-    return explicit;
-  }
-
-  const database =
-    databasePath === undefined || databasePath.trim() === ''
-      ? defaultAuthDatabasePath()
-      : databasePath;
-  return path.join(path.dirname(database), CAPTURE_DIRECTORY_NAME);
+  return resolveDirectoryBesideDatabase(raw, databasePath, CAPTURE_DIRECTORY_NAME);
 }
 
 /**
