@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-json-record-readers
 title: "architecture-analysis: Three byte-identical JSON.parse →
   object-non-array → Record<string,unknown>|null readers across three server
   modules (archgroup hash dae9eb58, 79 tokens/20 s"
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
