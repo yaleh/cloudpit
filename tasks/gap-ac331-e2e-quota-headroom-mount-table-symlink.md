@@ -4,7 +4,7 @@ title: AC-331 判据红在 e2e 暂存目录的配额余量读数：candidate `/h
   `/home/yale -> /data/home/yale` 符号链接，`mountFor` 按字面路径匹配到 `/`（ext4）⇒ `xfs_quota
   … /` 空输出 ⇒ 余量回落 statfs 1634 GiB，真实硬上限余量仅 0.86 GiB < 1 GiB 地板仍放行 ⇒ trace 写入
   EDQUOT −122、CMD1 exit 1；按 realpath 解析后再匹配挂载表并复跑 CMD1 19 passed
-status: todo
+status: ready
 labels:
   - gap
   - defect
