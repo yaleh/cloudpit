@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-session-input-readers
 title: "architecture-analysis: Both validate args.session as a non-empty string
   and throw McpToolError(INVALID_ARGUMENT,'\"session\" is required and must be a
   non-empty string.') with identi"
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
