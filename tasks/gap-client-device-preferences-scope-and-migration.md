@@ -1,7 +1,7 @@
 ---
 id: gap-client-device-preferences-scope-and-migration
 title: 客户端设备级偏好集中与迁移
-status: todo
+status: ready
 labels:
   - gap
 parent: null
