@@ -2,7 +2,7 @@
 id: gap-routine-architecture-analysis-dup-resolve-error-message
 title: "architecture-analysis: Two 11-line (archgroup 3da66c9d, 49 tokens)
   error→message normalizers under different names in the same projects feature."
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
