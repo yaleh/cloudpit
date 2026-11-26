@@ -2,7 +2,7 @@
 id: gap-e2e-playwright-browser-build-drift
 title: AC-108 假红源于 e2e 运行器的 Playwright/浏览器构建漂移：把 @playwright/test
   钉到锁文件版本，并在判据启动前由 owner 进程单飞补齐浏览器
-status: todo
+status: ready
 labels:
   - gap
   - defect
