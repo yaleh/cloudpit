@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-epoch-ms-coercion-four-sites
 title: "architecture-analysis: archguard groups 433ec647 (server, 51 tokens) and
   1db0a5ee (src, 49 tokens): one concept - ISO string -> epoch ms or null -
   implemented four times in two nul"
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
