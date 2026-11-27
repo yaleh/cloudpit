@@ -2,7 +2,7 @@
 id: gap-ac207-search-ripgrep-binary-missing
 title: AC-207 侧栏会话搜索因 @vscode/ripgrep 的 bin/rg 缺失而恒 Search failed（spawn
   ENOENT）：恢复二进制并加 e2e 自愈/具名失败守卫，使读数 (ii) 稳定绿
-status: todo
+status: ready
 labels:
   - gap
   - defect
