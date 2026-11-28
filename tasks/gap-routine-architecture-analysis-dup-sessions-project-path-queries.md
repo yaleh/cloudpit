@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-sessions-project-path-queries
 title: "architecture-analysis: archguard group fdedf0c1 (14 lines / 61 tokens):
   both methods repeat normalizeProjectPath + the same SESSION_ROW_COLUMNS SELECT
   + normalizeSessionRows; the o"
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
