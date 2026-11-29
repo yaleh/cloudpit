@@ -2,7 +2,7 @@
 id: gap-goal-057-exit-condition-coverage-gate-ac
 title: GOAL-057 退出条件 2–6 无在域 AC 覆盖：提议新增 AC-473「退出条件覆盖完整性门」（每条退出条件必须点名一条在域
   criterion AC），交人裁定
-status: needs-human
+status: done
 labels:
   - gap
 parent: null
