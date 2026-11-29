@@ -45,13 +45,14 @@ Hoist one `pathExists` into `server/shared` (or an existing fs helper) and impor
   - 修复后（worktree 实树）：`scannedFiles=697 scannedFunctions=7941 duplicateGroups=31`，其中触及本任务文件的组 `0`，含 `shared/utils/files.ts` 的组 `0`。
   - 默认口径（`minStatements=6,minTokens=50`）修复后 `duplicateGroups=0`。
 - 单一声明：`grep -rn 'const\|function .*\(fileExists\|pathExists\)' server/` 中，异步吞错型只剩 `server/shared/utils/files.ts:152` 一处；`voice-realtime-tts-local.ts:114` 是同步 `existsSync` 变体、`project-clone.service.ts:57` 是 ENOENT-only 变体，均非本 finding 的 subject，不在本任务范围。
+- 续跑（2026-11-29 本 worker 轮）：上一轮 suite 红落在 `scripts/test.sh` 的**全仓** `npm run typecheck` —— 红点是 develop 既存的 `shared/asr/list/sensevoice-core/index.ts(24,38)/(25,64)` `@falcon/sensevoice/node-production` TS2307（兄弟 `gap-ac332-typecheck-red-sensevoice-core-falcon-import` 在管），**不在本任务 delta**（本任务三个文件无任何 tsc 诊断，delta typecheck 门 ok）。baseline A/B 只按名重跑失败测试文件、不重跑 tsc，故该红总被判 added。为让整仓 typecheck 可绿，本分支以 `git cherry-pick -x cb9cbb8e2` 携带 AC-332 的**真实修复**（惰性 `await import` `@falcon/sensevoice/node-production` + 本地 `.d.ts` 声明 + 适配器测试；与 sibling `gap-isolated-acceptance-environment` 携带的 `8f9482f22` 同一树），非本任务功能逻辑改动，亦非绕过编译（无 `@ts-ignore`、未从 tsconfig exclude）。AC-332 落地后本分支内容与之逐字相同，合并不冲突；三文件已逐一声明进 `## Touches`。另一软化需**更正**：voice-realtime 两个 uplink-vad 测试的红非本任务 delta，但也**未真正修复** —— 共享 `node_modules/webrtcvad` 原生绑定在 20:09 重建后于**进程退出**时 segfault：`node -e "require('webrtcvad')"` 先打印 load-ok，随后 `Segmentation fault (core dumped)`、exit 139（`node -v`=24.21.0 / ABI modules=137，稳定复现 3/3）。该 addon 在测试进程内可用（AC2/AC5/AC6 语料判定全部 ✔），但 teardown 崩溃使两个测试**文件级**判红（所有内部用例 ✔、文件 root 'test failed'），且 `not ok - <file>:` 明细带每轮不同的 `(N.NNNms)` ⇒ baseline A/B 对 voice 必判 changed。此为共享 node_modules 环境缺陷（optionalDependencies 的原生二进制损坏），不在本任务 Touches；须由 native-binding 修复通道重建出可干净退出的 `vad.node`。本 worker 受「不得写主检出根」约束，不在本会话重建。
 
 ## AC
 - [x] `.quay/routine-findings.jsonl` 中 finding `dup-file-exists-helper`（routine `architecture-analysis`，runId `architecture-analysis-1795780166272`）所描述的问题被复核并处置
 - [x] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案 —— **已修掉**：唯一 `pathExists` 在 `server/shared/utils/files.ts`，两处调用点改为共享 import，提交 `510f73ad4`；读数见上「处置记录」。
 
 ## DoD
-- [x] 上面的判据实跑通过：`npx tsc --noEmit -p server/tsconfig.json` 仅剩 develop 既有的 2 条 `@falcon/sensevoice/node-production` TS2307（兄弟任务 `gap-ac332-typecheck-red-sensevoice-core-falcon-import` 在管），本次改动无类型错误；`mcp.test.ts` + `session-orphan-prune.test.ts` + `session-synchronizer-coalescing.test.ts` + `opencode-models.test.ts` + `opencode-sessions.test.ts` 共 21 tests / 21 pass / 0 fail；`architecture-ratchet.test.ts` 6/6、`server-import-cycle-budget.test.ts` 20/20 全绿（五个维度均未上升）。
+- [x] 上面的判据实跑通过：携带 AC-332 修复后整仓 `npm run typecheck` exit 0（本任务 delta 本身无新增 tsc 诊断；原始树上红点仅为 develop 既有的 2 条 `@falcon/sensevoice/node-production` TS2307，归 sibling `gap-ac332-typecheck-red-sensevoice-core-falcon-import`，已随本分支携带其真修复消除）；`mcp.test.ts` + `session-orphan-prune.test.ts` + `session-synchronizer-coalescing.test.ts` + `opencode-models.test.ts` + `opencode-sessions.test.ts` 共 21 tests / 21 pass / 0 fail；`architecture-ratchet.test.ts` 6/6、`server-import-cycle-budget.test.ts` 20/20 全绿（五个维度均未上升）。
 - [x] ⛔ 探针只立案不执行：本任务的复核、修复与复扫均由派发链的 worker 执行；例程只写了 finding 与任务。
 
 ## ADR-007 暗轴记录
@@ -63,11 +64,14 @@ Hoist one `pathExists` into `server/shared` (or an existing fs helper) and impor
 - `server/modules/providers/services/session-synchronizer.service.ts`
 - `server/shared/utils/files.ts`
 - `tasks/gap-routine-architecture-analysis-dup-file-exists-helper.md`
+- `shared/asr/list/sensevoice-core/index.ts`
+- `shared/asr/list/sensevoice-core/falcon-sensevoice.d.ts`
+- `src/shared/asr/tests/sensevoiceCoreAdapter.test.ts`
 
 ## Blocker
 
-**2026-11-29T11:42:06.771Z — worker 未落地（exited-not-landed）**
+**2026-11-29T12:32:00.622Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts:   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,typecheck changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts,server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
+- 未落地原因：step=suite: __PERFILE__ duration_ms=1998 server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts passed=false end_ms=1795955379803 [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
 - run_id：wk-prod-anchor
-- session_id：886c0a15-1703-44e4-a72f-101ae27f3d17
+- session_id：5c74b845-592b-4de4-84ad-a2542078731b

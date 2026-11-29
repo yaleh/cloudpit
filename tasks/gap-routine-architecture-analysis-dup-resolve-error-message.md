@@ -73,3 +73,11 @@ Keep one resolveErrorMessage in a projects util and import it from both.
 - `server/modules/projects/services/project-clone.service.ts`
 - `server/modules/projects/tests/project-clone.service.test.ts`
 - `tasks/gap-routine-architecture-analysis-dup-resolve-error-message.md`
+
+## Blocker
+
+**2026-11-29T12:18:47.063Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: __PERFILE__ duration_ms=15326 typecheck passed=false end_ms=1795954505647 [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,typecheck changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
+- run_id：wk-prod-anchor
+- session_id：2d5b6ec8-2351-450a-b99b-2f454177b791
