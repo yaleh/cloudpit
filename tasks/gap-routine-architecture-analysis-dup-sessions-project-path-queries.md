@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-sessions-project-path-queries
 title: "architecture-analysis: archguard group fdedf0c1 (14 lines / 61 tokens):
   both methods repeat normalizeProjectPath + the same SESSION_ROW_COLUMNS SELECT
   + normalizeSessionRows; the o"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
@@ -91,11 +91,3 @@ entityCount）：它做 `normalizeProjectPath` + 同一 `SESSION_ROW_COLUMNS` SE
 ## Touches
 - `server/modules/database/repositories/sessions/sessions.db.ts`
 - `tasks/gap-routine-architecture-analysis-dup-sessions-project-path-queries.md`
-
-## Blocker
-
-**2026-11-29T11:29:22.730Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts:   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,typecheck changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts,server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
-- run_id：wk-prod-anchor
-- session_id：12f0de13-1490-4bf6-8eb0-db0d1113f91e
