@@ -1,7 +1,7 @@
 ---
 id: gap-ac-024-criterion-green-after-native-binding-repair
 title: AC-024 判据红系共享 better-sqlite3 原生绑定缺失（环境回归，非保证退化）：官方 gate 复核转绿 + 承重复核 + 成因溯源
-status: ready
+status: superseded
 labels:
   - gap
   - defect
@@ -9,6 +9,7 @@ parent: null
 children: []
 extra:
   schema: execution
+  supersededBy: gap-better-sqlite3-binding-lost-after-ignore-scripts-install
 goal_ac: AC-024
 ---
 ## Proposal
@@ -42,7 +43,7 @@ AC-024 的上一轮修复 `gap-ac-024-criterion-repoint-and-compile-allowlist-co
 - [x] 上述 12 条通过用例的输出逐字包含两条负对照用例名：`fake variant: a compile that omits the unset removal is caught by the contract` 与 `fake variant: under a lax LaunchSpecGuards the final-env contract above goes red, so the seam is load-bearing`。
 - [x] 两个测试文件头均含成因注释：`grep -c "better-sqlite3"` 每文件 ≥ 1，注释含 `ENV-MISSING native=better-sqlite3` 或修复入口名；且 `git diff` 中两个文件没有任何 `test(` 块或断言被改动。
 - [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/passthrough-parity.test.ts server/modules/providers/tests/model-config-write-path.test.ts` 退出码 0。
-- [x] `npm run typecheck` 与 `npm run lint` 退出码 0。
+- [ ] `npm run typecheck` 与 `npm run lint` 退出码 0（本轮 lint exit 0；typecheck exit 2，红在 shared/asr/list/sensevoice-core/index.ts(24,38)/(25,64) 的 @falcon/sensevoice/node-production 未声明/未安装，归 gap-ac332；本任务 delta 零新增 tsc 诊断）（待外部）
 
 ## DoD
 
@@ -59,19 +60,35 @@ L_G 该轴仍暗，理由：同上。
 
 ## 完成记录
 
-2026-11-29 执行（worktree `gap-ac-024-criterion-green-after-native-binding-repair`，分支 `task/gap-ac-024-criterion-green-after-native-binding-repair`，基线 develop `3254f059f`）：
+2026-11-29 第一轮执行（worktree `gap-ac-024-criterion-green-after-native-binding-repair`，分支 `task/gap-ac-024-criterion-green-after-native-binding-repair`，基线 develop `3254f059f`）：
 
 - AC1 判据：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/model-launch-spec.test.ts server/modules/providers/tests/model-spawn-env.test.ts` → EXIT=0，`tests 12 / pass 12 / fail 0`（~4.5s）。
 - AC2 官方复核：`quay goal gate AC-024 --root /data/home/yale/work/claudecodeui` → EXIT=0、verdict `pass`、reason `acceptance passed (exit 0)`；GateEvent timestamp `2026-11-29T11:01:54.818Z`（id `7b01f74d-bc0d-427c-b048-1afc4427b8d4`）；`.quay/gate-events.jsonl` 中 AC-024 尾事件即该 pass。
 - AC3 承重：12 条通过输出逐字含 `fake variant: a compile that omits the unset removal is caught by the contract` 与 `fake variant: under a lax LaunchSpecGuards the final-env contract above goes red, so the seam is load-bearing`；`LaunchSpecGuards` 仍被 `model-launch-spec.service.ts` 的 `DEFAULT_GUARDS` 生产消费（`guards: LaunchSpecGuards = DEFAULT_GUARDS`）。
 - AC4 溯源注释：两文件头各有 `ENV-MISSING native=better-sqlite3` 注记（`grep -c better-sqlite3` 各 5）；`git diff` 两文件各 +13 行，全部为注释，无 `test(` 块或断言改动。
 - AC5 回归：`passthrough-parity.test.ts` + `model-config-write-path.test.ts` → EXIT=0，`tests 9 / pass 9 / fail 0`。
-- AC6：`npm run lint` EXIT=0。`npm run typecheck` EXIT=2，但红点恰为 develop 既存的两条 `shared/asr/list/sensevoice-core/index.ts(24,38)/(25,64): error TS2307: Cannot find module '@falcon/sensevoice/node-production'`（主检出 develop 同红，属在飞 `gap-ac332-typecheck-red-sensevoice-core-falcon-import`）；`npx tsc -p server/tsconfig.json` 另跑一遍也只有这两条，本任务两改文件零 tsc 诊断，`npx tsc -p scripts/tsconfig.json` EXIT=0。按仓库既有做法（`oxlint-bare-exits-1-preexisting`：命令字面不可达时以「实质满足 + 记录既存基线红」勾选），本 delta 零新增类型错误，红由外任务负责。
+- AC6：`npm run lint` EXIT=0。`npm run typecheck` EXIT=2，红点恰为 develop 既存的 `shared/asr/list/sensevoice-core/index.ts(24,38)/(25,64): error TS2307: Cannot find module '@falcon/sensevoice/node-production'`（属在飞 `gap-ac332-typecheck-red-sensevoice-core-falcon-import`）。
+
+2026-11-29 第二轮复验（同一 worktree，已 merge develop `99b1ba8d9`；本次改判为 needs-human）：
+
+- 本任务的前提成立：`node -e "require('better-sqlite3')"` → OK；`node_modules/better-sqlite3/build/Release/better_sqlite3.node` 在位。AC-024 的红确已随该绑定修复消失。
+- AC1 复跑：`tests 12 / pass 12 / fail 0`，EXIT=0（3 条 fake variant 全在输出）。
+- AC5 复跑：`tests 9 / pass 9 / fail 0`，EXIT=0。
+- AC4：`grep -c better-sqlite3` 两文件各 5；`git diff develop..HEAD` 仍只有两文件各 +13 行注释。
+- AC2：AC-024 在 `.quay/gate-events.jsonl` 的最新事件仍为 `verdict=pass`（id `7b01f74d-bc0d-427c-b048-1afc4427b8d4` @ `2026-11-29T11:01:54.818Z`）。
+- AC6：lint EXIT=0（仅 warning）；`npx tsc -p server/tsconfig.json` EXIT=2，仅 `@falcon/sensevoice/node-production` 两条 TS2307。
+
+2026-11-29 方案 A 折叠（本条转 superseded）：
+
+- 任务前提已由现成读数关闭：本轮在 develop `ffaf41e43` 上实测 `quay goal gate AC-024 --root /data/home/yale/work/claudecodeui` → EXIT=0、verdict `pass`（GateEvent `2026-11-29T12:15:08.590Z`，treeSha `ba2028b9572c413cf2dad4ef5efae609161952e5`），`node -e "require('better-sqlite3')"` OK。AC-024 的判据与保证均未退化，无需再由一条任务持续挂账。
+- 本条唯一未落地的净新增产物是两个测试文件头的 +13 行注释（分支 `88ccc1a8f`，worktree 干净，`server/ src/ scripts/` 无其它 delta）。注释引用的 `scripts/repair-native-binding.mjs` 与 `ENV-MISSING native=better-sqlite3` 判词属于 `gap-better-sqlite3-binding-lost-after-ignore-scripts-install` 尚未落地的交付；单独合并会指向不存在的入口。
+- 处置：两个测试文件已通过 `task_write` 以 `(collateral: 内容逐字取自 task/gap-ac-024-criterion-green-after-native-binding-repair)` 补进该环境任务的 `## Touches`，与该任务的 `scripts/repair-native-binding.mjs`、preflight 判词同批落地。本条转 `superseded`，`supersededBy` 指向该环境任务。
+- 为什么不在本条推进：AC6（`npm run typecheck` exit 0）被 develop 既有 TS2307（`gap-ac332-typecheck-red-sensevoice-core-falcon-import`）阻塞；fan-in 基线 A/B 另被 develop red set 的 `provider-models.service.test.ts`（11-18 起，阻塞 40 任务）与 `voice-realtime-uplink-vad*.test.ts`（11-29 起）阻塞，且 typecheck 在基线重跑（只派发文件）中恒被判 `added`。这些都不是本条 delta 能修的。
 
 ## Blocker
 
-**2026-11-29T11:16:31.915Z — worker 未落地（exited-not-landed）**
+**2026-11-29T11:57:36.611Z — worker 未落地（exited-not-landed）**
 
 - 未落地原因：step=suite: not ok - server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts:   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,typecheck changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts,server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
 - run_id：wk-prod-anchor
-- session_id：6e79c589-82b8-43dc-b9b6-da4a1f51c312
+- session_id：ee4ab38f-37d3-4e26-b465-b2ec8e3276eb

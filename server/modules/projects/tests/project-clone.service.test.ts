@@ -181,3 +181,65 @@ test('startCloneProject completes and emits complete payload when git exits succ
   assert.equal(resolvedCompletePayload.message, 'Repository cloned successfully');
   assert.equal((resolvedCompletePayload.project.projectId as string) || '', 'project-1');
 });
+
+test('startCloneProject rejects with the registration error message when adding the project fails', async () => {
+  const gitProcess = createMockGitProcess();
+
+  const operation = await startCloneProject(
+    {
+      workspacePath: '/workspace/root',
+      githubUrl: 'https://github.com/example/repo.git',
+      userId: 1,
+    },
+    {
+      onProgress: () => undefined,
+      onComplete: () => undefined,
+    },
+    buildDependencies({
+      spawnGitClone: () => gitProcess as any,
+      registerProject: async () => {
+        throw new Error('database unavailable');
+      },
+    }),
+  );
+
+  const rejection = assert.rejects(operation.waitForCompletion, (error: unknown) => {
+    assert.ok(error instanceof AppError);
+    assert.equal(error.code, 'CLONE_PROJECT_REGISTRATION_FAILED');
+    assert.equal(error.message, 'Clone succeeded but failed to add project: database unavailable');
+    return true;
+  });
+  gitProcess.emit('close', 0);
+  await rejection;
+});
+
+test('startCloneProject falls back to its own wording when registration throws a non-Error', async () => {
+  const gitProcess = createMockGitProcess();
+
+  const operation = await startCloneProject(
+    {
+      workspacePath: '/workspace/root',
+      githubUrl: 'https://github.com/example/repo.git',
+      userId: 1,
+    },
+    {
+      onProgress: () => undefined,
+      onComplete: () => undefined,
+    },
+    buildDependencies({
+      spawnGitClone: () => gitProcess as any,
+      registerProject: async () => {
+        throw 'plain string value';
+      },
+    }),
+  );
+
+  const rejection = assert.rejects(operation.waitForCompletion, (error: unknown) => {
+    assert.ok(error instanceof AppError);
+    assert.equal(error.code, 'CLONE_PROJECT_REGISTRATION_FAILED');
+    assert.equal(error.message, 'Clone succeeded but failed to add project: Unexpected error');
+    return true;
+  });
+  gitProcess.emit('close', 0);
+  await rejection;
+});

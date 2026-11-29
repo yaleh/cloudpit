@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-readoptions
 title: "architecture-analysis: Byte-identical
   JSON.parse→object-non-array→Record<string,unknown> else {} reader declared
   twice in the same package's services (archgroup hash 9e58b558, 11 s"
-status: ready
+status: needs-human
 labels:
   - gap
   - routine-filed
@@ -49,11 +49,13 @@ Keep one readOptions in an existing scheduled-messages util module and import it
 - [x] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
 
 ## 验证记录
-- `tsc --noEmit -p server/tsconfig.json`：exit 0。
+- `tsc --noEmit -p server/tsconfig.json`：exit 0（当时树）。
 - `server/modules/scheduled-messages/tests/scheduled-messages.test.ts`：13 tests / 13 pass / 0 fail（含「the composer settings it was scheduled with travel with it」options 往返用例）。
 - archguard `detectDuplicates`（scope=server,src,shared，minStatements=4/minTokens=0）before=develop `c55048d10` / after=本 worktree：
   - develop：groupCount=35，目标组 `9e58b558f69bf88b`（readOptions ×2）在列。
   - worktree：groupCount=34，目标组已消失（`scheduledMsgGroups=0`）；minStatements=6 对照组 groupCount 1→1 稳定。
+- 2026-11-29 复验（合并 develop `58540917f` 后）：`grep -rn readOptions server/ src/ shared/` 只剩 `server/modules/context-events/tests/knowledge-activity-events.test.ts` 里一个**测试本地** helper（不同包、不同签名，不在本 finding 范围）；两个 service 均为 `readJsonRecord(row.options) ?? {}`；`scheduled-messages.test.ts` 仍 13/13 绿。
+- 2026-11-29 第三轮复验（merge develop `54c6b6e69` 后的 worktree `96803d41a`）：`scheduled-messages.test.ts` → `tests 13 / pass 13 / fail 0`，EXIT=0；`grep -rn readOptions server/ src/ shared/` 仍只剩上述 context-events 测试本地 helper；anti-drift `2 actual file(s), all within declared Touches (3 glob(s))` exit 0；`git diff --stat develop...HEAD` 恰为两个 service 文件（+4/−26）。
 
 ## ADR-007 暗轴记录
 - L_G archguard: duplicateGroups=34 (develop 对照 35), targetGroup=9e58b558f69bf88b removed, controlGroupCount=1, minStatements=4, minTokens=0, scope=server/src/shared
@@ -66,8 +68,8 @@ Keep one readOptions in an existing scheduled-messages util module and import it
 
 ## Blocker
 
-**2026-11-24T12:31:12.620Z — worker 未落地（exited-not-landed）**
+**2026-11-29T13:01:34.279Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-cli-contract.test.ts:   AssertionError [ERR_ASSERTION]: the real `claude` binary must be resolvable — the criterion may not skip or run empty
+- 未落地原因：step=suite: __PERFILE__ duration_ms=15534 typecheck passed=false end_ms=1795957088152 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,typecheck changed=-]
 - run_id：wk-prod-anchor
-- session_id：e1bd3e31-9c8e-4deb-83b5-84070d5be7aa
+- session_id：8575d56c-e02b-4a4f-9b45-9fe97d8ef4ff
