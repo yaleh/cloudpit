@@ -2,7 +2,7 @@ import { Navigate } from 'react-router-dom';
 
 import { useServerFeatures } from '@/shared/hooks/useServerFeatures';
 import CockpitPage from '@/modules/cockpit/workspace/CockpitPage';
-import CockpitRemote from '@/modules/cockpit/CockpitRemote';
+import CockpitRemote from '@/modules/cockpit/workspace/CockpitRemote';
 
 /**
  * The cockpit's route gate: the switch is the SERVER's answer, never a client preference.

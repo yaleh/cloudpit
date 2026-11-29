@@ -1,6 +1,6 @@
 import type { QuayFocusableObject, QuayObjectUri } from '@/shared/types';
 import { resolveVoiceReference } from '@/modules/chat';
-import type { CockpitProject, CockpitView } from '@/modules/cockpit/cockpitView';
+import type { CockpitProject, CockpitView } from '@/modules/cockpit/contract/cockpitView';
 
 /**
  * The cockpit's fast-path intent parser: deterministic, local, no network and no LLM.
