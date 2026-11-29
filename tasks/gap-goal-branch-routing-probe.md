@@ -27,10 +27,10 @@ goal_ac: AC-472
 
 ## AC
 
-- [ ] AC1 `node --test scripts/verify-goal-branch-routing.test.mjs` 退出码 0，tests>0、fail=0；覆盖匹配、不匹配、证据缺失三种夹具。
-- [ ] AC2 在工作树执行 `node scripts/verify-goal-branch-routing.mjs --goal GOAL-057 --task gap-goal-branch-routing-probe --json` 退出码 0；输出 `ok=true` 且 `mergeTarget=goal/GOAL-057`；`docs/evidence/goal-branch-routing-probe.md` 含该 `mergeTarget` 行；主检出 `.quay/worker-round.jsonl` 中本任务最近 dispatch 的 `merge_targets` 为 `goal/GOAL-057`。
-- [ ] AC3 `npm run typecheck` 与 `npm run lint` 退出码 0；新 `.mjs` 落在 `scripts/tsconfig.json` 的 strict + checkJs 约束内。
-- [ ] AC4 无业务代码：`git diff --name-only develop...HEAD` 只含本任务 Touches 的四个路径；`git status --porcelain` 为空。
+- [x] AC1 `node --test scripts/verify-goal-branch-routing.test.mjs` 退出码 0，tests>0、fail=0；覆盖匹配、不匹配、证据缺失三种夹具。
+- [x] AC2 在工作树执行 `node scripts/verify-goal-branch-routing.mjs --goal GOAL-057 --task gap-goal-branch-routing-probe --json` 退出码 0；输出 `ok=true` 且 `mergeTarget=goal/GOAL-057`；`docs/evidence/goal-branch-routing-probe.md` 含该 `mergeTarget` 行；主检出 `.quay/worker-round.jsonl` 中本任务最近 dispatch 的 `merge_targets` 为 `goal/GOAL-057`。
+- [x] AC3 `npm run typecheck` 与 `npm run lint` 退出码 0；新 `.mjs` 落在 `scripts/tsconfig.json` 的 strict + checkJs 约束内。
+- [x] AC4 无业务代码：`git diff --name-only develop...HEAD` 只含本任务 Touches 的四个路径；`git status --porcelain` 为空。
 
 ## DoD
 
@@ -45,3 +45,7 @@ goal_ac: AC-472
 - scripts/verify-goal-branch-routing.test.mjs (new)
 - docs/evidence/goal-branch-routing-probe.md (new)
 - tasks/gap-goal-branch-routing-probe.md
+
+## ADR-007 暗轴记录
+
+该轴仍暗,理由:本任务只新增 scripts 探针与 docs 证据，不触碰 src/server/shared 模块图，无 L_G/L_D 读数。
