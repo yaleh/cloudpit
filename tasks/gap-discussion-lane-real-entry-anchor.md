@@ -115,14 +115,6 @@ Test Files  1 failed (1)
 - docs/evidence/discussion-lane-candidate/discussion-created.png (new)
 - tasks/gap-discussion-lane-real-entry-anchor.md
 
-## Blocker
-
-**2026-11-29T18:27:11.931Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：AC 未全勾（checked 8/10，剩余未勾 2）——续做只需验证并勾选 AC
-- run_id：wk-prod-anchor
-- session_id：272b1e3d-df1a-460c-ac0a-e7c80fceb2ec
-
 ## Needs-Human
 
 **2026-11-30 — 机械工作已完成，park needs-human 等待 AC6 的人工裁定（执行者不得代写）**
@@ -142,3 +134,11 @@ Test Files  1 failed (1)
 - AC5：`npm run typecheck` exit 0；`npm run lint` exit 0（仅既有 warning）；anti-drift `ANTI-DRIFT OK … 10 actual file(s), all within declared Touches (14 glob(s))`；`git diff --name-only goal/GOAL-057...HEAD` 仍只含本任务 Touches 路径（10 个文件）。
 - AC4 本轮未重跑探针：产品代码自候选提交 `c356131d8` 起未变（上面 diff 只有文档与任务文件），记录中的 candidateSha / buildSha 绑定仍对应同一份构建产物。
 - L_G archguard: cycles=0 entities=1532 relations=7197
+
+## Blocker
+
+**2026-11-29T18:33:28.243Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：AC 未全勾（checked 9/10，剩余未勾 1）——续做只需验证并勾选 AC
+- run_id：wk-prod-anchor
+- session_id：ba0d4b88-2ef3-40c2-bd9d-1e34a8ff7cc4
