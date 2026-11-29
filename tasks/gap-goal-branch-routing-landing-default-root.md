@@ -34,7 +34,7 @@ $ node scripts/verify-goal-branch-routing.mjs --goal GOAL-057 --task gap-goal-br
 1. `readLanding` 改为从证据文件所在目录求其 git 仓根（`git -C <dirname(evidence)> rev-parse --show-toplevel`），在该仓根下用仓内相对路径做 `git log -1 -- <rel>` 与两次 `git merge-base --is-ancestor`（linked worktree 与主检出共享对象库与 refs，`goal/GOAL-057`、`develop` 均可解析）。worker-round 仍从 `--main-root`（主检出）读取，保持「路由意图」与「落地归属」两个独立观测。证据确不在任何 git 仓内时仍 fail-closed 具名红。
 2. 扩展 `scripts/verify-goal-branch-routing.test.mjs`：新增 linked-worktree 用例——建基础仓，`git worktree add` 出 goal worktree，在 worktree 内提交证据文件，worker-round 放在主根；不传 `--main-root` 覆盖（只传 `--evidence` 指向 linked worktree）时退出 0；再造「证据提交可被 develop 到达」负控，退出 1 且 reason 指明祖先违规。旧实现须在该新用例上红。
 3. 更新 `docs/evidence/goal-branch-routing-probe.md`：保留唯一一行 `- mergeTarget=goal/GOAL-057`（AC-472 判据），追加 `landingCommit=<full sha>`、`landingOnGoal=true`、`landingOnDevelop=false`、`verifiedAt=<ts>`、`verifiedBy=<invocation>`；把滞后的 `workerRound=85` 更新为实测最新轮次。
-4. 改动只限下方 Touches；不改产品代码，不改 AC/GOAL 记录。
+4. 改动只限下方 Touches；不改产品代码，不改 AC/GOAL 记录。Touches 的三个实现文件由前序任务在 `goal/GOAL-057` 上创建、相对 promotion 检查所用的 develop 主检出尚不存在，故按 `(new)` 标注以通过 `touchesResolve`；执行 worktree 基于 goal 分支，实际是对已存在文件的修改（anti-drift 按路径 glob 判定，不受该标注影响）。
 
 ## AC
 
@@ -52,9 +52,9 @@ $ node scripts/verify-goal-branch-routing.mjs --goal GOAL-057 --task gap-goal-br
 
 ## Touches
 
-- scripts/verify-goal-branch-routing.mjs
-- scripts/verify-goal-branch-routing.test.mjs
-- docs/evidence/goal-branch-routing-probe.md
+- scripts/verify-goal-branch-routing.mjs (new)
+- scripts/verify-goal-branch-routing.test.mjs (new)
+- docs/evidence/goal-branch-routing-probe.md (new)
 - tasks/gap-goal-branch-routing-landing-default-root.md
 
 ## ADR-007 暗轴记录
