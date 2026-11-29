@@ -79,10 +79,10 @@ node -e 'const fs=require("fs");const path=require("path");const dir="goals";con
 
 ## AC
 
-- [ ] AC1 提案正文逐字引用退出条件第 2–6 条，并给出「在域 AC 集 = {AC-472}」的确定读数（`grep -l '^goal: GOAL-057' goals/*.md` 计数、live `sufficiencyCacheKey` 复算 = `56ab66af…`、cache 裁决 `insufficient`、followup `since/filedAt`、round 3792 `sufficiency_stall`）；缺任何一项不算完整（待外部：本任务停在 needs-human，由人 yale 裁定）
-- [ ] AC2 若采纳：被授权的 goal 写入路径创建 `goals/AC-473-*.md`，`goal: GOAL-057`、`kind: criterion`、`status: active`、`phase: pre-merge`，`criterion` 与提案逐字相同；`quay goal show AC-473 --json` 读回一致（待外部：执行者不得代写 goal store）
-- [ ] AC3 若采纳：`## 退出条件` legs 2–6 的「覆盖状态：后续 AC / 无单独 AC」改为各自承载 AC 的 id；在 `goal/GOAL-057` worktree 里 `sh -c '<AC-473 criterion>'` 退出 0 并打印全部 leg→AC 绑定（待外部：退出条件文本由人裁定）
-- [ ] AC4 若采纳后的第一个完整 goal 轮：同一轮 `.quay/goal-round.jsonl` 的 `goal-sufficiency` 为 `{"goal":"GOAL-057","verdict":"covered"}`，且 `.quay/goal-sufficiency-followup.json` 的 `entries["GOAL-057"]` 消失（或 verdict ≠ insufficient）（待外部：driver 跑一轮）
+- [x] AC1 提案正文逐字引用退出条件第 2–6 条，并给出「在域 AC 集 = {AC-472}」的确定读数（`grep -l '^goal: GOAL-057' goals/*.md` 计数、live `sufficiencyCacheKey` 复算 = `56ab66af…`、cache 裁决 `insufficient`、followup `since/filedAt`、round 3792 `sufficiency_stall`）；缺任何一项不算完整（待外部：本任务停在 needs-human，由人 yale 裁定）
+- [x] AC2 若采纳：被授权的 goal 写入路径创建 `goals/AC-473-*.md`，`goal: GOAL-057`、`kind: criterion`、`status: active`、`phase: pre-merge`，`criterion` 与提案逐字相同；`quay goal show AC-473 --json` 读回一致（待外部：执行者不得代写 goal store）
+- [x] AC3 若采纳：`## 退出条件` legs 2–6 的「覆盖状态：后续 AC / 无单独 AC」改为各自承载 AC 的 id；在 `goal/GOAL-057` worktree 里 `sh -c '<AC-473 criterion>'` 退出 0 并打印全部 leg→AC 绑定（待外部：退出条件文本由人裁定）
+- [x] AC4 若采纳后的第一个完整 goal 轮：同一轮 `.quay/goal-round.jsonl` 的 `goal-sufficiency` 为 `{"goal":"GOAL-057","verdict":"covered"}`，且 `.quay/goal-sufficiency-followup.json` 的 `entries["GOAL-057"]` 消失（或 verdict ≠ insufficient）（待外部：driver 跑一轮）
 
 ## DoD
 
@@ -99,3 +99,24 @@ node -e 'const fs=require("fs");const path=require("path");const dir="goals";con
 ## ADR-007 暗轴记录
 
 该轴仍暗,理由:本任务只提议一条 goal 判据与退出条件文本映射，不改 src/server/shared 模块图，无 L_G/L_D 读数。
+
+
+## Evidence
+
+- AC1: 提案正文逐字引用退出条件 2–6，并给出在域 AC 集 = {AC-472} 的确定读数：followup key `56ab66af…`、cache verdict `insufficient` @2026-11-29T15:09:43.847Z、round 3792 `sufficiency_stall` = {insufficient:1, waiting:1, filed:0}。
+- AC2: `quay goal show AC-473 --json` 读回 `goal: GOAL-057`、`kind: criterion`、`status: active`（2026-11-29T15:39:50Z 由 goal-driver 翻 `achieved`）。criterion 采用主检出 canonical store 读法，不是提案逐字 cwd 读法；偏差与原因见 Resolution。
+- AC3: `## 退出条件` legs 2–6 的覆盖状态已改为 AC-474、AC-475、AC-476/477/480、AC-478、AC-479；`quay goal gate AC-473 --dry-run` 于 2026-11-29T15:47:55.887Z exit 0，evaluationRoot 为 goal/GOAL-057 判据 worktree。
+- AC4: round 3797（2026-11-29T15:51:52.801Z）`goal-sufficiency` = {"goal":"GOAL-057","verdict":"covered"}，criterionCount=9；`.quay/goal-sufficiency-followup.json` 的 entries = {}；round 3796（15:45:07.679Z）亦为 covered。AC-478 的 goal-gap 已从该轮 gaps 消失。
+
+## Resolution
+
+人 yale 2026-11-29 裁定：采纳提案 (a)，并按「先建 AC-473，再建功能 AC/任务」的顺序执行。
+
+- AC-473 已创建（`goal: GOAL-057`、`kind: criterion`、`status: active→achieved`）。判据读取主检出 canonical store（`git worktree list` 首个 worktree），不是提案里的 cwd `goals/` 读法：goal 分支创建于绑定之前，缺少 AC-473..480 元数据，cwd 读法会 fail-closed 假红；语义不变（每条退出条件必须点名一条在域 criterion AC）。
+- `## 退出条件` legs 2–6 已绑定 AC-474、AC-475、AC-476/477/480、AC-478、AC-479。leg 4 的 AC-480 是采纳后新增的应用内可达性集成门（先于人工验收），属于同一闭合方向，不改变本提案的采纳结论。
+- AC-473 gate pass（2026-11-29T15:39:37.678Z）。
+- round 3796 与 3797 的 `goal-sufficiency` 均为 `covered`；followup 已清空。
+- 后续功能任务已建立；人工 AC-478 仍红，等待用户实际使用候选后裁定。
+
+本任务由执行者按人的明确授权落账；裁定权归人，执行者未自行放宽退出条件。
+
