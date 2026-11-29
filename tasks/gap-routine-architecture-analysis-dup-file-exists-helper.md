@@ -63,3 +63,11 @@ Hoist one `pathExists` into `server/shared` (or an existing fs helper) and impor
 - `server/modules/providers/services/session-synchronizer.service.ts`
 - `server/shared/utils/files.ts`
 - `tasks/gap-routine-architecture-analysis-dup-file-exists-helper.md`
+
+## Blocker
+
+**2026-11-29T11:42:06.771Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts:   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,typecheck changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts,server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
+- run_id：wk-prod-anchor
+- session_id：886c0a15-1703-44e4-a72f-101ae27f3d17
