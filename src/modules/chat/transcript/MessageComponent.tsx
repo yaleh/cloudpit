@@ -285,13 +285,19 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
   /**
    * Whether the assistant bar offers "start a discussion here".
    *
-   * The anchor is the reply row's own `transcriptAnchorId` — the uuid the source
-   * transcript carries — because that is what the server validates the branch
-   * against. It is offered on a settled reply only, and only where a discussion
-   * host is mounted; outside a workspace there is nothing to start one with.
+   * The anchor is the reply row's `forkAnchorId` — the provider's own id for the
+   * turn-ending assistant row (Claude: that row's `uuid`; Codex: the turn id).
+   * It is the only transcript row id a real provider stamps on an assistant
+   * reply: `transcriptAnchorId` is deliberately the *user* input row's (shared
+   * by editing, the turn outline and the `aroundId` window), so reading it here
+   * made the entry unreachable on every real transcript. The server accepts both
+   * row types (`ANCHOR_ROW_TYPES`) and forks at this id, which is the same cut
+   * "fork from this answer" makes. It is offered on a settled reply only, and
+   * only where a discussion host is mounted; outside a workspace there is
+   * nothing to start one with.
    */
   const discussionAnchorId = message.type === 'assistant' && !message.isThinking
-    ? message.transcriptAnchorId ?? null
+    ? message.forkAnchorId ?? null
     : null;
   const shouldShowStartDiscussion = Boolean(discussionLane && discussionAnchorId && !isInFlightTurn);
 

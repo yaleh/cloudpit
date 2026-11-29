@@ -80,3 +80,12 @@ export type { CreatedChatSession } from '@/modules/chat-session';
  */
 export { Markdown } from '@/modules/chat/ui/Markdown';
 export { default as MessageCopyControl } from '@/modules/chat/transcript/MessageCopyControl';
+/**
+ * One transcript row, drawn by the same component the main transcript uses.
+ *
+ * Exported for the discussion lane's criteria: the "start a discussion here"
+ * entry is rendered by this component from the row's provider anchor, so a
+ * criterion that must prove a REAL transcript reaches it has to mount this
+ * component rather than a copy that could agree with itself.
+ */
+export { default as MessageComponent } from '@/modules/chat/transcript/MessageComponent';

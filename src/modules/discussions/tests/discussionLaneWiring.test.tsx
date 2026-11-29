@@ -60,13 +60,19 @@ const PROJECT: Project = {
 };
 const SESSION: ProjectSession = { id: SESSION_ID };
 
-/** The assistant answer that carries the lane entry. Its anchor is the branch point. */
+/**
+ * The assistant answer that carries the lane entry. Its anchor is the branch
+ * point: `forkAnchorId`, the provider's id for the turn-ending assistant row.
+ * The real providers never stamp `transcriptAnchorId` on an assistant row (it
+ * belongs to the user input row), so a fixture that carried one there would be
+ * testing a shape the product cannot produce.
+ */
 const ANSWER_ANCHOR = 'a2-uuid';
 const ANSWER_ROW = {
   type: 'assistant',
   content: 'first answer',
   timestamp: '2026-08-23T10:00:03.000Z',
-  transcriptAnchorId: ANSWER_ANCHOR,
+  forkAnchorId: ANSWER_ANCHOR,
 } as unknown as ChatMessage;
 const PROMPT_ROW = {
   type: 'user',
