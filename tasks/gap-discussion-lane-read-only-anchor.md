@@ -28,11 +28,11 @@ goal_ac: AC-474
 - [ ] AC1 `npx tsx --tsconfig server/tsconfig.json --test server/modules/discussions/tests/discussions-readonly-anchor.test.ts` 退出码 0，tests>0、fail=0。
 - [ ] AC2 测试内含负对照：移除只读策略、或将锚点改为下一帧，均使其变红；记录两臂输出。
 - [ ] AC3 `npm run typecheck`、`npm run lint` 退出码 0。
-- [ ] AC4 `git diff --name-only goal/GOAL-057...HEAD` 只含本任务自有改动（goal 分支既有落地不计；机械 anti-drift 以 merge-target 为准）本任务 Touches 的路径；`git status --porcelain` 为空。
+- [ ] AC4 `git diff --name-only develop...HEAD` 只含本任务 Touches 的路径；`git status --porcelain` 为空。
 
 ## DoD
 
-- 真实创建讨论并证明：服务端只读策略跨首轮/恢复生效；主线持续写入时前缀不泄入；写工具与执行型工具确实被拒，不是仅提示词约束。
+- 真实创建讨论并证明：服务端只读策略跨首轮/恢复生效；主线持续写入时前缀不泄露；写工具与执行型工具确实被拒，不是仅提示词约束。
 - 复用现有 fork provider；不复制 fork 实现；改动范围与 Touches 一致。
 - 若发现现有 runtime 无法在不碰产品代码的情况下强制只读，停下并 park needs-human，写清缺口与拟改文件，不降级为 `allowedTools` 或 UI 标签。
 
@@ -41,4 +41,6 @@ goal_ac: AC-474
 - server/modules/discussions/discussion-read-only-policy.ts (new)
 - server/modules/discussions/discussion-lane.service.ts (new)
 - server/modules/discussions/tests/discussions-readonly-anchor.test.ts (new)
+- server/shared/tests/cloudpit-goal-exit-gate.test.ts
+- server/shared/tests/cloudpit-goal-exit-gate.baseline.json
 - tasks/gap-discussion-lane-read-only-anchor.md

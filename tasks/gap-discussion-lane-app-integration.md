@@ -42,7 +42,7 @@ goal_ac: AC-480
 - [ ] AC1 `npx vitest run src/modules/discussions/tests/discussionLaneWiring.test.tsx` 退出码 0，tests>0、fail=0；测试挂载真实应用组件树而非仅渲染新组件。
 - [ ] AC2 `npx tsx --tsconfig server/tsconfig.json --test server/modules/discussions/tests/discussions-routes.test.ts` 退出码 0，tests>0、fail=0；覆盖创建、列出、结束、继续、打开、收回。
 - [ ] AC3 负对照：移除 `WorkspaceMain` 的宿主挂载、或把侧栏收纳改成纯前端过滤，测试必须红；记录两臂输出。
-- [ ] AC4 `npm run typecheck`、`npm run lint` 退出码 0；`server/index.ts` 行数不高于 oversize 基线；`git diff --name-only goal/GOAL-057...HEAD` 只含本任务自有改动（goal 分支既有落地不计；机械 anti-drift 以 merge-target 为准） Touches。
+- [ ] AC4 `npm run typecheck`、`npm run lint` 退出码 0；`server/index.ts` 行数不高于 oversize 基线；`git diff --name-only goal/GOAL-057...HEAD` 只含本任务 Touches 的路径（goal 分支既有落地不计；机械 anti-drift 以 merge-target 为准）。
 
 ## DoD
 
