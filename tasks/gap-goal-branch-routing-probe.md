@@ -1,7 +1,7 @@
 ---
 id: gap-goal-branch-routing-probe
 title: Goal branch 路由探针：不产生业务代码，确认任务 merge target 为 goal/GOAL-057 而非 develop
-status: todo
+status: ready
 labels:
   - gap
 parent: null
