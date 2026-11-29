@@ -1,7 +1,7 @@
 ---
 id: AC-472
 title: Goal branch 路由探针：任务 merge target 为 goal/GOAL-057，探针落在该分支而非 develop
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-057
 criterion: node -e 'const fs=require("fs");const
@@ -24,6 +24,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-11-29T15:39:50.810Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured
