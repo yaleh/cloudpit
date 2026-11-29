@@ -38,19 +38,65 @@ AC-478（人工验收记录）仍为红：`quay goal gate AC-478 --dry-run` 在�
 
 ## AC
 
-- [ ] AC1 `npx vitest run src/modules/discussions/tests/discussionLaneEntryRealProvider.test.tsx` 退出码 0，tests>0、fail=0；用例的行来自真实 provider 归一化（assistant 行带 `forkAnchorId`、不带 `transcriptAnchorId`），断言真实 `MessageComponent` 渲染出 `[data-action="start-discussion"]` 且锚等于回复行 uuid。
-- [ ] AC2 负控：把 `discussionAnchorId` 改回读 assistant 行的 `transcriptAnchorId`（或移除入口渲染）时 AC1 必须红；记录两臂输出。
-- [ ] AC3 `npx vitest run src/modules/discussions/tests/discussionLaneWiring.test.tsx` 退出码 0；其 assistant 夹具已改为真实形状（仅 `forkAnchorId`），不再依赖生产不存在的 `transcriptAnchorId`。
-- [ ] AC4 在 goal/GOAL-057 worktree 真跑 `node scripts/verify-discussion-lane-acceptance.mjs --worktree . --out tmp/discussion-acceptance --json` 退出码 0，记录 `laneEntryVisible: true` 与 `discussionCreated: true`；`docs/evidence/discussion-lane-candidate.json` 的 `candidateSha` 等于本次提交、`buildSha` 与 `/health` 一致；记录与截图含真实浏览器证据。
-- [ ] AC5 `npm run typecheck`、`npm run lint` 退出码 0；`git diff --name-only goal/GOAL-057...HEAD` 只含本任务 Touches 的路径（goal 分支既有落地不计）。
+- [x] AC1 `npx vitest run src/modules/discussions/tests/discussionLaneEntryRealProvider.test.tsx` 退出码 0，tests>0、fail=0；用例的行来自真实 provider 归一化（assistant 行带 `forkAnchorId`、不带 `transcriptAnchorId`），断言真实 `MessageComponent` 渲染出 `[data-action="start-discussion"]` 且锚等于回复行 uuid。
+- [x] AC2 负控：把 `discussionAnchorId` 改回读 assistant 行的 `transcriptAnchorId`（或移除入口渲染）时 AC1 必须红；记录两臂输出。
+- [x] AC3 `npx vitest run src/modules/discussions/tests/discussionLaneWiring.test.tsx` 退出码 0；其 assistant 夹具已改为真实形状（仅 `forkAnchorId`），不再依赖生产不存在的 `transcriptAnchorId`。
+- [x] AC4 在 goal/GOAL-057 worktree 真跑 `node scripts/verify-discussion-lane-acceptance.mjs --worktree . --out tmp/discussion-acceptance --json` 退出码 0，记录 `laneEntryVisible: true` 与 `discussionCreated: true`；`docs/evidence/discussion-lane-candidate.json` 的 `candidateSha` 等于本次提交、`buildSha` 与 `/health` 一致；记录与截图含真实浏览器证据。
+- [x] AC5 `npm run typecheck`、`npm run lint` 退出码 0；`git diff --name-only goal/GOAL-057...HEAD` 只含本任务 Touches 的路径（goal 分支既有落地不计）。
 - [ ] AC6 用户实际使用候选并通过后，由用户本人写入 `docs/evidence/discussion-lane-human-acceptance.json`（`approved: true`、40 位十六进制 `candidateSha`、非空 `approvedBy`）；该记录由用户裁定，执行者只提供候选、URL、测试账号与读数，不预填、不代写。
 
 ## DoD
 
-- [ ] 真实应用可达：goal 分支候选上，一条已结束回合的 assistant 回复渲染讨论入口；真实浏览器点击后 fork 出只读讨论并导航到它，而不是仅有 vitest 假形状。
-- [ ] 锚是真实 transcript 行 id（服务端 `ANCHOR_ROW_TYPES` 接受、fork 按它切），`transcriptAnchorId` 仍只属于 user 行，编辑/outline/aroundId 的语义未被移动。
-- [ ] 候选记录以本次提交重建，candidate SHA 与 buildSha 绑定；改动集合与 Touches 一致。
+- [x] 真实应用可达：goal 分支候选上，一条已结束回合的 assistant 回复渲染讨论入口；真实浏览器点击后 fork 出只读讨论并导航到它，而不是仅有 vitest 假形状。
+- [x] 锚是真实 transcript 行 id（服务端 `ANCHOR_ROW_TYPES` 接受、fork 按它切），`transcriptAnchorId` 仍只属于 user 行，编辑/outline/aroundId 的语义未被移动。
+- [x] 候选记录以本次提交重建，candidate SHA 与 buildSha 绑定；改动集合与 Touches 一致。
 - [ ] 机械工作完成后任务 park needs-human，等待 AC6 的用户裁定；在此之前不翻 done、不申请合回 develop。
+
+## 执行记录（证据）
+
+**AC1（正臂）** — `npx vitest run src/modules/discussions/tests/discussionLaneEntryRealProvider.test.tsx`：
+
+```
+✓ src/modules/discussions/tests/discussionLaneEntryRealProvider.test.tsx (2 tests) 693ms
+Test Files  1 passed (1)
+     Tests  2 passed (2)
+```
+
+用例 1 的行来自 `ClaudeSessionsProvider.fetchHistory`（tsx 子进程读 fixture JSONL）：user 行 `transcriptAnchorId=<prompt uuid>`、无 `forkAnchorId`；assistant 行 `forkAnchorId=<reply uuid>`、`transcriptAnchorId === undefined`。用例 2 把该 `NormalizedMessage[]` 经 shipped `normalizedToChatMessages` 转成 `ChatMessage[]`，挂载 shipped `MessageComponent`，断言 `button[data-action="start-discussion"]` 存在、点击后 `startDiscussion` 收到 reply uuid（且不等于 user uuid）。
+
+**AC2（负控臂）** — 把 `discussionAnchorId` 改回 `message.transcriptAnchorId ?? null` 后同一命令：
+
+```
+× the real MessageComponent renders the discussion entry on that reply, anchored at its uuid
+AssertionError: the assistant answer must offer the discussion entry; DOM: <div data-message-timestamp="…" data-message-style="assistant" …>
+  Expected: true
+  Received: null
+Test Files  1 failed (1)
+     Tests  1 failed | 1 passed (2)
+```
+
+改回 `forkAnchorId` 后两臂全绿（上面 AC1 的读数）。
+
+**AC3** — `npx vitest run src/modules/discussions/tests/discussionLaneWiring.test.tsx` → `3 passed`；`ANSWER_ROW` 现在只带 `forkAnchorId: ANSWER_ANCHOR`（`PROMPT_ROW` 仍带 user 行真实的 `transcriptAnchorId`）。
+
+**AC4** — 探针在 goal/GOAL-057 worktree 真跑（真实 systemd 隔离实例 + 真实 Chromium；探针本身修掉一处真 bug：`page.waitForFunction` 的字符串形式按表达式求值、不绑定实参，导致 `discussionCreated` 在导航前就被记为 false，见 `scripts/verify-discussion-lane-acceptance.mjs` 的 `waitForUrlChange`）：
+
+```json
+{"ok":true,"real":true,"candidateSha":"c356131d81178cb8e2868c6295f6e4b4705ea91e","goalRef":"goal/GOAL-057",
+ "unit":"cloudpit-acceptance-cf7ad7ec784187b5","url":"http://127.0.0.1:19419","port":19419,
+ "buildSha":"c356131d81178cb8e2868c6295f6e4b4705ea91e","laneEntryVisible":true,"discussionCreated":true,
+ "discussionUrl":"http://127.0.0.1:19419/session/94e6c286-e273-4a2c-820a-179b43dffeee",
+ "screenshots":["docs/evidence/discussion-lane-candidate/login.png","docs/evidence/discussion-lane-candidate/session.png","docs/evidence/discussion-lane-candidate/discussion-created.png"],
+ "contentSha256":"50a73973b589060e4f90320c60e27a97ba9370fbe85148f3724cff6c903c70cf","stopped":true}
+```
+
+记录自检：`instance.buildSha == instance.health.buildSha == candidate.sha == c356131d8…`；`candidate.clean == true`；探针停实例后 residual 全 0；`docs/evidence/discussion-lane-human-acceptance.json` 仍不存在（执行者未创建）。
+
+**AC5** — `npm run typecheck` → exit 0（tsconfig + server/tsconfig + scripts/tsconfig）；`npm run lint` → exit 0（0 error）；anti-drift Touches → `ANTI-DRIFT OK … 10 actual file(s), all within declared Touches (14 glob(s))`；`git diff --name-only goal/GOAL-057...HEAD` 只含：`docs/evidence/discussion-lane-candidate{,.json,/session.png,/discussion-created.png}`、`scripts/verify-discussion-lane-acceptance.mjs`、`src/modules/chat/index.ts`、`src/modules/chat/transcript/MessageComponent.tsx`、`src/modules/discussions/tests/discussionLaneEntryRealProvider.test.tsx`、`src/modules/discussions/tests/discussionLaneWiring.test.tsx`、`tasks/gap-discussion-lane-real-entry-anchor.md`。合并 develop 后复跑 typecheck / lint / 两条判据 / `frontend-import-cycle-budget`（15 pass, 0 fail）全绿。
+
+- L_G archguard: cycles=0 entities=1532 relations=7197 (scope=src, `archguard query --scope src --cycles` -> "No dependency cycles detected")
+
+**AC6（未完成，park needs-human）** — 机械工作已交付候选；人工通过记录必须由用户实际使用后写入。⛔ 注意：候选点击入口后**确实**创建讨论并导航到 `/session/<discussionSessionId>`，但该讨论会话没有 `sessions` 行（`POST /api/discussions` 只写讨论记录与 fork transcript，不注册 app 会话；`discussion-lane.service.ts` 的 `startOrResume` 也没有 HTTP 入口），所以聊天面板落空（侧栏 Discussions 集合可见）。入口与创建是真实可达的；「打开讨论能看到只读对话」属于讨论 lane 的会话装配（read-only launch 接线）另一机制，超出本任务 Touches，需另立任务或由用户裁定是否接受当前候选。
 
 ## Touches
 
