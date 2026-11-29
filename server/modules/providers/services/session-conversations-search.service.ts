@@ -718,11 +718,15 @@ function buildProjectBuckets(searchableSessions: SearchableSessionRow[]): Projec
  * Executes ripgrep with the file list explicitly provided from sessionsDb jsonl paths.
  *
  * This avoids recursive directory walks and uses a fixed known candidate list.
+ *
+ * Exported so a criterion can drive it against a deliberately absent binary and read the named
+ * error below; `rgBinaryPath` exists for that injection (production callers take the default).
  */
-async function runRipgrepFilesWithMatches(
+export async function runRipgrepFilesWithMatches(
   pattern: string,
   filePaths: string[],
   signal?: AbortSignal,
+  rgBinaryPath: string = rgPath,
 ): Promise<Set<string>> {
   if (!pattern || filePaths.length === 0 || signal?.aborted) {
     return new Set();
@@ -738,7 +742,7 @@ async function runRipgrepFilesWithMatches(
       pattern,
       ...filePaths,
     ];
-    const rg = spawn(rgPath, args, {
+    const rg = spawn(rgBinaryPath, args, {
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     });
@@ -771,6 +775,24 @@ async function runRipgrepFilesWithMatches(
 
       if (aborted || signal?.aborted) {
         resolve(new Set());
+        return;
+      }
+
+      // A missing binary is a toolchain failure, not "this query matched nothing". Left as the raw
+      // ENOENT it reaches the route's catch, which can only say "Search failed" — the sidebar then
+      // renders "No results found", and AC-207 read exactly that for 30 seconds on 2026-11-27 while
+      // the real fault was one missing file. Name the path and the repair so the log is attributable.
+      const errno = error as NodeJS.ErrnoException;
+      if (errno?.code === 'ENOENT') {
+        const postinstallPath = path.join(path.dirname(rgBinaryPath), '..', 'lib', 'postinstall.js');
+        reject(
+          new Error(
+            `ripgrep binary missing or not executable at ${rgBinaryPath} (spawn ENOENT). `
+            + "@vscode/ripgrep's postinstall did not produce it; repair with "
+            + '`npm rebuild @vscode/ripgrep` '
+            + `or \`node ${postinstallPath}\`.`,
+          ),
+        );
         return;
       }
 
