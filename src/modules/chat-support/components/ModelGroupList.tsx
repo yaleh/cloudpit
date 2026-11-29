@@ -1,31 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 
-import type { LLMProvider, ProviderModelOption } from "@/shared/types";
-import { Badge, CommandGroup, CommandItem, LLMProviderLogo } from "@/shared/ui";
+import type { LLMProvider } from "@/shared/types";
 import {
-  modelOptionDisplayName,
-  readModelOptionProviderId,
-  readModelProviderId,
-} from "@/shared/utils";
-
-/**
- * One branch of the model picker.
- *
- * `provider` is what selecting a model in this branch sets, kept separate from
- * the branch itself so a branch does not have to be a provider: a catalog whose
- * rows name an upstream provider is grouped by model, and every one of those
- * branches still selects under its own provider.
- */
-export type ModelGroup = {
-  key: string;
-  provider: LLMProvider;
-  name: string;
-  models: ProviderModelOption[];
-};
+  modelOfferLabel,
+  modelRouteLabel,
+  type AssistantCatalog,
+  type ModelOffer,
+} from "@/shared/modelCatalog";
+import { readModelProviderId } from "@/shared/utils";
+import { Badge, CommandGroup, CommandItem, LLMProviderLogo } from "@/shared/ui";
 
 type ModelGroupListProps = {
-  groups: ModelGroup[];
+  /**
+   * One section per assistant, already normalized. A section's stable identity
+   * is the assistant (the runtime), never a model or a vendor; its routes are a
+   * view inside that section.
+   */
+  sections: AssistantCatalog[];
   provider: LLMProvider;
   currentModel: string;
   /**
@@ -36,9 +28,11 @@ type ModelGroupListProps = {
    */
   currentModelProviderId?: string | null;
   loading: boolean;
-  /** While searching, every branch is shown open — a hit inside a collapsed one would be invisible. */
+  /** While searching, every branch is shown open and flattened — a hit inside a collapsed route would be invisible. */
   searching: boolean;
-  /** Receives the clicked row's full identity: the model id plus the upstream provider it runs under. */
+  /** The label the bare identity is shown under when a section has several routes. */
+  defaultRouteLabel: string;
+  /** Receives the clicked row's full identity: the model id plus the upstream route it runs under. */
   onSelect: (provider: LLMProvider, model: string, modelProviderId: string | null) => void;
   loadingLabel: string;
 };
@@ -56,12 +50,13 @@ function readCollapsed(): string[] {
 }
 
 export default function ModelGroupList({
-  groups,
+  sections,
   provider,
   currentModel,
   currentModelProviderId = null,
   loading,
   searching,
+  defaultRouteLabel,
   onSelect,
   loadingLabel,
 }: ModelGroupListProps) {
@@ -85,14 +80,63 @@ export default function ModelGroupList({
     }
   }, [collapsedKeys]);
 
+  const renderOffer = (section: AssistantCatalog, offer: ModelOffer, showBinding: boolean) => {
+    const bindingId = offer.binding?.id ?? null;
+    const rowLabel = modelOfferLabel(offer, showBinding);
+    const isSelected = provider === section.provider
+      && currentModel === offer.target.model
+      && readModelProviderId(currentModelProviderId) === bindingId;
+
+    return (
+      <CommandItem
+        key={`${section.key}-${bindingId ?? "default"}-${offer.target.model}`}
+        value={[
+          section.productLabel,
+          section.vendorLabel,
+          offer.binding?.label,
+          rowLabel,
+          offer.target.model,
+          offer.option.description ?? "",
+        ].filter(Boolean).join(" ")}
+        onSelect={() => onSelect(section.provider, offer.target.model, bindingId)}
+        className="ml-4 border-l border-border/40 pl-4"
+        data-model-value={offer.target.model}
+        data-model-provider-id={bindingId ?? undefined}
+        data-model-selected={isSelected ? "true" : "false"}
+      >
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="truncate">{offer.modelLabel}</span>
+            {offer.binding !== null && showBinding && (
+              <span className="shrink-0 text-[10px] text-muted-foreground">
+                ({offer.binding.label})
+              </span>
+            )}
+            {offer.option.isCustom && (
+              <Badge className="h-4 shrink-0 rounded-full px-1.5 text-[8px]">Custom</Badge>
+            )}
+          </div>
+          {offer.modelLabel !== offer.target.model && (
+            <div className="truncate font-mono text-[10px] text-muted-foreground">
+              {offer.target.model}
+            </div>
+          )}
+        </div>
+        {isSelected && <Check className="ml-auto h-4 w-4 shrink-0 text-primary" />}
+      </CommandItem>
+    );
+  }
+
   return (
     <>
-      {groups.map((group, index) => {
-        const isCollapsed = collapsed.has(group.key) && !searching;
+      {sections.map((section, index) => {
+        const isCollapsed = collapsed.has(section.key) && !searching;
+        const showRoutes = !searching && section.hasMultipleRoutes;
+        const showBindingInRow = searching || !section.hasMultipleRoutes;
 
         return (
           <CommandGroup
-            key={group.key}
+            key={section.key}
             className={
               index > 0
                 ? "border-t border-border/40 [&_[cmdk-group-heading]]:mt-1 [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider"
@@ -101,26 +145,31 @@ export default function ModelGroupList({
             heading={
               <button
                 type="button"
-                onClick={() => toggle(group.key)}
+                onClick={() => toggle(section.key)}
                 className="flex w-full items-center gap-1.5 text-left hover:text-foreground"
                 aria-expanded={!isCollapsed}
-                data-model-group-key={group.key}
-                data-model-group-provider={group.provider}
+                data-model-group-key={section.key}
+                data-model-group-provider={section.provider}
               >
                 {isCollapsed ? (
                   <ChevronRight className="h-3 w-3 shrink-0" />
                 ) : (
                   <ChevronDown className="h-3 w-3 shrink-0" />
                 )}
-                <LLMProviderLogo provider={group.provider} className="h-3.5 w-3.5 shrink-0" />
-                {group.name}
+                <LLMProviderLogo provider={section.provider} className="h-3.5 w-3.5 shrink-0" />
+                {section.productLabel}
+                {section.vendorLabel !== null && section.vendorLabel !== section.productLabel && (
+                  <span className="text-[10px] font-normal normal-case tracking-normal text-muted-foreground">
+                    · {section.vendorLabel}
+                  </span>
+                )}
                 <span className="ml-auto text-[10px] font-normal normal-case tracking-normal text-muted-foreground">
-                  {group.models.length}
+                  {section.offers.length}
                 </span>
               </button>
             }
           >
-            {group.models.length === 0 && loading ? (
+            {section.offers.length === 0 && loading ? (
               <CommandItem disabled className="ml-4 border-l border-border/40 pl-4 text-muted-foreground">
                 {loadingLabel}
               </CommandItem>
@@ -131,62 +180,39 @@ export default function ModelGroupList({
               items are all gone, and a vanished heading cannot be clicked open
               again. This row doubles as that click target.
             */}
-            {isCollapsed && group.models.length > 0 ? (
+            {isCollapsed && section.offers.length > 0 ? (
               <CommandItem
-                value={`${group.name} show`}
-                onSelect={() => toggle(group.key)}
+                value={`${section.productLabel} show`}
+                onSelect={() => toggle(section.key)}
                 className="ml-4 border-l border-border/40 pl-4 text-[11px] text-muted-foreground"
               >
-                {group.models.length} hidden — click to show
+                {section.offers.length} hidden — click to show
               </CommandItem>
             ) : null}
 
-            {!isCollapsed && group.models.map((model) => {
-              const providerId = readModelOptionProviderId(model);
-              /*
-                A bound row says which upstream provider it runs under; an
-                unbound row stays bare and inherits the provider's default. The
-                server already appends ` · id` to a bound row's label, so the
-                name is read without that suffix before this one is composed.
-              */
-              const modelName = modelOptionDisplayName(model, providerId);
-              const rowLabel = providerId === null ? modelName : `${modelName} (${providerId})`;
-              const isSelected = provider === group.provider
-                && currentModel === model.value
-                && readModelProviderId(currentModelProviderId) === providerId;
-
-              return (
-                <CommandItem
-                  key={`${group.key}-${model.value}-${providerId ?? ""}`}
-                  value={`${group.name} ${rowLabel} ${model.value} ${model.description || ""}`}
-                  onSelect={() => onSelect(group.provider, model.value, providerId)}
-                  className="ml-4 border-l border-border/40 pl-4"
-                  data-model-value={model.value}
-                  data-model-provider-id={providerId ?? undefined}
-                  data-model-selected={isSelected ? "true" : "false"}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="truncate">{modelName}</span>
-                      {providerId !== null && (
-                        <span className="shrink-0 text-[10px] text-muted-foreground">
-                          ({providerId})
-                        </span>
-                      )}
-                      {model.isCustom && (
-                        <Badge className="h-4 shrink-0 rounded-full px-1.5 text-[8px]">Custom</Badge>
-                      )}
+            {!isCollapsed && showRoutes && section.routes
+              .filter((route) => route.offers.length > 0)
+              .map((route) => {
+                const routeLabel = modelRouteLabel(route, defaultRouteLabel);
+                return (
+                  <div
+                    key={route.key}
+                    role="group"
+                    aria-label={routeLabel}
+                    data-model-route-key={route.key}
+                    data-model-route-label={routeLabel}
+                    data-model-route-provider={section.provider}
+                  >
+                    <div className="ml-4 border-l border-border/40 py-1 pl-4 text-[10px] uppercase tracking-wider text-muted-foreground">
+                      {routeLabel}
                     </div>
-                    {modelName !== model.value && (
-                      <div className="truncate font-mono text-[10px] text-muted-foreground">
-                        {model.value}
-                      </div>
-                    )}
+                    {route.offers.map((offer) => renderOffer(section, offer, false))}
                   </div>
-                  {isSelected && <Check className="ml-auto h-4 w-4 shrink-0 text-primary" />}
-                </CommandItem>
-              );
-            })}
+                );
+              })}
+
+            {!isCollapsed && !showRoutes
+              && section.offers.map((offer) => renderOffer(section, offer, showBindingInRow))}
           </CommandGroup>
         );
       })}

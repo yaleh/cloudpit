@@ -61,7 +61,10 @@ const codexModelProvidersSource = createCodexModelProvidersSource();
  */
 installCodexProviderRegistryPort({
   read: () => ({
-    providers: codexModelProvidersSource.read().providers.map((provider) => ({ id: provider.id })),
+    providers: codexModelProvidersSource.read().providers.map((provider) => ({
+      id: provider.id,
+      name: provider.name,
+    })),
     reservedIds: RESERVED_CODEX_PROVIDER_IDS,
   }),
   resolve: (id) => codexModelProvidersSource.resolve(id),
