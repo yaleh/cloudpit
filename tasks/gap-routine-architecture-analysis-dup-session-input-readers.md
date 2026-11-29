@@ -37,14 +37,29 @@ Share readRequiredSession(args) in an existing tools/sessions file (not a new to
 - recorded_at: 2026-11-24T11:48:29.231Z
 
 ## AC
-- [ ] `.quay/routine-findings.jsonl` 中 finding `dup-session-input-readers`（routine `architecture-analysis`，runId `architecture-analysis-1795520909231`）所描述的问题被复核并处置
-- [ ] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
+- [x] `.quay/routine-findings.jsonl` 中 finding `dup-session-input-readers`（routine `architecture-analysis`，runId `architecture-analysis-1795520909231`）所描述的问题被复核并处置
+- [x] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
 
 ## DoD
-- [ ] 上面的判据实跑通过
-- [ ] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+- [x] 上面的判据实跑通过
+- [x] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+
+## Evidence
+
+- archguard `detectDuplicates(root, ['server'], {minStatements:4, minTokens:20})`（runtime `@yalehwang/archguard` 0.1.45，`dist/analysis/duplicates/group.js`，不落 `.archguard`）A/B：
+  - develop（修复前）：`groupCount=18`，命中 `hash=e21fe63d4d66933d statements=4 tokens=65 lines=10 savable=10`，成员 `server/modules/mcp-gateway/tools/sessions/mcp-session-host-control.ts:160-169 readSessionStartInput` 与 `server/modules/mcp-gateway/tools/sessions/mcp-session-lifecycle.ts:337-346 readSessionInterruptInput` —— 逐字复现 finding 的 archgroup hash（e21fe63d）与「10 savable lines」。
+  - worktree（修复后）：`groupCount=17`，`e21fe63d…` 组消失；两个 reader 变成一行 wrapper，`readRequiredSession` 是唯一实现。
+- `readRequiredSession(args)` 落在既有文件 `server/modules/mcp-gateway/tools/sessions/mcp-session-send.ts`（该文件不 import 任何同目录模块，是 family 的 sink，托管共享读不会闭合环；未新建 `tools/<x>/` 目录）。`grep -rn '"session" is required and must be a non-empty string' server/modules/mcp-gateway/` 只剩该定义处 1 条；8 处同形校验（host-control 的 start/close、lifecycle 的 interrupt、send、background、cancel-queued、reconfigure、draft）全部改为委托它。
+- `npx tsc --noEmit -p server/tsconfig.json` 通过；`npx oxlint server/modules/mcp-gateway/tools/sessions/` 无告警。
+- 相关单测 51/51 pass：`mcp-session-host-control` / `mcp-session-lifecycle` / `mcp-draft` / `mcp-session-background` / `mcp-cancel-queued` / `mcp-session-reconfigure` / `mcp-session-send`。
+- L_D archguard/phase-declare: docLines=0 codeLines=101 ratio=0.000 verdict=PASS
 
 ## Touches
 - `server/modules/mcp-gateway/tools/sessions/mcp-session-host-control.ts`
 - `server/modules/mcp-gateway/tools/sessions/mcp-session-lifecycle.ts`
+- `server/modules/mcp-gateway/tools/sessions/mcp-session-send.ts`
+- `server/modules/mcp-gateway/tools/sessions/mcp-session-background.ts`
+- `server/modules/mcp-gateway/tools/sessions/mcp-session-cancel-queued.ts`
+- `server/modules/mcp-gateway/tools/sessions/mcp-session-reconfigure.ts`
+- `server/modules/mcp-gateway/tools/sessions/mcp-draft.ts`
 - `tasks/gap-routine-architecture-analysis-dup-session-input-readers.md`
