@@ -343,7 +343,9 @@ OPTDEPS_ARGS=()
 [ -n "${QUAY_OPTIONAL_DEPS_ROOT:-}" ] && OPTDEPS_ARGS=(--root "$QUAY_OPTIONAL_DEPS_ROOT")
 bash "$ROOT_DIR/scripts/optional-deps-preflight.sh" ${OPTDEPS_ARGS[@]+"${OPTDEPS_ARGS[@]}"} 1>&2
 # 只把退出码 1（确实缺件）读成环境判词。2 = 检查自身的环境错误（node / package.json 读不到），
-# 它已在 stderr 自报；尾部那条指针不该把「检查跑不起来」误说成「缺 optionalDependency」。
+# 它已在 stderr 自报；尾部那条指针不该把「检查跑不起来」误说成「缺件」。缺件既可能是
+# optionalDependency，也可能是 better-sqlite3 这类原生绑定（`npm ci --ignore-scripts` 跳过
+# install 脚本 ⇒ build/Release/better_sqlite3.node 不存在，2026-11-26 实测）。
 case "$?" in 1) OPTDEPS_MISSING=1 ;; esac
 
 TMP="$(mktemp -d)"
@@ -1427,12 +1429,16 @@ watchdog_stop
 echo
 for l in "${FAILED_LINES[@]+"${FAILED_LINES[@]}"}"; do echo "$l"; done
 # Environment signal, co-located with the failures so a reader scanning the red sees WHY a whole
-# family of files can red at once: a DECLARED optionalDependency is missing from the shared
-# node_modules (the prelude printed the named `ENV-MISSING`/`ENV-FAIL` verdict above). It goes to
-# stderr and is deliberately NOT a `__PERFILE__` row — it is an environment reading, not a per-file
-# test verdict, so it never enters the per-file red count (AC3).
+# family of files can red at once: a shared node_modules dependency is missing — either a DECLARED
+# optionalDependency, or the native addon of an installed package (better-sqlite3 after
+# `npm ci --ignore-scripts` skipped its install script). The prelude printed the named
+# `ENV-MISSING`/`ENV-FAIL` verdict above. It goes to stderr and is deliberately NOT a `__PERFILE__`
+# row — it is an environment reading, not a per-file test verdict, so it never enters the per-file
+# red count (AC3). The kind deliberately does NOT say "optional-deps": mis-attributing a native
+# addon to the optionalDependency check is what sent the 2026-11-26 incident looking in the wrong
+# place.
 if [ "$OPTDEPS_MISSING" = "1" ]; then
-  printf 'optional-deps-preflight: ENV-VERDICT kind=environment-missing-optional-deps — the per-file reds above may be caused by a declared optionalDependency missing from the shared node_modules, not by this task'"'"'s delta (see the prelude ENV-MISSING/ENV-FAIL lines)\n' >&2
+  printf 'optional-deps-preflight: ENV-VERDICT kind=environment-missing-shared-dependency — the per-file reds above may be caused by a dependency missing from the shared node_modules (a declared optionalDependency, or a native addon whose install script was skipped by `--ignore-scripts`), not by this task'"'"'s delta (see the prelude ENV-MISSING/ENV-FAIL lines)\n' >&2
 fi
 # The kept evidence is named right next to the failures it explains, so the directory is readable
 # straight out of the run's own stdout (and therefore out of `.quay/fan-in-suite-*.log`) instead

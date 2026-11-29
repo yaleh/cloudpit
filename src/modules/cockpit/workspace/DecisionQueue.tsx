@@ -8,7 +8,7 @@ import type {
   InitiativeCounterVoiceReading,
   InitiativeDecidePort,
   InitiativeQueueItem,
-} from '@/modules/cockpit/cockpitView';
+} from '@/modules/cockpit/contract/cockpitView';
 
 /**
  * The cockpit's 裁定队列: what a person must decide, plus a sample of what the liaisons

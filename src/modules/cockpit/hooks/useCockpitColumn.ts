@@ -9,11 +9,11 @@ import {
 import type { RefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { createCockpitColumnController } from '@/modules/cockpit/workspace/cockpitColumnController';
+import { createCockpitColumnController } from '@/modules/cockpit/contract/cockpitColumnController';
 import type {
   CockpitColumnController,
   CockpitColumnSnapshot,
-} from '@/modules/cockpit/workspace/cockpitColumnController';
+} from '@/modules/cockpit/contract/cockpitColumnController';
 import { useCockpitCards } from '@/modules/cockpit/hooks/useCockpitCards';
 import type { CockpitCardsBinding } from '@/modules/cockpit/hooks/useCockpitCards';
 
