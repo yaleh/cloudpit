@@ -65,6 +65,16 @@ extra:
 - docs/evidence/isolated-acceptance-environment.md (new)
 - tasks/gap-isolated-acceptance-environment.md
 
+- shared/asr/list/sensevoice-core/index.ts (carried pre-existing typecheck fix from task/gap-ac332-typecheck-red-sensevoice-core-falcon-import)
+- shared/asr/list/sensevoice-core/falcon-sensevoice.d.ts (new, carried)
+- src/shared/asr/tests/sensevoiceCoreAdapter.test.ts (new, carried)
+- docs/evidence/isolated-acceptance-environment/raw/* (new)
+- docs/evidence/isolated-acceptance-environment/cycle1-after-login.png (new)
+- docs/evidence/isolated-acceptance-environment/cycle1-session.png (new)
+- docs/evidence/isolated-acceptance-environment/restart-after-login.png (new)
+- docs/evidence/isolated-acceptance-environment/restart-session.png (new)
+- docs/evidence/isolated-acceptance-environment/rebuild-after-login.png (new)
+- docs/evidence/isolated-acceptance-environment/rebuild-session.png (new)
 ## Filing notes
 
 本任务为独立 plan shape，schema=execution、labels=[gap]，创建状态 todo，所有 AC/DoD 未勾选。任务状态以实际证据而非合并决定；立案读回检查与后续实现验收分离。新验收入口的零真实状态复制约束不由旧脚本兼容臂豁免，旧 copied-DB 用法也不得成为新入口的 fallback。
