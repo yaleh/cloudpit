@@ -2,7 +2,7 @@
 id: gap-goal-branch-routing-landing-default-root
 title: AC-472 探针的 git 落地证明不可按文档默认根复现：--require-landed 在 linked goal worktree 下报
   outside the repository
-status: ready
+status: done
 labels:
   - gap
   - defect
