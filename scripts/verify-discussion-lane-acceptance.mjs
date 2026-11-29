@@ -324,6 +324,27 @@ async function waitForTextTarget(page, text, timeoutMs) {
 }
 
 /**
+ * The first URL the page moved to after `previousUrl`, or null if it never did.
+ *
+ * Deliberately a poll over `page.url()` rather than `page.waitForFunction` with
+ * a string: the string form is evaluated as an EXPRESSION, so its argument is
+ * not bound and `(previous) => window.location.href !== previous` reads
+ * `!== undefined` — true on the first poll, before the navigation it exists to
+ * observe. That made the probe record `discussionCreated: false` on a run whose
+ * click had in fact forked and navigated.
+ */
+/** @param {any} page @param {string} previousUrl @param {number} timeoutMs @returns {Promise<string|null>} */
+async function waitForUrlChange(page, previousUrl, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const current = page.url();
+    if (current !== previousUrl) return current;
+    if (Date.now() >= deadline) return null;
+    await page.waitForTimeout(100);
+  }
+}
+
+/**
  * A REAL browser leg: standard login form, private fixture project, fixture session, the
  * assistant answer on screen. The discussion entry is recorded as a reading — it is a real
  * rendering of the goal branch, not something this probe can assume — and when it is visible
@@ -390,16 +411,15 @@ export async function runBrowserLeg(options) {
     screenshots.push(sessionShot);
 
     let discussionCreated = false;
+    let discussionUrl = null;
     let collectionVisible = false;
     if (laneEntryVisible) {
       const beforeUrl = page.url();
       try {
         await laneEntry.click();
         // Starting a discussion forks a read-only session and lands the reader in it.
-        // The predicate is a string so no bundler-injected helper (tsx keepNames) leaks
-        // into the page context.
-        await page.waitForFunction('(previous) => window.location.href !== previous', beforeUrl, { timeout: 30_000 }).catch(() => undefined);
-        discussionCreated = page.url() !== beforeUrl;
+        discussionUrl = await waitForUrlChange(page, beforeUrl, 30_000);
+        discussionCreated = discussionUrl !== null;
         const createdShot = `${ARTIFACT_DIRECTORY}/discussion-created.png`;
         await page.screenshot({ path: path.join(root, createdShot), fullPage: true });
         screenshots.push(createdShot);
@@ -421,6 +441,7 @@ export async function runBrowserLeg(options) {
       conversationVisible,
       laneEntryVisible,
       discussionCreated,
+      discussionUrl,
       collectionVisible,
       origin: url,
       finalUrl: page.url(),
@@ -446,7 +467,7 @@ export function renderCandidateMarkdown(record) {
     ? '讨论入口（assistant 尾部「开始讨论」按钮）在真实浏览器中可见'
     : '讨论入口（assistant 尾部「开始讨论」按钮）在真实浏览器中**未出现** — 这是候选的真实读数，供人工核验';
   const discussion = browser.discussionCreated === true
-    ? '点击入口后成功创建讨论并跳转到只读讨论会话'
+    ? `点击入口后成功创建讨论并跳转到只读讨论会话${typeof browser.discussionUrl === 'string' ? `（\`${browser.discussionUrl}\`）` : ''}`
     : '未（或无法）从入口创建讨论';
   const lines = [
     '# 讨论 lane 人工验收候选包',
@@ -799,6 +820,7 @@ export async function runProbe(options = {}, deps = {}) {
       buildSha: instance.buildSha,
       laneEntryVisible: browser.laneEntryVisible === true,
       discussionCreated: browser.discussionCreated === true,
+      discussionUrl: typeof browser.discussionUrl === 'string' ? browser.discussionUrl : null,
       screenshots: browser.screenshots.map(/** @param {any} entry */ (entry) => entry.path),
       contentSha256: record.contentSha256,
       stopped,
