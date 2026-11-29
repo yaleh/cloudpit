@@ -2,7 +2,7 @@
 id: gap-ac102-criterion-green-after-ripgrep-binary-repair
 title: AC-102 判据红系共享 @vscode/ripgrep bin/rg 缺失（环境回归，非保证退化）：二进制修复后官方 gate 复核转绿 +
   承重复核 + 成因溯源
-status: todo
+status: ready
 labels:
   - gap
   - defect

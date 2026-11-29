@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-check-installed-seam
 title: "architecture-analysis: `checkInstalled()` is duplicated verbatim in the
   Codex and Cursor auth providers (`codex-auth.provider.ts:22`,
   `cursor-auth.provider.ts:17`), differing only "
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
