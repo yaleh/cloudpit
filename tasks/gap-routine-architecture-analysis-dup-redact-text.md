@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-redact-text
 title: "architecture-analysis: `redactDiagnosticsText` and `redactLogText` are
   the same REDACTION_RULES loop (archguard: 49 tokens, 7 lines) in the
   diagnostics service and the log ring, i."
-status: ready
+status: done
 labels:
   - gap
   - routine-filed

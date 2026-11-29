@@ -25,6 +25,7 @@
  * (the plain-text rendering) and the diagnostics service criterion.
  */
 import { errorMessage } from '@/shared/utils.js';
+import { applyRedactionRules, type RedactionRule } from '@/shared/redaction.js';
 
 // --------------------------- WIRE SHAPES ---------------------------
 
@@ -118,7 +119,7 @@ export function clampRecentFailuresLimit(value: number): number {
  * assignment/header forms run before the generic `key=value` rule so the
  * substituted `[redacted]` is not re-matched.
  */
-const REDACTION_RULES: readonly (readonly [RegExp, string])[] = [
+const REDACTION_RULES: readonly RedactionRule[] = [
   // An OpenAI/Anthropic-shaped key anywhere.
   [/sk-[A-Za-z0-9_-]{3,}/g, '[redacted]'],
   // `LITELLM_API_KEY=...` — the name itself must disappear (AC3 forbids the name too).
@@ -137,11 +138,7 @@ const REDACTION_RULES: readonly (readonly [RegExp, string])[] = [
  * mapping.
  */
 export function redactDiagnosticsText(text: string): string {
-  let redacted = text;
-  for (const [pattern, replacement] of REDACTION_RULES) {
-    redacted = redacted.replace(pattern, replacement);
-  }
-  return redacted;
+  return applyRedactionRules(text, REDACTION_RULES);
 }
 
 // --------------------------- STATE DERIVATION ---------------------------
