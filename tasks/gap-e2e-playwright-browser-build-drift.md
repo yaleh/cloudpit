@@ -74,15 +74,27 @@ AC-108 readings: deltasDelivered=22, growthStepsInStream=22, unpinnedFrames=[], 
 - `playwright.config.ts`：在 `isDataDirOwner` 段（`TMPDIR` 设置之后、任何 browser 启动之前）调用一次预检；worker 因继承 `QUAY_E2E_DATA_DIR` 跳过。
 - `scripts/e2e-browser-preflight.test.mjs`：5 条单测覆盖 ready / missing / failed / re-entrant / lock-wait。
 
-### AC1 钉版与锁一致
+### 复验轮（2026-11-29T12:05Z，worktree `gap-e2e-playwright-browser-build-drift`，已合并 develop `f1e4036dd`）
 
-- 判据命令 → exit 0。
-- `npx playwright --version` → `Version 1.63.0`。
+本轮为续做轮：不新增代码，只在新合并的 develop 上逐条重跑判据。worktree HEAD = `5bfa3f034`（`Merge branch 'develop'`）。
+
+### AC1 钉版与锁一致 → 复验绿
+
+- 判据命令 → exit 0，输出 `AC1 OK 1.63.0 1.63.0`（manifest 与 lock 根 spec 都恰好 `1.63.0`）。
+- `npx playwright --version` → `Version 1.63.0`；`playwright-core/package.json` → `1.63.0`。
 - `node -e "console.log(require('playwright-core').chromium.executablePath())"` → `/home/yale/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome`（`fs.existsSync` = true）。
 
-### AC2 预检单测
+### AC2 预检单测 → 复验绿
 
-`node --test scripts/e2e-browser-preflight.test.mjs` → exit 0，`ℹ tests 5`、`ℹ pass 5`、`ℹ fail 0`：
+`node --test scripts/e2e-browser-preflight.test.mjs` → exit 0，`ℹ tests 5`、`ℹ pass 5`、`ℹ fail 0`。本轮实跑用例名（负控 (c) 即 DoD「失败形态可读」要求的输出）：
+
+```
+✔ (a) ready browsers skip the install and log the stable prefix once
+✔ (b) a missing build triggers exactly one install and the re-check passes
+✔ (c) a failed install throws an actionable error with command, exit code and stderr tail
+✔ (d) a re-entrant caller never starts a second install
+✔ (e) a caller waits out another process lock and installs nothing itself
+```
 
 - (a) ready：`exec` 调用 0 次，只打 1 行且以 `[e2e] browsers:` 开头；
 - (b) missing：`install chromium` 单飞调用 1 次，re-check 见目录非空；
@@ -90,23 +102,30 @@ AC-108 readings: deltasDelivered=22, growthStepsInStream=22, unpinnedFrames=[], 
 - (d) re-entrant：注入 `exec` 内重入返回 `skipped:'in-progress'`，`exec` 只跑 1 次；
 - (e) lock-wait：另一进程持锁时等待后观察到安装，自己不跑 `exec`。
 
-### AC3 判据真绿（2026-11-29T11:33Z）
+### AC3 判据真绿 → 复验绿（2026-11-29T12:05Z，本任务修后的新读数）
 
-- `npx playwright test e2e/transcript-follow.spec.ts -g "AC-108"` → exit 0；`1 passed (21.1s)`，墙钟 `real 0m22.444s`。
-- stdout 预检行：`[e2e] browsers: ready — chromium@1243, chromium-headless-shell@1243, ffmpeg@1011 present in /home/yale/.cache/ms-playwright`。
-- `AC-108 readings` 关键字段：`"deltasDelivered":22`、`"growthStepsInStream":22`、`"unpinnedFrames":[]`、`"minGapPx":0`、`"rowCountsDuringStream":[1]`、`"maxLastRowHeightPx":1671`、`"paneClientHeight":496`、`"maxGrowthFrameGapPx":0`、`"nodeRuns":[1]`、`finalizeAt:7865`、`settleFrame:343`。
+- 在 worktree 内执行 `npx playwright test e2e/transcript-follow.spec.ts -g "AC-108"` → **exit 0**；`1 passed (20.7s)`，墙钟 `WALL=21.55s`（`20.7s` 是 Playwright 自报的用例时长，`21.55s` 是 `npx` 整条命令的墙钟；两者都如实记录，未套用 AC expect 的 20s 口径）。
+- stdout 预检行：`[e2e] browsers: ready — chromium@1243, chromium-headless-shell@1243, ffmpeg@1011 present in /home/yale/.cache/ms-playwright`（由本任务的 `ensurePlaywrightBrowsers` 打印，证明预检跑在判据自己的路径上）。
+- `AC-108 readings` 关键字段：`"deltasDelivered":22`、`"growthStepsInStream":22`、`"unpinnedFrames":[]`、`"minGapPx":0`、`"rowCountsDuringStream":[1]`、`"maxLastRowHeightPx":1671`、`"paneClientHeight":496`、`"maxGrowthFrameGapPx":0`、`"nodeRuns":[1]`、`finalizeAt:7812`、`settleFrame:343`、`stampChanges:21`。
 
-### AC4 配置不波及别的判据
+### AC4 配置不波及别的判据 → 复验绿
 
-`npx playwright test e2e/transcript-follow.spec.ts -g "AC-106"` → exit 0，`1 passed (15.4s)`，墙钟 `real 0m16.320s`；stdout 同样含预检行，证明同一 `playwright.config.ts` 求值路径未被预检弄坏。
+同一 worktree 内 `npx playwright test e2e/transcript-follow.spec.ts -g "AC-106"` → **exit 0**，`1 passed (14.4s)`，墙钟 `WALL=15.28s`；stdout 同样含 `[e2e] browsers: ready — …` 行，证明同一 `playwright.config.ts` 求值路径未被预检弄坏。
 
-### AC5 变更面与静态门（部分满足）
+### AC5 变更面与静态门（部分满足，保持未勾选）
 
-- 变更面：`git diff --stat $(git merge-base HEAD develop)...HEAD -- src/ e2e/transcript-follow.spec.ts` → 空（exit 0）；提交差异文件恰为 `package.json`、`package-lock.json`、`playwright.config.ts`、`scripts/e2e-browser-preflight.mjs`、`scripts/e2e-browser-preflight.test.mjs`。
-- anti-drift：`anti-drift-touches-check --task … --merge-target develop` → `ANTI-DRIFT OK … 5 actual file(s), all within declared Touches (6 glob(s))`。
-- `npm run lint` → exit 0（本任务文件零告警/错误）。
-- `npx tsc --noEmit -p scripts/tsconfig.json` → exit 0（本 delta 新增的 `.mjs` 类型干净）。
-- ⚠️ `npm run typecheck` → **exit 2**，仅两条 `TS2307: Cannot find module '@falcon/sensevoice/node-production'`（`shared/asr/list/sensevoice-core/index.ts:24,25`）。该文件不在本 delta 内（develop 逐字相同），是 develop 既有红，owner 为 `gap-ac332-typecheck-red-sensevoice-core-falcon-import`（status ready，其 fan-in 被 `voice-realtime-uplink-vad` 的 baseline A/B changed-assertion 卡住，尚未落地）。本 delta 不新增任何类型错误。**因此 AC5 的 typecheck 子句未满足，该项保持未勾选。**
+- 变更面（合并 develop `f1e4036dd` 后重测）：`git diff --stat $(git merge-base HEAD develop)...HEAD -- src/ e2e/transcript-follow.spec.ts` → 空（exit 0）。delta 文件恰为 `package-lock.json`、`package.json`、`playwright.config.ts`、`scripts/e2e-browser-preflight.mjs`、`scripts/e2e-browser-preflight.test.mjs`（+ 本任务文件）。
+- anti-drift：`anti-drift-touches-check --task gap-e2e-playwright-browser-build-drift --merge-target develop` → `ANTI-DRIFT OK … 5 actual file(s), all within declared Touches (6 glob(s))`，exit 0。
+- `npm run lint` → **exit 0**（本任务文件零告警/错误）。
+- `npx tsc --noEmit -p scripts/tsconfig.json` → **exit 0**（本 delta 新增的 `.mjs` 类型干净）。
+- ⚠️ `npm run typecheck` → **exit 2**。三次 tsc 分开实测：root `tsconfig.json` → 2 条错、`server/tsconfig.json` → 同 2 条错、`scripts/tsconfig.json` → exit 0。两条错全部是：
+
+```
+shared/asr/list/sensevoice-core/index.ts(24,38): error TS2307: Cannot find module '@falcon/sensevoice/node-production' or its corresponding type declarations.
+shared/asr/list/sensevoice-core/index.ts(25,64): error TS2307: Cannot find module '@falcon/sensevoice/node-production' or its corresponding type declarations.
+```
+
+  该文件与 develop **逐字相同**（`git diff --stat develop -- shared/asr/list/sensevoice-core/` 为空），且不在本 delta 的 5 个文件内 ⇒ 本 delta 新增类型错误为零；这是 develop 既有红，owner 为 `gap-ac332-typecheck-red-sensevoice-core-falcon-import`。**因此 AC5 的 `npm run typecheck` 子句未满足，该项按判据原文保持未勾选。**
 
 该轴仍暗,理由:本任务是 e2e 运行器工具链/浏览器供应修复，未改变模块或目录结构，架构 L_D/L_G 轴（archguard cycles/fileCount/entityCount）不受本 delta 影响。
 
@@ -121,8 +140,8 @@ AC-108 readings: deltasDelivered=22, growthStepsInStream=22, unpinnedFrames=[], 
 
 ## Blocker
 
-**2026-11-29T11:42:02.764Z — worker 未落地（exited-not-landed）**
+**2026-11-29T12:09:15.931Z — worker 未落地（exited-not-landed）**
 
 - 未落地原因：AC 未全勾（checked 4/5，剩余未勾 1）——续做只需验证并勾选 AC
 - run_id：wk-prod-anchor
-- session_id：731366e6-2726-4574-82ae-c9dcd4129fe5
+- session_id：1733352b-ce45-40a0-9bf2-62d582792e87
