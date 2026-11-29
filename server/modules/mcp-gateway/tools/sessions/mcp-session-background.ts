@@ -44,7 +44,9 @@ import type { HostLease } from '@/shared/types.js';
 
 import { MCP_ERROR_CODES, McpScopeDeniedError, McpToolError } from '../shared/mcp-error-envelope.js';
 import type { McpPrincipal } from '../shared/mcp-gateway.auth.js';
+
 import type { McpControlCaller } from './mcp-session-send.js';
+import { readRequiredSession } from './mcp-session-send.js';
 
 // Position within AC-243's single scope vocabulary, in the order the constant
 // declares and `access-token-scopes.test.ts` pins: read, session:send,
@@ -155,13 +157,7 @@ const NO_HOST_MESSAGE = 'This session currently has no host, so it has no backgr
 
 /** Reads and validates `session_background`'s arguments. */
 export function readSessionBackgroundInput(args: Record<string, unknown>): McpSessionBackgroundInput {
-  const session = args.session;
-  if (typeof session !== 'string' || session.trim().length === 0) {
-    throw new McpToolError(
-      MCP_ERROR_CODES.INVALID_ARGUMENT,
-      '"session" is required and must be a non-empty string.',
-    );
-  }
+  const session = readRequiredSession(args);
   const stopTaskId = args.stopTaskId;
   if (stopTaskId === undefined || stopTaskId === null) {
     return { session };

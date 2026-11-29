@@ -1,7 +1,7 @@
 ---
 id: gap-client-device-preferences-scope-and-migration
 title: 客户端设备级偏好集中与迁移
-status: ready
+status: needs-human
 labels:
   - gap
 parent: null
@@ -81,11 +81,11 @@ extra:
 
 `thisDeviceSettings` 断言区域显示主题/发送键/语音快捷键三个 switch，Appearance 的 DarkModeToggle 写入同一 device blob；`voiceShortcutsSettings` 断言快捷键只写 device blob、`savePreferences` 调用数为 0；`workspaceMenuDeviceSettings` 断言菜单的暗色与发送键行读写同一 device store。
 
-### AC3 — 两个隔离浏览器上下文
+### AC3 — 两个隔离浏览器上下文 + 首次升级
 `npx playwright test e2e/device-settings.spec.ts`
-→ exit 0；`1 passed (21.8s)`（2026-11-29，boot 3764ms）。
+→ exit 0；`1 passed (26.6s)`（2026-11-29，boot 3597ms）。
 
-同一账号；A 选 dark/send=on/voice=on，B 选 light/send=off/voice=off；各自 reload 后保持；A 改 projectSortOrder=date 后 B reload 读到 date，而 B 的 device blob 未被覆盖。
+同一账号；A 选 dark/send=on/voice=on，B 选 light/send=off/voice=off；各自 reload 后保持；A 改 projectSortOrder=date 后 B reload 读到 date，而 B 的 device blob 未被覆盖。第三个隔离上下文预置旧形态（raw `theme=dark`、legacy `uiPreferences.sendByCtrlEnter=true`、镜像 `voiceShortcuts.enabled=true`）后首次加载：三项在“此设备”即为旧值、`device-settings:migrated=1` 落盘，reload 后保持 ⇒ DoD 的“迁移前旧值 / 首次升级 / 后续重载”在真实浏览器成立。
 
 ### AC4 — typecheck
 `npm run typecheck` → exit 0（客户端、server、scripts 三条 tsc 全过，2026-11-29）。
@@ -103,3 +103,11 @@ develop 上原有的 `shared/asr/list/sensevoice-core` TS2307 是兄弟任务 `g
 ## Notes
 - 迁移实现：`deviceSettings` 在构造时读取 device blob/标记与旧本地值；`userSettings.hydrate` 在成功拉到账号偏好后调用一次 `finalizeDeviceSettingsMigration`，把账号旧值作为最后兜底并写入标记；此后任何 hydrate 都是 no-op。
 - 未改动 `e2e/mobile-composer-send-key.spec.ts`：它只测默认（账号无 sendByCtrlEnter）的触摸/键盘腿，设备默认值同样为 off，语义仍成立。
+
+## Blocker
+
+**2026-11-29T12:02:35.034Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts:   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts,server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
+- run_id：wk-prod-anchor
+- session_id：656c7acf-5a58-42f7-9533-38fdd6eef47b
