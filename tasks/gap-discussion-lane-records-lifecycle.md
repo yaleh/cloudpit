@@ -51,3 +51,11 @@ depends_on:
 - server/modules/discussions/discussion-lifecycle.ts (new)
 - server/modules/discussions/tests/discussions-records-lifecycle.test.ts (new)
 - tasks/gap-discussion-lane-records-lifecycle.md
+
+## Blocker
+
+**2026-11-29T15:58:26.834Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: moduleMutableState server/modules/discussions/discussion-records.ts 基线外→1 — 基线外的文件模块级可变状态必须为 0 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the goal/GOAL-057 baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/cloudpit-goal-exit-gate.test.ts,server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/cloudpit-goal-exit-gate.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：5f4cd467-3dd7-4b36-a8e0-83e592660a32
