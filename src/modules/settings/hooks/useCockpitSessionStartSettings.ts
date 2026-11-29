@@ -9,7 +9,7 @@ import type {
 import {
   createCockpitSessionStartSettingsController,
   type CockpitSessionStartSettingsSnapshot,
-} from '@/modules/settings/tabs/cockpitSessionStartSettingsController';
+} from './cockpitSessionStartSettingsController';
 
 /**
  * The Settings → Cockpit tab's React binding: one controller per tab, subscribed through

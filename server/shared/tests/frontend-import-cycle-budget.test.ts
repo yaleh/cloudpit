@@ -23,6 +23,12 @@
  * instead of reaching across to `chat/transcript` / `chat/tools`, so the
  * tools <-> ContentRenderers <-> transcript group was measured again and LOWERED out; no new
  * group or member appeared (the module-level reading is unchanged).
+ * RE-READ 2026-11-29 (task gap-routine-architecture-analysis-cycle-settings-hooks-tabs-scc): the
+ * cockpit session-start controller moved from `settings/tabs` into the `settings/hooks` data
+ * layer, so the hook imports its controller from its own package and `settings/hooks` no longer
+ * depends on `settings/tabs`. The former hooks <-> tabs group (the hook -> tabs controller edge
+ * against the tab -> hook edge) was measured again and LOWERED out; no new group or member
+ * appeared (the module-level reading is unchanged).
  * The backend already had AC-394's directory budget, but `src` had no cycle criterion and
  * `.oxlintrc.json` enables no `import/no-cycle`, so those five could widen unmeasured.
  *
@@ -121,9 +127,9 @@ const CYCLE_GROUPS: readonly string[][] = [
   // cockpit module's own structure and may only shrink further.
   ['modules/cockpit', 'modules/cockpit/cards', 'modules/cockpit/hooks', 'modules/cockpit/workspace'],
   ['modules/git-panel', 'modules/git-panel/changes', 'modules/git-panel/history'],
-  // Lowered 2026-11-04 (architecture god-package split): the root <-> hooks edge now runs
-  // through the leaves (root -> hooks -> dom), so this group no longer exists.
-  ['modules/settings/hooks', 'modules/settings/tabs'],
+  // Lowered 2026-11-29 (cycle-settings-hooks-tabs-scc): the cockpit session-start controller
+  // moved from `settings/tabs` into `settings/hooks`, so `settings/hooks` no longer reaches into
+  // `settings/tabs`; the tabs -> hooks imports are now one-way and this group no longer exists.
 ];
 
 /**
