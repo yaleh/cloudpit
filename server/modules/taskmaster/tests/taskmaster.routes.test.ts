@@ -145,6 +145,117 @@ test('TaskMaster process errors use the endpoint failure response and settle onc
   }
 });
 
+test('TaskMaster mutation routes share one success/failure response shaper', async () => {
+  type FakeChild = EventEmitter & {
+    stdin: PassThrough;
+    stdout: PassThrough;
+    stderr: PassThrough;
+  };
+
+  const spawnedArgs: string[][] = [];
+  const behaviors: Array<(child: FakeChild) => void> = [
+    (child) => {
+      child.stdout.emit('data', Buffer.from('status-output'));
+      child.emit('close', 0);
+    },
+    (child) => {
+      child.stdout.emit('data', Buffer.from('update-output'));
+      child.emit('close', 0);
+    },
+    (child) => {
+      child.stderr.emit('data', Buffer.from('status-error'));
+      child.emit('close', 1);
+    },
+    (child) => {
+      child.stderr.emit('data', Buffer.from('update-error'));
+      child.emit('close', 1);
+    },
+  ];
+
+  const router = createTaskmasterRouter({
+    fileSystem: {} as typeof import('node:fs'),
+    fileSystemPromises: {} as typeof import('node:fs/promises'),
+    spawnProcess: ((_command: string, args: string[]) => {
+      const child = new EventEmitter() as FakeChild;
+      child.stdin = new PassThrough();
+      child.stdout = new PassThrough();
+      child.stderr = new PassThrough();
+      spawnedArgs.push(args);
+      const behavior = behaviors[spawnedArgs.length - 1];
+      process.nextTick(() => behavior(child));
+      return child;
+    }) as unknown as Parameters<typeof createTaskmasterRouter>[0]['spawnProcess'],
+    resolveProjectPathById: () => '/workspace/project',
+    taskmasterService: {
+      detectMcpServer: async () => ({
+        hasMCPServer: false,
+        reason: 'Not configured',
+        hasConfig: false,
+      }),
+    },
+  });
+  const app = express().use(express.json()).use('/api/taskmaster', router);
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+
+  const chatClient = { readyState: 1, frames: [] as string[], send(data: string) { this.frames.push(data); } };
+  connectedClients.add(chatClient as never);
+  const address = server.address() as AddressInfo;
+  const updateTask = (body: Record<string, string>) => fetch(
+    `http://127.0.0.1:${address.port}/api/taskmaster/update-task/project-1/7`,
+    {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    },
+  );
+
+  try {
+    // Both success arms go through the shared responder yet keep their own wording.
+    const setStatusResponse = await updateTask({ status: 'done' });
+    assert.equal(setStatusResponse.status, 200);
+    const setStatusBody = await setStatusResponse.json() as Record<string, unknown>;
+    assert.equal(setStatusBody.projectId, 'project-1');
+    assert.equal(setStatusBody.projectPath, '/workspace/project');
+    assert.equal(setStatusBody.taskId, '7');
+    assert.equal(setStatusBody.message, 'Task status updated successfully');
+    assert.equal(setStatusBody.output, 'status-output');
+    assert.equal(typeof setStatusBody.timestamp, 'string');
+
+    const updateResponse = await updateTask({ title: 'New title' });
+    assert.equal(updateResponse.status, 200);
+    const updateBody = await updateResponse.json() as Record<string, unknown>;
+    assert.equal(updateBody.message, 'Task updated successfully');
+    assert.equal(updateBody.output, 'update-output');
+
+    // Both failure arms keep their own error label while sharing the 500 shape.
+    const setStatusError = await updateTask({ status: 'done' });
+    assert.equal(setStatusError.status, 500);
+    assert.deepEqual(await setStatusError.json(), {
+      error: 'Failed to update task status',
+      message: 'status-error',
+      code: 1,
+    });
+
+    const updateError = await updateTask({ title: 'New title' });
+    assert.equal(updateError.status, 500);
+    assert.deepEqual(await updateError.json(), {
+      error: 'Failed to update task',
+      message: 'update-error',
+      code: 1,
+    });
+
+    assert.match(spawnedArgs[0].join(' '), /set-status/);
+    assert.match(spawnedArgs[1].join(' '), /update-task/);
+    assert.equal(chatClient.frames.length, 2);
+    assert.equal(JSON.parse(chatClient.frames[0]).type, 'taskmaster-tasks-updated');
+    assert.equal(JSON.parse(chatClient.frames[1]).type, 'taskmaster-tasks-updated');
+  } finally {
+    connectedClients.clear();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
 test('TaskMaster broadcasts reach only the tracked chat clients', async () => {
   const child = new EventEmitter() as EventEmitter & {
     stdin: PassThrough;

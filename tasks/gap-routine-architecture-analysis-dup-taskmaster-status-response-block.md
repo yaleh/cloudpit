@@ -37,13 +37,22 @@ Extract respondTaskmasterResult(res,{projectId,projectPath,taskId,label},result)
 - recorded_at: 2026-11-25T11:48:32.212Z
 
 ## AC
-- [ ] `.quay/routine-findings.jsonl` 中 finding `dup-taskmaster-status-response-block`（routine `architecture-analysis`，runId `architecture-analysis-1795607312212`）所描述的问题被复核并处置
-- [ ] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
+- [x] `.quay/routine-findings.jsonl` 中 finding `dup-taskmaster-status-response-block`（routine `architecture-analysis`，runId `architecture-analysis-1795607312212`）所描述的问题被复核并处置
+- [x] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
 
 ## DoD
-- [ ] 上面的判据实跑通过
-- [ ] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+- [x] 上面的判据实跑通过
+- [x] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+
+## 处置记录
+- 处置：修复（提取共享 responder）。`server/modules/taskmaster/taskmaster.routes.ts` 新增 `respondTaskmasterResult(res, {projectId, projectPath, taskId, label}, result)`，成功响应体 / 500 错误体 / WebSocket 广播的构造只剩一处；`PUT /update-task/:projectId/:taskId` 的 set-status 与 update-task 两条子进程回调各自只传 label 文案（`Set task status` / `Update task`），原先两条 22 行、仅字符串不同的回调不再重复。
+- 机械复核：`grep -n respondTaskmasterResult server/modules/taskmaster/taskmaster.routes.ts` → 定义 1 处（:73）+ 调用 2 处（:778、:803）。`label.successMessage` / `label.error` 各出现 1 次，响应体形状不再有第二份。
+- 实跑证据：`npx tsx --tsconfig server/tsconfig.json --test server/modules/taskmaster/tests/taskmaster.routes.test.ts` → tests 5 / pass 5 / fail 0；新增用例 `TaskMaster mutation routes share one success/failure response shaper` 逐臂覆盖两条路由的 success + 500 error（各自的 message / error 文案保持不变），并断言成功臂各广播一帧、失败臂不广播。
+- `npx oxlint server/modules/taskmaster/taskmaster.routes.ts server/modules/taskmaster/tests/taskmaster.routes.test.ts` → exit 0。
+
+该轴仍暗,理由:本次为重复响应代码提取，无分歧轴可测
 
 ## Touches
 - `server/modules/taskmaster/taskmaster.routes.ts`
+- `server/modules/taskmaster/tests/taskmaster.routes.test.ts`
 - `tasks/gap-routine-architecture-analysis-dup-taskmaster-status-response-block.md`
