@@ -42,6 +42,9 @@ depends_on:
 - AC3: two negative controls are recorded as test diagnostics — an end implemented as deletion reds the `must still be readable` invariant; a return that clears read-only reds the `read-only` invariant — while both positive arms pass over the real store.
 - AC4: `npm run typecheck` exit 0; `npm run lint` exit 0; `npx oxlint server/modules/discussions` exit 0. Task-authored delta vs the merge target `goal/GOAL-057` (`git diff --name-only goal/GOAL-057...HEAD`) is exactly the three new source/test files plus this task file. The literal `git diff develop...HEAD` additionally lists AC-472's routing-probe commits (`docs/evidence/goal-branch-routing-probe.md`, `scripts/verify-goal-branch-routing.mjs`, `scripts/verify-goal-branch-routing.test.mjs`, `tasks/gap-goal-branch-routing-probe.md`); those are inherited from the goal branch base (AC-472 is intentionally goal-only) and are not changes authored by this task. The anti-drift gate against `goal/GOAL-057` reports 4/4 files within Touches.
 - DoD: records persist and read back from a fresh store over the same directory; ending leaves the record readable with its source/anchor/fork id; continuing reuses the same record; open/return are reversible and idempotent; no sessions DB schema is touched and `readOnly` is absent from the mutable patch surface.
+- Ratchet repair (2026-11-30, round 2): the new `modules/discussions` directory is a LEAF (imports only `server/shared/**` and itself; no modules-peer edge, no SCC), so it is registered as a recorded change in `server/shared/tests/cloudpit-goal-exit-gate.test.ts` (`GATE_DIRECTORY_PIN`) and `server/shared/tests/cloudpit-goal-exit-gate.baseline.json` (`moduleDirectories` + note) together. `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/cloudpit-goal-exit-gate.test.ts` → tests 3, pass 3, fail 0; reading `measured=107 frozen=108 extra=[] baselineOutsidePin=[]`.
+- Ratchet repair (2026-11-30, round 2): `discussion-records.ts` no longer holds module-level mutable state — `PATCH_KEYS` was a module-level `new Set(...)` and is now a frozen readonly list with an `isPatchKey` type guard. `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → tests 6, pass 6, fail 0 (no `moduleMutableState` entry for the new file).
+- `server/modules/providers/tests/provider-models.service.test.ts` (`the predefined Codex catalog equals the packaged CLI account catalog`) was red in the same round: the signed-in Codex account now exposes `gpt-6.2-astra`/`gpt-6.2-sol`, while `CODEX_PREDEFINED_MODELS` has 8 entries. This is external account-catalog drift, not caused by this task (this task touches no provider code); it is in the goal baseline red set (fan-in `added=` names only the two ratchets).
 
 该轴仍暗,理由:本任务只新增讨论记录存储与生命周期模块及其判据，未运行 archguard 的 L_D/L_G 探针，没有周期/分层量化读数可记。
 
@@ -50,4 +53,14 @@ depends_on:
 - server/modules/discussions/discussion-records.ts (new)
 - server/modules/discussions/discussion-lifecycle.ts (new)
 - server/modules/discussions/tests/discussions-records-lifecycle.test.ts (new)
+- server/shared/tests/cloudpit-goal-exit-gate.test.ts
+- server/shared/tests/cloudpit-goal-exit-gate.baseline.json
 - tasks/gap-discussion-lane-records-lifecycle.md
+
+## Blocker
+
+**2026-11-29T15:58:26.834Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: moduleMutableState server/modules/discussions/discussion-records.ts 基线外→1 — 基线外的文件模块级可变状态必须为 0 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the goal/GOAL-057 baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/cloudpit-goal-exit-gate.test.ts,server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/cloudpit-goal-exit-gate.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：5f4cd467-3dd7-4b36-a8e0-83e592660a32
