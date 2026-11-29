@@ -1038,6 +1038,14 @@ function readDatabaseIdentity(databasePath) {
 
 /** @param {any} [options] @param {any} [deps] @returns {Promise<any>} */
 export async function runProbe(options = {}, deps = {}) {
+  // A pending await whose only handles are gone would otherwise let Node exit 0 with no
+  // output. Turn that into a loud, named failure instead of a silent false green.
+  /** @param {number} code */
+  const drainGuard = (code) => {
+    process.stderr.write(`[verify-acceptance] beforeExit code=${code}: the probe drained without printing a result\n`);
+    if (process.exitCode === undefined || process.exitCode === 0) process.exitCode = 3;
+  };
+  process.once('beforeExit', drainGuard);
   const binaries = resolveBinaries();
   const log = deps.log ?? ((/** @type {string} */ message) => process.stderr.write(`[verify-acceptance] ${message}\n`));
   const worktree = realpathLoose(path.resolve(options.worktree ?? '.'));
@@ -1323,15 +1331,23 @@ export async function runProbe(options = {}, deps = {}) {
       } else {
         args.push('--fault', arm);
       }
+      process.stderr.write(`[verify-acceptance] fault ${arm}: start child finished\n`);
       const result = await instanceCommand(args, extraEnv);
+      process.stderr.write(`[verify-acceptance] fault ${arm}: start exit=${result.status}\n`);
       const manifest = readJson(manifestPathFor(armState));
       if (result.status === 0) fail('fault-arm-did-not-fail', `the ${arm} arm exited 0`);
       if (!manifest) fail('fault-arm-no-manifest', `the ${arm} arm left no diagnostic manifest`);
       const ownedUnitsLeft = listOwnedUnits(binaries, manifest.nonce);
       const portOccupantAlive = occupantServer ? occupantServer.listening : null;
       if (occupantServer) {
+        // Do not await the close: a server whose last connection is being torn down may hold its
+        // close callback in a way that leaves an await with no refs, and the only reading this leg
+        // needs (`listening`) was taken above.
         const closing = occupantServer;
-        await new Promise((resolve) => closing.close(() => resolve(undefined)));
+        closing.closeAllConnections?.();
+        closing.close(() => {});
+        closing.unref?.();
+        process.stderr.write(`[verify-acceptance] fault ${arm}: occupant closed (alive=${portOccupantAlive})\n`);
       }
       const sentinelArmAfter = sampleSentinel(binaries, sentinelUnit);
       const cleanup = manifest.residuals ?? zeroResiduals();
@@ -1423,6 +1439,7 @@ export async function runProbe(options = {}, deps = {}) {
       log,
     });
   } finally {
+    process.removeListener('beforeExit', drainGuard);
     // A failed probe must not leave its owned instance running.
     try {
       const manifest = readJson(manifestPathFor(stateDir));
