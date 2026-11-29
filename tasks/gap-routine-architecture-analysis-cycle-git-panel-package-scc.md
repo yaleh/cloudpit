@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-cycle-git-panel-package-scc
 title: "architecture-analysis: 3-package SCC (git-panel, git-panel/changes,
   git-panel/history): GitPanel imports ChangesView/HistoryView while both
   subviews import GitDiffViewer back from "
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
