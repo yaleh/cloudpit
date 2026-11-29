@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTheme } from '@/shared/context/ThemeContext';
 import { api } from '@/shared/api';
 import { toResponseJson } from '@/shared/apiResponse';
+import { useAutoClear } from '@/shared/hooks/useAutoClear';
 import { setNotificationSoundEnabled } from '@/shared/utils';
 import {
   readCodeEditorSettings,
@@ -322,14 +323,7 @@ export function useSettingsController({ isOpen, initialTab }: UseSettingsControl
   }, [saveSettings]);
 
   // Clear save status after 2 seconds
-  useEffect(() => {
-    if (saveStatus === null) {
-      return;
-    }
-
-    const timer = window.setTimeout(() => setSaveStatus(null), 2000);
-    return () => window.clearTimeout(timer);
-  }, [saveStatus]);
+  useAutoClear(saveStatus, setSaveStatus, 2000);
 
   // Reset initial load flag when settings dialog opens
   useEffect(() => {
