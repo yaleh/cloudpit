@@ -66,8 +66,10 @@ Hoist one parseJsonObjectRecord(text) into an existing shared util (e.g. server/
 
 ## Blocker
 
-**2026-11-29T11:25:10.761Z — worker 未落地（exited-not-landed）**
+**2026-11-29T13:34:28.528Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts:   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,typecheck changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts,server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
+- 未落地原因：step=ff: fan-in-ff-merge: suite 证书 — suite_head..tip 恰为本任务的单个 flip-done 提交（身份判定：仅 M tasks/gap-routine-architecture-analysis-dup-json-record-readers.md）⇒ 判惰性，⛔ 未调分类器
+fan-in-ff-merge: FF FAILED — ! [rejected]            task/gap-routine-architecture-analysis-dup-json-record-readers -> develop (non-fast-forward); not a fast-forward. Retry record written (attempt 1). Return to 无锁段 step 1 (merge develop again — 必须 merge 不得 rebase, AC75), re-judge the delta (step 2) and re-run.
+fan-in-ff-merge: measure ff_only_locked=false
 - run_id：wk-prod-anchor
-- session_id：bccc9047-5fc9-405e-a7a0-2a7fd8fcb631
+- session_id：6327447b-902d-45c2-b9dc-5c4ec5b69ffa

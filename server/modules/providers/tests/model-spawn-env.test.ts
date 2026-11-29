@@ -1,3 +1,16 @@
+/**
+ * ENV-MISSING native=better-sqlite3 — attribution note for AC-024 (do not edit without reading):
+ * If BOTH provider criterion files fail AS WHOLE FILES at `:1:1 'test failed'` in the same run,
+ * the import chain crashed before any assertion executed — suspect the shared better-sqlite3
+ * native addon, NOT a compile-semantics regression in the guarantee these tests pin. This exact
+ * signature appeared after a main-checkout `npm ci --ignore-scripts` (which skips the native
+ * addon build), and every worktree symlinks that same node_modules.
+ * One-step probe:    node -e "require('better-sqlite3')"
+ *   → `Could not locate the bindings file` means the addon is missing.
+ * Repair entry points (env task gap-better-sqlite3-binding-lost-after-ignore-scripts-install):
+ *   node scripts/repair-native-binding.mjs    (rebuild/extract the binding; `--check` probes only)
+ *   bash scripts/optional-deps-preflight.sh   (names it `ENV-MISSING native=better-sqlite3`)
+ */
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
