@@ -131,3 +131,11 @@ TimeoutError: locator.waitFor: Timeout 30000ms exceeded.
 - 收尾 `git status --porcelain` 为空；所有改动均在 `## Touches` 内。
 
 该轴仍暗,理由:本改动只恢复下载型二进制并加预检/具名错误，未新增包或目录结构，架构 L_D/L_G 无新增读数。
+
+## Blocker
+
+**2026-11-29T11:21:08.424Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/modules/providers/services/session-conversations-search.service.ts 1429→1451 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts,server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
+- run_id：wk-prod-anchor
+- session_id：5f25b5fd-6460-4ceb-ba67-6a424f0fc5ff
