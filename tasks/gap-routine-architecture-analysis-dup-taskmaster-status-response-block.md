@@ -56,3 +56,11 @@ Extract respondTaskmasterResult(res,{projectId,projectPath,taskId,label},result)
 - `server/modules/taskmaster/taskmaster.routes.ts`
 - `server/modules/taskmaster/tests/taskmaster.routes.test.ts`
 - `tasks/gap-routine-architecture-analysis-dup-taskmaster-status-response-block.md`
+
+## Blocker
+
+**2026-11-29T12:12:02.412Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/modules/taskmaster/taskmaster.routes.ts 1472→1479 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,server/shared/tests/architecture-ratchet.test.ts,typecheck,server/shared/tests/architecture-ratchet.test.ts changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
+- run_id：wk-prod-anchor
+- session_id：876048f2-43bf-4fa7-8c74-3df9aa63c0ae
