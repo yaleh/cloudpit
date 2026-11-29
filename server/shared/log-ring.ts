@@ -27,6 +27,8 @@
  * directly.
  */
 
+import { applyRedactionRules, type RedactionRule } from '@/shared/redaction.js';
+
 // --------------------------- WIRE SHAPES ---------------------------
 
 /** The three severities the window keeps; there is no debug level by design. */
@@ -149,7 +151,7 @@ export function deriveLogSource(text: string): string {
  * Strings that must never be stored. Specific header/assignment forms run before
  * the generic `token=` rule so a substituted `[redacted]` is not re-matched.
  */
-const REDACTION_RULES: readonly (readonly [RegExp, string])[] = [
+const REDACTION_RULES: readonly RedactionRule[] = [
   [/x-api-key\s*[:=]\s*[^\s,;]+/gi, '[redacted]'],
   [/authorization\s*[:=]\s*bearer\s+[^\s,;]+/gi, '[redacted]'],
   [/\bBearer\s+[A-Za-z0-9._~+/=-]{3,}/gi, '[redacted]'],
@@ -161,11 +163,7 @@ const REDACTION_RULES: readonly (readonly [RegExp, string])[] = [
 
 /** Scrubs one line. Exported because the redaction criterion pins it directly. */
 export function redactLogText(text: string): string {
-  let redacted = text;
-  for (const [pattern, replacement] of REDACTION_RULES) {
-    redacted = redacted.replace(pattern, replacement);
-  }
-  return redacted;
+  return applyRedactionRules(text, REDACTION_RULES);
 }
 
 // --------------------------- RING ---------------------------
