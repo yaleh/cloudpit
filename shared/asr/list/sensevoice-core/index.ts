@@ -21,8 +21,44 @@ import type {
   AsrSuccess,
   AsrToken,
 } from '../../contract/asrContract.js';
-import { loadProductionEngine } from '@falcon/sensevoice/node-production';
-import type { ProductionEngine, ProductionEngineOptions } from '@falcon/sensevoice/node-production';
+import type {
+  ProductionEngine,
+  ProductionEngineOptions,
+} from '@falcon/sensevoice/node-production';
+
+/**
+ * The optional engine package's entrypoint, named once. It is NOT imported
+ * statically: the package is unpublished and not installed in every
+ * deployment, and this module is compiled by both `tsconfig.json` and
+ * `server/tsconfig.json` whether or not the engine is present. The import is
+ * paid at call time in `installSenseVoiceCore` so that importing this module
+ * (and the adapter contract it declares) does not require the engine.
+ */
+const FALCON_SENSEVOICE_NODE_PRODUCTION = '@falcon/sensevoice/node-production';
+
+interface FalconSenseVoiceNodeProduction {
+  loadProductionEngine(options: ProductionEngineOptions): Promise<ProductionEngine>;
+}
+
+/**
+ * Resolve the optional engine package at call time. The specifier is held in a
+ * variable and marked `@vite-ignore` on purpose: the package is absent from
+ * this deployment, so a statically analysable specifier would turn the unit
+ * suite's transform into "Failed to resolve import" instead of the readable
+ * runtime rejection below.
+ */
+async function importProductionEngine(): Promise<FalconSenseVoiceNodeProduction> {
+  try {
+    return (await import(/* @vite-ignore */ FALCON_SENSEVOICE_NODE_PRODUCTION)) as FalconSenseVoiceNodeProduction;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `sensevoice-core requires the optional '@falcon/sensevoice/node-production' engine package, ` +
+        `which is not installed in this deployment (${reason}). ` +
+        'Install it or wrap an already-loaded engine with createSenseVoiceCoreAdapter().',
+    );
+  }
+}
 
 export const SENSEVOICE_CORE_PROVIDER_ID = 'sensevoice-core';
 
@@ -135,6 +171,7 @@ export function createSenseVoiceCoreAdapter(engine: ProductionEngine): AsrAdapte
  * cached adapter rather than calling it per request.
  */
 export async function installSenseVoiceCore(options: ProductionEngineOptions): Promise<AsrAdapter> {
+  const { loadProductionEngine } = await importProductionEngine();
   const engine = await loadProductionEngine(options);
   return createSenseVoiceCoreAdapter(engine);
 }
