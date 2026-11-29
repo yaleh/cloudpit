@@ -1,7 +1,7 @@
 ---
 id: gap-discussion-lane-sidebar-containment
 title: 侧栏收纳与可逆打开：默认隐藏讨论、按主线折叠集合、打开/收回幂等且不挤占普通会话
-status: todo
+status: ready
 labels:
   - gap
 parent: null
