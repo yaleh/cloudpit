@@ -29,7 +29,7 @@ depends_on:
 - [ ] AC1 `node --test scripts/verify-discussion-lane-acceptance.test.mjs` 退出码 0，tests>0、fail=0。
 - [ ] AC2 在 `goal/GOAL-057` worktree 真实运行 `node scripts/verify-discussion-lane-acceptance.mjs --worktree . --out tmp/discussion-acceptance --json` 退出码 0；记录 candidate SHA、buildSha、URL/port/unit、真实浏览器截图路径；`docs/evidence/discussion-lane-candidate.md` 存在且明确“等待用户人工验收”。
 - [ ] AC3 `node -e 'const fs=require("fs");const f="docs/evidence/discussion-lane-human-acceptance.json";if(fs.existsSync(f)){console.error("executor must not create "+f+"; that record is written by the human only after actual use");process.exit(1)}console.log("no human approval record was written by the executor")'` 退出码 0；执行者不得代写 AC-478。
-- [ ] AC4 `npm run typecheck`、`npm run lint` 退出码 0；`git diff --name-only goal/GOAL-057...HEAD` 只含本任务自有改动（goal 分支既有落地不计；机械 anti-drift 以 merge-target 为准） Touches。
+- [ ] AC4 `npm run typecheck`、`npm run lint` 退出码 0；`git diff --name-only goal/GOAL-057...HEAD` 只含本任务 Touches 的路径（goal 分支既有落地不计；机械 anti-drift 以 merge-target 为准）。
 
 ## DoD
 
