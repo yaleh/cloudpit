@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-file-exists-helper
 title: "architecture-analysis: `fileExists` (`opencode-mcp.provider.ts:20`) and
   `pathExists` (`session-synchronizer.service.ts:15`) are the same
   access()-in-try/catch boolean helper (archg"
-status: needs-human
+status: ready
 labels:
   - gap
   - routine-filed
