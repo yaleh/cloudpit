@@ -1,7 +1,7 @@
 ---
 id: AC-480
 title: 讨论 lane 应用内可达：锚点入口、侧栏讨论集合与打开/收回在真实应用树接线，路由与 UI 使用真实 API
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-057
 criterion: "node -e 'const
@@ -25,4 +25,10 @@ expect: 在 goal/GOAL-057 的判据 worktree 运行两组测试，均 exit 0：(
 origin: 人 yale 2026-11-29：要求除最终人工 AC 外无阻碍；AC-474/475/476/477 四个分片都尚未接线到真实应用（无
   HTTP 路由、无挂载），人工验收会因功能不可达而必然失败。补一条应用内可达性 AC 与集成任务，先于人工验收闭合。
 activatedAt: 2026-11-29T15:44:44.752Z
+statusLog:
+  - at: 2026-11-29T17:23:56.733Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 ---
