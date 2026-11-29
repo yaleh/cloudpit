@@ -26,7 +26,7 @@ goal_ac: AC-476
 - [ ] AC1 `npx vitest run src/modules/discussions/tests/discussionLaneSwitch.test.tsx` 退出码 0，tests>0、fail=0。
 - [ ] AC2 测试覆盖：主线↔讨论切换、最新预览、展开滚动、草稿隔离、发送目标归属、手机返回路径。
 - [ ] AC3 负对照：共用同一 composer/draft scope 或把讨论发送到主线时测试必须红；记录两臂。
-- [ ] AC4 `npm run typecheck`、`npm run lint` 退出码 0；`git diff --name-only goal/GOAL-057...HEAD` 只含本任务自有改动（goal 分支既有落地不计；机械 anti-drift 以 merge-target 为准） Touches。
+- [ ] AC4 `npm run typecheck`、`npm run lint` 退出码 0；`git diff --name-only goal/GOAL-057...HEAD` 只含本任务 Touches 的路径（goal 分支既有落地不计；机械 anti-drift 以 merge-target 为准）。
 
 ## DoD
 
