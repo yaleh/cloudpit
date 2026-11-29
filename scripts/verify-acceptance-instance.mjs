@@ -839,8 +839,13 @@ export function collectIsolationReading({ stateRoot, summary }) {
  */
 /** @param {any} page @param {string} text @returns {Promise<any>} */
 async function clickTargetForText(page, text) {
-  const matches = page.getByText(text, { exact: true });
-  const count = await matches.count();
+  let matches = page.getByText(text, { exact: true });
+  let count = await matches.count();
+  if (count === 0) {
+    // A sidebar row may render a JS-truncated label; a substring match still lands on the row.
+    matches = page.getByText(text, { exact: false });
+    count = await matches.count();
+  }
   if (count === 0) return null;
   for (let index = 0; index < count; index += 1) {
     const row = matches

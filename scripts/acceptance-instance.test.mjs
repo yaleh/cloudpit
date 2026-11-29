@@ -82,6 +82,9 @@ const server = http.createServer((request, response) => {
     });
     return;
   }
+  if (request.url === '/api/user/complete-onboarding') {
+    return send(response, 200, { success: true });
+  }
   if (request.url === '/api/projects' || request.url.startsWith('/api/projects?')) {
     return send(response, 200, [{
       projectId: 'fixture-project',

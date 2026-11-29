@@ -900,6 +900,15 @@ export async function ensureFixtureApi({ baseUrl, stateRoot, sessionId, forceAut
     }
   }
 
+  // A fresh user is forced through the first-run onboarding wizard, which would hide the app
+  // (and therefore the project/session the browser leg must open). Completing the wizard is
+  // fixture provisioning, not a login shortcut: the login above still went through the standard
+  // credential endpoint, and the browser still fills the standard form below.
+  const onboarding = await apiCall(baseUrl, '/api/user/complete-onboarding', { method: 'POST', token });
+  if (!onboarding.ok) {
+    fail('fixture-onboarding-failed', `could not complete the private user's onboarding (HTTP ${onboarding.status})`);
+  }
+
   const projectsResponse = await apiCall(baseUrl, '/api/projects', { token });
   const projects = Array.isArray(projectsResponse.body)
     ? projectsResponse.body
