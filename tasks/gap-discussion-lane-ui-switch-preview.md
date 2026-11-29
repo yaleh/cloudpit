@@ -38,4 +38,5 @@ goal_ac: AC-476
 - src/modules/discussions/DiscussionLaneSwitcher.tsx (new)
 - src/modules/discussions/hooks/useDiscussionLanes.ts (new)
 - src/modules/discussions/tests/discussionLaneSwitch.test.tsx (new)
+- src/modules/chat/index.ts
 - tasks/gap-discussion-lane-ui-switch-preview.md
