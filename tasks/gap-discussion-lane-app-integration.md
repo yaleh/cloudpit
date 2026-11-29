@@ -52,14 +52,14 @@ goal_ac: AC-480
 
 ## Evidence
 
-- AC1 `npx vitest run src/modules/discussions/tests/discussionLaneWiring.test.tsx` → `✓ (3 tests)` / `Tests 3 passed (3)`；树内为真实 `WorkspaceMain`（含真实 `ChatInterface`/`ChatMessagesPane`/`MessageComponent`）+ 真实 `SidebarContent`/`SidebarDiscussionCollection`，只替换其它标签页与 chat session/provider/composer hooks；fetch 为按真实路由语义存储/返回记录、打开/收回 POST 后才改变视图的假服务端。
-- AC2 `npx tsx --tsconfig server/tsconfig.json --test server/modules/discussions/tests/discussions-routes.test.ts` → `tests 5 / pass 5 / fail 0`；覆盖 create/list/end/continue/open/return 与 404/400/409 拒绝。
+- AC1 `npx vitest run src/modules/discussions/tests/discussionLaneWiring.test.tsx` → `✓ (3 tests)` / `Tests 3 passed (3)`（merge develop 后复跑仍 3/3）；树内为真实 `WorkspaceMain`（含真实 `ChatInterface`/`ChatMessagesPane`/`MessageComponent`）+ 真实 `SidebarContent`/`SidebarDiscussionCollection`，只替换其它标签页与 chat session/provider/composer hooks；fetch 为按真实路由语义存储/返回记录、打开/收回 POST 后才改变视图的假服务端。
+- AC2 `npx tsx --tsconfig server/tsconfig.json --test server/modules/discussions/tests/discussions-routes.test.ts` → `tests 5 / pass 5 / fail 0`（merge develop 后复跑同读数）；覆盖 create/list/end/continue/open/return 与 404/400/409 拒绝。
 - AC3 臂 A（移除 `WorkspaceMain` 的 `<DiscussionLaneHost>` 挂载）→ `Tests 2 failed | 1 passed`：`the assistant answer offers the lane entry … → the assistant bar must offer the discussion entry` 与 `a discussion created in the chat tree reaches the sidebar tree → The expression evaluated to a falsy value`；臂 B（`SidebarDiscussionCollection` 改为纯前端、不调用路由）→ `Tests 1 failed | 2 passed`：`open must reach the API; calls: `（空）。两臂改动均已还原，还原后 3/3 绿。
-- AC4 `npm run typecheck` exit 0（三份 tsconfig）；`npm run lint` exit 0；`server/index.ts` = 2980 行（等量删行维持基线）；`git diff --name-only goal/GOAL-057...HEAD` 为下方 Touches 的 13 个实现/测试文件（第 14 项 task 文件本身由 task_write 记录）。
+- AC4 `npm run typecheck` exit 0（三份 tsconfig，merge 后复跑）；`npm run lint` exit 0（merge 后复跑）；`server/index.ts` = 2980 行（等量删行维持基线，merge 后复核）；`git diff --name-only goal/GOAL-057...HEAD` 为下方 Touches 的 13 个实现/测试文件（第 14 项 task 文件本身由 task_write 记录）。
 
 ## ADR-007 暗轴记录
 
-- 该轴仍暗,理由:本任务只在既有 discussions / sidebar / project-workspace 模块内接线，新增路由文件落在既有 discussions 目录、前端新文件落在既有模块内，未改变包级/目录级依赖结构，无 L_D/L_G 读数产出。
+该轴仍暗,理由:本任务只在既有 discussions / sidebar / project-workspace 模块内接线，新增路由文件落在既有 discussions 目录、前端新文件落在既有模块内，未改变包级/目录级依赖结构，无 L_D/L_G 读数产出。
 
 ## Touches
 
