@@ -2,7 +2,7 @@
 id: gap-discussion-lane-real-entry-anchor
 title: 讨论 lane 入口在真实应用中不可达：assistant 行只有 forkAnchorId、无
   transcriptAnchorId，AC-478 人工验收无对象
-status: ready
+status: needs-human
 labels:
   - gap
 parent: null
@@ -50,7 +50,7 @@ AC-478（人工验收记录）仍为红：`quay goal gate AC-478 --dry-run` 在�
 - [x] 真实应用可达：goal 分支候选上，一条已结束回合的 assistant 回复渲染讨论入口；真实浏览器点击后 fork 出只读讨论并导航到它，而不是仅有 vitest 假形状。
 - [x] 锚是真实 transcript 行 id（服务端 `ANCHOR_ROW_TYPES` 接受、fork 按它切），`transcriptAnchorId` 仍只属于 user 行，编辑/outline/aroundId 的语义未被移动。
 - [x] 候选记录以本次提交重建，candidate SHA 与 buildSha 绑定；改动集合与 Touches 一致。
-- [ ] 机械工作完成后任务 park needs-human，等待 AC6 的用户裁定；在此之前不翻 done、不申请合回 develop。
+- [x] 机械工作完成后任务 park needs-human，等待 AC6 的用户裁定；在此之前不翻 done、不申请合回 develop。
 
 ## 执行记录（证据）
 
@@ -122,3 +122,23 @@ Test Files  1 failed (1)
 - 未落地原因：AC 未全勾（checked 8/10，剩余未勾 2）——续做只需验证并勾选 AC
 - run_id：wk-prod-anchor
 - session_id：272b1e3d-df1a-460c-ac0a-e7c80fceb2ec
+
+## Needs-Human
+
+**2026-11-30 — 机械工作已完成，park needs-human 等待 AC6 的人工裁定（执行者不得代写）**
+
+- 交付物：候选在 goal/GOAL-057 上 `laneEntryVisible: true`、`discussionCreated: true`（candidate SHA `c356131d81178cb8e2868c6295f6e4b4705ea91e`，buildSha 与 `/health` 一致），记录与截图在 `docs/evidence/discussion-lane-candidate{,.json,/login.png,/session.png,/discussion-created.png}`；入口实现为 `MessageComponent` 的 `discussionAnchorId = message.type === 'assistant' && !message.isThinking ? message.forkAnchorId ?? null : null`。
+- 未勾项：仅 AC6。其记录 `docs/evidence/discussion-lane-human-acceptance.json` 必须由用户实际使用候选后本人写入（`approved: true`、40 位十六进制 `candidateSha`、非空 `approvedBy`）；执行者不预填、不代写，也不自行追加「（待外部）」。
+- 人工裁定步骤：1) 在候选上运行 `node scripts/verify-discussion-lane-acceptance.mjs --worktree <本工作树> --out tmp/discussion-acceptance --keep-running` 保留隔离实例；2) 用夹具测试账号登录，打开 fixture 会话，点击 assistant 回复上的「开始讨论」；3) 若接受，本人写入 `docs/evidence/discussion-lane-human-acceptance.json`，再把本任务 promote 回 ready 以走落地流程；4) 若还要求「打开讨论能看到只读对话」，那属于讨论 lane 的会话装配（read-only launch 接线）另一机制，超出本任务 Touches，需另立任务裁定。
+- 已知限制（如实记录）：点击入口确实创建讨论并导航到 `/session/<discussionSessionId>`，但该讨论会话没有 `sessions` 行（`POST /api/discussions` 只写讨论记录与 fork transcript，不注册 app 会话），聊天面板为空，侧栏 Discussions 集合可见。
+
+### 本轮（2026-11-30，合并 develop 后）复验读数
+
+合并 `develop`（`c9e97aac5`）进工作树（merge commit `9b996ba5`）后在合并树上逐条复验；`git diff --stat c356131d8..HEAD` 只有 `docs/evidence/*` 与 `tasks/*`，产品代码与候选生成时逐字相同。
+
+- AC1（正臂）：`npx vitest run src/modules/discussions/tests/discussionLaneEntryRealProvider.test.tsx src/modules/discussions/tests/discussionLaneWiring.test.tsx` → `Test Files 2 passed (2)` / `Tests 5 passed (5)`，exit 0。
+- AC2（负控）：把 `discussionAnchorId` 改回 `message.transcriptAnchorId ?? null` 后 `npx vitest run src/modules/discussions/tests/discussionLaneEntryRealProvider.test.tsx` → `Tests 1 failed | 1 passed (2)`（`the assistant answer must offer the discussion entry`）；随后 `git checkout --` 还原，文件与还原前逐字相同。
+- AC3：同上合并运行，`discussionLaneWiring.test.tsx` 3 passed（assistant 夹具只带 `forkAnchorId`）。
+- AC5：`npm run typecheck` exit 0；`npm run lint` exit 0（仅既有 warning）；anti-drift `ANTI-DRIFT OK … 10 actual file(s), all within declared Touches (14 glob(s))`；`git diff --name-only goal/GOAL-057...HEAD` 仍只含本任务 Touches 路径（10 个文件）。
+- AC4 本轮未重跑探针：产品代码自候选提交 `c356131d8` 起未变（上面 diff 只有文档与任务文件），记录中的 candidateSha / buildSha 绑定仍对应同一份构建产物。
+- L_G archguard: cycles=0 entities=1532 relations=7197
