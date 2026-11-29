@@ -37,13 +37,17 @@ Relocate cockpitSessionStartSettingsController into settings/hooks (data layer) 
 - recorded_at: 2026-11-29T11:51:15.105Z
 
 ## 处置
-`cockpitSessionStartSettingsController.ts` 从 `src/modules/settings/tabs/` 迁到 `src/modules/settings/hooks/`（数据层），`useCockpitSessionStartSettings.ts` 改为同包相对导入。于是 `settings/hooks` 不再有任何指向 `settings/tabs` 的边，目录级 SCC `settings/hooks ↔ settings/tabs` 消失；`tabs -> hooks` 的单向依赖保留（tab 仍调用 hook）。`src/` 的 import 图棘轮 `server/shared/tests/frontend-import-cycle-budget.test.ts` 与 baseline JSON 同批把该组从 pin 中下调（shrink-only 的合法降组）。
+`cockpitSessionStartSettingsController.ts` 从 `src/modules/settings/tabs/` 迁到 `src/modules/settings/hooks/`（数据层）；hook 以源码根别名 `@/modules/settings/hooks/cockpitSessionStartSettingsController` 导入（相对 `./...` 会被 `.oxlintrc.json` 的 `no-restricted-imports` 判为 error）。于是 `settings/hooks` 不再有任何指向 `settings/tabs` 的边，目录级 SCC `settings/hooks ↔ settings/tabs` 消失；`tabs -> hooks` 的单向依赖保留（tab 仍调用 hook）。`src/` 的 import 图棘轮 `server/shared/tests/frontend-import-cycle-budget.test.ts` 与 baseline JSON 同批把该组从 pin 中下调（shrink-only 的合法降组）。
+合并 develop 时与 `gap-routine-architecture-analysis-cycle-git-panel-package-scc` 的 lowering 求语义并集：develop 已把 git-panel 组降低，本任务把 settings/hooks↔tabs 组降低，两组都从 `cycleGroups` 移除，只余 cockpit 组。
 
 ## 验证记录
-- 实跑 `tsx --tsconfig server/tsconfig.json --test server/shared/tests/frontend-import-cycle-budget.test.ts`：15/15 pass；目录级 pin 由 3 组降为 2 组后 equality 仍通过，证明 `settings/hooks ↔ settings/tabs` 组已不再被测得。
+- 合并 develop 后，目录级 `cycleGroups` 由基线的 3 组（cockpit、git-panel、settings/hooks↔tabs）降为 1 组（仅 cockpit）；baseline JSON 与 in-file pin 同步为同一组集合。
+- 实跑 `tsx --tsconfig server/tsconfig.json --test server/shared/tests/frontend-import-cycle-budget.test.ts`：15/15 pass（merged tree，files=776 / staticFileEdges=2784 / nodeCount=148）。
 - 实跑 `vitest run src/modules/settings/tests/CockpitSessionStartSettingsTab.test.tsx`：5/5 pass（迁移后的控制器经 hook 正常装载）。
-- `tsc --noEmit -p tsconfig.json` 仅剩 develop 既有的 `@falcon/sensevoice/node-production` 缺失（`shared/asr/list/sensevoice-core/index.ts`，非本任务文件，由 gap-ac332 在管），本任务改动文件无类型错误。
-- L_G frontend-import-cycle-budget: cycles=2 (directory-level SCCs in src after the fix; pinned baseline lowered from 3 groups to 2)
+- `npm run typecheck`（tsc 三套配置：tsconfig.json / server / scripts）：exit 0。
+- `npm run lint`：exit 0（本轮修复了上一尝试引入的 `no-restricted-imports` error：相对 `./cockpitSessionStartSettingsController` 改回 `@/modules/settings/hooks/...` 别名）。
+- server suite 中 `provider-models.service.test.ts` 红（`gpt-6.2-astra`/`gpt-6.2-sol`）为 develop 既有的打包 CLI catalog 漂移，文件与 develop 逐字相同、本任务未触碰 providers，不是本任务引入（baseline A/B 也只把 `lint` 记为 added）。
+- L_G frontend-import-cycle-budget: cycles=1 (directory-level SCC groups in src on the merged tree: cockpit only)
 
 ## AC
 - [x] `.quay/routine-findings.jsonl` 中 finding `cycle-settings-hooks-tabs-scc`（routine `architecture-analysis`，runId `architecture-analysis-1795953075105`）所描述的问题被复核并处置
@@ -69,3 +73,4 @@ Relocate cockpitSessionStartSettingsController into settings/hooks (data layer) 
 - 未落地原因：step=suite: __PERFILE__ duration_ms=13561 lint passed=false end_ms=1795957826733 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=lint,lint changed=-]
 - run_id：wk-prod-anchor
 - session_id：bb73e2a1-7c6c-4904-bcf9-da3a634f3836
+- 本轮已定位并修复该 lint error 根因（相对导入 → `@/` 别名）；详见验证记录。
