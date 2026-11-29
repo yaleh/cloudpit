@@ -1,7 +1,7 @@
 ---
 id: gap-isolated-acceptance-environment
 title: 隔离验收环境：指定候选 worktree 独立构建、fresh-only 私有状态、受限独立 unit 与真实浏览器/故障清理证据
-status: needs-human
+status: ready
 labels:
   - gap
 parent: null
