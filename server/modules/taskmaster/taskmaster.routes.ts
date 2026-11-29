@@ -62,14 +62,7 @@ function broadcastTaskMasterTasksUpdate(projectId, tasksData) {
     broadcastTaskMasterUpdate('taskmaster-tasks-updated', projectId, 'tasksData', tasksData);
 }
 
-/**
- * Emit the shared success/failure response for a TaskMaster CLI mutation.
- *
- * The `set-status` and `update-task` child-process callbacks differed only in
- * their wording, so the response shaping (broadcast, success body, 500 error
- * body) lives here once. The per-endpoint wording stays at the call site in
- * `label` so each route keeps its distinct user-facing message.
- */
+/** Shared success/failure response shaper for TaskMaster CLI mutations. */
 function respondTaskmasterResult(res, { projectId, projectPath, taskId, label }, { code, error, stdout, stderr }) {
     if (code === 0) {
         // Broadcast task update via WebSocket
