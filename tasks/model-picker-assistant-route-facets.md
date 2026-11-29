@@ -33,8 +33,11 @@ extra: {}
 - src/shared/types.ts
 - src/shared/constants.ts
 - src/modules/chat/transcript/ProviderSelectionEmptyState.tsx
+- src/modules/chat/ChatInterface.tsx
 - src/modules/chat-support/components/ModelGroupList.tsx
+- src/modules/chat-support/index.ts
 - src/modules/chat-composer/composer/menus/ComposerModelMenu.tsx
+- src/modules/chat-composer/composer/ChatComposer.tsx
 - src/modules/chat/tests/newSessionModelProviderOption.test.tsx
 - src/modules/chat/tests/composerModelProviderOption.test.tsx
 - server/shared/types/provider-message.ts
