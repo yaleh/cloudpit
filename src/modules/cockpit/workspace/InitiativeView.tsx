@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/shared/utils';
-import type { InitiativeReading } from '@/modules/cockpit/cockpitView';
+import type { InitiativeReading } from '@/modules/cockpit/contract/cockpitView';
 
 /**
  * The cockpit's 「倡议」 view: one row per cross-project initiative.

@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-taskmaster-status-response-block
 title: "architecture-analysis: Two 22-line child-process callbacks (archgroup
   6fdfe82d, 131 tokens) that broadcast via WebSocket then emit the identical
   res.json success body / res.status("
-status: ready
+status: needs-human
 labels:
   - gap
   - routine-filed

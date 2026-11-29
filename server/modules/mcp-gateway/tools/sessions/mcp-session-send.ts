@@ -444,8 +444,16 @@ export const SESSION_SEND_BLOCKED_BY_SCHEMA = z.object({
 const RUN_IN_PROGRESS_HINT =
   'This session already has a run in progress; use run_get to follow it, or retry later.';
 
-/** Reads and validates `session_send`'s arguments. */
-export function readSessionSendInput(args: Record<string, unknown>): McpSessionSendInput {
+/**
+ * Reads and validates the `session` argument every session tool takes.
+ *
+ * The rule is one rule — a trimmed non-empty string or a structured
+ * `INVALID_ARGUMENT` — so it lives once here, in the module the whole
+ * `tools/sessions` family already imports its shared vocabulary from, and each
+ * tool's reader wraps the returned id in its own input type. This module imports
+ * no sibling tool, so hosting the shared read here cannot close a cycle.
+ */
+export function readRequiredSession(args: Record<string, unknown>): string {
   const session = args.session;
   if (typeof session !== 'string' || session.trim().length === 0) {
     throw new McpToolError(
@@ -453,6 +461,12 @@ export function readSessionSendInput(args: Record<string, unknown>): McpSessionS
       '"session" is required and must be a non-empty string.',
     );
   }
+  return session;
+}
+
+/** Reads and validates `session_send`'s arguments. */
+export function readSessionSendInput(args: Record<string, unknown>): McpSessionSendInput {
+  const session = readRequiredSession(args);
   const message = args.message;
   if (typeof message !== 'string' || message.length === 0) {
     throw new McpToolError(
