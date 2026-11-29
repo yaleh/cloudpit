@@ -38,17 +38,27 @@ $ node scripts/verify-goal-branch-routing.mjs --goal GOAL-057 --task gap-goal-br
 
 ## AC
 
-- [ ] AC1 `node --test scripts/verify-goal-branch-routing.test.mjs` 退出 0，tests>0、fail=0；含新增 linked-worktree 默认根正臂与「证据提交可被 develop 到达」负臂；并把新用例跑在改动前 `readLanding` 上的失败输出记入任务记录（旧脚本可用 `git show <goal-branch>:scripts/verify-goal-branch-routing.mjs` 取到）。
-- [ ] AC2 在基于 `goal/GOAL-057` 的任务 worktree（linked worktree；主检出 `/data/home/yale/work/claudecodeui`）执行文档默认调用 `node scripts/verify-goal-branch-routing.mjs --goal GOAL-057 --task gap-goal-branch-routing-probe --require-landed --json`（不传 `--main-root`/`--evidence`），退出 0，输出 `ok=true`、`landing.commit` 非空、`landing.onGoal=true`、`landing.onDevelop=false`、`reasons=[]`。
-- [ ] AC3 `docs/evidence/goal-branch-routing-probe.md` 恰有一行匹配 `^- mergeTarget=goal\/GOAL-057$`，且含 `landingCommit=`、`landingOnGoal=true`、`landingOnDevelop=false`、`verifiedAt=`；AC-472 criterion 原命令在该 worktree 退出 0。
-- [ ] AC4 `npm run typecheck` 与 `npm run lint` 退出 0（脚本受 `scripts/tsconfig.json` strict + checkJs 约束）。
-- [ ] AC5 用 git 独立复查：`git -C <worktree> merge-base --is-ancestor <landingCommit> goal/GOAL-057` 成功、对 `develop` 失败；两条命令与退出码写进任务记录。
+- [x] AC1 `node --test scripts/verify-goal-branch-routing.test.mjs` 退出 0，tests>0、fail=0；含新增 linked-worktree 默认根正臂与「证据提交可被 develop 到达」负臂；并把新用例跑在改动前 `readLanding` 上的失败输出记入任务记录（旧脚本可用 `git show <goal-branch>:scripts/verify-goal-branch-routing.mjs` 取到）。
+- [x] AC2 在基于 `goal/GOAL-057` 的任务 worktree（linked worktree；主检出 `/data/home/yale/work/claudecodeui`）执行文档默认调用 `node scripts/verify-goal-branch-routing.mjs --goal GOAL-057 --task gap-goal-branch-routing-probe --require-landed --json`（不传 `--main-root`/`--evidence`），退出 0，输出 `ok=true`、`landing.commit` 非空、`landing.onGoal=true`、`landing.onDevelop=false`、`reasons=[]`。
+- [x] AC3 `docs/evidence/goal-branch-routing-probe.md` 恰有一行匹配 `^- mergeTarget=goal\/GOAL-057$`，且含 `landingCommit=`、`landingOnGoal=true`、`landingOnDevelop=false`、`verifiedAt=`；AC-472 criterion 原命令在该 worktree 退出 0。
+- [x] AC4 `npm run typecheck` 与 `npm run lint` 退出 0（脚本受 `scripts/tsconfig.json` strict + checkJs 约束）。
+- [x] AC5 用 git 独立复查：`git -C <worktree> merge-base --is-ancestor <landingCommit> goal/GOAL-057` 成功、对 `develop` 失败；两条命令与退出码写进任务记录。
 
 ## DoD
 
 - AC-472 expect 的两条独立观测与 git 落地归属，在真实 linked goal worktree 拓扑下由文档默认调用一次产出，并把 commit、onGoal、onDevelop 写入分支上的证据文件；AC-472 的文件级判据保持退出 0。
 - 真实落地在 `goal/GOAL-057`（不是 develop）；无产品代码改动；typecheck/lint 全绿；负控（证据提交在 develop 上）仍红。
 - 若 linked worktree 的 refs 解析与主检出不共享（实测不成立），不得放宽检查：park needs-human 并写清观测到的命令与输出，不把「无法证明」改写成通过。
+
+## 验证记录
+
+实跑于 worktree `/data/home/yale/work/claudecodeui-worktrees/gap-goal-branch-routing-landing-default-root`（基于 `goal/GOAL-057` 3d6b6714b，已 merge develop）。落地提交 `a80bc2bea28d7ea157f43f3e33d3ed3d7f6c8cb2`（`probe: verify goal-branch routing for goal_ac tasks`）。
+
+- **AC1**（red-first）：把旧 `goal/GOAL-057` 版脚本（`git show goal/GOAL-057:scripts/verify-goal-branch-routing.mjs`）配新测试跑 → `tests 10 / pass 8 / fail 2`，两条新用例红，正臂 reason 为 `landing: evidence … is outside the repository /data/home/yale/work/claudecodeui`。修复后 `node --test scripts/verify-goal-branch-routing.test.mjs` 退出 0，`tests 10 / pass 10 / fail 0`。
+- **AC2**：`cd <worktree> && node scripts/verify-goal-branch-routing.mjs --goal GOAL-057 --task gap-goal-branch-routing-probe --require-landed --json` 退出 0，`ok=true`、`landing.commit=a80bc2bea28d7ea157f43f3e33d3ed3d7f6c8cb2`、`onGoal=true`、`onDevelop=false`、`reasons=[]`、`landing.evidencePath=docs/evidence/goal-branch-routing-probe.md`（仓内相对，非 `..` 前缀）；提交后再跑仍绿。
+- **AC3**：`grep -cE '^- mergeTarget=goal/GOAL-057$'` = 1；含 `landingCommit=`、`landingOnGoal=true`、`landingOnDevelop=false`、`verifiedAt=`；AC-472 文件级 criterion 保持退出 0。
+- **AC4**：`npm run typecheck` 退出 0；`npm run lint` 退出 0（仅既有 warning）。
+- **AC5**：`git -C <worktree> merge-base --is-ancestor a80bc2bea28d7ea157f43f3e33d3ed3d7f6c8cb2 goal/GOAL-057` → exit 0；对 `develop` → exit 1。
 
 ## Touches
 
