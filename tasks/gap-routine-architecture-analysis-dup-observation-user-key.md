@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-observation-user-key
 title: "architecture-analysis: archguard group 0de39f9b (6 lines / 85 tokens):
   both observation route files declare a byte-identical userKey with the same
   AuthenticatedRequest cast and tri"
-status: ready
+status: needs-human
 labels:
   - gap
   - routine-filed
