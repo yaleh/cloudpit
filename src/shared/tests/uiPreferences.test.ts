@@ -34,7 +34,6 @@ test('a fresh install gets the documented defaults', () => {
   assert.deepEqual(readStoredUiPreferences(), {
     showRawParameters: false,
     showThinking: true,
-    sendByCtrlEnter: false,
     sidebarVisible: true,
     voiceEnabled: false,
     voiceVadEnabled: true,

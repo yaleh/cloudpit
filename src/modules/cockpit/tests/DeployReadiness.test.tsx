@@ -3,13 +3,13 @@ import { I18nextProvider } from 'react-i18next';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { i18n } from '@/modules/i18n';
-import DeployReadiness from '@/modules/cockpit/DeployReadiness';
+import DeployReadiness from '@/modules/cockpit/workspace/DeployReadiness';
 import type {
   DeployExecutePort,
   DeployQueueReading,
   DeployReadinessPort,
   DeployReadinessReading,
-} from '@/modules/cockpit/DeployReadiness';
+} from '@/modules/cockpit/workspace/DeployReadiness';
 
 /**
  * The deployment strip (AC5).

@@ -17,10 +17,10 @@ import type {
 } from '@/shared/types';
 import { buildQuayInFlightContract, useQuayStatus } from '@/modules/quay';
 import { SidebarModeSwitch } from '@/modules/sidebar';
-import CockpitInput from '@/modules/cockpit/CockpitInput';
+import CockpitInput from '@/modules/cockpit/workspace/CockpitInput';
 import CockpitStage from '@/modules/cockpit/workspace/CockpitStage';
 import type { CockpitFleetStatus } from '@/modules/cockpit/workspace/CockpitStage';
-import { parseCockpitIntent } from '@/modules/cockpit/cockpitIntent';
+import { parseCockpitIntent } from '@/modules/cockpit/contract/cockpitIntent';
 import { pinCockpitTargetSession } from '@/modules/cockpit/workspace/cockpitRouting';
 import type { CockpitFleetPort, CockpitFleetReading, CockpitFleetWriteResult } from '@/modules/cockpit/workspace/cockpitRouting';
 import {
@@ -32,12 +32,12 @@ import {
   parseCockpitView,
   projectNameFromPath,
   resolveCockpitProject,
-} from '@/modules/cockpit/cockpitView';
-import type { CockpitProject, CockpitTiming, CockpitView } from '@/modules/cockpit/cockpitView';
-import DecisionQueue from '@/modules/cockpit/DecisionQueue';
-import DeployReadiness from '@/modules/cockpit/DeployReadiness';
-import type { DeployQueueReading } from '@/modules/cockpit/DeployReadiness';
-import InitiativeView from '@/modules/cockpit/InitiativeView';
+} from '@/modules/cockpit/contract/cockpitView';
+import type { CockpitProject, CockpitTiming, CockpitView } from '@/modules/cockpit/contract/cockpitView';
+import DecisionQueue from '@/modules/cockpit/workspace/DecisionQueue';
+import DeployReadiness from '@/modules/cockpit/workspace/DeployReadiness';
+import type { DeployQueueReading } from '@/modules/cockpit/workspace/DeployReadiness';
+import InitiativeView from '@/modules/cockpit/workspace/InitiativeView';
 import { useCockpitHub } from '@/modules/cockpit/hooks/useCockpitHub';
 import { useCockpitPushToTalk } from '@/modules/cockpit/hooks/useCockpitPushToTalk';
 import {
@@ -56,8 +56,8 @@ import type {
   ObservationWallEntry,
   ObservationWallView,
 } from '@/modules/cockpit/hooks/useObservationWall';
-import { parseObservationUri } from '@/modules/cockpit/observationUri';
-import { encodeQr } from '@/modules/cockpit/cockpitQr';
+import { parseObservationUri } from '@/modules/cockpit/contract/observationUri';
+import { encodeQr } from '@/modules/cockpit/contract/cockpitQr';
 
 /** Where the phone remote lives, relative to the cockpit's router basename. */
 const REMOTE_PATH = '/cockpit/remote';

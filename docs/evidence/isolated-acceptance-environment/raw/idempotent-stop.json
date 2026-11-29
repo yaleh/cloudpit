@@ -1,0 +1,13 @@
+{
+  "exitCode": 0,
+  "idempotent": true,
+  "residuals": {
+    "unitActive": false,
+    "unitPresent": false,
+    "pids": [],
+    "ownedResidualProcesses": 0,
+    "ownedResidualScopes": 0,
+    "ownedResidualListeners": 0,
+    "listenerPort": null
+  }
+}

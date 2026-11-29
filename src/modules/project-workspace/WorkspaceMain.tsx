@@ -17,6 +17,7 @@ import {
 } from '@/modules/architecture';
 import type { AppTab, DirectoryRevealRequest, Project, ProjectSession, SessionEstablishedContext, SessionNavigationOptions, SettingsMainTab, UiNavigateReveal } from '@/shared/types';
 import { useUiPreferences } from '@/shared/context/UiPreferencesContext';
+import { useDeviceSettings } from '@/shared/settings/deviceSettings';
 import { useFileOpenResolver } from '@/modules/project-workspace/hooks/useFileOpenResolver';
 import { useEditorSidebar } from '@/modules/project-workspace/hooks/useEditorSidebar';
 import WorkspaceHeader from '@/modules/project-workspace/WorkspaceHeader';
@@ -161,7 +162,8 @@ function WorkspaceMain({
 }: WorkspaceMainProps) {
   const { t } = useTranslation();
   const preferences = useUiPreferences();
-  const { showRawParameters, showThinking, sendByCtrlEnter } = preferences;
+  const { sendByCtrlEnter } = useDeviceSettings();
+  const { showRawParameters, showThinking } = preferences;
 
   const { tasksEnabled, isTaskMasterInstalled } = useTasksSettings();
   const browserUseEnabled = useBrowserUseEnabled();

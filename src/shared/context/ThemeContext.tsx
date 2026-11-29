@@ -2,10 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from 'react';
 
 import {
-  readUserPreference,
-  subscribeToUserPreferences,
-  writeUserPreference,
-} from '@/shared/settings/userSettings';
+  readStoredDeviceTheme,
+  subscribeToDeviceSettings,
+  writeStoredDeviceTheme,
+} from '@/shared/settings/deviceSettings';
 
 type ThemeContextValue = {
   isDarkMode: boolean;
@@ -24,11 +24,11 @@ export const useTheme = () => {
 
 /** Mounted once by App so every module can read and switch the colour theme through useTheme. */
 export const ThemeProvider = ({ children }: { children: ReactNode }) => {
-  // Check for saved theme preference or default to system preference. The
-  // stored theme is read synchronously from the preference mirror so the very
-  // first paint is already the right colour.
+  // The theme is a DEVICE setting. The stored value is read synchronously so
+  // the very first paint is already the right colour, and it is never written
+  // to the account: a colour picked on this machine must not repaint another.
   const [isDarkMode, setIsDarkMode] = useState(() => {
-    const savedTheme = readUserPreference<string | null>('theme', null);
+    const savedTheme = readStoredDeviceTheme();
     if (savedTheme) {
       return savedTheme === 'dark';
     }
@@ -41,10 +41,11 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
     return false;
   });
 
-  // The theme now lives in auth.db, so a change made on another device (or in
-  // another tab) arrives through the preference store rather than a re-render.
-  useEffect(() => subscribeToUserPreferences(() => {
-    const savedTheme = readUserPreference<string | null>('theme', null);
+  // A theme change from another tab of this same browser arrives through the
+  // device store. A change made in another browser profile never does — that is
+  // the device boundary.
+  useEffect(() => subscribeToDeviceSettings(() => {
+    const savedTheme = readStoredDeviceTheme();
     if (savedTheme) {
       setIsDarkMode(savedTheme === 'dark');
     }
@@ -90,8 +91,8 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
 
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
     const handleChange = (e: MediaQueryListEvent) => {
-      // Only update if user hasn't manually set a preference
-      const savedTheme = readUserPreference<string | null>('theme', null);
+      // Only update if this device has not manually set a preference
+      const savedTheme = readStoredDeviceTheme();
       if (!savedTheme) {
         setIsDarkMode(e.matches);
       }
@@ -101,12 +102,13 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
     return () => mediaQuery.removeEventListener('change', handleChange);
   }, []);
 
-  // The only writer: a theme is stored because the user picked it, never
-  // because this device happened to start on one.
+  // The only writer: a theme is stored because the user picked it on THIS
+  // device, never because the device happened to start on one. It goes to the
+  // device blob, not the account's preference store.
   const toggleDarkMode = useCallback(() => {
     setIsDarkMode((previous) => {
       const next = !previous;
-      writeUserPreference('theme', next ? 'dark' : 'light');
+      writeStoredDeviceTheme(next ? 'dark' : 'light');
       return next;
     });
   }, []);
