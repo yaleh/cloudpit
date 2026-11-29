@@ -1,7 +1,7 @@
 ---
 id: AC-476
 title: 主线/讨论切换与预览：窄屏切换、最新 transcript 预览、草稿/滚动隔离、手机返回路径
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-057
 criterion: "node -e 'const
@@ -23,6 +23,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-11-29T16:03:11.477Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured
