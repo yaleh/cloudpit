@@ -1,0 +1,116 @@
+[
+  {
+    "arm": "after-spawn",
+    "exitCode": 1,
+    "errorCode": "injected-after-spawn",
+    "cleanup": {
+      "ownedResidualProcesses": 0,
+      "ownedResidualScopes": 0,
+      "ownedResidualListeners": 0
+    },
+    "ownedUnitsLeft": [],
+    "sentinelUnchanged": true,
+    "sentinelBefore": {
+      "unit": "claudecodeui-server.service",
+      "mainPid": 3533418,
+      "procStart": "37417614",
+      "invocationId": "1078d412ce3846f49cec0ceb04e2a79e",
+      "startIdentity": "1078d412ce3846f49cec0ceb04e2a79e@374176167118",
+      "activeState": "active"
+    },
+    "sentinelAfter": {
+      "unit": "claudecodeui-server.service",
+      "mainPid": 3533418,
+      "procStart": "37417614",
+      "invocationId": "1078d412ce3846f49cec0ceb04e2a79e",
+      "startIdentity": "1078d412ce3846f49cec0ceb04e2a79e@374176167118",
+      "activeState": "active"
+    }
+  },
+  {
+    "arm": "after-auth",
+    "exitCode": 1,
+    "errorCode": "injected-after-auth",
+    "cleanup": {
+      "ownedResidualProcesses": 0,
+      "ownedResidualScopes": 0,
+      "ownedResidualListeners": 0
+    },
+    "ownedUnitsLeft": [],
+    "sentinelUnchanged": true,
+    "sentinelBefore": {
+      "unit": "claudecodeui-server.service",
+      "mainPid": 3533418,
+      "procStart": "37417614",
+      "invocationId": "1078d412ce3846f49cec0ceb04e2a79e",
+      "startIdentity": "1078d412ce3846f49cec0ceb04e2a79e@374176167118",
+      "activeState": "active"
+    },
+    "sentinelAfter": {
+      "unit": "claudecodeui-server.service",
+      "mainPid": 3533418,
+      "procStart": "37417614",
+      "invocationId": "1078d412ce3846f49cec0ceb04e2a79e",
+      "startIdentity": "1078d412ce3846f49cec0ceb04e2a79e@374176167118",
+      "activeState": "active"
+    }
+  },
+  {
+    "arm": "auth-failure",
+    "exitCode": 1,
+    "errorCode": "fixture-auth-failed",
+    "cleanup": {
+      "ownedResidualProcesses": 0,
+      "ownedResidualScopes": 0,
+      "ownedResidualListeners": 0
+    },
+    "ownedUnitsLeft": [],
+    "sentinelUnchanged": true,
+    "sentinelBefore": {
+      "unit": "claudecodeui-server.service",
+      "mainPid": 3533418,
+      "procStart": "37417614",
+      "invocationId": "1078d412ce3846f49cec0ceb04e2a79e",
+      "startIdentity": "1078d412ce3846f49cec0ceb04e2a79e@374176167118",
+      "activeState": "active"
+    },
+    "sentinelAfter": {
+      "unit": "claudecodeui-server.service",
+      "mainPid": 3533418,
+      "procStart": "37417614",
+      "invocationId": "1078d412ce3846f49cec0ceb04e2a79e",
+      "startIdentity": "1078d412ce3846f49cec0ceb04e2a79e@374176167118",
+      "activeState": "active"
+    }
+  },
+  {
+    "arm": "port-conflict",
+    "exitCode": 1,
+    "errorCode": "health-timeout",
+    "cleanup": {
+      "ownedResidualProcesses": 0,
+      "ownedResidualScopes": 0,
+      "ownedResidualListeners": 0
+    },
+    "ownedUnitsLeft": [],
+    "sentinelUnchanged": true,
+    "sentinelBefore": {
+      "unit": "claudecodeui-server.service",
+      "mainPid": 3533418,
+      "procStart": "37417614",
+      "invocationId": "1078d412ce3846f49cec0ceb04e2a79e",
+      "startIdentity": "1078d412ce3846f49cec0ceb04e2a79e@374176167118",
+      "activeState": "active"
+    },
+    "sentinelAfter": {
+      "unit": "claudecodeui-server.service",
+      "mainPid": 3533418,
+      "procStart": "37417614",
+      "invocationId": "1078d412ce3846f49cec0ceb04e2a79e",
+      "startIdentity": "1078d412ce3846f49cec0ceb04e2a79e@374176167118",
+      "activeState": "active"
+    },
+    "port": 4343,
+    "portOccupantAlive": true
+  }
+]

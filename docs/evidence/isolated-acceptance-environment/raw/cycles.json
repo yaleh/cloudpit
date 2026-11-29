@@ -1,0 +1,80 @@
+[
+  {
+    "index": 1,
+    "start": {
+      "exitCode": 0,
+      "launcherExited": true,
+      "durationMs": 42408,
+      "unit": "cloudpit-acceptance-66cef373ca274a71",
+      "url": "http://127.0.0.1:16409",
+      "port": 16409,
+      "snapshotId": "a71f1c1da9cd-2b828c5c79f6",
+      "reusedSnapshot": false
+    },
+    "statusAfterStart": {
+      "exitCode": 0,
+      "running": true,
+      "healthy": true,
+      "launcherExited": true,
+      "invocationId": "4c3e2962656f483a961d07fc8d417aa3",
+      "mainPid": 2544065
+    },
+    "stop": {
+      "exitCode": 0,
+      "stopped": true,
+      "residuals": {
+        "unitActive": false,
+        "unitPresent": false,
+        "pids": [],
+        "ownedResidualProcesses": 0,
+        "ownedResidualScopes": 0,
+        "ownedResidualListeners": 0,
+        "listenerPort": null
+      }
+    },
+    "statusAfterStop": {
+      "exitCode": 0,
+      "running": false,
+      "healthy": false
+    }
+  },
+  {
+    "index": 2,
+    "start": {
+      "exitCode": 0,
+      "launcherExited": true,
+      "durationMs": 982,
+      "unit": "cloudpit-acceptance-66cef373ca274a71",
+      "url": "http://127.0.0.1:24059",
+      "port": 24059,
+      "snapshotId": "a71f1c1da9cd-2b828c5c79f6",
+      "reusedSnapshot": true
+    },
+    "statusAfterStart": {
+      "exitCode": 0,
+      "running": true,
+      "healthy": true,
+      "launcherExited": true,
+      "invocationId": "cc48bd4ff8bd483a9b875c0dbfb3e3ef",
+      "mainPid": 2547828
+    },
+    "stop": {
+      "exitCode": 0,
+      "stopped": true,
+      "residuals": {
+        "unitActive": false,
+        "unitPresent": false,
+        "pids": [],
+        "ownedResidualProcesses": 0,
+        "ownedResidualScopes": 0,
+        "ownedResidualListeners": 0,
+        "listenerPort": null
+      }
+    },
+    "statusAfterStop": {
+      "exitCode": 0,
+      "running": false,
+      "healthy": false
+    }
+  }
+]
