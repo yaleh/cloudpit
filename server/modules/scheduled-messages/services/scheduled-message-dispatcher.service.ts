@@ -2,6 +2,7 @@ import { scheduledMessagesDb, sessionDraftsDb } from '@/modules/database/index.j
 import type { QueuedSessionMessageRecord, ScheduledMessageRow } from '@/modules/database/index.js';
 import { chatRunRegistry } from '@/modules/websocket/index.js';
 import type { createChatControlService } from '@/modules/websocket/index.js';
+import { readJsonRecord } from '@/shared/utils.js';
 
 /**
  * The slice of the process-wide chat control service the dispatcher drives.
@@ -32,17 +33,6 @@ type StoredQueuedMessage = {
   options: Record<string, unknown>;
   attachments: unknown[];
 };
-
-function readOptions(raw: string): Record<string, unknown> {
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? parsed as Record<string, unknown>
-      : {};
-  } catch {
-    return {};
-  }
-}
 
 function readQueuedMessage(value: unknown): StoredQueuedMessage | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -132,7 +122,7 @@ async function sendClaimedMessage(
       {
         sessionId: row.session_id,
         content: row.content,
-        options: readOptions(row.options),
+        options: readJsonRecord(row.options) ?? {},
         // The user picked this time on purpose; a run that happens to be going
         // is aborted so the scheduled message lands when it was due, instead
         // of being recorded as "not sent — session was busy".

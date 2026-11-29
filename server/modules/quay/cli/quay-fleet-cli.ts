@@ -2,6 +2,8 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { parseJsonObjectRecord } from '@/shared/utils.js';
+
 /**
  * The ONE quay-fleet child-process pipeline shared by the Quay module's CLI readers.
  *
@@ -17,8 +19,8 @@ import path from 'node:path';
  * NOTHING HERE THROWS. A failed spawn, a timeout and an unreadable document are all readings,
  * because every consumer is a server surface that must keep answering when the fleet is absent.
  *
- * Import discipline (AC-394): this leaf imports only `node:*` and its own directory's siblings,
- * so it adds no cross-directory edge in `server/`.
+ * Import discipline (AC-394): apart from the shared `parseJsonObjectRecord` utility — a one-way
+ * fan-in to the `shared/utils` leaf, which closes no cycle — this module imports only `node:*`.
  */
 
 /** Bound on one ordinary fleet CLI invocation (registry / initiative reads). */
@@ -116,17 +118,11 @@ export const defaultQuayFleetExec: QuayFleetExec = createQuayFleetExec();
  * Parses a JSON document, or `null` when the child (or a fleet-owned file) printed something
  * else. Consumers: the locator handshake, the project-id join, the registry and the initiatives
  * view; every one treats "not a JSON object" as an ordinary empty reading, never a throw.
+ *
+ * The body lives in `server/shared/utils` (`parseJsonObjectRecord`); this name is kept so the
+ * five existing importers do not have to change.
  */
-export function parseFleetJsonObject(text: string): Record<string, unknown> | null {
-  try {
-    const parsed: unknown = JSON.parse(text);
-    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
-}
+export const parseFleetJsonObject = parseJsonObjectRecord;
 
 /**
  * A path canonicalized for root comparison: symlinks resolved, trailing separators dropped.

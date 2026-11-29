@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-file-exists-helper
 title: "architecture-analysis: `fileExists` (`opencode-mcp.provider.ts:20`) and
   `pathExists` (`session-synchronizer.service.ts:15`) are the same
   access()-in-try/catch boolean helper (archg"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
@@ -67,11 +67,3 @@ Hoist one `pathExists` into `server/shared` (or an existing fs helper) and impor
 - `shared/asr/list/sensevoice-core/index.ts`
 - `shared/asr/list/sensevoice-core/falcon-sensevoice.d.ts`
 - `src/shared/asr/tests/sensevoiceCoreAdapter.test.ts`
-
-## Blocker
-
-**2026-11-29T12:32:00.622Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: __PERFILE__ duration_ms=1998 server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts passed=false end_ms=1795955379803 [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
-- run_id：wk-prod-anchor
-- session_id：5c74b845-592b-4de4-84ad-a2542078731b

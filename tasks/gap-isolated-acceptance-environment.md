@@ -1,7 +1,7 @@
 ---
 id: gap-isolated-acceptance-environment
 title: 隔离验收环境：指定候选 worktree 独立构建、fresh-only 私有状态、受限独立 unit 与真实浏览器/故障清理证据
-status: ready
+status: done
 labels:
   - gap
 parent: null
@@ -155,11 +155,3 @@ extra:
 ## Filing notes
 
 本任务为独立 plan shape，schema=execution、labels=[gap]，创建状态 todo，所有 AC/DoD 未勾选。任务状态以实际证据而非合并决定；立案读回检查与后续实现验收分离。新验收入口的零真实状态复制约束不由旧脚本兼容臂豁免，旧 copied-DB 用法也不得成为新入口的 fallback。
-
-## Blocker
-
-**2026-11-29T12:07:24.232Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts:   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts,server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
-- run_id：wk-prod-anchor
-- session_id：d4b3b382-3877-4606-a34c-b172ba3a813f

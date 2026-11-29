@@ -1,7 +1,7 @@
 ---
 id: gap-client-device-preferences-scope-and-migration
 title: 客户端设备级偏好集中与迁移
-status: ready
+status: done
 labels:
   - gap
 parent: null
@@ -103,11 +103,3 @@ develop 上原有的 `shared/asr/list/sensevoice-core` TS2307 是兄弟任务 `g
 ## Notes
 - 迁移实现：`deviceSettings` 在构造时读取 device blob/标记与旧本地值；`userSettings.hydrate` 在成功拉到账号偏好后调用一次 `finalizeDeviceSettingsMigration`，把账号旧值作为最后兜底并写入标记；此后任何 hydrate 都是 no-op。
 - 未改动 `e2e/mobile-composer-send-key.spec.ts`：它只测默认（账号无 sendByCtrlEnter）的触摸/键盘腿，设备默认值同样为 off，语义仍成立。
-
-## Blocker
-
-**2026-11-29T12:02:35.034Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts:   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts,server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
-- run_id：wk-prod-anchor
-- session_id：656c7acf-5a58-42f7-9533-38fdd6eef47b

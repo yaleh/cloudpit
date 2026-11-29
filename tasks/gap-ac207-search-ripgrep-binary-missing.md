@@ -2,7 +2,7 @@
 id: gap-ac207-search-ripgrep-binary-missing
 title: AC-207 侧栏会话搜索因 @vscode/ripgrep 的 bin/rg 缺失而恒 Search failed（spawn
   ENOENT）：恢复二进制并加 e2e 自愈/具名失败守卫，使读数 (ii) 稳定绿
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -143,12 +143,3 @@ TimeoutError: locator.waitFor: Timeout 30000ms exceeded.
 - 收尾 `git status --porcelain` 为空；所有改动均在 `## Touches` 内。
 
 该轴仍暗,理由:本改动只恢复下载型二进制并加预检/具名错误，未新增包或目录结构，架构 L_D/L_G 无新增读数。
-
-## Blocker
-
-**2026-11-29T11:21:08.424Z — worker 未落地（exited-not-landed，已在后续轮修复）**
-
-- 当时原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/modules/providers/services/session-conversations-search.service.ts 1429→1451 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts,server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
-- 修复见上「ratchet 红修复」：拆分到同目录兄弟模块，service 1317 < 基线 1429。
-- run_id：wk-prod-anchor
-- session_id：5f25b5fd-6460-4ceb-ba67-6a424f0fc5ff

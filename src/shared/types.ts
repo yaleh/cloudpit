@@ -3276,7 +3276,7 @@ export type CockpitSessionStartSettingsReading = {
   restartRequired: boolean;
 };
 
-export type SettingsMainTab = 'agents' | 'appearance' | 'git' | 'api' | 'voice' | 'tasks' | 'browser' | 'notifications' | 'plugins' | 'about' | 'cockpit' | 'diagnostics';
+export type SettingsMainTab = 'agents' | 'appearance' | 'thisDevice' | 'git' | 'api' | 'voice' | 'tasks' | 'browser' | 'notifications' | 'plugins' | 'about' | 'cockpit' | 'diagnostics';
 
 /** The coding-agent CLI a settings screen is configuring, aliasing LLMProvider so agent-scoped settings read as being about an agent rather than a chat model. */
 export type AgentProvider = LLMProvider;
@@ -4293,7 +4293,7 @@ export type CockpitCardKind = 'ask' | 'multi' | 'need' | 'stuck' | 'fix' | 'deci
 
 /**
  * The small visualizations a card's A zone can draw. A fixed vocabulary shared with the
- * descriptor table (`src/modules/cockpit/cockpitCardDescriptors.ts`) and with the provider that
+ * descriptor table (`src/modules/cockpit/contract/cockpitCardDescriptors.ts`) and with the provider that
  * states the card, so a provider asks for a shape by name and never names a component.
  */
 export type CockpitCardVizKind = 'attempts' | 'steps' | 'history' | 'size' | 'parts';

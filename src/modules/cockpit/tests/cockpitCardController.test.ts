@@ -12,7 +12,7 @@ import {
   cockpitCardsReading,
   createCockpitCardController,
   defaultShownOption,
-} from '@/modules/cockpit/cards/cockpitCardController';
+} from '@/modules/cockpit/contract/cockpitCardController';
 import {
   dismissTargetsOf,
   projectCountsOf,
@@ -20,7 +20,7 @@ import {
   targetsOf,
   typeCountsOf,
   visibleCardsOf,
-} from '@/modules/cockpit/cards/cockpitCardDerived';
+} from '@/modules/cockpit/contract/cockpitCardDerived';
 import { createCockpitCardsDefaultOnEvent } from '@/modules/cockpit/hooks/useCockpitCards';
 import type {
   CockpitCardConfirmRequest,
@@ -32,7 +32,7 @@ import type {
   CockpitCardFilters,
   CockpitCardMemory,
   CockpitCardMemoryState,
-} from '@/modules/cockpit/cards/cockpitCardController';
+} from '@/modules/cockpit/contract/cockpitCardController';
 
 /**
  * The card controller's rules, proven without React and without a server.

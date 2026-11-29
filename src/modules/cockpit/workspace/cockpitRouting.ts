@@ -2,9 +2,9 @@ import type { QuayFocusableObject, QuayObjectUri } from '@/shared/types';
 import { buildVoiceReferencePack } from '@/modules/chat';
 import type { VoiceReferencePack } from '@/modules/chat';
 import { parseQuayUri } from '@/modules/quay';
-import { parseCockpitIntent } from '@/modules/cockpit/cockpitIntent';
-import type { CockpitIntent } from '@/modules/cockpit/cockpitIntent';
-import type { CockpitProject } from '@/modules/cockpit/cockpitView';
+import { parseCockpitIntent } from '@/modules/cockpit/contract/cockpitIntent';
+import type { CockpitIntent } from '@/modules/cockpit/contract/cockpitIntent';
+import type { CockpitProject } from '@/modules/cockpit/contract/cockpitView';
 
 /**
  * Where an unmatched cockpit phrase goes: the target conversation of the project the focused

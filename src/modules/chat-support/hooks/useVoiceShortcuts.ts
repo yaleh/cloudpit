@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 
-import { subscribeToUserPreferences } from '@/shared/settings/userSettings';
+import { subscribeToDeviceSettings } from '@/shared/settings/deviceSettings';
 import { readStoredVoiceShortcuts } from '@/shared/voice/voiceShortcuts';
 import { createVoiceShortcutController } from '@/modules/chat-support/utils/voiceShortcutController';
 import type { VoiceShortcutSnapshot } from '@/modules/chat-support/utils/voiceShortcutController';
@@ -106,9 +106,11 @@ export function useVoiceShortcuts({
     return () => controller.stop();
   }, [controller]);
 
-  // The snapshot follows the stored switch even when it is changed elsewhere.
+  // The snapshot follows the stored switch even when it is changed elsewhere in
+  // this browser. The bindings are a device setting, so another device's change
+  // is deliberately not a signal here.
   useEffect(
-    () => subscribeToUserPreferences(() => controller.refresh()),
+    () => subscribeToDeviceSettings(() => controller.refresh()),
     [controller],
   );
 
