@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-json-record-readers
 title: "architecture-analysis: Three byte-identical JSON.parse →
   object-non-array → Record<string,unknown>|null readers across three server
   modules (archgroup hash dae9eb58, 79 tokens/20 s"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
@@ -63,13 +63,3 @@ Hoist one parseJsonObjectRecord(text) into an existing shared util (e.g. server/
 
 ## ADR-007 暗轴
 该轴仍暗,理由:本任务只把三个重复的 JSON 对象解析器收敛到 shared 工具并补单测,不改 goal 判据、文档面或模块依赖图,L_D/L_G 没有本任务可归因的仓库级读数。
-
-## Blocker
-
-**2026-11-29T13:34:28.528Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=ff: fan-in-ff-merge: suite 证书 — suite_head..tip 恰为本任务的单个 flip-done 提交（身份判定：仅 M tasks/gap-routine-architecture-analysis-dup-json-record-readers.md）⇒ 判惰性，⛔ 未调分类器
-fan-in-ff-merge: FF FAILED — ! [rejected]            task/gap-routine-architecture-analysis-dup-json-record-readers -> develop (non-fast-forward); not a fast-forward. Retry record written (attempt 1). Return to 无锁段 step 1 (merge develop again — 必须 merge 不得 rebase, AC75), re-judge the delta (step 2) and re-run.
-fan-in-ff-merge: measure ff_only_locked=false
-- run_id：wk-prod-anchor
-- session_id：6327447b-902d-45c2-b9dc-5c4ec5b69ffa

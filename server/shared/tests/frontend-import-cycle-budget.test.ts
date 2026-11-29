@@ -23,6 +23,12 @@
  * instead of reaching across to `chat/transcript` / `chat/tools`, so the
  * tools <-> ContentRenderers <-> transcript group was measured again and LOWERED out; no new
  * group or member appeared (the module-level reading is unchanged).
+ * RE-READ 2026-11-29 (task gap-routine-architecture-analysis-cycle-settings-hooks-tabs-scc): the
+ * cockpit session-start controller moved from `settings/tabs` into the `settings/hooks` data
+ * layer, so the hook imports its controller from its own package and `settings/hooks` no longer
+ * depends on `settings/tabs`. The former hooks <-> tabs group (the hook -> tabs controller edge
+ * against the tab -> hook edge) was measured again and LOWERED out; no new group or member
+ * appeared (the module-level reading is unchanged).
  * RE-READ 2026-11-29 (task gap-routine-architecture-analysis-cycle-git-panel-package-scc): the
  * diff renderer moved out of the `git-panel` root into the new `git-panel/diff` leaf package.
  * `git-panel/changes` and `git-panel/history` now import that leaf instead of reaching back to
@@ -129,9 +135,11 @@ const CYCLE_GROUPS: readonly string[][] = [
   // GitDiffViewer moved from the `git-panel` root into the `git-panel/diff` leaf package, so
   // changes/ and history/ no longer reach back to the root and this three-directory group no
   // longer exists (the module-level reading is unchanged).
+  // Lowered 2026-11-29 (cycle-settings-hooks-tabs-scc): the cockpit session-start controller
+  // moved from `settings/tabs` into `settings/hooks`, so `settings/hooks` no longer reaches into
+  // `settings/tabs`; the tabs -> hooks imports are now one-way and this group no longer exists.
   // Lowered 2026-11-04 (architecture god-package split): the root <-> hooks edge now runs
   // through the leaves (root -> hooks -> dom), so this group no longer exists.
-  ['modules/settings/hooks', 'modules/settings/tabs'],
 ];
 
 /**
