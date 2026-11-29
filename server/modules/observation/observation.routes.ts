@@ -27,16 +27,7 @@ import { AppError } from '@/shared/utils.js';
 
 import { parseObservationUri } from './core/index.js';
 import type { ObservationStore } from './core/index.js';
-
-type AuthenticatedRequest = Request & { user?: { id?: number | string } };
-
-/** The authenticated user's key, or null when the request carries no user. */
-function userKey(req: Request): string | null {
-  const id = (req as AuthenticatedRequest).user?.id;
-  if (id === undefined || id === null) return null;
-  const key = `${id}`.trim();
-  return key === '' ? null : key;
-}
+import { userKey } from './route-auth.js';
 
 /** Answers 401 and returns true when there is no user; otherwise returns false. */
 function rejectAnonymous(req: Request, res: Response): boolean {
