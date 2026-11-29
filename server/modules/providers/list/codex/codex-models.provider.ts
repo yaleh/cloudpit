@@ -400,26 +400,31 @@ export class CodexProviderModels implements IProviderModels {
    */
   async getSupportedModels(): Promise<ProviderModelsDefinition> {
     const definition = await this.readCatalog();
-    const providerIds = [...new Set(
+    const providers = [...new Map(
       (this.readProviders()?.providers ?? [])
-        .map((provider) => provider.id.trim())
-        .filter((id) => id.length > 0),
-    )];
-    if (providerIds.length === 0) {
+        .map((provider) => ({
+          id: provider.id.trim(),
+          label: (provider.name ?? provider.id).trim() || provider.id.trim(),
+        }))
+        .filter((provider) => provider.id.length > 0)
+        .map((provider) => [provider.id, provider]),
+    ).values()];
+    if (providers.length === 0) {
       return definition;
     }
 
     const variants: ProviderModelOption[] = [];
-    for (const providerId of providerIds) {
-      const models = await this.readProviderModels(providerId);
+    for (const provider of providers) {
+      const models = await this.readProviderModels(provider.id);
       if (models === null) {
         continue;
       }
       for (const modelId of models) {
         variants.push({
           value: modelId,
-          label: `${modelId} · ${providerId}`,
-          modelProviderId: providerId,
+          label: `${modelId} · ${provider.id}`,
+          modelProviderId: provider.id,
+          binding: { id: provider.id, label: provider.label, isDefault: false },
           isCustom: false,
         });
       }

@@ -63,3 +63,11 @@ Keep one readOptions in an existing scheduled-messages util module and import it
 - `server/modules/scheduled-messages/services/scheduled-message-dispatcher.service.ts`
 - `server/modules/scheduled-messages/services/scheduled-messages.service.ts`
 - `tasks/gap-routine-architecture-analysis-dup-readoptions.md`
+
+## Blocker
+
+**2026-11-24T12:31:12.620Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-cli-contract.test.ts:   AssertionError [ERR_ASSERTION]: the real `claude` binary must be resolvable — the criterion may not skip or run empty
+- run_id：wk-prod-anchor
+- session_id：e1bd3e31-9c8e-4deb-83b5-84070d5be7aa

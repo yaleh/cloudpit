@@ -90,7 +90,10 @@ const DESCRIPTORS: CodexModelDescriptor[] = [
 const createRegistry = (initialIds: string[] = [PROVIDER_ALICE, PROVIDER_BOB]) => {
   const providerIds = new Set(initialIds);
   const read = (): CodexProviderRegistryReading => ({
-    providers: [...providerIds].map((id) => ({ id })),
+    providers: [...providerIds].map((id) => ({
+      id,
+      name: id === PROVIDER_ALICE ? 'Alice Provider' : id === PROVIDER_BOB ? 'Bob Provider' : id,
+    })),
     reservedIds: RESERVED_IDS,
   });
   return { providerIds, read };
@@ -305,6 +308,15 @@ function assertExpandedCatalog(models: ProviderModelsDefinition): void {
     );
     for (const row of rows) {
       assert.match(row.label, new RegExp(`· ${providerId}$`), 'variant labels name their provider');
+      assert.deepEqual(
+        row.binding,
+        {
+          id: providerId,
+          label: providerId === PROVIDER_ALICE ? 'Alice Provider' : 'Bob Provider',
+          isDefault: false,
+        },
+        'the normalized route carries the registry display name, not only the slug',
+      );
     }
   };
   variantRowsFor(PROVIDER_ALICE, PROVIDER_ALICE_MODELS);
@@ -322,6 +334,17 @@ function assertExpandedCatalog(models: ProviderModelsDefinition): void {
   assert.equal(customRows.length, 1, 'a custom model is a single row, never expanded');
   assert.equal(customRows[0].modelProviderId, CUSTOM_BOUND_PROVIDER);
   assert.equal(customRows[0].config?.codexProviderId, CUSTOM_BOUND_PROVIDER);
+  assert.deepEqual(customRows[0].binding, {
+    id: CUSTOM_BOUND_PROVIDER,
+    label: 'Bob Provider',
+    isDefault: false,
+  }, 'a custom entry publishes the same normalized route as a discovered variant');
+
+  assert.deepEqual(
+    models.ASSISTANT,
+    { id: 'codex', productLabel: 'Codex', vendorLabel: 'OpenAI' },
+    'the catalog publishes the assistant product/vendor labels for the picker section',
+  );
 }
 
 /** The write reading: the session row records the provider the selection ran under. */

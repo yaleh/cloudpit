@@ -1339,7 +1339,7 @@ function ChatInterface({
                 <ComposerModelMenu
                   effort={currentProviderEffort}
                   effortOptions={currentProviderEffortOptions}
-                  onSelectEffort={handleSelectComposerEffort}
+                  onSelectEffort={handleSelectComposerEffort} provider={provider}
                   model={currentProviderModel}
                   modelProviderId={currentProviderModelProviderId}
                   modelOptions={currentProviderModelOptions}
@@ -1381,7 +1381,7 @@ function ChatInterface({
           onAbortSession={handleAbortSession}
           permissionMode={permissionMode}
           availablePermissionModes={availablePermissionModes}
-          onSelectPermissionMode={selectPermissionMode}
+          onSelectPermissionMode={selectPermissionMode} provider={provider}
           providerLabel={selectedProviderLabel}
           effort={currentProviderEffort}
           availableEffortOptions={currentProviderEffortOptions}

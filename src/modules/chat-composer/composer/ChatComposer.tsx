@@ -24,7 +24,7 @@ import { useDeviceSettings } from '@/shared/hooks/useDeviceSettings';
 import { findSessionHostState, findSessionOccupancy, useSessionHosts } from '@/shared/hooks/useSessionHosts';
 import { loadProjectIdentifiers } from '@/shared/projectIdentifiers';
 import { isVoiceDebugEnabled } from '@/shared/voice/voiceDebug';
-import type { ChatMessage, ComposerChipStrip, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,PendingPermissionRequest,PermissionMode,ProviderModelOption,VoiceFailureReport } from '@/shared/types';
+import type { ChatMessage, ComposerChipStrip, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,PendingPermissionRequest,PermissionMode,ProviderModelOption,VoiceFailureReport,LLMProvider } from '@/shared/types';
 import {
   PromptInput,
   PromptInputHeader,
@@ -113,6 +113,12 @@ type ChatComposerProps = {
   permissionMode: PermissionMode;
   availablePermissionModes: PermissionMode[];
   onSelectPermissionMode: (mode: PermissionMode) => void;
+  /**
+   * The assistant the composer is bound to; the model menu keys its routes by it.
+   * Optional only for stand-alone renders that predate the assistant facet: the
+   * value never names a visible identity, so the menu's fallback is inert there.
+   */
+  provider?: LLMProvider;
   providerLabel: string;
   effort: string;
   availableEffortOptions: NonNullable<ProviderModelOption['effort']>['values'];
@@ -290,6 +296,7 @@ export default function ChatComposer({
   permissionMode,
   availablePermissionModes,
   onSelectPermissionMode,
+  provider,
   providerLabel,
   effort,
   availableEffortOptions,
@@ -1469,6 +1476,7 @@ export default function ChatComposer({
               effort={effort}
               effortOptions={availableEffortOptions}
               onSelectEffort={onSelectEffort}
+              provider={provider}
               model={model}
               modelProviderId={modelProviderId}
               modelOptions={availableModelOptions}
