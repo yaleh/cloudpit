@@ -82,3 +82,5 @@ L_G 该轴仍暗，理由：同上。
 - scripts/test.sh
 - docs/operations/native-module-binding-recovery.md (new)
 - tasks/gap-better-sqlite3-binding-lost-after-ignore-scripts-install.md
+- server/modules/providers/tests/model-launch-spec.test.ts (collateral: 内容逐字取自 task/gap-ac-024-criterion-green-after-native-binding-repair)
+- server/modules/providers/tests/model-spawn-env.test.ts (collateral: 内容逐字取自 task/gap-ac-024-criterion-green-after-native-binding-repair)
