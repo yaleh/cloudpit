@@ -2,7 +2,7 @@
 id: gap-better-sqlite3-binding-lost-after-ignore-scripts-install
 title: AC-023 判据被共享 node_modules 丢失 better-sqlite3 原生绑定打红：可复现修复 + 前置检查点名（npm ci
   --ignore-scripts 跳过原生 addon 构建）
-status: ready
+status: done
 labels:
   - gap
   - defect
