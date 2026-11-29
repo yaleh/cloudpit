@@ -79,21 +79,8 @@ L_G 该轴仍暗，理由：同上。
 
 ## Blocker
 
-**2026-11-29 — parked needs-human：suite 红为 develop 全局环境红，且不在本任务 Touches；执行侧不可满足**
+**2026-11-29T11:57:36.611Z — worker 未落地（exited-not-landed）**
 
-上两轮（含本轮）exited-not-landed 的真因不是本任务 delta 的退化，而是 develop 自身的两条环境红。本轮复验读数：
-
-1. **阻断 A — `webrtcvad` 原生 addon 缺件（当前无任务认领）**：`node -e "require('webrtcvad')"` → `Could not locate the bindings file`；`node_modules/webrtcvad/build/` 不存在（包目录在，原生二进制不在；`optional-deps-preflight` 只查包目录故仍 PASS）。后果：`server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts` 本轮单跑 `tests 10 / pass 6 / fail 4`，4 条均因 `optional dependency webrtcvad could not be loaded`；`voice-realtime-uplink-vad-arm-point.test.ts` 同因红（`available` vs `bypassed`）。两文件与 develop 逐字节相同（`git diff --stat develop..HEAD -- <f>` 为空）。`gap-better-sqlite3-binding-lost-after-ignore-scripts-install`（在飞）只覆盖 better-sqlite3 与 `scripts/*`，不覆盖 webrtcvad。
-
-2. **阻断 B — typecheck 红（归 ready 任务 `gap-ac332-typecheck-red-sensevoice-core-falcon-import`）**：`npx tsc -p server/tsconfig.json` EXIT=2，`shared/asr/list/sensevoice-core/index.ts(24,38)/(25,64): TS2307 Cannot find module '@falcon/sensevoice/node-production'`；`require.resolve('@falcon/sensevoice/node-production')` → MODULE_NOT_FOUND。该 import 自 develop `124914255` 起就在树里，且 `@falcon/sensevoice` 未在 package.json 声明、未安装。
-
-3. **baseline A/B 的 `changed` 是已知空签名工件（确定性，重退无用）**：全量 suite 日志里 `__PERFILE__` 的断言不在向后 8 行窗口内 ⇒ 空签名 `file\0`；基线单文件复跑里断言紧邻标记行 ⇒ 非空签名。`compareFailureSignatures` 因此把两个 voice 文件判 `changed`。`provider-models.service.test.ts`（Codex 账号目录前进，curated 8 vs 线上 10）文本不含 AssertionError，两边都取空签名 ⇒ 恰好 exempt。参见 `~/.claude/shared-lessons/baseline-a-b-changed-assertion-can-be-an-empty-marker-artifact.md`。
-
-4. **typecheck 签名恒为 `added`（结构性）**：fan-in 的 baseline 等价只重跑「失败测试文件 ∪ 已记录 develop 红文件」的测试命令，不跑 typecheck；故只要 develop 上 typecheck 红，任何任务的 task 侧都多出 `typecheck` 签名 ⇒ HARD RED。⇒ 在 gap-ac332 落地前，任何任务都无法用 suite 门落地。
-
-**收口路径（均在本任务 Touches 之外）**：
-- (1) 修复共享 `node_modules` 的 `webrtcvad` 原生 addon（例如 `npm rebuild webrtcvad`；安装正确方式是 `npm install`/`npm ci`，不要 `--ignore-scripts`）。当前**无 ready/todo 任务认领**，建议由「共享依赖面」任务承担并加 preflight 的原生可加载检查。
-- (2) `gap-ac332` 落地 `@falcon/sensevoice` 的类型声明/惰性导入，使 `npm run typecheck` exit 0。
-- (3) 两者落地后：重跑 `quay goal gate AC-024`（ledger 尾当前为 pass）并把本任务重新 promote；届时 AC6 可勾，suite 预期全绿。⛔ 不得为换签名/绕红而重退本任务；本任务 delta（两文件各 +13 行注释）与 develop 无代码差异。
-
-**历史**：上一轮 exited-not-landed 记录为 `step=suite: ... voice-realtime-uplink-vad.test.ts ... [baseline A/B: HARD RED (changed-assertion) ... added=typecheck,typecheck changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts,server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]`（run_id `wk-prod-anchor`，session `6e79c589-82b8-43dc-b9b6-da4a1f51c312`）。
+- 未落地原因：step=suite: not ok - server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts:   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,typecheck changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts,server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
+- run_id：wk-prod-anchor
+- session_id：ee4ab38f-37d3-4e26-b465-b2ec8e3276eb
