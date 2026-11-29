@@ -11,6 +11,19 @@
  * precomputed or filtered on the client. In particular `opened` and the single
  * collapsed `collection` are the server's own containment reading (AC-477), so
  * the sidebar cannot drift into a frontend-only filter.
+ *
+ * WHY THIS SEAM LIVES IN `shared/context` (not in `modules/discussions`): the
+ * assistant answer bar is rendered by `modules/chat/transcript/MessageComponent`,
+ * while the host and the switcher are the discussions feature. If the transcript
+ * imported the hook from `@/modules/discussions` and the diamond switcher kept
+ * rendering its messages with `@/modules/chat`, the two features would form a
+ * `src` DIRECTORY cycle — `chat/transcript -> discussions -> chat` (via the chat
+ * barrel) — which the committed `frontend-import-cycle-budget` ratchet pins at
+ * zero. The seam a feature *consumes* reads the host's value through this shared
+ * context, the same way the cockpit reads the workspace's optimistic-session
+ * registration through `@/shared/context/OptimisticSessionContext`; the feature
+ * module keeps the host, the switcher and the server client. This file imports
+ * nothing from `@/modules/**`, so the shared-layer isolation guard still holds.
  */
 import { createContext, useContext } from 'react';
 

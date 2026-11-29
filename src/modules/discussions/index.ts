@@ -2,12 +2,17 @@
  * The discussion lane's public surface (AC-480).
  *
  * Cross-module imports must go through a module's barrel (the boundaries ratchet),
- * so the two consumers outside this module — the chat transcript's assistant bar
- * and the sidebar's collection — reach the lane through this file:
+ * so the consumers outside this module reach the lane through this file:
  *
  *   · `DiscussionLaneHost` — mounted by `WorkspaceMain` around the chat pane;
- *   · `useDiscussionLane`  — the host's reading, or null outside a workspace;
  *   · the three client calls — the sidebar's collection drives the same routes.
+ *
+ * The chat transcript's assistant bar is the exception, and deliberately so: it
+ * reads the host's value through `@/shared/context/DiscussionLaneContext` (the
+ * seam, re-exported from here for completeness). If it imported the hook from
+ * this barrel while the switcher kept rendering with `@/modules/chat`, the two
+ * features would form a `chat/transcript -> discussions -> chat` src DIRECTORY
+ * cycle, which the committed frontend cycle ratchet pins at zero.
  */
 export { DiscussionLaneHost } from '@/modules/discussions/DiscussionLaneHost';
 export {
@@ -18,11 +23,11 @@ export {
   notifyDiscussionsChanged,
   setDiscussionVisibility,
   useDiscussionLane,
-} from '@/modules/discussions/DiscussionLaneContext';
+} from '@/shared/context/DiscussionLaneContext';
 export type {
   CreatedDiscussion,
   DiscussionLaneCollection,
   DiscussionLaneContextValue,
   DiscussionLaneItem,
   DiscussionLaneListView,
-} from '@/modules/discussions/DiscussionLaneContext';
+} from '@/shared/context/DiscussionLaneContext';

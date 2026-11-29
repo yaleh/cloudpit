@@ -23,7 +23,7 @@ import StreamingMarkdown from '@/modules/chat/transcript/StreamingMarkdown';
 import MessageCopyControl from '@/modules/chat/transcript/MessageCopyControl';
 import MessageSpeakControl from '@/modules/chat/transcript/MessageSpeakControl';
 import { useIsExportingTranscript } from '@/modules/chat-session';
-import { useDiscussionLane } from '@/modules/discussions';
+import { useDiscussionLane } from '@/shared/context/DiscussionLaneContext';
 import { MemoryCitations } from '@/modules/chat/transcript/MemoryCitations';
 import { resolveProviderDescriptor } from '@/shared/constants';
 import type { ReplyItemRenderContext } from '@/modules/chat-transcript';

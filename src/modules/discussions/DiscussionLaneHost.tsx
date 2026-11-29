@@ -23,7 +23,7 @@ import {
   setDiscussionVisibility,
   type DiscussionLaneContextValue,
   type DiscussionLaneItem,
-} from '@/modules/discussions/DiscussionLaneContext';
+} from '@/shared/context/DiscussionLaneContext';
 
 type DiscussionLaneHostProps = {
   selectedSession: ProjectSession | null;
