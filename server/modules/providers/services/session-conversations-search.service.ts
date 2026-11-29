@@ -2,9 +2,6 @@ import fsSync from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 
-import { spawn } from 'cross-spawn';
-import { rgPath } from '@vscode/ripgrep';
-
 import { isClaudeRequestCaptureRow, stripAnsiSequences } from '@/shared/utils.js';
 import { projectsDb, sessionsDb } from '@/modules/database/index.js';
 import { compileStoredSessionFilter } from '@/modules/projects/index.js';
@@ -19,6 +16,10 @@ import {
   isInternalCodexContent,
   isVisibleCodexUserMessage,
 } from '@/modules/providers/list/codex/sessions/codex-transcript-format.js';
+import {
+  normalizeComparablePath,
+  runRipgrepFilesWithMatches,
+} from '@/modules/providers/services/session-conversations-search-ripgrep.js';
 
 type AnyRecord = Record<string, any>;
 type SearchableProvider = 'claude' | 'codex';
@@ -198,23 +199,6 @@ const UNKNOWN_PROJECT_KEY = '__unknown_project__';
  */
 const DEFAULT_MAX_SCANNED_FILES = 200;
 const DEFAULT_MAX_SCAN_MS = 3_000;
-
-function normalizeComparablePath(inputPath: string): string {
-  if (!inputPath || typeof inputPath !== 'string') {
-    return '';
-  }
-
-  const withoutLongPathPrefix = inputPath.startsWith('\\\\?\\')
-    ? inputPath.slice(4)
-    : inputPath;
-  const normalized = path.normalize(withoutLongPathPrefix.trim());
-  if (!normalized) {
-    return '';
-  }
-
-  const resolved = path.resolve(normalized);
-  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
-}
 
 function chunkArray<TItem>(items: TItem[], size: number): TItem[][] {
   if (size <= 0) {
@@ -712,102 +696,6 @@ function buildProjectBuckets(searchableSessions: SearchableSessionRow[]): Projec
   }
 
   return buckets;
-}
-
-/**
- * Executes ripgrep with the file list explicitly provided from sessionsDb jsonl paths.
- *
- * This avoids recursive directory walks and uses a fixed known candidate list.
- */
-async function runRipgrepFilesWithMatches(
-  pattern: string,
-  filePaths: string[],
-  signal?: AbortSignal,
-): Promise<Set<string>> {
-  if (!pattern || filePaths.length === 0 || signal?.aborted) {
-    return new Set();
-  }
-
-  return new Promise((resolve, reject) => {
-    const args = [
-      '--files-with-matches',
-      '--no-messages',
-      '--ignore-case',
-      '--fixed-strings',
-      '--',
-      pattern,
-      ...filePaths,
-    ];
-    const rg = spawn(rgPath, args, {
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true,
-    });
-
-    const stdoutChunks: Buffer[] = [];
-    const stderrChunks: Buffer[] = [];
-    let aborted = false;
-
-    const abortListener = () => {
-      aborted = true;
-      rg.kill();
-    };
-
-    if (signal) {
-      signal.addEventListener('abort', abortListener, { once: true });
-    }
-
-    rg.stdout.on('data', (chunk: Buffer) => {
-      stdoutChunks.push(chunk);
-    });
-
-    rg.stderr.on('data', (chunk: Buffer) => {
-      stderrChunks.push(chunk);
-    });
-
-    rg.on('error', (error) => {
-      if (signal) {
-        signal.removeEventListener('abort', abortListener);
-      }
-
-      if (aborted || signal?.aborted) {
-        resolve(new Set());
-        return;
-      }
-
-      reject(error);
-    });
-
-    rg.on('close', (code) => {
-      if (signal) {
-        signal.removeEventListener('abort', abortListener);
-      }
-
-      if (aborted || signal?.aborted) {
-        resolve(new Set());
-        return;
-      }
-
-      if (code !== 0 && code !== 1) {
-        const stderr = Buffer.concat(stderrChunks).toString('utf8').trim();
-        reject(new Error(`ripgrep failed with code ${String(code)}: ${stderr}`));
-        return;
-      }
-
-      const stdout = Buffer.concat(stdoutChunks).toString('utf8');
-      const matchedPaths = new Set<string>();
-
-      for (const line of stdout.split(/\r?\n/)) {
-        const trimmed = line.trim();
-        if (!trimmed) {
-          continue;
-        }
-
-        matchedPaths.add(normalizeComparablePath(trimmed));
-      }
-
-      resolve(matchedPaths);
-    });
-  });
 }
 
 /**

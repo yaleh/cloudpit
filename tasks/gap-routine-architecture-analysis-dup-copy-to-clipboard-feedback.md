@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-copy-to-clipboard-feedback
 title: "architecture-analysis: archguard group 45540a5d (61 tokens / 9 lines):
   copy-text + set-tick + 2s reset + error log is duplicated verbatim between the
   two settings sections, differi"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
@@ -37,14 +37,28 @@ Extract a useCopyFeedback(label) hook; AC: both sections call it and the copied-
 - recorded_at: 2026-11-26T11:49:18.156Z
 
 ## AC
-- [ ] `.quay/routine-findings.jsonl` 中 finding `dup-copy-to-clipboard-feedback`（routine `architecture-analysis`，runId `architecture-analysis-1795693758156`）所描述的问题被复核并处置
-- [ ] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
+- [x] `.quay/routine-findings.jsonl` 中 finding `dup-copy-to-clipboard-feedback`（routine `architecture-analysis`，runId `architecture-analysis-1795693758156`）所描述的问题被复核并处置
+- [x] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
 
 ## DoD
-- [ ] 上面的判据实跑通过
-- [ ] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+- [x] 上面的判据实跑通过
+- [x] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+
+## 验证记录
+- 处置：提取 `useCopyFeedback(label)`（`src/modules/settings/hooks/useCopyFeedback.ts`）。`McpGatewaySection.copyEndpoint` 与 `NewOAuthClientAlert.copySecret` 的 9 行块（copy-text + `setCopied(true)` + 2s reset + `Failed to copy <label>` 日志）合并为一处实现，两处均改为调用该 hook；label 由调用方传入（`'MCP endpoint'` / `'OAuth client secret'`），失败日志文案与改动前逐字一致。hook 额外在卸载时/重复 copy 时清掉 pending reset（原实现会留下孤儿计时器、且第二次 copy 会被第一次的计时器提前清 tick）。
+- 判据实跑：
+  - `npx vitest run src/modules/settings/tests/useCopyFeedback.test.tsx` → 4 passed。覆盖：copy 后 tick 置位、1999ms 仍在窗口内、2000ms 复位；重复 copy 重启窗口；copy 抛错时 tick 不置位且按传入 label 记 `Failed to copy <label>: <error>`；两个 label 的日志前缀不同（证明确实消费参数而非共享常量）。
+  - `npx vitest run src/modules/settings/tests` → 23 files / 112 tests all passed（含 `i18nMcpSettingsCompleteness`、`i18nConnectedAppsCompleteness`、`mcpNavigationSettings`——两个 section 的 i18n 契约与渲染它们的 tab 仍绿；整个 settings 模块无回归）。
+  - `npx oxlint` 四个改动文件 → clean。
+  - `npx tsc --noEmit -p tsconfig.json` → 只剩 develop 既有的 `shared/asr/list/sensevoice-core/index.ts` 对 `@falcon/sensevoice/node-production` 的 TS2307（环境缺失，与本次改动文件无关）。
+- 残留：`src/modules/settings/hooks/useCredentialsSettings.ts` 另有一处同形但非逐字的 copy 块（不同 state 名与日志文案），不在 finding 点名的两个载体与 Touches 范围内，未改动。
+- Effect prediction：两个载体不再含该重复块；`concept_recurs_after_merge` 的零复发由下一次 routine 运行复核。
+
+该轴仍暗,理由:本任务是 settings 前端组件的重复代码提取，不涉及依赖图/分层轴（L_D/L_G）读数
 
 ## Touches
 - `src/modules/settings/tabs/api-settings/sections/McpGatewaySection.tsx`
 - `src/modules/settings/tabs/api-settings/sections/NewOAuthClientAlert.tsx`
+- `src/modules/settings/hooks/useCopyFeedback.ts` (new)
+- `src/modules/settings/tests/useCopyFeedback.test.tsx` (new)
 - `tasks/gap-routine-architecture-analysis-dup-copy-to-clipboard-feedback.md`

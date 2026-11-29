@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 
 import { describe, test } from 'vitest';
 
-import { errorMessage, isEditableTarget, isRecord } from '@/shared/utils';
+import { epochMsFromIso, errorMessage, isEditableTarget, isRecord } from '@/shared/utils';
 
 /**
  * The shared helpers the architecture, settings and cockpit modules now import
@@ -14,8 +14,22 @@ import { errorMessage, isEditableTarget, isRecord } from '@/shared/utils';
  * while a caller-supplied fallback is what blank messages and non-`Error`
  * throws resolve to. `isEditableTarget` is the predicate the cockpit page and
  * its push-to-talk hook each carried byte-identically — it must stay true only
- * for elements that own keyboard input.
+ * for elements that own keyboard input. `epochMsFromIso` is the ISO → epoch-ms
+ * coercion `QuayPanel` and `timelineMapping` each carried byte-identically;
+ * absent, blank and unparseable values must all answer `null`.
  */
+
+describe('epochMsFromIso', () => {
+  test('names an instant, and answers null for absent or unparseable values', () => {
+    assert.equal(epochMsFromIso('2026-10-25T09:05:00.000Z'), Date.UTC(2026, 9, 25, 9, 5, 0));
+    assert.equal(epochMsFromIso('2026-10-25'), Date.UTC(2026, 9, 25));
+
+    assert.equal(epochMsFromIso(null), null);
+    assert.equal(epochMsFromIso(undefined), null);
+    assert.equal(epochMsFromIso(''), null, 'blank names no instant');
+    assert.equal(epochMsFromIso('not-a-date'), null, 'unparseable names no instant');
+  });
+});
 
 describe('isEditableTarget', () => {
   test('accepts only elements that own keyboard input', () => {

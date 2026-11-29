@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/shared/utils';
 import type { ObservationWall as ObservationWallData } from '@/modules/cockpit/hooks/useObservationWall';
 import { deriveSelfReading } from '@/modules/cockpit/hooks/useObservationWall';
-import { observationLiveness } from '@/modules/cockpit/ObservationTile';
-import ObservationTile from '@/modules/cockpit/ObservationTile';
+import { observationLiveness } from '@/modules/cockpit/workspace/ObservationTile';
+import ObservationTile from '@/modules/cockpit/workspace/ObservationTile';
 
 /**
  * The cockpit's home: the observation wall.

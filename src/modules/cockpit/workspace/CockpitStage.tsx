@@ -8,15 +8,15 @@ import type { QuayDriverState, QuayFocusableObject, QuayObjectUri } from '@/shar
 import { cn } from '@/shared/utils';
 import { QuayPanel, PulseStrip, formatQuayUri, parseQuayUri } from '@/modules/quay';
 import type { QuayPanelView } from '@/modules/quay';
-import type { DeployStatus } from '@/modules/cockpit/DeployReadiness';
-import type { CockpitProject, CockpitView } from '@/modules/cockpit/cockpitView';
+import type { DeployStatus } from '@/modules/cockpit/workspace/DeployReadiness';
+import type { CockpitProject, CockpitView } from '@/modules/cockpit/contract/cockpitView';
 import type {
   ObservationWallEntry,
   ObservationWallView,
 } from '@/modules/cockpit/hooks/useObservationWall';
 import CockpitCardList from '@/modules/cockpit/cards/CockpitCardList';
-import ObservationPreview from '@/modules/cockpit/ObservationPreview';
-import ObservationWall from '@/modules/cockpit/ObservationWall';
+import ObservationPreview from '@/modules/cockpit/workspace/ObservationPreview';
+import ObservationWall from '@/modules/cockpit/workspace/ObservationWall';
 
 /**
  * The cockpit stage: one view at a time, with the view's focusable children declared exactly

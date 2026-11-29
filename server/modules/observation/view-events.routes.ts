@@ -18,17 +18,8 @@
  */
 import express, { type NextFunction, type Request, type Response, type Router } from 'express';
 
+import { userKey } from './route-auth.js';
 import type { ViewEventService } from './view-events.service.js';
-
-type AuthenticatedRequest = Request & { user?: { id?: number | string } };
-
-/** The authenticated user's key, or null when the request carries no user. */
-function userKey(req: Request): string | null {
-  const id = (req as AuthenticatedRequest).user?.id;
-  if (id === undefined || id === null) return null;
-  const key = `${id}`.trim();
-  return key === '' ? null : key;
-}
 
 /**
  * Builds the router over one service.

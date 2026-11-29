@@ -403,6 +403,21 @@ export function modelOptionDisplayName(
 //----------------- TIMESTAMP FORMATTING ------------
 
 /**
+ * Parses an ISO timestamp to epoch milliseconds, or `null` when it is absent/unparseable.
+ *
+ * This is the ONE coercion the browser tree uses. `QuayPanel` and its `timelineMapping` sibling
+ * each carried a byte-identical private copy: a timestamp either names an instant or it does not,
+ * and two spellings of that reading is how the tab and the cockpit could start disagreeing about
+ * a malformed value. `Date.parse` reports a missing, blank, or unparseable value the same way
+ * (`NaN`), so the caller does not pre-trim.
+ */
+export function epochMsFromIso(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+/**
  * Renders an ISO timestamp as a locale-aware relative reading ("3 hours ago").
  *
  * Use it wherever an absolute instant would make the reader do the arithmetic — the architecture
@@ -568,6 +583,69 @@ export function createExternalStore<T>(
     getSnapshot: () => snapshot,
     set: commit,
     update: (updater) => commit(updater(snapshot)),
+  };
+}
+
+// ---------------------------
+
+//----------------- DISPOSABLE SNAPSHOT STORE ------------
+
+/**
+ * The store a React-free controller hands its surface: an external store plus the
+ * mount lifecycle (`activate` / `dispose`) every controller otherwise hand-writes.
+ *
+ * `publish` is the controller's single writer. A write that arrives after `dispose`
+ * is dropped, so a promise settling after unmount cannot resurrect the surface, and
+ * `dispose` drops every listener so a disposed controller holds no React callback.
+ * `activate` — the second StrictMode mount — re-arms the same value and listeners
+ * without re-creating the controller.
+ */
+export type SnapshotStore<T> = {
+  getSnapshot: () => T;
+  subscribe: (listener: () => void) => () => void;
+  /** Replaces the value and notifies listeners, unless the store is disposed. */
+  publish: (next: T) => void;
+  /** True between `dispose` and `activate`; controllers read it to refuse new work. */
+  isDisposed: () => boolean;
+  activate: () => void;
+  dispose: () => void;
+};
+
+/**
+ * Creates the snapshot store three cockpit/settings controllers used to copy by hand
+ * (`if (disposed) return; snapshot = next; for (const listener of listeners) listener()`).
+ *
+ * The notification and subscription rules are `createExternalStore`'s — this adds only
+ * the disposal lifecycle, so there is ONE notify loop behind every external store.
+ */
+export function createSnapshotStore<T>(initial: T): SnapshotStore<T> {
+  const store = createExternalStore<T>(initial);
+  // The store's unsubscribe per live listener, so `dispose` can drop them all.
+  const subscriptions = new Set<() => void>();
+  let disposed = false;
+
+  return {
+    getSnapshot: store.getSnapshot,
+    subscribe: (listener) => {
+      const unsubscribe = store.subscribe(listener);
+      subscriptions.add(unsubscribe);
+      return () => {
+        if (subscriptions.delete(unsubscribe)) unsubscribe();
+      };
+    },
+    publish: (next) => {
+      if (disposed) return;
+      store.set(next);
+    },
+    isDisposed: () => disposed,
+    activate: () => {
+      disposed = false;
+    },
+    dispose: () => {
+      disposed = true;
+      for (const unsubscribe of [...subscriptions]) unsubscribe();
+      subscriptions.clear();
+    },
   };
 }
 

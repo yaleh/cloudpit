@@ -1,10 +1,9 @@
 import { Check, Copy } from 'lucide-react';
-import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useCopyFeedback } from '@/modules/settings/hooks/useCopyFeedback';
 import { Button } from '@/shared/ui';
 import type { CreatedOAuthClient } from '@/shared/types';
-import { copyTextToClipboard } from '@/shared/utils';
 
 type NewOAuthClientAlertProps = {
   client: CreatedOAuthClient;
@@ -20,18 +19,7 @@ type NewOAuthClientAlertProps = {
  */
 export default function NewOAuthClientAlert({ client, onDismiss }: NewOAuthClientAlertProps) {
   const { t } = useTranslation('settings');
-  // Whether the secret's copy button currently shows its "copied" tick; reset by a timer.
-  const [copied, setCopied] = useState(false);
-
-  const copySecret = useCallback(async (secret: string) => {
-    try {
-      await copyTextToClipboard(secret);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch (error) {
-      console.error('Failed to copy OAuth client secret:', error);
-    }
-  }, []);
+  const { copied, copy } = useCopyFeedback('OAuth client secret');
 
   return (
     <div className="rounded-lg border border-yellow-500/20 bg-yellow-500/10 p-4">
@@ -51,7 +39,7 @@ export default function NewOAuthClientAlert({ client, onDismiss }: NewOAuthClien
           size="sm"
           variant="outline"
           aria-label={t('oauthClients.newClient.copy')}
-          onClick={() => copySecret(client.clientSecret)}
+          onClick={() => copy(client.clientSecret)}
         >
           {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
         </Button>
