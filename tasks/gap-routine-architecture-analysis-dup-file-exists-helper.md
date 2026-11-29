@@ -70,15 +70,8 @@ Hoist one `pathExists` into `server/shared` (or an existing fs helper) and impor
 
 ## Blocker
 
-**2026-11-29T11:42:06.771Z — worker 未落地（exited-not-landed）**
+**2026-11-29T12:32:00.622Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts:   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,typecheck changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts,server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
+- 未落地原因：step=suite: __PERFILE__ duration_ms=1998 server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts passed=false end_ms=1795955379803 [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
 - run_id：wk-prod-anchor
-- session_id：886c0a15-1703-44e4-a72f-101ae27f3d17
-- 本轮（2026-11-29 续跑）处置见上「处置记录」续跑条目。
-
-**2026-11-29 续跑 2 — 仍会 exited-not-landed（环境：webrtcvad 原生绑定 segfault）**
-
-- 本任务 delta（3 文件）已复核通过；携带 AC-332 修复后整仓 `npm run typecheck` exit 0；DoD 五文件 41 tests/41 pass；`sensevoiceCoreAdapter.test.ts` 5/5。
-- 剩余 suite 红全部在 develop 既存 red-set：`provider-models.service.test.ts`（打包 CLI 目录漂移，稳定签名，可 exempt）与两个 voice-realtime uplink-vad 文件（webrtcvad addon 退出 segfault，明细带 timing ⇒ A/B changed）。
-- 结论：非本任务代码缺陷；阻塞在共享 node_modules 的 `webrtcvad` 二进制，待 native-binding 修复。分支已就绪（代码 + 携带修复 + Touches + 已 merge develop）。
+- session_id：5c74b845-592b-4de4-84ad-a2542078731b
