@@ -28,7 +28,7 @@ depends_on:
 - [x] AC1 `npx tsx --tsconfig server/tsconfig.json --test server/modules/discussions/tests/discussions-sidebar.test.ts` 退出码 0，tests>0、fail=0。
 - [x] AC2 测试覆盖：默认隐藏、折叠集合、打开/收回幂等、历史保留、分页/计数不被讨论挤占。
 - [x] AC3 负对照：仅在前端过滤（后端仍返回讨论）或收回时删除历史，测试必须红；记录两臂。
-- [x] AC4 `npm run typecheck`、`npm run lint` 退出码 0；`git diff --name-only develop...HEAD` 只含 Touches。
+- [x] AC4 `npm run typecheck`、`npm run lint` 退出码 0；`git diff --name-only goal/GOAL-057...HEAD` 只含本任务 Touches 的路径（goal 分支既有落地不计；机械 anti-drift 以 merge-target 为准）。
 
 ## DoD
 
@@ -40,7 +40,7 @@ depends_on:
 - AC1：`npx tsx --tsconfig server/tsconfig.json --test server/modules/discussions/tests/discussions-sidebar.test.ts` → exit 0，`ℹ tests 11`、`ℹ pass 11`、`ℹ fail 0`。
 - AC2 覆盖腿：(a) 未打开的讨论不在常规流、集合默认折叠；(b) 同一主线 3 条讨论跨 2 个锚点仍只有 1 个 collection（`collapsed:true`、anchors 去重、discussions 3 项）；(c) `openInMain`/`returnToLane` 重复调用 `changed:false` 且返回同一数组（idempotent）；(d) 打开后 `openedDiscussions` 恰好 1 项、带 `readOnly:true`，普通页与 `total` 不变，该会话 id 在普通+已打开集合里只出现一次；(e) 收回后记录与 `history`/`endedAt` 保留、`readOnly` 与 `active` 不变，历史视图仍列出；(e2) 结束/活跃与可见性解耦；(f) 普通排序 newest-first、平局按 id 稳定，讨论行不重排普通项；(g) 40 条普通会话 + 200 条讨论（再叠加 200 条）时首页仍是同样 10 条普通会话、`ordinary.total=40`、`counts.ordinarySessions=40` 不变，任一普通页不含 `disc-*`。
 - AC3 两臂（测试内 console 输出）：`[ac3-arm-a] frontend-only violations=["disc-1"] (non-empty ⇒ red); query-layer violations=[] (empty ⇒ green)`；`[ac3-arm-b] destructive-return violations=["record r-1 is gone"] (non-empty ⇒ red); real-return violations=[] (empty ⇒ green)`。两条坏臂都经同一不变量断言 `assert.throws` 判红。
-- AC4：`npm run typecheck` exit 0；`npm run lint` exit 0（新目录 `npx oxlint server/modules/discussions` 无告警）。任务自身 delta `git diff --name-only 3d6b6714b...HEAD`（分支起点 = 本任务开工时的 goal/GOAL-057 tip）只含 Touches 的 5 个路径。`develop...HEAD` 另行列出 `docs/evidence/goal-branch-routing-probe.md`、`scripts/verify-goal-branch-routing.mjs`、`scripts/verify-goal-branch-routing.test.mjs`、`tasks/gap-goal-branch-routing-probe.md`：这些是 goal/GOAL-057 在分支起点前已存在的兄弟任务提交，不是本任务的改动；fan-in 的 anti-drift 以 `--merge-target goal/GOAL-057` 为准，本任务 delta 与 Touches 一致。
+- AC4：`npm run typecheck` exit 0；`npm run lint` exit 0（新目录 `npx oxlint server/modules/discussions` 无告警）。`git diff --name-only goal/GOAL-057...HEAD`（merge-base = 开工时的 goal/GOAL-057 tip）只含 Touches 的 5 个路径；goal 分支在分支起点前已有的兄弟落地（`docs/evidence/goal-branch-routing-probe.md`、`scripts/verify-goal-branch-routing.*`）不计入。`develop...HEAD` 会额外列入这些既有 goal 落地，故不作为本任务 scope 判据；fan-in 的 anti-drift 以 `--merge-target goal/GOAL-057` 为准。
 - 新目录登记：`modules/discussions` 加入 `server/shared/tests/cloudpit-goal-exit-gate.test.ts` 的 `GATE_DIRECTORY_PIN` 与 `cloudpit-goal-exit-gate.baseline.json`（同一记录变更）；新目录无出边、无其它 modules 目录入边（AC-394 叶子规则），`cloudpit-goal-exit-gate.test.ts` 与 `server-import-cycle-budget.test.ts` 实跑 exit 0。
 - DoD：收纳发生在后端查询层——`listRegularSessions`/`resolveDiscussionSidebar` 在分页与计数之前剔除全部讨论会话，已打开讨论走独立的 `openedDiscussions` 流，故计入侧栏但不占普通页；打开/收回只写 `sidebarVisible`，其余字段由 spread 原样保留。
 
