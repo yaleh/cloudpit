@@ -63,3 +63,11 @@ Hoist one parseJsonObjectRecord(text) into an existing shared util (e.g. server/
 
 ## ADR-007 暗轴
 该轴仍暗,理由:本任务只把三个重复的 JSON 对象解析器收敛到 shared 工具并补单测,不改 goal 判据、文档面或模块依赖图,L_D/L_G 没有本任务可归因的仓库级读数。
+
+## Blocker
+
+**2026-11-29T11:25:10.761Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts:   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,typecheck changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts,server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
+- run_id：wk-prod-anchor
+- session_id：bccc9047-5fc9-405e-a7a0-2a7fd8fcb631
