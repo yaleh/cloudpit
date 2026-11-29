@@ -59,8 +59,13 @@ depends_on:
 
 ## Blocker
 
-**2026-11-29T15:58:26.834Z — worker 未落地（exited-not-landed）**
+**2026-11-29T16:25:02.120Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: moduleMutableState server/modules/discussions/discussion-records.ts 基线外→1 — 基线外的文件模块级可变状态必须为 0 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the goal/GOAL-057 baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/cloudpit-goal-exit-gate.test.ts,server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/cloudpit-goal-exit-gate.test.ts changed=-]
+- 未落地原因：step=merge-develop: Auto-merging server/shared/tests/cloudpit-goal-exit-gate.baseline.json
+CONFLICT (content): Merge conflict in server/shared/tests/cloudpit-goal-exit-gate.baseline.json
+Auto-merging server/shared/tests/cloudpit-goal-exit-gate.test.ts
+CONFLICT (content): Merge conflict in server/shared/tests/cloudpit-goal-exit-gate.test.ts
+Auto-merging tasks/gap-discussion-lane-read-only-anchor.md
+Automatic merge failed; fix conflicts and then commit the result.
 - run_id：wk-prod-anchor
-- session_id：5f4cd467-3dd7-4b36-a8e0-83e592660a32
+- session_id：8f9ac111-059e-45d2-a93a-16a3ddaa0f8a
