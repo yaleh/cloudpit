@@ -81,11 +81,11 @@ extra:
 
 `thisDeviceSettings` 断言区域显示主题/发送键/语音快捷键三个 switch，Appearance 的 DarkModeToggle 写入同一 device blob；`voiceShortcutsSettings` 断言快捷键只写 device blob、`savePreferences` 调用数为 0；`workspaceMenuDeviceSettings` 断言菜单的暗色与发送键行读写同一 device store。
 
-### AC3 — 两个隔离浏览器上下文
+### AC3 — 两个隔离浏览器上下文 + 首次升级
 `npx playwright test e2e/device-settings.spec.ts`
-→ exit 0；`1 passed (21.8s)`（2026-11-29，boot 3764ms）。
+→ exit 0；`1 passed (26.6s)`（2026-11-29，boot 3597ms）。
 
-同一账号；A 选 dark/send=on/voice=on，B 选 light/send=off/voice=off；各自 reload 后保持；A 改 projectSortOrder=date 后 B reload 读到 date，而 B 的 device blob 未被覆盖。
+同一账号；A 选 dark/send=on/voice=on，B 选 light/send=off/voice=off；各自 reload 后保持；A 改 projectSortOrder=date 后 B reload 读到 date，而 B 的 device blob 未被覆盖。第三个隔离上下文预置旧形态（raw `theme=dark`、legacy `uiPreferences.sendByCtrlEnter=true`、镜像 `voiceShortcuts.enabled=true`）后首次加载：三项在“此设备”即为旧值、`device-settings:migrated=1` 落盘，reload 后保持 ⇒ DoD 的“迁移前旧值 / 首次升级 / 后续重载”在真实浏览器成立。
 
 ### AC4 — typecheck
 `npm run typecheck` → exit 0（客户端、server、scripts 三条 tsc 全过，2026-11-29）。
