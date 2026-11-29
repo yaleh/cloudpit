@@ -64,3 +64,11 @@ Share readRequiredSession(args) in an existing tools/sessions file (not a new to
 - `server/modules/mcp-gateway/tools/sessions/mcp-session-reconfigure.ts`
 - `server/modules/mcp-gateway/tools/sessions/mcp-draft.ts`
 - `tasks/gap-routine-architecture-analysis-dup-session-input-readers.md`
+
+## Blocker
+
+**2026-11-29T12:57:39.010Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: __PERFILE__ duration_ms=15783 typecheck passed=false end_ms=1795956855915 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,typecheck changed=-]
+- run_id：wk-prod-anchor
+- session_id：c589a153-6e60-4887-aea6-13b2ccea5896
