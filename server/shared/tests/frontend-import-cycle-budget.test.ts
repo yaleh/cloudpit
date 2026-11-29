@@ -113,13 +113,15 @@ const CYCLE_GROUPS: readonly string[][] = [
   // Lowered 2026-11-19 (cycle-chat-tools-transcript): Markdown and Queue now live in the
   // `chat/ui` leaf package, so tools/ContentRenderers no longer reach back into tools/ or
   // transcript/ and this three-directory group no longer exists.
-  // Re-read 2026-11-19 (task gap-routine-architecture-analysis-cycle-cockpit-cluster-project-workspace):
-  // the cockpit's card list now reads the optimistic-session registration seam from
-  // `@/shared/context/OptimisticSessionContext` instead of `@/modules/project-workspace`, so
-  // `project-workspace` no longer has an out-edge into the cockpit cluster and drops out of the
-  // directory group (5 -> 4 members). The residual root-barrel <-> subdirectory web is the
-  // cockpit module's own structure and may only shrink further.
-  ['modules/cockpit', 'modules/cockpit/cards', 'modules/cockpit/hooks', 'modules/cockpit/workspace'],
+  // Lowered 2026-11-29 (task gap-routine-architecture-analysis-cycle-cockpit-package-scc): the
+  // cockpit root no longer holds implementation files. Its data/contract modules (descriptors,
+  // view grammar, intent, qr, entry, the card controller + its derived/duplicate/feedback helpers
+  // and the column controller) moved to the zero-outbound `modules/cockpit/contract` leaf; the
+  // surface components the workspace mounts (CockpitRemote, CockpitInput, DecisionQueue,
+  // DeployReadiness, InitiativeView, ObservationTile/Preview/Wall) moved under
+  // `modules/cockpit/workspace`. `modules/cockpit` now holds only `index.ts`, a pure re-export
+  // barrel, so no cards/hooks/workspace file reaches back into it and the four-member group no
+  // longer exists. (It was re-read, not dropped: the same walk now sees zero cockpit SCC.)
   ['modules/git-panel', 'modules/git-panel/changes', 'modules/git-panel/history'],
   // Lowered 2026-11-04 (architecture god-package split): the root <-> hooks edge now runs
   // through the leaves (root -> hooks -> dom), so this group no longer exists.

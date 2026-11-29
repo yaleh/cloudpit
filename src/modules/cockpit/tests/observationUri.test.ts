@@ -8,7 +8,7 @@ import {
   formatProjectUri,
   formatSessionUri,
   parseObservationUri,
-} from '@/modules/cockpit/observationUri';
+} from '@/modules/cockpit/contract/observationUri';
 import * as sharedUri from '@shared/observation/observationUri';
 import {
   OBSERVATION_URI_FORMAT_CASES,

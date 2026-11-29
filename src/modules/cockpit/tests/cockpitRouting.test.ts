@@ -14,8 +14,8 @@ import type {
   CockpitRouteInput,
   CockpitSendPreview,
 } from '@/modules/cockpit/workspace/cockpitRouting';
-import type { CockpitProject } from '@/modules/cockpit/cockpitView';
-import { formatCockpitView, parseCockpitView } from '@/modules/cockpit/cockpitView';
+import type { CockpitProject } from '@/modules/cockpit/contract/cockpitView';
+import { formatCockpitView, parseCockpitView } from '@/modules/cockpit/contract/cockpitView';
 
 /**
  * The cockpit's SECOND destination: an unmatched phrase routed to the focused project's target
