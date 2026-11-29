@@ -2,7 +2,7 @@
 id: gap-ac207-search-ripgrep-binary-missing
 title: AC-207 侧栏会话搜索因 @vscode/ripgrep 的 bin/rg 缺失而恒 Search failed（spawn
   ENOENT）：恢复二进制并加 e2e 自愈/具名失败守卫，使读数 (ii) 稳定绿
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -61,6 +61,7 @@ TimeoutError: locator.waitFor: Timeout 30000ms exceeded.
 
 - playwright.config.ts (owner-process 预检 ensureRipgrepBinary；沿用现有 isDataDirOwner 判据)
 - server/modules/providers/services/session-conversations-search.service.ts (spawn ENOENT 具名错误)
+- server/modules/providers/services/session-conversations-search-ripgrep.ts (new; runRipgrepFilesWithMatches + normalizeComparablePath 从 service 拆出，使 service 回到 1317 行 < 基线 1429)
 - scripts/e2e-ripgrep-preflight.mjs (new)
 - scripts/e2e-ripgrep-preflight.test.mjs (new)
 - server/modules/providers/tests/session-conversations-search-rg-enoent.test.ts (new)
@@ -123,6 +124,17 @@ TimeoutError: locator.waitFor: Timeout 30000ms exceeded.
 - `npm run lint` ⇒ **exit 0**（仅既有 warning，无新增 error）。
 - ⚠️ typecheck 在 develop 基线上的既有红（`shared/asr/list/sensevoice-core/index.ts` 静态 import 未安装的 `@falcon/sensevoice/node-production`，由在飞任务 `gap-ac332-typecheck-red-sensevoice-core-falcon-import` 负责）以**逐字 collateral** 解除：`git checkout task/gap-ac332-typecheck-red-sensevoice-core-falcon-import -- shared/asr/list/sensevoice-core/index.ts shared/asr/list/sensevoice-core/falcon-sensevoice.d.ts`；与该兄弟分支 `git diff` 为空（逐字节相同），两文件已按 antidrift 规则写入 `## Touches` 并带 collateral 注记。
 
+### ratchet 红修复（2026-11-29，实现提交 `56d69e9f9`）
+
+- 前轮 suite 红（真实、与本 delta 相关）：`architecture-ratchet.test.ts` ⇒ `ratchet: oversizeFiles server/modules/providers/services/session-conversations-search.service.ts 1429→1451 — 基线内读数不得上调（此基线只允许下降）`。根因是 ENOENT 具名错误块给这个 1429 行的 oversize 文件净加 22 行；基线只允许下降，故不得上调基线来迁就。
+- 修法（等价删行、不动无关代码、不抬基线）：把 `runRipgrepFilesWithMatches` 与其依赖的 `normalizeComparablePath` 拆到**同目录**兄弟模块 `session-conversations-search-ripgrep.ts`（新增 144 行，< 800 行，不入 oversizeFiles 基线）；`@vscode/ripgrep`/`cross-spawn` 导入随函数搬走。service 从 1451 降到 **1317 行 < 基线 1429**。同目录内 import，不新增目录节点、不产生跨目录边，AC-394 目录级环预算不受影响。
+- 判据单测改从新模块 import（`session-conversations-search-rg-enoent.test.ts`），行为不变。
+- 验证：`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` ⇒ **6/6 pass**，打印 `ratchet: oversizeFiles …session-conversations-search.service.ts 1429→1317，可下调基线`。
+- 验证：`session-conversations-search-rg-enoent.test.ts` + `claude-search-ignores-capture-rows.test.ts` + `projects-session-filter.integration.test.ts` + `mcp-session-search-pruning.test.ts` 合跑 ⇒ **8/8 pass**；`npm run typecheck` ⇒ **exit 0**。
+- 其余三条前轮 suite 红经复跑确认为**环境/负载所致、与本任务 delta 无关**（本分支对这三个测试文件与 develop 逐字相同，`git diff develop...HEAD -- server/modules/voice-realtime/` 为空）：
+  - `voice-realtime-uplink-vad.test.ts` / `voice-realtime-uplink-vad-arm-point.test.ts`：主机 `VOICE_REALTIME_SETTINGS_PATH` 指向真实设置（`silenceMs=1500` vs 用例默认 800）+ webrtcvad addon 退出 segfault。`env -u VOICE_REALTIME_SETTINGS_PATH …` 复跑 ⇒ 38 个断言全 ✔，仅剩两条文件级 segfault 标记（无断言失败）。
+  - `provider-models.service.test.ts`：主机 codex 目录发现 8 项、期望 10 项（缺 `gpt-6.2-astra`/`gpt-6.2-sol`），是主机 codex CLI 目录版本差，非本任务改动。
+
 ### DoD 对照
 
 - 根因不再成立的两条腿都已落地：owner 进程在任何 spec 搜索前对同一个 `rgPath` 自愈（缺失则一次重装 + 离线兜底），服务端把残余 ENOENT 变成含路径与修复命令的具名错误——不是 retry/延长超时。
@@ -131,11 +143,3 @@ TimeoutError: locator.waitFor: Timeout 30000ms exceeded.
 - 收尾 `git status --porcelain` 为空；所有改动均在 `## Touches` 内。
 
 该轴仍暗,理由:本改动只恢复下载型二进制并加预检/具名错误，未新增包或目录结构，架构 L_D/L_G 无新增读数。
-
-## Blocker
-
-**2026-11-29T11:21:08.424Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/modules/providers/services/session-conversations-search.service.ts 1429→1451 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts,server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
-- run_id：wk-prod-anchor
-- session_id：5f25b5fd-6460-4ceb-ba67-6a424f0fc5ff

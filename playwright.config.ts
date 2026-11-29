@@ -154,6 +154,28 @@ if (isDataDirOwner && !dataDirSelection.reclaimed) {
 }
 
 /**
+ * AC-207's missing toolchain piece, repaired before anything can depend on it.
+ *
+ * `@vscode/ripgrep` does not ship `bin/rg` in its tarball; its `postinstall` downloads it. A shared
+ * `node_modules` whose install skipped lifecycle scripts therefore has the package but not the binary, and the
+ * server's conversation search spawns a path that does not exist: `ENOENT`, surfaced to the sidebar as
+ * "No results found". On 2026-11-27 that read as the criterion's search step timing out (30s) while the real
+ * failure had happened in another process. This call turns it into an actionable config-evaluation failure:
+ * `scripts/e2e-ripgrep-preflight.mjs` re-checks the exact `rgPath` the server will spawn, reinstalls once if it
+ * is absent, and throws naming the path, command and exit code if it cannot. It is idempotent and prints one
+ * stable `[e2e] ripgrep:` line; the normal path performs a single `access(X_OK)` and never touches the network.
+ *
+ * Owner-only, like the seeds and the sweep above: workers re-evaluate this file with
+ * `QUAY_E2E_DATA_DIR_OWNER=false` and must not pay for (or race) a second preflight. Sync on purpose — this is
+ * config evaluation, and Playwright must not start a webServer against a guaranteed-broken search backend.
+ */
+if (isDataDirOwner) {
+  execFileSync(process.execPath, [path.join(CONFIG_DIR, 'scripts', 'e2e-ripgrep-preflight.mjs')], {
+    stdio: 'inherit',
+  });
+}
+
+/**
  * The dependency cache this run's Vite is told to use, under the run's own throwaway directory.
  *
  * Vite's default is `<cwd>/node_modules/.vite`, and that default is one mutable directory shared by every

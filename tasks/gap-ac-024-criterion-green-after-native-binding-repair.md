@@ -1,7 +1,7 @@
 ---
 id: gap-ac-024-criterion-green-after-native-binding-repair
 title: AC-024 判据红系共享 better-sqlite3 原生绑定缺失（环境回归，非保证退化）：官方 gate 复核转绿 + 承重复核 + 成因溯源
-status: needs-human
+status: superseded
 labels:
   - gap
   - defect
@@ -9,6 +9,7 @@ parent: null
 children: []
 extra:
   schema: execution
+  supersededBy: gap-better-sqlite3-binding-lost-after-ignore-scripts-install
 goal_ac: AC-024
 ---
 ## Proposal
@@ -76,6 +77,13 @@ L_G 该轴仍暗，理由：同上。
 - AC4：`grep -c better-sqlite3` 两文件各 5；`git diff develop..HEAD` 仍只有两文件各 +13 行注释。
 - AC2：AC-024 在 `.quay/gate-events.jsonl` 的最新事件仍为 `verdict=pass`（id `7b01f74d-bc0d-427c-b048-1afc4427b8d4` @ `2026-11-29T11:01:54.818Z`）。
 - AC6：lint EXIT=0（仅 warning）；`npx tsc -p server/tsconfig.json` EXIT=2，仅 `@falcon/sensevoice/node-production` 两条 TS2307。
+
+2026-11-29 方案 A 折叠（本条转 superseded）：
+
+- 任务前提已由现成读数关闭：本轮在 develop `ffaf41e43` 上实测 `quay goal gate AC-024 --root /data/home/yale/work/claudecodeui` → EXIT=0、verdict `pass`（GateEvent `2026-11-29T12:15:08.590Z`，treeSha `ba2028b9572c413cf2dad4ef5efae609161952e5`），`node -e "require('better-sqlite3')"` OK。AC-024 的判据与保证均未退化，无需再由一条任务持续挂账。
+- 本条唯一未落地的净新增产物是两个测试文件头的 +13 行注释（分支 `88ccc1a8f`，worktree 干净，`server/ src/ scripts/` 无其它 delta）。注释引用的 `scripts/repair-native-binding.mjs` 与 `ENV-MISSING native=better-sqlite3` 判词属于 `gap-better-sqlite3-binding-lost-after-ignore-scripts-install` 尚未落地的交付；单独合并会指向不存在的入口。
+- 处置：两个测试文件已通过 `task_write` 以 `(collateral: 内容逐字取自 task/gap-ac-024-criterion-green-after-native-binding-repair)` 补进该环境任务的 `## Touches`，与该任务的 `scripts/repair-native-binding.mjs`、preflight 判词同批落地。本条转 `superseded`，`supersededBy` 指向该环境任务。
+- 为什么不在本条推进：AC6（`npm run typecheck` exit 0）被 develop 既有 TS2307（`gap-ac332-typecheck-red-sensevoice-core-falcon-import`）阻塞；fan-in 基线 A/B 另被 develop red set 的 `provider-models.service.test.ts`（11-18 起，阻塞 40 任务）与 `voice-realtime-uplink-vad*.test.ts`（11-29 起）阻塞，且 typecheck 在基线重跑（只派发文件）中恒被判 `added`。这些都不是本条 delta 能修的。
 
 ## Blocker
 

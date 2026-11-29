@@ -410,6 +410,24 @@ function normalizeProjectPathForProvider(provider: string, projectPath: string):
   return normalizeProjectPath(projectPath);
 }
 
+/**
+ * Shared body of the two project-path session reads. The archived predicate is
+ * the only difference between them, so callers pass whether archived rows are
+ * part of the result scope instead of repeating the query.
+ */
+function queryByProjectPath(projectPath: string, includeArchived: boolean): SessionRow[] {
+  const rows = getConnection()
+    .prepare(
+      `SELECT ${SESSION_ROW_COLUMNS}
+       FROM sessions
+       WHERE project_path = ?
+         ${includeArchived ? '' : 'AND isArchived = 0'}`
+    )
+    .all(normalizeProjectPath(projectPath)) as SessionRow[];
+
+  return normalizeSessionRows(rows);
+}
+
 export const sessionsDb = {
   /**
    * Upserts one session row discovered on disk by a provider synchronizer.
@@ -1242,18 +1260,7 @@ export const sessionsDb = {
   },
 
   getSessionsByProjectPath(projectPath: string): SessionRow[] {
-    const db = getConnection();
-    const normalizedProjectPath = normalizeProjectPath(projectPath);
-    const rows = db
-      .prepare(
-        `SELECT ${SESSION_ROW_COLUMNS}
-         FROM sessions
-         WHERE project_path = ?
-           AND isArchived = 0`
-      )
-      .all(normalizedProjectPath) as SessionRow[];
-
-    return normalizeSessionRows(rows);
+    return queryByProjectPath(projectPath, false);
   },
 
   /**
@@ -1261,17 +1268,7 @@ export const sessionsDb = {
    * including archived ones, so their transcript files can be cleaned up.
    */
   getSessionsByProjectPathIncludingArchived(projectPath: string): SessionRow[] {
-    const db = getConnection();
-    const normalizedProjectPath = normalizeProjectPath(projectPath);
-    const rows = db
-      .prepare(
-        `SELECT ${SESSION_ROW_COLUMNS}
-         FROM sessions
-         WHERE project_path = ?`
-      )
-      .all(normalizedProjectPath) as SessionRow[];
-
-    return normalizeSessionRows(rows);
+    return queryByProjectPath(projectPath, true);
   },
 
   getSessionsByProjectPathPage(

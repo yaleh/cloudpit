@@ -1,7 +1,7 @@
 ---
 id: gap-ac336-criterion-green-after-ripgrep-binary-repair
 title: AC-336 判据红系共享 @vscode/ripgrep bin/rg 缺失（环境回归，非保证退化）：官方 gate 复核转绿 + 承重复核 + 成因溯源
-status: todo
+status: ready
 labels:
   - gap
   - defect
