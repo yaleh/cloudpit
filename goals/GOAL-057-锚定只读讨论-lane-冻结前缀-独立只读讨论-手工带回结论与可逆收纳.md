@@ -3,9 +3,8 @@ id: GOAL-057
 title: 锚定只读讨论 lane：冻结前缀、独立只读讨论、手工带回结论与可逆收纳
 status: draft
 kind: goal
-origin: 人 yale 2026-11-29 指令：隔离验收环境已在 develop 落地并实测；现在创建讨论功能
-  goal（AC-first、branch=true、从 develop 创建），先用不产生业务代码的路由探针确认 merge target 指向
-  goal/GOAL-057，再推进实现。
+origin: 人 yale 2026-11-29：讨论功能 goal 使用独立 goal branch；从 develop 创建，先做路由探针。
+branch: true
 ---
 ## 背景
 
