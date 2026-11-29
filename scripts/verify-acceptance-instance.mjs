@@ -1344,7 +1344,7 @@ export async function runProbe(options = {}, deps = {}) {
         // close callback in a way that leaves an await with no refs, and the only reading this leg
         // needs (`listening`) was taken above.
         const closing = occupantServer;
-        closing.closeAllConnections?.();
+        /** @type {any} */ (closing).closeAllConnections?.();
         closing.close(() => {});
         closing.unref?.();
         process.stderr.write(`[verify-acceptance] fault ${arm}: occupant closed (alive=${portOccupantAlive})\n`);
