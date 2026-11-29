@@ -1,7 +1,7 @@
 ---
 id: gap-discussion-lane-acceptance-package
 title: 讨论 lane 人工验收包：goal 分支候选独立启动、真实浏览器截图与候选记录（不代写人工通过）
-status: ready
+status: needs-human
 labels:
   - gap
 parent: null
@@ -40,3 +40,8 @@ goal_ac: AC-478
 - scripts/verify-discussion-lane-acceptance.test.mjs (new)
 - docs/evidence/discussion-lane-candidate.md (new)
 - tasks/gap-discussion-lane-acceptance-package.md
+## Needs-Human
+
+**执行 2026-11-29T15:42:46.257Z — 连续修满重试上限仍不合格（标 needs-human）**
+
+- 阻碍原因：unsatisfiableUnannotatedAc=[AC3 证据不包含 `discussion-lane-human-acceptance.json` 的 approved 记录；执行者不得代写 AC-478。]（连续 3 轮被结构上不可派的拦截挡住 ⇒ 作者/人改写；⛔ 不派 fix worker）
