@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-copy-to-clipboard-feedback
 title: "architecture-analysis: archguard group 45540a5d (61 tokens / 9 lines):
   copy-text + set-tick + 2s reset + error log is duplicated verbatim between the
   two settings sections, differi"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
