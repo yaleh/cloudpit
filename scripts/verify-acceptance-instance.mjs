@@ -1552,7 +1552,7 @@ async function assembleAndWrite(ctx) {
     extraScreenshots,
   } = ctx;
   const artifactDirectory = path.join(worktree, ARTIFACT_DIRECTORY);
-  fs.mkdirSync(artifactDirectory, { recursive: true });
+  fs.mkdirSync(path.join(artifactDirectory, 'raw'), { recursive: true });
   /** @type {(name: string) => string} */
   const rel = (name) => `${ARTIFACT_DIRECTORY}/${name}`;
 
