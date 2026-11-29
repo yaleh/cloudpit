@@ -59,3 +59,17 @@ Move the redaction loop to `server/shared` and have both call it; AC: diagnostic
 - `server/shared/log-ring.ts`
 - `server/shared/redaction.ts`
 - `tasks/gap-routine-architecture-analysis-dup-redact-text.md`
+
+## Blocker
+
+**2026-11-29T11:49:31.526Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=typecheck: fan-in-ts-typecheck-gate: task gap-routine-architecture-analysis-dup-redact-text — Touches cover new/moved .ts files (1); type graph changed
+fan-in-ts-typecheck-gate: running ts-typecheck gate in worktree /data/home/yale/work/claudecodeui-worktrees/gap-routine-architecture-analysis-dup-redact-text...
+fan-in-ts-typecheck-gate: command [FALLBACK (loader-not-found)]: npx tsc --noEmit
+fan-in-ts-typecheck-gate: typecheck RED — BLOCKED (exit 1); do NOT fan in on scoped-green alone
+fan-in-ts-typecheck-gate: last lines:
+shared/asr/list/sensevoice-core/index.ts(24,38): error TS2307: Cannot find module '@falcon/sensevoice/node-production' or its corresponding type declarations.
+shared/asr/list/sensevoice-core/index.ts(25,64): error TS2307: Cannot find module '@falcon/sensevoice/node-production' or its corresponding type declarations.
+- run_id：wk-prod-anchor
+- session_id：17b6671d-e00a-4214-8adf-2c69ff753f5b
