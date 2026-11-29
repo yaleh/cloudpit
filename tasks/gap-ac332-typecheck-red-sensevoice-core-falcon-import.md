@@ -2,7 +2,7 @@
 id: gap-ac332-typecheck-red-sensevoice-core-falcon-import
 title: AC-332 CMD4 typecheck 在 develop 红：shared/asr/list/sensevoice-core 静态
   import 未声明且未安装的 @falcon/sensevoice/node-production；CMD2/CMD3 本轮实测绿
-status: needs-human
+status: done
 labels:
   - gap
   - defect

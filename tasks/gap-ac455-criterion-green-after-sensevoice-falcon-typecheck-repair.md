@@ -1,7 +1,7 @@
 ---
 id: gap-ac455-criterion-green-after-sensevoice-falcon-typecheck-repair
 title: AC-455 退出结构门仅因 typecheck 的 TS2307（@falcon/sensevoice）判红：待 AC-332 修复完成后整链复验
-status: todo
+status: ready
 labels:
   - gap
   - defect
