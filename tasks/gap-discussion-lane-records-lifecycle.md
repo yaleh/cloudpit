@@ -28,7 +28,7 @@ depends_on:
 - [ ] AC1 `npx tsx --tsconfig server/tsconfig.json --test server/modules/discussions/tests/discussions-records-lifecycle.test.ts` 退出码 0，tests>0、fail=0。
 - [ ] AC2 测试覆盖：同一主线两个锚点各一条讨论、同一锚点两条讨论、结束/继续、打开/收回；各记录 id 与锚点可区分。
 - [ ] AC3 负对照：把结束实现成删除、或让收回改变只读属性，测试必须红；记录两臂。
-- [ ] AC4 `npm run typecheck`、`npm run lint` 退出码 0；`git diff --name-only goal/GOAL-057...HEAD` 只含本任务自有改动（goal 分支既有落地不计；机械 anti-drift 以 merge-target 为准） Touches。
+- [ ] AC4 `npm run typecheck`、`npm run lint` 退出码 0；`git diff --name-only goal/GOAL-057...HEAD` 只含本任务 Touches 的路径（goal 分支既有落地不计；机械 anti-drift 以 merge-target 为准）。
 
 ## DoD
 
