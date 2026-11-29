@@ -28,7 +28,7 @@ depends_on:
 - [ ] AC1 `npx tsx --tsconfig server/tsconfig.json --test server/modules/discussions/tests/discussions-sidebar.test.ts` 退出码 0，tests>0、fail=0。
 - [ ] AC2 测试覆盖：默认隐藏、折叠集合、打开/收回幂等、历史保留、分页/计数不被讨论挤占。
 - [ ] AC3 负对照：仅在前端过滤（后端仍返回讨论）或收回时删除历史，测试必须红；记录两臂。
-- [ ] AC4 `npm run typecheck`、`npm run lint` 退出码 0；`git diff --name-only goal/GOAL-057...HEAD` 只含本任务自有改动（goal 分支既有落地不计；机械 anti-drift 以 merge-target 为准） Touches。
+- [ ] AC4 `npm run typecheck`、`npm run lint` 退出码 0；`git diff --name-only goal/GOAL-057...HEAD` 只含本任务 Touches 的路径（goal 分支既有落地不计；机械 anti-drift 以 merge-target 为准）。
 
 ## DoD
 
