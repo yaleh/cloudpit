@@ -1012,9 +1012,14 @@ function stopOwnedUnit({ binaries, manifest }) {
   }
   const before = unitIdentity(binaries, manifest.unit);
   if (!before.active && before.loadState !== 'active') {
+    // A transient unit that FAILED on its own (e.g. EADDRINUSE) stays listed as `loaded failed`
+    // until its failed state is cleared. Clearing it is what makes "no owned unit remains" true;
+    // it is not a signal to any process, because none is running.
+    runCommand(binaries.systemctl, ['--user', 'reset-failed', manifest.unit], { timeoutMs: 20_000 });
     return { signaled: false, before };
   }
   runCommand(binaries.systemctl, ['--user', 'stop', manifest.unit], { timeoutMs: 30_000 });
+  runCommand(binaries.systemctl, ['--user', 'reset-failed', manifest.unit], { timeoutMs: 20_000 });
   return { signaled: true, before };
 }
 
