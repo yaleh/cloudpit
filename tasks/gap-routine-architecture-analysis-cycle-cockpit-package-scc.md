@@ -49,14 +49,14 @@ Move cockpitCardDescriptors.ts (and the card-controller contract) into a zero-ou
 
 ## 验证记录
 （合并 develop 0a733160e 之后在任务 worktree 上实跑；不是计划值）
-- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/frontend-import-cycle-budget.test.ts` → tests 15 / pass 15 / fail 0。实读（本轮合并 develop 后）：目录 `DIR SCCs` = settings 2 员（cockpit 组与本分支合并进来的 git-panel 组均已下调）；module SCC = 0；whole-tree file SCC = 既有 3 组（未新增）。
+- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/frontend-import-cycle-budget.test.ts` → tests 15 / pass 15 / fail 0。实读（本轮合并 develop 后）：目录 `DIR SCCs` = 空（本分支下调 cockpit 组、develop 先后下调 git-panel 组与 settings/hooks+tabs 组，三方 sibling lowering 全部合入；同一 scanner 报 nonTrivialSccs=[]）；module SCC = 0；whole-tree file SCC = 既有 3 组（未新增）。
 - `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → tests 6 / pass 6 / fail 0（仅「可下调基线」提示，无 violation）。
 - `npx vitest run src/modules/cockpit src/modules/ui-scenario src/modules/sidebar src/modules/project-workspace src/modules/notices` → 76 files / 830 tests 全绿。
 - `npx tsc --noEmit -p tsconfig.json` 与 `npx tsc --noEmit -p server/tsconfig.json` → 均 exit 0。
 - 独立读数复算（复刻同一 scanner）：目录 `nonTrivialSccs` 不含 cockpit 组；module SCC 为空；文件数 776 / staticFileEdges 2785 / nodeCount 148。
 
-- 本轮 merge develop 时 resolved 了 `frontend-import-cycle-budget` 的语义冲突：本分支下调 cockpit 组、develop 下调 git-panel 组，取语义并集 —— 两个目录组同时下调，`CYCLE_GROUPS` 与 committed JSON 只剩 settings/hooks+tabs；合并树复测 files 776 / staticFileEdges 2785 / nodeCount 149 / unresolvedInternal 100 / nonLiteralDynamic 2。
-- L_G frontend-import-cycle-budget: cycles=1 cockpit_group_members=0 module_scc_groups=0
+- 本轮 merge develop 时两次 resolved 了 `frontend-import-cycle-budget` 的语义冲突：本分支下调 cockpit 组，develop 先下调 git-panel 组、后下调 settings/hooks+tabs 组，取语义并集 —— 三个目录组同时下调，`CYCLE_GROUPS` 与 committed JSON 均变为空数组（shrink-only 的合法下降）；合并树复测 files 776 / staticFileEdges 2785 / nodeCount 149 / unresolvedInternal 100 / nonLiteralDynamic 2 / nonTrivialSccs=[]。
+- L_G frontend-import-cycle-budget: cycles=0 cockpit_group_members=0 module_scc_groups=0
 
 ## AC
 - [x] `.quay/routine-findings.jsonl` 中 finding `cycle-cockpit-package-scc`（routine `architecture-analysis`，runId `architecture-analysis-1795953075105`）所描述的问题被复核并处置
