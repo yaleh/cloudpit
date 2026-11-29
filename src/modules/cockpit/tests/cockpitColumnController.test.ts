@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { Clock, CockpitCard, CockpitCardOption } from '@/shared/types';
-import { createCockpitCardController } from '@/modules/cockpit/cards/cockpitCardController';
-import type { CockpitCardController } from '@/modules/cockpit/cards/cockpitCardController';
+import { createCockpitCardController } from '@/modules/cockpit/contract/cockpitCardController';
+import type { CockpitCardController } from '@/modules/cockpit/contract/cockpitCardController';
 import { cockpitColumnCoversSession } from '@/modules/cockpit-contract';
-import { createCockpitColumnController } from '@/modules/cockpit/workspace/cockpitColumnController';
+import { createCockpitColumnController } from '@/modules/cockpit/contract/cockpitColumnController';
 import type {
   CockpitColumnController,
   CockpitColumnStorage,
-} from '@/modules/cockpit/workspace/cockpitColumnController';
+} from '@/modules/cockpit/contract/cockpitColumnController';
 
 /**
  * The PC column's frame rules, proven without React.

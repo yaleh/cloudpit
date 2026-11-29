@@ -1,4 +1,4 @@
-import { errorMessage } from '@/shared/utils';
+import { createSnapshotStore, errorMessage } from '@/shared/utils';
 import type {
   CodexModelProvider,
   CodexModelProvidersReading,
@@ -348,18 +348,14 @@ const EMPTY_DRAFT: CodexProviderDraft = {
 export function createCodexProvidersController(
   deps: CodexProvidersDeps,
 ): CodexProvidersController {
-  let snapshot: CodexProvidersSnapshot = INITIAL;
-  const listeners = new Set<() => void>();
-  let disposed = false;
+  const store = createSnapshotStore<CodexProvidersSnapshot>(INITIAL);
+  // The snapshot is read through the store; `snapshot()` is the same function the
+  // hook's `getSnapshot` binding uses.
+  const snapshot = store.getSnapshot;
+  const publish = store.publish;
   let saving = false;
   let importing = false;
   let testingConnection = false;
-
-  const publish = (next: CodexProvidersSnapshot): void => {
-    if (disposed) return;
-    snapshot = next;
-    for (const listener of listeners) listener();
-  };
 
   /** Replaces the draft rows from a reading; a save drops typed secrets this way too. */
   const applyReading = (
@@ -367,7 +363,7 @@ export function createCodexProvidersController(
     status: CodexProvidersSnapshot['status'],
   ): void => {
     publish({
-      ...snapshot,
+      ...snapshot(),
       status,
       reading,
       drafts: reading.providers.map(draftFromProvider),
@@ -376,12 +372,12 @@ export function createCodexProvidersController(
   };
 
   const load = async (): Promise<void> => {
-    publish({ ...snapshot, status: 'loading', error: null });
+    publish({ ...snapshot(), status: 'loading', error: null });
     try {
       applyReading(await deps.read(), 'ready');
     } catch (error) {
       publish({
-        ...snapshot,
+        ...snapshot(),
         status: 'failed',
         error: { kind: 'load', message: errorMessage(error, 'unknown error') },
       });
@@ -389,35 +385,35 @@ export function createCodexProvidersController(
   };
 
   const addDraft = (): void => {
-    publish({ ...snapshot, drafts: [...snapshot.drafts, { ...EMPTY_DRAFT }] });
+    publish({ ...snapshot(), drafts: [...snapshot().drafts, { ...EMPTY_DRAFT }] });
   };
 
   const updateDraft = (index: number, patch: Partial<CodexProviderDraft>): void => {
-    if (index < 0 || index >= snapshot.drafts.length) return;
+    if (index < 0 || index >= snapshot().drafts.length) return;
     publish({
-      ...snapshot,
-      drafts: snapshot.drafts.map((draft, current) => (
+      ...snapshot(),
+      drafts: snapshot().drafts.map((draft, current) => (
         current === index ? { ...draft, ...patch } : draft
       )),
     });
   };
 
   const removeDraft = (index: number): void => {
-    if (index < 0 || index >= snapshot.drafts.length) return;
+    if (index < 0 || index >= snapshot().drafts.length) return;
     publish({
-      ...snapshot,
-      drafts: snapshot.drafts.filter((_, current) => current !== index),
+      ...snapshot(),
+      drafts: snapshot().drafts.filter((_, current) => current !== index),
     });
   };
 
   const save = async (): Promise<void> => {
-    const reading = snapshot.reading;
+    const reading = snapshot().reading;
     if (saving || reading === null) return;
     saving = true;
-    publish({ ...snapshot, status: 'saving', error: null });
+    publish({ ...snapshot(), status: 'saving', error: null });
     try {
       const saved = await deps.save({
-        providers: snapshot.drafts.map(draftToWrite),
+        providers: snapshot().drafts.map(draftToWrite),
         expectedVersion: reading.version,
       });
       applyReading(saved, 'ready');
@@ -426,7 +422,7 @@ export function createCodexProvidersController(
       // to see the file that won, and save again. A plain failure stays retryable.
       const conflict = isVersionConflict(error);
       publish({
-        ...snapshot,
+        ...snapshot(),
         status: conflict ? 'ready' : 'failed',
         error: {
           kind: conflict ? 'conflict' : 'save',
@@ -443,13 +439,13 @@ export function createCodexProvidersController(
    * registry (and its drafts) untouched.
    */
   const loadImports = async (): Promise<void> => {
-    publish({ ...snapshot, importStatus: 'loading', importError: null });
+    publish({ ...snapshot(), importStatus: 'loading', importError: null });
     try {
       const imports = await deps.readImports();
-      publish({ ...snapshot, imports, importStatus: 'ready', importError: null });
+      publish({ ...snapshot(), imports, importStatus: 'ready', importError: null });
     } catch (error) {
       publish({
-        ...snapshot,
+        ...snapshot(),
         importStatus: 'failed',
         importError: errorMessage(error, 'unknown error'),
       });
@@ -462,29 +458,29 @@ export function createCodexProvidersController(
    * makes the new provider appear in the model editor's picker.
    */
   const bindImportedProvider = async (providerId: string): Promise<void> => {
-    const reading = snapshot.reading;
+    const reading = snapshot().reading;
     if (importing || reading === null) return;
     importing = true;
-    publish({ ...snapshot, importStatus: 'importing', importError: null });
+    publish({ ...snapshot(), importStatus: 'importing', importError: null });
     try {
       const saved = await deps.importProviders({
         ids: [providerId],
         expectedVersion: reading.version,
       });
       applyReading(saved, 'ready');
-      publish({ ...snapshot, importStatus: 'ready', importError: null });
+      publish({ ...snapshot(), importStatus: 'ready', importError: null });
     } catch (error) {
       // A conflict is the SAVE path's presentation (the drafts are kept so the person can
       // reload and bind again); any other refusal belongs to the import panel.
       if (isVersionConflict(error)) {
         publish({
-          ...snapshot,
+          ...snapshot(),
           importStatus: 'ready',
           error: { kind: 'conflict', message: errorMessage(error, 'unknown error') },
         });
       } else {
         publish({
-          ...snapshot,
+          ...snapshot(),
           importStatus: 'failed',
           importError: errorMessage(error, 'unknown error'),
         });
@@ -495,13 +491,8 @@ export function createCodexProvidersController(
   };
 
   return {
-    getSnapshot: () => snapshot,
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    getSnapshot: store.getSnapshot,
+    subscribe: store.subscribe,
     load,
     addDraft,
     updateDraft,
@@ -519,7 +510,7 @@ export function createCodexProvidersController(
       if (testingConnection || id === '') return;
       testingConnection = true;
       publish({
-        ...snapshot,
+        ...snapshot(),
         connection: null,
         connectionStatus: 'testing',
         connectionError: null,
@@ -527,14 +518,14 @@ export function createCodexProvidersController(
       try {
         const probe = await deps.testConnection(id);
         publish({
-          ...snapshot,
+          ...snapshot(),
           connection: { providerId: id, probe },
           connectionStatus: 'idle',
           connectionError: null,
         });
       } catch (error) {
         publish({
-          ...snapshot,
+          ...snapshot(),
           connectionStatus: 'idle',
           connectionError: errorMessage(error, 'unknown error'),
         });
@@ -542,12 +533,7 @@ export function createCodexProvidersController(
         testingConnection = false;
       }
     },
-    activate: () => {
-      disposed = false;
-    },
-    dispose: () => {
-      disposed = true;
-      listeners.clear();
-    },
+    activate: store.activate,
+    dispose: store.dispose,
   };
 }

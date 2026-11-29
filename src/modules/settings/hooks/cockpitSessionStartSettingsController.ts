@@ -1,4 +1,4 @@
-import { errorMessage } from '@/shared/utils';
+import { createSnapshotStore, errorMessage } from '@/shared/utils';
 import type {
   CockpitSessionStartSettingsReading,
   LLMProvider,
@@ -136,19 +136,15 @@ const INITIAL: CockpitSessionStartSettingsSnapshot = {
 export function createCockpitSessionStartSettingsController(
   deps: CockpitSessionStartSettingsDeps,
 ): CockpitSessionStartSettingsController {
-  let snapshot: CockpitSessionStartSettingsSnapshot = INITIAL;
-  const listeners = new Set<() => void>();
-  let disposed = false;
+  const store = createSnapshotStore<CockpitSessionStartSettingsSnapshot>(INITIAL);
+  // The snapshot is read through the store; `snapshot()` is the same function the
+  // hook's `getSnapshot` binding uses.
+  const snapshot = store.getSnapshot;
+  const publish = store.publish;
   let saving = false;
 
-  const publish = (next: CockpitSessionStartSettingsSnapshot): void => {
-    if (disposed) return;
-    snapshot = next;
-    for (const listener of listeners) listener();
-  };
-
   const load = async (): Promise<void> => {
-    publish({ ...snapshot, status: 'loading', error: null });
+    publish({ ...snapshot(), status: 'loading', error: null });
     try {
       const [reading, catalog] = await Promise.all([deps.read(), deps.readCatalog()]);
       publish({
@@ -163,31 +159,31 @@ export function createCockpitSessionStartSettingsController(
         error: null,
       });
     } catch (error) {
-      publish({ ...snapshot, status: 'failed', error: { kind: 'load', message: errorMessage(error, 'unknown error') } });
+      publish({ ...snapshot(), status: 'failed', error: { kind: 'load', message: errorMessage(error, 'unknown error') } });
     }
   };
 
   const setDraftModel = (value: string): void => {
     // A model change re-reads that model's effort table. An effort the new model does not offer
     // is CLEARED rather than kept: keeping it would submit a value the launch silently drops.
-    const effortOptions = cockpitEffortOptions(snapshot.catalog, value);
-    const draftEffort = effortOptions.some((option) => option.value === snapshot.draftEffort)
-      ? snapshot.draftEffort
+    const effortOptions = cockpitEffortOptions(snapshot().catalog, value);
+    const draftEffort = effortOptions.some((option) => option.value === snapshot().draftEffort)
+      ? snapshot().draftEffort
       : '';
-    publish({ ...snapshot, draftModel: value, draftEffort, effortOptions });
+    publish({ ...snapshot(), draftModel: value, draftEffort, effortOptions });
   };
 
   const setDraftEffort = (value: string): void => {
-    publish({ ...snapshot, draftEffort: value });
+    publish({ ...snapshot(), draftEffort: value });
   };
 
   const save = async (): Promise<void> => {
-    const reading = snapshot.reading;
+    const reading = snapshot().reading;
     if (saving || reading === null) return;
-    const model = snapshot.draftModel.trim();
+    const model = snapshot().draftModel.trim();
     if (model === '') {
       publish({
-        ...snapshot,
+        ...snapshot(),
         status: 'failed',
         error: { kind: 'save', message: 'the model must not be empty' },
       });
@@ -195,8 +191,8 @@ export function createCockpitSessionStartSettingsController(
     }
 
     saving = true;
-    const draftEffort = snapshot.draftEffort.trim();
-    publish({ ...snapshot, status: 'saving', error: null });
+    const draftEffort = snapshot().draftEffort.trim();
+    publish({ ...snapshot(), status: 'saving', error: null });
     try {
       const saved = await deps.save({
         model,
@@ -208,18 +204,18 @@ export function createCockpitSessionStartSettingsController(
       publish({
         status: 'ready',
         reading: saved,
-        catalog: snapshot.catalog,
-        modelOptions: cockpitModelOptions(snapshot.catalog, saved.model),
+        catalog: snapshot().catalog,
+        modelOptions: cockpitModelOptions(snapshot().catalog, saved.model),
         draftModel: saved.model,
         draftEffort: saved.effort,
-        effortOptions: cockpitEffortOptions(snapshot.catalog, saved.model),
+        effortOptions: cockpitEffortOptions(snapshot().catalog, saved.model),
         error: null,
       });
     } catch (error) {
       // A conflict keeps the DRAFT and the OLD reading: the person can copy their choice, reload
       // to see the file that won, and save again. A plain failure says so and stays retryable.
       publish({
-        ...snapshot,
+        ...snapshot(),
         status: isVersionConflict(error) ? 'ready' : 'failed',
         error: {
           kind: isVersionConflict(error) ? 'conflict' : 'save',
@@ -232,23 +228,13 @@ export function createCockpitSessionStartSettingsController(
   };
 
   return {
-    getSnapshot: () => snapshot,
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    getSnapshot: store.getSnapshot,
+    subscribe: store.subscribe,
     load,
     setDraftModel,
     setDraftEffort,
     save,
-    activate: () => {
-      disposed = false;
-    },
-    dispose: () => {
-      disposed = true;
-      listeners.clear();
-    },
+    activate: store.activate,
+    dispose: store.dispose,
   };
 }

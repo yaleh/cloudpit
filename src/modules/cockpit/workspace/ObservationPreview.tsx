@@ -8,9 +8,9 @@ import type {
   ObservationStatusState,
   ObservationWallEntry,
 } from '@/modules/cockpit/hooks/useObservationWall';
-import { observationLiveness } from '@/modules/cockpit/ObservationTile';
-import { cockpitViewPath } from '@/modules/cockpit/cockpitView';
-import { parseObservationUri } from '@/modules/cockpit/observationUri';
+import { observationLiveness } from '@/modules/cockpit/workspace/ObservationTile';
+import { cockpitViewPath } from '@/modules/cockpit/contract/cockpitView';
+import { parseObservationUri } from '@/modules/cockpit/contract/observationUri';
 
 /**
  * The stage's in-place preview of one observed object.

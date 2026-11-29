@@ -35,6 +35,8 @@ import type { HostReconfigurePatch, LLMProvider } from '@/shared/types.js';
 import { MCP_ERROR_CODES, McpToolError } from '../shared/mcp-error-envelope.js';
 import type { McpPrincipal } from '../shared/mcp-gateway.auth.js';
 
+import { readRequiredSession } from './mcp-session-send.js';
+
 // --------------------------- capability vocabulary ---------------------------
 
 /** The three settings this tool can change, in the order they are reported. */
@@ -122,13 +124,7 @@ export type SessionReconfigurePayload = {
 
 /** Reads and validates `session_reconfigure`'s arguments. */
 export function readSessionReconfigureInput(args: Record<string, unknown>): McpSessionReconfigureInput {
-  const session = args.session;
-  if (typeof session !== 'string' || session.trim().length === 0) {
-    throw new McpToolError(
-      MCP_ERROR_CODES.INVALID_ARGUMENT,
-      '"session" is required and must be a non-empty string.',
-    );
-  }
+  const session = readRequiredSession(args);
   const readOptional = (key: SessionReconfigureField): string | undefined => {
     const value = args[key];
     if (value === undefined || value === null) {
