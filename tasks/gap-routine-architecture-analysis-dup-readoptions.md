@@ -67,22 +67,8 @@ Keep one readOptions in an existing scheduled-messages util module and import it
 
 ## Blocker
 
-**2026-11-24T12:31:12.620Z — worker 未落地（exited-not-landed）**
+**2026-11-29T12:23:20.199Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-cli-contract.test.ts:   AssertionError [ERR_ASSERTION]: the real `claude` binary must be resolvable — the criterion may not skip or run empty
+- 未落地原因：step=suite: __PERFILE__ duration_ms=15342 typecheck passed=false end_ms=1795954780749 [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,typecheck changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
 - run_id：wk-prod-anchor
-- session_id：e1bd3e31-9c8e-4deb-83b5-84070d5be7aa
-
-**2026-11-29 — 复验：上一轮的 17 红是环境（缺 `claude` 二进制），不是本任务 delta；现已消失**
-
-- 真因：`/home/yale/.nvm/versions/node/v24.21.0/bin/claude` 的 mtime 是 **2026-11-29 20:09**，而失败 suite 跑在 **2026-11-24 20:12** —— 当时该二进制**尚未安装**（两个 attempt 的日志首行都是 `claudeBinary= claudeVersion=`，`which claude` 与 PATH 直扫都为空；其余 16 条红全部是 SDK 报 `Claude Code process exited with code 1` / resident host 起不来，同一个成因）。
-- 实测（本 worktree，合并 develop `58540917f` 后，并发 4，逐文件 rc）：16 个 claude 依赖文件全部 `rc=0`，含 `claude-resident-cli-contract.test.ts`（真二进制 4 场景 + 篡改自检全绿，mockRequests=20 agentRequests=8）、`claude-resident-merged-queued-turn.test.ts`、`resident-server-restart.test.ts`。
-- ⛔ 结论：**不要再为这 16 个文件改代码** —— 它们与「二进制不在 PATH」同因，不是回归。
-
-**2026-11-29 — 仍挡 fan-in 的是 develop 既有红（都不在本任务 delta 内，已由兄弟任务在管）**
-
-- `typecheck` (`npm run typecheck`) exit 2：`shared/asr/list/sensevoice-core/index.ts(24,38)/(25,64): TS2307 Cannot find module '@falcon/sensevoice/node-production'` —— 由 2026-11-26 落地的 develop 提交 `124914255` 引入；修复在 `gap-ac332-typecheck-red-sensevoice-core-falcon-import`（分支上有 `cb9cbb8e2`，status ready）。其它已落地任务的做法是 cherry-pick 该 commit 并逐文件写进 `## Touches`（见 `gap-isolated-acceptance-environment` 的记录）。
-- `server/modules/providers/tests/provider-models.service.test.ts`：`codex-catalog OPTIONS=8 visible=10`（账号目录新增 `gpt-6.2-astra` / `gpt-6.2-sol`，树内 `CODEX_PREDEFINED_MODELS` 仍 8 条）—— 2026-11-29 实测复现，确定红。
-- `server/modules/voice-realtime/tests/voice-realtime-uplink-vad{,-arm-point}.test.ts`：arm-point 实测 `silenceMs=1500` 对 `expected: /silenceMs=800\b/`（宿主 settings 值泄漏），2026-11-29 实测复现。
-- 以上三组签名已在 `.quay/baseline-red-rounds.jsonl` 里跨 ≥2 个任务记录（`gap-client-device-preferences-scope-and-migration`、`gap-isolated-acceptance-environment`、`gap-routine-architecture-analysis-dup-taskmaster-status-response-block`），按 driver 的 `judgeAttributionForExemption` 应判 `unrelated-flaky-exempt`（count-and-retry，不是 stop-terminal 死锁）。
-- 本任务**不**把这些修复塞进自己的 diff：它们各自有 owner 任务，扩张 delta 会污染 delta 判定；本任务的功能改动（2 个 service 文件）已验证完成。
+- session_id：952c34d3-98bb-4605-979e-aab2d8ef9326
