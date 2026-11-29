@@ -1,7 +1,7 @@
 ---
 id: gap-discussion-lane-read-only-anchor
 title: 讨论 lane 服务端骨架：锚定 fork 前缀在活 writer 下准确截止，只读策略跨轮次/恢复生效
-status: todo
+status: ready
 labels:
   - gap
 parent: null
