@@ -1,27 +1,27 @@
 {
   "schemaVersion": 1,
   "task": "gap-discussion-lane-acceptance-package",
-  "generatedAt": "2026-11-29T17:53:24.764Z",
+  "generatedAt": "2026-11-29T18:21:24.097Z",
   "ok": true,
   "real": true,
   "candidate": {
-    "sha": "b7b2064740ca9b5ec3db31b1097a1e28d3f6cd8b",
-    "tree": "87a6a5c18896bf6566f6bdea4c0c01065822c754",
+    "sha": "c356131d81178cb8e2868c6295f6e4b4705ea91e",
+    "tree": "9fd3dc5d2a1f464b1a3ba7ef8937e994204646e1",
     "worktree": "/data/home/yale/work/claudecodeui-wt-gap-discussion-lane-real-entry-anchor",
     "clean": true,
     "goalRef": "goal/GOAL-057",
     "goalSha": "414dc8ff48d841c4b195d106d29faeb4577a6e06"
   },
   "instance": {
-    "unit": "cloudpit-acceptance-9450b0ab5420d3d4",
-    "url": "http://127.0.0.1:15095",
-    "port": 15095,
-    "buildSha": "b7b2064740ca9b5ec3db31b1097a1e28d3f6cd8b",
-    "candidateSha": "b7b2064740ca9b5ec3db31b1097a1e28d3f6cd8b",
-    "treeSha": "87a6a5c18896bf6566f6bdea4c0c01065822c754",
-    "mainPid": 946325,
-    "invocationId": "c02c3a1f76d14daeb9dbbc5311cb67fa",
-    "controlGroup": "/user.slice/user-1004.slice/user@1004.service/app.slice/cloudpit-acceptance-9450b0ab5420d3d4.service",
+    "unit": "cloudpit-acceptance-cf7ad7ec784187b5",
+    "url": "http://127.0.0.1:19419",
+    "port": 19419,
+    "buildSha": "c356131d81178cb8e2868c6295f6e4b4705ea91e",
+    "candidateSha": "c356131d81178cb8e2868c6295f6e4b4705ea91e",
+    "treeSha": "9fd3dc5d2a1f464b1a3ba7ef8937e994204646e1",
+    "mainPid": 1629697,
+    "invocationId": "578c03d5e9d8449d93437d748ef1b8f1",
+    "controlGroup": "/user.slice/user-1004.slice/user@1004.service/app.slice/cloudpit-acceptance-cf7ad7ec784187b5.service",
     "resources": {
       "memoryMaxBytes": 2147483648,
       "memorySwapMaxBytes": 0,
@@ -30,14 +30,14 @@
     },
     "health": {
       "status": "ok",
-      "buildSha": "b7b2064740ca9b5ec3db31b1097a1e28d3f6cd8b",
-      "checkedAt": "2026-11-29T17:53:22.957Z"
+      "buildSha": "c356131d81178cb8e2868c6295f6e4b4705ea91e",
+      "checkedAt": "2026-11-29T18:21:22.148Z"
     },
     "fixture": {
-      "username": "acceptance_2e4e907bd91c",
-      "projectId": "2208c0d8-e692-44d1-acdd-772461e8eace",
+      "username": "acceptance_5cca0f5e73fa",
+      "projectId": "7c388f85-a8f0-47da-b681-abdbb6e5f206",
       "projectDir": "/data/home/yale/work/claudecodeui-wt-gap-discussion-lane-real-entry-anchor/tmp/discussion-acceptance/state/projects/acceptance-fixture-project",
-      "sessionId": "f9d88b79-64f2-4756-af93-f4a34f7a9190"
+      "sessionId": "2decacfe-83f8-415b-be44-4916717e59df"
     }
   },
   "browser": {
@@ -47,14 +47,15 @@
     "sessionOpened": true,
     "conversationVisible": true,
     "laneEntryVisible": true,
-    "discussionCreated": false,
+    "discussionCreated": true,
+    "discussionUrl": "http://127.0.0.1:19419/session/94e6c286-e273-4a2c-820a-179b43dffeee",
     "collectionVisible": false,
-    "origin": "http://127.0.0.1:15095",
-    "finalUrl": "http://127.0.0.1:15095/session/54a8449d-5333-41ca-9bbb-bcd7782e5fbe",
+    "origin": "http://127.0.0.1:19419",
+    "finalUrl": "http://127.0.0.1:19419/session/94e6c286-e273-4a2c-820a-179b43dffeee",
     "routeMocksUsed": false,
     "injectedToken": false,
     "networkOrigins": [
-      "http://127.0.0.1:15095",
+      "http://127.0.0.1:19419",
       "https://fonts.googleapis.com",
       "https://fonts.gstatic.com",
       "https://api.github.com"
@@ -70,14 +71,14 @@
       {
         "label": "session.png",
         "path": "docs/evidence/discussion-lane-candidate/session.png",
-        "sha256": "5188f5913a1251591c18e880e8f03c960e109416e4291b1a21083f30522982bc",
-        "bytes": 63890
+        "sha256": "bc8f94c6dd6316b2f341ee5f394dbc9fbb7236375ace94593e31095bcf1dc97b",
+        "bytes": 64213
       },
       {
         "label": "discussion-created.png",
         "path": "docs/evidence/discussion-lane-candidate/discussion-created.png",
-        "sha256": "7d9d5e7653152e0837e1e2d4204aa48dc1c17f71c3a51282ec3c785483d54fea",
-        "bytes": 63930
+        "sha256": "2af4e51e64afd1efbe34cd86512303812863667ebe33536ae27b076935d1562d",
+        "bytes": 57941
       }
     ]
   },
@@ -93,5 +94,5 @@
     "ownedResidualListeners": 0,
     "stopped": true
   },
-  "contentSha256": "e79cee1d53887ffa5c20d971fdb1b82faf0ef609d59964de39640c1e253b0bfd"
+  "contentSha256": "50a73973b589060e4f90320c60e27a97ba9370fbe85148f3724cff6c903c70cf"
 }

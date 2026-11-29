@@ -5,30 +5,30 @@
 > `docs/evidence/discussion-lane-human-acceptance.json`，执行者不得预填或代写。
 
 - 任务: `gap-discussion-lane-acceptance-package`
-- 生成时间: 2026-11-29T17:53:24.764Z
+- 生成时间: 2026-11-29T18:21:24.097Z
 
 ## 候选身份
 
-- candidate SHA: `b7b2064740ca9b5ec3db31b1097a1e28d3f6cd8b`
-- tree SHA: `87a6a5c18896bf6566f6bdea4c0c01065822c754`
+- candidate SHA: `c356131d81178cb8e2868c6295f6e4b4705ea91e`
+- tree SHA: `9fd3dc5d2a1f464b1a3ba7ef8937e994204646e1`
 - goal 分支: `goal/GOAL-057` @ `414dc8ff48d841c4b195d106d29faeb4577a6e06`
-- /health buildSha: `b7b2064740ca9b5ec3db31b1097a1e28d3f6cd8b`（与 candidate 一致: true）
+- /health buildSha: `c356131d81178cb8e2868c6295f6e4b4705ea91e`（与 candidate 一致: true）
 
 ## 隔离实例（已启动后停止，可重跑）
 
-- unit: `cloudpit-acceptance-9450b0ab5420d3d4.service`
-- URL: http://127.0.0.1:15095（port 15095）
-- pid: 946325 / InvocationID: `c02c3a1f76d14daeb9dbbc5311cb67fa`
-- cgroup: `/user.slice/user-1004.slice/user@1004.service/app.slice/cloudpit-acceptance-9450b0ab5420d3d4.service`
+- unit: `cloudpit-acceptance-cf7ad7ec784187b5.service`
+- URL: http://127.0.0.1:19419（port 19419）
+- pid: 1629697 / InvocationID: `578c03d5e9d8449d93437d748ef1b8f1`
+- cgroup: `/user.slice/user-1004.slice/user@1004.service/app.slice/cloudpit-acceptance-cf7ad7ec784187b5.service`
 - resources: MemoryMax=2147483648, CPUQuotaPerSecUSec=2000000, TasksMax=512
-- 测试账号: `acceptance_2e4e907bd91c`（密码在实例状态目录的 `credentials.json`，不写入本记录）
+- 测试账号: `acceptance_5cca0f5e73fa`（密码在实例状态目录的 `credentials.json`，不写入本记录）
 
 ## 浏览器证据
 
 - 真实 Chromium 登录（标准表单）: true
 - 打开 fixture 项目: true；打开 fixture 会话: true；对话可见: true
 - 讨论入口（assistant 尾部「开始讨论」按钮）在真实浏览器中可见
-- 未（或无法）从入口创建讨论
+- 点击入口后成功创建讨论并跳转到只读讨论会话（`http://127.0.0.1:19419/session/94e6c286-e273-4a2c-820a-179b43dffeee`）
 - 截图: `docs/evidence/discussion-lane-candidate/login.png`, `docs/evidence/discussion-lane-candidate/session.png`, `docs/evidence/discussion-lane-candidate/discussion-created.png`
 
 ## 人工验收步骤
@@ -57,5 +57,5 @@ node scripts/verify-discussion-lane-acceptance.mjs --worktree . --out tmp/discus
 node scripts/verify-discussion-lane-acceptance.mjs --check-record docs/evidence/discussion-lane-candidate.json --json
 ```
 
-Content digest: `e79cee1d53887ffa5c20d971fdb1b82faf0ef609d59964de39640c1e253b0bfd`
+Content digest: `50a73973b589060e4f90320c60e27a97ba9370fbe85148f3724cff6c903c70cf`
 
