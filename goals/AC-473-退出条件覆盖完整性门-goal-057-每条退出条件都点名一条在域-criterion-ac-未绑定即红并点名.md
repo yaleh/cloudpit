@@ -1,7 +1,7 @@
 ---
 id: AC-473
 title: 退出条件覆盖完整性门：GOAL-057 每条退出条件都点名一条在域 criterion AC，未绑定即红并点名
-status: draft
+status: active
 kind: criterion
 goal: GOAL-057
 criterion: "node -e 'const {execFileSync}=require(\"child_process\");const
@@ -45,6 +45,16 @@ expect: "在 goal/GOAL-057 的判据 worktree 运行。读取 develop 上的 goa
   needs-human}`。任一未绑定/不存在/出域/跨 goal ⇒ 逐条打印 `UNBOUND: ...` 并非零退出；全部绑定时打印全部 leg→AC
   绑定并退出 0。红先行：当前 legs 2–6 均未点名 AC，实测退出 1、5 条 UNBOUND。取假形态：任一条不点名、点名不存在、点名他
   goal、点名 draft/superseded/retired 均红。"
-origin: 人 yale 2026-11-29 采纳充分性提案 (a)：新增“退出条件覆盖完整性门”，确保 GOAL-057 的每条退出条件都有在域
-  criterion AC 承载；它只判覆盖，不判达成。
+origin: 人 yale 2026-11-29：退出条件已绑定到 AC-472/474/475/476/477/478/479；激活覆盖完整性门。
+activatedAt: 2026-11-29T15:38:37.342Z
+statusLog:
+  - at: 2026-11-29T15:38:37.342Z
+    from: draft
+    to: active
+    actor: goal-cli
+    reason: ""
+fidelity:
+  verdict: not-evaluated
+  reason: no judge configured
+  at: 2026-11-29T15:38:37.342Z
 ---
