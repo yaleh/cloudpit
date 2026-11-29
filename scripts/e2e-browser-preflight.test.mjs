@@ -42,21 +42,25 @@ const BROWSERS_JSON = {
 };
 
 /** A throwaway browsers root; the caller removes it. */
+/** @returns {string} */
 function fixtureRoot() {
   return mkdtempSync(join(tmpdir(), 'e2e-browser-preflight-'));
 }
 
 /** `<root>/chromium-1243/chrome-linux64/chrome`, so `browsersRoot()` reads back `<root>`. */
+/** @param {string} root @returns {string} */
 function fakeExecutablePath(root) {
   return join(root, 'chromium-1243', 'chrome-linux64', 'chrome');
 }
 
 /** The directories the required browsers must populate under `root`. */
+/** @param {string} root @returns {string[]} */
 function installDirs(root) {
   return requiredBrowserDirs(BROWSERS_JSON, root).map((browser) => browser.dir);
 }
 
 /** Populates every required browser directory, as a successful install would. */
+/** @param {string} root @returns {void} */
 function markInstalled(root) {
   for (const dir of installDirs(root)) {
     mkdirSync(dir, { recursive: true });
@@ -78,7 +82,7 @@ function baseOptions(root, overrides = {}) {
     playwrightBin: join(root, 'node_modules', '.bin', 'playwright'),
     executablePath: () => fakeExecutablePath(root),
     readBrowsersJson: () => BROWSERS_JSON,
-    isInstalledDir: (dir) => {
+    isInstalledDir: (/** @type {string} */ dir) => {
       try {
         return readdirSync(dir).length > 0;
       } catch {
@@ -95,9 +99,10 @@ test('(a) ready browsers skip the install and log the stable prefix once', () =>
     assert.equal(browsersRoot(fakeExecutablePath(root)), root, 'the fixture executable must derive back to the fixture root');
     markInstalled(root);
     let execCalls = 0;
+    /** @type {string[]} */
     const lines = [];
     const result = ensurePlaywrightBrowsers(baseOptions(root, {
-      log: (line) => lines.push(line),
+      log: (/** @type {string} */ line) => lines.push(line),
       exec: () => {
         execCalls += 1;
       },
@@ -117,9 +122,10 @@ test('(a) ready browsers skip the install and log the stable prefix once', () =>
 test('(b) a missing build triggers exactly one install and the re-check passes', () => {
   const root = fixtureRoot();
   try {
+    /** @type {string[]} */
     const commands = [];
     const result = ensurePlaywrightBrowsers(baseOptions(root, {
-      exec: (file, args) => {
+      exec: (/** @type {string} */ file, /** @type {string[]} */ args) => {
         commands.push([file, ...args].join(' '));
         markInstalled(root);
       },
@@ -151,10 +157,11 @@ test('(c) a failed install throws an actionable error with command, exit code an
         },
       })),
       (error) => {
-        assert.match(error.message, /install chromium/, 'error names the command');
-        assert.match(error.message, /\b1\b/, 'error carries the exit code');
-        assert.match(error.message, /FATAL: download failed/, 'error carries the stderr tail');
-        assert.equal(error.cause, failure, 'the original failure is preserved as the cause');
+        const failureError = /** @type {Error & { cause?: unknown }} */ (error);
+        assert.match(failureError.message, /install chromium/, 'error names the command');
+        assert.match(failureError.message, /\b1\b/, 'error carries the exit code');
+        assert.match(failureError.message, /FATAL: download failed/, 'error carries the stderr tail');
+        assert.equal(failureError.cause, failure, 'the original failure is preserved as the cause');
         return true;
       },
     );

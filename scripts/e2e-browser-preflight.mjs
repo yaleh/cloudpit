@@ -90,6 +90,7 @@ const STDERR_TAIL_CHARS = 2_000;
 const heldLocks = new Set();
 
 /** Blocks the current thread; `Atomics.wait` on a buffer nobody writes parks it for the whole duration. */
+/** @param {number} ms */
 function sleepSync(ms) {
   if (ms > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
@@ -122,6 +123,7 @@ function defaultReadBrowsersJson() {
 }
 
 /** An installed browser directory is non-empty; a missing directory is "not installed". */
+/** @param {string} dir @returns {boolean} */
 function defaultIsInstalledDir(dir) {
   try {
     return fs.readdirSync(dir).length > 0;
