@@ -1,0 +1,17 @@
+{
+  "sampledAt": "2026-11-29T11:54:18.220Z",
+  "httpStatus": 200,
+  "status": "ok",
+  "buildSha": "6033818f79aa283c2946f6b5f4946fabe914f3fd",
+  "version": "3.1.0",
+  "installMode": "git",
+  "identity": {
+    "unit": "claudecodeui-server.service",
+    "mainPid": 3533418,
+    "procStart": "37417614",
+    "invocationId": "1078d412ce3846f49cec0ceb04e2a79e",
+    "startIdentity": "1078d412ce3846f49cec0ceb04e2a79e@374176167118",
+    "activeState": "active",
+    "controlGroup": "/user.slice/user-1004.slice/user@1004.service/app.slice/claudecodeui-server.service"
+  }
+}
