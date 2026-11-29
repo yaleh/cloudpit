@@ -1,7 +1,7 @@
 ---
 id: gap-discussion-lane-acceptance-package
 title: 讨论 lane 人工验收包：goal 分支候选独立启动、真实浏览器截图与候选记录（不代写人工通过）
-status: ready
+status: done
 labels:
   - gap
 parent: null
