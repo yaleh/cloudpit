@@ -159,3 +159,15 @@ Move cockpitCardDescriptors.ts (and the card-controller contract) into a zero-ou
 - `src/modules/cockpit/workspace/cockpitRouting.ts`
 - `src/shared/types.ts`
 - `tasks/gap-routine-architecture-analysis-cycle-cockpit-package-scc.md`
+
+## Blocker
+
+**2026-11-29T13:30:40.345Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=merge-develop: Auto-merging server/shared/tests/frontend-import-cycle-budget.baseline.json
+CONFLICT (content): Merge conflict in server/shared/tests/frontend-import-cycle-budget.baseline.json
+Auto-merging server/shared/tests/frontend-import-cycle-budget.test.ts
+CONFLICT (content): Merge conflict in server/shared/tests/frontend-import-cycle-budget.test.ts
+Automatic merge failed; fix conflicts and then commit the result.
+- run_id：wk-prod-anchor
+- session_id：66825e26-b813-46a0-9bb5-d9ba030476fe
