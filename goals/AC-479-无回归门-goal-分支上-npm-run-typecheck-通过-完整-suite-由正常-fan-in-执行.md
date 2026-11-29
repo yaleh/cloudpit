@@ -1,7 +1,7 @@
 ---
 id: AC-479
 title: 无回归门：goal 分支上 npm run typecheck 通过（完整 suite 由正常 fan-in 执行）
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-057
 criterion: npm run typecheck
@@ -17,6 +17,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-11-29T15:40:32.545Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured
