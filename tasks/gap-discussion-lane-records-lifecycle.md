@@ -9,6 +9,8 @@ children: []
 extra:
   schema: execution
 goal_ac: AC-475
+depends_on:
+  - gap-discussion-lane-read-only-anchor
 ---
 ## Proposal
 
