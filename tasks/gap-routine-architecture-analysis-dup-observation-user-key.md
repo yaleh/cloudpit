@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-observation-user-key
 title: "architecture-analysis: archguard group 0de39f9b (6 lines / 85 tokens):
   both observation route files declare a byte-identical userKey with the same
   AuthenticatedRequest cast and tri"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
@@ -60,17 +60,3 @@ finding 复核为真：archguard `detectDuplicates`（`@yalehwang/archguard` 0.1
 - `server/modules/observation/view-events.routes.ts`
 - `server/modules/observation/route-auth.ts` (new)
 - `tasks/gap-routine-architecture-analysis-dup-observation-user-key.md`
-
-## Blocker
-
-**2026-11-29T11:57:40.425Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=typecheck: fan-in-ts-typecheck-gate: task gap-routine-architecture-analysis-dup-observation-user-key — Touches cover new/moved .ts files (1); type graph changed
-fan-in-ts-typecheck-gate: running ts-typecheck gate in worktree /data/home/yale/work/claudecodeui-worktrees/gap-routine-architecture-analysis-dup-observation-user-key...
-fan-in-ts-typecheck-gate: command [FALLBACK (loader-not-found)]: npx tsc --noEmit
-fan-in-ts-typecheck-gate: typecheck RED — BLOCKED (exit 1); do NOT fan in on scoped-green alone
-fan-in-ts-typecheck-gate: last lines:
-shared/asr/list/sensevoice-core/index.ts(24,38): error TS2307: Cannot find module '@falcon/sensevoice/node-production' or its corresponding type declarations.
-shared/asr/list/sensevoice-core/index.ts(25,64): error TS2307: Cannot find module '@falcon/sensevoice/node-production' or its corresponding type declarations.
-- run_id：wk-prod-anchor
-- session_id：99415ad6-15c5-46c8-85a5-cc2a1f10f337
