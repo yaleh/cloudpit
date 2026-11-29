@@ -201,9 +201,13 @@ test('preflight keeps the original PASS line verbatim when the binding loads', (
   const root = makeRoot({ withBinding: true });
   const result = runPreflight(root);
   assert.equal(result.status, 0, `stderr:\n${result.stderr}`);
+  // The declared count is derived, not copied: a dependency bump must not red this reading.
+  const declared = Object.keys(
+    JSON.parse(readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8')).optionalDependencies ?? {},
+  ).length;
   assert.equal(
     result.stdout.trim(),
-    `optional-deps-preflight: PASS declared=5 present=5 root=${root} node_modules=${path.join(root, 'node_modules')}`,
+    `optional-deps-preflight: PASS declared=${String(declared)} present=${String(declared)} root=${root} node_modules=${path.join(root, 'node_modules')}`,
   );
 });
 
