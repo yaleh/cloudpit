@@ -84,7 +84,7 @@ test('device settings are per browser; a user preference still follows the accou
   await bootstrap.close();
   expect(authToken, 'onboarding must have stored an auth token').not.toBe('');
 
-  const openAsToken = async (): Promise<{ context: BrowserContext; page: Page }> => {
+  const openAsToken = async (legacy?: Record<string, string>): Promise<{ context: BrowserContext; page: Page }> => {
     const context = await browser.newContext();
     await context.addInitScript(([key, token]) => {
       try {
@@ -93,6 +93,18 @@ test('device settings are per browser; a user preference still follows the accou
         // about:blank has an opaque origin; the real navigation below matters.
       }
     }, [AUTH_TOKEN_KEY, authToken] as const);
+    if (legacy) {
+      // The pre-upgrade local shapes: the preference mirror and the legacy
+      // uiPreferences blob. Written before any app script runs, which is exactly
+      // the state an existing install is in when this build first loads.
+      await context.addInitScript((entries) => {
+        try {
+          for (const [key, value] of Object.entries(entries)) window.localStorage.setItem(key, value);
+        } catch {
+          // Same opaque-origin window as the token write above.
+        }
+      }, legacy);
+    }
     const page = await context.newPage();
     await page.goto('/');
     await expect(page.getByRole('button', { name: 'Settings' }).first()).toBeVisible({ timeout: 15_000 });
@@ -101,6 +113,7 @@ test('device settings are per browser; a user preference still follows the accou
 
   const deviceA = await openAsToken();
   const deviceB = await openAsToken();
+  let upgrade: { context: BrowserContext; page: Page } | null = null;
 
   try {
     // ── Device A chooses all three settings ──────────────────────────────────
@@ -206,8 +219,48 @@ test('device settings are per browser; a user preference still follows the accou
 
     // The user-level write must not have replaced B's device values.
     expect(await readDeviceBlob(deviceB.page)).toMatchObject({ theme: 'light', sendByCtrlEnter: false });
+
+    // ── FIRST UPGRADE of a device that already has the old local values ─────
+    // This context carries the pre-split shapes: a raw legacy theme, the send
+    // key inside the legacy uiPreferences blob, and the voice bindings in the
+    // preference mirror. It has never seen this build before.
+    upgrade = await openAsToken({
+      theme: 'dark',
+      uiPreferences: JSON.stringify({ showThinking: true, sendByCtrlEnter: true }),
+      'user-preferences': JSON.stringify({ voiceShortcuts: { enabled: true } }),
+    });
+    await openThisDevice(upgrade.page);
+    expect(await upgrade.page.getByTestId('this-device-theme').getByRole('switch').getAttribute('aria-checked')).toBe('true');
+    expect(await upgrade.page.getByTestId('this-device-send-key').getByRole('switch').getAttribute('aria-checked')).toBe('true');
+    expect(await upgrade.page.getByTestId('this-device-voice-shortcuts').getByRole('switch', {
+      name: 'Enable voice shortcuts',
+    }).getAttribute('aria-checked')).toBe('true');
+    // The marker is written when the account preferences finish hydrating.
+    await upgrade.page.waitForFunction(
+      () => window.localStorage.getItem('device-settings:migrated') === '1',
+      undefined,
+      { timeout: 15_000 },
+    );
+    expect(await readDeviceBlob(upgrade.page)).toMatchObject({
+      theme: 'dark',
+      sendByCtrlEnter: true,
+      voiceShortcuts: { enabled: true },
+    });
+    expect(
+      await upgrade.page.evaluate(() => window.localStorage.getItem('device-settings:migrated')),
+      'the one-time migration marker must be persisted',
+    ).toBe('1');
+
+    // The migrated values survive the next launch, and the marker prevents a
+    // second migration from the account copy.
+    await upgrade.page.reload();
+    await expect(upgrade.page.getByRole('button', { name: 'Settings' }).first()).toBeVisible({ timeout: 15_000 });
+    await openThisDevice(upgrade.page);
+    expect(await upgrade.page.getByTestId('this-device-theme').getByRole('switch').getAttribute('aria-checked')).toBe('true');
+    expect(await upgrade.page.getByTestId('this-device-send-key').getByRole('switch').getAttribute('aria-checked')).toBe('true');
   } finally {
     await deviceA.context.close();
     await deviceB.context.close();
+    await upgrade?.context.close();
   }
 });
