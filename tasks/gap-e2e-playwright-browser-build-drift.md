@@ -110,17 +110,6 @@ AC-108 readings: deltasDelivered=22, growthStepsInStream=22, unpinnedFrames=[], 
 
 该轴仍暗,理由:本任务是 e2e 运行器工具链/浏览器供应修复，未改变模块或目录结构，架构 L_D/L_G 轴（archguard cycles/fileCount/entityCount）不受本 delta 影响。
 
-## Blocker
-
-**2026-11-29T11:39Z — 实现与 AC1–AC4 已全部落地并验证；唯一未满足项是 AC5 的 `npm run typecheck` 子句，被 develop 既有红阻塞（非本 delta 引入）。**
-
-- 阻塞读数（`npm run typecheck` → exit 2，仅两项）：
-  - `shared/asr/list/sensevoice-core/index.ts(24,38): error TS2307: Cannot find module '@falcon/sensevoice/node-production' or its corresponding type declarations.`
-  - `shared/asr/list/sensevoice-core/index.ts(25,64): error TS2307: Cannot find module '@falcon/sensevoice/node-production' or its corresponding type declarations.`
-- 归属：`gap-ac332-typecheck-red-sensevoice-core-falcon-import`（status: ready）。其修复提交 `cb9cbb8e2 fix(asr): load @falcon/sensevoice node-production lazily` 尚未合入 develop；该任务当前被 `server/modules/voice-realtime/tests/voice-realtime-uplink-vad*.test.ts` 的 baseline A/B changed-assertion 卡在 fan-in。
-- 本 delta 的静态面（`scripts` tsc / lint / 变更面 / anti-drift）全绿；ac332 落地后重跑 `npm run typecheck` 即可勾选 AC5。
-- 建议：先让 ac332（或其 typecheck 修复）落地 develop，再重试本任务。
-
 ## Touches
 
 - package.json
@@ -129,3 +118,11 @@ AC-108 readings: deltasDelivered=22, growthStepsInStream=22, unpinnedFrames=[], 
 - scripts/e2e-browser-preflight.mjs
 - scripts/e2e-browser-preflight.test.mjs
 - tasks/gap-e2e-playwright-browser-build-drift.md
+
+## Blocker
+
+**2026-11-29T11:42:02.764Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：AC 未全勾（checked 4/5，剩余未勾 1）——续做只需验证并勾选 AC
+- run_id：wk-prod-anchor
+- session_id：731366e6-2726-4574-82ae-c9dcd4129fe5
