@@ -11,9 +11,12 @@ import { useSendOnEnter } from '@/modules/chat-composer';
 import enChat from '@/modules/i18n/locales/en/chat.json';
 import { api } from '@/shared/api';
 import { UiPreferencesProvider } from '@/shared/context/UiPreferencesContext';
-import { readStoredUiPreferences } from '@/shared/settings/uiPreferences';
+import {
+  readStoredDeviceSendByCtrlEnter,
+  writeStoredDeviceSendByCtrlEnter,
+} from '@/shared/settings/deviceSettings';
 import type * as UserSettings from '@/shared/settings/userSettings';
-import { writeUserPreference, writeUserPreferences } from '@/shared/settings/userSettings';
+import { writeUserPreference } from '@/shared/settings/userSettings';
 import type { QueuedDraft } from '@/shared/types';
 
 /**
@@ -200,15 +203,11 @@ test('the device resolution follows a mid-session change, so a docked tablet is 
   view.unmount();
 });
 
-/** The preference debounce is 400ms; waiting it out keeps a seeded write from being counted against the leg. */
-const PREFERENCE_WRITE_DEBOUNCE_MS = 400;
-const settlePreferenceServerWrites = () =>
-  new Promise((resolve) => setTimeout(resolve, PREFERENCE_WRITE_DEBOUNCE_MS + 100));
 
 test('resolving the send key for a device writes nothing into the account preference', async () => {
   const media = installMatchMedia(true);
-  // The implementation is stubbed because the *seeding* write below must go through the real
-  // debounce and the real store; jsdom has no server to accept the resulting request.
+  // The implementation is stubbed so a stray account write would be countable; the send key itself
+  // now lives in the DEVICE store, and the seeding write below is synchronous.
   const savePreferences = vi
     .spyOn(api.user, 'savePreferences')
     .mockResolvedValue({} as Response);
@@ -216,10 +215,9 @@ test('resolving the send key for a device writes nothing into the account prefer
   // Both stored values, because the tempting bug has two shapes: pinning the preference to true on
   // touch ("Enter must break the line, so make the setting say so") and pinning it to false.
   for (const stored of [false, true]) {
-    writeUserPreferences({ uiPreferences: { ...readStoredUiPreferences(), sendByCtrlEnter: stored } });
-    await settlePreferenceServerWrites();
+    writeStoredDeviceSendByCtrlEnter(stored);
     assert.equal(
-      readStoredUiPreferences().sendByCtrlEnter,
+      readStoredDeviceSendByCtrlEnter(),
       stored,
       `the leg must start from the stored sendByCtrlEnter=${stored} it means to test`,
     );
@@ -227,14 +225,14 @@ test('resolving the send key for a device writes nothing into the account prefer
     vi.mocked(writeUserPreference).mockClear();
     savePreferences.mockClear();
 
-    const view = renderHook(() => useSendOnEnter(readStoredUiPreferences().sendByCtrlEnter));
+    const view = renderHook(() => useSendOnEnter(readStoredDeviceSendByCtrlEnter()));
     // Both directions of the flip, so a hook that only stayed quiet on its first resolution is caught.
     act(() => media.setTouchOnly(false));
     act(() => media.setTouchOnly(true));
     view.unmount();
 
     assert.equal(
-      readStoredUiPreferences().sendByCtrlEnter,
+      readStoredDeviceSendByCtrlEnter(),
       stored,
       `a touch-only device must leave the stored sendByCtrlEnter=${stored} alone: it decides its own `
         + 'Enter behaviour and writes nothing back, which is the scope Slack and Teams give the same setting',

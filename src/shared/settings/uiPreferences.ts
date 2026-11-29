@@ -12,7 +12,6 @@ import { readUserPreference } from '@/shared/settings/userSettings';
 export type UiPreferences = {
   showRawParameters: boolean;
   showThinking: boolean;
-  sendByCtrlEnter: boolean;
   sidebarVisible: boolean;
   voiceEnabled: boolean;
   /**
@@ -36,7 +35,6 @@ export type UiPreferencesAction =
 const DEFAULTS: UiPreferences = {
   showRawParameters: false,
   showThinking: true,
-  sendByCtrlEnter: false,
   sidebarVisible: true,
   voiceEnabled: false,
   voiceVadEnabled: true,
