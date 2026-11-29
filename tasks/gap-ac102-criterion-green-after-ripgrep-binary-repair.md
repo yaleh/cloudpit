@@ -2,7 +2,7 @@
 id: gap-ac102-criterion-green-after-ripgrep-binary-repair
 title: AC-102 判据红系共享 @vscode/ripgrep bin/rg 缺失（环境回归，非保证退化）：二进制修复后官方 gate 复核转绿 +
   承重复核 + 成因溯源
-status: todo
+status: ready
 labels:
   - gap
   - defect
@@ -53,14 +53,14 @@ AC-102 的 expect 文本里「292 个会话 / total=30 / hiddenCount=262」是 2
 
 ## AC
 
-- [ ] 二进制前置成立：在 AC-207 修复后的树上，`test -x node_modules/@vscode/ripgrep/bin/rg` 与 `node_modules/@vscode/ripgrep/bin/rg --version` 均退出 0。
-- [ ] 判据绿：逐字运行 `npx tsx --tsconfig server/tsconfig.json --test server/modules/projects/tests/session-filter-realdata.test.ts` 退出码 0，读数 `tests 2 / pass 2 / fail 0`；Evidence 贴出 `__REALDATA__` 与两行 `__REALDATA_ANTIFAKE__`。
-- [ ] 官方复核：`quay goal gate AC-102 --root /data/home/yale/work/claudecodeui` 退出 0、verdict `pass`；记录 reason、GateEvent 时间戳与 treeSha，`.quay/gate-events.jsonl` 的 AC-102 尾条为 pass。
-- [ ] 假形态承重（keepSessionIds）：临时删掉 `server/modules/database/repositories/sessions/sessions.db.ts` 的 `AND session_id NOT IN (SELECT value FROM json_each(?))` 片段 ⇒ 判据失败且失败行落在 `keepSessionIds must add exactly the listed session` 断言；逐字记录变异 diff 与失败行，`git checkout -- server/modules/database/repositories/sessions/sessions.db.ts` 恢复后复跑退出码 0；最终提交里该文件无改动。
-- [ ] 假形态承重（客户端过滤）常态化：同一轮输出含两行 `__REALDATA_ANTIFAKE__`，且 `real-data: server-side filtering is what makes total/hasMore describe the visible stream` 为 pass（它断言 client-shape total=全库 与 server-shape total=可见集不相等）。
-- [ ] 判据文件头含成因注释：`grep -c "ripgrep" server/modules/projects/tests/session-filter-realdata.test.ts` ≥ 1，注释含 `ENOENT`、`npm rebuild @vscode/ripgrep` 与 `gap-ac207-search-ripgrep-binary-missing`；`git diff` 中该文件没有 `test(` 块、断言或 import 被改动，只有注释新增。
-- [ ] 相邻判据不回归：`npx tsx --tsconfig server/tsconfig.json --test server/modules/projects/tests/projects-session-filter.integration.test.ts` 退出码 0。
-- [ ] `npm run typecheck` 与 `npm run lint` 退出码 0。
+- [x] 二进制前置成立：在 AC-207 修复后的树上，`test -x node_modules/@vscode/ripgrep/bin/rg` 与 `node_modules/@vscode/ripgrep/bin/rg --version` 均退出 0。
+- [x] 判据绿：逐字运行 `npx tsx --tsconfig server/tsconfig.json --test server/modules/projects/tests/session-filter-realdata.test.ts` 退出码 0，读数 `tests 2 / pass 2 / fail 0`；Evidence 贴出 `__REALDATA__` 与两行 `__REALDATA_ANTIFAKE__`。
+- [x] 官方复核：`quay goal gate AC-102 --root /data/home/yale/work/claudecodeui` 退出 0、verdict `pass`；记录 reason、GateEvent 时间戳与 treeSha，`.quay/gate-events.jsonl` 的 AC-102 尾条为 pass。
+- [x] 假形态承重（keepSessionIds）：临时删掉 `server/modules/database/repositories/sessions/sessions.db.ts` 的 `AND session_id NOT IN (SELECT value FROM json_each(?))` 片段 ⇒ 判据失败且失败行落在 `keepSessionIds must add exactly the listed session` 断言；逐字记录变异 diff 与失败行，`git checkout -- server/modules/database/repositories/sessions/sessions.db.ts` 恢复后复跑退出码 0；最终提交里该文件无改动。
+- [x] 假形态承重（客户端过滤）常态化：同一轮输出含两行 `__REALDATA_ANTIFAKE__`，且 `real-data: server-side filtering is what makes total/hasMore describe the visible stream` 为 pass（它断言 client-shape total=全库 与 server-shape total=可见集不相等）。
+- [x] 判据文件头含成因注释：`grep -c "ripgrep" server/modules/projects/tests/session-filter-realdata.test.ts` ≥ 1，注释含 `ENOENT`、`npm rebuild @vscode/ripgrep` 与 `gap-ac207-search-ripgrep-binary-missing`；`git diff` 中该文件没有 `test(` 块、断言或 import 被改动，只有注释新增。
+- [x] 相邻判据不回归：`npx tsx --tsconfig server/tsconfig.json --test server/modules/projects/tests/projects-session-filter.integration.test.ts` 退出码 0。
+- [x] `npm run typecheck` 与 `npm run lint` 退出码 0。
 
 ## DoD
 
@@ -71,3 +71,55 @@ AC-102 的 expect 文本里「292 个会话 / total=30 / hiddenCount=262」是 2
 
 - server/modules/projects/tests/session-filter-realdata.test.ts (判据本体：仅文件头加成因注释；断言/夹具/执行路径不变)
 - tasks/gap-ac102-criterion-green-after-ripgrep-binary-repair.md
+
+## Evidence
+
+工作树 `gap-ac102-criterion-green-after-ripgrep-binary-repair`（branch `task/gap-ac102-criterion-green-after-ripgrep-binary-repair`，实现提交 `a6067e732`），node_modules 经符号链接共享主检出。
+
+### AC1 二进制前置
+
+- `test -x node_modules/@vscode/ripgrep/bin/rg` ⇒ exit 0；`node_modules/@vscode/ripgrep/bin/rg --version` ⇒ `ripgrep 15.0.0 (rev 3a612f88b8)`，`features:+pcre2`，exit 0。二进制由前置任务 `gap-ac207-search-ripgrep-binary-missing`（已 done）恢复，mtime 2026-11-29 19:02。
+
+### AC2 判据绿
+
+- `npx tsx --tsconfig server/tsconfig.json --test server/modules/projects/tests/session-filter-realdata.test.ts` ⇒ **exit 0**，`tests 2 / pass 2 / fail 0`，`duration_ms 18003.99`。
+- `__REALDATA__ [readings: project=/data/home/yale/work/claudecodeui total=4679 hidden=4272 visible=407 hiddenProbe="claudecodeui-fix-worker"#1148 visibleProbe="运行服务的 develop 分支版本"#1]`
+
+### AC3 官方复核
+
+- `quay goal gate AC-102 --root /data/home/yale/work/claudecodeui` ⇒ **exit 0**，`verdict: pass`，`reason: acceptance passed (exit 0)`，`timestamp: 2026-11-29T13:28:41.979Z`，`treeSha: 33ed16c79d5829dc332ff65edf62e20259f502e6`，`event.id: 0e0b6933-ee12-4c36-b7ef-d4d6e907fd84`。
+- `.quay/gate-events.jsonl` AC-102 尾条逐字：`{"id":"0e0b6933-ee12-4c36-b7ef-d4d6e907fd84","item_id":"AC-102","pipeline_id":"AC-102","gate":"goal","actor":"goal-cli","verdict":"pass","timestamp":"2026-11-29T13:28:41.979Z","payload":{"reason":"acceptance passed (exit 0)","evaluationRoot":"/data/home/yale/work/claudecodeui","treeSha":"33ed16c79d5829dc332ff65edf62e20259f502e6"}}` ⇒ 尾条 pass（此前 2026-11-27 的 fail 已被本轮的 pass 覆盖为尾条）。
+
+### AC4 keepSessionIds 承重（已恢复）
+
+- 目标文件 `server/modules/database/repositories/sessions/sessions.db.ts`（未进 Touches，仅用于变异验证；提交前已恢复，`git status --porcelain` 对该文件为空）。
+- 变异 A（按 AC 字面删 `AND session_id NOT IN (SELECT value FROM json_each(?))` 片段 + 清空 params，等价于不再按 keepSessionIds 放行）：
+  - diff：`-      AND session_id NOT IN (SELECT value FROM json_each(?)))` + `+      )"`，`-    params: [JSON.stringify(visibility.keepSessionIds)],` + `+    params: [],`
+  - 结果：**exit 1**，`__REALDATA_FAIL__ a kept session joins the visible total [readings: ...]`。说明：删掉整段会同时改变 count/hiddenCount 查询，故主判据先在该函数更靠前的 keepSessionIds 断言（`a kept session joins the visible total`，:440）红，尚未走到 :455。
+- 变异 B（AC 给出的等价机制「不把 keepSessionIds 传进 visibility」，收窄到分页行查询 `getSessionsByProjectPathPage`，使 total/hiddenCount 仍正确、只有行集合忽略 kept id）：
+  - diff：`-    const nameClause = buildNameVisibilityClause(db, visibility);` + `+    const nameClause = buildNameVisibilityClause(db, visibility ? { ...visibility, keepSessionIds: [] } : visibility);`
+  - 结果：**exit 1**，逐字 `__REALDATA_FAIL__ keepSessionIds must add exactly the listed session and nothing else [readings: project=/data/home/yale/work/claudecodeui total=4679 hidden=4272 visible=407 ...]`；`AssertionError [ERR_ASSERTION]: keepSessionIds must add exactly the listed session and nothing else`。
+- `git checkout -- server/modules/database/repositories/sessions/sessions.db.ts` 恢复 ⇒ `git status --porcelain` 空；复跑判据 ⇒ **exit 0**，`tests 2 / pass 2 / fail 0`。最终提交 `a6067e732` 中该文件无改动。
+
+### AC5 客户端过滤反假守卫常态化
+
+- 同一轮（AC2/恢复后那次）输出逐字含：
+  - `__REALDATA_ANTIFAKE__ client-shape total=4679 rows=5 | server-shape total=407 rows=5`
+  - `__REALDATA_ANTIFAKE__ mixed page offset=0 hidden=2 visible=3`
+- `real-data: server-side filtering is what makes total/hasMore describe the visible stream` ⇒ ✔ pass（client-shape total=全库 4679 ≠ server-shape total=可见集 407）。
+
+### AC6 文件头成因注释
+
+- `grep -c "ripgrep" server/modules/projects/tests/session-filter-realdata.test.ts` = **7**（≥1）；`ENOENT` 出现 2 次、`npm rebuild @vscode/ripgrep` 1 次、`gap-ac207-search-ripgrep-binary-missing` 1 次。
+- `git diff --stat` 该文件：`1 file changed, 12 insertions(+)`，全部为新增注释行；无 `test(` 块、断言或 import 改动。
+
+### AC7 相邻判据不回归
+
+- `npx tsx --tsconfig server/tsconfig.json --test server/modules/projects/tests/projects-session-filter.integration.test.ts` ⇒ **exit 0**，`tests 3 / pass 3 / fail 0`。
+
+### AC8 静态门
+
+- `npm run typecheck`（tsconfig.json + server/tsconfig.json + scripts/tsconfig.json 三条 tsc 链）⇒ **exit 0**。
+- `npm run lint` ⇒ **exit 0**（仅既有 warning，无新增 error）。
+
+该轴仍暗,理由:本次仅新增判据文件头注释，未新增包、目录、依赖或架构边，架构 L_D/L_G 无新增读数。
