@@ -55,7 +55,7 @@ AC-108 readings: deltasDelivered=22, growthStepsInStream=22, unpinnedFrames=[], 
 - [x] 预检模块的四个分支都有单测且全绿：`node --test scripts/e2e-browser-preflight.test.mjs` 退出码 0，覆盖 (a) 浏览器已就绪 ⇒ 不触发安装、只打 `[e2e] browsers:` 行；(b) 缺失 ⇒ 单飞调用一次安装后 re-check 通过；(c) 安装非 0 ⇒ 抛出含命令与 stderr 尾部的可执行错误；(d) 两个并发调用者不会并发安装（注入的 exec 不重入）。
 - [x] 判据真绿且读数达标：`cd /data/home/yale/work/claudecodeui && npx playwright test e2e/transcript-follow.spec.ts -g "AC-108"` 退出码 0；stdout 含 `"deltasDelivered":22`、`"growthStepsInStream":22`、`"unpinnedFrames":[]`、`"minGapPx":0`、`"rowCountsDuringStream":[1]`，并含预检行 `[e2e] browsers:`；同一 stdout 记录本次 `1 passed (…s)` 的实测墙钟（如实写数值，不套用 AC expect 里的 20s 口径）。
 - [x] 配置改动不波及别的判据：`cd /data/home/yale/work/claudecodeui && npx playwright test e2e/transcript-follow.spec.ts -g "AC-106"` 退出码 0（同一 `playwright.config.ts` 求值路径、另一个 case；证明预检没有把 config 求值弄坏）。
-- [ ] 变更面与产品隔离：`git diff --stat $(git merge-base HEAD develop)...HEAD -- src/ e2e/transcript-follow.spec.ts` 为空；改动只落在 `package.json`、`package-lock.json`、`playwright.config.ts`、`scripts/e2e-browser-preflight.mjs`、`scripts/e2e-browser-preflight.test.mjs`、`tasks/gap-e2e-playwright-browser-build-drift.md`。`npm run lint` 与 `npm run typecheck` 退出码 0。
+- [x] 变更面与产品隔离：`git diff --stat $(git merge-base HEAD develop)...HEAD -- src/ e2e/transcript-follow.spec.ts` 为空；改动只落在 `package.json`、`package-lock.json`、`playwright.config.ts`、`scripts/e2e-browser-preflight.mjs`、`scripts/e2e-browser-preflight.test.mjs`、`tasks/gap-e2e-playwright-browser-build-drift.md`。`npm run lint` 与 `npm run typecheck` 退出码 0。
 
 ## DoD
 
@@ -112,20 +112,36 @@ AC-108 readings: deltasDelivered=22, growthStepsInStream=22, unpinnedFrames=[], 
 
 同一 worktree 内 `npx playwright test e2e/transcript-follow.spec.ts -g "AC-106"` → **exit 0**，`1 passed (14.4s)`，墙钟 `WALL=15.28s`；stdout 同样含 `[e2e] browsers: ready — …` 行，证明同一 `playwright.config.ts` 求值路径未被预检弄坏。
 
-### AC5 变更面与静态门（部分满足，保持未勾选）
+### 收尾复验轮（2026-11-29T13:26Z，合并 develop `5e183a5dd` 后）
 
-- 变更面（合并 develop `f1e4036dd` 后重测）：`git diff --stat $(git merge-base HEAD develop)...HEAD -- src/ e2e/transcript-follow.spec.ts` → 空（exit 0）。delta 文件恰为 `package-lock.json`、`package.json`、`playwright.config.ts`、`scripts/e2e-browser-preflight.mjs`、`scripts/e2e-browser-preflight.test.mjs`（+ 本任务文件）。
-- anti-drift：`anti-drift-touches-check --task gap-e2e-playwright-browser-build-drift --merge-target develop` → `ANTI-DRIFT OK … 5 actual file(s), all within declared Touches (6 glob(s))`，exit 0。
-- `npm run lint` → **exit 0**（本任务文件零告警/错误）。
-- `npx tsc --noEmit -p scripts/tsconfig.json` → **exit 0**（本 delta 新增的 `.mjs` 类型干净）。
-- ⚠️ `npm run typecheck` → **exit 2**。三次 tsc 分开实测：root `tsconfig.json` → 2 条错、`server/tsconfig.json` → 同 2 条错、`scripts/tsconfig.json` → exit 0。两条错全部是：
+worktree HEAD = `c5583971e`（`Merge branch 'develop'`，合并目标 `5e183a5dd`）。本轮不新增代码，在最新 develop 上重跑全部 5 条 AC；develop 的 `1a36b6b68 fix(asr): load @falcon/sensevoice node-production lazily` 已带来 `shared/asr/list/sensevoice-core/falcon-sensevoice.d.ts`，先前的 `TS2307` 红已消失。
 
-```
-shared/asr/list/sensevoice-core/index.ts(24,38): error TS2307: Cannot find module '@falcon/sensevoice/node-production' or its corresponding type declarations.
-shared/asr/list/sensevoice-core/index.ts(25,64): error TS2307: Cannot find module '@falcon/sensevoice/node-production' or its corresponding type declarations.
-```
+### AC1 钉版与锁一致 → 绿（exit 0）
 
-  该文件与 develop **逐字相同**（`git diff --stat develop -- shared/asr/list/sensevoice-core/` 为空），且不在本 delta 的 5 个文件内 ⇒ 本 delta 新增类型错误为零；这是 develop 既有红，owner 为 `gap-ac332-typecheck-red-sensevoice-core-falcon-import`。**因此 AC5 的 `npm run typecheck` 子句未满足，该项按判据原文保持未勾选。**
+- 判据命令 → exit 0，输出 `AC1 OK 1.63.0 1.63.0`。
+- `npx playwright --version` → `Version 1.63.0`；`node -e "console.log(require('playwright-core').chromium.executablePath())"` → `/home/yale/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome`（存在）。
+
+### AC2 预检单测 → 绿（exit 0）
+
+`node --test scripts/e2e-browser-preflight.test.mjs` → exit 0，`ℹ tests 5` / `ℹ pass 5` / `ℹ fail 0` / `duration_ms 56.19`；5 条用例名同上一轮（(a) ready / (b) missing / (c) failed / (d) re-entrant / (e) lock-wait）。
+
+### AC3 判据真绿 → 绿（exit 0，修后新读数）
+
+- worktree 内 `npx playwright test e2e/transcript-follow.spec.ts -g "AC-108"` → **exit 0**，`1 passed (20.7s)`，墙钟 `WALL=21.77s`（Playwright 自报时长与 `npx` 整条命令墙钟都如实记录，未套用 AC expect 的 20s 口径）。
+- stdout 预检行：`[e2e] browsers: ready — chromium@1243, chromium-headless-shell@1243, ffmpeg@1011 present in /home/yale/.cache/ms-playwright`。
+- `AC-108 readings` 关键字段：`"deltasDelivered":22`、`"growthStepsInStream":22`、`"unpinnedFrames":[]`、`"minGapPx":0`、`"rowCountsDuringStream":[1]`、`"maxLastRowHeightPx":1671`、`"paneClientHeight":496`、`"maxGrowthFrameGapPx":0`、`"nodeRuns":[1]`、`finalizeAt:7906`、`settleFrame:343`、`stampChanges:21`、`frameKinds={loading_progress:17, stream_delta:22, stream_end:1, …}`。
+
+### AC4 配置不波及别的判据 → 绿（exit 0）
+
+worktree 内 `npx playwright test e2e/transcript-follow.spec.ts -g "AC-106"` → **exit 0**，`1 passed (13.8s)`，墙钟 `WALL=14.65s`；stdout 同样含 `[e2e] browsers: ready — …` 行。
+
+### AC5 变更面与静态门 → 绿（exit 0）
+
+- 变更面（`merge-base HEAD develop` = `5e183a5dd`）：`git diff --stat $(git merge-base HEAD develop)...HEAD -- src/ e2e/transcript-follow.spec.ts` → 空。
+- delta 文件恰为 Touches 的 6 个：`package.json`、`package-lock.json`、`playwright.config.ts`、`scripts/e2e-browser-preflight.mjs`、`scripts/e2e-browser-preflight.test.mjs`、`tasks/gap-e2e-playwright-browser-build-drift.md`。
+- anti-drift：`anti-drift-touches-check --task gap-e2e-playwright-browser-build-drift --worktree <wt> --merge-target develop` → `ANTI-DRIFT OK … 6 actual file(s), all within declared Touches (6 glob(s))`，exit 0。
+- `npm run lint` → **exit 0**。
+- `npm run typecheck` → **exit 0**（root + server + scripts 三个 tsc 全过；先前 develop 既有 `TS2307` 已由 `1a36b6b68` 修复）。
 
 该轴仍暗,理由:本任务是 e2e 运行器工具链/浏览器供应修复，未改变模块或目录结构，架构 L_D/L_G 轴（archguard cycles/fileCount/entityCount）不受本 delta 影响。
 
@@ -140,7 +156,9 @@ shared/asr/list/sensevoice-core/index.ts(25,64): error TS2307: Cannot find modul
 
 ## Blocker
 
-**2026-11-29T12:09:15.931Z — worker 未落地（exited-not-landed）**
+**2026-11-29T13:26Z — 已解除**：先前唯一未满足的 AC5 `npm run typecheck` 子句，其阻塞源 `shared/asr/list/sensevoice-core/index.ts` 的 `TS2307` 已随 develop 的 `1a36b6b68`（惰性加载 + `falcon-sensevoice.d.ts` 类型声明）消失；合并 develop `5e183a5dd` 后 `npm run typecheck` exit 0，AC1–AC5 全部复验绿。
+
+**历史（2026-11-29T12:09:15.931Z）worker 未落地（exited-not-landed）**
 
 - 未落地原因：AC 未全勾（checked 4/5，剩余未勾 1）——续做只需验证并勾选 AC
 - run_id：wk-prod-anchor
