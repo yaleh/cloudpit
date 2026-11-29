@@ -175,3 +175,11 @@ exit=0
 - tasks/gap-better-sqlite3-binding-lost-after-ignore-scripts-install.md
 - server/modules/providers/tests/model-launch-spec.test.ts (collateral: 内容逐字取自 task/gap-ac-024-criterion-green-after-native-binding-repair)
 - server/modules/providers/tests/model-spawn-env.test.ts (collateral: 内容逐字取自 task/gap-ac-024-criterion-green-after-native-binding-repair)
+
+## Blocker
+
+**2026-11-29T12:40:58.163Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: __PERFILE__ duration_ms=15682 typecheck passed=false end_ms=1795955810710 [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,typecheck changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
+- run_id：wk-prod-anchor
+- session_id：0bcf884a-2ca1-4115-8180-a8ff7f583cb4
