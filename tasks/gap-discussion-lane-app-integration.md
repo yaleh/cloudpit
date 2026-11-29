@@ -1,7 +1,7 @@
 ---
 id: gap-discussion-lane-app-integration
 title: 讨论 lane 应用内集成：真实路由 + WorkspaceMain 挂载 + assistant 尾部入口 + 侧栏讨论集合
-status: ready
+status: done
 labels:
   - gap
 parent: null
