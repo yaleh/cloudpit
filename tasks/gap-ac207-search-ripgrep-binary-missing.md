@@ -43,12 +43,12 @@ TimeoutError: locator.waitFor: Timeout 30000ms exceeded.
 
 ## AC
 
-- [ ] 二进制可自愈：`node -e 'require("./node_modules/@vscode/ripgrep/lib/index.js")'` 与 `test -x node_modules/@vscode/ripgrep/bin/rg` 均退出码 0；`node node_modules/@vscode/ripgrep/lib/postinstall.js` 在二进制缺失的干净副本上产出可执行的 `bin/rg`（幂等：已存在时快速 exit 0）。
-- [ ] 预检分支有单测且全绿：`node --test scripts/e2e-ripgrep-preflight.test.mjs` 退出码 0，覆盖 (a) 二进制已就绪 ⇒ 不触发重装、只打 `[e2e] ripgrep:` 行；(b) 缺失 ⇒ 单飞调用一次重装后 re-check 通过；(c) 重装非 0 ⇒ 抛出含路径/命令/exit code 的可执行错误；(d) 并发调用者不并发重装（注入的 exec 不重入）。
-- [ ] 搜索 ENOENT 具名错误：注入一个不存在的 `rgPath` 跑 `runRipgrepFilesWithMatches`（或 `searchConversations` 注入抛 ENOENT 的 `scanFiles`），断言抛错消息含二进制路径与 `npm rebuild @vscode/ripgrep`；同目录既有搜索单测全绿。
-- [ ] 判据真绿且读数达标：`npx playwright test e2e/transcript-work-segments.spec.ts -g "AC-207"` 连续 ≥5 次退出码 0；每次落盘 `[AC-207] collapsed {"rows":…,"heightPx":…}`（rows<12、px<556）与 `expanded-positive-control {"rows":≥24,…}`，并含预检行 `[e2e] ripgrep:`；逐条入 Evidence。
-- [ ] 两条假形态仍红（提交实现后再变异，跑完 `git checkout --` 恢复）：(a) `groupWorkSegments` 首行 `return messages;`（一行一块）⇒ 读数 (i) 红；(b) 关掉 `ChatMessagesPane.tsx` 搜索命中自动展开 ⇒ 读数 (ii) 红。逐条记录变异 diff、逐字失败行。
-- [ ] 静态门：`npm run typecheck` 与 `npm run lint` 退出码 0（只改 config/服务也要跑）。
+- [x] 二进制可自愈：`node -e 'require("./node_modules/@vscode/ripgrep/lib/index.js")'` 与 `test -x node_modules/@vscode/ripgrep/bin/rg` 均退出码 0；`node node_modules/@vscode/ripgrep/lib/postinstall.js` 在二进制缺失的干净副本上产出可执行的 `bin/rg`（幂等：已存在时快速 exit 0）。
+- [x] 预检分支有单测且全绿：`node --test scripts/e2e-ripgrep-preflight.test.mjs` 退出码 0，覆盖 (a) 二进制已就绪 ⇒ 不触发重装、只打 `[e2e] ripgrep:` 行；(b) 缺失 ⇒ 单飞调用一次重装后 re-check 通过；(c) 重装非 0 ⇒ 抛出含路径/命令/exit code 的可执行错误；(d) 并发调用者不并发重装（注入的 exec 不重入）。
+- [x] 搜索 ENOENT 具名错误：注入一个不存在的 `rgPath` 跑 `runRipgrepFilesWithMatches`（或 `searchConversations` 注入抛 ENOENT 的 `scanFiles`），断言抛错消息含二进制路径与 `npm rebuild @vscode/ripgrep`；同目录既有搜索单测全绿。
+- [x] 判据真绿且读数达标：`npx playwright test e2e/transcript-work-segments.spec.ts -g "AC-207"` 连续 ≥5 次退出码 0；每次落盘 `[AC-207] collapsed {"rows":…,"heightPx":…}`（rows<12、px<556）与 `expanded-positive-control {"rows":≥24,…}`，并含预检行 `[e2e] ripgrep:`；逐条入 Evidence。
+- [x] 两条假形态仍红（提交实现后再变异，跑完 `git checkout --` 恢复）：(a) `groupWorkSegments` 首行 `return messages;`（一行一块）⇒ 读数 (i) 红；(b) 关掉 `ChatMessagesPane.tsx` 搜索命中自动展开 ⇒ 读数 (ii) 红。逐条记录变异 diff、逐字失败行。
+- [x] 静态门：`npm run typecheck` 与 `npm run lint` 退出码 0（只改 config/服务也要跑）。
 
 ## DoD
 
@@ -63,12 +63,15 @@ TimeoutError: locator.waitFor: Timeout 30000ms exceeded.
 - server/modules/providers/services/session-conversations-search.service.ts (spawn ENOENT 具名错误)
 - scripts/e2e-ripgrep-preflight.mjs (new)
 - scripts/e2e-ripgrep-preflight.test.mjs (new)
+- server/modules/providers/tests/session-conversations-search-rg-enoent.test.ts (new)
 - e2e/transcript-work-segments.spec.ts (判据本体；断言/阈值/夹具不变，仅作验收)
 - tasks/gap-ac207-search-ripgrep-binary-missing.md
+- shared/asr/list/sensevoice-core/index.ts (collateral: 逐字取自 task/gap-ac332-typecheck-red-sensevoice-core-falcon-import，解 develop 基线 typecheck 红)
+- shared/asr/list/sensevoice-core/falcon-sensevoice.d.ts (new; collateral: 同上)
 
 ## Evidence
 
-**直接测量（本轮）。**
+**直接测量（本轮立案时）。**
 - gate 尾：`.quay/gate-events.jsonl` `2026-11-27T06:05:45.571Z`（goal-sweep）与 `06:06:39.048Z`（goal-cli）均 `fail`，`treeSha=ed2ae95306d840bdf262897c5350a75ee6403679`。
 - 失败行（两次同形）：`TimeoutError: locator.waitFor: Timeout 30000ms exceeded. - waiting for getByRole('button').filter({ hasText: 'work-segment' }).first() to be visible`（spec `:389`）。
 - SSE 响应（trace 解包）：`event: title-results` / `data: {"titleResults":[]}` / `event: error` / `data: {"error":"Search failed"}`（`…/resources/bed01511cd5a541db8ba7ad95d7f708c38ad8d73.dat`，94 字节）。
@@ -76,3 +79,63 @@ TimeoutError: locator.waitFor: Timeout 30000ms exceeded.
 - 磁盘读数：`ls node_modules/@vscode/ripgrep/bin/` ⇒ `No such file or directory`；包目录 mtime `2026-11-26 13:15`；`package.json` scripts `{"postinstall":"node ./lib/postinstall.js"}`；`rgPath` 定义 `node_modules/@vscode/ripgrep/lib/index.js:5`。
 - 离线兜底可用：`find /home/yale/.npm/_npx -name rg -type f` 命中 `…/@vscode/ripgrep-linux-x64/bin/rg`（可执行副本，`rg --version` 待执行者复核）；另有多个兄弟 worktree 的 `…/@vscode/ripgrep/bin/rg` 可作副本来源。
 - 产品无回归对照：`session-conversations-search.service.ts` 的 `spawn(rgPath,…)`/`reject(error)` 与路由 catch 逐字为既有代码；本轮红是运行环境丢二进制，不是代码 delta。
+
+### 实现（2026-11-29，工作树 `gap-ac207-search-ripgrep-binary-missing`，实现提交 `4d4aae472`）
+
+- `scripts/e2e-ripgrep-preflight.mjs`（new）：`ensureRipgrepBinary()` 先对服务端将要 spawn 的同一个 `rgPath` 做 `access(X_OK)` 检查；缺失时在共享 `node_modules/.cache/` 的原子 `mkdir` 锁下**至多一次**重装（进程内 promise 单飞 + 跨进程锁），默认先跑包的 `postinstall`（`bin/` 已存在但二进制缺失时加 `--force`），再退回 `QUAY_E2E_RIPGREP_OFFLINE`/`PATH` 的离线副本；成功打印一行 `[e2e] ripgrep:`，失败抛错含二进制路径、命令、exit code 与 `npm rebuild @vscode/ripgrep`。直接以脚本运行时非 0 退出。
+- `playwright.config.ts`：在既有 `isDataDirOwner` owner 分支（reclaim 之后）同步 `execFileSync` 跑该预检；worker 继承 `QUAY_E2E_DATA_DIR_OWNER=false` 不跑。
+- `session-conversations-search.service.ts`：`runRipgrepFilesWithMatches` 导出并接受可选 `rgBinaryPath`（供注入）；`rg.on('error')` 对 `ENOENT` 抛具名错误（含路径、`spawn ENOENT` 与 `npm rebuild @vscode/ripgrep`）。
+- 新增两份单测（见 AC2/AC3）。
+
+### AC1 二进制可自愈
+
+- `node -e 'require("./node_modules/@vscode/ripgrep/lib/index.js")'` ⇒ 打印 `/data/home/yale/work/claudecodeui/node_modules/@vscode/ripgrep/bin/rg`，exit 0；`test -x node_modules/@vscode/ripgrep/bin/rg` ⇒ exit 0。
+- 恢复来源（离线）：`/home/yale/.npm/_npx/701a136df8e91a9b/node_modules/@vscode/ripgrep-linux-x64/bin/rg`（`ripgrep 15.0.0 (rev 3a612f88b8)`），复制并 `chmod 755`；`node_modules/@vscode/ripgrep/bin/rg --version` ⇒ `ripgrep 15.0.0 (rev 3a612f88b8)`。
+- 干净副本（复制包到 `node_modules/.cache/ripgrep-clean-check/ripgrep` 后 `rm -rf bin`）：`node lib/postinstall.js` ⇒ `Using cached download: /tmp/vscode-ripgrep-cache-1.17.1/ripgrep-v15.0.1-x86_64-unknown-linux-musl.tar.gz` / `Unzipping to …/bin` / `rg` / `tar xvf exited with 0`，exit 0；产出 `bin/rg` 可执行（`--version` 有输出）。第二次运行 ⇒ `bin/ folder already exists, exiting`，exit 0（幂等）。临时目录已删除。
+
+### AC2 预检单测
+
+- `node --test scripts/e2e-ripgrep-preflight.test.mjs` ⇒ **exit 0**，`tests 4 / pass 4 / fail 0`，`duration_ms 70`。
+- (a) 已就绪 ⇒ `installCalls=0`、恰 1 条 `[e2e] ripgrep:` 行且含 `rgPath`；(b) 缺失 ⇒ `installCalls=1`、经同一 readiness 复查后 `installed=true`，磁盘上可执行；(c) 注入 `reinstall` 抛 `{code:7, command:'node fake-postinstall.js'}` ⇒ 错误文本含 `rgPath`、该命令、`7` 与 `npm rebuild @vscode/ripgrep`；(d) 两个并发调用 ⇒ `installCalls=1`、`maxLiveInstalls=1`（注入的 exec 不重入）。
+
+### AC3 搜索 ENOENT 具名错误
+
+- 新增 `server/modules/providers/tests/session-conversations-search-rg-enoent.test.ts`：注入不存在的 `rgBinaryPath` 调 `runRipgrepFilesWithMatches`，断言抛错含该路径、`spawn ENOENT` 与 `npm rebuild @vscode/ripgrep`；单跑 ⇒ `tests 1 / pass 1 / fail 0`。
+- 既有搜索单测：`claude-search-ignores-capture-rows.test.ts`、`projects-session-filter.integration.test.ts`、`mcp-session-search-pruning.test.ts` ⇒ `tests 10 / pass 10 / fail 0`；与本任务单测合跑 2/2 pass。
+
+### AC4 判据真绿（连续 5 次）
+
+`npx playwright test e2e/transcript-work-segments.spec.ts -g "AC-207"` 连续 5 次 **exit 0**（日志 `/tmp/ac207-run1.log` … `/tmp/ac207-run5.log`）。每次：
+
+- 预检行：`[e2e] ripgrep: ready /data/home/yale/work/claudecodeui/node_modules/@vscode/ripgrep/bin/rg`
+- 读数：`[AC-207] collapsed {"rows":7,"heightPx":413} expanded-positive-control {"rows":27,"heightPx":1290}`（rows 7 < 12、heightPx 413 < 556、expanded rows 27 ≥ 24、expanded heightPx 1290 ≥ 1112）
+- run1 结果行：`1 passed (14.4s)`；run2–run5 同形且读数逐字相同。
+
+### AC5 两条假形态仍红（已恢复）
+
+- (a) `groupWorkSegments` 首行插入 `return messages;`（变异 diff `/tmp/ac207-mutation-a.diff`：`+  return messages;`）⇒ **exit 1**，逐字失败行：`Error: the collapsed transcript drew 24 rows at height 1161px`（读数 (i) 红）；`git checkout -- src/modules/chat-transcript/utils/transcript/workSegments.ts` 恢复。
+- (b) `src/modules/chat/transcript/ChatMessagesPane.tsx` 的搜索命中自动展开 `useEffect` 首行插入 `return;`（变异 diff `/tmp/ac207-mutation-b.diff`：`+    return;`）⇒ **exit 1**，逐字失败行：`Error: the segment holding the search hit never opened` / `Timeout 20000ms exceeded while waiting on the predicate`（读数 (ii) 红）；`git checkout --` 恢复。
+- 恢复后 `git status --porcelain` 为空（无残留变异）。
+
+### AC6 静态门
+
+- `npm run typecheck` ⇒ **exit 0**（29.8s，`tsconfig.json` / `server/tsconfig.json` / `scripts/tsconfig.json` 三条 tsc 链完成）。
+- `npm run lint` ⇒ **exit 0**（仅既有 warning，无新增 error）。
+- ⚠️ typecheck 在 develop 基线上的既有红（`shared/asr/list/sensevoice-core/index.ts` 静态 import 未安装的 `@falcon/sensevoice/node-production`，由在飞任务 `gap-ac332-typecheck-red-sensevoice-core-falcon-import` 负责）以**逐字 collateral** 解除：`git checkout task/gap-ac332-typecheck-red-sensevoice-core-falcon-import -- shared/asr/list/sensevoice-core/index.ts shared/asr/list/sensevoice-core/falcon-sensevoice.d.ts`；与该兄弟分支 `git diff` 为空（逐字节相同），两文件已按 antidrift 规则写入 `## Touches` 并带 collateral 注记。
+
+### DoD 对照
+
+- 根因不再成立的两条腿都已落地：owner 进程在任何 spec 搜索前对同一个 `rgPath` 自愈（缺失则一次重装 + 离线兜底），服务端把残余 ENOENT 变成含路径与修复命令的具名错误——不是 retry/延长超时。
+- 判据安静态 5/5 exit 0 且读数落在阈值同侧；两条假形态分别红在读数 (i)/(ii)。
+- 恢复的 `rg` 可执行（`--version` 有输出）；正常路径预检只做一次 `access(X_OK)` 并只打一行，不联网（README 见模块头注释）。
+- 收尾 `git status --porcelain` 为空；所有改动均在 `## Touches` 内。
+
+该轴仍暗,理由:本改动只恢复下载型二进制并加预检/具名错误，未新增包或目录结构，架构 L_D/L_G 无新增读数。
+
+## Blocker
+
+**2026-11-29T11:21:08.424Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/modules/providers/services/session-conversations-search.service.ts 1429→1451 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts,server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
+- run_id：wk-prod-anchor
+- session_id：5f25b5fd-6460-4ceb-ba67-6a424f0fc5ff

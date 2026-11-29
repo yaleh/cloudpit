@@ -122,3 +122,11 @@ shared/asr/list/sensevoice-core/index.ts(25,64): error TS2307: Cannot find modul
 - shared/asr/list/sensevoice-core/p5-smoke.mjs
 - src/shared/asr/tests/sensevoiceCoreAdapter.test.ts
 - tasks/gap-ac332-typecheck-red-sensevoice-core-falcon-import.md
+
+## Blocker
+
+**2026-11-29T11:12:01.094Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts:   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts,server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
+- run_id：wk-prod-anchor
+- session_id：e7e0e42e-397b-4baa-bd8d-8cd763ea32a1
