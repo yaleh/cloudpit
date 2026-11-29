@@ -52,11 +52,11 @@ goal_ac: AC-480
 
 ## Evidence
 
-- AC1 `npx vitest run src/modules/discussions/tests/discussionLaneWiring.test.tsx` → `✓ (3 tests)` / `Tests 3 passed (3)`；同批 `discussionLaneSwitch.test.tsx` 7/7、`sharedLayerIsolation.test.tsx` 1/1 绿。树内为真实 `WorkspaceMain`（含真实 `ChatInterface`/`ChatMessagesPane`/`MessageComponent`）+ 真实 `SidebarContent`/`SidebarDiscussionCollection`，只替换其它标签页与 chat session/provider/composer hooks；fetch 为按真实路由语义存储/返回记录、打开/收回 POST 后才改变视图的假服务端。
-- AC2 `npx tsx --tsconfig server/tsconfig.json --test server/modules/discussions/tests/discussions-routes.test.ts` → `tests 5 / pass 5 / fail 0`（create/list/end/continue/open/return 与 404/400/409 拒绝）。
-- AC3 臂 A（移除 `WorkspaceMain` 的 `<DiscussionLaneHost>` 挂载）→ `Tests 2 failed | 1 passed`；臂 B（`SidebarDiscussionCollection` 改为纯前端、不调用路由）→ `Tests 1 failed | 2 passed`。两臂改动均已还原，还原后 3/3 绿。
+- AC1 `npx vitest run src/modules/discussions/tests/discussionLaneWiring.test.tsx` → `✓ (3 tests)` / `Tests 3 passed (3)`（merge develop 后复跑仍 3/3）；同批 `discussionLaneSwitch.test.tsx` 7/7、`sharedLayerIsolation.test.tsx` 1/1 绿。树内为真实 `WorkspaceMain`（含真实 `ChatInterface`/`ChatMessagesPane`/`MessageComponent`）+ 真实 `SidebarContent`/`SidebarDiscussionCollection`，只替换其它标签页与 chat session/provider/composer hooks；fetch 为按真实路由语义存储/返回记录、打开/收回 POST 后才改变视图的假服务端。
+- AC2 `npx tsx --tsconfig server/tsconfig.json --test server/modules/discussions/tests/discussions-routes.test.ts` → `tests 5 / pass 5 / fail 0`（merge develop 后复跑同读数）；覆盖 create/list/end/continue/open/return 与 404/400/409 拒绝。
+- AC3 臂 A（移除 `WorkspaceMain` 的 `<DiscussionLaneHost>` 挂载）→ `Tests 2 failed | 1 passed`：`the assistant answer offers the lane entry … → the assistant bar must offer the discussion entry` 与 `a discussion created in the chat tree reaches the sidebar tree → The expression evaluated to a falsy value`；臂 B（`SidebarDiscussionCollection` 改为纯前端、不调用路由）→ `Tests 1 failed | 2 passed`：`open must reach the API; calls: `（空）。两臂改动均已还原，还原后 3/3 绿。
 - AC4 `npm run typecheck` exit 0（三份 tsconfig，本轮断环改动后复跑）；`npm run lint` exit 0（本轮复跑，仅既有 warning）；`server/index.ts` = 2980 行（维持基线）；改动文件集合与下方 Touches 一致（`DiscussionLaneContext.ts` 以 git rename 从 `src/modules/discussions/` 移到 `src/shared/context/`）。
-- AC4 / 前端目录环（上一轮 suite 唯一任务引入红）：`frontend-import-cycle-budget` 在修复前实测 `modules/chat, modules/chat/export, modules/chat/transcript, modules/discussions` 目录 SCC（module 级 `modules/chat ↔ modules/discussions`）；断环方式为把跨功能缝 `DiscussionLaneContext` 移入 `src/shared/context`，`MessageComponent` 改读 `@/shared/context/DiscussionLaneContext`，discussions 模块保留 host/switcher/真实 API 客户端、switcher 仍经 `@/modules/chat` barrel 取渲染器（单向）。修复后该文件 `tests 15 / pass 15 / fail 0`，目录 SCC 为空、module SCC 为空、`src/shared` 文件与实体 SCC 均为空、全树文件 SCC 仍为已钉的 3 组。`architecture-ratchet.test.ts` 9/9、`cloudpit-goal-exit-gate.test.ts` 9/9 绿（directory arm measured=107 frozen=108）。
+- AC4 / 前端目录环（上一轮 suite 唯一任务引入红）：`frontend-import-cycle-budget` 在修复前实测 `modules/chat, modules/chat/export, modules/chat/transcript, modules/discussions` 目录 SCC（module 级 `modules/chat ↔ modules/discussions`）；断环方式为把跨功能缝 `DiscussionLaneContext` 移入 `src/shared/context`，`MessageComponent` 改读 `@/shared/context/DiscussionLaneContext`，discussions 模块保留 host/switcher/真实 API 客户端、switcher 仍经 `@/modules/chat` barrel 取渲染器（单向）。修复后该文件 `tests 15 / pass 15 / fail 0`，目录 SCC 为空、module SCC 为空、`src/shared` 文件与实体 SCC 均为空、全树文件 SCC 仍为已钉的 3 组。`architecture-ratchet.test.ts` 9/9、`cloudpit-goal-exit-gate.test.ts` 9/9 绿（directory arm measured=107 frozen=108）。anti-drift Touches：rename 的删除侧路径同样登记在 Touches。
 
 ## ADR-007 暗轴记录
 
@@ -67,7 +67,8 @@ goal_ac: AC-480
 - server/modules/discussions/discussion.routes.ts (new)
 - server/modules/discussions/tests/discussions-routes.test.ts (new)
 - server/index.ts
-- src/shared/context/DiscussionLaneContext.ts (new; moved by git rename from src/modules/discussions/DiscussionLaneContext.ts)
+- src/shared/context/DiscussionLaneContext.ts (new)
+- src/modules/discussions/DiscussionLaneContext.ts (deleted, git rename into src/shared/context/)
 - src/modules/discussions/DiscussionLaneHost.tsx (new)
 - src/modules/discussions/index.ts (new)
 - src/modules/discussions/tests/discussionLaneWiring.test.tsx (new)
