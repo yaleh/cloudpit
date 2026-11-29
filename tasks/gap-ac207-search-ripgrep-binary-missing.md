@@ -146,9 +146,8 @@ TimeoutError: locator.waitFor: Timeout 30000ms exceeded.
 
 ## Blocker
 
-**2026-11-29T11:21:08.424Z — worker 未落地（exited-not-landed，已在后续轮修复）**
+**2026-11-29T12:49:59.941Z — worker 未落地（exited-not-landed）**
 
-- 当时原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/modules/providers/services/session-conversations-search.service.ts 1429→1451 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts,server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
-- 修复见上「ratchet 红修复」：拆分到同目录兄弟模块，service 1317 < 基线 1429。
+- 未落地原因：step=suite: __PERFILE__ duration_ms=1999 server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts passed=false end_ms=1795956440980 [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
 - run_id：wk-prod-anchor
-- session_id：5f25b5fd-6460-4ceb-ba67-6a424f0fc5ff
+- session_id：bf5e528a-39bf-4664-b00c-4f73c33d4e7f
