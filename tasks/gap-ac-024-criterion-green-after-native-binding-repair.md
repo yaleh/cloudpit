@@ -67,3 +67,11 @@ L_G 该轴仍暗，理由：同上。
 - AC4 溯源注释：两文件头各有 `ENV-MISSING native=better-sqlite3` 注记（`grep -c better-sqlite3` 各 5）；`git diff` 两文件各 +13 行，全部为注释，无 `test(` 块或断言改动。
 - AC5 回归：`passthrough-parity.test.ts` + `model-config-write-path.test.ts` → EXIT=0，`tests 9 / pass 9 / fail 0`。
 - AC6：`npm run lint` EXIT=0。`npm run typecheck` EXIT=2，但红点恰为 develop 既存的两条 `shared/asr/list/sensevoice-core/index.ts(24,38)/(25,64): error TS2307: Cannot find module '@falcon/sensevoice/node-production'`（主检出 develop 同红，属在飞 `gap-ac332-typecheck-red-sensevoice-core-falcon-import`）；`npx tsc -p server/tsconfig.json` 另跑一遍也只有这两条，本任务两改文件零 tsc 诊断，`npx tsc -p scripts/tsconfig.json` EXIT=0。按仓库既有做法（`oxlint-bare-exits-1-preexisting`：命令字面不可达时以「实质满足 + 记录既存基线红」勾选），本 delta 零新增类型错误，红由外任务负责。
+
+## Blocker
+
+**2026-11-29T11:16:31.915Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts:   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,typecheck changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad.test.ts,server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
+- run_id：wk-prod-anchor
+- session_id：6e79c589-82b8-43dc-b9b6-da4a1f51c312
