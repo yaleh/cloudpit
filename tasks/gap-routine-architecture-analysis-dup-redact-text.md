@@ -73,3 +73,13 @@ shared/asr/list/sensevoice-core/index.ts(24,38): error TS2307: Cannot find modul
 shared/asr/list/sensevoice-core/index.ts(25,64): error TS2307: Cannot find module '@falcon/sensevoice/node-production' or its corresponding type declarations.
 - run_id：wk-prod-anchor
 - session_id：17b6671d-e00a-4214-8adf-2c69ff753f5b
+
+**2026-11-29（CONTINUE 轮）— 实现与判据复验全绿；唯一阻塞是 develop 级既有 typecheck 红（外部任务），非本任务改动**
+
+- 本任务自身读数（工作量确认，不重做 3 个提交）：`git diff --stat develop...HEAD` 只含 3 个声明文件（`server/shared/redaction.ts` 新增，`diagnostics.service.ts`/`log-ring.ts` 改为委托 `applyRedactionRules`）。
+- scoped 测试：`log-ring.test.ts` 9 + `diagnostics-service.test.ts` 6 = **15/15 pass**（tsx --test，exit 0）。
+- 架构门：`architecture-ratchet.test.ts` + `server-import-cycle-budget.test.ts` = **20/20 pass**（新增 `server/shared/redaction.ts` 不引入目录/文件级环，`server/shared` 仍零 import 到 `server/modules/**`）。
+- `npx tsc --noEmit` 与 `npx tsc --noEmit -p server/tsconfig.json` 的错误**只有** `shared/asr/list/sensevoice-core/index.ts` 的两条 TS2307（`@falcon/sensevoice/node-production` 未在 `package.json` 声明、`node_modules/@falcon` 不存在），**无一条来自本任务文件**。
+- 该红是 develop 既有债务，由 **`gap-ac332-typecheck-red-sensevoice-core-falcon-import`（status: ready）** 跟踪；其修复（方案 A：`falcon-sensevoice.d.ts` + 惰性 import）已在分支 `cb9cbb8e2` 实现但尚未落地（该 worker 在 suite 阶段 exited-not-landed）。⇒ AC-332 落地前，fan-in 的 `npx tsc --noEmit` 对本任务必红，本任务无法单独 land。
+- 处置：保持 status=ready、不单方面放宽判据（⛔ 不改 tsconfig、不加 d.ts、不碰 package.json —— 越界且与 AC-332 重复）。待 AC-332 落地后本任务可自动重跑 fan-in 并 ff。
+- 本轮 `task_check`：gate `execute->done` ok=true，acTotal=2 acChecked=2，dodTotal=2 dodChecked=2（本任务判据无条件成立，唯一缺的是外部类型图红）。
