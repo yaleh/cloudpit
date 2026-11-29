@@ -6,13 +6,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QuayFocusableObject } from '@/shared/types';
 import type { VadEvent } from '@/shared/voice/voiceEndpoint';
 import { i18n } from '@/modules/i18n';
-import CockpitInput from '@/modules/cockpit/CockpitInput';
+import CockpitInput from '@/modules/cockpit/workspace/CockpitInput';
 import { routeCockpitText } from '@/modules/cockpit/workspace/cockpitRouting';
 import type {
   CockpitFleetPort,
   CockpitRouteDecision,
 } from '@/modules/cockpit/workspace/cockpitRouting';
-import type { CockpitProject } from '@/modules/cockpit/cockpitView';
+import type { CockpitProject } from '@/modules/cockpit/contract/cockpitView';
 import { useCockpitPushToTalk } from '@/modules/cockpit/hooks/useCockpitPushToTalk';
 import type { VoiceCaptureEngine, VoiceCaptureSink } from '@/modules/chat';
 import type * as ChatModule from '@/modules/chat';

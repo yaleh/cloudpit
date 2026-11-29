@@ -62,3 +62,17 @@ Extract a useCopyFeedback(label) hook; AC: both sections call it and the copied-
 - `src/modules/settings/hooks/useCopyFeedback.ts` (new)
 - `src/modules/settings/tests/useCopyFeedback.test.tsx` (new)
 - `tasks/gap-routine-architecture-analysis-dup-copy-to-clipboard-feedback.md`
+
+## Blocker
+
+**2026-11-29T12:07:23.163Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=typecheck: fan-in-ts-typecheck-gate: task gap-routine-architecture-analysis-dup-copy-to-clipboard-feedback — Touches cover new/moved .ts files (1); type graph changed
+fan-in-ts-typecheck-gate: running ts-typecheck gate in worktree /data/home/yale/work/claudecodeui-worktrees/gap-routine-architecture-analysis-dup-copy-to-clipboard-feedback...
+fan-in-ts-typecheck-gate: command [FALLBACK (loader-not-found)]: npx tsc --noEmit
+fan-in-ts-typecheck-gate: typecheck RED — BLOCKED (exit 1); do NOT fan in on scoped-green alone
+fan-in-ts-typecheck-gate: last lines:
+shared/asr/list/sensevoice-core/index.ts(24,38): error TS2307: Cannot find module '@falcon/sensevoice/node-production' or its corresponding type declarations.
+shared/asr/list/sensevoice-core/index.ts(25,64): error TS2307: Cannot find module '@falcon/sensevoice/node-production' or its corresponding type declarations.
+- run_id：wk-prod-anchor
+- session_id：9a83bb1e-cfa7-4e73-b19e-17226eddec4b

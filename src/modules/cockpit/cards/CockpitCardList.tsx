@@ -9,17 +9,17 @@ import type {
 } from '@/shared/types';
 import { useDeviceSettings } from '@/shared/hooks/useDeviceSettings';
 import { cn } from '@/shared/utils';
-import { cockpitCardDescriptor } from '@/modules/cockpit/cockpitCardDescriptors';
-import type { CockpitCardTypeFilter } from '@/modules/cockpit/cards/cockpitCardController';
-import { cockpitCardsReading } from '@/modules/cockpit/cards/cockpitCardController';
+import { cockpitCardDescriptor } from '@/modules/cockpit/contract/cockpitCardDescriptors';
+import type { CockpitCardTypeFilter } from '@/modules/cockpit/contract/cockpitCardController';
+import { cockpitCardsReading } from '@/modules/cockpit/contract/cockpitCardController';
 import CockpitCard from '@/modules/cockpit/cards/CockpitCard';
-import { cockpitCardQuestionOf } from '@/modules/cockpit/cards/cockpitCardDuplicates';
+import { cockpitCardQuestionOf } from '@/modules/cockpit/contract/cockpitCardDuplicates';
 import CockpitCardDetails from '@/modules/cockpit/cards/CockpitCardDetails';
 import type { CockpitStartConversationView } from '@/modules/cockpit/cards/CockpitCardStartConversationAction';
 import type {
   CockpitStartConversationCreated,
   CockpitStartConversationProject,
-} from '@/modules/cockpit/cards/cockpitCardStartConversation';
+} from '@/modules/cockpit/contract/cockpitCardStartConversation';
 import { useCockpitCards } from '@/modules/cockpit/hooks/useCockpitCards';
 import type { CockpitCardsBinding } from '@/modules/cockpit/hooks/useCockpitCards';
 import { useCockpitStartConversation } from '@/modules/cockpit/hooks/useCockpitStartConversation';
