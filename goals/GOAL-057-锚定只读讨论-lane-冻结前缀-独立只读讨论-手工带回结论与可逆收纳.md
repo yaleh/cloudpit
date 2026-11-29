@@ -1,9 +1,16 @@
 ---
 id: GOAL-057
 title: 锚定只读讨论 lane：冻结前缀、独立只读讨论、手工带回结论与可逆收纳
-status: draft
+status: active
 kind: goal
-origin: 人 yale 2026-11-29：讨论功能 goal 使用独立 goal branch；从 develop 创建，先做路由探针。
+origin: 人 yale 2026-11-29：先激活 goal 以从 develop 创建 goal/GOAL-057，再运行路由探针；探针通过前不创建功能实现任务。
+activatedAt: 2026-11-29T15:07:14.946Z
+statusLog:
+  - at: 2026-11-29T15:07:14.946Z
+    from: draft
+    to: active
+    actor: goal-cli
+    reason: ""
 branch: true
 ---
 ## 背景
