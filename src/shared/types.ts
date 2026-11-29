@@ -29,6 +29,8 @@ export type ProviderModelOption = {
    * `ProviderModelOption`.
    */
   modelProviderId?: string | null;
+  /** Normalized upstream route; absent/null is the assistant's default route. */
+  binding?: { id: string; label: string; isDefault?: boolean } | null;
   effort?: {
     default?: string;
     values: {
@@ -50,6 +52,8 @@ export type ProviderModelOption = {
 export type ProviderModelsDefinition = {
   OPTIONS: ProviderModelOption[];
   DEFAULT: string;
+  /** The assistant (runtime) this catalog belongs to, labelled by the server. */
+  ASSISTANT?: { id: LLMProvider; productLabel: string; vendorLabel?: string };
 };
 
 /** One env row a client submits for a custom model: `value` a literal, `secret` a write-only literal (omit `value` to keep the stored one), `envref` the name of a server env variable in `value`, `unset` removes the variable. */

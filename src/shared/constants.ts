@@ -291,6 +291,8 @@ export const PROVIDER_PERMISSION_PREFERENCE_KEYS: Record<LLMProvider, UserPrefer
 export type ProviderDescriptor = {
   /** The provider's own name, as a user reads it ("Claude", "OpenCode"). */
   displayName: string;
+  /** The model vendor this assistant defaults to, when it is not the assistant itself. */
+  vendorLabel?: string;
   /** Heading of the provider login dialog. */
   loginTitle: string;
   /** CLI command that opens the provider's login flow. */
@@ -338,10 +340,14 @@ export type ProviderDescriptor = {
   showsUpstreamProviderRegistry: boolean;
 };
 
+/** The order the model picker lists assistants in. */
+export const PROVIDER_ORDER: readonly LLMProvider[] = ['claude', 'codex', 'cursor', 'opencode'];
+
 /** One row per selectable provider; see {@link ProviderDescriptor}. */
 export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
   claude: {
     displayName: 'Claude',
+    vendorLabel: 'Anthropic',
     loginTitle: 'Claude CLI Login',
     loginCommand: 'claude --dangerously-skip-permissions /login',
     messageLabelKey: 'messageTypes.claude',
@@ -354,6 +360,7 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
   },
   cursor: {
     displayName: 'Cursor',
+    vendorLabel: 'Cursor',
     loginTitle: 'Cursor CLI Login',
     loginCommand: 'cursor-agent login',
     messageLabelKey: 'messageTypes.cursor',
@@ -366,6 +373,7 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
   },
   codex: {
     displayName: 'Codex',
+    vendorLabel: 'OpenAI',
     loginTitle: 'Codex CLI Login',
     loginCommand: 'codex login',
     platformLoginCommand: 'codex login --device-auth',
@@ -381,6 +389,7 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
   },
   opencode: {
     displayName: 'OpenCode',
+    vendorLabel: 'OpenCode',
     loginTitle: 'OpenCode CLI Login',
     loginCommand: 'opencode auth login',
     messageLabelKey: 'messageTypes.opencode',
