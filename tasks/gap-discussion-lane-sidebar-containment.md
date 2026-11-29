@@ -9,6 +9,8 @@ children: []
 extra:
   schema: execution
 goal_ac: AC-477
+depends_on:
+  - gap-discussion-lane-records-lifecycle
 ---
 ## Proposal
 
