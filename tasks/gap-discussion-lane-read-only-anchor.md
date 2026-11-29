@@ -28,7 +28,7 @@ goal_ac: AC-474
 - [ ] AC1 `npx tsx --tsconfig server/tsconfig.json --test server/modules/discussions/tests/discussions-readonly-anchor.test.ts` 退出码 0，tests>0、fail=0。
 - [ ] AC2 测试内含负对照：移除只读策略、或将锚点改为下一帧，均使其变红；记录两臂输出。
 - [ ] AC3 `npm run typecheck`、`npm run lint` 退出码 0。
-- [ ] AC4 `git diff --name-only develop...HEAD` 只含本任务 Touches 的路径；`git status --porcelain` 为空。
+- [ ] AC4 `git diff --name-only goal/GOAL-057...HEAD` 只含本任务自有改动（goal 分支既有落地不计；机械 anti-drift 以 merge-target 为准）本任务 Touches 的路径；`git status --porcelain` 为空。
 
 ## DoD
 
