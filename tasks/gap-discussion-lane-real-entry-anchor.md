@@ -2,7 +2,7 @@
 id: gap-discussion-lane-real-entry-anchor
 title: 讨论 lane 入口在真实应用中不可达：assistant 行只有 forkAnchorId、无
   transcriptAnchorId，AC-478 人工验收无对象
-status: todo
+status: ready
 labels:
   - gap
 parent: null
