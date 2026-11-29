@@ -116,6 +116,12 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'modules/database/repositories/sessions',
   'modules/debug-agent',
   'modules/diagnostics',
+  // 2026-11-29 recorded change (gap-discussion-lane-read-only-anchor): `modules/discussions` is the
+  // discussion lane's server-side feature directory. It is a leaf — its non-test files import
+  // only node builtins, `server/shared/**` and its own sibling policy file — so the directory
+  // graph stays acyclic (sccs unchanged) and AC-394's new-directory rule is satisfied without a
+  // MANIFEST_PIN entry. Registered here and in the baseline JSON in the same reviewed change.
+  'modules/discussions',
   'modules/file-tree',
   'modules/git',
   'modules/liaison',
