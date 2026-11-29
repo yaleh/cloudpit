@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-save-status-auto-clear-effect
 title: "architecture-analysis: archguard group 42ea3ae4 (52 tokens / 8 lines, 3
   members): the same 'if status null return; setTimeout(clear, N); clearTimeout
   cleanup' effect is written in "
-status: needs-human
+status: ready
 labels:
   - gap
   - routine-filed
