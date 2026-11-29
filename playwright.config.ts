@@ -33,6 +33,7 @@ import {
   assemblyTempCandidates,
   planAssembly,
 } from './scripts/e2e-assembly-budget.mjs';
+import { ensurePlaywrightBrowsers } from './scripts/e2e-browser-preflight.mjs';
 
 /**
  * This config's own directory.
@@ -223,6 +224,28 @@ console.log(
     + ` elapsed-ms=${assemblyPlan.elapsedMs}`
     + ` available-bytes=${assemblyReading?.availableBytes ?? 'n/a'}`,
 );
+
+/**
+ * Makes the Playwright browser build this run will launch present, before anything launches it.
+ *
+ * WHY THE OWNER AND NOT EVERY PROCESS. Playwright evaluates this file in the runner and again in each
+ * worker; the workers inherit `QUAY_E2E_DATA_DIR` already set, so `isDataDirOwner` is false there and
+ * only the runner reaches this call — which is also the only process that decides what gets provisioned
+ * before any browser starts. The install is single-flight across every run on the host (an atomic lock
+ * under the shared `node_modules/.cache/`), so two concurrent selections do not download the same build.
+ *
+ * WHY IT IS HERE. `TMPDIR` was just pointed at this run's scratch, so an install that has to download
+ * writes there rather than onto the shared root filesystem. When the cache is already complete — the
+ * normal path — nothing is installed: readiness is a directory read and the run pays one `[e2e] browsers:`
+ * line, which is the reading a criterion asserts to prove the preflight ran on its own path.
+ *
+ * The alternative this replaces is the failure that reddened AC-108: `browserType.launch: Executable
+ * doesn't exist at …/chromium_headless_shell-1255/…`, a toolchain gap reported in the shape of a product
+ * assertion. A failed install now throws here, naming the command, its exit code and the stderr tail.
+ */
+if (isDataDirOwner) {
+  ensurePlaywrightBrowsers({ log: (line) => console.log(line) });
+}
 
 /**
  * Asks the kernel for two free TCP ports, held at the same time so it cannot hand back the same one twice,
