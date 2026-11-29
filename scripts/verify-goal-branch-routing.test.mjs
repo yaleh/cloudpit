@@ -167,6 +167,74 @@ function initLandingRepo(root) {
   assert.equal(commit.status, 0, commit.stderr);
 }
 
+/**
+ * Builds the real topology the probe has to survive: a main checkout (holding the driver's
+ * `.quay/worker-round.jsonl`) plus a *linked* worktree checked out on `goal/<goal>` that carries
+ * the evidence commit. `develop` stays on the empty base commit, so the evidence commit is on the
+ * goal branch alone until a negative control moves it.
+ *
+ * @param {import('node:test').TestContext} t
+ * @returns {{ mainRoot: string, goalWorktree: string, evidence: string, evidenceCommit: string }}
+ */
+function linkedWorktreeFixture(t) {
+  const mainRoot = fixture(t);
+  const goalWorktree = path.join(mainRoot, 'goal-worktree');
+  const init = spawnSync('git', ['init', '-q', '-b', 'main', mainRoot], { encoding: 'utf8' });
+  assert.equal(init.status, 0, init.stderr);
+  const base = git(mainRoot, ['commit', '--allow-empty', '-m', 'base']);
+  assert.equal(base.status, 0, base.stderr);
+  const develop = git(mainRoot, ['branch', 'develop']);
+  assert.equal(develop.status, 0, develop.stderr);
+  const goalBranch = git(mainRoot, ['branch', `goal/${GOAL}`]);
+  assert.equal(goalBranch.status, 0, goalBranch.stderr);
+  // The driver's round record lives in the main checkout, not the linked worktree.
+  writeWorkerRounds(mainRoot, [
+    { ts: '2026-11-29T00:00:00.000Z', round: 7, merge_targets: { [TASK]: `goal/${GOAL}` } },
+  ]);
+  const addWorktree = git(mainRoot, ['worktree', 'add', goalWorktree, `goal/${GOAL}`]);
+  assert.equal(addWorktree.status, 0, addWorktree.stderr);
+  mkdirSync(path.join(goalWorktree, 'docs', 'evidence'), { recursive: true });
+  const evidence = writeEvidence(goalWorktree, `mergeTarget=goal/${GOAL}`);
+  const add = git(goalWorktree, ['add', '-A']);
+  assert.equal(add.status, 0, add.stderr);
+  const commit = git(goalWorktree, ['commit', '-m', 'probe evidence in linked worktree']);
+  assert.equal(commit.status, 0, commit.stderr);
+  const head = git(goalWorktree, ['rev-parse', 'HEAD']);
+  assert.equal(head.status, 0, head.stderr);
+  return { mainRoot, goalWorktree, evidence, evidenceCommit: head.stdout.trim() };
+}
+
+/**
+ * Runs the probe from the main checkout with the *default* main-root resolution — no `--main-root`
+ * override — passing only `--evidence` pointing into the linked worktree. This is the documented
+ * invocation the AC requires.
+ *
+ * @param {string} mainRoot
+ * @param {string} evidenceFile
+ * @param {string[]} [extra]
+ * @returns {ProbeResult}
+ */
+function runProbeDefault(mainRoot, evidenceFile, extra = []) {
+  const args = [
+    CHECKER,
+    '--goal',
+    GOAL,
+    '--task',
+    TASK,
+    '--evidence',
+    evidenceFile,
+    '--json',
+    ...extra,
+  ];
+  const result = spawnSync(process.execPath, args, { encoding: 'utf8', cwd: mainRoot });
+  return {
+    status: result.status,
+    stdout: result.stdout,
+    stderr: result.stderr,
+    json: parseJson(result.stdout),
+  };
+}
+
 describe('verify-goal-branch-routing', () => {
   it('passes when worker-round and evidence both name the goal branch', (t) => {
     const root = fixture(t);
@@ -287,6 +355,42 @@ describe('verify-goal-branch-routing', () => {
 
     const result = runProbe(root, ['--require-landed']);
     assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.ok(
+      reasonsOf(result.json).some(
+        (reason) => reason.startsWith('landing:') && reason.includes('ancestor of develop'),
+      ),
+      result.stdout,
+    );
+  });
+
+  it('resolves the evidence repo root from the linked worktree under the default invocation', (t) => {
+    const { mainRoot, evidence } = linkedWorktreeFixture(t);
+
+    // No --main-root / --evidence overrides beyond the linked-worktree evidence path: the probe
+    // must derive the main checkout from the invocation dir and the evidence repo from the file.
+    const result = runProbeDefault(mainRoot, evidence, ['--require-landed']);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.equal(result.json.ok, true, result.stdout);
+    const landing = /** @type {Record<string, unknown>} */ (result.json.landing);
+    assert.equal(landing.onGoal, true);
+    assert.equal(landing.onDevelop, false);
+    assert.ok(
+      typeof landing.commit === 'string' && landing.commit.length > 0,
+      'landing.commit must be non-empty',
+    );
+    // The evidence path is repo-relative to the linked worktree, never `..`-prefixed.
+    assert.equal(landing.evidencePath, EVIDENCE_REL);
+    assert.deepEqual(reasonsOf(result.json), []);
+  });
+
+  it('with --require-landed rejects a linked-worktree evidence commit that develop can reach', (t) => {
+    const { mainRoot, evidence, evidenceCommit } = linkedWorktreeFixture(t);
+    const moveDevelop = git(mainRoot, ['branch', '-f', 'develop', evidenceCommit]);
+    assert.equal(moveDevelop.status, 0, moveDevelop.stderr);
+
+    const result = runProbeDefault(mainRoot, evidence, ['--require-landed']);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.equal(result.json.ok, false);
     assert.ok(
       reasonsOf(result.json).some(
         (reason) => reason.startsWith('landing:') && reason.includes('ancestor of develop'),

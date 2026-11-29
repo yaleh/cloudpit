@@ -116,11 +116,17 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'modules/database/repositories/sessions',
   'modules/debug-agent',
   'modules/diagnostics',
-  // 2026-11-29 recorded change (gap-discussion-lane-read-only-anchor): `modules/discussions` is the
-  // discussion lane's server-side feature directory. It is a leaf — its non-test files import
-  // only node builtins, `server/shared/**` and its own sibling policy file — so the directory
-  // graph stays acyclic (sccs unchanged) and AC-394's new-directory rule is satisfied without a
-  // MANIFEST_PIN entry. Registered here and in the baseline JSON in the same reviewed change.
+  // 2026-11-29 RECORDED CHANGE (gap-discussion-lane-sidebar-containment, and independently
+  // registered by gap-discussion-lane-read-only-anchor): `modules/discussions` is the
+  // discussion-lane server module. It is a leaf — the sidebar query layer imports nothing but
+  // itself, and the read-only anchor's policy/service files import only node builtins,
+  // `server/shared/**` and their own sibling files (the provider fork and the source-session
+  // lookup are injected at the composition root) — so there are no out-edges and no inbound
+  // edges from another `modules/**` directory. The directory graph stays acyclic (sccs=[]),
+  // AC-394's cycle groups and its committed directoryManifest are untouched, and AC-394's
+  // new-directory leaf rule is satisfied without a MANIFEST_PIN entry. Added here and to
+  // cloudpit-goal-exit-gate.baseline.json together, exactly as the recorded-change contract
+  // requires.
   'modules/discussions',
   'modules/file-tree',
   'modules/git',

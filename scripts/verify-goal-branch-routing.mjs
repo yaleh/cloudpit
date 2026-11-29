@@ -113,13 +113,15 @@ function parseArgs(argv) {
 
 /**
  * The main checkout is the first worktree `git worktree list --porcelain` reports; linked
- * worktrees (this probe's own tree) come after it.
+ * worktrees (this probe's own tree) come after it. Detection runs from the invocation directory
+ * (`process.cwd()`), so the default works whether the probe is run from the main checkout or from
+ * a linked task worktree — both share one repository and therefore report the same first entry.
  *
  * @returns {string | null}
  */
 function detectMainRoot() {
   const result = spawnSync('git', ['worktree', 'list', '--porcelain'], {
-    cwd: SCRIPT_ROOT,
+    cwd: process.cwd(),
     encoding: 'utf8',
   });
   if (result.status !== 0 || typeof result.stdout !== 'string') return null;
@@ -340,40 +342,68 @@ function isAncestor(repoRoot, sha, ref) {
  */
 
 /**
- * The landing observation: the commit that introduced the evidence file must sit on the goal
- * branch and must not be reachable from develop.
+ * Resolves the git worktree root that carries the evidence file. The evidence lives in a linked
+ * task worktree (`git worktree add`), not in the main checkout, so the repository root must be
+ * derived from the file itself rather than assumed to be `--main-root`. Linked worktrees share
+ * the object database and refs with the main checkout, so `goal/<goal>` and `develop` both resolve
+ * from here.
  *
- * @param {string} repoRoot main checkout — same git object database as the probe worktree
+ * @param {string} evidenceFile absolute path to the evidence file
+ * @returns {string | null} the worktree root containing the file, or null when git cannot answer
+ */
+function resolveEvidenceRoot(evidenceFile) {
+  const result = spawnSync('git', ['-C', path.dirname(evidenceFile), 'rev-parse', '--show-toplevel'], {
+    encoding: 'utf8',
+  });
+  if (result.status !== 0 || typeof result.stdout !== 'string') return null;
+  const root = result.stdout.trim();
+  return root === '' ? null : root;
+}
+
+/**
+ * The landing observation: the commit that carries the evidence file on the goal branch must not
+ * also be reachable from develop. The commit is read from the goal branch's history for the file
+ * (not from the task branch's HEAD): the evidence file already landed on `goal/<goal>` in an
+ * earlier round, while the task branch merely appends the landing readings on top, so HEAD's log
+ * would point at a commit that has not landed yet. Reading `goal/<goal>` reports the actual landing
+ * commit and makes the check reproducible before and after the ff-merge.
+ *
  * @param {string} evidenceFile absolute path to the evidence file
  * @param {string} goalBranch e.g. goal/GOAL-057
  * @returns {LandingReading}
  */
-function readLanding(repoRoot, evidenceFile, goalBranch) {
-  const evidencePath = path.isAbsolute(evidenceFile)
-    ? path.relative(repoRoot, evidenceFile)
-    : evidenceFile;
+function readLanding(evidenceFile, goalBranch) {
+  const repoRoot = resolveEvidenceRoot(evidenceFile);
   /** @type {LandingReading} */
   const reading = {
-    evidencePath,
+    evidencePath: evidenceFile,
     commit: null,
     onGoal: null,
     onDevelop: null,
     error: null,
   };
-  if (evidencePath.startsWith('..')) {
+  if (repoRoot === null) {
+    reading.error = `landing: evidence ${evidenceFile} is not inside a git repository`;
+    return reading;
+  }
+  const evidencePath = path.relative(repoRoot, path.resolve(evidenceFile));
+  reading.evidencePath = evidencePath;
+  if (evidencePath === '' || evidencePath.startsWith('..') || path.isAbsolute(evidencePath)) {
     reading.error = `landing: evidence ${evidenceFile} is outside the repository ${repoRoot}`;
     return reading;
   }
-  const log = spawnSync('git', ['-C', repoRoot, 'log', '-1', '--format=%H', '--', evidencePath], {
-    encoding: 'utf8',
-  });
+  const log = spawnSync(
+    'git',
+    ['-C', repoRoot, 'log', '-1', '--format=%H', goalBranch, '--', evidencePath],
+    { encoding: 'utf8' },
+  );
   if (log.status !== 0) {
     reading.error = `landing: git log failed in ${repoRoot}: ${log.stderr.trim()}`;
     return reading;
   }
   const commit = log.stdout.trim();
   if (commit === '') {
-    reading.error = `landing: no commit on ${repoRoot} carries ${evidencePath}`;
+    reading.error = `landing: no commit on ${goalBranch} carries ${evidencePath}`;
     return reading;
   }
   reading.commit = commit;
@@ -425,8 +455,7 @@ function evaluate(options) {
 
   let landing = null;
   if (options.requireLanded) {
-    const repoRoot = mainRoot ?? SCRIPT_ROOT;
-    landing = readLanding(repoRoot, options.evidence, expected);
+    landing = readLanding(options.evidence, expected);
     if (landing.error !== null) reasons.push(landing.error);
     else {
       if (landing.onGoal !== true) {
