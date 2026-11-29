@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-cycle-cockpit-package-scc
 title: "architecture-analysis: 4-package SCC (modules/cockpit, cockpit/cards,
   cockpit/hooks, cockpit/workspace): index.ts:115 imports cards/CockpitCardList
   while 7 cards/*.tsx import cockp"
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
