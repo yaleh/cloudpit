@@ -51,10 +51,10 @@ AC-108 readings: deltasDelivered=22, growthStepsInStream=22, unpinnedFrames=[], 
 
 ## AC
 
-- [ ] 钉版与锁一致：`node -e 'const p=require("./package.json"),l=require("./package-lock.json");const w="1.63.0";const a=p.devDependencies["@playwright/test"],b=l.packages[""].devDependencies["@playwright/test"];if(a!==w||b!==w){console.error(JSON.stringify({manifest:a,lockRoot:b}));process.exit(1)}'` 退出码 0（manifest 与 lock 根 spec 都恰好是 `1.63.0`，不带 `^`）。
-- [ ] 预检模块的四个分支都有单测且全绿：`node --test scripts/e2e-browser-preflight.test.mjs` 退出码 0，覆盖 (a) 浏览器已就绪 ⇒ 不触发安装、只打 `[e2e] browsers:` 行；(b) 缺失 ⇒ 单飞调用一次安装后 re-check 通过；(c) 安装非 0 ⇒ 抛出含命令与 stderr 尾部的可执行错误；(d) 两个并发调用者不会并发安装（注入的 exec 不重入）。
-- [ ] 判据真绿且读数达标：`cd /data/home/yale/work/claudecodeui && npx playwright test e2e/transcript-follow.spec.ts -g "AC-108"` 退出码 0；stdout 含 `"deltasDelivered":22`、`"growthStepsInStream":22`、`"unpinnedFrames":[]`、`"minGapPx":0`、`"rowCountsDuringStream":[1]`，并含预检行 `[e2e] browsers:`；同一 stdout 记录本次 `1 passed (…s)` 的实测墙钟（如实写数值，不套用 AC expect 里的 20s 口径）。
-- [ ] 配置改动不波及别的判据：`cd /data/home/yale/work/claudecodeui && npx playwright test e2e/transcript-follow.spec.ts -g "AC-106"` 退出码 0（同一 `playwright.config.ts` 求值路径、另一个 case；证明预检没有把 config 求值弄坏）。
+- [x] 钉版与锁一致：`node -e 'const p=require("./package.json"),l=require("./package-lock.json");const w="1.63.0";const a=p.devDependencies["@playwright/test"],b=l.packages[""].devDependencies["@playwright/test"];if(a!==w||b!==w){console.error(JSON.stringify({manifest:a,lockRoot:b}));process.exit(1)}'` 退出码 0（manifest 与 lock 根 spec 都恰好是 `1.63.0`，不带 `^`）。
+- [x] 预检模块的四个分支都有单测且全绿：`node --test scripts/e2e-browser-preflight.test.mjs` 退出码 0，覆盖 (a) 浏览器已就绪 ⇒ 不触发安装、只打 `[e2e] browsers:` 行；(b) 缺失 ⇒ 单飞调用一次安装后 re-check 通过；(c) 安装非 0 ⇒ 抛出含命令与 stderr 尾部的可执行错误；(d) 两个并发调用者不会并发安装（注入的 exec 不重入）。
+- [x] 判据真绿且读数达标：`cd /data/home/yale/work/claudecodeui && npx playwright test e2e/transcript-follow.spec.ts -g "AC-108"` 退出码 0；stdout 含 `"deltasDelivered":22`、`"growthStepsInStream":22`、`"unpinnedFrames":[]`、`"minGapPx":0`、`"rowCountsDuringStream":[1]`，并含预检行 `[e2e] browsers:`；同一 stdout 记录本次 `1 passed (…s)` 的实测墙钟（如实写数值，不套用 AC expect 里的 20s 口径）。
+- [x] 配置改动不波及别的判据：`cd /data/home/yale/work/claudecodeui && npx playwright test e2e/transcript-follow.spec.ts -g "AC-106"` 退出码 0（同一 `playwright.config.ts` 求值路径、另一个 case；证明预检没有把 config 求值弄坏）。
 - [ ] 变更面与产品隔离：`git diff --stat $(git merge-base HEAD develop)...HEAD -- src/ e2e/transcript-follow.spec.ts` 为空；改动只落在 `package.json`、`package-lock.json`、`playwright.config.ts`、`scripts/e2e-browser-preflight.mjs`、`scripts/e2e-browser-preflight.test.mjs`、`tasks/gap-e2e-playwright-browser-build-drift.md`。`npm run lint` 与 `npm run typecheck` 退出码 0。
 
 ## DoD
@@ -65,6 +65,51 @@ AC-108 readings: deltasDelivered=22, growthStepsInStream=22, unpinnedFrames=[], 
 - **前提如实登记**：本轮立案时的绿读数（21.0s）产生于「并发安装已收敛回 1.63.0」之后，早于本任务的 pin/preflight 落地；执行者必须记录**修后**自己的新读数，不得复用本条。若修后墙钟仍 >20s，如实写实测值并说明这是既有冷启动成本，不是本任务引入。
 - **失败形态可读**：若再次出现浏览器构建缺失，criterion 的输出必须先是预检自己的错误（命令 + exit code + stderr 尾部），而不是裸 `browserType.launch`；把这一形态的负控单测输出登记在证据里。
 
+## Evidence
+
+### 实现（commit `1690fc1ce`，worktree `gap-e2e-playwright-browser-build-drift`）
+
+- `package.json` / `package-lock.json`：`@playwright/test` 由 `^1.63.0` 改为精确 `1.63.0`，用 `npm install --package-lock-only --ignore-scripts` 同步锁根 spec（只改锁、不动共享 `node_modules`）。锁里 npm 顺带改写的无关 `bin.cloudcli→cloudpit` 已回退，保持 diff 只落在该 spec。
+- `scripts/e2e-browser-preflight.mjs`：owner 进程单飞预检。就绪判定 = 从 `playwright-core` 的 `chromium.executablePath()` 推出 browsers 根、按 `browsers.json` 要求 `chromium` / `chromium-headless-shell` / `ffmpeg` 目录非空；缺失则原子 `mkdir` 锁 + 进程内 re-entrant guard 单飞执行 `node_modules/.bin/playwright install chromium`，成功后只打一行 `[e2e] browsers:`；安装非 0 抛出含命令、exit code 与 stderr 尾部的错误（原错误挂在 `cause`）。
+- `playwright.config.ts`：在 `isDataDirOwner` 段（`TMPDIR` 设置之后、任何 browser 启动之前）调用一次预检；worker 因继承 `QUAY_E2E_DATA_DIR` 跳过。
+- `scripts/e2e-browser-preflight.test.mjs`：5 条单测覆盖 ready / missing / failed / re-entrant / lock-wait。
+
+### AC1 钉版与锁一致
+
+- 判据命令 → exit 0。
+- `npx playwright --version` → `Version 1.63.0`。
+- `node -e "console.log(require('playwright-core').chromium.executablePath())"` → `/home/yale/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome`（`fs.existsSync` = true）。
+
+### AC2 预检单测
+
+`node --test scripts/e2e-browser-preflight.test.mjs` → exit 0，`ℹ tests 5`、`ℹ pass 5`、`ℹ fail 0`：
+
+- (a) ready：`exec` 调用 0 次，只打 1 行且以 `[e2e] browsers:` 开头；
+- (b) missing：`install chromium` 单飞调用 1 次，re-check 见目录非空；
+- (c) failed：抛出错误含 `install chromium`、exit code `1` 与 `FATAL: download failed`，`cause` 为原错误；
+- (d) re-entrant：注入 `exec` 内重入返回 `skipped:'in-progress'`，`exec` 只跑 1 次；
+- (e) lock-wait：另一进程持锁时等待后观察到安装，自己不跑 `exec`。
+
+### AC3 判据真绿（2026-11-29T11:33Z）
+
+- `npx playwright test e2e/transcript-follow.spec.ts -g "AC-108"` → exit 0；`1 passed (21.1s)`，墙钟 `real 0m22.444s`。
+- stdout 预检行：`[e2e] browsers: ready — chromium@1243, chromium-headless-shell@1243, ffmpeg@1011 present in /home/yale/.cache/ms-playwright`。
+- `AC-108 readings` 关键字段：`"deltasDelivered":22`、`"growthStepsInStream":22`、`"unpinnedFrames":[]`、`"minGapPx":0`、`"rowCountsDuringStream":[1]`、`"maxLastRowHeightPx":1671`、`"paneClientHeight":496`、`"maxGrowthFrameGapPx":0`、`"nodeRuns":[1]`、`finalizeAt:7865`、`settleFrame:343`。
+
+### AC4 配置不波及别的判据
+
+`npx playwright test e2e/transcript-follow.spec.ts -g "AC-106"` → exit 0，`1 passed (15.4s)`，墙钟 `real 0m16.320s`；stdout 同样含预检行，证明同一 `playwright.config.ts` 求值路径未被预检弄坏。
+
+### AC5 变更面与静态门（部分满足）
+
+- 变更面：`git diff --stat $(git merge-base HEAD develop)...HEAD -- src/ e2e/transcript-follow.spec.ts` → 空（exit 0）；提交差异文件恰为 `package.json`、`package-lock.json`、`playwright.config.ts`、`scripts/e2e-browser-preflight.mjs`、`scripts/e2e-browser-preflight.test.mjs`。
+- anti-drift：`anti-drift-touches-check --task … --merge-target develop` → `ANTI-DRIFT OK … 5 actual file(s), all within declared Touches (6 glob(s))`。
+- `npm run lint` → exit 0（本任务文件零告警/错误）。
+- `npx tsc --noEmit -p scripts/tsconfig.json` → exit 0（本 delta 新增的 `.mjs` 类型干净）。
+- ⚠️ `npm run typecheck` → **exit 2**，仅两条 `TS2307: Cannot find module '@falcon/sensevoice/node-production'`（`shared/asr/list/sensevoice-core/index.ts:24,25`）。该文件不在本 delta 内（develop 逐字相同），是 develop 既有红，owner 为 `gap-ac332-typecheck-red-sensevoice-core-falcon-import`（status ready，其 fan-in 被 `voice-realtime-uplink-vad` 的 baseline A/B changed-assertion 卡住，尚未落地）。本 delta 不新增任何类型错误。**因此 AC5 的 typecheck 子句未满足，该项保持未勾选。**
+
+该轴仍暗,理由:本任务是 e2e 运行器工具链/浏览器供应修复，未改变模块或目录结构，架构 L_D/L_G 轴（archguard cycles/fileCount/entityCount）不受本 delta 影响。
+
 ## Touches
 
 - package.json
@@ -73,3 +118,11 @@ AC-108 readings: deltasDelivered=22, growthStepsInStream=22, unpinnedFrames=[], 
 - scripts/e2e-browser-preflight.mjs
 - scripts/e2e-browser-preflight.test.mjs
 - tasks/gap-e2e-playwright-browser-build-drift.md
+
+## Blocker
+
+**2026-11-29T11:42:02.764Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：AC 未全勾（checked 4/5，剩余未勾 1）——续做只需验证并勾选 AC
+- run_id：wk-prod-anchor
+- session_id：731366e6-2726-4574-82ae-c9dcd4129fe5
