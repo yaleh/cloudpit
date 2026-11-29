@@ -43,7 +43,7 @@ import { registerMcpReadTools } from './mcp-read-tools-registry.js';
 import type { McpReadToolDeps } from './mcp-read-tools-registry.js';
 import type { McpReadToolSeam, McpRunningRun, McpRunSummary } from './tools/shared/mcp-read-contract.js';
 import { registerMcpResidentTools } from './mcp-gateway.resident-tools.js';
-import type { McpResidentToolDeps, McpResidentToolSeam } from './mcp-gateway.resident-tools.js';
+import type { McpResidentToolDeps } from './mcp-gateway.resident-tools.js';
 import { registerMcpWriteTools } from './mcp-gateway.write-tools.js';
 import type { McpWriteToolDeps, McpWriteToolSeam } from './mcp-gateway.write-tools.js';
 import { resolveInputTargets } from './mcp-resolve-target.js';
@@ -236,6 +236,35 @@ function createMcpServer(
     )(server, principal);
   };
 
+  /**
+   * Builds the audited seam the two identity-bearing tool families install
+   * through: the stage-4 write tools (AC-249) and the stage-6 resident tools
+   * (AC-271). Their registration shapes are deliberately identical (see
+   * `McpWriteToolRegistration` / `McpSessionCancelQueuedRegistration`), so
+   * `McpResidentToolSeam` is literally the same function type as
+   * `McpWriteToolSeam` and one seam serves both. The null-principal guard and
+   * the `audited(...)` argument list are therefore written once instead of
+   * duplicated per family.
+   *
+   * The guard is unreachable — `withMcpAudit` denies a null principal before
+   * the handler is reached — but it is stated rather than asserted so a future
+   * wrapper change fails loudly instead of handing `null` on.
+   */
+  const makePrincipalRegister = (): McpWriteToolSeam => (registration) =>
+    audited(
+      registration.name,
+      registration.description,
+      registration.requiredScope,
+      registration.inputSchema,
+      registration.outputSchema,
+      (args) => {
+        if (principal === null) {
+          throw new Error(`${registration.name} requires an authenticated principal.`);
+        }
+        return registration.handler(args, { principal });
+      },
+    );
+
   if (readTools) {
     const register: McpReadToolSeam = (registration) =>
       audited(
@@ -254,48 +283,14 @@ function createMcpServer(
   }
 
   if (writeTools) {
-    const register: McpWriteToolSeam = (registration) =>
-      audited(
-        registration.name,
-        registration.description,
-        registration.requiredScope,
-        registration.inputSchema,
-        registration.outputSchema,
-        (args) => {
-          if (principal === null) {
-            // Unreachable: `withMcpAudit` denies a null principal before the
-            // handler is reached. Stated rather than asserted so a future
-            // wrapper change fails loudly instead of handing `null` on.
-            throw new Error(`${registration.name} requires an authenticated principal.`);
-          }
-          return registration.handler(args, { principal });
-        },
-      );
     registerMcpWriteTools(
-      register,
+      makePrincipalRegister(),
       selfTarget === undefined ? writeTools : { ...writeTools, selfTarget: writeTools.selfTarget ?? selfTarget },
     );
   }
 
   if (residentTools) {
-    const register: McpResidentToolSeam = (registration) =>
-      audited(
-        registration.name,
-        registration.description,
-        registration.requiredScope,
-        registration.inputSchema,
-        registration.outputSchema,
-        (args) => {
-          if (principal === null) {
-            // Unreachable: `withMcpAudit` denies a null principal before the
-            // handler is reached. Stated rather than asserted so a future
-            // wrapper change fails loudly instead of handing `null` on.
-            throw new Error(`${registration.name} requires an authenticated principal.`);
-          }
-          return registration.handler(args, { principal });
-        },
-      );
-    registerMcpResidentTools(register, residentTools);
+    registerMcpResidentTools(makePrincipalRegister(), residentTools);
   }
 
   if (cockpitTools) {
