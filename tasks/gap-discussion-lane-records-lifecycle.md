@@ -1,0 +1,41 @@
+---
+id: gap-discussion-lane-records-lifecycle
+title: 讨论记录与生命周期：来源会话/原始锚点多讨论，结束只改活跃状态，打开/收回可逆
+status: todo
+labels:
+  - gap
+parent: null
+children: []
+extra:
+  schema: execution
+goal_ac: AC-475
+---
+## Proposal
+
+在讨论服务端骨架上补齐记录与生命周期，不涉及 UI。讨论必须保存来源会话、原始锚点、独立会话 id、只读属性与活跃状态；同一主线可有多个锚点，同一锚点可有多条讨论；结束讨论只改变活跃状态并保留历史，继续讨论恢复原上下文；侧栏可见性与活跃状态解耦，收回不删除、不改变只读。记录存储使用讨论模块自己的 store，不改现有 sessions DB schema，避免与其它任务的文件重叠。
+
+## Plan
+
+1. 新增 `server/modules/discussions/discussion-records.ts`：讨论记录类型与持久化（创建、按来源会话/锚点列出、读取、更新活跃状态与可见性）；记录来源会话、原始锚点、fork 会话 id、active/ended、sidebarVisible。
+2. 新增 `server/modules/discussions/discussion-lifecycle.ts`：`endDiscussion`、`continueDiscussion`、`openInMain`/`returnToLane`；只改状态，不删除历史、不给讨论加写权限。
+3. 新增 `server/modules/discussions/tests/discussions-records-lifecycle.test.ts`：多锚点/多讨论互不覆盖；结束→继续保持同一上下文；收回侧栏可见性不改变只读与历史；重复打开/收回幂等。
+4. 不改 UI；改动只限 Touches。
+
+## AC
+
+- [ ] AC1 `npx tsx --tsconfig server/tsconfig.json --test server/modules/discussions/tests/discussions-records-lifecycle.test.ts` 退出码 0，tests>0、fail=0。
+- [ ] AC2 测试覆盖：同一主线两个锚点各一条讨论、同一锚点两条讨论、结束/继续、打开/收回；各记录 id 与锚点可区分。
+- [ ] AC3 负对照：把结束实现成删除、或让收回改变只读属性，测试必须红；记录两臂。
+- [ ] AC4 `npm run typecheck`、`npm run lint` 退出码 0；`git diff --name-only develop...HEAD` 只含 Touches。
+
+## DoD
+
+- 真实落地：记录可持久化并从 store 读回；结束只改活跃状态，历史仍可读；继续恢复原讨论；打开/收回可逆且幂等。
+- 不修改现有 sessions schema；不新增写权限；改动范围与 Touches 一致。
+
+## Touches
+
+- server/modules/discussions/discussion-records.ts (new)
+- server/modules/discussions/discussion-lifecycle.ts (new)
+- server/modules/discussions/tests/discussions-records-lifecycle.test.ts (new)
+- tasks/gap-discussion-lane-records-lifecycle.md
