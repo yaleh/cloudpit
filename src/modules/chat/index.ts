@@ -72,3 +72,11 @@ export type { VoiceReferenceMatch } from '@/modules/chat-voice';
  */
 export { createChatSession } from '@/modules/chat-session';
 export type { CreatedChatSession } from '@/modules/chat-session';
+
+/**
+ * The transcript's presentation primitives, exposed so the discussion lane's
+ * preview renders and copies exactly like the main transcript instead of
+ * growing a second renderer.
+ */
+export { Markdown } from '@/modules/chat/ui/Markdown';
+export { default as MessageCopyControl } from '@/modules/chat/transcript/MessageCopyControl';
