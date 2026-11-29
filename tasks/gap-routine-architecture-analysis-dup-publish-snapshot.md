@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-publish-snapshot
 title: "architecture-analysis: Three byte-identical (archgroup edc88c23, 32
   tokens) `if(disposed)return; snapshot=next; for(listener of
   listeners)listener()` publish helpers."
-status: ready
+status: needs-human
 labels:
   - gap
   - routine-filed
