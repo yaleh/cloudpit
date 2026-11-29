@@ -45,6 +45,7 @@ extra: {}
 - server/modules/settings/settings.module.ts
 - server/modules/providers/list/codex/codex-models.provider.ts
 - server/modules/providers/services/provider-models.service.ts
+- server/modules/providers/services/provider-model-merge.ts
 - server/modules/providers/tests/codex-model-provider-option.test.ts
 
 ## AC
