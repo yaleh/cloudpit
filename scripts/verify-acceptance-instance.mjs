@@ -910,11 +910,14 @@ export async function runBrowserLeg({ url, username, password, projectName, prom
     const loginScreenshot = `${ARTIFACT_DIRECTORY}/${screenshotPrefix}-after-login.png`;
     await page.screenshot({ path: path.join(root, loginScreenshot), fullPage: true });
 
-    await projectTarget.click();
-    let sessionTarget = await waitForTextTarget(page, prompt, 30_000);
+    // A single-project sidebar auto-expands its sessions. Clicking the project row when it is
+    // already expanded COLLAPSES it, so the row is only clicked when the session is not visible.
+    let sessionTarget = await waitForTextTarget(page, prompt, 15_000);
     if (!sessionTarget) {
-      // The selected project auto-expands; clicking its row again is the second click a person
-      // makes when the first one collapses what they wanted to open.
+      await projectTarget.click();
+      sessionTarget = await waitForTextTarget(page, prompt, 30_000);
+    }
+    if (!sessionTarget) {
       const projectAgain = await waitForTextTarget(page, projectName, 10_000);
       if (projectAgain) {
         await projectAgain.click();
@@ -948,6 +951,8 @@ export async function runBrowserLeg({ url, username, password, projectName, prom
       projectId,
       sessionId,
       finalUrl,
+      routeSessionId: /\/session\/([^/?#]+)/.exec(finalUrl)?.[1] ?? null,
+      fixtureSessionId: sessionId,
       domAssertions: {
         loginFormVisible,
         projectRowVisible: true,
@@ -1147,7 +1152,7 @@ export async function runProbe(options = {}, deps = {}) {
       url: summary1.url,
       username: credentials.username,
       password: credentials.password,
-      projectName: summary1.fixture.projectName,
+      projectName: path.basename(summary1.fixture.projectDir),
       prompt: summary1.fixture.prompt,
       reply: summary1.fixture.reply,
       projectId: summary1.fixture.projectId,
@@ -1195,7 +1200,7 @@ export async function runProbe(options = {}, deps = {}) {
       url: summary2.url,
       username: credentials.username,
       password: credentials.password,
-      projectName: summary2.fixture.projectName,
+      projectName: path.basename(summary2.fixture.projectDir),
       prompt: summary2.fixture.prompt,
       reply: summary2.fixture.reply,
       projectId: summary2.fixture.projectId,
@@ -1263,7 +1268,7 @@ export async function runProbe(options = {}, deps = {}) {
       url: summary3.url,
       username: credentials.username,
       password: credentials.password,
-      projectName: summary3.fixture.projectName,
+      projectName: path.basename(summary3.fixture.projectDir),
       prompt: summary3.fixture.prompt,
       reply: summary3.fixture.reply,
       projectId: summary3.fixture.projectId,

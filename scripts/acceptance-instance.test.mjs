@@ -217,7 +217,7 @@ if (args[0] === 'show') {
     NRestarts: '0',
     MemoryMax: '2147483648',
     MemorySwapMax: '0',
-    CPUQuotaPerSecUSec: '200000',
+    CPUQuotaPerSecUSec: '2s',
     TasksMax: '512',
   };
   process.stdout.write(Object.entries(fields).map(([key, value]) => key + '=' + value).join('\n') + '\n');

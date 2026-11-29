@@ -639,10 +639,23 @@ export function unitIdentity(binaries, unit) {
     resources: {
       memoryMaxBytes: parseSize(fields.MemoryMax),
       memorySwapMaxBytes: parseSize(fields.MemorySwapMax),
-      cpuQuotaPerSecUSec: Number.parseInt(fields.CPUQuotaPerSecUSec ?? '0', 10) || 0,
+      cpuQuotaPerSecUSec: parseTimespanToMicros(fields.CPUQuotaPerSecUSec),
       tasksMax: Number.parseInt(fields.TasksMax ?? '0', 10) || 0,
     },
   };
+}
+
+/** @param {any} value @returns {number|null} */
+/** Parses systemd's human timespan (e.g. `2s`, `500ms`, `1min`, or a bare second count). */
+/** @param {any} value @returns {number} */
+function parseTimespanToMicros(value) {
+  if (value === undefined || value === null || value === '') return 0;
+  if (value === 'infinity') return Infinity;
+  if (/^\d+(?:\.\d+)?$/.test(String(value))) return Math.round(Number(value) * 1_000_000);
+  const match = /^(\d+(?:\.\d+)?)(us|µs|ms|s|min|h|d)$/.exec(String(value));
+  if (!match) return 0;
+  const scale = { us: 1, 'µs': 1, ms: 1_000, s: 1_000_000, min: 60_000_000, h: 3_600_000_000, d: 86_400_000_000 };
+  return Math.round(Number(match[1]) * /** @type {Record<string, number>} */ (scale)[match[2]]);
 }
 
 /** @param {any} value @returns {number|null} */
