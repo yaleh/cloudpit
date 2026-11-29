@@ -1,7 +1,7 @@
 ---
 id: gap-ac336-criterion-green-after-ripgrep-binary-repair
 title: AC-336 判据红系共享 @vscode/ripgrep bin/rg 缺失（环境回归，非保证退化）：官方 gate 复核转绿 + 承重复核 + 成因溯源
-status: todo
+status: ready
 labels:
   - gap
   - defect
@@ -42,12 +42,40 @@ goal_ac: AC-336
 
 ## AC
 
-- [ ] 二进制修复到位后，逐字运行 `npx tsx --tsconfig server/tsconfig.json --test server/modules/mcp-gateway/tests/mcp-session-search-pruning.test.ts` 退出码 0，读数 `tests 6 / pass 6 / fail 0`（在合并后的分支上实测并记录；Evidence 贴出 [a]–[d] 六行读数）。
-- [ ] `quay goal gate AC-336 --root /data/home/yale/work/claudecodeui` 退出 0、verdict `pass`；记录 reason 与 GateEvent 时间戳，ledger 尾为 pass。
-- [ ] 假形态承重：删掉 `server/modules/providers/services/session-conversations-search.service.ts` 的 `slice(0, maxScannedFiles)` 守卫（或令 `hasMore` 恒 false）⇒ 判据失败且失败行落在 (b) 的 `hasMore`/`nextCursor` 断言；逐字记录变异 diff 与失败行，用 `git checkout -- server/modules/providers/services/session-conversations-search.service.ts` 恢复后复跑退出码 0；最终提交里该服务文件无改动。
-- [ ] 判据文件头含成因注释：`grep -c "ripgrep" server/modules/mcp-gateway/tests/mcp-session-search-pruning.test.ts` ≥ 1，注释含 `ENOENT`、`npm rebuild @vscode/ripgrep` 与 `gap-ac207-search-ripgrep-binary-missing`；`git diff` 中该文件没有 `test(` 块或断言被改动，只有注释新增。
-- [ ] 相邻判据不回归：`npx tsx --tsconfig server/tsconfig.json --test` 逐个跑 `server/modules/mcp-gateway/tests/mcp-session-search.test.ts`、`mcp-read-tools.test.ts`、`mcp-english-only.test.ts` 均退出码 0。
-- [ ] `npm run typecheck` 与 `npm run lint` 退出码 0。
+- [x] 二进制修复到位后，逐字运行 `npx tsx --tsconfig server/tsconfig.json --test server/modules/mcp-gateway/tests/mcp-session-search-pruning.test.ts` 退出码 0，读数 `tests 6 / pass 6 / fail 0`（在合并后的分支上实测并记录；Evidence 贴出 [a]–[d] 六行读数）。
+- [x] `quay goal gate AC-336 --root /data/home/yale/work/claudecodeui` 退出 0、verdict `pass`；记录 reason 与 GateEvent 时间戳，ledger 尾为 pass。
+- [x] 假形态承重：删掉 `server/modules/providers/services/session-conversations-search.service.ts` 的 `slice(0, maxScannedFiles)` 守卫（或令 `hasMore` 恒 false）⇒ 判据失败且失败行落在 (b) 的 `hasMore`/`nextCursor` 断言；逐字记录变异 diff 与失败行，用 `git checkout -- server/modules/providers/services/session-conversations-search.service.ts` 恢复后复跑退出码 0；最终提交里该服务文件无改动。
+- [x] 判据文件头含成因注释：`grep -c "ripgrep" server/modules/mcp-gateway/tests/mcp-session-search-pruning.test.ts` ≥ 1，注释含 `ENOENT`、`npm rebuild @vscode/ripgrep` 与 `gap-ac207-search-ripgrep-binary-missing`；`git diff` 中该文件没有 `test(` 块或断言被改动，只有注释新增。
+- [x] 相邻判据不回归：`npx tsx --tsconfig server/tsconfig.json --test` 逐个跑 `server/modules/mcp-gateway/tests/mcp-session-search.test.ts`、`mcp-read-tools.test.ts`、`mcp-english-only.test.ts` 均退出码 0。
+- [x] `npm run typecheck` 与 `npm run lint` 退出码 0。
+
+## Evidence
+
+- **AC1**（合并 develop 后，worktree `gap-ac336-criterion-green-after-ripgrep-binary-repair`）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/mcp-gateway/tests/mcp-session-search-pruning.test.ts` exit 0，`tests 6 / pass 6 / fail 0`。六行读数逐字：
+  - `[a] in-window=prune-fixture-a,prune-fixture-b,prune-fixture-c scanned=3 scannedThrough=2026-09-01T10:00:00.000Z`
+  - `[b] page1=prune-fixture-a,prune-fixture-b hasMore=true`
+  - `[b] walk=prune-fixture-a,prune-fixture-b,prune-fixture-c,prune-fixture-d,prune-fixture-e`
+  - `[c] legacy=prune-fixture-b,prune-fixture-c,prune-fixture-d,prune-fixture-e`
+  - `[c] keyset page1=prune-fixture-a,prune-fixture-b page2=prune-fixture-c,prune-fixture-d`
+  - `[d] non-zero turnIndex readings=2,2,2,2`
+- **AC2**：`quay goal gate AC-336 --root /data/home/yale/work/claudecodeui --json` exit 0，`verdict: "pass"`，`reason: "acceptance passed (exit 0)"`，GateEvent `timestamp: 2026-11-29T13:32:23.999Z`，`event.id: 054f769f-1d92-42c1-a213-2f7aad2ea717`，`payload.treeSha: 5c905f8577cff9bb2943454be5570c30cf5e9db7`。ledger 尾（`.quay/gate-events.jsonl`）AC-336 历史：fail ×6（10:32:34.082Z … 11:00:06.723Z）→ pass 11:04:53.793Z → pass 13:32:23.999Z，尾为 pass，完成 fail→pass 翻转。
+- **AC3** 假形态承重（worktree 内）：
+  ```
+  diff --git a/server/modules/providers/services/session-conversations-search.service.ts ...
+  @@ -1161,7 +1161,7 @@
+  -  const slab = Number.isFinite(maxScannedFiles) ? orderedEntries.slice(0, maxScannedFiles) : orderedEntries;
+  +  const slab = orderedEntries;
+  ```
+  exit 1，`ℹ tests 6 / ℹ pass 4 / ℹ fail 2`，失败行逐字：
+  ```
+  ✖ (b) a small file cap pages: hasMore true, and the cursor walk covers every session once
+    AssertionError [ERR_ASSERTION]: a capped first page must report hasMore
+        at TestContext.<anonymous> (server/modules/mcp-gateway/tests/mcp-session-search-pruning.test.ts:413:14)
+  ```
+  `git checkout -- server/modules/providers/services/session-conversations-search.service.ts` 后 `git diff --stat` 对该文件为空，复跑 exit 0 `tests 6 / pass 6 / fail 0`；最终提交未包含该服务文件的任何改动。
+- **AC4**：`grep -c "ripgrep" server/modules/mcp-gateway/tests/mcp-session-search-pruning.test.ts` = 7；`ENOENT`、`npm rebuild @vscode/ripgrep`、`gap-ac207-search-ripgrep-binary-missing` 各 ≥1；`git diff` 该文件为 `1 file changed, 11 insertions(+)`，全部在文件头注释块内，无 `test(` 块/断言/import 改动。
+- **AC5**（逐个跑，均 exit 0）：`mcp-session-search.test.ts` 7/7；`mcp-read-tools.test.ts` 8/8；`mcp-english-only.test.ts` 10/10。
+- **AC6**：`npm run typecheck` exit 0（tsc ×3 均通过）；`npm run lint` exit 0（仅既有 warning，无 error）。
 
 ## DoD
 

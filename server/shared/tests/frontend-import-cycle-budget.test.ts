@@ -23,6 +23,11 @@
  * instead of reaching across to `chat/transcript` / `chat/tools`, so the
  * tools <-> ContentRenderers <-> transcript group was measured again and LOWERED out; no new
  * group or member appeared (the module-level reading is unchanged).
+ * RE-READ 2026-11-29 (task gap-routine-architecture-analysis-cycle-git-panel-package-scc): the
+ * diff renderer moved out of the `git-panel` root into the new `git-panel/diff` leaf package.
+ * `git-panel/changes` and `git-panel/history` now import that leaf instead of reaching back to
+ * the root, so the git-panel <-> changes <-> history group was measured again and LOWERED out;
+ * no new group or member appeared (the module-level reading is unchanged).
  * The backend already had AC-394's directory budget, but `src` had no cycle criterion and
  * `.oxlintrc.json` enables no `import/no-cycle`, so those five could widen unmeasured.
  *
@@ -120,7 +125,10 @@ const CYCLE_GROUPS: readonly string[][] = [
   // directory group (5 -> 4 members). The residual root-barrel <-> subdirectory web is the
   // cockpit module's own structure and may only shrink further.
   ['modules/cockpit', 'modules/cockpit/cards', 'modules/cockpit/hooks', 'modules/cockpit/workspace'],
-  ['modules/git-panel', 'modules/git-panel/changes', 'modules/git-panel/history'],
+  // Lowered 2026-11-29 (task gap-routine-architecture-analysis-cycle-git-panel-package-scc):
+  // GitDiffViewer moved from the `git-panel` root into the `git-panel/diff` leaf package, so
+  // changes/ and history/ no longer reach back to the root and this three-directory group no
+  // longer exists (the module-level reading is unchanged).
   // Lowered 2026-11-04 (architecture god-package split): the root <-> hooks edge now runs
   // through the leaves (root -> hooks -> dom), so this group no longer exists.
   ['modules/settings/hooks', 'modules/settings/tabs'],

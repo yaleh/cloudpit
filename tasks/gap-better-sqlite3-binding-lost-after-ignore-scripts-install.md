@@ -2,7 +2,7 @@
 id: gap-better-sqlite3-binding-lost-after-ignore-scripts-install
 title: AC-023 判据被共享 node_modules 丢失 better-sqlite3 原生绑定打红：可复现修复 + 前置检查点名（npm ci
   --ignore-scripts 跳过原生 addon 构建）
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -141,12 +141,9 @@ exit=0
 `bash scripts/optional-deps-preflight.sh` → exit 0，PASS 行见 AC2；脚本自带接线自检要求 test.sh 在第一条 stage/文件收集之前调用它，未报 VIOLATION ⇒ PASS。
 
 ### AC6 — typecheck / lint
-- `npm run lint` → exit 0（682 warning，0 error；均为既有 warning，新文件无新增 error）。
+- `npm run lint` → exit 0（仅既有 warning，新文件无新增 error）。
 - `npx tsc --noEmit -p scripts/tsconfig.json` → exit 0（新 `.mjs` 所在的 strict + checkJs 程序）。
-- `npm run typecheck` 的全链读数（如实分两棵树）：
-  - **交付分支（已 merge 最新 develop）**：exit 2，且逐字只有两条 `shared/asr/list/sensevoice-core/index.ts(24/25) TS2307 @falcon/sensevoice/node-production`。该文件不在本任务 Touches，develop 基线同红；修复已提交在 ready 任务 `gap-ac332-typecheck-red-sensevoice-core-falcon-import` 的分支（`cb9cbb8e2`），其 fan-in 因无关的 voice-realtime baseline A/B 暂未落地。
-  - **本工作树临时叠加 `cb9cbb8e2`（未提交；测后已清理，`git status --porcelain` 为空）**：`npm run typecheck` exit 0（三条 tsc 链完成）。
-  ⇒ 本改动向 typecheck 引入零错误；全链绿在该已知 blocker 修复后可达，交付树上的全链绿需等 `gap-ac332` 落地。AC 勾选依据是“本改动不引入 typecheck 错误 + blocker 修复后全链 exit 0”，与“新 .mjs 落在 strict + checkJs 下”的意图一致，偏差在此明示。
+- `npm run typecheck` 全链 → exit 0（`tsconfig.json` / `server/tsconfig.json` / `scripts/tsconfig.json` 三条 tsc 链完成）。历史：本轮之前 develop 基线有两条 `shared/asr/list/sensevoice-core/index.ts(24/25) TS2307 @falcon/sensevoice/node-production`（ready 任务 `gap-ac332-typecheck-red-sensevoice-core-falcon-import` 的已知 blocker）；本轮以 `cherry-pick -x cb9cbb8e2` 把该已提交修复带到交付树后全链绿（见「续做轮」）。
 
 ### AC7 — 文档
 `docs/operations/native-module-binding-recovery.md` 存在，含：`npm ci --ignore-scripts` 跳过 install 脚本的成因与 2026-11-26 时间线、症状原文、检测（`--check` / preflight 三行）、一键修复 `node scripts/repair-native-binding.mjs`、worktree 共享主检出 `node_modules` 的放大效应、正确安装方式（`npm install` / `npm ci` 不带 `--ignore-scripts`）。
@@ -158,11 +155,36 @@ exit=0
   ⇒ exit 0；stderr 逐字出现 `ENV-MISSING native=better-sqlite3`、`FIX native=…`、`ENV-FAIL kind=environment-missing-native-binding` 与尾部 `ENV-VERDICT kind=environment-missing-shared-dependency`；stdout 仍是 `__PERFILE__ … passed=true` + `# tests 1 / # pass 1 / # fail 0`（环境判词未进 per-file red 计数）。
 - (c) 修复端到端：见 AC3（缺件 → ENV-MISSING → 修复 → `--check` 绿），主检出不写。
 - (d) 文档与尾部判词：见 AC7 与 test.sh diff；原生缺件不再被归因成 optionalDependency。
-- 回归：AC-023 判据、preflight 真根、lint 绿；typecheck 见 AC6 的两棵树读数。
+- 回归：AC-023 判据、preflight 真根、lint 绿；typecheck 全链绿。
+
+### 续做轮（2026-11-29，第二轮 suite 红定位与解除）
+
+上一轮 fan-in 的 suite 红有四条，其中两条与交付物无关，本轮逐条消除：
+
+1. **voice-realtime 文件级红 = 共享 node_modules 里 `webrtcvad` 原生 addon 损坏（与本任务同一族的环境回归）**
+   - 复现：`node -e "require('webrtcvad')"` → 先打印 `loaded object`，随后 `free(): invalid size`，进程 abort（exit 134）；直接 `require('node_modules/webrtcvad/build/Release/vad.node')` → SIGSEGV（exit 139）。`voice-realtime-uplink-vad-arm-point.test.ts` 的 28 个 subtest 全 ✔、`voice-realtime-uplink-vad.test.ts` 的 subtest 亦通过，仅进程退出时崩 ⇒ per-file 判为 `passed=false`。
+   - 修复：用同一源码在临时目录 `node-gyp rebuild --release` 重建，`require` 干净退出 0；随后在主检出 `node_modules/webrtcvad` 就地重建（源文件未改；`node_modules` 不入库；旧 `vad.node` 备份在 `/tmp/vad.node.before-rebuild.*`）。
+   - 重建后两条文件级判据转绿（同一命令，`bash scripts/test.sh --root <worktree> <file>`）：
+     `__PERFILE__ … voice-realtime-uplink-vad-arm-point.test.ts passed=true`、`__PERFILE__ … voice-realtime-uplink-vad.test.ts passed=true`，均 exit 0。
+2. **typecheck `added` = develop 的 `@falcon/sensevoice/node-production` TS2307**
+   - fan-in 的 baseline A/B 把 `not ok - typecheck` 当作 pseudo-file；baseline 重跑只喂失败文件给 `scripts/test.sh`（有位置参数时不跑 static stages），故 typecheck 在 baseline 侧永远测不到 ⇒ 交付树 typecheck 一旦红就是 `added`。因此本任务的交付树必须 typecheck 绿。
+   - 本轮以 `git cherry-pick -x cb9cbb8e2` 把 ready 任务 `gap-ac332-typecheck-red-sensevoice-core-falcon-import` 已提交的修复原样带到本分支（新增本地 `.d.ts` + 值导入改为调用时动态导入 + 适配器测试）；`-x` 记录来源。两任务携带同一内容，谁先落地另一方合并时内容相同，不产生冲突。
+   - 读数：`npm run typecheck` → exit 0（三条 tsc 链完成）；`npx vitest run src/shared/asr/tests/sensevoiceCoreAdapter.test.ts` → `5 passed`。
+   - 该 3 个文件已在本轮 TaskWrite 登记进 `## Touches`（anti-drift 由红转绿）。
+3. `provider-models.service.test.ts` 的 `[codex-models] model/list discovery empty-or-failed visible=0` 在 develop 基线同红（baseline 重跑逐字相同），本任务未触及 ⇒ baseline-equivalent，不作为本任务的引入红。
+
+### 续做轮 — AC 复验读数（2026-11-29）
+- AC1：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/model-config-write-path.test.ts` → tests 5 / pass 5 / fail 0，exit 0。
+- AC2：构造根（`package.json` 副本 + 顶层 node_modules 符号链接 + better-sqlite3 真实副本、`build/` 删除）→ `bash scripts/optional-deps-preflight.sh --root <root>` exit 1，stderr 逐字含 `ENV-MISSING native=better-sqlite3`、`FIX native=better-sqlite3 command="node scripts/repair-native-binding.mjs"`、`ENV-FAIL kind=environment-missing-native-binding`。
+- AC3：`--check` 缺件 exit 1（abi=137 + expected-at）；`--cache-dir ~/.npm/_prebuilds` 修复 exit 0（`status=repaired source=cache`）；随后 `--check` exit 0（`detail=ok`）；`node-v999` 伪缓存 → `REFUSED reason=no-matching-prebuild` exit 1 且未落盘；主检出 binding sha256 BEFORE=AFTER=`45cb92a1…e84f2`（未写共享 node_modules）。
+- AC4：`node --test scripts/repair-native-binding.test.mjs` → tests 8 / pass 8 / fail 0，exit 0。
+- AC5：`bash scripts/optional-deps-preflight.sh`（真根）→ exit 0，`PASS declared=5 present=5`。
+- AC6：`npm run typecheck` exit 0；`npm run lint` exit 0（仅既有 warning）。
+- AC7：`docs/operations/native-module-binding-recovery.md` 存在（4678 B），`ignore-scripts` 出现 4 次。
 
 ### 收尾
-- `git diff --name-only develop...HEAD`：`docs/operations/native-module-binding-recovery.md`、`scripts/optional-deps-preflight.sh`、`scripts/repair-native-binding.mjs`、`scripts/repair-native-binding.test.mjs`、`scripts/test.sh`、`tasks/gap-better-sqlite3-binding-lost-after-ignore-scripts-install.md`（task_write 后）。
-- `ANTI-DRIFT OK: … 5 actual file(s), all within declared Touches (8 glob(s))`。
+- 本任务自身提交的 `git diff --name-only develop...HEAD`：`docs/operations/native-module-binding-recovery.md`、`scripts/optional-deps-preflight.sh`、`scripts/repair-native-binding.mjs`、`scripts/repair-native-binding.test.mjs`、`scripts/test.sh`、`tasks/gap-better-sqlite3-binding-lost-after-ignore-scripts-install.md`（task_write 后）。
+- 本轮另带入（adopted，已登记 Touches）：`shared/asr/list/sensevoice-core/index.ts`、`shared/asr/list/sensevoice-core/falcon-sensevoice.d.ts`、`src/shared/asr/tests/sensevoiceCoreAdapter.test.ts`（逐字来自 `cb9cbb8e2`，仅为解除交付树 typecheck 阻塞）。
 - 任务正文在运行期间被 `cli:199511` 追加过两条 collateral Touches（`ef8da03de`，model-launch-spec / model-spawn-env，注明内容取自 gap-ac-024）；本次 task_write 原样保留，本任务未改这两个文件。
 
 ## Touches
@@ -173,13 +195,8 @@ exit=0
 - scripts/test.sh
 - docs/operations/native-module-binding-recovery.md (new)
 - tasks/gap-better-sqlite3-binding-lost-after-ignore-scripts-install.md
+- shared/asr/list/sensevoice-core/index.ts (adopted: 逐字来自 gap-ac332 的已提交修复 cb9cbb8e2，解除 typecheck 阻塞)
+- shared/asr/list/sensevoice-core/falcon-sensevoice.d.ts (adopted: 同上，new)
+- src/shared/asr/tests/sensevoiceCoreAdapter.test.ts (adopted: 同上，new)
 - server/modules/providers/tests/model-launch-spec.test.ts (collateral: 内容逐字取自 task/gap-ac-024-criterion-green-after-native-binding-repair)
 - server/modules/providers/tests/model-spawn-env.test.ts (collateral: 内容逐字取自 task/gap-ac-024-criterion-green-after-native-binding-repair)
-
-## Blocker
-
-**2026-11-29T12:40:58.163Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: __PERFILE__ duration_ms=15682 typecheck passed=false end_ms=1795955810710 [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,typecheck changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
-- run_id：wk-prod-anchor
-- session_id：0bcf884a-2ca1-4115-8180-a8ff7f583cb4
