@@ -116,6 +116,14 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'modules/database/repositories/sessions',
   'modules/debug-agent',
   'modules/diagnostics',
+  // TWENTY-THIRD RECORDED CHANGE (2026-11-30,
+  // gap-discussion-lane-records-lifecycle): the discussion lane's record store and
+  // lifecycle transitions land as a new `modules/discussions` directory. It imports
+  // only `server/shared/**` and itself, so it is a leaf (no inbound or outbound
+  // modules-peer edge, no SCC); added here and to
+  // cloudpit-goal-exit-gate.baseline.json together, exactly as the recorded-change
+  // contract requires.
+  'modules/discussions',
   'modules/file-tree',
   'modules/git',
   'modules/liaison',

@@ -100,7 +100,19 @@ type CreatedRow = { kind: 'created'; record: DiscussionRecord };
 type StateRow = { kind: 'state'; id: string; patch: DiscussionStatePatch };
 type DiscussionRow = CreatedRow | StateRow;
 
-const PATCH_KEYS = new Set(['lifecycle', 'endedAt', 'sidebarVisible']);
+/**
+ * The patch surface, as a frozen list rather than a module-level `Set`: the store has no
+ * module-level mutable state (the architecture ratchet reads `new Map|Set|WeakMap` at column 0).
+ */
+const PATCH_KEYS: readonly (keyof DiscussionStatePatch)[] = Object.freeze([
+  'lifecycle',
+  'endedAt',
+  'sidebarVisible',
+]);
+
+function isPatchKey(key: string): key is keyof DiscussionStatePatch {
+  return (PATCH_KEYS as readonly string[]).includes(key);
+}
 
 function requireNonEmpty(value: unknown, field: string): string {
   if (typeof value !== 'string' || value.trim() === '') {
@@ -160,7 +172,7 @@ function isDiscussionRecord(value: unknown): value is DiscussionRecord {
 function isStatePatch(value: unknown): value is DiscussionStatePatch {
   if (!isRecord(value)) return false;
   for (const key of Object.keys(value)) {
-    if (!PATCH_KEYS.has(key)) return false;
+    if (!isPatchKey(key)) return false;
   }
   if ('lifecycle' in value && value.lifecycle !== 'active' && value.lifecycle !== 'ended') return false;
   if ('endedAt' in value && value.endedAt !== null && typeof value.endedAt !== 'string') return false;
