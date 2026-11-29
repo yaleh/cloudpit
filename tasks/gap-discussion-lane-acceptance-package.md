@@ -20,7 +20,7 @@ depends_on:
 
 1. 新增 `scripts/verify-discussion-lane-acceptance.mjs`：参数 `--worktree`（必须是 goal 分支 worktree）、`--out`；调用 `acceptance-instance.mjs start/status/stop`，记录 candidate SHA、buildSha、URL/port/unit、真实浏览器登录与 fixture 会话截图；输出 `docs/evidence/discussion-lane-candidate.md`，明确“未人工通过”。
 2. 新增 `scripts/verify-discussion-lane-acceptance.test.mjs`：用合成/桩覆盖参数校验、证据字段、失败清理；不启动真实服务。
-3. 在 goal/GOAL-057 worktree 真实跑一次，记录候选与截图路径；不写 `discussion-lane-human-acceptance.json`。
+3. 在 goal/GOAL-057 worktree 真实跑一次，记录候选与截图路径；不写 `discussion-lane-human-acceptance.json`。浏览器验收使用 `localhost` 且独立 browser profile/context（cookie 不区分端口，复用生产浏览器会覆盖 `:3001` 的登录 cookie）；证据记录主机与端口。
 4. 不改产品代码；只新增脚本、测试与证据文档。
 5. 本任务依赖 `gap-discussion-lane-app-integration` 先把讨论 lane 接到真实应用；未接线前不启动人工验收候选。
 
