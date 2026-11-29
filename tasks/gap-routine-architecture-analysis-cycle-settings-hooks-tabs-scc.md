@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-cycle-settings-hooks-tabs-scc
 title: "architecture-analysis: 2-package SCC (settings/hooks <-> settings/tabs):
   the hook imports cockpitSessionStartSettingsController from tabs while the tab
   imports the hook."
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
