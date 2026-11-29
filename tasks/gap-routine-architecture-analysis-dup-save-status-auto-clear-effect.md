@@ -66,3 +66,17 @@ ADR-007（暗轴读数）：
 - `src/shared/hooks/useAutoClear.ts` (new)
 - `src/shared/tests/useAutoClear.test.tsx` (new)
 - `tasks/gap-routine-architecture-analysis-dup-save-status-auto-clear-effect.md`
+
+## Blocker
+
+**2026-11-29T12:36:27.557Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=typecheck: fan-in-ts-typecheck-gate: task gap-routine-architecture-analysis-dup-save-status-auto-clear-effect — Touches cover new/moved .ts files (1); type graph changed
+fan-in-ts-typecheck-gate: running ts-typecheck gate in worktree /data/home/yale/work/claudecodeui-worktrees/gap-routine-architecture-analysis-dup-save-status-auto-clear-effect...
+fan-in-ts-typecheck-gate: command [FALLBACK (loader-not-found)]: npx tsc --noEmit
+fan-in-ts-typecheck-gate: typecheck RED — BLOCKED (exit 1); do NOT fan in on scoped-green alone
+fan-in-ts-typecheck-gate: last lines:
+shared/asr/list/sensevoice-core/index.ts(24,38): error TS2307: Cannot find module '@falcon/sensevoice/node-production' or its corresponding type declarations.
+shared/asr/list/sensevoice-core/index.ts(25,64): error TS2307: Cannot find module '@falcon/sensevoice/node-production' or its corresponding type declarations.
+- run_id：wk-prod-anchor
+- session_id：790fc9cc-643d-44b9-a055-adf888bbab76

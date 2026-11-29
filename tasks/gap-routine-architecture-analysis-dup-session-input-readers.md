@@ -50,9 +50,10 @@ Share readRequiredSession(args) in an existing tools/sessions file (not a new to
   - develop（修复前）：`groupCount=18`，命中 `hash=e21fe63d4d66933d statements=4 tokens=65 lines=10 savable=10`，成员 `server/modules/mcp-gateway/tools/sessions/mcp-session-host-control.ts:160-169 readSessionStartInput` 与 `server/modules/mcp-gateway/tools/sessions/mcp-session-lifecycle.ts:337-346 readSessionInterruptInput` —— 逐字复现 finding 的 archgroup hash（e21fe63d）与「10 savable lines」。
   - worktree（修复后）：`groupCount=17`，`e21fe63d…` 组消失；两个 reader 变成一行 wrapper，`readRequiredSession` 是唯一实现。
 - `readRequiredSession(args)` 落在既有文件 `server/modules/mcp-gateway/tools/sessions/mcp-session-send.ts`（该文件不 import 任何同目录模块，是 family 的 sink，托管共享读不会闭合环；未新建 `tools/<x>/` 目录）。`grep -rn '"session" is required and must be a non-empty string' server/modules/mcp-gateway/` 只剩该定义处 1 条；8 处同形校验（host-control 的 start/close、lifecycle 的 interrupt、send、background、cancel-queued、reconfigure、draft）全部改为委托它。
-- `npx tsc --noEmit -p server/tsconfig.json` 通过；`npx oxlint server/modules/mcp-gateway/tools/sessions/` 无告警。
+- `npx tsc --noEmit -p server/tsconfig.json` 通过（修复轮当时树）；`npx oxlint server/modules/mcp-gateway/tools/sessions/` 无告警。
 - 相关单测 51/51 pass：`mcp-session-host-control` / `mcp-session-lifecycle` / `mcp-draft` / `mcp-session-background` / `mcp-cancel-queued` / `mcp-session-reconfigure` / `mcp-session-send`。
 - L_D archguard/phase-declare: docLines=0 codeLines=101 ratio=0.000 verdict=PASS
+- 2026-11-29 合并 develop（54c6b6e69）后复验：`grep -rn '"session" is required and must be a non-empty string' server/modules/mcp-gateway/` 本树 1 处（仅 `readRequiredSession` 定义），`git grep develop` 8 处 / 7 文件；两个命名 reader 仍是一行 wrapper；上述 7 个测试文件重跑 51/51 pass；anti-drift Touches 检查 7 actual files 全在声明内。本树 `npx tsc --noEmit -p server/tsconfig.json` 只剩 develop 既有的 `shared/asr/list/sensevoice-core/index.ts` TS2307（`@falcon/sensevoice/node-production`，另案 `gap-ac332-typecheck-red-sensevoice-core-falcon-import`），本任务 7 个 Touches 文件无诊断。
 
 ## Touches
 - `server/modules/mcp-gateway/tools/sessions/mcp-session-host-control.ts`
