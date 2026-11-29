@@ -2,7 +2,7 @@
 id: gap-e2e-playwright-browser-build-drift
 title: AC-108 假红源于 e2e 运行器的 Playwright/浏览器构建漂移：把 @playwright/test
   钉到锁文件版本，并在判据启动前由 owner 进程单飞补齐浏览器
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -153,13 +153,3 @@ worktree 内 `npx playwright test e2e/transcript-follow.spec.ts -g "AC-106"` →
 - scripts/e2e-browser-preflight.mjs
 - scripts/e2e-browser-preflight.test.mjs
 - tasks/gap-e2e-playwright-browser-build-drift.md
-
-## Blocker
-
-**2026-11-29T13:26Z — 已解除**：先前唯一未满足的 AC5 `npm run typecheck` 子句，其阻塞源 `shared/asr/list/sensevoice-core/index.ts` 的 `TS2307` 已随 develop 的 `1a36b6b68`（惰性加载 + `falcon-sensevoice.d.ts` 类型声明）消失；合并 develop `5e183a5dd` 后 `npm run typecheck` exit 0，最终再合并 `3b1f123f1` 后全部 5 条 AC 复跑仍全绿。
-
-**历史（2026-11-29T12:09:15.931Z）worker 未落地（exited-not-landed）**
-
-- 未落地原因：AC 未全勾（checked 4/5，剩余未勾 1）——续做只需验证并勾选 AC
-- run_id：wk-prod-anchor
-- session_id：1733352b-ce45-40a0-9bf2-62d582792e87
