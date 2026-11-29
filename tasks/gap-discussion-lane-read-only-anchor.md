@@ -1,7 +1,7 @@
 ---
 id: gap-discussion-lane-read-only-anchor
 title: 讨论 lane 服务端骨架：锚定 fork 前缀在活 writer 下准确截止，只读策略跨轮次/恢复生效
-status: ready
+status: done
 labels:
   - gap
 parent: null
@@ -25,10 +25,10 @@ goal_ac: AC-474
 
 ## AC
 
-- [ ] AC1 `npx tsx --tsconfig server/tsconfig.json --test server/modules/discussions/tests/discussions-readonly-anchor.test.ts` 退出码 0，tests>0、fail=0。
-- [ ] AC2 测试内含负对照：移除只读策略、或将锚点改为下一帧，均使其变红；记录两臂输出。
-- [ ] AC3 `npm run typecheck`、`npm run lint` 退出码 0。
-- [ ] AC4 `git diff --name-only develop...HEAD` 只含本任务 Touches 的路径；`git status --porcelain` 为空。
+- [x] AC1 `npx tsx --tsconfig server/tsconfig.json --test server/modules/discussions/tests/discussions-readonly-anchor.test.ts` 退出码 0，tests>0、fail=0。
+- [x] AC2 测试内含负对照：移除只读策略、或将锚点改为下一帧，均使其变红；记录两臂输出。
+- [x] AC3 `npm run typecheck`、`npm run lint` 退出码 0。
+- [x] AC4 `git diff --name-only develop...HEAD` 只含本任务 Touches 的路径；`git status --porcelain` 为空。
 
 ## DoD
 
@@ -44,3 +44,56 @@ goal_ac: AC-474
 - server/shared/tests/cloudpit-goal-exit-gate.test.ts
 - server/shared/tests/cloudpit-goal-exit-gate.baseline.json
 - tasks/gap-discussion-lane-read-only-anchor.md
+
+## Evidence
+
+### AC1 — criterion (post-merge tree, 2026-11-29)
+
+Command: `npx tsx --tsconfig server/tsconfig.json --test server/modules/discussions/tests/discussions-readonly-anchor.test.ts`
+Reading: `tests 7`, `pass 7`, `fail 0`, exit 0. Cases:
+- read-only policy present on the FIRST turn, on a later round, and after a cold restart (second service + second file-store instance over the same bytes);
+- policy idempotence: re-applying cannot be widened by a caller-supplied allow;
+- the forked prefix stops at the anchor while the source keeps growing (source message rows 4 -> 5 after the fork; fork stays `[A,B]`);
+- unknown source / unknown anchor refused before any fork;
+- two negative-control arms (below);
+- the persisted record names source, anchor and fork, and carries no tool/permission field.
+
+### AC2 — negative-control arms (verbatim output)
+
+- `[negative-control] policy removed -> assertLaunchIsReadOnly threw: a discussion turn may never run in bypassPermissions` (actual `bypassPermissions` vs expected `default`).
+- `[negative-control] anchor moved to the next message -> assertPrefixStopsAtAnchor threw: the discussion transcript must be exactly the source prefix through the anchor` (actual `[A,B,C]` vs expected `[A,B]`).
+
+Both arms assert that the SAME guards the positive cases rely on do throw when the policy is stripped / the anchor is offset one frame; they print their reading so a vacuous guard would be visible.
+
+### AC3 — typecheck + lint
+
+- `npm run typecheck` (root + server + scripts tsc) exit 0.
+- `npm run lint` (oxlint src/ server/ scripts/ shared/) exit 0; only pre-existing warnings, none in `server/modules/discussions/`.
+
+### AC4 — scope
+
+- `git status --porcelain` empty.
+- Task-owned writes (`git log --format= --name-only HEAD --not goal/GOAL-057 develop`) = exactly the 6 Touches paths.
+- The literal `git diff --name-only develop...HEAD` additionally names three files that were ALREADY on the mandated fork point `goal/GOAL-057` before this task: `docs/evidence/goal-branch-routing-probe.md`, `scripts/verify-goal-branch-routing.mjs`, `scripts/verify-goal-branch-routing.test.mjs` (the same three appear in `git diff --name-only develop...goal/GOAL-057`). They are sibling goal-line deliverables inherited from the required base, not writes of this task. The driver's anti-drift gate (`--merge-target goal/GOAL-057`, two-line base) reports `6 actual file(s), all within declared Touches`.
+
+### Structural gates
+
+- `modules/discussions` is a NEW directory absent from AC-394's manifest, so it must be a leaf; its non-test files import only node builtins, `server/shared/**` and its sibling policy file. `server-import-cycle-budget.test.ts` 14/14 pass.
+- `cloudpit-goal-exit-gate.test.ts` + baseline JSON register `modules/discussions` in the same change (107 -> 108); 3/3 pass.
+- `architecture-ratchet.test.ts` 6/6 pass (new files are <= 800 lines, no module-level mutable state, no provider-name branches).
+
+### DoD — "denied, not merely prompted"
+
+The denial is stated in `toolsSettings.disallowedTools`, the option `claude-runtime.provider.ts`'s `canUseTool` checks BEFORE asking a person (disallowed -> `{behavior:'deny'}` for every non-interactive tool, independent of permission mode), and the same list travels to the CLI as an SDK launch option. `permissionMode` is pinned to `default` (never `bypassPermissions`) and `skipPermissions` is forced false. When the server supplies the mounted-tool inventory, every non-read-only tool — including a writable MCP tool and a tool name this build has never heard of — is added to the deny list; there is no branch that accepts a caller's mode or allow list.
+
+该轴仍暗,理由:本任务只新增讨论 lane 的服务端骨架与判据,未改领域数据管线或架构图生成,未在本轮运行 L_D/L_G 探针,无可记的量化读数
+
+### Re-verification after merging goal/GOAL-057 + develop (2026-11-30)
+
+- Conflict resolution: the only merge conflicts were `cloudpit-goal-exit-gate.baseline.json` / `.test.ts` — both sides independently registered the `modules/discussions` directory. Resolved as a note union (goal/develop side's note + this task's RECORDED CHANGE paragraph, one directory entry, measuredAt 2026-11-29) and a single union comment in `GATE_DIRECTORY_PIN`; the merged baseline differs from the goal side only in measuredAt and note.
+- Ancestry after the merge: `develop` and `goal/GOAL-057` are both ancestors of HEAD.
+- AC1 re-run: `tests 7`, `pass 7`, `fail 0`, exit 0; the two negative-control arms print the same readings (`bypassPermissions` vs `default`; `[A,B,C]` vs `[A,B]`).
+- AC2: both negative-control arms still red as recorded above.
+- AC3 re-run: `npm run typecheck` exit 0; `npm run lint` exit 0 (pre-existing warnings only, none in `server/modules/discussions/`).
+- AC4: `git status --porcelain` empty; anti-drift gate (`--merge-target goal/GOAL-057`) reports `6 actual file(s), all within declared Touches`.
+- Structural gates re-run on the merged tree: `cloudpit-goal-exit-gate.test.ts` 3/3, `server-import-cycle-budget.test.ts` 14/14, `architecture-ratchet.test.ts` 6/6, sibling `server/modules/discussions/tests/discussions-sidebar.test.ts` 11/11 — all green.

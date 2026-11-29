@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-taskmaster-status-response-block
 title: "architecture-analysis: Two 22-line child-process callbacks (archgroup
   6fdfe82d, 131 tokens) that broadcast via WebSocket then emit the identical
   res.json success body / res.status("
-status: needs-human
+status: done
 labels:
   - gap
   - routine-filed
@@ -49,6 +49,8 @@ Extract respondTaskmasterResult(res,{projectId,projectPath,taskId,label},result)
 - 机械复核：`grep -n respondTaskmasterResult server/modules/taskmaster/taskmaster.routes.ts` → 定义 1 处（:73）+ 调用 2 处（:778、:803）。`label.successMessage` / `label.error` 各出现 1 次，响应体形状不再有第二份。
 - 实跑证据：`npx tsx --tsconfig server/tsconfig.json --test server/modules/taskmaster/tests/taskmaster.routes.test.ts` → tests 5 / pass 5 / fail 0；新增用例 `TaskMaster mutation routes share one success/failure response shaper` 逐臂覆盖两条路由的 success + 500 error（各自的 message / error 文案保持不变），并断言成功臂各广播一帧、失败臂不广播。
 - `npx oxlint server/modules/taskmaster/taskmaster.routes.ts server/modules/taskmaster/tests/taskmaster.routes.test.ts` → exit 0。
+- 2026-11-30 复验（第二轮 worker，worktree 已 merge develop `1dd54add8`）：`wc -l server/modules/taskmaster/taskmaster.routes.ts` → 1472，等于 `server/shared/tests/architecture-ratchet.baseline.json` 的 1472（上一轮 suite 报的 1479 已由 `ba7d1bfa6` 修平，读数未上调）。
+- 复验读数：`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → tests 6 / pass 6 / fail 0；`npx tsc --noEmit -p tsconfig.json`、`-p server/tsconfig.json`、`-p scripts/tsconfig.json` 三条 typecheck 均 exit 0（上一轮的 sensevoice TS2307 随 develop 合入 `891673312` 消失）；`--test server/modules/taskmaster/tests/taskmaster.routes.test.ts` → tests 5 / pass 5 / fail 0；`anti-drift-touches-check --merge-target develop` → `ANTI-DRIFT OK`（2 actual file(s) 全在 Touches 内）。
 
 该轴仍暗,理由:本次为重复响应代码提取，无分歧轴可测
 
@@ -64,3 +66,4 @@ Extract respondTaskmasterResult(res,{projectId,projectPath,taskId,label},result)
 - 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/modules/taskmaster/taskmaster.routes.ts 1472→1479 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,server/shared/tests/architecture-ratchet.test.ts,typecheck,server/shared/tests/architecture-ratchet.test.ts changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
 - run_id：wk-prod-anchor
 - session_id：876048f2-43bf-4fa7-8c74-3df9aa63c0ae
+- 2026-11-30 复验结论：oversize 1479 已在 `ba7d1bfa6` 修平到 1472（=基线）；typecheck 的两条 sensevoice TS2307 随 develop 合入 `891673312`（本地 `falcon-sensevoice.d.ts` + 调用期动态 import）消失；本轮单跑 ratchet / typecheck / 本任务测试 / anti-drift 均为绿。

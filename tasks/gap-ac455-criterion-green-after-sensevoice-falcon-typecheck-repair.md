@@ -1,7 +1,7 @@
 ---
 id: gap-ac455-criterion-green-after-sensevoice-falcon-typecheck-repair
 title: AC-455 退出结构门仅因 typecheck 的 TS2307（@falcon/sensevoice）判红：待 AC-332 修复完成后整链复验
-status: todo
+status: done
 labels:
   - gap
   - defect
@@ -57,12 +57,12 @@ shared/asr/list/sensevoice-core/index.ts(25,64): error TS2307: Cannot find modul
 
 ## AC
 
-- [ ] AC1 存在性闸逐字执行判据里的 `for f in server/shared/tests/cloudpit-goal-exit-gate.test.ts server/shared/tests/cloudpit-brand-env.test.ts server/shared/tests/cloudpit-data-root.test.ts server/modules/assets/tests/cloudpit-assets-dual-root.test.ts server/shared/tests/settings-file.test.ts server/shared/tests/image-attachments.test.ts server/modules/assets/tests/image-assets.service.test.ts server/modules/websocket/tests/chat-attachment-filter.test.ts electron/tests/cloudpit-userdata-migration.test.mjs; do [ -f "$f" ] || { echo "缺判据文件：$f" >&2; exit 1; }; done`，exit 0 且输出不含「缺判据文件」。
-- [ ] AC2 8 个 server 判据文件原样执行 `npx tsx --tsconfig server/tsconfig.json --test <上列 8 个 server 文件>`，exit 0，汇总段含 `fail 0`（当前基线 75 tests / 75 pass / 0 fail，若集合增长如实写新值）。
-- [ ] AC3 electron 判据文件 `npx tsx --tsconfig server/tsconfig.json --test electron/tests/cloudpit-userdata-migration.test.mjs`，exit 0，汇总段含 `fail 0`（当前基线 4 tests / 4 pass / 0 fail）。
-- [ ] AC4 `npm run typecheck` exit 0，输出不含 `error TS`；同时记录 `grep -n "@falcon/sensevoice" shared/asr/list/sensevoice-core/index.ts` 与 `ls node_modules/@falcon` 的读数，说明修复来自 AC-332 任务选择的本地声明或注入，而不是把外部包装进 `node_modules`。
-- [ ] AC5 `npm run lint` exit 0。
-- [ ] AC6 判据整链一次执行：把 AC1–AC5 串成与 `goals/AC-455-*.md` 的 `criterion` 一字不差的一条命令，整体 exit 0；记录实测墙钟并与记录级 `timeoutMs=150000` 对比。
+- [x] AC1 存在性闸逐字执行判据里的 `for f in server/shared/tests/cloudpit-goal-exit-gate.test.ts server/shared/tests/cloudpit-brand-env.test.ts server/shared/tests/cloudpit-data-root.test.ts server/modules/assets/tests/cloudpit-assets-dual-root.test.ts server/shared/tests/settings-file.test.ts server/shared/tests/image-attachments.test.ts server/modules/assets/tests/image-assets.service.test.ts server/modules/websocket/tests/chat-attachment-filter.test.ts electron/tests/cloudpit-userdata-migration.test.mjs; do [ -f "$f" ] || { echo "缺判据文件：$f" >&2; exit 1; }; done`，exit 0 且输出不含「缺判据文件」。
+- [x] AC2 8 个 server 判据文件原样执行 `npx tsx --tsconfig server/tsconfig.json --test <上列 8 个 server 文件>`，exit 0，汇总段含 `fail 0`（当前基线 75 tests / 75 pass / 0 fail，若集合增长如实写新值）。
+- [x] AC3 electron 判据文件 `npx tsx --tsconfig server/tsconfig.json --test electron/tests/cloudpit-userdata-migration.test.mjs`，exit 0，汇总段含 `fail 0`（当前基线 4 tests / 4 pass / 0 fail）。
+- [x] AC4 `npm run typecheck` exit 0，输出不含 `error TS`；同时记录 `grep -n "@falcon/sensevoice" shared/asr/list/sensevoice-core/index.ts` 与 `ls node_modules/@falcon` 的读数，说明修复来自 AC-332 任务选择的本地声明或注入，而不是把外部包装进 `node_modules`。
+- [x] AC5 `npm run lint` exit 0。
+- [x] AC6 判据整链一次执行：把 AC1–AC5 串成与 `goals/AC-455-*.md` 的 `criterion` 一字不差的一条命令，整体 exit 0；记录实测墙钟并与记录级 `timeoutMs=150000` 对比。
 
 ## DoD
 
@@ -71,6 +71,55 @@ shared/asr/list/sensevoice-core/index.ts(25,64): error TS2307: Cannot find modul
 - **前一次为何没兜住（照实写进证据）**：`gap-ac455-exit-gate-carrier`（done，2026-10-31，develop `3b8d98ac0`）是当时的整链复验；破坏提交 `124914255` 于 2026-11-26 才落地，且 GOAL-053 已 achieved 离开复验扫描，所以那次绿没有覆盖后来的破坏。本任务不修改判据，翻绿只能来自 AC-332 的修复。
 - **隔离面**：`git diff --name-only develop...HEAD` 只列出 `tasks/gap-ac455-criterion-green-after-sensevoice-falcon-typecheck-repair.md`；本任务不改生产代码、不改判据文件与基线。
 - **失败形态可读**：若依赖完成后 `npm run typecheck` 仍红，不要用排除/忽略换绿；停下并 park `needs-human`，附两条 tsc 错与 `git log -1 -- shared/asr/list/sensevoice-core/index.ts` 原文。
+
+## Evidence
+
+### 复验环境
+- worktree：`/data/home/yale/work/claudecodeui-worktrees/gap-ac455-criterion-green-after-sensevoice-falcon-typecheck-repair`，分支 `task/gap-ac455-criterion-green-after-sensevoice-falcon-typecheck-repair`，基 `develop` `1dd54add8`；node_modules 由 dispatch-worktree-setup 链接（`node_modules -> /data/home/yale/work/claudecodeui/node_modules`）。
+- 前置：AC-332 修复已落地 develop — `git merge-base --is-ancestor 891673312 develop` exit 0；`shared/asr/list/sensevoice-core/falcon-sensevoice.d.ts`（3642 bytes）与 `installSenseVoiceCore` 内的调用时 `await import(...)` 均在 develop 树上。
+- `ls node_modules/@falcon` → `ls: cannot access 'node_modules/@falcon': No such file or directory`（exit 2，与立案时一致）。
+
+### AC1 存在性闸
+判据里的 `for f in <9 files>; do [ -f "$f" ] || { echo "缺判据文件：$f" >&2; exit 1; }; done` 逐字执行 → **exit 0**，输出无「缺判据文件」，墙钟 5 ms。
+
+### AC2 8 个 server 判据文件
+`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/cloudpit-goal-exit-gate.test.ts server/shared/tests/cloudpit-brand-env.test.ts server/shared/tests/cloudpit-data-root.test.ts server/modules/assets/tests/cloudpit-assets-dual-root.test.ts server/shared/tests/settings-file.test.ts server/shared/tests/image-attachments.test.ts server/modules/assets/tests/image-assets.service.test.ts server/modules/websocket/tests/chat-attachment-filter.test.ts` → **exit 0**，墙钟 2374 ms；汇总 `ℹ tests 75` / `ℹ pass 75` / `ℹ fail 0`。
+
+### AC3 electron 判据
+`npx tsx --tsconfig server/tsconfig.json --test electron/tests/cloudpit-userdata-migration.test.mjs` → **exit 0**，墙钟 517 ms；汇总 `ℹ tests 4` / `ℹ pass 4` / `ℹ fail 0`。
+
+### AC4 typecheck 与 `@falcon` 读数
+- `npm run typecheck` → **exit 0**，墙钟 29579 ms（三条 tsc：`tsconfig.json` / `server/tsconfig.json` / `scripts/tsconfig.json` 全部完成）；`grep -c 'error TS'` = **0**。
+- `grep -n "@falcon/sensevoice" shared/asr/list/sensevoice-core/index.ts` 原文：
+  - `5: * ONLY the Apache-2.0 '@falcon/sensevoice' public entrypoints plus this`
+  - `27:} from '@falcon/sensevoice/node-production';`（`import type`，由本地 `falcon-sensevoice.d.ts` 提供声明）
+  - `37:const FALCON_SENSEVOICE_NODE_PRODUCTION = '@falcon/sensevoice/node-production';`
+  - `56:      `sensevoice-core requires the optional '@falcon/sensevoice/node-production' engine package, ` +`
+- `ls node_modules/@falcon` → ENOENT（exit 2）；`shared/asr/list/sensevoice-core/falcon-sensevoice.d.ts` 存在（3642 bytes）。
+- 结论：翻绿来自 AC-332 选择的「本地 `falcon-sensevoice.d.ts` 类型声明 + 调用时惰性 `import()`」，不是把外部包安装/包装进 `node_modules`。
+
+### AC5 lint
+`npm run lint` → **exit 0**，墙钟 13885 ms（仅既有 warning，无 error）。
+
+### AC6 判据整链
+与 `goals/AC-455-*.md` 的 `criterion` 一字不差的一整条命令（`bash -c '<判据原文>'`）→ **exit 0**，实测墙钟 **46080 ms** < 记录级 `timeoutMs=150000`；链内两次汇总分别为 `tests 75 / pass 75 / fail 0` 与 `tests 4 / pass 4 / fail 0`，`grep -c 'error TS'` = 0，无「缺判据文件」。
+
+### DoD 账本翻正（判据自身）
+`.quay/gate-events.jsonl` 中 `grep '"AC-455"'` 的事件：
+- 旧 fail：`timestamp 2026-11-29T13:05:24.107Z`，`verdict fail`，reason `acceptance failed (exit 2) — … shared/asr/list/sensevoice-core/index.ts(24,38): error TS2307: Cannot find module '@falcon/sensevoice/node-production' …`。
+- 翻正 pass（goal-cli）：`timestamp 2026-11-29T13:09:32.580Z`，`treeSha c490b63d29ca8641fd17ab2e2648542425a12fbd`，reason `acceptance passed (exit 0)`。
+- 最近一次 pass（goal-sweep）：`timestamp 2026-11-29T14:56:22.363Z`，`treeSha e7aa65641b8a23b0f19c3d5f9975a80c07c932dd`，`criterionHash c4bf6234b9be462b`，reason `acceptance passed (exit 0)`。
+- 本任务 dry-run 复现：`quay goal gate AC-455 --dry-run --json --root <worktree>` → exit 0；`"verdict": "pass"`、`"cause": null`、`"reason": "acceptance passed (exit 0)"`、`"timeoutMs": 150000`、`timestamp 2026-11-29T16:11:16.327Z`、`treeSha 98e25bbfaf647cf26a78349057f0b3c62a4b0be2`。
+
+### 前一次为何没兜住（照实）
+`gap-ac455-exit-gate-carrier`（done，2026-10-31，develop `3b8d98ac0`）是当时的整链复验；破坏提交 `124914255` 于 2026-11-26 才落地，且 GOAL-053 已 achieved 离开复验扫描，所以那次绿没有覆盖后来的破坏。本任务不修改判据一字，翻绿只来自 AC-332 的修复。
+
+### 隔离面
+`git diff --name-only develop...HEAD` 只列出 `tasks/gap-ac455-criterion-green-after-sensevoice-falcon-typecheck-repair.md`；本任务不改生产代码、判据文件与基线。
+
+合并 develop 后补注（2026-11-30）：`task_write` 的提交已被 ABI 传播到 develop tip（`64b4b1507`），因此合并后 `git diff --name-only develop...HEAD` 为**空**、`git diff --stat develop HEAD -- tasks/<本任务>.md` 也为空（与 develop 逐字节一致）。按任务起始 tip 计，`git diff --name-only 1dd54add8 03c9b9b6a` 只列出 `tasks/gap-ac455-criterion-green-after-sensevoice-falcon-typecheck-repair.md`——即本任务仍然只改任务文件，零生产代码/判据/基线改动。
+
+该轴仍暗,理由:本任务是判据复验，仅改任务文件，不新增包或目录结构，架构读数不受影响。
 
 ## Touches
 
