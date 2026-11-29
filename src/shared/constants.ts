@@ -30,7 +30,10 @@ import type {
  * while every subpackage already depends on the root.
  */
 export type UserPreferences = {
-  theme: 'light' | 'dark';
+  // The light/dark theme, the composer's send key and `voiceShortcuts` are
+  // DEVICE settings and deliberately absent here: see
+  // `src/shared/settings/deviceSettings.ts`. They are not written to, or
+  // hydrated from, the account copy.
   userLanguage: string;
   tasksEnabled: boolean;
   projectSortOrder: 'name' | 'date';

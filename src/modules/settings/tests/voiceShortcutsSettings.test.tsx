@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 
-import { fireEvent, render, waitFor } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { beforeEach, test, vi } from 'vitest';
 
 import VoiceSettingsTab from '@/modules/settings/tabs/VoiceSettingsTab';
+import {
+  __resetDeviceSettingsForTests,
+  DEVICE_SETTINGS_STORAGE_KEY,
+} from '@/shared/settings/deviceSettings';
 import { readStoredVoiceShortcuts } from '@/shared/voice/voiceShortcuts';
-import { resetUserPreferences } from '@/shared/settings/userSettings';
 
 /**
  * Settings → Voice → Keyboard shortcuts, read as the user experiences it: enable the
@@ -58,10 +61,15 @@ vi.mock('@/shared/hooks/useVoiceClientAsrStatus', () => ({
 beforeEach(() => {
   savePreferences.mockClear();
   localStorage.clear();
-  // The preference store is a module-level singleton; without this its in-memory
+  // The device store is a module-level singleton; without this its in-memory
   // copy would carry one case's binding into the next.
-  resetUserPreferences();
+  __resetDeviceSettingsForTests();
 });
+
+const deviceBlob = (): Record<string, unknown> => {
+  const raw = localStorage.getItem(DEVICE_SETTINGS_STORAGE_KEY);
+  return raw === null ? {} : JSON.parse(raw) as Record<string, unknown>;
+};
 
 const masterSwitch = (view: ReturnType<typeof render>): HTMLButtonElement =>
   view.getByRole('switch', { name: 'Enable voice shortcuts' }) as HTMLButtonElement;
@@ -77,7 +85,7 @@ const capture = (
   fireEvent.keyDown(control, keyDown);
 };
 
-test('the master switch persists the setting and its bindings through the preference store', async () => {
+test('the master switch persists the setting and its bindings on this device', async () => {
   const view = render(<VoiceSettingsTab />);
 
   const toggle = masterSwitch(view);
@@ -89,14 +97,11 @@ test('the master switch persists the setting and its bindings through the prefer
   assert.equal(masterSwitch(view).getAttribute('aria-checked'), 'true');
   assert.equal(readStoredVoiceShortcuts().enabled, true, 'the reader the controller uses sees it immediately');
 
-  // The mirror is written synchronously; the server copy is debounced, so the case
-  // waits for the request rather than assuming it already happened.
-  await waitFor(
-    () => assert.ok(savePreferences.mock.calls.length > 0, 'the setting was never sent to the server'),
-    { timeout: 4_000 },
-  );
-  const sent = savePreferences.mock.calls[savePreferences.mock.calls.length - 1][0] as Record<string, unknown>;
-  assert.equal((sent.voiceShortcuts as { enabled: boolean }).enabled, true);
+  // The device blob is written synchronously; no account request is made at all,
+  // not even after the preference store's debounce would have elapsed.
+  assert.equal((deviceBlob().voiceShortcuts as { enabled: boolean }).enabled, true);
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  assert.equal(savePreferences.mock.calls.length, 0, 'a device setting must never be sent to the account');
 });
 
 test('a captured chord is displayed in canonical form and read back by the shared reader', () => {
@@ -158,7 +163,7 @@ test('an ordinary combination carries no warning', () => {
   assert.equal(view.queryByTestId('voice-shortcut-dictation-conflict'), null);
 });
 
-test('the send-on-stop and cross-surface-cancel options persist through the preference store', async () => {
+test('the send-on-stop and cross-surface-cancel options persist on this device', async () => {
   const view = render(<VoiceSettingsTab />);
 
   const sendOnStop = view.getByRole('switch', { name: 'Send when stopped by shortcut' }) as HTMLButtonElement;
@@ -174,14 +179,11 @@ test('the send-on-stop and cross-surface-cancel options persist through the pref
   assert.equal(readStoredVoiceShortcuts().dictationSendOnStop, true);
   assert.equal(readStoredVoiceShortcuts().crossSurfaceCancel, true);
 
-  await waitFor(
-    () => assert.ok(savePreferences.mock.calls.length > 0, 'the settings were never sent to the server'),
-    { timeout: 4_000 },
-  );
-  const sent = savePreferences.mock.calls[savePreferences.mock.calls.length - 1][0] as Record<string, unknown>;
-  const stored = sent.voiceShortcuts as { dictationSendOnStop: boolean; crossSurfaceCancel: boolean };
+  const stored = deviceBlob().voiceShortcuts as { dictationSendOnStop: boolean; crossSurfaceCancel: boolean };
   assert.equal(stored.dictationSendOnStop, true);
   assert.equal(stored.crossSurfaceCancel, true);
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  assert.equal(savePreferences.mock.calls.length, 0, 'device bindings must not be PATCHed to the account');
 });
 
 test('the clear binding is captured, shown and cleared like the others', () => {

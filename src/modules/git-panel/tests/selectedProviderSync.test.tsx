@@ -69,7 +69,7 @@ test('an unrelated preference change does not change the reported provider', () 
   const { result } = renderHook(() => useSelectedProvider());
 
   act(() => {
-    writeUserPreference('theme', 'dark');
+    writeUserPreference('userLanguage', 'de');
   });
 
   assert.equal(result.current, 'codex');
