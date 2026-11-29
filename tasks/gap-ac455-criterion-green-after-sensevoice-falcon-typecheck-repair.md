@@ -117,6 +117,8 @@ shared/asr/list/sensevoice-core/index.ts(25,64): error TS2307: Cannot find modul
 ### 隔离面
 `git diff --name-only develop...HEAD` 只列出 `tasks/gap-ac455-criterion-green-after-sensevoice-falcon-typecheck-repair.md`；本任务不改生产代码、判据文件与基线。
 
+合并 develop 后补注（2026-11-30）：`task_write` 的提交已被 ABI 传播到 develop tip（`64b4b1507`），因此合并后 `git diff --name-only develop...HEAD` 为**空**、`git diff --stat develop HEAD -- tasks/<本任务>.md` 也为空（与 develop 逐字节一致）。按任务起始 tip 计，`git diff --name-only 1dd54add8 03c9b9b6a` 只列出 `tasks/gap-ac455-criterion-green-after-sensevoice-falcon-typecheck-repair.md`——即本任务仍然只改任务文件，零生产代码/判据/基线改动。
+
 该轴仍暗,理由:本任务是判据复验，仅改任务文件，不新增包或目录结构，架构读数不受影响。
 
 ## Touches
