@@ -112,9 +112,9 @@ AC-108 readings: deltasDelivered=22, growthStepsInStream=22, unpinnedFrames=[], 
 
 同一 worktree 内 `npx playwright test e2e/transcript-follow.spec.ts -g "AC-106"` → **exit 0**，`1 passed (14.4s)`，墙钟 `WALL=15.28s`；stdout 同样含 `[e2e] browsers: ready — …` 行，证明同一 `playwright.config.ts` 求值路径未被预检弄坏。
 
-### 收尾复验轮（2026-11-29T13:26Z，合并 develop `5e183a5dd` 后）
+### 收尾复验轮（2026-11-29T13:26Z–13:45Z，develop `5e183a5dd` 与再次合并后的 `3b1f123f1`）
 
-worktree HEAD = `c5583971e`（`Merge branch 'develop'`，合并目标 `5e183a5dd`）。本轮不新增代码，在最新 develop 上重跑全部 5 条 AC；develop 的 `1a36b6b68 fix(asr): load @falcon/sensevoice node-production lazily` 已带来 `shared/asr/list/sensevoice-core/falcon-sensevoice.d.ts`，先前的 `TS2307` 红已消失。
+worktree 先后合并 develop `5e183a5dd`（HEAD `c5583971e`）与 `3b1f123f1`（HEAD `1e63b363b`，develop 已完全并入，`HEAD..develop` = 0）。本轮不新增代码，在最新 develop 上重跑全部 5 条 AC。develop 的 `1a36b6b68 fix(asr): load @falcon/sensevoice node-production lazily` 已带来 `shared/asr/list/sensevoice-core/falcon-sensevoice.d.ts`，先前的 `TS2307` 红已消失。下表为**最终合并后**（HEAD `1e63b363b`）的读数；`c5583971e` 轮的读数与之同形（AC3 墙钟 21.77s、AC4 墙钟 14.65s）。
 
 ### AC1 钉版与锁一致 → 绿（exit 0）
 
@@ -123,25 +123,25 @@ worktree HEAD = `c5583971e`（`Merge branch 'develop'`，合并目标 `5e183a5dd
 
 ### AC2 预检单测 → 绿（exit 0）
 
-`node --test scripts/e2e-browser-preflight.test.mjs` → exit 0，`ℹ tests 5` / `ℹ pass 5` / `ℹ fail 0` / `duration_ms 56.19`；5 条用例名同上一轮（(a) ready / (b) missing / (c) failed / (d) re-entrant / (e) lock-wait）。
+`node --test scripts/e2e-browser-preflight.test.mjs` → exit 0，`ℹ tests 5` / `ℹ pass 5` / `ℹ fail 0`；5 条用例名同上一轮（(a) ready / (b) missing / (c) failed / (d) re-entrant / (e) lock-wait）。
 
-### AC3 判据真绿 → 绿（exit 0，修后新读数）
+### AC3 判据真绿 → 绿（exit 0，最终合并后新读数）
 
-- worktree 内 `npx playwright test e2e/transcript-follow.spec.ts -g "AC-108"` → **exit 0**，`1 passed (20.7s)`，墙钟 `WALL=21.77s`（Playwright 自报时长与 `npx` 整条命令墙钟都如实记录，未套用 AC expect 的 20s 口径）。
+- worktree 内 `npx playwright test e2e/transcript-follow.spec.ts -g "AC-108"` → **exit 0**，`1 passed (21.1s)`，墙钟 `WALL=22.12s`（Playwright 自报时长与 `npx` 整条命令墙钟都如实记录，未套用 AC expect 的 20s 口径）。
 - stdout 预检行：`[e2e] browsers: ready — chromium@1243, chromium-headless-shell@1243, ffmpeg@1011 present in /home/yale/.cache/ms-playwright`。
 - `AC-108 readings` 关键字段：`"deltasDelivered":22`、`"growthStepsInStream":22`、`"unpinnedFrames":[]`、`"minGapPx":0`、`"rowCountsDuringStream":[1]`、`"maxLastRowHeightPx":1671`、`"paneClientHeight":496`、`"maxGrowthFrameGapPx":0`、`"nodeRuns":[1]`、`finalizeAt:7906`、`settleFrame:343`、`stampChanges:21`、`frameKinds={loading_progress:17, stream_delta:22, stream_end:1, …}`。
 
 ### AC4 配置不波及别的判据 → 绿（exit 0）
 
-worktree 内 `npx playwright test e2e/transcript-follow.spec.ts -g "AC-106"` → **exit 0**，`1 passed (13.8s)`，墙钟 `WALL=14.65s`；stdout 同样含 `[e2e] browsers: ready — …` 行。
+worktree 内 `npx playwright test e2e/transcript-follow.spec.ts -g "AC-106"` → **exit 0**，`1 passed (14.5s)`，墙钟 `WALL=15.42s`；stdout 同样含 `[e2e] browsers: ready — …` 行。
 
 ### AC5 变更面与静态门 → 绿（exit 0）
 
-- 变更面（`merge-base HEAD develop` = `5e183a5dd`）：`git diff --stat $(git merge-base HEAD develop)...HEAD -- src/ e2e/transcript-follow.spec.ts` → 空。
-- delta 文件恰为 Touches 的 6 个：`package.json`、`package-lock.json`、`playwright.config.ts`、`scripts/e2e-browser-preflight.mjs`、`scripts/e2e-browser-preflight.test.mjs`、`tasks/gap-e2e-playwright-browser-build-drift.md`。
+- 变更面（最终 `merge-base HEAD develop` = `3b1f123f1`）：`git diff --stat $(git merge-base HEAD develop)...HEAD -- src/ e2e/transcript-follow.spec.ts` → 空。
+- delta 文件恰为本任务 Touches 内的 5 个代码/配置改动：`package.json`、`package-lock.json`、`playwright.config.ts`、`scripts/e2e-browser-preflight.mjs`、`scripts/e2e-browser-preflight.test.mjs`（本任务文件已随 `task_write` 进 develop，故不再出现在 delta 中；其内容即本任务文件本身）。
 - anti-drift：`anti-drift-touches-check --task gap-e2e-playwright-browser-build-drift --worktree <wt> --merge-target develop` → `ANTI-DRIFT OK … 6 actual file(s), all within declared Touches (6 glob(s))`，exit 0。
-- `npm run lint` → **exit 0**。
-- `npm run typecheck` → **exit 0**（root + server + scripts 三个 tsc 全过；先前 develop 既有 `TS2307` 已由 `1a36b6b68` 修复）。
+- `npm run lint` → **exit 0**（最终合并后复跑）。
+- `npm run typecheck` → **exit 0**（root + server + scripts 三个 tsc 全过；最终合并后复跑；先前 develop 既有 `TS2307` 已由 `1a36b6b68` 修复）。
 
 该轴仍暗,理由:本任务是 e2e 运行器工具链/浏览器供应修复，未改变模块或目录结构，架构 L_D/L_G 轴（archguard cycles/fileCount/entityCount）不受本 delta 影响。
 
@@ -156,7 +156,7 @@ worktree 内 `npx playwright test e2e/transcript-follow.spec.ts -g "AC-106"` →
 
 ## Blocker
 
-**2026-11-29T13:26Z — 已解除**：先前唯一未满足的 AC5 `npm run typecheck` 子句，其阻塞源 `shared/asr/list/sensevoice-core/index.ts` 的 `TS2307` 已随 develop 的 `1a36b6b68`（惰性加载 + `falcon-sensevoice.d.ts` 类型声明）消失；合并 develop `5e183a5dd` 后 `npm run typecheck` exit 0，AC1–AC5 全部复验绿。
+**2026-11-29T13:26Z — 已解除**：先前唯一未满足的 AC5 `npm run typecheck` 子句，其阻塞源 `shared/asr/list/sensevoice-core/index.ts` 的 `TS2307` 已随 develop 的 `1a36b6b68`（惰性加载 + `falcon-sensevoice.d.ts` 类型声明）消失；合并 develop `5e183a5dd` 后 `npm run typecheck` exit 0，最终再合并 `3b1f123f1` 后全部 5 条 AC 复跑仍全绿。
 
 **历史（2026-11-29T12:09:15.931Z）worker 未落地（exited-not-landed）**
 
