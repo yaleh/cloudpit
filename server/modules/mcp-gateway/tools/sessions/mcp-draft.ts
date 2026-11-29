@@ -52,7 +52,9 @@ import { MCP_ERROR_CODES, McpToolError } from '../shared/mcp-error-envelope.js';
 import type { McpPrincipal } from '../shared/mcp-gateway.auth.js';
 import type { McpReadToolContext, McpReadToolSeam } from '../shared/mcp-read-contract.js';
 import type { McpWriteToolSeam } from '../shared/mcp-write-contract.js';
+
 import type { McpControlCaller, McpControlSeam, McpRunReader } from './mcp-session-send.js';
+import { readRequiredSession } from './mcp-session-send.js';
 
 // --------------------------- the three tool names ---------------------------
 
@@ -187,7 +189,7 @@ const SUBMIT_BUSY_HINT =
 
 /** Reads `draft_get`'s arguments off the validated `args`. */
 export function readDraftGetInput(args: Record<string, unknown>): McpDraftGetInput {
-  return { session: readSessionArgument(args) };
+  return { session: readRequiredSession(args) };
 }
 
 /** Reads `draft_set`'s arguments off the validated `args`. */
@@ -196,24 +198,12 @@ export function readDraftSetInput(args: Record<string, unknown>): McpDraftSetInp
   if (typeof text !== 'string') {
     throw new McpToolError(MCP_ERROR_CODES.INVALID_ARGUMENT, '"text" is required and must be a string.');
   }
-  return { session: readSessionArgument(args), text };
+  return { session: readRequiredSession(args), text };
 }
 
 /** Reads `draft_submit`'s arguments off the validated `args`. */
 export function readDraftSubmitInput(args: Record<string, unknown>): McpDraftSubmitInput {
-  return { session: readSessionArgument(args) };
-}
-
-/** The one `session` argument all three tools take, checked the same way. */
-function readSessionArgument(args: Record<string, unknown>): string {
-  const session = args.session;
-  if (typeof session !== 'string' || session.trim().length === 0) {
-    throw new McpToolError(
-      MCP_ERROR_CODES.INVALID_ARGUMENT,
-      '"session" is required and must be a non-empty string.',
-    );
-  }
-  return session;
+  return { session: readRequiredSession(args) };
 }
 
 // --------------------------- reading the store ---------------------------

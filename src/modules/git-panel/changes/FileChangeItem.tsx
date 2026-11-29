@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { FileStatusCode } from '@/shared/types';
 import { getStatusBadgeClass, getStatusLabelKey } from '@/modules/git-panel/utils/gitPanelUtils';
-import GitDiffViewer from '@/modules/git-panel/GitDiffViewer';
+import GitDiffViewer from '@/modules/git-panel/diff/GitDiffViewer';
 
 type FileChangeItemProps = {
   filePath: string;

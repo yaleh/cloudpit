@@ -68,8 +68,10 @@ import type {
   SessionHostManager,
 } from '@/modules/session-hosts/index.js';
 
-import { MCP_ERROR_CODES, McpToolError } from '../shared/mcp-error-envelope.js';
+import { McpToolError } from '../shared/mcp-error-envelope.js';
 import type { McpPrincipal } from '../shared/mcp-gateway.auth.js';
+
+import { readRequiredSession } from './mcp-session-send.js';
 
 // --------------------------- injected services ---------------------------
 
@@ -158,28 +160,14 @@ export type SessionClosePayload = {
 
 /** Reads and validates `session_start`'s arguments. */
 export function readSessionStartInput(args: Record<string, unknown>): McpSessionStartInput {
-  const session = args.session;
-  if (typeof session !== 'string' || session.trim().length === 0) {
-    throw new McpToolError(
-      MCP_ERROR_CODES.INVALID_ARGUMENT,
-      '"session" is required and must be a non-empty string.',
-    );
-  }
-  return { session };
+  return { session: readRequiredSession(args) };
 }
 
 /** Reads and validates `session_close`'s arguments. */
 export function readSessionCloseInput(args: Record<string, unknown>): McpSessionCloseInput {
-  const session = args.session;
-  if (typeof session !== 'string' || session.trim().length === 0) {
-    throw new McpToolError(
-      MCP_ERROR_CODES.INVALID_ARGUMENT,
-      '"session" is required and must be a non-empty string.',
-    );
-  }
   // Only a literal `true` authorises the force-close; anything else (including a
   // missing field) leaves the leases blocking, so the safe reading is the default.
-  return { session, force: args.force === true };
+  return { session: readRequiredSession(args), force: args.force === true };
 }
 
 // --------------------------- buildSessionStart ---------------------------

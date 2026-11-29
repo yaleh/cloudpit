@@ -13,13 +13,13 @@ import type {
 import { i18n } from '@/modules/i18n';
 import CockpitColumn, { CockpitColumnRegion } from '@/modules/cockpit/workspace/CockpitColumn';
 import CockpitHeaderButton from '@/modules/cockpit/workspace/CockpitHeaderButton';
-import { createCockpitCardController } from '@/modules/cockpit/cards/cockpitCardController';
-import type { CockpitCardController } from '@/modules/cockpit/cards/cockpitCardController';
-import { createCockpitColumnController } from '@/modules/cockpit/workspace/cockpitColumnController';
+import { createCockpitCardController } from '@/modules/cockpit/contract/cockpitCardController';
+import type { CockpitCardController } from '@/modules/cockpit/contract/cockpitCardController';
+import { createCockpitColumnController } from '@/modules/cockpit/contract/cockpitColumnController';
 import type {
   CockpitColumnController,
   CockpitColumnStorage,
-} from '@/modules/cockpit/workspace/cockpitColumnController';
+} from '@/modules/cockpit/contract/cockpitColumnController';
 import { CockpitColumnContext } from '@/modules/cockpit/hooks/useCockpitColumn';
 import type { CockpitColumnBinding } from '@/modules/cockpit/hooks/useCockpitColumn';
 

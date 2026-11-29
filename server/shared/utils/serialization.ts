@@ -3,6 +3,29 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
+import { isRecord } from './core.js';
+
+// ---------------------------
+//----------------- JSON DOCUMENT PARSING UTILITIES ------------
+/**
+ * Parses a JSON document and narrows it to a plain object record, or `null` when the text is
+ * not JSON or is a non-object JSON value (`null`, an array, a string, a number, a boolean).
+ *
+ * WHY THIS EXISTS. Three server modules — the project-truth deploy reader, the quay-fleet CLI
+ * document reader and the fleet-liveness document reader — each carried a byte-identical
+ * `JSON.parse` + object-non-array ternary (the `architecture-analysis` duplicate finding
+ * `dae9eb58`). Every one treats "not a JSON object" as an ordinary empty reading, never a
+ * throw; this is the one definition.
+ */
+export function parseJsonObjectRecord(text: string): Record<string, unknown> | null {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return isRecord(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 // ---------------------------
 //----------------- SESSION SYNCHRONIZER JSONL PARSING HELPERS ------------
 /**

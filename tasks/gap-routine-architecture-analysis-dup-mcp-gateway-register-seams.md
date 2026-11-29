@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-mcp-gateway-register-seams
 title: "architecture-analysis: archguard duplicate group b9ff4758 (17 lines / 77
   tokens / 4 statements): the writeTools and residentTools `register` seam
   arrows are byte-identical, includi"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
@@ -60,11 +60,3 @@ Extract one makeRegister(seam) factory that closes over principal and audited, t
 ## Touches
 - `server/modules/mcp-gateway/mcp-gateway.transport.ts`
 - `tasks/gap-routine-architecture-analysis-dup-mcp-gateway-register-seams.md`
-
-## Blocker
-
-**2026-11-29T12:36:28.382Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: __PERFILE__ duration_ms=15410 typecheck passed=false end_ms=1795955547285 [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,typecheck changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
-- run_id：wk-prod-anchor
-- session_id：e55935a4-47b9-42d2-b13d-1bd962450164

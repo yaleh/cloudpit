@@ -44,7 +44,7 @@
  */
 
 import type { ProviderTranscriptMessage, QuayGanttLanes } from '@/shared/types.js';
-import { isRecord } from '@/shared/utils.js';
+import { epochMsFromIso, isRecord } from '@/shared/utils.js';
 
 import { createSessionMentionsGoalCache } from './session-mentions-goal-cache.js';
 
@@ -301,21 +301,14 @@ function inFlightPhases(lanes: QuayGanttLanes | null): Map<string, string> {
   return phases;
 }
 
-/** The instant a transcript timestamp names, or `null` when it is absent/unparseable. */
-function timestampEpochMs(value: string | null): number | null {
-  if (value === null) return null;
-  const parsed = Date.parse(value);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
 /**
  * The deterministic task order: most recently mentioned first, ties (and rows with no timestamp)
  * broken by task id. A row with no instant has no position on the time axis, so it sorts after
  * every dated row rather than at an arbitrary end of it.
  */
 function compareTaskReadings(a: SessionMentionTaskReading, b: SessionMentionTaskReading): number {
-  const aMs = timestampEpochMs(a.lastMentionAt);
-  const bMs = timestampEpochMs(b.lastMentionAt);
+  const aMs = epochMsFromIso(a.lastMentionAt);
+  const bMs = epochMsFromIso(b.lastMentionAt);
   if (aMs !== bMs) {
     if (aMs === null) return 1;
     if (bMs === null) return -1;

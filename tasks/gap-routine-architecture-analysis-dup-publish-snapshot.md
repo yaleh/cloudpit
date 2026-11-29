@@ -44,13 +44,14 @@ Extract a createSnapshotStore<T>() in src/shared and use it for all three.
 - 复扫（同一检测器、同一参数、worktree 实树）：`scannedFiles=775 scannedFunctions=9408 totalGroups=22`，`edc88c234f23f38c` 不再出现，三个任务文件不再出现在任何重复组（`groupsTouchingTaskFiles=0`、`groupsWithPublishMember=0`），`src/shared/utils.ts` 也未进入任何组；默认口径（minStatements=6 / minTokens=50）无新增命中。
 - 语义保持：三处每次 `publish` 都传入新对象字面量，`createExternalStore` 的 `Object.is` 同值短路在当前调用面上不可达；`activate` 后快照仍保留（StrictMode 二次挂载），`dispose` 后旧监听必须重新订阅才会被通知 —— 新增的 4 条单测钉住这两点。
 - 提交：`a15b0c4ec`。
+- 合入 develop（`001b06a61`）：develop 把两处载体移入新包（`cockpit/cards/` → `cockpit/contract/`、`settings/tabs/` → `settings/hooks/`），git rename 追踪把改动自动落位；合并后 `git diff develop --name-status` 恰为 5 个业务文件。合并后复验：`npm run typecheck` 全绿（develop 新增 `shared/asr/list/sensevoice-core/falcon-sensevoice.d.ts`，消掉既有 TS2307）；`architecture-ratchet` + 两个 import-cycle-budget 35/35 绿；`src/shared/tests` + `src/modules/cockpit` + `src/modules/settings/tests` 103 files / 1042 tests 绿。voice VAD 两文件的本地红是宿主 `VOICE_REALTIME_SETTINGS_PATH` 环境所致；按 `scripts/test.sh:90` 清除 `VOICE_REALTIME_*`/`SENSEVOICE_*` 后两文件全绿。
 
 ## AC
 - [x] `.quay/routine-findings.jsonl` 中 finding `dup-publish-snapshot`（routine `architecture-analysis`，runId `architecture-analysis-1795607312212`）所描述的问题被复核并处置 —— **已复核并修掉**：archguard 复现组 `edc88c234f23f38c`（32 tokens / 3 members）与 finding 逐字段吻合；`createSnapshotStore<T>()` 落地后同组消失、三文件不再入任何重复组。
 - [x] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案 —— **已修掉**：唯一实现 `src/shared/utils.ts` 的 `createSnapshotStore`（复用 `createExternalStore`），三处调用改为共享 import，提交 `a15b0c4ec`；前后读数与测试见上「处置记录」。
 
 ## DoD
-- [x] 上面的判据实跑通过：`npx vitest run src/shared/tests` → 49 files / 362 tests passed（含新增 4 条 `createSnapshotStore` 用例）；`npx vitest run src/modules/cockpit` → 32 files / 571 tests passed；`npx vitest run src/modules/settings/tests` → 22 files / 108 tests passed；`npx tsc --noEmit -p tsconfig.json` 输出与 develop 逐字相同（仅 2 条既有 `@falcon/sensevoice/node-production` TS2307，兄弟任务在管）；`npx oxlint` 五个改动文件 clean；`architecture-ratchet.test.ts` 6/6、`frontend-import-cycle-budget.test.ts` 21/21 全绿（五维读数均未上升，src/shared 实体 `sccs=[]`）。
+- [x] 上面的判据实跑通过：`npx vitest run src/shared/tests` → 49 files / 362 tests passed（含新增 4 条 `createSnapshotStore` 用例）；`npx vitest run src/modules/cockpit` → 32 files / 571 tests passed；`npx vitest run src/modules/settings/tests` → 22 files / 108 tests passed；`npm run typecheck` 在合并 develop 后全绿（此前的 2 条既有 `@falcon/sensevoice/node-production` TS2307 已由 develop 的 `falcon-sensevoice.d.ts` 消掉）；`npx oxlint` 五个改动文件 clean；`architecture-ratchet.test.ts` + `server-import-cycle-budget.test.ts` + `frontend-import-cycle-budget.test.ts` 35/35 全绿（五维读数均未上升，src/shared 实体 `sccs=[]`）。
 - [x] ⛔ 探针只立案不执行：finding 由例程机械通道立案（`.quay/routine-findings.jsonl`）；本任务的复核、修复与复扫由派发链的 worker 执行，例程未代跑。
 
 ## ADR-007 暗轴记录
@@ -58,8 +59,8 @@ Extract a createSnapshotStore<T>() in src/shared and use it for all three.
 - L_G frontend-import-cycle-budget: dirCycles=unchanged(pinned); fileSccs=[]; entitySccs=[]; tests=21 pass
 
 ## Touches
-- `src/modules/cockpit/cards/cockpitCardStartConversation.ts`
-- `src/modules/settings/tabs/cockpitSessionStartSettingsController.ts`
+- `src/modules/cockpit/contract/cockpitCardStartConversation.ts`
+- `src/modules/settings/hooks/cockpitSessionStartSettingsController.ts`
 - `src/modules/settings/utils/codexProvidersController.ts`
 - `src/shared/utils.ts`
 - `src/shared/tests/externalStoreAndLru.test.ts`
