@@ -45,7 +45,7 @@ Hoist one `pathExists` into `server/shared` (or an existing fs helper) and impor
   - 修复后（worktree 实树）：`scannedFiles=697 scannedFunctions=7941 duplicateGroups=31`，其中触及本任务文件的组 `0`，含 `shared/utils/files.ts` 的组 `0`。
   - 默认口径（`minStatements=6,minTokens=50`）修复后 `duplicateGroups=0`。
 - 单一声明：`grep -rn 'const\|function .*\(fileExists\|pathExists\)' server/` 中，异步吞错型只剩 `server/shared/utils/files.ts:152` 一处；`voice-realtime-tts-local.ts:114` 是同步 `existsSync` 变体、`project-clone.service.ts:57` 是 ENOENT-only 变体，均非本 finding 的 subject，不在本任务范围。
-- 续跑（2026-11-29 本 worker 轮）：上一轮 suite 红落在 `scripts/test.sh` 的**全仓** `npm run typecheck` —— 红点是 develop 既存的 `shared/asr/list/sensevoice-core/index.ts(24,38)/(25,64)` `@falcon/sensevoice/node-production` TS2307（兄弟 `gap-ac332-typecheck-red-sensevoice-core-falcon-import` 在管），**不在本任务 delta**（本任务三个文件无任何 tsc 诊断，delta typecheck 门 ok）。baseline A/B 只按名重跑失败测试文件、不重跑 tsc，故该红总被判 added。为让整仓 typecheck 可绿，本分支以 `git cherry-pick -x cb9cbb8e2` 携带 AC-332 的**真实修复**（惰性 `await import` `@falcon/sensevoice/node-production` + 本地 `.d.ts` 声明 + 适配器测试；与 sibling `gap-isolated-acceptance-environment` 携带的 `8f9482f22` 同一树），非本任务功能逻辑改动，亦非绕过编译（无 `@ts-ignore`、未从 tsconfig exclude）。AC-332 落地后本分支内容与之逐字相同，合并不冲突；三文件已逐一声明进 `## Touches`。另一软化：voice-realtime 两个 uplink-vad 测试上一轮因共享 `webrtcvad` 原生绑定缺失而红（`guard-ac-024` 起因），本轮该绑定已重建（`node -e "require('webrtcvad')"` OK），非本任务改动。
+- 续跑（2026-11-29 本 worker 轮）：上一轮 suite 红落在 `scripts/test.sh` 的**全仓** `npm run typecheck` —— 红点是 develop 既存的 `shared/asr/list/sensevoice-core/index.ts(24,38)/(25,64)` `@falcon/sensevoice/node-production` TS2307（兄弟 `gap-ac332-typecheck-red-sensevoice-core-falcon-import` 在管），**不在本任务 delta**（本任务三个文件无任何 tsc 诊断，delta typecheck 门 ok）。baseline A/B 只按名重跑失败测试文件、不重跑 tsc，故该红总被判 added。为让整仓 typecheck 可绿，本分支以 `git cherry-pick -x cb9cbb8e2` 携带 AC-332 的**真实修复**（惰性 `await import` `@falcon/sensevoice/node-production` + 本地 `.d.ts` 声明 + 适配器测试；与 sibling `gap-isolated-acceptance-environment` 携带的 `8f9482f22` 同一树），非本任务功能逻辑改动，亦非绕过编译（无 `@ts-ignore`、未从 tsconfig exclude）。AC-332 落地后本分支内容与之逐字相同，合并不冲突；三文件已逐一声明进 `## Touches`。另一软化需**更正**：voice-realtime 两个 uplink-vad 测试的红非本任务 delta，但也**未真正修复** —— 共享 `node_modules/webrtcvad` 原生绑定在 20:09 重建后于**进程退出**时 segfault：`node -e "require('webrtcvad')"` 先打印 load-ok，随后 `Segmentation fault (core dumped)`、exit 139（`node -v`=24.21.0 / ABI modules=137，稳定复现 3/3）。该 addon 在测试进程内可用（AC2/AC5/AC6 语料判定全部 ✔），但 teardown 崩溃使两个测试**文件级**判红（所有内部用例 ✔、文件 root 'test failed'），且 `not ok - <file>:` 明细带每轮不同的 `(N.NNNms)` ⇒ baseline A/B 对 voice 必判 changed。此为共享 node_modules 环境缺陷（optionalDependencies 的原生二进制损坏），不在本任务 Touches；须由 native-binding 修复通道重建出可干净退出的 `vad.node`。本 worker 受「不得写主检出根」约束，不在本会话重建。
 
 ## AC
 - [x] `.quay/routine-findings.jsonl` 中 finding `dup-file-exists-helper`（routine `architecture-analysis`，runId `architecture-analysis-1795780166272`）所描述的问题被复核并处置
@@ -76,3 +76,9 @@ Hoist one `pathExists` into `server/shared` (or an existing fs helper) and impor
 - run_id：wk-prod-anchor
 - session_id：886c0a15-1703-44e4-a72f-101ae27f3d17
 - 本轮（2026-11-29 续跑）处置见上「处置记录」续跑条目。
+
+**2026-11-29 续跑 2 — 仍会 exited-not-landed（环境：webrtcvad 原生绑定 segfault）**
+
+- 本任务 delta（3 文件）已复核通过；携带 AC-332 修复后整仓 `npm run typecheck` exit 0；DoD 五文件 41 tests/41 pass；`sensevoiceCoreAdapter.test.ts` 5/5。
+- 剩余 suite 红全部在 develop 既存 red-set：`provider-models.service.test.ts`（打包 CLI 目录漂移，稳定签名，可 exempt）与两个 voice-realtime uplink-vad 文件（webrtcvad addon 退出 segfault，明细带 timing ⇒ A/B changed）。
+- 结论：非本任务代码缺陷；阻塞在共享 node_modules 的 `webrtcvad` 二进制，待 native-binding 修复。分支已就绪（代码 + 携带修复 + Touches + 已 merge develop）。
