@@ -1,4 +1,5 @@
 import type { CockpitCard, LLMProvider } from '@/shared/types';
+import { createSnapshotStore } from '@/shared/utils';
 
 /**
  * The card button that starts a NEW conversation about a card: which project it may run in, the
@@ -151,30 +152,26 @@ function reasonOf(error: unknown): string {
 export function createCockpitStartConversationController(
   deps: CockpitStartConversationDeps,
 ): CockpitStartConversationController {
-  let snapshot: CockpitStartConversationSnapshot = IDLE;
-  const listeners = new Set<() => void>();
+  const store = createSnapshotStore<CockpitStartConversationSnapshot>(IDLE);
+  // The snapshot is read through the store; `snapshot()` is the same function the
+  // hook's `getSnapshot` binding uses.
+  const snapshot = store.getSnapshot;
+  const publish = store.publish;
   let context: CockpitStartConversationContext = {
     registeredProjects: null,
     loadRegisteredProjects: null,
     onCreated: null,
     onNavigate: null,
   };
-  let disposed = false;
   // A start is NOT re-entrant: the guard is the controller's state, not a component flag, so the
   // same rule holds for every surface and every repeated press.
   let inFlight = false;
 
-  const publish = (next: CockpitStartConversationSnapshot): void => {
-    if (disposed) return;
-    snapshot = next;
-    for (const listener of listeners) listener();
-  };
-
   const start = (card: CockpitCard): void => {
-    if (disposed || inFlight) return;
+    if (store.isDisposed() || inFlight) return;
     // One session per card: a press after a success would allocate a second empty conversation
     // and leave the first one unopened.
-    if (snapshot.cardId === card.id && snapshot.status === 'started') return;
+    if (snapshot().cardId === card.id && snapshot().status === 'started') return;
 
     const declared = cockpitStartConversationProjectOf(card);
     if (declared === '') {
@@ -248,23 +245,13 @@ export function createCockpitStartConversationController(
   };
 
   return {
-    getSnapshot: () => snapshot,
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    getSnapshot: store.getSnapshot,
+    subscribe: store.subscribe,
     setContext: (next) => {
       context = next;
     },
     start,
-    activate: () => {
-      disposed = false;
-    },
-    dispose: () => {
-      disposed = true;
-      listeners.clear();
-    },
+    activate: store.activate,
+    dispose: store.dispose,
   };
 }
