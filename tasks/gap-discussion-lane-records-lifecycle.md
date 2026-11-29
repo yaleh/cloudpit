@@ -1,7 +1,7 @@
 ---
 id: gap-discussion-lane-records-lifecycle
 title: 讨论记录与生命周期：来源会话/原始锚点多讨论，结束只改活跃状态，打开/收回可逆
-status: todo
+status: ready
 labels:
   - gap
 parent: null
