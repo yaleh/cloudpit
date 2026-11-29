@@ -16,7 +16,7 @@ import {
   QUAY_IN_FLIGHT_PHASE_META,
   QUAY_TASK_BADGE_BASE_CLASS,
 } from '@/shared/constants';
-import { cn } from '@/shared/utils';
+import { cn, epochMsFromIso } from '@/shared/utils';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/shared/ui';
 import type { QuayPanelView } from '@/modules/quay/hooks/useQuayStatus';
 import LoopPulseGantt from '@/modules/quay/LoopPulseGantt';
@@ -183,16 +183,6 @@ function formatDuration(durationMs: number | null): string {
   return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }
 
-/** Parses an ISO timestamp to epoch milliseconds, or `null` when absent/unparseable. */
-function toEpochMs(value: string | null): number | null {
-  if (!value) {
-    return null;
-  }
-
-  const parsed = Date.parse(value);
-  return Number.isNaN(parsed) ? null : parsed;
-}
-
 /**
  * Milliseconds from an ISO instant to the snapshot's own `generatedAt` instant,
  * or `null` when either is absent/unparseable. Measured against the snapshot's
@@ -200,8 +190,8 @@ function toEpochMs(value: string | null): number | null {
  * snapshot: it does not creep forward while the panel sits open unrefreshed.
  */
 function elapsedSince(startAt: string | null, nowIso: string): number | null {
-  const start = toEpochMs(startAt);
-  const now = toEpochMs(nowIso);
+  const start = epochMsFromIso(startAt);
+  const now = epochMsFromIso(nowIso);
   if (start === null || now === null) {
     return null;
   }
@@ -954,7 +944,7 @@ function LoadedQuayPanel({
   // snapshot served from cache is only useful if the person can see how old it is, and an OLD
   // cached snapshot must look different from a fresh one. `generatedAt` is the server's own
   // read time, so the age is a property of the snapshot, not of when this component mounted.
-  const generatedMs = toEpochMs(snapshot.generatedAt);
+  const generatedMs = epochMsFromIso(snapshot.generatedAt);
   const cachedAgeMs = snapshot.cached && generatedMs !== null ? Math.max(0, Date.now() - generatedMs) : null;
   const cachedStale = cachedAgeMs !== null && cachedAgeMs > CACHED_STALE_AFTER_MS;
 
