@@ -1,7 +1,7 @@
 ---
 id: gap-discussion-lane-ui-switch-preview
 title: 主线/讨论切换与预览：窄屏单内容区切换、静态预览、草稿/发送目标隔离、手机返回
-status: ready
+status: done
 labels:
   - gap
 parent: null
