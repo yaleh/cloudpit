@@ -87,3 +87,15 @@ Both arms assert that the SAME guards the positive cases rely on do throw when t
 The denial is stated in `toolsSettings.disallowedTools`, the option `claude-runtime.provider.ts`'s `canUseTool` checks BEFORE asking a person (disallowed -> `{behavior:'deny'}` for every non-interactive tool, independent of permission mode), and the same list travels to the CLI as an SDK launch option. `permissionMode` is pinned to `default` (never `bypassPermissions`) and `skipPermissions` is forced false. When the server supplies the mounted-tool inventory, every non-read-only tool — including a writable MCP tool and a tool name this build has never heard of — is added to the deny list; there is no branch that accepts a caller's mode or allow list.
 
 该轴仍暗,理由:本任务只新增讨论 lane 的服务端骨架与判据,未改领域数据管线或架构图生成,未在本轮运行 L_D/L_G 探针,无可记的量化读数
+
+## Blocker
+
+**2026-11-29T16:07:02.188Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=merge-develop: Auto-merging server/shared/tests/cloudpit-goal-exit-gate.baseline.json
+CONFLICT (content): Merge conflict in server/shared/tests/cloudpit-goal-exit-gate.baseline.json
+Auto-merging server/shared/tests/cloudpit-goal-exit-gate.test.ts
+CONFLICT (content): Merge conflict in server/shared/tests/cloudpit-goal-exit-gate.test.ts
+Automatic merge failed; fix conflicts and then commit the result.
+- run_id：wk-prod-anchor
+- session_id：d10f0d35-b5db-454d-825d-5cc58046b93b
