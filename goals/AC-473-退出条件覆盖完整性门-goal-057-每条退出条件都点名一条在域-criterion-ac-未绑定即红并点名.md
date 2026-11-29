@@ -1,7 +1,7 @@
 ---
 id: AC-473
 title: 退出条件覆盖完整性门：GOAL-057 每条退出条件都点名一条在域 criterion AC，未绑定即红并点名
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-057
 criterion: "node -e 'const
@@ -59,6 +59,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-11-29T15:39:55.297Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured
