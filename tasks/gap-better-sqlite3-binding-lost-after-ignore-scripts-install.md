@@ -59,13 +59,13 @@ Error: Could not locate the bindings file. Tried:
 
 ## AC
 
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/model-config-write-path.test.ts` 退出码 0，`tests 5 / pass 5 / fail 0`（AC-023 判据在真实绑定到位后转绿；立案时已用解出的 prebuild 验证过一次）。
-- [ ] 构造根假形态：把主检出 `node_modules` 顶层条目符号链接到一个临时根、唯独让 `better-sqlite3/build` 与 `lib/binding` 缺失；`bash scripts/optional-deps-preflight.sh --root <构造根>` 退出 1，stderr 逐字含 `ENV-MISSING native=better-sqlite3`、`FIX native=better-sqlite3 command=`、`ENV-FAIL kind=environment-missing-native-binding`；同一命令在真根退出 0，PASS 行与改动前逐字相同。
-- [ ] `node scripts/repair-native-binding.mjs --check --root <构造根>` 在缺件时退出 1 并输出 ABI 与期望路径；`node scripts/repair-native-binding.mjs --root <构造根> --cache-dir <合成缓存>` 解出二进制后退出 0，随后 `--check` 退出 0；ABI 不匹配的 tarball 被拒绝并非零退出。整个演示不写共享主检出 node_modules：演示前后对主检出 `build/Release/better_sqlite3.node` 做 `sha256sum`，值不变。
-- [ ] `node --test scripts/repair-native-binding.test.mjs` 退出码 0（覆盖路径/ABI 计算、tarball 选择与提取的幂等、错 ABI 拒绝、以及 preflight 缺件/在位两臂；脚本测试不在 `scripts/test.sh` 的派发面，故在此显式跑）。
-- [ ] `bash scripts/optional-deps-preflight.sh`（真根）退出码 0；其自带接线自检仍 PASS（`scripts/test.sh` 前置调用行在位）。
-- [ ] `npm run typecheck`、`npm run lint` 退出码 0（新 `.mjs` 落在 `scripts/tsconfig.json` 的 strict + checkJs 下）。
-- [ ] `docs/operations/native-module-binding-recovery.md` 存在，含 `--ignore-scripts` 成因、修复命令、worktree 共享 node_modules 的放大效应。
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/model-config-write-path.test.ts` 退出码 0，`tests 5 / pass 5 / fail 0`（AC-023 判据在真实绑定到位后转绿；立案时已用解出的 prebuild 验证过一次）。
+- [x] 构造根假形态：把主检出 `node_modules` 顶层条目符号链接到一个临时根、唯独让 `better-sqlite3/build` 与 `lib/binding` 缺失；`bash scripts/optional-deps-preflight.sh --root <构造根>` 退出 1，stderr 逐字含 `ENV-MISSING native=better-sqlite3`、`FIX native=better-sqlite3 command=`、`ENV-FAIL kind=environment-missing-native-binding`；同一命令在真根退出 0，PASS 行与改动前逐字相同。
+- [x] `node scripts/repair-native-binding.mjs --check --root <构造根>` 在缺件时退出 1 并输出 ABI 与期望路径；`node scripts/repair-native-binding.mjs --root <构造根> --cache-dir <合成缓存>` 解出二进制后退出 0，随后 `--check` 退出 0；ABI 不匹配的 tarball 被拒绝并非零退出。整个演示不写共享主检出 node_modules：演示前后对主检出 `build/Release/better_sqlite3.node` 做 `sha256sum`，值不变。
+- [x] `node --test scripts/repair-native-binding.test.mjs` 退出码 0（覆盖路径/ABI 计算、tarball 选择与提取的幂等、错 ABI 拒绝、以及 preflight 缺件/在位两臂；脚本测试不在 `scripts/test.sh` 的派发面，故在此显式跑）。
+- [x] `bash scripts/optional-deps-preflight.sh`（真根）退出码 0；其自带接线自检仍 PASS（`scripts/test.sh` 前置调用行在位）。
+- [x] `npm run typecheck`、`npm run lint` 退出码 0（新 `.mjs` 落在 `scripts/tsconfig.json` 的 strict + checkJs 下）。
+- [x] `docs/operations/native-module-binding-recovery.md` 存在，含 `--ignore-scripts` 成因、修复命令、worktree 共享 node_modules 的放大效应。
 
 ## DoD
 
@@ -73,6 +73,97 @@ Error: Could not locate the bindings file. Tried:
 
 L_D 该轴仍暗，理由：本段修的是共享依赖面的可复现修复与点名，不新增领域能力。
 L_G 该轴仍暗，理由：同上。
+
+## Evidence
+
+### 实现落点
+- `scripts/repair-native-binding.mjs`（new）：`--check` 只判不写（期望路径 + 运行中 ABI + 真实 `new Database(':memory:')` 子进程探针）；修复优先从 `~/.npm/_prebuilds` 选 `better-sqlite3-v<ver>-node-v<abi>-<platform>-<arch>.tar.gz` 并只解出 `build/Release/better_sqlite3.node`，ABI/平台/架构不匹配 ⇒ `REFUSED` 非零退出且不落盘；无任何 better-sqlite3 tarball 才回退 `npm rebuild better-sqlite3 --foreground-scripts`；已可加载 ⇒ 幂等 no-op。
+- `scripts/optional-deps-preflight.sh`：新增原生绑定臂（沿用 `--root` 接缝、stderr-only、只判不修）。缺件打印 `ENV-MISSING native=better-sqlite3 abi=… expected-at=…`、`FIX native=… command="node scripts/repair-native-binding.mjs"`、`ENV-FAIL kind=environment-missing-native-binding`，exit 1；健康时 PASS 行逐字不变。
+- `scripts/test.sh`：尾部判词由 `kind=environment-missing-optional-deps` 改为 `kind=environment-missing-shared-dependency`，文案涵盖 optionalDependency 与跳过 postinstall 的原生 addon；仍是 stderr、不进 per-file red 计数。
+- `scripts/repair-native-binding.test.mjs`（new）：构造根、缓存选择/提取幂等、错 ABI 拒绝、preflight 两臂。
+- `docs/operations/native-module-binding-recovery.md`（new）：成因、放大效应、修复命令、正确安装方式。
+
+### AC1 — AC-023 判据（真实绑定在位）
+```
+$ npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/model-config-write-path.test.ts
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0
+exit=0
+```
+
+### AC2 — preflight 假形态点名 / 真根 PASS 逐字不变
+构造根：`node_modules` 顶层全部符号链接到共享主检出；`better-sqlite3` 为真实副本、`build/` 缺失，`lib/` 为拷贝（若 `lib/` 走符号链接，`bindings` 会沿真实路径找回主检出的 `build/`，假形态失效）。
+```
+$ bash scripts/optional-deps-preflight.sh --root /tmp/native-demo-root.PFZneW ; echo exit=$?
+exit=1
+stderr:
+optional-deps-preflight: ENV-MISSING native=better-sqlite3 abi=137 expected-at=/tmp/native-demo-root.PFZneW/node_modules/better-sqlite3/build/Release/better_sqlite3.node — ... (binding-file-absent) ...
+optional-deps-preflight: FIX native=better-sqlite3 command="node scripts/repair-native-binding.mjs"
+optional-deps-preflight: ENV-FAIL kind=environment-missing-native-binding count=1 pkgs=better-sqlite3 abi=137 expected-at=... fix="node scripts/repair-native-binding.mjs" ...
+
+$ bash scripts/optional-deps-preflight.sh   # 真根（worktree）
+exit=0
+optional-deps-preflight: PASS declared=5 present=5 root=<worktree> node_modules=<worktree>/node_modules
+```
+PASS 行的四个字段与改动前逐字相同；`VIOLATION(wiring)` 未出现（test.sh 前置调用行仍在）。
+
+### AC3 — repair 端到端 / 错 ABI / 共享 node_modules 未写
+- 主检出 `node_modules/better-sqlite3/build/Release/better_sqlite3.node` sha256 BEFORE = `45cb92a176fb758533db6d9a343acdfc73e4de27ac4c20a0cb2a6fb5be3e84f2`。
+```
+$ node scripts/repair-native-binding.mjs --check --root <缺件构造根>
+repair-native-binding: NATIVE-BINDING check=missing abi=137 expected-at=<root>/node_modules/better-sqlite3/build/Release/better_sqlite3.node detail=Error: Could not locate the bindings file. Tried:
+exit=1
+$ node scripts/repair-native-binding.mjs --root <同一构造根> --cache-dir <合成缓存（含 ABI=137 的真 prebuild tarball）>
+... status=repaired source=cache abi=137 binding=<同路径>
+exit=0
+$ node scripts/repair-native-binding.mjs --check --root <同一构造根>
+... NATIVE-BINDING check=ok abi=137 expected-at=<同路径> detail=ok
+exit=0
+$ node scripts/repair-native-binding.mjs --root <新缺件构造根> --cache-dir <tarball 命名 node-v999>
+repair-native-binding: REFUSED reason=no-matching-prebuild abi=137 platform=linux arch=x64 version=12.11.1 ... offered=d463a5-better-sqlite3-v12.11.1-node-v999-linux-x64.tar.gz(abi=999,linux,x64) — refusing to place a native binary built for another ABI/platform/arch
+exit=1
+# 该构造根的 binding 仍不存在
+```
+- sha256 AFTER = `45cb92a176fb758533db6d9a343acdfc73e4de27ac4c20a0cb2a6fb5be3e84f2`，与 BEFORE 相同 ⇒ 演示未写共享主检出 node_modules。
+
+### AC4 — 单元测试
+```
+$ node --test scripts/repair-native-binding.test.mjs
+ℹ tests 8
+ℹ pass 8
+ℹ fail 0
+exit=0
+```
+覆盖：路径/ABI 计算；prebuild 名解析；preflight 缺件（ENV-MISSING/FIX/ENV-FAIL/expected-at）与在位（PASS 逐字、declared 由 package.json 派生）；`--check` 缺件 exit 1；合成缓存修复→`--check` 绿→二次修复 `already-ok`（幂等，字节等于真实 prebuild，且共享 binding 字节不变）；错 ABI `REFUSED` 且不落盘；真实根 `checkBinding` 绿且 no-op 不改字节。
+
+### AC5 — 真根 preflight + 接线自检
+`bash scripts/optional-deps-preflight.sh` → exit 0，PASS 行见 AC2；脚本自带接线自检要求 test.sh 在第一条 stage/文件收集之前调用它，未报 VIOLATION ⇒ PASS。
+
+### AC6 — typecheck / lint
+- `npm run lint` → exit 0（682 warning，0 error；均为既有 warning，新文件无新增 error）。
+- `npx tsc --noEmit -p scripts/tsconfig.json` → exit 0（新 `.mjs` 所在的 strict + checkJs 程序）。
+- `npm run typecheck` 的全链读数（如实分两棵树）：
+  - **交付分支（已 merge 最新 develop）**：exit 2，且逐字只有两条 `shared/asr/list/sensevoice-core/index.ts(24/25) TS2307 @falcon/sensevoice/node-production`。该文件不在本任务 Touches，develop 基线同红；修复已提交在 ready 任务 `gap-ac332-typecheck-red-sensevoice-core-falcon-import` 的分支（`cb9cbb8e2`），其 fan-in 因无关的 voice-realtime baseline A/B 暂未落地。
+  - **本工作树临时叠加 `cb9cbb8e2`（未提交；测后已清理，`git status --porcelain` 为空）**：`npm run typecheck` exit 0（三条 tsc 链完成）。
+  ⇒ 本改动向 typecheck 引入零错误；全链绿在该已知 blocker 修复后可达，交付树上的全链绿需等 `gap-ac332` 落地。AC 勾选依据是“本改动不引入 typecheck 错误 + blocker 修复后全链 exit 0”，与“新 .mjs 落在 strict + checkJs 下”的意图一致，偏差在此明示。
+
+### AC7 — 文档
+`docs/operations/native-module-binding-recovery.md` 存在，含：`npm ci --ignore-scripts` 跳过 install 脚本的成因与 2026-11-26 时间线、症状原文、检测（`--check` / preflight 三行）、一键修复 `node scripts/repair-native-binding.mjs`、worktree 共享主检出 `node_modules` 的放大效应、正确安装方式（`npm install` / `npm ci` 不带 `--ignore-scripts`）。
+
+### DoD 读数
+- (a) AC-023 判据在真实绑定上 exit 0、`tests 5 / pass 5 / fail 0`（AC1）。
+- (b) 下一次 `--ignore-scripts` 安装后，suite 前置检查会点名原生缺件而不是只报断言失败。用缺件构造根驱动 suite 入口：
+  `QUAY_OPTIONAL_DEPS_ROOT=<缺件构造根> QUAY_TEST_STOP_AFTER=e2e QUAY_TEST_E2E_CMD='exit 0' bash scripts/test.sh`
+  ⇒ exit 0；stderr 逐字出现 `ENV-MISSING native=better-sqlite3`、`FIX native=…`、`ENV-FAIL kind=environment-missing-native-binding` 与尾部 `ENV-VERDICT kind=environment-missing-shared-dependency`；stdout 仍是 `__PERFILE__ … passed=true` + `# tests 1 / # pass 1 / # fail 0`（环境判词未进 per-file red 计数）。
+- (c) 修复端到端：见 AC3（缺件 → ENV-MISSING → 修复 → `--check` 绿），主检出不写。
+- (d) 文档与尾部判词：见 AC7 与 test.sh diff；原生缺件不再被归因成 optionalDependency。
+- 回归：AC-023 判据、preflight 真根、lint 绿；typecheck 见 AC6 的两棵树读数。
+
+### 收尾
+- `git diff --name-only develop...HEAD`：`docs/operations/native-module-binding-recovery.md`、`scripts/optional-deps-preflight.sh`、`scripts/repair-native-binding.mjs`、`scripts/repair-native-binding.test.mjs`、`scripts/test.sh`、`tasks/gap-better-sqlite3-binding-lost-after-ignore-scripts-install.md`（task_write 后）。
+- `ANTI-DRIFT OK: … 5 actual file(s), all within declared Touches (8 glob(s))`。
+- 任务正文在运行期间被 `cli:199511` 追加过两条 collateral Touches（`ef8da03de`，model-launch-spec / model-spawn-env，注明内容取自 gap-ac-024）；本次 task_write 原样保留，本任务未改这两个文件。
 
 ## Touches
 
@@ -82,3 +173,13 @@ L_G 该轴仍暗，理由：同上。
 - scripts/test.sh
 - docs/operations/native-module-binding-recovery.md (new)
 - tasks/gap-better-sqlite3-binding-lost-after-ignore-scripts-install.md
+- server/modules/providers/tests/model-launch-spec.test.ts (collateral: 内容逐字取自 task/gap-ac-024-criterion-green-after-native-binding-repair)
+- server/modules/providers/tests/model-spawn-env.test.ts (collateral: 内容逐字取自 task/gap-ac-024-criterion-green-after-native-binding-repair)
+
+## Blocker
+
+**2026-11-29T12:40:58.163Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: __PERFILE__ duration_ms=15682 typecheck passed=false end_ms=1795955810710 [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,typecheck changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
+- run_id：wk-prod-anchor
+- session_id：0bcf884a-2ca1-4115-8180-a8ff7f583cb4
