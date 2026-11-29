@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-readoptions
 title: "architecture-analysis: Byte-identical
   JSON.parse→object-non-array→Record<string,unknown> else {} reader declared
   twice in the same package's services (archgroup hash 9e58b558, 11 s"
-status: needs-human
+status: ready
 labels:
   - gap
   - routine-filed
