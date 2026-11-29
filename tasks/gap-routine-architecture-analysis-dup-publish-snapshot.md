@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-publish-snapshot
 title: "architecture-analysis: Three byte-identical (archgroup edc88c23, 32
   tokens) `if(disposed)return; snapshot=next; for(listener of
   listeners)listener()` publish helpers."
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
@@ -65,11 +65,3 @@ Extract a createSnapshotStore<T>() in src/shared and use it for all three.
 - `src/shared/utils.ts`
 - `src/shared/tests/externalStoreAndLru.test.ts`
 - `tasks/gap-routine-architecture-analysis-dup-publish-snapshot.md`
-
-## Blocker
-
-**2026-11-29T12:27:31.571Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: __PERFILE__ duration_ms=15658 typecheck passed=false end_ms=1795955027749 [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,typecheck changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
-- run_id：wk-prod-anchor
-- session_id：40ad0eb6-3424-46a5-b6f0-767f8c156043
