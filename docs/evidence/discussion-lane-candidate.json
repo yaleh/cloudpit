@@ -1,27 +1,27 @@
 {
   "schemaVersion": 1,
   "task": "gap-discussion-lane-acceptance-package",
-  "generatedAt": "2026-11-29T17:22:49.099Z",
+  "generatedAt": "2026-11-29T17:53:24.764Z",
   "ok": true,
   "real": true,
   "candidate": {
-    "sha": "04111b0b2b1f7fe124145ee1dc2c58bc149e913b",
-    "tree": "2eaa416c969ecdde5ea4b75cff0d2ddc4e2c11d6",
-    "worktree": "/data/home/yale/work/claudecodeui-wt/gap-discussion-lane-acceptance-package",
+    "sha": "b7b2064740ca9b5ec3db31b1097a1e28d3f6cd8b",
+    "tree": "87a6a5c18896bf6566f6bdea4c0c01065822c754",
+    "worktree": "/data/home/yale/work/claudecodeui-wt-gap-discussion-lane-real-entry-anchor",
     "clean": true,
     "goalRef": "goal/GOAL-057",
-    "goalSha": "2235e65a0ccf6aa466854de37513f2d64cf5da9f"
+    "goalSha": "414dc8ff48d841c4b195d106d29faeb4577a6e06"
   },
   "instance": {
-    "unit": "cloudpit-acceptance-9eb3a2dca477b4d8",
-    "url": "http://127.0.0.1:5375",
-    "port": 5375,
-    "buildSha": "04111b0b2b1f7fe124145ee1dc2c58bc149e913b",
-    "candidateSha": "04111b0b2b1f7fe124145ee1dc2c58bc149e913b",
-    "treeSha": "2eaa416c969ecdde5ea4b75cff0d2ddc4e2c11d6",
-    "mainPid": 83493,
-    "invocationId": "457828aa12474d7bb7fdfcf4fb949f21",
-    "controlGroup": "/user.slice/user-1004.slice/user@1004.service/app.slice/cloudpit-acceptance-9eb3a2dca477b4d8.service",
+    "unit": "cloudpit-acceptance-9450b0ab5420d3d4",
+    "url": "http://127.0.0.1:15095",
+    "port": 15095,
+    "buildSha": "b7b2064740ca9b5ec3db31b1097a1e28d3f6cd8b",
+    "candidateSha": "b7b2064740ca9b5ec3db31b1097a1e28d3f6cd8b",
+    "treeSha": "87a6a5c18896bf6566f6bdea4c0c01065822c754",
+    "mainPid": 946325,
+    "invocationId": "c02c3a1f76d14daeb9dbbc5311cb67fa",
+    "controlGroup": "/user.slice/user-1004.slice/user@1004.service/app.slice/cloudpit-acceptance-9450b0ab5420d3d4.service",
     "resources": {
       "memoryMaxBytes": 2147483648,
       "memorySwapMaxBytes": 0,
@@ -30,14 +30,14 @@
     },
     "health": {
       "status": "ok",
-      "buildSha": "04111b0b2b1f7fe124145ee1dc2c58bc149e913b",
-      "checkedAt": "2026-11-29T17:22:39.367Z"
+      "buildSha": "b7b2064740ca9b5ec3db31b1097a1e28d3f6cd8b",
+      "checkedAt": "2026-11-29T17:53:22.957Z"
     },
     "fixture": {
-      "username": "acceptance_19dab7001597",
-      "projectId": "541aed7b-c5a6-494e-bdc9-1cab1e61c0f8",
-      "projectDir": "/data/home/yale/work/claudecodeui-wt/gap-discussion-lane-acceptance-package/tmp/discussion-acceptance/state/projects/acceptance-fixture-project",
-      "sessionId": "a0c9028d-b97b-4366-b598-9f128140fde2"
+      "username": "acceptance_2e4e907bd91c",
+      "projectId": "2208c0d8-e692-44d1-acdd-772461e8eace",
+      "projectDir": "/data/home/yale/work/claudecodeui-wt-gap-discussion-lane-real-entry-anchor/tmp/discussion-acceptance/state/projects/acceptance-fixture-project",
+      "sessionId": "f9d88b79-64f2-4756-af93-f4a34f7a9190"
     }
   },
   "browser": {
@@ -46,15 +46,15 @@
     "projectOpened": true,
     "sessionOpened": true,
     "conversationVisible": true,
-    "laneEntryVisible": false,
+    "laneEntryVisible": true,
     "discussionCreated": false,
     "collectionVisible": false,
-    "origin": "http://127.0.0.1:5375",
-    "finalUrl": "http://127.0.0.1:5375/session/a0c9028d-b97b-4366-b598-9f128140fde2",
+    "origin": "http://127.0.0.1:15095",
+    "finalUrl": "http://127.0.0.1:15095/session/54a8449d-5333-41ca-9bbb-bcd7782e5fbe",
     "routeMocksUsed": false,
     "injectedToken": false,
     "networkOrigins": [
-      "http://127.0.0.1:5375",
+      "http://127.0.0.1:15095",
       "https://fonts.googleapis.com",
       "https://fonts.gstatic.com",
       "https://api.github.com"
@@ -70,8 +70,14 @@
       {
         "label": "session.png",
         "path": "docs/evidence/discussion-lane-candidate/session.png",
-        "sha256": "1c12745b09af29d37cbb43a75184ffc34f06ac296dadd1423b8aaa6745f52ca6",
-        "bytes": 63603
+        "sha256": "5188f5913a1251591c18e880e8f03c960e109416e4291b1a21083f30522982bc",
+        "bytes": 63890
+      },
+      {
+        "label": "discussion-created.png",
+        "path": "docs/evidence/discussion-lane-candidate/discussion-created.png",
+        "sha256": "7d9d5e7653152e0837e1e2d4204aa48dc1c17f71c3a51282ec3c785483d54fea",
+        "bytes": 63930
       }
     ]
   },
@@ -87,5 +93,5 @@
     "ownedResidualListeners": 0,
     "stopped": true
   },
-  "contentSha256": "4cdb7cd8b95485c9527e0fbd986a8150a64df62bb26807f5c4d3a87653d5d55e"
+  "contentSha256": "e79cee1d53887ffa5c20d971fdb1b82faf0ef609d59964de39640c1e253b0bfd"
 }
