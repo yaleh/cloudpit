@@ -114,3 +114,11 @@ Test Files  1 failed (1)
 - docs/evidence/discussion-lane-candidate/session.png (new)
 - docs/evidence/discussion-lane-candidate/discussion-created.png (new)
 - tasks/gap-discussion-lane-real-entry-anchor.md
+
+## Blocker
+
+**2026-11-29T18:27:11.931Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：AC 未全勾（checked 8/10，剩余未勾 2）——续做只需验证并勾选 AC
+- run_id：wk-prod-anchor
+- session_id：272b1e3d-df1a-460c-ac0a-e7c80fceb2ec
