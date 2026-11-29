@@ -2,7 +2,7 @@
 id: model-picker-assistant-route-facets
 title: Model selector assistant→route→model facets via LaunchTarget/ModelOffer
   normalizer
-status: todo
+status: ready
 labels:
   - feature
 parent: null
