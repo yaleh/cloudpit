@@ -140,15 +140,8 @@ shared/asr/list/sensevoice-core/index.ts(25,64): error TS2307: Cannot find modul
 
 ## Blocker
 
-**2026-11-29T12:08Z — 实现与 AC1–AC4 全绿；唯一未满足项是 AC5 的 `npm run typecheck` 子句，被 develop 既有红阻塞（非本 delta 引入，本 delta 新增类型错误为 0）。**
+**2026-11-29T12:09:15.931Z — worker 未落地（exited-not-landed）**
 
-- 当前读数（worktree 已合并 develop `f1e4036dd`，HEAD `5bfa3f034`）：`npm run typecheck` → exit 2；root 与 server 两个 config 各报同 2 条 `TS2307`，`scripts` config exit 0。错误文件 `shared/asr/list/sensevoice-core/index.ts:24,25` 与 develop 逐字相同。
-- 归属任务：`gap-ac332-typecheck-red-sensevoice-core-falcon-import`（status: ready）。其 5/5 AC 已勾选，分支 `task/gap-ac332-typecheck-red-sensevoice-core-falcon-import` 已含修复（`cb9cbb8e2` / `8f9482f22` / `12bd90935` 加 `falcon-sensevoice.d.ts` 并改惰性加载），但**三个修复提交均不在 develop、也不在 origin/develop**（`git merge-base --is-ancestor` 全部 NO）。该任务的 fan-in 被 `server/modules/voice-realtime/tests/voice-realtime-uplink-vad*.test.ts` 的 baseline A/B changed-assertion 卡住，尚未落地。
-- 后果：本任务**没有任何剩余代码工作**——重新运行 AC1–AC4 全部 exit 0，变更面为空、anti-drift OK、lint exit 0、scripts tsc exit 0。只要 ac332（或其 typecheck 修复）落到 develop，重跑 `npm run typecheck` 即可勾选 AC5 并 land；此外 driver 的机械 fan-in 自身也会在 typecheck 步遇到同一 develop 红，因此本任务在 ac332 落地前无法通过任何合法路径完成。
-- 备选（需任务作者裁定，执行者不得单方面放宽）：把 AC5 的 typecheck 子句改为「相对 merge-base 不新增类型错误」的 delta 口径——若作者如此裁定，本任务当轮即可满足；执行者按现文保持未勾选。
-
-**上一轮（2026-11-29T11:42:02.764Z）driver 记录**
-
-- 未落地原因：AC 未全勾（checked 4/5，剩余未勾 1）
+- 未落地原因：AC 未全勾（checked 4/5，剩余未勾 1）——续做只需验证并勾选 AC
 - run_id：wk-prod-anchor
-- session_id：731366e6-2726-4574-82ae-c9dcd4129fe5
+- session_id：1733352b-ce45-40a0-9bf2-62d582792e87
