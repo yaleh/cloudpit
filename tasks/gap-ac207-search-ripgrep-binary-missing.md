@@ -2,7 +2,7 @@
 id: gap-ac207-search-ripgrep-binary-missing
 title: AC-207 侧栏会话搜索因 @vscode/ripgrep 的 bin/rg 缺失而恒 Search failed（spawn
   ENOENT）：恢复二进制并加 e2e 自愈/具名失败守卫，使读数 (ii) 稳定绿
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -143,11 +143,3 @@ TimeoutError: locator.waitFor: Timeout 30000ms exceeded.
 - 收尾 `git status --porcelain` 为空；所有改动均在 `## Touches` 内。
 
 该轴仍暗,理由:本改动只恢复下载型二进制并加预检/具名错误，未新增包或目录结构，架构 L_D/L_G 无新增读数。
-
-## Blocker
-
-**2026-11-29T12:49:59.941Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: __PERFILE__ duration_ms=1999 server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts passed=false end_ms=1795956440980 [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts]
-- run_id：wk-prod-anchor
-- session_id：bf5e528a-39bf-4664-b00c-4f73c33d4e7f
