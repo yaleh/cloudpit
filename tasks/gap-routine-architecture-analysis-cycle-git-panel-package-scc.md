@@ -54,15 +54,15 @@ Extract GitDiffViewer.tsx into git-panel/diff/ as a leaf imported by changes/ an
 - `changes/FileChangeItem.tsx` 与 `history/CommitHistoryItem.tsx` 改从 `@/modules/git-panel/diff/GitDiffViewer` 取组件 ⇒ 两条回边消失；根目录 `GitPanel.tsx` → changes/history 保持单向。
 - 棘轮按规则同提交下调：in-file `CYCLE_GROUPS` 与 committed JSON 的 `cycleGroups` 同时去掉该组，并按同一次 walk 重测 provenance 读数；模块级 SCC 不变（仍为空）。
 
-**实跑证据（本任务 worktree，merge develop `2fe0880c4` 之后）**
+**实跑证据（本任务 worktree，最终 merge develop `157902b92` 之后）**
 - 同一扫描器的 A/B：develop 树（`git archive develop src`）`directorySccs=3 files=776 dirs=147 staticFileEdges=2784`，含 git-panel 三元组；
   本任务树 `directorySccs=2 files=776 dirs=148 staticFileEdges=2784`，git-panel 三元组消失，只剩 cockpit 与 settings 两组。
   边读数：`modules/git-panel/changes -> modules/git-panel/diff`、`modules/git-panel/history -> modules/git-panel/diff` 为单向；
   不存在 `modules/git-panel/changes|history -> modules/git-panel` 回边。
-- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/frontend-import-cycle-budget.test.ts` → `tests 15 / pass 15 / fail 0`（下调前同一文件在 `assertCycleBudget` 红，actual 少了 git-panel 组 —— 这就是本改动造成的收缩）。
-- 覆盖受影响组件的 `npx vitest run src/modules/chat/tests/uiNavigate.test.tsx src/modules/chat/tests/uiStateResponder.test.tsx` → `Test Files 2 passed (2)`、`Tests 40 passed (40)`。
+- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/frontend-import-cycle-budget.test.ts` → `tests 15 / pass 15 / fail 0`（下调前同一文件在 `assertCycleBudget` 红，actual 少了 git-panel 组 —— 这就是本改动造成的收缩）；最终 merge 后复跑仍 `15/15`。
+- 覆盖受影响组件的 `npx vitest run src/modules/chat/tests/uiNavigate.test.tsx src/modules/chat/tests/uiStateResponder.test.tsx` → `Test Files 2 passed (2)`、`Tests 40 passed (40)`；最终 merge 后复跑同值。
 - `npx oxlint src/modules/git-panel src/modules/chat/tests/uiNavigate.test.tsx` → exit 0（仅既有 `react(set-state-in-effect)` warning，来自未改动文件）。
-- `npm run typecheck` → exit 2，但仅两条既有 `TS2307`：`shared/asr/list/sensevoice-core/index.ts(24,38)` 与 `(25,64)`（`@falcon/sensevoice/node-production` 未安装）。该文件不在本任务 diff 内，归 ready 任务 `gap-ac332-typecheck-red-sensevoice-core-falcon-import` 所有；本 diff 不新增任何 tsc 错误。机械 `fan-in-ts-typecheck-gate` 对本任务 diff 不触发（判据是 `--diff-filter=ACR` 且后缀 `.ts`，本任务的移动文件是 `.tsx`、测试文件是 `M`）。
+- `npm run typecheck` → exit 0（`tsconfig.json` / `server/tsconfig.json` / `scripts/tsconfig.json` 三条 tsc 全绿）。首次在最终 merge 前跑为 exit 2，红点是两条既有 `TS2307`（`shared/asr/list/sensevoice-core/index.ts` 的 `@falcon/sensevoice/node-production`，归 ready 任务 `gap-ac332-typecheck-red-sensevoice-core-falcon-import`），该修复随 develop `157902b92` 落地后消失；本 diff 未新增任何 tsc 错误。机械 `fan-in-ts-typecheck-gate --check-only` 读数：`required=false`、`reason=no-new-moved-ts-in-touches`、`verdict=admitted`（它只认 `--diff-filter=ACR` 的 `.ts`；本任务移动的是 `.tsx`、测试改动是 `M`）。
 - 全量 suite 未在本任务内跑：按 worker 约定由 driver 的机械 fan-in 执行。
 
 - L_G frontend-import-cycle-budget: git-panel-package-scc dirScc=2 (pre=3)
