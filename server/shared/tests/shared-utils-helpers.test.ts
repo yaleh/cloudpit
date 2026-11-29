@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { errorMessage, isRecord } from '@/shared/utils.js';
+import { epochMsFromIso, errorMessage, isRecord } from '@/shared/utils.js';
 
 /**
  * The two shared helpers the observation, architecture, quay, liaison, settings,
@@ -12,8 +12,20 @@ import { errorMessage, isRecord } from '@/shared/utils.js';
  * reject arrays and `null` (both answer `typeof === 'object'`), and
  * `errorMessage` must keep an `Error`'s own message — including an empty one —
  * while a caller-supplied fallback is what blank messages and non-`Error`
- * throws resolve to.
+ * throws resolve to. `epochMsFromIso` is the ISO → epoch-ms coercion the
+ * project-truth and session-mentions readers each carried; absent, blank and
+ * unparseable values must all answer `null` rather than `NaN` or a guess.
  */
+
+test('epochMsFromIso names an instant, and answers null for absent or unparseable values', () => {
+  assert.equal(epochMsFromIso('2026-10-25T09:05:00.000Z'), Date.UTC(2026, 9, 25, 9, 5, 0));
+  assert.equal(epochMsFromIso('2026-10-25'), Date.UTC(2026, 9, 25));
+
+  assert.equal(epochMsFromIso(null), null);
+  assert.equal(epochMsFromIso(undefined), null);
+  assert.equal(epochMsFromIso(''), null, 'blank names no instant');
+  assert.equal(epochMsFromIso('not-a-date'), null, 'unparseable names no instant');
+});
 
 test('isRecord accepts object-shaped values and rejects arrays, null and primitives', () => {
   assert.equal(isRecord({}), true);
