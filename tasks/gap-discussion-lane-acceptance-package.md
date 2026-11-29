@@ -9,6 +9,8 @@ children: []
 extra:
   schema: execution
 goal_ac: AC-478
+depends_on:
+  - gap-discussion-lane-app-integration
 ---
 ## Proposal
 
