@@ -116,6 +116,14 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'modules/database/repositories/sessions',
   'modules/debug-agent',
   'modules/diagnostics',
+  // 2026-11-29 RECORDED CHANGE (gap-discussion-lane-sidebar-containment):
+  // `modules/discussions` is the discussion-lane module. Its sidebar query layer
+  // imports nothing but itself, so the new directory is a leaf (no out-edges,
+  // zero inbound edges), the directory graph stays acyclic and AC-394's cycle
+  // groups are untouched. Added here and to
+  // cloudpit-goal-exit-gate.baseline.json together, exactly as the
+  // recorded-change contract requires.
+  'modules/discussions',
   'modules/file-tree',
   'modules/git',
   'modules/liaison',
