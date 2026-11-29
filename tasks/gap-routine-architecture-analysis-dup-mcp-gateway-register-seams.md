@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-mcp-gateway-register-seams
 title: "architecture-analysis: archguard duplicate group b9ff4758 (17 lines / 77
   tokens / 4 statements): the writeTools and residentTools `register` seam
   arrows are byte-identical, includi"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
