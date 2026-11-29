@@ -73,17 +73,3 @@ Extract `checkCliInstalled(bin)` into the providers shared layer and call it wit
 
 ## ADR-007 dark axis
 - 该轴仍暗,理由:本任务只做去重抽取，未在会话内跑 archguard 的 L_D/L_G 读数；跨包环由 server-import-cycle-budget 判据实测（目录 sccs=[]、file-SCC 与基线逐成员一致），未新增边。
-
-## Blocker
-
-**2026-11-29T11:31:01.710Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=typecheck: fan-in-ts-typecheck-gate: task gap-routine-architecture-analysis-dup-check-installed-seam — Touches cover new/moved .ts files (3); type graph changed
-fan-in-ts-typecheck-gate: running ts-typecheck gate in worktree /data/home/yale/work/claudecodeui-worktrees/gap-routine-architecture-analysis-dup-check-installed-seam...
-fan-in-ts-typecheck-gate: command [FALLBACK (loader-not-found)]: npx tsc --noEmit
-fan-in-ts-typecheck-gate: typecheck RED — BLOCKED (exit 1); do NOT fan in on scoped-green alone
-fan-in-ts-typecheck-gate: last lines:
-shared/asr/list/sensevoice-core/index.ts(24,38): error TS2307: Cannot find module '@falcon/sensevoice/node-production' or its corresponding type declarations.
-shared/asr/list/sensevoice-core/index.ts(25,64): error TS2307: Cannot find module '@falcon/sensevoice/node-production' or its corresponding type declarations.
-- run_id：wk-prod-anchor
-- session_id：a3b06bd2-35a6-4696-ba70-2a0082d58932
