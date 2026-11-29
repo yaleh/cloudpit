@@ -18,7 +18,7 @@ import { installCockpitEnabledPort } from '@/shared/ports/cockpit-enabled.port.j
 import { installConnectedClientsPort } from '@/shared/ports/connected-clients.port.js';
 import { installInitiativeAuditRatioPort } from '@/shared/ports/initiative-audit-ratio.port.js';
 import { installProjectsSessionFetchPort } from '@/shared/ports/projects-session-fetch.port.js';
-import { installProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
+import { installProviderRegistryPort, readProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
 import { installSessionAskEventWriterPort } from '@/shared/ports/session-ask-events.port.js';
 import { installSessionBlockedEventWriterPort } from '@/shared/ports/session-blocked-events.port.js';
 import { installSessionBroadcastPort } from '@/shared/ports/session-broadcast.port.js';
@@ -91,6 +91,7 @@ import {
 } from './modules/oauth/index.js';
 import { createSystemModule, createDeployNoticeProvider, readBuildInfo } from './modules/system/index.js';
 import { createNoticesRouter, createNoticeRegistry } from './modules/notices/index.js';
+import { createDiscussionsModule } from './modules/discussions/discussion.routes.js';
 import projectModuleRoutes from './modules/projects/projects.routes.js';
 import notificationRoutes from './modules/notifications/notifications.routes.js';
 import { userRoutes } from './modules/user/index.js';
@@ -192,10 +193,8 @@ import { configureWebPush } from './modules/notifications/index.js';
 //
 // The seams this task port-ified are installed HERE, by the process's single
 // composition root. Each owner module also installs its own implementation while
-// it evaluates, so a criterion that imports that module directly (or a barrel
-// that never loads this file) still sees a working seam; the lines below are the
-// explicit statement of which process-wide object backs which port. They run at
-// module load, before any request or launch can read a port.
+// it evaluates, so a criterion that imports that module directly still sees a
+// working seam; the lines below state which process-wide object backs which port.
 //
 //   provider-registry  <- the concrete provider table (provider.registry.ts)
 //   chat-run-registry  <- the process run registry (websocket chat-run-registry.service.ts)
@@ -205,19 +204,16 @@ import { configureWebPush } from './modules/notifications/index.js';
 //   voice-rules        <- the voice-realtime in-process active-session set and rules table
 //   voice-runtime-config <- the Live Voice settings-file reader. The PORT lives in `server/shared`
 //                         so modules/voice never imports modules/voice-realtime (that edge closes
-//                         the websocket/providers cycle AC-394 pins); the reader itself is invoked
-//                         per call, so a settings-file edit reaches the next request.
+//                         the websocket/providers cycle AC-394 pins); it is invoked per call, so a
+//                         settings-file edit reaches the next request.
 //   voice-lexicon      <- the sessions service's history reader (keeps modules/voice out of the provider cycle)
 //   projects-session-fetch <- the provider synchronizer + the websocket module's OPEN-connection broadcast
 //                             (keeps modules/projects out of the provider/websocket cycle)
 //   initiative-audit-ratio <- the server settings file's `initiative.auditRatio`
-//                             (keeps modules/quay out of that same cycle; installed below, once
-//                              the settings reading exists)
+//                             (keeps modules/quay out of that cycle; installed below)
 //
-// Re-installing the same objects is idempotent; nothing here constructs a second
-// registry. The install functions are imported with the rest of the shared
-// imports at the top of this file; the calls stay here so the wiring is readable
-// next to the composition root it belongs to.
+// Re-installing is idempotent; nothing here constructs a second registry, and the calls stay
+// beside the composition root they belong to.
 installProviderRegistryPort(providerRegistry);
 installChatRunRegistryPort(chatRunRegistry);
 installSessionBroadcastPort({ broadcastSessionUpserted, broadcastSessionUpsertedBatch });
@@ -1935,6 +1931,16 @@ app.use('/api/system', authenticateToken, systemModule.router);
 // the dismissal's user id.
 app.use('/api/notices', authenticateToken, createNoticesRouter(noticeRegistry));
 
+// Discussion lanes (protected): a read-only branch forked at a message. The module owns the
+// slices and its stores; this root supplies the row lookups and the registry fork seam.
+const discussionsModule = createDiscussionsModule({
+    getSessionById: sessionsDb.getSessionById,
+    getSessionByProviderSessionId: sessionsDb.getSessionByProviderSessionId,
+    forkFor: (provider) => readProviderRegistryPort().resolveProvider(provider).fork ?? null,
+    databasePath: process.env.DATABASE_PATH,
+});
+app.use('/api/discussions', authenticateToken, discussionsModule.router);
+
 app.use('/api/notifications', authenticateToken, notificationRoutes);
 
 // User API Routes (protected)
@@ -2189,20 +2195,16 @@ app.use(
     }),
 );
 
-// The browser recogniser's runtime and model files, served same-origin. UNPROTECTED on purpose (the
-// artifacts are public and carry no user data) and mounted BEFORE the static/SPA layer below, so
-// `/voice-client/…` reaches real files instead of the SPA catch-all's HTML. The router whitelists
-// every name it will serve; see `voice.routes.ts`.
+// The browser recogniser's runtime and model files, served same-origin. UNPROTECTED on purpose
+// (the artifacts are public and carry no user data) and mounted BEFORE the static/SPA layer below,
+// so `/voice-client/…` reaches real files instead of the SPA catch-all's HTML; the router whitelists
+// every name it will serve (see `voice.routes.ts`).
 app.use('/voice-client', voiceClientAssetRoutes);
 
 /**
- * A writer that hands every frame to both sinks.
- *
- * The control plane's per-run dispatch has two readers of the same walk: the
- * clock's own writer, whose collected frames are what its answer reports, and the
- * run's writer, which is what makes the turn a run and whose terminal frame ends
- * it. A writer cannot be two things, so it is two things here rather than one of
- * the two silently losing the frames.
+ * A writer that hands every frame to both sinks: the clock's own writer (whose collected frames
+ * its answer reports) and the run's writer (which makes the turn a run and whose terminal frame
+ * ends it). A writer cannot be two things, so it is two things here, losing nothing.
  */
 const teeWriter = (
     first: ProviderRuntimeWriter,
@@ -2218,13 +2220,11 @@ const teeWriter = (
     },
 });
 
-// The debug agent's dev-only control plane (ADR-003 decision 3, face 3). The
-// gate decides *at mount time*: while it is closed nothing is attached at this
-// path, so there is no layer for a request to reach — a handler answering "403"
-// would still be a layer, and would still be reachable by every logged-in user.
-// With nothing attached the path falls through to the SPA catch-all below and
-// answers `200 text/html`, which is why the face's criterion is not a status
-// code (see `debug-agent.gate.ts` for the reading behind that).
+// The debug agent's dev-only control plane (ADR-003 decision 3, face 3). The gate decides *at
+// mount time*: while it is closed nothing is attached at this path, so no layer exists for a
+// request to reach — a handler answering "403" would still be a layer, reachable by every
+// logged-in user. Nothing attached means the path falls through to the SPA catch-all (`200
+// text/html`), which is why the face's criterion is not a status code (`debug-agent.gate.ts`).
 if (mountDebugAgentControlPlane(app, authenticateToken)) {
     // The endpoints are registered in the SAME branch that attached them, so a
     // closed gate registers nothing as well as mounting nothing. The seams are

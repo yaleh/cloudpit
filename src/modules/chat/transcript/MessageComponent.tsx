@@ -1,6 +1,6 @@
 import { memo, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BotIcon, GitBranchIcon, PencilIcon } from 'lucide-react';
+import { BotIcon, GitBranchIcon, MessagesSquare, PencilIcon } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
 import type { ChatMessage, ClaudePermissionSuggestion, PermissionGrantResult, LLMProvider,DiffLine,Project,MessageOrigin } from '@/shared/types';
@@ -23,6 +23,7 @@ import StreamingMarkdown from '@/modules/chat/transcript/StreamingMarkdown';
 import MessageCopyControl from '@/modules/chat/transcript/MessageCopyControl';
 import MessageSpeakControl from '@/modules/chat/transcript/MessageSpeakControl';
 import { useIsExportingTranscript } from '@/modules/chat-session';
+import { useDiscussionLane } from '@/modules/discussions';
 import { MemoryCitations } from '@/modules/chat/transcript/MemoryCitations';
 import { resolveProviderDescriptor } from '@/shared/constants';
 import type { ReplyItemRenderContext } from '@/modules/chat-transcript';
@@ -201,6 +202,13 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
   // the transcript's own status.
   const cardTask = useTaskByToolUseId(message.isToolUse ? message.toolId : null);
   const cardTaskState = cardTask?.state ?? null;
+  /**
+   * The discussion lane above this transcript, if any. Read from context rather
+   * than threaded through `ChatMessagesPane` (which has no room to grow): a
+   * workspace supplies the host, and a transcript rendered on its own gets null
+   * and simply draws no entry — exactly the pre-discussion markup.
+   */
+  const discussionLane = useDiscussionLane();
   const isGrouped = prevMessage && prevMessage.type === message.type &&
     ((prevMessage.type === 'assistant') ||
       (prevMessage.type === 'user') ||
@@ -274,6 +282,18 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
   const shouldShowForkControl = Boolean(
     onForkFromMessage && shouldShowAssistantCopyControl && message.forkAnchorId && !isInFlightTurn,
   );
+  /**
+   * Whether the assistant bar offers "start a discussion here".
+   *
+   * The anchor is the reply row's own `transcriptAnchorId` — the uuid the source
+   * transcript carries — because that is what the server validates the branch
+   * against. It is offered on a settled reply only, and only where a discussion
+   * host is mounted; outside a workspace there is nothing to start one with.
+   */
+  const discussionAnchorId = message.type === 'assistant' && !message.isThinking
+    ? message.transcriptAnchorId ?? null
+    : null;
+  const shouldShowStartDiscussion = Boolean(discussionLane && discussionAnchorId && !isInFlightTurn);
 
   const formattedTime = useMemo(() => new Date(message.timestamp).toLocaleTimeString(), [message.timestamp]);
   const dividerLabel = useMemo(
@@ -703,7 +723,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
               <MemoryCitations citations={message.memoryCitations} />
             )}
 
-            {(shouldShowAssistantCopyControl || !isGrouped) && (
+            {(shouldShowAssistantCopyControl || shouldShowStartDiscussion || !isGrouped) && (
               <div className="mt-1 flex w-full items-center gap-2 text-[11px] text-gray-400 dark:text-gray-500">
                 {shouldShowAssistantCopyControl && (
                   <MessageCopyControl content={assistantCopyContent} messageType="assistant" />
@@ -726,6 +746,25 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                     className="rounded p-1 transition-colors hover:bg-muted"
                   >
                     <GitBranchIcon className="h-3.5 w-3.5" />
+                  </button>
+                )}
+                {shouldShowStartDiscussion && discussionLane && (
+                  // The lane entry sits beside copy/speak/fork: all four act on
+                  // the answer this row holds, and none of them needs the
+                  // composer or the session state to be writable.
+                  <button
+                    type="button"
+                    data-action="start-discussion"
+                    disabled={discussionLane.busy}
+                    onClick={() => {
+                      if (!discussionAnchorId) return;
+                      void discussionLane.startDiscussion({ anchorId: discussionAnchorId });
+                    }}
+                    title={t('message.startDiscussion', { defaultValue: 'Start a discussion from this answer' })}
+                    aria-label={t('message.startDiscussion', { defaultValue: 'Start a discussion from this answer' })}
+                    className="rounded p-1 transition-colors hover:bg-muted disabled:opacity-50"
+                  >
+                    <MessagesSquare className="h-3.5 w-3.5" />
                   </button>
                 )}
                 {!isGrouped && <span>{formattedTime}</span>}

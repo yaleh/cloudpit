@@ -12,6 +12,7 @@ import SidebarResizeHandle from '@/modules/sidebar/SidebarResizeHandle';
 import RunningView from '@/modules/sidebar/RunningView';
 import SidebarProjectList from '@/modules/sidebar/SidebarProjectList';
 import SidebarRecentConversations from '@/modules/sidebar/SidebarRecentConversations';
+import SidebarDiscussionCollection from '@/modules/sidebar/SidebarDiscussionCollection';
 
 function HighlightedSnippet({ snippet, highlights }: { snippet: string; highlights: { start: number; end: number }[] }) {
   const parts: ReactNode[] = [];
@@ -712,7 +713,13 @@ export default function SidebarContent({
             </div>
           )
         ) : (
-          <SidebarProjectList {...projectListProps} />
+          <>
+            {/* The selected mainline's read-only branches, folded by default. The
+                block renders nothing when there are none, so an untouched sidebar
+                is unchanged. */}
+            <SidebarDiscussionCollection selectedSession={projectListProps.selectedSession} />
+            <SidebarProjectList {...projectListProps} />
+          </>
         )}
       </ScrollArea>
 

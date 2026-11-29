@@ -1,5 +1,8 @@
 export { default as Sidebar } from '@/modules/sidebar/Sidebar';
 export { default as ResidentMark } from '@/modules/sidebar/ResidentMark';
+// The expanded panel body, exported for a criterion that mounts the shipped sidebar
+// beside the workspace (the discussion lane's two surfaces).
+export { default as SidebarContent } from '@/modules/sidebar/SidebarContent';
 // The two-mode 「会话 / 驾驶舱」 control. The cockpit page header renders the same component
 // (its active segment is `cockpit`), which is how the stage leads back to the session list.
 export { default as SidebarModeSwitch } from '@/modules/sidebar/SidebarModeSwitch';

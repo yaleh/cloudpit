@@ -1,0 +1,145 @@
+/**
+ * The discussion lane's client half (AC-480).
+ *
+ * A discussion is a read-only branch of the conversation currently on screen.
+ * Two surfaces reach for it — the assistant's answer bar ("start a discussion
+ * here") and the sidebar's discussion collection — and neither may invent its
+ * own fetch path: this module is the ONE client of `/api/discussions`, and
+ * `DiscussionLaneHost` owns the state both surfaces read.
+ *
+ * Everything here calls the real route through `authenticatedFetch`; nothing is
+ * precomputed or filtered on the client. In particular `opened` and the single
+ * collapsed `collection` are the server's own containment reading (AC-477), so
+ * the sidebar cannot drift into a frontend-only filter.
+ */
+import { createContext, useContext } from 'react';
+
+import { authenticatedFetch } from '@/shared/api';
+
+/** One discussion as the list route renders it. `readOnly` is carried, never derived. */
+export type DiscussionLaneItem = {
+  readonly discussionId: string;
+  readonly sessionId: string;
+  readonly sourceSessionId: string;
+  readonly anchorId: string;
+  readonly readOnly: boolean;
+  readonly active: boolean;
+  readonly updatedAt: number;
+};
+
+/** One mainline's discussions, contained by the server before they reach React. */
+export type DiscussionLaneCollection = {
+  readonly sourceSessionId: string;
+  readonly collapsed: true;
+  readonly anchors: readonly string[];
+  readonly discussions: readonly DiscussionLaneItem[];
+};
+
+/** `GET /api/discussions?sourceSessionId=…`. */
+export type DiscussionLaneListView = {
+  readonly sourceSessionId: string;
+  readonly collection: DiscussionLaneCollection | null;
+  readonly discussions: readonly DiscussionLaneItem[];
+  readonly opened: readonly DiscussionLaneItem[];
+  readonly counts: { readonly discussions: number; readonly opened: number };
+};
+
+/** One created discussion, as `POST /api/discussions` answers it. */
+export type CreatedDiscussion = {
+  readonly id: string;
+  /** The app-level session the discussion runs under — where opening it navigates. */
+  readonly sessionId: string;
+  readonly sourceSessionId: string;
+  readonly anchorId: string;
+  readonly readOnly: true;
+  readonly lifecycle: 'active' | 'ended';
+  readonly sidebarVisible: boolean;
+  readonly createdAt: string;
+};
+
+/** The actions and reading a host provides to every surface under it. */
+export type DiscussionLaneContextValue = {
+  /** The mainline these discussions belong to, or null when nothing is selected. */
+  readonly sourceSessionId: string;
+  readonly discussions: readonly DiscussionLaneItem[];
+  readonly busy: boolean;
+  /** Starts a discussion anchored at one message; resolves null when it could not be created. */
+  startDiscussion(input: { anchorId: string; title?: string }): Promise<CreatedDiscussion | null>;
+  /** Marks a discussion opened in the main view (visibility only). */
+  openDiscussion(discussionId: string): Promise<void>;
+  /** Returns a discussion to its lane (visibility only). */
+  returnDiscussion(discussionId: string): Promise<void>;
+  /** Re-reads what the server says about this mainline. */
+  refresh(): Promise<void>;
+};
+
+/**
+ * Null means "no discussion lane above this surface": the assistant bar then
+ * renders no entry, which is exactly right outside a workspace (and in tests of
+ * the transcript alone).
+ */
+export const DiscussionLaneContext = createContext<DiscussionLaneContextValue | null>(null);
+
+/** The nearest discussion host's value, or null when this tree has none. */
+export function useDiscussionLane(): DiscussionLaneContextValue | null {
+  return useContext(DiscussionLaneContext);
+}
+
+/**
+ * The window event a write raises so the OTHER surface re-reads.
+ *
+ * The chat pane and the sidebar are separate trees: starting a discussion from
+ * an answer creates a record the sidebar's collection has no other way to hear
+ * about (it re-reads on its own actions and on a session change). One event,
+ * raised after a successful write, keeps the two surfaces on the server's
+ * reading without polling.
+ */
+export const DISCUSSION_LANE_CHANGED_EVENT = 'discussions:changed';
+
+/** Raises {@link DISCUSSION_LANE_CHANGED_EVENT} after a discussion write landed. */
+export function notifyDiscussionsChanged(): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new Event(DISCUSSION_LANE_CHANGED_EVENT));
+}
+
+/** Reads a JSON body, or null when the response is not ok. */
+async function readJson<T>(response: Response): Promise<T | null> {
+  if (!response.ok) return null;
+  return (await response.json().catch(() => null)) as T | null;
+}
+
+/** Lists one mainline's discussions (real containment happens server-side). */
+export async function fetchDiscussionList(sourceSessionId: string): Promise<DiscussionLaneListView | null> {
+  const response = await authenticatedFetch(
+    `/api/discussions?sourceSessionId=${encodeURIComponent(sourceSessionId)}`,
+  );
+  return readJson<DiscussionLaneListView>(response);
+}
+
+/** Forks a read-only discussion at `anchorId`. Returns null on any refusal. */
+export async function createDiscussion(input: {
+  sourceSessionId: string;
+  anchorId: string;
+  title?: string;
+}): Promise<CreatedDiscussion | null> {
+  const response = await authenticatedFetch('/api/discussions', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  const payload = await readJson<{ discussion?: CreatedDiscussion }>(response);
+  return payload?.discussion ?? null;
+}
+
+/** Sets one discussion's sidebar visibility. The server owns the only writer. */
+export async function setDiscussionVisibility(
+  discussionId: string,
+  visible: boolean,
+): Promise<CreatedDiscussion | null> {
+  const action = visible ? 'open' : 'return';
+  const response = await authenticatedFetch(
+    `/api/discussions/${encodeURIComponent(discussionId)}/${action}`,
+    { method: 'POST' },
+  );
+  const payload = await readJson<{ discussion?: CreatedDiscussion }>(response);
+  return payload?.discussion ?? null;
+}
