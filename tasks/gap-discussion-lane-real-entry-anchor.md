@@ -55,15 +55,15 @@ AC-478（人工验收记录）仍为红：`quay goal gate AC-478 --dry-run` 在�
 ## Touches
 
 - src/modules/chat/transcript/MessageComponent.tsx
-- src/modules/discussions/tests/discussionLaneWiring.test.tsx
-- src/modules/discussions/tests/discussionLaneEntryRealProvider.test.tsx (new)
 - src/modules/chat-session/hooks/useChatMessages.ts (only if a dedicated assistant reply-anchor field is chosen)
 - server/shared/types/provider-launch.ts (only if a dedicated assistant reply-anchor field is chosen)
 - server/modules/providers/list/claude/claude-sessions.provider.ts (only if a dedicated assistant reply-anchor field is chosen)
-- scripts/verify-discussion-lane-acceptance.mjs (only if the probe must record the new reading)
-- docs/evidence/discussion-lane-candidate.md
-- docs/evidence/discussion-lane-candidate.json
-- docs/evidence/discussion-lane-candidate/login.png
-- docs/evidence/discussion-lane-candidate/session.png
+- src/modules/discussions/tests/discussionLaneWiring.test.tsx (new)
+- src/modules/discussions/tests/discussionLaneEntryRealProvider.test.tsx (new)
+- scripts/verify-discussion-lane-acceptance.mjs (new)
+- docs/evidence/discussion-lane-candidate.md (new)
+- docs/evidence/discussion-lane-candidate.json (new)
+- docs/evidence/discussion-lane-candidate/login.png (new)
+- docs/evidence/discussion-lane-candidate/session.png (new)
 - docs/evidence/discussion-lane-candidate/discussion-created.png (new)
 - tasks/gap-discussion-lane-real-entry-anchor.md
