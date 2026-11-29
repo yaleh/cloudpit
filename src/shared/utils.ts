@@ -403,6 +403,21 @@ export function modelOptionDisplayName(
 //----------------- TIMESTAMP FORMATTING ------------
 
 /**
+ * Parses an ISO timestamp to epoch milliseconds, or `null` when it is absent/unparseable.
+ *
+ * This is the ONE coercion the browser tree uses. `QuayPanel` and its `timelineMapping` sibling
+ * each carried a byte-identical private copy: a timestamp either names an instant or it does not,
+ * and two spellings of that reading is how the tab and the cockpit could start disagreeing about
+ * a malformed value. `Date.parse` reports a missing, blank, or unparseable value the same way
+ * (`NaN`), so the caller does not pre-trim.
+ */
+export function epochMsFromIso(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+/**
  * Renders an ISO timestamp as a locale-aware relative reading ("3 hours ago").
  *
  * Use it wherever an absolute instant would make the reader do the arithmetic — the architecture

@@ -7,8 +7,8 @@ import type { QuayFleetSummary, QuaySnapshot } from '@/shared/types';
 import { i18n } from '@/modules/i18n';
 import CockpitPage, { COCKPIT_HEADER_CONTROL_SIZE_CLASS } from '@/modules/cockpit/workspace/CockpitPage';
 import CockpitRoute from '@/modules/cockpit/workspace/CockpitRoute';
-import { formatCockpitView, parseCockpitView } from '@/modules/cockpit/cockpitView';
-import type { CockpitView } from '@/modules/cockpit/cockpitView';
+import { formatCockpitView, parseCockpitView } from '@/modules/cockpit/contract/cockpitView';
+import type { CockpitView } from '@/modules/cockpit/contract/cockpitView';
 
 /**
  * The cockpit stage in a real router, wired to a FAKE HUB connection.

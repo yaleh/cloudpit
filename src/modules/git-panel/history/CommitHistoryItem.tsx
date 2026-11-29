@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { GitCommitSummary, CommitGraphRow } from '@/shared/types';
 import { laneColor } from '@/modules/git-panel/utils/commitGraph';
 import { getStatusBadgeClass, parseCommitFiles } from '@/modules/git-panel/utils/gitPanelUtils';
-import GitDiffViewer from '@/modules/git-panel/GitDiffViewer';
+import GitDiffViewer from '@/modules/git-panel/diff/GitDiffViewer';
 import CommitGraphStrip from '@/modules/git-panel/history/CommitGraphStrip';
 
 function formatDate(dateString: string, locale: string): string {

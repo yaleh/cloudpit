@@ -64,7 +64,9 @@ import { AppError } from '@/shared/utils.js';
 import { MCP_ERROR_CODES, McpToolError, type McpErrorDetails } from '../shared/mcp-error-envelope.js';
 import type { McpPrincipal } from '../shared/mcp-gateway.auth.js';
 import { MCP_CORRELATION_ID_INPUT_FIELD, readCorrelationId } from '../shared/mcp-correlation-id.js';
+
 import type { McpControlCaller, McpControlRefusalCode, McpControlSeam, McpRunReader } from './mcp-session-send.js';
+import { readRequiredSession } from './mcp-session-send.js';
 
 // --------------------------- injected services ---------------------------
 
@@ -335,14 +337,7 @@ export function readSessionCreateInput(args: Record<string, unknown>): McpSessio
 
 /** Reads and validates `session_interrupt`'s arguments. */
 export function readSessionInterruptInput(args: Record<string, unknown>): McpSessionInterruptInput {
-  const session = args.session;
-  if (typeof session !== 'string' || session.trim().length === 0) {
-    throw new McpToolError(
-      MCP_ERROR_CODES.INVALID_ARGUMENT,
-      '"session" is required and must be a non-empty string.',
-    );
-  }
-  return { session };
+  return { session: readRequiredSession(args) };
 }
 
 // --------------------------- buildSessionCreate ---------------------------
