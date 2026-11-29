@@ -88,6 +88,16 @@ The denial is stated in `toolsSettings.disallowedTools`, the option `claude-runt
 
 该轴仍暗,理由:本任务只新增讨论 lane 的服务端骨架与判据,未改领域数据管线或架构图生成,未在本轮运行 L_D/L_G 探针,无可记的量化读数
 
+### Re-verification after merging goal/GOAL-057 + develop (2026-11-30)
+
+- Conflict resolution: the only merge conflicts were `cloudpit-goal-exit-gate.baseline.json` / `.test.ts` — both sides independently registered the `modules/discussions` directory. Resolved as a note union (goal/develop side's note + this task's RECORDED CHANGE paragraph, one directory entry, measuredAt 2026-11-29) and a single union comment in `GATE_DIRECTORY_PIN`; the merged baseline differs from the goal side only in measuredAt and note.
+- Ancestry after the merge: `develop` and `goal/GOAL-057` are both ancestors of HEAD.
+- AC1 re-run: `tests 7`, `pass 7`, `fail 0`, exit 0; the two negative-control arms print the same readings (`bypassPermissions` vs `default`; `[A,B,C]` vs `[A,B]`).
+- AC2: both negative-control arms still red as recorded above.
+- AC3 re-run: `npm run typecheck` exit 0; `npm run lint` exit 0 (pre-existing warnings only, none in `server/modules/discussions/`).
+- AC4: `git status --porcelain` empty; anti-drift gate (`--merge-target goal/GOAL-057`) reports `6 actual file(s), all within declared Touches`.
+- Structural gates re-run on the merged tree: `cloudpit-goal-exit-gate.test.ts` 3/3, `server-import-cycle-budget.test.ts` 14/14, `architecture-ratchet.test.ts` 6/6, sibling `server/modules/discussions/tests/discussions-sidebar.test.ts` 11/11 — all green.
+
 ## Blocker
 
 **2026-11-29T16:07:02.188Z — worker 未落地（exited-not-landed）**
