@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "task": "gap-discussion-lane-acceptance-package",
+  "generatedAt": "2026-11-29T17:22:49.099Z",
+  "ok": true,
+  "real": true,
+  "candidate": {
+    "sha": "04111b0b2b1f7fe124145ee1dc2c58bc149e913b",
+    "tree": "2eaa416c969ecdde5ea4b75cff0d2ddc4e2c11d6",
+    "worktree": "/data/home/yale/work/claudecodeui-wt/gap-discussion-lane-acceptance-package",
+    "clean": true,
+    "goalRef": "goal/GOAL-057",
+    "goalSha": "2235e65a0ccf6aa466854de37513f2d64cf5da9f"
+  },
+  "instance": {
+    "unit": "cloudpit-acceptance-9eb3a2dca477b4d8",
+    "url": "http://127.0.0.1:5375",
+    "port": 5375,
+    "buildSha": "04111b0b2b1f7fe124145ee1dc2c58bc149e913b",
+    "candidateSha": "04111b0b2b1f7fe124145ee1dc2c58bc149e913b",
+    "treeSha": "2eaa416c969ecdde5ea4b75cff0d2ddc4e2c11d6",
+    "mainPid": 83493,
+    "invocationId": "457828aa12474d7bb7fdfcf4fb949f21",
+    "controlGroup": "/user.slice/user-1004.slice/user@1004.service/app.slice/cloudpit-acceptance-9eb3a2dca477b4d8.service",
+    "resources": {
+      "memoryMaxBytes": 2147483648,
+      "memorySwapMaxBytes": 0,
+      "cpuQuotaPerSecUSec": 2000000,
+      "tasksMax": 512
+    },
+    "health": {
+      "status": "ok",
+      "buildSha": "04111b0b2b1f7fe124145ee1dc2c58bc149e913b",
+      "checkedAt": "2026-11-29T17:22:39.367Z"
+    },
+    "fixture": {
+      "username": "acceptance_19dab7001597",
+      "projectId": "541aed7b-c5a6-494e-bdc9-1cab1e61c0f8",
+      "projectDir": "/data/home/yale/work/claudecodeui-wt/gap-discussion-lane-acceptance-package/tmp/discussion-acceptance/state/projects/acceptance-fixture-project",
+      "sessionId": "a0c9028d-b97b-4366-b598-9f128140fde2"
+    }
+  },
+  "browser": {
+    "real": true,
+    "loginPassed": true,
+    "projectOpened": true,
+    "sessionOpened": true,
+    "conversationVisible": true,
+    "laneEntryVisible": false,
+    "discussionCreated": false,
+    "collectionVisible": false,
+    "origin": "http://127.0.0.1:5375",
+    "finalUrl": "http://127.0.0.1:5375/session/a0c9028d-b97b-4366-b598-9f128140fde2",
+    "routeMocksUsed": false,
+    "injectedToken": false,
+    "networkOrigins": [
+      "http://127.0.0.1:5375",
+      "https://fonts.googleapis.com",
+      "https://fonts.gstatic.com",
+      "https://api.github.com"
+    ],
+    "productionOriginRequests": 0,
+    "screenshots": [
+      {
+        "label": "login.png",
+        "path": "docs/evidence/discussion-lane-candidate/login.png",
+        "sha256": "91d8f09ca2621a6f57ee58ed9d75434c682bf82d013ffeaf893dee0fc9b77a8c",
+        "bytes": 69677
+      },
+      {
+        "label": "session.png",
+        "path": "docs/evidence/discussion-lane-candidate/session.png",
+        "sha256": "1c12745b09af29d37cbb43a75184ffc34f06ac296dadd1423b8aaa6745f52ca6",
+        "bytes": 63603
+      }
+    ]
+  },
+  "humanAcceptance": {
+    "recordPath": "docs/evidence/discussion-lane-human-acceptance.json",
+    "written": false,
+    "awaitingHumanAcceptance": true,
+    "note": "AC-478 的人工通过记录由用户在实际使用后写入；执行者不得代写"
+  },
+  "residuals": {
+    "ownedResidualProcesses": 0,
+    "ownedResidualScopes": 0,
+    "ownedResidualListeners": 0,
+    "stopped": true
+  },
+  "contentSha256": "4cdb7cd8b95485c9527e0fbd986a8150a64df62bb26807f5c4d3a87653d5d55e"
+}
