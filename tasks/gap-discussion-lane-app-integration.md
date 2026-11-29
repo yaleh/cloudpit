@@ -39,16 +39,27 @@ goal_ac: AC-480
 
 ## AC
 
-- [ ] AC1 `npx vitest run src/modules/discussions/tests/discussionLaneWiring.test.tsx` 退出码 0，tests>0、fail=0；测试挂载真实应用组件树而非仅渲染新组件。
-- [ ] AC2 `npx tsx --tsconfig server/tsconfig.json --test server/modules/discussions/tests/discussions-routes.test.ts` 退出码 0，tests>0、fail=0；覆盖创建、列出、结束、继续、打开、收回。
-- [ ] AC3 负对照：移除 `WorkspaceMain` 的宿主挂载、或把侧栏收纳改成纯前端过滤，测试必须红；记录两臂输出。
-- [ ] AC4 `npm run typecheck`、`npm run lint` 退出码 0；`server/index.ts` 行数不高于 oversize 基线；`git diff --name-only goal/GOAL-057...HEAD` 只含本任务 Touches 的路径（goal 分支既有落地不计；机械 anti-drift 以 merge-target 为准）。
+- [x] AC1 `npx vitest run src/modules/discussions/tests/discussionLaneWiring.test.tsx` 退出码 0，tests>0、fail=0；测试挂载真实应用组件树而非仅渲染新组件。
+- [x] AC2 `npx tsx --tsconfig server/tsconfig.json --test server/modules/discussions/tests/discussions-routes.test.ts` 退出码 0，tests>0、fail=0；覆盖创建、列出、结束、继续、打开、收回。
+- [x] AC3 负对照：移除 `WorkspaceMain` 的宿主挂载、或把侧栏收纳改成纯前端过滤，测试必须红；记录两臂输出。
+- [x] AC4 `npm run typecheck`、`npm run lint` 退出码 0；`server/index.ts` 行数不高于 oversize 基线；`git diff --name-only goal/GOAL-057...HEAD` 只含本任务 Touches 的路径（goal 分支既有落地不计；机械 anti-drift 以 merge-target 为准）。
 
 ## DoD
 
 - 真实应用可达：在 goal 分支构建的应用中，assistant 尾部有讨论入口，侧栏有默认折叠的讨论集合，打开/收回可逆；操作由真实 API 驱动，不是前端假数据。
 - 不修改 `ChatInterface.tsx`、不增加 `ChatMessagesPane.tsx` 行数；分片模块语义不被重写。
 - 改动范围与 Touches 一致；若接线发现分片接口不足，停下并写清缺口，不用 mock 掩盖。
+
+## Evidence
+
+- AC1 `npx vitest run src/modules/discussions/tests/discussionLaneWiring.test.tsx` → `✓ (3 tests)` / `Tests 3 passed (3)`；树内为真实 `WorkspaceMain`（含真实 `ChatInterface`/`ChatMessagesPane`/`MessageComponent`）+ 真实 `SidebarContent`/`SidebarDiscussionCollection`，只替换其它标签页与 chat session/provider/composer hooks；fetch 为按真实路由语义存储/返回记录、打开/收回 POST 后才改变视图的假服务端。
+- AC2 `npx tsx --tsconfig server/tsconfig.json --test server/modules/discussions/tests/discussions-routes.test.ts` → `tests 5 / pass 5 / fail 0`；覆盖 create/list/end/continue/open/return 与 404/400/409 拒绝。
+- AC3 臂 A（移除 `WorkspaceMain` 的 `<DiscussionLaneHost>` 挂载）→ `Tests 2 failed | 1 passed`：`the assistant answer offers the lane entry … → the assistant bar must offer the discussion entry` 与 `a discussion created in the chat tree reaches the sidebar tree → The expression evaluated to a falsy value`；臂 B（`SidebarDiscussionCollection` 改为纯前端、不调用路由）→ `Tests 1 failed | 2 passed`：`open must reach the API; calls: `（空）。两臂改动均已还原，还原后 3/3 绿。
+- AC4 `npm run typecheck` exit 0（三份 tsconfig）；`npm run lint` exit 0；`server/index.ts` = 2980 行（等量删行维持基线）；`git diff --name-only goal/GOAL-057...HEAD` 为下方 Touches 的 13 个实现/测试文件（第 14 项 task 文件本身由 task_write 记录）。
+
+## ADR-007 暗轴记录
+
+- 该轴仍暗,理由:本任务只在既有 discussions / sidebar / project-workspace 模块内接线，新增路由文件落在既有 discussions 目录、前端新文件落在既有模块内，未改变包级/目录级依赖结构，无 L_D/L_G 读数产出。
 
 ## Touches
 
@@ -57,9 +68,12 @@ goal_ac: AC-480
 - server/index.ts
 - src/modules/discussions/DiscussionLaneContext.ts (new)
 - src/modules/discussions/DiscussionLaneHost.tsx (new)
+- src/modules/discussions/index.ts (new)
 - src/modules/discussions/tests/discussionLaneWiring.test.tsx (new)
 - src/modules/sidebar/SidebarDiscussionCollection.tsx (new)
 - src/modules/sidebar/SidebarContent.tsx
+- src/modules/sidebar/index.ts
 - src/modules/project-workspace/WorkspaceMain.tsx
+- src/modules/project-workspace/index.ts
 - src/modules/chat/transcript/MessageComponent.tsx
 - tasks/gap-discussion-lane-app-integration.md
