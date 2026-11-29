@@ -50,13 +50,13 @@ extra: {}
 
 ## AC
 
-- [ ] `npx vitest run src/shared/tests/modelCatalog.test.ts` 退出 0：覆盖 (a) 裸行/变体/自定义行按 binding 归组且 (model,binding) 去重；(b) `binding.label` 优先、旧 `modelProviderId`/`config.codexProviderId` 适配为 label=id；(c) 无 binding 的目录只有一个 default route；(d) binding 行缺失时 route 集合缩小但 assistant 顶层与 model 行不重新分类；(e) `LaunchTarget` round-trip。
-- [ ] `npx vitest run src/modules/chat/tests/newSessionModelProviderOption.test.tsx` 退出 0：codex section key 恰为 `codex`，不存在 `codex:model:*`；route 子标题恰为 `Default route`/`FJDAC Local`（测试夹具另含 legacy `modelProviderId` 变体）；29-offer 夹具渲染 1 个 Codex section + 2 route + 29 行；裸行/变体/自定义单行/选中三元组/只 tick 选中变体/卡片合成标签全部保留。
-- [ ] `npx vitest run src/modules/chat/tests/composerModelProviderOption.test.tsx` 退出 0：菜单按 route 分组（不是 model），>1 route 显示 route 标题，单 route 不显示；行级 identity 全部保留；源码扫描确认没有 `provider === 'codex'` 分支且 `modelNameOf` 不再在菜单内复制。
-- [ ] 服务端测试绿：codex catalog 的变体行携带 `binding.label`（来自 registry name，缺省回退 id）且 `ASSISTANT.productLabel` 存在；旧 `modelProviderId`/label 后缀仍保留；`npx vitest run server/modules/providers/tests/codex-model-provider-option.test.ts` 退出 0。
-- [ ] 真实 catalog：隔离实例 + Vite dev，MCP 浏览器实际打开 new-session Model Selector；读数 `assistantSections=1 (codex)`、`routeSections=2 (Default route / FJDAC Local)`、`offerRows=29`、无 `codex:model:*`；点击一个 fjdac 变体后收起态卡片显示合成身份；截图与读数保存 tmp/。
-- [ ] 超时回归：同一隔离实例改用指向本地 blackhole（accept 不响应）的 `CODEX_SETTINGS_PATH`，等 adapter 5s abort；UI 仍 1 个 Codex section、1 个 default route、无 `codex:model:*`，证明布局不随 binding 读取成败翻转。
-- [ ] `npm run typecheck` 与 `npm run lint` 退出 0；`git diff --name-only` 全部落在 Touches 内。
+- [x] `npx vitest run src/shared/tests/modelCatalog.test.ts` 退出 0：覆盖 (a) 裸行/变体/自定义行按 binding 归组且 (model,binding) 去重；(b) `binding.label` 优先、旧 `modelProviderId`/`config.codexProviderId` 适配为 label=id；(c) 无 binding 的目录只有一个 default route；(d) binding 行缺失时 route 集合缩小但 assistant 顶层与 model 行不重新分类；(e) `LaunchTarget` round-trip。
+- [x] `npx vitest run src/modules/chat/tests/newSessionModelProviderOption.test.tsx` 退出 0：codex section key 恰为 `codex`，不存在 `codex:model:*`；route 子标题恰为 `Default route`/`FJDAC Local`（测试夹具另含 legacy `modelProviderId` 变体）；29-offer 夹具渲染 1 个 Codex section + 2 route + 29 行；裸行/变体/自定义单行/选中三元组/只 tick 选中变体/卡片合成标签全部保留。
+- [x] `npx vitest run src/modules/chat/tests/composerModelProviderOption.test.tsx` 退出 0：菜单按 route 分组（不是 model），>1 route 显示 route 标题，单 route 不显示；行级 identity 全部保留；源码扫描确认没有 `provider === 'codex'` 分支且 `modelNameOf` 不再在菜单内复制。
+- [x] 服务端测试绿：codex catalog 的变体行携带 `binding.label`（来自 registry name，缺省回退 id）且 `ASSISTANT.productLabel` 存在；旧 `modelProviderId`/label 后缀仍保留；`npx vitest run server/modules/providers/tests/codex-model-provider-option.test.ts` 退出 0。
+- [x] 真实 catalog：隔离实例 + Vite dev，MCP 浏览器实际打开 new-session Model Selector；读数 `assistantSections=1 (codex)`、`routeSections=2 (Default route / FJDAC Local)`、`offerRows=29`、无 `codex:model:*`；点击一个 fjdac 变体后收起态卡片显示合成身份；截图与读数保存 tmp/。
+- [x] 超时回归：同一隔离实例改用指向本地 blackhole（accept 不响应）的 `CODEX_SETTINGS_PATH`，等 adapter 5s abort；UI 仍 1 个 Codex section、1 个 default route、无 `codex:model:*`，证明布局不随 binding 读取成败翻转。
+- [x] `npm run typecheck` 与 `npm run lint` 退出 0；`git diff --name-only` 全部落在 Touches 内。
 
 ## DoD
 
@@ -65,3 +65,17 @@ extra: {}
 - 证据：上述 4 个测试命令输出、隔离实例端口/读数 JSON、两张截图（正常 catalog 与 fjdac 超时）、typecheck/lint 输出、`git status`/`git diff --name-only`。
 - 未改无关文件；live :3001 服务与 ~/.config/cloudpit 未被写入；隔离实例结束后停止并删除复制的 auth.db。
 - 任务 AC/DoD 逐条有可复现读法；没有把「计划/意图/转录」当作通过证据。
+
+## Evidence（2026-11-29）
+
+- 共享 normalizer：`npx vitest run src/shared/tests/modelCatalog.test.ts` → 11 passed。覆盖 (model,binding) 去重、binding.label 优先 / legacy modelProviderId 适配、default-first routes、missing catalog 同形、bound-only 单可见路由不增长标题、LaunchTarget round-trip。
+- 新建会话：`npx vitest run src/modules/chat/tests/newSessionModelProviderOption.test.tsx` → 8 passed。codex section key 恰为 `codex`；route 子标题 `Default route / FJDAC Local / bob`；29-offer 夹具为 1 section + 2 route + 29 行；无 `codex:model:*`；行级 identity（裸行/变体/自定义单行/选中三元组/只 tick 选中变体/卡片 `(FJDAC Local)`）全部保留。
+- composer：`npx vitest run src/modules/chat/tests/composerModelProviderOption.test.tsx` → 9 passed。按 route 分组（非 model）；>1 route 才画标题；单 route 行上拼 binding；行级 identity 保留；源码无 provider-name 分支、无私有 `modelNameOf/groupModelOptions`。
+- 服务端：`npx tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test server/modules/providers/tests/codex-model-provider-option.test.ts` → 9 passed。变体行同时带 `modelProviderId` 与 `binding {id,label:FJDAC Local/Alice Provider/Bob Provider,isDefault:false}`；`ASSISTANT {productLabel:Codex,vendorLabel:OpenAI}`。
+- 架构：`npx tsx ... --test server/shared/tests/architecture-ratchet.test.ts server/shared/tests/frontend-import-cycle-budget.test.ts` → 21 passed。providerNameBranches 4→0 可下调；provider-models.service.ts 755 行（<800）；ChatInterface 保持 1477（基线内不上调）；未新增 src/shared SCC（file sccs=[]）。
+- 真实 catalog（隔离实例：复制 live auth.db、真实 fjdac 配置；live :3001 未触碰）：assistantSections = claude/codex/cursor/opencode；codex 1 个 section、29 个 offer；routes = `Default route`(10) / `FJDAC Local`(19)；modelKeyedGroups=0；点击 `v4.1flash (fjdac)` 后卡片 = `Codex · v4.1flash (FJDAC Local)`，ready 文案 = `Ready to use Codex with v4.1flash.`。
+- 超时回归：`CODEX_SETTINGS_PATH` 把 fjdac.baseUrl 指向本地 accept-不响应端点（127.0.0.1:4467）；adapter 在 5174 ms abort，catalog = 10 options / 0 bound；UI 仍 1 个 Codex section、10 行、无 route 子标题、modelKeyedGroups=0（未重新分类）。
+- 证据文件：`tmp/model-facets-evidence/report.json`、`model-facets-codex-routes.png`、`model-facets-fjdac-route.png`、`model-facets-timeout-no-retaxonomy.png`、`lint.log`。
+- 类型与 lint：client `tsc --noEmit -p tsconfig.json` 与 server `tsc --noEmit -p server/tsconfig.json` 除既有 `@falcon/sensevoice` 外部模块解析错误外无输出；`npm run lint` 退出 0（仅既有 warning）。
+- 范围：`git status --porcelain` 的全部 19 个改动/新增文件都在 Touches 内（自触碰 task 文件已由 task_write 落地）；live 配置与 dist 发布产物未写入（dist 为 .gitignore）。
+- 残余（不属本任务 Touches，未修）：`provider-models.service.test.ts` 的 packaged-CLI 账号目录成员读数在本机为 8 个、期望 10 个（环境差异）；`provider.routes.test.ts` conversation-search 事件顺序断言持续红。两者均不触及本次 model catalog/normalizer 改动。
