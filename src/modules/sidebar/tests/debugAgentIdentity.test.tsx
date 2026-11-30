@@ -48,7 +48,7 @@ vi.mock('@/modules/sidebar/hooks/useProviderSessionIdCopy', () => ({
   }),
 }));
 
-const { default: SessionOptions } = await import('@/modules/sidebar/SessionOptions');
+const { default: SessionOptions } = await import('@/modules/sidebar/projects/SessionOptions');
 
 const t = ((key: string) => key) as unknown as TFunction;
 
