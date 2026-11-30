@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-cycle-session-hosts-service-routes
 title: "architecture-analysis: File-level SCC of 2: resident-host.service.ts
   type-imports HostDriverResolver/ResidentSessionStarter/SessionLifecycleReading
   from session-hosts.routes.ts (li"
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
