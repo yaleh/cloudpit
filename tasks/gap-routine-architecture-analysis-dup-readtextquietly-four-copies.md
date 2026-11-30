@@ -39,16 +39,28 @@ Export one readTextQuietly from an existing shared/asr contract module (asrContr
 - recorded_at: 2026-11-30T11:51:43.861Z
 
 ## AC
-- [ ] `.quay/routine-findings.jsonl` 中 finding `dup-readtextquietly-four-copies`（routine `architecture-analysis`，runId `architecture-analysis-1796039503861`）所描述的问题被复核并处置
-- [ ] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
+- [x] `.quay/routine-findings.jsonl` 中 finding `dup-readtextquietly-four-copies`（routine `architecture-analysis`，runId `architecture-analysis-1796039503861`）所描述的问题被复核并处置
+- [x] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
 
 ## DoD
-- [ ] 上面的判据实跑通过
-- [ ] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+- [x] 上面的判据实跑通过
+- [x] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+
+## 验证记录
+- 复核：在任务 worktree 上用 archguard 0.1.45 `detectDuplicates(root, sources, options)`（插件 npm-cache 正本）复现 finding —— 修复前 `shared/asr/list` 3/20 得到 4 成员组 `b833dad620bcea93`（恰好四个适配器的 `readTextQuietly`），默认 6/50 为 0 组，与 finding 陈述一致。
+- 处置：`shared/asr/contract/transcriptionWire.ts` 导出唯一 `readTextQuietly`（commit `1dc96ace5`），四个适配器删除本地副本改为 import。
+- 读数 1：`grep -rn 'function readTextQuietly' shared/asr/list | wc -l` → `0`；唯一实现位于 `shared/asr/contract/transcriptionWire.ts`。
+- 读数 2（修复后）：
+- L_D archguard duplicates: groups=0 minStatements=6 minTokens=50 scope=shared
+- L_D archguard duplicates: groups=0 minStatements=6 minTokens=50 scope=src,server,shared
+- L_D archguard duplicates: readTextQuietly_members=0 minStatements=3 minTokens=20 scope=shared/asr/list
+- 3/20 下 `shared/asr/list` 仍有 1 个与 finding 无关的既有 2 成员组（`sensevoiceEngineStatus`/`wasmEngineStatus`，hash `3b4186e4f75d0476`），修复前即存在，不在本任务范围。
+- 回归：`npm run typecheck` 绿；`vitest run src/shared/asr/tests/multimodalAdapter.test.ts` 28/28 绿；`node --test` 四个 ASR 脚本探针 43/43 绿。
 
 ## Touches
 - `shared/asr/list/dashscope-omni-relay/dashscope-omni-relay.asr-provider.ts`
 - `shared/asr/list/dashscope-omni/dashscope-omni.asr-provider.ts`
 - `shared/asr/list/multimodal/multimodal.asr-provider.ts`
 - `shared/asr/list/openai-compatible/openai-compatible.asr-provider.ts`
+- `shared/asr/contract/transcriptionWire.ts`
 - `tasks/gap-routine-architecture-analysis-dup-readtextquietly-four-copies.md`
