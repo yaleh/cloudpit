@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-src-sidebar-root-files
 title: "architecture-analysis: archguard (src scope) still reads modules/sidebar
   at 25 direct files (tooManyFiles, minFiles 20), unchanged by the 2026-11-04
   hook split; the 12-file project"
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
