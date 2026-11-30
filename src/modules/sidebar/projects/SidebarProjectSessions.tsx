@@ -3,8 +3,8 @@ import type { TFunction } from 'i18next';
 
 import { Button } from '@/shared/ui';
 import type { LLMProvider, Project, ProjectSession, SessionWithProvider } from '@/shared/types';
-import SidebarSessionItem from '@/modules/sidebar/SidebarSessionItem';
-import SessionFilterBar from '@/modules/sidebar/SessionFilterBar';
+import SidebarSessionItem from '@/modules/sidebar/projects/SidebarSessionItem';
+import SessionFilterBar from '@/modules/sidebar/projects/SessionFilterBar';
 import { useCompactSidebar } from '@/modules/sidebar/hooks/useCompactSidebar';
 
 type SidebarProjectSessionsProps = {

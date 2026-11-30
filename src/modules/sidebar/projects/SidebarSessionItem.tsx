@@ -14,9 +14,9 @@ import { useServerFeatures } from '@/shared/hooks/useServerFeatures';
 import { useCompactSidebar } from '@/modules/sidebar/hooks/useCompactSidebar';
 import { useProviderSessionIdCopy } from '@/modules/sidebar/hooks/useProviderSessionIdCopy';
 import { useTickingNow } from '@/modules/sidebar/hooks/useTickingNow';
-import ResidentMark from '@/modules/sidebar/ResidentMark';
-import SessionBranchBadge from '@/modules/sidebar/SessionBranchBadge';
-import SessionOptions from '@/modules/sidebar/SessionOptions';
+import ResidentMark from '@/modules/sidebar/projects/ResidentMark';
+import SessionBranchBadge from '@/modules/sidebar/projects/SessionBranchBadge';
+import SessionOptions from '@/modules/sidebar/projects/SessionOptions';
 
 type SidebarSessionItemProps = {
   project: Project;

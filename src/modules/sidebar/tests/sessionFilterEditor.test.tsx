@@ -32,7 +32,7 @@ vi.mock('@/shared/api', () => ({
 
 vi.mock('@/modules/sidebar/SidebarHeader', () => ({ default: () => null }));
 vi.mock('@/modules/sidebar/SidebarFooter', () => ({ default: () => null }));
-vi.mock('@/modules/sidebar/SidebarProjectList', () => ({ default: () => null }));
+vi.mock('@/modules/sidebar/projects/SidebarProjectList', () => ({ default: () => null }));
 vi.mock('@/modules/sidebar/SidebarRecentConversations', () => ({ default: () => null }));
 
 const { default: SessionFilterEditor } = await import('@/modules/sidebar/SessionFilterEditor');

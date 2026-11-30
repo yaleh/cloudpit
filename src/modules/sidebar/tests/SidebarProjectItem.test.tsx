@@ -7,7 +7,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterAll, beforeAll, beforeEach, test, vi } from 'vitest';
 
 import type { Project, QuayDriverState, QuayFleetTaskCounts } from '@/shared/types';
-import type { SidebarProjectItemProps } from '@/modules/sidebar/SidebarProjectItem';
+import type { SidebarProjectItemProps } from '@/modules/sidebar/projects/SidebarProjectItem';
 
 /**
  * The project row's actions, readings and geometry contract.
@@ -144,7 +144,7 @@ const renderRow = async (
   overrides: Partial<SidebarProjectItemProps> = {},
   options: { locationProbe?: boolean } = {},
 ) => {
-  const { default: SidebarProjectItem } = await import('@/modules/sidebar/SidebarProjectItem');
+  const { default: SidebarProjectItem } = await import('@/modules/sidebar/projects/SidebarProjectItem');
   return render(
     <MemoryRouter>
       <SidebarProjectItem

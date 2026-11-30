@@ -32,7 +32,7 @@ vi.mock('@/modules/sidebar/hooks/useProviderSessionIdCopy', () => ({
   }),
 }));
 
-const { default: SessionOptions } = await import('@/modules/sidebar/SessionOptions');
+const { default: SessionOptions } = await import('@/modules/sidebar/projects/SessionOptions');
 const { default: SessionFilterEditor } = await import('@/modules/sidebar/SessionFilterEditor');
 
 const i18n = i18next.createInstance();

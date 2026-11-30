@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 
 import type { SidebarProjectListProps } from '@/shared/types';
 import { getPageTitle } from '@/shared/utils';
-import SidebarProjectItem from '@/modules/sidebar/SidebarProjectItem';
-import SidebarProjectsState from '@/modules/sidebar/SidebarProjectsState';
+import SidebarProjectItem from '@/modules/sidebar/projects/SidebarProjectItem';
+import SidebarProjectsState from '@/modules/sidebar/projects/SidebarProjectsState';
 
 
 /** Last path segment, for the "display name is not the folder name" disambiguation test. */

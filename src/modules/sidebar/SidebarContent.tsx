@@ -10,7 +10,7 @@ import SidebarFooter from '@/modules/sidebar/SidebarFooter';
 import SidebarHeader from '@/modules/sidebar/SidebarHeader';
 import SidebarResizeHandle from '@/modules/sidebar/SidebarResizeHandle';
 import RunningView from '@/modules/sidebar/RunningView';
-import SidebarProjectList from '@/modules/sidebar/SidebarProjectList';
+import SidebarProjectList from '@/modules/sidebar/projects/SidebarProjectList';
 import SidebarRecentConversations from '@/modules/sidebar/SidebarRecentConversations';
 
 function HighlightedSnippet({ snippet, highlights }: { snippet: string; highlights: { start: number; end: number }[] }) {

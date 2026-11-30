@@ -7,9 +7,9 @@ import { cn } from '@/shared/utils';
 import type { ProjectSession, RecentConversationListItem, SessionRowActions } from '@/shared/types';
 import { formatCompactAge } from '@/modules/sidebar/utils/sidebarProjectFormatting';
 import { groupSessionsByLineage } from '@/modules/sidebar/utils/groupSessionsByLineage';
-import ResidentMark from '@/modules/sidebar/ResidentMark';
-import SessionBranchBadge from '@/modules/sidebar/SessionBranchBadge';
-import SessionOptions from '@/modules/sidebar/SessionOptions';
+import ResidentMark from '@/modules/sidebar/projects/ResidentMark';
+import SessionBranchBadge from '@/modules/sidebar/projects/SessionBranchBadge';
+import SessionOptions from '@/modules/sidebar/projects/SessionOptions';
 
 type SidebarRecentConversationsProps = {
   conversations: RecentConversationListItem[];
