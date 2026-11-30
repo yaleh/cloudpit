@@ -42,7 +42,7 @@ import {
   classifyUpstreamFailure,
   declaredAcceptsMime,
 } from '../../contract/asrContract.js';
-import { base64Encode, base64Length, fetchWithTransportRetry, utf8ByteLength } from '../../contract/transcriptionWire.js';
+import { base64Encode, base64Length, fetchWithTransportRetry, readTextQuietly, utf8ByteLength } from '../../contract/transcriptionWire.js';
 import {
   audioFormatFor,
   chatAudioDataUri,
@@ -261,15 +261,6 @@ function stringField(record: Record<string, unknown>, key: string): string {
 
 function isAbortError(error: unknown): boolean {
   return typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'AbortError';
-}
-
-/** A failure body, read for its evidence and never for its text: an unreadable one is empty. */
-async function readTextQuietly(response: Response): Promise<string> {
-  try {
-    return await response.text();
-  } catch {
-    return '';
-  }
 }
 
 // ── the adapter ─────────────────────────────────────────────────────────────────────────────

@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-readtextquietly-four-copies
 title: "architecture-analysis: Four byte-identical 7-line
   readTextQuietly(response):Promise<string> helpers across the ASR adapters;
   each is 3 statements/28 tokens, below archguard's defau"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed

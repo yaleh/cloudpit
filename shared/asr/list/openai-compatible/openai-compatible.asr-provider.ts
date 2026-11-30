@@ -38,6 +38,7 @@ import {
   createTranscriptionRequest,
   fetchWithTransportRetry,
   parseTranscriptionResponse,
+  readTextQuietly,
 } from '../../contract/transcriptionWire.js';
 
 /** The id this provider is registered under — the id the shipped path has always been spoken of by. */
@@ -131,15 +132,6 @@ export function filePart(bytes: Uint8Array, mimeType: string): Blob {
 
 function isAbortError(error: unknown): boolean {
   return typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'AbortError';
-}
-
-/** A failure body, read for its evidence and never for its text: an unreadable one is empty. */
-async function readTextQuietly(response: Response): Promise<string> {
-  try {
-    return await response.text();
-  } catch {
-    return '';
-  }
 }
 
 // ── the adapter ──────────────────────────────────────────────────────────────────────────────
