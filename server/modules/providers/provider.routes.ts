@@ -22,7 +22,7 @@ import type {
   SessionLaunchSelection,
   UpsertProviderMcpServerInput,
 } from '@/shared/types.js';
-import { AppError, asyncHandler, createApiSuccessResponse } from '@/shared/utils.js';
+import { AppError, asyncHandler, createApiSuccessResponse, readOptionalString } from '@/shared/utils.js';
 
 const router = express.Router();
 
@@ -58,21 +58,12 @@ const parseSessionId = (value: unknown): string => {
   return sessionId;
 };
 
-const readOptionalQueryString = (value: unknown): string | undefined => {
-  if (typeof value !== 'string') {
-    return undefined;
-  }
-
-  const normalized = value.trim();
-  return normalized.length > 0 ? normalized : undefined;
-};
-
 const parseOptionalBooleanQuery = (value: unknown, name: string): boolean | undefined => {
   if (value === undefined) {
     return undefined;
   }
 
-  const normalized = readOptionalQueryString(value);
+  const normalized = readOptionalString(value);
   if (!normalized) {
     return undefined;
   }
@@ -95,7 +86,7 @@ const parseMcpScope = (value: unknown): McpScope | undefined => {
     return undefined;
   }
 
-  const normalized = readOptionalQueryString(value);
+  const normalized = readOptionalString(value);
   if (!normalized) {
     return undefined;
   }
@@ -111,7 +102,7 @@ const parseMcpScope = (value: unknown): McpScope | undefined => {
 };
 
 const parseMcpTransport = (value: unknown): McpTransport => {
-  const normalized = readOptionalQueryString(value);
+  const normalized = readOptionalString(value);
   if (!normalized) {
     throw new AppError('transport is required.', {
       code: 'MCP_TRANSPORT_REQUIRED',
@@ -138,7 +129,7 @@ const parseMcpUpsertPayload = (payload: unknown): UpsertProviderMcpServerInput =
   }
 
   const body = payload as Record<string, unknown>;
-  const name = readOptionalQueryString(body.name);
+  const name = readOptionalString(body.name);
   if (!name) {
     throw new AppError('name is required.', {
       code: 'MCP_NAME_REQUIRED',
@@ -148,14 +139,14 @@ const parseMcpUpsertPayload = (payload: unknown): UpsertProviderMcpServerInput =
 
   const transport = parseMcpTransport(body.transport);
   const scope = parseMcpScope(body.scope);
-  const workspacePath = readOptionalQueryString(body.workspacePath);
+  const workspacePath = readOptionalString(body.workspacePath);
 
   return {
     name,
     transport,
     scope,
     workspacePath,
-    command: readOptionalQueryString(body.command),
+    command: readOptionalString(body.command),
     args: Array.isArray(body.args) ? body.args.filter((entry): entry is string => typeof entry === 'string') : undefined,
     env: typeof body.env === 'object' && body.env !== null
       ? Object.fromEntries(
@@ -164,8 +155,8 @@ const parseMcpUpsertPayload = (payload: unknown): UpsertProviderMcpServerInput =
         ),
       )
       : undefined,
-    cwd: readOptionalQueryString(body.cwd),
-    url: readOptionalQueryString(body.url),
+    cwd: readOptionalString(body.cwd),
+    url: readOptionalString(body.url),
     headers: typeof body.headers === 'object' && body.headers !== null
       ? Object.fromEntries(
         Object.entries(body.headers as Record<string, unknown>).filter(
@@ -176,7 +167,7 @@ const parseMcpUpsertPayload = (payload: unknown): UpsertProviderMcpServerInput =
     envVars: Array.isArray(body.envVars)
       ? body.envVars.filter((entry): entry is string => typeof entry === 'string')
       : undefined,
-    bearerTokenEnvVar: readOptionalQueryString(body.bearerTokenEnvVar),
+    bearerTokenEnvVar: readOptionalString(body.bearerTokenEnvVar),
     envHttpHeaders: typeof body.envHttpHeaders === 'object' && body.envHttpHeaders !== null
       ? Object.fromEntries(
         Object.entries(body.envHttpHeaders as Record<string, unknown>).filter(
@@ -224,8 +215,8 @@ const parseProviderSkillCreatePayload = (payload: unknown): ProviderSkillCreateI
 
     const record = entry as Record<string, unknown>;
     const content = typeof record.content === 'string' ? record.content : '';
-    const directoryName = readOptionalQueryString(record.directoryName);
-    const fileName = readOptionalQueryString(record.fileName);
+    const directoryName = readOptionalString(record.directoryName);
+    const fileName = readOptionalString(record.fileName);
     const rawFiles = record.files;
 
     if (!content.trim()) {
@@ -251,7 +242,7 @@ const parseProviderSkillCreatePayload = (payload: unknown): ProviderSkillCreateI
       }
 
       const fileRecord = file as Record<string, unknown>;
-      const relativePath = readOptionalQueryString(fileRecord.relativePath);
+      const relativePath = readOptionalString(fileRecord.relativePath);
       const fileContent = typeof fileRecord.content === 'string' ? fileRecord.content : null;
       const encoding = fileRecord.encoding === 'utf8' || fileRecord.encoding === 'base64'
         ? fileRecord.encoding
@@ -352,7 +343,7 @@ const parseSessionRenameSummary = (payload: unknown): string => {
 };
 
 const parseSessionSearchQuery = (value: unknown): string => {
-  const query = readOptionalQueryString(value) ?? '';
+  const query = readOptionalString(value) ?? '';
   if (query.length < 2) {
     throw new AppError('Query must be at least 2 characters', {
       code: 'INVALID_SEARCH_QUERY',
@@ -364,7 +355,7 @@ const parseSessionSearchQuery = (value: unknown): string => {
 };
 
 const parseSessionSearchLimit = (value: unknown): number => {
-  const raw = readOptionalQueryString(value);
+  const raw = readOptionalString(value);
   if (!raw) {
     return 50;
   }
@@ -387,7 +378,7 @@ const parseBoundedIntegerQuery = <T extends number | null>(
   minimum: number,
   maximum = Number.MAX_SAFE_INTEGER,
 ): number | T => {
-  const raw = readOptionalQueryString(value);
+  const raw = readOptionalString(value);
   if (raw === undefined) {
     return fallback;
   }
@@ -422,7 +413,7 @@ const parseSessionModelPayload = (
   }
 
   const body = payload as Record<string, unknown>;
-  const model = readOptionalQueryString(body.model);
+  const model = readOptionalString(body.model);
   if (!model) {
     throw new AppError('model is required.', {
       code: 'MODEL_REQUIRED',
@@ -430,7 +421,7 @@ const parseSessionModelPayload = (
     });
   }
 
-  const modelProviderId = readOptionalQueryString(body.modelProviderId);
+  const modelProviderId = readOptionalString(body.modelProviderId);
   return modelProviderId === undefined ? { model } : { model, modelProviderId };
 };
 
@@ -443,7 +434,7 @@ const parseSessionEffortPayload = (payload: unknown): string => {
   }
 
   const body = payload as Record<string, unknown>;
-  const effort = readOptionalQueryString(body.effort);
+  const effort = readOptionalString(body.effort);
   if (!effort) {
     throw new AppError('effort is required.', {
       code: 'EFFORT_REQUIRED',
@@ -486,7 +477,7 @@ const HOST_MODES: readonly HostMode[] = ['per-run', 'resident'];
  * travelling on and being silently dropped by the service.
  */
 const readOptionalLifecycleMode = (value: unknown): HostMode | undefined => {
-  const mode = readOptionalQueryString(value);
+  const mode = readOptionalString(value);
   if (mode === undefined) {
     return undefined;
   }
@@ -508,7 +499,7 @@ const parseLifecycleModePayload = (payload: unknown): HostMode => {
   }
 
   const body = payload as Record<string, unknown>;
-  const mode = readOptionalQueryString(body.mode);
+  const mode = readOptionalString(body.mode);
   if (!mode || !HOST_MODES.includes(mode as HostMode)) {
     throw new AppError(`mode must be one of: ${HOST_MODES.join(', ')}.`, {
       code: 'LIFECYCLE_MODE_UNKNOWN',
@@ -587,8 +578,8 @@ const parseCustomProviderModelPayload = (payload: unknown): CustomProviderModelI
   }
 
   const body = payload as Record<string, unknown>;
-  const model = readOptionalQueryString(body.model);
-  const id = readOptionalQueryString(body.id);
+  const model = readOptionalString(body.model);
+  const id = readOptionalString(body.id);
   if (!model) {
     throw new AppError('model is required.', {
       code: 'MODEL_NAME_REQUIRED',
@@ -699,7 +690,7 @@ router.get(
   asyncHandler(async (req: Request, res: Response) => {
     const provider = parseProvider(req.params.provider);
     const sessionId = parseSessionId(req.params.sessionId);
-    const requestedModel = readOptionalQueryString(req.query.requestedModel);
+    const requestedModel = readOptionalString(req.query.requestedModel);
     const result = await providerModelsService.resolveSessionModel(provider, {
       sessionId,
       requestedModel,
@@ -780,7 +771,7 @@ router.get(
   '/:provider/skills',
   asyncHandler(async (req: Request, res: Response) => {
     const provider = parseProvider(req.params.provider);
-    const workspacePath = readOptionalQueryString(req.query.workspacePath);
+    const workspacePath = readOptionalString(req.query.workspacePath);
     const skills = await providerSkillsService.listProviderSkills(provider, { workspacePath });
     res.json(createApiSuccessResponse({ provider, skills }));
   }),
@@ -812,7 +803,7 @@ router.get(
   '/:provider/mcp/servers',
   asyncHandler(async (req: Request, res: Response) => {
     const provider = parseProvider(req.params.provider);
-    const workspacePath = readOptionalQueryString(req.query.workspacePath);
+    const workspacePath = readOptionalString(req.query.workspacePath);
     const scope = parseMcpScope(req.query.scope);
 
     if (scope) {
@@ -841,7 +832,7 @@ router.delete(
   asyncHandler(async (req: Request, res: Response) => {
     const provider = parseProvider(req.params.provider);
     const scope = parseMcpScope(req.query.scope);
-    const workspacePath = readOptionalQueryString(req.query.workspacePath);
+    const workspacePath = readOptionalString(req.query.workspacePath);
     const result = await providerMcpService.removeProviderMcpServer(provider, {
       name: readPathParam(req.params.name, 'name'),
       scope,
@@ -909,10 +900,10 @@ const parseSessionLaunchSelection = (payload: unknown): SessionLaunchSelection =
   }
 
   const body = payload as Record<string, unknown>;
-  const model = readOptionalQueryString(body.model);
-  const modelProviderId = readOptionalQueryString(body.modelProviderId);
-  const effort = readOptionalQueryString(body.effort);
-  const permissionMode = readOptionalQueryString(body.permissionMode);
+  const model = readOptionalString(body.model);
+  const modelProviderId = readOptionalString(body.modelProviderId);
+  const effort = readOptionalString(body.effort);
+  const permissionMode = readOptionalString(body.permissionMode);
   // The lifecycle selection is checked against the same vocabulary the
   // dedicated lifecycle route uses, so a typo is the transport's
   // `LIFECYCLE_MODE_UNKNOWN` rather than something the creation service has to
@@ -1072,7 +1063,7 @@ router.get(
   '/sessions/:sessionId/messages',
   asyncHandler(async (req: Request, res: Response) => {
     const sessionId = parseSessionId(req.params.sessionId);
-    const aroundId = readOptionalQueryString(req.query.around);
+    const aroundId = readOptionalString(req.query.around);
 
     // The browser asking for this session's transcript IS the user opening the
     // session: neither this route nor the outline route is called speculatively
