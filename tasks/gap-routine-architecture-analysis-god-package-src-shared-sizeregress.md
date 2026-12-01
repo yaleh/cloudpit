@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-src-shared-sizeregress
 title: "architecture-analysis: archguard 0.1.45 (scope src 93e0a992, temp
   work-dir): package shared = 15 direct files / 58 entities / fanIn 1342
   relation-edges / fanOut 35, reasons=[highFa"
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
