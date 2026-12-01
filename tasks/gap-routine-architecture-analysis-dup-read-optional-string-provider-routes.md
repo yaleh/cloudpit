@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-read-optional-string-provider-routes
 title: "architecture-analysis: Byte-identical 4-statement
   typeof/trim/empty-to-undefined ladder (53 normalized tokens, archguard
   duplicate group at its 4-statement/30-token floor) — provid"
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
