@@ -37,14 +37,27 @@ Delete the local readOptionalQueryString and import readOptionalString from '@/s
 - recorded_at: 2026-12-01T11:52:17.547Z
 
 ## AC
-- [ ] `.quay/routine-findings.jsonl` 中 finding `dup-read-optional-string-provider-routes`（routine `architecture-analysis`，runId `architecture-analysis-1796125937547`）所描述的问题被复核并处置
-- [ ] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
+- [x] `.quay/routine-findings.jsonl` 中 finding `dup-read-optional-string-provider-routes`（routine `architecture-analysis`，runId `architecture-analysis-1796125937547`）所描述的问题被复核并处置
+- [x] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
 
 ## DoD
-- [ ] 上面的判据实跑通过
-- [ ] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+- [x] 上面的判据实跑通过
+- [x] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
 
 ## Touches
 - `server/modules/providers/provider.routes.ts`
 - `server/shared/utils/providers.ts`
 - `tasks/gap-routine-architecture-analysis-dup-read-optional-string-provider-routes.md`
+
+## ADR-007
+
+- L_D 该轴仍暗,理由:本任务是删除一处重复的 4 句 ladder 并改用既有共享实现,AC 只读 grep 命中数与测试/typecheck 结果,没有可量化的领域数据轴读数。
+- L_G 该轴仍暗,理由:本任务只改 provider 路由的私有解析辅助与一处 import,不改模块边界或依赖图(import 目标 @/shared/utils.js 本就存在),未产出新的 ArchGuard 图读数。
+
+## Evidence
+
+- 单一 ladder：`grep -rn "return normalized.length > 0 ? normalized : undefined;" server/` → 仅 `server/shared/utils/providers.ts:26` 一处，count=1。
+- 旧符号清零：`grep -rn "readOptionalQueryString" server/ src/ shared/` → 无命中。
+- server typecheck：`npx tsc --noEmit -p server/tsconfig.json` → exit 0。
+- provider route 测试：`npx tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test server/modules/providers/tests/provider.routes.test.ts` → tests 6 / pass 6 / fail 0，exit 0。
+- 处置：删除 `provider.routes.ts` 的私有 `readOptionalQueryString`，改为从 `@/shared/utils.js` 导入 `readOptionalString`；31 处调用点行为逐字相同。
