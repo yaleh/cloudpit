@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-token-quantity-server-and-frontend
 title: "architecture-analysis: Byte-identical null/undefined -> Number ->
   Number.isFinite quantity reader (58 normalized tokens) implemented once in the
   server cost view and once in the fr"
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
