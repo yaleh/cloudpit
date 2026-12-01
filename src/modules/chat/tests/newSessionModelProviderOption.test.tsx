@@ -370,7 +370,7 @@ test('(h) the source carries no provider-name table or data-sparsity grouping he
     'utf8',
   );
   const normalizer = readFileSync(
-    path.join(process.cwd(), 'src/shared/modelCatalog.ts'),
+    path.join(process.cwd(), 'src/shared/modelCatalog/index.ts'),
     'utf8',
   );
 

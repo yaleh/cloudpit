@@ -1,25 +1,27 @@
 /**
- * The reply-suggestions failure reader, a value leaf directly under `src/shared`
- * beside its type leaf (`replySuggestionsType.ts`).
+ * The reply-suggestions failure reader, its own leaf package under `src/shared`
+ * beside the type leaf (`replySuggestionsType.ts`).
  *
  * WHY NOT `src/shared/api/requests.ts`: that file is the generic request plumbing,
  * and the reply-suggestions feature readers are not transport primitives. Keeping
  * this one there put `shared/api` at 50 entities — the god-package entity budget
- * (`minEntities=50`, reasons `highFanIn/highFanOut/tooManyEntities`). Here its only
+ * (`minEntities=50`, reasons `highFanIn/highFanOut,tooManyEntities`). Here its only
  * consumer (`src/shared/api/clientTail.ts`, the endpoint map) reaches it without
  * growing `shared/api` past 49.
  *
  * WHY ONLY ONE EXPORT: the architecture probe counts public functions and classes
- * per package, so `src/shared` gains exactly one entity (48 -> 49). `readCategory`
- * and `inferCategory` stay private — a second export would put `src/shared` itself
- * at its own `tooManyEntities` threshold. The category vocabulary is exported as
- * data (not an entity) because `requests.ts` still validates the `lastFailure`
- * category of `/status`; keeping one literal copy serves both readers.
+ * per package. `readCategory` and `inferCategory` stay private; the category
+ * vocabulary is exported as data (not an entity) because `requests.ts` still
+ * validates the `lastFailure` category of `/status`, and one literal copy serves
+ * both readers.
  *
- * WHY THIS DIRECTORY (not a subpackage): the two type-only imports below stay
- * inside `src/shared`, and `shared/api -> shared` is the directory edge that
- * already exists for `replySuggestionsType.ts`, so neither the directory-cycle
- * ratchet nor the `src/shared` file-level SCC pin gains a group.
+ * WHY A SUBPACKAGE: the `shared` god-package report counted this file's entity in
+ * the `shared/` root. `evaluateGodPackages(scope=src)` flagged the root at 58
+ * entities (threshold 50), so the reader moved into its own directory; the
+ * `@/shared/replySuggestionsFailure` specifier still resolves through the directory
+ * index. The two type-only imports below stay inside `src/shared`, and
+ * `shared/api -> shared/replySuggestionsFailure -> shared` is one-way, so neither
+ * the directory-cycle ratchet nor the `src/shared` file-level SCC pin gains a group.
  */
 import type {
   ReplySuggestionsFailure,

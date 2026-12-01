@@ -82,6 +82,20 @@ const SHIPPING_FILES = [
   'src/shared/api/index.ts',
   'src/shared/authToken.ts',
   'src/shared/utils.ts',
+  // The split `src/shared/utils/` concern package the compatibility entry re-exports.
+  // `src/shared/api/index.ts` reaches `@/shared/utils.js`, whose re-export list loads
+  // every one of these modules, so a fixture copied without them cannot load the
+  // module under test.
+  'src/shared/utils/index.ts',
+  'src/shared/utils/classNames.ts',
+  'src/shared/utils/clipboard.ts',
+  'src/shared/utils/editableTarget.ts',
+  'src/shared/utils/notificationSound.ts',
+  'src/shared/utils/numbers.ts',
+  'src/shared/utils/platform.ts',
+  'src/shared/utils/providerDisplay.ts',
+  'src/shared/utils/records.ts',
+  'src/shared/utils/stores.ts',
   'src/shared/api/voiceConfig.ts',
   'server/modules/voice/voice.service.ts',
   // The service's runtime siblings (the concern split in `gap-voice-service-concern-split`): the
