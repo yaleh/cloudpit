@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-server-shared-utils-sizeregres
 title: "architecture-analysis: archguard 0.1.45 scope server (bcc56acf, HEAD
   05c77915f): package shared/utils = 8 direct files / 51 entities / fanIn 237 /
   fanOut 21, reason tooManyEntities"
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
