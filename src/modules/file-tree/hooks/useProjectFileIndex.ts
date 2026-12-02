@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { isFileIndexEntry } from '@/modules/file-tree/utils/fileIndexEntry';
 import { api } from '@/shared/api';
 
 /**
@@ -33,13 +34,6 @@ type ProjectFileIndexState = {
 // consumer (nothing to offer), and re-asking per render or per utterance would
 // put a network round trip in front of a surface that already works without it.
 const indexLoads = new Map<string, Promise<ProjectFileIndexEntry[]>>();
-
-/** Reads the fields this hook publishes, ignoring whatever else the endpoint adds. */
-function isFileIndexEntry(value: unknown): value is ProjectFileIndexEntry {
-  if (typeof value !== 'object' || value === null) return false;
-  const entry = value as { name?: unknown; path?: unknown };
-  return typeof entry.name === 'string' && typeof entry.path === 'string';
-}
 
 /** One request for one project's index. Never rejects: every failure is `[]`. */
 async function fetchProjectFileIndex(projectId: string): Promise<ProjectFileIndexEntry[]> {
