@@ -6,6 +6,7 @@ import {
 } from '@/modules/notifications/services/desktop-notification-clients.service.js';
 import type { AuthenticatedWebSocketRequest } from '@/shared/types.js';
 import { parseIncomingJsonObject } from '@/shared/utils.js';
+import { readNullableTrimmedString } from '@/shared/utils/serialization.js';
 
 type DesktopNotificationRegisterMessage = {
   type?: unknown;
@@ -25,12 +26,6 @@ function readRequestUserId(request: AuthenticatedWebSocketRequest): number | nul
       : null;
   const numericUserId = Number(rawUserId);
   return Number.isInteger(numericUserId) && numericUserId > 0 ? numericUserId : null;
-}
-
-function readOptionalString(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const normalized = value.trim();
-  return normalized || null;
 }
 
 function sendJson(ws: WebSocket, payload: unknown): void {
@@ -66,7 +61,7 @@ export function handleDesktopNotificationsConnection(
       return;
     }
 
-    const deviceId = readOptionalString(data.deviceId);
+    const deviceId = readNullableTrimmedString(data.deviceId);
     if (!deviceId) {
       sendJson(ws, {
         type: 'error',
@@ -80,9 +75,9 @@ export function handleDesktopNotificationsConnection(
     const device = registerDesktopNotificationClient({
       userId,
       deviceId,
-      label: readOptionalString(data.label),
-      platform: readOptionalString(data.platform),
-      appVersion: readOptionalString(data.appVersion),
+      label: readNullableTrimmedString(data.label),
+      platform: readNullableTrimmedString(data.platform),
+      appVersion: readNullableTrimmedString(data.appVersion),
       ws,
     });
 

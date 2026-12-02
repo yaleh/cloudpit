@@ -37,14 +37,18 @@ Add readNullableTrimmedString (string|null) beside readNullableString in server/
 - recorded_at: 2026-12-02T11:52:48.793Z
 
 ## AC
-- [ ] `.quay/routine-findings.jsonl` 中 finding `dup-nullable-trimmed-string-ladder`（routine `architecture-analysis`，runId `architecture-analysis-1796212368793`）所描述的问题被复核并处置
-- [ ] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
+- [x] `.quay/routine-findings.jsonl` 中 finding `dup-nullable-trimmed-string-ladder`（routine `architecture-analysis`，runId `architecture-analysis-1796212368793`）所描述的问题被复核并处置
+- [x] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
 
 ## DoD
-- [ ] 上面的判据实跑通过
-- [ ] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+- [x] 上面的判据实跑通过
+- [x] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+
+## ADR-007 dark-axis
+该轴仍暗,理由:本任务只消除重复的 nullable-trim 字符串阶梯，不改变 L_D/L_G 架构读数（无 cycle 变化）。
 
 ## Touches
 - `server/modules/database/repositories/notifications/notification-channel-endpoints.ts`
 - `server/modules/notifications/websocket/desktop-notifications-websocket.service.ts`
+- `server/shared/utils/serialization.ts`
 - `tasks/gap-routine-architecture-analysis-dup-nullable-trimmed-string-ladder.md`
