@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-file-index-entry-type-guard
 title: "architecture-analysis: Byte-identical 4-statement type guard on
   {name:string,path:string} (archguard group b922a2c5efbd4eea, 69 tokens / 5
   lines) in two sibling hooks; the two cach"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
@@ -37,14 +37,26 @@ Hoist the guard into src/modules/file-tree/utils/ (existing leaf package, 3 file
 - recorded_at: 2026-12-02T11:52:48.793Z
 
 ## AC
-- [ ] `.quay/routine-findings.jsonl` 中 finding `dup-file-index-entry-type-guard`（routine `architecture-analysis`，runId `architecture-analysis-1796212368793`）所描述的问题被复核并处置
-- [ ] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
+- [x] `.quay/routine-findings.jsonl` 中 finding `dup-file-index-entry-type-guard`（routine `architecture-analysis`，runId `architecture-analysis-1796212368793`）所描述的问题被复核并处置
+- [x] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
 
 ## DoD
-- [ ] 上面的判据实跑通过
-- [ ] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+- [x] 上面的判据实跑通过
+- [x] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+
+## Evidence
+- 处置：把重复的类型守卫提升为 `src/modules/file-tree/utils/fileIndexEntry.ts` 的单一 `isFileIndexEntry`，两个 hook 均改为 import；两 hook 各自的本地副本删除（types 仍保留各自文档化的语义，仅共享 guard）。
+- `grep -rn "function isFileIndexEntry\|function isFileTreeSearchIndexEntry" src/ server/ shared/ --include=*.ts --include=*.tsx` → 仅 `src/modules/file-tree/utils/fileIndexEntry.ts:10` 一处定义。
+- `npx tsc --noEmit -p tsconfig.json` → exit 0。
+- `npx vitest run src/modules/file-tree` → Test Files 6 passed (6)，Tests 27 passed (27)（含新增 `src/modules/file-tree/tests/fileIndexEntry.test.ts` 2 条）。
+- 实现提交：`de13942d9`（task 分支）。
+
+## ADR-007 暗轴记录
+该轴仍暗,理由:duplication finding 以 grep 单一定义 + 行为测试复核，未产出 L_D/L_G 数值读数
 
 ## Touches
 - `src/modules/file-tree/hooks/useFileTreeSearchIndex.ts`
 - `src/modules/file-tree/hooks/useProjectFileIndex.ts`
+- `src/modules/file-tree/utils/fileIndexEntry.ts`
+- `src/modules/file-tree/tests/fileIndexEntry.test.ts`
 - `tasks/gap-routine-architecture-analysis-dup-file-index-entry-type-guard.md`
