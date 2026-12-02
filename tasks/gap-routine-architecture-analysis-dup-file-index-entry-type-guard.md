@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-file-index-entry-type-guard
 title: "architecture-analysis: Byte-identical 4-statement type guard on
   {name:string,path:string} (archguard group b922a2c5efbd4eea, 69 tokens / 5
   lines) in two sibling hooks; the two cach"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
