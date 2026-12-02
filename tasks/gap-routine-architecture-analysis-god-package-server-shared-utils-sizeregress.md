@@ -78,3 +78,11 @@ Move providers.ts and serialization.ts into shared/utils/providers/ and shared/u
 - `server/shared/tests/cloudpit-goal-exit-gate.test.ts`
 - `server/shared/tests/cloudpit-goal-exit-gate.baseline.json`
 - `tasks/gap-routine-architecture-analysis-god-package-server-shared-utils-sizeregress.md`
+
+## Blocker
+
+**2026-12-02T12:27:51.046Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: __PERFILE__ duration_ms=28178 typecheck passed=false end_ms=1796213611620
+- run_id：wk-prod-anchor
+- session_id：8b615239-74cc-4fcd-a891-9c85813d5a84
