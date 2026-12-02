@@ -482,6 +482,19 @@ const MANIFEST_PIN: readonly string[] = [
   'shared/transcript',
   'shared/types',
   'shared/utils',
+  // TWENTY-FOURTH RECORDED CHANGE (2026-12-02,
+  // gap-routine-architecture-analysis-god-package-server-shared-utils-sizeregress): the
+  // shared/utils entity-count finding's fix moved `providers.ts` and `serialization.ts`
+  // into these two subpackages (shared/utils direct files 8 -> 6, entities 51 -> 25).
+  // They are registered rather than left to the new-directory leaf rule because the
+  // `shared/utils` barrel legitimately imports each of them while neither imports the
+  // root package back: both point only at `shared/types` and `shared/transcript` (the
+  // guard they share, `isRecord`, moved from `shared/utils/core.ts` to the leaf
+  // `shared/types/ui.ts`, re-exported by `core.ts`). Every edge is one-way, so no SCC
+  // is added and no cycle group changes. `directoryManifest`/`nodeCount` rise
+  // 107 -> 109.
+  'shared/utils/providers',
+  'shared/utils/serialization',
   'shared/utils/sessions',
 ];
 

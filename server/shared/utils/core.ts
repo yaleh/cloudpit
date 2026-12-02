@@ -105,10 +105,16 @@ export class AppError extends Error {
 
 // ---------------------------
 //----------------- TYPE GUARD / ERROR RENDERING UTILITIES ------------
-/** Narrows an unknown value to a plain object record; `null`, arrays and non-objects are not records. */
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
+/**
+ * Narrows an unknown value to a plain object record; `null`, arrays and non-objects are not records.
+ *
+ * The definition moved to `shared/types/ui.ts` (beside `AnyRecord`) when the `shared/utils`
+ * god-package split moved the provider-config and JSONL readers into subpackages: those
+ * subpackages need the guard, and importing it from this parent directory would close a
+ * directory cycle (AC-394). Re-exported here so every existing `@/shared/utils.js` /
+ * `./core.js` importer keeps reading the same single declaration.
+ */
+export { isRecord } from '../types/ui.js';
 
 /** Renders a thrown value as a sentence; `fallback` covers an empty `Error.message` and non-`Error` values. */
 export function errorMessage(failure: unknown, fallback?: string): string {

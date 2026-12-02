@@ -3,7 +3,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
-import { isRecord } from './core.js';
+import { isRecord } from '../../types/ui.js';
 
 // ---------------------------
 //----------------- JSON DOCUMENT PARSING UTILITIES ------------

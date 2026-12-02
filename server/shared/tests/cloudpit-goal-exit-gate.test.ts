@@ -260,6 +260,16 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'shared/transcript',
   'shared/types',
   'shared/utils',
+  // ELEVENTH RECORDED CHANGE (2026-12-02,
+  // gap-routine-architecture-analysis-god-package-server-shared-utils-sizeregress): the
+  // shared/utils entity-count finding's fix moved `providers.ts` and `serialization.ts`
+  // into these two subpackages (shared/utils direct files 8 -> 6, entities 51 -> 25).
+  // Added to this source pin and cloudpit-goal-exit-gate.baseline.json in the same
+  // reviewed change. The directory graph stays acyclic — the `shared/utils` barrel
+  // imports each child one-way and neither child imports the root back (the shared
+  // `isRecord` guard moved to the leaf `shared/types/ui.ts`) — so no SCC is added.
+  'shared/utils/providers',
+  'shared/utils/serialization',
   'shared/utils/sessions',
 ];
 
