@@ -6,6 +6,25 @@ import { fileURLToPath } from 'node:url';
 import { isRecord } from '../../types/ui.js';
 
 // ---------------------------
+//----------------- NULLABLE STRING NORMALIZATION UTILITIES ------------
+/**
+ * Reads an optional string from untyped input, trimming it and mapping empty/whitespace-only
+ * values (and non-strings) to `null`.
+ *
+ * WHY THIS EXISTS. The notification-channel endpoints repository and the desktop-notifications
+ * websocket service each carried a byte-identical `typeof value !== 'string'` + `trim()` +
+ * `normalized || null` ladder (the `architecture-analysis` duplicate finding
+ * `dup-nullable-trimmed-string-ladder`). Neither existing helper matches: `readOptionalString`
+ * maps empty to `undefined`, while `readNullableString` deliberately preserves whitespace. This
+ * is the one definition of the trimmed `string | null` form.
+ */
+export function readNullableTrimmedString(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim();
+  return normalized || null;
+}
+
+// ---------------------------
 //----------------- JSON DOCUMENT PARSING UTILITIES ------------
 /**
  * Parses a JSON document and narrows it to a plain object record, or `null` when the text is

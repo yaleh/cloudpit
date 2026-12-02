@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-nullable-trimmed-string-ladder
 title: "architecture-analysis: Byte-identical empty-to-null trim ladder
   (archguard group c06bc1456840dfef, 42 tokens / 5 lines) in two modules;
   shared/utils/providers.ts readOptionalString"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
