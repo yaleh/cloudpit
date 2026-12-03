@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-format-timestamp-helpers
 title: "architecture-analysis: archguard group 8825743286c6e5be: formatTimestamp
   and formatUpdatedAt are byte-identical except the null fallback ('never' vs
   '—') (54 tokens / 8 lines); the"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
