@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-mcp-scope-label-description
 title: "architecture-analysis: archguard group d021592667b8c5ef: getScopeLabel
   and getScopeDescription share the same scope×mode branch tree (82 tokens / 15
   lines) and differ only in trans"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
