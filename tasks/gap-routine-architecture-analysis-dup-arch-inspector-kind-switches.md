@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-arch-inspector-kind-switches
 title: "architecture-analysis: archguard duplicate group dd628f01e93c4c7e: two
   5-case switch statements over node.kind with identical structure (49 tokens /
   16 lines savable), differing on"
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
