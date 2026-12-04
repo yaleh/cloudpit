@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-mcp-gateway-high-fanout
 title: "architecture-analysis: 16 files with 240 outbound cross-package
   relations; the two registry files alone fan out 64 and 48 relations, and
   tools/read adds another 211."
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
