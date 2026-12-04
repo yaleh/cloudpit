@@ -2,7 +2,7 @@
 id: gap-ac135-alias-specifier-compiled-extension-resolution
 title: AC-135 判据回归：纯 node 探针的别名解析不重写显式 .js 扩展，@/shared/utils/index.js
   目录包解析失败，shipped 探针与 falsification 套件同时红
-status: todo
+status: needs-human
 labels:
   - gap
   - defect
@@ -64,3 +64,9 @@ src/shared/utils.ts -> @/shared/utils/index.js
 - [ ] 反证：临时把 `src/shared/utils.ts` 的 `@/shared/utils/index.js` 改成一个不存在的目标，探针必须红在 `check probe` 并命名该 specifier 与 importer（证明解析器真的在解析这条边，而不是被跳过）
 - [ ] 全量 suite 的 scoped 门绿（`bash scripts/test.sh --for-task <id>` 或 driver 口径），typecheck 绿
 - [ ] 任务落地后，AC-135 判据在 develop 上独立复跑退出 0（台账尾部翻 pass）
+
+## Needs-Human
+
+**执行 2026-12-04T22:31:15.919Z — 连续修满重试上限仍不合格（标 needs-human）**
+
+- 阻碍原因：unsatisfiableUnannotatedAc=[任务落地后，AC-135 判据在 develop 上独立复跑退出 0（台账尾部翻 pass）]（连续 3 轮被结构上不可派的拦截挡住 ⇒ 作者/人改写；⛔ 不派 fix worker）
