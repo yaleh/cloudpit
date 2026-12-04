@@ -21,7 +21,7 @@ import {
   installConsoleLogTee,
   parseLogSince,
   redactLogText,
-} from '../log-ring.js';
+} from '../logging/index.js';
 
 function lineText(index: number, padding = 0): string {
   return `[reply-suggestions] outcome=ok requestId=req-${String(index).padStart(4, '0')} ${'x'.repeat(padding)}`;

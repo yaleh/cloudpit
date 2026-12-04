@@ -25,7 +25,7 @@
  * (the plain-text rendering) and the diagnostics service criterion.
  */
 import { errorMessage } from '@/shared/utils.js';
-import { applyRedactionRules, type RedactionRule } from '@/shared/redaction.js';
+import { applyRedactionRules, type RedactionRule } from '@/shared/logging/index.js';
 
 // --------------------------- WIRE SHAPES ---------------------------
 

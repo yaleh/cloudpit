@@ -496,6 +496,17 @@ const MANIFEST_PIN: readonly string[] = [
   'shared/utils/providers',
   'shared/utils/serialization',
   'shared/utils/sessions',
+  // TWENTY-FIFTH RECORDED CHANGE (2026-12-04,
+  // gap-routine-architecture-analysis-server-shared-god-package-e6356e07): the
+  // server/shared file-count finding's fix moved `log-ring.ts` and `redaction.ts`
+  // into `shared/logging` (direct .ts files at the shared root 20 -> 18, below the
+  // archguard tooManyFiles floor of 20). The directory is a leaf — `log-ring.ts`
+  // imports only `redaction.ts` beside it and the barrel re-exports both, so there
+  // is no edge to any other directory and no other `server/modules/**` directory
+  // gains an inbound edge shape it did not already have (consumers import the
+  // barrel where they imported the old flat file). `directoryManifest`/`nodeCount`
+  // rise 109 -> 110 and no cycle group changes.
+  'shared/logging',
 ];
 
 /**

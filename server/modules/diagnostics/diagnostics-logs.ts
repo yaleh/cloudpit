@@ -25,7 +25,7 @@ import {
   type LogLine,
   type LogReadQuery,
   type LogRing,
-} from '@/shared/log-ring.js';
+} from '@/shared/logging/index.js';
 
 /** One source the drawer offers as a tab, with its live count. */
 export type DiagnosticsLogSource = {
