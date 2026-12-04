@@ -24,10 +24,11 @@
  * Consumers: `server/index.ts` (creates the one ring, installs the tee and
  * injects the ring into the diagnostics module) and `server/modules/diagnostics`
  * (reads it through the injected ring). The log-ring criterion drives it
- * directly.
+ * directly. It lives beside `redaction.ts` in this subpackage because that is
+ * the only module it imports; consumers reach either through `./index.js`.
  */
 
-import { applyRedactionRules, type RedactionRule } from '@/shared/redaction.js';
+import { applyRedactionRules, type RedactionRule } from './redaction.js';
 
 // --------------------------- WIRE SHAPES ---------------------------
 

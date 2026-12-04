@@ -271,6 +271,17 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'shared/utils/providers',
   'shared/utils/serialization',
   'shared/utils/sessions',
+  // TWELFTH RECORDED CHANGE (2026-12-04,
+  // gap-routine-architecture-analysis-server-shared-god-package-e6356e07): the
+  // server/shared file-count finding's fix moved `log-ring.ts` and `redaction.ts`
+  // into `shared/logging` (direct .ts files at the shared root 20 -> 18, below the
+  // archguard tooManyFiles floor of 20). Added to this source pin and
+  // cloudpit-goal-exit-gate.baseline.json in the same reviewed change. The new
+  // directory is a leaf: `log-ring.ts` imports only `redaction.ts` in the same
+  // directory, so there is no cross-directory edge at all, no SCC is added, and
+  // the consumers (`server/index.ts`, `modules/diagnostics`) reach it through its
+  // `index.ts` barrel exactly as they reached the old flat file.
+  'shared/logging',
 ];
 
 // ---------------------------------------------------------------------------

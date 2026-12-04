@@ -11,8 +11,9 @@
  * Rule order is semantic: the specific assignment/header forms run before the
  * generic `key=value` rule, so a substituted `[redacted]` is not re-matched.
  *
- * Consumers: `server/shared/log-ring.ts` and
- * `server/modules/diagnostics/diagnostics.service.ts`.
+ * Consumers: `server/shared/logging/log-ring.ts` and
+ * `server/modules/diagnostics/diagnostics.service.ts` (both through
+ * `server/shared/logging/index.ts`).
  */
 
 /** One ordered `[pattern, replacement]` pair; earlier rules run first. */
