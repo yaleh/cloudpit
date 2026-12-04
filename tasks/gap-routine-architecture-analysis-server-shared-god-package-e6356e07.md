@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-server-shared-god-package-e6356e07
 title: "architecture-analysis: 20 direct .ts files (archguard tooManyFiles floor
   is fileCount>=20) with 1,561 inbound cross-package relations and only 7
   outbound - a catch-all directory ev"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
