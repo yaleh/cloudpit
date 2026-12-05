@@ -88,4 +88,5 @@ Extract PlantUmlGraph.tsx's 1,820-line canvas/pointer/semantic logic into the ex
 - `src/modules/architecture/render/viewport/PlantUmlGraph.tsx`
 - `src/modules/architecture/render/viewport/usePlantUmlDrawing.ts`
 - `src/modules/architecture/render/viewport/useCanvasDrawingSemantics.ts`
+- `docs/proposals/architecture-viewport-high-fanout-disposition.md` (new)
 - `tasks/gap-routine-architecture-analysis-architecture-viewport-high-fanout.md`
