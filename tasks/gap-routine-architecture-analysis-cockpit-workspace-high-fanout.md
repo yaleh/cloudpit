@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-cockpit-workspace-high-fanout
 title: "architecture-analysis: modules/cockpit/workspace is 15 files / 31
   entities with 210 outbound cross-package relations and 0 inbound;
   CockpitPage.tsx alone is 1,900 lines and holds t"
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
