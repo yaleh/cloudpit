@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-architecture-viewport-high-fanout
 title: "architecture-analysis: modules/architecture/render/viewport is 18 files
   / 45 entities emitting 338 outbound cross-package relations with 0 inbound; 25
   import statements reach layou"
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
