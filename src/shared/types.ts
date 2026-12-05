@@ -2738,6 +2738,13 @@ export type WorkSegment = {
   _isWorkSegment: true;
   key: string | null;
   messages: ChatMessage[];
+  /**
+   * The most recent TOOL member's input, collapsed to one line and capped — the
+   * "what is it doing right now" reading the collapsed header shows. Built by
+   * `groupWorkSegments` (never in render) so the JSON parse happens once per
+   * grouping pass; empty when the run contains no tool member with input.
+   */
+  preview: string;
 };
 
 /** One entry of a transcript that has been through the work-segment selector: either a row no segment absorbed, or a {@link WorkSegment} standing in for a run of absorbed rows. */

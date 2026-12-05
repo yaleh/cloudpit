@@ -36,13 +36,36 @@ function parseToolInput(toolInput: unknown): unknown {
   }
 }
 
-function getToolInputPreview(message: ChatMessage): string {
+/**
+ * Names a tool message's input the way its own row names it: the tool config's
+ * `getValue` (a command, a file path, a pattern) falling back to its title and
+ * then to the row's own text. Exported so the work-segment header can reuse the
+ * exact same preview the same-tool group header already shows, instead of
+ * inventing a second vocabulary.
+ *
+ * `fallbackToRowText: false` drops the last fallback, for a caller that may not
+ * read a row's prose (the work-segment header; see its DoD). A tool whose input
+ * has not arrived at all is parsed as `undefined`; the config's own `getValue` /
+ * `title` access properties on it, so it is never handed one.
+ */
+export function getToolInputPreview(
+  message: ChatMessage,
+  options: { fallbackToRowText?: boolean } = {},
+): string {
   const config = getToolConfig(message.toolName || 'UnknownTool').input;
   const parsedInput = parseToolInput(message.toolInput);
-  const title = typeof config.title === 'function' ? config.title(parsedInput) : config.title;
-  const value = config.getValue?.(parsedInput);
+  const hasInput = parsedInput !== undefined && parsedInput !== null;
+  const titleConfig = config.title;
+  // A function title reads the input, so it cannot run before that input exists.
+  const title = typeof titleConfig === 'function'
+    ? (hasInput ? titleConfig(parsedInput) : undefined)
+    : titleConfig;
+  const value = hasInput ? config.getValue?.(parsedInput) : undefined;
+  const rowText = options.fallbackToRowText === false
+    ? ''
+    : (message.displayText || message.content || '');
 
-  return String(value || title || message.displayText || message.content || '').trim();
+  return String(value || title || rowText).trim();
 }
 
 /**
@@ -59,7 +82,7 @@ function getToolInputPreview(message: ChatMessage): string {
 function buildGroupPreview(messages: ChatMessage[]): string {
   const named = messages
     .slice(0, PREVIEWED_TOOL_COUNT)
-    .map(getToolInputPreview)
+    .map((message) => getToolInputPreview(message))
     .filter(Boolean);
 
   const previewText = named.join(', ');

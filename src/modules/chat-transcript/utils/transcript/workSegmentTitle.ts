@@ -2,17 +2,27 @@ import type { ChatMessage, WorkSegment } from '@/shared/types';
 import { formatToolDisplayName, getToolConfig } from '@/modules/chat-tool-configs';
 
 /**
- * The three readings the collapsed work-segment header carries, every one of them
- * derived from the segment itself: what the run is doing right now, how many rows
- * it holds, and how long it has been running.
+ * The readings the collapsed work-segment header carries, every one of them
+ * derived from the segment itself: what the run is doing right now, how many
+ * rows it holds, how long it has been running, and whether that last row is
+ * still in flight.
  */
 export type WorkSegmentTitle = {
   /** The last member's action, named the way that member's own row names it. */
   action: string;
+  /** The most recent tool member's input, collapsed to one line — see `WorkSegment.preview`. */
+  preview: string;
   /** How many rows the run absorbed. */
   count: number;
   /** Milliseconds from the run's first member to its last; never negative. */
   elapsedMs: number;
+  /**
+   * Whether the run's last member is still in flight. True while its output is
+   * streaming, while a tool call has no result yet, or while a subagent reports
+   * it is running. This is the one reading that tells a reader whether a long
+   * collapsed run is progressing or stuck.
+   */
+  isRunning: boolean;
 };
 
 /** Epoch milliseconds for a `ChatMessage` timestamp; an unparseable one reads as 0. */
@@ -59,31 +69,84 @@ export function getMemberActionLabel(message: ChatMessage): string {
 }
 
 /**
+ * Whether the segment's last member is still in flight.
+ *
+ * A run can be long enough that its collapsed header is the only thing on
+ * screen; without this reading a progressing run and a hung one look identical
+ * (both only grow the elapsed span). Mirrors `deriveToolStatus`: a tool call
+ * with no result is running, a streaming row is running, and a subagent that
+ * reports `running` is running. Nothing here reads prose.
+ */
+export function isSegmentRunning(segment: WorkSegment): boolean {
+  const { messages } = segment;
+  if (messages.length === 0) {
+    return false;
+  }
+
+  const last = messages[messages.length - 1];
+
+  if (last.isStreaming) {
+    return true;
+  }
+
+  if (last.toolStatus === 'in_progress' || last.toolStatus === 'running') {
+    return true;
+  }
+
+  // A provider that reports a lifecycle says when a call has ended even if the
+  // result row has not been folded in yet; trust it before the result heuristic.
+  if (last.toolStatus === 'completed' || last.toolStatus === 'failed') {
+    return false;
+  }
+
+  if (last.isToolUse && !last.toolResult) {
+    return true;
+  }
+
+  if (last.isSubagentContainer && last.subagent?.status === 'running') {
+    return true;
+  }
+
+  return false;
+}
+
+/**
  * Derives the collapsed header's title from the segment, as a pure function of
  * its members: the action comes from the last member, the count from the run's
  * length, and the elapsed span from the first member's timestamp to the last
- * member's.
+ * member's — or to `nowMs` while the run is still in flight, so a long running
+ * call keeps a live total instead of freezing at the moment it started.
  *
- * Nothing here reads the clock. A streaming member's timestamp is re-minted with
- * each delta, so the span grows while the run streams and settles when the last
- * member settles — which is also what freezes the title at the end of a run with
- * no effect to stop it, and what keeps the three readings a function of the
- * segment rather than of when the header happened to mount.
+ * `nowMs` is only consulted while {@link isSegmentRunning} is true; a settled
+ * run's title stays a function of the segment alone, which is what freezes it
+ * at the end. Callers that want the live reading pass a clock that ticks only
+ * while the run is running (see `WorkSegmentRecord`).
  *
  * Used by chat's transcript to render the collapsed work-segment record;
  * `WorkSegmentRecord` is its only consumer.
  */
-export function buildWorkSegmentTitle(segment: WorkSegment): WorkSegmentTitle {
+export function buildWorkSegmentTitle(segment: WorkSegment, nowMs?: number): WorkSegmentTitle {
   const { messages } = segment;
 
   if (messages.length === 0) {
-    return { action: '', count: 0, elapsedMs: 0 };
+    return { action: '', preview: '', count: 0, elapsedMs: 0, isRunning: false };
   }
 
+  const isRunning = isSegmentRunning(segment);
   const last = messages[messages.length - 1];
-  const elapsedMs = Math.max(0, toEpochMs(last.timestamp) - toEpochMs(messages[0].timestamp));
+  const lastActivityMs = toEpochMs(last.timestamp);
+  const endMs = isRunning && typeof nowMs === 'number'
+    ? Math.max(lastActivityMs, nowMs)
+    : lastActivityMs;
+  const elapsedMs = Math.max(0, endMs - toEpochMs(messages[0].timestamp));
 
-  return { action: getMemberActionLabel(last), count: messages.length, elapsedMs };
+  return {
+    action: getMemberActionLabel(last),
+    preview: segment.preview ?? '',
+    count: messages.length,
+    elapsedMs,
+    isRunning,
+  };
 }
 
 /** Compact elapsed label for the collapsed header — `0ms`, `450ms`, `1.5s`. */
