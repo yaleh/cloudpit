@@ -1,7 +1,7 @@
 ---
 id: gap-work-segment-recent-activity-header
 title: 运行中会话折叠工作段头只报动作/计数/时长——补最近 tool 预览与 running 指示（A+B 最小版）
-status: todo
+status: ready
 labels:
   - gap
 parent: null
