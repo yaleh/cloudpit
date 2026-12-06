@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-transcript-utils-grab-bag
 title: "architecture-analysis: modules/chat-transcript/utils/transcript is 16
   flat files / 49 entities / 2,570 lines at fanOut 77 against fanIn 3 (one
   entity below the detector floor), mix"
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
