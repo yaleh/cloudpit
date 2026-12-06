@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 
-import { setTranscriptSelection } from '@/modules/chat-transcript/utils/transcript/transcriptSelectionStore';
+import { setTranscriptSelection } from '@/modules/chat-transcript/utils/transcript/selection/transcriptSelectionStore';
 
 /**
  * The transcript selection that becomes the composer's quoted chip.

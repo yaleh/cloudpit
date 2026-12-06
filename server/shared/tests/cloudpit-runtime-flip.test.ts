@@ -371,7 +371,7 @@ test('AC6b (v3.0): the R14 itemRef formatters keep the legacy spelling, outside 
     'the brief itemRef formatter must keep writing cloudcli://session/<id>',
   );
   const replyFormatter = readApplicationFile(
-    'src/modules/chat-transcript/utils/transcript/replyItems.ts',
+    'src/modules/chat-transcript/utils/transcript/selection/replyItems.ts',
   );
   assert.ok(
     replyFormatter.includes('`cloudcli://session/${address.sessionId}/msg/${address.messageId}#item-${address.ordinal}`'),
