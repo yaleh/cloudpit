@@ -11,8 +11,8 @@ import type {
 import { i18n } from '@/modules/i18n';
 import CockpitCardDetails from '@/modules/cockpit/cards/CockpitCardDetails';
 import CockpitBriefView from '@/modules/cockpit/cards/CockpitBriefView';
-import type { CockpitBriefState } from '@/modules/cockpit/contract/cockpitCardController';
-import { createCockpitCardController } from '@/modules/cockpit/contract/cockpitCardController';
+import type { CockpitBriefState } from '@/modules/cockpit/derive/cockpitCardController';
+import { createCockpitCardController } from '@/modules/cockpit/derive/cockpitCardController';
 
 /**
  * The Details drawer's brief rendering (AC-431), against the real i18n bundle.

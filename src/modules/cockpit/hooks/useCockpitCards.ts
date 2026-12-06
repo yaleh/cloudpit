@@ -6,7 +6,7 @@ import type {
   CockpitCardProviderDiagnostic,
 } from '@/shared/types';
 import { api, readApiJson } from '@/shared/api';
-import { createCockpitCardController } from '@/modules/cockpit/contract/cockpitCardController';
+import { createCockpitCardController } from '@/modules/cockpit/derive/cockpitCardController';
 import type {
   CockpitCardConfirmRequest,
   CockpitCardController,
@@ -18,7 +18,7 @@ import type {
   CockpitCardFilters,
   CockpitCardMemory,
   CockpitCardMemoryState,
-} from '@/modules/cockpit/contract/cockpitCardController';
+} from '@/modules/cockpit/derive/cockpitCardController';
 import type { CockpitCardTypeFilter } from '@/modules/cockpit-contract';
 
 /**

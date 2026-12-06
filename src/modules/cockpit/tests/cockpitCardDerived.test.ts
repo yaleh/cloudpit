@@ -18,7 +18,7 @@ import {
   targetsOf,
   typeCountsOf,
   visibleCardsOf,
-} from '@/modules/cockpit/contract/cockpitCardDerived';
+} from '@/modules/cockpit/derive/cockpitCardDerived';
 
 /**
  * The cockpit's pure derivations, proven from their arguments alone.

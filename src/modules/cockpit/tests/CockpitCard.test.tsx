@@ -19,18 +19,18 @@ import {
   DEFAULT_COCKPIT_CARD_DESCRIPTOR,
   cockpitCardDescriptor,
   cockpitTagIcon,
-} from '@/modules/cockpit/contract/cockpitCardDescriptors';
+} from '@/modules/cockpit/derive/cockpitCardDescriptors';
 import type {
   CockpitCardConfirmOutcome,
   CockpitCardDensity,
   CockpitCardSendCountdown,
   CockpitCardShown,
-} from '@/modules/cockpit/contract/cockpitCardController';
+} from '@/modules/cockpit/derive/cockpitCardController';
 import {
   confirmTargetOf,
   defaultShownOption,
   dismissTargetOf,
-} from '@/modules/cockpit/contract/cockpitCardController';
+} from '@/modules/cockpit/derive/cockpitCardController';
 
 /**
  * One card's three touch zones, rendered against the real i18n bundle and real controller

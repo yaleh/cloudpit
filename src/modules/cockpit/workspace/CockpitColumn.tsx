@@ -7,7 +7,7 @@ import { useServerFeatures } from '@/shared/hooks/useServerFeatures';
 import { cn } from '@/shared/utils';
 import CockpitCardList from '@/modules/cockpit/cards/CockpitCardList';
 import CockpitInput from '@/modules/cockpit/workspace/CockpitInput';
-import type { CockpitColumnController } from '@/modules/cockpit/contract/cockpitColumnController';
+import type { CockpitColumnController } from '@/modules/cockpit/derive/cockpitColumnController';
 import { CockpitColumnVisibilityContext } from '@/modules/cockpit-contract';
 import { useCockpitHub } from '@/modules/cockpit/hooks/useCockpitHub';
 import { useCockpitPushToTalk } from '@/modules/cockpit/hooks/useCockpitPushToTalk';

@@ -9,11 +9,11 @@ import type {
 } from '@/shared/types';
 import { useDeviceSettings } from '@/shared/hooks/useDeviceSettings';
 import { cn } from '@/shared/utils';
-import { cockpitCardDescriptor } from '@/modules/cockpit/contract/cockpitCardDescriptors';
-import type { CockpitCardTypeFilter } from '@/modules/cockpit/contract/cockpitCardController';
-import { cockpitCardsReading } from '@/modules/cockpit/contract/cockpitCardController';
+import { cockpitCardDescriptor } from '@/modules/cockpit/derive/cockpitCardDescriptors';
+import type { CockpitCardTypeFilter } from '@/modules/cockpit/derive/cockpitCardController';
+import { cockpitCardsReading } from '@/modules/cockpit/derive/cockpitCardController';
 import CockpitCard from '@/modules/cockpit/cards/CockpitCard';
-import { cockpitCardQuestionOf } from '@/modules/cockpit/contract/cockpitCardDuplicates';
+import { cockpitCardQuestionOf } from '@/modules/cockpit/derive/cockpitCardDuplicates';
 import CockpitCardDetails from '@/modules/cockpit/cards/CockpitCardDetails';
 import type { CockpitStartConversationView } from '@/modules/cockpit/cards/CockpitCardStartConversationAction';
 import type {
