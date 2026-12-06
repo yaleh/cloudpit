@@ -17,7 +17,7 @@ import { useActivityFreshness } from '@/modules/chat-session';
 import { useVoiceInput, type VoiceCaptureEngine } from '@/modules/chat-voice';
 import { useVoiceAvailable } from '@/modules/chat-support';
 import type { DictationToggleRegistration } from '@/modules/chat-support';
-import { useSendOnEnter } from '@/modules/chat-composer/hooks/useSendOnEnter';
+import { useSendOnEnter } from '@/modules/chat-composer/hooks/send';
 import { useComposerCompactTier } from '@/modules/chat-composer/hooks/useComposerCompactTier';
 import { loadProjectFileIndex } from '@/modules/file-tree';
 import { useDeviceSettings } from '@/shared/hooks/useDeviceSettings';
@@ -52,7 +52,7 @@ import ComposerPermissionMenu from '@/modules/chat-composer/composer/menus/Compo
 import ComposerMobileMoreMenu from '@/modules/chat-composer/composer/ComposerMobileMoreMenu';
 import { InputSuggestionChips } from '@/modules/chat-composer/composer/InputSuggestionChips';
 import DraftRewriteCandidate from '@/modules/chat-composer/composer/DraftRewriteCandidate';
-import type { UseDraftRewriteResult } from '@/modules/chat-composer/hooks/useDraftRewrite';
+import type { UseDraftRewriteResult } from '@/modules/chat-composer/hooks/draft';
 import ReplyReferencePreview from '@/modules/chat-composer/composer/ReplyReferencePreview';
 import { suggestionOptionId, truncateSuggestionLabel } from '@/modules/chat-support';
 import type { ReplyItem, ReplyReference } from '@/modules/chat-transcript';

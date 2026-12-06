@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 
 import type { PermissionMode } from '@/shared/types';
-import { useComposerMenuAnchor } from '@/modules/chat-composer/hooks/useComposerMenuAnchor';
+import { useComposerMenuAnchor } from '@/modules/chat-composer/hooks/menus';
 import {
   ComposerMenuHeading,
   ComposerMenuItem,

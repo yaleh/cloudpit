@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Clock } from 'lucide-react';
 
 import { cn } from '@/shared/utils';
-import { useComposerMenuAnchor } from '@/modules/chat-composer/hooks/useComposerMenuAnchor';
+import { useComposerMenuAnchor } from '@/modules/chat-composer/hooks/menus';
 import {
   ComposerMenuHeading,
   ComposerMenuItem,

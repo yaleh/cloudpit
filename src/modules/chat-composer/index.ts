@@ -24,10 +24,10 @@ export { default as VoiceInputButton } from '@/modules/chat-composer/composer/Vo
 export { readAllInputHistory } from '@/modules/chat-composer/hooks/useInputHistory';
 export { readInputHistory } from '@/modules/chat-composer/hooks/useInputHistory';
 export { useChatComposerState } from '@/modules/chat-composer/hooks/useChatComposerState';
-export { useComposerMenuAnchor } from '@/modules/chat-composer/hooks/useComposerMenuAnchor';
+export { useComposerMenuAnchor } from '@/modules/chat-composer/hooks/menus';
 export { useInputHistory } from '@/modules/chat-composer/hooks/useInputHistory';
 export { useInputSuggestions } from '@/modules/chat-composer/hooks/useInputSuggestions';
 export { useReplySuggestions } from '@/modules/chat-composer/hooks/useReplySuggestions';
 export { useScheduledMessages } from '@/modules/chat-composer/composer/useScheduledMessages';
-export { useSendOnEnter } from '@/modules/chat-composer/hooks/useSendOnEnter';
+export { useSendOnEnter } from '@/modules/chat-composer/hooks/send';
 export { useSuggestionChips } from '@/modules/chat-composer/hooks/useSuggestionChips';

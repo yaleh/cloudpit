@@ -12,7 +12,7 @@ import {
   type ModelOffer,
 } from '@/shared/modelCatalog';
 import { readModelProviderId } from '@/shared/utils';
-import { useComposerMenuAnchor } from '@/modules/chat-composer/hooks/useComposerMenuAnchor';
+import { useComposerMenuAnchor } from '@/modules/chat-composer/hooks/menus';
 import {
   ComposerMenuHeading,
   ComposerMenuItem,

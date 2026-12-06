@@ -15,21 +15,20 @@ import type { ChatAttachment, ChatMessage, MarkSessionIdle, MarkSessionProcessin
 import { grantClaudeToolPermission } from '@/modules/chat-session';
 import { createChatSession } from '@/modules/chat-session';
 import { writeDraftText, writeQueuedMessage } from '@/shared/api/chatDrafts';
-import { useAttachmentState, isImageAttachment, uploadAttachmentFiles } from '@/modules/chat-composer/hooks/useAttachmentState';
-import { useCommandMenuState } from '@/modules/chat-composer/hooks/useCommandMenuState';
-import { useDraftState } from '@/modules/chat-composer/hooks/useDraftState';
-import { useFileMentions } from '@/modules/chat-composer/hooks/useFileMentions';
+import { useAttachmentState, isImageAttachment, uploadAttachmentFiles } from '@/modules/chat-composer/hooks/attachments';
+import { useCommandMenuState } from '@/modules/chat-composer/hooks/menus';
+import { useDraftState } from '@/modules/chat-composer/hooks/draft';
+import { useFileMentions } from '@/modules/chat-composer/hooks/attachments';
 import { useInputHistory } from '@/modules/chat-composer/hooks/useInputHistory';
 import { useSuggestionChips } from '@/modules/chat-composer/hooks/useSuggestionChips';
-import { useComposerDraftRewrite } from '@/modules/chat-composer/hooks/useComposerDraftRewrite';
+import { useComposerDraftRewrite } from '@/modules/chat-composer/hooks/draft';
 import {
   createFakeSubmitEvent,
   getNotificationSessionSummary,
   stripTrailingWhitespace,
 } from '@/modules/chat-composer/utils/composerSendHelpers';
-import { useSendDeliveryState } from '@/modules/chat-composer/hooks/useSendDeliveryState';
-import { useSendOnEnter } from '@/modules/chat-composer/hooks/useSendOnEnter';
-import { useTextareaInteractionState } from '@/modules/chat-composer/hooks/useTextareaInteractionState';
+import { useSendDeliveryState, useSendOnEnter } from '@/modules/chat-composer/hooks/send';
+import { useTextareaInteractionState } from '@/modules/chat-composer/hooks/draft';
 import { useVoiceInsertionState } from '@/modules/chat-support';
 import { findSessionHostState, findSessionOccupancy, useSessionHosts } from '@/shared/hooks/useSessionHosts';
 
