@@ -19,7 +19,7 @@ import {
   FEEDBACK_OPTION_GONE_REASON,
   type CockpitCardFeedbackPhase,
 } from '@/modules/cockpit/contract/cockpitCardFeedback';
-import { cockpitCardDuplicateGroups } from '@/modules/cockpit/contract/cockpitCardDuplicates';
+import { cockpitCardDuplicateGroups } from '@/modules/cockpit/derive/cockpitCardDuplicates';
 import {
   cockpitCardStateKey,
   defaultShownOption,
@@ -34,7 +34,7 @@ import {
   type CockpitCardConfirmTarget,
   type CockpitCardDismissTarget,
   type CockpitCardShown,
-} from '@/modules/cockpit/contract/cockpitCardDerived';
+} from '@/modules/cockpit/derive/cockpitCardDerived';
 
 /**
  * The pure derivations live in `cockpitCardDerived.ts`; the controller re-exports its public
@@ -48,12 +48,12 @@ export {
   isIrreversibleOption,
   shownOptionOf,
   startedSessionIdOf,
-} from '@/modules/cockpit/contract/cockpitCardDerived';
+} from '@/modules/cockpit/derive/cockpitCardDerived';
 export type {
   CockpitCardConfirmTarget,
   CockpitCardDismissTarget,
   CockpitCardShown,
-} from '@/modules/cockpit/contract/cockpitCardDerived';
+} from '@/modules/cockpit/derive/cockpitCardDerived';
 
 /**
  * The cockpit card list's model: cards, filters, density, the Details stack, the option each

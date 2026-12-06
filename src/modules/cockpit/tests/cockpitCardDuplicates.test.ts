@@ -6,7 +6,7 @@ import {
   cockpitCardDuplicateGroups,
   cockpitCardQuestionOf,
   normalizeCockpitCardQuestion,
-} from '@/modules/cockpit/contract/cockpitCardDuplicates';
+} from '@/modules/cockpit/derive/cockpitCardDuplicates';
 
 /**
  * Folding cards that ask the same question in the same session.

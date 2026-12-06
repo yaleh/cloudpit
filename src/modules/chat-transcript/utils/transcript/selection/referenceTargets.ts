@@ -34,7 +34,7 @@ export type ReferenceTarget = {
   /**
    * Keys the caret query may prefix-match, strongest first: the full text, and
    * for a path also its trailing segment joins and its basename (a person types
-   * `referenceTargets`, not `src/modules/chat-transcript/utils/transcript/referenceTargets.ts`).
+   * `referenceTargets`, not `src/modules/chat-transcript/utils/transcript/selection/referenceTargets.ts`).
    */
   matchKeys: readonly string[];
   /** 0-based line in the reply; used for stable ordering and debugging. */

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-import { transcriptSelectionStore } from '@/modules/chat-transcript/utils/transcript/transcriptSelectionStore';
+import { transcriptSelectionStore } from '@/modules/chat-transcript/utils/transcript/selection/transcriptSelectionStore';
 
 /**
  * Subscribes one surface to the live transcript selection without rendering the

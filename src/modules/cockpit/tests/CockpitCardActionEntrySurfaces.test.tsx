@@ -10,8 +10,8 @@ import { i18n } from '@/modules/i18n';
 import CockpitCardList from '@/modules/cockpit/cards/CockpitCardList';
 import type { CockpitCardListProps } from '@/modules/cockpit/cards/CockpitCardList';
 import CockpitOverlay from '@/modules/cockpit/workspace/CockpitOverlay';
-import { createCockpitCardController } from '@/modules/cockpit/contract/cockpitCardController';
-import type { CockpitCardController } from '@/modules/cockpit/contract/cockpitCardController';
+import { createCockpitCardController } from '@/modules/cockpit/derive/cockpitCardController';
+import type { CockpitCardController } from '@/modules/cockpit/derive/cockpitCardController';
 import type { CockpitCardsBinding } from '@/modules/cockpit/hooks/useCockpitCards';
 import type { CockpitStartConversationCreated } from '@/modules/cockpit/contract/cockpitCardStartConversation';
 
