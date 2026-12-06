@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-cockpit-contract-behavior-mix
 title: "architecture-analysis: modules/cockpit/contract is 13 files / 52
   entities (the only >=50-entity package across src, server and shared) with
   fanIn 112 / fanOut 123, and the 'contrac"
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
