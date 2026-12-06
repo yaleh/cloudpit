@@ -69,9 +69,13 @@ fanIn 12 / fanOut 114 逐字吻合）：
 
 验证：
 - `npx tsc --noEmit -p tsconfig.json` exit 0
-- `npx oxlint src/modules/chat-composer src/modules/file-tree/tests/projectFileIndex.test.tsx` exit 0（仅存量 warning）
+- `npm run lint` exit 0，0 error（仅存量 warning）。⚠️ develop 合并后 `src/modules/**` 的
+  `no-restricted-imports`（pattern `^\.{1,2}/`，要求 `@/` 源根别名）把四个叶子 barrel 的相对 re-export
+  与 `useComposerDraftRewrite.ts:4-5` / `useCommandMenuState.ts:6` 的兄弟 import 判红（上一轮 exited-not-landed
+  的 lint 红就是这条）；现已全部改写为 `@/modules/chat-composer/hooks/<leaf>/<file>` 源根别名 —— 指向同一模块，
+  模块图不变、无新 SCC。
 - `npx vitest run src/modules/chat-composer src/modules/chat src/modules/file-tree/tests/projectFileIndex.test.tsx`：
-  170 test files / 1515 passed / 1 skipped（exit 0）
+  171 test files / 1520 passed / 1 skipped（exit 0）
 - `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/frontend-import-cycle-budget.test.ts
   server/shared/tests/architecture-ratchet.test.ts`：21 pass（目录 SCC 仍为空，module SCC 仍为空，file/entity
   SCC 仍为既有 3 + 0 组，无新组/新成员；architecture-ratchet 无新读数、无基线改动）
