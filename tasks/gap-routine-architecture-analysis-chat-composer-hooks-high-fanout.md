@@ -115,3 +115,11 @@ fanIn 12 / fanOut 114 逐字吻合）：
 - `src/modules/chat-composer/tests/composerDraftRewriteView.test.tsx`
 - `src/modules/file-tree/tests/projectFileIndex.test.tsx`
 - `tasks/gap-routine-architecture-analysis-chat-composer-hooks-high-fanout.md`
+
+## Blocker
+
+**2026-12-06T12:23:44.369Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: __PERFILE__ duration_ms=14972 lint passed=false end_ms=1796559594641 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=lint,lint changed=-]
+- run_id：wk-prod-anchor
+- session_id：a709566b-b4c5-45f0-8057-5a1c214df5ee
