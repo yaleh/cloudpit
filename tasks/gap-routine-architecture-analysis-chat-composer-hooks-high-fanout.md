@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-chat-composer-hooks-high-fanout
 title: "architecture-analysis: modules/chat-composer/hooks is 17 flat hook files
   / 4,562 lines with fanOut 114 against fanIn 12 and no subdirectories, bundling
   draft, attachment, command-m"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
