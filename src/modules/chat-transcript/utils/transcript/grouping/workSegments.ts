@@ -1,6 +1,6 @@
 import type { ChatMessage, WorkSegment, WorkSegmentListItem } from '@/shared/types';
-import { getIntrinsicMessageKey } from '@/modules/chat-transcript/utils/transcript/messageKeys';
-import { getToolInputPreview } from '@/modules/chat-transcript/utils/transcript/toolGrouping';
+import { getIntrinsicMessageKey } from '@/modules/chat-transcript/utils/transcript/grouping/messageKeys';
+import { getToolInputPreview } from '@/modules/chat-transcript/utils/transcript/grouping/toolGrouping';
 
 /**
  * Longest preview the collapsed header carries. CSS truncation already keeps

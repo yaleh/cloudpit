@@ -154,7 +154,7 @@
     "src/modules/chat-session/hooks/useSessionActivity.ts": 2,
     "src/modules/chat-session/utils/session/pageTitleNotification.ts": 2,
     "src/modules/chat-support/hooks/useVoiceAvailable.ts": 2,
-    "src/modules/chat-transcript/utils/transcript/liveRowIdentity.ts": 1,
+    "src/modules/chat-transcript/utils/transcript/grouping/liveRowIdentity.ts": 1,
     "src/modules/chat-voice/hooks/useVoiceInput.ts": 1,
     "src/modules/chat-voice/utils/voice/voiceContextPack.ts": 2,
     "src/modules/chat-voice/utils/voice/voiceErrorMessages.ts": 1,
