@@ -1,8 +1,8 @@
 import { useCallback } from 'react';
 import type { MutableRefObject } from 'react';
 
-import { useDraftRewrite } from './useDraftRewrite';
-import type { UseDraftRewriteResult } from './useDraftRewrite';
+import { useDraftRewrite } from '@/modules/chat-composer/hooks/draft/useDraftRewrite';
+import type { UseDraftRewriteResult } from '@/modules/chat-composer/hooks/draft/useDraftRewrite';
 
 /**
  * The ✦ candidate bound to the composer's ONE draft writer.

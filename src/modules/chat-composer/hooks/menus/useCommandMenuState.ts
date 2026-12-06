@@ -3,7 +3,7 @@ import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from 'reac
 
 import { api } from '@/shared/api';
 import { escapeRegExp } from '@/modules/chat-transcript';
-import { useSlashCommands } from './useSlashCommands';
+import { useSlashCommands } from '@/modules/chat-composer/hooks/menus/useSlashCommands';
 import type {
   ChatMessage,
   CommandModalPayload,
