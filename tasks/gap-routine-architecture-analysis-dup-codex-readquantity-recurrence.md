@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-codex-readquantity-recurrence
 title: "architecture-analysis: Loose-threshold archguard duplicate group
   bcd021ae77018633 (58 tokens / 4 statements / 7 lines) still pairs the codex
   session normalizer's private readQuanti"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed

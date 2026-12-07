@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '@/shared/api';
 import { resolveProviderDescriptor } from '@/shared/constants';
 import { usePageVisible } from '@/shared/hooks/usePageVisibility';
+import { useEnsureTabVisible } from '@/shared/hooks/useEnsureTabVisible';
 import { ChatInterface } from '@/modules/chat';
 import { useBrowserUseEnabled } from '@/modules/browser-use';
 import { CockpitColumnRegion } from '@/modules/cockpit';
@@ -239,17 +240,8 @@ function WorkspaceMain({
   // real project files before opening them in the in-app editor.
   const resolvedFileOpen = useFileOpenResolver(selectedProject, handleFileOpen);
 
-  useEffect(() => {
-    if (!shouldShowTasksTab && activeTab === 'tasks') {
-      setActiveTab('chat');
-    }
-  }, [shouldShowTasksTab, activeTab, setActiveTab]);
-
-  useEffect(() => {
-    if (!shouldShowBrowserTab && activeTab === 'browser') {
-      setActiveTab('chat');
-    }
-  }, [shouldShowBrowserTab, activeTab, setActiveTab]);
+  useEnsureTabVisible(shouldShowTasksTab, 'tasks', activeTab, setActiveTab);
+  useEnsureTabVisible(shouldShowBrowserTab, 'browser', activeTab, setActiveTab);
 
   useEnsureQuayTabVisible(shouldShowQuayTab, activeTab, setActiveTab);
   useEnsureArchitectureTabVisible(shouldShowArchitectureTab, activeTab, setActiveTab);
@@ -327,11 +319,7 @@ function WorkspaceMain({
   // not the user — holding the conversation, so a tab left on Shell when the mode
   // changed must move back. The mode is what decides, so this is reactive rather
   // than a mount-time check.
-  useEffect(() => {
-    if (shellClosed && activeTab === 'shell') {
-      setActiveTab('chat');
-    }
-  }, [shellClosed, activeTab, setActiveTab]);
+  useEnsureTabVisible(!shellClosed, 'shell', activeTab, setActiveTab);
 
   // Stable so React.memo(ChatInterface) can bail out: an inline arrow here made
   // every WorkspaceMain render re-render the whole chat tree, including during
