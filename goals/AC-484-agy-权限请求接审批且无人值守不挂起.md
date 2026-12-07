@@ -1,7 +1,7 @@
 ---
 id: AC-484
 title: agy 权限请求接审批且无人值守不挂起
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-058
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -16,6 +16,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-07T17:27:15.830Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured
