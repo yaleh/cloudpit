@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 
+import { useEnsureTabVisible } from '@/shared/hooks/useEnsureTabVisible';
 import type { AppTab, Project } from '@/shared/types';
 
 /**
@@ -23,9 +23,5 @@ export function useEnsureQuayTabVisible(
   activeTab: AppTab,
   setActiveTab: Dispatch<SetStateAction<AppTab>>,
 ): void {
-  useEffect(() => {
-    if (!shouldShowQuayTab && activeTab === 'quay') {
-      setActiveTab('chat');
-    }
-  }, [shouldShowQuayTab, activeTab, setActiveTab]);
+  useEnsureTabVisible(shouldShowQuayTab, 'quay', activeTab, setActiveTab);
 }
