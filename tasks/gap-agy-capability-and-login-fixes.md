@@ -1,7 +1,7 @@
 ---
 id: gap-agy-capability-and-login-fixes
 title: agy capability 与登录命令对齐：三个权限模式、支持权限请求、agy acp --login
-status: ready
+status: done
 labels:
   - gap
 parent: null
