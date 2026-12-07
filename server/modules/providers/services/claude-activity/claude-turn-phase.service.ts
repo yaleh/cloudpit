@@ -1,4 +1,5 @@
 import type { TurnPhase, TurnState } from '@/shared/types.js';
+
 import { readRecord } from './claude-activity-record.js';
 export type { TurnPhase, TurnState };
 /**
