@@ -42,6 +42,7 @@ goal_ac: AC-482
 - AC4：测试对 `server/modules/providers/list/agy/**/*.ts` 做源码扫描，断言不存在 `conversations/*.db` 路径、所有 `.db` 字面量都是 `conversation_summaries.db`；同步器只打开该库与 `transcript_full.jsonl`。
 - AC5：watcher `PROVIDER_WATCH_PATHS` 新增 brain 根；`searchConversations` 的 `SUPPORTED_PROVIDERS` 与 `parseAgySessionMatches` 让 agy 行可返回（测试实测）。
 - AC6：12 个 locale 的 chat.json/settings.json 均含 agy 文案（测试逐目录断言）。
+- 交叉判据修复（2026-12-08）：agy 加入 `LLMProvider` 联合后，同步更新 debug-agent 两处 union pin（行文本、`rows.length` 5）、`provider-runtime.service`/`mcp.test` 的 provider 列表预期（agy 只读用户级 MCP，project-scope 全局写入诚实地记 created=false）、`modelCatalog` 的 assistant 段与 `inlineQuoteChip` 的 en/zh-CN key-set digest。并按 recorded-change 通道把两个新目录登记进 `server-import-cycle-budget` 与 `cloudpit-goal-exit-gate` 的 pin+baseline，同时把 `architecture-ratchet` 三个基线内文件上调到实测值（migrations 1268、sessions-watcher 873、useChatProviderState 1062）。各判据单跑复绿。
 
 ## Touches
 - tasks/agy-provider-m1-read-facets.md
@@ -69,6 +70,15 @@ goal_ac: AC-482
 - server/modules/providers/tests/provider-shell-facet.test.ts
 - server/modules/providers/tests/provider.routes.test.ts
 - server/modules/providers/tests/session-creation-selection.test.ts
+- server/modules/providers/tests/mcp.test.ts
+- server/modules/providers/tests/provider-runtime.service.test.ts
+- server/modules/debug-agent/tests/debug-agent-frames.test.ts
+- server/modules/debug-agent/tests/debug-agent-host-driver.test.ts
+- server/shared/tests/architecture-ratchet.baseline.json
+- server/shared/tests/cloudpit-goal-exit-gate.test.ts
+- server/shared/tests/cloudpit-goal-exit-gate.baseline.json
+- server/shared/tests/server-import-cycle-budget.test.ts
+- server/shared/tests/server-import-cycle-budget.baseline.json
 - src/shared/types/providerModels.ts
 - src/shared/constants.ts
 - src/shared/settings/selectedProvider.ts
@@ -90,9 +100,19 @@ goal_ac: AC-482
 - src/modules/chat/tests/residentStatusBarClearsTranscript.test.tsx
 - src/modules/chat/tests/workSegmentExpansionPersistence.test.tsx
 - src/modules/chat/tests/workSegmentKeyStability.test.tsx
+- src/modules/chat/tests/inlineQuoteChip.test.tsx
+- src/shared/tests/modelCatalog.test.ts
 - src/shared/settings/userSettings.ts
 - src/modules/i18n/locales/*/chat.json
 - src/modules/i18n/locales/*/settings.json
 
 ## ADR-007 暗轴记录
 该轴仍暗,理由:本任务只新增 provider 只读面、注册与 schema 迁移，不改动架构依赖环/包分层；M1 无 L_D/L_G 可测读数。
+
+## Blocker
+
+**2026-12-07T16:21:10.697Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/debug-agent/tests/debug-agent-host-driver.test.ts:   AssertionError [ERR_ASSERTION]: the union table has one row per union member [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/debug-agent/tests/debug-agent-frames.test.ts,server/modules/debug-agent/tests/debug-agent-host-driver.test.ts,server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/server-import-cycle-budget.test.ts,server/shared/tests/cloudpit-goal-exit-gate.test.ts,server/modules/providers/tests/provider-runtime.service.test.ts,server/modules/providers/tests/mcp.test.ts,src/shared/tests/modelCatalog.test.ts,src/modules/chat/tests/inlineQuoteChip.test.tsx,server/modules/debug-agent/tests/debug-agent-frames.test.ts,server/modules/debug-agent/tests/debug-agent-host-driver.test.ts,server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/server-import-cycle-budget.test.ts,server/shared/tests/cloudpit-goal-exit-gate.test.ts,server/modules/providers/tests/provider-runtime.service.test.ts,server/modules/providers/tests/mcp.test.ts,src/shared/tests/modelCatalog.test.ts,src/modules/chat/tests/inlineQuoteChip.test.tsx changed=-]
+- run_id：wk-prod-anchor
+- session_id：0cd61e95-2ad8-422d-a281-ffaec500f472
