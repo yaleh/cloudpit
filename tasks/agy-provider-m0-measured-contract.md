@@ -1,7 +1,7 @@
 ---
 id: agy-provider-m0-measured-contract
 title: agy provider M0：把 ACP/headless 实测固化成契约、fixture 与 fake agy
-status: ready
+status: done
 labels:
   - feature
 parent: null
