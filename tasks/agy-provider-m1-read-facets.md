@@ -96,3 +96,11 @@ goal_ac: AC-482
 
 ## ADR-007 暗轴记录
 该轴仍暗,理由:本任务只新增 provider 只读面、注册与 schema 迁移，不改动架构依赖环/包分层；M1 无 L_D/L_G 可测读数。
+
+## Blocker
+
+**2026-12-07T16:21:10.697Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/debug-agent/tests/debug-agent-host-driver.test.ts:   AssertionError [ERR_ASSERTION]: the union table has one row per union member [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/debug-agent/tests/debug-agent-frames.test.ts,server/modules/debug-agent/tests/debug-agent-host-driver.test.ts,server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/server-import-cycle-budget.test.ts,server/shared/tests/cloudpit-goal-exit-gate.test.ts,server/modules/providers/tests/provider-runtime.service.test.ts,server/modules/providers/tests/mcp.test.ts,src/shared/tests/modelCatalog.test.ts,src/modules/chat/tests/inlineQuoteChip.test.tsx,server/modules/debug-agent/tests/debug-agent-frames.test.ts,server/modules/debug-agent/tests/debug-agent-host-driver.test.ts,server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/server-import-cycle-budget.test.ts,server/shared/tests/cloudpit-goal-exit-gate.test.ts,server/modules/providers/tests/provider-runtime.service.test.ts,server/modules/providers/tests/mcp.test.ts,src/shared/tests/modelCatalog.test.ts,src/modules/chat/tests/inlineQuoteChip.test.tsx changed=-]
+- run_id：wk-prod-anchor
+- session_id：0cd61e95-2ad8-422d-a281-ffaec500f472
