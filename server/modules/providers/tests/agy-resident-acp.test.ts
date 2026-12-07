@@ -350,7 +350,9 @@ test('(c) tool_call/tool_call_update normalize without a provider branch', async
     const toolResult = writer.frames.find((frame) => frame.kind === 'tool_result');
     assert.ok(toolResult, 'tool_call_update must normalize to tool_result');
     assert.equal(toolResult.toolId, toolUse.toolId, 'the result must address the same tool call');
-    assert.equal((toolResult.toolResult as { isError?: boolean }).isError, true, 'M2 denies permission');
+    // The live shape carries the output at the top level, which is what the
+    // client folds onto the tool_use row (M3 corrected M2's nested `toolResult`).
+    assert.equal(toolResult.isError, true, 'M2 denies permission');
 
     assert.ok(
       writer.frames.some((frame) => frame.kind === 'status' && frame.status === 'usage'),
