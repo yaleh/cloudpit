@@ -1,7 +1,7 @@
 ---
 id: AC-482
 title: agy 只读面与 transcript-only 历史可用
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-058
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -17,6 +17,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-07T16:33:51.192Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured
