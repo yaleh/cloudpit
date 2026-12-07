@@ -83,6 +83,22 @@ describe('new-session lifecycle controller', () => {
     assert.equal(controller.lifecycleModeForCreate(), undefined);
   });
 
+  it('shows agy resident by default and spends a per-run override back to resident', () => {
+    const controller = createNewSessionLifecycleController('agy');
+    controller.syncProvider('agy', { supportsResident: true, defaultLifecycleMode: 'resident' });
+
+    assert.deepEqual(controller.getSnapshot(), { provider: 'agy', mode: 'resident', canToggle: true });
+    assert.equal(controller.lifecycleModeForCreate(), undefined, 'no override means "follow the provider default"');
+
+    controller.toggle();
+    assert.equal(controller.getSnapshot().mode, 'per-run');
+    assert.equal(controller.lifecycleModeForCreate(), 'per-run', 'an explicitly switched-off agy session is created per-run');
+
+    controller.spend();
+    assert.deepEqual(controller.getSnapshot(), { provider: 'agy', mode: 'resident', canToggle: true });
+    assert.equal(controller.lifecycleModeForCreate(), undefined);
+  });
+
   it('hides the switch for a provider that only implements per-run', () => {
     const controller = createNewSessionLifecycleController('opencode');
     controller.syncProvider('opencode', { supportsResident: false, defaultLifecycleMode: 'per-run' });

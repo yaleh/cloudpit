@@ -317,8 +317,9 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // real 1.5.25 arm, both against the same pid and ACP session id). M5 mounts
     // the per-run headless runtime (`agy --print --output-format stream-json`),
     // so `supportsAbort` is true: the runtime owns that process and its group.
-    // The default lifecycle mode stays `per-run`, which is now a working path
-    // rather than the honest refusal it used to be.
+    // A new session starts `resident` (the measured path above). `per-run` is
+    // still a working fallback and remains selectable explicitly; it is no
+    // longer the default.
     //
     // Everything the M2 arms did NOT measure is stated false: busy input,
     // unattended turns, addressability, queued-input withdrawal, background
@@ -341,7 +342,7 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     supportsMessageEditing: false,
     supportsSessionForking: false,
     lifecycleModes: ['per-run', 'resident'],
-    defaultLifecycleMode: 'per-run',
+    defaultLifecycleMode: 'resident',
     multiplexedHost: false,
     residentFeatures: {
       interruptKeepsProcess: true, // 2026-12-08: session/cancel -> stopReason=cancelled, same pid, next prompt accepted

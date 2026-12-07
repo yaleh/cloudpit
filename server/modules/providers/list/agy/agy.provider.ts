@@ -50,9 +50,10 @@ const agyTokenUsage: IProviderTokenUsage = {
  * mounted by M2, and the per-run headless fallback mounted here (M5).
  *
  * Both lifecycle paths are real, and the session row decides which serves a
- * turn: `resident` routes through {@link AgyHostDriver}/{@link agyPerRunRuntime}'s
- * host facet, while a `per-run` session (agy's default) runs one
- * `agy --print` process per turn through {@link agyPerRunRuntime}.
+ * turn: `resident` (the default for a new session) routes through
+ * {@link AgyHostDriver}/{@link agyPerRunRuntime}'s host facet, while a session
+ * explicitly created `per-run` runs one `agy --print` process per turn through
+ * {@link agyPerRunRuntime}.
  */
 export class AgyProvider extends AbstractProvider {
   readonly runtime: IProviderRuntime = agyPerRunRuntime;

@@ -33,6 +33,8 @@ const PROVIDER = 'agy';
 const COMPOSER = '[data-slot="prompt-input-textarea"]';
 const SEND_BUTTON = `button[aria-label="${enChat.input.send}"]`;
 const PERMISSION_TITLE = 'Permission required';
+/** The new-session resident switch, addressable without its copy (same selector as the permission spec). */
+const RESIDENT_SWITCH = '[data-resident-enable="true"]';
 
 const requiredEnv = (key: string): string => {
   const value = process.env[key];
@@ -195,6 +197,27 @@ const openComposer = async (page: Page) => {
   await expect(textarea).toBeVisible({ timeout: 15_000 });
 };
 
+/**
+ * Turns the new-session resident switch OFF, so this criterion keeps exercising
+ * the explicit per-run fallback now that agy's default is resident.
+ *
+ * The default is asserted by the unit criteria; what this browser arm proves is
+ * that a caller who explicitly chooses per-run still gets the headless path.
+ */
+const armPerRunSwitch = async (page: Page) => {
+  const toggle = page.locator(RESIDENT_SWITCH).first();
+  await expect(toggle, 'a provider that declares resident must draw the switch on the new-session screen').toBeVisible({
+    timeout: 20_000,
+  });
+  await expect
+    .poll(async () => {
+      if ((await toggle.getAttribute('aria-checked')) === 'false') return 'false';
+      await toggle.click({ timeout: 10_000 }).catch(() => undefined);
+      return toggle.getAttribute('aria-checked');
+    }, { timeout: 20_000, message: 'the resident switch must be off before the send' })
+    .toBe('false');
+};
+
 /** The session id the send navigated to. */
 const waitForSessionUrl = async (page: Page): Promise<string> => {
   await expect.poll(() => new URL(page.url()).pathname).toMatch(/^\/session\/[^/]+$/);
@@ -249,6 +272,8 @@ test('Antigravity is selectable and completes one per-run turn with text and a t
     page.getByText('Antigravity').first(),
     'the new-session screen must name the selected Antigravity provider',
   ).toBeVisible({ timeout: 20_000 });
+  // agy's default is resident now; this case is the explicit per-run fallback.
+  await armPerRunSwitch(page);
 
   const before = readReadings();
   const headlessBefore = before?.headless.length ?? 0;

@@ -125,10 +125,11 @@ test('the registry mounts agy with every read facet and the resident host driver
   assert.ok(provider.shell);
   assert.equal(provider.shell?.displayName, 'Antigravity');
 
-  // A new session's lifecycle is still per-run; M2 (agy-provider-m2-resident-acp)
-  // mounted the resident ACP host driver, so resident is now a supported mode.
+  // M2 (agy-provider-m2-resident-acp) mounted the resident ACP host driver, so
+  // resident is a supported mode; the default is now resident too, with per-run
+  // kept as an explicit fallback.
   assert.deepEqual(providerCapabilitiesService.resolveLifecycleModes('agy'), ['per-run', 'resident']);
-  assert.equal(providerCapabilitiesService.resolveDefaultLifecycleMode('agy'), 'per-run');
+  assert.equal(providerCapabilitiesService.resolveDefaultLifecycleMode('agy'), 'resident');
   assert.ok(provider.hostDriver, 'M2 mounts the resident ACP host driver');
   const capabilities = providerCapabilitiesService.getProviderCapabilities('agy');
   assert.equal(capabilities.supportsTokenUsage, false);

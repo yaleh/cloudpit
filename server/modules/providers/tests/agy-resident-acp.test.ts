@@ -425,7 +425,11 @@ test('(e) agy declares resident with measured features and mounts the driver', (
   const row = providerCapabilitiesService.getProviderCapabilities('agy');
   const modes = [...row.lifecycleModes].sort();
   assert.deepEqual(modes, ['per-run', 'resident'], 'M2 measured resident on the real and fake arms');
-  assert.equal(row.defaultLifecycleMode, 'per-run', 'a new agy session still starts per-run');
+  assert.equal(
+    row.defaultLifecycleMode,
+    'resident',
+    'a new agy session starts resident; per-run is the explicit fallback',
+  );
   assert.equal(row.multiplexedHost, false, 'one ACP process carries one conversation');
   assert.deepEqual(
     row.residentFeatures,
