@@ -30,6 +30,14 @@ export type AgyResidentSession = {
   hostId: string;
   /** The provider-native ACP session id, once `session/new` or a restore supplied it. */
   sessionId: string | null;
+  /**
+   * Whether this process has created or loaded `sessionId`.
+   *
+   * A restored row carries an id this process has never spoken to; ACP requires
+   * `session/load` before a prompt on it. False after `bind`, true after either
+   * verb succeeds.
+   */
+  providerSessionLoaded: boolean;
   /** The working directory the agent lives in; fixed for the process's lifetime. */
   cwd: string;
   /** Which model the live session is set to, so a turn only reconfigures on change. */
@@ -55,6 +63,7 @@ export function createAgyResidentSession(input: {
     appSessionId: input.appSessionId,
     hostId: input.hostId,
     sessionId: input.sessionId ?? null,
+    providerSessionLoaded: false,
     cwd: input.cwd,
     modelId: null,
     pending: null,

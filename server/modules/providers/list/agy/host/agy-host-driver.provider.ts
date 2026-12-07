@@ -476,23 +476,28 @@ export class AgyHostDriver implements IProviderHostDriver {
     turn: HostTurnInput,
     writer: ProviderRuntimeWriter | null,
   ): Promise<string> {
+    const cwd = agyResidentCwd(turn.options ?? {}) || session.cwd;
+    session.cwd = cwd;
+
+    if (session.sessionId && !session.providerSessionLoaded) {
+      // A restored row names a conversation this process has never spoken to.
+      // ACP's restore verb is `session/load`; prompting first is what the real
+      // server rejects. A load the agent refuses leaves the row's id stale, so
+      // the honest cold fallback is a new conversation.
+      try {
+        const loaded = await client.loadSession({ sessionId: session.sessionId, cwd });
+        this.adoptSessionResult(session, loaded);
+      } catch {
+        session.sessionId = null;
+        session.providerSessionLoaded = false;
+      }
+    }
     if (session.sessionId) {
       return session.sessionId;
     }
-    const cwd = agyResidentCwd(turn.options ?? {}) || session.cwd;
-    session.cwd = cwd;
-    const result: AgyAcpSessionResult = await client.newSession({ cwd });
-    const sessionId = typeof result.sessionId === 'string' ? result.sessionId : null;
-    if (!sessionId) {
-      throw new AppError('agy ACP session/new returned no sessionId.', {
-        code: 'AGY_ACP_NO_SESSION_ID',
-        statusCode: 502,
-      });
-    }
-    session.sessionId = sessionId;
-    if (typeof result.models?.currentModelId === 'string') {
-      session.modelId = result.models.currentModelId;
-    }
+
+    const result = await client.newSession({ cwd });
+    const sessionId = this.adoptSessionResult(session, result);
     if (writer) {
       writer.send({
         kind: 'session_created',
@@ -503,6 +508,26 @@ export class AgyHostDriver implements IProviderHostDriver {
       });
     }
     this.sink?.activity(session.appSessionId);
+    return sessionId;
+  }
+
+  /** Records what `session/new` or `session/load` said about the conversation. */
+  private adoptSessionResult(session: AgyResidentSession, result: AgyAcpSessionResult): string {
+    const sessionId = typeof result.sessionId === 'string' && result.sessionId
+      ? result.sessionId
+      : session.sessionId;
+    if (!sessionId) {
+      throw new AppError('agy ACP returned no sessionId.', {
+        code: 'AGY_ACP_NO_SESSION_ID',
+        statusCode: 502,
+      });
+    }
+    session.sessionId = sessionId;
+    session.providerSessionLoaded = true;
+    const currentModelId = result.models?.currentModelId;
+    if (typeof currentModelId === 'string' && !session.modelId) {
+      session.modelId = currentModelId;
+    }
     return sessionId;
   }
 
