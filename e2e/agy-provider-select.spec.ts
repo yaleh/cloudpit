@@ -205,7 +205,9 @@ let sharedContext: BrowserContext | undefined;
 let sharedPage: Page | undefined;
 
 const test = base.extend<{ page: Page }>({
-  page: async (_fixtures, use) => {
+  // Playwright requires the fixture argument to be destructured; `browser` is
+  // intentionally unused — this file shares one page across its serial cases.
+  page: async ({ browser: _browser }, use) => {
     if (!sharedPage) {
       throw new Error('the file-shared page was never created — test.beforeAll must run before any case draws');
     }
