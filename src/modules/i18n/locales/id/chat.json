@@ -19,7 +19,8 @@
     "cursor": "Cursor",
     "codex": "Codex",
     "debug": "Debug Agent",
-    "opencode": "OpenCode"
+    "opencode": "OpenCode",
+    "agy": "Antigravity"
   },
   "tools": {
     "settings": "Pengaturan Tool",
@@ -246,7 +247,8 @@
       "cursor": "Siap menggunakan Cursor dengan {{model}}. Mulai ketik pesan di bawah.",
       "codex": "Siap menggunakan Codex dengan {{model}}. Mulai ketik pesan di bawah.",
       "opencode": "Siap menggunakan OpenCode dengan {{model}}. Mulai ketik pesan di bawah.",
-      "default": "Pilih provider di atas untuk memulai"
+      "default": "Pilih provider di atas untuk memulai",
+      "agy": "Siap menggunakan {{provider}} dengan {{model}}. Mulai ketik pesan Anda di bawah."
     },
     "pressToSearch": "Tekan <kbd>{{shortcut}}</kbd> untuk mencari sesi, file, dan commit",
     "chooseModel": "Pilih model",

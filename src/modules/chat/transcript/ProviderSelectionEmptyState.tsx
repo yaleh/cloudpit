@@ -428,6 +428,10 @@ export default function ProviderSelectionEmptyState({
                   model: providerModels.opencode,
                   defaultValue: "Ready with OpenCode {{model}}",
                 }),
+                agy: t("providerSelection.readyPrompt.agy", {
+                  model: providerModels.agy,
+                  defaultValue: "Ready to use Antigravity with {{model}}",
+                }),
               }[provider]
             }
           </p>

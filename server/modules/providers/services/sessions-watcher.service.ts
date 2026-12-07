@@ -31,6 +31,14 @@ const PROVIDER_WATCH_PATHS: ProviderWatchPath[] = [
     provider: 'opencode',
     rootPath: path.join(os.homedir(), '.local', 'share', 'opencode'),
   },
+  {
+    // agy writes each conversation's history under
+    // `brain/<id>/.system_generated/logs/transcript_full.jsonl`. Watching the
+    // brain root notices a new or appended transcript; the synchronizer ignores
+    // the compact `transcript.jsonl` beside it.
+    provider: 'agy',
+    rootPath: path.join(os.homedir(), '.gemini', 'antigravity-cli', 'brain'),
+  },
 ];
 
 /**

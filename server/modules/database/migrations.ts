@@ -972,6 +972,81 @@ const addProviderModelConfigColumn = (db: Database): void => {
   ensureColumns(db, 'provider_models', [['config_json', 'TEXT']]);
 };
 
+/**
+ * Widens the `provider_models.provider` CHECK to admit `'agy'`.
+ *
+ * `CREATE TABLE IF NOT EXISTS` is a no-op against an existing table, so a
+ * database created before Antigravity support keeps the old four-provider CHECK
+ * and rejects an agy-shaped custom model. SQLite cannot alter a CHECK in place,
+ * so this is the documented table-rebuild: create the widened table, copy every
+ * row verbatim (ids and `config_json` included) and swap it in. The index is
+ * recreated by the caller after the swap; running this on a database that
+ * already admits `agy` is a no-op.
+ */
+const ensureProviderModelsSupportsAgy = (db: Database): void => {
+  if (!tableExists(db, 'provider_models')) {
+    return;
+  }
+
+  const row = db
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'provider_models'")
+    .get() as { sql?: string } | undefined;
+  if (!row?.sql || row.sql.includes("'agy'")) {
+    return;
+  }
+
+  console.log('Running migration: rebuilding provider_models to accept the agy provider');
+
+  db.exec('PRAGMA foreign_keys = OFF');
+  try {
+    db.exec('BEGIN TRANSACTION');
+    db.exec('DROP TABLE IF EXISTS provider_models__agy');
+    db.exec(`
+      CREATE TABLE provider_models__agy (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        provider TEXT NOT NULL CHECK (provider IN ('claude', 'cursor', 'codex', 'opencode', 'agy')),
+        model_id TEXT NOT NULL,
+        model_name TEXT NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        config_json TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(provider, model_id)
+      )
+    `);
+    db.exec(`
+      INSERT INTO provider_models__agy (
+        id,
+        provider,
+        model_id,
+        model_name,
+        sort_order,
+        config_json,
+        created_at,
+        updated_at
+      )
+      SELECT
+        id,
+        COALESCE(provider, 'claude'),
+        model_id,
+        model_name,
+        COALESCE(sort_order, 0),
+        config_json,
+        COALESCE(created_at, CURRENT_TIMESTAMP),
+        COALESCE(updated_at, CURRENT_TIMESTAMP)
+      FROM provider_models
+    `);
+    db.exec('DROP TABLE provider_models');
+    db.exec('ALTER TABLE provider_models__agy RENAME TO provider_models');
+    db.exec('COMMIT');
+  } catch (migrationError) {
+    db.exec('ROLLBACK');
+    throw migrationError;
+  } finally {
+    db.exec('PRAGMA foreign_keys = ON');
+  }
+};
+
 const ensureProjectsForSessionPaths = (db: Database): void => {
   if (!tableExists(db, 'sessions')) {
     return;
@@ -1049,6 +1124,9 @@ export const runMigrations = (db: Database) => {
     db.exec('CREATE INDEX IF NOT EXISTS idx_notification_channel_endpoints_enabled ON notification_channel_endpoints(enabled)');
     db.exec(PROVIDER_MODELS_TABLE_SCHEMA_SQL);
     addProviderModelConfigColumn(db);
+    // SQLite cannot widen a CHECK in place, so an existing table is rebuilt
+    // before the index below is (re)created.
+    ensureProviderModelsSupportsAgy(db);
     db.exec(`
       CREATE INDEX IF NOT EXISTS idx_provider_models_provider_order
       ON provider_models(provider, sort_order, id)

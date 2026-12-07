@@ -41,6 +41,7 @@ export type UserPreferences = {
   cursorPermissions: unknown;
   codexPermissions: unknown;
   opencodePermissions: unknown;
+  agyPermissions: unknown;
   codeEditorSettings: unknown;
   uiPreferences: unknown;
   selectedProvider: string;
@@ -168,6 +169,7 @@ export const MCP_PROVIDER_NAMES: Record<McpProvider, string> = {
   cursor: 'Cursor',
   codex: 'Codex',
   opencode: 'OpenCode',
+  agy: 'Antigravity',
 };
 
 /** Scopes each provider can install an MCP server into; drives the scope selector and validation. */
@@ -176,6 +178,9 @@ export const MCP_SUPPORTED_SCOPES: Record<McpProvider, McpScope[]> = {
   cursor: ['user', 'project'],
   codex: ['user', 'project'],
   opencode: ['user', 'project'],
+  // agy reads only the user-level `~/.gemini/config/mcp_config.json`; a project
+  // scope would be a write no agy process picks up.
+  agy: ['user'],
 };
 
 /** Transports each provider can talk to an MCP server over; drives the transport selector and validation. */
@@ -184,6 +189,7 @@ export const MCP_SUPPORTED_TRANSPORTS: Record<McpProvider, McpTransport[]> = {
   cursor: ['stdio', 'http'],
   codex: ['stdio', 'http'],
   opencode: ['stdio', 'http'],
+  agy: ['stdio'],
 };
 
 /** Transports offered when configuring a global (provider-agnostic) MCP server. */
@@ -195,6 +201,7 @@ export const MCP_SUPPORTS_WORKING_DIRECTORY: Record<McpProvider, boolean> = {
   cursor: false,
   codex: true,
   opencode: false,
+  agy: false,
 };
 
 // ---------------------------
@@ -265,6 +272,7 @@ export const PROVIDER_PERMISSION_PREFERENCE_KEYS: Record<LLMProvider, UserPrefer
   cursor: 'cursorPermissions',
   codex: 'codexPermissions',
   opencode: 'opencodePermissions',
+  agy: 'agyPermissions',
 };
 
 // ---------------------------
@@ -344,7 +352,7 @@ export type ProviderDescriptor = {
 };
 
 /** The order the model picker lists assistants in. */
-export const PROVIDER_ORDER: readonly LLMProvider[] = ['claude', 'codex', 'cursor', 'opencode'];
+export const PROVIDER_ORDER: readonly LLMProvider[] = ['claude', 'codex', 'cursor', 'opencode', 'agy'];
 
 /** One row per selectable provider; see {@link ProviderDescriptor}. */
 export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
@@ -400,6 +408,21 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     stripsProposedPlanEnvelope: false,
     // Not resident-capable (`lifecycleModes`), so this is never consulted.
     residentShellClosed: false,
+    modelConfigKind: 'none',
+    modelEnvGatewayTemplate: false,
+    showsUpstreamProviderRegistry: false,
+  },
+  agy: {
+    displayName: 'Antigravity',
+    vendorLabel: 'Google',
+    loginTitle: 'Antigravity CLI Login',
+    loginCommand: 'agy install',
+    messageLabelKey: 'messageTypes.agy',
+    messageLabelDefault: 'Antigravity',
+    stripsProposedPlanEnvelope: false,
+    // Not resident-capable (`lifecycleModes: ['per-run']`), so this is never consulted.
+    residentShellClosed: false,
+    // M1 mounts the read facets only; no custom-model config editor is offered.
     modelConfigKind: 'none',
     modelEnvGatewayTemplate: false,
     showsUpstreamProviderRegistry: false,

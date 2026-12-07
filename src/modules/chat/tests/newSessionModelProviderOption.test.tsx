@@ -97,6 +97,7 @@ const CATALOG: Partial<Record<LLMProvider, ProviderModelsDefinition>> = {
   cursor: EMPTY_CATALOG,
   codex: CODEX_CATALOG,
   opencode: EMPTY_CATALOG,
+  agy: EMPTY_CATALOG,
 };
 
 const PROVIDER_MODELS: Record<LLMProvider, string> = {
@@ -104,6 +105,7 @@ const PROVIDER_MODELS: Record<LLMProvider, string> = {
   cursor: '',
   codex: 'gpt-5.6-terra',
   opencode: '',
+  agy: '',
 };
 
 type EmptyStateProps = React.ComponentProps<typeof ProviderSelectionEmptyState>;

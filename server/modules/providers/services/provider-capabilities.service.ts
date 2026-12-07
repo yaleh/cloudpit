@@ -311,6 +311,26 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     defaultLifecycleMode: 'per-run',
     multiplexedHost: false,
   },
+  agy: {
+    // M1 mounts the READ facets only (auth, models, MCP, skills, history,
+    // synchronizer). The runtime and permission plumbing are M2's subject, so
+    // the matrix states the conservative reading: no turn can run, therefore no
+    // abort, permission prompt, token usage, effort or editing is claimed.
+    provider: 'agy',
+    permissionModes: ['default'],
+    defaultPermissionMode: 'default',
+    supportsImages: false,
+    supportsFiles: false,
+    supportsAbort: false,
+    supportsPermissionRequests: false,
+    supportsTokenUsage: false,
+    supportsEffort: false,
+    supportsMessageEditing: false,
+    supportsSessionForking: false,
+    lifecycleModes: ['per-run'],
+    defaultLifecycleMode: 'per-run',
+    multiplexedHost: false,
+  },
 };
 
 /**

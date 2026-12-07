@@ -1,4 +1,5 @@
 import { createDebugAgentProvider, DEBUG_AGENT_PROVIDER_ID, isDebugAgentEnabled } from '@/modules/debug-agent/index.js';
+import { AgyProvider } from '@/modules/providers/list/agy/agy.provider.js';
 import { ClaudeProvider } from '@/modules/providers/list/claude/claude.provider.js';
 import { publishSessionDeliveries } from '@/modules/providers/list/claude/claude-host-driver.provider.js';
 import {
@@ -26,6 +27,7 @@ const providers: Record<string, IProvider> = {
   codex: new CodexProvider(),
   cursor: new CursorProvider(),
   opencode: new OpenCodeProvider(),
+  agy: new AgyProvider(),
 };
 
 /**

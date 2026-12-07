@@ -17,12 +17,16 @@ import {
   isVisibleCodexUserMessage,
 } from '@/modules/providers/list/codex/sessions/codex-transcript-format.js';
 import {
+  isAgyTranscriptRow,
+  readAgyTranscriptMessage,
+} from '@/modules/providers/list/agy/sessions/agy-transcript-format.js';
+import {
   normalizeComparablePath,
   runRipgrepFilesWithMatches,
 } from '@/modules/providers/services/session-conversations-search-ripgrep.js';
 
 type AnyRecord = Record<string, any>;
-type SearchableProvider = 'claude' | 'codex';
+type SearchableProvider = 'claude' | 'codex' | 'agy';
 
 type SearchSnippetHighlight = {
   start: number;
@@ -183,7 +187,7 @@ type ProjectBucket = {
   sessions: SearchableSessionRow[];
 };
 
-const SUPPORTED_PROVIDERS = new Set<SearchableProvider>(['claude', 'codex']);
+const SUPPORTED_PROVIDERS = new Set<SearchableProvider>(['claude', 'codex', 'agy']);
 const MAX_MATCHES_PER_SESSION = 2;
 const RIPGREP_FILE_CHUNK_SIZE = 40;
 const UNKNOWN_PROJECT_KEY = '__unknown_project__';
@@ -1054,6 +1058,83 @@ async function parseCodexSessionMatches(
   };
 }
 
+async function parseAgySessionMatches(
+  session: SearchableSessionRow,
+  runtime: SearchRuntime,
+): Promise<SessionConversationResult | null> {
+  const matches: SessionConversationMatch[] = [];
+  let latestUserMessageText: string | null = null;
+  const seenMessageFingerprints = new Set<string>();
+
+  try {
+    const fileStream = fsSync.createReadStream(session.jsonl_path);
+    const rl = readline.createInterface({ input: fileStream, crlfDelay: Infinity });
+
+    for await (const line of rl) {
+      if (runtime.totalMatches >= runtime.limit || runtime.isAborted()) {
+        break;
+      }
+      if (!line.trim()) {
+        continue;
+      }
+
+      let entry: AnyRecord;
+      try {
+        entry = JSON.parse(line) as AnyRecord;
+      } catch {
+        continue;
+      }
+      if (!isAgyTranscriptRow(entry)) {
+        continue;
+      }
+
+      // The prose reader already excludes tool output (`GENERIC`) and
+      // call-only `PLANNER_RESPONSE` rows, so search sees only what the
+      // conversation said.
+      const prose = readAgyTranscriptMessage(entry);
+      if (!prose) {
+        continue;
+      }
+
+      if (prose.role === 'user') {
+        latestUserMessageText = prose.text;
+      }
+
+      const fingerprint = `${prose.role}:${prose.text.trim().toLowerCase()}`;
+      if (seenMessageFingerprints.has(fingerprint)) {
+        continue;
+      }
+      seenMessageFingerprints.add(fingerprint);
+
+      if (!runtime.matchesQuery(prose.text)) {
+        continue;
+      }
+
+      const { snippet, highlights } = runtime.buildSnippet(prose.text);
+      addSessionMatch(runtime, matches, {
+        role: prose.role,
+        snippet,
+        highlights,
+        timestamp: prose.timestamp,
+        provider: 'agy',
+      });
+    }
+  } catch {
+    return null;
+  }
+
+  if (matches.length === 0) {
+    return null;
+  }
+
+  return {
+    sessionId: session.session_id,
+    provider: 'agy',
+    sessionSummary: toSummaryText(session.custom_name, latestUserMessageText, 'Antigravity Session'),
+    matches,
+  };
+}
+
 async function parseSessionMatches(
   session: SearchableSessionRow,
   runtime: SearchRuntime,
@@ -1063,6 +1144,9 @@ async function parseSessionMatches(
   }
   if (session.provider === 'codex') {
     return parseCodexSessionMatches(session, runtime);
+  }
+  if (session.provider === 'agy') {
+    return parseAgySessionMatches(session, runtime);
   }
   return null;
 }
