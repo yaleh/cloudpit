@@ -1,3 +1,5 @@
+import { readRecord } from './claude-activity-record.js';
+
 /**
  * The Schedule Tracker: reduces Claude's scheduled work — cron jobs and one-shot
  * wakeups (`ScheduleWakeup`) — into a per-session table, with `nextFireAt`.
@@ -161,21 +163,6 @@ export type ClaudeScheduleTrackerOptions = {
 const CRON_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 // ------------------------------------------------------------ frame reading --
-
-/**
- * Narrows an unknown frame to a plain object.
- *
- * Written here rather than imported from `@/shared/utils.js` on purpose: that
- * module pulls in `node:fs`/`express`, and this tracker must stay free of
- * filesystem, process and network imports so its criterion proves the table is
- * built from frames and not from the host.
- */
-function readRecord(value: unknown): Record<string, unknown> | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return null;
-  }
-  return value as Record<string, unknown>;
-}
 
 /** The first capture group of `pattern` in `text`, or `null`. */
 function matchFirst(text: string, pattern: RegExp): string | null {
