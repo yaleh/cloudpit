@@ -58,9 +58,11 @@ Hoist one readRecord into a zero-import leaf in the package (e.g. claude-activit
 - 三处导入：`claude-activity-schedules.service.ts:1`、`claude-activity-task-reducer.service.ts:1`、`claude-turn-phase.service.ts:2`
 - 测试：`tsx --tsconfig server/tsconfig.json --test claude-activity-schedules.test.ts claude-activity-task-reducer.test.ts claude-turn-phase.test.ts` → tests 39 / pass 39 / fail 0
 - 结构棘轮：`tsx --test server/shared/tests/architecture-ratchet.test.ts server/shared/tests/server-import-cycle-budget.test.ts` → 20 pass / 0 fail（新叶子零出边，file graph 707 文件、无新增 SCC）
-- `npm run typecheck` → exit 0
+- `npm run typecheck` → exit 0；`oxlint server/modules/providers/services/claude-activity/` → exit 0（无 warning）
 
 处置结论：**已修掉**。同 subject 的前两条历史 finding（2026-11-25 `dup-claude-activity-read-record`、2026-12-01 `dup-read-record-claude-activity-three`）未被立案成 OPEN 任务，故 file-gate 的 dedup（只与 OPEN 比对）没有抑制本轮复发；2026-12-01 建议的「import readObjectRecord from '@/shared/utils.js'」与本包「零文件系统/进程/网络依赖」不变式冲突，本轮改用包内零 import 叶子落地。
+
+残留（机制项，不在本任务 Requested action 的 AC 内）：结构棘轮 `smallHelperCopies` 的名称集仍为 isRecord/errorMessage/messageOf/describeError/expandHome，未含 readRecord；扩展该棘轮需要改 `server/shared/tests/architecture-ratchet.test.ts` 并上调 baseline，属独立任务。
 
 ## Touches
 - `server/modules/providers/services/claude-activity/claude-activity-record.ts`
