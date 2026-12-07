@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-claude-activity-readrecord-trio
 title: "architecture-analysis: Loose-threshold group 3f8985381b34f68a (45 tokens
   / 3 statements / 6 lines, 12 savable lines) holds three byte-identical
   readRecord guards in one package, an"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
