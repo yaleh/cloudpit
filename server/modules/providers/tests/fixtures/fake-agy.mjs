@@ -382,9 +382,24 @@ const runAcp = () => {
  * Headless `agy --input-format stream-json --output-format stream-json`.
  * Mirrors the measured init / step_update / result events and the two measured
  * error branches for malformed stream input.
+ *
+ * Also answers the per-run invocation (`agy --print <prompt>
+ * --output-format stream-json`, optionally `--conversation <id>`), which is
+ * what `agy-runtime.provider.ts` drives. The M5 arm adds two measured shapes:
+ *
+ *   · a `tool` step (`FAKE_AGY_TOOL`) with `tool_info.parameters` /
+ *     `tool_info.output`; and
+ *   · a SOFT DENIAL (`FAKE_AGY_SOFT_DENY`): `result.status: "SUCCESS"` with an
+ *     empty response and `denied_actions`, exactly the reading the real 1.5.25
+ *     CLI produced when headless mode could not prompt for a command.
  */
 const runHeadless = (promptFromArgv) => {
-  const conversationId = randomUUID();
+  const conversationFlag = argv.findIndex((arg) => arg === '--conversation' || arg === '-r' || arg === '--resume');
+  const modelFlag = argv.findIndex((arg) => arg === '--model');
+  const conversationId = conversationFlag >= 0
+    ? (argv[conversationFlag + 1] || randomUUID())
+    : randomUUID();
+  const model = modelFlag >= 0 ? (argv[modelFlag + 1] || 'gemini-4-hydrogen-low') : 'gemini-4-hydrogen-low';
   let numTurns = 0;
   let buffer = '';
 
@@ -394,12 +409,20 @@ const runHeadless = (promptFromArgv) => {
     event: 'init',
     conversation_id: conversationId,
     init: {
-      model: 'gemini-4-hydrogen-low',
+      model,
       cwd: process.cwd(),
       tools: ['run_command', 'read_file', 'write_to_file'],
       permission_mode: 'request-review',
     },
   });
+
+  const usage = {
+    input_tokens: 12,
+    output_tokens: 3,
+    thinking_tokens: 0,
+    cache_read_tokens: 0,
+    total_tokens: 15,
+  };
 
   const runTurn = (text) => {
     numTurns += 1;
@@ -407,37 +430,124 @@ const runHeadless = (promptFromArgv) => {
       event: 'step_update',
       step_update: {
         conversation_id: conversationId,
-        step_index: 0,
+        step_index: numTurns * 3 - 3,
         state: 'DONE',
         step_type: 'user_input',
       },
     });
+
+    if (/FAKE_AGY_SOFT_DENY/.test(text)) {
+      const command = 'echo FAKE_AGY_SOFT_DENY';
+      const errorMessage = 'permission check failed for unsandboxed "' + command + '": user denied permission to run command:\n'
+        + command
+        + '\nDo not attempt to circumvent this denial by rephrasing the command, using alternative tools/scripts, or accessing the same target resource.';
+      emit({
+        event: 'step_update',
+        step_update: {
+          conversation_id: conversationId,
+          step_index: numTurns * 3 - 2,
+          state: 'DONE',
+          step_type: 'agent_response',
+          duration_seconds: 0.01,
+          usage,
+        },
+      });
+      emit({
+        event: 'step_update',
+        step_update: {
+          conversation_id: conversationId,
+          step_index: numTurns * 3 - 1,
+          state: 'ACTIVE',
+          step_type: 'tool',
+          tool_name: 'run_command',
+          tool_info: { name: 'run_command', parameters: { CommandLine: command } },
+        },
+      });
+      emit({
+        event: 'step_update',
+        step_update: {
+          conversation_id: conversationId,
+          step_index: numTurns * 3 - 1,
+          state: 'ERROR',
+          step_type: 'tool',
+          tool_name: 'run_command',
+          duration_seconds: 0.01,
+          tool_info: {
+            name: 'run_command',
+            parameters: { CommandLine: command },
+            error: { type: 'TOOL_ERROR', message: errorMessage },
+          },
+        },
+      });
+      process.stderr.write(
+        'jetski: no output produced — a tool required the "command" permission that headless mode cannot prompt for, so it was auto-denied.\n',
+      );
+      emit({
+        event: 'result',
+        result: {
+          conversation_id: conversationId,
+          status: 'SUCCESS',
+          response: '',
+          duration_seconds: 0.02,
+          num_turns: numTurns,
+          usage: { ...usage, output_tokens: 0, total_tokens: usage.input_tokens },
+          denied_actions: [{ action: 'command', display_name: 'Bash' }],
+        },
+      });
+      return;
+    }
+
     emit({
       event: 'step_update',
       step_update: {
         conversation_id: conversationId,
-        step_index: 1,
+        step_index: numTurns * 3 - 2,
         state: 'ACTIVE',
         step_type: 'agent_response',
         text_delta: 'FAKE_STREAM_O',
       },
     });
+
+    if (/FAKE_AGY_TOOL/.test(text)) {
+      emit({
+        event: 'step_update',
+        step_update: {
+          conversation_id: conversationId,
+          step_index: numTurns * 3 - 1,
+          state: 'ACTIVE',
+          step_type: 'tool',
+          tool_name: 'run_command',
+          tool_info: { name: 'run_command', parameters: { CommandLine: 'echo FAKE_AGY_TOOL' } },
+        },
+      });
+      emit({
+        event: 'step_update',
+        step_update: {
+          conversation_id: conversationId,
+          step_index: numTurns * 3 - 1,
+          state: 'DONE',
+          step_type: 'tool',
+          tool_name: 'run_command',
+          duration_seconds: 0.01,
+          tool_info: {
+            name: 'run_command',
+            parameters: { CommandLine: 'echo FAKE_AGY_TOOL' },
+            output: { output: 'Command exited with code 0.\n\nCommand output:\nFAKE_AGY_TOOL\r\n', exit_code: 0 },
+          },
+        },
+      });
+    }
+
     emit({
       event: 'step_update',
       step_update: {
         conversation_id: conversationId,
-        step_index: 1,
+        step_index: numTurns * 3 - 2,
         state: 'DONE',
         step_type: 'agent_response',
         text_delta: 'K\n',
-        duration_seconds: 0.001,
-        usage: {
-          input_tokens: 12,
-          output_tokens: 3,
-          thinking_tokens: 0,
-          cache_read_tokens: 0,
-          total_tokens: 15,
-        },
+        duration_seconds: 0.01,
+        usage,
       },
     });
     emit({
@@ -446,15 +556,9 @@ const runHeadless = (promptFromArgv) => {
         conversation_id: conversationId,
         status: 'SUCCESS',
         response: 'FAKE_STREAM_OK\n',
-        duration_seconds: 0.002,
+        duration_seconds: 0.02,
         num_turns: numTurns,
-        usage: {
-          input_tokens: 12,
-          output_tokens: 3,
-          thinking_tokens: 0,
-          cache_read_tokens: 0,
-          total_tokens: 15,
-        },
+        usage,
       },
     });
     void text;
@@ -533,8 +637,16 @@ const runHeadless = (promptFromArgv) => {
     return;
   }
 
+  if (/FAKE_AGY_SLOW/.test(promptFromArgv || '')) {
+    // The per-run abort arm: the turn opens (init is already emitted) and stays
+    // alive until the runtime signals its process group.
+    setInterval(() => {}, 1_000);
+    return;
+  }
+
   runTurn(promptFromArgv || '');
 };
+
 
 const printIndex = argv.findIndex((arg) => arg === '--print' || arg === '-p' || arg === '--prompt');
 if (argv.includes('--version')) {

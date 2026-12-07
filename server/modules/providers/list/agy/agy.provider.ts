@@ -4,9 +4,9 @@ import { AgyProviderModels } from '@/modules/providers/list/agy/agy-models.provi
 import { AgyShellProvider } from '@/modules/providers/list/agy/agy-shell.provider.js';
 import { AgySkillsProvider } from '@/modules/providers/list/agy/agy-skills.provider.js';
 import { AgyHostDriver } from '@/modules/providers/list/agy/host/agy-host-driver.provider.js';
+import { agyPerRunRuntime } from '@/modules/providers/list/agy/host/agy-runtime.provider.js';
 import { AgySessionSynchronizer } from '@/modules/providers/list/agy/sessions/agy-session-synchronizer.provider.js';
 import { AgySessionsProvider } from '@/modules/providers/list/agy/sessions/agy-sessions.provider.js';
-import { approvalRequests } from '@/modules/providers/shared/base/approval-requests.service.js';
 import { AbstractProvider } from '@/modules/providers/shared/base/abstract.provider.js';
 import { sessionHostManager } from '@/modules/session-hosts/index.js';
 import { readConnectedClientCount } from '@/shared/ports/connected-clients.port.js';
@@ -23,47 +23,6 @@ import type {
   IProviderTokenUsage,
   ProviderTokenUsageReading,
 } from '@/shared/interfaces.js';
-import type { AnyRecord, ProviderRuntimeContext, ProviderRuntimeWriter } from '@/shared/types.js';
-import { AppError } from '@/shared/utils.js';
-
-/**
- * M1 mounted the READ facets; M2 adds the resident lifecycle path.
- *
- * The per-run runtime is still unimplemented: a headless `agy --print` fallback
- * belongs to the later milestone (AC-486). A session that is explicitly per-run
- * therefore gets an honest `UNSUPPORTED_PROVIDER` rather than a hung turn, while
- * a resident session is routed to {@link AgyHostDriver} through
- * `IProvider.hostDriver` and never reaches this runtime.
- */
-const agyRuntime: IProviderRuntime = {
-  async run(
-    _command: string,
-    _options: AnyRecord,
-    _writer: ProviderRuntimeWriter,
-    _context: ProviderRuntimeContext,
-  ): Promise<unknown> {
-    throw new AppError(
-      'The Antigravity (agy) per-run runtime is not implemented; resident sessions use the ACP host driver.',
-      { code: 'UNSUPPORTED_PROVIDER', statusCode: 501 },
-    );
-  },
-  abort(): boolean {
-    return false;
-  },
-  /**
-   * The facet `provider-runtime.service.resolveToolApproval` fans out to.
-   *
-   * ACP permission requests are answered by the resident driver, and the
-   * client's `chat.permission-response` reaches the pending wait through this
-   * facet. It is the shared approval registry, not a second one.
-   */
-  permissions: {
-    resolve: approvalRequests.resolveToolApproval,
-    listPending: approvalRequests.getPendingApprovalsForSession,
-    classifyMissingApproval: approvalRequests.classifyMissingApproval,
-    readApprovalDecision: approvalRequests.readApprovalDecision,
-  },
-};
 
 /**
  * agy reports token usage on its transcript rows, but the usage service is not
@@ -87,12 +46,16 @@ const agyTokenUsage: IProviderTokenUsage = {
  * The Antigravity (agy) provider.
  *
  * Registration + read facets (auth, models, MCP user scope, skills, shell,
- * session history, summaries-db synchronizer) plus the resident ACP host driver
- * mounted by M2. Permissions, the per-run headless fallback and custom endpoints
- * are later milestones.
+ * session history, summaries-db synchronizer), the resident ACP host driver
+ * mounted by M2, and the per-run headless fallback mounted here (M5).
+ *
+ * Both lifecycle paths are real, and the session row decides which serves a
+ * turn: `resident` routes through {@link AgyHostDriver}/{@link agyPerRunRuntime}'s
+ * host facet, while a `per-run` session (agy's default) runs one
+ * `agy --print` process per turn through {@link agyPerRunRuntime}.
  */
 export class AgyProvider extends AbstractProvider {
-  readonly runtime: IProviderRuntime = agyRuntime;
+  readonly runtime: IProviderRuntime = agyPerRunRuntime;
   readonly models: IProviderModels = new AgyProviderModels();
   readonly mcp: IProviderMcp = new AgyMcpProvider();
   readonly auth: IProviderAuth = new AgyProviderAuth();

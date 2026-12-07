@@ -171,6 +171,18 @@
             is the place for documentation of the HTTP API that server exposes.
         </p>
 
+        <h3>Providers</h3>
+        <p>
+            Supported providers, in the order the client lists them:
+            <code>claude</code>, <code>codex</code>, <code>cursor</code>, <code>opencode</code>,
+            <code>agy</code>.
+        </p>
+        <p>
+            A provider's session runs either per turn (one process per message) or resident
+            (one process held across turns); the capability endpoint reports which lifecycle
+            modes each provider implements and which mode a new session starts with.
+        </p>
+
         <h3>Authentication</h3>
         <p>
             Programmatic requests authenticate with an access token created in the

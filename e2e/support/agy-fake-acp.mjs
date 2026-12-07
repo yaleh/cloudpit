@@ -50,6 +50,8 @@ const READINGS = {
   permissionReplies: [],
   toolCalls: [],
   prompts: [],
+  /** Headless per-run invocations (`agy --print … --output-format stream-json`). */
+  headless: [],
 };
 
 const flush = () => {
@@ -80,6 +82,130 @@ const sessionResult = (sessionId) => ({
   modes: MODES,
   configOptions: [],
 });
+
+/**
+ * The per-run headless branch: `agy --disable-slash-commands --output-format
+ * stream-json [--conversation <id>] --print <prompt>`.
+ *
+ * The shipped `agy-runtime.provider.ts` spawns exactly this argv. The prompt is
+ * the spec's own text; a message containing `FAKE_AGY_TOOL` adds a measured
+ * `run_command` step, so the transcript has both an assistant text row and a
+ * tool row to read. Every invocation is recorded under `READINGS.headless`,
+ * which is how the spec proves the turn took the PER-RUN path (an ACP turn
+ * would have recorded `sessionIds`/`permissionRequests` instead).
+ */
+const runHeadless = () => {
+  const conversationFlag = argv.findIndex(
+    (arg) => arg === '--conversation' || arg === '-r' || arg === '--resume',
+  );
+  const conversationId = conversationFlag >= 0
+    ? (argv[conversationFlag + 1] || randomUUID())
+    : randomUUID();
+  const printIndex = argv.findIndex((arg) => arg === '--print' || arg === '-p' || arg === '--prompt');
+  const prompt = printIndex >= 0 ? (argv[printIndex + 1] || '') : '';
+  READINGS.headless.push({
+    conversationId,
+    prompt,
+    startedAt: new Date().toISOString(),
+  });
+  flush();
+
+  const usage = {
+    input_tokens: 12000,
+    output_tokens: 4,
+    thinking_tokens: 0,
+    cache_read_tokens: 0,
+    total_tokens: 12004,
+  };
+  const emit = (value) => writeLine(value);
+
+  emit({
+    event: 'init',
+    conversation_id: conversationId,
+    init: {
+      model: 'gemini-4-hydrogen-low',
+      cwd: process.cwd(),
+      tools: ['run_command', 'view_file', 'write_to_file'],
+      permission_mode: 'request-review',
+    },
+  });
+  emit({
+    event: 'step_update',
+    step_update: {
+      conversation_id: conversationId,
+      step_index: 0,
+      state: 'DONE',
+      step_type: 'user_input',
+    },
+  });
+  emit({
+    event: 'step_update',
+    step_update: {
+      conversation_id: conversationId,
+      step_index: 1,
+      state: 'ACTIVE',
+      step_type: 'agent_response',
+      text_delta: 'AGY_E2E_',
+    },
+  });
+
+  if (prompt.includes('FAKE_AGY_TOOL')) {
+    emit({
+      event: 'step_update',
+      step_update: {
+        conversation_id: conversationId,
+        step_index: 2,
+        state: 'ACTIVE',
+        step_type: 'tool',
+        tool_name: 'run_command',
+        tool_info: { name: 'run_command', parameters: { CommandLine: 'echo AGY_E2E_TOOL' } },
+      },
+    });
+    emit({
+      event: 'step_update',
+      step_update: {
+        conversation_id: conversationId,
+        step_index: 2,
+        state: 'DONE',
+        step_type: 'tool',
+        tool_name: 'run_command',
+        duration_seconds: 0.01,
+        tool_info: {
+          name: 'run_command',
+          parameters: { CommandLine: 'echo AGY_E2E_TOOL' },
+          output: {
+            output: 'Command exited with code 0.\n\nCommand output:\nAGY_E2E_TOOL\r\n',
+            exit_code: 0,
+          },
+        },
+      },
+    });
+  }
+
+  emit({
+    event: 'step_update',
+    step_update: {
+      conversation_id: conversationId,
+      step_index: 1,
+      state: 'DONE',
+      step_type: 'agent_response',
+      text_delta: 'REPLY\n',
+      duration_seconds: 0.01,
+      usage,
+    },
+  });
+  emit({
+    event: 'result',
+    result: {
+      conversation_id: conversationId,
+      status: 'SUCCESS',
+      response: 'AGY_E2E_REPLY\n',
+      duration_seconds: 0.02,
+      num_turns: 1,
+      usage,
+    },
+  });
+};
 
 /**
  * The ACP server: one conversation per process, one prompt at a time.
@@ -283,6 +409,13 @@ if (argv[0] === '--version' || argv[0] === 'version') {
   runModels();
 } else if (argv[0] === 'acp' || argv.length === 0) {
   runAcp();
+} else if (
+  argv.includes('--print')
+  || argv.includes('-p')
+  || argv.includes('--prompt')
+  || argv.includes('--input-format')
+) {
+  runHeadless();
 } else {
   process.stderr.write(`fake agy: unsupported command ${argv.join(' ')}\n`);
   process.exit(2);

@@ -314,10 +314,11 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
   agy: {
     // M1 mounted the read facets; M2 mounts the resident ACP host driver and
     // measured two turns on one `agy acp` process (fake executable arm and a
-    // real 1.5.25 arm, both against the same pid and ACP session id). Resident
-    // is declared for that measured path only: the per-run headless runtime is
-    // a later milestone, and a new agy session still starts per-run, so the
-    // default stays the conservative value.
+    // real 1.5.25 arm, both against the same pid and ACP session id). M5 mounts
+    // the per-run headless runtime (`agy --print --output-format stream-json`),
+    // so `supportsAbort` is true: the runtime owns that process and its group.
+    // The default lifecycle mode stays `per-run`, which is now a working path
+    // rather than the honest refusal it used to be.
     //
     // Everything the M2 arms did NOT measure is stated false: busy input,
     // unattended turns, addressability, queued-input withdrawal, background
@@ -325,12 +326,15 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // process alive and the next prompt is accepted, which is the one measured
     // resident feature; model and mode changes were measured on a live ACP
     // session by the M0 contract (`session/set_model` / `session/set_mode`).
+    // Headless mode exposes no interactive permission prompt, so
+    // `supportsPermissionRequests` stays false in both modes; its tool denials
+    // are reported as turn failures by the per-run runtime.
     provider: 'agy',
     permissionModes: ['default'],
     defaultPermissionMode: 'default',
     supportsImages: false,
     supportsFiles: false,
-    supportsAbort: false,
+    supportsAbort: true,
     supportsPermissionRequests: false,
     supportsTokenUsage: false,
     supportsEffort: false,

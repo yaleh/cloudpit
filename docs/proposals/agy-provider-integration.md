@@ -246,6 +246,7 @@ fixture：`headless-step-update-*`。
 | `result.num_turns` | 第 1 轮 `1`，同进程第 2 轮 `2` | measured |
 | `result.usage` | 与 step_update 同形的累计 token | measured |
 | `result.error` + `finished_reason:"error"` | 仅 ERROR 分支；`stderr` 同步打印 `error: ...` | measured |
+| `result.denied_actions` | 默认权限模式软拒绝时出现，如 `[{"action":"command","display_name":"Bash"}]`；见 §3.5 | measured（2026-12-08，1.5.25） |
 
 fixture：`headless-result`、`headless-stream-input-result`、`headless-error-missing-event`、
 `headless-error-missing-message`。
@@ -261,6 +262,7 @@ fixture：`headless-result`、`headless-stream-input-result`、`headless-error-m
 | 读数 | 值 | 来源命令 | 档位 |
 | --- | --- | --- | --- |
 | 同一进程两轮 | 两行输入 → 两个 `result`，`conversation_id` 不变，`num_turns` 依次 `1`、`2` | `node multiturn.mjs`：`agy --disable-slash-commands --input-format stream-json --output-format stream-json` | measured |
+| 跨进程恢复（`--conversation`） | 两个独立进程带同一 `--conversation <id>`：第二个进程的 `init` 与 `result` 的 `conversation_id` 与第一个相同，`num_turns` 为 `2`，`step_index` 接着递增（0–2 → 3–5） | `agy --disable-slash-commands --output-format stream-json --conversation 2c772e7f-… -p 'Reply with exactly M5_SECOND_TURN'`（2026-12-08，1.5.25） | measured |
 | 输入字段要求 | `event` 必须存在；`event:"user"` 必须带 `message` | §3.5 的错误分支 | measured |
 | `event:"user_message"` | 不被支持：stderr `warning: ignoring unsupported stream input message event "user_message"`，进程 exit 0，无 `result` | `agy ... --input-format stream-json` | measured |
 | 缺 `event` | exit 1，`result.status="ERROR"`，`error` 为 `stream input message is missing the "event" field` | 同上 | measured |
@@ -271,9 +273,9 @@ fixture：`headless-result`、`headless-stream-input-result`、`headless-error-m
 
 | 项目 | 读数 | 档位 |
 | --- | --- | --- |
-| 默认模式（`request-review`）遇到需要授权的工具 | 未测；不能假定它会成功，也不能把“软拒绝”当成功 | not-evaluated（M5 必须补） |
+| 默认模式（`request-review`）遇到需要授权的工具 | **软拒绝，且进程 exit 0**：`tool` 步 `state:"ERROR"`、`tool_info.error.type="TOOL_ERROR"`、`message` 以 `permission check failed … user denied permission to run command` 开头；`result.status="SUCCESS"`、`response=""`、`denied_actions:[{"action":"command","display_name":"Bash"}]`；stderr 打印 `jetski: no output produced — a tool required the "command" permission that headless mode cannot prompt for, so it was auto-denied. …`（2026-12-08，1.5.25：`agy --disable-slash-commands --output-format stream-json -p 'Run exactly this command using run_command: echo AGY_M5_SOFT_DENY_PROBE'`）。因此 **不能从 `status` 读成功**；per-run runtime 把 `denied_actions` 非空视为该轮失败并展示 stderr | measured |
 | `--dangerously-skip-permissions` | `read_file` 工具真实执行，`result.status=SUCCESS` | measured |
-| 附件/图片输入 | 未测 | not-evaluated |
+| 附件/图片输入 | 未测；per-run runtime 在任何附件存在时显式拒绝该轮，不静默丢弃 | not-evaluated |
 
 ---
 
@@ -354,7 +356,8 @@ node -e "const Database=require('better-sqlite3');const db=new Database(process.
 | ACP fork / resume | not-evaluated | §2.6 |
 | headless 单轮 `--print` | measured | §3.1–3.3 |
 | headless 多轮 `event=user` | measured | §3.4 |
-| headless 软拒绝 | not-evaluated | §3.5 |
+| headless 跨进程恢复 `--conversation` | measured | §3.4 |
+| headless 软拒绝（auto-deny，exit 0） | measured；`denied_actions` 是唯一可靠信号 | §3.5 |
 | transcript_full 历史读取 | measured（行形状） | §4 |
 | conversation_summaries 元数据 | measured（schema/列） | §5 |
 | conversations DB protobuf | not-evaluated，且属非目标 | §5 |
@@ -369,6 +372,9 @@ node -e "const Database=require('better-sqlite3');const db=new Database(process.
 - 支持：`--version`、`acp`（`initialize`、`session/new`、`session/prompt`、
   `session/load`、`session/set_model`、`session/set_mode`、`session/close`、
   `session/request_permission`）、headless `init` / `step_update` / `result`。
+  M5 起 headless 还支持 `--conversation <id>` 恢复、`tool` 步（`FAKE_AGY_TOOL`）与
+  实测软拒绝分支（`FAKE_AGY_SOFT_DENY`），以及仅供 abort 判据使用的挂起臂
+  `FAKE_AGY_SLOW`。
 - 刻意不实现：`session/cancel`、`session/fork`、`session/resume` —— 真实语义未测，
   fake 返回 JSON-RPC `-32601`，避免把猜测固化成“契约”。
 - fake 的 `session/request_permission` 支持 allow 与 deny 两条臂，但 **deny 在真实 agy 上

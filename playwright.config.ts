@@ -1002,6 +1002,11 @@ const SPEC_BUDGET_MS: Record<string, number> = {
   // MEASURED 2026-12-08 on this worktree: `3 passed (21.2s)` for the whole invocation (boot, both
   // servers and the browser launch included). 120_000 keeps ~5.7x headroom over that reading.
   'agy-permission.spec.ts': 120_000,
+  // The agy per-run / provider-selection criterion: onboarding + project creation, selecting
+  // Antigravity, one real per-run turn through the shipped headless runtime, and the assistant
+  // text + tool row that turn draws. Sibling shape (`agy-permission.spec.ts`): 120_000 keeps
+  // the same ~5x headroom over a quiet whole-invocation reading.
+  'agy-provider-select.spec.ts': 120_000,
 };
 
 /**
@@ -2694,9 +2699,24 @@ const seedCodexFakeShell = () => {
  */
 const AGY_PERMISSION_SPEC = 'agy-permission.spec.ts';
 const agyPermissionSelection = selectedSpecFiles().includes(AGY_PERMISSION_SPEC);
+/**
+ * The agy per-run / provider-selection criterion (task
+ * `agy-provider-m5-perrun-frontend-closeout`).
+ *
+ * It needs the SAME fixtures as the permission criterion — a deterministic
+ * `agy` on PATH/`AGY_BIN` and a signed-in isolated home — because it drives the
+ * shipped per-run runtime (`agy --print --output-format stream-json`) through a
+ * real browser. The stand-in's headless branch is the one this selection reads.
+ */
+const AGY_PROVIDER_SELECT_SPEC = 'agy-provider-select.spec.ts';
+const agyProviderSelectSelection = selectedSpecFiles().includes(AGY_PROVIDER_SELECT_SPEC);
+/** Either agy browser criterion needs the stand-in CLI and the seeded credential. */
+const agySelection = agyPermissionSelection || agyProviderSelectSelection;
 
 /** The project the criterion's new session is created under; its own, like every spec's. */
 const AGY_PERMISSION_WORKSPACE = path.join(dataDir, 'agy-permission-workspace');
+/** The per-run criterion's own workspace (see the permission one's note). */
+const AGY_PROVIDER_SELECT_WORKSPACE = path.join(dataDir, 'agy-provider-select-workspace');
 /** The checked-in stand-in the driver spawns instead of the real CLI. */
 const AGY_FAKE_SOURCE = path.join(CONFIG_DIR, 'e2e', 'support', 'agy-fake-acp.mjs');
 /** The executing copy, named `agy` so the provider's PATH probes resolve it too. */
@@ -2707,9 +2727,10 @@ const AGY_FAKE_READINGS = path.join(dataDir, 'agy-fake-readings.json');
 /** The measured credential surface the auth facet reads (presence of a non-empty token = signed in). */
 const AGY_OAUTH_TOKEN_PATH = path.join(dataDir, '.gemini', 'antigravity-cli', 'antigravity-oauth-token');
 
-/** Provisions the fake CLI, the signed-in home and the criterion's workspace. */
-const seedAgyPermissionSelection = () => {
+/** Provisions the fake CLI, the signed-in home and the selected criterion's workspace. */
+const seedAgySelection = () => {
   fs.mkdirSync(AGY_PERMISSION_WORKSPACE, { recursive: true });
+  fs.mkdirSync(AGY_PROVIDER_SELECT_WORKSPACE, { recursive: true });
   fs.mkdirSync(AGY_FAKE_BIN_DIR, { recursive: true });
   fs.copyFileSync(AGY_FAKE_SOURCE, AGY_FAKE_BIN);
   fs.chmodSync(AGY_FAKE_BIN, 0o755);
@@ -2735,7 +2756,7 @@ const seedAgyPermissionSelection = () => {
  */
 const e2ePathPrefixes = [
   ...(codexResidentSelection ? [CODEX_FAKE_SHELL_DIR] : []),
-  ...(agyPermissionSelection ? [AGY_FAKE_BIN_DIR] : []),
+  ...(agySelection ? [AGY_FAKE_BIN_DIR] : []),
 ];
 
 /** Workspace e2e/mobile-workspace-composer-layout.spec.ts reads its mobile cells in. */
@@ -3292,8 +3313,8 @@ if (isDataDirOwner) {
     seedCodexResidentWorkspace();
     seedCodexFakeShell();
   }
-  if (agyPermissionSelection) {
-    seedAgyPermissionSelection();
+  if (agySelection) {
+    seedAgySelection();
   }
   seedMobileLayoutWorkspace();
   seedWorkSegmentTranscript();
@@ -3754,6 +3775,7 @@ process.env.QUAY_E2E_CODEX_HOLD_MARKER = CODEX_FAKE_HOLD_MARKER;
 // unconditionally so a spec never reads a stale shell export; only this selection's SERVER gets them.
 process.env.QUAY_E2E_AGY_READINGS = AGY_FAKE_READINGS;
 process.env.QUAY_E2E_AGY_WORKSPACE = AGY_PERMISSION_WORKSPACE;
+process.env.QUAY_E2E_AGY_SELECT_WORKSPACE = AGY_PROVIDER_SELECT_WORKSPACE;
 // The criterion that watches the dock degrade needs to see the server's beat and its silence budget
 // inside one gate. Only this selection shortens them, and only on the *server*: the client reads the
 // numbers the server announces in its hello, so the spec itself carries no threshold literal.
@@ -4275,7 +4297,7 @@ export default defineConfig({
         // `agy --version` probe and the model facet's `agy models` read resolve the stand-in; the readings
         // path is the stand-in's own channel back to the spec. Absent from every selection that does not name
         // this file, so other servers keep the real CLI (or no agy at all) on their PATH.
-        ...(agyPermissionSelection
+        ...(agySelection
           ? {
               AGY_BIN: AGY_FAKE_BIN,
               QUAY_E2E_AGY_READINGS: AGY_FAKE_READINGS,
