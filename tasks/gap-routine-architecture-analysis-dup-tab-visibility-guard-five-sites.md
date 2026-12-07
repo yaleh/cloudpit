@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-tab-visibility-guard-five-sites
 title: "architecture-analysis: Loose-threshold group d305c0294a1a8f50 (51 tokens
   / 3 statements / 11 lines) shows the two tab-validity hooks byte-identical
   apart from the tab literal, and "
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
