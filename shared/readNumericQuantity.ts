@@ -20,8 +20,9 @@
  * as `@shared/readNumericQuantity.js` (NodeNext keeps the `.js` extension) and
  * the frontend as `@shared/readNumericQuantity`.
  *
- * Consumers: `server/modules/providers/services/sessions/cost-view.ts` and
- * `src/modules/chat-support/modals/CostContent.tsx`.
+ * Consumers: `server/modules/providers/services/sessions/cost-view.ts`,
+ * `src/modules/chat-support/modals/CostContent.tsx`, and
+ * `server/modules/providers/list/codex/sessions/codex-token-usage-normalization.ts`.
  *
  * @returns the finite number the value denotes, or `undefined` when the value is
  *   absent or cannot be read as a finite number. An explicit `0` is returned as
