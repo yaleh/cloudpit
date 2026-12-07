@@ -1,7 +1,7 @@
 ---
 id: agy-provider-m3-permission-bridge
 title: agy provider M3：ACP 权限请求接审批 UI 与无人值守拒绝
-status: todo
+status: ready
 labels:
   - feature
 parent: null
