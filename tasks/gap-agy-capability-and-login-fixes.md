@@ -65,11 +65,3 @@ M3 已实测 resident ACP 的 session/request_permission 与真实浏览器 Allo
 该轴仍暗,理由:本任务只对齐声明与登录命令，未新增或删除模块依赖边，目录环未变化，未单独测量 archguard
 
 续做修正（2026-12-08）：composer fallback 镜像的三模式改动原以两行注释引入，使 `src/modules/chat-session/hooks/useChatProviderState.ts` 从 1062 升到 1064 行，触发 architecture-ratchet 的 oversizeFiles 上调红线；改为行尾单行注释后文件保持 1062 行，`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → tests 6 / pass 6 / fail 0。全量 suite 另一条红 `server/modules/providers/tests/provider-models.service.test.ts`（codex 预置目录与打包 CLI 账户目录不一致）在 develop 主检出上以完全相同读数复现，属 develop 侧既有漂移，非本任务引入，未改。
-
-## Blocker
-
-**2026-12-07T22:58:01.131Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat-session/hooks/useChatProviderState.ts 1062→1064 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
-- run_id：wk-prod-anchor
-- session_id：7da6e982-fa03-4614-a9b5-804baf7baf55
