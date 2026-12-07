@@ -60,3 +60,11 @@ M4 实测 agy 1.5.25 的 ACP session/set_model 对 v41 与 gemini-api://v4.1flas
 - server/modules/providers/tests/agy-resident-custom-model.test.ts (new)
 - server/modules/providers/tests/agy-custom-endpoint.test.ts
 - server/modules/providers/tests/agy-perrun-frontend.test.ts
+
+## Blocker
+
+**2026-12-07T23:34:31.364Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：AC 未全勾（checked 4/5，剩余未勾 1）——续做只需验证并勾选 AC
+- run_id：wk-prod-anchor
+- session_id：09b182ec-4932-4792-8b28-1e3608775347
