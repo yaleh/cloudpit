@@ -1,7 +1,7 @@
 ---
 id: agy-provider-m4-custom-gemini-endpoint
 title: agy provider M4：Gemini-compatible 自定义端点（settings、secret、launch env）
-status: ready
+status: done
 labels:
   - feature
 parent: null
