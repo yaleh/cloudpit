@@ -9,12 +9,17 @@ import {
   isAgySoftDenial,
   normalizeAgyHeadlessLine,
 } from '@/modules/providers/list/agy/host/agy-headless-normalize.js';
+import type {
+  AnyRecord,
+  ProviderModelsDefinition,
+  ProviderRuntimeContext,
+  ProviderRuntimeWriter,
+} from '@/shared/types.js';
+
 import {
   createFakeAgySandbox,
   type FakeAgySandbox,
 } from './helpers/fake-agy-executable.js';
-import type { AnyRecord, ProviderModelsDefinition } from '@/shared/types.js';
-import type { ProviderRuntimeContext, ProviderRuntimeWriter } from '@/shared/types.js';
 
 /**
  * AC-486 — the agy PER-RUN headless fallback, end to end against the checked-in

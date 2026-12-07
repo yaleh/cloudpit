@@ -205,7 +205,7 @@ let sharedContext: BrowserContext | undefined;
 let sharedPage: Page | undefined;
 
 const test = base.extend<{ page: Page }>({
-  page: async ({}, use) => {
+  page: async (_fixtures, use) => {
     if (!sharedPage) {
       throw new Error('the file-shared page was never created — test.beforeAll must run before any case draws');
     }
