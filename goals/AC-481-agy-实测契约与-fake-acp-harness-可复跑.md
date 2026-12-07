@@ -1,7 +1,7 @@
 ---
 id: AC-481
 title: agy 实测契约与 fake ACP harness 可复跑
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-058
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -18,6 +18,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-07T15:52:53.184Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured
