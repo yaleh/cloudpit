@@ -1,0 +1,386 @@
+# agy provider integration — measured contract (M0)
+
+状态：M0 契约冻结（2026-12-07）。本文件把 agy 1.5.25 的只读实测固化成后续实现任务（M1–M5）可直接引用的契约。每条结论都带**来源命令**与**读数**，并标注三档：
+
+- **measured**：在本机用真实 `agy` 执行过，读数逐字记录；
+- **inferred**：由 measured 帧的字段语义推出，未单独验证；
+- **not-evaluated**：没有可信读数。后续任务不得把它当成已支持，除非补上实测。
+
+fixture 与 fake harness：
+
+| 文件 | 内容 |
+| --- | --- |
+| `server/modules/providers/tests/fixtures/agy-acp-frames.jsonl` | 六类 ACP 帧的真实样本（19 条记录，带 `class`/`provenance`/`sourceCommand`） |
+| `server/modules/providers/tests/fixtures/agy-headless-events.jsonl` | headless `init` / `step_update` / `result` 真实样本与两条错误分支 |
+| `server/modules/providers/tests/fixtures/agy-transcript-rows.jsonl` | `transcript_full.jsonl` 行样本（6 行） |
+| `server/modules/providers/tests/fixtures/agy-summaries-metadata.json` | `conversation_summaries.db` 的 schema、列与样本行 |
+| `server/modules/providers/tests/fixtures/fake-agy.mjs` | 无依赖 fake `agy`：`--version`、`acp`、headless stream-json |
+| `server/modules/providers/tests/helpers/fake-agy-executable.ts` | 临时 PATH/HOME 沙箱与 fake ACP transport |
+| `server/modules/providers/tests/agy-contract.test.ts` | 逐字段断言、缺失字段假形态、版本守卫、fake 两轮与错误分支 |
+
+`agy-contract.test.ts` 不读取真实 `~/.gemini/antigravity-cli`，也不要求本机安装 agy：
+所有子进程都在 `mkdtemp` 的 HOME/PATH 下运行 fake。
+
+---
+
+## 1. 版本与实测环境
+
+| 项目 | 读数 | 来源命令 | 档位 |
+| --- | --- | --- | --- |
+| CLI 版本 | `1.5.25` | `agy --version`（2026-12-07，二进制 `/home/yale/.local/bin/agy`） | measured |
+| 2026-12-04 对照版本 | `1.5.22` | `agy --version`（会话 `1882522c`） | measured |
+| ACP `agentInfo` | `{"name":"Antigravity ACP Server","version":"1.5.25"}` | `agy acp` + `initialize`（见下） | measured |
+| 模型目录 | 4 项：`gemini-4-hydrogen-high` / `-xhigh` / `-medium` / `-low` | `agy models` → `Fetching available models...` 后每行 `modelId<TAB>name` | measured |
+| 子命令 | `acp`、`agent`、`agents`、`changelog`、`conversations`、`help`、`install`、`mcp`、`mic-serve` | `agy help` | measured |
+| 会话数据根 | `~/.gemini/antigravity-cli/`（`conversation_summaries.db`、`brain/<id>/.system_generated/logs/transcript_full.jsonl`、`conversations/<id>.db`） | `ls -la ~/.gemini/antigravity-cli` | measured |
+
+证据会话：2026-12-07 `684c1742-56d9-4937-8e62-03cfbe9ba8cf`，2026-12-04
+`1882522c-2148-476e-951a-2ce6f379044e`。
+
+---
+
+## 2. ACP 传输
+
+| 项目 | 读数 | 来源命令 | 档位 |
+| --- | --- | --- | --- |
+| 启动 | `agy acp`，stdio | `agy acp --help`（`--stdio Use stdio JSON-RPC transport (default)`） | measured |
+| 编码 | 每行一个 JSON 对象（NDJSON），JSON-RPC 2.0 | 探针按 `\n` 切分并 `JSON.parse` 全部成功 | measured |
+| 进程模型 | 单进程可服务多个 session；`--process-per-session` 为可选隔离 | `agy acp --help` | measured（flag 存在）/ not-evaluated（行为未跑） |
+| 客户端能力声明 | `{"protocolVersion":1,"clientCapabilities":{"fs":{"readTextFile":true,"writeTextFile":true},"terminal":true/false}}` | `node probe.mjs`（spawn `agy acp --dangerously-skip-permissions`） | measured |
+
+`--dangerously-skip-permissions` 会让工具调用不再发权限请求；默认（无该 flag）会发
+`session/request_permission`，见 §2.5。
+
+### 2.1 `initialize`（request + result）
+
+request（客户端 → agent）：
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"fs":{"readTextFile":true,"writeTextFile":true},"terminal":false}}}
+```
+
+result 的关键字段（1.5.25 逐字读数）：
+
+| 字段 | 读数 | 档位 |
+| --- | --- | --- |
+| `result.protocolVersion` | `1` | measured |
+| `result.agentInfo` | `{"name":"Antigravity ACP Server","version":"1.5.25"}` | measured |
+| `result.authMethods[]` | 4 项：`oauth-personal`、`oauth-business`、`gemini-api-key`、`agent-platform`，每项含 `id`/`name`/`description` | measured |
+| `result.agentCapabilities.loadSession` | `true` | measured |
+| `result.agentCapabilities.sessionCapabilities` | `resume`、`close`、`load`、`list`、`additionalDirectories`、`fork` 均存在（空对象） | measured |
+| `result.agentCapabilities.session_capabilities` | 同上的 snake_case 别名，两套键同时出现 | measured |
+| `result.agentCapabilities.promptCapabilities` | `{"image":true,"audio":false,"embeddedContext":true}` | measured |
+| `result.agentCapabilities._meta.antigravity` | `{"tier":true,"systemPrompt":{"append":true},"autoReview":true}` | measured |
+
+来源命令：`node /tmp/agy-acp-probe/probe2.mjs`（spawn `agy acp`，`initialize` id=1）。
+fixture：`acp-initialize-request`、`acp-initialize-result`。
+
+### 2.2 `session/new`
+
+request：
+
+```json
+{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"/tmp","mcpServers":[]}}
+```
+
+result 的关键字段：
+
+| 字段 | 读数 | 档位 |
+| --- | --- | --- |
+| `result.sessionId` | UUID，例如 `848a50e5-942c-4d9d-9a7d-19afebfc145f` | measured |
+| `result.models.availableModels[]` | 4 项 `{"modelId","name"}`，与 `agy models` 一致 | measured |
+| `result.models.currentModelId` | `gemini-4-hydrogen-high`（默认） | measured |
+| `result.modes.currentModeId` | `default` | measured |
+| `result.modes.availableModes[]` | `default`、`accept-edits`、`plan`，每项 `{"id","name","description"}` | measured |
+| `result.configOptions[]` | `model`、`thought_level`、`mode`，每项 `{"id","name","category","type","currentValue","options":[{value,name}]}` | measured |
+| `result._meta.antigravity.tier` | `{"name":"Antigravity Starter Quota","id":"g1-plus-tier","upgradeUri":"https://antigravity.google/g1-upgrade"}` | measured（当前账号档位） |
+
+来源命令：`node /tmp/agy-acp-probe/probe2.mjs`（`session/new`）。
+fixture：`acp-session-new-request`、`acp-session-new-result`（result 在采集时被 1800 字符截断，
+`configOptions.mode.options` 尾段按同帧 `modes.availableModes` 补全，已在 `provenance` 注明）。
+
+### 2.3 `session/prompt`
+
+request：
+
+```json
+{"jsonrpc":"2.0","id":3,"method":"session/prompt","params":{"sessionId":"4da04057-6188-426a-9655-273e5a10e484","prompt":[{"type":"text","text":"Reply with exactly ACP_OK"}]}}
+```
+
+result 的关键字段：
+
+| 字段 | 读数 | 档位 |
+| --- | --- | --- |
+| `result.stopReason` | `end_turn` | measured |
+| `result.usage` | `{"inputTokens":12108,"outputTokens":28,"cachedReadTokens":0,"cachedWriteTokens":0,"thoughtTokens":24,"totalTokens":12136}` | measured |
+| 轮内的流式输出 | 不走 result，走 `session/update` 通知（见 §2.4） | measured |
+
+来源命令：`node /tmp/agy-acp-probe/probe.mjs`（`session/prompt`）。
+fixture：`acp-session-prompt-request`、`acp-session-prompt-result`。
+
+多轮：同一 `sessionId` 的第二条 `session/prompt` 在 1.5.25 上**未单独实测**（M2 的
+fake + 真实两臂要求补）。headless 多轮已实测（§3.2），ACP 多轮属于 not-evaluated。
+
+### 2.4 `session/update`（agent → client，通知）
+
+外层固定：
+
+```json
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"<uuid>","update":{...}}}
+```
+
+`update.sessionUpdate` 的 measured 取值与字段：
+
+| `sessionUpdate` | 字段读数 | 来源命令 | 档位 |
+| --- | --- | --- | --- |
+| `available_commands_update` | `availableCommands:[{name,description}]`，实测含 `goal`、`compact`、`schedule`、`browser`、`plan`、`grill-me`、`learn`、`agy-customizations`、`antigravity-guide`（采集在 1000 字符处截断，成员形状确定） | `probe.mjs` | measured |
+| `usage_update` | `{"used":0或者累计值,"size":1048576}`；轮前 `used=0`，轮后为累计上下文（如 `12136`） | `probe.mjs` | measured |
+| `session_info_update` | `{"title":"<agent 生成标题>"}`，例如 `Simple Response Test` | `probe.mjs` | measured |
+| `agent_message_chunk` | `{"content":{"type":"text","text":"ACP_OK"}}`，可多次分片 | `probe.mjs` | measured |
+| `agent_thought_chunk` | `{"content":{"type":"text","text":"..."}}`，思考文本，可缺席 | `probe3.mjs` | measured |
+| `current_mode_update` | `{"currentModeId":"accept-edits"}` | `probe2.mjs`（`session/set_mode` 后） | measured |
+| `config_option_update` | `{"configOptions":[...]}`，与 `session/new` 同形 | `probe2.mjs` | measured（截断样本未入 fixture） |
+| `tool_call` | `{"toolCallId","name","args",…,"status":"in_progress","kind":"edit|execute","title","locations"[],"rawInput"}` | `probe2.mjs` / `probe4.mjs` | measured |
+| `tool_call_update` | 同上再带 `rawOutput` 与 `content[]`；`write_file` 完成时 `content` 为 `[{"type":"diff","path","newText"}]`，`run_command` 完成时 `rawOutput={"output","exit_code"}` 且 `content[0].type="content"` | `probe2.mjs` / `probe4.mjs` | measured |
+| `user_message_chunk` | `{"content":{"type":"text","text":"..."}}`，`session/load` 回放历史时出现 | `probe2.mjs`（`session/load`） | measured |
+
+fixture 覆盖每个 measured 变体（`acp-session-update-*`）。
+
+### 2.5 `session/request_permission`（request + reply）
+
+默认模式下执行 `run_command` 时，agent 在 `tool_call` 进入 pending 后发起：
+
+```json
+{"jsonrpc":"2.0","id":4,"method":"session/request_permission","params":{
+  "sessionId":"f5cccaa5-ca45-4bb9-94f8-d77d7e1318a0",
+  "toolCall":{"sessionUpdate":"tool_call","toolCallId":"call_188363534476799679","name":"run_command",
+    "args":{"CommandLine":"echo AGY_CMD_PROBE","WaitMsBeforeAsync":5000,"toolSummary":"Echo probe command"},
+    "status":"pending","kind":"execute","title":"echo AGY_CMD_PROBE","rawInput":{...}},
+  "options":[{"optionId":"allow","name":"Allow","kind":"allow_once"},{"optionId":"deny","name":"Deny","kind":"reject_once"}]}}
+```
+
+客户端回复（实测 allow）：
+
+```json
+{"jsonrpc":"2.0","id":4,"result":{"outcome":{"outcome":"selected","optionId":"allow"}}}
+```
+
+| 读数 | 值 | 来源命令 | 档位 |
+| --- | --- | --- | --- |
+| 触发条件 | 默认模式 + 工具需要授权（实测 `run_command`）；`--dangerously-skip-permissions` 下不触发 | `probe4.mjs` | measured |
+| `options` | 恰为 `allow`(allow_once) 与 `deny`(reject_once) | `probe4.mjs` | measured |
+| allow 后效果 | 命令真实执行，后续 `tool_call_update.status="completed"`、`rawOutput.output` 含输出 | `probe4.mjs` | measured |
+| deny 后效果 | 只有 fake 覆盖；真实 agy 的 deny 行为未测 | — | not-evaluated（M3 必须补） |
+| 无人值守（无浏览器/无用户轮） | 未测 | — | not-evaluated（M3） |
+| 请求的 JSON-RPC id | 探针只打印 `params`，帧级 id 未逐字记录；fixture 以 `4` 重建 | `probe4.mjs` | measured（params）/ inferred（id 值） |
+
+fixture：`acp-session-request-permission`、`acp-session-request-permission-reply`。
+
+### 2.6 其它 measured 但不在六类契约内的动词
+
+| 动词 | 读数 | 来源命令 | 档位 |
+| --- | --- | --- | --- |
+| `session/list` | `result.sessions:[{sessionId,cwd,title,updatedAt}]`，按时间倒序 | `probe2.mjs` | measured |
+| `session/load` | 回放历史 `user_message_chunk` / `tool_call`，并以与新会话相同的 `models`/`modes`/`configOptions` result 结束 | `probe2.mjs` | measured |
+| `session/set_model` | `result:{}`；随后发 `config_option_update` | `probe2.mjs` | measured |
+| `session/set_mode` | `result:{}`；随后发 `current_mode_update`（`accept-edits`） | `probe2.mjs` | measured |
+| `session/close` | `result:{}` | `probe2.mjs` | measured |
+| `session/cancel` | 发出后 **没有 JSON-RPC 响应**（探针超时）；进程仍存活直到 SIGTERM，`exit 0` | `probe3.mjs` | measured（无响应）/ not-evaluated（cancel 后下一轮） |
+| `session/fork` | 请求超时，无响应 | `probe2.mjs` | not-evaluated |
+| `session/resume` | 请求超时，无响应（`session/load` 可用） | `probe3.mjs` | not-evaluated |
+
+后续 M2 不得仅凭 `agentCapabilities` 就声明 resident/cancel 能力：`session/cancel` 的下一轮
+存活与 `session/close` 的进程组无残留必须用真实 `agy acp` 两臂补测。
+
+---
+
+## 3. headless stream-json
+
+启动（2026-12-07 实测）：
+
+```bash
+agy --disable-slash-commands --output-format stream-json --model gemini-4-hydrogen-low \
+  --print 'Say exactly: AGY_STREAM_OK'
+```
+
+三条 `event` 类型是契约面：`init`、`step_update`、`result`。每行一个 JSON 对象。
+
+### 3.1 `init`
+
+| 字段 | 读数 | 档位 |
+| --- | --- | --- |
+| `event` | `"init"` | measured |
+| `conversation_id` | UUID；同一进程多轮不变 | measured |
+| `init.model` | `gemini-4-hydrogen-low`（来自 `--model`） | measured |
+| `init.cwd` | 进程 cwd（实测 `/tmp`） | measured |
+| `init.tools[]` | 58 个工具名字符串（`run_command`、`view_file`、`write_to_file`、`browser_*` 等） | measured |
+| `init.permission_mode` | `request-review`（默认）；`--dangerously-skip-permissions` 时为 `always-proceed` | measured |
+
+来源：上面的 `--print` 命令；`probe` 工具调用读数为
+`{"event":"init","conversation_id":"2c11220e-…","init":{…}}`。fixture：`headless-init`。
+
+### 3.2 `step_update`
+
+| 字段 | 读数 | 档位 |
+| --- | --- | --- |
+| `step_update.conversation_id` | 同 `init` | measured |
+| `step_update.step_index` | 整数；用户输入为 `0`，agent 文本步为 `1`，工具步顺延 | measured |
+| `step_update.state` | `ACTIVE` / `DONE` | measured |
+| `step_update.step_type` | `user_input` / `agent_response` / `tool` | measured |
+| `text_delta` | `agent_response` 的增量文本（可多片，如 `"AGY_STREAM_O"` 后 `"K"`） | measured |
+| `duration_seconds` | DONE 时的秒数（如 `2.418618561`） | measured |
+| `usage` | DONE 时 `{"input_tokens","output_tokens","thinking_tokens","cache_read_tokens","total_tokens"}` | measured |
+| `tool_name` / `tool_info` | 工具步：`tool_name`、`tool_info.name`、`tool_info.parameters`、`tool_info.output` | measured |
+
+fixture：`headless-step-update-*`。
+
+### 3.3 `result`
+
+| 字段 | 读数 | 档位 |
+| --- | --- | --- |
+| `event` | `"result"` | measured |
+| `result.conversation_id` | 同 `init` | measured |
+| `result.status` | `SUCCESS` / `ERROR` | measured |
+| `result.response` | 最终文本（含结尾 `\n`） | measured |
+| `result.duration_seconds` | 秒 | measured |
+| `result.num_turns` | 第 1 轮 `1`，同进程第 2 轮 `2` | measured |
+| `result.usage` | 与 step_update 同形的累计 token | measured |
+| `result.error` + `finished_reason:"error"` | 仅 ERROR 分支；`stderr` 同步打印 `error: ...` | measured |
+
+fixture：`headless-result`、`headless-stream-input-result`、`headless-error-missing-event`、
+`headless-error-missing-message`。
+
+### 3.4 多轮输入（`event=user`）
+
+实测输入形状：
+
+```json
+{"event":"user","message":{"role":"user","content":[{"type":"text","text":"Reply with exactly MT_ONE"}]}}
+```
+
+| 读数 | 值 | 来源命令 | 档位 |
+| --- | --- | --- | --- |
+| 同一进程两轮 | 两行输入 → 两个 `result`，`conversation_id` 不变，`num_turns` 依次 `1`、`2` | `node multiturn.mjs`：`agy --disable-slash-commands --input-format stream-json --output-format stream-json` | measured |
+| 输入字段要求 | `event` 必须存在；`event:"user"` 必须带 `message` | §3.5 的错误分支 | measured |
+| `event:"user_message"` | 不被支持：stderr `warning: ignoring unsupported stream input message event "user_message"`，进程 exit 0，无 `result` | `agy ... --input-format stream-json` | measured |
+| 缺 `event` | exit 1，`result.status="ERROR"`，`error` 为 `stream input message is missing the "event" field` | 同上 | measured |
+| 缺 `message` | exit 1，`result.status="ERROR"`，`error` 为 `stream input "user" message is missing the "message" field` | 同上 | measured |
+| 之后能否恢复/继续 | 错误后进程退出，未测恢复 | — | not-evaluated |
+
+### 3.5 headless 的权限边界
+
+| 项目 | 读数 | 档位 |
+| --- | --- | --- |
+| 默认模式（`request-review`）遇到需要授权的工具 | 未测；不能假定它会成功，也不能把“软拒绝”当成功 | not-evaluated（M5 必须补） |
+| `--dangerously-skip-permissions` | `read_file` 工具真实执行，`result.status=SUCCESS` | measured |
+| 附件/图片输入 | 未测 | not-evaluated |
+
+---
+
+## 4. `transcript_full.jsonl`
+
+位置：`~/.gemini/antigravity-cli/brain/<conversation-id>/.system_generated/logs/transcript_full.jsonl`。
+
+每行一个步骤（NDJSON）。`transcript.jsonl` 是紧凑版；`transcript_full.jsonl` 含完整
+`content` / `tool_calls`。
+
+| `type` | 必填字段（实测） | 来源 | 档位 |
+| --- | --- | --- | --- |
+| `USER_INPUT` | `step_index`、`source:"USER_EXPLICIT"`、`type`、`status`、`created_at`、`content` | `1882522c`（1.5.22）与 `684c1742`（1.5.25） | measured |
+| `PLANNER_RESPONSE`（仅文本） | 再加 `model`、`input_tokens`、`cache_read_tokens`、`output_tokens`、`content` | 同上 | measured |
+| `PLANNER_RESPONSE`（带工具） | 用 `tool_calls:[{name,args}]` 代替 `content`；args 形如 `{"CommandLine","WaitMsBeforeAsync","toolSummary"}`（`run_command`）或 `{"Path"}`（`read_file`） | `684c1742`（1.5.25） | measured |
+| `GENERIC` | `step_index`、`source:"MODEL"`、`status`、`created_at`、`content`（工具输出全文） | `684c1742`（1.5.25） | measured |
+
+`created_at` 为 UTC ISO-8601（`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$`）。
+`USER_INPUT.content` 实测包裹 `<USER_REQUEST>…</USER_REQUEST>`、
+`<ADDITIONAL_METADATA>`、`<USER_SETTINGS_CHANGE>`；下游解析应容忍这些标签而不是依赖固定整串。
+
+fixture 的 6 行：前 2 行来自 2026-12-04（agy 1.5.22），后 4 行来自 2026-12-07（agy 1.5.25）；
+两天的行形状一致，1.5.25 的读数满足本契约，1.5.22 行作为形状稳定性对照。
+
+来源命令：
+
+```bash
+F=~/.gemini/antigravity-cli/brain/75dee170-4c4e-4ce4-b047-92600ef52564/.system_generated/logs/transcript_full.jsonl
+sed -n '1,4p' "$F"
+```
+
+---
+
+## 5. `conversation_summaries.db`
+
+位置：`~/.gemini/antigravity-cli/conversation_summaries.db`（SQLite 3，read-only 可读）。
+
+主表 `conversation_summaries` 的实测列（21 列）：
+
+`conversation_id`、`title`、`preview`、`step_count`、`last_modified_time`、
+`workspace_uris`（JSON 数组字符串，如 `["file:///tmp/agy-acp-probe/ws2"]`）、`status`
+（如 `CASCADE_RUN_STATUS_IDLE`）、`source`、`project_id`、`agent_name`、
+`parent_conversation_id`、`nesting_depth`、`battle_id`、`winning_conversation_id`、
+`not_fully_idle`、`killed`、`last_user_input_time`、`last_user_input_step_index`、
+`app_data_dir`（实测 `antigravity-cli`）、`raw_summary`（BLOB，protobuf）、`group_id`。
+
+辅助表/索引：`search_schema_version`、`conversations_fts`（FTS5，14 列，`unicode61
+remove_diacritics 2`，prefix `1 2 3`）、`conversation_parents`。
+
+来源命令：
+
+```bash
+node -e "const Database=require('better-sqlite3');const db=new Database(process.env.HOME+'/.gemini/antigravity-cli/conversation_summaries.db',{readonly:true});console.log(db.prepare('select name,sql from sqlite_master where type=\'table\'').all());console.log(db.prepare('select * from conversation_summaries order by last_modified_time desc limit 3').all())"
+```
+
+读数：`conversation_summaries` 56 行（2026-12-07 采集），`raw_summary` 为 protobuf BLOB；
+`conversations/<id>.db` 的 `steps.step_payload` 也是 protobuf，**不在本契约内**。
+
+| 项目 | 档位 | 说明 |
+| --- | --- | --- |
+| 主表列名与类型 | measured | fixture `agy-summaries-metadata.json` |
+| `workspace_uris` 是 JSON 字符串 | measured | 需 `JSON.parse` 后得到数组 |
+| FTS5 表存在与列 | measured | 只记录 schema，未验证索引更新行为 |
+| `raw_summary` / `steps.step_payload` 解码 | not-evaluated | 用户裁定历史正文只用 transcript；不解析 conversations DB 的 protobuf |
+| DB 在运行中的写入时序/锁 | not-evaluated | M1 读取时需处理 WAL/locked |
+
+---
+
+## 6. 能力矩阵（供 M1–M5 引用）
+
+| 能力 | 结论 | 依据 |
+| --- | --- | --- |
+| ACP 单轮文本 | measured | §2.1–2.4 |
+| ACP 工具调用 + allow | measured | §2.4–2.5 |
+| ACP 权限 deny / 无人值守 | not-evaluated | §2.5 |
+| ACP 同 session 多轮 | not-evaluated | §2.3 |
+| ACP cancel / close 语义 | cancel 无响应 measured；下一轮与进程组无残留 not-evaluated | §2.6 |
+| ACP fork / resume | not-evaluated | §2.6 |
+| headless 单轮 `--print` | measured | §3.1–3.3 |
+| headless 多轮 `event=user` | measured | §3.4 |
+| headless 软拒绝 | not-evaluated | §3.5 |
+| transcript_full 历史读取 | measured（行形状） | §4 |
+| conversation_summaries 元数据 | measured（schema/列） | §5 |
+| conversations DB protobuf | not-evaluated，且属非目标 | §5 |
+| Gemini-compatible 自定义端点 | 2026-12-04 在 1.5.22 上单轮可用；1.5.25 未复测 | M4 的 not-evaluated 缺口 |
+
+---
+
+## 7. fake harness 的边界
+
+`fake-agy.mjs` 只实现上表 **measured** 的动词：
+
+- 支持：`--version`、`acp`（`initialize`、`session/new`、`session/prompt`、
+  `session/load`、`session/set_model`、`session/set_mode`、`session/close`、
+  `session/request_permission`）、headless `init` / `step_update` / `result`。
+- 刻意不实现：`session/cancel`、`session/fork`、`session/resume` —— 真实语义未测，
+  fake 返回 JSON-RPC `-32601`，避免把猜测固化成“契约”。
+- fake 的 `session/request_permission` 支持 allow 与 deny 两条臂，但 **deny 在真实 agy 上
+  未测**，测试只把它当作 fake 行为，不作为产品能力证据。
+- 所有子进程使用 `mkdtemp` 的 HOME 与只含 fake `agy` + node 的 PATH；本机没装 agy 也能跑。
+
+运行方式：
+
+```bash
+npx tsx --tsconfig server/tsconfig.json --test \
+  server/modules/providers/tests/agy-contract.test.ts
+```
+
+测试同时断言：六类 ACP 帧的逐字段形状、三类 headless 事件、缺失字段的假形态变红、
+版本守卫可读且拒绝非 1.5.25、fake 两轮同 conversation、两条输入错误分支。
