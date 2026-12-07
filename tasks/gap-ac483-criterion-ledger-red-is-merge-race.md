@@ -3,7 +3,7 @@ id: gap-ac483-criterion-ledger-red-is-merge-race
 title: AC-483 判据台账尾部红是 merge race：M2 resident ACP 实现 566a46eba（16:46:41Z）只提交在
   task 分支，fan-in a4dd0c350（16:55:53Z）才带进 develop；末拍 goal 红 16:55:08.216Z@tree
   dcd1293b 早于落地约 45s —— verification-only 归因入档（当前检出直跑 exit 0，5/5/0），不重新实现
-status: ready
+status: done
 labels:
   - gap
   - defect
