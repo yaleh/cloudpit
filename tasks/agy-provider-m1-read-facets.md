@@ -1,0 +1,76 @@
+---
+id: agy-provider-m1-read-facets
+title: agy provider M1：注册 provider 与只读面（auth/models/MCP/skills/summaries+transcript）
+status: todo
+labels:
+  - feature
+parent: null
+children: []
+extra:
+  schema: execution
+depends_on:
+  - agy-provider-m0-measured-contract
+goal_ac: AC-482
+---
+## Proposal
+为 Cloudpit 增加 provider id `agy`（显示 Antigravity）的只读面。agy 1.5.25 的真实数据已经实测：用户级配置在 `~/.gemini/config/mcp_config.json`，会话元数据在 `~/.gemini/antigravity-cli/conversation_summaries.db`，历史行在 `brain/<id>/.system_generated/logs/transcript_full.jsonl`。本任务只实现注册、auth、models、MCP、skills、shell 与会话同步与历史读取；不实现运行时和权限，不解析 `conversations` 目录下的 protobuf。历史源按用户裁定只用 transcript。
+
+## Plan
+1. 新建 agy provider 与各只读 facet，注册到 provider.registry，并在 capability 表新增初始行；本阶段只声明 per-run，resident 留到实测阶段。
+2. auth 用 `checkCliInstalled('agy')` 与 `antigravity-oauth-token` 或 `GEMINI_API_KEY`；models 调 `agy models` 动态读，失败回落本次实测的 4 项并标注账号档位。
+3. MCP 只读写用户级 `~/.gemini/config/mcp_config.json`；项目级 `.agents/mcp_config.json` 明确标注 agy 不读，不提供写入假象。
+4. skills 发现 `.agents/skills` 多根与用户目录；sessions 与 sessionSynchronizer 只读 `conversation_summaries.db` 与 `transcript_full.jsonl`。
+5. watcher 增加 brain 根；会话搜索支持 agy；`provider_models` 的 CHECK 走一次 table rebuild 迁移。
+6. 前端补齐 `LLMProvider` 联合、`PROVIDER_ORDER`、descriptor、logo、labels、selectedProvider、auth 状态、settings 入口与 12 个语言包。
+7. 测试 `agy-read-facets.test.ts` 覆盖注册、auth、models、MCP、skills、transcript 解析与“不读 conversations db”的假形态。
+
+## AC
+- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-read-facets.test.ts` exit 0，覆盖注册、auth、models、MCP、skills、transcript 解析与越界读取的假形态。
+- [ ] `npm run typecheck` exit 0。
+- [ ] 迁移后 `provider_models` 接受 `provider='agy'`，旧行不受影响。
+- [ ] 新代码中不存在对 `conversations/*.db` 的读取；同步器只打开 `conversation_summaries.db` 与 `transcript_full.jsonl`。
+- [ ] watcher 根包含 `~/.gemini/antigravity-cli/brain`，会话搜索能返回 agy 行。
+- [ ] 12 个语言包都含 agy 的 messageTypes、readyPrompt、MCP 与 account 文案。
+
+## DoD
+在真实应用里能选到 Antigravity，agy 的历史会话出现在侧栏并有标题与最近活动；models 列表来自本机 agy；用户级 MCP 与 skills 可读；历史正文来自 `transcript_full.jsonl`。只做 fixture 或只把类型加进联合不算完成。
+
+## Touches
+- tasks/agy-provider-m1-read-facets.md
+- server/modules/providers/list/agy/agy.provider.ts (new)
+- server/modules/providers/list/agy/agy-auth.provider.ts (new)
+- server/modules/providers/list/agy/agy-models.provider.ts (new)
+- server/modules/providers/list/agy/agy-mcp.provider.ts (new)
+- server/modules/providers/list/agy/agy-skills.provider.ts (new)
+- server/modules/providers/list/agy/agy-shell.provider.ts (new)
+- server/modules/providers/list/agy/sessions/agy-transcript-format.ts (new)
+- server/modules/providers/list/agy/sessions/agy-summaries-db.ts (new)
+- server/modules/providers/list/agy/sessions/agy-sessions.provider.ts (new)
+- server/modules/providers/list/agy/sessions/agy-session-synchronizer.provider.ts (new)
+- server/modules/providers/provider.registry.ts
+- server/modules/providers/services/provider-capabilities.service.ts
+- server/modules/providers/services/sessions-watcher.service.ts
+- server/modules/providers/services/session-conversations-search.service.ts
+- server/modules/providers/services/provider-model-merge.ts
+- server/modules/providers/services/session-synchronizer.service.ts
+- server/modules/database/schema.ts
+- server/modules/database/migrations.ts
+- server/shared/types/provider-message.ts
+- server/modules/providers/tests/agy-read-facets.test.ts (new)
+- server/modules/providers/tests/provider-shell-facet.test.ts
+- server/modules/providers/tests/provider.routes.test.ts
+- server/modules/providers/tests/session-creation-selection.test.ts
+- src/shared/types/providerModels.ts
+- src/shared/constants.ts
+- src/shared/settings/selectedProvider.ts
+- src/shared/ui/logos/providerLogos.ts
+- src/shared/ui/logos/LLMProviderLogo.tsx
+- src/shared/ui/logos/AgyLogo.tsx (new)
+- src/shared/utils/providerDisplay.ts
+- src/modules/chat-session/hooks/useChatProviderState.ts
+- src/modules/provider-auth/hooks/useProviderAuthStatus.ts
+- src/modules/settings/tabs/agents-settings/AgentsSettingsTab.tsx
+- src/modules/settings/tabs/agents-settings/sections/content/ModelsContent.tsx
+- src/modules/sidebar/utils/sidebarProjectFormatting.ts
+- src/modules/i18n/locales/*/chat.json
+- src/modules/i18n/locales/*/settings.json
