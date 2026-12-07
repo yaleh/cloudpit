@@ -1,7 +1,7 @@
 ---
 id: AC-485
 title: agy Gemini-compatible 自定义端点可用
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-058
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -17,6 +17,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-07T17:53:42.374Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured
