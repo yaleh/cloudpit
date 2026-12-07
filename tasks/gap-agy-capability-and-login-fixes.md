@@ -63,3 +63,11 @@ M3 已实测 resident ACP 的 session/request_permission 与真实浏览器 Allo
 残留观察（不在本任务 Touches，未改）：agy composer 的审批菜单标题/输入占位仍显示 “Claude”，来源是 `src/modules/chat/ChatInterface.tsx` 的 `selectedProviderLabel` 没有 agy 分支（`messageTypes.agy` 已存在）。与本次三模式/登录声明无关，建议另立任务。
 
 该轴仍暗,理由:本任务只对齐声明与登录命令，未新增或删除模块依赖边，目录环未变化，未单独测量 archguard
+
+## Blocker
+
+**2026-12-07T22:58:01.131Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat-session/hooks/useChatProviderState.ts 1062→1064 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：7da6e982-fa03-4614-a9b5-804baf7baf55
