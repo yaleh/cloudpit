@@ -2,7 +2,7 @@
 id: GOAL-058
 title: Cloudpit 接入 Google Antigravity CLI（agy）：resident 优先、transcript 唯一历史源、含
   Gemini-compatible 自定义端点
-status: active
+status: achieved
 kind: goal
 origin: 六条 AC 已立并激活，criterion 当前为红先行，目标进入 active
 activatedAt: 2026-12-07T15:37:39.098Z
@@ -12,6 +12,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-07T18:19:03.181Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: all ACs achieved + sufficiency covered"
 ---
 ## 退出条件
 - AC-481 达成：agy 1.5.25 的 ACP、headless、transcript 契约有可复跑 fixture 与 fake agy，测试在没有真实 agy 的 CI 中通过。
