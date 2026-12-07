@@ -1,7 +1,7 @@
 ---
 id: agy-provider-m2-resident-acp
 title: agy provider M2：ACP resident host driver（多轮、中断、关闭、进程组）
-status: todo
+status: ready
 labels:
   - feature
 parent: null
