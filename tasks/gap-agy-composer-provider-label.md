@@ -1,7 +1,7 @@
 ---
 id: gap-agy-composer-provider-label
 title: agy composer 标签落到 Claude：改用 provider descriptor 输出 Antigravity
-status: ready
+status: done
 labels:
   - gap
   - defect
