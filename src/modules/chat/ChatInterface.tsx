@@ -7,6 +7,7 @@ import { useWebSocket } from '@/shared/context/WebSocketContext';
 import { PermissionContext } from '@/modules/chat-session';
 import { MarkdownWorkspaceContext } from '@/modules/chat-session';
 import { api } from '@/shared/api';
+import { PROVIDER_DESCRIPTORS } from '@/shared/constants';
 import type {
   ChatMessage,
   ChatReplayCursorMap,
@@ -1152,14 +1153,13 @@ function ChatInterface({
   const canRunResident = canToggleNewSessionLifecycle;
   const residentEnabled = newSessionLifecycleMode === 'resident';
 
-  const selectedProviderLabel =
-    provider === 'cursor'
-      ? t('messageTypes.cursor')
-      : provider === 'codex'
-        ? t('messageTypes.codex')
-        : provider === 'opencode'
-            ? t('messageTypes.opencode', { defaultValue: 'OpenCode' })
-          : t('messageTypes.claude');
+  // The composer names the session's assistant from the descriptor table, so a
+  // provider this view never heard of still reads its own name instead of Claude.
+  const selectedProviderDescriptor = PROVIDER_DESCRIPTORS[provider];
+  const selectedProviderLabel = t(selectedProviderDescriptor.messageLabelKey, {
+    defaultValue:
+      selectedProviderDescriptor.messageLabelDefault ?? selectedProviderDescriptor.displayName,
+  });
 
   if (!selectedProject) {
     return (
