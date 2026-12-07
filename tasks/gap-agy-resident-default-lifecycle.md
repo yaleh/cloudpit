@@ -1,7 +1,7 @@
 ---
 id: gap-agy-resident-default-lifecycle
 title: agy 新会话默认生命周期从 per-run 改为 resident
-status: todo
+status: ready
 labels:
   - gap
 parent: null
