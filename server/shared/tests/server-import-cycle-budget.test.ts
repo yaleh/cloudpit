@@ -399,6 +399,17 @@ const MANIFEST_PIN: readonly string[] = [
   // member is added — `sccs=[]` and every cycle group are untouched.
   // `directoryManifest` and `nodeCount` rise 110 -> 112.
   'modules/providers/list/agy',
+  // TWENTY-FIFTH RECORDED CHANGE (2026-12-08, agy-provider-m2-resident-acp):
+  // the resident ACP path adds two subpackages. `acp/` is the wire vocabulary
+  // (process owner, JSON-RPC connection, typed verbs, update normalization) and
+  // `host/` is the one process-per-session driver plus its state/launch leaves.
+  // Both are registered under AC-394 (c)'s escape hatch: `acp/` points only at
+  // `shared/` and node builtins, `host/` imports `acp/` and `shared/` one-way,
+  // and the package root imports `host/` — nothing points back at the root, so
+  // no SCC member is added and every cycle group is untouched.
+  // `directoryManifest` and `nodeCount` rise 112 -> 114.
+  'modules/providers/list/agy/acp',
+  'modules/providers/list/agy/host',
   'modules/providers/list/agy/sessions',
   'modules/providers/services',
   // SEVENTEENTH RECORDED CHANGE (2026-11-08,

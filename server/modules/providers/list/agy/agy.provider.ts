@@ -3,11 +3,14 @@ import { AgyMcpProvider } from '@/modules/providers/list/agy/agy-mcp.provider.js
 import { AgyProviderModels } from '@/modules/providers/list/agy/agy-models.provider.js';
 import { AgyShellProvider } from '@/modules/providers/list/agy/agy-shell.provider.js';
 import { AgySkillsProvider } from '@/modules/providers/list/agy/agy-skills.provider.js';
+import { AgyHostDriver } from '@/modules/providers/list/agy/host/agy-host-driver.provider.js';
 import { AgySessionSynchronizer } from '@/modules/providers/list/agy/sessions/agy-session-synchronizer.provider.js';
 import { AgySessionsProvider } from '@/modules/providers/list/agy/sessions/agy-sessions.provider.js';
 import { AbstractProvider } from '@/modules/providers/shared/base/abstract.provider.js';
+import { sessionHostManager } from '@/modules/session-hosts/index.js';
 import type {
   IProviderAuth,
+  IProviderHostDriver,
   IProviderMcp,
   IProviderModels,
   IProviderRuntime,
@@ -22,13 +25,13 @@ import type { AnyRecord, ProviderRuntimeContext, ProviderRuntimeWriter } from '@
 import { AppError } from '@/shared/utils.js';
 
 /**
- * M1 mounts the READ facets only.
+ * M1 mounted the READ facets; M2 adds the resident lifecycle path.
  *
- * Running a turn (ACP or headless) is M2's subject, so the runtime refuses
- * rather than silently doing nothing: a caller that reaches a run has asked for
- * behaviour this task did not build, and an honest `UNSUPPORTED_PROVIDER`
- * (with the milestone that owns it) is better than a hung turn or a fabricated
- * success.
+ * The per-run runtime is still unimplemented: a headless `agy --print` fallback
+ * belongs to the later milestone (AC-486). A session that is explicitly per-run
+ * therefore gets an honest `UNSUPPORTED_PROVIDER` rather than a hung turn, while
+ * a resident session is routed to {@link AgyHostDriver} through
+ * `IProvider.hostDriver` and never reaches this runtime.
  */
 const agyRuntime: IProviderRuntime = {
   async run(
@@ -38,7 +41,7 @@ const agyRuntime: IProviderRuntime = {
     _context: ProviderRuntimeContext,
   ): Promise<unknown> {
     throw new AppError(
-      'The Antigravity (agy) runtime is not implemented in M1; only its read facets are mounted.',
+      'The Antigravity (agy) per-run runtime is not implemented; resident sessions use the ACP host driver.',
       { code: 'UNSUPPORTED_PROVIDER', statusCode: 501 },
     );
   },
@@ -68,9 +71,10 @@ const agyTokenUsage: IProviderTokenUsage = {
 /**
  * The Antigravity (agy) provider.
  *
- * M1 mounts registration + the read facets: auth, models, MCP (user scope),
- * skills, shell, sessions history and the summaries-db synchronizer. Runtime,
- * permissions, resident lifecycle and the ACP transport are later milestones.
+ * Registration + read facets (auth, models, MCP user scope, skills, shell,
+ * session history, summaries-db synchronizer) plus the resident ACP host driver
+ * mounted by M2. Permissions, the per-run headless fallback and custom endpoints
+ * are later milestones.
  */
 export class AgyProvider extends AbstractProvider {
   readonly runtime: IProviderRuntime = agyRuntime;
@@ -82,6 +86,21 @@ export class AgyProvider extends AbstractProvider {
   readonly sessionSynchronizer: IProviderSessionSynchronizer = new AgySessionSynchronizer();
   readonly shell: IProviderShell = new AgyShellProvider();
   readonly tokenUsage: IProviderTokenUsage = agyTokenUsage;
+
+  /**
+   * Process ownership: one `agy acp` process per app session.
+   *
+   * Mounted with the process-wide manager so an on-demand start (the host
+   * route, the restore pass, or a cold resident turn) opens a host this process
+   * tracks. The capability row declares `resident` only because the fake and
+   * real arms of M2 both measured two turns on one pid/session.
+   */
+  readonly residentHostDriver: AgyHostDriver = new AgyHostDriver({
+    host: sessionHostManager,
+  });
+
+  /** The same instance under the facet every provider mounts. */
+  readonly hostDriver: IProviderHostDriver = this.residentHostDriver;
 
   constructor() {
     super('agy');

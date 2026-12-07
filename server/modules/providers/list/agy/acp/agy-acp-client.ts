@@ -1,0 +1,183 @@
+import type { AgyAcpConnection } from './agy-acp-connection.js';
+
+/**
+ * The typed ACP verbs the agy resident driver uses.
+ *
+ * The method names and result shapes were measured against agy 1.5.25
+ * (`docs/proposals/agy-provider-integration.md` §2). This module deliberately
+ * stays a thin translation of those verbs: turn state, session identity and
+ * framing decisions belong to the host driver, not here.
+ */
+
+/** One `session/update` body as the agent sends it. */
+export type AgyAcpUpdate = {
+  sessionUpdate?: string;
+  [key: string]: unknown;
+};
+
+export type AgyAcpPromptUsage = {
+  inputTokens?: number;
+  outputTokens?: number;
+  cachedReadTokens?: number;
+  cachedWriteTokens?: number;
+  thoughtTokens?: number;
+  totalTokens?: number;
+};
+
+export type AgyAcpPromptResult = {
+  stopReason?: string;
+  usage?: AgyAcpPromptUsage;
+  [key: string]: unknown;
+};
+
+export type AgyAcpModelReading = {
+  currentModelId?: string;
+  availableModels?: Array<{ modelId?: string; name?: string }>;
+  [key: string]: unknown;
+};
+
+export type AgyAcpModeReading = {
+  currentModeId?: string;
+  availableModes?: Array<{ id?: string; name?: string }>;
+  [key: string]: unknown;
+};
+
+export type AgyAcpSessionResult = {
+  sessionId?: string;
+  models?: AgyAcpModelReading;
+  modes?: AgyAcpModeReading;
+  configOptions?: unknown[];
+  [key: string]: unknown;
+};
+
+export type AgyAcpSessionListEntry = {
+  sessionId?: string;
+  cwd?: string;
+  title?: string;
+  updatedAt?: string;
+  [key: string]: unknown;
+};
+
+export type AgyAcpPermissionRequest = {
+  sessionId?: string;
+  toolCall?: unknown;
+  options?: Array<{ optionId?: string; name?: string; kind?: string }>;
+  [key: string]: unknown;
+};
+
+/**
+ * One connection's client verbs.
+ *
+ * `cancel` is a NOTIFICATION, not a request: the measured 1.5.25 server sends
+ * no JSON-RPC reply to it (`probe3.mjs`, §2.6), so awaiting a response would
+ * hang the interrupt path. The in-flight `session/prompt` result is where the
+ * cancellation becomes visible.
+ */
+export class AgyAcpClient {
+  constructor(private readonly connection: AgyAcpConnection) {}
+
+  get pid(): number | null {
+    return this.connection.pid;
+  }
+
+  isAlive(): boolean {
+    return this.connection.isAlive();
+  }
+
+  onUpdate(handler: (params: { sessionId?: string; update?: AgyAcpUpdate }) => void): () => void {
+    return this.connection.onNotification((method, params) => {
+      if (method !== 'session/update' || typeof params !== 'object' || params === null) {
+        return;
+      }
+      const record = params as { sessionId?: string; update?: AgyAcpUpdate };
+      if (record.update && typeof record.update === 'object') {
+        handler(record);
+      }
+    });
+  }
+
+  onPermissionRequest(handler: (id: number | string, request: AgyAcpPermissionRequest) => void): () => void {
+    return this.connection.onServerRequest((id, method, params) => {
+      if (method !== 'session/request_permission') {
+        return false;
+      }
+      handler(id, (params ?? {}) as AgyAcpPermissionRequest);
+      return true;
+    });
+  }
+
+  async initialize(): Promise<unknown> {
+    return this.connection.initialize();
+  }
+
+  async newSession(input: { cwd: string; mcpServers?: unknown[]; [key: string]: unknown }): Promise<AgyAcpSessionResult> {
+    return (await this.connection.request('session/new', {
+      mcpServers: [],
+      ...input,
+    })) as AgyAcpSessionResult;
+  }
+
+  async loadSession(input: {
+    sessionId: string;
+    cwd: string;
+    mcpServers?: unknown[];
+    [key: string]: unknown;
+  }): Promise<AgyAcpSessionResult> {
+    return (await this.connection.request('session/load', {
+      mcpServers: [],
+      ...input,
+    })) as AgyAcpSessionResult;
+  }
+
+  async listSessions(): Promise<AgyAcpSessionListEntry[]> {
+    const result = (await this.connection.request('session/list', {})) as { sessions?: unknown };
+    return Array.isArray(result?.sessions) ? (result.sessions as AgyAcpSessionListEntry[]) : [];
+  }
+
+  /**
+   * Runs one prompt and resolves with its `stopReason` result.
+   *
+   * The reply is the turn's terminal signal: a turn is not done when updates
+   * stop arriving but when this request resolves (or a cancel/settle path
+   * resolves it).
+   */
+  async prompt(input: {
+    sessionId: string;
+    text: string;
+    timeoutMs?: number;
+  }): Promise<AgyAcpPromptResult> {
+    return (await this.connection.request(
+      'session/prompt',
+      {
+        sessionId: input.sessionId,
+        prompt: [{ type: 'text', text: input.text }],
+      },
+      input.timeoutMs,
+    )) as AgyAcpPromptResult;
+  }
+
+  /** Asks the agent to stop the turn in flight. Fire-and-forget by protocol. */
+  cancel(sessionId: string): void {
+    this.connection.notify('session/cancel', { sessionId });
+  }
+
+  /** Ends one provider session. Process lifetime is the driver's, not this verb's. */
+  async closeSession(sessionId: string): Promise<void> {
+    await this.connection.request('session/close', { sessionId });
+  }
+
+  async setModel(sessionId: string, modelId: string): Promise<void> {
+    await this.connection.request('session/set_model', { sessionId, modelId });
+  }
+
+  async setMode(sessionId: string, modeId: string): Promise<void> {
+    await this.connection.request('session/set_mode', { sessionId, modeId });
+  }
+
+  /** Answers one permission request the caller decided. */
+  respondPermission(requestId: number | string, optionId: 'allow' | 'deny'): void {
+    this.connection.respondToServerRequest(requestId, {
+      outcome: { outcome: 'selected', optionId },
+    });
+  }
+}

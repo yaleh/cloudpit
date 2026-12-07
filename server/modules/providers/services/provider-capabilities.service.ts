@@ -312,10 +312,19 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     multiplexedHost: false,
   },
   agy: {
-    // M1 mounts the READ facets only (auth, models, MCP, skills, history,
-    // synchronizer). The runtime and permission plumbing are M2's subject, so
-    // the matrix states the conservative reading: no turn can run, therefore no
-    // abort, permission prompt, token usage, effort or editing is claimed.
+    // M1 mounted the read facets; M2 mounts the resident ACP host driver and
+    // measured two turns on one `agy acp` process (fake executable arm and a
+    // real 1.5.25 arm, both against the same pid and ACP session id). Resident
+    // is declared for that measured path only: the per-run headless runtime is
+    // a later milestone, and a new agy session still starts per-run, so the
+    // default stays the conservative value.
+    //
+    // Everything the M2 arms did NOT measure is stated false: busy input,
+    // unattended turns, addressability, queued-input withdrawal, background
+    // tasks, authoritative leases and Remote Control. A cancel keeps the
+    // process alive and the next prompt is accepted, which is the one measured
+    // resident feature; model and mode changes were measured on a live ACP
+    // session by the M0 contract (`session/set_model` / `session/set_mode`).
     provider: 'agy',
     permissionModes: ['default'],
     defaultPermissionMode: 'default',
@@ -327,9 +336,20 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     supportsEffort: false,
     supportsMessageEditing: false,
     supportsSessionForking: false,
-    lifecycleModes: ['per-run'],
+    lifecycleModes: ['per-run', 'resident'],
     defaultLifecycleMode: 'per-run',
     multiplexedHost: false,
+    residentFeatures: {
+      interruptKeepsProcess: true, // 2026-12-08: session/cancel -> stopReason=cancelled, same pid, next prompt accepted
+      liveReconfigure: ['model', 'permissionMode'], // M0 measured session/set_model / session/set_mode
+      unattendedTurns: false, // unmeasured ⇒ false
+      addressable: false, // unmeasured ⇒ false
+      inputWhileBusy: false, // one prompt at a time; unmeasured ⇒ false
+      cancelQueuedInput: false, // unmeasured ⇒ false
+      backgroundTasks: false, // unmeasured ⇒ false
+      authoritativeLeases: false, // unmeasured ⇒ false
+      remoteControl: false, // unmeasured ⇒ false
+    },
   },
 };
 

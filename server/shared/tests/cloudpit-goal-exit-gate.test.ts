@@ -177,6 +177,13 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   // together, exactly as the recorded-change contract requires; the AC-394
   // cycle groups are unchanged (`sccs=[]`).
   'modules/providers/list/agy',
+  // TWENTY-FOURTH RECORDED CHANGE (2026-12-08, agy-provider-m2-resident-acp):
+  // the resident ACP wire subpackage (`acp/`) and the one-process-per-session
+  // driver subpackage (`host/`). The direction is one-way (root -> host ->
+  // acp -> shared), so no SCC is added; registered here and in the JSON
+  // together.
+  'modules/providers/list/agy/acp',
+  'modules/providers/list/agy/host',
   'modules/providers/list/agy/sessions',
   'modules/providers/services',
   // SEVENTH RECORDED CHANGE (2026-11-08,

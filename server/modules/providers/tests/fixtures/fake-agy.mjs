@@ -15,9 +15,17 @@
  * lets a test drive the version guard's negative arm.
  *
  * Methods whose semantics are still not-evaluated against the real CLI are
- * deliberately absent: `session/cancel` (the real server did not answer it) and
- * `session/fork` (the real server timed out). A caller that sends them gets a
- * JSON-RPC method-not-found error instead of an invented behaviour.
+ * deliberately absent: `session/fork` (the real server timed out). A caller
+ * that sends it gets a JSON-RPC method-not-found error instead of an invented
+ * behaviour.
+ *
+ * `session/cancel` IS implemented as of M2 (agy-provider-m2-resident-acp),
+ * because that task measured the real 1.5.25 behaviour: the request is a
+ * notification with no reply, the in-flight `session/prompt` answers
+ * `stopReason: "cancelled"`, the process survives, and the next prompt on the
+ * same session is accepted. A prompt containing `FAKE_AGY_SLOW` stays in flight
+ * (emitting `FAKE_ACP_WORKING` once) until that notification arrives, which is
+ * what lets the criterion read "cancel while busy".
  */
 import { randomUUID } from 'node:crypto';
 
@@ -139,6 +147,8 @@ const runAcp = () => {
   let buffer = '';
   let nextServerRequestId = 1000;
   const pendingPermissions = new Map();
+  /** The prompt held open by FAKE_AGY_SLOW until a session/cancel arrives. */
+  let activeSlowPrompt = null;
 
   const respond = (id, result) => writeLine({ jsonrpc: '2.0', id, result });
   const respondError = (id, code, message) =>
@@ -155,6 +165,19 @@ const runAcp = () => {
       sessionUpdate: 'session_info_update',
       title: text.split('\n')[0].slice(0, 40) || 'Fake session',
     });
+
+    if (/FAKE_AGY_SLOW/.test(text)) {
+      update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'FAKE_ACP_WORKING' } });
+      await new Promise((resolve) => {
+        activeSlowPrompt = { id, resolve };
+      });
+      activeSlowPrompt = null;
+      update({ sessionUpdate: 'usage_update', used: 42, size: 1048576 });
+      // The measured real behaviour: the turn's terminal signal is the prompt
+      // reply with stopReason=cancelled, not a reply to the cancel itself.
+      respond(id, { stopReason: 'cancelled' });
+      return;
+    }
 
     if (/FAKE_AGY_THINK/.test(text)) {
       update({
@@ -261,6 +284,16 @@ const runAcp = () => {
     }
     if (!message || typeof message !== 'object' || typeof message.method !== 'string') return;
 
+    if (message.method === 'session/cancel') {
+      // A NOTIFICATION by protocol: the measured real server sends no reply.
+      if (activeSlowPrompt) {
+        const held = activeSlowPrompt;
+        activeSlowPrompt = null;
+        held.resolve();
+      }
+      return;
+    }
+
     if (message.method === 'initialize') {
       respond(message.id, {
         protocolVersion: 1,
@@ -318,8 +351,9 @@ const runAcp = () => {
       return;
     }
 
-    // session/cancel and session/fork are intentionally not implemented: their
-    // real semantics were not measured, so the fixture refuses to guess.
+    // `session/fork` is intentionally not implemented: its real semantics were
+    // not measured, so the fixture refuses to guess. `session/cancel` is a
+    // notification and is handled above.
     respondError(message.id, -32601, `Method not found: ${message.method}`);
   };
 

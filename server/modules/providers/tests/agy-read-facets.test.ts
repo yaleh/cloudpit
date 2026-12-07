@@ -113,7 +113,7 @@ const realModelsOutput = [
   '',
 ].join('\n');
 
-test('the registry mounts agy with every read facet and a per-run capability row', () => {
+test('the registry mounts agy with every read facet and the resident host driver', () => {
   const provider = providerRegistry.resolveProvider('agy');
   assert.equal(provider.id, 'agy');
   assert.ok(provider.auth);
@@ -125,9 +125,11 @@ test('the registry mounts agy with every read facet and a per-run capability row
   assert.ok(provider.shell);
   assert.equal(provider.shell?.displayName, 'Antigravity');
 
-  // A new session's lifecycle is per-run; M1 mounts no resident driver.
-  assert.deepEqual(providerCapabilitiesService.resolveLifecycleModes('agy'), ['per-run']);
+  // A new session's lifecycle is still per-run; M2 (agy-provider-m2-resident-acp)
+  // mounted the resident ACP host driver, so resident is now a supported mode.
+  assert.deepEqual(providerCapabilitiesService.resolveLifecycleModes('agy'), ['per-run', 'resident']);
   assert.equal(providerCapabilitiesService.resolveDefaultLifecycleMode('agy'), 'per-run');
+  assert.ok(provider.hostDriver, 'M2 mounts the resident ACP host driver');
   const capabilities = providerCapabilitiesService.getProviderCapabilities('agy');
   assert.equal(capabilities.supportsTokenUsage, false);
   assert.equal(capabilities.supportsSessionForking, false);

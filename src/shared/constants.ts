@@ -420,7 +420,9 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     messageLabelKey: 'messageTypes.agy',
     messageLabelDefault: 'Antigravity',
     stripsProposedPlanEnvelope: false,
-    // Not resident-capable (`lifecycleModes: ['per-run']`), so this is never consulted.
+    // M2 made agy resident-capable (`lifecycleModes: ['per-run', 'resident']`),
+    // but the Shell still launches a fresh `agy` conversation rather than
+    // resuming the ACP-held one, so the terminal stays an ordinary entry.
     residentShellClosed: false,
     // M1 mounts the read facets only; no custom-model config editor is offered.
     modelConfigKind: 'none',

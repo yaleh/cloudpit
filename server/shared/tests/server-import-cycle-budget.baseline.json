@@ -6,7 +6,7 @@
     "static": 1301,
     "dynamic": 3
   },
-  "nodeCount": 112,
+  "nodeCount": 114,
   "directoryManifest": [
     ".",
     "modules/architecture",
@@ -119,6 +119,8 @@
     "modules/quay/service",
     "modules/quay/task",
     "modules/providers/list/agy",
+    "modules/providers/list/agy/acp",
+    "modules/providers/list/agy/host",
     "modules/providers/list/agy/sessions"
   ],
   "cycleGroups": {
