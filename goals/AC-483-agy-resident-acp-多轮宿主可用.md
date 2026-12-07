@@ -1,7 +1,7 @@
 ---
 id: AC-483
 title: agy resident ACP 多轮宿主可用
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-058
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -16,6 +16,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-07T17:04:53.459Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured
