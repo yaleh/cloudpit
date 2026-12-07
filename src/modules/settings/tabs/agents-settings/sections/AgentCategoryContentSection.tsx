@@ -3,6 +3,7 @@ import { McpServers } from '@/modules/mcp';
 import { ProviderSkills } from '@/modules/skills';
 import { PROVIDER_DESCRIPTORS } from '@/shared/constants';
 import AccountContent from '@/modules/settings/tabs/agents-settings/sections/content/AccountContent';
+import AgyCustomEndpointContent from '@/modules/settings/tabs/agents-settings/sections/content/AgyCustomEndpointContent';
 import CodexProvidersContent from '@/modules/settings/tabs/agents-settings/sections/content/CodexProvidersContent';
 import ModelsContent from '@/modules/settings/tabs/agents-settings/sections/content/ModelsContent';
 import PermissionsContent from '@/modules/settings/tabs/agents-settings/sections/content/PermissionsContent';
@@ -102,11 +103,17 @@ export default function AgentCategoryContentSection({
       )}
 
       {selectedCategory === 'models' && (
-        // The panel is chosen from the provider table, not from a provider-id branch: a provider
-        // whose descriptor declares an upstream registry gets the registry + bound model library.
-        PROVIDER_DESCRIPTORS[selectedAgent].showsUpstreamProviderRegistry
-          ? <CodexProvidersContent agent={selectedAgent} />
-          : <ModelsContent agent={selectedAgent} />
+        <div className="space-y-6">
+          {/* agy's own transport surface: the Gemini-compatible custom endpoint. It sits
+              above the catalog so an operator configures the route, then picks its models. */}
+          {selectedAgent === 'agy' && <AgyCustomEndpointContent />}
+          {/* The panel is chosen from the provider table, not from a provider-id branch: a
+              provider whose descriptor declares an upstream registry gets the registry +
+              bound model library. */}
+          {PROVIDER_DESCRIPTORS[selectedAgent].showsUpstreamProviderRegistry
+            ? <CodexProvidersContent agent={selectedAgent} />
+            : <ModelsContent agent={selectedAgent} />}
+        </div>
       )}
 
       {selectedCategory === 'skills' && selectedAgent !== 'opencode' && (

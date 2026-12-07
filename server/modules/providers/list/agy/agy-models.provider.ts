@@ -147,7 +147,50 @@ export class AgyProviderModels implements IProviderModels {
     return this.source;
   }
 
+  /**
+   * The catalog the picker shows: the CLI's own list plus the custom models declared in
+   * agy's `settings.json` (`customModelsConfig.customModels`).
+   *
+   * CUSTOM MODELS ARE READ ON EVERY CALL, not cached with the CLI list: a Settings save
+   * projects them into that file and the next picker read must see them without waiting out
+   * the five-minute catalog TTL. Each entry is keyed by its customModels id (the value agy
+   * accepts in `session/set_model`), labelled by its `label` (or the id), and the file's own
+   * `modelName` marks the default.
+   */
   async getSupportedModels(): Promise<ProviderModelsDefinition> {
+    const base = await this.baseCatalog();
+    const custom = await this.readCustomModels();
+    return custom ?? base;
+  }
+
+  async getCurrentActiveModel(): Promise<ProviderCurrentActiveModel> {
+    const catalog = await this.getSupportedModels();
+    try {
+      const settings = await this.readAgySettings();
+      if (settings === null) {
+        return buildDefaultProviderCurrentActiveModel(catalog);
+      }
+      const recorded = readOptionalString(settings.model)
+        ?? readOptionalString(settings.modelName);
+      if (!recorded) {
+        return buildDefaultProviderCurrentActiveModel(catalog);
+      }
+
+      // agy records the human-readable name in settings.json; older builds may
+      // record the id. Accept either by matching the label first, then the id.
+      const byLabel = catalog.OPTIONS.find((option) => option.label === recorded);
+      if (byLabel) {
+        return { model: byLabel.value };
+      }
+      const byValue = catalog.OPTIONS.find((option) => option.value === recorded);
+      return { model: byValue ? byValue.value : catalog.DEFAULT };
+    } catch {
+      return buildDefaultProviderCurrentActiveModel(catalog);
+    }
+  }
+
+  /** The CLI-discovered catalog (or the measured fallback), cached for `CATALOG_TTL_MS`. */
+  private async baseCatalog(): Promise<ProviderModelsDefinition> {
     if (this.cached && this.now() < this.cached.expiresAt) {
       this.source = this.cached.source;
       return this.cached.models;
@@ -165,8 +208,7 @@ export class AgyProviderModels implements IProviderModels {
     }
   }
 
-  async getCurrentActiveModel(): Promise<ProviderCurrentActiveModel> {
-    const catalog = await this.getSupportedModels();
+  private async readAgySettings(): Promise<Record<string, unknown> | null> {
     try {
       const settingsPath = path.join(
         this.homeDir(),
@@ -174,23 +216,67 @@ export class AgyProviderModels implements IProviderModels {
         'antigravity-cli',
         'settings.json',
       );
-      const settings = readObjectRecord(JSON.parse(await this.readTextFile(settingsPath))) ?? {};
-      const recorded = readOptionalString(settings.model);
-      if (!recorded) {
-        return buildDefaultProviderCurrentActiveModel(catalog);
-      }
-
-      // agy records the human-readable name in settings.json; older builds may
-      // record the id. Accept either by matching the label first, then the id.
-      const byLabel = catalog.OPTIONS.find((option) => option.label === recorded);
-      if (byLabel) {
-        return { model: byLabel.value };
-      }
-      const byValue = catalog.OPTIONS.find((option) => option.value === recorded);
-      return { model: byValue ? byValue.value : catalog.DEFAULT };
+      return readObjectRecord(JSON.parse(await this.readTextFile(settingsPath)));
     } catch {
-      return buildDefaultProviderCurrentActiveModel(catalog);
+      return null;
     }
+  }
+
+  /** The CLI catalog merged with agy's custom models; null when there are none to merge. */
+  private async readCustomModels(): Promise<ProviderModelsDefinition | null> {
+    const settings = await this.readAgySettings();
+    if (settings === null) {
+      return null;
+    }
+    const config = readObjectRecord(settings.customModelsConfig);
+    const entries = readObjectRecord(config?.customModels);
+    if (entries === null) {
+      return null;
+    }
+    const selected = readOptionalString(settings.modelName)
+      ?? readOptionalString(settings.model);
+    const custom = new Map<string, ProviderModelOption>();
+    for (const [key, rawEntry] of Object.entries(entries)) {
+      const entry = readObjectRecord(rawEntry);
+      if (entry === null || !readOptionalString(entry.modelName)) {
+        continue;
+      }
+      custom.set(key, { value: key, label: readOptionalString(entry.label) ?? key });
+    }
+    if (custom.size === 0 && selected === undefined) {
+      return null;
+    }
+
+    // Start from a fresh CLI catalog so the merge never mutates the cached reading.
+    const base = this.cached?.models ?? AGY_PREDEFINED_MODELS;
+    const options = [...base.OPTIONS];
+    let defaultModel = base.DEFAULT;
+    let selectedIsCustomEntry = false;
+    for (const [key, option] of custom) {
+      if (!options.some((candidate) => candidate.value === key)) {
+        options.push(option);
+      }
+      if (selected !== undefined) {
+        const entry = readObjectRecord(entries[key]);
+        const entryUrl = entry === null ? null : readOptionalString(entry.modelName);
+        if (selected === key || selected === option.label || selected === entryUrl) {
+          defaultModel = key;
+          selectedIsCustomEntry = true;
+        }
+      }
+    }
+    // A top-level model URL that is not declared as a custom entry is still the selected
+    // model agy dials; surface it so the picker can render the active choice.
+    if (
+      !selectedIsCustomEntry
+      && selected !== undefined
+      && !options.some((option) => option.value === selected || option.label === selected)
+      && (selected.includes(':') || selected.includes('/'))
+    ) {
+      options.push({ value: selected, label: selected });
+      defaultModel = selected;
+    }
+    return { OPTIONS: options, DEFAULT: defaultModel };
   }
 
   private async discover(): Promise<ProviderModelsDefinition> {

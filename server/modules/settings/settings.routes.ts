@@ -144,5 +144,29 @@ export function createSettingsRouter(
       res.status(200).set('ETag', `"${reading.version}"`).json(reading);
     } catch (error) { next(error); }
   });
+
+  // The agy Gemini-compatible custom endpoint (Settings → Agents → agy). GET reports the
+  // saved endpoint fields and only whether a `GEMINI_API_KEY` is stored (`secret.set`) — never
+  // the value. PUT is guarded by the content hash it was based on (`expectedVersion` in the
+  // body, or `If-Match`), so a stale save is a 409 rather than a silent overwrite. `secret`, when
+  // present, is write-only: it lands in its own mode-600 file and never in the JSON document.
+  router.get('/agy/custom-endpoint', respond(() => service.getAgyCustomEndpoint()));
+  router.post(
+    '/agy/custom-endpoint/test',
+    respond((req) => service.testAgyCustomEndpointConnection({ body: req.body })),
+  );
+  router.put('/agy/custom-endpoint', async (req, res, next) => {
+    try {
+      const header = req.get('if-match');
+      const headerVersion = header === undefined
+        ? undefined
+        : header.replace(/^W\//, '').replace(/^"|"$/g, '');
+      const reading = await service.updateAgyCustomEndpoint({
+        body: req.body,
+        headerVersion,
+      });
+      res.status(200).set('ETag', `"${reading.version}"`).json(reading);
+    } catch (error) { next(error); }
+  });
   return router;
 }

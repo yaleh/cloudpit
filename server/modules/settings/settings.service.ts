@@ -4,6 +4,10 @@ import { readExpectedVersion } from '@/shared/settings-file.js';
 import { AppError } from '@/shared/utils.js';
 
 import {
+  createAgyCustomEndpointOperations,
+} from './agy-custom-endpoint.service.js';
+import type { AgyCustomEndpointSource } from './agy-custom-endpoint.settings.js';
+import {
   createCodexModelProvidersOperations,
   type CodexModelProvidersPort,
 } from './codex-model-providers.service.js';
@@ -181,6 +185,13 @@ type SettingsDependencies = {
    * file so this assembled service does not grow the registry's file and transport rules.
    */
   codexModelProviders?: CodexModelProvidersPort;
+  /**
+   * The agy Gemini-compatible custom endpoint (Settings → Agents → agy).
+   *
+   * Optional for the same reason as the Codex registry: existing service criteria keep the
+   * dependency object they always had, while `settings.module.ts` always supplies it.
+   */
+  agyCustomEndpoint?: AgyCustomEndpointSource;
 };
 
 /** The only lifetimes a personal access token may request, in days. */
@@ -318,6 +329,7 @@ export function createSettingsService(dependencies: SettingsDependencies) {
     // The Codex provider registry's two endpoints are a distinct file-backed concern; they are
     // composed here so `settings.module.ts` still builds one service.
     ...createCodexModelProvidersOperations(dependencies.codexModelProviders),
+    ...createAgyCustomEndpointOperations(dependencies.agyCustomEndpoint),
     listCredentials(userId: number, credentialType: string | null) {
       return { credentials: dependencies.credentials.list(userId, credentialType) };
     },
