@@ -6,7 +6,7 @@
     "static": 1301,
     "dynamic": 3
   },
-  "nodeCount": 110,
+  "nodeCount": 112,
   "directoryManifest": [
     ".",
     "modules/architecture",
@@ -117,7 +117,9 @@
     "modules/quay/fleet",
     "modules/quay/read",
     "modules/quay/service",
-    "modules/quay/task"
+    "modules/quay/task",
+    "modules/providers/list/agy",
+    "modules/providers/list/agy/sessions"
   ],
   "cycleGroups": {
     "G1": [],

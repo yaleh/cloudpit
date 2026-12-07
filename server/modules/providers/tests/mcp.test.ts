@@ -316,8 +316,14 @@ test('providerMcpService global adder writes to all providers and rejects unsupp
       workspacePath,
     });
 
-    assert.equal(globalResult.length, 4);
-    assert.ok(globalResult.every((entry) => entry.created === true));
+    // agy mounts only the user scope (`~/.gemini/config/mcp_config.json`) and
+    // only the stdio transport, so a project-scope HTTP add reaches four of the
+    // five registered providers and is honestly rejected for agy.
+    assert.equal(globalResult.length, 5);
+    assert.equal(globalResult.filter((entry) => entry.created).length, 4);
+    const agyEntry = globalResult.find((entry) => entry.provider === 'agy');
+    assert.ok(agyEntry, 'the global adder must account for agy');
+    assert.equal(agyEntry.created, false, 'agy must reject a project-scope MCP write');
 
     const claudeProject = await readJson(path.join(workspacePath, '.mcp.json'));
     assert.ok((claudeProject.mcpServers as Record<string, unknown>)['global-http']);

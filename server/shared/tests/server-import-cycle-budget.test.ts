@@ -389,6 +389,17 @@ const MANIFEST_PIN: readonly string[] = [
   'modules/providers/list/codex/sessions',
   'modules/providers/list/cursor',
   'modules/providers/list/opencode',
+  // TWENTY-FOURTH RECORDED CHANGE (2026-12-08, agy-provider-m1-read-facets):
+  // the new `agy` (Antigravity) read-facet provider and its `sessions/`
+  // subpackage are registered under AC-394 (c)'s escape hatch. The package
+  // root imports both one-way, `providers/shared/{base,mcp,skills}` are the
+  // same shared leaves every other provider imports, `sessions/` points at the
+  // `modules/database` barrel (which never points back at providers), and no
+  // directory imports the root back, so the direction is one-way and no SCC
+  // member is added — `sccs=[]` and every cycle group are untouched.
+  // `directoryManifest` and `nodeCount` rise 110 -> 112.
+  'modules/providers/list/agy',
+  'modules/providers/list/agy/sessions',
   'modules/providers/services',
   // SEVENTEENTH RECORDED CHANGE (2026-11-08,
   // gap-routine-architecture-analysis-server-providers-services-god-package):

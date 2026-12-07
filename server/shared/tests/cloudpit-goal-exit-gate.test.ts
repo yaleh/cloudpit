@@ -171,6 +171,13 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'modules/providers/list/codex/sessions',
   'modules/providers/list/cursor',
   'modules/providers/list/opencode',
+  // TWENTY-THIRD RECORDED CHANGE (2026-12-08, agy-provider-m1-read-facets):
+  // the new `agy` (Antigravity) read-facet provider and its `sessions/`
+  // subpackage. Added here and to cloudpit-goal-exit-gate.baseline.json
+  // together, exactly as the recorded-change contract requires; the AC-394
+  // cycle groups are unchanged (`sccs=[]`).
+  'modules/providers/list/agy',
+  'modules/providers/list/agy/sessions',
   'modules/providers/services',
   // SEVENTH RECORDED CHANGE (2026-11-08,
   // gap-routine-architecture-analysis-server-providers-services-god-package):
