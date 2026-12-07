@@ -1,7 +1,7 @@
 ---
 id: agy-provider-m1-read-facets
 title: agy provider M1：注册 provider 与只读面（auth/models/MCP/skills/summaries+transcript）
-status: todo
+status: ready
 labels:
   - feature
 parent: null
