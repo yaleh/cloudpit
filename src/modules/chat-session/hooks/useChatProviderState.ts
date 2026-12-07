@@ -78,9 +78,7 @@ const FALLBACK_PERMISSION_MODES: Record<LLMProvider, PermissionMode[]> = {
   cursor: ['default', 'acceptEdits', 'bypassPermissions', 'plan'],
   codex: ['default', 'acceptEdits', 'bypassPermissions'],
   opencode: ['default', 'acceptEdits', 'bypassPermissions', 'plan'],
-  // Mirrors `PROVIDER_CAPABILITIES.agy`: the three modes `session/new`
-  // advertises, mapped onto the app's permission-mode vocabulary.
-  agy: ['default', 'acceptEdits', 'plan'],
+  agy: ['default', 'acceptEdits', 'plan'], // mirrors PROVIDER_CAPABILITIES.agy
 };
 
 type ProviderCapabilities = {
