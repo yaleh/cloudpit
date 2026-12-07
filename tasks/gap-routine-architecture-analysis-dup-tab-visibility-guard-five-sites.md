@@ -39,16 +39,33 @@ Extract one generic guard (e.g. src/shared/hooks/useEnsureTabVisible.ts taking v
 - statement: 修复后 `<none>` 不再以同一 subject 复发（同 concept_key 的后续记录数应为 0）
 - recorded_at: 2026-12-07T11:53:47.473Z
 
+## 处置
+已按 Requested action 实施（提交 d6a6e3e34）：新增 `src/shared/hooks/useEnsureTabVisible.ts`，签名
+`(visible, tab, activeTab, setActiveTab)`；`WorkspaceMain` 的 tasks/browser/shell 三个内联 effect 与
+`useEnsureQuayTabVisible`/`useEnsureArchitectureTabVisible` 两个 per-tab hook 全部改为委托该守卫。
+
+逐条判据实跑证据：
+- 证据 1（两 hook 文件无本地 useEffect 体）：`grep -n "useEffect" src/modules/quay/hooks/useQuayTabVisibility.ts src/modules/architecture/hooks/useArchitectureTabVisibility.ts` → 无命中。
+- 证据 2（WorkspaceMain 无内联 tasks/browser/shell 守卫）：`grep -n "activeTab === 'tasks'\|activeTab === 'browser'\|activeTab === 'shell'" src/modules/project-workspace/WorkspaceMain.tsx` → 仅余渲染/挂载闸门（471/478/505/561/564），不存在 `!visible && activeTab === X -> setActiveTab('chat')` 内联守卫；三个调用点改为 `useEnsureTabVisible(...)`（243/244/322）。
+- 证据 3（quayTabVisibility + architectureTab 绿）：`npx vitest run src/modules/quay/tests/quayTabVisibility.test.tsx src/modules/architecture/tests/architectureTab.test.tsx` → 2 files / 132 tests passed。
+- 证据 4（WorkspaceMain 相关测试）：`npx vitest run src/modules/chat/tests/chatBannersPaused.test.ts src/modules/chat/tests/chatMessageLocate.test.tsx src/modules/project-workspace/tests/workspaceTabsResponsive.test.tsx` → 3 files / 29 tests passed。
+- 证据 5（directory SCC 读数）：`bash scripts/with-memory-cap.sh tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test server/shared/tests/frontend-import-cycle-budget.test.ts` → 15/15 passed；CYCLE_GROUPS 为空，目录 SCC 读数 0。
+- 证据 6（类型）：`npm run typecheck` → 通过（client/server/scripts 三个 project 均无错）。
+
+ADR-007 dark-axis record:
+- L_D src directory SCC: cycles=0
+
 ## AC
-- [ ] `.quay/routine-findings.jsonl` 中 finding `dup-tab-visibility-guard-five-sites`（routine `architecture-analysis`，runId `architecture-analysis-1796644427473`）所描述的问题被复核并处置
-- [ ] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
+- [x] `.quay/routine-findings.jsonl` 中 finding `dup-tab-visibility-guard-five-sites`（routine `architecture-analysis`，runId `architecture-analysis-1796644427473`）所描述的问题被复核并处置
+- [x] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
 
 ## DoD
-- [ ] 上面的判据实跑通过
-- [ ] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+- [x] 上面的判据实跑通过
+- [x] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
 
 ## Touches
 - `src/modules/quay/hooks/useQuayTabVisibility.ts`
 - `src/modules/architecture/hooks/useArchitectureTabVisibility.ts`
 - `src/modules/project-workspace/WorkspaceMain.tsx`
+- `src/shared/hooks/useEnsureTabVisible.ts`
 - `tasks/gap-routine-architecture-analysis-dup-tab-visibility-guard-five-sites.md`
