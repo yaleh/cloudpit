@@ -94,12 +94,13 @@ test('a provider with no stored model falls back to its own default, not another
 test('an empty codex catalog falls back to a model the packaged CLI can run', async () => {
   // beforeEach cleared localStorage, and the mocked `providers.models` answers
   // `data: null`, so the catalog never arrives: the first paint shows the
-  // fallback. It must be a model the packaged CLI still offers — `gpt-5.4`
-  // returns model_not_found before the catalog replaces it.
+  // fallback. It must be the model the packaged CLI marks as its account
+  // default (`gpt-6.2-sol` on @openai/codex 0.166.0, 2026-12-08) — a retired
+  // slug returns model_not_found before the catalog replaces it.
   const { result } = await renderProviderState();
 
   await waitFor(() => {
-    assert.equal(result.current.providerModels.codex, 'gpt-5.6-sol');
+    assert.equal(result.current.providerModels.codex, 'gpt-6.2-sol');
   });
 });
 
