@@ -327,16 +327,31 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // process alive and the next prompt is accepted, which is the one measured
     // resident feature; model and mode changes were measured on a live ACP
     // session by the M0 contract (`session/set_model` / `session/set_mode`).
-    // Headless mode exposes no interactive permission prompt, so
-    // `supportsPermissionRequests` stays false in both modes; its tool denials
-    // are reported as turn failures by the per-run runtime.
+    //
+    // The three permission modes are the ones `session/new` advertises
+    // (`default`, `accept-edits`, `plan`), named in the app's own vocabulary:
+    // `agyModeId` maps them onto those ids and the resident host driver sends
+    // the mapping through `session/set_mode` when a session is reconfigured.
+    //
+    // `supportsPermissionRequests` describes the provider's bridge, not each
+    // lifecycle mode. M3 measured one `session/request_permission` in a real
+    // browser — allow runs the tool, deny leaves it unexecuted and ends the
+    // turn, and no connected browser is refused immediately — and the resident
+    // driver places that same card on the shared approval ledger Claude and
+    // Codex use. The per-run headless runtime cannot prompt (headless `--print`
+    // auto-denies and the runtime reports that as a turn failure, never a silent
+    // success), and its `permissions` facet is the SAME shared ledger, so a
+    // headless turn emits no request and therefore cannot leave an unsettled
+    // pending behind. True here is the honest answer for the provider as a
+    // whole; the per-run arm in `agy-permission-bridge.test.ts` pins that it
+    // still emits no request and ends normally.
     provider: 'agy',
-    permissionModes: ['default'],
+    permissionModes: ['default', 'acceptEdits', 'plan'],
     defaultPermissionMode: 'default',
     supportsImages: false,
     supportsFiles: false,
     supportsAbort: true,
-    supportsPermissionRequests: false,
+    supportsPermissionRequests: true,
     supportsTokenUsage: false,
     supportsEffort: false,
     supportsMessageEditing: false,

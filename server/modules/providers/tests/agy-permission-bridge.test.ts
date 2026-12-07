@@ -10,6 +10,9 @@
  *     an `unattended_refused` notification and NO pending approval left behind;
  *   · connected but silent -> the bounded wait times out as a deny, never a hang;
  *   · a repeated request frame is the same question, not a second card.
+ *   · a PER-RUN headless turn emits no request at all and still ends normally —
+ *     the second half of the `supportsPermissionRequests: true` declaration,
+ *     whose `permissions` facet is this same shared ledger.
  *
  * The arms run against the committed fake `agy acp` executable through the
  * product's own spawn path, so the process/stdio framing is the shipped one.
@@ -49,6 +52,9 @@ const {
 } = await import('@/modules/providers/list/agy/acp/agy-acp-permissions.js');
 const { createApprovalRequestsService } = await import(
   '@/modules/providers/shared/base/approval-requests.service.js'
+);
+const { agyPerRunRuntime } = await import(
+  '@/modules/providers/list/agy/host/agy-runtime.provider.js'
 );
 
 type Frame = Record<string, unknown>;
@@ -457,4 +463,55 @@ test('(g) a turn with no writer denies instead of parking the agent', async () =
   } finally {
     await rig.dispose();
   }
+});
+
+// ---------------------------
+//--------------- (h) PER-RUN HEADLESS: NO REQUEST, TURN ENDS ------------
+/**
+ * The `supportsPermissionRequests: true` declaration describes the provider's
+ * bridge, not every lifecycle mode. This arm pins the other half: the per-run
+ * headless runtime the same provider mounts never emits a request (headless
+ * `--print` cannot prompt) and still completes its turn normally. The prompt is
+ * the ACP arm's own permission trigger, so "no card" is a property of the mode,
+ * not of the text.
+ */
+test('(h) a per-run headless turn emits no permission request and ends normally', async () => {
+  const sandbox = await createFakeAgySandbox();
+  const envKeys = ['AGY_BIN', 'HOME', 'AGY_CUSTOM_ENDPOINT_SETTINGS_PATH'] as const;
+  const saved = new Map<string, string | undefined>(envKeys.map((key) => [key, process.env[key]]));
+  process.env.AGY_BIN = path.join(sandbox.dir, 'bin', 'agy');
+  process.env.HOME = sandbox.homeDir;
+  process.env.AGY_CUSTOM_ENDPOINT_SETTINGS_PATH = path.join(sandbox.dir, 'no-endpoint.json');
+  const writer = createWriter();
+  const perRunSessionId = 'agy-m3-per-run';
+  try {
+    await agyPerRunRuntime.run(
+      'FAKE_AGY_PERMISSION headless arm',
+      { sessionId: perRunSessionId, cwd: sandbox.dir },
+      writer,
+      createContext(),
+    );
+  } finally {
+    for (const key of envKeys) {
+      const value = saved.get(key);
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    await sandbox.dispose();
+  }
+
+  assert.equal(permissionFrame(writer), null, 'headless mode must not draw an approval card');
+  assert.equal(
+    agyPerRunRuntime.permissions.listPending(perRunSessionId).length,
+    0,
+    'the shared approval ledger must hold no wait for a headless turn',
+  );
+  assert.equal(framesOfKind(writer, 'error').length, 0, 'a normal headless turn must not report an error');
+
+  const complete = framesOfKind(writer, 'complete').at(-1);
+  assert.ok(complete, 'the headless turn must end with its terminal frame');
+  assert.equal(complete.exitCode, 0);
+  assert.equal(complete.success, true);
+
+  console.log(`[agy-permission] per-run headless cards=0 stop=${String(complete.success)}`);
 });

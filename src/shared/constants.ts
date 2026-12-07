@@ -416,7 +416,9 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     displayName: 'Antigravity',
     vendorLabel: 'Google',
     loginTitle: 'Antigravity CLI Login',
-    loginCommand: 'agy install',
+    // `agy install` only configures PATH/shell settings; the login flow is the
+    // ACP terminal auth (`agy acp --login` logs in with Google, then exits).
+    loginCommand: 'agy acp --login',
     messageLabelKey: 'messageTypes.agy',
     messageLabelDefault: 'Antigravity',
     stripsProposedPlanEnvelope: false,

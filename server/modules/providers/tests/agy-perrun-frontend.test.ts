@@ -303,7 +303,7 @@ test('the frontend descriptor, twelve locales and the API docs all name Antigrav
     "displayName: 'Antigravity'",
     "vendorLabel: 'Google'",
     "loginTitle: 'Antigravity CLI Login'",
-    "loginCommand: 'agy install'",
+    "loginCommand: 'agy acp --login'",
     "messageLabelKey: 'messageTypes.agy'",
   ]) {
     assert.ok(agyDescriptor.includes(field), `PROVIDER_DESCRIPTORS.agy must carry ${field}`);
