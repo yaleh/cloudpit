@@ -37,12 +37,21 @@ Import readNumericQuantity from '@shared/readNumericQuantity.js' in codex-token-
 - recorded_at: 2026-12-07T11:53:47.473Z
 
 ## AC
-- [ ] `.quay/routine-findings.jsonl` 中 finding `dup-codex-readquantity-recurrence`（routine `architecture-analysis`，runId `architecture-analysis-1796644427473`）所描述的问题被复核并处置
-- [ ] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
+- [x] `.quay/routine-findings.jsonl` 中 finding `dup-codex-readquantity-recurrence`（routine `architecture-analysis`，runId `architecture-analysis-1796644427473`）所描述的问题被复核并处置
+- [x] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
 
 ## DoD
-- [ ] 上面的判据实跑通过
-- [ ] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+- [x] 上面的判据实跑通过
+- [x] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+
+## Verification
+- `grep -c "function readQuantity" server/modules/providers/list/codex/sessions/codex-token-usage-normalization.ts` → 0；该文件改为 `import { readNumericQuantity } from '@shared/readNumericQuantity.js'`，7 处调用点全部换用共享实现。
+- Fresh loose-threshold archguard `detectDuplicates` over `src`/`server`/`shared`（`minStatements=2`, `minTokens=40`, `includeTests=false`, archguard 0.1.45）：develop 基线命中 group `bcd021ae77018633`（58 tokens / 4 statements / 7 lines，成员 `codex-token-usage-normalization.ts:36` + `shared/readNumericQuantity.ts:30`）；修复后 `total_groups=44` 且含 `shared/readNumericQuantity.ts` 的 group 数为 0（基线 `total_groups=45`）。
+- L_G archguard detectDuplicates: total_groups=44 groups_containing_readNumericQuantity=0 scanned_functions=17599
+- `tsx --test server/modules/providers/tests/codex-sessions.test.ts` → 16/16 pass（含 "Codex history and the token-usage endpoint describe the same snapshot"）。
+- `tsx --test server/modules/providers/tests/provider-token-usage.service.test.ts` → 22/22 pass。
+- `npm run typecheck` → exit 0（tsconfig.json + server/tsconfig.json + scripts/tsconfig.json 三个项目全绿）。
+- `shared/readNumericQuantity.ts` 的 Consumers 文档列表已补齐第三个消费者，不再 stale。
 
 ## Touches
 - `server/modules/providers/list/codex/sessions/codex-token-usage-normalization.ts`
