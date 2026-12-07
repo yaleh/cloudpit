@@ -997,6 +997,11 @@ const SPEC_BUDGET_MS: Record<string, number> = {
   // and AC-120's gate deadline (`timeoutMs: 260000`) outlasts it by 20 s so a crossing is written down before
   // the gate kills it — the same shape as the AC-109 / AC-172 / AC-254 entries above.
   'voice-trim.spec.ts': 240_000,
+  // The agy permission criterion: onboarding + project creation, a resident send, the Allow/Deny
+  // round trips through the real approval bridge, and the close-the-browser unattended leg.
+  // MEASURED 2026-12-08 on this worktree: `3 passed (21.2s)` for the whole invocation (boot, both
+  // servers and the browser launch included). 120_000 keeps ~5.7x headroom over that reading.
+  'agy-permission.spec.ts': 120_000,
 };
 
 /**
@@ -2667,6 +2672,72 @@ const seedCodexFakeShell = () => {
   fs.rmSync(CODEX_FAKE_READINGS, { force: true });
 };
 
+/**
+ * The agy permission criterion, and the fixtures ONLY its selection's server sees.
+ *
+ * The criterion drives the shipped `AgyHostDriver` through the real permission
+ * bridge, so the process the driver spawns has to be deterministic rather than
+ * the operator's authenticated CLI: a real `agy acp` needs a Google login the
+ * isolated HOME deliberately does not carry, and its turn timing is a model's.
+ * The stand-in `e2e/support/agy-fake-acp.mjs` speaks the measured 1.5.25 ACP
+ * dialect and records every permission decision it applies, so the spec's
+ * readings are the process's own account of whether the command executed.
+ *
+ * Three things are switched on for this selection and no other:
+ *
+ *   * `AGY_BIN` — the seam `agyResidentLaunchFacts` already reads instead of
+ *     resolving `agy` from PATH, so the driver spawns the stand-in;
+ *   * a `agy` shim first on the server's PATH, because the auth/model read
+ *     facets probe `agy --version` / `agy models` before the picker draws;
+ *   * a seeded OAuth token file under the isolated HOME, so the provider is
+ *     authenticated and selectable without a real credential.
+ */
+const AGY_PERMISSION_SPEC = 'agy-permission.spec.ts';
+const agyPermissionSelection = selectedSpecFiles().includes(AGY_PERMISSION_SPEC);
+
+/** The project the criterion's new session is created under; its own, like every spec's. */
+const AGY_PERMISSION_WORKSPACE = path.join(dataDir, 'agy-permission-workspace');
+/** The checked-in stand-in the driver spawns instead of the real CLI. */
+const AGY_FAKE_SOURCE = path.join(CONFIG_DIR, 'e2e', 'support', 'agy-fake-acp.mjs');
+/** The executing copy, named `agy` so the provider's PATH probes resolve it too. */
+const AGY_FAKE_BIN_DIR = path.join(dataDir, 'agy-fake-bin');
+const AGY_FAKE_BIN = path.join(AGY_FAKE_BIN_DIR, 'agy');
+/** Where the stand-in records every request, decision and executed tool call. */
+const AGY_FAKE_READINGS = path.join(dataDir, 'agy-fake-readings.json');
+/** The measured credential surface the auth facet reads (presence of a non-empty token = signed in). */
+const AGY_OAUTH_TOKEN_PATH = path.join(dataDir, '.gemini', 'antigravity-cli', 'antigravity-oauth-token');
+
+/** Provisions the fake CLI, the signed-in home and the criterion's workspace. */
+const seedAgyPermissionSelection = () => {
+  fs.mkdirSync(AGY_PERMISSION_WORKSPACE, { recursive: true });
+  fs.mkdirSync(AGY_FAKE_BIN_DIR, { recursive: true });
+  fs.copyFileSync(AGY_FAKE_SOURCE, AGY_FAKE_BIN);
+  fs.chmodSync(AGY_FAKE_BIN, 0o755);
+  fs.mkdirSync(path.dirname(AGY_OAUTH_TOKEN_PATH), { recursive: true });
+  fs.writeFileSync(
+    AGY_OAUTH_TOKEN_PATH,
+    `${JSON.stringify({
+      token: 'e2e-agy-token',
+      auth_method: 'oauth',
+      id_token_email: 'agy-e2e@example.com',
+    })}\n`,
+    { encoding: 'utf8', mode: 0o600 },
+  );
+  fs.rmSync(AGY_FAKE_READINGS, { force: true });
+};
+
+/**
+ * The PATH prefixes the selected criteria need in front of the operator's PATH.
+ *
+ * Built from BOTH selections rather than one entry per spread: a full-tree run
+ * names every spec, and a later `PATH:` key would replace the earlier one
+ * wholesale — silently taking the Codex shim away from its own criterion.
+ */
+const e2ePathPrefixes = [
+  ...(codexResidentSelection ? [CODEX_FAKE_SHELL_DIR] : []),
+  ...(agyPermissionSelection ? [AGY_FAKE_BIN_DIR] : []),
+];
+
 /** Workspace e2e/mobile-workspace-composer-layout.spec.ts reads its mobile cells in. */
 const MOBILE_LAYOUT_WORKSPACE = path.join(dataDir, 'mobile-layout-workspace');
 /** Session id that file navigates to, and the display name its header has to hold. */
@@ -3221,6 +3292,9 @@ if (isDataDirOwner) {
     seedCodexResidentWorkspace();
     seedCodexFakeShell();
   }
+  if (agyPermissionSelection) {
+    seedAgyPermissionSelection();
+  }
   seedMobileLayoutWorkspace();
   seedWorkSegmentTranscript();
   seedForkAnchorTranscript();
@@ -3676,6 +3750,10 @@ process.env.QUAY_E2E_CODEX_WORKSPACE = CODEX_RESIDENT_WORKSPACE;
 process.env.QUAY_E2E_CODEX_SEEDED_SESSION_ID = CODEX_RESIDENT_SEEDED_SESSION_ID;
 process.env.QUAY_E2E_CODEX_HOLD_MS = String(CODEX_FAKE_HOLD_MS);
 process.env.QUAY_E2E_CODEX_HOLD_MARKER = CODEX_FAKE_HOLD_MARKER;
+// Published for the agy permission criterion from the same run-owned paths its server is given. Assigned
+// unconditionally so a spec never reads a stale shell export; only this selection's SERVER gets them.
+process.env.QUAY_E2E_AGY_READINGS = AGY_FAKE_READINGS;
+process.env.QUAY_E2E_AGY_WORKSPACE = AGY_PERMISSION_WORKSPACE;
 // The criterion that watches the dock degrade needs to see the server's beat and its silence budget
 // inside one gate. Only this selection shortens them, and only on the *server*: the client reads the
 // numbers the server announces in its hello, so the spec itself carries no threshold literal.
@@ -4190,8 +4268,23 @@ export default defineConfig({
               CODEX_FAKE_HOLD_MARKER,
               CODEX_FAKE_SHELL_LOG,
               npm_config_prefix: CODEX_FAKE_SHELL_DIR,
-              PATH: `${CODEX_FAKE_SHELL_DIR}${path.delimiter}${process.env.PATH ?? ''}`,
             }
+          : {}),
+        // The agy permission criterion's three fixtures, and nothing else about the server changes. `AGY_BIN`
+        // is the launch seam the driver already reads; the PATH prefix is what makes the auth facet's
+        // `agy --version` probe and the model facet's `agy models` read resolve the stand-in; the readings
+        // path is the stand-in's own channel back to the spec. Absent from every selection that does not name
+        // this file, so other servers keep the real CLI (or no agy at all) on their PATH.
+        ...(agyPermissionSelection
+          ? {
+              AGY_BIN: AGY_FAKE_BIN,
+              QUAY_E2E_AGY_READINGS: AGY_FAKE_READINGS,
+            }
+          : {}),
+        // One PATH key for every fake CLI a selected criterion needs; two spread keys would let the
+        // later one replace the earlier one in a full-tree run.
+        ...(e2ePathPrefixes.length > 0
+          ? { PATH: [...e2ePathPrefixes, process.env.PATH ?? ''].join(path.delimiter) }
           : {}),
         // The turn-run path (SPEC §6) is what stamps a delivery's ORIGIN onto the run's options
         // (`DELIVERY_SOURCE_OPTION`) — and the stream-representation criterion reads exactly that

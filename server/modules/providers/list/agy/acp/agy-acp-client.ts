@@ -180,4 +180,16 @@ export class AgyAcpClient {
       outcome: { outcome: 'selected', optionId },
     });
   }
+
+  /**
+   * Answers one permission request with the ACP outcome the caller built.
+   *
+   * ACP's outcome is either `{outcome:'selected', optionId}` or
+   * `{outcome:'cancelled'}`; the permission bridge chooses between them from the
+   * options the agent actually offered, so this verb must not narrow the reply
+   * to the measured `allow`/`deny` pair.
+   */
+  respondPermissionResult(requestId: number | string, result: unknown): void {
+    this.connection.respondToServerRequest(requestId, result);
+  }
 }

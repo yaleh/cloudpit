@@ -8,6 +8,11 @@ import {
   normalizeAgyAcpUpdate,
 } from '@/modules/providers/list/agy/acp/agy-acp-normalize.js';
 import {
+  createAgyPermissionBroker,
+  type AgyPermissionBroker,
+} from '@/modules/providers/list/agy/acp/agy-acp-permissions.js';
+import type { ApprovalRequestsService } from '@/modules/providers/shared/base/approval-requests.service.js';
+import {
   agyResidentCwd,
   agyResidentLaunchFacts,
   agyResidentModel,
@@ -53,6 +58,12 @@ export type AgyHostDriverOptions = {
   interruptGraceMs?: number;
   /** How long `session/close` may take before the group kill proceeds. */
   closeRequestMs?: number;
+  /** Browsers connected right now; 0 (the default) means every permission request is unattended. */
+  connectedClientCount?: () => number;
+  /** Client approval wait ceiling; defaults to the shared approval timeout. */
+  approvalTimeoutMs?: number;
+  /** The shared pending-approval registry; injectable for an isolated test owner. */
+  approvalRequests?: ApprovalRequestsService;
 };
 
 /** How long `interrupt` waits for a cancel to surface before settling locally. */
@@ -91,6 +102,13 @@ type PendingLaunch = {
 export class AgyHostDriver implements IProviderHostDriver {
   readonly multiplexedHost = false;
 
+  /**
+   * The ACP permission bridge: the client protocol is shared with Claude and
+   * Codex, and the per-session state it needs is this driver's own (which turn
+   * is in flight, which writer delivers it, whether anyone is watching).
+   */
+  readonly permissions: AgyPermissionBroker;
+
   private readonly createConnection: (launch: AgyAcpLaunch) => AgyAcpConnection;
   private readonly driverLaunch: AgyAcpLaunch;
   private readonly hostPort: AgyAcpResidentHostPort | null;
@@ -113,6 +131,23 @@ export class AgyHostDriver implements IProviderHostDriver {
     this.hostPort = options.host ?? null;
     this.interruptGraceMs = options.interruptGraceMs ?? DEFAULT_INTERRUPT_GRACE_MS;
     this.closeRequestMs = options.closeRequestMs ?? DEFAULT_CLOSE_REQUEST_MS;
+    this.permissions = createAgyPermissionBroker({
+      resolveAppSession: (providerSessionId, hostId) => {
+        const session = this.sessionForProviderSession(providerSessionId);
+        if (session) {
+          return session.appSessionId;
+        }
+        // ACP names the session on every measured request, but a request that
+        // omits it still has exactly one owner on a multiplexedHost=false host.
+        const onHost = [...this.sessions.values()].filter((candidate) => candidate.hostId === hostId);
+        return onHost.length === 1 ? onHost[0].appSessionId : null;
+      },
+      writerFor: (appSessionId) => this.activeTurns.get(appSessionId)?.writer ?? null,
+      // 0 connected clients (the default) makes every permission unattended.
+      connectedClientCount: options.connectedClientCount ?? (() => 0),
+      approvalTimeoutMs: options.approvalTimeoutMs,
+      approvalRequests: options.approvalRequests,
+    });
   }
 
   /** Starts the process and reports its pid on the host record. */
@@ -255,6 +290,7 @@ export class AgyHostDriver implements IProviderHostDriver {
     void reason;
     const session = this.sessions.get(appSessionId);
     if (session) {
+      await this.permissions.settleSession(appSessionId);
       settleAgyTurn(session, { stopReason: null, error: 'Session unbound.' });
       await this.closeProviderSession(host.hostId, session);
       this.sessions.delete(appSessionId);
@@ -274,6 +310,7 @@ export class AgyHostDriver implements IProviderHostDriver {
     }
     this.closedHostIds.add(host.hostId);
     for (const session of sessions) {
+      await this.permissions.settleSession(session.appSessionId);
       settleAgyTurn(session, { stopReason: null, error: 'Host closed.' });
       await this.closeProviderSession(host.hostId, session);
       this.sessions.delete(session.appSessionId);
@@ -377,11 +414,13 @@ export class AgyHostDriver implements IProviderHostDriver {
         this.sink?.activity(session.appSessionId);
       }
     });
-    client.onPermissionRequest((id) => {
-      // Permission prompts are M3's subject (AC-484). Answering `deny` is the
-      // honest M2 behaviour: the agent is not left parked, and no tool is
-      // approved by a client that has no user-facing approval surface.
-      client.respondPermission(id, 'deny');
+    client.onPermissionRequest((id, request) => {
+      this.permissions.handlePermissionRequest(
+        hostId,
+        id,
+        request,
+        (result) => client.respondPermissionResult(id, result),
+      );
     });
     this.clients.set(hostId, client);
     return client;
@@ -572,6 +611,7 @@ export class AgyHostDriver implements IProviderHostDriver {
   private handleExit(hostId: string, reason: string): void {
     for (const session of this.sessions.values()) {
       if (session.hostId !== hostId) continue;
+      void this.permissions.settleSession(session.appSessionId);
       settleAgyTurn(session, { stopReason: null, error: `agy acp exited (${reason}).` });
       this.removeTurnLease(session);
       this.activeTurns.delete(session.appSessionId);

@@ -87,7 +87,11 @@ export function normalizeAgyAcpUpdate(
   options: AgyAcpNormalizeOptions,
 ): NormalizedMessage[] {
   const kind = typeof update.sessionUpdate === 'string' ? update.sessionUpdate : '';
-  const sessionId = options.providerSessionId || options.sessionId;
+  // Every frame is addressed by the APP session id. The provider-native ACP id
+  // is a detail of this conversation (`session_created` / `complete` carry it);
+  // addressing transcript rows with it would drop them from the view the client
+  // is actually showing.
+  const sessionId = options.sessionId;
   const base = { provider: PROVIDER, sessionId };
 
   if (kind === 'agent_message_chunk' || kind === 'user_message_chunk') {
@@ -145,16 +149,18 @@ export function normalizeAgyAcpUpdate(
     const status = readString(update, 'status');
     const failed = status === 'failed';
     if (status === 'completed' || failed) {
+      // The canonical live shape: the output rides in `content`/`isError` at
+      // the top level, which is what the client folds onto the matching
+      // `tool_use`. Nesting it under `toolResult` (M2 did) leaves the live
+      // transcript row with no string to render.
       return [createNormalizedMessage({
         ...base,
         id: toolCallId,
         kind: 'tool_result',
         toolId: toolCallId,
         toolName: readString(update, 'name') ?? undefined,
-        toolResult: {
-          content: readToolOutput(update) ?? (failed ? 'Tool call failed' : ''),
-          isError: failed,
-        },
+        content: readToolOutput(update) ?? (failed ? 'Tool call failed' : ''),
+        isError: failed,
         status: status ?? undefined,
       })];
     }
@@ -214,7 +220,8 @@ export function normalizeAgyAcpUpdate(
 export function createAgyAcpStreamEnd(options: AgyAcpNormalizeOptions): NormalizedMessage {
   return createNormalizedMessage({
     provider: PROVIDER,
-    sessionId: options.providerSessionId || options.sessionId,
+    // Same app-session addressing as every other frame in this turn.
+    sessionId: options.sessionId,
     kind: 'stream_end',
     blockKey: options.blockKey,
     role: 'assistant',

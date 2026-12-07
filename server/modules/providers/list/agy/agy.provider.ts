@@ -6,8 +6,10 @@ import { AgySkillsProvider } from '@/modules/providers/list/agy/agy-skills.provi
 import { AgyHostDriver } from '@/modules/providers/list/agy/host/agy-host-driver.provider.js';
 import { AgySessionSynchronizer } from '@/modules/providers/list/agy/sessions/agy-session-synchronizer.provider.js';
 import { AgySessionsProvider } from '@/modules/providers/list/agy/sessions/agy-sessions.provider.js';
+import { approvalRequests } from '@/modules/providers/shared/base/approval-requests.service.js';
 import { AbstractProvider } from '@/modules/providers/shared/base/abstract.provider.js';
 import { sessionHostManager } from '@/modules/session-hosts/index.js';
+import { readConnectedClientCount } from '@/shared/ports/connected-clients.port.js';
 import type {
   IProviderAuth,
   IProviderHostDriver,
@@ -47,6 +49,19 @@ const agyRuntime: IProviderRuntime = {
   },
   abort(): boolean {
     return false;
+  },
+  /**
+   * The facet `provider-runtime.service.resolveToolApproval` fans out to.
+   *
+   * ACP permission requests are answered by the resident driver, and the
+   * client's `chat.permission-response` reaches the pending wait through this
+   * facet. It is the shared approval registry, not a second one.
+   */
+  permissions: {
+    resolve: approvalRequests.resolveToolApproval,
+    listPending: approvalRequests.getPendingApprovalsForSession,
+    classifyMissingApproval: approvalRequests.classifyMissingApproval,
+    readApprovalDecision: approvalRequests.readApprovalDecision,
   },
 };
 
@@ -97,6 +112,10 @@ export class AgyProvider extends AbstractProvider {
    */
   readonly residentHostDriver: AgyHostDriver = new AgyHostDriver({
     host: sessionHostManager,
+    // Read at call time: a resident turn can outlive the page that opened it,
+    // and the answer the permission bridge needs is whether anyone is watching
+    // *now*.
+    connectedClientCount: () => readConnectedClientCount(),
   });
 
   /** The same instance under the facet every provider mounts. */
