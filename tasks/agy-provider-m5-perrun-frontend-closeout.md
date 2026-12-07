@@ -39,9 +39,12 @@ goal_ac: AC-486
 - server/modules/providers/list/agy/agy.provider.ts
 - server/modules/providers/services/provider-capabilities.service.ts
 - server/modules/providers/tests/agy-perrun-frontend.test.ts (new)
+- server/modules/providers/tests/fixtures/fake-agy.mjs
 - e2e/agy-provider-select.spec.ts (new)
+- e2e/support/agy-fake-acp.mjs
 - playwright.config.ts
 - public/api-docs.html
+- docs/proposals/agy-provider-integration.md
 - src/modules/provider-auth/ProviderLoginModal.tsx
 - src/modules/chat/transcript/ProviderSelectionEmptyState.tsx
 - src/modules/provider-auth/hooks/useProviderAuthStatus.ts
