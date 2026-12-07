@@ -1,7 +1,7 @@
 ---
 id: agy-provider-m5-perrun-frontend-closeout
 title: agy provider M5：headless per-run 兜底、i18n/API 文档与棘轮收尾
-status: ready
+status: done
 labels:
   - feature
 parent: null
