@@ -1,7 +1,7 @@
 ---
 id: gap-codex-model-catalog-drift
 title: Codex curated 模型目录与打包 CLI 账户目录漂移：重测并对齐
-status: todo
+status: ready
 labels:
   - gap
   - defect
