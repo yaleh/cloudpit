@@ -64,6 +64,7 @@ goal_ac: AC-443
 - `src/modules/chat-session/utils/session/sessionCreation.ts`：`createChatSession` 在 mint row 之前读取**服务端同一个 catalog**（`GET /api/providers/:provider/models`，与 `assertSelectableModel` 同源 `providerModelsService.getProviderModels`）。请求的 model 是成员 ⇒ 原样携带；不是成员 ⇒ 换成 catalog 的 `DEFAULT`（正是 `pickStoredOrCurrent` hydration 后把 picker 归到的值，故显示与存储一致）；catalog 不可读/未 hydrate ⇒ 不带 model，由服务端声明默认兜底。创建结果新增返回实际给出的 model。
 - `src/modules/chat-composer/hooks/useChatComposerState.ts`：**首个 `chat.send` 携带创建实际给出的同一 model**。`chat.send` 会把帧里的 model 写回行（`provider-models.service.ts` 的 `setSessionModel`：「Called from chat.send on every turn」），不改这里行会被立刻覆写回被 catalog 拒绝的值。
 - `src/modules/chat/tests/composerNewSessionSelection.test.tsx`：三条腿——成员 model 原样；缺员 → catalog 成员（创建 + 首发送）；catalog 不可读 → 创建与首发送都不带 model。
+- `src/modules/chat/tests/voiceEntryNewSessionSelection.test.tsx`：被波及的兄弟测试（它的 `@/shared/api` mock 缺 `models`，新目录读取把它读成「不可读 ⇒ 不带 model」，令其 `payload.model` 断言红）。补上与该 mocked world 一致的 catalog（`DEFAULT/OPTIONS = claude-sonnet-4-5`）——生产行为未因此放宽。
 - `e2e/codex-resident-ui.spec.ts`、`playwright.config.ts` 未改（本就不含目录成员硬编码）。
 
 ### (a) AC1
@@ -134,20 +135,24 @@ Call Log:
 
 `npx vitest run src/modules/chat/tests/chatProviderModels.test.ts src/modules/chat/tests/composerNewSessionSelection.test.tsx` → **exit 0**，`Test Files 2 passed (2)`、`Tests 15 passed (15)`（9 + 6），`0 failed`。
 `npm run typecheck` → **exit 0**（`tsc --noEmit -p tsconfig.json && -p server/tsconfig.json && -p scripts/tsconfig.json` 三段全绿）。
+被波及的兄弟纠偏后单独复跑：`npx vitest run src/modules/chat/tests/voiceEntryNewSessionSelection.test.tsx` → exit 0，`Tests 1 passed (1)`。
 
 ### (f) AC6
 
+Touches 更新后（4 文件）复跑：
+
 ```
 $ node --no-warnings .../anti-drift-touches-check.js --task gap-ac443-codex-resident-create-catalog-mismatch --worktree <wt> --merge-target develop
-ANTI-DRIFT OK: task gap-ac443-codex-resident-create-catalog-mismatch — 3 actual file(s), all within declared Touches (8 glob(s))
+ANTI-DRIFT OK: task gap-ac443-codex-resident-create-catalog-mismatch — 4 actual file(s), all within declared Touches (9 glob(s))
 
 $ git -C <wt> diff --name-only develop...HEAD
 src/modules/chat-composer/hooks/useChatComposerState.ts
 src/modules/chat-session/utils/session/sessionCreation.ts
 src/modules/chat/tests/composerNewSessionSelection.test.tsx
+src/modules/chat/tests/voiceEntryNewSessionSelection.test.tsx
 ```
 
-三者均在 `## Touches` 内。
+四者均在 `## Touches` 内。（加入兄弟 mock 前的首个提交读数为 `ANTI-DRIFT OK ... 3 actual file(s)`，diff 即前三项。）
 
 ### ADR-007
 
@@ -162,6 +167,7 @@ src/modules/chat/tests/composerNewSessionSelection.test.tsx
 - src/modules/chat-session/utils/session/sessionCreation.ts
 - src/modules/chat/tests/chatProviderModels.test.ts
 - src/modules/chat/tests/composerNewSessionSelection.test.tsx
+- src/modules/chat/tests/voiceEntryNewSessionSelection.test.tsx
 - tasks/gap-ac443-codex-resident-create-catalog-mismatch.md
 
 若修复最终落在其他文件，先经 `task_write` 把该文件补进 Touches 再改（anti-drift 只认本任务声明的路径）。

@@ -67,3 +67,11 @@ Extract readSecretFile(secretFile, errorCode) into server/shared/settings and ca
 - `server/modules/settings/agy-custom-endpoint.store.ts`
 - `server/shared/settings/settings-file.ts`
 - `tasks/gap-routine-architecture-analysis-dup-agy-secret-file-readers.md`
+
+## Blocker
+
+**2026-12-08T12:13:21.821Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=ff: fan-in-ff-merge:    M server/modules/providers/tests/agy-profile-load-fail-closed.test.ts
+- run_id：wk-prod-anchor
+- session_id：8b274e43-420e-4eb6-8499-1f58d079671c

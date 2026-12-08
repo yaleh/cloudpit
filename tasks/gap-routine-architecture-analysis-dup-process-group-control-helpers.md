@@ -41,14 +41,25 @@ Extract the three helpers into one shared process-group module under server/modu
 - recorded_at: 2026-12-08T11:55:21.253Z
 
 ## AC
-- [ ] `.quay/routine-findings.jsonl` 中 finding `dup-process-group-control-helpers`（routine `architecture-analysis`，runId `architecture-analysis-1796730921253`）所描述的问题被复核并处置
-- [ ] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
+- [x] `.quay/routine-findings.jsonl` 中 finding `dup-process-group-control-helpers`（routine `architecture-analysis`，runId `architecture-analysis-1796730921253`）所描述的问题被复核并处置
+- [x] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
 
 ## DoD
-- [ ] 上面的判据实跑通过
-- [ ] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+- [x] 上面的判据实跑通过
+- [x] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+
+## Evidence
+- 复核（修复前）：两个 wrapper 各自逐字持有 `isGroupAlive` / `signalGroup` / `waitForGroupEmpty`（commit b69dbc2a2^ 的 `agy-acp-process.ts:91-136`、`codex-app-server-process.ts:99-144`），与 archguard 三组 clone 一一对应。
+- 修复：新模块 `server/modules/providers/shared/base/process-group-control.ts`（144 行）是唯一声明处，并把 TERM→grace→KILL→bounded-wait 的 `stopProcessGroup` 一并收进来；两个 wrapper 改为 `createProcessGroupControl(pid, child)` + `stopProcessGroup(control, options)`。
+- 单一声明读数：`grep -rn "const isGroupAlive\|const signalGroup\|const waitForGroupEmpty" --include=*.ts server` → 3 行，全部在 `server/modules/providers/shared/base/process-group-control.ts`（两个 wrapper 只解构 `isGroupAlive`）。
+- 生命周期判据：`tsx --test server/modules/providers/tests/codex-app-server-process.test.ts server/modules/providers/tests/agy-resident-acp.test.ts` → tests 10 / pass 10 / fail 0（含 codex (a) 孙进程随组消失、(b) SIGKILL 升级、(c) 裸 kill 负对照、(d) 真实打包 CLI 无残留，以及 agy (b) close 后组为空 / (f) 真实 fake 进程）。
+- 架构判据：`server/shared/tests/server-import-cycle-budget.test.ts` → 14 pass / 0 fail；目录读数 `files=741 staticEdges=2975 dynamicEdges=4 sccs=[]`，`manifest=114 dirs, measured nodes=113, new directories []`；`cloudpit-goal-exit-gate.test.ts` → 3 pass（frozen=116 ratchet=116）。
+- 类型：`tsc --noEmit -p server/tsconfig.json` → EXIT=0。
+- 放置说明：第一版放在 `server/modules/providers/shared/process-group/`，被 `server-import-cycle-budget` 的新目录叶子规则判红（新目录不得有来自其他 `server/modules/**` 目录的入边）。改为既有 manifest 目录 `server/modules/providers/shared/base/` 后该判据全绿——机制按设计拦下了新目录，而不是绕开。
+- L_G server-import-cycle-budget: cycles=0 (files=741, dirs=114, sccs=[])
 
 ## Touches
+- `server/modules/providers/shared/base/process-group-control.ts`
 - `server/modules/providers/list/agy/acp/agy-acp-process.ts`
 - `server/modules/providers/list/codex/app-server/codex-app-server-process.ts`
 - `tasks/gap-routine-architecture-analysis-dup-process-group-control-helpers.md`
