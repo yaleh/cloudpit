@@ -1,7 +1,7 @@
 ---
 id: gap-agy-gateway-acp-binding
 title: Launch and restore agy ACP with the bound service profile
-status: todo
+status: ready
 labels:
   - gap
 parent: null
