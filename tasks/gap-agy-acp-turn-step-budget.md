@@ -66,8 +66,8 @@ extra:
 
 ## Touches
 
-- `scripts/agy-turn-metrics.mjs` （新：从 transcript JSONL 算每回合 step / 工具调用 / compaction / 峰值输入 / 切断时 RUNNING / 最大步间隔，`--json`）
-- `scripts/agy-turn-metrics.test.mjs` （新：`node --test` 判据，固定 fixture + 两条边界臂）
-- `scripts/fixtures/agy-turn-metrics.sample.jsonl` （新：3 回合手写 fixture，含 compaction / RUNNING / CANCELED 各一）
+- `scripts/agy-turn-metrics.mjs` (new)（新：从 transcript JSONL 算每回合 step / 工具调用 / compaction / 峰值输入 / 切断时 RUNNING / 最大步间隔，`--json`）
+- `scripts/agy-turn-metrics.test.mjs` (new)（新：`node --test` 判据，固定 fixture + 两条边界臂）
+- `scripts/fixtures/agy-turn-metrics.sample.jsonl` (new)（新：3 回合手写 fixture，含 compaction / RUNNING / CANCELED 各一）
 - `AGENTS.md` （新增「回合形状：批量合并工具调用、不重读已在上下文的文件」一节；与 `gap-agent-tool-call-prevalidation` 共享此文件，调度器会串行化两条任务）
 - `tasks/gap-agy-acp-turn-step-budget.md` （自触）
