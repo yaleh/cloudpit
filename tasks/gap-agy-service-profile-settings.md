@@ -1,7 +1,7 @@
 ---
 id: gap-agy-service-profile-settings
 title: Add secure named agy service profiles to settings
-status: ready
+status: done
 labels:
   - gap
 parent: null
