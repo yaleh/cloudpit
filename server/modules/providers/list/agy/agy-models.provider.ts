@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,6 +11,10 @@ import type {
   ProviderModelsDefinition,
 } from '@/shared/types.js';
 import { AGY_PREDEFINED_MODELS } from '@/modules/providers/list/agy/host/agy-builtin-models.js';
+import {
+  createAgyGatewayCatalogSource,
+  type AgyGatewayCatalogSource,
+} from '@/modules/providers/list/agy/host/agy-profile-catalog.js';
 import {
   buildDefaultProviderCurrentActiveModel,
   readObjectRecord,
@@ -31,6 +36,13 @@ export type AgyProviderModelsDependencies = {
   now?: () => number;
   homeDir?: () => string;
   readTextFile?: (filePath: string) => Promise<string>;
+  /**
+   * Gateway-profile catalogs. When omitted, one is built from the same home/env
+   * this adapter already reads. A criterion that injects only `listModels` (the
+   * official-CLI arms) gets no gateway rows unless the fixture home actually
+   * carries a gateway profile, so those readings stay the four built-ins.
+   */
+  gatewayCatalog?: AgyGatewayCatalogSource;
 };
 
 /** How long a successfully discovered catalog is reused. */
@@ -161,6 +173,8 @@ export class AgyProviderModels implements IProviderModels {
 
   private readonly readTextFile: (filePath: string) => Promise<string>;
 
+  private readonly gatewayCatalog: AgyGatewayCatalogSource;
+
   private cached: CatalogCache | null = null;
 
   private inflight: Promise<ProviderModelsDefinition> | null = null;
@@ -172,6 +186,10 @@ export class AgyProviderModels implements IProviderModels {
     this.now = dependencies.now ?? Date.now;
     this.homeDir = dependencies.homeDir ?? os.homedir;
     this.readTextFile = dependencies.readTextFile ?? ((filePath) => readFile(filePath, 'utf8'));
+    this.gatewayCatalog = dependencies.gatewayCatalog ?? createAgyGatewayCatalogSource({
+      homeDir: this.homeDir,
+      readTextFile: (filePath) => readFileSync(filePath, 'utf8'),
+    });
   }
 
   /** The source the most recent catalog read answered from. */
@@ -181,20 +199,40 @@ export class AgyProviderModels implements IProviderModels {
 
   /**
    * The catalog the picker shows: the CLI's own built-in list, with any
-   * custom-model entry filtered out.
+   * custom-model entry filtered out, plus one distinct offer block per
+   * configured gateway profile.
    *
    * The agy settings file is read on every call (a Settings save projects
    * fields into it and the next read must see the change without waiting out
    * the catalog TTL); its custom entries are the FILTER, never merged options.
+   *
+   * Gateway rows carry a `binding` naming the profile; the official rows stay
+   * binding-less, which is what keeps the default route distinct from every
+   * configured service while two profiles advertising the same model id remain
+   * two offers. A profile whose catalog cannot be discovered contributes no
+   * row at all — a freeform/guessed gateway model is never offered.
    */
   async getSupportedModels(): Promise<ProviderModelsDefinition> {
     const base = await this.baseCatalog();
     const customIds = await this.readCustomModelIds();
-    return filterCustomModels(base, customIds);
+    const official = filterCustomModels(base, customIds);
+    const gatewayOptions = await this.gatewayCatalog.listGatewayModelOptions();
+    if (gatewayOptions.length === 0) {
+      return official;
+    }
+    return {
+      OPTIONS: [...official.OPTIONS, ...gatewayOptions],
+      DEFAULT: official.DEFAULT,
+    };
   }
 
   async getCurrentActiveModel(): Promise<ProviderCurrentActiveModel> {
-    const catalog = await this.getSupportedModels();
+    // The active-model read stays on the OFFICIAL catalog: agy's own
+    // settings.json records one display name with no profile attached, so
+    // mapping it across gateway catalogs would guess a service. The session's
+    // persisted profile binding is what resolves a gateway selection.
+    const base = await this.baseCatalog();
+    const catalog = filterCustomModels(base, await this.readCustomModelIds());
     try {
       const settings = await this.readAgySettings();
       if (settings === null) {

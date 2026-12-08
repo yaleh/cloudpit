@@ -124,7 +124,6 @@ type ProviderModelMutationApiResponse = {
     message?: string;
   };
 };
-
 type SessionSelectionApiResponse = {
   success?: boolean;
   data?: {
@@ -145,6 +144,8 @@ type SessionSelectionApiResponse = {
      * default — which is not the same answer as "the default provider".
      */
     modelProviderId?: string | null;
+    /** The agy service profile the model was selected under (never the Codex provider column). */
+    serviceProfileId?: string | null;
     /**
      * `session` and `provider` are real answers for this session; `default`
      * means the backend had nothing recorded and returned the catalog default,
@@ -153,7 +154,6 @@ type SessionSelectionApiResponse = {
     source?: 'session' | 'provider' | 'default';
   };
 };
-
 type SessionProviderSelection = {
   provider: LLMProvider;
   sessionId: string;
@@ -650,7 +650,7 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
           // verbatim, never re-derived from the catalog, and never paired with a
           // fallback model the session did not actually run.
           modelProviderId: recordedModel !== null && body.success
-            ? readModelProviderId(body.data?.modelProviderId)
+            ? readModelProviderId(body.data?.serviceProfileId ?? body.data?.modelProviderId)
             : null,
         });
       } catch (error) {
@@ -774,9 +774,9 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
     // The server echoes the binding it recorded; a null answer means the
     // session's row has not been created yet, where the click is still the
     // best answer and the first send writes it.
-    const storedProviderId = body.data?.modelProviderId === null
+    const storedProviderId = (body.data?.serviceProfileId ?? body.data?.modelProviderId) === null
       ? normalizedProviderId
-      : readModelProviderId(body.data?.modelProviderId) ?? normalizedProviderId;
+      : readModelProviderId(body.data?.serviceProfileId ?? body.data?.modelProviderId) ?? normalizedProviderId;
     if (
       sessionModelMutationIdRef.current === mutationId
       && selectedSessionKeyRef.current === targetSessionKey

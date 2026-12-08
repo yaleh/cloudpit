@@ -1,5 +1,6 @@
 import express, { type Request, type Response } from 'express';
 
+import { sessionProfileBindingDb } from '@/modules/database/index.js';
 import { providerAuthService } from '@/modules/providers/services/provider-auth.service.js';
 import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
 import { providerMcpService } from '@/modules/providers/services/mcp.service.js';
@@ -23,6 +24,9 @@ import type {
   UpsertProviderMcpServerInput,
 } from '@/shared/types.js';
 import { AppError, asyncHandler, createApiSuccessResponse, readOptionalString } from '@/shared/utils.js';
+
+import { prepareSessionLaunchSelection, readActiveAgyServiceProfileId, recordSessionModelSelection } from './agy-session-profile-binding.js';
+import { registerAgyProfileSessionRoutes } from './agy-profile-session-routes.js';
 
 const router = express.Router();
 
@@ -396,16 +400,13 @@ const parseBoundedIntegerQuery = <T extends number | null>(
 };
 
 /**
- * The model write body: `model` plus the picker's optional `modelProviderId`.
- *
- * A built-in model is offered once per registered upstream provider, so those
- * rows share `model` and the provider id is the only thing telling them apart.
- * The pair is returned as the transport input; validating the id against the
- * registry is the service's job.
+ * The model write body: `model`, the picker's generic `modelProviderId`, or an
+ * agy `serviceProfileId`. Built-in rows share `model`, so the binding id is what
+ * tells two offers apart; validating it is the service's job.
  */
 const parseSessionModelPayload = (
   payload: unknown,
-): { model: string; modelProviderId?: string } => {
+): { model: string; modelProviderId?: string; serviceProfileId?: string } => {
   if (!payload || typeof payload !== 'object') {
     throw new AppError('Request body must be an object.', {
       code: 'INVALID_REQUEST_BODY',
@@ -423,7 +424,8 @@ const parseSessionModelPayload = (
   }
 
   const modelProviderId = readOptionalString(body.modelProviderId);
-  return modelProviderId === undefined ? { model } : { model, modelProviderId };
+  const serviceProfileId = readOptionalString(body.serviceProfileId);
+  return { model, ...(modelProviderId ? { modelProviderId } : {}), ...(serviceProfileId ? { serviceProfileId } : {}) };
 };
 
 const parseSessionEffortPayload = (payload: unknown): string => {
@@ -696,7 +698,10 @@ router.get(
       sessionId,
       requestedModel,
     });
-    res.json(createApiSuccessResponse(result));
+    const serviceProfileId = readActiveAgyServiceProfileId(provider, sessionId, {
+      sessionProfileBinding: sessionProfileBindingDb,
+    });
+    res.json(createApiSuccessResponse({ ...result, ...(serviceProfileId ? { serviceProfileId } : {}) }));
   }),
 );
 
@@ -705,17 +710,19 @@ router.post(
   asyncHandler(async (req: Request, res: Response) => {
     const provider = parseProvider(req.params.provider);
     const sessionId = parseSessionId(req.params.sessionId);
-    const { model, modelProviderId } = parseSessionModelPayload(req.body);
-    const stored = providerModelsService.setSessionModel(provider, sessionId, model, modelProviderId);
+    const payload = parseSessionModelPayload(req.body);
+    const { stored, serviceProfileId } = await recordSessionModelSelection(provider, sessionId, payload, {
+      ...providerModelsService,
+      sessionProfileBinding: sessionProfileBindingDb,
+    });
     // A session row only exists once the gateway has allocated one. Report the
-    // selection back either way so the client can hold it until the first send.
-    // A session with no row has no recorded permission mode either, so that
-    // answer is null rather than a mode the session never sent with.
-    res.json(createApiSuccessResponse(
-      stored ?? {
+    // selection back either way so the client can hold it until the first send;
+    // with no row there is no recorded permission mode either, so it answers null.
+    res.json(createApiSuccessResponse({
+      ...(stored ?? {
         provider,
         sessionId,
-        model,
+        model: payload.model,
         effort: null,
         permissionMode: null,
         // No row yet, so no binding has been recorded either; the first send
@@ -723,8 +730,9 @@ router.post(
         modelProviderId: null,
         modelProviderProblem: null,
         source: 'session' as const,
-      },
-    ));
+      }),
+      ...(serviceProfileId ? { serviceProfileId } : {}),
+    }));
   }),
 );
 
@@ -883,14 +891,9 @@ router.get(
 
 // ----------------- Session routes -----------------
 /**
- * Reads the launch selection a session-gateway call may state.
- *
- * All three fields are optional and a blank one is read as absent (the composer
- * sends `''` for "nothing picked"), so a caller that states nothing keeps the
- * exact request shape it had before these fields existed. `model` is validated
- * against the provider catalog by the route before the row is minted — an unknown
- * id would otherwise be recorded and launch the session as whatever the provider
- * CLI defaults to, which is the incident the gateway call is here to prevent.
+ * Reads the launch selection a session-gateway call may state. Every field is
+ * optional and blank reads as absent; `model` is validated against the provider
+ * catalog before the row exists, so an unknown id cannot launch a wrong default.
  */
 const parseSessionLaunchSelection = (payload: unknown): SessionLaunchSelection => {
   if (!payload || typeof payload !== 'object') {
@@ -903,6 +906,7 @@ const parseSessionLaunchSelection = (payload: unknown): SessionLaunchSelection =
   const body = payload as Record<string, unknown>;
   const model = readOptionalString(body.model);
   const modelProviderId = readOptionalString(body.modelProviderId);
+  const serviceProfileId = readOptionalString(body.serviceProfileId);
   const effort = readOptionalString(body.effort);
   const permissionMode = readOptionalString(body.permissionMode);
   // The lifecycle selection is checked against the same vocabulary the
@@ -915,6 +919,7 @@ const parseSessionLaunchSelection = (payload: unknown): SessionLaunchSelection =
   return {
     ...(model ? { model } : {}),
     ...(modelProviderId ? { modelProviderId } : {}),
+    ...(serviceProfileId ? { serviceProfileId } : {}),
     ...(effort ? { effort } : {}),
     ...(permissionMode ? { permissionMode } : {}),
     ...(lifecycleMode ? { lifecycleMode } : {}),
@@ -943,10 +948,11 @@ router.post(
     const initialMessage = typeof body.initialMessage === 'string' ? body.initialMessage : '';
     const selection = parseSessionLaunchSelection(body);
     // Validated before the row exists, so a refused model leaves nothing behind.
-    if (selection.model) {
-      selection.model = await providerModelsService.assertSelectableModel(provider, selection.model);
-    }
+    await prepareSessionLaunchSelection(provider, selection, providerModelsService);
     const result = sessionsService.createAppSession(provider, projectPath, initialMessage, selection);
+    if (provider === 'agy' && selection.model && selection.serviceProfileId) {
+      sessionProfileBindingDb.write(result.sessionId, { model: selection.model, serviceProfileId: selection.serviceProfileId });
+    }
     res.status(201).json(createApiSuccessResponse(result));
   }),
 );
@@ -1174,5 +1180,7 @@ router.get('/search/sessions', asyncHandler(async (req: Request, res: Response) 
     }
   }
 }));
+
+registerAgyProfileSessionRoutes(router);
 
 export default router;

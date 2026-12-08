@@ -1216,9 +1216,9 @@ export const runMigrations = (db: Database) => {
     // lifecycle_mode added before it would be dropped along with the old table
     // and every existing session would come back with the column missing.
     addSessionLifecycleModeColumn(db);
-    // After every rebuild for the same reason: this column is appended, so a
-    // rebuild that copies an explicit column list would drop it.
+    // After every rebuild, for the same reason: the copy names columns explicitly.
     addSessionModelProviderIdColumn(db);
+    ensureColumns(db, 'sessions', [['service_profile_id', 'TEXT']]); // agy profile binding, never Codex's provider column
     // After the lifecycle column exists and after every rebuild that copies it:
     // legacy agy per-run rows must become resident before any reader dispatches
     // a turn (the per-run runtime no longer exists).

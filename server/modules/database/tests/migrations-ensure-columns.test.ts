@@ -61,6 +61,7 @@ const EXPECTED_SHAPE: Record<string, ColumnShape[]> = {
     ['model', 'TEXT', 0, null, 0],
     ['effort', 'TEXT', 0, null, 0],
     ['model_provider_id', 'TEXT', 0, null, 0],
+    ['service_profile_id', 'TEXT', 0, null, 0],
     ['permission_mode', 'TEXT', 0, null, 0],
     ['lifecycle_mode', 'TEXT', 0, "'per-run'", 0],
     ['forked_from_session_id', 'TEXT', 0, null, 0],

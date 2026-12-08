@@ -166,6 +166,17 @@ export type SessionLaunchSelection = {
    * provider's own default.
    */
   modelProviderId?: string;
+  /**
+   * The agy service profile the model is selected under.
+   *
+   * `model` alone cannot name an agy offer: the same model id can be advertised
+   * by Google Official and by several gateway profiles, and those are different
+   * endpoints/accounts. This field is the profile half of that identity; it is
+   * persisted on the session row (`service_profile_id`), never in the Codex
+   * `model_provider_id` column. Absent for non-agy providers and for an agy
+   * selection that states no model.
+   */
+  serviceProfileId?: string;
   /** The reasoning effort recorded for the session; omitted leaves it unrecorded. */
   effort?: string;
   /** The permission mode the session's first run should launch under. */
