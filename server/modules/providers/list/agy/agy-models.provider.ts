@@ -137,10 +137,15 @@ export function runAgyModelsCommand(): Promise<string | null> {
  * `~/.gemini/antigravity-cli/settings.json` and maps its display name back to
  * the catalog id.
  *
- * CUSTOM MODELS ARE NOT PART OF THE CATALOG (A decision, 2026-12-08). agy
- * 1.5.25's resident ACP server advertises built-in models only and answers
- * `-32602 Unknown model ID` to `session/set_model` for every custom id; only
- * the removed per-run headless path accepted one. A settings.json that still
+ * CUSTOM MODELS ARE NOT PART OF THE CATALOG (A decision, 2026-12-08). A PLAIN
+ * agy resident ACP server — one that never calls
+ * `authenticate({methodId: "gateway"})` — advertises built-in models only and
+ * answers `-32602 Unknown model ID` to `session/set_model` for every custom id;
+ * only the removed per-run headless path accepted one. agy 1.5.26's native
+ * gateway authentication can list and select gateway models on a SEPARATE
+ * route (docs/proposals/agy-provider-integration.md §9), but the shipping app
+ * does not implement that route and still launches plain `agy acp`, so this
+ * catalog keeps refusing custom settings entries. A settings.json that still
  * carries `customModelsConfig.customModels` (or a projected `agy models` line
  * for one) therefore contributes NO picker row and can never become the
  * default: the catalog filters those entries out and the active-model read

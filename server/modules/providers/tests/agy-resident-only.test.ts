@@ -3,9 +3,17 @@
  *
  * The decision rests on two measured facts:
  *
- *   · agy 1.5.25's resident ACP server advertises built-in models only and
- *     answers `-32602 Unknown model ID` to `session/set_model` for every custom
- *     id (`gap-agy-resident-custom-model-experiment`, five-arm matrix);
+ *   · a PLAIN agy 1.5.25 resident ACP server — one that never calls
+ *     `authenticate({methodId: "gateway"})` — advertises built-in models only
+ *     and answers `-32602 Unknown model ID` to `session/set_model` for every
+ *     custom id (`gap-agy-resident-custom-model-experiment`, five-arm matrix);
+ *     this is a ROUTE-scoped reading, not a claim that ACP can never select a
+ *     gateway model: agy 1.5.26's native gateway authentication exposes a
+ *     service-specific catalog and accepts `set_model` (measured; see
+ *     docs/proposals/agy-provider-integration.md §9). The shipping app does not
+ *     implement that route, so the resident-only lifecycle declaration below is
+ *     unchanged — native gateway model selection and the resident lifecycle are
+ *     two separate facts;
  *   · the ONLY path that selected a custom model was the per-run headless
  *     runtime (`agy --print --model v41`), and per-run is removed here because
  *     two agy processes must not hold the same conversation.
@@ -65,6 +73,29 @@ test('the capability row declares resident only and refuses custom rows', () => 
     row.supportsCustomModels,
     false,
     'the library must not persist a model the resident runtime cannot select',
+  );
+});
+
+test('native gateway model selection does not widen the resident-only declaration', () => {
+  // agy 1.5.26 can select gateway models after an explicit
+  // `authenticate({methodId: "gateway"})` (docs/proposals/agy-provider-integration.md
+  // §9). That is a native CLI capability on a different route, not an app
+  // lifecycle mode: the shipping app still spawns plain `agy acp`, owns one
+  // resident process, and its capability row stays resident-only with custom
+  // rows disabled.
+  const row = providerCapabilitiesService.getProviderCapabilities('agy');
+
+  assert.deepEqual([...row.lifecycleModes], ['resident'], 'gateway auth is not a lifecycle mode');
+  assert.equal(row.defaultLifecycleMode, 'resident', 'the resident default is unaffected');
+  assert.equal(
+    row.supportsCustomModels,
+    false,
+    'a gateway catalog is not a licence for the app to persist custom model rows',
+  );
+  assert.deepEqual(
+    providerCapabilitiesService.resolveLifecycleModes('agy'),
+    ['resident'],
+    'creation validation still offers no second mode',
   );
 });
 

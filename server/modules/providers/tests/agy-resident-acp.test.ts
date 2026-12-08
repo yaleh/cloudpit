@@ -5,11 +5,17 @@
  *
  *   · the fake executable arm below is hermetic — a throwaway HOME/PATH and the
  *     committed `fake-agy.mjs` — so it runs on a host with no agy installed;
- *   · the real `agy acp` arm was measured in this session against agy 1.5.25
- *     and its readings (pid, ACP sessionId, stopReason) are recorded in the
- *     task's Evidence. Spawning the real, authenticated CLI inside a suite
- *     would make every CI run depend on one user's Google login, which is not
- *     a criterion this file may impose.
+ *   · the real `agy acp` arm was measured in this session against agy 1.5.25,
+ *     re-checked on agy 1.5.26 for the native gateway route, and its readings
+ *     (pid, ACP sessionId, stopReason) are recorded in the task's Evidence.
+ *     The 1.5.26 gateway rows are a SEPARATE native route: the gateway method
+ *     is absent from `initialize.authMethods` yet callable explicitly, and it
+ *     yields a service-specific catalog (docs/proposals/agy-provider-integration.md
+ *     §9). This file's resident-only declaration is unchanged by that route; an
+ *     explicit gateway authentication is not a lifecycle mode. Spawning the
+ *     real, authenticated CLI inside a suite would make every CI run depend on
+ *     one user's Google login or a local gateway, which is not a criterion this
+ *     file may impose.
  *
  * What the fake arm proves is the same shape the real arm produced:
  *   1. two `session/prompt` turns on one pid and one ACP session id;

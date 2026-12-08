@@ -1,6 +1,6 @@
 # agy provider integration — measured contract (M0)
 
-状态：M0 契约冻结（2026-12-07）。本文件把 agy 1.5.25 的只读实测固化成后续实现任务（M1–M5）可直接引用的契约。每条结论都带**来源命令**与**读数**，并标注三档：
+状态：M0 契约冻结（2026-12-07）；§9 于 2026-12-08 追加 agy 1.5.26 的 native gateway auth 与跨 profile `session/load` 实测。§1–§8 保留 agy 1.5.25 的只读实测；§9 的读数版本限定为 1.5.26，且明确区分 **native CLI behavior** 与 **shipping app behavior**。每条结论都带**来源命令**与**读数**，并标注三档：
 
 - **measured**：在本机用真实 `agy` 执行过，读数逐字记录；
 - **inferred**：由 measured 帧的字段语义推出，未单独验证；
@@ -28,6 +28,7 @@ fixture 与 fake harness：
 | 项目 | 读数 | 来源命令 | 档位 |
 | --- | --- | --- | --- |
 | CLI 版本 | `1.5.25` | `agy --version`（2026-12-07，二进制 `/home/yale/.local/bin/agy`） | measured |
+| native gateway auth / 跨 profile load 版本 | `1.5.26` | `agy --version`（2026-12-08，同一二进制；§9） | measured |
 | 2026-12-04 对照版本 | `1.5.22` | `agy --version`（会话 `1882522c`） | measured |
 | ACP `agentInfo` | `{"name":"Antigravity ACP Server","version":"1.5.25"}` | `agy acp` + `initialize`（见下） | measured |
 | 模型目录 | 4 项：`gemini-4-hydrogen-high` / `-xhigh` / `-medium` / `-low` | `agy models` → `Fetching available models...` 后每行 `modelId<TAB>name` | measured |
@@ -65,7 +66,7 @@ result 的关键字段（1.5.25 逐字读数）：
 | --- | --- | --- |
 | `result.protocolVersion` | `1` | measured |
 | `result.agentInfo` | `{"name":"Antigravity ACP Server","version":"1.5.25"}` | measured |
-| `result.authMethods[]` | 4 项：`oauth-personal`、`oauth-business`、`gemini-api-key`、`agent-platform`，每项含 `id`/`name`/`description` | measured |
+| `result.authMethods[]` | 4 项：`oauth-personal`、`oauth-business`、`gemini-api-key`、`agent-platform`，每项含 `id`/`name`/`description`；1.5.26 仍**不列出** `gateway`（见 §9：可显式调用但不在 discovery 面） | measured |
 | `result.agentCapabilities.loadSession` | `true` | measured |
 | `result.agentCapabilities.sessionCapabilities` | `resume`、`close`、`load`、`list`、`additionalDirectories`、`fork` 均存在（空对象） | measured |
 | `result.agentCapabilities.session_capabilities` | 同上的 snake_case 别名，两套键同时出现 | measured |
@@ -362,6 +363,9 @@ node -e "const Database=require('better-sqlite3');const db=new Database(process.
 | conversation_summaries 元数据 | measured（schema/列） | §5 |
 | conversations DB protobuf | not-evaluated，且属非目标 | §5 |
 | Gemini-compatible 自定义端点 | 2026-12-04 在 1.5.22 上单轮可用；1.5.25 未复测 | M4 的 not-evaluated 缺口 |
+| ACP native gateway auth（显式 `authenticate {methodId:"gateway"}`） | measured（1.5.26 native CLI）；**app 未实现** | §9.1 |
+| gateway 的 service-specific 模型目录与 `session/set_model` | measured（1.5.26 native CLI）；**app 未实现** | §9.2 |
+| 跨 profile `session/load` restore（Google↔gateway） | measured（1.5.26 native CLI）；**app 未实现，且必须 fail closed** | §9.3 |
 
 ---
 
@@ -398,13 +402,17 @@ npx tsx --tsconfig server/tsconfig.json --test \
 人裁定 **A**：agy 彻底 resident-only，移除 per-run headless 实现，并放弃 custom model。
 依据是 `gap-agy-resident-custom-model-experiment` 的五臂隔离实验：
 
-- agy 1.5.25 的 `agy acp` 不接受 `--model` / `--settings`，`settings.json` 顶层 `model`
-  对 ACP `session/new` 无效；ACP 只 advertising 内置模型，`session/set_model` 对任何
-  custom id（`v41`、`gemini-api://v4.1flash`、`v4.1flash`）返回 `-32602 Unknown model ID`。
+- **未启用 native gateway auth 的 plain `agy acp`**（1.5.25 实测；1.5.26 的 plain 路由同）
+  不接受 `--model` / `--settings`，`settings.json` 顶层 `model` 对 ACP `session/new` 无效；
+  该路由只 advertising 内置模型，`session/set_model` 对 custom id（`v41`、
+  `gemini-api://v4.1flash`、`v4.1flash`）返回 `-32602 Unknown model ID`。
 - 只有已移除的 headless per-run 路径的 `--model v41` 能选中 custom model；per-run 与
   常驻 ACP 持有同一 conversation 会形成第二进程，因此一并移除。
-- 结论：**custom model 在 resident 模式下没有可选路径**，picker/模型库/端点编辑器
-  都不再提供它，避免制造必然失败的 turn。
+- 结论（**版本与路由限定**）：在未启用 native gateway auth 的 plain `agy acp`——即当前
+  app 的 spawn 路径——custom model 没有可选路径，picker/模型库/端点编辑器都不再提供它，
+  避免制造必然失败的 turn。agy 1.5.26 的 native gateway auth 能在显式
+  `authenticate({methodId:"gateway"})` 后选择网关模型（§9）；**当前 app 未实现该路由**，
+  因此本节的 app 侧结论不变，且 §9 不构成对 A 决策的推翻。
 
 落地后的产品事实：
 
@@ -431,4 +439,84 @@ npx tsx --tsconfig server/tsconfig.json --test \
 ```
 
 §3 的 headless stream-json 仍是**历史实测记录**（M0/M5 的 CLI 契约与 `fake-agy.mjs`
-样本），但不再是产品支持路径；任何「agy 可选 custom model」的说法都已作废。
+样本），但不再是产品支持路径；任何「plain 路由下 agy 可选 custom model」的说法都已作废。
+唯一例外是 §9 的 native gateway auth（1.5.26 CLI 实测），它**不是**当前 app 的行为。
+
+---
+
+## 9. ACP native gateway 认证与跨 profile `session/load`（agy 1.5.26 实测）
+
+状态：**native CLI behavior measured**（2026-12-08，agy 1.5.26）；**shipping app 未实现**。
+当前 app 仍以 plain `agy acp` 启动（resident-only），不设置 gateway 环境、不调用
+`authenticate`、不持久化 profile 绑定。§8 的 A 决策（resident-only、no per-run、picker
+不提供 custom model）**不变**；本节只记录 native 契约与后续任务可依赖的读数，不声称产品已支持。
+
+### 9.1 显式 `authenticate({methodId: "gateway"})`
+
+| 项目 | 读数 | 来源命令 | 档位 |
+| --- | --- | --- | --- |
+| discovery | `1.5.26 initialize` 的 `authMethods` 仍只有 `oauth-personal`/`oauth-business`/`gemini-api-key`/`agent-platform`，**不含 `gateway`** | `/tmp/agy-contract-probe/neg.mjs`（spawn `agy acp`，真实 1.5.26） | measured |
+| 显式调用 | `authenticate {"methodId":"gateway"}` 可成功；客户端必须自己调用，不能从 `authMethods` 发现 | `/tmp/agy-contract-probe/probe.mjs` | measured |
+| 开关 | 需要 `AGY_ACP_ENABLE_GATEWAY_AUTH=1`；缺失时返回 `-32602 Unsupported auth method: "gateway"` | `/tmp/agy-contract-probe/neg.mjs` | measured |
+| 参数来源 | child env `AGY_LLM_GATEWAY_URL` / `AGY_LLM_GATEWAY_API_KEY` / `AGY_LLM_GATEWAY_WIRE_PROTOCOL`；request 也可带 `_meta.gateway.baseUrl` + `headers` | `probe.mjs`（env 臂） | measured（env）/ measured（`_meta.gateway`，前序会话） |
+| wire protocol | 必须 `openai`；`genai` 在 LiteLLM 网关上 400 | 前序 2026-12-08 会话 | measured |
+| secret 边界 | 产品实现只走 child env：secret 不得进入 argv、ACP request body、日志或 session 行 | 契约要求（非 native 读数） | required |
+
+### 9.2 service-specific 模型目录与 `session/set_model`
+
+- gateway `authenticate` 成功后，`session/new` 的 `models.availableModels` 不再只有内置 4
+  项，而是网关 `/v1/models` 的 **service-specific catalog**。本机实测 19 项，含
+  `v4.1flash`；`currentModelId` 默认为 `qwen3.8-omni-flash`，因此必须显式
+  `session/set_model {sessionId, modelId:"v4.1flash"}`。
+- 实测：`session/set_model {modelId:"v4.1flash"}` 返回 `{}`，随后文本轮得到
+  `GATEWAY_PONG`；`run_command` `pwd` 完整往返（`tool_call` → `tool_call_update` completed，
+  `rawOutput.output` 含真实路径，最终答复非空）。
+- **反向对照**：未 authenticate 的 plain 路由仍是内置 4 项 catalog，`set_model` 对 custom
+  id 返回 `-32602 Unknown model ID`（§8）。两条路由不可互相推断：plain 路由的内置限制
+  ≠ ACP 永远不能选择网关模型。
+
+### 9.3 跨 profile `session/load` restore（native measured）
+
+2026-12-08 在 agy 1.5.26 上实测两个方向，使用**同一 agy data root**、同一
+`provider_session_id`：
+
+| 方向 | 读数 | 档位 |
+| --- | --- | --- |
+| Google `oauth-personal` 创建 → gateway 加载 | `session/load` 回放 user（含 marker 7391）、assistant 文本与 `run_command` tool_call；随后 catalog 为 19 项、`set_model v4.1flash` 成功；follow-up 回答 `7391` | measured |
+| gateway 创建 → Google `oauth-personal` 加载 | `session/load` 回放 user（marker 4826）、assistant 文本与 `run_command` tool_call；catalog 回到内置 4 项（`gemini-4-hydrogen-high`）；follow-up 回答 `4826` | measured |
+
+实测会话：`5ad1a4ee-484d-4894-82d0-21097d715667`（A）与
+`80e72af8-0ca0-442f-9c6a-c0f4551552f9`（B）；探针
+`/tmp/agy-contract-probe/probe.mjs`，临时 HOME + 复制的 OAuth token，用户正常 agy 数据未被修改。
+
+语义边界：
+
+- 这是 **native ACP behavior evidence**，不是 shipping app 行为的证明。app 侧的 profile
+  绑定、错误语义与 fail-closed 由后续任务实现。
+- app 必须在 `session/load` 失败时保留原 `provider_session_id` 与应用历史并暴露错误，
+  **不得**清 id 后静默 `session/new`（`gap-agy-gateway-acp-binding` 的契约）。
+- conversation 数据在 profile 切换间不变（同一 data root），restore 不依赖网关或 Google
+  凭据本身，只依赖 conversation 数据与错误的处理方式。
+
+### 9.4 provider capability 与 resident lifecycle 的区分
+
+| 维度 | 结论 |
+| --- | --- |
+| native ACP gateway auth（1.5.26 CLI） | measured；需 `AGY_ACP_ENABLE_GATEWAY_AUTH=1` + 显式 `authenticate`；catalog 为 service-specific |
+| shipping app capability row | **不变**：`lifecycleModes: ["resident"]`、`defaultLifecycleMode: "resident"`、`supportsCustomModels: false` |
+| resident lifecycle / 进程所有权 | **不变**：一个 resident ACP process；无 per-run；gateway auth 不是生命周期模式，也不改变进程所有权 |
+| 实现状态 | app 未设置 gateway env、未调用 `authenticate`、未绑定 profile；后续 `gap-agy-service-profile-settings` 与 `gap-agy-gateway-acp-binding` |
+
+### 9.5 回归 pin
+
+`server/modules/providers/tests/agy-gateway-auth-contract.test.ts` 用 fake ACP transport
+（无真实凭据）钉住：`gateway` 不在 `authMethods` 却可显式 authenticate、service-specific
+catalog 与 `set_model`、以及 provider capability 与 resident lifecycle 的区分；同时钉住
+本文档包含上述 native 读数并明确标注 app 未实现。
+
+运行方式：
+
+```bash
+npx tsx --tsconfig server/tsconfig.json --test \
+  server/modules/providers/tests/agy-gateway-auth-contract.test.ts
+```
