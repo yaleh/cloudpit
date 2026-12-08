@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-agy-secret-file-readers
 title: "architecture-analysis: archguard group 500cc4ea (103 tokens / 14 lines):
   readAgyProfileSecret and readAgyEndpointSecret are identical
   trim/empty→null/ENOENT→null secret-file reader"
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
