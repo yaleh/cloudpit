@@ -1,7 +1,7 @@
 ---
 id: gap-agy-resident-custom-model-experiment
 title: agy resident 与自定义模型 id 互斥：隔离实验并决定默认策略
-status: needs-human
+status: done
 labels:
   - gap
   - experiment
