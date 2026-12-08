@@ -454,6 +454,36 @@ export function writeSettingsFileAtomically(
   }
 }
 
+// ---------------------------- SECRET FILES ----------------------------
+
+/**
+ * Read one secret file: its trimmed contents, or `null` when no value is stored.
+ *
+ * A missing file (`ENOENT`) and a blank file are the ordinary "no secret stored"
+ * state and both read as `null`; any other read failure is the caller's domain
+ * error. The CODE is a parameter rather than a shared constant because the two
+ * surfaces report the same failure under their own names
+ * (`AGY_PROFILE_SECRET_READ_FAILED` / `AGY_ENDPOINT_SECRET_READ_FAILED`).
+ *
+ * Consumers: `modules/providers/agy-settings-store.ts` (`readAgyProfileSecret`)
+ * and `modules/settings/agy-custom-endpoint.store.ts` (`readAgyEndpointSecret`),
+ * which used to carry this identical try/catch body each.
+ */
+export function readSecretFile(secretFile: string, errorCode: string): string | null {
+  try {
+    const secret = readFileSync(secretFile, 'utf8').trim();
+    return secret === '' ? null : secret;
+  } catch (failure) {
+    if ((failure as NodeJS.ErrnoException | null)?.code === 'ENOENT') {
+      return null;
+    }
+    throw new AppError(`could not read secret file ${secretFile}: ${errorMessage(failure)}`, {
+      code: errorCode,
+      statusCode: 500,
+    });
+  }
+}
+
 // ---------------------------- ONE-TIME MIGRATION ----------------------------
 
 /** What one legacy-settings copy attempt decided. */

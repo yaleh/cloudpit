@@ -24,6 +24,7 @@ import path from 'node:path';
 
 import {
   expandHome,
+  readSecretFile,
   resolveSettingsPath,
   writeSettingsFileAtomically,
 } from '@/shared/settings-file.js';
@@ -173,20 +174,14 @@ export function writeAgyEndpointDocument(
   return { version: versionOf(serialized) };
 }
 
-/** What one secret-file read observed: the value, or null when none is stored. */
+/**
+ * What one endpoint secret-file read observed: the value, or null when none is stored.
+ *
+ * The try/catch body is the shared `readSecretFile`; only this surface's error
+ * code is its own.
+ */
 export function readAgyEndpointSecret(secretFile: string): string | null {
-  try {
-    const secret = readFileSync(secretFile, 'utf8').trim();
-    return secret === '' ? null : secret;
-  } catch (failure) {
-    if ((failure as NodeJS.ErrnoException | null)?.code === 'ENOENT') {
-      return null;
-    }
-    throw new AppError(`could not read secret file ${secretFile}: ${errorMessage(failure)}`, {
-      code: 'AGY_ENDPOINT_SECRET_READ_FAILED',
-      statusCode: 500,
-    });
-  }
+  return readSecretFile(secretFile, 'AGY_ENDPOINT_SECRET_READ_FAILED');
 }
 
 /**
