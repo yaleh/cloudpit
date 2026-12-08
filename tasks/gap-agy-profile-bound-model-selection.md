@@ -1,7 +1,7 @@
 ---
 id: gap-agy-profile-bound-model-selection
 title: Bind agy model offers and sessions to service profiles
-status: todo
+status: ready
 labels:
   - gap
 parent: null
