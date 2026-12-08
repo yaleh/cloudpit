@@ -38,12 +38,12 @@ goal_ac: AC-443
 
 ## AC
 
-- [ ] AC1 **判据入口为绿**：`npx playwright test e2e/codex-resident-ui.spec.ts` 退出 **0**，输出 `4 passed`、`0 failed`，四条腿各自 test 名都在 passed 列表（第一条不再 `did not run`）；完成记录贴出末尾 12 行与整次耗时。红态基线（立案时）：exit 1，`codex declares resident, and the switch-on send creates a resident session` 失败、其余 3 条 `did not run`，页面错误逐字为 `Failed to start a new session: Failed to create session (400)`。
-- [ ] AC2 **根因读数**：完成记录贴出立案时的复现读数——请求体 `model:"gpt-6.2-sol"` 与响应 `400 MODEL_UNKNOWN` 的逐字 `details.supported`（不含 gpt-6.2-sol），以及隔离 HOME 下 `GET /api/providers/codex/models` 的 `DEFAULT`/`OPTIONS`。
-- [ ] AC3 **默认值缺员不再落 400 的产品保证**：新增/收紧测试断言「catalog 不含客户端当前默认值时，创建请求携带的 model 不是该未知值（改为 catalog 成员，或省略让服务端用 DEFAULT），且创建成功后的行 model ∈ 服务端 catalog `OPTIONS`」；`npx vitest run src/modules/chat/tests/composerNewSessionSelection.test.tsx` 退出 **0**，贴出 tests/pass/fail 与关键断言行。⛔ 不许放宽成「不报错即可」。
-- [ ] AC4 **判据不硬编码目录成员**：`grep -nE 'gpt-[0-9]' e2e/codex-resident-ui.spec.ts playwright.config.ts` 无命中（期望值从 `GET /api/providers/codex/models` 读，或完全不出现）；完成记录贴出该命令的空输出或零命中读数。
-- [ ] AC5 **兄弟判据与类型**：`npx vitest run src/modules/chat/tests/chatProviderModels.test.ts src/modules/chat/tests/composerNewSessionSelection.test.tsx` 退出 **0**；`npm run typecheck` 退出 **0**；完成记录贴出 tests/pass/fail 与 exit 码。
-- [ ] AC6 **范围与 anti-drift**：anti-drift checker 打印 `ANTI-DRIFT OK`，`git diff --name-only develop...HEAD` 只含 `## Touches` 内文件；完成记录贴出两者。
+- [x] AC1 **判据入口为绿**：`npx playwright test e2e/codex-resident-ui.spec.ts` 退出 **0**，输出 `4 passed`、`0 failed`，四条腿各自 test 名都在 passed 列表（第一条不再 `did not run`）；完成记录贴出末尾 12 行与整次耗时。红态基线（立案时）：exit 1，`codex declares resident, and the switch-on send creates a resident session` 失败、其余 3 条 `did not run`，页面错误逐字为 `Failed to start a new session: Failed to create session (400)`。
+- [x] AC2 **根因读数**：完成记录贴出立案时的复现读数——请求体 `model:"gpt-6.2-sol"` 与响应 `400 MODEL_UNKNOWN` 的逐字 `details.supported`（不含 gpt-6.2-sol），以及隔离 HOME 下 `GET /api/providers/codex/models` 的 `DEFAULT`/`OPTIONS`。
+- [x] AC3 **默认值缺员不再落 400 的产品保证**：新增/收紧测试断言「catalog 不含客户端当前默认值时，创建请求携带的 model 不是该未知值（改为 catalog 成员，或省略让服务端用 DEFAULT），且创建成功后的行 model ∈ 服务端 catalog `OPTIONS`」；`npx vitest run src/modules/chat/tests/composerNewSessionSelection.test.tsx` 退出 **0**，贴出 tests/pass/fail 与关键断言行。⛔ 不许放宽成「不报错即可」。
+- [x] AC4 **判据不硬编码目录成员**：`grep -nE 'gpt-[0-9]' e2e/codex-resident-ui.spec.ts playwright.config.ts` 无命中（期望值从 `GET /api/providers/codex/models` 读，或完全不出现）；完成记录贴出该命令的空输出或零命中读数。
+- [x] AC5 **兄弟判据与类型**：`npx vitest run src/modules/chat/tests/chatProviderModels.test.ts src/modules/chat/tests/composerNewSessionSelection.test.tsx` 退出 **0**；`npm run typecheck` 退出 **0**；完成记录贴出 tests/pass/fail 与 exit 码。
+- [x] AC6 **范围与 anti-drift**：anti-drift checker 打印 `ANTI-DRIFT OK`，`git diff --name-only develop...HEAD` 只含 `## Touches` 内文件；完成记录贴出两者。
 
 ## DoD
 
@@ -57,6 +57,101 @@ goal_ac: AC-443
 (f) AC6 的 `ANTI-DRIFT OK` 与 diff 清单。
 
 本任务不改 capabilities（AC-442）、不改 queue 协议语义（AC-436）、不改 lifecycle/restore（AC-441）、不改审批（AC-438）；遇到这些面的缺口只登记。
+
+## Verification record（2026-12-08，worker round）
+
+**实现（产品侧收口，均在 Touches 内）。**
+- `src/modules/chat-session/utils/session/sessionCreation.ts`：`createChatSession` 在 mint row 之前读取**服务端同一个 catalog**（`GET /api/providers/:provider/models`，与 `assertSelectableModel` 同源 `providerModelsService.getProviderModels`）。请求的 model 是成员 ⇒ 原样携带；不是成员 ⇒ 换成 catalog 的 `DEFAULT`（正是 `pickStoredOrCurrent` hydration 后把 picker 归到的值，故显示与存储一致）；catalog 不可读/未 hydrate ⇒ 不带 model，由服务端声明默认兜底。创建结果新增返回实际给出的 model。
+- `src/modules/chat-composer/hooks/useChatComposerState.ts`：**首个 `chat.send` 携带创建实际给出的同一 model**。`chat.send` 会把帧里的 model 写回行（`provider-models.service.ts` 的 `setSessionModel`：「Called from chat.send on every turn」），不改这里行会被立刻覆写回被 catalog 拒绝的值。
+- `src/modules/chat/tests/composerNewSessionSelection.test.tsx`：三条腿——成员 model 原样；缺员 → catalog 成员（创建 + 首发送）；catalog 不可读 → 创建与首发送都不带 model。
+- `e2e/codex-resident-ui.spec.ts`、`playwright.config.ts` 未改（本就不含目录成员硬编码）。
+
+### (a) AC1
+
+`npx playwright test e2e/codex-resident-ui.spec.ts` → **exit 0**；末尾 12 行：
+
+```
+queue.withdrawVisible=true queue.withdrawnAfter=true
+queue.queueDeleteCalls=1 (thread/queue/delete shared=1) queue.depthBefore=0 queue.depthAfter=0
+  ✓  3 e2e/codex-resident-ui.spec.ts:410:1 › a busy send is a withdrawable row, and withdrawing empties the process queue (251ms)
+seeded.sessionId=e2e-codex-resident-shell lifecycle_mode=resident
+shell.nav=1079ms failure=null url=http://127.0.0.1:9799/session/e2e-codex-resident-shell
+shell.nav.sidebarLink=true url=http://127.0.0.1:9799/session/e2e-codex-resident-shell
+shell.tab.aria-disabled=null data-disabled-reason=null aria-describedby=null notice.count=0
+shell.launch=argv0=/home/yale/.cache/quay-e2e-tmp/quay-e2e-fPOcAr/codex-fake-bin/codex args=[] cwd=/home/yale/.cache/quay-e2e-tmp/quay-e2e-fPOcAr/codex-resident-workspace
+shell.shim.calls=["argv0=/home/yale/.cache/quay-e2e-tmp/quay-e2e-fPOcAr/codex-fake-bin/codex args=[--version] cwd=/data/home/yale/work/claudecodeui-worktrees/gap-ac443-codex-resident-create-catalog-mismatch","argv0=/home/yale/.cache/quay-e2e-tmp/quay-e2e-fPOcAr/codex-fake-bin/codex args=[--version] cwd=/data/home/yale/work/claudecodeui-worktrees/gap-ac443-codex-resident-create-catalog-mismatch","argv0=/home/yale/.cache/quay-e2e-tmp/quay-e2e-fPOcAr/codex-fake-bin/codex args=[] cwd=/home/yale/.cache/quay-e2e-tmp/quay-e2e-fPOcAr/codex-resident-workspace"]
+  ✓  4 e2e/codex-resident-ui.spec.ts:482:1 › a codex resident session keeps an ordinary Shell tab that launches the bare CLI (3.0s)
+
+  4 passed (23.8s)
+```
+
+整次耗时 **23.8s**（含两 webServer 启动）。四条腿全在 passed 列表：`cit:327 ... creates a resident session (2.5s)`、`385 transcript pill ... (278ms)`、`410 busy send ... (251ms)`、`482 Shell tab ... (3.0s)`；`0 failed`、无 `did not run`。`created.sessionId=5836cbce-8a42-4d6e-9fa2-36ca62e4bdaf`。
+
+### (b) AC2
+
+同一 run 的隔离 HOME e2e server（`HOME=<dataDir>`、无 `~/.codex/auth.json`）实读（临时探针 spec，读后已删除、未提交）：
+
+```
+AC2_CATALOG_DEFAULT=gpt-6.1-sol
+AC2_CATALOG_OPTIONS=["gpt-6.1-sol","gpt-6-astra","gpt-6-sol","gpt-6-luna","gpt-5.6-sol","gpt-6.1-terra","gpt-5.6-terra","gpt-5.6-luna","gpt-5.5"]
+AC2_REQUEST_BODY={"provider":"codex","projectPath":"<dataDir>/ac2-probe-workspace","initialMessage":"ac2 probe first turn","model":"gpt-6.2-sol","modelProviderId":null,"effort":"default","permissionMode":"default"}
+AC2_CREATE_STATUS=400
+AC2_CREATE_BODY={"success":false,"error":{"code":"MODEL_UNKNOWN","message":"Unknown codex model \"gpt-6.2-sol\". Supported models: gpt-6.1-sol, gpt-6-astra, gpt-6-sol, gpt-6-luna, gpt-5.6-sol, gpt-6.1-terra, gpt-5.6-terra, gpt-5.6-luna, gpt-5.5.","details":{"supported":["gpt-6.1-sol","gpt-6-astra","gpt-6-sol","gpt-6-luna","gpt-5.6-sol","gpt-6.1-terra","gpt-5.6-terra","gpt-5.6-luna","gpt-5.5"]}}}
+```
+
+`details.supported` **不含** `gpt-6.2-sol`；`DEFAULT`/`OPTIONS` 与立案记录逐字一致。
+
+### (c) AC3
+
+`npx vitest run src/modules/chat/tests/composerNewSessionSelection.test.tsx` → **exit 0**，`Tests 6 passed (6)`、`Test Files 1 passed (1)`。关键断言：
+
+- 缺员臂：`payload.model === serverCatalog.DEFAULT`（`catalog-default-model`），`assert.notEqual(payload.model, 'gpt-6.2-sol-from-another-catalog')`，且 `serverCatalog.OPTIONS.some(o => o.value === payload.model)`。
+- 同一成员随首个 `chat.send`：`firstFrameOptions.model === serverCatalog.DEFAULT`，并再验 ∈ OPTIONS。
+- catalog 不可读臂：`'model' in payload === false`、`'modelProviderId' in payload === false`，`'model' in firstFrameOptions === false`。
+- 对照腿：成员 model（`v4.1flash`）创建与首发送都原样不改写。
+
+模型最终以 **`gpt-6.1-sol`** 创建——它就是服务端 catalog 的 `DEFAULT` ∈ `OPTIONS`。e2e 最终轮从隔离 server 的 `auth.db` 读回创建行（首个 `chat.send` 后）：`{"session_id":"5836cbce-8a42-4d6e-9fa2-36ca62e4bdaf","provider":"codex","model":"gpt-6.1-sol","model_provider_id":null,"effort":"default","lifecycle_mode":"resident"}` ⇒ 行 model ∈ 服务端 catalog `OPTIONS`。修复前同一条读数是 `gpt-6.2-sol`（首个 send 覆写）。
+
+### (d) 反向臂
+
+临时把 `createChatSession` 恢复为「按请求原样携带 model」（pre-fix 路径；客户端 fallback 仍是服务端 catalog 不含的 `gpt-6.2-sol`），`npx playwright test e2e/codex-resident-ui.spec.ts` → **exit 1**，逐字失败：
+
+```
+Error: expect(received).toMatch(expected)
+Expected pattern: /^\/session\/[^/]+$/
+Received string:  "/"
+Call Log:
+- Timeout 5000ms exceeded while waiting on the predicate
+    at /data/.../e2e/codex-resident-ui.spec.ts:371:57
+  1 failed
+    e2e/codex-resident-ui.spec.ts:327:1 › codex declares resident, and the switch-on send creates a resident session
+  3 did not run
+```
+
+页面快照逐字含 `"Failed to start a new session: Failed to create session (400)"`（error-context.md:209）。结合 (b) 的 400 响应体（`MODEL_UNKNOWN`，supported 不含 6.2-sol），失败发生在创建、row 尚未存在 ⇒ 红在创建处。用 `cp` 还原修复版（sha256 `cee35e73…`，与备份一致，非 `git checkout`）后 AC1 绿（本轮共两次：`4 passed (23.0s)` 与 `4 passed (23.8s)`）。说明：修复是对 catalog 的通用成员判定、不是对 6.2 的特判，因此把 fallback 换成另一个未知 slug 也会被同一判定收口（这正是产品保证）；因果证明取「移除判定 ⇒ 创建处红，恢复判定 ⇒ 绿」。
+
+### (e) AC5
+
+`npx vitest run src/modules/chat/tests/chatProviderModels.test.ts src/modules/chat/tests/composerNewSessionSelection.test.tsx` → **exit 0**，`Test Files 2 passed (2)`、`Tests 15 passed (15)`（9 + 6），`0 failed`。
+`npm run typecheck` → **exit 0**（`tsc --noEmit -p tsconfig.json && -p server/tsconfig.json && -p scripts/tsconfig.json` 三段全绿）。
+
+### (f) AC6
+
+```
+$ node --no-warnings .../anti-drift-touches-check.js --task gap-ac443-codex-resident-create-catalog-mismatch --worktree <wt> --merge-target develop
+ANTI-DRIFT OK: task gap-ac443-codex-resident-create-catalog-mismatch — 3 actual file(s), all within declared Touches (8 glob(s))
+
+$ git -C <wt> diff --name-only develop...HEAD
+src/modules/chat-composer/hooks/useChatComposerState.ts
+src/modules/chat-session/utils/session/sessionCreation.ts
+src/modules/chat/tests/composerNewSessionSelection.test.tsx
+```
+
+三者均在 `## Touches` 内。
+
+### ADR-007
+
+该轴仍暗,理由:本任务只在前端会话创建/首发送处收口 model 选择，不新建模块或 import 边，L_D/L_G 的 import 图读数不在本任务判据内，未产生新的 cycle 面。
 
 ## Touches
 
