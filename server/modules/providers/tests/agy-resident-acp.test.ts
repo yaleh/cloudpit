@@ -522,9 +522,9 @@ test('(f) real fake process: close and force-close stop the host; restore loads 
     assert.ok(firstSessionId, 'the first process announced a provider session id');
     const firstMethods = requestMethods(await logLines());
     assert.deepEqual(
-      firstMethods.slice(0, 4),
-      ['initialize', 'session/new', 'session/set_model', 'session/prompt'],
-      'a cold session creates the conversation before prompting',
+      firstMethods.slice(0, 5),
+      ['initialize', 'authenticate', 'session/new', 'session/set_model', 'session/prompt'],
+      'a cold Google Official session authenticates OAuth before prompting',
     );
 
     // Plain close: no force, no blocking leases.
@@ -549,6 +549,8 @@ test('(f) real fake process: close and force-close stop the host; restore loads 
     );
     const restoredMethods = requestMethods((await logLines()).slice(beforeRestore));
     assert.equal(restoredMethods.includes('session/new'), false, 'restore must not start a new conversation');
+    assert.ok(restoredMethods.includes('authenticate'), 'the restarted Google Official host authenticates before restore');
+    assert.ok(restoredMethods.indexOf('authenticate') < restoredMethods.indexOf('session/load'));
     assert.ok(restoredMethods.includes('session/load'), 'restore loads the provider conversation');
     const load = (await logLines()).slice(beforeRestore)
       .find((entry) => entry.method === 'session/load');
