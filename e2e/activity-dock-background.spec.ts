@@ -124,6 +124,67 @@ async function readActivitySnapshot(api: APIRequestContext, sessionId: string): 
   return { status: response.status(), snapshot: (body as ActivitySnapshot | null) ?? null };
 }
 
+/** One row of the persisted transcript, as `GET /api/providers/sessions/:id/messages` returns it. */
+type PersistedMessage = {
+  kind?: string;
+  toolName?: string;
+  toolId?: string;
+  toolResult?: unknown;
+};
+
+/**
+ * Waits until the run's pending foreground `Bash` call is in the **persisted**
+ * transcript, and returns its `tool_use` id.
+ *
+ * The target row is the one where `kind === 'tool_use'` and `toolName === Bash`
+ * (the fixture's pending foreground command) with no `toolResult` paired, so a
+ * paired call — or the earlier `Task` launcher — is never selected.
+ *
+ * This replaces the fixed 600 ms wait that used to stand between the clock and
+ * the session open. On a loaded host that offset lost the race: the
+ * page's one history read landed before the `Bash` row was on disk, so the
+ * pending reading fell back to the older `Task` launcher still in the snapshot
+ * and the criterion's "the foreground row is not a snapshot task" assertion
+ * went red on a `Task` id. Polling the same reader the page opens the session
+ * with is a handshake, not a wider offset: once this call is persisted every row
+ * before it is necessarily in the page's own history read, and a still-unpaired
+ * `Bash` means the run is in flight — so the page's subscribe attaches to a live
+ * run instead of a snapshot taken too early. The returned id is the reading the
+ * DOM foreground row is pinned to below.
+ */
+async function waitForPendingBashForegroundTool(
+  api: APIRequestContext,
+  sessionId: string,
+): Promise<string> {
+  const deadline = Date.now() + 30_000;
+  let lastRead = '';
+  while (Date.now() < deadline) {
+    const response = await api.get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/messages`);
+    if (response.ok()) {
+      const body = (await response.json().catch(() => null)) as {
+        data?: { messages?: PersistedMessage[] };
+      } | null;
+      const messages = body?.data?.messages ?? [];
+      const target = messages.find(
+        (message) =>
+          message.kind === 'tool_use' &&
+          message.toolName === 'Bash' &&
+          !message.toolResult &&
+          typeof message.toolId === 'string' &&
+          message.toolId.length > 0,
+      );
+      if (target && typeof target.toolId === 'string') {
+        return target.toolId;
+      }
+      lastRead = messages.map((message) => `${message.kind ?? '?'}:${message.toolName ?? ''}`).join(',');
+    }
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+  throw new Error(
+    `the run's pending Bash tool_use never reached the persisted transcript; last read: ${lastRead || '<empty>'}`,
+  );
+}
+
 // ---------------------------------------------------------------------------------------------
 // The page.
 // ---------------------------------------------------------------------------------------------
@@ -783,7 +844,11 @@ test.describe('activity dock controls', () => {
 
     // Open the session while the walk is in flight, so the subscribe attaches and the
     // transcript (the foreground tool's source) is loaded before the click window closes.
-    await page.waitForTimeout(600);
+    // The handshake — not a fixed offset — is what makes that true at any host speed: the
+    // target `Bash` call is already persisted, so the page's own history read cannot land
+    // before it, and the id it was persisted under is the one the DOM row must carry below.
+    const intendedForegroundToolId = await waitForPendingBashForegroundTool(api, sessionId);
+    console.log(`foreground.intent persistedToolUseId=${intendedForegroundToolId} (before session open)`);
     await sessionRow(page, sessionId).click();
     await expect(page.locator(PANE)).toBeVisible({ timeout: 30_000 });
 
@@ -815,7 +880,23 @@ test.describe('activity dock controls', () => {
 
     // The foreground tool is deliberately NOT a snapshot task: it has no row until the
     // CLI backgrounds it, which is the whole difference the background control acts on.
-    const foregroundToolUseId = await page.locator(FOREGROUND_ROW).getAttribute('data-tool-use-id');
+    // The DOM row is pinned to the *persisted* target: its name and id are read back
+    // against the row the handshake put on disk before the session was opened, so a
+    // stale launcher (`Task`) standing in for the pending command reads red here.
+    const foregroundRow = page.locator(FOREGROUND_ROW);
+    const foregroundToolUseId = await foregroundRow.getAttribute('data-tool-use-id');
+    const foregroundToolName = await foregroundRow.getAttribute('data-foreground-tool-name');
+    console.log(
+      `ac2.foreground.dom name=${foregroundToolName} id=${foregroundToolUseId} ` +
+        `persisted=${intendedForegroundToolId} idsEqual=${foregroundToolUseId === intendedForegroundToolId}`,
+    );
+    expect(
+      foregroundToolName,
+      'the DOM foreground row must be the persisted Bash call, not a stale task launcher',
+    ).toBe('Bash');
+    expect(foregroundToolUseId, 'the DOM foreground id must be the persisted target id').toBe(
+      intendedForegroundToolId,
+    );
     expect(typeof foregroundToolUseId === 'string' && foregroundToolUseId.length > 0).toBe(true);
     expect(snapshotTasks.some((task) => (task as { toolUseId?: string }).toolUseId === foregroundToolUseId)).toBe(false);
 
@@ -1061,7 +1142,9 @@ test.describe('activity dock capability gate', () => {
       .then(async (response) => ({ ok: response.ok(), body: await response.json().catch(() => null) }))
       .catch((error: unknown) => ({ ok: false, body: { failed: String(error) } }));
 
-    await page.waitForTimeout(600);
+    // Same handshake as AC-199: open only once the walk's `Bash` call is persisted,
+    // so the page's history read and its subscribe land on a live run at any host speed.
+    await waitForPendingBashForegroundTool(api, sessionId);
     await sessionRow(page, sessionId).click();
     await expect(page.locator(PANE)).toBeVisible({ timeout: 30_000 });
     await expect(page.locator(DOCK_TOGGLE)).toBeVisible({ timeout: 20_000 });
