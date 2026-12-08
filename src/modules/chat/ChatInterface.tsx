@@ -41,6 +41,7 @@ import {
 } from '@/shared/context/SessionProtectionContext';
 import { useProviderLifecycleDefaults } from '@/shared/hooks/useProviderCapabilities';
 import { useNewSessionLifecycle } from '@/modules/chat/hooks/useNewSessionLifecycle';
+import { skipsVoiceAutoStart } from '@/modules/chat/utils/voiceAutoStartSeam';
 import { useDeviceSettings } from '@/shared/hooks/useDeviceSettings';
 import {
   consumePendingLocateRequest,
@@ -84,19 +85,6 @@ function newControlRequestId(): string {
     return crypto.randomUUID();
   }
   return `req_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-}
-
-/**
- * True when a spec has declared that this page drives capture itself (the file-injection
- * seam). It means "this page never touches the microphone", so it has to hold for EVERY
- * microphone call site — the capture-start effect below AND the tap's warm-up — or entering
- * the mode still opens `getUserMedia` once.
- */
-function skipsVoiceAutoStart(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    Boolean((window as unknown as Record<string, unknown>).__voiceRealtimeSkipAutoStart)
-  );
 }
 
 type ChatInterfaceProps = {
