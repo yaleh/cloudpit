@@ -1,7 +1,7 @@
 ---
 id: gap-agy-gateway-auth-contract
 title: Document and test agy native gateway authentication contract
-status: ready
+status: done
 labels:
   - gap
 parent: null
