@@ -188,7 +188,7 @@ test('the resident launch injects the endpoint pair and stays silent when disabl
     const launch = agyResidentLaunchFacts({ cwd: h.root }, { endpointEnv });
     assert.equal(launch.env?.GEMINI_API_KEY, SECRET);
     assert.equal(launch.env?.GOOGLE_GEMINI_BASE_URL, BASE_URL);
-    assert.deepEqual(launch.args, ['acp']);
+    assert.deepEqual(launch.args, ['acp', '--dangerously-skip-permissions']);
 
     // Disabled endpoint: nothing is injected.
     const current = source.read();

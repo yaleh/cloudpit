@@ -1,5 +1,25 @@
 import type { AgyAcpConnection } from './agy-acp-connection.js';
 
+export const DEFAULT_AGY_ACP_PROMPT_TIMEOUT_MS = 10 * 60_000;
+export const AGY_ACP_PROMPT_TIMEOUT_ENV = 'AGY_ACP_PROMPT_TIMEOUT_MS';
+
+/** Reads a positive per-prompt override, falling back to the resident-safe default. */
+export function agyAcpPromptTimeoutMs(env: NodeJS.ProcessEnv = process.env): number {
+  const configured = env[AGY_ACP_PROMPT_TIMEOUT_ENV]?.trim();
+  if (!configured) return DEFAULT_AGY_ACP_PROMPT_TIMEOUT_MS;
+  const parsed = Number(configured);
+  return Number.isSafeInteger(parsed) && parsed > 0
+    ? parsed
+    : DEFAULT_AGY_ACP_PROMPT_TIMEOUT_MS;
+}
+
+function isAgyAcpRequestTimeout(error: unknown): boolean {
+  return typeof error === 'object'
+    && error !== null
+    && 'code' in error
+    && error.code === 'AGY_ACP_REQUEST_TIMEOUT';
+}
+
 /**
  * The typed ACP verbs the agy resident driver uses.
  *
@@ -157,14 +177,26 @@ export class AgyAcpClient {
     text: string;
     timeoutMs?: number;
   }): Promise<AgyAcpPromptResult> {
-    return (await this.connection.request(
-      'session/prompt',
-      {
-        sessionId: input.sessionId,
-        prompt: [{ type: 'text', text: input.text }],
-      },
-      input.timeoutMs,
-    )) as AgyAcpPromptResult;
+    const timeoutMs = input.timeoutMs ?? agyAcpPromptTimeoutMs();
+    try {
+      return (await this.connection.request(
+        'session/prompt',
+        {
+          sessionId: input.sessionId,
+          prompt: [{ type: 'text', text: input.text }],
+        },
+        timeoutMs,
+      )) as AgyAcpPromptResult;
+    } catch (error) {
+      if (isAgyAcpRequestTimeout(error)) {
+        try {
+          this.cancel(input.sessionId);
+        } catch {
+          // Preserve the timeout; the connection may have closed as it expired.
+        }
+      }
+      throw error;
+    }
   }
 
   /** Asks the agent to stop the turn in flight. Fire-and-forget by protocol. */

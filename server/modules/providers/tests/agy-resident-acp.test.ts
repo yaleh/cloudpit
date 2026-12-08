@@ -59,6 +59,11 @@ delete process.env.VITE_IS_PLATFORM;
 
 const { AgyHostDriver } = await import('@/modules/providers/list/agy/host/agy-host-driver.provider.js');
 const { AgyAcpConnection } = await import('@/modules/providers/list/agy/acp/agy-acp-connection.js');
+const {
+  AgyAcpClient,
+  agyAcpPromptTimeoutMs,
+  DEFAULT_AGY_ACP_PROMPT_TIMEOUT_MS,
+} = await import('@/modules/providers/list/agy/acp/agy-acp-client.js');
 const { AgyProvider } = await import('@/modules/providers/list/agy/agy.provider.js');
 const { providerCapabilitiesService } = await import(
   '@/modules/providers/services/provider-capabilities.service.js'
@@ -68,6 +73,42 @@ const { createSessionHostManager, createSessionHostsRouter } = await import(
 );
 
 type Frame = Record<string, unknown>;
+
+test('agy prompt timeout defaults to ten minutes, is configurable, and cancels a stalled turn', async () => {
+  assert.equal(DEFAULT_AGY_ACP_PROMPT_TIMEOUT_MS, 600_000);
+  assert.equal(agyAcpPromptTimeoutMs({}), 600_000);
+  assert.equal(agyAcpPromptTimeoutMs({ AGY_ACP_PROMPT_TIMEOUT_MS: 'bad' }), 600_000);
+
+  const requests: Array<{ method: string; params: unknown; timeoutMs?: number }> = [];
+  const notifications: Array<{ method: string; params: unknown }> = [];
+  const connection = {
+    request: async (method: string, params: unknown, timeoutMs?: number) => {
+      requests.push({ method, params, timeoutMs });
+      throw Object.assign(new Error('prompt request timed out'), { code: 'AGY_ACP_REQUEST_TIMEOUT' });
+    },
+    notify: (method: string, params: unknown) => notifications.push({ method, params }),
+  } as unknown as InstanceType<typeof AgyAcpConnection>;
+  const client = new AgyAcpClient(connection);
+  const previous = process.env.AGY_ACP_PROMPT_TIMEOUT_MS;
+  process.env.AGY_ACP_PROMPT_TIMEOUT_MS = '420000';
+
+  try {
+    await assert.rejects(client.prompt({ sessionId: 'session-1', text: 'slow turn' }), /timed out/);
+  } finally {
+    if (previous === undefined) delete process.env.AGY_ACP_PROMPT_TIMEOUT_MS;
+    else process.env.AGY_ACP_PROMPT_TIMEOUT_MS = previous;
+  }
+
+  assert.deepEqual(requests, [{
+    method: 'session/prompt',
+    params: { sessionId: 'session-1', prompt: [{ type: 'text', text: 'slow turn' }] },
+    timeoutMs: 420000,
+  }]);
+  assert.deepEqual(notifications, [{
+    method: 'session/cancel',
+    params: { sessionId: 'session-1' },
+  }]);
+});
 
 /** What the fake arm expects the matrix to say; the real arm supplied the two `true`s. */
 const EXPECTED_AGY_RESIDENT_FEATURES = {

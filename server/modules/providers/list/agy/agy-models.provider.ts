@@ -155,9 +155,10 @@ export function runAgyModelsCommand(): Promise<string | null> {
  * answers `-32602 Unknown model ID` to `session/set_model` for every custom id;
  * only the removed per-run headless path accepted one. agy 1.5.26's native
  * gateway authentication can list and select gateway models on a SEPARATE
- * route (docs/proposals/agy-provider-integration.md §9), but the shipping app
- * does not implement that route and still launches plain `agy acp`, so this
- * catalog keeps refusing custom settings entries. A settings.json that still
+ * route (docs/proposals/agy-provider-integration.md §9); the shipping app now
+ * resolves that route through a persisted service profile. This catalog still
+ * refuses legacy custom-model settings entries because those are not profile
+ * offers and cannot be selected safely. A settings.json that still
  * carries `customModelsConfig.customModels` (or a projected `agy models` line
  * for one) therefore contributes NO picker row and can never become the
  * default: the catalog filters those entries out and the active-model read

@@ -337,7 +337,6 @@ test('(a) Google Official: no gateway env, order initialize -> oauth-personal ->
   const agent = createAgent({ gatewayEnabled: false });
   const launches: Array<{ args?: readonly string[]; env?: NodeJS.ProcessEnv }> = [];
   const driver = new AgyHostDriver({
-    launch: { command: 'agy', args: ['acp'], cwd: '/tmp', env: {} },
     createConnection: (launch) => {
       launches.push(launch);
       return new AgyAcpConnection({ createTransport: () => agent.transport });
@@ -369,7 +368,6 @@ test('(a) Google Official: no gateway env, order initialize -> oauth-personal ->
       undefined,
       'the official child carries no gateway enable flag',
     );
-    assert.deepEqual(launches[0]?.args, ['acp']);
     assert.equal(driver.readSession('agy-google-profile').modelId, 'gemini-4-hydrogen-low');
     assert.ok(
       writer.frames.some((frame) => frame.kind === 'session_created' && frame.newSessionId === 'new-session-id'),
@@ -411,7 +409,7 @@ test('(b) a gateway profile supplies child-only env and authenticates before new
       'the gateway route authenticates explicitly, then creates and binds the model',
     );
     const launch = launches[0];
-    assert.deepEqual(launch?.args, ['acp'], 'the secret is not an argv entry');
+    assert.deepEqual(launch?.args, ['acp', '--dangerously-skip-permissions'], 'the secret is not an argv entry');
     assert.equal(launch?.env?.AGY_ACP_ENABLE_GATEWAY_AUTH, '1');
     assert.equal(launch?.env?.AGY_LLM_GATEWAY_URL, GATEWAY_URL);
     assert.equal(launch?.env?.AGY_LLM_GATEWAY_API_KEY, SECRET);

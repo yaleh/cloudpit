@@ -22,8 +22,9 @@ const AGY_CUSTOM_ENDPOINT_SETTINGS_PATH_ENV = 'AGY_CUSTOM_ENDPOINT_SETTINGS_PATH
  * `agy acp` takes its working directory as `session/new`'s `cwd`, not as a
  * process flag, but the process itself is still started in the session's
  * project directory so relative tool paths and the CLI's own cwd agree. Model,
- * effort and permission mode are applied through ACP verbs after the session
- * is created; only the executable and its environment belong here.
+ * effort and ACP mode are applied through ACP verbs after session creation; the
+ * resident permission policy is stated on argv to match Claude Code's resident
+ * bypass policy.
  */
 export type AgyResidentLaunchFacts = {
   /** Executable name or absolute path (`AGY_BIN` overrides the default). */
@@ -275,7 +276,7 @@ export function agyResidentLaunchFacts(
   }
   return {
     command: process.env.AGY_BIN || 'agy',
-    args: ['acp'],
+    args: ['acp', '--dangerously-skip-permissions'],
     cwd: path.resolve(agyResidentCwd(options)),
     env,
   };
