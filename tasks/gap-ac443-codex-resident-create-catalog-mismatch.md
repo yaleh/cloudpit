@@ -139,17 +139,20 @@ Call Log:
 
 ### (f) AC6
 
-首个提交（3 文件）的 pre-merge 读数：
+Touches 更新后（4 文件）复跑：
 
 ```
-ANTI-DRIFT OK: task gap-ac443-codex-resident-create-catalog-mismatch — 3 actual file(s), all within declared Touches (8 glob(s))
-git diff --name-only develop...HEAD:
+$ node --no-warnings .../anti-drift-touches-check.js --task gap-ac443-codex-resident-create-catalog-mismatch --worktree <wt> --merge-target develop
+ANTI-DRIFT OK: task gap-ac443-codex-resident-create-catalog-mismatch — 4 actual file(s), all within declared Touches (9 glob(s))
+
+$ git -C <wt> diff --name-only develop...HEAD
 src/modules/chat-composer/hooks/useChatComposerState.ts
 src/modules/chat-session/utils/session/sessionCreation.ts
 src/modules/chat/tests/composerNewSessionSelection.test.tsx
+src/modules/chat/tests/voiceEntryNewSessionSelection.test.tsx
 ```
 
-被波及的兄弟测试 `src/modules/chat/tests/voiceEntryNewSessionSelection.test.tsx` 经本 `task_write` 补进 Touches 后单独提交；最终 anti-drift 复跑读数见文末「Touches 更新后复跑」。
+四者均在 `## Touches` 内。（加入兄弟 mock 前的首个提交读数为 `ANTI-DRIFT OK ... 3 actual file(s)`，diff 即前三项。）
 
 ### ADR-007
 
