@@ -171,3 +171,11 @@ src/modules/chat/tests/voiceEntryNewSessionSelection.test.tsx
 - tasks/gap-ac443-codex-resident-create-catalog-mismatch.md
 
 若修复最终落在其他文件，先经 `task_write` 把该文件补进 Touches 再改（anti-drift 只认本任务声明的路径）。
+
+## Blocker
+
+**2026-12-08T12:25:54.285Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat-composer/hooks/useChatComposerState.ts 1253→1280 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：a883b365-af55-4280-8e41-743459a6ce67
