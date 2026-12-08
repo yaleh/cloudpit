@@ -1,16 +1,98 @@
-import type { AgyAcpConnection } from './agy-acp-connection.js';
+import type { AgyAcpConnection, AgyAcpRequestWatchdog } from './agy-acp-connection.js';
 
+/**
+ * How long `session/prompt` waits before the whole turn is presumed dead.
+ *
+ * Kept as the FIXED mode's constant: an explicit `timeoutMs` still means one
+ * plain window. The default prompt now uses the watchdog below instead, because
+ * a fixed window over a verb that answers only at the end of a turn is a bet on
+ * turn length — measured turns have run 2513 s.
+ */
 export const DEFAULT_AGY_ACP_PROMPT_TIMEOUT_MS = 10 * 60_000;
+/** Env knob for the fixed window (an explicit `timeoutMs` bypasses it). */
 export const AGY_ACP_PROMPT_TIMEOUT_ENV = 'AGY_ACP_PROMPT_TIMEOUT_MS';
+
+/**
+ * Longest SILENCE tolerated during a turn before the agent is presumed gone.
+ *
+ * The agent streams `session/update` while it works, so silence — not elapsed
+ * time — is what distinguishes a live long turn from a wedged one.
+ */
+export const DEFAULT_AGY_ACP_PROMPT_IDLE_TIMEOUT_MS = 2 * 60_000;
+export const AGY_ACP_PROMPT_IDLE_TIMEOUT_ENV = 'AGY_ACP_PROMPT_IDLE_TIMEOUT_MS';
+
+/**
+ * Longest TOTAL wait, however chatty the agent stays.
+ *
+ * The last resort: without it a wedged agent that keeps emitting updates would
+ * hold the turn forever. Two hours sits far above every measured turn while
+ * still bounding the damage.
+ */
+export const DEFAULT_AGY_ACP_PROMPT_CEILING_MS = 2 * 60 * 60_000;
+export const AGY_ACP_PROMPT_CEILING_ENV = 'AGY_ACP_PROMPT_CEILING_MS';
 
 /** Reads a positive per-prompt override, falling back to the resident-safe default. */
 export function agyAcpPromptTimeoutMs(env: NodeJS.ProcessEnv = process.env): number {
-  const configured = env[AGY_ACP_PROMPT_TIMEOUT_ENV]?.trim();
-  if (!configured) return DEFAULT_AGY_ACP_PROMPT_TIMEOUT_MS;
+  return positiveInteger(env[AGY_ACP_PROMPT_TIMEOUT_ENV], DEFAULT_AGY_ACP_PROMPT_TIMEOUT_MS);
+}
+
+/**
+ * The operator's deliberate hard cap, or null when they named none.
+ *
+ * Setting `AGY_ACP_PROMPT_TIMEOUT_MS` is an explicit choice to bound a turn by
+ * elapsed time rather than by liveness, so it keeps the old fixed-window shape;
+ * the absence of it is what selects the watchdog.
+ */
+export function agyAcpPromptFixedTimeoutMs(env: NodeJS.ProcessEnv = process.env): number | null {
+  return env[AGY_ACP_PROMPT_TIMEOUT_ENV]?.trim()
+    ? agyAcpPromptTimeoutMs(env)
+    : null;
+}
+
+/** Reads the idle window the watchdog opens with. */
+export function agyAcpPromptIdleTimeoutMs(env: NodeJS.ProcessEnv = process.env): number {
+  return positiveInteger(
+    env[AGY_ACP_PROMPT_IDLE_TIMEOUT_ENV],
+    DEFAULT_AGY_ACP_PROMPT_IDLE_TIMEOUT_MS,
+  );
+}
+
+/** Reads the absolute ceiling the watchdog opens with. */
+export function agyAcpPromptCeilingMs(env: NodeJS.ProcessEnv = process.env): number {
+  return positiveInteger(env[AGY_ACP_PROMPT_CEILING_ENV], DEFAULT_AGY_ACP_PROMPT_CEILING_MS);
+}
+
+/** A positive safe integer from `value`, or `fallback` for blank/invalid input. */
+function positiveInteger(value: string | undefined, fallback: number): number {
+  const configured = value?.trim();
+  if (!configured) return fallback;
   const parsed = Number(configured);
-  return Number.isSafeInteger(parsed) && parsed > 0
-    ? parsed
-    : DEFAULT_AGY_ACP_PROMPT_TIMEOUT_MS;
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+/**
+ * How one `session/prompt` is to be waited for, from the caller's overrides.
+ *
+ * Precedence: an explicit `timeoutMs` (one fixed window), then a caller-named
+ * idle window or ceiling (watchdog), then the operator's env fixed window, then
+ * the default watchdog. A caller who pinpoints a watchdog knob has said what
+ * they want measured, so the env must not silently override it.
+ */
+function agyAcpWaitFor(input: {
+  timeoutMs?: number;
+  idleTimeoutMs?: number;
+  ceilingMs?: number;
+}): number | AgyAcpRequestWatchdog {
+  if (input.timeoutMs !== undefined) return input.timeoutMs;
+  if (input.idleTimeoutMs !== undefined || input.ceilingMs !== undefined) {
+    return {
+      idleMs: input.idleTimeoutMs ?? agyAcpPromptIdleTimeoutMs(),
+      ceilingMs: input.ceilingMs ?? agyAcpPromptCeilingMs(),
+    };
+  }
+  const fixed = agyAcpPromptFixedTimeoutMs();
+  if (fixed !== null) return fixed;
+  return { idleMs: agyAcpPromptIdleTimeoutMs(), ceilingMs: agyAcpPromptCeilingMs() };
 }
 
 function isAgyAcpRequestTimeout(error: unknown): boolean {
@@ -171,13 +253,27 @@ export class AgyAcpClient {
    * The reply is the turn's terminal signal: a turn is not done when updates
    * stop arriving but when this request resolves (or a cancel/settle path
    * resolves it).
+   *
+   * WAITING RULE. By default the turn is watched, not timed: each inbound
+   * `session/update` restarts an idle window, and only a ceiling bounds the
+   * total. An explicit `timeoutMs` — or an operator's `AGY_ACP_PROMPT_TIMEOUT_MS`
+   * — still means one plain window over the whole turn, which is the shape the
+   * env knob has always advertised.
+   *
+   * Precedence: `timeoutMs` → an explicit `idleTimeoutMs`/`ceilingMs` → the
+   * operator's env fixed window → the default watchdog.
    */
   async prompt(input: {
     sessionId: string;
     text: string;
+    /** One fixed window over the whole turn; bypasses the watchdog. */
     timeoutMs?: number;
+    /** Watchdog idle window; ignored when `timeoutMs` is given. */
+    idleTimeoutMs?: number;
+    /** Watchdog absolute ceiling; ignored when `timeoutMs` is given. */
+    ceilingMs?: number;
   }): Promise<AgyAcpPromptResult> {
-    const timeoutMs = input.timeoutMs ?? agyAcpPromptTimeoutMs();
+    const wait: number | AgyAcpRequestWatchdog = agyAcpWaitFor(input);
     try {
       return (await this.connection.request(
         'session/prompt',
@@ -185,7 +281,7 @@ export class AgyAcpClient {
           sessionId: input.sessionId,
           prompt: [{ type: 'text', text: input.text }],
         },
-        timeoutMs,
+        wait,
       )) as AgyAcpPromptResult;
     } catch (error) {
       if (isAgyAcpRequestTimeout(error)) {

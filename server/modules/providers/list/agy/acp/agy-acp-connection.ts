@@ -23,6 +23,22 @@ import { startAgyAcpProcess, type AgyAcpProcess } from './agy-acp-process.js';
 const DEFAULT_REQUEST_TIMEOUT_MS = 120_000;
 
 /**
+ * A watchdog over one in-flight request, for a verb whose reply is swallowed by
+ * a long run (`session/prompt` answers only when the whole turn ends).
+ *
+ * `idleMs` is the real limit: every inbound frame the agent sends is proof it is
+ * alive, so the timer restarts on each one. `ceilingMs` is the last resort
+ * against a turn that never stops talking — without it, a wedged agent that
+ * keeps emitting updates would hold the turn forever.
+ */
+export type AgyAcpRequestWatchdog = {
+  /** Longest silence tolerated before the agent is presumed gone. */
+  idleMs: number;
+  /** Longest total wait, however chatty the agent stays. */
+  ceilingMs: number;
+};
+
+/**
  * The byte-level transport one connection owns.
  *
  * `terminate` is the connection's own shutdown and MUST NOT invoke the exit
@@ -76,8 +92,13 @@ type InboundFrame = {
 type PendingRequest = {
   resolve: (result: unknown) => void;
   reject: (failure: Error) => void;
+  /** The ceiling (watchdog mode) or the whole window (fixed mode). */
   timer: ReturnType<typeof setTimeout> | null;
+  /** The idle window; non-null only for watchdog mode. */
+  idleTimer: ReturnType<typeof setTimeout> | null;
   method: string;
+  /** The watchdog this request was opened with, or null in fixed mode. */
+  watchdog: AgyAcpRequestWatchdog | null;
 };
 
 type NotificationHandler = (method: string, params: unknown) => void;
@@ -242,21 +263,76 @@ export class AgyAcpConnection {
     return result;
   }
 
-  /** Sends one request and resolves with its `result`. */
-  request(method: string, params?: unknown, timeoutMs = this.requestTimeoutMs): Promise<unknown> {
+  /**
+   * Sends one request and resolves with its `result`.
+   *
+   * `timeout` is either a number — one fixed window, no liveness reading — or a
+   * watchdog, for a verb whose reply only arrives at the end of a long run.
+   */
+  request(
+    method: string,
+    params?: unknown,
+    timeout: number | AgyAcpRequestWatchdog = this.requestTimeoutMs,
+  ): Promise<unknown> {
     this.requireUsable();
     const id = this.nextRequestId++;
     return new Promise<unknown>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.pending.delete(id);
-        reject(new AppError(`agy ACP did not answer ${method} within ${timeoutMs}ms`, {
-          code: 'AGY_ACP_REQUEST_TIMEOUT',
-          statusCode: 504,
-        }));
-      }, timeoutMs);
-      this.pending.set(id, { resolve, reject, timer, method });
+      const pending: PendingRequest = {
+        resolve,
+        reject,
+        timer: null,
+        idleTimer: null,
+        method,
+        watchdog: typeof timeout === 'number' ? null : timeout,
+      };
+      if (typeof timeout === 'number') {
+        pending.timer = setTimeout(() => {
+          this.pending.delete(id);
+          reject(agyAcpTimeoutError(method, `${timeout}ms`));
+        }, timeout);
+      } else {
+        pending.timer = setTimeout(() => {
+          this.pending.delete(id);
+          clearPendingTimers(pending);
+          reject(agyAcpTimeoutError(method, `the ${timeout.ceilingMs}ms ceiling`));
+        }, timeout.ceilingMs);
+        this.armIdleTimer(id, pending);
+      }
+      this.pending.set(id, pending);
       this.writeFrame({ jsonrpc: '2.0', id, method, params });
     });
+  }
+
+  /**
+   * Restarts every watchdog request's idle window.
+   *
+   * Called for each frame the agent sends that is not a reply: an update, a
+   * permission request, anything. That stream is the liveness signal the fixed
+   * window lacked.
+   */
+  private touchWatchdogs(): void {
+    for (const [id, pending] of this.pending) {
+      if (pending.watchdog) {
+        this.armIdleTimer(id, pending);
+      }
+    }
+  }
+
+  /** (Re)arms one watchdog request's idle window. */
+  private armIdleTimer(id: number, pending: PendingRequest): void {
+    if (!pending.watchdog) {
+      return;
+    }
+    if (pending.idleTimer) {
+      clearTimeout(pending.idleTimer);
+    }
+    pending.idleTimer = setTimeout(() => {
+      this.pending.delete(id);
+      clearPendingTimers(pending);
+      pending.reject(
+        agyAcpTimeoutError(pending.method, `the ${pending.watchdog?.idleMs}ms idle window`),
+      );
+    }, pending.watchdog.idleMs);
   }
 
   /** Sends one notification (no reply is expected). */
@@ -332,6 +408,9 @@ export class AgyAcpConnection {
 
     const hasId = frame.id !== undefined && frame.id !== null;
     if (typeof frame.method === 'string') {
+      // A frame that is not a reply is the agent still working — that is the
+      // liveness signal a watchdog request's idle window is armed on.
+      this.touchWatchdogs();
       if (hasId) {
         this.dispatchServerRequest(frame.id as number | string, frame.method, frame.params);
       } else {
@@ -352,9 +431,7 @@ export class AgyAcpConnection {
       return;
     }
     this.pending.delete(Number(frame.id));
-    if (pending.timer) {
-      clearTimeout(pending.timer);
-    }
+    clearPendingTimers(pending);
     if (frame.error) {
       pending.reject(new AppError(
         `agy ACP ${pending.method} failed: ${frame.error.message ?? 'unknown error'}`,
@@ -412,9 +489,7 @@ export class AgyAcpConnection {
   private failPending(error: Error): void {
     for (const [id, pending] of this.pending) {
       this.pending.delete(id);
-      if (pending.timer) {
-        clearTimeout(pending.timer);
-      }
+      clearPendingTimers(pending);
       pending.reject(error);
     }
   }
@@ -423,4 +498,24 @@ export class AgyAcpConnection {
 /** Reads a human-readable reason from an arbitrary thrown value. */
 export function agyAcpErrorReason(error: unknown): string {
   return errorMessage(error);
+}
+
+/** The failure one expired window produces; `window` names which one ran out. */
+function agyAcpTimeoutError(method: string, window: string): AppError {
+  return new AppError(`agy ACP did not answer ${method} within ${window}`, {
+    code: 'AGY_ACP_REQUEST_TIMEOUT',
+    statusCode: 504,
+  });
+}
+
+/** Releases both of a pending request's timers. */
+function clearPendingTimers(pending: PendingRequest): void {
+  if (pending.timer) {
+    clearTimeout(pending.timer);
+    pending.timer = null;
+  }
+  if (pending.idleTimer) {
+    clearTimeout(pending.idleTimer);
+    pending.idleTimer = null;
+  }
 }
