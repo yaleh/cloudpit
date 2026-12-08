@@ -211,6 +211,38 @@ test('choosing a model persists it under that provider’s key only', async () =
   assert.equal(localStorage.getItem('claude-model'), null);
 });
 
+test('agy catalog hydration preserves a selected service-profile binding', async () => {
+  localStorage.setItem('agy-model', 'v4.1flash');
+  localStorage.setItem('agy-model-provider', 'deepseek-v41flash');
+  apiMocks.models.mockImplementation(async (provider: string) => okJson({
+    success: true,
+    data: provider === 'agy' ? {
+      models: {
+        OPTIONS: [{
+          value: 'v4.1flash',
+          label: 'v4.1flash · deepseek-v41flash',
+          binding: { id: 'deepseek-v41flash', label: 'DeepSeek V4.1 Flash' },
+        }],
+        DEFAULT: 'gemini-4-hydrogen-high',
+      },
+    } : null,
+  }));
+
+  const { result } = await renderProviderState();
+
+  await waitFor(() => {
+    assert.deepEqual(
+      result.current.providerModelCatalog.agy?.OPTIONS[0]?.binding,
+      { id: 'deepseek-v41flash', label: 'DeepSeek V4.1 Flash' },
+    );
+  });
+  assert.equal(
+    localStorage.getItem('agy-model-provider'),
+    'deepseek-v41flash',
+    'hydration must retain the stored profile paired with the gateway model',
+  );
+});
+
 test('setting the same model twice keeps the record identity stable', async () => {
   const { result } = await renderProviderState();
   await waitFor(() => {

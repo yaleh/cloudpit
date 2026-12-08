@@ -517,6 +517,7 @@ function ChatInterface({
         // env rows applied (measured 2026-10-15: `--model default`, no
         // ANTHROPIC_BASE_URL, host account spent instead of the entry's gateway).
         model: currentProviderModel,
+        modelProviderId: currentProviderModelProviderId,
         effort: currentProviderEffort,
         permissionMode,
         ...(lifecycleMode === undefined ? {} : { lifecycleMode }),

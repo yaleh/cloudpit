@@ -11,6 +11,7 @@ import type { PendingPermissionRequest, PermissionMode,
   ProviderModelsDefinition } from '@/shared/types';
 import { DEFAULT_EFFORT_VALUE } from '@/shared/constants';
 import { readSelectedProvider, writeSelectedProvider } from '@/shared/settings/selectedProvider';
+import { readModelOptionProviderId } from '@/shared/utils';
 
 const FALLBACK_PROVIDER_EFFORT_VALUES: Partial<Record<LLMProvider, readonly string[]>> = {
   // Superset used only before the model catalog loads; `ultracode` belongs to the
@@ -464,7 +465,7 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
       } else if (
         nextProviderId !== null
         && !catalog.OPTIONS.some((option) => (
-          option.value === nextModel && readModelProviderId(option.modelProviderId) === nextProviderId
+          option.value === nextModel && readModelOptionProviderId(option) === nextProviderId
         ))
       ) {
         nextProviderId = null;
