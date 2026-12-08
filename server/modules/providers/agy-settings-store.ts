@@ -1,11 +1,15 @@
 /**
- * Filesystem I/O for the named agy service profiles.
+ * Where the agy service-profile bytes live, and the document I/O over them.
  *
  * WHY THE FILE LIVES HERE. The Settings page writes ONE Cloudpit-owned document
  * (`~/.config/cloudpit/agy.settings.json`) that lists the storable profiles. Each profile's
  * secret is a separate `0600` file under `<document dir>/agy.secrets/<id>.key` — the same
  * directory and naming the legacy Gemini-compatible endpoint already used, so a migration
  * finds the existing key without moving bytes.
+ *
+ * THIS FILE OWNS PATHS AND DOCUMENTS ONLY. The key files' bytes live in
+ * `agy-settings-secrets.ts`, and the legacy endpoint reading in `agy-settings-legacy.ts`;
+ * both are named here because this is the file that resolves the targets they operate on.
  *
  * REVISION / CAS. A read reports the sha256 of the exact bytes it parsed. A save must echo
  * that revision back; a stale one is a readable 409 and the document is untouched. The first
@@ -28,16 +32,11 @@
  * Consumers: `agy-settings-service.ts`, the criteria and (later) the resident launch.
  */
 import { createHash } from 'node:crypto';
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import {
-  expandHome,
-  readSecretFile,
-  resolveSettingsPath,
-  writeSettingsFileAtomically,
-} from '@/shared/settings-file.js';
+import { expandHome, resolveSettingsPath, writeSettingsFileAtomically } from '@/shared/settings-file.js';
 import { AppError, errorMessage, isRecord } from '@/shared/utils.js';
 
 /** Names the Cloudpit-owned service-profiles document. */
@@ -194,105 +193,4 @@ export function writeAgySettingsDocument(
     });
   }
   return { revision: revisionOf(serialized) };
-}
-
-/**
- * What one profile secret-file read observed: the value, or null when none is stored.
- *
- * The try/catch body is the shared `readSecretFile`; only this surface's error
- * code is its own.
- */
-export function readAgyProfileSecret(secretFile: string): string | null {
-  return readSecretFile(secretFile, 'AGY_PROFILE_SECRET_READ_FAILED');
-}
-
-/**
- * Writes a secret into its own file, atomically and mode `0600`. Only called with a
- * non-blank write-only value; the value never enters the JSON document.
- */
-export function writeAgyProfileSecret(secretFile: string, secret: string): void {
-  try {
-    writeSettingsFileAtomically(secretFile, secret, { mode: 0o600 });
-  } catch (failure) {
-    throw new AppError(`could not write secret file ${secretFile}: ${errorMessage(failure)}`, {
-      code: 'AGY_PROFILE_SECRET_WRITE_FAILED',
-      statusCode: 500,
-    });
-  }
-}
-
-/**
- * Reports (never throws) whether a secret file is wider than `0600`. The runtime still
- * reads it; the reading names the problem so it can be fixed.
- */
-export function agyProfileSecretModeWarning(secretFile: string): string | null {
-  try {
-    const mode = statSync(secretFile).mode & 0o777;
-    if ((mode & 0o077) !== 0) {
-      return `secret file ${secretFile} has mode ${mode.toString(8)}; 0600 is expected because it holds a write-only key`;
-    }
-  } catch {
-    // A missing file is the ordinary "no secret yet" state, handled by the read.
-  }
-  return null;
-}
-
-/** The legacy single-endpoint document, reduced to the fields a migration understands. */
-export type LegacyAgyEndpointReading = {
-  endpoint: {
-    id: string;
-    enabled: boolean;
-    baseUrl: string;
-    modelProvider: string;
-    modelName: string;
-    customModels: Record<string, unknown>;
-    secretFile: string;
-  } | null;
-  /** A human-readable problem when the legacy file exists but cannot be read; never throws. */
-  problem: string | null;
-};
-
-/**
- * Reads the legacy document for migration. A malformed legacy document is a WARNING on the
- * new reading rather than a 500: the legacy route already reports its own error, and a broken
- * old file must not make the new settings page unreachable.
- */
-export function readLegacyAgyEndpoint(filePath: string): LegacyAgyEndpointReading {
-  let text: string;
-  try {
-    text = readFileSync(filePath, 'utf8');
-  } catch (failure) {
-    if ((failure as NodeJS.ErrnoException | null)?.code === 'ENOENT') {
-      return { endpoint: null, problem: null };
-    }
-    return { endpoint: null, problem: `could not read legacy endpoint ${filePath}: ${errorMessage(failure)}` };
-  }
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch (failure) {
-    return { endpoint: null, problem: `legacy endpoint ${filePath} is not valid JSON: ${errorMessage(failure)}` };
-  }
-  if (!isRecord(parsed) || !isRecord(parsed.endpoint)) {
-    return { endpoint: null, problem: `legacy endpoint ${filePath} has no endpoint object` };
-  }
-  const raw = parsed.endpoint;
-  const id = typeof raw.id === 'string' && raw.id.trim() !== '' ? raw.id.trim() : '';
-  if (id === '' || !/^[A-Za-z0-9._-]+$/.test(id)) {
-    return { endpoint: null, problem: `legacy endpoint ${filePath} has an invalid id` };
-  }
-  return {
-    endpoint: {
-      id,
-      enabled: raw.enabled === true,
-      baseUrl: typeof raw.baseUrl === 'string' ? raw.baseUrl.trim() : '',
-      modelProvider: typeof raw.modelProvider === 'string' && raw.modelProvider.trim() !== ''
-        ? raw.modelProvider.trim()
-        : 'gemini',
-      modelName: typeof raw.modelName === 'string' ? raw.modelName.trim() : '',
-      customModels: isRecord(raw.customModels) ? { ...raw.customModels } : {},
-      secretFile: typeof raw.secretFile === 'string' ? raw.secretFile.trim() : '',
-    },
-    problem: null,
-  };
 }

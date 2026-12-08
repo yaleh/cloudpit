@@ -33,6 +33,13 @@ export type AgyServiceProfileDraft = {
   /** React identity for an unsaved draft whose `id` may still be empty or duplicated. */
   draftKey: string;
   id: string;
+  /**
+   * The id this draft was loaded under, when it has one. A save sends it only when the id
+   * changed: the server moves the stored key from `<previousId>.key` onto the new id, so a
+   * rename does not orphan a secret the operator already entered. A row added in this pane
+   * has no previous id and must not claim one.
+   */
+  previousId: string | null;
   label: string;
   kind: 'gemini-compatible' | 'gateway';
   enabled: boolean;
@@ -96,6 +103,7 @@ function draftFromReading(profile: AgyServiceProfileReading): AgyServiceProfileD
   return {
     draftKey: profile.id,
     id: profile.id,
+    previousId: profile.id,
     label: profile.label,
     kind: profile.kind,
     enabled: profile.enabled,
@@ -172,6 +180,7 @@ export function useAgyServiceProfiles(): UseAgyServiceProfilesResult {
       {
         draftKey,
         id: '',
+        previousId: null,
         label: '',
         kind: 'gateway',
         enabled: true,
@@ -210,6 +219,12 @@ export function useAgyServiceProfiles(): UseAgyServiceProfilesResult {
           wireProtocol: draft.wireProtocol,
           secretFile: draft.secretFile,
         };
+        // A rename, and only a rename: the server then carries the stored key across.
+        // Sending the unchanged id would make every save a migration of `x.key` onto
+        // itself, which is the same bytes twice and nothing to migrate.
+        if (draft.previousId !== null && draft.previousId !== draft.id) {
+          profile.previousId = draft.previousId;
+        }
         if (draft.kind === 'gemini-compatible') {
           profile.modelProvider = draft.modelProvider;
           profile.modelName = draft.modelName;

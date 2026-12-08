@@ -12,7 +12,7 @@
  */
 import express from 'express';
 
-import type { createAgySettingsOperations } from './agy-settings-service.js';
+import type { createAgySettingsOperations } from './agy-settings-operations.js';
 
 /** Creates the agy service-profiles router over the operations. */
 export function createAgySettingsRouter(

@@ -12,8 +12,8 @@
  * The export is a FACTORY, not a singleton, so a criterion can point it at a temporary HOME
  * without touching the operator's files. `agySettingsRoutes` is the production instance.
  */
+import { createAgySettingsOperations } from './agy-settings-operations.js';
 import {
-  createAgySettingsOperations,
   createAgySettingsSource,
   type AgySettingsSource,
   type AgySettingsSourceOptions,

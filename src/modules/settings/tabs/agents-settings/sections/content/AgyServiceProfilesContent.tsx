@@ -56,7 +56,12 @@ export default function AgyServiceProfilesContent() {
   const busy = status !== 'idle';
 
   return (
-    <div className="space-y-4" data-agy-profiles={status} data-agy-profiles-error={error?.kind ?? ''}>
+    <div
+      className="space-y-4"
+      data-agy-profiles={status}
+      data-agy-profiles-error={error?.kind ?? ''}
+      data-agy-profiles-path={reading?.path ?? ''}
+    >
       <section className="rounded-2xl border border-border/70 bg-muted/20 p-4 shadow-sm">
         <p className="text-sm font-semibold text-foreground">{t('agyServiceProfiles.title')}</p>
         <p className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground">
@@ -111,7 +116,14 @@ export default function AgyServiceProfilesContent() {
       {reading !== null && drafts.length > 0 && (
         <div className="space-y-3">
           {drafts.map((draft) => {
-            const saved = reading.serviceProfiles.find((profile) => profile.id === draft.id && profile.kind !== 'google-official');
+            // The stored row a draft came from. Read by `previousId` first: once the id is
+            // edited the reading still names the OLD id, because nothing has been saved yet,
+            // and matching on the new one would draw the card as an unconfigured blank —
+            // dropping the "secret stored" badge on the very edit that keeps that secret.
+            const saved = reading.serviceProfiles.find((profile) =>
+              profile.kind !== 'google-official'
+              && profile.id === (draft.previousId ?? draft.id),
+            );
             const authMethod = draft.kind === 'gateway' ? 'gateway-acp' : 'gemini-api-key';
             const state = saved?.auth.state ?? 'unconfigured';
             return (

@@ -378,10 +378,8 @@ export type {
 // also exported for the profile-aware launch task, which reads it AT SPAWN TIME (reads are
 // uncached, so a Settings save reaches the next launch without a restart).
 export { agySettingsRoutes, createAgySettingsModule } from './agy.module.js';
-export {
-  createAgySettingsOperations,
-  createAgySettingsSource,
-} from './agy-settings-service.js';
+export { createAgySettingsOperations } from './agy-settings-operations.js';
+export { createAgySettingsSource } from './agy-settings-service.js';
 export type { AgySettingsSource, AgySettingsSourceOptions } from './agy-settings-service.js';
 export type {
   AgyServiceProfileReading,

@@ -222,3 +222,37 @@ test('a typed secret travels write-only in the save body', async () => {
   // The response reading (which the panel renders) still carries no value.
   assert.equal(container.textContent?.includes(SECRET_VALUE), false);
 });
+
+test('renaming an existing profile id preserves its saved secret indicator and sends previousId', async () => {
+  const putBodies: Array<Record<string, unknown>> = [];
+  apiMocks.fetch.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (url === ROUTE && (init?.method ?? 'GET') === 'GET') return jsonResponse(reading);
+    if (url === ROUTE && init?.method === 'PUT') {
+      putBodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      return jsonResponse({ ...reading, revision: 'rev-2' });
+    }
+    throw new Error(`unexpected request ${String(url)} ${String(init?.method)}`);
+  });
+
+  const { container } = render(<AgyServiceProfilesContent />);
+  await waitFor(() => {
+    assert.equal(container.querySelectorAll('[data-agy-profile-id]').length, 3);
+  });
+
+  const idInput = container.querySelector('[data-agy-profile-id="gateway-main"] [data-agy-profile-field="id"]') as HTMLInputElement;
+  fireEvent.change(idInput, { target: { value: 'tokyo-alpha' } });
+
+  const renamedCard = container.querySelector('[data-agy-profile-id="tokyo-alpha"]');
+  assert.ok(renamedCard);
+  assert.equal(renamedCard.getAttribute('data-agy-profile-secret-set'), 'true');
+  assert.equal(renamedCard.getAttribute('data-agy-profile-state'), 'configured');
+
+  fireEvent.click(container.querySelector('[data-agy-profiles-save]') as HTMLButtonElement);
+  await waitFor(() => {
+    assert.equal(putBodies.length, 1);
+  });
+  const profiles = putBodies[0].serviceProfiles as Array<Record<string, unknown>>;
+  assert.equal(profiles[0].id, 'tokyo-alpha');
+  assert.equal(profiles[0].previousId, 'gateway-main');
+  assert.equal(Object.prototype.hasOwnProperty.call(profiles[0], 'secret'), false);
+});
