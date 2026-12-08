@@ -1,0 +1,22 @@
+{
+  "serviceProfiles": [
+    {
+      "id": "gateway-other",
+      "label": "Dead Gateway (listed first in Settings)",
+      "kind": "gateway",
+      "enabled": true,
+      "baseUrl": "http://127.0.0.1:9",
+      "wireProtocol": "openai",
+      "secretFile": "agy.secrets/gateway-other.key"
+    },
+    {
+      "id": "gateway-local",
+      "label": "Local Gateway",
+      "kind": "gateway",
+      "enabled": true,
+      "baseUrl": "http://127.0.0.1:26510",
+      "wireProtocol": "openai",
+      "secretFile": "agy.secrets/gateway-local.key"
+    }
+  ]
+}

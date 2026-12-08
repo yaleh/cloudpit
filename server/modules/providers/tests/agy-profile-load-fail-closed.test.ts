@@ -16,7 +16,12 @@
  *   (c) a malformed profiles document reads as "no such profile", never as a
  *       guessed gateway;
  *   (d) a failing `session/load` surfaces the error, keeps the original
- *       provider session id and never issues `session/new`.
+ *       provider session id and never issues `session/new`;
+ *   (e) an unknown gateway model fails the turn closed;
+ *   (f) a CROSS-PROFILE restore (the row's persisted profile did not change, its
+ *       provider conversation did) fails closed exactly like (d): the measured
+ *       `-32002` surfaces, `session/new` is never issued and the app session
+ *       keeps the provider session id it named.
  *
  * Run directly:
  *   npx tsx --tsconfig server/tsconfig.json --test \
@@ -120,7 +125,10 @@ function createHost(appSessionId: string, providerSessionId: string | null = nul
 
 /**
  * A `session/load` that fails the way a vanished/foreign provider conversation
- * does; every other verb answers the measured 1.5.26 shape.
+ * does; every other verb answers the measured 1.5.26 shape. The error code is
+ * the one the real 1.5.26 binary answers for an unknown session id
+ * (`-32002 Session not found: <id>`), and the gateway `authenticate` verb is
+ * answered so the cross-profile arm below drives the same order the app uses.
  */
 function createFailingLoadAgent(): {
   transport: {
@@ -169,8 +177,11 @@ function createFailingLoadAgent(): {
               modes: { currentModeId: 'default', availableModes: [] },
             });
             return;
+          case 'authenticate':
+            reply(frame.id, { mode: 'gateway' });
+            return;
           case 'session/load':
-            fail(frame.id, -32000, 'Session not found');
+            fail(frame.id, -32002, 'Session not found');
             return;
           case 'session/set_model':
           case 'session/close':
@@ -419,6 +430,63 @@ test('(d) a failing session/load surfaces and never becomes session/new', async 
       'the original provider session id is preserved for a repair/retry',
     );
     assert.equal(reading.busy, false, 'no turn was started');
+  } finally {
+    await driver.closeHost(host, 'user');
+  }
+});
+
+test('(f) a failed cross-profile restore surfaces -32002, keeps the id, opens no session/new', async () => {
+  const agent = createFailingLoadAgent();
+  const driver = new AgyHostDriver({
+    launch: {
+      command: 'agy',
+      args: ['acp'],
+      cwd: '/tmp',
+      // The row's persisted profile is a gateway, so the child authenticates
+      // before it tries to restore the conversation. The profile is the one the
+      // APP SESSION ROW recorded; it is not inferred from the settings here.
+      env: { AGY_ACP_ENABLE_GATEWAY_AUTH: '1' },
+    },
+    createConnection: () => new AgyAcpConnection({
+      createTransport: () => agent.transport,
+    }),
+  });
+  const host = createHost('agy-cross-profile-load-fails', ORIGINAL_PROVIDER_SESSION);
+  const writer = createWriter();
+  try {
+    await driver.startHost(host, createSink());
+    await driver.bind(host, [...host.bindings.values()][0]);
+
+    await assert.rejects(
+      () => driver.run(
+        'agy-cross-profile-load-fails',
+        {
+          command: 'Say exactly: AGY_CROSS_PROFILE_RESTORE',
+          options: { cwd: '/tmp', model: 'v4.1flash', serviceProfileId: 'gateway-a' },
+        },
+        writer,
+        createContext(ORIGINAL_PROVIDER_SESSION),
+      ),
+      (error: unknown) => /session\/load failed/.test(String((error as Error).message))
+        && /Session not found/.test(String((error as Error).message)),
+      'the measured -32002 refusal must surface as the turn error',
+    );
+
+    assert.deepEqual(
+      agent.methods(),
+      ['initialize', 'authenticate', 'session/load'],
+      'a gateway restore authenticates, then loads; it never falls back to session/new',
+    );
+    assert.equal(
+      writer.frames.some((frame) => frame.kind === 'session_created'),
+      false,
+      'the app must not be told a fresh conversation was created',
+    );
+    assert.equal(
+      driver.readSession('agy-cross-profile-load-fails').sessionId,
+      ORIGINAL_PROVIDER_SESSION,
+      'the app session keeps the provider conversation id it named, for a repair/retry',
+    );
   } finally {
     await driver.closeHost(host, 'user');
   }
