@@ -2,7 +2,7 @@
 id: gap-agy-acp-turn-step-budget
 title: 压 agy 每回合 step 数：实测 76–347 step / 中位 184、25–187 次工具调用、11 次
   compaction，用可重算的脚本量出并真降中位数
-status: todo
+status: ready
 labels:
   - gap
 parent: null
