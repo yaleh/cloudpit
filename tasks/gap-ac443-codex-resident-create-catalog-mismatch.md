@@ -2,7 +2,7 @@
 id: gap-ac443-codex-resident-create-catalog-mismatch
 title: "AC-443 green again: Codex resident e2e first send must survive a model
   default absent from the isolated-HOME catalog"
-status: ready
+status: done
 labels:
   - gap
   - defect
