@@ -28,14 +28,14 @@ A real session created against each service profile retains its exact catalog of
 ## Touches
 - server/modules/providers/agy-profile-model-catalog.ts (new)
 - server/modules/providers/agy-session-profile-binding.ts (new)
-- server/modules/providers/agy-provider-models.ts
+- server/modules/providers/list/agy/agy-models.provider.ts
 - server/modules/providers/agy.module.ts
-- server/modules/sessions/session.types.ts
-- server/modules/sessions/session.repository.ts
-- server/modules/sessions/session.routes.ts
-- server/database/migrations/agy-service-profile-binding.ts (new)
-- src/components/providers/AgyModelPicker.tsx
-- src/hooks/useAgyModels.ts
+- server/shared/types/provider-launch.ts
+- server/modules/database/repositories/sessions/sessions.db.ts
+- server/modules/providers/provider.routes.ts
+- server/modules/database/migrations.ts
+- src/modules/chat-composer/composer/menus/ComposerModelMenu.tsx
+- src/modules/chat-session/hooks/useChatProviderState.ts
 - server/modules/providers/tests/agy-profile-model-catalog.test.ts (new)
 - server/modules/providers/tests/agy-session-profile-binding.test.ts (new)
 - tasks/gap-agy-profile-bound-model-selection.md
