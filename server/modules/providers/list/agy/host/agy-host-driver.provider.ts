@@ -11,12 +11,15 @@ import {
   createAgyPermissionBroker,
   type AgyPermissionBroker,
 } from '@/modules/providers/list/agy/acp/agy-acp-permissions.js';
-import { AGY_PREDEFINED_MODELS } from '@/modules/providers/list/agy/host/agy-builtin-models.js';
 import type { ApprovalRequestsService } from '@/modules/providers/shared/base/approval-requests.service.js';
 import {
+  agyDefaultBuiltinModel,
   agyResidentCwd,
   agyResidentLaunchFacts,
+  agyResidentModeId,
   agyResidentModel,
+  agyResidentProfileLaunch,
+  type AgyResidentProfileResolution,
 } from '@/modules/providers/list/agy/host/agy-resident-launch.js';
 import {
   beginAgyTurn,
@@ -78,26 +81,27 @@ export type AgyHostDriverOptions = {
    * measured built-in constant, which is what an isolated criterion has.
    */
   resolveBuiltinModel?: (modelId: string) => string;
+  /**
+   * Resolves a session's persisted service profile into its child-only launch
+   * facts. Defaults to the settings-document read; injectable so a criterion
+   * can drive a gateway profile without a real `~/.config/cloudpit`.
+   */
+  resolveProfileLaunch?: (options: Record<string, unknown>) => AgyResidentProfileResolution;
 };
 
 /** How long `interrupt` waits for a cancel to surface before settling locally. */
 const DEFAULT_INTERRUPT_GRACE_MS = 2_000;
 
-/** How long a close/unbind waits for `session/close` before killing the group. */
+/** How a close/unbind waits for `session/close` before killing the group. */
 const DEFAULT_CLOSE_REQUEST_MS = 2_000;
 
 /**
- * The default built-in-model resolver: the measured catalog's own answer.
- *
- * A catalog read at real account tiers may advertise more (or differently
- * named) built-ins; `AgyProvider` injects its adapter's cached catalog, and
- * this fallback is the honest answer when no adapter is wired (the isolated
- * criteria construct the driver directly).
+ * The child-environment switch that makes `authenticate({methodId:"gateway"})`
+ * available (owner: `agy-profile-catalog.ts`; restated because this driver
+ * reads the launch it was handed, and a launch's environment is its only
+ * channel).
  */
-const defaultResolveBuiltinModel = (modelId: string): string =>
-  AGY_PREDEFINED_MODELS.OPTIONS.some((option) => option.value === modelId)
-    ? modelId
-    : AGY_PREDEFINED_MODELS.DEFAULT;
+const AGY_GATEWAY_ENABLE_AUTH_ENV = 'AGY_ACP_ENABLE_GATEWAY_AUTH';
 
 /** What one dispatched turn keeps while it is in flight. */
 type ActiveTurn = {
@@ -111,7 +115,8 @@ type PendingLaunch = {
   providerSessionId: string | null;
   launch: AgyAcpLaunch;
   cwd: string;
-  model: string | null;
+  /** True when the launch authenticates through the native gateway route. */
+  gateway: boolean;
 };
 
 /**
@@ -142,6 +147,7 @@ export class AgyHostDriver implements IProviderHostDriver {
   private readonly interruptGraceMs: number;
   private readonly closeRequestMs: number;
   private readonly resolveBuiltinModel: (modelId: string) => string;
+  private readonly resolveProfileLaunch: (options: Record<string, unknown>) => AgyResidentProfileResolution;
   private readonly sessions = new Map<string, AgyResidentSession>();
   private readonly connections = new Map<string, AgyAcpConnection>();
   private readonly clients = new Map<string, AgyAcpClient>();
@@ -159,7 +165,8 @@ export class AgyHostDriver implements IProviderHostDriver {
     this.hostPort = options.host ?? null;
     this.interruptGraceMs = options.interruptGraceMs ?? DEFAULT_INTERRUPT_GRACE_MS;
     this.closeRequestMs = options.closeRequestMs ?? DEFAULT_CLOSE_REQUEST_MS;
-    this.resolveBuiltinModel = options.resolveBuiltinModel ?? defaultResolveBuiltinModel;
+    this.resolveBuiltinModel = options.resolveBuiltinModel ?? agyDefaultBuiltinModel;
+    this.resolveProfileLaunch = options.resolveProfileLaunch ?? agyResidentProfileLaunch;
     this.permissions = createAgyPermissionBroker({
       resolveAppSession: (providerSessionId, hostId) => {
         const session = this.sessionForProviderSession(providerSessionId);
@@ -190,6 +197,12 @@ export class AgyHostDriver implements IProviderHostDriver {
     }
     const client = this.clientFor(host.hostId);
     await client.initialize();
+    // The gateway method is callable though `initialize` does not advertise it;
+    // the child's own environment flag is what makes it available, so the
+    // launch the manager was given is the source of truth here.
+    if (this.gatewayAuthFor(host.hostId)) {
+      await client.authenticate('gateway');
+    }
     host.pid = client.pid;
     return host;
   }
@@ -208,7 +221,9 @@ export class AgyHostDriver implements IProviderHostDriver {
       sessionId: binding.providerSessionId ?? pending?.providerSessionId ?? null,
       cwd,
     });
-    session.modelId = pending?.model ?? null;
+    // `modelId` stays the ACP session's own reading (set by `session/new` or
+    // `session/load`), never the intended launch model: the first turn must
+    // still issue `session/set_model` when the bound model differs.
     this.sessions.set(binding.appSessionId, session);
     // Answer permission requests while no turn is in flight too, so a server
     // request that races the turn's start cannot park the agent.
@@ -306,8 +321,11 @@ export class AgyHostDriver implements IProviderHostDriver {
       // A custom/legacy id has no ACP row: `session/set_model` would answer
       // `-32602 Unknown model ID` and fail the reconfigure. Fall back to the
       // built-in the catalog resolves and report the substitution on the live
-      // turn's writer when one is in flight.
-      const model = this.resolveResidentModel(patch.model, this.activeTurns.get(appSessionId)?.writer ?? null);
+      // turn's writer when one is in flight. A gateway session skips the
+      // fallback for the same reason its turns do: its id is the profile's own.
+      const model = this.gatewayAuthFor(host.hostId)
+        ? patch.model
+        : this.resolveResidentModel(patch.model, this.activeTurns.get(appSessionId)?.writer ?? null);
       if (model && model !== session.modelId) {
         await client.setModel(session.sessionId, model);
         session.modelId = model;
@@ -315,7 +333,7 @@ export class AgyHostDriver implements IProviderHostDriver {
       }
     }
     if (patch.permissionMode) {
-      await client.setMode(session.sessionId, agyModeId(patch.permissionMode));
+      await client.setMode(session.sessionId, agyResidentModeId(patch.permissionMode));
       applied = true;
     }
     return applied ? 'live' : 'next-turn';
@@ -379,11 +397,18 @@ export class AgyHostDriver implements IProviderHostDriver {
     }
     const options = launch.options ?? {};
     const sessionOptions = { ...options, cwd: agyResidentCwd(options) };
+    // Resolve (and validate) the persisted profile BEFORE anything is spawned:
+    // a deleted/malformed profile or a missing credential must refuse the
+    // launch, not fail the gateway authentication on a host that is already up.
+    const profile = this.resolveProfileLaunch(sessionOptions);
+    const facts = profile.gateway
+      ? agyResidentLaunchFacts(sessionOptions, { endpointEnv: {}, profileEnv: profile.environment })
+      : agyResidentLaunchFacts(sessionOptions);
     this.pendingLaunches.set(appSessionId, {
       providerSessionId: launch.context.resolveProviderSessionId(appSessionId),
-      launch: { ...agyResidentLaunchFacts(sessionOptions), ...this.driverLaunch },
+      launch: { ...facts, ...this.driverLaunch },
       cwd: agyResidentCwd(sessionOptions),
-      model: agyResidentModel(options),
+      gateway: profile.gateway,
     });
     try {
       const host = await hostPort.openHost({
@@ -465,6 +490,12 @@ export class AgyHostDriver implements IProviderHostDriver {
     return client;
   }
 
+  /** Whether this host's child was launched on the native gateway route. */
+  private gatewayAuthFor(hostId: string): boolean {
+    const launch = this.hostLaunches.get(hostId) ?? this.driverLaunch;
+    return launch.env?.[AGY_GATEWAY_ENABLE_AUTH_ENV] === '1';
+  }
+
   private connectionFor(hostId: string): AgyAcpConnection {
     const existing = this.connections.get(hostId);
     if (existing) {
@@ -524,7 +555,14 @@ export class AgyHostDriver implements IProviderHostDriver {
     const client = this.clientFor(host.hostId);
     const acpSessionId = await this.ensureProviderSession(client, session, turn, writer);
     const requestedModel = agyResidentModel(turn.options ?? {});
-    const model = this.resolveResidentModel(requestedModel, writer);
+    // A gateway session's model id is the profile's own catalog row, which the
+    // official built-in catalog does not advertise; remapping it onto the
+    // official default would silently run a different model than the row bound.
+    // The id is validated against the profile catalog when the selection is
+    // stored, so it is passed through verbatim and a refusal fails the turn.
+    const model = this.gatewayAuthFor(host.hostId)
+      ? requestedModel
+      : this.resolveResidentModel(requestedModel, writer);
     if (model && model !== session.modelId) {
       await client.setModel(acpSessionId, model);
       session.modelId = model;
@@ -593,15 +631,11 @@ export class AgyHostDriver implements IProviderHostDriver {
     if (session.sessionId && !session.providerSessionLoaded) {
       // A restored row names a conversation this process has never spoken to.
       // ACP's restore verb is `session/load`; prompting first is what the real
-      // server rejects. A load the agent refuses leaves the row's id stale, so
-      // the honest cold fallback is a new conversation.
-      try {
-        const loaded = await client.loadSession({ sessionId: session.sessionId, cwd });
-        this.adoptSessionResult(session, loaded);
-      } catch {
-        session.sessionId = null;
-        session.providerSessionLoaded = false;
-      }
+      // server rejects. A failed load is NOT a fresh conversation: clearing the
+      // id here would silently swap the app session's history for an empty one,
+      // so the error surfaces and the row's id is preserved for a later repair.
+      const loaded = await client.loadSession({ sessionId: session.sessionId, cwd });
+      this.adoptSessionResult(session, loaded);
     }
     if (session.sessionId) {
       return session.sessionId;
@@ -748,23 +782,6 @@ export class AgyHostDriver implements IProviderHostDriver {
         statusCode: 409,
       });
     }
-  }
-}
-
-/**
- * Maps the app's permission-mode vocabulary onto agy's measured mode ids.
- *
- * Only the three modes `session/new` advertises are mapped; an unknown app
- * value keeps the agent's current mode rather than inventing an id.
- */
-function agyModeId(permissionMode: string): string {
-  switch (permissionMode) {
-    case 'acceptEdits':
-      return 'accept-edits';
-    case 'plan':
-      return 'plan';
-    default:
-      return 'default';
   }
 }
 

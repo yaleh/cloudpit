@@ -3,6 +3,15 @@ import os from 'node:os';
 import path from 'node:path';
 
 import type { AnyRecord } from '@/shared/types.js';
+import { AppError } from '@/shared/utils.js';
+
+import {
+  AGY_GOOGLE_OFFICIAL_PROFILE_ID,
+  readAgyGatewayProfileSecret,
+  readAgyGatewayProfiles,
+  type AgyGatewayProfileDescriptor,
+} from './agy-profile-catalog.js';
+import { AGY_PREDEFINED_MODELS } from './agy-builtin-models.js';
 
 /** Names the Cloudpit-owned agy endpoint document (the schema owner is the settings module). */
 const AGY_CUSTOM_ENDPOINT_SETTINGS_PATH_ENV = 'AGY_CUSTOM_ENDPOINT_SETTINGS_PATH';
@@ -40,6 +49,121 @@ export function agyResidentCwd(options: AnyRecord): string {
 /** The model a turn asked for, or null when the session's own default stands. */
 export function agyResidentModel(options: AnyRecord): string | null {
   return optionString(options, 'model');
+}
+
+/**
+ * The default built-in-model resolver: the measured catalog's own answer.
+ *
+ * `AgyProvider` injects its adapter's cached catalog; this fallback is the
+ * honest answer when no adapter is wired (the isolated criteria construct the
+ * driver directly).
+ */
+export function agyDefaultBuiltinModel(modelId: string): string {
+  return AGY_PREDEFINED_MODELS.OPTIONS.some((option) => option.value === modelId)
+    ? modelId
+    : AGY_PREDEFINED_MODELS.DEFAULT;
+}
+
+/**
+ * Maps the app's permission-mode vocabulary onto agy's measured mode ids.
+ *
+ * Only the three modes `session/new` advertises are mapped; an unknown app
+ * value keeps the agent's current mode rather than inventing an id.
+ */
+export function agyResidentModeId(permissionMode: string): string {
+  switch (permissionMode) {
+    case 'acceptEdits':
+      return 'accept-edits';
+    case 'plan':
+      return 'plan';
+    default:
+      return 'default';
+  }
+}
+
+/**
+ * The four child-only gateway variables, restated here.
+ *
+ * The OWNER is `agy-profile-catalog.ts` (its discovery child sets the same
+ * four); they are spelled as literals in this leaf because the resident launch
+ * is what composes the turn child's environment, and a criterion reads this
+ * file for them. There is no argv route and no ACP-body route: the secret below
+ * enters only the spawned process's environment.
+ */
+export const AGY_RESIDENT_GATEWAY_ENV = {
+  enableAuth: 'AGY_ACP_ENABLE_GATEWAY_AUTH',
+  url: 'AGY_LLM_GATEWAY_URL',
+  apiKeyEnv: 'AGY_LLM_GATEWAY_API_KEY',
+  wireProtocol: 'AGY_LLM_GATEWAY_WIRE_PROTOCOL',
+} as const;
+
+/** The service profile a resident launch resolves to, and the env it implies. */
+export type AgyResidentProfileResolution = {
+  serviceProfileId: string;
+  /** True when the profile runs through agy's native ACP gateway route. */
+  gateway: boolean;
+  /** Child-process environment entries; the secret lives here and nowhere else. */
+  environment: Record<string, string>;
+};
+
+export type AgyResidentProfileResolveDeps = {
+  /** The configured gateway profiles; defaults to the settings document read. */
+  profiles?: readonly AgyGatewayProfileDescriptor[];
+  /** Reads one profile's write-only secret; defaults to its `0600` file. */
+  loadSecret?: (profile: AgyGatewayProfileDescriptor) => string | null;
+};
+
+/**
+ * Resolves the session's persisted service profile into launch facts.
+ *
+ * Google Official is the default route and contributes NO gateway variables:
+ * it authenticates the way `agy` normally does. A named gateway profile must
+ * still exist in the settings document and must still have a non-blank secret;
+ * a deleted/malformed profile or a missing credential is refused HERE, before
+ * any process is spawned, rather than launching a child that would fail the
+ * gateway authentication after the host is already up.
+ */
+export function agyResidentProfileLaunch(
+  options: AnyRecord,
+  deps: AgyResidentProfileResolveDeps = {},
+): AgyResidentProfileResolution {
+  const serviceProfileId = optionString(options, 'serviceProfileId') ?? AGY_GOOGLE_OFFICIAL_PROFILE_ID;
+  if (serviceProfileId === AGY_GOOGLE_OFFICIAL_PROFILE_ID) {
+    return { serviceProfileId, gateway: false, environment: {} };
+  }
+  const profiles = deps.profiles ?? readAgyGatewayProfiles();
+  const profile = profiles.find((candidate) => candidate.id === serviceProfileId);
+  if (!profile) {
+    throw new AppError(
+      `Unknown or unavailable agy service profile "${serviceProfileId}"; the session cannot be restored.`,
+      {
+        code: 'AGY_SERVICE_PROFILE_UNKNOWN',
+        statusCode: 409,
+        details: { serviceProfileId },
+      },
+    );
+  }
+  const secret = deps.loadSecret ? deps.loadSecret(profile) : readAgyGatewayProfileSecret(profile);
+  if (!secret) {
+    throw new AppError(
+      `agy service profile "${serviceProfileId}" has no credential; refusing to launch.`,
+      {
+        code: 'AGY_SERVICE_PROFILE_SECRET_MISSING',
+        statusCode: 409,
+        details: { serviceProfileId },
+      },
+    );
+  }
+  return {
+    serviceProfileId,
+    gateway: true,
+    environment: {
+      [AGY_RESIDENT_GATEWAY_ENV.enableAuth]: '1',
+      [AGY_RESIDENT_GATEWAY_ENV.url]: profile.baseUrl,
+      [AGY_RESIDENT_GATEWAY_ENV.apiKeyEnv]: secret,
+      [AGY_RESIDENT_GATEWAY_ENV.wireProtocol]: profile.wireProtocol,
+    },
+  };
 }
 
 /**
@@ -128,13 +252,22 @@ export function agyCustomEndpointEnvironment(
  */
 export function agyResidentLaunchFacts(
   options: AnyRecord,
-  environment: { endpointEnv?: Record<string, string> } = {},
+  environment: {
+    endpointEnv?: Record<string, string>;
+    /** The gateway profile's child-only variables (see {@link agyResidentProfileLaunch}). */
+    profileEnv?: Record<string, string>;
+  } = {},
 ): AgyResidentLaunchFacts {
   const env: NodeJS.ProcessEnv = { ...process.env };
   // A configured custom endpoint overrides the process's own GEMINI_API_KEY /
   // GOOGLE_GEMINI_BASE_URL for THIS process only; the secret stays in the child's environment.
   const endpointEnv = environment.endpointEnv ?? agyCustomEndpointEnvironment();
   for (const [key, value] of Object.entries(endpointEnv)) {
+    env[key] = value;
+  }
+  // A gateway profile carries its URL/key/protocol the same way — child env
+  // only, never argv and never an ACP request body.
+  for (const [key, value] of Object.entries(environment.profileEnv ?? {})) {
     env[key] = value;
   }
   return {
