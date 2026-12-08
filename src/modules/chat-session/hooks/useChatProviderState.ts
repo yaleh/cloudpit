@@ -11,7 +11,7 @@ import type { PendingPermissionRequest, PermissionMode,
   ProviderModelsDefinition } from '@/shared/types';
 import { DEFAULT_EFFORT_VALUE } from '@/shared/constants';
 import { readSelectedProvider, writeSelectedProvider } from '@/shared/settings/selectedProvider';
-import { readModelOptionProviderId } from '@/shared/utils';
+import { readModelOptionProviderId, readModelProviderId } from '@/shared/utils';
 
 const FALLBACK_PROVIDER_EFFORT_VALUES: Partial<Record<LLMProvider, readonly string[]>> = {
   // Superset used only before the model catalog loads; `ultracode` belongs to the
@@ -62,11 +62,6 @@ type ProviderModelSelection = {
   model: string;
   modelProviderId: string | null;
 };
-
-/** Reads a provider id off the wire or storage, treating blank as "the bare choice". */
-const readModelProviderId = (value: unknown): string | null => (
-  typeof value === 'string' && value.trim() ? value.trim() : null
-);
 
 /**
  * Fallback permission-mode matrix used only until the backend capability
