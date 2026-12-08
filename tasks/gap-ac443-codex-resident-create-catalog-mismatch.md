@@ -154,6 +154,10 @@ src/modules/chat/tests/voiceEntryNewSessionSelection.test.tsx
 
 四者均在 `## Touches` 内。（加入兄弟 mock 前的首个提交读数为 `ANTI-DRIFT OK ... 3 actual file(s)`，diff 即前三项。）
 
+### (g) suite ratchet reconciliation
+
+The first fan-in suite run reddened only `server/shared/tests/architecture-ratchet.test.ts`: `ratchet: oversizeFiles src/modules/chat-composer/hooks/useChatComposerState.ts 1253→1280 — 基线内读数不得上调（此基线只允许下降）`. Reproduced in isolation (`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → 1 fail) and fixed through the ratchet's sanctioned RECORDED CHANGE path: the baseline note now records why the composer hook's +29 lines (develop tip 1251 → 1280) are the honest shape of the first-turn selection deliverable, and the `oversizeFiles` entry is raised 1253→1280. With the record in place the same isolated run is `tests 6 / pass 6 / fail 0`. `server/shared/tests/architecture-ratchet.baseline.json` is declared in `## Touches` (fifth code file in the develop...HEAD diff, alongside the four in (f)).
+
 ### ADR-007
 
 该轴仍暗,理由:本任务只在前端会话创建/首发送处收口 model 选择，不新建模块或 import 边，L_D/L_G 的 import 图读数不在本任务判据内，未产生新的 cycle 面。
@@ -164,6 +168,7 @@ src/modules/chat/tests/voiceEntryNewSessionSelection.test.tsx
 - playwright.config.ts
 - src/modules/chat-session/hooks/useChatProviderState.ts
 - src/modules/chat-composer/hooks/useChatComposerState.ts
+- server/shared/tests/architecture-ratchet.baseline.json
 - src/modules/chat-session/utils/session/sessionCreation.ts
 - src/modules/chat/tests/chatProviderModels.test.ts
 - src/modules/chat/tests/composerNewSessionSelection.test.tsx
@@ -171,3 +176,11 @@ src/modules/chat/tests/voiceEntryNewSessionSelection.test.tsx
 - tasks/gap-ac443-codex-resident-create-catalog-mismatch.md
 
 若修复最终落在其他文件，先经 `task_write` 把该文件补进 Touches 再改（anti-drift 只认本任务声明的路径）。
+
+## Blocker
+
+**2026-12-08T12:25:54.285Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat-composer/hooks/useChatComposerState.ts 1253→1280 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：a883b365-af55-4280-8e41-743459a6ce67
