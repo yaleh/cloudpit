@@ -37,14 +37,25 @@ Extract own-host/hostPort resolution into a shared host-resolution helper under 
 - recorded_at: 2026-12-08T11:55:21.253Z
 
 ## AC
-- [ ] `.quay/routine-findings.jsonl` 中 finding `dup-host-live-resolution`（routine `architecture-analysis`，runId `architecture-analysis-1796730921253`）所描述的问题被复核并处置
-- [ ] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
+- [x] `.quay/routine-findings.jsonl` 中 finding `dup-host-live-resolution`（routine `architecture-analysis`，runId `architecture-analysis-1796730921253`）所描述的问题被复核并处置
+- [x] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
 
 ## DoD
-- [ ] 上面的判据实跑通过
-- [ ] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+- [x] 上面的判据实跑通过
+- [x] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+
+## Evidence
+- 复核：两处 `liveHostFor` 正文逐字相同（仅为局部变量名 `ownServes` / `ownServesSession` 不同），archguard 的 duplication verdict `confirmed` 成立。
+- 处置（修掉，单一实现）：新增 `server/modules/providers/shared/base/live-host-resolution.ts`，导出 `resolveLiveHostFor(input)`；两驱动各留一个 8 行适配器转发 `own` / `closedHostIds` / `sessions` / `hostPort`。`grep -rn "ownServes" server/` 仅命中 helper 自身；`grep -rn "resolveLiveHostFor" server/` = 1 个定义 + 2 个调用点（agy:754、codex:759）。
+- 落点说明：helper 放在既有的 `server/modules/providers/shared/base`（manifest 已登记目录）而非 `shared/` 根 —— 后者会成为未登记目录节点，被 AC-394 目录叶子规则拒绝（新目录不得有来自其它 `server/modules/**` 目录的入边；两驱动正是入边）。
+- 行为等价 + 双 provider 测试实跑：`agy-resident-acp`、`agy-resident-default-lifecycle`、`agy-resident-only`、`codex-host-driver-multihost`、`codex-host-driver-persistent`、`codex-host-driver-queue` → tests 39 / pass 39 / fail 0。
+- 结构判据实跑：`architecture-ratchet.test.ts` + `server-import-cycle-budget.test.ts` → tests 20 / pass 20 / fail 0；`tsc --noEmit -p server/tsconfig.json` 绿。
+
+## Dark axis (ADR-007)
+- L_D phase-declare --ld-reading (develop...HEAD numstat): docLines=0 codeLines=85 ratio=0.000 verdict=PASS
 
 ## Touches
 - `server/modules/providers/list/agy/host/agy-host-driver.provider.ts`
 - `server/modules/providers/list/codex/host/codex-host-driver.provider.ts`
+- `server/modules/providers/shared/base/live-host-resolution.ts`
 - `tasks/gap-routine-architecture-analysis-dup-host-live-resolution.md`
