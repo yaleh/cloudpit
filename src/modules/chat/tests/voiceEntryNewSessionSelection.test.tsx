@@ -136,6 +136,22 @@ vi.mock('@/shared/api', () => ({
     forkSession: async () => ({ ok: true, json: async () => ({ data: { sessionId: NEW_SESSION_ID } }) }),
     commands: { list: async () => ({ ok: true, json: async () => ({ commands: [] }) }) },
     providers: {
+      // The session gateway checks a stated model against the provider's own
+      // catalog before minting the row (the same definition the server's
+      // `assertSelectableModel` resolves against). This mocked world offers the
+      // model the page shows, so the allocation states it verbatim.
+      models: async () => ({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: {
+            models: {
+              DEFAULT: 'claude-sonnet-4-5',
+              OPTIONS: [{ value: 'claude-sonnet-4-5' }],
+            },
+          },
+        }),
+      }),
       // The session gateway call under test. Its answer is switched per case;
       // the payload is kept so a case can read what the entry actually asked for.
       createSession: (payload: Record<string, unknown>) => {
