@@ -3,7 +3,7 @@ id: gap-ac199-vite-prebundle-confighash-rejects-seed
 title: AC-199 判据每次跑都冷预构建 Vite 依赖：per-run client-root 快照让 getConfigHash 的 root
   逐次不同 ⇒ seedViteCache 的 _metadata.json 永远被 Vite 丢弃重预构建，扇入负载下 25s 预热预算被冷优化吃满并
   abort（测试体从未执行）——让预构建被接受、判据负载下 ≤40s
-status: ready
+status: done
 labels:
   - gap
   - defect
