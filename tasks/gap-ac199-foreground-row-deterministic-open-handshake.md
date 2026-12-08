@@ -25,7 +25,7 @@ AC-199 在此轮直跑为红（goal ledger evidence `at=2026-12-08T08:35:23.426Z
 
 1. 把固定 `waitForTimeout(600)` 换成确定性握手：打开会话前轮询 `GET /api/providers/sessions/:id/messages`，直到持久化历史里出现夹具的目标前台调用（`kind === 'tool_use' && toolName === 'Bash'`，且无配对 result）。此时 click window 之前的行都必然在那次 history 读取里；而且 Bash 行已存在意味着 run 已 in flight，subscribe 必然落在 run 打开之后 —— attach 竞争被消除，而不是被调大偏移掩盖。
 2. 把读数钉住：从上述持久化历史取出目标 tool id，在点击窗口前断言 DOM 前台行的 `data-foreground-tool-name` 为 `Bash` 且 `data-tool-use-id` 等于该 id。失败 artifact 的形态（DOM=Task 调用、历史目标=Bash 调用）会直接红，而不是被别的 pending call 顶上。
-3. 纵深防御：`findPendingForegroundTool` 跳过 subagent 容器调用（`Task` / `Agent`）—— subagent 生成不是 SDK 可以转后台的前台命令，坞不应为它画「移入后台」；空白transcript 时宁可无前台行，也不把 task launcher 当作可转后台对象。
+3. 纵深防御：`findPendingForegroundTool` 跳过 subagent 容器调用（`Task` / `Agent`）—— subagent 生成不是 SDK 可以转后台的前台命令，坞不应为它画「移入后台」；transcript 只有 task launcher 时宁可无前台行，也不把它当作可转后台对象。
 
 **假形态**：
 
@@ -46,7 +46,7 @@ AC-199 在此轮直跑为红（goal ledger evidence `at=2026-12-08T08:35:23.426Z
 
 ## DoD
 
-- [ ] 判据在落地后的树上被真实执行：AC4 的 5 次直接运行结果（命令、run 目录、每次 `AC-199 wall clock`）写入任务 Evidence；goals 台账 AC-199 的下一次独立复验翻绿（失败覆盖为 pass）。
+- [ ] 判据在本任务交付树上被真实执行：AC4 的 5 次直接运行结果（命令、run 目录、每次 `AC-199 wall clock` 与 `passed`）写入任务 Evidence，并给出本任务树的 commit 与运行时间。
 - [ ] AC3 的单测真实跑过并以退出码 0 记录；AC2 的目标 id/DOM id 相等在至少一次运行日志中可见。
 - [ ] 只改 Touches 内文件；release barrier、事件顺序、partition 置灰等既有读数不变（同一次运行里 ac3/ac6 保持绿）。
 - [ ] 失败 artifact 的路径、assert 行号与两个冲突 id 记入 Evidence，且明确写出「前一轮实现未缩小的竞争窗口」与「陈旧 transcript 把 task launcher 当前台工具」两句结论。
