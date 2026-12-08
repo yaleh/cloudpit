@@ -2,7 +2,7 @@
 id: gap-ac027-model-catalog-hydration-clobbers-create
 title: AC-027 判据在“模型库初始水合 × create”竞态下假红：ModelsContent 的 Promise.all 用整表替换覆盖了刚
   201 的 create（同树 4 绿 1 红）；chat 的 useChatProviderState 同形
-status: ready
+status: done
 labels:
   - gap
   - defect
