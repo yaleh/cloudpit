@@ -77,9 +77,13 @@ export function createNewSessionLifecycleController(
     return {
       provider: state.provider,
       mode,
-      // A per-run-only provider cannot honour an override, and a provider whose
-      // default has not arrived yet must not offer a choice it cannot resolve.
-      canToggle: mode !== null && state.lifecycle?.supportsResident === true,
+      // The switch flips BETWEEN resident and per-run, so it needs both modes:
+      // a resident-only provider (agy) has nothing to switch to, and a
+      // provider whose default has not arrived yet must not offer a choice it
+      // cannot resolve.
+      canToggle: mode !== null
+        && state.lifecycle?.supportsResident === true
+        && state.lifecycle?.supportsPerRun === true,
     };
   };
 

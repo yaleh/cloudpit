@@ -344,6 +344,14 @@ export type ProviderDescriptor = {
   /** Whether the env editor offers the LLM gateway template for this provider's models. */
   modelEnvGatewayTemplate: boolean;
   /**
+   * Whether the model library may add/edit/duplicate custom model rows for this
+   * provider. Mirrors the server matrix's `supportsCustomModels`; the server is
+   * the enforcement point (409 `MODEL_CUSTOM_UNSUPPORTED`), and this row is what
+   * keeps the UI from drawing a form whose submit could only fail. A provider
+   * whose runtime selects only its own catalog (agy) answers `false`.
+   */
+  supportsCustomModels: boolean;
+  /**
    * Whether Settings → Agents → Models shows this provider's project-owned upstream
    * provider registry beside the model library. Read by the agents category dispatcher so
    * the panel is chosen from this table rather than from a provider-id branch.
@@ -367,6 +375,7 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     residentShellClosed: true,
     modelConfigKind: 'env',
     modelEnvGatewayTemplate: true,
+    supportsCustomModels: true,
     showsUpstreamProviderRegistry: false,
   },
   cursor: {
@@ -380,6 +389,7 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     residentShellClosed: false,
     modelConfigKind: 'env',
     modelEnvGatewayTemplate: false,
+    supportsCustomModels: true,
     showsUpstreamProviderRegistry: false,
   },
   codex: {
@@ -396,6 +406,7 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     // Codex models bind to a project-owned upstream provider instead of env rows.
     modelConfigKind: 'codex-provider',
     modelEnvGatewayTemplate: false,
+    supportsCustomModels: true,
     showsUpstreamProviderRegistry: true,
   },
   opencode: {
@@ -410,6 +421,7 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     residentShellClosed: false,
     modelConfigKind: 'none',
     modelEnvGatewayTemplate: false,
+    supportsCustomModels: true,
     showsUpstreamProviderRegistry: false,
   },
   agy: {
@@ -422,13 +434,15 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     messageLabelKey: 'messageTypes.agy',
     messageLabelDefault: 'Antigravity',
     stripsProposedPlanEnvelope: false,
-    // M2 made agy resident-capable (`lifecycleModes: ['per-run', 'resident']`),
-    // but the Shell still launches a fresh `agy` conversation rather than
-    // resuming the ACP-held one, so the terminal stays an ordinary entry.
-    residentShellClosed: false,
+    // agy is resident-only (A decision, 2026-12-08): the ACP process owns the
+    // conversation, and a Shell resuming the same conversation would be a
+    // second process against it. The launch is the bare `agy` for the same
+    // reason, but this row is what closes the tab.
+    residentShellClosed: true,
     // M1 mounts the read facets only; no custom-model config editor is offered.
     modelConfigKind: 'none',
     modelEnvGatewayTemplate: false,
+    supportsCustomModels: false,
     showsUpstreamProviderRegistry: false,
   },
 };

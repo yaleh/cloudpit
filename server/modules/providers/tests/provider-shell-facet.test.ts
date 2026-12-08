@@ -144,7 +144,7 @@ test('opencode: the pre-migration launch literals', () => {
   );
 });
 
-test('agy: launches the CLI and resumes by conversation id', () => {
+test('agy: launches the bare CLI and never resumes the resident conversation', () => {
   const shell = new AgyShellProvider();
   assert.equal(shell.displayName, 'Antigravity');
 
@@ -152,10 +152,12 @@ test('agy: launches the CLI and resumes by conversation id', () => {
   assert.equal(shell.launchCommand({ platform: 'win32' }), 'agy');
   // A fresh launch may open with the caller's command, as OpenCode does.
   assert.equal(shell.launchCommand({ initialCommand: 'agy run "hi"' }), 'agy run "hi"');
-  // A resumed session names the conversation; the id — not the prompt — selects it.
+  // agy is resident-only: the ACP process owns the conversation, so the Shell
+  // must not name it with `--conversation` and compete with the holder.
   assert.equal(
     shell.launchCommand({ resumeSessionId: 'agy-conv-1', initialCommand: 'ignored' }),
-    'agy --conversation "agy-conv-1"',
+    'agy',
+    'a resident agy Shell never resumes the conversation held by the ACP process',
   );
 });
 

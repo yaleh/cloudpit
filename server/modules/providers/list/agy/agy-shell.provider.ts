@@ -6,17 +6,22 @@ import type {
 /**
  * Antigravity's terminal launch contract.
  *
- * A new session launches the bare `agy` (the interactive TUI); the Shell tab
- * may open with a caller-supplied command exactly as OpenCode does. A resumed
- * session must name the conversation with `--conversation "<id>"` (agy's own
- * `--resume`/`-r` alias), because the id — not a prompt — selects the thread.
+ * The launch is ALWAYS the bare `agy` (the interactive TUI), or the caller's
+ * own command. It never carries `--conversation "<id>"`: agy is resident-only,
+ * so the resident ACP process owns the conversation and a second `agy` resuming
+ * the same id would compete with it. A resident agy session's Shell tab is
+ * closed by the descriptor (`residentShellClosed: true`), and this method's
+ * answer is the safe one even if a Shell were opened another way.
  */
 export class AgyShellProvider implements IProviderShell {
   readonly displayName = 'Antigravity';
 
   launchCommand({ resumeSessionId, initialCommand }: ProviderShellLaunchOptions): string {
+    // A resumed session answers the bare CLI: the resident ACP process owns the
+    // conversation, so neither `--conversation` nor a caller command may take
+    // its place in the terminal.
     if (resumeSessionId) {
-      return `agy --conversation "${resumeSessionId}"`;
+      return 'agy';
     }
     return initialCommand || 'agy';
   }

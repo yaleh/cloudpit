@@ -287,12 +287,38 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
     ]),
   );
 
+  /**
+   * Refuses a custom-model write for a provider whose runtime cannot select one.
+   *
+   * The matrix's `supportsCustomModels` is the one statement of this rule; a
+   * provider id branch here would be a second one. agy answers `false` because
+   * its resident-only ACP server advertises built-ins and refuses every custom
+   * id with `Unknown model ID` — persisting such a row would create a picker
+   * entry that fails the turn it is chosen for. Operators can still DELETE a
+   * legacy row, which is the cleanup path and changes no selection.
+   */
+  const assertCustomModelsSupported = (provider: LLMProvider): void => {
+    if (providerCapabilitiesService.getProviderCapabilities(provider)?.supportsCustomModels === false) {
+      throw new AppError(
+        `Custom models are not supported for ${provider}; its runtime selects only the models the provider's own catalog advertises.`,
+        { code: 'MODEL_CUSTOM_UNSUPPORTED', statusCode: 409 },
+      );
+    }
+  };
+
+  /** The custom rows this provider's picker may merge; empty when the matrix says no. */
+  const mergeableCustomRows = (provider: LLMProvider): CustomProviderModelRecord[] => (
+    providerCapabilitiesService.getProviderCapabilities(provider)?.supportsCustomModels === false
+      ? []
+      : catalog.listCustomProviderModels(provider)
+  );
+
   const getProviderModels = async (provider: LLMProvider): Promise<ProviderModelsDefinition> => {
     const predefined = await resolveProvider(provider).models.getSupportedModels();
     return mergeProviderModels(
       provider,
       predefined,
-      catalog.listCustomProviderModels(provider),
+      mergeableCustomRows(provider),
       readProviderLabels(),
     );
   };
@@ -396,6 +422,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
     input: CustomProviderModelInput,
     stored: ProviderModelConfig | null = null,
   ): Promise<{ model: ProviderModelOption; models: ProviderModelsDefinition }> => {
+    assertCustomModelsSupported(provider);
     const predefined = await resolveProvider(provider).models.getSupportedModels();
     const providerLabels = readProviderLabels();
     const normalized = normalizeCustomModelInput(input, stored, readCodexRegistry);
@@ -408,7 +435,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
         models: mergeProviderModels(
           provider,
           predefined,
-          catalog.listCustomProviderModels(provider),
+          mergeableCustomRows(provider),
           providerLabels,
         ),
       };
@@ -442,6 +469,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
     recordId: number,
     input: CustomProviderModelInput,
   ): Promise<{ model: ProviderModelOption; models: ProviderModelsDefinition }> => {
+    assertCustomModelsSupported(provider);
     const source = readCustomModel(provider, recordId);
     return createCustomModel(provider, withSourceConfig(input, source.config), source.config);
   };
@@ -451,6 +479,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
     recordId: number,
     input: CustomProviderModelInput,
   ): Promise<{ model: ProviderModelOption; models: ProviderModelsDefinition }> => {
+    assertCustomModelsSupported(provider);
     const predefined = await resolveProvider(provider).models.getSupportedModels();
     const providerLabels = readProviderLabels();
     const existing = readCustomModel(provider, recordId);
@@ -471,7 +500,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
         models: mergeProviderModels(
           provider,
           predefined,
-          catalog.listCustomProviderModels(provider),
+          mergeableCustomRows(provider),
           providerLabels,
         ),
       };
@@ -506,7 +535,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
       models: mergeProviderModels(
         provider,
         predefined,
-        catalog.listCustomProviderModels(provider),
+        mergeableCustomRows(provider),
         providerLabels,
       ),
     };

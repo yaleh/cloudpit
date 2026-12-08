@@ -11,6 +11,7 @@ import {
   createAgyPermissionBroker,
   type AgyPermissionBroker,
 } from '@/modules/providers/list/agy/acp/agy-acp-permissions.js';
+import { AGY_PREDEFINED_MODELS } from '@/modules/providers/list/agy/host/agy-builtin-models.js';
 import type { ApprovalRequestsService } from '@/modules/providers/shared/base/approval-requests.service.js';
 import {
   agyResidentCwd,
@@ -36,7 +37,7 @@ import type {
   ProviderRuntimeWriter,
   SessionBinding,
 } from '@/shared/types.js';
-import { AppError, createCompleteMessage } from '@/shared/utils.js';
+import { AppError, createCompleteMessage, createNormalizedMessage } from '@/shared/utils.js';
 
 /**
  * The manager face this driver needs to open a session's own process.
@@ -64,6 +65,19 @@ export type AgyHostDriverOptions = {
   approvalTimeoutMs?: number;
   /** The shared pending-approval registry; injectable for an isolated test owner. */
   approvalRequests?: ApprovalRequestsService;
+  /**
+   * Maps a requested model id onto a built-in model the resident ACP server
+   * advertises, falling back to the catalog default.
+   *
+   * The resident runtime has no per-run `--model`; the only selectable ids are
+   * the ones `session/new` advertises, and `session/set_model` answers
+   * `-32602 Unknown model ID` for anything else. A legacy session (or a picker
+   * selection made before the A decision) can still carry a custom id, and the
+   * contract is to fall back with a visible warning rather than fail the turn.
+   * `AgyProvider` injects its catalog-backed resolver; the default reads the
+   * measured built-in constant, which is what an isolated criterion has.
+   */
+  resolveBuiltinModel?: (modelId: string) => string;
 };
 
 /** How long `interrupt` waits for a cancel to surface before settling locally. */
@@ -71,6 +85,19 @@ const DEFAULT_INTERRUPT_GRACE_MS = 2_000;
 
 /** How long a close/unbind waits for `session/close` before killing the group. */
 const DEFAULT_CLOSE_REQUEST_MS = 2_000;
+
+/**
+ * The default built-in-model resolver: the measured catalog's own answer.
+ *
+ * A catalog read at real account tiers may advertise more (or differently
+ * named) built-ins; `AgyProvider` injects its adapter's cached catalog, and
+ * this fallback is the honest answer when no adapter is wired (the isolated
+ * criteria construct the driver directly).
+ */
+const defaultResolveBuiltinModel = (modelId: string): string =>
+  AGY_PREDEFINED_MODELS.OPTIONS.some((option) => option.value === modelId)
+    ? modelId
+    : AGY_PREDEFINED_MODELS.DEFAULT;
 
 /** What one dispatched turn keeps while it is in flight. */
 type ActiveTurn = {
@@ -114,6 +141,7 @@ export class AgyHostDriver implements IProviderHostDriver {
   private readonly hostPort: AgyAcpResidentHostPort | null;
   private readonly interruptGraceMs: number;
   private readonly closeRequestMs: number;
+  private readonly resolveBuiltinModel: (modelId: string) => string;
   private readonly sessions = new Map<string, AgyResidentSession>();
   private readonly connections = new Map<string, AgyAcpConnection>();
   private readonly clients = new Map<string, AgyAcpClient>();
@@ -131,6 +159,7 @@ export class AgyHostDriver implements IProviderHostDriver {
     this.hostPort = options.host ?? null;
     this.interruptGraceMs = options.interruptGraceMs ?? DEFAULT_INTERRUPT_GRACE_MS;
     this.closeRequestMs = options.closeRequestMs ?? DEFAULT_CLOSE_REQUEST_MS;
+    this.resolveBuiltinModel = options.resolveBuiltinModel ?? defaultResolveBuiltinModel;
     this.permissions = createAgyPermissionBroker({
       resolveAppSession: (providerSessionId, hostId) => {
         const session = this.sessionForProviderSession(providerSessionId);
@@ -274,9 +303,16 @@ export class AgyHostDriver implements IProviderHostDriver {
     }
     let applied = false;
     if (patch.model && patch.model !== session.modelId) {
-      await client.setModel(session.sessionId, patch.model);
-      session.modelId = patch.model;
-      applied = true;
+      // A custom/legacy id has no ACP row: `session/set_model` would answer
+      // `-32602 Unknown model ID` and fail the reconfigure. Fall back to the
+      // built-in the catalog resolves and report the substitution on the live
+      // turn's writer when one is in flight.
+      const model = this.resolveResidentModel(patch.model, this.activeTurns.get(appSessionId)?.writer ?? null);
+      if (model && model !== session.modelId) {
+        await client.setModel(session.sessionId, model);
+        session.modelId = model;
+        applied = true;
+      }
     }
     if (patch.permissionMode) {
       await client.setMode(session.sessionId, agyModeId(patch.permissionMode));
@@ -368,6 +404,8 @@ export class AgyHostDriver implements IProviderHostDriver {
     hostId: string;
     pid: number | null;
     sessionId: string | null;
+    /** The model the live ACP session was last set to (after the built-in fallback guard). */
+    modelId: string | null;
     lastStopReason: string | null;
     busy: boolean;
   } {
@@ -376,6 +414,7 @@ export class AgyHostDriver implements IProviderHostDriver {
       hostId: session.hostId,
       pid: this.connections.get(session.hostId)?.pid ?? null,
       sessionId: session.sessionId,
+      modelId: session.modelId,
       lastStopReason: session.lastStopReason,
       busy: session.pending !== null,
     };
@@ -437,6 +476,38 @@ export class AgyHostDriver implements IProviderHostDriver {
     return connection;
   }
 
+  /**
+   * Resolves a requested model id to one the resident ACP session can select.
+   *
+   * Custom model ids are not selectable in resident mode (agy 1.5.25 answers
+   * `Unknown model ID`) and per-run — the only path that accepted them — was
+   * removed. A legacy session or stale picker choice therefore falls back to
+   * the catalog's built-in default and receives a visible warning frame; it
+   * must NOT throw, because that would fail the turn instead of answering it
+   * with the default.
+   */
+  private resolveResidentModel(
+    requestedModel: string | null,
+    writer: ProviderRuntimeWriter | null,
+  ): string | null {
+    if (!requestedModel) {
+      return null;
+    }
+    const resolved = this.resolveBuiltinModel(requestedModel);
+    if (resolved !== requestedModel && writer) {
+      writer.send(createNormalizedMessage({
+        kind: 'status',
+        status: 'model_fallback',
+        provider: 'agy',
+        sessionId: null,
+        content: `Model "${requestedModel}" is not available to Antigravity resident sessions; using "${resolved}".`,
+        requestedModel,
+        resolvedModel: resolved,
+      }));
+    }
+    return resolved;
+  }
+
   /** Runs one turn to its terminal signal and forwards its frames to `writer`. */
   private async dispatchTurn(
     host: ProcessHost,
@@ -452,7 +523,8 @@ export class AgyHostDriver implements IProviderHostDriver {
     }
     const client = this.clientFor(host.hostId);
     const acpSessionId = await this.ensureProviderSession(client, session, turn, writer);
-    const model = agyResidentModel(turn.options ?? {});
+    const requestedModel = agyResidentModel(turn.options ?? {});
+    const model = this.resolveResidentModel(requestedModel, writer);
     if (model && model !== session.modelId) {
       await client.setModel(acpSessionId, model);
       session.modelId = model;

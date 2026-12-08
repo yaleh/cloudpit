@@ -4,12 +4,17 @@ import { AgyProviderModels } from '@/modules/providers/list/agy/agy-models.provi
 import { AgyShellProvider } from '@/modules/providers/list/agy/agy-shell.provider.js';
 import { AgySkillsProvider } from '@/modules/providers/list/agy/agy-skills.provider.js';
 import { AgyHostDriver } from '@/modules/providers/list/agy/host/agy-host-driver.provider.js';
-import { agyPerRunRuntime } from '@/modules/providers/list/agy/host/agy-runtime.provider.js';
 import { AgySessionSynchronizer } from '@/modules/providers/list/agy/sessions/agy-session-synchronizer.provider.js';
 import { AgySessionsProvider } from '@/modules/providers/list/agy/sessions/agy-sessions.provider.js';
 import { AbstractProvider } from '@/modules/providers/shared/base/abstract.provider.js';
 import { sessionHostManager } from '@/modules/session-hosts/index.js';
 import { readConnectedClientCount } from '@/shared/ports/connected-clients.port.js';
+import { AppError } from '@/shared/utils.js';
+import type {
+  AnyRecord,
+  ProviderRuntimeContext,
+  ProviderRuntimeWriter,
+} from '@/shared/types.js';
 import type {
   IProviderAuth,
   IProviderHostDriver,
@@ -43,20 +48,55 @@ const agyTokenUsage: IProviderTokenUsage = {
 };
 
 /**
+ * The resident-only runtime face for agy.
+ *
+ * agy has exactly one lifecycle mode after the A decision (2026-12-08):
+ * `resident`, served by {@link AgyHostDriver}. An earlier build also mounted a
+ * per-run headless runtime, and the model capability it alone offered (custom
+ * model ids) is the reason that path was removed rather than kept as a fallback.
+ *
+ * This object exists because `IProvider` requires a runtime facet, not because
+ * there is a per-run path left. Any caller that reaches it is asking for a
+ * per-run turn the provider does not implement, so it refuses in a way the
+ * session layer can surface instead of silently spawning a second `agy` process
+ * beside the resident ACP one. Session creation refuses an explicit `per-run`
+ * earlier (the capability row lists only `resident`), and the legacy-row
+ * migration moves stored `per-run` agy sessions to `resident`; this is the last
+ * line of defence, stated as the resident-only error.
+ */
+const agyResidentOnlyRuntime: IProviderRuntime = {
+  async run(
+    _command: string,
+    _options: AnyRecord,
+    _writer: ProviderRuntimeWriter,
+    _context: ProviderRuntimeContext,
+  ): Promise<unknown> {
+    throw new AppError(
+      'Antigravity sessions are resident-only; a per-run turn is not supported. Reopen the session (legacy per-run rows are migrated to resident) or start a new one.',
+      { code: 'AGY_RESIDENT_ONLY', statusCode: 409 },
+    );
+  },
+  /** No per-run process exists to abort; resident cancels go through the host driver. */
+  abort(): boolean {
+    return false;
+  },
+};
+
+/**
  * The Antigravity (agy) provider.
  *
  * Registration + read facets (auth, models, MCP user scope, skills, shell,
- * session history, summaries-db synchronizer), the resident ACP host driver
- * mounted by M2, and the per-run headless fallback mounted here (M5).
+ * session history, summaries-db synchronizer) and the resident ACP host driver
+ * mounted by M2.
  *
- * Both lifecycle paths are real, and the session row decides which serves a
- * turn: `resident` (the default for a new session) routes through
- * {@link AgyHostDriver}/{@link agyPerRunRuntime}'s host facet, while a session
- * explicitly created `per-run` runs one `agy --print` process per turn through
- * {@link agyPerRunRuntime}.
+ * agy is RESIDENT-ONLY: a new session is created `resident` and the capability
+ * row lists no other mode. A legacy row whose stored mode was `per-run` is
+ * migrated to `resident` by `migrateAgySessionsToResident`; a turn that still
+ * reaches the runtime facet is refused with `AGY_RESIDENT_ONLY` rather than
+ * spawning a second process beside the ACP conversation holder.
  */
 export class AgyProvider extends AbstractProvider {
-  readonly runtime: IProviderRuntime = agyPerRunRuntime;
+  readonly runtime: IProviderRuntime = agyResidentOnlyRuntime;
   readonly models: IProviderModels = new AgyProviderModels();
   readonly mcp: IProviderMcp = new AgyMcpProvider();
   readonly auth: IProviderAuth = new AgyProviderAuth();
@@ -80,6 +120,10 @@ export class AgyProvider extends AbstractProvider {
     // and the answer the permission bridge needs is whether anyone is watching
     // *now*.
     connectedClientCount: () => readConnectedClientCount(),
+    // The catalog-backed built-in resolver: a custom/legacy model id falls back
+    // to a built-in the ACP server advertises instead of failing the turn.
+    resolveBuiltinModel: (modelId) =>
+      (this.models as AgyProviderModels).resolveBuiltinModelId(modelId),
   });
 
   /** The same instance under the facet every provider mounts. */

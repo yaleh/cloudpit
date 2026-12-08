@@ -865,6 +865,41 @@ const addSessionLifecycleModeColumn = (db: Database): void => {
 };
 
 /**
+ * Moves every stored `per-run` agy session onto the one mode agy now implements.
+ *
+ * The A decision (2026-12-08) removed agy's per-run headless runtime: its
+ * resident ACP server is the only lifecycle path, and the per-run path was the
+ * only one that accepted a custom model id. A row created before the decision
+ * still carries `lifecycle_mode = 'per-run'`, and dispatching it would either
+ * reach the deleted runtime or open a second `agy` process beside the ACP
+ * conversation holder. Rewriting it to `resident` is what lets the session
+ * restore its existing conversation with `session/load` on the next turn.
+ *
+ * This migration is also registration, so it must be observable: an install
+ * that has not yet added the column is handled by running after
+ * {@link addSessionLifecycleModeColumn}, and the UPDATE is idempotent (`WHERE
+ * ... = 'per-run'` matches nothing on a second start). It logs only when it
+ * changed a row, like the other backfill-style migrations.
+ */
+const migrateAgySessionsToResident = (db: Database): void => {
+  if (!tableExists(db, 'sessions')) {
+    return;
+  }
+  const columns = getTableColumnNames(db, 'sessions');
+  if (!columns.includes('provider') || !columns.includes('lifecycle_mode')) {
+    return;
+  }
+  const result = db
+    .prepare("UPDATE sessions SET lifecycle_mode = 'resident' WHERE provider = 'agy' AND lifecycle_mode = 'per-run'")
+    .run();
+  if (result.changes > 0) {
+    console.log(
+      `Running migration: moved ${result.changes} agy session(s) from per-run to resident`,
+    );
+  }
+};
+
+/**
  * Drops the two structures the removed launch-profile feature left in the
  * database: the `launch_profiles` table and the `sessions.launch_profile_id`
  * column.
@@ -1184,6 +1219,10 @@ export const runMigrations = (db: Database) => {
     // After every rebuild for the same reason: this column is appended, so a
     // rebuild that copies an explicit column list would drop it.
     addSessionModelProviderIdColumn(db);
+    // After the lifecycle column exists and after every rebuild that copies it:
+    // legacy agy per-run rows must become resident before any reader dispatches
+    // a turn (the per-run runtime no longer exists).
+    migrateAgySessionsToResident(db);
     ensureProjectsForSessionPaths(db);
     db.exec(SCHEDULED_MESSAGES_TABLE_SCHEMA_SQL);
     // OAuth storage (mcp-gateway-SPEC stage 5, AC-258). Order matters: the

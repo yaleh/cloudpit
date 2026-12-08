@@ -125,10 +125,10 @@ test('the registry mounts agy with every read facet and the resident host driver
   assert.ok(provider.shell);
   assert.equal(provider.shell?.displayName, 'Antigravity');
 
-  // M2 (agy-provider-m2-resident-acp) mounted the resident ACP host driver, so
-  // resident is a supported mode; the default is now resident too, with per-run
-  // kept as an explicit fallback.
-  assert.deepEqual(providerCapabilitiesService.resolveLifecycleModes('agy'), ['per-run', 'resident']);
+  // M2 (agy-provider-m2-resident-acp) mounted the resident ACP host driver. The
+  // A decision made agy resident-only: the per-run headless runtime is gone, so
+  // the capability row lists exactly that one mode.
+  assert.deepEqual(providerCapabilitiesService.resolveLifecycleModes('agy'), ['resident']);
   assert.equal(providerCapabilitiesService.resolveDefaultLifecycleMode('agy'), 'resident');
   assert.ok(provider.hostDriver, 'M2 mounts the resident ACP host driver');
   const capabilities = providerCapabilitiesService.getProviderCapabilities('agy');
@@ -142,16 +142,15 @@ test('the registry mounts agy with every read facet and the resident host driver
   );
 });
 
-test('shell launches agy, and resumes a conversation by id', () => {
+test('shell launches the bare agy and never resumes the resident conversation', () => {
   const shell = providerRegistry.resolveProvider('agy').shell;
   assert.ok(shell);
   assert.equal(shell.launchCommand({ platform: 'linux' }), 'agy');
   assert.equal(shell.launchCommand({ platform: 'win32' }), 'agy');
   assert.equal(shell.launchCommand({ initialCommand: 'agy run hi' }), 'agy run hi');
-  assert.equal(
-    shell.launchCommand({ resumeSessionId: 'conv-1' }),
-    'agy --conversation "conv-1"',
-  );
+  // Resident-only: the ACP process owns the conversation, so a Shell that
+  // resumed it would be a second process against the same thread.
+  assert.equal(shell.launchCommand({ resumeSessionId: 'conv-1' }), 'agy');
 });
 
 test('auth reads the oauth token, falls back to GEMINI_API_KEY, and reports signed-out', async () => {

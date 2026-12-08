@@ -9,6 +9,7 @@ import type {
   ProviderModelOption,
   ProviderModelsDefinition,
 } from '@/shared/types.js';
+import { AGY_PREDEFINED_MODELS } from '@/modules/providers/list/agy/host/agy-builtin-models.js';
 import {
   buildDefaultProviderCurrentActiveModel,
   readObjectRecord,
@@ -16,25 +17,12 @@ import {
 } from '@/shared/utils.js';
 
 /**
- * The model catalog measured from `agy models` on agy 1.5.25
- * (`docs/proposals/agy-provider-integration.md` §1).
- *
- * `agy models` prints `Fetching available models...` and then one
- * `modelId<TAB>displayName` per model. The four entries below are that reading,
- * and they are the FALLBACK: the adapter asks the installed CLI first and only
- * answers this constant when the command is missing, times out, or comes back
- * empty. A different account tier returns a different list, which is why the
- * CLI is the source.
+ * The measured built-in catalog; the constant lives in the `host/` leaf so the
+ * resident host driver can read it without closing the `agy <-> agy/host`
+ * directory cycle. Re-exported here because this adapter is its public import
+ * site.
  */
-export const AGY_PREDEFINED_MODELS: ProviderModelsDefinition = {
-  OPTIONS: [
-    { value: 'gemini-4-hydrogen-high', label: 'Gemini 4 Hydrogen (High)' },
-    { value: 'gemini-4-hydrogen-xhigh', label: 'Gemini 4 Hydrogen (XHigh)' },
-    { value: 'gemini-4-hydrogen-medium', label: 'Gemini 4 Hydrogen (Medium)' },
-    { value: 'gemini-4-hydrogen-low', label: 'Gemini 4 Hydrogen (Low)' },
-  ],
-  DEFAULT: 'gemini-4-hydrogen-high',
-};
+export { AGY_PREDEFINED_MODELS };
 
 /** Dependency seams for the discovery read, the clock, and the settings file. */
 export type AgyProviderModelsDependencies = {
@@ -95,6 +83,35 @@ export function parseAgyModelsOutput(stdout: string): ProviderModelsDefinition |
 }
 
 /**
+ * Drops every catalog row whose id or label names a legacy custom-model entry.
+ *
+ * A projected `agy models` line carries the entry's LABEL as both id and name
+ * (`V4.1 Flash<TAB>V4.1 Flash`), which is why the label is part of the filter
+ * set. The default is re-resolved to the first surviving row: a default that
+ * names a filtered row would be a picker value the resident runtime cannot
+ * select.
+ */
+export function filterCustomModels(
+  catalog: ProviderModelsDefinition,
+  customIdentifiers: ReadonlySet<string>,
+): ProviderModelsDefinition {
+  if (customIdentifiers.size === 0) {
+    return catalog;
+  }
+  const options = catalog.OPTIONS.filter(
+    (option) => !customIdentifiers.has(option.value) && !customIdentifiers.has(option.label),
+  );
+  if (options.length === catalog.OPTIONS.length) {
+    return catalog;
+  }
+  const defaultSurvives = options.some((option) => option.value === catalog.DEFAULT);
+  return {
+    OPTIONS: options,
+    DEFAULT: defaultSurvives ? catalog.DEFAULT : (options[0]?.value ?? AGY_PREDEFINED_MODELS.DEFAULT),
+  };
+}
+
+/**
  * Runs the installed `agy models` and answers its stdout.
  *
  * A missing binary (`error`), a non-zero exit, or a timeout all answer null, so
@@ -119,6 +136,16 @@ export function runAgyModelsCommand(): Promise<string | null> {
  * fallback. `getCurrentActiveModel` reads the model agy records in
  * `~/.gemini/antigravity-cli/settings.json` and maps its display name back to
  * the catalog id.
+ *
+ * CUSTOM MODELS ARE NOT PART OF THE CATALOG (A decision, 2026-12-08). agy
+ * 1.5.25's resident ACP server advertises built-in models only and answers
+ * `-32602 Unknown model ID` to `session/set_model` for every custom id; only
+ * the removed per-run headless path accepted one. A settings.json that still
+ * carries `customModelsConfig.customModels` (or a projected `agy models` line
+ * for one) therefore contributes NO picker row and can never become the
+ * default: the catalog filters those entries out and the active-model read
+ * falls back to a built-in. Keeping them here would be a picker option that
+ * fails the resident turn it is chosen for.
  */
 export class AgyProviderModels implements IProviderModels {
   private readonly listModels: () => Promise<string | null>;
@@ -148,19 +175,17 @@ export class AgyProviderModels implements IProviderModels {
   }
 
   /**
-   * The catalog the picker shows: the CLI's own list plus the custom models declared in
-   * agy's `settings.json` (`customModelsConfig.customModels`).
+   * The catalog the picker shows: the CLI's own built-in list, with any
+   * custom-model entry filtered out.
    *
-   * CUSTOM MODELS ARE READ ON EVERY CALL, not cached with the CLI list: a Settings save
-   * projects them into that file and the next picker read must see them without waiting out
-   * the five-minute catalog TTL. Each entry is keyed by its customModels id (the value agy
-   * accepts in `session/set_model`), labelled by its `label` (or the id), and the file's own
-   * `modelName` marks the default.
+   * The agy settings file is read on every call (a Settings save projects
+   * fields into it and the next read must see the change without waiting out
+   * the catalog TTL); its custom entries are the FILTER, never merged options.
    */
   async getSupportedModels(): Promise<ProviderModelsDefinition> {
     const base = await this.baseCatalog();
-    const custom = await this.readCustomModels();
-    return custom ?? base;
+    const customIds = await this.readCustomModelIds();
+    return filterCustomModels(base, customIds);
   }
 
   async getCurrentActiveModel(): Promise<ProviderCurrentActiveModel> {
@@ -183,10 +208,36 @@ export class AgyProviderModels implements IProviderModels {
         return { model: byLabel.value };
       }
       const byValue = catalog.OPTIONS.find((option) => option.value === recorded);
+      // A legacy custom-model id/URL has no catalog row; the resident runtime
+      // cannot select it, so the active model reads as the built-in default
+      // rather than a value that would fail the next turn.
       return { model: byValue ? byValue.value : catalog.DEFAULT };
     } catch {
       return buildDefaultProviderCurrentActiveModel(catalog);
     }
+  }
+
+  /**
+   * The built-in model id a resident turn may select: the requested id when the
+   * current catalog advertises it, else the catalog default.
+   *
+   * Synchronous on purpose: the resident host driver reads this before writing
+   * `session/set_model`, and a custom/legacy id must become a warning-and-default
+   * instead of an ACP `Unknown model ID` failing the turn. The cache is read
+   * without triggering discovery; an unread catalog answers from the measured
+   * fallback, which is the same list the CLI was measured against.
+   */
+  resolveBuiltinModelId(requested: string): string {
+    const catalog = this.cached?.models ?? AGY_PREDEFINED_MODELS;
+    return catalog.OPTIONS.some((option) => option.value === requested)
+      ? requested
+      : catalog.DEFAULT;
+  }
+
+  /** Whether `requested` is a built-in id the current catalog advertises. */
+  isBuiltinModelId(requested: string): boolean {
+    const catalog = this.cached?.models ?? AGY_PREDEFINED_MODELS;
+    return catalog.OPTIONS.some((option) => option.value === requested);
   }
 
   /** The CLI-discovered catalog (or the measured fallback), cached for `CATALOG_TTL_MS`. */
@@ -222,61 +273,49 @@ export class AgyProviderModels implements IProviderModels {
     }
   }
 
-  /** The CLI catalog merged with agy's custom models; null when there are none to merge. */
-  private async readCustomModels(): Promise<ProviderModelsDefinition | null> {
+  /**
+   * The identifiers a legacy custom-model configuration uses: the
+   * `customModelsConfig.customModels` map keys, their `modelName` URLs, their
+   * labels (an `agy models` line after projection carries the label as both id
+   * and name), and the top-level `modelName`/`model` when it names a custom
+   * entry.
+   *
+   * Read as a filter set only. A parse failure answers the empty set, which is
+   * exactly the "nothing to filter" behaviour of a settings file that has no
+   * custom models.
+   */
+  private async readCustomModelIds(): Promise<Set<string>> {
+    const identifiers = new Set<string>();
     const settings = await this.readAgySettings();
     if (settings === null) {
-      return null;
+      return identifiers;
     }
     const config = readObjectRecord(settings.customModelsConfig);
     const entries = readObjectRecord(config?.customModels);
     if (entries === null) {
-      return null;
+      return identifiers;
+    }
+    for (const [key, rawEntry] of Object.entries(entries)) {
+      identifiers.add(key);
+      const entry = readObjectRecord(rawEntry);
+      if (entry === null) {
+        continue;
+      }
+      const modelName = readOptionalString(entry.modelName);
+      if (modelName !== undefined) {
+        identifiers.add(modelName);
+      }
+      const label = readOptionalString(entry.label);
+      if (label !== undefined) {
+        identifiers.add(label);
+      }
     }
     const selected = readOptionalString(settings.modelName)
       ?? readOptionalString(settings.model);
-    const custom = new Map<string, ProviderModelOption>();
-    for (const [key, rawEntry] of Object.entries(entries)) {
-      const entry = readObjectRecord(rawEntry);
-      if (entry === null || !readOptionalString(entry.modelName)) {
-        continue;
-      }
-      custom.set(key, { value: key, label: readOptionalString(entry.label) ?? key });
+    if (selected !== undefined && entries[selected] !== undefined) {
+      identifiers.add(selected);
     }
-    if (custom.size === 0 && selected === undefined) {
-      return null;
-    }
-
-    // Start from a fresh CLI catalog so the merge never mutates the cached reading.
-    const base = this.cached?.models ?? AGY_PREDEFINED_MODELS;
-    const options = [...base.OPTIONS];
-    let defaultModel = base.DEFAULT;
-    let selectedIsCustomEntry = false;
-    for (const [key, option] of custom) {
-      if (!options.some((candidate) => candidate.value === key)) {
-        options.push(option);
-      }
-      if (selected !== undefined) {
-        const entry = readObjectRecord(entries[key]);
-        const entryUrl = entry === null ? null : readOptionalString(entry.modelName);
-        if (selected === key || selected === option.label || selected === entryUrl) {
-          defaultModel = key;
-          selectedIsCustomEntry = true;
-        }
-      }
-    }
-    // A top-level model URL that is not declared as a custom entry is still the selected
-    // model agy dials; surface it so the picker can render the active choice.
-    if (
-      !selectedIsCustomEntry
-      && selected !== undefined
-      && !options.some((option) => option.value === selected || option.label === selected)
-      && (selected.includes(':') || selected.includes('/'))
-    ) {
-      options.push({ value: selected, label: selected });
-      defaultModel = selected;
-    }
-    return { OPTIONS: options, DEFAULT: defaultModel };
+    return identifiers;
   }
 
   private async discover(): Promise<ProviderModelsDefinition> {

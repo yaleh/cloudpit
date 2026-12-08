@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, waitFor } from '@testing-library/react';
 import React from 'react';
 import { beforeEach, test, vi } from 'vitest';
 
@@ -8,18 +8,19 @@ import AgyCustomEndpointContent from '@/modules/settings/tabs/agents-settings/se
 import type * as SharedApi from '@/shared/api';
 
 /**
- * Settings → Agents → agy → the Gemini-compatible custom endpoint (AC-485).
+ * Settings → Agents → agy → the Gemini-compatible custom endpoint (A decision).
  *
  * THE READINGS, off what the page actually did:
  *
- *  1. The GET reading draws the form, the custom-model rows (object entries), and the
- *     write-only secret state — no secret value is rendered.
- *  2. A save is a version-carrying PUT whose `endpoint.customModels` is the OBJECT keyed by
- *     the row ids (not the row array), and the typed secret travels as `secret`.
- *  3. The connection test POSTs to the probe route and renders the path/model the server
- *     answered.
- *  4. The negative arm: duplicate model ids are refused before any PUT — the draft error is
- *     visible and the network saw only the initial GET.
+ *  1. The GET reading draws the route form (modelProvider, baseUrl, modelName,
+ *     secret state) and NO custom-model editor: agy's resident ACP server
+ *     selects built-in models only, so the panel does not offer a row that the
+ *     runtime cannot select.
+ *  2. A save is a version-carrying PUT that still carries modelProvider,
+ *     baseUrl and the write-only secret; a legacy `customModels` object is
+ *     round-tripped unchanged rather than silently dropped.
+ *  3. The connection test POSTs to the probe route and renders the path/model
+ *     the server answered.
  */
 const apiMocks = vi.hoisted(() => ({ fetch: vi.fn() }));
 
@@ -44,8 +45,9 @@ const reading = {
     enabled: true,
     modelProvider: 'gemini',
     baseUrl: 'http://127.0.0.1:4000',
-    modelName: 'v41',
+    modelName: 'gemini-4-hydrogen-high',
     secretFile: '',
+    // A legacy object: read back and written through, never edited.
     customModels: {
       v41: { label: 'V4.1 Flash', modelName: 'gemini-api://v4.1flash', thinkingLevel: 'high' },
     },
@@ -68,7 +70,7 @@ beforeEach(() => {
   apiMocks.fetch.mockReset();
 });
 
-test('reads the saved endpoint, saves object-form custom models, and probes it', async () => {
+test('edits the endpoint route without a custom-model editor and saves it', async () => {
   const savedReading = {
     ...reading,
     endpoint: { ...reading.endpoint, baseUrl: 'http://127.0.0.1:4100' },
@@ -79,8 +81,8 @@ test('reads the saved endpoint, saves object-form custom models, and probes it',
     if (url === `${ROUTE}/test`) {
       return jsonResponse({
         ok: true,
-        model: 'v4.1flash',
-        requestPath: 'http://127.0.0.1:4000/v1beta/models/v4.1flash:generateContent',
+        model: 'gemini-4-hydrogen-high',
+        requestPath: 'http://127.0.0.1:4000/v1beta/models/gemini-4-hydrogen-high:generateContent',
         status: 200,
         latencyMs: 12,
         responseText: 'OK',
@@ -93,30 +95,30 @@ test('reads the saved endpoint, saves object-form custom models, and probes it',
 
   const { container } = render(<AgyCustomEndpointContent />);
 
-  // 1. The reading drew the seeded custom model and the write-only secret state.
+  // 1. The reading drew the route form and the write-only secret state.
   await waitFor(() => {
     assert.equal(
       container.querySelector('[data-agy-endpoint-secret-set]')?.getAttribute('data-agy-endpoint-secret-set'),
       'true',
     );
   });
-  assert.equal(container.querySelectorAll('[data-agy-endpoint-model-index]').length, 1);
+
+  // No custom-model editor: neither a row nor the add/remove affordances exists.
+  assert.equal(container.querySelectorAll('[data-agy-endpoint-model-index]').length, 0);
+  assert.equal(container.querySelector('[data-agy-endpoint-add-model]'), null);
+  assert.equal(container.textContent?.includes('agyCustomEndpoint.customModels'), false);
+
   const secretInput = container.querySelector('[data-testid="agy-endpoint-secret"]') as HTMLInputElement;
   assert.equal(secretInput.value, '');
   assert.equal(container.textContent?.includes('test-gemini-key'), false);
 
-  // 2. Edit the base URL, add a second custom model, and type a write-only secret.
+  // 2. Edit the route fields and type a write-only secret.
   const baseUrl = container.querySelector('[data-agy-endpoint-field="baseUrl"]') as HTMLInputElement;
   fireEvent.change(baseUrl, { target: { value: 'http://127.0.0.1:4100' } });
-  fireEvent.click(container.querySelector('[data-agy-endpoint-add-model]') as HTMLElement);
-  const rows = container.querySelectorAll('[data-agy-endpoint-model-index]');
-  assert.equal(rows.length, 2);
-  const second = rows[1];
-  // Fill the label/URL before the id: the row is keyed by its id, so changing the id remounts
-  // the row and would detach `second`.
-  fireEvent.change(second.querySelector('[data-agy-endpoint-model-field="label"]') as HTMLElement, { target: { value: 'V4.2 Flash' } });
-  fireEvent.change(second.querySelector('[data-agy-endpoint-model-field="modelName"]') as HTMLElement, { target: { value: 'gemini-api://v4.2flash' } });
-  fireEvent.change(second.querySelector('[data-agy-endpoint-model-field="key"]') as HTMLElement, { target: { value: 'v42' } });
+  const modelProvider = container.querySelector('[data-agy-endpoint-field="modelProvider"]') as HTMLInputElement;
+  fireEvent.change(modelProvider, { target: { value: 'gemini' } });
+  const modelName = container.querySelector('[data-agy-endpoint-field="modelName"]') as HTMLInputElement;
+  fireEvent.change(modelName, { target: { value: 'gemini-4-hydrogen-low' } });
   fireEvent.change(secretInput, { target: { value: 'typed-secret' } });
 
   fireEvent.click(container.querySelector('[data-agy-endpoint-save]') as HTMLElement);
@@ -129,11 +131,12 @@ test('reads the saved endpoint, saves object-form custom models, and probes it',
   const body = JSON.parse(String(put?.[1]?.body));
   assert.equal(body.expectedVersion, 'version-1');
   assert.equal(body.secret, 'typed-secret');
-  // Object form: keyed by id, not the panel's row array.
-  assert.deepEqual(Object.keys(body.endpoint.customModels).sort(), ['v41', 'v42']);
-  assert.equal(body.endpoint.customModels.v42.label, 'V4.2 Flash');
-  assert.equal(body.endpoint.customModels.v42.modelName, 'gemini-api://v4.2flash');
   assert.equal(body.endpoint.baseUrl, 'http://127.0.0.1:4100');
+  assert.equal(body.endpoint.modelProvider, 'gemini');
+  assert.equal(body.endpoint.modelName, 'gemini-4-hydrogen-low');
+  // A legacy object on disk is preserved; it is not a selection surface here.
+  assert.deepEqual(Object.keys(body.endpoint.customModels), ['v41']);
+  assert.equal(body.endpoint.customModels.v41.label, 'V4.1 Flash');
 
   // 3. Probe renders the server's path/model reading.
   fireEvent.click(container.querySelector('[data-agy-endpoint-test]') as HTMLElement);
@@ -143,29 +146,5 @@ test('reads the saved endpoint, saves object-form custom models, and probes it',
       'ok',
     );
   });
-  assert.match(container.textContent ?? '', /v4\.1flash/);
-});
-
-test('refuses duplicate custom-model ids before any save request', async () => {
-  apiMocks.fetch.mockImplementation(async (url: string, init?: RequestInit) => {
-    if (url === ROUTE && (init?.method ?? 'GET') === 'GET') return jsonResponse(reading);
-    throw new Error(`unexpected request ${String(url)}`);
-  });
-
-  const { container } = render(<AgyCustomEndpointContent />);
-  await waitFor(() => {
-    assert.equal(container.querySelectorAll('[data-agy-endpoint-model-index]').length, 1);
-  });
-
-  fireEvent.click(container.querySelector('[data-agy-endpoint-add-model]') as HTMLElement);
-  const rows = container.querySelectorAll('[data-agy-endpoint-model-index]');
-  // The new row duplicates the seeded id `v41`.
-  fireEvent.change(rows[1].querySelector('[data-agy-endpoint-model-field="key"]') as HTMLElement, { target: { value: 'v41' } });
-  fireEvent.change(rows[1].querySelector('[data-agy-endpoint-model-field="modelName"]') as HTMLElement, { target: { value: 'gemini-api://x' } });
-  fireEvent.click(container.querySelector('[data-agy-endpoint-save]') as HTMLElement);
-
-  await waitFor(() => {
-    assert.ok(screen.queryByTestId('agy-endpoint-draft-error') !== null);
-  });
-  assert.equal(apiMocks.fetch.mock.calls.some(([, init]) => init?.method === 'PUT'), false);
+  assert.match(container.textContent ?? '', /gemini-4-hydrogen-high/);
 });

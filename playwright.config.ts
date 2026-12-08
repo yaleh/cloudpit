@@ -2700,13 +2700,13 @@ const seedCodexFakeShell = () => {
 const AGY_PERMISSION_SPEC = 'agy-permission.spec.ts';
 const agyPermissionSelection = selectedSpecFiles().includes(AGY_PERMISSION_SPEC);
 /**
- * The agy per-run / provider-selection criterion (task
- * `agy-provider-m5-perrun-frontend-closeout`).
+ * The agy provider-selection criterion.
  *
  * It needs the SAME fixtures as the permission criterion — a deterministic
- * `agy` on PATH/`AGY_BIN` and a signed-in isolated home — because it drives the
- * shipped per-run runtime (`agy --print --output-format stream-json`) through a
- * real browser. The stand-in's headless branch is the one this selection reads.
+ * `agy acp` on PATH/`AGY_BIN` and a signed-in isolated home — because it proves
+ * a real browser-created agy session is RESIDENT-ONLY: the new-session screen
+ * draws no per-run switch, and the send runs through the resident ACP path
+ * (never the removed headless runtime).
  */
 const AGY_PROVIDER_SELECT_SPEC = 'agy-provider-select.spec.ts';
 const agyProviderSelectSelection = selectedSpecFiles().includes(AGY_PROVIDER_SELECT_SPEC);

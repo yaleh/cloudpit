@@ -27,6 +27,13 @@ export type SessionLifecycleMode = 'per-run' | 'resident';
  */
 export type ProviderLifecycleDefault = {
   supportsResident: boolean;
+  /**
+   * Whether the provider implements `per-run`. The switch flips BETWEEN the two
+   * modes, so it is offered only when both are implemented: a resident-only
+   * provider (agy) has nothing to switch to, and a per-run-only provider has
+   * nothing to switch from. Read from `lifecycleModes`, never from a provider id.
+   */
+  supportsPerRun: boolean;
   defaultLifecycleMode: SessionLifecycleMode | null;
 };
 

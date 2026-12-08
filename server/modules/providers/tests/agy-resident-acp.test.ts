@@ -421,14 +421,14 @@ test('(d) a malformed inbound line is reported and the next reply still resolves
 
 // ---------------------------
 //--------------- (e) THE CAPABILITY IS DECLARED ONLY WITH MEASURED VALUES ------------
-test('(e) agy declares resident with measured features and mounts the driver', () => {
+test('(e) agy declares resident only with measured features and mounts the driver', () => {
   const row = providerCapabilitiesService.getProviderCapabilities('agy');
-  const modes = [...row.lifecycleModes].sort();
-  assert.deepEqual(modes, ['per-run', 'resident'], 'M2 measured resident on the real and fake arms');
+  const modes = [...row.lifecycleModes];
+  assert.deepEqual(modes, ['resident'], 'the A decision removed per-run: resident is the only mode');
   assert.equal(
     row.defaultLifecycleMode,
     'resident',
-    'a new agy session starts resident; per-run is the explicit fallback',
+    'a new agy session starts resident, which is now the only mode',
   );
   assert.equal(row.multiplexedHost, false, 'one ACP process carries one conversation');
   assert.deepEqual(

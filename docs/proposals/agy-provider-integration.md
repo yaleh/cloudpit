@@ -390,3 +390,45 @@ npx tsx --tsconfig server/tsconfig.json --test \
 
 测试同时断言：六类 ACP 帧的逐字段形状、三类 headless 事件、缺失字段的假形态变红、
 版本守卫可读且拒绝非 1.5.25、fake 两轮同 conversation、两条输入错误分支。
+
+---
+
+## 8. A 决策落地：agy resident-only（2026-12-08）
+
+人裁定 **A**：agy 彻底 resident-only，移除 per-run headless 实现，并放弃 custom model。
+依据是 `gap-agy-resident-custom-model-experiment` 的五臂隔离实验：
+
+- agy 1.5.25 的 `agy acp` 不接受 `--model` / `--settings`，`settings.json` 顶层 `model`
+  对 ACP `session/new` 无效；ACP 只 advertising 内置模型，`session/set_model` 对任何
+  custom id（`v41`、`gemini-api://v4.1flash`、`v4.1flash`）返回 `-32602 Unknown model ID`。
+- 只有已移除的 headless per-run 路径的 `--model v41` 能选中 custom model；per-run 与
+  常驻 ACP 持有同一 conversation 会形成第二进程，因此一并移除。
+- 结论：**custom model 在 resident 模式下没有可选路径**，picker/模型库/端点编辑器
+  都不再提供它，避免制造必然失败的 turn。
+
+落地后的产品事实：
+
+| 方面 | 结论 |
+| --- | --- |
+| capability | `lifecycleModes: ['resident']`，`defaultLifecycleMode: 'resident'`，`supportsCustomModels: false` |
+| 新会话 | 一律 resident；显式 `per-run` 创建返回 409 `LIFECYCLE_MODE_NOT_SUPPORTED` |
+| 旧会话 | DB migration `migrateAgySessionsToResident` 把 `provider='agy' AND lifecycle_mode='per-run'` 改为 `resident`；首个 turn 用 `session/load` 恢复原 conversation，失败则新建 |
+| per-run dispatch | 已删除 headless runtime；若仍有调用到达 runtime facet，返回 409 `AGY_RESIDENT_ONLY` |
+| picker / 模型库 | `AgyProviderModels` 过滤 settings.json / 投影后 `agy models` 里的 custom 条目；默认始终是内置模型；provider_models 对 agy 的 create/duplicate/update 返回 409 `MODEL_CUSTOM_UNSUPPORTED`（delete 保留为清理路径） |
+| resident 旧模型选择 | 未知/自定义 id 在 `session/set_model` 前回退到内置默认，并发 `status: model_fallback` warning；turn 不失败 |
+| Shell | descriptor `residentShellClosed: true`；`AgyShellProvider` 只起裸 `agy`，不再 `--conversation` |
+| custom endpoint | 仍保存并投影 `modelProvider` / `baseUrl` / `GEMINI_API_KEY` / `secret`，可把内置模型路由到网关；面板不再有 custom model 编辑器，遗留 `customModels` 对象只读回写、不参与选择 |
+
+测试入口：
+
+```bash
+npx tsx --tsconfig server/tsconfig.json --test \
+  server/modules/providers/tests/agy-resident-only.test.ts
+npx tsx --tsconfig server/tsconfig.json --test \
+  server/modules/providers/tests/agy-resident-acp.test.ts
+npx tsx --tsconfig server/tsconfig.json --test \
+  server/modules/providers/tests/agy-custom-endpoint.test.ts
+```
+
+§3 的 headless stream-json 仍是**历史实测记录**（M0/M5 的 CLI 契约与 `fake-agy.mjs`
+样本），但不再是产品支持路径；任何「agy 可选 custom model」的说法都已作废。

@@ -17,15 +17,8 @@ import { authenticatedFetch, readApiJson } from '@/shared/api';
 
 const AGY_CUSTOM_ENDPOINT_ROUTE = '/api/settings/agy/custom-endpoint';
 
-/** One custom-model entry as the panel edits it. */
-export type AgyCustomModelDraft = {
-  /** The object key in agy's `customModelsConfig.customModels`. */
-  key: string;
-  label: string;
-  /** The model URL agy dials, e.g. `gemini-api://v4.1flash`. */
-  modelName: string;
-  thinkingLevel: string;
-};
+/** One legacy custom-model entry as the reading reports it (never edited here). */
+export type AgyCustomModelEntry = Record<string, unknown>;
 
 /** The editable form state; `secret` is write-only and starts blank. */
 export type AgyCustomEndpointDraft = {
@@ -35,7 +28,13 @@ export type AgyCustomEndpointDraft = {
   baseUrl: string;
   modelName: string;
   secretFile: string;
-  customModels: AgyCustomModelDraft[];
+  /**
+   * Round-tripped, not edited. agy is resident-only and its ACP server selects
+   * built-in models only, so this panel no longer offers a custom-model editor;
+   * a legacy object on disk is preserved so a save does not silently rewrite
+   * the operator's file. The picker ignores its entries (see AgyProviderModels).
+   */
+  customModels: Record<string, AgyCustomModelEntry>;
   secret: string;
 };
 
@@ -70,26 +69,17 @@ export type UseAgyCustomEndpointResult = {
   reading: AgyCustomEndpointReading | null;
   draft: AgyCustomEndpointDraft | null;
   status: 'idle' | 'loading' | 'saving' | 'testing';
-  error: { kind: 'load' | 'save' | 'conflict' | 'draft'; message: string } | null;
+  error: { kind: 'load' | 'save' | 'conflict'; message: string } | null;
   connection: AgyEndpointConnectionProbe | null;
   connectionError: string | null;
   load: () => Promise<void>;
   updateDraft: (patch: Partial<AgyCustomEndpointDraft>) => void;
-  updateCustomModel: (index: number, patch: Partial<AgyCustomModelDraft>) => void;
-  addCustomModel: () => void;
-  removeCustomModel: (index: number) => void;
   save: () => Promise<void>;
   testConnection: () => Promise<void>;
 };
 
 function draftFromReading(reading: AgyCustomEndpointReading): AgyCustomEndpointDraft {
   const { endpoint } = reading;
-  const customModels = Object.entries(endpoint.customModels).map(([key, entry]) => ({
-    key,
-    label: typeof entry.label === 'string' ? entry.label : key,
-    modelName: typeof entry.modelName === 'string' ? entry.modelName : '',
-    thinkingLevel: typeof entry.thinkingLevel === 'string' ? entry.thinkingLevel : '',
-  }));
   return {
     id: endpoint.id,
     enabled: endpoint.enabled,
@@ -97,30 +87,10 @@ function draftFromReading(reading: AgyCustomEndpointReading): AgyCustomEndpointD
     baseUrl: endpoint.baseUrl,
     modelName: endpoint.modelName,
     secretFile: endpoint.secretFile,
-    customModels,
+    // Preserved verbatim; there is no editor for it (A decision).
+    customModels: { ...endpoint.customModels },
     secret: '',
   };
-}
-
-/** Converts the row editor back to the object agy expects, refusing duplicate/blank keys. */
-function customModelsFromDraft(rows: AgyCustomModelDraft[]): Record<string, unknown> {
-  const models: Record<string, unknown> = {};
-  for (const row of rows) {
-    const key = row.key.trim();
-    if (key === '') {
-      throw new Error('every custom model needs an id');
-    }
-    if (models[key] !== undefined) {
-      throw new Error(`duplicate custom model id "${key}"`);
-    }
-    const entry: Record<string, unknown> = {
-      label: row.label.trim() || key,
-      modelName: row.modelName.trim(),
-    };
-    if (row.thinkingLevel.trim() !== '') entry.thinkingLevel = row.thinkingLevel.trim();
-    models[key] = entry;
-  }
-  return models;
 }
 
 async function readAgyCustomEndpoint(): Promise<AgyCustomEndpointReading> {
@@ -176,38 +146,8 @@ export function useAgyCustomEndpoint(): UseAgyCustomEndpointResult {
     setDraft((previous) => (previous === null ? previous : { ...previous, ...patch }));
   }, []);
 
-  const updateCustomModel = useCallback((index: number, patch: Partial<AgyCustomModelDraft>) => {
-    setDraft((previous) => (previous === null ? previous : {
-      ...previous,
-      customModels: previous.customModels.map((row, rowIndex) => (
-        rowIndex === index ? { ...row, ...patch } : row
-      )),
-    }));
-  }, []);
-
-  const addCustomModel = useCallback(() => {
-    setDraft((previous) => (previous === null ? previous : {
-      ...previous,
-      customModels: [...previous.customModels, { key: '', label: '', modelName: '', thinkingLevel: '' }],
-    }));
-  }, []);
-
-  const removeCustomModel = useCallback((index: number) => {
-    setDraft((previous) => (previous === null ? previous : {
-      ...previous,
-      customModels: previous.customModels.filter((_row, rowIndex) => rowIndex !== index),
-    }));
-  }, []);
-
   const save = useCallback(async () => {
     if (reading === null || draft === null) return;
-    let customModels: Record<string, unknown>;
-    try {
-      customModels = customModelsFromDraft(draft.customModels);
-    } catch (failure) {
-      setError({ kind: 'draft', message: failure instanceof Error ? failure.message : String(failure) });
-      return;
-    }
     setStatus('saving');
     setError(null);
     const body: Record<string, unknown> = {
@@ -219,7 +159,9 @@ export function useAgyCustomEndpoint(): UseAgyCustomEndpointResult {
         baseUrl: draft.baseUrl,
         modelName: draft.modelName,
         secretFile: draft.secretFile,
-        customModels,
+        // Round-tripped, not edited: the panel no longer offers a custom-model
+        // editor, and silently dropping a legacy object would rewrite the file.
+        customModels: draft.customModels,
       },
     };
     if (draft.secret.trim() !== '') body.secret = draft.secret;
@@ -275,9 +217,6 @@ export function useAgyCustomEndpoint(): UseAgyCustomEndpointResult {
     connectionError,
     load,
     updateDraft,
-    updateCustomModel,
-    addCustomModel,
-    removeCustomModel,
     save,
     testConnection,
   }), [
@@ -289,9 +228,6 @@ export function useAgyCustomEndpoint(): UseAgyCustomEndpointResult {
     connectionError,
     load,
     updateDraft,
-    updateCustomModel,
-    addCustomModel,
-    removeCustomModel,
     save,
     testConnection,
   ]);

@@ -68,8 +68,9 @@ test('(b) agy supports interactive permission requests, on the shared ledger', (
     'the resident ACP driver bridges session/request_permission to the UI',
   );
   // The mode set and the bridge are separate declarations; this task aligned
-  // both, and neither implies the other.
-  assert.deepEqual([...row.lifecycleModes].sort(), ['per-run', 'resident']);
+  // both, and neither implies the other. agy is resident-only (A decision):
+  // per-run was removed with its headless runtime.
+  assert.deepEqual([...row.lifecycleModes], ['resident']);
   assert.equal(row.defaultLifecycleMode, 'resident');
 });
 

@@ -215,14 +215,18 @@ export function normalizeAgyCustomEndpointConfig(raw: unknown): AgyCustomEndpoin
       });
     }
   }
-  if (raw.customModels === undefined || !isRecord(raw.customModels)) {
+  // `customModels` is OPTIONAL since the A decision: the panel no longer edits
+  // it (agy's resident ACP server selects built-in models only), but a legacy
+  // document may still carry the object and a save round-trips it. Omitting the
+  // field writes an empty map rather than refusing the save.
+  if (raw.customModels !== undefined && !isRecord(raw.customModels)) {
     throw new AppError('endpoint.customModels must be an object', {
       code: 'AGY_ENDPOINT_CUSTOM_MODELS_INVALID',
       statusCode: 400,
     });
   }
   const customModels: Record<string, AgyCustomModelEntry> = {};
-  for (const [key, value] of Object.entries(raw.customModels)) {
+  for (const [key, value] of Object.entries(isRecord(raw.customModels) ? raw.customModels : {})) {
     if (key.trim() === '') {
       throw new AppError('endpoint.customModels keys must be non-empty', {
         code: 'AGY_ENDPOINT_CUSTOM_MODELS_INVALID',

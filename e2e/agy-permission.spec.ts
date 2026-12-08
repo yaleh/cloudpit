@@ -41,7 +41,6 @@ const PROVIDER = 'agy';
 
 const COMPOSER = '[data-slot="prompt-input-textarea"]';
 const SEND_BUTTON = `button[aria-label="${enChat.input.send}"]`;
-const SWITCH = '[data-resident-enable="true"]';
 const PERMISSION_TITLE = 'Permission required';
 
 const requiredEnv = (key: string): string => {
@@ -213,21 +212,6 @@ const openComposer = async (page: Page) => {
   await expect(textarea).toBeVisible({ timeout: 15_000 });
 };
 
-/** Confirms the resident switch is on, pressing it again only if a remount cleared the intent. */
-const armResidentSwitch = async (page: Page) => {
-  const toggle = page.locator(SWITCH).first();
-  await expect(toggle, 'a provider that declares resident must draw the switch on the new-session screen').toBeVisible({
-    timeout: 20_000,
-  });
-  await expect
-    .poll(async () => {
-      if ((await toggle.getAttribute('aria-checked')) === 'true') return 'true';
-      await toggle.click({ timeout: 10_000 }).catch(() => undefined);
-      return toggle.getAttribute('aria-checked');
-    }, { timeout: 20_000, message: 'the resident switch must be on before the send' })
-    .toBe('true');
-};
-
 const permissionCard = (page: Page) => page.getByText(PERMISSION_TITLE, { exact: true });
 const allowButton = (page: Page) => page.getByRole('button', { name: 'Allow once' });
 const denyButton = (page: Page) => page.getByRole('button', { name: 'Deny' });
@@ -288,10 +272,15 @@ async function runAttendedLeg(
 ): Promise<{ toolCallId: string; executed: boolean }> {
   await openComposer(page);
   if (options.newSession) {
-    if (!(await page.locator(SWITCH).first().isVisible().catch(() => false))) {
+    if (!(await composer(page).isVisible().catch(() => false))) {
       await page.getByRole('button', { name: 'New Session' }).first().click().catch(() => undefined);
     }
-    await armResidentSwitch(page);
+    // agy is resident-only (A decision): a new session is resident by default,
+    // and there is no per-run switch to arm.
+    await expect(
+      page.locator('[data-resident-enable="true"]'),
+      'a resident-only provider must not draw the lifecycle switch',
+    ).toHaveCount(0);
   }
   const beforeRequests = readReadings()?.permissionRequests.length ?? 0;
 

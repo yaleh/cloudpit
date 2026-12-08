@@ -455,6 +455,43 @@ test('a Codex resident session keeps the Shell tab enabled and draws no notice',
   );
 });
 
+// The A decision made agy resident-only: the ACP process owns the conversation
+// and Shell no longer resumes it, so the descriptor closes the tab exactly as
+// Claude's does. Codex stays open in the same reading — the closure is each
+// provider's own row, not a property of residency.
+test('an agy resident session closes the Shell tab', () => {
+  const agyResident = { sessionId: 'agy-resident', mode: 'resident', provider: 'agy' };
+  assert.equal(
+    isShellClosedToSession(agyResident, 'agy-resident'),
+    true,
+    'a resident agy session keeps its Shell closed; the ACP process owns the conversation',
+  );
+  assert.equal(
+    isShellClosedToSession({ ...agyResident, provider: 'codex' }, 'agy-resident'),
+    false,
+    'Codex still keeps an ordinary terminal — the provider row decides, not residency',
+  );
+  assert.equal(
+    isShellClosedToSession({ ...agyResident, mode: 'per-run' }, 'agy-resident'),
+    false,
+    'a per-run agy session never existed, and the closure only applies to resident',
+  );
+
+  render(
+    <HeaderHarness
+      isMobile={false}
+      isResidentSession={isShellClosedToSession(agyResident, 'agy-resident')}
+      shouldShowTasksTab
+      shouldShowBrowserTab
+    />,
+  );
+
+  const shell = document.querySelector<HTMLElement>('[role="tab"][data-workspace-tab="shell"]');
+  assert.ok(shell, 'the Shell tab must render for a resident agy session (disabled, not removed)');
+  assert.equal(shell.getAttribute('data-disabled-reason'), 'resident');
+  assert.equal(shell.getAttribute('aria-disabled'), 'true');
+});
+
 // The order comes from the ONE `useWorkspaceTabDefinitions` list, so the mobile picker cannot
 // drift from the desktop pills. This reads the ids from both surfaces and compares them
 // item-for-item; the ids are locale-independent, so the case does not depend on the labels.

@@ -1,27 +1,29 @@
 /**
- * AC-485 — the agy Gemini-compatible custom endpoint.
+ * agy — the Gemini-compatible custom endpoint after the A decision.
  *
  * THE READINGS, each taken off the shipping code rather than a restatement of it:
  *
- *  1. A save writes object-form `customModelsConfig.customModels` into agy's own
- *     `settings.json` (preserving its unrelated keys) and the Cloudpit document; the read-back
- *     reports only `{ set, source, masked }` and the secret value appears in NEITHER document.
- *  2. The secret file is created `0600` and a stale `expectedVersion` is a readable 409.
- *  3. The resident launch injects `GEMINI_API_KEY` + `GOOGLE_GEMINI_BASE_URL` from the saved
- *     documents — and injects nothing when the endpoint is disabled.
- *  4. The connection probe makes the REAL Gemini-compatible request: a local mock endpoint
- *     receives `/v1beta/models/v4.1flash:generateContent`, the `x-goog-api-key` header, and
- *     the request body.
- *  5. The model catalog merges the custom entry (value = the customModels id agy's
- *     `session/set_model` accepts) and maps the file's `modelName` to that id.
+ *  1. A save still writes `modelProvider`, `modelName` and a `0600` secret, and
+ *     the read-back reports only `{ set, source, masked }`; the secret value
+ *     appears in NEITHER document.
+ *  2. The resident launch still injects `GEMINI_API_KEY` + `GOOGLE_GEMINI_BASE_URL`
+ *     from the saved documents — and injects nothing when the endpoint is disabled.
+ *  3. The connection probe makes the REAL Gemini-compatible request.
+ *  4. CUSTOM MODELS ARE NOT PICKER ENTRIES: even with a legacy
+ *     `customModelsConfig.customModels` object present and the projected
+ *     `agy models` output listing it, the catalog filters it out and falls back
+ *     to a built-in default.
+ *  5. A legacy custom model id on a resident turn is a visible WARNING plus the
+ *     built-in default, never an ACP `Unknown model ID` that fails the turn.
  */
 import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
+import { AgyHostDriver } from '@/modules/providers/list/agy/host/agy-host-driver.provider.js';
 import { AgyProviderModels } from '@/modules/providers/list/agy/agy-models.provider.js';
 import {
   agyCustomEndpointEnvironment,
@@ -33,10 +35,21 @@ import {
   createAgyCustomEndpointSource,
   resolveAgyEndpointModelUrl,
 } from '@/modules/settings/index.js';
+import type { IProviderHostDriverSink } from '@/shared/interfaces.js';
+import type {
+  HostLease,
+  ProcessHost,
+  ProviderRuntimeContext,
+  ProviderRuntimeWriter,
+  SessionBinding,
+} from '@/shared/types.js';
 import { AppError } from '@/shared/utils.js';
+
+import { createFakeAgySandbox } from './helpers/fake-agy-executable.js';
 
 const SECRET = 'test-gemini-key-123456';
 const BASE_URL = 'https://gateway.example.test';
+const BUILTIN_DEFAULT = 'gemini-4-hydrogen-high';
 
 type Harness = {
   root: string;
@@ -60,7 +73,7 @@ function harness(): Harness {
   };
 }
 
-function sourceFor(h: Harness, options: { fetchImpl?: typeof fetch; baseUrl?: string } = {}) {
+function sourceFor(h: Harness, options: { fetchImpl?: typeof fetch } = {}) {
   return createAgyCustomEndpointSource({
     settingsPath: h.settingsPath,
     agySettingsPath: h.agySettingsPath,
@@ -69,26 +82,25 @@ function sourceFor(h: Harness, options: { fetchImpl?: typeof fetch; baseUrl?: st
   });
 }
 
-function endpoint(baseUrl: string) {
+function endpoint(baseUrl: string, modelName = BUILTIN_DEFAULT) {
   return {
     id: 'gemini',
     enabled: true,
     modelProvider: 'gemini',
     baseUrl,
-    modelName: 'v41',
+    modelName,
     secretFile: '',
     customModels: {
+      // A LEGACY entry: the panel no longer edits it, the picker must not offer
+      // it, and the resident turn must fall back from it.
       v41: { label: 'V4.1 Flash', modelName: 'gemini-api://v4.1flash', thinkingLevel: 'high' },
     },
   };
 }
 
-test('a save writes object-form custom models, a 0600 secret, and never the secret in JSON', async () => {
+test('a save writes the endpoint route and a 0600 secret, and never the secret in JSON', async () => {
   const h = harness();
   try {
-    writeFileSync(path.join(h.root, 'seed.txt'), '');
-    // An existing agy settings file with unrelated keys must survive the projection.
-    const { mkdirSync } = await import('node:fs');
     mkdirSync(path.dirname(h.agySettingsPath), { recursive: true });
     writeFileSync(h.agySettingsPath, JSON.stringify({
       model: 'Gemini 4 Hydrogen (High)',
@@ -109,23 +121,20 @@ test('a save writes object-form custom models, a 0600 secret, and never the secr
     assert.equal(saved.secret.source, 'file');
     assert.equal(saved.secret.masked, '••••••');
     assert.equal(JSON.stringify(saved).includes(SECRET), false);
-    assert.equal(saved.endpoint.customModels.v41.modelName, 'gemini-api://v4.1flash');
+    assert.equal(saved.endpoint.modelProvider, 'gemini');
+    assert.equal(saved.endpoint.baseUrl, BASE_URL);
 
-    // 2. object-form customModels reached agy's own file, with the unrelated keys preserved.
+    // 2. The agy-facing fields reached agy's own file, unrelated keys preserved.
     const agy = JSON.parse(readFileSync(h.agySettingsPath, 'utf8'));
     assert.equal(agy.modelProvider, 'gemini');
-    assert.equal(agy.modelName, 'gemini-api://v4.1flash');
+    assert.equal(agy.modelName, BUILTIN_DEFAULT);
     assert.equal(agy.model, 'Gemini 4 Hydrogen (High)');
     assert.deepEqual(agy.trustedWorkspaces, ['/tmp/workspace']);
     assert.equal(typeof agy.customModelsConfig.customModels, 'object');
-    assert.equal(agy.customModelsConfig.customModels.v41.label, 'V4.1 Flash');
-    assert.equal(agy.customModelsConfig.customModels.v41.modelName, 'gemini-api://v4.1flash');
-    assert.equal(agy.customModelsConfig.customModels.v41.thinkingLevel, 'high');
 
-    // The Cloudpit document holds the endpoint but no secret value.
-    const cloudpitText = readFileSync(h.settingsPath, 'utf8');
-    assert.equal(cloudpitText.includes(SECRET), false);
-    assert.equal(agyText(h).includes(SECRET), false);
+    // The secret appears in neither document.
+    assert.equal(readFileSync(h.settingsPath, 'utf8').includes(SECRET), false);
+    assert.equal(readFileSync(h.agySettingsPath, 'utf8').includes(SECRET), false);
 
     // 3. The secret file is 0600 and holds exactly the write-only value.
     const secretFile = path.join(h.homeDir, '.config', 'cloudpit', 'agy.secrets', 'gemini.key');
@@ -142,9 +151,22 @@ test('a save writes object-form custom models, a 0600 secret, and never the secr
   }
 });
 
-function agyText(h: Harness): string {
-  return readFileSync(h.agySettingsPath, 'utf8');
-}
+test('an endpoint without a customModels field still saves (the editor was removed)', async () => {
+  const h = harness();
+  try {
+    const source = sourceFor(h);
+    const { customModels: _legacy, ...withoutCustomModels } = endpoint(BASE_URL);
+    const saved = await source.write({
+      endpoint: withoutCustomModels,
+      secret: SECRET,
+      expectedVersion: 'missing',
+    });
+    assert.equal(saved.endpoint.modelProvider, 'gemini');
+    assert.deepEqual(saved.endpoint.customModels, {}, 'an omitted map is the empty map');
+  } finally {
+    h.cleanup();
+  }
+});
 
 test('the resident launch injects the endpoint pair and stays silent when disabled', async () => {
   const h = harness();
@@ -213,9 +235,9 @@ test('the connection probe sends the real Gemini path, x-goog-api-key header and
 
     assert.equal(probe.ok, true);
     assert.equal(probe.status, 200);
-    assert.equal(probe.model, 'v4.1flash');
+    assert.equal(probe.model, BUILTIN_DEFAULT);
     assert.equal(requests.length, 1);
-    assert.equal(requests[0].url, '/v1beta/models/v4.1flash:generateContent');
+    assert.equal(requests[0].url, `/v1beta/models/${BUILTIN_DEFAULT}:generateContent`);
     assert.equal(requests[0].apiKey, SECRET);
     assert.match(requests[0].body, /"contents"/);
     assert.match(requests[0].body, /"role":"user"/);
@@ -241,21 +263,28 @@ test('the connection probe sends the real Gemini path, x-goog-api-key header and
   }
 });
 
-test('the model catalog merges the custom entry and maps the file modelName to its id', async () => {
+test('the model catalog does NOT merge a legacy custom entry and keeps the built-in default', async () => {
   const h = harness();
   try {
     const source = sourceFor(h);
     await source.write({ endpoint: endpoint(BASE_URL), secret: SECRET, expectedVersion: 'missing' });
     const models = new AgyProviderModels({
-      // No CLI: the measured fallback plus the custom entry.
-      listModels: async () => null,
+      // The projected HOME makes `agy models` list the legacy label as both id
+      // and name; the catalog must filter it out.
+      listModels: async () => [
+        'gemini-4-hydrogen-high\tGemini 4 Hydrogen (High)',
+        'gemini-4-hydrogen-low\tGemini 4 Hydrogen (Low)',
+        'V4.1 Flash\tV4.1 Flash',
+      ].join('\n'),
       homeDir: () => h.homeDir,
     });
     const catalog = await models.getSupportedModels();
-    const custom = catalog.OPTIONS.find((option) => option.value === 'v41');
-    assert.deepEqual(custom, { value: 'v41', label: 'V4.1 Flash' });
-    assert.equal(catalog.DEFAULT, 'v41');
-    assert.deepEqual(await models.getCurrentActiveModel(), { model: 'v41' });
+    assert.deepEqual(
+      catalog.OPTIONS.map((option) => option.value),
+      ['gemini-4-hydrogen-high', 'gemini-4-hydrogen-low'],
+    );
+    assert.equal(catalog.DEFAULT, BUILTIN_DEFAULT);
+    assert.equal(catalog.OPTIONS.some((option) => option.value === 'v41'), false);
   } finally {
     h.cleanup();
   }
@@ -305,5 +334,115 @@ test('the service refuses unknown fields and a missing version, and returns the 
     );
   } finally {
     h.cleanup();
+  }
+});
+
+// ---------------------------
+// THE RESIDENT GUARD: a legacy custom id must fall back with a warning, not fail.
+type Frame = Record<string, unknown>;
+
+function createSink(): IProviderHostDriverSink {
+  return {
+    leaseAdded(): void {},
+    leaseRemoved(): void {},
+    activity(): void {},
+    identity(): void {},
+    exited(): void {},
+  };
+}
+
+function createHost(appSessionId: string): ProcessHost {
+  const binding: SessionBinding = {
+    appSessionId,
+    providerSessionId: null,
+    state: 'idle',
+    leases: [],
+    lastActivityAt: Date.now(),
+    peerName: null,
+    detachReason: null,
+  };
+  return {
+    hostId: `agy-host-${appSessionId}`,
+    provider: 'agy',
+    mode: 'resident',
+    state: 'idle',
+    pid: null,
+    startedAt: Date.now(),
+    bindings: new Map([[appSessionId, binding]]),
+    closeReason: null,
+    closeDetail: null,
+    quietDeadlineAt: null,
+    quietWindowStartAt: null,
+  };
+}
+
+function createWriter(): ProviderRuntimeWriter & { frames: Frame[] } {
+  const frames: Frame[] = [];
+  return {
+    frames,
+    send(data: unknown): void {
+      frames.push(data as Frame);
+    },
+    setSessionId(): void {},
+  };
+}
+
+function createContext(): ProviderRuntimeContext {
+  return {
+    resolveProviderSessionId: () => null,
+    resolveResumeModel: (_sessionId: string, requestedModel: string | null) => requestedModel ?? null,
+    getProviderModels: async () => [],
+    normalizeMessage: (raw: unknown) => raw,
+    isProviderInstalled: async () => true,
+  } as unknown as ProviderRuntimeContext;
+}
+
+test('a legacy custom model on a resident turn warns and runs on the built-in default', async () => {
+  const sandbox = await createFakeAgySandbox();
+  const appSessionId = 'agy-custom-model-guard';
+  const executable = path.join(sandbox.dir, 'bin', 'agy');
+  const driver = new AgyHostDriver({
+    launch: { command: executable, args: ['acp'], cwd: sandbox.dir, env: sandbox.env },
+    interruptGraceMs: 500,
+    closeRequestMs: 500,
+    // The resolver the provider injects, in its isolated form: the requested id
+    // is a legacy custom one, so the built-in default is the only selectable id.
+    resolveBuiltinModel: (modelId) => (modelId === 'gemini-4-hydrogen-low' ? modelId : BUILTIN_DEFAULT),
+  });
+  const host = createHost(appSessionId);
+  const writer = createWriter();
+  try {
+    await driver.startHost(host, createSink());
+    await driver.bind(host, [...host.bindings.values()][0]);
+
+    await driver.run(
+      appSessionId,
+      {
+        command: 'Say exactly: AGY_CUSTOM_MODEL_GUARD',
+        options: { cwd: sandbox.dir, model: 'v41' },
+      },
+      writer,
+      createContext(),
+    );
+
+    const warning = writer.frames.find(
+      (frame) => frame.kind === 'status' && frame.status === 'model_fallback',
+    );
+    assert.ok(warning, 'a substituted model must produce a visible warning frame');
+    assert.equal(warning.requestedModel, 'v41');
+    assert.equal(warning.resolvedModel, BUILTIN_DEFAULT);
+    assert.equal(writer.frames.some((frame) => frame.kind === 'error'), false, 'the turn must not fail');
+    assert.ok(
+      writer.frames.some((frame) => frame.kind === 'complete' && frame.success !== false),
+      'the turn must complete on the built-in default',
+    );
+    assert.equal(
+      driver.readSession(appSessionId).modelId,
+      BUILTIN_DEFAULT,
+      'the ACP session must be set to the built-in default, never the custom id',
+    );
+  } finally {
+    await driver.closeHost(host, 'user');
+    await sandbox.dispose();
   }
 });

@@ -2,12 +2,12 @@
  * agy — the default lifecycle mode of a new session.
  *
  * The resident ACP path was measured by M2 (two turns on one pid/session, a
- * cancel that keeps the process, a close that leaves no group); M5 mounted the
- * per-run headless fallback. What this file pins is only the DEFAULT a creation
- * path resolves when the caller states no mode:
+ * cancel that keeps the process, a close that leaves no group). The A decision
+ * (2026-12-08) made agy resident-only and removed the per-run headless fallback,
+ * so what this file pins is:
  *
- *   1. agy now starts `resident`, and the capability row still lists both
- *      `per-run` and `resident`, so an explicit per-run fallback stays usable;
+ *   1. agy starts `resident`, and the capability row lists `resident` ONLY — an
+ *      explicit per-run is refused, not silently corrected;
  *   2. the default agreed by the union matrix and by
  *      `resolveDefaultLifecycleMode` is the same answer both creation paths read;
  *   3. every other provider's default is unchanged — resident for Claude and
@@ -30,14 +30,14 @@ const OTHER_PROVIDER_DEFAULTS = [
   ['opencode', 'per-run'],
 ] as const;
 
-test('agy defaults a new session to resident, with per-run still selectable', () => {
+test('agy defaults a new session to resident and implements no other mode', () => {
   const row = providerCapabilitiesService.getProviderCapabilities('agy');
 
   assert.equal(row.defaultLifecycleMode, 'resident', 'the capability row declares resident as the default');
   assert.deepEqual(
-    [...row.lifecycleModes].sort(),
-    ['per-run', 'resident'],
-    'resident is the default, not the only mode: the per-run fallback stays declared',
+    [...row.lifecycleModes],
+    ['resident'],
+    'resident is the ONLY mode: the per-run headless fallback was removed by the A decision',
   );
   assert.equal(
     providerCapabilitiesService.resolveDefaultLifecycleMode('agy'),
@@ -46,8 +46,8 @@ test('agy defaults a new session to resident, with per-run still selectable', ()
   );
   assert.deepEqual(
     providerCapabilitiesService.resolveLifecycleModes('agy'),
-    ['per-run', 'resident'],
-    'creation validation accepts both modes for agy',
+    ['resident'],
+    'creation validation accepts resident and refuses per-run for agy',
   );
 });
 

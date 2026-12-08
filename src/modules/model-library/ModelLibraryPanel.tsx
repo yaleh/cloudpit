@@ -372,7 +372,9 @@ export default function ModelLibraryPanel({
             <div>
               <p className="text-base font-semibold tracking-tight text-foreground">Model library</p>
               <p className="text-xs leading-5 text-muted-foreground">
-                Add model IDs supported by your provider. Built-in models stay locked.
+                {descriptor.supportsCustomModels
+                  ? 'Add model IDs supported by your provider. Built-in models stay locked.'
+                  : 'This provider selects only the built-in models its CLI advertises; custom rows are not available.'}
               </p>
             </div>
           </div>
@@ -410,6 +412,7 @@ export default function ModelLibraryPanel({
       )}
 
       <div className="scrollbar-thin grid min-h-0 flex-1 grid-cols-1 items-start gap-4 overflow-y-auto pr-1">
+        {descriptor.supportsCustomModels && (
         <form
           onSubmit={handleSubmit}
           className="h-fit rounded-2xl border border-border/70 bg-muted/20 p-4 shadow-sm"
@@ -553,6 +556,7 @@ export default function ModelLibraryPanel({
               : editing ? 'Save changes' : duplicatingFrom ? tSettings('modelLibrary.duplicate.submit') : 'Add model'}
           </Button>
         </form>
+        )}
 
         <div className="min-h-0 space-y-4">
           <section>

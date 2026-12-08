@@ -161,6 +161,7 @@ export function useProviderLifecycleDefaults(): Partial<Record<LLMProvider, Prov
         if (!row) continue;
         next[row.provider] = {
           supportsResident: row.lifecycleModes?.includes('resident') === true,
+          supportsPerRun: row.lifecycleModes?.includes('per-run') === true,
           // A response from before this field existed reads as the behaviour
           // every provider had then; client and server ship together.
           defaultLifecycleMode: row.defaultLifecycleMode === 'resident' ? 'resident' : 'per-run',

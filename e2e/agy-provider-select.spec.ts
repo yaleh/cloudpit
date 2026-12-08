@@ -5,15 +5,21 @@ import { test as base, expect } from '@playwright/test';
 import type { APIRequestContext, BrowserContext, Page } from '@playwright/test';
 
 /**
- * Antigravity (agy) selected in a real browser, one PER-RUN turn completed.
+ * Antigravity (agy) selected in a real browser — RESIDENT-ONLY (A decision).
  *
- * This is the M5 closeout criterion (task `agy-provider-m5-perrun-frontend-closeout`).
  * Nothing in the product is stubbed: the shipped provider descriptor draws the
- * row, the shipped `agy-runtime.provider.ts` spawns the CLI (the deterministic
- * stand-in selected by `AGY_BIN`), and the transcript is the app's own live
- * frame path. The stand-in's `READINGS.headless` entry is its own account of
- * the invocation, which is what proves the turn took the per-run path rather
- * than the resident ACP one the sibling criterion already covers.
+ * row, the shipped `AgyHostDriver` spawns the ACP stand-in selected by
+ * `AGY_BIN`, and the transcript is the app's own live frame path. The criterion
+ * proves two facts a person can see:
+ *
+ *   · the new-session screen offers NO per-run switch for agy (resident is the
+ *     only mode, so there is no opposite to flip to);
+ *   · the turn the send creates runs through the resident ACP path — the
+ *     stand-in records an ACP session id and a permission request, and its
+ *     headless log does not grow (the removed per-run runtime is never reached).
+ *
+ * The permission card is answered with Allow, the same client protocol the
+ * sibling `agy-permission.spec.ts` reads in detail.
  */
 
 type ChatLocale = {
@@ -33,8 +39,9 @@ const PROVIDER = 'agy';
 const COMPOSER = '[data-slot="prompt-input-textarea"]';
 const SEND_BUTTON = `button[aria-label="${enChat.input.send}"]`;
 const PERMISSION_TITLE = 'Permission required';
-/** The new-session resident switch, addressable without its copy (same selector as the permission spec). */
+/** The new-session resident switch; agy must NOT draw it (there is no per-run mode). */
 const RESIDENT_SWITCH = '[data-resident-enable="true"]';
+const PERMISSION_ALLOW = 'Allow once';
 
 const requiredEnv = (key: string): string => {
   const value = process.env[key];
@@ -197,27 +204,6 @@ const openComposer = async (page: Page) => {
   await expect(textarea).toBeVisible({ timeout: 15_000 });
 };
 
-/**
- * Turns the new-session resident switch OFF, so this criterion keeps exercising
- * the explicit per-run fallback now that agy's default is resident.
- *
- * The default is asserted by the unit criteria; what this browser arm proves is
- * that a caller who explicitly chooses per-run still gets the headless path.
- */
-const armPerRunSwitch = async (page: Page) => {
-  const toggle = page.locator(RESIDENT_SWITCH).first();
-  await expect(toggle, 'a provider that declares resident must draw the switch on the new-session screen').toBeVisible({
-    timeout: 20_000,
-  });
-  await expect
-    .poll(async () => {
-      if ((await toggle.getAttribute('aria-checked')) === 'false') return 'false';
-      await toggle.click({ timeout: 10_000 }).catch(() => undefined);
-      return toggle.getAttribute('aria-checked');
-    }, { timeout: 20_000, message: 'the resident switch must be off before the send' })
-    .toBe('false');
-};
-
 /** The session id the send navigated to. */
 const waitForSessionUrl = async (page: Page): Promise<string> => {
   await expect.poll(() => new URL(page.url()).pathname).toMatch(/^\/session\/[^/]+$/);
@@ -266,45 +252,57 @@ test.afterAll(async () => {
   await sharedContext?.close();
 });
 
-test('Antigravity is selectable and completes one per-run turn with text and a tool row', async ({ page }) => {
+test('Antigravity is selectable, offers no per-run switch, and completes one resident turn', async ({ page }) => {
   await openComposer(page);
   await expect(
     page.getByText('Antigravity').first(),
     'the new-session screen must name the selected Antigravity provider',
   ).toBeVisible({ timeout: 20_000 });
-  // agy's default is resident now; this case is the explicit per-run fallback.
-  await armPerRunSwitch(page);
+
+  // The A decision: resident is the only mode, so the new-session switch has
+  // nothing to flip and must not be drawn.
+  await expect(
+    page.locator(RESIDENT_SWITCH),
+    'a resident-only agy session must not offer a per-run switch',
+  ).toHaveCount(0);
 
   const before = readReadings();
+  const sessionIdsBefore = before?.sessionIds.length ?? 0;
   const headlessBefore = before?.headless.length ?? 0;
+  const permissionRequestsBefore = before?.permissionRequests.length ?? 0;
 
-  await composer(page).fill('Run exactly this command: echo AGY_E2E_TOOL (FAKE_AGY_TOOL)');
+  await composer(page).fill('Run exactly this command: echo AGY_E2E_TOOL');
   await page.locator(SEND_BUTTON).click();
   const sessionId = await waitForSessionUrl(page);
   console.log(`session.id=${sessionId}`);
 
-  // The stand-in's own account: the shipped runtime spawned the HEADLESS branch,
-  // with the prompt this criterion sent, and no ACP session was opened.
-  const readings = await waitForReadings(
-    (current) => current.headless.length > headlessBefore,
+  // The stand-in's own account: a resident ACP session was opened and asked for
+  // permission. The removed per-run runtime left no headless invocation.
+  const asked = await waitForReadings(
+    (readings) => readings.sessionIds.length > sessionIdsBefore
+      && readings.permissionRequests.length > permissionRequestsBefore,
     20_000,
   );
-  const invocation = readings?.headless.at(-1);
-  expect(invocation, 'the per-run runtime must invoke the headless branch').toBeTruthy();
-  expect(invocation!.prompt).toContain('FAKE_AGY_TOOL');
-  expect(invocation!.conversationId).toMatch(
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
-  );
-  expect(readings!.permissionRequests.length, 'a per-run turn must not open an ACP session')
-    .toBe(before?.permissionRequests.length ?? 0);
-  console.log(`headless.conversationId=${invocation!.conversationId}`);
+  expect(asked, 'the turn must run on the resident ACP path').not.toBeNull();
+  expect(
+    asked!.headless.length,
+    'the removed per-run runtime must never be spawned',
+  ).toBe(headlessBefore);
+  console.log(`resident.sessionIds=${asked!.sessionIds.length} headless=${asked!.headless.length}`);
 
-  // The transcript the user sees: the assistant's text and the tool row.
-  await expect(page.getByText('AGY_E2E_REPLY', { exact: false }).first()).toBeVisible({
+  // Answer the permission card on the same client protocol a person uses.
+  await expect(
+    page.getByText(PERMISSION_TITLE, { exact: true }),
+    'the resident ACP turn must reach the approval card',
+  ).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: PERMISSION_ALLOW }).click();
+  await expect(page.getByText(PERMISSION_TITLE, { exact: true })).toHaveCount(0, { timeout: 15_000 });
+
+  // The transcript the user sees: the assistant text and the tool row.
+  await expect(page.getByText('COMMAND_EXECUTED', { exact: false }).first()).toBeVisible({
     timeout: 20_000,
   });
   await expect(page.getByText('run_command', { exact: false }).first()).toBeVisible({
     timeout: 20_000,
   });
-  await expect(page.getByText(PERMISSION_TITLE, { exact: true })).toHaveCount(0);
 });
