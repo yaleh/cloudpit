@@ -19,23 +19,41 @@ const okJson = (data: unknown) => Promise.resolve({
   json: async () => data,
 });
 
+// The api mock fns are hoisted so a test can swap an answer (a deferred catalog
+// GET, a create response) without re-declaring the module mock. beforeAll-style
+// defaults are re-installed in beforeEach below.
+const apiMocks = vi.hoisted(() => ({
+  userPreferences: vi.fn(),
+  savePreferences: vi.fn(),
+  models: vi.fn(),
+  capabilities: vi.fn(),
+  sessionActiveModel: vi.fn(),
+  setSessionActiveModel: vi.fn(),
+  setSessionActiveEffort: vi.fn(),
+  createModel: vi.fn(),
+  updateModel: vi.fn(),
+  deleteModel: vi.fn(),
+  duplicateModel: vi.fn(),
+}));
+
 vi.mock('@/shared/api', () => ({
   api: {
     // The preference store PATCHes through api.user; it is stubbed rather than
     // exercised here, which keeps these tests about the model record.
     user: {
-      preferences: () => okJson({ success: true, preferences: {} }),
-      savePreferences: () => okJson({ success: true, preferences: {} }),
+      preferences: apiMocks.userPreferences,
+      savePreferences: apiMocks.savePreferences,
     },
     providers: {
-      models: () => okJson({ success: true, data: null }),
-      capabilities: () => okJson({ success: true, data: null }),
-      sessionActiveModel: () => okJson({ success: true, data: null }),
-      setSessionActiveModel: () => okJson({ success: true, data: null }),
-      setSessionActiveEffort: () => okJson({ success: true, data: null }),
-      createModel: () => okJson({ success: true, data: null }),
-      updateModel: () => okJson({ success: true, data: null }),
-      removeModel: () => okJson({ success: true, data: null }),
+      models: apiMocks.models,
+      capabilities: apiMocks.capabilities,
+      sessionActiveModel: apiMocks.sessionActiveModel,
+      setSessionActiveModel: apiMocks.setSessionActiveModel,
+      setSessionActiveEffort: apiMocks.setSessionActiveEffort,
+      createModel: apiMocks.createModel,
+      updateModel: apiMocks.updateModel,
+      deleteModel: apiMocks.deleteModel,
+      duplicateModel: apiMocks.duplicateModel,
     },
   },
 }));
@@ -54,6 +72,19 @@ beforeEach(() => {
   // The preference store is a module-level singleton, so its in-memory copy
   // outlives localStorage.clear() and would leak one test's writes into the next.
   resetUserPreferences();
+
+  Object.values(apiMocks).forEach((mock) => mock.mockReset());
+  apiMocks.userPreferences.mockImplementation(() => okJson({ success: true, preferences: {} }));
+  apiMocks.savePreferences.mockImplementation(() => okJson({ success: true, preferences: {} }));
+  apiMocks.models.mockImplementation(() => okJson({ success: true, data: null }));
+  apiMocks.capabilities.mockImplementation(() => okJson({ success: true, data: null }));
+  apiMocks.sessionActiveModel.mockImplementation(() => okJson({ success: true, data: null }));
+  apiMocks.setSessionActiveModel.mockImplementation(() => okJson({ success: true, data: null }));
+  apiMocks.setSessionActiveEffort.mockImplementation(() => okJson({ success: true, data: null }));
+  apiMocks.createModel.mockImplementation(() => okJson({ success: true, data: null }));
+  apiMocks.updateModel.mockImplementation(() => okJson({ success: true, data: null }));
+  apiMocks.deleteModel.mockImplementation(() => okJson({ success: true, data: null }));
+  apiMocks.duplicateModel.mockImplementation(() => okJson({ success: true, data: null }));
 });
 
 afterEach(() => {
@@ -102,6 +133,61 @@ test('an empty codex catalog falls back to a model the packaged CLI can run', as
   await waitFor(() => {
     assert.equal(result.current.providerModels.codex, 'gpt-6.2-sol');
   });
+});
+
+test('a catalog hydration response that lands after a create does not erase the new model', async () => {
+  // AC-027 race, chat host: the mount-time catalog GETs are in flight while a
+  // model is created. Those GET bodies predate the POST; landing them untagged
+  // used to replace the whole record and drop the created model from the
+  // composer's picker.
+  let settleHydration: () => void = () => {};
+  const hydration = new Promise<{ ok: boolean; json: () => Promise<unknown> }>((resolve) => {
+    settleHydration = () => resolve({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          models: {
+            OPTIONS: [{ value: 'built-in-model', label: 'Built-in Model', isCustom: false }],
+            DEFAULT: 'built-in-model',
+          },
+        },
+      }),
+    });
+  });
+  apiMocks.models.mockImplementation(() => hydration);
+
+  const createdCatalog = {
+    OPTIONS: [{ value: 'e2e-gateway', label: 'E2E Gateway Model', recordId: 1, isCustom: true }],
+    DEFAULT: 'e2e-gateway',
+  };
+  apiMocks.createModel.mockImplementation(() => okJson({
+    success: true,
+    data: { model: createdCatalog.OPTIONS[0], models: createdCatalog },
+  }));
+
+  const { result } = await renderProviderState();
+
+  await act(async () => {
+    await result.current.providerModelActions.create('claude', {
+      model: 'E2E Gateway Model',
+      id: 'e2e-gateway',
+    });
+  });
+  assert.ok(
+    result.current.providerModelCatalog.claude?.OPTIONS.some((option) => option.value === 'e2e-gateway'),
+    'the created model must be in the catalog before hydration lands',
+  );
+
+  await act(async () => {
+    settleHydration();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+  assert.ok(
+    result.current.providerModelCatalog.claude?.OPTIONS.some((option) => option.value === 'e2e-gateway'),
+    'hydration must merge under the mutation, not replace the catalog with its pre-create snapshot',
+  );
 });
 
 test('choosing a model persists it under that provider’s key only', async () => {

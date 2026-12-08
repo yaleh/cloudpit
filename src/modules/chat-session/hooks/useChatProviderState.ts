@@ -301,7 +301,10 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
         nextCatalog[p] = entry;
       });
 
-      setProviderModelCatalog(nextCatalog);
+      // The GETs were issued at mount; a mutation may have landed while they
+      // were in flight. Merge the snapshot UNDER the current catalog so the
+      // newer response bodies do not roll a created / edited model back.
+      setProviderModelCatalog((previous) => ({ ...nextCatalog, ...previous }));
     } catch (error) {
       console.error('Error loading provider models:', error);
     } finally {

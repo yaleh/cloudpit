@@ -141,6 +141,48 @@ test('filling only the base URL leaves exactly the four unpinned variables repor
   ]);
 });
 
+test('a catalog hydration response that lands after a create does not erase the new model', async () => {
+  // AC-027 race: the initial Promise.all catalog GETs are in flight while the
+  // person creates a model. The GET bodies are a snapshot from before the POST,
+  // so landing them untagged used to replace the whole catalog and drop the
+  // created row ("Your models 0") even though the server answered 201.
+  let settleHydration: () => void = () => {};
+  const hydration = new Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>((resolve) => {
+    settleHydration = () => resolve({ ok: true, status: 200, json: async () => ({ success: true, data: { models: catalog } }) });
+  });
+  providers.models.mockImplementation(() => hydration);
+
+  const createdCatalog = {
+    OPTIONS: [{
+      value: 'e2e-gateway', label: 'E2E Gateway Model', recordId: 1, isCustom: true, config: { env: [] },
+    }],
+    DEFAULT: 'e2e-gateway',
+  };
+  providers.createModel.mockImplementation(() => ok({
+    success: true,
+    data: { model: createdCatalog.OPTIONS[0], models: createdCatalog },
+  }));
+
+  const view = render(<ModelsContent agent="claude" />);
+  fireEvent.change(view.getByLabelText('Model name'), { target: { value: 'E2E Gateway Model' } });
+  fireEvent.change(view.getByLabelText('Model ID'), { target: { value: 'e2e-gateway' } });
+  await act(async () => { fireEvent.click(view.getByText('Add model')); });
+
+  assert.ok(view.getByLabelText('Edit E2E Gateway Model'), 'the created model must be listed before hydration lands');
+
+  // Now the pre-create snapshot arrives, one tick after the 201.
+  await act(async () => {
+    settleHydration();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+  assert.ok(
+    view.getByLabelText('Edit E2E Gateway Model'),
+    'hydration must merge under the mutation, not replace the catalog with its pre-create snapshot',
+  );
+  assert.equal(view.queryByText('No custom models yet'), null);
+});
+
 test('a stored secret left blank is never reported as unsaved and still keeps its value', async () => {
   const view = await openEditor();
   // An untouched form sends no config at all, so there is nothing to warn about.
