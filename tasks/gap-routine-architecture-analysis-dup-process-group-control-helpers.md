@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-process-group-control-helpers
 title: "architecture-analysis: archguard 0.1.45 detect_duplicates (server scope
   bcc56acf, 2026-12-08) returns three byte-identical clone groups — dba3623a (60
   tok), cc1271a9 (92 tok), 139e"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
