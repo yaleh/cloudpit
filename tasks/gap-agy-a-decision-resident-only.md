@@ -52,6 +52,7 @@ depends_on:
 - AC8 `npx playwright test e2e/agy-provider-select.spec.ts`：1 passed (13.4s)。无 `[data-resident-enable="true"]` 开关；`resident.sessionIds=1 headless=0`；Allow 后 transcript 显示 `COMMAND_EXECUTED` 与 `run_command`。同批 `e2e/agy-permission.spec.ts` 3 passed (17.6s)。
 - AC9 `npm run typecheck` exit 0；`architecture-ratchet.test.ts` 6/6 pass（migrations.ts 1268→1307 以 RECORDED CHANGE 上调，迁移必须与其依赖的 sessions 迁移同文件）；`server-import-cycle-budget` 14/14、`frontend-import-cycle-budget` 7/7、`cloudpit-goal-exit-gate` 11/11 pass；`server/modules/providers/tests/*.test.ts` 815 tests（811 pass、4 skipped、0 fail）。全量 suite 由机械 fan-in 在 done 翻牌前执行（worker 按派发规则不自行跑全量）。
 - 附带：`agy-read-facets.test.ts`、`agy-capability-and-login.test.ts`、`agy-resident-default-lifecycle.test.ts`、`agy-permission-bridge.test.ts` 中旧的 per-run/shell-resume 断言同步改为 resident-only；`agy-headless-events.jsonl` 与 fake 的 headless 分支作为 M0/M5 的 CLI 契约夹具保留（`agy-contract.test.ts` 消费），不再是产品路径。
+- 修复上一轮 suite 红：`src/modules/chat/tests/liveVoiceNewSessionEntry.test.tsx` 的 mock `useProviderLifecycleDefaults` 漏声明 `supportsPerRun`，而 `canToggle` 现在要求 resident + per-run 两种模式都在，开关因此不渲染（该文件 3 例 premise 断言红）。补齐 fixture 为 `{ supportsResident: true, supportsPerRun: true, defaultLifecycleMode: 'resident' }`（与 claude 的 capability 行一致，未放宽生产语义）：`npx vitest run src/modules/chat/tests/liveVoiceNewSessionEntry.test.tsx` 8/8 pass；`npm run typecheck` exit 0。
 - 该轴仍暗,理由:本任务只收敛 agy 的 lifecycle、custom model、Shell 与端点 UI 并消除 agy↔agy/host 目录环，未产生可度量的 L_D/L_G 新读数。
 
 ## Touches
@@ -90,6 +91,7 @@ depends_on:
 - src/shared/types/projectsSessions.ts
 - src/modules/chat/utils/newSessionLifecycleController.ts
 - src/modules/chat/tests/newSessionLifecycleController.test.ts
+- src/modules/chat/tests/liveVoiceNewSessionEntry.test.tsx (fixture 补 supportsPerRun)
 - src/modules/settings/tabs/agents-settings/sections/content/AgyCustomEndpointContent.tsx
 - src/modules/settings/hooks/useAgyCustomEndpoint.ts
 - src/modules/settings/tests/agyCustomEndpointUi.test.tsx
@@ -104,3 +106,11 @@ depends_on:
 - server/shared/tests/server-import-cycle-budget.baseline.json
 - server/shared/tests/cloudpit-goal-exit-gate.baseline.json
 - server/shared/tests/architecture-ratchet.baseline.json
+
+## Blocker
+
+**2026-12-08T01:54:50.273Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - src/modules/chat/tests/liveVoiceNewSessionEntry.test.tsx: AssertionError [ERR_ASSERTION]: premise: claude declares a resident default, so the switch starts on [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=src/modules/chat/tests/liveVoiceNewSessionEntry.test.tsx,src/modules/chat/tests/liveVoiceNewSessionEntry.test.tsx changed=-]
+- run_id：wk-prod-anchor
+- session_id：aa66bf40-fe24-4d93-88ec-34dc6e882ec4
