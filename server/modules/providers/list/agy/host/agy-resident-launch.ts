@@ -100,6 +100,8 @@ export const AGY_RESIDENT_GATEWAY_ENV = {
 /** The service profile a resident launch resolves to, and the env it implies. */
 export type AgyResidentProfileResolution = {
   serviceProfileId: string;
+  /** ACP auth must be explicit; silent OAuth sign-in can fail in hosted launches. */
+  authMethod: 'oauth-personal' | 'gateway';
   /** True when the profile runs through agy's native ACP gateway route. */
   gateway: boolean;
   /** Child-process environment entries; the secret lives here and nowhere else. */
@@ -117,7 +119,7 @@ export type AgyResidentProfileResolveDeps = {
  * Resolves the session's persisted service profile into launch facts.
  *
  * Google Official is the default route and contributes NO gateway variables:
- * it authenticates the way `agy` normally does. A named gateway profile must
+ * the ACP driver explicitly authenticates it with `oauth-personal`. A named gateway profile must
  * still exist in the settings document and must still have a non-blank secret;
  * a deleted/malformed profile or a missing credential is refused HERE, before
  * any process is spawned, rather than launching a child that would fail the
@@ -129,7 +131,7 @@ export function agyResidentProfileLaunch(
 ): AgyResidentProfileResolution {
   const serviceProfileId = optionString(options, 'serviceProfileId') ?? AGY_GOOGLE_OFFICIAL_PROFILE_ID;
   if (serviceProfileId === AGY_GOOGLE_OFFICIAL_PROFILE_ID) {
-    return { serviceProfileId, gateway: false, environment: {} };
+    return { serviceProfileId, authMethod: 'oauth-personal', gateway: false, environment: {} };
   }
   const profiles = deps.profiles ?? readAgyGatewayProfiles();
   const profile = profiles.find((candidate) => candidate.id === serviceProfileId);
@@ -156,6 +158,7 @@ export function agyResidentProfileLaunch(
   }
   return {
     serviceProfileId,
+    authMethod: 'gateway',
     gateway: true,
     environment: {
       [AGY_RESIDENT_GATEWAY_ENV.enableAuth]: '1',

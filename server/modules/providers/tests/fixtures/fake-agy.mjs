@@ -367,6 +367,10 @@ const runAcp = () => {
     if (message.method === 'authenticate') {
       const methodId = message.params?.methodId;
       log({ event: 'request', method: 'authenticate', methodId });
+      if (methodId === 'oauth-personal') {
+        respond(message.id, { mode: 'oauth-personal' });
+        return;
+      }
       if (methodId !== 'gateway' || process.env.AGY_ACP_ENABLE_GATEWAY_AUTH !== '1') {
         respondError(message.id, -32602, `Unsupported auth method: "${String(methodId)}"`);
         return;

@@ -2,7 +2,7 @@
 id: gap-ac443-codex-resident-create-catalog-mismatch
 title: "AC-443 green again: Codex resident e2e first send must survive a model
   default absent from the isolated-HOME catalog"
-status: ready
+status: needs-human
 labels:
   - gap
   - defect
@@ -179,8 +179,18 @@ The first fan-in suite run reddened only `server/shared/tests/architecture-ratch
 
 ## Blocker
 
-**2026-12-08T12:25:54.285Z — worker 未落地（exited-not-landed）**
+**2026-12-08T12:37:46.875Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat-composer/hooks/useChatComposerState.ts 1253→1280 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
+- 未落地原因：step=ff: fan-in-ff-merge:    M server/modules/providers/tests/agy-profile-load-fail-closed.test.ts
 - run_id：wk-prod-anchor
-- session_id：a883b365-af55-4280-8e41-743459a6ce67
+- session_id：032dc1ed-4585-4e7b-b8b8-eb85cf54c498
+
+## Needs-Human
+
+**执行 2026-12-08T12:40:13.732Z — 连续修满重试上限仍不合格（标 needs-human）**
+
+- 阻碍原因：worker-driver 连续 3 次 exited-not-landed 未落地（重试上限）
+- 失败步/判词：step=ff: fan-in-ff-merge:    M server/modules/providers/tests/agy-profile-load-fail-closed.test.ts
+- run_id：wk-prod-anchor
+- session_id：79499109-2673-41bb-a4da-cd80c6e8756c
+- fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-ac443-codex-resident-create-catalog-mismatch-wk-prod-anchor.log
