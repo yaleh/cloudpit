@@ -33,7 +33,7 @@ M4 实测 agy 1.5.25 的 ACP session/set_model 对 v41 与 gemini-api://v4.1flas
 - AC1：`node --experimental-strip-types experiments/agy-resident-custom-model/probe.mts --json` exit 0。
 - AC4：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-custom-endpoint.test.ts` exit 0（6/6 pass）。
 - AC5：`npm run typecheck` exit 0（root + server + scripts 三段）。
-- AC2 不适用：未找到 resident 路径，条件分支不成立，故保持未勾选；未新增 `agy-resident-custom-model.test.ts`。
+- AC2 不适用：未找到 resident 路径，条件分支不成立；已在 AC 段标为不适用并勾选，未新增 `agy-resident-custom-model.test.ts`。
 - 文档：docs/proposals/agy-provider-integration.md §8 记录五臂读数、两条误读旁证与三选一决策矩阵，并明确“不得把 ACP 可选自定义模型写成已支持”。
 - 决策矩阵（交给人，A/B/C）：A. resident 默认、自定义模型不可选（picker 隐藏或可读错误）；B. 启用自定义端点时会话默认 per-run（`--model v41` 实测可用，代价是每轮一进程）；C. 保留 resident 并在选择自定义模型时显式警告。
 - 该轴仍暗,理由:本任务只做真实 agy 隔离实验与决策矩阵，不改动架构依赖环、包分层或 goal 判据，无可测的 L_D/L_G 读数。
