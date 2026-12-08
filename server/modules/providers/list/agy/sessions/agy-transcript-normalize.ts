@@ -1,0 +1,145 @@
+import {
+  isAgyTranscriptRow,
+  readAgyTranscriptMessage,
+  readAgyTranscriptThinking,
+} from '@/modules/providers/list/agy/sessions/agy-transcript-format.js';
+import type { AnyRecord, NormalizedMessage } from '@/shared/types.js';
+import { createNormalizedMessage, readObjectRecord } from '@/shared/utils.js';
+
+/**
+ * How one agy transcript row becomes normalized transcript rows.
+ *
+ * This is the row *vocabulary*: it answers for a single row and knows nothing
+ * about the file around it. `agy-transcript-reader.ts` walks
+ * `transcript_full.jsonl` and pairs a tool's output with its call; both it and
+ * the provider's single-row `normalizeMessage` come through
+ * `normalizeAgyTranscriptRow`, so one turn cannot change shape depending on
+ * which path served it.
+ */
+
+const PROVIDER = 'agy';
+
+/** The row-local facts every reader passes in: which step, when, for whom. */
+export type AgyRowContext = {
+  sessionId: string | null;
+  stepIndex: number;
+  timestamp: string;
+};
+
+const readToolCalls = (row: AnyRecord): Array<{ name: string; args: unknown }> => {
+  if (!Array.isArray(row.tool_calls)) {
+    return [];
+  }
+
+  return row.tool_calls.flatMap((entry) => {
+    const record = readObjectRecord(entry);
+    const name = typeof record?.name === 'string' && record.name.trim() ? record.name.trim() : null;
+    if (!record || !name) {
+      return [];
+    }
+    return [{ name, args: record.args ?? null }];
+  });
+};
+
+/**
+ * One `PLANNER_RESPONSE` step's thought, as a transcript row, or null.
+ *
+ * Emitted BEFORE the step's text/tool rows and stamped with the step's own
+ * instant. Both halves matter: history is sorted by timestamp, so a second
+ * clock (the live path stamps with the client's) would draw the thought after
+ * the answer it explains.
+ */
+function createThinkingMessage(row: AnyRecord, context: AgyRowContext): NormalizedMessage | null {
+  const thinking = readAgyTranscriptThinking(row);
+  if (!thinking) {
+    return null;
+  }
+
+  return createNormalizedMessage({
+    id: `agy-thinking-${context.stepIndex}`,
+    sessionId: context.sessionId,
+    timestamp: thinking.timestamp ?? context.timestamp,
+    provider: PROVIDER,
+    kind: 'thinking',
+    role: 'assistant',
+    content: thinking.text,
+  });
+}
+
+/**
+ * The rows one transcript row produces, independent of any neighbouring row.
+ *
+ * `GENERIC` answers nothing here even though it carries text: its output only
+ * means something paired with the call before it, and that pairing is the file
+ * reader's job. A caller that does not pair must not draw stdout as prose.
+ *
+ * Consumed by the provider's `normalizeMessage` and by the file reader.
+ */
+export function normalizeAgyTranscriptRow(
+  row: unknown,
+  context: AgyRowContext,
+): NormalizedMessage[] {
+  const record = readObjectRecord(row);
+  if (!record || !isAgyTranscriptRow(record)) {
+    return [];
+  }
+
+  const { sessionId, stepIndex, timestamp } = context;
+
+  if (record.type === 'USER_INPUT') {
+    const prose = readAgyTranscriptMessage(record);
+    return prose
+      ? [createNormalizedMessage({
+          id: `agy-user-${stepIndex}`,
+          sessionId,
+          timestamp: prose.timestamp ?? timestamp,
+          provider: PROVIDER,
+          kind: 'text',
+          role: 'user',
+          content: prose.text,
+        })]
+      : [];
+  }
+
+  if (record.type !== 'PLANNER_RESPONSE') {
+    return [];
+  }
+
+  const normalized: NormalizedMessage[] = [];
+  const thought = createThinkingMessage(record, context);
+  if (thought) {
+    normalized.push(thought);
+  }
+
+  const toolCalls = readToolCalls(record);
+  if (toolCalls.length > 0) {
+    for (const [index, toolCall] of toolCalls.entries()) {
+      const toolId = `agy-tool-${stepIndex}-${index}`;
+      normalized.push(createNormalizedMessage({
+        id: toolId,
+        sessionId,
+        timestamp,
+        provider: PROVIDER,
+        kind: 'tool_use',
+        toolName: toolCall.name,
+        toolInput: toolCall.args,
+        toolId,
+      }));
+    }
+    return normalized;
+  }
+
+  const prose = readAgyTranscriptMessage(record);
+  if (prose) {
+    normalized.push(createNormalizedMessage({
+      id: `agy-assistant-${stepIndex}`,
+      sessionId,
+      timestamp: prose.timestamp ?? timestamp,
+      provider: PROVIDER,
+      kind: 'text',
+      role: 'assistant',
+      content: prose.text,
+    }));
+  }
+  return normalized;
+}

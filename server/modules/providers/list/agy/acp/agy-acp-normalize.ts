@@ -116,10 +116,15 @@ export function normalizeAgyAcpUpdate(
     if (!text) {
       return [];
     }
+    // Deliberately key-less: `blockKey` names the turn's *text* block, which is
+    // the row `stream_end` settles. Carrying it here made the store find the
+    // settled `thinking` row when the first `agent_message_chunk` arrived and
+    // bail out because that row is not a `stream_delta` — so the whole answer
+    // body was dropped from the live view. Thoughts are one-shot rows; only
+    // the text stream may hold the key.
     return [createNormalizedMessage({
       ...base,
       kind: 'thinking',
-      blockKey: options.blockKey,
       role: 'assistant',
       content: text,
     })];

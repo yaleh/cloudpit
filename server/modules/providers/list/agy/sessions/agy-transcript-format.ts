@@ -94,3 +94,25 @@ export function readAgyTranscriptMessage(row: unknown): ProviderTranscriptMessag
 
   return null;
 }
+
+/**
+ * The thought a `PLANNER_RESPONSE` row records alongside the step it produced.
+ *
+ * The row keeps its own `thinking` field next to `content`/`tool_calls`, and the
+ * reader used to drop it: the live stream appended a `thinking` row per
+ * `agent_thought_chunk`, while a reloaded turn had none, so the same turn looked
+ * different before and after a refresh. Only `PLANNER_RESPONSE` can think; every
+ * other row type (and a blank/missing field) answers null rather than an empty
+ * row, because an empty thinking row renders as an empty accordion.
+ */
+export function readAgyTranscriptThinking(
+  row: unknown,
+): { text: string; timestamp: string | null } | null {
+  const record = readObjectRecord(row);
+  if (record?.type !== 'PLANNER_RESPONSE' || typeof record.thinking !== 'string') {
+    return null;
+  }
+
+  const text = record.thinking.trim();
+  return text ? { text, timestamp: readAgyRowTimestamp(record) } : null;
+}
