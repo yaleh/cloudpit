@@ -192,6 +192,84 @@ function createFailingLoadAgent(): {
   };
 }
 
+/**
+ * A gateway-authenticated child that advertises one catalog model and refuses
+ * any other id, as agy 1.5.26 does after `authenticate({methodId:"gateway"})`.
+ */
+function createGatewayCatalogAgent(): ReturnType<typeof createFailingLoadAgent> {
+  const written: Frame[] = [];
+  let messageHandler: ((line: string) => void) | null = null;
+  let authenticatedGateway = false;
+  const emit = (frame: Frame): void => {
+    queueMicrotask(() => messageHandler?.(JSON.stringify(frame)));
+  };
+  const reply = (id: Frame['id'], result: unknown): void => {
+    emit({ jsonrpc: '2.0', id, result });
+  };
+  const fail = (id: Frame['id'], code: number, message: string): void => {
+    emit({ jsonrpc: '2.0', id, error: { code, message } });
+  };
+
+  return {
+    written,
+    methods: () => written.map((frame) => frame.method),
+    transport: {
+      pid: 918_004,
+      write(raw: string): void {
+        const frame = JSON.parse(raw) as Frame;
+        written.push(frame);
+        switch (frame.method) {
+          case 'initialize':
+            reply(frame.id, {
+              protocolVersion: 1,
+              agentCapabilities: { loadSession: true, sessionCapabilities: { load: {}, close: {} } },
+              authMethods: [],
+            });
+            return;
+          case 'authenticate':
+            authenticatedGateway = true;
+            reply(frame.id, { mode: 'gateway' });
+            return;
+          case 'session/new':
+          case 'session/load':
+            reply(frame.id, {
+              sessionId: 'gateway-created-session',
+              models: {
+                currentModelId: 'v4.1flash',
+                availableModels: [{ modelId: 'v4.1flash', name: 'V4.1 Flash' }],
+              },
+              modes: { currentModeId: 'default', availableModes: [] },
+            });
+            return;
+          case 'session/set_model': {
+            assert.equal(authenticatedGateway, true, 'set_model follows the gateway authentication');
+            const requested = String(frame.params?.modelId ?? '');
+            if (requested !== 'v4.1flash') {
+              fail(frame.id, -32602, `Unknown model ID: ${requested}`);
+              return;
+            }
+            reply(frame.id, {});
+            return;
+          }
+          case 'session/close':
+            reply(frame.id, {});
+            return;
+          default:
+            fail(frame.id, -32601, `Method not found: ${String(frame.method)}`);
+        }
+      },
+      onMessage(handler): void {
+        messageHandler = handler;
+      },
+      onExit(): void {},
+      isAlive(): boolean {
+        return true;
+      },
+      async terminate(): Promise<void> {},
+    },
+  };
+}
+
 /** A throwaway profiles document; `content` may return a string for the malformed arm. */
 async function withProfilesDocument(
   content: unknown,
@@ -341,6 +419,61 @@ test('(d) a failing session/load surfaces and never becomes session/new', async 
       'the original provider session id is preserved for a repair/retry',
     );
     assert.equal(reading.busy, false, 'no turn was started');
+  } finally {
+    await driver.closeHost(host, 'user');
+  }
+});
+
+test('(e) an unknown gateway model fails the turn closed; the session id survives', async () => {
+  const agent = createGatewayCatalogAgent();
+  const driver = new AgyHostDriver({
+    launch: {
+      command: 'agy',
+      args: ['acp'],
+      cwd: '/tmp',
+      env: { AGY_ACP_ENABLE_GATEWAY_AUTH: '1' },
+    },
+    createConnection: () => new AgyAcpConnection({
+      createTransport: () => agent.transport,
+    }),
+  });
+  const host = createHost('agy-unknown-model');
+  const writer = createWriter();
+  try {
+    await driver.startHost(host, createSink());
+    await driver.bind(host, [...host.bindings.values()][0]);
+
+    await assert.rejects(
+      () => driver.run(
+        'agy-unknown-model',
+        { command: 'Say exactly: AGY_UNKNOWN_MODEL', options: { cwd: '/tmp', model: 'bogus-model' } },
+        writer,
+        createContext(),
+      ),
+      (error: unknown) => /Unknown model ID: bogus-model/.test(String((error as Error).message)),
+      'an id the profile catalog does not advertise must fail the turn, not be remapped',
+    );
+
+    assert.deepEqual(
+      agent.methods(),
+      ['initialize', 'authenticate', 'session/new', 'session/set_model'],
+      'the refusal happens at set_model, before any prompt',
+    );
+    assert.equal(
+      agent.methods().includes('session/prompt'),
+      false,
+      'no prompt may run under a model the profile did not accept',
+    );
+    assert.equal(
+      writer.frames.some((frame) => frame.kind === 'model_fallback'),
+      false,
+      'a gateway model is never silently remapped to the official built-in',
+    );
+    assert.equal(
+      driver.readSession('agy-unknown-model').sessionId,
+      'gateway-created-session',
+      'the created conversation id is preserved for the next attempt',
+    );
   } finally {
     await driver.closeHost(host, 'user');
   }
