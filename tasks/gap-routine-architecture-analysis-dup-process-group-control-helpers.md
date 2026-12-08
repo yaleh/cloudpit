@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-process-group-control-helpers
 title: "architecture-analysis: archguard 0.1.45 detect_duplicates (server scope
   bcc56acf, 2026-12-08) returns three byte-identical clone groups — dba3623a (60
   tok), cc1271a9 (92 tok), 139e"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
@@ -63,11 +63,3 @@ Extract the three helpers into one shared process-group module under server/modu
 - `server/modules/providers/list/agy/acp/agy-acp-process.ts`
 - `server/modules/providers/list/codex/app-server/codex-app-server-process.ts`
 - `tasks/gap-routine-architecture-analysis-dup-process-group-control-helpers.md`
-
-## Blocker
-
-**2026-12-08T12:17:26.210Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=ff: fan-in-ff-merge:    M server/modules/providers/tests/agy-profile-load-fail-closed.test.ts
-- run_id：wk-prod-anchor
-- session_id：417b0087-0f7e-4c34-9628-9fe0e693cb2e

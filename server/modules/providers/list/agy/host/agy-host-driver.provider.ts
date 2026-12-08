@@ -12,6 +12,7 @@ import {
   type AgyPermissionBroker,
 } from '@/modules/providers/list/agy/acp/agy-acp-permissions.js';
 import type { ApprovalRequestsService } from '@/modules/providers/shared/base/approval-requests.service.js';
+import { resolveLiveHostFor } from '@/modules/providers/shared/base/live-host-resolution.js';
 import {
   agyDefaultBuiltinModel,
   agyResidentCwd,
@@ -756,18 +757,13 @@ export class AgyHostDriver implements IProviderHostDriver {
   }
 
   private liveHostFor(appSessionId: string): ProcessHost | null {
-    const own = this.host;
-    const ownServes = own !== null
-      && (own.bindings.has(appSessionId) || this.sessions.get(appSessionId)?.hostId === own.hostId);
-    if (own && !this.closedHostIds.has(own.hostId) && own.state !== 'closed' && ownServes) {
-      return own;
-    }
-    for (const host of this.hostPort?.snapshot() ?? []) {
-      if (host.state !== 'closed' && host.bindings.has(appSessionId)) {
-        return host;
-      }
-    }
-    return null;
+    return resolveLiveHostFor({
+      appSessionId,
+      own: this.host,
+      closedHostIds: this.closedHostIds,
+      sessions: this.sessions,
+      hostPort: this.hostPort,
+    });
   }
 
   private requireSession(appSessionId: string): AgyResidentSession {
