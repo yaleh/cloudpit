@@ -1,7 +1,7 @@
 ---
 id: gap-agy-cross-profile-restore-evidence
 title: Verify agy cross-profile restore with isolated ACP evidence
-status: ready
+status: done
 labels:
   - gap
 parent: null
