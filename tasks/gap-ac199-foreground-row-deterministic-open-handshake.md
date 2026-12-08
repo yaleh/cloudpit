@@ -1,7 +1,7 @@
 ---
 id: gap-ac199-foreground-row-deterministic-open-handshake
 title: AC-199 判据固定 600ms 开门与 run attach 竞争：改为「先等前台工具落盘再开门」的握手，并把 DOM 前台行钉到持久化 id
-status: todo
+status: ready
 labels:
   - gap
   - defect
