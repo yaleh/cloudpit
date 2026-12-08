@@ -26,14 +26,14 @@ After the gateway-auth contract task, update the agy settings schema, store, ser
 A settings round-trip using a temporary HOME proves multiple gateway profiles persist with restrictive permissions, masked reads and set-only key updates, and stale revisions are rejected without mutation. The UI exposes profile identity and distinct auth status without returning or rendering secret values; legacy Google-compatible configuration remains distinguishable from ACP gateway auth.
 
 ## Touches
-- server/modules/providers/agy-settings.schema.ts
-- server/modules/providers/agy-settings-store.ts
-- server/modules/providers/agy-settings-service.ts
-- server/modules/providers/agy-settings-routes.ts
-- server/modules/providers/agy.module.ts
+- server/modules/providers/agy-settings.schema.ts (new)
+- server/modules/providers/agy-settings-store.ts (new)
+- server/modules/providers/agy-settings-service.ts (new)
+- server/modules/providers/agy-settings-routes.ts (new)
+- server/modules/providers/agy.module.ts (new)
 - server/modules/providers/tests/agy-settings.test.ts (new)
 - server/modules/providers/tests/agy-custom-endpoint.test.ts
-- src/components/settings/AgySettings.tsx
-- src/hooks/useAgySettings.ts
-- src/locales/en/settings.json
+- src/components/settings/AgySettings.tsx (new)
+- src/hooks/useAgySettings.ts (new)
+- src/locales/en/settings.json (new)
 - tasks/gap-agy-service-profile-settings.md
