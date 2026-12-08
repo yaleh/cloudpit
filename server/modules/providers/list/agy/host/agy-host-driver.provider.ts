@@ -115,8 +115,8 @@ type PendingLaunch = {
   providerSessionId: string | null;
   launch: AgyAcpLaunch;
   cwd: string;
-  /** True when the launch authenticates through the native gateway route. */
-  gateway: boolean;
+  /** ACP authentication method selected by the persisted service profile. */
+  authMethod: 'oauth-personal' | 'gateway';
 };
 
 /**
@@ -154,6 +154,7 @@ export class AgyHostDriver implements IProviderHostDriver {
   private readonly activeTurns = new Map<string, ActiveTurn>();
   private readonly pendingLaunches = new Map<string, PendingLaunch>();
   private readonly hostLaunches = new Map<string, AgyAcpLaunch>();
+  private readonly hostAuthMethods = new Map<string, 'oauth-personal' | 'gateway'>();
   private readonly closedHostIds = new Set<string>();
   private host: ProcessHost | null = null;
   private sink: IProviderHostDriverSink | null = null;
@@ -194,15 +195,19 @@ export class AgyHostDriver implements IProviderHostDriver {
     const pending = this.pendingLaunchForHost(host);
     if (pending) {
       this.hostLaunches.set(host.hostId, pending.launch);
+      this.hostAuthMethods.set(host.hostId, pending.authMethod);
+    } else {
+      // A directly opened or legacy host without a pending profile is the
+      // Google Official route; authenticate it explicitly as well.
+      this.hostAuthMethods.set(host.hostId, 'oauth-personal');
     }
     const client = this.clientFor(host.hostId);
     await client.initialize();
-    // The gateway method is callable though `initialize` does not advertise it;
-    // the child's own environment flag is what makes it available, so the
-    // launch the manager was given is the source of truth here.
-    if (this.gatewayAuthFor(host.hostId)) {
-      await client.authenticate('gateway');
-    }
+    // agy 1.5.26 can answer Authentication required to session/new after
+    // silent OAuth sign-in fails. Gateway auth is also not advertised by
+    // initialize, so both profiles explicitly authenticate before any session
+    // create/load request.
+    await client.authenticate(this.hostAuthMethods.get(host.hostId) ?? 'oauth-personal');
     host.pid = client.pid;
     return host;
   }
@@ -373,6 +378,7 @@ export class AgyHostDriver implements IProviderHostDriver {
     this.connections.delete(host.hostId);
     this.clients.delete(host.hostId);
     this.hostLaunches.delete(host.hostId);
+    this.hostAuthMethods.delete(host.hostId);
     await connection?.close();
   }
 
@@ -408,7 +414,7 @@ export class AgyHostDriver implements IProviderHostDriver {
       providerSessionId: launch.context.resolveProviderSessionId(appSessionId),
       launch: { ...facts, ...this.driverLaunch },
       cwd: agyResidentCwd(sessionOptions),
-      gateway: profile.gateway,
+      authMethod: profile.authMethod,
     });
     try {
       const host = await hostPort.openHost({

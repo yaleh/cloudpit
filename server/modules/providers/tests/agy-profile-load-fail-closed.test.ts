@@ -416,7 +416,7 @@ test('(d) a failing session/load surfaces and never becomes session/new', async 
       'the load failure must surface as the turn\'s error',
     );
 
-    assert.deepEqual(agent.methods(), ['initialize', 'session/load']);
+    assert.deepEqual(agent.methods(), ['initialize', 'authenticate', 'session/load']);
     assert.equal(agent.methods().includes('session/new'), false, 'no fresh conversation may be opened');
     assert.equal(
       writer.frames.some((frame) => frame.kind === 'session_created'),
