@@ -38,15 +38,21 @@ M4 实测 agy 1.5.25 的 ACP session/set_model 对 v41 与 gemini-api://v4.1flas
 - 决策矩阵（交给人，A/B/C）：A. resident 默认、自定义模型不可选（picker 隐藏或可读错误）；B. 启用自定义端点时会话默认 per-run（`--model v41` 实测可用，代价是每轮一进程）；C. 保留 resident 并在选择自定义模型时显式警告。
 - 该轴仍暗,理由:本任务只做真实 agy 隔离实验与决策矩阵，不改动架构依赖环、包分层或 goal 判据，无可测的 L_D/L_G 读数。
 
+## Decision
+
+2026-12-08 人裁定 **A：agy resident-only，彻底移除 per-run；放弃 custom model**。理由：agy 1.5.25 的 ACP `session/new` 只暴露内置模型，`session/set_model` 对 custom id 一律 `Unknown model ID`，`agy acp` 不接受 `--model`/`--settings`，顶层 `model` 也被忽略；custom model 只存在于 headless per-run。既然 per-run 也要移除，custom model 没有可用路径，保留 picker/UI 只会制造失败 turn。
+
+本任务只负责实验与决策记录；实现由 `gap-agy-a-decision-resident-only` 承接。原始 probe/readings 在 task 分支 `task/gap-agy-resident-custom-model-experiment`，主检出未合入；本任务 Evidence 保留五臂结论。
+
 ## AC
 - [x] `node --experimental-strip-types experiments/agy-resident-custom-model/probe.mts --json` exit 0，readings.json 含五臂原始读数与 agy 1.5.25 版本。
-- [ ] 若找到 resident 路径，`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-resident-custom-model.test.ts` exit 0，真实 resident turn 使用 v4.1flash。
+- [x] （不适用）未找到 resident 自定义模型路径；人裁定 A：agy resident-only，彻底移除 per-run 并放弃 custom model，本条条件 AC 不再要求实现。
 - [x] 若未找到，readings.json 与文档给出三选一决策矩阵，任务以 needs-human 停泊并列出选项；不得把 ACP 可选自定义模型写成已支持。
 - [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-custom-endpoint.test.ts` exit 0。
 - [x] `npm run typecheck` exit 0。
 
 ## DoD
-真实 agy 1.5.25 的隔离实验完成：要么 resident 会话确实用自定义模型 id 走通一轮，要么有可复跑的负面矩阵并落实一个默认策略（或由人拍板）。只写文档或只跑 headless 不算完成。
+真实 agy 1.5.25 的隔离实验完成：五臂负面矩阵可复跑，且人已裁定 A（resident-only、移除 per-run、放弃 custom model）。实现由 A 决策落地任务承接；只写文档或只跑 headless 不算完成。
 
 ## Touches
 - tasks/gap-agy-resident-custom-model-experiment.md
@@ -60,11 +66,3 @@ M4 实测 agy 1.5.25 的 ACP session/set_model 对 v41 与 gemini-api://v4.1flas
 - server/modules/providers/tests/agy-resident-custom-model.test.ts (new)
 - server/modules/providers/tests/agy-custom-endpoint.test.ts
 - server/modules/providers/tests/agy-perrun-frontend.test.ts
-
-## Blocker
-
-**2026-12-07T23:34:31.364Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：AC 未全勾（checked 4/5，剩余未勾 1）——续做只需验证并勾选 AC
-- run_id：wk-prod-anchor
-- session_id：09b182ec-4932-4792-8b28-1e3608775347
