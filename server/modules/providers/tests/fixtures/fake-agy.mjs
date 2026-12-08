@@ -27,6 +27,7 @@
  * (emitting `FAKE_ACP_WORKING` once) until that notification arrives, which is
  * what lets the criterion read "cancel while busy".
  */
+import { appendFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 
 const VERSION = process.env.FAKE_AGY_VERSION || '1.5.25';
@@ -42,8 +43,17 @@ const MODELS = {
   currentModelId: 'gemini-4-hydrogen-high',
 };
 
-const MODES = {
-  currentModeId: 'default',
+/** The service-specific catalog a gateway-authenticated child advertises (1.5.26 shape). */
+const GATEWAY_MODELS = {
+  availableModels: [
+    { modelId: 'v4.1flash', name: 'V4.1 Flash' },
+    { modelId: 'gpt-5.5', name: 'GPT 5.5' },
+    { modelId: 'qwen3.8-omni-flash', name: 'Qwen 3.8 Omni Flash' },
+  ],
+  currentModelId: 'qwen3.8-omni-flash',
+};
+
+const MODES = {  currentModeId: 'default',
   availableModes: [
     {
       id: 'default',
@@ -111,9 +121,9 @@ const AUTH_METHODS = [
   },
 ];
 
-const sessionResult = (sessionId) => ({
+const sessionResult = (sessionId, models = MODELS) => ({
   sessionId,
-  models: MODELS,
+  models,
   modes: MODES,
   configOptions: CONFIG_OPTIONS,
   _meta: {
@@ -149,6 +159,33 @@ const runAcp = () => {
   const pendingPermissions = new Map();
   /** The prompt held open by FAKE_AGY_SLOW until a session/cancel arrives. */
   let activeSlowPrompt = null;
+  /** Set by an explicit `authenticate({methodId:"gateway"})` on a flagged child. */
+  let authenticatedGateway = false;
+
+  // Optional protocol log: a test reads the method order and the launch facts
+  // without the child's stdout (which is the JSON-RPC channel). Never prompt
+  // text, never the API key value — only presence.
+  const logPath = process.env.FAKE_AGY_ACP_LOG;
+  const log = (value) => {
+    if (!logPath) return;
+    try {
+      appendFileSync(logPath, JSON.stringify(value) + '\n');
+    } catch {
+      // A missing log path is a test-fixture detail, never a protocol failure.
+    }
+  };
+  log({
+    event: 'start',
+    argv: argv.slice(),
+    gateway: {
+      enable: process.env.AGY_ACP_ENABLE_GATEWAY_AUTH === '1',
+      url: process.env.AGY_LLM_GATEWAY_URL ?? null,
+      wireProtocol: process.env.AGY_LLM_GATEWAY_WIRE_PROTOCOL ?? null,
+      hasKey: Boolean(process.env.AGY_LLM_GATEWAY_API_KEY),
+    },
+  });
+
+  const currentModels = () => (authenticatedGateway ? GATEWAY_MODELS : MODELS);
 
   const respond = (id, result) => writeLine({ jsonrpc: '2.0', id, result });
   const respondError = (id, code, message) =>
@@ -295,6 +332,7 @@ const runAcp = () => {
     }
 
     if (message.method === 'initialize') {
+      log({ event: 'request', method: 'initialize' });
       respond(message.id, {
         protocolVersion: 1,
         agentCapabilities: {
@@ -326,27 +364,61 @@ const runAcp = () => {
       return;
     }
 
+    if (message.method === 'authenticate') {
+      const methodId = message.params?.methodId;
+      log({ event: 'request', method: 'authenticate', methodId });
+      if (methodId !== 'gateway' || process.env.AGY_ACP_ENABLE_GATEWAY_AUTH !== '1') {
+        respondError(message.id, -32602, `Unsupported auth method: "${String(methodId)}"`);
+        return;
+      }
+      authenticatedGateway = true;
+      respond(message.id, { mode: 'gateway' });
+      return;
+    }
+
     if (message.method === 'session/new') {
-      respond(message.id, sessionResult(sessionId));
+      log({ event: 'request', method: 'session/new' });
+      respond(message.id, sessionResult(sessionId, currentModels()));
       return;
     }
 
     if (message.method === 'session/load') {
-      respond(message.id, sessionResult(message.params?.sessionId || sessionId));
+      log({ event: 'request', method: 'session/load', sessionId: message.params?.sessionId });
+      // The negative arm: a load the child refuses must surface, not fall
+      // through to a fresh conversation.
+      if (process.env.FAKE_AGY_FAIL_LOAD === '1') {
+        respondError(message.id, -32000, 'Session not found');
+        return;
+      }
+      respond(message.id, sessionResult(message.params?.sessionId || sessionId, currentModels()));
       return;
     }
 
     if (message.method === 'session/prompt') {
+      log({ event: 'request', method: 'session/prompt' });
       void handlePrompt(message.id, message.params);
       return;
     }
 
-    if (message.method === 'session/set_model' || message.method === 'session/set_mode') {
+    if (message.method === 'session/set_model') {
+      const requested = String(message.params?.modelId ?? '');
+      log({ event: 'request', method: 'session/set_model', modelId: requested });
+      if (!currentModels().availableModels.some((model) => model.modelId === requested)) {
+        respondError(message.id, -32602, `Unknown model ID: ${requested}`);
+        return;
+      }
+      respond(message.id, {});
+      return;
+    }
+
+    if (message.method === 'session/set_mode') {
+      log({ event: 'request', method: 'session/set_mode' });
       respond(message.id, {});
       return;
     }
 
     if (message.method === 'session/close') {
+      log({ event: 'request', method: 'session/close' });
       respond(message.id, {});
       return;
     }

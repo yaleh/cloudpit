@@ -32,8 +32,12 @@
  *     server/modules/providers/tests/agy-resident-acp.test.ts
  */
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
+
+import express from 'express';
 
 import type { IProviderHostDriver, IProviderHostDriverSink } from '@/shared/interfaces.js';
 import type {
@@ -58,6 +62,9 @@ const { AgyAcpConnection } = await import('@/modules/providers/list/agy/acp/agy-
 const { AgyProvider } = await import('@/modules/providers/list/agy/agy.provider.js');
 const { providerCapabilitiesService } = await import(
   '@/modules/providers/services/provider-capabilities.service.js'
+);
+const { createSessionHostManager, createSessionHostsRouter } = await import(
+  '@/modules/session-hosts/index.js'
 );
 
 type Frame = Record<string, unknown>;
@@ -422,6 +429,190 @@ test('(d) a malformed inbound line is reported and the next reply still resolves
     assert.equal(connection.pid, 424242);
   } finally {
     await connection.close();
+  }
+});
+
+// ---------------------------
+//--------------- (f) REAL PROCESS: PLAIN AND FORCE CLOSE STOP, HISTORY RESTORES ------------
+/**
+ * The close/restore lifecycle against a REAL spawned (fake) `agy acp`.
+ *
+ * Both close modes stop the resident process, and neither touches the
+ * application-session binding or its history: the provider session id the
+ * first process announced is what the NEXT process is asked to `session/load`
+ * — so "close" ends a process, not a conversation. The plain/force distinction
+ * is the route's lease gate: a host holding a `cron` lease refuses a bodiless
+ * close and closes only under a literal `force: true`.
+ */
+test('(f) real fake process: close and force-close stop the host; restore loads the same history', async () => {
+  const appSessionId = 'agy-close-lifecycle';
+  const sandbox = await createFakeAgySandbox();
+  const logPath = path.join(sandbox.dir, 'acp.log');
+  const executable = path.join(sandbox.dir, 'bin', 'agy');
+  const manager = createSessionHostManager();
+  const context = (providerSessionId: string | null) => ({
+    ...createContext(),
+    resolveProviderSessionId: () => providerSessionId,
+  });
+  let restoredProviderSessionId: string | null = null;
+  const driver = new AgyHostDriver({
+    host: manager,
+    launch: {
+      command: executable,
+      args: ['acp'],
+      cwd: sandbox.dir,
+      env: { ...sandbox.env, FAKE_AGY_ACP_LOG: logPath },
+    },
+    interruptGraceMs: 500,
+    closeRequestMs: 500,
+  });
+  const app = express();
+  app.use(express.json());
+  app.use('/api/session-hosts', createSessionHostsRouter({
+    sessionHostManager: manager,
+    readSession: (sessionId) => (sessionId === appSessionId
+      ? { provider: 'agy', mode: 'resident' }
+      : null),
+    resolveHostDriver: () => driver,
+    startResidentSession: (_provider, sessionId) => driver.startResidentSession(sessionId, {
+      options: { cwd: sandbox.dir, model: 'gemini-4-hydrogen-low' },
+      context: context(restoredProviderSessionId),
+    }),
+  }));
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  const baseUrl = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`;
+
+  const post = async (suffix: string, body?: unknown): Promise<{ status: number; body: Frame }> => {
+    const response = await fetch(`${baseUrl}/api/session-hosts/${appSessionId}${suffix}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body ?? {}),
+    });
+    return { status: response.status, body: (await response.json()) as Frame };
+  };
+  const logLines = async (): Promise<Frame[]> => {
+    try {
+      return (await readFile(logPath, 'utf8'))
+        .split('\n')
+        .filter((line) => line.trim() !== '')
+        .map((line) => JSON.parse(line) as Frame);
+    } catch {
+      return [];
+    }
+  };
+  const requestMethods = (lines: Frame[]): string[] => lines
+    .filter((entry) => entry.event === 'request')
+    .map((entry) => String(entry.method));
+
+  try {
+    const started = await post('/start');
+    assert.equal(started.status, 200, 'the host route starts the resident process');
+    const firstPid = Number((started.body.data as { pid?: number })?.pid);
+    assert.ok(Number.isInteger(firstPid) && firstPid > 0);
+
+    await driver.run(
+      appSessionId,
+      { command: 'Say exactly: AGY_CLOSE_HISTORY', options: { cwd: sandbox.dir, model: 'gemini-4-hydrogen-low' } },
+      createWriter(),
+      context(null),
+    );
+    const firstSessionId = driver.readSession(appSessionId).sessionId;
+    assert.ok(firstSessionId, 'the first process announced a provider session id');
+    const firstMethods = requestMethods(await logLines());
+    assert.deepEqual(
+      firstMethods.slice(0, 4),
+      ['initialize', 'session/new', 'session/set_model', 'session/prompt'],
+      'a cold session creates the conversation before prompting',
+    );
+
+    // Plain close: no force, no blocking leases.
+    const plain = await post('/close', {});
+    assert.equal(plain.status, 200, 'a host holding no blocking lease closes without force');
+    await waitForGroupGone(firstPid);
+    assert.equal(groupAlive(firstPid), false, 'plain close stops the resident process');
+    assert.equal(manager.liveHostForSession(appSessionId), null, 'no live host remains');
+
+    // Restore: the same app session id, the SAME provider conversation.
+    const beforeRestore = (await logLines()).length;
+    restoredProviderSessionId = firstSessionId;
+    const restarted = await post('/start');
+    assert.equal(restarted.status, 200, 'the session can be reopened after close');
+    const secondPid = Number((restarted.body.data as { pid?: number })?.pid);
+    assert.notEqual(secondPid, firstPid, 'the close really ended the old process');
+    await driver.run(
+      appSessionId,
+      { command: 'Say exactly: AGY_CLOSE_RESTORED', options: { cwd: sandbox.dir, model: 'gemini-4-hydrogen-low' } },
+      createWriter(),
+      context(firstSessionId),
+    );
+    const restoredMethods = requestMethods((await logLines()).slice(beforeRestore));
+    assert.equal(restoredMethods.includes('session/new'), false, 'restore must not start a new conversation');
+    assert.ok(restoredMethods.includes('session/load'), 'restore loads the provider conversation');
+    const load = (await logLines()).slice(beforeRestore)
+      .find((entry) => entry.method === 'session/load');
+    assert.equal(load?.sessionId, firstSessionId, 'the original provider session id is loaded');
+    assert.equal(driver.readSession(appSessionId).sessionId, firstSessionId);
+
+    // Force close: a live `cron` lease blocks a bodiless close; only a literal
+    // `force: true` closes it — and that still only ends the process.
+    assert.equal(
+      manager.addLease(appSessionId, {
+        kind: 'cron',
+        id: 'agy-close-lifecycle-cron',
+        recurring: true,
+        expiresAt: Date.now() + 60_000,
+      }),
+      true,
+      'the harness can put a real blocking lease on the live binding',
+    );
+    const refused = await post('/close', {});
+    assert.equal(refused.status, 409, 'a blocking lease refuses an unforced close');
+    assert.equal(
+      (refused.body.error as { code?: string } | undefined)?.code,
+      'SESSION_HAS_ACTIVE_LEASES',
+    );
+    assert.equal(groupAlive(secondPid), true, 'the refused close leaves the process running');
+
+    const forced = await post('/close', { force: true });
+    assert.equal(forced.status, 200, 'force:true bypasses the lease gate');
+    await waitForGroupGone(secondPid);
+    assert.equal(groupAlive(secondPid), false, 'force close stops the resident process');
+    assert.equal(manager.liveHostForSession(appSessionId), null, 'no live host remains after force close');
+
+    // The application-session binding and history survived BOTH closes: a
+    // third process still loads the first conversation.
+    const beforeThird = (await logLines()).length;
+    restoredProviderSessionId = firstSessionId;
+    const thirdStart = await post('/start');
+    assert.equal(thirdStart.status, 200, 'the session can be reopened after a force close');
+    const thirdPid = Number((thirdStart.body.data as { pid?: number })?.pid);
+    await driver.run(
+      appSessionId,
+      { command: 'Say exactly: AGY_CLOSE_AFTER_FORCE', options: { cwd: sandbox.dir, model: 'gemini-4-hydrogen-low' } },
+      createWriter(),
+      context(firstSessionId),
+    );
+    assert.equal(driver.readSession(appSessionId).sessionId, firstSessionId);
+    const thirdMethods = requestMethods((await logLines()).slice(beforeThird));
+    assert.ok(thirdMethods.includes('session/load'), 'the third process still loads the original conversation');
+    assert.equal(thirdMethods.includes('session/new'), false, 'no close mode converts history into a new conversation');
+
+    const thirdClose = await post('/close', {});
+    assert.equal(thirdClose.status, 200);
+    await waitForGroupGone(thirdPid);
+
+    console.log(
+      `[agy-close] firstPid=${firstPid} sessionId=${String(firstSessionId)} `
+        + `restoredPid=${secondPid} forceClosed=${thirdPid} `
+        + `thirdMethods=${thirdMethods.join(',')}`,
+    );
+  } finally {
+    await manager.shutdown({ timeoutMs: 2_000 }).catch(() => undefined);
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await sandbox.dispose();
   }
 });
 

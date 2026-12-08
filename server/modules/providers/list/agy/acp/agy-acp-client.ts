@@ -110,6 +110,17 @@ export class AgyAcpClient {
     return this.connection.initialize();
   }
 
+  /**
+   * Authenticates the child with one ACP method.
+   *
+   * `gateway` is absent from `initialize.authMethods` (measured 1.5.26) yet
+   * callable once the child was started with its enable flag; the method id is
+   * the only thing on the wire, so no credential can enter the request body.
+   */
+  async authenticate(methodId: string): Promise<unknown> {
+    return this.connection.request('authenticate', { methodId });
+  }
+
   async newSession(input: { cwd: string; mcpServers?: unknown[]; [key: string]: unknown }): Promise<AgyAcpSessionResult> {
     return (await this.connection.request('session/new', {
       mcpServers: [],
