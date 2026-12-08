@@ -27,6 +27,9 @@
  *                      registry with the bound model library and the user-profile import
  *                      panel; waits until BOTH the registry's and the import panel's own
  *                      statuses settle (`ready`/`failed`).
+ *       `settings-agents-agy` — Settings → Agents → Antigravity → Models: the named service
+ *                      profile panel; waits until the panel's own status has left `loading`, so
+ *                      the first step reads a drawn list rather than a spinner.
  *       `quay-pulse` — the title-bar Loop pulse popover of the session the page is already on;
  *                      the opener presses the trigger and waits for the mention list to settle,
  *                      because that list arrives over the network after the popover mounts.
@@ -38,7 +41,9 @@
  *     continuity scenario is a real browser reload, not a re-navigation through the sidebar.
  *     With `waitForChat: true` it also waits until the reloaded page has drawn non-empty
  *     transcript rows, because a session route fetches its history after the surface mounts.
- *     `waitForCards: true` does the same for the cockpit cards view's visible set.
+ *     `waitForCards: true` does the same for the cockpit cards view's visible set. The same
+ *     `waitForChat: true` on an `open: 'session'` step waits for that route's first history
+ *     fetch, so the first reading is a drawn conversation rather than a mounted empty one.
  *   · `drive`: one {@link ScenarioDriveStep} for `window.__cloudpitScenario.drive`.
  *   · `waitFor`: a page-state wait, readable when the state is produced by an async answer that
  *     a synchronous `drive` cannot observe. Currently `draftRewrite:<chip|loading|candidate|error>`.
@@ -747,6 +752,67 @@ function expectationFailures(expect, reading, previous = {}) {
         if (actual !== expected) fail(key, expected, actual);
         break;
       }
+      case 'agyProfilesOpen': {
+        const actual = reading.agyProfiles?.open === true;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'agyProfilesStatus': {
+        const actual = reading.agyProfiles?.status ?? null;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'agyProfilesError': {
+        const actual = reading.agyProfiles?.error ?? null;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'agyProfilesEmpty': {
+        const actual = reading.agyProfiles?.empty ?? null;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'agyProfileIds': {
+        // The editable cards' ids IN DRAW ORDER: a row that silently disappears is observable.
+        const actual = Array.isArray(reading.agyProfiles?.rows)
+          ? reading.agyProfiles.rows.map((/** @type {any} */ row) => row.id)
+          : null;
+        if (!Array.isArray(expected) || !sameJson(actual, expected)) fail(key, expected, actual);
+        break;
+      }
+      case 'agyProfileAuth': {
+        // Per row, the auth badge: a gateway route and the migrated legacy one are never conflated.
+        const actual = Array.isArray(reading.agyProfiles?.rows)
+          ? reading.agyProfiles.rows.map((/** @type {any} */ row) => row.auth)
+          : null;
+        if (!Array.isArray(expected) || !sameJson(actual, expected)) fail(key, expected, actual);
+        break;
+      }
+      case 'agyProfileStates': {
+        const actual = Array.isArray(reading.agyProfiles?.rows)
+          ? reading.agyProfiles.rows.map((/** @type {any} */ row) => row.state)
+          : null;
+        if (!Array.isArray(expected) || !sameJson(actual, expected)) fail(key, expected, actual);
+        break;
+      }
+      case 'agyProfileSecretSet': {
+        // Per row, whether a secret is stored — never the secret itself.
+        const actual = Array.isArray(reading.agyProfiles?.rows)
+          ? reading.agyProfiles.rows.map((/** @type {any} */ row) => row.secretSet)
+          : null;
+        if (!Array.isArray(expected) || !sameJson(actual, expected)) fail(key, expected, actual);
+        break;
+      }
+      case 'agyProfilesOfficialAuth': {
+        const actual = reading.agyProfiles?.official?.auth ?? null;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'agyProfilesPathIncludes': {
+        const actual = reading.agyProfiles?.path ?? null;
+        if (actual === null || !actual.includes(String(expected))) fail(key, expected, actual);
+        break;
+      }
       case 'cockpitCardDismissNoticeOk': {
         // The last dismiss answer's outcome, read from the list-level line that outlives the card.
         // `null` (no dismiss attempted yet) is a real reading, not "skip".
@@ -1401,6 +1467,54 @@ async function openSettingsAgentsCodex(page) {
 }
 
 /**
+ * Opens Settings → Agents → Antigravity → Models: agy's named service profiles.
+ *
+ * The dialog has no route of its own, so the opener presses the same four controls a person does:
+ * the sidebar's Settings button, the Agents tab, the Antigravity agent pill, and the Models
+ * category tab. It then waits for the panel's own published status to leave `loading`, because
+ * the reading arrives over the network and a scenario's first `expect` must not catch it in
+ * `loading`.
+ *
+ * WHY IT WAITS ON THE PATH, NOT ON THE STATUS. The panel's initial status is `idle` — the load
+ * effect sets `loading` a moment later — so a status-only wait passes on the frame BEFORE the
+ * request even starts, and the first `expect` reads an empty panel. The settings path is written
+ * only once a reading has arrived (or an error kind once it failed), so waiting for one of those
+ * is waiting for the answer rather than for the absence of a spinner.
+ *
+ * @param {import('playwright').Page} page
+ */
+async function openSettingsAgentsAgy(page) {
+  if (!page.url().startsWith('http')) {
+    await page.goto('/');
+  }
+  await waitForSurface(page);
+  const opener = page.locator('[data-testid="open-settings"]:visible').first();
+  await opener.waitFor({ state: 'visible', timeout: BOOT_TIMEOUT_MS });
+  await opener.click();
+  const tab = page.locator('[data-settings-tab="agents"]:visible').first();
+  await tab.waitFor({ state: 'visible', timeout: BOOT_TIMEOUT_MS });
+  await tab.click();
+  const agent = page.locator('[data-settings-agent="agy"]:visible').first();
+  await agent.waitFor({ state: 'visible', timeout: BOOT_TIMEOUT_MS });
+  await agent.click();
+  const category = page.locator('[data-settings-category="models"]:visible').first();
+  await category.waitFor({ state: 'visible', timeout: BOOT_TIMEOUT_MS });
+  await category.click();
+  await page.waitForFunction(
+    () => {
+      const root = /** @type {any} */ (globalThis).document.querySelector('[data-agy-profiles]');
+      if (root === null) return false;
+      const path = root.getAttribute('data-agy-profiles-path');
+      const error = root.getAttribute('data-agy-profiles-error');
+      return (typeof path === 'string' && path !== '')
+        || (typeof error === 'string' && error !== '');
+    },
+    undefined,
+    { timeout: PANEL_TIMEOUT_MS },
+  );
+}
+
+/**
  * Opens the title-bar Loop pulse popover for the session already on screen.
  *
  * The popover is the product's own dashboard entry (the header trigger), and its mention list is
@@ -1627,6 +1741,30 @@ async function runScenario(browser, scenario, options) {
     batch = [];
   };
 
+  /**
+   * Waits until the session route has drawn at least one transcript row.
+   *
+   * A session route (and a reload of one) fetches its history after the surface mounts, so a
+   * reading taken immediately after the route changes catches the empty conversation. Waiting
+   * for one drawn row is what separates "the history has not arrived yet" from "the history is
+   * empty" — the two outcomes a continuity scenario exists to tell apart. Used by both the
+   * `reload` leg and an `open: 'session'` opener that sets `waitForChat: true`.
+   *
+   * @param {import('playwright').Page} page
+   */
+  const waitForChatRows = async (page) => {
+    await page.waitForFunction(
+      () => {
+        const surface = /** @type {any} */ (globalThis).__cloudpitScenario;
+        return surface !== undefined
+          && Array.isArray(surface.read().chat?.messages)
+          && surface.read().chat.messages.length > 0;
+      },
+      undefined,
+      { timeout: BOOT_TIMEOUT_MS },
+    );
+  };
+
   /** True once a document of the app is loaded with the surface installed. */
   let appReady = false;
 
@@ -1661,19 +1799,7 @@ async function runScenario(browser, scenario, options) {
             );
           }
           if (step.waitForChat === true) {
-            // A session route loads its history after the surface mounts. Waiting for one drawn
-            // row is what separates "the reload has not fetched yet" from "the reload lost the
-            // conversation" — the two outcomes this leg exists to tell apart.
-            await page.waitForFunction(
-              () => {
-                const surface = /** @type {any} */ (globalThis).__cloudpitScenario;
-                return surface !== undefined
-                  && Array.isArray(surface.read().chat?.messages)
-                  && surface.read().chat.messages.length > 0;
-              },
-              undefined,
-              { timeout: BOOT_TIMEOUT_MS },
-            );
+            await waitForChatRows(page);
           }
           appReady = true;
         } else {
@@ -1690,6 +1816,7 @@ async function runScenario(browser, scenario, options) {
             'cockpit-cards': () => openCockpitCards(page),
             settings: () => openSettingsCockpit(page),
             'settings-agents-codex': () => openSettingsAgentsCodex(page),
+            'settings-agents-agy': () => openSettingsAgentsAgy(page),
             'quay-pulse': () => openQuayPulse(page),
             'cost-panel': () => openCostPanel(page, target, options.authToken),
           };
@@ -1708,6 +1835,12 @@ async function runScenario(browser, scenario, options) {
             continue;
           }
           await execute();
+          // An opener that also sets `waitForChat` waits for the route's own history fetch, the
+          // same way the reload leg does. Without this the first reading of a session step can
+          // land between the mount and the history response.
+          if (step.open !== undefined && step.waitForChat === true) {
+            await waitForChatRows(page);
+          }
           appReady = true;
         }
         const reading = withGatewayReading(await readSurface(page));

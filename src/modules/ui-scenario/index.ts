@@ -34,6 +34,11 @@ export type {
   ScenarioChatMessage,
   ScenarioChatReading,
 } from '@/modules/ui-scenario/chatSurface';
+export { fillAgyProfileField, readAgyProfilesReading } from '@/modules/ui-scenario/agyProfilesSurface';
+export type {
+  ScenarioAgyProfileCard,
+  ScenarioAgyProfilesReading,
+} from '@/modules/ui-scenario/agyProfilesSurface';
 export type {
   ScenarioCockpitReading,
   ScenarioDriveStep,
