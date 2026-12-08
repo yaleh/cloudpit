@@ -1,7 +1,7 @@
 ---
 id: gap-agy-a-decision-resident-only
 title: A 决策落地：agy resident-only（移除 per-run、custom model 与 Shell 冲突）
-status: ready
+status: done
 labels:
   - gap
   - refactor
