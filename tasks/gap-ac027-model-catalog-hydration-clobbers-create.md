@@ -25,14 +25,14 @@ AC-027 的判据命令 `npm run test:e2e -- e2e/model-library.spec.ts` 在 tree 
 
 这不是“某一次恰好绿”的启动抖动：四次绿与一次红在同一 SHA，差别只在约 12ms 的请求完成次序。修法不是加等待/重试/重取，而是让水合**不覆盖已被 mutation 写过的 provider**——两处都改成函数式合并（`{ ...hydrated, ...previous }`，`previous` 里的本进程 mutation 结果优先）。
 
-<!-- dedup-ref --> 溯源（仅登记，不构成前置）：AC-027 的既有认领者 `gap-model-library-browser-e2e`、`gap-e2e-onboarding-anchor-seeded-transcripts`、`gap-e2e-hardcoded-ports-collide`、`gap-e2e-shared-vite-dep-cache-invalidates-inflight-page`、`gap-ac027-gateway-wait-weaker-than-assertion`、`gap-model-library-criterion-bounded-boot-guard` 全部 `done`，它们分别交付 UI 链路、登录锚点、端口分配、vite 缓存隔离、等待谓词、启动有界守卫；没有一条触及“目录水合整表替换”这个写序，所以它们落地后本条仍实测翻红。
+<!-- dedup-ref --> 溯源（仅登记，不构成前置）：AC-027 的既有认领者 `gap-model-library-browser-e2e`、`gap-e2e-onboarding-anchor-seeded-transcripts`、`gap-e2e-hardcoded-ports-collide`、`gap-e2e-shared-vite-dep-cache-invalidates-inflight-page`、`gap-ac027-gateway-wait-weaker-than-assertion`、`gap-model-library-criterion-bounded-boot-guard` 全部 `done`，它们分别交付 UI 链路、登录锚点、端口分配、vite 缓存隔离、等待谓词、启动有界守卫；没有一条触及“目录水合整表替换”这个写序，所以它们完成后本条仍实测翻红。
 
 ## AC
 
 - [ ] 确定性回归（设置宿主）：在 `src/modules/settings/tests/modelLibrarySave.test.tsx` 新增用例——把 `api.providers.models` 固定为一个未决 Promise（5 个 provider 共用），render 后先走 “Add model”（`createModel` 返回含新模型的目录），再 resolve 水合为“创建前目录”；断言新模型仍在 “Your models” 且 `Edit E2E Gateway Model` 可见。修复前该用例必须红（记录失败断言文本），修复后 `npm run test:client -- src/modules/settings/tests/modelLibrarySave.test.tsx` 退出码 0。
 - [ ] 确定性回归（chat 宿主）：在 `src/modules/chat/tests/chatProviderModels.test.ts` 新增同序用例——初始 `api.providers.models` 未决 → 调 `providerModelActions.create('claude', …)` → 再 resolve 旧目录；断言 `providerModelCatalog.claude.OPTIONS` 仍含新模型。`npm run test:client -- src/modules/chat/tests/chatProviderModels.test.ts` 退出码 0。
 - [ ] 抗假绿负控制：把两处修复临时改回整表替换，两条新用例都真跑变红（记录两份失败断言文本与退出码），恢复修复后重新绿；证明绿来自合并写序，而不是用例没覆盖到。
-- [ ] 判据可重复：落地后的树上按原命令 `npm run test:e2e -- e2e/model-library.spec.ts` **连续 ≥3 次退出 0**；每次记录 `criterion-wall-ms=`（三次都低于门的上限），并记录三条用例通过数与末条用例的 `hits/token-hits/model-hits` 读数。
+- [ ] 判据可重复：在修复后的交付树上按原命令 `npm run test:e2e -- e2e/model-library.spec.ts` **连续 ≥3 次退出 0**；每次记录 `criterion-wall-ms=`（三次都低于门的上限），并记录三条用例通过数与末条用例的 `hits/token-hits/model-hits` 读数。
 - [ ] 判据不被弱化：`git diff` 显示 `e2e/model-library.spec.ts` 未新增 reload / refetch / retry / 固定 sleep 来掩盖竞态；三条用例的断言文案与等待谓词不变。
 - [ ] `npm run typecheck` 与 `npm run lint` 退出码 0。
 
