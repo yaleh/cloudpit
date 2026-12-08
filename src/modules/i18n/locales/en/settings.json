@@ -1132,5 +1132,49 @@
     "probeFailed": "Endpoint test failed",
     "probeModel": "model={{model}}",
     "probeResponse": "response={{text}}"
+  },
+  "agyServiceProfiles": {
+    "title": "Service profiles",
+    "description": "Named agy services. Google Official uses agy's own native authentication; a gateway profile carries a base URL, the measured openai wire protocol and a write-only API key. The legacy Gemini-compatible endpoint below stays available and is never treated as an ACP gateway.",
+    "loading": "Loading service profiles…",
+    "retry": "Retry",
+    "loadError": "Could not read the agy service profiles: {{message}}",
+    "settingsPath": "Settings file: {{path}}",
+    "official": "Google Official",
+    "officialHint": "Implicit profile. agy authenticates with the Google credentials it already stores; there is no base URL or secret to configure here.",
+    "auth": {
+      "googleNative": "Google native auth",
+      "geminiApiKey": "Legacy Gemini-compatible",
+      "gatewayAcp": "ACP gateway",
+      "unknown": "Unknown route"
+    },
+    "state": {
+      "native": "Native",
+      "configured": "Configured",
+      "missingSecret": "Missing key",
+      "unconfigured": "Unconfigured"
+    },
+    "legacyBadge": "Migrated legacy",
+    "newProfile": "New profile",
+    "enabled": "Enabled",
+    "profileId": "Profile ID",
+    "label": "Label",
+    "labelPlaceholder": "Primary gateway",
+    "baseUrl": "Base URL",
+    "wireProtocol": "Wire protocol",
+    "secretFile": "Secret file",
+    "secretFilePlaceholder": "leave blank for the default path",
+    "secret": "API key",
+    "secretStoredPlaceholder": "•••••• stored — leave blank to keep it",
+    "secretMissingPlaceholder": "not set",
+    "secretStored": "•••••• secret stored in its 0600 file",
+    "secretMissing": "no secret stored yet",
+    "noProfiles": "No gateway profiles configured yet.",
+    "addGateway": "Add gateway profile",
+    "removeProfile": "Remove",
+    "save": "Save profiles",
+    "reload": "Reload",
+    "conflict": "Another editor changed the service profiles first. Reload to see the saved file, then save again.",
+    "saveError": "Could not save the service profiles: {{message}}"
   }
 }

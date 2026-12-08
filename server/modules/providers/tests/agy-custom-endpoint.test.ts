@@ -35,6 +35,7 @@ import {
   createAgyCustomEndpointSource,
   resolveAgyEndpointModelUrl,
 } from '@/modules/settings/index.js';
+import { createAgySettingsSource } from '@/modules/providers/agy-settings-service.js';
 import type { IProviderHostDriverSink } from '@/shared/interfaces.js';
 import type {
   HostLease,
@@ -332,6 +333,68 @@ test('the service refuses unknown fields and a missing version, and returns the 
       () => operations.testAgyCustomEndpointConnection({ body: { unexpected: true } }),
       (failure: unknown) => failure instanceof AppError && failure.statusCode === 400,
     );
+  } finally {
+    h.cleanup();
+  }
+});
+
+test('the named-profile reading reports this legacy endpoint as a distinguishable profile', async () => {
+  const h = harness();
+  try {
+    // Configure the legacy route exactly as the panel does today.
+    const legacySource = sourceFor(h);
+    await legacySource.write({ endpoint: endpoint(BASE_URL), secret: SECRET, expectedVersion: 'missing' });
+
+    // The new settings source reads the same legacy document. It must NOT reinterpret the
+    // Gemini-compatible route as an ACP gateway: the two auth methods differ and only the
+    // legacy profile names GOOGLE_GEMINI_BASE_URL / GEMINI_API_KEY.
+    const profilesSource = createAgySettingsSource({
+      settingsPath: path.join(h.homeDir, '.config', 'cloudpit', 'agy.settings.json'),
+      legacySettingsPath: h.settingsPath,
+      homeDir: h.homeDir,
+    });
+    const reading = profilesSource.read();
+    const legacyProfile = reading.serviceProfiles.find((profile) => profile.id === 'gemini');
+    assert.ok(legacyProfile, 'the legacy endpoint is visible to the new profiles reading');
+    assert.equal(legacyProfile.legacy, true);
+    assert.equal(legacyProfile.kind, 'gemini-compatible');
+    assert.equal(legacyProfile.auth.method, 'gemini-api-key');
+    assert.equal(legacyProfile.wireProtocol, 'gemini');
+    assert.equal(legacyProfile.baseUrl, BASE_URL);
+    assert.equal(legacyProfile.secret.set, true);
+    assert.equal(legacyProfile.secret.masked, '••••••');
+    assert.equal(legacyProfile.environment.baseUrlEnvironment, 'GOOGLE_GEMINI_BASE_URL');
+    assert.equal(legacyProfile.environment.secretEnvironment, 'GEMINI_API_KEY');
+    assert.equal(JSON.stringify(reading).includes(SECRET), false);
+    assert.deepEqual(reading.serviceProfiles.map((profile) => profile.auth.method), [
+      'google-native',
+      'gemini-api-key',
+    ]);
+
+    // A new gateway profile coexists with the migrated legacy one, on its own route.
+    const saved = await profilesSource.write({
+      expectedRevision: reading.revision,
+      serviceProfiles: [{
+        id: 'gateway-main',
+        label: 'Gateway Main',
+        kind: 'gateway',
+        enabled: true,
+        baseUrl: 'https://gateway.example.test',
+        wireProtocol: 'openai',
+        secretFile: '',
+        secret: 'test-gateway-key-abcd',
+      }],
+    });
+    const gateway = saved.serviceProfiles.find((profile) => profile.id === 'gateway-main');
+    assert.ok(gateway);
+    assert.equal(gateway.auth.method, 'gateway-acp');
+    assert.equal(gateway.wireProtocol, 'openai');
+    assert.equal(saved.serviceProfiles.find((profile) => profile.id === 'gemini')?.auth.method, 'gemini-api-key');
+
+    // The legacy route still reads its own document unchanged (compatibility, not replacement).
+    const stillLegacy = legacySource.read();
+    assert.equal(stillLegacy.endpoint.baseUrl, BASE_URL);
+    assert.equal(stillLegacy.secret.set, true);
   } finally {
     h.cleanup();
   }
