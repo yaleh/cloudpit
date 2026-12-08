@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-host-live-resolution
 title: "architecture-analysis: archguard group b3d585c4 (183 tokens / 14 lines
   at HEAD): liveHostFor is identical in both resident host drivers — own-host
   served-by check, closedHostIds/st"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
