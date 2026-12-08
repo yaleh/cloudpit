@@ -3047,12 +3047,14 @@ const VITE_CACHE_ROOT_MARKER = '.quay-e2e-root';
 /**
  * The dependency cache this run should seed from, or undefined when nothing on this host can be valid for it.
  *
- * Vite keys the on-disk pre-bundle it finds by a `configHash` that includes `root`, and `root` defaults to
- * the process cwd — so a cache is only usable when it was written by the working directory now reading it,
- * and a cache from any other root is one Vite silently discards and re-optimizes. Nothing here has to
- * recompute that hash to know which is which: a run drops `VITE_CACHE_ROOT_MARKER` beside the cache it is
- * about to write, naming its own working directory, and a marker that matches is the proof the cache beside
- * it was written by this root.
+ * Vite keys the on-disk pre-bundle it finds by a `configHash` that includes `root`, and `root` is the
+ * client `webServer`'s `cwd` — the content-addressed snapshot `scripts/e2e-client-root.mjs` serves.
+ * Because that path depends only on the source tree, every run of one checkout at one source state
+ * computes the same `configHash`; a donor from a different checkout (where the root path, and so the
+ * hash, differ) is the one this must keep out. Nothing here has to recompute that hash to know which
+ * is which: a run drops `VITE_CACHE_ROOT_MARKER` beside the cache it is about to write, naming its own
+ * working directory, and a marker that matches is the proof the cache beside it was written by this
+ * same checkout.
  *
  * The sibling scan is what makes this work in a worktree. `dispatch-worktree-setup.sh` links every task
  * worktree's `node_modules` to the main checkout's, so the shared `node_modules/.vite` is written by the
@@ -4097,8 +4099,10 @@ const envFreeServerRoot = ((): string => {
  * The copy is REAL, not `cp -al`: a hardlink shares the inode, so fan-in's in-place write would
  * change the bytes Vite reads exactly as before. `node_modules` is the one symlink. The module
  * (`scripts/e2e-client-root.mjs`) owns the tree declaration, the first-writer-wins publication to
- * workers, and the cleanup on every exit path; `QUAY_E2E_CLIENT_ROOT=off` is the control arm that
- * degrades the root back to the checkout.
+ * workers, and the content-addressed cache: the snapshot's path is derived from the source tree, so
+ * Vite's `configHash` (which folds in `root`) is stable across runs and the pre-bundle `seedViteCache`
+ * copies is one Vite accepts. The cache outlives each run and is pruned by age/count.
+ * `QUAY_E2E_CLIENT_ROOT=off` is the control arm that degrades the root back to the checkout.
  *
  * SKIPPED WHERE THERE IS NO CLIENT SERVER. The one-file MCP-settings selection starts no webServer
  * pair (`mcpSettingsOnlySelection`) — its spec boots its own Vite — so a snapshot here would be
