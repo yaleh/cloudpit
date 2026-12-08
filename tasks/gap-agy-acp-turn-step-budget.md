@@ -48,13 +48,13 @@ extra:
 
 已知开放问题（不预设结论）：agy 是否真的把仓库根的 `AGENTS.md` 注入上下文，**尚未直接量过**。`strings` 在 agy 二进制里能搜到 `AGENTS.md` 与 `GEMINI.md`，但注入格式与时机未测。因此本条的交接节以「写进 `AGENTS.md` 并在下一回合观察是否被遵守」为验收，而不是假定它一定生效；若实测发现 agy 根本不读它，就把交接改到它真读的通道（并把该通道名记进 Evidence）——不得不了了之。
 
-去重读数（立案时）：open（todo/ready）任务里 `step 数` / `compaction` / `transcript.*metric` 均 **0** 命中；`AGY_ACP` 命中也 0。与 `gap-agy-acp-timeout-diagnostics` 的机制不同（那条只加错误体字段，不改回合形状），与 `gap-agent-tool-call-prevalidation` 的机制也不同（那条只管提交前报错）。判 **separate**。与后两者共享 `AGENTS.md` 一个文件，调度器会把它们串行化；这是可接受的代价（三个机制各自独立验收），不是合并理由。
+去重读数（立案时）：open（todo/ready）任务里 `step 数` / `compaction` / `transcript.*metric` 均 **0** 命中。与 `gap-agy-acp-timeout-diagnostics` 的机制不同（那条只加错误体字段，不碰 `AGENTS.md`，也不改回合形状），与 `gap-agent-tool-call-prevalidation` 的机制也不同（那条只管提交前报错）。三者判 **separate**。本条与 `gap-agent-tool-call-prevalidation` 共享 `AGENTS.md` 一个文件，调度器会把两者串行化；这是可接受的代价（三个机制各自独立验收），不是合并理由。
 
 ## AC
 
 - [ ] `node scripts/agy-turn-metrics.mjs --transcript <本会话 transcript.jsonl> --json` 输出的 14 个回合读数与本任务上表的 `steps` / `toolCalls` / `compactions` / `peakInputTokens` 逐项相等（差异为 0），并把两段读数并列贴进 Evidence。
 - [ ] 同一 transcript 连跑两次，`--json` 输出逐字节相同（无时间戳、无 Map 顺序抖动）；`--transcript` 不存在时退出码非 0 且提示写明路径。
-- [ ] `node --test scripts/agy-turn-metrics.test.mjs` 退出 **0**：用手写的 3 回合固定 fixture（含 1 次 compaction、1 个 `RUNNING`、1 个 `CANCELED`）断言每个字段的精确数值，另加一条“空 transcript”与一条“只有 USER_INPUT 无后续记录”的边界臂。
+- [ ] `node --test scripts/agy-turn-metrics.test.mjs` 退出 **0**：用手写的 3 回合固定 fixture（含 1 次 compaction、1 个 `RUNNING`、1 个 `CANCELED`）断言每个字段的精确数值，另加一条「空 transcript」与一条「只有 USER_INPUT 无后续记录」的边界臂。
 - [ ] `npm run test:scripts` 退出 **0**（新文件被 `scripts/**/*.test.mjs` 毛匹配到，`list-script-tests.mjs` 打印的计数比立案时多 1）。
 - [ ] `AGENTS.md` 新增一节，标题含「工具调用批量合并」与「不重读已在上下文的文件」两个要点；`npm run lint` 退出 **0**；文件行数从 26 行变为预期值（把 `wc -l` 前后读数贴进 Evidence）。
 - [ ] 连续 5 个真实回合的 `steps` 中位数低于 **184**（立案时基线），且这 5 个回合的 `toolCalls` 中位数不高于 90（不允许用「把活干少」换数字：同 5 回合的 `git diff --stat` 合计行数不低于立案前后续 5 回合的实际改动量）；两组读数（改前 / 改后）都贴进 Evidence。
