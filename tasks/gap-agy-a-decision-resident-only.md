@@ -13,7 +13,7 @@ depends_on:
   - gap-agy-resident-custom-model-experiment
 ---
 ## Proposal
-人裁定 A：agy 彻底 resident-only，移除 per-run 并放弃 custom model。当前仍有四个用户可见的不一致：picke r与模型目录仍合并 customModels 和 provider_models 自定义行；resident 的 session/set_model 对 custom id 抛 Unknown model ID，旧会话或旧选择会让 turn 失败；Shell 仍可为 resident 打开并执行 agy --conversation，与 ACP 持有同一 conversation 形成第二进程；custom endpoint UI 仍提供 custom model 编辑器。本任务一次收口 capability、runtime、picker、provider_models、Shell、UI、迁移与测试。
+人裁定 A：agy 彻底 resident-only，移除 per-run 并放弃 custom model。当前仍有四个用户可见的不一致：picker 与模型目录仍合并 customModels 和 provider_models 自定义行；resident 的 session/set_model 对 custom id 抛 Unknown model ID，旧会话或旧选择会让 turn 失败；Shell 仍可为 resident 打开并执行 agy --conversation，与 ACP 持有同一 conversation 形成第二进程；custom endpoint UI 仍提供 custom model 编辑器。本任务一次收口 capability、runtime、picker、provider_models、Shell、UI、迁移与测试。
 
 ## Plan
 1. capability 与生命周期：lifecycleModes 改为 ['resident']，defaultLifecycleMode 保持 resident；给前端暴露 per-run 支持位，使 agy 的新会话 lifecycle 开关不可见；AgyProvider 不再挂 per-run headless runtime，改为可读的 unavailable/refused runtime，或删除后提供明确的 resident-only 错误。
