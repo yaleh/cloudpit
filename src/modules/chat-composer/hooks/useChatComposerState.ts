@@ -651,6 +651,13 @@ export function useChatComposerState({
       // via the session gateway. There is no client-visible session-id
       // handoff later — this id stays valid for the conversation's lifetime.
       let targetSessionId = selectedSession?.id || currentSessionId || null;
+      // The selection a brand-new session was actually minted with, after the
+      // gateway checked it against the provider's live catalog. `chat.send`
+      // records the frame's model on the row, so the first turn of a NEW session
+      // must carry this rather than the picker's pre-hydration value — otherwise
+      // it would overwrite the row with the model the catalog refused. Null for
+      // a send addressed to an existing session (nothing was minted here).
+      let firstTurnSelection: { model?: string; modelProviderId?: string | null } | null = null;
       if (!targetSessionId) {
         let createdSessionName = sessionSummary;
         try {
@@ -675,6 +682,12 @@ export function useChatComposerState({
             ...(newSessionLifecycleMode === undefined ? {} : { lifecycleMode: newSessionLifecycleMode }),
           });
           targetSessionId = created.sessionId;
+          // The row was minted with the catalog-checked selection the gateway
+          // actually stated; the first turn below must carry the same one.
+          firstTurnSelection = {
+            ...(created.model === undefined ? {} : { model: created.model }),
+            ...(created.model === undefined ? {} : { modelProviderId: created.modelProviderId ?? null }),
+          };
           // A blank server name would leave the session unlabeled, so the local
           // summary stays the fallback unless a real name comes back.
           if (created.sessionName) {
@@ -815,6 +828,22 @@ export function useChatComposerState({
       // One message shape for every provider. The backend resolves the
       // provider, project path, and provider-native resume id from the
       // session row; `options` only carries composer-level preferences.
+      const sendOptions: Record<string, unknown> = {
+        ...(queuedSubmission?.options ?? buildSendOptions(messageContent)),
+      };
+      if (firstTurnSelection !== null) {
+        // The row was minted with the catalog-checked selection above; the turn
+        // that follows states the SAME model, so `chat.send` records the model
+        // the creation accepted rather than the picker's unverified default. No
+        // stated model means the server's declared default applies to both.
+        if (firstTurnSelection.model === undefined) {
+          delete sendOptions.model;
+          delete sendOptions.modelProviderId;
+        } else {
+          sendOptions.model = firstTurnSelection.model;
+          sendOptions.modelProviderId = firstTurnSelection.modelProviderId ?? null;
+        }
+      }
       const sendFrame = {
         // Replacing an already-sent message is its own frame: it changes the
         // shape of the conversation, so it gets validated separately and can
@@ -824,7 +853,7 @@ export function useChatComposerState({
         ...(editingAnchorId ? { anchorId: editingAnchorId } : {}),
         content: messageContent,
         options: {
-          ...(queuedSubmission?.options ?? buildSendOptions(messageContent)),
+          ...sendOptions,
           attachments: uploadedAttachments,
         },
       };
