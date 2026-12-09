@@ -28,7 +28,7 @@ import {
   readAgyGatewayProfiles,
   toAgyGatewayModelOptions,
   type AgyGatewayProfileDescriptor,
-} from '@/modules/providers/agy-profile-model-catalog.js';
+} from '@/modules/providers/agy/agy-profile-model-catalog.js';
 import type { ProviderModelOption, ProviderModelsDefinition } from '@/shared/types.js';
 
 /** The measured built-in ids (one display label omitted from the picker tests). */

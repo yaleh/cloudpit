@@ -147,6 +147,18 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'modules/projects',
   'modules/projects/services',
   'modules/providers',
+  // TWENTY-SIXTH RECORDED CHANGE (2026-12-09,
+  // gap-routine-architecture-analysis-god-package-server-providers-coupling-hub):
+  // the 13-file agy settings/model-profile/session-binding layer moved from the
+  // `modules/providers` package root into `modules/providers/agy/` behind its own
+  // barrel (root direct files 16 -> 3, entities 38 -> 0). Added here and to
+  // cloudpit-goal-exit-gate.baseline.json together, exactly as the
+  // recorded-change contract requires; edges run root -> agy one-way and the
+  // subpackage points at modules/database, modules/session-hosts,
+  // modules/providers/services, modules/providers/list/agy/host and
+  // server/shared/**, none of which points back, so the directory graph stays
+  // acyclic and the AC-394 reading stays sccs=[].
+  'modules/providers/agy',
   'modules/providers/list/claude',
   'modules/providers/list/claude/lifecycle',
   // TWENTY-SECOND RECORDED CHANGE (2026-11-22,

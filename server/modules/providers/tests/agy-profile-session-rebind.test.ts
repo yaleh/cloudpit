@@ -43,7 +43,7 @@ import {
   AGY_GOOGLE_OFFICIAL_PROFILE_ID,
   toAgyGatewayModelOptions,
   type AgyGatewayProfileDescriptor,
-} from '@/modules/providers/agy-profile-model-catalog.js';
+} from '@/modules/providers/agy/agy-profile-model-catalog.js';
 import providerRouter from '@/modules/providers/provider.routes.js';
 import { providerModelsService } from '@/modules/providers/services/provider-models.service.js';
 import { sessionHostManager } from '@/modules/session-hosts/index.js';

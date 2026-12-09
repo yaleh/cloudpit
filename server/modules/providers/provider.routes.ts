@@ -25,8 +25,8 @@ import type {
 } from '@/shared/types.js';
 import { AppError, asyncHandler, createApiSuccessResponse, readOptionalString } from '@/shared/utils.js';
 
-import { prepareSessionLaunchSelection, readActiveAgyServiceProfileId, recordSessionModelSelection } from './agy-session-profile-binding.js';
-import { registerAgyProfileSessionRoutes } from './agy-profile-session-routes.js';
+import { prepareSessionLaunchSelection, readActiveAgyServiceProfileId, recordSessionModelSelection } from './agy/agy-session-profile-binding.js';
+import { registerAgyProfileSessionRoutes } from './agy/agy-profile-session-routes.js';
 
 const router = express.Router();
 

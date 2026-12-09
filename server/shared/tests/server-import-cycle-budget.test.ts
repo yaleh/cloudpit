@@ -361,6 +361,20 @@ const MANIFEST_PIN: readonly string[] = [
   'modules/projects',
   'modules/projects/services',
   'modules/providers',
+  // TWENTY-SIXTH RECORDED CHANGE (2026-12-09,
+  // gap-routine-architecture-analysis-god-package-server-providers-coupling-hub):
+  // the package root carried two responsibilities — the provider registry
+  // (`provider.registry.ts` + `provider.routes.ts`) and the 13-file agy
+  // settings/model-profile/session-binding layer. The finding's fix moved that
+  // layer into the KNOWN subpackage `modules/providers/agy/` with its own barrel
+  // (`agy/index.ts`), leaving 3 direct files / 0 entities at the root (was
+  // 16 files / 38 entities). Registered under AC-394 (c)'s escape hatch: the
+  // package root imports the subpackage one-way and the subpackage points at
+  // `modules/database`, `modules/session-hosts`, `modules/providers/services`,
+  // `modules/providers/list/agy/host` and `server/shared/**`, none of which
+  // points back — the directory graph stays acyclic, `sccs=[]` and every cycle
+  // group are untouched. `directoryManifest`/`nodeCount` rise 114 -> 115.
+  'modules/providers/agy',
   'modules/providers/list/claude',
   'modules/providers/list/claude/lifecycle',
   // TWENTY-THIRD RECORDED CHANGE (2026-11-22,
