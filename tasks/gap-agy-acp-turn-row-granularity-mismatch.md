@@ -147,7 +147,7 @@ merged order: live@18 -> 各步 thinking@28..30 -> agy-assistant-3015@29
 ```
 `2740` 是后台任务 `task-2728` 的完成通知（`priority=MESSAGE_PRIORITY_HIGH`）；它开启了一个**新回合**，`2741` 就是这个新回合的回复。所以「同一回合内两段相邻纯正文」在真实数据里**不存在**。
 
-边界帧读数（`tmp/probe-two-turns.ts` 跑真实 `AgyHostDriver` + `fake-agy.mjs`，同一 session 连发两个纯正文 prompt）：
+边界帧读数（用一个临时探针跑真实 `AgyHostDriver` + `fake-agy.mjs`，同一 session 连发两个纯正文 prompt；探针用完即删，读数如下）：
 ```
 stream_delta:agy-agy-two-turns-session-1-1
 stream_end:agy-agy-two-turns-session-1-1
@@ -164,7 +164,7 @@ stream_delta count = 2 | distinct blockKeys = 2 | stream_end count = 2
 - 臂 B：把 store 的「已定稿带 key 的 live 行按本回合历史退休」整段短路（`if (false && …)`）⇒ `ARM_STORE_EXIT=1`，3 failed，断言原文：`the history landing beside the live rows must not change the prose sequence; got: text:agy-assistant-11 → text:agy-assistant-13 → text:live:agy-row-parity-session:7 → text:live:agy-row-parity-session:8`（正文各两份）。复原后 `3 passed`。
 - 本条改动后的回归：`turnRowGranularity` 3 pass；`echoSeparatedByToolRow` 11 + `adjacentEchoCollapse` 5 + `agyThinkingBeforeBody` 6 = 22 pass；`agy-turn-segments` 2 + `agy-transcript-thinking` 6 = 8 pass；`agy-contract` 13 + `agy-custom-endpoint` 9 + `agy-permission-bridge` 7 + `agy-resident-acp` 7 全 pass；`npm run typecheck` exit 0；`oxlint` 0 warning / 0 error。
 
-**DoD** 1) 不刷新时正文出现 1 次、reload 后行数/文本逐字不变，两端与 transcript 对得上（见 AC8 (a)(b)(c)）；2) 77/23 两段叙述 live 与刷新后都在且逐字相同（`narrationsPresentAfterReload=true`）；3) 两条反假臂均实测变红并复原，`git diff -- server/ src/` = 0；4) 产物路径齐全（见上）；5) `echoSeparatedByToolRow` 11 tests 全绿、思考行仍用 `#thought` 命名空间（`agy-acp-thinking-block` 3 tests 绿）。
+**DoD** 0) 残差边界的实测读数在场：AC9 的 turn 归属、帧序列与「零反例」全量复核均在上文，无「应当 / 大概」；1) 不刷新时正文出现 1 次、reload 后行数/文本逐字不变，两端与 transcript 对得上（见 AC8 (a)(b)(c)）；2) 77/23 两段叙述 live 与刷新后都在且逐字相同（`narrationsPresentAfterReload=true`）；3) 两条反假臂均实测变红并复原，`git diff -- server/ src/` = 0；4) 产物路径齐全（见上）；5) `echoSeparatedByToolRow` 11 tests 全绿、思考行仍用 `#thought` 命名空间（`agy-acp-thinking-block` 3 tests 绿）。
 
 **静态门。** `npm run typecheck` exit 0；`oxlint` 改动文件 0 error；`architecture-ratchet.test.ts` 6 tests pass——`agy-host-driver.provider.ts` 由 798 → 863 行（原在 800 线下），按机制登记进 `oversizeFiles` 基线并在 `note` 以 RECORDED CHANGE 说明（该基线只允许下降）。
 
