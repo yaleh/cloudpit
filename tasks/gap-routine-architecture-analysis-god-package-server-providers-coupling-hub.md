@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-server-providers-coupling-hub
 title: "architecture-analysis: server scope bcc56acf (generatedAt
   2026-12-09T11:58:06Z, staleness=fresh): modules/providers is 16 direct files /
   38 entities / 3,754 LOC with module-graph f"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
