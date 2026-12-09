@@ -27,8 +27,10 @@ import {
   createAgyResidentSession,
   settleAgyTurn,
   type AgyResidentSession,
-  type AgyTurnFailure,
 } from '@/modules/providers/list/agy/host/agy-resident-state.js';
+import {
+  agyFailureFrameExtras, agyTurnFailure, formatAgyPromptFailure,
+} from '@/modules/providers/list/agy/host/agy-turn-failure.js';
 import type { SessionHostManager } from '@/modules/session-hosts/index.js';
 import type { IProviderHostDriver, IProviderHostDriverSink } from '@/shared/interfaces.js';
 import type {
@@ -104,22 +106,6 @@ const DEFAULT_CLOSE_REQUEST_MS = 2_000;
  * channel).
  */
 const AGY_GATEWAY_ENABLE_AUTH_ENV = 'AGY_ACP_ENABLE_GATEWAY_AUTH';
-
-/**
- * Projects a caught failure onto the turn's structured error field.
- *
- * An `AppError` already carries the stable `code`, HTTP `statusCode` and
- * structured `details` (for a timeout: mode/elapsed/last-update/in-flight
- * tools). Reading only `message` is what flattened those to one sentence; this
- * keeps them for the `kind: error` frame.
- */
-function agyTurnFailure(error: unknown): AgyTurnFailure {
-  const message = error instanceof Error ? error.message : String(error);
-  if (error instanceof AppError) {
-    return { message, code: error.code, statusCode: error.statusCode, details: error.details };
-  }
-  return { message };
-}
 
 /** What one dispatched turn keeps while it is in flight. */
 type ActiveTurn = {
@@ -605,20 +591,10 @@ export class AgyHostDriver implements IProviderHostDriver {
         settleAgyTurn(session, { stopReason: result.stopReason ?? null, error: null });
       })
       .catch((error: unknown) => {
-        // Carry the failure's machine-readable half through settlement; the
-        // `kind: error` frame below emits it instead of replaying only a
-        // sentence that cannot tell an idle watchdog from a ceiling cut. The
-        // log line is the same body for an operator reading `server.log`.
+        // Keep the machine-readable half for the frame below and the log line.
         const failure = agyTurnFailure(error);
-        console.error(
-          `[agy] ACP prompt failed code=${failure.code ?? 'unknown'} `
-            + `statusCode=${failure.statusCode ?? 'unknown'} `
-            + `details=${JSON.stringify(failure.details ?? null)} :: ${failure.message}`,
-        );
-        settleAgyTurn(session, {
-          stopReason: null,
-          error: failure,
-        });
+        console.error(formatAgyPromptFailure(failure));
+        settleAgyTurn(session, { stopReason: null, error: failure });
       });
     const finalOutcome = await outcome;
     const stillThisTurn = this.activeTurns.get(appSessionId)?.blockKey === blockKey;
@@ -641,13 +617,8 @@ export class AgyHostDriver implements IProviderHostDriver {
           provider: 'agy',
           content: failure.message,
           timestamp: new Date().toISOString(),
-          // The non-flattened half: an `AppError`'s stable code, HTTP status
-          // and structured `details` ride the frame so a client can tell the
-          // three ACP timeout instruments apart. Spread so a plain failure
-          // (no code/status/details) does not grow null-valued keys.
-          ...(failure.code !== undefined ? { code: failure.code } : {}),
-          ...(failure.statusCode !== undefined ? { statusCode: failure.statusCode } : {}),
-          ...(failure.details !== undefined ? { details: failure.details } : {}),
+          // The non-flattened half rides the frame; no null-valued keys.
+          ...agyFailureFrameExtras(failure),
         });
       }
       writer.send(createCompleteMessage({
