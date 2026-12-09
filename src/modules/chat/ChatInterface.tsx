@@ -183,56 +183,6 @@ function ChatInterface({
     accumulatedStreamRef.current = '';
   }, []);
 
-  const {
-    provider,
-    setProvider,
-    providerModels,
-    setStoredProviderModel,
-    currentProviderEffort,
-    currentProviderEffortOptions,
-    currentProviderModel,
-    currentProviderModelProviderId,
-    currentProviderModelOptions,
-    permissionMode,
-    pendingPermissionRequests,
-    setPendingPermissionRequests,
-    availablePermissionModes,
-    selectPermissionMode,
-    cyclePermissionMode,
-    providerModelCatalog,
-    providerModelsLoading,
-    providerModelActions,
-    selectProviderModel,
-    rebindProviderServiceProfile,
-    selectProviderEffort,
-    resolvePermissionModeForProvider,
-    supportsMessageEditing,
-    supportsSessionForking,
-    modelSelectionPending,
-    awaitPendingModelSelection,
-    applyResolvedSessionModel,
-    refreshProviderModelCatalog,
-  } = useChatProviderState({
-    selectedSession,
-    selectedProject,
-  });
-
-  /*
-   * The next-new-session lifecycle choice.
-   *
-   * The capability matrix is the only source of a provider's default; until it
-   * arrives the switch is hidden (`canToggle` is false). The controller owns the
-   * one-selectable override and spends it after a successful creation, so the
-   * switch's position and the created row's mode cannot disagree.
-   */
-  const providerLifecycleDefaults = useProviderLifecycleDefaults();
-  const {
-    mode: newSessionLifecycleMode,
-    canToggle: canToggleNewSessionLifecycle,
-    toggle: toggleNewSessionLifecycle,
-    spend: spendNewSessionLifecycle,
-    lifecycleModeForCreate,
-  } = useNewSessionLifecycle(provider, providerLifecycleDefaults[provider] ?? null);
 
   const {
     chatMessages,
@@ -291,6 +241,54 @@ function ChatInterface({
 
   // The input outline drawer's entries: the session's user inputs, each a jump
   // destination for the shared `jumpToMessage`.
+  const {
+    provider,
+    setProvider,
+    providerModels,
+    setStoredProviderModel,
+    currentProviderEffort,
+    currentProviderEffortOptions,
+    currentProviderModel,
+    currentProviderModelProviderId,
+    currentProviderModelOptions,
+    permissionMode,
+    pendingPermissionRequests,
+    setPendingPermissionRequests,
+    availablePermissionModes,
+    selectPermissionMode,
+    cyclePermissionMode,
+    providerModelCatalog,
+    providerModelsLoading,
+    providerModelActions,
+    selectProviderModel,
+    rebindProviderServiceProfile,
+    selectProviderEffort,
+    resolvePermissionModeForProvider,
+    supportsMessageEditing,
+    supportsSessionForking,
+    modelSelectionPending,
+    awaitPendingModelSelection,
+    applyResolvedSessionModel,
+    refreshProviderModelCatalog,
+  } = useChatProviderState({ selectedSession, selectedProject, currentSessionId });
+
+  /*
+   * The next-new-session lifecycle choice.
+   *
+   * The capability matrix is the only source of a provider's default; until it
+   * arrives the switch is hidden (`canToggle` is false). The controller owns the
+   * one-selectable override and spends it after a successful creation, so the
+   * switch's position and the created row's lifecycle mode cannot disagree.
+   */
+  const providerLifecycleDefaults = useProviderLifecycleDefaults();
+  const {
+    mode: newSessionLifecycleMode,
+    canToggle: canToggleNewSessionLifecycle,
+    toggle: toggleNewSessionLifecycle,
+    spend: spendNewSessionLifecycle,
+    lifecycleModeForCreate,
+  } = useNewSessionLifecycle(provider, providerLifecycleDefaults[provider] ?? null);
+
   const inputOutline = useInputOutline({
     isActive,
     sessionId: currentSessionId ?? selectedSession?.id ?? null,

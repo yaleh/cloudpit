@@ -113,7 +113,7 @@ type ProviderCapabilitiesApiResponse = {
 
 type UseChatProviderStateArgs = {
   selectedSession: ProjectSession | null;
-  selectedProject: Project | null;
+  selectedProject: Project | null; currentSessionId?: string | null;
 };
 
 type ProviderModelsApiResponse = {
@@ -220,7 +220,7 @@ const getSessionSelectionKey = (provider: LLMProvider, sessionId: string): strin
   `${provider}:${sessionId}`
 );
 
-export function useChatProviderState({ selectedSession, selectedProject: _selectedProject }: UseChatProviderStateArgs) {
+export function useChatProviderState({ selectedSession, selectedProject: _selectedProject, currentSessionId }: UseChatProviderStateArgs) {
   const [permissionMode, setPermissionMode] = useState<PermissionMode>('default');
   const [pendingPermissionRequests, setPendingPermissionRequests] = useState<PendingPermissionRequest[]>([]);
   // The provider the composer sends under. Held here rather than read from
@@ -665,7 +665,7 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
 
   /** Model and reasoning effort recorded for the open session by the backend. */
   const [sessionSelection, setSessionSelection] = useState<SessionProviderSelection | null>(null);
-  const selectedSessionId = selectedSession?.id?.trim() || null;
+  const selectedSessionId = selectedSession?.id?.trim() || currentSessionId?.trim() || null;
   const selectedSessionProvider = selectedSession?.__provider ?? provider;
   const selectedSessionKey = selectedSessionId
     ? getSessionSelectionKey(selectedSessionProvider, selectedSessionId)

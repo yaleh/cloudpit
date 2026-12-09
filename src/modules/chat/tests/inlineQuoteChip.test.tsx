@@ -319,13 +319,12 @@ describe('locale key sets', () => {
   // gap-agy-composer-service-profile-rebind); the pin still catches any later
   // accidental add.
   // Re-measured again on 2026-12-09 when the composer model-selection gate and
-  // the failed-send row added `composer.modelSelectionPending` /
-  // `composer.modelSelectionFailed` / `composer.modelFallbackNotice` /
-  // `composer.dismissNotice` and `message.sendFailed` / `message.retrySend` to
-  // every locale (task gap-composer-model-selection-send-race-and-error-visibility).
-  const EN_KEY_SET_DIGEST = '5ebf26c62a365941c16a131de485b15e8f06754503be6721492c058608df72e7';
-  const ZH_KEY_SET_DIGEST = 'cbc2704f2cb8d05ed775c53ac042b5a4d00ebe59e74d56e2dee72bbb37640f16';
-
+  // failed-send row added their keys to every locale (task
+  // gap-composer-model-selection-send-race-and-error-visibility).
+  // Re-measured again on 2026-12-09 when the resident send-address copy strings
+  // were added to English and Simplified Chinese (task gap-agy-resident-address-copy).
+  const EN_KEY_SET_DIGEST = '1e77a8b40f53226df9c76be2d83038472ac8a3b8275938da9d93d67c80124ccc';
+  const ZH_KEY_SET_DIGEST = '444bec74fc2d4702c81cf696533696ff151e7bc5be39864ad60b291ea6333c45';
   it('keeps the en and zh-CN key sets unchanged', () => {
     assert.equal(digestOf(enChat), EN_KEY_SET_DIGEST, 'en key set unchanged');
     assert.equal(digestOf(zhChat), ZH_KEY_SET_DIGEST, 'zh-CN key set unchanged');

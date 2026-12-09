@@ -45,6 +45,8 @@
  *     `waitForChat: true` on an `open: 'session'` step waits for that route's first history
  *     fetch, so the first reading is a drawn conversation rather than a mounted empty one.
  *   · `drive`: one {@link ScenarioDriveStep} for `window.__cloudpitScenario.drive`.
+ *   · `residentAddress`: `read` or `copy`, a browser step that reads the resident address from the
+ *     real panel and host binding; `copy` clicks the product control and reads the clipboard.
  *   · `waitFor`: a page-state wait, readable when the state is produced by an async answer that
  *     a synchronous `drive` cannot observe. Currently `draftRewrite:<chip|loading|candidate|error>`.
  *     `timeoutMs` bounds it (default the boot budget).
@@ -79,6 +81,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { chromium } from 'playwright';
 
@@ -100,6 +103,7 @@ const PANEL_TIMEOUT_MS = 30_000;
  *   waitForChat?: boolean,
  *   waitForCards?: boolean,
  *   drive?: Record<string, unknown>,
+ *   residentAddress?: 'read' | 'copy',
  *   waitFor?: string,
  *   timeoutMs?: number,
  *   debugLog?: { set?: boolean, rewrite?: string, sessionId?: string },
@@ -183,6 +187,7 @@ function readScenario(file) {
 function stepAction(step) {
   if (typeof step.open === 'string') return `open:${step.open}`;
   if (step.reload === true) return 'reload';
+  if (step.residentAddress !== undefined) return `resident-address:${step.residentAddress}`;
   if (step.debugLog !== undefined) {
     if (step.debugLog.set !== undefined) return `debugLog:set:${String(step.debugLog.set)}`;
     return 'debugLog:rewrite';
@@ -254,7 +259,7 @@ function sameJson(a, b) {
  * @param {{ debugLogLines?: number | null, chatMessageCount?: number | null }} [previous]
  * @returns {string[]} one sentence per failed assertion (empty when every one held)
  */
-function expectationFailures(expect, reading, previous = {}) {
+export function expectationFailures(expect, reading, previous = {}) {
   const previousDebugLogLines = typeof previous.debugLogLines === 'number' ? previous.debugLogLines : null;
   const previousChatMessageCount = typeof previous.chatMessageCount === 'number' ? previous.chatMessageCount : null;
   /** @type {string[]} */
@@ -894,6 +899,32 @@ function expectationFailures(expect, reading, previous = {}) {
       case 'sidebarMounted': {
         const actual = reading.sidebar?.mounted === true;
         if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'residentAddressPresent': {
+        const actual = typeof reading.residentAddress?.displayed === 'string'
+          && reading.residentAddress.displayed.trim() !== '';
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'residentAddressMatchesBinding': {
+        const actual = reading.residentAddress?.matchesBinding === true;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'residentClipboardMatchesAddress': {
+        const address = reading.residentAddress?.displayed;
+        const clipboard = reading.residentAddress?.clipboard;
+        const actual = typeof address === 'string' && typeof clipboard === 'string'
+          && clipboard === address;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'residentCopyLabelIncludes': {
+        const actual = typeof reading.residentAddress?.copyLabel === 'string'
+          ? reading.residentAddress.copyLabel
+          : null;
+        if (actual === null || !actual.includes(String(expected))) fail(key, expected, actual);
         break;
       }
       case 'sidebarRowCount': {
@@ -1625,6 +1656,7 @@ async function runScenario(browser, scenario, options) {
     baseURL: options.baseUrl,
     viewport: options.viewport ?? { width: 1280, height: 800 },
   });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: options.baseUrl });
   await context.addInitScript(
     ({ token }) => {
       // The runtime lock: `localStorage['ui-scenario']='on'` is the operator-visible half of the
@@ -1865,6 +1897,85 @@ async function runScenario(browser, scenario, options) {
         continue;
       }
 
+      if (step.residentAddress !== undefined) {
+        await flushBatch();
+        let failure = null;
+        let residentAddress = null;
+        try {
+          if (step.residentAddress !== 'read' && step.residentAddress !== 'copy') {
+            throw new Error(`unsupported residentAddress action ${JSON.stringify(step.residentAddress)}`);
+          }
+          const badge = page.locator('[data-resident-badge]').first();
+          await badge.waitFor({ state: 'visible', timeout: BOOT_TIMEOUT_MS });
+          const panel = page.locator('[data-resident-panel]').first();
+          if (!(await panel.isVisible().catch(() => false))) await badge.click();
+          await panel.waitFor({ state: 'visible', timeout: PANEL_TIMEOUT_MS });
+          const address = page.locator('[data-resident-address]').first();
+          await address.waitFor({ state: 'visible', timeout: PANEL_TIMEOUT_MS });
+          const displayed = (await address.innerText()).trim();
+          const token = await page.evaluate(() => localStorage.getItem('auth-token'));
+          const response = await page.request.get('/api/session-hosts', {
+            headers: token ? { authorization: `Bearer ${token}` } : {},
+          });
+          if (!response.ok()) throw new Error(`GET /api/session-hosts answered ${response.status()}`);
+          /** @type {any} */
+          const listing = await response.json();
+          const routeSessionId = new URL(page.url()).pathname.split('/').filter(Boolean).at(-1);
+          const binding = (listing?.data?.hosts ?? [])
+            .flatMap((/** @type {any} */ host) => host.bindings ?? [])
+            .find((/** @type {any} */ candidate) => candidate.appSessionId === routeSessionId);
+          if (step.residentAddress === 'copy') {
+            await page.locator('[data-resident-copy]').click();
+            await page.waitForFunction(
+              () => /** @type {any} */ (globalThis).document
+                .querySelector('[data-resident-copy]')?.textContent?.toLowerCase().includes('copied') === true,
+              undefined,
+              { timeout: PANEL_TIMEOUT_MS },
+            );
+          }
+          const clipboard = step.residentAddress === 'copy'
+            ? await page.evaluate(() => /** @type {any} */ (globalThis).navigator.clipboard.readText())
+            : null;
+          residentAddress = {
+            appSessionId: routeSessionId ?? null,
+            providerSessionId: binding?.providerSessionId ?? null,
+            bindingAddress: binding?.sendAddress ?? null,
+            displayed,
+            matchesBinding: typeof binding?.sendAddress === 'string' && binding.sendAddress === displayed,
+            clipboard,
+            copyLabel: step.residentAddress === 'copy'
+              ? (await page.locator('[data-resident-copy]').innerText()).trim()
+              : null,
+          };
+        } catch (error) {
+          failure = error instanceof Error ? error.message : String(error);
+        }
+        const reading = {
+          ...withGatewayReading(await readSurface(page)),
+          residentAddress,
+        };
+        let screenshot = null;
+        if (step.checkpoint === true) {
+          const file = path.join(options.outDir, `step-${index + 1}-${stepAction(step).replace(/[:/]/g, '-')}.png`);
+          await page.screenshot({ path: file, fullPage: true });
+          screenshot = file;
+        }
+        const failures = failure === null
+          ? expectationFailures(step.expect ?? {}, reading, previousReading)
+          : [failure, ...expectationFailures(step.expect ?? {}, reading, previousReading)];
+        results.push({
+          index: index + 1,
+          action: stepAction(step),
+          ok: failures.length === 0,
+          failures,
+          checkpoint: step.checkpoint === true,
+          screenshot,
+          reading,
+        });
+        if (Array.isArray(reading.chat?.messages)) previousReading.chatMessageCount = reading.chat.messages.length;
+        continue;
+      }
+
       if (step.debugLog !== undefined) {
         // A NODE-SIDE step: the debug ledger is a server file, so neither the page nor its
         // `--mock-gateway` route can observe it. Playwright's request context bypasses page
@@ -2098,4 +2209,6 @@ async function main() {
   }
 }
 
-process.exitCode = await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  process.exitCode = await main();
+}
