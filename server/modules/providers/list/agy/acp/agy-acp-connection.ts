@@ -1,6 +1,6 @@
 import readline from 'node:readline';
 
-import { AppError, errorMessage } from '@/shared/utils.js';
+import { AppError, errorMessage, isRecord } from '@/shared/utils.js';
 
 import { startAgyAcpProcess, type AgyAcpProcess } from './agy-acp-process.js';
 
@@ -99,6 +99,43 @@ type PendingRequest = {
   method: string;
   /** The watchdog this request was opened with, or null in fixed mode. */
   watchdog: AgyAcpRequestWatchdog | null;
+  /** When the request was written; the elapsed reading is measured from here. */
+  startedAt: number;
+  /** When the last inbound frame arrived; the liveness reading a watchdog acts on. */
+  lastUpdateAt: number;
+};
+
+/**
+ * Which deadline cut a request short.
+ *
+ * The three are distinct instruments, not one knob at three values: `fixed` is
+ * one plain window over the whole request, `idle` is the watchdog's silence
+ * limit (restarted by every inbound frame), and `ceiling` is the watchdog's
+ * absolute total. Before this reading existed, all three surfaced only as the
+ * same sentence, so an operator could not tell a wedged agent from a healthy
+ * long turn that outlived a fixed window.
+ */
+export type AgyAcpTimeoutMode = 'fixed' | 'idle' | 'ceiling';
+
+/**
+ * The structured body a request timeout carries on `AppError.details`.
+ *
+ * It answers the question the flattened message could not: which window fired,
+ * how long the request actually ran, how long it had been silent, and how many
+ * tool calls were still in flight when it was cut off.
+ */
+export type AgyAcpTimeoutDetails = {
+  mode: AgyAcpTimeoutMode;
+  /** Total time the request waited before the deadline that fired. */
+  elapsedMs: number;
+  /** Time since the last inbound frame — the liveness reading a watchdog acts on. */
+  lastUpdateAgoMs: number;
+  /** Tool calls still in flight (`tool_call`/`tool_call_update` not yet terminal). */
+  inFlightToolCalls: number;
+  /** The idle window that fired; present only when `mode` is `idle`. */
+  idleMs?: number;
+  /** The absolute ceiling that fired; present only when `mode` is `ceiling`. */
+  ceilingMs?: number;
 };
 
 type NotificationHandler = (method: string, params: unknown) => void;
@@ -203,6 +240,18 @@ export class AgyAcpConnection {
   private readonly serverRequestHandlers = new Set<ServerRequestHandler>();
   private readonly exitHandlers = new Set<ExitHandler>();
   private readonly pending = new Map<number, PendingRequest>();
+  /**
+   * Tool calls the agent has announced but not yet reported terminal.
+   *
+   * ACP is one conversation per process, so this connection is also one turn
+   * boundary: a `tool_call`/`tool_call_update` whose `status` is not
+   * `completed`/`failed` is still running. The count is the reading a timeout
+   * reports so "alive but cut off mid-tool" is distinguishable from "silently
+   * gone". Reset at each `session/prompt`, because a previous turn that timed
+   * out may never have reported its tools terminal and those belong to that
+   * turn's reading, not this one's.
+   */
+  private readonly inFlightToolCalls = new Set<string>();
   private transport: AgyAcpTransport | null = null;
   private nextRequestId = 1;
   private closed = false;
@@ -275,8 +324,15 @@ export class AgyAcpConnection {
     timeout: number | AgyAcpRequestWatchdog = this.requestTimeoutMs,
   ): Promise<unknown> {
     this.requireUsable();
+    // A new prompt starts a new turn: its tool calls are its own. A previous
+    // turn that timed out may never have reported its tools terminal, and
+    // carrying them into this turn's reading would blame the wrong turn.
+    if (method === 'session/prompt') {
+      this.inFlightToolCalls.clear();
+    }
     const id = this.nextRequestId++;
     return new Promise<unknown>((resolve, reject) => {
+      const now = Date.now();
       const pending: PendingRequest = {
         resolve,
         reject,
@@ -284,17 +340,32 @@ export class AgyAcpConnection {
         idleTimer: null,
         method,
         watchdog: typeof timeout === 'number' ? null : timeout,
+        startedAt: now,
+        lastUpdateAt: now,
       };
       if (typeof timeout === 'number') {
         pending.timer = setTimeout(() => {
+          const firedAt = Date.now();
           this.pending.delete(id);
-          reject(agyAcpTimeoutError(method, `${timeout}ms`));
+          reject(agyAcpTimeoutError(method, `${timeout}ms`, {
+            mode: 'fixed',
+            elapsedMs: firedAt - pending.startedAt,
+            lastUpdateAgoMs: firedAt - pending.lastUpdateAt,
+            inFlightToolCalls: this.inFlightToolCalls.size,
+          }));
         }, timeout);
       } else {
         pending.timer = setTimeout(() => {
+          const firedAt = Date.now();
           this.pending.delete(id);
           clearPendingTimers(pending);
-          reject(agyAcpTimeoutError(method, `the ${timeout.ceilingMs}ms ceiling`));
+          reject(agyAcpTimeoutError(method, `the ${timeout.ceilingMs}ms ceiling`, {
+            mode: 'ceiling',
+            elapsedMs: firedAt - pending.startedAt,
+            lastUpdateAgoMs: firedAt - pending.lastUpdateAt,
+            inFlightToolCalls: this.inFlightToolCalls.size,
+            ceilingMs: timeout.ceilingMs,
+          }));
         }, timeout.ceilingMs);
         this.armIdleTimer(id, pending);
       }
@@ -311,7 +382,11 @@ export class AgyAcpConnection {
    * window lacked.
    */
   private touchWatchdogs(): void {
+    const now = Date.now();
     for (const [id, pending] of this.pending) {
+      // Every inbound frame is proof the agent is alive, so it also moves the
+      // "time since last update" reading a watchdog's error body reports.
+      pending.lastUpdateAt = now;
       if (pending.watchdog) {
         this.armIdleTimer(id, pending);
       }
@@ -327,12 +402,52 @@ export class AgyAcpConnection {
       clearTimeout(pending.idleTimer);
     }
     pending.idleTimer = setTimeout(() => {
+      const firedAt = Date.now();
       this.pending.delete(id);
       clearPendingTimers(pending);
       pending.reject(
-        agyAcpTimeoutError(pending.method, `the ${pending.watchdog?.idleMs}ms idle window`),
+        agyAcpTimeoutError(pending.method, `the ${pending.watchdog?.idleMs}ms idle window`, {
+          mode: 'idle',
+          elapsedMs: firedAt - pending.startedAt,
+          lastUpdateAgoMs: firedAt - pending.lastUpdateAt,
+          inFlightToolCalls: this.inFlightToolCalls.size,
+          idleMs: pending.watchdog?.idleMs,
+        }),
       );
     }, pending.watchdog.idleMs);
+  }
+
+  /**
+   * Maintains the in-flight tool-call set from one inbound notification.
+   *
+   * ACP reports a tool's life on `session/update` with `sessionUpdate`
+   * `tool_call` (announced) or `tool_call_update` (progressed); `status`
+   * `completed`/`failed` is the terminal pair, and every other status — or an
+   * absent one on the initial `tool_call` — means the call is still running.
+   * The count is read when a window fires, so it follows the same vocabulary
+   * the transcript normalizer maps.
+   */
+  private observeToolCall(frame: InboundFrame): void {
+    if (frame.method !== 'session/update') {
+      return;
+    }
+    const params = isRecord(frame.params) ? frame.params : null;
+    const update = params && isRecord(params.update) ? params.update : null;
+    if (!update) {
+      return;
+    }
+    if (update.sessionUpdate !== 'tool_call' && update.sessionUpdate !== 'tool_call_update') {
+      return;
+    }
+    const toolCallId = typeof update.toolCallId === 'string' ? update.toolCallId : null;
+    if (!toolCallId) {
+      return;
+    }
+    if (update.status === 'completed' || update.status === 'failed') {
+      this.inFlightToolCalls.delete(toolCallId);
+    } else {
+      this.inFlightToolCalls.add(toolCallId);
+    }
   }
 
   /** Sends one notification (no reply is expected). */
@@ -411,6 +526,7 @@ export class AgyAcpConnection {
       // A frame that is not a reply is the agent still working — that is the
       // liveness signal a watchdog request's idle window is armed on.
       this.touchWatchdogs();
+      this.observeToolCall(frame);
       if (hasId) {
         this.dispatchServerRequest(frame.id as number | string, frame.method, frame.params);
       } else {
@@ -501,10 +617,15 @@ export function agyAcpErrorReason(error: unknown): string {
 }
 
 /** The failure one expired window produces; `window` names which one ran out. */
-function agyAcpTimeoutError(method: string, window: string): AppError {
+function agyAcpTimeoutError(
+  method: string,
+  window: string,
+  details: AgyAcpTimeoutDetails,
+): AppError {
   return new AppError(`agy ACP did not answer ${method} within ${window}`, {
     code: 'AGY_ACP_REQUEST_TIMEOUT',
     statusCode: 504,
+    details,
   });
 }
 
