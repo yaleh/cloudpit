@@ -1,7 +1,7 @@
 ---
 id: gap-transcript-follow-subpixel-reattach-and-settle
 title: 修复 transcript sub-pixel 上滚误 reattach 与初始 settle / scroll echo 竞态
-status: todo
+status: ready
 labels:
   - gap
   - defect
