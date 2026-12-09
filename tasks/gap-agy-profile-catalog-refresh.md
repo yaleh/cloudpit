@@ -49,10 +49,13 @@ Use a fake catalog source that returns an old list first and a new list after th
 - server/modules/providers/list/agy/host/agy-profile-catalog.ts
 - server/modules/providers/list/agy/host/agy-host-driver.provider.ts
 - server/modules/providers/list/agy/agy.provider.ts
+- server/modules/providers/services/provider-models.service.ts
 - server/modules/providers/provider.routes.ts
 - server/modules/providers/tests/agy-model-catalog-refresh.test.ts (new)
 - server/modules/providers/tests/provider.routes.test.ts
+- src/shared/api/clientCore.ts
 - src/modules/chat-session/hooks/useChatProviderState.ts
+- src/modules/chat-composer/composer/ChatComposer.tsx
 - src/modules/chat-composer/composer/menus/ComposerModelMenu.tsx
 - src/modules/chat/ChatInterface.tsx
 - src/modules/chat/tests/modelCatalogRefresh.test.tsx (new)
