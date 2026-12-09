@@ -18,8 +18,8 @@ goal_ac: AC-345
 
 ```
 f=e2e/voice-realtime-intent-control.spec.ts
-[ -f "$f" ] || { echo &quot;缺判据文件：$f&quot; &gt;&amp;2; exit 1; }
-DASHSCOPE_API_KEY= npx playwright test &quot;$f&quot;
+[ -f "$f" ] || { echo "缺判据文件：$f" >&2; exit 1; }
+DASHSCOPE_API_KEY= npx playwright test "$f"
 ```
 
 退出 1，而且不是产品读数红——Playwright 在加载阶段就报
@@ -58,7 +58,7 @@ import { publishVoiceUpstreamEndpoint } from './support/voice-upstream-endpoint'
 
 ## AC
 
-- [ ] AC1（判据直测）：`cd /data/home/yale/work/claudecodeui && f=e2e/voice-realtime-intent-control.spec.ts; [ -f &quot;$f&quot; ] || { echo &quot;缺判据文件：$f&quot; &gt;&amp;2; exit 1; }; DASHSCOPE_API_KEY= npx playwright test &quot;$f&quot;` 退出 0，输出含 `8 passed`，不含 `Unexpected keyword 'import'`，wall clock < 420000 ms（AC-345 记录声明的 timeoutMs）。
+- [ ] AC1（判据直测）：`cd /data/home/yale/work/claudecodeui && f=e2e/voice-realtime-intent-control.spec.ts; [ -f "$f" ] || { echo "缺判据文件：$f" >&2; exit 1; }; DASHSCOPE_API_KEY= npx playwright test "$f"` 退出 0，输出含 `8 passed`，不含 `Unexpected keyword 'import'`，wall clock < 420000 ms（AC-345 记录声明的 timeoutMs）。
 - [ ] AC2（七个文件可加载）：`DASHSCOPE_API_KEY= npx playwright test e2e/live-voice-stream-representation.spec.ts e2e/voice-output-e2e-harness.spec.ts e2e/voice-realtime-continuous-experience.spec.ts e2e/voice-realtime-double-drop.spec.ts e2e/voice-realtime-intent-control.spec.ts e2e/voice-realtime-scripted-scenarios.spec.ts e2e/voice-realtime-segmented-replay-20261012.spec.ts --list` 退出 0，输出无 `SyntaxError` / `Unexpected keyword`，`Total:` 行的 `in 7 files` 且 tests 计数 > 0。
 - [ ] AC3（只动 import 结构）：`git diff --name-only develop...HEAD | sort` 只含上述 7 个 spec 与 `tasks/gap-ac345-voice-spec-import-splice-parse-failure.md`；`git diff --numstat develop...HEAD -- e2e/*.spec.ts` 每个文件 changed lines ≤ 3；`git diff develop...HEAD -- e2e/*.spec.ts | grep -E '^\+[^+].*(test\.skip|test\.fail|fixme)'` 输出 0 行。
 - [ ] AC4（不是单次抖动）：同一 AC-345 判据连续运行两次都退出 0，且各输出 `8 passed`。
