@@ -36,9 +36,16 @@ const THOUGHT_BLOCK_SUFFIX = '#thought';
  * names them `<message-id>:<segment>`. The turn half is what every block of one
  * turn shares, so it is the key to scope a reply to. The value is documented as
  * opaque, but this is the one place that needs its two-level shape, and it is the
- * owner of that shape (the driver) that defines it. A key with no segment half is
- * its own turn, which is the right answer for a provider that mints one block per
- * turn.
+ * owner of that shape (the driver) that defines it.
+ *
+ * A key with NO segment half carries no turn identity: `null`, not "its own
+ * turn". Opaque block ids exist (codex names a block by its item id alone), and
+ * reading each of those as a separate turn would both miss every same-turn row
+ * (they never share an id) and degenerate the boundary below — the last row of
+ * the page is always "a different turn", so the range would be empty and the
+ * user-ordinal fallback that correctly folds an echo for those providers would
+ * never be reached. Only a structural `<separator><digits>` suffix is evidence
+ * that a key names a turn and a segment within it.
  */
 export function turnIdentityOfBlock(blockKey: string | undefined): string | null {
   if (!blockKey) {
@@ -55,7 +62,7 @@ export function turnIdentityOfBlock(blockKey: string | undefined): string | null
   }
 
   const dash = /^(.*)-\d+$/.exec(withoutThought);
-  return dash ? dash[1] : withoutThought;
+  return dash ? dash[1] : null;
 }
 
 /** How the turn range below was found — the probe's reading, and the falsification arm's. */
@@ -132,10 +139,13 @@ function serverRowsAfterPreviousKnownTurn(
  * The server rows of the turn `message` belongs to, or `null` when this page does
  * not carry that turn.
  *
- * Identity first, then the boundary the earlier turn's labels draw, then — only
- * for a page that carries no labels at all — the old count-of-user-rows walk. The
- * fallback keeps unkeyed providers (codex / cursor / opencode) exactly where they
- * were; it is not the rule for a keyed row.
+ * Identity first, then the boundary the earlier turn's labels draw, then the old
+ * count-of-user-rows walk. The fallback is reached when the live row's key carries
+ * no turn identity (an opaque per-block id) and when the page carries no identity
+ * at all — `turnIdentityOfBlock` reads only structural `<separator><digits>` keys,
+ * so it never mistakes an opaque id for a turn. That keeps unkeyed and
+ * opaque-keyed providers (codex / cursor / opencode) exactly where they were; it
+ * is not the rule for a turn labellable row.
  */
 export function findServerTurnRangeFor(
   message: NormalizedMessage,

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { act, renderHook } from '@testing-library/react';
 import { describe, it, vi } from 'vitest';
 
-import { useSessionStore } from '@/modules/chat-session';
+import { turnIdentityOfBlock, useSessionStore } from '@/modules/chat-session';
 import type { NormalizedMessage } from '@/shared/types';
 
 /**
@@ -331,5 +331,25 @@ describe('two adjacent turns that both have a user row stay two replies', () => 
       2,
       `two turns that read the same are two replies, got: ${describeRows(rows)}`,
     );
+  });
+});
+
+describe('only a structural segment half names a turn', () => {
+  /**
+   * An opaque block id (codex names a block by its item id alone) must not be
+   * read as "its own turn": its rows never share an id, so identity would never
+   * match, and the after-previous boundary would name the page's last row as the
+   * previous turn and return an empty range — suppressing the user-ordinal
+   * fallback that folds an echo for such providers. `workSegmentAnchorStability`
+   * pins the product consequence (a realtime duplicate must still fold); this is
+   * the unit-level reading of the rule that keeps it reachable.
+   */
+  it('returns null for an opaque key and the turn half for a segmented key', () => {
+    assert.equal(turnIdentityOfBlock('block-a1'), null);
+    assert.equal(turnIdentityOfBlock('item_0f3a91'), null);
+    assert.equal(turnIdentityOfBlock(undefined), null);
+    assert.equal(turnIdentityOfBlock('agy-2-1'), 'agy-2');
+    assert.equal(turnIdentityOfBlock('agy-2-1#thought'), 'agy-2');
+    assert.equal(turnIdentityOfBlock('msg_01ABC:3'), 'msg_01ABC');
   });
 });

@@ -55,6 +55,7 @@ export { resolveLatestPagePagination } from '@/modules/chat-session/utils/sessio
 export { safeLocalStorage } from '@/modules/chat-session/utils/session/chatStorage';
 export { selectActiveTasks } from '@/modules/chat-session/hooks/useSessionActivity';
 export { subscribeTargetFor } from '@/modules/chat-session/utils/session/replayCursor';
+export { turnIdentityOfBlock } from '@/modules/chat-session/utils/session/turnEchoMembership';
 export { useActivityControls } from '@/modules/chat-session/hooks/useActivityControls';
 export { useActivityDockTurn } from '@/modules/chat-session/hooks/useActivityDockTurn';
 export { useActivityFreshness } from '@/modules/chat-session/hooks/useActivityFreshness';
