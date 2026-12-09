@@ -42,8 +42,8 @@ import path from 'node:path';
 
 import { expect, request, test, type APIRequestContext, type Page } from '@playwright/test';
 
-import {
 import { publishVoiceUpstreamEndpoint } from './support/voice-upstream-endpoint';
+import {
   captionCompleted,
   speechStopped,
   startScriptedUpstream,
