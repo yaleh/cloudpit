@@ -1,7 +1,7 @@
 ---
 id: gap-provider-skill-front-matter-silent-skip
 title: '插件 SKILL.md front-matter 含未加引号的 ": " 时被静默丢弃：12 条 /quay:* 只剩 11 条且日志里没有任何痕迹'
-status: todo
+status: ready
 labels:
   - gap
   - defect
