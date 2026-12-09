@@ -2,7 +2,7 @@
 id: gap-agy-resident-address-copy
 title: agy 常驻会话的地址格是空的：peerName 只有 Claude 有，agy 的可投递地址是
   provider_session_id（磁盘判据填，文案点名 agy send_message）
-status: needs-human
+status: todo
 labels:
   - gap
   - defect
