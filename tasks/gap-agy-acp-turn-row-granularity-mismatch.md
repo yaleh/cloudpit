@@ -2,7 +2,7 @@
 id: gap-agy-acp-turn-row-granularity-mismatch
 title: agy 同一段正文在 Think 前后各出现一次：live 一回合一行（累计 2841
   字符、首块时刻）与历史一步一行（丢工具步正文）粒度不同构，须按 tool_call 切段 + 历史先出正文行
-status: todo
+status: ready
 labels:
   - gap
   - defect
