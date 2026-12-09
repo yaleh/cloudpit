@@ -1,7 +1,7 @@
 ---
 id: gap-ac486-resident-only-criterion-supersede
 title: AC-486：resident-only 裁定后 supersede 已删除的 per-run 判据并固化取代链
-status: ready
+status: done
 labels:
   - gap
 parent: null
