@@ -51,16 +51,44 @@ Error: listen EADDRINUSE: address already in use 127.0.0.1:26522
 
 ## AC
 
-- [ ] AC1 判据整链连续 ≥3 次 exit 0（净检出；命令逐字不改，不得用 `--grep`/skip 缩短）：`npx playwright test e2e/voice-realtime-live-session-send.spec.ts e2e/voice-realtime-upload-fixture.spec.ts e2e/voice-realtime-composer-embedded.spec.ts && npx vitest run src/modules/chat/tests/composerCompactTier.test.tsx src/modules/chat/voice-realtime && npx playwright test e2e/mobile-workspace-composer-layout.spec.ts -g " idle "`。逐次登记 `git rev-parse HEAD^{tree}`、exit code、总 wall time，以及每次 run 打印/记录的实际 voice 上游承担端口。
-- [ ] AC2 端点「先绑定后发布」且读回可证：最终树里 (i) `VOICE_REALTIME_ENDPOINT` 的机器来源不再是 `deriveVoiceUpstreamPort` 的 probe-then-release 结果（`grep` 能指认该派生不再供给端点，或该函数已删除/改为别的职责）；(ii) 端点值来自一个**已 listening** 的 listener 的 `address().port`（或 config 进程从评估期就持有的 relay 端口），服务端按连接读取；(iii) 13 个绑定 spec 全部走新路径（`grep` 无遗留「读固定 `QUAY_E2E_VOICE_REALTIME_PORT` 后绑定」的组合）。读回命令与原文入档。
-- [ ] AC3 承重（至少一条真红 + 一条对照）：外部进程在 run 前占住旧派生候选（对 `…/quay-e2e-1Zdxed` 的 26522 及相邻若干候选，`127.0.0.1` 与 `0.0.0.0` 双绑）时，新方案判据 exit 0；把 config 还原成 probe-then-release 的旧树在同样外部占用下以 `EADDRINUSE 127.0.0.1:<port>` 红（两次读数逐字入档；若时序无法稳定构造，按 Proposal 的替代结构性读数入档并说明）。此外至少各跑一次 helper 类（如 `e2e/voice-realtime-capture-ready-status.spec.ts`）与手写类（如 `e2e/voice-realtime-turn-unanswered.spec.ts`）各一个 spec，均 exit 0，证明 13 个绑定点没有漏改。
-- [ ] AC4 判定面未弱化：`git diff develop --name-only` 全部落在 `## Touches`；`git diff develop -- 'e2e/*.spec.ts' | grep -c '^-.*expect('` = 0；diff 内无新增 `retries` / `test.skip` / `page.route(` / `reuseExistingServer: true`；`goals/**` 一个字节未动（`git diff develop -- goals/ | wc -c` = 0）；`npm run typecheck` exit 0；oversize/architecture 棘轮不因本任务新增越界文件。
+- [x] AC1 判据整链连续 ≥3 次 exit 0（净检出；命令逐字不改，不得用 `--grep`/skip 缩短）：`npx playwright test e2e/voice-realtime-live-session-send.spec.ts e2e/voice-realtime-upload-fixture.spec.ts e2e/voice-realtime-composer-embedded.spec.ts && npx vitest run src/modules/chat/tests/composerCompactTier.test.tsx src/modules/chat/voice-realtime && npx playwright test e2e/mobile-workspace-composer-layout.spec.ts -g " idle "`。逐次登记 `git rev-parse HEAD^{tree}`、exit code、总 wall time，以及每次 run 打印/记录的实际 voice 上游承担端口。
+  - 证据：最终树 `83fd5eef159c479a07af51871dbecae92caad661`，工作树干净，外部占位进程（持 0.0.0.0:26518–26530）全程存活。
+    - A：exit 0，wall 205s，ports 2587 / 31755 / 23145；`19 passed (2.9m)`、`Test Files 22 passed`/`Tests 219 passed`、`6 passed (25.8s)`。
+    - B：exit 0，wall 207s，ports 12173 / 11795 / 22747；`19 passed (2.9m)`、`22 files / 219 tests`、`6 passed (26.1s)`。
+    - C：exit 0，wall 210s，ports 32451 / 10221 / 33033；`19 passed (3.0m)`、`22 files / 219 tests`、`6 passed (25.9s)`。
+  - 另有同实现（仅三行注释差异前）的 tree `45dfefc93261152b08e0272c2546f4a09a30011f` 连续 3 次 exit 0：211s（ports 10393/10541/15425）、205s（20481/25619/9759）、206s（30579/26653/1577），同样在占位进程下。
+- [x] AC2 端点「先绑定后发布」且读回可证：最终树里 (i) `VOICE_REALTIME_ENDPOINT` 的机器来源不再是 `deriveVoiceUpstreamPort` 的 probe-then-release 结果（`grep` 能指认该派生不再供给端点，或该函数已删除/改为别的职责）；(ii) 端点值来自一个**已 listening** 的 listener 的 `address().port`（或 config 进程从评估期就持有的 relay 端口），服务端按连接读取；(iii) 13 个绑定 spec 全部走新路径（`grep` 无遗留「读固定 `QUAY_E2E_VOICE_REALTIME_PORT` 后绑定」的组合）。读回命令与原文入档。
+  - 证据 (i)：`grep -rn "deriveVoiceUpstreamPort\|voiceUpstreamPortCandidates\|QUAY_E2E_VOICE_REALTIME_PORT" playwright.config.ts e2e server` → **count=0**（函数与候选表已删除，三处旧注释也已改指 endpoint 文件）。
+  - 证据 (ii)：`server/index.ts:1027 const upstreamEndpoint = resolveVoiceRealtimeEndpoint(process.env);`，位于 `buildVoiceRealtimeSeams`（连接处理 `server/index.ts:1672` 每连接调用）；解析器叶子 `server/modules/voice-realtime/connection/voice-realtime-endpoint.ts` 先取非空 `VOICE_REALTIME_ENDPOINT`，否则按连接读取 `VOICE_REALTIME_ENDPOINT_FILE`。spec 侧 `publishVoiceUpstreamEndpoint(port)` 拒绝非正整数，只接受 `startScriptedUpstream(0)` / `startFakeUpstream(0)` 解析后 listener 的 `address().port`（`e2e/support/voice-upstream-endpoint.ts`）。
+  - 证据 (iii)：13 个 spec 均有 1 处 `startScriptedUpstream(0)`/`startFakeUpstream(0)` 和 1 处 `publishVoiceUpstreamEndpoint(upstream.port())`（`publish` 调用数 13）；`QUAY_E2E_VOICE_REALTIME_PORT` 功能读取 0。手写 fake 新增 `port()`（`server.address()` / `http.address()`）；double-drop 与 segmented-replay 的 `standInHost` 改读已发布端点。
+- [x] AC3 承重（至少一条真红 + 一条对照）：外部进程在 run 前占住旧派生候选（对 `…/quay-e2e-1Zdxed` 的 26522 及相邻若干候选，`127.0.0.1` 与 `0.0.0.0` 双绑）时，新方案判据 exit 0；把 config 还原成 probe-then-release 的旧树在同样外部占用下以 `EADDRINUSE 127.0.0.1:<port>` 红（两次读数逐字入档）。此外至少各跑一次 helper 类与手写类各一个 spec，均 exit 0，证明 13 个绑定点没有漏改。
+  - 证据（占位）：`/tmp/ac323-occupy.js` 在 0.0.0.0 上持 26518–26530（26520/26521/26530 已被宿主邻居占用，正好复现 Proposal 记录的密集邻居）；26522 由本进程持有；同一时刻再绑 `127.0.0.1:26522` 返回 `EADDRINUSE`（通配绑定覆盖回环）。
+  - 新方案对照：AC1 的三次最终树 run 均在占位下 exit 0，实际端口 2587/31755/23145、12173/11795/22747、32451/10221/33033，从不是 26522。
+  - 旧方案真红：旧树 worktree `/data/home/yale/work/claudecodeui-worktrees/ac323-old-probe`（develop `b81571559`，仍是 probe-then-release），`QUAY_E2E_VOICE_REALTIME_PORT=26522 npx playwright test e2e/voice-realtime-composer-embedded.spec.ts` → exit 1，3s，逐字 `Error: listen EADDRINUSE: address already in use 127.0.0.1:26522`、`1 failed`、`6 did not run`。（旧树的派生候选随 mkdtemp dataDir 变化，故用 env 钉住 26522 使对照确定化；这与原始红是同一机制、同一端口、同一报错。）
+  - 漏改回归：helper 类 `e2e/voice-realtime-capture-ready-status.spec.ts` exit 0，`1 passed (11.4s)`，bound 27711；手写类 `e2e/voice-realtime-turn-unanswered.spec.ts` exit 0，`2 passed (23.8s)`，bound 17057；两者均在占位进程存活时运行。
+- [x] AC4 判定面未弱化：`git diff develop --name-only` 全部落在 `## Touches`；`git diff develop -- 'e2e/*.spec.ts' | grep -c '^-.*expect('` = 0；diff 内无新增 `retries` / `test.skip` / `page.route(` / `reuseExistingServer: true`；`goals/**` 一个字节未动（`git diff develop -- goals/ | wc -c` = 0）；`npm run typecheck` exit 0；oversize/architecture 棘轮不因本任务新增越界文件。
+  - 证据：changed files = 17 个实现/夹具文件 + 本任务卡，全部列入 Touches；removed `expect(` 行数 = 0；新增禁用 token = 0；`goals/` diff 字节 = 0；`npm run typecheck` exit 0；`server/index.ts` 仍为 2980 行（= 棘轮基线），新文件均 < 800；`architecture-ratchet.test.ts` 6/6 pass、`server-import-cycle-budget.test.ts` 20/20 pass（`sccs=[]`）。
 
 ## DoD
 
 真实落地：判据在**有并发负载/端口压力**的条件下仍连续为绿（这正是 00:13 判红的条件），且端点交接由一次「外部占用旧候选仍绿 / 旧方案同占用红」的配对读数证明承重，不是靠重试、加 sleep 或放宽断言。完成记录须逐字保留 `2026-12-09T00:13:16.012Z` 的失败读数（两处 `error-context.md` 原文、`EADDRINUSE 127.0.0.1:26522`、`9 did not run`/`8 passed (1.0m)`、treeSha `13ec046e…`），并写明上一轮 dataDir 派生只修了仓内 run 间相撞、没修 probe-then-release 窗口。
 
 ⛔ 不得用 `retries`、`test.skip`、`page.route(`、`reuseExistingServer: true`、改判据命令或改任何 `expect` 换绿。若 AC1 在净检出上稳定红且指向产品面，停手上报置 `needs-human`，不得把环境红写成产品绿。
+
+## Evidence — 2026-12-09 完成记录（失败读数原文保留）
+
+原始红（`2026-12-09T00:13:16.012Z`，event `19ee34c2-15b0-47bd-9ca8-3e21d7bf2224`，treeSha `13ec046e00d544e4f490515929165912f8df326b`）：
+
+- `/home/yale/.cache/quay-e2e-tmp/quay-e2e-1Zdxed/test-results/voice-realtime-composer-em-a88c7--carries-the-model-selector/error-context.md`
+- `/home/yale/.cache/quay-e2e-tmp/quay-e2e-1Zdxed/test-results/voice-realtime-live-sessio-21270-nd-lands-with-no-draft-step/error-context.md`
+
+```
+Error: listen EADDRINUSE: address already in use 127.0.0.1:26522
+```
+
+run 汇总尾部逐字：`9 did not run` / `8 passed (1.0m)`。
+
+上一轮 `gap-ac323-warmup-fetch-retry-and-voice-port-collision-stabilize` 的 dataDir 派生只消除了仓内两个 run 相撞；端口仍是 probe-then-release — config 评估时探测到 26522 空闲后释放，spec 的 `beforeAll` 约 5.4s 后才绑定，窗口内宿主任何 listener 都能拿走该号。本次修复把「选号」从 config 移到「绑定之后」：spec 先 `listen(0)` 并保持绑定，再把内核实际分配的 `address().port` 写入 per-run endpoint 文件；服务端每连接读取该文件。号码在发布前已被持有，因此外部占用旧候选不再能击穿判据（AC3 的配对读数）。
 
 该轴仍暗,理由:本任务只改 e2e 夹具的端口交接与 criterion-only 的 endpoint 读取缝，不新增或搬迁模块依赖，无 L_D/L_G 可读。
 
@@ -69,6 +97,7 @@ Error: listen EADDRINUSE: address already in use 127.0.0.1:26522
 - playwright.config.ts（端点发布：去掉 probe-then-release 供给端点）
 - server/index.ts（若 endpoint 文件在既有的按连接 seam 处解析）
 - server/modules/voice-realtime/connection/voice-realtime-settings.ts（若解析器落在 voice-realtime 叶子）
+- server/modules/voice-realtime/connection/voice-realtime-endpoint.ts（new：按连接解析固定端点或端点文件的叶子）
 - server/modules/voice-realtime/index.ts（叶子导出，若新增模块）
 - e2e/support/voice-upstream-endpoint.ts（new：先绑定后发布端点的共享 helper）
 - e2e/voiceRealtimeScriptedUpstream.ts（9 个 scripted spec 的共享假上游）
