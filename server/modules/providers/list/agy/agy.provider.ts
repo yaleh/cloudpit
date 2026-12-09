@@ -4,6 +4,7 @@ import { AgyProviderModels } from '@/modules/providers/list/agy/agy-models.provi
 import { AgyShellProvider } from '@/modules/providers/list/agy/agy-shell.provider.js';
 import { AgySkillsProvider } from '@/modules/providers/list/agy/agy-skills.provider.js';
 import { AgyHostDriver } from '@/modules/providers/list/agy/host/agy-host-driver.provider.js';
+import { readAgyAvailableCommandsUnion } from '@/modules/providers/list/agy/host/agy-resident-state.js';
 import { AgySessionSynchronizer } from '@/modules/providers/list/agy/sessions/agy-session-synchronizer.provider.js';
 import { AgySessionsProvider } from '@/modules/providers/list/agy/sessions/agy-sessions.provider.js';
 import { AbstractProvider } from '@/modules/providers/shared/base/abstract.provider.js';
@@ -17,6 +18,7 @@ import type {
 } from '@/shared/types.js';
 import type {
   IProviderAuth,
+  IProviderCommands,
   IProviderHostDriver,
   IProviderMcp,
   IProviderModels,
@@ -105,6 +107,21 @@ export class AgyProvider extends AbstractProvider {
   readonly sessionSynchronizer: IProviderSessionSynchronizer = new AgySessionSynchronizer();
   readonly shell: IProviderShell = new AgyShellProvider();
   readonly tokenUsage: IProviderTokenUsage = agyTokenUsage;
+
+  /**
+   * The commands the live ACP server advertised for its resident sessions.
+   *
+   * The reading is per-conversation state the host driver owns, so this facet is
+   * a thin merge over it: the composer fetches one list and the route answers an
+   * empty one before any resident session has been opened. Nothing here executes
+   * a command — a provider command is inserted into the composer like a skill.
+   */
+  readonly commands: IProviderCommands = {
+    listCommands: async (options) => readAgyAvailableCommandsUnion(
+      this.residentHostDriver.readAvailableCommands(),
+      options?.sessionId,
+    ),
+  };
 
   /**
    * Process ownership: one `agy acp` process per app session.

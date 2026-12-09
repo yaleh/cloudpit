@@ -689,3 +689,48 @@ test('(e) agy declares resident only with measured features and mounts the drive
       + `features=${JSON.stringify(row.residentFeatures)}`,
   );
 });
+
+// ---------------------------
+//--------------- (g) THE ADVERTISED COMMANDS SURVIVE THE NO-TURN EARLY RETURN ------------
+test('(g) an available_commands_update sent with no turn in flight is stored on the resident session', async () => {
+  const rig = await createFakeRig();
+  try {
+    // The fake emits the frame right after its `session/new` reply and before it
+    // accepts any prompt — the same ordering the real 1.5.25 server produced.
+    // At that instant the driver has no active turn (and so no writer), which is
+    // exactly the branch that used to `return` before reading the frame.
+    const writer = createWriter();
+    await rig.driver.run('agy-m2-session', turn('Say exactly: AGY_M2_ONE'), writer, createContext());
+
+    await waitFor(
+      () => rig.driver.readSession('agy-m2-session').availableCommands !== null,
+      'the driver to store the advertised commands',
+    );
+    const reading = rig.driver.readSession('agy-m2-session');
+    assert.ok(reading.sessionId, 'the commands frame must belong to the real ACP session');
+    assert.deepEqual(
+      reading.availableCommands,
+      [
+        { name: 'goal', description: 'Run until the specified goal is completely finished.' },
+        { name: 'swarm', description: 'Run a swarm of agents working in parallel.' },
+        { name: 'quay:execute', description: 'Drive a quay task toward done.' },
+      ],
+      'the same advertised entries must be readable back from the resident session',
+    );
+    // The control frame is not a transcript row: it must not have leaked into
+    // the turn's streamed frames.
+    assert.equal(
+      writer.frames.filter((frame) => frame.kind === 'stream_delta').length,
+      1,
+      'the advertised-commands frame must not become a transcript row',
+    );
+
+    console.log(
+      `[agy-resident] availableCommands=${reading.availableCommands
+        .map((command) => command.name)
+        .join(',')}`,
+    );
+  } finally {
+    await rig.dispose();
+  }
+});

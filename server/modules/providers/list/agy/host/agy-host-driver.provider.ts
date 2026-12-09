@@ -6,6 +6,7 @@ import {
 import {
   createAgyAcpStreamEnd,
   normalizeAgyAcpUpdate,
+  readAgyAcpAvailableCommands,
 } from '@/modules/providers/list/agy/acp/agy-acp-normalize.js';
 import {
   createAgyPermissionBroker,
@@ -25,6 +26,7 @@ import {
 import {
   beginAgyTurn,
   createAgyResidentSession,
+  setAgyAvailableCommands,
   settleAgyTurn,
   type AgyResidentSession,
 } from '@/modules/providers/list/agy/host/agy-resident-state.js';
@@ -40,6 +42,7 @@ import type {
   HostResidentStartResult,
   HostTurnInput,
   ProcessHost,
+  ProviderCommand,
   ProviderRuntimeContext,
   ProviderRuntimeWriter,
   SessionBinding,
@@ -461,6 +464,8 @@ export class AgyHostDriver implements IProviderHostDriver {
     /** The model the live ACP session was last set to (after the built-in fallback guard). */
     modelId: string | null;
     lastStopReason: string | null;
+    /** The commands the ACP server advertised for this conversation, or null. */
+    availableCommands: ProviderCommand[] | null;
     busy: boolean;
   } {
     const session = this.requireSession(appSessionId);
@@ -470,8 +475,23 @@ export class AgyHostDriver implements IProviderHostDriver {
       sessionId: session.sessionId,
       modelId: session.modelId,
       lastStopReason: session.lastStopReason,
+      availableCommands: session.availableCommands,
       busy: session.pending !== null,
     };
+  }
+
+  /**
+   * The advertised commands of every bound resident session.
+   *
+   * The provider's `commands` facet merges this reading into the slash menu;
+   * a session whose runtime advertised nothing yet reports `null`, which
+   * contributes no entries rather than an error.
+   */
+  readAvailableCommands(): Array<{ appSessionId: string; commands: ProviderCommand[] | null }> {
+    return [...this.sessions.values()].map((session) => ({
+      appSessionId: session.appSessionId,
+      commands: session.availableCommands,
+    }));
   }
 
   /**
@@ -508,6 +528,18 @@ export class AgyHostDriver implements IProviderHostDriver {
       if (!session || !update) {
         return;
       }
+      const updateKind = typeof update.sessionUpdate === 'string' ? update.sessionUpdate : '';
+      // The ACP server advertises the session's slash commands in a frame that
+      // arrives right after `session/new` — BEFORE any turn exists. Reading it
+      // here, ahead of the active-turn guard below, is what keeps the provider's
+      // own commands from being discarded: at this moment there is no writer to
+      // forward them to, and they are not transcript rows anyway.
+      if (updateKind === 'available_commands_update') {
+        const advertised = readAgyAcpAvailableCommands(update);
+        if (advertised) {
+          setAgyAvailableCommands(session, advertised);
+        }
+      }
       const active = this.activeTurns.get(session.appSessionId);
       if (!active?.writer) {
         return;
@@ -518,7 +550,6 @@ export class AgyHostDriver implements IProviderHostDriver {
       // block. Without this, one turn's whole text accumulated into a single
       // row whose text never equals any single history row, and the refreshed
       // transcript drew the body a second time.
-      const updateKind = typeof update.sessionUpdate === 'string' ? update.sessionUpdate : '';
       if (updateKind === 'tool_call' || updateKind === 'tool_call_update') {
         this.advanceSegment(session.appSessionId, active);
       }

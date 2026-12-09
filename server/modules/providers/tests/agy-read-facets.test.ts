@@ -120,6 +120,7 @@ test('the registry mounts agy with every read facet and the resident host driver
   assert.ok(provider.models);
   assert.ok(provider.mcp);
   assert.ok(provider.skills);
+  assert.ok(provider.commands, 'the ACP-advertised command facet is mounted');
   assert.ok(provider.sessions);
   assert.ok(provider.sessionSynchronizer);
   assert.ok(provider.shell);
@@ -323,27 +324,71 @@ test('MCP reads the user-level config and refuses a project scope rather than fa
   }
 });
 
-test('skills discover workspace and user `.agents/skills` roots', async () => {
+test('skills cover `.agents/skills`, installed plugins and the bundled builtin trees, all slash-addressed', async () => {
   const sandbox = await createSandbox();
   try {
     const workspace = path.join(sandbox.dir, 'workspace');
-    const writeSkill = async (root: string, name: string): Promise<void> => {
-      const dir = path.join(root, '.agents', 'skills', name);
-      await mkdir(dir, { recursive: true });
-      await writeFile(path.join(dir, 'SKILL.md'), `---\nname: ${name}\ndescription: ${name} description\n---\nbody\n`);
+    const writeSkill = async (directory: string, name: string): Promise<void> => {
+      await mkdir(directory, { recursive: true });
+      await writeFile(
+        path.join(directory, 'SKILL.md'),
+        `---\nname: ${name}\ndescription: ${name} description\n---\nbody\n`,
+      );
     };
-    await writeSkill(workspace, 'workspace-skill');
-    await writeSkill(sandbox.home, 'user-skill');
+
+    // The four measured agent-skill style roots keep their layout; only the
+    // command prefix changed from `$` to `/`.
+    await writeSkill(path.join(workspace, '.agents', 'skills', 'workspace-skill'), 'workspace-skill');
+    await writeSkill(path.join(sandbox.home, '.agents', 'skills', 'user-skill'), 'user-skill');
+    // Installed plugin: the namespace is the plugin directory name.
+    await writeSkill(
+      path.join(sandbox.home, '.gemini', 'config', 'plugins', 'quay', 'skills', 'execute'),
+      'execute',
+    );
+    // Bundled builtin tree: `native_swarm`'s front-matter name is `swarm`.
+    await writeSkill(
+      path.join(sandbox.home, '.gemini', 'antigravity-cli', 'builtin', 'skills', 'native_swarm'),
+      'swarm',
+    );
+    // Bundled contrib tree.
+    await writeSkill(
+      path.join(
+        sandbox.home,
+        '.gemini',
+        'antigravity-cli',
+        'builtin',
+        'contrib',
+        'skills',
+        'document_deliverables',
+      ),
+      'document_deliverables',
+    );
 
     const previousHome = process.env.HOME;
     process.env.HOME = sandbox.home;
     try {
       const skills = await new AgySkillsProvider().listSkills({ workspacePath: workspace });
-      const names = skills.map((skill) => skill.name).sort();
-      assert.deepEqual(names, ['user-skill', 'workspace-skill']);
-      const workspaceSkill = skills.find((skill) => skill.name === 'workspace-skill');
-      assert.equal(workspaceSkill?.command, '$workspace-skill');
-      assert.equal(workspaceSkill?.provider, 'agy');
+      const commands = skills.map((skill) => skill.command).sort();
+      assert.deepEqual(commands, [
+        '/document_deliverables',
+        '/quay:execute',
+        '/swarm',
+        '/user-skill',
+        '/workspace-skill',
+      ]);
+      assert.deepEqual(
+        skills.filter((skill) => skill.command.startsWith('$')).map((skill) => skill.command),
+        [],
+        'agy commands are slash-addressed; no command may keep the old `$` prefix',
+      );
+      assert.equal(
+        skills.find((skill) => skill.name === 'execute')?.pluginName,
+        'quay',
+        'a plugin skill names the plugin that ships it',
+      );
+      assert.equal(skills.find((skill) => skill.name === 'execute')?.scope, 'plugin');
+      assert.equal(skills.find((skill) => skill.name === 'swarm')?.command, '/swarm');
+      assert.equal(skills.find((skill) => skill.name === 'workspace-skill')?.provider, 'agy');
     } finally {
       if (previousHome === undefined) {
         delete process.env.HOME;

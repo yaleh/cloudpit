@@ -106,6 +106,21 @@ const CONFIG_OPTIONS = [
   },
 ];
 
+/**
+ * The slash commands the fake ACP server advertises for a session.
+ *
+ * The real 1.5.25 server sends an `available_commands_update` frame right after
+ * `session/new`/`session/load` — before any turn exists. Reproducing that order
+ * is what lets the driver criterion prove the frame is read rather than dropped
+ * by the "no turn in flight" early return. `quay:execute` keeps the namespaced
+ * shape the real server advertises when a plugin is installed.
+ */
+const AVAILABLE_COMMANDS = [
+  { name: 'goal', description: 'Run until the specified goal is completely finished.' },
+  { name: 'swarm', description: 'Run a swarm of agents working in parallel.' },
+  { name: 'quay:execute', description: 'Drive a quay task toward done.' },
+];
+
 const AUTH_METHODS = [
   { id: 'oauth-personal', name: 'Log in with Google', description: 'Log in with your Google account' },
   {
@@ -436,6 +451,9 @@ const runAcp = () => {
 
   const emitUpdate = (update) => notify({ sessionId, update });
   const update = (value) => emitUpdate(value);
+  /** A `session/update` about a named session (a load answers with the caller's id). */
+  const emitUpdateFor = (targetSessionId, value) =>
+    writeLine({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: targetSessionId, update: value } });
 
   const handlePrompt = async (id, params) => {
     const text = promptText(params);
@@ -731,6 +749,12 @@ const runAcp = () => {
       log({ event: 'request', method: 'session/new' });
       sessionCwd = typeof message.params?.cwd === 'string' ? message.params.cwd : '';
       respond(message.id, sessionResult(sessionId, currentModels()));
+      // Measured order: the commands frame follows the session reply and
+      // arrives with no turn in flight.
+      emitUpdateFor(sessionId, {
+        sessionUpdate: 'available_commands_update',
+        availableCommands: AVAILABLE_COMMANDS,
+      });
       return;
     }
 
@@ -742,7 +766,12 @@ const runAcp = () => {
         respondError(message.id, -32000, 'Session not found');
         return;
       }
-      respond(message.id, sessionResult(message.params?.sessionId || sessionId, currentModels()));
+      const loadedSessionId = message.params?.sessionId || sessionId;
+      respond(message.id, sessionResult(loadedSessionId, currentModels()));
+      emitUpdateFor(loadedSessionId, {
+        sessionUpdate: 'available_commands_update',
+        availableCommands: AVAILABLE_COMMANDS,
+      });
       return;
     }
 
