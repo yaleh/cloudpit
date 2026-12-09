@@ -260,6 +260,12 @@ export class AgyAcpClient {
    * — still means one plain window over the whole turn, which is the shape the
    * env knob has always advertised.
    *
+   * Whichever window fires, the `AGY_ACP_REQUEST_TIMEOUT` error carries the
+   * resolved `idleMs`/`ceilingMs` (and the turn's live readings) on
+   * `details.mode`/`details.elapsedMs`/`details.lastUpdateAgoMs`/
+   * `details.inFlightToolCalls`, so a caller can tell the three instruments
+   * apart and read which one fired without a log excavation.
+   *
    * Precedence: `timeoutMs` → an explicit `idleTimeoutMs`/`ceilingMs` → the
    * operator's env fixed window → the default watchdog.
    */

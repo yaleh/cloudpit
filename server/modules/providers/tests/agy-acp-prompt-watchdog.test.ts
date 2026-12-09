@@ -13,12 +13,26 @@
  * These criteria drive a REAL `AgyAcpConnection` over an injected transport, so
  * the timer arithmetic under test is the production one, not a stub's.
  *
+ * The second half of the file pins the ERROR BODY: the timeout `AppError` must
+ * carry `details.mode`/`elapsedMs`/`lastUpdateAgoMs`/`inFlightToolCalls` (plus
+ * the fired window), the in-flight count must follow `tool_call` status, and
+ * the host driver must forward `code`/`statusCode`/`details` into its
+ * `kind: error` frame instead of flattening them to `content`.
+ *
  * Run directly:
  *   npx tsx --tsconfig server/tsconfig.json --test \
  *     server/modules/providers/tests/agy-acp-prompt-watchdog.test.ts
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+
+import type { IProviderHostDriverSink } from '@/shared/interfaces.js';
+import type {
+  ProcessHost,
+  ProviderRuntimeContext,
+  ProviderRuntimeWriter,
+  SessionBinding,
+} from '@/shared/types.js';
 
 process.env.JWT_SECRET ??= 'agy-acp-prompt-watchdog-test-secret';
 // The watchdog is the DEFAULT; an ambient knob from the operator's shell would
@@ -27,6 +41,7 @@ delete process.env.AGY_ACP_PROMPT_TIMEOUT_MS;
 delete process.env.AGY_ACP_PROMPT_IDLE_TIMEOUT_MS;
 delete process.env.AGY_ACP_PROMPT_CEILING_MS;
 
+const { AppError } = await import('@/shared/utils.js');
 const { AgyAcpConnection } = await import('@/modules/providers/list/agy/acp/agy-acp-connection.js');
 const {
   AgyAcpClient,
@@ -35,8 +50,12 @@ const {
   agyAcpPromptCeilingMs,
   agyAcpPromptIdleTimeoutMs,
 } = await import('@/modules/providers/list/agy/acp/agy-acp-client.js');
+const { AgyHostDriver } = await import(
+  '@/modules/providers/list/agy/host/agy-host-driver.provider.js'
+);
 
 type AgyAcpTransport = import('@/modules/providers/list/agy/acp/agy-acp-connection.js').AgyAcpTransport;
+type AgyAcpTimeoutDetails = import('@/modules/providers/list/agy/acp/agy-acp-connection.js').AgyAcpTimeoutDetails;
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -208,4 +227,306 @@ test('an explicit fixed timeout still wins and keeps the legacy cancel path', as
   );
   await connection.close();
   await wait(1);
+});
+
+// ---------------------------
+//--------------- THE ERROR BODY: THREE INSTRUMENTS, ONE SHAPE ------------
+/** Awaits a prompt that must time out, returning its `AppError` and details. */
+async function timeoutFailure(
+  start: Promise<unknown>,
+): Promise<{ error: InstanceType<typeof AppError>; details: AgyAcpTimeoutDetails }> {
+  try {
+    await start;
+  } catch (error) {
+    assert.ok(error instanceof AppError, 'the timeout path must reject with an AppError');
+    const details = error.details as AgyAcpTimeoutDetails;
+    assert.ok(details, 'the timeout AppError must carry structured details');
+    return { error, details };
+  }
+  throw new Error('expected the prompt to time out');
+}
+
+/** One `session/update` carrying a tool call, optionally with a terminal status. */
+function toolCallFrame(
+  sessionId: string,
+  toolCallId: string,
+  status?: string,
+): Record<string, unknown> {
+  return {
+    jsonrpc: '2.0',
+    method: 'session/update',
+    params: {
+      sessionId,
+      update: { sessionUpdate: 'tool_call', toolCallId, ...(status ? { status } : {}) },
+    },
+  };
+}
+
+test('the idle watchdog timeout carries mode:idle and its window', async () => {
+  const transport = createFakeTransport();
+  const connection = new AgyAcpConnection({ createTransport: () => transport });
+  const client = new AgyAcpClient(connection);
+  const idleMs = 60;
+
+  try {
+    const { details } = await timeoutFailure(
+      client.prompt({
+        sessionId: 'session-1',
+        text: 'dead turn',
+        idleTimeoutMs: idleMs,
+        ceilingMs: 30_000,
+      }),
+    );
+    console.log(
+      `[watchdog] idle mode=${details.mode} idleMs=${details.idleMs} `
+        + `lastUpdateAgoMs=${details.lastUpdateAgoMs} elapsedMs=${details.elapsedMs} `
+        + `inFlightToolCalls=${details.inFlightToolCalls}`,
+    );
+    assert.equal(details.mode, 'idle');
+    assert.equal(details.idleMs, idleMs, 'details.idleMs must equal the configured idle window');
+    assert.ok(
+      details.lastUpdateAgoMs >= idleMs,
+      `silence ${details.lastUpdateAgoMs}ms must reach the idle window ${idleMs}ms`,
+    );
+    assert.ok(details.elapsedMs >= idleMs);
+    assert.equal(typeof details.inFlightToolCalls, 'number');
+  } finally {
+    await connection.close();
+  }
+});
+
+test('the absolute ceiling timeout carries mode:ceiling and its elapsed reading', async () => {
+  const transport = createFakeTransport();
+  const connection = new AgyAcpConnection({ createTransport: () => transport });
+  const client = new AgyAcpClient(connection);
+  const ceilingMs = 220;
+  // Chatty agent: the idle window keeps restarting, so only the ceiling fires.
+  const updates = setInterval(() => transport.push(updateFrame('session-1')), 10);
+
+  try {
+    const { details } = await timeoutFailure(
+      client.prompt({
+        sessionId: 'session-1',
+        text: 'endless turn',
+        idleTimeoutMs: 60,
+        ceilingMs,
+      }),
+    );
+    console.log(
+      `[watchdog] ceiling mode=${details.mode} ceilingMs=${details.ceilingMs} `
+        + `elapsedMs=${details.elapsedMs} lastUpdateAgoMs=${details.lastUpdateAgoMs} `
+        + `inFlightToolCalls=${details.inFlightToolCalls}`,
+    );
+    assert.equal(details.mode, 'ceiling');
+    assert.equal(details.ceilingMs, ceilingMs, 'details.ceilingMs must equal the configured ceiling');
+    assert.ok(
+      details.elapsedMs >= ceilingMs,
+      `elapsed ${details.elapsedMs}ms must reach the ceiling ${ceilingMs}ms`,
+    );
+    assert.ok(
+      details.lastUpdateAgoMs < ceilingMs,
+      'a chatty agent is never silent, so the idle reading stays under the ceiling',
+    );
+  } finally {
+    clearInterval(updates);
+    await connection.close();
+  }
+});
+
+test('an explicit fixed timeout carries mode:fixed and an elapsed reading near its window', async () => {
+  const transport = createFakeTransport();
+  const connection = new AgyAcpConnection({ createTransport: () => transport });
+  const client = new AgyAcpClient(connection);
+  const timeoutMs = 80;
+
+  try {
+    const { details } = await timeoutFailure(
+      client.prompt({ sessionId: 'session-1', text: 'fixed', timeoutMs }),
+    );
+    console.log(
+      `[watchdog] fixed mode=${details.mode} elapsedMs=${details.elapsedMs} `
+        + `timeoutMs=${timeoutMs} inFlightToolCalls=${details.inFlightToolCalls}`,
+    );
+    assert.equal(details.mode, 'fixed');
+    // Node timers may fire just under the nominal window (ms truncation), so
+    // "near" is a small band around `timeoutMs`, not a strict lower bound.
+    assert.ok(
+      Math.abs(details.elapsedMs - timeoutMs) <= 50,
+      `elapsed ${details.elapsedMs}ms must land near the fixed window ${timeoutMs}ms`,
+    );
+    assert.equal(details.idleMs, undefined, 'fixed mode names no idle window');
+    assert.equal(details.ceilingMs, undefined, 'fixed mode names no ceiling');
+  } finally {
+    await connection.close();
+  }
+});
+
+test('in-flight tool calls are counted at timeout and cleared by their completed updates', async () => {
+  const transport = createFakeTransport();
+  const connection = new AgyAcpConnection({ createTransport: () => transport });
+  const client = new AgyAcpClient(connection);
+
+  // Two tool calls announced and left running: the timeout reports 2.
+  const first = client.prompt({ sessionId: 'session-1', text: 'two tools', timeoutMs: 80 });
+  transport.push(toolCallFrame('session-1', 'tool-1'));
+  transport.push(toolCallFrame('session-1', 'tool-2'));
+  const firstFailure = await timeoutFailure(first);
+  console.log(
+    `[watchdog] in-flight arm1 mode=${firstFailure.details.mode} `
+      + `inFlightToolCalls=${firstFailure.details.inFlightToolCalls}`,
+  );
+  assert.equal(firstFailure.details.inFlightToolCalls, 2, 'two un-completed tool calls are in flight');
+
+  // A second turn announces two more and finishes them before its timeout: the
+  // reading falls back to 0, proving the terminal status is what removes a call.
+  const second = client.prompt({ sessionId: 'session-1', text: 'finished tools', timeoutMs: 80 });
+  for (const toolCallId of ['tool-3', 'tool-4']) {
+    transport.push(toolCallFrame('session-1', toolCallId));
+    transport.push(toolCallFrame('session-1', toolCallId, 'completed'));
+  }
+  const secondFailure = await timeoutFailure(second);
+  console.log(
+    `[watchdog] in-flight arm2 mode=${secondFailure.details.mode} `
+      + `inFlightToolCalls=${secondFailure.details.inFlightToolCalls}`,
+  );
+  assert.equal(secondFailure.details.inFlightToolCalls, 0, 'completed tool calls are no longer in flight');
+  await connection.close();
+});
+
+// ---------------------------
+//--------------- THE HOST DRIVER NO LONGER FLATTENS THE FAILURE ------------
+/** A transport that answers handshakes but never answers `session/prompt`. */
+function createAutoReplyTransport(): AgyAcpTransport {
+  const messageHandlers = new Set<(frame: string) => void>();
+  let alive = true;
+  return {
+    pid: 5_000,
+    write(frame: string): void {
+      const parsed = JSON.parse(frame) as Record<string, unknown>;
+      const method = typeof parsed.method === 'string' ? parsed.method : '';
+      const id = parsed.id;
+      // A prompt (or a cancel) is deliberately left unanswered so the fixed
+      // window is what ends the turn; every other verb gets a trivial reply.
+      if (method === 'session/prompt' || method === 'session/cancel') {
+        return;
+      }
+      if (id === undefined || id === null) {
+        return;
+      }
+      queueMicrotask(() => {
+        for (const handler of messageHandlers) {
+          handler(JSON.stringify({
+            jsonrpc: '2.0',
+            id,
+            result: method === 'session/new' ? { sessionId: 'acp-timeout-1' } : {},
+          }));
+        }
+      });
+    },
+    onMessage(handler): void {
+      messageHandlers.add(handler);
+    },
+    onExit(): void {},
+    isAlive(): boolean {
+      return alive;
+    },
+    async terminate(): Promise<void> {
+      alive = false;
+    },
+  };
+}
+
+/** A host record with this one session bound, as the manager would have built it. */
+function createDriverHost(appSessionId: string): ProcessHost {
+  const binding: SessionBinding = {
+    appSessionId,
+    providerSessionId: null,
+    state: 'idle',
+    leases: [],
+    lastActivityAt: Date.now(),
+    peerName: null,
+    detachReason: null,
+  };
+  return {
+    hostId: `agy-host-${appSessionId}`,
+    provider: 'agy',
+    mode: 'resident',
+    state: 'idle',
+    pid: null,
+    startedAt: Date.now(),
+    bindings: new Map([[appSessionId, binding]]),
+    closeReason: null,
+    closeDetail: null,
+    quietDeadlineAt: null,
+    quietWindowStartAt: null,
+  };
+}
+
+function createDriverSink(): IProviderHostDriverSink {
+  return {
+    leaseAdded(): void {},
+    leaseRemoved(): void {},
+    activity(): void {},
+    identity(): void {},
+    exited(): void {},
+  };
+}
+
+function createDriverWriter(): ProviderRuntimeWriter & { frames: Array<Record<string, unknown>> } {
+  const frames: Array<Record<string, unknown>> = [];
+  return {
+    frames,
+    send(data: unknown): void {
+      frames.push(data as Record<string, unknown>);
+    },
+    setSessionId(): void {},
+  };
+}
+
+test('the host driver forwards the timeout code, statusCode and details into its error frame', async () => {
+  const transport = createAutoReplyTransport();
+  const driver = new AgyHostDriver({
+    createConnection: () => new AgyAcpConnection({ createTransport: () => transport }),
+    launch: {},
+  });
+  const appSessionId = 'agy-timeout-frame';
+  const host = createDriverHost(appSessionId);
+  const sink = createDriverSink();
+  const context = {
+    resolveProviderSessionId: () => null,
+    resolveResumeModel: (_sessionId: string, requestedModel: string | null) => requestedModel ?? null,
+    getProviderModels: async () => [],
+    normalizeMessage: (raw: unknown) => raw,
+    isProviderInstalled: async () => true,
+  } as unknown as ProviderRuntimeContext;
+
+  const previous = process.env.AGY_ACP_PROMPT_TIMEOUT_MS;
+  process.env.AGY_ACP_PROMPT_TIMEOUT_MS = '40';
+  try {
+    await driver.startHost(host, sink);
+    await driver.bind(host, [...host.bindings.values()][0]);
+    const writer = createDriverWriter();
+    await driver.run(appSessionId, { command: 'hang', options: { cwd: '/tmp' } }, writer, context);
+
+    const errorFrame = writer.frames.find((frame) => frame.kind === 'error');
+    assert.ok(errorFrame, 'a timed-out turn must emit one error frame');
+    console.log(
+      `[watchdog] driver frame content="${String(errorFrame.content)}" `
+        + `code=${String(errorFrame.code)} statusCode=${String(errorFrame.statusCode)}`,
+    );
+    assert.equal(errorFrame.content, 'agy ACP did not answer session/prompt within 40ms');
+    assert.equal(errorFrame.code, 'AGY_ACP_REQUEST_TIMEOUT');
+    assert.equal(errorFrame.statusCode, 504);
+    const details = errorFrame.details as AgyAcpTimeoutDetails;
+    assert.equal(details.mode, 'fixed', 'the frame must carry the same details the connection produced');
+    assert.ok(details.elapsedMs >= 40);
+    assert.equal(typeof details.inFlightToolCalls, 'number');
+  } finally {
+    if (previous === undefined) {
+      delete process.env.AGY_ACP_PROMPT_TIMEOUT_MS;
+    } else {
+      process.env.AGY_ACP_PROMPT_TIMEOUT_MS = previous;
+    }
+    await driver.closeHost(host, 'user');
+  }
 });
