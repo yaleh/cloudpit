@@ -1,7 +1,7 @@
 ---
 id: gap-quay-task-depends-on-inert-in-read-model
 title: task_get 回读丢掉 depends_on：关系边写进 frontmatter、读模型不暴露，落地顺序只剩 AC 散文（toViewModel 漏字段）
-status: ready
+status: done
 labels:
   - gap
   - defect
