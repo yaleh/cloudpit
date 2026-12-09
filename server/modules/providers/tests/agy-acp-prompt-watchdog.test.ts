@@ -284,8 +284,10 @@ test('the idle watchdog timeout carries mode:idle and its window', async () => {
     );
     assert.equal(details.mode, 'idle');
     assert.equal(details.idleMs, idleMs, 'details.idleMs must equal the configured idle window');
+    // Node timers may fire up to ~1ms under the nominal window (`Date.now()`
+    // truncates), so "the silence reached the window" allows a 2ms band.
     assert.ok(
-      details.lastUpdateAgoMs >= idleMs,
+      details.lastUpdateAgoMs >= idleMs - 2,
       `silence ${details.lastUpdateAgoMs}ms must reach the idle window ${idleMs}ms`,
     );
     assert.ok(details.elapsedMs >= idleMs);
@@ -319,8 +321,9 @@ test('the absolute ceiling timeout carries mode:ceiling and its elapsed reading'
     );
     assert.equal(details.mode, 'ceiling');
     assert.equal(details.ceilingMs, ceilingMs, 'details.ceilingMs must equal the configured ceiling');
+    // Same ~1ms timer truncation as the idle arm: allow a 2ms band.
     assert.ok(
-      details.elapsedMs >= ceilingMs,
+      details.elapsedMs >= ceilingMs - 2,
       `elapsed ${details.elapsedMs}ms must reach the ceiling ${ceilingMs}ms`,
     );
     assert.ok(
