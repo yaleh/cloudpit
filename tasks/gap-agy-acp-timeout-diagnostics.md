@@ -50,6 +50,8 @@ extra:
   - `[watchdog] driver frame content="agy ACP did not answer session/prompt within 40ms" code=AGY_ACP_REQUEST_TIMEOUT statusCode=504`，且 `details.mode=fixed`——`kind:error` 帧同时携带 `code`/`statusCode`/`details`。
 - AC7：`agy-acp-thinking-block.test.ts` → 3/3 pass；`npm run typecheck`（`tsconfig.json` + `server/tsconfig.json` + `scripts/tsconfig.json` 三个 project）exit 0。
 - 回归：`agy-resident-acp.test.ts` 7/7、`agy-profile-load-fail-closed.test.ts` 6/6、`agy-custom-endpoint.test.ts` 9/9 全绿（`AgyTurnOutcome.error` 由 `string` 改为结构化 `AgyTurnFailure` 后无回归）。
+- 落地复核（2026-12-09 续做，上一轮 suite 的唯一红）：`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → **6/6 pass**。上一轮 `ratchet: oversizeFiles server/modules/providers/list/agy/host/agy-host-driver.provider.ts 基线外→827` 已修：把 `agyTurnFailure` / `agyFailureFrameExtras` / `formatAgyPromptFailure` 这三个纯投影移进同目录的新叶子 `agy-turn-failure.ts`（无模块级可变状态、无新目录、无新环），driver 读数 **798 ≤ 800**。
+- 同批复跑（上述改动后）：7 个 agy 相关测试文件 **47/47 pass**（watchdog、thinking-block、resident-acp、profile-load-fail-closed、permission-bridge、profile-launch-restore、custom-endpoint）；`npx oxlint server/modules/providers/list/agy/host/ server/modules/providers/tests/agy-acp-prompt-watchdog.test.ts` 无输出；`npm run typecheck` 三 project exit 0。
 
 ### DoD（真实进程臂，shipping 路径）
 
@@ -63,13 +65,14 @@ extra:
   - `server.log`：`[agy] ACP prompt failed code=AGY_ACP_REQUEST_TIMEOUT statusCode=504 details={"mode":"ceiling","elapsedMs":4001,"lastUpdateAgoMs":96,"inFlightToolCalls":0,"ceilingMs":4000} :: agy ACP did not answer session/prompt within the 4000ms ceiling`
 - 边界说明：DoD 的载体是 shipping driver + 真实 ACP 子进程（agent 用确定性 stand-in 以保证「静默 / 持续流式」可复现），不是完整 HTTP server + 浏览器 UI；`kind:error` 帧即 UI 渲染的 error 行对象，stderr 行即 `server.log` 行。真实 `agy` 二进制的两轮/取消/关闭形状已由 `agy-resident-acp.test.ts` 的 fake-executable 与 M2 的真实臂覆盖。
 
-该轴仍暗,理由:本任务只在既有 `modules/providers/list/agy/{acp,host}` 内扩展超时错误体与在飞工具计数，并在既有 `agy-resident-state.ts` 增加一个类型；未新增模块目录、未新增跨模块依赖边，L_D/L_G 无新读数。
+该轴仍暗,理由:本任务只在既有 `modules/providers/list/agy/{acp,host}` 内扩展超时错误体与在飞工具计数，并在既有 `agy-resident-state.ts` 增加一个类型、在 `host/` 内新增一个纯投影叶子文件 `agy-turn-failure.ts`（仅被 driver 导入）；未新增模块目录、未新增跨模块依赖边或环，L_D/L_G 无新读数。
 
 ## Touches
 
 - `server/modules/providers/list/agy/acp/agy-acp-connection.ts`（超时错误构造带 `details`；按 `tool_call` / `tool_call_update` 的 `status` 维护在飞集合；三条路线各自标 `mode`；`AgyAcpTimeoutMode`/`AgyAcpTimeoutDetails` 类型）
 - `server/modules/providers/list/agy/acp/agy-acp-client.ts`（`prompt` 文档说明 `details` 契约；watchdog 入参 `idleMs`/`ceilingMs` 由连接层写入错误体）
-- `server/modules/providers/list/agy/host/agy-host-driver.provider.ts`（catch 不再只取 `message`：`agyTurnFailure` 把 `code`/`statusCode`/`details` 带进 `kind: error` 帧与 `settleAgyTurn` 的 error 字段，并记一行 `server.log`）
+- `server/modules/providers/list/agy/host/agy-host-driver.provider.ts`（catch 不再只取 `message`：调用 `agyTurnFailure`/`agyFailureFrameExtras`/`formatAgyPromptFailure` 把 `code`/`statusCode`/`details` 带进 `kind: error` 帧与 `settleAgyTurn` 的 error 字段，并记一行 `server.log`；投影实现移入同目录叶子以守住 800 行 ratchet）
+- `server/modules/providers/list/agy/host/agy-turn-failure.ts`（新增叶子：`agyTurnFailure` 结构化投影、`agyFailureFrameExtras` 帧字段、`formatAgyPromptFailure` 日志行；无模块级可变状态）
 - `server/modules/providers/list/agy/host/agy-resident-state.ts`（`AgyTurnOutcome.error` 改为结构化 `AgyTurnFailure`，承载 code/statusCode/details）
 - `server/modules/providers/tests/agy-acp-prompt-watchdog.test.ts`（三种 mode 的字段臂、在飞计数臂、host driver 转发臂）
 - `experiments/gap-agy-acp-timeout-diagnostics/probe.mts`（DoD 真实进程探针：shipping driver → 生产 transport → 真实 ACP 子进程）
@@ -83,3 +86,5 @@ extra:
 - 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/modules/providers/list/agy/host/agy-host-driver.provider.ts 基线外→827 — 基线外的文件不得超过 800 行 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
 - run_id：wk-prod-anchor
 - session_id：792ca180-8b79-47f1-ac40-25f3768bdb93
+
+**2026-12-09 续做已解决**：上述 oversize 红由 `agy-turn-failure.ts` 抽出后 driver 读数 798 修复；本地 ratchet 6/6、agy 相关 47/47、typecheck exit 0。
