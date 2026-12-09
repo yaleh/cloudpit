@@ -16,7 +16,6 @@ import { removeOptimisticUserEchoes } from '@/modules/chat-session/utils/session
 import { hasReachedCachedTailTimeBoundary, mergeLatestServerPage, mergeOlderServerPage, messagesRepresentSamePersistedRow, planLatestPageBridge, resolveLatestPagePagination, SESSION_MESSAGES_PAGE_SIZE } from '@/modules/chat-session/utils/session/sessionMessagePagination';
 import { findAssistantTextEchoInSameTurnOnServer, isAssistantTextEchoedInSameTurnOnServer, isThinkingEchoedInSameTurnOnServer } from '@/modules/chat-session/utils/session/turnEchoMembership';
 import { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/tokenUsageFreshness';
-
 import type { SessionMessagesRequestOptions } from '@/modules/chat-session/utils/session/sessionMessagePagination';
 
 // ─── NormalizedMessage (mirrors server/adapters/types.js) ────────────────────
@@ -529,23 +528,29 @@ function pruneRealtimeSupersededByServer(
     }
   }
 
+  // The page is served unlabelled (a history read never stamps a live block's
+  // key); the labels this store already owns are what name a turn. Apply them
+  // BEFORE the membership pass decides which turn a live row belongs to — a
+  // turn's earlier rows are labelled from ITS refresh, and that label is the
+  // boundary the next (host-opened, user-row-less) turn is located against.
+  // Applying them only on the way out would hand the pass a page on which the
+  // earlier turn is indistinguishable from the one now streaming.
+  const labelledServerMessages = withBlockKeysCarriedOntoServer(serverMessages, blockKeyByRowId);
+
   if (realtimeMessages.length === 0) {
-    return {
-      serverMessages: withBlockKeysCarriedOntoServer(serverMessages, blockKeyByRowId),
-      realtimeMessages,
-    };
+    return { serverMessages: labelledServerMessages, realtimeMessages };
   }
 
-  const serverIds = new Set(serverMessages.map((message) => message.id));
+  const serverIds = new Set(labelledServerMessages.map((message) => message.id));
   const reconciledRealtimeMessages = removeOptimisticUserEchoes(
-    serverMessages,
+    labelledServerMessages,
     realtimeMessages,
     serverWindowStart,
   );
   // A server page that now carries the turn a resident pending row stands for
   // reclaims that row here, exactly as it reclaims an optimistic echo above —
   // the message is on disk, so the client's own copy of it is done.
-  const deliveredRealtimeMessages = retireDeliveredResidentPending(serverMessages, reconciledRealtimeMessages);
+  const deliveredRealtimeMessages = retireDeliveredResidentPending(labelledServerMessages, reconciledRealtimeMessages);
 
   const nextRealtimeMessages = deliveredRealtimeMessages.filter((message) => {
     if (serverIds.has(message.id)) {
@@ -565,7 +570,7 @@ function pruneRealtimeSupersededByServer(
       // exactly as it keyed the live row (`getIntrinsicMessageKey` leads with
       // `blockKey`) and the refresh is not a re-key.
       if (message.blockKey && message.kind === 'text' && message.role === 'assistant') {
-        const echo = findAssistantTextEchoInSameTurnOnServer(message, serverMessages, realtimeMessages);
+        const echo = findAssistantTextEchoInSameTurnOnServer(message, labelledServerMessages, realtimeMessages);
         if (echo) {
           blockKeyByRowId.set(echo.id, message.blockKey);
           return false;
@@ -580,14 +585,14 @@ function pruneRealtimeSupersededByServer(
     }
 
     if (message.kind === 'stream_delta') {
-      if (isAssistantTextEchoedInSameTurnOnServer(message, serverMessages, realtimeMessages)) {
+      if (isAssistantTextEchoedInSameTurnOnServer(message, labelledServerMessages, realtimeMessages)) {
         return false;
       }
       return true;
     }
 
     if (message.kind === 'text' && message.role === 'assistant') {
-      if (isAssistantTextEchoedInSameTurnOnServer(message, serverMessages, realtimeMessages)) {
+      if (isAssistantTextEchoedInSameTurnOnServer(message, labelledServerMessages, realtimeMessages)) {
         return false;
       }
       return true;
@@ -595,7 +600,7 @@ function pruneRealtimeSupersededByServer(
 
     if (message.kind === 'thinking') {
       // The history now owns this thought, drawn at the step's own instant.
-      if (isThinkingEchoedInSameTurnOnServer(message, serverMessages, realtimeMessages)) {
+      if (isThinkingEchoedInSameTurnOnServer(message, labelledServerMessages, realtimeMessages)) {
         return false;
       }
       return true;
@@ -606,7 +611,7 @@ function pruneRealtimeSupersededByServer(
     }
 
     if (message.kind === 'tool_use' && message.toolId) {
-      if (serverMessages.some((serverMessage) => serverMessage.kind === 'tool_use' && serverMessage.toolId === message.toolId)) {
+      if (labelledServerMessages.some((serverMessage) => serverMessage.kind === 'tool_use' && serverMessage.toolId === message.toolId)) {
         return false;
       }
     }
@@ -615,7 +620,7 @@ function pruneRealtimeSupersededByServer(
   });
 
   return {
-    serverMessages: withBlockKeysCarriedOntoServer(serverMessages, blockKeyByRowId),
+    serverMessages: withBlockKeysCarriedOntoServer(labelledServerMessages, blockKeyByRowId),
     realtimeMessages: nextRealtimeMessages,
   };
 }
