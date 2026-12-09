@@ -1,7 +1,7 @@
 ---
 id: gap-transcript-viewport-controller-single-owner
 title: 将 transcript viewport 滚动策略收敛到单一 controller
-status: todo
+status: ready
 labels:
   - gap
 parent: null
