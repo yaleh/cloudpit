@@ -462,6 +462,18 @@ const MANIFEST_PIN: readonly string[] = [
   // core, connection -> frames/transport), so no SCC is added and `directoryManifest`/`nodeCount`
   // rise by two. No cycle group changes.
   'modules/voice-realtime/connection',
+  // TWENTY-SIXTH RECORDED CHANGE (2026-12-09,
+  // gap-routine-architecture-analysis-god-package-server-voice-realtime-connection):
+  // the connection god-package finding's fix moved the narrator family and the trunk family
+  // into their own subpackages and put the shared type declarations they name in a leaf below
+  // both. Registered under AC-394 (c)'s escape hatch: the package root imports each subpackage
+  // one-way, `narration/` and `trunk/` import only `contracts/` + `frames/`/`transport/`/`core/`,
+  // `contracts/` imports only `frames/`/`core/`, and no subpackage imports `connection/` back —
+  // every edge is one-way (DAG), so no SCC is added and no cycle group changes. The package
+  // root's direct fileCount falls 16 -> 12. `directoryManifest` and `nodeCount` rise 114 -> 117.
+  'modules/voice-realtime/connection/contracts',
+  'modules/voice-realtime/connection/narration',
+  'modules/voice-realtime/connection/trunk',
   'modules/voice-realtime/core',
   'modules/voice-realtime/frames',
   'modules/voice-realtime/transport',

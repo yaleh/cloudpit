@@ -24,13 +24,15 @@
  */
 import { fileURLToPath } from 'node:url';
 
+import type { ModelInterruptDecision } from '../contracts/voice-realtime-interrupt.js';
+import type { VoiceRealtimeInboundFrame } from '../contracts/voice-realtime-wire-frames.js';
+
 import {
   VoiceRealtimeTrunkStepRegistry,
   type VoiceRealtimeTrunkContext,
   type VoiceRealtimeTrunkStep,
   type VoiceRealtimeTrunkTiming,
 } from './voice-realtime-trunk-steps.js';
-import type { ModelInterruptDecision, VoiceRealtimeInboundFrame } from './voice-realtime-ws-proxy.service.js';
 
 /**
  * The file this step set was defined in.

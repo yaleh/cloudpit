@@ -185,7 +185,7 @@ export function composeHostRunActivityReading(input: {
 }
 
 /** Why a model-initiated interrupt does or does not run — the two outcomes the FENCE can produce. */
-export type ModelInterruptDecision = 'abort' | 'covered';
+export type { ModelInterruptDecision } from './contracts/voice-realtime-interrupt.js';
 
 /**
  * The interrupt FENCE (SPEC §0.3 D-7 / §18.4 G2, GOAL-041 AC-343): does this model-initiated stop

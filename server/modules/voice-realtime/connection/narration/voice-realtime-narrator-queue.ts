@@ -4,8 +4,8 @@ import type {
   VoiceRealtimeNarratorQueue,
   VoiceRealtimeNarratorReading,
   VoiceRealtimeNarratorTtsSeam,
-  VoiceRealtimeOutboundFrame,
-} from "./voice-realtime-contract.js";
+} from "../contracts/voice-realtime-narration-contract.js";
+import type { VoiceRealtimeOutboundFrame } from '../contracts/voice-realtime-wire-frames.js';
 
 // The narrator's paced, droppable playback queue.
 

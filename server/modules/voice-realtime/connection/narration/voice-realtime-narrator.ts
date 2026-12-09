@@ -33,14 +33,14 @@
  * a `null` answer or a refused summary all leave the ack in the queue. Ordering and the duplex rule
  * are the queue's — this wiring only enqueues with its own id family (`run-end-ack-N`).
  */
-import type { VoiceRealtimeClosingTurn } from "../frames/voice-realtime-closing-turn.js";
-import type { VoiceRealtimeRunEndSummarizer } from '../core/voice-realtime-summary.js';
+import type { VoiceRealtimeClosingTurn } from "../../frames/voice-realtime-closing-turn.js";
+import type { VoiceRealtimeRunEndSummarizer } from '../../core/voice-realtime-summary.js';
 import type {
   VoiceRealtimeNarratorQueue,
   VoiceRealtimeNarratorSeams,
   VoiceRealtimeRunEndAckSeam,
   VoiceRealtimeRunEndSummarySeams,
-} from './voice-realtime-contract.js';
+} from '../contracts/voice-realtime-narration-contract.js';
 
 /**
  * The environment variable that names the run-end confirmation's candidate sentences.

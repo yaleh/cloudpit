@@ -233,6 +233,14 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   // cloudpit-goal-exit-gate.baseline.json together, exactly as the
   // recorded-change contract requires.
   'modules/voice-realtime/connection',
+  // 2026-12-09 recorded change (gap-routine-architecture-analysis-god-package-server-voice-realtime-connection):
+  // the connection god-package split moved the narrator family and the trunk family into their own
+  // subpackages and the type declarations they name into a leaf below both. Added here and to
+  // cloudpit-goal-exit-gate.baseline.json together; edges are one-way (root -> each subpackage,
+  // narration/trunk -> contracts, contracts -> frames/core), so the directory graph stays acyclic.
+  'modules/voice-realtime/connection/contracts',
+  'modules/voice-realtime/connection/narration',
+  'modules/voice-realtime/connection/trunk',
   'modules/voice-realtime/core',
   'modules/voice-realtime/frames',
   'modules/voice-realtime/transport',

@@ -118,7 +118,7 @@ import {
   ANNOUNCE_PHRASES,
   resolveAnnouncePhrases,
 } from "../core/voice-realtime-announce-phrases.js";
-import { splitVoiceRealtimeRunEndAckCandidates } from './voice-realtime-narrator.js';
+import { splitVoiceRealtimeRunEndAckCandidates } from './narration/voice-realtime-narrator.js';
 import {
   OMISSION_FILL_NUMERAL_MODES,
   type OmissionFillNumeralMode,

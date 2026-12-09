@@ -44,14 +44,14 @@
  * each timing), `voice-realtime-trunk-step-handlers.ts` (the shipped registrations) and
  * `tests/voice-realtime-trunk-steps.test.ts` (the criterion).
  */
-import type { RealtimeBridge } from "../frames/voice-realtime-bridge.service.js";
-import type { UplinkVadGate } from "../frames/voice-realtime-uplink-vad-gate.js";
+import type { RealtimeBridge } from "../../frames/voice-realtime-bridge.service.js";
+import type { UplinkVadGate } from "../../frames/voice-realtime-uplink-vad-gate.js";
+import type { VoiceRealtimeAudioCapture } from '../../transport/voice-realtime-audio-capture.js';
+import type { ModelInterruptDecision } from '../contracts/voice-realtime-interrupt.js';
 import type {
-  ModelInterruptDecision,
   VoiceRealtimeInboundFrame,
   VoiceRealtimeOutboundFrame,
-  VoiceRealtimeProxySeams,
-} from './voice-realtime-ws-proxy.service.js';
+} from '../contracts/voice-realtime-wire-frames.js';
 
 /**
  * The moments in a connection's life the table can hold steps for.
@@ -119,9 +119,23 @@ export type VoiceRealtimeTrunkPayloads = {
  * advertiser and the uplink gate. Each is the SAME value the centre holds — this is a
  * view, not a second copy, so a step and the centre cannot disagree about the connection.
  */
+
+/**
+ * The slice of the injected seams a trunk step may read.
+ *
+ * NARROW ON PURPOSE. This subpackage must not import its parent package (`connection/`): the
+ * parent imports the trunk back, so that edge would close a directory SCC the AC-394 ratchet
+ * rejects. The shipped steps only ever reach the audio capture's `finalize`, and the composition
+ * root's full `VoiceRealtimeProxySeams` bag is structurally assignable to this view, so the
+ * connection hands its own object over unchanged (no copy, no adapter).
+ */
+export type VoiceRealtimeTrunkSeams = {
+  readonly audioCapture?: VoiceRealtimeAudioCapture;
+};
+
 export type VoiceRealtimeTrunkContext<T extends VoiceRealtimeTrunkTiming = VoiceRealtimeTrunkTiming> = {
   readonly timing: T;
-  readonly seams: VoiceRealtimeProxySeams;
+  readonly seams: VoiceRealtimeTrunkSeams;
   readonly send: (frame: VoiceRealtimeOutboundFrame) => void;
   readonly bridge: RealtimeBridge;
   readonly teardown: () => void;

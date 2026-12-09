@@ -1314,10 +1314,14 @@ async function loadPreSeamProxy(): Promise<ProxyModule> {
     'voice-realtime-connection-transport': 'connection', 'voice-realtime-connection-turn': 'connection',
     'voice-realtime-contract': 'connection', 'voice-realtime-exec-status': 'connection',
     'voice-realtime-frame-handlers': 'connection', 'voice-realtime-frame-registry': 'connection',
-    'voice-realtime-instructions': 'connection', 'voice-realtime-narrator': 'connection',
-    'voice-realtime-narrator-queue': 'connection', 'voice-realtime-settings': 'connection',
-    'voice-realtime-transport-errors': 'connection', 'voice-realtime-trunk-step-handlers': 'connection',
-    'voice-realtime-trunk-steps': 'connection',
+    'voice-realtime-instructions': 'connection',
+    // 2026-12-09: the 2026-11-15 connection/ owner split the narration and trunk families into
+    // their own subpackages (god-package-server-voice-realtime-connection). An OLD revision's
+    // proxy still names them at `./voice-realtime-*.js`, so the rewrite target follows them down.
+    'voice-realtime-narrator': 'connection/narration',
+    'voice-realtime-narrator-queue': 'connection/narration', 'voice-realtime-settings': 'connection',
+    'voice-realtime-transport-errors': 'connection', 'voice-realtime-trunk-step-handlers': 'connection/trunk',
+    'voice-realtime-trunk-steps': 'connection/trunk',
     'voice-realtime-announce-phrases': 'core', 'voice-realtime-dashscope-transport': 'core',
     'voice-realtime-speaker-seam': 'core', 'voice-realtime-spend-guard': 'core',
     'voice-realtime-summary': 'core', 'voice-realtime-tts': 'core', 'voice-realtime-upstream-pool': 'core',

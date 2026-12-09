@@ -3,4 +3,4 @@
  * voice-realtime god-package split; this file remains so every existing
  * `…/voice-realtime-narrator.js` import path keeps resolving.
  */
-export * from './connection/voice-realtime-narrator.js';
+export * from './connection/narration/voice-realtime-narrator.js';
