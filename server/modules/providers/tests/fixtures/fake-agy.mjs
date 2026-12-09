@@ -183,7 +183,7 @@ const WHOLE_SECOND_THOUGHT = SECOND_THOUGHT_FRAMES.join('');
  * write is gated on `FAKE_AGY_PERSIST_TRANSCRIPT=1`; the protocol tests keep the
  * fixture side-effect free.
  */
-const persistTurn = ({ sessionId, cwd, prompt, thinking, body, stepIndex }) => {
+const persistTurn = ({ sessionId, cwd, prompt, thinking, body, stepIndex, secondThought }) => {
   if (process.env.FAKE_AGY_PERSIST_TRANSCRIPT !== '1') {
     return;
   }
@@ -256,23 +256,56 @@ const persistTurn = ({ sessionId, cwd, prompt, thinking, body, stepIndex }) => {
   }
 
   mkdirSync(path.dirname(transcriptPath), { recursive: true });
-  const rows = [
-    {
-      type: 'USER_INPUT',
-      content: `<USER_REQUEST>${prompt}</USER_REQUEST>`,
-      created_at: now,
-      step_index: stepIndex,
-    },
-    {
-      type: 'PLANNER_RESPONSE',
-      content: body,
-      thinking,
-      created_at: now,
-      step_index: stepIndex + 1,
-      input_tokens: 1,
-      output_tokens: 2,
-    },
-  ];
+  const rows = secondThought
+    ? [
+        // Think → act → think: three steps, so the history read draws the same two
+        // thoughts around a tool row that the live stream did.
+        {
+          type: 'USER_INPUT',
+          content: `<USER_REQUEST>${prompt}</USER_REQUEST>`,
+          created_at: now,
+          step_index: stepIndex,
+        },
+        {
+          type: 'PLANNER_RESPONSE',
+          thinking,
+          tool_calls: [{ name: 'run_command', args: { CommandLine: 'echo FAKE_AGY_THINK_SPLIT' } }],
+          created_at: now,
+          step_index: stepIndex + 1,
+        },
+        {
+          type: 'GENERIC',
+          content: 'FAKE_AGY_THINK_SPLIT\r\n',
+          created_at: now,
+          step_index: stepIndex + 2,
+        },
+        {
+          type: 'PLANNER_RESPONSE',
+          content: body,
+          thinking: secondThought,
+          created_at: now,
+          step_index: stepIndex + 3,
+          input_tokens: 1,
+          output_tokens: 2,
+        },
+      ]
+    : [
+        {
+          type: 'USER_INPUT',
+          content: `<USER_REQUEST>${prompt}</USER_REQUEST>`,
+          created_at: now,
+          step_index: stepIndex,
+        },
+        {
+          type: 'PLANNER_RESPONSE',
+          content: body,
+          thinking,
+          created_at: now,
+          step_index: stepIndex + 1,
+          input_tokens: 1,
+          output_tokens: 2,
+        },
+      ];
   try {
     appendFileSync(transcriptPath, rows.map((row) => JSON.stringify(row)).join('\n') + '\n');
   } catch (error) {
@@ -372,6 +405,7 @@ const runAcp = () => {
     };
 
     let persistedThinking = '';
+    let persistedSecondThought = undefined;
     let persistedBody = 'FAKE_ACP_OK';
 
     if (/FAKE_AGY_THINK_SPLIT/.test(text)) {
@@ -392,7 +426,8 @@ const runAcp = () => {
         content: [{ type: 'content', content: { type: 'text', text: 'FAKE_AGY_THINK_SPLIT\r\n' } }],
       });
       emitThoughtFrames(SECOND_THOUGHT_FRAMES);
-      persistedThinking = WHOLE_THOUGHT + WHOLE_SECOND_THOUGHT;
+      persistedThinking = WHOLE_THOUGHT;
+      persistedSecondThought = WHOLE_SECOND_THOUGHT;
     } else if (/FAKE_AGY_THINK/.test(text)) {
       emitThoughtFrames(THOUGHT_FRAMES);
       persistedThinking = WHOLE_THOUGHT;
@@ -481,10 +516,11 @@ const runAcp = () => {
       cwd: sessionCwd,
       prompt: text,
       thinking: persistedThinking,
+      secondThought: persistedSecondThought,
       body: persistedBody,
       stepIndex: persistedStepIndex,
     });
-    persistedStepIndex += 2;
+    persistedStepIndex += persistedSecondThought ? 4 : 2;
     respond(id, {
       stopReason: 'end_turn',
       usage: {
