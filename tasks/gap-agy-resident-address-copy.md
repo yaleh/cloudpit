@@ -71,6 +71,7 @@ AGENTS.md「UI 验证」两条都要：
 - 限制/未通过项如实记录：接收 conversation 的 provider `transcript_full.jsonl` 已证明消息到达；本轮页面截图 `03-message-arrived.png` 没显示 marker，App history API 也没有把该 `SYSTEM_MESSAGE` 映射成 user row，下一回合读取未证明，不能把这两项记为通过。当前运行构建 SHA `dce3814c` 不包含 develop 上的 `a9f9fb258` 入站历史呈现改动，需 merge 对齐后重建复验；本轮还观察到后续 UI send 将 session model 回退为 `gemini-4-hydrogen-high` 并被 ACP 以 `Unknown model ID` 拒绝，需单独排查模型状态一致性。
 - 当前复验更新（2026-12-09，develop build `f214579c826a32a701ebb9c5327f8a9eb160dafe`）：为隔离 session 以 ABI 管理的 `gateway-local` / `v4.1flash` profile 建立新的 Gateway-backed agy resident；曾观察到该 session 的持久 model/profile pair 被 UI send 重新写成 `gemini-4-hydrogen-high` / `gateway-local`，ACP 因 Gateway catalog 不接受该模型返回 `Unknown model ID`。在消息复验期间经模型 API 显式选择 `v4.1flash` 并重开 resident 后，后端读取到 `serviceProfileId=gateway-local, model=v4.1flash`。模型一致性复验必须使用新隔离 session：UI 重新打开时选择器仍显示 Google default 是观察到的状态，不能声称已修复或通过。
 - 当前复验更新：场景运行器扩展读取页面 `[data-resident-address]` 与 host `sendAddress` 并执行复制/读回剪贴板；测试覆盖地址非空、地址等于 binding、剪贴板等于地址与可见 `send_message` 文案，并有错误负控。develop 对齐后 3 steps / 3 checkpoints 全通过；报告 `tmp/agy-address-validation/scenario-rerun/report.json`，截图 `step-1-open-session.png`、`step-2-resident-address-read.png`、`step-3-resident-address-copy.png`。该场景复验前显式启动了隔离 resident host。
+- 当前复验更新（2026-12-09，develop build `f214579c826a32a701ebb9c5327f8a9eb160dafe`）：实际打开该隔离 resident route 时，UI 展示 `gemini-4-hydrogen-high`，但 session row / `/active-model` 是 `v4.1flash` + `gateway-local`。原因是 `useChatProviderState` 只以 `selectedSession?.id` 加载持久 selection；新建/路由 session 的 id 由 `currentSessionId` 持有而 sidebar `selectedSession` 仍为 null，于是 composer fallback 读取 Google 默认 model，发送帧携带默认值，服务器把 model row 更新为该值，ACP gateway catalog 随后拒绝 `session/set_model gemini-4-hydrogen-high`。修复：hook selection key 使用 `selectedSession.id ?? currentSessionId`，ChatInterface 将当前 route session id 传入 hook。回归测试 `src/modules/chat/tests/chatProviderModels.test.ts` 的 route-owned session case 断言 UI model=`v4.1flash` / binding=`gateway-local`。更新后隔离 UI scenario 通过 3 steps / 3 checkpoints；真实 composer send 报告 `tmp/agy-address-validation/model-sync-probe-report.json` 记录发送前后 row/profile、active-model、UI label 和实际 agy transcript `PLANNER_RESPONSE.model=v4.1flash` 且唯一 marker 回复成功。此读数证明修复在 route-owned existing session 情形下对齐三处模型事实。
 
 ## Blocker（待外部，未 done）
 
@@ -107,6 +108,7 @@ $ agy -p "Reply with exactly: ok" --model gemini-4-hydrogen-low --output-format 
 - src/modules/chat/ChatInterface.tsx
 - src/modules/chat-session/hooks/useChatProviderState.ts
 - src/modules/chat/tests/chatProviderModels.test.ts
+- src/modules/chat/tests/inlineQuoteChip.test.tsx
 - tasks/gap-agy-resident-address-copy.md
 
 ## Blocker
