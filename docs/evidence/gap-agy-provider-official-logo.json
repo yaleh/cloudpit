@@ -1,0 +1,23 @@
+{
+  "task": "gap-agy-provider-official-logo",
+  "asset": {
+    "assetPath": "src/shared/ui/logos/antigravity-official.svg",
+    "kind": "svg",
+    "sha256": "d775965ea1f8060538c15f758a3e22487317211fcb6051333b5e023f35aa726f",
+    "bytes": 5301,
+    "intrinsic": {
+      "width": 180,
+      "height": 180,
+      "viewBox": "0 0 180 180"
+    },
+    "provenance": {
+      "pressPage": "https://antigravity.google/press/",
+      "assetUrl": "https://antigravity.google/assets/image/brand/antigravity-icon__full-color.svg",
+      "retrievedAt": "2026-12-09",
+      "independentGraphic": true,
+      "notes": "Official standalone full-colour Antigravity product icon from the press page; not a wordmark, lockup, or hand-drawn approximation."
+    }
+  },
+  "verification": {},
+  "browser": {}
+}
