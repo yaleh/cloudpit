@@ -171,3 +171,197 @@ test('missing transcript: non-zero exit and the path is named', () => {
   assert.match(result.stderr, /agy-turn-metrics-missing\.jsonl/);
   assert.equal(result.stdout, '');
 });
+test('malformed line: exit 2 names the line number', () => {
+  const file = writeTemporaryTranscript(
+    'bad-line.jsonl',
+    '{"type":"USER_INPUT","status":"DONE","created_at":"2026-01-01T00:00:00Z"}\nnot json\n',
+  );
+  try {
+    const result = run(['--transcript', file, '--json']);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /line 2 is not a JSON record/);
+  } finally {
+    rmSync(path.dirname(file), { recursive: true, force: true });
+  }
+});
+
+test('non-object line: exit 2 says it is not a JSON object', () => {
+  const file = writeTemporaryTranscript('non-object.jsonl', '{"type":"USER_INPUT"}\n123\n');
+  try {
+    const result = run(['--transcript', file, '--json']);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /not a JSON object/);
+  } finally {
+    rmSync(path.dirname(file), { recursive: true, force: true });
+  }
+});
+
+test('--until excludes records newer than the instant', () => {
+  const content = [
+    JSON.stringify({ type: 'USER_INPUT', status: 'DONE', created_at: '2026-01-01T00:00:00Z' }),
+    JSON.stringify({ type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-01-01T00:00:01Z', input_tokens: 10, tool_calls: [{}] }),
+    JSON.stringify({ type: 'GENERIC', status: 'DONE', created_at: '2026-01-01T00:00:02Z' }),
+    JSON.stringify({ type: 'GENERIC', status: 'DONE', created_at: '2026-01-01T00:00:09Z' }),
+  ].join('\n') + '\n';
+  const file = writeTemporaryTranscript('until.jsonl', content);
+  try {
+    const result = run(['--transcript', file, '--json', '--until', '2026-01-01T00:00:02Z']);
+    assert.equal(result.status, 0);
+    const doc = JSON.parse(result.stdout);
+    assert.equal(doc.turns.length, 1);
+    assert.equal(doc.turns[0].steps, 2);
+    assert.equal(doc.turns[0].toolCalls, 1);
+  } finally {
+    rmSync(path.dirname(file), { recursive: true, force: true });
+  }
+});
+
+test('invalid --until: exit 2 and a parse message', () => {
+  const result = run(['--transcript', FIXTURE_REL, '--until', 'not-a-date']);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /--until is not a parseable ISO-8601 instant: not-a-date/);
+});
+
+test('text output: transcript line, header and medians', () => {
+  const result = run(['--transcript', FIXTURE_REL]);
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /^transcript: /);
+  assert.match(result.stdout, /\bturn\b/);
+  assert.match(result.stdout, /\bsteps\b/);
+  assert.match(result.stdout, /\btoolCalls\b/);
+  assert.match(result.stdout, /medians steps=3 toolCalls=1\n$/);
+});
+
+test('--help exits 0 and prints usage', () => {
+  const result = run(['--help']);
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /usage: node scripts\/agy-turn-metrics\.mjs --transcript/);
+});
+
+test('upper median over an even number of turns is sorted[floor(n/2)]', () => {
+  const content = [
+    JSON.stringify({ type: 'USER_INPUT', status: 'DONE', created_at: '2026-01-01T00:00:00Z' }),
+    JSON.stringify({ type: 'GENERIC', status: 'DONE', created_at: '2026-01-01T00:00:01Z' }),
+    JSON.stringify({ type: 'USER_INPUT', status: 'DONE', created_at: '2026-01-01T00:01:00Z' }),
+    JSON.stringify({ type: 'GENERIC', status: 'DONE', created_at: '2026-01-01T00:01:01Z' }),
+    JSON.stringify({ type: 'GENERIC', status: 'DONE', created_at: '2026-01-01T00:01:02Z' }),
+    JSON.stringify({ type: 'GENERIC', status: 'DONE', created_at: '2026-01-01T00:01:03Z' }),
+    JSON.stringify({ type: 'GENERIC', status: 'DONE', created_at: '2026-01-01T00:01:04Z' }),
+    JSON.stringify({ type: 'GENERIC', status: 'DONE', created_at: '2026-01-01T00:03:00Z' }),
+  ].join('\n') + '\n';
+  const file = writeTemporaryTranscript('even-median.jsonl', content);
+  try {
+    const result = run(['--transcript', file, '--json']);
+    assert.equal(result.status, 0);
+    const doc = JSON.parse(result.stdout);
+    assert.equal(doc.turns[0].steps, 1);
+    assert.equal(doc.turns[1].steps, 5);
+    assert.equal(doc.medians.steps, 5);
+  } finally {
+    rmSync(path.dirname(file), { recursive: true, force: true });
+  }
+});
+
+test('records before the first USER_INPUT are ignored', () => {
+  const content = [
+    JSON.stringify({ type: 'GENERIC', status: 'DONE', created_at: '2026-01-01T00:00:00Z' }),
+    JSON.stringify({ type: 'USER_INPUT', status: 'DONE', created_at: '2026-01-01T00:01:00Z' }),
+    JSON.stringify({ type: 'GENERIC', status: 'DONE', created_at: '2026-01-01T00:01:01Z' }),
+  ].join('\n') + '\n';
+  const file = writeTemporaryTranscript('leading-generic.jsonl', content);
+  try {
+    const result = run(['--transcript', file, '--json']);
+    assert.equal(result.status, 0);
+    const doc = JSON.parse(result.stdout);
+    assert.equal(doc.turns.length, 1);
+    assert.equal(doc.turns[0].steps, 1);
+    assert.equal(doc.turns[0].toolCalls, 1);
+  } finally {
+    rmSync(path.dirname(file), { recursive: true, force: true });
+  }
+});
+
+test('blank lines between records are skipped', () => {
+  const line = JSON.stringify({ type: 'USER_INPUT', status: 'DONE', created_at: '2026-01-01T00:00:00Z' });
+  const record = JSON.stringify({ type: 'GENERIC', status: 'DONE', created_at: '2026-01-01T00:00:01Z' });
+  const file = writeTemporaryTranscript('blank-lines.jsonl', `${line}\n\n${record}\n\n`);
+  try {
+    const result = run(['--transcript', file, '--json']);
+    assert.equal(result.status, 0);
+    const doc = JSON.parse(result.stdout);
+    assert.equal(doc.turns.length, 1);
+    assert.equal(doc.turns[0].steps, 1);
+  } finally {
+    rmSync(path.dirname(file), { recursive: true, force: true });
+  }
+});
+
+test('peakInputTokens, runningAtEnd and maxStepGapMs are exact', () => {
+  const content = [
+    JSON.stringify({ type: 'USER_INPUT', status: 'DONE', created_at: '2026-01-01T00:00:00Z' }),
+    JSON.stringify({ type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-01-01T00:00:04Z', input_tokens: 42 }),
+    JSON.stringify({ type: 'PLANNER_RESPONSE', status: 'RUNNING', created_at: '2026-01-01T00:00:11Z', input_tokens: 900 }),
+    JSON.stringify({ type: 'GENERIC', status: 'RUNNING', created_at: '2026-01-01T00:00:13Z' }),
+    JSON.stringify({ type: 'CHECKPOINT', status: 'DONE', created_at: '2026-01-01T00:00:14Z' }),
+  ].join('\n') + '\n';
+  const file = writeTemporaryTranscript('shape.jsonl', content);
+  try {
+    const result = run(['--transcript', file, '--json']);
+    assert.equal(result.status, 0);
+    const doc = JSON.parse(result.stdout);
+    assert.equal(doc.turns[0].steps, 4);
+    assert.equal(doc.turns[0].toolCalls, 1);
+    assert.equal(doc.turns[0].compactions, 1);
+    assert.equal(doc.turns[0].peakInputTokens, 900);
+    assert.equal(doc.turns[0].runningAtEnd, 2);
+    assert.equal(doc.turns[0].maxStepGapMs, 7000);
+  } finally {
+    rmSync(path.dirname(file), { recursive: true, force: true });
+  }
+});
+
+test('--transcript=<path> equals the space-separated form', () => {
+  const spaced = run(['--transcript', FIXTURE_REL, '--json']);
+  const equals = run([`--transcript=${FIXTURE_REL}`, '--json']);
+  assert.equal(equals.status, 0);
+  assert.equal(equals.stdout, spaced.stdout);
+});
+
+test('--until=<ISO> equals the space-separated form', () => {
+  const spaced = run(['--transcript', FIXTURE_REL, '--json', '--until', '2026-01-01T00:03:00Z']);
+  const equals = run(['--transcript', FIXTURE_REL, '--json', '--until=2026-01-01T00:03:00Z']);
+  assert.equal(equals.status, 0);
+  assert.equal(equals.stdout, spaced.stdout);
+  assert.equal(JSON.parse(equals.stdout).turns.length, 3);
+});
+
+test('unknown argument: exit 2 and the argument is named', () => {
+  const result = run(['--transcript', FIXTURE_REL, '--bogus']);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /unknown argument: --bogus/);
+});
+
+test('fixture totals are exact', () => {
+  const result = run(['--transcript', FIXTURE_REL, '--json']);
+  assert.equal(result.status, 0);
+  assert.deepEqual(JSON.parse(result.stdout).totals, {
+    turns: 3,
+    steps: 9,
+    toolCalls: 4,
+    compactions: 1,
+    runningAtEnd: 1,
+    peakInputTokens: 700,
+  });
+});
+
+test('empty transcript in text mode reports zero turns and null medians', () => {
+  const file = writeTemporaryTranscript('empty-text.jsonl', '');
+  try {
+    const result = run(['--transcript', file]);
+    assert.equal(result.status, 0);
+    assert.match(result.stdout, /turns=0 steps=0 toolCalls=0/);
+    assert.match(result.stdout, /medians steps=null toolCalls=null/);
+  } finally {
+    rmSync(path.dirname(file), { recursive: true, force: true });
+  }
+});
