@@ -95,13 +95,13 @@ A 臂的落地判据是「运行中的真实 agy 进程把命令送到页面」�
 
 - 环境：worktree 先 `npm run build:server`，再用 `scripts/isolated-instance.sh` 从本机 `~/.cloudcli/auth.db` 的备份副本起隔离 server（`127.0.0.1:3311`，residentRestore=false），另以 `SERVER_PORT=3311` 起 worktree 的 vite dev（`127.0.0.1:5273`，serve 本分支前端）。使用真实 HOME，因此 agy 就是本机已登录的 CLI。未用 `:3001` 是因为它服务 develop 的既有实例，看不到本分支代码。
 - 新建 resident agy 会话（`POST /api/providers/sessions {provider:'agy'}` 返回 `lifecycleMode: resident`），在页面发送一轮真实 prompt；之后 `GET /api/providers/agy/commands` 返回 **25** 条真实 ACP 命令（goal, compact, schedule, browser, plan, grill-me, learn, agy-customizations, antigravity-guide, backend-module-standards, drivers, execute, …, swarm）。真实 agy 进程在 `session/new` 后发出该帧，页面经新路由读到。
-- 页面读数（Playwright 驱动真实页面；脚本/报告在 `tmp/agy-slash-evidence/drive.mjs`、`report.json`，截图 `tmp/agy-slash-evidence/*.png`）：
+- 页面读数（由 Playwright 驱动真实页面得到；**驱动脚本与截图当日写在 `tmp/agy-slash-evidence/`，该目录未被保留**——`tmp/` 在 `.gitignore:111` 里，从未入库，事后被清理，磁盘上任何位置都已找不到这些文件（`find /data/home/yale/work/claudecodeui* -maxdepth 4 -name '13-menu-g.png'` 为空）。因此下面几条只是**当日的文本读数**，已无法由仓库内载荷独立复核；仍可复核的是这批读数所对应的代码路径、以及 `GET /api/providers/agy/commands` 的实机返回）：
   - 输入 `/`：菜单共 55 行且全部以 `/` 开头；含 `/goal`、`/browser`、`/plan`、11 条 `/quay:*` 插件技能，以及 ACP 公布的 `provider-command` 行。
   - `/q`：`/quay:drivers`、`/quay:execute` … 11 条 `/quay:*`（另有 ACP 的 `/quay-directive` 等无插件前缀行）。
   - `/s`：`/status`、`/swarm`、`/swarm_monitor`、`/swarm_narrator`、`/swarm_pane`、`/schedule`。
-  - `/g`：`/generative_ui`、`/goal`、`/grill-me`；截图 `13-menu-g.png` 显示 `/goal`、`/grill-me` 带 `provider-command` 标签。
-  - 选中 `/goal` 后输入框变为 `/goal `（`report.json` 的 `insertedValue`），页面未执行该命令（provider-command 走 skill 的插入路径）。
-- 偏差（如实记录）：DoD 期望 12 条 `/quay:*`，实测 11 条。第 12 个目录 `~/.gemini/config/plugins/quay/skills/quay-webui-bootstrap-methodology` 存在，但其 `SKILL.md` front-matter 的 `description:` 含未加引号的 `:`（`(dual mandatory checks: …)`），js-yaml 报 `incomplete explicit mapping pair`，共享解析器按规范跳过该文件。这是本机插件文件内容问题（目录数 12、可解析 11），不是源集合遗漏；AC 的沙箱臂已证明一个合法插件 `SKILL.md` 会得到 `/quay:execute`。
+  - `/g`：`/generative_ui`、`/goal`、`/grill-me`；当日截图（`13-menu-g.png`，已随 `tmp/` 一起被清理）曾显示 `/goal`、`/grill-me` 带 `provider-command` 标签。
+  - 选中 `/goal` 后输入框变为 `/goal `（当日 `report.json` 的 `insertedValue` 字段；该文件已随 `tmp/` 一起被清理），页面未执行该命令（provider-command 走 skill 的插入路径）。
+- 偏差（如实记录）：DoD 期望 12 条 `/quay:*`，实测 11 条。第 12 个目录 `~/.gemini/config/plugins/quay/skills/quay-webui-bootstrap-methodology` 存在，但其 `SKILL.md` front-matter 的 `description:` 含未加引号的 `:`（`(dual mandatory checks: …)`），js-yaml 报 `incomplete explicit mapping pair`，共享解析器按规范跳过该文件。这是本机插件文件内容问题（目录数 12、可解析 11），不是源集合遗漏；AC 的沙箱臂已证明一个合法插件 `SKILL.md` 会得到 `/quay:execute`。此偏差已单独立案修复：`gap-provider-skill-front-matter-silent-skip`（同时补上跳过时本应存在的那条告警——当时的裸 `catch {}` 一个字节日志都没写，才需要靠人工比对目录数才发现）。
 - 另一偏差：真实模型轮次返回了账号配额提示（页面出现 `Individual quota reached`），该轮没有模型正文；但 `available_commands_update` 在 `session/new` 回包后、prompt 之前由真实 ACP server 发出，页面读到的正是它。A 臂判据只要求非空且含 `quay:` 形状名字，不把 25 写死。
 - `scripts/scenarios/` 确认仍只有 `agy-thought-rows.json`、`agy-turn-row-parity.json`、`composer-draft-rewrite.json`，没有斜杠菜单场景，故未跑 `scripts/ui-scenario.mjs`。
 
