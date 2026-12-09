@@ -2,7 +2,7 @@
 id: gap-agy-inbound-message-history-origin
 title: agy 历史读取把 SYSTEM_MESSAGE 整行丢掉：跨会话 send_message 与后台任务回执在 transcript
   里不可见（渲染侧已就位，缺的是产生行）
-status: todo
+status: ready
 labels:
   - gap
   - defect
