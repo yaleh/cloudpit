@@ -37,6 +37,7 @@ extra:
 - **静态门**：`npm run typecheck`（client + server + scripts）退出 0；`npx oxlint --config .oxlintrc.json` 对新增/修改文件退出 0（`MessageComponent.tsx` 仅剩其原有的 `@/modules/chat-session` 重复 import 警告，非本任务引入）。
 - **ADR-007 读数**：`frontend-import-cycle-budget.test.ts` / `server-import-cycle-budget.test.ts` 退出 0；读数见下。新文件只落在既有 `modules/chat/transcript` 目录内，未新增目录环。
 - **Touches 布局说明**：任务最初的 Touches 写有 `src/modules/chat/transcript/ToolMessage.tsx`（该文件在当前树不存在）。真实承载面是 `MessageComponent.tsx`（三个 native fold）与新增的 `TranscriptDetails.tsx`；按记忆 `stale-gap-touches-src-layout-do-not-create-dead-aliases` 不造死别名文件，Touches 已改为真实路径。
+- **oversize ratchet（2026-12-09 复跑修复）**：`MessageComponent.tsx` 802→799 行（仍在 Touches 内）——三处 fold 调用点的 `summaryClassName` 完全相同，收进 `TranscriptDetails` 的默认参数（渲染语义不变；产品测试 22 passed 复验）。`npx tsx --test server/shared/tests/architecture-ratchet.test.ts` → 6 passed，退出 0；merge develop 后复跑仍 6 passed。`npm run typecheck` 退出 0。anti-drift Touches 检查：7 actual files 全部在声明的 11 个 Touches 条目内。
 
 ## ADR-007 暗轴
 
@@ -64,3 +65,4 @@ L_G server-directory-scc: sccs=[] groups=0 files=753
 - 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat/transcript/MessageComponent.tsx 基线外→802 — 基线外的文件不得超过 800 行 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
 - run_id：wk-prod-anchor
 - session_id：78afc197-5939-4a53-8623-4029dd61c972
+- **已修复（2026-12-09）**：把重复的 summary class 收进 `TranscriptDetails` 默认值后 `MessageComponent.tsx` 为 799 行；ratchet 6/6 绿，typecheck 0。
