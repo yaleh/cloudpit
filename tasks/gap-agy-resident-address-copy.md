@@ -48,8 +48,7 @@ AGENTS.md「UI 验证」两条都要：
 
 ## 实现记录
 
-- 服务端 `session-hosts.routes.ts`：`BindingView` 新增 `sendAddress`；`SendAddressResolver` 依赖由组合根注入；`createAgyBrainSendAddressResolver(brainRoot)` 只在 `provider === 'agy'` 且 `existsSync(brain/<id>)` 时返回该 id。地址的 provider id 来源是 `binding.providerSessionId ?? 该 session 行的 providerSessionId`（新起的 agy 常驻宿主尚未宣告 id，而行里已有 conversation id）；wire 上 `providerSessionId` 仍只报运行时宣告值。
-- `server/index.ts` 用 `resolveAgyDataRoots().brainRoot` 接线（`providers/index.ts` 新导出该函数）。
+- 服务端 `session-hosts.routes.ts`：`BindingView` 新增 `sendAddress`；`SendAddressResolver` 依赖由组合根注入；`createAgyBrainSendAddressResolver(brainRoot)` 只在 `provider === 'agy'` 且 `existsSync(brain/<id>)` 时返回该 id，否则 `null`。`peerName` 语义保持不变。
 - 前端 `ResidentStatusBar.tsx` 优先 `sendAddress`、回落 `peerName`；agy 地址的复制控件文案走新 key（含 `send_message`），Claude 路径沿用旧 key。
 - 已 `git merge --no-edit develop`（develop 610bdcff5），无冲突。
 
@@ -101,6 +100,8 @@ $ agy -p "Reply with exactly: ok" --model gemini-4-hydrogen-low --output-format 
 - server/modules/session-hosts/tests/session-hosts-routes.test.ts
 - src/modules/chat/tests/residentStatusBarSendAddress.test.tsx
 - scripts/scenarios/agy-resident-address.json
+- scripts/ui-scenario.mjs
+- scripts/ui-scenario.test.mjs
 - tasks/gap-agy-resident-address-copy.md
 
 ## Blocker
