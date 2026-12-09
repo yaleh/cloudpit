@@ -20,6 +20,8 @@ import assert from 'node:assert/strict';
 
 import { renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+
+import { filterSlashCommands, useSlashCommands } from '@/modules/chat-composer/hooks/menus/useSlashCommands';
 import type { LLMProvider, Project, SlashCommand } from '@/shared/types';
 
 const mocks = vi.hoisted(() => ({
@@ -37,8 +39,6 @@ vi.mock('@/shared/api', () => ({
     },
   },
 }));
-
-import { filterSlashCommands, useSlashCommands } from '@/modules/chat-composer/hooks/menus/useSlashCommands';
 
 const PROJECT = {
   projectId: 'slash-project',
