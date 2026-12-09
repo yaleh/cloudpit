@@ -2,7 +2,7 @@
 id: gap-ac323-voice-upstream-bind-then-publish
 title: AC-323 判据红=EADDRINUSE 127.0.0.1:26522：假上游端口仍是 probe-then-release，dataDir
   派生号在 config 探测后被宿主进程占用；改为先绑定（已 listening 的端口）再发布端点并由服务端按连接读取
-status: todo
+status: ready
 labels:
   - gap
   - defect
