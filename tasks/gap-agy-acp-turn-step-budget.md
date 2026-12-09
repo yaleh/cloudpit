@@ -119,7 +119,7 @@ totals：turns=14 steps=2608 toolCalls=1354 compactions=11 runningAtEnd=64 peakI
 
 ### AC-6 — 5 个真实回合
 
-会话 `567f5518-7308-47d9-8e94-dc4b777c32ae`：agy print/stream-json，同一会话连续 5 个 prompt；每个回合做真实改动（带 grep 守卫的追加 + 只跑该测试文件）。脚本读数：
+会话 `567f5518-7308-47d9-8e94-dc4b777c32ae`：agy print/stream-json，同一会话连续 5 个 prompt；每个回合做真实改动（带 grep 守卫的追加 + 只跑该测试文件）。**采样环境限制（与改前不同源，必须注明）**：该会话跑在网关模型 `gpt-6.1-sol` 上；当日 `v4.1flash` 经 LiteLLM 间歇返回空补全，agy 报 `model output error: ... cannot both be empty` 并重放上一步，无法产出可计量的回合（三次尝试均在同一处空转）。因此「改前 184」不是同一模型的读数，本条的判据是任务定义的绝对阈值（steps 中位 < 184、toolCalls 中位 ≤ 90）；读数本身照实贴出，不把换模型说成同源 A/B。脚本读数：
 
 | 回合 | steps | toolCalls | compactions | peakInputTokens | runningAtEnd | maxStepGapMs |
 |---|---|---|---|---|---|---|
