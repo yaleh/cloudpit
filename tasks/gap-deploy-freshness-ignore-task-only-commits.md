@@ -16,10 +16,10 @@ extra:
 
 ## AC
 
-- [ ] 用隔离的临时 git 仓库或等价可控 fixture 构造 build SHA 到 ref 之间仅含任务文件变更的提交；运行 `check-deploy-freshness.mjs` 的可测试路径时结果为 FRESH（exit 0），而非仅仅因为提交数非零报 STALE。
-- [ ] 在同一 fixture 的 build SHA 与 ref 之间加入 `server/` 或 `src/` 运行时代码改动；结果仍为 STALE（exit 1），机器 JSON 的 `behindBy`/变化说明与实际部署相关变化一致且可读。
-- [ ] 对仅修改 `tasks/*.md` 后再修改部署相关文件、以及仅修改部署相关文件两种历史均验证判定正确；新增测试不得依赖当前 checkout 的 HEAD、线上服务或固定提交数。
-- [ ] 运行 freshness 检查器对应的定向测试及 `node --check scripts/check-deploy-freshness.mjs`，全部退出 0；已有 CLI 的文本输出、`--json` 格式和 DIVERGED/UNKNOWN 分支保持兼容。
+- [x] 用隔离的临时 git 仓库或等价可控 fixture 构造 build SHA 到 ref 之间仅含任务文件变更的提交；运行 `check-deploy-freshness.mjs` 的可测试路径时结果为 FRESH（exit 0），而非仅仅因为提交数非零报 STALE。
+- [x] 在同一 fixture 的 build SHA 与 ref 之间加入 `server/` 或 `src/` 运行时代码改动；结果仍为 STALE（exit 1），机器 JSON 的 `behindBy`/变化说明与实际部署相关变化一致且可读。
+- [x] 对仅修改 `tasks/*.md` 后再修改部署相关文件、以及仅修改部署相关文件两种历史均验证判定正确；新增测试不得依赖当前 checkout 的 HEAD、线上服务或固定提交数。
+- [x] 运行 freshness 检查器对应的定向测试及 `node --check scripts/check-deploy-freshness.mjs`，全部退出 0；已有 CLI 的文本输出、`--json` 格式和 DIVERGED/UNKNOWN 分支保持兼容。
 
 ## DoD
 
@@ -30,3 +30,7 @@ extra:
 - tasks/gap-deploy-freshness-ignore-task-only-commits.md (self-touch)
 - scripts/check-deploy-freshness.mjs
 - scripts/check-deploy-freshness.test.mjs
+
+## ADR-007 暗轴记录
+
+该轴仍暗,理由:本任务只改部署 freshness 检测脚本及其定向测试，不新增或搬动模块/import 边，架构轴无新读数可采。
