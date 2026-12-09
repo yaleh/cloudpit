@@ -186,6 +186,9 @@ const SEGMENT_NARRATION_TWO = '任务对象已创建，ID 未被占用。现在�
 const SEGMENT_BODY_PREFIX = '任务已经写入存储盘，并通过 `task_get` 核查完毕。';
 const SEGMENT_BODY = (SEGMENT_BODY_PREFIX
   + '本条结论已在存储盘上复核，正文按方案 A 逐字保留。'.repeat(200)).slice(0, 2741);
+const SEGMENT_THOUGHT_ONE = '先确认候选 ID 空闲，再写入正文。';
+const SEGMENT_THOUGHT_TWO = '对象已创建，按方案 A 写正文。';
+const SEGMENT_THOUGHT_THREE = '正文已写入存储盘，用 task_get 复核。';
 
 /**
  * Writes the persisted agy artefacts the app's history read uses, so a refresh
@@ -272,8 +275,9 @@ const persistTurn = ({ sessionId, cwd, prompt, thinking, body, stepIndex, second
   mkdirSync(path.dirname(transcriptPath), { recursive: true });
   const rows = segments
     ? [
-        // Say → act → say → act → say: every prose step is a row of its own, in
-        // the order the live stream drew it. The body comes last, once.
+        // Say → act → say → act → say, in the real turn's shape: each narration
+        // step carries prose AND the tool call it makes (which is why the old
+        // normalization dropped it), and the body step comes last, once.
         {
           type: 'USER_INPUT',
           content: `<USER_REQUEST>${prompt}</USER_REQUEST>`,
@@ -283,44 +287,37 @@ const persistTurn = ({ sessionId, cwd, prompt, thinking, body, stepIndex, second
         {
           type: 'PLANNER_RESPONSE',
           content: SEGMENT_NARRATION_ONE,
-          created_at: now,
-          step_index: stepIndex + 1,
-        },
-        {
-          type: 'PLANNER_RESPONSE',
+          thinking: SEGMENT_THOUGHT_ONE,
           tool_calls: [{ name: 'run_command', args: { CommandLine: 'echo FAKE_AGY_SEGMENTS_ONE' } }],
           created_at: now,
-          step_index: stepIndex + 2,
+          step_index: stepIndex + 1,
         },
         {
           type: 'GENERIC',
           content: 'FAKE_AGY_SEGMENTS_ONE\r\n',
           created_at: now,
-          step_index: stepIndex + 3,
+          step_index: stepIndex + 2,
         },
         {
           type: 'PLANNER_RESPONSE',
           content: SEGMENT_NARRATION_TWO,
-          created_at: now,
-          step_index: stepIndex + 4,
-        },
-        {
-          type: 'PLANNER_RESPONSE',
+          thinking: SEGMENT_THOUGHT_TWO,
           tool_calls: [{ name: 'run_command', args: { CommandLine: 'echo FAKE_AGY_SEGMENTS_TWO' } }],
           created_at: now,
-          step_index: stepIndex + 5,
+          step_index: stepIndex + 3,
         },
         {
           type: 'GENERIC',
           content: 'FAKE_AGY_SEGMENTS_TWO\r\n',
           created_at: now,
-          step_index: stepIndex + 6,
+          step_index: stepIndex + 4,
         },
         {
           type: 'PLANNER_RESPONSE',
           content: body,
+          thinking: SEGMENT_THOUGHT_THREE,
           created_at: now,
-          step_index: stepIndex + 7,
+          step_index: stepIndex + 5,
           input_tokens: 1,
           output_tokens: 2,
         },
@@ -543,10 +540,13 @@ const runAcp = () => {
     } else if (/FAKE_AGY_SEGMENTS/.test(text)) {
       // The page criterion's say → act → say → act → say turn, persisted with
       // one prose row per step so a refresh must reproduce the live sequence.
+      emitThoughtFrames([SEGMENT_THOUGHT_ONE]);
       emitProseSegment(SEGMENT_NARRATION_ONE);
       emitToolCall('FAKE_AGY_SEGMENTS_ONE');
+      emitThoughtFrames([SEGMENT_THOUGHT_TWO]);
       emitProseSegment(SEGMENT_NARRATION_TWO);
       emitToolCall('FAKE_AGY_SEGMENTS_TWO');
+      emitThoughtFrames([SEGMENT_THOUGHT_THREE]);
       emitProseSegment(SEGMENT_BODY);
       persistedBody = SEGMENT_BODY;
       persistedSegments = true;
@@ -638,7 +638,7 @@ const runAcp = () => {
       stepIndex: persistedStepIndex,
       segments: persistedSegments,
     });
-    persistedStepIndex += persistedSegments ? 8 : persistedSecondThought ? 4 : 2;
+    persistedStepIndex += persistedSegments ? 6 : persistedSecondThought ? 4 : 2;
     respond(id, {
       stopReason: 'end_turn',
       usage: {

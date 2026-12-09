@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { act, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, describe, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, afterEach, describe, it, vi } from 'vitest';
 
 import type { NormalizedMessage } from '@/shared/types';
 
@@ -15,21 +19,24 @@ import type { NormalizedMessage } from '@/shared/types';
  * row. Refreshing the page dropped the realtime rows and showed the body once, which is
  * what proved the duplicate was client-side.
  *
+ * BOTH SIDES ARE THE PRODUCT'S OWN. The live frames come from the shipped
+ * `AgyHostDriver` driving the committed fake ACP executable; the history rows come from
+ * the shipped `normalizeAgyTranscriptRow` walking the same turn's raw steps. A hand-built
+ * fixture would go green while the driver or the normalizer regressed, which is exactly
+ * what the falsification arms must be able to red.
+ *
  * THE CONTRACT PINNED HERE:
  *
- *  1. live: three segments (77-char narration, 23-char narration, the 2741-char body)
- *     delivered under three block keys are three assistant text rows, in that order;
- *  2. mixed (history fetched while the live rows are still present): the same three
- *     rows in the same order — the segment's live row is stamped with its FIRST frame,
- *     so it sits beside the history row that replaces it and folds into it;
+ *  1. live: the three prose steps (77-char narration, 23-char narration, the 2741-char
+ *     body) are three assistant text rows, in that order;
+ *  2. mixed (history fetched while the live rows are still present): the same three rows;
  *  3. reloaded (a fresh store fed only the history read): the same three rows, character
  *     for character (`JSON.stringify(before) === after`);
  *  4. the same holds when neither side draws a Think row (`ce6f8ee9f`'s shape).
  *
  * The narration steps are the real turn's shape: they narrate AND call a tool, which is
  * why the old normalization dropped them and why fixing that is what makes the reload
- * sequence match. Lengths are the real turn's (77 / 23 / 2741) and the text stays in
- * sync with `fake-agy.mjs`'s `FAKE_AGY_SEGMENTS` arm, which the page criterion drives.
+ * sequence match.
  */
 
 const sessionMessages = vi.fn();
@@ -43,14 +50,32 @@ vi.mock('@/shared/api', () => ({
   },
 }));
 
-const SID = 'session-1';
-/** The turn's identity; each segment appends `-<segment>` to it, as the driver names blocks. */
-const TURN = 'agy-session-1-1';
+const requireBuiltin = createRequire(import.meta.url);
+/** The tsx loader that runs the product's server modules from this browser-lane test. */
+const TSX_LOADER = requireBuiltin.resolve('tsx');
+// Vitest runs with the repository root as its cwd; `import.meta.url` here is a
+// vite-served URL, not a `file:` one, so the sibling server tree is addressed
+// from the working directory instead.
+const REPO_ROOT = process.cwd();
+const SERVER_TSCONFIG = path.join(REPO_ROOT, 'server/tsconfig.json');
+const NORMALIZE_PATH = path.join(
+  REPO_ROOT,
+  'server/modules/providers/list/agy/sessions/agy-transcript-normalize.ts',
+);
+const DRIVER_PATH = path.join(
+  REPO_ROOT,
+  'server/modules/providers/list/agy/host/agy-host-driver.provider.ts',
+);
+const FAKE_AGY_PATH = path.join(
+  REPO_ROOT,
+  'server/modules/providers/tests/fixtures/fake-agy.mjs',
+);
+
+const SID = 'agy-row-parity-session';
 const NARRATION_ONE = '已确认候选 ID 空闲：`quay task view` 返回 `not found`，现在按方案 A 写入正文内容，随后用 task_get 复核完毕。';
 const NARRATION_TWO = '任务对象已创建，ID 未被占用。现在写入正文。';
 const BODY_PREFIX = '任务已经写入存储盘，并通过 `task_get` 核查完毕。';
 const BODY = (BODY_PREFIX + '本条结论已在存储盘上复核，正文按方案 A 逐字保留。'.repeat(200)).slice(0, 2741);
-
 const THOUGHT_ONE = '先确认候选 ID 空闲，再写入正文。';
 const THOUGHT_TWO = '对象已创建，按方案 A 写正文。';
 const THOUGHT_THREE = '正文已写入存储盘，用 task_get 复核。';
@@ -58,46 +83,142 @@ const THOUGHT_THREE = '正文已写入存储盘，用 task_get 复核。';
 const BASE = Date.parse('2026-12-09T02:41:00.000Z');
 const at = (offsetMs: number) => new Date(BASE + offsetMs).toISOString();
 
-const msg = (over: Partial<NormalizedMessage>): NormalizedMessage => ({
-  provider: 'agy',
-  sessionId: SID,
-  ...over,
-} as NormalizedMessage);
+/**
+ * The same turn as it sits in `transcript_full.jsonl`: each narration step carries its
+ * prose, its thought AND the tool call it made; the body step carries prose and thought.
+ */
+const RAW_STEPS = [
+  {
+    step_index: 0,
+    type: 'USER_INPUT',
+    content: '<USER_REQUEST>say, act, say</USER_REQUEST>',
+    created_at: at(0),
+  },
+  {
+    step_index: 1,
+    type: 'PLANNER_RESPONSE',
+    content: NARRATION_ONE,
+    thinking: THOUGHT_ONE,
+    tool_calls: [{ name: 'run_command', args: { CommandLine: 'echo FAKE_AGY_SEGMENTS_ONE' } }],
+    created_at: at(1000),
+  },
+  {
+    step_index: 2,
+    type: 'GENERIC',
+    content: 'FAKE_AGY_SEGMENTS_ONE\r\n',
+    created_at: at(1100),
+  },
+  {
+    step_index: 3,
+    type: 'PLANNER_RESPONSE',
+    content: NARRATION_TWO,
+    thinking: THOUGHT_TWO,
+    tool_calls: [{ name: 'run_command', args: { CommandLine: 'echo FAKE_AGY_SEGMENTS_TWO' } }],
+    created_at: at(3000),
+  },
+  {
+    step_index: 4,
+    type: 'GENERIC',
+    content: 'FAKE_AGY_SEGMENTS_TWO\r\n',
+    created_at: at(3100),
+  },
+  {
+    step_index: 5,
+    type: 'PLANNER_RESPONSE',
+    content: BODY,
+    thinking: THOUGHT_THREE,
+    created_at: at(5000),
+  },
+];
 
-const userRow = (id: string, offsetMs: number) => msg({
-  id,
-  kind: 'text',
-  role: 'user',
-  content: `prompt ${id}`,
-  timestamp: at(offsetMs),
-});
+/** Runs one product module under tsx and parses its JSON stdout. */
+function runProductModule(code: string, argument: string): unknown {
+  const stdout = execFileSync(
+    process.execPath,
+    ['--import', TSX_LOADER, '--input-type=module', '-e', code, argument],
+    {
+      cwd: REPO_ROOT,
+      env: { ...process.env, TSX_TSCONFIG_PATH: SERVER_TSCONFIG },
+      encoding: 'utf8',
+      timeout: 60_000,
+      maxBuffer: 64 * 1024 * 1024,
+    },
+  );
+  return JSON.parse(stdout);
+}
 
-const assistantRow = (id: string, content: string, offsetMs: number) => msg({
-  id,
-  kind: 'text',
-  role: 'assistant',
-  content,
-  timestamp: at(offsetMs),
+/** Spawns the fake ACP and returns the frames the shipped driver normalized from it. */
+function readLiveFrames(driverUrl: string, fakeAgyPath: string): Array<Record<string, unknown>> {
+  const code = `
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'agy-row-parity-test';
+delete process.env.VITE_IS_PLATFORM;
+const fsp = await import('node:fs/promises');
+const os = await import('node:os');
+const path = await import('node:path');
+const { AgyHostDriver } = await import(${JSON.stringify(driverUrl)});
+const sandbox = await fsp.mkdtemp(path.join(os.tmpdir(), 'agy-row-parity-'));
+const binDir = path.join(sandbox, 'bin');
+const homeDir = path.join(sandbox, 'home');
+await fsp.mkdir(binDir, { recursive: true });
+await fsp.mkdir(homeDir, { recursive: true });
+process.env.HOME = homeDir;
+process.env.DATABASE_PATH = path.join(homeDir, 'auth.db');
+const executable = path.join(binDir, 'agy');
+await fsp.copyFile(${JSON.stringify(fakeAgyPath)}, executable);
+await fsp.chmod(executable, 0o755);
+const launchEnv = Object.assign({}, process.env, {
+  HOME: homeDir,
+  PATH: binDir + path.delimiter + path.dirname(process.execPath),
 });
+const driver = new AgyHostDriver({
+  launch: { command: executable, args: ['acp'], cwd: sandbox, env: launchEnv },
+  interruptGraceMs: 500,
+  closeRequestMs: 500,
+});
+const appSessionId = 'agy-row-parity-session';
+const binding = { appSessionId: appSessionId, providerSessionId: null, state: 'idle', leases: [], lastActivityAt: Date.now(), peerName: null, detachReason: null };
+const host = { hostId: 'agy-row-parity-host', provider: 'agy', mode: 'resident', state: 'idle', pid: null, startedAt: Date.now(), bindings: new Map([[appSessionId, binding]]), closeReason: null, closeDetail: null, quietDeadlineAt: null, quietWindowStartAt: null };
+const frames = [];
+const sink = { leaseAdded: function () {}, leaseRemoved: function () {}, activity: function () {}, identity: function () {}, exited: function () {} };
+await driver.startHost(host, sink);
+await driver.bind(host, binding);
+const writer = { send: function (data) { frames.push(data); }, setSessionId: function () {} };
+const context = { resolveProviderSessionId: function () { return null; }, resolveResumeModel: function (_s, m) { return m === null || m === undefined ? null : m; }, getProviderModels: async function () { return []; }, normalizeMessage: function (raw) { return raw; }, isProviderInstalled: async function () { return true; } };
+try {
+  await driver.run(appSessionId, { command: 'FAKE_AGY_SEGMENTS: say, act, say', options: { cwd: '/workspace/agy-row-parity' } }, writer, context);
+} finally {
+  try { await driver.closeHost(host, 'user'); } catch (error) {}
+  await fsp.rm(sandbox, { recursive: true, force: true });
+}
+process.stdout.write(JSON.stringify(frames));
+`;
+  return runProductModule(code, '') as Array<Record<string, unknown>>;
+}
 
-const thinkingRow = (id: string, content: string, offsetMs: number, blockKey?: string) => msg({
-  id,
-  kind: 'thinking',
-  role: 'assistant',
-  content,
-  timestamp: at(offsetMs),
-  ...(blockKey ? { blockKey } : {}),
-});
+/** The history rows the shipped normalizer produces for the same raw steps. */
+function readHistoryRows(
+  normalizeUrl: string,
+  steps: Array<Record<string, unknown>>,
+): NormalizedMessage[] {
+  const code = `
+const { normalizeAgyTranscriptRow } = await import(${JSON.stringify(normalizeUrl)});
+const steps = JSON.parse(process.argv[1]);
+const rows = [];
+for (const step of steps) {
+  rows.push(...normalizeAgyTranscriptRow(step, {
+    sessionId: 'agy-row-parity-session',
+    stepIndex: step.step_index,
+    timestamp: step.created_at,
+  }));
+}
+process.stdout.write(JSON.stringify(rows));
+`;
+  return runProductModule(code, JSON.stringify(steps)) as NormalizedMessage[];
+}
 
-const toolRow = (id: string, offsetMs: number) => msg({
-  id,
-  kind: 'tool_use',
-  role: 'assistant',
-  toolId: id,
-  toolName: 'run_command',
-  toolInput: { CommandLine: `echo ${id}` },
-  timestamp: at(offsetMs),
-});
+/** The same steps with every `thinking` field removed (`ce6f8ee9f`'s history shape). */
+const withoutThinking = (steps: Array<Record<string, unknown>>) =>
+  steps.map(({ thinking: _thinking, ...step }) => step);
 
 const historyOf = (messages: NormalizedMessage[]) => ({
   ok: true,
@@ -116,142 +237,74 @@ const describeRows = (rows: NormalizedMessage[]) =>
     .map((row) => `${row.kind}:${row.id}`)
     .join(' → ');
 
+/**
+ * Replays the driver's frames through the store the way `useChatRealtimeHandlers` does:
+ * chunks accumulate per block key and flush into that block's row, `stream_end` settles
+ * it, and every other transcript frame is appended as its own realtime row.
+ */
+function replayFrames(
+  store: ReturnType<typeof useStore>['result']['current'],
+  frames: Array<Record<string, unknown>>,
+  options: { thinking: boolean },
+) {
+  const accumulated = new Map<string, string>();
+  for (const frame of frames) {
+    const kind = frame.kind;
+    if (kind === 'stream_delta') {
+      const blockKey = String(frame.blockKey);
+      const text = (accumulated.get(blockKey) ?? '') + String(frame.content ?? '');
+      accumulated.set(blockKey, text);
+      act(() => {
+        store.updateStreaming(SID, text, 'agy', {
+          blockKey,
+          timestamp: typeof frame.timestamp === 'string' ? frame.timestamp : undefined,
+        });
+      });
+      continue;
+    }
+    if (kind === 'stream_end') {
+      act(() => { store.finalizeStreaming(SID, { blockKey: String(frame.blockKey) }); });
+      continue;
+    }
+    if (kind === 'thinking' && !options.thinking) {
+      continue;
+    }
+    if (kind === 'thinking' || kind === 'tool_use' || kind === 'tool_result') {
+      act(() => { store.appendRealtime(SID, frame as unknown as NormalizedMessage); });
+    }
+  }
+}
+
+type StoreHook = typeof import('@/modules/chat-session');
+let useStore: StoreHook['useSessionStore'];
+
+beforeAll(async () => {
+  ({ useSessionStore: useStore } = await import('@/modules/chat-session'));
+}, 60_000);
+
 beforeEach(() => {
   sessionMessages.mockReset();
   sessionMessages.mockResolvedValue(historyOf([]));
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(BASE);
 });
 
 afterEach(() => {
-  vi.useRealTimers();
   vi.resetModules();
 });
 
 async function freshStore(serverRows: NormalizedMessage[]) {
-  const { useSessionStore } = await import('@/modules/chat-session');
   sessionMessages.mockResolvedValue(historyOf(serverRows));
-  const view = renderHook(() => useSessionStore());
+  const view = renderHook(() => useStore());
   await act(async () => {
     await view.result.current.fetchFromServer(SID, { limit: 20, offset: 0 });
   });
   return view;
 }
 
-type SegmentDelivery = {
-  /** The segment's own block key (`<turn>-<segment>`). */
-  blockKey: string;
-  /** Prose the segment streams. */
-  text: string;
-  /** The persisted step's instant (the history row's `created_at`). */
-  stepOffsetMs: number;
-  /** A Think block delivered before the segment's prose, or null. */
-  thought?: string;
-  /** Whether the step also called a tool (the shape that used to lose the prose). */
-  toolId?: string;
-};
-
-/** `agy-assistant-<step>` / `agy-tool-<step>-0` — the ids the AC1 normalization mints. */
-const stepIdsFor = (segments: SegmentDelivery[]) => {
-  let step = 1;
-  return segments.map((segment) => {
-    const ids = { assistant: `agy-assistant-${step}`, tool: `agy-tool-${step}-0` };
-    step += segment.toolId ? 2 : 1;
-    return ids;
-  });
-};
-
-/**
- * Delivers one turn's segments exactly as the driver forwards them: a thought, two
- * chunk flushes (the second at the boundary instant), the segment's `stream_end`, then
- * the tool frame that closes it. The first flush is stamped BEFORE the persisted step's
- * instant, which is the real ordering — the chunk is delivered while the step is still
- * being written, so `created_at` is later.
- */
-async function deliverLiveTurn(
-  view: Awaited<ReturnType<typeof freshStore>>,
-  segments: SegmentDelivery[],
-  ids: ReturnType<typeof stepIdsFor>,
-) {
-  const store = view.result.current;
-  segments.forEach((segment, index) => {
-    if (segment.thought) {
-      act(() => {
-        store.appendRealtime(SID, thinkingRow(
-          `rt-think-${segment.blockKey}`,
-          segment.thought!,
-          segment.stepOffsetMs - 300,
-          `${segment.blockKey}#thought`,
-        ));
-      });
-    }
-    const splitAt = Math.ceil(segment.text.length / 2);
-    act(() => {
-      store.updateStreaming(SID, segment.text.slice(0, splitAt), 'agy', {
-        blockKey: segment.blockKey,
-        timestamp: at(segment.stepOffsetMs - 200),
-      });
-      // The boundary flush carries a later frame; the block must keep its own clock.
-      store.updateStreaming(SID, segment.text, 'agy', {
-        blockKey: segment.blockKey,
-        timestamp: at(segment.stepOffsetMs),
-      });
-      store.finalizeStreaming(SID, { blockKey: segment.blockKey });
-    });
-    if (segment.toolId) {
-      act(() => {
-        store.appendRealtime(SID, toolRow(ids[index].tool, segment.stepOffsetMs));
-      });
-    }
-  });
-}
-
-/**
- * The persisted transcript the AC1 normalization produces for the same turn: each
- * narration step carries prose AND its tool call at the step's own instant, with the
- * prose row first; the body step carries prose only.
- */
-function historyForTurn(segments: SegmentDelivery[], ids: ReturnType<typeof stepIdsFor>): NormalizedMessage[] {
-  const rows: NormalizedMessage[] = [userRow('u1', -1000)];
-  segments.forEach((segment, index) => {
-    if (segment.thought) {
-      rows.push(thinkingRow(`agy-thinking-${index + 1}`, segment.thought, segment.stepOffsetMs));
-    }
-    rows.push(assistantRow(ids[index].assistant, segment.text, segment.stepOffsetMs));
-    if (segment.toolId) {
-      rows.push(toolRow(ids[index].tool, segment.stepOffsetMs));
-    }
-  });
-  return rows;
-}
-
-const WITH_THINKING: SegmentDelivery[] = [
-  { blockKey: `${TURN}-1`, text: NARRATION_ONE, stepOffsetMs: 1000, thought: THOUGHT_ONE, toolId: 'tool-1' },
-  { blockKey: `${TURN}-2`, text: NARRATION_TWO, stepOffsetMs: 3000, thought: THOUGHT_TWO, toolId: 'tool-2' },
-  { blockKey: `${TURN}-3`, text: BODY, stepOffsetMs: 5000, thought: THOUGHT_THREE },
-];
-
-const WITHOUT_THINKING: SegmentDelivery[] = WITH_THINKING.map((segment) => ({ ...segment, thought: undefined }));
-
-/** Live-only, mixed (refresh keeps live rows), and reloaded (fresh store, history only). */
-async function readAllThree(segments: SegmentDelivery[]) {
-  const ids = stepIdsFor(segments);
-  const history = historyForTurn(segments, ids);
-
-  const liveView = await freshStore([userRow('u1', -1000)]);
-  await deliverLiveTurn(liveView, segments, ids);
-  const live = assistantTexts(liveView.result.current.getMessages(SID));
-
-  sessionMessages.mockResolvedValue(historyOf(history));
-  await act(async () => {
-    await liveView.result.current.fetchFromServer(SID, { limit: 20, offset: 0 });
-  });
-  const mixed = assistantTexts(liveView.result.current.getMessages(SID));
-
-  const reloadedView = await freshStore(history);
-  const reloaded = assistantTexts(reloadedView.result.current.getMessages(SID));
-
-  return { live, mixed, reloaded };
+/** Live frames + the normalizer's history rows, both read from the product once. */
+function readProductTurn(): { frames: Array<Record<string, unknown>>; history: NormalizedMessage[] } {
+  const frames = readLiveFrames(pathToFileURL(DRIVER_PATH).href, FAKE_AGY_PATH);
+  const history = readHistoryRows(pathToFileURL(NORMALIZE_PATH).href, RAW_STEPS);
+  return { frames, history };
 }
 
 describe('a segmented agy turn keeps the same prose rows across a refresh', () => {
@@ -261,27 +314,49 @@ describe('a segmented agy turn keeps the same prose rows across a refresh', () =
     assert.equal(NARRATION_TWO.length, 23);
     assert.equal(BODY.length, 2741);
 
-    const { live, mixed, reloaded } = await readAllThree(WITH_THINKING);
-    const expected = [NARRATION_ONE, NARRATION_TWO, BODY];
+    const { frames, history } = readProductTurn();
 
-    assert.deepEqual(live, expected, 'live must draw the three segments once each, in order');
+    const liveView = await freshStore([
+      history.find((row) => row.role === 'user') ?? ({ provider: 'agy', sessionId: SID, id: 'u', kind: 'text', role: 'user', content: 'prompt', timestamp: at(-1000) } as NormalizedMessage),
+    ]);
+    replayFrames(liveView.result.current, frames, { thinking: true });
+    const live = assistantTexts(liveView.result.current.getMessages(SID));
+    const expected = [NARRATION_ONE, NARRATION_TWO, BODY];
+    assert.deepEqual(
+      live,
+      expected,
+      `live must draw the three segments once each, in order; got: ${describeRows(liveView.result.current.getMessages(SID))}`,
+    );
+
+    sessionMessages.mockResolvedValue(historyOf(history));
+    await act(async () => {
+      await liveView.result.current.fetchFromServer(SID, { limit: 20, offset: 0 });
+    });
+    const mixed = assistantTexts(liveView.result.current.getMessages(SID));
     assert.equal(
       JSON.stringify(mixed),
       JSON.stringify(live),
-      `the history landing beside the live rows must not change the prose sequence`,
+      `the history landing beside the live rows must not change the prose sequence; got: ${describeRows(liveView.result.current.getMessages(SID))}`,
     );
+
+    const reloadedView = await freshStore(history);
+    const reloaded = assistantTexts(reloadedView.result.current.getMessages(SID));
     assert.equal(
       JSON.stringify(reloaded),
       JSON.stringify(live),
-      'the reloaded transcript must be character-identical to the live one',
+      `the reloaded transcript must be character-identical to the live one; got: ${describeRows(reloadedView.result.current.getMessages(SID))}`,
     );
     assert.equal(reloaded.length, live.length, 'the refresh must not add or drop a prose row');
-  });
+  }, 60_000);
 
   it('holds the same parity when neither side draws a thinking row', async () => {
-    const ids = stepIdsFor(WITHOUT_THINKING);
-    const liveView = await freshStore([userRow('u1', -1000)]);
-    await deliverLiveTurn(liveView, WITHOUT_THINKING, ids);
+    const { frames } = readProductTurn();
+    const history = readHistoryRows(pathToFileURL(NORMALIZE_PATH).href, withoutThinking(RAW_STEPS));
+
+    const liveView = await freshStore([
+      history.find((row) => row.role === 'user') ?? ({ provider: 'agy', sessionId: SID, id: 'u', kind: 'text', role: 'user', content: 'prompt', timestamp: at(-1000) } as NormalizedMessage),
+    ]);
+    replayFrames(liveView.result.current, frames, { thinking: false });
 
     const liveRows = liveView.result.current.getMessages(SID);
     assert.equal(
@@ -292,7 +367,6 @@ describe('a segmented agy turn keeps the same prose rows across a refresh', () =
     const before = assistantTexts(liveRows);
     assert.deepEqual(before, [NARRATION_ONE, NARRATION_TWO, BODY]);
 
-    const history = historyForTurn(WITHOUT_THINKING, ids);
     assert.equal(
       history.filter((row) => row.kind === 'thinking').length,
       0,
@@ -327,5 +401,5 @@ describe('a segmented agy turn keeps the same prose rows across a refresh', () =
       JSON.stringify(before),
       `without Think rows the reloaded sequence must still be identical; got: ${describeRows(reloadedRows)}`,
     );
-  });
+  }, 60_000);
 });
