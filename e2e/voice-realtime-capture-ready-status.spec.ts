@@ -13,7 +13,7 @@
  *
  * WHAT IS REAL AND WHAT IS NOT. The account, the session, the proxy and the relay are the run's
  * real server. The Realtime upstream is the shared scripted stand-in on
- * `QUAY_E2E_VOICE_REALTIME_PORT` (it answers `session.update`, which is what drives the proxy to
+ * the address it publishes after binding (`QUAY_E2E_VOICE_ENDPOINT_FILE`; it answers `session.update`, which is what drives the proxy to
  * `state: open`), and the microphone is an init-script capture graph whose `getUserMedia` is held
  * 1.5 s and whose first frame is pushed BY THIS SPEC — so "no frame yet" is a fact the test owns,
  * not a race. `playwright.config.ts` arms both selections this file needs (see the

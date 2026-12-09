@@ -48,7 +48,7 @@
  * WHAT IS REAL. The browser, the app server, `/voice-realtime`, the bridge, the transport, the
  * executor and the debug-agent provider standing in for Claude. Not real: the microphone (the shaped-
  * PCM fake from `voice-realtime-live-session-send.spec.ts`) and the endpoint (the shared scripted
- * upstream on `QUAY_E2E_VOICE_REALTIME_PORT`; `DASHSCOPE_API_KEY` is blanked by the config AND the
+ * upstream on the address it publishes after binding (`QUAY_E2E_VOICE_ENDPOINT_FILE`); `DASHSCOPE_API_KEY` is blanked by the config AND the
  * server runs from a root with no `.env` — see the config's `envFreeServerRoot` — so the blank
  * survives `server/load-env.ts`'s backfill and the run makes zero cloud calls). Account: the shared
  * `voice-realtime-e2e` fixture account — the server is single-seat, and a

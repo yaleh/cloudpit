@@ -30,7 +30,7 @@
  * WHAT IS REAL. The browser, the app server, `/voice-realtime`, the bridge, the transport, the
  * debug-agent provider standing in for Claude, and a real TCP dial to the spec's own loopback
  * listener. Not real: the microphone (the shaped-PCM fake the sibling voice specs use) and the
- * endpoint (the scripted upstream on `QUAY_E2E_VOICE_REALTIME_PORT`; `DASHSCOPE_API_KEY` is blanked
+ * endpoint (the scripted upstream on the address it publishes after binding, `QUAY_E2E_VOICE_ENDPOINT_FILE`; `DASHSCOPE_API_KEY` is blanked
  * by the config AND the server runs from a root with no `.env`, so the blank survives
  * `server/load-env.ts`'s backfill). Account: the shared `voice-realtime-e2e` fixture account — the
  * server is single-seat, and a private account would 403 every sibling voice spec.
