@@ -223,6 +223,13 @@
     }
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "Switch service profile?",
+      "description": "This model runs under the {{profile}} profile. Switching closes the current Antigravity process and reloads this same conversation on that profile; the history is kept.",
+      "confirm": "Switch profile",
+      "cancel": "Cancel",
+      "busy": "The current turn is still running — switch profiles after it finishes."
+    },
     "reasoning": "Reasoning",
     "model": "Model",
     "effortDefault": "Default",

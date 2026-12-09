@@ -239,6 +239,15 @@ export type AgyProfileRebindInput = {
   model: string;
   /** The catalog the offer must come from (the same one the picker serves). */
   catalog: ProviderModelsDefinition;
+  /**
+   * Close an idle live host (`superseded`) before writing the binding.
+   *
+   * Absent keeps the original closed-host-only contract: a live host is a 409
+   * telling the caller to close it first. `true` is the atomic form: the route
+   * refuses a busy host and otherwise ends the idle one itself, so the profile
+   * never changes underneath a process still running the old one.
+   */
+  closeHost?: boolean;
 };
 
 export type AgyProfileRebindResult = {
@@ -250,6 +259,12 @@ export type AgyProfileRebindResult = {
   changed: boolean;
 };
 
+/** The live-host reading the atomic rebind needs (a `ProcessHost` satisfies it). */
+export type AgyProfileLiveHost = {
+  hostId: string;
+  state: string;
+};
+
 /** The seam behind the rebind route; the production wiring lives in the route module. */
 export type AgySessionProfileBindingServiceDeps = {
   readRow(sessionId: string): AgySessionProfileBindingRow | null;
@@ -257,15 +272,28 @@ export type AgySessionProfileBindingServiceDeps = {
     sessionId: string,
     binding: { model: string; serviceProfileId: string },
   ): boolean;
-  isResidentHostLive(sessionId: string): boolean;
+  /**
+   * The original probe: whether anything is serving the session right now.
+   *
+   * Retained for callers that cannot offer a host identity; the atomic form
+   * needs `liveHostForSession` (it must know which host to close) and simply
+   * answers the closed-host refusal through this probe.
+   */
+  isResidentHostLive?(sessionId: string): boolean;
+  /** The live host serving the session, or null when nothing is serving it. */
+  liveHostForSession?(sessionId: string): AgyProfileLiveHost | null;
+  /** Ends one host. Required whenever `closeHost: true` reaches a live host. */
+  closeHost?(hostId: string, reason: 'superseded'): void;
 };
 
 /**
  * The explicit profile rebind operation.
  *
  * Order matters: the session must exist, the requested pair must be a real
- * offer, and a live resident host must be gone. Validation before the closed
- * check keeps a typo a 400 rather than a confusing "close the host" answer.
+ * offer, a busy host is refused untouched, and then either the caller has
+ * already closed the host or (with `closeHost: true`) this operation closes the
+ * idle one before writing. Validation before the host check keeps a typo a 400
+ * rather than a confusing "close the host" answer.
  */
 export function createAgySessionProfileBindingService(
   deps: AgySessionProfileBindingServiceDeps,
@@ -290,15 +318,49 @@ export function createAgySessionProfileBindingService(
         input.serviceProfileId,
         input.model,
       );
-      if (deps.isResidentHostLive(input.sessionId)) {
+      // The live-host reading: prefer the identity-bearing probe (the atomic
+      // form has to name the host it closes), falling back to the boolean probe
+      // for callers that only need the closed-host contract.
+      const liveHost: AgyProfileLiveHost | null = deps.liveHostForSession
+        ? deps.liveHostForSession(input.sessionId)
+        : (deps.isResidentHostLive?.(input.sessionId) ? { hostId: '', state: 'idle' } : null);
+      if (liveHost?.state === 'busy') {
+        // A turn is holding the process. Closing it would kill the turn the person
+        // asked for; the binding write must wait until it finishes.
         throw new AppError(
-          'Close this session\'s resident host before changing its service profile.',
+          `Session "${input.sessionId}" is mid-turn; its service profile cannot change under it.`,
           {
-            code: 'AGY_PROFILE_REBIND_REQUIRES_CLOSED_HOST',
+            code: 'AGY_PROFILE_REBIND_HOST_BUSY',
             statusCode: 409,
-            details: { sessionId: input.sessionId },
+            details: { sessionId: input.sessionId, hostId: liveHost.hostId },
           },
         );
+      }
+      if (liveHost) {
+        if (!input.closeHost) {
+          throw new AppError(
+            'Close this session\'s resident host before changing its service profile.',
+            {
+              code: 'AGY_PROFILE_REBIND_REQUIRES_CLOSED_HOST',
+              statusCode: 409,
+              details: { sessionId: input.sessionId },
+            },
+          );
+        }
+        if (!deps.closeHost || !liveHost.hostId) {
+          // The atomic close was asked for but this wiring cannot perform it. A
+          // write through a live host would be the silent profile switch this
+          // route exists to prevent, so it is refused rather than done.
+          throw new AppError(
+            'This session\'s resident host could not be closed before the service-profile change.',
+            {
+              code: 'AGY_PROFILE_REBIND_REQUIRES_CLOSED_HOST',
+              statusCode: 409,
+              details: { sessionId: input.sessionId },
+            },
+          );
+        }
+        deps.closeHost(liveHost.hostId, 'superseded');
       }
       const profileId = input.serviceProfileId.trim();
       const model = 'value' in offer ? offer.value : offer.model;

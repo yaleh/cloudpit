@@ -213,6 +213,13 @@
     }
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "¿Cambiar el perfil de servicio?",
+      "description": "Este modelo se ejecuta con el perfil «{{profile}}». El cambio cierra el proceso actual de Antigravity y vuelve a cargar esta misma conversación con ese perfil; el historial se conserva.",
+      "confirm": "Cambiar perfil",
+      "cancel": "Cancelar",
+      "busy": "El turno actual sigue en ejecución; cambia de perfil cuando termine."
+    },
     "reasoning": "Razonamiento",
     "model": "Modelo",
     "effortDefault": "Por defecto",

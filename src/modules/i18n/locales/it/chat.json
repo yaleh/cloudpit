@@ -335,6 +335,13 @@
     "voiceSegmentLostConnection": "La connessione vocale è stata chiusa — questa parte non è stata inviata."
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "Cambiare profilo di servizio?",
+      "description": "Questo modello viene eseguito con il profilo «{{profile}}». Il cambio chiude il processo Antigravity corrente e ricarica questa stessa conversazione con quel profilo; la cronologia viene conservata.",
+      "confirm": "Cambia profilo",
+      "cancel": "Annulla",
+      "busy": "Il turno corrente è ancora in esecuzione: cambia profilo al termine."
+    },
     "editing": {
       "title": "Sostituzione di un messaggio precedente",
       "filesNotReverted": "i file già modificati non vengono ripristinati",

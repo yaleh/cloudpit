@@ -22,6 +22,9 @@ import {
 
 type EffortOption = NonNullable<ProviderModelOption['effort']>['values'][number];
 
+/** agy's implicit profile: a row with no binding id runs Google Official. */
+const OFFICIAL_AGY_PROFILE_ID = 'google-official';
+
 type ComposerModelMenuProps = {
   effort: string;
   /** Effort values the active provider/model actually accepts; empty hides the section. */
@@ -216,17 +219,31 @@ function ComposerModelMenu({
                             <ComposerMenuHeading>{routeLabel}</ComposerMenuHeading>
                           </div>
                         )}
-                        {route.offers.map((offer) => (
-                          <ComposerMenuItem
-                            key={`${offer.target.model}::${offer.binding?.id ?? ''}`}
-                            label={modelOfferLabel(offer, !hasMultipleRoutes)}
-                            isSelected={isSelectedOffer(offer)}
-                            onSelect={() => {
-                              onSelectModel(offer.target.model, offer.binding?.id ?? null);
-                              setIsOpen(false);
-                            }}
-                          />
-                        ))}
+                        {route.offers.map((offer) => {
+                          // An agy row whose binding id differs from the session's
+                          // profile would open a different endpoint/account. The
+                          // click is still handed up unchanged; the state layer
+                          // turns it into the explicit rebind confirmation, and
+                          // this marker is what lets the row say so beforehand.
+                          const changesServiceProfile = provider === 'agy'
+                            && (offer.binding?.id ?? OFFICIAL_AGY_PROFILE_ID)
+                              !== (selectedProviderId ?? OFFICIAL_AGY_PROFILE_ID);
+                          return (
+                            <div
+                              key={`${offer.target.model}::${offer.binding?.id ?? ''}`}
+                              data-service-profile-change={changesServiceProfile ? 'true' : undefined}
+                            >
+                              <ComposerMenuItem
+                                label={modelOfferLabel(offer, !hasMultipleRoutes)}
+                                isSelected={isSelectedOffer(offer)}
+                                onSelect={() => {
+                                  onSelectModel(offer.target.model, offer.binding?.id ?? null);
+                                  setIsOpen(false);
+                                }}
+                              />
+                            </div>
+                          );
+                        })}
                       </div>
                     );
                   })}

@@ -373,6 +373,13 @@
     "voiceSegmentLostConnection": "語音連線已中斷，這段話沒有送出。"
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "切換服務設定？",
+      "description": "此模型執行於「{{profile}}」設定下。切換會關閉目前的 Antigravity 程序，並在該設定上重新載入同一段對話；歷史記錄會保留。",
+      "confirm": "切換設定",
+      "cancel": "取消",
+      "busy": "目前輪次仍在執行，請在本輪結束後再切換設定。"
+    },
     "editing": {
       "title": "正在取代先前的訊息",
       "filesNotReverted": "已修改的檔案不會還原",
