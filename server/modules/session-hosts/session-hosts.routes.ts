@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+
 import express from 'express';
 import type { Request, Response } from 'express';
 
@@ -107,7 +110,59 @@ type BindingView = {
    * session has nowhere else to read it from.
    */
   peerName: string | null;
+  /**
+   * The address this conversation's *provider* takes its own send verb on, or
+   * null when the provider has no such channel (or the conversation is not one
+   * the provider recognises).
+   *
+   * Deliberately a second field rather than a widening of {@link peerName}: the
+   * two are different facts from different sources. `peerName` is the name a
+   * process registered inside itself (Claude's CLI registry, read back by the
+   * driver), while this is the id a provider's own tooling accepts — for agy,
+   * the `conversation id` its `send_message` verb takes. A client that only had
+   * `peerName` had nothing to offer on a provider that keeps no such registry;
+   * merging the two would make "which send verb is this address for" a guess.
+   */
+  sendAddress: string | null;
 };
+
+/**
+ * Resolves the address a provider's own send verb accepts for one conversation.
+ *
+ * A dependency rather than an implementation, for the same reason
+ * {@link SessionOccupancyReader} is one: the provider's id space and the layout
+ * of its on-disk state are the providers layer's business, and this module is
+ * imported by it. `server/index.ts` supplies the real resolver; a criterion
+ * supplies one over a temporary brain root.
+ *
+ * Returning `null` is the fail-closed answer: a caller that cannot tell whether
+ * the id is one the provider still recognises must not publish it, because a
+ * copied address that no send verb accepts is worse than no address.
+ */
+export type SendAddressResolver = (
+  provider: LLMProvider,
+  providerSessionId: string | null,
+) => string | null;
+
+/**
+ * Builds the agy resolver: the conversation id is an address exactly while
+ * `brain/<id>/` exists.
+ *
+ * The directory — not the app's session id, and not the summary row — is the
+ * measured fact that says agy still owns this conversation: agy writes
+ * `brain/<conversation-id>/` for every conversation it can still send to, and
+ * the two id spaces are not equal (the app's session id is never the
+ * conversation id). A path check is deliberately the whole judgement; nothing
+ * here writes, deletes or probes the provider's own ledgers.
+ */
+export function createAgyBrainSendAddressResolver(brainRoot: string): SendAddressResolver {
+  return (provider, providerSessionId) => {
+    if (provider !== 'agy' || !providerSessionId) {
+      return null;
+    }
+    return existsSync(path.join(brainRoot, providerSessionId)) ? providerSessionId : null;
+  };
+}
 
 /**
  * One session's host state, as the listing endpoint reports it — including the
@@ -297,6 +352,7 @@ export function createSessionHostsRouter({
   listSessions,
   readSessionState,
   readSessionOccupancy,
+  resolveSendAddress,
 }: {
   sessionHostManager: SessionHostManager;
   /**
@@ -331,6 +387,15 @@ export function createSessionHostsRouter({
    * so it has nothing to read an occupancy from.
    */
   readSessionOccupancy?: SessionOccupancyReader;
+  /**
+   * Resolves the provider-native address each binding can be sent to, or the
+   * resolver that answers null for every binding.
+   *
+   * Absent means "publish no address": this route cannot know a provider's id
+   * space on its own, and guessing one would be the empty string the address
+   * field exists to stop. See {@link SendAddressResolver}.
+   */
+  resolveSendAddress?: SendAddressResolver;
 }) {
   const router = express.Router();
 
@@ -395,7 +460,7 @@ export function createSessionHostsRouter({
     const holding = options.holding;
     const shownHosts = holding === undefined ? hosts : hosts.filter((host) => host.bindings.has(holding));
 
-    response.json(createApiSuccessResponse({ hosts: shownHosts.map(toHostView), sessions }));
+    response.json(createApiSuccessResponse({ hosts: shownHosts.map((host) => toHostView(host, resolveSendAddress)), sessions }));
   };
 
   /**
@@ -567,7 +632,7 @@ function routeParameter(value: string | string[]): string {
 }
 
 /** Projects one manager record into the wire shape above. */
-function toHostView(host: ProcessHost): HostView {
+function toHostView(host: ProcessHost, resolveSendAddress?: SendAddressResolver): HostView {
   return {
     hostId: host.hostId,
     provider: host.provider,
@@ -577,7 +642,9 @@ function toHostView(host: ProcessHost): HostView {
     startedAt: host.startedAt,
     closeReason: host.closeReason,
     closeDetail: host.closeDetail ?? null,
-    bindings: [...host.bindings.values()].map(toBindingView),
+    bindings: [...host.bindings.values()].map((binding) =>
+      toBindingView(binding, host.provider, resolveSendAddress),
+    ),
   };
 }
 
@@ -624,7 +691,11 @@ function toSessionHostStateView(
  * never later than the hold. `cron` and the two lifetime kinds pass through
  * untouched: `cron` carries its own schedule and the others carry no clock.
  */
-function toBindingView(binding: SessionBinding): BindingView {
+function toBindingView(
+  binding: SessionBinding,
+  provider: LLMProvider,
+  resolveSendAddress?: SendAddressResolver,
+): BindingView {
   return {
     appSessionId: binding.appSessionId,
     providerSessionId: binding.providerSessionId,
@@ -637,5 +708,12 @@ function toBindingView(binding: SessionBinding): BindingView {
     }),
     lastActivityAt: binding.lastActivityAt,
     peerName: binding.peerName,
+    // `peerName` passes through untouched: this field is additive, and a client
+    // that still reads the Claude registry name keeps reading exactly what the
+    // driver reported. The address is resolved per binding because it is a fact
+    // about *this conversation*, not about the host.
+    sendAddress: resolveSendAddress
+      ? resolveSendAddress(provider, binding.providerSessionId)
+      : null,
   };
 }

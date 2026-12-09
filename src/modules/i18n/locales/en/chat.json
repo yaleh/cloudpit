@@ -522,6 +522,8 @@
       "restart": "Restart",
       "close": "Close resident process",
       "copyAddress": "Copy address",
+      "copySendMessageAddress": "Copy agy send_message address",
+      "sendMessageCopied": "Copied — agy send_message address",
       "copied": "Copied",
       "address": "Address",
       "activeCount": "{{count}} active"

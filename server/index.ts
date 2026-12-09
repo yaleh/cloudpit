@@ -36,6 +36,7 @@ import {
     providerRegistry,
     providerRuntimeService,
     readClaudeSessionOccupancy,
+    resolveAgyDataRoots,
     resolveResidentScopeSweepEnabled,
     sessionConversationsSearchService,
     sessionSynchronizerService,
@@ -46,7 +47,7 @@ import {
     uiLastOpenedSessionService,
 } from '@/modules/providers/index.js';
 import { activityStore, BOOT_ID, broadcastHostsChanged, broadcastSessionUpserted, broadcastSessionUpsertedBatch, chatRunRegistry, connectedClients, createActivityRouter, createChatControlService, createUiNavigationService, createWebSocketServer, listUiClients, uiClientRegistry, uiStateRequestService, WS_OPEN_STATE } from '@/modules/websocket/index.js';
-import { createResidentRestoreService, createSessionHostsRouter, sessionHostManager } from '@/modules/session-hosts/index.js';
+import { createAgyBrainSendAddressResolver, createResidentRestoreService, createSessionHostsRouter, sessionHostManager } from '@/modules/session-hosts/index.js';
 
 import { getConnectableHost } from '../shared/networkHosts.js';
 import { OAUTH_CONSENT_SPA_PATH } from '../shared/oauthConsent.js';
@@ -2137,6 +2138,13 @@ app.use('/api/session-hosts', authenticateToken, createSessionHostsRouter({
     // once, per request — `readClaudeSessionOccupancy` scans the CLI's registry
     // directory a single time however many sessions the list above holds.
     readSessionOccupancy: () => readClaudeSessionOccupancy(),
+    // The listing's per-binding address, for providers whose send verb takes an
+    // id rather than a registered name. agy's `send_message` takes the
+    // conversation id, and the measured fact that the conversation is still one
+    // agy owns is `brain/<id>/` on disk — the same root its transcript reader
+    // uses. Every other provider resolves to null here; Claude's address stays
+    // `peerName`, which the driver reports from its own registry.
+    resolveSendAddress: createAgyBrainSendAddressResolver(resolveAgyDataRoots().brainRoot),
 }));
 
 // The activity protocol's REST read port (protected). A late-joining client asks

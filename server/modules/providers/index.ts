@@ -391,3 +391,8 @@ export type {
   AgyServiceProfileReading,
   AgyServiceProfilesReading,
 } from './agy/index.js';
+// resolveAgyDataRoots: the one place the agy on-disk layout (`brain/`, the
+// summaries database) is computed. `server/index.ts` wires the host listing's
+// send-address resolver to `brainRoot`, so the address check reads the same
+// directory the transcript reader does rather than restating the path.
+export { resolveAgyDataRoots } from './list/agy/sessions/agy-summaries-db.js';

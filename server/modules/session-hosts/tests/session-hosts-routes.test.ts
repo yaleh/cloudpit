@@ -119,6 +119,7 @@ const BINDING_VIEW_KEYS = [
   'leases',
   'peerName',
   'providerSessionId',
+  'sendAddress',
   'state',
 ];
 
