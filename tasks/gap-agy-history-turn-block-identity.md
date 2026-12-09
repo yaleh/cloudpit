@@ -1,7 +1,7 @@
 ---
 id: gap-agy-history-turn-block-identity
 title: agy history 持久化 assistant 行缺少回合身份，尾页无 user 行时无法去重
-status: ready
+status: done
 labels:
   - gap
   - defect
