@@ -40,6 +40,7 @@
  * WHERE clauses reds (3)'s exclusion set.
  */
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -107,6 +108,14 @@ async function runPass(options: {
   maxAgeMs?: number;
   failOn?: string;
   drivers?: Partial<Record<LLMProvider, IProviderHostDriver | null>>;
+  /** Overrides the existence check; the default is the real filesystem. */
+  pathExists?: (projectPath: string) => boolean;
+  /**
+   * Replaces the launch seam's success path. Used to reproduce the production
+   * launch chain (the agy transport) without claiming a real process was
+   * started; the call is still recorded before this runs.
+   */
+  launch?: (provider: LLMProvider, appSessionId: string) => Promise<HostResidentStartResult>;
 }): Promise<{
   calls: Array<{ provider: LLMProvider; appSessionId: string }>;
   queries: Array<{ maxAgeMs: number; limit: number }>;
@@ -129,8 +138,12 @@ async function runPass(options: {
       if (options.failOn === appSessionId) {
         throw new Error(`launch refused for ${appSessionId}`);
       }
+      if (options.launch) {
+        return options.launch(provider, appSessionId);
+      }
       return { hostId: `host-${appSessionId}`, pid: 4242 };
     },
+    ...(options.pathExists ? { pathExists: options.pathExists } : {}),
     max: options.max,
     maxAgeMs: options.maxAgeMs,
     now: () => options.now,
@@ -386,6 +399,156 @@ test('AC2: one rejected launch is isolated — the rest still run and the pass d
   assert.equal(outcome.failed.length, 1);
   assert.equal(outcome.failed[0].appSessionId, 'broken');
   assert.match(outcome.failed[0].reason, /launch refused for broken/);
+});
+
+// ---------------------------
+//----------------- (2b) A DELETED PROJECT PATH ------------
+/**
+ * A path that names no directory, without racing another test for it.
+ *
+ * `tmpdir()` itself exists, so appending a name that no fixture creates gives a
+ * path the existence check must reject; the run-time component keeps two
+ * concurrent runs of this file from sharing one.
+ */
+function missingProjectPath(): string {
+  return path.join(
+    tmpdir(),
+    `resident-restore-missing-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+  );
+}
+
+/**
+ * Reproduces the production launch chain's failure when the working directory
+ * is gone.
+ *
+ * `child_process.spawn` reports a missing `cwd` as `spawn agy ENOENT` — the
+ * errno names the executable even though the executable is present — and the
+ * ACP connection wraps it as `spawn error: ...`. This is the red-state reading
+ * the guard replaces; it uses the same primitive the transport uses, so the
+ * assertion is about the real misreport rather than a fabricated message. (The
+ * provider's own transport is reached through the providers module's barrel,
+ * which this test — as a session-hosts criterion — must not import around.)
+ */
+function missingCwdSpawnFailure(cwd: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = spawn('agy', ['acp'], { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+    child.once('error', (error: Error) => resolve(`spawn error: ${error.message}`));
+    // The missing cwd must fail before exec; a real spawn would mean the fixture
+    // stopped testing the missing-directory arm.
+    child.once('spawn', () => {
+      child.kill();
+      reject(new Error('agy was spawned; the missing cwd did not fail'));
+    });
+  });
+}
+
+test('AC1: a candidate whose project directory is gone is skipped before the launch seam', async () => {
+  const now = 1_800_000_000_000;
+  const projectPath = missingProjectPath();
+  const { calls, outcome, logs } = await runPass({
+    candidates: [candidate('deleted-project', now - 1 * HOUR_MS, { projectPath })],
+    now,
+  });
+  console.log(
+    `restore-rebind-ac1 calls=${calls.length} skipped=${JSON.stringify(outcome.skipped)} ` +
+      `failed=${JSON.stringify(outcome.failed)}`,
+  );
+
+  // The refusal happens before the seam: no launch was attempted.
+  assert.deepEqual(calls, []);
+  assert.deepEqual(outcome.started, []);
+  assert.equal(outcome.failed.length, 0);
+  assert.deepEqual(outcome.skipped, [
+    { appSessionId: 'deleted-project', reason: 'needs-rebind', projectPath },
+  ]);
+  // The disposition is also readable in the log, with the directory named.
+  assert.ok(
+    logs.some((line) => line.includes('needs-rebind') && line.includes(projectPath)),
+    `the missing directory must be named in the log; got ${JSON.stringify(logs)}`,
+  );
+});
+
+test('AC2: deleted project path — pre-fix wiring reports spawn/ENOENT, fixed wiring reports needs-rebind', async () => {
+  const now = 1_800_000_000_000;
+  const projectPath = missingProjectPath();
+  const fixture = [candidate('deleted-project', now - 1 * HOUR_MS, { projectPath })];
+
+  // RED ARM — the pass with no existence guard (the pre-fix wiring, stated as
+  // `pathExists: () => true`) hands the candidate to the production launch
+  // chain, which fails on the missing cwd. This is the misreport the task names:
+  // a deleted directory surfacing as a missing provider.
+  const red = await runPass({
+    candidates: fixture,
+    now,
+    pathExists: () => true,
+    launch: async () => {
+      const reason = await missingCwdSpawnFailure(projectPath);
+      throw new Error(`agy ACP process exited (${reason}).`);
+    },
+  });
+  console.log(
+    `restore-rebind-red calls=${red.calls.length} failed=${JSON.stringify(red.outcome.failed)}`,
+  );
+  assert.equal(red.calls.length, 1);
+  assert.equal(red.outcome.failed.length, 1);
+  assert.match(red.outcome.failed[0].reason, /spawn|ENOENT/);
+  assert.match(red.outcome.failed[0].reason, /ENOENT/);
+
+  // GREEN ARM — the shipped guard (the real filesystem) refuses before the seam.
+  const green = await runPass({ candidates: fixture, now });
+  console.log(
+    `restore-rebind-green calls=${green.calls.length} skipped=${JSON.stringify(green.outcome.skipped)} ` +
+      `failed=${JSON.stringify(green.outcome.failed)}`,
+  );
+  assert.equal(green.calls.length, 0);
+  assert.equal(green.outcome.failed.length, 0);
+  assert.equal(green.outcome.skipped[0]?.reason, 'needs-rebind');
+});
+
+test('AC3: the needs-rebind marker is machine-readable — stable reason plus projectPath field', async () => {
+  const now = 1_800_000_000_000;
+  const projectPath = missingProjectPath();
+  const { outcome } = await runPass({
+    candidates: [candidate('deleted-project', now - 1 * HOUR_MS, { projectPath })],
+    now,
+  });
+  console.log(`restore-rebind-ac3 skipped=${JSON.stringify(outcome.skipped)}`);
+
+  const [entry] = outcome.skipped;
+  assert.ok(entry, 'the candidate must be reported as skipped');
+  // Field name AND value, both pinned: a consumer reads `reason` for the code
+  // and `projectPath` for the directory to rebind.
+  assert.equal(entry.reason, 'needs-rebind');
+  assert.equal(entry.projectPath, projectPath);
+  assert.deepEqual(entry, { appSessionId: 'deleted-project', reason: 'needs-rebind', projectPath });
+});
+
+test('AC4: a candidate whose project directory exists still restores', async () => {
+  const now = 1_800_000_000_000;
+  const tempDirectory = await mkdtemp(path.join(tmpdir(), 'resident-restore-live-project-'));
+  try {
+    const { calls, outcome } = await runPass({
+      candidates: [
+        candidate('live-project', now - 1 * HOUR_MS, { projectPath: tempDirectory }),
+        candidate('live-project-2', now - 2 * HOUR_MS, { projectPath: tempDirectory }),
+      ],
+      now,
+    });
+    console.log(
+      `restore-rebind-ac4 calls=${calls.map((call) => call.appSessionId).join(',')} ` +
+        `skipped=${JSON.stringify(outcome.skipped)} failed=${JSON.stringify(outcome.failed)}`,
+    );
+
+    assert.deepEqual(calls.map((call) => call.appSessionId), ['live-project', 'live-project-2']);
+    assert.deepEqual(
+      outcome.started.map((entry) => entry.appSessionId),
+      ['live-project', 'live-project-2'],
+    );
+    assert.deepEqual(outcome.skipped, []);
+    assert.deepEqual(outcome.failed, []);
+  } finally {
+    await rm(tempDirectory, { recursive: true, force: true });
+  }
 });
 
 // ---------------------------

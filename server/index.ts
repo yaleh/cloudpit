@@ -2961,6 +2961,9 @@ function restoreResidentSessionsAfterRestart(policy: ResidentRestoreSettings): v
                 provider: session.provider as LLMProvider,
                 providerSessionId: session.providerSessionId,
                 lastActiveAt: session.lastActiveAt,
+                // The stored directory travels to the pass so it can refuse a
+                // session whose project was deleted instead of spawning in it.
+                projectPath: session.projectPath,
             })),
         // A stored provider id the registry does not know mounts no driver, and
         // that is the same answer as a provider that mounts none: the session is

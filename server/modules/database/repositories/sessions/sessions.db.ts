@@ -120,19 +120,25 @@ type RecentSessionsPage = {
 /**
  * One session a start-up restore pass may bring back, as the store reports it.
  *
- * The four facts the pass decides on and nothing else: which application
- * session, which provider would launch it, the provider's own id for the
- * conversation (never NULL — the query excludes rows without one), and the last
- * activity instant as epoch milliseconds. Left unexported because the shape is
- * the contract: `server/index.ts` maps the value structurally onto the
- * session-hosts module's `RestorableResidentSession`, and a named export would
- * only invite a second spelling of those four fields.
+ * The facts the pass decides on and nothing else: which application session,
+ * which provider would launch it, the provider's own id for the conversation
+ * (never NULL — the query excludes rows without one), the last activity instant
+ * as epoch milliseconds, and the project directory the launch would run in. The
+ * path travels with the row because the restore pass must refuse a candidate
+ * whose directory was deleted (its spawn would fail as `ENOENT` and be
+ * misreported as a missing provider) — a decision the pass cannot make without
+ * the stored value. Left unexported because the shape is the contract:
+ * `server/index.ts` maps the value structurally onto the session-hosts module's
+ * `RestorableResidentSession`, and a named export would only invite a second
+ * spelling of those fields.
  */
 type RestorableResidentSessionRow = {
   appSessionId: string;
   provider: string;
   providerSessionId: string;
   lastActiveAt: number;
+  /** The stored `sessions.project_path`; NULL when the row never set one. */
+  projectPath: string | null;
 };
 
 /**
@@ -1076,6 +1082,11 @@ export const sessionsDb = {
    * mode is a property of the session, and a resident session whose project was
    * archived is still a process the user asked to keep.
    *
+   * `project_path` is returned unvalidated: whether the directory still exists
+   * is the restore pass's decision (it owns the disposition — a skip, not a
+   * launch), and a row whose directory was cleaned up while the session row
+   * stayed resident is exactly the case the pass must see.
+   *
    * Consumed by `server/index.ts`'s restore wiring and by the session-hosts
    * module's restore criterion, which drives it on a temporary database.
    */
@@ -1083,7 +1094,7 @@ export const sessionsDb = {
     const db = getConnection();
     const rows = db
       .prepare(
-        `SELECT session_id, provider, provider_session_id,
+        `SELECT session_id, provider, provider_session_id, project_path,
                 CAST((julianday(COALESCE(updated_at, created_at)) - 2440587.5) * 86400000.0 AS INTEGER) AS last_active_ms
          FROM sessions
          WHERE isArchived = 0
@@ -1098,6 +1109,7 @@ export const sessionsDb = {
         session_id: string;
         provider: string;
         provider_session_id: string;
+        project_path: string | null;
         last_active_ms: number;
       }[];
 
@@ -1106,6 +1118,7 @@ export const sessionsDb = {
       provider: row.provider,
       providerSessionId: row.provider_session_id,
       lastActiveAt: Number(row.last_active_ms),
+      projectPath: row.project_path,
     }));
   },
 
