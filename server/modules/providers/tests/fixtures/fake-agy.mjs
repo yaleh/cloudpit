@@ -27,8 +27,13 @@
  * (emitting `FAKE_ACP_WORKING` once) until that notification arrives, which is
  * what lets the criterion read "cancel while busy".
  */
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync } from 'node:fs';
+import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
+
+/** Resolves builtins from this module (an ESM fixture cannot call `require`). */
+const requireBuiltin = createRequire(import.meta.url);
 
 const VERSION = process.env.FAKE_AGY_VERSION || '1.5.25';
 const argv = process.argv.slice(2);
@@ -141,6 +146,173 @@ const writeLine = (value) => {
   process.stdout.write(JSON.stringify(value) + '\n');
 };
 
+/**
+ * The five frames one turn's thought arrives in, as `agent_thought_chunk`s.
+ *
+ * The real CLI emits a thought as a run of frames; this fixture used to emit a
+ * single one, which is why the "N frames must fold onto one block" defect had no
+ * browser-level coverage. The frames concatenate to exactly {@link WHOLE_THOUGHT},
+ * the text a `PLANNER_RESPONSE` records for the same step when persistence is on.
+ */
+const THOUGHT_FRAMES = [
+  'Fake thought frame 1: ',
+  'the harness emits the thought ',
+  'in five separate chunks so the client ',
+  'must fold every frame onto one row ',
+  'before the answer body streams.',
+];
+const WHOLE_THOUGHT = THOUGHT_FRAMES.join('');
+
+/** The second thought segment a split-thought prompt emits after its tool call. */
+const SECOND_THOUGHT_FRAMES = [
+  'Fake thought frame 6: ',
+  'the tool call ended, so this is ',
+  'a second, semantically distinct thought ',
+  'and it must draw as its OWN block, ',
+  'not merge into the first one.',
+];
+const WHOLE_SECOND_THOUGHT = SECOND_THOUGHT_FRAMES.join('');
+
+/**
+ * Writes the persisted agy artefacts the app's history read uses, so a refresh
+ * draws the same turn the live stream just drew.
+ *
+ * Two files, in the order the watcher depends on: the summaries index first
+ * (the session is indexed from it, and a transcript event arriving before its
+ * summary row would be dropped as "no workspace"), then the transcript. Every
+ * write is gated on `FAKE_AGY_PERSIST_TRANSCRIPT=1`; the protocol tests keep the
+ * fixture side-effect free.
+ */
+const persistTurn = ({ sessionId, cwd, prompt, thinking, body, stepIndex, secondThought }) => {
+  if (process.env.FAKE_AGY_PERSIST_TRANSCRIPT !== '1') {
+    return;
+  }
+  const home = process.env.HOME;
+  if (!home || !sessionId) {
+    return;
+  }
+
+  const cliRoot = path.join(home, '.gemini', 'antigravity-cli');
+  const transcriptPath = path.join(
+    cliRoot,
+    'brain',
+    sessionId,
+    '.system_generated',
+    'logs',
+    'transcript_full.jsonl',
+  );
+  const now = new Date().toISOString();
+
+  // The index row is what `AgySessionSynchronizer.indexTranscript` reads for the
+  // project path; without it a transcript is not a session.
+  mkdirSync(cliRoot, { recursive: true });
+  const summariesPath = path.join(cliRoot, 'conversation_summaries.db');
+  try {
+    // node:sqlite is a builtin in the Node versions this repo runs; imported
+    // lazily so the fixture still starts where it is absent.
+    const { DatabaseSync } = requireBuiltin('node:sqlite');
+    const db = new DatabaseSync(summariesPath);
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS conversation_summaries (
+        conversation_id TEXT PRIMARY KEY,
+        title TEXT,
+        preview TEXT,
+        step_count INTEGER,
+        last_modified_time TEXT,
+        workspace_uris TEXT,
+        status TEXT,
+        project_id TEXT,
+        app_data_dir TEXT,
+        last_user_input_time TEXT
+      )
+    `);
+    db.prepare(`
+      INSERT INTO conversation_summaries (
+        conversation_id, title, preview, step_count, last_modified_time,
+        workspace_uris, status, project_id, app_data_dir, last_user_input_time
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(conversation_id) DO UPDATE SET
+        title = excluded.title,
+        preview = excluded.preview,
+        step_count = excluded.step_count,
+        last_modified_time = excluded.last_modified_time,
+        workspace_uris = excluded.workspace_uris,
+        last_user_input_time = excluded.last_user_input_time
+    `).run(
+      sessionId,
+      prompt.split('\n')[0].slice(0, 40) || 'Fake session',
+      prompt.slice(0, 80),
+      3,
+      now,
+      JSON.stringify(cwd ? [`file://${cwd}`] : []),
+      'completed',
+      'fake-project',
+      cliRoot,
+      now,
+    );
+    db.close();
+  } catch (error) {
+    process.stderr.write(`fake-agy: summary db write failed: ${String(error)}\n`);
+  }
+
+  mkdirSync(path.dirname(transcriptPath), { recursive: true });
+  const rows = secondThought
+    ? [
+        // Think → act → think: three steps, so the history read draws the same two
+        // thoughts around a tool row that the live stream did.
+        {
+          type: 'USER_INPUT',
+          content: `<USER_REQUEST>${prompt}</USER_REQUEST>`,
+          created_at: now,
+          step_index: stepIndex,
+        },
+        {
+          type: 'PLANNER_RESPONSE',
+          thinking,
+          tool_calls: [{ name: 'run_command', args: { CommandLine: 'echo FAKE_AGY_THINK_SPLIT' } }],
+          created_at: now,
+          step_index: stepIndex + 1,
+        },
+        {
+          type: 'GENERIC',
+          content: 'FAKE_AGY_THINK_SPLIT\r\n',
+          created_at: now,
+          step_index: stepIndex + 2,
+        },
+        {
+          type: 'PLANNER_RESPONSE',
+          content: body,
+          thinking: secondThought,
+          created_at: now,
+          step_index: stepIndex + 3,
+          input_tokens: 1,
+          output_tokens: 2,
+        },
+      ]
+    : [
+        {
+          type: 'USER_INPUT',
+          content: `<USER_REQUEST>${prompt}</USER_REQUEST>`,
+          created_at: now,
+          step_index: stepIndex,
+        },
+        {
+          type: 'PLANNER_RESPONSE',
+          content: body,
+          thinking,
+          created_at: now,
+          step_index: stepIndex + 1,
+          input_tokens: 1,
+          output_tokens: 2,
+        },
+      ];
+  try {
+    appendFileSync(transcriptPath, rows.map((row) => JSON.stringify(row)).join('\n') + '\n');
+  } catch (error) {
+    process.stderr.write(`fake-agy: transcript write failed: ${String(error)}\n`);
+  }
+};
+
 const promptText = (params) => {
   const parts = Array.isArray(params?.prompt) ? params.prompt : [];
   return parts
@@ -161,6 +333,10 @@ const runAcp = () => {
   let activeSlowPrompt = null;
   /** Set by an explicit `authenticate({methodId:"gateway"})` on a flagged child. */
   let authenticatedGateway = false;
+  /** The workspace `session/new` named; the persisted summary reports it. */
+  let sessionCwd = '';
+  /** The next persisted step index, so two turns of one session get distinct row ids. */
+  let persistedStepIndex = 0;
 
   // Optional protocol log: a test reads the method order and the launch facts
   // without the child's stdout (which is the JSON-RPC channel). Never prompt
@@ -216,11 +392,45 @@ const runAcp = () => {
       return;
     }
 
-    if (/FAKE_AGY_THINK/.test(text)) {
+    /**
+     * The thought frames one turn emits, as a run of consecutive chunks.
+     *
+     * This is the behaviour under the thought-rows criterion: a single thought
+     * arrives as N frames, and the client is required to draw it as one block.
+     */
+    const emitThoughtFrames = (frames) => {
+      for (const frame of frames) {
+        update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: frame } });
+      }
+    };
+
+    let persistedThinking = '';
+    let persistedSecondThought = undefined;
+    let persistedBody = 'FAKE_ACP_OK';
+
+    if (/FAKE_AGY_THINK_SPLIT/.test(text)) {
+      // Two semantically distinct thoughts with a tool call between them: the
+      // client must draw TWO blocks, not fold the second into the first.
+      emitThoughtFrames(THOUGHT_FRAMES);
+      const splitToolCallId = 'call_fake_thought_' + randomUUID().slice(0, 8);
       update({
-        sessionUpdate: 'agent_thought_chunk',
-        content: { type: 'text', text: 'Fake thought chunk for the contract harness.' },
+        sessionUpdate: 'tool_call',
+        toolCallId: splitToolCallId,
+        name: 'run_command',
+        args: { CommandLine: 'echo FAKE_AGY_THINK_SPLIT' },
+        rawInput: { CommandLine: 'echo FAKE_AGY_THINK_SPLIT' },
+        status: 'completed',
+        kind: 'execute',
+        title: 'echo FAKE_AGY_THINK_SPLIT',
+        rawOutput: { output: 'FAKE_AGY_THINK_SPLIT\r\n', exit_code: 0 },
+        content: [{ type: 'content', content: { type: 'text', text: 'FAKE_AGY_THINK_SPLIT\r\n' } }],
       });
+      emitThoughtFrames(SECOND_THOUGHT_FRAMES);
+      persistedThinking = WHOLE_THOUGHT;
+      persistedSecondThought = WHOLE_SECOND_THOUGHT;
+    } else if (/FAKE_AGY_THINK/.test(text)) {
+      emitThoughtFrames(THOUGHT_FRAMES);
+      persistedThinking = WHOLE_THOUGHT;
     }
 
     if (/FAKE_AGY_PERMISSION/.test(text)) {
@@ -280,6 +490,7 @@ const runAcp = () => {
           ],
         });
         update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'ALLOWED' } });
+        persistedBody = 'ALLOWED';
       } else {
         update({
           sessionUpdate: 'tool_call_update',
@@ -293,12 +504,23 @@ const runAcp = () => {
           content: [{ type: 'content', content: { type: 'text', text: 'Permission denied' } }],
         });
         update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'DENIED' } });
+        persistedBody = 'DENIED';
       }
     } else {
       update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'FAKE_ACP_OK' } });
     }
 
     update({ sessionUpdate: 'usage_update', used: 42, size: 1048576 });
+    persistTurn({
+      sessionId,
+      cwd: sessionCwd,
+      prompt: text,
+      thinking: persistedThinking,
+      secondThought: persistedSecondThought,
+      body: persistedBody,
+      stepIndex: persistedStepIndex,
+    });
+    persistedStepIndex += persistedSecondThought ? 4 : 2;
     respond(id, {
       stopReason: 'end_turn',
       usage: {
@@ -382,6 +604,7 @@ const runAcp = () => {
 
     if (message.method === 'session/new') {
       log({ event: 'request', method: 'session/new' });
+      sessionCwd = typeof message.params?.cwd === 'string' ? message.params.cwd : '';
       respond(message.id, sessionResult(sessionId, currentModels()));
       return;
     }
