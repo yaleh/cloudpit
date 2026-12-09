@@ -88,14 +88,14 @@ merged order: live@18 -> 各步 thinking@28..30 -> agy-assistant-3015@29
 
 ## AC
 
-- [ ] **AC1（history：带工具调用的步不再吞正文）** 改写 `server/modules/providers/list/agy/sessions/agy-transcript-normalize.ts`：`PLANNER_RESPONSE` 同时带 `content` 与 `tool_calls` 时，产出行序为「thinking（若有）→ `agy-assistant-{step}` 正文 → `tool_use…`」。在 `server/modules/providers/tests/agy-transcript-thinking.test.ts` 追加用例：一个 `content + tool_calls` 的 step ⇒ 行数 = 1 + 内容行数 + 工具数，且 `rows[?].id === 'agy-assistant-<step>'` 出现在第一个 `tool_use` 之前。判据：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-transcript-thinking.test.ts` **退出码 0**；该文件内 `tool_calls` 相关用例 ≥ **1**。
-- [ ] **AC2（live：一个回合按工具帧切段）** 在 `server/modules/providers/list/agy/host/agy-host-driver.provider.ts` 实现段边界后，新增 `server/modules/providers/tests/agy-turn-segments.test.ts`（fake ACP 臂，复用 `fixtures/fake-agy.mjs`）：一个回合发出 `agent_message_chunk ×2 → tool_call → agent_message_chunk ×2`，断言捕获到的帧序列里 `stream_end` 出现 **2** 次、两个 `blockKey` **不相同**、第一个 key 的 `stream_delta` 全部落在前两帧（文本不跨段）。判据：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-turn-segments.test.ts` **退出码 0**。
-- [ ] **AC3（核心：刷新前后行数相等且逐字相同——含顺序）** 新增 `src/modules/chat/tests/turnRowGranularity.test.tsx`：以本条 Proposal 里那条真实回合为夹具（三段正文 77 / 23 / 2741），先按段 key 投递 live 帧，断言 `rows.filter(r => r.kind === 'text' && r.role === 'assistant')` 的正文行**序列**为 `[段1, 段2, 正文]`；再让 `sessionMessages` 返回按 AC1 规则归一化的历史行并 `fetchFromServer`，断言刷新后的正文行**序列逐字相同、条数相同**（`JSON.stringify(before) === JSON.stringify(after)`）。判据：`npx vitest run src/modules/chat/tests/turnRowGranularity.test.tsx` **退出码 0**，且输出里可见该用例名。
-- [ ] **AC4（零 thinking 行时同样成立）** 同一文件新增用例：两侧都**不含任何 thinking 行**（`ce6f8ee9f` 之前的历史形状），重复 AC3 的序列断言。判据：同一命令 **退出码 0**，输出里可见该用例名；且该用例的夹具中 `thinking` 行数为 **0**（用例内断言）。
-- [ ] **AC5（反假臂 1：恢复「工具步丢正文」必须变红）** 临时把 `agy-transcript-normalize.ts` 改回「`toolCalls.length > 0` 就 return（丢正文）」，重跑 AC3 的命令，记录**退出码 1** 与失败断言原文；随后 `git checkout -- server/modules/providers/list/agy/sessions/agy-transcript-normalize.ts` 复原，`git diff -- server/ src/` 为空且该命令复绿。判据：Evidence 里同时贴出「变红读数（退出码 + 断言原文）」与「复原后复绿读数」。
-- [ ] **AC6（反假臂 2：一段一 key 被退回成整回合一个 key，或时间戳每次重盖，必须变红）** 任选其一实施并记录：（i）把驱动段 key 退回整回合一个（`segments` 不递增）；（ii）把 `useSessionStore.ts:1793` 的 `existing?.timestamp ?? timestamp` 改成每次 flush 重盖 `timestamp`。任一变体下 AC3 的命令必须**退出码 1**，并记录失败断言原文。（若 (ii) 在方案 A 落地后确实不再具备区分力，允许改用 (i) 并在 Evidence 里写明「(ii) 已无区分力」的实测依据——不允许两条臂都不打就直接写「已验」。）复原后 `git diff -- server/ src/` 为空并复绿。
-- [ ] **AC7（既有 block-key 契约不被打破）** 复跑 `npx vitest run src/modules/chat/tests/echoSeparatedByToolRow.test.tsx` **退出码 0**。若因分段导致该文件的契约必须改写，改写后必须仍保留它最后两条对照用例（「相邻同文本仍折叠」「两个不同回合文本相同仍是两块」），并在 Evidence 里说明改了哪一条、为什么、反例仍在。
-- [ ] **AC8（真实页面 + 场景报告，UI DoD）** 隔离实例（`AGY_BIN=<fake-agy.mjs 副本>`、隔离 `HOME`/`DATABASE_PATH`、真实 `AgyHostDriver` ACP 路径）跑一个「说 → 调工具 → 说」的回合：（a）live 读数 = 正文行数 N、每行文本；（b）整页 reload 后同一读数；（c）`{live: rows, refreshed: rows}` 逐字相等，且两段叙述（77 / 23 字符）在刷新后**仍在**；（d）`node scripts/scenarios/agy-turn-row-parity.json` 报告 exit 0。截图与 `report.json` 落 `tmp/`。判据：报告文件存在、exit 0、Evidence 贴出两端读数与截图路径。
+- [x] **AC1（history：带工具调用的步不再吞正文）** 改写 `server/modules/providers/list/agy/sessions/agy-transcript-normalize.ts`：`PLANNER_RESPONSE` 同时带 `content` 与 `tool_calls` 时，产出行序为「thinking（若有）→ `agy-assistant-{step}` 正文 → `tool_use…`」。在 `server/modules/providers/tests/agy-transcript-thinking.test.ts` 追加用例：一个 `content + tool_calls` 的 step ⇒ 行数 = 1 + 内容行数 + 工具数，且 `rows[?].id === 'agy-assistant-<step>'` 出现在第一个 `tool_use` 之前。判据：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-transcript-thinking.test.ts` **退出码 0**；该文件内 `tool_calls` 相关用例 ≥ **1**。
+- [x] **AC2（live：一个回合按工具帧切段）** 在 `server/modules/providers/list/agy/host/agy-host-driver.provider.ts` 实现段边界后，新增 `server/modules/providers/tests/agy-turn-segments.test.ts`（fake ACP 臂，复用 `fixtures/fake-agy.mjs`）：一个回合发出 `agent_message_chunk ×2 → tool_call → agent_message_chunk ×2`，断言捕获到的帧序列里 `stream_end` 出现 **2** 次、两个 `blockKey` **不相同**、第一个 key 的 `stream_delta` 全部落在前两帧（文本不跨段）。判据：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-turn-segments.test.ts` **退出码 0**。
+- [x] **AC3（核心：刷新前后行数相等且逐字相同——含顺序）** 新增 `src/modules/chat/tests/turnRowGranularity.test.tsx`：以本条 Proposal 里那条真实回合为夹具（三段正文 77 / 23 / 2741），先按段 key 投递 live 帧，断言 `rows.filter(r => r.kind === 'text' && r.role === 'assistant')` 的正文行**序列**为 `[段1, 段2, 正文]`；再让 `sessionMessages` 返回按 AC1 规则归一化的历史行并 `fetchFromServer`，断言刷新后的正文行**序列逐字相同、条数相同**（`JSON.stringify(before) === JSON.stringify(after)`）。判据：`npx vitest run src/modules/chat/tests/turnRowGranularity.test.tsx` **退出码 0**，且输出里可见该用例名。
+- [x] **AC4（零 thinking 行时同样成立）** 同一文件新增用例：两侧都**不含任何 thinking 行**（`ce6f8ee9f` 之前的历史形状），重复 AC3 的序列断言。判据：同一命令 **退出码 0**，输出里可见该用例名；且该用例的夹具中 `thinking` 行数为 **0**（用例内断言）。
+- [x] **AC5（反假臂 1：恢复「工具步丢正文」必须变红）** 临时把 `agy-transcript-normalize.ts` 改回「`toolCalls.length > 0` 就 return（丢正文）」，重跑 AC3 的命令，记录**退出码 1** 与失败断言原文；随后 `git checkout -- server/modules/providers/list/agy/sessions/agy-transcript-normalize.ts` 复原，`git diff -- server/ src/` 为空且该命令复绿。判据：Evidence 里同时贴出「变红读数（退出码 + 断言原文）」与「复原后复绿读数」。
+- [x] **AC6（反假臂 2：一段一 key 被退回成整回合一个 key，或时间戳每次重盖，必须变红）** 任选其一实施并记录：（i）把驱动段 key 退回整回合一个（`segments` 不递增）；（ii）把 `useSessionStore.ts:1793` 的 `existing?.timestamp ?? timestamp` 改成每次 flush 重盖 `timestamp`。任一变体下 AC3 的命令必须**退出码 1**，并记录失败断言原文。（若 (ii) 在方案 A 落地后确实不再具备区分力，允许改用 (i) 并在 Evidence 里写明「(ii) 已无区分力」的实测依据——不允许两条臂都不打就直接写「已验」。）复原后 `git diff -- server/ src/` 为空并复绿。
+- [x] **AC7（既有 block-key 契约不被打破）** 复跑 `npx vitest run src/modules/chat/tests/echoSeparatedByToolRow.test.tsx` **退出码 0**。若因分段导致该文件的契约必须改写，改写后必须仍保留它最后两条对照用例（「相邻同文本仍折叠」「两个不同回合文本相同仍是两块」），并在 Evidence 里说明改了哪一条、为什么、反例仍在。
+- [x] **AC8（真实页面 + 场景报告，UI DoD）** 隔离实例（`AGY_BIN=<fake-agy.mjs 副本>`、隔离 `HOME`/`DATABASE_PATH`、真实 `AgyHostDriver` ACP 路径）跑一个「说 → 调工具 → 说」的回合：（a）live 读数 = 正文行数 N、每行文本；（b）整页 reload 后同一读数；（c）`{live: rows, refreshed: rows}` 逐字相等，且两段叙述（77 / 23 字符）在刷新后**仍在**；（d）`node scripts/scenarios/agy-turn-row-parity.json` 报告 exit 0。截图与 `report.json` 落 `tmp/`。判据：报告文件存在、exit 0、Evidence 贴出两端读数与截图路径。
 
 ## DoD
 
@@ -105,6 +105,44 @@ merged order: live@18 -> 各步 thinking@28..30 -> agy-assistant-3015@29
 4. **产物齐**：AC8 的 live / refreshed 截图、场景 `report.json` 与检查点截图，全部在 `tmp/` 并有路径。
 5. **不引入新的重复通道**：两个不同回合文本相同仍画两块（AC7 的对照用例为证）；思考行仍不占正文 key。
 
+## Evidence
+
+**实现。** (1) driver：`ActiveTurn` 带 `turnKey` + 段级 `blockKey` + `segmentSerial`；`tool_call`/`tool_call_update` 到达时先对当前段发 `stream_end`，再 `++segmentSerial` 并把后续 chunk 落到 `agy-{session}-{turn}-{segment}`；回合终态 `stream_end` 落最后一个段 key；回合归属按 `turnKey` 判定（不再用段 key）。(2) history：`normalizeAgyTranscriptRow` 先推 thinking、再推 `agy-assistant-{step}` 正文、最后推 `tool_use`；「有 tool_calls 就 return」分支删除。(3) store：`pruneRealtimeSupersededByServer` 对**已定稿、带 blockKey** 的 live assistant text 行，若其自身回合的历史已逐字承载该文本，则退休该 live 行并把 blockKey 交给幸存的历史行（`getIntrinsicMessageKey` 以 blockKey 打头，故不重新 key）；未带 key 的 live 行保持原「永不退休」规则（`adjacentEchoCollapse` 的 settled 身份契约不变）。`turnEchoMembership.ts` 新增 `findAssistantTextEchoInSameTurnOnServer`，既有 boolean helper 委托它。
+
+**AC1** `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-transcript-thinking.test.ts` → exit 0，6 tests pass。新增：
+- `a step that spoke AND acted yields its prose before its tool rows`：行数 = 1 + 1 + 2，`['text:agy-assistant-7','tool_use:agy-tool-7-0','tool_use:agy-tool-7-1']`；
+- `the file read draws a spoke-and-acted step as prose then tools, in order`：文件读取路径同一排序，`toolResult` 折叠后为 `['text:agy-user-0','text:agy-assistant-1','tool_use:agy-tool-1-0']`。
+文件内 `tool_calls` 相关用例 ≥ 1（grep `tool_calls` 命中 3 处）。
+
+**AC2** `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-turn-segments.test.ts` → exit 0，2 tests pass。读数：4 个 `stream_delta`，前两帧 key1、后两帧 key2，key1≠key2；`stream_end` = **2**，keys `[key1, key2]`；tool_use 帧位于 deltas[1] 与 deltas[2] 之间；第一段文本 = `first segment, both frames in one block.`，第二段 = `second segment, split by the tool frame.`。
+
+**AC3** `npx vitest run src/modules/chat/tests/turnRowGranularity.test.tsx` → exit 0，2 tests pass，输出可见 `draws [narration, narration, body] live, when the history lands, and after a reload`。live 帧来自**真实 `AgyHostDriver` + `fake-agy.mjs`**（`FAKE_AGY_SEGMENTS`），历史行来自**真实 `normalizeAgyTranscriptRow`**（子进程 tsx 跑产品代码），所以 AC5/AC6 的变异臂能真正打到产品面。三段正文源长度 77 / 23 / 2741；live 序列 = `[N1, N2, BODY]`，mixed（历史落到同一 store）与 reloaded（新 store 只喂历史）都 `JSON.stringify` 逐字相等。
+
+**AC4** 同一命令 exit 0，用例 `holds the same parity when neither side draws a thinking row` 在输出中可见；夹具与两个 store 两侧 `thinking` 行数均为 **0**（用例内断言）。
+
+**AC5（反假臂 1）** 临时把 normalize 改回「`toolCalls.length > 0` 就 return」：`ARM_AC5_EXIT=1`，2 failed，断言原文：
+`AssertionError: the history landing beside the live rows must not change the prose sequence; got: thinking:agy-thinking-1 → tool_use:agy-tool-1-0 → thinking:agy-thinking-3 → tool_use:agy-tool-3-0 → thinking:agy-thinking-5 → text:agy-assistant-5 → text:live:agy-row-parity-session:1 → …`
+复原：`git checkout -- server/modules/providers/list/agy/sessions/agy-transcript-normalize.ts`，`git diff -- server/ src/` 行数 = **0**；复绿 `2 passed`。
+
+**AC6（反假臂 2）** 先测 (ii)：把 `timestamp: existing?.timestamp ?? timestamp ?? new Date().toISOString()` 改为每次重盖 `timestamp` ⇒ `ARM_AC6_II_EXIT=0`（2 passed）——**实测已无区分力**：方案 A 落地后段行由 blockKey 承担，且 store 按「本回合历史逐字承载」退休已定稿的带 key live 行，时间戳不再决定折叠。故改用 (i)：`advanceSegment` 退回不递增（整回合一个 key）⇒ `ARM_AC6_I_EXIT=1`，2 failed，断言原文：
+`AssertionError: live must draw the three segments once each, in order; got: thinking:thinking_99bc04a7… → text:live:agy-row-parity-session:1 → tool_use:call_fake_segments_0ec26c60 → thinking:… → tool_use:… → thinking:…`（整回合只落 1 行正文，后续 chunk 被已定稿行挡住）。
+复原：`git checkout -- server/modules/providers/list/agy/host/agy-host-driver.provider.ts`，`git diff -- server/ src/` = **0**；复绿 `2 passed`。
+
+**AC7** `npx vitest run src/modules/chat/tests/echoSeparatedByToolRow.test.tsx` → exit 0，**11 tests pass**；该文件未改写，最后两条对照用例（`already collapses the same pair when no tool row sits between them`、`keeps two different turns that read the same as two replies`）原样在列。回归同跑：`adjacentEchoCollapse` 5 pass、`agyThinkingBeforeBody` 6 pass、`pendingDeliveriesSnapshot` 15 pass；`agy-resident-acp` + `agy-acp-thinking-block` + 两个 AC1/AC2 文件共 18 server tests pass。
+
+**AC8（真实页面，隔离实例）** 隔离 `HOME`/`DATABASE_PATH`（`tmp/ac8/home`，`RESIDENT_RESTORE` 等价关闭：`CLAUDE_SESSION_SCOPE_SWEEP=off`、无 systemd scope），`AGY_BIN=<fake-agy.mjs 副本>`，tsx server `:3411` + vite dev `:5491`（代理 `/api`），真实 `AgyHostDriver` ACP 路径。页面由真实 Playwright/Chromium 驱动（本会话无 MCP 浏览器工具，读数同义），prompt = `FAKE_AGY_SEGMENTS: say, act, say`：
+- (a) LIVE（turn 完成、未刷新；含完成后的历史刷新落地）：assistant 行 **4** 行 = 1 个 Think 行 + 3 段正文（73 / 23 / 2739 渲染字符；源 77 / 23 / 2741，差值是 markdown 去掉反引号）。正文出现次数 = **1**。
+- (b) reload 后 assistant 行 **4** 行，正文同样 3 段、正文出现 **1** 次。
+- (c) `live` 与 `refreshed` `JSON.stringify` **逐字相等**（`liveEqualsRefreshed=true`、`liveProseEqualsRefreshedProse=true`）；两段叙述刷新后仍在（`narrationsPresentAfterReload=true`）；prose 与 `transcript_full.jsonl` 的三条 PLANNER_RESPONSE `content` 归一化后逐字一致（`liveMatchesTranscript=true`、`refreshedMatchesTranscript=true`、`transcriptProseCount=3`）。transcript：`tmp/ac8/home/.gemini/antigravity-cli/brain/c05ee2a0-0ea7-4d0f-9bde-be2764402127/.system_generated/logs/transcript_full.jsonl`。
+- (d) `node scripts/ui-scenario.mjs scripts/scenarios/agy-turn-row-parity.json --base-url http://127.0.0.1:5491 --auth-token <token> --project agy-parity --session "FAKE_AGY_SEGMENTS: say, act, say"` → **exit 0**，`passed (2 steps, 13427ms, 2 checkpoint(s))`；报告 `tmp/ac8/scenario/report.json`，检查点 `tmp/ac8/scenario/step-1-open-session.png`、`tmp/ac8/scenario/step-2-reload.png`。报告的 step-1/step-2 正文读数逐字相等（`tmp/ac8/parity.json`：`equal=true`，`bodyOccurrencesRefreshed=1`）。
+- 产物：`tmp/ac8/probe-report.json`、`tmp/ac8/parity.json`、截图 `tmp/ac8/live.png`、`tmp/ac8/refreshed.png`、场景报告 + 2 张检查点。
+
+**DoD** 1) 不刷新时正文出现 1 次、reload 后行数/文本逐字不变，两端与 transcript 对得上（见 AC8 (a)(b)(c)）；2) 77/23 两段叙述 live 与刷新后都在且逐字相同（`narrationsPresentAfterReload=true`）；3) 两条反假臂均实测变红并复原，`git diff -- server/ src/` = 0；4) 产物路径齐全（见上）；5) `echoSeparatedByToolRow` 11 tests 全绿、思考行仍用 `#thought` 命名空间（`agy-acp-thinking-block` 3 tests 绿）。
+
+**静态门。** `npm run typecheck` exit 0；`oxlint` 改动文件 0 error；`architecture-ratchet.test.ts` 6 tests pass——`agy-host-driver.provider.ts` 由 798 → 863 行（原在 800 线下），按机制登记进 `oversizeFiles` 基线并在 `note` 以 RECORDED CHANGE 说明（该基线只允许下降）。
+
+该轴仍暗,理由: 本任务只在既有 agy 归一化/驱动/store 归约内改行为，未新增或移动模块/包边界，L_D/L_G 无变化可读。
+
 ## Touches
 
 - server/modules/providers/list/agy/sessions/agy-transcript-normalize.ts
@@ -113,6 +151,8 @@ merged order: live@18 -> 各步 thinking@28..30 -> agy-assistant-3015@29
 - server/modules/providers/tests/agy-turn-segments.test.ts
 - server/modules/providers/tests/fixtures/fake-agy.mjs
 - src/modules/chat-session/hooks/useSessionStore.ts
+- src/modules/chat-session/utils/session/turnEchoMembership.ts
 - src/modules/chat/tests/turnRowGranularity.test.tsx
 - scripts/scenarios/agy-turn-row-parity.json
+- server/shared/tests/architecture-ratchet.baseline.json
 - tasks/gap-agy-acp-turn-row-granularity-mismatch.md
