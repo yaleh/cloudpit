@@ -57,6 +57,7 @@ import { expect, request, test, type APIRequestContext, type Page } from '@playw
 import { WebSocketServer } from 'ws';
 
 import { openPaneBounded } from './support/pane-reload';
+import { publishVoiceUpstreamEndpoint } from './support/voice-upstream-endpoint';
 
 const PANE = '.chat-messages-pane';
 const USER_ROW = '[data-message-style="user"]';
@@ -169,6 +170,8 @@ const SCENARIO = {
 // ---------------------------------------------------------------------------------------------
 
 type FakeUpstream = {
+  /** The kernel-assigned port the listener actually bound; published after start. */
+  port(): number;
   /** Arms the stand-in: it answers audio with a call only once the bound session is known. */
   setBoundSessionId(id: string): void;
   /**
@@ -344,6 +347,10 @@ function startFakeUpstream(port: number): Promise<FakeUpstream> {
     http.once('listening', () => {
       clearTimeout(deadline);
       resolve({
+        port: () => {
+          const address = http.address();
+          return typeof address === 'object' && address !== null ? address.port : 0;
+        },
         setBoundSessionId: (id: string) => {
           boundSessionId = id;
         },
@@ -831,12 +838,9 @@ test.describe('voice realtime composer embedded bar', () => {
     if (!clientUrl) throw new Error('playwright.config.ts must give this project a baseURL');
     const fixtureHome = process.env.QUAY_E2E_DEBUG_AGENT_HOME;
     if (!fixtureHome) throw new Error('playwright.config.ts must publish QUAY_E2E_DEBUG_AGENT_HOME');
-    const upstreamPort = Number(process.env.QUAY_E2E_VOICE_REALTIME_PORT);
-    if (!Number.isInteger(upstreamPort) || upstreamPort <= 0) {
-      throw new Error('playwright.config.ts must publish QUAY_E2E_VOICE_REALTIME_PORT for this selection');
-    }
 
-    upstream = await startFakeUpstream(upstreamPort);
+    upstream = await startFakeUpstream(0);
+    publishVoiceUpstreamEndpoint(upstream.port());
 
     const workspace = path.join(fixtureHome, 'voice-realtime-workspace');
     workspaceName = path.basename(workspace);
