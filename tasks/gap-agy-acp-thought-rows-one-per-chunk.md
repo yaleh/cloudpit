@@ -99,13 +99,13 @@ serverMessage.kind === 'thinking' && (serverMessage.content || '').trim() === th
 
 ## AC
 
-- [ ] **AC1（服务端契约改写：一帧一行 → 同一回合可折叠成一行）** 改写 `server/modules/providers/tests/agy-acp-thinking-block.test.ts`：删除 `assert.equal(thought.length, 1)` 这条「一帧一行」契约，改为断言**同一回合连续 5 个 `agent_thought_chunk` 帧产出的行带同一个非空 stream key**，且该 key ≠ 正文的 `BLOCK_KEY`；文件头 WHY-THIS-FILE-EXISTS 段落同步改写（说明旧契约已被本条推翻，并保留「思考不得占用正文 key」这条不变式）。判据：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-acp-thinking-block.test.ts` **退出码 0**；`grep -c "assert.equal(thought.length, 1)" server/modules/providers/tests/agy-acp-thinking-block.test.ts` = **0**；该文件内 `agent_thought_chunk` 用例数 ≥ **2**。
-- [ ] **AC2（store 层：N 帧 → 一行，文本为各帧按序拼接）** 在 `src/modules/chat/tests/agyThinkingBeforeBody.test.tsx` 追加用例（复用其 `freshStore` 夹具）：对同一回合连续投递 5 条 live thinking 行（文本取上面那段被切碎的英文 5 片段），断言 `rows.filter(r => r.kind === 'thinking').length === 1`，且该行 `content` **逐字等于** 5 段按序拼接。判据：`npx vitest run src/modules/chat/tests/agyThinkingBeforeBody.test.tsx` **退出码 0**，且新增用例名在输出里可见。
-- [ ] **AC3（退场：碎片 live 行 + 整段历史行 → 刷新后仍是 1 行）** 同一文件新增用例：先投递 5 条碎片 live thinking 行，再让 `sessionMessages` 返回该回合的整段 thinking 行（内容 = 5 段拼接），`fetchFromServer` 之后 thinking 行数 = **1**（修前为 2：碎片不退役 + 整段再画）。若实现把退场判据放宽成包含/前缀，**必须**在同一文件补一条反例：两个回合文本相同，仍画两块。判据同 AC2 的命令，退出码 0。
-- [ ] **AC4（反假三臂，各自独立反红，不许被同一处红掩盖）** 分别打三个假实现、各自跑 AC2/AC3 并贴出红/绿读数：(a) 归一化回退成「一帧一行、无共享 key」⇒ AC2 行数断言红、AC3 红；(b) 合并时让思考也挂上正文 `blockKey` ⇒ **正文丢失回归臂**红（即 AC1 文件里「the two chunks of one turn never share a block key」那条）；(c) 合并写成「只保留最后一帧」(`content = text`) ⇒ 拼接断言红而**行数断言仍绿**。三臂跑完后 `git diff -- server/ src/` 无输出，用例复绿。贴出三次运行的实际输出与退出码。
-- [ ] **AC5（既有不回归）** `npx vitest run src/modules/chat/tests/reasoningCollapsedSpacing.test.tsx` 退出码 0（标签仍 20px、收起态不白占 16px）；`npm run typecheck` 退出码 0；`npm run lint` 退出码 0（0 error）。
-- [ ] **AC6（真实页面 + 场景运行器，AGENTS.md 的 UI 两条）** ① 把 `server/modules/providers/tests/fixtures/fake-agy.mjs` 的 `FAKE_AGY_THINK` 分支扩成连续 **N ≥ 5** 帧（当前只发 1 帧），在**真实运行的**页面上跑一个该 host 的回合，用 MCP 浏览器实测并截图存 `tmp/`：该回合内 `Thought for a few seconds` 标签数 = **1**（修前 = N），并同时贴出该块的展开内容与该回合 `transcript_full.jsonl` 中同 step 的 `thinking` 逐字一致的读数。② 跑 `node scripts/ui-scenario.mjs <scenario.json>`（有可用场景则用既有场景，否则本条新建一个覆盖「一回合 N 个思考帧」的场景）并贴出 JSON 报告与检查点截图。
-- [ ] **AC7（改动范围）** `git diff develop --name-only` 的全部改动都落在 `## Touches` 内。
+- [x] **AC1（服务端契约改写：一帧一行 → 同一回合可折叠成一行）** 改写 `server/modules/providers/tests/agy-acp-thinking-block.test.ts`：删除 `assert.equal(thought.length, 1)` 这条「一帧一行」契约，改为断言**同一回合连续 5 个 `agent_thought_chunk` 帧产出的行带同一个非空 stream key**，且该 key ≠ 正文的 `BLOCK_KEY`；文件头 WHY-THIS-FILE-EXISTS 段落同步改写（说明旧契约已被本条推翻，并保留「思考不得占用正文 key」这条不变式）。判据：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-acp-thinking-block.test.ts` **退出码 0**；`grep -c "assert.equal(thought.length, 1)" server/modules/providers/tests/agy-acp-thinking-block.test.ts` = **0**；该文件内 `agent_thought_chunk` 用例数 ≥ **2**。
+- [x] **AC2（store 层：N 帧 → 一行，文本为各帧按序拼接）** 在 `src/modules/chat/tests/agyThinkingBeforeBody.test.tsx` 追加用例（复用其 `freshStore` 夹具）：对同一回合连续投递 5 条 live thinking 行（文本取上面那段被切碎的英文 5 片段），断言 `rows.filter(r => r.kind === 'thinking').length === 1`，且该行 `content` **逐字等于** 5 段按序拼接。判据：`npx vitest run src/modules/chat/tests/agyThinkingBeforeBody.test.tsx` **退出码 0**，且新增用例名在输出里可见。
+- [x] **AC3（退场：碎片 live 行 + 整段历史行 → 刷新后仍是 1 行）** 同一文件新增用例：先投递 5 条碎片 live thinking 行，再让 `sessionMessages` 返回该回合的整段 thinking 行（内容 = 5 段拼接），`fetchFromServer` 之后 thinking 行数 = **1**（修前为 2：碎片不退役 + 整段再画）。若实现把退场判据放宽成包含/前缀，**必须**在同一文件补一条反例：两个回合文本相同，仍画两块。判据同 AC2 的命令，退出码 0。
+- [x] **AC4（反假三臂，各自独立反红，不许被同一处红掩盖）** 分别打三个假实现、各自跑 AC2/AC3 并贴出红/绿读数：(a) 归一化回退成「一帧一行、无共享 key」⇒ AC2 行数断言红、AC3 红；(b) 合并时让思考也挂上正文 `blockKey` ⇒ **正文丢失回归臂**红（即 AC1 文件里「the two chunks of one turn never share a block key」那条）；(c) 合并写成「只保留最后一帧」(`content = text`) ⇒ 拼接断言红而**行数断言仍绿**。三臂跑完后 `git diff -- server/ src/` 无输出，用例复绿。贴出三次运行的实际输出与退出码。
+- [x] **AC5（既有不回归）** `npx vitest run src/modules/chat/tests/reasoningCollapsedSpacing.test.tsx` 退出码 0（标签仍 20px、收起态不白占 16px）；`npm run typecheck` 退出码 0；`npm run lint` 退出码 0（0 error）。
+- [x] **AC6（真实页面 + 场景运行器，AGENTS.md 的 UI 两条）** ① 把 `server/modules/providers/tests/fixtures/fake-agy.mjs` 的 `FAKE_AGY_THINK` 分支扩成连续 **N ≥ 5** 帧（当前只发 1 帧），在**真实运行的**页面上跑一个该 host 的回合，用 MCP 浏览器实测并截图存 `tmp/`：该回合内 `Thought for a few seconds` 标签数 = **1**（修前 = N），并同时贴出该块的展开内容与该回合 `transcript_full.jsonl` 中同 step 的 `thinking` 逐字一致的读数。② 跑 `node scripts/ui-scenario.mjs <scenario.json>`（有可用场景则用既有场景，否则本条新建一个覆盖「一回合 N 个思考帧」的场景）并贴出 JSON 报告与检查点截图。
+- [x] **AC7（改动范围）** `git diff develop --name-only` 的全部改动都落在 `## Touches` 内。
 
 ## DoD
 
@@ -125,4 +125,41 @@ serverMessage.kind === 'thinking' && (serverMessage.content || '').trim() === th
 - src/modules/chat-session/hooks/useChatRealtimeHandlers.ts
 - src/modules/chat-session/utils/session/turnEchoMembership.ts
 - src/modules/chat/tests/agyThinkingBeforeBody.test.tsx
+- scripts/scenarios/agy-thought-rows.json
 - tasks/gap-agy-acp-thought-rows-one-per-chunk.md
+
+## Evidence
+
+**实现。** 归一化层给思考帧一条独立 key：`agyThoughtBlockKey(blockKey) = \`${blockKey}#thought\``（与正文 key 命名空间不相交，`stream_end`/`updateStreaming` 永远找不到 thinking 行）。store 的 `appendRealtime` 新增 thinking 归约：按同一 thought key 从末尾找 live 思考行、把每帧 text 追加上去；`tool_use`/`tool_result` 位于其后时另起一段（think → act → think = 2 块）。退场判据保持严格全文相等，未放宽。
+
+**AC1** `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-acp-thinking-block.test.ts` → exit 0，3 tests pass；`grep -c "assert.equal(thought.length, 1)"` = 0；文件内 `agent_thought_chunk` 用例 2 条（5 帧共享 key / 两块永不共享 key）。
+
+**AC2/AC3** `npx vitest run src/modules/chat/tests/agyThinkingBeforeBody.test.tsx` → exit 0，6 tests pass，含：
+- `folds the frames of one thought onto a single row, in arrival order`（1 行，content === 5 段按序拼接）；
+- `retires the folded live thought once the history carries its whole text`（刷新后 thinking = 1，survivor content 为整段）；
+- 另加 `keeps two thoughts separated by a tool call as two blocks`（2 块）。
+
+**AC4 三臂读数（各臂后已 `git checkout` 复原，`git diff -- server/ src/` 为空）：**
+- (a) 归一化去 key + store 不折叠（修前管线）：`ARM_A_EXIT=1`；`AssertionError: one turn's thought is ONE block, got: thinking:rt-thought-frame-0 → thinking:rt-thought-frame-1 → thinking:rt-thought-frame-2 → thinking:rt-thought-frame-3 → thinking:rt-thought-frame-4`；AC3 同样红（`3 failed | 3 passed`）。
+- (b) 思考挂正文 key：`ARM_B_AC1_EXIT=1`；`AssertionError: the thought must never occupy the turn's text block key` 与 `the two chunks of one turn never share a block key` 两条红（`2 fail / 1 pass`）。
+- (c) 只保留最后一帧：`ARM_C_EXIT=1`；`AssertionError: the folded row must carry every frame's text, in arrival order`（行数断言先通过，拼接断言红），AC3 因文本不等于整段而不退役亦红。
+- 复原后：AC1 exit 0；AC2/AC3 `6 passed`。
+
+**AC5** `npx vitest run src/modules/chat/tests/reasoningCollapsedSpacing.test.tsx` exit 0（2 tests）；`npm run typecheck` exit 0；`npm run lint` exit 0（grep `: error ` = 0）。
+
+**AC6 真实页面（隔离实例：vite `:5491` 代理 tsx server `:3411`，`AGY_BIN=<fake-agy.mjs 副本>`，隔离 HOME/DATABASE_PATH，真实 AgyHostDriver ACP 路径；本会话无 MCP 浏览器工具，改用真实 Playwright/Chromium 驱动同一运行中的页面，读数与截图同义）：**
+- `tmp/ac6/probe-report.json`；截图 `tmp/ac6/thought-live.png`、`tmp/ac6/thought-refreshed.png`、`tmp/ac6/thought-split.png`。
+- LIVE：`{"labelCount":1,"content":"Fake thought frame 1: … before the answer body streams.","bodyVisible":true}`；`LIVE_MATCHES_TRANSCRIPT=true`（同 step `transcript_full.jsonl` 的 `thinking` 逐字一致，path `…/brain/ba14636c…/transcript_full.jsonl`）。
+- REFRESHED（整页 reload）：`{"labelCount":1,"content":"…same whole thought…","bodyVisible":true}`；`REFRESH_MATCHES_TRANSCRIPT=true`。
+- SPLIT（think → tool → think，展开 work segment）：`{"segmentCount":"3","labelCount":2,"texts":["…seg1…","…seg2…"]}`，两段分别逐字等于 fixture 的两段思考。
+- 场景运行器：`node scripts/ui-scenario.mjs scripts/scenarios/agy-thought-rows.json --base-url http://127.0.0.1:5491 …` → exit 0，`passed (2 steps, 13351ms, 2 checkpoint(s))`；报告 `tmp/ac6/scenario/report.json`，检查点 `tmp/ac6/scenario/step-1-open-session.png`、`tmp/ac6/scenario/step-2-reload.png`。
+
+**DoD**
+1. 流式 live 与整页刷新两次读数均为 1 块，块内文本与 `transcript_full.jsonl` 同 step `thinking` 逐字一致（见上两条 `*_MATCHES_TRANSCRIPT=true`）。
+2. 正文未丢：两次读数 `bodyVisible=true`（`FAKE_ACP_OK` 正文行在，内容与 transcript 的 `content` 相同）。
+3. 两个不同思考仍为两块：work segment 3 members、展开后 2 个 Reasoning 块，文本分别为两段（见 SPLIT 读数）。
+4. 产物齐：AC6 截图 3 张 + 场景 JSON 报告与 2 张检查点截图，均在 `tmp/ac6/`。
+
+**AC7** `git diff develop --name-only` 全部落在 `## Touches`（新增 `scripts/scenarios/agy-thought-rows.json` 已登记）。
+
+该轴仍暗,理由: 本任务只改 agy 归一化与前端 store 归约逻辑，不新增/移动模块或包边界，L_D/L_G 无变化可读。
