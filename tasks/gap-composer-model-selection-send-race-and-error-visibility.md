@@ -109,13 +109,3 @@ A temporary Playwright probe drove the shipped app against the shipped server an
 
 - L_G server-import-cycle-budget: files=760 staticEdges=3050 dynamicEdges=4 sccs=[]
 - L_D client-transcript-projection: file-level SCC pins green (`src/shared` no cycle; widened file pin unchanged)
-
-## Blocker
-
-**2026-12-09T15:00:08.625Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - src/modules/cockpit/tests/cockpitCardStartConversation.test.ts: AssertionError [ERR_ASSERTION]: chat.send must keep the composer's model [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/session-hosts/tests/session-host-per-run-parity.test.ts,src/modules/cockpit/tests/cockpitCardStartConversation.test.ts,server/modules/session-hosts/tests/session-host-per-run-parity.test.ts,src/modules/cockpit/tests/cockpitCardStartConversation.test.ts changed=-]
-- run_id：wk-prod-anchor
-- session_id：4ec061f2-530d-4b14-8f22-4a0e68cc7cbe
-
-**Round-2 resolution (2026-12-09, this session)** — both reds reproduced and fixed as genuine task-introduced effects, not environment: (1) the cockpit test is a source-reading pin on `useChatComposerState.ts`, which this task changed; the pin now names the pending-selection expression while keeping the cockpit-absence half. (2) The parity red was the pre-turn safety net firing on the abort path after the run's terminal `complete: aborted`; the writer now records that terminal frame and the safety net stays silent. Both files verified green individually; AC2's own test gained case (d) for the abort shape.
