@@ -38,17 +38,35 @@ type UiLastOpenedRow = {
  * gateway's `ui_last_opened_session` tool by `server/index.ts`).
  */
 export const uiLastOpenedDb = {
-  /** Records `sessionId` as the one session the UI has open, replacing any other. */
+  /**
+   * Records `sessionId` as the one session the UI has open, replacing any other.
+   *
+   * BEST-EFFORT, deliberately. This write is a side effect of a transcript read
+   * (the browser opening a session), and the database file can be briefly
+   * unopenable while the process keeps serving — `SqliteError: unable to open
+   * database file` was one of the failures recorded beside the 2026-11-16
+   * crashes. A pointer that cannot be written must degrade to "the previous
+   * session is still the last-opened one", not turn the transcript read into a
+   * 500 or, when a caller forgets its own `catch`, a process-ending rejection.
+   * The FULL error object is logged (stack included) so the failure stays
+   * diagnosable; only the write is skipped.
+   */
   record(sessionId: string, openedAt: number): void {
-    const db = getConnection();
-    const replace = db.transaction((id: string, at: number) => {
-      db.prepare('DELETE FROM ui_last_opened WHERE session_id <> ?').run(id);
-      db.prepare(
-        `INSERT INTO ui_last_opened (session_id, opened_at) VALUES (?, ?)
-         ON CONFLICT(session_id) DO UPDATE SET opened_at = excluded.opened_at`,
-      ).run(id, at);
-    });
-    replace(sessionId, openedAt);
+    try {
+      const db = getConnection();
+      const replace = db.transaction((id: string, at: number) => {
+        db.prepare('DELETE FROM ui_last_opened WHERE session_id <> ?').run(id);
+        db.prepare(
+          `INSERT INTO ui_last_opened (session_id, opened_at) VALUES (?, ?)
+           ON CONFLICT(session_id) DO UPDATE SET opened_at = excluded.opened_at`,
+        ).run(id, at);
+      });
+      replace(sessionId, openedAt);
+    } catch (error) {
+      // Log the Error itself, never only `.message`: the stack is the evidence
+      // that makes an open failure attributable.
+      console.error('[ui-last-opened] Failed to record the last-opened session', sessionId, error);
+    }
   },
 
   /** The last-opened session, or `null` when the UI has opened none. */

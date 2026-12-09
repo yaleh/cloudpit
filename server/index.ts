@@ -12,6 +12,7 @@ import cors from 'cors';
 import { WebSocket as WebSocketClient, type WebSocket } from 'ws';
 
 import { AppError, findApplicationRoot, getModuleDirectory, installVoiceRuntimeConfigReader, IS_PLATFORM, terminalTextStyles } from '@/shared/utils.js';
+import { installProcessCrashGuard } from '@/shared/process-crash-guard.js';
 import type { AuthenticatedWebSocketRequest, HostMode, LLMProvider, ProviderRuntimeWriter } from '@/shared/types.js';
 import { installChatRunRegistryPort } from '@/shared/ports/chat-run-registry.port.js';
 import { installCockpitEnabledPort } from '@/shared/ports/cockpit-enabled.port.js';
@@ -28,7 +29,7 @@ import { installVoiceLexiconPort } from '@/shared/ports/voice-lexicon.port.js';
 import { installVoiceRulesPort } from '@/shared/ports/voice-rules.port.js';
 import {
     closeSessionsWatcher,
-    initializeSessionsWatcher,
+    startSessionsWatcherSafely,
     lookupResidentDeliveryById,
     providerCapabilitiesService,
     providerModelsService,
@@ -2733,6 +2734,14 @@ async function removeLocalServerMarker() {
 
 // Initialize database and start server
 async function startServer() {
+    // Before the first `await`: Node's default uncaught-exception/unhandled-
+    // rejection handling writes through the ASYNCHRONOUS stderr path and exits,
+    // which truncates the last log line (`…for provider "claud`) and loses the
+    // stack — the 2026-11-16 crashes left no diagnosable trace. The guard reports
+    // the full stack with `writeSync(2, …)` and then exits 1 (fail-closed), so a
+    // failure that reaches the top level is always recorded whole.
+    installProcessCrashGuard();
+
     try {
         // Initialize authentication database
         await initializeDatabase();
@@ -2822,8 +2831,12 @@ async function startServer() {
             console.log(`${terminalTextStyles.tip('[TIP]')}  Run "cloudpit status" for full configuration details`);
             console.log('');
 
-            // Start watching the projects folder for changes
-            await initializeSessionsWatcher();
+            // Start watching the projects folder for changes. The guarded entry is
+            // load-bearing: this callback is `async`, and an unguarded rejection
+            // from watcher/DB startup has no `.catch` to land in — Node's default
+            // unhandled-rejection handler would exit 1 and take every resident
+            // session scope down with it.
+            await startSessionsWatcherSafely();
             // Sends anything that came due while the server was not running,
             // then keeps polling. Handed the same control service the WebSocket
             // gateway uses, so a scheduled turn is a run the UI can watch.
