@@ -1,7 +1,7 @@
 ---
 id: gap-transcript-scroll-intent-unification
 title: 统一 transcript 滚动输入与旧页加载路径
-status: todo
+status: ready
 labels:
   - gap
   - defect
