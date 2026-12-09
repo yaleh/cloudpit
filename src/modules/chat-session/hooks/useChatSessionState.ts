@@ -2,7 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { MutableRefObject } from 'react';
 
 import { api } from '@/shared/api';
-import type { MarkSessionIdle, SessionActivityMap,Project,ProjectSession,LLMProvider,NormalizedMessage,ChatMessage,DiffCalculator,ChatReplayCursorMap,SessionTurnOutline } from '@/shared/types';
+import type { MarkSessionIdle, SessionActivityMap,Project,ProjectSession,LLMProvider,NormalizedMessage,ChatMessage,DiffCalculator,ChatReplayCursorMap } from '@/shared/types';
+import { anchorIdOf, findRenderedMessageElementById, resolveSearchTargetAnchorId } from '@/modules/chat-session/hooks/transcriptSearchAnchor';
 import type { SessionStore } from '@/modules/chat-session/hooks/useSessionStore';
 import { subscribeTargetFor } from '@/modules/chat-session/utils/session/replayCursor';
 import { OLDER_MESSAGES_PAGE_SIZE, planOlderPagePrefetch, SESSION_MESSAGES_PAGE_SIZE } from '@/modules/chat-session/utils/session/sessionMessagePagination';
@@ -10,9 +11,8 @@ import { createMessageHistoryRefreshCoordinator } from '@/modules/chat-session/u
 import { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/tokenUsageFreshness';
 
 import { createCachedDiffCalculator } from '@/modules/chat-transcript';
-import { MIN_SNIPPET_LENGTH, findSearchTargetIndex, normalizeSearchSnippet, resolveSearchWindowSize } from '@/modules/chat-transcript';
+import { resolveSearchWindowSize } from '@/modules/chat-transcript';
 import { createJumpAnchorLock } from '@/modules/chat-transcript';
-import { messageAnchorId } from '@/modules/chat-transcript';
 import { collapseMonitorEventRows, normalizedToChatMessages } from '@/modules/chat-session/hooks/useChatMessages';
 import type { JumpAnchorLock, SearchTarget } from '@/modules/chat-transcript';
 import { readSelectedProvider } from '@/shared/settings/selectedProvider';
@@ -111,97 +111,6 @@ type TranscriptGeometry = {
   clientHeight: number;
 };
 
-/**
- * Finds the rendered row addressed by `anchorId`.
- *
- * The id is read off the persistent row wrapper (`data-message-anchor-id`), so
- * a row whose content is not currently mounted is still found — which is what
- * lets a jump land on a turn the viewport has never reached. A timestamp lookup
- * cannot do this: the two turns a session may stamp with one millisecond are
- * two rows, and only the id tells them apart.
- */
-function findRenderedMessageElementById(
-  container: HTMLElement,
-  anchorId: string,
-): HTMLElement | null {
-  const candidates = container.querySelectorAll<HTMLElement>('[data-message-anchor-id]');
-  for (const candidate of candidates) {
-    if (candidate.getAttribute('data-message-anchor-id') === anchorId) {
-      return candidate;
-    }
-  }
-  return null;
-}
-
-/**
- * The identity a transcript row is addressed by — the one rule the pane, the
- * store and the server all read, defined once in {@link messageAnchorId}. This
- * is the same key the server resolves an `around` read against, so a row found
- * in the DOM by this value is the row that read fetched — two turns sharing a
- * millisecond are still two keys.
- */
-const anchorIdOf = (message: ChatMessage): string | null => messageAnchorId(message);
-
-/**
- * Resolves a sidebar search hit to the transcript anchor id it should jump to.
- *
- * A hit carries a snippet and a timestamp but no id, so the id is derived from
- * what the client already holds: the loaded transcript first (an exact message
- * match), then the session's user-turn outline (a turn whose preview carries
- * the snippet, else the nearest turn by timestamp). Both reads are local — the
- * whole transcript is never pulled just to resolve one hit.
- *
- * The snippet is checked before the timestamp at both steps, because only a
- * snippet names one row: the loaded window is a slice, so the row nearest an
- * old hit's instant inside it is the window's oldest row; and two turns of a
- * session may share a millisecond, so within the outline the nearest instant is
- * the *first* of the pair while the addressed turn is the one whose preview
- * carries the hit's snippet. The timestamp is the fallback for a hit with no
- * snippet, or one whose snippet no preview carries.
- */
-function resolveSearchTargetAnchorId(
-  target: SearchTarget,
-  loadedMessages: ChatMessage[],
-  outline: SessionTurnOutline | null,
-): string | null {
-  const loadedIndex = findSearchTargetIndex(loadedMessages, target, { allowTimestampFallback: false });
-  if (loadedIndex >= 0) {
-    const anchorId = anchorIdOf(loadedMessages[loadedIndex]);
-    if (anchorId) return anchorId;
-  }
-
-  if (!outline) return null;
-
-  if (target.snippet) {
-    // The same fragment the loaded-transcript match uses: the outline's preview
-    // is capped at that same length, so the phrase has to be cut to it too.
-    const phrase = normalizeSearchSnippet(target.snippet);
-    if (phrase.length >= MIN_SNIPPET_LENGTH) {
-      const turn = outline.turns.find((entry) => entry.preview.toLowerCase().includes(phrase));
-      if (turn) return turn.id;
-    }
-  }
-
-  if (target.timestamp) {
-    const targetTime = new Date(target.timestamp).getTime();
-    if (Number.isFinite(targetTime)) {
-      let nearestId: string | null = null;
-      let nearestDistance = Infinity;
-      for (const turn of outline.turns) {
-        const turnTime = new Date(turn.timestamp).getTime();
-        if (!Number.isFinite(turnTime)) continue;
-        const distance = Math.abs(turnTime - targetTime);
-        if (distance < nearestDistance) {
-          nearestDistance = distance;
-          nearestId = turn.id;
-        }
-      }
-      if (nearestId) return nearestId;
-    }
-  }
-
-  return null;
-}
 /** Stable empty list so `chatMessages` keeps its identity while no session is selected. */
 const NO_MESSAGES: NormalizedMessage[] = [];
 
@@ -459,9 +368,17 @@ export function useChatSessionState({
    * from the intent listener's point of view.
    */
   const writeScrollTop = useCallback((container: HTMLElement, next: number) => {
-    programmaticScrollEchoesRef.current += 1;
+    // Only a write that moves the offset raises a `scroll` report. A no-op write
+    // — the initial settle re-seating a pane that already sits on the bottom,
+    // a pin over a settled tail — raises none, so counting one would leave an
+    // echo that nobody consumes; the next real report, a gesture's own, would
+    // then be swallowed by it. The offset is read back after the assignment
+    // because the browser clamps what was asked for to what the box allows.
+    const previous = container.scrollTop;
     container.scrollTop = next;
-    lastPlacedTopRef.current = container.scrollTop;
+    const applied = container.scrollTop;
+    lastPlacedTopRef.current = applied;
+    if (applied !== previous) programmaticScrollEchoesRef.current += 1;
   }, []);
 
   /**
@@ -1134,10 +1051,14 @@ export function useChatSessionState({
         setIsUserScrolledUp(true);
         return;
       }
-      // Coming back down is the user returning, and only an arrival counts: a
-      // wheel down that stops short of the bottom leaves the intent where it
-      // was, so the gap it did not close is not closed by the follow either.
-      if (isNearBottom()) setIsUserScrolledUp(false);
+      // Coming back down is the user returning, and only a report that really
+      // moved down to the bottom counts. The report itself has to say "down":
+      // a sub-pixel upward step raises one the tolerance above does not read as
+      // up, and re-attaching on it would hand the viewport straight back to the
+      // follow over a gesture that was reaching for older content. A wheel down
+      // that stops short of the bottom leaves the intent where it was, so the
+      // gap it did not close is not closed by the follow either.
+      if (container.scrollTop > previousTop && isNearBottom()) setIsUserScrolledUp(false);
     };
     /**
      * Real input: whatever the app wrote before this is no longer the newest
@@ -1165,9 +1086,26 @@ export function useChatSessionState({
       // scroll that a pane with no scrollbar will never raise would leave the
       // intent on "follow" across the prepend and across the restore that
       // follows it.
-      if (event.deltaY < 0 && isOverPane(event) && hasMoreMessages && !allMessagesLoadedRef.current) {
-        setIsUserScrolledUp(true);
-      }
+      //
+      // The same claim has to be taken when the pane simply *can* scroll. The
+      // first report a smooth gesture raises is often under the direction
+      // tolerance, so the report-based reading cannot see that step either; a
+      // long conversation whose pages are all loaded has no older page to ask
+      // for, but it has somewhere to go, and the wheel is still the user going
+      // there. Taken at the input, the detach cannot be undone by a sub-pixel
+      // report landing near the bottom, and no deferred placement armed before
+      // the gesture can pull the viewport back.
+      if (!(event.deltaY < 0) || !isOverPane(event)) return;
+      const container = scrollContainerRef.current;
+      const paneCanScroll = container !== null && container.scrollHeight > container.clientHeight;
+      const hasOlderPage = hasMoreMessages && !allMessagesLoadedRef.current;
+      if (!paneCanScroll && !hasOlderPage) return;
+      setIsUserScrolledUp(true);
+      // Written beside the state for the same reason the key handler below
+      // writes it: the follow's judgement runs in a layout effect, before the
+      // passive effect that mirrors the state into this ref, so a commit landing
+      // in that gap would still read "following" and pin over the gesture.
+      isUserScrolledUpRef.current = true;
     };
     const onTouch = (event: Event) => {
       if (isOverPane(event)) noteInput();
@@ -1523,6 +1461,11 @@ export function useChatSessionState({
     // — this only makes sure nothing fires against the stale value first.
     lastPlacedTopRef.current = 0;
     setIsUserScrolledUp(false);
+    // Written beside the state, not left to the effect that mirrors it: the
+    // initial settle of the transcript opening now reads this ref on its very
+    // first frame, and a stale `true` from the session the user just left would
+    // abort it — leaving the new conversation parked wherever the old pane was.
+    isUserScrolledUpRef.current = false;
   }, [selectedProject?.projectId, selectedSession?.id]);
 
   // Initial scroll to bottom — robust to lazy content reflow.
@@ -1549,6 +1492,16 @@ export function useChatSessionState({
 
     const tick = () => {
       if (!pendingInitialScrollRef.current || !scrollContainerRef.current) return;
+      // The settle is the app placing the viewport on the transcript it just
+      // opened; a reader who takes the pane while lazy content is still
+      // reflowing has made the newer claim, and every further frame would write
+      // the bottom back over it. The ref is read rather than the state because
+      // the input that detached the pane wrote it synchronously, while the state
+      // a commit in this gap would see can still read "following".
+      if (isUserScrolledUpRef.current) {
+        pendingInitialScrollRef.current = false;
+        return;
+      }
       writeScrollTop(container, container.scrollHeight);
       if (container.scrollHeight === lastHeight) {
         stableCount++;
