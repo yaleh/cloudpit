@@ -1,5 +1,6 @@
 import {
   isAgyTranscriptRow,
+  readAgyInboundMessage,
   readAgyTranscriptMessage,
   readAgyTranscriptThinking,
 } from '@/modules/providers/list/agy/sessions/agy-transcript-format.js';
@@ -85,6 +86,27 @@ export function normalizeAgyTranscriptRow(
   }
 
   const { sessionId, stepIndex, timestamp } = context;
+
+  // A message delivered INTO the session is the person's transcript row too:
+  // the sender's words arrived in this conversation. It carries its `origin`
+  // so the transcript can say who sent it rather than pass it off as typing,
+  // and its instant is the envelope's delivery time — not `context.timestamp`,
+  // which is the row's own `created_at` and can trail the delivery.
+  if (record.type === 'SYSTEM_MESSAGE') {
+    const inbound = readAgyInboundMessage(record);
+    return inbound
+      ? [createNormalizedMessage({
+          id: `agy-user-${stepIndex}`,
+          sessionId,
+          timestamp: inbound.timestamp,
+          provider: PROVIDER,
+          kind: 'text',
+          role: 'user',
+          content: inbound.text,
+          origin: inbound.origin,
+        })]
+      : [];
+  }
 
   if (record.type === 'USER_INPUT') {
     const prose = readAgyTranscriptMessage(record);
