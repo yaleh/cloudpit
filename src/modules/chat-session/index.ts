@@ -44,6 +44,7 @@ export { mergeOlderServerPage } from '@/modules/chat-session/utils/session/sessi
 export { mergeSessionRows } from '@/modules/chat-session/hooks/useSessionStore';
 export { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/tokenUsageFreshness';
 export { normalizedToChatMessages } from '@/modules/chat-session/hooks/useChatMessages';
+export { findUnansweredOptimisticUserRow } from '@/modules/chat-session/hooks/useChatMessages';
 export { planLatestPageBridge } from '@/modules/chat-session/utils/session/sessionMessagePagination';
 export { planOlderPagePrefetch } from '@/modules/chat-session/utils/session/sessionMessagePagination';
 export { resolveTranscriptScrollDirection } from '@/modules/chat-session/utils/session/sessionMessagePagination';

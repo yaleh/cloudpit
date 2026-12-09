@@ -235,6 +235,39 @@ function appendCompactionRow(
   return true;
 }
 
+/**
+ * The optimistic user row a run ended without answering, if the transcript's
+ * tail is one.
+ *
+ * Walks back over the rows a failed turn leaves behind — its own `error` row,
+ * and any control/system row — to the last user turn. That turn is "unanswered"
+ * exactly when no assistant work row follows it, and only a locally minted row
+ * (`local_…`) is this client's optimistic echo, so history loaded from the
+ * server is never mistaken for one. Returns null for an answered turn, so a
+ * mid-run stderr error on a turn that did produce a reply does not mark the user
+ * row failed.
+ */
+export function findUnansweredOptimisticUserRow(messages: ChatMessage[]): ChatMessage | null {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message.type === 'user') {
+      return typeof message.id === 'string' && message.id.startsWith('local_')
+        ? message
+        : null;
+    }
+    if (message.type === 'error') {
+      continue;
+    }
+    if (message.type === 'assistant' || message.type === 'tool' || message.type === 'thinking') {
+      return null;
+    }
+    if (message.isToolUse || message.isThinking) {
+      return null;
+    }
+  }
+  return null;
+}
+
 export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMessage[] {
   const converted: ChatMessage[] = [];
 

@@ -247,6 +247,11 @@ type ChatMessagesPaneProps = {
   onWithdrawResidentCommand?: (message: ChatMessage) => void;
   /** Loads an already-sent message back into the composer; absent when the provider cannot re-run from a point. */
   onEditMessage?: (message: ChatMessage) => void;
+  /**
+   * Re-sends a message whose optimistic row was marked failed (the turn ended
+   * before the provider answered). Absent in renders with no send path.
+   */
+  onRetryMessage?: (message: ChatMessage) => void;
   /** Branches the conversation into a new session ending at a message. */
   onForkFromMessage?: (message: ChatMessage) => void;
   /**
@@ -310,6 +315,7 @@ function ChatMessagesPane({
   createDiff,
   onWithdrawResidentCommand,
   onEditMessage,
+  onRetryMessage,
   onForkFromMessage,
   highlightedReplyOrdinals,
   onAcceptQuotedSelection,
@@ -756,6 +762,7 @@ function ChatMessagesPane({
                             selectedProject={selectedProject}
                             provider={provider}
                             onEditMessage={onEditMessage}
+                            onRetryMessage={onRetryMessage}
                             onForkFromMessage={onForkFromMessage}
                             isInFlightTurn={inFlightTurnMessages?.has(message) ?? false}
                             replyItems={replyItemsContextFor(message)}
@@ -808,6 +815,7 @@ function ChatMessagesPane({
                     selectedProject={selectedProject}
                     provider={provider}
                     onEditMessage={onEditMessage}
+                    onRetryMessage={onRetryMessage}
                     onForkFromMessage={onForkFromMessage}
                     isInFlightTurn={inFlightTurnMessages?.has(item) ?? false}
                     replyItems={replyItemsContextFor(item)}

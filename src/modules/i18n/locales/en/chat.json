@@ -240,7 +240,11 @@
       "title": "Replacing an earlier message",
       "filesNotReverted": "files the agent already changed are not reverted",
       "cancel": "Cancel"
-    }
+    },
+    "modelSelectionPending": "Applying model selection…",
+    "modelSelectionFailed": "The model change did not go through, so the message was not sent.",
+    "modelFallbackNotice": "The requested model \"{{requested}}\" is not available in this session; using \"{{resolved}}\".",
+    "dismissNotice": "Dismiss notice"
   },
   "providerSelection": {
     "title": "Choose Your AI Assistant",
@@ -387,7 +391,9 @@
     "voiceUnrecognized": "Not recognized — this part of your speech was never transcribed.",
     "voiceSegmentRetrying": "Connection interrupted — retrying this part.",
     "voiceSegmentLostUpstream": "This part never reached the model — please say it again.",
-    "voiceSegmentLostConnection": "The voice connection closed — this part was not sent."
+    "voiceSegmentLostConnection": "The voice connection closed — this part was not sent.",
+    "sendFailed": "Send failed",
+    "retrySend": "Retry"
   },
   "export": {
     "trigger": "Export conversation",

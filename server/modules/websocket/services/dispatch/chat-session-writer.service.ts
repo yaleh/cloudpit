@@ -71,6 +71,16 @@ export class ChatSessionWriter {
    */
   private providerSessionId: string | null;
 
+  /**
+   * Whether this run already wrote a `kind: 'error'` frame.
+   *
+   * The dispatch's pre-turn safety net must not duplicate an error the provider
+   * itself published: some runtimes report the failure as a normalized frame and
+   * THEN throw, and a second synthesized error would draw two rows for one
+   * failure. Set by {@link send}, read by the dispatcher in its catch.
+   */
+  hasEmittedErrorFrame = false;
+
   constructor(options: ChatSessionWriterOptions) {
     this.options = options;
     // A run started by a timer has no audience yet. Everything still goes
@@ -94,6 +104,10 @@ export class ChatSessionWriter {
     }
 
     const message = record as NormalizedMessage;
+
+    if (message.kind === 'error') {
+      this.hasEmittedErrorFrame = true;
+    }
 
     if (message.kind === 'session_created') {
       const announcedId =
