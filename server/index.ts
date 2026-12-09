@@ -2956,14 +2956,11 @@ const RESIDENT_RESTORE_STARTUP_DELAY_MS = 2_000;
 function restoreResidentSessionsAfterRestart(policy: ResidentRestoreSettings): void {
     const service = createResidentRestoreService({
         listRestorableResidentSessions: ({ maxAgeMs, limit }) =>
+            // The row is the pass's shape already; only `provider` widens from the
+            // store's string to the union the launch seam takes.
             sessionsDb.listRestorableResidentSessions({ maxAgeMs, limit }).map((session) => ({
-                appSessionId: session.appSessionId,
+                ...session,
                 provider: session.provider as LLMProvider,
-                providerSessionId: session.providerSessionId,
-                lastActiveAt: session.lastActiveAt,
-                // The stored directory travels to the pass so it can refuse a
-                // session whose project was deleted instead of spawning in it.
-                projectPath: session.projectPath,
             })),
         // A stored provider id the registry does not know mounts no driver, and
         // that is the same answer as a provider that mounts none: the session is
