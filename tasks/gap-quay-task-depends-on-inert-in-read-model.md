@@ -41,7 +41,7 @@ depends_on:
 - [x] AC4 ABI 对称：`packages/quay-native/test/abi-symmetry.mjs` 的键集比较覆盖新增字段（CLI `task view --json` 与 MCP `task_get` 的 structuredContent 键集相同），跑该文件退出 0。
 - [x] AC5 取假形态：删掉 `toViewModel` 里搬 `depends_on` 的那一处 ⇒ AC2/AC3 红；还原恢复绿。红必须落在这一行本身，不是别的断言。
 - [x] AC6 补偿读路不被打红：`server/modules/quay/tests/quay-blockers-summary.test.ts` 与 `node --test packages/quay-native/test/store.test.mjs` 同时绿——前者断言的是「从文件读边」那条腿，读模型修好后它仍必须工作（两条腿并存，不是二选一）。
-- [ ] AC7（待外部）刷新的 vendored bundle 生效：`~/.local/share/quay/vendor/quay-native/dist/quay-native.js` 更新后，会话真实加载的那个 MCP `task_get` 返回数组。
+- [ ] AC7 刷新的 vendored bundle 生效：`~/.local/share/quay/vendor/quay-native/dist/quay-native.js` 更新后，会话真实加载的那个 MCP `task_get` 返回数组（待外部）。
 
 ## DoD
 
