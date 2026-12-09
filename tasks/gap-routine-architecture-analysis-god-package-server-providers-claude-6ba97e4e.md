@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-server-providers-claude-6ba97e
 title: "architecture-analysis: server scope bcc56acf (fresh):
   modules/providers/list/claude is 19 direct files / 49 entities / 76 methods /
   9,678 LOC; entity-relation fanOut 362 (highest i"
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
