@@ -275,6 +275,22 @@ export type ChatMessage = {
   errorStatusCode?: number;
   /** The provider's structured error details, shown as a key/value disclosure under the row. */
   errorDetails?: Record<string, unknown>;
+  /**
+   * Set on the optimistic user row when the turn it stands for ended before the
+   * provider ever answered it: the dispatch failed before the first prompt, so
+   * no assistant row follows and the failure is the row's own fact.
+   *
+   * The row stays in the transcript (unlike an undelivered send, which is
+   * withheld) and draws a failed state with a retry action, because a reload
+   * that merely dropped it would make the failure look like a successful send.
+   * The stable code and human sentence ride beside it for the same reason the
+   * error row carries them: "what failed" is machine-readable, not only prose.
+   */
+  sendFailed?: boolean;
+  /** The stable code of the failure that left {@link sendFailed} set, when one was published. */
+  sendFailureCode?: string;
+  /** The human sentence of that failure, when one was published. */
+  sendFailureMessage?: string;
   /** Lifecycle the provider reported for this tool call, when it reports one; otherwise the status is inferred from whether a result has arrived. */
   toolStatus?: string;
   /**
@@ -507,8 +523,30 @@ export type NormalizedMessage = {
   context?: unknown;
   newSessionId?: string;
   status?: string;
+  /**
+   * The `status` frame's typed fallback reading: the model the turn asked for,
+   * the model the live provider session actually resolved it to, and the service
+   * profile that holds the resolved model.
+   *
+   * A provider can silently substitute a model when the requested id is not
+   * advertised (`status: 'model_fallback'`). The client can only tell the person
+   * — and move the composer's selection — if the frame's three facts survive
+   * normalization instead of being flattened into `content`.
+   */
+  requestedModel?: string;
+  resolvedModel?: string;
+  serviceProfileId?: string | null;
   summary?: string;
   exitCode?: number;
+  /**
+   * The terminal `complete` frame's two verdicts, beside its exit code: whether
+   * the run is a success (`exitCode === 0` and not aborted) and whether it was
+   * cancelled. The client reads them off the wire through `ServerEvent`'s index
+   * signature; declaring them here is what lets the server's own criteria read
+   * the same frame without a cast.
+   */
+  success?: boolean;
+  aborted?: boolean;
   actualSessionId?: string;
   parentToolUseId?: string;
   /** Timeline of a spawned subagent's work, attached by the backend to the tool call that spawned it. */

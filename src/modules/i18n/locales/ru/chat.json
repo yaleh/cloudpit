@@ -332,7 +332,9 @@
     "voiceUnrecognized": "Не распознано — эта часть речи не была расшифрована.",
     "voiceSegmentRetrying": "Соединение прервано — повторная отправка этой части.",
     "voiceSegmentLostUpstream": "Эта часть не дошла до модели — пожалуйста, повторите.",
-    "voiceSegmentLostConnection": "Голосовое соединение закрыто — эта часть не была отправлена."
+    "voiceSegmentLostConnection": "Голосовое соединение закрыто — эта часть не была отправлена.",
+    "sendFailed": "Не удалось отправить",
+    "retrySend": "Повторить"
   },
   "composer": {
     "serviceProfileRebind": {
@@ -346,7 +348,11 @@
       "title": "Замена предыдущего сообщения",
       "filesNotReverted": "уже изменённые файлы не возвращаются",
       "cancel": "Отмена"
-    }
+    },
+    "modelSelectionPending": "Применение выбора модели…",
+    "modelSelectionFailed": "Изменение модели не применилось, поэтому сообщение не отправлено.",
+    "modelFallbackNotice": "Запрошенная модель «{{requested}}» недоступна в этом сеансе; используется «{{resolved}}».",
+    "dismissNotice": "Закрыть уведомление"
   },
   "export": {
     "trigger": "Экспорт диалога",

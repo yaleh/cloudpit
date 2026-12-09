@@ -347,7 +347,9 @@
     "voiceUnrecognized": "인식되지 않음 — 이 부분은 전사되지 않았습니다.",
     "voiceSegmentRetrying": "연결이 끊겼습니다 — 이 부분을 다시 보내는 중입니다.",
     "voiceSegmentLostUpstream": "이 부분은 모델에 전달되지 않았습니다 — 다시 말씀해 주세요.",
-    "voiceSegmentLostConnection": "음성 연결이 닫혔습니다 — 이 부분은 전송되지 않았습니다."
+    "voiceSegmentLostConnection": "음성 연결이 닫혔습니다 — 이 부분은 전송되지 않았습니다.",
+    "sendFailed": "전송 실패",
+    "retrySend": "다시 시도"
   },
   "composer": {
     "serviceProfileRebind": {
@@ -361,7 +363,11 @@
       "title": "이전 메시지를 교체하는 중",
       "filesNotReverted": "이미 변경된 파일은 되돌리지 않습니다",
       "cancel": "취소"
-    }
+    },
+    "modelSelectionPending": "모델 선택을 적용하는 중…",
+    "modelSelectionFailed": "모델 변경이 적용되지 않아 메시지가 전송되지 않았습니다.",
+    "modelFallbackNotice": "요청한 모델 \"{{requested}}\"을(를) 이 세션에서 사용할 수 없어 \"{{resolved}}\"(으)로 실행합니다.",
+    "dismissNotice": "알림 닫기"
   },
   "export": {
     "trigger": "대화 내보내기",

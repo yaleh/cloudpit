@@ -55,6 +55,12 @@ type MessageComponentProps = {
    */
   onForkFromMessage?: (message: ChatMessage) => void;
   /**
+   * Re-sends a message whose turn ended before the provider answered. Present
+   * only on the failed optimistic user row; absent hides the action rather than
+   * drawing one that would do nothing.
+   */
+  onRetryMessage?: (message: ChatMessage) => void;
+  /**
    * Whether this row belongs to the turn the session is still writing.
    *
    * A reply mid-turn has no `forkAnchorId` yet, but a stale page could still
@@ -210,7 +216,7 @@ function readDividerLabel(
  * Rendered by chat's ChatMessagesPane and ToolGroupContainer to draw one
  * transcript entry — user turn, assistant turn, or a tool call and its result.
  */
-const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, showRawParameters, showThinking, selectedProject, provider, onEditMessage, onForkFromMessage, isInFlightTurn, replyItems }: MessageComponentProps) => {
+const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, showRawParameters, showThinking, selectedProject, provider, onEditMessage, onForkFromMessage, onRetryMessage, isInFlightTurn, replyItems }: MessageComponentProps) => {
   const { t } = useTranslation('chat');
   // What this build knows about the message's provider. Absent for an id the
   // table cannot describe (the debug agent's runtime id, an id from a newer
@@ -405,6 +411,41 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
               /* Attachment-only turn: no text bubble, but the timestamp still shows */
               <div className="flex items-center justify-end gap-1 text-xs text-muted-foreground">
                 <span>{formattedTime}</span>
+              </div>
+            )}
+            {message.sendFailed && (
+              /*
+               * The turn ended before the provider answered. The row stays — a
+               * reload must not turn the failure into an ordinary successful
+               * send — and carries the server's code beside a retry that sends
+               * the same message under the same row id.
+               */
+              <div
+                data-send-failed="true"
+                className="flex flex-wrap items-center justify-end gap-2 rounded-lg border border-red-500/40 bg-red-500/10 px-2.5 py-1.5 text-xs text-red-900 dark:text-red-200"
+              >
+                <span className="font-medium">
+                  {t('message.sendFailed', { defaultValue: 'Send failed' })}
+                </span>
+                {message.sendFailureCode && (
+                  <code data-send-failure-code={message.sendFailureCode} className="font-mono text-[11px]">
+                    {message.sendFailureCode}
+                  </code>
+                )}
+                {message.sendFailureMessage && (
+                  <span className="min-w-0 max-w-[18rem] truncate text-[11px] text-muted-foreground" title={message.sendFailureMessage}>
+                    {message.sendFailureMessage}
+                  </span>
+                )}
+                {onRetryMessage && (
+                  <button
+                    type="button"
+                    onClick={() => onRetryMessage(message)}
+                    className="rounded-md border border-red-500/40 px-2 py-0.5 font-medium transition-colors hover:bg-red-500/20"
+                  >
+                    {t('message.retrySend', { defaultValue: 'Retry' })}
+                  </button>
+                )}
               </div>
             )}
           </div>

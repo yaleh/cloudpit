@@ -37,6 +37,7 @@ import {
   agyFailureFrameExtras, agyTurnFailure, formatAgyPromptFailure,
 } from '@/modules/providers/list/agy/host/agy-turn-failure.js';
 import {
+  AGY_MODEL_NOT_ADVERTISED,
   AGY_MODEL_SET_FAILED,
   type AgyResolvedModelFallback,
   type AgyTurnModelResolution,
@@ -108,6 +109,17 @@ export type AgyHostDriverOptions = {
   resolveProfileLaunch?: (options: Record<string, unknown>) => AgyResidentProfileResolution;
   /** Injected by the composition root; a rejected/failed repair never blocks the turn. */
   recordResolvedModel?: (fallback: AgyResolvedModelFallback) => unknown;
+  /**
+   * Drops one service profile's cached catalog after a turn met a model the live
+   * session did not advertise, so the picker rediscovers the current list
+   * instead of serving the stale one until its TTL expires.
+   *
+   * Injected by `AgyProvider` (which wires it to the model adapter); a driver
+   * built without it still falls back — only the refresh hint is skipped. A null
+   * profile (the implicit Google Official route) is passed through so the
+   * adapter can decide it caches nothing.
+   */
+  invalidateProfileCatalog?: (serviceProfileId: string | null) => void;
 };
 
 /** How long `interrupt` waits for a cancel to surface before settling locally. */
@@ -189,6 +201,7 @@ export class AgyHostDriver implements IProviderHostDriver {
   private readonly resolveBuiltinModel: (modelId: string) => string;
   private readonly resolveProfileLaunch: (options: Record<string, unknown>) => AgyResidentProfileResolution;
   private readonly recordResolvedModel: ((fallback: AgyResolvedModelFallback) => unknown) | null;
+  private readonly invalidateProfileCatalog: ((serviceProfileId: string | null) => void) | null;
   private readonly sessions = new Map<string, AgyResidentSession>();
   private readonly connections = new Map<string, AgyAcpConnection>();
   private readonly clients = new Map<string, AgyAcpClient>();
@@ -210,6 +223,7 @@ export class AgyHostDriver implements IProviderHostDriver {
     this.resolveBuiltinModel = options.resolveBuiltinModel ?? agyDefaultBuiltinModel;
     this.resolveProfileLaunch = options.resolveProfileLaunch ?? agyResidentProfileLaunch;
     this.recordResolvedModel = options.recordResolvedModel ?? null;
+    this.invalidateProfileCatalog = options.invalidateProfileCatalog ?? null;
     this.permissions = createAgyPermissionBroker({
       resolveAppSession: (providerSessionId, hostId) => {
         const session = this.sessionForProviderSession(providerSessionId);
@@ -603,6 +617,22 @@ export class AgyHostDriver implements IProviderHostDriver {
       route: this.gatewayAuthFor(hostId) ? 'gateway' : 'official',
       builtinFallback: requestedModel ? this.resolveBuiltinModel(requestedModel) : '',
     });
+    // A model the live session does not advertise means the profile catalog the
+    // picker served is stale. Drop it now (before the fallback/error frames) so
+    // the next picker read rediscovers the gateway's CURRENT list; the turn
+    // guard itself does not depend on this — a missing callback only skips the
+    // hint. A failed refresh never blocks the turn.
+    if (
+      resolution.action === 'fallback'
+      || (resolution.action === 'error' && resolution.code === AGY_MODEL_NOT_ADVERTISED)
+    ) {
+      try {
+        this.invalidateProfileCatalog?.(serviceProfileId);
+        console.info(`[agy] model catalog refresh profile=${serviceProfileId ?? 'implicit'} reason=unknown-model`);
+      } catch (error) {
+        console.error(`[agy] model catalog invalidation failed session=${session.appSessionId}: ${error instanceof Error ? error.message : 'unknown error'}`);
+      }
+    }
     if (resolution.action === 'fallback' || (resolution.action === 'set' && resolution.fallback)) {
       writer?.send(agyModelFallbackFrame({ requestedModel: resolution.requestedModel, resolvedModel: resolution.modelId, serviceProfileId }));
     }

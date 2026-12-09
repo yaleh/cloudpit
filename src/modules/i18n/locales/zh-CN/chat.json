@@ -352,7 +352,9 @@
     "voiceUnrecognized": "未识别 — 这一段话没有被转写。",
     "voiceSegmentRetrying": "连接中断，正在重试这段话。",
     "voiceSegmentLostUpstream": "这段话没有送达模型，请重说。",
-    "voiceSegmentLostConnection": "语音连接已关闭，这段话没有发送。"
+    "voiceSegmentLostConnection": "语音连接已关闭，这段话没有发送。",
+    "sendFailed": "发送失败",
+    "retrySend": "重试"
   },
   "composer": {
     "serviceProfileRebind": {
@@ -366,7 +368,11 @@
       "title": "正在替换先前的消息",
       "filesNotReverted": "已修改的文件不会被还原",
       "cancel": "取消"
-    }
+    },
+    "modelSelectionPending": "正在应用模型选择…",
+    "modelSelectionFailed": "模型更改未生效，消息未发送。",
+    "modelFallbackNotice": "请求的模型“{{requested}}”在本会话中不可用，正在使用“{{resolved}}”。",
+    "dismissNotice": "关闭提示"
   },
   "export": {
     "trigger": "导出对话",

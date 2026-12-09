@@ -108,6 +108,23 @@ type ChatComposerProps = {
   activity: SessionActivity | null;
   /** True when the last send was never delivered; the dock reports it instead of a turn. */
   sendFailed?: boolean;
+  /**
+   * True while a model write is in flight. A send issued now waits for it, so
+   * the composer states why it has not gone out yet.
+   */
+  modelSelectionPending?: boolean;
+  /** A send the composer refused before it left, `null` when there is nothing to say. */
+  sendNotice?: 'modelSelectionFailed' | null;
+  onDismissSendNotice?: () => void;
+  /** A model the provider substituted for the running session; dismissible explanation. */
+  modelFallbackNotice?: {
+    requestedModel: string;
+    resolvedModel: string;
+    serviceProfileId: string | null;
+  } | null;
+  onDismissModelFallback?: () => void;
+  /** Forces the provider catalog to rediscover; the notice's refresh action. */
+  onRefreshModelList?: () => void;
   isLoading: boolean;
   onAbortSession: () => void;
   permissionMode: PermissionMode;
@@ -285,12 +302,112 @@ type ChatComposerProps = {
  * attachments, queued message, permission banner, voice input and the
  * model/permission popovers that drive the next turn.
  */
+/** The model a provider substituted for a running session, as the notice draws it. */
+export type ComposerModelFallbackNoticeData = {
+  requestedModel: string;
+  resolvedModel: string;
+  serviceProfileId: string | null;
+};
+
+/**
+ * The explanation of a model substitution.
+ *
+ * Extracted so it can be rendered (and read) on its own: the composer mounts it
+ * above the input, and the criterion for `model_fallback` asserts the same
+ * component's visible copy and its dismissal rather than a stand-in.
+ */
+export function ComposerModelFallbackNotice({
+  notice,
+  onDismiss,
+  onRefresh,
+}: {
+  notice: ComposerModelFallbackNoticeData;
+  onDismiss?: () => void;
+  /**
+   * Forces the provider catalog to rediscover (`?refresh=1`). The action only
+   * replaces the picker rows — it never changes the selected model — so the
+   * composer drops a renamed/removed id and shows the current one.
+   */
+  onRefresh?: () => void;
+}) {
+  const { t } = useTranslation('chat');
+  return (
+    <div
+      role="status"
+      data-testid="model-fallback-notice"
+      data-requested-model={notice.requestedModel}
+      data-resolved-model={notice.resolvedModel}
+      className="mx-auto mb-2 flex max-w-[54.25rem] items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs leading-snug text-amber-900 dark:text-amber-200"
+    >
+      <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+      <span className="min-w-0 flex-1">
+        {t('composer.modelFallbackNotice', {
+          requested: notice.requestedModel,
+          resolved: notice.resolvedModel,
+          defaultValue: 'The requested model "{{requested}}" is not available in this session; using "{{resolved}}".',
+        })}
+      </span>
+      {onRefresh && (
+        <button
+          type="button"
+          onClick={onRefresh}
+          data-testid="model-fallback-refresh"
+          className="shrink-0 rounded-md px-1.5 py-0.5 font-medium text-amber-900 underline-offset-2 transition-colors hover:bg-amber-500/20 dark:text-amber-200"
+        >
+          {t('composer.refreshModelList', { defaultValue: 'Refresh model list' })}
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label={t('composer.dismissNotice', { defaultValue: 'Dismiss notice' })}
+        className="shrink-0 rounded-md px-1.5 py-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+      >
+        <XIcon className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+}
+
+/** The refusal a send states when the model write it waited for failed. */
+export function ComposerSendNotice({ onDismiss }: { onDismiss?: () => void }) {
+  const { t } = useTranslation('chat');
+  return (
+    <div
+      role="alert"
+      data-testid="composer-send-notice"
+      className="mx-auto mb-2 flex items-start gap-2 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs leading-snug text-red-900 dark:text-red-200"
+    >
+      <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+      <span className="min-w-0 flex-1">
+        {t('composer.modelSelectionFailed', {
+          defaultValue: 'The model change did not go through, so the message was not sent.',
+        })}
+      </span>
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label={t('composer.dismissNotice', { defaultValue: 'Dismiss notice' })}
+        className="shrink-0 rounded-md px-1.5 py-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+      >
+        <XIcon className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+}
+
 export default function ChatComposer({
   pendingPermissionRequests,
   handlePermissionDecision,
   handleGrantToolPermission,
   activity,
   sendFailed = false,
+  modelSelectionPending = false,
+  sendNotice = null,
+  onDismissSendNotice,
+  modelFallbackNotice = null,
+  onDismissModelFallback,
+  onRefreshModelList,
   isLoading,
   onAbortSession,
   permissionMode,
@@ -863,6 +980,39 @@ export default function ChatComposer({
       */}
       {voiceFailure !== null && (
         <VoiceFailureNotice failure={voiceFailure} onDismiss={dismissVoiceFailure} />
+      )}
+
+      {/* A model the provider substituted for this session. The selection has
+          already moved to the resolved model; the notice explains why the answer
+          came from a different one than was picked. Persistent until dismissed. */}
+      {modelFallbackNotice && (
+        <ComposerModelFallbackNotice
+          notice={modelFallbackNotice}
+          onDismiss={onDismissModelFallback}
+          onRefresh={onRefreshModelList}
+        />
+      )}
+
+      {/* A send the composer refused before it left (the model write it waited
+          for failed). Stated rather than silently dropped, so the draft does not
+          look like it was never noticed. */}
+      {sendNotice === 'modelSelectionFailed' && (
+        <ComposerSendNotice onDismiss={onDismissSendNotice} />
+      )}
+
+      {/* The model write a send is waiting for. Drawn where the pending draft
+          is, so "my message did not go out" has an explanation on screen. */}
+      {modelSelectionPending && !sendNotice && (
+        <div
+          role="status"
+          data-testid="model-selection-pending"
+          className="mx-auto mb-2 flex max-w-[54.25rem] items-center gap-2 px-3 text-[11px] leading-snug text-muted-foreground"
+        >
+          <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+          <span>
+            {t('composer.modelSelectionPending', { defaultValue: 'Applying model selection…' })}
+          </span>
+        </div>
       )}
 
       {pendingPermissionRequests.length > 0 && (

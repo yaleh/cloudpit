@@ -332,7 +332,9 @@
     "voiceUnrecognized": "Nicht erkannt — dieser Teil des Gesprochenen wurde nicht transkribiert.",
     "voiceSegmentRetrying": "Verbindung unterbrochen — dieser Teil wird erneut gesendet.",
     "voiceSegmentLostUpstream": "Dieser Teil hat das Modell nie erreicht — bitte sag es noch einmal.",
-    "voiceSegmentLostConnection": "Die Sprachverbindung wurde getrennt — dieser Teil wurde nicht gesendet."
+    "voiceSegmentLostConnection": "Die Sprachverbindung wurde getrennt — dieser Teil wurde nicht gesendet.",
+    "sendFailed": "Senden fehlgeschlagen",
+    "retrySend": "Erneut senden"
   },
   "composer": {
     "serviceProfileRebind": {
@@ -346,7 +348,11 @@
       "title": "Ersetzt eine frühere Nachricht",
       "filesNotReverted": "bereits geänderte Dateien werden nicht zurückgesetzt",
       "cancel": "Abbrechen"
-    }
+    },
+    "modelSelectionPending": "Modellauswahl wird angewendet…",
+    "modelSelectionFailed": "Die Modelländerung wurde nicht übernommen, daher wurde die Nachricht nicht gesendet.",
+    "modelFallbackNotice": "Das angeforderte Modell „{{requested}}“ ist in dieser Sitzung nicht verfügbar; es wird „{{resolved}}“ verwendet.",
+    "dismissNotice": "Hinweis schließen"
   },
   "export": {
     "trigger": "Unterhaltung exportieren",

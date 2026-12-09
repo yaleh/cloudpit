@@ -332,7 +332,9 @@
     "voiceUnrecognized": "Tanınmadı — konuşmanızın bu bölümü yazıya dökülmedi.",
     "voiceSegmentRetrying": "Bağlantı kesildi — bu bölüm yeniden gönderiliyor.",
     "voiceSegmentLostUpstream": "Bu bölüm modele hiç ulaşmadı — lütfen tekrar söyleyin.",
-    "voiceSegmentLostConnection": "Ses bağlantısı kapandı — bu bölüm gönderilmedi."
+    "voiceSegmentLostConnection": "Ses bağlantısı kapandı — bu bölüm gönderilmedi.",
+    "sendFailed": "Gönderim başarısız",
+    "retrySend": "Yeniden dene"
   },
   "composer": {
     "serviceProfileRebind": {
@@ -346,7 +348,11 @@
       "title": "Önceki bir mesaj değiştiriliyor",
       "filesNotReverted": "zaten değiştirilen dosyalar geri alınmaz",
       "cancel": "İptal"
-    }
+    },
+    "modelSelectionPending": "Model seçimi uygulanıyor…",
+    "modelSelectionFailed": "Model değişikliği uygulanmadığı için mesaj gönderilmedi.",
+    "modelFallbackNotice": "İstenen model \"{{requested}}\" bu oturumda kullanılamıyor; \"{{resolved}}\" kullanılıyor.",
+    "dismissNotice": "Bildirimi kapat"
   },
   "export": {
     "trigger": "Sohbeti dışa aktar",

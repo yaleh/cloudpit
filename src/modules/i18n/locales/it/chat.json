@@ -332,7 +332,9 @@
     "voiceUnrecognized": "Non riconosciuto — questa parte del parlato non è stata trascritta.",
     "voiceSegmentRetrying": "Connessione interrotta — nuovo tentativo per questa parte.",
     "voiceSegmentLostUpstream": "Questa parte non è mai arrivata al modello — ripetila, per favore.",
-    "voiceSegmentLostConnection": "La connessione vocale è stata chiusa — questa parte non è stata inviata."
+    "voiceSegmentLostConnection": "La connessione vocale è stata chiusa — questa parte non è stata inviata.",
+    "sendFailed": "Invio non riuscito",
+    "retrySend": "Riprova"
   },
   "composer": {
     "serviceProfileRebind": {
@@ -346,7 +348,11 @@
       "title": "Sostituzione di un messaggio precedente",
       "filesNotReverted": "i file già modificati non vengono ripristinati",
       "cancel": "Annulla"
-    }
+    },
+    "modelSelectionPending": "Applicazione della selezione del modello…",
+    "modelSelectionFailed": "La modifica del modello non è andata a buon fine, quindi il messaggio non è stato inviato.",
+    "modelFallbackNotice": "Il modello richiesto «{{requested}}» non è disponibile in questa sessione; verrà usato «{{resolved}}».",
+    "dismissNotice": "Chiudi avviso"
   },
   "export": {
     "trigger": "Esporta conversazione",

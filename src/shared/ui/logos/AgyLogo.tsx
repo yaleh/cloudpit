@@ -1,3 +1,5 @@
+import antigravityLogoUrl from '@/shared/ui/logos/antigravity-official.svg';
+
 type AgyLogoProps = {
   className?: string;
 };
@@ -5,27 +7,25 @@ type AgyLogoProps = {
 /**
  * Rendered by the shared LLMProviderLogo when the provider is Antigravity (agy).
  *
- * A stylised "A" inside an orbit: the assistant identity Antigravity uses, kept
- * as a monochrome `currentColor` mark so it themes with every surrounding row.
+ * The mark is the official Google Antigravity product icon, shipped as a local
+ * asset (`antigravity-official.svg`, downloaded from the press page at
+ * https://antigravity.google/press/). Rendering the official file — rather than
+ * re-drawing an approximation — keeps the original artwork and colours.
+ *
+ * `object-contain` keeps the intrinsic aspect ratio inside whatever size box the
+ * caller's className sets, so the 12/14px sidebar rows and the 32px message
+ * header both render undistorted. The accessible name is the provider name and
+ * is carried by a single `img` node.
  */
 const AgyLogo = ({ className = 'w-5 h-5' }: AgyLogoProps) => (
-  <svg
-    viewBox="0 0 24 24"
+  <img
+    src={antigravityLogoUrl}
+    alt="Antigravity"
     role="img"
     aria-label="Antigravity"
-    className={className}
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.6"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    xmlns="http://www.w3.org/2000/svg"
-  >
-    <circle cx="12" cy="12" r="9" />
-    <path d="M8.5 15.5 12 7l3.5 8.5" />
-    <path d="M9.9 13h4.2" />
-    <circle cx="17.5" cy="6.5" r="1.3" fill="currentColor" stroke="none" />
-  </svg>
+    draggable={false}
+    className={`object-contain ${className}`}
+  />
 );
 
 export default AgyLogo;

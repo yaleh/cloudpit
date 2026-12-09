@@ -1,0 +1,648 @@
+{
+  "task": "gap-agy-provider-official-logo",
+  "asset": {
+    "assetPath": "src/shared/ui/logos/antigravity-official.svg",
+    "kind": "svg",
+    "sha256": "d775965ea1f8060538c15f758a3e22487317211fcb6051333b5e023f35aa726f",
+    "bytes": 5301,
+    "intrinsic": {
+      "width": 180,
+      "height": 180,
+      "viewBox": "0 0 180 180"
+    },
+    "provenance": {
+      "pressPage": "https://antigravity.google/press/",
+      "assetUrl": "https://antigravity.google/assets/image/brand/antigravity-icon__full-color.svg",
+      "retrievedAt": "2026-12-09",
+      "independentGraphic": true,
+      "selection": "Official standalone full-colour product icon from the press page; not a wordmark, lockup, or hand-drawn approximation. The PNG fallback branch in the task was not used and no PNG asset exists."
+    }
+  },
+  "verification": {
+    "baseCommit": "aedc897f89aa08df421865e862df6b34609120c2",
+    "implementationCommit": "8da4d4932fb2ed312b8d85466af937fd1504ce0b",
+    "environment": {
+      "worktree": "/data/home/yale/work/claudecodeui-worktrees/gap-agy-provider-official-logo",
+      "app": "Vite dev server (worktree source) on http://127.0.0.1:5199 proxying a throwaway isolated Cloudpit server on http://127.0.0.1:33190",
+      "isolatedInstance": "scripts/isolated-instance.sh start with ISOLATED_INSTANCE_SOURCE_DB=~/.cloudpit/auth.db; it copies the DB with better-sqlite3 backup, disables residentRestore, and resets the chosen user password. The onboarding inspection uses a second copied user with has_completed_onboarding=0; the copy is throwaway and the live DB is never written.",
+      "session": "b9a4dfa2-82d8-487e-891b-2ec78e6d037e",
+      "browser": "Playwright 1.63.0 Chromium (headless), desktop viewport 1440x900; mobile session-options dialog viewport 390x844"
+    },
+    "commands": [
+      {
+        "name": "typecheck",
+        "command": "npm run typecheck",
+        "exitCode": 0,
+        "output": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p server/tsconfig.json && tsc --noEmit -p scripts/tsconfig.json (no diagnostics)"
+      },
+      {
+        "name": "client-test",
+        "command": "npm run test:client -- src/shared/tests/agyProviderLogo.test.tsx",
+        "exitCode": 0,
+        "output": "Test Files 1 passed (1); Tests 4 passed (4); Duration 881ms",
+        "testFiles": 1,
+        "testsPassed": 4,
+        "testsFailed": 0
+      },
+      {
+        "name": "browser-harness",
+        "command": "node tmp/verify-agy-logo.mjs (throwaway harness, not shipped)",
+        "exitCode": 0,
+        "output": "light and dark themes: 6/6 positions pass the mechanical assertions; FAILURES []"
+      },
+      {
+        "name": "post-merge-typecheck",
+        "command": "npm run typecheck",
+        "exitCode": 0,
+        "output": "re-run after git merge --no-edit develop (4dbb291e); no diagnostics"
+      },
+      {
+        "name": "post-merge-client-test",
+        "command": "npm run test:client -- src/shared/tests/agyProviderLogo.test.tsx",
+        "exitCode": 0,
+        "output": "re-run after merge; Test Files 1 passed (1); Tests 4 passed (4)",
+        "testFiles": 1,
+        "testsPassed": 4,
+        "testsFailed": 0
+      }
+    ],
+    "changedPaths": {
+      "base": "aedc897f89aa08df421865e862df6b34609120c2",
+      "implementationDiff": [
+        "docs/evidence/gap-agy-provider-official-logo.json",
+        "src/shared/tests/agyProviderLogo.test.tsx",
+        "src/shared/ui/logos/AgyLogo.tsx",
+        "src/shared/ui/logos/antigravity-official.svg"
+      ],
+      "evidenceCommitPaths": [
+        "docs/evidence/gap-agy-provider-official-logo.json",
+        "tmp/agy-provider-official-logo-light-small.png",
+        "tmp/agy-provider-official-logo-dark-small.png",
+        "tmp/agy-provider-official-logo-light-large.png",
+        "tmp/agy-provider-official-logo-dark-large.png"
+      ],
+      "union": [
+        "docs/evidence/gap-agy-provider-official-logo.json",
+        "src/shared/tests/agyProviderLogo.test.tsx",
+        "src/shared/ui/logos/AgyLogo.tsx",
+        "src/shared/ui/logos/antigravity-official.svg",
+        "tmp/agy-provider-official-logo-light-small.png",
+        "tmp/agy-provider-official-logo-dark-small.png",
+        "tmp/agy-provider-official-logo-light-large.png",
+        "tmp/agy-provider-official-logo-dark-large.png"
+      ],
+      "touches": [
+        "src/shared/ui/logos/AgyLogo.tsx",
+        "src/shared/ui/logos/antigravity-official.svg",
+        "src/shared/tests/agyProviderLogo.test.tsx",
+        "docs/evidence/gap-agy-provider-official-logo.json",
+        "tmp/agy-provider-official-logo-light-small.png",
+        "tmp/agy-provider-official-logo-dark-small.png",
+        "tmp/agy-provider-official-logo-light-large.png",
+        "tmp/agy-provider-official-logo-dark-large.png"
+      ],
+      "outOfTouches": [],
+      "note": "The diff from the fixed base commit is limited to the task Touches. The final post-evidence diff is re-checked with the anti-drift Touches gate before exit.",
+      "postMergeScope": {
+        "mergeTargetCommitAtMerge": "4dbb291e31c5a737de42f282f22af94a524267bc",
+        "baseToEvidenceCommitDiff": [
+          "docs/evidence/gap-agy-provider-official-logo.json",
+          "src/shared/tests/agyProviderLogo.test.tsx",
+          "src/shared/ui/logos/AgyLogo.tsx",
+          "src/shared/ui/logos/antigravity-official.svg",
+          "tmp/agy-provider-official-logo-dark-large.png",
+          "tmp/agy-provider-official-logo-dark-small.png",
+          "tmp/agy-provider-official-logo-light-large.png",
+          "tmp/agy-provider-official-logo-light-small.png"
+        ],
+        "note": "develop advanced to 4dbb291e before the pre-exit merge, so the literal git diff base..HEAD now also contains sibling commits brought in by the merge. The task-write scope is the base..81ff70d9 diff above: exactly the Touches set. The anti-drift-touches-check against develop (run after the merge) is the final gate."
+      }
+    },
+    "userWip": {
+      "path": "docs/proposals/resident-copy-address-codex-agy-2026-12.md",
+      "sha256": "5f9c3e2f87b1c3466d30e7e55d46e00b1cb39f51cca3326292da9b6e48fca695",
+      "expectedSha256": "5f9c3e2f87b1c3466d30e7e55d46e00b1cb39f51cca3326292da9b6e48fca695",
+      "matches": true,
+      "gitTracked": false,
+      "note": "Untracked user WIP in the main checkout; read-only hash check only. It is not added, tracked, or modified by this task."
+    },
+    "uiScenarios": {
+      "reviewed": [
+        "cockpit-knowledge-application.json",
+        "cockpit-session-start-settings.json",
+        "codex-provider-import.json",
+        "codex-provider-settings.json",
+        "cost-panel-cache-ratio.json",
+        "project-row-session-open.json",
+        "quay-session-mentions.json",
+        "session-activity-restart.json",
+        "session-edit-continuity.json"
+      ],
+      "applicable": [],
+      "reason": "The published scenario runner drives the dev-only semantic surface and asserts app state, not a provider logo/size/theme matrix. None of the listed scenarios opens an Antigravity session, the Settings Agents account page, or the onboarding agent list for a logo reading. No new e2e spec or playwright selection/config was added; the real-browser readings above are the evidence."
+    },
+    "drifts": {
+      "adr007": [
+        "L_G archguard: not run for this task — the change adds one leaf UI asset and a component rewrite; it does not alter module/package relations."
+      ]
+    }
+  },
+  "browser": {
+    "baseUrl": "http://127.0.0.1:5199",
+    "sessionId": "b9a4dfa2-82d8-487e-891b-2ec78e6d037e",
+    "generatedAt": "2026-12-09T15:36:49.776Z",
+    "viewports": {
+      "desktop": "1440x900",
+      "mobileOptionsDialog": "390x844"
+    },
+    "screenshots": {
+      "lightSmall": "tmp/agy-provider-official-logo-light-small.png",
+      "darkSmall": "tmp/agy-provider-official-logo-dark-small.png",
+      "lightLarge": "tmp/agy-provider-official-logo-light-large.png",
+      "darkLarge": "tmp/agy-provider-official-logo-dark-large.png",
+      "supplementary": "Throwaway inspection captures under tmp/ (14px conversations-search, 20px mobile options dialog, onboarding agent list); reviewed during verification but not part of the delivered artifact. The four required screenshots above are committed."
+    },
+    "reproduction": [
+      "Start the isolated server: ISOLATED_INSTANCE_SOURCE_DB=~/.cloudpit/auth.db ISOLATED_INSTANCE_STATE_DIR=<worktree>/tmp/iso-agy-logo ISOLATED_INSTANCE_PORT=33190 bash scripts/isolated-instance.sh start.",
+      "Start the worktree Vite dev server with SERVER_PORT=33190 VITE_PORT=5199 VITE_CACHE_DIR=/tmp/agy-logo-vite-cache.",
+      "Seed localStorage before load with auth-token from the isolated instance and device-settings {\"theme\":\"light\"|\"dark\"}.",
+      "Desktop: open /session/<agy session id>; read img[src*=antigravity-official] at clientWidth 12 (sidebar rows), 16 inside header (WorkspaceTitle), 24 inside .chat-message (message header). Click Conversations, type \"agy\", read clientWidth 14 in the search results.",
+      "Settings 24px: click [data-testid=open-settings], [data-settings-tab=agents], [data-settings-agent=agy]; read img.object-contain.h-6.w-6.",
+      "Mobile 20px: 390x844, open /session/<id>, press \"Open menu\", find the Session options button in the same row as an antigravity image, click it, read img.object-contain.h-5.w-5 inside [role=dialog].",
+      "Onboarding: load with has_completed_onboarding=0 for a copied user; complete the prefilled git step with Next; inspect the agent cards."
+    ],
+    "themes": {
+      "light": {
+        "documentClassDark": false,
+        "assertionsFailed": [],
+        "pageErrors": [],
+        "mobilePageErrors": [],
+        "positions": {
+          "sidebar-session-12": {
+            "position": "sidebar-session-12",
+            "selector": "aside img.object-contain.h-3.w-3[alt=\"Antigravity\"]",
+            "description": "Sidebar project session rows (SidebarSessionItem) — 12px size class",
+            "src": "/src/shared/ui/logos/antigravity-official.svg",
+            "alt": "Antigravity",
+            "ariaLabel": "Antigravity",
+            "role": "img",
+            "loaded": true,
+            "naturalSize": [
+              180,
+              180
+            ],
+            "boxSize": [
+              12,
+              12
+            ],
+            "intrinsicRatio": 1,
+            "boxRatio": 1,
+            "objectFit": "contain",
+            "filter": "none",
+            "mixBlendMode": "normal",
+            "opacity": "1",
+            "ancestorFilters": [],
+            "ancestorBlendModes": [],
+            "insideHeader": false,
+            "insideChatMessage": false,
+            "parentTestId": null,
+            "verdict": {
+              "namedAntigravity": true,
+              "loadedNonEmpty": true,
+              "noFilter": true,
+              "noStretchOrCrop": true
+            }
+          },
+          "workspace-title-16": {
+            "position": "workspace-title-16",
+            "selector": "header img.object-contain.h-4.w-4[alt=\"Antigravity\"]",
+            "description": "WorkspaceTitle header — 16px size class",
+            "src": "/src/shared/ui/logos/antigravity-official.svg",
+            "alt": "Antigravity",
+            "ariaLabel": "Antigravity",
+            "role": "img",
+            "loaded": true,
+            "naturalSize": [
+              180,
+              180
+            ],
+            "boxSize": [
+              16,
+              16
+            ],
+            "intrinsicRatio": 1,
+            "boxRatio": 1,
+            "objectFit": "contain",
+            "filter": "none",
+            "mixBlendMode": "normal",
+            "opacity": "1",
+            "ancestorFilters": [],
+            "ancestorBlendModes": [],
+            "insideHeader": true,
+            "insideChatMessage": false,
+            "parentTestId": null,
+            "verdict": {
+              "namedAntigravity": true,
+              "loadedNonEmpty": true,
+              "noFilter": true,
+              "noStretchOrCrop": true
+            }
+          },
+          "chat-message-header-24": {
+            "position": "chat-message-header-24",
+            "selector": ".chat-message img.object-contain.h-full.w-full[alt=\"Antigravity\"]",
+            "description": "MessageComponent assistant message header — 24×24 content box (h-full w-full in an h-8 w-8 p-1 bubble)",
+            "src": "/src/shared/ui/logos/antigravity-official.svg",
+            "alt": "Antigravity",
+            "ariaLabel": "Antigravity",
+            "role": "img",
+            "loaded": true,
+            "naturalSize": [
+              180,
+              180
+            ],
+            "boxSize": [
+              24,
+              24
+            ],
+            "intrinsicRatio": 1,
+            "boxRatio": 1,
+            "objectFit": "contain",
+            "filter": "none",
+            "mixBlendMode": "normal",
+            "opacity": "1",
+            "ancestorFilters": [],
+            "ancestorBlendModes": [],
+            "insideHeader": false,
+            "insideChatMessage": true,
+            "parentTestId": null,
+            "verdict": {
+              "namedAntigravity": true,
+              "loadedNonEmpty": true,
+              "noFilter": true,
+              "noStretchOrCrop": true
+            }
+          },
+          "sidebar-search-14": {
+            "position": "sidebar-search-14",
+            "selector": "aside img.object-contain.h-3.5.w-3.5[alt=\"Antigravity\"]",
+            "description": "Sidebar Conversations search results — 14px size class",
+            "src": "/src/shared/ui/logos/antigravity-official.svg",
+            "alt": "Antigravity",
+            "ariaLabel": "Antigravity",
+            "role": "img",
+            "loaded": true,
+            "naturalSize": [
+              180,
+              180
+            ],
+            "boxSize": [
+              14,
+              14
+            ],
+            "intrinsicRatio": 1,
+            "boxRatio": 1,
+            "objectFit": "contain",
+            "filter": "none",
+            "mixBlendMode": "normal",
+            "opacity": "1",
+            "ancestorFilters": [],
+            "ancestorBlendModes": [],
+            "insideHeader": false,
+            "insideChatMessage": false,
+            "parentTestId": null,
+            "verdict": {
+              "namedAntigravity": true,
+              "loadedNonEmpty": true,
+              "noFilter": true,
+              "noStretchOrCrop": true
+            }
+          },
+          "settings-account-24": {
+            "position": "settings-account-24",
+            "selector": "img.object-contain.h-6.w-6[alt=\"Antigravity\"]",
+            "description": "Settings → Agents → Antigravity → Account (AccountContent) — 24px size class",
+            "src": "/src/shared/ui/logos/antigravity-official.svg",
+            "alt": "Antigravity",
+            "ariaLabel": "Antigravity",
+            "role": "img",
+            "loaded": true,
+            "naturalSize": [
+              180,
+              180
+            ],
+            "boxSize": [
+              24,
+              24
+            ],
+            "intrinsicRatio": 1,
+            "boxRatio": 1,
+            "objectFit": "contain",
+            "filter": "none",
+            "mixBlendMode": "normal",
+            "opacity": "1",
+            "ancestorFilters": [],
+            "ancestorBlendModes": [],
+            "insideHeader": false,
+            "insideChatMessage": false,
+            "parentTestId": null,
+            "verdict": {
+              "namedAntigravity": true,
+              "loadedNonEmpty": true,
+              "noFilter": true,
+              "noStretchOrCrop": true
+            }
+          },
+          "session-options-20": {
+            "position": "session-options-20",
+            "selector": "[role=\"dialog\"] img.object-contain.h-5.w-5[alt=\"Antigravity\"]",
+            "description": "Mobile session-options dialog (SidebarSessionItem compact menu) — 20px size class",
+            "src": "/src/shared/ui/logos/antigravity-official.svg",
+            "alt": "Antigravity",
+            "ariaLabel": "Antigravity",
+            "role": "img",
+            "loaded": true,
+            "naturalSize": [
+              180,
+              180
+            ],
+            "boxSize": [
+              20,
+              20
+            ],
+            "intrinsicRatio": 1,
+            "boxRatio": 1,
+            "objectFit": "contain",
+            "filter": "none",
+            "mixBlendMode": "normal",
+            "opacity": "1",
+            "ancestorFilters": [],
+            "ancestorBlendModes": [],
+            "insideHeader": false,
+            "insideChatMessage": false,
+            "parentTestId": null,
+            "verdict": {
+              "namedAntigravity": true,
+              "loadedNonEmpty": true,
+              "noFilter": true,
+              "noStretchOrCrop": true
+            }
+          }
+        }
+      },
+      "dark": {
+        "documentClassDark": true,
+        "assertionsFailed": [],
+        "pageErrors": [],
+        "mobilePageErrors": [],
+        "positions": {
+          "sidebar-session-12": {
+            "position": "sidebar-session-12",
+            "selector": "aside img.object-contain.h-3.w-3[alt=\"Antigravity\"]",
+            "description": "Sidebar project session rows (SidebarSessionItem) — 12px size class",
+            "src": "/src/shared/ui/logos/antigravity-official.svg",
+            "alt": "Antigravity",
+            "ariaLabel": "Antigravity",
+            "role": "img",
+            "loaded": true,
+            "naturalSize": [
+              180,
+              180
+            ],
+            "boxSize": [
+              12,
+              12
+            ],
+            "intrinsicRatio": 1,
+            "boxRatio": 1,
+            "objectFit": "contain",
+            "filter": "none",
+            "mixBlendMode": "normal",
+            "opacity": "1",
+            "ancestorFilters": [],
+            "ancestorBlendModes": [],
+            "insideHeader": false,
+            "insideChatMessage": false,
+            "parentTestId": null,
+            "verdict": {
+              "namedAntigravity": true,
+              "loadedNonEmpty": true,
+              "noFilter": true,
+              "noStretchOrCrop": true
+            }
+          },
+          "workspace-title-16": {
+            "position": "workspace-title-16",
+            "selector": "header img.object-contain.h-4.w-4[alt=\"Antigravity\"]",
+            "description": "WorkspaceTitle header — 16px size class",
+            "src": "/src/shared/ui/logos/antigravity-official.svg",
+            "alt": "Antigravity",
+            "ariaLabel": "Antigravity",
+            "role": "img",
+            "loaded": true,
+            "naturalSize": [
+              180,
+              180
+            ],
+            "boxSize": [
+              16,
+              16
+            ],
+            "intrinsicRatio": 1,
+            "boxRatio": 1,
+            "objectFit": "contain",
+            "filter": "none",
+            "mixBlendMode": "normal",
+            "opacity": "1",
+            "ancestorFilters": [],
+            "ancestorBlendModes": [],
+            "insideHeader": true,
+            "insideChatMessage": false,
+            "parentTestId": null,
+            "verdict": {
+              "namedAntigravity": true,
+              "loadedNonEmpty": true,
+              "noFilter": true,
+              "noStretchOrCrop": true
+            }
+          },
+          "chat-message-header-24": {
+            "position": "chat-message-header-24",
+            "selector": ".chat-message img.object-contain.h-full.w-full[alt=\"Antigravity\"]",
+            "description": "MessageComponent assistant message header — 24×24 content box (h-full w-full in an h-8 w-8 p-1 bubble)",
+            "src": "/src/shared/ui/logos/antigravity-official.svg",
+            "alt": "Antigravity",
+            "ariaLabel": "Antigravity",
+            "role": "img",
+            "loaded": true,
+            "naturalSize": [
+              180,
+              180
+            ],
+            "boxSize": [
+              24,
+              24
+            ],
+            "intrinsicRatio": 1,
+            "boxRatio": 1,
+            "objectFit": "contain",
+            "filter": "none",
+            "mixBlendMode": "normal",
+            "opacity": "1",
+            "ancestorFilters": [],
+            "ancestorBlendModes": [],
+            "insideHeader": false,
+            "insideChatMessage": true,
+            "parentTestId": null,
+            "verdict": {
+              "namedAntigravity": true,
+              "loadedNonEmpty": true,
+              "noFilter": true,
+              "noStretchOrCrop": true
+            }
+          },
+          "sidebar-search-14": {
+            "position": "sidebar-search-14",
+            "selector": "aside img.object-contain.h-3.5.w-3.5[alt=\"Antigravity\"]",
+            "description": "Sidebar Conversations search results — 14px size class",
+            "src": "/src/shared/ui/logos/antigravity-official.svg",
+            "alt": "Antigravity",
+            "ariaLabel": "Antigravity",
+            "role": "img",
+            "loaded": true,
+            "naturalSize": [
+              180,
+              180
+            ],
+            "boxSize": [
+              14,
+              14
+            ],
+            "intrinsicRatio": 1,
+            "boxRatio": 1,
+            "objectFit": "contain",
+            "filter": "none",
+            "mixBlendMode": "normal",
+            "opacity": "1",
+            "ancestorFilters": [],
+            "ancestorBlendModes": [],
+            "insideHeader": false,
+            "insideChatMessage": false,
+            "parentTestId": null,
+            "verdict": {
+              "namedAntigravity": true,
+              "loadedNonEmpty": true,
+              "noFilter": true,
+              "noStretchOrCrop": true
+            }
+          },
+          "settings-account-24": {
+            "position": "settings-account-24",
+            "selector": "img.object-contain.h-6.w-6[alt=\"Antigravity\"]",
+            "description": "Settings → Agents → Antigravity → Account (AccountContent) — 24px size class",
+            "src": "/src/shared/ui/logos/antigravity-official.svg",
+            "alt": "Antigravity",
+            "ariaLabel": "Antigravity",
+            "role": "img",
+            "loaded": true,
+            "naturalSize": [
+              180,
+              180
+            ],
+            "boxSize": [
+              24,
+              24
+            ],
+            "intrinsicRatio": 1,
+            "boxRatio": 1,
+            "objectFit": "contain",
+            "filter": "none",
+            "mixBlendMode": "normal",
+            "opacity": "1",
+            "ancestorFilters": [],
+            "ancestorBlendModes": [],
+            "insideHeader": false,
+            "insideChatMessage": false,
+            "parentTestId": null,
+            "verdict": {
+              "namedAntigravity": true,
+              "loadedNonEmpty": true,
+              "noFilter": true,
+              "noStretchOrCrop": true
+            }
+          },
+          "session-options-20": {
+            "position": "session-options-20",
+            "selector": "[role=\"dialog\"] img.object-contain.h-5.w-5[alt=\"Antigravity\"]",
+            "description": "Mobile session-options dialog (SidebarSessionItem compact menu) — 20px size class",
+            "src": "/src/shared/ui/logos/antigravity-official.svg",
+            "alt": "Antigravity",
+            "ariaLabel": "Antigravity",
+            "role": "img",
+            "loaded": true,
+            "naturalSize": [
+              180,
+              180
+            ],
+            "boxSize": [
+              20,
+              20
+            ],
+            "intrinsicRatio": 1,
+            "boxRatio": 1,
+            "objectFit": "contain",
+            "filter": "none",
+            "mixBlendMode": "normal",
+            "opacity": "1",
+            "ancestorFilters": [],
+            "ancestorBlendModes": [],
+            "insideHeader": false,
+            "insideChatMessage": false,
+            "parentTestId": null,
+            "verdict": {
+              "namedAntigravity": true,
+              "loadedNonEmpty": true,
+              "noFilter": true,
+              "noStretchOrCrop": true
+            }
+          }
+        }
+      }
+    },
+    "onboardingInspection": {
+      "step0": {
+        "isGitConfigurationStep": true,
+        "body": "Git Configuration Required Connect Agents Git Configuration Configure your git identity to ensure proper attribution for commits. Git Name * Saved as `git config --global use"
+      },
+      "step1": {
+        "body": "Git Configuration Required Connect Agents Connect Your AI Agents Login to one or more AI coding assistants. All are optional. Claude Code Auth Token Cursor Cursor CLI is not installed Login OpenAI Codex yale.huang@hwang.men OpenCode OpenCode not configured Login You can configure these later in Settings. Previous Complete Setup",
+        "providerCards": [
+          "Claude Code Auth Token",
+          "Cursor Cursor CLI is not installed Login",
+          "OpenAI Codex yale.huang@hwang.men",
+          "OpenCode OpenCode not configured Login"
+        ],
+        "agyImageCount": 0,
+        "agyInlineSvgCount": 0,
+        "allProviderMarks": [
+          "Claude",
+          "Cursor",
+          "Codex",
+          "OpenCode"
+        ]
+      }
+    },
+    "gaps": {
+      "above24px": "No existing call site renders the agy mark above 24px. The largest are AccountContent h-6 w-6 (24px) and MessageComponent's h-full w-full inside an h-8 w-8 p-1 bubble, whose content box is 24x24. Per AC4's gap clause, the concrete gap is reported and no production UI was added to manufacture a larger mark.",
+      "onboarding20px": "Onboarding's AgentConnectionsStep hardcodes claude/cursor/codex/opencode. The live onboarding page rendered four cards (Claude Code, Cursor, OpenAI Codex, OpenCode) and zero Antigravity marks (agyImageCount=0, agyInlineSvgCount=0). There is no agy 20px mark at that named location; the 20px size class is verified on the real mobile session-options dialog instead. Adding agy to onboarding would be new production UI and is out of scope per AC4/DoD."
+    },
+    "visualReview": {
+      "lightSmall": "Official blue/multicolour Antigravity icon is visible at 12px in the sidebar rows and 16px in the workspace title, and at 24px in the assistant message header. The 12px mark is legible as the official shape and remains distinguishable from Claude/Cursor/Codex/OpenCode; no broken image or distortion; light background.",
+      "darkSmall": "Same marks on the dark theme; the official blue/colour artwork is preserved (no invert/filter), the icon stays visible against the dark surface, and the 12px mark remains distinguishable.",
+      "lightLarge": "Settings Agents Antigravity Account page shows the official icon at 24px next to \"Antigravity\"; the mark is crisp, undistorted, and carries the official colours; the page is light.",
+      "darkLarge": "Same 24px mark on the dark theme; official colours preserved (no filter/recolour), crisp and undistorted.",
+      "onboarding": "Onboarding Connect Your AI Agents shows four provider cards (Claude Code, Cursor, OpenAI Codex, OpenCode) and no Antigravity card or mark.",
+      "smallSizeLegibility": "At 12px the detailed glow of the 180x180 icon is necessarily reduced, but the blue official silhouette is still recognisable and distinct from the other providers; 14/16/20/24px are clearly legible."
+    }
+  }
+}
