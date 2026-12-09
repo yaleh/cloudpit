@@ -189,8 +189,15 @@ describe('the new-session setting did not leak into the existing send paths', ()
     const composerPath = path.join(srcRoot, 'modules', 'chat-composer', 'hooks', 'useChatComposerState.ts');
     const composer = readFileSync(composerPath, 'utf8');
     // The existing send frame's model is the COMPOSER's per-session model, not the cockpit
-    // setting. Both halves are asserted: the old source stays, the new setting is absent.
-    assert.match(composer, /model:\s*currentProviderModel/, "chat.send must keep the composer's model");
+    // setting. Since the pending-model-selection gate landed, a committed selection (the
+    // session model the send waited for) may take precedence over the last committed
+    // `currentProviderModel`, but it must still fall back to the composer's own model — never
+    // to the cockpit setting. Both halves are asserted: that source stays, the new setting is absent.
+    assert.match(
+      composer,
+      /model:\s*committedSelection\?\.model\s*\?\?\s*currentProviderModel/,
+      "chat.send must keep the composer's model",
+    );
     assert.equal(composer.includes('cockpitSessionStart'), false);
 
     const scheduled = readFileSync(

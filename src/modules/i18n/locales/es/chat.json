@@ -230,7 +230,11 @@
       "title": "Reemplazando un mensaje anterior",
       "filesNotReverted": "los archivos ya modificados no se revierten",
       "cancel": "Cancelar"
-    }
+    },
+    "modelSelectionPending": "Aplicando la selección de modelo…",
+    "modelSelectionFailed": "El cambio de modelo no se aplicó, así que el mensaje no se envió.",
+    "modelFallbackNotice": "El modelo solicitado «{{requested}}» no está disponible en esta sesión; se usará «{{resolved}}».",
+    "dismissNotice": "Descartar aviso"
   },
   "providerSelection": {
     "title": "Elige tu asistente de IA",
@@ -367,7 +371,9 @@
     "voiceUnrecognized": "No reconocido — esta parte de lo que dijiste no se transcribió.",
     "voiceSegmentRetrying": "Conexión interrumpida — reintentando esta parte.",
     "voiceSegmentLostUpstream": "Esta parte nunca llegó al modelo — vuelve a decirlo, por favor.",
-    "voiceSegmentLostConnection": "La conexión de voz se cerró — esta parte no se envió."
+    "voiceSegmentLostConnection": "La conexión de voz se cerró — esta parte no se envió.",
+    "sendFailed": "Error al enviar",
+    "retrySend": "Reintentar"
   },
   "export": {
     "trigger": "Exportar conversación",

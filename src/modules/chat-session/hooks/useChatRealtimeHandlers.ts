@@ -79,6 +79,32 @@ type UseChatRealtimeHandlersArgs = {
   onWebSocketReconnect?: () => void;
   requestLatestMessages: (sessionId: string, allowNetwork?: boolean) => Promise<void>;
   sessionStore: SessionStore;
+  /**
+   * A provider substituted the model it actually runs (`status:
+   * 'model_fallback'`). The frame carries the requested and resolved ids plus
+   * the service profile; the consumer moves the session's selection to the pair
+   * the provider really used and shows a notice. Typed here so the three facts
+   * are read off the frame rather than re-parsed from its sentence.
+   */
+  onModelFallback?: (fallback: {
+    provider: LLMProvider;
+    sessionId: string;
+    requestedModel: string;
+    resolvedModel: string;
+    serviceProfileId: string | null;
+    content: string;
+  }) => void;
+  /**
+   * A run ended without an assistant answer: an `error` frame arrived, or the
+   * terminal `complete` reported a non-zero exit. The consumer decides whether
+   * the optimistic user row of that turn has to be marked failed.
+   */
+  onRunFailure?: (failure: {
+    sessionId: string;
+    code?: string;
+    message?: string;
+    terminal: boolean;
+  }) => void;
 };
 
 /* ------------------------------------------------------------------ */
@@ -112,6 +138,8 @@ export function useChatRealtimeHandlers({
   onWebSocketReconnect,
   requestLatestMessages,
   sessionStore,
+  onModelFallback,
+  onRunFailure,
 }: UseChatRealtimeHandlersArgs) {
   // Session switches can send `chat.subscribe` before this effect has a chance
   // to rebind the websocket listener. Read the visible session id from a ref
@@ -556,6 +584,16 @@ export function useChatRealtimeHandlers({
           if (msg.success !== false) {
             showCompletionTitleIndicator();
             void playChatCompletionSound();
+          } else if (sid && !msg.aborted) {
+            // The run ended without a successful answer. A failure before the
+            // first prompt never produces an assistant row, so the optimistic
+            // user row is the only place the failure can be stated.
+            onRunFailure?.({
+              sessionId: sid,
+              code: typeof msg.code === 'string' ? msg.code : undefined,
+              message: typeof msg.content === 'string' ? msg.content : undefined,
+              terminal: true,
+            });
           }
 
           // The session id is stable for the whole conversation (allocated
@@ -570,7 +608,21 @@ export function useChatRealtimeHandlers({
 
         // 'error' is an informational message row, not a terminal event —
         // providers emit it for mid-run stderr output too. Run teardown is
-        // always signalled by the unified 'complete' that follows.
+        // always signalled by the unified 'complete' that follows. The consumer
+        // still hears it: a failure before the first prompt emits one `error`
+        // and then the terminal `complete`, and the user row of that turn has
+        // to be told about it.
+        case 'error': {
+          if (sid) {
+            onRunFailure?.({
+              sessionId: sid,
+              code: typeof msg.code === 'string' ? msg.code : undefined,
+              message: typeof msg.content === 'string' ? msg.content : undefined,
+              terminal: false,
+            });
+          }
+          break;
+        }
 
         case 'permission_request': {
           if (!msg.requestId) break;
@@ -617,6 +669,26 @@ export function useChatRealtimeHandlers({
         }
 
         case 'status': {
+          // A provider can substitute the model when the requested one is not
+          // advertised by its live session. The three typed facts are the whole
+          // reading: the person picked `requestedModel`, the turn is really
+          // running `resolvedModel` under `serviceProfileId`.
+          if (
+            msg.status === 'model_fallback'
+            && sid
+            && typeof msg.requestedModel === 'string'
+            && typeof msg.resolvedModel === 'string'
+          ) {
+            onModelFallback?.({
+              provider,
+              sessionId: sid,
+              requestedModel: msg.requestedModel,
+              resolvedModel: msg.resolvedModel,
+              serviceProfileId: typeof msg.serviceProfileId === 'string' ? msg.serviceProfileId : null,
+              content: typeof msg.content === 'string' ? msg.content : '',
+            });
+            break;
+          }
           if (msg.text === 'token_budget' && msg.tokenBudget) {
             // The counter shows the viewed session's context; budgets from
             // other concurrently running sessions must not overwrite it.
@@ -657,5 +729,7 @@ export function useChatRealtimeHandlers({
     onWebSocketReconnect,
     requestLatestMessages,
     sessionStore,
+    onModelFallback,
+    onRunFailure,
   ]);
 }

@@ -13,7 +13,11 @@ import { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/toke
 
 import { createCachedDiffCalculator } from '@/modules/chat-transcript';
 import { resolveSearchWindowSize } from '@/modules/chat-transcript';
-import { collapseMonitorEventRows, normalizedToChatMessages } from '@/modules/chat-session/hooks/useChatMessages';
+import {
+  applyDerivedSendFailure,
+  collapseMonitorEventRows,
+  normalizedToChatMessages,
+} from '@/modules/chat-session/hooks/useChatMessages';
 import type { SearchTarget } from '@/modules/chat-transcript';
 import { readSelectedProvider } from '@/shared/settings/selectedProvider';
 const INITIAL_VISIBLE_MESSAGES = 100;
@@ -322,9 +326,47 @@ export function useChatSessionState({
     setUndeliveredUserIds((previous) => (previous.includes(id) ? previous : [...previous, id]));
   }, []);
 
+  /**
+   * Optimistic user rows whose turn ended before the provider answered, by row
+   * id, with the failure the server published.
+   *
+   * Unlike an undelivered send — which is not a turn the conversation has and is
+   * withheld — this row IS the message the person sent; what failed is the
+   * provider's answer. It stays on screen marked failed, so the failure is
+   * visible before a reload and a reload does not make it read as a successful
+   * send.
+   */
+  const [failedUserTurns, setFailedUserTurns] = useState<
+    Record<string, { code?: string; message?: string }>
+  >({});
+
+  const markUserTurnFailed = useCallback((id: string, failure: { code?: string; message?: string } = {}) => {
+    setFailedUserTurns((previous) => {
+      const current = previous[id];
+      if (current && current.code === failure.code && current.message === failure.message) {
+        return previous;
+      }
+      return { ...previous, [id]: failure };
+    });
+  }, []);
+
+  const clearUserTurnFailure = useCallback((id: string) => {
+    setFailedUserTurns((previous) => {
+      if (!(id in previous)) {
+        return previous;
+      }
+      const next = { ...previous };
+      delete next[id];
+      return next;
+    });
+  }, []);
+
   const restoreUserTurn = useCallback((id: string) => {
     setUndeliveredUserIds((previous) => (previous.includes(id) ? previous.filter((rowId) => rowId !== id) : previous));
-  }, []);
+    // A retry re-shows the row as an ordinary optimistic send; the failure it
+    // is being retried for is no longer its state.
+    clearUserTurnFailure(id);
+  }, [clearUserTurnFailure]);
 
   // Hidden Chat tabs keep collecting realtime rows without re-rendering the
   // CSS-hidden tree. Activation itself renders once and reads the latest cache.
@@ -376,12 +418,35 @@ export function useChatSessionState({
     // projection underneath stays lossless so search, export and anchors still
     // see every raw event.
     const all = collapseMonitorEventRows(normalizedToChatMessages(visibleStoreMessages));
+    // A turn that ended before the provider answered stays in the transcript and
+    // carries its failure, so the row reads as failed rather than as a
+    // successful send that mysteriously produced no reply.
+    const failedIds = Object.keys(failedUserTurns);
+    const annotated = failedIds.length === 0
+      ? all
+      : all.map((message) => {
+        const failure = message.id ? failedUserTurns[message.id] : undefined;
+        if (!failure) {
+          return message;
+        }
+        return {
+          ...message,
+          sendFailed: true,
+          ...(failure.code ? { sendFailureCode: failure.code } : {}),
+          ...(failure.message ? { sendFailureMessage: failure.message } : {}),
+        };
+      });
+    // A user turn answered only by an error (no assistant row) is failed even
+    // when this client never saw it as a live row — the persisted form a reload
+    // rebuilds has no client id to mark, so the derivation is what keeps the
+    // failure visible across a reload.
+    const withDerivedFailures = applyDerivedSendFailure(annotated);
     // Show pending user message when no session data exists yet (new session, pre-backend-response)
-    if (pendingUserMessage && all.length === 0) {
+    if (pendingUserMessage && withDerivedFailures.length === 0) {
       return [pendingUserMessage];
     }
-    return all;
-  }, [visibleStoreMessages, pendingUserMessage]);
+    return withDerivedFailures;
+  }, [visibleStoreMessages, pendingUserMessage, failedUserTurns]);
 
   /* ---------------------------------------------------------------- */
   /*  addMessage                                                       */
@@ -1200,6 +1265,8 @@ export function useChatSessionState({
     chatMessages,
     addMessage,
     markUserTurnUndelivered,
+    markUserTurnFailed,
+    clearUserTurnFailure,
     restoreUserTurn,
     sessionActivity,
     isProcessing,

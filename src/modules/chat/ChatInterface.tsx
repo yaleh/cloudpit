@@ -12,6 +12,7 @@ import { readModelOptionProviderId } from '@/shared/utils';
 import type {
   ChatMessage,
   ChatReplayCursorMap,
+  LLMProvider,
   Project,
   ProjectSession,
   SessionEstablishedContext,
@@ -22,6 +23,7 @@ import type {
 import { useChatProviderState } from '@/modules/chat-session';
 import { useScheduledMessages } from '@/modules/chat-composer';
 import { useChatSessionState } from '@/modules/chat-session';
+import { findUnansweredUserTurn } from '@/modules/chat-session';
 import { useInputOutline } from '@/modules/chat-support';
 import { InputOutlineDrawer } from '@/modules/chat-support';
 import { useChatRealtimeHandlers } from '@/modules/chat-session';
@@ -206,6 +208,9 @@ function ChatInterface({
     resolvePermissionModeForProvider,
     supportsMessageEditing,
     supportsSessionForking,
+    modelSelectionPending,
+    awaitPendingModelSelection,
+    applyResolvedSessionModel,
   } = useChatProviderState({
     selectedSession,
     selectedProject,
@@ -232,6 +237,8 @@ function ChatInterface({
     chatMessages,
     addMessage,
     markUserTurnUndelivered,
+    markUserTurnFailed,
+    clearUserTurnFailure,
     restoreUserTurn,
     sessionActivity,
     isProcessing,
@@ -472,6 +479,34 @@ function ChatInterface({
   } | null>(null);
   /** A failed or refused model change, shown above the composer (`role="alert"`). */
   const [modelSelectionNotice, setModelSelectionNotice] = useState<string | null>(null);
+
+  /**
+   * A model substitution the provider published for the running session.
+   *
+   * Persistent and dismissible: the session's selection has already moved to
+   * the resolved model, and the person has to be able to see why the answer on
+   * screen was produced by a different model than the one they picked. Dismissal
+   * does not revert anything — it only hides the explanation.
+   */
+  const [modelFallbackNotice, setModelFallbackNotice] = useState<{
+    requestedModel: string;
+    resolvedModel: string;
+    serviceProfileId: string | null;
+  } | null>(null);
+
+  /**
+   * The latest run failure, used to mark the optimistic user row it left
+   * unanswered. A counter makes two identical failures two events (a retry that
+   * fails the same way must mark the row again).
+   */
+  const [runFailure, setRunFailure] = useState<{
+    sessionId: string;
+    code?: string;
+    message?: string;
+    token: number;
+  } | null>(null);
+  const runFailureTokenRef = useRef(0);
+  const handledRunFailureTokenRef = useRef(0);
 
   // A brand-new conversation (New Session, no row allocated yet) has no id to
   // bind a voice connection to. The server keys `session_send` on the id, so
@@ -755,6 +790,9 @@ function ChatInterface({
     cancelEditMessage,
     draftScope,
     sendFailed,
+    sendNotice,
+    dismissSendNotice,
+    handleRetryFailedSend,
     chipStrip,
     draftRewrite,
   } = useChatComposerState({
@@ -767,6 +805,8 @@ function ChatInterface({
     currentProviderModel,
     currentProviderModelProviderId,
     currentProviderEffort,
+    modelSelectionPending,
+    awaitPendingModelSelection,
     isLoading: isProcessing,
     // The chips' idle-only reading comes from the dock, not from the local
     // processing mark alone: a server-confirmed turn outlives that mark.
@@ -961,6 +1001,77 @@ function ChatInterface({
     });
   }, [isActive, requestLatestMessages, selectedProject, selectedSession, sendMessage]);
 
+  /**
+   * Moves the composer to the model the provider actually resolved, and keeps
+   * the explanation on screen until dismissed.
+   */
+  const handleModelFallback = useCallback((fallback: {
+    provider: LLMProvider;
+    sessionId: string;
+    requestedModel: string;
+    resolvedModel: string;
+    serviceProfileId: string | null;
+  }) => {
+    applyResolvedSessionModel(
+      fallback.provider,
+      fallback.sessionId,
+      fallback.resolvedModel,
+      fallback.serviceProfileId,
+    );
+    setModelFallbackNotice({
+      requestedModel: fallback.requestedModel,
+      resolvedModel: fallback.resolvedModel,
+      serviceProfileId: fallback.serviceProfileId,
+    });
+  }, [applyResolvedSessionModel]);
+
+  const handleRunFailure = useCallback((failure: {
+    sessionId: string;
+    code?: string;
+    message?: string;
+  }) => {
+    runFailureTokenRef.current += 1;
+    setRunFailure({
+      sessionId: failure.sessionId,
+      code: failure.code,
+      message: failure.message,
+      token: runFailureTokenRef.current,
+    });
+  }, []);
+
+  /**
+   * Marks the optimistic user row of a turn that ended without an answer.
+   *
+   * The row must stay visible: a failure that only lives in the composer's
+   * draft state disappears on reload, leaving the send looking successful. The
+   * assistant-row check is what keeps a mid-run error on a turn that did answer
+   * from marking its prompt failed.
+   */
+  useEffect(() => {
+    if (!runFailure || runFailure.token === handledRunFailureTokenRef.current) {
+      return;
+    }
+    const viewedSessionId = selectedSession?.id || currentSessionId || null;
+    if (!viewedSessionId || runFailure.sessionId !== viewedSessionId) {
+      return;
+    }
+    const unanswered = findUnansweredUserTurn(chatMessages);
+    if (!unanswered?.id) {
+      return;
+    }
+    handledRunFailureTokenRef.current = runFailure.token;
+    markUserTurnFailed(unanswered.id, {
+      code: runFailure.code,
+      message: runFailure.message,
+    });
+  }, [chatMessages, currentSessionId, markUserTurnFailed, runFailure, selectedSession?.id]);
+
+  // A session switch retires a substitution notice that belonged to the old
+  // session; the resolved selection it explains is per session and stays.
+  useEffect(() => {
+    setModelFallbackNotice(null);
+  }, [selectedSession?.id]);
+
   useChatRealtimeHandlers({
     isActive,
     subscribe,
@@ -979,6 +1090,8 @@ function ChatInterface({
     onWebSocketReconnect: handleWebSocketReconnect,
     requestLatestMessages,
     sessionStore,
+    onModelFallback: handleModelFallback,
+    onRunFailure: handleRunFailure,
   });
 
   useEffect(() => {
@@ -1360,6 +1473,7 @@ function ChatInterface({
             onWithdrawResidentCommand={handleWithdrawResidentCommand}
             onEditMessage={supportsMessageEditing && !isProcessing ? beginEditMessage : undefined}
             onForkFromMessage={supportsSessionForking ? handleForkFromMessage : undefined}
+            onRetryMessage={handleRetryFailedSend}
             highlightedReplyOrdinals={highlightedReplyOrdinals}
             onAcceptQuotedSelection={acceptQuotedSelection}
           />
@@ -1515,6 +1629,11 @@ function ChatInterface({
           handleGrantToolPermission={handleGrantToolPermission}
           activity={sessionActivity}
           sendFailed={sendFailed}
+          modelSelectionPending={modelSelectionPending}
+          sendNotice={sendNotice}
+          onDismissSendNotice={dismissSendNotice}
+          modelFallbackNotice={modelFallbackNotice}
+          onDismissModelFallback={() => setModelFallbackNotice(null)}
           isLoading={isProcessing}
           onAbortSession={handleAbortSession}
           permissionMode={permissionMode}
