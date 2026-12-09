@@ -5,8 +5,9 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { act, renderHook } from '@testing-library/react';
-import { afterAll, beforeAll, beforeEach, afterEach, describe, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, vi } from 'vitest';
 
+import { useSessionStore } from '@/modules/chat-session';
 import type { NormalizedMessage } from '@/shared/types';
 
 /**
@@ -243,7 +244,7 @@ const describeRows = (rows: NormalizedMessage[]) =>
  * it, and every other transcript frame is appended as its own realtime row.
  */
 function replayFrames(
-  store: ReturnType<typeof useStore>['result']['current'],
+  store: ReturnType<typeof useSessionStore>,
   frames: Array<Record<string, unknown>>,
   options: { thinking: boolean },
 ) {
@@ -275,13 +276,6 @@ function replayFrames(
   }
 }
 
-type StoreHook = typeof import('@/modules/chat-session');
-let useStore: StoreHook['useSessionStore'];
-
-beforeAll(async () => {
-  ({ useSessionStore: useStore } = await import('@/modules/chat-session'));
-}, 60_000);
-
 beforeEach(() => {
   sessionMessages.mockReset();
   sessionMessages.mockResolvedValue(historyOf([]));
@@ -293,7 +287,7 @@ afterEach(() => {
 
 async function freshStore(serverRows: NormalizedMessage[]) {
   sessionMessages.mockResolvedValue(historyOf(serverRows));
-  const view = renderHook(() => useStore());
+  const view = renderHook(() => useSessionStore());
   await act(async () => {
     await view.result.current.fetchFromServer(SID, { limit: 20, offset: 0 });
   });
