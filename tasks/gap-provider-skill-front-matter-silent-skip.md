@@ -50,13 +50,13 @@ extra:
 
 ## AC
 
-- [ ] 两份 `SKILL.md` 的 `description:` 都已加引号：`head -4 /data/home/yale/work/quay/plugin/skills/quay-webui-bootstrap-methodology/SKILL.md | grep -c '^description: "'` 与对 `~/.gemini/config/plugins/quay/skills/quay-webui-bootstrap-methodology/SKILL.md` 的同一命令都输出 `1`，且 `diff -q` 两份文件无差异；同时 `grep -c ': ' <(sed -n '3p' <file>)` 仍能看到原文里的 `dual mandatory checks: ` 字样（说明只是加了引号，没有改写描述内容）。
-- [ ] 真实插件根的全量解析读数为 12/12：`node -e` 用生产同款选项（`gray-matter` + `engines:{js:false,json:false}`）遍历 `~/.gemini/config/plugins/*/skills/*/SKILL.md`，输出 `okCount=12 failCount=0`；同一脚本在**修复前**必须输出 `okCount=11 failCount=1` 并把失败文件路径打成一行（这一条要求把修复前后的两行读数都贴进 Evidence，用来证明判据真的翻转了）。
-- [ ] 跳过路径不再静默：`server/modules/providers/tests/agy-read-facets.test.ts` 新增一臂——HOME 沙箱的插件根下放两个技能目录，一个合法、一个 `description:` 未加引号且含 `: `；断言 ① `listSkills` 不抛错、返回的 command 只含合法那条；② 捕获 `console.warn`，其中至少一条同时含该坏文件的**绝对路径**与解析器原文中的 `incomplete explicit mapping pair`；③ 合法那条的 `scope`/`pluginName` 与既有臂一致。命令 `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-read-facets.test.ts` exit 0，且既有五根臂（`/user-skill`、`/workspace-skill`、`/quay:execute`、`/swarm`、`/document_deliverables`）不回归。
-- [ ] `grep -n '} catch {' server/modules/providers/shared/skills/skills.provider.ts` 在 `listSkills` 范围内输出 `0`（即该处改为 `catch (error)` 并在 catch 体内 `console.warn`）；`sed -n '/async listSkills/,/^  }/p' server/modules/providers/shared/skills/skills.provider.ts | grep -c 'console.warn'` 输出 ≥ `1`。告警文案必须包含技能路径，禁止只打「跳过了一个文件」这类无定位信息的句子。
-- [ ] 实机读数（运行中的 `:3001`，非隔离实例）：`curl -s 'http://127.0.0.1:3001/api/providers/agy/skills' | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const r=JSON.parse(s);const c=r.data.skills.map(x=>x.command).filter(x=>x.startsWith('/quay:'));console.log('quayCommands='+c.length);console.log(c.join(' '))})"` 输出 `quayCommands=12`，列表含 `/quay:quay-webui-bootstrap-methodology` 或该技能名对应的 `/quay:*` 条目（实现时以技能 `name` 实读为准，不预先写死）。
-- [ ] 其它 `parseFrontMatter` 调用方不回归：`npx tsx --tsconfig server/tsconfig.json --test server/modules/commands/tests/commands.test.ts` 与 `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/skills.test.ts` 均 exit 0（前者覆盖 `.claude/commands` 读取，后者覆盖 claude 侧技能源）；若实施中改动了 `server/shared/utils/providers/index.ts` 的容错语义，额外给出 `server/modules/quay/tests/session-task-chain.test.ts` 的读数。
-- [ ] `npm run typecheck` exit 0；若改动触及 `src/` 前端则另加 `npx vitest run src/modules/chat-composer/tests/slashCommandMatching.test.ts` exit 0（纯后端改动时此条写明「未触及 src/，不适用」）。
+- [x] 两份 `SKILL.md` 的 `description:` 都已加引号：`head -4 /data/home/yale/work/quay/plugin/skills/quay-webui-bootstrap-methodology/SKILL.md | grep -c '^description: "'` 与对 `~/.gemini/config/plugins/quay/skills/quay-webui-bootstrap-methodology/SKILL.md` 的同一命令都输出 `1`，且 `diff -q` 两份文件无差异；同时 `grep -c ': ' <(sed -n '3p' <file>)` 仍能看到原文里的 `dual mandatory checks: ` 字样（说明只是加了引号，没有改写描述内容）。
+- [x] 真实插件根的全量解析读数为 12/12：`node -e` 用生产同款选项（`gray-matter` + `engines:{js:false,json:false}`）遍历 `~/.gemini/config/plugins/*/skills/*/SKILL.md`，输出 `okCount=12 failCount=0`；同一脚本在**修复前**必须输出 `okCount=11 failCount=1` 并把失败文件路径打成一行（这一条要求把修复前后的两行读数都贴进 Evidence，用来证明判据真的翻转了）。
+- [x] 跳过路径不再静默：`server/modules/providers/tests/agy-read-facets.test.ts` 新增一臂——HOME 沙箱的插件根下放两个技能目录，一个合法、一个 `description:` 未加引号且含 `: `；断言 ① `listSkills` 不抛错、返回的 command 只含合法那条；② 捕获 `console.warn`，其中至少一条同时含该坏文件的**绝对路径**与解析器原文中的 `incomplete explicit mapping pair`；③ 合法那条的 `scope`/`pluginName` 与既有臂一致。命令 `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-read-facets.test.ts` exit 0，且既有五根臂（`/user-skill`、`/workspace-skill`、`/quay:execute`、`/swarm`、`/document_deliverables`）不回归。
+- [x] `grep -n '} catch {' server/modules/providers/shared/skills/skills.provider.ts` 在 `listSkills` 范围内输出 `0`（即该处改为 `catch (error)` 并在 catch 体内 `console.warn`）；`sed -n '/async listSkills/,/^  }/p' server/modules/providers/shared/skills/skills.provider.ts | grep -c 'console.warn'` 输出 ≥ `1`。告警文案必须包含技能路径，禁止只打「跳过了一个文件」这类无定位信息的句子。
+- [x] 实机读数（运行中的 `:3001`，非隔离实例）：`curl -s 'http://127.0.0.1:3001/api/providers/agy/skills' | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const r=JSON.parse(s);const c=r.data.skills.map(x=>x.command).filter(x=>x.startsWith('/quay:'));console.log('quayCommands='+c.length);console.log(c.join(' '))})"` 输出 `quayCommands=12`，列表含 `/quay:quay-webui-bootstrap-methodology` 或该技能名对应的 `/quay:*` 条目（实现时以技能 `name` 实读为准，不预先写死）。
+- [x] 其它 `parseFrontMatter` 调用方不回归：`npx tsx --tsconfig server/tsconfig.json --test server/modules/commands/tests/commands.test.ts` 与 `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/skills.test.ts` 均 exit 0（前者覆盖 `.claude/commands` 读取，后者覆盖 claude 侧技能源）；若实施中改动了 `server/shared/utils/providers/index.ts` 的容错语义，额外给出 `server/modules/quay/tests/session-task-chain.test.ts` 的读数。
+- [x] `npm run typecheck` exit 0；若改动触及 `src/` 前端则另加 `npx vitest run src/modules/chat-composer/tests/slashCommandMatching.test.ts` exit 0（纯后端改动时此条写明「未触及 src/，不适用」）。
 
 ## DoD
 
@@ -70,12 +70,43 @@ extra:
 
 若实施中决定让解析器对「未加引号的 `: ` 标量」容错（可选，非默认），必须额外证明：`commands.routes.ts`、`claude-skills.provider.ts`、`quay.module.ts`、`session-task-chain.service.ts` 四处对**确实非法**的 front-matter 仍然按失败处理（给出各自的回归读数），并说明为什么容错优于「修文件 + 告警」。默认方案是后者。
 
+## Evidence
+
+实现提交：`eb0b64c9d`（providers 告警 + 测试臂 + 两张截图）；quay 仓库源提交 `7ef022990`（`/data/home/yale/work/quay`，分支 `author`，仅该 `SKILL.md` 一行）。
+
+### AC 逐条读数（2026-12-09，本 worktree / 本机）
+
+- AC1（加引号）：`head -4 <file> | grep -c '^description: "'` 对 quay 源与已装副本均输出 `1`；`diff -q <源> <已装副本>` 无输出（逐字节相同）；`sed -n '3p' <已装副本> | grep -c ': '` 输出 `1`（`dual mandatory checks: ` 原文仍在，仅加了引号）。
+- AC2（12/12 解析）：生产同款选项（`gray-matter` + `engines:{js/javascript/json:false}` 等价的 no-op）遍历 `~/.gemini/config/plugins/*/skills/*/SKILL.md`：
+  - 修复前：`okCount=11 failCount=1`，失败行 `FAIL /home/yale/.gemini/config/plugins/quay/skills/quay-webui-bootstrap-methodology/SKILL.md :: incomplete explicit mapping pair; a key node is missed; or followed by a non-tabulated empty line at line 3, column 173:`
+  - 修复后：`okCount=12 failCount=0`
+- AC3（测试臂）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-read-facets.test.ts` → tests 18 / pass 18 / fail 0。新增臂「a malformed skill front matter is skipped with a located warning, never silently」：只返回 `/quay:execute`；捕获的 `console.warn` 同时含坏文件绝对路径与 `incomplete explicit mapping pair`；合法项保持 `scope=plugin`、`pluginName=quay`。既有五根臂在同一 18-pass 轮中不回归。
+- AC4（不再裸 catch）：`sed -n '/async listSkills/,/^  }/p' server/modules/providers/shared/skills/skills.provider.ts | grep -c '} catch {'` → `0`；同一切片 `grep -c 'console.warn'` → `1`；告警首参为 `[SkillsProvider] Skipping malformed skill markdown <绝对路径>:`，第二参为解析器原文错误。
+- AC5（运行中的 :3001）：带本机 JWT 的 `GET http://127.0.0.1:3001/api/providers/agy/skills` → `quayCommands=12`，列表含 `/quay:quay-webui-bootstrap-methodology`（完整 12 条：drivers, execute, extension-point-refactor, init, loop-driver, quay-directive, quay-file-task, quay-native-methodology, quay-recover-dispatch, quay-task-operator, quay-task-to-plan, quay-webui-bootstrap-methodology）。
+- AC6（其它调用方）：`commands.test.ts` → tests 16 / pass 16 / fail 0；`skills.test.ts` → tests 11 / pass 11 / fail 0。未改动 `server/shared/utils/providers/index.ts` 的容错语义，故 `session-task-chain` 读数不适用。
+- AC7（typecheck）：`npm run typecheck` → exit 0（tsc ×3）。未触及 `src/`，`slashCommandMatching.test.ts` 不适用。
+
+### DoD：真实页面（运行中的真实 :3001、真实 HOME）
+
+- 落地顺序：先改 quay 源 `plugin/skills/quay-webui-bootstrap-methodology/SKILL.md` → `bash plugin/scripts/agy-plugin-install.sh --dry-run`（PASS，声明/携带 12/12）→ `bash plugin/scripts/agy-plugin-install.sh`（PASS：`agy plugin validate --strict` 通过、安装 12 skills、user-level MCP 已注册）→ `diff -q` 源与已装副本无差异、生产选项解析 12/12。只改已装副本不算完成的限制已避免。
+- 页面驱动：Playwright 打开 `http://127.0.0.1:3001/`（真实实例，HOME=/home/yale ⇒ 真实 `~/.gemini/config/plugins`），`PATCH /api/user/preferences {selectedProvider:'agy'}` 返回 200，选中 `quay` 项目并新建会话，在 composer 输入 `/q`。菜单读数：选项总数 19，其中 `/quay:*` **12** 条，含 `/quay:quay-webui-bootstrap-methodology`；再输入 `/quay:quay-w` 精确过滤只剩该条。
+- 截图（已提交）：
+  - `docs/evidence/gap-provider-skill-front-matter-silent-skip-slash-menu.png`：`/q` 菜单，SKILLS 组计数 14（12 插件 + 2 repo 技能），可见 `/quay:drivers`、`/quay:execute`、`/quay:extension-point-refactor` 等。
+  - `docs/evidence/gap-provider-skill-front-matter-silent-skip-bootstrap-skill.png`：`/quay:quay-w` 精确显示 `/quay:quay-webui-bootstrap-methodology`（此前被静默丢弃的那一条）。
+- 驱动脚本本身在一次性目录 `/tmp/slash-evidence-353744/` 运行、未入库；上述读数可由已提交截图与仓库代码路径复核。
+- 未跑 `scripts/ui-scenario.mjs`：`scripts/scenarios/` 仍只有 `agy-thought-rows.json`、`agy-turn-row-parity.json`、`composer-draft-rewrite.json`，没有斜杠菜单场景。
+- 非本仓库伴随改动：quay 源提交 `7ef022990`，已装副本由 `agy-plugin-install.sh` 同步；按任务正文要求不登记为 Touches。
+
+- 该轴仍暗,理由:本任务只改 SKILL.md 文本与 listSkills 的告警，未改变模块分层，无 L_D/L_G 增量读数
+
 ## Touches
 
 - server/modules/providers/shared/skills/skills.provider.ts
 - server/shared/utils/providers/index.ts
 - server/shared/transcript/frontmatter.ts
 - server/modules/providers/tests/agy-read-facets.test.ts
+- docs/evidence/gap-provider-skill-front-matter-silent-skip-slash-menu.png
+- docs/evidence/gap-provider-skill-front-matter-silent-skip-bootstrap-skill.png
 - tasks/gap-provider-skill-front-matter-silent-skip.md
 
 Touches 只用本仓库相对路径。另外三处不在本仓库、无法登记为 Touches，实施时按伴随改动处理：
