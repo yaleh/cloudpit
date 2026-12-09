@@ -88,11 +88,3 @@ extra:
 不把「user 行」从界面上拿掉：本条不动渲染，只动定位。若后续真要把 system-message 行也当一种可见回合头显示，那是另一个任务（本条 AC1 只要求定位正确，不要求它在 UI 上看起来像一个回合头）。
 
 语料库位置（供复核，不需进 Touches）：`~/.gemini/antigravity-cli/brain/fa7c8f24-31e8-400f-9bce-2619a73e63f6/.system_generated/logs/transcript_full.jsonl` 是 22 组 / 3015 步那份读数来源；`steps.metadata` 第 12 字段是回合 UUID，type 14/101 是回合边界。
-
-## Blocker
-
-**2026-12-09T06:53:35.634Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - src/modules/chat/tests/workSegmentAnchorStability.test.ts: AssertionError [ERR_ASSERTION]: the realtime duplicate of the reply must be folded away [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=src/modules/chat/tests/workSegmentAnchorStability.test.ts,src/modules/chat/tests/workSegmentAnchorStability.test.ts changed=-]
-- run_id：wk-prod-anchor
-- session_id：9a3a3e0d-cec6-4c77-a62c-14955c4abfd8
