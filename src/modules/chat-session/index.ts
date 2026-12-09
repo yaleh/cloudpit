@@ -46,6 +46,7 @@ export { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/toke
 export { normalizedToChatMessages } from '@/modules/chat-session/hooks/useChatMessages';
 export { planLatestPageBridge } from '@/modules/chat-session/utils/session/sessionMessagePagination';
 export { planOlderPagePrefetch } from '@/modules/chat-session/utils/session/sessionMessagePagination';
+export { resolveTranscriptScrollDirection } from '@/modules/chat-session/utils/session/sessionMessagePagination';
 export { readSendDeliveryTimeoutMs } from '@/modules/chat-session/utils/session/sendDelivery';
 export { readSessionActivityView } from '@/modules/chat-session/hooks/useSessionActivity';
 export { removeOptimisticUserEchoes } from '@/modules/chat-session/utils/session/sessionMessageReconciliation';

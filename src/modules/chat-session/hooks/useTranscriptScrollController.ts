@@ -6,13 +6,16 @@ import { createJumpAnchorLock } from '@/modules/chat-transcript';
 import type { JumpAnchorLock } from '@/modules/chat-transcript';
 import {
   NEAR_BOTTOM_PX,
-  SCROLL_INTENT_KEYS,
-  SCROLL_UP_INTENT_KEYS,
   SEARCH_SCROLL_BUDGET_MS,
   TRANSCRIPT_FOLLOW_TOLERANCE_PX,
   USER_SCROLL_GESTURE_QUIET_MS,
   captureScrollRestoreState,
 } from '@/modules/chat-session/hooks/transcriptScrollGeometry';
+import {
+  TRANSCRIPT_SCROLL_KEYS,
+  planOlderPagePrefetch,
+  resolveTranscriptScrollDirection,
+} from '@/modules/chat-session/utils/session/sessionMessagePagination';
 import type { ScrollRestoreState } from '@/modules/chat-session/hooks/transcriptScrollGeometry';
 
 /**
@@ -49,8 +52,22 @@ export type TranscriptScrollControllerArgs = {
   paginationBusy: boolean;
   /** Project+session identity: changing it is a session change for the viewport. */
   sessionKey: string | null;
-  /** The session hook's pagination handler. */
-  scrollHandlerRef: MutableRefObject<(container: HTMLDivElement) => void | Promise<void>>;
+  /** The session hook's pagination handler. The second argument says the
+   *  gesture driving this report already asked for an older page, so the
+   *  proximity path must not start another for the same movement. */
+  scrollHandlerRef: MutableRefObject<(
+    container: HTMLDivElement,
+    gestureRequestedOlderPage?: boolean,
+  ) => void | Promise<void>>;
+  /**
+   * The one guarded older-page dispatcher. Every direction-bearing input that
+   * asks for older history (a wheel/touch/key up, a scrollbar drag, the Load
+   * Earlier control) goes through this; the session layer owns the in-flight
+   * and armed guards, so a direct intent and the proximity prefetch cannot issue
+   * two pages for one arrival. Held in a ref because the controller is built
+   * above the page readers in the session hook.
+   */
+  requestOlderPageRef: MutableRefObject<() => void | Promise<void>>;
 };
 
 export type TranscriptScrollController = {
@@ -88,10 +105,10 @@ export function useTranscriptScrollController(
     transcript,
     isLoadingSessionMessages,
     isPageLoadInFlight,
-    hasOlderPage,
     paginationBusy,
     sessionKey,
     scrollHandlerRef,
+    requestOlderPageRef,
   } = args;
 
   // The latest render's arguments, for DOM callbacks that run between commits.
@@ -138,7 +155,22 @@ export function useTranscriptScrollController(
     timer: null as ReturnType<typeof setTimeout> | null,
     echoes: 0,
     followFrame: null as number | null,
+    /**
+     * One older-page request per gesture. A real wheel keeps moving the pane
+     * for a moment after the page lands — the gesture is still the same one —
+     * and asking again on each report would turn a single reach for older rows
+     * into a page per frame. The window's own quiet timer clears this with
+     * `active`, so the next gesture can ask again.
+     */
+    requestedOlderPage: false,
   });
+
+  /**
+   * Where the finger first touched the pane. A touch drag over a first page too
+   * short to scroll never raises a `scroll` report, so the translation itself is
+   * the only evidence that the reader is reaching for older history.
+   */
+  const touchStartRef = useRef<number | null>(null);
 
   /** Watches geometry for growth that adds no row (streaming in place, an image
    *  loading) — which the row-count effects never see. `pane` is the box it watches. */
@@ -397,6 +429,8 @@ export function useTranscriptScrollController(
     gesture.timer = setTimeout(() => {
       gesture.timer = null;
       gesture.active = false;
+      // The gesture is over; the next one may ask for another page.
+      gesture.requestedOlderPage = false;
     }, USER_SCROLL_GESTURE_QUIET_MS);
   }, []);
 
@@ -441,8 +475,18 @@ export function useTranscriptScrollController(
       // window until the viewport really stops.
       if (!gesture.active) return;
       noteUserScrollInput();
-      if (container.scrollTop < previousTop - TRANSCRIPT_FOLLOW_TOLERANCE_PX) {
+      const direction = resolveTranscriptScrollDirection({
+        source: 'scroll',
+        previousTop,
+        nextTop: container.scrollTop,
+        tolerancePx: TRANSCRIPT_FOLLOW_TOLERANCE_PX,
+      });
+      if (direction === 'older') {
         setIsUserScrolledUp(true);
+        // The scrollbar path: a drag has no wheel and no key behind it, so the
+        // offset its press let it move is the only direction signal there is.
+        // The session layer's shared dispatcher holds a repeat already in flight.
+        requestOlderPageOnce();
         return;
       }
       // Coming back down is the user returning, and only a report that really
@@ -450,7 +494,7 @@ export function useTranscriptScrollController(
       // tolerance above does not read as up, and re-attaching on it would hand
       // the viewport straight back over a gesture reaching for older content.
       if (
-        container.scrollTop > previousTop
+        direction === 'newer'
         && container.scrollHeight - container.scrollTop - container.clientHeight < NEAR_BOTTOM_PX
       ) {
         setIsUserScrolledUp(false);
@@ -467,15 +511,38 @@ export function useTranscriptScrollController(
       jumpRef.current.lock?.release();
       noteUserScrollInput();
     };
+    /**
+     * Asks the session layer for one older page, at most once per gesture, and
+     * only from inside the prefetch band. Outside the band a scrollable pane is
+     * left to the proximity prefetch, which arms as the viewport approaches the
+     * top; a pane too short to scroll is always inside the band (its offset is
+     * 0), which is exactly the case the input itself has to answer for. The
+     * shared dispatcher still owns the in-flight and armed guards.
+     */
+    const requestOlderPageOnce = () => {
+      const container = containerRef.current;
+      if (!container || !argsRef.current.hasOlderPage) return;
+      if (planOlderPagePrefetch({
+        scrollTop: container.scrollTop,
+        clientHeight: container.clientHeight,
+        armedAtScrollTop: null,
+      }) !== 'trigger') return;
+      const gesture = gestureRef.current;
+      if (gesture.requestedOlderPage) return;
+      gesture.requestedOlderPage = true;
+      void requestOlderPageRef.current();
+    };
     const onWheel = (event: WheelEvent) => {
       noteInput();
+      if (!isOverPane(event)) return;
       // A wheel up is the user reaching for older messages. On a first screen
       // with nothing to scroll the pane raises no scroll at all, so the wheel is
       // the whole evidence; and when the pane *can* scroll, a smooth gesture's
       // first report is often under the direction tolerance — a long fully-loaded
       // conversation has no older page but still has somewhere to go. Taken at
       // the input, the detach cannot be undone by a sub-pixel report.
-      if (!(event.deltaY < 0) || !isOverPane(event)) return;
+      const direction = resolveTranscriptScrollDirection({ source: 'wheel', deltaY: event.deltaY });
+      if (direction !== 'older') return;
       const container = containerRef.current;
       const paneCanScroll = container !== null && container.scrollHeight > container.clientHeight;
       if (!paneCanScroll && !argsRef.current.hasOlderPage) return;
@@ -484,9 +551,35 @@ export function useTranscriptScrollController(
       // before the passive effect mirrors the state into the ref, and a commit
       // landing in that gap would still read "following" and pin over the gesture.
       detachedRef.current = true;
+      // Ask at the input itself, not only from the proximity prefetch: a first
+      // page shorter than the pane raises no scroll report to trigger it.
+      requestOlderPageOnce();
     };
-    const onTouch = (event: Event) => {
-      if (isOverPane(event)) noteInput();
+    /** The finger's y where a touch began; the event does not carry the origin. */
+    const readTouchY = (event: Event): number | null => {
+      const list = (event as TouchEvent).touches ?? (event as TouchEvent).changedTouches;
+      const touch = list && list.length > 0 ? list[0] : null;
+      return touch ? touch.clientY : null;
+    };
+    const onTouchStart = (event: Event) => {
+      if (!isOverPane(event)) return;
+      noteInput();
+      touchStartRef.current = readTouchY(event);
+    };
+    const onTouchMove = (event: Event) => {
+      if (!isOverPane(event)) return;
+      noteInput();
+      const y = readTouchY(event);
+      const startY = touchStartRef.current;
+      if (y === null || startY === null) return;
+      // A finger dragged down pulls older content into the viewport. Judged on
+      // the translation, so a short first page — which reports no scroll at all
+      // — still carries the intent.
+      const direction = resolveTranscriptScrollDirection({ source: 'touch', deltaY: y - startY });
+      if (direction !== 'older') return;
+      setIsUserScrolledUp(true);
+      detachedRef.current = true;
+      requestOlderPageOnce();
     };
     // A scrollbar drag is a gesture with no wheel and no key behind it: the
     // pointer press is the only evidence, and the scrolls that follow carry the
@@ -505,35 +598,39 @@ export function useTranscriptScrollController(
      * strand the follow.
      */
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!SCROLL_INTENT_KEYS.includes(event.key)) return;
+      if (!TRANSCRIPT_SCROLL_KEYS.includes(event.key)) return;
       noteInput();
+      const direction = resolveTranscriptScrollDirection({ source: 'key', key: event.key });
       // `isOverPane` is true for the pane itself as well as its descendants,
       // which is what a focused scroller reports as the key's target.
-      if (!SCROLL_UP_INTENT_KEYS.includes(event.key) || !isOverPane(event)) return;
+      if (direction !== 'older' || !isOverPane(event)) return;
       setIsUserScrolledUp(true);
       detachedRef.current = true;
+      requestOlderPageOnce();
     };
 
     window.addEventListener('scroll', onScroll, true);
     window.addEventListener('wheel', onWheel, { capture: true, passive: true });
-    window.addEventListener('touchstart', onTouch, { capture: true, passive: true });
-    window.addEventListener('touchmove', onTouch, { capture: true, passive: true });
+    window.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
+    window.addEventListener('touchmove', onTouchMove, { capture: true, passive: true });
     window.addEventListener('mousedown', onPointerDown, true);
     window.addEventListener('keydown', onKeyDown, true);
     return () => {
       window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('wheel', onWheel, true);
-      window.removeEventListener('touchstart', onTouch, true);
-      window.removeEventListener('touchmove', onTouch, true);
+      window.removeEventListener('touchstart', onTouchStart, true);
+      window.removeEventListener('touchmove', onTouchMove, true);
       window.removeEventListener('mousedown', onPointerDown, true);
       window.removeEventListener('keydown', onKeyDown, true);
+      touchStartRef.current = null;
       if (gestureRef.current.timer) {
         clearTimeout(gestureRef.current.timer);
         gestureRef.current.timer = null;
       }
       gestureRef.current.active = false;
+      gestureRef.current.requestedOlderPage = false;
     };
-  }, [hasOlderPage, noteUserScrollInput]);
+  }, [noteUserScrollInput, requestOlderPageRef]);
 
   /**
    * Applies a captured reading position once the widened window commits, and
@@ -690,7 +787,11 @@ export function useTranscriptScrollController(
       clientHeight: container.clientHeight,
     };
 
-    return argsRef.current.scrollHandlerRef.current(container);
+    const gesture = gestureRef.current;
+    return argsRef.current.scrollHandlerRef.current(
+      container,
+      gesture.active && gesture.requestedOlderPage,
+    );
   }, []);
 
   // The pane's scroll reports drive the session layer's pagination; the
