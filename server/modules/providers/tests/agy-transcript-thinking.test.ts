@@ -166,6 +166,94 @@ test('normalizeMessage mirrors the file reader for the same step', () => {
   );
 });
 
+test('a step that spoke AND acted yields its prose before its tool rows', () => {
+  const provider = new AgySessionsProvider();
+  const step = {
+    step_index: 7,
+    source: 'MODEL',
+    type: 'PLANNER_RESPONSE',
+    status: 'DONE',
+    created_at: '2026-12-08T16:02:00Z',
+    content: '  I will run the probe, then read its output.  ',
+    tool_calls: [
+      { name: 'run_command', args: { CommandLine: 'echo one' } },
+      { name: 'run_command', args: { CommandLine: 'echo two' } },
+    ],
+  };
+
+  const normalized = provider.normalizeMessage(step, 'conv-thinking');
+
+  // One content row + one row per tool call. The prose row used to be dropped
+  // whenever the step carried a tool call, so a reader who watched the sentence
+  // stream in lost it on refresh.
+  assert.equal(normalized.length, 1 + 2, `expected prose + two tools, got: ${describeRows(normalized).join(' → ')}`);
+  assert.deepEqual(
+    describeRows(normalized),
+    ['text:agy-assistant-7', 'tool_use:agy-tool-7-0', 'tool_use:agy-tool-7-1'],
+  );
+  assert.equal(normalized[0].content, 'I will run the probe, then read its output.');
+  assert.equal(normalized[0].kind, 'text');
+  assert.equal(normalized[0].role, 'assistant');
+  const firstTool = normalized.findIndex((message) => message.kind === 'tool_use');
+  assert.ok(
+    indexOfRow(normalized, 'agy-assistant-7') < firstTool,
+    'the prose row must precede the calls it introduces',
+  );
+});
+
+test('the file read draws a spoke-and-acted step as prose then tools, in order', async () => {
+  await withDatabase(async (sandbox) => {
+    const workspace = path.join(sandbox.dir, 'workspace');
+    await mkdir(workspace, { recursive: true });
+    const transcriptPath = path.join(sandbox.dir, 'mixed-steps.jsonl');
+    await writeFile(
+      transcriptPath,
+      [
+        {
+          step_index: 0,
+          type: 'USER_INPUT',
+          content: '<USER_REQUEST>Run the probe.</USER_REQUEST>',
+          created_at: '2026-12-08T16:00:00Z',
+        },
+        {
+          step_index: 1,
+          type: 'PLANNER_RESPONSE',
+          content: 'Running the probe now.',
+          tool_calls: [{ name: 'run_command', args: { CommandLine: 'echo probe' } }],
+          created_at: '2026-12-08T16:00:02Z',
+        },
+        {
+          step_index: 2,
+          type: 'GENERIC',
+          content: 'probe\r\n',
+          created_at: '2026-12-08T16:00:03Z',
+        },
+      ].map((row) => JSON.stringify(row)).join('\n') + '\n',
+    );
+    sessionsDb.createSession(
+      'conv-mixed',
+      'agy',
+      workspace,
+      'Mixed session',
+      undefined,
+      undefined,
+      transcriptPath,
+    );
+
+    const history = await new AgySessionsProvider().fetchHistory('conv-mixed');
+    const rows = history.messages;
+    // The shared transcript pass folds a `tool_result` into its call, so the
+    // page carries the call — but the prose row must survive ahead of it.
+    assert.deepEqual(
+      describeRows(rows),
+      ['text:agy-user-0', 'text:agy-assistant-1', 'tool_use:agy-tool-1-0'],
+      `the file read must keep the step's prose before its call, got: ${describeRows(rows).join(' → ')}`,
+    );
+    assert.equal(rows[indexOfRow(rows, 'agy-assistant-1')].content, 'Running the probe now.');
+    assert.equal(rows[indexOfRow(rows, 'agy-tool-1-0')].toolResult?.content, 'probe\r\n');
+  });
+});
+
 test('readAgyTranscriptThinking reads the field and answers null when a row has none', () => {
   const withThought = { type: 'PLANNER_RESPONSE', thinking: `  ${FIRST_THOUGHT}  `, content: 'ok' };
   assert.equal(readAgyTranscriptThinking(withThought)?.text, FIRST_THOUGHT);

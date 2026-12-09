@@ -14,7 +14,7 @@ import type { CommandLifecycleState, DeliveryView, LLMProvider, NormalizedMessag
 import { createLiveRowId, isLiveRowId, messageAnchorId } from '@/modules/chat-transcript';
 import { removeOptimisticUserEchoes } from '@/modules/chat-session/utils/session/sessionMessageReconciliation';
 import { hasReachedCachedTailTimeBoundary, mergeLatestServerPage, mergeOlderServerPage, messagesRepresentSamePersistedRow, planLatestPageBridge, resolveLatestPagePagination, SESSION_MESSAGES_PAGE_SIZE } from '@/modules/chat-session/utils/session/sessionMessagePagination';
-import { isAssistantTextEchoedInSameTurnOnServer, isThinkingEchoedInSameTurnOnServer } from '@/modules/chat-session/utils/session/turnEchoMembership';
+import { findAssistantTextEchoInSameTurnOnServer, isAssistantTextEchoedInSameTurnOnServer, isThinkingEchoedInSameTurnOnServer } from '@/modules/chat-session/utils/session/turnEchoMembership';
 import { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/tokenUsageFreshness';
 
 import type { SessionMessagesRequestOptions } from '@/modules/chat-session/utils/session/sessionMessagePagination';
@@ -553,11 +553,29 @@ function pruneRealtimeSupersededByServer(
     }
 
     if (isLiveRowId(message.id)) {
-      // The row this client streamed the turn into. It is what the transcript
-      // keys that turn by, and the server's echo of the same reply does not
-      // supersede it — the two are collapsed into one row, the client's, by
-      // `dedupeAdjacentAssistantEchoes`. Pruning it here would take the turn's
-      // identity with it and re-key the row on the refresh.
+      // A settled, block-keyed row is different from the unkeyed live row the
+      // paragraph below is about. A keyed block publishes no settled record of
+      // its own on agy (only `stream_end`), so the persisted page IS the
+      // block's record; and the persisted row of a step can sit more than one
+      // row away from the live copy (the step's own Think row, or a tool row
+      // sharing the step's instant), where the adjacency collapse can never
+      // reach them. Keeping the live copy there draws the same prose twice for
+      // the rest of the tab's life. Retire it and hand its block identity to
+      // the row that supersedes it, so the transcript keys the survivor
+      // exactly as it keyed the live row (`getIntrinsicMessageKey` leads with
+      // `blockKey`) and the refresh is not a re-key.
+      if (message.blockKey && message.kind === 'text' && message.role === 'assistant') {
+        const echo = findAssistantTextEchoInSameTurnOnServer(message, serverMessages, realtimeMessages);
+        if (echo) {
+          blockKeyByRowId.set(echo.id, message.blockKey);
+          return false;
+        }
+      }
+      // Otherwise: the row this client streamed the turn into. It is what the
+      // transcript keys that turn by, and the server's echo of the same reply
+      // does not supersede it — the two are collapsed into one row, the
+      // client's, by `dedupeAdjacentAssistantEchoes`. Pruning it here would
+      // take the turn's identity with it and re-key the row on the refresh.
       return true;
     }
 

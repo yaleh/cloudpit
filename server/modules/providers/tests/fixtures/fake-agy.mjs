@@ -174,6 +174,20 @@ const SECOND_THOUGHT_FRAMES = [
 const WHOLE_SECOND_THOUGHT = SECOND_THOUGHT_FRAMES.join('');
 
 /**
+ * The "say → act → say" turn, with the same lengths the defect's real turn had.
+ *
+ * Two narration steps (77 and 23 characters) separated by tool calls, then the
+ * 2741-character body. The live path streams each as its own segment and the
+ * persisted transcript records one `PLANNER_RESPONSE` per step, so a refresh
+ * must draw the same three prose rows in the same order — never the body twice.
+ */
+const SEGMENT_NARRATION_ONE = '已确认候选 ID 空闲：`quay task view` 返回 `not found`，现在按方案 A 写入正文内容，随后用 task_get 复核完毕。';
+const SEGMENT_NARRATION_TWO = '任务对象已创建，ID 未被占用。现在写入正文。';
+const SEGMENT_BODY_PREFIX = '任务已经写入存储盘，并通过 `task_get` 核查完毕。';
+const SEGMENT_BODY = (SEGMENT_BODY_PREFIX
+  + '本条结论已在存储盘上复核，正文按方案 A 逐字保留。'.repeat(200)).slice(0, 2741);
+
+/**
  * Writes the persisted agy artefacts the app's history read uses, so a refresh
  * draws the same turn the live stream just drew.
  *
@@ -183,7 +197,7 @@ const WHOLE_SECOND_THOUGHT = SECOND_THOUGHT_FRAMES.join('');
  * write is gated on `FAKE_AGY_PERSIST_TRANSCRIPT=1`; the protocol tests keep the
  * fixture side-effect free.
  */
-const persistTurn = ({ sessionId, cwd, prompt, thinking, body, stepIndex, secondThought }) => {
+const persistTurn = ({ sessionId, cwd, prompt, thinking, body, stepIndex, secondThought, segments }) => {
   if (process.env.FAKE_AGY_PERSIST_TRANSCRIPT !== '1') {
     return;
   }
@@ -256,7 +270,62 @@ const persistTurn = ({ sessionId, cwd, prompt, thinking, body, stepIndex, second
   }
 
   mkdirSync(path.dirname(transcriptPath), { recursive: true });
-  const rows = secondThought
+  const rows = segments
+    ? [
+        // Say → act → say → act → say: every prose step is a row of its own, in
+        // the order the live stream drew it. The body comes last, once.
+        {
+          type: 'USER_INPUT',
+          content: `<USER_REQUEST>${prompt}</USER_REQUEST>`,
+          created_at: now,
+          step_index: stepIndex,
+        },
+        {
+          type: 'PLANNER_RESPONSE',
+          content: SEGMENT_NARRATION_ONE,
+          created_at: now,
+          step_index: stepIndex + 1,
+        },
+        {
+          type: 'PLANNER_RESPONSE',
+          tool_calls: [{ name: 'run_command', args: { CommandLine: 'echo FAKE_AGY_SEGMENTS_ONE' } }],
+          created_at: now,
+          step_index: stepIndex + 2,
+        },
+        {
+          type: 'GENERIC',
+          content: 'FAKE_AGY_SEGMENTS_ONE\r\n',
+          created_at: now,
+          step_index: stepIndex + 3,
+        },
+        {
+          type: 'PLANNER_RESPONSE',
+          content: SEGMENT_NARRATION_TWO,
+          created_at: now,
+          step_index: stepIndex + 4,
+        },
+        {
+          type: 'PLANNER_RESPONSE',
+          tool_calls: [{ name: 'run_command', args: { CommandLine: 'echo FAKE_AGY_SEGMENTS_TWO' } }],
+          created_at: now,
+          step_index: stepIndex + 5,
+        },
+        {
+          type: 'GENERIC',
+          content: 'FAKE_AGY_SEGMENTS_TWO\r\n',
+          created_at: now,
+          step_index: stepIndex + 6,
+        },
+        {
+          type: 'PLANNER_RESPONSE',
+          content: body,
+          created_at: now,
+          step_index: stepIndex + 7,
+          input_tokens: 1,
+          output_tokens: 2,
+        },
+      ]
+    : secondThought
     ? [
         // Think → act → think: three steps, so the history read draws the same two
         // thoughts around a tool row that the live stream did.
@@ -407,6 +476,7 @@ const runAcp = () => {
     let persistedThinking = '';
     let persistedSecondThought = undefined;
     let persistedBody = 'FAKE_ACP_OK';
+    let persistedSegments = false;
 
     if (/FAKE_AGY_THINK_SPLIT/.test(text)) {
       // Two semantically distinct thoughts with a tool call between them: the
@@ -433,7 +503,54 @@ const runAcp = () => {
       persistedThinking = WHOLE_THOUGHT;
     }
 
-    if (/FAKE_AGY_PERMISSION/.test(text)) {
+    /** One text chunk of a segment; the real CLI splits prose across frames. */
+    const emitChunk = (chunkText) => update({
+      sessionUpdate: 'agent_message_chunk',
+      content: { type: 'text', text: chunkText },
+    });
+
+    /** One completed `run_command` call — the frame the driver treats as a segment boundary. */
+    const emitToolCall = (marker) => {
+      update({
+        sessionUpdate: 'tool_call',
+        toolCallId: 'call_fake_segments_' + randomUUID().slice(0, 8),
+        name: 'run_command',
+        args: { CommandLine: `echo ${marker}` },
+        rawInput: { CommandLine: `echo ${marker}` },
+        status: 'completed',
+        kind: 'execute',
+        title: `echo ${marker}`,
+        rawOutput: { output: `${marker}\r\n`, exit_code: 0 },
+        content: [{ type: 'content', content: { type: 'text', text: `${marker}\r\n` } }],
+      });
+    };
+
+    /** Emits `text` as two chunks, so one segment is visibly more than one frame. */
+    const emitProseSegment = (segmentText) => {
+      const splitAt = Math.ceil(segmentText.length / 2);
+      emitChunk(segmentText.slice(0, splitAt));
+      emitChunk(segmentText.slice(splitAt));
+    };
+
+    if (/FAKE_AGY_TURN_SEGMENTS/.test(text)) {
+      // The segment-boundary criterion's one-tool turn: two chunks, a tool call,
+      // two chunks. The driver must close the first block at the call, so the
+      // turn produces exactly two `stream_end` frames with different keys.
+      emitProseSegment('first segment, both frames in one block.');
+      emitToolCall('FAKE_AGY_TURN_SEGMENTS');
+      emitProseSegment('second segment, split by the tool frame.');
+      persistedBody = 'FAKE_AGY_TURN_SEGMENTS';
+    } else if (/FAKE_AGY_SEGMENTS/.test(text)) {
+      // The page criterion's say → act → say → act → say turn, persisted with
+      // one prose row per step so a refresh must reproduce the live sequence.
+      emitProseSegment(SEGMENT_NARRATION_ONE);
+      emitToolCall('FAKE_AGY_SEGMENTS_ONE');
+      emitProseSegment(SEGMENT_NARRATION_TWO);
+      emitToolCall('FAKE_AGY_SEGMENTS_TWO');
+      emitProseSegment(SEGMENT_BODY);
+      persistedBody = SEGMENT_BODY;
+      persistedSegments = true;
+    } else if (/FAKE_AGY_PERMISSION/.test(text)) {
       const toolCallId = 'call_fake_' + randomUUID().slice(0, 8);
       const toolCall = {
         sessionUpdate: 'tool_call',
@@ -519,8 +636,9 @@ const runAcp = () => {
       secondThought: persistedSecondThought,
       body: persistedBody,
       stepIndex: persistedStepIndex,
+      segments: persistedSegments,
     });
-    persistedStepIndex += persistedSecondThought ? 4 : 2;
+    persistedStepIndex += persistedSegments ? 8 : persistedSecondThought ? 4 : 2;
     respond(id, {
       stopReason: 'end_turn',
       usage: {

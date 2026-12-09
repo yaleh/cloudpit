@@ -110,7 +110,26 @@ const AGY_GATEWAY_ENABLE_AUTH_ENV = 'AGY_ACP_ENABLE_GATEWAY_AUTH';
 /** What one dispatched turn keeps while it is in flight. */
 type ActiveTurn = {
   writer: ProviderRuntimeWriter | null;
+  /**
+   * The turn's own identity, stable for every segment of it.
+   *
+   * It is what `dispatchTurn` compares to know whether the turn that just
+   * settled is still the one this driver is tracking; the stream block key is
+   * NOT usable for that any more, because a turn now has several of them.
+   */
+  turnKey: string;
+  /**
+   * The block key of the segment currently being streamed.
+   *
+   * A turn's text arrives as several segments — one per run of chunks between
+   * tool frames — and each segment is the unit the client settles and the
+   * history read reproduces (`agy-assistant-<step>`). Advancing it at a tool
+   * boundary is what makes the live row-per-segment shape equal the persisted
+   * row-per-step shape.
+   */
   blockKey: string;
+  /** Serial of the segment named by `blockKey`; the first segment is 1. */
+  segmentSerial: number;
   providerSessionId: string | null;
 };
 
@@ -455,6 +474,26 @@ export class AgyHostDriver implements IProviderHostDriver {
     };
   }
 
+  /**
+   * Closes the turn's current text segment and opens the next one.
+   *
+   * Called when a tool frame arrives. The `stream_end` names the segment that
+   * just ended, so the client settles that row in place exactly as it settles
+   * the turn's last segment when the turn ends; the next chunk then streams
+   * into a fresh block. The segment is closed even when nothing streamed into
+   * it — a settle with no row to find is a no-op on the client, while skipping
+   * the boundary would merge two persisted steps back into one live row.
+   */
+  private advanceSegment(appSessionId: string, active: ActiveTurn): void {
+    active.writer?.send(createAgyAcpStreamEnd({
+      sessionId: appSessionId,
+      providerSessionId: active.providerSessionId,
+      blockKey: active.blockKey,
+    }));
+    active.segmentSerial += 1;
+    active.blockKey = `${active.turnKey}-${active.segmentSerial}`;
+  }
+
   /** Opens the client (and so, lazily, the process) for one host, once. */
   private clientFor(hostId: string): AgyAcpClient {
     this.requireOpenHost(hostId);
@@ -472,6 +511,16 @@ export class AgyHostDriver implements IProviderHostDriver {
       const active = this.activeTurns.get(session.appSessionId);
       if (!active?.writer) {
         return;
+      }
+      // A tool frame is the boundary between two text segments: the narration
+      // before it is a step of its own in the persisted transcript, so settle
+      // the live segment here and let the chunks after it stream into a new
+      // block. Without this, one turn's whole text accumulated into a single
+      // row whose text never equals any single history row, and the refreshed
+      // transcript drew the body a second time.
+      const updateKind = typeof update.sessionUpdate === 'string' ? update.sessionUpdate : '';
+      if (updateKind === 'tool_call' || updateKind === 'tool_call_update') {
+        this.advanceSegment(session.appSessionId, active);
       }
       const messages = normalizeAgyAcpUpdate(update, {
         sessionId: session.appSessionId,
@@ -578,11 +627,22 @@ export class AgyHostDriver implements IProviderHostDriver {
       session.modelId = model;
     }
 
-    const blockKey = `agy-${appSessionId}-${++this.turnSerial}`;
-    this.activeTurns.set(appSessionId, { writer, blockKey, providerSessionId: acpSessionId });
+    // A turn's stream identity carries two levels: the turn, then the segment.
+    // `advanceSegment` bumps the segment at every tool frame, so the block key
+    // the client settles (and the history row it is replaced by) names the same
+    // step on both sides.
+    const turnKey = `agy-${appSessionId}-${++this.turnSerial}`;
+    const turnState: ActiveTurn = {
+      writer,
+      turnKey,
+      blockKey: `${turnKey}-1`,
+      segmentSerial: 1,
+      providerSessionId: acpSessionId,
+    };
+    this.activeTurns.set(appSessionId, turnState);
     this.addTurnLease(session);
     this.sink?.activity(appSessionId);
-    const { outcome } = beginAgyTurn(session, blockKey);
+    const { outcome } = beginAgyTurn(session, turnKey);
     // The prompt reply AND the interrupt path both settle the same turn; the
     // first settlement wins, and this await is what makes a cancel terminal
     // without waiting for a reply the server never sends.
@@ -597,7 +657,10 @@ export class AgyHostDriver implements IProviderHostDriver {
         settleAgyTurn(session, { stopReason: null, error: failure });
       });
     const finalOutcome = await outcome;
-    const stillThisTurn = this.activeTurns.get(appSessionId)?.blockKey === blockKey;
+    // Compared by the turn's identity, not by a block key: this turn may have
+    // advanced through several segments by the time it settles, and the key it
+    // started on no longer names the segment still open.
+    const stillThisTurn = this.activeTurns.get(appSessionId) === turnState;
     if (stillThisTurn) {
       this.removeTurnLease(session);
       this.activeTurns.delete(appSessionId);
@@ -606,7 +669,9 @@ export class AgyHostDriver implements IProviderHostDriver {
       writer.send(createAgyAcpStreamEnd({
         sessionId: appSessionId,
         providerSessionId: acpSessionId,
-        blockKey,
+        // The state object is this turn's own, even when a later turn has
+        // already replaced it in the map: settle exactly the segment still open.
+        blockKey: turnState.blockKey,
       }));
       const aborted = finalOutcome.stopReason === 'cancelled';
       if (finalOutcome.error) {

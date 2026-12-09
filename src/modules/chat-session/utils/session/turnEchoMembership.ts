@@ -110,30 +110,46 @@ function byTime(left: NormalizedMessage, right: NormalizedMessage): number {
 }
 
 /**
+ * The persisted row of the SAME turn that already carries this live assistant reply, or null.
+ *
+ * Text alone cannot answer it: two turns of one session routinely repeat the same words, so
+ * the search is scoped to the turn the live row belongs to. The row itself is returned — not
+ * just a yes/no — because the caller that retires the live copy needs to hand the block
+ * identity to the row that survives it (see `pruneRealtimeSupersededByServer`). A blank
+ * reply never matches: an empty assistant row is a stream placeholder, not content.
+ */
+export function findAssistantTextEchoInSameTurnOnServer(
+  message: NormalizedMessage,
+  serverMessages: NormalizedMessage[],
+  realtimeMessages: NormalizedMessage[],
+): NormalizedMessage | null {
+  const assistantText = (message.content || '').trim();
+  if (!assistantText) {
+    return null;
+  }
+
+  const rows = serverRowsOfSameTurn(message, serverMessages, realtimeMessages);
+  return (rows ?? []).find(
+    (serverMessage) =>
+      serverMessage.kind === 'text'
+      && serverMessage.role === 'assistant'
+      && (serverMessage.content || '').trim() === assistantText,
+  ) ?? null;
+}
+
+/**
  * Whether the persisted transcript already carries this live assistant reply.
  *
  * Used by `useSessionStore` for both the streaming `stream_delta` row and the finalized
  * `text` one: the echo may arrive on the socket before the stream settles, so both kinds ask
- * the same question. A blank reply never matches — an empty assistant row is a stream
- * placeholder, not content.
+ * the same question.
  */
 export function isAssistantTextEchoedInSameTurnOnServer(
   message: NormalizedMessage,
   serverMessages: NormalizedMessage[],
   realtimeMessages: NormalizedMessage[],
 ): boolean {
-  const assistantText = (message.content || '').trim();
-  if (!assistantText) {
-    return false;
-  }
-
-  const rows = serverRowsOfSameTurn(message, serverMessages, realtimeMessages);
-  return (rows ?? []).some(
-    (serverMessage) =>
-      serverMessage.kind === 'text'
-      && serverMessage.role === 'assistant'
-      && (serverMessage.content || '').trim() === assistantText,
-  );
+  return findAssistantTextEchoInSameTurnOnServer(message, serverMessages, realtimeMessages) !== null;
 }
 
 /**

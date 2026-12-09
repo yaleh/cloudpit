@@ -111,24 +111,12 @@ export function normalizeAgyTranscriptRow(
     normalized.push(thought);
   }
 
-  const toolCalls = readToolCalls(record);
-  if (toolCalls.length > 0) {
-    for (const [index, toolCall] of toolCalls.entries()) {
-      const toolId = `agy-tool-${stepIndex}-${index}`;
-      normalized.push(createNormalizedMessage({
-        id: toolId,
-        sessionId,
-        timestamp,
-        provider: PROVIDER,
-        kind: 'tool_use',
-        toolName: toolCall.name,
-        toolInput: toolCall.args,
-        toolId,
-      }));
-    }
-    return normalized;
-  }
-
+  // The step's prose comes BEFORE its tool rows, even when the step carries
+  // both. A `PLANNER_RESPONSE` that says something and then acts is two rows,
+  // and the reader must draw them in the order the live stream did: the driver
+  // closes a text segment when a tool frame arrives, so the streamed row for
+  // this prose settles before the call's row. Emitting only `tool_use` here (the
+  // old shape) silently dropped the sentence a reader watched stream in.
   const prose = readAgyTranscriptMessage(record);
   if (prose) {
     normalized.push(createNormalizedMessage({
@@ -139,6 +127,21 @@ export function normalizeAgyTranscriptRow(
       kind: 'text',
       role: 'assistant',
       content: prose.text,
+    }));
+  }
+
+  const toolCalls = readToolCalls(record);
+  for (const [index, toolCall] of toolCalls.entries()) {
+    const toolId = `agy-tool-${stepIndex}-${index}`;
+    normalized.push(createNormalizedMessage({
+      id: toolId,
+      sessionId,
+      timestamp,
+      provider: PROVIDER,
+      kind: 'tool_use',
+      toolName: toolCall.name,
+      toolInput: toolCall.args,
+      toolId,
     }));
   }
   return normalized;
