@@ -2,7 +2,7 @@
 id: gap-agy-acp-ceiling-bounds-wall-clock-not-progress
 title: agy ACP 2h 上限按墙钟计量而不是按进展：1190 step / 中位 1.00 s 步间隔、无一个 >120 s 静默的回合在最后一步后
   6.0 秒被砍（实测 16:31:34 落步、16:31:40 触发），改由「完成的工具调用」续期、静默才切
-status: ready
+status: done
 labels:
   - gap
   - defect
