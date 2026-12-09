@@ -2,7 +2,7 @@
 id: gap-resident-restore-stale-project-path-fallback
 title: resident-restore spawns with a deleted project_path and misreports it as
   provider-missing; fall back to a repo root or mark needs-rebind
-status: ready
+status: done
 labels:
   - gap
   - defect
