@@ -444,7 +444,20 @@ export function createSessionHostsRouter({
     // the read-only state it implies is the same.
     const occupancy = readSessionOccupancy?.() ?? null;
 
-    let sessions = rows().map((session) => toSessionHostStateView(session, running, occupancy));
+    // The rows are read once and both halves share that one read. The provider
+    // id map exists for the address projection: a freshly started resident host
+    // has announced no provider id yet (agy's is announced with the first turn),
+    // while the session the host serves already knows its provider id from the
+    // row — and that id is exactly what the provider's send verb takes. Keeping
+    // the fallback on the projection rather than on the wire's `providerSessionId`
+    // means the binding's own field still reports only what the runtime announced.
+    const sessionRows = rows();
+    const providerSessionIds = new Map<string, string | null>();
+    for (const session of sessionRows) {
+      providerSessionIds.set(session.appSessionId, session.providerSessionId ?? null);
+    }
+
+    let sessions = sessionRows.map((session) => toSessionHostStateView(session, running, occupancy));
 
     // A row that is per-run, has no live host and has no occupant says exactly
     // what a client already assumes of a session the listing does not mention
@@ -460,7 +473,10 @@ export function createSessionHostsRouter({
     const holding = options.holding;
     const shownHosts = holding === undefined ? hosts : hosts.filter((host) => host.bindings.has(holding));
 
-    response.json(createApiSuccessResponse({ hosts: shownHosts.map((host) => toHostView(host, resolveSendAddress)), sessions }));
+    response.json(createApiSuccessResponse({
+      hosts: shownHosts.map((host) => toHostView(host, resolveSendAddress, providerSessionIds)),
+      sessions,
+    }));
   };
 
   /**
@@ -632,7 +648,11 @@ function routeParameter(value: string | string[]): string {
 }
 
 /** Projects one manager record into the wire shape above. */
-function toHostView(host: ProcessHost, resolveSendAddress?: SendAddressResolver): HostView {
+function toHostView(
+  host: ProcessHost,
+  resolveSendAddress?: SendAddressResolver,
+  providerSessionIds?: ReadonlyMap<string, string | null>,
+): HostView {
   return {
     hostId: host.hostId,
     provider: host.provider,
@@ -643,7 +663,14 @@ function toHostView(host: ProcessHost, resolveSendAddress?: SendAddressResolver)
     closeReason: host.closeReason,
     closeDetail: host.closeDetail ?? null,
     bindings: [...host.bindings.values()].map((binding) =>
-      toBindingView(binding, host.provider, resolveSendAddress),
+      toBindingView(
+        binding,
+        host.provider,
+        resolveSendAddress,
+        // The row's id is only a fallback for the address; the binding's own
+        // field stays what the runtime announced.
+        binding.providerSessionId ?? providerSessionIds?.get(binding.appSessionId) ?? null,
+      ),
     ),
   };
 }
@@ -694,7 +721,9 @@ function toSessionHostStateView(
 function toBindingView(
   binding: SessionBinding,
   provider: LLMProvider,
-  resolveSendAddress?: SendAddressResolver,
+  resolveSendAddress: SendAddressResolver | undefined,
+  /** The provider id to resolve the address for: the binding's, else its row's. */
+  providerSessionId: string | null,
 ): BindingView {
   return {
     appSessionId: binding.appSessionId,
@@ -712,8 +741,6 @@ function toBindingView(
     // that still reads the Claude registry name keeps reading exactly what the
     // driver reported. The address is resolved per binding because it is a fact
     // about *this conversation*, not about the host.
-    sendAddress: resolveSendAddress
-      ? resolveSendAddress(provider, binding.providerSessionId)
-      : null,
+    sendAddress: resolveSendAddress ? resolveSendAddress(provider, providerSessionId) : null,
   };
 }

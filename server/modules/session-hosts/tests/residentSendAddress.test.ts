@@ -28,7 +28,7 @@ import {
   createAgyBrainSendAddressResolver,
   createSessionHostsRouter,
 } from '@/modules/session-hosts/index.js';
-import type { SessionHostManager } from '@/modules/session-hosts/index.js';
+import type { SessionHostManager, SessionHostStateReading } from '@/modules/session-hosts/index.js';
 import type { LLMProvider, ProcessHost, SessionBinding } from '@/shared/types.js';
 
 const APP_SESSION_ID = 'app-session-send-address';
@@ -45,6 +45,11 @@ type BindingWire = {
 type ListingWire = {
   data: { hosts: Array<{ bindings: BindingWire[] }> };
 };
+
+/** One session row, which is where the provider id survives a host that has not announced one. */
+function makeReading(provider: LLMProvider, providerSessionId: string | null): SessionHostStateReading {
+  return { appSessionId: APP_SESSION_ID, provider, mode: 'resident', providerSessionId };
+}
 
 /** One binding of the shape the manager keeps, with the two address facts filled. */
 function makeBinding(providerSessionId: string | null, peerName: string | null): SessionBinding {
@@ -88,10 +93,15 @@ function makeManager(host: ProcessHost): SessionHostManager {
  */
 async function readListing(
   host: ProcessHost,
+  reading: SessionHostStateReading,
   options: { resolveSendAddress?: ReturnType<typeof createAgyBrainSendAddressResolver> } = {},
 ): Promise<BindingWire> {
   const app = express();
-  app.use('/', createSessionHostsRouter({ sessionHostManager: makeManager(host), ...options }));
+  app.use('/', createSessionHostsRouter({
+    sessionHostManager: makeManager(host),
+    listSessions: () => [reading],
+    ...options,
+  }));
 
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -108,19 +118,22 @@ async function readListing(
   }
 }
 
-test('agy: brain/<id>/ exists => the conversation id is the send address', async () => {
+test('agy: brain/<id>/ exists => the row conversation id is the send address', async () => {
   const home = mkdtempSync(path.join(os.tmpdir(), 'agy-send-address-'));
   const brainRoot = path.join(home, 'brain');
   mkdirSync(path.join(brainRoot, CONVERSATION_ID), { recursive: true });
 
   try {
+    // The host has not announced a provider id yet — the state a freshly started
+    // resident agy host is in — so the address comes from the session row.
     const binding = await readListing(
-      makeHost('agy', makeBinding(CONVERSATION_ID, PEER_NAME)),
+      makeHost('agy', makeBinding(null, PEER_NAME)),
+      makeReading('agy', CONVERSATION_ID),
       { resolveSendAddress: createAgyBrainSendAddressResolver(brainRoot) },
     );
 
-    assert.equal(binding.providerSessionId, CONVERSATION_ID);
-    assert.equal(binding.sendAddress, CONVERSATION_ID, 'the disk says agy owns this conversation: publish its id');
+    assert.equal(binding.providerSessionId, null, "the binding's own field still reports only what the runtime announced");
+    assert.equal(binding.sendAddress, CONVERSATION_ID, 'the row knows the conversation: publish its id as the address');
     assert.equal(binding.peerName, PEER_NAME, 'peerName is untouched by the new field');
   } finally {
     rmSync(home, { recursive: true, force: true });
@@ -134,12 +147,31 @@ test('agy: brain/<id>/ missing => null, and peerName is still carried verbatim',
 
   try {
     const binding = await readListing(
-      makeHost('agy', makeBinding(CONVERSATION_ID, PEER_NAME)),
+      makeHost('agy', makeBinding(null, PEER_NAME)),
+      makeReading('agy', CONVERSATION_ID),
       { resolveSendAddress: createAgyBrainSendAddressResolver(brainRoot) },
     );
 
     assert.equal(binding.sendAddress, null, 'no directory means no address: do not publish a string that cannot be sent to');
     assert.equal(binding.peerName, PEER_NAME, 'the provider-native address being absent says nothing about peerName');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('the announced binding id wins over the row when the two differ', async () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), 'agy-send-address-'));
+  const brainRoot = path.join(home, 'brain');
+  mkdirSync(path.join(brainRoot, 'announced'), { recursive: true });
+
+  try {
+    const binding = await readListing(
+      makeHost('agy', makeBinding('announced', PEER_NAME)),
+      makeReading('agy', 'stale-row-id'),
+      { resolveSendAddress: createAgyBrainSendAddressResolver(brainRoot) },
+    );
+
+    assert.equal(binding.sendAddress, 'announced', 'a runtime announcement is the stronger address fact');
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
@@ -152,7 +184,8 @@ test('the agy resolver does not address another provider even with a matching di
 
   try {
     const binding = await readListing(
-      makeHost('claude', makeBinding(CONVERSATION_ID, PEER_NAME)),
+      makeHost('claude', makeBinding(null, PEER_NAME)),
+      makeReading('claude', CONVERSATION_ID),
       { resolveSendAddress: createAgyBrainSendAddressResolver(brainRoot) },
     );
 
@@ -164,7 +197,10 @@ test('the agy resolver does not address another provider even with a matching di
 });
 
 test('no resolver mounted => sendAddress is null, never an invented string', async () => {
-  const binding = await readListing(makeHost('agy', makeBinding(CONVERSATION_ID, PEER_NAME)));
+  const binding = await readListing(
+    makeHost('agy', makeBinding(null, PEER_NAME)),
+    makeReading('agy', CONVERSATION_ID),
+  );
   assert.equal(binding.sendAddress, null);
   assert.equal(binding.peerName, PEER_NAME);
 });
