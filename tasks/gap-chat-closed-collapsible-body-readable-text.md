@@ -67,6 +67,8 @@ extra:
 - **变更面**: `git diff` = `src/shared/ui/Collapsible.tsx` + 新判据文件 `src/modules/chat/tests/collapsibleClosedBody.test.tsx` + 本任务文件；未改 `CollapsibleDisplay.tsx`、`TOOL_CONFIGS`、`WorkSegmentRecord`。
 - **探针**: `tmp/probe-closed-body.mjs` / `tmp/probe-inspect.mjs`、两份读数与两张截图都在 `tmp/`（gitignored，不进 git）。探索期 `tmp/pw-selectall.mjs` 的 `hasToolSummary:false` 是探针设计缺陷（目标行不在挂载窗口内），不作为反证引用。
 
+- **共享原语的两个既有消费面回归**: 全量扫到 `src/modules/quay/tests/QuayPanel.test.tsx` 的移动端折叠契约原先断言「关闭时卡片 body 仍挂载、展开后是同一个节点」——那正是本任务要移除的旧语义，故按新不变式更新该臂：折叠态 `queryByTestId('quay-panel-task-ledger') === null`、展开时挂载、再折叠再展开内容一致；QuayPanel 40 tests 全绿。同时跑 quay/settings/ui-scenario/project-workspace 消费面 53 files / 365 tests 全绿。此文件因此进入 Touches。
+
 ## ADR-007 暗轴
 
 该轴仍暗,理由:本任务只改聊天折叠体的关闭态 DOM 挂载，未改模块分层或依赖图
@@ -77,6 +79,7 @@ extra:
 - src/shared/ui/Collapsible.tsx
 - src/modules/chat/tools/CollapsibleDisplay.tsx
 - src/modules/chat/tests/collapsibleClosedBody.test.tsx (new; 含原先探针的两条产品路径臂)
+- src/modules/quay/tests/QuayPanel.test.tsx (既有契约随共享折叠体新语义更新：折叠态不再挂载卡片 body)
 
 ## Notes
 
