@@ -45,6 +45,24 @@ const THOUGHT = 'the step decides to look at the fixture first';
 const BODY = 'the reply the thought produced';
 const BASE = Date.parse('2026-01-01T00:00:00.000Z');
 
+/**
+ * The five frames one turn's thought arrives in, as the defect screenshot showed them.
+ *
+ * They are separate `agent_thought_chunk` frames sharing the turn's THOUGHT key, not five
+ * thoughts: the client must fold them onto one row, in arrival order.
+ */
+const THOUGHT_FRAMES = [
+  'All',
+  'three tasks landed with real deliverables. Let',
+  'three tasks landed with real deliverables. Let',
+  'me verify the actual quality: run the tests, check ...',
+  'me check in parallel.',
+];
+/** The whole thought the frames add up to — what the history read records for the step. */
+const WHOLE_THOUGHT = THOUGHT_FRAMES.join('');
+/** The thought's own stream key, disjoint from the turn's text key (see the normalize test). */
+const THOUGHT_KEY = 'agy-s1#thought';
+
 const at = (offsetMs: number) => new Date(BASE + offsetMs).toISOString();
 
 const msg = (over: Partial<NormalizedMessage>): NormalizedMessage => ({
@@ -76,6 +94,16 @@ const liveThinkingRow = (id: string, content: string, offsetMs: number) => msg({
   kind: 'thinking',
   role: 'assistant',
   content,
+  timestamp: at(offsetMs),
+});
+
+/** One frame of the turn's thought, carrying the shared thought key the normalize layer mints. */
+const thoughtFrameRow = (id: string, content: string, offsetMs: number) => msg({
+  id,
+  kind: 'thinking',
+  role: 'assistant',
+  content,
+  blockKey: THOUGHT_KEY,
   timestamp: at(offsetMs),
 });
 
@@ -197,6 +225,103 @@ describe('a turn whose thought is drawn from its own history', () => {
     assert.ok(
       store.getMessages(SID).some((row) => row.id === 'rt-think-1'),
       `an unserved thought must survive the refresh, got: ${describeOrder(store.getMessages(SID))}`,
+    );
+  });
+
+  it('folds the frames of one thought onto a single row, in arrival order', async () => {
+    // THE DEFECT: every `agent_thought_chunk` frame of one turn was appended as its own
+    // thinking row, so one thought drew N "Thought for a few seconds" blocks.
+    const view = await freshStore([userRow('u1', -1000)]);
+    const store = view.result.current;
+
+    vi.setSystemTime(BASE + 100);
+    act(() => {
+      for (const [index, frame] of THOUGHT_FRAMES.entries()) {
+        store.appendRealtime(SID, thoughtFrameRow(`rt-thought-frame-${index}`, frame, 100 + index));
+      }
+    });
+
+    const thoughts = store.getMessages(SID).filter((row) => row.kind === 'thinking');
+    assert.equal(
+      thoughts.length,
+      1,
+      `one turn's thought is ONE block, got: ${describeOrder(store.getMessages(SID))}`,
+    );
+    assert.equal(
+      thoughts[0].content,
+      WHOLE_THOUGHT,
+      'the folded row must carry every frame\'s text, in arrival order',
+    );
+  });
+
+  it('retires the folded live thought once the history carries its whole text', async () => {
+    // THE SECOND SYMPTOM: after a refresh the fragments stayed AND the whole thought was
+    // drawn again. Folding the frames first makes the live row's text the step's own
+    // `thinking`, so the history read can retire it exactly as it retires a single row.
+    const view = await freshStore([userRow('u1', -1000)]);
+    const store = view.result.current;
+
+    vi.setSystemTime(BASE + 100);
+    act(() => {
+      for (const [index, frame] of THOUGHT_FRAMES.entries()) {
+        store.appendRealtime(SID, thoughtFrameRow(`rt-thought-frame-${index}`, frame, 100 + index));
+      }
+    });
+    assert.equal(store.getMessages(SID).filter((row) => row.kind === 'thinking').length, 1);
+
+    sessionMessages.mockResolvedValue(historyOf([
+      userRow('u1', -1000),
+      serverThinkingRow('agy-thinking-1', WHOLE_THOUGHT, 0),
+      serverBodyRow('agy-assistant-1', BODY, 0),
+    ]));
+    await act(async () => {
+      await store.fetchFromServer(SID, { limit: 20, offset: 0 });
+    });
+
+    const rows = store.getMessages(SID);
+    assert.equal(
+      rows.filter((row) => row.kind === 'thinking').length,
+      1,
+      `after the refresh the turn must still draw one thought, got: ${describeOrder(rows)}`,
+    );
+    assert.equal(
+      rows.find((row) => row.kind === 'thinking')?.content,
+      WHOLE_THOUGHT,
+      'the surviving row is the history\'s whole thought',
+    );
+  });
+
+  it('keeps two thoughts separated by a tool call as two blocks', async () => {
+    // The fold is per segment, not per turn: think → act → think again is two blocks.
+    const view = await freshStore([userRow('u1', -1000)]);
+    const store = view.result.current;
+
+    vi.setSystemTime(BASE + 100);
+    act(() => {
+      store.appendRealtime(SID, thoughtFrameRow('rt-thought-a1', 'first thought: ', 100));
+      store.appendRealtime(SID, thoughtFrameRow('rt-thought-a2', 'inspect the fixture', 101));
+    });
+    act(() => {
+      store.appendRealtime(SID, msg({
+        id: 'call-1',
+        kind: 'tool_use',
+        role: 'assistant',
+        toolId: 'call-1',
+        toolName: 'run_command',
+        toolInput: { CommandLine: 'echo hi' },
+        timestamp: at(110),
+      }));
+    });
+    act(() => {
+      store.appendRealtime(SID, thoughtFrameRow('rt-thought-b1', 'second thought: ', 120));
+      store.appendRealtime(SID, thoughtFrameRow('rt-thought-b2', 'the tool call is done', 121));
+    });
+
+    const thoughts = store.getMessages(SID).filter((row) => row.kind === 'thinking');
+    assert.deepEqual(
+      thoughts.map((row) => row.content),
+      ['first thought: inspect the fixture', 'second thought: the tool call is done'],
+      `think → act → think must draw two blocks, got: ${describeOrder(store.getMessages(SID))}`,
     );
   });
 });

@@ -1615,6 +1615,47 @@ export function useSessionStore() {
    * timestamp), which is the same join the persisted row makes on the next
    * refresh, so the block is one row in all three states.
    */
+/**
+ * Kinds that end a thought's accumulation even when the next frame carries the
+ * same block key.
+ *
+ * A turn may think, act, then think again (a tool call between the two
+ * segments). Those are two blocks, not one: folding the second into the first
+ * would delete the boundary the tool row draws between them. Every other row
+ * kind (a body `stream_delta` flush, an optimistic echo) does not end a thought:
+ * the frames of one thought are delivered back to back, and a render flush that
+ * lands between two of them is not a new thought.
+ */
+const THOUGHT_SEGMENT_BREAKERS = new Set(['tool_use', 'tool_result']);
+
+/**
+ * The live thought row the given thought frame continues, or -1.
+ *
+ * Selected by block key, from the end: the newest row minted under the same
+ * thought key. A tool row after it starts a new segment; anything else between
+ * two frames is a render-side row and does not. The row keeps its own id and
+ * timestamp — it is the transcript's React key — and each frame's text is
+ * appended onto it, so N frames of one thought are drawn as one block.
+ */
+function liveThoughtRowToExtend(
+  messages: NormalizedMessage[],
+  blockKey: string,
+): number {
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index];
+    if (message.kind !== 'thinking' || message.blockKey !== blockKey) {
+      continue;
+    }
+    for (let later = index + 1; later < messages.length; later++) {
+      if (THOUGHT_SEGMENT_BREAKERS.has(messages[later].kind)) {
+        return -1;
+      }
+    }
+    return index;
+  }
+  return -1;
+}
+
   const appendRealtime = useCallback((sessionId: string, msg: NormalizedMessage) => {
     const slot = getSlot(sessionId);
     const normalizedMessage =
@@ -1634,6 +1675,27 @@ export function useSessionStore() {
         slot.realtimeMessages = [...slot.realtimeMessages];
         slot.realtimeMessages[liveIndex] = settled;
         slot.blockKeyByRowId.set(settled.id, settled.blockKey as string);
+        recomputeMergedIfNeeded(slot);
+        notify(sessionId);
+        return;
+      }
+    }
+
+    // A turn's thought arrives as many `agent_thought_chunk` frames, all
+    // carrying the same thought key. Fold them onto the row the first frame
+    // minted — appending each frame's text in arrival order — so the turn draws
+    // ONE thought block rather than one block per frame. A tool row between two
+    // segments ends the fold: thinking, acting, thinking again is two blocks.
+    if (normalizedMessage.kind === 'thinking' && normalizedMessage.blockKey) {
+      const thoughtIndex = liveThoughtRowToExtend(slot.realtimeMessages, normalizedMessage.blockKey);
+      if (thoughtIndex >= 0) {
+        const existing = slot.realtimeMessages[thoughtIndex];
+        const merged: NormalizedMessage = {
+          ...existing,
+          content: (existing.content ?? '') + (normalizedMessage.content ?? ''),
+        };
+        slot.realtimeMessages = [...slot.realtimeMessages];
+        slot.realtimeMessages[thoughtIndex] = merged;
         recomputeMergedIfNeeded(slot);
         notify(sessionId);
         return;

@@ -20,6 +20,22 @@ import type { AgyAcpUpdate } from './agy-acp-client.js';
 
 const PROVIDER = 'agy' as const;
 
+/** Separates a turn's thought identity from the key its text block uses. */
+const THOUGHT_BLOCK_KEY_SUFFIX = '#thought';
+
+/**
+ * The stream key a turn's thought frames share.
+ *
+ * It names the thought's OWN accumulation, not the turn's text block: the store
+ * selects a text block's row by `blockKey` and refuses to write into a row of
+ * another kind, so a thought that carried the text key would swallow the whole
+ * reply body (the regression `ce6f8ee9f` fixed). The suffix makes the two
+ * namespaces disjoint by construction — a text key can never equal this value.
+ */
+export function agyThoughtBlockKey(blockKey: string): string {
+  return `${blockKey}${THOUGHT_BLOCK_KEY_SUFFIX}`;
+}
+
 export type AgyAcpNormalizeOptions = {
   /** The app session id, used when the frame does not name one. */
   sessionId: string;
@@ -116,15 +132,16 @@ export function normalizeAgyAcpUpdate(
     if (!text) {
       return [];
     }
-    // Deliberately key-less: `blockKey` names the turn's *text* block, which is
-    // the row `stream_end` settles. Carrying it here made the store find the
-    // settled `thinking` row when the first `agent_message_chunk` arrived and
-    // bail out because that row is not a `stream_delta` — so the whole answer
-    // body was dropped from the live view. Thoughts are one-shot rows; only
-    // the text stream may hold the key.
+    // A thought carries its OWN key, disjoint from the text block's: the client
+    // folds every frame of this turn's thought under it into one row, while
+    // `updateStreaming` keeps selecting the text row by the text key alone. A
+    // thought that carried the text key would be found when the first body
+    // delta arrived, and — because it is not a `stream_delta` — the whole answer
+    // body was dropped from the live view (the `ce6f8ee9f` regression).
     return [createNormalizedMessage({
       ...base,
       kind: 'thinking',
+      blockKey: agyThoughtBlockKey(options.blockKey),
       role: 'assistant',
       content: text,
     })];
