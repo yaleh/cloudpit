@@ -61,3 +61,11 @@ extra:
 - server/modules/providers/tests/agy-contract.test.ts
 - server/modules/providers/tests/agy-turn-segments.test.ts
 - src/modules/chat/tests/turnEchoMembership.test.ts
+
+## Blocker
+
+**2026-12-09T22:48:56.297Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/modules/providers/list/agy/host/agy-host-driver.provider.ts 923→927 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=lint,server/shared/tests/architecture-ratchet.test.ts,lint,server/shared/tests/architecture-ratchet.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：f363e21a-8b91-44fb-9184-c17d80e0a15e
