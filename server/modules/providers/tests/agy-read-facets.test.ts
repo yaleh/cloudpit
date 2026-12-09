@@ -401,6 +401,88 @@ test('skills cover `.agents/skills`, installed plugins and the bundled builtin t
   }
 });
 
+test('a malformed skill front matter is skipped with a located warning, never silently', async () => {
+  const sandbox = await createSandbox();
+  try {
+    const workspace = path.join(sandbox.dir, 'workspace');
+    const pluginSkillsRoot = path.join(
+      sandbox.home,
+      '.gemini',
+      'config',
+      'plugins',
+      'quay',
+      'skills',
+    );
+    const writeSkill = async (directory: string, content: string): Promise<void> => {
+      await mkdir(directory, { recursive: true });
+      await writeFile(path.join(directory, 'SKILL.md'), content);
+    };
+
+    const validSkillPath = path.join(pluginSkillsRoot, 'execute', 'SKILL.md');
+    await writeSkill(
+      path.join(pluginSkillsRoot, 'execute'),
+      '---\nname: execute\ndescription: execute description\n---\nbody\n',
+    );
+    // The unquoted `: ` in the description value makes js-yaml read it as the start of a
+    // nested mapping. This is the shape that silently dropped
+    // quay-webui-bootstrap-methodology from the menu before the fix.
+    const malformedSkillPath = path.join(pluginSkillsRoot, 'broken-front-matter', 'SKILL.md');
+    await writeSkill(
+      path.join(pluginSkillsRoot, 'broken-front-matter'),
+      [
+        '---',
+        'name: broken-front-matter',
+        'description: Reference material (dual mandatory checks: mechanical threshold',
+        '---',
+        'body',
+        '',
+      ].join('\n'),
+    );
+
+    const previousHome = process.env.HOME;
+    const warnings: string[] = [];
+    const originalWarn = console.warn;
+    process.env.HOME = sandbox.home;
+    console.warn = (...args: unknown[]) => {
+      warnings.push(args.map(String).join(' '));
+    };
+    try {
+      const skills = await new AgySkillsProvider().listSkills({ workspacePath: workspace });
+      const commands = skills.map((skill) => skill.command).sort();
+      assert.deepEqual(
+        commands,
+        ['/quay:execute'],
+        'the malformed skill is skipped and the valid sibling still surfaces',
+      );
+      const executeSkill = skills.find((skill) => skill.name === 'execute');
+      assert.equal(executeSkill?.scope, 'plugin', 'a valid plugin skill keeps its plugin scope');
+      assert.equal(executeSkill?.pluginName, 'quay', 'a valid plugin skill keeps its plugin name');
+
+      const locatedWarning = warnings.find(
+        (line) => line.includes(malformedSkillPath)
+          && line.includes('incomplete explicit mapping pair'),
+      );
+      assert.ok(
+        locatedWarning,
+        `expected a warning naming ${malformedSkillPath} and the parser error; saw: ${warnings.join(' | ')}`,
+      );
+      assert.ok(
+        !warnings.some((line) => line.includes(validSkillPath)),
+        'the valid skill must not be reported as skipped',
+      );
+    } finally {
+      console.warn = originalWarn;
+      if (previousHome === undefined) {
+        delete process.env.HOME;
+      } else {
+        process.env.HOME = previousHome;
+      }
+    }
+  } finally {
+    await sandbox.dispose();
+  }
+});
+
 test('transcript rows parse to prose, with tool output kept out of the conversation', () => {
   const rows = readFixtureRows();
   assert.ok(rows.length >= 6);
