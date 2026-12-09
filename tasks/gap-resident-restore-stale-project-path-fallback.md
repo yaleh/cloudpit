@@ -174,11 +174,3 @@ server/modules/session-hosts/tests/resident-restore.service.test.ts
 ## ADR-007 暗轴记录
 
 该轴仍暗,理由:本任务只在 resident-restore 候选选择里增加 project_path 存在性预检，未引入或测量依赖图（L_D）与目标图（L_G）读数。
-
-## Blocker
-
-**2026-12-09T04:38:33.717Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/index.ts 2993→2996 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
-- run_id：wk-prod-anchor
-- session_id：3c332c4b-ded6-4860-8be5-878de5102ef0
