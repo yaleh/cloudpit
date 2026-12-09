@@ -1,7 +1,7 @@
 ---
 id: gap-agy-provider-official-logo
 title: Antigravity provider 标识：用官方 SVG（用户 PNG 回退）替换手绘 AgyLogo，保留比例与无障碍名称
-status: ready
+status: done
 labels:
   - gap
   - defect
