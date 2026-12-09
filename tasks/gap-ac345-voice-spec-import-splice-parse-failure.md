@@ -2,7 +2,7 @@
 id: gap-ac345-voice-spec-import-splice-parse-failure
 title: "AC-345 判据红：AC-323 机械改动把 publishVoiceUpstreamEndpoint import 拼进既有 import
   块，Playwright 解析失败（Total: 0 tests）——恢复 7 个 voice spec 的 import 并复跑八用例"
-status: todo
+status: ready
 labels:
   - gap
   - defect
