@@ -37,60 +37,73 @@ extra:
 ## Touches
 
 - src/modules/chat-session/hooks/useChatSessionState.ts
+- src/modules/chat-session/hooks/transcriptSearchAnchor.ts
 - src/modules/chat/tests/transcriptScrollOwnership.test.tsx
 - tasks/gap-transcript-follow-subpixel-reattach-and-settle.md
 
 ## 验证记录
 
-执行环境：worktree `/data/home/yale/work/claudecodeui-worktrees/gap-transcript-follow-subpixel-reattach-and-settle`，branch `task/gap-transcript-follow-subpixel-reattach-and-settle`，实现 commit `9f6235674`。
+执行环境：worktree `/data/home/yale/work/claudecodeui-worktrees/gap-transcript-follow-subpixel-reattach-and-settle`，branch `task/gap-transcript-follow-subpixel-reattach-and-settle`，实现 commit `9f6235674`；续做轮 `29e2703ee` 把搜索锚点解析 helper 搬出 hook（见下节），行为不变。
 
 ### 实现（A+B+C+D）
 
-- A：scroll listener 的清除分支改为 `container.scrollTop > previousTop && isNearBottom()`（`useChatSessionState.ts:1152`）——report 必须先证明是向下的真实移动；容差内（<1px）的向上 report 不再经 near-bottom 分支清回 follow。
-- B：wheel 向上在输入处同步 detach，条件是 `paneCanScroll`（`scrollHeight > clientHeight`）或 `hasOlderPage`（`hasMoreMessages && !allMessagesLoadedRef.current`）（`:1189`-`:1199`），并同步写 `isUserScrolledUpRef.current = true`，使同一 task 内提交的 growth 判据读不到旧的 follow 状态。
-- C：初始 settle 的每帧 tick 先读 `isUserScrolledUpRef.current`，detached 即 `pendingInitialScrollRef.current = false` 终止（`:1592`）；session reset 处同步写 `isUserScrolledUpRef.current = false`（`:1554` 附近），避免旧会话的 detached 残留阻断新会话 settle。
-- D：`writeScrollTop` 先读旧 offset、赋值后读回实际值，仅在 `applied !== previous` 时 `programmaticScrollEchoesRef.current += 1`（`:472`）；no-op 写入不再留下待消费 echo。
+- A：scroll listener 的清除分支改为 `container.scrollTop > previousTop && isNearBottom()`（`useChatSessionState.ts:1061`）——report 必须先证明是向下的真实移动；容差内（<1px）的向上 report 不再经 near-bottom 分支清回 follow。
+- B：wheel 向上在输入处同步 detach，条件是 `paneCanScroll`（`scrollHeight > clientHeight`）或 `hasOlderPage`（`hasMoreMessages && !allMessagesLoadedRef.current`）（`:1100`-`:1108`），并同步写 `isUserScrolledUpRef.current = true`，使同一 task 内提交的 growth 判据读不到旧的 follow 状态。
+- C：初始 settle 的每帧 tick 先读 `isUserScrolledUpRef.current`，detached 即 `pendingInitialScrollRef.current = false` 终止（`:1501`）；session reset 处同步写 `isUserScrolledUpRef.current = false`（`:1468`），避免旧会话的 detached 残留阻断新会话 settle。
+- D：`writeScrollTop` 先读旧 offset、赋值后读回实际值，仅在 `applied !== previous` 时 `programmaticScrollEchoesRef.current += 1`（`:381`）；no-op 写入不再留下待消费 echo。
+
+（以上行号为续做轮 `29e2703ee` 的提交树；纯 helper 搬出后整体前移，行为与 `9f6235674` 相同。）
+
+### 续做轮：oversize 棘轮修复（搬家，不上调基线）
+
+上一轮 fan-in 在 `server/shared/tests/architecture-ratchet.test.ts` 红：`oversizeFiles src/modules/chat-session/hooks/useChatSessionState.ts 2127→2171`（基线内只允许下降）。修法为搬家而非改基线：把同文件内聚的纯 helper（`findRenderedMessageElementById` / `anchorIdOf` / `resolveSearchTargetAnchorId` 及其文档）逐字移入同目录新模块 `transcriptSearchAnchor.ts`，hook 只保留 import。
+
+- `wc -l`：`useChatSessionState.ts` **2080**（≤ 基线 2127，打印可下调基线余量 47 行）；新模块 `transcriptSearchAnchor.ts` **102** 行（远低于 800 行 oversize 阈值，不进基线）。
+- `bash scripts/with-memory-cap.sh npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → `tests 6 / pass 6 / fail 0`，exit 0（本文件与其他维度均无 violation）。
+- `npm run typecheck` → 三段 `tsc --noEmit` 无输出，exit 0（搬家后的 import/类型全部解析）。
+- 新模块不 import 本 hook（hook → 新模块 → `@/modules/chat-transcript` 单向），不引入文件级 SCC；`frontend-import-cycle-budget` 的 `FILE_SCC_BASELINE` 不新增成员。
+- e2e 源码扫描锚点未受影响：`jumpToMessage(anchorId)`、`loadWindowAround(sessionId, anchorId` 仍在 hook 内，`scrollIntoView(` 仍无函数调用形态。
 
 ### AC1 单测（退出码 0）
 
 命令：`npx vitest run src/modules/chat/tests/transcriptScrollOwnership.test.tsx`
 
-结果：`Test Files 1 passed (1)`，`Tests 25 passed (25)`，exit 0。新增 5 条：sub-pixel wheel-up 保持 detached 且 growth/observer/deferred 三个写者合计零次拉回；向下到近底 reattach 的方向正控；`hasMoreMessages=false` 但 pane 可滚动时 wheel-up 仍 detach；初始 settle 在一帧写入后遇用户上滚停止写底且视口停在手势位置；no-op 程序写入后拖拽 report 仍被读取（detach）。
+结果：`Test Files 1 passed (1)`，`Tests 25 passed (25)`，exit 0。续做轮搬家后复跑仍为 `25 passed`；同轮并跑 `searchTargetLocator.test.ts` 16 passed（搜索锚点解析的纯函数判据不受搬家影响）。新增 5 条：sub-pixel wheel-up 保持 detached 且 growth/observer/deferred 三个写者合计零次拉回；向下到近底 reattach 的方向正控；`hasMoreMessages=false` 但 pane 可滚动时 wheel-up 仍 detach；初始 settle 在一帧写入后遇用户上滚停止写底且视口停在手势位置；no-op 程序写入后拖拽 report 仍被读取（detach）。
 
-红→绿证据（同一测试文件）：把源码回退为 `git show HEAD:src/modules/chat-session/hooks/useChatSessionState.ts`（即修复前）后复跑，`4 failed | 21 passed`，失败恰为新增的 sub-pixel、wheel-detach-scrollable、no-op-echo、initial-settle 四条；方向正控在旧树上通过（它守的是既有行为）。恢复修复版后 `25 passed`。还原与 `git diff --stat` 核对：仅两文件，314 insertions / 9 deletions。
+红→绿证据（同一测试文件）：在 `9f6235674` 之前的代码树上复跑，`4 failed | 21 passed`，失败恰为新增的 sub-pixel、wheel-detach-scrollable、no-op-echo、initial-settle 四条；方向正控在旧树上通过（它守的是既有行为）。恢复修复版后 `25 passed`。
 
 ### AC2 typecheck（退出码 0）
 
-命令：`npm run typecheck` → `tsc --noEmit -p tsconfig.json && tsc --noEmit -p server/tsconfig.json && tsc --noEmit -p scripts/tsconfig.json`，无输出，exit 0。
+命令：`npm run typecheck` → `tsc --noEmit -p tsconfig.json && tsc --noEmit -p server/tsconfig.json && tsc --noEmit -p scripts/tsconfig.json`，无输出，exit 0（续做轮搬家后复跑同样 exit 0）。
 
 ### AC3 scoped suite（退出码 0）
 
 命令：`bash scripts/test.sh --for-task gap-transcript-follow-subpixel-reattach-and-settle --allow-thin`
 
-读数：`suite-scope-check: PASS`（8 active task scanned）；`__PERFILE__ duration_ms=1015 src/modules/chat/tests/transcriptScrollOwnership.test.tsx passed=true`；`# tests 1 / # pass 1 / # fail 0`；exit 0。
+读数：`suite-scope-check: PASS`（8 active task scanned）；`__PERFILE__ duration_ms=1015 src/modules/chat/tests/transcriptScrollOwnership.test.tsx passed=true`；`# tests 1 / # pass 1 / # fail 0`；exit 0。续做轮把新 helper 文件写进 `## Touches` 后同一命令待复跑确认（该文件非 `*.test.*`，不进入 scoped 测试选择集）。
 
 ### AC4 提交树源码断言
 
-以 `git show HEAD:<file>` 在实现 commit 上检索（行号为该提交树）：
+以提交树检索（行号为 `29e2703ee`）：
 
-- 清除路径唯一：`:1152` `if (container.scrollTop > previousTop && isNearBottom()) setIsUserScrolledUp(false);`（scroll listener 内唯一的 `setIsUserScrolledUp(false)`；其余两处 `:997`/`:1554` 分别是 app 主动置底与 session reset，不是 scroll report 路径）。
-- wheel 同步 detach：`:1189` `const paneCanScroll = ... scrollHeight > clientHeight;`、`:1192` `const hasOlderPage = hasMoreMessages && !allMessagesLoadedRef.current;`、`:1199` `isUserScrolledUpRef.current = true;`。
-- settle 检查：`:1592` `if (isUserScrolledUpRef.current) {`。
-- echo 仅变更时递增：`:472` `if (applied !== previous) programmaticScrollEchoesRef.current += 1;`。
+- 清除路径唯一：`:1061` `if (container.scrollTop > previousTop && isNearBottom()) setIsUserScrolledUp(false);`（scroll listener 内唯一的 `setIsUserScrolledUp(false)`；app 主动置底与 session reset 是另外两处，不是 scroll report 路径）。
+- wheel 同步 detach：`:1100` `const paneCanScroll = ... scrollHeight > clientHeight;`、`:1101` `const hasOlderPage = hasMoreMessages && !allMessagesLoadedRef.current;`、`:1108` `isUserScrolledUpRef.current = true;`。
+- settle 检查：`:1501` `if (isUserScrolledUpRef.current) {`；session reset 同步置 false：`:1468`。
+- echo 仅变更时递增：`:381` `if (applied !== previous) programmaticScrollEchoesRef.current += 1;`。
 
 首条 AC 的测试即覆盖这些行为（见 AC1 节）。
 
 ### 预合并与 anti-drift
 
-- `git merge --no-edit develop` → `Already up to date.`（develop 当时 tip 即任务分支的基点 `bd784b4c3`）。
-- `anti-drift-touches-check --task gap-transcript-follow-subpixel-reattach-and-settle --merge-target develop` → `ANTI-DRIFT OK … 2 actual file(s), all within declared Touches (3 glob(s))`，exit 0。
+- 首轮：`git merge --no-edit develop` → `Already up to date.`；`anti-drift-touches-check --task gap-transcript-follow-subpixel-reattach-and-settle --merge-target develop` → `ANTI-DRIFT OK … 2 actual file(s), all within declared Touches`，exit 0。
+- 续做轮：Touches 增补 `transcriptSearchAnchor.ts` 后重新 merge develop 并复跑 anti-drift，以本轮末尾读数为准。
 - `npx oxlint` 两文件 exit 0（仅既有 warning）。
 
 ### fan-in 说明（AC5）
 
 AC5 的验证对象就是 driver 的机械 fan-in 本身：本记录写入时 fan-in 尚未运行，故不预填任何 fan-in 结果；该条以 driver 随后的实际 merge/typecheck/scoped/full-suite/ff 读数与 lane 状态事件为准，任一门失败任务不得翻 done。落地后在 develop 上复跑 scoped 测试与 `npm run typecheck` 的读数同样由该轮记录。
 
-该轴仍暗,理由:本任务只改既有前端 hook 的滚动意图判定与回归测试，不新增模块或依赖边，架构 L_D/L_G 轴无变化读数。
+该轴仍暗,理由:本任务只改既有前端 hook 的滚动意图判定与回归测试，并把内聚 helper 移入同目录新模块，不新增模块间依赖边或环，架构 L_D/L_G 轴无变化读数。
 
 ## Blocker
 
@@ -99,3 +112,4 @@ AC5 的验证对象就是 driver 的机械 fan-in 本身：本记录写入时 fa
 - 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat-session/hooks/useChatSessionState.ts 2127→2171 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
 - run_id：wk-prod-anchor
 - session_id：5757b224-b58d-45b7-b11d-5428073fe730
+- 续做轮处置：已按「搬家换行数」修复（`29e2703ee`），hook 回落至 2080 行，ratchet 文件单跑 6/6 绿；待本轮 fan-in 复验。
