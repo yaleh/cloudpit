@@ -314,8 +314,12 @@ describe('locale key sets', () => {
   // Re-measured again on 2026-12-08 when the agy (Antigravity) provider
   // registered its `messageTypes.agy` label in every locale (task
   // agy-provider-m1-read-facets); the pin still catches any later accidental add.
-  const EN_KEY_SET_DIGEST = 'c51aa8f87591e89951c9643f9854cec7b103b65a432c99a2291d605c39e661f7';
-  const ZH_KEY_SET_DIGEST = '1e9f7160fddb71e01d2988ccf40e620ceecfada990a3432b75df5af1d44c8e79';
+  // Re-measured again on 2026-12-09 when the agy composer cross-profile rebind
+  // added the `composer.serviceProfileRebind` block to every locale (task
+  // gap-agy-composer-service-profile-rebind); the pin still catches any later
+  // accidental add.
+  const EN_KEY_SET_DIGEST = '05255836cb8e1b5cb202e1aaf596e9519d22ecb4259ccd6766b726c77681dd57';
+  const ZH_KEY_SET_DIGEST = '92b2b4c09acc25663993c35c35b7cdee923206c0ae2e3004c9528fab12dfcbd3';
 
   it('keeps the en and zh-CN key sets unchanged', () => {
     assert.equal(digestOf(enChat), EN_KEY_SET_DIGEST, 'en key set unchanged');
