@@ -13,7 +13,11 @@ import { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/toke
 
 import { createCachedDiffCalculator } from '@/modules/chat-transcript';
 import { resolveSearchWindowSize } from '@/modules/chat-transcript';
-import { collapseMonitorEventRows, normalizedToChatMessages } from '@/modules/chat-session/hooks/useChatMessages';
+import {
+  applyDerivedSendFailure,
+  collapseMonitorEventRows,
+  normalizedToChatMessages,
+} from '@/modules/chat-session/hooks/useChatMessages';
 import type { SearchTarget } from '@/modules/chat-transcript';
 import { readSelectedProvider } from '@/shared/settings/selectedProvider';
 const INITIAL_VISIBLE_MESSAGES = 100;
@@ -432,11 +436,16 @@ export function useChatSessionState({
           ...(failure.message ? { sendFailureMessage: failure.message } : {}),
         };
       });
+    // A user turn answered only by an error (no assistant row) is failed even
+    // when this client never saw it as a live row — the persisted form a reload
+    // rebuilds has no client id to mark, so the derivation is what keeps the
+    // failure visible across a reload.
+    const withDerivedFailures = applyDerivedSendFailure(annotated);
     // Show pending user message when no session data exists yet (new session, pre-backend-response)
-    if (pendingUserMessage && annotated.length === 0) {
+    if (pendingUserMessage && withDerivedFailures.length === 0) {
       return [pendingUserMessage];
     }
-    return annotated;
+    return withDerivedFailures;
   }, [visibleStoreMessages, pendingUserMessage, failedUserTurns]);
 
   /* ---------------------------------------------------------------- */

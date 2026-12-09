@@ -23,7 +23,7 @@ import type {
 import { useChatProviderState } from '@/modules/chat-session';
 import { useScheduledMessages } from '@/modules/chat-composer';
 import { useChatSessionState } from '@/modules/chat-session';
-import { findUnansweredOptimisticUserRow } from '@/modules/chat-session';
+import { findUnansweredUserTurn } from '@/modules/chat-session';
 import { useInputOutline } from '@/modules/chat-support';
 import { InputOutlineDrawer } from '@/modules/chat-support';
 import { useChatRealtimeHandlers } from '@/modules/chat-session';
@@ -1055,7 +1055,7 @@ function ChatInterface({
     if (!viewedSessionId || runFailure.sessionId !== viewedSessionId) {
       return;
     }
-    const unanswered = findUnansweredOptimisticUserRow(chatMessages);
+    const unanswered = findUnansweredUserTurn(chatMessages);
     if (!unanswered?.id) {
       return;
     }

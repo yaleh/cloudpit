@@ -6,7 +6,7 @@
  * contract, through the shipped pieces:
  *
  *   - the real `useChatRealtimeHandlers` reports both frames as run failures;
- *   - `findUnansweredOptimisticUserRow` chooses exactly the optimistic user row
+ *   - `findUnansweredUserTurn` chooses exactly the optimistic user row
  *     whose turn produced no assistant answer — and none when one did;
  *   - the shipped `MessageComponent` draws that row as failed, with the stable
  *     code and a retry action;
@@ -26,7 +26,8 @@ import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import { useChatComposerState } from '@/modules/chat-composer';
 import {
-  findUnansweredOptimisticUserRow,
+  applyDerivedSendFailure,
+  findUnansweredUserTurn,
   useChatRealtimeHandlers,
 } from '@/modules/chat-session';
 import type { SessionStore } from '@/modules/chat-session';
@@ -170,10 +171,10 @@ test('a pre-turn error marks the optimistic row failed and offers retry', async 
       timestamp: '2026-12-09T13:39:31.500Z',
     } as ChatMessage,
   ];
-  const unanswered = findUnansweredOptimisticUserRow(rows);
+  const unanswered = findUnansweredUserTurn(rows);
   assert.equal(unanswered?.id, 'local_1700000000000_abc123', 'the optimistic user row is the failed turn');
   assert.equal(
-    findUnansweredOptimisticUserRow([
+    findUnansweredUserTurn([
       userRow(),
       { type: 'assistant', content: 'an answer did arrive', timestamp: '2026-12-09T13:39:32.000Z' } as ChatMessage,
     ]),
@@ -181,15 +182,32 @@ test('a pre-turn error marks the optimistic row failed and offers retry', async 
     'a turn that did answer is never marked failed by a later error frame',
   );
   assert.equal(
-    findUnansweredOptimisticUserRow([
-      userRow({ id: 'server_row', content: 'historical user turn' }),
+    findUnansweredUserTurn([
+      userRow({ id: 'server_row', content: 'a prompt the provider persisted before it failed' }),
       { type: 'error', content: 'old error', timestamp: '2026-12-09T13:39:32.000Z' } as ChatMessage,
-    ]),
-    null,
-    'a server-loaded history row is not this client’s optimistic echo',
+    ])?.id,
+    'server_row',
+    'a prompt persisted before the failure is still the unanswered turn',
   );
 
-  // 3. The shipped row draws the failure with its code and a retry action.
+  // 3. The persisted transcript derives the same failure: a user turn answered
+  //    only by an error row is failed even after a reload rebuilt it without the
+  //    client id the optimistic echo carried.
+  const derived = applyDerivedSendFailure([
+    { type: 'assistant', content: 'an earlier answer', timestamp: '2026-12-09T13:39:30.000Z' } as ChatMessage,
+    userRow({ id: undefined, content: 'the message the provider persisted then failed' }),
+    { type: 'error', content: 'agy failed before the first prompt', timestamp: '2026-12-09T13:39:31.500Z' } as ChatMessage,
+  ]);
+  assert.equal(derived[1].sendFailed, true, 'a user turn answered only by an error is failed');
+  assert.equal(derived[0].sendFailed, undefined, 'an earlier answered turn is untouched');
+  const answered = applyDerivedSendFailure([
+    userRow({ id: undefined }),
+    { type: 'error', content: 'a mid-run stderr line', timestamp: '2026-12-09T13:39:31.500Z' } as ChatMessage,
+    { type: 'assistant', content: 'the answer did arrive', timestamp: '2026-12-09T13:39:32.000Z' } as ChatMessage,
+  ]);
+  assert.equal(answered[0].sendFailed, undefined, 'a turn that answered is never marked failed by a later error');
+
+  // 4. The shipped row draws the failure with its code and a retry action.
   const onRetryMessage = vi.fn();
   const failedRow = userRow({
     sendFailed: true,
