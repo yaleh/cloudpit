@@ -565,7 +565,17 @@ export const apiCore = {
     authStatus: (provider: string) =>
       get(`/api/providers/${encodeURIComponent(provider)}/auth/status`),
 
-    models: (provider: string) => get(`/api/providers/${provider}/models`),
+    models: (
+      provider: string,
+      options?: { refresh?: boolean; profileId?: string; reason?: string },
+    ) => get(
+      `/api/providers/${provider}/models${query({
+        // `query` drops false/empty values, so a normal read sends no params.
+        refresh: options?.refresh === true ? 'true' : undefined,
+        profile: options?.profileId,
+        reason: options?.reason,
+      })}`,
+    ),
     createModel: (provider: string, input: unknown) =>
       post(`/api/providers/${provider}/models`, input),
     duplicateModel: (provider: string, recordId: string | number, input: unknown) =>

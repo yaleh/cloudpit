@@ -123,6 +123,8 @@ type ChatComposerProps = {
     serviceProfileId: string | null;
   } | null;
   onDismissModelFallback?: () => void;
+  /** Forces the provider catalog to rediscover; the notice's refresh action. */
+  onRefreshModelList?: () => void;
   isLoading: boolean;
   onAbortSession: () => void;
   permissionMode: PermissionMode;
@@ -317,9 +319,16 @@ export type ComposerModelFallbackNoticeData = {
 export function ComposerModelFallbackNotice({
   notice,
   onDismiss,
+  onRefresh,
 }: {
   notice: ComposerModelFallbackNoticeData;
   onDismiss?: () => void;
+  /**
+   * Forces the provider catalog to rediscover (`?refresh=1`). The action only
+   * replaces the picker rows — it never changes the selected model — so the
+   * composer drops a renamed/removed id and shows the current one.
+   */
+  onRefresh?: () => void;
 }) {
   const { t } = useTranslation('chat');
   return (
@@ -338,6 +347,16 @@ export function ComposerModelFallbackNotice({
           defaultValue: 'The requested model "{{requested}}" is not available in this session; using "{{resolved}}".',
         })}
       </span>
+      {onRefresh && (
+        <button
+          type="button"
+          onClick={onRefresh}
+          data-testid="model-fallback-refresh"
+          className="shrink-0 rounded-md px-1.5 py-0.5 font-medium text-amber-900 underline-offset-2 transition-colors hover:bg-amber-500/20 dark:text-amber-200"
+        >
+          {t('composer.refreshModelList', { defaultValue: 'Refresh model list' })}
+        </button>
+      )}
       <button
         type="button"
         onClick={onDismiss}
@@ -388,6 +407,7 @@ export default function ChatComposer({
   onDismissSendNotice,
   modelFallbackNotice = null,
   onDismissModelFallback,
+  onRefreshModelList,
   isLoading,
   onAbortSession,
   permissionMode,
@@ -969,6 +989,7 @@ export default function ChatComposer({
         <ComposerModelFallbackNotice
           notice={modelFallbackNotice}
           onDismiss={onDismissModelFallback}
+          onRefresh={onRefreshModelList}
         />
       )}
 

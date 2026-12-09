@@ -43,6 +43,13 @@ const FALLBACK_DEFAULT_MODEL: Record<LLMProvider, string> = {
  */
 const AGY_DEFAULT_SERVICE_PROFILE_ID = 'google-official';
 
+/**
+ * Minimum spacing between window-focus catalog re-reads. A focus burst (the
+ * browser firing `focus` and `visibilitychange` together, or a fast tab dance)
+ * must collapse to one read rather than one per event.
+ */
+const FOCUS_CATALOG_REFRESH_THROTTLE_MS = 5_000;
+
 const PROVIDERS: LLMProvider[] = ['claude', 'cursor', 'codex', 'opencode', 'agy'];
 
 /** localStorage key holding the user's default model for one provider. */
@@ -273,6 +280,17 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
 
   const providerModelsRequestIdRef = useRef(0);
   const sessionSelectionLoadRequestIdRef = useRef(0);
+  /**
+   * Re-runs the open session's selection load on demand — a catalog refresh (the
+   * fallback notice's action) or a window focus re-read — so a repair made in
+   * another tab becomes visible without a reload. The loader is registered by the
+   * selection effect, which is what gives a re-read the same cancellation guards
+   * as the initial load. `lastFocusAt` throttles a focus burst.
+   */
+  const sessionSelectionReloadRef = useRef<{ reload: (() => void) | null; lastFocusAt: number }>({
+    reload: null,
+    lastFocusAt: 0,
+  });
   const sessionModelMutationIdRef = useRef(0);
   const sessionEffortMutationIdRef = useRef(0);
   /**
@@ -664,11 +682,9 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
   const sessionModel = activeSessionSelection?.model ?? null;
 
   useEffect(() => {
-    const requestId = sessionSelectionLoadRequestIdRef.current + 1;
-    sessionSelectionLoadRequestIdRef.current = requestId;
-
     if (!selectedSessionId) {
       setSessionSelection(null);
+      sessionSelectionReloadRef.current.reload = null;
       return;
     }
 
@@ -676,7 +692,13 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
     const targetProvider = selectedSessionProvider;
     const targetSessionKey = getSessionSelectionKey(targetProvider, selectedSessionId);
 
+    // The request id is claimed at CALL time, not effect time: a catalog refresh
+    // or focus re-read re-invokes this loader after the effect already ran, and
+    // it must supersede any GET still in flight (the same rule
+    // `applyResolvedSessionModel` follows).
     const loadSessionSelection = async () => {
+      const requestId = sessionSelectionLoadRequestIdRef.current + 1;
+      sessionSelectionLoadRequestIdRef.current = requestId;
       try {
         const response = await api.providers.sessionActiveModel(targetProvider, selectedSessionId);
         const body = (await response.json()) as SessionSelectionApiResponse;
@@ -726,9 +748,11 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
       }
     };
 
+    sessionSelectionReloadRef.current.reload = () => { void loadSessionSelection(); };
     void loadSessionSelection();
     return () => {
       cancelled = true;
+      sessionSelectionReloadRef.current.reload = null;
     };
   }, [selectedSessionId, selectedSessionProvider]);
 
@@ -1208,6 +1232,67 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
     }));
   }, []);
 
+  /**
+   * Forces the server to rediscover one provider's catalog and applies the
+   * answer, then re-reads the open session's selection.
+   *
+   * The refresh does not change the selected model by itself: it only replaces
+   * the catalog rows, so the picker drops an id the gateway renamed or removed
+   * and shows the new one. Re-reading the session selection (through the loader
+   * the selection effect registers) is what picks up a repair another tab made.
+   */
+  const refreshProviderModelCatalog = useCallback(async (
+    targetProvider: LLMProvider,
+    options: { profileId?: string; reason?: string } = {},
+  ) => {
+    try {
+      const response = await api.providers.models(targetProvider, {
+        refresh: true,
+        profileId: options.profileId,
+        reason: options.reason,
+      });
+      const body = (await response.json()) as ProviderModelsApiResponse;
+      if (body.success && body.data?.models) {
+        applyProviderCatalog(targetProvider, body.data.models);
+      }
+    } catch (error) {
+      console.error('Error refreshing the provider model catalog:', error);
+    } finally {
+      // Re-read the active-model answer whether or not the catalog read changed,
+      // so a repair made elsewhere becomes visible without a reload.
+      sessionSelectionReloadRef.current.reload?.();
+    }
+  }, [applyProviderCatalog]);
+
+  // A tab that regains focus re-reads what may have changed while it was hidden:
+  // the open session's active model always, and the agy catalog (another tab or
+  // another client may have repaired a stale row). Throttled so a focus burst
+  // collapses to one read, and the effect's deps are stable so it never loops.
+  useEffect(() => {
+    const reread = (): void => {
+      const currentTime = Date.now();
+      if (currentTime - sessionSelectionReloadRef.current.lastFocusAt < FOCUS_CATALOG_REFRESH_THROTTLE_MS) {
+        return;
+      }
+      sessionSelectionReloadRef.current.lastFocusAt = currentTime;
+      sessionSelectionReloadRef.current.reload?.();
+      if (selectedSessionProvider === 'agy') {
+        void refreshProviderModelCatalog('agy', { reason: 'focus' });
+      }
+    };
+    const onVisibilityChange = (): void => {
+      if (document.visibilityState === 'visible') {
+        reread();
+      }
+    };
+    window.addEventListener('focus', reread);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('focus', reread);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [refreshProviderModelCatalog, selectedSessionProvider]);
+
   const readModelMutationResponse = useCallback(async (
     response: Response,
   ): Promise<Required<Pick<NonNullable<ProviderModelMutationApiResponse['data']>, 'model' | 'models'>>> => {
@@ -1346,6 +1431,8 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
     awaitPendingModelSelection,
     /** Applies a model the server resolved itself (`model_fallback`), session-scoped. */
     applyResolvedSessionModel,
+    /** Forces a catalog rediscovery and re-reads the open session's selection. */
+    refreshProviderModelCatalog,
     resolvePermissionModeForProvider,
     supportsMessageEditing,
     supportsSessionForking,
