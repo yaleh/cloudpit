@@ -53,3 +53,11 @@ agy ACP 的 `run_command` 输入使用 `CommandLine`、`WaitMsBeforeAsync`、`to
 - src/modules/chat-tool-configs/configs/toolConfigs.ts
 - src/modules/chat-tool-configs/tests/toolConfigs.test.ts (new; if an existing focused test is discovered, update this entry before execution)
 - src/modules/chat/tests/collapsibleClosedBody.test.tsx
+
+## Blocker
+
+**2026-12-09T11:34:40.692Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat-tool-configs/configs/toolConfigs.ts 822→881 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：06aef00c-2d87-4c70-81ff-8e62a7a11ff2
