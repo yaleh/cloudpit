@@ -83,6 +83,7 @@ depends_on:
   - 下一条 prompt `Reply with exactly: REBIND_E2E_OK` 的真实 assistant 回复为 `REBIND_E2E_OK`（messages API 与截图 `06-final-reply.png`）；切换前的 user/assistant 历史仍在同一会话中。
 - AC7：`npm run typecheck` → **exit 0**；`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-session-profile-binding.test.ts` → **exit 0，4 passed**；`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → **exit 0**（两个 oversize pin 上调，baseline note 已写 RECORDED CHANGE 理由）。`git diff develop --name-only` 全部文件都在本文件 `## Touches` 内（anti-drift 通过）。
 - 实现说明：客户端确认路径先调用 `sessionHosts.close`（非 force），再调用带 `closeHost: true` 的原子 rebind（此时服务端已无 live host，直接写 binding）。服务端原子分支自身的 busy/idle/`superseded` 行为由 AC5 测试独立覆盖，不依赖客户端先关闭。
+- suite 修复（2026-12-09）：本任务有意向 12 个 locale 增加 `composer.serviceProfileRebind` 键，导致 `src/modules/chat/tests/inlineQuoteChip.test.tsx` 的 en/zh-CN 整文件 leaf-key digest pin 失效（该文件注释本就规定“有意增键后重测”）。按既有先例重测并更新 `EN_KEY_SET_DIGEST`（`05255836…dd57`）/`ZH_KEY_SET_DIGEST`（`92b2b4c0…cbd3`）；`npx vitest run src/modules/chat/tests/inlineQuoteChip.test.tsx` → **exit 0，5 passed**。该测试文件已登记进 `## Touches`。
 
 ## ADR-007
 
@@ -96,6 +97,7 @@ depends_on:
 - src/modules/chat/ChatInterface.tsx
 - src/modules/chat-composer/composer/menus/ComposerModelMenu.tsx
 - src/modules/chat/tests/agyServiceProfileRebind.test.tsx (new)
+- src/modules/chat/tests/inlineQuoteChip.test.tsx
 - src/modules/i18n/locales/en/chat.json
 - src/modules/i18n/locales/zh-CN/chat.json
 - src/modules/i18n/locales/zh-TW/chat.json
@@ -113,3 +115,11 @@ depends_on:
 - server/modules/providers/tests/agy-profile-session-rebind.test.ts (new)
 - server/shared/tests/architecture-ratchet.baseline.json
 - tasks/gap-agy-composer-service-profile-rebind.md
+
+## Blocker
+
+**2026-12-09T03:16:28.804Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - src/modules/chat/tests/inlineQuoteChip.test.tsx: AssertionError [ERR_ASSERTION]: en key set unchanged [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=src/modules/chat/tests/inlineQuoteChip.test.tsx,src/modules/chat/tests/inlineQuoteChip.test.tsx changed=-]
+- run_id：wk-prod-anchor
+- session_id：dc645b9d-a4df-47a9-9c71-3f5218c0aefe
