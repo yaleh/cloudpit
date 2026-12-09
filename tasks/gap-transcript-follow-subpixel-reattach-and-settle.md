@@ -74,13 +74,15 @@ extra:
 
 ### AC2 typecheck（退出码 0）
 
-命令：`npm run typecheck` → `tsc --noEmit -p tsconfig.json && tsc --noEmit -p server/tsconfig.json && tsc --noEmit -p scripts/tsconfig.json`，无输出，exit 0（续做轮搬家后复跑同样 exit 0）。
+命令：`npm run typecheck` → `tsc --noEmit -p tsconfig.json && tsc --noEmit -p server/tsconfig.json && tsc --noEmit -p scripts/tsconfig.json`，无输出，exit 0（续做轮搬家后复跑同样 exit 0；merge develop 后再次复跑 exit 0）。
 
 ### AC3 scoped suite（退出码 0）
 
 命令：`bash scripts/test.sh --for-task gap-transcript-follow-subpixel-reattach-and-settle --allow-thin`
 
-读数：`suite-scope-check: PASS`（8 active task scanned）；`__PERFILE__ duration_ms=1015 src/modules/chat/tests/transcriptScrollOwnership.test.tsx passed=true`；`# tests 1 / # pass 1 / # fail 0`；exit 0。续做轮把新 helper 文件写进 `## Touches` 后同一命令待复跑确认（该文件非 `*.test.*`，不进入 scoped 测试选择集）。
+读数（首轮）：`suite-scope-check: PASS`（8 active task scanned）；`__PERFILE__ duration_ms=1015 src/modules/chat/tests/transcriptScrollOwnership.test.tsx passed=true`；`# tests 1 / # pass 1 / # fail 0`；exit 0。
+
+读数（续做轮，Touches 增补 `transcriptSearchAnchor.ts` 并 merge develop 之后）：`suite-scope-check: PASS`（8 active task scanned）；`__PERFILE__ duration_ms=981 src/modules/chat/tests/transcriptScrollOwnership.test.tsx passed=true`；`# tests 1 / # pass 1 / # fail 0`；exit 0。新 helper 文件非 `*.test.*`，不进入 scoped 测试选择集，只作为 Touches 供 delta/anti-drift 判定。
 
 ### AC4 提交树源码断言
 
@@ -96,7 +98,7 @@ extra:
 ### 预合并与 anti-drift
 
 - 首轮：`git merge --no-edit develop` → `Already up to date.`；`anti-drift-touches-check --task gap-transcript-follow-subpixel-reattach-and-settle --merge-target develop` → `ANTI-DRIFT OK … 2 actual file(s), all within declared Touches`，exit 0。
-- 续做轮：Touches 增补 `transcriptSearchAnchor.ts` 后重新 merge develop 并复跑 anti-drift，以本轮末尾读数为准。
+- 续做轮：Touches 增补 `transcriptSearchAnchor.ts` 并同步任务文件后，`git merge --no-edit develop` 成功（并入 sibling 的 fake-agy fixture 与 turnRowGranularity 测试，无本任务冲突）；`anti-drift-touches-check --task gap-transcript-follow-subpixel-reattach-and-settle --worktree <worktree> --merge-target develop` → `ANTI-DRIFT OK: task … — 3 actual file(s), all within declared Touches (4 glob(s))`，exit 0。
 - `npx oxlint` 两文件 exit 0（仅既有 warning）。
 
 ### fan-in 说明（AC5）
@@ -112,4 +114,4 @@ AC5 的验证对象就是 driver 的机械 fan-in 本身：本记录写入时 fa
 - 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat-session/hooks/useChatSessionState.ts 2127→2171 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
 - run_id：wk-prod-anchor
 - session_id：5757b224-b58d-45b7-b11d-5428073fe730
-- 续做轮处置：已按「搬家换行数」修复（`29e2703ee`），hook 回落至 2080 行，ratchet 文件单跑 6/6 绿；待本轮 fan-in 复验。
+- 续做轮处置：已按「搬家换行数」修复（`29e2703ee`），hook 回落至 2080 行，ratchet 文件单跑 6/6 绿；scoped/typecheck/anti-drift 均在本轮复跑通过，待 driver 的机械 fan-in 复验全量 suite 与 ff。
