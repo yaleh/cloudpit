@@ -132,7 +132,7 @@ serverMessage.kind === 'thinking' && (serverMessage.content || '').trim() === th
 
 **实现。** 归一化层给思考帧一条独立 key：`agyThoughtBlockKey(blockKey) = \`${blockKey}#thought\``（与正文 key 命名空间不相交，`stream_end`/`updateStreaming` 永远找不到 thinking 行）。store 的 `appendRealtime` 新增 thinking 归约：按同一 thought key 从末尾找 live 思考行、把每帧 text 追加上去；`tool_use`/`tool_result` 位于其后时另起一段（think → act → think = 2 块）。退场判据保持严格全文相等，未放宽。
 
-**AC1** `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-acp-thinking-block.test.ts` → exit 0，3 tests pass；`grep -c "assert.equal(thought.length, 1)"` = 0；文件内 `agent_thought_chunk` 用例 2 条（5 帧共享 key / 两块永不共享 key）。
+**AC1** `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-acp-thinking-block.test.ts` → exit 0，3 tests pass；`grep -c \"assert.equal(thought.length, 1)\"` = 0；文件内 `agent_thought_chunk` 用例 2 条（5 帧共享 key / 两块永不共享 key）。
 
 **AC2/AC3** `npx vitest run src/modules/chat/tests/agyThinkingBeforeBody.test.tsx` → exit 0，6 tests pass，含：
 - `folds the frames of one thought onto a single row, in arrival order`（1 行，content === 5 段按序拼接）；
@@ -149,9 +149,9 @@ serverMessage.kind === 'thinking' && (serverMessage.content || '').trim() === th
 
 **AC6 真实页面（隔离实例：vite `:5491` 代理 tsx server `:3411`，`AGY_BIN=<fake-agy.mjs 副本>`，隔离 HOME/DATABASE_PATH，真实 AgyHostDriver ACP 路径；本会话无 MCP 浏览器工具，改用真实 Playwright/Chromium 驱动同一运行中的页面，读数与截图同义）：**
 - `tmp/ac6/probe-report.json`；截图 `tmp/ac6/thought-live.png`、`tmp/ac6/thought-refreshed.png`、`tmp/ac6/thought-split.png`。
-- LIVE：`{"labelCount":1,"content":"Fake thought frame 1: … before the answer body streams.","bodyVisible":true}`；`LIVE_MATCHES_TRANSCRIPT=true`（同 step `transcript_full.jsonl` 的 `thinking` 逐字一致，path `…/brain/ba14636c…/transcript_full.jsonl`）。
-- REFRESHED（整页 reload）：`{"labelCount":1,"content":"…same whole thought…","bodyVisible":true}`；`REFRESH_MATCHES_TRANSCRIPT=true`。
-- SPLIT（think → tool → think，展开 work segment）：`{"segmentCount":"3","labelCount":2,"texts":["…seg1…","…seg2…"]}`，两段分别逐字等于 fixture 的两段思考。
+- LIVE：`{\"labelCount\":1,\"content\":\"Fake thought frame 1: … before the answer body streams.\",\"bodyVisible\":true}`；`LIVE_MATCHES_TRANSCRIPT=true`（同 step `transcript_full.jsonl` 的 `thinking` 逐字一致，path `…/brain/ba14636c…/transcript_full.jsonl`）。
+- REFRESHED（整页 reload）：`{\"labelCount\":1,\"content\":\"…same whole thought…\",\"bodyVisible\":true}`；`REFRESH_MATCHES_TRANSCRIPT=true`。
+- SPLIT（think → tool → think，展开 work segment）：`{\"segmentCount\":\"3\",\"labelCount\":2,\"texts\":[\"…seg1…\",\"…seg2…\"]}`，两段分别逐字等于 fixture 的两段思考。
 - 场景运行器：`node scripts/ui-scenario.mjs scripts/scenarios/agy-thought-rows.json --base-url http://127.0.0.1:5491 …` → exit 0，`passed (2 steps, 13351ms, 2 checkpoint(s))`；报告 `tmp/ac6/scenario/report.json`，检查点 `tmp/ac6/scenario/step-1-open-session.png`、`tmp/ac6/scenario/step-2-reload.png`。
 
 **DoD**
@@ -162,12 +162,6 @@ serverMessage.kind === 'thinking' && (serverMessage.content || '').trim() === th
 
 **AC7** `git diff develop --name-only` 全部落在 `## Touches`（新增 `scripts/scenarios/agy-thought-rows.json` 已登记）。
 
+**本轮 retry（2026-12-09）修复未落地原因。** 上一轮 suite 只红在 `server/shared/tests/architecture-ratchet.test.ts`：`ratchet: moduleMutableState src/modules/chat-session/hooks/useSessionStore.ts 基线外→1`——思考归约的分段判据用了模块级 `const … = new Set([...])`。改为同语义的 `breaksThoughtSegment(kind)` 谓词函数（不再有模块级可变状态），并把新增 helper 移到 `appendRealtime` 的 JSDoc 之前，JSDoc 不再挂错。复跑该 ratchet 单文件 → exit 0（6 tests pass；`useSessionStore.ts` 仅剩 `oversizeFiles 2335→2306，可下调基线`，`moduleMutableState` 已不列出该文件）。本轮逐条复验：AC1 exit 0（3 pass，grep = 0）；AC2/AC3 exit 0（6 pass）；AC4 三臂重打 `ARM_A_EXIT=1`（3 failed）/`ARM_B_EXIT=1`（2 fail）/`ARM_C_EXIT=1`（拼接断言红、行数断言先绿），复原后 `git diff -- server/ src/` 为空并复绿；AC5 reasoningCollapsedSpacing 2 pass、typecheck exit 0、lint 0 error。AC6/DoD 的真实页面读数与产物沿用上一轮同一实现（本轮只改分段判据的表达形式，行为不变）。
+
 该轴仍暗,理由: 本任务只改 agy 归一化与前端 store 归约逻辑，不新增/移动模块或包边界，L_D/L_G 无变化可读。
-
-## Blocker
-
-**2026-12-09T03:21:28.990Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: moduleMutableState src/modules/chat-session/hooks/useSessionStore.ts 基线外→1 — 基线外的文件模块级可变状态必须为 0 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
-- run_id：wk-prod-anchor
-- session_id：be4cd6b1-ed68-4c06-9018-ef0b1525a6a8
