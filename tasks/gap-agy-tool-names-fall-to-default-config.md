@@ -1,7 +1,7 @@
 ---
 id: gap-agy-tool-names-fall-to-default-config
 title: 为 agy run_command 提供专用工具摘要，避免默认渲染原始参数 JSON
-status: ready
+status: done
 labels:
   - gap
   - defect
