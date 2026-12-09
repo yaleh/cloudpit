@@ -49,6 +49,21 @@
         "command": "node tmp/verify-agy-logo.mjs (throwaway harness, not shipped)",
         "exitCode": 0,
         "output": "light and dark themes: 6/6 positions pass the mechanical assertions; FAILURES []"
+      },
+      {
+        "name": "post-merge-typecheck",
+        "command": "npm run typecheck",
+        "exitCode": 0,
+        "output": "re-run after git merge --no-edit develop (4dbb291e); no diagnostics"
+      },
+      {
+        "name": "post-merge-client-test",
+        "command": "npm run test:client -- src/shared/tests/agyProviderLogo.test.tsx",
+        "exitCode": 0,
+        "output": "re-run after merge; Test Files 1 passed (1); Tests 4 passed (4)",
+        "testFiles": 1,
+        "testsPassed": 4,
+        "testsFailed": 0
       }
     ],
     "changedPaths": {
@@ -87,7 +102,21 @@
         "tmp/agy-provider-official-logo-dark-large.png"
       ],
       "outOfTouches": [],
-      "note": "The diff from the fixed base commit is limited to the task Touches. The final post-evidence diff is re-checked with the anti-drift Touches gate before exit."
+      "note": "The diff from the fixed base commit is limited to the task Touches. The final post-evidence diff is re-checked with the anti-drift Touches gate before exit.",
+      "postMergeScope": {
+        "mergeTargetCommitAtMerge": "4dbb291e31c5a737de42f282f22af94a524267bc",
+        "baseToEvidenceCommitDiff": [
+          "docs/evidence/gap-agy-provider-official-logo.json",
+          "src/shared/tests/agyProviderLogo.test.tsx",
+          "src/shared/ui/logos/AgyLogo.tsx",
+          "src/shared/ui/logos/antigravity-official.svg",
+          "tmp/agy-provider-official-logo-dark-large.png",
+          "tmp/agy-provider-official-logo-dark-small.png",
+          "tmp/agy-provider-official-logo-light-large.png",
+          "tmp/agy-provider-official-logo-light-small.png"
+        ],
+        "note": "develop advanced to 4dbb291e before the pre-exit merge, so the literal git diff base..HEAD now also contains sibling commits brought in by the merge. The task-write scope is the base..81ff70d9 diff above: exactly the Touches set. The anti-drift-touches-check against develop (run after the merge) is the final gate."
+      }
     },
     "userWip": {
       "path": "docs/proposals/resident-copy-address-codex-agy-2026-12.md",
