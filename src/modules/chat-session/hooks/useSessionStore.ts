@@ -1603,21 +1603,9 @@ export function useSessionStore() {
     notify(sessionId);
   }, [notify]);
 
-  /**
-   * Adds one realtime row to the record.
-   *
-   * A block-keyed assistant `text` row is not added but *settles in place* when
-   * this client is already streaming that same block: the server's terminal text
-   * frame is the whole block's text, so appending it would draw the reply twice —
-   * once as the live row still accumulating, once as the frame that just ended
-   * it — with whatever tool row arrived between them keeping the two apart. The
-   * live row is rewritten into the server's frame (its id, its text, its
-   * timestamp), which is the same join the persisted row makes on the next
-   * refresh, so the block is one row in all three states.
-   */
 /**
- * Kinds that end a thought's accumulation even when the next frame carries the
- * same block key.
+ * Whether a row kind ends a thought's accumulation even when the next frame
+ * carries the same block key.
  *
  * A turn may think, act, then think again (a tool call between the two
  * segments). Those are two blocks, not one: folding the second into the first
@@ -1626,7 +1614,9 @@ export function useSessionStore() {
  * the frames of one thought are delivered back to back, and a render flush that
  * lands between two of them is not a new thought.
  */
-const THOUGHT_SEGMENT_BREAKERS = new Set(['tool_use', 'tool_result']);
+function breaksThoughtSegment(kind: NormalizedMessage['kind']): boolean {
+  return kind === 'tool_use' || kind === 'tool_result';
+}
 
 /**
  * The live thought row the given thought frame continues, or -1.
@@ -1647,7 +1637,7 @@ function liveThoughtRowToExtend(
       continue;
     }
     for (let later = index + 1; later < messages.length; later++) {
-      if (THOUGHT_SEGMENT_BREAKERS.has(messages[later].kind)) {
+      if (breaksThoughtSegment(messages[later].kind)) {
         return -1;
       }
     }
@@ -1656,6 +1646,18 @@ function liveThoughtRowToExtend(
   return -1;
 }
 
+  /**
+   * Adds one realtime row to the record.
+   *
+   * A block-keyed assistant `text` row is not added but *settles in place* when
+   * this client is already streaming that same block: the server's terminal text
+   * frame is the whole block's text, so appending it would draw the reply twice —
+   * once as the live row still accumulating, once as the frame that just ended
+   * it — with whatever tool row arrived between them keeping the two apart. The
+   * live row is rewritten into the server's frame (its id, its text, its
+   * timestamp), which is the same join the persisted row makes on the next
+   * refresh, so the block is one row in all three states.
+   */
   const appendRealtime = useCallback((sessionId: string, msg: NormalizedMessage) => {
     const slot = getSlot(sessionId);
     const normalizedMessage =
