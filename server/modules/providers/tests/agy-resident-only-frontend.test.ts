@@ -20,6 +20,17 @@
  * is the provider-shaped cross-check that those pieces are wired to the
  * capability fields rather than to an agy branch.
  *
+ * Supersession chain (2026-12-09): the per-run half of criterion AC-486 was
+ * superseded by the A decision (`gap-agy-a-decision-resident-only`, deletion
+ * commit 5340060c4), which removed the per-run headless runtime together with
+ * its test file `server/modules/providers/tests/agy-perrun-frontend.test.ts`.
+ * That deletion was the decision, not a regression: per-run is gone, not merely
+ * renamed. The still-valid parts of AC-486's expect are carried by the
+ * resident-only criteria in this file and by `agy-contract.test.ts` (the
+ * headless `event=user` multi-turn fixture). Do not resurrect the deleted
+ * `agy-perrun-frontend.test.ts` name; it would only go green by reviving a
+ * mechanism the A decision removed.
+ *
  * Run directly:
  *   npx tsx --tsconfig server/tsconfig.json --test \
  *     server/modules/providers/tests/agy-resident-only-frontend.test.ts
