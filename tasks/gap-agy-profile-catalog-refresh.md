@@ -1,7 +1,7 @@
 ---
 id: gap-agy-profile-catalog-refresh
 title: Refresh the agy profile model catalog after an unknown-model failure
-status: todo
+status: ready
 labels:
   - gap
   - defect
