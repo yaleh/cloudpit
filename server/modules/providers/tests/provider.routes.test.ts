@@ -9,8 +9,11 @@ import test from 'node:test';
 import express, { type NextFunction, type Request, type Response } from 'express';
 
 import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
-import { providerModelsService } from '@/modules/providers/index.js';
+import { providerModelsService, providerRegistry } from '@/modules/providers/index.js';
+import { readAgyAvailableCommandsUnion } from '@/modules/providers/list/agy/host/agy-resident-state.js';
 import providerRouter from '@/modules/providers/provider.routes.js';
+import { installProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
+import type { IProvider } from '@/shared/interfaces.js';
 import { AppError } from '@/shared/utils.js';
 
 async function withProviderServer(
@@ -372,4 +375,90 @@ test('model routes expose immutable defaults and full custom model CRUD', async 
       false,
     );
   });
+});
+
+test('the commands route serves the provider facet, narrows by session, and answers empty when absent', async () => {
+  const readings = [
+    {
+      appSessionId: 'session-a',
+      commands: [
+        { name: 'goal', description: 'Run until done.' },
+        { name: 'swarm', description: 'Run a swarm.' },
+      ],
+    },
+    {
+      appSessionId: 'session-b',
+      commands: [
+        { name: 'goal', description: 'Run until done.' },
+        { name: 'browser', description: 'Invoke the browser agent.' },
+      ],
+    },
+  ];
+  // The real merge the agy provider mounts: union de-duplicated by name, or one
+  // session's list when `sessionId` is given.
+  const agyProvider = {
+    id: 'agy',
+    commands: {
+      listCommands: (options?: { sessionId?: string }) =>
+        Promise.resolve(readAgyAvailableCommandsUnion(readings, options?.sessionId)),
+    },
+  } as unknown as IProvider;
+  // A provider with no `commands` facet is the ordinary shape (skills are read
+  // from disk); its route must answer an empty list, not an error.
+  const claudeProvider = { id: 'claude' } as unknown as IProvider;
+
+  installProviderRegistryPort({
+    listProviders: () => [agyProvider, claudeProvider],
+    resolveProvider: (id) => {
+      if (id === 'agy') return agyProvider;
+      if (id === 'claude') return claudeProvider;
+      throw new AppError(`Unsupported provider "${id}".`, {
+        code: 'UNSUPPORTED_PROVIDER',
+        statusCode: 400,
+      });
+    },
+  });
+
+  try {
+    await withProviderServer(async (baseUrl) => {
+      const allResponse = await fetch(`${baseUrl}/api/providers/agy/commands`);
+      const allPayload = await allResponse.json() as {
+        success: boolean;
+        data: { provider: string; commands: Array<{ name: string; description?: string }> };
+      };
+      assert.equal(allResponse.status, 200);
+      assert.equal(allPayload.success, true);
+      assert.equal(allPayload.data.provider, 'agy');
+      assert.deepEqual(
+        allPayload.data.commands.map((command) => command.name),
+        ['goal', 'swarm', 'browser'],
+        'without a session id the route answers the name-deduplicated union',
+      );
+
+      const sessionResponse = await fetch(
+        `${baseUrl}/api/providers/agy/commands?sessionId=session-a`,
+      );
+      const sessionPayload = await sessionResponse.json() as {
+        data: { commands: Array<{ name: string }> };
+      };
+      assert.equal(sessionResponse.status, 200);
+      assert.deepEqual(
+        sessionPayload.data.commands.map((command) => command.name),
+        ['goal', 'swarm'],
+        'a session id narrows the answer to that resident session',
+      );
+
+      const absentResponse = await fetch(`${baseUrl}/api/providers/claude/commands`);
+      const absentPayload = await absentResponse.json() as {
+        success: boolean;
+        data: { provider: string; commands: unknown[] };
+      };
+      assert.equal(absentResponse.status, 200);
+      assert.equal(absentPayload.success, true);
+      assert.equal(absentPayload.data.provider, 'claude');
+      assert.deepEqual(absentPayload.data.commands, [], 'a provider without the facet answers an empty list');
+    });
+  } finally {
+    installProviderRegistryPort(providerRegistry);
+  }
 });

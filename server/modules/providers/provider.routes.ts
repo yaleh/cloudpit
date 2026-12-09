@@ -3,6 +3,7 @@ import express, { type Request, type Response } from 'express';
 import { sessionProfileBindingDb } from '@/modules/database/index.js';
 import { providerAuthService } from '@/modules/providers/services/provider-auth.service.js';
 import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
+import { providerCommandsService } from '@/modules/providers/services/provider-commands.service.js';
 import { providerMcpService } from '@/modules/providers/services/mcp.service.js';
 import { providerModelsService } from '@/modules/providers/services/provider-models.service.js';
 import { providerTokenUsageService } from '@/modules/providers/services/provider-token-usage.service.js';
@@ -804,6 +805,23 @@ router.delete(
       directoryName: readPathParam(req.params.directoryName, 'directoryName'),
     });
     res.json(createApiSuccessResponse(result));
+  }),
+);
+
+// ----------------- Commands routes -----------------
+/**
+ * The provider's own slash commands (agy: the ACP `available_commands_update`
+ * list). `?sessionId=` narrows the answer to one resident conversation; without
+ * it the service answers the de-duplicated union of every resident session, so
+ * the composer needs one request and no session id.
+ */
+router.get(
+  '/:provider/commands',
+  asyncHandler(async (req: Request, res: Response) => {
+    const provider = parseProvider(req.params.provider);
+    const sessionId = readOptionalString(req.query.sessionId);
+    const commands = await providerCommandsService.listProviderCommands(provider, { sessionId });
+    res.json(createApiSuccessResponse({ provider, commands }));
   }),
 );
 

@@ -3,10 +3,13 @@
  *
  * One app session owns one `agy acp` process, so every fact here is keyed by
  * the app session id and belongs to that process: the provider-native ACP
- * session id, the turn in flight, and the lease the manager is holding. This
- * module is a data shape plus constructors — no process, no I/O — so a
- * criterion can read the state without a running CLI.
+ * session id, the turn in flight, the commands the ACP server advertised, and
+ * the lease the manager is holding. This module is a data shape plus
+ * constructors — no process, no I/O — so a criterion can read the state without
+ * a running CLI.
  */
+
+import type { ProviderCommand } from '@/shared/types.js';
 
 /**
  * Why a turn failed: the human sentence plus the provider's machine-readable
@@ -71,6 +74,14 @@ export type AgyResidentSession = {
   turnLeaseRunId: string | null;
   /** The last `stopReason` observed, for the criterion's reading. */
   lastStopReason: string | null;
+  /**
+   * The slash commands the ACP server advertised for this conversation.
+   *
+   * `null` until an `available_commands_update` frame arrives; the frame comes
+   * right after `session/new`/`session/load`, so it is usually populated before
+   * the first turn starts. It is provider data, not a transcript fact.
+   */
+  availableCommands: ProviderCommand[] | null;
 };
 
 /** Builds one session's state with no turn in flight. */
@@ -91,7 +102,43 @@ export function createAgyResidentSession(input: {
     turnSerial: 0,
     turnLeaseRunId: null,
     lastStopReason: null,
+    availableCommands: null,
   };
+}
+
+/** Records the commands the ACP server advertised for this conversation. */
+export function setAgyAvailableCommands(
+  session: AgyResidentSession,
+  commands: ProviderCommand[],
+): void {
+  session.availableCommands = commands;
+}
+
+/**
+ * Merges the commands every resident session advertised into one slash-menu
+ * list, optionally narrowed to one app session.
+ *
+ * Commands are de-duplicated by `name` with the first resident session winning,
+ * because the same runtime command (agy's `swarm` is advertised by three skill
+ * directories) must appear once in the composer. A session with no reading yet
+ * contributes nothing rather than hiding another session's answer.
+ */
+export function readAgyAvailableCommandsUnion(
+  readings: ReadonlyArray<{ appSessionId: string; commands: ProviderCommand[] | null }>,
+  sessionId?: string,
+): ProviderCommand[] {
+  const seen = new Map<string, ProviderCommand>();
+  for (const reading of readings) {
+    if (sessionId && reading.appSessionId !== sessionId) {
+      continue;
+    }
+    for (const command of reading.commands ?? []) {
+      if (!seen.has(command.name)) {
+        seen.set(command.name, command);
+      }
+    }
+  }
+  return [...seen.values()];
 }
 
 /** Starts one turn and returns the promise its settlement resolves. */
