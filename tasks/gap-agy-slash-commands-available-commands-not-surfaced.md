@@ -105,6 +105,10 @@ A 臂的落地判据是「运行中的真实 agy 进程把命令送到页面」�
 - 另一偏差：真实模型轮次返回了账号配额提示（页面出现 `Individual quota reached`），该轮没有模型正文；但 `available_commands_update` 在 `session/new` 回包后、prompt 之前由真实 ACP server 发出，页面读到的正是它。A 臂判据只要求非空且含 `quay:` 形状名字，不把 25 写死。
 - `scripts/scenarios/` 确认仍只有 `agy-thought-rows.json`、`agy-turn-row-parity.json`、`composer-draft-rewrite.json`，没有斜杠菜单场景，故未跑 `scripts/ui-scenario.mjs`。
 
+### 续做轮：suite 唯一红的修复（2026-12-09）
+
+fan-in 全量 suite 唯一红是 `src/modules/chat/tests/composerClearInput.test.tsx` 的 (g)「typing a slash must open the command menu」。真因不是 Esc 逻辑：该夹具整体 mock `@/shared/api`，早于 `api.providers.commands` 存在；`useSlashCommands.fetchCommands` 现在无条件 `await api.providers.commands(...)`，未声明的成员被调用即抛 TypeError，被 hook 的 catch 吞掉后把整张命令菜单清空。修法是在该夹具的 `providers` 里补 `commands: () => okJson({success:true,data:{commands:[]}})`，与真实 API 面一致（不是让产品代码容忍缺方法）。复跑 `composerClearInput.test.tsx` + `slashCommandMatching.test.ts` → 12/12 passed（其中 (g) 328ms）。
+
 - 该轴仍暗,理由:本任务只接 provider 读取面与前端斜杠菜单,未改变模块分层,无 L_D/L_G 增量读数
 
 ## Touches
@@ -128,6 +132,7 @@ A 臂的落地判据是「运行中的真实 agy 进程把命令送到页面」�
 - server/modules/providers/tests/fixtures/fake-agy.mjs
 - server/shared/tests/architecture-ratchet.baseline.json
 - src/modules/chat-composer/tests/slashCommandMatching.test.ts
+- src/modules/chat/tests/composerClearInput.test.tsx
 - tasks/gap-agy-slash-commands-available-commands-not-surfaced.md
 
 ## Blocker
