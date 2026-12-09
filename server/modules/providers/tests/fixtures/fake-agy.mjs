@@ -623,6 +623,13 @@ const runAcp = () => {
         update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'DENIED' } });
         persistedBody = 'DENIED';
       }
+    } else if (/FAKE_AGY_ECHO_PROSE/.test(text)) {
+      // The prompt's own tail is the reply, so two consecutive turns of one
+      // session can produce DIFFERENT prose and the parity reading is not
+      // trivially satisfied by two identical strings.
+      const echo = text.replace(/^[\s\S]*?FAKE_AGY_ECHO_PROSE:\s*/, '');
+      update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: echo } });
+      persistedBody = echo;
     } else {
       update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'FAKE_ACP_OK' } });
     }
