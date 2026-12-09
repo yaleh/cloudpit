@@ -54,11 +54,11 @@ extra:
 
 **AC3（live / 混合 / 刷新）** 同文件第三条，取真实语料形状（两回合正文**不同**，以避开「相邻同文本折叠」这条另一机制）：`live=[PRIOR_BODY, BODY]`；mixed 的 turn2 key 落在 `srv-turn2` 且序列不变；reload 与 live `JSON.stringify` 逐字相同、各 1 条。
 
-**AC4（既有契约）** `npx vitest run src/modules/chat/tests/turnRowGranularity.test.tsx src/modules/chat/tests/echoSeparatedByToolRow.test.tsx src/modules/chat/tests/adjacentEchoCollapse.test.tsx src/modules/chat/tests/agyThinkingBeforeBody.test.tsx` → **4 files, 25 tests pass**（turnRowGranularity 3 / echoSeparatedByToolRow 11 / adjacentEchoCollapse 5 / agyThinkingBeforeBody 6）。
+**AC4（既有契约）** `npx vitest run src/modules/chat/tests/turnRowGranularity.test.tsx src/modules/chat/tests/echoSeparatedByToolRow.test.tsx src/modules/chat/tests/adjacentEchoCollapse.test.tsx src/modules/chat/tests/agyThinkingBeforeBody.test.tsx` → **4 files, 25 tests pass**（turnRowGranularity 3 / echoSeparatedByToolRow 11 / adjacentEchoCollapse 5 / agyThinkingBeforeBody 6）。续做轮连同 `workSegmentAnchorStability` + `turnEchoMembership` 复跑：**6 files, 32 tests pass**。
 
 **AC5（反假臂）** 临时把 `serverRowsOfSameTurn` 改回「数 user 行 + 首次匹配」⇒ 新判据 **1 failed | 2 passed**，失败断言：`the second turn's own persisted row must survive the refresh under its key; got: srv-turn1[agy-1-1]`（turn2 的 key 无处落）。复原后 **3 passed**。红落在定位算法本身（store 状态：哪一行拿到 blockKey），不是渲染层。
 
-**AC6（静态门）** `npm run typecheck`（frontend/server/scripts 三工程）exit 0；改动三文件 `npx oxlint --config .oxlintrc.json` **0 告警**（含顺手修掉 `useSessionStore.ts` import 组内的空行告警，否则该文件永远带 1 条既有告警）；`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → **6 pass / 0 fail**。
+**AC6（静态门）** `npm run typecheck`（frontend/server/scripts 三工程）exit 0；改动文件 `npx oxlint --config .oxlintrc.json` **0 告警**（含顺手修掉 `useSessionStore.ts` import 组内的空行告警，否则该文件永远带 1 条既有告警）；`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → **6 pass / 0 fail**。
 
 **DoD（真实语料探针，临时脚本用完即删）** 用产品 `normalizeAgyTranscriptRow` 归一化真实 `transcript_full.jsonl`（截到目标回合末尾 = 当时页），按 `steps.metadata` field 12 的 turn UUID 给「更早回合」的 assistant 正文行打 label（模拟 store 已携带的 blockKey），对无 user 行回合 `6c7d4f01…` 的正文（step 2741）调用 `findServerTurnRangeFor`：
 - 修正后：`basis=after-previous-turn, range=[2462,2464), bodyIndex=2463`，slice=`[agy-thinking-2741@6c7d4f01, agy-assistant-2741@6c7d4f01]`，`rangeCoversOnlyTargetTurn=true`（正文 = range 末行，range 只含本回合两行）。
@@ -68,6 +68,8 @@ extra:
 
 **Residual（诚实边界）。** 定位边界依赖「更早回合的行已带 blockKey 标签」——该标签在**本标签页内流式落地**时由 store 写入。若标签页是在这些回合之后才打开（页面只经 history 读、从未流式过它们），仍回退旧的数 user 行路径，机制上无法从该页区分。本条修的是真实会话（标签页全程在线、`fa7c8f24…` 的 2/22 个无 user 行回合）的那条路径。
 
+**回归修复（续做轮，2026-12-09，全量 suite 红 `workSegmentAnchorStability`）。** 上轮 `turnIdentityOfBlock` 把「没有 `<separator><digits>` 段半段」的键读成「自成回合」：opaque 块键（codex 的 `itemId`、用例里的 `block-<id>`）于是每行都是「另一个回合」，`serverRowsAfterPreviousKnownTurn` 把页末行当上一回合 ⇒ 返回空范围 ⇒ 连数 user 行的回退都不再可达，`workSegmentAnchorStability` 的「realtime duplicate of the reply must be folded away」红（实测 2 !== 1，可复现，非环境抖动）。修法：只有结构化 `<分隔符><数字>` 后缀才给出回合身份，否则 `null` 走回退；并在 `turnEchoMembership.test.ts` 加单元臂钉住该规则（`block-a1`/`item_0f3a91` ⇒ null、`agy-2-1`/`agy-2-1#thought` ⇒ `agy-2`、`msg_01ABC:3` ⇒ `msg_01ABC`），经 barrel `@/modules/chat-session` 导出（故 `index.ts` 进 Touches）。读数：`workSegmentAnchorStability` 4/4、`turnEchoMembership` 4/4、AC4 六文件合跑 32/32 绿。
+
 该轴仍暗,理由: 本条只读既有 block key 的回合前缀并改一处定位判据（加 store 预贴标），未新增或移动模块/包边界，L_D 与 L_G 无变化可读。
 
 ## Touches
@@ -75,6 +77,7 @@ extra:
 - tasks/gap-chat-turn-range-assumes-user-row.md (self-touch)
 - src/modules/chat-session/utils/session/turnEchoMembership.ts
 - src/modules/chat-session/hooks/useSessionStore.ts
+- src/modules/chat-session/index.ts
 - src/modules/chat/tests/turnRowGranularity.test.tsx
 - src/modules/chat/tests/turnEchoMembership.test.ts (new)
 
@@ -85,3 +88,11 @@ extra:
 不把「user 行」从界面上拿掉：本条不动渲染，只动定位。若后续真要把 system-message 行也当一种可见回合头显示，那是另一个任务（本条 AC1 只要求定位正确，不要求它在 UI 上看起来像一个回合头）。
 
 语料库位置（供复核，不需进 Touches）：`~/.gemini/antigravity-cli/brain/fa7c8f24-31e8-400f-9bce-2619a73e63f6/.system_generated/logs/transcript_full.jsonl` 是 22 组 / 3015 步那份读数来源；`steps.metadata` 第 12 字段是回合 UUID，type 14/101 是回合边界。
+
+## Blocker
+
+**2026-12-09T06:53:35.634Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - src/modules/chat/tests/workSegmentAnchorStability.test.ts: AssertionError [ERR_ASSERTION]: the realtime duplicate of the reply must be folded away [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=src/modules/chat/tests/workSegmentAnchorStability.test.ts,src/modules/chat/tests/workSegmentAnchorStability.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：9a3a3e0d-cec6-4c77-a62c-14955c4abfd8
