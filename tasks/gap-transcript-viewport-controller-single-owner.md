@@ -41,6 +41,8 @@ controller 对 session state 暴露窄接口：绑定 pane/content refs，接收
 
 新 controller 在产品运行路径中真实承担 viewport policy 与所有 scrollTop 写入；`useChatSessionState` 已不再和它竞争写位置，而是通过窄接口请求 capture/restore/jump 和接收 scroll event。用户滚动意图、sub-pixel 情况、消息增长、首屏 settle、加载旧页恢复锚点、search jump correction 均由既有行为测试和新增集成用例验证；store 的页窗口语义及 pane/lazy-row 几何保持原边界。源码、测试提交到任务分支并经本仓库 worker-driver 的真实 fan-in 合入 develop；合入后在 develop 上重跑 scoped suite 与 typecheck，记录命令和退出码。测试或静态文件存在本身不构成完成证据。
 
+该轴仍暗,理由:本重构只重组既有前端 viewport 控制责任，不新增领域数据或跨模块架构依赖读数。
+
 ## Touches
 
 - src/modules/chat-session/hooks/useChatSessionState.ts
