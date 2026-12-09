@@ -28,7 +28,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { test } from 'vitest';
@@ -107,11 +107,23 @@ test('a collapsed run draws its description and count, with the events expandabl
     `the row must draw the event count ${JSON.stringify(expectedCount(3))}, read ${JSON.stringify(text)}`,
   );
 
-  // The disclosure exists and holds every event body, in order.
-  const details = row.querySelector('details');
+  // The disclosure exists, and while closed its body is not mounted: a fold
+  // that keeps the event bodies in the DOM is the defect this contract rules out.
+  const details = row.querySelector('details') as HTMLDetailsElement | null;
   assert.ok(details, 'the row must offer an expandable event list');
+  assert.equal(
+    details.querySelectorAll('li').length,
+    0,
+    'a closed disclosure must not keep its event bodies in the DOM',
+  );
+
+  // Open it the way the browser reports the toggle; the bodies then mount.
+  details.open = true;
+  act(() => {
+    fireEvent(details, new Event('toggle'));
+  });
   const events = Array.from(details.querySelectorAll('li')).map((li) => (li.textContent ?? '').trim());
-  assert.deepEqual(events, ['tick 1', 'tick 2', 'tick 3'], 'the disclosure must list every event body');
+  assert.deepEqual(events, ['tick 1', 'tick 2', 'tick 3'], 'the opened disclosure must list every event body');
 
   assert.ok(row.querySelector('.bg-green-400'), 'a completed run uses the completed (green) marker');
 });

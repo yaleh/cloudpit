@@ -24,6 +24,7 @@ import MessageCopyControl from '@/modules/chat/transcript/MessageCopyControl';
 import MessageSpeakControl from '@/modules/chat/transcript/MessageSpeakControl';
 import { useIsExportingTranscript } from '@/modules/chat-session';
 import { MemoryCitations } from '@/modules/chat/transcript/MemoryCitations';
+import { TranscriptDetails } from '@/modules/chat/transcript/TranscriptDetails';
 import { resolveProviderDescriptor } from '@/shared/constants';
 import type { ReplyItemRenderContext } from '@/modules/chat-transcript';
 import {
@@ -471,16 +472,16 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
             </span>
           </div>
           {message.compactSummary && (
-            <details className="ml-3.5 mt-0.5">
-              <summary className="cursor-pointer text-xs text-gray-500 hover:text-foreground dark:text-gray-400">
-                {t('chat:misc.compactionSummary', 'full summary')}
-              </summary>
+            <TranscriptDetails
+              className="ml-3.5 mt-0.5"
+              summary={t('chat:misc.compactionSummary', 'full summary')}
+            >
               <div className="mt-1">
                 <Markdown className="prose prose-sm prose-gray max-w-none font-serif dark:prose-invert">
                   {message.compactSummary}
                 </Markdown>
               </div>
-            </details>
+            </TranscriptDetails>
           )}
         </div>
       ) : message.isMonitorCollapse ? (
@@ -515,10 +516,10 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
               </span>
             )}
           </div>
-          <details className="ml-3.5 mt-0.5">
-            <summary className="cursor-pointer text-xs text-gray-500 hover:text-foreground dark:text-gray-400">
-              {t('chat:misc.monitorEvents', 'Monitor events')}
-            </summary>
+          <TranscriptDetails
+            className="ml-3.5 mt-0.5"
+            summary={t('chat:misc.monitorEvents', 'Monitor events')}
+          >
             <ul className="mt-1 space-y-0.5">
               {(message.monitorEvents ?? []).map((event, index) => (
                 <li
@@ -529,7 +530,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                 </li>
               ))}
             </ul>
-          </details>
+          </TranscriptDetails>
         </div>
       ) : message.isTaskNotification ? (
         /*
@@ -734,10 +735,11 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                 sentence: the three ACP timeout instruments differ in exactly
                 these fields. A row carrying nothing draws nothing. */}
             {hasErrorMachineFields(message) && (
-              <details className="ml-3.5 mt-0.5" data-error-details="true">
-                <summary className="cursor-pointer text-xs text-gray-500 hover:text-foreground dark:text-gray-400">
-                  {errorDetailsSummary(message)}
-                </summary>
+              <TranscriptDetails
+                className="ml-3.5 mt-0.5"
+                dataErrorDetails
+                summary={errorDetailsSummary(message)}
+              >
                 <ul className="mt-1 space-y-0.5">
                   {message.errorCode !== undefined && (
                     <li className={ERROR_DETAIL_LINE} data-error-code={message.errorCode}>{`code=${message.errorCode}`}</li>
@@ -749,7 +751,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                     <li key={key} className={ERROR_DETAIL_LINE}>{`${key}=${formatErrorDetailValue(value)}`}</li>
                   ))}
                 </ul>
-              </details>
+              </TranscriptDetails>
             )}
 
             {/* Outside the branches on purpose: a provider can cite memory on a
