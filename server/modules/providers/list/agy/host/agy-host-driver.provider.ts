@@ -26,15 +26,19 @@ import {
 import {
   beginAgyTurn,
   createAgyResidentSession,
+  findAgyResidentSession,
+  readAgyResidentSessionSnapshot,
   setAgyAvailableCommands,
   settleAgyTurn,
   type AgyResidentSession,
+  type AgyResidentSessionReading,
 } from '@/modules/providers/list/agy/host/agy-resident-state.js';
 import {
   agyFailureFrameExtras, agyTurnFailure, formatAgyPromptFailure,
 } from '@/modules/providers/list/agy/host/agy-turn-failure.js';
 import {
   AGY_MODEL_SET_FAILED,
+  type AgyResolvedModelFallback,
   type AgyTurnModelResolution,
   agyModelErrorFrame,
   agyModelFallbackFrame,
@@ -102,6 +106,8 @@ export type AgyHostDriverOptions = {
    * can drive a gateway profile without a real `~/.config/cloudpit`.
    */
   resolveProfileLaunch?: (options: Record<string, unknown>) => AgyResidentProfileResolution;
+  /** Injected by the composition root; a rejected/failed repair never blocks the turn. */
+  recordResolvedModel?: (fallback: AgyResolvedModelFallback) => unknown;
 };
 
 /** How long `interrupt` waits for a cancel to surface before settling locally. */
@@ -182,6 +188,7 @@ export class AgyHostDriver implements IProviderHostDriver {
   private readonly closeRequestMs: number;
   private readonly resolveBuiltinModel: (modelId: string) => string;
   private readonly resolveProfileLaunch: (options: Record<string, unknown>) => AgyResidentProfileResolution;
+  private readonly recordResolvedModel: ((fallback: AgyResolvedModelFallback) => unknown) | null;
   private readonly sessions = new Map<string, AgyResidentSession>();
   private readonly connections = new Map<string, AgyAcpConnection>();
   private readonly clients = new Map<string, AgyAcpClient>();
@@ -202,6 +209,7 @@ export class AgyHostDriver implements IProviderHostDriver {
     this.closeRequestMs = options.closeRequestMs ?? DEFAULT_CLOSE_REQUEST_MS;
     this.resolveBuiltinModel = options.resolveBuiltinModel ?? agyDefaultBuiltinModel;
     this.resolveProfileLaunch = options.resolveProfileLaunch ?? agyResidentProfileLaunch;
+    this.recordResolvedModel = options.recordResolvedModel ?? null;
     this.permissions = createAgyPermissionBroker({
       resolveAppSession: (providerSessionId, hostId) => {
         const session = this.sessionForProviderSession(providerSessionId);
@@ -457,30 +465,14 @@ export class AgyHostDriver implements IProviderHostDriver {
   }
 
   /** The reading the M2 criterion prints: identity, pid and last stop reason. */
-  readSession(appSessionId: string): {
-    hostId: string;
-    pid: number | null;
-    sessionId: string | null;
-    /** The model the live ACP session was last set to (after the built-in fallback guard). */
-    modelId: string | null;
-    lastStopReason: string | null;
-    /** The commands the ACP server advertised for this conversation, or null. */
-    availableCommands: ProviderCommand[] | null;
-    /** The model ids the live ACP session advertised, or null when the reply omitted them. */
-    availableModels: AgyResidentSession['availableModels'];
-    busy: boolean;
-  } {
+  readSession(appSessionId: string): AgyResidentSessionReading {
     const session = this.requireSession(appSessionId);
-    return {
-      hostId: session.hostId,
-      pid: this.connections.get(session.hostId)?.pid ?? null,
-      sessionId: session.sessionId,
-      modelId: session.modelId,
-      lastStopReason: session.lastStopReason,
-      availableCommands: session.availableCommands,
-      availableModels: session.availableModels,
-      busy: session.pending !== null,
-    };
+    return readAgyResidentSessionSnapshot(session, this.connections.get(session.hostId)?.pid ?? null);
+  }
+
+  /** The live current/advertised model facts for the read-side problem report. */
+  readModelSelectionHint(appSessionId: string): AgyResidentSessionReading | null {
+    return this.sessions.has(appSessionId) ? this.readSession(appSessionId) : null;
   }
 
   /**
@@ -613,6 +605,21 @@ export class AgyHostDriver implements IProviderHostDriver {
     });
     if (resolution.action === 'fallback' || (resolution.action === 'set' && resolution.fallback)) {
       writer?.send(agyModelFallbackFrame({ requestedModel: resolution.requestedModel, resolvedModel: resolution.modelId, serviceProfileId }));
+    }
+    if (resolution.action === 'fallback') {
+      // The row still names the unadvertised id; repair it under the SAME profile.
+      console.warn(`[agy] model fallback session=${session.appSessionId} requested=${resolution.requestedModel} resolved=${resolution.modelId} profile=${serviceProfileId ?? 'implicit'} reason=not-advertised`);
+      try {
+        await this.recordResolvedModel?.({
+          appSessionId: session.appSessionId,
+          requestedModel: resolution.requestedModel,
+          resolvedModel: resolution.modelId,
+          serviceProfileId,
+          reason: 'not-advertised',
+        });
+      } catch (error) {
+        console.error(`[agy] model repair failed session=${session.appSessionId}: ${error instanceof Error ? error.message : 'unknown error'}`);
+      }
     }
     const selects = resolution.action === 'set' || resolution.action === 'fallback';
     if (selects && resolution.modelId !== session.modelId) {
@@ -847,15 +854,7 @@ export class AgyHostDriver implements IProviderHostDriver {
   }
 
   private sessionForProviderSession(providerSessionId: string | undefined): AgyResidentSession | null {
-    if (!providerSessionId) {
-      return null;
-    }
-    for (const session of this.sessions.values()) {
-      if (session.sessionId === providerSessionId) {
-        return session;
-      }
-    }
-    return null;
+    return findAgyResidentSession(this.sessions.values(), providerSessionId);
   }
 
   private liveHostFor(appSessionId: string): ProcessHost | null {

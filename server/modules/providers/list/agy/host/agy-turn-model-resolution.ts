@@ -46,6 +46,21 @@ export type AgyTurnModelResolution =
   | { action: 'fallback'; modelId: string; requestedModel: string }
   | { action: 'error'; code: string; requestedModel: string; supportedModels: string[] };
 
+/**
+ * The repair a `fallback` asks the composition root to perform.
+ *
+ * The driver does not own the session row, so it states the fact it measured —
+ * which model the turn actually ran on, and under which already-bound profile —
+ * and the injected recorder decides whether the row may be rewritten.
+ */
+export type AgyResolvedModelFallback = {
+  appSessionId: string;
+  requestedModel: string;
+  resolvedModel: string;
+  serviceProfileId: string | null;
+  reason: 'not-advertised';
+};
+
 export type AgyTurnModelResolutionInput = {
   /** The model the turn asked for, or null when the session's default stands. */
   requestedModel: string | null;

@@ -8,12 +8,19 @@ import test from 'node:test';
 
 import express, { type NextFunction, type Request, type Response } from 'express';
 
-import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
+import {
+  closeConnection,
+  initializeDatabase,
+  sessionProfileBindingDb,
+  sessionsDb,
+} from '@/modules/database/index.js';
 import { providerModelsService, providerRegistry } from '@/modules/providers/index.js';
+import { toAgyGatewayModelOptions } from '@/modules/providers/agy/agy-profile-model-catalog.js';
 import { readAgyAvailableCommandsUnion } from '@/modules/providers/list/agy/host/agy-resident-state.js';
 import providerRouter from '@/modules/providers/provider.routes.js';
 import { installProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
 import type { IProvider } from '@/shared/interfaces.js';
+import type { ProviderModelsDefinition } from '@/shared/types.js';
 import { AppError } from '@/shared/utils.js';
 
 async function withProviderServer(
@@ -457,6 +464,117 @@ test('the commands route serves the provider facet, narrows by session, and answ
       assert.equal(absentPayload.success, true);
       assert.equal(absentPayload.data.provider, 'claude');
       assert.deepEqual(absentPayload.data.commands, [], 'a provider without the facet answers an empty list');
+    });
+  } finally {
+    installProviderRegistryPort(providerRegistry);
+  }
+});
+
+test('the active-model answer reports a stale agy pair and suggests a same-profile model', async () => {
+  const gatewayMain = {
+    id: 'gateway-main',
+    label: 'Gateway Main',
+    baseUrl: 'https://gateway-main.example/v1',
+    wireProtocol: 'openai',
+    secretFile: '/tmp/agy/main.key',
+  };
+  const catalog: ProviderModelsDefinition = {
+    OPTIONS: [
+      { value: 'gemini-4-hydrogen-high', label: 'Gemini 4 Hydrogen (High)' },
+      ...toAgyGatewayModelOptions([
+        { profile: gatewayMain, models: [{ value: 'v4.1flash', label: 'V4.1 Flash' }] },
+      ]),
+    ],
+    DEFAULT: 'gemini-4-hydrogen-high',
+  };
+  const installAgyProvider = (getSupportedModels: () => Promise<ProviderModelsDefinition>): void => {
+    const agyProvider = {
+      id: 'agy',
+      models: {
+        getSupportedModels,
+        getCurrentActiveModel: async () => ({ model: 'v4.1flash' }),
+      },
+      hostDriver: {
+        readModelSelectionHint: () => ({ modelId: 'v4.1flash', availableModels: [{ id: 'v4.1flash' }] }),
+      },
+    } as unknown as IProvider;
+    installProviderRegistryPort({
+      listProviders: () => [agyProvider],
+      resolveProvider: (id) => {
+        if (id === 'agy') {
+          return agyProvider;
+        }
+        throw new AppError(`Unsupported provider "${id}".`, {
+          code: 'UNSUPPORTED_PROVIDER',
+          statusCode: 400,
+        });
+      },
+    });
+  };
+
+  try {
+    await withProviderServer(async (baseUrl, workspacePath) => {
+      sessionsDb.createAppSession('agy-valid-pair', 'agy', workspacePath, 'Valid', { model: 'v4.1flash' });
+      sessionProfileBindingDb.write('agy-valid-pair', {
+        model: 'v4.1flash',
+        serviceProfileId: 'gateway-main',
+      });
+      sessionsDb.createAppSession('agy-invalid-pair', 'agy', workspacePath, 'Invalid', {
+        model: 'gemini-4-hydrogen-high',
+      });
+      sessionProfileBindingDb.write('agy-invalid-pair', {
+        model: 'gemini-4-hydrogen-high',
+        serviceProfileId: 'gateway-main',
+      });
+
+      installAgyProvider(async () => catalog);
+
+      const read = async (sessionId: string) => {
+        const response = await fetch(
+          `${baseUrl}/api/providers/agy/sessions/${sessionId}/active-model`,
+        );
+        assert.equal(response.status, 200);
+        return (await response.json()) as {
+          data: {
+            model: string;
+            serviceProfileId?: string;
+            modelSelectionProblem: {
+              status: string;
+              code: string;
+              serviceProfileId: string;
+              supportedModels: string[];
+            } | null;
+            suggestedModel: string | null;
+          };
+        };
+      };
+
+      const valid = await read('agy-valid-pair');
+      assert.equal(valid.data.model, 'v4.1flash');
+      assert.equal(valid.data.serviceProfileId, 'gateway-main');
+      assert.equal(valid.data.modelSelectionProblem, null, 'a valid pair carries no problem');
+      assert.equal(valid.data.suggestedModel, null);
+
+      const invalid = await read('agy-invalid-pair');
+      assert.equal(invalid.data.modelSelectionProblem?.status, 'invalid');
+      assert.equal(invalid.data.modelSelectionProblem?.code, 'AGY_MODEL_NOT_ADVERTISED');
+      assert.equal(invalid.data.modelSelectionProblem?.serviceProfileId, 'gateway-main');
+      assert.deepEqual(invalid.data.modelSelectionProblem?.supportedModels, ['v4.1flash']);
+      assert.equal(invalid.data.suggestedModel, 'v4.1flash');
+      assert.equal(
+        sessionProfileBindingDb.read('agy-invalid-pair')?.model,
+        'gemini-4-hydrogen-high',
+        'the read side never rewrites the row',
+      );
+
+      installAgyProvider(async () => {
+        throw new Error('catalog discovery failed');
+      });
+      const unverified = await read('agy-invalid-pair');
+      assert.equal(unverified.data.modelSelectionProblem?.status, 'unverified');
+      assert.equal(unverified.data.modelSelectionProblem?.code, 'AGY_MODEL_CATALOG_UNAVAILABLE');
+      assert.equal(unverified.data.suggestedModel, null);
+      assert.equal(sessionProfileBindingDb.read('agy-invalid-pair')?.model, 'gemini-4-hydrogen-high');
     });
   } finally {
     installProviderRegistryPort(providerRegistry);

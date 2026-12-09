@@ -123,6 +123,60 @@ export function createAgyResidentSession(input: {
   };
 }
 
+/**
+ * The resident session that owns one provider-native ACP id, or null.
+ *
+ * Kept here rather than in the driver so the lookup is a pure read over the
+ * driver's own map: the driver keeps the map, this answers without touching a
+ * process, and a criterion can drive the same lookup over plain state objects.
+ */
+export function findAgyResidentSession(
+  sessions: Iterable<AgyResidentSession>,
+  providerSessionId: string | undefined,
+): AgyResidentSession | null {
+  if (!providerSessionId) {
+    return null;
+  }
+  for (const session of sessions) {
+    if (session.sessionId === providerSessionId) {
+      return session;
+    }
+  }
+  return null;
+}
+
+/** What one resident session reads as, including the pid its host's connection reports. */
+export type AgyResidentSessionReading = {
+  hostId: string;
+  pid: number | null;
+  sessionId: string | null;
+  /** The model the live ACP session was last set to (after the built-in fallback guard). */
+  modelId: string | null;
+  lastStopReason: string | null;
+  /** The commands the ACP server advertised for this conversation, or null. */
+  availableCommands: ProviderCommand[] | null;
+  /** The model ids the live ACP session advertised, or null when the reply omitted them. */
+  availableModels: AgyAdvertisedModel[] | null;
+  busy: boolean;
+};
+
+/** Projects one session's state; the pid comes from the driver's connection map. */
+export function readAgyResidentSessionSnapshot(
+  session: AgyResidentSession,
+  pid: number | null,
+): AgyResidentSessionReading {
+  return {
+    hostId: session.hostId,
+    pid,
+    sessionId: session.sessionId,
+    modelId: session.modelId,
+    lastStopReason: session.lastStopReason,
+    availableCommands: session.availableCommands,
+    availableModels: session.availableModels,
+    busy: session.pending !== null,
+  };
+}
+
 /** Records the commands the ACP server advertised for this conversation. */
 export function setAgyAvailableCommands(
   session: AgyResidentSession,

@@ -90,6 +90,22 @@ export type ProviderCurrentActiveModel = {
 export type ProviderSessionModelSource = 'session' | 'provider' | 'default';
 
 /**
+ * Why a session's recorded `(profile, model)` pair is unusable: `invalid` is a measured
+ * catalog mismatch, `unverified` a failed catalog read. A MARK — `model` is not rewritten.
+ */
+export type ProviderModelSelectionProblem = {
+  status: 'invalid' | 'unverified';
+  /** Stable code, e.g. `AGY_MODEL_NOT_ADVERTISED` / `AGY_MODEL_CATALOG_UNAVAILABLE`. */
+  code: string;
+  /** One sentence a client may show as-is. */
+  message: string;
+  /** The service profile the recorded model is bound to. */
+  serviceProfileId: string;
+  /** The ids the profile still offers; empty when the catalog is unreadable. */
+  supportedModels: string[];
+};
+
+/**
  * The model one session runs with, its persisted reasoning effort and
  * permission mode when they have been recorded, and where the model answer
  * came from.
@@ -130,6 +146,13 @@ export type ProviderSessionModel = {
    * silently showing a default model the conversation never used.
    */
   modelProviderProblem: string | null;
+  /**
+   * Why the recorded `(serviceProfileId, model)` pair is invalid against the live catalog,
+   * or NULL when it is valid/never recorded. Only the agy active-model read sets it.
+   */
+  modelSelectionProblem?: ProviderModelSelectionProblem | null;
+  /** A same-profile replacement the composer may offer; never written by a read. */
+  suggestedModel?: string | null;
   source: ProviderSessionModelSource;
 };
 
