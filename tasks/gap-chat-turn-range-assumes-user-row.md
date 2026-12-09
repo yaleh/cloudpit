@@ -1,7 +1,7 @@
 ---
 id: gap-chat-turn-range-assumes-user-row
 title: 回合范围定位假定「回合必有 user 行」：system-message 触发的回合（22 组里 2 组）正文被算进上一个用户回合的范围，现靠语料形状侥幸成立
-status: ready
+status: done
 labels:
   - gap
   - defect
