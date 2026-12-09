@@ -1,7 +1,7 @@
 ---
 id: gap-deploy-freshness-ignore-task-only-commits
 title: 部署 freshness 将 task-only commits 误判为 STALE
-status: ready
+status: done
 labels:
   - gap
   - defect
