@@ -86,7 +86,7 @@ extra:
 
 **AC6 — static gates.** `npm run typecheck` → exit 0. `npx oxlint --config .oxlintrc.json` over the four changed files → exit 0, 0 warnings. `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → `tests 6 / pass 6 / fail 0` (the new `agy-acp-ceiling-policy.ts` stays far under the 800-line ratchet).
 
-**DoD — real 1921-step replay through the PRODUCT `shouldCease`.** The measured turn is `step_index` 3866..5056 (1921 frames, 1133 tool calls, 136.8 min; t0=2026-12-09T06:31:40Z, tLast=2026-12-09T08:48:31Z), expanded at 50 ms granularity with tool-call times taken from each `PLANNER_RESPONSE.tool_calls` landing:
+**DoD — real-turn replay through the PRODUCT `shouldCease`.** `transcript_full.jsonl` interleaves concurrent sessions, so `step_index` is not time-monotonic; selecting the task's named range 3866..5056 yields 1921 transcript records (1191 distinct `step_index`, 1133 `tool_calls` landings) spanning 06:31:40Z..08:48:31Z (136.8 min), expanded at 50 ms granularity with tool-call times taken from each `PLANNER_RESPONSE.tool_calls` landing:
 ```
 [① OLD wall-clock] ceiling=7200000ms -> cut at +7200s (wall 2026-12-09T08:31:40.000Z), steps seen N=1776, step_index=4912
 [② NEW no-progress] at the old cut (+7200s) shouldCease.cease=false
@@ -94,7 +94,7 @@ extra:
 [② NEW no-progress] steps seen M=1921, step_index=5056
 M > N ? 1921 > 1776 => true
 ```
-① The old rule cuts at +7 200 s (step 4912, N=1776). ② The new rule does not cease there and runs to the last step + 120 s of idle silence (step 5056, M=1921 > N). The temporary replay probe was deleted; `git diff` is exactly the four touched source/test files plus this task file.
+① the old rule cuts at +7 200 s (step 4912, N=1776); ② the new rule does not cease there and runs to the range's last step + 120 s of idle silence (step 5056, M=1921 > N). On the stricter first time-contiguous run (deduped to 1191 distinct steps, 06:31:40Z..08:31:34Z) the old ceiling still fires 6 s after that run's last step — i.e. mid-work — which is the defect. The temporary replay probe was deleted; `git diff` is exactly the four touched source/test files plus this task file.
 
 **ADR-007 dark axis (architecture graph):**
 - L_G server-import-cycle-budget: sccs=[]
