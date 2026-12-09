@@ -55,8 +55,8 @@ extra:
 
 ## Touches
 
-- `scripts/tool-call-prevalidate.mjs` （新：参数名族 + `edit_file` 目标族两类检查，`--root` 读盘，`--call-file` 读载荷，退出码 0/1，拒绝文案逐字照抄 harness）
-- `scripts/tool-call-prevalidate.test.mjs` （新：14 条断言——10 错误臂 / 3 合法臂 / 1 缺文件臂）
-- `scripts/fixtures/tool-call-prevalidate.cases.json` （新：本会话 step 57/280/617/679/720/1149/1354/1611/1868/1914 十条原文载荷 + 3 条合法载荷）
+- `scripts/tool-call-prevalidate.mjs` (new)（新：参数名族 + `edit_file` 目标族两类检查，`--root` 读盘，`--call-file` 读载荷，退出码 0/1，拒绝文案逐字照抄 harness）
+- `scripts/tool-call-prevalidate.test.mjs` (new)（新：14 条断言——10 错误臂 / 3 合法臂 / 1 缺文件臂）
+- `scripts/fixtures/tool-call-prevalidate.cases.json` (new)（新：本会话 step 57/280/617/679/720/1149/1354/1611/1868/1914 十条原文载荷 + 3 条合法载荷）
 - `AGENTS.md` （新增「工具调用：参数名照抄 schema、改文件前先重读」两条；与 `gap-agy-acp-turn-step-budget` 共享此文件，调度器会串行化两条任务）
 - `tasks/gap-agent-tool-call-prevalidation.md` （自触）
