@@ -84,8 +84,8 @@ import {
 import { ANNOUNCE_PHRASES } from '../server/modules/voice-realtime/core/voice-realtime-announce-phrases';
 import { installWavMic, playWavMic, wavMicReading } from '../experiments/voice-e2e-harness/wavMic';
 import { startScriptedUpstream, type ScriptedUpstreamServer } from './voiceRealtimeScriptedUpstream';
-import {
 import { publishVoiceUpstreamEndpoint } from './support/voice-upstream-endpoint';
+import {
   navigateClientBounded,
   warmClientStartup,
   type ClientWarmupReading,

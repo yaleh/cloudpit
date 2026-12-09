@@ -86,8 +86,8 @@ import {
   type ScriptedUpstreamServer,
   type ScriptedVadRecord,
 } from './voiceRealtimeScriptedUpstream';
-import {
 import { publishVoiceUpstreamEndpoint } from './support/voice-upstream-endpoint';
+import {
   awaitClientMounted,
   warmClientStartup,
   type ClientWarmupReading,
