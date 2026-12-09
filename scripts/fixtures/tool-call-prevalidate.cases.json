@@ -1,0 +1,230 @@
+{
+  "description": "Real harness rejection payloads recorded from the 2026-12-08 agy session (steps named on each case) plus three valid payloads and one missing-file arm. Each reject case records the harness text verbatim; scripts/tool-call-prevalidate.mjs must reproduce it byte-for-byte (the only machine-substituted slots are the target path and the nested-Target line number).",
+  "cases": [
+    {
+      "id": "step-57",
+      "step": 57,
+      "family": "parameter-name",
+      "tool": "run_command",
+      "arguments": {
+        "CommandLine": "git status --short",
+        "ToolSummary": "Show working tree status"
+      },
+      "expect": "reject",
+      "harnessError": "- missing property 'toolSummary'\n- additional properties 'ToolSummary' not allowed"
+    },
+    {
+      "id": "step-280",
+      "step": 280,
+      "family": "parameter-name",
+      "tool": "run_command",
+      "arguments": {
+        "Command": "git diff --stat",
+        "toolSummary": "Show diff stat"
+      },
+      "expect": "reject",
+      "harnessError": "- missing property 'CommandLine'\n- additional properties 'Command' not allowed"
+    },
+    {
+      "id": "step-1149",
+      "step": 1149,
+      "family": "parameter-name",
+      "tool": "run_command",
+      "arguments": {
+        "CommandLine": "npm run lint",
+        "toolSummary": "Lint the repository",
+        "ToolSummary": "Lint the repository"
+      },
+      "expect": "reject",
+      "harnessError": "- additional properties 'ToolSummary' not allowed"
+    },
+    {
+      "id": "step-1354",
+      "step": 1354,
+      "family": "parameter-name",
+      "tool": "run_command",
+      "arguments": {
+        "command": "npm test",
+        "toolSummary": "Run the tests"
+      },
+      "expect": "reject",
+      "harnessError": "- missing property 'CommandLine'\n- additional properties 'command' not allowed"
+    },
+    {
+      "id": "step-1611",
+      "step": 1611,
+      "family": "parameter-name",
+      "tool": "run_command",
+      "arguments": {
+        "CommandLine": "npm run build",
+        "toolSummaryX": "Build",
+        "ToolSummary": "Build",
+        "toolSummary2": "Build",
+        "toolSummaryValue": "Build"
+      },
+      "expect": "reject",
+      "harnessError": "- missing property 'toolSummary'\n- additional properties 'toolSummaryX', 'ToolSummary', 'toolSummary2', 'toolSummaryValue' not allowed"
+    },
+    {
+      "id": "step-1914",
+      "step": 1914,
+      "family": "parameter-name",
+      "tool": "run_command",
+      "arguments": {
+        "CommandLine": "git checkout -- src/foo.ts",
+        "toolSummary": "Revert src/foo.ts",
+        "removed": "src/foo.ts"
+      },
+      "expect": "reject",
+      "harnessError": "- additional properties 'removed' not allowed"
+    },
+    {
+      "id": "step-617",
+      "step": 617,
+      "family": "edit-target",
+      "tool": "edit_file",
+      "arguments": {
+        "path": "scripts/fixtures/tool-call-prevalidate/nested.txt",
+        "edits": [
+          {
+            "Target": "computeNestedCall();",
+            "Replacement": "computeNestedCall(updated);"
+          },
+          {
+            "Target": "const nestedValue = computeNestedCall();",
+            "Replacement": "const nestedValue = computeNestedCall(updated);"
+          }
+        ]
+      },
+      "expect": "reject",
+      "harnessError": "no edits were applied; fix these and send all the edits again:\n- edit 1's Target is inside edit 2's Target (line 260); make edit 1's change in edit 2's Replacement and remove edit 1"
+    },
+    {
+      "id": "step-720",
+      "step": 720,
+      "family": "edit-target",
+      "tool": "edit_file",
+      "arguments": {
+        "path": "scripts/fixtures/tool-call-prevalidate/edit-not-found.txt",
+        "edits": [
+          {
+            "Target": "keep this line",
+            "Replacement": "keep this line"
+          },
+          {
+            "Target": "this text is not in the file",
+            "Replacement": "whatever"
+          }
+        ]
+      },
+      "expect": "reject",
+      "harnessError": "- edit 2: target content not found in the file; the Target must exactly match existing file text, including whitespace"
+    },
+    {
+      "id": "step-1868",
+      "step": 1868,
+      "family": "edit-target",
+      "tool": "edit_file",
+      "arguments": {
+        "path": "scripts/fixtures/tool-call-prevalidate/edit-multi.txt",
+        "edits": [
+          {
+            "Target": "alpha line",
+            "Replacement": "alpha line v2"
+          },
+          {
+            "Target": "beta line",
+            "Replacement": "beta line v2"
+          },
+          {
+            "Target": "gamma target one",
+            "Replacement": "gamma 1"
+          },
+          {
+            "Target": "gamma target two",
+            "Replacement": "gamma 2"
+          },
+          {
+            "Target": "gamma target three",
+            "Replacement": "gamma 3"
+          },
+          {
+            "Target": "gamma target four",
+            "Replacement": "gamma 4"
+          }
+        ]
+      },
+      "expect": "reject",
+      "harnessError": "- edit 3: target content not found in the file; the Target must exactly match existing file text, including whitespace\n- edit 4: target content not found in the file; the Target must exactly match existing file text, including whitespace\n- edit 5: target content not found in the file; the Target must exactly match existing file text, including whitespace\n- edit 6: target content not found in the file; the Target must exactly match existing file text, including whitespace"
+    },
+    {
+      "id": "step-679",
+      "step": 679,
+      "family": "edit-target",
+      "tool": "edit_file",
+      "arguments": {
+        "path": "scripts/fixtures/tool-call-prevalidate/exists.txt",
+        "FileContent": "replacement content\n"
+      },
+      "expect": "reject",
+      "harnessError": "scripts/fixtures/tool-call-prevalidate/exists.txt already exists. To overwrite it, retry with Overwrite=true. To edit it, view its contents first and use a code edit tool. Otherwise, choose a different file name"
+    },
+    {
+      "id": "valid-run-command",
+      "family": "valid",
+      "tool": "run_command",
+      "arguments": {
+        "CommandLine": "echo ok",
+        "WaitMsBeforeAsync": 5000,
+        "toolSummary": "Echo ok"
+      },
+      "expect": "accept"
+    },
+    {
+      "id": "valid-edit-file",
+      "family": "valid",
+      "tool": "edit_file",
+      "arguments": {
+        "path": "scripts/fixtures/tool-call-prevalidate/edit-multi.txt",
+        "edits": [
+          {
+            "Target": "alpha line",
+            "Replacement": "alpha line v2"
+          },
+          {
+            "Target": "beta line",
+            "Replacement": "beta line v2"
+          }
+        ]
+      },
+      "expect": "accept"
+    },
+    {
+      "id": "valid-whole-file-overwrite",
+      "family": "valid",
+      "tool": "edit_file",
+      "arguments": {
+        "path": "scripts/fixtures/tool-call-prevalidate/exists.txt",
+        "FileContent": "new content\n",
+        "Overwrite": true
+      },
+      "expect": "accept"
+    },
+    {
+      "id": "missing-file",
+      "family": "missing-file",
+      "tool": "edit_file",
+      "arguments": {
+        "path": "scripts/fixtures/tool-call-prevalidate/missing.txt",
+        "edits": [
+          {
+            "Target": "anything",
+            "Replacement": "anything"
+          }
+        ]
+      },
+      "expect": "reject",
+      "harnessError": "- edit 1: target file not found under --root: scripts/fixtures/tool-call-prevalidate/missing.txt"
+    }
+  ]
+}
