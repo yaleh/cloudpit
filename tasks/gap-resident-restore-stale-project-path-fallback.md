@@ -47,12 +47,12 @@ extra:
 
 ## AC
 
-- [ ] AC1 **缺目录不进入 spawn**：在 `server/modules/session-hosts/tests/resident-restore.service.test.ts` 增加用例；注入 `listRestorableResidentSessions` 返回一条 `project_path` 指向不存在目录的候选，`startResidentSession` 用记录调用的 seam；断言该候选**没有**调用 `startResidentSession`（或调用前已被预检拒绝）。判据命令 `bash scripts/with-memory-cap.sh npx tsx --tsconfig server/tsconfig.json --test server/modules/session-hosts/tests/resident-restore.service.test.ts` 退出 0 且输出 `fail 0`。
-- [ ] AC2 **红→绿双向**：同一条夹具，在修复前 wiring（或临时注释掉守卫）上实测 `failed` 的 reason 含 `spawn`/`ENOENT`（红态基线）；修复后同夹具得到 `needs-rebind` 或回退成功。两读都必须由判据打印。
-- [ ] AC3 **可机读标记/回退目标**：判据逐字断言字段名与值——例如 `outcome.failed[i].reason === 'project-path-missing: <path>'` 或 `outcome.skipped[i].reason === 'needs-rebind'`；若选择回退，断言 `startResidentSession` 收到的 cwd 等于声明的回退根。
-- [ ] AC4 **负控**：`project_path` 存在（临时真实目录）的候选仍恢复成功；既有 cwd 有效臂不变（既有测试全绿）。
-- [ ] AC5 **真实运行读数**：重启服务或触发一次 restore，贴 `[resident-restore] considered=… started=… failed=… skipped=…` 与至少一条缺目录会话的字段/值；11 条陈旧会话不再以 `spawn agy ENOENT` 计入 failed（或给出回退后的 cwd）。
-- [ ] AC6 **仓库门与范围**：`npm run typecheck` 退出 0；`npm run lint` 退出 0；`git diff --name-only $(git merge-base HEAD develop)` 每一行都在 `## Touches` 内。
+- [x] AC1 **缺目录不进入 spawn**：在 `server/modules/session-hosts/tests/resident-restore.service.test.ts` 增加用例；注入 `listRestorableResidentSessions` 返回一条 `project_path` 指向不存在目录的候选，`startResidentSession` 用记录调用的 seam；断言该候选**没有**调用 `startResidentSession`（或调用前已被预检拒绝）。判据命令 `bash scripts/with-memory-cap.sh npx tsx --tsconfig server/tsconfig.json --test server/modules/session-hosts/tests/resident-restore.service.test.ts` 退出 0 且输出 `fail 0`。
+- [x] AC2 **红→绿双向**：同一条夹具，在修复前 wiring（或临时注释掉守卫）上实测 `failed` 的 reason 含 `spawn`/`ENOENT`（红态基线）；修复后同夹具得到 `needs-rebind` 或回退成功。两读都必须由判据打印。
+- [x] AC3 **可机读标记/回退目标**：判据逐字断言字段名与值——例如 `outcome.failed[i].reason === 'project-path-missing: <path>'` 或 `outcome.skipped[i].reason === 'needs-rebind'`；若选择回退，断言 `startResidentSession` 收到的 cwd 等于声明的回退根。
+- [x] AC4 **负控**：`project_path` 存在（临时真实目录）的候选仍恢复成功；既有 cwd 有效臂不变（既有测试全绿）。
+- [x] AC5 **真实运行读数**：重启服务或触发一次 restore，贴 `[resident-restore] considered=… started=… failed=… skipped=…` 与至少一条缺目录会话的字段/值；11 条陈旧会话不再以 `spawn agy ENOENT` 计入 failed（或给出回退后的 cwd）。
+- [x] AC6 **仓库门与范围**：`npm run typecheck` 退出 0；`npm run lint` 退出 0；`git diff --name-only $(git merge-base HEAD develop)` 每一行都在 `## Touches` 内。
 
 ## DoD
 
@@ -73,3 +73,104 @@ extra:
 - server/modules/providers/list/agy/host/agy-host-driver.provider.ts
 - server/modules/session-hosts/tests/resident-restore.service.test.ts
 - tasks/gap-resident-restore-stale-project-path-fallback.md
+
+## Evidence
+
+完成记录（2026-12-09，worktree `/data/home/yale/work/claudecodeui-worktrees/gap-resident-restore-stale-project-path-fallback`，branch `task/gap-resident-restore-stale-project-path-fallback`，commit `09e2befda`）。
+
+实现选择：**needs-rebind（不做静默回退）**。`project_path` 存在（含 `null`，即行本身没有 project 目录）的候选照旧恢复；目录不存在的候选不进入 `startResidentSession`，`outcome.skipped` 记录 `reason: 'needs-rebind'` 与 `projectPath`（缺失目录），日志逐条打印 `[resident-restore] session "<id>" needs-rebind: project directory "<path>" is missing`。该标记只表达「该会话需要重新绑定项目」，不迁移、不删除 session 行，也不猜一个回退根。
+
+### AC1 缺目录不进入 spawn
+
+判据（worktree 内，退出 0）：
+
+```
+bash scripts/with-memory-cap.sh npx tsx --tsconfig server/tsconfig.json --test server/modules/session-hosts/tests/resident-restore.service.test.ts
+```
+
+读数：
+
+```
+restore-rebind-ac1 calls=0 skipped=[{"appSessionId":"deleted-project","reason":"needs-rebind","projectPath":"/tmp/resident-restore-missing-468737-1796790479658-akra72gr46i"}] failed=[]
+✔ AC1: a candidate whose project directory is gone is skipped before the launch seam
+ℹ tests 9
+ℹ pass 9
+ℹ fail 0
+```
+
+`calls=0` 即该候选没有调用 `startResidentSession`；`fail 0`。
+
+### AC2 红→绿双向
+
+同一夹具（`projectPath` 指向不存在目录），先以 `pathExists: () => true` 复现修复前的 wiring（无守卫），让它走真实 `child_process.spawn` 的缺失 cwd 失败；再以 shipped 守卫（真实文件系统）跑同夹具。判据打印两读：
+
+```
+restore-rebind-red calls=1 failed=[{"appSessionId":"deleted-project","reason":"agy ACP process exited (spawn error: spawn agy ENOENT)."}]
+restore-rebind-green calls=0 skipped=[{"appSessionId":"deleted-project","reason":"needs-rebind","projectPath":"/tmp/resident-restore-missing-468737-1796790479658-0phodaci7t4m"}] failed=[]
+✔ AC2: deleted project path — pre-fix wiring reports spawn/ENOENT, fixed wiring reports needs-rebind
+```
+
+红态 reason 含 `spawn`/`ENOENT`（就是原缺陷日志的 `agy ACP process exited (spawn error: spawn agy ENOENT)`）；绿态同夹具得到 `needs-rebind` 且 launch 调用为 0。
+
+### AC3 可机读标记
+
+判据逐字断言字段名与值：
+
+```
+restore-rebind-ac3 skipped=[{"appSessionId":"deleted-project","reason":"needs-rebind","projectPath":"/tmp/resident-restore-missing-468737-1796790479665-57sw77duvd7"}]
+✔ AC3: the needs-rebind marker is machine-readable — stable reason plus projectPath field
+```
+
+断言 `entry.reason === 'needs-rebind'`、`entry.projectPath === <缺失目录>`，并 `deepEqual(entry, { appSessionId: 'deleted-project', reason: 'needs-rebind', projectPath })`。稳定码是 `needs-rebind`，可读字段是 `projectPath`。
+
+### AC4 负控
+
+`project_path` 指向临时真实目录的两个候选仍恢复：
+
+```
+restore-rebind-ac4 calls=live-project,live-project-2 skipped=[] failed=[]
+✔ AC4: a candidate whose project directory exists still restores
+```
+
+既有 cwd 有效臂（store 查询、排序、窗口、limit、隔离）同一文件全绿：`tests 9 / pass 9 / fail 0`。
+
+### AC5 真实运行读数
+
+把线上库 `~/.cloudpit/auth.db` 复制到 `/tmp/ac5-restore-copy.db`，用 shipped store 查询 + shipped restore pass 跑一次 restore（launch seam 记录调用，不启动模型进程）：
+
+```
+DATABASE_PATH=/tmp/ac5-restore-copy.db npx tsx --tsconfig server/tsconfig.json /tmp/ac5-real-run.ts
+```
+
+读数（节选）：
+
+```
+[resident-restore] session "567f5518-7308-47d9-8e94-dc4b777c32ae" needs-rebind: project directory "/data/home/yale/work/claudecodeui-worktrees/gap-agy-acp-turn-step-budget" is missing
+...（共 11 条，全部同一 project 目录）...
+[resident-restore] considered=33 started=19 failed=0 skipped=14 window=86400000ms max=64
+AC5 REAL-RUN summary: considered=33 started=19 failed=0 skipped=14
+AC5 REAL-RUN stale-skipped=[{"appSessionId":"567f5518-7308-47d9-8e94-dc4b777c32ae","reason":"needs-rebind","projectPath":"/data/home/yale/work/claudecodeui-worktrees/gap-agy-acp-turn-step-budget"}, ... 共 11 条 ...]
+AC5 REAL-RUN stale-failed=[]
+AC5 REAL-RUN PASS: all 11 stale sessions are needs-rebind with a projectPath field; no spawn/ENOENT failures
+```
+
+11 条陈旧 session（8f5518、ac440150、94cc0117、894d8344、06ff87ee、e9cf9ffe、4e1755e0、cfa9b285、e15c32f0、ba18925c、186a22ad）全部进入 `skipped` 且 `reason=needs-rebind`、`projectPath` 为缺失目录；`failed=0`，不再以 `spawn agy ENOENT` 计入 failed。
+
+### AC6 仓库门与范围
+
+- `npm run typecheck` 退出 0（三段 tsc 全部通过）。
+- `npm run lint` 退出 0。
+- `git diff --name-only 948a8a727bdf89267f4f7f7946f85bfe19ac0356`（merge-base with develop）：
+
+```
+server/index.ts
+server/modules/database/repositories/sessions/sessions.db.ts
+server/modules/session-hosts/resident-restore.service.ts
+server/modules/session-hosts/tests/resident-restore.service.test.ts
+```
+
+四行全部在 `## Touches` 内。
+
+## ADR-007 暗轴记录
+
+该轴仍暗,理由:本任务只在 resident-restore 候选选择里增加 project_path 存在性预检，未引入或测量依赖图（L_D）与目标图（L_G）读数。
