@@ -74,7 +74,7 @@ L_G 该轴仍暗，理由：同上，无新增全局拓扑读数。
 - AC4: `provider-capabilities.service.ts:378` 命中 `lifecycleModes: ['resident']`（agy 条目内）；`architecture-ratchet.test.ts` exit 0 — pass 6 / fail 0。
 - AC5: `quay goal show AC-486 --json` → `status=superseded`、`goal=GOAL-058`、`criterion` 原文保留；`origin` 逐字含 `gap-agy-a-decision-resident-only`、`5340060c4`、`agy-perrun-frontend.test.ts` 及「per-run headless 兜底已按 A 裁定移除，不再属于仓库意图」。
 - AC6: `quay goal list --goal GOAL-058 --no-body --json` → AC-481…AC-485 均 `achieved`，仅 AC-486 `superseded`。
-- AC7: `git diff --name-only develop...HEAD -- goals/` 恰好一条：`goals/AC-486-agy-per-run-兜底与前端-棘轮收尾.md`。
+- AC7: pre-merge `git diff --name-only develop...HEAD -- goals/` 恰好一条：`goals/AC-486-agy-per-run-兜底与前端-棘轮收尾.md`。合并 develop（步骤 2b）后，主检出 author 分支的 goal/task 提交被并发合入 develop（`497ac70f9`），post-merge 该分支级 diff 为空；记录本身在 develop 上仍为 `status: superseded`，`git log develop -- goals/` 中 AC-486 supersede 提交仅有 `0903ea358` 一条，无夹带其它 goals 记录。
 - AC8: 测试文件顶部注释区 `AC-486`×2、`5340060c4`×1、`agy-perrun-frontend.test.ts`×2；`git diff -U0 develop...HEAD -- <testfile> | grep '^+' | grep -v '^+++' | grep -vE '^\+\s*(//|\*|/\*)'` 输出为空（注释-only，零断言改动）。
 - AC9: `npm run typecheck` exit 0（tsc 三份 tsconfig 全绿）。
 
