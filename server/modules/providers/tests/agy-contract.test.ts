@@ -19,6 +19,12 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
+  normalizeAgyAcpUpdate,
+  readAgyAcpAvailableCommands,
+} from '@/modules/providers/list/agy/acp/agy-acp-normalize.js';
+import type { AgyAcpUpdate } from '@/modules/providers/list/agy/acp/agy-acp-client.js';
+
+import {
   MEASURED_AGY_VERSION,
   createFakeAgySandbox,
   runFakeAgy,
@@ -653,6 +659,55 @@ test('conversation_summaries metadata keeps the measured schema', () => {
     1,
   );
   assert.throws(() => validateSummariesMetadata(missingColumn));
+});
+
+test('the measured available_commands_update frame reads as the advertised slash commands', () => {
+  const record = acpRecordById('acp-session-update-available-commands');
+  const params = recordAt(record.frame.params, 'session/update.params');
+  const update = recordAt(
+    field(params, 'update', 'session/update.params'),
+    'session/update.params.update',
+  ) as AgyAcpUpdate;
+
+  const commands = readAgyAcpAvailableCommands(update);
+  assert.ok(commands, 'the reader must recognize an available_commands_update frame');
+  assert.equal(commands.length, 9, 'the measured frame advertises nine commands');
+  assert.deepEqual(
+    commands.map((command) => command.name),
+    [
+      'goal',
+      'compact',
+      'schedule',
+      'browser',
+      'plan',
+      'grill-me',
+      'learn',
+      'agy-customizations',
+      'antigravity-guide',
+    ],
+  );
+  for (const command of commands) {
+    assert.ok(command.name.trim(), 'every advertised command must carry a non-empty name');
+    assert.ok(command.description?.trim(), `command ${command.name} must carry a non-empty description`);
+  }
+
+  // The reader takes the frame out of the transcript path deliberately: it is
+  // not an unknown kind, so normalizing it must neither emit a row nor reach
+  // `onDropped`. This is the "read, not dropped" half of the criterion.
+  const dropped: string[] = [];
+  const rows = normalizeAgyAcpUpdate(update, {
+    sessionId: 'app-session',
+    blockKey: 'block-1',
+    onDropped: (kind) => dropped.push(kind),
+  });
+  assert.deepEqual(rows, [], 'a control frame is not a transcript row');
+  assert.deepEqual(dropped, [], 'available_commands_update is read, never reported as an unknown frame');
+
+  assert.equal(
+    readAgyAcpAvailableCommands({ sessionUpdate: 'agent_message_chunk' } as typeof update),
+    null,
+    'a non-command frame is not claimed by the reader',
+  );
 });
 
 test('fake agy runs under a temp PATH without a real agy or ~/.gemini', async () => {

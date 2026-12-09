@@ -2,7 +2,7 @@
 id: gap-agy-slash-commands-available-commands-not-surfaced
 title: agy 斜杠菜单看不到 ACP 公布的命令、技能源漏掉插件与 builtin：available_commands_update 被丢弃 +
   AgySkillsProvider 只扫 .agents/skills 且命令带 $ 前缀
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -58,14 +58,14 @@ extra:
 
 ## AC
 
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-contract.test.ts` exit 0：新增一臂用已提交夹具 `acp-session-update-available-commands` 驱动新读取器，断言解析出 **9** 条命令（`goal, compact, schedule, browser, plan, grill-me, learn, agy-customizations, antigravity-guide`）、每条都有非空 `name` 与 `description`，且该 `sessionUpdate` 不进入 `onDropped`（被有意读取，不是未知帧）；既有六类 ACP 帧与三类 headless 事件臂不回归。
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-resident-acp.test.ts` exit 0：新增 fake-agy 臂让假可执行文件在 `session/new` 之后、**无回合进行**时发 `available_commands_update`，断言 driver 把它存到该 appSessionId 的驻留会话并可读回同样条目——即 `active?.writer` 提前返回不再吃掉该帧。
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider.routes.test.ts` exit 0：新臂 `GET /api/providers/agy/commands` 返回 `{success:true,data:{provider:'agy',commands:[…]}}`；`?sessionId=<appSessionId>` 只返回该会话的条目；不带 sessionId 时两条会话的同名命令只出现一次；未挂载 facet 的 provider 返回空 `commands` 数组且 HTTP 200。
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-read-facets.test.ts` exit 0：重写 skills 多根臂，HOME 沙箱里放 `~/.agents/skills/user-skill`、`<workspace>/.agents/skills/workspace-skill`、`~/.gemini/config/plugins/quay/skills/execute`、`~/.gemini/antigravity-cli/builtin/skills/native_swarm`、`builtin/contrib/skills/document_deliverables`，断言命令恰为 `/user-skill`、`/workspace-skill`、`/quay:execute`、`/swarm`、`/document_deliverables`；任何返回项的 `command` 都不以 `$` 开头。
-- [ ] `npx vitest run src/modules/chat-composer/tests/slashCommandMatching.test.ts` exit 0（新文件，两臂）：① 纯过滤臂——命令集含 `/quay:execute`、`/swarm`、`/goal`、`$workspace-skill`、`$legacy-skill`，查询 `q` 命中 `/quay:execute`，查询 `s` 命中 `/swarm`，查询 `workspace` 命中 `$workspace-skill`（`$` 前导不再被 `/` 查询挡掉），查询 `quay:` 仍按命名空间前缀收窄；② hook 臂——mock `@/shared/api`，`api.providers.commands` 返回裸名 `[{name:'goal'},{name:'swarm'}]`，`renderHook(useSlashCommands)` 后 `slashCommands` 含 `/goal`、`/swarm`（已补前导 `/`），且与 skills 同名时只留一条。
-- [ ] `grep -c "commandPrefix: '\$'" server/modules/providers/list/agy/agy-skills.provider.ts` 输出 `0`。
-- [ ] `grep -n "available_commands_update" server/modules/providers/list/agy/acp/agy-acp-normalize.ts server/modules/providers/list/agy/host/agy-host-driver.provider.ts` 两处均命中：归一化器有读取器出口，driver 有在 `active?.writer` 判断之前的分支（用于证明帧不再被提前 `return` 吃掉）。
-- [ ] `npm run typecheck` exit 0。
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-contract.test.ts` exit 0：新增一臂用已提交夹具 `acp-session-update-available-commands` 驱动新读取器，断言解析出 **9** 条命令（`goal, compact, schedule, browser, plan, grill-me, learn, agy-customizations, antigravity-guide`）、每条都有非空 `name` 与 `description`，且该 `sessionUpdate` 不进入 `onDropped`（被有意读取，不是未知帧）；既有六类 ACP 帧与三类 headless 事件臂不回归。
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-resident-acp.test.ts` exit 0：新增 fake-agy 臂让假可执行文件在 `session/new` 之后、**无回合进行**时发 `available_commands_update`，断言 driver 把它存到该 appSessionId 的驻留会话并可读回同样条目——即 `active?.writer` 提前返回不再吃掉该帧。
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider.routes.test.ts` exit 0：新臂 `GET /api/providers/agy/commands` 返回 `{success:true,data:{provider:'agy',commands:[…]}}`；`?sessionId=<appSessionId>` 只返回该会话的条目；不带 sessionId 时两条会话的同名命令只出现一次；未挂载 facet 的 provider 返回空 `commands` 数组且 HTTP 200。
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-read-facets.test.ts` exit 0：重写 skills 多根臂，HOME 沙箱里放 `~/.agents/skills/user-skill`、`<workspace>/.agents/skills/workspace-skill`、`~/.gemini/config/plugins/quay/skills/execute`、`~/.gemini/antigravity-cli/builtin/skills/native_swarm`、`builtin/contrib/skills/document_deliverables`，断言命令恰为 `/user-skill`、`/workspace-skill`、`/quay:execute`、`/swarm`、`/document_deliverables`；任何返回项的 `command` 都不以 `$` 开头。
+- [x] `npx vitest run src/modules/chat-composer/tests/slashCommandMatching.test.ts` exit 0（新文件，两臂）：① 纯过滤臂——命令集含 `/quay:execute`、`/swarm`、`/goal`、`$workspace-skill`、`$legacy-skill`，查询 `q` 命中 `/quay:execute`，查询 `s` 命中 `/swarm`，查询 `workspace` 命中 `$workspace-skill`（`$` 前导不再被 `/` 查询挡掉），查询 `quay:` 仍按命名空间前缀收窄；② hook 臂——mock `@/shared/api`，`api.providers.commands` 返回裸名 `[{name:'goal'},{name:'swarm'}]`，`renderHook(useSlashCommands)` 后 `slashCommands` 含 `/goal`、`/swarm`（已补前导 `/`），且与 skills 同名时只留一条。
+- [x] `grep -c "commandPrefix: '\$'" server/modules/providers/list/agy/agy-skills.provider.ts` 输出 `0`。
+- [x] `grep -n "available_commands_update" server/modules/providers/list/agy/acp/agy-acp-normalize.ts server/modules/providers/list/agy/host/agy-host-driver.provider.ts` 两处均命中：归一化器有读取器出口，driver 有在 `active?.writer` 判断之前的分支（用于证明帧不再被提前 `return` 吃掉）。
+- [x] `npm run typecheck` exit 0。
 
 ## DoD
 
@@ -74,6 +74,42 @@ extra:
 A 臂的落地判据是「运行中的真实 agy 进程把命令送到页面」：本机 `~/.gemini/antigravity-cli/log/acp-server-*.log` 里 `Advertising N slash commands` 的 N 随启用技能变化（实测 23 与 25 都出现过），因此验收只要求「非空且含 `quay:` 形状的名字」，**不得**把 25 写死进断言。
 
 只加后端路由、只改前缀、或只让单测变绿而页面仍然看不到命令，都不算完成。实现遵循 `.agents/skills/backend-module-standards`（路由只做解析/校验/调用服务/翻译响应，跨模块经 `index.ts`）与 `.agents/skills/frontend-module-standards`。
+
+## Evidence
+
+实现提交：`55a5c26c2`（feature）+ `f8b73074f`（架构棘轮基线）；随后 `git merge --no-edit develop` 合入 `070b10304`。
+
+### AC 逐条读数（2026-12-09，本 worktree）
+
+- agy-contract：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-contract.test.ts` → tests 14 / pass 14 / fail 0。新臂用夹具 `acp-session-update-available-commands` 读出 9 条（goal, compact, schedule, browser, plan, grill-me, learn, agy-customizations, antigravity-guide），每条 name/description 非空；`normalizeAgyAcpUpdate` 返回 `[]` 且 `onDropped` 未被调用。
+- agy-resident-acp：同一命令 → tests 8 / pass 8 / fail 0。fake-agy 在 `session/new` 回复之后、`session/prompt` 之前发 `available_commands_update`；新臂 (g) 从该 appSessionId 的驻留会话读回 `goal,swarm,quay:execute`，且该帧没有变成 stream_delta。
+- provider.routes：→ tests 7 / pass 7 / fail 0。`GET /api/providers/agy/commands` 返回 `{success:true,data:{provider:'agy',commands:[…]}}`；`?sessionId=session-a` 只回 goal,swarm；不带 sessionId 时 goal 只出现一次（goal,swarm,browser）；未挂载 facet 的 claude 返回 HTTP 200 + `commands: []`。
+- agy-read-facets：→ tests 17 / pass 17 / fail 0。HOME 沙箱的五个根给出恰好 `/document_deliverables`、`/quay:execute`、`/swarm`、`/user-skill`、`/workspace-skill`；任何返回项都不以 `$` 开头；插件项带 `pluginName=quay`、`scope=plugin`。
+- slashCommandMatching（vitest）：2 tests passed。纯过滤臂 q→`/quay:execute`、s→`/swarm`、workspace→`$workspace-skill`、`quay:`→仅 `/quay:execute`；hook 臂把 ACP 裸名补成 `/goal`、`/swarm`，`/swarm` 与 skill 同名只留一条，type=`provider-command`。
+- `grep -c "commandPrefix: '\$'" server/modules/providers/list/agy/agy-skills.provider.ts` → `0`。
+- `grep -n available_commands_update`：`agy-acp-normalize.ts:95/107/256-262`（读取器出口）与 `agy-host-driver.provider.ts:537`（在 `active?.writer` 判断之前）。
+- `npm run typecheck` → exit 0（tsc ×3）。
+- 架构棘轮：`architecture-ratchet.test.ts` 6/6 通过。本任务需要把 agy-host-driver `863→894`、provider.routes `1186→1204` 上调，并新登记 interfaces.ts=`809`，已按 RECORDED CHANGE 写入 `architecture-ratchet.baseline.json`（该文件因此补进 Touches）。`server-import-cycle-budget.test.ts` 14/14 通过（目录 `sccs=[]`）。
+
+### DoD：真实页面（运行中的真实 agy 进程）
+
+- 环境：worktree 先 `npm run build:server`，再用 `scripts/isolated-instance.sh` 从本机 `~/.cloudcli/auth.db` 的备份副本起隔离 server（`127.0.0.1:3311`，residentRestore=false），另以 `SERVER_PORT=3311` 起 worktree 的 vite dev（`127.0.0.1:5273`，serve 本分支前端）。使用真实 HOME，因此 agy 就是本机已登录的 CLI。未用 `:3001` 是因为它服务 develop 的既有实例，看不到本分支代码。
+- 新建 resident agy 会话（`POST /api/providers/sessions {provider:'agy'}` 返回 `lifecycleMode: resident`），在页面发送一轮真实 prompt；之后 `GET /api/providers/agy/commands` 返回 **25** 条真实 ACP 命令（goal, compact, schedule, browser, plan, grill-me, learn, agy-customizations, antigravity-guide, backend-module-standards, drivers, execute, …, swarm）。真实 agy 进程在 `session/new` 后发出该帧，页面经新路由读到。
+- 页面读数（由 Playwright 驱动真实页面得到；**驱动脚本与截图当日写在 `tmp/agy-slash-evidence/`，该目录未被保留**——`tmp/` 在 `.gitignore:111` 里，从未入库，事后被清理，磁盘上任何位置都已找不到这些文件（`find /data/home/yale/work/claudecodeui* -maxdepth 4 -name '13-menu-g.png'` 为空）。因此下面几条只是**当日的文本读数**，已无法由仓库内载荷独立复核；仍可复核的是这批读数所对应的代码路径、以及 `GET /api/providers/agy/commands` 的实机返回）：
+  - 输入 `/`：菜单共 55 行且全部以 `/` 开头；含 `/goal`、`/browser`、`/plan`、11 条 `/quay:*` 插件技能，以及 ACP 公布的 `provider-command` 行。
+  - `/q`：`/quay:drivers`、`/quay:execute` … 11 条 `/quay:*`（另有 ACP 的 `/quay-directive` 等无插件前缀行）。
+  - `/s`：`/status`、`/swarm`、`/swarm_monitor`、`/swarm_narrator`、`/swarm_pane`、`/schedule`。
+  - `/g`：`/generative_ui`、`/goal`、`/grill-me`；当日截图（`13-menu-g.png`，已随 `tmp/` 一起被清理）曾显示 `/goal`、`/grill-me` 带 `provider-command` 标签。
+  - 选中 `/goal` 后输入框变为 `/goal `（当日 `report.json` 的 `insertedValue` 字段；该文件已随 `tmp/` 一起被清理），页面未执行该命令（provider-command 走 skill 的插入路径）。
+- 偏差（如实记录）：DoD 期望 12 条 `/quay:*`，实测 11 条。第 12 个目录 `~/.gemini/config/plugins/quay/skills/quay-webui-bootstrap-methodology` 存在，但其 `SKILL.md` front-matter 的 `description:` 含未加引号的 `:`（`(dual mandatory checks: …)`），js-yaml 报 `incomplete explicit mapping pair`，共享解析器按规范跳过该文件。这是本机插件文件内容问题（目录数 12、可解析 11），不是源集合遗漏；AC 的沙箱臂已证明一个合法插件 `SKILL.md` 会得到 `/quay:execute`。此偏差已单独立案修复：`gap-provider-skill-front-matter-silent-skip`（同时补上跳过时本应存在的那条告警——当时的裸 `catch {}` 一个字节日志都没写，才需要靠人工比对目录数才发现）。
+- 另一偏差：真实模型轮次返回了账号配额提示（页面出现 `Individual quota reached`），该轮没有模型正文；但 `available_commands_update` 在 `session/new` 回包后、prompt 之前由真实 ACP server 发出，页面读到的正是它。A 臂判据只要求非空且含 `quay:` 形状名字，不把 25 写死。
+- `scripts/scenarios/` 确认仍只有 `agy-thought-rows.json`、`agy-turn-row-parity.json`、`composer-draft-rewrite.json`，没有斜杠菜单场景，故未跑 `scripts/ui-scenario.mjs`。
+
+### 续做轮：suite 唯一红的修复（2026-12-09）
+
+fan-in 全量 suite 唯一红是 `src/modules/chat/tests/composerClearInput.test.tsx` 的 (g)「typing a slash must open the command menu」。真因不是 Esc 逻辑：该夹具整体 mock `@/shared/api`，早于 `api.providers.commands` 存在；`useSlashCommands.fetchCommands` 现在无条件 `await api.providers.commands(...)`，未声明的成员被调用即抛 TypeError，被 hook 的 catch 吞掉后把整张命令菜单清空。修法是在该夹具的 `providers` 里补 `commands: () => okJson({success:true,data:{commands:[]}})`，与真实 API 面一致（不是让产品代码容忍缺方法）。复跑 `composerClearInput.test.tsx` + `slashCommandMatching.test.ts` → 12/12 passed（其中 (g) 328ms）。
+
+- 该轴仍暗,理由:本任务只接 provider 读取面与前端斜杠菜单,未改变模块分层,无 L_D/L_G 增量读数
 
 ## Touches
 
@@ -93,5 +129,8 @@ A 臂的落地判据是「运行中的真实 agy 进程把命令送到页面」�
 - server/modules/providers/tests/provider.routes.test.ts
 - server/modules/providers/tests/agy-read-facets.test.ts
 - server/modules/providers/tests/helpers/fake-agy-executable.ts
+- server/modules/providers/tests/fixtures/fake-agy.mjs
+- server/shared/tests/architecture-ratchet.baseline.json
 - src/modules/chat-composer/tests/slashCommandMatching.test.ts
+- src/modules/chat/tests/composerClearInput.test.tsx
 - tasks/gap-agy-slash-commands-available-commands-not-surfaced.md

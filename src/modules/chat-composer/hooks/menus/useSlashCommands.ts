@@ -33,6 +33,19 @@ type ProviderSkillsResponse = {
   };
 };
 
+/** One bare command the provider's runtime advertised (agy: ACP `goal`, `swarm`). */
+type ProviderCommand = {
+  name: string;
+  description?: string;
+};
+
+type ProviderCommandsResponse = {
+  success?: boolean;
+  data?: {
+    commands?: ProviderCommand[];
+  };
+};
+
 const getCommandHistoryKey = (projectName: string) => `command_history_${projectName}`;
 
 const readCommandHistory = (projectName: string): Record<string, number> => {
@@ -57,7 +70,10 @@ const isPromiseLike = (value: unknown): value is Promise<unknown> =>
   Boolean(value) && typeof (value as Promise<unknown>).then === 'function';
 
 const isSkillCommand = (command: SlashCommand) =>
-  command.type === 'skill' || command.metadata?.type === 'skill';
+  command.type === 'skill'
+  || command.type === 'provider-command'
+  || command.metadata?.type === 'skill'
+  || command.metadata?.type === 'provider-command';
 
 const dedupeProviderSkills = (skills: ProviderSkill[]): ProviderSkill[] => {
   const seenCommands = new Set<string>();
@@ -71,6 +87,43 @@ const dedupeProviderSkills = (skills: ProviderSkill[]): ProviderSkill[] => {
     }
 
     seenCommands.add(key);
+    return true;
+  });
+};
+
+/**
+ * One executable slash row. Provider commands are normalized to a leading `/`
+ * because the composer's query is slash-addressed: a bare `goal` must appear as
+ * `/goal` to be inserted and looked up.
+ */
+const mapProviderCommandToSlashCommand = (command: ProviderCommand): SlashCommand => ({
+  name: command.name.startsWith('/') ? command.name : `/${command.name}`,
+  description: command.description,
+  namespace: 'provider',
+  type: 'provider-command',
+  metadata: {
+    type: 'provider-command',
+    providerCommand: command.name,
+  },
+});
+
+/**
+ * Keeps the first row for every command name across every source.
+ *
+ * Built-in rows come first, so a provider command that collides with an
+ * executable built-in never replaces it; the same runtime command advertised by
+ * several skill directories (`/swarm` appears three times in agy's builtin
+ * tree) is drawn once.
+ */
+const dedupeSlashCommands = (commands: SlashCommand[]): SlashCommand[] => {
+  const seenCommands = new Set<string>();
+
+  return commands.filter((command) => {
+    if (seenCommands.has(command.name)) {
+      return false;
+    }
+
+    seenCommands.add(command.name);
     return true;
   });
 };
@@ -91,7 +144,15 @@ const mapSkillToSlashCommand = (skill: ProviderSkill): SlashCommand => ({
   },
 });
 
-const filterSlashCommands = (
+/**
+ * Strips the provider's own command sigil, so a `$`-prefixed legacy skill and a
+ * `/`-prefixed command are compared in the same space. The composer only ever
+ * queries with `/`, but the menu must still find a `$workspace-skill` row for a
+ * `workspace` query.
+ */
+const stripCommandSigil = (value: string): string => value.replace(/^[$/]/, '');
+
+export const filterSlashCommands = (
   commands: SlashCommand[],
   query: string,
 ): SlashCommand[] => {
@@ -103,8 +164,9 @@ const filterSlashCommands = (
   const commandPrefix = normalizedQuery.startsWith('/')
     ? normalizedQuery
     : `/${normalizedQuery}`;
+  const queryWithoutSigil = stripCommandSigil(commandPrefix);
   const namePrefixMatches = commands.filter((command) =>
-    command.name.toLowerCase().startsWith(commandPrefix),
+    stripCommandSigil(command.name.toLowerCase()).startsWith(queryWithoutSigil),
   );
 
   // Namespaced commands should behave like path completion. Once a provider
@@ -114,7 +176,7 @@ const filterSlashCommands = (
   }
 
   const nameSubstringMatches = commands.filter((command) =>
-    command.name.toLowerCase().includes(normalizedQuery),
+    stripCommandSigil(command.name.toLowerCase()).includes(stripCommandSigil(normalizedQuery)),
   );
   if (nameSubstringMatches.length > 0) {
     return nameSubstringMatches;
@@ -182,17 +244,27 @@ export function useSlashCommands({
           : null;
         const skillCommands = dedupeProviderSkills(skillsData?.data?.skills || [])
           .map(mapSkillToSlashCommand);
-        const allCommands: SlashCommand[] = [
+        // The provider's own runtime-advertised commands (agy's ACP list). A
+        // provider that mounts no facet, or one whose resident session has not
+        // answered yet, returns an empty list rather than an error.
+        const providerCommandsResponse = await api.providers.commands(provider, { workspacePath });
+        const providerCommandsData = providerCommandsResponse.ok
+          ? ((await providerCommandsResponse.json()) as ProviderCommandsResponse)
+          : null;
+        const providerCommands = (providerCommandsData?.data?.commands || [])
+          .map(mapProviderCommandToSlashCommand);
+        const allCommands: SlashCommand[] = dedupeSlashCommands([
           ...((data.builtIn || []) as SlashCommand[]).map((command) => ({
             ...command,
             type: 'built-in',
           })),
           ...skillCommands,
+          ...providerCommands,
           ...((data.custom || []) as SlashCommand[]).map((command) => ({
             ...command,
             type: 'custom',
           })),
-        ];
+        ]);
 
         const parsedHistory = readCommandHistory(selectedProject.projectId);
         const sortedCommands = [...allCommands].sort((commandA, commandB) => {

@@ -707,6 +707,20 @@ export const apiCore = {
 
     skills: (provider: string, { workspacePath }: { workspacePath?: string } = {}) =>
       get(`/api/providers/${encodeURIComponent(provider)}/skills${query({ workspacePath })}`),
+    /**
+     * The provider's own runtime-advertised slash commands (agy's ACP
+     * `available_commands_update`). The answer is an empty list until a
+     * resident session has been opened, so callers merge it unconditionally.
+     * `sessionId` narrows the answer to one conversation; omitting it returns
+     * the de-duplicated union of every resident session.
+     */
+    commands: (
+      provider: string,
+      { workspacePath, sessionId }: { workspacePath?: string; sessionId?: string } = {},
+    ) =>
+      get(
+        `/api/providers/${encodeURIComponent(provider)}/commands${query({ workspacePath, sessionId })}`,
+      ),
     saveSkills: (provider: string, payload: unknown) =>
       post(`/api/providers/${provider}/skills`, payload),
   },

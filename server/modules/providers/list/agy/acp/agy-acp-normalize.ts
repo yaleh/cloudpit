@@ -1,4 +1,4 @@
-import type { NormalizedMessage } from '@/shared/types.js';
+import type { NormalizedMessage, ProviderCommand } from '@/shared/types.js';
 import { createNormalizedMessage, isRecord } from '@/shared/utils.js';
 
 import type { AgyAcpUpdate } from './agy-acp-client.js';
@@ -89,6 +89,37 @@ function readToolOutput(update: Record<string, unknown>): string | null {
   const rawOutput = isRecord(update.rawOutput) ? update.rawOutput : null;
   const output = rawOutput ? readString(rawOutput, 'output') : null;
   return output ?? readToolContent(update.content);
+}
+
+/**
+ * Reads the slash commands an ACP `available_commands_update` advertises.
+ *
+ * The frame arrives right after `session/new` — before any turn exists — so it
+ * cannot ride the transcript normalization below: that path needs a turn's
+ * writer. The driver calls this reader from its `onUpdate` handler BEFORE its
+ * "no turn in flight" early return, which is what makes the provider's own
+ * slash menu visible at all. `null` means "this is not that frame"; an empty
+ * array means the frame carried no usable entries.
+ */
+export function readAgyAcpAvailableCommands(
+  update: AgyAcpUpdate,
+): ProviderCommand[] | null {
+  if (update.sessionUpdate !== 'available_commands_update') {
+    return null;
+  }
+  const raw = update.availableCommands;
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const commands: ProviderCommand[] = [];
+  for (const entry of raw) {
+    if (!isRecord(entry)) continue;
+    const name = readString(entry, 'name');
+    if (!name) continue;
+    const description = readString(entry, 'description');
+    commands.push(description ? { name, description } : { name });
+  }
+  return commands;
 }
 
 /**
@@ -223,9 +254,10 @@ export function normalizeAgyAcpUpdate(
   }
 
   // `available_commands_update`, `current_mode_update` and
-  // `config_option_update` describe control state; the driver may read them
-  // later, but they are not transcript rows, so they are not "dropped" as
-  // unknown kinds.
+  // `config_option_update` describe control state. `available_commands_update`
+  // is taken by `readAgyAcpAvailableCommands` before this function is called;
+  // the others have no reader yet. None is a transcript row, so none is
+  // "dropped" as an unknown kind.
   if (
     kind === 'available_commands_update'
     || kind === 'current_mode_update'

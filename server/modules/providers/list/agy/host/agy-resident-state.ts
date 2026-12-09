@@ -3,10 +3,13 @@
  *
  * One app session owns one `agy acp` process, so every fact here is keyed by
  * the app session id and belongs to that process: the provider-native ACP
- * session id, the turn in flight, and the lease the manager is holding. This
- * module is a data shape plus constructors — no process, no I/O — so a
- * criterion can read the state without a running CLI.
+ * session id, the turn in flight, the commands the ACP server advertised, and
+ * the lease the manager is holding. This module is a data shape plus
+ * constructors — no process, no I/O — so a criterion can read the state without
+ * a running CLI.
  */
+
+import type { ProviderCommand } from '@/shared/types.js';
 
 /**
  * Why a turn failed: the human sentence plus the provider's machine-readable
@@ -45,6 +48,14 @@ export type AgyPendingTurn = {
   resolve: (outcome: AgyTurnOutcome) => void;
 };
 
+/** One model id the live ACP session advertises it will accept. */
+export type AgyAdvertisedModel = {
+  /** The id `session/set_model` accepts (the catalog's `modelId`). */
+  id: string;
+  /** The human label the ACP server advertised, when it sent one. */
+  name?: string;
+};
+
 export type AgyResidentSession = {
   appSessionId: string;
   /** The manager's host id this session is bound to. */
@@ -63,6 +74,14 @@ export type AgyResidentSession = {
   cwd: string;
   /** Which model the live session is set to, so a turn only reconfigures on change. */
   modelId: string | null;
+  /**
+   * The model ids the live ACP session advertised, captured from
+   * `session/new`/`session/load`, or `null` when the reply omitted the field.
+   *
+   * This is the authority at dispatch time: an id that is not here is never
+   * handed to `session/set_model`, which answers `-32602 Unknown model ID`.
+   */
+  availableModels: AgyAdvertisedModel[] | null;
   /** The turn in flight, or null. ACP itself is one prompt at a time. */
   pending: AgyPendingTurn | null;
   /** Serial for the per-turn stream block key. */
@@ -71,6 +90,14 @@ export type AgyResidentSession = {
   turnLeaseRunId: string | null;
   /** The last `stopReason` observed, for the criterion's reading. */
   lastStopReason: string | null;
+  /**
+   * The slash commands the ACP server advertised for this conversation.
+   *
+   * `null` until an `available_commands_update` frame arrives; the frame comes
+   * right after `session/new`/`session/load`, so it is usually populated before
+   * the first turn starts. It is provider data, not a transcript fact.
+   */
+  availableCommands: ProviderCommand[] | null;
 };
 
 /** Builds one session's state with no turn in flight. */
@@ -87,11 +114,102 @@ export function createAgyResidentSession(input: {
     providerSessionLoaded: false,
     cwd: input.cwd,
     modelId: null,
+    availableModels: null,
     pending: null,
     turnSerial: 0,
     turnLeaseRunId: null,
     lastStopReason: null,
+    availableCommands: null,
   };
+}
+
+/**
+ * The resident session that owns one provider-native ACP id, or null.
+ *
+ * Kept here rather than in the driver so the lookup is a pure read over the
+ * driver's own map: the driver keeps the map, this answers without touching a
+ * process, and a criterion can drive the same lookup over plain state objects.
+ */
+export function findAgyResidentSession(
+  sessions: Iterable<AgyResidentSession>,
+  providerSessionId: string | undefined,
+): AgyResidentSession | null {
+  if (!providerSessionId) {
+    return null;
+  }
+  for (const session of sessions) {
+    if (session.sessionId === providerSessionId) {
+      return session;
+    }
+  }
+  return null;
+}
+
+/** What one resident session reads as, including the pid its host's connection reports. */
+export type AgyResidentSessionReading = {
+  hostId: string;
+  pid: number | null;
+  sessionId: string | null;
+  /** The model the live ACP session was last set to (after the built-in fallback guard). */
+  modelId: string | null;
+  lastStopReason: string | null;
+  /** The commands the ACP server advertised for this conversation, or null. */
+  availableCommands: ProviderCommand[] | null;
+  /** The model ids the live ACP session advertised, or null when the reply omitted them. */
+  availableModels: AgyAdvertisedModel[] | null;
+  busy: boolean;
+};
+
+/** Projects one session's state; the pid comes from the driver's connection map. */
+export function readAgyResidentSessionSnapshot(
+  session: AgyResidentSession,
+  pid: number | null,
+): AgyResidentSessionReading {
+  return {
+    hostId: session.hostId,
+    pid,
+    sessionId: session.sessionId,
+    modelId: session.modelId,
+    lastStopReason: session.lastStopReason,
+    availableCommands: session.availableCommands,
+    availableModels: session.availableModels,
+    busy: session.pending !== null,
+  };
+}
+
+/** Records the commands the ACP server advertised for this conversation. */
+export function setAgyAvailableCommands(
+  session: AgyResidentSession,
+  commands: ProviderCommand[],
+): void {
+  session.availableCommands = commands;
+}
+
+/**
+ * Merges the commands every resident session advertised into one slash-menu
+ * list, optionally narrowed to one app session.
+ *
+ * Commands are de-duplicated by `name` with the first resident session winning,
+ * because the same runtime command (agy's `swarm` is advertised by three skill
+ * directories) must appear once in the composer. A session with no reading yet
+ * contributes nothing rather than hiding another session's answer.
+ */
+export function readAgyAvailableCommandsUnion(
+  readings: ReadonlyArray<{ appSessionId: string; commands: ProviderCommand[] | null }>,
+  sessionId?: string,
+): ProviderCommand[] {
+  const seen = new Map<string, ProviderCommand>();
+  for (const reading of readings) {
+    if (sessionId && reading.appSessionId !== sessionId) {
+      continue;
+    }
+    for (const command of reading.commands ?? []) {
+      if (!seen.has(command.name)) {
+        seen.set(command.name, command);
+      }
+    }
+  }
+  return [...seen.values()];
 }
 
 /** Starts one turn and returns the promise its settlement resolves. */

@@ -83,7 +83,14 @@ export async function readAgySessionTranscript(sessionId: string): Promise<AgyTr
     const stepIndex = typeof row.step_index === 'number' ? row.step_index : messages.length;
     const context: AgyRowContext = { sessionId, stepIndex, timestamp };
 
-    if (row.type === 'USER_INPUT' || row.type === 'PLANNER_RESPONSE') {
+    // `SYSTEM_MESSAGE` is routed through the same vocabulary as a prompt: an
+    // inbound message is a message THIS conversation received, and the row
+    // reader decides which `SYSTEM_MESSAGE` rows are real deliveries.
+    if (
+      row.type === 'USER_INPUT'
+      || row.type === 'PLANNER_RESPONSE'
+      || row.type === 'SYSTEM_MESSAGE'
+    ) {
       const normalized = normalizeAgyTranscriptRow(row, context);
       messages.push(...normalized);
 

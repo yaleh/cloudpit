@@ -3,7 +3,8 @@ import { AgyMcpProvider } from '@/modules/providers/list/agy/agy-mcp.provider.js
 import { AgyProviderModels } from '@/modules/providers/list/agy/agy-models.provider.js';
 import { AgyShellProvider } from '@/modules/providers/list/agy/agy-shell.provider.js';
 import { AgySkillsProvider } from '@/modules/providers/list/agy/agy-skills.provider.js';
-import { AgyHostDriver } from '@/modules/providers/list/agy/host/agy-host-driver.provider.js';
+import { AgyHostDriver, type AgyHostDriverOptions } from '@/modules/providers/list/agy/host/agy-host-driver.provider.js';
+import { readAgyAvailableCommandsUnion } from '@/modules/providers/list/agy/host/agy-resident-state.js';
 import { AgySessionSynchronizer } from '@/modules/providers/list/agy/sessions/agy-session-synchronizer.provider.js';
 import { AgySessionsProvider } from '@/modules/providers/list/agy/sessions/agy-sessions.provider.js';
 import { AbstractProvider } from '@/modules/providers/shared/base/abstract.provider.js';
@@ -17,6 +18,7 @@ import type {
 } from '@/shared/types.js';
 import type {
   IProviderAuth,
+  IProviderCommands,
   IProviderHostDriver,
   IProviderMcp,
   IProviderModels,
@@ -107,6 +109,21 @@ export class AgyProvider extends AbstractProvider {
   readonly tokenUsage: IProviderTokenUsage = agyTokenUsage;
 
   /**
+   * The commands the live ACP server advertised for its resident sessions.
+   *
+   * The reading is per-conversation state the host driver owns, so this facet is
+   * a thin merge over it: the composer fetches one list and the route answers an
+   * empty one before any resident session has been opened. Nothing here executes
+   * a command — a provider command is inserted into the composer like a skill.
+   */
+  readonly commands: IProviderCommands = {
+    listCommands: async (options) => readAgyAvailableCommandsUnion(
+      this.residentHostDriver.readAvailableCommands(),
+      options?.sessionId,
+    ),
+  };
+
+  /**
    * Process ownership: one `agy acp` process per app session.
    *
    * Mounted with the process-wide manager so an on-demand start (the host
@@ -114,22 +131,27 @@ export class AgyProvider extends AbstractProvider {
    * tracks. The capability row declares `resident` only because the fake and
    * real arms of M2 both measured two turns on one pid/session.
    */
-  readonly residentHostDriver: AgyHostDriver = new AgyHostDriver({
-    host: sessionHostManager,
-    // Read at call time: a resident turn can outlive the page that opened it,
-    // and the answer the permission bridge needs is whether anyone is watching
-    // *now*.
-    connectedClientCount: () => readConnectedClientCount(),
-    // The catalog-backed built-in resolver: a custom/legacy model id falls back
-    // to a built-in the ACP server advertises instead of failing the turn.
-    resolveBuiltinModel: (modelId) =>
-      (this.models as AgyProviderModels).resolveBuiltinModelId(modelId),
-  });
+  readonly residentHostDriver: AgyHostDriver;
 
   /** The same instance under the facet every provider mounts. */
-  readonly hostDriver: IProviderHostDriver = this.residentHostDriver;
+  readonly hostDriver: IProviderHostDriver;
 
-  constructor() {
+  constructor(options: { recordResolvedModel?: AgyHostDriverOptions['recordResolvedModel'] } = {}) {
     super('agy');
+    this.residentHostDriver = new AgyHostDriver({
+      host: sessionHostManager,
+      // Read at call time: a resident turn can outlive the page that opened it,
+      // and the answer the permission bridge needs is whether anyone is watching
+      // *now*.
+      connectedClientCount: () => readConnectedClientCount(),
+      // The catalog-backed built-in resolver: a custom/legacy model id falls back
+      // to a built-in the ACP server advertises instead of failing the turn.
+      resolveBuiltinModel: (modelId) =>
+        (this.models as AgyProviderModels).resolveBuiltinModelId(modelId),
+      // The composition root's repair recorder: the driver states the fallback,
+      // the service decides whether the row may be rewritten under the profile.
+      ...(options.recordResolvedModel ? { recordResolvedModel: options.recordResolvedModel } : {}),
+    });
+    this.hostDriver = this.residentHostDriver;
   }
 }

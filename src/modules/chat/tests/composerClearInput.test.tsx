@@ -53,6 +53,10 @@ vi.mock('@/shared/api', () => {
         }),
         setSessionLifecycleMode: () => okJson({ success: true }),
         skills: () => okJson({ success: true, data: { skills: [] } }),
+        // The composer's slash menu always asks for the provider's
+        // runtime-advertised commands alongside skills; an undeclared member
+        // would throw inside the hook's fetch and empty the whole menu.
+        commands: () => okJson({ success: true, data: { commands: [] } }),
       },
     },
   };
