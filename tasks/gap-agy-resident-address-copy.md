@@ -78,9 +78,9 @@ AGENTS.md「UI 验证」两条都要：
 - 模型状态最终复验：`tmp/agy-address-validation/model-sync-probe-report.json` 为 `success:true`；UI、session row、`/active-model` 发送前后均为 `v4.1flash` / `gateway-local`；实际 composer turn 的 `PLANNER_RESPONSE.model=v4.1flash`，返回唯一 marker `MODEL_SYNC_OK_1796833532087`。模型回退修复现象复验通过。
 - 最终交付树验证读数：`npm run typecheck` exit 0；针对性 Vitest 4 files / 22 tests pass；`node --test scripts/ui-scenario.test.mjs` 3/3 pass；`server/shared/tests/architecture-ratchet.test.ts` 6/6 pass，`server/index.ts` 2993 行；`npm run build` exit 0（仅既有 CSS minifier/Browserslist/large-chunk warnings）。全量 client/server suite 未运行。Chrome DevTools MCP 在独立浏览器 context 实际打开面板并点击 Copy，a11y 状态显示 Copied；该 MCP context 的剪贴板 read 被权限拒绝，故精确剪贴板值由同一 build 的 Playwright `same-page-compare-report.json` 与场景报告验证。
 
-## Blocker（待外部，未 done）
+## Blocker（历史记录，已解除；任务未 done）
 
-DoD 1 的「用 agy 自己的 `send_message` 投递并证明到达」**未执行**：agy 个人额度耗尽。实测命令与读数：
+- 历史阻塞：2026-12-09 曾在默认 agy/Google 配额路径遇到 `RESOURCE_EXHAUSTED (code 429): Individual quota reached`，当时因此无法执行真实 `send_message`。以下读数保留为当时现场记录；它不再代表当前未完成项。
 
 ```
 $ agy -p "Reply with exactly: ok" --output-format json
@@ -90,9 +90,8 @@ $ agy -p "Reply with exactly: ok" --model gemini-4-hydrogen-low --output-format 
 （同样的 429 RESOURCE_EXHAUSTED）
 ```
 
-`send_message` 是 agy 模型回合内才可调用的工具，没有额度就没有任何合规的调用途径；绕开它去写 `.system_generated/messages/` 或删 `undelivered/` 正是本条的红线。按 DoD 的「⛔ 地址只显示、不投递，不算落地」，本任务**不翻 done**，保持 needs-human；代码实现与全部 AC 已就绪并提交在 `task/gap-agy-resident-address-copy` 分支（worktree 保留）。
-
-额度恢复后（约 2026-12-13）的续做：用同一隔离实例的地址 `eb974550-e1c5-4fc6-8fa2-bba2cee578dc`，在一个 agy 会话里调用 `send_message{Recipient: 该 id, Message: ...}`，然后 `agy --conversation eb974550-… -p ...` 读下一 turn step 0 的入站步，或直接在该会话 `transcript_full.jsonl` 里找 `sender=` 的 `agent_message`，把两处读数贴回本任务；同时补 Claude 常驻会话的页面级对照截图，之后即可把 needs-human 退回 ready 走 fan-in。
+- 后续通过隔离 Gateway profile `gateway-local` / `v4.1flash` 完成了真实 `send_message`，接收方 transcript step 2 记录对应 sender 与 marker；最终 develop 对齐构建的应用历史也显示该入站 marker。详见本节前述 `validation-report.json`、最终场景报告和截图路径。
+- 因此，429 配额阻塞已被后续成功投递与到达证据取代；不需要等待原记录中的额度恢复日期。此记录不代表任务已 done，也不修改 AC/DoD 勾选。任务按人类请求恢复为 `todo` 等待派发，仍由后续执行与 gate 决定生命周期。
 
 ## Touches
 
