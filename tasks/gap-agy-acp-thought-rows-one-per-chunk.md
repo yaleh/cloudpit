@@ -163,3 +163,11 @@ serverMessage.kind === 'thinking' && (serverMessage.content || '').trim() === th
 **AC7** `git diff develop --name-only` 全部落在 `## Touches`（新增 `scripts/scenarios/agy-thought-rows.json` 已登记）。
 
 该轴仍暗,理由: 本任务只改 agy 归一化与前端 store 归约逻辑，不新增/移动模块或包边界，L_D/L_G 无变化可读。
+
+## Blocker
+
+**2026-12-09T03:21:28.990Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: moduleMutableState src/modules/chat-session/hooks/useSessionStore.ts 基线外→1 — 基线外的文件模块级可变状态必须为 0 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：be4cd6b1-ed68-4c06-9018-ef0b1525a6a8
