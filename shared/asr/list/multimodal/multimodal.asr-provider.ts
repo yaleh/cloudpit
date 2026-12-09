@@ -66,7 +66,7 @@ import type {
   AsrResult,
 } from '../../contract/asrContract.js';
 import { classifyUpstreamFailure, honoredHints } from '../../contract/asrContract.js';
-import { base64Encode, base64Length, fetchWithTransportRetry, utf8ByteLength } from '../../contract/transcriptionWire.js';
+import { base64Encode, base64Length, fetchWithTransportRetry, readTextQuietly, utf8ByteLength } from '../../contract/transcriptionWire.js';
 
 /** The id this provider is registered under. */
 export const id: string = 'multimodal';
@@ -539,15 +539,6 @@ export async function transcribe(request: AsrRequest, invocation: AsrInvocation)
     providerId: id,
     meta: { model: invocation.model },
   };
-}
-
-/** A failure body, read for its evidence and never for its text: an unreadable one is empty. */
-async function readTextQuietly(response: Response): Promise<string> {
-  try {
-    return await response.text();
-  } catch {
-    return '';
-  }
 }
 
 /** This module as the registry consumes it. */

@@ -54,7 +54,7 @@ export { sessionConversationsSearchService } from './services/session-conversati
 // readSessionAiTitle: used by the commands module's `/cost` handler to show the
 // title Claude generated for a session. Only the providers module knows a
 // transcript's shape, and only it owns the row that points at one.
-export { readSessionAiTitle } from './list/claude/session-ai-title.service.js';
+export { readSessionAiTitle } from './list/claude/transcript/session-ai-title.service.js';
 // buildCostView: the provider-agnostic `/cost` derivation, consumed by the
 // commands module's `/cost` handler as `data.cost`. It decides the dual-meaning
 // `used` once, derives the cache ratio and fresh remainder, and resolves the
@@ -377,3 +377,17 @@ export type {
   SessionScopeProcess,
   SessionScopeSpawnImpl,
 } from './services/claude-activity/index.js';
+
+// The named agy service-profile settings surface. The barrelled accessor exists because the
+// settings module mounts the router on `/api/settings/agy/service-profiles`, and the
+// boundaries lint requires a cross-module import to come through this barrel. The source is
+// also exported for the profile-aware launch task, which reads it AT SPAWN TIME (reads are
+// uncached, so a Settings save reaches the next launch without a restart).
+export { agySettingsRoutes, createAgySettingsModule } from './agy.module.js';
+export { createAgySettingsOperations } from './agy-settings-operations.js';
+export { createAgySettingsSource } from './agy-settings-service.js';
+export type { AgySettingsSource, AgySettingsSourceOptions } from './agy-settings-service.js';
+export type {
+  AgyServiceProfileReading,
+  AgyServiceProfilesReading,
+} from './agy-settings.schema.js';

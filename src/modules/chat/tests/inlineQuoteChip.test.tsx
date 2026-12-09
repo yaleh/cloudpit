@@ -302,9 +302,20 @@ describe('locale key sets', () => {
   // Digests taken from the locale files after the selection-aware suggest
   // highlight added `input.suggestions.suggestForSelection` to every locale. The
   // transcript action REUSES that key; retiring the inline chip must not add a
-  // key either.
-  const EN_KEY_SET_DIGEST = '74b1d5b0f88d59c4b82e9edfdc18527bea06f768963a86418b167308393d2333';
-  const ZH_KEY_SET_DIGEST = 'efaf4779ab829a00412a51cb966a7036a767f8eeaed82219ecc838b799041626';
+  // key either. Re-measured 2026-11-18 when the failure notice deliberately added
+  // the `input.suggestions.failure` block to every locale (task
+  // gap-reply-suggestions-failure-reading-and-inline-notice). Re-measured again
+  // 2026-11-21 for the composer's `input.draftRewrite` block (task
+  // gap-composer-draft-rewrite-shared-suggestion-runtime). Re-measured again
+  // 2026-11-22 when the silent-failure follow-up added the formal
+  // `input.suggestions.suggestFailed` key (task
+  // gap-reply-suggestions-composer-failure-silent-degrade): the pin still catches
+  // any later accidental add.
+  // Re-measured again on 2026-12-08 when the agy (Antigravity) provider
+  // registered its `messageTypes.agy` label in every locale (task
+  // agy-provider-m1-read-facets); the pin still catches any later accidental add.
+  const EN_KEY_SET_DIGEST = 'c51aa8f87591e89951c9643f9854cec7b103b65a432c99a2291d605c39e661f7';
+  const ZH_KEY_SET_DIGEST = '1e9f7160fddb71e01d2988ccf40e620ceecfada990a3432b75df5af1d44c8e79';
 
   it('keeps the en and zh-CN key sets unchanged', () => {
     assert.equal(digestOf(enChat), EN_KEY_SET_DIGEST, 'en key set unchanged');

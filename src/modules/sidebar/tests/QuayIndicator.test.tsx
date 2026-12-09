@@ -5,7 +5,7 @@ import React from 'react';
 import { test } from 'vitest';
 
 import type { Project } from '@/shared/types';
-import QuayIndicator from '@/modules/sidebar/QuayIndicator';
+import QuayIndicator from '@/modules/sidebar/projects/QuayIndicator';
 import { getQuayIndicatorStatus } from '@/modules/sidebar/utils/sidebarProjectFormatting';
 
 const project = (hasQuayConfig: boolean | undefined): Project => ({

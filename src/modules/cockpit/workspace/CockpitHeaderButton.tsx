@@ -4,7 +4,7 @@ import { Gauge } from 'lucide-react';
 
 import { cn } from '@/shared/utils';
 import { cockpitOverlayHistoryState } from '@/modules/cockpit/workspace/CockpitOverlay';
-import { enterCockpit } from '@/modules/cockpit/cockpitEntry';
+import { enterCockpit } from '@/modules/cockpit/contract/cockpitEntry';
 import { useCockpitColumnContext } from '@/modules/cockpit/hooks/useCockpitColumn';
 import type { CockpitColumnBinding } from '@/modules/cockpit/hooks/useCockpitColumn';
 

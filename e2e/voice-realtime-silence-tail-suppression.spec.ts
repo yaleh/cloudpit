@@ -54,6 +54,7 @@ import {
   type FakeMicSegment,
 } from './voiceRealtimeFakeMic';
 import { startScriptedUpstream, type ScriptedUpstreamServer } from './voiceRealtimeScriptedUpstream';
+import { publishVoiceUpstreamEndpoint } from './support/voice-upstream-endpoint';
 
 // ── the page's own vocabulary, copied from the sibling voice specs ────────────────────────────────
 const PANE = '.chat-messages-pane';
@@ -299,10 +300,6 @@ test.describe('live voice silence tail suppression (GOAL-044 / AC-364)', () => {
 
     const fixtureHome = process.env.QUAY_E2E_DEBUG_AGENT_HOME;
     if (!fixtureHome) throw new Error('playwright.config.ts must publish QUAY_E2E_DEBUG_AGENT_HOME');
-    const upstreamPort = Number(process.env.QUAY_E2E_VOICE_REALTIME_PORT);
-    if (!Number.isInteger(upstreamPort) || upstreamPort <= 0) {
-      throw new Error('playwright.config.ts must publish QUAY_E2E_VOICE_REALTIME_PORT for this selection');
-    }
 
     const dataDir = path.dirname(fixtureHome);
     const journalDir = path.join(dataDir, 'voice-realtime-log');
@@ -312,7 +309,8 @@ test.describe('live voice silence tail suppression (GOAL-044 / AC-364)', () => {
     // opinion of the audio would only be a second, unrelated variable. `session.update` is still
     // answered (the scripted endpoint does that unconditionally), which is what the transport needs to
     // consider the session usable.
-    const upstream = await startScriptedUpstream(upstreamPort);
+    const upstream = await startScriptedUpstream(0);
+    publishVoiceUpstreamEndpoint(upstream.port());
 
     // The wire's own timeline. `onClientFrame` fires in the endpoint's process, synchronously with the
     // frame's arrival, so these stamps are the arrival order and spacing of the uploads themselves —

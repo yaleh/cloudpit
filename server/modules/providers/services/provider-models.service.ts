@@ -9,7 +9,6 @@ import type {
   LLMProvider,
   ProviderCurrentActiveModel,
   ProviderModelConfig,
-  ProviderModelPublicConfig,
   ProviderModelOption,
   ProviderModelsDefinition,
   ProviderSessionModel,
@@ -20,6 +19,10 @@ import {
 } from '@/shared/ports/codex-provider-registry.port.js';
 import { AppError } from '@/shared/utils.js';
 
+import {
+  mergeProviderModels,
+  toCustomProviderModelOption,
+} from './provider-model-merge.js';
 import {
   createSessionModelResolver,
   type RecordedSessionSelection,
@@ -82,61 +85,6 @@ type ProviderModelsServiceDependencies = {
  * Strips secret values at the service exit so no caller (route, command,
  * client) can receive one; secret rows become `{key, kind, isSet}`.
  */
-const toPublicConfig = (config: ProviderModelConfig | null): ProviderModelPublicConfig | null => (
-  config === null
-    ? null
-    : {
-      ...(config.codexProviderId === undefined ? {} : { codexProviderId: config.codexProviderId }),
-      env: config.env.map((row) => {
-        if (row.kind === 'secret') {
-          return { key: row.key, kind: 'secret' as const, isSet: true as const };
-        }
-        if (row.kind === 'unset') {
-          return { key: row.key, kind: 'unset' as const };
-        }
-        return { key: row.key, kind: row.kind, ...(row.value === undefined ? {} : { value: row.value }) };
-      }),
-    }
-);
-
-/**
- * The picker row for one custom model.
- *
- * A model bound to a project Codex provider carries the provider id in its label
- * (`model · provider`) so two entries with the same display name — one bound to
- * each endpoint — stay distinguishable in the merged catalog. The same id is
- * published as `modelProviderId`, the identity field the picker sends back on a
- * model write; a custom entry is never expanded into variants (its binding is
- * already specific). An entry with no binding keeps its bare name: it inherits
- * the Codex global default.
- */
-const toCustomProviderModelOption = (
-  record: CustomProviderModelRecord,
-): ProviderModelOption => {
-  const providerId = record.config?.codexProviderId?.trim() || undefined;
-  return {
-    value: record.modelId,
-    label: providerId === undefined ? record.model : `${record.model} · ${providerId}`,
-    ...(providerId === undefined ? {} : { modelProviderId: providerId }),
-    recordId: record.recordId,
-    isCustom: true,
-    config: toPublicConfig(record.config),
-  };
-};
-
-const mergeProviderModels = (
-  predefined: ProviderModelsDefinition,
-  custom: CustomProviderModelRecord[],
-): ProviderModelsDefinition => {
-  return {
-    OPTIONS: [
-      ...predefined.OPTIONS.map((option) => ({ ...option, isCustom: false })),
-      ...custom.map(toCustomProviderModelOption),
-    ],
-    DEFAULT: predefined.DEFAULT,
-  };
-};
-
 const invalidConfig = (message: string): AppError => new AppError(message, {
   code: 'INVALID_MODEL_CONFIG',
   statusCode: 400,
@@ -331,10 +279,48 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
   // evaluate after this module, so capturing its reading here would freeze a null.
   const codexProviders = dependencies.codexProviders ?? { read: readInstalledCodexProviders };
   const readCodexRegistry = (): CodexProviderRegistryReading | null => codexProviders.read();
+  /** Registry id → display name; a provider without one falls back to its id. */
+  const readProviderLabels = (): ReadonlyMap<string, string> => new Map(
+    (readCodexRegistry()?.providers ?? []).map((provider) => [
+      provider.id,
+      provider.name?.trim() || provider.id,
+    ]),
+  );
+
+  /**
+   * Refuses a custom-model write for a provider whose runtime cannot select one.
+   *
+   * The matrix's `supportsCustomModels` is the one statement of this rule; a
+   * provider id branch here would be a second one. agy answers `false` because
+   * its resident-only ACP server advertises built-ins and refuses every custom
+   * id with `Unknown model ID` — persisting such a row would create a picker
+   * entry that fails the turn it is chosen for. Operators can still DELETE a
+   * legacy row, which is the cleanup path and changes no selection.
+   */
+  const assertCustomModelsSupported = (provider: LLMProvider): void => {
+    if (providerCapabilitiesService.getProviderCapabilities(provider)?.supportsCustomModels === false) {
+      throw new AppError(
+        `Custom models are not supported for ${provider}; its runtime selects only the models the provider's own catalog advertises.`,
+        { code: 'MODEL_CUSTOM_UNSUPPORTED', statusCode: 409 },
+      );
+    }
+  };
+
+  /** The custom rows this provider's picker may merge; empty when the matrix says no. */
+  const mergeableCustomRows = (provider: LLMProvider): CustomProviderModelRecord[] => (
+    providerCapabilitiesService.getProviderCapabilities(provider)?.supportsCustomModels === false
+      ? []
+      : catalog.listCustomProviderModels(provider)
+  );
 
   const getProviderModels = async (provider: LLMProvider): Promise<ProviderModelsDefinition> => {
     const predefined = await resolveProvider(provider).models.getSupportedModels();
-    return mergeProviderModels(predefined, catalog.listCustomProviderModels(provider));
+    return mergeProviderModels(
+      provider,
+      predefined,
+      mergeableCustomRows(provider),
+      readProviderLabels(),
+    );
   };
 
   const getCurrentActiveModel = async (
@@ -436,15 +422,22 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
     input: CustomProviderModelInput,
     stored: ProviderModelConfig | null = null,
   ): Promise<{ model: ProviderModelOption; models: ProviderModelsDefinition }> => {
+    assertCustomModelsSupported(provider);
     const predefined = await resolveProvider(provider).models.getSupportedModels();
+    const providerLabels = readProviderLabels();
     const normalized = normalizeCustomModelInput(input, stored, readCodexRegistry);
     assertModelIdAvailable(provider, predefined, normalized.id);
 
     try {
       const created = catalog.createCustomProviderModel(provider, normalized);
       return {
-        model: toCustomProviderModelOption(created),
-        models: mergeProviderModels(predefined, catalog.listCustomProviderModels(provider)),
+        model: toCustomProviderModelOption(created, providerLabels),
+        models: mergeProviderModels(
+          provider,
+          predefined,
+          mergeableCustomRows(provider),
+          providerLabels,
+        ),
       };
     } catch (error) {
       if (isUniqueConstraintError(error)) {
@@ -476,6 +469,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
     recordId: number,
     input: CustomProviderModelInput,
   ): Promise<{ model: ProviderModelOption; models: ProviderModelsDefinition }> => {
+    assertCustomModelsSupported(provider);
     const source = readCustomModel(provider, recordId);
     return createCustomModel(provider, withSourceConfig(input, source.config), source.config);
   };
@@ -485,7 +479,9 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
     recordId: number,
     input: CustomProviderModelInput,
   ): Promise<{ model: ProviderModelOption; models: ProviderModelsDefinition }> => {
+    assertCustomModelsSupported(provider);
     const predefined = await resolveProvider(provider).models.getSupportedModels();
+    const providerLabels = readProviderLabels();
     const existing = readCustomModel(provider, recordId);
     const normalized = normalizeCustomModelInput(input, existing.config, readCodexRegistry);
     assertModelIdAvailable(provider, predefined, normalized.id, recordId);
@@ -500,8 +496,13 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
       }
 
       return {
-        model: toCustomProviderModelOption(updated),
-        models: mergeProviderModels(predefined, catalog.listCustomProviderModels(provider)),
+        model: toCustomProviderModelOption(updated, providerLabels),
+        models: mergeProviderModels(
+          provider,
+          predefined,
+          mergeableCustomRows(provider),
+          providerLabels,
+        ),
       };
     } catch (error) {
       if (isUniqueConstraintError(error)) {
@@ -519,6 +520,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
     recordId: number,
   ): Promise<{ model: ProviderModelOption; models: ProviderModelsDefinition }> => {
     const predefined = await resolveProvider(provider).models.getSupportedModels();
+    const providerLabels = readProviderLabels();
     readCustomModel(provider, recordId);
     const removed = catalog.deleteCustomProviderModel(provider, recordId, predefined.DEFAULT);
     if (!removed) {
@@ -529,8 +531,13 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
     }
 
     return {
-      model: toCustomProviderModelOption(removed),
-      models: mergeProviderModels(predefined, catalog.listCustomProviderModels(provider)),
+      model: toCustomProviderModelOption(removed, providerLabels),
+      models: mergeProviderModels(
+        provider,
+        predefined,
+        mergeableCustomRows(provider),
+        providerLabels,
+      ),
     };
   };
 

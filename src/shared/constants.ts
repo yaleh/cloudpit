@@ -30,7 +30,10 @@ import type {
  * while every subpackage already depends on the root.
  */
 export type UserPreferences = {
-  theme: 'light' | 'dark';
+  // The light/dark theme, the composer's send key and `voiceShortcuts` are
+  // DEVICE settings and deliberately absent here: see
+  // `src/shared/settings/deviceSettings.ts`. They are not written to, or
+  // hydrated from, the account copy.
   userLanguage: string;
   tasksEnabled: boolean;
   projectSortOrder: 'name' | 'date';
@@ -38,6 +41,7 @@ export type UserPreferences = {
   cursorPermissions: unknown;
   codexPermissions: unknown;
   opencodePermissions: unknown;
+  agyPermissions: unknown;
   codeEditorSettings: unknown;
   uiPreferences: unknown;
   selectedProvider: string;
@@ -165,6 +169,7 @@ export const MCP_PROVIDER_NAMES: Record<McpProvider, string> = {
   cursor: 'Cursor',
   codex: 'Codex',
   opencode: 'OpenCode',
+  agy: 'Antigravity',
 };
 
 /** Scopes each provider can install an MCP server into; drives the scope selector and validation. */
@@ -173,6 +178,9 @@ export const MCP_SUPPORTED_SCOPES: Record<McpProvider, McpScope[]> = {
   cursor: ['user', 'project'],
   codex: ['user', 'project'],
   opencode: ['user', 'project'],
+  // agy reads only the user-level `~/.gemini/config/mcp_config.json`; a project
+  // scope would be a write no agy process picks up.
+  agy: ['user'],
 };
 
 /** Transports each provider can talk to an MCP server over; drives the transport selector and validation. */
@@ -181,6 +189,7 @@ export const MCP_SUPPORTED_TRANSPORTS: Record<McpProvider, McpTransport[]> = {
   cursor: ['stdio', 'http'],
   codex: ['stdio', 'http'],
   opencode: ['stdio', 'http'],
+  agy: ['stdio'],
 };
 
 /** Transports offered when configuring a global (provider-agnostic) MCP server. */
@@ -192,6 +201,7 @@ export const MCP_SUPPORTS_WORKING_DIRECTORY: Record<McpProvider, boolean> = {
   cursor: false,
   codex: true,
   opencode: false,
+  agy: false,
 };
 
 // ---------------------------
@@ -262,6 +272,7 @@ export const PROVIDER_PERMISSION_PREFERENCE_KEYS: Record<LLMProvider, UserPrefer
   cursor: 'cursorPermissions',
   codex: 'codexPermissions',
   opencode: 'opencodePermissions',
+  agy: 'agyPermissions',
 };
 
 // ---------------------------
@@ -291,6 +302,8 @@ export const PROVIDER_PERMISSION_PREFERENCE_KEYS: Record<LLMProvider, UserPrefer
 export type ProviderDescriptor = {
   /** The provider's own name, as a user reads it ("Claude", "OpenCode"). */
   displayName: string;
+  /** The model vendor this assistant defaults to, when it is not the assistant itself. */
+  vendorLabel?: string;
   /** Heading of the provider login dialog. */
   loginTitle: string;
   /** CLI command that opens the provider's login flow. */
@@ -331,6 +344,14 @@ export type ProviderDescriptor = {
   /** Whether the env editor offers the LLM gateway template for this provider's models. */
   modelEnvGatewayTemplate: boolean;
   /**
+   * Whether the model library may add/edit/duplicate custom model rows for this
+   * provider. Mirrors the server matrix's `supportsCustomModels`; the server is
+   * the enforcement point (409 `MODEL_CUSTOM_UNSUPPORTED`), and this row is what
+   * keeps the UI from drawing a form whose submit could only fail. A provider
+   * whose runtime selects only its own catalog (agy) answers `false`.
+   */
+  supportsCustomModels: boolean;
+  /**
    * Whether Settings → Agents → Models shows this provider's project-owned upstream
    * provider registry beside the model library. Read by the agents category dispatcher so
    * the panel is chosen from this table rather than from a provider-id branch.
@@ -338,10 +359,14 @@ export type ProviderDescriptor = {
   showsUpstreamProviderRegistry: boolean;
 };
 
+/** The order the model picker lists assistants in. */
+export const PROVIDER_ORDER: readonly LLMProvider[] = ['claude', 'codex', 'cursor', 'opencode', 'agy'];
+
 /** One row per selectable provider; see {@link ProviderDescriptor}. */
 export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
   claude: {
     displayName: 'Claude',
+    vendorLabel: 'Anthropic',
     loginTitle: 'Claude CLI Login',
     loginCommand: 'claude --dangerously-skip-permissions /login',
     messageLabelKey: 'messageTypes.claude',
@@ -350,10 +375,12 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     residentShellClosed: true,
     modelConfigKind: 'env',
     modelEnvGatewayTemplate: true,
+    supportsCustomModels: true,
     showsUpstreamProviderRegistry: false,
   },
   cursor: {
     displayName: 'Cursor',
+    vendorLabel: 'Cursor',
     loginTitle: 'Cursor CLI Login',
     loginCommand: 'cursor-agent login',
     messageLabelKey: 'messageTypes.cursor',
@@ -362,10 +389,12 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     residentShellClosed: false,
     modelConfigKind: 'env',
     modelEnvGatewayTemplate: false,
+    supportsCustomModels: true,
     showsUpstreamProviderRegistry: false,
   },
   codex: {
     displayName: 'Codex',
+    vendorLabel: 'OpenAI',
     loginTitle: 'Codex CLI Login',
     loginCommand: 'codex login',
     platformLoginCommand: 'codex login --device-auth',
@@ -377,10 +406,12 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     // Codex models bind to a project-owned upstream provider instead of env rows.
     modelConfigKind: 'codex-provider',
     modelEnvGatewayTemplate: false,
+    supportsCustomModels: true,
     showsUpstreamProviderRegistry: true,
   },
   opencode: {
     displayName: 'OpenCode',
+    vendorLabel: 'OpenCode',
     loginTitle: 'OpenCode CLI Login',
     loginCommand: 'opencode auth login',
     messageLabelKey: 'messageTypes.opencode',
@@ -390,6 +421,28 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     residentShellClosed: false,
     modelConfigKind: 'none',
     modelEnvGatewayTemplate: false,
+    supportsCustomModels: true,
+    showsUpstreamProviderRegistry: false,
+  },
+  agy: {
+    displayName: 'Antigravity',
+    vendorLabel: 'Google',
+    loginTitle: 'Antigravity CLI Login',
+    // `agy install` only configures PATH/shell settings; the login flow is the
+    // ACP terminal auth (`agy acp --login` logs in with Google, then exits).
+    loginCommand: 'agy acp --login',
+    messageLabelKey: 'messageTypes.agy',
+    messageLabelDefault: 'Antigravity',
+    stripsProposedPlanEnvelope: false,
+    // agy is resident-only (A decision, 2026-12-08): the ACP process owns the
+    // conversation, and a Shell resuming the same conversation would be a
+    // second process against it. The launch is the bare `agy` for the same
+    // reason, but this row is what closes the tab.
+    residentShellClosed: true,
+    // M1 mounts the read facets only; no custom-model config editor is offered.
+    modelConfigKind: 'none',
+    modelEnvGatewayTemplate: false,
+    supportsCustomModels: false,
     showsUpstreamProviderRegistry: false,
   },
 };

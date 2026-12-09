@@ -18,7 +18,8 @@
     "claude": "Claude",
     "cursor": "Cursor",
     "codex": "Codex",
-    "debug": "Debug Agent"
+    "debug": "Debug Agent",
+    "agy": "Antigravity"
   },
   "tools": {
     "settings": "工具設定",
@@ -142,9 +143,28 @@
     "suggestions": {
       "suggest": "建議",
       "suggesting": "產生中…",
+      "suggestFailed": "建議失敗",
       "suggestHint": "根據上下文建議回覆",
       "suggestForSelection": "用選段生成建議",
-      "quoteChip": "引用：{{text}}"
+      "quoteChip": "引用：{{text}}",
+      "failure": {
+        "title": "回覆建議暫時無法使用",
+        "misconfigured": "回覆建議已開啟，但缺少必要設定",
+        "upstream": "建議服務傳回錯誤（{{status}}）",
+        "rateLimited": "建議請求過於頻繁，請稍後再試",
+        "circuitOpen": "建議服務在連續失敗後已暫停",
+        "network": "無法連線到建議服務",
+        "unknown": "無法產生回覆建議",
+        "retry": "重試",
+        "dismiss": "本次工作階段忽略",
+        "close": "關閉",
+        "fieldCode": "錯誤碼",
+        "fieldStatus": "上游狀態",
+        "fieldTime": "發生時間",
+        "fieldModel": "模型",
+        "fieldRequestId": "請求 ID",
+        "fieldAttempts": "連續失敗次數"
+      }
     },
     "placeholder": "輸入 / 叫用指令，@ 選取檔案，或向 {{provider}} 提問...",
     "placeholderDefault": "輸入您的訊息...",
@@ -169,6 +189,14 @@
       "willSend": "將在目前回合完成後傳送",
       "edit": "編輯已排入佇列的訊息",
       "delete": "刪除已排入佇列的訊息"
+    },
+    "draftRewrite": {
+      "chip": "✦ 潤色",
+      "panelLabel": "草稿潤色候選",
+      "apply": "套用到草稿",
+      "retry": "重新潤色",
+      "loading": "正在潤色…",
+      "failed": "潤色失敗，原稿維持不變。"
     }
   },
   "thinkingMode": {
@@ -221,7 +249,8 @@
       "claude": "準備好使用 {{model}} 的 Claude。請在下方開始輸入您的訊息。",
       "cursor": "準備好使用 {{model}} 的 Cursor。請在下方開始輸入您的訊息。",
       "codex": "準備好使用 {{model}} 的 Codex。請在下方開始輸入您的訊息。",
-      "default": "請在上方選擇一個提供者以開始"
+      "default": "請在上方選擇一個提供者以開始",
+      "agy": "已準備好使用 {{model}} 的 {{provider}}。在下方輸入你的訊息。"
     },
     "pressToSearch": "按 <kbd>{{shortcut}}</kbd> 搜尋工作階段、檔案和提交"
   },

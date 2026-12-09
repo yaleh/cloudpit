@@ -1,0 +1,691 @@
+/**
+ * agy provider M2 — resident ACP host driver (AC-483).
+ *
+ * Two arms are demanded by the task and only ONE of them can live here:
+ *
+ *   · the fake executable arm below is hermetic — a throwaway HOME/PATH and the
+ *     committed `fake-agy.mjs` — so it runs on a host with no agy installed;
+ *   · the real `agy acp` arm was measured in this session against agy 1.5.25,
+ *     re-checked on agy 1.5.26 for the native gateway route, and its readings
+ *     (pid, ACP sessionId, stopReason) are recorded in the task's Evidence.
+ *     The 1.5.26 gateway rows are a SEPARATE native route: the gateway method
+ *     is absent from `initialize.authMethods` yet callable explicitly, and it
+ *     yields a service-specific catalog (docs/proposals/agy-provider-integration.md
+ *     §9). This file's resident-only declaration is unchanged by that route; an
+ *     explicit gateway authentication is not a lifecycle mode. Spawning the
+ *     real, authenticated CLI inside a suite would make every CI run depend on
+ *     one user's Google login or a local gateway, which is not a criterion this
+ *     file may impose.
+ *
+ * What the fake arm proves is the same shape the real arm produced:
+ *   1. two `session/prompt` turns on one pid and one ACP session id;
+ *   2. `session/cancel` is a notification with no reply, the in-flight prompt
+ *      answers `stopReason: "cancelled"`, the pid survives, and the next turn
+ *      is accepted;
+ *   3. `session/close` plus the driver's group stop leaves no process behind;
+ *   4. malformed frames do not corrupt the connection;
+ *   5. the capability row declares `resident` only with the measured values,
+ *      and every unmeasured feature stays `false`.
+ *
+ * Run directly:
+ *   npx tsx --tsconfig server/tsconfig.json --test \
+ *     server/modules/providers/tests/agy-resident-acp.test.ts
+ */
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import test from 'node:test';
+
+import express from 'express';
+
+import type { IProviderHostDriver, IProviderHostDriverSink } from '@/shared/interfaces.js';
+import type {
+  HostLease,
+  ProcessHost,
+  ProviderRuntimeContext,
+  ProviderRuntimeWriter,
+  SessionBinding,
+} from '@/shared/types.js';
+
+import { createFakeAgySandbox } from './helpers/fake-agy-executable.js';
+
+// The database/auth modules a provider construction can reach resolve their
+// environment at module load, so the environment is set before the aliased
+// imports below are evaluated — the same ordering the sibling provider criteria
+// use.
+process.env.JWT_SECRET ??= 'agy-resident-acp-test-secret';
+delete process.env.VITE_IS_PLATFORM;
+
+const { AgyHostDriver } = await import('@/modules/providers/list/agy/host/agy-host-driver.provider.js');
+const { AgyAcpConnection } = await import('@/modules/providers/list/agy/acp/agy-acp-connection.js');
+const {
+  AgyAcpClient,
+  agyAcpPromptTimeoutMs,
+  DEFAULT_AGY_ACP_PROMPT_TIMEOUT_MS,
+} = await import('@/modules/providers/list/agy/acp/agy-acp-client.js');
+const { AgyProvider } = await import('@/modules/providers/list/agy/agy.provider.js');
+const { providerCapabilitiesService } = await import(
+  '@/modules/providers/services/provider-capabilities.service.js'
+);
+const { createSessionHostManager, createSessionHostsRouter } = await import(
+  '@/modules/session-hosts/index.js'
+);
+
+type Frame = Record<string, unknown>;
+
+test('agy prompt timeout defaults to ten minutes, is configurable, and cancels a stalled turn', async () => {
+  assert.equal(DEFAULT_AGY_ACP_PROMPT_TIMEOUT_MS, 600_000);
+  assert.equal(agyAcpPromptTimeoutMs({}), 600_000);
+  assert.equal(agyAcpPromptTimeoutMs({ AGY_ACP_PROMPT_TIMEOUT_MS: 'bad' }), 600_000);
+
+  const requests: Array<{ method: string; params: unknown; timeoutMs?: number }> = [];
+  const notifications: Array<{ method: string; params: unknown }> = [];
+  const connection = {
+    request: async (method: string, params: unknown, timeoutMs?: number) => {
+      requests.push({ method, params, timeoutMs });
+      throw Object.assign(new Error('prompt request timed out'), { code: 'AGY_ACP_REQUEST_TIMEOUT' });
+    },
+    notify: (method: string, params: unknown) => notifications.push({ method, params }),
+  } as unknown as InstanceType<typeof AgyAcpConnection>;
+  const client = new AgyAcpClient(connection);
+  const previous = process.env.AGY_ACP_PROMPT_TIMEOUT_MS;
+  process.env.AGY_ACP_PROMPT_TIMEOUT_MS = '420000';
+
+  try {
+    await assert.rejects(client.prompt({ sessionId: 'session-1', text: 'slow turn' }), /timed out/);
+  } finally {
+    if (previous === undefined) delete process.env.AGY_ACP_PROMPT_TIMEOUT_MS;
+    else process.env.AGY_ACP_PROMPT_TIMEOUT_MS = previous;
+  }
+
+  assert.deepEqual(requests, [{
+    method: 'session/prompt',
+    params: { sessionId: 'session-1', prompt: [{ type: 'text', text: 'slow turn' }] },
+    timeoutMs: 420000,
+  }]);
+  assert.deepEqual(notifications, [{
+    method: 'session/cancel',
+    params: { sessionId: 'session-1' },
+  }]);
+});
+
+/** What the fake arm expects the matrix to say; the real arm supplied the two `true`s. */
+const EXPECTED_AGY_RESIDENT_FEATURES = {
+  interruptKeepsProcess: true,
+  liveReconfigure: ['model', 'permissionMode'],
+  unattendedTurns: false,
+  addressable: false,
+  inputWhileBusy: false,
+  cancelQueuedInput: false,
+  backgroundTasks: false,
+  authoritativeLeases: false,
+  remoteControl: false,
+} as const;
+
+const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Polls until `predicate` holds, or fails with `label` after the ceiling. */
+async function waitFor(predicate: () => boolean, label: string, timeoutMs = 10_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!predicate()) {
+    if (Date.now() >= deadline) {
+      throw new Error(`timed out waiting for ${label}`);
+    }
+    await wait(20);
+  }
+}
+
+/** Whether the POSIX process group led by `pid` still has any member. */
+function groupAlive(pid: number): boolean {
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== 'ESRCH';
+  }
+}
+
+async function waitForGroupGone(pid: number, timeoutMs = 5_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (groupAlive(pid)) {
+    if (Date.now() >= deadline) {
+      throw new Error(`process group ${pid} still has members after close`);
+    }
+    await wait(20);
+  }
+}
+
+/** A recording sink; the driver's reports are the criterion's readings. */
+function createSink(): IProviderHostDriverSink & {
+  leases: Array<{ appSessionId: string; lease: HostLease }>;
+  activityCount: number;
+  exits: Array<{ hostId: string; detail: string }>;
+} {
+  const leases: Array<{ appSessionId: string; lease: HostLease }> = [];
+  const exits: Array<{ hostId: string; detail: string }> = [];
+  let activityCount = 0;
+  return {
+    leases,
+    exits,
+    get activityCount(): number {
+      return activityCount;
+    },
+    leaseAdded(appSessionId: string, lease: HostLease): void {
+      leases.push({ appSessionId, lease });
+    },
+    leaseRemoved(): void {},
+    activity(): void {
+      activityCount += 1;
+    },
+    identity(): void {},
+    exited(event: { hostId: string; detail: string }): void {
+      exits.push(event);
+    },
+  };
+}
+
+/** A host record with this one session bound, as the manager would have built it. */
+function createHost(appSessionId: string, providerSessionId: string | null = null): ProcessHost {
+  const binding: SessionBinding = {
+    appSessionId,
+    providerSessionId,
+    state: 'idle',
+    leases: [],
+    lastActivityAt: Date.now(),
+    peerName: null,
+    detachReason: null,
+  };
+  return {
+    hostId: `agy-host-${appSessionId}`,
+    provider: 'agy',
+    mode: 'resident',
+    state: 'idle',
+    pid: null,
+    startedAt: Date.now(),
+    bindings: new Map([[appSessionId, binding]]),
+    closeReason: null,
+    closeDetail: null,
+    quietDeadlineAt: null,
+    quietWindowStartAt: null,
+  };
+}
+
+/** A writer that records every normalized frame the run forwarded. */
+function createWriter(): ProviderRuntimeWriter & { frames: Frame[] } {
+  const frames: Frame[] = [];
+  return {
+    frames,
+    send(data: unknown): void {
+      frames.push(data as Frame);
+    },
+    setSessionId(): void {},
+  };
+}
+
+/** The runtime context dispatch hands a driver; only the lookup seam is read here. */
+function createContext(): ProviderRuntimeContext {
+  return {
+    resolveProviderSessionId: () => null,
+    resolveResumeModel: (_sessionId: string, requestedModel: string | null) => requestedModel ?? null,
+    getProviderModels: async () => [],
+    normalizeMessage: (raw: unknown) => raw,
+    isProviderInstalled: async () => true,
+  } as unknown as ProviderRuntimeContext;
+}
+
+/**
+ * One fake-backed driver with its host and sandbox.
+ *
+ * `launch.command` is the absolute fake executable, so the product's spawn path
+ * (`agy-acp-process.ts`) is exercised exactly as in production — including the
+ * detached process group the residue assertion reads.
+ */
+async function createFakeRig(): Promise<{
+  driver: InstanceType<typeof AgyHostDriver>;
+  host: ProcessHost;
+  sink: ReturnType<typeof createSink>;
+  frames: Frame[];
+  sandbox: Awaited<ReturnType<typeof createFakeAgySandbox>>;
+  dispose: () => Promise<void>;
+}> {
+  const sandbox = await createFakeAgySandbox();
+  const executable = path.join(sandbox.dir, 'bin', 'agy');
+  const driver = new AgyHostDriver({
+    launch: { command: executable, args: ['acp'], cwd: sandbox.dir, env: sandbox.env },
+    interruptGraceMs: 500,
+    closeRequestMs: 500,
+  });
+  const host = createHost('agy-m2-session');
+  const sink = createSink();
+  await driver.startHost(host, sink);
+  await driver.bind(host, [...host.bindings.values()][0]);
+  const frames: Frame[] = [];
+  return {
+    driver,
+    host,
+    sink,
+    frames,
+    sandbox,
+    dispose: async () => {
+      await driver.closeHost(host, 'user');
+      await sandbox.dispose();
+    },
+  };
+}
+
+const turn = (text: string) => ({ command: text, options: { cwd: '/workspace/agy-m2' } });
+
+// ---------------------------
+//--------------- (a) TWO TURNS, ONE PROCESS, ONE ACP SESSION ------------
+test('(a) fake agy completes two turns on the same pid and sessionId', async () => {
+  const rig = await createFakeRig();
+  try {
+    const context = createContext();
+    const firstWriter = createWriter();
+    await rig.driver.run('agy-m2-session', turn('Say exactly: AGY_M2_ONE'), firstWriter, context);
+    const first = rig.driver.readSession('agy-m2-session');
+
+    const secondWriter = createWriter();
+    await rig.driver.run('agy-m2-session', turn('Say exactly: AGY_M2_TWO'), secondWriter, context);
+    const second = rig.driver.readSession('agy-m2-session');
+
+    assert.ok(first.sessionId, 'the first turn must have created an ACP session');
+    assert.equal(second.sessionId, first.sessionId, 'two turns must share one ACP session id');
+    assert.equal(second.pid, first.pid, 'two turns must share one process');
+    assert.equal(rig.host.pid, first.pid, 'the host records the process the driver reports');
+    assert.equal(first.lastStopReason, 'end_turn');
+    assert.equal(second.lastStopReason, 'end_turn');
+
+    for (const writer of [firstWriter, secondWriter]) {
+      const chunks = writer.frames.filter((frame) => frame.kind === 'stream_delta');
+      assert.equal(chunks.length, 1, 'one agent_message_chunk normalizes to one stream_delta');
+      assert.equal(chunks[0].content, 'FAKE_ACP_OK');
+      assert.ok(writer.frames.some((frame) => frame.kind === 'stream_end'));
+      assert.ok(writer.frames.some((frame) => frame.kind === 'complete' && frame.success !== false));
+    }
+    assert.ok(
+      firstWriter.frames.some(
+        (frame) => frame.kind === 'session_created' && frame.newSessionId === first.sessionId,
+      ),
+      'the first run must announce the provider-native session id',
+    );
+
+    console.log(
+      `[agy-resident] two turns pid=${String(first.pid)} sessionId=${String(first.sessionId)} `
+        + `stop=${String(second.lastStopReason)}`,
+    );
+  } finally {
+    await rig.dispose();
+  }
+});
+
+// ---------------------------
+//--------------- (b) CANCEL KEEPS THE PROCESS; CLOSE LEAVES NO GROUP ------------
+test('(b) session/cancel keeps the pid and accepts the next turn; close leaves no group', async () => {
+  const rig = await createFakeRig();
+  try {
+    const context = createContext();
+    const first = createWriter();
+    await rig.driver.run('agy-m2-session', turn('Say exactly: AGY_M2_BEFORE_CANCEL'), first, context);
+    const pid = rig.driver.readSession('agy-m2-session').pid;
+    const sessionId = rig.driver.readSession('agy-m2-session').sessionId;
+    assert.ok(pid && Number.isInteger(pid), 'the host must have a real pid before the cancel leg');
+    assert.equal(groupAlive(pid), true, 'the process group must be alive before the cancel leg');
+
+    const slow = createWriter();
+    const slowRun = rig.driver.run(
+      'agy-m2-session',
+      turn('FAKE_AGY_SLOW: count for a while'),
+      slow,
+      context,
+    );
+    await waitFor(
+      () => slow.frames.some((frame) => frame.content === 'FAKE_ACP_WORKING'),
+      'the slow turn to emit its first chunk',
+    );
+    assert.equal(rig.driver.readSession('agy-m2-session').busy, true);
+
+    const stopped = await rig.driver.interrupt(rig.host, 'agy-m2-session');
+    assert.equal(stopped, true, 'interrupt must report a turn was stopped');
+    await slowRun;
+
+    assert.equal(rig.driver.readSession('agy-m2-session').lastStopReason, 'cancelled');
+    assert.equal(rig.driver.readSession('agy-m2-session').pid, pid, 'the cancel must not replace the process');
+    assert.equal(groupAlive(pid), true, 'the process group must survive a cancelled turn');
+    assert.ok(
+      slow.frames.some((frame) => frame.kind === 'complete' && frame.aborted === true),
+      'a cancelled turn must report an aborted complete',
+    );
+
+    const after = createWriter();
+    await rig.driver.run('agy-m2-session', turn('Say exactly: AGY_M2_AFTER_CANCEL'), after, context);
+    const reading = rig.driver.readSession('agy-m2-session');
+    assert.equal(reading.lastStopReason, 'end_turn', 'the turn after a cancel must succeed');
+    assert.equal(reading.pid, pid, 'the turn after a cancel must run on the same process');
+    assert.equal(reading.sessionId, sessionId, 'the turn after a cancel must reuse the conversation');
+
+    await rig.driver.closeHost(rig.host, 'user');
+    await waitForGroupGone(pid);
+    assert.equal(groupAlive(pid), false, 'session/close must leave no member of the process group');
+    assert.throws(
+      () => rig.driver.readSession('agy-m2-session'),
+      /No agy resident session is bound/,
+      'a closed host must forget its session',
+    );
+
+    console.log(
+      `[agy-resident] cancel pid=${pid} sessionId=${String(sessionId)} stopped=true `
+        + `nextTurn=end_turn groupAfterClose=empty closeRequests=${after.frames.length}`,
+    );
+  } finally {
+    await rig.sandbox.dispose();
+  }
+});
+
+// ---------------------------
+//--------------- (c) NORMALIZATION COVERS THE MEASURED UPDATE KINDS ------------
+test('(c) tool_call/tool_call_update normalize without a provider branch', async () => {
+  const rig = await createFakeRig();
+  try {
+    const writer = createWriter();
+    await rig.driver.run(
+      'agy-m2-session',
+      turn('FAKE_AGY_PERMISSION: run the probe'),
+      writer,
+      createContext(),
+    );
+
+    const toolUse = writer.frames.find((frame) => frame.kind === 'tool_use');
+    assert.ok(toolUse, 'tool_call must normalize to tool_use');
+    assert.equal(toolUse.toolName, 'run_command');
+    assert.equal(typeof toolUse.toolId, 'string');
+
+    const toolResult = writer.frames.find((frame) => frame.kind === 'tool_result');
+    assert.ok(toolResult, 'tool_call_update must normalize to tool_result');
+    assert.equal(toolResult.toolId, toolUse.toolId, 'the result must address the same tool call');
+    // The live shape carries the output at the top level, which is what the
+    // client folds onto the tool_use row (M3 corrected M2's nested `toolResult`).
+    assert.equal(toolResult.isError, true, 'M2 denies permission');
+
+    assert.ok(
+      writer.frames.some((frame) => frame.kind === 'status' && frame.status === 'usage'),
+      'usage_update must normalize to the existing status vocabulary',
+    );
+    assert.ok(
+      writer.frames.some((frame) => frame.kind === 'status' && frame.status === 'session_info'),
+      'session_info_update must normalize to a status row',
+    );
+    assert.equal(rig.driver.readSession('agy-m2-session').lastStopReason, 'end_turn');
+  } finally {
+    await rig.dispose();
+  }
+});
+
+// ---------------------------
+//--------------- (d) MALFORMED FRAMES DO NOT CORRUPT THE CONNECTION ------------
+test('(d) a malformed inbound line is reported and the next reply still resolves', async () => {
+  const writes: string[] = [];
+  const errors: string[] = [];
+  let messageHandler: ((frame: string) => void) | null = null;
+  let exitHandler: ((reason: string) => void) | null = null;
+  let alive = true;
+
+  const connection = new AgyAcpConnection({
+    createTransport: () => ({
+      pid: 424242,
+      write(frame: string): void {
+        writes.push(frame);
+        const parsed = JSON.parse(frame) as { id?: number; method?: string };
+        if (parsed.method === 'initialize') {
+          queueMicrotask(() => {
+            messageHandler?.('this is not json');
+            messageHandler?.(JSON.stringify({ jsonrpc: '2.0', id: parsed.id, result: { ok: true } }));
+          });
+        }
+      },
+      onMessage(handler): void {
+        messageHandler = handler;
+      },
+      onExit(handler): void {
+        exitHandler = handler;
+      },
+      isAlive(): boolean {
+        return alive;
+      },
+      async terminate(): Promise<void> {
+        alive = false;
+        exitHandler?.('terminated');
+      },
+    }),
+    onProtocolError: (error) => errors.push(error),
+  });
+
+  try {
+    const result = await connection.initialize();
+    assert.deepEqual(result, { ok: true }, 'the valid reply after the malformed line must still resolve');
+    assert.equal(errors.length, 1, 'the malformed line must be reported exactly once');
+    assert.match(errors[0], /invalid JSON/);
+    assert.equal(writes.length, 1, 'initialize is written once');
+    assert.equal(connection.pid, 424242);
+  } finally {
+    await connection.close();
+  }
+});
+
+// ---------------------------
+//--------------- (f) REAL PROCESS: PLAIN AND FORCE CLOSE STOP, HISTORY RESTORES ------------
+/**
+ * The close/restore lifecycle against a REAL spawned (fake) `agy acp`.
+ *
+ * Both close modes stop the resident process, and neither touches the
+ * application-session binding or its history: the provider session id the
+ * first process announced is what the NEXT process is asked to `session/load`
+ * — so "close" ends a process, not a conversation. The plain/force distinction
+ * is the route's lease gate: a host holding a `cron` lease refuses a bodiless
+ * close and closes only under a literal `force: true`.
+ */
+test('(f) real fake process: close and force-close stop the host; restore loads the same history', async () => {
+  const appSessionId = 'agy-close-lifecycle';
+  const sandbox = await createFakeAgySandbox();
+  const logPath = path.join(sandbox.dir, 'acp.log');
+  const executable = path.join(sandbox.dir, 'bin', 'agy');
+  const manager = createSessionHostManager();
+  const context = (providerSessionId: string | null) => ({
+    ...createContext(),
+    resolveProviderSessionId: () => providerSessionId,
+  });
+  let restoredProviderSessionId: string | null = null;
+  const driver = new AgyHostDriver({
+    host: manager,
+    launch: {
+      command: executable,
+      args: ['acp'],
+      cwd: sandbox.dir,
+      env: { ...sandbox.env, FAKE_AGY_ACP_LOG: logPath },
+    },
+    interruptGraceMs: 500,
+    closeRequestMs: 500,
+  });
+  const app = express();
+  app.use(express.json());
+  app.use('/api/session-hosts', createSessionHostsRouter({
+    sessionHostManager: manager,
+    readSession: (sessionId) => (sessionId === appSessionId
+      ? { provider: 'agy', mode: 'resident' }
+      : null),
+    resolveHostDriver: () => driver,
+    startResidentSession: (_provider, sessionId) => driver.startResidentSession(sessionId, {
+      options: { cwd: sandbox.dir, model: 'gemini-4-hydrogen-low' },
+      context: context(restoredProviderSessionId),
+    }),
+  }));
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  const baseUrl = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`;
+
+  const post = async (suffix: string, body?: unknown): Promise<{ status: number; body: Frame }> => {
+    const response = await fetch(`${baseUrl}/api/session-hosts/${appSessionId}${suffix}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body ?? {}),
+    });
+    return { status: response.status, body: (await response.json()) as Frame };
+  };
+  const logLines = async (): Promise<Frame[]> => {
+    try {
+      return (await readFile(logPath, 'utf8'))
+        .split('\n')
+        .filter((line) => line.trim() !== '')
+        .map((line) => JSON.parse(line) as Frame);
+    } catch {
+      return [];
+    }
+  };
+  const requestMethods = (lines: Frame[]): string[] => lines
+    .filter((entry) => entry.event === 'request')
+    .map((entry) => String(entry.method));
+
+  try {
+    const started = await post('/start');
+    assert.equal(started.status, 200, 'the host route starts the resident process');
+    const firstPid = Number((started.body.data as { pid?: number })?.pid);
+    assert.ok(Number.isInteger(firstPid) && firstPid > 0);
+
+    await driver.run(
+      appSessionId,
+      { command: 'Say exactly: AGY_CLOSE_HISTORY', options: { cwd: sandbox.dir, model: 'gemini-4-hydrogen-low' } },
+      createWriter(),
+      context(null),
+    );
+    const firstSessionId = driver.readSession(appSessionId).sessionId;
+    assert.ok(firstSessionId, 'the first process announced a provider session id');
+    const firstMethods = requestMethods(await logLines());
+    assert.deepEqual(
+      firstMethods.slice(0, 5),
+      ['initialize', 'authenticate', 'session/new', 'session/set_model', 'session/prompt'],
+      'a cold Google Official session authenticates OAuth before prompting',
+    );
+
+    // Plain close: no force, no blocking leases.
+    const plain = await post('/close', {});
+    assert.equal(plain.status, 200, 'a host holding no blocking lease closes without force');
+    await waitForGroupGone(firstPid);
+    assert.equal(groupAlive(firstPid), false, 'plain close stops the resident process');
+    assert.equal(manager.liveHostForSession(appSessionId), null, 'no live host remains');
+
+    // Restore: the same app session id, the SAME provider conversation.
+    const beforeRestore = (await logLines()).length;
+    restoredProviderSessionId = firstSessionId;
+    const restarted = await post('/start');
+    assert.equal(restarted.status, 200, 'the session can be reopened after close');
+    const secondPid = Number((restarted.body.data as { pid?: number })?.pid);
+    assert.notEqual(secondPid, firstPid, 'the close really ended the old process');
+    await driver.run(
+      appSessionId,
+      { command: 'Say exactly: AGY_CLOSE_RESTORED', options: { cwd: sandbox.dir, model: 'gemini-4-hydrogen-low' } },
+      createWriter(),
+      context(firstSessionId),
+    );
+    const restoredMethods = requestMethods((await logLines()).slice(beforeRestore));
+    assert.equal(restoredMethods.includes('session/new'), false, 'restore must not start a new conversation');
+    assert.ok(restoredMethods.includes('authenticate'), 'the restarted Google Official host authenticates before restore');
+    assert.ok(restoredMethods.indexOf('authenticate') < restoredMethods.indexOf('session/load'));
+    assert.ok(restoredMethods.includes('session/load'), 'restore loads the provider conversation');
+    const load = (await logLines()).slice(beforeRestore)
+      .find((entry) => entry.method === 'session/load');
+    assert.equal(load?.sessionId, firstSessionId, 'the original provider session id is loaded');
+    assert.equal(driver.readSession(appSessionId).sessionId, firstSessionId);
+
+    // Force close: a live `cron` lease blocks a bodiless close; only a literal
+    // `force: true` closes it — and that still only ends the process.
+    assert.equal(
+      manager.addLease(appSessionId, {
+        kind: 'cron',
+        id: 'agy-close-lifecycle-cron',
+        recurring: true,
+        expiresAt: Date.now() + 60_000,
+      }),
+      true,
+      'the harness can put a real blocking lease on the live binding',
+    );
+    const refused = await post('/close', {});
+    assert.equal(refused.status, 409, 'a blocking lease refuses an unforced close');
+    assert.equal(
+      (refused.body.error as { code?: string } | undefined)?.code,
+      'SESSION_HAS_ACTIVE_LEASES',
+    );
+    assert.equal(groupAlive(secondPid), true, 'the refused close leaves the process running');
+
+    const forced = await post('/close', { force: true });
+    assert.equal(forced.status, 200, 'force:true bypasses the lease gate');
+    await waitForGroupGone(secondPid);
+    assert.equal(groupAlive(secondPid), false, 'force close stops the resident process');
+    assert.equal(manager.liveHostForSession(appSessionId), null, 'no live host remains after force close');
+
+    // The application-session binding and history survived BOTH closes: a
+    // third process still loads the first conversation.
+    const beforeThird = (await logLines()).length;
+    restoredProviderSessionId = firstSessionId;
+    const thirdStart = await post('/start');
+    assert.equal(thirdStart.status, 200, 'the session can be reopened after a force close');
+    const thirdPid = Number((thirdStart.body.data as { pid?: number })?.pid);
+    await driver.run(
+      appSessionId,
+      { command: 'Say exactly: AGY_CLOSE_AFTER_FORCE', options: { cwd: sandbox.dir, model: 'gemini-4-hydrogen-low' } },
+      createWriter(),
+      context(firstSessionId),
+    );
+    assert.equal(driver.readSession(appSessionId).sessionId, firstSessionId);
+    const thirdMethods = requestMethods((await logLines()).slice(beforeThird));
+    assert.ok(thirdMethods.includes('session/load'), 'the third process still loads the original conversation');
+    assert.equal(thirdMethods.includes('session/new'), false, 'no close mode converts history into a new conversation');
+
+    const thirdClose = await post('/close', {});
+    assert.equal(thirdClose.status, 200);
+    await waitForGroupGone(thirdPid);
+
+    console.log(
+      `[agy-close] firstPid=${firstPid} sessionId=${String(firstSessionId)} `
+        + `restoredPid=${secondPid} forceClosed=${thirdPid} `
+        + `thirdMethods=${thirdMethods.join(',')}`,
+    );
+  } finally {
+    await manager.shutdown({ timeoutMs: 2_000 }).catch(() => undefined);
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await sandbox.dispose();
+  }
+});
+
+// ---------------------------
+//--------------- (e) THE CAPABILITY IS DECLARED ONLY WITH MEASURED VALUES ------------
+test('(e) agy declares resident only with measured features and mounts the driver', () => {
+  const row = providerCapabilitiesService.getProviderCapabilities('agy');
+  const modes = [...row.lifecycleModes];
+  assert.deepEqual(modes, ['resident'], 'the A decision removed per-run: resident is the only mode');
+  assert.equal(
+    row.defaultLifecycleMode,
+    'resident',
+    'a new agy session starts resident, which is now the only mode',
+  );
+  assert.equal(row.multiplexedHost, false, 'one ACP process carries one conversation');
+  assert.deepEqual(
+    row.residentFeatures,
+    EXPECTED_AGY_RESIDENT_FEATURES,
+    'every unmeasured feature must stay false',
+  );
+
+  const provider = new AgyProvider();
+  const driver = provider.hostDriver as (IProviderHostDriver & { run?: unknown }) | undefined;
+  assert.ok(driver, 'the provider must mount the driver its declaration claims');
+  assert.equal(driver.multiplexedHost, false);
+  assert.equal(typeof driver.startResidentSession, 'function');
+  assert.equal(typeof driver.run, 'function', 'the resident turn entry must be reachable');
+
+  console.log(
+    `[agy-resident] lifecycleModes=${modes.join(',')} default=${row.defaultLifecycleMode} `
+      + `features=${JSON.stringify(row.residentFeatures)}`,
+  );
+});

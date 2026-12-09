@@ -71,6 +71,7 @@ import { expect, request, test, type APIRequestContext, type Locator, type Page 
 import { WebSocketServer } from 'ws';
 
 import { reloadPaneBounded } from './support/pane-reload';
+import { publishVoiceUpstreamEndpoint } from './support/voice-upstream-endpoint';
 
 /** This run's throwaway data directory, published by playwright.config.ts. */
 const DATA_DIR = process.env.QUAY_E2E_DATA_DIR!;
@@ -482,6 +483,8 @@ function writeFixtureWav(): string {
 // ---------------------------------------------------------------------------------------------
 
 type FakeUpstream = {
+  /** The kernel-assigned port the listener actually bound; published after start. */
+  port(): number;
   setBoundSessionId(id: string): void;
   connectionCount(): number;
   audioFrameCount(): number;
@@ -634,6 +637,10 @@ function startFakeUpstream(port: number): Promise<FakeUpstream> {
     server.once('listening', () => {
       clearTimeout(deadline);
       resolve({
+        port: () => {
+          const address = server.address();
+          return typeof address === 'object' && address !== null ? address.port : 0;
+        },
         setBoundSessionId: (id: string) => {
           boundSessionId = id;
         },
@@ -1084,10 +1091,6 @@ test.describe('voice realtime upload fixture', () => {
     if (!clientUrl) throw new Error('playwright.config.ts must give this project a baseURL');
     const fixtureHome = process.env.QUAY_E2E_DEBUG_AGENT_HOME;
     if (!fixtureHome) throw new Error('playwright.config.ts must publish QUAY_E2E_DEBUG_AGENT_HOME');
-    const upstreamPort = Number(process.env.QUAY_E2E_VOICE_REALTIME_PORT);
-    if (!Number.isInteger(upstreamPort) || upstreamPort <= 0) {
-      throw new Error('playwright.config.ts must publish QUAY_E2E_VOICE_REALTIME_PORT for this selection');
-    }
 
     // Take this run's first dependency optimization out of the measurement
     // window BEFORE any page of this run exists. Vite pushes a `full-reload`
@@ -1100,7 +1103,8 @@ test.describe('voice realtime upload fixture', () => {
     await warmClientStartup(clientUrl);
 
     fixturePath = writeFixtureWav();
-    upstream = await startFakeUpstream(upstreamPort);
+    upstream = await startFakeUpstream(0);
+    publishVoiceUpstreamEndpoint(upstream.port());
 
     const workspace = path.join(fixtureHome, 'voice-realtime-upload-workspace');
     workspaceName = path.basename(workspace);

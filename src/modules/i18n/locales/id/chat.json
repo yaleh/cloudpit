@@ -19,7 +19,8 @@
     "cursor": "Cursor",
     "codex": "Codex",
     "debug": "Debug Agent",
-    "opencode": "OpenCode"
+    "opencode": "OpenCode",
+    "agy": "Antigravity"
   },
   "tools": {
     "settings": "Pengaturan Tool",
@@ -160,9 +161,28 @@
     "suggestions": {
       "suggest": "Saran",
       "suggesting": "Menyarankan…",
+      "suggestFailed": "Gagal menyarankan",
       "suggestHint": "Sarankan balasan dari percakapan sejauh ini",
       "suggestForSelection": "Saran dari pilihan",
-      "quoteChip": "Kutipan: {{text}}"
+      "quoteChip": "Kutipan: {{text}}",
+      "failure": {
+        "title": "Saran balasan tidak tersedia",
+        "misconfigured": "Saran balasan aktif tetapi ada pengaturan wajib yang hilang",
+        "upstream": "Layanan saran mengembalikan kesalahan ({{status}})",
+        "rateLimited": "Terlalu banyak permintaan saran — coba lagi dalam satu menit",
+        "circuitOpen": "Saran balasan dijeda setelah kegagalan berulang",
+        "network": "Tidak dapat menghubungi layanan saran",
+        "unknown": "Saran balasan tidak dapat dibuat",
+        "retry": "Coba lagi",
+        "dismiss": "Abaikan untuk sekarang",
+        "close": "Tutup",
+        "fieldCode": "Kode",
+        "fieldStatus": "Status upstream",
+        "fieldTime": "Waktu",
+        "fieldModel": "Model",
+        "fieldRequestId": "ID permintaan",
+        "fieldAttempts": "Kegagalan berturut-turut"
+      }
     },
     "placeholder": "Ketik / untuk perintah, @ untuk file, atau tanyakan apa saja kepada {{provider}}...",
     "placeholderDefault": "Ketik pesan...",
@@ -189,6 +209,14 @@
       "willSend": "Akan dikirim setelah proses ini selesai",
       "edit": "Edit pesan antrean",
       "delete": "Hapus pesan antrean"
+    },
+    "draftRewrite": {
+      "chip": "✦ Poles",
+      "panelLabel": "Kandidat polesan draf",
+      "apply": "Terapkan ke draf",
+      "retry": "Poles lagi",
+      "loading": "Memoles…",
+      "failed": "Gagal memoles; draf tidak berubah."
     }
   },
   "composer": {
@@ -219,7 +247,8 @@
       "cursor": "Siap menggunakan Cursor dengan {{model}}. Mulai ketik pesan di bawah.",
       "codex": "Siap menggunakan Codex dengan {{model}}. Mulai ketik pesan di bawah.",
       "opencode": "Siap menggunakan OpenCode dengan {{model}}. Mulai ketik pesan di bawah.",
-      "default": "Pilih provider di atas untuk memulai"
+      "default": "Pilih provider di atas untuk memulai",
+      "agy": "Siap menggunakan {{provider}} dengan {{model}}. Mulai ketik pesan Anda di bawah."
     },
     "pressToSearch": "Tekan <kbd>{{shortcut}}</kbd> untuk mencari sesi, file, dan commit",
     "chooseModel": "Pilih model",

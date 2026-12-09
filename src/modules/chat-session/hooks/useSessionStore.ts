@@ -14,6 +14,7 @@ import type { CommandLifecycleState, DeliveryView, LLMProvider, NormalizedMessag
 import { createLiveRowId, isLiveRowId, messageAnchorId } from '@/modules/chat-transcript';
 import { removeOptimisticUserEchoes } from '@/modules/chat-session/utils/session/sessionMessageReconciliation';
 import { hasReachedCachedTailTimeBoundary, mergeLatestServerPage, mergeOlderServerPage, messagesRepresentSamePersistedRow, planLatestPageBridge, resolveLatestPagePagination, SESSION_MESSAGES_PAGE_SIZE } from '@/modules/chat-session/utils/session/sessionMessagePagination';
+import { isAssistantTextEchoedInSameTurnOnServer, isThinkingEchoedInSameTurnOnServer } from '@/modules/chat-session/utils/session/turnEchoMembership';
 import { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/tokenUsageFreshness';
 
 import type { SessionMessagesRequestOptions } from '@/modules/chat-session/utils/session/sessionMessagePagination';
@@ -364,15 +365,6 @@ function readMessageTime(m: NormalizedMessage): number | null {
   return Number.isFinite(time) ? time : null;
 }
 
-function compareMessagesChronologically(a: NormalizedMessage, b: NormalizedMessage): number {
-  const timeA = readMessageTime(a) ?? 0;
-  const timeB = readMessageTime(b) ?? 0;
-  if (timeA !== timeB) {
-    return timeA - timeB;
-  }
-  return 0;
-}
-
 /**
  * The time a row sorts by, which is its own except for one case.
  *
@@ -390,99 +382,6 @@ function compareMessagesChronologically(a: NormalizedMessage, b: NormalizedMessa
 function readSortTime(message: NormalizedMessage, replacementFloor: number): number {
   const time = readMessageTime(message) ?? 0;
   return message.replacesAnchorId ? Math.max(time, replacementFloor) : time;
-}
-
-/**
- * Count how many user turns precede `message` in a chronologically merged view
- * of server + realtime rows. Used to match a realtime row to the correct turn
- * on disk when several turns share identical assistant text.
- */
-function getUserTurnOrdinalBefore(
-  message: NormalizedMessage,
-  serverMessages: NormalizedMessage[],
-  realtimeMessages: NormalizedMessage[],
-): number {
-  const messageTime = readMessageTime(message);
-  let userCount = 0;
-
-  for (const candidate of [...serverMessages, ...realtimeMessages].sort(compareMessagesChronologically)) {
-    if (candidate.id === message.id) {
-      break;
-    }
-
-    const candidateTime = readMessageTime(candidate);
-    if (
-      messageTime !== null
-      && candidateTime !== null
-      && candidateTime > messageTime
-    ) {
-      break;
-    }
-
-    if (candidate.kind === 'text' && candidate.role === 'user') {
-      userCount++;
-    }
-  }
-
-  return Math.max(0, userCount - 1);
-}
-
-function findServerTurnRangeByOrdinal(
-  serverMessages: NormalizedMessage[],
-  turnOrdinal: number,
-): { start: number; end: number } | null {
-  let userCount = -1;
-  let start = -1;
-
-  for (let index = 0; index < serverMessages.length; index++) {
-    const message = serverMessages[index];
-    if (message.kind === 'text' && message.role === 'user') {
-      userCount++;
-      if (userCount === turnOrdinal) {
-        start = index;
-        break;
-      }
-    }
-  }
-
-  if (start < 0) {
-    return null;
-  }
-
-  let end = serverMessages.length;
-  for (let index = start + 1; index < serverMessages.length; index++) {
-    if (serverMessages[index].kind === 'text' && serverMessages[index].role === 'user') {
-      end = index;
-      break;
-    }
-  }
-
-  return { start, end };
-}
-
-function isAssistantTextEchoedInSameTurnOnServer(
-  message: NormalizedMessage,
-  serverMessages: NormalizedMessage[],
-  realtimeMessages: NormalizedMessage[],
-): boolean {
-  const assistantText = (message.content || '').trim();
-  if (!assistantText) {
-    return false;
-  }
-
-  const turnOrdinal = getUserTurnOrdinalBefore(message, serverMessages, realtimeMessages);
-  const turnRange = findServerTurnRangeByOrdinal(serverMessages, turnOrdinal);
-  if (!turnRange) {
-    return false;
-  }
-
-  return serverMessages
-    .slice(turnRange.start + 1, turnRange.end)
-    .some((serverMessage) =>
-      serverMessage.kind === 'text'
-      && serverMessage.role === 'assistant'
-      && (serverMessage.content || '').trim() === assistantText,
-    );
 }
 
 /**
@@ -671,6 +570,14 @@ function pruneRealtimeSupersededByServer(
 
     if (message.kind === 'text' && message.role === 'assistant') {
       if (isAssistantTextEchoedInSameTurnOnServer(message, serverMessages, realtimeMessages)) {
+        return false;
+      }
+      return true;
+    }
+
+    if (message.kind === 'thinking') {
+      // The history now owns this thought, drawn at the step's own instant.
+      if (isThinkingEchoedInSameTurnOnServer(message, serverMessages, realtimeMessages)) {
         return false;
       }
       return true;
@@ -872,9 +779,9 @@ const RESIDENT_PENDING_ECHO_FLOOR_SKEW_MS = 10_000;
  * existed, which is exactly the disappearance this fixes.
  *
  * So the key is the one the voice side uses for a delivered caption: the
- * replacement is *visible*. A persisted user row whose text matches and whose
- * clock is not before the send retires the pending row — one-to-one, so two
- * sends of the same words retire two rows rather than one row twice.
+ * replacement is *visible*. A persisted user row whose text the pending text
+ * *prefixes* (capped delivery; MCP sends have no `local_` row), clock not
+ * before the send, retires it one-to-one; an older same-prefix turn cannot.
  */
 function retireDeliveredResidentPending(
   serverMessages: NormalizedMessage[],
@@ -902,7 +809,7 @@ function retireDeliveredResidentPending(
     }
 
     const echo = echoCandidates.find((candidate) => {
-      if (claimed.has(candidate) || (candidate.content || '').trim() !== text) {
+      if (claimed.has(candidate) || !(candidate.content || '').trim().startsWith(text)) {
         return false;
       }
       const echoTime = readMessageTime(candidate);

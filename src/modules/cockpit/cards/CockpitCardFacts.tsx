@@ -1,4 +1,4 @@
-import { cockpitFactShortForm } from '@/modules/cockpit/cockpitCardDescriptors';
+import { cockpitFactShortForm } from '@/modules/cockpit/derive/cockpitCardDescriptors';
 import CockpitCardViz from '@/modules/cockpit/cards/CockpitCardViz';
 import type { CockpitCard as CockpitCardData, CockpitCardFact } from '@/shared/types';
 

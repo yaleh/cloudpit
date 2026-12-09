@@ -16,8 +16,14 @@ import {
   settleSettingsStep,
 } from '@/modules/ui-scenario/settingsSurface';
 import type { ScenarioSettingsReading } from '@/modules/ui-scenario/settingsSurface';
-import { readChatReading, startEditingMessage } from '@/modules/ui-scenario/chatSurface';
-import type { ScenarioChatReading } from '@/modules/ui-scenario/chatSurface';
+import {
+  driveComposerStep,
+  isComposerStep,
+  readChatReading,
+  readComposerReading,
+  startEditingMessage,
+} from '@/modules/ui-scenario/chatSurface';
+import type { ComposerDriveStep, ScenarioChatReading, ScenarioComposerReading } from '@/modules/ui-scenario/chatSurface';
 import {
   dispatchCodexProviderStep,
   isCodexProviderStep,
@@ -28,8 +34,20 @@ import type {
   CodexProviderDriveStep,
   ScenarioCodexProvidersReading,
 } from '@/modules/ui-scenario/codexProvidersSurface';
+import {
+  dispatchAgyProfileStep,
+  isAgyProfileStep,
+  readAgyProfilesReading,
+  settleAgyProfilesStep,
+} from '@/modules/ui-scenario/agyProfilesSurface';
+import type {
+  AgyProfileDriveStep,
+  ScenarioAgyProfilesReading,
+} from '@/modules/ui-scenario/agyProfilesSurface';
 import { readCostPanelReading } from '@/modules/ui-scenario/costPanelSurface';
 import type { ScenarioCostPanelReading } from '@/modules/ui-scenario/costPanelSurface';
+import { readQuayPulseReading } from '@/modules/ui-scenario/quayPulseSurface';
+import type { ScenarioQuayPulseReading } from '@/modules/ui-scenario/quayPulseSurface';
 import { readSidebarReading } from '@/modules/ui-scenario/sidebarSurface';
 import type { ScenarioSidebarReading } from '@/modules/ui-scenario/sidebarSurface';
 import type {
@@ -102,7 +120,9 @@ export type ScenarioDriveStep =
   | { 'settings.selectEffort': string }
   | { 'settings.save': true }
   | CodexProviderDriveStep
-  | { 'chat.edit': string };
+  | AgyProfileDriveStep
+  | { 'chat.edit': string }
+  | ComposerDriveStep;
 
 /** True when the step carries one of the cards view's commands (dispatched in its own slice). */
 function isCockpitCardStep(step: ScenarioDriveStep): step is CockpitCardDriveStep {
@@ -179,32 +199,8 @@ export type ScenarioCockpitReading = {
   cards: ScenarioCockpitCardsReading | null;
 };
 
-/**
- * The title-bar Loop pulse popover's session-mention reading.
- *
- * The popover does not import this dev-only module (a production bundle must not carry it), so the
- * reading is the DOM it already draws: every task row carries `data-task-id`, every goal row
- * `data-goal-id`, and the three failure states are their own test ids. Reading those three facts
- * lets a scenario assert WHICH mentions reached the popover without depending on the page's
- * language or on row order derived from translated text.
- */
-export type ScenarioQuayPulseReading = {
-  /** Whether the popover is mounted right now. */
-  open: boolean;
-  /**
-   * The mention list's settled condition: `ok` (loaded or legitimately empty), `unreadable`
-   * (the explicit "could not read the transcript" line), `error` (the request failed) or
-   * `loading` while a read is in flight. `null` when the popover is closed.
-   */
-  transcript: 'ok' | 'unreadable' | 'error' | 'loading' | null;
-  /** Task ids the popover lists, in the order it draws them. */
-  taskIds: string[];
-  /** Goal ids the popover lists, in the order it draws them. */
-  goalIds: string[];
-};
-
 /** The structured state a scenario reads. Everything here is a READING, never a screenshot. */
-export type ScenarioReading = {
+export type ScenarioReading = ScenarioComposerReading & {
   /** `location.pathname` + `location.search` at read time. */
   route: string;
   /** The sidebar's session rows and the activity each row declares, or an empty reading. */
@@ -224,6 +220,11 @@ export type ScenarioReading = {
    * attributes the panels themselves draw.
    */
   codexProviders: ScenarioCodexProvidersReading;
+  /**
+   * Settings → Agents → agy → Models' named service-profile panel, or an absent reading when that
+   * panel is not mounted. Taken from the `data-agy-profile-*` attributes the panel itself draws.
+   */
+  agyProfiles: ScenarioAgyProfilesReading;
   /**
    * The rendered transcript and composer. An empty reading when the page is not a session
    * workspace, which is what lets a scenario assert the conversation after switching back.
@@ -521,49 +522,6 @@ function readCockpitReading(): ScenarioCockpitReading {
   };
 }
 
-/** The reading returned when the pulse popover is closed: every field is honestly absent. */
-const EMPTY_QUAY_PULSE_READING: ScenarioQuayPulseReading = {
-  open: false,
-  transcript: null,
-  taskIds: [],
-  goalIds: [],
-};
-
-/**
- * Reads the title-bar Loop pulse popover's mention list from the DOM it draws.
- *
- * A closed popover answers the empty reading rather than throwing — that is what lets one
- * scenario step assert it closed after a session switch, the same way the cockpit reading does.
- */
-function readQuayPulseReading(): ScenarioQuayPulseReading {
-  if (typeof document === 'undefined') {
-    return { ...EMPTY_QUAY_PULSE_READING, taskIds: [], goalIds: [] };
-  }
-  const popover = document.querySelector('[data-testid="quay-pulse-popover"]');
-  if (!(popover instanceof HTMLElement)) {
-    return { ...EMPTY_QUAY_PULSE_READING, taskIds: [], goalIds: [] };
-  }
-  const has = (testId: string): boolean =>
-    popover.querySelector(`[data-testid="${testId}"]`) !== null;
-  const transcript = has('quay-pulse-transcript-error')
-    ? 'unreadable'
-    : has('quay-pulse-list-error')
-      ? 'error'
-      : has('quay-pulse-loading')
-        ? 'loading'
-        : 'ok';
-  const ids = (attribute: string, testId: string): string[] =>
-    [...popover.querySelectorAll(`[data-testid="${testId}"]`)]
-      .map((node) => node.getAttribute(attribute))
-      .filter((value): value is string => typeof value === 'string' && value !== '');
-  return {
-    open: true,
-    transcript,
-    taskIds: ids('data-task-id', 'quay-pulse-task-row'),
-    goalIds: ids('data-goal-id', 'quay-pulse-goal-row'),
-  };
-}
-
 /** Builds one page-bound surface with its own focus/tray/zoom state. */
 function createScenarioSurface(): ScenarioSurface {
   let focus: QuayObjectUri | null = null;
@@ -594,7 +552,9 @@ function createScenarioSurface(): ScenarioSurface {
       cockpit: readCockpitReading(),
       settings: readSettingsReading(),
       codexProviders: readCodexProvidersReading(),
+      agyProfiles: readAgyProfilesReading(),
       chat: readChatReading(),
+      ...readComposerReading(),
       costPanel: readCostPanelReading(),
       activeView: activeViewUri,
       views: [...registeredViews.keys()],
@@ -664,6 +624,7 @@ function createScenarioSurface(): ScenarioSurface {
     await settleCardStep(continuation);
     await settleSettingsStep();
     await settleCodexProvidersStep();
+    await settleAgyProfilesStep();
   };
 
   const drive = (step: ScenarioDriveStep): ScenarioReading => {
@@ -722,11 +683,16 @@ function createScenarioSurface(): ScenarioSurface {
     } else if (isCodexProviderStep(step)) {
       // The Codex provider registry and its model editor own their own verbs (sibling slice).
       action = dispatchCodexProviderStep(step);
+    } else if (isAgyProfileStep(step)) {
+      // agy's named service profiles own their own verbs (sibling slice).
+      action = dispatchAgyProfileStep(step);
     } else if ('chat.edit' in step) {
       action = 'chat.edit';
       // The press itself is the product's `onEditMessage`; the composer value the step's
       // expectation reads is the state that handler wrote, once `settle` crosses its commit.
       startEditingMessage(step['chat.edit']);
+    } else if (isComposerStep(step)) {
+      action = driveComposerStep(step);
     }
 
     stepTimings.push({ index: driveCount, action, ms: nowMs() - started });

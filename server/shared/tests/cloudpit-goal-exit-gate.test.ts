@@ -115,6 +115,7 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'modules/database/repositories/providers',
   'modules/database/repositories/sessions',
   'modules/debug-agent',
+  'modules/diagnostics',
   'modules/file-tree',
   'modules/git',
   'modules/liaison',
@@ -148,6 +149,17 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'modules/providers',
   'modules/providers/list/claude',
   'modules/providers/list/claude/lifecycle',
+  // TWENTY-SECOND RECORDED CHANGE (2026-11-22,
+  // gap-routine-architecture-analysis-god-package-server-providers-claude-size-retrigg):
+  // `modules/providers/list/claude/transcript` is registered as a KNOWN
+  // directory under AC-394 (c)'s escape hatch. It is the leaf the size
+  // retrigger's fix created by moving the Claude-specific transcript title
+  // reader out of `modules/providers/list/claude` (20 files / 53 entities ->
+  // 19 / 49). It imports only node builtins and the `modules/database` barrel,
+  // sits in no SCC, and its one inbound edge is the package root's re-export —
+  // the sanctioned extraction shape. The directory arm rises 106 -> 107; the
+  // utils line count is untouched.
+  'modules/providers/list/claude/transcript',
   // FIFTH RECORDED CHANGE (2026-11-06,
   // gap-routine-architecture-analysis-god-package-server-codex): the codex
   // provider god-package was split into three subpackages
@@ -159,6 +171,20 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'modules/providers/list/codex/sessions',
   'modules/providers/list/cursor',
   'modules/providers/list/opencode',
+  // TWENTY-THIRD RECORDED CHANGE (2026-12-08, agy-provider-m1-read-facets):
+  // the new `agy` (Antigravity) read-facet provider and its `sessions/`
+  // subpackage. Added here and to cloudpit-goal-exit-gate.baseline.json
+  // together, exactly as the recorded-change contract requires; the AC-394
+  // cycle groups are unchanged (`sccs=[]`).
+  'modules/providers/list/agy',
+  // TWENTY-FOURTH RECORDED CHANGE (2026-12-08, agy-provider-m2-resident-acp):
+  // the resident ACP wire subpackage (`acp/`) and the one-process-per-session
+  // driver subpackage (`host/`). The direction is one-way (root -> host ->
+  // acp -> shared), so no SCC is added; registered here and in the JSON
+  // together.
+  'modules/providers/list/agy/acp',
+  'modules/providers/list/agy/host',
+  'modules/providers/list/agy/sessions',
   'modules/providers/services',
   // SEVENTH RECORDED CHANGE (2026-11-08,
   // gap-routine-architecture-analysis-server-providers-services-god-package):
@@ -212,6 +238,20 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'modules/voice-realtime/transport',
   'modules/websocket',
   'modules/websocket/services',
+  // TWENTY-SECOND RECORDED CHANGE (2026-11-21,
+  // gap-routine-architecture-analysis-god-package-server-websocket-services): the
+  // websocket services god-package split moved the transport pair/trio into
+  // `transport/`, the chat run/control/session-writer family into `dispatch/` and
+  // the ui-*/shell family into `ui/`. Registered under AC-394 (c)'s escape hatch:
+  // the `modules/websocket` barrel imports each subpackage, `dispatch/` points at
+  // the package root (activity/state/protocol-error) and at `ui/`, `transport/`
+  // points at `dispatch/` and `ui/`, and `ui/` points at the package root — every
+  // edge is one-way (DAG), so no SCC is added and no cycle group changes. fileCount
+  // at the package root falls 24 -> 9. `directoryManifest` and `nodeCount` rise
+  // 103 -> 106.
+  'modules/websocket/services/dispatch',
+  'modules/websocket/services/transport',
+  'modules/websocket/services/ui',
   'modules/worktrees',
   'modules/worktrees/services',
   'shared',
@@ -234,7 +274,28 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'shared/transcript',
   'shared/types',
   'shared/utils',
+  // ELEVENTH RECORDED CHANGE (2026-12-02,
+  // gap-routine-architecture-analysis-god-package-server-shared-utils-sizeregress): the
+  // shared/utils entity-count finding's fix moved `providers.ts` and `serialization.ts`
+  // into these two subpackages (shared/utils direct files 8 -> 6, entities 51 -> 25).
+  // Added to this source pin and cloudpit-goal-exit-gate.baseline.json in the same
+  // reviewed change. The directory graph stays acyclic — the `shared/utils` barrel
+  // imports each child one-way and neither child imports the root back (the shared
+  // `isRecord` guard moved to the leaf `shared/types/ui.ts`) — so no SCC is added.
+  'shared/utils/providers',
+  'shared/utils/serialization',
   'shared/utils/sessions',
+  // TWELFTH RECORDED CHANGE (2026-12-04,
+  // gap-routine-architecture-analysis-server-shared-god-package-e6356e07): the
+  // server/shared file-count finding's fix moved `log-ring.ts` and `redaction.ts`
+  // into `shared/logging` (direct .ts files at the shared root 20 -> 18, below the
+  // archguard tooManyFiles floor of 20). Added to this source pin and
+  // cloudpit-goal-exit-gate.baseline.json in the same reviewed change. The new
+  // directory is a leaf: `log-ring.ts` imports only `redaction.ts` in the same
+  // directory, so there is no cross-directory edge at all, no SCC is added, and
+  // the consumers (`server/index.ts`, `modules/diagnostics`) reach it through its
+  // `index.ts` barrel exactly as they reached the old flat file.
+  'shared/logging',
 ];
 
 // ---------------------------------------------------------------------------

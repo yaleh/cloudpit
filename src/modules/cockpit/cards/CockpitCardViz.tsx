@@ -1,6 +1,6 @@
 import type { CockpitCard as CockpitCardData, CockpitCardViz as CockpitCardVizData } from '@/shared/types';
 import { cn } from '@/shared/utils';
-import { cockpitCardDescriptor } from '@/modules/cockpit/cockpitCardDescriptors';
+import { cockpitCardDescriptor } from '@/modules/cockpit/derive/cockpitCardDescriptors';
 
 /**
  * The small visualization a card's A zone draws, selected by the known kind's descriptor row.

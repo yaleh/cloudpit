@@ -4,8 +4,8 @@ import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { QuayFocusableObject } from '@/shared/types';
-import { parseCockpitIntent } from '@/modules/cockpit/cockpitIntent';
-import type { CockpitProject } from '@/modules/cockpit/cockpitView';
+import { parseCockpitIntent } from '@/modules/cockpit/contract/cockpitIntent';
+import type { CockpitProject } from '@/modules/cockpit/contract/cockpitView';
 
 /**
  * The cockpit's deterministic fast path: project requests, spoken references and the three
@@ -184,7 +184,7 @@ describe('the parser is local: no network, no model', () => {
     // Whole-file read rather than a line grep: the invariant is about the module's imports,
     // and a wrapped import statement must not read as "absent".
     const source = readFileSync(
-      resolve(process.cwd(), 'src', 'modules', 'cockpit', 'cockpitIntent.ts'),
+      resolve(process.cwd(), 'src', 'modules', 'cockpit', 'contract', 'cockpitIntent.ts'),
       'utf8',
     );
     expect(source).not.toContain('@/shared/api');

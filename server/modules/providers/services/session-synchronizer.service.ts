@@ -1,24 +1,15 @@
 import path from 'node:path';
-import { access } from 'node:fs/promises';
 
 import { scanStateDb, sessionsDb } from '@/modules/database/index.js';
 import { readProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
 import type { LLMProvider } from '@/shared/types.js';
+import { pathExists } from '@/shared/utils.js';
 
 type SessionSynchronizeResult = {
   processedByProvider: Record<LLMProvider, number>;
   /** Indexed sessions dropped because their transcript file no longer exists. */
   prunedOrphans: number;
   failures: string[];
-};
-
-const pathExists = async (target: string): Promise<boolean> => {
-  try {
-    await access(target);
-    return true;
-  } catch {
-    return false;
-  }
 };
 
 /**
@@ -84,6 +75,7 @@ async function runSessionSynchronization(): Promise<SessionSynchronizeResult> {
     codex: 0,
     cursor: 0,
     opencode: 0,
+    agy: 0,
   };
   const failures: string[] = [];
 

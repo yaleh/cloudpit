@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
-import type { CockpitCardDescriptor } from '@/modules/cockpit/cockpitCardDescriptors';
-import { cockpitCardToneClass } from '@/modules/cockpit/cockpitCardDescriptors';
+import type { CockpitCardDescriptor } from '@/modules/cockpit/derive/cockpitCardDescriptors';
+import { cockpitCardToneClass } from '@/modules/cockpit/derive/cockpitCardDescriptors';
 import { cn } from '@/shared/utils';
 
 /**

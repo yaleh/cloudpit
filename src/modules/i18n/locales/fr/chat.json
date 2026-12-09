@@ -19,7 +19,8 @@
     "cursor": "Cursor",
     "codex": "Codex",
     "debug": "Debug Agent",
-    "opencode": "OpenCode"
+    "opencode": "OpenCode",
+    "agy": "Antigravity"
   },
   "tools": {
     "settings": "Paramètres de l'outil",
@@ -143,9 +144,28 @@
     "suggestions": {
       "suggest": "Suggérer",
       "suggesting": "Suggestion…",
+      "suggestFailed": "Échec de la suggestion",
       "suggestHint": "Suggérer des réponses d'après la conversation",
       "suggestForSelection": "Suggérer à partir de la sélection",
-      "quoteChip": "Citation : {{text}}"
+      "quoteChip": "Citation : {{text}}",
+      "failure": {
+        "title": "Suggestions de réponse indisponibles",
+        "misconfigured": "Les suggestions sont activées mais un réglage requis manque",
+        "upstream": "Le service de suggestions a renvoyé une erreur ({{status}})",
+        "rateLimited": "Trop de demandes de suggestions — réessayez dans une minute",
+        "circuitOpen": "Les suggestions sont en pause après des échecs répétés",
+        "network": "Impossible de joindre le service de suggestions",
+        "unknown": "Impossible de générer des suggestions de réponse",
+        "retry": "Réessayer",
+        "dismiss": "Ignorer pour l'instant",
+        "close": "Fermer",
+        "fieldCode": "Code",
+        "fieldStatus": "Statut amont",
+        "fieldTime": "Heure",
+        "fieldModel": "Modèle",
+        "fieldRequestId": "ID de requête",
+        "fieldAttempts": "Échecs consécutifs"
+      }
     },
     "placeholder": "Tapez / pour les commandes, @ pour les fichiers, ou posez une question à {{provider}}...",
     "placeholderDefault": "Tapez votre message...",
@@ -170,6 +190,14 @@
       "willSend": "Sera envoyé une fois terminé",
       "edit": "Modifier le message en file d’attente",
       "delete": "Supprimer le message en file d’attente"
+    },
+    "draftRewrite": {
+      "chip": "✦ Polir",
+      "panelLabel": "Candidat de reformulation du brouillon",
+      "apply": "Appliquer au brouillon",
+      "retry": "Polir à nouveau",
+      "loading": "Polissage…",
+      "failed": "Le polissage a échoué ; le brouillon reste inchangé."
     }
   },
   "providerSelection": {
@@ -187,7 +215,8 @@
       "cursor": "Prêt à utiliser Cursor avec {{model}}. Commencez à taper votre message ci-dessous.",
       "codex": "Prêt à utiliser Codex avec {{model}}. Commencez à taper votre message ci-dessous.",
       "opencode": "Prêt à utiliser OpenCode avec {{model}}. Commencez à taper votre message ci-dessous.",
-      "default": "Sélectionnez un fournisseur ci-dessus pour commencer"
+      "default": "Sélectionnez un fournisseur ci-dessus pour commencer",
+      "agy": "Prêt à utiliser {{provider}} avec {{model}}. Commencez à saisir votre message ci-dessous."
     },
     "pressToSearch": "Appuyez sur <kbd>{{shortcut}}</kbd> pour rechercher sessions, fichiers et commits"
   },

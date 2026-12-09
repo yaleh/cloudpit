@@ -11,9 +11,9 @@ import CockpitCardList from '@/modules/cockpit/cards/CockpitCardList';
 import type { CockpitCardListProps } from '@/modules/cockpit/cards/CockpitCardList';
 import {
   createCockpitCardController,
-} from '@/modules/cockpit/cards/cockpitCardController';
-import type { CockpitCardController } from '@/modules/cockpit/cards/cockpitCardController';
-import type { CockpitStartConversationCreated } from '@/modules/cockpit/cards/cockpitCardStartConversation';
+} from '@/modules/cockpit/derive/cockpitCardController';
+import type { CockpitCardController } from '@/modules/cockpit/derive/cockpitCardController';
+import type { CockpitStartConversationCreated } from '@/modules/cockpit/contract/cockpitCardStartConversation';
 
 /**
  * THE CARD BUTTON CREATES A SESSION; IT DOES NOT ACKNOWLEDGE AN INTENT.

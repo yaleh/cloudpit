@@ -125,6 +125,40 @@ export function defaultAuthDatabasePath(homeDir: string = os.homedir()): string 
 }
 
 /**
+ * A state directory that sits BESIDE THE DATABASE: the explicit setting when there is one,
+ * otherwise `<dirname(databasePath)>/<directoryName>`.
+ *
+ * THE ONE IMPLEMENTATION of a rule the voice modules used to carry four times — the capture,
+ * realtime-capture, realtime-log and voice-data resolvers each trimmed a raw setting, fell back to
+ * {@link defaultAuthDatabasePath} when the database path named nothing, and joined the same constant.
+ * Only the exported name and the directory constant differed, so the rule lives here now and each
+ * resolver passes its own name; a change to "beside the database" lands in one place.
+ *
+ * THE INPUTS ARE ARGUMENTS, NOT `process.env`: the composition root is the one reader of the
+ * environment and hands both values over. "Beside the database" rather than "in the home directory"
+ * is what makes a default follow a deployment that moved its data — a literal home path would put
+ * the directory somewhere other than the state it belongs to the moment `DATABASE_PATH` was set.
+ *
+ * This only COMPUTES a path. Nothing creates the directory — the writer does, on the first entry it
+ * actually writes — so a deployment that turned the feature off leaves no directory behind.
+ */
+export function resolveDirectoryBesideDatabase(
+  rawDirectory: string | undefined,
+  databasePath: string | undefined,
+  directoryName: string,
+): string {
+  const explicit = rawDirectory === undefined ? '' : rawDirectory.trim();
+  if (explicit !== '') {
+    return explicit;
+  }
+
+  const database = databasePath === undefined || databasePath.trim() === ''
+    ? defaultAuthDatabasePath()
+    : databasePath;
+  return path.join(path.dirname(database), directoryName);
+}
+
+/**
  * Expand a leading `~` against `homeDir`. Deliberately local: importing
  * `settings-file.ts` here would pull `shared/utils.ts` into the bootstrap before
  * the `.env` file is read, which is the ordering constraint `load-env.ts`

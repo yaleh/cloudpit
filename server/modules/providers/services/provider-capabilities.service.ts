@@ -65,6 +65,16 @@ type ProviderCapabilities = {
    */
   supportsSessionForking: boolean;
   /**
+   * Whether the model library may persist custom model rows for this provider.
+   *
+   * Custom rows are merged over the provider's own catalog and become picker
+   * options. A provider whose runtime can only select the models its own
+   * catalog advertises must answer `false`: a persisted row it cannot select
+   * would be a picker entry that fails the turn it is chosen for. The model
+   * service reads this instead of branching on a provider id.
+   */
+  supportsCustomModels: boolean;
+  /**
    * Host lifecycle modes the provider's driver implements.
    *
    * `per-run` is universal: every provider here is driven by the session-host
@@ -135,6 +145,8 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // `forkSession` copies a transcript prefix into a new session file.
     supportsMessageEditing: true,
     supportsSessionForking: true,
+    // The model library may add prompt-only rows beside the SDK catalog.
+    supportsCustomModels: true,
     // `per-run` is the default wrapper's mode. `resident` is the SDK's held-input
     // protocol: a never-ending prompt stream keeps one CLI alive across turns,
     // and `claude-host-driver.provider.ts` is the driver that owns it. A new
@@ -217,6 +229,7 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     supportsEffort: false,
     supportsMessageEditing: false,
     supportsSessionForking: false,
+    supportsCustomModels: true,
     lifecycleModes: ['per-run'],
     defaultLifecycleMode: 'per-run',
     multiplexedHost: false,
@@ -237,6 +250,8 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // which is how Codex's own IDE clients do it.
     supportsMessageEditing: true,
     supportsSessionForking: true,
+    // Codex custom rows bind to a project-owned upstream provider.
+    supportsCustomModels: true,
     // `resident` is the app-server protocol: one process per session held
     // across turns, driven by `codex-host-driver.provider.ts` (AC-441). It is
     // stated here only because that driver really serves the mode. Like Claude,
@@ -307,9 +322,73 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     supportsEffort: true,
     supportsMessageEditing: false,
     supportsSessionForking: false,
+    supportsCustomModels: true,
     lifecycleModes: ['per-run'],
     defaultLifecycleMode: 'per-run',
     multiplexedHost: false,
+  },
+  agy: {
+    // M1 mounted the read facets; M2 mounts the resident ACP host driver and
+    // measured two turns on one `agy acp` process (fake executable arm and a
+    // real 1.5.25 arm, both against the same pid and ACP session id).
+    //
+    // The A decision (2026-12-08) made agy RESIDENT-ONLY. The per-run headless
+    // fallback (`agy --print --output-format stream-json`) was measured to be
+    // the ONLY path that accepts a custom model id, and agy 1.5.25's ACP
+    // `session/set_model` answers `-32602 Unknown model ID` for every custom id
+    // while `agy acp` rejects `--model`/`--settings` and ignores the top-level
+    // `settings.json` model. With per-run gone there is no path that selects a
+    // custom model, so `supportsCustomModels` is false: the library refuses to
+    // persist a row the runtime cannot select. `supportsAbort` stays true
+    // because the resident turn's `session/cancel` is the measured cancel.
+    //
+    // Everything the M2 arms did NOT measure is stated false: busy input,
+    // unattended turns, addressability, queued-input withdrawal, background
+    // tasks, authoritative leases and Remote Control. A cancel keeps the
+    // process alive and the next prompt is accepted, which is the one measured
+    // resident feature; model and mode changes were measured on a live ACP
+    // session by the M0 contract (`session/set_model` / `session/set_mode`).
+    //
+    // The three permission modes are the ones `session/new` advertises
+    // (`default`, `accept-edits`, `plan`), named in the app's own vocabulary:
+    // `agyModeId` maps them onto those ids and the resident host driver sends
+    // the mapping through `session/set_mode` when a session is reconfigured.
+    //
+    // `supportsPermissionRequests` describes the provider's bridge: the
+    // resident driver places an ACP `session/request_permission` card on the
+    // shared approval ledger Claude and Codex use.
+    provider: 'agy',
+    permissionModes: ['default', 'acceptEdits', 'plan'],
+    defaultPermissionMode: 'default',
+    supportsImages: false,
+    supportsFiles: false,
+    supportsAbort: true,
+    supportsPermissionRequests: true,
+    supportsTokenUsage: false,
+    supportsEffort: false,
+    supportsMessageEditing: false,
+    supportsSessionForking: false,
+    // ACP session/new advertises built-in models only; session/set_model
+    // refuses every custom id. The library must not offer what the runtime
+    // cannot select (the model service reads this, never a provider id).
+    supportsCustomModels: false,
+    // Resident-only: per-run was removed with the A decision. The default is
+    // the only mode, so a creation that states `per-run` is refused rather than
+    // silently corrected.
+    lifecycleModes: ['resident'],
+    defaultLifecycleMode: 'resident',
+    multiplexedHost: false,
+    residentFeatures: {
+      interruptKeepsProcess: true, // 2026-12-08: session/cancel -> stopReason=cancelled, same pid, next prompt accepted
+      liveReconfigure: ['model', 'permissionMode'], // M0 measured session/set_model / session/set_mode
+      unattendedTurns: false, // unmeasured ⇒ false
+      addressable: false, // unmeasured ⇒ false
+      inputWhileBusy: false, // one prompt at a time; unmeasured ⇒ false
+      cancelQueuedInput: false, // unmeasured ⇒ false
+      backgroundTasks: false, // unmeasured ⇒ false
+      authoritativeLeases: false, // unmeasured ⇒ false
+      remoteControl: false, // unmeasured ⇒ false
+    },
   },
 };
 

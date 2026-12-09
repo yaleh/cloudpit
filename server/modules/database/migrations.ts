@@ -865,6 +865,41 @@ const addSessionLifecycleModeColumn = (db: Database): void => {
 };
 
 /**
+ * Moves every stored `per-run` agy session onto the one mode agy now implements.
+ *
+ * The A decision (2026-12-08) removed agy's per-run headless runtime: its
+ * resident ACP server is the only lifecycle path, and the per-run path was the
+ * only one that accepted a custom model id. A row created before the decision
+ * still carries `lifecycle_mode = 'per-run'`, and dispatching it would either
+ * reach the deleted runtime or open a second `agy` process beside the ACP
+ * conversation holder. Rewriting it to `resident` is what lets the session
+ * restore its existing conversation with `session/load` on the next turn.
+ *
+ * This migration is also registration, so it must be observable: an install
+ * that has not yet added the column is handled by running after
+ * {@link addSessionLifecycleModeColumn}, and the UPDATE is idempotent (`WHERE
+ * ... = 'per-run'` matches nothing on a second start). It logs only when it
+ * changed a row, like the other backfill-style migrations.
+ */
+const migrateAgySessionsToResident = (db: Database): void => {
+  if (!tableExists(db, 'sessions')) {
+    return;
+  }
+  const columns = getTableColumnNames(db, 'sessions');
+  if (!columns.includes('provider') || !columns.includes('lifecycle_mode')) {
+    return;
+  }
+  const result = db
+    .prepare("UPDATE sessions SET lifecycle_mode = 'resident' WHERE provider = 'agy' AND lifecycle_mode = 'per-run'")
+    .run();
+  if (result.changes > 0) {
+    console.log(
+      `Running migration: moved ${result.changes} agy session(s) from per-run to resident`,
+    );
+  }
+};
+
+/**
  * Drops the two structures the removed launch-profile feature left in the
  * database: the `launch_profiles` table and the `sessions.launch_profile_id`
  * column.
@@ -972,6 +1007,81 @@ const addProviderModelConfigColumn = (db: Database): void => {
   ensureColumns(db, 'provider_models', [['config_json', 'TEXT']]);
 };
 
+/**
+ * Widens the `provider_models.provider` CHECK to admit `'agy'`.
+ *
+ * `CREATE TABLE IF NOT EXISTS` is a no-op against an existing table, so a
+ * database created before Antigravity support keeps the old four-provider CHECK
+ * and rejects an agy-shaped custom model. SQLite cannot alter a CHECK in place,
+ * so this is the documented table-rebuild: create the widened table, copy every
+ * row verbatim (ids and `config_json` included) and swap it in. The index is
+ * recreated by the caller after the swap; running this on a database that
+ * already admits `agy` is a no-op.
+ */
+const ensureProviderModelsSupportsAgy = (db: Database): void => {
+  if (!tableExists(db, 'provider_models')) {
+    return;
+  }
+
+  const row = db
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'provider_models'")
+    .get() as { sql?: string } | undefined;
+  if (!row?.sql || row.sql.includes("'agy'")) {
+    return;
+  }
+
+  console.log('Running migration: rebuilding provider_models to accept the agy provider');
+
+  db.exec('PRAGMA foreign_keys = OFF');
+  try {
+    db.exec('BEGIN TRANSACTION');
+    db.exec('DROP TABLE IF EXISTS provider_models__agy');
+    db.exec(`
+      CREATE TABLE provider_models__agy (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        provider TEXT NOT NULL CHECK (provider IN ('claude', 'cursor', 'codex', 'opencode', 'agy')),
+        model_id TEXT NOT NULL,
+        model_name TEXT NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        config_json TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(provider, model_id)
+      )
+    `);
+    db.exec(`
+      INSERT INTO provider_models__agy (
+        id,
+        provider,
+        model_id,
+        model_name,
+        sort_order,
+        config_json,
+        created_at,
+        updated_at
+      )
+      SELECT
+        id,
+        COALESCE(provider, 'claude'),
+        model_id,
+        model_name,
+        COALESCE(sort_order, 0),
+        config_json,
+        COALESCE(created_at, CURRENT_TIMESTAMP),
+        COALESCE(updated_at, CURRENT_TIMESTAMP)
+      FROM provider_models
+    `);
+    db.exec('DROP TABLE provider_models');
+    db.exec('ALTER TABLE provider_models__agy RENAME TO provider_models');
+    db.exec('COMMIT');
+  } catch (migrationError) {
+    db.exec('ROLLBACK');
+    throw migrationError;
+  } finally {
+    db.exec('PRAGMA foreign_keys = ON');
+  }
+};
+
 const ensureProjectsForSessionPaths = (db: Database): void => {
   if (!tableExists(db, 'sessions')) {
     return;
@@ -1049,6 +1159,9 @@ export const runMigrations = (db: Database) => {
     db.exec('CREATE INDEX IF NOT EXISTS idx_notification_channel_endpoints_enabled ON notification_channel_endpoints(enabled)');
     db.exec(PROVIDER_MODELS_TABLE_SCHEMA_SQL);
     addProviderModelConfigColumn(db);
+    // SQLite cannot widen a CHECK in place, so an existing table is rebuilt
+    // before the index below is (re)created.
+    ensureProviderModelsSupportsAgy(db);
     db.exec(`
       CREATE INDEX IF NOT EXISTS idx_provider_models_provider_order
       ON provider_models(provider, sort_order, id)
@@ -1103,9 +1216,13 @@ export const runMigrations = (db: Database) => {
     // lifecycle_mode added before it would be dropped along with the old table
     // and every existing session would come back with the column missing.
     addSessionLifecycleModeColumn(db);
-    // After every rebuild for the same reason: this column is appended, so a
-    // rebuild that copies an explicit column list would drop it.
+    // After every rebuild, for the same reason: the copy names columns explicitly.
     addSessionModelProviderIdColumn(db);
+    ensureColumns(db, 'sessions', [['service_profile_id', 'TEXT']]); // agy profile binding, never Codex's provider column
+    // After the lifecycle column exists and after every rebuild that copies it:
+    // legacy agy per-run rows must become resident before any reader dispatches
+    // a turn (the per-run runtime no longer exists).
+    migrateAgySessionsToResident(db);
     ensureProjectsForSessionPaths(db);
     db.exec(SCHEDULED_MESSAGES_TABLE_SCHEMA_SQL);
     // OAuth storage (mcp-gateway-SPEC stage 5, AC-258). Order matters: the

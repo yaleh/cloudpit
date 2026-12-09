@@ -3,6 +3,7 @@ import { Activity, Coins, Gauge, Layers, Sparkles, TerminalSquare } from 'lucide
 
 import type { CostCommandData, CostViewSession, TokenUsageCounts } from '@/shared/types';
 import { getProviderLabel } from '@/shared/utils';
+import { readNumericQuantity } from '@shared/readNumericQuantity';
 
 /**
  * The `/cost` panel's body. Used by `CommandResultModal`; kept in its own file
@@ -29,15 +30,6 @@ type UsageRow = {
   hint?: string;
   /** Stable role for the scenario surface, when a step needs to read this exact row. */
   role?: string;
-};
-
-/** Reads a reported quantity, keeping "unknown" distinct from an explicit zero. */
-const readTokenQuantity = (value: unknown): number | undefined => {
-  if (value === null || value === undefined) {
-    return undefined;
-  }
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : undefined;
 };
 
 /** Formats the server-derived `cacheRead / input` ratio, keeping one decimal below 10%. */
@@ -90,11 +82,11 @@ const buildCountRows = (counts: TokenUsageCounts | undefined, includeTotal = fal
   }
 
   const rows: UsageRow[] = [];
-  const input = readTokenQuantity(counts.inputTokens);
+  const input = readNumericQuantity(counts.inputTokens);
   if (input !== undefined) {
     rows.push({ label: 'Input tokens', value: formatNumber(input), icon: TerminalSquare });
   }
-  const cacheRead = readTokenQuantity(counts.cacheReadTokens);
+  const cacheRead = readNumericQuantity(counts.cacheReadTokens);
   if (cacheRead !== undefined) {
     rows.push({
       label: 'Cached input tokens',
@@ -103,7 +95,7 @@ const buildCountRows = (counts: TokenUsageCounts | undefined, includeTotal = fal
       hint: 'subset of input — not added again',
     });
   }
-  const cacheWrite = readTokenQuantity(counts.cacheWriteTokens);
+  const cacheWrite = readNumericQuantity(counts.cacheWriteTokens);
   if (cacheWrite !== undefined) {
     rows.push({
       label: 'Cached write tokens',
@@ -112,11 +104,11 @@ const buildCountRows = (counts: TokenUsageCounts | undefined, includeTotal = fal
       hint: 'subset of input — not added again',
     });
   }
-  const output = readTokenQuantity(counts.outputTokens);
+  const output = readNumericQuantity(counts.outputTokens);
   if (output !== undefined) {
     rows.push({ label: 'Output tokens', value: formatNumber(output), icon: Coins });
   }
-  const reasoning = readTokenQuantity(counts.reasoningOutputTokens);
+  const reasoning = readNumericQuantity(counts.reasoningOutputTokens);
   if (reasoning !== undefined) {
     rows.push({
       label: 'Reasoning output tokens',
@@ -125,7 +117,7 @@ const buildCountRows = (counts: TokenUsageCounts | undefined, includeTotal = fal
       hint: 'subset of output — not added again',
     });
   }
-  const total = readTokenQuantity(counts.totalTokens);
+  const total = readNumericQuantity(counts.totalTokens);
   if (includeTotal && total !== undefined) {
     rows.push({ label: 'Total tokens', value: formatNumber(total), icon: Activity });
   }

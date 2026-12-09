@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { render } from '@testing-library/react';
 import { test, vi } from 'vitest';
 
-import { Markdown } from '@/modules/chat/transcript/Markdown';
+import { Markdown } from '@/modules/chat/ui/Markdown';
 import StreamingMarkdown from '@/modules/chat/transcript/StreamingMarkdown';
 // Type-only, so it is erased before vi.mock's hoisted factory runs.
 import type { StreamingMarkdownUtils } from '@/modules/chat-transcript';
 
 /** Records what the component asks the splitter for, without changing it. */
 const splitCalls: string[] = [];
-vi.mock('@/modules/chat-transcript/utils/transcript/streamingMarkdown', async (importOriginal) => {
+vi.mock('@/modules/chat-transcript/utils/transcript/formatting/streamingMarkdown', async (importOriginal) => {
   const actual = await importOriginal<typeof StreamingMarkdownUtils>();
   return {
     ...actual,

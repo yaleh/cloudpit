@@ -264,6 +264,24 @@ test('an explicit lifecycle mode is written at creation; a bad or unsupported on
     assert.equal(unsupported.status, 409, 'a supported vocabulary but an unsupported provider mode is a conflict');
     assert.equal(unsupportedPayload.error?.code, 'LIFECYCLE_MODE_NOT_SUPPORTED');
     assert.equal(sessionsDb.getAllSessions().length, rowsBefore, 'neither refusal may mint a session row');
+
+    // agy is resident-only after the A decision: its default is resident, and
+    // an explicit per-run is refused with the same conflict a per-run-only
+    // provider answers for resident. This is the creation half of "the removed
+    // per-run runtime cannot be reached".
+    const agyDefault = await createSession(baseUrl, workspacePath, { provider: 'agy' });
+    assert.equal(agyDefault.status, 201);
+    assert.equal(agyDefault.data.lifecycleMode, 'resident', 'an agy session is minted resident');
+    assert.equal(agyDefault.row?.lifecycle_mode, 'resident');
+
+    const agyPerRun = await fetch(`${baseUrl}/api/providers/sessions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ provider: 'agy', projectPath: workspacePath, lifecycleMode: 'per-run' }),
+    });
+    const agyPerRunPayload = await agyPerRun.json() as { error?: { code?: string } };
+    assert.equal(agyPerRun.status, 409, 'agy no longer implements per-run');
+    assert.equal(agyPerRunPayload.error?.code, 'LIFECYCLE_MODE_NOT_SUPPORTED');
   });
 });
 

@@ -19,7 +19,8 @@
     "cursor": "Cursor",
     "codex": "Codex",
     "debug": "Debug Agent",
-    "opencode": "OpenCode"
+    "opencode": "OpenCode",
+    "agy": "Antigravity"
   },
   "tools": {
     "settings": "Ajustes de herramientas",
@@ -153,9 +154,28 @@
     "suggestions": {
       "suggest": "Sugerir",
       "suggesting": "Sugiriendo…",
+      "suggestFailed": "Error al sugerir",
       "suggestHint": "Sugerir respuestas según la conversación",
       "suggestForSelection": "Sugerir desde la selección",
-      "quoteChip": "Cita: {{text}}"
+      "quoteChip": "Cita: {{text}}",
+      "failure": {
+        "title": "Sugerencias de respuesta no disponibles",
+        "misconfigured": "Las sugerencias están activadas pero falta un ajuste obligatorio",
+        "upstream": "El servicio de sugerencias devolvió un error ({{status}})",
+        "rateLimited": "Demasiadas solicitudes de sugerencias: inténtalo de nuevo en un minuto",
+        "circuitOpen": "Las sugerencias están en pausa tras fallos repetidos",
+        "network": "No se pudo conectar con el servicio de sugerencias",
+        "unknown": "No se pudieron generar sugerencias de respuesta",
+        "retry": "Reintentar",
+        "dismiss": "Ignorar por ahora",
+        "close": "Cerrar",
+        "fieldCode": "Código",
+        "fieldStatus": "Estado del upstream",
+        "fieldTime": "Hora",
+        "fieldModel": "Modelo",
+        "fieldRequestId": "ID de solicitud",
+        "fieldAttempts": "Fallos consecutivos"
+      }
     },
     "placeholder": "Escribe / para comandos, @ para archivos, o pregúntale lo que quieras a {{provider}}...",
     "placeholderDefault": "Escribe tu mensaje...",
@@ -182,6 +202,14 @@
       "willSend": "Se enviará cuando esto termine",
       "edit": "Editar mensaje en cola",
       "delete": "Eliminar mensaje en cola"
+    },
+    "draftRewrite": {
+      "chip": "✦ Pulir",
+      "panelLabel": "Candidato de pulido del borrador",
+      "apply": "Aplicar al borrador",
+      "retry": "Pulir de nuevo",
+      "loading": "Puliendo…",
+      "failed": "No se pudo pulir; el borrador no ha cambiado."
     }
   },
   "composer": {
@@ -212,7 +240,8 @@
       "cursor": "Listo para usar Cursor con {{model}}. Escribe tu mensaje abajo.",
       "codex": "Listo para usar Codex con {{model}}. Escribe tu mensaje abajo.",
       "opencode": "Listo para usar OpenCode con {{model}}. Escribe tu mensaje abajo.",
-      "default": "Selecciona un proveedor arriba para empezar"
+      "default": "Selecciona un proveedor arriba para empezar",
+      "agy": "Listo para usar {{provider}} con {{model}}. Empieza a escribir tu mensaje abajo."
     },
     "pressToSearch": "Pulsa <kbd>{{shortcut}}</kbd> para buscar sesiones, archivos y commits"
   },

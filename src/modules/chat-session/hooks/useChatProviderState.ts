@@ -11,6 +11,7 @@ import type { PendingPermissionRequest, PermissionMode,
   ProviderModelsDefinition } from '@/shared/types';
 import { DEFAULT_EFFORT_VALUE } from '@/shared/constants';
 import { readSelectedProvider, writeSelectedProvider } from '@/shared/settings/selectedProvider';
+import { readModelOptionProviderId, readModelProviderId } from '@/shared/utils';
 
 const FALLBACK_PROVIDER_EFFORT_VALUES: Partial<Record<LLMProvider, readonly string[]>> = {
   // Superset used only before the model catalog loads; `ultracode` belongs to the
@@ -18,7 +19,7 @@ const FALLBACK_PROVIDER_EFFORT_VALUES: Partial<Record<LLMProvider, readonly stri
   // selection from being reset during catalog hydration.
   claude: ['low', 'medium', 'high', 'xhigh', 'max', 'ultracode'],
   // Superset used only before the model catalog loads. Per-model metadata
-  // narrows this once available; including the GPT-5.6 tiers here prevents a
+  // narrows this once available; including the GPT-6.2 tiers here prevents a
   // valid Max/Ultra selection from being reset during catalog hydration.
   codex: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'],
   opencode: ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
@@ -31,11 +32,12 @@ const toProviderEffortOptions = (
 const FALLBACK_DEFAULT_MODEL: Record<LLMProvider, string> = {
   claude: 'default',
   cursor: 'gpt-5.3-codex',
-  codex: 'gpt-5.6-sol',
+  codex: 'gpt-6.2-sol',
   opencode: 'anthropic/claude-sonnet-4-5',
+  agy: 'gemini-4-hydrogen-high',
 };
 
-const PROVIDERS: LLMProvider[] = ['claude', 'cursor', 'codex', 'opencode'];
+const PROVIDERS: LLMProvider[] = ['claude', 'cursor', 'codex', 'opencode', 'agy'];
 
 /** localStorage key holding the user's default model for one provider. */
 const providerModelStorageKey = (provider: LLMProvider): string => `${provider}-model`;
@@ -61,11 +63,6 @@ type ProviderModelSelection = {
   modelProviderId: string | null;
 };
 
-/** Reads a provider id off the wire or storage, treating blank as "the bare choice". */
-const readModelProviderId = (value: unknown): string | null => (
-  typeof value === 'string' && value.trim() ? value.trim() : null
-);
-
 /**
  * Fallback permission-mode matrix used only until the backend capability
  * matrix (`GET /api/providers/capabilities`) has loaded. The backend is the
@@ -77,6 +74,7 @@ const FALLBACK_PERMISSION_MODES: Record<LLMProvider, PermissionMode[]> = {
   cursor: ['default', 'acceptEdits', 'bypassPermissions', 'plan'],
   codex: ['default', 'acceptEdits', 'bypassPermissions'],
   opencode: ['default', 'acceptEdits', 'bypassPermissions', 'plan'],
+  agy: ['default', 'acceptEdits', 'plan'], // mirrors PROVIDER_CAPABILITIES.agy
 };
 
 type ProviderCapabilities = {
@@ -122,7 +120,6 @@ type ProviderModelMutationApiResponse = {
     message?: string;
   };
 };
-
 type SessionSelectionApiResponse = {
   success?: boolean;
   data?: {
@@ -143,6 +140,8 @@ type SessionSelectionApiResponse = {
      * default — which is not the same answer as "the default provider".
      */
     modelProviderId?: string | null;
+    /** The agy service profile the model was selected under (never the Codex provider column). */
+    serviceProfileId?: string | null;
     /**
      * `session` and `provider` are real answers for this session; `default`
      * means the backend had nothing recorded and returned the catalog default,
@@ -151,7 +150,6 @@ type SessionSelectionApiResponse = {
     source?: 'session' | 'provider' | 'default';
   };
 };
-
 type SessionProviderSelection = {
   provider: LLMProvider;
   sessionId: string;
@@ -299,7 +297,7 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
         nextCatalog[p] = entry;
       });
 
-      setProviderModelCatalog(nextCatalog);
+      setProviderModelCatalog((previous) => ({ ...nextCatalog, ...previous })); // hydration must not clobber an in-flight mutation
     } catch (error) {
       console.error('Error loading provider models:', error);
     } finally {
@@ -462,7 +460,7 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
       } else if (
         nextProviderId !== null
         && !catalog.OPTIONS.some((option) => (
-          option.value === nextModel && readModelProviderId(option.modelProviderId) === nextProviderId
+          option.value === nextModel && readModelOptionProviderId(option) === nextProviderId
         ))
       ) {
         nextProviderId = null;
@@ -648,7 +646,7 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
           // verbatim, never re-derived from the catalog, and never paired with a
           // fallback model the session did not actually run.
           modelProviderId: recordedModel !== null && body.success
-            ? readModelProviderId(body.data?.modelProviderId)
+            ? readModelProviderId(body.data?.serviceProfileId ?? body.data?.modelProviderId)
             : null,
         });
       } catch (error) {
@@ -772,9 +770,9 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
     // The server echoes the binding it recorded; a null answer means the
     // session's row has not been created yet, where the click is still the
     // best answer and the first send writes it.
-    const storedProviderId = body.data?.modelProviderId === null
+    const storedProviderId = (body.data?.serviceProfileId ?? body.data?.modelProviderId) === null
       ? normalizedProviderId
-      : readModelProviderId(body.data?.modelProviderId) ?? normalizedProviderId;
+      : readModelProviderId(body.data?.serviceProfileId ?? body.data?.modelProviderId) ?? normalizedProviderId;
     if (
       sessionModelMutationIdRef.current === mutationId
       && selectedSessionKeyRef.current === targetSessionKey

@@ -113,7 +113,11 @@ import { assetsRoutes } from './modules/assets/index.js';
 import { createArchitectureModule } from './modules/architecture/index.js';
 import { createObservationModule, sessionAskSweeper, sessionDigestProducer } from './modules/observation/index.js';
 import { createLiaisonModule, createFileLiaisonStore, createQuayFleetRunner } from './modules/liaison/index.js';
-import { createReplySuggestionsModule, setReplySuggestionsUsageObserver } from './modules/reply-suggestions/index.js';
+import { createReplySuggestionsDiagnostics, createReplySuggestionsFailureState, createReplySuggestionsModule, createReplySuggestionsSettingsSource, setReplySuggestionsUsageObserver } from './modules/reply-suggestions/index.js';
+// The Settings → Diagnostics & Logs read surface. A leaf module: every feature
+// reading is adapted HERE and injected, so the module imports no sibling.
+import { createDiagnosticsModule } from './modules/diagnostics/index.js';
+import { createLogRing, installConsoleLogTee } from '@/shared/logging/index.js';
 // The host-level context event stream (context-event-stream-and-shadow-predictor). ONE process
 // instance: chat control, the cockpit and the reply-suggestions observer all record through it,
 // and the shadow predictor inside it writes to the same stream and to nothing else.
@@ -179,7 +183,7 @@ import {
 // Includes the relay's on-disk journal (its own store, its own directory): resolved and built once,
 // here, at the composition root — the pure resolvers take the environment readings as arguments, so
 // this file is the only place `VOICE_REALTIME_LOG_DIR` / `VOICE_REALTIME_LOG_MAX_BYTES` are read.
-import { DEFAULT_DASHSCOPE_REALTIME_VOICE, DEFAULT_SESSION_DEFAULTS, isVoiceSessionActive, rulesFor, VOICE_REALTIME_CAPTURE_DIR_ENV, VOICE_REALTIME_CAPTURE_ENV, VOICE_REALTIME_CAPTURE_MAX_BYTES_ENV, VOICE_REALTIME_IDLE_ROTATE_MS_ENV, VOICE_REALTIME_LOG_DIR_ENV, VOICE_REALTIME_LOG_MAX_BYTES_ENV, VOICE_REALTIME_TRANSPORT_PARAM, applyVoiceRealtimeTransport, clearVoiceRealtimeCaptureDir, composeHostRunActivityReading, createDashscopeTransport, createUplinkVadArmPoint, createVoiceRealtimeCaptureRecorder, createVoiceRealtimeCaptureStore, createVoiceRealtimeLiveExecutor, createVoiceRealtimeLogStore, createVoiceRealtimeRecorder, createVoiceRealtimeRouter, handleVoiceRealtimeConnection, parseVoiceRealtimeTransport, runVoiceRealtimeDiagnosis, describeTurnDetection, describeUplinkVad, describeVoiceRealtimeMode, resolveTurnDetection, resolveSpendWindowLimit, describeSpendWindowLimit, resolveRealtimeApiKey, isMaskedDashscopeApiKey, resolveSilenceTail, describeSilenceTail, resolveUplinkVad, resolveVoiceRealtimeCaptureDir, resolveVoiceRealtimeCaptureMaxBytes, resolveVoiceRealtimeCaptureMode, resolveVoiceRealtimeLogDir, resolveVoiceRealtimeLogMaxBytes, resolveVoiceRealtimeMode, voiceRealtimeCaptureStartupLine, voiceRealtimeLogDirStartupLine, VOICE_REALTIME_CALLER_SCOPES, describeVoiceRealtimeClosingTurn, describeVoiceRealtimeSlimSendTool, resolveVoiceRealtimeClosingTurn, resolveVoiceRealtimeSlimSendTool, buildVoiceRealtimeNarratorWiring, describeVoiceRealtimeSummaryStandin, resolveVoiceRealtimeSummaryStandin, VOICE_REALTIME_SUMMARY_MODEL_ENV, VOICE_REALTIME_RUN_END_ACK_ENV, resolveVoiceRealtimeRunEndAckCandidates, createVoiceRealtimeRunEndSummarizer, type VoiceRealtimeRunEndSummarizer, createVoiceRealtimeTtsCache, loadVoiceRealtimeSettings, readVoiceRealtimeRuntimeConfig, DEFAULT_VOICE_REALTIME_TTS_VOICE, VOICE_REALTIME_TTS_ENDPOINT_ENV, VOICE_REALTIME_TTS_VOICE_ENV, VOICE_REALTIME_TTS_LOCAL_ENV, VOICE_REALTIME_TTS_LOCAL_DIR_ENV, VOICE_REALTIME_TTS_LOCAL_SID_ENV, VOICE_REALTIME_TTS_LOCAL_DEFAULT_SID, createLocalVoiceRealtimeTtsSeam, type VoiceRealtimeNarratorTtsSeam, voiceRealtimeInstructionsFor, SpeakerTrackerRegistry, createSpeakerTrackerSeam, resolveSpeakerTrackingSettings, type SpeakerTrackingSettingsBlock, type VoiceSpeakerTrackerSeam, type DashscopeSocket, type DashscopeWireObserver, type TurnDetectionOverride, type VoiceRealtimeAudioCapture, type VoiceRealtimeProxySeams, createVoiceSpeakerModelService } from './modules/voice-realtime/index.js';
+import { DEFAULT_DASHSCOPE_REALTIME_VOICE, DEFAULT_SESSION_DEFAULTS, isVoiceSessionActive, rulesFor, VOICE_REALTIME_CAPTURE_DIR_ENV, VOICE_REALTIME_CAPTURE_ENV, VOICE_REALTIME_CAPTURE_MAX_BYTES_ENV, VOICE_REALTIME_IDLE_ROTATE_MS_ENV, VOICE_REALTIME_LOG_DIR_ENV, VOICE_REALTIME_LOG_MAX_BYTES_ENV, VOICE_REALTIME_TRANSPORT_PARAM, applyVoiceRealtimeTransport, clearVoiceRealtimeCaptureDir, composeHostRunActivityReading, createDashscopeTransport, createUplinkVadArmPoint, createVoiceRealtimeCaptureRecorder, createVoiceRealtimeCaptureStore, createVoiceRealtimeLiveExecutor, createVoiceRealtimeLogStore, createVoiceRealtimeRecorder, createVoiceRealtimeRouter, handleVoiceRealtimeConnection, parseVoiceRealtimeTransport, runVoiceRealtimeDiagnosis, describeTurnDetection, describeUplinkVad, describeVoiceRealtimeMode, resolveTurnDetection, resolveSpendWindowLimit, describeSpendWindowLimit, resolveRealtimeApiKey, isMaskedDashscopeApiKey, resolveSilenceTail, describeSilenceTail, resolveUplinkVad, resolveVoiceRealtimeCaptureDir, resolveVoiceRealtimeCaptureMaxBytes, resolveVoiceRealtimeCaptureMode, resolveVoiceRealtimeLogDir, resolveVoiceRealtimeLogMaxBytes, resolveVoiceRealtimeMode, voiceRealtimeCaptureStartupLine, voiceRealtimeLogDirStartupLine, VOICE_REALTIME_CALLER_SCOPES, describeVoiceRealtimeClosingTurn, describeVoiceRealtimeSlimSendTool, resolveVoiceRealtimeClosingTurn, resolveVoiceRealtimeEndpoint, resolveVoiceRealtimeSlimSendTool, buildVoiceRealtimeNarratorWiring, describeVoiceRealtimeSummaryStandin, resolveVoiceRealtimeSummaryStandin, VOICE_REALTIME_SUMMARY_MODEL_ENV, VOICE_REALTIME_RUN_END_ACK_ENV, resolveVoiceRealtimeRunEndAckCandidates, createVoiceRealtimeRunEndSummarizer, type VoiceRealtimeRunEndSummarizer, createVoiceRealtimeTtsCache, loadVoiceRealtimeSettings, readVoiceRealtimeRuntimeConfig, DEFAULT_VOICE_REALTIME_TTS_VOICE, VOICE_REALTIME_TTS_ENDPOINT_ENV, VOICE_REALTIME_TTS_VOICE_ENV, VOICE_REALTIME_TTS_LOCAL_ENV, VOICE_REALTIME_TTS_LOCAL_DIR_ENV, VOICE_REALTIME_TTS_LOCAL_SID_ENV, VOICE_REALTIME_TTS_LOCAL_DEFAULT_SID, createLocalVoiceRealtimeTtsSeam, type VoiceRealtimeNarratorTtsSeam, voiceRealtimeInstructionsFor, SpeakerTrackerRegistry, createSpeakerTrackerSeam, resolveSpeakerTrackingSettings, type SpeakerTrackingSettingsBlock, type VoiceSpeakerTrackerSeam, type DashscopeSocket, type DashscopeWireObserver, type TurnDetectionOverride, type VoiceRealtimeAudioCapture, type VoiceRealtimeProxySeams, createVoiceSpeakerModelService } from './modules/voice-realtime/index.js';
 import type { OAuthProvider } from './modules/oauth/index.js';
 import { browserUseService } from './modules/browser-use/browser-use.service.js';
 import { initializeDatabase, noticeDismissalsDb, oauthClientsDb, oauthGrantsDb, projectsDb, sessionDraftsDb, sessionsDb } from './modules/database/index.js';
@@ -285,6 +289,13 @@ const noticeRegistry = createNoticeRegistry({
     ],
     dismissals: noticeDismissalsDb,
 });
+// The ONE process-local log window. It exists only in this process's memory (a
+// restart starts fresh), and every line is redacted before it is stored. The tee
+// is installed here, before the routes are mounted, so the lines the operator
+// needs while recovering an incident are already in the window; the ring itself
+// never prints, so there is no recursion. `installConsoleLogTee` is idempotent.
+const logRing = createLogRing();
+installConsoleLogTee(logRing);
 console.log('SERVER_PORT from env:', process.env.SERVER_PORT);
 
 const app = express();
@@ -1010,11 +1021,11 @@ const buildVoiceRealtimeSeams = (input: {
      */
     transport?: string | null;
 }): VoiceRealtimeProxySeams => {
-    // The endpoint override exists for ONE caller: a criterion run, whose config
-    // points this server at a stand-in it hosts itself instead of the network.
-    // It is the switch as well as the address, because only that selection sets
-    // it — so its presence is what says "no real endpoint, no credential".
-    const upstreamEndpoint = process.env.VOICE_REALTIME_ENDPOINT;
+    // The endpoint override exists for ONE caller: a criterion run, whose config points this
+    // server at a stand-in it hosts itself. AC-323: the address may instead come from a file the
+    // spec writes AFTER its listener is bound (read here, per connection, so each serial spec can
+    // publish its own port); a fixed `VOICE_REALTIME_ENDPOINT` still wins when set.
+    const upstreamEndpoint = resolveVoiceRealtimeEndpoint(process.env);
     const idleRotateMs = resolveIdleRotateMs();
     // The P4 rollout switch (GOAL-034 / AC-322), resolved HERE because this is the assembly point both
     // the browser socket and the HTTP diagnosis route share. Segmented is the default; the escape
@@ -1975,6 +1986,25 @@ app.use(
 // module's full-history read reduced to the last text-bearing assistant row.
 // A session that does not exist throws the reader's own 404 `AppError`, which
 // the process error middleware translates unchanged.
+//
+// The settings source and the failure tracker are built ONCE, here, because the
+// diagnostics surface must observe the SAME instances the mounted router uses:
+// the page then reports the failures the composer actually recorded and names
+// the same settings file the draws read, instead of a second reading path.
+const replySuggestionsSettings = createReplySuggestionsSettingsSource();
+const replySuggestionsFailures = createReplySuggestionsFailureState();
+const replySuggestionsDiagnostics = createReplySuggestionsDiagnostics({
+    readSettings: () => replySuggestionsSettings.read(),
+    failureState: replySuggestionsFailures,
+});
+// The one diagnostics provider today: the reply-suggestions reading, adapted to
+// the module's injected seam. `RUNNING_VERSION` and `installMode` were captured
+// at startup above, so the bundle names the code this process actually runs.
+const replySuggestionsDiagnosticsProvider = {
+    id: 'reply-suggestions',
+    label: 'Reply suggestions',
+    read: () => replySuggestionsDiagnostics.read(),
+};
 app.use(
     '/api/reply-suggestions',
     authenticateToken,
@@ -1991,6 +2021,51 @@ app.use(
                 }
             }
             return null;
+        },
+        // The rewrite's reference context: the last assistant turn and the user turn before
+        // it, oldest-first. Text messages only; tool results and attachments never reach the
+        // prompt. The service labels, bounds and truncates whatever this returns.
+        readRecentConversation: async (sessionId: string, limit: number) => {
+            const { messages } = await sessionsService.fetchHistory(sessionId, { limit: null, offset: 0 });
+            const picked: { role: 'user' | 'assistant'; text: string }[] = [];
+            for (let index = messages.length - 1; index >= 0 && picked.length < limit; index -= 1) {
+                const message = messages[index];
+                const text = typeof message.text === 'string' && message.text.trim() !== ''
+                    ? message.text
+                    : (typeof message.content === 'string' ? message.content : '');
+                if (
+                    (message.role === 'user' || message.role === 'assistant')
+                    && message.kind === 'text'
+                    && text.trim() !== ''
+                ) {
+                    picked.push({ role: message.role, text });
+                }
+            }
+            return picked.reverse();
+        },
+        settingsSource: replySuggestionsSettings,
+        failureState: replySuggestionsFailures,
+    }),
+);
+// Diagnostics & logs: the Settings page's low-frequency operator entry. A leaf
+// module over injected feature readings, mounted behind the same auth as every
+// other API surface. The bundle's settings source/path re-reads the same file,
+// so a fixed configuration is reflected without a restart.
+app.use(
+    '/api/diagnostics',
+    authenticateToken,
+    createDiagnosticsModule({
+        providers: [replySuggestionsDiagnosticsProvider],
+        logRing,
+        meta: () => {
+            const observed = replySuggestionsSettings.read().diagnostics;
+            return {
+                version: RUNNING_VERSION,
+                installForm: installMode,
+                platform: process.platform,
+                settingsSource: observed.source,
+                settingsPath: observed.path,
+            };
         },
     }),
 );

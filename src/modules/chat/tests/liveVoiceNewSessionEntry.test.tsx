@@ -116,8 +116,12 @@ vi.mock('@/shared/hooks/useProviderCapabilities', () => ({
   // the resident switch these readings flip. With an empty set the switch never
   // rendered and the criteria below would be readings of nothing.
   useResidentProviders: () => new Set<string>(['claude']),
+  // The switch flips BETWEEN resident and per-run, so the fixture declares both
+  // bits: `claude` really serves both modes, exactly as its capability row does.
+  // Omitting `supportsPerRun` would make the switch not render and the criteria
+  // below readings of nothing.
   useProviderLifecycleDefaults: () => ({
-    claude: { supportsResident: true, defaultLifecycleMode: 'resident' },
+    claude: { supportsResident: true, supportsPerRun: true, defaultLifecycleMode: 'resident' },
   }),
 }));
 

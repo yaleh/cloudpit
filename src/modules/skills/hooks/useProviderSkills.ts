@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { api } from '@/shared/api';
 import { getApiErrorMessage, toResponseJson } from '@/shared/apiResponse';
+import { useAutoClear } from '@/shared/hooks/useAutoClear';
 import type { ProviderSkill, ProviderSkillCreateEntryPayload, SkillsProject, SkillsProvider, SkillsScope } from '@/shared/types';
 
 type ProviderSkillCreatePayload = {
@@ -317,14 +318,7 @@ export function useProviderSkills({ selectedProvider, currentProjects }: UseProv
     setSaveStatus(null);
   }, [selectedProvider]);
 
-  useEffect(() => {
-    if (saveStatus === null) {
-      return;
-    }
-
-    const timer = window.setTimeout(() => setSaveStatus(null), 6000);
-    return () => window.clearTimeout(timer);
-  }, [saveStatus]);
+  useAutoClear(saveStatus, setSaveStatus, 6000);
 
   return {
     skills,

@@ -470,7 +470,7 @@ async function waitForVite(vitePort) {
 
   // The page only proves THIS tree when its transform is the one compiled from these edits.
   const surface = await (await fetch(`${baseUrl}/src/modules/ui-scenario/scenarioSurface.ts`)).text();
-  const sidebar = await (await fetch(`${baseUrl}/src/modules/sidebar/SidebarSessionItem.tsx`)).text();
+  const sidebar = await (await fetch(`${baseUrl}/src/modules/sidebar/projects/SidebarSessionItem.tsx`)).text();
   assertCheck('Vite serves the sidebar activity contract', sidebar.includes('data-session-last-activity'));
   assertCheck('Vite serves the scenario sidebar reading', surface.includes('sidebar: readSidebarReading()'));
   return baseUrl;

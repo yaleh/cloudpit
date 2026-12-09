@@ -1,3 +1,5 @@
+import { readRecord } from './claude-activity-record.js';
+
 /**
  * The Task Reducer: reduces Claude's raw SDK frame stream into a per-session
  * table of background tasks — the Task-dimension sibling of the Turn Tracker
@@ -241,21 +243,6 @@ export type ClaudeTaskReducerMutations = {
 };
 
 // ------------------------------------------------------------ frame reading --
-
-/**
- * Narrows an unknown frame to a plain object.
- *
- * Written here rather than imported from `@/shared/utils.js` on purpose: that
- * module pulls in `node:fs`/`express`, and this reducer must stay free of
- * filesystem, process and network imports so its criterion proves the table is
- * built from frames and not from the host.
- */
-function readRecord(value: unknown): Record<string, unknown> | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return null;
-  }
-  return value as Record<string, unknown>;
-}
 
 /** A non-null string field, or `null` when the frame does not carry one. */
 function stringField(record: Record<string, unknown>, key: string): string | null {

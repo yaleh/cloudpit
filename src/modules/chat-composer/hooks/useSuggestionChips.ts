@@ -82,6 +82,15 @@ export type UseSuggestionChipsResult = {
   /** Everything `ChatComposer` needs to draw and drive the strip. */
   chipStrip: ComposerChipStrip;
   /**
+   * The shared reply-suggestions feature switch, WITHOUT the empty-box/assistant-message
+   * conditions that make the chip strip eligible. The draft rewrite shares this feature's
+   * settings and budget but is available on any non-blank draft, so it reads this raw flag.
+   * `null` means the shared `/status` reading has not arrived yet (the rewrite hook may then
+   * read the same endpoint itself, which is how a Vite dev page survives React StrictMode's
+   * effect replay); `false` is an authoritative "off".
+   */
+  replySuggestionsEnabled: boolean | null;
+  /**
    * Handles the Ctrl/Cmd+Z that undoes a chip fill. Returns true when consumed;
    * every other key keeps the browser's own undo.
    */
@@ -157,11 +166,16 @@ export function useSuggestionChips({
   // expansion experiment, which is a chip surface too, so it lives under this
   // hook rather than beside it.
   const {
+    status: replySuggestionsStatus,
     enabled: suggestionsEnabled,
     firstDraw: {
       chips: replySuggestionChips,
       loading: suggestionsLoading,
       redraw: requestSuggestions,
+      failure: replySuggestionsFailure,
+      failureDismissed: replySuggestionsFailureDismissed,
+      failureCount: replySuggestionsFailureCount,
+      dismissFailure: dismissReplySuggestionsFailure,
     },
     expansion: {
       enabled: replyExpansionEnabled,
@@ -417,12 +431,17 @@ export function useSuggestionChips({
     hasTranscriptSelection: trimmedQuotedSelection !== null,
     suggestionsLoading,
     onRequestSuggestions: requestSuggestions,
+    suggestionFailure: replySuggestionsFailure,
+    suggestionFailureDismissed: replySuggestionsFailureDismissed,
+    suggestionFailureCount: replySuggestionsFailureCount,
+    onDismissSuggestionFailure: dismissReplySuggestionsFailure,
     expansionChips: replyExpansionChips,
     onAcceptExpansionChip: acceptExpansionChip,
   };
 
   return {
     chipStrip,
+    replySuggestionsEnabled: replySuggestionsStatus === null ? null : replySuggestionsStatus.enabled,
     handleChipUndoKey,
     noteDraftEdit,
     reportChipSent,

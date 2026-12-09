@@ -227,11 +227,11 @@ describe('activity dock controls', () => {
 });
 
 describe('findPendingForegroundTool', () => {
-  const toolUse = (id: string, withResult: boolean): ChatMessage => ({
+  const toolUse = (id: string, withResult: boolean, toolName = 'Bash'): ChatMessage => ({
     type: 'assistant',
     timestamp: '2026-01-01T00:00:00.000Z',
     isToolUse: true,
-    toolName: 'Bash',
+    toolName,
     toolId: id,
     toolResult: withResult ? { content: 'done', isError: false } : null,
   });
@@ -251,5 +251,28 @@ describe('findPendingForegroundTool', () => {
     );
     assert.equal(findPendingForegroundTool(null), null);
     assert.equal(findPendingForegroundTool([]), null);
+  });
+
+  test('a subagent container is never the pending foreground tool', () => {
+    // The failure form this pins: a transcript that ends at an unpaired `Task`
+    // call (its result not yet read) followed by a `Bash` whose result already
+    // paired. The launcher must not stand in for the foreground command — the
+    // dock has nothing the runtime can move to the background, so it reads null.
+    assert.equal(
+      findPendingForegroundTool([toolUse('task-1', false, 'Task'), toolUse('bash-1', true)]),
+      null,
+      'an unpaired Task launcher is not a foreground tool',
+    );
+    assert.equal(
+      findPendingForegroundTool([toolUse('agent-1', false, 'Agent')]),
+      null,
+      'an unpaired Agent launcher is not a foreground tool',
+    );
+    // Skipping the container does not hide the command that follows it.
+    assert.deepEqual(
+      findPendingForegroundTool([toolUse('task-2', false, 'Task'), toolUse('bash-2', false)]),
+      { toolUseId: 'bash-2', toolName: 'Bash' },
+      'the pending command after a container is still found',
+    );
   });
 });

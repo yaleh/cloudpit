@@ -19,7 +19,8 @@
     "cursor": "Cursor",
     "codex": "Codex",
     "debug": "Debug Agent",
-    "opencode": "OpenCode"
+    "opencode": "OpenCode",
+    "agy": "Antigravity"
   },
   "tools": {
     "settings": "工具设置",
@@ -168,9 +169,28 @@
       "listLabel": "常用输入",
       "suggest": "建议",
       "suggesting": "生成中…",
+      "suggestFailed": "建议失败",
       "suggestHint": "根据上下文建议回复",
       "suggestForSelection": "用选段生成建议",
-      "quoteChip": "引用：{{text}}"
+      "quoteChip": "引用：{{text}}",
+      "failure": {
+        "title": "回复建议暂不可用",
+        "misconfigured": "回复建议已开启，但缺少必要配置",
+        "upstream": "建议服务返回错误（{{status}}）",
+        "rateLimited": "建议请求过于频繁，请稍后再试",
+        "circuitOpen": "建议服务在连续失败后已暂停",
+        "network": "无法连接建议服务",
+        "unknown": "无法生成回复建议",
+        "retry": "重试",
+        "dismiss": "本次会话忽略",
+        "close": "关闭",
+        "fieldCode": "错误码",
+        "fieldStatus": "上游状态",
+        "fieldTime": "发生时间",
+        "fieldModel": "模型",
+        "fieldRequestId": "请求 ID",
+        "fieldAttempts": "连续失败次数"
+      }
     },
     "showAllCommands": "显示所有命令",
     "moreTools": "更多工具",
@@ -185,6 +205,14 @@
       "deliveredDetail": "等当前回答结束后处理",
       "edit": "编辑排队消息",
       "delete": "删除排队消息"
+    },
+    "draftRewrite": {
+      "chip": "✦ 润色",
+      "panelLabel": "草稿润色候选",
+      "apply": "应用到草稿",
+      "retry": "重新润色",
+      "loading": "正在润色…",
+      "failed": "润色失败，原稿保持不变。"
     }
   },
   "providerSelection": {
@@ -202,7 +230,8 @@
       "cursor": "准备好使用带有 {{model}} 的 Cursor。请在下方开始输入您的消息。",
       "codex": "准备好使用带有 {{model}} 的 Codex。请在下方开始输入您的消息。",
       "opencode": "准备好使用带有 {{model}} 的 OpenCode。请在下方开始输入您的消息。",
-      "default": "请在上方选择一个提供者以开始"
+      "default": "请在上方选择一个提供者以开始",
+      "agy": "已准备好使用 {{model}} 的 {{provider}}。在下方输入你的消息。"
     },
     "pressToSearch": "按 <kbd>{{shortcut}}</kbd> 搜索会话、文件和提交"
   },

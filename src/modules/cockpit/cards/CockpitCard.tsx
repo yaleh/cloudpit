@@ -14,7 +14,7 @@ import {
   canResendFeedback,
   feedbackOptionGone,
   feedbackPhaseOf,
-} from '@/modules/cockpit/cards/cockpitCardFeedback';
+} from '@/modules/cockpit/contract/cockpitCardFeedback';
 import {
   COCKPIT_SOURCE_LABEL_KEY,
   cockpitCardAge,
@@ -22,7 +22,7 @@ import {
   cockpitCardFactsBeyondSituation,
   cockpitCardSubjectName,
   cockpitCardTitle,
-} from '@/modules/cockpit/cockpitCardDescriptors';
+} from '@/modules/cockpit/derive/cockpitCardDescriptors';
 import CockpitCardSituation from '@/modules/cockpit/cards/CockpitCardSituation';
 import type {
   CockpitCardConfirmOutcome,
@@ -32,8 +32,8 @@ import type {
   CockpitCardDuplicatesState,
   CockpitCardSendCountdown,
   CockpitCardShown,
-} from '@/modules/cockpit/cards/cockpitCardController';
-import { shownOptionOf } from '@/modules/cockpit/cards/cockpitCardController';
+} from '@/modules/cockpit/derive/cockpitCardController';
+import { shownOptionOf } from '@/modules/cockpit/derive/cockpitCardController';
 
 /**
  * The short cockpit copy for one knowledge case state. REPORTED is split by the provider's

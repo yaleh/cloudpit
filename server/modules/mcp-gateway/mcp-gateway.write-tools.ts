@@ -37,6 +37,18 @@
  * {@link UI_OPEN_SESSION_TOOL_NAME} / {@link McpWriteToolDeps.uiOpenSession}. It
  * is not one of the five AC-249 pins, and it is not `protect`-wrapped — opening
  * the caller's own session is explicitly allowed, so `SELF_TARGET` must not fire.
+ *
+ * ARCHITECTURE NOTE (routine finding `mcp-gateway-high-fanout`, rechecked
+ * 2026-12-04): the routine's package-fanOut instrument counts this registrar's
+ * edges into the sibling `mcp-gateway/tools/*` subpackages as "cross-package"
+ * even though they stay inside the `mcp-gateway` module. Splitting the registrar
+ * per domain — or moving it into a subpackage — would re-attribute those edges
+ * rather than remove them, and on its own still leaves the root package above
+ * the finding's < 100 target because the gateway runtime files carry the rest.
+ * The real reduction (gateway root on contracts only; composition root wires the
+ * tools) is the four-layer target in
+ * `docs/proposals/mcp-gateway-tool-architecture.md`, whose stage 0 is a human
+ * adjudication and is not implemented.
  */
 
 import { z } from 'zod';

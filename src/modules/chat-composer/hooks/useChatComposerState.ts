@@ -15,15 +15,20 @@ import type { ChatAttachment, ChatMessage, MarkSessionIdle, MarkSessionProcessin
 import { grantClaudeToolPermission } from '@/modules/chat-session';
 import { createChatSession } from '@/modules/chat-session';
 import { writeDraftText, writeQueuedMessage } from '@/shared/api/chatDrafts';
-import { useAttachmentState, isImageAttachment, uploadAttachmentFiles } from '@/modules/chat-composer/hooks/useAttachmentState';
-import { useCommandMenuState } from '@/modules/chat-composer/hooks/useCommandMenuState';
-import { useDraftState } from '@/modules/chat-composer/hooks/useDraftState';
-import { useFileMentions } from '@/modules/chat-composer/hooks/useFileMentions';
+import { useAttachmentState, isImageAttachment, uploadAttachmentFiles } from '@/modules/chat-composer/hooks/attachments';
+import { useCommandMenuState } from '@/modules/chat-composer/hooks/menus';
+import { useDraftState } from '@/modules/chat-composer/hooks/draft';
+import { useFileMentions } from '@/modules/chat-composer/hooks/attachments';
 import { useInputHistory } from '@/modules/chat-composer/hooks/useInputHistory';
 import { useSuggestionChips } from '@/modules/chat-composer/hooks/useSuggestionChips';
-import { useSendDeliveryState } from '@/modules/chat-composer/hooks/useSendDeliveryState';
-import { useSendOnEnter } from '@/modules/chat-composer/hooks/useSendOnEnter';
-import { useTextareaInteractionState } from '@/modules/chat-composer/hooks/useTextareaInteractionState';
+import { useComposerDraftRewrite } from '@/modules/chat-composer/hooks/draft';
+import {
+  createFakeSubmitEvent,
+  getNotificationSessionSummary,
+  stripTrailingWhitespace,
+} from '@/modules/chat-composer/utils/composerSendHelpers';
+import { useSendDeliveryState, useSendOnEnter } from '@/modules/chat-composer/hooks/send';
+import { useTextareaInteractionState } from '@/modules/chat-composer/hooks/draft';
 import { useVoiceInsertionState } from '@/modules/chat-support';
 import { findSessionHostState, findSessionOccupancy, useSessionHosts } from '@/shared/hooks/useSessionHosts';
 
@@ -38,16 +43,6 @@ import { findSessionHostState, findSessionOccupancy, useSessionHosts } from '@/s
  * to see all of them at once: the send path (`handleSubmit`) and the handlers
  * that route a DOM event to the concern that owns it.
  */
-
-/**
- * The message text a draft sends as: trailing spaces and line breaks removed,
- * anything internal kept. A quote chip accepted at the end of an empty line
- * leaves two newlines in the box, and those are the composer's padding rather
- * than part of the message.
- */
-function stripTrailingWhitespace(text: string): string {
-  return text.replace(/\s+$/u, '');
-}
 
 type UseChatComposerStateArgs = {
   selectedProject: Project | null;
@@ -183,28 +178,6 @@ type UseChatComposerStateArgs = {
 type MentionableFile = {
   name: string;
   path: string;
-};
-
-const createFakeSubmitEvent = () => {
-  return { preventDefault: () => undefined } as unknown as FormEvent<HTMLFormElement>;
-};
-
-const getNotificationSessionSummary = (
-  selectedSession: ProjectSession | null,
-  fallbackInput: string,
-): string | null => {
-  const sessionSummary = selectedSession?.summary || selectedSession?.name || selectedSession?.title;
-  if (typeof sessionSummary === 'string' && sessionSummary.trim()) {
-    const normalized = sessionSummary.replace(/\s+/g, ' ').trim();
-    return normalized.length > 80 ? `${normalized.slice(0, 77)}...` : normalized;
-  }
-
-  const normalizedFallback = fallbackInput.replace(/\s+/g, ' ').trim();
-  if (!normalizedFallback) {
-    return null;
-  }
-
-  return normalizedFallback.length > 80 ? `${normalizedFallback.slice(0, 77)}...` : normalizedFallback;
 };
 
 export function useChatComposerState({
@@ -395,6 +368,7 @@ export function useChatComposerState({
   // The idle conditions and the draft writer are all it needs from here.
   const {
     chipStrip,
+    replySuggestionsEnabled,
     handleChipUndoKey,
     noteDraftEdit,
     reportChipSent,
@@ -414,6 +388,22 @@ export function useChatComposerState({
     lastAssistantMessageId,
     quotedSelection,
   });
+
+  // The ✦ candidate bound to the composer's ONE draft writer (see the hook for the invariants).
+  const draftRewrite = useComposerDraftRewrite({
+    sessionId: currentSessionId,
+    draftScope,
+    draft: input,
+    enabled: replySuggestionsEnabled,
+    inputValueRef,
+    clearExpansion,
+    noteDraftEdit,
+    remapVoiceRangeOnEdit,
+    setInputFromHistory,
+  });
+  // The two controller verbs the composer's synchronous paths call.
+  const invalidateDraftRewrite = draftRewrite.invalidate;
+  const resetDraftRewrite = draftRewrite.reset;
 
   // Snapshot of everything `chat.send` needs beyond the text itself. Built at
   // send time for immediate sends and at queue time for queued ones, so a
@@ -798,6 +788,7 @@ export function useChatComposerState({
         // The message left the box; the variants that answered it are no longer
         // about anything on screen.
         clearExpansion();
+        resetDraftRewrite();
         // The box itself is cleared only while it still shows the scope the
         // message came from; a scope that has moved on (a new chat) already
         // shows its own, empty draft.
@@ -889,6 +880,7 @@ export function useChatComposerState({
       recordSentMessage,
       reportChipSent,
       resetCommandMenuState,
+      resetDraftRewrite,
       scrollToBottom,
       selectedProject,
       sendMessage,
@@ -925,6 +917,8 @@ export function useChatComposerState({
       // variants would replace text the person just changed by hand.
       clearExpansion();
 
+      // Synchronous, so a response landing before the next render is already stale.
+      invalidateDraftRewrite();
       // An edit also forfeits the `sent` attribution. Only an unedited model-chip
       // fill is that chip's text going out; once the person changes it, whatever
       // they send is their own message, even if they later type the fill back.
@@ -954,6 +948,7 @@ export function useChatComposerState({
       clearExpansion,
       handleCommandInputChange,
       inputValueRef,
+      invalidateDraftRewrite,
       noteDraftEdit,
       remapVoiceRangeOnEdit,
       resetCommandMenuState,
@@ -984,6 +979,7 @@ export function useChatComposerState({
     inputValueRef.current = '';
     forgetChipState();
     clearExpansion();
+    resetDraftRewrite();
     resetCommandMenuState();
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
@@ -996,6 +992,7 @@ export function useChatComposerState({
     inputValueRef,
     reportCleared,
     resetCommandMenuState,
+    resetDraftRewrite,
     setInput,
     setIsTextareaExpanded,
     textareaRef,
@@ -1223,6 +1220,7 @@ export function useChatComposerState({
      * `useSuggestionChips` and forwarded unchanged.
      */
     chipStrip,
+    draftRewrite,
     getRootProps,
     getInputProps,
     isDragActive,

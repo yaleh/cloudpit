@@ -10,7 +10,7 @@ import type {
   HostDriverResolver,
   ResidentSessionStarter,
   SessionLifecycleReading,
-} from './session-hosts.routes.js';
+} from './session-hosts.contract.js';
 
 /**
  * What the resident start/close services need, and nothing else.

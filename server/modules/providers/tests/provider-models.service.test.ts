@@ -860,3 +860,49 @@ test('the service merges custom rows over a live-discovered catalog, leaving pre
   );
   console.log(`codex-merge ids=${JSON.stringify(models.OPTIONS.map((option) => option.value))} custom=${JSON.stringify(catalog.rows.get('codex')?.map((row) => row.modelId))}`);
 });
+
+test('a resident-only provider refuses custom model create/duplicate/update and ignores legacy rows', async () => {
+  const { service, catalog } = createTestService();
+  // A row persisted before the A decision: the library still has it, but the
+  // provider's runtime cannot select it, so the picker must not merge it.
+  const legacy = catalog.createCustomProviderModel('agy', {
+    id: 'v41',
+    model: 'V4.1 Flash',
+    config: null,
+  });
+
+  const models = await service.getProviderModels('agy');
+  assert.deepEqual(models.OPTIONS.map((option) => option.value), ['agy-default']);
+  assert.equal(models.DEFAULT, 'agy-default', 'the built-in default survives the filtered legacy row');
+
+  const rejected = (error: unknown): boolean => error instanceof AppError
+    && error.code === 'MODEL_CUSTOM_UNSUPPORTED'
+    && error.statusCode === 409;
+
+  await assert.rejects(
+    () => service.createCustomModel('agy', { model: 'Another', id: 'another' }),
+    rejected,
+  );
+  await assert.rejects(
+    () => service.duplicateCustomModel('agy', legacy.recordId, { model: 'Copy', id: 'copy' }),
+    rejected,
+  );
+  await assert.rejects(
+    () => service.updateCustomModel('agy', legacy.recordId, { model: 'Renamed', id: 'renamed' }),
+    rejected,
+  );
+  assert.equal(catalog.rows.get('agy')?.length, 1, 'no write may reach the catalog');
+  assert.equal(catalog.rows.get('agy')?.[0]?.modelId, 'v41');
+
+  // The refusal is the provider's own declaration, not a global switch: the
+  // same service still creates custom rows for a provider that supports them.
+  const claude = await service.createCustomModel('claude', { model: 'Still Allowed', id: 'still-allowed' });
+  assert.equal(claude.model.isCustom, true);
+  assert.ok(claude.models.OPTIONS.some((option) => option.value === 'still-allowed'));
+
+  // Deleting a legacy row is the cleanup path and stays available.
+  await service.deleteCustomModel('agy', legacy.recordId);
+  assert.equal(catalog.rows.get('agy')?.length, 0);
+
+  console.log(`agy-custom-refusal options=${JSON.stringify(models.OPTIONS.map((option) => option.value))} legacyIgnored=1`);
+});

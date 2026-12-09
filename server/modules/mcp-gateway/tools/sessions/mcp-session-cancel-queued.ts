@@ -36,7 +36,9 @@ import type { HostQueuedInputCancelResult } from '@/shared/types.js';
 
 import { MCP_ERROR_CODES, McpToolError } from '../shared/mcp-error-envelope.js';
 import type { McpPrincipal } from '../shared/mcp-gateway.auth.js';
+
 import type { McpControlCaller } from './mcp-session-send.js';
+import { readRequiredSession } from './mcp-session-send.js';
 
 // --------------------------- injected services ---------------------------
 
@@ -121,13 +123,7 @@ const QUEUED_MESSAGE_NOT_FOUND_MESSAGE =
 
 /** Reads and validates `session_cancel_queued`'s arguments. */
 export function readSessionCancelQueuedInput(args: Record<string, unknown>): McpSessionCancelQueuedInput {
-  const session = args.session;
-  if (typeof session !== 'string' || session.trim().length === 0) {
-    throw new McpToolError(
-      MCP_ERROR_CODES.INVALID_ARGUMENT,
-      '"session" is required and must be a non-empty string.',
-    );
-  }
+  const session = readRequiredSession(args);
   const messageUuid = args.messageUuid;
   if (typeof messageUuid !== 'string' || messageUuid.trim().length === 0) {
     throw new McpToolError(

@@ -7,6 +7,7 @@ import { useWebSocket } from '@/shared/context/WebSocketContext';
 import { PermissionContext } from '@/modules/chat-session';
 import { MarkdownWorkspaceContext } from '@/modules/chat-session';
 import { api } from '@/shared/api';
+import { PROVIDER_DESCRIPTORS } from '@/shared/constants';
 import type {
   ChatMessage,
   ChatReplayCursorMap,
@@ -40,6 +41,7 @@ import {
 } from '@/shared/context/SessionProtectionContext';
 import { useProviderLifecycleDefaults } from '@/shared/hooks/useProviderCapabilities';
 import { useNewSessionLifecycle } from '@/modules/chat/hooks/useNewSessionLifecycle';
+import { skipsVoiceAutoStart } from '@/modules/chat/utils/voiceAutoStartSeam';
 import { useDeviceSettings } from '@/shared/hooks/useDeviceSettings';
 import {
   consumePendingLocateRequest,
@@ -83,19 +85,6 @@ function newControlRequestId(): string {
     return crypto.randomUUID();
   }
   return `req_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-}
-
-/**
- * True when a spec has declared that this page drives capture itself (the file-injection
- * seam). It means "this page never touches the microphone", so it has to hold for EVERY
- * microphone call site — the capture-start effect below AND the tap's warm-up — or entering
- * the mode still opens `getUserMedia` once.
- */
-function skipsVoiceAutoStart(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    Boolean((window as unknown as Record<string, unknown>).__voiceRealtimeSkipAutoStart)
-  );
 }
 
 type ChatInterfaceProps = {
@@ -516,6 +505,7 @@ function ChatInterface({
         // env rows applied (measured 2026-10-15: `--model default`, no
         // ANTHROPIC_BASE_URL, host account spent instead of the entry's gateway).
         model: currentProviderModel,
+        modelProviderId: currentProviderModelProviderId,
         effort: currentProviderEffort,
         permissionMode,
         ...(lifecycleMode === undefined ? {} : { lifecycleMode }),
@@ -748,6 +738,7 @@ function ChatInterface({
     draftScope,
     sendFailed,
     chipStrip,
+    draftRewrite,
   } = useChatComposerState({
     selectedProject,
     selectedSession,
@@ -1151,14 +1142,13 @@ function ChatInterface({
   const canRunResident = canToggleNewSessionLifecycle;
   const residentEnabled = newSessionLifecycleMode === 'resident';
 
-  const selectedProviderLabel =
-    provider === 'cursor'
-      ? t('messageTypes.cursor')
-      : provider === 'codex'
-        ? t('messageTypes.codex')
-        : provider === 'opencode'
-            ? t('messageTypes.opencode', { defaultValue: 'OpenCode' })
-          : t('messageTypes.claude');
+  // The composer names the session's assistant from the descriptor table, so a
+  // provider this view never heard of still reads its own name instead of Claude.
+  const selectedProviderDescriptor = PROVIDER_DESCRIPTORS[provider];
+  const selectedProviderLabel = t(selectedProviderDescriptor.messageLabelKey, {
+    defaultValue:
+      selectedProviderDescriptor.messageLabelDefault ?? selectedProviderDescriptor.displayName,
+  });
 
   if (!selectedProject) {
     return (
@@ -1338,7 +1328,7 @@ function ChatInterface({
                 <ComposerModelMenu
                   effort={currentProviderEffort}
                   effortOptions={currentProviderEffortOptions}
-                  onSelectEffort={handleSelectComposerEffort}
+                  onSelectEffort={handleSelectComposerEffort} provider={provider}
                   model={currentProviderModel}
                   modelProviderId={currentProviderModelProviderId}
                   modelOptions={currentProviderModelOptions}
@@ -1380,7 +1370,7 @@ function ChatInterface({
           onAbortSession={handleAbortSession}
           permissionMode={permissionMode}
           availablePermissionModes={availablePermissionModes}
-          onSelectPermissionMode={selectPermissionMode}
+          onSelectPermissionMode={selectPermissionMode} provider={provider}
           providerLabel={selectedProviderLabel}
           effort={currentProviderEffort}
           availableEffortOptions={currentProviderEffortOptions}
@@ -1450,6 +1440,7 @@ function ChatInterface({
           isTextareaExpanded={isTextareaExpanded}
           sendByCtrlEnter={sendByCtrlEnter}
           chipStrip={chipStrip}
+          draftRewrite={draftRewrite}
           replyReference={replyReference}
           replyItems={latestReplyItems?.items}
         />

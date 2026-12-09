@@ -18,7 +18,8 @@
     "claude": "Claude",
     "cursor": "Cursor",
     "codex": "Codex",
-    "debug": "Debug Agent"
+    "debug": "Debug Agent",
+    "agy": "Antigravity"
   },
   "tools": {
     "settings": "Impostazioni strumento",
@@ -142,9 +143,28 @@
     "suggestions": {
       "suggest": "Suggerisci",
       "suggesting": "Suggerimento…",
+      "suggestFailed": "Suggerimento non riuscito",
       "suggestHint": "Suggerisci risposte dalla conversazione",
       "suggestForSelection": "Suggerisci dalla selezione",
-      "quoteChip": "Citazione: {{text}}"
+      "quoteChip": "Citazione: {{text}}",
+      "failure": {
+        "title": "Suggerimenti di risposta non disponibili",
+        "misconfigured": "I suggerimenti sono attivi ma manca un'impostazione obbligatoria",
+        "upstream": "Il servizio dei suggerimenti ha restituito un errore ({{status}})",
+        "rateLimited": "Troppe richieste di suggerimenti: riprova tra un minuto",
+        "circuitOpen": "I suggerimenti sono in pausa dopo errori ripetuti",
+        "network": "Impossibile raggiungere il servizio dei suggerimenti",
+        "unknown": "Impossibile generare suggerimenti di risposta",
+        "retry": "Riprova",
+        "dismiss": "Ignora per ora",
+        "close": "Chiudi",
+        "fieldCode": "Codice",
+        "fieldStatus": "Stato upstream",
+        "fieldTime": "Ora",
+        "fieldModel": "Modello",
+        "fieldRequestId": "ID richiesta",
+        "fieldAttempts": "Errori consecutivi"
+      }
     },
     "placeholder": "Digita / per i comandi, @ per i file, o chiedi qualcosa a {{provider}}...",
     "placeholderDefault": "Scrivi il tuo messaggio...",
@@ -169,6 +189,14 @@
       "willSend": "Verrà inviato al termine",
       "edit": "Modifica il messaggio in coda",
       "delete": "Elimina il messaggio in coda"
+    },
+    "draftRewrite": {
+      "chip": "✦ Lucida",
+      "panelLabel": "Candidato di revisione della bozza",
+      "apply": "Applica alla bozza",
+      "retry": "Lucida di nuovo",
+      "loading": "Lucido…",
+      "failed": "Lucida non riuscita; la bozza è invariata."
     }
   },
   "providerSelection": {
@@ -185,7 +213,8 @@
       "claude": "Pronto a usare Claude con {{model}}. Inizia a digitare il tuo messaggio qui sotto.",
       "cursor": "Pronto a usare Cursor con {{model}}. Inizia a digitare il tuo messaggio qui sotto.",
       "codex": "Pronto a usare Codex con {{model}}. Inizia a digitare il tuo messaggio qui sotto.",
-      "default": "Seleziona un provider sopra per iniziare"
+      "default": "Seleziona un provider sopra per iniziare",
+      "agy": "Pronto per usare {{provider}} con {{model}}. Inizia a scrivere il tuo messaggio qui sotto."
     },
     "pressToSearch": "Premi <kbd>{{shortcut}}</kbd> per cercare sessioni, file e commit"
   },

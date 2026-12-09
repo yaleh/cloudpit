@@ -20,6 +20,8 @@ import type {
 } from '@/shared/types.js';
 import { AppError } from '@/shared/utils.js';
 
+import { refusalStatus, requiredString } from './cockpit-executor-params.js';
+
 /** The executor id a card's action / `ownReply` names. */
 export const COCKPIT_SESSION_START_EXECUTOR_ID = 'session.start';
 
@@ -163,22 +165,6 @@ export type CockpitSessionStarterDeps = {
   resolveUserId: () => string | number | null;
   resolveProjectPath: (project: string) => Promise<string>;
 };
-
-/** The refusal status a control-service code maps to; the code itself is preserved. */
-function refusalStatus(code: string): number {
-  switch (code) {
-    case 'SESSION_NOT_FOUND':
-      return 404;
-    case 'RUN_IN_PROGRESS':
-      return 409;
-    case 'FORBIDDEN':
-      return 403;
-    case 'UNSUPPORTED_PROVIDER':
-      return 400;
-    default:
-      return 502;
-  }
-}
 
 /**
  * The model value that means "whatever the provider launches by default".
@@ -373,18 +359,6 @@ export function createCockpitSessionStarter(
   };
 }
 
-/** Reads a non-empty string parameter, or states why it cannot. */
-function requiredString(params: Record<string, unknown>, field: string): string {
-  const value = params[field];
-  if (typeof value !== 'string' || value.trim() === '') {
-    throw new AppError(`session.start requires a non-empty \`${field}\``, {
-      code: 'INVALID_REQUEST',
-      statusCode: 400,
-    });
-  }
-  return value;
-}
-
 /** The `session.start` executor. */
 export class CockpitSessionStartExecutor implements ICockpitActionExecutor {
   readonly id = COCKPIT_SESSION_START_EXECUTOR_ID;
@@ -395,11 +369,11 @@ export class CockpitSessionStartExecutor implements ICockpitActionExecutor {
   }
 
   async execute(params: Record<string, unknown>): Promise<unknown> {
-    const project = requiredString(params, 'project');
+    const project = requiredString(params, 'project', COCKPIT_SESSION_START_EXECUTOR_ID);
     const initialMessage =
       typeof params.reply === 'string'
-        ? requiredString(params, 'reply')
-        : requiredString(params, 'initialMessage');
+        ? requiredString(params, 'reply', COCKPIT_SESSION_START_EXECUTOR_ID)
+        : requiredString(params, 'initialMessage', COCKPIT_SESSION_START_EXECUTOR_ID);
     const provider =
       typeof params.provider === 'string' && params.provider.trim() !== ''
         ? params.provider.trim()

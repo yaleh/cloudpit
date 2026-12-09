@@ -17,22 +17,22 @@ import type { ActiveSidebarRename, Project, SidebarProjectListProps } from '@/sh
 const recordedProjectRowProps: Record<string, unknown>[] = [];
 const recordedSessionRowProps: Record<string, unknown>[] = [];
 
-vi.mock('@/modules/sidebar/SidebarProjectItem', () => ({
+vi.mock('@/modules/sidebar/projects/SidebarProjectItem', () => ({
   default: (props: Record<string, unknown>) => {
     recordedProjectRowProps.push(props);
     return null;
   },
 }));
 
-vi.mock('@/modules/sidebar/SidebarSessionItem', () => ({
+vi.mock('@/modules/sidebar/projects/SidebarSessionItem', () => ({
   default: (props: Record<string, unknown>) => {
     recordedSessionRowProps.push(props);
     return null;
   },
 }));
 
-const { default: SidebarProjectList } = await import('@/modules/sidebar/SidebarProjectList');
-const { default: SidebarProjectSessions } = await import('@/modules/sidebar/SidebarProjectSessions');
+const { default: SidebarProjectList } = await import('@/modules/sidebar/projects/SidebarProjectList');
+const { default: SidebarProjectSessions } = await import('@/modules/sidebar/projects/SidebarProjectSessions');
 const { getAllSessions } = await import('@/modules/sidebar/utils/sidebarProjectFormatting');
 
 const makeProject = (projectId: string, sessionIds: string[]): Project => ({

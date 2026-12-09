@@ -19,7 +19,8 @@
     "cursor": "Cursor",
     "codex": "Codex",
     "debug": "Debug Agent",
-    "opencode": "OpenCode"
+    "opencode": "OpenCode",
+    "agy": "Antigravity"
   },
   "tools": {
     "settings": "도구 설정",
@@ -153,9 +154,28 @@
     "suggestions": {
       "suggest": "제안",
       "suggesting": "제안 중…",
+      "suggestFailed": "추천 실패",
       "suggestHint": "지금까지의 대화에서 답장을 제안",
       "suggestForSelection": "선택 영역에서 제안",
-      "quoteChip": "인용: {{text}}"
+      "quoteChip": "인용: {{text}}",
+      "failure": {
+        "title": "답장 제안을 사용할 수 없습니다",
+        "misconfigured": "답장 제안이 켜져 있지만 필수 설정이 없습니다",
+        "upstream": "제안 서비스가 오류를 반환했습니다({{status}})",
+        "rateLimited": "제안 요청이 너무 많습니다. 1분 후에 다시 시도하세요",
+        "circuitOpen": "반복된 실패로 답장 제안이 일시 중지되었습니다",
+        "network": "제안 서비스에 연결할 수 없습니다",
+        "unknown": "답장 제안을 생성할 수 없습니다",
+        "retry": "다시 시도",
+        "dismiss": "이번에는 무시",
+        "close": "닫기",
+        "fieldCode": "코드",
+        "fieldStatus": "업스트림 상태",
+        "fieldTime": "시간",
+        "fieldModel": "모델",
+        "fieldRequestId": "요청 ID",
+        "fieldAttempts": "연속 실패 횟수"
+      }
     },
     "placeholder": "/를 입력하여 명령어, @를 입력하여 파일, 또는 {{provider}}에게 무엇이든 물어보세요...",
     "placeholderDefault": "메시지를 입력하세요...",
@@ -182,6 +202,14 @@
       "willSend": "완료되면 전송됩니다",
       "edit": "대기 중인 메시지 편집",
       "delete": "대기 중인 메시지 삭제"
+    },
+    "draftRewrite": {
+      "chip": "✦ 다듬기",
+      "panelLabel": "초안 다듬기 후보",
+      "apply": "초안에 적용",
+      "retry": "다시 다듬기",
+      "loading": "다듬는 중…",
+      "failed": "다듬기에 실패했습니다. 초안은 그대로입니다."
     }
   },
   "providerSelection": {
@@ -199,7 +227,8 @@
       "cursor": "{{model}} 모델로 Cursor를 사용할 준비가 되었습니다. 아래에 메시지를 입력하세요.",
       "codex": "{{model}} 모델로 Codex를 사용할 준비가 되었습니다. 아래에 메시지를 입력하세요.",
       "opencode": "{{model}} 모델로 OpenCode를 사용할 준비가 되었습니다. 아래에 메시지를 입력하세요.",
-      "default": "시작하려면 위에서 제공자를 선택하세요"
+      "default": "시작하려면 위에서 제공자를 선택하세요",
+      "agy": "{{model}}과(와) 함께 {{provider}}를 사용할 준비가 되었습니다. 아래에 메시지를 입력하세요."
     },
     "pressToSearch": "<kbd>{{shortcut}}</kbd>를 눌러 세션, 파일 및 커밋을 검색하세요"
   },

@@ -9,7 +9,7 @@ import { beforeEach, test, vi } from 'vitest';
 import enChat from '@/modules/i18n/locales/en/chat.json';
 import enSidebar from '@/modules/i18n/locales/en/sidebar.json';
 import RunningView from '@/modules/sidebar/RunningView';
-import SidebarSessionItem from '@/modules/sidebar/SidebarSessionItem';
+import SidebarSessionItem from '@/modules/sidebar/projects/SidebarSessionItem';
 import WebSocketContext from '@/shared/context/WebSocketContext';
 import { SessionProtectionProvider } from '@/shared/context/SessionProtectionContext';
 import type {

@@ -17,14 +17,14 @@ import { useActivityFreshness } from '@/modules/chat-session';
 import { useVoiceInput, type VoiceCaptureEngine } from '@/modules/chat-voice';
 import { useVoiceAvailable } from '@/modules/chat-support';
 import type { DictationToggleRegistration } from '@/modules/chat-support';
-import { useSendOnEnter } from '@/modules/chat-composer/hooks/useSendOnEnter';
+import { useSendOnEnter } from '@/modules/chat-composer/hooks/send';
 import { useComposerCompactTier } from '@/modules/chat-composer/hooks/useComposerCompactTier';
 import { loadProjectFileIndex } from '@/modules/file-tree';
 import { useDeviceSettings } from '@/shared/hooks/useDeviceSettings';
 import { findSessionHostState, findSessionOccupancy, useSessionHosts } from '@/shared/hooks/useSessionHosts';
 import { loadProjectIdentifiers } from '@/shared/projectIdentifiers';
 import { isVoiceDebugEnabled } from '@/shared/voice/voiceDebug';
-import type { ChatMessage, ComposerChipStrip, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,PendingPermissionRequest,PermissionMode,ProviderModelOption,VoiceFailureReport } from '@/shared/types';
+import type { ChatMessage, ComposerChipStrip, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,PendingPermissionRequest,PermissionMode,ProviderModelOption,VoiceFailureReport,LLMProvider } from '@/shared/types';
 import {
   PromptInput,
   PromptInputHeader,
@@ -35,7 +35,7 @@ import {
   PromptInputButton,
   PromptInputSubmit,
 } from '@/modules/chat-composer/composer/PromptInput';
-import CommandMenu from '@/modules/chat-composer/composer/CommandMenu';
+import CommandMenu from '@/modules/chat-composer/composer/menus/CommandMenu';
 import { deriveActivityDockView } from '@/modules/chat-session';
 import type { VoiceInsertion } from '@/modules/chat-voice';
 import ComposerAttachment from '@/modules/chat-composer/composer/ComposerAttachment';
@@ -47,10 +47,12 @@ import TokenUsageSummary from '@/modules/chat-composer/composer/TokenUsageSummar
 import QueuedMessageCard from '@/modules/chat-composer/composer/QueuedMessageCard';
 import { ScheduleMessagePopover } from '@/modules/chat-composer/composer/ScheduleMessagePopover';
 import { ScheduledMessageList } from '@/modules/chat-composer/composer/ScheduledMessageList';
-import ComposerModelMenu from '@/modules/chat-composer/composer/ComposerModelMenu';
-import ComposerPermissionMenu from '@/modules/chat-composer/composer/ComposerPermissionMenu';
+import ComposerModelMenu from '@/modules/chat-composer/composer/menus/ComposerModelMenu';
+import ComposerPermissionMenu from '@/modules/chat-composer/composer/menus/ComposerPermissionMenu';
 import ComposerMobileMoreMenu from '@/modules/chat-composer/composer/ComposerMobileMoreMenu';
 import { InputSuggestionChips } from '@/modules/chat-composer/composer/InputSuggestionChips';
+import DraftRewriteCandidate from '@/modules/chat-composer/composer/DraftRewriteCandidate';
+import type { UseDraftRewriteResult } from '@/modules/chat-composer/hooks/draft';
 import ReplyReferencePreview from '@/modules/chat-composer/composer/ReplyReferencePreview';
 import { suggestionOptionId, truncateSuggestionLabel } from '@/modules/chat-support';
 import type { ReplyItem, ReplyReference } from '@/modules/chat-transcript';
@@ -111,6 +113,12 @@ type ChatComposerProps = {
   permissionMode: PermissionMode;
   availablePermissionModes: PermissionMode[];
   onSelectPermissionMode: (mode: PermissionMode) => void;
+  /**
+   * The assistant the composer is bound to; the model menu keys its routes by it.
+   * Optional only for stand-alone renders that predate the assistant facet: the
+   * value never names a visible identity, so the menu's fallback is inert there.
+   */
+  provider?: LLMProvider;
   providerLabel: string;
   effort: string;
   availableEffortOptions: NonNullable<ProviderModelOption['effort']>['values'];
@@ -259,6 +267,11 @@ type ChatComposerProps = {
    */
   chipStrip?: ComposerChipStrip;
   /**
+   * The ✦ draft-rewrite surface: the non-blank-draft chip and its one-candidate panel. Produced
+   * by `useDraftRewrite`; absent means the deployment has no rewrite surface and nothing is drawn.
+   */
+  draftRewrite?: UseDraftRewriteResult;
+  /**
    * What the draft currently points at in the latest assistant reply, if
    * anything. Drawn as one line above the input box; `none` draws nothing.
    */
@@ -283,6 +296,7 @@ export default function ChatComposer({
   permissionMode,
   availablePermissionModes,
   onSelectPermissionMode,
+  provider,
   providerLabel,
   effort,
   availableEffortOptions,
@@ -352,6 +366,7 @@ export default function ChatComposer({
   isTextareaExpanded,
   sendByCtrlEnter,
   chipStrip,
+  draftRewrite,
   replyReference = null,
   replyItems = [],
 }: ChatComposerProps) {
@@ -557,7 +572,6 @@ export default function ChatComposer({
   const requestSuggestionBatch = chipStrip?.onRequestSuggestions;
   const expansionChips = chipStrip?.expansionChips ?? [];
   const acceptExpansionChip = chipStrip?.onAcceptExpansionChip;
-
   // The Suggest control advertises a selected transcript passage: with the box
   // empty, a press will re-draw the chips around exactly that passage. This is an
   // affordance only — the press path and the request body are unchanged. A draw in
@@ -1194,6 +1208,12 @@ export default function ChatComposer({
                 ))}
               </div>
             )}
+            {/*
+              The draft-rewrite surface: a ✦ chip on a non-blank draft, and the one-candidate
+              panel it expands into. It sits after the textarea and before the footer in the same
+              composer, so the candidate is beside the draft and never becomes a floating card.
+            */}
+            {draftRewrite && <DraftRewriteCandidate draftRewrite={draftRewrite} />}
             {/* Inline tier only: the row below is a sibling of this body, and the form is a row on
                 that tier, so a sibling here would become a third column of its own. It moves into
                 this column instead, under the textarea, where it costs the input height rather than
@@ -1456,6 +1476,7 @@ export default function ChatComposer({
               effort={effort}
               effortOptions={availableEffortOptions}
               onSelectEffort={onSelectEffort}
+              provider={provider}
               model={model}
               modelProviderId={modelProviderId}
               modelOptions={availableModelOptions}
