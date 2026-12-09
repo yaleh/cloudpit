@@ -48,6 +48,8 @@ extra:
 
 **回归与静态门。** `npx vitest run src/modules/chat/tests/` → **146 files / 1194 tests pass**（含 turnEchoMembership 7/7）；`agy-contract.test.ts` **15 pass**；`agy-turn-segments.test.ts` **3 pass**；`agy-read-facets.test.ts` + `agy-transcript-thinking.test.ts` **24 pass**；`agy-resident-acp` + `agy-acp-prompt-watchdog` 合跑 **35 pass**；`npm run typecheck`（frontend/server/scripts）exit 0；改动文件 `npx oxlint` exit 0；`architecture-ratchet.test.ts` + `server-import-cycle-budget.test.ts` **20 pass**（新增 sessions→acp 的别名 import 未闭合任何文件级环）。
 
+**未落地续做（本轮 2026-12-10）。** 上一轮 suite 红在 `architecture-ratchet.test.ts`：`agy-host-driver.provider.ts` 923→927（为解释会话级序号新增了 4 行注释，超出已ratify 的基线）。本轮仅把该注释压回一行，文件回到 922 行（≤ 基线 923，棘轮转绿），语义与代码不变。重跑读数：`architecture-ratchet.test.ts` **6 pass**；`agy-contract.test.ts` + `agy-turn-segments.test.ts` **18 pass**；`turnEchoMembership.test.ts` **7 pass**；`npm run typecheck` exit 0；六个改动文件 `npx oxlint` exit 0。
+
 **Residual（诚实边界）。** 对齐的是“同一会话内从 1 起的回合序号”。若会话在**新的**驱动进程里续跑，`session.turnSerial` 从 0 重新开始，而 transcript 的回合序号仍从整份文件头数起；重启后首个 live 回合的编号与历史最早的某回合同号时，仅凭 transcript 无法区分这一撞号。当前任务覆盖的是驱动持续服务该会话的主路径（也是 `fa7c8f24…` 类在线标签页的形状）。
 
 该轴仍暗,理由: 只改 agy 历史读取的 blockKey 赋值、会话内回合序号与对应测试，未新增或移动模块或包边界，结构读数无变化。
