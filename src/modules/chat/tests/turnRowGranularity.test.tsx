@@ -149,7 +149,11 @@ function runProductModule(code: string, argument: string): unknown {
 }
 
 /** Spawns the fake ACP and returns the frames the shipped driver normalized from it. */
-function readLiveFrames(driverUrl: string, fakeAgyPath: string): Array<Record<string, unknown>> {
+function readLiveFrames(
+  driverUrl: string,
+  fakeAgyPath: string,
+  commands: string[] = ['FAKE_AGY_SEGMENTS: say, act, say'],
+): Array<Record<string, unknown>> {
   const code = `
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'agy-row-parity-test';
 delete process.env.VITE_IS_PLATFORM;
@@ -186,7 +190,7 @@ await driver.bind(host, binding);
 const writer = { send: function (data) { frames.push(data); }, setSessionId: function () {} };
 const context = { resolveProviderSessionId: function () { return null; }, resolveResumeModel: function (_s, m) { return m === null || m === undefined ? null : m; }, getProviderModels: async function () { return []; }, normalizeMessage: function (raw) { return raw; }, isProviderInstalled: async function () { return true; } };
 try {
-  await driver.run(appSessionId, { command: 'FAKE_AGY_SEGMENTS: say, act, say', options: { cwd: '/workspace/agy-row-parity' } }, writer, context);
+${commands.map((command) => `  await driver.run(appSessionId, { command: ${JSON.stringify(command)}, options: { cwd: '/workspace/agy-row-parity' } }, writer, context);`).join('\n')}
 } finally {
   try { await driver.closeHost(host, 'user'); } catch (error) {}
   await fsp.rm(sandbox, { recursive: true, force: true });
@@ -395,5 +399,96 @@ describe('a segmented agy turn keeps the same prose rows across a refresh', () =
       JSON.stringify(before),
       `without Think rows the reloaded sequence must still be identical; got: ${describeRows(reloadedRows)}`,
     );
+  }, 60_000);
+});
+
+/**
+ * The residual shape: two turns whose replies are the ONLY assistant prose, with no user
+ * row between them in the persisted transcript.
+ *
+ * This is the reading AC9 demanded and the answer is the opposite of the task's opening
+ * premise. Steps `2739` (2422 chars) and `2741` (153 chars) of session `fa7c8f24…` look
+ * adjacent, but the agy conversation DB's `steps.metadata` names the turn each step belongs
+ * to: `2739` → turn `3f835638-16ab-4ae5-a341-4dd49542a0a3`, `2741` → turn
+ * `6c7d4f01-9b3b-4687-9040-63abdc712db9`. They are two turns, not one long turn.
+ *
+ * The boundary frame between them is therefore the TURN terminal the driver already emits:
+ * two prompts produce two `stream_delta` blocks under two different block keys and two
+ * `stream_end` frames. Nothing in the driver has to change, so the premise "one turn, two
+ * adjacent prose segments with no boundary" does not exist in this transcript — measured on
+ * all 22 turns / 114 assistant prose rows: 18 turns carry ≥2 prose steps, and every adjacent
+ * pair inside a turn has a tool frame between them (or a tool call on the earlier step).
+ *
+ * The assertion below pins the behaviour on the shape that DOES exist: turn two's live row
+ * must be retired by the row that carries turn two's own reply, leaving exactly the two
+ * history rows — not three (a text-scoped retirement would leave turn two's live copy
+ * behind, because turn one's history row carries different prose).
+ */
+describe('two consecutive prose-only turns keep one prose row each across a refresh', () => {
+  const PROSE_ONE = 'turn one says this.';
+  const PROSE_TWO = 'turn two says something else.';
+
+  // Live rows are stamped with the wall clock at stream time, and the store reads turn
+  // membership by counting user rows that PRECEDE a row. The fixture therefore has to sit
+  // around the moment the test runs, or every live row sorts after the last user prompt and
+  // the ordinal it reads belongs to a turn the replies are not in.
+  const now = Date.now();
+  const atNow = (offsetMs: number) => new Date(now + offsetMs).toISOString();
+
+  /** Both turns as they sit in `transcript_full.jsonl`, including the unread row between them. */
+  const TWO_TURN_STEPS = [
+    { step_index: 10, type: 'USER_INPUT', content: '<USER_REQUEST>first turn</USER_REQUEST>', created_at: atNow(-4000) },
+    { step_index: 11, type: 'PLANNER_RESPONSE', content: PROSE_ONE, created_at: atNow(-3000) },
+    // Turn two is triggered by a background-task notification, not a user prompt: this is
+    // the real 2740 row, and `isAgyTranscriptRow` drops it, so the two replies land adjacent.
+    { step_index: 12, type: 'SYSTEM_MESSAGE', content: 'background task finished', created_at: atNow(-2000) },
+    { step_index: 13, type: 'PLANNER_RESPONSE', content: PROSE_TWO, created_at: atNow(-2000) },
+    { step_index: 14, type: 'USER_INPUT', content: '<USER_REQUEST>the next turn</USER_REQUEST>', created_at: atNow(60_000) },
+  ];
+
+  it('draws each turn\'s prose once, live and after the reload', async () => {
+    const frames = readLiveFrames(pathToFileURL(DRIVER_PATH).href, FAKE_AGY_PATH, [
+      `FAKE_AGY_ECHO_PROSE: ${PROSE_ONE}`,
+      `FAKE_AGY_ECHO_PROSE: ${PROSE_TWO}`,
+    ]);
+    const history = readHistoryRows(pathToFileURL(NORMALIZE_PATH).href, TWO_TURN_STEPS);
+
+    // The measured boundary: two prompts, two blocks. Without this the parity below would be
+    // satisfied by a single row and would not be pinned to the two-turn shape at all.
+    const deltas = frames.filter((frame) => frame.kind === 'stream_delta');
+    const keys = new Set(deltas.map((frame) => String(frame.blockKey)));
+    assert.equal(deltas.length, 2, `each turn must stream exactly one block; got ${deltas.length}`);
+    assert.equal(keys.size, 2, 'the two turns must not share a block key');
+
+    const liveView = await freshStore([
+      history.find((row) => row.role === 'user') ?? ({ provider: 'agy', sessionId: SID, id: 'u', kind: 'text', role: 'user', content: 'prompt', timestamp: at(-1000) } as NormalizedMessage),
+    ]);
+    replayFrames(liveView.result.current, frames, { thinking: false });
+    const live = assistantTexts(liveView.result.current.getMessages(SID));
+    assert.deepEqual(
+      live,
+      [PROSE_ONE, PROSE_TWO],
+      `live must draw each turn's prose once; got: ${describeRows(liveView.result.current.getMessages(SID))}`,
+    );
+
+    sessionMessages.mockResolvedValue(historyOf(history));
+    await act(async () => {
+      await liveView.result.current.fetchFromServer(SID, { limit: 20, offset: 0 });
+    });
+    const mixed = assistantTexts(liveView.result.current.getMessages(SID));
+    assert.equal(
+      JSON.stringify(mixed),
+      JSON.stringify(live),
+      `the history landing beside the live rows must not change the prose sequence; got: ${describeRows(liveView.result.current.getMessages(SID))}`,
+    );
+
+    const reloadedView = await freshStore(history);
+    const reloaded = assistantTexts(reloadedView.result.current.getMessages(SID));
+    assert.equal(
+      JSON.stringify(reloaded),
+      JSON.stringify(live),
+      `the reloaded transcript must be character-identical to the live one; got: ${describeRows(reloadedView.result.current.getMessages(SID))}`,
+    );
+    assert.equal(reloaded.length, 2, 'the refresh must not add or drop a prose row');
   }, 60_000);
 });
