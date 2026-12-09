@@ -67,6 +67,9 @@ AGENTS.md「UI 验证」两条都要：
 - 账本对拍：对 `brain/*/.system_generated/messages*`（22 个目录 + 全部文件 sha256）与目标会话全部文件共 271 行清单，在页面渲染+复制前后 `diff` → IDENTICAL（`tmp/agy-ledger-before.txt` / `tmp/agy-ledger-after.txt`）。
 - ADR-007 暗轴：
 - L_G archguard: directory sccs=[] (files=757, staticEdges=3036, dynamicEdges=4)
+- 本轮真实消息投递复验（2026-12-09，独立隔离实例）：以任务工作树构建，`buildSha=dce3814c224bd21ba0230d63f869de910713f9ef`；Gateway service profile `gateway-local` / `v4.1flash`。App session `67cd3bf4-9128-4615-8bbf-ea15f579d415` 的 agy conversation/sendAddress 为 `a0a9b633-254d-4797-a578-3789dc802b46`。页面地址和 `navigator.clipboard.readText()` 均逐字匹配，复制文案为 `Copied — agy send_message address`；截图在 `tmp/agy-address-validation/address-panel.png` 与 `tmp/agy-address-validation/address-copied.png`。
+- 第二个隔离 agy ACP conversation `5067df47-a126-4869-bc28-365287bdd92b` 的真实 `send_message` 调用 status=`completed`，`Recipient=a0a9b633-254d-4797-a578-3789dc802b46`，`Message=ADDRESS_COPY_DELIVERY_PROBE_20261209`。接收方 `tmp/agy-address-validation/home/.gemini/antigravity-cli/brain/a0a9b633-254d-4797-a578-3789dc802b46/.system_generated/logs/transcript_full.jsonl` step 2 为 `type=SYSTEM_MESSAGE, source=SYSTEM, status=DONE`，正文包含 `sender=5067df47-a126-4869-bc28-365287bdd92b` 和该测试标记；对应消息账本 JSON 为 `.../.system_generated/messages/862f53c5-e2c0-4687-871f-f369992f38fb.json`（其中 `sourceMetadata.tool.toolCall.name=send_message`，参数含同一 recipient/marker）。投递后 `undelivered/` 为空。复验汇总 `tmp/agy-address-validation/validation-report.json`。
+- 限制/未通过项如实记录：接收 conversation 的 provider `transcript_full.jsonl` 已证明消息到达；本轮页面截图 `03-message-arrived.png` 没显示 marker，App history API 也没有把该 `SYSTEM_MESSAGE` 映射成 user row，下一回合读取未证明，不能把这两项记为通过。当前运行构建 SHA `dce3814c` 不包含 develop 上的 `a9f9fb258` 入站历史呈现改动，需 merge 对齐后重建复验；本轮还观察到后续 UI send 将 session model 回退为 `gemini-4-hydrogen-high` 并被 ACP 以 `Unknown model ID` 拒绝，需单独排查模型状态一致性。
 
 ## Blocker（待外部，未 done）
 

@@ -26,8 +26,9 @@ import type {
 } from '@/shared/types.js';
 import { AppError, asyncHandler, createApiSuccessResponse, readOptionalString } from '@/shared/utils.js';
 
-import { prepareSessionLaunchSelection, readActiveAgyServiceProfileId, recordSessionModelSelection } from './agy/agy-session-profile-binding.js';
+import { prepareSessionLaunchSelection, recordSessionModelSelection } from './agy/agy-session-profile-binding.js';
 import { registerAgyProfileSessionRoutes } from './agy/agy-profile-session-routes.js';
+import { agyModelRepairService } from './services/agy-model-repair.service.js';
 
 const router = express.Router();
 
@@ -699,10 +700,9 @@ router.get(
       sessionId,
       requestedModel,
     });
-    const serviceProfileId = readActiveAgyServiceProfileId(provider, sessionId, {
-      sessionProfileBinding: sessionProfileBindingDb,
-    });
-    res.json(createApiSuccessResponse({ ...result, ...(serviceProfileId ? { serviceProfileId } : {}) }));
+    // A stale agy `(profile, model)` pair is stated, not presented as normal.
+    const selection = await agyModelRepairService.readModelSelection(provider, sessionId);
+    res.json(createApiSuccessResponse({ ...result, ...selection }));
   }),
 );
 

@@ -11,6 +11,7 @@ import { ClaudeSessionSynchronizer } from '@/modules/providers/list/claude/claud
 import { CodexProvider } from '@/modules/providers/list/codex/codex.provider.js';
 import { CursorProvider } from '@/modules/providers/list/cursor/cursor.provider.js';
 import { OpenCodeProvider } from '@/modules/providers/list/opencode/opencode.provider.js';
+import { agyModelRepairService } from '@/modules/providers/services/agy-model-repair.service.js';
 import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
 import { installProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
 import type { IProvider } from '@/shared/interfaces.js';
@@ -27,7 +28,11 @@ const providers: Record<string, IProvider> = {
   codex: new CodexProvider(),
   cursor: new CursorProvider(),
   opencode: new OpenCodeProvider(),
-  agy: new AgyProvider(),
+  agy: new AgyProvider({
+    // Post-drift repair: a fallback turn records the model it actually ran on
+    // under the row's own profile. The row store and catalog live in services.
+    recordResolvedModel: (fallback) => agyModelRepairService.recordResolvedModel(fallback),
+  }),
 };
 
 /**
