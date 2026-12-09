@@ -1,7 +1,7 @@
 ---
 id: gap-agy-composer-service-profile-rebind
 title: agy composer 跨 service-profile 切换模型：显式 rebind 确认流、错误可见、默认值不脏与原子 close+rebind
-status: ready
+status: done
 labels:
   - gap
 parent: null
