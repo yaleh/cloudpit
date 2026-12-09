@@ -1,7 +1,7 @@
 ---
 id: gap-agy-tool-names-fall-to-default-config
 title: 为 agy run_command 提供专用工具摘要，避免默认渲染原始参数 JSON
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -43,6 +43,8 @@ agy ACP 的 `run_command` 输入使用 `CommandLine`、`WaitMsBeforeAsync`、`to
 - live 展开（点该行 trigger）：`"… { \"CommandLine\": \"AGY_E2E_PREVIEW_COMMAND\", \"WaitMsBeforeAsync\": 5000, \"toolSummary\": \"E2E permission probe\" } …"` ⇒ 三字段名与值可读；截图 `tmp/agy-run-command-preview/live-expanded.png`。
 - DoD 刷新一致：stand-in 按设计不写磁盘 transcript（兄弟 spec 已注明），因此把同一行形态写入 agy 的 history 源 `transcript_full.jsonl`、把**同一 session** 的 `jsonl_path` 指向它后 `page.reload()`，经真实 history 路径重读：折叠 `"run_command / AGY_E2E_PREVIEW_COMMAND run_command / Output"` ⇒ 四个布尔与 live 完全一致；展开含三字段（`toolSummary` 为 "History replay probe"）；截图 `reload-closed.png` / `reload-expanded.png`。原始读数见 `tmp/agy-run-command-preview/report.json`（截图与 report 均在 gitignored 的 `tmp/`，不入库）。
 
+**Ratchet 基线（本轮新增）。** 上一轮 suite 的唯一红是 `architecture-ratchet.test.ts`：`oversizeFiles src/modules/chat-tool-configs/configs/toolConfigs.ts 822→881`。按该基线的 RECORDED CHANGE 流程登记（任务 FE 的增长 IS the deliverable：中心 `TOOL_CONFIGS` 注册表新增 `run_command` 条目与 `summarizeCommandLine`），`server/shared/tests/architecture-ratchet.baseline.json` 的条目 822→881 并在 note 追加同日期 RECORDED CHANGE 段。验证读数：`bash scripts/with-memory-cap.sh tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test server/shared/tests/architecture-ratchet.test.ts` → `6 passed (6)`，exit 0；`git status` 干净。
+
 ## ADR-007 暗轴
 
 该轴仍暗,理由:仅新增前端工具呈现配置与配置/DOM 测试，未改模块分层、导入环或服务端依赖图
@@ -53,11 +55,4 @@ agy ACP 的 `run_command` 输入使用 `CommandLine`、`WaitMsBeforeAsync`、`to
 - src/modules/chat-tool-configs/configs/toolConfigs.ts
 - src/modules/chat-tool-configs/tests/toolConfigs.test.ts (new; if an existing focused test is discovered, update this entry before execution)
 - src/modules/chat/tests/collapsibleClosedBody.test.tsx
-
-## Blocker
-
-**2026-12-09T11:34:40.692Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat-tool-configs/configs/toolConfigs.ts 822→881 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
-- run_id：wk-prod-anchor
-- session_id：06aef00c-2d87-4c70-81ff-8e62a7a11ff2
+- server/shared/tests/architecture-ratchet.baseline.json

@@ -56,3 +56,11 @@ L_G server-directory-scc: sccs=[] groups=0 files=753
 - src/modules/chat/transcript/WorkSegmentRecord.tsx (inventoried, unchanged)
 - src/shared/ui/Collapsible.tsx (inventoried, unchanged)
 - src/modules/chat/tests/collapsibleClosedBody.test.tsx (unchanged control)
+
+## Blocker
+
+**2026-12-09T12:03:38.946Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat/transcript/MessageComponent.tsx 基线外→802 — 基线外的文件不得超过 800 行 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：78afc197-5939-4a53-8623-4029dd61c972
