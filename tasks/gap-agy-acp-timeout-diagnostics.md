@@ -2,7 +2,7 @@
 id: gap-agy-acp-timeout-diagnostics
 title: agy ACP prompt 超时的错误体带
   mode/elapsedMs/lastUpdateAgoMs/inFlightToolCalls：固定窗口、空闲看门狗、绝对上限三者可区分，且能看出切断时在飞的工具数
-status: ready
+status: done
 labels:
   - gap
   - defect
