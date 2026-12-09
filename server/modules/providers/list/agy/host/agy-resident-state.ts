@@ -8,12 +8,33 @@
  * criterion can read the state without a running CLI.
  */
 
+/**
+ * Why a turn failed: the human sentence plus the provider's machine-readable
+ * fields, when the failure carried them.
+ *
+ * The runtime error already knows the distinction a flattened `message` loses
+ * (an `AppError`'s `code`, `statusCode` and `details` — the last of which names
+ * *which* agy ACP timeout window fired). Carrying the whole failure through
+ * turn settlement is what lets the driver emit that to the `kind: error` frame
+ * instead of replaying only the sentence.
+ */
+export type AgyTurnFailure = {
+  /** The human-readable sentence (`Error.message`). */
+  message: string;
+  /** The stable machine-readable code, when the failure was an `AppError`. */
+  code?: string;
+  /** The HTTP-equivalent status, when the failure was an `AppError`. */
+  statusCode?: number;
+  /** Structured readings the failure carried (e.g. a timeout's mode/windows). */
+  details?: unknown;
+};
+
 /** How one dispatched turn settled. */
 export type AgyTurnOutcome = {
   /** The `session/prompt` reply's `stopReason`, or null when the turn failed first. */
   stopReason: string | null;
   /** Set when the turn ended on a protocol/process failure rather than a reply. */
-  error: string | null;
+  error: AgyTurnFailure | null;
 };
 
 /** The turn currently in flight on one session. */
