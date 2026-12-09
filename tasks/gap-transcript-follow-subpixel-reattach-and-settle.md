@@ -106,12 +106,3 @@ extra:
 AC5 的验证对象就是 driver 的机械 fan-in 本身：本记录写入时 fan-in 尚未运行，故不预填任何 fan-in 结果；该条以 driver 随后的实际 merge/typecheck/scoped/full-suite/ff 读数与 lane 状态事件为准，任一门失败任务不得翻 done。落地后在 develop 上复跑 scoped 测试与 `npm run typecheck` 的读数同样由该轮记录。
 
 该轴仍暗,理由:本任务只改既有前端 hook 的滚动意图判定与回归测试，并把内聚 helper 移入同目录新模块，不新增模块间依赖边或环，架构 L_D/L_G 轴无变化读数。
-
-## Blocker
-
-**2026-12-09T06:20:12.883Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat-session/hooks/useChatSessionState.ts 2127→2171 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
-- run_id：wk-prod-anchor
-- session_id：5757b224-b58d-45b7-b11d-5428073fe730
-- 续做轮处置：已按「搬家换行数」修复（`29e2703ee`），hook 回落至 2080 行，ratchet 文件单跑 6/6 绿；scoped/typecheck/anti-drift 均在本轮复跑通过，待 driver 的机械 fan-in 复验全量 suite 与 ff。
