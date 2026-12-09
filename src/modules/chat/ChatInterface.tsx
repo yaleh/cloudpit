@@ -250,6 +250,7 @@ function ChatInterface({
     visibleMessageCount,
     visibleMessages,
     loadEarlierMessages,
+    loadOlderPage,
     loadAllMessages,
     loadFullTranscript,
     allMessagesLoaded,
@@ -1296,10 +1297,11 @@ function ChatInterface({
             scrollContainerRef={scrollContainerRef}
             scrollContentRef={scrollContentRef}
             // Not redundant with the `scroll` listener. A first page is 20 rows,
-            // tool results fold into their calls, and the "load earlier" link is
-            // hidden while more pages exist — so a short transcript is often not
-            // scrollable at all and never emits `scroll`. Wheel and touch are
-            // then the only way to reach the top pager or the "load all" overlay.
+            // tool results fold into their calls, and a short transcript is often
+            // not scrollable at all and never emits `scroll` — so the pane forwards
+            // an older-direction wheel/touch here to reach the pager. The pane gates
+            // it on the shared direction contract: a downward wheel must not fetch
+            // history merely because the viewport sits near the top.
             onWheel={handleScroll}
             onTouchMove={handleScroll}
             isLoadingSessionMessages={isLoadingSessionMessages}
@@ -1339,6 +1341,7 @@ function ChatInterface({
             visibleMessageCount={visibleMessageCount}
             visibleMessages={visibleMessages}
             loadEarlierMessages={loadEarlierMessages}
+            onLoadOlderPage={loadOlderPage}
             loadAllMessages={loadAllMessages}
             allMessagesLoaded={allMessagesLoaded}
             isLoadingAllMessages={isLoadingAllMessages}
