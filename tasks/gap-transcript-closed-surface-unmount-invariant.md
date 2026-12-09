@@ -1,7 +1,7 @@
 ---
 id: gap-transcript-closed-surface-unmount-invariant
 title: 固化 transcript 全部关闭态折叠面的内容卸载不变式
-status: ready
+status: done
 labels:
   - gap
   - defect
