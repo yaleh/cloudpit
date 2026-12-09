@@ -2,7 +2,7 @@
 id: gap-agy-slash-commands-available-commands-not-surfaced
 title: agy 斜杠菜单看不到 ACP 公布的命令、技能源漏掉插件与 builtin：available_commands_update 被丢弃 +
   AgySkillsProvider 只扫 .agents/skills 且命令带 $ 前缀
-status: todo
+status: ready
 labels:
   - gap
   - defect
