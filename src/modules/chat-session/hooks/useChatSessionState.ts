@@ -459,9 +459,17 @@ export function useChatSessionState({
    * from the intent listener's point of view.
    */
   const writeScrollTop = useCallback((container: HTMLElement, next: number) => {
-    programmaticScrollEchoesRef.current += 1;
+    // Only a write that moves the offset raises a `scroll` report. A no-op write
+    // — the initial settle re-seating a pane that already sits on the bottom,
+    // a pin over a settled tail — raises none, so counting one would leave an
+    // echo that nobody consumes; the next real report, a gesture's own, would
+    // then be swallowed by it. The offset is read back after the assignment
+    // because the browser clamps what was asked for to what the box allows.
+    const previous = container.scrollTop;
     container.scrollTop = next;
-    lastPlacedTopRef.current = container.scrollTop;
+    const applied = container.scrollTop;
+    lastPlacedTopRef.current = applied;
+    if (applied !== previous) programmaticScrollEchoesRef.current += 1;
   }, []);
 
   /**
@@ -1134,10 +1142,14 @@ export function useChatSessionState({
         setIsUserScrolledUp(true);
         return;
       }
-      // Coming back down is the user returning, and only an arrival counts: a
-      // wheel down that stops short of the bottom leaves the intent where it
-      // was, so the gap it did not close is not closed by the follow either.
-      if (isNearBottom()) setIsUserScrolledUp(false);
+      // Coming back down is the user returning, and only a report that really
+      // moved down to the bottom counts. The report itself has to say "down":
+      // a sub-pixel upward step raises one the tolerance above does not read as
+      // up, and re-attaching on it would hand the viewport straight back to the
+      // follow over a gesture that was reaching for older content. A wheel down
+      // that stops short of the bottom leaves the intent where it was, so the
+      // gap it did not close is not closed by the follow either.
+      if (container.scrollTop > previousTop && isNearBottom()) setIsUserScrolledUp(false);
     };
     /**
      * Real input: whatever the app wrote before this is no longer the newest
@@ -1165,9 +1177,26 @@ export function useChatSessionState({
       // scroll that a pane with no scrollbar will never raise would leave the
       // intent on "follow" across the prepend and across the restore that
       // follows it.
-      if (event.deltaY < 0 && isOverPane(event) && hasMoreMessages && !allMessagesLoadedRef.current) {
-        setIsUserScrolledUp(true);
-      }
+      //
+      // The same claim has to be taken when the pane simply *can* scroll. The
+      // first report a smooth gesture raises is often under the direction
+      // tolerance, so the report-based reading cannot see that step either; a
+      // long conversation whose pages are all loaded has no older page to ask
+      // for, but it has somewhere to go, and the wheel is still the user going
+      // there. Taken at the input, the detach cannot be undone by a sub-pixel
+      // report landing near the bottom, and no deferred placement armed before
+      // the gesture can pull the viewport back.
+      if (!(event.deltaY < 0) || !isOverPane(event)) return;
+      const container = scrollContainerRef.current;
+      const paneCanScroll = container !== null && container.scrollHeight > container.clientHeight;
+      const hasOlderPage = hasMoreMessages && !allMessagesLoadedRef.current;
+      if (!paneCanScroll && !hasOlderPage) return;
+      setIsUserScrolledUp(true);
+      // Written beside the state for the same reason the key handler below
+      // writes it: the follow's judgement runs in a layout effect, before the
+      // passive effect that mirrors the state into this ref, so a commit landing
+      // in that gap would still read "following" and pin over the gesture.
+      isUserScrolledUpRef.current = true;
     };
     const onTouch = (event: Event) => {
       if (isOverPane(event)) noteInput();
@@ -1523,6 +1552,11 @@ export function useChatSessionState({
     // — this only makes sure nothing fires against the stale value first.
     lastPlacedTopRef.current = 0;
     setIsUserScrolledUp(false);
+    // Written beside the state, not left to the effect that mirrors it: the
+    // initial settle of the transcript opening now reads this ref on its very
+    // first frame, and a stale `true` from the session the user just left would
+    // abort it — leaving the new conversation parked wherever the old pane was.
+    isUserScrolledUpRef.current = false;
   }, [selectedProject?.projectId, selectedSession?.id]);
 
   // Initial scroll to bottom — robust to lazy content reflow.
@@ -1549,6 +1583,16 @@ export function useChatSessionState({
 
     const tick = () => {
       if (!pendingInitialScrollRef.current || !scrollContainerRef.current) return;
+      // The settle is the app placing the viewport on the transcript it just
+      // opened; a reader who takes the pane while lazy content is still
+      // reflowing has made the newer claim, and every further frame would write
+      // the bottom back over it. The ref is read rather than the state because
+      // the input that detached the pane wrote it synchronously, while the state
+      // a commit in this gap would see can still read "following".
+      if (isUserScrolledUpRef.current) {
+        pendingInitialScrollRef.current = false;
+        return;
+      }
       writeScrollTop(container, container.scrollHeight);
       if (container.scrollHeight === lastHeight) {
         stableCount++;

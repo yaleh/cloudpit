@@ -1225,6 +1225,267 @@ describe('content-growth follow', () => {
       container.element.remove();
     }
   });
+
+  /**
+   * A smooth wheel's first step is often under a pixel. The report it raises is
+   * inside the tolerance the direction comparison uses, so the report cannot
+   * say "the user moved up" — and the near-bottom branch used to read the same
+   * report as "still following", handing the viewport back to the follow over a
+   * gesture that had already started. The wheel is taken at the input, and the
+   * report that lands after it must not undo that claim.
+   */
+  it('keeps the pane detached through a sub-pixel first report', async () => {
+    const { result, container, observer, commitGrownRow } = await mountFollow();
+    document.body.appendChild(container.element);
+    try {
+      const atBottom = container.scrollTop;
+      act(() => {
+        container.element.dispatchEvent(new WheelEvent('wheel', { deltaY: -0.5, bubbles: true }));
+      });
+      container.scrollTo(atBottom - 0.5);
+      act(() => {
+        dispatchScroll(container.element);
+      });
+
+      assert.equal(
+        result.current.isUserScrolledUp,
+        true,
+        'a sub-pixel wheel-up is still the user leaving the bottom',
+      );
+
+      // Every writer that could pull the viewport back is given its chance: the
+      // growth the gesture's own arrival commits, the observer's report of it,
+      // and the deferred placement a new row arms.
+      container.writes.length = 0;
+      container.grow(480);
+      commitGrownRow();
+      act(() => {
+        observer.emit();
+      });
+      act(() => {
+        runFrames();
+      });
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+
+      assert.deepEqual(
+        container.writes,
+        [],
+        `no deferred writer may pull a sub-pixel gesture back to the bottom; got ${JSON.stringify(container.writes)}`,
+      );
+      assert.equal(
+        result.current.isUserScrolledUp,
+        true,
+        'and no report may re-attach the follow behind the gesture',
+      );
+    } finally {
+      container.element.remove();
+    }
+  });
+
+  /**
+   * The direction control for the case above: the same report path, moving the
+   * other way. Without this, "no writes" would be equally true of a follow that
+   * had simply stopped answering a report.
+   */
+  it('re-attaches when a report really moves down to the bottom', async () => {
+    const { result, container } = await mountFollow();
+    document.body.appendChild(container.element);
+    try {
+      act(() => {
+        container.element.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
+      });
+      container.scrollTo(container.bottom - 400);
+      act(() => {
+        dispatchScroll(container.element);
+      });
+      assert.equal(
+        result.current.isUserScrolledUp,
+        true,
+        'premise: the wheel-up took the pane',
+      );
+
+      // A wheel down and the report that carries it to the bottom.
+      act(() => {
+        container.element.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true }));
+      });
+      container.scrollTo(container.bottom - 20);
+      act(() => {
+        dispatchScroll(container.element);
+      });
+
+      assert.equal(
+        result.current.isUserScrolledUp,
+        false,
+        'a real downward move that reaches the bottom is the user returning',
+      );
+    } finally {
+      container.element.remove();
+    }
+  });
+
+  /**
+   * A long conversation whose pages are all loaded has no older page to fetch,
+   * but it still has somewhere to scroll — and the wheel up is still the user
+   * going there. The older-page condition alone read that gesture as following
+   * and left the follow in charge of the next growth.
+   */
+  it('detaches on a wheel up over a scrollable pane with no older page left', async () => {
+    const { result, container } = await mountFollow();
+    document.body.appendChild(container.element);
+    try {
+      assert.equal(
+        result.current.hasMoreMessages,
+        false,
+        'premise: there is no older page left to fetch',
+      );
+      assert.ok(
+        container.element.scrollHeight > container.element.clientHeight,
+        'premise: the pane can still scroll',
+      );
+
+      act(() => {
+        container.element.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
+      });
+
+      assert.equal(
+        result.current.isUserScrolledUp,
+        true,
+        'a wheel up must detach whenever the pane can scroll, even with no page to fetch',
+      );
+    } finally {
+      container.element.remove();
+    }
+  });
+
+  /**
+   * A write that moves the offset nowhere raises no `scroll`, so it must not
+   * leave an echo behind. The stale echo would be consumed by the next report —
+   * the user's own, from a gesture already in flight — and the direction that
+   * report carries would never be read.
+   */
+  it('does not let a no-op write swallow the next report the user caused', async () => {
+    const { result, container } = await mountFollow();
+    document.body.appendChild(container.element);
+    try {
+      // The pane reports the offset the app's next placement targets.
+      container.scrollTo(container.element.scrollHeight);
+      act(() => {
+        dispatchScroll(container.element);
+      });
+
+      // A drag begins: the gesture window opens, no direction yet.
+      act(() => {
+        container.element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      });
+
+      // The app places the viewport exactly where it already is — a write with
+      // no report behind it.
+      act(() => {
+        result.current.scrollToBottom();
+      });
+      container.writes.length = 0;
+
+      // The drag's own report, moving the viewport up off the bottom.
+      container.scrollTo(container.element.scrollHeight - 1000);
+      act(() => {
+        dispatchScroll(container.element);
+      });
+
+      assert.equal(
+        result.current.isUserScrolledUp,
+        true,
+        'the drag\'s report must be read, not consumed by an echo a no-op write left behind',
+      );
+    } finally {
+      container.element.remove();
+    }
+  });
+});
+
+/**
+ * The settle that re-seats the viewport while a freshly opened transcript's lazy
+ * content reflows. It is the app placing the viewport, and a reader who takes
+ * the pane in the meantime has made the newer claim: every later frame that
+ * wrote the bottom back would be the app overriding a gesture it had already
+ * seen.
+ */
+describe('initial settle ownership', () => {
+  beforeEach(() => {
+    pendingFrames = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      pendingFrames.push(callback);
+      return pendingFrames.length;
+    });
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+  });
+
+  it('stops re-seating the bottom once the reader scrolls up', async () => {
+    const session = { id: SESSION_A } as ProjectSession;
+    const messages = new Map([[SESSION_A, [buildMessage(0, '2026-01-01T00:00:00.000Z')]]]);
+    const store = createStore(messages);
+    const { result } = await renderChatSessionState({ session, store });
+
+    const container = createResizableContainer(5000, 500);
+    (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
+
+    // Let the first page load settle, so the initial scroll starts over the
+    // pane that was attached a moment ago.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    // The premise: the settle is running and its first frame writes the bottom.
+    act(() => {
+      runFrames();
+    });
+    assert.ok(
+      container.writes.length > 0
+        && container.writes[container.writes.length - 1] === container.element.scrollHeight,
+      `the initial settle has to be running before the gesture below can stop it; wrote ${JSON.stringify(container.writes)}`,
+    );
+    container.writes.length = 0;
+
+    document.body.appendChild(container.element);
+    try {
+      // The reader takes the pane while the content is still reflowing.
+      act(() => {
+        container.element.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
+      });
+      container.scrollTo(container.bottom - 300);
+      act(() => {
+        container.element.dispatchEvent(new Event('scroll'));
+      });
+      assert.equal(
+        result.current.isUserScrolledUp,
+        true,
+        'premise: the gesture detached the pane',
+      );
+      container.writes.length = 0;
+
+      // Every frame that was still armed for the settle.
+      act(() => {
+        runFrames();
+      });
+      act(() => {
+        runFrames();
+      });
+
+      assert.deepEqual(
+        container.writes,
+        [],
+        `the settle must not write the bottom back after the reader took the pane; got ${JSON.stringify(container.writes)}`,
+      );
+      assert.equal(
+        container.scrollTop,
+        container.bottom - 300,
+        'the viewport must stay where the gesture put it',
+      );
+    } finally {
+      container.element.remove();
+    }
+  });
 });
 
 describe('search jump ownership', () => {
