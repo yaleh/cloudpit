@@ -99,7 +99,8 @@ extract narrator + narrator-queue into connection/narration/ and trunk-steps + t
 - `server/shared/tests/*.test.ts` → **195/195 pass**（含 `server-import-cycle-budget` 14/14、`architecture-ratchet` 6/6、`cloudpit-goal-exit-gate` 3/3）。
 - `server/modules/voice-realtime/tests/*.test.ts`（893 tests）：本树 **882 pass / 11 fail**；pristine develop 同命令 **883 pass / 10 fail**（同一批 resident-host / VAD 时延用例）。差异一条 `real assembly (d) contrast` 单跑通过，是并发负载假红；无本任务引入的新红。
 - 定向：`voice-realtime-trunk-steps` 5/5、narrator+context+frame 80/80、bridge/protocol/interrupt 67/67、`voice-realtime-uplink-vad-seam` 的 pre-seam rewrite 按其契约加载历史 proxy。
-- `anti-drift-touches-check`（merge-target develop）→ 见退出前实跑。
+- develop 合并：`git merge --no-edit develop` 仅两个 baseline JSON 的 `note`/manifest 冲突（develop 侧新增 `modules/providers/agy`），按 union 合并 —— manifest 117 ∪ 115 = **118**、`nodeCount` 118、两侧 RECORDED CHANGE note 均保留；merge 后重跑 `npm run typecheck` EXIT 0、`server-import-cycle-budget`+`cloudpit-goal-exit-gate`+`architecture-ratchet` **23/23**、定向 voice-realtime **72/72**。
+- `anti-drift-touches-check --task gap-routine-architecture-analysis-god-package-server-voice-realtime-connection --worktree <wt> --merge-target develop` → `ANTI-DRIFT OK: 21 actual file(s), all within declared Touches (22 glob(s))`。
 
 ### ADR-007 dark-axis
 - L_G server-import-cycle-budget: sccs=0 directories=116 dirEdges=424
