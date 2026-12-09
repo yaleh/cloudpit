@@ -75,3 +75,11 @@ extra:
 - `experiments/gap-agy-acp-timeout-diagnostics/probe.mts`（DoD 真实进程探针：shipping driver → 生产 transport → 真实 ACP 子进程）
 - `experiments/gap-agy-acp-timeout-diagnostics/stand-in.mjs`（确定性 ACP stand-in 子进程：静默 / 持续流式两种模式）
 - `tasks/gap-agy-acp-timeout-diagnostics.md`（自触）
+
+## Blocker
+
+**2026-12-09T00:27:20.048Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/modules/providers/list/agy/host/agy-host-driver.provider.ts 基线外→827 — 基线外的文件不得超过 800 行 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：792ca180-8b79-47f1-ac40-25f3768bdb93
