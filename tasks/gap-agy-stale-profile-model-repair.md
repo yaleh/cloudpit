@@ -1,7 +1,7 @@
 ---
 id: gap-agy-stale-profile-model-repair
 title: Repair a stale agy profile/model pair on the session row
-status: ready
+status: done
 labels:
   - gap
   - defect
