@@ -34,7 +34,8 @@ import {
   AGY_GOOGLE_OFFICIAL_PROFILE_ID,
   AGY_GOOGLE_OFFICIAL_PROFILE_LABEL,
   AGY_SERVICE_PROFILES_SETTINGS_PATH_ENV as CATALOG_PROFILES_PATH_ENV,
-} from './list/agy/host/agy-profile-catalog.js';
+} from '../list/agy/host/agy-profile-catalog.js';
+
 import { AGY_GOOGLE_OFFICIAL_PROFILE_ID as SCHEMA_OFFICIAL_PROFILE_ID } from './agy-settings.schema.js';
 import { AGY_SERVICE_PROFILES_SETTINGS_PATH_ENV as SETTINGS_STORE_PROFILES_PATH_ENV } from './agy-settings-store.js';
 
@@ -56,7 +57,7 @@ export {
   type AgyGatewayCatalogSource,
   type AgyGatewayCatalogSourceOptions,
   type AgyGatewayProfileDescriptor,
-} from './list/agy/host/agy-profile-catalog.js';
+} from '../list/agy/host/agy-profile-catalog.js';
 
 /**
  * The owners of the two literals must agree: the settings source writes the

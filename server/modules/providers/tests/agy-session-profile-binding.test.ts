@@ -33,7 +33,7 @@ import {
   AGY_GOOGLE_OFFICIAL_PROFILE_ID,
   toAgyGatewayModelOptions,
   type AgyGatewayProfileDescriptor,
-} from '@/modules/providers/agy-profile-model-catalog.js';
+} from '@/modules/providers/agy/agy-profile-model-catalog.js';
 import {
   assertAgyModelSwitchAllowed,
   createAgySessionProfileBindingService,
@@ -41,7 +41,7 @@ import {
   readActiveAgyServiceProfileId,
   recordSessionModelSelection,
   resolveAgySessionProfileBinding,
-} from '@/modules/providers/agy-session-profile-binding.js';
+} from '@/modules/providers/agy/agy-session-profile-binding.js';
 import type { ProviderModelsDefinition } from '@/shared/types.js';
 
 async function withIsolatedDatabase(run: () => Promise<void>): Promise<void> {

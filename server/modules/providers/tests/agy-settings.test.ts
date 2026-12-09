@@ -28,8 +28,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { createAgySettingsOperations } from '@/modules/providers/agy-settings-operations.js';
-import { createAgySettingsSource } from '@/modules/providers/agy-settings-service.js';
+import { createAgySettingsOperations } from '@/modules/providers/agy/agy-settings-operations.js';
+import { createAgySettingsSource } from '@/modules/providers/agy/agy-settings-service.js';
 import { AppError } from '@/shared/utils.js';
 
 const PRIMARY_SECRET = 'test-gateway-key-primary-1234';

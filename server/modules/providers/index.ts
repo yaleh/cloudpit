@@ -383,11 +383,11 @@ export type {
 // boundaries lint requires a cross-module import to come through this barrel. The source is
 // also exported for the profile-aware launch task, which reads it AT SPAWN TIME (reads are
 // uncached, so a Settings save reaches the next launch without a restart).
-export { agySettingsRoutes, createAgySettingsModule } from './agy.module.js';
-export { createAgySettingsOperations } from './agy-settings-operations.js';
-export { createAgySettingsSource } from './agy-settings-service.js';
-export type { AgySettingsSource, AgySettingsSourceOptions } from './agy-settings-service.js';
+export { agySettingsRoutes, createAgySettingsModule } from './agy/index.js';
+export { createAgySettingsOperations } from './agy/index.js';
+export { createAgySettingsSource } from './agy/index.js';
+export type { AgySettingsSource, AgySettingsSourceOptions } from './agy/index.js';
 export type {
   AgyServiceProfileReading,
   AgyServiceProfilesReading,
-} from './agy-settings.schema.js';
+} from './agy/index.js';

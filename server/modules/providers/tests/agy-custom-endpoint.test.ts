@@ -35,7 +35,7 @@ import {
   createAgyCustomEndpointSource,
   resolveAgyEndpointModelUrl,
 } from '@/modules/settings/index.js';
-import { createAgySettingsSource } from '@/modules/providers/agy-settings-service.js';
+import { createAgySettingsSource } from '@/modules/providers/agy/agy-settings-service.js';
 import type { IProviderHostDriverSink } from '@/shared/interfaces.js';
 import type {
   HostLease,
