@@ -3,7 +3,7 @@ id: gap-chat-closed-collapsible-body-readable-text
 title: 折叠的 Collapsible 把 body 留在 DOM 里（高 0 但 textContent/innerText
   可读）：`run_command` 因 TOOL_CONFIGS 无条目落到 Default 的整段 JSON，于是「正文后紧跟参数
   JSON」可被复制/读屏/快照读到，刷新后（已并进折叠 segment）消失
-status: ready
+status: done
 labels:
   - gap
   - defect
