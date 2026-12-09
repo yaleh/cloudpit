@@ -28,6 +28,9 @@ import {
   settleAgyTurn,
   type AgyResidentSession,
 } from '@/modules/providers/list/agy/host/agy-resident-state.js';
+import {
+  agyFailureFrameExtras, agyTurnFailure, formatAgyPromptFailure,
+} from '@/modules/providers/list/agy/host/agy-turn-failure.js';
 import type { SessionHostManager } from '@/modules/session-hosts/index.js';
 import type { IProviderHostDriver, IProviderHostDriverSink } from '@/shared/interfaces.js';
 import type {
@@ -351,7 +354,7 @@ export class AgyHostDriver implements IProviderHostDriver {
     const session = this.sessions.get(appSessionId);
     if (session) {
       await this.permissions.settleSession(appSessionId);
-      settleAgyTurn(session, { stopReason: null, error: 'Session unbound.' });
+      settleAgyTurn(session, { stopReason: null, error: { message: 'Session unbound.' } });
       await this.closeProviderSession(host.hostId, session);
       this.sessions.delete(appSessionId);
       this.activeTurns.delete(appSessionId);
@@ -371,7 +374,7 @@ export class AgyHostDriver implements IProviderHostDriver {
     this.closedHostIds.add(host.hostId);
     for (const session of sessions) {
       await this.permissions.settleSession(session.appSessionId);
-      settleAgyTurn(session, { stopReason: null, error: 'Host closed.' });
+      settleAgyTurn(session, { stopReason: null, error: { message: 'Host closed.' } });
       await this.closeProviderSession(host.hostId, session);
       this.sessions.delete(session.appSessionId);
       this.activeTurns.delete(session.appSessionId);
@@ -588,10 +591,10 @@ export class AgyHostDriver implements IProviderHostDriver {
         settleAgyTurn(session, { stopReason: result.stopReason ?? null, error: null });
       })
       .catch((error: unknown) => {
-        settleAgyTurn(session, {
-          stopReason: null,
-          error: error instanceof Error ? error.message : String(error),
-        });
+        // Keep the machine-readable half for the frame below and the log line.
+        const failure = agyTurnFailure(error);
+        console.error(formatAgyPromptFailure(failure));
+        settleAgyTurn(session, { stopReason: null, error: failure });
       });
     const finalOutcome = await outcome;
     const stillThisTurn = this.activeTurns.get(appSessionId)?.blockKey === blockKey;
@@ -607,12 +610,15 @@ export class AgyHostDriver implements IProviderHostDriver {
       }));
       const aborted = finalOutcome.stopReason === 'cancelled';
       if (finalOutcome.error) {
+        const failure = finalOutcome.error;
         writer.send({
           kind: 'error',
           sessionId: acpSessionId,
           provider: 'agy',
-          content: finalOutcome.error,
+          content: failure.message,
           timestamp: new Date().toISOString(),
+          // The non-flattened half rides the frame; no null-valued keys.
+          ...agyFailureFrameExtras(failure),
         });
       }
       writer.send(createCompleteMessage({
@@ -725,7 +731,7 @@ export class AgyHostDriver implements IProviderHostDriver {
     for (const session of this.sessions.values()) {
       if (session.hostId !== hostId) continue;
       void this.permissions.settleSession(session.appSessionId);
-      settleAgyTurn(session, { stopReason: null, error: `agy acp exited (${reason}).` });
+      settleAgyTurn(session, { stopReason: null, error: { message: `agy acp exited (${reason}).` } });
       this.removeTurnLease(session);
       this.activeTurns.delete(session.appSessionId);
     }
