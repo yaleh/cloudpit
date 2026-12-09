@@ -1,7 +1,7 @@
 ---
 id: gap-composer-model-selection-send-race-and-error-visibility
 title: Make composer sends wait for model selection and surface pre-turn failures
-status: todo
+status: ready
 labels:
   - gap
   - defect
