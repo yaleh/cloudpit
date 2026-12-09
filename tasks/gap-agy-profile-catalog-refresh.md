@@ -32,16 +32,21 @@ The gateway profile catalog is discovered through an ACP child and cached for fi
 
 ## AC
 
-- [ ] AC1 `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-model-catalog-refresh.test.ts` exits 0 and covers: invalidation clears the old list; refresh returns the new list; a second normal read uses the refreshed cache; an unrelated profile's cache is unchanged; an unknown-model failure triggers invalidation.
-- [ ] AC2 `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider.routes.test.ts` exits 0 and asserts `GET /api/providers/agy/models?refresh=1` forces discovery while a normal read returns the cached list.
-- [ ] AC3 `npx vitest run src/modules/chat/tests/modelCatalogRefresh.test.tsx` exits 0 and covers: the notice action calls the refresh route, the menu drops the stale id and shows the new one, the current selection is revalidated, and focus/visibility re-read is throttled and does not loop.
-- [ ] AC4 `npx tsx --test server/shared/tests/architecture-ratchet.test.ts server/shared/tests/server-import-cycle-budget.test.ts` exits 0, proving the new invalidation callback and route wiring did not add a directory cycle.
-- [ ] AC5 `npm run typecheck` exits 0.
-- [ ] AC6 Negative control: remove the invalidation call from the unknown-model path; AC1 must exit non-zero because the next read still returns the stale list. Restore it and rerun AC1 to green. Record the mutation diff, the failing assertion line, and the restore command.
+- [x] AC1 `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-model-catalog-refresh.test.ts` exits 0 and covers: invalidation clears the old list; refresh returns the new list; a second normal read uses the refreshed cache; an unrelated profile's cache is unchanged; an unknown-model failure triggers invalidation.
+- [x] AC2 `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider.routes.test.ts` exits 0 and asserts `GET /api/providers/agy/models?refresh=1` forces discovery while a normal read returns the cached list.
+- [x] AC3 `npx vitest run src/modules/chat/tests/modelCatalogRefresh.test.tsx` exits 0 and covers: the notice action calls the refresh route, the menu drops the stale id and shows the new one, the current selection is revalidated, and focus/visibility re-read is throttled and does not loop.
+- [x] AC4 `npx tsx --test server/shared/tests/architecture-ratchet.test.ts server/shared/tests/server-import-cycle-budget.test.ts` exits 0, proving the new invalidation callback and route wiring did not add a directory cycle.
+- [x] AC5 `npm run typecheck` exits 0.
+- [x] AC6 Negative control: remove the invalidation call from the unknown-model path; AC1 must exit non-zero because the next read still returns the stale list. Restore it and rerun AC1 to green. Record the mutation diff, the failing assertion line, and the restore command.
 
 ## DoD
 
 Use a fake catalog source that returns an old list first and a new list after the gateway changes. Drive a real turn with the old model, show the failure path triggers invalidation, and read the next `GET /api/providers/agy/models` (normal and `?refresh=1`) to prove the old id is gone and the new id is present. On a real page, use the fallback/error notice's refresh action and show the model menu updates without a reload; also verify a focus re-read picks up a catalog change made elsewhere. Evidence includes the old/new catalog JSON, the turn failure frame, the menu DOM before/after, and the structured refresh log.
+
+## ADR-007 dark axis
+
+- L_D 该轴仍暗,理由:本任务只新增 provider 内部的缓存失效/刷新读数与路由、前端刷新接线，未改动领域数据依赖，无 L_D 可测读数。
+- L_G server-import-cycle-budget: new_cycles=0（AC4 绿：architecture-ratchet + server-import-cycle-budget 全绿，未新增目录环）
 
 ## Touches
 
