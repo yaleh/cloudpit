@@ -13,6 +13,7 @@ import type {
 import { AGY_PREDEFINED_MODELS } from '@/modules/providers/list/agy/host/agy-builtin-models.js';
 import {
   createAgyGatewayCatalogSource,
+  type AgyCatalogRefreshReason,
   type AgyGatewayCatalogSource,
 } from '@/modules/providers/list/agy/host/agy-profile-catalog.js';
 import {
@@ -284,9 +285,42 @@ export class AgyProviderModels implements IProviderModels {
     return catalog.OPTIONS.some((option) => option.value === requested);
   }
 
+  /**
+   * Drops one gateway profile's cached catalog so the next picker read
+   * rediscovers it.
+   *
+   * Wired to the turn-time guard: when the live ACP session does not advertise
+   * the requested id, the picker must stop serving the stale list without
+   * waiting out the five-minute TTL. A null/blank profile (the implicit Google
+   * Official route) has no per-profile cache to drop, so it is a no-op.
+   */
+  invalidateProfileCatalog(
+    profileId: string | null | undefined,
+    reason: AgyCatalogRefreshReason = 'unknown-model',
+  ): void {
+    const id = typeof profileId === 'string' ? profileId.trim() : '';
+    if (id === '') {
+      return;
+    }
+    this.gatewayCatalog.invalidateProfileCatalog(id, reason);
+  }
+
+  /**
+   * Awaits a fresh discovery for one gateway profile (or every configured
+   * profile when `profileId` is omitted) and updates the cache, so the models
+   * route can answer the just-discovered list. Per-profile isolation lives in
+   * the catalog source: refreshing one profile never drops another's catalog.
+   */
+  async refreshProfileCatalog(
+    profileId?: string | null,
+    reason: AgyCatalogRefreshReason = 'user-refresh',
+  ): Promise<void> {
+    const id = typeof profileId === 'string' ? profileId.trim() : '';
+    await this.gatewayCatalog.refreshProfileCatalog(id === '' ? undefined : id, reason);
+  }
+
   /** The CLI-discovered catalog (or the measured fallback), cached for `CATALOG_TTL_MS`. */
-  private async baseCatalog(): Promise<ProviderModelsDefinition> {
-    if (this.cached && this.now() < this.cached.expiresAt) {
+  private async baseCatalog(): Promise<ProviderModelsDefinition> {    if (this.cached && this.now() < this.cached.expiresAt) {
       this.source = this.cached.source;
       return this.cached.models;
     }

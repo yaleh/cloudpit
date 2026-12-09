@@ -627,7 +627,20 @@ router.get(
   '/:provider/models',
   asyncHandler(async (req: Request, res: Response) => {
     const provider = parseProvider(req.params.provider);
-    const models = await providerModelsService.getProviderModels(provider);
+    // `?refresh=1` forces a rediscovery (for agy, per service profile via
+    // `&profile=<id>`) instead of serving the adapter's cached list; a normal
+    // read keeps the TTL + single-flight behaviour. Both `1` and `true` mean
+    // "force"; anything else (including absent) is a normal read. `reason` is
+    // log-only.
+    const refreshValue = readOptionalString(req.query.refresh);
+    const refresh = refreshValue === '1' || refreshValue === 'true';
+    const profileId = readOptionalString(req.query.profile);
+    const reason = readOptionalString(req.query.reason);
+    const models = await providerModelsService.getProviderModels(provider, {
+      refresh,
+      profileId,
+      reason,
+    });
     res.json(createApiSuccessResponse({ provider, models }));
   }),
 );

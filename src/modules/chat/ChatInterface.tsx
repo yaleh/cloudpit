@@ -211,6 +211,7 @@ function ChatInterface({
     modelSelectionPending,
     awaitPendingModelSelection,
     applyResolvedSessionModel,
+    refreshProviderModelCatalog,
   } = useChatProviderState({
     selectedSession,
     selectedProject,
@@ -1025,6 +1026,19 @@ function ChatInterface({
     });
   }, [applyResolvedSessionModel]);
 
+  /**
+   * The fallback notice's "Refresh model list" action.
+   *
+   * Forces the server to rediscover the catalog (so the picker drops the stale
+   * id and shows the current one) and re-reads the open session's selection.
+   * It never changes the selected model on its own; a refused/expired notice is
+   * cleared because it described the previous catalog.
+   */
+  const handleRefreshModelList = useCallback(() => {
+    setModelSelectionNotice(null);
+    void refreshProviderModelCatalog(provider, { reason: 'user-refresh' });
+  }, [provider, refreshProviderModelCatalog]);
+
   const handleRunFailure = useCallback((failure: {
     sessionId: string;
     code?: string;
@@ -1634,6 +1648,7 @@ function ChatInterface({
           onDismissSendNotice={dismissSendNotice}
           modelFallbackNotice={modelFallbackNotice}
           onDismissModelFallback={() => setModelFallbackNotice(null)}
+          onRefreshModelList={handleRefreshModelList}
           isLoading={isProcessing}
           onAbortSession={handleAbortSession}
           permissionMode={permissionMode}

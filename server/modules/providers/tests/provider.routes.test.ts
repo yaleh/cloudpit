@@ -470,8 +470,7 @@ test('the commands route serves the provider facet, narrows by session, and answ
   }
 });
 
-test('the active-model answer reports a stale agy pair and suggests a same-profile model', async () => {
-  const gatewayMain = {
+test('the active-model answer reports a stale agy pair and suggests a same-profile model', async () => {  const gatewayMain = {
     id: 'gateway-main',
     label: 'Gateway Main',
     baseUrl: 'https://gateway-main.example/v1',
@@ -575,6 +574,86 @@ test('the active-model answer reports a stale agy pair and suggests a same-profi
       assert.equal(unverified.data.modelSelectionProblem?.code, 'AGY_MODEL_CATALOG_UNAVAILABLE');
       assert.equal(unverified.data.suggestedModel, null);
       assert.equal(sessionProfileBindingDb.read('agy-invalid-pair')?.model, 'gemini-4-hydrogen-high');
+    });
+  } finally {
+    installProviderRegistryPort(providerRegistry);
+  }
+});
+
+test('GET /api/providers/agy/models?refresh=1 forces discovery while a normal read uses the cache', async () => {
+  const oldCatalog: ProviderModelsDefinition = {
+    OPTIONS: [{ value: 'old-model', label: 'Old Model' }],
+    DEFAULT: 'old-model',
+  };
+  const newCatalog: ProviderModelsDefinition = {
+    OPTIONS: [{ value: 'new-model', label: 'New Model' }],
+    DEFAULT: 'new-model',
+  };
+  let current = oldCatalog;
+  let refreshCalls = 0;
+  const refreshArgs: Array<{ profileId?: string; reason?: string }> = [];
+
+  // The adapter's own cache is doubled by the mutable `current` list: a normal
+  // read serves it, `refreshCatalog` replaces it with the rediscovered list.
+  const agyProvider = {
+    id: 'agy',
+    models: {
+      getSupportedModels: async () => current,
+      getCurrentActiveModel: async () => ({ model: current.DEFAULT }),
+      refreshCatalog: async (profileId?: string, reason?: string) => {
+        refreshCalls += 1;
+        refreshArgs.push({ profileId, reason });
+        current = newCatalog;
+      },
+    },
+  } as unknown as IProvider;
+
+  try {
+    await withProviderServer(async (baseUrl) => {
+      installProviderRegistryPort({
+        listProviders: () => [agyProvider],
+        resolveProvider: (id) => {
+          if (id === 'agy') {
+            return agyProvider;
+          }
+          throw new AppError(`Unsupported provider "${id}".`, {
+            code: 'UNSUPPORTED_PROVIDER',
+            statusCode: 400,
+          });
+        },
+      });
+
+      const readModels = async (queryString: string): Promise<string[]> => {
+        const response = await fetch(`${baseUrl}/api/providers/agy/models${queryString}`);
+        const text = await response.text();
+        assert.equal(response.status, 200, text);
+        const payload = JSON.parse(text) as {
+          data: { models: ProviderModelsDefinition };
+        };
+        return payload.data.models.OPTIONS.map((option) => option.value);
+      };
+
+      assert.deepEqual(await readModels(''), ['old-model'], 'a normal read serves the cached list');
+      assert.equal(refreshCalls, 0, 'a normal read does not force discovery');
+
+      assert.deepEqual(
+        await readModels('?refresh=1&profile=gateway-main&reason=user-refresh'),
+        ['new-model'],
+        '?refresh=1 answers the rediscovered list',
+      );
+      assert.equal(refreshCalls, 1, '?refresh=1 forces exactly one discovery');
+      assert.deepEqual(
+        refreshArgs[0],
+        { profileId: 'gateway-main', reason: 'user-refresh' },
+        'the profile and reason reach the adapter',
+      );
+
+      assert.deepEqual(
+        await readModels(''),
+        ['new-model'],
+        'a later normal read serves the refreshed list from cache',
+      );
+      assert.equal(refreshCalls, 1, 'a normal read after the refresh uses the cache');
     });
   } finally {
     installProviderRegistryPort(providerRegistry);

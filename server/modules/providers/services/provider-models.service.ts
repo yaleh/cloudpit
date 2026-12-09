@@ -2,7 +2,7 @@ import { providerModelsDb, sessionsDb } from '@/modules/database/index.js';
 import { isAllowedLaunchEnvKey } from '@/modules/providers/services/runtime/launch-spec.service.js';
 import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
 import { readProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
-import type { IProvider } from '@/shared/interfaces.js';
+import type { IProvider, IProviderModels } from '@/shared/interfaces.js';
 import type {
   CustomProviderModelInput,
   CustomProviderModelRecord,
@@ -79,6 +79,29 @@ type ProviderModelsServiceDependencies = {
   catalog?: ProviderModelsCatalogStore;
   sessions?: ProviderModelsSessionStore;
   codexProviders?: ProviderModelsCodexProviders;
+};
+
+/**
+ * The optional refresh capability an adapter may carry.
+ *
+ * Memory caching belongs to the adapter (contract item 2), so forcing a
+ * rediscovery is an adapter concern too. The models route reaches it through
+ * this optional method rather than a provider-id branch: an adapter with no
+ * cache (or no profile concept) simply omits it. agy implements it per service
+ * profile, so `?refresh=1&profile=<id>` rediscovers only that profile.
+ */
+type RefreshableProviderModels = IProviderModels & {
+  refreshCatalog?(profileId?: string, reason?: string): Promise<void>;
+};
+
+/** Options the models route may state for one catalog read. */
+export type ProviderModelsReadOptions = {
+  /** Force a rediscovery instead of serving the adapter's cached list. */
+  refresh?: boolean;
+  /** The service profile to refresh, when the adapter caches per profile. */
+  profileId?: string;
+  /** Log-only reason (`user-refresh`, `focus`, `unknown-model`); never a secret. */
+  reason?: string;
 };
 
 /**
@@ -313,8 +336,17 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
       : catalog.listCustomProviderModels(provider)
   );
 
-  const getProviderModels = async (provider: LLMProvider): Promise<ProviderModelsDefinition> => {
-    const predefined = await resolveProvider(provider).models.getSupportedModels();
+  const getProviderModels = async (
+    provider: LLMProvider,
+    options: ProviderModelsReadOptions = {},
+  ): Promise<ProviderModelsDefinition> => {
+    const models = resolveProvider(provider).models as RefreshableProviderModels;
+    // A refresh is forced discovery; a normal read keeps the adapter's TTL and
+    // single-flight behaviour. A provider without the capability ignores it.
+    if (options.refresh) {
+      await models.refreshCatalog?.(options.profileId, options.reason);
+    }
+    const predefined = await models.getSupportedModels();
     return mergeProviderModels(
       provider,
       predefined,
