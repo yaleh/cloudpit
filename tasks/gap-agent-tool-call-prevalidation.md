@@ -2,7 +2,7 @@
 id: gap-agent-tool-call-prevalidation
 title: 工具调用前置校验：run_command 的字段名错与 edit_file 的目标嵌套/不匹配/需 Overwrite，在提交前就本地报出
   harness 原文
-status: ready
+status: done
 labels:
   - gap
 parent: null
