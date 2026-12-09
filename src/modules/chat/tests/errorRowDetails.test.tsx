@@ -25,7 +25,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { test } from 'vitest';
@@ -105,13 +105,23 @@ test('AC2 MessageComponent draws code and details as a disclosure', () => {
   const text = container.textContent ?? '';
   console.log('AC2 textContent:', text);
 
+  // The always-visible summary line names the stable code and instrument…
   assert.match(text, /AGY_ACP_REQUEST_TIMEOUT/);
   assert.match(text, /ceiling/);
-  assert.match(text, /elapsedMs/);
+  // …and the closed fold does NOT keep the detail body in the document.
+  assert.doesNotMatch(text, /elapsedMs/);
+  assert.doesNotMatch(text, /inFlightToolCalls/);
 
-  const details = container.querySelector('[data-error-details]');
+  const details = container.querySelector('[data-error-details]') as HTMLDetailsElement | null;
   assert.ok(details, 'the row must offer a disclosure for the machine-readable half');
-  assert.match(details.textContent ?? '', /code=AGY_ACP_REQUEST_TIMEOUT/);
+  assert.match(details.textContent ?? '', /code=AGY_ACP_REQUEST_TIMEOUT/, 'the summary names the stable code while closed');
+  assert.doesNotMatch(details.textContent ?? '', /elapsedMs=8214000/, 'the closed fold must not carry the detail body');
+
+  // Opened, the body is mounted with every machine-readable field.
+  details.open = true;
+  act(() => {
+    fireEvent(details, new Event('toggle'));
+  });
   assert.match(details.textContent ?? '', /elapsedMs=8214000/);
   assert.match(details.textContent ?? '', /inFlightToolCalls=0/);
 });
