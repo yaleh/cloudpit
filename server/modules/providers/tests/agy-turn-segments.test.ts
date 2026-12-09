@@ -195,3 +195,61 @@ test('a thought frame keeps its own key namespace across the segment boundary', 
     assert.ok(!String(delta.blockKey).includes('#thought'));
   }
 });
+
+test('two sessions on one driver each number their turns from one', async () => {
+  // The turn half of a block key is read by the chat transcript to scope a live
+  // reply to its persisted rows, and the history reader numbers the turns it
+  // reads in the transcript (`agy-<session>-<turn>-<segment>`). A process-wide
+  // counter would hand a second conversation's first turn the number the first
+  // conversation already spent, and none of its persisted rows would share the
+  // key. This pins the count as the SESSION's own.
+  const sandbox = await createFakeAgySandbox();
+  const executable = path.join(sandbox.dir, 'bin', 'agy');
+  const driver = new AgyHostDriver({
+    launch: { command: executable, args: ['acp'], cwd: sandbox.dir, env: sandbox.env },
+    interruptGraceMs: 500,
+    closeRequestMs: 500,
+  });
+  const hosts: ProcessHost[] = [];
+
+  const runFirstTurn = async (appSessionId: string): Promise<Frame[]> => {
+    const host = createHost(appSessionId);
+    hosts.push(host);
+    await driver.startHost(host, createSink());
+    await driver.bind(host, [...host.bindings.values()][0]);
+    const writer = createWriter();
+    await driver.run(
+      appSessionId,
+      {
+        command: 'FAKE_AGY_TURN_SEGMENTS: say, act, say',
+        options: { cwd: `/workspace/${appSessionId}` },
+      },
+      writer,
+      createContext(),
+    );
+    return writer.frames;
+  };
+
+  try {
+    const firstSession = await runFirstTurn('agy-first-session');
+    const secondSession = await runFirstTurn('agy-second-session');
+    const firstKey = firstSession.find((frame) => frame.kind === 'stream_delta')?.blockKey;
+    const secondKey = secondSession.find((frame) => frame.kind === 'stream_delta')?.blockKey;
+
+    assert.equal(
+      firstKey,
+      'agy-agy-first-session-1-1',
+      `the first session's first block is its turn 1; got: ${String(firstKey)}`,
+    );
+    assert.equal(
+      secondKey,
+      'agy-agy-second-session-1-1',
+      `a later session starts its own turn count at one, not the driver's; got: ${String(secondKey)}`,
+    );
+  } finally {
+    for (const host of hosts) {
+      await driver.closeHost(host, 'user').catch(() => {});
+    }
+    await sandbox.dispose();
+  }
+});

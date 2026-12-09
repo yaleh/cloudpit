@@ -353,3 +353,164 @@ describe('only a structural segment half names a turn', () => {
     assert.equal(turnIdentityOfBlock('msg_01ABC:3'), 'msg_01ABC');
   });
 });
+
+/**
+ * A tail page read only from history now names its own turns.
+ *
+ * Before the history reader stamped a `blockKey`, a page whose window started
+ * past the turn-opening row was indistinguishable turn by turn: every assistant
+ * row was unlabelled, the user-ordinal fallback found no user row, and
+ * `pruneRealtimeSupersededByServer` could not retire a live reply that was
+ * already on disk. The rows below are the reader's measured output for the
+ * `agy-contract` case of the same name: `agy-<session>-<turn>-<segment>`, the
+ * turn half shared with the live driver's own key. A tail page like this can be
+ * a session's *first* load — the store has never streamed these turns, so it
+ * has no live label to paste back onto them.
+ */
+describe('a history-only tail page carries its own turn identity', () => {
+  /** One persisted assistant row as the history reader stamps it. */
+  const historyRow = (
+    id: string,
+    turn: number,
+    segment: number,
+    offsetMs: number,
+    content: string = BODY,
+  ) => msg({
+    id,
+    kind: 'text',
+    role: 'assistant',
+    content,
+    timestamp: at(offsetMs),
+    blockKey: `agy-${SID}-${turn}-${segment}`,
+  });
+
+  /**
+   * A persisted tool frame of `turn`, as a history read emits it: live tool
+   * frames carry no block key, so neither does this row. It sits between the
+   * turn's reply and the live copy, which is what makes an unretired live row
+   * visible as a duplicate instead of being folded by the adjacent-echo pass.
+   */
+  const historyToolRow = (id: string, turn: number, offsetMs: number) => msg({
+    id,
+    kind: 'tool_use',
+    toolName: 'run_command',
+    toolId: `agy-tool-${turn}`,
+    timestamp: at(offsetMs),
+  });
+
+  /** Load `page` as a history-only tail, then stream `liveTurn` and refresh. */
+  async function loadTailPageAndRefresh(
+    page: NormalizedMessage[],
+    liveTurn: number,
+    liveAt: number,
+  ) {
+    const view = await freshStore();
+    sessionMessages.mockResolvedValue(historyOf(page));
+    vi.setSystemTime(BASE + liveAt);
+    act(() => {
+      view.result.current.updateStreaming(SID, BODY, 'agy', {
+        blockKey: `agy-${SID}-${liveTurn}-1`,
+        timestamp: at(liveAt),
+      });
+      view.result.current.finalizeStreaming(SID, { blockKey: `agy-${SID}-${liveTurn}-1` });
+    });
+    await act(async () => {
+      await view.result.current.fetchFromServer(SID, { limit: 20, offset: 0 });
+    });
+    return view.result.current.getMessages(SID);
+  }
+
+  it('A: every host-opened turn draws its reply once, even when all of them read the same', async () => {
+    const rows = await loadTailPageAndRefresh(
+      [
+        historyRow('agy-assistant-21', 2, 1, 1000),
+        historyRow('agy-assistant-23', 3, 1, 2000),
+        historyRow('agy-assistant-25', 4, 1, 3000),
+        historyToolRow('agy-tool-4-0', 4, 3500),
+      ],
+      4,
+      4000,
+    );
+
+    assert.deepEqual(
+      assistantTexts(rows),
+      [BODY, BODY, BODY],
+      `one reply per turn, not a row lost to the echo fold or the live copy left beside it; got: ${describeRows(rows)}`,
+    );
+    assert.equal(
+      rowCarrying(rows, `agy-${SID}-4-1`)?.id,
+      'agy-assistant-25',
+      `the streaming turn's own persisted row survives under its key; got: ${describeRows(rows)}`,
+    );
+    assert.deepEqual(
+      rows.filter((row) => row.kind === 'text').map((row) => row.id),
+      ['agy-assistant-21', 'agy-assistant-23', 'agy-assistant-25'],
+      `each same-text turn keeps its own row; got: ${describeRows(rows)}`,
+    );
+    assert.ok(
+      !rows.some((row) => String(row.id).startsWith('live:')),
+      `the live copy is retired onto its own persisted row; got: ${describeRows(rows)}`,
+    );
+  });
+
+  it('C: the target persisted row is recognized although the earlier turn reads the same', async () => {
+    const rows = await loadTailPageAndRefresh(
+      [
+        historyRow('agy-assistant-31', 2, 1, 1000),
+        historyRow('agy-assistant-33', 3, 1, 2000),
+        historyToolRow('agy-tool-3-0', 3, 2500),
+      ],
+      3,
+      3000,
+    );
+
+    assert.equal(
+      rowCarrying(rows, `agy-${SID}-3-1`)?.id,
+      'agy-assistant-33',
+      `the target turn's persisted row is the one the live echo joins; got: ${describeRows(rows)}`,
+    );
+    assert.equal(
+      rowCarrying(rows, `agy-${SID}-2-1`)?.id,
+      'agy-assistant-31',
+      `the earlier turn keeps ITS own row and key; got: ${describeRows(rows)}`,
+    );
+    assert.equal(
+      assistantTexts(rows).length,
+      2,
+      `live and persisted draw once per turn; got: ${describeRows(rows)}`,
+    );
+  });
+
+  it('B: identity, not text or position, decides the match', async () => {
+    // The negative control: the live row belongs to the earlier turn even though
+    // the newer, word-for-word identical row sits below it. If the merge ever
+    // widened to a text or position match, this arm would retire onto
+    // `agy-assistant-43` instead. It reads the same before and after the history
+    // stamp — the fix adds the label, it does not change how a label is used.
+    const rows = await loadTailPageAndRefresh(
+      [
+        historyRow('agy-assistant-41', 2, 1, 1000),
+        historyRow('agy-assistant-43', 3, 1, 2000),
+      ],
+      2,
+      3000,
+    );
+
+    assert.equal(
+      rowCarrying(rows, `agy-${SID}-2-1`)?.id,
+      'agy-assistant-41',
+      `the live echo joins its own turn's row; got: ${describeRows(rows)}`,
+    );
+    assert.equal(
+      rowCarrying(rows, `agy-${SID}-3-1`)?.id,
+      'agy-assistant-43',
+      `the later same-text turn is left alone; got: ${describeRows(rows)}`,
+    );
+    assert.equal(
+      assistantTexts(rows).length,
+      2,
+      `two turns that read the same stay two replies; got: ${describeRows(rows)}`,
+    );
+  });
+});
+

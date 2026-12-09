@@ -212,7 +212,6 @@ export class AgyHostDriver implements IProviderHostDriver {
   private readonly closedHostIds = new Set<string>();
   private host: ProcessHost | null = null;
   private sink: IProviderHostDriverSink | null = null;
-  private turnSerial = 0;
 
   constructor(options: AgyHostDriverOptions = {}) {
     this.createConnection = options.createConnection ?? ((launch) => new AgyAcpConnection({ launch }));
@@ -695,8 +694,13 @@ export class AgyHostDriver implements IProviderHostDriver {
     // A turn's stream identity carries two levels: the turn, then the segment.
     // `advanceSegment` bumps the segment at every tool frame, so the block key
     // the client settles (and the history row it is replaced by) names the same
-    // step on both sides.
-    const turnKey = `agy-${appSessionId}-${++this.turnSerial}`;
+    // step on both sides. The turn serial is the SESSION's own count, not the
+    // driver's: `agy-transcript-reader.ts` numbers the turns it reads in the
+    // transcript, and a key like `agy-<session>-<turn>` is the same identity on
+    // both sides only if one conversation's turns are numbered from one — a
+    // process-wide counter would hand this session's first turn the number its
+    // predecessor sessions had already spent, and no persisted row could match.
+    const turnKey = `agy-${appSessionId}-${++session.turnSerial}`;
     const turnState: ActiveTurn = {
       writer,
       turnKey,
