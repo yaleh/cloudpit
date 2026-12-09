@@ -33,7 +33,7 @@ export type TranscriptDetailsProps = {
  */
 export function TranscriptDetails({
   summary,
-  summaryClassName,
+  summaryClassName = 'cursor-pointer text-xs text-gray-500 hover:text-foreground dark:text-gray-400',
   children,
   className,
   dataErrorDetails = false,

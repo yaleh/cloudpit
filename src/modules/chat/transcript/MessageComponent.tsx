@@ -474,7 +474,6 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
           {message.compactSummary && (
             <TranscriptDetails
               className="ml-3.5 mt-0.5"
-              summaryClassName="cursor-pointer text-xs text-gray-500 hover:text-foreground dark:text-gray-400"
               summary={t('chat:misc.compactionSummary', 'full summary')}
             >
               <div className="mt-1">
@@ -519,7 +518,6 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
           </div>
           <TranscriptDetails
             className="ml-3.5 mt-0.5"
-            summaryClassName="cursor-pointer text-xs text-gray-500 hover:text-foreground dark:text-gray-400"
             summary={t('chat:misc.monitorEvents', 'Monitor events')}
           >
             <ul className="mt-1 space-y-0.5">
@@ -740,7 +738,6 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
               <TranscriptDetails
                 className="ml-3.5 mt-0.5"
                 dataErrorDetails
-                summaryClassName="cursor-pointer text-xs text-gray-500 hover:text-foreground dark:text-gray-400"
                 summary={errorDetailsSummary(message)}
               >
                 <ul className="mt-1 space-y-0.5">
