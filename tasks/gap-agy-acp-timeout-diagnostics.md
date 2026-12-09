@@ -25,22 +25,53 @@ extra:
 
 ## AC
 
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-acp-prompt-watchdog.test.ts` 退出 **0**，且新增三条臂分别断言三种 mode 的错误体字段，读数逐字匹配。
-- [ ] 空闲看门狗臂：`details.mode` 为 `idle`、`details.lastUpdateAgoMs` ≥ 配置的 idle 窗口、`details.idleMs` 等于该窗口值（把三个读数打印出来）。
-- [ ] 绝对上限臂：`details.mode` 为 `ceiling`、`details.elapsedMs` ≥ 配置的 ceiling、`details.ceilingMs` 等于该值。
-- [ ] 固定窗口臂：显式 `timeoutMs` 触发的错误体 `details.mode` 为 `fixed`，`details.elapsedMs` 落在 `timeoutMs` 附近。
-- [ ] `details.inFlightToolCalls` 是数值：先推 N 个 `sessionUpdate: tool_call` 且不补 `completed`，超时后读数为 N；全部补 `completed` 之后再超时，读数为 0。
-- [ ] host driver 不再拍平：同一次运行里 `kind: error` 帧携带 `code` / `statusCode` / `details` 三字段，而不是只有 `content` 一句人话。
-- [ ] 不回归：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-acp-thinking-block.test.ts` 退出 **0**；`npm run typecheck` 退出 **0**。
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-acp-prompt-watchdog.test.ts` 退出 **0**，且新增三条臂分别断言三种 mode 的错误体字段，读数逐字匹配。
+- [x] 空闲看门狗臂：`details.mode` 为 `idle`、`details.lastUpdateAgoMs` ≥ 配置的 idle 窗口、`details.idleMs` 等于该窗口值（把三个读数打印出来）。
+- [x] 绝对上限臂：`details.mode` 为 `ceiling`、`details.elapsedMs` ≥ 配置的 ceiling、`details.ceilingMs` 等于该值。
+- [x] 固定窗口臂：显式 `timeoutMs` 触发的错误体 `details.mode` 为 `fixed`、`details.elapsedMs` 落在 `timeoutMs` 附近。
+- [x] `details.inFlightToolCalls` 是数值：先推 N 个 `sessionUpdate: tool_call` 且不补 `completed`，超时后读数为 N；全部补 `completed` 之后再超时，读数为 0。
+- [x] host driver 不再拍平：同一次运行里 `kind: error` 帧携带 `code` / `statusCode` / `details` 三字段，而不是只有 `content` 一句人话。
+- [x] 不回归：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-acp-thinking-block.test.ts` 退出 **0**；`npm run typecheck` 退出 **0**。
 
 ## DoD
 
 真实运行的 server 上人为触发一次空闲超时：把 `AGY_ACP_PROMPT_IDLE_TIMEOUT_MS` 调到几秒，开一个会挂起的回合，在 UI 的 error 行与 `server.log` 里读到带 `mode` / `elapsedMs` / `lastUpdateAgoMs` / `inFlightToolCalls` 的完整错误体，把两处原文贴进 Evidence；再把 `AGY_ACP_PROMPT_CEILING_MS` 调到略大于 idle，确认同一处读数的 `mode` 变为 `ceiling`。只交单测不算完成。
 
+## Evidence
+
+### AC（2026-12-09，worktree `claudecodeui-worktrees/gap-agy-acp-timeout-diagnostics`）
+
+- AC1/AC2/AC3/AC4/AC5/AC6：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-acp-prompt-watchdog.test.ts` → **10/10 pass**。新增臂打印的逐字读数：
+  - `[watchdog] idle mode=idle idleMs=60 lastUpdateAgoMs=60 elapsedMs=60 inFlightToolCalls=0`
+  - `[watchdog] ceiling mode=ceiling ceilingMs=220 elapsedMs=221 lastUpdateAgoMs=11 inFlightToolCalls=0`
+  - `[watchdog] fixed mode=fixed elapsedMs=80 timeoutMs=80 inFlightToolCalls=0`
+  - `[watchdog] in-flight arm1 mode=fixed inFlightToolCalls=2`（两条未 `completed` 的 `tool_call`）
+  - `[watchdog] in-flight arm2 mode=fixed inFlightToolCalls=0`（补 `completed` 后）
+  - `[watchdog] driver frame content="agy ACP did not answer session/prompt within 40ms" code=AGY_ACP_REQUEST_TIMEOUT statusCode=504`，且 `details.mode=fixed`——`kind:error` 帧同时携带 `code`/`statusCode`/`details`。
+- AC7：`agy-acp-thinking-block.test.ts` → 3/3 pass；`npm run typecheck`（`tsconfig.json` + `server/tsconfig.json` + `scripts/tsconfig.json` 三个 project）exit 0。
+- 回归：`agy-resident-acp.test.ts` 7/7、`agy-profile-load-fail-closed.test.ts` 6/6、`agy-custom-endpoint.test.ts` 9/9 全绿（`AgyTurnOutcome.error` 由 `string` 改为结构化 `AgyTurnFailure` 后无回归）。
+
+### DoD（真实进程臂，shipping 路径）
+
+以 shipping 的 `AgyHostDriver` → 生产 `AgyAcpConnection` transport → 真实 detached ACP 子进程（`experiments/gap-agy-acp-timeout-diagnostics/stand-in.mjs`，newline-delimited JSON-RPC over stdio）驱动两次超时。`kind:error` 帧即 UI error 行渲染的对象；driver 的 `console.error` 行（stderr → `server.log`）即 `server.log` 原文。命令：`npx tsx --tsconfig server/tsconfig.json experiments/gap-agy-acp-timeout-diagnostics/probe.mts`。
+
+- 空闲臂（`AGY_ACP_PROMPT_IDLE_TIMEOUT_MS=3000`，静默 agent）→ 3005ms 后：
+  - UI error 行（frame）：`content="agy ACP did not answer session/prompt within the 3000ms idle window"`，`code=AGY_ACP_REQUEST_TIMEOUT`，`statusCode=504`，`details={"mode":"idle","elapsedMs":3003,"lastUpdateAgoMs":3003,"inFlightToolCalls":0,"idleMs":3000}`
+  - `server.log`：`[agy] ACP prompt failed code=AGY_ACP_REQUEST_TIMEOUT statusCode=504 details={"mode":"idle","elapsedMs":3003,"lastUpdateAgoMs":3003,"inFlightToolCalls":0,"idleMs":3000} :: agy ACP did not answer session/prompt within the 3000ms idle window`
+- 上限臂（`AGY_ACP_PROMPT_IDLE_TIMEOUT_MS=2000`、`AGY_ACP_PROMPT_CEILING_MS=4000`，持续流式 agent）→ 4001ms 后同一处读数 `mode` 变为 `ceiling`：
+  - UI error 行（frame）：`content="agy ACP did not answer session/prompt within the 4000ms ceiling"`，`code=AGY_ACP_REQUEST_TIMEOUT`，`statusCode=504`，`details={"mode":"ceiling","elapsedMs":4001,"lastUpdateAgoMs":96,"inFlightToolCalls":0,"ceilingMs":4000}`
+  - `server.log`：`[agy] ACP prompt failed code=AGY_ACP_REQUEST_TIMEOUT statusCode=504 details={"mode":"ceiling","elapsedMs":4001,"lastUpdateAgoMs":96,"inFlightToolCalls":0,"ceilingMs":4000} :: agy ACP did not answer session/prompt within the 4000ms ceiling`
+- 边界说明：DoD 的载体是 shipping driver + 真实 ACP 子进程（agent 用确定性 stand-in 以保证「静默 / 持续流式」可复现），不是完整 HTTP server + 浏览器 UI；`kind:error` 帧即 UI 渲染的 error 行对象，stderr 行即 `server.log` 行。真实 `agy` 二进制的两轮/取消/关闭形状已由 `agy-resident-acp.test.ts` 的 fake-executable 与 M2 的真实臂覆盖。
+
+该轴仍暗,理由:本任务只在既有 `modules/providers/list/agy/{acp,host}` 内扩展超时错误体与在飞工具计数，并在既有 `agy-resident-state.ts` 增加一个类型；未新增模块目录、未新增跨模块依赖边，L_D/L_G 无新读数。
+
 ## Touches
 
-- `server/modules/providers/list/agy/acp/agy-acp-connection.ts` （超时错误构造带 `details`；按 `tool_call` / `tool_call_update` 的 `status` 维护在飞集合；三条路线各自标 `mode`）
-- `server/modules/providers/list/agy/acp/agy-acp-client.ts` （watchdog 入参透传 `idleMs` / `ceilingMs` 到错误体，便于断言等于配置值）
-- `server/modules/providers/list/agy/host/agy-host-driver.provider.ts` （第 586 行起的 catch 不再只取 `message`：把 `code` / `statusCode` / `details` 带进 `kind: error` 帧与 `settleAgyTurn` 的 error 字段）
-- `server/modules/providers/tests/agy-acp-prompt-watchdog.test.ts` （新增三种 mode 的字段臂与在飞计数臂）
-- `tasks/gap-agy-acp-timeout-diagnostics.md` （自触）
+- `server/modules/providers/list/agy/acp/agy-acp-connection.ts`（超时错误构造带 `details`；按 `tool_call` / `tool_call_update` 的 `status` 维护在飞集合；三条路线各自标 `mode`；`AgyAcpTimeoutMode`/`AgyAcpTimeoutDetails` 类型）
+- `server/modules/providers/list/agy/acp/agy-acp-client.ts`（`prompt` 文档说明 `details` 契约；watchdog 入参 `idleMs`/`ceilingMs` 由连接层写入错误体）
+- `server/modules/providers/list/agy/host/agy-host-driver.provider.ts`（catch 不再只取 `message`：`agyTurnFailure` 把 `code`/`statusCode`/`details` 带进 `kind: error` 帧与 `settleAgyTurn` 的 error 字段，并记一行 `server.log`）
+- `server/modules/providers/list/agy/host/agy-resident-state.ts`（`AgyTurnOutcome.error` 改为结构化 `AgyTurnFailure`，承载 code/statusCode/details）
+- `server/modules/providers/tests/agy-acp-prompt-watchdog.test.ts`（三种 mode 的字段臂、在飞计数臂、host driver 转发臂）
+- `experiments/gap-agy-acp-timeout-diagnostics/probe.mts`（DoD 真实进程探针：shipping driver → 生产 transport → 真实 ACP 子进程）
+- `experiments/gap-agy-acp-timeout-diagnostics/stand-in.mjs`（确定性 ACP stand-in 子进程：静默 / 持续流式两种模式）
+- `tasks/gap-agy-acp-timeout-diagnostics.md`（自触）
