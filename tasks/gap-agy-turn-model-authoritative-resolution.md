@@ -1,7 +1,7 @@
 ---
 id: gap-agy-turn-model-authoritative-resolution
 title: Resolve agy turn models against the live ACP advertised list
-status: ready
+status: done
 labels:
   - gap
   - defect
