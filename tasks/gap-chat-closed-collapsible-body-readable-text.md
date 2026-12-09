@@ -16,7 +16,7 @@ extra:
 
 **症状（用户侧）。** 本会话在 live 视图里，最后一段正文、`MD` 复制控件之后，紧跟着一坨原始参数 `{ "CommandLine": …, "WaitMsBeforeAsync": 10000, "toolSummary": … }` 和随后的 `Command exited with code 0. / Command output:`；刷新页面后这坨文本消失。用户据此认为 live 视图把工具参数画进了正文。
 
-**读数一：它不是画出来的，但它确实在文本里（vitest，产品组件）。** `src/modules/chat/tests/__closedbody.test.tsx` 直接渲染一个 `run_command` 行（`toolInput` 为那坨 JSON 字符串、`toolStatus: 'completed'`）：
+**读数一：它不是画出来的，但它确实在文本里（vitest，产品组件）。** 一次性探针 `tmp/scratch-tests/probe-closed-body.test.tsx`（`bash scripts/with-memory-cap.sh npx vitest run …` → 2 passed；读完已从 `src/` 移出，不留在测试目录里）直接渲染一个 `run_command` 行（`toolInput` 为那坨 JSON 字符串、`toolStatus: 'completed'`）：
 
 - 单行状态：`container.textContent` = `"Antigravityrun_command/CommandLine, WaitMsBeforeAsync, toolSummary{\n  \"CommandLine\": \"cd /data/home/yale/work/claudecodeui …\"…}"` ⇒ `STANDALONE_HAS_JSON=true`。
 - 同一行放进 `<WorkSegmentRecord expanded={false}>`：`textContent` = `"run_command/run_command10ms"` ⇒ `SEGMENT_HAS_JSON=false`。
@@ -41,24 +41,45 @@ extra:
 
 ## AC
 
-- [ ] AC1 红态基线（新判据 `src/modules/chat/tests/collapsibleClosedBody.test.tsx`）：渲染 `<Collapsible defaultOpen={false}><CollapsibleContent><pre>{"CommandLine":"x"}</pre></CollapsibleContent></Collapsible>`，断言 `container.textContent` **不含** `"CommandLine"`；改动前该臂红（把实测的 `STANDALONE_HAS_JSON=true` 与 `textContent` 原文贴进 Evidence）。`bash scripts/with-memory-cap.sh npx vitest run src/modules/chat/tests/collapsibleClosedBody.test.tsx` 退出 0。
-- [ ] AC2 开态对照：同一棵树 `defaultOpen` 或点击 trigger 后 `container.textContent` **含** `"CommandLine"` 且 `<pre>` 可见（`getBoundingClientRect().height > 0`），证明修法不是「永久不渲染」。
-- [ ] AC3 真实产品路径：`src/modules/chat/tests/__closedbody.test.tsx` 的两条臂（单行 `run_command` / 折叠 segment）合并进新判据后仍给出 `STANDALONE_HAS_JSON=false` 与 `SEGMENT_HAS_JSON=false`；同一行的**开态**再给一次 `true`。
-- [ ] AC4 既有契约不红：`npx vitest run src/modules/chat/tests/workSegmentCollapsedTitle.test.tsx src/modules/chat/tests/workSegmentExpansionPersistence.test.tsx src/modules/chat/tests/transcriptExportWorkSegments.test.tsx src/modules/chat/tests/reasoningCollapsedSpacing.test.tsx` 退出 0（折叠标题、展开持久、导出强制展开、Reasoning 折叠间距）。
-- [ ] AC5 MCP 浏览器实际操作 + 截图：在本会话页面（`http://127.0.0.1:3001/session/9a95611a-…`）对一个 `run_command` 行取 `textContent` 读数，截两张图存 `tmp/bug-repro-closed-body.png`（关闭：文字里无 `"CommandLine"`）与 `tmp/bug-repro-open-body.png`（展开：有）；两张图与两份读数（JSON）贴进 Evidence。
-- [ ] AC6 静态门：`npm run typecheck` 退出 0；`npx oxlint --config .oxlintrc.json src/shared/ui/Collapsible.tsx` 0 告警；`npx vitest run src/modules/chat/tests/` 下与折叠/段落相关的既有文件仍绿（不跑全量套，单文件逐个跑）。
+- [x] AC1 红态基线（新判据 `src/modules/chat/tests/collapsibleClosedBody.test.tsx`）：渲染 `<Collapsible defaultOpen={false}><CollapsibleContent><pre>{"CommandLine":"x"}</pre></CollapsibleContent></Collapsible>`，断言 `container.textContent` **不含** `"CommandLine"`；改动前该臂红（把实测的 `STANDALONE_HAS_JSON=true` 与 `textContent` 原文贴进 Evidence）。`bash scripts/with-memory-cap.sh npx vitest run src/modules/chat/tests/collapsibleClosedBody.test.tsx` 退出 0。
+- [x] AC2 开态对照：同一棵树 `defaultOpen` 或点击 trigger 后 `container.textContent` **含** `"CommandLine"` 且 `<pre>` 可见（`getBoundingClientRect().height > 0`），证明修法不是「永久不渲染」。
+- [x] AC3 真实产品路径：把一次性探针 `tmp/scratch-tests/probe-closed-body.test.tsx` 的两条臂（单行 `run_command` / 折叠 segment）并入新判据 `collapsibleClosedBody.test.tsx`：`STANDALONE_HAS_JSON=false` 与 `SEGMENT_HAS_JSON=false`（改动前是 `true` / `false`，这个差就是本条的**那条红**）；同一行的**开态**再给一次 `true`。
+- [x] AC4 既有契约不红：`npx vitest run src/modules/chat/tests/workSegmentCollapsedTitle.test.tsx src/modules/chat/tests/workSegmentExpansionPersistence.test.tsx src/modules/chat/tests/transcriptExportWorkSegments.test.tsx src/modules/chat/tests/reasoningCollapsedSpacing.test.tsx` 退出 0（折叠标题、展开持久、导出强制展开、Reasoning 折叠间距）。
+- [x] AC5 MCP 浏览器实际操作 + 截图：在本会话页面（`http://127.0.0.1:3001/session/9a95611a-…`）对一个 `run_command` 行取 `textContent` 读数，截两张图存 `tmp/bug-repro-closed-body.png`（关闭：文字里无 `"CommandLine"`）与 `tmp/bug-repro-open-body.png`（展开：有）；两张图与两份读数（JSON）贴进 Evidence。
+- [x] AC6 静态门：`npm run typecheck` 退出 0；`npx oxlint --config .oxlintrc.json src/shared/ui/Collapsible.tsx` 0 告警；`npx vitest run src/modules/chat/tests/` 下与折叠/段落相关的既有文件仍绿（不跑全量套，单文件逐个跑）。
 
 ## DoD
 
 真落地判据：在**真实运行页面**上把同一条 `run_command` 行先折叠后展开，用页面内的 `textContent` 读出两个字符串：折叠态**零个** `"CommandLine"`、展开态**至少一个**，两份读数（含 `pre` 的 `getBoundingClientRect().height` 与 `data-state`）与两张截图一同贴进 Evidence；再把同一探针在「刷新后」重跑一次，两个读数不变（证明修法与 live/history 两条路径无关）。`git diff` 只含 `src/shared/ui/Collapsible.tsx`、新判据文件、本任务文件（若为了保住动画而同时改 `CollapsibleDisplay.tsx`，它进 Touches 已列）。
+
+## Evidence
+
+- **AC1 red-first（改动前同一条判据）**: `npx vitest run src/modules/chat/tests/collapsibleClosedBody.test.tsx` → 折叠臂红，失败原文 `closed textContent="toggle{\"CommandLine\":\"x\"}"`（`expect(false)` 收到 `true`）。修复后同文件经 `bash scripts/with-memory-cap.sh npx vitest run …` → `7 passed (7)`，退出 0（含合并进来的两条产品路径臂）。
+- **AC2 开态对照**: 同文件 `(open by default)` 与 `(closed, then opened by its trigger)` 两条臂通过：开态 `container.textContent` 含 `"CommandLine"`，`<pre>` 挂在 `[data-state="open"]` 子树下；再点一次 trigger 关回后文字与 `<pre>` 同时消失。jsdom 无布局引擎，`getBoundingClientRect().height > 0` 在真实页面读到 **322 px**（见下）。
+- **AC3 真实产品路径**: 一次性探针 `tmp/scratch-tests/probe-closed-body.test.tsx`（已从 `src/` 移出，不入 git）的两条臂并入 `collapsibleClosedBody.test.tsx`，同文件 `7 passed (7)`：单行折叠 `STANDALONE_HAS_JSON=false`（改动前探针实测 `true`，这个差就是本条的红）、点自身 trigger 后 `true`；折叠 segment `SEGMENT_HAS_JSON=false`（改动前亦为 `false`，segment 折叠本就不挂载成员）；展开 segment 后该行仍折叠（false），点开后 `true`。
+- **AC4 既有契约**: 四个指定文件 `4 passed (4 files)` / `12 passed (12)`（折叠标题、展开持久、导出强制展开、Reasoning 折叠间距）。另跑 collapse/segment/transcript 同族 11 个文件 → `11 passed (11)` / `82 passed (82)`。
+- **AC5 真实页面 + 截图**: `transport: playwright-node-real-chromium; mcp_browser_tools: unavailable`（本 worker 无 MCP 浏览器工具，按仓库既有 no-MCP-browser 路径用 Chromium 直接驱动真实页面）。页面是任务 worktree 的 Vite dev server `http://127.0.0.1:5199/session/9a95611a-4de8-4c1f-98d3-95e02d8d0b4b`，`/api` 代理到运行中的 `:3001`，即**页面代码为含本修复的 worktree、数据为线上真实会话**（`:3001` 自身仍跑旧构建，无法用于验证修复）。目标行 `data-message-timestamp=2026-12-09T09:28:52.255Z`（`run_command`，位于展开的 work segment 内）：
+  - 折叠：`textContent` 中 `"CommandLine"` 出现 **0** 次，`<pre>` 未挂载，行高 62 px，trigger `aria-expanded=false`；截图 `tmp/bug-repro-closed-body.png`。
+  - 展开（点该行自己的 trigger）：出现 **1** 次，`<pre>` 挂载且 `getBoundingClientRect().height=322` px，行高 390 px，trigger `aria-expanded=true`；截图 `tmp/bug-repro-open-body.png`。
+  - 原始读数逐字段见 `tmp/bug-repro-readings.json`。
+- **DoD 刷新后重跑**: `page.reload()` 后按同一个 `data-message-timestamp` 重新定位同一行，两个读数逐字段不变：折叠 0 / 展开 1、`pre` 高 322 px、`aria-expanded` false→true；`refreshScrollSteps=0`（同一行仍在挂载窗口内）。
+- **AC6 静态门**: `npm run typecheck` 退出 0；`npx oxlint --config .oxlintrc.json src/shared/ui/Collapsible.tsx` 退出 0、0 告警（顺带把该文件内无任何模块引用的 `useCollapsible` 从导出收回为模块私有，消掉该文件原本的 only-export-components 告警，无行为变更）；两个新增测试文件 oxlint 退出 0。
+- **变更面**: `git diff` = `src/shared/ui/Collapsible.tsx` + 新判据文件 `src/modules/chat/tests/collapsibleClosedBody.test.tsx` + 本任务文件；未改 `CollapsibleDisplay.tsx`、`TOOL_CONFIGS`、`WorkSegmentRecord`。
+- **探针**: `tmp/probe-closed-body.mjs` / `tmp/probe-inspect.mjs`、两份读数与两张截图都在 `tmp/`（gitignored，不进 git）。探索期 `tmp/pw-selectall.mjs` 的 `hasToolSummary:false` 是探针设计缺陷（目标行不在挂载窗口内），不作为反证引用。
+
+- **共享原语的两个既有消费面回归**: 全量扫到 `src/modules/quay/tests/QuayPanel.test.tsx` 的移动端折叠契约原先断言「关闭时卡片 body 仍挂载、展开后是同一个节点」——那正是本任务要移除的旧语义，故按新不变式更新该臂：折叠态 `queryByTestId('quay-panel-task-ledger') === null`、展开时挂载、再折叠再展开内容一致；QuayPanel 40 tests 全绿。同时跑 quay/settings/ui-scenario/project-workspace 消费面 53 files / 365 tests 全绿。此文件因此进入 Touches。
+
+## ADR-007 暗轴
+
+该轴仍暗,理由:本任务只改聊天折叠体的关闭态 DOM 挂载，未改模块分层或依赖图
 
 ## Touches
 
 - tasks/gap-chat-closed-collapsible-body-readable-text.md (self-touch)
 - src/shared/ui/Collapsible.tsx
 - src/modules/chat/tools/CollapsibleDisplay.tsx
-- src/modules/chat/tests/collapsibleClosedBody.test.tsx (new)
-- src/modules/chat/tests/__closedbody.test.tsx (new; 产品路径的两条臂)
+- src/modules/chat/tests/collapsibleClosedBody.test.tsx (new; 含原先探针的两条产品路径臂)
+- src/modules/quay/tests/QuayPanel.test.tsx (既有契约随共享折叠体新语义更新：折叠态不再挂载卡片 body)
 
 ## Notes
 

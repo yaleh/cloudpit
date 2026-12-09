@@ -100,3 +100,11 @@ L_G server-import-cycle-budget: sccs=[] (files=752 staticEdges=3012 dynamicEdges
 不把错误行改成可交互的重试按钮（那是另一个机制）。也不把 `details` 画成一整块 JSON：初始形态是一行 `mode=ceiling · 137min · 最后帧 5.8s 前 · 在飞 0` 的摘要，展开后才是完整键值。
 
 与 `gap-agy-acp-ceiling-bounds-wall-clock-not-progress` 的关系：那条把 `progressCount`/`lastProgressAgoMs` 加进 `details`，本条把 `details` 接到页面上；两条可以各自先落，页面会自动多出两个读数（不写任何“等那条”的绑定）。
+
+## Blocker
+
+**2026-12-09T09:36:29.280Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat/transcript/MessageComponent.tsx 基线外→825 — 基线外的文件不得超过 800 行 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=lint,server/shared/tests/architecture-ratchet.test.ts,lint,server/shared/tests/architecture-ratchet.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：aef2d1c4-f210-45d3-8aae-4e30104fc4de

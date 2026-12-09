@@ -22,11 +22,15 @@ export const DEFAULT_AGY_ACP_PROMPT_IDLE_TIMEOUT_MS = 2 * 60_000;
 export const AGY_ACP_PROMPT_IDLE_TIMEOUT_ENV = 'AGY_ACP_PROMPT_IDLE_TIMEOUT_MS';
 
 /**
- * Longest TOTAL wait, however chatty the agent stays.
+ * Longest time WITHOUT PROGRESS tolerated during a turn before the agent is
+ * presumed wedged.
  *
- * The last resort: without it a wedged agent that keeps emitting updates would
- * hold the turn forever. Two hours sits far above every measured turn while
- * still bounding the damage.
+ * The last resort, but bounded by PROGRESS, not wall clock: a turn re-arms this
+ * every time a tool call completes (`status` `completed`/`failed`), so a long
+ * turn that is still doing work is never cut for its length — the measured
+ * 2026-12-09 turn was cut 6 s after its last completed step, mid-work. Only a
+ * turn that produces no completed tool call for this long is cut. Two hours
+ * sits far above every measured gap between tool calls.
  */
 export const DEFAULT_AGY_ACP_PROMPT_CEILING_MS = 2 * 60 * 60_000;
 export const AGY_ACP_PROMPT_CEILING_ENV = 'AGY_ACP_PROMPT_CEILING_MS';
@@ -255,16 +259,21 @@ export class AgyAcpClient {
    * resolves it).
    *
    * WAITING RULE. By default the turn is watched, not timed: each inbound
-   * `session/update` restarts an idle window, and only a ceiling bounds the
-   * total. An explicit `timeoutMs` — or an operator's `AGY_ACP_PROMPT_TIMEOUT_MS`
-   * — still means one plain window over the whole turn, which is the shape the
-   * env knob has always advertised.
+   * `session/update` restarts an idle window, and a completed/failed tool call
+   * restarts the ceiling — so the ceiling bounds time WITHOUT PROGRESS, and a
+   * turn that keeps doing work is never cut for being long. An explicit
+   * `timeoutMs` — or an operator's `AGY_ACP_PROMPT_TIMEOUT_MS` — still means
+   * one plain wall-clock window over the whole turn, which is the shape the env
+   * knob has always advertised.
    *
    * Whichever window fires, the `AGY_ACP_REQUEST_TIMEOUT` error carries the
    * resolved `idleMs`/`ceilingMs` (and the turn's live readings) on
    * `details.mode`/`details.elapsedMs`/`details.lastUpdateAgoMs`/
-   * `details.inFlightToolCalls`, so a caller can tell the three instruments
-   * apart and read which one fired without a log excavation.
+   * `details.inFlightToolCalls`/`details.progressCount`/
+   * `details.lastProgressAgoMs`, so a caller can tell the three instruments
+   * apart, read which one fired, and separate "cut off while working"
+   * (`progressCount > 0`) from "cut off while idle" (`progressCount === 0`)
+   * without a log excavation.
    *
    * Precedence: `timeoutMs` → an explicit `idleTimeoutMs`/`ceilingMs` → the
    * operator's env fixed window → the default watchdog.

@@ -2,6 +2,11 @@ import readline from 'node:readline';
 
 import { AppError, errorMessage, isRecord } from '@/shared/utils.js';
 
+import {
+  shouldCease,
+  type AgyAcpCeaseDecision,
+  type AgyAcpCeilingReading,
+} from './agy-acp-ceiling-policy.js';
 import { startAgyAcpProcess, type AgyAcpProcess } from './agy-acp-process.js';
 
 /**
@@ -26,15 +31,17 @@ const DEFAULT_REQUEST_TIMEOUT_MS = 120_000;
  * A watchdog over one in-flight request, for a verb whose reply is swallowed by
  * a long run (`session/prompt` answers only when the whole turn ends).
  *
- * `idleMs` is the real limit: every inbound frame the agent sends is proof it is
- * alive, so the timer restarts on each one. `ceilingMs` is the last resort
- * against a turn that never stops talking — without it, a wedged agent that
- * keeps emitting updates would hold the turn forever.
+ * `idleMs` is the liveness limit: every inbound frame the agent sends is proof
+ * it is alive, so the idle timer restarts on each one. `ceilingMs` is the
+ * PROGRESS limit — it bounds time WITHOUT a completed/failed `tool_call`, not
+ * total wall clock. Without it a wedged agent that keeps emitting heartbeats
+ * would hold the turn forever; with it a working turn is never cut merely for
+ * being long (the 2026-12-09 turn was cut 6 s after its last completed step).
  */
 export type AgyAcpRequestWatchdog = {
   /** Longest silence tolerated before the agent is presumed gone. */
   idleMs: number;
-  /** Longest total wait, however chatty the agent stays. */
+  /** Longest time WITHOUT PROGRESS tolerated before the turn is cut. */
   ceilingMs: number;
 };
 
@@ -92,7 +99,7 @@ type InboundFrame = {
 type PendingRequest = {
   resolve: (result: unknown) => void;
   reject: (failure: Error) => void;
-  /** The ceiling (watchdog mode) or the whole window (fixed mode). */
+  /** The ceiling (watchdog mode) or the whole window (fixed mode), re-armed on progress. */
   timer: ReturnType<typeof setTimeout> | null;
   /** The idle window; non-null only for watchdog mode. */
   idleTimer: ReturnType<typeof setTimeout> | null;
@@ -103,6 +110,10 @@ type PendingRequest = {
   startedAt: number;
   /** When the last inbound frame arrived; the liveness reading a watchdog acts on. */
   lastUpdateAt: number;
+  /** When the last completed/failed tool call landed; the progress reading the ceiling acts on. */
+  lastProgressAt: number;
+  /** Completed/failed tool calls seen this turn; a reading, not part of the decision. */
+  progressCount: number;
 };
 
 /**
@@ -132,6 +143,16 @@ export type AgyAcpTimeoutDetails = {
   lastUpdateAgoMs: number;
   /** Tool calls still in flight (`tool_call`/`tool_call_update` not yet terminal). */
   inFlightToolCalls: number;
+  /**
+   * Completed/failed tool calls seen this turn.
+   *
+   * Paired with `lastProgressAgoMs`, this is what separates "cut off in a turn
+   * that was doing work" (`progressCount > 0`) from "cut off in a turn that
+   * produced nothing" (`progressCount === 0`).
+   */
+  progressCount: number;
+  /** Time since the last completed/failed tool call — the progress ceiling's reading. */
+  lastProgressAgoMs: number;
   /** The idle window that fired; present only when `mode` is `idle`. */
   idleMs?: number;
   /** The absolute ceiling that fired; present only when `mode` is `ceiling`. */
@@ -342,6 +363,11 @@ export class AgyAcpConnection {
         watchdog: typeof timeout === 'number' ? null : timeout,
         startedAt: now,
         lastUpdateAt: now,
+        // A turn starts with no progress: time-since-progress is the turn's own
+        // age until the first tool call lands, which is what makes an idle turn
+        // still trip the ceiling (AC3).
+        lastProgressAt: now,
+        progressCount: 0,
       };
       if (typeof timeout === 'number') {
         pending.timer = setTimeout(() => {
@@ -352,21 +378,15 @@ export class AgyAcpConnection {
             elapsedMs: firedAt - pending.startedAt,
             lastUpdateAgoMs: firedAt - pending.lastUpdateAt,
             inFlightToolCalls: this.inFlightToolCalls.size,
+            progressCount: pending.progressCount,
+            lastProgressAgoMs: firedAt - pending.lastProgressAt,
           }));
         }, timeout);
       } else {
-        pending.timer = setTimeout(() => {
-          const firedAt = Date.now();
-          this.pending.delete(id);
-          clearPendingTimers(pending);
-          reject(agyAcpTimeoutError(method, `the ${timeout.ceilingMs}ms ceiling`, {
-            mode: 'ceiling',
-            elapsedMs: firedAt - pending.startedAt,
-            lastUpdateAgoMs: firedAt - pending.lastUpdateAt,
-            inFlightToolCalls: this.inFlightToolCalls.size,
-            ceilingMs: timeout.ceilingMs,
-          }));
-        }, timeout.ceilingMs);
+        // The ceiling is a NO-PROGRESS bound, so `armCeilingTimer` re-arms it
+        // from every completed tool call; the idle window re-arms from every
+        // frame (unchanged).
+        this.armCeilingTimer(id, pending);
         this.armIdleTimer(id, pending);
       }
       this.pending.set(id, pending);
@@ -395,37 +415,114 @@ export class AgyAcpConnection {
 
   /** (Re)arms one watchdog request's idle window. */
   private armIdleTimer(id: number, pending: PendingRequest): void {
-    if (!pending.watchdog) {
+    const watchdog = pending.watchdog;
+    if (!watchdog) {
       return;
     }
     if (pending.idleTimer) {
       clearTimeout(pending.idleTimer);
     }
     pending.idleTimer = setTimeout(() => {
-      const firedAt = Date.now();
+      // The idle window is a liveness bound, but the pure policy is what names
+      // the window that fired (idle vs the nearer progress ceiling).
+      const decision = shouldCease(this.watchdogReading(pending, Date.now()));
+      if (!decision.cease) {
+        // A frame landed at the deadline; restart the window from it.
+        this.armIdleTimer(id, pending);
+        return;
+      }
       this.pending.delete(id);
       clearPendingTimers(pending);
-      pending.reject(
-        agyAcpTimeoutError(pending.method, `the ${pending.watchdog?.idleMs}ms idle window`, {
-          mode: 'idle',
-          elapsedMs: firedAt - pending.startedAt,
-          lastUpdateAgoMs: firedAt - pending.lastUpdateAt,
-          inFlightToolCalls: this.inFlightToolCalls.size,
-          idleMs: pending.watchdog?.idleMs,
-        }),
-      );
-    }, pending.watchdog.idleMs);
+      pending.reject(this.watchdogError(pending, decision));
+    }, watchdog.idleMs);
   }
 
   /**
-   * Maintains the in-flight tool-call set from one inbound notification.
+   * (Re)arms the PROGRESS ceiling.
+   *
+   * Called once when the prompt is written and again on every completed/failed
+   * tool call: the ceiling bounds time WITHOUT progress, so a working turn
+   * pushes it forward indefinitely and is never cut for being long.
+   */
+  private armCeilingTimer(id: number, pending: PendingRequest): void {
+    const watchdog = pending.watchdog;
+    if (!watchdog) {
+      return;
+    }
+    if (pending.timer) {
+      clearTimeout(pending.timer);
+    }
+    pending.timer = setTimeout(() => this.checkCeiling(id, pending), watchdog.ceilingMs);
+  }
+
+  /** Fires a re-armed progress ceiling, re-arming again if progress just landed. */
+  private checkCeiling(id: number, pending: PendingRequest): void {
+    const watchdog = pending.watchdog;
+    if (!watchdog || !this.pending.has(id)) {
+      return;
+    }
+    const now = Date.now();
+    const decision = shouldCease(this.watchdogReading(pending, now));
+    if (!decision.cease) {
+      // Progress landed at the deadline; re-arm for what is left of the window.
+      const remaining = Math.max(0, watchdog.ceilingMs - (now - pending.lastProgressAt));
+      pending.timer = setTimeout(() => this.checkCeiling(id, pending), remaining);
+      return;
+    }
+    this.pending.delete(id);
+    clearPendingTimers(pending);
+    pending.reject(this.watchdogError(pending, decision));
+  }
+
+  /** Snapshot of a turn's timing, as the pure policy reads it. */
+  private watchdogReading(pending: PendingRequest, now: number): AgyAcpCeilingReading {
+    const watchdog = pending.watchdog;
+    return {
+      elapsedMs: now - pending.startedAt,
+      lastProgressAgoMs: now - pending.lastProgressAt,
+      lastUpdateAgoMs: now - pending.lastUpdateAt,
+      progressCount: pending.progressCount,
+      idleMs: watchdog?.idleMs ?? 0,
+      ceilingMs: watchdog?.ceilingMs ?? 0,
+    };
+  }
+
+  /** The AppError one watchdog decision produces, carrying the seven-key body. */
+  private watchdogError(
+    pending: PendingRequest,
+    decision: Extract<AgyAcpCeaseDecision, { cease: true }>,
+  ): AppError {
+    const now = Date.now();
+    const details: AgyAcpTimeoutDetails = {
+      mode: decision.mode,
+      elapsedMs: now - pending.startedAt,
+      lastUpdateAgoMs: now - pending.lastUpdateAt,
+      inFlightToolCalls: this.inFlightToolCalls.size,
+      progressCount: pending.progressCount,
+      lastProgressAgoMs: now - pending.lastProgressAt,
+    };
+    if (decision.mode === 'idle') {
+      details.idleMs = pending.watchdog?.idleMs;
+    } else {
+      details.ceilingMs = pending.watchdog?.ceilingMs;
+    }
+    const window = decision.mode === 'idle'
+      ? `the ${decision.windowMs}ms idle window`
+      : `the ${decision.windowMs}ms ceiling`;
+    return agyAcpTimeoutError(pending.method, window, details);
+  }
+
+  /**
+   * Maintains the in-flight tool-call set from one inbound notification, and
+   * records PROGRESS when a call finishes.
    *
    * ACP reports a tool's life on `session/update` with `sessionUpdate`
    * `tool_call` (announced) or `tool_call_update` (progressed); `status`
    * `completed`/`failed` is the terminal pair, and every other status — or an
    * absent one on the initial `tool_call` — means the call is still running.
    * The count is read when a window fires, so it follows the same vocabulary
-   * the transcript normalizer maps.
+   * the transcript normalizer maps. A terminal status is also the progress
+   * signal the ceiling re-arms on.
    */
   private observeToolCall(frame: InboundFrame): void {
     if (frame.method !== 'session/update') {
@@ -445,6 +542,17 @@ export class AgyAcpConnection {
     }
     if (update.status === 'completed' || update.status === 'failed') {
       this.inFlightToolCalls.delete(toolCallId);
+      // A finished tool call is PROGRESS: push the no-progress ceiling forward
+      // so a working turn is never cut for being long (the defect this fixes).
+      const now = Date.now();
+      for (const [id, pending] of this.pending) {
+        if (!pending.watchdog) {
+          continue;
+        }
+        pending.lastProgressAt = now;
+        pending.progressCount += 1;
+        this.armCeilingTimer(id, pending);
+      }
     } else {
       this.inFlightToolCalls.add(toolCallId);
     }
