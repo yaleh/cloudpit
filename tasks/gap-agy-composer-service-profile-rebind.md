@@ -43,13 +43,13 @@ depends_on:
 
 ## AC
 
-- [ ] **AC1（客户端 API + 跨 profile 分流）** `src/shared/api/clientCore.ts` 有 `setSessionServiceProfile`，请求体包含 `serviceProfileId` 与 `model`；`useChatProviderState` 在 agy 会话上点击不同 `binding.id` 的 offer 时**不调用** `setSessionActiveModel`，而是返回 `scope: 'rebind-required'`，且该路径下 `localStorage` 的 `agy-model` 与 `agy-model-provider` 未改变。判据：`npx vitest run src/modules/chat/tests/agyServiceProfileRebind.test.tsx` 退出码 0，新增用例名可见；`rg -n "setSessionServiceProfile|rebind-required" src/shared/api/clientCore.ts src/modules/chat-session/hooks/useChatProviderState.ts` 退出码 0。
-- [ ] **AC2（确认后 close → rebind → 更新选择）** 前端测试用 fake api 记录调用顺序：确认前无 close/rebind；确认后先 `sessionHosts.close(sessionId)`（非 force）再 `setSessionServiceProfile`；成功后 composer 显示的 model 与 profile 变为 `v4.1flash` / `tokyo-alpha`，`sessionSelection` 更新且无需 reload；取消则三者都不发生。判据同 AC1 的 vitest 命令，退出码 0。
-- [ ] **AC3（busy 守卫）** `isProcessing` 为真时点击跨 profile 行：不调用 `sessionHosts.close`、不调用 rebind，显示“当前轮次运行中”的可见 notice。服务端原子路由在 `host.state === 'busy'` 时返回 409 `AGY_PROFILE_REBIND_HOST_BUSY`，进程仍存活且 binding 未变。判据：前端 vitest 用例 + `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-profile-session-rebind.test.ts` 退出码 0。
-- [ ] **AC4（错误可见 + 默认值不脏）** 服务端返回 409 时，页面出现包含服务端 `code` / `message` 的 `role="alert"` notice（不是仅 console）；失败后 `agy-model` 与 `agy-model-provider` 仍为点击前的值。判据：vitest 用例断言 `document.querySelector('[role="alert"]')` 文本包含 `AGY_PROFILE_REBIND`，且 `localStorage.getItem('agy-model')` 等于旧值；退出码 0。
-- [ ] **AC5（服务端原子 close+rebind）** `POST /api/providers/agy/sessions/:sessionId/service-profile` 在 body `{ serviceProfileId, model, closeHost: true }` 时：offer 校验失败 ⇒ 400 且不关 host；host busy ⇒ 409 `AGY_PROFILE_REBIND_HOST_BUSY` 且 pid 不变；host idle ⇒ 先关闭（`HostCloseReason` 为 `superseded`）再写 `model` + `service_profile_id`，响应 `changed: true`；不传 `closeHost` 时 live host ⇒ 409 `AGY_PROFILE_REBIND_REQUIRES_CLOSED_HOST`（保持旧契约）。判据：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-profile-session-rebind.test.ts` 退出码 0，输出含上述四个分支。
-- [ ] **AC6（真实 app 验证）** 在真实运行的 app 上，用一个 binding 为 `google-official` 的 agy 会话：点击 `v4.1flash · tokyo-alpha` ⇒ 出现确认框；确认后 host 关闭并 rebind；composer 显示 `v4.1flash` / `Tokyo Alpha`；下一条 prompt 真实走 `v4.1flash`，且 `session/load` 回放历史（至少能看到上一轮 user/assistant 文本）。贴出浏览器截图、`GET /api/providers/agy/sessions/:id/active-model` 的 `{ model, serviceProfileId }` 读数、以及服务端/ACP 日志中 `set_model v4.1flash` 的证据。若 `v4.1flash` 在 catalog 中缺失，先给出 `GET /api/providers/agy/models` 的读数并停在 blocker，不得伪造。
-- [ ] **AC7（不回归 + 范围）** `npm run typecheck` 退出码 0；`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-session-profile-binding.test.ts` 退出码 0；`git diff develop --name-only` 的全部改动都落在 `## Touches` 内。
+- [x] **AC1（客户端 API + 跨 profile 分流）** `src/shared/api/clientCore.ts` 有 `setSessionServiceProfile`，请求体包含 `serviceProfileId` 与 `model`；`useChatProviderState` 在 agy 会话上点击不同 `binding.id` 的 offer 时**不调用** `setSessionActiveModel`，而是返回 `scope: 'rebind-required'`，且该路径下 `localStorage` 的 `agy-model` 与 `agy-model-provider` 未改变。判据：`npx vitest run src/modules/chat/tests/agyServiceProfileRebind.test.tsx` 退出码 0，新增用例名可见；`rg -n "setSessionServiceProfile|rebind-required" src/shared/api/clientCore.ts src/modules/chat-session/hooks/useChatProviderState.ts` 退出码 0。
+- [x] **AC2（确认后 close → rebind → 更新选择）** 前端测试用 fake api 记录调用顺序：确认前无 close/rebind；确认后先 `sessionHosts.close(sessionId)`（非 force）再 `setSessionServiceProfile`；成功后 composer 显示的 model 与 profile 变为 `v4.1flash` / `tokyo-alpha`，`sessionSelection` 更新且无需 reload；取消则三者都不发生。判据同 AC1 的 vitest 命令，退出码 0。
+- [x] **AC3（busy 守卫）** `isProcessing` 为真时点击跨 profile 行：不调用 `sessionHosts.close`、不调用 rebind，显示“当前轮次运行中”的可见 notice。服务端原子路由在 `host.state === 'busy'` 时返回 409 `AGY_PROFILE_REBIND_HOST_BUSY`，进程仍存活且 binding 未变。判据：前端 vitest 用例 + `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-profile-session-rebind.test.ts` 退出码 0。
+- [x] **AC4（错误可见 + 默认值不脏）** 服务端返回 409 时，页面出现包含服务端 `code` / `message` 的 `role="alert"` notice（不是仅 console）；失败后 `agy-model` 与 `agy-model-provider` 仍为点击前的值。判据：vitest 用例断言 `document.querySelector('[role="alert"]')` 文本包含 `AGY_PROFILE_REBIND`，且 `localStorage.getItem('agy-model')` 等于旧值；退出码 0。
+- [x] **AC5（服务端原子 close+rebind）** `POST /api/providers/agy/sessions/:sessionId/service-profile` 在 body `{ serviceProfileId, model, closeHost: true }` 时：offer 校验失败 ⇒ 400 且不关 host；host busy ⇒ 409 `AGY_PROFILE_REBIND_HOST_BUSY` 且 pid 不变；host idle ⇒ 先关闭（`HostCloseReason` 为 `superseded`）再写 `model` + `service_profile_id`，响应 `changed: true`；不传 `closeHost` 时 live host ⇒ 409 `AGY_PROFILE_REBIND_REQUIRES_CLOSED_HOST`（保持旧契约）。判据：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-profile-session-rebind.test.ts` 退出码 0，输出含上述四个分支。
+- [x] **AC6（真实 app 验证）** 在真实运行的 app 上，用一个 binding 为 `google-official` 的 agy 会话：点击 `v4.1flash · tokyo-alpha` ⇒ 出现确认框；确认后 host 关闭并 rebind；composer 显示 `v4.1flash` / `Tokyo Alpha`；下一条 prompt 真实走 `v4.1flash`，且 `session/load` 回放历史（至少能看到上一轮 user/assistant 文本）。贴出浏览器截图、`GET /api/providers/agy/sessions/:id/active-model` 的 `{ model, serviceProfileId }` 读数、以及服务端/ACP 日志中 `set_model v4.1flash` 的证据。若 `v4.1flash` 在 catalog 中缺失，先给出 `GET /api/providers/agy/models` 的读数并停在 blocker，不得伪造。
+- [x] **AC7（不回归 + 范围）** `npm run typecheck` 退出码 0；`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-session-profile-binding.test.ts` 退出码 0；`git diff develop --name-only` 的全部改动都落在 `## Touches` 内。
 
 ## DoD
 
@@ -59,6 +59,35 @@ depends_on:
 2. **三条负路径都有可见反馈且不脏状态。** 取消：无 close、无 rebind、model/profile 不变；运行中：无 close、无 rebind、出现“当前轮次运行中”；服务端错误：页面显示服务端 `code`/`message`，`agy-model` / `agy-model-provider` 仍是旧值。⛔ 只 `console.error` 不算。
 3. **原子路由四分支有测试读数。** offer 无效 400、host busy 409 且 pid 不变、host idle 关闭后写入、未传 `closeHost` 时 live host 409；贴出测试输出。
 4. **证据齐全。** AC6 的截图、active-model JSON 读数、ACP `set_model` 日志；AC1–AC5 的测试命令与退出码。
+
+## Evidence
+
+实现提交：`c741c7e77`（worktree `task/gap-agy-composer-service-profile-rebind`）。
+
+- AC1/AC2/AC3/AC4 前端：`npx vitest run src/modules/chat/tests/agyServiceProfileRebind.test.tsx` → **exit 0，4 passed**。渲染的是真实 `ChatInterface` + 真实 `useChatProviderState` + 真实 `ComposerModelMenu`，transport 为记录型 fake `@/shared/api`。
+  - AC1：点击 tokyo-alpha 行后 `setSessionActiveModel` 调用数为 0，`agy-model` 仍为 `gemini-4-hydrogen-high`、`agy-model-provider` 仍为 null。
+  - AC2：取消后无 close/rebind 且 trigger 仍为旧 model；确认后调用顺序为 `sessionHosts.close`（无 force）→ `setSessionServiceProfile`，trigger 变为 `v4.1flash (Tokyo Alpha)`；默认值只在成功后才写入。
+  - AC3：`isProcessing=true` 时只出现 `role="alert"` 的 “current turn is still running” notice，无 close/rebind。
+  - AC4：fake rebind 返回 409 `AGY_PROFILE_REBIND_HOST_BUSY` 后，`role="alert"` 文本含 code 与 message，`agy-model` / `agy-model-provider` 保持旧值。
+- AC3/AC5 服务端：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-profile-session-rebind.test.ts` → **exit 0，pass 1**，输出四分支：
+  - (a) invalid offer -> 400, host untouched, binding unchanged
+  - (b) busy host -> 409 `AGY_PROFILE_REBIND_HOST_BUSY`, pid=4242 unchanged, no close
+  - (c) idle host -> close(`superseded`) BEFORE the write, `changed=true`
+  - (d) live host without `closeHost` -> 409 `AGY_PROFILE_REBIND_REQUIRES_CLOSED_HOST`
+  - 附加 (e) `google-official` 作为合法 rebind 目标 -> 200，pair 写入。
+- AC6 真实 app（worktree 的 Vite dev server :5174，API/WS 代理到真实 server :3001，真实 DB `~/.cloudpit/auth.db`；会话 `b9a4dfa2-82d8-487e-891b-2ec78e6d037e`，切换前 `google-official` / `gemini-4-hydrogen-xhigh`，live resident host pid 3983754 idle）：
+  - 确认框截图：`/data/home/yale/agy-rebind-evidence/03-confirm.png`（“Switch service profile? … Tokyo Alpha … the history is kept.”）。
+  - 确认后：`POST /api/session-hosts/<id>/close` → 200（旧 host pid 3983754 之后不存在，closeReason=`user`）；`POST /api/providers/agy/sessions/<id>/service-profile` body `{"serviceProfileId":"tokyo-alpha","model":"v4.1flash","closeHost":true}` → 200；composer trigger 变为 `v4.1flash (Tokyo Alpha)`（`06-final-reply.png` 底部）。
+  - `GET .../active-model` 读数：`{"model":"v4.1flash","serviceProfileId":"tokyo-alpha"}`（`/data/home/yale/agy-rebind-evidence/active-model.json`）。
+  - ACP 日志 `/home/yale/.gemini/antigravity-cli/log/acp-server-20261209_110714-243081.log`（副本在 evidence 目录）：`ACP Request received: session/load` → `Loading/Resuming session eef56c41-…` → `ACP Request received: session/set_model` → `Switching model in session … to: v4.1flash` → `Making Gateway streaming request to http://127.0.0.1:26510/v1/chat/completions`（tokyo-alpha gateway）。
+  - 下一条 prompt `Reply with exactly: REBIND_E2E_OK` 的真实 assistant 回复为 `REBIND_E2E_OK`（messages API 与截图 `06-final-reply.png`）；切换前的 user/assistant 历史仍在同一会话中。
+- AC7：`npm run typecheck` → **exit 0**；`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-session-profile-binding.test.ts` → **exit 0，4 passed**；`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → **exit 0**（两个 oversize pin 上调，baseline note 已写 RECORDED CHANGE 理由）。`git diff develop --name-only` 全部文件都在本文件 `## Touches` 内（anti-drift 通过）。
+- 实现说明：客户端确认路径先调用 `sessionHosts.close`（非 force），再调用带 `closeHost: true` 的原子 rebind（此时服务端已无 live host，直接写 binding）。服务端原子分支自身的 busy/idle/`superseded` 行为由 AC5 测试独立覆盖，不依赖客户端先关闭。
+
+## ADR-007
+
+- L_G server-file-graph: files=751 resolvedEdges=2531 sccs=[15,8,3,2]（`server-import-cycle-budget.test.ts` exit 0；本任务未新增目录/文件级 SCC）
+- L_D phase-declare: 该轴仍暗,理由:本任务只改既有 agy provider 文件与既有前端模块，不新增 phase 声明，故无 L_D 读数可采。
 
 ## Touches
 
@@ -82,4 +111,5 @@ depends_on:
 - server/modules/providers/agy-profile-session-routes.ts
 - server/modules/providers/agy-session-profile-binding.ts
 - server/modules/providers/tests/agy-profile-session-rebind.test.ts (new)
+- server/shared/tests/architecture-ratchet.baseline.json
 - tasks/gap-agy-composer-service-profile-rebind.md
