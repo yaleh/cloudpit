@@ -47,7 +47,7 @@ Merge-candidate：`task-granularity-advice.js` 对本草案 Touches 返回 `peer
 ## AC
 
 - [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-contract.test.ts` 退出 0，输出含 `fake headless stream-json accepts two event=user turns on one conversation` 且 `fail 0` —— expect 第一句（headless event=user 多轮落同一 conversation）仍由保留的 CLI 契约夹具守护（本轮实测 13/13 pass）。
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-resident-only-frontend.test.ts` 退出 0 且 `pass 4` / `fail 0` —— 前端收尾在 per-run 移除后的替代判据仍绿。
+- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-resident-only-frontend.test.ts` 退出 0 且 `pass 4` / `fail 0` —— 前端收尾在 per-run 移除后的替代判据仍绿（加注释前后各跑一次，读数一致）。
 - [ ] `npx vitest run src/shared/tests/agyProviderDescriptor.test.ts` 退出 0（3 tests pass），且 `test -f src/shared/ui/logos/AgyLogo.tsx`、`test -f docs/proposals/agy-provider-integration.md`、`[ "$(ls src/modules/i18n/locales | wc -l)" = 12 ]` 全部为真 —— descriptor、logo、12 个语言包与 API 文档齐全。
 - [ ] `grep -n "lifecycleModes: \['resident'\]" server/modules/providers/services/provider-capabilities.service.ts` 在 agy 条目内命中，且 `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` 退出 0 —— capability 表与架构基线同步。
 - [ ] `/home/yale/.claude/plugins/cache/quay/quay/0.33.0/bin/quay goal show AC-486 --root /data/home/yale/work/claudecodeui --json` 的 `status` 为 `superseded`，`goal` 为 `GOAL-058`，`origin` 逐字含 `gap-agy-a-decision-resident-only`、`5340060c4`、`agy-perrun-frontend.test.ts`，且含书面理由「per-run headless 兜底已按 A 裁定移除，不再属于仓库意图」。
@@ -55,7 +55,6 @@ Merge-candidate：`task-granularity-advice.js` 对本草案 Touches 返回 `peer
 - [ ] `git diff --stat develop...HEAD -- goals/` 恰好一行且为 `goals/AC-486-agy-per-run-兜底与前端-棘轮收尾.md` —— 记录侧只改这一条。
 - [ ] `grep -c` 在 `server/modules/providers/tests/agy-resident-only-frontend.test.ts` 顶部注释区对 `AC-486`、`5340060c4`、`agy-perrun-frontend.test.ts` 各 ≥1；且 `git diff -U0 develop...HEAD -- server/modules/providers/tests/agy-resident-only-frontend.test.ts | grep -E '^\+' | grep -v '^+++' | grep -vE '^\+\s*(//|\*|/\*)'` 输出为空（注释-only）。
 - [ ] `npm run typecheck` 退出 0。
-- [ ] 注释落地后重跑 `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-resident-only-frontend.test.ts` 仍 `pass 4` / `fail 0`。
 
 ## DoD
 
