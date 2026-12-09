@@ -587,6 +587,12 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
           type: 'error',
           content: msg.content || 'Unknown error',
           timestamp: msg.timestamp,
+          // The frame's machine-readable half travels beside the sentence when
+          // it has one: a provider that sent no code/details adds no key here,
+          // so an ordinary error stays exactly the one-line row it was.
+          ...(msg.code !== undefined ? { errorCode: msg.code } : {}),
+          ...(msg.statusCode !== undefined ? { errorStatusCode: msg.statusCode } : {}),
+          ...(msg.details !== undefined ? { errorDetails: msg.details } : {}),
           ...sharedMetadata,
         });
         break;

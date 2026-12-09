@@ -258,6 +258,23 @@ export type ChatMessage = {
   subagentActivity?: SubagentActivity[];
   /** Stored memory this reply drew on, shown as a footnote beneath it. */
   memoryCitations?: MemoryCitation[];
+  /**
+   * The machine-readable half of a provider error row, carried from a
+   * `kind: 'error'` frame that named one.
+   *
+   * The frame publishes the stable `code`, the HTTP-shaped `statusCode` and the
+   * provider's structured `details` beside the human sentence in `content`
+   * (for an ACP timeout: `mode`, elapsed time, time since the last frame and the
+   * tool calls still in flight). Reading only `content` draws all three timeout
+   * instruments the same and leaves "is it still working?" unanswerable, so the
+   * three travel here and the row can disclose them. They are absent on an
+   * error that never carried them — a plain sentence stays a plain row.
+   */
+  errorCode?: string;
+  /** The HTTP-shaped status the provider attached to the error, when it sent one. */
+  errorStatusCode?: number;
+  /** The provider's structured error details, shown as a key/value disclosure under the row. */
+  errorDetails?: Record<string, unknown>;
   /** Lifecycle the provider reported for this tool call, when it reports one; otherwise the status is inferred from whether a result has arrived. */
   toolStatus?: string;
   /**
@@ -448,6 +465,16 @@ export type NormalizedMessage = {
   // kind-specific fields (flat for simplicity)
   role?: 'user' | 'assistant';
   content?: string;
+  /**
+   * The machine-readable half a provider attaches to a `kind: 'error'` frame,
+   * beside the human sentence in `content`. `agyFailureFrameExtras` spreads the
+   * stable `code`, the HTTP-shaped `statusCode` and the provider's structured
+   * `details` onto the frame's top level (and adds no key when it has none), so
+   * these are the wire names and are read as-is by the normalizer.
+   */
+  code?: string;
+  statusCode?: number;
+  details?: Record<string, unknown>;
   /**
    * Mirrors optional transcript metadata from the server.
    *
