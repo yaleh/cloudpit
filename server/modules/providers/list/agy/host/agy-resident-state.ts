@@ -48,6 +48,14 @@ export type AgyPendingTurn = {
   resolve: (outcome: AgyTurnOutcome) => void;
 };
 
+/** One model id the live ACP session advertises it will accept. */
+export type AgyAdvertisedModel = {
+  /** The id `session/set_model` accepts (the catalog's `modelId`). */
+  id: string;
+  /** The human label the ACP server advertised, when it sent one. */
+  name?: string;
+};
+
 export type AgyResidentSession = {
   appSessionId: string;
   /** The manager's host id this session is bound to. */
@@ -66,6 +74,14 @@ export type AgyResidentSession = {
   cwd: string;
   /** Which model the live session is set to, so a turn only reconfigures on change. */
   modelId: string | null;
+  /**
+   * The model ids the live ACP session advertised, captured from
+   * `session/new`/`session/load`, or `null` when the reply omitted the field.
+   *
+   * This is the authority at dispatch time: an id that is not here is never
+   * handed to `session/set_model`, which answers `-32602 Unknown model ID`.
+   */
+  availableModels: AgyAdvertisedModel[] | null;
   /** The turn in flight, or null. ACP itself is one prompt at a time. */
   pending: AgyPendingTurn | null;
   /** Serial for the per-turn stream block key. */
@@ -98,6 +114,7 @@ export function createAgyResidentSession(input: {
     providerSessionLoaded: false,
     cwd: input.cwd,
     modelId: null,
+    availableModels: null,
     pending: null,
     turnSerial: 0,
     turnLeaseRunId: null,

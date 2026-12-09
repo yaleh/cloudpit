@@ -33,6 +33,14 @@ import {
 import {
   agyFailureFrameExtras, agyTurnFailure, formatAgyPromptFailure,
 } from '@/modules/providers/list/agy/host/agy-turn-failure.js';
+import {
+  AGY_MODEL_SET_FAILED,
+  type AgyTurnModelResolution,
+  agyModelErrorFrame,
+  agyModelFallbackFrame,
+  normalizeAgyAdvertisedModels,
+  resolveAgyTurnModel,
+} from '@/modules/providers/list/agy/host/agy-turn-model-resolution.js';
 import type { SessionHostManager } from '@/modules/session-hosts/index.js';
 import type { IProviderHostDriver, IProviderHostDriverSink } from '@/shared/interfaces.js';
 import type {
@@ -47,7 +55,7 @@ import type {
   ProviderRuntimeWriter,
   SessionBinding,
 } from '@/shared/types.js';
-import { AppError, createCompleteMessage, createNormalizedMessage } from '@/shared/utils.js';
+import { AppError, createCompleteMessage } from '@/shared/utils.js';
 
 /**
  * The manager face this driver needs to open a session's own process.
@@ -349,19 +357,11 @@ export class AgyHostDriver implements IProviderHostDriver {
     }
     let applied = false;
     if (patch.model && patch.model !== session.modelId) {
-      // A custom/legacy id has no ACP row: `session/set_model` would answer
-      // `-32602 Unknown model ID` and fail the reconfigure. Fall back to the
-      // built-in the catalog resolves and report the substitution on the live
-      // turn's writer when one is in flight. A gateway session skips the
-      // fallback for the same reason its turns do: its id is the profile's own.
-      const model = this.gatewayAuthFor(host.hostId)
-        ? patch.model
-        : this.resolveResidentModel(patch.model, this.activeTurns.get(appSessionId)?.writer ?? null);
-      if (model && model !== session.modelId) {
-        await client.setModel(session.sessionId, model);
-        session.modelId = model;
-        applied = true;
-      }
+      // The live advertised list decides whether the requested id can be selected.
+      const before = session.modelId;
+      const writer = this.activeTurns.get(appSessionId)?.writer ?? null;
+      await this.applyTurnModel(client, session, session.sessionId, patch.model, writer, host.hostId, null);
+      applied = session.modelId !== before;
     }
     if (patch.permissionMode) {
       await client.setMode(session.sessionId, agyResidentModeId(patch.permissionMode));
@@ -466,6 +466,8 @@ export class AgyHostDriver implements IProviderHostDriver {
     lastStopReason: string | null;
     /** The commands the ACP server advertised for this conversation, or null. */
     availableCommands: ProviderCommand[] | null;
+    /** The model ids the live ACP session advertised, or null when the reply omitted them. */
+    availableModels: AgyResidentSession['availableModels'];
     busy: boolean;
   } {
     const session = this.requireSession(appSessionId);
@@ -476,6 +478,7 @@ export class AgyHostDriver implements IProviderHostDriver {
       modelId: session.modelId,
       lastStopReason: session.lastStopReason,
       availableCommands: session.availableCommands,
+      availableModels: session.availableModels,
       busy: session.pending !== null,
     };
   }
@@ -597,36 +600,33 @@ export class AgyHostDriver implements IProviderHostDriver {
     return connection;
   }
 
-  /**
-   * Resolves a requested model id to one the resident ACP session can select.
-   *
-   * Custom model ids are not selectable in resident mode (agy 1.5.25 answers
-   * `Unknown model ID`) and per-run — the only path that accepted them — was
-   * removed. A legacy session or stale picker choice therefore falls back to
-   * the catalog's built-in default and receives a visible warning frame; it
-   * must NOT throw, because that would fail the turn instead of answering it
-   * with the default.
-   */
-  private resolveResidentModel(
-    requestedModel: string | null,
-    writer: ProviderRuntimeWriter | null,
-  ): string | null {
-    if (!requestedModel) {
-      return null;
+  /** Resolves the requested model against the live advertised list and applies it. */
+  private async applyTurnModel(
+    client: AgyAcpClient, session: AgyResidentSession, acpSessionId: string,
+    requestedModel: string | null, writer: ProviderRuntimeWriter | null,
+    hostId: string, serviceProfileId: string | null,
+  ): Promise<AgyTurnModelResolution> {
+    const resolution = resolveAgyTurnModel({
+      requestedModel, currentModelId: session.modelId, advertisedModels: session.availableModels,
+      route: this.gatewayAuthFor(hostId) ? 'gateway' : 'official',
+      builtinFallback: requestedModel ? this.resolveBuiltinModel(requestedModel) : '',
+    });
+    if (resolution.action === 'fallback' || (resolution.action === 'set' && resolution.fallback)) {
+      writer?.send(agyModelFallbackFrame({ requestedModel: resolution.requestedModel, resolvedModel: resolution.modelId, serviceProfileId }));
     }
-    const resolved = this.resolveBuiltinModel(requestedModel);
-    if (resolved !== requestedModel && writer) {
-      writer.send(createNormalizedMessage({
-        kind: 'status',
-        status: 'model_fallback',
-        provider: 'agy',
-        sessionId: null,
-        content: `Model "${requestedModel}" is not available to Antigravity resident sessions; using "${resolved}".`,
-        requestedModel,
-        resolvedModel: resolved,
-      }));
+    const selects = resolution.action === 'set' || resolution.action === 'fallback';
+    if (selects && resolution.modelId !== session.modelId) {
+      try {
+        await client.setModel(acpSessionId, resolution.modelId);
+        session.modelId = resolution.modelId;
+      } catch (error) {
+        // A set_model the live catalog still refused: report it and let the
+        // dispatch layer emit the terminal complete.
+        writer?.send(agyModelErrorFrame({ sessionId: acpSessionId, code: AGY_MODEL_SET_FAILED, requestedModel: resolution.requestedModel, supportedModels: [], serviceProfileId }));
+        throw error;
+      }
     }
-    return resolved;
+    return resolution;
   }
 
   /** Runs one turn to its terminal signal and forwards its frames to `writer`. */
@@ -645,17 +645,14 @@ export class AgyHostDriver implements IProviderHostDriver {
     const client = this.clientFor(host.hostId);
     const acpSessionId = await this.ensureProviderSession(client, session, turn, writer);
     const requestedModel = agyResidentModel(turn.options ?? {});
-    // A gateway session's model id is the profile's own catalog row, which the
-    // official built-in catalog does not advertise; remapping it onto the
-    // official default would silently run a different model than the row bound.
-    // The id is validated against the profile catalog when the selection is
-    // stored, so it is passed through verbatim and a refusal fails the turn.
-    const model = this.gatewayAuthFor(host.hostId)
-      ? requestedModel
-      : this.resolveResidentModel(requestedModel, writer);
-    if (model && model !== session.modelId) {
-      await client.setModel(acpSessionId, model);
-      session.modelId = model;
+    const serviceProfileId = typeof turn.options?.serviceProfileId === 'string' ? turn.options.serviceProfileId : null;
+    // The live session's advertised list is the authority: an id it did not
+    // advertise is never handed to `session/set_model`.
+    const resolution = await this.applyTurnModel(client, session, acpSessionId, requestedModel, writer, host.hostId, serviceProfileId);
+    if (resolution.action === 'error') {
+      writer?.send(agyModelErrorFrame({ sessionId: acpSessionId, ...resolution, serviceProfileId }));
+      writer?.send(createCompleteMessage({ provider: 'agy', sessionId: appSessionId, actualSessionId: acpSessionId, exitCode: 1 }));
+      return;
     }
 
     // A turn's stream identity carries two levels: the turn, then the segment.
@@ -782,6 +779,9 @@ export class AgyHostDriver implements IProviderHostDriver {
     if (typeof currentModelId === 'string' && !session.modelId) {
       session.modelId = currentModelId;
     }
+    // The live advertised list is the dispatch-time authority; it is re-captured
+    // on every new/load so a catalog rename cannot leave a stale id set.
+    session.availableModels = normalizeAgyAdvertisedModels(result.models?.availableModels);
     return sessionId;
   }
 
