@@ -45,6 +45,8 @@ extra:
 
 真落地判据：在本会话真实页面上，一条由 ceiling 切出的错误行能够展开看到 `code=AGY_ACP_REQUEST_TIMEOUT` 与 `details` 的五个读数（含 `mode=ceiling`、`elapsedMs`、`lastUpdateAgoMs`、`inFlightToolCalls`），截图与文本读数贴进 Evidence；再用**同一个组件**渲染一条无 `details` 的普通错误行，证明未又多画一层空壳。`git diff` 只含 `src/shared/types/chatMessages.ts`、`src/modules/chat-session/hooks/useChatMessages.ts`、`src/modules/chat/transcript/MessageComponent.tsx`、`src/modules/chat-session/hooks/useChatRealtimeHandlers.ts`（若 `protocol_error` 也带上 code）、新判据、本任务文件。
 
+**Round-2 gate repair (2026-12-09).** 上一条列表仍成立（未新增文件）：oversize ratchet 拒收首次落地（`MessageComponent.tsx` 825 行），披露块被压到 797 行，行为不变。另有两个 collateral 文件是被仓库门（不是本机制）要求的：develop 侧重构 `82a05283b` 把 `useTranscriptScrollController` 搬进 `src/modules/chat-session/hooks/` 时没有从 `src/modules/chat-session/index.ts` 导出，于是 `transcriptScrollOwnership.test.tsx` 跨模块深导入，`npm run lint` 在 develop 本身上就 EXIT=1；lint 阶段没有 baseline A/B 重跑，这条既存红会直接卡住本任务。修法是补 barrel 导出 + 测试改走 barrel（两条均已作为 collateral 写进 Touches），没有其它范围改动。
+
 ## Evidence
 
 **AC1 — 红 → 绿（判据文件 `src/modules/chat/tests/errorRowDetails.test.tsx`，3 tests）。**
@@ -71,8 +73,7 @@ extra:
 
 **AC4 — 既有契约。** `npx vitest run src/modules/chat/tests/voiceErrorMessages.test.tsx src/modules/chat/tests/voiceErrorNoticePersistence.test.tsx` → `Test Files 2 passed (2) / Tests 12 passed (12)`，exit 0（14.96s）。另跑相邻判据 `chatRealtimeIgnoresActivityHeartbeat.test.tsx` + `useChatMessages.test.ts` → 2 files / 10 tests passed，exit 0（protocol_error 分支与归一化层未被改坏）。
 
-**AC5 — 真实浏览器 + 真实 MCP，临时探针（本会话无可用超时行，按 AC 的替代臂）。**
-为什么本会话没有可用的超时行：错误行是 live-only —— `appendRealtime` 才建行，而历史归一化没有 error 行（`server/modules/providers/list/agy/sessions/agy-transcript-normalize.ts` 无 error 分支），所以新加载的会话页面不可能回放出该帧；live 帧本身不落盘。
+**AC5 — 真实浏览器 + 真实 MCP，临时探针（本会话无可用超时行，按 AC 的替代臂）。** 为什么本会话没有可用的超时行：错误行是 live-only —— `appendRealtime` 才建行，而历史归一化没有 error 行（`server/modules/providers/list/agy/sessions/agy-transcript-normalize.ts` 无 error 分支），所以新加载的会话页面不可能回放出该帧；live 帧本身不落盘。
 因此按 AC 允许的临时探针：在 gitignored 的 `tmp/error-row-probe/` 起一个页面，挂载**产品**的 `MessageComponent` 与 `normalizedToChatMessages`，输入 ceiling 帧；由 worktree 的 vite dev（`--port 5291`，`VITE_CACHE_DIR` 私有）提供页面；由**真实** Playwright MCP（`npx @playwright/mcp@latest --headless --isolated --allowed-hosts 127.0.0.1`，`initialize` 返回 `serverInfo {"name":"Playwright","version":"1.66.0-alpha-2026-11-18"}`）经 stdio JSON-RPC 实际操作：
 - `browser_navigate` → `http://127.0.0.1:5291/tmp/error-row-probe/index.html`（page title `error row details probe`）；
 - `browser_click { target: 'summary' }`；
@@ -82,9 +83,16 @@ extra:
 
 **AC6 — 静态门。** `npm run typecheck` exit 0（`tsc -p tsconfig.json`、`-p server/tsconfig.json`、`-p scripts/tsconfig.json` 三项目均过）。`npx oxlint --config .oxlintrc.json <4 个改动源文件 + 新判据>` exit 0；warning 读数：5 条，全部在 HEAD 基线的同文件同行为既有问题（A/B 实测：编辑前 in-tree 跑同样文件同样 5 条——`useChatMessages.ts:7` 重复 import、`useChatRealtimeHandlers.ts:6` import 分组空行 + `:121/:123` refs-during-render、`MessageComponent.tsx:16` 重复 import），本 diff 新增告警 **0**，新判据文件告警 0。
 
+**Round-2 gate repair — oversize ratchet + lint block（2026-12-09，本回合实测）。**
+
+- `server/shared/tests/architecture-ratchet.test.ts`：合并 develop 后 `npx tsx --test server/shared/tests/architecture-ratchet.test.ts` → `ℹ tests 6 / pass 6 / fail 0`，EXIT=0。`wc -l src/modules/chat/transcript/MessageComponent.tsx` = **797**（上回合 825，门限 800；只压缩披露块的注释/排版，DOM 结构与文本不变 —— `errorRowDetails.test.tsx` 仍 3/3 passed，见下）。
+- 既存 lint 红（修前先在未改动的 develop 检出上复现逐字相同）：`src/modules/chat/tests/transcriptScrollOwnership.test.tsx:8:47: error boundaries(dependencies): Cross-module imports must go through that module's barrel file`；`npm run lint` 在 develop 同样 EXIT=1（只有一个 error，其余是 warning）。根因是 develop 的 `82a05283b` 搬 hook 时漏了 barrel 导出。baseline A/B 只重跑失败文件、不重跑 lint 阶段，故不能豁免 —— 于是本分支带上 collateral：`src/modules/chat-session/index.ts` 补 `export { useTranscriptScrollController } …`，测试改 `from '@/modules/chat-session'`。修后 `npm run lint`（全仓 `oxlint src/ server/ scripts/ shared/`）**EXIT=0**；`transcriptScrollOwnership.test.tsx` 30/30 passed。
+- 合并 develop 后重跑 AC 判据：`bash scripts/with-memory-cap.sh npx vitest run src/modules/chat/tests/errorRowDetails.test.tsx src/modules/chat/tests/voiceErrorMessages.test.tsx src/modules/chat/tests/voiceErrorNoticePersistence.test.tsx` → `Test Files 3 passed (3) / Tests 15 passed (15)`，EXIT=0。`chatRealtimeIgnoresActivityHeartbeat.test.tsx` + `useChatMessages.test.ts` + `transcriptScrollOwnership.test.tsx` → 40/40 passed。
+- `npm run typecheck` EXIT=0（三项目），merge develop 之后复跑。
+
 ## ADR-007 dark axes
 
-L_G server-import-cycle-budget: sccs=[] (files=752 staticEdges=3012 dynamicEdges=4)
+L_G server-import-cycle-budget: sccs=[] files=753 staticEdges=3013 dynamicEdges=4
 
 ## Touches
 
@@ -94,6 +102,8 @@ L_G server-import-cycle-budget: sccs=[] (files=752 staticEdges=3012 dynamicEdges
 - src/modules/chat-session/hooks/useChatRealtimeHandlers.ts
 - src/modules/chat/transcript/MessageComponent.tsx
 - src/modules/chat/tests/errorRowDetails.test.tsx (new)
+- src/modules/chat-session/index.ts (collateral: barrel export for the moved scroll hook; unblocks the pre-existing develop lint red)
+- src/modules/chat/tests/transcriptScrollOwnership.test.tsx (collateral: one-line barrel import for the same lint red)
 
 ## Notes
 
@@ -108,3 +118,4 @@ L_G server-import-cycle-budget: sccs=[] (files=752 staticEdges=3012 dynamicEdges
 - 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat/transcript/MessageComponent.tsx 基线外→825 — 基线外的文件不得超过 800 行 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=lint,server/shared/tests/architecture-ratchet.test.ts,lint,server/shared/tests/architecture-ratchet.test.ts changed=-]
 - run_id：wk-prod-anchor
 - session_id：aef2d1c4-f210-45d3-8aae-4e30104fc4de
+- Round-2（2026-12-09）：上条两处均已处理 —— oversize 825→797（ratchet 6/6 EXIT=0）；lint 的既存 develop 红由 collateral 修复（`npm run lint` EXIT=0）。
