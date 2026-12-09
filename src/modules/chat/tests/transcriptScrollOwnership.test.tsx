@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { NormalizedMessage, Project, ProjectSession } from '@/shared/types';
+import { useTranscriptScrollController } from '@/modules/chat-session/hooks/useTranscriptScrollController';
 
 /**
- * The transcript's scroll position is written from five places coordinated by
- * refs and timers rather than by one owner. These are the two cases where that
- * coordination was observably wrong; both are timing bugs, so they are driven
- * on fake timers rather than by clicking.
+ * The transcript's scroll position used to be written from five places
+ * coordinated by refs and timers rather than by one owner. The behaviour cases
+ * below drive the session hook; the last block drives the controller that now
+ * owns the viewport directly, so the ownership itself — not only its outcomes —
+ * is what is asserted.
  */
 
 vi.mock('@/shared/api', () => ({
@@ -1540,5 +1543,187 @@ describe('search jump ownership', () => {
       0,
       'and must not flash the search highlight on one of its rows',
     );
+  });
+});
+
+/**
+ * The controller as the transcript's only scroll writer, driven without the
+ * session hook: restore and jump placement through its own channel, the detach
+ * it settles, and the listeners/observer it owns for its lifetime.
+ */
+describe('transcript scroll controller ownership', () => {
+  beforeEach(() => {
+    pendingFrames = [];
+    vi.useFakeTimers();
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      pendingFrames.push(callback);
+      return pendingFrames.length;
+    });
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    FakeResizeObserver.latest = null;
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  function renderController(initialTranscript: unknown[] = []) {
+    const scrollHandler = vi.fn();
+    const view = renderHook(
+      ({ transcript }: { transcript: unknown[] }) => useTranscriptScrollController({
+        isActive: true,
+        transcript,
+        isLoadingSessionMessages: false,
+        isPageLoadInFlight: () => false,
+        hasOlderPage: false,
+        paginationBusy: false,
+        sessionKey: 'project-1:session-a',
+        scrollHandlerRef: { current: scrollHandler },
+      }),
+      { initialProps: { transcript: initialTranscript } },
+    );
+    return { ...view, scrollHandler };
+  }
+
+  it('applies a captured reading position through its own single write channel', async () => {
+    const { result, rerender } = renderController([{ id: 'row-0' }]);
+    const container = createResizableContainer(5000, 500);
+    result.current.containerRef.current = container.element;
+
+    // Let the session-open settle finish so its frames cannot be read as the
+    // restore.
+    for (let frame = 0; frame < 6; frame += 1) {
+      act(() => {
+        runFrames();
+      });
+    }
+    container.writes.length = 0;
+
+    const captured = result.current.captureReadingPosition();
+    assert.ok(captured, 'the pane has to yield a reading position');
+    result.current.armRestore(captured);
+
+    // The older page adds 400px above the reader. The restore has to keep the
+    // reading position, which means moving down by exactly that delta: the pane
+    // sat at 5000 − 500 = 4500 and the content is now 5400 tall.
+    container.grow(400);
+    act(() => {
+      rerender({ transcript: [{ id: 'row-0' }, { id: 'older-row' }] });
+    });
+
+    expect(container.writes).toEqual([5000 - 500 + 400]);
+  });
+
+  it('places a jump target through the single writer and settles the detach itself', async () => {
+    const { result } = renderController();
+    const container = createContainer(5000, 500);
+    const target = document.createElement('div');
+    target.setAttribute('data-message-anchor-id', 'anchor-1');
+    target.getBoundingClientRect = () => ({ top: 1000 } as DOMRect);
+    container.element.appendChild(target);
+    result.current.containerRef.current = container.element;
+    container.writes.length = 0;
+
+    act(() => {
+      result.current.beginJump();
+      result.current.placeJump('anchor-1', () => true);
+    });
+    act(() => {
+      runFrames();
+    });
+
+    // Centred on the target, clamped to the pane's own bottom: (4500 + 1000) -
+    // (500 - 0) / 2 = 5250 → clamped to 4500. The write is the controller's, and
+    // the jump settles the intent as detached.
+    expect(container.writes).toEqual([4500]);
+    expect(result.current.isUserScrolledUp).toBe(true);
+    expect(result.current.isReaderDetached()).toBe(true);
+    expect(target.classList.contains('search-highlight-flash')).toBe(true);
+    expect(result.current.isJumpActive()).toBe(true);
+  });
+
+  it('takes a wheel-up over the pane as the reader detaching, and ignores a bare scroll', () => {
+    const { result } = renderController();
+    const container = createResizableContainer(5000, 500);
+    document.body.appendChild(container.element);
+    try {
+      result.current.containerRef.current = container.element;
+
+      // The browser's own scroll: no input in front of it, so no intent.
+      act(() => {
+        container.element.dispatchEvent(new Event('scroll'));
+      });
+      expect(result.current.isUserScrolledUp).toBe(false);
+
+      // A wheel up aimed at the pane is the user reaching for older content.
+      act(() => {
+        container.element.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
+      });
+      expect(result.current.isUserScrolledUp).toBe(true);
+
+      // And the guarded placement refuses to pull the pane back afterwards.
+      container.scrollTo(container.bottom - 300);
+      container.writes.length = 0;
+      act(() => {
+        result.current.scrollToBottom();
+      });
+      expect(container.writes).toEqual([]);
+    } finally {
+      container.element.remove();
+    }
+  });
+
+  it('owns its listeners and observer for exactly its lifetime', () => {
+    const { result, unmount } = renderController();
+    const content = document.createElement('div');
+    act(() => {
+      result.current.contentRef(content);
+    });
+    const observer = FakeResizeObserver.latest;
+    assert.ok(observer, 'the content column installs an observer');
+    expect(observer.observed).toEqual([content]);
+
+    const removed: string[] = [];
+    const removeListener = window.removeEventListener.bind(window);
+    const spy = vi.spyOn(window, 'removeEventListener').mockImplementation((type, ...rest) => {
+      removed.push(type);
+      return removeListener(type, ...rest as [EventListenerOrEventListenerObject, boolean | EventListenerOptions | undefined]);
+    });
+    try {
+      unmount();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(removed).toContain('wheel');
+    expect(removed).toContain('scroll');
+    expect(removed).toContain('keydown');
+
+    // The ref callback's null call is the observer tear-down.
+    act(() => {
+      result.current.contentRef(null);
+    });
+    expect(observer.observed).toEqual([]);
+  });
+});
+
+/**
+ * The boundary the refactor has to keep: the controller is the scroll writer and
+ * never touches the session store; the session hook keeps the store and the
+ * pagination reads, but no `scrollTop` write of its own.
+ */
+describe('viewport ownership boundary', () => {
+  const readModule = (relative: string) =>
+    readFileSync(new URL(relative, import.meta.url), 'utf8');
+
+  it('keeps the store out of the controller and every scrollTop write in it', () => {
+    const controller = readModule('../../chat-session/hooks/useTranscriptScrollController.ts');
+    const session = readModule('../../chat-session/hooks/useChatSessionState.ts');
+
+    expect(controller).not.toMatch(/useSessionStore|sessionStore|loadWindowAround|fetchMore/);
+    expect(controller).toMatch(/container\.scrollTop = next;/);
+    expect(session).toMatch(/sessionStore\.fetchMore/);
+    expect(session).not.toMatch(/\.scrollTop\s*=/);
   });
 });
