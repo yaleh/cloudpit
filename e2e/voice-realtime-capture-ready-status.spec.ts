@@ -29,6 +29,7 @@ import path from 'node:path';
 import { expect, request, test, type APIRequestContext, type Page } from '@playwright/test';
 
 import { startScriptedUpstream, type ScriptedUpstreamServer } from './voiceRealtimeScriptedUpstream';
+import { publishVoiceUpstreamEndpoint } from './support/voice-upstream-endpoint';
 
 /** This run's throwaway data directory, published by playwright.config.ts. */
 const DATA_DIR = process.env.QUAY_E2E_DATA_DIR!;
@@ -128,12 +129,9 @@ test.describe('the capture reading is the attribute, not the words on the status
     if (!clientUrl) throw new Error('playwright.config.ts must give this project a baseURL');
     const fixtureHome = process.env.QUAY_E2E_DEBUG_AGENT_HOME;
     if (!fixtureHome) throw new Error('playwright.config.ts must publish QUAY_E2E_DEBUG_AGENT_HOME');
-    const upstreamPort = Number(process.env.QUAY_E2E_VOICE_REALTIME_PORT);
-    if (!Number.isInteger(upstreamPort) || upstreamPort <= 0) {
-      throw new Error('playwright.config.ts must publish QUAY_E2E_VOICE_REALTIME_PORT for this selection');
-    }
 
-    upstream = await startScriptedUpstream(upstreamPort);
+    upstream = await startScriptedUpstream(0);
+    publishVoiceUpstreamEndpoint(upstream.port());
 
     const workspace = path.join(fixtureHome, 'voice-capture-ready-workspace');
     const workspaceName = path.basename(workspace);

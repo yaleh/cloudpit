@@ -475,6 +475,13 @@ export {
 // with the environment kept as the escape hatch). The proxy reads it again for the per-connection
 // instructions. Kept on the barrel because the composition root is outside this module and must not
 // deep-import it.
+// The criterion-only upstream endpoint seam (AC-323): a fixed address, or a file the spec writes
+// AFTER its listener is bound. Read per connection by the composition root.
+export {
+  resolveVoiceRealtimeEndpoint,
+  VOICE_REALTIME_ENDPOINT_ENV,
+  VOICE_REALTIME_ENDPOINT_FILE_ENV,
+} from './connection/voice-realtime-endpoint.js';
 export {
   loadVoiceRealtimeSettings,
   readVoiceRealtimeRuntimeConfig,
