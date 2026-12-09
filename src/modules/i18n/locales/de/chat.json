@@ -335,6 +335,13 @@
     "voiceSegmentLostConnection": "Die Sprachverbindung wurde getrennt — dieser Teil wurde nicht gesendet."
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "Dienstprofil wechseln?",
+      "description": "Dieses Modell läuft unter dem Profil „{{profile}}“. Der Wechsel beendet den aktuellen Antigravity-Prozess und lädt dieselbe Unterhaltung unter diesem Profil neu; der Verlauf bleibt erhalten.",
+      "confirm": "Profil wechseln",
+      "cancel": "Abbrechen",
+      "busy": "Der aktuelle Durchlauf läuft noch — wechsle das Profil, wenn er beendet ist."
+    },
     "editing": {
       "title": "Ersetzt eine frühere Nachricht",
       "filesNotReverted": "bereits geänderte Dateien werden nicht zurückgesetzt",

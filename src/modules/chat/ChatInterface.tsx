@@ -8,6 +8,7 @@ import { PermissionContext } from '@/modules/chat-session';
 import { MarkdownWorkspaceContext } from '@/modules/chat-session';
 import { api } from '@/shared/api';
 import { PROVIDER_DESCRIPTORS } from '@/shared/constants';
+import { readModelOptionProviderId } from '@/shared/utils';
 import type {
   ChatMessage,
   ChatReplayCursorMap,
@@ -200,6 +201,7 @@ function ChatInterface({
     providerModelsLoading,
     providerModelActions,
     selectProviderModel,
+    rebindProviderServiceProfile,
     selectProviderEffort,
     resolvePermissionModeForProvider,
     supportsMessageEditing,
@@ -454,6 +456,21 @@ function ChatInterface({
    * on `ChatComposer` exists to prevent.
    */
   const [voiceEntryNotice, setVoiceEntryNotice] = useState<string | null>(null);
+
+  /**
+   * The cross-profile model pick waiting for an explicit confirmation.
+   *
+   * Choosing a model another service profile advertises does not change the
+   * session silently: the process has to be re-opened under that profile, so
+   * the pick is held here until the person confirms in the dialog below.
+   */
+  const [pendingServiceProfileRebind, setPendingServiceProfileRebind] = useState<{
+    model: string;
+    serviceProfileId: string;
+    profileLabel: string;
+  } | null>(null);
+  /** A failed or refused model change, shown above the composer (`role="alert"`). */
+  const [modelSelectionNotice, setModelSelectionNotice] = useState<string | null>(null);
 
   // A brand-new conversation (New Session, no row allocated yet) has no id to
   // bind a voice connection to. The server keys `session_send` on the id, so
@@ -1101,23 +1118,99 @@ function ChatInterface({
     projectId: selectedProject?.projectId ?? null,
   }), [selectedProject?.projectId]);
 
+  /** The visible sentence for a refused model change, including the server's code. */
+  const describeModelSelectionFailure = useCallback((error: unknown) => {
+    const code = (error as { code?: string }).code;
+    const message = error instanceof Error ? error.message : String(error);
+    return code
+      ? t('composer.serviceProfileRebind.failedWithCode', {
+        code,
+        message,
+        defaultValue: '{{code}}: {{message}}',
+      })
+      : t('composer.serviceProfileRebind.failed', {
+        message,
+        defaultValue: '{{message}}',
+      });
+  }, [t]);
+
   // A composer pick becomes the default for new chats and, when a session is
   // open, is recorded against that session so reopening it restores this model.
+  // A cross-profile agy pick is NOT a model switch: it opens the confirm dialog
+  // instead, and only the confirmation closes the host and rebinds the profile.
   const handleSelectComposerModel = useCallback(async (
     model: string,
     modelProviderId?: string | null,
   ) => {
+    setModelSelectionNotice(null);
     try {
-      await selectProviderModel(
+      const result = await selectProviderModel(
         provider,
         model,
         currentSessionId || selectedSession?.id || null,
         modelProviderId ?? null,
       );
+      if (result.scope !== 'rebind-required') {
+        return;
+      }
+      if (isProcessing) {
+        setModelSelectionNotice(t('composer.serviceProfileRebind.busy', {
+          defaultValue: 'The current turn is still running — switch profiles after it finishes.',
+        }));
+        return;
+      }
+      const target = modelProviderId ?? null;
+      const offer = currentProviderModelOptions.find((option) => (
+        option.value === model && readModelOptionProviderId(option) === target
+      ));
+      setPendingServiceProfileRebind({
+        model,
+        serviceProfileId: result.serviceProfileId,
+        profileLabel: offer?.binding?.label ?? result.serviceProfileId,
+      });
     } catch (error) {
-      console.error('Error changing the active session model:', error);
+      setModelSelectionNotice(describeModelSelectionFailure(error));
     }
-  }, [currentSessionId, provider, selectProviderModel, selectedSession?.id]);
+  }, [
+    currentProviderModelOptions,
+    currentSessionId,
+    describeModelSelectionFailure,
+    isProcessing,
+    provider,
+    selectProviderModel,
+    selectedSession?.id,
+    t,
+  ]);
+
+  // The confirmed half of a cross-profile pick: close, atomic rebind, move the
+  // composer. A failure stays visible instead of collapsing to console.error.
+  const confirmServiceProfileRebind = useCallback(async () => {
+    const pending = pendingServiceProfileRebind;
+    setPendingServiceProfileRebind(null);
+    if (!pending) {
+      return;
+    }
+    const sessionId = currentSessionId || selectedSession?.id || null;
+    if (!sessionId) {
+      return;
+    }
+    setModelSelectionNotice(null);
+    try {
+      await rebindProviderServiceProfile(provider, sessionId, {
+        model: pending.model,
+        serviceProfileId: pending.serviceProfileId,
+      });
+    } catch (error) {
+      setModelSelectionNotice(describeModelSelectionFailure(error));
+    }
+  }, [
+    currentSessionId,
+    describeModelSelectionFailure,
+    pendingServiceProfileRebind,
+    provider,
+    rebindProviderServiceProfile,
+    selectedSession?.id,
+  ]);
 
   const handleSelectComposerEffort = useCallback(async (effort: string) => {
     try {
@@ -1292,6 +1385,59 @@ function ChatInterface({
             </div>
           )}
 
+          {/* A refused model change or profile switch is stated above the composer,
+              with the server's own code, rather than swallowed by console.error. */}
+          {modelSelectionNotice && (
+            <div
+              role="alert"
+              data-testid="model-selection-notice"
+              className="mx-3 mb-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs leading-snug text-amber-900 dark:text-amber-200"
+            >
+              {modelSelectionNotice}
+            </div>
+          )}
+
+          {/* Cross-profile agy pick: the explicit confirmation that closes the
+              current Antigravity process and re-opens the same conversation on
+              the chosen profile. Nothing is closed until this is accepted. */}
+          {pendingServiceProfileRebind && (
+            <div
+              role="dialog"
+              aria-label={t('composer.serviceProfileRebind.title', {
+                defaultValue: 'Switch service profile?',
+              })}
+              data-testid="service-profile-rebind-dialog"
+              className="mx-3 mb-2 rounded-lg border border-border bg-card px-3 py-2.5 text-xs leading-snug text-foreground shadow-sm"
+            >
+              <p className="font-medium">
+                {t('composer.serviceProfileRebind.title', { defaultValue: 'Switch service profile?' })}
+              </p>
+              <p className="mt-1 text-muted-foreground">
+                {t('composer.serviceProfileRebind.description', {
+                  profile: pendingServiceProfileRebind.profileLabel,
+                  defaultValue:
+                    'This model runs under the {{profile}} profile. Switching closes the current Antigravity process and reloads this same conversation on that profile; the history is kept.',
+                })}
+              </p>
+              <div className="mt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPendingServiceProfileRebind(null)}
+                  className="rounded-md px-2 py-1 text-muted-foreground transition-colors hover:bg-muted"
+                >
+                  {t('composer.serviceProfileRebind.cancel', { defaultValue: 'Cancel' })}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { void confirmServiceProfileRebind(); }}
+                  className="rounded-md bg-primary px-2 py-1 font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                >
+                  {t('composer.serviceProfileRebind.confirm', { defaultValue: 'Switch profile' })}
+                </button>
+              </div>
+            </div>
+          )}
+
           {isActive && composerMode === 'voice' ? (
             <VoiceRealtimeBar
               voice={voice}
@@ -1457,7 +1603,17 @@ function ChatInterface({
         activeProvider={provider}
         activeProviderModel={currentProviderModel}
         currentSessionId={currentSessionId || selectedSession?.id || null}
-        onSelectProviderModel={selectProviderModel}
+        onSelectProviderModel={async (targetProvider, model, sessionId) => {
+          const result = await selectProviderModel(targetProvider, model, sessionId);
+          if (result.scope === 'rebind-required') {
+            // This panel has no confirmation surface; the composer's model menu
+            // is where a profile change is confirmed. Say so instead of writing.
+            throw new Error(
+              'This model runs under another service profile; switch it from the composer model menu.',
+            );
+          }
+          return result;
+        }}
       />
     </PermissionContext.Provider>
   );

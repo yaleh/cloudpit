@@ -666,6 +666,28 @@ export const apiCore = {
       post(`/api/providers/${provider}/sessions/${encodeURIComponent(sessionId)}/active-effort`, {
         effort,
       }),
+    /**
+     * The explicit agy service-profile rebind: the same conversation moves to a
+     * model the SAME assistant advertises under a DIFFERENT profile.
+     *
+     * This is a separate operation rather than a model write because it changes
+     * the endpoint/account the conversation runs under. `closeHost: true` asks
+     * the server to end an idle resident host itself (a busy one is refused);
+     * the composer's confirm step closes first and then asks for the rebind.
+     */
+    setSessionServiceProfile: (
+      provider: string,
+      sessionId: string,
+      profile: { serviceProfileId: string; model: string; closeHost?: boolean },
+    ) =>
+      post(
+        `/api/providers/${encodeURIComponent(provider)}/sessions/${encodeURIComponent(sessionId)}/service-profile`,
+        {
+          serviceProfileId: profile.serviceProfileId,
+          model: profile.model,
+          ...(profile.closeHost === true ? { closeHost: true } : {}),
+        },
+      ),
 
     mcpServers: (
       provider: string,

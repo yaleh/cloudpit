@@ -350,6 +350,13 @@
     "voiceSegmentLostConnection": "음성 연결이 닫혔습니다 — 이 부분은 전송되지 않았습니다."
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "서비스 프로필을 전환할까요?",
+      "description": "이 모델은 '{{profile}}' 프로필에서 실행됩니다. 전환하면 현재 Antigravity 프로세스가 종료되고 같은 대화가 해당 프로필에서 다시 로드됩니다. 기록은 유지됩니다.",
+      "confirm": "프로필 전환",
+      "cancel": "취소",
+      "busy": "현재 턴이 아직 실행 중입니다. 이 턴이 끝난 후 프로필을 전환하세요."
+    },
     "editing": {
       "title": "이전 메시지를 교체하는 중",
       "filesNotReverted": "이미 변경된 파일은 되돌리지 않습니다",

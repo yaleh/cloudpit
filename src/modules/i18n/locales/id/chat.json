@@ -220,6 +220,13 @@
     }
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "Ganti profil layanan?",
+      "description": "Model ini berjalan di bawah profil «{{profile}}». Mengganti akan menutup proses Antigravity saat ini dan memuat ulang percakapan yang sama pada profil itu; riwayat tetap disimpan.",
+      "confirm": "Ganti profil",
+      "cancel": "Batal",
+      "busy": "Giliran saat ini masih berjalan — ganti profil setelah selesai."
+    },
     "reasoning": "Penalaran",
     "model": "Model",
     "effortDefault": "Default",
