@@ -3,7 +3,7 @@ id: gap-chat-error-row-drops-machine-readable-failure
 title: "错误行只取 content：服务端已经在 `kind: error` 帧上洒了 code/statusCode/details（ceiling
   臂带 mode/elapsedMs/lastUpdateAgoMs/inFlightToolCalls），客户端 `useChatMessages` 的
   `case 'error'` 全丢，于是超时页面只说一句话、无法区分三种超时仪"
-status: ready
+status: done
 labels:
   - gap
   - defect

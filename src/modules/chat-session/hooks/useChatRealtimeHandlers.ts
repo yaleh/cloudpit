@@ -438,6 +438,15 @@ export function useChatRealtimeHandlers({
               provider,
               kind: 'error',
               content: String(msg.error || 'Request failed'),
+              // The frame can name the failure's stable code (and, when the
+              // host had structured detail, its status and details). They are
+              // carried on rather than flattened into the sentence so the row
+              // has something machine-readable to disclose.
+              ...(typeof msg.code === 'string' ? { code: msg.code } : {}),
+              ...(typeof msg.statusCode === 'number' ? { statusCode: msg.statusCode } : {}),
+              ...(msg.details && typeof msg.details === 'object'
+                ? { details: msg.details as Record<string, unknown> }
+                : {}),
             } as NormalizedMessage);
           }
           return;

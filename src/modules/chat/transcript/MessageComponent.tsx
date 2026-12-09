@@ -134,6 +134,39 @@ function collapseToSingleLine(text: string): string {
 }
 
 /**
+ * Whether an error row carries anything machine-readable to disclose. The frame
+ * publishes `code`/`statusCode`/`details` only when the provider had them, so a
+ * plain error row keeps its one line and draws no empty disclosure.
+ */
+function hasErrorMachineFields(message: ChatMessage): boolean {
+  return message.type === 'error'
+    && (message.errorCode !== undefined
+      || message.errorStatusCode !== undefined
+      || (message.errorDetails !== undefined && Object.keys(message.errorDetails).length > 0));
+}
+
+const ERROR_DETAIL_LINE = 'whitespace-pre-wrap break-words font-mono text-xs text-gray-500 dark:text-gray-400';
+
+/** One detail value as a single readable token; structured values as compact JSON. */
+function formatErrorDetailValue(value: unknown): string {
+  if (value === null) return 'null';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  try { return JSON.stringify(value) ?? String(value); } catch { return String(value); }
+}
+
+/** The closed summary: the stable code and, when the provider named it, the failed instrument. */
+function errorDetailsSummary(message: ChatMessage): string {
+  const parts: string[] = [];
+  if (message.errorCode) parts.push(`code=${message.errorCode}`);
+  const mode = message.errorDetails?.mode;
+  if (mode !== undefined) parts.push(`mode=${formatErrorDetailValue(mode)}`);
+  // Only when details came without either a code or a named instrument.
+  if (parts.length === 0) parts.push(`details=${Object.keys(message.errorDetails ?? {}).length}`);
+  return parts.join(' · ');
+}
+
+/**
  * The sentence a divider shows for the trigger behind a turn.
  *
  * Read from the locale at render time rather than kept as prose here: which words
@@ -695,6 +728,28 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                   );
                 })()}
               </div>
+            )}
+
+            {/* A row that named a code/status/details shows them beside the
+                sentence: the three ACP timeout instruments differ in exactly
+                these fields. A row carrying nothing draws nothing. */}
+            {hasErrorMachineFields(message) && (
+              <details className="ml-3.5 mt-0.5" data-error-details="true">
+                <summary className="cursor-pointer text-xs text-gray-500 hover:text-foreground dark:text-gray-400">
+                  {errorDetailsSummary(message)}
+                </summary>
+                <ul className="mt-1 space-y-0.5">
+                  {message.errorCode !== undefined && (
+                    <li className={ERROR_DETAIL_LINE} data-error-code={message.errorCode}>{`code=${message.errorCode}`}</li>
+                  )}
+                  {message.errorStatusCode !== undefined && (
+                    <li className={ERROR_DETAIL_LINE}>{`statusCode=${message.errorStatusCode}`}</li>
+                  )}
+                  {Object.entries(message.errorDetails ?? {}).map(([key, value]) => (
+                    <li key={key} className={ERROR_DETAIL_LINE}>{`${key}=${formatErrorDetailValue(value)}`}</li>
+                  ))}
+                </ul>
+              </details>
             )}
 
             {/* Outside the branches on purpose: a provider can cite memory on a

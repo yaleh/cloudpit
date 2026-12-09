@@ -5,7 +5,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { NormalizedMessage, Project, ProjectSession } from '@/shared/types';
-import { useTranscriptScrollController } from '@/modules/chat-session/hooks/useTranscriptScrollController';
+import { useTranscriptScrollController } from '@/modules/chat-session';
 
 /**
  * The transcript's scroll position used to be written from five places

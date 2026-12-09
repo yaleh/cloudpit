@@ -68,3 +68,4 @@ export { usePermission } from '@/modules/chat-session/context/PermissionContext'
 export { useSessionActivity } from '@/modules/chat-session/hooks/useSessionActivity';
 export { useSessionStore } from '@/modules/chat-session/hooks/useSessionStore';
 export { useTaskByToolUseId } from '@/modules/chat-session/hooks/useSessionActivity';
+export { useTranscriptScrollController } from '@/modules/chat-session/hooks/useTranscriptScrollController';
