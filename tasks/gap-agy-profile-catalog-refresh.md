@@ -43,6 +43,11 @@ The gateway profile catalog is discovered through an ACP child and cached for fi
 
 Use a fake catalog source that returns an old list first and a new list after the gateway changes. Drive a real turn with the old model, show the failure path triggers invalidation, and read the next `GET /api/providers/agy/models` (normal and `?refresh=1`) to prove the old id is gone and the new id is present. On a real page, use the fallback/error notice's refresh action and show the model menu updates without a reload; also verify a focus re-read picks up a catalog change made elsewhere. Evidence includes the old/new catalog JSON, the turn failure frame, the menu DOM before/after, and the structured refresh log.
 
+## ADR-007 dark axis
+
+- L_D 该轴仍暗,理由:本任务只新增 provider 内部的缓存失效/刷新读数与路由、前端刷新接线，未改动领域数据依赖，无 L_D 可测读数。
+- L_G server-import-cycle-budget: new_cycles=0（AC4 绿：architecture-ratchet + server-import-cycle-budget 全绿，未新增目录环）
+
 ## Touches
 
 - server/modules/providers/list/agy/agy-models.provider.ts
