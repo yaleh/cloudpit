@@ -334,8 +334,12 @@ export async function dispatchRun(
     // reload silently dropped it. Every provider shares this funnel, so the
     // safety net lives here and is provider-agnostic — but only when the runtime
     // has not already published its own error (a runtime that reports and THEN
-    // throws must not be given a duplicate).
-    if (!run.writer.hasEmittedErrorFrame) {
+    // throws must not be given a duplicate), and only when the run has not
+    // already written its terminal `complete`: an aborted turn's killed process
+    // still rejects, but that run is over (and its `complete: aborted` is the
+    // honest reading), so synthesizing an error row there would turn every
+    // user cancel into a failure.
+    if (!run.writer.hasEmittedErrorFrame && !run.writer.hasEmittedCompleteFrame) {
       run.writer.send(createNormalizedMessage({
         kind: 'error',
         provider,

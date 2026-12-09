@@ -11,7 +11,11 @@
  *       complete (exitCode 1, success false);
  *   (b) a runtime that already published its own error is not given a
  *       duplicate — the frame list carries the provider's code once;
- *   (c) a normal run produces no synthetic error at all.
+ *   (c) a normal run produces no synthetic error at all;
+ *   (d) a run that already wrote its terminal `complete` and only THEN threw
+ *       (the abort path: the killed process rejects after its `complete:
+ *       aborted` is out) is not given a synthetic error — a user cancel must
+ *       not be reported as a failure.
  *
  * The writer, the run registry and the dispatch are the shipped ones; only the
  * provider runtime and the socket are stand-ins, which is how the failure is
@@ -172,5 +176,31 @@ test('(c) a normal run produces no synthetic error', async () => {
     assert.equal(completes.length, 1);
     assert.equal(completes[0].exitCode, 0);
     assert.equal(completes[0].success, true);
+  });
+});
+
+test('(d) a terminal complete followed by a throw is not given a synthetic error', async () => {
+  await withHarness(async (frames) => {
+    await dispatchOnce(frames, createRuntime(async (_provider, _command, _options, writer) => {
+      // The abort shape: the run is already terminal (the abort handler or the
+      // runtime's exit handler wrote `complete: aborted`), then the killed
+      // process rejects. That throw must not add a failure row.
+      writer.send(createCompleteMessage({
+        provider: PROVIDER,
+        sessionId: null,
+        exitCode: 0,
+        aborted: true,
+      }));
+      throw new Error('the killed process rejected after its terminal complete');
+    }));
+
+    assert.equal(
+      errorFrames(frames).length,
+      0,
+      `a run that already reached complete must not get a synthetic error; readings: ${JSON.stringify(frames)}`,
+    );
+    const completes = completeFrames(frames);
+    assert.equal(completes.length, 1, 'the terminal complete is not duplicated');
+    assert.equal(completes[0].aborted, true, 'the terminal frame still reads as an abort');
   });
 });
