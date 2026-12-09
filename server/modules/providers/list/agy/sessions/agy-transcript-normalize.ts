@@ -1,3 +1,4 @@
+import { agyThoughtBlockKey } from '@/modules/providers/list/agy/acp/agy-acp-normalize.js';
 import {
   isAgyTranscriptRow,
   readAgyInboundMessage,
@@ -25,6 +26,17 @@ export type AgyRowContext = {
   sessionId: string | null;
   stepIndex: number;
   timestamp: string;
+  /**
+   * This row's block identity, when the caller knows the turn it belongs to.
+   *
+   * The whole-file reader supplies `<turn>-<segment>` (see
+   * `agy-transcript-reader.ts`); the single-row `normalizeMessage` path never
+   * does. A persisted assistant row that carries the key is addressable by its
+   * turn the same way a live row is (`turnEchoMembership` reads the turn half),
+   * so a page only ever read from history no longer needs a live copy to name
+   * its turns.
+   */
+  blockKey?: string;
 };
 
 const readToolCalls = (row: AnyRecord): Array<{ name: string; args: unknown }> => {
@@ -64,6 +76,7 @@ function createThinkingMessage(row: AnyRecord, context: AgyRowContext): Normaliz
     kind: 'thinking',
     role: 'assistant',
     content: thinking.text,
+    ...(context.blockKey ? { blockKey: agyThoughtBlockKey(context.blockKey) } : {}),
   });
 }
 
@@ -149,6 +162,7 @@ export function normalizeAgyTranscriptRow(
       kind: 'text',
       role: 'assistant',
       content: prose.text,
+      ...(context.blockKey ? { blockKey: context.blockKey } : {}),
     }));
   }
 

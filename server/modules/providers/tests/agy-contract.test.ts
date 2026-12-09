@@ -14,6 +14,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +25,7 @@ import {
   readAgyAcpAvailableCommands,
 } from '@/modules/providers/list/agy/acp/agy-acp-normalize.js';
 import type { AgyAcpUpdate } from '@/modules/providers/list/agy/acp/agy-acp-client.js';
+import { readAgySessionTranscript } from '@/modules/providers/list/agy/sessions/agy-transcript-reader.js';
 
 import {
   MEASURED_AGY_VERSION,
@@ -942,5 +945,188 @@ test('fake headless stream-json reproduces the measured error branches', async (
     );
   } finally {
     await sandbox.dispose();
+  }
+});
+
+test('a history read stamps every persisted assistant row with its turn identity', async () => {
+  // A complete transcript whose last two turns were opened by messages delivered
+  // into the session (a background-task receipt), not by a typed prompt — the
+  // shape that leaves a tail page with assistant rows and no visible user row
+  // once the page window starts past the turn opener. Every assistant row must
+  // come out carrying `agy-<session>-<turn>-<segment>`, the same turn half the
+  // live driver mints, so `turnEchoMembership` can scope a live echo by turn
+  // without a user row in sight.
+  const sessionId = '7b5a9c1d-2e3f-4a5b-8c9d-0e1f2a3b4c5d';
+  const sharedBody = 'the reply both turns happen to give';
+  const stamp = (seconds: number) => new Date(Date.UTC(2026, 11, 9, 2, 15, seconds)).toISOString();
+  const receipt = (task: number, seconds: number) => ({
+    step_index: 0,
+    source: 'MODEL',
+    type: 'SYSTEM_MESSAGE',
+    status: 'DONE',
+    created_at: stamp(seconds),
+    content:
+      'The following is a <SYSTEM_MESSAGE> not actually sent by the user. '
+      + 'It is provided by the system as important information to pay attention to.\n\n'
+      + '<SYSTEM_MESSAGE>\n'
+      + `[Message] timestamp=${stamp(seconds)} sender=${sessionId}/task-${task} `
+      + `priority=MESSAGE_PRIORITY_HIGH content=Task ${task} finished.\n`
+      + '</SYSTEM_MESSAGE>',
+  });
+
+  const rows: Json[] = [
+    {
+      step_index: 0,
+      source: 'USER_EXPLICIT',
+      type: 'USER_INPUT',
+      status: 'DONE',
+      created_at: stamp(0),
+      content: '<USER_REQUEST>\nturn one\n</USER_REQUEST>',
+    },
+    {
+      step_index: 1,
+      source: 'MODEL',
+      type: 'PLANNER_RESPONSE',
+      status: 'DONE',
+      created_at: stamp(1),
+      model: 'gemini-4-hydrogen-high',
+      input_tokens: 120,
+      cache_read_tokens: 0,
+      output_tokens: 12,
+      content: sharedBody,
+    },
+    { ...receipt(1, 2), step_index: 2 },
+    {
+      step_index: 3,
+      source: 'MODEL',
+      type: 'PLANNER_RESPONSE',
+      status: 'DONE',
+      created_at: stamp(3),
+      model: 'gemini-4-hydrogen-high',
+      input_tokens: 140,
+      cache_read_tokens: 0,
+      output_tokens: 12,
+      content: sharedBody,
+    },
+    { ...receipt(2, 4), step_index: 4 },
+    {
+      step_index: 5,
+      source: 'MODEL',
+      type: 'PLANNER_RESPONSE',
+      status: 'DONE',
+      created_at: stamp(5),
+      model: 'gemini-4-hydrogen-high',
+      input_tokens: 160,
+      cache_read_tokens: 0,
+      output_tokens: 12,
+      thinking: 'deciding how to close the third turn',
+      content: sharedBody,
+    },
+    {
+      step_index: 6,
+      source: 'MODEL',
+      type: 'PLANNER_RESPONSE',
+      status: 'DONE',
+      created_at: stamp(6),
+      model: 'gemini-4-hydrogen-high',
+      input_tokens: 180,
+      cache_read_tokens: 0,
+      output_tokens: 20,
+      tool_calls: [{ name: 'run_command', args: { CommandLine: 'true' } }],
+    },
+    {
+      step_index: 7,
+      source: 'MODEL',
+      type: 'GENERIC',
+      status: 'DONE',
+      created_at: stamp(7),
+      content: 'Command exited with code 0.',
+    },
+    {
+      step_index: 8,
+      source: 'MODEL',
+      type: 'PLANNER_RESPONSE',
+      status: 'DONE',
+      created_at: stamp(8),
+      model: 'gemini-4-hydrogen-high',
+      input_tokens: 200,
+      cache_read_tokens: 0,
+      output_tokens: 12,
+      content: 'the closing sentence',
+    },
+  ];
+
+  const sandboxDirectory = await mkdtemp(path.join(os.tmpdir(), 'agy-history-identity-'));
+  const transcriptPath = path.join(sandboxDirectory, 'transcript_full.jsonl');
+  await writeFile(transcriptPath, rows.map((row) => JSON.stringify(row)).join('\n') + '\n');
+
+  try {
+    const history = await readAgySessionTranscript(sessionId, transcriptPath);
+    const assistantRows = history.messages.filter(
+      (message) => message.role === 'assistant' && (message.kind === 'text' || message.kind === 'thinking'),
+    );
+    const assistantKeys = assistantRows.map((message) => `${message.id}=${message.blockKey ?? '(none)'}`);
+
+    // The pre-fix reading of this array was six `(none)` values; the assertion
+    // names the ids so a regression reports which row lost its identity.
+    assert.deepEqual(
+      assistantRows.map((message) => message.blockKey),
+      [
+        `agy-${sessionId}-1-1`,
+        `agy-${sessionId}-2-1`,
+        `agy-${sessionId}-3-1#thought`,
+        `agy-${sessionId}-3-1`,
+        `agy-${sessionId}-3-3`,
+      ],
+      `every persisted assistant row must carry its turn identity, got: ${assistantKeys.join(', ')}`,
+    );
+
+    // Three turns, each opened by a row the reader draws as a user row: the
+    // typed prompt, then the two delivered receipts.
+    const userRows = history.messages.filter(
+      (message) => message.role === 'user' && message.kind === 'text',
+    );
+    assert.equal(userRows.length, 3, 'a prompt and the two receipts are the three turn openers');
+    assert.ok(
+      userRows.every((message) => !message.blockKey),
+      'a turn opener is not an assistant block and carries no block key',
+    );
+
+    // Identity is the turn half, not the whole key: the third turn's thought,
+    // first reply and closing reply share `agy-<session>-3` even though each
+    // names a different segment.
+    const turnHalf = (blockKey: string | undefined) =>
+      (blockKey ?? '').replace(/#thought$/, '').replace(/-\d+$/, '');
+    const thirdTurn = assistantRows.filter((message) => message.content === sharedBody && message.kind === 'text' && turnHalf(message.blockKey) === `agy-${sessionId}-3`);
+    assert.equal(thirdTurn.length, 1, 'the third turn has one text row at its first segment');
+    assert.deepEqual(
+      assistantRows
+        .filter((message) => message.id === 'agy-thinking-5' || message.id === 'agy-assistant-5' || message.id === 'agy-assistant-8')
+        .map((message) => turnHalf(message.blockKey)),
+      [`agy-${sessionId}-3`, `agy-${sessionId}-3`, `agy-${sessionId}-3`],
+      'same-turn rows share one turn identity',
+    );
+    assert.equal(
+      turnHalf(assistantRows.find((message) => message.id === 'agy-assistant-1')?.blockKey),
+      `agy-${sessionId}-1`,
+      'the first turn keeps its own identity',
+    );
+    assert.equal(
+      turnHalf(assistantRows.find((message) => message.id === 'agy-assistant-3')?.blockKey),
+      `agy-${sessionId}-2`,
+      'the first host-opened turn keeps its own identity',
+    );
+
+    // The three turns say exactly the same words; identity is the only thing
+    // that tells their rows apart, which is what the merge relies on.
+    assert.deepEqual(
+      history.messages
+        .filter((message) => message.kind === 'text' && message.role === 'assistant')
+        .map((message) => message.content),
+      [sharedBody, sharedBody, sharedBody, 'the closing sentence'],
+      'measured shape: turns 1-3 repeat the same reply word for word',
+    );
+  } finally {
+    await rm(sandboxDirectory, { recursive: true, force: true });
   }
 });
