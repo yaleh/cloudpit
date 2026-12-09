@@ -355,6 +355,13 @@
     "voiceSegmentLostConnection": "语音连接已关闭，这段话没有发送。"
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "切换服务配置？",
+      "description": "该模型运行在「{{profile}}」配置下。切换会关闭当前 Antigravity 进程，并在该配置上重新加载同一段会话；历史记录会保留。",
+      "confirm": "切换配置",
+      "cancel": "取消",
+      "busy": "当前轮次仍在运行，请在本轮结束后再切换配置。"
+    },
     "editing": {
       "title": "正在替换先前的消息",
       "filesNotReverted": "已修改的文件不会被还原",

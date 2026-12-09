@@ -25,23 +25,28 @@ import { createAgySessionProfileBindingService } from './agy-session-profile-bin
 const SESSION_ID_PATTERN = /^[a-zA-Z0-9._-]{1,120}$/;
 
 /**
- * The production binding service: the row read/write and the live-host probe.
+ * The production binding service: the row read/write and the live-host seam.
  *
- * The host probe is a reading, not an action — this route never stops a host.
- * A live one is a 409 with the close instruction, because a profile change
- * underneath a running ACP conversation would silently spend the wrong account.
+ * The identity-bearing probe plus `closeHost` are what let `{ closeHost: true }`
+ * end an idle host itself (with the `superseded` reason) before writing. Without
+ * that flag the original closed-host-only contract stands: a live host is a 409
+ * with the close instruction, because a profile change underneath a running ACP
+ * conversation would silently spend the wrong account.
  */
 const agySessionProfiles = createAgySessionProfileBindingService({
   readRow: (sessionId) => sessionProfileBindingDb.read(sessionId),
   writeBinding: (sessionId, binding) => sessionProfileBindingDb.write(sessionId, binding),
-  isResidentHostLive: (sessionId) => sessionHostManager.liveHostForSession(sessionId) !== null,
+  liveHostForSession: (sessionId) => sessionHostManager.liveHostForSession(sessionId),
+  closeHost: (hostId, reason) => sessionHostManager.closeHost(hostId, reason),
 });
 
 /**
  * `POST /api/providers/:provider/sessions/:sessionId/service-profile`
  *
- * Body: `{ serviceProfileId, model }`, both required. The answer names the
- * stored pair so the composer can move its selection to it without a reload.
+ * Body: `{ serviceProfileId, model, closeHost? }`. The first two are required.
+ * `closeHost: true` asks the route to end an idle live host before writing (a
+ * busy one is refused untouched). The answer names the stored pair so the
+ * composer can move its selection to it without a reload.
  */
 export function registerAgyProfileSessionRoutes(router: Router): void {
   router.post(
@@ -82,6 +87,9 @@ export function registerAgyProfileSessionRoutes(router: Router): void {
         sessionId,
         serviceProfileId,
         model,
+        // Literal `true` only: the flag authorises ending a process, so a truthy
+        // string from a malformed body must not.
+        closeHost: body.closeHost === true,
         catalog: await providerModelsService.getProviderModels('agy'),
       });
       res.json(createApiSuccessResponse(result));

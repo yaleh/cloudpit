@@ -335,6 +335,13 @@
     "voiceSegmentLostConnection": "Ses bağlantısı kapandı — bu bölüm gönderilmedi."
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "Hizmet profili değiştirilsin mi?",
+      "description": "Bu model «{{profile}}» profili altında çalışıyor. Değiştirmek mevcut Antigravity sürecini kapatır ve aynı sohbeti bu profilde yeniden yükler; geçmiş korunur.",
+      "confirm": "Profili değiştir",
+      "cancel": "İptal",
+      "busy": "Geçerli tur hâlâ çalışıyor — bitince profili değiştirin."
+    },
     "editing": {
       "title": "Önceki bir mesaj değiştiriliyor",
       "filesNotReverted": "zaten değiştirilen dosyalar geri alınmaz",

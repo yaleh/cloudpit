@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { api } from '@/shared/api';
+import { api, ApiRequestError } from '@/shared/api';
 import type { PendingPermissionRequest, PermissionMode,
   ProjectSession,
   LLMProvider,
@@ -36,6 +36,12 @@ const FALLBACK_DEFAULT_MODEL: Record<LLMProvider, string> = {
   opencode: 'anthropic/claude-sonnet-4-5',
   agy: 'gemini-4-hydrogen-high',
 };
+
+/**
+ * agy's implicit service profile: a catalog row with no binding id is Google
+ * Official, and a session that never recorded one has been running it.
+ */
+const AGY_DEFAULT_SERVICE_PROFILE_ID = 'google-official';
 
 const PROVIDERS: LLMProvider[] = ['claude', 'cursor', 'codex', 'opencode', 'agy'];
 
@@ -142,12 +148,18 @@ type SessionSelectionApiResponse = {
     modelProviderId?: string | null;
     /** The agy service profile the model was selected under (never the Codex provider column). */
     serviceProfileId?: string | null;
+    /** The label of that profile, so the composer can move its selection without a reload. */
+    profileLabel?: string | null;
     /**
      * `session` and `provider` are real answers for this session; `default`
      * means the backend had nothing recorded and returned the catalog default,
      * which the composer replaces with the user's per-provider selection.
      */
     source?: 'session' | 'provider' | 'default';
+  };
+  error?: {
+    code?: string;
+    message?: string;
   };
 };
 type SessionProviderSelection = {
@@ -725,13 +737,15 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
   /**
    * Applies a model choice.
    *
-   * The pick always becomes the per-provider default so the next new chat
-   * inherits it, and — when a session is open — is also recorded against that
-   * session so reopening it later restores this model. The choice is the pair
-   * `(model, modelProviderId)`: a built-in model is offered once bare and once
-   * per registered provider, so two clicks on the same model can mean different
-   * upstream providers. `modelProviderId` is explicit rather than derived from
-   * the catalog because the row — not the model id — is what was clicked.
+   * A session-less pick is the per-provider default and is stored at once. With
+   * an open session the choice is recorded first and the default is committed
+   * only after the server accepted it — a refused switch must not move the next
+   * new chat onto a model this session could not use.
+   *
+   * For agy the picked row's binding id is its service profile. A row from a
+   * DIFFERENT profile is not a model switch: it answers `rebind-required` and a
+   * caller must confirm it (`rebindProviderServiceProfile`), which closes the
+   * old host before the profile is written.
    */
   const selectProviderModel = useCallback(async (
     targetProvider: LLMProvider,
@@ -740,11 +754,20 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
     modelProviderId?: string | null,
   ) => {
     const normalizedProviderId = readModelProviderId(modelProviderId);
-    setStoredProviderModel(targetProvider, model, normalizedProviderId);
-
     const normalizedSessionId = typeof sessionId === 'string' ? sessionId.trim() : '';
     if (!normalizedSessionId) {
+      setStoredProviderModel(targetProvider, model, normalizedProviderId);
       return { scope: 'default' as const, model, modelProviderId: normalizedProviderId };
+    }
+
+    // The binding id IS the profile for agy; a binding-less row is Google
+    // Official. Only a recorded profile can say whether this is a profile change.
+    const requestedProfileId = targetProvider === 'agy'
+      ? normalizedProviderId ?? AGY_DEFAULT_SERVICE_PROFILE_ID
+      : null;
+    const recordedProfileId = activeSessionSelection?.modelProviderId ?? null;
+    if (requestedProfileId !== null && recordedProfileId !== null && recordedProfileId !== requestedProfileId) {
+      return { scope: 'rebind-required' as const, model, serviceProfileId: requestedProfileId };
     }
 
     // A pending GET represents the state before this click and must not win
@@ -763,7 +786,19 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
 
     const body = (await response.json()) as SessionSelectionApiResponse;
     if (!response.ok || !body.success) {
-      throw new Error('Unable to change the active model for this session.');
+      // The server's 409 is the same instruction the branch above answers: this
+      // is a profile change that needs confirmation, not an ordinary failure.
+      if (
+        targetProvider === 'agy'
+        && requestedProfileId !== null
+        && body.error?.code === 'AGY_PROFILE_REBIND_REQUIRED'
+      ) {
+        return { scope: 'rebind-required' as const, model, serviceProfileId: requestedProfileId };
+      }
+      throw new ApiRequestError(
+        body.error?.message || 'Unable to change the active model for this session.',
+        { code: body.error?.code, status: response.status },
+      );
     }
 
     const storedModel = body.data?.model?.trim() || model;
@@ -792,7 +827,83 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
         modelProviderId: storedProviderId,
       }));
     }
+    // Committed only now: a failed session write never reaches this line.
+    setStoredProviderModel(targetProvider, storedModel, storedProviderId);
     return { scope: 'session' as const, model: storedModel, modelProviderId: storedProviderId };
+  }, [activeSessionSelection?.modelProviderId, setStoredProviderModel]);
+
+  /**
+   * Confirms and performs the explicit agy service-profile change.
+   *
+   * The order is the point: close the resident host first (non-force; a host that
+   * is busy is refused by the server), then ask for the atomic rebind, then move
+   * the composer's selection to the pair the server stored. Nothing is written to
+   * the per-provider defaults until the rebind succeeded, so a refused change
+   * leaves the next new chat where it was.
+   */
+  const rebindProviderServiceProfile = useCallback(async (
+    targetProvider: LLMProvider,
+    sessionId: string,
+    input: { model: string; serviceProfileId: string; closeHost?: boolean },
+  ) => {
+    const normalizedSessionId = sessionId.trim();
+    if (!normalizedSessionId) {
+      throw new ApiRequestError('A session is required to change its service profile.', { status: 400 });
+    }
+    try {
+      await api.sessionHosts.close(normalizedSessionId);
+    } catch (error) {
+      // "Nothing resident to close" is not a failure: the atomic route below
+      // still writes the pair, and a session between hosts is a normal state.
+      const code = (error as { code?: string }).code;
+      if (code !== 'SESSION_HOST_NOT_FOUND' && code !== 'LIFECYCLE_MODE_NOT_RESIDENT') {
+        throw error;
+      }
+    }
+
+    const response = await api.providers.setSessionServiceProfile(
+      targetProvider,
+      normalizedSessionId,
+      { ...input, closeHost: input.closeHost ?? true },
+    );
+    const body = (await response.json()) as SessionSelectionApiResponse;
+    if (!response.ok || !body.success) {
+      throw new ApiRequestError(
+        body.error?.message || 'Unable to switch this session\'s service profile.',
+        { code: body.error?.code, status: response.status },
+      );
+    }
+
+    sessionSelectionLoadRequestIdRef.current += 1;
+    const mutationId = sessionModelMutationIdRef.current + 1;
+    sessionModelMutationIdRef.current = mutationId;
+    const targetSessionKey = getSessionSelectionKey(targetProvider, normalizedSessionId);
+    const storedModel = body.data?.model?.trim() || input.model;
+    const storedProfileId = readModelProviderId(body.data?.serviceProfileId) ?? input.serviceProfileId;
+    if (
+      sessionModelMutationIdRef.current === mutationId
+      && selectedSessionKeyRef.current === targetSessionKey
+    ) {
+      setSessionSelection((current) => ({
+        provider: targetProvider,
+        sessionId: normalizedSessionId,
+        model: storedModel,
+        effort: current?.provider === targetProvider && current.sessionId === normalizedSessionId
+          ? current.effort
+          : body.data?.effort?.trim() || null,
+        permissionMode: current?.provider === targetProvider && current.sessionId === normalizedSessionId
+          ? current.permissionMode
+          : readRecordedPermissionMode(body.data?.permissionMode),
+        modelProviderId: storedProfileId,
+      }));
+    }
+    setStoredProviderModel(targetProvider, storedModel, storedProfileId);
+    return {
+      scope: 'rebound' as const,
+      model: storedModel,
+      serviceProfileId: storedProfileId,
+      profileLabel: body.data?.profileLabel?.trim() || storedProfileId,
+    };
   }, [setStoredProviderModel]);
 
   /**
@@ -1050,6 +1161,7 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
     providerModelsLoading,
     providerModelActions,
     selectProviderModel,
+    rebindProviderServiceProfile,
     selectProviderEffort,
     resolvePermissionModeForProvider,
     supportsMessageEditing,

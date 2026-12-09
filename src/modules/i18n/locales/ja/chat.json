@@ -322,6 +322,13 @@
     "voiceSegmentLostConnection": "音声接続が切断されました — この部分は送信されませんでした。"
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "サービスプロファイルを切り替えますか？",
+      "description": "このモデルは「{{profile}}」プロファイルで実行されています。切り替えると現在の Antigravity プロセスを終了し、同じ会話をそのプロファイルで再読み込みします。履歴は保持されます。",
+      "confirm": "プロファイルを切り替える",
+      "cancel": "キャンセル",
+      "busy": "現在のターンが実行中です。終了してからプロファイルを切り替えてください。"
+    },
     "editing": {
       "title": "以前のメッセージを置き換えています",
       "filesNotReverted": "変更済みのファイルは元に戻りません",
