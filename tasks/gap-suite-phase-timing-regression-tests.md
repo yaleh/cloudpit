@@ -1,7 +1,7 @@
 ---
 id: gap-suite-phase-timing-regression-tests
 title: suite 阶段计时回归测试：确定性覆盖正常与 e2e 失败路径
-status: ready
+status: done
 labels:
   - gap
 parent: null
