@@ -66,11 +66,24 @@ LEGACY_UNIT="claudecodeui-${UNIT#cloudpit-}"
 if [ "$UNIT" != "$LEGACY_UNIT" ] && [ -f "$UNIT_DIR/$LEGACY_UNIT.service" ]; then
   cat >&2 <<MIGRATION
 NOTE: legacy unit $UNIT_DIR/$LEGACY_UNIT.service is still installed. This installer does NOT
-disable or stop it. To migrate in a maintenance window:
-  1. install the new unit (drop this note): bash scripts/install-server-unit.sh
-  2. switch the live service: scripts/serve-scoped.sh restart   (from outside the unit's cgroup)
-  3. only after the new unit is active and healthy: systemctl --user disable --now $LEGACY_UNIT.service
-  4. remove the old drop-in: rm -r $UNIT_DIR/$LEGACY_UNIT.service.d
+disable or stop it. To migrate in a maintenance window (run from outside the unit's cgroup):
+  1. install the new unit + 10-paths drop-in (this command): bash scripts/install-server-unit.sh
+  2. copy the per-host drop-ins from the old unit (20/30/40/50/60; do NOT copy 10-paths.conf):
+       cp -a $UNIT_DIR/$LEGACY_UNIT.service.d/20-sensevoice.conf \
+             $UNIT_DIR/$LEGACY_UNIT.service.d/30-uplink-vad.conf \
+             $UNIT_DIR/$LEGACY_UNIT.service.d/40-resident-run-is-turn.conf \
+             $UNIT_DIR/$LEGACY_UNIT.service.d/50-tts-local.conf \
+             $UNIT_DIR/$LEGACY_UNIT.service.d/60-voice-realtime-settings.conf \
+             $UNIT_DIR/$UNIT.service.d/
+  3. stop and disable the old unit (it still owns :3001, so this must precede the new start):
+       systemctl --user disable --now $LEGACY_UNIT.service
+  4. systemctl --user daemon-reload
+  5. start and enable the new unit:
+       systemctl --user enable --now $UNIT.service
+  6. verify:
+       curl -fsS http://127.0.0.1:3001/health
+       systemctl --user show $UNIT.service -p Id,Description,FragmentPath,ActiveState,MainPID,NRestarts
+  7. keep the old unit and its drop-ins for rollback; remove them only after the observation window
 MIGRATION
 fi
 [ "$CHECK" = yes ] && exit 0

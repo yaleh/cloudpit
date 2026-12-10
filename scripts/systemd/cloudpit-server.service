@@ -26,3 +26,6 @@ Environment=SERVER_PORT=3001
 Environment=NODE_OPTIONS=--max-old-space-size=2048
 Restart=on-failure
 RestartSec=5
+
+[Install]
+WantedBy=default.target
