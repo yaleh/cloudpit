@@ -75,5 +75,15 @@ depends_on:
 - server/modules/commands/tests/commands.test.ts
 - src/modules/chat/tests/tokenBudgetSessionScope.test.tsx
 - docs/evidence/agy-token-usage/README.md
+- docs/evidence/agy-token-usage/implement-token-usage.json (new)
+- docs/evidence/agy-token-usage/implement-cost-command.json (new)
+- docs/evidence/agy-token-usage/implement-cost-panel-report.json (new)
+- docs/evidence/agy-token-usage/implement-cost-panel.png (new)
+- docs/evidence/agy-token-usage/implement-chip-probe.json (new)
+- docs/evidence/agy-token-usage/implement-chip.png (new)
 - server/shared/tests/architecture-ratchet.baseline.json
 - scripts/suite-duration-baseline.tsv
+
+## ADR-007 暗轴
+
+该轴仍暗,理由:本任务只把 agy 历史 token 读面从桩换成 transcript 聚合与读数，未改变模块边界或导入图，未取得 L_D/L_G 读数。
