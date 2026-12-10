@@ -11,7 +11,7 @@ import type { PendingPermissionRequest, PermissionMode,
   ProviderModelsDefinition } from '@/shared/types';
 import { DEFAULT_EFFORT_VALUE } from '@/shared/constants';
 import { readSelectedProvider, writeSelectedProvider } from '@/shared/settings/selectedProvider';
-import { readModelOptionProviderId, readModelProviderId } from '@/shared/utils';
+import { readModelOptionProviderId, readModelProviderId, resolveAttachmentMode } from '@/shared/utils';
 
 const FALLBACK_PROVIDER_EFFORT_VALUES: Partial<Record<LLMProvider, readonly string[]>> = {
   // Superset used only before the model catalog loads; `ultracode` belongs to the
@@ -90,10 +90,7 @@ const FALLBACK_PERMISSION_MODES: Record<LLMProvider, PermissionMode[]> = {
   codex: ['default', 'acceptEdits', 'bypassPermissions'],
   opencode: ['default', 'acceptEdits', 'bypassPermissions', 'plan'],
   agy: ['default', 'acceptEdits', 'plan'], // mirrors PROVIDER_CAPABILITIES.agy
-  // Mirrors PROVIDER_CAPABILITIES.codebuddy: the seven `session/new` modes in
-  // their advertised order (proposal §6). `dontAsk` and `fullAccess` have no
-  // other provider, and the backend matrix stays the source of truth once it
-  // loads — this mirror is only the first-paint answer.
+  // Mirrors PROVIDER_CAPABILITIES.codebuddy: the seven `session/new` modes in their advertised order.
   codebuddy: ['default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions', 'fullAccess'],
 };
 
@@ -660,31 +657,7 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
   const supportsMessageEditing = Boolean(providerCapabilities?.[provider]?.supportsMessageEditing);
   const supportsSessionForking = Boolean(providerCapabilities?.[provider]?.supportsSessionForking);
 
-  /**
-   * What the composer may attach for THIS provider.
-   *
-   * Derived from the backend matrix and stated once, so no composer component
-   * branches on a provider id:
-   *   - `all`: files and images (the matrix says both).
-   *   - `images`: images only. CodeBuddy is the measured case: the image block
-   *     was proven, a `resource`/file block was not, so a general-file picker
-   *     would promise an upload the runtime has never read.
-   *   - `none`: neither (agy today).
-   *
-   * Until the matrix answers, the previous everywhere-permissive behaviour is
-   * kept: `undefined` reads as `all` at the render site. Withdrawing the entry
-   * after the first paint would be worse than offering one for a moment.
-   */
-  const attachmentMode = useMemo<'all' | 'images' | 'none' | undefined>(() => {
-    const capability = providerCapabilities?.[provider];
-    if (!capability) {
-      return undefined;
-    }
-    if (capability.supportsFiles) {
-      return 'all';
-    }
-    return capability.supportsImages ? 'images' : 'none';
-  }, [providerCapabilities, provider]);
+  const attachmentMode = resolveAttachmentMode(providerCapabilities?.[provider]);
 
   const resolvePermissionModeForProvider = useCallback((
     targetProvider: LLMProvider,

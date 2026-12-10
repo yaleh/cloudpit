@@ -4,6 +4,7 @@ import { useDropzone } from 'react-dropzone';
 
 import { api } from '@/shared/api';
 import type { ChatAttachment } from '@/shared/types';
+import type { AttachmentMode } from '@/shared/utils/attachmentPolicy';
 
 /**
  * The files attached to the draft: what is held, what was refused and why, and
@@ -49,21 +50,13 @@ export const uploadAttachmentFiles = async (files: File[]): Promise<unknown[]> =
   return result.attachments;
 };
 
-export type AttachmentPolicy = {
-  /**
-   * Whether non-image files may be attached. False for a provider the
-   * capability matrix has measured on images only: a file block it has never
-   * read must not travel as an upload.
-   */
-  allowFiles?: boolean;
-  /** Whether image files may be attached at all. */
-  allowImages?: boolean;
-};
+export type { AttachmentMode };
 
-export function useAttachmentState({
-  allowFiles = true,
-  allowImages = true,
-}: AttachmentPolicy = {}) {
+export function useAttachmentState(mode?: AttachmentMode) {
+  // Absent is the pre-matrix window: keep the old permissive behaviour rather
+  // than withdraw an entry that was already offered.
+  const allowFiles = mode === undefined || mode === 'all';
+  const allowImages = mode !== 'none';
   // The files the next send carries. Local to the mounted composer: a reload
   // restores a queued draft's uploaded descriptors, never these File objects.
   const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
