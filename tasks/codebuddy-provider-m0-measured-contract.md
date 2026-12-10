@@ -1,7 +1,7 @@
 ---
 id: codebuddy-provider-m0-measured-contract
 title: codebuddy provider M0：把 ACP/headless/凭据实测固化成契约、fixture 与 fake codebuddy
-status: todo
+status: ready
 labels:
   - feature
 parent: null
