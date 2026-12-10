@@ -1,7 +1,7 @@
 ---
 id: gap-suite-e2e-gap-attribution
 title: suite e2e 空档归因：用至少三轮完整运行拆分阶段等待与结果收集耗时
-status: todo
+status: ready
 labels:
   - gap
 parent: null
