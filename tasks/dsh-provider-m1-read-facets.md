@@ -27,12 +27,17 @@ Add DSH to the provider union, registry, interfaces, and capability declarations
 ## DoD
 Read facets operate against isolated temporary DSH_HOME roots and sanitized fixtures, with no secret values in snapshots or logs. Provider registration is exercised through the same interface used by the application; tests demonstrate no runtime launch, no user-scope widening, no custom-model write path, and an explicit unsupported zstd outcome.
 
+## ADR-007
+该轴仍暗,理由:M1 只注册 dsh 的只读 provider 面（DSH_HOME 配置、auth、models 缓存、MCP 声明、skills、compression:none 会话读取），不引入 resident runtime；除按 AC-394 (c) 登记的 modules/providers/list/dsh 外没有新的 L_D/L_G 读数。
+
 ## Touches
 - `tasks/dsh-provider-m1-read-facets.md`
 - `server/shared/types/provider-message.ts`
 - `server/shared/types/interfaces.ts`
 - `server/modules/providers/provider.registry.ts`
 - `server/modules/providers/services/provider-capabilities.service.ts`
+- `server/modules/providers/services/provider-model-merge.ts`
+- `server/modules/providers/services/session-synchronizer.service.ts`
 - `server/modules/providers/list/dsh/provider.ts (new)`
 - `server/modules/providers/list/dsh/config.ts (new)`
 - `server/modules/providers/list/dsh/auth.ts (new)`
@@ -41,3 +46,12 @@ Read facets operate against isolated temporary DSH_HOME roots and sanitized fixt
 - `server/modules/providers/list/dsh/skills.ts (new)`
 - `server/modules/providers/list/dsh/sessions.ts (new)`
 - `server/modules/providers/tests/dsh-read-facets.test.ts (new)`
+- `server/modules/providers/tests/mcp.test.ts`
+- `server/modules/providers/tests/provider-runtime.service.test.ts`
+- `server/modules/providers/tests/provider-shell-facet.test.ts`
+- `server/modules/debug-agent/tests/debug-agent-frames.test.ts`
+- `server/modules/debug-agent/tests/debug-agent-host-driver.test.ts`
+- `server/shared/tests/cloudpit-goal-exit-gate.test.ts`
+- `server/shared/tests/cloudpit-goal-exit-gate.baseline.json`
+- `server/shared/tests/server-import-cycle-budget.test.ts`
+- `server/shared/tests/server-import-cycle-budget.baseline.json`
