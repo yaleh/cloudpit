@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { Activity, Moon, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -7,7 +7,7 @@ import { classifyRunningSessions, useSessionHosts } from '@/shared/hooks/useSess
 import { useBusySessionIdSet, useProcessingSessions } from '@/shared/context/SessionProtectionContext';
 import { useTickingNow } from '@/modules/sidebar/hooks/useTickingNow';
 import { presentSessionActivity } from '@/modules/sidebar/utils/sessionActivityPresentation';
-import type { Project, SessionActivity } from '@/shared/types';
+import type { LLMProvider, Project, ProjectSession, SessionActivity } from '@/shared/types';
 
 /**
  * The Running view: the sessions with a turn in flight, above the resident
@@ -32,20 +32,50 @@ import type { Project, SessionActivity } from '@/shared/types';
  *
  * The rows are the view's own and not `SidebarProjectList`'s, because the second
  * group's rows carry a control — closing the held process — that a project row
- * has no place for. They are plain links otherwise, so a session found here is
- * still one click from being opened.
+ * has no place for. Their links are the same kind of link the other two sidebar
+ * lists draw: `href` is kept so Ctrl/Cmd/middle-click can open a new tab, while a
+ * plain left-click is intercepted and handed to the selection callback so the
+ * session opens inside this document instead of reloading the page.
  */
 type RunningViewProps = {
   /** Every project's sessions, for the row titles; the view never groups by project. */
   projects: Project[];
   /** The search box's text. Applied to the row titles, so the box is not inert here. */
   searchQuery: string;
+  /**
+   * Opens one of the rows' sessions in the app.
+   *
+   * The row knows only a session id, so the view resolves the owning project (or
+   * `null` when the session is not on a loaded project payload — resident rows
+   * are often not) and the provider from the data it already holds. `null` is
+   * the same "no project" case the Conversations list passes: navigate to the
+   * session anyway, the deep-link resolver on the workspace side fills in the
+   * rest.
+   */
+  onSessionSelect: (projectId: string | null, sessionId: string, provider: LLMProvider) => void;
   t: TFunction;
 };
 
+/** What a row needs to open its session, resolved from the lists this view already reads. */
+type RunningSessionTarget = {
+  /** The row's display name, or `''` when no loaded payload names the session. */
+  label: string;
+  projectId: string | null;
+  provider: LLMProvider;
+};
+
+/** The app's default provider, for a row no payload has named yet. */
+const DEFAULT_PROVIDER: LLMProvider = 'claude';
+
+/** A project row's provider, read from whichever of the two spellings its payload carries. */
+function sessionProvider(session: ProjectSession): LLMProvider {
+  const provider = session.__provider ?? session.provider;
+  return typeof provider === 'string' && provider.trim() ? provider : DEFAULT_PROVIDER;
+}
+
 /** A session's display name, falling back to its id so a row is never blank. */
-function sessionLabel(projectIndex: Map<string, string>, sessionId: string, t: TFunction): string {
-  return projectIndex.get(sessionId) ?? t('sessions.unnamed', 'Unnamed');
+function sessionLabel(projectIndex: Map<string, RunningSessionTarget>, sessionId: string, t: TFunction): string {
+  return projectIndex.get(sessionId)?.label || t('sessions.unnamed', 'Unnamed');
 }
 
 /**
@@ -58,7 +88,7 @@ function sessionLabel(projectIndex: Map<string, string>, sessionId: string, t: T
 const RUNNING_GROUP = 'running';
 const RESIDENT_IDLE_GROUP = 'resident-idle';
 
-export default function RunningView({ projects, searchQuery, t }: RunningViewProps) {
+export default function RunningView({ projects, searchQuery, onSessionSelect, t }: RunningViewProps) {
   const { snapshot, close } = useSessionHosts();
   // The phase words and the elapsed wording are the chat dock's own keys, so
   // this surface reads them from the chat namespace rather than growing a
@@ -83,11 +113,14 @@ export default function RunningView({ projects, searchQuery, t }: RunningViewPro
   // only while there is one.
   const now = useTickingNow(runningIds.length > 0);
 
-  // `sessionId -> display name`, built once per project list. The host listing
-  // names sessions by id only — it is the host layer's view, not the sessions' —
-  // so the titles have to come from the rows the sidebar already holds.
-  const titles = useMemo(() => {
-    const index = new Map<string, string>();
+  // `sessionId -> what its row needs to open it`, built once per project list and
+  // host snapshot. The host listing names sessions by id only — it is the host
+  // layer's view, not the sessions' — so the titles and owning projects have to
+  // come from the rows the sidebar already holds. The listing *is* authoritative
+  // for the provider (it reads the session record), and it knows sessions the
+  // paginated project payloads never loaded, which is why it is merged over them.
+  const targets = useMemo(() => {
+    const index = new Map<string, RunningSessionTarget>();
     for (const project of projects) {
       for (const session of project.sessions ?? []) {
         const label =
@@ -95,17 +128,27 @@ export default function RunningView({ projects, searchQuery, t }: RunningViewPro
           (typeof session.name === 'string' && session.name) ||
           (typeof session.title === 'string' && session.title) ||
           '';
-        if (label) {
-          index.set(String(session.id), label);
-        }
+        index.set(String(session.id), {
+          label,
+          projectId: project.projectId ?? null,
+          provider: sessionProvider(session),
+        });
+      }
+    }
+    for (const record of snapshot?.sessions ?? []) {
+      const existing = index.get(record.appSessionId);
+      if (existing) {
+        existing.provider = record.provider;
+      } else {
+        index.set(record.appSessionId, { label: '', projectId: null, provider: record.provider });
       }
     }
     return index;
-  }, [projects]);
+  }, [projects, snapshot]);
 
   const query = searchQuery.trim().toLowerCase();
   const matches = (sessionId: string): boolean =>
-    query.length === 0 || sessionLabel(titles, sessionId, t).toLowerCase().includes(query);
+    query.length === 0 || sessionLabel(targets, sessionId, t).toLowerCase().includes(query);
 
   const running = runningIds.filter(matches);
   const residentIdle = residentIdleIds.filter(matches);
@@ -145,9 +188,10 @@ export default function RunningView({ projects, searchQuery, t }: RunningViewPro
         title={t('running.groupRunning', 'Running')}
         idleHint={t('running.noMatchingSessions', 'No sessions match this search.')}
         sessionIds={running}
-        titles={titles}
+        targets={targets}
         activities={activities}
         now={now}
+        onSessionSelect={onSessionSelect}
         t={t}
         tChat={tChat}
       />
@@ -157,9 +201,10 @@ export default function RunningView({ projects, searchQuery, t }: RunningViewPro
         title={t('running.groupResidentIdle', 'Resident (idle)')}
         idleHint={t('running.noMatchingSessions', 'No sessions match this search.')}
         sessionIds={residentIdle}
-        titles={titles}
+        targets={targets}
         activities={activities}
         now={now}
+        onSessionSelect={onSessionSelect}
         t={t}
         tChat={tChat}
         onClose={closeHost}
@@ -187,9 +232,10 @@ function RunningGroup({
   title,
   idleHint,
   sessionIds,
-  titles,
+  targets,
   activities,
   now,
+  onSessionSelect,
   t,
   tChat,
   onClose,
@@ -199,9 +245,10 @@ function RunningGroup({
   title: string;
   idleHint: string;
   sessionIds: string[];
-  titles: Map<string, string>;
+  targets: Map<string, RunningSessionTarget>;
   activities: ReadonlyMap<string, SessionActivity>;
   now: number;
+  onSessionSelect: (projectId: string | null, sessionId: string, provider: LLMProvider) => void;
   t: TFunction;
   tChat: TFunction;
   onClose?: (sessionId: string) => void;
@@ -210,6 +257,25 @@ function RunningGroup({
   // publish no phase, which is the reading that tells a reader the session is
   // held open between turns rather than working.
   const isResidentIdleGroup = group === RESIDENT_IDLE_GROUP;
+
+  /**
+   * Left-click keeps in-app navigation; Ctrl/Cmd/Shift/Alt and the middle button
+   * (never reaching this handler) use the `href` to open a new tab or window.
+   *
+   * This is the same interception the project and conversation rows make, and it
+   * is why the row is not a plain anchor: an unintercepted link on a
+   * client-routed page reloads the whole document, which loses every piece of
+   * in-memory state the page was holding to show a URL it could have reached by
+   * routing.
+   */
+  const openSession = (event: MouseEvent<HTMLAnchorElement>, sessionId: string): void => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    const target = targets.get(sessionId);
+    onSessionSelect(target?.projectId ?? null, sessionId, target?.provider ?? DEFAULT_PROVIDER);
+  };
 
   return (
     <section data-running-group={group} data-running-group-count={sessionIds.length} className="space-y-1">
@@ -247,10 +313,11 @@ function RunningGroup({
             >
               <a
                 href={`/session/${sessionId}`}
-                title={sessionLabel(titles, sessionId, t)}
+                title={sessionLabel(targets, sessionId, t)}
+                onClick={(event) => openSession(event, sessionId)}
                 className="min-w-0 flex-1 truncate text-xs text-foreground hover:underline"
               >
-                {sessionLabel(titles, sessionId, t)}
+                {sessionLabel(targets, sessionId, t)}
               </a>
               {isResidentIdleGroup ? (
                 <span data-running-idle="true" className="flex-shrink-0 text-[10px] text-muted-foreground">
@@ -275,7 +342,7 @@ function RunningGroup({
                   // session the button belongs to. Both are shipped strings: the
                   // label is not assembled from the title in code.
                   aria-label={t('running.closeLabel', {
-                    title: sessionLabel(titles, sessionId, t),
+                    title: sessionLabel(targets, sessionId, t),
                     defaultValue: 'Close resident session {{title}}',
                   })}
                   onClick={() => onClose(sessionId)}

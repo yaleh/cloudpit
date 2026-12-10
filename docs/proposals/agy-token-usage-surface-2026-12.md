@@ -233,6 +233,8 @@ if (msg.text === 'token_budget' && msg.tokenBudget) { … } else if (msg.text &&
 
 ### P1 修 D4：接通实时占用（已裁定：选项 A）
 
+> 已单独立案：`tasks/gap-agy-live-token-budget-frame.md`（只含 D4 的实时链；P0-1 / P0-2 / D3 是另一条机制，未并入）。本节的验收口径就是那条任务的 AC。
+
 **裁定结果：选项 A。** 两个候选如下，保留记录以说明为什么不选 B：
 
 **选项 A（已采纳）**：在 `normalizeAgyAcpUpdate` 里把 `usage_update` 同时归一成 `token_budget` 形状（`{used, total: size, ...}`），复用前端既有的 `msg.text === 'token_budget'` 通道。理由：那条通道的语义（"最新一轮的占用，不是会话累计"）恰好就是 `usage_update` 的语义，且 `/cost` 已经被约定永不接受 live frame，不存在污染风险。
@@ -362,7 +364,7 @@ npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/ag
 
 对对象会话的直接影响：`32f3bea4-…` 的 506 个 step **全部**是 `v4.1flash`，所以它的真实窗口是 **200,000**，`contextOccupancy` 应为 `48,999 / 200,000 ≈ 24.5%`。原稿 §5 P0-2 写的"窗口取 1,048,576"是错的，已改正。
 
-**顺带发现（不属于本提案但必须记录）**：`server/modules/providers/list/agy/host/agy-builtin-models.ts` 的 `AGY_PREDEFINED_MODELS` 回退表已经过期——它列的是 `gemini-4-hydrogen-high` / `-xhigh` / `-medium` / `-low`，而 `agy 1.5.28` 的 `agy models` 只提供 `gemini-4-hydrogen`（Medium）与 `gemini-4-neon`（High）；`session/set_model` 对 `gemini-4-hydrogen-high` 与 `-low` 直接回 `-32602 Unknown model ID`（`10-acp-set-model-rejects-builtin.jsonl`）。该常量只有在 CLI 缺失/超时时才会用到，但一旦用到就会把一个必然被拒的 id 交给 `set_model`。建议单独开一条任务修，本提案只记录。
+**顺带发现（不属于本提案但必须记录）**：`server/modules/providers/list/agy/host/agy-builtin-models.ts` 的 `AGY_PREDEFINED_MODELS` 回退表已经过期——它列的是 `gemini-4-hydrogen-high` / `-xhigh` / `-medium` / `-low`，而 `agy 1.5.28` 的 `agy models` 只提供 `gemini-4-hydrogen`（Medium）与 `gemini-4-neon`（High）；`session/set_model` 对 `gemini-4-hydrogen-high` 与 `-low` 直接回 `-32602 Unknown model ID`（`10-acp-set-model-rejects-builtin.jsonl`）。该常量只有在 CLI 缺失/超时时才会用到，但一旦用到就会把一个必然被拒的 id 交给 `set_model`。已单独立案：`tasks/gap-agy-builtin-model-catalog-stale.md`，本提案只记录、不复述修法。当次 `agy models` 的原始捕获在 `docs/evidence/agy-models-catalog/agy-models-1.5.28.txt`，与同机 `session/new` 回带的 `availableModels` 逐行同序同集合（21 行），这也是那条任务能拿 `set_model` 的拒绝当权威读数依据的原因。
 
 ### 8.4 与 `DEFAULT_CONTEXT_WINDOW = 160_000` 的关系
 

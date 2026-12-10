@@ -1,0 +1,30 @@
+# `agy models` — verbatim capture, 2026-12-10T22:04:25+08:00
+# agy version: 1.5.28
+# Why this file exists: `server/modules/providers/list/agy/host/agy-builtin-models.ts`
+# claims to be "the model catalog measured from `agy models`" but lists four
+# gemini-4-hydrogen-* tiers that this CLI does not offer. This capture is the
+# reading that table must be reconciled against.
+# Per account tier the list differs; re-run `agy models` before editing the table.
+
+Fetching available models...
+qwen3.8-omni-flash	qwen3.8-omni-flash
+v4.1flash-anthropic	v4.1flash-anthropic
+v4.1flash	v4.1flash
+v4pro	v4pro
+gpt-5.6-sol	gpt-5.6-sol
+gpt-5.6-terra	gpt-5.6-terra
+gpt-6.1-sol	gpt-6.1-sol
+gpt-6-sol	gpt-6-sol
+gpt-6-astra	gpt-6-astra
+glm-5.3	glm-5.3
+qwen3.8-max	qwen3.8-max
+qwen3.8-flash	qwen3.8-flash
+glm-5.2	glm-5.2
+v4.1flash-tc	v4.1flash-tc
+gpt-5.5	gpt-5.5
+gpt-6-luna	gpt-6-luna
+v4pro-anthropic	v4pro-anthropic
+gpt-5.6-luna	gpt-5.6-luna
+v4.1flash-tc-anthropic	v4.1flash-tc-anthropic
+gemini-4-hydrogen	Gemini 4 Hydrogen (Medium)
+gemini-4-neon	Gemini 4 Neon (High)
