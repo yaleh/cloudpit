@@ -471,7 +471,12 @@
     "close": "关闭输入目录",
     "handleTitle": "点击开关，拖动移动",
     "empty": "暂无输入",
-    "untitled": "（无文本）"
+    "untitled": "（无文本）",
+    "loading": "正在加载输入…",
+    "error": "无法加载输入。",
+    "retry": "重试",
+    "indexing": "仍在索引本会话的输入…",
+    "pending": "待处理"
   },
   "uiNavigate": {
     "title": "外部客户端请求打开会话",

@@ -12,6 +12,13 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { api } from '@/shared/api';
 import type { CommandLifecycleState, DeliveryView, LLMProvider, NormalizedMessage, SessionMessagesQuery, SessionTurnOutline } from '@/shared/types';
 import { createLiveRowId, isLiveRowId, messageAnchorId } from '@/modules/chat-transcript';
+import {
+  createOutlineState,
+  ensureSessionOutline,
+  requestSessionOutline,
+  type EnsureOutlineOptions,
+  type OutlineState,
+} from '@/modules/chat-session/hooks/sessionOutline';
 import { removeOptimisticUserEchoes } from '@/modules/chat-session/utils/session/sessionMessageReconciliation';
 import { hasReachedCachedTailTimeBoundary, mergeLatestServerPage, mergeOlderServerPage, messagesRepresentSamePersistedRow, planLatestPageBridge, resolveLatestPagePagination, SESSION_MESSAGES_PAGE_SIZE } from '@/modules/chat-session/utils/session/sessionMessagePagination';
 import { findAssistantTextEchoInSameTurnOnServer, isAssistantTextEchoedInSameTurnOnServer, isThinkingEchoedInSameTurnOnServer } from '@/modules/chat-session/utils/session/turnEchoMembership';
@@ -86,11 +93,12 @@ export type SessionSlot = {
   anchorIndex: number;
   tokenUsage: unknown;
   /**
-   * The session's user-turn outline, once read. `null` means "not read yet" —
-   * distinct from an outline that legitimately has no turns — so the rail can
-   * tell a session it has not indexed from one with an empty conversation.
+   * The session's user-turn outline and its readiness. The state machine (idle /
+   * loading / ready / not-indexed / error) lives in `sessionOutline.ts`; keeping it
+   * here per slot is what lets the rail survive a pane unmount and still know whether
+   * an empty answer was authoritative. `outline === null` means "not read yet".
    */
-  outline: SessionTurnOutline | null;
+  outlineState: OutlineState;
 };
 
 const EMPTY: NormalizedMessage[] = [];
@@ -122,7 +130,7 @@ function createEmptySlot(): SessionSlot {
     // history refresh overwrote the value fetched from the token-usage
     // endpoint with it.
     tokenUsage: undefined,
-    outline: null,
+    outlineState: createOutlineState(),
     _historyMutationQueue: Promise.resolve(),
   };
 }
@@ -234,27 +242,6 @@ async function requestSessionWindow(
     total: typeof data.total === 'number' ? data.total : messages.length,
     hasMoreBefore: Boolean(data.hasMoreBefore),
     hasMoreAfter: Boolean(data.hasMoreAfter),
-  };
-}
-
-/**
- * Reads a session's user-turn outline — every user prompt in transcript order,
- * including the parts no client has loaded. Read-only and cached on the slot,
- * so the rail's index survives the pane unmounting and coming back.
- */
-async function requestSessionOutline(sessionId: string): Promise<SessionTurnOutline> {
-  const response = await api.providers.sessionOutline(sessionId, {
-    signal: AbortSignal.timeout(SESSION_HISTORY_REQUEST_TIMEOUT_MS),
-  });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-  const body = await response.json();
-  const data = body?.data ?? body;
-  const turns = Array.isArray(data?.turns) ? data.turns : [];
-
-  return {
-    total: typeof data?.total === 'number' ? data.total : turns.length,
-    turns,
   };
 }
 
@@ -2269,26 +2256,40 @@ function liveThoughtRowToExtend(
   }, []);
 
   /**
-   * Reads and caches a session's user-turn outline. Idempotent per session: a
-   * call after a successful read is a no-op, so the rail can ask on every mount
-   * without hitting the server again. Failures are swallowed to `null` rather
-   * than thrown — a missing index hides the rail, it does not break the pane.
+   * Ensures a session's user-turn outline is read.
+   *
+   * The TTL and single-flight rules live in {@link ensureSessionOutline}: a `ready`
+   * read is reused within the window, a `not-indexed` read never is, concurrent calls
+   * join one request, and a failed refresh keeps the last good turns. `force` is the
+   * drawer's retry; `fetchOutline` is the compatibility alias the on-demand search
+   * resolution calls (it reads unless a fresh ready answer is already held).
    */
-  const fetchOutline = useCallback(async (sessionId: string): Promise<SessionTurnOutline | null> => {
+  const ensureOutline = useCallback((sessionId: string, options?: EnsureOutlineOptions): Promise<SessionTurnOutline | null> => {
     const slot = getSlot(sessionId);
-    if (slot.outline) return slot.outline;
-    try {
-      slot.outline = await requestSessionOutline(sessionId);
-      notify(sessionId);
-    } catch (error) {
-      console.error(`[SessionStore] outline read failed for ${sessionId}:`, error);
-    }
-    return slot.outline;
+    return ensureSessionOutline({
+      state: slot.outlineState,
+      sessionId,
+      read: requestSessionOutline,
+      now: () => Date.now(),
+      maxAgeMs: options?.maxAgeMs,
+      force: options?.force,
+      onChange: () => notify(sessionId),
+    });
   }, [getSlot, notify]);
+
+  /** Compatibility alias: read on demand, honouring the freshness window. */
+  const fetchOutline = useCallback((sessionId: string): Promise<SessionTurnOutline | null> => {
+    return ensureOutline(sessionId);
+  }, [ensureOutline]);
+
+  /** The session's cached outline snapshot (status, turns, freshness). */
+  const getOutlineState = useCallback((sessionId: string): OutlineState => {
+    return storeRef.current.get(sessionId)?.outlineState ?? createOutlineState();
+  }, []);
 
   /** The session's cached user-turn outline, or `null` while it has not been read. */
   const getOutline = useCallback((sessionId: string): SessionTurnOutline | null => {
-    return storeRef.current.get(sessionId)?.outline ?? null;
+    return storeRef.current.get(sessionId)?.outlineState.outline ?? null;
   }, []);
 
   return useMemo(() => ({
@@ -2313,7 +2314,9 @@ function liveThoughtRowToExtend(
     getBufferedRealtimeCount,
     getMessages,
     getSessionSlot,
+    ensureOutline,
     fetchOutline,
+    getOutlineState,
     getOutline,
   }), [
     fetchFromServer, fetchMore, appendRealtime, truncateAt, refreshLatestFromServer,
@@ -2321,7 +2324,7 @@ function liveThoughtRowToExtend(
     addResidentPending, applyCommandLifecycle,
     applyDeliveries,
     loadWindowAround, fetchScrubWindow, applyScrubWindow, loadBefore, loadAfter, jumpToLatest,
-    getBufferedRealtimeCount, getMessages, getSessionSlot, fetchOutline, getOutline,
+    getBufferedRealtimeCount, getMessages, getSessionSlot, ensureOutline, fetchOutline, getOutlineState, getOutline,
   ]);
 }
 

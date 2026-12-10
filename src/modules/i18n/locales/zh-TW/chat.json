@@ -481,7 +481,12 @@
     "close": "關閉輸入目錄",
     "handleTitle": "點擊開關，拖動移動",
     "empty": "暫無輸入",
-    "untitled": "（無文字）"
+    "untitled": "（無文字）",
+    "loading": "正在載入輸入…",
+    "error": "無法載入輸入。",
+    "retry": "重試",
+    "indexing": "仍在索引此工作階段的輸入…",
+    "pending": "待處理"
   },
   "uiNavigate": {
     "title": "外部用戶端要求開啟工作階段",

@@ -874,6 +874,17 @@ test('(d) session_read: latest folds the tool call, outline lists every user tur
     assert.ok(outlineLines[0].includes(FIRST_PROMPT));
     assert.ok(outlineLines[1].includes(SECOND_PROMPT));
 
+    // A session with no provider transcript bound yet is NOT an indexed-empty
+    // outline: the tool must say so instead of returning a blank string.
+    const unboundId = 'read-fixture-unbound';
+    sessionsDb.createAppSession(unboundId, 'claude', path.join(os.tmpdir(), 'mcp-read-unbound'), 'Unbound session');
+    const unbound = await harness.call('session_read', { session: unboundId, mode: 'outline' });
+    const unboundContent = String(unbound.payload?.content ?? '');
+    console.log(`[d] unbound outline = ${JSON.stringify(unboundContent)}`);
+    assert.equal(unbound.isError, false);
+    assert.ok(unboundContent.length > 0, 'a not-indexed session must not answer with an empty outline');
+    assert.ok(unboundContent.includes('not-indexed'), 'the not-indexed answer must name its state');
+
     const around = await harness.call('session_read', {
       session: SESSION_BUSY,
       mode: 'around',
