@@ -5,7 +5,7 @@ import {
   type ProviderSessionBindingOutcome,
 } from '@/modules/database/repositories/sessions/session-binding.db.js';
 import type { HostMode, SessionLaunchSelection } from '@/shared/types.js';
-import { normalizeProjectPath } from '@/shared/utils.js';
+import { isEphemeralProjectPath, normalizeProjectPath } from '@/shared/utils.js';
 
 /**
  * Every session lifecycle mode, as a runtime value.
@@ -1057,7 +1057,7 @@ export const sessionsDb = {
   },
 
   /**
-   * The stored sessions a start-up restore pass may bring back, most recent first.
+   * The stored sessions a start-up restore pass may bring back, real projects first.
    *
    * A session is restorable when it is visible (`isArchived = 0`), was stored as
    * resident (`lifecycle_mode = 'resident'` — the only persisted statement that
@@ -1069,19 +1069,22 @@ export const sessionsDb = {
    * the SQLite `julianday` arithmetic makes a plain number rather than a
    * timestamp format the caller would have to parse.
    *
-   * Ordering is `getRecentSessionsPage`'s own — `COALESCE(updated_at,
-   * created_at)` descending, `session_id` descending as the tiebreak — because
-   * `updated_at` here is the last activity the transcript re-derivation
-   * produced, which is exactly "how recently was this session alive". Archived
-   * project rows are not excluded the way the page query excludes them: the
-   * mode is a property of the session, and a resident session whose project was
-   * archived is still a process the user asked to keep.
+   * Ordering puts a real project before an ephemeral one — `/tmp`/`os.tmpdir()`
+   * test projects and `.baseline-*` worktrees (`isEphemeralProjectPath`) — then
+   * `COALESCE(updated_at, created_at)` descending, `session_id` descending, as
+   * the page query orders. The store applies that preference before `LIMIT`:
+   * recent throw-away rows would otherwise fill the window and crowd a live
+   * project's session out. Archived project rows are still not excluded here:
+   * the mode belongs to the session, and the user asked to keep it.
    *
    * Consumed by `server/index.ts`'s restore wiring and by the session-hosts
    * module's restore criterion, which drives it on a temporary database.
    */
   listRestorableResidentSessions(options: { maxAgeMs: number; limit: number }): RestorableResidentSessionRow[] {
     const db = getConnection();
+    db.function('resident_restore_ephemeral_path', { deterministic: true }, (value: unknown) =>
+      typeof value === 'string' && isEphemeralProjectPath(value) ? 1 : 0,
+    );
     const rows = db
       .prepare(
         `SELECT session_id, provider, provider_session_id, project_path,
@@ -1091,7 +1094,8 @@ export const sessionsDb = {
            AND lifecycle_mode = 'resident'
            AND provider_session_id IS NOT NULL
            AND julianday(COALESCE(updated_at, created_at)) >= julianday(?)
-         ORDER BY julianday(COALESCE(updated_at, created_at)) DESC,
+         ORDER BY resident_restore_ephemeral_path(project_path) ASC,
+                  julianday(COALESCE(updated_at, created_at)) DESC,
                   session_id DESC
          LIMIT ?`
       )
