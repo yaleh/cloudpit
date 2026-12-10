@@ -23,20 +23,22 @@ depends_on:
 - 交付树 `npm run build` 通过；`dist-server/server/index.js` 与 `dist-server/build-info.json` 的 `gitSha` 对应本次交付 commit。
 - `scripts/systemd/cloudpit-server.service` 已存在；`scripts/install-server-unit.sh --check` 通过。
 - 已快照旧状态：`systemctl --user show claudecodeui-server.service -p Id,MainPID,FragmentPath,NRestarts,ActiveState`；旧 drop-in 清单；`curl :3001/health`；`systemctl --user list-units 'claudecodeui-session-*'`。
-- 执行者从**外部 tmux/独立 shell** 操作，不在该 server 托管的会话里直接 `stop/restart`。
+- 执行者从**外部 tmux/独立 shell** 操作，不在该 server 托管的会话里直接 `stop/restart`；若只能在托管会话里操作，必须把迁移动作交给 `systemd-run --user --unit=...` 独立 transient unit 执行并写日志。
 
 迁移步骤（逐条执行并记录）：
 
 1. 停 quay drivers/anchor（它们与 server 共享 slice/cgroup）：先停 promotion/worker driver 与 `quay-anchor-*`/`quay-serve-*`，确认没有新的 worker 被拉起。
-2. `systemctl --user disable --now claudecodeui-server.service`；确认 `ActiveState=inactive`，旧 `claudecodeui-session-*` scope 已随旧 server 退出。
-3. 安装新 unit：运行 `scripts/install-server-unit.sh`（默认 `UNIT=cloudpit-server`），或手工安装 `scripts/systemd/cloudpit-server.service` 到 `~/.config/systemd/user/cloudpit-server.service`。
-4. **复制 drop-ins**：把 `~/.config/systemd/user/claudecodeui-server.service.d/20-sensevoice.conf`、`30-uplink-vad.conf`、`40-resident-run-is-turn.conf`、`50-tts-local.conf`、`60-voice-realtime-settings.conf` 复制到 `~/.config/systemd/user/cloudpit-server.service.d/`；`10-paths.conf` 由安装脚本重新生成，不直接复制旧内容。
+2. **先安装、后停旧**：运行 `scripts/install-server-unit.sh`（默认 `UNIT=cloudpit-server`），生成 `~/.config/systemd/user/cloudpit-server.service` 与 `10-paths.conf`。安装动作只写文件，不启动、不影响正在运行的旧 unit。
+3. **复制 drop-ins**：把 `~/.config/systemd/user/claudecodeui-server.service.d/20-sensevoice.conf`、`30-uplink-vad.conf`、`40-resident-run-is-turn.conf`、`50-tts-local.conf`、`60-voice-realtime-settings.conf` 复制到 `~/.config/systemd/user/cloudpit-server.service.d/`；`10-paths.conf` 由安装脚本生成，不复制旧内容。
+4. `systemctl --user disable --now claudecodeui-server.service`；确认 `ActiveState=inactive`，旧 `claudecodeui-session-*` scope 已随旧 server 退出。
 5. `systemctl --user daemon-reload`。
 6. `systemctl --user enable --now cloudpit-server.service`。
 7. 健康与身份核查：`curl -fsS :3001/health`、`curl -fsS -o /dev/null -w '%{http_code}' :3001/`；`systemctl --user show cloudpit-server.service -p Id,Description,FragmentPath,ActiveState,MainPID,NRestarts`；`journalctl --user -u cloudpit-server.service --since <start>` 无启动失败。
 8. 运行身份核查：`systemctl --user list-units 'cloudpit-session-*'` 出现新 scope；`systemctl --user list-units 'claudecodeui-session-*'` 不再出现新 server 的 scope；`cat /proc/<newMainPID>/cgroup` 不包含旧 unit 名。
 9. 重启 drivers/anchor（由新 unit 环境拉起），确认 cockpit/fleet 读数恢复；若 driver 启动失败，保留旧 unit 与日志，按回滚步骤处理。
 10. **保留旧 unit 与旧 drop-in 目录**作为回滚目标；本任务不删除旧 unit、不删除 `~/.config/claudecodeui`、不删除 `~/.cache/claudecodeui`。
+
+**安装脚本提示顺序冲突（2026-12-10 维护窗口确认）**：`scripts/install-server-unit.sh` 原打印的迁移提示第 2/3 步是「先 `scripts/serve-scoped.sh restart`，新 unit 健康后再 disable 旧 unit」。该顺序在本机不适用：`serve-scoped.sh restart` 只管理新 unit `cloudpit-server.service`，不会先停旧 unit；旧 unit 仍占用 `:3001`，新 unit 起不来。实际执行必须按本任务上面的顺序：**安装新 unit + 复制 drop-ins → `disable --now` 旧 unit → `daemon-reload` → `enable --now` 新 unit**。任务执行时同步把安装脚本的这段提示改成该顺序。
 
 回滚（写入 Evidence，便于维护窗口内执行）：
 
@@ -64,10 +66,16 @@ depends_on:
 - 贴出 `~/.config/claudecodeui` 与 `~/.cache/claudecodeui` 仍在的读数。
 - 明确写出维护窗口时间、被中断的 resident sessions 数量、drivers/anchor 恢复情况。
 
+## Evidence
+
+- **顺序校正（2026-12-10 维护窗口）**：安装脚本 `scripts/install-server-unit.sh` 原打印的迁移提示第 2/3 步（先 `serve-scoped.sh restart`、新 unit 健康后再 disable 旧 unit）**不适用**，因为 `serve-scoped.sh restart` 只管理新 unit，旧 unit 仍占用 `:3001`。实际执行按任务顺序：安装新 unit + 复制 20/30/40/50/60 drop-ins → `systemctl --user disable --now claudecodeui-server.service` → `systemctl --user daemon-reload` → `systemctl --user enable --now cloudpit-server.service`。安装脚本提示已同步改为该顺序。
+- 本机执行方式：由 `systemd-run --user --unit=cloudpit-migration-<timestamp> --collect` 独立 transient unit 执行，避免停旧 unit 时杀死执行者所在的 resident session；日志写入 `~/.local/state/cloudpit-migration/<timestamp>/migration.log`。
+- 维护窗口执行读数（构建、旧 unit 快照、新 unit 状态、health、scope、drop-ins、config/cache 保留）见下列执行日志与后续追加。
+
 ## Touches
 
 - scripts/systemd/cloudpit-server.service (installed source; read-only in this task)
-- scripts/install-server-unit.sh (used with new default; read-only in this task)
+- scripts/install-server-unit.sh (edited: printed migration note order)
 - ~/.config/systemd/user/cloudpit-server.service (host install target)
 - ~/.config/systemd/user/cloudpit-server.service.d/10-paths.conf (host, regenerated)
 - ~/.config/systemd/user/cloudpit-server.service.d/20-sensevoice.conf (host, copied)
@@ -75,4 +83,5 @@ depends_on:
 - ~/.config/systemd/user/cloudpit-server.service.d/40-resident-run-is-turn.conf (host, copied)
 - ~/.config/systemd/user/cloudpit-server.service.d/50-tts-local.conf (host, copied; path update deferred to task 4)
 - ~/.config/systemd/user/cloudpit-server.service.d/60-voice-realtime-settings.conf (host, copied)
+- ~/.local/state/cloudpit-migration/** (new migration log root)
 - tasks/gap-cloudpit-systemd-live-migration.md
