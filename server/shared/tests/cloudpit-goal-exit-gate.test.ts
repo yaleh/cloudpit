@@ -209,6 +209,12 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'modules/providers/list/codebuddy/acp',
   'modules/providers/list/codebuddy/host',
   'modules/providers/list/codebuddy/sessions',
+  // THIRTIETH RECORDED CHANGE (2026-12-10, dsh-provider-m3-transcript-history):
+  // the DSH transcript-history leaf. It imports the modules/database barrel,
+  // server/shared/** and node builtins only and does not import its parent
+  // modules/providers/list/dsh, so no SCC is added; registered here and in the
+  // JSON together.
+  'modules/providers/list/dsh/sessions',
   'modules/providers/list/cursor',
   'modules/providers/list/opencode',
   // TWENTY-THIRD RECORDED CHANGE (2026-12-08, agy-provider-m1-read-facets):
