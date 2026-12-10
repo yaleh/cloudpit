@@ -56,6 +56,7 @@ import {
 import { SERVER_SETTINGS_ENV, loadServerSettings } from '@/modules/settings/index.js';
 import type { IProviderHostDriver } from '@/shared/interfaces.js';
 import type { HostResidentStartResult, LLMProvider } from '@/shared/types.js';
+import { isEphemeralProjectPath } from '@/shared/utils.js';
 
 import {
   DEFAULT_RESIDENT_RESTORE_ENABLED,
@@ -399,6 +400,152 @@ test('AC2: one rejected launch is isolated — the rest still run and the pass d
   assert.equal(outcome.failed.length, 1);
   assert.equal(outcome.failed[0].appSessionId, 'broken');
   assert.match(outcome.failed[0].reason, /launch refused for broken/);
+});
+
+// ---------------------------
+//----------------- (2c) REAL PROJECTS BEFORE EPHEMERAL ONES ------------
+/**
+ * The start-up window is a resource, and `/tmp` rows compete for it.
+ *
+ * The case these tests pin: a test harness (or a `.baseline-*` checkout) writes
+ * resident rows that are *more recent* than a live project's session, so a
+ * purely time-ordered reader fills the ceiling with throw-away projects and the
+ * live session never starts at boot. The fix ranks by project kind first — one
+ * predicate, `isEphemeralProjectPath`, shared by the SQL query and this pass —
+ * and only then by activity.
+ */
+const REAL_PROJECT_PATH = '/data/home/yale/work/claudecodeui';
+/** A path under the system temp directory: the shape the test harness writes. */
+function ephemeralProjectPath(name: string): string {
+  return path.join(tmpdir(), `resident-restore-ephemeral-${process.pid}-${name}`);
+}
+
+test('AC2: the ephemeral predicate names temp roots and .baseline- segments, and leaves real projects alone', () => {
+  // Temp roots: os.tmpdir(), the literal /tmp (and macOS /private/tmp), with a
+  // segment boundary so a sibling such as /tmpx is not swept in.
+  assert.equal(isEphemeralProjectPath(tmpdir()), true);
+  assert.equal(isEphemeralProjectPath(path.join(tmpdir(), 'resident-restore-criterion')), true);
+  assert.equal(isEphemeralProjectPath('/tmp'), true);
+  assert.equal(isEphemeralProjectPath('/tmp/resident-restore-criterion'), true);
+  assert.equal(isEphemeralProjectPath('/tmpx/not-temporary'), false);
+  // The suite's baseline checkouts carry a `.baseline-*` path segment.
+  assert.equal(
+    isEphemeralProjectPath('/data/home/yale/work/claudecodeui-worktrees/.baseline-red-gap-quay/src'),
+    true,
+  );
+  // A real project, and a real task worktree, are NOT ephemeral. `quay-worktrees`
+  // is deliberately not a name-based exclusion: those are live working copies of
+  // real projects, and only a temporary root makes one ephemeral.
+  assert.equal(isEphemeralProjectPath(REAL_PROJECT_PATH), false);
+  assert.equal(
+    isEphemeralProjectPath('/data/home/yale/work/claudecodeui-worktrees/resident-restore-window-project-priority'),
+    false,
+  );
+  assert.equal(isEphemeralProjectPath('/data/home/yale/work/quay-worktrees/some-task'), false);
+  assert.equal(isEphemeralProjectPath('/tmp/quay-worktrees/some-task'), true);
+  // A row with no project path launches in the server directory; there is no
+  // evidence it is throw-away, so it is treated as real.
+  assert.equal(isEphemeralProjectPath(null), false);
+  assert.equal(isEphemeralProjectPath(undefined), false);
+  assert.equal(isEphemeralProjectPath(''), false);
+  console.log('restore-ephemeral-predicate arms=13');
+});
+
+test('AC1/AC4: 20 newer /tmp rows do not push a real agy session out of the 16-session window', async () => {
+  const now = 1_800_000_000_000;
+  // Every ephemeral row is more recent than the real one — the exact ordering
+  // that used to fill the ceiling before the real session was reached.
+  const ephemeral = Array.from({ length: 20 }, (_, index) =>
+    candidate(`ephemeral-${index}`, now - (index + 1) * 60_000, {
+      projectPath: ephemeralProjectPath(`row-${index}`),
+    }),
+  );
+  const real = candidate('real-agy', now - 2 * HOUR_MS, {
+    provider: 'agy',
+    providerSessionId: 'provider-real-agy',
+    projectPath: REAL_PROJECT_PATH,
+  });
+
+  const { calls, outcome, logs } = await runPass({
+    candidates: [...ephemeral, real],
+    now,
+    max: 16,
+    // The real project directory is asserted present so this case measures the
+    // ordering, not the filesystem; AC5 below owns the missing-directory arm.
+    pathExists: () => true,
+    drivers: { [RESIDENT_PROVIDER]: RESIDENT_DRIVER, agy: RESIDENT_DRIVER },
+  });
+  console.log(
+    `restore-real-priority calls=${calls.map((call) => call.appSessionId).join(',')} ` +
+      `considered=${outcome.considered} real=${outcome.consideredReal} ` +
+      `ephemeral=${outcome.consideredEphemeral} started=${outcome.started.length}`,
+  );
+
+  // The whole point: the real session is selected even though all 20 ephemeral
+  // rows are more recent, and the ceiling still holds at 16 launches — the real
+  // one plus the most recent 15 ephemeral rows.
+  assert.equal(calls[0]?.appSessionId, 'real-agy');
+  assert.equal(outcome.started.length, 16);
+  assert.equal(outcome.started[0]?.appSessionId, 'real-agy');
+  assert.deepEqual(
+    calls.slice(1).map((call) => call.appSessionId),
+    Array.from({ length: 15 }, (_, index) => `ephemeral-${index}`),
+  );
+  assert.equal(outcome.considered, 21);
+  assert.equal(outcome.consideredReal, 1);
+  assert.equal(outcome.consideredEphemeral, 20);
+  assert.ok(
+    logs.some(
+      (line) =>
+        line.includes('considered=21') &&
+        line.includes('real=1') &&
+        line.includes('ephemeral=20') &&
+        line.includes('started=16'),
+    ),
+    `the summary must report real/ephemeral counts; got ${JSON.stringify(logs)}`,
+  );
+});
+
+test('AC3: only real-vs-ephemeral priority changes; time order survives inside each kind', async () => {
+  const now = 1_800_000_000_000;
+  const { calls } = await runPass({
+    candidates: [
+      candidate('ephemeral-newest', now - 1 * 60_000, { projectPath: ephemeralProjectPath('newest') }),
+      candidate('real-older', now - 20 * HOUR_MS, { projectPath: REAL_PROJECT_PATH }),
+      candidate('ephemeral-older', now - 2 * HOUR_MS, { projectPath: ephemeralProjectPath('older') }),
+      candidate('real-newer', now - 1 * HOUR_MS, { projectPath: REAL_PROJECT_PATH }),
+    ],
+    now,
+    pathExists: () => true,
+  });
+  console.log(`restore-priority-time-order calls=${calls.map((call) => call.appSessionId).join(',')}`);
+
+  // Real rows keep their own updated_at DESC order, ephemeral rows keep theirs,
+  // and the only change is that the real group comes first.
+  assert.deepEqual(calls.map((call) => call.appSessionId), [
+    'real-newer',
+    'real-older',
+    'ephemeral-newest',
+    'ephemeral-older',
+  ]);
+});
+
+test('AC5: a real project path that is gone is still skipped as needs-rebind, never launched', async () => {
+  const now = 1_800_000_000_000;
+  const missingRealPath = `/data/home/yale/work/resident-restore-gone-${process.pid}-${Date.now()}`;
+  // Guard the fixture: the path must be a real-project shape, not an ephemeral
+  // one, so this case cannot pass for the temporary-directory reason.
+  assert.equal(isEphemeralProjectPath(missingRealPath), false);
+  const { calls, outcome } = await runPass({
+    candidates: [candidate('real-gone', now - 1 * HOUR_MS, { projectPath: missingRealPath })],
+    now,
+  });
+  console.log(`restore-real-needs-rebind calls=${calls.length} skipped=${JSON.stringify(outcome.skipped)}`);
+
+  assert.deepEqual(calls, []);
+  assert.deepEqual(outcome.skipped, [
+    { appSessionId: 'real-gone', reason: 'needs-rebind', projectPath: missingRealPath },
+  ]);
 });
 
 // ---------------------------
