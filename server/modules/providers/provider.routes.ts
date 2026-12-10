@@ -290,6 +290,7 @@ const parseProvider = (value: unknown): LLMProvider => {
     || normalized === 'cursor'
     || normalized === 'opencode'
     || normalized === 'agy' || normalized === 'codebuddy' // M5: M2 ACP host + M4 capability row already serve this id
+    || normalized === 'dsh' // M3: the M2 resident ACP host + capability row already serve this id
   ) {
     return normalized;
   }
