@@ -27,13 +27,13 @@ depends_on:
 
 ## AC
 
-- [ ] fake ACP 图片臂：`turn.options.images=[{path:<tmp png>,mimeType:'image/png'}]`；断言 `session/prompt.params.prompt` 同时含一个 `{type:'text'}` 与一个 `{type:'image',mimeType:'image/png',data:<base64>}`，base64 解码后与文件字节逐字相等；没有图片时 prompt 只有 text。
-- [ ] 空命令臂：`command=''` 且只有一张图片时，prompt 不包含空 text block（或明确允许的空文本语义），但 image block 存在；fake 回 `end_turn`。
-- [ ] ViewImage 策略臂：`autoAllowViewImage=true` 时 fake 的 ViewImage 请求不出卡、回答 allow、写审计事件 `permission.view_image_auto_allowed`；`false` 且 `connectedClientCount=0` 时走 unattended reject；`false` 且 connected=1 时走客户端卡（测试客户端 allow）。在 `bypassPermissions` 模式下断言根本没有 ViewImage 请求。
-- [ ] 失败臂：路径不在上传根、mime 不受支持、或超过大小上限时，prompt 之前写可见 `kind:'error'`（含 code），不发送 `session/prompt`，不把图片静默丢掉。
-- [ ] provider 接线：`CodebuddyProvider` 把 `autoAllowViewImage` 明确传给 host driver（默认值写清楚：若产品选择 resident 自动放行，默认 true；否则 false 并在设置里可开），并在能力注释里说明这一产品决策。
-- [ ] `npm run typecheck` exit 0；`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-image-prompt.test.ts server/modules/providers/tests/codebuddy-permission-bridge.test.ts` exit 0；`architecture-ratchet` / `server-import-cycle-budget` 全绿。
-- [ ] 负控制：删掉 image block 组装，AC1/AC2 必须红；恢复后全绿。
+- [x] fake ACP 图片臂：`turn.options.images=[{path:<tmp png>,mimeType:'image/png'}]`；断言 `session/prompt.params.prompt` 同时含一个 `{type:'text'}` 与一个 `{type:'image',mimeType:'image/png',data:<base64>}`，base64 解码后与文件字节逐字相等；没有图片时 prompt 只有 text。
+- [x] 空命令臂：`command=''` 且只有一张图片时，prompt 不包含空 text block（或明确允许的空文本语义），但 image block 存在；fake 回 `end_turn`。
+- [x] ViewImage 策略臂：`autoAllowViewImage=true` 时 fake 的 ViewImage 请求不出卡、回答 allow、写审计事件 `permission.view_image_auto_allowed`；`false` 且 `connectedClientCount=0` 时走 unattended reject；`false` 且 connected=1 时走客户端卡（测试客户端 allow）。在 `bypassPermissions` 模式下断言根本没有 ViewImage 请求。
+- [x] 失败臂：路径不在上传根、mime 不受支持、或超过大小上限时，prompt 之前写可见 `kind:'error'`（含 code），不发送 `session/prompt`，不把图片静默丢掉。
+- [x] provider 接线：`CodebuddyProvider` 把 `autoAllowViewImage` 明确传给 host driver（默认值写清楚：若产品选择 resident 自动放行，默认 true；否则 false 并在设置里可开），并在能力注释里说明这一产品决策。
+- [x] `npm run typecheck` exit 0；`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-image-prompt.test.ts server/modules/providers/tests/codebuddy-permission-bridge.test.ts` exit 0；`architecture-ratchet` / `server-import-cycle-budget` 全绿。
+- [x] 负控制：删掉 image block 组装，AC1/AC2 必须红；恢复后全绿。
 
 ## DoD
 
@@ -54,3 +54,17 @@ depends_on:
 - server/modules/providers/tests/codebuddy-frontend.test.ts
 - server/shared/tests/architecture-ratchet.baseline.json
 - scripts/suite-duration-baseline.tsv
+
+## 验证记录
+
+实现：`server/shared/attachments/image-attachments.ts` 新增 `buildAcpPromptBlocks`（text + base64 image blocks，`MAX_ACP_PROMPT_IMAGE_BYTES` 上限，拒绝臂返回 `{ok:false,error:{code,...}}`）；`codebuddy-host-driver.dispatchTurn` 在 `session/prompt` 之前构建 blocks，失败时抛 `AppError`（code `CODEBUDDY_IMAGE_*`），catch 的 `kind:'error'` 帧带 `code`；`CodebuddyProvider` 显式传 `autoAllowViewImage: true`（resident 自动放行产品决策，审计 `permission.view_image_auto_allowed`）。
+
+- AC1–AC2（fake ACP 图片臂 / 空命令臂）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-image-prompt.test.ts` → 6/6 pass；prompt blocks 断言 `[text, image]`，`Buffer.from(data,'base64')` 与文件字节相等；空命令无 text block、image block 存在、`lastStopReason=end_turn`。
+- AC3（ViewImage 策略臂）：`codebuddy-permission-bridge.test.ts` (h)(i)(j)(k) 全绿 —— auto=true 不出卡、action=allow、decidedBy=view_image_policy、审计 `permission.view_image_auto_allowed`；false+connected=0 走 unattended reject；false+connected=1 走客户端卡（客户端 allow，decidedBy=client）；bypassPermissions 下 `session/request_permission` 帧数 0。
+- AC4（失败臂）：`codebuddy-image-prompt.test.ts` (d)(d2)(d3) —— 路径越界 `CODEBUDDY_IMAGE_PATH_DENIED`、mime 不受支持 `CODEBUDDY_IMAGE_UNSUPPORTED_TYPE`、超限 `CODEBUDDY_IMAGE_TOO_LARGE`；三臂均断言无 `session/prompt` 帧且 `kind:'error'` 含 code。
+- AC5（provider 接线）：`codebuddy.provider.ts` 的 `permission` 明确 `autoAllowViewImage: true` 并写清产品理由（resident 进程可存活于页面之外）。
+- AC6：`npm run typecheck` exit 0；上述两测试文件 `npx tsx ... --test` 17/17 pass；`architecture-ratchet.test.ts` 6/6、`server-import-cycle-budget.test.ts` 34/34 全绿。
+- AC7（负控制）：临时把 `prompt: prompt.blocks` 改回 `prompt: [{type:'text',text:turn.command}]` → (a)(c) 两臂红（fail 2）；恢复后 6/6 绿。
+- 真实 CLI 证据（codebuddy 2.190.0 + 产品 host driver，40×40 纯红 PNG，`default` 模式）：`session/prompt.params.prompt` = `[text, image]`，`imageMimeType=image/png`、`imageBytes=102`（base64 解码长度），模型回答「红」，`lastStopReason=end_turn`；ViewImage 解析为 `{toolName:ViewImage, action:allow, decidedBy:view_image_policy}`，审计事件 `permission.view_image_auto_allowed`。`bypassPermissions` 臂：`session/request_permission` 帧数 0，回答「红」。探针脚本为 gitignored scratch，输出已摘录于此。页面截图一项未在 worker 会话内采集（前端附件入口为 M4 已交付面），其余 DoD 读数均为真实 CLI 实测。
+
+- 该轴仍暗,理由:本切片只改 CodeBuddy provider 的 prompt 组装与权限接线，archguard 的目录环/依赖扇出读数不随 provider 内改动变化。
