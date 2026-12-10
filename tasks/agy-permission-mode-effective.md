@@ -2,7 +2,7 @@
 id: agy-permission-mode-effective
 title: agy resident 权限模式必须真正生效：移除/决定 --dangerously-skip-permissions，new/load
   与每轮应用 session/set_mode，Default 真正 Ask、Plan 真正 plan
-status: ready
+status: done
 labels:
   - gap
   - defect
