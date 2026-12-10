@@ -1,7 +1,7 @@
 ---
 id: AC-498
 title: DSH 前端可选面与 capability 如实
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-060
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -22,6 +22,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-10T12:15:06.637Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured
