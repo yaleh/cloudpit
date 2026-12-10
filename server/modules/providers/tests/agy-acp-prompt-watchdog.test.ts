@@ -522,7 +522,14 @@ test('the host driver forwards the timeout code, statusCode and details into its
     assert.equal(errorFrame.statusCode, 504);
     const details = errorFrame.details as AgyAcpTimeoutDetails;
     assert.equal(details.mode, 'fixed', 'the frame must carry the same details the connection produced');
-    assert.ok(details.elapsedMs >= 40);
+    // Node timers may fire just under the nominal window (`Date.now()`
+    // truncates and setTimeout is not exact), so "reached the window" is a
+    // small band — the same rule the fixed-window arm above pins. Strict
+    // `>= 40` redded at `elapsedMs=39` under pool load.
+    assert.ok(
+      details.elapsedMs >= 40 - 2,
+      `elapsed ${details.elapsedMs}ms must reach the fixed window within the timer band`,
+    );
     assert.equal(typeof details.inFlightToolCalls, 'number');
   } finally {
     if (previous === undefined) {
