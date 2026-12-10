@@ -30,13 +30,13 @@ extra:
 
 ## Acceptance Criteria
 
-- [ ] AC1 `npx tsx --tsconfig server/tsconfig.json --test server/modules/file-tree/tests/file-tree-index.test.ts` 退出 0；新增用例断言：同一 TTL 内两次读取只触发 1 次 `listGitFiles`；推进注入时钟越过 TTL 后为 2 次且新文件出现在结果中；应用内文件变更后立即重读可见。
-- [ ] AC2 `bash scripts/with-memory-cap.sh vitest run src/modules/file-tree/tests/projectFileIndex.test.tsx` 退出 0；新增用例断言：3 个已挂载消费者下 `invalidateProjectFileIndex` 只产生 1 次新请求；重取期间 `files` 保持旧数组；304 响应后数组引用不变且 `getFileIndex` 收到 `If-None-Match`；重取失败后旧列表保留；既有「新鲜期内一项目一请求」用例仍通过。
-- [ ] AC3 `bash scripts/with-memory-cap.sh vitest run src/modules/chat-composer/tests/fileMentionRefresh.test.tsx` 退出 0；输入 `@` 时 `refreshProjectFileIndex` 恰好调用 1 次，继续输入字符在 TTL 内不再调用，切换项目后可再次触发。
-- [ ] AC4 回合结束接线：`ChatInterface.tsx` 在 `markSessionIdle` 路径调用 `invalidateProjectFileIndex`，项目取 `selectedSession.__projectId`、缺失时取 `selectedProject.projectId`；`FileTree.tsx` 的 `refreshDirectory` 与头部刷新调用 `invalidateProjectFileIndex`。两者由源码断言 + 项目解析单测钉住。
-- [ ] AC5 既有口径不回归：`projectFileIndex.test.tsx` 中三个引用消费者仍经 barrel 读共享索引、无 `getFiles`、无跨模块深导入；`useFileTreeSearchIndex` 不被接入本缓存。
-- [ ] AC6 `npm run typecheck` 与 `npm run lint` 退出 0。
-- [ ] AC7 anti-drift：`git diff --name-only develop...HEAD` 只列出 `## Touches` 内文件（新增测试文件与任务文件已声明）。
+- [x] AC1 `npx tsx --tsconfig server/tsconfig.json --test server/modules/file-tree/tests/file-tree-index.test.ts` 退出 0；新增用例断言：同一 TTL 内两次读取只触发 1 次 `listGitFiles`；推进注入时钟越过 TTL 后为 2 次且新文件出现在结果中；应用内文件变更后立即重读可见。
+- [x] AC2 `bash scripts/with-memory-cap.sh vitest run src/modules/file-tree/tests/projectFileIndex.test.tsx` 退出 0；新增用例断言：3 个已挂载消费者下 `invalidateProjectFileIndex` 只产生 1 次新请求；重取期间 `files` 保持旧数组；304 响应后数组引用不变且 `getFileIndex` 收到 `If-None-Match`；重取失败后旧列表保留；既有「新鲜期内一项目一请求」用例仍通过。
+- [x] AC3 `bash scripts/with-memory-cap.sh vitest run src/modules/chat-composer/tests/fileMentionRefresh.test.tsx` 退出 0；输入 `@` 时 `refreshProjectFileIndex` 恰好调用 1 次，继续输入字符在 TTL 内不再调用，切换项目后可再次触发。
+- [x] AC4 回合结束接线：`ChatInterface.tsx` 在 `markSessionIdle` 路径调用 `invalidateProjectFileIndex`，项目取 `selectedSession.__projectId`、缺失时取 `selectedProject.projectId`；`FileTree.tsx` 的 `refreshDirectory` 与头部刷新调用 `invalidateProjectFileIndex`。两者由源码断言 + 项目解析单测钉住。
+- [x] AC5 既有口径不回归：`projectFileIndex.test.tsx` 中三个引用消费者仍经 barrel 读共享索引、无 `getFiles`、无跨模块深导入；`useFileTreeSearchIndex` 不被接入本缓存。
+- [x] AC6 `npm run typecheck` 与 `npm run lint` 退出 0。
+- [x] AC7 anti-drift：`git diff --name-only develop...HEAD` 只列出 `## Touches` 内文件（新增测试文件与任务文件已声明）。
 
 ## DoD
 
@@ -50,12 +50,27 @@ extra:
 6. 删除探针文件，记录证据：网络状态/字节数读数、条目数前后、DOM snapshot 或截图；注明浏览器与标签页数量。
 7. 明确写出未改动 Touches 之外的文件；`git status` 仅剩探针文件已清理。
 
+### DoD evidence (2026-12-10)
+
+- 浏览器：Chromium 153.0.8010.12 headless，1 个标签页；隔离实例（worktree dist-server，复制 auth.db），项目 `DO-PROBE-claudecodeui-wt` → worktree 路径。
+- 外部写入前：files-index 200，1658037 B，6539 条；`@zz-index-refresh` 下拉无探针（0 匹配）。
+- 外部写入 `docs/zz-index-refresh-probe.md` 后（>5s）：激活重取 200，1658208 B，6540 条（+1），ETag 由 `W/"194cb5-…"` 变 `W/"194d60-…"`；下拉出现 `zz-index-refresh-probe.md`（2 处 DOM 命中：名称与相对路径），同一标签页未刷新。
+- 未变更重取（无 route 拦截）：304，`If-None-Match: W/"194d60-Tx4ViGyyFw8P5qP5KnVKilSvDuI"`，0 字节；延迟 1.5s 的对照轮显示刷新期间下拉仍保有探针条目（不清空）。
+- 失败路径：`context.setOffline(true)` 后重新进入 mention 模式，无新响应，旧列表保留，下拉仍有探针。
+- 首轮两处读数说明：① 交互动作的输入框会恢复服务端草稿，若草稿已含 `@`，mention 模式在挂载时即为真，不构成 false→true 边沿——清空草稿后重测；② Playwright `route.continue()` 重发的请求被 Express 的 `req.fresh` 判为非 fresh，故延迟对照轮读到 200 而非 304，无拦截轮读到真实 304。
+- 探针文件已删除；`git status --porcelain` 仅剩本任务声明文件。
+
+## ADR-007 record
+
+该轴仍暗,理由:本任务只改运行时缓存新鲜度与条件请求路径，未改变 server 模块依赖图，无 L_D/L_G 可比读数。
+
 ## Touches
 
 - server/modules/file-tree/file-tree.service.ts
 - server/modules/file-tree/file-tree.module.ts
 - server/shared/types/file-tree.ts
 - server/modules/file-tree/tests/file-tree-index.test.ts
+- server/shared/tests/architecture-ratchet.baseline.json
 - src/modules/file-tree/hooks/useProjectFileIndex.ts
 - src/modules/file-tree/index.ts
 - src/modules/file-tree/FileTree.tsx
@@ -65,3 +80,11 @@ extra:
 - src/modules/project-workspace/hooks/useFileOpenResolver.ts
 - src/modules/chat/ChatInterface.tsx
 - tasks/gap-shared-file-index-stale-refresh.md
+
+## Blocker
+
+**2026-12-10T06:42:32.954Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/modules/file-tree/file-tree.service.ts 1007→1077 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：18ee3d6c-a00a-4576-bea0-181c60c73646
