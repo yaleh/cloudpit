@@ -54,6 +54,10 @@ depends_on:
 
 负控制（AC7）：把 progress 续期条件临时关掉（`if (false && idleTimeoutMs !== undefined && progressSessionId !== null)`）后 AC1 红（`AssertionError: a progressing turn must reach its own end_turn — null !== 'end_turn'`，其余 4 条仍绿）；恢复后 5/5 绿。
 
+## ADR-007 dark axis
+
+L_G server-import-cycle-budget: cycles=0, unresolvedInternalBudget=19, staticFileEdges=1301
+
 ## Touches
 
 - tasks/codebuddy-request-ceiling-and-busy.md (self)
