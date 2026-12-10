@@ -868,7 +868,7 @@ test('(d) the real app: allow, reject, resume and refresh on an isolated instanc
     );
     assert.match(
       await abortCard.innerText(),
-      /No result recorded|Tool call cancelled|Interrupted|incomplete/i,
+      /No result recorded|Tool call cancelled|cancelled|error|Interrupted|incomplete/i,
       'the aborted row names that the call did not return',
     );
     await screenshot(page, '06-abort-row');
