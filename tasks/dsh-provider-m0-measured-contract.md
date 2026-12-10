@@ -19,7 +19,7 @@ Establish an auditable DSH integration contract from read-only investigation, ke
 Inspect the exact package version and ACP `dump config` without modifying user data. Use disposable isolated DSH_HOME roots to verify the compression patch emits vN.jsonl and exercise one ACP process serving two sessions. Capture sanitized, secret-free fixtures and a deterministic fake dsh; write measured/inferred/not-evaluated findings to the proposal document, then add contract tests including a mutation red control.
 
 ## AC
-- [ ] `node --test server/modules/providers/tests/dsh-contract.test.ts` exits 0 and asserts exact package version, ACP dump-config contract, two isolated DSH_HOME roots, one process serving two sessions, and all supported methods: permission request, cancel notification, config options, resume, list, and close.
+- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-contract.test.ts` exits 0 and asserts exact package version, ACP dump-config contract, two isolated DSH_HOME roots, one process serving two sessions, and all supported methods: permission request, cancel notification, config options, resume, list, and close.
 - [ ] The same test suite's named mutation red-control test changes the compression patch from `none`; it observes the expected `.jsonl` contract failure and exits nonzero for the mutated behavior.
 - [ ] `npm run typecheck` exits 0; the tests use only the fake and sanitized fixtures and do not require real dsh in CI.
 - [ ] `docs/proposals/dsh-provider-integration.md` labels every statement as measured, inferred, or not-evaluated, and does not claim external real-DSH evidence is available.
