@@ -734,3 +734,198 @@ test('(g) an available_commands_update sent with no turn in flight is stored on 
     await rig.dispose();
   }
 });
+
+// ---------------------------
+//--------------- (h) A DEAD PROCESS MUST RE-LOAD, NOT PROMPT A STRANGER ------------
+test('(h) a process that died re-loads its provider conversation instead of prompting one it never loaded', async () => {
+  const appSessionId = 'agy-exit-reload';
+  const sandbox = await createFakeAgySandbox();
+  const logPath = path.join(sandbox.dir, 'acp.log');
+  const executable = path.join(sandbox.dir, 'bin', 'agy');
+  const manager = createSessionHostManager();
+  const context = (providerSessionId: string | null) => ({
+    ...createContext(),
+    resolveProviderSessionId: () => providerSessionId,
+  });
+  const driver = new AgyHostDriver({
+    host: manager,
+    launch: {
+      command: executable,
+      args: ['acp'],
+      cwd: sandbox.dir,
+      env: { ...sandbox.env, FAKE_AGY_ACP_LOG: logPath },
+    },
+    interruptGraceMs: 500,
+    closeRequestMs: 500,
+  });
+  const logLines = async (): Promise<Frame[]> => {
+    try {
+      return (await readFile(logPath, 'utf8'))
+        .split('\n')
+        .filter((line) => line.trim() !== '')
+        .map((line) => JSON.parse(line) as Frame);
+    } catch {
+      return [];
+    }
+  };
+  const requestMethods = (lines: Frame[]): string[] => lines
+    .filter((entry) => entry.event === 'request')
+    .map((entry) => String(entry.method));
+
+  try {
+    // The cold process: `session/new` is what issues the provider conversation id.
+    const first = await driver.startResidentSession(appSessionId, {
+      options: { cwd: sandbox.dir, model: 'gemini-4-hydrogen-low' },
+      context: context(null),
+    });
+    await driver.run(
+      appSessionId,
+      { command: 'Say exactly: AGY_EXIT_ONE', options: { cwd: sandbox.dir, model: 'gemini-4-hydrogen-low' } },
+      createWriter(),
+      context(null),
+    );
+    const providerSessionId = driver.readSession(appSessionId).sessionId;
+    assert.ok(providerSessionId, 'the first process announced a provider session id');
+    const firstPid = Number(first.pid);
+    assert.ok(Number.isInteger(firstPid) && firstPid > 0);
+
+    // The process dies on its own. No `closeHost` is asked for, so the ONLY path
+    // that runs is the transport's exit report — the same path the incident took
+    // when the resident `agy acp` process was SIGTERM'd under a live session.
+    const beforeExit = (await logLines()).length;
+    process.kill(-firstPid, 'SIGKILL');
+    await waitFor(
+      () => manager.liveHostForSession(appSessionId) === null,
+      'the driver to report the exited host',
+    );
+
+    // A replacement process for the SAME app session, handed the SAME provider
+    // conversation the row names.
+    const second = await driver.startResidentSession(appSessionId, {
+      options: { cwd: sandbox.dir, model: 'gemini-4-hydrogen-low' },
+      context: context(providerSessionId),
+    });
+    assert.notEqual(Number(second.pid), firstPid, 'the replacement is a new process');
+    await driver.run(
+      appSessionId,
+      { command: 'Say exactly: AGY_EXIT_TWO', options: { cwd: sandbox.dir, model: 'gemini-4-hydrogen-low' } },
+      createWriter(),
+      context(providerSessionId),
+    );
+
+    const secondMethods = requestMethods((await logLines()).slice(beforeExit));
+    // The defect this arm pins: a session row that survived the exit still says
+    // `providerSessionLoaded === true`, so the replacement process skips the load
+    // and prompts a conversation it has never spoken to — which the real ACP
+    // server rejects with `Session not found`.
+    assert.ok(
+      secondMethods.includes('session/load'),
+      `the replacement process must load the provider conversation; got ${secondMethods.join(',')}`,
+    );
+    assert.equal(
+      secondMethods.includes('session/new'),
+      false,
+      'a dead process must not be replaced by a fresh conversation',
+    );
+    assert.ok(
+      secondMethods.indexOf('session/load') < secondMethods.indexOf('session/prompt'),
+      `the load must precede the prompt; got ${secondMethods.join(',')}`,
+    );
+    const load = (await logLines()).slice(beforeExit)
+      .find((entry) => entry.method === 'session/load');
+    assert.equal(load?.sessionId, providerSessionId, 'the row\'s provider session id is the one loaded');
+    assert.equal(driver.readSession(appSessionId).sessionId, providerSessionId);
+
+    console.log(
+      `[agy-exit-reload] providerSessionId=${providerSessionId} firstPid=${firstPid} `
+        + `secondPid=${second.pid} secondMethods=${secondMethods.join(',')}`,
+    );
+
+    await driver.closeHost(manager.liveHostForSession(appSessionId) ?? ({} as ProcessHost), 'user')
+      .catch(() => undefined);
+  } finally {
+    await manager.shutdown({ timeoutMs: 2_000 }).catch(() => undefined);
+    await sandbox.dispose();
+  }
+});
+
+// ---------------------------
+//--------------- (i) A REFUSED LOAD SURFACES AND NEVER FORKS A CONVERSATION ------------
+test('(i) a refused session/load surfaces the error, keeps the id, and issues no session/new', async () => {
+  const appSessionId = 'agy-load-refused';
+  const sandbox = await createFakeAgySandbox();
+  const logPath = path.join(sandbox.dir, 'acp.log');
+  const executable = path.join(sandbox.dir, 'bin', 'agy');
+  const providerSessionId = 'provider-conversation-that-cannot-be-loaded';
+  const driver = new AgyHostDriver({
+    launch: {
+      command: executable,
+      args: ['acp'],
+      cwd: sandbox.dir,
+      // The fixture's negative arm: this child answers `session/load` with
+      // `-32000 Session not found`, the measured shape of a conversation the
+      // server does not have.
+      env: { ...sandbox.env, FAKE_AGY_ACP_LOG: logPath, FAKE_AGY_FAIL_LOAD: '1' },
+    },
+    interruptGraceMs: 500,
+    closeRequestMs: 500,
+  });
+  const host = createHost(appSessionId, providerSessionId);
+  const sink = createSink();
+  const logLines = async (): Promise<Frame[]> => {
+    try {
+      return (await readFile(logPath, 'utf8'))
+        .split('\n')
+        .filter((line) => line.trim() !== '')
+        .map((line) => JSON.parse(line) as Frame);
+    } catch {
+      return [];
+    }
+  };
+  const requestMethods = (lines: Frame[]): string[] => lines
+    .filter((entry) => entry.event === 'request')
+    .map((entry) => String(entry.method));
+
+  try {
+    await driver.startHost(host, sink);
+    await driver.bind(host, [...host.bindings.values()][0]);
+
+    const writer = createWriter();
+    await assert.rejects(
+      driver.run(
+        appSessionId,
+        { command: 'Say exactly: AGY_LOAD_REFUSED', options: { cwd: sandbox.dir, model: 'gemini-4-hydrogen-low' } },
+        writer,
+        createContext(),
+      ),
+      /Session not found/,
+      'a load the ACP server refuses must surface to the caller',
+    );
+
+    const methods = requestMethods(await logLines());
+    assert.ok(methods.includes('session/load'), `the load was attempted; got ${methods.join(',')}`);
+    assert.equal(
+      methods.includes('session/new'),
+      false,
+      'a failed load must never be converted into a fresh conversation',
+    );
+    assert.equal(
+      methods.includes('session/prompt'),
+      false,
+      'no prompt may be written into a conversation this process never loaded',
+    );
+    // The row still names the user's conversation, so a later repair can load it.
+    assert.equal(
+      driver.readSession(appSessionId).sessionId,
+      providerSessionId,
+      'the provider session id is preserved for a later repair',
+    );
+
+    console.log(
+      `[agy-load-refused] methods=${methods.join(',')} preservedId=${providerSessionId}`,
+    );
+  } finally {
+    await driver.closeHost(host, 'user').catch(() => undefined);
+    await sandbox.dispose();
+  }
+});
