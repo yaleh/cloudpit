@@ -1197,6 +1197,20 @@ test.describe('resident running view', () => {
       'the right pane opened the resident session',
     ).toBeGreaterThan(0);
 
+    // The native half the interception must not take: a Ctrl-click is not
+    // cancelled, so the browser follows the `href` into a tab of its own. The
+    // reading is the context emitting a second page whose path is the row's.
+    const [modifiedClickPage] = await Promise.all([
+      page.context().waitForEvent('page', { timeout: 10_000 }),
+      page.locator(`${visible(ROW(runningRowId))} a`).first().click({ modifiers: ['Control'] }),
+    ]);
+    console.log(`spa.modifiedClick.url=${modifiedClickPage.url()}`);
+    await expect(modifiedClickPage, 'a Ctrl-click still follows the href into a new tab').toHaveURL(
+      new RegExp(`/session/${runningRowId}$`),
+      { timeout: 10_000 },
+    );
+    await modifiedClickPage.close();
+
     // ---- Closing an idle resident's row, while the turn keeps running ------------------------------
     const beforeCloseHosts = await readHosts(api);
     const beforeBadge = await readBadge(page);
