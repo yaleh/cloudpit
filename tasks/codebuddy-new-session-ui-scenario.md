@@ -2,7 +2,7 @@
 id: codebuddy-new-session-ui-scenario
 title: codebuddy 新建会话 ui-scenario：provider 选择语义面 + scripts/ui-scenarios 场景（现无
   provider 选择类场景）
-status: todo
+status: ready
 labels:
   - feature
 parent: null
