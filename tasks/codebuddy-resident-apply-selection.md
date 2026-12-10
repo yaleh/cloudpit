@@ -1,7 +1,7 @@
 ---
 id: codebuddy-resident-apply-selection
 title: codebuddy resident 启动/每轮应用 model 与 permission mode（修复 bypass 被忽略、模型选择不生效）
-status: ready
+status: done
 labels:
   - gap
   - defect
