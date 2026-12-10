@@ -93,6 +93,15 @@ GOAL-059 正文第 22 行，逐字为：
 
 人需裁定：采纳本结构化修订（选型 b），或改为新增 AC（选型 a），或改措辞；裁定写入本任务 `## Resolution`。
 
+## Resolution
+
+**人（yale）2026-12-10 裁定：采纳选型 (b)**，并在本会话「检查，说明如何推进」后以「采纳 (b)，授权落地」授权本会话 agent 经被授权的 goal 写入路径（Provider ABI）落地。
+
+- **裁定内容**：把 GOAL-059 正文的四段行内散文提升为逐字 `## 背景` / `## 范围` / `## 非目标` / `## 退出条件` 四个小节；不新增 AC、不删弱任何退出义务、不改 GOAL/AC 状态、不改其它 goals 文件。
+- **实测依据**：GOAL-059 正文 `grep -c '^#'` = 0；0.34.0 插件 `goalSufficiencyVerdict()` 在 `hasExitConditions` 处短路；round 108–112 每轮 `sufficiency=insufficient（在域 AC 6 条）`；`goal-sufficiency-cache.json` 无 GOAL-059 条目。用同版本导出函数对照：现行 body → `insufficient`，四小节形态 → `not-evaluated`（进入语义判定），且 `buildSufficiencyPrompt` 同时携带退出条件与 `## 范围`。
+- **AC 集无缺口**：在域 6 条与退出条件点名的 AC-487…AC-492 一一对应（AC-487..490 achieved，AC-491/492 active），故不选 (a)。
+- **落地形态**：以同日 GOAL-060 为模板；`## 退出条件` 为裸标题；「任一红…保持 active」与外部前置句逐字保留；`## 范围` 仅追加 6↔6 映射清单，不新增要求。
+
 ## AC
 
 - [ ] AC1 人（yale）已裁定采纳 / 改措辞 / 不采纳，裁定记录写入本任务 `## Resolution` 小节（待外部）
