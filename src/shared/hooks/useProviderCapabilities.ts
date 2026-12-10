@@ -170,6 +170,7 @@ export function useProviderLifecycleDefaults(): Partial<Record<LLMProvider, Prov
         next[row.provider] = {
           supportsResident: row.lifecycleModes?.includes('resident') === true,
           supportsPerRun: row.lifecycleModes?.includes('per-run') === true,
+          acceptsBusyInput: row.residentFeatures?.inputWhileBusy === true,
           // A response from before this field existed reads as the behaviour
           // every provider had then; client and server ship together.
           defaultLifecycleMode: row.defaultLifecycleMode === 'resident' ? 'resident' : 'per-run',
@@ -184,39 +185,4 @@ export function useProviderLifecycleDefaults(): Partial<Record<LLMProvider, Prov
   }, []);
 
   return defaults;
-}
-
-/**
- * Reports, per provider, whether a resident process accepts a prompt while a
- * turn is already in flight.
- *
- * The composer's busy-send decision reads this: with a provider that accepts
- * busy input the message goes straight to the running process; with one that
- * does not (CodeBuddy refuses it with `CODEBUDDY_ACP_BUSY`) the client queues
- * it instead, so the text is retained and never marked sent. A provider whose
- * row has not loaded yet is absent from the map; callers keep their previous
- * behaviour for that window rather than inventing an answer.
- */
-export function useProviderAcceptsBusyInput(): Partial<Record<LLMProvider, boolean>> {
-  const [accepts, setAccepts] = useState<Partial<Record<LLMProvider, boolean>>>(() => ({}));
-
-  useEffect(() => {
-    let cancelled = false;
-
-    void loadCapabilities().then((capabilities) => {
-      if (cancelled) return;
-      const next: Partial<Record<LLMProvider, boolean>> = {};
-      for (const row of Object.values(capabilities)) {
-        if (!row) continue;
-        next[row.provider] = row.residentFeatures?.inputWhileBusy === true;
-      }
-      setAccepts(next);
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  return accepts;
 }

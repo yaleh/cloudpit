@@ -42,7 +42,7 @@ import {
   useProcessingSessions,
   useSessionProtectionActions,
 } from '@/shared/context/SessionProtectionContext';
-import { useProviderAcceptsBusyInput, useProviderLifecycleDefaults } from '@/shared/hooks/useProviderCapabilities';
+import { useProviderLifecycleDefaults } from '@/shared/hooks/useProviderCapabilities';
 import { useNewSessionLifecycle } from '@/modules/chat/hooks/useNewSessionLifecycle';
 import { skipsVoiceAutoStart } from '@/modules/chat/utils/voiceAutoStartSeam';
 import { useDeviceSettings } from '@/shared/hooks/useDeviceSettings';
@@ -311,11 +311,11 @@ function ChatInterface({
   const providerLifecycleDefaults = useProviderLifecycleDefaults();
   /**
    * Whether the provider's resident process takes a prompt while a turn is in
-   * flight. Absent until the matrix loads, in which case the composer keeps its
-   * historical "resident takes it" behaviour rather than inventing an answer.
+   * flight. Read off the same capability record the lifecycle switch uses; an
+   * absent value keeps the historical "resident takes it" behaviour rather than
+   * inventing an answer before the matrix loads.
    */
-  const providerBusyInputAcceptance = useProviderAcceptsBusyInput();
-  const acceptsBusyInput = providerBusyInputAcceptance[provider] ?? true;
+  const acceptsBusyInput = providerLifecycleDefaults[provider]?.acceptsBusyInput ?? true;
   const {
     mode: newSessionLifecycleMode,
     canToggle: canToggleNewSessionLifecycle,
