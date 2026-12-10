@@ -1,7 +1,7 @@
 ---
 id: AC-492
 title: codebuddy 真实 app 隔离实例验收（截图与三方读数一致）+ not-evaluated 缺口如实保留（待外部）
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-059
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -19,6 +19,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-10T10:58:03.487Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured
