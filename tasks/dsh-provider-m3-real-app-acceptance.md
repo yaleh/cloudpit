@@ -40,6 +40,7 @@ Evidence comes from the real application connected to external DSH, not only a f
 - Screenshots: `tmp/dsh-provider-real-app-acceptance/{session-create,permission-allow,permission-reject,resume-refresh}.png`; raw readings in `tmp/dsh-provider-real-app-acceptance/evidence.json`.
 - Wiring gaps found and fixed in this task: (1) the HTTP provider gate did not accept `dsh`, so the product could not mint a DSH session row (`server/modules/providers/provider.routes.ts`); (2) `DshHostDriver.startResidentSession` opened a restarted host with no stored native id, so `bind` took the `session/new` branch and silently replaced the user's conversation — it now seeds `pendingLaunches` from `launch.context.resolveProviderSessionId(appSessionId)` and `bind` resumes it (`server/modules/providers/list/dsh/acp/driver.ts`). Existing DSH contract/resident/permission/transcript tests: 40/40 pass; `architecture-ratchet` 6/6 pass with the touched files kept inside the baseline (`provider.routes.ts` 1217, `driver.ts` 800).
 - Still not-evaluated (never passed by this run): file/resource attachments; token usage; session forking/`session/load`; custom models; `allow_always`/session whitelist; zstd journal content; persisted transcript after refresh (reader/synchronizer not mounted on the registry provider); DeepSeek-official account identity/refresh (the run uses a supplied Messages-compatible credential).
+- Landing round 2026-12-10 (same real-run evidence above; no re-run of the gated arm): the fan-in suite red in `server/shared/tests/quay-test-script.test.ts` was AC7 — the committed duration baseline did not list the new acceptance file, so coverage read 508/565 collected files (89.9% < 90%). Added its measured `8386 ms` row to `scripts/suite-duration-baseline.tsv` (test alone: 20/20 pass). Also made the acceptance file choose its own SQLite path before its dynamic imports and `await` `initializeDatabase`, so arms (a)-(c) no longer contend on the shared database under the 16-way pool (`SQLITE_BUSY`); the file now exits 0 (3 pass, 1 not-evaluated) and `npm run typecheck` exits 0.
 
 ## ADR-007
 该轴仍暗,理由:本次只新增 DSH 真实 app 验收测试、HTTP provider 门的一个 id 词表项与 resident driver 的 resume 种入，未改架构分层/依赖图，无可测的 L_D/L_G 读数。
@@ -50,6 +51,7 @@ Evidence comes from the real application connected to external DSH, not only a f
 - `server/modules/providers/provider.routes.ts`
 - `server/modules/providers/list/dsh/acp/driver.ts`
 - `server/modules/providers/tests/dsh-real-app-acceptance.test.ts (new)`
+- `scripts/suite-duration-baseline.tsv`
 - `tmp/dsh-provider-real-app-acceptance/acceptance.md (new)`
 - `tmp/dsh-provider-real-app-acceptance/session-create.png (new)`
 - `tmp/dsh-provider-real-app-acceptance/permission-allow.png (new)`
