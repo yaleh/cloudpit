@@ -26,7 +26,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '..', '..');
 const EVIDENCE_ROOT = path.join(REPO_ROOT, 'docs', 'evidence', 'codebuddy-request-ceiling-and-busy');
 const STATE = path.join(REPO_ROOT, 'tmp', 'cb-ceiling-real', `run-${Date.now()}`);
-const IDLE_CEILING_MS = 20000;
+const IDLE_CEILING_MS = 45000;
 const AUTH_DIRECTORY = ['.local', 'share', 'CodeBuddyExtension', 'Data', 'Public', 'auth'];
 const AUTH_PRODUCT_FILE = 'Tencent-Cloud.coding-copilot.info';
 
@@ -288,12 +288,14 @@ async function main() {
     // ------------------------------------------------------------------
     const progressMarker = `PROGRESS_${nonce}`;
     const progressPrompt = [
-      'Use the Bash tool to run these five commands in sequence, one Bash call each:',
+      'First write a detailed 1600-word essay about distributed consensus, in several sections.',
+      'Then use the Bash tool to run these six commands in sequence, one Bash call each:',
       'sleep 1 && echo STEP_A',
       'sleep 1 && echo STEP_B',
       'sleep 1 && echo STEP_C',
       'sleep 1 && echo STEP_D',
       'sleep 1 && echo STEP_E',
+      'sleep 1 && echo STEP_F',
       `After the last command, reply with exactly: ${progressMarker}`,
     ].join('\n');
     const progressStartedAt = Date.now();
@@ -358,7 +360,7 @@ async function main() {
     // (3) IDLE: a turn that goes silent past the ceiling is cancelled, the
     //     page shows the idle error, the process survives, next turn works.
     // ------------------------------------------------------------------
-    const idlePrompt = 'Use the Bash tool to run exactly: sleep 45. Then reply IDLE_DONE.';
+    const idlePrompt = 'Use the Bash tool to run exactly: sleep 150. Then reply IDLE_DONE.';
     await send(idlePrompt);
     await waitFor(() => inTurn(), 'idle turn to start', 60_000);
     const idleStartedAt = Date.now();
@@ -393,7 +395,7 @@ async function main() {
     // progress for the ceiling, and would idle out on its own — proving nothing
     // about the ceiling. The cancelled `sleep 45` needs more than its own
     // runtime to be reaped by the CLI.
-    await wait(50_000);
+    await wait(20_000);
     const nextMarker = `NEXT_OK_${nonce}`;
     const framesBeforeNext = (await wsFrames()).length;
     await send(`Reply with only the word ${nextMarker}`);

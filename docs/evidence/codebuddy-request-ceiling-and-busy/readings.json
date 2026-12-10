@@ -1,72 +1,72 @@
 {
   "task": "codebuddy-request-ceiling-and-busy",
-  "startedAt": "2026-12-10T19:03:37.139Z",
+  "startedAt": "2026-12-10T19:16:55.095Z",
   "codebuddyVersion": "2.190.0",
-  "idleCeilingMs": 20000,
+  "idleCeilingMs": 45000,
   "isolated": {
-    "stateRoot": "/data/home/yale/work/claudecodeui-worktrees/codebuddy-request-ceiling-and-busy/tmp/cb-ceiling-real/run-1796929417103",
-    "port": 19697,
-    "home": "/data/home/yale/work/claudecodeui-worktrees/codebuddy-request-ceiling-and-busy/tmp/cb-ceiling-real/run-1796929417103/home",
-    "databasePath": "/data/home/yale/work/claudecodeui-worktrees/codebuddy-request-ceiling-and-busy/tmp/cb-ceiling-real/run-1796929417103/cloudpit/auth.db",
+    "stateRoot": "/data/home/yale/work/claudecodeui-worktrees/codebuddy-request-ceiling-and-busy/tmp/cb-ceiling-real/run-1796930215060",
+    "port": 16625,
+    "home": "/data/home/yale/work/claudecodeui-worktrees/codebuddy-request-ceiling-and-busy/tmp/cb-ceiling-real/run-1796930215060/home",
+    "databasePath": "/data/home/yale/work/claudecodeui-worktrees/codebuddy-request-ceiling-and-busy/tmp/cb-ceiling-real/run-1796930215060/cloudpit/auth.db",
     "credentialCopiedNotMutated": true
   },
   "progress": {
-    "prompt": "Use the Bash tool to run these five commands in sequence, one Bash call each:\nsleep 1 && echo STEP_A\nsleep 1 && echo STEP_B\nsleep 1 && echo STEP_C\nsleep 1 && echo STEP_D\nsleep 1 && echo STEP_E\nAfter the last command, reply with exactly: PROGRESS_e0fb5ec9",
-    "wallMs": 24905,
+    "prompt": "First write a detailed 1600-word essay about distributed consensus, in several sections.\nThen use the Bash tool to run these six commands in sequence, one Bash call each:\nsleep 1 && echo STEP_A\nsleep 1 && echo STEP_B\nsleep 1 && echo STEP_C\nsleep 1 && echo STEP_D\nsleep 1 && echo STEP_E\nsleep 1 && echo STEP_F\nAfter the last command, reply with exactly: PROGRESS_aa7ec212",
+    "wallMs": 105225,
     "outlivedIdleCeiling": true,
     "completionVisible": true,
     "errorRows": 0,
-    "updateFrames": 6,
-    "maxFrameGapMs": 2839,
+    "updateFrames": 724,
+    "maxFrameGapMs": 2358,
     "note": "maxFrameGapMs stays below idleCeilingMs: the turn lived on progress, not on one long wait"
   },
   "idle": {
-    "prompt": "Use the Bash tool to run exactly: sleep 45. Then reply IDLE_DONE.",
-    "elapsedMs": 24941,
+    "prompt": "Use the Bash tool to run exactly: sleep 150. Then reply IDLE_DONE.",
+    "elapsedMs": 49684,
     "exceededCeiling": true,
     "visibleError": true,
     "errorFrame": {
       "kind": "error",
       "code": "CODEBUDDY_TURN_IDLE_TIMEOUT",
-      "sessionId": "79709bec-2a59-4d00-9c92-9d65c7e7a484",
+      "sessionId": "356233da-ac15-43c2-957e-6e30e5f77cf7",
       "provider": "codebuddy",
-      "content": "codebuddy ACP session/prompt made no progress for 20000ms (idle ceiling)",
-      "timestamp": "2026-12-10T19:04:37.666Z",
-      "seq": 45,
-      "runId": "44e00ec4-89fd-411e-964f-74833fc028fa"
+      "content": "codebuddy ACP session/prompt made no progress for 45000ms (idle ceiling)",
+      "timestamp": "2026-12-10T19:19:44.954Z",
+      "seq": 57,
+      "runId": "70c0d76c-5d44-4ba1-b6e9-03ed669f508e"
     },
     "completeFrame": {
       "kind": "complete",
       "provider": "codebuddy",
-      "sessionId": "79709bec-2a59-4d00-9c92-9d65c7e7a484",
-      "actualSessionId": "79709bec-2a59-4d00-9c92-9d65c7e7a484",
+      "sessionId": "356233da-ac15-43c2-957e-6e30e5f77cf7",
+      "actualSessionId": "356233da-ac15-43c2-957e-6e30e5f77cf7",
       "exitCode": 1,
       "success": false,
       "aborted": false,
-      "id": "complete_62c0e2a4-12b2-4382-8557-41e68e2578e0",
-      "timestamp": "2026-12-10T19:04:37.666Z",
-      "seq": 46,
-      "runId": "44e00ec4-89fd-411e-964f-74833fc028fa"
+      "id": "complete_7e617a11-ae5f-4c28-b59e-1af2a4b95758",
+      "timestamp": "2026-12-10T19:19:44.954Z",
+      "seq": 58,
+      "runId": "70c0d76c-5d44-4ba1-b6e9-03ed669f508e"
     },
-    "hostPid": 3624635,
+    "hostPid": 15120,
     "processAlive": true,
     "nextTurn": {
-      "marker": "NEXT_OK_e0fb5ec9",
+      "marker": "NEXT_OK_aa7ec212",
       "answerFrameKinds": [],
       "streamedAnswer": true,
       "errorFramesAdded": 0,
       "completeSuccessFrames": 1,
       "errorFramesTotalAfter": 1,
       "samePidAlive": true,
-      "streamedTextTail": "NEXT_OK_e0fb5ec9",
+      "streamedTextTail": "NEXT_OK_aa7ec212",
       "streamedAnswerDerivedFrom": "concatenated stream_delta frames after the idle error (the marker may be split across chunks)",
-      "framesAfterIdleError": 25
+      "framesAfterIdleError": 21
     }
   },
   "busy": {
-    "secondText": "BUSY_SECOND_e0fb5ec9",
+    "secondText": "BUSY_SECOND_aa7ec212",
     "queuedCardVisible": true,
-    "queuedCardText": "QUEUED\n· Will send when this finishes\n\nBUSY_SECOND_e0fb5ec9",
+    "queuedCardText": "QUEUED\n· Will send when this finishes\n\nBUSY_SECOND_aa7ec212",
     "secondPromptFramesOnWire": 0,
     "sendFramesAfterQueue": 0,
     "note": "client-side queue frames are not the wire prompt; the server log is checked for a second session/prompt"
@@ -79,32 +79,32 @@
   ],
   "health": {
     "status": "ok",
-    "timestamp": "2026-12-10T19:03:37.930Z",
+    "timestamp": "2026-12-10T19:16:55.882Z",
     "installMode": "git",
     "version": "3.1.0",
-    "buildSha": "e58efbc888a50b813b682bb5a01901d183f6df89",
-    "builtAt": "2026-12-10T18:45:19.819Z"
+    "buildSha": "3fba0b43614be6d3add7e58ae0f00eeb7ad518f6",
+    "builtAt": "2026-12-10T19:11:29.877Z"
   },
-  "worktreeHead": "e58efbc888a50b813b682bb5a01901d183f6df89",
+  "worktreeHead": "3fba0b43614be6d3add7e58ae0f00eeb7ad518f6",
   "session": {
-    "appSessionId": "79709bec-2a59-4d00-9c92-9d65c7e7a484",
-    "projectPath": "/data/home/yale/work/claudecodeui-worktrees/codebuddy-request-ceiling-and-busy/tmp/cb-ceiling-real/run-1796929417103/home/work/cb-ceiling",
+    "appSessionId": "356233da-ac15-43c2-957e-6e30e5f77cf7",
+    "projectPath": "/data/home/yale/work/claudecodeui-worktrees/codebuddy-request-ceiling-and-busy/tmp/cb-ceiling-real/run-1796930215060/home/work/cb-ceiling",
     "lifecycleMode": "resident"
   },
   "browserComposerPlaceholder": "Type / for commands, @ for files, or ask CodeBuddy anything...",
   "wire": {
-    "totalFrames": 264,
+    "totalFrames": 3640,
     "chatSendFrames": 0,
     "secondBusyTextOnAnyFrame": 0
   },
   "realTranscript": {
     "source": "docs/evidence/codebuddy-request-ceiling-and-busy/real-codebuddy-transcript.jsonl",
-    "lines": 41,
+    "lines": 43,
     "busySecondOccurrences": 0,
-    "containsSleepFortyFive": 7,
+    "containsSleep150": 8,
     "containsNextMarker": 2,
-    "note": "the real CodeBuddy 2.190.0 conversation log; the queued second message never reached the model",
-    "serverLogLine": ""
+    "serverLogLine": "docs/evidence/codebuddy-request-ceiling-and-busy/server-log.txt — [codebuddy] prompt failed session=...: codebuddy ACP session/prompt made no progress for 45000ms (idle ceiling)",
+    "note": "the real CodeBuddy 2.190.0 conversation log; the queued second message never reached the model"
   },
   "artifacts": {
     "readings": "docs/evidence/codebuddy-request-ceiling-and-busy/readings.json",
