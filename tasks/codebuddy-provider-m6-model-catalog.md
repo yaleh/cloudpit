@@ -46,6 +46,7 @@ granularity: separate（`task-granularity-advice.js` 对候选 Touches 返回 `p
 
 - tasks/codebuddy-provider-m6-model-catalog.md
 - server/modules/providers/list/codebuddy/host/codebuddy-host-driver.ts
+- server/modules/providers/list/codebuddy/host/codebuddy-model-recording.ts (new)
 - server/modules/providers/list/codebuddy/codebuddy-models.provider.ts
 - server/modules/providers/list/codebuddy/codebuddy.provider.ts
 - server/modules/providers/tests/codebuddy-model-catalog.test.ts (new)
@@ -75,6 +76,7 @@ granularity: separate（`task-granularity-advice.js` 对候选 Touches 返回 `p
     其中 `OPTIONS` 17 条、`hy4std` 在列表首位且 `DEFAULT=hy4std`（`hasDEFAULT=true`）。
   - 真实目录之后再次 `POST /api/providers/sessions {"provider":"codebuddy","projectPath":"<isolated>/home/work/m6-catalog-project","model":"hy4std"}` → **201**（`sessionId:"cc96ed9a-b60e-49c9-a364-65e0c7df0d2c"`）。
 - 兄弟判据：`server/modules/providers/tests/codebuddy-read-facets.test.ts` 由原先「空目录 / clear 后 `OPTIONS=[]`」改为「恰好一条默认兜底行」后 13/13 pass；`codebuddy-contract.test.ts` 27/27 pass。声明进 Touches。
+- 架构棘轮：第一次落地时 `architecture-ratchet.test.ts` AC4 红（`codebuddy-host-driver.ts` 基线外→819 > 800）。把 session-result adopt（含 `models` 记录）抽到同目录新 helper `host/codebuddy-model-recording.ts` 后 driver 796 行；重跑 `architecture-ratchet.test.ts` 6/6 pass，`server-import-cycle-budget` 同批通过。新 helper 声明进 Touches。
 - DoD 的页面 composer：前端读取的正是同一条 `GET /api/providers/codebuddy/models`；本次实测的是该接口的真实目录（17 行）与 `session/new` 记录链路，未单独截图页面渲染。`supportsFiles`/`supportsEffort` 仍未 evaluated。
 - 隔离实例证据 JSON 落在 worktree `tmp/codebuddy-model-catalog-isolated/179691020657517w3ia/evidence.json`（`tmp/` 为 gitignored；原始读数已在此处逐字粘贴，不依赖该文件存续）。
 - 该轴仍暗,理由:本次为运行期模型目录接线与冷启动兜底行，未改架构分层/依赖图，无可测 L_D/L_G 读数
