@@ -73,6 +73,7 @@
 8833	server/modules/providers/tests/session-ai-title.test.ts
 8825	server/modules/websocket/tests/chat-run-registry.test.ts
 8469	server/modules/mcp-gateway/tests/knowledge-peer-correlation-proof.test.ts
+8386	server/modules/providers/tests/dsh-real-app-acceptance.test.ts
 8059	server/modules/debug-agent/tests/debug-agent-control-queue.test.ts
 7832	server/modules/websocket/tests/chat-edit-preparation.test.ts
 7825	server/modules/providers/tests/claude-resident-addressable.test.ts

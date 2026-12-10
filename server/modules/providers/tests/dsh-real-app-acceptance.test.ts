@@ -55,6 +55,15 @@ import Database from 'better-sqlite3';
 process.env.JWT_SECRET ??= 'dsh-real-app-acceptance-test-secret';
 delete process.env.VITE_IS_PLATFORM;
 
+// This criterion's own SQLite file, chosen BEFORE the dynamic imports below. The capability and
+// registry services open the shared database on first use, and under the suite's 16-way server
+// pool that shared file makes sibling migrations collide (SQLITE_BUSY). A per-process path keeps
+// arms (a)-(c) independent of the pool; the real arm (d) is untouched — it boots its own app with
+// an explicit `DATABASE_PATH` under the isolated root.
+const TEST_DATABASE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-m3-db-'));
+process.env.DATABASE_PATH = path.join(TEST_DATABASE_ROOT, 'auth.db');
+process.on('exit', () => fs.rmSync(TEST_DATABASE_ROOT, { recursive: true, force: true }));
+
 const { providerCapabilitiesService } = await import(
   '@/modules/providers/services/provider-capabilities.service.js'
 );
@@ -284,7 +293,7 @@ test('(c) the provider HTTP gate resolves dsh (a session can be minted)', async 
     process.env.DATABASE_PATH = path.join(temporaryRoot, 'auth.db');
     process.env.HOME = privateHome;
     const database = await import('@/modules/database/index.js');
-    database.initializeDatabase();
+    await database.initializeDatabase();
     const { default: providerRouter } = await import('@/modules/providers/provider.routes.js');
     const express = (await import('express')).default;
 
