@@ -11,7 +11,10 @@ import {
   readAgyGatewayProfiles,
   type AgyGatewayProfileDescriptor,
 } from './agy-profile-catalog.js';
-import { AGY_PREDEFINED_MODELS } from './agy-builtin-models.js';
+import {
+  type AgyModelRoute,
+  resolveAgyStaticModelId,
+} from './agy-builtin-models.js';
 
 /** Names the Cloudpit-owned agy endpoint document (the schema owner is the settings module). */
 const AGY_CUSTOM_ENDPOINT_SETTINGS_PATH_ENV = 'AGY_CUSTOM_ENDPOINT_SETTINGS_PATH';
@@ -61,16 +64,24 @@ export function agyResidentModel(options: AnyRecord): string | null {
 }
 
 /**
- * The default built-in-model resolver: the measured catalog's own answer.
+ * The default built-in-model resolver: the measured catalog's own answer, for
+ * the route the session runs on.
  *
- * `AgyProvider` injects its adapter's cached catalog; this fallback is the
- * honest answer when no adapter is wired (the isolated criteria construct the
- * driver directly).
+ * `AgyProvider` injects its adapter's catalog-aware resolver; this fallback is
+ * the honest answer when no adapter is wired (the isolated criteria construct
+ * the driver directly). The static table is GATEWAY-route scoped: a gateway
+ * session normalizes a legacy/custom id onto `gemini-4-hydrogen`, while an
+ * official session answers null — there is no official static capture, and
+ * handing the gateway-only id to the official route's `session/set_model` is
+ * the `-32602 Unknown model ID` this task removes. An omitted route is the
+ * undetermined case and fails closed. A null answer means "keep the session's
+ * current model"; the caller must never select an unverified id.
  */
-export function agyDefaultBuiltinModel(modelId: string): string {
-  return AGY_PREDEFINED_MODELS.OPTIONS.some((option) => option.value === modelId)
-    ? modelId
-    : AGY_PREDEFINED_MODELS.DEFAULT;
+export function agyDefaultBuiltinModel(
+  modelId: string,
+  route: AgyModelRoute = 'official',
+): string | null {
+  return resolveAgyStaticModelId(modelId, route);
 }
 
 /**

@@ -70,8 +70,15 @@ export type AgyTurnModelResolutionInput = {
   advertisedModels: ReadonlyArray<AgyAdvertisedModel> | null;
   /** Which authentication route; only meaningful when nothing was advertised. */
   route: AgyTurnModelRoute;
-  /** The official built-in the request resolves to; ignored on the gateway route. */
-  builtinFallback: string;
+  /**
+   * The official built-in the request resolves to; ignored on the gateway route.
+   *
+   * Null means there is NO route-verified static id (the official OAuth route
+   * has no measured static catalog). In that case the turn must not select
+   * anything: an unverified id is exactly what `session/set_model` answers
+   * `-32602 Unknown model ID` for.
+   */
+  builtinFallback: string | null;
 };
 
 /**
@@ -108,9 +115,11 @@ export function normalizeAgyAdvertisedModels(
  * The advertised list, when present, is the whole authority for both routes: a
  * requested id that is not on it is never selected, and a session whose current
  * model is also absent cannot run the turn. Only when the reply omitted the list
- * does the route matter — the official route keeps its built-in fallback, while a
- * gateway route refuses to pass an unvalidated id through and keeps whatever
- * model the session already runs.
+ * does the route matter — the official route keeps its built-in fallback WHEN
+ * one was measured for that route, while a gateway route (and an official route
+ * with no verified static table, signalled by a null `builtinFallback`) refuses
+ * to pass an unvalidated id through and keeps whatever model the session already
+ * runs.
  */
 export function resolveAgyTurnModel(input: AgyTurnModelResolutionInput): AgyTurnModelResolution {
   const { requestedModel, currentModelId, advertisedModels, route, builtinFallback } = input;
@@ -134,7 +143,7 @@ export function resolveAgyTurnModel(input: AgyTurnModelResolutionInput): AgyTurn
       supportedModels: [...advertised],
     };
   }
-  if (route === 'official') {
+  if (route === 'official' && builtinFallback !== null) {
     if (builtinFallback === requestedModel) {
       return requestedModel === currentModelId
         ? { action: 'no-change' }
@@ -142,8 +151,11 @@ export function resolveAgyTurnModel(input: AgyTurnModelResolutionInput): AgyTurn
     }
     return { action: 'set', modelId: builtinFallback, requestedModel, fallback: true };
   }
-  // Gateway route with no advertised list: there is nothing to validate the id
-  // against, so never pass it through — keep the session's current model.
+  // No advertised list and no route-verified static id: there is nothing to
+  // validate the requested id against, so never pass it through — keep the
+  // session's current model. (The gateway route always lands here; the official
+  // route lands here when its static table is absent, which is the fail-closed
+  // arm that stops an unverified id reaching `session/set_model`.)
   if (requestedModel === currentModelId) {
     return { action: 'no-change' };
   }
