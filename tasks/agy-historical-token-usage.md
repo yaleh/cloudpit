@@ -3,7 +3,7 @@ id: agy-historical-token-usage
 title: agy 历史 token usage 从桩改为真实读取：聚合 PLANNER_RESPONSE 的
   sessionSpend/contextOccupancy/lastRequest/observedAt，capability 改 true，/cost 与
   chip 有数值
-status: ready
+status: done
 labels:
   - gap
   - defect
