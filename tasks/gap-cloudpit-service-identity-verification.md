@@ -1,7 +1,7 @@
 ---
 id: gap-cloudpit-service-identity-verification
 title: Cloudpit 服务身份改名验收：定向测试 + typecheck/lint + 品牌检查器扩展与 false-form
-status: ready
+status: done
 labels:
   - gap
 parent: null
