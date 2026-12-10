@@ -44,3 +44,11 @@ Quay 的 architecture_review routine 已有 interval 调度实现、enabled/conf
 - .quay/config.yml
 - server/modules/quay/tests/architecture-review-config.test.ts (new)
 - tasks/gap-cloudpit-architecture-review-schedule-contract.md
+
+## Blocker
+
+**2026-12-10T10:48:13.919Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: __PERFILE__ duration_ms=137138 server/modules/providers/tests/model-gateway-end-to-end.test.ts passed=false end_ms=1796898747039
+- run_id：wk-prod-anchor
+- session_id：8d801e68-1cd6-406a-a3ae-df809d0c64cd

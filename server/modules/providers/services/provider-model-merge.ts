@@ -79,6 +79,7 @@ const ASSISTANT_LABELS: Record<LLMProvider, { productLabel: string; vendorLabel:
   cursor: { productLabel: 'Cursor', vendorLabel: 'Cursor' },
   opencode: { productLabel: 'OpenCode', vendorLabel: 'OpenCode' },
   codebuddy: { productLabel: 'CodeBuddy', vendorLabel: 'Tencent' },
+  dsh: { productLabel: 'DeepSeek', vendorLabel: 'DeepSeek' },
   agy: { productLabel: 'Antigravity', vendorLabel: 'Google' },
 };
 

@@ -378,6 +378,46 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
       remoteControl: false, // unmeasured ⇒ false
     },
   },
+  dsh: {
+    // M1 mounts the read-only surface only. The measured protocol facts are
+    // stated (promptCapabilities image/audio/embeddedContext are all false, and
+    // the model catalog is the profile's own), but the lifecycle stays `per-run`
+    // until M2 mounts the multiplexed ACP transport: declaring `resident`
+    // before a driver exists would route a turn to a driver that is not there.
+    // The runtime facet refuses either way, so a per-run turn is a readable
+    // fail-closed error rather than a silent second process.
+    provider: 'dsh',
+    // M0 measured no permission-mode vocabulary; ACP permission requests are
+    // inferred but the bridge is M3. The app's neutral default is the only one.
+    permissionModes: ['default'],
+    defaultPermissionMode: 'default',
+    // Measured `initialize` promptCapabilities: image:false, audio:false,
+    // embeddedContext:false.
+    supportsImages: false,
+    supportsFiles: false,
+    // `session/cancel` is measured as a notification with no response frame; no
+    // live turn was cancelled in M0, and M1 mounts no runtime.
+    supportsAbort: false,
+    // `session/request_permission` is inferred and its bridge is M3.
+    supportsPermissionRequests: false,
+    // No usage row was measured (a prompt turn is not-evaluated in M0).
+    supportsTokenUsage: false,
+    // `reasoning_effort` exists in configOptions, but M1 has no runtime that
+    // sends it; the catalog may still advertise the measured values.
+    supportsEffort: false,
+    supportsMessageEditing: false,
+    // ACP `session/load` was not registered; forking was never measured.
+    supportsSessionForking: false,
+    // The runtime's `set_config_option` accepts only its own advertised values,
+    // so a persisted row this adapter cannot select is refused (the model
+    // service reads this, never a provider id).
+    supportsCustomModels: false,
+    lifecycleModes: ['per-run'],
+    defaultLifecycleMode: 'per-run',
+    // M0 measured one ACP process serving two sessions; the multiplexed host
+    // itself lands in M2, so M1 declares no host.
+    multiplexedHost: false,
+  },
   agy: {
     // M1 mounted the read facets; M2 mounts the resident ACP host driver and
     // measured two turns on one `agy acp` process (fake executable arm and a

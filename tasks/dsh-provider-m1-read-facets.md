@@ -1,7 +1,7 @@
 ---
 id: dsh-provider-m1-read-facets
 title: DSH provider M1：注册 provider 与只读面（auth、models、MCP、skills、sessions、synchronizer）
-status: ready
+status: done
 labels:
   - feature
 parent: null

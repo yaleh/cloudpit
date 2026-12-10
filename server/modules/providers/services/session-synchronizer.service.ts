@@ -76,6 +76,7 @@ async function runSessionSynchronization(): Promise<SessionSynchronizeResult> {
     cursor: 0,
     opencode: 0,
     codebuddy: 0,
+    dsh: 0,
     agy: 0,
   };
   const failures: string[] = [];
