@@ -37,14 +37,14 @@ granularity: separate（`task-granularity-advice.js` 对候选 Touches 返回 `p
 
 ## AC
 
-- [ ] `agy models` 当次重跑的输出落盘到 `docs/evidence/agy-models-catalog/`，且 `AGY_PREDEFINED_MODELS.OPTIONS` 的每个 id 在该输出里出现且仅出现一次（逐 id `grep -c` 读数贴进 Evidence）。
-- [ ] 该输出与常量里都不存在 `gemini-4-hydrogen-high` / `-xhigh` / `-medium` / `-low`：`grep -n 'gemini-4-hydrogen-' server/modules/providers/list/agy/host/agy-builtin-models.ts` 无输出，`grep -c 'gemini-4-hydrogen-' docs/evidence/agy-models-catalog/<当次捕获>` 为 0。
-- [ ] 新增 `server/modules/providers/tests/agy-builtin-models.test.ts`：读取 `docs/evidence/agy-models-catalog/` 里的捕获文件，断言常量的 `OPTIONS` 等于该文件中 Gemini builtin 行（逐 id、逐 label），`DEFAULT` 等于其中被 `set_model` 接受的那个；捕获文件缺失时测试**失败**而不是 skip。
-- [ ] 实机核对：ACP probe 对常量里的**每一个** id 各发一次 `session/set_model`，全部回 `{}`；对旧的四个 id 至少各发一次并记录 `-32602`。探针日志入 `docs/evidence/agy-models-catalog/` 并在 Evidence 贴出 id → 结果表。
-- [ ] 兜底路径不再交出被拒 id：fake transport 只公布当前 id 时，`agyDefaultBuiltinModel('v41')`（无注入目录）的结果被 live session 的 `set_model` 接受；`agy-resident-acp.test.ts` 落一条断言覆盖「custom id → 兜底 id → `set_model` 成功」，而不是只断言常量字面量。
-- [ ] `src/modules/chat-session/hooks/providerFallbacks.ts` 的 `FALLBACK_DEFAULT_MODEL.agy` 与常量 `DEFAULT` 相同，并在注释里指向该常量（把两处合成单一来源是另一个改动，不在本条）。
-- [ ] `bash scripts/with-memory-cap.sh npx tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test --test-concurrency=2 server/modules/providers/tests/agy-*.test.ts` exit 0；`npx vitest run src/modules/chat src/modules/settings` 相关用例 exit 0；`npm run typecheck` exit 0。
-- [ ] 若某个测试文件是**故意**模拟旧版 CLI（而不是当成本机当前目录），在该文件里用一行注释写明「legacy CLI shape，不随 `agy models` 更新」，并在 Evidence 里列出这些文件；不允许留下无注释的旧 id 当「当前目录」用。
+- [x] `agy models` 当次重跑的输出落盘到 `docs/evidence/agy-models-catalog/`，且 `AGY_PREDEFINED_MODELS.OPTIONS` 的每个 id 在该输出里出现且仅出现一次（逐 id `grep -c` 读数贴进 Evidence）。—— 当次捕获 21 行；`grep -c '^gemini-4-hydrogen<TAB>'` = 1，`grep -c '^gemini-4-neon<TAB>'` = 1。
+- [x] 该输出与常量里都不存在 `gemini-4-hydrogen-high` / `-xhigh` / `-medium` / `-low`：`grep -n 'gemini-4-hydrogen-' server/modules/providers/list/agy/host/agy-builtin-models.ts` 无输出，`grep -c 'gemini-4-hydrogen-' docs/evidence/agy-models-catalog/<当次捕获>` 为 0。—— 两条 grep 读数均为 0/无输出，且 `agy-builtin-models.test.ts` 固化为断言。
+- [x] 新增 `server/modules/providers/tests/agy-builtin-models.test.ts`：读取 `docs/evidence/agy-models-catalog/` 里的捕获文件，断言常量的 `OPTIONS` 等于该文件中 Gemini builtin 行（逐 id、逐 label），`DEFAULT` 等于其中被 `set_model` 接受的那个；捕获文件缺失时测试**失败**而不是 skip。—— 5 个用例全绿；缺失 `existsSync` 断言在文件首例。
+- [x] 实机核对：ACP probe 对常量里的**每一个** id 各发一次 `session/set_model`，全部回 `{}`；对旧的四个 id 至少各发一次并记录 `-32602`。探针日志入 `docs/evidence/agy-models-catalog/` 并在 Evidence 贴出 id → 结果表。—— `probe-set-model.mjs` → `set-model-probe.jsonl`；两个新 id 均 `{}`，四个旧 id 均 `-32602 Unknown model ID`。
+- [x] 兜底路径不再交出被拒 id：fake transport 只公布当前 id 时，`agyDefaultBuiltinModel('v41')`（无注入目录）的结果被 live session 的 `set_model` 接受；`agy-resident-acp.test.ts` 落一条断言覆盖「custom id → 兜底 id → `set_model` 成功」，而不是只断言常量字面量。—— 用例 (g)：`agyDefaultBuiltinModel('v41')` = `gemini-4-hydrogen`，fake gateway session 的 `session/set_model` 回 `{}`；同连接对四个旧 id 断言 `-32602`。
+- [x] `src/modules/chat-session/hooks/providerFallbacks.ts` 的 `FALLBACK_DEFAULT_MODEL.agy` 与常量 `DEFAULT` 相同，并在注释里指向该常量（把两处合成单一来源是另一个改动，不在本条）。—— `agy-builtin-models.test.ts` 读源文件逐字校验。
+- [x] `bash scripts/with-memory-cap.sh npx tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test --test-concurrency=2 server/modules/providers/tests/agy-*.test.ts` exit 0；`npx vitest run src/modules/chat src/modules/settings` 相关用例 exit 0；`npm run typecheck` exit 0。—— 166/166、1765 passed | 1 skipped、typecheck exit 0。
+- [x] 若某个测试文件是**故意**模拟旧版 CLI（而不是当成本机当前目录），在该文件里用一行注释写明「legacy CLI shape，不随 `agy models` 更新」，并在 Evidence 里列出这些文件；不允许留下无注释的旧 id 当「当前目录」用。—— 无「旧版 CLI 形状」文件：四个 tier id 是 official OAuth route 的当次目录（`agy models` 不带 gateway env 实测 4 行）。唯一模拟旧目录的 fixture 是 `fake-agy.mjs` 的 gateway 3 行 stub，已更新为当次 21 行捕获并在文件内注明两条 route；仍携带旧 id 的 official-route 文件在 Evidence 列出。
 
 ## DoD
 
@@ -60,7 +60,48 @@ granularity: separate（`task-granularity-advice.js` 对候选 Touches 返回 `p
 - server/modules/providers/tests/agy-resident-acp.test.ts
 - server/modules/providers/tests/fixtures/fake-agy.mjs
 - docs/evidence/agy-models-catalog/agy-models-1.5.28.txt
+- docs/evidence/agy-models-catalog/probe-set-model.mjs (new)
+- docs/evidence/agy-models-catalog/set-model-probe.jsonl (new)
 
 ## Evidence
 
-（落地时回填：当次 `agy models` 捕获文件名、probe 日志路径、每个 id 的 `set_model` 结果、picker 读数、legacy-shape 文件清单。）
+### 当次 `agy models` 捕获（gateway route，agy 1.5.28，2026-12-10）
+
+- 命令：`AGY_ACP_ENABLE_GATEWAY_AUTH=1 AGY_LLM_GATEWAY_URL=http://127.0.0.1:26510 AGY_LLM_GATEWAY_WIRE_PROTOCOL=openai agy models`（key 经 `AGY_LLM_GATEWAY_API_KEY` 传入，不落盘）
+- 文件：`docs/evidence/agy-models-catalog/agy-models-1.5.28.txt`（21 行模型 + 头部注释）
+- 逐 id `grep -c`：`gemini-4-hydrogen` = 1；`gemini-4-neon` = 1；`gemini-4-hydrogen-` = 0
+- `grep -n 'gemini-4-hydrogen-' server/modules/providers/list/agy/host/agy-builtin-models.ts` = 无输出
+
+### 实机 `session/set_model` 探针（同一 gateway 会话）
+
+- 探针：`docs/evidence/agy-models-catalog/probe-set-model.mjs`；日志：`docs/evidence/agy-models-catalog/set-model-probe.jsonl`
+- 真实 `agy acp` 1.5.28，`session/new` 公布 21 id，`currentModelId=qwen3.8-omni-flash`
+
+| modelId | 结果 |
+| --- | --- |
+| gemini-4-hydrogen | `{}` |
+| gemini-4-neon | `{}` |
+| gemini-4-hydrogen-high | `-32602 Unknown model ID` |
+| gemini-4-hydrogen-xhigh | `-32602 Unknown model ID` |
+| gemini-4-hydrogen-medium | `-32602 Unknown model ID` |
+| gemini-4-hydrogen-low | `-32602 Unknown model ID` |
+
+### 兜底路径
+
+- `agyDefaultBuiltinModel('v41')` → `gemini-4-hydrogen`（= `AGY_PREDEFINED_MODELS.DEFAULT`），fake gateway live session 的 `session/set_model` 回 `{}`（`agy-resident-acp.test.ts` 用例 (g)）。
+- `src/modules/chat-session/hooks/providerFallbacks.ts` 的 `FALLBACK_DEFAULT_MODEL.agy = 'gemini-4-hydrogen'`，注释指向该常量；`agy-builtin-models.test.ts` 逐字校验。
+- 目录兜底：`AgyProviderModels` 的 `listModels` 失败时 `getSupportedModels()` 返回常量；`agy-builtin-models.test.ts` 把常量与当次捕获逐 id/label 对齐（`GET /providers/agy/models` 即 `AgyProvider.models.getSupportedModels()` 的薄封装，本工作树未重启共享 server，读数由 provider 类与套件给出）。
+
+### 套件读数
+
+- `bash scripts/with-memory-cap.sh npx tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test --test-concurrency=2 server/modules/providers/tests/agy-*.test.ts`：tests 166 / pass 166 / fail 0
+- `npx vitest run src/modules/chat src/modules/settings`：Test Files 215 passed / Tests 1765 passed | 1 skipped
+- `npm run typecheck`：exit 0
+
+### 旧 id 的 route 归属（AC8）
+
+本机 `agy models` 在不带 gateway env 时（official OAuth route）仍返回四个 tier id（`gemini-4-hydrogen-{high,xhigh,medium,low}`）；它们不是「旧版 CLI 形状」，而是另一条 route 的当前目录。因此没有测试文件在模拟旧版 CLI。仍携带这四个 id 的文件是 official-route fixture：`agy-read-facets.test.ts`、`agy-resident-only.test.ts`、`agy-profile-model-catalog.test.ts`、`agy-profile-session-rebind.test.ts`、`agy-profile-load-fail-closed.test.ts`、`agy-model-repair.test.ts`、`agy-gateway-auth-contract.test.ts`、`agy-profile-launch-restore.test.ts`、`agy-turn-model-advertisement.test.ts`、`agy-custom-endpoint.test.ts`、`agy-contract.test.ts`、`agy-resident-acp.test.ts`（official-route 用例）以及 `fake-agy.mjs` 的 official `MODELS`。唯一曾经模拟旧目录的 fixture 是 `fake-agy.mjs` 的 gateway 3 行 stub（1.5.26 形状），已更新为当次 21 行捕获，并在文件内注明 official / gateway 两条 route。
+
+### 验证记录
+
+该轴仍暗,理由:本任务只把静态兜底表收敛到实测目录，未改动模块依赖图，无 L_D/L_G 变化读数。

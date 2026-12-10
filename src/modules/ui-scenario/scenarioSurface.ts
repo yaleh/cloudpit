@@ -19,11 +19,19 @@ import type { ScenarioSettingsReading } from '@/modules/ui-scenario/settingsSurf
 import {
   driveComposerStep,
   isComposerStep,
+  openProviderPicker,
   readChatReading,
   readComposerReading,
+  readProviderPickerReading,
+  settleProviderPickerStep,
   startEditingMessage,
 } from '@/modules/ui-scenario/chatSurface';
-import type { ComposerDriveStep, ScenarioChatReading, ScenarioComposerReading } from '@/modules/ui-scenario/chatSurface';
+import type {
+  ComposerDriveStep,
+  ProviderPickerPending,
+  ScenarioChatReading,
+  ScenarioComposerReading,
+} from '@/modules/ui-scenario/chatSurface';
 import {
   dispatchCodexProviderStep,
   isCodexProviderStep,
@@ -122,6 +130,8 @@ export type ScenarioDriveStep =
   | CodexProviderDriveStep
   | AgyProfileDriveStep
   | { 'chat.edit': string }
+  | { 'providerPicker.open': true }
+  | { 'providerPicker.select': { provider: string; model: string } }
   | ComposerDriveStep;
 
 /** True when the step carries one of the cards view's commands (dispatched in its own slice). */
@@ -230,6 +240,18 @@ export type ScenarioReading = ScenarioComposerReading & {
    * workspace, which is what lets a scenario assert the conversation after switching back.
    */
   chat: ScenarioChatReading;
+  /**
+   * The new-session provider picker's groups and the ticked row, read from the `data-model-*`
+   * attributes the picker itself draws. Empty when the picker is not open (or the page is not the
+   * new-session state), never a fabricated group or model.
+   */
+  providerGroups: string[];
+  /** Each provider group's model ids, in draw order, keyed by provider. */
+  providerGroupModels: Record<string, string[]>;
+  /** The selected row's group provider, or `null` when nothing is ticked. */
+  selectedProvider: string | null;
+  /** The selected row's model id, or `null`. */
+  selectedModel: string | null;
   /**
    * The `/cost` modal's cache accounting, or an absent reading when the panel is not mounted.
    * Read from the `data-cost-*` declarations the panel draws.
@@ -555,6 +577,7 @@ function createScenarioSurface(): ScenarioSurface {
       agyProfiles: readAgyProfilesReading(),
       chat: readChatReading(),
       ...readComposerReading(),
+      ...readProviderPickerReading(),
       costPanel: readCostPanelReading(),
       activeView: activeViewUri,
       views: [...registeredViews.keys()],
@@ -609,6 +632,8 @@ function createScenarioSurface(): ScenarioSurface {
 
   /** The presses a drive step left for `settle` — at most the one card step just driven. */
   let pendingCardAction: CardContinuation | null = null;
+  /** The provider-picker step a drive left for `settle` — the dialog and row press are async. */
+  let pendingProviderPicker: ProviderPickerPending | null = null;
 
   /**
    * Completes the step a drive just started.
@@ -621,7 +646,10 @@ function createScenarioSurface(): ScenarioSurface {
   const settle = async (): Promise<void> => {
     const continuation = pendingCardAction;
     pendingCardAction = null;
+    const picker = pendingProviderPicker;
+    pendingProviderPicker = null;
     await settleCardStep(continuation);
+    await settleProviderPickerStep(picker);
     await settleSettingsStep();
     await settleCodexProvidersStep();
     await settleAgyProfilesStep();
@@ -691,6 +719,21 @@ function createScenarioSurface(): ScenarioSurface {
       // The press itself is the product's `onEditMessage`; the composer value the step's
       // expectation reads is the state that handler wrote, once `settle` crosses its commit.
       startEditingMessage(step['chat.edit']);
+    } else if ('providerPicker.open' in step) {
+      action = 'providerPicker.open';
+      // The press opens the picker; the dialog mounts in a portal a commit later, so `settle`
+      // waits for the group headings rather than reading a dialog that is not drawn yet.
+      openProviderPicker();
+      pendingProviderPicker = { action: 'open' };
+    } else if ('providerPicker.select' in step) {
+      action = 'providerPicker.select';
+      // The press is performed in `settle`, where the target row can be awaited (the catalog may
+      // still be arriving and a collapsed group has to be opened first).
+      pendingProviderPicker = {
+        action: 'select',
+        provider: step['providerPicker.select'].provider,
+        model: step['providerPicker.select'].model,
+      };
     } else if (isComposerStep(step)) {
       action = driveComposerStep(step);
     }
