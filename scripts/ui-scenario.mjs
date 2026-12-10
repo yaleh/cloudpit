@@ -16,6 +16,9 @@
  *     how one scenario switches between two sessions. The vocabulary is explicit and closed:
  *       `quay-panel` — a project's Quay view (sidebar project → session → Quay tab);
  *       `session`    — one session's workspace (the sidebar project → session rows);
+ *       `new-session` — the new-session state: a project selected but no session open, so the
+ *                      transcript draws `ProviderSelectionEmptyState` (the provider/model card
+ *                      and its picker). Reached by the project row a person clicks;
  *       `cockpit`    — the cockpit stage, entered through the same mode switch a person uses, so
  *                      the return path a later `session` step lands on is the product's own;
  *       `cockpit-cards` — the cockpit's cards view: the same mode-switch entry, then the stage's
@@ -67,7 +70,7 @@
  *
  * USAGE.
  *   node scripts/ui-scenario.mjs <scenario.json> --base-url http://127.0.0.1:5173 \
- *     --auth-token <token> --project <workspace-name> --session <session-name> [--out <dir>]
+ *     --auth-token <token> --project <workspace-name> [--session <session-name>] [--out <dir>]
  *     [--viewport 1280x800] [--mock-gateway <responses.json>] [--debug-log-file <path>]
  *
  * `--mock-gateway` installs a LOCAL route for `POST /api/reply-suggestions/draft-rewrite` and
@@ -140,7 +143,7 @@ function usage(message) {
   process.stderr.write(`ui-scenario: ${message}\n`);
   process.stderr.write(
     'usage: node scripts/ui-scenario.mjs <scenario.json> --base-url <url> --auth-token <token>'
-    + ' --project <name> --session <name> [--out <dir>]\n',
+    + ' --project <name> [--session <name>] [--out <dir>]\n',
   );
   return EXIT_UNUSABLE;
 }
@@ -818,6 +821,57 @@ export function expectationFailures(expect, reading, previous = {}) {
         if (actual === null || !actual.includes(String(expected))) fail(key, expected, actual);
         break;
       }
+      case 'providerGroupsIncludes': {
+        // The new-session picker's group list must contain the named assistant. A page whose
+        // picker never opened answers `[]`, so "the group is visible" cannot pass on absence.
+        const groups = Array.isArray(reading.providerGroups) ? reading.providerGroups : null;
+        const actual = groups === null ? null : groups.includes(String(expected));
+        if (actual !== true) fail(key, expected, groups);
+        break;
+      }
+      case 'providerGroupModelIncludes': {
+        // `{ provider, model }`: the named group's drawn model ids must contain the model. The
+        // reading is the picker's own rows, so an empty catalog cannot satisfy it.
+        const wanted = /** @type {any} */ (expected);
+        const provider = wanted?.provider;
+        const model = wanted?.model;
+        if (typeof provider !== 'string' || typeof model !== 'string') {
+          failures.push(`${key}: expected { provider, model }`);
+          break;
+        }
+        const models = reading.providerGroupModels?.[provider];
+        const actual = Array.isArray(models) ? models : null;
+        if (actual === null || !actual.includes(model)) fail(key, expected, actual);
+        break;
+      }
+      case 'providerGroupModelCountAtLeast': {
+        // `{ provider, count }`: the group's offers.length reading, asserted as a lower bound so
+        // the scenario proves the catalog supplied REAL rows without pinning a runtime catalog
+        // size (a recorded catalog may carry more than the measured default).
+        const wanted = /** @type {any} */ (expected);
+        const provider = wanted?.provider;
+        const count = wanted?.count;
+        if (typeof provider !== 'string' || typeof count !== 'number') {
+          failures.push(`${key}: expected { provider, count }`);
+          break;
+        }
+        const models = reading.providerGroupModels?.[provider];
+        const actual = Array.isArray(models) ? models.length : null;
+        if (actual === null || actual < count) fail(key, expected, actual);
+        break;
+      }
+      case 'selectedProviderIs': {
+        // The ticked row's group provider; `null` (nothing ticked / picker closed) is a real
+        // reading, not "skip".
+        const actual = reading.selectedProvider ?? null;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'selectedModelIs': {
+        const actual = reading.selectedModel ?? null;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
       case 'cockpitCardDismissNoticeOk': {
         // The last dismiss answer's outcome, read from the list-level line that outlives the card.
         // `null` (no dismiss attempted yet) is a real reading, not "skip".
@@ -1316,6 +1370,35 @@ async function openSession(page, target, authToken) {
     await selectProjectSession(page, target);
   }
   await page.waitForURL((url) => SESSION_ROUTE.test(url.pathname), { timeout: BOOT_TIMEOUT_MS });
+  await waitForSurface(page);
+}
+
+/**
+ * Opens the new-session state: a project selected, no session open, so the transcript area draws
+ * `ProviderSelectionEmptyState` (the provider/model card and its picker).
+ *
+ * WHY THE PROJECT ROW AND NOT A DEEP LINK. Selecting a project (and not one of its sessions) is
+ * the product's own path to this state: `handleProjectSelect` sets the project, clears the
+ * selected session and navigates to `/`, exactly as a person's click does. The empty state is not
+ * a separate route a `page.goto` could reach without also clearing the remembered session.
+ *
+ * The card the empty state draws is the stable landmark the opener waits for, so the first
+ * scenario step never reads a page that is still the project list or a restored session.
+ *
+ * @param {import('playwright').Page} page
+ * @param {{ project: string, session: string }} target
+ */
+async function openNewSession(page, target) {
+  await page.goto('/');
+  await waitForSurface(page);
+  const projectRow = await waitForClickTarget(page, target.project, 10_000);
+  if (projectRow !== null) {
+    await projectRow.click();
+  }
+  await page.locator('[data-testid="provider-selection-card"]').first().waitFor({
+    state: 'visible',
+    timeout: BOOT_TIMEOUT_MS,
+  });
   await waitForSurface(page);
 }
 
@@ -1844,6 +1927,7 @@ async function runScenario(browser, scenario, options) {
           const openers = {
             'quay-panel': () => openQuayPanel(page, target),
             session: () => openSession(page, target, options.authToken),
+            'new-session': () => openNewSession(page, target),
             cockpit: () => openCockpit(page),
             'cockpit-cards': () => openCockpitCards(page),
             settings: () => openSettingsCockpit(page),
@@ -2135,8 +2219,11 @@ async function main() {
   const baseUrl = flags['base-url'];
   const authToken = flags['auth-token'];
   const project = flags.project;
-  const session = flags.session;
-  for (const [name, value] of Object.entries({ 'base-url': baseUrl, 'auth-token': authToken, project, session })) {
+  // A scenario that opens the new-session state (or another project-level view) never names a
+  // session, so `--session` is optional. The openers that DO address a session still fail loudly
+  // when it is absent, because an empty target matches no sidebar row.
+  const session = flags.session ?? '';
+  for (const [name, value] of Object.entries({ 'base-url': baseUrl, 'auth-token': authToken, project })) {
     if (value === undefined || value === '') {
       return usage(`--${name} is required`);
     }

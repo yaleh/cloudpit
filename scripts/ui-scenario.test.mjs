@@ -51,3 +51,48 @@ test('an unknown resident-address expectation fails closed', () => {
     ['residentClipboardMatchesAdress: unsupported expectation key (a scenario typo must not pass silently)'],
   );
 });
+
+/**
+ * The new-session provider-picker expectations.
+ *
+ * They read the picker's own `providerGroups` / `providerGroupModels` / `selected*` fields. The
+ * negative arm is the load-bearing one: a picker that drew the CodeBuddy GROUP but supplied no
+ * model (the pre-M6 state) must fail, so "the page opened" cannot stand in for "the catalog has a
+ * real row".
+ */
+test('provider-picker expectations read the drawn groups, models, and selection', () => {
+  const reading = {
+    providerGroups: ['claude', 'codebuddy'],
+    providerGroupModels: { claude: ['default'], codebuddy: ['hy4std', 'glm-5.4'] },
+    selectedProvider: 'codebuddy',
+    selectedModel: 'hy4std',
+  };
+  assert.deepEqual(expectationFailures({
+    providerGroupsIncludes: 'codebuddy',
+    providerGroupModelIncludes: { provider: 'codebuddy', model: 'hy4std' },
+    providerGroupModelCountAtLeast: { provider: 'codebuddy', count: 1 },
+    selectedProviderIs: 'codebuddy',
+    selectedModelIs: 'hy4std',
+  }, reading), []);
+});
+
+test('provider-picker expectations fail a visible-but-empty group and a stale selection', () => {
+  const reading = {
+    providerGroups: ['claude', 'codebuddy'],
+    providerGroupModels: { claude: ['default'], codebuddy: [] },
+    selectedProvider: 'claude',
+    selectedModel: 'default',
+  };
+  assert.deepEqual(expectationFailures({
+    providerGroupsIncludes: 'codebuddy',
+    providerGroupModelIncludes: { provider: 'codebuddy', model: 'hy4std' },
+    providerGroupModelCountAtLeast: { provider: 'codebuddy', count: 1 },
+    selectedProviderIs: 'codebuddy',
+    selectedModelIs: 'hy4std',
+  }, reading), [
+    'providerGroupModelIncludes: expected {"provider":"codebuddy","model":"hy4std"}, read []',
+    'providerGroupModelCountAtLeast: expected {"provider":"codebuddy","count":1}, read 0',
+    'selectedProviderIs: expected "codebuddy", read "claude"',
+    'selectedModelIs: expected "hy4std", read "default"',
+  ]);
+});
