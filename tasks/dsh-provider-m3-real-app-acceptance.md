@@ -1,7 +1,7 @@
 ---
 id: dsh-provider-m3-real-app-acceptance
 title: DSH provider M3：真实 app 隔离验收、三方 identity 对齐与 not-evaluated 缺口保留
-status: todo
+status: ready
 labels:
   - feature
 parent: null
