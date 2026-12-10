@@ -107,12 +107,3 @@ granularity: separate（`task-granularity-advice.js` 对候选 Touches 返回 `p
 ### 验证记录
 
 该轴仍暗,理由:本任务只把静态兜底表收敛到实测目录，未改动模块依赖图，无 L_D/L_G 变化读数。
-
-## Blocker
-
-**2026-12-10T14:59:34.156Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: __PERFILE__ duration_ms=112892 server/shared/tests/quay-test-script.test.ts passed=false end_ms=1796914266861 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/quay-test-script.test.ts,server/shared/tests/quay-test-script.test.ts changed=-]
-- run_id：wk-prod-anchor
-- session_id：0da7f278-f052-4f0b-a39b-1c79189eef3a
-- 已定位（续做轮）：红的是该文件的 AC7（duration baseline 覆盖率），根因是新增测试文件没有基线行，`510/567 = 89.95% < 90%`；已按文件头先例补行，AC7 单跑绿。
