@@ -1,7 +1,7 @@
 ---
 id: gap-suite-phase-boundary-timing
 title: suite 阶段边界计时：记录 server 收尾与 e2e 实际启动之间的时间段
-status: ready
+status: done
 labels:
   - gap
 parent: null
