@@ -285,10 +285,19 @@ test('the read facets never spawn a process', async () => {
     // M2's resident ACP driver (`acp/`, `host/`) is the one legitimate spawn
     // path; this criterion owns the read-only facets, so it scans those and
     // leaves the resident subtrees to the resident criterion.
+    //
+    // The edit path's rewind service (`sessions/codebuddy-rewind.service.ts`) is
+    // a second, deliberate process owner: the measured conversation rewind lives
+    // on the stream-json control plane, not on the resident ACP process, so the
+    // service that drives it is not a read facet. It is covered by
+    // `codebuddy-rewind-transport.test.ts` (protocol, refusal and process stop)
+    // rather than by this scan, which would otherwise prohibit the only transport
+    // the feature has.
     const residentSubtrees = new Set(['acp', 'host']);
+    const processOwners = new Set([path.join('sessions', 'codebuddy-rewind.service.ts')]);
     for (const file of await collectTypeScriptFiles(CODEBUDDY_DIRECTORY)) {
       const relative = path.relative(CODEBUDDY_DIRECTORY, file);
-      if (residentSubtrees.has(relative.split(path.sep)[0])) {
+      if (residentSubtrees.has(relative.split(path.sep)[0]) || processOwners.has(relative)) {
         continue;
       }
       const source = await readFile(file, 'utf8');
@@ -421,23 +430,14 @@ test('fetchHistory normalizes prose and attaches a tool result to its call', asy
   });
 });
 
-test('MCP mounts user scope only and writes the CLI-shaped config file', async () => {
+test('MCP mounts user, project and local scopes and writes the CLI-shaped config files', async () => {
   const sandbox = await createSandbox();
   try {
     const mcp = new CodebuddyMcpProvider(() => sandbox.home);
-    // A project write would land where this reader does not model; it is
-    // refused rather than persisted under a dead path.
+    // All three measured scopes are modeled; an empty workspace simply reads
+    // empty project/local maps instead of being refused.
     assert.deepEqual(await mcp.listServersForScope('project', { workspacePath: sandbox.dir }), []);
-    await assert.rejects(
-      () => mcp.upsertServer({
-        name: 'dead',
-        scope: 'project',
-        transport: 'stdio',
-        command: 'node',
-        workspacePath: sandbox.dir,
-      }),
-      (error: unknown) => (error as { code?: string }).code === 'MCP_SCOPE_NOT_SUPPORTED',
-    );
+    assert.deepEqual(await mcp.listServersForScope('local', { workspacePath: sandbox.dir }), []);
 
     const written = await mcp.upsertServer({
       name: 'probe',

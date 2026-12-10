@@ -75,6 +75,75 @@ function positiveInteger(value: string | undefined, fallback: number): number {
 }
 
 /**
+ * How long a cancelled turn may keep the conversation closed before the agent
+ * is presumed to have finished cancelling.
+ *
+ * `session/cancel` is a notification; the agent's acceptance of it is the
+ * in-flight `session/prompt` reply (`stopReason: "cancelled"`). That reply is
+ * observed (the connection retains the timed-out request for it) and ends the
+ * window immediately. This value is the fallback for an agent that never
+ * answers the abandoned request — the next prompt is then allowed through, and
+ * if the agent is still cancelling, the bounded retry upstream absorbs it.
+ */
+export const DEFAULT_AGY_ACP_CANCEL_GRACE_MS = 1_500;
+export const AGY_ACP_CANCEL_GRACE_ENV = 'AGY_ACP_CANCEL_GRACE_MS';
+
+/** Reads the fallback cancellation window. */
+export function agyAcpCancelGraceMs(env: NodeJS.ProcessEnv = process.env): number {
+  return positiveInteger(env[AGY_ACP_CANCEL_GRACE_ENV], DEFAULT_AGY_ACP_CANCEL_GRACE_MS);
+}
+
+/** How long to wait before the single retry of a prompt refused mid-cancel. */
+export const DEFAULT_AGY_CANCELLED_PROMPT_RETRY_DELAY_MS = 250;
+export const AGY_ACP_CANCELLED_PROMPT_RETRY_DELAY_ENV = 'AGY_ACP_CANCELLED_PROMPT_RETRY_DELAY_MS';
+
+/** Reads the retry delay for a prompt the agent refused while cancelling. */
+export function agyAcpCancelledPromptRetryDelayMs(env: NodeJS.ProcessEnv = process.env): number {
+  return positiveInteger(
+    env[AGY_ACP_CANCELLED_PROMPT_RETRY_DELAY_ENV],
+    DEFAULT_AGY_CANCELLED_PROMPT_RETRY_DELAY_MS,
+  );
+}
+
+/**
+ * The agent's measured refusal when a prompt arrives while the previous turn is
+ * still being cancelled (`session/prompt` answers -32602).
+ *
+ * It is a transient serialization fact, not a turn failure: the prompt was
+ * never accepted, so it can be re-sent once the cancellation completes without
+ * creating a second user row or a second terminal frame.
+ */
+const AGY_RUNNING_PROMPT_CANCELLED = /running prompt is being cancelled/i;
+
+/** Whether this failure is the agent's "previous turn is still cancelling" refusal. */
+export function isAgyRunningPromptCancelledError(error: unknown): boolean {
+  return error instanceof Error && AGY_RUNNING_PROMPT_CANCELLED.test(error.message);
+}
+
+/** One prompt's cancellation bookkeeping, keyed by the provider session id. */
+type AgyPromptCancellation = {
+  /** Settles when the agent has finished cancelling (reply observed, or fallback window). */
+  promise: Promise<void>;
+  /** Opens the fallback window; called when a timeout/cancel starts. */
+  begin: (graceMs: number) => void;
+  /** Ends the window: the prompt settled, the late reply arrived, or the connection closed. */
+  settle: () => void;
+};
+
+/** Per-client knobs; the defaults are the production constants above. */
+export type AgyAcpClientOptions = {
+  /** Fallback window for a cancellation whose in-flight prompt never replies. */
+  cancelGraceMs?: number;
+  /** Delay before the single retry of a prompt refused during a cancellation. */
+  cancelledPromptRetryDelayMs?: number;
+};
+
+/** Waits `ms`, used between the one allowed retry of a cancelled-window prompt. */
+function waitMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
  * How one `session/prompt` is to be waited for, from the caller's overrides.
  *
  * Precedence: an explicit `timeoutMs` (one fixed window), then a caller-named
@@ -180,7 +249,19 @@ export type AgyAcpPermissionRequest = {
  * cancellation becomes visible.
  */
 export class AgyAcpClient {
-  constructor(private readonly connection: AgyAcpConnection) {}
+  private readonly cancelGraceMs: number;
+  private readonly cancelledPromptRetryDelayMs: number;
+  /** Cancellations in flight, keyed by provider session id. ACP is one prompt at a time. */
+  private readonly cancellations = new Map<string, AgyPromptCancellation>();
+
+  constructor(
+    private readonly connection: AgyAcpConnection,
+    options: AgyAcpClientOptions = {},
+  ) {
+    this.cancelGraceMs = options.cancelGraceMs ?? agyAcpCancelGraceMs();
+    this.cancelledPromptRetryDelayMs = options.cancelledPromptRetryDelayMs
+      ?? agyAcpCancelledPromptRetryDelayMs();
+  }
 
   get pid(): number | null {
     return this.connection.pid;
@@ -287,27 +368,136 @@ export class AgyAcpClient {
     idleTimeoutMs?: number;
     /** Watchdog absolute ceiling; ignored when `timeoutMs` is given. */
     ceilingMs?: number;
+    /**
+     * Set false to observe the raw refusal instead of the bounded retry.
+     * Production leaves it on: one re-send after the cancellation completes.
+     */
+    retryWhenCancelling?: boolean;
   }): Promise<AgyAcpPromptResult> {
     const wait: number | AgyAcpRequestWatchdog = agyAcpWaitFor(input);
+    // SERIALIZATION. A turn that timed out was cancelled, not finished: the
+    // agent may still be unwinding it. ACP accepts one prompt at a time, so the
+    // next `session/prompt` waits for the cancellation to complete before it is
+    // written. The gate resolves on the abandoned prompt's reply (the agent's
+    // own `cancelled` terminal) or, failing that, after the fallback window.
+    // No await when nothing is outstanding: the prompt write stays synchronous.
+    const gate = this.pendingCancellation(input.sessionId);
+    if (gate) {
+      await gate;
+    }
     try {
-      return (await this.connection.request(
+      return await this.promptOnce(input, wait);
+    } catch (error) {
+      if (input.retryWhenCancelling === false || !isAgyRunningPromptCancelledError(error)) {
+        throw error;
+      }
+      // The previous turn was still cancelling. The refused prompt never ran,
+      // so exactly one re-send is safe: it cannot duplicate the user's row or
+      // the turn's complete frame.
+      const retryGate = this.pendingCancellation(input.sessionId);
+      if (retryGate) {
+        await retryGate;
+      }
+      await waitMs(this.cancelledPromptRetryDelayMs);
+      return this.promptOnce(input, wait);
+    }
+  }
+
+  /** One `session/prompt` write plus its own cancellation bookkeeping. */
+  private async promptOnce(input: {
+    sessionId: string;
+    text: string;
+  }, wait: number | AgyAcpRequestWatchdog): Promise<AgyAcpPromptResult> {
+    const cancellation = this.trackCancellation(input.sessionId);
+    try {
+      const result = (await this.connection.request(
         'session/prompt',
         {
           sessionId: input.sessionId,
           prompt: [{ type: 'text', text: input.text }],
         },
         wait,
+        { onLateReply: () => cancellation.settle() },
       )) as AgyAcpPromptResult;
+      cancellation.settle();
+      return result;
     } catch (error) {
       if (isAgyAcpRequestTimeout(error)) {
+        // The turn is abandoned locally; the agent still has to stop it. Keep
+        // the conversation closed until its reply (or the fallback) arrives.
+        cancellation.begin(this.cancelGraceMs);
         try {
           this.cancel(input.sessionId);
         } catch {
           // Preserve the timeout; the connection may have closed as it expired.
+          cancellation.settle();
         }
+      } else {
+        cancellation.settle();
       }
       throw error;
     }
+  }
+
+  /**
+   * The cancellation gate for one session, if a cancellation is outstanding.
+   *
+   * The host driver reads this after a timed-out turn settles so the NEXT
+   * dispatch can wait before it writes anything to the conversation.
+   */
+  pendingCancellation(sessionId: string): Promise<void> | null {
+    return this.cancellations.get(sessionId)?.promise ?? null;
+  }
+
+  /**
+   * Sends `session/cancel` for one in-flight prompt and reports when the agent
+   * has finished cancelling (its prompt reply, or the fallback window).
+   *
+   * This is the interrupt path's version of the timeout path: the cancel is a
+   * notification, so only the in-flight prompt's settlement tells the caller
+   * the conversation is free again.
+   */
+  cancelAndTrack(sessionId: string, graceMs = this.cancelGraceMs): Promise<void> {
+    const cancellation = this.cancellations.get(sessionId) ?? this.trackCancellation(sessionId);
+    cancellation.begin(graceMs);
+    this.cancel(sessionId);
+    return cancellation.promise;
+  }
+
+  /** Creates one cancellation record; a prompt always ends through it exactly once. */
+  private trackCancellation(sessionId: string): AgyPromptCancellation {
+    const cancellations = this.cancellations;
+    let resolve!: () => void;
+    const promise = new Promise<void>((settle) => {
+      resolve = settle;
+    });
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let settled = false;
+    const record: AgyPromptCancellation = {
+      promise,
+      begin(graceMs: number): void {
+        if (settled || timer) {
+          return;
+        }
+        timer = setTimeout(() => record.settle(), graceMs);
+      },
+      settle(): void {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        if (cancellations.get(sessionId) === record) {
+          cancellations.delete(sessionId);
+        }
+        resolve();
+      },
+    };
+    cancellations.set(sessionId, record);
+    return record;
   }
 
   /** Asks the agent to stop the turn in flight. Fire-and-forget by protocol. */

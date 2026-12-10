@@ -35,7 +35,7 @@
  *   · SIGTERM on a headless turn exits 0 with no output, exactly like the real
  *     CLI; only SIGKILL reports a signal.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 
@@ -175,6 +175,70 @@ const AUTH_ERROR = { code: -32000, message: 'Authentication required', data: { c
 
 const writeLine = (value) => process.stdout.write(`${JSON.stringify(value)}\n`);
 
+/**
+ * The measured on-disk transcript layout, used by the rewind arms.
+ *
+ * A real resumed session reads `~/.codebuddy/projects/<slug>/<sessionId>.jsonl`.
+ * The fake looks the same file up so a criterion can seed a transcript, run a
+ * rewind against it, and read the truncation back from the file it wrote.
+ */
+const projectsRoot = () => path.join(HOME, '.codebuddy', 'projects');
+
+const findTranscriptForSession = (sessionId) => {
+  if (!sessionId) return null;
+  const root = projectsRoot();
+  if (!existsSync(root)) return null;
+  for (const slug of readdirSync(root, { withFileTypes: true })) {
+    if (!slug.isDirectory()) continue;
+    const candidate = path.join(root, slug.name, `${sessionId}.jsonl`);
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+};
+
+const readTranscriptRows = (file) => {
+  try {
+    return readFileSync(file, 'utf8')
+      .split('\n')
+      .filter((line) => line.trim())
+      .map((line) => {
+        try { return JSON.parse(line); } catch { return null; }
+      })
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+};
+
+const messageText = (row) => {
+  const blocks = Array.isArray(row?.content) ? row.content : [];
+  return blocks
+    .filter((block) => block && typeof block.text === 'string'
+      && ['text', 'input_text', 'output_text'].includes(block.type))
+    .map((block) => block.text)
+    .join('\n');
+};
+
+/** The rewind readings channel a criterion asserts the request order through. */
+const READINGS_PATH = process.env.FAKE_CODEBUDDY_READINGS;
+const recordReading = (row) => {
+  if (!READINGS_PATH) return;
+  try {
+    mkdirSync(path.dirname(READINGS_PATH), { recursive: true });
+    writeFileSync(READINGS_PATH, `${JSON.stringify({ ...row, at: new Date().toISOString() })}\n`, { flag: 'a' });
+  } catch {
+    // A reading is evidence, never a reason for the fake to fail.
+  }
+};
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Reads a positive millisecond setting from the environment, else the fallback. */
+const readEnvMs = (name, fallback) => {
+  const parsed = Number(process.env[name]);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+};
+
 // ── ACP server ───────────────────────────────────────────────────────────────
 
 const runAcp = () => {
@@ -225,15 +289,19 @@ const runAcp = () => {
     return blocks.some((block) => block && block.type === 'image');
   };
 
-  const finishTurn = (id, sessionId, { cancelledAt, denied, body, finishReason = 'stop' }) => {
-    if (body) notify(sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: body } });
+  const finishTurn = (id, sessionId, { cancelledAt, denied, cancelledOutcome, body, finishReason = 'stop' }) => {    if (body) notify(sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: body } });
     const meta = {
       timestamp: new Date().toISOString(),
       'codebuddy.ai/requestId': randomUUID().replaceAll('-', ''),
       'codebuddy.ai/conversationRequestId': randomUUID().replaceAll('-', ''),
       'codebuddy.ai/finishReason': finishReason,
     };
-    if (denied) {
+    if (cancelledOutcome) {
+      // The field-measured reject face: a real user reject ended the turn as
+      // `cancelled` + `CANCELLED` (NOT PERMISSION_DENIED). Both faces must be
+      // settleable, so the fake can produce either one.
+      meta['codebuddy.ai/outcome'] = cancelledOutcome;
+    } else if (denied) {
       meta['codebuddy.ai/errorMessage'] = 'Permission denied for tool(s): unknown';
       meta['codebuddy.ai/finishReason'] = 'tool_calls';
       meta['codebuddy.ai/outcome'] = 'PERMISSION_DENIED';
@@ -243,10 +311,43 @@ const runAcp = () => {
       meta['codebuddy.ai/outcome'] = 'SUCCESS';
     }
     respond(id, {
-      stopReason: denied || cancelledAt ? 'cancelled' : 'end_turn',
+      stopReason: denied || cancelledAt || cancelledOutcome ? 'cancelled' : 'end_turn',
       userMessageId: randomUUID(),
       _meta: meta,
     });
+  };
+
+  /**
+   * Delays a control reply while streaming `session/update` progress.
+   *
+   * Control requests are deliberately NOT progress-aware in the driver: a late
+   * `session/set_mode`/`set_model` answer must still fail on its own fixed
+   * deadline even though the conversation is visibly alive. Only a session that
+   * asked for it (the `FAKE_CODEBUDDY_CONTROL_STALL` prompt token) stalls, so
+   * every existing arm keeps answering immediately.
+   */
+  const stallControlReply = (session, reply) => {
+    if (!session.controlStall) {
+      reply();
+      return;
+    }
+    const stallMs = readEnvMs('FAKE_CODEBUDDY_CONTROL_STALL_MS', 800);
+    const stepMs = readEnvMs('FAKE_CODEBUDDY_CONTROL_PROGRESS_MS', 100);
+    let elapsed = 0;
+    const tick = () => {
+      if (elapsed >= stallMs) {
+        reply();
+        return;
+      }
+      elapsed += stepMs;
+      notify(session.id, {
+        sessionUpdate: 'agent_thought_chunk',
+        content: { type: 'text', text: `control progress ${elapsed}` },
+      });
+      const timer = setTimeout(tick, stepMs);
+      timer.unref?.();
+    };
+    tick();
   };
 
   const runToolArm = async (id, session, sessionId, text) => {
@@ -292,9 +393,15 @@ const runAcp = () => {
       allowed = optionId === 'allow' || optionId === 'allow_always';
       if (optionId === 'allow_always') session.autoApprove = true;
       if (optionId === 'reject') {
-        // The rejected turn: stopReason cancelled + PERMISSION_DENIED, empty body.
-        finishTurn(id, sessionId, { denied: true });
-        session.rejectedTurn = true;
+        // Two measured reject faces. The symbolic PERMISSION_DENIED one is the
+        // fixture's default; FAKE_CODEBUDDY_REJECT_CANCELLED reproduces the
+        // field run where the same reject came back as plain CANCELLED.
+        if (/FAKE_CODEBUDDY_REJECT_CANCELLED/.test(text)) {
+          finishTurn(id, sessionId, { cancelledOutcome: 'CANCELLED' });
+        } else {
+          finishTurn(id, sessionId, { denied: true });
+          session.rejectedTurn = true;
+        }
         return;
       }
     }
@@ -387,6 +494,44 @@ const runAcp = () => {
     finishTurn(id, sessionId, { body: allowed ? 'RED' : '' });
   };
 
+  /**
+   * Two calls in one turn whose terminal `tool_call_update` statuses are the
+   * non-completed terminal spellings (`cancelled` and `error`). Each must
+   * normalize to a failed result row, and neither may reappear as `tool_use`.
+   */
+  const runTerminalToolArm = (id, sessionId) => {
+    emitPhase(sessionId, 'preparing');
+    for (const status of ['cancelled', 'error']) {
+      const toolCallId = `chatcmpl-tool-${status}-${randomUUID().replaceAll('-', '').slice(0, 8)}`;
+      notify(sessionId, {
+        sessionUpdate: 'tool_call', toolCallId, status: 'in_progress',
+        rawInput: { command: `echo ${status}` },
+        _meta: { 'codebuddy.ai/toolName': 'Bash' },
+      });
+      notify(sessionId, {
+        sessionUpdate: 'tool_call_update', toolCallId, status,
+        rawOutput: { type: 'text', text: `${status} by the agent` },
+      });
+    }
+    finishTurn(id, sessionId, { body: 'TERMINAL TOOLS' });
+  };
+
+  /**
+   * One call opened and never settled: the agent finishes the turn without a
+   * result. This is the shape an abort/crash leaves on the wire.
+   */
+  const runNoResultToolArm = (id, sessionId) => {
+    emitPhase(sessionId, 'preparing');
+    const toolCallId = `chatcmpl-tool-open-${randomUUID().replaceAll('-', '').slice(0, 8)}`;
+    notify(sessionId, {
+      sessionUpdate: 'tool_call', toolCallId, status: 'in_progress',
+      title: 'Bash', rawInput: { command: 'sleep 1000' },
+      _meta: { 'codebuddy.ai/toolName': 'Bash' },
+    });
+    emitPhase(sessionId, 'model_done');
+    finishTurn(id, sessionId, { body: 'TURN ENDED' });
+  };
+
   const runPlainTurn = (id, session, sessionId, text) => {
     emitPhase(sessionId, 'preparing');
     emitPhase(sessionId, 'model_requesting');
@@ -432,6 +577,18 @@ const runAcp = () => {
     }
     notify(sessionId, { sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: 'Thinking about the request.' } });
     notify(sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: body }, messageId: randomUUID() });
+    // Measured on the free-model route (protocol probe, 2.190.0): once the turn
+    // has content, the agent re-reports the context occupancy with a nonzero
+    // `used`. The first zero frame above is the placeholder; the driver must
+    // forward THIS one as a composer-facing token_budget frame.
+    notify(sessionId, {
+      sessionUpdate: 'usage_update', used: 58344, size: 960000,
+      _meta: {
+        'codebuddy.ai/usageByCategory': {
+          systemPrompt: 3478, conversation: 6, tools: 54600, mcp: 221, skills: 39, version: 1,
+        },
+      },
+    });
     finishTurn(id, sessionId, { body: null });
     emitPhase(sessionId, 'idle');
   };
@@ -450,17 +607,82 @@ const runAcp = () => {
     });
   };
 
+  /**
+   * A long but healthy turn: one `session/update` every step until the total
+   * window elapses, then `end_turn`. This is the arm a progress-aware ceiling
+   * must NOT kill even when the turn outlives the configured idle window.
+   */
+  const runProgressTurn = async (id, sessionId) => {
+    const stepMs = readEnvMs('FAKE_CODEBUDDY_PROGRESS_STEP_MS', 200);
+    const totalMs = readEnvMs('FAKE_CODEBUDDY_PROGRESS_TOTAL_MS', 1_000);
+    let cancelled = false;
+    activePrompt = { resolve: () => { cancelled = true; } };
+    const startedAt = Date.now();
+    let emitted = 0;
+    while (!cancelled && Date.now() - startedAt < totalMs) {
+      await sleep(stepMs);
+      if (cancelled) break;
+      emitted += 1;
+      notify(sessionId, {
+        sessionUpdate: 'agent_thought_chunk',
+        content: { type: 'text', text: `progress ${emitted}` },
+      });
+    }
+    activePrompt = null;
+    if (cancelled) {
+      finishTurn(id, sessionId, { cancelledAt: true });
+      return;
+    }
+    finishTurn(id, sessionId, { body: `PROGRESS DONE ${emitted}` });
+  };
+
+  /**
+   * The idle arm: accept the prompt and then say NOTHING until a cancel
+   * notification arrives. A wall-clock ceiling passes this arm; an idle
+   * ceiling must fail it and the driver must cancel the stalled turn.
+   */
+  const runIdleTurn = (id, sessionId) => new Promise((resolve) => {
+    activePrompt = {
+      resolve: () => {
+        activePrompt = null;
+        finishTurn(id, sessionId, { cancelledAt: true });
+        resolve();
+      },
+    };
+  });
+
   const handlePrompt = async (id, params, session) => {
     const sessionId = session.id;
     const text = promptText(params);
+    if (/FAKE_CODEBUDDY_CONTROL_STALL/.test(text)) {
+      // A later control request on this conversation answers late while the
+      // conversation streams progress (the control-timeout arm).
+      session.controlStall = true;
+    }
     if (/\bFAKE_CODEBUDDY_SLOW\b/.test(text)) {
       await runSlowTurn(id, sessionId);
+      return;
+    }
+    if (/\bFAKE_CODEBUDDY_IDLE\b/.test(text)) {
+      await runIdleTurn(id, sessionId);
+      return;
+    }
+    if (/\bFAKE_CODEBUDDY_PROGRESS\b/.test(text)) {
+      await runProgressTurn(id, sessionId);
       return;
     }
     // The measured image round asks ViewImage first. The text token lets a
     // driver-level arm reach the same arm without an image block on the wire.
     if (promptHasImage(params) || text.includes('FAKE_CODEBUDDY_IMAGE')) {
       await runImageArm(id, session, sessionId);
+      return;
+    }
+    if (/\bFAKE_CODEBUDDY_TOOL_CANCELLED\b/.test(text)) {
+      runTerminalToolArm(id, sessionId);
+      return;
+    }
+    if (/\bFAKE_CODEBUDDY_TOOL_NO_RESULT\b/.test(text)) {
+      runNoResultToolArm(id, sessionId);
       return;
     }
     if (/run exactly this bash command/i.test(text)) {
@@ -485,6 +707,7 @@ const runAcp = () => {
       modelId: MODELS.currentModelId,
       autoApprove: false,
       rejectedTurn: false,
+      controlStall: false,
       words: [],
       cwd: '',
     };
@@ -548,6 +771,29 @@ const runAcp = () => {
         configOptions: full.configOptions, models: full.models, modes: full.modes, multitaskOn: full.multitaskOn,
       });
       notify(session.id, { sessionUpdate: 'config_option_update', configOptions: configOptionsFor(session) });
+      // A criterion that seeded a real transcript under this HOME gets that
+      // transcript replayed — the shape a post-rewind `session/load` must show.
+      const seeded = findTranscriptForSession(message.params?.sessionId);
+      const seededRows = seeded
+        ? readTranscriptRows(seeded).filter((row) => row?.type === 'message'
+          && (row.role === 'user' || row.role === 'assistant')
+          && messageText(row).trim())
+        : [];
+      if (seeded && seededRows.length > 0) {
+        notify(session.id, {
+          sessionUpdate: 'session_info_update',
+          _meta: { 'codebuddy.ai/historyReplay': 'start', 'codebuddy.ai/historyReplayTotalItems': seededRows.length },
+        });
+        seededRows.forEach((row, offset) => {
+          notify(session.id, {
+            sessionUpdate: row.role === 'user' ? 'user_message_chunk' : 'agent_message_chunk',
+            content: { type: 'text', text: messageText(row) },
+            _meta: { 'codebuddy.ai': { mode: 'history', offset } },
+          });
+        });
+        notify(session.id, { sessionUpdate: 'session_info_update', _meta: { 'codebuddy.ai/historyReplay': 'end' } });
+        return;
+      }
       notify(session.id, {
         sessionUpdate: 'session_info_update',
         _meta: { 'codebuddy.ai/historyReplay': 'start', 'codebuddy.ai/historyReplayTotalItems': 2 },
@@ -593,7 +839,13 @@ const runAcp = () => {
     if (message.method === 'session/set_model') {
       // Measured: any id is echoed, known or not. Echo is a shape guard, not
       // evidence that the model was accepted.
-      respond(message.id, { modelId: String(message.params?.modelId ?? '') });
+      const session = sessions.get(message.params?.sessionId);
+      const reply = () => respond(message.id, { modelId: String(message.params?.modelId ?? '') });
+      if (session) {
+        stallControlReply(session, reply);
+      } else {
+        reply();
+      }
       return;
     }
 
@@ -641,9 +893,11 @@ const runAcp = () => {
         return;
       }
       session.mode = modeId;
-      respond(message.id, {});
-      notify(session.id, { sessionUpdate: 'current_mode_update', currentModeId: modeId });
-      notify(session.id, { sessionUpdate: 'config_option_update', configOptions: configOptionsFor(session) });
+      stallControlReply(session, () => {
+        respond(message.id, {});
+        notify(session.id, { sessionUpdate: 'current_mode_update', currentModeId: modeId });
+        notify(session.id, { sessionUpdate: 'config_option_update', configOptions: configOptionsFor(session) });
+      });
       return;
     }
 
@@ -689,6 +943,108 @@ const loadHeadlessSession = (id) => {
 const saveHeadlessSession = (state) => {
   mkdirSync(sessionRoot(), { recursive: true });
   writeFileSync(sessionFile(state.session_id), JSON.stringify(state));
+};
+
+/**
+ * The measured stream-json control plane (`control_request` → `control_response`).
+ *
+ * Only the two verbs the edit path uses are modelled: `initialize` (answered so
+ * an SDK-shaped client can handshake) and `rewind`. The rewind handler mirrors
+ * the real 2.190.0 rules the criterion pins:
+ *
+ *   · no prompt has been dispatched yet          → `No active session`
+ *   · the session has no on-disk transcript      → no resumable session
+ *   · the target id is not a user message        → not a user message
+ *   · the user message has no file-history row   → `No checkpoint associated …`
+ *   · otherwise                                  → canRewind + historyRewound,
+ *     and the measured on-disk tombstone (a `resend-fork-notice`) is appended.
+ *
+ * The reply deliberately does NOT remove the superseded rows: the real control
+ * plane does not either, so the caller's own truncation is the only way the disk
+ * can come to agree with `historyRewound:true`.
+ */
+const handleControlRequest = (state, message) => {
+  const requestId = message.request_id;
+  const request = message.request && typeof message.request === 'object' ? message.request : {};
+  recordReading({
+    kind: 'control_request',
+    sessionId: state.session_id,
+    request_id: requestId,
+    request,
+  });
+  const respond = (body) => writeLine({
+    type: 'control_response',
+    response: { subtype: 'success', request_id: requestId, response: body },
+  });
+
+  if (request.subtype === 'initialize') {
+    respond({});
+    return;
+  }
+
+  if (request.subtype !== 'rewind') {
+    respond({ canRewind: false, error: `unsupported control subtype ${String(request.subtype)}` });
+    return;
+  }
+
+  const userMessageId = request.user_message_id;
+  if (typeof userMessageId !== 'string' || !userMessageId) {
+    respond({ canRewind: false, error: 'rewind requires a non-empty user_message_id' });
+    return;
+  }
+  if (!state.current) {
+    respond({ canRewind: false, error: 'No active session' });
+    return;
+  }
+  const transcript = findTranscriptForSession(state.session_id);
+  if (!transcript) {
+    respond({ canRewind: false, error: `No resumable session found for ${state.session_id}` });
+    return;
+  }
+  const rows = readTranscriptRows(transcript);
+  const anchor = rows.find((row) => row?.type === 'message' && row.role === 'user' && row.id === userMessageId);
+  if (!anchor) {
+    respond({ canRewind: false, error: `${userMessageId} is not a user message in this session` });
+    return;
+  }
+  const checkpoint = rows.find(
+    (row) => row?.type === 'file-history-snapshot' && row?.snapshot?.messageId === userMessageId,
+  );
+  if (!checkpoint) {
+    respond({ canRewind: false, error: `No checkpoint associated with user message ${userMessageId}` });
+    return;
+  }
+
+  const scope = typeof request.scope === 'string' ? request.scope : 'CodeAndConversation';
+  if (request.dry_run === true) {
+    respond({
+      canRewind: true,
+      filesChanged: [],
+      insertions: 0,
+      deletions: 0,
+      historyRewound: false,
+    });
+    return;
+  }
+
+  // The measured success shape: history is "rewound" in memory only; the file
+  // keeps every row and gains one tombstone.
+  const historyRewound = scope === 'Conversation' || scope === 'CodeAndConversation';
+  if (historyRewound) {
+    writeFileSync(transcript, `${JSON.stringify({
+      type: 'resend-fork-notice',
+      id: randomUUID(),
+      timestamp: Date.now(),
+      providerData: { skipRun: true, resendForkNotice: true },
+    })}\n`, { flag: 'a' });
+  }
+  respond({
+    canRewind: true,
+    filesChanged: [],
+    insertions: 0,
+    deletions: 0,
+    historyRewound,
+  });
 };
 
 const replyFor = (state, text) => {
@@ -772,11 +1128,19 @@ const runHeadless = (promptFromArgv) => {
     const found = loadHeadlessSession(resumeId);
     if (!found) {
       if (!resumeCreateMissing) {
-        // Measured: no conversation found is also rc=0 with empty stdout.
-        process.stderr.write(`No conversation found with session ID: ${resumeId}\n`);
-        return;
+        // A real resumed session whose transcript exists on disk is usable even
+        // when the fake's own headless state was never written: the rewind arms
+        // seed a transcript and resume by id.
+        if (findTranscriptForSession(resumeId)) {
+          state = { session_id: resumeId, words: [], messages: [], current: false };
+        } else {
+          // Measured: no conversation found is also rc=0 with empty stdout.
+          process.stderr.write(`No conversation found with session ID: ${resumeId}\n`);
+          return;
+        }
+      } else {
+        state = { session_id: resumeId, words: [], messages: [], current: false };
       }
-      state = { session_id: resumeId, words: [], messages: [] };
     } else if (forkSession && explicitId) {
       // Measured: fork writes a NEW id and leaves the old session untouched.
       state = { ...found, session_id: explicitId, messages: [...found.messages] };
@@ -784,7 +1148,7 @@ const runHeadless = (promptFromArgv) => {
       state = { ...found, messages: [...found.messages] };
     }
   } else {
-    state = { session_id: explicitId ?? randomUUID(), words: [], messages: [] };
+    state = { session_id: explicitId ?? randomUUID(), words: [], messages: [], current: false };
   }
 
   // Measured: SIGTERM on an in-flight `-p` turn is rc=0 with no output at all.
@@ -826,8 +1190,16 @@ const runHeadless = (promptFromArgv) => {
           process.exitCode = 1;
           return;
         }
+        if (message?.type === 'control_request') {
+          handleControlRequest(state, message);
+          continue;
+        }
         const blocks = Array.isArray(message?.message?.content) ? message.message.content : [];
         const text = blocks.filter((block) => block && block.type === 'text').map((block) => block.text).join('');
+        recordReading({ kind: 'user', sessionId: state.session_id, text });
+        // A prompt is what makes the conversation current; the measured rewind
+        // handler refuses with "No active session" until one has arrived.
+        state.current = true;
         runTurn(text);
       }
     });

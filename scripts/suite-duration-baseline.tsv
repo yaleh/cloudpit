@@ -32,6 +32,10 @@
 # (agy-interrupted-tool-row, measured 2026-12-11 in this worktree's isolated run: duration_ms=2955;
 # the file is new, so no green ledger round contains it yet).
 #
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-cancel-timeout-serialization.test.ts
+# (agy-cancel-timeout-serialization, measured 2026-12-11 in this worktree's isolated run: duration_ms=1901;
+# the file is new, so no green ledger round contains it yet).
+#
 # REGENERATE (prints the data body on stdout; keep THIS header above it, then diff):
 #   node -e 'const fs=require("fs");const rows=fs.readFileSync(process.argv[1],"utf8").trim().split("\n").map(l=>{try{return JSON.parse(l)}catch{return null}}).filter(Boolean);const g=rows.find(r=>r.round===1924&&r.fail===0&&Array.isArray(r.perFile));const s=g.perFile.filter(p=>p.file.startsWith("server/")).sort((a,b)=>b.durationMs-a.durationMs||(a.file<b.file?-1:1));process.stdout.write(s.map(p=>p.durationMs+"\t"+p.file).join("\n")+"\n")' /data/home/yale/work/claudecodeui/.quay/verification-round.jsonl
 #
@@ -272,6 +276,7 @@
 1531	server/modules/observation/tests/session-digest-llm.test.ts
 1530	server/modules/voice-realtime/tests/voice-realtime-interrupt-audit.test.ts
 1527	server/modules/voice-realtime/tests/voice-realtime-queue-depth-truth.test.ts
+1520	server/modules/providers/tests/codebuddy-reject-settlement.test.ts
 1515	server/modules/voice-realtime/tests/voice-realtime-segmented-default.test.ts
 1511	server/modules/voice-realtime/tests/voice-realtime-omission-fill.test.ts
 1510	server/modules/voice-realtime/tests/voice-realtime-audio-capture-wiring.test.ts
@@ -571,3 +576,34 @@
 # APPENDED AFTER ROUND 1924: server/modules/providers/tests/codebuddy-image-prompt.test.ts
 # (codebuddy-image-prompt-blocks, measured 2026-12-11 in this worktree: __PERFILE__ duration_ms=754;
 # the file is new, so no green ledger round contains it yet).
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/codebuddy-mcp-scopes.test.ts
+# (codebuddy-skills-plugin-roots-and-mcp-scopes, measured 2026-12-11 in this worktree: __PERFILE__ duration_ms=603;
+# the file is new, so no green ledger round contains it yet).
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/codebuddy-skills-plugin-roots.test.ts
+# (codebuddy-skills-plugin-roots-and-mcp-scopes, measured 2026-12-11 in this worktree: __PERFILE__ duration_ms=586;
+# the file is new, so no green ledger round contains it yet).
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/codebuddy-request-ceiling.test.ts
+# (codebuddy-request-ceiling-and-busy, measured 2026-12-11 in this worktree: duration_ms=2877;
+# the file is new, so no green ledger round contains it yet).
+2877	server/modules/providers/tests/codebuddy-request-ceiling.test.ts
+1901	server/modules/providers/tests/agy-cancel-timeout-serialization.test.ts
+603	server/modules/providers/tests/codebuddy-mcp-scopes.test.ts
+586	server/modules/providers/tests/codebuddy-skills-plugin-roots.test.ts
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/codebuddy-token-usage.test.ts
+# (codebuddy-live-token-budget-and-usage, measured 2026-12-11 in this worktree: __PERFILE__ duration_ms=1760;
+# the file is new, so no green ledger round contains it yet).
+1760	server/modules/providers/tests/codebuddy-token-usage.test.ts
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/codebuddy-edit-rewind.test.ts
+# (codebuddy-edit-resend-rewind, measured 2026-12-11 in this worktree: duration_ms=3527;
+# the file is new, so no green ledger round contains it yet).
+3527	server/modules/providers/tests/codebuddy-edit-rewind.test.ts
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/codebuddy-rewind-transport.test.ts
+# (codebuddy-edit-resend-rewind, measured 2026-12-11 in this worktree: duration_ms=896;
+# the file is new, so no green ledger round contains it yet).
+896	server/modules/providers/tests/codebuddy-rewind-transport.test.ts

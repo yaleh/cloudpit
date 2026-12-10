@@ -1,7 +1,7 @@
 ---
 id: codebuddy-skills-plugin-roots-and-mcp-scopes
 title: codebuddy 技能插件根与 MCP project/local scope 读取面
-status: ready
+status: done
 labels:
   - feature
 parent: null
@@ -71,14 +71,10 @@ depends_on: []
 - server/shared/tests/architecture-ratchet.baseline.json
 - scripts/suite-duration-baseline.tsv
 
-## Needs-Human
+## Blocker
 
-**执行 2026-12-10T19:30:50.483Z — 连续修满重试上限仍不合格（标 needs-human）**
+**2026-12-10T18:53:52.692Z — worker 未落地（exited-not-landed）**
 
-- 阻碍原因：worker-driver 连续 3 次 exited-not-landed 未落地（重试上限）
-- 失败步/判词：step=merge-develop: Auto-merging scripts/suite-duration-baseline.tsv
-CONFLICT (content): Merge conflict in scripts/suite-duration-baseline.tsv
-Automatic merge failed; fix conflicts and then commit the result.
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/mcp.test.ts:   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/providers/tests/mcp.test.ts,server/modules/providers/tests/mcp.test.ts changed=-]
 - run_id：wk-prod-anchor
-- session_id：bf72984f-bded-44fc-9458-937182f4d7d4
-- fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-codebuddy-skills-plugin-roots-and-mcp-scopes-wk-prod-anchor.log
+- session_id：34a4496f-560f-4249-84b6-4d4e9ccde1dc

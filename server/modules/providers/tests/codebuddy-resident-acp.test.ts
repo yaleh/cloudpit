@@ -23,6 +23,7 @@
  *     server/modules/providers/tests/codebuddy-resident-acp.test.ts
  */
 import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 
@@ -50,6 +51,10 @@ const {
   CodebuddyAcpConnection,
   spawnCodebuddyAcpTransport,
 } = await import('@/modules/providers/list/codebuddy/acp/codebuddy-acp-transport.js');
+const {
+  requestCodebuddyConversationRewind,
+  truncateCodebuddyTranscriptAtUserMessage,
+} = await import('@/modules/providers/list/codebuddy/sessions/codebuddy-rewind.service.js');
 
 type Frame = Record<string, unknown>;
 
@@ -171,6 +176,8 @@ function createContext(): ProviderRuntimeContext {
 async function createFakeRig(options: {
   appSessionId?: string;
   providerSessionId?: string | null;
+  /** Reuse an existing sandbox (the edit criterion starts two hosts on one HOME). */
+  sandbox?: Awaited<ReturnType<typeof createFakeCodebuddySandbox>>;
 } = {}): Promise<{
   driver: InstanceType<typeof CodebuddyHostDriver>;
   host: ProcessHost;
@@ -182,7 +189,8 @@ async function createFakeRig(options: {
   dispose: () => Promise<void>;
 }> {
   const appSessionId = options.appSessionId ?? 'codebuddy-m2-session';
-  const sandbox = await createFakeCodebuddySandbox({ authenticated: true });
+  const ownsSandbox = options.sandbox === undefined;
+  const sandbox = options.sandbox ?? await createFakeCodebuddySandbox({ authenticated: true });
   const written: string[] = [];
   let transports = 0;
   const driver = new CodebuddyHostDriver({
@@ -219,7 +227,9 @@ async function createFakeRig(options: {
     spawnCount: () => transports,
     dispose: async () => {
       await driver.closeHost(host, 'user').catch(() => undefined);
-      await sandbox.dispose();
+      if (ownsSandbox) {
+        await sandbox.dispose();
+      }
     },
   };
 }
@@ -266,6 +276,26 @@ test('(a) fake codebuddy completes two turns on one pid and one session, spawnin
       ),
       'the first run must announce the provider-native session id',
     );
+
+    // The live usage chain, end to end: the fake sends the measured `used:0`
+    // placeholder and then a nonzero `usage_update`; exactly one composer-facing
+    // token_budget frame may reach the wire, and it carries the nonzero reading.
+    for (const writer of [firstWriter, secondWriter]) {
+      const budgets = writer.frames.filter((frame) => frame.kind === 'status' && frame.text === 'token_budget');
+      assert.equal(budgets.length, 1, 'the used:0 placeholder must not emit a budget frame');
+      const budget = budgets[0].tokenBudget as Record<string, unknown>;
+      assert.equal(budget.used, 58_344);
+      assert.equal(budget.total, 960_000);
+      assert.equal(
+        (budget.breakdown as Record<string, number>).input + (budget.breakdown as Record<string, number>).output,
+        budget.used,
+      );
+      assert.equal(
+        writer.frames.filter((frame) => frame.kind === 'status' && frame.status === 'usage').length,
+        2,
+        'both usage_updates keep the legacy status:usage frame',
+      );
+    }
 
     console.log(
       `[codebuddy-resident] two turns pid=${String(first.pid)} sessionId=${String(first.sessionId)} `
@@ -548,5 +578,85 @@ test('(f) closeHost stops the whole process group within the 3 s budget', async 
     console.log(`[codebuddy-resident] close pid=${pid} groupAfterClose=empty`);
   } finally {
     await rig.dispose();
+  }
+});
+
+// ---------------------------
+//--------------- (g) EDIT REOPENS THE CONVERSATION ON A NEW HOST ------------
+test('(g) an edit closes the old host, truncates the transcript and reopens on a new pid', async () => {
+  const appSessionId = 'codebuddy-m2-edit';
+  const providerSessionId = 'cb-edit-resident-session';
+  const sandbox = await createFakeCodebuddySandbox({ authenticated: true });
+  const workDir = path.join(sandbox.dir, 'work');
+  await mkdir(workDir, { recursive: true });
+  const transcriptDirectory = path.join(sandbox.homeDir, '.codebuddy', 'projects', 'tmp-cb-edit-resident');
+  await mkdir(transcriptDirectory, { recursive: true });
+  const transcriptPath = path.join(transcriptDirectory, `${providerSessionId}.jsonl`);
+  const rows = [
+    { type: 'session-meta', id: 'meta', sessionId: providerSessionId },
+    { type: 'message', id: 'u1', role: 'user', content: [{ type: 'input_text', text: 'first question' }] },
+    { type: 'file-history-snapshot', messageId: 'u1', snapshot: { messageId: 'u1' } },
+    { type: 'message', id: 'a1', role: 'assistant', content: [{ type: 'output_text', text: 'first answer' }] },
+    { type: 'message', id: 'u2', role: 'user', content: [{ type: 'input_text', text: 'superseded question' }] },
+    { type: 'file-history-snapshot', messageId: 'u2', snapshot: { messageId: 'u2' } },
+    { type: 'message', id: 'a2', role: 'assistant', content: [{ type: 'output_text', text: 'superseded answer' }] },
+  ];
+  await writeFile(transcriptPath, `${rows.map((row) => JSON.stringify(row)).join('\n')}\n`, 'utf8');
+
+  const first = await createFakeRig({ appSessionId, providerSessionId, sandbox });
+  try {
+    await first.driver.run(appSessionId, turn('first prompt', sandbox.dir), createWriter(), createContext());
+    const pid1 = first.driver.readSession(appSessionId).pid;
+    assert.ok(pid1 && Number.isInteger(pid1), 'the old host must have a real pid');
+
+    // The pre-edit `session/load` replays the seeded two-turn history.
+    assert.deepEqual(
+      first.driver.readReplay(appSessionId).messages.map((message) => message.content),
+      ['first question', 'first answer', 'superseded question', 'superseded answer'],
+    );
+
+    // The edit's two side effects, in the shipped order: the host first …
+    await first.driver.closeHost(first.host, 'user');
+    await waitForGroupGone(pid1);
+    assert.equal(groupAlive(pid1), false, 'the pre-edit host is gone before the rewind');
+
+    // … then the provider's rewind and its on-disk truncation.
+    await requestCodebuddyConversationRewind({
+      sessionId: providerSessionId,
+      userMessageId: 'u2',
+      cwd: workDir,
+      launch: { command: sandbox.executable, env: sandbox.env },
+      requestTimeoutMs: 20_000,
+    });
+    await truncateCodebuddyTranscriptAtUserMessage(transcriptPath, 'u2');
+
+    // The replacement run opens a NEW resident host on the same session id.
+    const second = await createFakeRig({ appSessionId, providerSessionId, sandbox });
+    try {
+      await second.driver.run(appSessionId, turn('replacement turn', sandbox.dir), createWriter(), createContext());
+      const pid2 = second.driver.readSession(appSessionId).pid;
+      assert.ok(pid2 && Number.isInteger(pid2));
+      assert.notEqual(pid2, pid1, 'an edit must reopen the conversation on a new process');
+      assert.equal(groupAlive(pid1), false, 'the old process group must not come back');
+      assert.deepEqual(
+        second.driver.readReplay(appSessionId).messages.map((message) => message.content),
+        ['first question', 'first answer'],
+        'session/load after the edit replays only the truncated history',
+      );
+
+      // A normal send after the edit still runs.
+      const nextWriter = createWriter();
+      await second.driver.run(appSessionId, turn('next normal send', sandbox.dir), nextWriter, createContext());
+      assert.ok(
+        nextWriter.frames.some((frame) => frame.kind === 'complete' && frame.success === true),
+        'the turn after the edit must complete',
+      );
+      console.log(`[codebuddy-resident] edit pidBefore=${pid1} pidAfter=${pid2} replay=truncated`);
+    } finally {
+      await second.dispose();
+    }
+  } finally {
+    await first.dispose();
+    await sandbox.dispose();
   }
 });

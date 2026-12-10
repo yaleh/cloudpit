@@ -1,0 +1,31 @@
+{
+  "filePath": "~/.codebuddy/projects/tmp-cbmx/01a25e28-\u2026.jsonl",
+  "modelUsageRows": 1,
+  "rawInputTokens": 24937,
+  "rawOutputTokens": 46,
+  "lastContextUsage": 25792,
+  "reading": {
+    "used": 25792,
+    "total": 960000,
+    "sessionSpend": {
+      "inputTokens": 24937,
+      "outputTokens": 46,
+      "totalTokens": 24983
+    },
+    "cumulative": {
+      "inputTokens": 24937,
+      "outputTokens": 46,
+      "totalTokens": 24983
+    },
+    "contextOccupancy": {
+      "used": 25792,
+      "total": 960000
+    },
+    "inputTokens": 24937,
+    "outputTokens": 46,
+    "breakdown": {
+      "input": 24937,
+      "output": 46
+    }
+  }
+}

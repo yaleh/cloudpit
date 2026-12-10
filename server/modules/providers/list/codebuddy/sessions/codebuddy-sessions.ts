@@ -5,6 +5,12 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { sessionsDb } from '@/modules/database/index.js';
+import {
+  requestCodebuddyConversationRewind,
+  truncateCodebuddyTranscriptAtUserMessage,
+  type CodebuddyRewindLaunch,
+  type CodebuddyRewindTransport,
+} from '@/modules/providers/list/codebuddy/sessions/codebuddy-rewind.service.js';
 import type { IProviderSessionSynchronizer, IProviderSessions } from '@/shared/interfaces.js';
 import { prepareTranscriptMessages } from '@/shared/message-unification.js';
 import type {
@@ -13,8 +19,10 @@ import type {
   FetchHistoryResult,
   NormalizedMessage,
   ProviderTranscriptMessage,
+  TurnInterruptedReading,
 } from '@/shared/types.js';
 import {
+  AppError,
   createNormalizedMessage,
   normalizeSessionName,
   readFileTimestamps,
@@ -206,8 +214,13 @@ export const normalizeCodebuddyTranscriptRow = (
     if (!prose) {
       return [];
     }
+    // A user row's own id is the edit/fork address ("replace this message and
+    // everything after it"). Assistant rows carry no anchor: an edit is always
+    // addressed from the prompt that produced the turn.
+    const anchorId = prose.role === 'user' ? readOptionalString(row.id) ?? undefined : undefined;
     return [createNormalizedMessage({
       id: readOptionalString(row.id) ?? undefined,
+      ...(anchorId ? { transcriptAnchorId: anchorId } : {}),
       sessionId: sessionId ?? '',
       timestamp,
       provider,
@@ -376,6 +389,57 @@ const readTranscriptFile = async (filePath: string): Promise<CodebuddyTranscript
 };
 
 /**
+ * The durable marker a turn interrupted mid-tool-call leaves in its transcript.
+ *
+ * Same contract as the Claude reader, and for the same reason: the only trace
+ * that survives the server process is the file — the assistant opened a
+ * `function_call` whose `function_call_result` was never written. A *live*
+ * turn has the same shape while its tool is running, so the session's own
+ * running state decides; reporting a live call as interrupted would replace one
+ * wrong spinner with another. Derived from the full transcript, never a page.
+ *
+ * Deliberately walks the WHOLE transcript, unlike the Claude reader's tail
+ * check: a CodeBuddy reject/abort leaves no result row at all, and the turns
+ * after it keep writing, so the abandoned call is usually not the last row. It
+ * can never become paired later — a tool call's result is written by the agent
+ * when the call returns — so an unpaired call anywhere is an abandoned one. The
+ * newest such call is the one named.
+ */
+function readCodebuddyInterruptedTurn(
+  messages: NormalizedMessage[],
+  running: boolean,
+): TurnInterruptedReading | null {
+  if (running) {
+    return null;
+  }
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message.kind !== 'tool_use' || !message.toolId) {
+      continue;
+    }
+    if (!message.toolResult) {
+      return { toolUseId: message.toolId, reason: 'transcript-ended-mid-tool-call' };
+    }
+  }
+  return null;
+}
+
+/**
+ * Injection seam for the edit path's short-lived control process.
+ *
+ * The history reader needs no constructor state; this exists so a criterion can
+ * point the rewind at the committed fake executable (and a throwaway HOME) the
+ * same way the resident driver's transport is injected.
+ */
+export type CodebuddySessionsProviderOptions = {
+  rewind?: {
+    createTransport?: CodebuddyRewindTransport;
+    launch?: Omit<CodebuddyRewindLaunch, 'args'>;
+    requestTimeoutMs?: number;
+  };
+};
+
+/**
  * CodeBuddy's history reader.
  *
  * `jsonl_path` (the session row's transcript) is the source, so
@@ -383,6 +447,12 @@ const readTranscriptFile = async (filePath: string): Promise<CodebuddyTranscript
  */
 export class CodebuddySessionsProvider implements IProviderSessions {
   readonly transcriptFileBacked = true;
+
+  private readonly rewindOptions: CodebuddySessionsProviderOptions['rewind'];
+
+  constructor(options: CodebuddySessionsProviderOptions = {}) {
+    this.rewindOptions = options.rewind;
+  }
 
   normalizeMessage(rawMessage: unknown, sessionId: string | null): NormalizedMessage[] {
     const row = readObjectRecord(rawMessage);
@@ -451,7 +521,109 @@ export class CodebuddySessionsProvider implements IProviderSessions {
       hasMore,
       offset: normalizedOffset,
       limit: normalizedLimit,
+      // The durable trace of a turn that ended mid-tool-call: a terminal page in
+      // a session that is not running, whose tail opens a call with no result.
+      turnInterrupted: readCodebuddyInterruptedTurn(transcript, options.running === true),
     };
+  }
+
+  /**
+   * Resolves the edited user row to the rewind address.
+   *
+   * CodeBuddy's control plane names the row being replaced, not the row before
+   * it: `{ subtype: "rewind", user_message_id }` drops that user message and
+   * everything after it. `resumeThroughId` therefore carries the edited row's
+   * own id, and the edit plan's `keepThroughId` is that id too.
+   */
+  async resolveEditAnchor(
+    sessionId: string,
+    anchorId: string,
+  ): Promise<{ found: boolean; resumeThroughId: string | null }> {
+    const transcriptPath = sessionsDb.getSessionById(sessionId)?.jsonl_path;
+    if (!transcriptPath) {
+      return { found: false, resumeThroughId: null };
+    }
+
+    let rows: AnyRecord[];
+    try {
+      rows = await readCodebuddyTranscriptRows(transcriptPath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        return { found: false, resumeThroughId: null };
+      }
+      throw error;
+    }
+
+    const found = rows.some(
+      (row) => row.type === 'message' && row.role === 'user' && row.id === anchorId,
+    );
+    return found
+      ? { found: true, resumeThroughId: anchorId }
+      : { found: false, resumeThroughId: null };
+  }
+
+  /**
+   * Rewinds the conversation onto (and then truncates it at) `keepThroughId`.
+   *
+   * Two statements of the same edit are required, and both are checked:
+   *
+   *  1. the CodeBuddy control plane must answer `canRewind:true` AND
+   *     `historyRewound:true` for `scope:"Conversation"` — a refusal is
+   *     `EDIT_REWIND_FAILED` and nothing is truncated;
+   *  2. the transcript file the app session actually reads must then be
+   *     rewritten so the edited user message and every later row are gone.
+   *
+   * The control plane alone is not enough: measured 2.190.0 keeps every
+   * superseded row in the JSONL and records the cut with a `resend-fork-notice`
+   * plus an in-memory lane pointer, which a plain JSONL reader does not honour.
+   * `truncateCodebuddyTranscriptAtUserMessage` is what makes `fetchHistory`,
+   * the indexer and the next `session/load` all see the truncated history.
+   */
+  async rewindSession(sessionId: string, keepThroughId: string | null): Promise<void> {
+    const session = sessionsDb.getSessionById(sessionId);
+    const providerSessionId = session?.provider_session_id;
+    const transcriptPath = session?.jsonl_path;
+    if (!session || !providerSessionId || !transcriptPath) {
+      throw new AppError('This session has not produced a CodeBuddy transcript yet.', {
+        code: 'EDIT_SOURCE_NOT_READY',
+        statusCode: 409,
+      });
+    }
+
+    // `null` means "keep nothing": for CodeBuddy that is the first user message
+    // of the on-disk conversation, and truncating there empties the file.
+    const userMessageId = keepThroughId ?? await this.readFirstUserMessageId(transcriptPath);
+
+    await requestCodebuddyConversationRewind({
+      sessionId: providerSessionId,
+      userMessageId,
+      ...(session.project_path ? { cwd: session.project_path } : {}),
+      ...(this.rewindOptions?.createTransport
+        ? { createTransport: this.rewindOptions.createTransport }
+        : {}),
+      ...(this.rewindOptions?.launch ? { launch: this.rewindOptions.launch } : {}),
+      ...(this.rewindOptions?.requestTimeoutMs !== undefined
+        ? { requestTimeoutMs: this.rewindOptions.requestTimeoutMs }
+        : {}),
+    });
+
+    // The control process is gone by now (the request helper terminates it in a
+    // finally), so this rewrite cannot be raced by a late append.
+    await truncateCodebuddyTranscriptAtUserMessage(transcriptPath, userMessageId);
+  }
+
+  /** The first user row of one transcript; `null` when it holds no user turn. */
+  private async readFirstUserMessageId(transcriptPath: string): Promise<string> {
+    const rows = await readCodebuddyTranscriptRows(transcriptPath);
+    const first = rows.find((row) => row.type === 'message' && row.role === 'user');
+    const id = readOptionalString(first?.id);
+    if (!id) {
+      throw new AppError('This CodeBuddy conversation has no user message to rewind to.', {
+        code: 'EDIT_SOURCE_NOT_READY',
+        statusCode: 409,
+      });
+    }
+    return id;
   }
 }
 

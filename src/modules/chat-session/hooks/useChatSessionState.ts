@@ -9,6 +9,7 @@ import type { SessionStore } from '@/modules/chat-session/hooks/useSessionStore'
 import { subscribeTargetFor } from '@/modules/chat-session/utils/session/replayCursor';
 import { OLDER_MESSAGES_PAGE_SIZE, planOlderPagePrefetch, SESSION_MESSAGES_PAGE_SIZE } from '@/modules/chat-session/utils/session/sessionMessagePagination';
 import { createMessageHistoryRefreshCoordinator } from '@/modules/chat-session/utils/session/messageHistoryRefreshCoordinator';
+import { applyTurnInterruptedToTranscript } from '@/modules/chat-session/utils/session/turnInterruptedRows';
 import { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/tokenUsageFreshness';
 
 import { createCachedDiffCalculator } from '@/modules/chat-transcript';
@@ -413,11 +414,22 @@ export function useChatSessionState({
     [storeMessages, undeliveredUserIds],
   );
 
+  /** The history read's interrupted-turn marker for the open session, if any. */
+  const turnInterruptedReading = activeSessionId
+    ? sessionStore.getTurnInterrupted(activeSessionId)
+    : null;
+
   const chatMessages = useMemo(() => {
     // Monitor events fold into one row per task on the render path only; the
     // projection underneath stays lossless so search, export and anchors still
-    // see every raw event.
-    const all = collapseMonitorEventRows(normalizedToChatMessages(visibleStoreMessages));
+    // see every raw event. The history read's interrupted-turn marker is applied
+    // here, after the normalized projection, because it qualifies the READ
+    // rather than any one stored row.
+    const projected = applyTurnInterruptedToTranscript(
+      normalizedToChatMessages(visibleStoreMessages),
+      turnInterruptedReading,
+    );
+    const all = collapseMonitorEventRows(projected);
     // A turn that ended before the provider answered stays in the transcript and
     // carries its failure, so the row reads as failed rather than as a
     // successful send that mysteriously produced no reply.
@@ -446,7 +458,7 @@ export function useChatSessionState({
       return [pendingUserMessage];
     }
     return withDerivedFailures;
-  }, [visibleStoreMessages, pendingUserMessage, failedUserTurns]);
+  }, [visibleStoreMessages, pendingUserMessage, failedUserTurns, turnInterruptedReading]);
 
   /* ---------------------------------------------------------------- */
   /*  addMessage                                                       */
@@ -1241,7 +1253,10 @@ export function useChatSessionState({
       canRequest: () => activeSessionIdRef.current === sessionId,
     });
 
-    return normalizedToChatMessages(sessionStore.getMessages(sessionId));
+    return applyTurnInterruptedToTranscript(
+      normalizedToChatMessages(sessionStore.getMessages(sessionId)),
+      sessionStore.getTurnInterrupted(sessionId),
+    );
   }, [sessionStore]);
 
   const loadEarlierMessages = useCallback(() => {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -658,4 +658,98 @@ test('GET /api/providers/agy/models?refresh=1 forces discovery while a normal re
   } finally {
     installProviderRegistryPort(providerRegistry);
   }
+});
+
+test('codebuddy MCP routes merge user+project+local and keep per-scope writes isolated', async () => {
+  await withProviderServer(async (baseUrl, workspacePath) => {
+    const previousHome = process.env.HOME;
+    const sandboxHome = await mkdtemp(path.join(os.tmpdir(), 'codebuddy-routes-home-'));
+    process.env.HOME = sandboxHome;
+    try {
+      await mkdir(workspacePath, { recursive: true });
+      const userConfigPath = path.join(sandboxHome, '.codebuddy', '.mcp.json');
+      const projectConfigPath = path.join(workspacePath, '.mcp.json');
+      const localConfigPath = path.join(sandboxHome, '.codebuddy.json');
+      await mkdir(path.dirname(userConfigPath), { recursive: true });
+      await writeFile(userConfigPath, `${JSON.stringify({
+        mcpServers: { shared: { type: 'stdio', command: 'node', print: true } },
+        disabledMcpServers: [],
+      }, null, 2)}\n`);
+      await writeFile(projectConfigPath, `${JSON.stringify({
+        mcpServers: { shared: { type: 'stdio', command: 'node', print: true } },
+        disabledMcpServers: [],
+      }, null, 2)}\n`);
+      await writeFile(localConfigPath, `${JSON.stringify({
+        projects: {
+          [path.resolve(workspacePath)]: {
+            mcpServers: { shared: { type: 'http', url: 'https://local.test/mcp' } },
+            disabledMcpServers: ['off'],
+          },
+        },
+      }, null, 2)}\n`);
+
+      const query = `?workspacePath=${encodeURIComponent(workspacePath)}`;
+      const readScopes = async (): Promise<Record<string, Array<{ name: string; scope: string; transport: string }>>> => {
+        const response = await fetch(`${baseUrl}/api/providers/codebuddy/mcp/servers${query}`);
+        const text = await response.text();
+        assert.equal(response.status, 200, text);
+        const payload = JSON.parse(text) as {
+          data: { scopes: Record<string, Array<{ name: string; scope: string; transport: string }>> };
+        };
+        return payload.data.scopes;
+      };
+
+      // The same server name lives in three scopes and each row keeps its own
+      // scope label (a merge must not collapse names).
+      let scopes = await readScopes();
+      assert.deepEqual(scopes.user.map((server) => [server.name, server.scope]), [['shared', 'user']]);
+      assert.deepEqual(scopes.project.map((server) => [server.name, server.scope]), [['shared', 'project']]);
+      assert.deepEqual(scopes.local.map((server) => [server.name, server.scope, server.transport]), [
+        ['shared', 'local', 'http'],
+      ]);
+
+      const upsert = async (body: Record<string, unknown>): Promise<void> => {
+        const response = await fetch(`${baseUrl}/api/providers/codebuddy/mcp/servers`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ workspacePath, ...body }),
+        });
+        const text = await response.text();
+        assert.equal(response.status, 201, text);
+      };
+      const remove = async (name: string, scope: string): Promise<void> => {
+        const response = await fetch(
+          `${baseUrl}/api/providers/codebuddy/mcp/servers/${encodeURIComponent(name)}?scope=${scope}&workspacePath=${encodeURIComponent(workspacePath)}`,
+          { method: 'DELETE' },
+        );
+        const text = await response.text();
+        assert.equal(response.status, 200, text);
+      };
+
+      await upsert({ name: 'project-only', scope: 'project', transport: 'stdio', command: 'node' });
+      scopes = await readScopes();
+      assert.ok(scopes.project.some((server) => server.name === 'project-only'));
+      assert.ok(scopes.user.every((server) => server.name !== 'project-only'), 'a project upsert must not leak into user');
+      assert.ok(scopes.local.every((server) => server.name !== 'project-only'), 'a project upsert must not leak into local');
+
+      await remove('project-only', 'project');
+      scopes = await readScopes();
+      assert.ok(scopes.project.every((server) => server.name !== 'project-only'));
+      assert.deepEqual(scopes.user.map((server) => server.name), ['shared']);
+      assert.deepEqual(scopes.local.map((server) => server.name), ['shared']);
+      const projectOnDisk = JSON.parse(await readFile(projectConfigPath, 'utf8')) as { mcpServers: Record<string, unknown> };
+      assert.deepEqual(Object.keys(projectOnDisk.mcpServers), ['shared'], 'only the project file changed');
+      const localOnDisk = JSON.parse(await readFile(localConfigPath, 'utf8')) as {
+        projects: Record<string, { disabledMcpServers: string[] }>;
+      };
+      assert.deepEqual(localOnDisk.projects[path.resolve(workspacePath)].disabledMcpServers, ['off']);
+    } finally {
+      if (previousHome === undefined) {
+        delete process.env.HOME;
+      } else {
+        process.env.HOME = previousHome;
+      }
+      await rm(sandboxHome, { recursive: true, force: true });
+    }
+  });
 });

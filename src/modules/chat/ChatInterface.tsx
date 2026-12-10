@@ -309,6 +309,13 @@ function ChatInterface({
    * switch's position and the created row's lifecycle mode cannot disagree.
    */
   const providerLifecycleDefaults = useProviderLifecycleDefaults();
+  /**
+   * Whether the provider's resident process takes a prompt while a turn is in
+   * flight. Read off the same capability record the lifecycle switch uses; an
+   * absent value keeps the historical "resident takes it" behaviour rather than
+   * inventing an answer before the matrix loads.
+   */
+  const acceptsBusyInput = providerLifecycleDefaults[provider]?.acceptsBusyInput ?? true;
   const {
     mode: newSessionLifecycleMode,
     canToggle: canToggleNewSessionLifecycle,
@@ -832,6 +839,7 @@ function ChatInterface({
     selectedSession,
     currentSessionId,
     provider,
+    acceptsBusyInput,
     attachmentMode,
     permissionMode,
     cyclePermissionMode,
@@ -1646,6 +1654,7 @@ function ChatInterface({
           handleGrantToolPermission={handleGrantToolPermission}
           activity={sessionActivity}
           sendFailed={sendFailed}
+          acceptsBusyInput={acceptsBusyInput}
           modelSelectionPending={modelSelectionPending}
           sendNotice={sendNotice}
           onDismissSendNotice={dismissSendNotice}

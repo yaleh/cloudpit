@@ -115,6 +115,14 @@ type ChatComposerProps = {
   /** True when the last send was never delivered; the dock reports it instead of a turn. */
   sendFailed?: boolean;
   /**
+   * Whether this provider's resident process takes a prompt while a turn is in
+   * flight. Defaults to true — the behaviour every resident provider had before
+   * the matrix existed. A provider that refuses busy input (`inputWhileBusy:
+   * false`, CodeBuddy) is queued by this client instead: the text is kept, the
+   * button becomes the queue arrow, and the message is never marked sent.
+   */
+  acceptsBusyInput?: boolean;
+  /**
    * True while a model write is in flight. A send issued now waits for it, so
    * the composer states why it has not gone out yet.
    */
@@ -321,6 +329,7 @@ export default function ChatComposer({
   handleGrantToolPermission,
   activity,
   sendFailed = false,
+  acceptsBusyInput = true,
   modelSelectionPending = false,
   sendNotice = null,
   onDismissSendNotice,
@@ -789,12 +798,14 @@ export default function ChatComposer({
   // row under it.
   // One listbox carries all three sources, so the strip reads a single prop.
   const canQueueDraft = isLoading && Boolean(input.trim() || attachedFiles.length > 0);
-  // The same button press, two different outcomes. For a per-run session the text waits in this
-  // client's queue until the turn ends, which is why the button becomes a queue arrow and the hint
-  // says so. For a resident session nothing waits — the process takes the message while its answer
-  // is still being written — so the button is the same one that sends, and the words around it have
-  // to say "send" rather than "queue" or they would be describing a wait that is not happening.
-  const busySendGoesToProcess = canQueueDraft && isResidentSession;
+  // The same button press, two different outcomes. For a per-run session — or a
+  // resident provider whose process refuses busy input (`inputWhileBusy:false`)
+  // — the text waits in this client's queue until the turn ends, which is why
+  // the button becomes a queue arrow and the hint says so. For a resident
+  // provider that DOES take the message while its answer is still being written
+  // nothing waits, so the button is the same one that sends and the words say
+  // "send" rather than "queue".
+  const busySendGoesToProcess = canQueueDraft && isResidentSession && acceptsBusyInput;
   // The one entry into the composer's submit. The send button is a `type="submit"` control, so a click
   // and an Enter key press both arrive here as the form's own `submit` event; the key path is routed to
   // the form rather than given a send of its own (see `useChatComposerState`'s keydown). The resident

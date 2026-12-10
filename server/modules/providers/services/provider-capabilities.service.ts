@@ -353,7 +353,14 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     supportsTokenUsage: true,
     // CLI accepts any effort string without validating it; no effect measured.
     supportsEffort: false,
-    supportsMessageEditing: false,
+    // Edit-and-resend is real: `CodebuddySessionsProvider.resolveEditAnchor`
+    // addresses the user row, and `rewindSession` asks the measured stream-json
+    // control plane for `{ subtype:"rewind", scope:"Conversation" }
+    // (canRewind:true && historyRewound:true) and then truncates the transcript
+    // on disk — a control-plane success alone does not remove the superseded
+    // rows. It stayed false while that disk rewrite had no reading; the edit
+    // criterion now proves it end to end.
+    supportsMessageEditing: true,
     // ACP session/fork → -32601 on the resident path.
     supportsSessionForking: false,
     // The catalog is CodeBuddy's own; set_model echoes an arbitrary id.

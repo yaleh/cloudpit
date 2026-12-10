@@ -35,6 +35,13 @@ export type ProviderLifecycleDefault = {
    */
   supportsPerRun: boolean;
   defaultLifecycleMode: SessionLifecycleMode | null;
+  /**
+   * Whether a resident process accepts a prompt while a turn is already in
+   * flight. Optional because every existing fixture predates the fact; an
+   * absent value means "the historical resident behaviour" (accepted), so a
+   * provider whose process refuses busy input must declare `false`.
+   */
+  acceptsBusyInput?: boolean;
 };
 
 /** A message queued to be sent to a session at a future time. */
