@@ -1,7 +1,7 @@
 ---
 id: AC-493
 title: DSH 实测契约与 fake ACP harness 可复跑
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-060
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -21,6 +21,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-10T09:20:16.697Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured
