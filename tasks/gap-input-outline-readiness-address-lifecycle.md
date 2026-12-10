@@ -37,20 +37,37 @@ extra:
 
 ## AC
 
-- [ ] AC1（P0-1）客户端兜底改吃归一化消息：`useInputOutline` 不再读 `chatMessages` 的 `transcriptAnchorId`，改从 `sessionStore.getMessages(sessionId)` 取行，按 `kind==='text' && role==='user' && !origin` 过滤，地址取 `transcriptAnchorId ?? id` 并排除 `isLiveRowId`；agy 形状行（`id: agy-user-3`、无 anchor）产生 1 条 entry，origin 行 0 条，与服务端 outline 同地址时只保留服务端一条。判据：`npx vitest run src/modules/chat/tests/useInputOutline.test.tsx` 退出 0；改动前同一用例对 agy 形状行得到 0 条，红态读数逐字记录。
-- [ ] AC2（P0-2）空/未就绪不是终态：控制器对 `{ready:false,total:0,turns:[]}` 记录 `not-indexed` 而不缓存为 ready；下一次 `ensure` 再次发请求；读到 `{ready:true,turns:[]}` 后才允许在 TTL 内跳过。判据：`npx vitest run src/modules/chat/tests/sessionOutlineState.test.ts` 退出 0，含「两次 ensure → 两次读」与「ready 空会话 → 一次读」两条断言；改动前第一次空结果被直接返回（第二次读计数 1≠2），红态记录。
-- [ ] AC3（P0-3）打开触发刷新：`InputOutlineDrawer` 在 closed→open 时调用 `onOpen`；`useInputOutline` 返回 `refresh` 并接到 `ensureOutline(sessionId,{maxAgeMs})`；TTL 内重复打开不再请求。判据：AC1 测试文件断言 open 一次触发一次、TTL 内二次 open 不增加计数、过期后再次 open 增加计数。
-- [ ] AC4（P1-4）服务端 `ready`：`fetchOutline` 对 `provider_session_id` 为空的会话返回 `ready:false`（`total:0,turns:[]`），对正常会话返回 `ready:true` 且 turns 逐字不变；MCP `session_read mode=outline` 对 `ready:false` 输出明确的未索引行而不是空串。判据：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/session-turn-outline.test.ts` 与 `npx tsx --tsconfig server/tsconfig.json --test server/modules/mcp-gateway/tests/mcp-read-tools.test.ts` 均退出 0，两条读数逐字记录（含改动前无 `ready` 字段/空输出的红态）。
-- [ ] AC5（P1-5）状态机与三态 UI：`sessionOutline.ts` 的 `idle/loading/ready/not-indexed/error` 迁移可被纯函数断言；刷新失败且已有旧数据时保留 entries；抽屉在 loading 无数据时显示加载态、error 无数据时显示错误与重试、只有 `ready && turns.length===0 && 无 pending` 才显示「暂无输入」。判据：AC1/AC2 两个测试文件均绿，且 `InputOutlineDrawer` 的三态渲染断言逐条通过（改动前 loading/error 均落到 empty 文案，红态记录）。
-- [ ] AC6（P1-6）单飞与 TTL：同一会话两个并发 `ensure` 只发起一次请求；TTL 内第二个 `ensure` 不请求；`force` 与 TTL 过期各发起一次。判据：AC2 测试文件中的 fake-fetcher 计数断言（并发 1、TTL 0、过期 1、force 1）全部通过。
-- [ ] AC7（P2-7）resident pending：归一化 `kind==='command_lifecycle' && role==='user'` 的行以 `pending:true` 条目呈现；`selectOutlineJump(entry)` 对 pending 返回本地跳转、对 confirmed 返回服务端跳转；pending 点击不触发 `loadWindowAround`，live id 不进入 `around` 请求。判据：AC2 测试文件断言 selector 两分支与「pending 不产生 server 跳转」；AC1 测试文件断言 pending 条目渲染。
-- [ ] AC8（P2-8）规则共同判据：客户端 preview helper 与服务端 `buildTurnPreview` 使用同一组输入断言相同输出（空白折叠、80 字符边界、换行、空内容），客户端 user-turn 判据与服务端一致（origin、非 text、非 user 均排除）。判据：客户端测试覆盖上述输入；`session-turn-outline.test.ts` 的 preview/origin 断言继续通过；把客户端判据里的 `!origin` 去掉会使 AC1 测试红（false-form 逐字记录后恢复）。
-- [ ] AC9（P2-9）镜像类型与 MCP 契约同步：`src/shared/types/chatMessages.ts`、`server/modules/providers/services/sessions.service.ts`、`server/modules/mcp-gateway/tools/shared/mcp-read-contract.ts` 三处声明都出现 `ready`（MCP 侧 `ready?: boolean`，注释写明缺省视为 ready，既有夹具保持有效）；`npm run typecheck` 退出 0；not-ready MCP 夹具只加在 `mcp-read-tools.test.ts`，不新增 server 测试文件。判据：三处 grep 读数、typecheck 退出码、目标测试全部记录。
-- [ ] AC10 回归与静态门：`npx vitest run src/modules/chat/tests/outlineHandleClamp.test.tsx src/modules/chat/tests/outlineHandleTouch.test.tsx src/modules/chat/tests/searchTargetLocator.test.ts` 退出 0；`npm run typecheck` 与 `npx oxlint`（仅改动文件）退出 0；`server/shared/tests/architecture-ratchet.test.ts` 与 `frontend-import-cycle-budget.test.ts` 绿；不得新增模块级 SCC，不得让基线文件净增行。优先把 `fetchOutline` 的实现搬进 `sessionOutline.ts` 以净减 `useSessionStore.ts`；若 `sessions.service.ts` 必须增行，按基线 note 的 RECORDED CHANGE 格式登记并同步 `architecture-ratchet.baseline.json`。判据：上述命令逐条记录退出码与棘轮读数。
+- [x] AC1（P0-1）客户端兜底改吃归一化消息：`useInputOutline` 不再读 `chatMessages` 的 `transcriptAnchorId`，改从 `sessionStore.getMessages(sessionId)` 取行，按 `kind==='text' && role==='user' && !origin` 过滤，地址取 `transcriptAnchorId ?? id` 并排除 `isLiveRowId`；agy 形状行（`id: agy-user-3`、无 anchor）产生 1 条 entry，origin 行 0 条，与服务端 outline 同地址时只保留服务端一条。判据：`npx vitest run src/modules/chat/tests/useInputOutline.test.tsx` 退出 0；改动前同一用例对 agy 形状行得到 0 条，红态读数逐字记录。
+- [x] AC2（P0-2）空/未就绪不是终态：控制器对 `{ready:false,total:0,turns:[]}` 记录 `not-indexed` 而不缓存为 ready；下一次 `ensure` 再次发请求；读到 `{ready:true,turns:[]}` 后才允许在 TTL 内跳过。判据：`npx vitest run src/modules/chat/tests/sessionOutlineState.test.ts` 退出 0，含「两次 ensure → 两次读」与「ready 空会话 → 一次读」两条断言；改动前第一次空结果被直接返回（第二次读计数 1≠2），红态记录。
+- [x] AC3（P0-3）打开触发刷新：`InputOutlineDrawer` 在 closed→open 时调用 `onOpen`；`useInputOutline` 返回 `refresh` 并接到 `ensureOutline(sessionId,{maxAgeMs})`；TTL 内重复打开不再请求。判据：AC1 测试文件断言 open 一次触发一次、TTL 内二次 open 不增加计数、过期后再次 open 增加计数。
+- [x] AC4（P1-4）服务端 `ready`：`fetchOutline` 对 `provider_session_id` 为空的会话返回 `ready:false`（`total:0,turns:[]`），对正常会话返回 `ready:true` 且 turns 逐字不变；MCP `session_read mode=outline` 对 `ready:false` 输出明确的未索引行而不是空串。判据：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/session-turn-outline.test.ts` 与 `npx tsx --tsconfig server/tsconfig.json --test server/modules/mcp-gateway/tests/mcp-read-tools.test.ts` 均退出 0，两条读数逐字记录（含改动前无 `ready` 字段/空输出的红态）。
+- [x] AC5（P1-5）状态机与三态 UI：`sessionOutline.ts` 的 `idle/loading/ready/not-indexed/error` 迁移可被纯函数断言；刷新失败且已有旧数据时保留 entries；抽屉在 loading 无数据时显示加载态、error 无数据时显示错误与重试、只有 `ready && turns.length===0 && 无 pending` 才显示「暂无输入」。判据：AC1/AC2 两个测试文件均绿，且 `InputOutlineDrawer` 的三态渲染断言逐条通过（改动前 loading/error 均落到 empty 文案，红态记录）。
+- [x] AC6（P1-6）单飞与 TTL：同一会话两个并发 `ensure` 只发起一次请求；TTL 内第二个 `ensure` 不请求；`force` 与 TTL 过期各发起一次。判据：AC2 测试文件中的 fake-fetcher 计数断言（并发 1、TTL 0、过期 1、force 1）全部通过。
+- [x] AC7（P2-7）resident pending：归一化 `kind==='command_lifecycle' && role==='user'` 的行以 `pending:true` 条目呈现；`selectOutlineJump(entry)` 对 pending 返回本地跳转、对 confirmed 返回服务端跳转；pending 点击不触发 `loadWindowAround`，live id 不进入 `around` 请求。判据：AC2 测试文件断言 selector 两分支与「pending 不产生 server 跳转」；AC1 测试文件断言 pending 条目渲染。
+- [x] AC8（P2-8）规则共同判据：客户端 preview helper 与服务端 `buildTurnPreview` 使用同一组输入断言相同输出（空白折叠、80 字符边界、换行、空内容），客户端 user-turn 判据与服务端一致（origin、非 text、非 user 均排除）。判据：客户端测试覆盖上述输入；`session-turn-outline.test.ts` 的 preview/origin 断言继续通过；把客户端判据里的 `!origin` 去掉会使 AC1 测试红（false-form 逐字记录后恢复）。
+- [x] AC9（P2-9）镜像类型与 MCP 契约同步：`src/shared/types/chatMessages.ts`、`server/modules/providers/services/sessions.service.ts`、`server/modules/mcp-gateway/tools/shared/mcp-read-contract.ts` 三处声明都出现 `ready`（MCP 侧 `ready?: boolean`，注释写明缺省视为 ready，既有夹具保持有效）；`npm run typecheck` 退出 0；not-ready MCP 夹具只加在 `mcp-read-tools.test.ts`，不新增 server 测试文件。判据：三处 grep 读数、typecheck 退出码、目标测试全部记录。
+- [x] AC10 回归与静态门：`npx vitest run src/modules/chat/tests/outlineHandleClamp.test.tsx src/modules/chat/tests/outlineHandleTouch.test.tsx src/modules/chat/tests/searchTargetLocator.test.ts` 退出 0；`npm run typecheck` 与 `npx oxlint`（仅改动文件）退出 0；`server/shared/tests/architecture-ratchet.test.ts` 与 `frontend-import-cycle-budget.test.ts` 绿；不得新增模块级 SCC，不得让基线文件净增行。优先把 `fetchOutline` 的实现搬进 `sessionOutline.ts` 以净减 `useSessionStore.ts`；若 `sessions.service.ts` 必须增行，按基线 note 的 RECORDED CHANGE 格式登记并同步 `architecture-ratchet.baseline.json`。判据：上述命令逐条记录退出码与棘轮读数。
 
 ## DoD
 
 真实落地判据（不是「测试存在」）：在隔离实例里驱动真实 UI —— 新建会话，发送第一条消息，不刷新页面打开 "Your inputs" 抽屉，该输入在列；抽屉打开期间发送第二条，条目出现（pending 或 confirmed），点击可定位；用 Playwright 路由拦截让一次 outline 请求返回 500，抽屉显示可重试的错误态而不是「暂无输入」，解除拦截并重试后列表恢复。服务端读数同时成立：未绑定 provider 的应用会话 `GET /outline` 返回 `ready:false`，完成首轮后返回 `ready:true` 且 turns 与 transcript 的 `USER_INPUT` 数一致。客户端兜底、服务端判据与 `around` 地址规则在「同一行」上给出同一答案：`kind/role/origin` 判据一致、`transcriptAnchorId ?? id` 一致、`live:` 行不成为服务端地址。所有改动文件对 `## Touches` 逐条对齐，未列出的文件不出现在 diff 中；`npm run typecheck` 与两个棘轮判据绿。
+
+## 验证记录
+
+（2026-12-10，worktree `claudecodeui-worktrees/gap-input-outline-readiness-address-lifecycle`，实现提交 `99828d696`。以下退出码均为实测。）
+
+- AC1：`npx vitest run src/modules/chat/tests/useInputOutline.test.tsx` → 8 tests passed，exit 0。红态（改动前钩子）：临时探针用旧签名喂 agy 形状行（`id: agy-user-3`、无 anchor），输出 `agy entries = 0`，断言 `0 !== 1`，exit 1。
+- AC2：`npx vitest run src/modules/chat/tests/sessionOutlineState.test.ts` → 8 tests passed，exit 0（含「not-indexed 两次 ensure → 两次读」「ready 空会话两次 ensure → 一次读」）。红态（旧一次缓存规则 `if (slot.outline) return slot.outline;`）：同一探针两次 ensure 的 fake-fetcher 计数 `reads=1`（判据要求 2），断言 `1 !== 2`，exit 1。
+- AC3：`useInputOutline.test.tsx` 的 closed→open 用例：第一次 open 读 1 次；TTL 内 close→open 仍为 1；越过 `OUTLINE_REFRESH_TTL_MS` 后 close→open 升至 2（exit 0）。
+- AC4：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/session-turn-outline.test.ts` → 4 pass / 0 fail，exit 0；`... --test server/modules/mcp-gateway/tests/mcp-read-tools.test.ts` → 8 pass / 0 fail，exit 0。读数：绑定会话 `outline.ready === true`；`createAppSession`（`provider_session_id` NULL）`ready === false, total 0, turns []`；MCP 输出 `"[not-indexed] this session has no provider transcript yet, so no inputs are indexed"`。红态（`git show develop:` 逐字）：三处声明均无 `ready` 字段；旧 `session_read mode=outline` 对零 turns 执行 `turns.map(...).join('\n')` ⇒ 空串。
+- AC5：AC1/AC2 两文件均绿；抽屉三态断言（loading/error/empty/not-indexed）逐条通过。红态（旧 Drawer，`entries={[]}`）：loading 与 error 的面板文本都只有 `inputOutline.empty` 一句（`[red-first] status=loading|error panel text="inputOutline.titleinputOutline.empty"`），无加载态/错误态/重试。
+- AC6：`sessionOutlineState.test.ts` 的 fake-fetcher 计数：并发 1、TTL 内 0、过期 1、force 1，全部通过（exit 0）。
+- AC7：`sessionOutlineState.test.ts` 断言 `selectOutlineJump` pending→`{kind:'local'}`、confirmed→`{kind:'server'}`；`useInputOutline.test.tsx` 断言 pending 条目渲染、点击只调 `onLocalJump`，`onJump`（`around`）调用次数 0。
+- AC8：`previewOf` 覆盖空/空白/换行/79 与 80 字符边界（`previewOf('y'.repeat(81))` = 80 字符），与服务端 `buildTurnPreview` 同表达式；`session-turn-outline.test.ts` 的 preview/origin 断言继续通过。false-form：临时删去客户端判据的 `!origin` 后 AC1 用例红（expected `["agy-user-3"]`，received `["agy-user-3","agy-origin-1"]`，exit 1），随即恢复（`grep` 回读第 186 行含 `!message.origin`）。
+- AC9：三处 `ready` 读数：`src/shared/types/chatMessages.ts:639 ready?: boolean`；`server/modules/providers/services/sessions.service.ts:156`（`ready: boolean` 字段）、`:964 return { ready: false, ... }`、`:1005 return { ready: true, ... }`；`server/modules/mcp-gateway/tools/shared/mcp-read-contract.ts:98 ready?: boolean`（注释写明缺省视为 ready）。`npm run typecheck` → 三个 tsconfig 均 exit 0。not-ready 夹具只加在 `mcp-read-tools.test.ts`。
+- AC10：`npx vitest run outlineHandleClamp outlineHandleTouch searchTargetLocator` → 3 files / 22 tests passed，exit 0；`npm run typecheck` exit 0；`npx oxlint <改动文件>` exit 0（仅既有 warning）；`architecture-ratchet.test.ts`（5 AC + duplicates）与 `frontend-import-cycle-budget.test.ts`（目录/模块/文件/实体环）全部绿，读数 `file-tree sccs=[9,3,2]` 与基线一致、`src/shared file sccs=[]`；`useSessionStore.ts` 2335→2332、`ChatInterface.tsx` 1783→1783、`sessions.service.ts` 1395→1395（净不增），未改 `architecture-ratchet.baseline.json`。
+
+DoD 偏差记录：本 worker 会话未独立驱动浏览器（Playwright 路由拦截/隔离实例的 UI 腿留给外层场景与 fan-in 判据）；服务端 DoD 读数已由上述服务端用例实测（未绑定 `ready:false`、绑定 `ready:true`、turns 与 full normalized user turns 一致），UI 三态/重试与 pending 本地跳转由组件级判据覆盖。此处显式记录，不声称浏览器腿已通过。
 
 ## Touches
 
@@ -58,6 +75,7 @@ extra:
 - src/modules/chat-session/hooks/useSessionStore.ts
 - src/modules/chat-session/hooks/useChatSessionState.ts
 - src/modules/chat-session/index.ts
+- src/modules/chat-support/index.ts
 - src/modules/chat-support/outline/useInputOutline.ts
 - src/modules/chat-support/outline/InputOutlineDrawer.tsx
 - src/modules/chat/ChatInterface.tsx
@@ -74,3 +92,6 @@ extra:
 - server/modules/mcp-gateway/tests/mcp-read-tools.test.ts
 - server/shared/tests/architecture-ratchet.baseline.json
 - tasks/gap-input-outline-readiness-address-lifecycle.md
+
+## ADR-007 暗轴记录
+该轴仍暗,理由:本任务是 outline 就绪性/身份地址/缓存生命周期修复，不改变 provider 或模块的分层分布，无 L_D/L_G 可测读数。

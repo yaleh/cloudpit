@@ -8,6 +8,7 @@ import {
   forwardNormalizedFrames,
 } from '@/modules/providers/list/claude/claude-runtime.provider.js';
 import { ClaudeSessionSynchronizer } from '@/modules/providers/list/claude/claude-session-synchronizer.provider.js';
+import { CodebuddyProvider } from '@/modules/providers/list/codebuddy/codebuddy.provider.js';
 import { CodexProvider } from '@/modules/providers/list/codex/codex.provider.js';
 import { CursorProvider } from '@/modules/providers/list/cursor/cursor.provider.js';
 import { OpenCodeProvider } from '@/modules/providers/list/opencode/opencode.provider.js';
@@ -28,6 +29,10 @@ const providers: Record<string, IProvider> = {
   codex: new CodexProvider(),
   cursor: new CursorProvider(),
   opencode: new OpenCodeProvider(),
+  // M1 registers the read-only CodeBuddy surface (auth/models/MCP/skills/
+  // history). It mounts no live runtime: the resident ACP host driver is M2, so
+  // a turn reaching the runtime facet fails closed with a readable error.
+  codebuddy: new CodebuddyProvider(),
   agy: new AgyProvider({
     // Post-drift repair: a fallback turn records the model it actually ran on
     // under the row's own profile. The row store and catalog live in services.

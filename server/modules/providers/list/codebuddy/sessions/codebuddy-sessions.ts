@@ -1,0 +1,558 @@
+import fsSync from 'node:fs';
+import readline from 'node:readline';
+import { readdir, readFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+import { sessionsDb } from '@/modules/database/index.js';
+import type { IProviderSessionSynchronizer, IProviderSessions } from '@/shared/interfaces.js';
+import { prepareTranscriptMessages } from '@/shared/message-unification.js';
+import type {
+  AnyRecord,
+  FetchHistoryOptions,
+  FetchHistoryResult,
+  NormalizedMessage,
+  ProviderTranscriptMessage,
+} from '@/shared/types.js';
+import {
+  createNormalizedMessage,
+  normalizeSessionName,
+  readFileTimestamps,
+  readObjectRecord,
+  readOptionalString,
+  sliceTailPage,
+} from '@/shared/utils.js';
+
+/**
+ * CodeBuddy transcript + history, measured in proposal §4.
+ *
+ * Layout: `~/.codebuddy/projects/<slug>/<sessionId>.jsonl`, where
+ * `<slug>` is the absolute cwd with `/` replaced by `-` **and the leading `-`
+ * stripped** (`/tmp/cbperm` → `tmp-cbperm`). Each session may also own a
+ * `<sessionId>/tool-results/` side directory, and the slug directory may hold
+ * an auto-memory `memory/` tree (§4.3). Neither is a conversation row.
+ *
+ * The 11 measured row types are pinned below. `ai-title` is the ONLY session
+ * title source; `memory/` and `tool-results/` must never be indexed as sessions.
+ */
+export const CODEBUDDY_TRANSCRIPT_ROW_TYPES = [
+  'session-meta',
+  'message',
+  'file-history-snapshot',
+  'ai-title',
+  'reasoning',
+  'model-usage',
+  'summary',
+  'function_call',
+  'function_call_result',
+  'context-usage',
+  'turn-metrics',
+] as const;
+
+const ROW_TYPE_SET: readonly string[] = CODEBUDDY_TRANSCRIPT_ROW_TYPES;
+
+/** Directories that hold agent artifacts, not session transcripts. */
+export const CODEBUDDY_EXCLUDED_ARTIFACT_DIRECTORIES = ['memory', 'tool-results'] as const;
+
+export const isCodebuddyArtifactDirectory = (name: string): boolean =>
+  (CODEBUDDY_EXCLUDED_ARTIFACT_DIRECTORIES as readonly string[]).includes(name);
+
+/** Absolute `projects/` root for a CodeBuddy home. */
+export const resolveCodebuddyProjectsRoot = (homeDir: string = os.homedir()): string =>
+  path.join(homeDir, '.codebuddy', 'projects');
+
+/**
+ * The measured slug rule: replace the path separator with `-`, then strip the
+ * leading `-`. `/tmp/cbperm` → `tmp-cbperm`.
+ */
+export const codebuddyProjectSlug = (cwd: string): string =>
+  cwd
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/\//g, '-')
+    .replace(/^-+/, '');
+
+/**
+ * Normalizes an already-slugged value (for example, a directory name read from
+ * `projects/`), stripping the leading hyphen the path conversion leaves. This
+ * is the same tail of {@link codebuddyProjectSlug}, applied without a cwd.
+ */
+export const normalizeCodebuddyProjectSlug = (slug: string): string =>
+  slug.trim().replace(/^-+/, '');
+
+export const resolveCodebuddyTranscriptPath = (
+  projectsRoot: string,
+  cwd: string,
+  sessionId: string,
+): string => path.join(projectsRoot, codebuddyProjectSlug(cwd), `${sessionId}.jsonl`);
+
+export const isCodebuddyTranscriptRow = (row: AnyRecord): boolean =>
+  typeof row.type === 'string' && ROW_TYPE_SET.includes(row.type);
+
+const normalizeTimestamp = (value: unknown): string | null => {
+  if (typeof value === 'string' && value.trim()) {
+    return value;
+  }
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return new Date(value).toISOString();
+  }
+  return null;
+};
+
+/**
+ * The prose of a `message` row's content blocks.
+ *
+ * Measured: a user message stores `content:[{type:"input_text",text}]` (the
+ * user side is `input_text`, not `text`); an assistant message uses `text`
+ * blocks. Both are read, and non-text blocks are ignored.
+ */
+const textFromContent = (content: unknown): string => {
+  if (typeof content === 'string') {
+    return content;
+  }
+  if (!Array.isArray(content)) {
+    return '';
+  }
+
+  const parts: string[] = [];
+  for (const block of content) {
+    const record = readObjectRecord(block);
+    if (!record) {
+      continue;
+    }
+    const type = readOptionalString(record.type);
+    const text = readOptionalString(record.text);
+    if (text && (type === 'text' || type === 'input_text' || type === 'output_text' || !type)) {
+      parts.push(text);
+    }
+  }
+  return parts.join('\n');
+};
+
+/**
+ * The single-row prose reader behind `IProviderSessions.readTranscriptMessage`.
+ *
+ * Only `message` rows carry conversation prose. Reasoning, tool calls/results,
+ * metadata, usage and file snapshots are not prose.
+ */
+export const readCodebuddyTranscriptMessage = (row: unknown): ProviderTranscriptMessage | null => {
+  const record = readObjectRecord(row);
+  if (!record || record.type !== 'message') {
+    return null;
+  }
+  const role = record.role === 'user' ? 'user' : record.role === 'assistant' ? 'assistant' : null;
+  if (!role) {
+    return null;
+  }
+  const text = textFromContent(record.content);
+  if (!text.trim()) {
+    return null;
+  }
+  return {
+    role,
+    text,
+    timestamp: normalizeTimestamp(record.timestamp),
+  };
+};
+
+/** The session title: `ai-title` first, then the initial `summary` as fallback. */
+export const readCodebuddySessionTitle = (rows: AnyRecord[]): string | null => {
+  for (const row of rows) {
+    if (row.type === 'ai-title') {
+      const title = readOptionalString(row.aiTitle);
+      if (title) {
+        return title.trim();
+      }
+    }
+  }
+  for (const row of rows) {
+    if (row.type === 'summary') {
+      const summary = readOptionalString(row.summary);
+      if (summary) {
+        return summary.trim();
+      }
+    }
+  }
+  return null;
+};
+
+/** The working directory a transcript row records, used to recover the project. */
+export const readCodebuddySessionCwd = (rows: AnyRecord[]): string | null => {
+  for (const row of rows) {
+    const cwd = readOptionalString(row.cwd);
+    if (cwd) {
+      return cwd;
+    }
+  }
+  return null;
+};
+
+/**
+ * Parses one transcript into the normalized message list.
+ *
+ * `function_call.arguments` is a JSON STRING (measured), so it is parsed before
+ * it becomes a `tool_use` input. A `function_call_result` becomes a
+ * `tool_result`; the whole-file path attaches it to its call by `callId`.
+ */
+export const normalizeCodebuddyTranscriptRow = (
+  row: AnyRecord,
+  sessionId: string | null,
+): NormalizedMessage[] => {
+  const timestamp = normalizeTimestamp(row.timestamp) ?? new Date().toISOString();
+  const provider = 'codebuddy' as const;
+
+  if (row.type === 'message') {
+    const prose = readCodebuddyTranscriptMessage(row);
+    if (!prose) {
+      return [];
+    }
+    return [createNormalizedMessage({
+      id: readOptionalString(row.id) ?? undefined,
+      sessionId: sessionId ?? '',
+      timestamp,
+      provider,
+      kind: 'text',
+      role: prose.role,
+      content: prose.text,
+    })];
+  }
+
+  if (row.type === 'reasoning') {
+    const rawContent = Array.isArray(row.rawContent) ? row.rawContent : [];
+    const thinking = rawContent
+      .map((block) => readOptionalString(readObjectRecord(block)?.text) ?? '')
+      .filter(Boolean)
+      .join('\n');
+    if (!thinking.trim()) {
+      return [];
+    }
+    return [createNormalizedMessage({
+      sessionId: sessionId ?? '',
+      timestamp,
+      provider,
+      kind: 'thinking',
+      content: thinking,
+    })];
+  }
+
+  if (row.type === 'function_call') {
+    const callId = readOptionalString(row.callId);
+    if (!callId) {
+      return [];
+    }
+    let toolInput: unknown = undefined;
+    const rawArguments = readOptionalString(row.arguments);
+    if (rawArguments) {
+      try {
+        toolInput = JSON.parse(rawArguments);
+      } catch {
+        toolInput = rawArguments;
+      }
+    }
+    return [createNormalizedMessage({
+      sessionId: sessionId ?? '',
+      timestamp,
+      provider,
+      kind: 'tool_use',
+      toolId: callId,
+      toolName: readOptionalString(row.name) ?? 'unknown',
+      toolInput,
+    })];
+  }
+
+  if (row.type === 'function_call_result') {
+    const callId = readOptionalString(row.callId);
+    if (!callId) {
+      return [];
+    }
+    const providerData = readObjectRecord(row.providerData) ?? {};
+    const toolResult = readObjectRecord(providerData.toolResult) ?? {};
+    const output = readObjectRecord(row.output) ?? {};
+    const content = readOptionalString(toolResult.content)
+      ?? readOptionalString(output.text)
+      ?? '';
+    const rawResponse = readObjectRecord(toolResult.rawResponse) ?? {};
+    const isError = row.status === 'incomplete'
+      || rawResponse.sandboxDenied === true
+      || (typeof rawResponse.exitCode === 'number' && rawResponse.exitCode !== 0);
+    return [createNormalizedMessage({
+      sessionId: sessionId ?? '',
+      timestamp,
+      provider,
+      kind: 'tool_result',
+      toolId: callId,
+      toolName: readOptionalString(row.name) ?? undefined,
+      content,
+      isError,
+    })];
+  }
+
+  return [];
+};
+
+/** Reads every transcript row in one file (non-row junk is skipped). */
+export const readCodebuddyTranscriptRows = async (filePath: string): Promise<AnyRecord[]> => {
+  const content = await readFile(filePath, 'utf8');
+  const rows: AnyRecord[] = [];
+  for (const line of content.split('\n')) {
+    if (!line.trim()) {
+      continue;
+    }
+    try {
+      const parsed = JSON.parse(line) as unknown;
+      const record = readObjectRecord(parsed);
+      if (record && isCodebuddyTranscriptRow(record)) {
+        rows.push(record);
+      }
+    } catch {
+      // A partially written line is skipped, not fatal.
+    }
+  }
+  return rows;
+};
+
+export type CodebuddyDiscoveredTranscript = {
+  slug: string;
+  sessionId: string;
+  filePath: string;
+};
+
+/**
+ * Lists the session transcripts under a projects root.
+ *
+ * Only `<slug>/<sessionId>.jsonl` FILES are sessions. `memory/` and
+ * `tool-results/` directories are excluded explicitly, and the scan is
+ * single-level under each slug so a `<sessionId>/tool-results/*.jsonl` artifact
+ * can never be mistaken for a conversation.
+ */
+export const listCodebuddyTranscripts = async (
+  projectsRoot: string = resolveCodebuddyProjectsRoot(),
+): Promise<CodebuddyDiscoveredTranscript[]> => {
+  let slugEntries;
+  try {
+    slugEntries = await readdir(projectsRoot, { withFileTypes: true });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return [];
+    }
+    throw error;
+  }
+
+  const transcripts: CodebuddyDiscoveredTranscript[] = [];
+  for (const slugEntry of slugEntries) {
+    if (!slugEntry.isDirectory() || isCodebuddyArtifactDirectory(slugEntry.name)) {
+      continue;
+    }
+    const slugDirectory = path.join(projectsRoot, slugEntry.name);
+    const entries = await readdir(slugDirectory, { withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry.isFile() || !entry.name.endsWith('.jsonl')) {
+        continue;
+      }
+      transcripts.push({
+        slug: normalizeCodebuddyProjectSlug(slugEntry.name),
+        sessionId: entry.name.slice(0, -'.jsonl'.length),
+        filePath: path.join(slugDirectory, entry.name),
+      });
+    }
+  }
+
+  return transcripts;
+};
+
+type CodebuddyTranscriptFile = {
+  rows: AnyRecord[];
+  title: string | null;
+  cwd: string | null;
+};
+
+const readTranscriptFile = async (filePath: string): Promise<CodebuddyTranscriptFile> => {
+  const rows = await readCodebuddyTranscriptRows(filePath);
+  return {
+    rows,
+    title: readCodebuddySessionTitle(rows),
+    cwd: readCodebuddySessionCwd(rows),
+  };
+};
+
+/**
+ * CodeBuddy's history reader.
+ *
+ * `jsonl_path` (the session row's transcript) is the source, so
+ * `transcriptFileBacked` is true: the shared history cache may key on its stat.
+ */
+export class CodebuddySessionsProvider implements IProviderSessions {
+  readonly transcriptFileBacked = true;
+
+  normalizeMessage(rawMessage: unknown, sessionId: string | null): NormalizedMessage[] {
+    const row = readObjectRecord(rawMessage);
+    if (!row || !isCodebuddyTranscriptRow(row)) {
+      return [];
+    }
+    return normalizeCodebuddyTranscriptRow(row, sessionId);
+  }
+
+  readTranscriptMessage(row: unknown): ProviderTranscriptMessage | null {
+    return readCodebuddyTranscriptMessage(row);
+  }
+
+  async fetchHistory(
+    sessionId: string,
+    options: FetchHistoryOptions = {},
+  ): Promise<FetchHistoryResult> {
+    const { limit = null, offset = 0 } = options;
+
+    const transcriptPath = sessionsDb.getSessionById(sessionId)?.jsonl_path;
+    if (!transcriptPath) {
+      return { messages: [], total: 0, hasMore: false, offset: 0, limit: null };
+    }
+
+    let rows: AnyRecord[];
+    try {
+      rows = (await readTranscriptFile(transcriptPath)).rows;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn(`[CodebuddyProvider] Failed to load session ${sessionId}:`, message);
+      return { messages: [], total: 0, hasMore: false, offset: 0, limit: null };
+    }
+
+    const messages: NormalizedMessage[] = [];
+    for (const row of rows) {
+      messages.push(...normalizeCodebuddyTranscriptRow(row, sessionId));
+    }
+
+    // Attach each result to its call by callId, so the shared transcript pass
+    // renders it through the call instead of dropping a standalone row.
+    const toolResults = new Map<string, NormalizedMessage>();
+    for (const message of messages) {
+      if (message.kind === 'tool_result' && message.toolId) {
+        toolResults.set(message.toolId, message);
+      }
+    }
+    for (const message of messages) {
+      if (message.kind !== 'tool_use' || !message.toolId) {
+        continue;
+      }
+      const toolResult = toolResults.get(message.toolId);
+      if (toolResult) {
+        message.toolResult = { content: toolResult.content, isError: toolResult.isError };
+      }
+    }
+
+    const transcript = prepareTranscriptMessages(messages);
+    const total = transcript.length;
+    const normalizedOffset = Math.max(0, offset);
+    const normalizedLimit = limit === null ? null : Math.max(0, limit);
+    const { page, hasMore } = sliceTailPage(transcript, normalizedLimit, normalizedOffset);
+
+    return {
+      messages: page,
+      total,
+      hasMore,
+      offset: normalizedOffset,
+      limit: normalizedLimit,
+    };
+  }
+}
+
+export type CodebuddySessionSynchronizerOptions = {
+  homeDir?: () => string;
+  projectsRoot?: string;
+};
+
+const UNTITLED = 'Untitled CodeBuddy Session';
+
+/**
+ * Session indexer for CodeBuddy.
+ *
+ * Walks `~/.codebuddy/projects/<slug>/<sessionId>.jsonl`, reads the title from
+ * the `ai-title` row, the working directory from any row's `cwd`, and upserts
+ * one app session per transcript. `memory/` and `tool-results/` are never
+ * indexed (§4.3). Nothing under `~/.codebuddy/sessions/` (the live-process
+ * registry) is read — the goal states that explicitly.
+ */
+export class CodebuddySessionSynchronizer implements IProviderSessionSynchronizer {
+  private readonly projectsRoot: string;
+
+  constructor(options: CodebuddySessionSynchronizerOptions = {}) {
+    this.projectsRoot = options.projectsRoot
+      ?? resolveCodebuddyProjectsRoot((options.homeDir ?? os.homedir)());
+  }
+
+  async synchronize(since?: Date): Promise<number> {
+    const sinceMs = since ? since.getTime() : null;
+    let processed = 0;
+
+    for (const transcript of await listCodebuddyTranscripts(this.projectsRoot)) {
+      if (sinceMs !== null) {
+        const timestamps = await readFileTimestamps(transcript.filePath).catch(() => null);
+        const changedAt = timestamps?.updatedAt ? Date.parse(timestamps.updatedAt) : Number.NaN;
+        if (Number.isNaN(changedAt) || changedAt < sinceMs) {
+          continue;
+        }
+      }
+      if (await this.indexTranscript(transcript.filePath, transcript.sessionId)) {
+        processed += 1;
+      }
+    }
+
+    return processed;
+  }
+
+  async synchronizeFile(filePath: string): Promise<string | null> {
+    const baseName = path.basename(filePath);
+    if (!baseName.endsWith('.jsonl')) {
+      return null;
+    }
+    // A tool-results artifact is not a conversation; the parent-directory name
+    // is the exclusion check the watched path would otherwise bypass.
+    if (path.dirname(filePath).split(path.sep).some(isCodebuddyArtifactDirectory)) {
+      return null;
+    }
+    const sessionId = baseName.slice(0, -'.jsonl'.length);
+    return (await this.indexTranscript(filePath, sessionId)) ? sessionId : null;
+  }
+
+  private async indexTranscript(filePath: string, sessionId: string): Promise<boolean> {
+    let transcript: CodebuddyTranscriptFile;
+    try {
+      transcript = await readTranscriptFile(filePath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        return false;
+      }
+      throw error;
+    }
+
+    const projectPath = transcript.cwd ?? '';
+    const timestamps = await readFileTimestamps(filePath);
+    const rawName = transcript.title ?? '';
+
+    sessionsDb.createSession(
+      sessionId,
+      'codebuddy',
+      projectPath,
+      normalizeSessionName(rawName, UNTITLED),
+      timestamps.createdAt,
+      timestamps.updatedAt,
+      filePath,
+    );
+    return true;
+  }
+}
+
+/** Re-exported for the criterion's read-only real-home count check. */
+export { readTranscriptFile as readCodebuddyTranscriptFile };
+
+/** Reads a whole transcript through the streaming reader (avoids loading big files twice). */
+export const countCodebuddyTranscriptRows = async (filePath: string): Promise<number> => {
+  let count = 0;
+  const stream = fsSync.createReadStream(filePath);
+  const rl = readline.createInterface({ input: stream, crlfDelay: Infinity });
+  for await (const line of rl) {
+    if (line.trim()) {
+      count += 1;
+    }
+  }
+  return count;
+};

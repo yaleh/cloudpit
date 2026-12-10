@@ -327,6 +327,36 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     defaultLifecycleMode: 'per-run',
     multiplexedHost: false,
   },
+  codebuddy: {
+    // M1 mounts the read-only surface only. The measured §6 values are stated
+    // where they are protocol facts (the seven permission modes and the false
+    // capability claims), but the lifecycle stays `per-run` until M2 mounts the
+    // resident ACP host driver; declaring `resident` before a driver exists
+    // would route a turn to a driver that is not there. M2/M4 flip this row.
+    provider: 'codebuddy',
+    permissionModes: ['default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions', 'fullAccess'],
+    defaultPermissionMode: 'default',
+    // Measured three ways (proposal §6): initialize promptCapabilities.image,
+    // 17/17 model _meta.supportsImages, and a real image turn.
+    supportsImages: true,
+    // No attachment reading; image is the only measured block type.
+    supportsFiles: false,
+    supportsAbort: true,
+    supportsPermissionRequests: true,
+    // The transcript carries model-usage/context-usage rows; the usage facet is
+    // a later milestone, so this is the protocol fact, not a mounted reader.
+    supportsTokenUsage: true,
+    // CLI accepts any effort string without validating it; no effect measured.
+    supportsEffort: false,
+    supportsMessageEditing: false,
+    // ACP session/fork → -32601 on the resident path.
+    supportsSessionForking: false,
+    // The catalog is CodeBuddy's own; set_model echoes an arbitrary id.
+    supportsCustomModels: false,
+    lifecycleModes: ['per-run'],
+    defaultLifecycleMode: 'per-run',
+    multiplexedHost: false,
+  },
   agy: {
     // M1 mounted the read facets; M2 mounts the resident ACP host driver and
     // measured two turns on one `agy acp` process (fake executable arm and a

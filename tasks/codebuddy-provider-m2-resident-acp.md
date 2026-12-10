@@ -1,7 +1,7 @@
 ---
 id: codebuddy-provider-m2-resident-acp
 title: codebuddy provider M2：ACP resident host driver（多轮、回放边界、cancel、并发拒绝、无残留）
-status: todo
+status: ready
 labels:
   - feature
 parent: null
