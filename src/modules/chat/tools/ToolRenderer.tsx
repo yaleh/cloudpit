@@ -64,6 +64,10 @@ function deriveToolStatus(toolResult: any, reportedStatus?: string): ToolStatus 
   // while its output is still streaming in rather than only once it finishes.
   if (reportedStatus === 'in_progress') return 'running';
   if (reportedStatus === 'failed') return 'error';
+  // The history read says this call was cut off before it returned. There is no
+  // result to derive from, and it must not read as Running — the one state this
+  // label exists to prevent.
+  if (reportedStatus === 'interrupted') return 'error';
   if (!toolResult) return 'running';
   if (toolResult.isError) {
     const content = String(toolResult.content || '').toLowerCase().trim();

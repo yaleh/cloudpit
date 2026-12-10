@@ -13,6 +13,7 @@ import type {
   FetchHistoryResult,
   NormalizedMessage,
   ProviderTranscriptMessage,
+  TurnInterruptedReading,
 } from '@/shared/types.js';
 import {
   createNormalizedMessage,
@@ -376,6 +377,39 @@ const readTranscriptFile = async (filePath: string): Promise<CodebuddyTranscript
 };
 
 /**
+ * The durable marker a turn interrupted mid-tool-call leaves in its transcript.
+ *
+ * Same contract as the Claude reader, and for the same reason: the only trace
+ * that survives the server process is the file — the last assistant row opens a
+ * `function_call` whose `function_call_result` was never written, and nothing
+ * follows it. A *live* turn has the same shape while its tool is running, so
+ * the session's own running state decides; reporting a live call as interrupted
+ * would replace one wrong spinner with another. Derived from the full transcript,
+ * never from a page.
+ */
+function readCodebuddyInterruptedTurn(
+  messages: NormalizedMessage[],
+  running: boolean,
+): TurnInterruptedReading | null {
+  if (running) {
+    return null;
+  }
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message.kind === 'thinking') {
+      continue;
+    }
+    if (message.kind !== 'tool_use' || !message.toolId) {
+      return null;
+    }
+    return message.toolResult
+      ? null
+      : { toolUseId: message.toolId, reason: 'transcript-ended-mid-tool-call' };
+  }
+  return null;
+}
+
+/**
  * CodeBuddy's history reader.
  *
  * `jsonl_path` (the session row's transcript) is the source, so
@@ -451,6 +485,9 @@ export class CodebuddySessionsProvider implements IProviderSessions {
       hasMore,
       offset: normalizedOffset,
       limit: normalizedLimit,
+      // The durable trace of a turn that ended mid-tool-call: a terminal page in
+      // a session that is not running, whose tail opens a call with no result.
+      turnInterrupted: readCodebuddyInterruptedTurn(transcript, options.running === true),
     };
   }
 }

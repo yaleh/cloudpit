@@ -225,7 +225,7 @@ const runAcp = () => {
     return blocks.some((block) => block && block.type === 'image');
   };
 
-  const finishTurn = (id, sessionId, { cancelledAt, denied, body, finishReason = 'stop' }) => {
+  const finishTurn = (id, sessionId, { cancelledAt, denied, cancelledOutcome, body, finishReason = 'stop' }) => {
     if (body) notify(sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: body } });
     const meta = {
       timestamp: new Date().toISOString(),
@@ -233,7 +233,12 @@ const runAcp = () => {
       'codebuddy.ai/conversationRequestId': randomUUID().replaceAll('-', ''),
       'codebuddy.ai/finishReason': finishReason,
     };
-    if (denied) {
+    if (cancelledOutcome) {
+      // The field-measured reject face: a real user reject ended the turn as
+      // `cancelled` + `CANCELLED` (NOT PERMISSION_DENIED). Both faces must be
+      // settleable, so the fake can produce either one.
+      meta['codebuddy.ai/outcome'] = cancelledOutcome;
+    } else if (denied) {
       meta['codebuddy.ai/errorMessage'] = 'Permission denied for tool(s): unknown';
       meta['codebuddy.ai/finishReason'] = 'tool_calls';
       meta['codebuddy.ai/outcome'] = 'PERMISSION_DENIED';
@@ -243,7 +248,7 @@ const runAcp = () => {
       meta['codebuddy.ai/outcome'] = 'SUCCESS';
     }
     respond(id, {
-      stopReason: denied || cancelledAt ? 'cancelled' : 'end_turn',
+      stopReason: denied || cancelledAt || cancelledOutcome ? 'cancelled' : 'end_turn',
       userMessageId: randomUUID(),
       _meta: meta,
     });
@@ -292,9 +297,15 @@ const runAcp = () => {
       allowed = optionId === 'allow' || optionId === 'allow_always';
       if (optionId === 'allow_always') session.autoApprove = true;
       if (optionId === 'reject') {
-        // The rejected turn: stopReason cancelled + PERMISSION_DENIED, empty body.
-        finishTurn(id, sessionId, { denied: true });
-        session.rejectedTurn = true;
+        // Two measured reject faces. The symbolic PERMISSION_DENIED one is the
+        // fixture's default; FAKE_CODEBUDDY_REJECT_CANCELLED reproduces the
+        // field run where the same reject came back as plain CANCELLED.
+        if (/FAKE_CODEBUDDY_REJECT_CANCELLED/.test(text)) {
+          finishTurn(id, sessionId, { cancelledOutcome: 'CANCELLED' });
+        } else {
+          finishTurn(id, sessionId, { denied: true });
+          session.rejectedTurn = true;
+        }
         return;
       }
     }
@@ -387,6 +398,44 @@ const runAcp = () => {
     finishTurn(id, sessionId, { body: allowed ? 'RED' : '' });
   };
 
+  /**
+   * Two calls in one turn whose terminal `tool_call_update` statuses are the
+   * non-completed terminal spellings (`cancelled` and `error`). Each must
+   * normalize to a failed result row, and neither may reappear as `tool_use`.
+   */
+  const runTerminalToolArm = (id, sessionId) => {
+    emitPhase(sessionId, 'preparing');
+    for (const status of ['cancelled', 'error']) {
+      const toolCallId = `chatcmpl-tool-${status}-${randomUUID().replaceAll('-', '').slice(0, 8)}`;
+      notify(sessionId, {
+        sessionUpdate: 'tool_call', toolCallId, status: 'in_progress',
+        rawInput: { command: `echo ${status}` },
+        _meta: { 'codebuddy.ai/toolName': 'Bash' },
+      });
+      notify(sessionId, {
+        sessionUpdate: 'tool_call_update', toolCallId, status,
+        rawOutput: { type: 'text', text: `${status} by the agent` },
+      });
+    }
+    finishTurn(id, sessionId, { body: 'TERMINAL TOOLS' });
+  };
+
+  /**
+   * One call opened and never settled: the agent finishes the turn without a
+   * result. This is the shape an abort/crash leaves on the wire.
+   */
+  const runNoResultToolArm = (id, sessionId) => {
+    emitPhase(sessionId, 'preparing');
+    const toolCallId = `chatcmpl-tool-open-${randomUUID().replaceAll('-', '').slice(0, 8)}`;
+    notify(sessionId, {
+      sessionUpdate: 'tool_call', toolCallId, status: 'in_progress',
+      title: 'Bash', rawInput: { command: 'sleep 1000' },
+      _meta: { 'codebuddy.ai/toolName': 'Bash' },
+    });
+    emitPhase(sessionId, 'model_done');
+    finishTurn(id, sessionId, { body: 'TURN ENDED' });
+  };
+
   const runPlainTurn = (id, session, sessionId, text) => {
     emitPhase(sessionId, 'preparing');
     emitPhase(sessionId, 'model_requesting');
@@ -461,6 +510,14 @@ const runAcp = () => {
     // driver-level arm reach the same arm without an image block on the wire.
     if (promptHasImage(params) || text.includes('FAKE_CODEBUDDY_IMAGE')) {
       await runImageArm(id, session, sessionId);
+      return;
+    }
+    if (/\bFAKE_CODEBUDDY_TOOL_CANCELLED\b/.test(text)) {
+      runTerminalToolArm(id, sessionId);
+      return;
+    }
+    if (/\bFAKE_CODEBUDDY_TOOL_NO_RESULT\b/.test(text)) {
+      runNoResultToolArm(id, sessionId);
       return;
     }
     if (/run exactly this bash command/i.test(text)) {

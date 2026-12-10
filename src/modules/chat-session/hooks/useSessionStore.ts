@@ -24,6 +24,11 @@ import { hasReachedCachedTailTimeBoundary, mergeLatestServerPage, mergeOlderServ
 import { findAssistantTextEchoInSameTurnOnServer, isAssistantTextEchoedInSameTurnOnServer, isThinkingEchoedInSameTurnOnServer } from '@/modules/chat-session/utils/session/turnEchoMembership';
 import { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/tokenUsageFreshness';
 import type { SessionMessagesRequestOptions } from '@/modules/chat-session/utils/session/sessionMessagePagination';
+import type { TurnInterruptedReading } from '@/modules/chat-session/utils/session/turnInterruptedRows';
+import {
+  requestSessionHistoryPage,
+  type SessionHistoryPage,
+} from '@/modules/chat-session/hooks/sessionHistoryPage';
 
 // ─── NormalizedMessage (mirrors server/adapters/types.js) ────────────────────
 
@@ -93,6 +98,12 @@ export type SessionSlot = {
   anchorIndex: number;
   tokenUsage: unknown;
   /**
+   * The history read's marker for a turn cut off mid-tool-call, or null. Read
+   * from the full transcript with the run's own state as the gate, so it is
+   * cleared on a live refresh and set once the turn is over.
+   */
+  turnInterrupted: TurnInterruptedReading | null;
+  /**
    * The session's user-turn outline and its readiness. The state machine (idle /
    * loading / ready / not-indexed / error) lives in `sessionOutline.ts`; keeping it
    * here per slot is what lets the rail survive a pane unmount and still know whether
@@ -130,24 +141,21 @@ function createEmptySlot(): SessionSlot {
     // history refresh overwrote the value fetched from the token-usage
     // endpoint with it.
     tokenUsage: undefined,
+    turnInterrupted: null,
     outlineState: createOutlineState(),
     _historyMutationQueue: Promise.resolve(),
   };
 }
 
-type SessionHistoryPage = {
-  messages: NormalizedMessage[];
-  /**
-   * Absolute subscript of `messages[0]` in the full normalized history. The
-   * server returns it so a page carries its own origin instead of leaving the
-   * client to reconstruct one from `total` and an offset that may not describe
-   * the page it just received.
-   */
-  startIndex: number;
-  total: number;
-  hasMore: boolean;
-  tokenUsage?: unknown;
-};
+/**
+ * Applies a read's interruption marker, or clears it when the read said null.
+ * A page that carries no such key (an older server, a test double) leaves the
+ * last reading alone rather than inventing "not interrupted".
+ */
+function applyTurnInterrupted(slot: SessionSlot, page: SessionHistoryPage): void {
+  if (page.turnInterrupted === undefined) return;
+  slot.turnInterrupted = page.turnInterrupted ?? null;
+}
 
 function enqueueHistoryMutation<T>(
   slot: SessionSlot,
@@ -159,36 +167,6 @@ function enqueueHistoryMutation<T>(
     () => undefined,
   );
   return result;
-}
-
-async function requestSessionHistoryPage(
-  sessionId: string,
-  options: SessionMessagesRequestOptions,
-): Promise<SessionHistoryPage> {
-  const response = await api.providers.sessionMessages(sessionId, options, {
-    signal: AbortSignal.timeout(SESSION_HISTORY_REQUEST_TIMEOUT_MS),
-  });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-  const body = await response.json();
-  const data = body?.data ?? body;
-  const messages: NormalizedMessage[] = Array.isArray(data.messages) ? data.messages : [];
-
-  return {
-    messages,
-    // Older servers (and test doubles) do not send an origin; a page that ends
-    // at the tail starts `total - length` rows back.
-    startIndex: typeof data.startIndex === 'number'
-      ? data.startIndex
-      : Math.max(0, (typeof data.total === 'number' ? data.total : messages.length) - messages.length),
-    total: typeof data.total === 'number' ? data.total : messages.length,
-    hasMore: Boolean(data.hasMore),
-    ...(
-      data && typeof data === 'object' && 'tokenUsage' in data
-        ? { tokenUsage: data.tokenUsage }
-        : {}
-    ),
-  };
 }
 
 type SessionWindowPage = {
@@ -1319,6 +1297,8 @@ async function refreshLatestSlotFromServer(
     }
   }
 
+  applyTurnInterrupted(slot, latestPage);
+
   let changed = false;
   if (latestPage.tokenUsage !== undefined) {
     const nextTokenUsage = pickFresherTokenUsage(slot.tokenUsage, latestPage.tokenUsage);
@@ -1425,6 +1405,7 @@ export function useSessionStore() {
 
       try {
         const data = await requestSessionHistoryPage(sessionId, requestOptions);
+        applyTurnInterrupted(slot, data);
         slot.serverMessages = data.messages;
         slot.total = data.total;
         slot.hasMore = data.hasMore;
@@ -2209,6 +2190,7 @@ function liveThoughtRowToExtend(
         slot.attached = true;
         slot.anchorIndex = Math.max(slot.startIndex, slot.endIndex - 1);
         slot.fetchedAt = Date.now();
+        applyTurnInterrupted(slot, data);
         if (data.tokenUsage !== undefined) {
           slot.tokenUsage = pickFresherTokenUsage(slot.tokenUsage, data.tokenUsage);
         }
@@ -2314,6 +2296,8 @@ function liveThoughtRowToExtend(
     getBufferedRealtimeCount,
     getMessages,
     getSessionSlot,
+    /** The latest history read's interrupted-turn marker for one session. */
+    getTurnInterrupted: (sessionId: string) => storeRef.current.get(sessionId)?.turnInterrupted ?? null,
     ensureOutline,
     fetchOutline,
     getOutlineState,

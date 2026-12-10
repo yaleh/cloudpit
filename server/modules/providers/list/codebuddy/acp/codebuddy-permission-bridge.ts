@@ -215,6 +215,23 @@ export type CodebuddyPermissionBridgeDeps = CodebuddyPermissionPolicyOptions & {
   resolveAppSession(providerSessionId: string | undefined, hostId: string): string | null;
   /** The writer the session's turn in flight delivers frames on, or null. */
   writerFor(appSessionId: string): ProviderRuntimeWriter | null;
+  /**
+   * Delivers the rejected tool's failed result row to the turn that is in
+   * flight NOW, and closes that call in the turn's own open-call set.
+   *
+   * This is the turn-scoped settlement: a session-level "last reject" cannot
+   * tell turn 1's denial from turn 2, and the turn outcome is not a reliable
+   * trigger (a real reject arrives as `CANCELLED`). An absent callback (or no
+   * live writer) means the row cannot be delivered; the turn-end sweep still
+   * closes anything left open.
+   */
+  settleRejectedTool?: (rejected: {
+    appSessionId: string;
+    requestId: string;
+    toolCallId: string | null;
+    toolName: string;
+    decidedBy: ResolvedCodebuddyPermission['decidedBy'];
+  }) => void;
 };
 
 /** The resolution function one request's answer is written through. */
@@ -518,6 +535,17 @@ export class CodebuddyPermissionBridge {
       records.shift();
     }
     this.resolvedBySession.set(appSessionId, records);
+    // A reject is settled HERE, at the decision, not at the turn's outcome: the
+    // row must appear even when the agent reports the turn as plain CANCELLED.
+    if (action === 'reject') {
+      this.deps.settleRejectedTool?.({
+        appSessionId,
+        requestId,
+        toolCallId,
+        toolName,
+        decidedBy,
+      });
+    }
   }
 
   /** Records one notification and hands it to the user-notification channels. */
