@@ -1,0 +1,336 @@
+{
+  "scenario": "agy-cost-panel-historical-usage",
+  "description": "A reopened historical agy session (416 planner steps, v4.1flash) must render numeric /cost rows derived from the transcript aggregation: whole-session input/output/cache and the newest step's occupancy against its 200,000 window. Rows are read from the panel's own data-cost-* declarations.",
+  "baseUrl": "http://127.0.0.1:5199",
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "mockGateway": {
+    "used": false,
+    "requests": 0
+  },
+  "ok": true,
+  "failedStep": null,
+  "stepCount": 1,
+  "durationMs": 6253,
+  "checkpoints": [
+    {
+      "step": 1,
+      "file": "/data/home/yale/work/claudecodeui-worktrees/agy-historical-token-usage/tmp/ii-agy-token-usage/ui-cost/step-1-open-cost-panel.png"
+    }
+  ],
+  "steps": [
+    {
+      "index": 1,
+      "action": "open:cost-panel",
+      "ok": true,
+      "failures": [],
+      "checkpoint": true,
+      "screenshot": "/data/home/yale/work/claudecodeui-worktrees/agy-historical-token-usage/tmp/ii-agy-token-usage/ui-cost/step-1-open-cost-panel.png",
+      "reading": {
+        "route": "/session/94dc5777-73cb-4d6f-9fb7-bf26e2d30946",
+        "sidebar": {
+          "mounted": true,
+          "rows": [
+            {
+              "sessionId": "ac0c2f9a-be07-4cc2-98b5-edccd8449c11",
+              "title": "WorkBuddy 与 DeepSeek Harness CLI 本地部署",
+              "lastActivity": "2026-12-10T17:37:42.921Z",
+              "ageText": "<1m"
+            },
+            {
+              "sessionId": "26dbd1f2-d2b4-430a-9a89-00371c7a01db",
+              "title": "并发任务只有一个",
+              "lastActivity": "2026-12-10T16:25:23.121Z",
+              "ageText": "1hr"
+            },
+            {
+              "sessionId": "0a36a723-91b7-42b8-88b0-1452c2444877",
+              "title": "codebuddy 支持实现改进方案",
+              "lastActivity": "2026-12-10T16:00:36.664Z",
+              "ageText": "1hr"
+            },
+            {
+              "sessionId": "9e17d3e3-77e9-4405-bca1-2fd6f0eb7a97",
+              "title": "pwd",
+              "lastActivity": "2026-12-10T15:32:15.303Z",
+              "ageText": "2hr"
+            },
+            {
+              "sessionId": "0b21d99b-5d89-40ef-98c7-210650e6d43b",
+              "title": "Untitled DSH Session",
+              "lastActivity": "2026-12-10T15:30:39.634Z",
+              "ageText": "2hr"
+            },
+            {
+              "sessionId": "cb4cc44a-3600-4719-b042-419b3ab5536f",
+              "title": "pwd",
+              "lastActivity": "2026-12-10T15:01:39.152Z",
+              "ageText": "2hr"
+            },
+            {
+              "sessionId": "9d2baf0f-8420-433c-a8a1-984c786e39e1",
+              "title": "Cloudpit 更名后 claudecodeui 残留",
+              "lastActivity": "2026-12-10T14:52:20.514Z",
+              "ageText": "2hr"
+            },
+            {
+              "sessionId": "94dc5777-73cb-4d6f-9fb7-bf26e2d30946",
+              "title": "用 mcp 浏览器观察本项目的 agy",
+              "lastActivity": "2026-12-10T14:16:58.689Z",
+              "ageText": "3hr"
+            },
+            {
+              "sessionId": "beb9c041-b0e4-4635-a588-bd2946adc217",
+              "title": "Running sessions 点击重载问题",
+              "lastActivity": "2026-12-10T14:09:34.570Z",
+              "ageText": "3hr"
+            },
+            {
+              "sessionId": "ae4891a4-8063-45f3-b960-4bdbf82798c5",
+              "title": "检查本项目最近 2 天关于 codebuddy",
+              "lastActivity": "2026-12-10T13:33:51.824Z",
+              "ageText": "4hr"
+            },
+            {
+              "sessionId": "7e1c4e98-b077-4744-9599-1866fb4a07d3",
+              "title": "检查会话 94dc5777-73cb-4d6f-9fb7-bf26e2d30946 。刚才我尝试输入，但页面显示错误： ---",
+              "lastActivity": "2026-12-10T12:29:33.773Z",
+              "ageText": "5hr"
+            },
+            {
+              "sessionId": "5c378016-f7aa-485b-835d-63aedae3f477",
+              "title": "Drivers 执行记录任务建议",
+              "lastActivity": "2026-12-10T09:50:23.484Z",
+              "ageText": "7hr"
+            },
+            {
+              "sessionId": "5c75296c-d640-4d51-9fb0-6206305cf5df",
+              "title": "Claude Code 浏览器 MCP",
+              "lastActivity": "2026-12-10T09:32:15.021Z",
+              "ageText": "8hr"
+            },
+            {
+              "sessionId": "aefaa804-6af6-467c-9467-0e170e191a19",
+              "title": "GOAL-059 退出条件小节",
+              "lastActivity": "2026-12-10T09:10:47.059Z",
+              "ageText": "8hr"
+            },
+            {
+              "sessionId": "c7fcdf77-815d-4e3d-a986-921482dbe798",
+              "title": "Cloudpit 会话 input history 面板为空",
+              "lastActivity": "2026-12-10T08:34:31.955Z",
+              "ageText": "9hr"
+            },
+            {
+              "sessionId": "78ae7cc0-089f-4710-bde4-8cd6820e3a92",
+              "title": "session-lifecycle-scenario.spec.ts 测试间隔",
+              "lastActivity": "2026-12-10T08:29:12.280Z",
+              "ageText": "9hr"
+            },
+            {
+              "sessionId": "b9c84214-185d-4ee3-9687-ee158da1ea5b",
+              "title": "Cloudpit 服务 404 错误",
+              "lastActivity": "2026-12-10T06:30:31.076Z",
+              "ageText": "11hr"
+            },
+            {
+              "sessionId": "4bcaf9b6-4cca-405d-a1db-e557294dda72",
+              "title": "请只读检查当前用户安装的 codebuddy，并参考 docs/coding-agent-integration-guide.md 讨论如何为本项目增加对",
+              "lastActivity": "2026-12-10T06:09:47.310Z",
+              "ageText": "11hr"
+            },
+            {
+              "sessionId": "3d6dbf19-327d-4be6-ad3e-3c52cae6fcb6",
+              "title": "编辑框 @coding- 文件提示",
+              "lastActivity": "2026-12-10T06:06:14.041Z",
+              "ageText": "11hr"
+            },
+            {
+              "sessionId": "52c82f7f-0711-44e8-92a8-f5ae88faa418",
+              "title": "@coding- 文件提示",
+              "lastActivity": "2026-12-10T04:05:16.728Z",
+              "ageText": "13hr"
+            }
+          ]
+        },
+        "quayPulse": {
+          "open": false,
+          "transcript": null,
+          "taskIds": [],
+          "goalIds": []
+        },
+        "cockpit": {
+          "view": null,
+          "focus": null,
+          "focusLabel": null,
+          "wallObjects": [],
+          "echo": null,
+          "cards": null
+        },
+        "settings": null,
+        "codexProviders": {
+          "open": false,
+          "status": null,
+          "error": null,
+          "count": 0,
+          "ids": [],
+          "tokenSet": [],
+          "warnings": [],
+          "responsesOnly": null,
+          "modelProvider": null,
+          "modelProviderOptions": [],
+          "modelLibraryStatus": null,
+          "modelLibraryNotice": null,
+          "modelLibraryError": null,
+          "modelIds": [],
+          "modelLabels": [],
+          "importOpen": false,
+          "importStatus": null,
+          "importCount": 0,
+          "importIds": [],
+          "importBindable": [],
+          "importDirectory": null,
+          "importEnvKeys": [],
+          "importBaseUrls": [],
+          "importWireApis": [],
+          "importError": null
+        },
+        "agyProfiles": {
+          "open": false,
+          "status": null,
+          "error": null,
+          "path": null,
+          "official": null,
+          "rows": [],
+          "empty": false
+        },
+        "chat": {
+          "messages": [
+            {
+              "role": "assistant",
+              "text": "任务 B 的 （待外部） 标注放在行首，但门禁要求它放在「首行行尾」。重写该条 AC 行。"
+            },
+            {
+              "role": "assistant",
+              "text": "任务 B 的标注现在已合规，status: clean。我把证据文件收进仓库，并提交这两条任务。"
+            },
+            {
+              "role": "assistant",
+              "text": "两条任务文件已由 driver 分别提交，git status 只剩新增的证据文件。提交它。"
+            },
+            {
+              "role": "assistant",
+              "text": "任务 B 的 status: clean 是我在重写后自己跑 ready-pool-check 得到的读数；driver 上一次评估（14:15:59Z）比重写（14:16:03Z）早 4 秒，下一轮会正常晋级。现在把提案里那句「建议单独开一条任务」改成指向实际任务。"
+            },
+            {
+              "role": "assistant",
+              "text": "这两条任务都已立案，而且都被 promotion driver 机械晋升到了 ready。 gap-agy-builtin-model-catalog-stale — ready task 这次立案时，我重跑了一次 agy models 核对（1.5.28）；这次输出已经作为原始捕获存入 agy-models-1.5.28.txt。核对结果有一点比我上一轮报告时更强：agy models 的 21 行与同一台机器上 session/new 回带的 models.availableModels 逐行同序、同集合。因此，set_model 拒绝某个 id 时可以当作权威读数，不再只是“某一次命令的输出”。 同一份日志里，set_model 的两种结果并排出现：gemini-4-hydrogen-high（id=3）与 -low（id=4）都返回 -32602，gemini-4-neon（id=5）与 v4.1flash-tc（id=7）都返回 {}。 排查时我还发现两件事，已经一同写入任务： 失效的兜底表本身就是一条坏路径。它平时不参与流程，只在 listModels() 抛错、超时或返回空时生效；但它一旦生效，就会把必然被拒绝的 id 交出去。agyDefaultBuiltinModel 在未注入 catalog 时会用这张表把 custom id 正规化到 DEFAULT，而这个 DEFAULT 现在就是 gemini-4-hydrogen-high；接着 host driver 把它当作 builtinFallback 交给 agy-turn-model-resolution，在 official 路由下直接对 set_model 使用——“修复路径”却制造了它本来要避免的那个 -32602。 同一个机制在前端还有一个触点：providerFallbacks.ts:38 的 FALLBACK_DEFAULT_MODEL.agy 也是同一个旧 id。因此 AC 要求这两处一起改，否则仍会有一个入口返回旧 id。 AC 里最要紧的一条是：新增的 agy-builtin-models.test.ts 要读取证据捕获文件来断言常量，并且捕获文件缺失时测试应当失败，不能跳过。这样“表格随 CLI 漂移”就会变成红测，不会变成静默过期。DoD 要求在 CLI 缺失的真实路径上跑一次，并让真实 CLI 回 {}——“常量改了字面量”或“单测绿”都不算数。 gap-agy-live-token-budget-frame — ready task 按你指定的选项 A 立案：把 usage_update 归一到 token_budget 形状，复用 msg.text === 'token_budget' 通道，目标形状照抄 buildTokenBudget（claude-runtime.provider.ts:1248-1270），不新增客户端字段名。 两条断言按原样进入 AC，并且都指定了验证位置： 对于 used === 0，必须在归一化层断言（normalizeAgyAcpUpdate(...).filter(m => m.text === 'token_budget').length === 0），并同时断言 status:'usage' 帧仍然是 1 条；这样就不会让服务端悄悄静默，同时也能让前端去重无法代劳。 tokenBudget.used === usage.totalTokens 以 08 号日志里的 11288 / 12068 / 12132 三组实测值做表驱动断言，而不只靠一条合成样本。 另外补了两条你没有点名但同属这个机制的断言：当 size 缺失时，total 回退到 resolveContextWindow()，并且不编造 100% 占用率；以及 agy 会话中“非当前会话的 budget 不得覆盖当前会话 chip”的用例。 关于 （待外部） 与两条提交 这条真实页面验证的 AC，我按仓库的失败即拒绝的 gate 要求，把标注放在行尾，并写成“该行只能由人 yale 写入（待外部）”。第一次我把它放在行首，promotion driver 判定 unsatisfiableUnannotatedAc 后跳过；修正后，driver 在下一轮把它晋升为 ready。 有一处需要你知道：任务 B 的 status: clean 是我自己运行 ready-pool-check 得到的读数；而 driver 那一次评估比重写文件早 4 秒，所以，不要把“我确认过 clean”当成 driver 的结论——证据是它随后确实自己把 B 晋升到了 ready。 两条任务文件由 driver 直接提交；我另外提交了两个 commit：ec394ff8e（收进 agy models 捕获）和 423cc2ae0（把提案里“建议单独开一条任务”改成指向实际任务 id，并给 D4 加立案回指）。工作树干净。 要现在启动 worker 让它们跑起来，还是先留在队列里？"
+            }
+          ],
+          "composerText": ""
+        },
+        "composerDisabled": false,
+        "draftRewrite": {
+          "state": "absent",
+          "available": false,
+          "candidate": ""
+        },
+        "providerGroups": [],
+        "providerGroupModels": {},
+        "selectedProvider": null,
+        "selectedModel": null,
+        "costPanel": {
+          "open": true,
+          "accountingNote": "Cache accountingThe Antigravity transcript reports input_tokens and cache_read_tokens separately. This reader folds cache reads into input, so the input shown here is the whole prompt, not just its uncached remainder; the cache row is a breakdown of input, never additional tokens.",
+          "cacheHitRatio": "97%",
+          "segments": [
+            {
+              "key": "fresh",
+              "percent": 2.995873871930995
+            },
+            {
+              "key": "cacheRead",
+              "percent": 97.004126128069
+            }
+          ],
+          "rows": [
+            {
+              "label": "Total tokens used",
+              "value": "33,864,516",
+              "role": null
+            },
+            {
+              "label": "Cache hit rate",
+              "value": "97%",
+              "role": "cache-hit-ratio"
+            },
+            {
+              "label": "Input tokens",
+              "value": "33,395,231",
+              "role": null
+            },
+            {
+              "label": "Cached input tokens",
+              "value": "32,394,752",
+              "role": null
+            },
+            {
+              "label": "Output tokens",
+              "value": "469,285",
+              "role": null
+            },
+            {
+              "label": "Input tokens",
+              "value": "123,238",
+              "role": null
+            },
+            {
+              "label": "Cached input tokens",
+              "value": "122,880",
+              "role": null
+            },
+            {
+              "label": "Output tokens",
+              "value": "1,209",
+              "role": null
+            },
+            {
+              "label": "Total tokens",
+              "value": "124,447",
+              "role": null
+            },
+            {
+              "label": "Context used",
+              "value": "124,447",
+              "role": null
+            },
+            {
+              "label": "Window capacity",
+              "value": "200,000",
+              "role": null
+            }
+          ]
+        },
+        "activeView": null,
+        "views": [],
+        "focusables": [],
+        "focus": null,
+        "focusLabel": null,
+        "tray": [],
+        "history": [],
+        "zoomStack": [],
+        "lastConfirmed": null,
+        "lastInputPack": null,
+        "inputPackSeamBuilds": 0,
+        "timings": {
+          "totalMs": 2719.2000000476837,
+          "steps": []
+        },
+        "draftRewriteRequests": 0,
+        "debugLogLines": 391
+      }
+    }
+  ]
+}

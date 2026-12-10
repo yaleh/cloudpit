@@ -486,7 +486,10 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     supportsFiles: false,
     supportsAbort: true,
     supportsPermissionRequests: true,
-    supportsTokenUsage: false,
+    // The transcript records input/cache/output on every planner step, and
+    // `AgyTokenUsageProvider` aggregates them into the historical reading the
+    // `/token-usage` route and the history page both consume.
+    supportsTokenUsage: true,
     supportsEffort: false,
     supportsMessageEditing: false,
     supportsSessionForking: false,
