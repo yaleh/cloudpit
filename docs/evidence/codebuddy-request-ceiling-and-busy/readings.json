@@ -103,6 +103,19 @@
     "busySecondOccurrences": 0,
     "containsSleepFortyFive": 7,
     "containsNextMarker": 2,
-    "note": "the real CodeBuddy 2.190.0 conversation log; the queued second message never reached the model"
+    "note": "the real CodeBuddy 2.190.0 conversation log; the queued second message never reached the model",
+    "serverLogLine": ""
+  },
+  "artifacts": {
+    "readings": "docs/evidence/codebuddy-request-ceiling-and-busy/readings.json",
+    "wireFrames": "docs/evidence/codebuddy-request-ceiling-and-busy/ws-frames.jsonl",
+    "serverLog": "docs/evidence/codebuddy-request-ceiling-and-busy/server-log.txt",
+    "transcript": "docs/evidence/codebuddy-request-ceiling-and-busy/real-codebuddy-transcript.jsonl",
+    "screenshots": [
+      "01-progress-outlives-ceiling.png",
+      "02-busy-queued-not-sent.png",
+      "03-idle-error-visible.png",
+      "04-next-turn-after-idle.png"
+    ]
   }
 }

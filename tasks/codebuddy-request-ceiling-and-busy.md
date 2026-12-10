@@ -46,10 +46,10 @@ depends_on:
 
 ## Evidence
 
-真实 `codebuddy 2.190.0` + 本 worktree 构建的真实 app（isolated HOME/DB/port，`health.buildSha=e58efbc888a50b813b682bb5a01901d183f6df89` = HEAD），`CODEBUDDY_ACP_TURN_IDLE_TIMEOUT_MS=20000`。全部读数与截图在 `docs/evidence/codebuddy-request-ceiling-and-busy/`（`readings.json`, `ws-frames.jsonl`, `server.log`, `real-codebuddy-transcript.jsonl`, `probe.mjs`, 4 张 PNG）。
+真实 `codebuddy 2.190.0` + 本 worktree 构建的真实 app（isolated HOME/DB/port，`health.buildSha=e58efbc888a50b813b682bb5a01901d183f6df89` = HEAD），`CODEBUDDY_ACP_TURN_IDLE_TIMEOUT_MS=20000`。全部读数与截图在 `docs/evidence/codebuddy-request-ceiling-and-busy/`（`readings.json`, `ws-frames.jsonl`, `server-log.txt`, `real-codebuddy-transcript.jsonl`, `probe.mjs`, 4 张 PNG）。
 
 1. **progress 不被杀**：5 个连续 Bash 调用（每个 `sleep 1`）的回合 `wallMs=24905`（> 20000ms idle ceiling），期间相邻 WS 帧最大间隔 `maxFrameGapMs=2839`（< ceiling），`errorRows=0`，最终 `PROGRESS_e0fb5ec9` 可见 → `01-progress-outlives-ceiling.png`。回合因持续的 `session/update` 续期而活过 ceiling。
-2. **idle 可见错误 + 进程存活 + 下一轮正常**：`sleep 45` 回合静默超过 ceiling；WS 帧 `kind:"error"`, `code:"CODEBUDDY_TURN_IDLE_TIMEOUT"`, content `codebuddy ACP session/prompt made no progress for 20000ms (idle ceiling)`，紧随 `kind:"complete"`, `exitCode:1`；页面显示该错误与其 code → `03-idle-error-visible.png`；host pid `3624635` `processAlive=true`；下一轮 `NEXT_OK_e0fb5ec9` 在同一 pid 上正常结束（`completeSuccessFrames=1`, `errorFramesAdded=0`, 拼接的 `stream_delta` 含该词）→ `04-next-turn-after-idle.png`。server.log 记录 `[codebuddy] prompt failed session=...: codebuddy ACP session/prompt made no progress for 20000ms (idle ceiling)`。
+2. **idle 可见错误 + 进程存活 + 下一轮正常**：`sleep 45` 回合静默超过 ceiling；WS 帧 `kind:"error"`, `code:"CODEBUDDY_TURN_IDLE_TIMEOUT"`, content `codebuddy ACP session/prompt made no progress for 20000ms (idle ceiling)`，紧随 `kind:"complete"`, `exitCode:1`；页面显示该错误与其 code → `03-idle-error-visible.png`；host pid `3624635` `processAlive=true`；下一轮 `NEXT_OK_e0fb5ec9` 在同一 pid 上正常结束（`completeSuccessFrames=1`, `errorFramesAdded=0`, 拼接的 `stream_delta` 含该词）→ `04-next-turn-after-idle.png`。`server-log.txt` 记录 `[codebuddy] prompt failed session=...: codebuddy ACP session/prompt made no progress for 20000ms (idle ceiling)`。
 3. **busy 输入**：第一轮未结束时发 `BUSY_SECOND_e0fb5ec9`，页面不把它标成已发送，而是显示 `QUEUED · Will send when this finishes` 的可编辑/可删除卡片（消息内容保留）→ `02-busy-queued-not-sent.png`；真实 CodeBuddy 会话日志 `real-codebuddy-transcript.jsonl` 中 `BUSY_SECOND` 出现 **0** 次，证明第二个 prompt 从未到达模型。
 
 负控制（AC7）：把 progress 续期条件临时关掉（`if (false && idleTimeoutMs !== undefined && progressSessionId !== null)`）后 AC1 红（`AssertionError: a progressing turn must reach its own end_turn — null !== 'end_turn'`，其余 4 条仍绿）；恢复后 5/5 绿。
@@ -80,7 +80,7 @@ L_G server-import-cycle-budget: cycles=0, unresolvedInternalBudget=19, staticFil
 - server/shared/tests/architecture-ratchet.baseline.json
 - docs/evidence/codebuddy-request-ceiling-and-busy/readings.json
 - docs/evidence/codebuddy-request-ceiling-and-busy/ws-frames.jsonl
-- docs/evidence/codebuddy-request-ceiling-and-busy/server.log
+- docs/evidence/codebuddy-request-ceiling-and-busy/server-log.txt
 - docs/evidence/codebuddy-request-ceiling-and-busy/real-codebuddy-transcript.jsonl
 - docs/evidence/codebuddy-request-ceiling-and-busy/probe.mjs
 - docs/evidence/codebuddy-request-ceiling-and-busy/01-progress-outlives-ceiling.png
