@@ -43,6 +43,7 @@ export type UserPreferences = {
   opencodePermissions: unknown;
   agyPermissions: unknown;
   codebuddyPermissions: unknown;
+  dshPermissions: unknown;
   codeEditorSettings: unknown;
   uiPreferences: unknown;
   selectedProvider: string;
@@ -172,6 +173,7 @@ export const MCP_PROVIDER_NAMES: Record<McpProvider, string> = {
   opencode: 'OpenCode',
   agy: 'Antigravity',
   codebuddy: 'CodeBuddy',
+  dsh: 'DeepSeek',
 };
 
 /** Scopes each provider can install an MCP server into; drives the scope selector and validation. */
@@ -188,6 +190,10 @@ export const MCP_SUPPORTED_SCOPES: Record<McpProvider, McpScope[]> = {
   // does not model them yet, so the selector must not offer a write it cannot
   // read back.
   codebuddy: ['user'],
+  // DSH receives MCP servers only as `session/new` params; the app-owned
+  // declaration is the user-scope `~/.agents/mcp_config.json`, so no
+  // project/local DSH config exists to write.
+  dsh: ['user'],
 };
 
 /** Transports each provider can talk to an MCP server over; drives the transport selector and validation. */
@@ -200,6 +206,9 @@ export const MCP_SUPPORTED_TRANSPORTS: Record<McpProvider, McpTransport[]> = {
   // `initialize` advertises mcpCapabilities {http, sse} and `mcp add -t` accepts
   // all three; the user-scope file stores `type` verbatim (proposal §5).
   codebuddy: ['stdio', 'http', 'sse'],
+  // DSH's ACP `initialize` advertises mcpCapabilities {http:true}; the store
+  // accepts exactly the stable stdio and Streamable-HTTP declarations.
+  dsh: ['stdio', 'http'],
 };
 
 /** Transports offered when configuring a global (provider-agnostic) MCP server. */
@@ -215,6 +224,9 @@ export const MCP_SUPPORTS_WORKING_DIRECTORY: Record<McpProvider, boolean> = {
   // The user-scope file stores no working-directory key; the CLI's own entries
   // carry only type/command/args/env.
   codebuddy: false,
+  // The app-owned `~/.agents/mcp_config.json` declaration carries no cwd; the
+  // ACP `session/new` params are the only place DSH sees a server.
+  dsh: false,
 };
 
 // ---------------------------
@@ -287,6 +299,7 @@ export const PROVIDER_PERMISSION_PREFERENCE_KEYS: Record<LLMProvider, UserPrefer
   opencode: 'opencodePermissions',
   agy: 'agyPermissions',
   codebuddy: 'codebuddyPermissions',
+  dsh: 'dshPermissions',
 };
 
 // ---------------------------
@@ -374,7 +387,7 @@ export type ProviderDescriptor = {
 };
 
 /** The order the model picker lists assistants in. */
-export const PROVIDER_ORDER: readonly LLMProvider[] = ['claude', 'codex', 'cursor', 'opencode', 'codebuddy', 'agy'];
+export const PROVIDER_ORDER: readonly LLMProvider[] = ['claude', 'codex', 'cursor', 'opencode', 'codebuddy', 'agy', 'dsh'];
 
 /** One row per selectable provider; see {@link ProviderDescriptor}. */
 export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
@@ -479,6 +492,26 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     residentShellClosed: true,
     // `set_model` echoes arbitrary ids and the catalog is CodeBuddy's own; the
     // library must not offer a custom-model form (server answers 409).
+    modelConfigKind: 'none',
+    modelEnvGatewayTemplate: false,
+    supportsCustomModels: false,
+    showsUpstreamProviderRegistry: false,
+  },
+  dsh: {
+    displayName: 'DeepSeek',
+    vendorLabel: 'DeepSeek',
+    loginTitle: 'DeepSeek CLI Login',
+    // DSH signs in through the credential document its ACP profile reads; the
+    // bare CLI is the command a person runs, and the login dialog only prints it.
+    loginCommand: 'dsh',
+    messageLabelKey: 'messageTypes.dsh',
+    messageLabelDefault: 'DeepSeek',
+    stripsProposedPlanEnvelope: false,
+    // Resident-only: the multiplexed ACP process owns the conversation, so a
+    // Shell resuming it would be a second process against the same journal.
+    residentShellClosed: true,
+    // `set_config_option` accepts only the runtime's own advertised values, so
+    // the library must not persist a row this adapter cannot select.
     modelConfigKind: 'none',
     modelEnvGatewayTemplate: false,
     supportsCustomModels: false,

@@ -325,6 +325,9 @@
       },
       "agy": {
         "description": "Googles Antigravity KI-Programmierassistent"
+      },
+      "dsh": {
+        "description": "DeepSeek KI-Assistent"
       }
     },
     "connectionStatus": "Verbindungsstatus",
@@ -420,7 +423,8 @@
       "claude": "Model Context Protocol-Server stellen Claude zusätzliche Werkzeuge und Datenquellen zur Verfügung",
       "cursor": "Model Context Protocol-Server stellen Cursor zusätzliche Werkzeuge und Datenquellen zur Verfügung",
       "codex": "Model Context Protocol-Server stellen Codex zusätzliche Werkzeuge und Datenquellen zur Verfügung",
-      "agy": "Model Context Protocol-Server stellen Antigravity zusätzliche Tools und Datenquellen bereit"
+      "agy": "Model Context Protocol-Server stellen Antigravity zusätzliche Tools und Datenquellen bereit",
+      "dsh": "Model Context Protocol-Server stellen DeepSeek zusätzliche Werkzeuge und Datenquellen zur Verfügung"
     },
     "addButton": "MCP-Server hinzufügen",
     "empty": "Keine MCP-Server konfiguriert",

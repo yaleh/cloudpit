@@ -325,6 +325,9 @@
       },
       "agy": {
         "description": "Google Antigravity の AI コーディングアシスタント"
+      },
+      "dsh": {
+        "description": "DeepSeek AIアシスタント"
       }
     },
     "connectionStatus": "接続状態",
@@ -420,7 +423,8 @@
       "claude": "Model Context Protocolサーバーは、Claudeに追加のツールやデータソースを提供します",
       "cursor": "Model Context Protocolサーバーは、Cursorに追加のツールやデータソースを提供します",
       "codex": "Model Context Protocolサーバーは、Codexに追加のツールやデータソースを提供します",
-      "agy": "Model Context Protocol サーバーは Antigravity に追加のツールとデータソースを提供します"
+      "agy": "Model Context Protocol サーバーは Antigravity に追加のツールとデータソースを提供します",
+      "dsh": "Model Context Protocolサーバーは、DeepSeekに追加のツールやデータソースを提供します"
     },
     "addButton": "MCPサーバーを追加",
     "empty": "MCPサーバーは設定されていません",

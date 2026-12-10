@@ -15,6 +15,7 @@ const AGENT_NAMES: Record<AgentProvider, string> = {
   opencode: 'OpenCode',
   agy: 'Antigravity',
   codebuddy: 'CodeBuddy',
+  dsh: 'DeepSeek',
 };
 
 /** Rendered by AgentsSettingsTab to pick which agent provider the tab is configuring. */

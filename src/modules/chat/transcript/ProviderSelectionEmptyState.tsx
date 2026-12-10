@@ -436,6 +436,10 @@ export default function ProviderSelectionEmptyState({
                   model: providerModels.codebuddy,
                   defaultValue: "Ready to use CodeBuddy with {{model}}",
                 }),
+                dsh: t("providerSelection.readyPrompt.dsh", {
+                  model: providerModels.dsh,
+                  defaultValue: "Ready to use DeepSeek with {{model}}",
+                }),
               }[provider]
             }
           </p>

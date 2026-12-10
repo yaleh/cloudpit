@@ -107,6 +107,7 @@ const PROVIDER_MODELS: Record<LLMProvider, string> = {
   opencode: '',
   agy: '',
   codebuddy: '',
+  dsh: '',
 };
 
 type EmptyStateProps = React.ComponentProps<typeof ProviderSelectionEmptyState>;

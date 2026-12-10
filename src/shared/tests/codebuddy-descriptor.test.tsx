@@ -83,7 +83,7 @@ afterEach(() => {
 });
 
 test('(a) PROVIDER_ORDER and the descriptor table carry codebuddy', () => {
-  assert.deepEqual([...PROVIDER_ORDER], ['claude', 'codex', 'cursor', 'opencode', 'codebuddy', 'agy']);
+  assert.deepEqual([...PROVIDER_ORDER], ['claude', 'codex', 'cursor', 'opencode', 'codebuddy', 'agy', 'dsh']);
 
   const descriptor = PROVIDER_DESCRIPTORS.codebuddy;
   assert.equal(descriptor.displayName, 'CodeBuddy');

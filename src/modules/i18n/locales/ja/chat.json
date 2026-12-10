@@ -20,7 +20,8 @@
     "codex": "Codex",
     "debug": "Debug Agent",
     "agy": "Antigravity",
-    "codebuddy": "CodeBuddy"
+    "codebuddy": "CodeBuddy",
+    "dsh": "DeepSeek"
   },
   "tools": {
     "settings": "ツール設定",
@@ -215,7 +216,8 @@
       "codex": "{{model}}でCodexを使用する準備ができました。下にメッセージを入力してください。",
       "default": "上からプロバイダーを選択して開始してください",
       "agy": "{{model}} で {{provider}} を使用する準備ができました。下にメッセージを入力してください。",
-      "codebuddy": "{{model}} で CodeBuddy を使用する準備ができました。下にメッセージを入力してください。"
+      "codebuddy": "{{model}} で CodeBuddy を使用する準備ができました。下にメッセージを入力してください。",
+      "dsh": "{{model}} で DeepSeek を使用する準備ができました。下にメッセージを入力してください。"
     },
     "pressToSearch": "<kbd>{{shortcut}}</kbd> を押してセッション、ファイル、コミットを検索"
   },

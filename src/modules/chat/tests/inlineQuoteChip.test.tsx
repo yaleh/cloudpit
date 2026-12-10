@@ -329,8 +329,11 @@ describe('locale key sets', () => {
   // Re-measured again on 2026-12-10 when the codebuddy provider registered its
   // `messageTypes.codebuddy`, permission-mode labels and ready prompt in every
   // locale (task codebuddy-provider-m4-frontend-capabilities).
-  const EN_KEY_SET_DIGEST = '610f2ed986bd9d594cef1ae61f845d8d49dd10b81e9b8405c912c6ee43ff1688';
-  const ZH_KEY_SET_DIGEST = 'b051acc018a06a8dd192d52c11832cb558416271a01db51d5ad3726d02798eae';
+  // Re-measured again on 2026-12-10 when the dsh provider registered its
+  // `messageTypes.dsh` and ready prompt in every locale (task
+  // dsh-provider-m3-frontend-capabilities).
+  const EN_KEY_SET_DIGEST = '88ee96a283bf50af8f23dbc882f2e8bf8156c598ca909fbfc38f4a643aaa017a';
+  const ZH_KEY_SET_DIGEST = 'e7c0ee0d494d4b4a019eefdb07303769380493ca25ef4cd8463f5132f8d82ebc';
   it('keeps the en and zh-CN key sets unchanged', () => {
     assert.equal(digestOf(enChat), EN_KEY_SET_DIGEST, 'en key set unchanged');
     assert.equal(digestOf(zhChat), ZH_KEY_SET_DIGEST, 'zh-CN key set unchanged');

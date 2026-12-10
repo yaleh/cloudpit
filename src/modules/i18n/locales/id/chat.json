@@ -21,7 +21,8 @@
     "debug": "Debug Agent",
     "opencode": "OpenCode",
     "agy": "Antigravity",
-    "codebuddy": "CodeBuddy"
+    "codebuddy": "CodeBuddy",
+    "dsh": "DeepSeek"
   },
   "tools": {
     "settings": "Pengaturan Tool",
@@ -263,7 +264,8 @@
       "opencode": "Siap menggunakan OpenCode dengan {{model}}. Mulai ketik pesan di bawah.",
       "default": "Pilih provider di atas untuk memulai",
       "agy": "Siap menggunakan {{provider}} dengan {{model}}. Mulai ketik pesan Anda di bawah.",
-      "codebuddy": "Siap menggunakan CodeBuddy dengan {{model}}. Mulai ketik pesan di bawah."
+      "codebuddy": "Siap menggunakan CodeBuddy dengan {{model}}. Mulai ketik pesan di bawah.",
+      "dsh": "Siap menggunakan DeepSeek dengan {{model}}. Mulai ketik pesan di bawah."
     },
     "pressToSearch": "Tekan <kbd>{{shortcut}}</kbd> untuk mencari sesi, file, dan commit",
     "chooseModel": "Pilih model",

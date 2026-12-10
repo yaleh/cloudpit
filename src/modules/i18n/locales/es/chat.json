@@ -21,7 +21,8 @@
     "debug": "Debug Agent",
     "opencode": "OpenCode",
     "agy": "Antigravity",
-    "codebuddy": "CodeBuddy"
+    "codebuddy": "CodeBuddy",
+    "dsh": "DeepSeek"
   },
   "tools": {
     "settings": "Ajustes de herramientas",
@@ -256,7 +257,8 @@
       "opencode": "Listo para usar OpenCode con {{model}}. Escribe tu mensaje abajo.",
       "default": "Selecciona un proveedor arriba para empezar",
       "agy": "Listo para usar {{provider}} con {{model}}. Empieza a escribir tu mensaje abajo.",
-      "codebuddy": "Listo para usar CodeBuddy con {{model}}. Escribe tu mensaje abajo."
+      "codebuddy": "Listo para usar CodeBuddy con {{model}}. Escribe tu mensaje abajo.",
+      "dsh": "Listo para usar DeepSeek con {{model}}. Escribe tu mensaje abajo."
     },
     "pressToSearch": "Pulsa <kbd>{{shortcut}}</kbd> para buscar sesiones, archivos y commits"
   },

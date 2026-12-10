@@ -40,7 +40,7 @@ export default function AgentsSettingsTab({
   ), [selectedAgent]);
 
   const visibleAgents = useMemo<AgentProvider[]>(() => {
-    return ['claude', 'cursor', 'codex', 'opencode', 'agy', 'codebuddy'];
+    return ['claude', 'cursor', 'codex', 'opencode', 'agy', 'codebuddy', 'dsh'];
   }, []);
 
   const agentContextById = useMemo<AgentContextByProvider>(() => ({
@@ -68,6 +68,10 @@ export default function AgentsSettingsTab({
       authStatus: providerAuthStatus.codebuddy,
       onLogin: () => onProviderLogin('codebuddy'),
     },
+    dsh: {
+      authStatus: providerAuthStatus.dsh,
+      onLogin: () => onProviderLogin('dsh'),
+    },
   }), [
     onProviderLogin,
     providerAuthStatus.claude,
@@ -76,6 +80,7 @@ export default function AgentsSettingsTab({
     providerAuthStatus.opencode,
     providerAuthStatus.agy,
     providerAuthStatus.codebuddy,
+    providerAuthStatus.dsh,
   ]);
 
   useEffect(() => {

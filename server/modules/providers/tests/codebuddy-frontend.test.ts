@@ -133,7 +133,7 @@ test('(d) PROVIDER_ORDER, the descriptor and the logo table carry codebuddy', ()
   const order = constants.match(/export const PROVIDER_ORDER: readonly LLMProvider\[\] = \[([^\]]*)\];/)?.[1];
   assert.ok(order, 'PROVIDER_ORDER must be declared');
   const orderIds = [...order.matchAll(/'([^']+)'/g)].map((match) => match[1]);
-  assert.deepEqual(orderIds, ['claude', 'codex', 'cursor', 'opencode', 'codebuddy', 'agy']);
+  assert.deepEqual(orderIds, ['claude', 'codex', 'cursor', 'opencode', 'codebuddy', 'agy', 'dsh']);
 
   const descriptor = constants.match(/\n  codebuddy: \{([\s\S]*?)\n  \},/)?.[1];
   assert.ok(descriptor, 'PROVIDER_DESCRIPTORS must declare a codebuddy row');

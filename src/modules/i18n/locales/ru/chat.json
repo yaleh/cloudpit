@@ -20,7 +20,8 @@
     "codex": "Codex",
     "debug": "Debug Agent",
     "agy": "Antigravity",
-    "codebuddy": "CodeBuddy"
+    "codebuddy": "CodeBuddy",
+    "dsh": "DeepSeek"
   },
   "tools": {
     "settings": "Настройки инструмента",
@@ -218,7 +219,8 @@
       "codex": "Готов использовать Codex с {{model}}. Начните вводить сообщение ниже.",
       "default": "Выберите провайдера выше для начала",
       "agy": "Готово к использованию {{provider}} с {{model}}. Начните вводить сообщение ниже.",
-      "codebuddy": "Готов использовать CodeBuddy с {{model}}. Начните вводить сообщение ниже."
+      "codebuddy": "Готов использовать CodeBuddy с {{model}}. Начните вводить сообщение ниже.",
+      "dsh": "Готов использовать DeepSeek с {{model}}. Начните вводить сообщение ниже."
     },
     "pressToSearch": "Нажмите <kbd>{{shortcut}}</kbd>, чтобы искать сессии, файлы и коммиты"
   },

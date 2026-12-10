@@ -326,6 +326,9 @@
       },
       "agy": {
         "description": "Google Antigravity yapay zeka kodlama asistanı"
+      },
+      "dsh": {
+        "description": "DeepSeek AI asistanı"
       }
     },
     "connectionStatus": "Bağlantı Durumu",
@@ -421,7 +424,8 @@
       "claude": "Model Context Protocol sunucuları Claude'a ek araçlar ve veri kaynakları sağlar",
       "cursor": "Model Context Protocol sunucuları Cursor'a ek araçlar ve veri kaynakları sağlar",
       "codex": "Model Context Protocol sunucuları Codex'e ek araçlar ve veri kaynakları sağlar",
-      "agy": "Model Context Protocol sunucuları Antigravity'ye ek araçlar ve veri kaynakları sağlar"
+      "agy": "Model Context Protocol sunucuları Antigravity'ye ek araçlar ve veri kaynakları sağlar",
+      "dsh": "Model Context Protocol sunucuları DeepSeek'e ek araçlar ve veri kaynakları sağlar"
     },
     "addButton": "MCP Sunucusu Ekle",
     "empty": "Yapılandırılmış MCP sunucusu yok",

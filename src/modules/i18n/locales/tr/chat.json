@@ -20,7 +20,8 @@
     "codex": "Codex",
     "debug": "Debug Agent",
     "agy": "Antigravity",
-    "codebuddy": "CodeBuddy"
+    "codebuddy": "CodeBuddy",
+    "dsh": "DeepSeek"
   },
   "tools": {
     "settings": "Araç Ayarları",
@@ -218,7 +219,8 @@
       "codex": "Codex'i {{model}} ile kullanmaya hazır. Mesajını aşağıya yazmaya başla.",
       "default": "Başlamak için yukarıdan bir sağlayıcı seç",
       "agy": "{{model}} ile {{provider}} kullanıma hazır. Mesajınızı aşağıya yazmaya başlayın.",
-      "codebuddy": "CodeBuddy'yi {{model}} ile kullanmaya hazır. Mesajını aşağıya yazmaya başla."
+      "codebuddy": "CodeBuddy'yi {{model}} ile kullanmaya hazır. Mesajını aşağıya yazmaya başla.",
+      "dsh": "DeepSeek'i {{model}} ile kullanmaya hazır. Mesajını aşağıya yazmaya başla."
     },
     "pressToSearch": "Oturumlarda, dosyalarda ve commit'lerde arama yapmak için <kbd>{{shortcut}}</kbd> tuşlarına bas"
   },

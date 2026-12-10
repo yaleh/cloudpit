@@ -23,6 +23,9 @@ const FALLBACK_PROVIDER_EFFORT_VALUES: Partial<Record<LLMProvider, readonly stri
   // valid Max/Ultra selection from being reset during catalog hydration.
   codex: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'],
   opencode: ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
+  // The measured `reasoning_effort` select values (proposal §3.1); listed before
+  // the runtime catalog loads so a stored effort survives hydration.
+  dsh: ['off', 'low', 'high', 'max'],
 };
 
 const toProviderEffortOptions = (
@@ -37,6 +40,8 @@ const FALLBACK_DEFAULT_MODEL: Record<LLMProvider, string> = {
   agy: 'gemini-4-hydrogen-high',
   // The measured `session/new` currentModelId (proposal §2.2).
   codebuddy: 'hy4std',
+  // The pinned ACP profile's model (proposal §4: `deepseek-v4-flash`).
+  dsh: 'deepseek-v4-flash',
 };
 
 /**
@@ -52,7 +57,7 @@ const AGY_DEFAULT_SERVICE_PROFILE_ID = 'google-official';
  */
 const FOCUS_CATALOG_REFRESH_THROTTLE_MS = 5_000;
 
-const PROVIDERS: LLMProvider[] = ['claude', 'cursor', 'codex', 'opencode', 'codebuddy', 'agy'];
+const PROVIDERS: LLMProvider[] = ['claude', 'cursor', 'codex', 'opencode', 'codebuddy', 'agy', 'dsh'];
 
 /** localStorage key holding the user's default model for one provider. */
 const providerModelStorageKey = (provider: LLMProvider): string => `${provider}-model`;
@@ -92,6 +97,10 @@ const FALLBACK_PERMISSION_MODES: Record<LLMProvider, PermissionMode[]> = {
   agy: ['default', 'acceptEdits', 'plan'], // mirrors PROVIDER_CAPABILITIES.agy
   // Mirrors PROVIDER_CAPABILITIES.codebuddy: the seven `session/new` modes in their advertised order.
   codebuddy: ['default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions', 'fullAccess'],
+  // M0 measured no permission-mode vocabulary; ACP permission requests are
+  // inferred but the approval bridge is M2b, so the neutral default is the only
+  // mode the runtime advertises.
+  dsh: ['default'],
 };
 
 type ProviderCapabilities = {
