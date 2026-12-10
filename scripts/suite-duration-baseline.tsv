@@ -183,6 +183,7 @@
 3400	server/modules/voice-realtime/tests/voice-realtime-silence-tail-suppression.test.ts
 3376	server/modules/mcp-gateway/tests/mcp-error-envelope.test.ts
 3347	server/modules/mcp-gateway/tests/mcp-error-vocabulary.test.ts
+3300	server/modules/providers/tests/codebuddy-commands-facet.test.ts
 3297	server/modules/voice-realtime/tests/voice-realtime-spend-guard.test.ts
 3266	server/modules/websocket/tests/chat-stop-task.test.ts
 3252	server/modules/session-hosts/tests/resident-ondemand-start-route.test.ts
@@ -554,3 +555,13 @@
 214	server/shared/tests/bounded-approval-ledger.test.ts
 213	server/shared/tests/claude-cli-path.test.ts
 210	server/modules/logging/tests/timestamped-console.test.ts
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-route-fallback.test.ts
+# (agy-route-aware-model-fallback, measured 2026-12-11 in this worktree: __PERFILE__ duration_ms=878;
+# the file is new, so no green ledger round contains it yet).
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-model-catalog.test.ts
+# (agy-route-aware-model-fallback, measured 2026-12-11 in this worktree: __PERFILE__ duration_ms=727;
+# the file is new, so no green ledger round contains it yet).
+878	server/modules/providers/tests/agy-route-fallback.test.ts
+727	server/modules/providers/tests/agy-model-catalog.test.ts

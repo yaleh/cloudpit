@@ -145,9 +145,11 @@ export class AgyProvider extends AbstractProvider {
       // *now*.
       connectedClientCount: () => readConnectedClientCount(),
       // The catalog-backed built-in resolver: a custom/legacy model id falls back
-      // to a built-in the ACP server advertises instead of failing the turn.
-      resolveBuiltinModel: (modelId) =>
-        (this.models as AgyProviderModels).resolveBuiltinModelId(modelId),
+      // to a built-in the ACP server advertises ON THE SESSION'S ROUTE. The
+      // gateway route normalizes onto the measured static default; the official
+      // route answers null so an unverified id never reaches `session/set_model`.
+      resolveBuiltinModel: (modelId, route) =>
+        (this.models as AgyProviderModels).resolveBuiltinModelId(modelId, route),
       // The turn-time guard reports a model the live session did not advertise;
       // the adapter drops that profile's cached catalog so the picker rediscovers
       // the gateway's current list on its next read.

@@ -990,8 +990,10 @@ test('(g) a custom id resolves to the static built-in and session/set_model acce
     };
     const advertised = session.models.availableModels.map((model) => model.modelId);
 
-    // A custom/legacy id resolves onto the static built-in default...
-    const fallback = agyDefaultBuiltinModel('v41');
+    // A custom/legacy id resolves onto the static built-in default on the
+    // GATEWAY route (the static table's provenance); the official route answers
+    // null, so an unverified id never reaches `session/set_model`.
+    const fallback = agyDefaultBuiltinModel('v41', 'gateway');
     assert.equal(fallback, AGY_PREDEFINED_MODELS.DEFAULT, 'a custom id resolves to the static default');
     // ...which the live session advertises and accepts.
     assert.ok(advertised.includes(fallback), `the fallback id ${fallback} is on the live catalog`);

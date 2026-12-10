@@ -29,7 +29,6 @@ import { closeConnection, initializeDatabase, providerModelsDb, sessionsDb } fro
 import { AgyProviderAuth } from '@/modules/providers/list/agy/agy-auth.provider.js';
 import { AgyMcpProvider } from '@/modules/providers/list/agy/agy-mcp.provider.js';
 import {
-  AGY_PREDEFINED_MODELS,
   AgyProviderModels,
   parseAgyModelsOutput,
 } from '@/modules/providers/list/agy/agy-models.provider.js';
@@ -242,13 +241,18 @@ test('getSupportedModels answers live when the CLI runs and the constant when it
     await cached.getSupportedModels();
     assert.equal(calls, 1);
 
+    // AC (route-aware static fallback): the measured table is GATEWAY-route
+    // scoped, so a failed official discovery serves NO official row — not the
+    // gateway ids the official session would answer -32602 for. The picker
+    // reports the fail-closed state instead of inventing an id.
     const fallback = new AgyProviderModels({
       listModels: async () => null,
       now: () => 0,
       homeDir: () => sandbox.home,
     });
-    assert.deepEqual(await fallback.getSupportedModels(), AGY_PREDEFINED_MODELS);
+    assert.deepEqual(await fallback.getSupportedModels(), { OPTIONS: [], DEFAULT: '' });
     assert.equal(fallback.lastCatalogSource(), 'fallback');
+    assert.equal(fallback.catalogStatus(), 'catalog-unavailable');
   } finally {
     await sandbox.dispose();
   }

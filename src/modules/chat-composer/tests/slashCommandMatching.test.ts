@@ -123,4 +123,54 @@ describe('slash command matching', () => {
     expect(goal?.type).toBe('provider-command');
     expect(goal?.description).toBe('run to a goal');
   });
+
+  it('maps codebuddy bare advertised names to /name and inserts without executing', async () => {
+    mocks.list.mockResolvedValue({
+      ok: true,
+      json: async () => ({ builtIn: [], custom: [] }),
+    });
+    mocks.skills.mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: { skills: [] } }),
+    });
+    // What `GET /api/providers/codebuddy/commands` answers: the ACP frame's
+    // bare names, never carrying a leading slash.
+    mocks.commands.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        data: {
+          commands: [
+            { name: 'goal', description: 'Run until the specified goal is completely finished' },
+            { name: 'compact', description: 'Compact the conversation' },
+          ],
+        },
+      }),
+    });
+
+    const setInput = vi.fn();
+    const onExecuteCommand = vi.fn();
+    const view = renderHook(() => useSlashCommands({
+      selectedProject: PROJECT,
+      provider: 'codebuddy' as LLMProvider,
+      input: '',
+      setInput,
+      textareaRef: { current: document.createElement('textarea') },
+      onExecuteCommand,
+    }));
+
+    await waitFor(() => {
+      expect(view.result.current.slashCommands.length).toBe(2);
+    });
+
+    expect(commandNames(view.result.current.slashCommands).sort()).toEqual(['/compact', '/goal']);
+    const goal = view.result.current.slashCommands.find((command) => command.name === '/goal');
+    expect(goal?.type).toBe('provider-command');
+    expect(goal?.description).toBe('Run until the specified goal is completely finished');
+
+    // A provider command is inserted into the composer, never executed: the
+    // agent itself interprets `/goal`, the app only completes the text.
+    view.result.current.handleCommandSelect(goal ?? null, 0, false);
+    expect(onExecuteCommand).not.toHaveBeenCalled();
+    expect(setInput).toHaveBeenCalledWith('/goal ');
+  });
 });

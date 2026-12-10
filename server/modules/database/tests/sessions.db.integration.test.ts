@@ -272,3 +272,111 @@ test('recent sessions are globally ordered, paginated, and limited to visible co
     );
   });
 });
+
+// ---------------------------
+//-----------------RESIDENT RESTORE CANDIDATE WINDOW ------------
+const HOUR_MS = 60 * 60 * 1000;
+
+/** SQLite's own timestamp form, the shape `CURRENT_TIMESTAMP` writes. */
+function sqliteTimestamp(epochMs: number): string {
+  return new Date(epochMs).toISOString().slice(0, 19).replace('T', ' ');
+}
+
+/**
+ * Writes one restorable-shaped session row straight into the temporary database.
+ *
+ * Straight SQL because the fixture has to name the exact `updated_at` each row
+ * carries: the subject of this case is how activity and project kind order the
+ * rows, so a fixture that could only say "now" could not ask the question.
+ */
+function insertResidentRow(row: {
+  sessionId: string;
+  projectPath: string;
+  updatedAt: number;
+  provider?: string;
+  providerSessionId?: string | null;
+  lifecycleMode?: string;
+  isArchived?: number;
+}): void {
+  getConnection()
+    .prepare(
+      `INSERT INTO sessions
+         (session_id, provider, provider_session_id, project_path, jsonl_path,
+          model, effort, permission_mode, lifecycle_mode, forked_from_session_id,
+          isArchived, created_at, updated_at)
+       VALUES (?, ?, ?, ?, NULL, NULL, NULL, NULL, ?, NULL, ?, ?, ?)`,
+    )
+    .run(
+      row.sessionId,
+      row.provider ?? 'agy',
+      row.providerSessionId === undefined ? `provider-${row.sessionId}` : row.providerSessionId,
+      row.projectPath,
+      row.lifecycleMode ?? 'resident',
+      row.isArchived ?? 0,
+      sqliteTimestamp(row.updatedAt - HOUR_MS),
+      sqliteTimestamp(row.updatedAt),
+    );
+}
+
+test('resident restore candidates prefer a real project over more recent ephemeral sessions', async () => {
+  await withIsolatedDatabase(() => {
+    const now = Date.now();
+    const realProject = '/data/home/yale/work/claudecodeui';
+    const ephemeralProject = `/tmp/resident-restore-window-${process.pid}`;
+
+    // The fixtures the restore window must rank.
+    projectsDb.createProjectPath(realProject);
+    projectsDb.createProjectPath(ephemeralProject);
+    insertResidentRow({ sessionId: 'real-newer', projectPath: realProject, updatedAt: now - 2 * HOUR_MS });
+    insertResidentRow({ sessionId: 'real-older', projectPath: realProject, updatedAt: now - 10 * HOUR_MS });
+    const ephemeralIds: string[] = [];
+    for (let index = 0; index < 20; index += 1) {
+      const sessionId = `ephemeral-${String(index).padStart(2, '0')}`;
+      ephemeralIds.push(sessionId);
+      // Every ephemeral row is newer than both real rows: a pure recency LIMIT
+      // would exclude them last, which is the defect being fixed.
+      insertResidentRow({
+        sessionId,
+        projectPath: ephemeralProject,
+        updatedAt: now - (index + 1) * 60_000,
+      });
+    }
+
+    // Each excluded shape is newer than everything else, so only a WHERE clause
+    // (archived / non-resident / provider-id-less / stale) can drop it.
+    insertResidentRow({ sessionId: 'excluded-archived', projectPath: ephemeralProject, updatedAt: now, isArchived: 1 });
+    insertResidentRow({ sessionId: 'excluded-per-run', projectPath: ephemeralProject, updatedAt: now, lifecycleMode: 'per-run' });
+    insertResidentRow({ sessionId: 'excluded-no-provider', projectPath: ephemeralProject, updatedAt: now, providerSessionId: null });
+    insertResidentRow({ sessionId: 'excluded-stale', projectPath: ephemeralProject, updatedAt: now - 30 * HOUR_MS });
+
+    const windowMs = 24 * HOUR_MS;
+    const limited = sessionsDb.listRestorableResidentSessions({ maxAgeMs: windowMs, limit: 16 });
+    console.log(`resident-window limited=${limited.map((row) => row.appSessionId).join(',')}`);
+
+    assert.equal(limited.length, 16, 'the ceiling must still bound the window');
+    assert.deepEqual(
+      limited.slice(0, 2).map((row) => row.appSessionId),
+      ['real-newer', 'real-older'],
+      'real rows come first, ordered by activity descending among themselves',
+    );
+    assert.deepEqual(
+      limited.slice(2).map((row) => row.appSessionId),
+      ephemeralIds.slice(0, 14),
+      'the remaining slots go to the most recent ephemeral rows, newest first',
+    );
+
+    const all = sessionsDb.listRestorableResidentSessions({ maxAgeMs: windowMs, limit: 100 });
+    console.log(`resident-window all=${all.map((row) => row.appSessionId).join(',')}`);
+    assert.deepEqual(
+      all.map((row) => row.appSessionId),
+      ['real-newer', 'real-older', ...ephemeralIds],
+      'filter/window arms stay: excluded shapes absent, both kinds ordered by activity inside themselves',
+    );
+
+    // The window still wins over the kind preference: five hours in, the older
+    // real row is stale and must not appear even though it outranks ephemeral.
+    const narrow = sessionsDb.listRestorableResidentSessions({ maxAgeMs: 5 * HOUR_MS, limit: 100 });
+    console.log(`resident-window narrow=${narrow.map((row) => row.appSessionId).join(',')}`);
+    assert.deepEqual(narrow.map((row) => row.appSessionId), ['real-newer', ...ephemeralIds]);
+  });
+});

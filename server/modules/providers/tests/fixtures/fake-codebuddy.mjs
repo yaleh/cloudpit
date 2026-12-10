@@ -147,6 +147,7 @@ const AVAILABLE_COMMANDS = [
   { name: 'branch', description: 'Branch off the current conversation from here', input: { hint: '[name]' } },
   { name: 'clear', description: 'Clear the terminal and start a fresh conversation' },
   { name: 'compact', description: 'Compact the conversation', input: { hint: '[instructions]' } },
+  { name: 'goal', description: 'Run until the specified goal is completely finished', input: { hint: '[goal]' } },
 ];
 
 const INITIALIZE_RESULT = {

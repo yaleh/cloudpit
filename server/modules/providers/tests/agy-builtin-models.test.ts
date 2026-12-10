@@ -179,17 +179,26 @@ test('DEFAULT is an id the live session accepted; every OPTION and every stale i
   }
 });
 
-test('the frontend first-paint fallback is the static DEFAULT', () => {
-  // AC6: one source of truth; the two literals must not drift. The frontend is
-  // a separate compilation tree, so this reads its source rather than importing
-  // across the boundary.
+test('the frontend first-paint fallback carries no unverified id', () => {
+  // AC4 (route-aware static fallback): the frontend is a separate compilation
+  // tree, so this reads its source rather than importing across the boundary.
+  // The static table is GATEWAY-route scoped; a first-paint composer has not
+  // yet read the catalog (and therefore not the route), so it must carry NO id
+  // — an unverified one is what `session/set_model` answers -32602 for. The
+  // catalog reconciliation fills the model in from `catalog.DEFAULT` once the
+  // picker's list arrives.
   const fallbacks = readFileSync(FALLBACKS_PATH, 'utf8');
-  const match = fallbacks.match(/\n\s*agy: '([^']+)',/);
+  const match = fallbacks.match(/\n\s*agy: '([^']*)',/);
   assert.ok(match, 'providerFallbacks.ts carries an agy entry');
-  assert.equal(match[1], AGY_PREDEFINED_MODELS.DEFAULT);
+  assert.equal(match[1], '', 'agy first-paint fallback must be empty (fail closed)');
+  assert.notEqual(
+    match[1],
+    AGY_PREDEFINED_MODELS.DEFAULT,
+    'the empty fallback is intentionally NOT the gateway static default',
+  );
   assert.match(
     fallbacks,
-    /AGY_PREDEFINED_MODELS\.DEFAULT/,
-    'the frontend comment points at the server constant it mirrors',
+    /AGY_PREDEFINED_MODELS|agy-builtin-models\.ts/,
+    'the frontend comment points at the server constant whose route scoping it mirrors',
   );
 });

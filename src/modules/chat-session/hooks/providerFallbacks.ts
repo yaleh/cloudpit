@@ -35,9 +35,14 @@ export const FALLBACK_DEFAULT_MODEL: Record<LLMProvider, string> = {
   cursor: 'gpt-5.3-codex',
   codex: 'gpt-6.2-sol',
   opencode: 'anthropic/claude-sonnet-4-5',
-  // The static `AGY_PREDEFINED_MODELS.DEFAULT` (server/modules/providers/list/agy/host/
-  // agy-builtin-models.ts) — the id the live gateway ACP session accepts. Keep the two equal.
-  agy: 'gemini-4-hydrogen',
+  // NO first-paint id for agy. The server's static table (server/modules/providers/list/agy/host/
+  // agy-builtin-models.ts) is GATEWAY-route scoped, and the official OAuth route answers its ids with
+  // `-32602 Unknown model ID`. Until the live catalog names a model — and with it, the route the
+  // selection runs under — the composer must not carry an unverified id into a session-creation or
+  // turn request. The catalog reconciliation (`pickStoredOrCurrent`) fills this in from
+  // `catalog.DEFAULT` as soon as the picker's model list arrives; until then an empty model means
+  // "keep the session's current model".
+  agy: '',
   // The measured `session/new` currentModelId (proposal §2.2).
   codebuddy: 'hy4std',
   // The pinned ACP profile's model (proposal §4: `deepseek-v4-flash`).

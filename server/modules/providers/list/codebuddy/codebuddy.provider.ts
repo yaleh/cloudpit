@@ -1,5 +1,6 @@
 import { CodebuddyProviderAuth, type CodebuddyProcessSpawn } from '@/modules/providers/list/codebuddy/codebuddy-auth.provider.js';
 import { CodebuddyHostDriver, type CodebuddyHostDriverOptions } from '@/modules/providers/list/codebuddy/host/codebuddy-host-driver.js';
+import { readCodebuddyAvailableCommandsUnion } from '@/modules/providers/list/codebuddy/host/codebuddy-host-session-state.js';
 import { CodebuddyMcpProvider } from '@/modules/providers/list/codebuddy/codebuddy-mcp.provider.js';
 import { CodebuddyProviderModels } from '@/modules/providers/list/codebuddy/codebuddy-models.provider.js';
 import { CodebuddySkillsProvider } from '@/modules/providers/list/codebuddy/codebuddy-skills.provider.js';
@@ -12,6 +13,7 @@ import { sessionHostManager } from '@/modules/session-hosts/index.js';
 import { readConnectedClientCount } from '@/shared/ports/connected-clients.port.js';
 import type {
   IProviderAuth,
+  IProviderCommands,
   IProviderHostDriver,
   IProviderMcp,
   IProviderRuntime,
@@ -131,6 +133,23 @@ export class CodebuddyProvider extends AbstractProvider {
   readonly sessionSynchronizer: IProviderSessionSynchronizer = new CodebuddySessionSynchronizer();
   readonly shell: IProviderShell = new CodebuddyShellProvider();
   readonly tokenUsage: IProviderTokenUsage = codebuddyTokenUsage;
+
+  /**
+   * The slash commands the live ACP server advertised for its resident
+   * sessions.
+   *
+   * The reading is per-conversation state the host driver owns, so this facet
+   * is a thin de-duplicating merge over it: the composer fetches one list and
+   * the route answers an empty one before any resident session has been
+   * opened. Nothing here executes a command — a provider command is inserted
+   * into the composer like a skill.
+   */
+  readonly commands: IProviderCommands = {
+    listCommands: async (options) => readCodebuddyAvailableCommandsUnion(
+      this.residentHostDriver.readAvailableCommands(),
+      options?.sessionId,
+    ),
+  };
 
   /** Process ownership: one ACP process per app session. */
   readonly residentHostDriver: CodebuddyHostDriver;
