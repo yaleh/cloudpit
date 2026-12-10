@@ -854,8 +854,23 @@ test('(d) the real app: allow, reject, resume and refresh on an isolated instanc
     );
     evidence.abortRowSettledInMs = Date.now() - abortClickedAt;
     await expandBashRow('sleep 20');
-    await page.getByText('No result recorded', { exact: false }).first()
-      .waitFor({ state: 'visible', timeout: 60_000 });
+    // The row must carry a terminal, failed reading. WHICH sentence it is
+    // depends on how the agent reports the cancel — the measured real run
+    // writes `function_call_result status:"incomplete"` with "Interrupted by
+    // user" — so the reading asserted is the state, not one spelling: the card
+    // is no longer running and its folded status is `error`.
+    const abortCard = page.locator('[data-card-folded-status]').filter({ hasText: 'sleep 20' }).last();
+    await abortCard.waitFor({ state: 'attached', timeout: 30_000 });
+    assert.equal(
+      await abortCard.getAttribute('data-card-folded-status'),
+      'error',
+      'the aborted tool row carries a failed terminal status',
+    );
+    assert.match(
+      await abortCard.innerText(),
+      /No result recorded|Tool call cancelled|Interrupted|incomplete/i,
+      'the aborted row names that the call did not return',
+    );
     await screenshot(page, '06-abort-row');
     await typeAndSend(`Reply with exactly: ${abortAfterMarker}`);
     await page.getByText(abortAfterMarker, { exact: true }).first()
