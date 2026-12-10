@@ -106,3 +106,16 @@ DoD 偏差记录：本 worker 会话未独立驱动浏览器（Playwright 路由
 
 ## ADR-007 暗轴记录
 该轴仍暗,理由:本任务是 outline 就绪性/身份地址/缓存生命周期修复，不改变 provider 或模块的分层分布，无 L_D/L_G 可测读数。
+
+
+### UI 腿（DoD）— 隔离实例 + Playwright，2026-12-10
+
+环境：`scripts/isolated-instance.sh` 启动本任务合入后的 `dist-server`（`buildSha 261f3008ca26235a87686cb50f1fe69aaf75ceef`），数据库为 `~/.cloudpit/auth.db` 的 better-sqlite3 备份，`residentRestore.enabled=false`；`AGY_BIN` 指向 `e2e/support/agy-fake-acp.mjs` 的可执行副本（`agy acp` 假体），`AGY_SERVICE_PROFILES_SETTINGS_PATH` 指向空 profile 文档。实例端口 3841；驱动脚本 `tmp/outline-dod/ui-leg.cjs`；逐条读数 `tmp/outline-dod/ui-leg/readings.json`；截图同目录。
+
+- **新建会话 → 不刷新可见。** 新会话发送 `UI-DOD-FIRST-INPUT` 后，未刷新页面打开 "Your inputs"，`[data-input-outline-entry]` 读数为 `["1UI-DOD-FIRST-INPUT"]`；首次打开触发 `GET /api/providers/sessions/751e5206-…/outline` → 200（`first-open-without-reload`）。截图 `01-first-input-no-reload.png`。
+- **打开期间的新输入（同类次生缺陷）。** 关闭抽屉、发送 `UI-DOD-SECOND-INPUT`、重新打开，entries 为 `["1UI-DOD-FIRST-INPUT","2UI-DOD-SECOND-INPUT"]`，全程无 page reload（`second-input-live`）。该假体不写 transcript，服务端 outline 在该会话为空；条目来自归一化热尾合并，证明 agy 形状（无 `transcriptAnchorId`）不再依赖旧的锚点字段。截图 `02-second-input-live.png`。
+- **注入 500 → 错误态 + 重试。** 新会话发送 `UI-DOD-ERROR-INPUT`，在首次打开抽屉前安装 `page.route('**/api/providers/sessions/*/outline')` 固定返回 500。首次打开读到 `status=error`：`[data-input-outline-retry]` 可见、entry 仍为 `["1UI-DOD-ERROR-INPUT"]`、面板文本**不含** "No inputs yet"（`showedEmptyCopy:false`）。截图 `03-injected-500-retry.png`（可见 `Could not load inputs.` + `Retry` 横条在条目前）。
+- **解除拦截 → Retry 恢复。** `page.unroute` 后点击 Retry：retry 元素计数 0，entry 保持 `["1UI-DOD-ERROR-INPUT"]`，随后 `GET /outline` → 200（`retry-recovered`）。截图 `04-retry-recovered.png`。
+- **服务端就绪读数（同一脚本）。** 对第二个会话 `GET /api/providers/sessions/64b9dcf6-…/outline` → 200，`ready:false`、`turns:0`。原因是该 fake ACP 只回帧、不落 transcript，也不写 provider 绑定；这正是「未索引」态。抽屉仍凭热尾显示输入，没有把空 outline 当权威。绑定态的 `ready:true` 由 `server/modules/providers/tests/session-turn-outline.test.ts` 的绑定会话用例覆盖（既有验证记录），线上 4bcaf9b6 的 `ready:true` 在本任务部署后的 3001 实测中另记。
+
+结论：DoD 的 UI 腿「新建 → 不刷新可见 → 第二条 → 注入 500 → Retry 恢复」在隔离实例上通过；浏览器自动化未连接线上实例。
