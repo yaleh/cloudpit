@@ -1,7 +1,7 @@
 ---
 id: codebuddy-provider-m4-frontend-capabilities
 title: codebuddy provider M4：能力矩阵落表、descriptor/logo/i18n 与 false 能力的 UI 缺席
-status: ready
+status: done
 labels:
   - feature
 parent: null
@@ -111,7 +111,3 @@ goal_ac: AC-491
 - src/modules/i18n/locales/tr/chat.json
 - src/modules/i18n/locales/zh-CN/chat.json
 - src/modules/i18n/locales/zh-TW/chat.json
-
-## Blocker
-
-（2026-12-10T08:25:16Z 的 exited-not-landed 记录：fan-in suite 红在 architecture-ratchet / inlineQuoteChip / model-gateway 三处。前两处已在本轮修复并复测通过；model-gateway 的 (d) 经受控 A/B 判定为 develop 也可复现的既有 flake，详见「第二轮（suite-red 修复）实测」。）

@@ -129,6 +129,7 @@ type ChatComposerProps = {
   onAbortSession: () => void;
   permissionMode: PermissionMode;
   availablePermissionModes: PermissionMode[];
+  attachmentMode?: 'all' | 'images' | 'none';
   onSelectPermissionMode: (mode: PermissionMode) => void;
   /**
    * The assistant the composer is bound to; the model menu keys its routes by it.
@@ -412,6 +413,7 @@ export default function ChatComposer({
   onAbortSession,
   permissionMode,
   availablePermissionModes,
+  attachmentMode,
   onSelectPermissionMode,
   provider,
   providerLabel,
@@ -1427,19 +1429,17 @@ export default function ChatComposer({
         >
           <PromptInputTools
             // Six controls now share the compact row (attach and more on the left; model, permission,
-            // the dictation mic and send on the right). Below 360px the long-model-name reading
-            // overflows the box by a few px, so the tool buttons narrow by 4px each there (height
-            // stays, so the row alignment holds); wider widths are untouched.
+            // the dictation mic and send on the right). Below 360px the long-model-name reading overflows
+            // the box by a few px, so the tool buttons narrow by 4px each there; wider widths are untouched.
             className={isCompactTier ? 'shrink-0 max-[359px]:[&_button]:w-7' : 'min-w-0 flex-wrap'}
           >
-            <PromptInputButton
+            {attachmentMode !== 'none' && <PromptInputButton
               tooltip={{ content: t('input.attachFiles') }}
               onClick={openAttachmentPicker}
               aria-label={t('input.attachFiles')}
             >
               <PaperclipIcon />
-            </PromptInputButton>
-
+            </PromptInputButton>}
             {/*
               The Suggest button lives in the footer on purpose: it is the one control that
               regenerates the chips above the input, and it must stay reachable while the

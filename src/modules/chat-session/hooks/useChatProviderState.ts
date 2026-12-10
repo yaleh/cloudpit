@@ -11,7 +11,7 @@ import type { PendingPermissionRequest, PermissionMode,
   ProviderModelsDefinition } from '@/shared/types';
 import { DEFAULT_EFFORT_VALUE } from '@/shared/constants';
 import { readSelectedProvider, writeSelectedProvider } from '@/shared/settings/selectedProvider';
-import { readModelOptionProviderId, readModelProviderId } from '@/shared/utils';
+import { readModelOptionProviderId, readModelProviderId, resolveAttachmentMode } from '@/shared/utils';
 
 const FALLBACK_PROVIDER_EFFORT_VALUES: Partial<Record<LLMProvider, readonly string[]>> = {
   // Superset used only before the model catalog loads; `ultracode` belongs to the
@@ -35,6 +35,8 @@ const FALLBACK_DEFAULT_MODEL: Record<LLMProvider, string> = {
   codex: 'gpt-6.2-sol',
   opencode: 'anthropic/claude-sonnet-4-5',
   agy: 'gemini-4-hydrogen-high',
+  // The measured `session/new` currentModelId (proposal §2.2).
+  codebuddy: 'hy4std',
 };
 
 /**
@@ -50,7 +52,7 @@ const AGY_DEFAULT_SERVICE_PROFILE_ID = 'google-official';
  */
 const FOCUS_CATALOG_REFRESH_THROTTLE_MS = 5_000;
 
-const PROVIDERS: LLMProvider[] = ['claude', 'cursor', 'codex', 'opencode', 'agy'];
+const PROVIDERS: LLMProvider[] = ['claude', 'cursor', 'codex', 'opencode', 'codebuddy', 'agy'];
 
 /** localStorage key holding the user's default model for one provider. */
 const providerModelStorageKey = (provider: LLMProvider): string => `${provider}-model`;
@@ -88,6 +90,8 @@ const FALLBACK_PERMISSION_MODES: Record<LLMProvider, PermissionMode[]> = {
   codex: ['default', 'acceptEdits', 'bypassPermissions'],
   opencode: ['default', 'acceptEdits', 'bypassPermissions', 'plan'],
   agy: ['default', 'acceptEdits', 'plan'], // mirrors PROVIDER_CAPABILITIES.agy
+  // Mirrors PROVIDER_CAPABILITIES.codebuddy: the seven `session/new` modes in their advertised order.
+  codebuddy: ['default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions', 'fullAccess'],
 };
 
 type ProviderCapabilities = {
@@ -652,6 +656,8 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
    */
   const supportsMessageEditing = Boolean(providerCapabilities?.[provider]?.supportsMessageEditing);
   const supportsSessionForking = Boolean(providerCapabilities?.[provider]?.supportsSessionForking);
+
+  const attachmentMode = resolveAttachmentMode(providerCapabilities?.[provider]);
 
   const resolvePermissionModeForProvider = useCallback((
     targetProvider: LLMProvider,
@@ -1436,5 +1442,6 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
     resolvePermissionModeForProvider,
     supportsMessageEditing,
     supportsSessionForking,
+    attachmentMode,
   };
 }

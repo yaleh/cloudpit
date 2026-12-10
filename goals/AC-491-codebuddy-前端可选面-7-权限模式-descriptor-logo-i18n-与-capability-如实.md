@@ -1,7 +1,7 @@
 ---
 id: AC-491
 title: codebuddy 前端可选面：7 权限模式、descriptor、logo、i18n 与 capability 如实
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-059
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -21,6 +21,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-10T08:53:53.837Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured

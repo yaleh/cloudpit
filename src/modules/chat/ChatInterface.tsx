@@ -293,6 +293,7 @@ function ChatInterface({
     resolvePermissionModeForProvider,
     supportsMessageEditing,
     supportsSessionForking,
+    attachmentMode,
     modelSelectionPending,
     awaitPendingModelSelection,
     applyResolvedSessionModel,
@@ -825,6 +826,7 @@ function ChatInterface({
     selectedSession,
     currentSessionId,
     provider,
+    attachmentMode,
     permissionMode,
     cyclePermissionMode,
     currentProviderModel,
@@ -1677,6 +1679,7 @@ function ChatInterface({
           onAbortSession={handleAbortSession}
           permissionMode={permissionMode}
           availablePermissionModes={availablePermissionModes}
+          attachmentMode={attachmentMode}
           onSelectPermissionMode={selectPermissionMode} provider={provider}
           providerLabel={selectedProviderLabel}
           effort={currentProviderEffort}
