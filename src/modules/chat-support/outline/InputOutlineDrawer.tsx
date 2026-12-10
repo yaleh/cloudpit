@@ -6,16 +6,25 @@ import {
   cockpitColumnCoversSession,
   useCockpitColumnVisibility,
 } from '@/modules/cockpit-contract';
+import { selectOutlineJump } from '@/modules/chat-session';
 import InputOutlineHandle from '@/modules/chat-support/outline/InputOutlineHandle';
 import { useOutlineHandleDrag } from '@/modules/chat-support/outline/useOutlineHandleDrag';
-import type { InputOutlineEntry } from '@/modules/chat-support/outline/useInputOutline';
+import type { InputOutlineEntry, InputOutlineResult } from '@/modules/chat-support/outline/useInputOutline';
 
 type InputOutlineDrawerProps = {
-  entries: InputOutlineEntry[];
+  /** The projection from `useInputOutline`: entries, readiness and the refresh/retry calls. */
+  outline?: InputOutlineResult;
+  /** Direct entries for callers that mount the panel without the controller (e.g. tests). */
+  entries?: InputOutlineEntry[];
   /** Mobile anchors the handle from the bottom edge and keeps the panel inside a narrow screen. */
   isMobile: boolean;
   /** The shared jump from `useChatSessionState`, addressed by transcript anchor id. */
   onJump: (anchorId: string) => void;
+  /**
+   * Places a row this client already holds. A pending (queued, unindexed) input's id is a
+   * live row id, so it must never be sent to the server's `around` read.
+   */
+  onLocalJump?: (anchorId: string) => void;
 };
 
 /**
@@ -28,8 +37,19 @@ type InputOutlineDrawerProps = {
  * area's right edge, which is where the PC cockpit column begins. A window-fixed drawer would
  * slide under the column (and the column's cards would sit on top of it), which is exactly the
  * overlap the PC model rules out.
+ *
+ * READINESS IS DRAWN, NOT FLATTENED. Only a `ready` outline whose turn list is empty means
+ * "no inputs yet"; loading, a not-yet-indexed session and a failed read each say their own
+ * thing, and the latter two offer a retry. A refresh that fails while turns are already on
+ * screen keeps the list and puts a small retry above it, rather than replacing it with an error.
  */
-export default function InputOutlineDrawer({ entries, isMobile, onJump }: InputOutlineDrawerProps) {
+export default function InputOutlineDrawer({
+  outline,
+  entries: directEntries,
+  isMobile,
+  onJump,
+  onLocalJump,
+}: InputOutlineDrawerProps) {
   const { t } = useTranslation('chat');
   const [isOpen, setIsOpen] = useState(false);
   const { isDragging, handleStyle, startDrag, consumeSuppressedClick } = useOutlineHandleDrag({ isMobile });
@@ -38,16 +58,29 @@ export default function InputOutlineDrawer({ entries, isMobile, onJump }: InputO
   // column's cards. It yields (and the drawer's own toggle is unavailable) until the column closes.
   const coveredByCockpitColumn = cockpitColumnCoversSession(useCockpitColumnVisibility());
 
+  const entries = outline?.entries ?? directEntries ?? [];
+  const status = outline?.status ?? 'ready';
+  const hasEntries = entries.length > 0;
+  const onOpen = outline?.refresh;
+  const onRetry = outline?.retry;
+
   const handleToggleFromHandle = useCallback(() => {
     // A drag that ends over the handle still fires a click; it must not toggle.
     if (consumeSuppressedClick()) return;
+    // Opening is the moment the person asks for the list: refresh under the TTL.
+    if (!isOpen) onOpen?.();
     setIsOpen((previous) => !previous);
-  }, [consumeSuppressedClick]);
+  }, [consumeSuppressedClick, isOpen, onOpen]);
 
-  const handleJump = useCallback((anchorId: string) => {
+  const handleEntryClick = useCallback((entry: InputOutlineEntry) => {
+    const target = selectOutlineJump(entry);
     setIsOpen(false);
-    onJump(anchorId);
-  }, [onJump]);
+    if (target.kind === 'local') {
+      onLocalJump?.(target.anchorId);
+    } else {
+      onJump(target.anchorId);
+    }
+  }, [onJump, onLocalJump]);
 
   return (
     <>
@@ -94,26 +127,73 @@ export default function InputOutlineDrawer({ entries, isMobile, onJump }: InputO
               </h3>
             </div>
             <div className="flex-1 overflow-y-auto">
-              {entries.length === 0 ? (
-                <p className="p-4 text-sm text-muted-foreground">{t('inputOutline.empty')}</p>
-              ) : (
-                <ol className="py-1">
-                  {entries.map((entry, index) => (
-                    <li key={entry.id}>
+              {hasEntries ? (
+                <>
+                  {status === 'error' && (
+                    <div className="m-2 flex items-center justify-between gap-2 rounded border border-border px-3 py-2 text-xs text-muted-foreground" data-input-outline-refresh-error>
+                      <span>{t('inputOutline.error')}</span>
                       <button
                         type="button"
-                        tabIndex={isOpen ? 0 : -1}
-                        onClick={() => handleJump(entry.id)}
-                        className="flex w-full items-baseline gap-2 px-4 py-2 text-left text-sm text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
-                        title={entry.preview}
-                        data-input-outline-entry={entry.id}
+                        onClick={() => onRetry?.()}
+                        className="flex-shrink-0 font-medium text-foreground underline underline-offset-2"
+                        data-input-outline-retry
                       >
-                        <span className="w-6 flex-shrink-0 text-right text-xs tabular-nums text-muted-foreground">{index + 1}</span>
-                        <span className="line-clamp-2 min-w-0 break-words">{entry.preview || t('inputOutline.untitled')}</span>
+                        {t('inputOutline.retry')}
                       </button>
-                    </li>
-                  ))}
-                </ol>
+                    </div>
+                  )}
+                  <ol className="py-1">
+                    {entries.map((entry, index) => (
+                      <li key={entry.id}>
+                        <button
+                          type="button"
+                          tabIndex={isOpen ? 0 : -1}
+                          onClick={() => handleEntryClick(entry)}
+                          className="flex w-full items-baseline gap-2 px-4 py-2 text-left text-sm text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+                          title={entry.preview}
+                          data-input-outline-entry={entry.id}
+                          data-input-outline-pending={entry.pending ? '' : undefined}
+                        >
+                          <span className="w-6 flex-shrink-0 text-right text-xs tabular-nums text-muted-foreground">{index + 1}</span>
+                          <span className="line-clamp-2 min-w-0 break-words">{entry.preview || t('inputOutline.untitled')}</span>
+                          {entry.pending && (
+                            <span className="flex-shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                              {t('inputOutline.pending')}
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              ) : status === 'error' ? (
+                <div className="p-4" data-input-outline-error>
+                  <p className="text-sm text-muted-foreground">{t('inputOutline.error')}</p>
+                  <button
+                    type="button"
+                    onClick={() => onRetry?.()}
+                    className="mt-2 text-sm font-medium text-foreground underline underline-offset-2"
+                    data-input-outline-retry
+                  >
+                    {t('inputOutline.retry')}
+                  </button>
+                </div>
+              ) : status === 'ready' ? (
+                <p className="p-4 text-sm text-muted-foreground" data-input-outline-empty>{t('inputOutline.empty')}</p>
+              ) : status === 'not-indexed' ? (
+                <div className="p-4" data-input-outline-indexing>
+                  <p className="text-sm text-muted-foreground">{t('inputOutline.indexing')}</p>
+                  <button
+                    type="button"
+                    onClick={() => onRetry?.()}
+                    className="mt-2 text-sm font-medium text-foreground underline underline-offset-2"
+                    data-input-outline-retry
+                  >
+                    {t('inputOutline.retry')}
+                  </button>
+                </div>
+              ) : (
+                <p className="p-4 text-sm text-muted-foreground" data-input-outline-loading>{t('inputOutline.loading')}</p>
               )}
             </div>
           </div>
