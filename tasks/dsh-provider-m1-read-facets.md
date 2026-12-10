@@ -55,3 +55,11 @@ Read facets operate against isolated temporary DSH_HOME roots and sanitized fixt
 - `server/shared/tests/cloudpit-goal-exit-gate.baseline.json`
 - `server/shared/tests/server-import-cycle-budget.test.ts`
 - `server/shared/tests/server-import-cycle-budget.baseline.json`
+
+## Blocker
+
+**2026-12-10T10:09:52.260Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: __PERFILE__ duration_ms=125410 server/modules/providers/tests/model-gateway-end-to-end.test.ts passed=false end_ms=1796896438699
+- run_id：wk-prod-anchor
+- session_id：c81d848d-0c7b-48ce-a992-ea84cfeee562
