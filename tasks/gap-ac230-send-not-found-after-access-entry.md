@@ -70,8 +70,8 @@ AC-230 的判据文件已存在，存在性闸通过；但判据现在是红的�
 
 ## Blocker
 
-**2026-12-10T23:10:27.535Z — worker 未落地（exited-not-landed）**
+**2026-12-10T23:20:52.426Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：AC 未全勾（checked 0/8，剩余未勾 8）——续做只需验证并勾选 AC
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/modules/websocket/services/dispatch/chat-control.service.ts 1149→1182 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=lint,server/shared/tests/architecture-ratchet.test.ts,lint,server/shared/tests/architecture-ratchet.test.ts changed=-]
 - run_id：wk-prod-anchor
-- session_id：dbbe68ad-3888-4703-822d-a578b08d9d87
+- session_id：ccab87f7-d750-4af0-bacb-b44f0e8c1d74
