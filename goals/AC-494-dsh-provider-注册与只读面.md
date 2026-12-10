@@ -1,7 +1,7 @@
 ---
 id: AC-494
 title: DSH provider 注册与只读面
-status: draft
+status: active
 kind: criterion
 goal: GOAL-060
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -13,4 +13,15 @@ expect: dsh provider 注册、auth、models、MCP、skills、sessions 与 synchr
 origin: 2026-12-10 本会话基于 DSH ACP、session-persistence-jsonl、settings 文档与 Cloudpit
   coding-agent integration guide 的只读核对；证据将写入
   docs/proposals/dsh-provider-integration.md。
+activatedAt: 2026-12-10T08:35:15.074Z
+statusLog:
+  - at: 2026-12-10T08:35:15.074Z
+    from: draft
+    to: active
+    actor: goal-cli
+    reason: ""
+fidelity:
+  verdict: not-evaluated
+  reason: no judge configured
+  at: 2026-12-10T08:35:15.074Z
 ---
