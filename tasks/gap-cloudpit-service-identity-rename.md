@@ -63,6 +63,7 @@ Cloudpit 改名审计（2026-12-10）确认：npm bin 已是 `cloudpit`，但**�
 - scripts/install-server-unit.sh
 - scripts/serve-scoped.sh
 - scripts/serve-scoped-check.sh
+- scripts/serve-scoped-check.test.mjs
 - scripts/restart-server-detached.sh
 - scripts/restart-when-idle.sh
 - scripts/soak.sh
