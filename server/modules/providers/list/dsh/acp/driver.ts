@@ -128,14 +128,7 @@ type HostEntry = {
 
 type PendingLaunch = {
   cwd: string | null;
-  /**
-   * The provider-native ACP conversation this app session already owns.
-   *
-   * Read from the persisted session row when the host is (re)opened. Without it
-   * a restarted host would `session/new` a fresh conversation and silently
-   * replace the user's history; with it `ensureProviderSession` takes the
-   * measured `session/resume` branch instead.
-   */
+  /** The stored ACP conversation id; a restarted host resumes it instead of minting one. */
   providerSessionId: string | null;
 };
 
