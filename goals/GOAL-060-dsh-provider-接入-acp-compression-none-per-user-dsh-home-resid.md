@@ -2,12 +2,18 @@
 id: GOAL-060
 title: DSH provider 接入：ACP、compression:none、per-user DSH_HOME、resident
   多路复用、exact pin 0.2.2-rc.5
-status: active
+status: achieved
 kind: goal
 origin: 2026-12-10 本会话基于 @deepseek-ai/dsh@0.2.2-rc.5 的 ACP 源码、README、--profile
   acp --dump-config 与 Cloudpit resident provider 接缝只读核对；证据来源将记录在
   docs/proposals/dsh-provider-integration.md。
 activatedAt: 2026-12-10T08:34:26.332Z
+statusLog:
+  - at: 2026-12-10T13:13:27.823Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: all ACs achieved + sufficiency covered"
 ---
 ## 背景
 
