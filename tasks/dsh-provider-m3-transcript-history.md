@@ -54,6 +54,11 @@ The reader and synchronizer are exercised through the provider read path with sa
 - Post-merge re-run on `develop` `fe4d76f18`: task test 8/8; typecheck exit 0; `server-import-cycle-budget`, `cloudpit-goal-exit-gate` and `architecture-ratchet` 23/23 pass with `directoryManifest/nodeCount` 123 → 124 and `GATE_DIRECTORY_PIN` 123 → 124 registered in the same change.
 - Boundary: the registry provider (`dsh/provider.ts`) remains on the M1 read-facets surface. The new modules implement `IProviderSessions`/`IProviderSessionSynchronizer` and are exercised through those contracts and the synchronizer service; mounting them on the registry provider is outside this task's declared `## Touches`.
 
+**2026-12-10 — continuation round (post-merge union re-verified)**
+
+- Merged `develop` (`c19bb95f6`) into the task branch; the two directory-ratchet baselines were union-resolved: the manifest now carries both `modules/providers/list/dsh/acp` (M2 resident ACP, landed on develop) and `modules/providers/list/dsh/sessions` (M3), so `directoryManifest/nodeCount` is 125 and `GATE_DIRECTORY_PIN` matches.
+- Re-verified after the union: task test 8/8; `npm run typecheck` exit 0; `server-import-cycle-budget` + `cloudpit-goal-exit-gate` + `architecture-ratchet` 23/23 pass.
+
 ## Blocker
 
 **2026-12-10T11:16:54.800Z — worker 未落地（exited-not-landed）**
