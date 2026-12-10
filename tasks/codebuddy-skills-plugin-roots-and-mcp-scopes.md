@@ -71,8 +71,8 @@ depends_on: []
 
 ## Blocker
 
-**2026-12-10T18:42:35.493Z — worker 未落地（exited-not-landed）**
+**2026-12-10T18:53:52.692Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：AC 未全勾（checked 0/7，剩余未勾 7）——续做只需验证并勾选 AC
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/mcp.test.ts:   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/providers/tests/mcp.test.ts,server/modules/providers/tests/mcp.test.ts changed=-]
 - run_id：wk-prod-anchor
-- session_id：e4d153e2-3824-4f99-a2b9-bf0a8642bba5
+- session_id：34a4496f-560f-4249-84b6-4d4e9ccde1dc
