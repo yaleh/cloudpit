@@ -1,0 +1,191 @@
+/**
+ * codebuddy provider M4 — the frontend capability surface.
+ *
+ * This criterion pins the two halves the UI reads and nothing else:
+ *
+ *   1. the backend capability row is the proposal §6 matrix, field by field
+ *      (the seven `session/new` modes, `supportsImages:true`, and the three
+ *      deliberately-false claims `supportsCustomModels` / `supportsSessionForking` /
+ *      `supportsFiles`), and the lifecycle M2's resident driver made real;
+ *   2. the frontend tables that must carry codebuddy for the provider to be
+ *      selectable really carry it — `PROVIDER_ORDER`, the descriptor row, the
+ *      logo table, the first-paint permission mirror, and every one of the 12
+ *      locale packs.
+ *
+ * Static reading is deliberate for the frontend half: `src/shared/constants.ts`
+ * imports React mark components and the project keeps server and client
+ * compiler boundaries apart, so a server-side test may not import it. The
+ * rendered behaviour (the custom-model form is absent for codebuddy, the logo
+ * resolves, the descriptor drives it) is pinned separately by
+ * `src/shared/tests/codebuddy-descriptor.test.tsx`, run by vitest.
+ *
+ * Run directly:
+ *   npx tsx --tsconfig server/tsconfig.json --test \
+ *     server/modules/providers/tests/codebuddy-frontend.test.ts
+ */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(HERE, '../../../..');
+
+const read = (relative: string): string => fs.readFileSync(path.join(REPO_ROOT, relative), 'utf8');
+
+/** The seven modes `session/new` advertises, in the order it advertised them. */
+const CODEBUDDY_PERMISSION_MODES = [
+  'default',
+  'acceptEdits',
+  'plan',
+  'auto',
+  'dontAsk',
+  'bypassPermissions',
+  'fullAccess',
+] as const;
+
+/** The proposal §6 matrix, transcribed. Any drift in either direction reds this. */
+const EXPECTED_CAPABILITIES = {
+  provider: 'codebuddy',
+  permissionModes: [...CODEBUDDY_PERMISSION_MODES],
+  defaultPermissionMode: 'default',
+  supportsImages: true,
+  supportsFiles: false,
+  supportsAbort: true,
+  supportsPermissionRequests: true,
+  supportsTokenUsage: true,
+  supportsEffort: false,
+  supportsMessageEditing: false,
+  supportsSessionForking: false,
+  supportsCustomModels: false,
+  lifecycleModes: ['resident'],
+  defaultLifecycleMode: 'resident',
+  multiplexedHost: false,
+  residentFeatures: {
+    interruptKeepsProcess: true,
+    liveReconfigure: ['model', 'permissionMode'],
+    unattendedTurns: false,
+    addressable: false,
+    inputWhileBusy: false,
+    cancelQueuedInput: false,
+    backgroundTasks: false,
+    authoritativeLeases: false,
+    remoteControl: false,
+  },
+};
+
+test('(a) the capability row is the proposal §6 matrix, field by field', () => {
+  const capabilities = providerCapabilitiesService.getProviderCapabilities('codebuddy');
+  assert.deepEqual(capabilities, EXPECTED_CAPABILITIES);
+
+  // The three traps stated again as their own assertions, so a future reader
+  // cannot "fix" the snapshot by editing a value they did not read the reason
+  // for. `set_model` echoing an id is not acceptance; `--fork-session` is a
+  // per-run CLI verb, not the resident path; an image block is not a file block.
+  assert.equal(capabilities.supportsCustomModels, false, 'set_model echoes arbitrary ids — echo is not acceptance');
+  assert.equal(capabilities.supportsSessionForking, false, 'ACP session/fork is -32601; the CLI flag is not the resident path');
+  assert.equal(capabilities.supportsFiles, false, 'only type:"image" blocks were measured; resource blocks were not');
+  assert.equal(capabilities.supportsImages, true, 'three independent image readings (proposal §2.1, §2.2, §6)');
+});
+
+test('(b) the permission picker cycles the seven advertised modes and defaults to default', () => {
+  const capabilities = providerCapabilitiesService.getProviderCapabilities('codebuddy');
+
+  assert.deepEqual(capabilities.permissionModes, [...CODEBUDDY_PERMISSION_MODES]);
+  assert.equal(capabilities.defaultPermissionMode, 'default');
+  assert.ok(
+    capabilities.permissionModes.includes(capabilities.defaultPermissionMode),
+    'the default must be one of the modes the picker can cycle',
+  );
+  // Removing `plan` (or any other entry) changes this array and reds the test;
+  // adding a mode without a measured enum would red it too.
+  assert.equal(new Set(capabilities.permissionModes).size, 7, 'seven distinct modes');
+});
+
+test('(c) the first-paint mirror and the mode vocabulary carry the same seven modes', () => {
+  const state = read('src/modules/chat-session/hooks/useChatProviderState.ts');
+  const fallbackLine = state.match(/^\s*codebuddy:\s*\[([^\]]*)\],/m)?.[1];
+  assert.ok(fallbackLine, 'FALLBACK_PERMISSION_MODES must declare a codebuddy row');
+  const fallbackModes = [...fallbackLine.matchAll(/'([^']+)'/g)].map((match) => match[1]);
+  assert.deepEqual(fallbackModes, [...CODEBUDDY_PERMISSION_MODES]);
+
+  const types = read('src/shared/types/chatMessages.ts');
+  for (const mode of CODEBUDDY_PERMISSION_MODES) {
+    assert.match(
+      types,
+      new RegExp(`PermissionMode[^\\n]*'${mode}'`),
+      `PermissionMode must include ${mode}`,
+    );
+  }
+
+  const menu = read('src/modules/chat-composer/composer/menus/ComposerPermissionMenu.tsx');
+  for (const mode of CODEBUDDY_PERMISSION_MODES) {
+    assert.match(menu, new RegExp(`^  ${mode}: \\{`, 'm'), `MODE_APPEARANCE must style ${mode}`);
+  }
+});
+
+test('(d) PROVIDER_ORDER, the descriptor and the logo table carry codebuddy', () => {
+  const constants = read('src/shared/constants.ts');
+
+  const order = constants.match(/export const PROVIDER_ORDER: readonly LLMProvider\[\] = \[([^\]]*)\];/)?.[1];
+  assert.ok(order, 'PROVIDER_ORDER must be declared');
+  const orderIds = [...order.matchAll(/'([^']+)'/g)].map((match) => match[1]);
+  assert.deepEqual(orderIds, ['claude', 'codex', 'cursor', 'opencode', 'codebuddy', 'agy']);
+
+  const descriptor = constants.match(/\n  codebuddy: \{([\s\S]*?)\n  \},/)?.[1];
+  assert.ok(descriptor, 'PROVIDER_DESCRIPTORS must declare a codebuddy row');
+  assert.match(descriptor, /displayName: 'CodeBuddy'/);
+  assert.match(descriptor, /messageLabelKey: 'messageTypes\.codebuddy'/);
+  assert.match(descriptor, /residentShellClosed: true/);
+  // Mirrors the server matrix: no form whose submit could only 409.
+  assert.match(descriptor, /supportsCustomModels: false/);
+
+  const logos = read('src/shared/ui/logos/providerLogos.ts');
+  assert.match(logos, /codebuddy: CodebuddyLogo/);
+  assert.ok(
+    fs.existsSync(path.join(REPO_ROOT, 'src/shared/ui/logos/CodebuddyLogo.tsx')),
+    'the logo component the table imports must exist',
+  );
+});
+
+test('(e) all 12 locale packs carry the display name and the seven mode labels', () => {
+  const locales = ['de', 'en', 'es', 'fr', 'id', 'it', 'ja', 'ko', 'ru', 'tr', 'zh-CN', 'zh-TW'];
+
+  for (const locale of locales) {
+    const chat = JSON.parse(
+      read(`src/modules/i18n/locales/${locale}/chat.json`),
+    ) as {
+      messageTypes?: Record<string, unknown>;
+      providerSelection?: { readyPrompt?: Record<string, unknown> };
+      codex?: { modes?: Record<string, unknown> };
+    };
+
+    assert.equal(
+      chat.messageTypes?.codebuddy,
+      'CodeBuddy',
+      `${locale}: messageTypes.codebuddy must name the provider`,
+    );
+    assert.equal(
+      typeof chat.providerSelection?.readyPrompt?.codebuddy,
+      'string',
+      `${locale}: the ready prompt must not fall back to a raw key`,
+    );
+    assert.ok(
+      String(chat.providerSelection?.readyPrompt?.codebuddy).length > 0,
+      `${locale}: the ready prompt must not be empty`,
+    );
+
+    const modes = chat.codex?.modes ?? {};
+    for (const mode of CODEBUDDY_PERMISSION_MODES) {
+      assert.equal(
+        typeof modes[mode],
+        'string',
+        `${locale}: codex.modes.${mode} must be a label, not a raw key`,
+      );
+      assert.ok(String(modes[mode]).trim().length > 0, `${locale}: codex.modes.${mode} must not be empty`);
+    }
+  }
+});

@@ -4,6 +4,7 @@ import { useDropzone } from 'react-dropzone';
 
 import { api } from '@/shared/api';
 import type { ChatAttachment } from '@/shared/types';
+import type { AttachmentMode } from '@/shared/utils/attachmentPolicy';
 
 /**
  * The files attached to the draft: what is held, what was refused and why, and
@@ -49,7 +50,13 @@ export const uploadAttachmentFiles = async (files: File[]): Promise<unknown[]> =
   return result.attachments;
 };
 
-export function useAttachmentState() {
+export type { AttachmentMode };
+
+export function useAttachmentState(mode?: AttachmentMode) {
+  // Absent is the pre-matrix window: keep the old permissive behaviour rather
+  // than withdraw an entry that was already offered.
+  const allowFiles = mode === undefined || mode === 'all';
+  const allowImages = mode !== 'none';
   // The files the next send carries. Local to the mounted composer: a reload
   // restores a queued draft's uploaded descriptors, never these File objects.
   const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
@@ -75,6 +82,22 @@ export function useAttachmentState() {
           return false;
         }
 
+        const isImage = file.type.startsWith('image/');
+        if (isImage ? !allowImages : !allowFiles) {
+          const fileName = file.name || 'Unknown file';
+          setFileErrors((previous) => {
+            const next = new Map(previous);
+            next.set(
+              fileName,
+              allowImages
+                ? 'Only image attachments are supported for this provider.'
+                : 'Attachments are not supported for this provider.',
+            );
+            return next;
+          });
+          return false;
+        }
+
         return true;
       } catch (error) {
         console.error('Error validating file:', error, file);
@@ -85,7 +108,7 @@ export function useAttachmentState() {
     if (validFiles.length > 0) {
       setAttachedFiles((previous) => [...previous, ...validFiles].slice(0, MAX_ATTACHMENT_COUNT));
     }
-  }, []);
+  }, [allowFiles, allowImages]);
 
   const handlePaste = useCallback(
     (event: ClipboardEvent<HTMLTextAreaElement>) => {
@@ -115,6 +138,10 @@ export function useAttachmentState() {
   const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
     maxSize: MAX_ATTACHMENT_SIZE,
     maxFiles: MAX_ATTACHMENT_COUNT,
+    // Restrict at the picker itself as well as in validation: the file dialog
+    // should not offer a document the provider cannot read.
+    ...(allowFiles ? {} : { accept: { 'image/*': [] } }),
+    disabled: !allowFiles && !allowImages,
     onDrop: handleAttachmentFiles,
     noClick: true,
     noKeyboard: true,

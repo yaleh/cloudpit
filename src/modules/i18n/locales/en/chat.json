@@ -20,7 +20,8 @@
     "codex": "Codex",
     "debug": "Debug Agent",
     "opencode": "OpenCode",
-    "agy": "Antigravity"
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy"
   },
   "tools": {
     "settings": "Tool Settings",
@@ -94,7 +95,9 @@
       "auto": "Auto Mode",
       "acceptEdits": "Accept Edits",
       "bypassPermissions": "Bypass Permissions",
-      "plan": "Plan Mode"
+      "plan": "Plan Mode",
+      "dontAsk": "Don't Ask",
+      "fullAccess": "Full Access"
     },
     "descriptions": {
       "default": "Only trusted commands (ls, cat, grep, git status, etc.) run automatically. Other commands are skipped. Can write to workspace.",
@@ -262,7 +265,8 @@
       "codex": "Ready to use Codex with {{model}}. Start typing your message below.",
       "opencode": "Ready to use OpenCode with {{model}}. Start typing your message below.",
       "default": "Select a provider above to begin",
-      "agy": "Ready to use {{provider}} with {{model}}. Start typing your message below."
+      "agy": "Ready to use {{provider}} with {{model}}. Start typing your message below.",
+      "codebuddy": "Ready to use CodeBuddy with {{model}}. Start typing your message below."
     },
     "pressToSearch": "Press <kbd>{{shortcut}}</kbd> to search sessions, files, and commits",
     "chooseModel": "Choose a model",

@@ -20,7 +20,8 @@
     "codex": "Codex",
     "debug": "Debug Agent",
     "opencode": "OpenCode",
-    "agy": "Antigravity"
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy"
   },
   "tools": {
     "settings": "工具设置",
@@ -87,7 +88,9 @@
       "auto": "Auto Mode",
       "acceptEdits": "编辑模式",
       "bypassPermissions": "无限制模式",
-      "plan": "计划模式"
+      "plan": "计划模式",
+      "dontAsk": "不再询问",
+      "fullAccess": "完全访问"
     },
     "descriptions": {
       "default": "只有受信任的命令（ls、cat、grep、git status 等）自动运行。其他命令将被跳过。可以写入工作区。",
@@ -231,7 +234,8 @@
       "codex": "准备好使用带有 {{model}} 的 Codex。请在下方开始输入您的消息。",
       "opencode": "准备好使用带有 {{model}} 的 OpenCode。请在下方开始输入您的消息。",
       "default": "请在上方选择一个提供者以开始",
-      "agy": "已准备好使用 {{model}} 的 {{provider}}。在下方输入你的消息。"
+      "agy": "已准备好使用 {{model}} 的 {{provider}}。在下方输入你的消息。",
+      "codebuddy": "已准备好使用 {{model}} 的 CodeBuddy。在下方输入你的消息。"
     },
     "pressToSearch": "按 <kbd>{{shortcut}}</kbd> 搜索会话、文件和提交"
   },
