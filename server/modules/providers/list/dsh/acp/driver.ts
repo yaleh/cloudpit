@@ -128,6 +128,15 @@ type HostEntry = {
 
 type PendingLaunch = {
   cwd: string | null;
+  /**
+   * The provider-native ACP conversation this app session already owns.
+   *
+   * Read from the persisted session row when the host is (re)opened. Without it
+   * a restarted host would `session/new` a fresh conversation and silently
+   * replace the user's history; with it `ensureProviderSession` takes the
+   * measured `session/resume` branch instead.
+   */
+  providerSessionId: string | null;
 };
 
 const DEFAULT_INTERRUPT_GRACE_MS = 1_000;
@@ -328,7 +337,9 @@ export class DshHostDriver implements IProviderHostDriver {
     this.requireHost(host.hostId);
     const pending = this.pendingLaunches.get(binding.appSessionId);
     this.pendingLaunches.delete(binding.appSessionId);
-    const providerSessionId = binding.providerSessionId ?? null;
+    // A restarted host resumes the conversation the session row already owns;
+    // only a session with no stored native id opens a new one.
+    const providerSessionId = binding.providerSessionId ?? pending?.providerSessionId ?? null;
     this.sessions.bind({
       appSessionId: binding.appSessionId,
       hostId: host.hostId,
@@ -504,7 +515,12 @@ export class DshHostDriver implements IProviderHostDriver {
       );
     }
     const options = launch.options ?? {};
-    this.pendingLaunches.set(appSessionId, { cwd: resolveTurnCwd(options, null) });
+    this.pendingLaunches.set(appSessionId, {
+      cwd: resolveTurnCwd(options, null),
+      // The app session row is the source of truth for the ACP conversation id;
+      // a host restart must resume it rather than mint a new one.
+      providerSessionId: launch.context.resolveProviderSessionId(appSessionId),
+    });
     try {
       const host = await hostPort.openHost({
         provider: 'dsh',

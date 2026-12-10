@@ -249,12 +249,6 @@ test('(a) DSH advertises only measured capabilities; unmeasured ones stay false'
   assert.equal(DSH_PERMANENT_PERMISSION_SEMANTICS, 'not-evaluated');
   assert.equal(DSH_ACP_CLIENT_CAPABILITY_DECLARATION.allowAlways, 'not-evaluated');
   assert.deepEqual(DSH_ACP_CLIENT_CAPABILITY_DECLARATION.supportedPermissionKinds, ['allow_once', 'reject_once']);
-
-  writeAcceptanceDocument([
-    '## Capability inventory',
-    '',
-    'The table above is asserted by arm (a). No unmeasured capability is claimed.',
-  ]);
 });
 
 // ---------------------------------------------------------------------------
