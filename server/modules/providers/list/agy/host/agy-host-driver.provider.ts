@@ -30,8 +30,10 @@ import {
   markAgyProcessExited,
   readAgyResidentSessionSnapshot,
   setAgyAvailableCommands,
+  setAgyCancelling,
   setAgyLiveMode,
   settleAgyTurn, drainAgyOpenToolCalls, trackAgyToolFrame,
+  waitForAgyCancellation,
   type AgyResidentSession,
   type AgyResidentSessionReading,
 } from '@/modules/providers/list/agy/host/agy-resident-state.js';
@@ -85,6 +87,15 @@ export type AgyHostDriverOptions = {
   interruptGraceMs?: number;
   /** How long `session/close` may take before the group kill proceeds. */
   closeRequestMs?: number;
+  /**
+   * Fallback window for the agent's cancellation, and the delay before the one
+   * retry of a prompt refused while a previous turn is still cancelling.
+   *
+   * The defaults are the client's production constants; a criterion drives them
+   * short instead of snapping the timers.
+   */
+  cancelGraceMs?: number;
+  cancelledPromptRetryDelayMs?: number;
   /** Browsers connected right now; 0 (the default) means every permission request is unattended. */
   connectedClientCount?: () => number;
   /** Client approval wait ceiling; defaults to the shared approval timeout. */
@@ -201,6 +212,7 @@ export class AgyHostDriver implements IProviderHostDriver {
   private readonly hostPort: AgyAcpResidentHostPort | null;
   private readonly interruptGraceMs: number;
   private readonly closeRequestMs: number;
+  private readonly clientOptions: { cancelGraceMs?: number; cancelledPromptRetryDelayMs?: number };
   private readonly resolveBuiltinModel: (modelId: string, route: 'official' | 'gateway') => string | null;
   private readonly resolveProfileLaunch: (options: Record<string, unknown>) => AgyResidentProfileResolution;
   private readonly recordResolvedModel: ((fallback: AgyResolvedModelFallback) => unknown) | null;
@@ -222,6 +234,12 @@ export class AgyHostDriver implements IProviderHostDriver {
     this.hostPort = options.host ?? null;
     this.interruptGraceMs = options.interruptGraceMs ?? DEFAULT_INTERRUPT_GRACE_MS;
     this.closeRequestMs = options.closeRequestMs ?? DEFAULT_CLOSE_REQUEST_MS;
+    this.clientOptions = {
+      ...(options.cancelGraceMs !== undefined ? { cancelGraceMs: options.cancelGraceMs } : {}),
+      ...(options.cancelledPromptRetryDelayMs !== undefined
+        ? { cancelledPromptRetryDelayMs: options.cancelledPromptRetryDelayMs }
+        : {}),
+    };
     this.resolveBuiltinModel = options.resolveBuiltinModel ?? agyDefaultBuiltinModel;
     this.resolveProfileLaunch = options.resolveProfileLaunch ?? agyResidentProfileLaunch;
     this.recordResolvedModel = options.recordResolvedModel ?? null;
@@ -343,7 +361,11 @@ export class AgyHostDriver implements IProviderHostDriver {
     if (!client) {
       return false;
     }
-    client.cancel(session.sessionId);
+    // The cancel is a notification, so the agent's acceptance of it is only
+    // observable through the in-flight prompt's reply. Track it as a gate the
+    // next dispatch must wait behind, exactly like a timeout's cancellation.
+    const cancellation = client.cancelAndTrack(session.sessionId, this.interruptGraceMs);
+    setAgyCancelling(session, cancellation);
     if (session.pending === pending) {
       const timer = setTimeout(() => {
         if (session.pending === pending) {
@@ -353,6 +375,9 @@ export class AgyHostDriver implements IProviderHostDriver {
       void pending.promise.finally(() => clearTimeout(timer));
     }
     await pending.promise;
+    // The turn is settled for this caller; the conversation is not free until
+    // the agent has actually stopped, which the next prompt's gate waits for.
+    await waitForAgyCancellation(session);
     return true;
   }
 
@@ -543,7 +568,7 @@ export class AgyHostDriver implements IProviderHostDriver {
       return existing;
     }
     const connection = this.connectionFor(hostId);
-    const client = new AgyAcpClient(connection);
+    const client = new AgyAcpClient(connection, this.clientOptions);
     client.onUpdate(({ sessionId, update }) => {
       const session = this.sessionForProviderSession(sessionId);
       if (!session || !update) {
@@ -639,10 +664,14 @@ export class AgyHostDriver implements IProviderHostDriver {
   ): Promise<void> {
     const session = this.requireSession(appSessionId);
     // ACP runs one prompt at a time. A second dispatch waits for the turn in
-    // flight rather than writing a prompt the agent would reject.
+    // flight rather than writing a prompt the agent would reject — and, after a
+    // timeout/cancel, for the agent to finish cancelling: the local settlement
+    // above reports the failure to the user, but the conversation is not free
+    // until the agent says so ("the running prompt is being cancelled").
     while (session.pending) {
       await session.pending.promise;
     }
+    await waitForAgyCancellation(session);
     const client = this.clientFor(host.hostId);
     const acpSessionId = await this.ensureProviderSession(client, session, turn, writer);
     // The mode belongs to the conversation and is applied AFTER it exists
@@ -707,6 +736,12 @@ export class AgyHostDriver implements IProviderHostDriver {
         // Keep the machine-readable half for the frame below and the log line.
         const failure = agyTurnFailure(error);
         console.error(formatAgyPromptFailure(failure));
+        // A timed-out turn is cancelled, not finished. Record the gate the next
+        // dispatch waits behind BEFORE settling this one, so a dispatch already
+        // parked on `session.pending` cannot slip its prompt into the window.
+        if (failure.code === 'AGY_ACP_REQUEST_TIMEOUT') {
+          setAgyCancelling(session, client.pendingCancellation(acpSessionId));
+        }
         settleAgyTurn(session, { stopReason: null, error: failure });
       });
     const finalOutcome = await outcome;
