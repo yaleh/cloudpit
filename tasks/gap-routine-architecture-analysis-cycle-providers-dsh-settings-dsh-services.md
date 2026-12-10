@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-cycle-providers-dsh-settings-dsh-services
 title: "architecture-analysis: Fresh archguard package-granularity reading
   (scope bcc56acf, generated 2026-12-11) finds exactly one directory SCC: 3
   packages / 4 edges — dsh-settings/dsh-s"
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
