@@ -586,6 +586,16 @@ const MANIFEST_PIN: readonly string[] = [
   // barrel where they imported the old flat file). `directoryManifest`/`nodeCount`
   // rise 109 -> 110 and no cycle group changes.
   'shared/logging',
+  // THIRTIETH RECORDED CHANGE (2026-12-10, dsh-provider-m3-transcript-history):
+  // the DSH transcript-history leaf (`transcript-reader.ts`,
+  // `transcript-normalizer.ts`, `session-synchronizer.ts`) is registered under
+  // AC-394 (c)'s escape hatch. It imports the `modules/database` barrel,
+  // `server/shared/**` and node builtins only; it deliberately does NOT import
+  // its parent `modules/providers/list/dsh` (the measured DSH_HOME precedence
+  // is mirrored in four lines instead), so there is no edge back, no SCC
+  // member is added and every cycle group is untouched.
+  // `directoryManifest` and `nodeCount` rise 123 -> 124.
+  'modules/providers/list/dsh/sessions',
 ];
 
 /**
