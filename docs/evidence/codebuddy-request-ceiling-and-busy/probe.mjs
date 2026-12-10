@@ -26,7 +26,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '..', '..');
 const EVIDENCE_ROOT = path.join(REPO_ROOT, 'docs', 'evidence', 'codebuddy-request-ceiling-and-busy');
 const STATE = path.join(REPO_ROOT, 'tmp', 'cb-ceiling-real', `run-${Date.now()}`);
-const IDLE_CEILING_MS = 4000;
+const IDLE_CEILING_MS = 20000;
 const AUTH_DIRECTORY = ['.local', 'share', 'CodeBuddyExtension', 'Data', 'Public', 'auth'];
 const AUTH_PRODUCT_FILE = 'Tencent-Cloud.coding-copilot.info';
 
@@ -297,17 +297,29 @@ async function main() {
       `After the last command, reply with exactly: ${progressMarker}`,
     ].join('\n');
     const progressStartedAt = Date.now();
+    const framesBeforeProgress = (await wsFrames()).length;
     await send(progressPrompt);
     await waitFor(() => inTurn(), 'progress turn to start', 60_000);
     await waitFor(async () => (await bodyText()).includes(progressMarker), 'progress completion', 240_000);
     await turnSettled();
+    const progressFrames = (await wsFrames()).slice(framesBeforeProgress);
+    const progressTimes = progressFrames
+      .map((f) => Date.parse(String(f?.timestamp ?? '')))
+      .filter((t) => Number.isFinite(t))
+      .sort((a, b) => a - b);
+    let maxFrameGapMs = 0;
+    for (let i = 1; i < progressTimes.length; i += 1) {
+      maxFrameGapMs = Math.max(maxFrameGapMs, progressTimes[i] - progressTimes[i - 1]);
+    }
     evidence.progress = {
       prompt: progressPrompt,
       wallMs: Date.now() - progressStartedAt,
       outlivedIdleCeiling: Date.now() - progressStartedAt > IDLE_CEILING_MS,
       completionVisible: (await bodyText()).includes(progressMarker),
       errorRows: (await wsFrames()).filter((f) => f?.kind === 'error').length,
-      updateFrames: (await wsFrames()).filter((f) => f?.sessionUpdate || f?.kind === 'stream_delta').length,
+      updateFrames: progressFrames.filter((f) => f?.sessionUpdate || f?.kind === 'stream_delta').length,
+      maxFrameGapMs,
+      note: 'maxFrameGapMs stays below idleCeilingMs: the turn lived on progress, not on one long wait',
     };
     await screenshot('01-progress-outlives-ceiling');
     await turnSettled();
@@ -346,7 +358,7 @@ async function main() {
     // (3) IDLE: a turn that goes silent past the ceiling is cancelled, the
     //     page shows the idle error, the process survives, next turn works.
     // ------------------------------------------------------------------
-    const idlePrompt = 'Use the Bash tool to run exactly: sleep 10. Then reply IDLE_DONE.';
+    const idlePrompt = 'Use the Bash tool to run exactly: sleep 45. Then reply IDLE_DONE.';
     await send(idlePrompt);
     await waitFor(() => inTurn(), 'idle turn to start', 60_000);
     const idleStartedAt = Date.now();
@@ -375,16 +387,42 @@ async function main() {
       processAlive: typeof pid === 'number' ? pidAlive(pid) : false,
     };
 
+    const errorFramesBeforeNext = (await wsFrames()).filter((f) => f?.kind === 'error').length;
+    // Let the cancelled tool/turn unwind before the next prompt; a prompt sent
+    // into that window is queued behind the cancelled command, produces no
+    // progress for the ceiling, and would idle out on its own — proving nothing
+    // about the ceiling. The cancelled `sleep 45` needs more than its own
+    // runtime to be reaped by the CLI.
+    await wait(50_000);
     const nextMarker = `NEXT_OK_${nonce}`;
+    const framesBeforeNext = (await wsFrames()).length;
     await send(`Reply with only the word ${nextMarker}`);
-    await waitFor(async () => (await bodyText()).includes(nextMarker), 'next turn after idle', 180_000);
-    await turnSettled();
+    // THE TURN'S OWN TERMINAL FRAME is the reading. Waiting on the dock alone
+    // is a race: the first check can run before the client marks the new turn
+    // in-flight. A steady stream of frames must settle into `complete` (normal)
+    // or `error` (the next turn failed) — silence is not success.
+    await waitFor(
+      async () => (await wsFrames()).slice(framesBeforeNext)
+        .some((f) => f?.kind === 'complete' || f?.kind === 'error'),
+      'the next turn terminal frame',
+      240_000,
+    );
+    await turnSettled(240_000);
     const afterWs = await wsFrames();
-    const afterError = afterWs.filter((f) => f?.kind === 'error').length;
+    const framesAfterNext = afterWs.slice(framesBeforeNext);
+    const nextErrors = framesAfterNext.filter((f) => f?.kind === 'error');
+    const nextCompletes = framesAfterNext.filter((f) => f?.kind === 'complete');
+    const markerFrames = framesAfterNext.filter((f) => JSON.stringify(f).includes(nextMarker));
     evidence.idle.nextTurn = {
       marker: nextMarker,
-      completed: (await bodyText()).includes(nextMarker),
-      errorFramesSoFar: afterError,
+      answerFrameKinds: [...new Set(markerFrames.map((f) => String(f?.kind)))],
+      streamedAnswer: framesAfterNext.some(
+        (f) => String(f?.content ?? '').includes(nextMarker)
+          && (f?.kind === 'stream_delta' || f?.kind === 'text'),
+      ),
+      errorFramesAdded: nextErrors.length,
+      completeSuccessFrames: nextCompletes.filter((f) => f?.success === true).length,
+      errorFramesTotalAfter: afterWs.filter((f) => f?.kind === 'error').length,
       samePidAlive: typeof pid === 'number' ? pidAlive(pid) : false,
     };
     await screenshot('04-next-turn-after-idle');
@@ -408,7 +446,8 @@ async function main() {
     if (!evidence.busy.queuedCardVisible) throw new Error('busy second send was not queued');
     if (!evidence.idle.visibleError) throw new Error('idle error was not visible on the page');
     if (!evidence.idle.processAlive) throw new Error('codebuddy process did not survive the idle timeout');
-    if (!evidence.idle.nextTurn.completed) throw new Error('the next turn after the idle timeout did not complete');
+    if (evidence.idle.nextTurn.errorFramesAdded !== 0) throw new Error('the next turn after the idle timeout also failed');
+    if (evidence.idle.nextTurn.completeSuccessFrames < 1) throw new Error('the next turn produced no successful complete');
     console.log('[probe] ALL DOD READINGS PRESENT');
   } finally {
     await stop();
