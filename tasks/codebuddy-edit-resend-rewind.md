@@ -2,7 +2,7 @@
 id: codebuddy-edit-resend-rewind
 title: codebuddy 编辑并重发之前的 user message：anchor + rewind 传输 + 磁盘截断 + resident 重开 +
   reload 后仍截断
-status: todo
+status: ready
 labels:
   - feature
 parent: null
