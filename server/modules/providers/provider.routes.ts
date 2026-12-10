@@ -289,12 +289,7 @@ const parseProvider = (value: unknown): LLMProvider => {
     || normalized === 'codex'
     || normalized === 'cursor'
     || normalized === 'opencode'
-    || normalized === 'agy'
-    // M5: the resident ACP host driver (M2) and its capability row (M4)
-    // already serve this id; the HTTP gate was the one surface the M1 revert
-    // left out. Without it a real app cannot mint a session row at all, which
-    // is exactly what the real-app acceptance run measures.
-    || normalized === 'codebuddy'
+    || normalized === 'agy' || normalized === 'codebuddy' // M5: M2 ACP host + M4 capability row already serve this id
   ) {
     return normalized;
   }
