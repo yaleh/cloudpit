@@ -379,32 +379,31 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     },
   },
   dsh: {
-    // M1 mounts the read-only surface only. The measured protocol facts are
-    // stated (promptCapabilities image/audio/embeddedContext are all false, and
-    // the model catalog is the profile's own), but the lifecycle stays `per-run`
-    // until M2 mounts the multiplexed ACP transport: declaring `resident`
-    // before a driver exists would route a turn to a driver that is not there.
-    // The runtime facet refuses either way, so a per-run turn is a readable
-    // fail-closed error rather than a silent second process.
+    // M2 mounts the resident multiplexed ACP host driver: one
+    // `dsh --profile acp` process serves every conversation, which is the M0
+    // measured shape (two `session/new` calls on one child pid). The per-run
+    // runtime facet refuses, so `resident` is the only advertised mode and a
+    // turn is either routed to the driver or fails closed without a process.
     provider: 'dsh',
     // M0 measured no permission-mode vocabulary; ACP permission requests are
-    // inferred but the bridge is M3. The app's neutral default is the only one.
+    // inferred but the approval bridge is M2b. The app's neutral default is the
+    // only one.
     permissionModes: ['default'],
     defaultPermissionMode: 'default',
     // Measured `initialize` promptCapabilities: image:false, audio:false,
     // embeddedContext:false.
     supportsImages: false,
     supportsFiles: false,
-    // `session/cancel` is measured as a notification with no response frame; no
-    // live turn was cancelled in M0, and M1 mounts no runtime.
-    supportsAbort: false,
-    // `session/request_permission` is inferred and its bridge is M3.
+    // `session/cancel` is measured as an id-less notification with no response
+    // frame; M2 proves the process survives and accepts the next turn.
+    supportsAbort: true,
+    // `session/request_permission` is inferred and its bridge is M2b.
     supportsPermissionRequests: false,
     // No usage row was measured (a prompt turn is not-evaluated in M0).
     supportsTokenUsage: false,
-    // `reasoning_effort` exists in configOptions, but M1 has no runtime that
-    // sends it; the catalog may still advertise the measured values.
-    supportsEffort: false,
+    // `reasoning_effort` is a measured select in `configOptions`; M2 applies it
+    // through `session/set_config_option`.
+    supportsEffort: true,
     supportsMessageEditing: false,
     // ACP `session/load` was not registered; forking was never measured.
     supportsSessionForking: false,
@@ -412,11 +411,28 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // so a persisted row this adapter cannot select is refused (the model
     // service reads this, never a provider id).
     supportsCustomModels: false,
-    lifecycleModes: ['per-run'],
-    defaultLifecycleMode: 'per-run',
-    // M0 measured one ACP process serving two sessions; the multiplexed host
-    // itself lands in M2, so M1 declares no host.
-    multiplexedHost: false,
+    // Resident priority is a fixed decision; there is no per-run path.
+    lifecycleModes: ['resident'],
+    defaultLifecycleMode: 'resident',
+    // M0 measured one ACP process serving two sessions; M2's driver declares
+    // `multiplexedHost = true` and the manager reuses that process.
+    multiplexedHost: true,
+    // Only what M2's fake-and-real-path criteria established. A permission
+    // bridge (`unattendedTurns`) is M2b and stays false until it exists.
+    residentFeatures: {
+      // `session/cancel` is a notification; the in-flight prompt settles and
+      // the same process accepts the next turn.
+      interruptKeepsProcess: true,
+      // Both verbs are measured `session/set_config_option` calls.
+      liveReconfigure: ['model', 'effort'],
+      unattendedTurns: false, // no approval bridge until M2b
+      addressable: false, // no measured peer address
+      inputWhileBusy: false, // a second prompt is refused with DSH_ACP_SESSION_BUSY
+      cancelQueuedInput: false, // no queue exists
+      backgroundTasks: false, // unmeasured ⇒ false
+      authoritativeLeases: false, // leases are manager-derived, not CLI events
+      remoteControl: false, // no measured remote-control bridge
+    },
   },
   agy: {
     // M1 mounted the read facets; M2 mounts the resident ACP host driver and

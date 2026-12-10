@@ -185,8 +185,9 @@ test('the registry mounts dsh with every read facet and no host driver', async (
   assert.ok(provider.sessionSynchronizer);
   assert.ok(provider.shell);
   assert.equal(provider.shell?.displayName, 'DeepSeek');
-  // M1 mounts no resident host driver; M2 owns the multiplexed ACP transport.
-  assert.equal(provider.hostDriver, undefined);
+  // M2 mounts the resident multiplexed ACP host driver; the read facets stay.
+  assert.ok(provider.hostDriver, 'M2 mounts the resident ACP host driver');
+  assert.equal(provider.hostDriver?.multiplexedHost, true);
   // Deliberately absent: no measured title write-back and no branch path.
   assert.equal(provider.fork, undefined);
   assert.equal(provider.rename, undefined);
@@ -201,15 +202,20 @@ test('the registry mounts dsh with every read facet and no host driver', async (
 
   const row = providerCapabilitiesService.getProviderCapabilities('dsh');
   assert.equal(row.provider, 'dsh');
-  assert.deepEqual([...row.lifecycleModes], ['per-run']);
-  assert.equal(row.defaultLifecycleMode, 'per-run', 'no host driver exists before M2');
-  assert.equal(row.multiplexedHost, false);
-  assert.equal(row.residentFeatures, undefined);
+  assert.deepEqual([...row.lifecycleModes], ['resident']);
+  assert.equal(row.defaultLifecycleMode, 'resident', 'M2 mounts the resident ACP host driver');
+  assert.equal(row.multiplexedHost, true);
+  assert.equal(row.supportsAbort, true);
+  assert.equal(row.supportsEffort, true);
+  assert.ok(row.residentFeatures, 'a resident row states what its process can do');
+  assert.equal(row.residentFeatures?.interruptKeepsProcess, true);
+  assert.deepEqual([...row.residentFeatures?.liveReconfigure ?? []], ['model', 'effort']);
+  assert.equal(row.residentFeatures?.inputWhileBusy, false);
   assert.equal(row.supportsCustomModels, false);
   assert.equal(row.supportsImages, false);
   assert.equal(row.supportsPermissionRequests, false);
-  assert.deepEqual(providerCapabilitiesService.resolveLifecycleModes('dsh'), ['per-run']);
-  assert.equal(providerCapabilitiesService.resolveDefaultLifecycleMode('dsh'), 'per-run');
+  assert.deepEqual(providerCapabilitiesService.resolveLifecycleModes('dsh'), ['resident']);
+  assert.equal(providerCapabilitiesService.resolveDefaultLifecycleMode('dsh'), 'resident');
 
   // A turn that still reaches the runtime facet refuses without a process.
   await assert.rejects(
@@ -618,10 +624,25 @@ test('the synchronizer indexes readable journals and skips zstd/malformed ones',
   });
 });
 
-test('the read facets import no process API and expose no model write path', async () => {
+test('the read facets import no process API and no dsh file exposes a model write path', async () => {
   const files = await collectTypeScriptFiles(DSH_DIRECTORY);
   assert.ok(files.length >= 7);
+  // M2 owns process ownership in the `acp/` subpackage; the M1 read facets
+  // stay process-free, which is what lets this suite run without a DSH install.
+  const readFacetFiles = files.filter((file) => {
+    const relative = path.relative(DSH_DIRECTORY, file);
+    return !relative.startsWith(`acp${path.sep}`);
+  });
+  assert.ok(readFacetFiles.length >= 7);
   for (const file of files) {
+    const relative = path.relative(DSH_DIRECTORY, file);
+    const source = await readFile(file, 'utf8');
+    assert.ok(
+      !/customModels|addCustomModel/.test(source),
+      `${relative} must not carry a user-defined model path`,
+    );
+  }
+  for (const file of readFacetFiles) {
     const relative = path.relative(DSH_DIRECTORY, file);
     const source = await readFile(file, 'utf8');
     assert.ok(
@@ -631,10 +652,6 @@ test('the read facets import no process API and expose no model write path', asy
     assert.ok(
       !/\.spawn\s*\(/.test(source),
       `${relative} must not call spawn()`,
-    );
-    assert.ok(
-      !/customModels|addCustomModel/.test(source),
-      `${relative} must not carry a user-defined model path`,
     );
   }
 });
