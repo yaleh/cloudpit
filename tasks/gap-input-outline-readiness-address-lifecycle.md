@@ -106,11 +106,3 @@ DoD 偏差记录：本 worker 会话未独立驱动浏览器（Playwright 路由
 
 ## ADR-007 暗轴记录
 该轴仍暗,理由:本任务是 outline 就绪性/身份地址/缓存生命周期修复，不改变 provider 或模块的分层分布，无 L_D/L_G 可测读数。
-
-## Blocker
-
-**2026-12-10T07:18:00.859Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - src/modules/chat/tests/inlineQuoteChip.test.tsx: AssertionError [ERR_ASSERTION]: en key set unchanged [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/providers/tests/agy-acp-prompt-watchdog.test.ts,src/modules/chat/tests/inlineQuoteChip.test.tsx,server/modules/providers/tests/agy-acp-prompt-watchdog.test.ts,src/modules/chat/tests/inlineQuoteChip.test.tsx changed=-]
-- run_id：wk-prod-anchor
-- session_id：2dc8848c-1460-4992-9cc5-c35b203f1790
