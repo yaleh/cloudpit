@@ -43,16 +43,28 @@ depends_on:
 
 ## Evidence
 
-- 新增 `server/modules/providers/tests/codebuddy-reject-settlement.test.ts`：5/5 通过（(a) CANCELLED reject 即时行、(b) 终态 update + open 集合、(c) turn-end 扫尾、(d) turn 归属、(e) 历史 `turnInterrupted`）。
-- 新增 `src/modules/chat/tests/toolInterruptedRow.test.tsx`：5/5 通过（投影、DOM 徽标 Error/无 Running、无标记控制臂仍 Running、`isSegmentRunning=false`、刷新同读数）。
-- 兄弟判据：`codebuddy-permission-bridge` 9/9、`codebuddy-resident-acp` 6/6、`codebuddy-read-facets` 13/13、`architecture-ratchet` 6/6、`server-import-cycle-budget` 14/14、`frontend-import-cycle-budget` 15/15。
+### Fake / 判据读数
+
+- `server/modules/providers/tests/codebuddy-reject-settlement.test.ts`：5/5。覆盖 (a) CANCELLED reject 即时行、(b) 终态 update（cancelled/canceled/error/failed）+ open 集合移除 + tool_call 进度 status 不入行、(c) turn-end 扫尾、(d) turn 归属、(e) 历史 `turnInterrupted`（尾部 + 中段未配对调用，`running:true` 时为 null）。
+- `src/modules/chat/tests/toolInterruptedRow.test.tsx`：6/6。投影 → DOM：Error 徽标、无 Running、控制臂（无 marker）仍 Running、live denied 行（wire 路径）Error、`isSegmentRunning=false`（计时停止）、刷新同读数。
+- 兄弟判据：`codebuddy-permission-bridge` 9/9、`codebuddy-resident-acp` 6/6、`codebuddy-read-facets` 13/13、`codebuddy-contract` 27/27、`codebuddy-frontend` 5/5、`codebuddy-commands-facet` 3/3、`architecture-ratchet` 6/6、`server-import-cycle-budget` 14/14、`frontend-import-cycle-budget` 15/15。
 - 负控制（本会话实跑后已复原）：禁用即时 denied ⇒ (a) 红（content 不含 `Permission denied`）；禁用 turn-end 扫尾 ⇒ (c) 红（`exactly one row for the one open call`）；复原后 5/5 绿。
 - `npm run typecheck`（tsconfig + server/tsconfig + scripts/tsconfig）exit 0。
-- 架构棘轮：`codebuddy-host-driver.ts` 799 行（≤800）；`useSessionStore.ts` 由 2332 → 2316（低于基线 2335），新增的 request 形状移到 `sessionHistoryPage.ts` 叶子；`architecture-ratchet` 全绿。
-- ADR-007 暗轴记录：
-  - L_G server-import-cycles: cycles=0（`server-import-cycle-budget.test.ts` 14/14，无新建目录，`codebuddy/acp`、`host`、`sessions` 边仍单向）
-  - 该轴仍暗,理由:本任务只改 provider 的拒绝/中断结算与历史读面，不新增领域数据能力（L_D 无新读数）
-- 真实 app + 真实 codebuddy（DoD）：`CODEBUDDY_ACCEPTANCE=1` 的 `codebuddy-real-app-acceptance.test.ts` 隔离实例真跑（真实模型、真实浏览器；截图与 transcript/日志写入 `tmp/codebuddy-real-app-acceptance/`）；结果与读数见下方追加。
+- 架构棘轮：`codebuddy-host-driver.ts` 799 行（≤800）；`useSessionStore.ts` 2332 → 2316（低于基线 2335），wire 形状移到 `sessionHistoryPage.ts` 叶子；`architecture-ratchet` 全绿。
+
+### 真实 app + 真实 codebuddy（DoD，`CODEBUDDY_ACCEPTANCE=1`，隔离实例，真实模型，headless Chromium）
+
+- 结果：`codebuddy-real-app-acceptance.test.ts` (a)(b)(c)(d) 4/4 ✔；`ok:true`，`worktreeHead = af4a0c2df642cdabc6006c28bf7f0a894e1b56e5 = health.buildSha`。
+- Deny：点 Deny 后工作段 `data-work-segment-running` 翻 false，`denyRowSettledInMs = 26`（≤2000）；展开后 Bash 行 `data-card-folded-status="error"`，文本含 `Permission denied for tool: Bash`。
+- 刷新：`page.reload` 后 reject 行的段 `data-work-segment-running="false"`，展开可见 `Turn interrupted before this tool returned a result.`（`rejectRowAfterRefresh`）。
+- Abort：真实 `sleep 20` 工具运行中按 Stop；`abortRowSettledInMs = 404`（≤2000），行 `data-card-folded-status="error"`，卡片文本 `$ / sleep 20 / Error / Run the requested sleep command / cancelled`；随后同一进程接受下一轮并渲染 `AFTER_ABORT_*`（`abortNextTurnVisible:true`）。
+- Transcript 读数（agent 自己的 jsonl，`01a26100-7071-74ea-ba1f-9eade01ae245.jsonl`）：reject 的 Bash `chatcmpl-tool-8b12a264877765c9` 只有 `function_call`、**没有** `function_call_result`，且其后仍有后续 turn 行 ⇒ 只查尾部会丢这颗行，历史读数必须扫全篇未配对调用。abort 的 `chatcmpl-tool-ab9d30cf8f385232` 有 `function_call_result status:"incomplete"`。
+- 截图（`tmp/codebuddy-real-app-acceptance/screenshots/`）：`run-1796923744161-02-allow-round.png`、`-03-reject-round.png`、`-04-session-load-round.png`、`-05b-reject-row-after-refresh.png`、`-05-settings-after-refresh.png`、`-06-abort-row.png`。受隔离实例 HOME 的凭据只复制不修改，真实 `~/.codebuddy` 未被触碰。
+
+### ADR-007 暗轴
+
+- L_G server-import-cycles: cycles=0（`server-import-cycle-budget.test.ts` 14/14；未新建 package 目录，`codebuddy/acp`、`host`、`sessions` 边保持单向）
+- 该轴仍暗,理由:本任务只改 provider 的拒绝/中断结算与历史读面，不新增领域数据能力（L_D 无新读数）
 
 ## Touches
 
@@ -67,6 +79,7 @@ depends_on:
 - server/modules/providers/tests/codebuddy-resident-acp.test.ts
 - server/modules/providers/tests/codebuddy-read-facets.test.ts
 - server/modules/providers/tests/codebuddy-reject-settlement.test.ts (new)
+- server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts
 - server/modules/providers/tests/fixtures/fake-codebuddy.mjs
 - src/modules/chat-session/hooks/useChatRealtimeHandlers.ts
 - src/modules/chat-session/hooks/useChatMessages.ts
