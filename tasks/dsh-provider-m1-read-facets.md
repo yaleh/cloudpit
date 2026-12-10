@@ -63,3 +63,12 @@ Read facets operate against isolated temporary DSH_HOME roots and sanitized fixt
 - 未落地原因：step=suite: __PERFILE__ duration_ms=125410 server/modules/providers/tests/model-gateway-end-to-end.test.ts passed=false end_ms=1796896438699
 - run_id：wk-prod-anchor
 - session_id：c81d848d-0c7b-48ce-a992-ea84cfeee562
+
+## Evidence
+
+**2026-12-10 — M1 read facets re-verified (round 2, after merging develop `d2f91a0d2`)**
+
+- AC 1–4 re-verified by direct run on the merged worktree: `dsh-read-facets.test.ts` → 12/12 pass (registration, DSH_HOME/credential isolation, static fallback + configOptions refresh, no custom-model write, user-scope-only MCP, `~/.agents/skills/*/SKILL.md`, zstd explicit-unsupported, `compression:none` journal, synchronizer); `npm run typecheck` → exit 0. Anti-drift Touches check → 22 changed files, all within the declared `## Touches`.
+- Prior exited-not-landed true cause re-checked (not assumed environmental): `server/modules/providers/tests/model-gateway-end-to-end.test.ts` reproduces the `(d) forged options.env is ignored` red in an isolated rerun on a quiet tree — a deterministic red, not a load flake. `claude-peer-name-follows-ai-title.test.ts` and `claude-peer-name-title-guard.test.ts` red on their internal 30s `waitFor` under suite load.
+- Attribution: all three are develop-wide reds, outside this task's Touches/diff. `.quay/develop-red-set.json` lists `model-gateway-end-to-end.test.ts` as a develop red at `1d8385dfb` blocking five unrelated tasks (codebuddy m4/m5, dsh m0, two suite-timing gaps); `tasks/gap-suite-e2e-gap-attribution.md` independently measured the same three files red across three full develop runs at the same SHA. This task's delta is additive for `dsh` (union member, registry entry, capability row, label, synchronizer key) and does not touch the claude gateway env-precedence or peer-name paths.
+- No source change was made in this round; the branch adds only this task-file record on top of the existing implementation + develop merge.
