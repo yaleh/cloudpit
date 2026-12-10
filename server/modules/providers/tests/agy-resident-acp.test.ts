@@ -412,6 +412,28 @@ test('(c) tool_call/tool_call_update normalize without a provider branch', async
       writer.frames.some((frame) => frame.kind === 'status' && frame.status === 'usage'),
       'usage_update must normalize to the existing status vocabulary',
     );
+    // The same frame ALSO produces the composer-facing `token_budget` frame.
+    // The fake emits the session's first-turn `used: 0` placeholder and then the
+    // real `used: 42` reading, so exactly one budget frame may reach the wire —
+    // the zero placeholder is dropped by the normalization layer, not a client
+    // dedupe.
+    const budgetFrames = writer.frames.filter(
+      (frame) => frame.kind === 'status' && frame.text === 'token_budget',
+    );
+    assert.equal(
+      budgetFrames.length,
+      1,
+      `the used:0 placeholder must not emit a token_budget frame; got ${budgetFrames.length}`,
+    );
+    const budget = budgetFrames[0]!.tokenBudget as Record<string, unknown>;
+    assert.equal(budget.used, 42, 'the budget carries the measured occupancy');
+    assert.equal(budget.total, 1048576, 'the budget carries the frame size, never a constant');
+    const breakdown = budget.breakdown as { input: number; output: number };
+    assert.equal(
+      breakdown.input + breakdown.output,
+      budget.used,
+      'the budget breakdown must sum to used',
+    );
     assert.ok(
       writer.frames.some((frame) => frame.kind === 'status' && frame.status === 'session_info'),
       'session_info_update must normalize to a status row',

@@ -1,6 +1,8 @@
 import type { NormalizedMessage, ProviderCommand } from '@/shared/types.js';
 import { createNormalizedMessage, isRecord } from '@/shared/utils.js';
 
+import { resolveContextWindow } from '@/modules/providers/services/runtime/launch-spec.service.js';
+
 import type { AgyAcpUpdate } from './agy-acp-client.js';
 
 /**
@@ -123,6 +125,42 @@ export function readAgyAcpAvailableCommands(
 }
 
 /**
+ * The context-window budget a `usage_update` frame reports.
+ *
+ * Same shape the composer already consumes from Claude/Codex (`token_budget`,
+ * `TokenUsageSummary`), so agy adds no client vocabulary of its own.
+ *
+ * `used` is the measured `inputTokens + cachedReadTokens + outputTokens` (the
+ * five-way reconciliation in `docs/evidence/agy-token-usage/README.md` §8.1),
+ * and it equals the turn's `session/prompt` result `usage.totalTokens`. The
+ * frame carries that total but no split, so the whole reading is reported under
+ * `inputTokens` and `outputTokens` stays 0: the invariant consumers read is
+ * `breakdown.input + breakdown.output === used`, and inventing a split the
+ * provider never sent would be a fabricated reading.
+ *
+ * `total` prefers the frame's own `size` — measured to be per-model
+ * (`200_000` for `v4.1flash`/`v4pro`/`gpt-6-sol`, `1_048_576` for the
+ * `gemini-4-*` models), never a constant. Only a frame that omits `size` falls
+ * back to `resolveContextWindow()`, which is the shared 160_000 default; the
+ * fallback is a declared default, not a measured window, so the ratio it makes
+ * is never presented as a complete occupancy.
+ */
+function buildAgyTokenBudget(used: number, size: number | null): Record<string, unknown> {
+  const inputTokens = used;
+  const outputTokens = 0;
+  return {
+    used,
+    total: size ?? resolveContextWindow(),
+    inputTokens,
+    outputTokens,
+    breakdown: {
+      input: inputTokens,
+      output: outputTokens,
+    },
+  };
+}
+
+/**
  * Turns one `session/update` body into zero or more normalized messages.
  *
  * Zero is a real answer: usage/config updates are housekeeping, not transcript
@@ -231,13 +269,33 @@ export function normalizeAgyAcpUpdate(
   if (kind === 'usage_update') {
     const used = typeof update.used === 'number' ? update.used : null;
     const size = typeof update.size === 'number' ? update.size : null;
-    return [createNormalizedMessage({
+    // The existing `status:'usage'` frame stays exactly as it was (M2's outward
+    // shape, pinned by `agy-resident-acp.test.ts`): this change APPENDS the
+    // composer-facing `token_budget` frame, it does not replace the old one.
+    const statusFrame = createNormalizedMessage({
       ...base,
       kind: 'status',
       status: 'usage',
       tokens: used ?? undefined,
       context: { used, size },
-    })];
+    });
+    // `used === 0` is the "no reading yet" placeholder the server sends once on
+    // a session's first turn, ~5ms after `session/prompt` and before any
+    // `agent_message_chunk`; the second and third turns never send it, and
+    // `session/load` resumes with a real reading. Dropping it HERE (not by a
+    // client-side dedupe) is what keeps the chip from flashing 0.
+    if (used === null || used === 0) {
+      return [statusFrame];
+    }
+    return [
+      statusFrame,
+      createNormalizedMessage({
+        ...base,
+        kind: 'status',
+        text: 'token_budget',
+        tokenBudget: buildAgyTokenBudget(used, size),
+      }),
+    ];
   }
 
   if (kind === 'session_info_update') {
