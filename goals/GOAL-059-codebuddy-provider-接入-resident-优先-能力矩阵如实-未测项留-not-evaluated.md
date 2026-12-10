@@ -1,7 +1,7 @@
 ---
 id: GOAL-059
 title: CodeBuddy provider 接入：resident 优先、能力矩阵如实、未测项留 not-evaluated
-status: active
+status: achieved
 kind: goal
 origin: 2026-12-10 本会话对 codebuddy 2.190.0 的 ACP/headless/凭据实测；证据见
   docs/proposals/codebuddy-provider-integration.md（AC-487..AC-492 已先立）
@@ -12,6 +12,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-10T11:00:25.271Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: all ACs achieved + sufficiency covered"
 ---
 ## 背景
 
