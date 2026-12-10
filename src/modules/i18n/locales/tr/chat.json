@@ -19,7 +19,8 @@
     "cursor": "Cursor",
     "codex": "Codex",
     "debug": "Debug Agent",
-    "agy": "Antigravity"
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy"
   },
   "tools": {
     "settings": "Araç Ayarları",
@@ -86,7 +87,9 @@
       "auto": "Auto Mode",
       "acceptEdits": "Düzenlemeleri Kabul Et",
       "bypassPermissions": "İzinleri Atla",
-      "plan": "Plan Modu"
+      "plan": "Plan Modu",
+      "dontAsk": "Sorma",
+      "fullAccess": "Tam erişim"
     },
     "descriptions": {
       "default": "Sadece güvenilir komutlar (ls, cat, grep, git status, vb.) otomatik çalışır. Diğer komutlar atlanır. Çalışma alanına yazabilir.",
@@ -214,7 +217,8 @@
       "cursor": "Cursor'ı {{model}} ile kullanmaya hazır. Mesajını aşağıya yazmaya başla.",
       "codex": "Codex'i {{model}} ile kullanmaya hazır. Mesajını aşağıya yazmaya başla.",
       "default": "Başlamak için yukarıdan bir sağlayıcı seç",
-      "agy": "{{model}} ile {{provider}} kullanıma hazır. Mesajınızı aşağıya yazmaya başlayın."
+      "agy": "{{model}} ile {{provider}} kullanıma hazır. Mesajınızı aşağıya yazmaya başlayın.",
+      "codebuddy": "CodeBuddy'yi {{model}} ile kullanmaya hazır. Mesajını aşağıya yazmaya başla."
     },
     "pressToSearch": "Oturumlarda, dosyalarda ve commit'lerde arama yapmak için <kbd>{{shortcut}}</kbd> tuşlarına bas"
   },

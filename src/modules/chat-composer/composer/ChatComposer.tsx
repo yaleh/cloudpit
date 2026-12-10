@@ -129,6 +129,13 @@ type ChatComposerProps = {
   onAbortSession: () => void;
   permissionMode: PermissionMode;
   availablePermissionModes: PermissionMode[];
+  /**
+   * The capability matrix's attachment policy for the active provider. `none`
+   * hides the entry entirely; `images` keeps it but the picker accepts images
+   * only (enforced by `useAttachmentState`). Absent keeps the old permissive
+   * rendering for stand-alone hosts that predate the policy.
+   */
+  attachmentMode?: 'all' | 'images' | 'none';
   onSelectPermissionMode: (mode: PermissionMode) => void;
   /**
    * The assistant the composer is bound to; the model menu keys its routes by it.
@@ -412,6 +419,7 @@ export default function ChatComposer({
   onAbortSession,
   permissionMode,
   availablePermissionModes,
+  attachmentMode = 'all',
   onSelectPermissionMode,
   provider,
   providerLabel,
@@ -1432,13 +1440,15 @@ export default function ChatComposer({
             // stays, so the row alignment holds); wider widths are untouched.
             className={isCompactTier ? 'shrink-0 max-[359px]:[&_button]:w-7' : 'min-w-0 flex-wrap'}
           >
-            <PromptInputButton
-              tooltip={{ content: t('input.attachFiles') }}
-              onClick={openAttachmentPicker}
-              aria-label={t('input.attachFiles')}
-            >
-              <PaperclipIcon />
-            </PromptInputButton>
+            {attachmentMode !== 'none' && (
+              <PromptInputButton
+                tooltip={{ content: t('input.attachFiles') }}
+                onClick={openAttachmentPicker}
+                aria-label={t('input.attachFiles')}
+              >
+                <PaperclipIcon />
+              </PromptInputButton>
+            )}
 
             {/*
               The Suggest button lives in the footer on purpose: it is the one control that

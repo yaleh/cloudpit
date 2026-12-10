@@ -19,7 +19,8 @@
     "cursor": "Cursor",
     "codex": "Codex",
     "debug": "Debug Agent",
-    "agy": "Antigravity"
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy"
   },
   "tools": {
     "settings": "工具設定",
@@ -86,7 +87,9 @@
       "auto": "自動模式",
       "acceptEdits": "編輯模式",
       "bypassPermissions": "無限制模式",
-      "plan": "計畫模式"
+      "plan": "計畫模式",
+      "dontAsk": "不再詢問",
+      "fullAccess": "完全存取"
     },
     "descriptions": {
       "default": "只有受信任的指令（ls、cat、grep、git status 等）自動執行。其他指令將被略過。可以寫入工作區。",
@@ -250,7 +253,8 @@
       "cursor": "準備好使用 {{model}} 的 Cursor。請在下方開始輸入您的訊息。",
       "codex": "準備好使用 {{model}} 的 Codex。請在下方開始輸入您的訊息。",
       "default": "請在上方選擇一個提供者以開始",
-      "agy": "已準備好使用 {{model}} 的 {{provider}}。在下方輸入你的訊息。"
+      "agy": "已準備好使用 {{model}} 的 {{provider}}。在下方輸入你的訊息。",
+      "codebuddy": "已準備好使用 {{model}} 的 CodeBuddy。在下方輸入你的訊息。"
     },
     "pressToSearch": "按 <kbd>{{shortcut}}</kbd> 搜尋工作階段、檔案和提交"
   },

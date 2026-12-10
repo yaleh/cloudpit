@@ -42,6 +42,7 @@ export type UserPreferences = {
   codexPermissions: unknown;
   opencodePermissions: unknown;
   agyPermissions: unknown;
+  codebuddyPermissions: unknown;
   codeEditorSettings: unknown;
   uiPreferences: unknown;
   selectedProvider: string;
@@ -170,6 +171,7 @@ export const MCP_PROVIDER_NAMES: Record<McpProvider, string> = {
   codex: 'Codex',
   opencode: 'OpenCode',
   agy: 'Antigravity',
+  codebuddy: 'CodeBuddy',
 };
 
 /** Scopes each provider can install an MCP server into; drives the scope selector and validation. */
@@ -181,6 +183,11 @@ export const MCP_SUPPORTED_SCOPES: Record<McpProvider, McpScope[]> = {
   // agy reads only the user-level `~/.gemini/config/mcp_config.json`; a project
   // scope would be a write no agy process picks up.
   agy: ['user'],
+  // Only the user scope is mounted (proposal §5, `~/.codebuddy/.mcp.json`).
+  // Project/local scopes were measured on the CLI, but this app's own reader
+  // does not model them yet, so the selector must not offer a write it cannot
+  // read back.
+  codebuddy: ['user'],
 };
 
 /** Transports each provider can talk to an MCP server over; drives the transport selector and validation. */
@@ -190,6 +197,9 @@ export const MCP_SUPPORTED_TRANSPORTS: Record<McpProvider, McpTransport[]> = {
   codex: ['stdio', 'http'],
   opencode: ['stdio', 'http'],
   agy: ['stdio'],
+  // `initialize` advertises mcpCapabilities {http, sse} and `mcp add -t` accepts
+  // all three; the user-scope file stores `type` verbatim (proposal §5).
+  codebuddy: ['stdio', 'http', 'sse'],
 };
 
 /** Transports offered when configuring a global (provider-agnostic) MCP server. */
@@ -202,6 +212,9 @@ export const MCP_SUPPORTS_WORKING_DIRECTORY: Record<McpProvider, boolean> = {
   codex: true,
   opencode: false,
   agy: false,
+  // The user-scope file stores no working-directory key; the CLI's own entries
+  // carry only type/command/args/env.
+  codebuddy: false,
 };
 
 // ---------------------------
@@ -273,6 +286,7 @@ export const PROVIDER_PERMISSION_PREFERENCE_KEYS: Record<LLMProvider, UserPrefer
   codex: 'codexPermissions',
   opencode: 'opencodePermissions',
   agy: 'agyPermissions',
+  codebuddy: 'codebuddyPermissions',
 };
 
 // ---------------------------
@@ -360,7 +374,7 @@ export type ProviderDescriptor = {
 };
 
 /** The order the model picker lists assistants in. */
-export const PROVIDER_ORDER: readonly LLMProvider[] = ['claude', 'codex', 'cursor', 'opencode', 'agy'];
+export const PROVIDER_ORDER: readonly LLMProvider[] = ['claude', 'codex', 'cursor', 'opencode', 'codebuddy', 'agy'];
 
 /** One row per selectable provider; see {@link ProviderDescriptor}. */
 export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
@@ -440,6 +454,31 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     // reason, but this row is what closes the tab.
     residentShellClosed: true,
     // M1 mounts the read facets only; no custom-model config editor is offered.
+    modelConfigKind: 'none',
+    modelEnvGatewayTemplate: false,
+    supportsCustomModels: false,
+    showsUpstreamProviderRegistry: false,
+  },
+  codebuddy: {
+    displayName: 'CodeBuddy',
+    // Tencent's assistant; the model catalog is its own 17-item list (proposal
+    // §2.2), so the vendor label names the product owner rather than a model
+    // vendor the user selects.
+    vendorLabel: 'Tencent',
+    loginTitle: 'CodeBuddy CLI Login',
+    // There is no `codebuddy auth` subcommand (proposal §1): sign-in happens
+    // inside the interactive TUI via `/login`, so the bare CLI is the command
+    // the dialog offers. The ACP credential file is read directly by the auth
+    // facet; this string is display copy the person runs themselves.
+    loginCommand: 'codebuddy',
+    messageLabelKey: 'messageTypes.codebuddy',
+    messageLabelDefault: 'CodeBuddy',
+    stripsProposedPlanEnvelope: false,
+    // Resident-only in M2/M4: the ACP process owns the conversation, so a Shell
+    // resuming it would be a second process against the same session.
+    residentShellClosed: true,
+    // `set_model` echoes arbitrary ids and the catalog is CodeBuddy's own; the
+    // library must not offer a custom-model form (server answers 409).
     modelConfigKind: 'none',
     modelEnvGatewayTemplate: false,
     supportsCustomModels: false,

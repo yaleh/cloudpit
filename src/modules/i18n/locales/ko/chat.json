@@ -20,7 +20,8 @@
     "codex": "Codex",
     "debug": "Debug Agent",
     "opencode": "OpenCode",
-    "agy": "Antigravity"
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy"
   },
   "tools": {
     "settings": "도구 설정",
@@ -87,7 +88,9 @@
       "auto": "Auto Mode",
       "acceptEdits": "편집 허용",
       "bypassPermissions": "권한 우회",
-      "plan": "Plan 모드"
+      "plan": "Plan 모드",
+      "dontAsk": "묻지 않음",
+      "fullAccess": "전체 액세스"
     },
     "descriptions": {
       "default": "신뢰할 수 있는 명령어(ls, cat, grep, git status 등)만 자동 실행됩니다. 다른 명령어는 건너뜁니다. 워크스페이스에 쓰기 가능.",
@@ -228,7 +231,8 @@
       "codex": "{{model}} 모델로 Codex를 사용할 준비가 되었습니다. 아래에 메시지를 입력하세요.",
       "opencode": "{{model}} 모델로 OpenCode를 사용할 준비가 되었습니다. 아래에 메시지를 입력하세요.",
       "default": "시작하려면 위에서 제공자를 선택하세요",
-      "agy": "{{model}}과(와) 함께 {{provider}}를 사용할 준비가 되었습니다. 아래에 메시지를 입력하세요."
+      "agy": "{{model}}과(와) 함께 {{provider}}를 사용할 준비가 되었습니다. 아래에 메시지를 입력하세요.",
+      "codebuddy": "{{model}} 모델로 CodeBuddy를 사용할 준비가 되었습니다. 아래에 메시지를 입력하세요."
     },
     "pressToSearch": "<kbd>{{shortcut}}</kbd>를 눌러 세션, 파일 및 커밋을 검색하세요"
   },

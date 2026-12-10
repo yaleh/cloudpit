@@ -328,11 +328,11 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     multiplexedHost: false,
   },
   codebuddy: {
-    // M1 mounts the read-only surface only. The measured §6 values are stated
-    // where they are protocol facts (the seven permission modes and the false
-    // capability claims), but the lifecycle stays `per-run` until M2 mounts the
-    // resident ACP host driver; declaring `resident` before a driver exists
-    // would route a turn to a driver that is not there. M2/M4 flip this row.
+    // M1 mounted the read facets; M2 mounted the resident ACP host driver (one
+    // `codebuddy --acp` process per app session, held across turns). M4 flips
+    // this row's lifecycle: the driver really serves `resident`, and the
+    // per-run runtime facet refuses (there is no measured per-run path whose
+    // exit code can be trusted — unauthenticated `-p` exits 0).
     provider: 'codebuddy',
     permissionModes: ['default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions', 'fullAccess'],
     defaultPermissionMode: 'default',
@@ -353,9 +353,30 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     supportsSessionForking: false,
     // The catalog is CodeBuddy's own; set_model echoes an arbitrary id.
     supportsCustomModels: false,
-    lifecycleModes: ['per-run'],
-    defaultLifecycleMode: 'per-run',
+    // Resident-only for the same reason as the driver's single owner: the ACP
+    // process holds the conversation. Proposal §6 permits adding `per-run`
+    // later, but that would be a contract extension, not a measured mode.
+    lifecycleModes: ['resident'],
+    defaultLifecycleMode: 'resident',
     multiplexedHost: false,
+    // Proposal §6: only interrupt-keeps-process and live reconfigure have
+    // readings. Every other verb is unmeasured and therefore stays false —
+    // the same "unmeasured means unsupported" discipline the claude/codex rows
+    // follow.
+    residentFeatures: {
+      // cancel is a notification → stopReason:cancelled, same pid, next turn accepted.
+      interruptKeepsProcess: true,
+      // `set_config_option` readbacks for mode/model; `session/set_mode` also
+      // rejects invalid values, so both entries are measured live.
+      liveReconfigure: ['model', 'permissionMode'],
+      unattendedTurns: false, // unmeasured ⇒ false
+      addressable: false, // unmeasured ⇒ false
+      inputWhileBusy: false, // §2.9: two concurrent prompts only answer one; not measured as supported
+      cancelQueuedInput: false, // unmeasured ⇒ false
+      backgroundTasks: false, // unmeasured ⇒ false
+      authoritativeLeases: false, // unmeasured ⇒ false
+      remoteControl: false, // unmeasured ⇒ false
+    },
   },
   agy: {
     // M1 mounted the read facets; M2 mounts the resident ACP host driver and

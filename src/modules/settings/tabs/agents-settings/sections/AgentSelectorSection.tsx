@@ -14,6 +14,7 @@ const AGENT_NAMES: Record<AgentProvider, string> = {
   codex: 'Codex',
   opencode: 'OpenCode',
   agy: 'Antigravity',
+  codebuddy: 'CodeBuddy',
 };
 
 /** Rendered by AgentsSettingsTab to pick which agent provider the tab is configuring. */

@@ -20,7 +20,8 @@
     "codex": "Codex",
     "debug": "Debug Agent",
     "opencode": "OpenCode",
-    "agy": "Antigravity"
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy"
   },
   "tools": {
     "settings": "Pengaturan Tool",
@@ -94,7 +95,9 @@
       "auto": "Mode Otomatis",
       "acceptEdits": "Terima Edit",
       "bypassPermissions": "Lewati Izin",
-      "plan": "Mode Rencana"
+      "plan": "Mode Rencana",
+      "dontAsk": "Jangan tanya",
+      "fullAccess": "Akses penuh"
     },
     "descriptions": {
       "default": "Hanya perintah tepercaya (ls, cat, grep, git status, dll.) yang berjalan otomatis. Perintah lain dilewati. Dapat menulis ke workspace.",
@@ -259,7 +262,8 @@
       "codex": "Siap menggunakan Codex dengan {{model}}. Mulai ketik pesan di bawah.",
       "opencode": "Siap menggunakan OpenCode dengan {{model}}. Mulai ketik pesan di bawah.",
       "default": "Pilih provider di atas untuk memulai",
-      "agy": "Siap menggunakan {{provider}} dengan {{model}}. Mulai ketik pesan Anda di bawah."
+      "agy": "Siap menggunakan {{provider}} dengan {{model}}. Mulai ketik pesan Anda di bawah.",
+      "codebuddy": "Siap menggunakan CodeBuddy dengan {{model}}. Mulai ketik pesan di bawah."
     },
     "pressToSearch": "Tekan <kbd>{{shortcut}}</kbd> untuk mencari sesi, file, dan commit",
     "chooseModel": "Pilih model",

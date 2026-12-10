@@ -432,6 +432,10 @@ export default function ProviderSelectionEmptyState({
                   model: providerModels.agy,
                   defaultValue: "Ready to use Antigravity with {{model}}",
                 }),
+                codebuddy: t("providerSelection.readyPrompt.codebuddy", {
+                  model: providerModels.codebuddy,
+                  defaultValue: "Ready to use CodeBuddy with {{model}}",
+                }),
               }[provider]
             }
           </p>

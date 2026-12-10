@@ -19,7 +19,8 @@
     "cursor": "Cursor",
     "codex": "Codex",
     "debug": "Debug Agent",
-    "agy": "Antigravity"
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy"
   },
   "tools": {
     "settings": "Impostazioni strumento",
@@ -86,7 +87,9 @@
       "auto": "Auto Mode",
       "acceptEdits": "Accetta modifiche",
       "bypassPermissions": "Ignora permessi",
-      "plan": "Modalità piano"
+      "plan": "Modalità piano",
+      "dontAsk": "Non chiedere",
+      "fullAccess": "Accesso completo"
     },
     "descriptions": {
       "default": "Solo i comandi attendibili (ls, cat, grep, git status, ecc.) vengono eseguiti automaticamente. Gli altri comandi vengono saltati. Può scrivere nell'area di lavoro.",
@@ -214,7 +217,8 @@
       "cursor": "Pronto a usare Cursor con {{model}}. Inizia a digitare il tuo messaggio qui sotto.",
       "codex": "Pronto a usare Codex con {{model}}. Inizia a digitare il tuo messaggio qui sotto.",
       "default": "Seleziona un provider sopra per iniziare",
-      "agy": "Pronto per usare {{provider}} con {{model}}. Inizia a scrivere il tuo messaggio qui sotto."
+      "agy": "Pronto per usare {{provider}} con {{model}}. Inizia a scrivere il tuo messaggio qui sotto.",
+      "codebuddy": "Pronto a usare CodeBuddy con {{model}}. Inizia a digitare il tuo messaggio qui sotto."
     },
     "pressToSearch": "Premi <kbd>{{shortcut}}</kbd> per cercare sessioni, file e commit"
   },

@@ -31,7 +31,7 @@ type ModelsContentProps = {
 
 type CatalogByProvider = Partial<Record<LLMProvider, ProviderModelsDefinition>>;
 
-const PROVIDER_IDS: LLMProvider[] = ['claude', 'codex', 'cursor', 'opencode', 'agy'];
+const PROVIDER_IDS: LLMProvider[] = ['claude', 'codex', 'cursor', 'opencode', 'agy', 'codebuddy'];
 
 /** Reads a provider-models API envelope, throwing the server's message on failure. */
 const readCatalogResponse = async (response: Response): Promise<ProviderModelsDefinition> => {

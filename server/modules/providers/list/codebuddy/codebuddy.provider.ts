@@ -113,12 +113,13 @@ export type CodebuddyProviderDependencies = {
  * M1 registers the read-only surface (auth, runtime model catalog, user-scope
  * MCP, skills, transcript history, projects-directory synchronizer). M2 mounts
  * the resident ACP host driver: one `codebuddy --acp` process per app session,
- * with the conversation held across turns. `fork` and `rename` stay absent
+ * with the conversation held across turns; M4 flips the capability row's
+ * lifecycle to `resident` to match it. `fork` and `rename` stay absent
  * (`session/fork` answers `-32601`, and there is no title write-back reading).
  *
- * The capability row still declares `per-run` until M4 lands the lifecycle
- * table; mounting the driver here is what makes that flip possible without a
- * second wiring change.
+ * The capability row declares `resident` as the only mode (proposal §6): the
+ * per-run runtime facet below refuses, so declaring it would route a turn to a
+ * path this provider does not implement.
  */
 export class CodebuddyProvider extends AbstractProvider {
   readonly runtime: IProviderRuntime;

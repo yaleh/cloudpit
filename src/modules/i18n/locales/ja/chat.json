@@ -19,7 +19,8 @@
     "cursor": "Cursor",
     "codex": "Codex",
     "debug": "Debug Agent",
-    "agy": "Antigravity"
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy"
   },
   "tools": {
     "settings": "ツール設定",
@@ -86,7 +87,9 @@
       "auto": "Auto Mode",
       "acceptEdits": "編集を許可",
       "bypassPermissions": "権限をバイパス",
-      "plan": "プランモード"
+      "plan": "プランモード",
+      "dontAsk": "確認しない",
+      "fullAccess": "フルアクセス"
     },
     "descriptions": {
       "default": "信頼されたコマンド（ls、cat、grep、git statusなど）のみ自動実行。その他のコマンドはスキップ。ワークスペースへの書き込みは可能。",
@@ -211,7 +214,8 @@
       "cursor": "{{model}}でCursorを使用する準備ができました。下にメッセージを入力してください。",
       "codex": "{{model}}でCodexを使用する準備ができました。下にメッセージを入力してください。",
       "default": "上からプロバイダーを選択して開始してください",
-      "agy": "{{model}} で {{provider}} を使用する準備ができました。下にメッセージを入力してください。"
+      "agy": "{{model}} で {{provider}} を使用する準備ができました。下にメッセージを入力してください。",
+      "codebuddy": "{{model}} で CodeBuddy を使用する準備ができました。下にメッセージを入力してください。"
     },
     "pressToSearch": "<kbd>{{shortcut}}</kbd> を押してセッション、ファイル、コミットを検索"
   },

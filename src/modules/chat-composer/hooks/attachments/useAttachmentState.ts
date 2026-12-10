@@ -49,7 +49,21 @@ export const uploadAttachmentFiles = async (files: File[]): Promise<unknown[]> =
   return result.attachments;
 };
 
-export function useAttachmentState() {
+export type AttachmentPolicy = {
+  /**
+   * Whether non-image files may be attached. False for a provider the
+   * capability matrix has measured on images only: a file block it has never
+   * read must not travel as an upload.
+   */
+  allowFiles?: boolean;
+  /** Whether image files may be attached at all. */
+  allowImages?: boolean;
+};
+
+export function useAttachmentState({
+  allowFiles = true,
+  allowImages = true,
+}: AttachmentPolicy = {}) {
   // The files the next send carries. Local to the mounted composer: a reload
   // restores a queued draft's uploaded descriptors, never these File objects.
   const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
@@ -75,6 +89,22 @@ export function useAttachmentState() {
           return false;
         }
 
+        const isImage = file.type.startsWith('image/');
+        if (isImage ? !allowImages : !allowFiles) {
+          const fileName = file.name || 'Unknown file';
+          setFileErrors((previous) => {
+            const next = new Map(previous);
+            next.set(
+              fileName,
+              allowImages
+                ? 'Only image attachments are supported for this provider.'
+                : 'Attachments are not supported for this provider.',
+            );
+            return next;
+          });
+          return false;
+        }
+
         return true;
       } catch (error) {
         console.error('Error validating file:', error, file);
@@ -85,7 +115,7 @@ export function useAttachmentState() {
     if (validFiles.length > 0) {
       setAttachedFiles((previous) => [...previous, ...validFiles].slice(0, MAX_ATTACHMENT_COUNT));
     }
-  }, []);
+  }, [allowFiles, allowImages]);
 
   const handlePaste = useCallback(
     (event: ClipboardEvent<HTMLTextAreaElement>) => {
@@ -115,6 +145,10 @@ export function useAttachmentState() {
   const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
     maxSize: MAX_ATTACHMENT_SIZE,
     maxFiles: MAX_ATTACHMENT_COUNT,
+    // Restrict at the picker itself as well as in validation: the file dialog
+    // should not offer a document the provider cannot read.
+    ...(allowFiles ? {} : { accept: { 'image/*': [] } }),
+    disabled: !allowFiles && !allowImages,
     onDrop: handleAttachmentFiles,
     noClick: true,
     noKeyboard: true,

@@ -49,6 +49,11 @@ type UseChatComposerStateArgs = {
   selectedSession: ProjectSession | null;
   currentSessionId: string | null;
   provider: LLMProvider;
+  /**
+   * The capability matrix's attachment policy for `provider`; absent (before
+   * the matrix answers) keeps the permissive behaviour every provider had.
+   */
+  attachmentMode?: 'all' | 'images' | 'none';
   permissionMode: PermissionMode | string;
   cyclePermissionMode: () => void;
   resolvePermissionModeForProvider: (provider: LLMProvider, requestedMode: PermissionMode | string) => PermissionMode;
@@ -202,6 +207,7 @@ export function useChatComposerState({
   selectedSession,
   currentSessionId,
   provider,
+  attachmentMode,
   permissionMode,
   cyclePermissionMode,
   resolvePermissionModeForProvider,
@@ -315,7 +321,10 @@ export function useChatComposerState({
     isDragActive,
     openAttachmentPicker,
     handlePaste,
-  } = useAttachmentState();
+  } = useAttachmentState({
+    allowFiles: attachmentMode === undefined || attachmentMode === 'all',
+    allowImages: attachmentMode === undefined || attachmentMode !== 'none',
+  });
 
   const { sendFailed, setSendFailed, beginDelivery, pendingDeliveryRef, undeliveredTurnRef } =
     useSendDeliveryState({ subscribe });

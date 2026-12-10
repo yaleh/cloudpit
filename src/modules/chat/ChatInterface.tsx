@@ -293,6 +293,7 @@ function ChatInterface({
     resolvePermissionModeForProvider,
     supportsMessageEditing,
     supportsSessionForking,
+    attachmentMode,
     modelSelectionPending,
     awaitPendingModelSelection,
     applyResolvedSessionModel,
@@ -825,6 +826,10 @@ function ChatInterface({
     selectedSession,
     currentSessionId,
     provider,
+    // The matrix's attachment policy for this provider: a file block no
+    // runtime has read must not be offered. The drop/paste path applies the
+    // same policy, so a dropped non-image is refused with a visible reason.
+    attachmentMode,
     permissionMode,
     cyclePermissionMode,
     currentProviderModel,
@@ -1677,6 +1682,7 @@ function ChatInterface({
           onAbortSession={handleAbortSession}
           permissionMode={permissionMode}
           availablePermissionModes={availablePermissionModes}
+          attachmentMode={attachmentMode}
           onSelectPermissionMode={selectPermissionMode} provider={provider}
           providerLabel={selectedProviderLabel}
           effort={currentProviderEffort}

@@ -35,6 +35,8 @@ const FALLBACK_DEFAULT_MODEL: Record<LLMProvider, string> = {
   codex: 'gpt-6.2-sol',
   opencode: 'anthropic/claude-sonnet-4-5',
   agy: 'gemini-4-hydrogen-high',
+  // The measured `session/new` currentModelId (proposal §2.2).
+  codebuddy: 'hy4std',
 };
 
 /**
@@ -50,7 +52,7 @@ const AGY_DEFAULT_SERVICE_PROFILE_ID = 'google-official';
  */
 const FOCUS_CATALOG_REFRESH_THROTTLE_MS = 5_000;
 
-const PROVIDERS: LLMProvider[] = ['claude', 'cursor', 'codex', 'opencode', 'agy'];
+const PROVIDERS: LLMProvider[] = ['claude', 'cursor', 'codex', 'opencode', 'codebuddy', 'agy'];
 
 /** localStorage key holding the user's default model for one provider. */
 const providerModelStorageKey = (provider: LLMProvider): string => `${provider}-model`;
@@ -88,6 +90,11 @@ const FALLBACK_PERMISSION_MODES: Record<LLMProvider, PermissionMode[]> = {
   codex: ['default', 'acceptEdits', 'bypassPermissions'],
   opencode: ['default', 'acceptEdits', 'bypassPermissions', 'plan'],
   agy: ['default', 'acceptEdits', 'plan'], // mirrors PROVIDER_CAPABILITIES.agy
+  // Mirrors PROVIDER_CAPABILITIES.codebuddy: the seven `session/new` modes in
+  // their advertised order (proposal §6). `dontAsk` and `fullAccess` have no
+  // other provider, and the backend matrix stays the source of truth once it
+  // loads — this mirror is only the first-paint answer.
+  codebuddy: ['default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions', 'fullAccess'],
 };
 
 type ProviderCapabilities = {
@@ -652,6 +659,32 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
    */
   const supportsMessageEditing = Boolean(providerCapabilities?.[provider]?.supportsMessageEditing);
   const supportsSessionForking = Boolean(providerCapabilities?.[provider]?.supportsSessionForking);
+
+  /**
+   * What the composer may attach for THIS provider.
+   *
+   * Derived from the backend matrix and stated once, so no composer component
+   * branches on a provider id:
+   *   - `all`: files and images (the matrix says both).
+   *   - `images`: images only. CodeBuddy is the measured case: the image block
+   *     was proven, a `resource`/file block was not, so a general-file picker
+   *     would promise an upload the runtime has never read.
+   *   - `none`: neither (agy today).
+   *
+   * Until the matrix answers, the previous everywhere-permissive behaviour is
+   * kept: `undefined` reads as `all` at the render site. Withdrawing the entry
+   * after the first paint would be worse than offering one for a moment.
+   */
+  const attachmentMode = useMemo<'all' | 'images' | 'none' | undefined>(() => {
+    const capability = providerCapabilities?.[provider];
+    if (!capability) {
+      return undefined;
+    }
+    if (capability.supportsFiles) {
+      return 'all';
+    }
+    return capability.supportsImages ? 'images' : 'none';
+  }, [providerCapabilities, provider]);
 
   const resolvePermissionModeForProvider = useCallback((
     targetProvider: LLMProvider,
@@ -1436,5 +1469,6 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
     resolvePermissionModeForProvider,
     supportsMessageEditing,
     supportsSessionForking,
+    attachmentMode,
   };
 }

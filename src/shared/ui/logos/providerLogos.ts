@@ -3,6 +3,7 @@ import type { ComponentType } from 'react';
 import type { LLMProvider } from '@/shared/types';
 import AgyLogo from '@/shared/ui/logos/AgyLogo';
 import ClaudeLogo from '@/shared/ui/logos/ClaudeLogo';
+import CodebuddyLogo from '@/shared/ui/logos/CodebuddyLogo';
 import CodexLogo from '@/shared/ui/logos/CodexLogo';
 import CursorLogo from '@/shared/ui/logos/CursorLogo';
 import OpenCodeLogo from '@/shared/ui/logos/OpenCodeLogo';
@@ -23,6 +24,7 @@ export const PROVIDER_LOGOS: Record<LLMProvider, ComponentType<{ className?: str
   codex: CodexLogo,
   opencode: OpenCodeLogo,
   agy: AgyLogo,
+  codebuddy: CodebuddyLogo,
 };
 
 /**

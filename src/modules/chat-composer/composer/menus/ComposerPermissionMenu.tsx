@@ -6,8 +6,10 @@ import {
   Bot,
   ClipboardList,
   Hand,
+  ShieldOff,
   ShieldQuestion,
   Smile,
+  Unlock,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -57,6 +59,23 @@ const MODE_APPEARANCE: Record<PermissionMode, ModeAppearance> = {
     icon: ClipboardList,
     trigger: 'border-primary/20 bg-primary/5 text-primary hover:bg-primary/10',
     item: 'text-primary',
+  },
+  // CodeBuddy's two extra advertised modes. They are visually distinct from
+  // `bypassPermissions` because they are different runtime modes: `dontAsk`
+  // names the measured "don't ask again" posture, `fullAccess` the unattended
+  // full-access one. Only the backend matrix decides which providers offer
+  // them; here they are only appearance.
+  dontAsk: {
+    icon: ShieldOff,
+    trigger:
+      'border-slate-300/60 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-600/40 dark:bg-slate-900/15 dark:text-slate-300 dark:hover:bg-slate-900/25',
+    item: 'text-slate-700 dark:text-slate-300',
+  },
+  fullAccess: {
+    icon: Unlock,
+    trigger:
+      'border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/15 dark:border-destructive/40 dark:bg-destructive/15 dark:text-destructive-foreground',
+    item: 'text-destructive',
   },
 };
 
