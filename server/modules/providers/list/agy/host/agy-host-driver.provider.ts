@@ -24,9 +24,10 @@ import {
   type AgyResidentProfileResolution,
 } from '@/modules/providers/list/agy/host/agy-resident-launch.js';
 import {
+  adoptAgyResidentSession,
   beginAgyTurn,
-  createAgyResidentSession,
   findAgyResidentSession,
+  markAgyProcessExited,
   readAgyResidentSessionSnapshot,
   setAgyAvailableCommands,
   settleAgyTurn,
@@ -271,20 +272,17 @@ export class AgyHostDriver implements IProviderHostDriver {
   async bind(host: ProcessHost, binding: SessionBinding): Promise<void> {
     const pending = this.pendingLaunches.get(binding.appSessionId);
     this.pendingLaunches.delete(binding.appSessionId);
-    if (this.sessions.has(binding.appSessionId)) {
-      return;
-    }
+    const existing = this.sessions.get(binding.appSessionId);
     const cwd = pending?.cwd ?? agyResidentCwd({});
-    const session = createAgyResidentSession({
-      appSessionId: binding.appSessionId,
-      hostId: host.hostId,
-      sessionId: binding.providerSessionId ?? pending?.providerSessionId ?? null,
-      cwd,
-    });
     // `modelId` stays the ACP session's own reading (set by `session/new` or
     // `session/load`), never the intended launch model: the first turn must
     // still issue `session/set_model` when the bound model differs.
-    this.sessions.set(binding.appSessionId, session);
+    adoptAgyResidentSession(this.sessions, {
+      appSessionId: binding.appSessionId,
+      hostId: host.hostId,
+      sessionId: binding.providerSessionId ?? pending?.providerSessionId ?? null,
+      cwd: existing?.cwd ?? cwd,
+    });
     // Answer permission requests while no turn is in flight too, so a server
     // request that races the turn's start cannot park the agent.
     this.clientFor(host.hostId);
@@ -866,6 +864,7 @@ export class AgyHostDriver implements IProviderHostDriver {
       settleAgyTurn(session, { stopReason: null, error: { message: `agy acp exited (${reason}).` } });
       this.removeTurnLease(session);
       this.activeTurns.delete(session.appSessionId);
+      markAgyProcessExited(session);
     }
     if (this.host?.hostId === hostId) {
       this.sink?.exited({ hostId, detail: 'error' });

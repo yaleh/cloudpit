@@ -100,6 +100,49 @@ export type AgyResidentSession = {
   availableCommands: ProviderCommand[] | null;
 };
 
+/**
+ * The session row a replacement host adopts for one app session.
+ *
+ * A row can outlive the process that owned it: the resident `agy acp` process was
+ * killed, so the manager reported the host exited while the app session still
+ * names the same provider conversation. The replacement has never spoken to that
+ * conversation, so it must `session/load` before prompting — leaving
+ * `providerSessionLoaded` set made it skip the load and prompt a stranger, which
+ * the real ACP server answers `Session not found`.
+ *
+ * The provider session id is deliberately preserved, never cleared: a fresh
+ * conversation would silently swap the app session's history for an empty one.
+ * Only the process-scoped fact is reset.
+ */
+export function adoptAgyResidentSession(
+  sessions: Map<string, AgyResidentSession>,
+  input: { appSessionId: string; hostId: string; sessionId?: string | null; cwd: string },
+): AgyResidentSession {
+  const existing = sessions.get(input.appSessionId);
+  if (existing) {
+    if (existing.hostId !== input.hostId) {
+      existing.hostId = input.hostId;
+      existing.cwd = input.cwd;
+      existing.providerSessionLoaded = false;
+    }
+    return existing;
+  }
+  const created = createAgyResidentSession(input);
+  sessions.set(input.appSessionId, created);
+  return created;
+}
+
+/**
+ * Records that the process owning this session is gone.
+ *
+ * `providerSessionLoaded` is a fact about a process, so it dies with one. The
+ * session id stays: the replacement must restore the same conversation, and a
+ * cleared id would silently trade the history for an empty one.
+ */
+export function markAgyProcessExited(session: AgyResidentSession): void {
+  session.providerSessionLoaded = false;
+}
+
 /** Builds one session's state with no turn in flight. */
 export function createAgyResidentSession(input: {
   appSessionId: string;
