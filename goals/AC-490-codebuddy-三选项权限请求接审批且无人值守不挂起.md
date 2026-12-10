@@ -1,7 +1,7 @@
 ---
 id: AC-490
 title: codebuddy 三选项权限请求接审批且无人值守不挂起
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-059
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -19,6 +19,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-10T08:01:21.621Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured
