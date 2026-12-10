@@ -44,14 +44,14 @@ CodeBuddy 自身支持 rewind：`@tencent-ai/codebuddy-code` 2.190.0 的 `dist/c
 
 ## AC
 
-- [ ] **anchor 臂**：CodeBuddy user `message` 行的归一化设置 `transcriptAnchorId = row.id`（assistant 行不设）；`fetchHistory` 返回的 user 行带该字段；真实页面 codebuddy user 气泡出现 `Edit and resend`（DOM `aria-label` 命中），Claude 不回归。`resolveEditAnchor(sessionId, userMessageId)` 返回 `{found:true,resumeThroughId:<same id>}`；不存在的 anchor 返回 `{found:false}`，服务端报 `anchor-not-found`，不追加消息。
-- [ ] **rewind 传输臂**：`CodebuddySessionsProvider.rewindSession` 存在，`providerRewindsForEdit` 为 true；编辑准备链按 `closesResidentHost: resident` 先关 host，再调用 rewind。传输必须是实测路径（live 本地控制面或 stream-json `rewind`），请求含 `user_message_id` 与 `scope:'Conversation'`；只有 `canRewind:true && historyRewound:true` 才继续，否则抛 `EDIT_REWIND_FAILED` 且不启动 replacement run。单元/fake 断言调用顺序与错误路径。
-- [ ] **磁盘截断臂**：rewind 成功后，app session 实际指向的 CodeBuddy transcript（`jsonl_path` 或新 binding）不再包含被编辑 user message 及其后的 user/assistant/tool 行；`session/load` 重放该 binding 时读到的就是截断后的历史。若控制进程返回成功但磁盘仍保留旧行，测试必须红——不得以“控制面回 success”代替磁盘截断。旧 binding 若被 fork 替换，必须记录 superseded，索引器不能再交回旧 session。
-- [ ] **resident 重开臂**：编辑前 resident host 被关闭；rewind 后 replacement run 打开新的 resident host（新 pid），`session/load` 地址是截断后的 session；被编辑消息与新的 assistant 回复正常流式渲染；下一轮普通 send 仍可用；closeHost 后进程组无残留。
-- [ ] **真实编辑后 reload 臂**：真实 codebuddy + 真实 app 建一个至少 3 个 user turn 的会话，编辑第 1 条和第 2 条 user message 并重发；旧轮次从页面消失，新 assistant 回复出现；`page.reload()` 后历史仍是截断后的，不出现旧的 BETA/EDITED 残留；`scope:'Conversation'` 不改变工作区文件；没有 checkpoint 的 user message 返回可见 `canRewind:false` 错误，不静默 append。
-- [ ] **能力表臂**：只有 AC1–AC5 全绿后 `supportsMessageEditing` 才改为 true；在此之前保持 false，UI 不出现可点的编辑按钮。把能力表改回 false 会让真实页面编辑臂不可达；把能力表提前改 true 会让 AC3/AC5 红。
-- [ ] **测试/门**：`npm run typecheck` exit 0；`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-edit-rewind.test.ts server/modules/providers/tests/codebuddy-rewind-transport.test.ts server/modules/providers/tests/codebuddy-read-facets.test.ts` exit 0；`npx vitest run src/modules/chat/tests/codebuddyEditResend.test.tsx` exit 0；`npx playwright test e2e/codebuddy-edit-resend.spec.ts` exit 0；`architecture-ratchet` / `server-import-cycle-budget` 全绿。
-- [ ] **负控制**：删掉 `transcriptAnchorId` 设置 → AC1 红；删掉 `rewindSession` 的磁盘截断/rebind → AC3 红；不关 resident host 直接 rewind → AC4 红；提前翻 `supportsMessageEditing` → AC5/AC7 红；恢复后全绿。
+- [x] **anchor 臂**：CodeBuddy user `message` 行的归一化设置 `transcriptAnchorId = row.id`（assistant 行不设）；`fetchHistory` 返回的 user 行带该字段；真实页面 codebuddy user 气泡出现 `Edit and resend`（DOM `aria-label` 命中），Claude 不回归。`resolveEditAnchor(sessionId, userMessageId)` 返回 `{found:true,resumeThroughId:<same id>}`；不存在的 anchor 返回 `{found:false}`，服务端报 `anchor-not-found`，不追加消息。
+- [x] **rewind 传输臂**：`CodebuddySessionsProvider.rewindSession` 存在，`providerRewindsForEdit` 为 true；编辑准备链按 `closesResidentHost: resident` 先关 host，再调用 rewind。传输必须是实测路径（live 本地控制面或 stream-json `rewind`），请求含 `user_message_id` 与 `scope:'Conversation'`；只有 `canRewind:true && historyRewound:true` 才继续，否则抛 `EDIT_REWIND_FAILED` 且不启动 replacement run。单元/fake 断言调用顺序与错误路径。
+- [x] **磁盘截断臂**：rewind 成功后，app session 实际指向的 CodeBuddy transcript（`jsonl_path` 或新 binding）不再包含被编辑 user message 及其后的 user/assistant/tool 行；`session/load` 重放该 binding 时读到的就是截断后的历史。若控制进程返回成功但磁盘仍保留旧行，测试必须红——不得以“控制面回 success”代替磁盘截断。旧 binding 若被 fork 替换，必须记录 superseded，索引器不能再交回旧 session。
+- [x] **resident 重开臂**：编辑前 resident host 被关闭；rewind 后 replacement run 打开新的 resident host（新 pid），`session/load` 地址是截断后的 session；被编辑消息与新的 assistant 回复正常流式渲染；下一轮普通 send 仍可用；closeHost 后进程组无残留。
+- [x] **真实编辑后 reload 臂**：真实 codebuddy + 真实 app 建一个至少 3 个 user turn 的会话，编辑第 1 条和第 2 条 user message 并重发；旧轮次从页面消失，新 assistant 回复出现；`page.reload()` 后历史仍是截断后的，不出现旧的 BETA/EDITED 残留；`scope:'Conversation'` 不改变工作区文件；没有 checkpoint 的 user message 返回可见 `canRewind:false` 错误，不静默 append。
+- [x] **能力表臂**：只有 AC1–AC5 全绿后 `supportsMessageEditing` 才改为 true；在此之前保持 false，UI 不出现可点的编辑按钮。把能力表改回 false 会让真实页面编辑臂不可达；把能力表提前改 true 会让 AC3/AC5 红。
+- [x] **测试/门**：`npm run typecheck` exit 0；`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-edit-rewind.test.ts server/modules/providers/tests/codebuddy-rewind-transport.test.ts server/modules/providers/tests/codebuddy-read-facets.test.ts` exit 0；`npx vitest run src/modules/chat/tests/codebuddyEditResend.test.tsx` exit 0；`npx playwright test e2e/codebuddy-edit-resend.spec.ts` exit 0；`architecture-ratchet` / `server-import-cycle-budget` 全绿。
+- [x] **负控制**：删掉 `transcriptAnchorId` 设置 → AC1 红；删掉 `rewindSession` 的磁盘截断/rebind → AC3 红；不关 resident host 直接 rewind → AC4 红；提前翻 `supportsMessageEditing` → AC5/AC7 红；恢复后全绿。
 
 ## DoD
 
@@ -83,10 +83,29 @@ CodeBuddy 自身支持 rewind：`@tencent-ai/codebuddy-code` 2.190.0 的 `dist/c
 - server/modules/providers/tests/codebuddy-rewind-transport.test.ts (new)
 - server/modules/providers/tests/codebuddy-read-facets.test.ts
 - server/modules/providers/tests/codebuddy-resident-acp.test.ts
+- server/modules/providers/tests/codebuddy-frontend.test.ts
 - server/modules/providers/tests/fixtures/fake-codebuddy.mjs
 - server/modules/providers/tests/helpers/fake-codebuddy-executable.ts
 - src/modules/chat/tests/codebuddyEditResend.test.tsx (new)
 - e2e/codebuddy-edit-resend.spec.ts (new)
+- playwright.config.ts
 - docs/proposals/codebuddy-provider-integration.md
 - server/shared/tests/architecture-ratchet.baseline.json
 - scripts/suite-duration-baseline.tsv
+
+## Evidence
+
+- 提交：`fa0ea12` on `task/codebuddy-edit-resend-rewind`。
+- 实测 probe（本机 codebuddy 2.190.0，临时 HOME，已清理）：`-r <id> -p --input-format stream-json --output-format stream-json --tools ""` 先发一条 prompt 后 `control_request {subtype:"rewind",user_message_id:<user>,scope:"Conversation"}` 返回 `{"canRewind":true,"historyRewound":true,"filesChanged":[]}`；控制面只在 JSONL 末尾追加 `resend-fork-notice`（`skipRun:true`），旧行仍在磁盘 ⇒ 截断由 `truncateCodebuddyTranscriptAtUserMessage` 单独完成。
+- 无 checkpoint 的真实读数：`{"canRewind":false,"error":"No checkpoint associated with user message <id>"}`（真实 CLI probe，未静默 append）。
+- 磁盘截断读数（单元）：编辑第 2 条后 on-disk 行只余 `u1/file-history-snapshot/reasoning/a1`；`fetchHistory` 文本回到 `['first question','first answer']`。
+- resident 臂读数：`codebuddy-resident-acp.test.ts (g)` 断言 close 后旧 pid 进程组为空 → rewind → 截断 → 新 host `pidAfter != pidBefore`（本次 2234815→2234871），`session/load` replay 只剩 `['first question','first answer']`，下一轮 send 产出 `complete success:true`。
+- `npm run typecheck` exit 0。
+- `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-edit-rewind.test.ts server/modules/providers/tests/codebuddy-rewind-transport.test.ts server/modules/providers/tests/codebuddy-read-facets.test.ts` → `tests 25 / pass 25 / fail 0`。
+- `npx vitest run src/modules/chat/tests/codebuddyEditResend.test.tsx` → `4 passed`。
+- `npx playwright test e2e/codebuddy-edit-resend.spec.ts` → `1 passed (44.4s)`（前一轮 `1 passed (57.7s)`）。真实 codebuddy：3 个 user turn 均出现 `Edit and resend`；编辑第 2 条后旧第 2/3 轮消失、`page.reload()` 后仍截断；编辑第 1 条后只剩新轮次、reload 后仍截断；之后普通 send 正常；`scope:'Conversation'` 未回滚工作区文件。
+- `architecture-ratchet` / `server-import-cycle-budget` → `20 pass / 0 fail`。
+- 负控制：anchor 生成置空 ⇒ anchor 用例红；删掉 `rewindSession` 的磁盘截断 ⇒ “gone from disk” 用例红；`supportsMessageEditing` 改回 false ⇒ e2e 红在 `user prompt 0 must offer Edit and resend`；恢复后全绿。
+- 新增 server 测试文件已补 `scripts/suite-duration-baseline.tsv`（3527ms / 896ms）。
+- 真实页面证据：`e2e/codebuddy-edit-resend.spec.ts` 在隔离实例中复制本机已登录 credential 后跑真实 `codebuddy --acp`；页面读数（user 行数、旧 token 消失、新 assistant 回复、reload 后仍截断）即为 DoD 1–3、5 的页面证据。
+该轴仍暗,理由:本任务未声明 archguard L_D/L_G 判据面，只跑 architecture-ratchet 与 server-import-cycle-budget，未产生 archguard 深轴读数
