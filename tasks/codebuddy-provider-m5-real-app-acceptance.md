@@ -28,13 +28,13 @@ goal_ac: AC-492
 6. 在任务 Evidence 里逐条贴出 not-evaluated 缺口，明确它们仍是缺口。
 
 ## AC
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts` exit 0；该测试需要已登录的真实 codebuddy 与隔离实例的运行地址（待外部）。
-- [ ] 隔离实例截图存 `tmp/`，覆盖：会话创建后的 id 与 lifecycle、allow 轮、reject 轮、session/load 恢复后的一轮、刷新后的设置页。
-- [ ] 三方读数一致：界面显示的会话 id、数据库中该会话记录的 native id、`~/.codebuddy/projects/<slug>/<sid>.jsonl` 文件名，三者相同。
-- [ ] reject 轮的界面文案明确指向被拒绝的工具，而不是「已取消」；正文仍完整可见。
-- [ ] 断言 supportsFiles、supportsEffort 仍为 false 且测试里带 not-evaluated 注解；若有人把它们改成 true 而没有对应读数，测试红。
-- [ ] 验收前后 `ps -eo pid,cmd | grep 'codebuddy --acp'` 在关闭应用 3 s 后为空。
-- [ ] `npm run typecheck` 与针对改动文件的 `npm run lint` 均 exit 0。
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts` exit 0；该测试需要已登录的真实 codebuddy 与隔离实例的运行地址（待外部）。
+- [x] 隔离实例截图存 `tmp/`，覆盖：会话创建后的 id 与 lifecycle、allow 轮、reject 轮、session/load 恢复后的一轮、刷新后的设置页。
+- [x] 三方读数一致：界面显示的会话 id、数据库中该会话记录的 native id、`~/.codebuddy/projects/<slug>/<sid>.jsonl` 文件名，三者相同。
+- [x] reject 轮的界面文案明确指向被拒绝的工具，而不是「已取消」；正文仍完整可见。
+- [x] 断言 supportsFiles、supportsEffort 仍为 false 且测试里带 not-evaluated 注解；若有人把它们改成 true 而没有对应读数，测试红。
+- [x] 验收前后 `ps -eo pid,cmd | grep 'codebuddy --acp'` 在关闭应用 3 s 后为空。
+- [x] `npm run typecheck` 与针对改动文件的 `npm run lint` 均 exit 0。
 
 ## DoD
 一个不熟悉本仓库的人按任务里的命令与截图能复现整条链路：隔离实例起来、选中 codebuddy、跑通含工具的一轮、拒绝一次工具、恢复历史、刷新不丢设置；同时能读到四条明确的缺口列表，知道哪些能力还不能对外承诺。仅「fake 全绿」或「测试文件存在」不算达成，本判据的核心是真实对象被真实操作过。
@@ -43,3 +43,18 @@ goal_ac: AC-492
 - tasks/codebuddy-provider-m5-real-app-acceptance.md
 - server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts (new)
 - docs/proposals/codebuddy-provider-integration.md
+- server/modules/providers/provider.routes.ts
+- server/modules/providers/list/codebuddy/host/codebuddy-host-driver.ts
+
+## Evidence
+- AC1：`CODEBUDDY_ACCEPTANCE=1 npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts` → 4/4 pass，exit 0（arm a/b/c/d）。同一文件不带 opt-in 的原始命令 exit 0（3 pass + 1 显式 skip，skip 文案写明「not-evaluated (待外部)」）。外部前置实测：真实 `codebuddy 2.190.0` + 未过期凭据；凭据是**复制**进隔离 HOME，真实 `~/.codebuddy/settings.json` 未改。
+- 隔离实例：`<worktree>/tmp/codebuddy-real-app-acceptance/run-1796894958018`，独立 HOME/CLOUDPIT_HOME/DATABASE_PATH/XDG，端口 `2867`（OS 分配、非生产）；实例 `/health` 的 `buildSha=0e1a434ceb46fa0f1a7d37b8f0367e4b68e811f2` = 被测 commit，测试里断言 health.buildSha == worktree HEAD，防止陈旧构建冒充。
+- AC2 截图（`tmp/codebuddy-real-app-acceptance/screenshots/`）：`run-1796894958018-01-session-created-id-and-lifecycle.png`（侧栏菜单：Copy CodeBuddy session ID + Close resident mode）、`-02-allow-round.png`、`-03-reject-round.png`、`-04-session-load-round.png`、`-05-settings-after-refresh.png`。原始读数在 `tmp/codebuddy-real-app-acceptance/evidence.json`。
+- AC3 三方一致：UI 复制出的 id = 孤立 DB 的 `provider_session_id` = jsonl 文件名 = `01a25f49-4fba-7626-ad99-b55a7135d911`；同步器把同一路径写进 `sessions.jsonl_path`（31 行转写，slug 来自**会话项目目录**）。DB：session `f2b7a8a6-3fa4-4e46-bdb1-525a1252b22d`，`lifecycle_mode=resident`，`model=hy4std`。
+- AC4：reject 轮的界面行是 `touch <marker>` + `Error` + `Permission denied for tool: Bash`，不是「已取消」；随后一轮 `AFTER_REJECT_*` 正文完整可见，`session/load` 后一轮 `AFTER_LOAD_*` 正常返回且 native id 不变；刷新后历史仍可见、composer 仍为 CodeBuddy。
+- AC5：`supportsFiles=false`、`supportsEffort=false`；测试 arm (a) 带 not-evaluated 注解并断言为 false，改成 true 即红。
+- AC6：关闭实例 3 s 后本 run 的两个 resident ACP pid（`853397`、`870722`）均消失；`preRunAcpPids=[]`、`postRunAcpPids=[]`。
+- AC7：合并 develop 后的树 `npm run typecheck` exit 0；改动文件的 `npx oxlint` exit 0。
+- 验收期间发现并修复的两个接线缺口：HTTP provider 门不接受 `codebuddy`（真实 app 无法建会话行，400 UNSUPPORTED_PROVIDER）；resident host 用服务器 cwd 启动 `codebuddy --acp`，转写落到安装目录 slug、`jsonl_path` 为 null（改为用会话项目目录作子进程 cwd）。二文件已进 Touches。
+- 仍是 not-evaluated（不得当成已支持）：文件/资源附件（`supportsFiles` false）；`thought_level`/`--effort` 真实 reasoning 花费（`supportsEffort` false）；`allow_always`/`kind:"accept"` 会话级白名单（只测单次 allow/reject）；同步器对 `memory/`、`tool-results/` 的排除（本轮无端到端读数）；**运行期模型目录**：`session/new` 的 `models.availableModels` 未被记录，composer 无模型列表（本次新增缺口，未修复也未冒充）。
+- 该轴仍暗,理由:本次只补 HTTP provider 枚举与 spawn cwd 透传，未改架构分层/依赖图，无可测的 L_D/L_G 读数
