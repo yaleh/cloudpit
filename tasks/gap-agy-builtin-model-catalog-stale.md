@@ -3,7 +3,7 @@ id: gap-agy-builtin-model-catalog-stale
 title: agy 静态模型兜底表过期：AGY_PREDEFINED_MODELS 列的
   gemini-4-hydrogen-{high,xhigh,medium,low} 在 agy 1.5.28 上不存在，兜底路径会把必然被 -32602
   拒绝的 id 交给 session/set_model
-status: ready
+status: done
 labels:
   - gap
   - defect
