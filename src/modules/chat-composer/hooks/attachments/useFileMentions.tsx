@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, KeyboardEvent, RefObject, SetStateAction } from 'react';
 
-import { useProjectFileIndex } from '@/modules/file-tree';
+import { refreshProjectFileIndex, useProjectFileIndex } from '@/modules/file-tree';
 import { escapeRegExp } from '@/modules/chat-transcript';
 import type { Project } from '@/shared/types';
 
@@ -53,6 +53,35 @@ export function useFileMentions({ selectedProject, input, setInput, textareaRef 
     () => projectFiles.map((file) => toMentionableFile(file, projectRoot)),
     [projectFiles, projectRoot],
   );
+
+  // Whether the caret currently sits in a bare `@query` (mention mode).
+  const isMentionActive = useMemo(() => {
+    const textBeforeCursor = input.slice(0, cursorPosition);
+    const lastAtIndex = textBeforeCursor.lastIndexOf('@');
+    if (lastAtIndex === -1) {
+      return false;
+    }
+    return !textBeforeCursor.slice(lastAtIndex + 1).includes(' ');
+  }, [input, cursorPosition]);
+
+  // Entering mention mode is the activation: the dropdown may reference a file
+  // committed or written outside the app since this tab loaded the index. Only
+  // the edge (and a project switch while the dropdown is open) revalidates, so
+  // typing the rest of `@coding-…` does not fire a request per keystroke.
+  const previousMentionRef = useRef<{ active: boolean; projectId: string | undefined }>({
+    active: false,
+    projectId: undefined,
+  });
+  useEffect(() => {
+    const previous = previousMentionRef.current;
+    previousMentionRef.current = { active: isMentionActive, projectId };
+    if (!isMentionActive || !projectId) {
+      return;
+    }
+    if (!previous.active || previous.projectId !== projectId) {
+      void refreshProjectFileIndex(projectId);
+    }
+  }, [isMentionActive, projectId]);
 
   useEffect(() => {
     const textBeforeCursor = input.slice(0, cursorPosition);

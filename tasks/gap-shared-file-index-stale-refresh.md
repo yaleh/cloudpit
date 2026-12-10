@@ -1,7 +1,7 @@
 ---
 id: gap-shared-file-index-stale-refresh
 title: 共享 files-index 陈旧失效：服务端 TTL + 客户端标脏/激活重取 + ETag 304
-status: ready
+status: done
 labels:
   - gap
 parent: null

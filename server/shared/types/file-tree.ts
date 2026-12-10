@@ -187,6 +187,14 @@ export type FileTreeServiceDependencies = {
   resolveMimeType(filePath: string): string;
   fileSystemConcurrency: number;
   logger: FileTreeLogger;
+  // How long one settled flat file index may be served before it is rebuilt.
+  // The index is built from git, so a change made outside the app (an external
+  // `git commit`, an agent writing files) is invisible to the four in-app
+  // mutation routes; a TTL is the refresh primitive that covers those writers.
+  // Optional so existing service construction and tests keep their defaults.
+  indexCacheMaxAgeMs?: number;
+  // Clock seam for the TTL. Injected so a test can advance time without waiting.
+  now?: () => number;
 };
 
 /**
