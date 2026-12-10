@@ -421,23 +421,14 @@ test('fetchHistory normalizes prose and attaches a tool result to its call', asy
   });
 });
 
-test('MCP mounts user scope only and writes the CLI-shaped config file', async () => {
+test('MCP mounts user, project and local scopes and writes the CLI-shaped config files', async () => {
   const sandbox = await createSandbox();
   try {
     const mcp = new CodebuddyMcpProvider(() => sandbox.home);
-    // A project write would land where this reader does not model; it is
-    // refused rather than persisted under a dead path.
+    // All three measured scopes are modeled; an empty workspace simply reads
+    // empty project/local maps instead of being refused.
     assert.deepEqual(await mcp.listServersForScope('project', { workspacePath: sandbox.dir }), []);
-    await assert.rejects(
-      () => mcp.upsertServer({
-        name: 'dead',
-        scope: 'project',
-        transport: 'stdio',
-        command: 'node',
-        workspacePath: sandbox.dir,
-      }),
-      (error: unknown) => (error as { code?: string }).code === 'MCP_SCOPE_NOT_SUPPORTED',
-    );
+    assert.deepEqual(await mcp.listServersForScope('local', { workspacePath: sandbox.dir }), []);
 
     const written = await mcp.upsertServer({
       name: 'probe',

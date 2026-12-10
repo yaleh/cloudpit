@@ -572,3 +572,13 @@
 # APPENDED AFTER ROUND 1924: server/modules/providers/tests/codebuddy-image-prompt.test.ts
 # (codebuddy-image-prompt-blocks, measured 2026-12-11 in this worktree: __PERFILE__ duration_ms=754;
 # the file is new, so no green ledger round contains it yet).
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/codebuddy-mcp-scopes.test.ts
+# (codebuddy-skills-plugin-roots-and-mcp-scopes, measured 2026-12-11 in this worktree: __PERFILE__ duration_ms=603;
+# the file is new, so no green ledger round contains it yet).
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/codebuddy-skills-plugin-roots.test.ts
+# (codebuddy-skills-plugin-roots-and-mcp-scopes, measured 2026-12-11 in this worktree: __PERFILE__ duration_ms=586;
+# the file is new, so no green ledger round contains it yet).
+603	server/modules/providers/tests/codebuddy-mcp-scopes.test.ts
+586	server/modules/providers/tests/codebuddy-skills-plugin-roots.test.ts

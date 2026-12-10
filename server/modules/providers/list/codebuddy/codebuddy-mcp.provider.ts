@@ -12,21 +12,29 @@ import {
 } from '@/shared/utils.js';
 
 /**
- * The user-level MCP config file CodeBuddy reads.
+ * The MCP config files CodeBuddy reads (measured, proposal §5).
  *
- * Measured (proposal §5): `$HOME/.codebuddy/.mcp.json` holding
- * `{"mcpServers":{ "<name>": { … } }, "disabledMcpServers":[]}`. Every entry the
- * CLI writes carries a non-standard `"print": true` flag, so this adapter
- * writes it too rather than dropping a key the CLI set.
+ * - user: `$HOME/.codebuddy/.mcp.json` holding
+ *   `{"mcpServers": { "<name>": { … } }, "disabledMcpServers": []}`.
+ * - project: `<workspace>/.mcp.json`, the same two keys, scoped to the project.
+ * - local: `$HOME/.codebuddy.json` under
+ *   `projects.<absolute cwd>.mcpServers` (with a per-project
+ *   `disabledMcpServers` array beside it).
  *
- * Only the USER scope is mounted. The CLI also has project (`<cwd>/.mcp.json`)
- * and local (`~/.codebuddy.json#projects.<cwd>.mcpServers`) scopes, but M1's
- * read-facet milestone writes nothing outside the user config; refusing the
- * other scopes here is honest instead of persisting a write under a path this
- * app's own reader does not model yet.
+ * Every entry the CLI writes carries a non-standard `"print": true` flag, so
+ * this adapter writes it too rather than dropping a key the CLI set. The
+ * CLI's own writer uses a property-level update (`mcpServers` only), so other
+ * keys in each file — project history, another project's entry, or
+ * `disabledMcpServers` — must survive an upsert/remove untouched.
  */
-const CODEBUDDY_MCP_CONFIG = (homeDir: string): string =>
+const CODEBUDDY_USER_MCP_CONFIG = (homeDir: string): string =>
   path.join(homeDir, '.codebuddy', '.mcp.json');
+
+const CODEBUDDY_LOCAL_CONFIG = (homeDir: string): string =>
+  path.join(homeDir, '.codebuddy.json');
+
+const CODEBUDDY_PROJECT_MCP_CONFIG = (workspacePath: string): string =>
+  path.join(workspacePath, '.mcp.json');
 
 const readJsonConfig = async (filePath: string): Promise<Record<string, unknown>> => {
   try {
@@ -63,26 +71,61 @@ export class CodebuddyMcpProvider extends McpProvider {
   private readonly homeDir: () => string;
 
   constructor(homeDir: () => string = os.homedir) {
-    super('codebuddy', ['user'], ['stdio', 'http', 'sse']);
+    super('codebuddy', ['user', 'project', 'local'], ['stdio', 'http', 'sse']);
     this.homeDir = homeDir;
   }
 
   protected async readScopedServers(
     scope: McpScope,
-    _workspacePath: string,
+    workspacePath: string,
   ): Promise<Record<string, unknown>> {
     this.assertScope(scope);
-    const config = await readJsonConfig(CODEBUDDY_MCP_CONFIG(this.homeDir()));
+
+    if (scope === 'project') {
+      const config = await readJsonConfig(CODEBUDDY_PROJECT_MCP_CONFIG(workspacePath));
+      return readObjectRecord(config.mcpServers) ?? {};
+    }
+
+    if (scope === 'local') {
+      const config = await readJsonConfig(CODEBUDDY_LOCAL_CONFIG(this.homeDir()));
+      const projects = readObjectRecord(config.projects);
+      const projectEntry = readObjectRecord(projects?.[path.resolve(workspacePath)]);
+      return readObjectRecord(projectEntry?.mcpServers) ?? {};
+    }
+
+    const config = await readJsonConfig(CODEBUDDY_USER_MCP_CONFIG(this.homeDir()));
     return readObjectRecord(config.mcpServers) ?? {};
   }
 
   protected async writeScopedServers(
     scope: McpScope,
-    _workspacePath: string,
+    workspacePath: string,
     servers: Record<string, unknown>,
   ): Promise<void> {
     this.assertScope(scope);
-    const filePath = CODEBUDDY_MCP_CONFIG(this.homeDir());
+
+    if (scope === 'project') {
+      const filePath = CODEBUDDY_PROJECT_MCP_CONFIG(workspacePath);
+      const config = await readJsonConfig(filePath);
+      config.mcpServers = servers;
+      await writeJsonConfig(filePath, config);
+      return;
+    }
+
+    if (scope === 'local') {
+      const filePath = CODEBUDDY_LOCAL_CONFIG(this.homeDir());
+      const config = await readJsonConfig(filePath);
+      const projects = readObjectRecord(config.projects) ?? {};
+      const projectKey = path.resolve(workspacePath);
+      const projectEntry = readObjectRecord(projects[projectKey]) ?? {};
+      projectEntry.mcpServers = servers;
+      projects[projectKey] = projectEntry;
+      config.projects = projects;
+      await writeJsonConfig(filePath, config);
+      return;
+    }
+
+    const filePath = CODEBUDDY_USER_MCP_CONFIG(this.homeDir());
     const config = await readJsonConfig(filePath);
     config.mcpServers = servers;
     await writeJsonConfig(filePath, config);
