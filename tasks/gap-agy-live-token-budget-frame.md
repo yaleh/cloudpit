@@ -28,16 +28,16 @@ extra:
 ## AC
 
 - [ ] `server/modules/providers/tests/agy-resident-acp.test.ts` 现有 `frame.status === 'usage'` 断言保留不删，并新增：同一帧集合里存在 `kind === 'status' && text === 'token_budget'` 的帧。
-- [ ] 新增断言：`usage_update.used === 0` 的输入 **不产生任何** `token_budget` 帧（在归一化层断言：`normalizeAgyAcpUpdate({sessionUpdate:'usage_update', used:0, size:1048576}, opts).filter(m => m.text === 'token_budget')` 长度为 0，**且** `status:'usage'` 帧仍为 1 条）。此条不得靠客户端去重实现。
-- [ ] 新增断言：`used > 0` 的帧，其 `tokenBudget.used` 等于同轮 `session/prompt` 结果 `usage.totalTokens`；`tokenBudget.total` 等于该帧的 `size`；`tokenBudget.breakdown.input + breakdown.output === tokenBudget.used`。用 `08-acp-zeroframe-timing.jsonl` 的三组实测值（11288 / 12068 / 12132）作表驱动输入，任一不符即失败。
-- [ ] 新增断言：`size` 缺失（`usage_update` 只有 `used`）时，`tokenBudget.total` 退回 `resolveContextWindow()` 且 `contextOccupancy` 式的占用率**不**被编造——即 `total` 存在而 `used/total` 不写成 100%。
+- [ ] 新增断言：`used === 0` 的 `usage_update` **不产生任何** `token_budget` 帧（在归一化层断言：`normalizeAgyAcpUpdate({sessionUpdate:'usage_update', used:0, size:1048576}, opts).filter(m => m.text === 'token_budget')` 长度为 0，**且** `status:'usage'` 帧仍为 1 条）。此条不得靠客户端去重实现。
+- [ ] 新增断言：`used > 0` 时 `tokenBudget.used` 等于同轮 `session/prompt` 结果的 `usage.totalTokens`，`tokenBudget.total` 等于该帧的 `size`，`tokenBudget.breakdown.input + breakdown.output === tokenBudget.used`。用 `08-acp-zeroframe-timing.jsonl` 的 11288 / 12068 / 12132 三组实测值表驱动，任一不符即失败。
+- [ ] 新增断言：`usage_update` 只有 `used` 没有 `size` 时，`tokenBudget.total` 退回 `resolveContextWindow()`（`160000`）且不编造百分之百占用率——即 `total` 存在而 `used/total` 不写成 1。
 - [ ] `src/modules/chat/tests/tokenBudgetSessionScope.test.tsx` 加 agy 一例：非当前会话的 `token_budget` 不覆盖当前会话的 chip（沿用现有两个用例的形状，provider 改成 `agy`）。
-- [ ] `bash scripts/with-memory-cap.sh npx tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test --test-concurrency=2 server/modules/providers/tests/agy-resident-acp.test.ts server/modules/providers/tests/agy-contract.test.ts server/modules/providers/tests/agy-acp-thinking-block.test.ts` exit 0；`npx vitest run src/modules/chat/tests/tokenBudgetSessionScope.test.tsx` exit 0；`npm run typecheck` exit 0。
-- [ ] （待外部）真实页面验证需等 P1 的 chip 链路完成后、由人在运行中的页面上跑一轮 agy 会话并截图存 `tmp/`，确认 chip 从历史值切到 ~12K–49K 区间且不闪 0；本条执行者不得代写。
+- [ ] `bash scripts/with-memory-cap.sh npx tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test --test-concurrency=2 server/modules/providers/tests/agy-resident-acp.test.ts server/modules/providers/tests/agy-contract.test.ts server/modules/providers/tests/agy-acp-thinking-block.test.ts` exit 0，`npx vitest run src/modules/chat/tests/tokenBudgetSessionScope.test.tsx` exit 0，`npm run typecheck` exit 0。
+- [ ] 在运行中的页面上跑一轮 agy 会话，chip 从历史值切到 ~12K–49K 区间且不闪 0，截图存 `tmp/` 并贴进 Evidence；该行只能由人 yale 写入（待外部）
 
 ## DoD
 
-在一次真实的 `agy acp` 会话里跑完三轮（`docs/evidence/agy-token-usage/08-acp-zeroframe-timing.jsonl` 的重放形态）：WebSocket 上依次出现 `token_budget` 帧 3 条（首轮那条 `used:0` 不出现），第三条的 `used` 与最后一轮 `session/prompt` 结果的 `usage.totalTokens` 逐位相等；同一连接的 `total` 全为 `200000`。真实 `agy acp` 而非 fake transport 的日志入 `docs/evidence/`。仅“归一化函数单测绿”不算达成。
+在一次真实的 `agy acp` 会话里跑完三轮（`08-acp-zeroframe-timing.jsonl` 的重放形态）：WebSocket 上依次出现 `token_budget` 帧 3 条，首轮那条 `used:0` 不出现；第三条的 `used` 与最后一轮 `session/prompt` 结果的 `usage.totalTokens` 逐位相等；同一连接的 `total` 全为 `200000`。真实 `agy acp` 而非 fake transport 的日志入 `docs/evidence/`。仅「归一化函数单测绿」不算达成。
 
 ## Touches
 
