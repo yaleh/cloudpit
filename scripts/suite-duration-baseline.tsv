@@ -24,6 +24,10 @@
 # (gap-ac447, measured 2026-11-13 one file at a time: 906-1036ms over three runs, 953ms used; the
 # file is new, so no green ledger round contains it yet).
 #
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-builtin-models.test.ts
+# (gap-agy-builtin-model-catalog-stale, measured 2026-12-10 in this worktree's full-suite run:
+# __PERFILE__ duration_ms=218; the file is new, so no green ledger round contains it yet).
+#
 # REGENERATE (prints the data body on stdout; keep THIS header above it, then diff):
 #   node -e 'const fs=require("fs");const rows=fs.readFileSync(process.argv[1],"utf8").trim().split("\n").map(l=>{try{return JSON.parse(l)}catch{return null}}).filter(Boolean);const g=rows.find(r=>r.round===1924&&r.fail===0&&Array.isArray(r.perFile));const s=g.perFile.filter(p=>p.file.startsWith("server/")).sort((a,b)=>b.durationMs-a.durationMs||(a.file<b.file?-1:1));process.stdout.write(s.map(p=>p.durationMs+"\t"+p.file).join("\n")+"\n")' /data/home/yale/work/claudecodeui/.quay/verification-round.jsonl
 #
@@ -537,6 +541,7 @@
 221	server/modules/mcp-gateway/tests/dependency-declaration.test.ts
 221	server/modules/quay/tests/quay-entrypoint-resolver.test.ts
 221	server/modules/voice-realtime/tests/voice-realtime-audio-capture-alignment.test.ts
+218	server/modules/providers/tests/agy-builtin-models.test.ts
 218	server/modules/taskmaster/tests/taskmaster.service.test.ts
 216	server/modules/quay/tests/quay-blockers-summary.test.ts
 214	server/shared/tests/bounded-approval-ledger.test.ts
