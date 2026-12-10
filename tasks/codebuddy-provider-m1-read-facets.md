@@ -1,7 +1,7 @@
 ---
 id: codebuddy-provider-m1-read-facets
 title: codebuddy provider M1：注册 provider 与只读面（auth/models/MCP/skills/transcript 历史）
-status: todo
+status: ready
 labels:
   - feature
 parent: null
