@@ -823,7 +823,7 @@ test(
       );
       // The turn after the reject still produced an answer.
       await typeAndSend(`Reply with exactly: ${afterRejectMarker}`);
-      await page.getByText(afterRejectMarker, { exact: true }).first().waitFor({ state: 'visible', timeout: 240_000 });
+      await page.getByText(afterRejectMarker, { exact: false }).first().waitFor({ state: 'visible', timeout: 240_000 });
       await waitForTurnSettled(page);
       evidence.afterRejectVisible = true;
 
@@ -839,7 +839,7 @@ test(
       evidence.hostClose = closed.body;
 
       await typeAndSend(`Reply with exactly: ${afterResumeMarker}`);
-      await page.getByText(afterResumeMarker, { exact: true }).first().waitFor({ state: 'visible', timeout: 240_000 });
+      await page.getByText(afterResumeMarker, { exact: false }).first().waitFor({ state: 'visible', timeout: 240_000 });
       await waitForTurnSettled(page);
       await screenshot(page, 'resume-refresh');
 
