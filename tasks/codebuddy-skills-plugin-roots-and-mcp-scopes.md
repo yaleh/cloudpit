@@ -43,6 +43,7 @@ depends_on: []
 - AC6: `npm run typecheck` exit 0. AC test command 17/17 pass. `provider.routes.test.ts` 10/10. `architecture-ratchet.test.ts` + `server-import-cycle-budget.test.ts` 20/20. `quay-test-script.test.ts` AC7 duration-baseline check 20/20 after the two new rows were added.
 - AC7 negative controls: forcing `listPluginSkillSources()` to return `[]` reddened the skills fixture arm (1 fail); setting codebuddy `supportedScopes` to `['user']` reddened both MCP scope arms (2 fail); restoring the implementation returned 4/4 green.
 - Real CLI parity (read-only): in a temp project containing `.mcp.json`, `codebuddy mcp list` printed `dod-probe: Needs approval` beside the user servers; with a temporary `~/.codebuddy.json` holding `projects.<cwd>.mcpServers`, it printed `local-dod-probe …` and left the file unchanged; the temporary file was removed afterwards.
+- Sibling pin (2026-12-11 fan-in round): `server/modules/providers/tests/mcp.test.ts` global-adder case updated — codebuddy now accepts the project scope (`<workspace>/.mcp.json`), so a project-scope HTTP add creates on 5 of 7 providers (agy/dsh still reject it, honestly); the file passes 5/5 after merging develop `0fe74b83d`, and the scoped provider + ratchet set runs 52/52 with `npm run typecheck` exit 0.
 - ADR-007 dark-axis: L_D reading is recorded below.
 - L_D phase-declare `--ld-reading` over `git diff --numstat 1c9e515e6..HEAD`: docLines=0 codeLines=864 ratio=0.000 verdict=PASS
 - DoD not-evaluated legs (truthful record, not claimed as done): the skills DoD needs a real enabled marketplace plugin and an interactive `/` menu; this machine has no installed plugin (`codebuddy plugin list --json` = `[]`) and no `installed_plugins.json`, so nothing can be enabled for a real run — the CLI's enablement/discovery rule (installed registry + `enabledPlugins`; manifest paths + `skills/`) is recorded instead. The MCP DoD's app-page screenshot/upsert-via-UI leg needs an interactive app session; only the CLI read parity above was captured.
@@ -65,14 +66,15 @@ depends_on: []
 - server/modules/providers/tests/codebuddy-skills-plugin-roots.test.ts (new)
 - server/modules/providers/tests/codebuddy-mcp-scopes.test.ts (new)
 - server/modules/providers/tests/codebuddy-read-facets.test.ts
+- server/modules/providers/tests/mcp.test.ts
 - server/modules/providers/tests/provider.routes.test.ts
 - server/shared/tests/architecture-ratchet.baseline.json
 - scripts/suite-duration-baseline.tsv
 
 ## Blocker
 
-**2026-12-10T18:42:35.493Z — worker 未落地（exited-not-landed）**
+**2026-12-10T18:53:52.692Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：AC 未全勾（checked 0/7，剩余未勾 7）——续做只需验证并勾选 AC
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/mcp.test.ts:   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/providers/tests/mcp.test.ts,server/modules/providers/tests/mcp.test.ts changed=-]
 - run_id：wk-prod-anchor
-- session_id：e4d153e2-3824-4f99-a2b9-bf0a8642bba5
+- session_id：34a4496f-560f-4249-84b6-4d4e9ccde1dc
