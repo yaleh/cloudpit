@@ -2,7 +2,7 @@
 id: gap-agy-live-token-budget-frame
 title: agy 实时上下文占用没接到 composer chip：usage_update 只归一成零消费者的 status:'usage'，需按选项 A
   追加 token_budget 形状（复用 msg.text==='token_budget' 通道），并丢弃 used===0
-status: todo
+status: ready
 labels:
   - gap
   - defect
