@@ -1,7 +1,7 @@
 ---
 id: resident-restore-window-project-priority
 title: resident-restore 16 个候选窗口被 /tmp 测试会话挤占：候选查询先按真实项目优先再按最近活动排序，max 仍保持有界
-status: todo
+status: ready
 labels:
   - gap
   - defect
