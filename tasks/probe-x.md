@@ -1,7 +1,7 @@
 ---
 id: probe-x
 title: probe
-status: ready
+status: done
 labels: []
 parent: null
 children: []
