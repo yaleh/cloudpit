@@ -20,12 +20,15 @@ Deliver the DSH transcript-history read surface against the measured `compressio
 Implement a deterministic vN JSONL reader and normalizer under the DSH sessions leaf. Cover title and timestamp extraction, tool-call/result pairing, generation transitions, torn final lines, unknown and duplicate events, and absent usage fields. Exercise two independent DSH_HOME roots to prove isolation. Preserve prose-only rendering and return no fabricated token/cost metrics when usage is absent.
 
 ## AC
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-transcript-history.test.ts` exits 0 and verifies versioned JSONL parsing, event normalization, titles/timestamps, tool pairing, generation boundaries, torn-tail handling, unknown and duplicate event handling, and explicit zstd unsupported behavior.
-- [ ] The same test verifies prose-only transcript output, absent usage fields remain absent rather than synthesized, and reading one DSH_HOME root cannot return data from a second root.
-- [ ] `npm run typecheck` exits 0.
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-transcript-history.test.ts` exits 0 and verifies versioned JSONL parsing, event normalization, titles/timestamps, tool pairing, generation boundaries, torn-tail handling, unknown and duplicate event handling, and explicit zstd unsupported behavior.
+- [x] The same test verifies prose-only transcript output, absent usage fields remain absent rather than synthesized, and reading one DSH_HOME root cannot return data from a second root.
+- [x] `npm run typecheck` exits 0.
 
 ## DoD
 The reader and synchronizer are exercised through the provider read path with sanitized fixtures and isolated roots. Tests establish deterministic handling of malformed/incomplete history and unsupported compression, accurate event pairing and metadata, and no fabricated usage metrics; no real external DSH dependency is required for CI.
+
+## ADR-007
+该轴仍暗,理由:M3 只新增 DSH transcript-history 读取叶（reader/normalizer/synchronizer）与测试夹具，并在既有两份目录棘轮的 recorded-change 名单里登记新叶，未改任何既有架构读数；没有新的 L_D/L_G 读数需要记录。
 
 ## Touches
 - `tasks/dsh-provider-m3-transcript-history.md`
@@ -35,3 +38,18 @@ The reader and synchronizer are exercised through the provider read path with sa
 - `server/modules/providers/services/session-synchronizer.service.ts`
 - `server/modules/providers/tests/dsh-transcript-history.test.ts (new)`
 - `server/modules/providers/tests/fixtures/dsh-transcript-history-v1.jsonl (new)`
+- `server/shared/tests/server-import-cycle-budget.test.ts`
+- `server/shared/tests/server-import-cycle-budget.baseline.json`
+- `server/shared/tests/cloudpit-goal-exit-gate.test.ts`
+- `server/shared/tests/cloudpit-goal-exit-gate.baseline.json`
+
+## Evidence
+
+**2026-12-10 — M3 transcript history implemented and verified**
+
+- Implementation commit `b407eb44e` on `task/dsh-provider-m3-transcript-history` adds the three leaf modules, the test and the sanitized fixture; the recorded-change ratchet edits land in the same commit.
+- AC1: `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-transcript-history.test.ts` → 8/8 pass (versioned parsing; title/timestamp; tool pairing; generation boundaries; torn tail; unknown required/ignorable; duplicate/conflict; explicit zstd unsupported).
+- AC2: the same test → prose-only output (tool output never becomes a text row), absent usage has no `usage`/`tokenUsage` property, invalid usage is reported not zero-filled; two independent DSH_HOME roots: each provider/synchronizer serves only its own root and refuses the other root's journal path, including through `sessionSynchronizerService`.
+- AC3: `npm run typecheck` → exit 0.
+- Post-merge re-run on `develop` `fe4d76f18`: task test 8/8; typecheck exit 0; `server-import-cycle-budget`, `cloudpit-goal-exit-gate` and `architecture-ratchet` 23/23 pass with `directoryManifest/nodeCount` 123 → 124 and `GATE_DIRECTORY_PIN` 123 → 124 registered in the same change.
+- Boundary: the registry provider (`dsh/provider.ts`) remains on the M1 read-facets surface. The new modules implement `IProviderSessions`/`IProviderSessionSynchronizer` and are exercised through those contracts and the synchronizer service; mounting them on the registry provider is outside this task's declared `## Touches`.
