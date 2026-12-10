@@ -424,6 +424,14 @@ const MANIFEST_PIN: readonly string[] = [
   // `directoryManifest`/`nodeCount` rise 120 -> 122.
   'modules/providers/list/codebuddy/acp',
   'modules/providers/list/codebuddy/host',
+  // TWENTY-NINTH RECORDED CHANGE (2026-12-10, dsh-provider-m1-read-facets):
+  // the new `dsh` (DeepSeek Harness) read-facet provider is registered under
+  // AC-394 (c)'s escape hatch. Its files import only the shared provider leaves
+  // (`providers/shared/{base,mcp,skills}`), the `modules/database` barrel and
+  // node builtins; nothing imports the directory back, so no SCC member is
+  // added and every cycle group is untouched. `directoryManifest` and
+  // `nodeCount` rise 122 -> 123.
+  'modules/providers/list/dsh',
   'modules/providers/list/cursor',
   'modules/providers/list/opencode',
   // TWENTY-FOURTH RECORDED CHANGE (2026-12-08, agy-provider-m1-read-facets):

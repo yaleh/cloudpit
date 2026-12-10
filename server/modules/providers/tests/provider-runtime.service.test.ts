@@ -79,6 +79,7 @@ test('providerRegistry owns one runtime for every registered provider', () => {
     'cursor',
     'opencode',
     'codebuddy',
+    'dsh',
     'agy',
   ]);
   assert.equal(providers.every((provider) => typeof provider.runtime.run === 'function'), true);
