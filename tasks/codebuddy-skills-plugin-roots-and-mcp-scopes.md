@@ -1,7 +1,7 @@
 ---
 id: codebuddy-skills-plugin-roots-and-mcp-scopes
 title: codebuddy 技能插件根与 MCP project/local scope 读取面
-status: ready
+status: done
 labels:
   - feature
 parent: null
