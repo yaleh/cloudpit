@@ -39,6 +39,13 @@ const ACP_FIXTURE = path.join(TEST_DIRECTORY, 'fixtures', 'agy-acp-frames.jsonl'
 const HEADLESS_FIXTURE = path.join(TEST_DIRECTORY, 'fixtures', 'agy-headless-events.jsonl');
 const TRANSCRIPT_FIXTURE = path.join(TEST_DIRECTORY, 'fixtures', 'agy-transcript-rows.jsonl');
 const SUMMARIES_FIXTURE = path.join(TEST_DIRECTORY, 'fixtures', 'agy-summaries-metadata.json');
+// The measured three-turn ACP log this task's token_budget table is driven
+// from: `docs/evidence/agy-token-usage/08-acp-zeroframe-timing.jsonl`.
+const USAGE_TIMING_LOG = path.resolve(
+  TEST_DIRECTORY,
+  '../../../..',
+  'docs/evidence/agy-token-usage/08-acp-zeroframe-timing.jsonl',
+);
 
 type Json = Record<string, unknown>;
 
@@ -711,6 +718,109 @@ test('the measured available_commands_update frame reads as the advertised slash
     null,
     'a non-command frame is not claimed by the reader',
   );
+});
+
+test('a usage_update frame yields the token_budget shape the composer consumes', () => {
+  const options = { sessionId: 'app-session', blockKey: 'block-1' };
+  const usageFrames = (update: AgyAcpUpdate) =>
+    normalizeAgyAcpUpdate(update, options).filter(
+      (message) => message.kind === 'status' && message.status === 'usage',
+    );
+
+  // The first turn's `used: 0` is a "no reading yet" placeholder, measured in
+  // `08-acp-zeroframe-timing.jsonl` to arrive ~5ms after `session/prompt` and
+  // before every `agent_message_chunk`; the second and third turns never send
+  // it. The normalization layer drops it (a client dedupe would still let the
+  // chip flash 0), while the established `status:'usage'` frame is untouched.
+  const zero = normalizeAgyAcpUpdate(
+    { sessionUpdate: 'usage_update', used: 0, size: 1048576 },
+    options,
+  );
+  assert.equal(usageFrames({ sessionUpdate: 'usage_update', used: 0, size: 1048576 }).length, 1);
+  assert.equal(
+    zero.filter((message) => message.text === 'token_budget').length,
+    0,
+    'a used:0 frame must not produce a token_budget frame',
+  );
+
+  // The measured three-turn table. Every turn's frame `used` equals that same
+  // turn's `session/prompt` result `usage.totalTokens` (README §8.1), and the
+  // frame's `size` is the per-model window (200_000 for v4.1flash here).
+  const records = readJsonl<Json>(USAGE_TIMING_LOG);
+  const turnResults = records
+    .filter((record) => record.kind === 'turn-result')
+    .map((record) => record.resultUsage as { totalTokens: number });
+  const measuredUpdates = records
+    .filter((record) => record.kind === 'notification')
+    .map((record) => record.update as Json | undefined)
+    .filter(
+      (update): update is Json =>
+        update !== undefined
+        && update.sessionUpdate === 'usage_update'
+        && typeof update.used === 'number'
+        && update.used > 0,
+    );
+  assert.equal(turnResults.length, 3, 'the log holds the three measured turns');
+  assert.equal(measuredUpdates.length, 3, 'one positive usage_update per measured turn');
+
+  const table = turnResults.map((result, index) => {
+    const update = measuredUpdates[index]!;
+    assert.equal(
+      update.used,
+      result.totalTokens,
+      `frame ${index + 1} used must equal that turn's usage.totalTokens`,
+    );
+    return {
+      used: update.used as number,
+      size: update.size as number,
+      totalTokens: result.totalTokens,
+    };
+  });
+  assert.deepEqual(
+    table.map((row) => row.used),
+    [11288, 12068, 12132],
+    'the table must be driven by the measured 08 log, not a hand-typed choice',
+  );
+
+  for (const row of table) {
+    const frames = normalizeAgyAcpUpdate(
+      { sessionUpdate: 'usage_update', used: row.used, size: row.size },
+      options,
+    );
+    const budgetFrame = frames.find((message) => message.text === 'token_budget');
+    assert.ok(budgetFrame, `used=${row.used} must produce a token_budget frame`);
+    const budget = budgetFrame.tokenBudget as Record<string, unknown>;
+    assert.equal(budget.used, row.totalTokens);
+    assert.equal(budget.total, row.size);
+    const breakdown = budget.breakdown as { input: number; output: number };
+    assert.equal(
+      breakdown.input + breakdown.output,
+      budget.used,
+      `breakdown must sum to used for ${row.used}`,
+    );
+    // The existing status:'usage' frame is retained alongside the new one.
+    assert.equal(
+      frames.filter((message) => message.kind === 'status' && message.status === 'usage').length,
+      1,
+    );
+  }
+
+  // A frame without `size` falls back to the shared default window. The budget
+  // still carries a `total`, but it is a declared default rather than a
+  // measured occupancy, so `used/total` must not read as a complete occupancy.
+  const noSize = normalizeAgyAcpUpdate(
+    { sessionUpdate: 'usage_update', used: 11288 },
+    options,
+  );
+  const fallbackFrame = noSize.find((message) => message.text === 'token_budget');
+  assert.ok(fallbackFrame, 'a used:>0 frame without size still produces a token_budget frame');
+  const fallbackBudget = fallbackFrame.tokenBudget as Record<string, number>;
+  assert.equal(fallbackBudget.total, 160000, 'size-less frames fall back to resolveContextWindow()');
+  assert.ok(
+    fallbackBudget.used < fallbackBudget.total,
+    'the fallback window must not be reported as complete occupancy',
+  );
+  assert.notEqual(fallbackBudget.used / fallbackBudget.total, 1);
 });
 
 test('fake agy runs under a temp PATH without a real agy or ~/.gemini', async () => {

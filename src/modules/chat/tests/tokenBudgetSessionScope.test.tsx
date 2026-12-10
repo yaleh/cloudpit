@@ -15,7 +15,7 @@ import type { SessionStore } from '@/modules/chat-session';
  * response was generating.
  */
 
-const renderHandlers = () => {
+const renderHandlers = (provider: 'claude' | 'agy' = 'claude') => {
   let listener: ((event: ServerEvent) => void) | null = null;
   const budgets: Array<Record<string, unknown> | null> = [];
 
@@ -25,7 +25,7 @@ const renderHandlers = () => {
       listener = fn;
       return () => { listener = null; };
     },
-    provider: 'claude',
+    provider,
     selectedSession: { id: 'viewed-session' } as ProjectSession,
     currentSessionId: 'viewed-session',
     setLiveFrame: (frame) => budgets.push(frame),
@@ -61,6 +61,26 @@ test('adopts token budgets stamped with the viewed session', () => {
 
 test('ignores token budgets from other running sessions', () => {
   const { budgets, dispatch } = renderHandlers();
+
+  dispatch(budgetEvent('some-other-session'));
+
+  assert.equal(budgets.length, 0);
+});
+
+// agy reaches the same client channel (the denormalized `usage_update` emits a
+// `token_budget` frame), so the session-scoping rule must hold for it without a
+// provider branch in the client.
+test('adopts agy token budgets stamped with the viewed session', () => {
+  const { budgets, dispatch } = renderHandlers('agy');
+
+  dispatch(budgetEvent('viewed-session'));
+
+  assert.equal(budgets.length, 1);
+  assert.deepEqual(budgets[0], { used: 1234, total: 160000 });
+});
+
+test('ignores agy token budgets from other running sessions', () => {
+  const { budgets, dispatch } = renderHandlers('agy');
 
   dispatch(budgetEvent('some-other-session'));
 
