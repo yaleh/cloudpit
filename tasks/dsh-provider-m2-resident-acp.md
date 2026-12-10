@@ -33,7 +33,7 @@ Verified on the task branch after merging develop `3fb5cac2d` into the worktree:
 
 - `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-resident-acp.test.ts` → 4/4 pass: one pid with `multiplexedHost=true` serving two sessions × two turns; same-cwd resume and fail-closed mismatched cwd; busy refusal never written to the wire; id-less `session/cancel` with the process accepting the next turn; `session/set_config_option` for model and reasoning_effort; unsupported `session/load` refused client-side; bounded group shutdown with a spawned same-group descendant gone.
 - `npm run typecheck` → exit 0 (client, server, scripts).
-- Sibling reds fixed rather than left: `dsh-contract.test.ts`, `dsh-read-facets.test.ts` (M1 caps row updated to the M2 resident driver), `cloudpit-goal-exit-gate` and `server-import-cycle-budget` structural pins registered the new `dsh/acp` directory. All 47 relevant cases pass together after the develop merge.
+- Sibling reds fixed rather than left: `dsh-contract.test.ts`, `dsh-read-facets.test.ts` (M1 caps row updated to the M2 resident driver), the debug-agent host-driver criterion's multiplexedHost negative control (dsh is now the one declared true row), `cloudpit-goal-exit-gate` and `server-import-cycle-budget` structural pins registering the new `dsh/acp` directory. All 47 dsh + structural cases and 70 capability/session-adjacent cases pass together after the develop merge.
 - The fake `dsh` is the committed M0 fake plus test-only observation knobs (`FAKE_DSH_FRAME_LOG`, `FAKE_DSH_DESCENDANT_PID_FILE`); no real DSH credential was used. Real prompt/permission behaviour stays not-evaluated for M3's real-app task.
 
 ## ADR-007
@@ -51,6 +51,7 @@ Verified on the task branch after merging develop `3fb5cac2d` into the worktree:
 - `server/modules/providers/tests/dsh-resident-acp.test.ts (new)`
 - `server/modules/providers/tests/dsh-read-facets.test.ts`
 - `server/modules/providers/tests/fixtures/fake-dsh.mjs`
+- `server/modules/debug-agent/tests/debug-agent-host-driver.test.ts`
 - `server/shared/tests/cloudpit-goal-exit-gate.test.ts`
 - `server/shared/tests/cloudpit-goal-exit-gate.baseline.json`
 - `server/shared/tests/server-import-cycle-budget.test.ts`
