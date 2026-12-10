@@ -1,0 +1,557 @@
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import readline from 'node:readline';
+
+import {
+  createProcessGroupControl,
+  stopProcessGroup,
+  type ProcessGroupStopResult,
+} from '@/modules/providers/shared/base/process-group-control.js';
+import type { AnyRecord } from '@/shared/types.js';
+import { AppError, isRecord, readOptionalString } from '@/shared/utils.js';
+
+/**
+ * The resident `dsh --profile acp` wire (M2).
+ *
+ * Measured contract (`docs/proposals/dsh-provider-integration.md`):
+ *
+ *   · transport is newline-delimited JSON-RPC 2.0 over stdio;
+ *   · the pinned package is `@deepseek-ai/dsh@0.2.2-rc.5` and the only profile
+ *     this build covers is `acp`;
+ *   · `compression:none` is a launch-time overlay patch that must restate
+ *     `session-persistence-jsonl.config.root` (the overlay replaces the whole
+ *     `config` object), so {@link DSH_COMPRESSION_PATCH_TEXT} carries both;
+ *   · `session/cancel` is a notification with no id and no response frame;
+ *   · an unsupported method (`session/load`) must be refused by this client
+ *     before a frame is written, not forwarded to the server.
+ *
+ * This file owns exactly that envelope: the process group, the launch facts,
+ * request/notification/response correlation and the server's own
+ * `session/request_permission` request. Conversations, turns and cwds belong to
+ * `driver.ts`; this layer never decides which session a frame is about.
+ */
+
+export const DSH_PINNED_PACKAGE_NAME = '@deepseek-ai/dsh';
+export const DSH_PINNED_PACKAGE_VERSION = '0.2.2-rc.5';
+/** The exact launch specifier: a floating version would silently re-measure the contract. */
+export const DSH_PACKAGE_SPECIFIER = `${DSH_PINNED_PACKAGE_NAME}@${DSH_PINNED_PACKAGE_VERSION}`;
+
+/** The only profile the M0 contract covers. */
+export const DSH_ACP_PROFILE = 'acp';
+
+/** The launch patch's filename under `<DSH_HOME>/profiles/acp/`. */
+export const DSH_COMPRESSION_PATCH_RELATIVE_PATH = [
+  'profiles',
+  'acp',
+  'cloudpit-compression-none.patch.yml',
+] as const;
+
+/**
+ * The measured overlay shape. `root` must be restated: the patch replaces the
+ * row's whole `config` object, and a patch that omits it fails startup with
+ * `$.root missing required value`.
+ */
+export const DSH_COMPRESSION_PATCH_TEXT = [
+  '- id: session-persistence-jsonl',
+  '  config:',
+  "    root: !!js dshHomePath('sessions')",
+  '    compression: none',
+  '',
+].join('\n');
+
+/**
+ * The ACP request methods this build may send.
+ *
+ * `session/load` is deliberately absent: the measured ACP route did not
+ * register it (proposal §3), so naming it here would advertise a resume shape
+ * the server never answered. Typed verbs go through {@link DshAcpHost.request},
+ * which refuses anything outside this list BEFORE writing.
+ */
+export const DSH_VERIFIED_ACP_METHODS = [
+  'initialize',
+  'session/new',
+  'session/list',
+  'session/resume',
+  'session/close',
+  'session/set_config_option',
+  'session/prompt',
+] as const;
+
+export type DshVerifiedAcpMethod = (typeof DSH_VERIFIED_ACP_METHODS)[number];
+
+/** The only notification this client may send. */
+export const DSH_ACP_NOTIFICATIONS = ['session/cancel'] as const;
+
+export type DshAcpNotification = (typeof DSH_ACP_NOTIFICATIONS)[number];
+
+/** Error codes this wire layer states, so callers can branch without parsing prose. */
+export const DSH_ACP_METHOD_UNSUPPORTED_CODE = 'DSH_ACP_METHOD_UNSUPPORTED';
+export const DSH_ACP_RPC_ERROR_CODE = 'DSH_ACP_RPC_ERROR';
+export const DSH_ACP_TIMEOUT_CODE = 'DSH_ACP_REQUEST_TIMEOUT';
+export const DSH_ACP_EXITED_CODE = 'DSH_ACP_EXITED';
+export const DSH_ACP_CLOSED_CODE = 'DSH_ACP_CLOSED';
+export const DSH_ACP_HOME_MISSING_CODE = 'DSH_ACP_HOME_MISSING';
+export const DSH_ACP_INVALID_FRAME_CODE = 'DSH_ACP_INVALID_FRAME';
+
+export type DshPermissionDecision = 'allow-once' | 'reject-once';
+
+export type DshAcpLaunchOptions = {
+  /** The explicit per-user DSH_HOME this process must use. */
+  dshHome: string;
+  /**
+   * Executable override. Production leaves this unset and launches the pinned
+   * package through `npx`; the fake executable arm supplies an absolute path.
+   */
+  command?: string;
+  /** Arguments prepended before the launcher flags when `command` is set. */
+  commandArgs?: readonly string[];
+  /** Extra environment; `DSH_HOME` always wins over an inherited value. */
+  env?: NodeJS.ProcessEnv;
+  /** Overrides the deterministic patch path (tests pin it explicitly). */
+  patchPath?: string;
+};
+
+export type DshAcpLaunchFacts = {
+  command: string;
+  args: string[];
+  env: NodeJS.ProcessEnv;
+  home: string;
+  packageSpecifier: typeof DSH_PACKAGE_SPECIFIER;
+  profile: typeof DSH_ACP_PROFILE;
+  patchPath: string;
+  patchText: string;
+  compression: 'none';
+};
+
+/**
+ * Writes the compression overlay and builds the launch facts.
+ *
+ * The exact pin is always present as {@link DshAcpLaunchFacts.packageSpecifier};
+ * when the launcher is `npx` it is also an argv token (`npx -y
+ * @deepseek-ai/dsh@0.2.2-rc.5 --profile acp --patch …`). A direct executable
+ * override (the test fake, or a locally installed binary) takes the profile and
+ * patch flags directly, because a binary does not consume a package specifier.
+ */
+export const prepareDshAcpLaunch = async (
+  options: DshAcpLaunchOptions,
+): Promise<DshAcpLaunchFacts> => {
+  const home = options.dshHome.trim();
+  if (!home) {
+    throw new AppError('DSH ACP launch requires an explicit per-user DSH_HOME.', {
+      code: DSH_ACP_HOME_MISSING_CODE,
+      statusCode: 500,
+    });
+  }
+
+  const patchPath = options.patchPath
+    ?? path.join(home, ...DSH_COMPRESSION_PATCH_RELATIVE_PATH);
+  await mkdir(path.dirname(patchPath), { recursive: true });
+  await writeFile(patchPath, DSH_COMPRESSION_PATCH_TEXT, 'utf8');
+
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    ...options.env,
+    DSH_HOME: home,
+  };
+
+  const launcherFlags = ['--profile', DSH_ACP_PROFILE, '--patch', patchPath];
+  const command = options.command ?? 'npx';
+  const args = options.command
+    ? [...(options.commandArgs ?? []), ...launcherFlags]
+    : ['-y', DSH_PACKAGE_SPECIFIER, ...launcherFlags];
+
+  return {
+    command,
+    args,
+    env,
+    home,
+    packageSpecifier: DSH_PACKAGE_SPECIFIER,
+    profile: DSH_ACP_PROFILE,
+    patchPath,
+    patchText: DSH_COMPRESSION_PATCH_TEXT,
+    compression: 'none',
+  };
+};
+
+/** Refuses a method outside the measured set before any frame is written. */
+export const assertDshVerifiedAcpMethod = (method: string): DshVerifiedAcpMethod => {
+  if ((DSH_VERIFIED_ACP_METHODS as readonly string[]).includes(method)) {
+    return method as DshVerifiedAcpMethod;
+  }
+  throw new AppError(
+    `DSH ACP method "${method}" is not part of the measured contract; refusing to forward it.`,
+    {
+      code: DSH_ACP_METHOD_UNSUPPORTED_CODE,
+      statusCode: 400,
+      details: { method, supported: [...DSH_VERIFIED_ACP_METHODS] },
+    },
+  );
+};
+
+/** The server's `session/request_permission` payload, as the measured server sends it. */
+export type DshAcpPermissionRequest = {
+  sessionId?: string;
+  toolCall?: AnyRecord;
+  options?: Array<{ optionId?: string; name?: string; kind?: string }>;
+  [key: string]: unknown;
+};
+
+type PendingRequest = {
+  method: string;
+  resolve: (result: unknown) => void;
+  reject: (error: Error) => void;
+  timer: NodeJS.Timeout;
+};
+
+export type DshAcpHostOptions = {
+  launch: DshAcpLaunchFacts;
+  /** Per-request ceiling; defaults to two minutes. */
+  requestTimeoutMs?: number;
+  /** The decision M2 answers a permission request with (M2b replaces it with the approval bridge). */
+  permissionDecision?: DshPermissionDecision;
+  onUpdate?: (params: { sessionId?: string; update?: AnyRecord }) => void;
+  onExit?: (reason: string) => void;
+  onProtocolError?: (message: string) => void;
+  /** SIGTERM grace before SIGKILL on shutdown. */
+  graceMs?: number;
+  /** Post-SIGKILL wait. */
+  killMs?: number;
+};
+
+const DEFAULT_REQUEST_TIMEOUT_MS = 120_000;
+
+export type DshAcpInboundFrame = {
+  jsonrpc?: string;
+  id?: number | string | null;
+  method?: string;
+  params?: unknown;
+  result?: unknown;
+  error?: { code?: number; message?: string; data?: unknown };
+};
+
+/** The error body a JSON-RPC failure carries on `AppError.details`. */
+export type DshAcpRpcErrorDetails = {
+  method: string;
+  code: number | null;
+  message: string;
+  data: unknown;
+};
+
+/** True when a `session/resume` failure is the measured cwd-mismatch refusal. */
+export const isDshAcpCwdMismatch = (error: unknown): boolean => {
+  if (!(error instanceof AppError) || error.code !== DSH_ACP_RPC_ERROR_CODE) return false;
+  const details = isRecord(error.details) ? error.details : null;
+  const message = readOptionalString(details?.message) ?? error.message;
+  const code = typeof details?.code === 'number' ? details.code : null;
+  return code === -32602 && /cwd does not match/i.test(message);
+};
+
+/**
+ * One long-lived ACP process: its group, framing and correlation.
+ *
+ * Spawning is explicit (`start()`), so a caller can build the object, assert
+ * the launch facts, and only then let the process exist. Shutdown closes stdin
+ * first (the protocol's own "no more requests" signal) and then signals the
+ * whole group, because `dsh` may start worker processes.
+ */
+export class DshAcpHost {
+  private readonly launch: DshAcpLaunchFacts;
+  private readonly requestTimeoutMs: number;
+  private readonly permissionDecision: DshPermissionDecision;
+  private readonly onUpdate?: DshAcpHostOptions['onUpdate'];
+  private readonly onExit?: DshAcpHostOptions['onExit'];
+  private readonly onProtocolError: (message: string) => void;
+  private readonly graceMs?: number;
+  private readonly killMs?: number;
+
+  private child: ChildProcessWithoutNullStreams | null = null;
+  private control: ReturnType<typeof createProcessGroupControl> | null = null;
+  private nextRequestId = 1;
+  private readonly pending = new Map<number, PendingRequest>();
+  private closed = false;
+  private exitReason: string | null = null;
+  private terminating = false;
+  private stopped: Promise<ProcessGroupStopResult> | null = null;
+  private initializeResult: unknown = null;
+
+  constructor(options: DshAcpHostOptions) {
+    this.launch = options.launch;
+    this.requestTimeoutMs = options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+    this.permissionDecision = options.permissionDecision ?? 'reject-once';
+    this.onUpdate = options.onUpdate;
+    this.onExit = options.onExit;
+    this.onProtocolError = options.onProtocolError ?? (() => {});
+    this.graceMs = options.graceMs;
+    this.killMs = options.killMs;
+  }
+
+  get pid(): number | null {
+    return typeof this.child?.pid === 'number' ? this.child.pid : null;
+  }
+
+  get initialized(): unknown {
+    return this.initializeResult;
+  }
+
+  isAlive(): boolean {
+    return this.child !== null && this.exitReason === null && !this.closed
+      && this.control !== null && this.control.isGroupAlive();
+  }
+
+  /** Starts the child as its own process-group leader. Idempotent. */
+  start(): void {
+    if (this.child) return;
+    if (this.closed) {
+      throw new AppError('DSH ACP host is closed.', { code: DSH_ACP_CLOSED_CODE, statusCode: 409 });
+    }
+
+    const child = spawn(this.launch.command, this.launch.args, {
+      env: this.launch.env,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      // A group of its own: shutdown must reach any worker `dsh` started.
+      detached: true,
+    });
+    this.child = child;
+    this.control = createProcessGroupControl(child.pid, child);
+
+    const reader = readline.createInterface({ input: child.stdout });
+    reader.on('line', (line: string) => this.handleLine(line));
+    // stderr is drained: an unread pipe can stall the child, and the ACP frames
+    // are the contract while log lines are not client-visible.
+    child.stderr.resume();
+    // A missing/unspawnable executable emits `error` instead of `exit`.
+    child.on('error', (error: Error) => {
+      if (this.terminating) return;
+      this.handleExit(`spawn error: ${error.message}`);
+    });
+    child.stdin.on('error', () => {
+      // A write that loses the race with a dying process is dropped; the exit
+      // path rejects the pending request rather than this stream event.
+    });
+    child.on('exit', (code, signal) => {
+      if (this.terminating) return;
+      this.handleExit(signal ? `signal ${signal}` : `exit ${code ?? 'unknown'}`);
+    });
+  }
+
+  /** Sends `initialize` and records its result. */
+  async initialize(
+    params: Record<string, unknown> = {},
+  ): Promise<unknown> {
+    const result = await this.request('initialize', {
+      protocolVersion: 1,
+      clientCapabilities: {},
+      ...params,
+    });
+    this.initializeResult = result;
+    return result;
+  }
+
+  /**
+   * Sends one measured request.
+   *
+   * Anything outside {@link DSH_VERIFIED_ACP_METHODS} is refused here, before
+   * `writeFrame`, so an unsupported call can never reach the server.
+   */
+  request(method: string, params?: unknown, timeoutMs?: number): Promise<unknown> {
+    assertDshVerifiedAcpMethod(method);
+    this.requireUsable();
+    const id = this.nextRequestId;
+    this.nextRequestId += 1;
+    return new Promise<unknown>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new AppError(`DSH ACP ${method} timed out after ${timeoutMs ?? this.requestTimeoutMs}ms.`, {
+          code: DSH_ACP_TIMEOUT_CODE,
+          statusCode: 504,
+          details: { method },
+        }));
+      }, timeoutMs ?? this.requestTimeoutMs);
+      this.pending.set(id, { method, resolve, reject, timer });
+      this.writeFrame({ jsonrpc: '2.0', id, method, params });
+    });
+  }
+
+  /** Sends one measured notification (no id, no reply expected). */
+  notify(method: string, params?: unknown): void {
+    if (!(DSH_ACP_NOTIFICATIONS as readonly string[]).includes(method)) {
+      throw new AppError(
+        `DSH ACP notification "${method}" is not part of the measured contract; refusing to send it.`,
+        {
+          code: DSH_ACP_METHOD_UNSUPPORTED_CODE,
+          statusCode: 400,
+          details: { method, supported: [...DSH_ACP_NOTIFICATIONS] },
+        },
+      );
+    }
+    this.requireUsable();
+    this.writeFrame({ jsonrpc: '2.0', method: method as DshAcpNotification, params });
+  }
+
+  /** Answers one permission request with the M2 default (M2b installs the approval broker). */
+  respondPermission(requestId: number | string, decision: DshPermissionDecision): void {
+    this.writeFrame({
+      jsonrpc: '2.0',
+      id: requestId,
+      result: { outcome: { outcome: 'selected', optionId: decision } },
+    });
+  }
+
+  /**
+   * Ends the process group and rejects every pending request. Idempotent and
+   * bounded by `graceMs`/`killMs`; a process already gone is a successful stop.
+   */
+  async stop(): Promise<ProcessGroupStopResult> {
+    this.stopped ??= (async (): Promise<ProcessGroupStopResult> => {
+      this.terminating = true;
+      this.closed = true;
+      this.failPending(new AppError('DSH ACP host was closed.', {
+        code: DSH_ACP_CLOSED_CODE,
+        statusCode: 409,
+      }));
+      try {
+        this.child?.stdin.end();
+      } catch {
+        // Already closed.
+      }
+      const control = this.control;
+      if (!control) {
+        return { groupEmpty: true, escalated: false, groupStop: false };
+      }
+      return stopProcessGroup(control, { graceMs: this.graceMs, killMs: this.killMs });
+    })();
+    return this.stopped;
+  }
+
+  private requireUsable(): void {
+    if (this.closed) {
+      throw new AppError('DSH ACP host is closed.', { code: DSH_ACP_CLOSED_CODE, statusCode: 409 });
+    }
+    if (this.exitReason !== null) {
+      throw new AppError(`DSH ACP process is gone (${this.exitReason}).`, {
+        code: DSH_ACP_EXITED_CODE,
+        statusCode: 409,
+      });
+    }
+    if (!this.child) {
+      this.start();
+    }
+  }
+
+  private writeFrame(frame: Record<string, unknown>): void {
+    if (this.closed) {
+      throw new AppError('DSH ACP host is closed.', { code: DSH_ACP_CLOSED_CODE, statusCode: 409 });
+    }
+    if (!this.child) this.start();
+    try {
+      this.child?.stdin.write(`${JSON.stringify(frame)}\n`);
+    } catch {
+      // A write after the process went away is dropped; the pending request is
+      // rejected by the exit path, not by this throw.
+    }
+  }
+
+  private handleLine(line: string): void {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+
+    let frame: DshAcpInboundFrame;
+    try {
+      frame = JSON.parse(trimmed) as DshAcpInboundFrame;
+    } catch {
+      this.onProtocolError(`invalid JSON frame: ${trimmed.slice(0, 120)}`);
+      return;
+    }
+    if (!isRecord(frame)) {
+      this.onProtocolError('inbound frame is not an object');
+      return;
+    }
+
+    const hasId = frame.id !== undefined && frame.id !== null;
+    if (typeof frame.method === 'string') {
+      if (hasId) {
+        this.handleServerRequest(frame.id as number | string, frame.method, frame.params);
+      } else if (frame.method === 'session/update') {
+        const params = isRecord(frame.params) ? frame.params : null;
+        const update = params && isRecord(params.update) ? params.update : undefined;
+        if (update) {
+          this.onUpdate?.({
+            sessionId: readOptionalString(params?.sessionId) ?? undefined,
+            update,
+          });
+        }
+      }
+      return;
+    }
+
+    if (!hasId) {
+      this.onProtocolError('reply frame has no id');
+      return;
+    }
+    const idNumber = typeof frame.id === 'number' ? frame.id : Number(frame.id);
+    const pending = this.pending.get(idNumber);
+    if (!pending) {
+      this.onProtocolError(`reply for unknown id ${String(frame.id)}`);
+      return;
+    }
+    this.pending.delete(idNumber);
+    clearTimeout(pending.timer);
+
+    if (frame.error) {
+      const details: DshAcpRpcErrorDetails = {
+        method: pending.method,
+        code: typeof frame.error.code === 'number' ? frame.error.code : null,
+        message: readOptionalString(frame.error.message) ?? 'unknown error',
+        data: frame.error.data ?? null,
+      };
+      pending.reject(new AppError(
+        `DSH ACP ${pending.method} failed: ${details.message}`,
+        { code: DSH_ACP_RPC_ERROR_CODE, statusCode: 502, details },
+      ));
+      return;
+    }
+    pending.resolve(frame.result);
+  }
+
+  /**
+   * Answers one server request.
+   *
+   * `session/request_permission` is answered with the M2 default decision; any
+   * other request is answered method-not-found as JSON-RPC requires, so a
+   * missing optional handler never parks the agent on a reply it cannot get.
+   */
+  private handleServerRequest(
+    id: number | string,
+    method: string,
+    params: unknown,
+  ): void {
+    if (method === 'session/request_permission') {
+      this.respondPermission(id, this.permissionDecision);
+      return;
+    }
+    this.writeFrame({
+      jsonrpc: '2.0',
+      id,
+      error: { code: -32601, message: `Method not found: ${method}` },
+    });
+  }
+
+  private handleExit(reason: string): void {
+    if (this.exitReason !== null) return;
+    this.exitReason = reason;
+    this.failPending(new AppError(`DSH ACP process exited (${reason}).`, {
+      code: DSH_ACP_EXITED_CODE,
+      statusCode: 409,
+    }));
+    this.onExit?.(reason);
+  }
+
+  private failPending(error: Error): void {
+    for (const [id, pending] of this.pending) {
+      this.pending.delete(id);
+      clearTimeout(pending.timer);
+      pending.reject(error);
+    }
+  }
+}
