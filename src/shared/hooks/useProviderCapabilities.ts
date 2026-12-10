@@ -25,6 +25,15 @@ type ProviderCapabilityRow = {
    * frontend never derives a provider's default from its id.
    */
   defaultLifecycleMode?: SessionLifecycleMode;
+  /**
+   * What a resident process can do while a turn is in flight. `inputWhileBusy`
+   * is the one fact the composer must not guess: a provider whose process
+   * refuses a second prompt (`false`) has to be queued by this client, while
+   * one whose process takes it (`true`) hands the message straight over.
+   */
+  residentFeatures?: {
+    inputWhileBusy?: boolean;
+  };
 };
 
 /**
@@ -148,8 +157,7 @@ export function useResidentProviders(): Set<LLMProvider> {
  * Entries are stable per load, so a controller synced from this record does not
  * see a new object on every render.
  */
-export function useProviderLifecycleDefaults(): Partial<Record<LLMProvider, ProviderLifecycleDefault>> {
-  const [defaults, setDefaults] = useState<Partial<Record<LLMProvider, ProviderLifecycleDefault>>>(() => ({}));
+export function useProviderLifecycleDefaults(): Partial<Record<LLMProvider, ProviderLifecycleDefault>> {  const [defaults, setDefaults] = useState<Partial<Record<LLMProvider, ProviderLifecycleDefault>>>(() => ({}));
 
   useEffect(() => {
     let cancelled = false;
@@ -162,6 +170,7 @@ export function useProviderLifecycleDefaults(): Partial<Record<LLMProvider, Prov
         next[row.provider] = {
           supportsResident: row.lifecycleModes?.includes('resident') === true,
           supportsPerRun: row.lifecycleModes?.includes('per-run') === true,
+          acceptsBusyInput: row.residentFeatures?.inputWhileBusy === true,
           // A response from before this field existed reads as the behaviour
           // every provider had then; client and server ship together.
           defaultLifecycleMode: row.defaultLifecycleMode === 'resident' ? 'resident' : 'per-run',

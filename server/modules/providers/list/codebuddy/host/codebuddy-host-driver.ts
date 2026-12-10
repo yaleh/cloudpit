@@ -14,6 +14,7 @@ import {
 } from '@/modules/providers/list/codebuddy/acp/codebuddy-permission-bridge.js';
 import {
   CodebuddyAcpConnection,
+  resolveCodebuddyTurnIdleTimeoutMs,
   type CodebuddyAcpLaunch,
 } from '@/modules/providers/list/codebuddy/acp/codebuddy-acp-transport.js';
 import {
@@ -88,6 +89,13 @@ export type CodebuddyHostDriverOptions = {
   /** Per-request ceiling handed to the default connection. */
   requestTimeoutMs?: number;
   /**
+   * How long a prompt may go without a `session/update` before the turn is
+   * treated as dead. This is an IDLE window, not a total ceiling: a turn that
+   * keeps producing progress may outlive it. Defaults to
+   * `CODEBUDDY_ACP_TURN_IDLE_TIMEOUT_MS` (else the shipped 10-minute default).
+   */
+  turnIdleTimeoutMs?: number;
+  /**
    * Per-image byte ceiling for prompt image blocks; defaults to the shared
    * upload limit. A criterion injects a small value to drive the over-limit arm.
    */
@@ -119,6 +127,7 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
   private readonly driverLaunch: CodebuddyAcpLaunch;
   private readonly hostPort: CodebuddyResidentHostPort | null;
   private readonly interruptGraceMs: number;
+  private readonly turnIdleTimeoutMs: number;
   private readonly maxImageBytes: number | undefined;
   private readonly onReplay: CodebuddyHostDriverOptions['onReplay'] | null;
   private readonly recordAvailableModels: CodebuddyModelRecorder | null;
@@ -141,6 +150,7 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
     this.driverLaunch = options.launch ?? {};
     this.hostPort = options.host ?? null;
     this.interruptGraceMs = options.interruptGraceMs ?? DEFAULT_INTERRUPT_GRACE_MS;
+    this.turnIdleTimeoutMs = resolveCodebuddyTurnIdleTimeoutMs(options.turnIdleTimeoutMs);
     this.maxImageBytes = options.maxImageBytes;
     this.onReplay = options.onReplay ?? null;
     this.recordAvailableModels = options.recordAvailableModels ?? null;
@@ -592,6 +602,12 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
       void connection.request('session/prompt', {
         sessionId: providerSessionId,
         prompt: prompt.blocks,
+      }, {
+        // The turn's ceiling is progress, not wall-clock: every `session/update`
+        // this conversation emits re-arms the window, so a long but healthy turn
+        // is never mistaken for a hung one.
+        idleTimeoutMs: this.turnIdleTimeoutMs,
+        progressSessionId: providerSessionId,
       }).then((result) => {
         const record = isRecord(result) ? result : {};
         settleTurn(active, {
@@ -602,10 +618,24 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
         });
       }).catch((error: unknown) => {
         console.error(`[codebuddy] prompt failed session=${appSessionId}: ${errorMessage(error)}`);
+        const idleTimeout = error instanceof AppError && error.code === 'CODEBUDDY_TURN_IDLE_TIMEOUT';
+        if (idleTimeout) {
+          // The process is healthy and the conversation is stalled. Cancel the
+          // turn so the server stops working on it before the next prompt
+          // addresses the same ACP session; a cancel is notification-only.
+          try {
+            connection.notify('session/cancel', { sessionId: providerSessionId });
+          } catch {
+            // A process that went away in this window is reported by its exit
+            // path; the settle below still runs.
+          }
+        }
         settleTurn(active, {
           stopReason: null,
           outcome: null,
-          error: { message: errorMessage(error) },
+          error: idleTimeout
+            ? { message: errorMessage(error), code: 'CODEBUDDY_TURN_IDLE_TIMEOUT' }
+            : { message: errorMessage(error) },
           cancelledByUser: false,
         });
       });
@@ -631,6 +661,7 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
         if (finalOutcome.error) {
           writer.send({
             kind: 'error',
+            ...(finalOutcome.error.code ? { code: finalOutcome.error.code } : {}),
             sessionId: appSessionId,
             provider: 'codebuddy',
             content: finalOutcome.error.message,

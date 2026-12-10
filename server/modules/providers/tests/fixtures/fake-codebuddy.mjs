@@ -175,6 +175,14 @@ const AUTH_ERROR = { code: -32000, message: 'Authentication required', data: { c
 
 const writeLine = (value) => process.stdout.write(`${JSON.stringify(value)}\n`);
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Reads a positive millisecond setting from the environment, else the fallback. */
+const readEnvMs = (name, fallback) => {
+  const parsed = Number(process.env[name]);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+};
+
 // ── ACP server ───────────────────────────────────────────────────────────────
 
 const runAcp = () => {
@@ -225,8 +233,7 @@ const runAcp = () => {
     return blocks.some((block) => block && block.type === 'image');
   };
 
-  const finishTurn = (id, sessionId, { cancelledAt, denied, cancelledOutcome, body, finishReason = 'stop' }) => {
-    if (body) notify(sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: body } });
+  const finishTurn = (id, sessionId, { cancelledAt, denied, cancelledOutcome, body, finishReason = 'stop' }) => {    if (body) notify(sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: body } });
     const meta = {
       timestamp: new Date().toISOString(),
       'codebuddy.ai/requestId': randomUUID().replaceAll('-', ''),
@@ -252,6 +259,39 @@ const runAcp = () => {
       userMessageId: randomUUID(),
       _meta: meta,
     });
+  };
+
+  /**
+   * Delays a control reply while streaming `session/update` progress.
+   *
+   * Control requests are deliberately NOT progress-aware in the driver: a late
+   * `session/set_mode`/`set_model` answer must still fail on its own fixed
+   * deadline even though the conversation is visibly alive. Only a session that
+   * asked for it (the `FAKE_CODEBUDDY_CONTROL_STALL` prompt token) stalls, so
+   * every existing arm keeps answering immediately.
+   */
+  const stallControlReply = (session, reply) => {
+    if (!session.controlStall) {
+      reply();
+      return;
+    }
+    const stallMs = readEnvMs('FAKE_CODEBUDDY_CONTROL_STALL_MS', 800);
+    const stepMs = readEnvMs('FAKE_CODEBUDDY_CONTROL_PROGRESS_MS', 100);
+    let elapsed = 0;
+    const tick = () => {
+      if (elapsed >= stallMs) {
+        reply();
+        return;
+      }
+      elapsed += stepMs;
+      notify(session.id, {
+        sessionUpdate: 'agent_thought_chunk',
+        content: { type: 'text', text: `control progress ${elapsed}` },
+      });
+      const timer = setTimeout(tick, stepMs);
+      timer.unref?.();
+    };
+    tick();
   };
 
   const runToolArm = async (id, session, sessionId, text) => {
@@ -511,11 +551,68 @@ const runAcp = () => {
     });
   };
 
+  /**
+   * A long but healthy turn: one `session/update` every step until the total
+   * window elapses, then `end_turn`. This is the arm a progress-aware ceiling
+   * must NOT kill even when the turn outlives the configured idle window.
+   */
+  const runProgressTurn = async (id, sessionId) => {
+    const stepMs = readEnvMs('FAKE_CODEBUDDY_PROGRESS_STEP_MS', 200);
+    const totalMs = readEnvMs('FAKE_CODEBUDDY_PROGRESS_TOTAL_MS', 1_000);
+    let cancelled = false;
+    activePrompt = { resolve: () => { cancelled = true; } };
+    const startedAt = Date.now();
+    let emitted = 0;
+    while (!cancelled && Date.now() - startedAt < totalMs) {
+      await sleep(stepMs);
+      if (cancelled) break;
+      emitted += 1;
+      notify(sessionId, {
+        sessionUpdate: 'agent_thought_chunk',
+        content: { type: 'text', text: `progress ${emitted}` },
+      });
+    }
+    activePrompt = null;
+    if (cancelled) {
+      finishTurn(id, sessionId, { cancelledAt: true });
+      return;
+    }
+    finishTurn(id, sessionId, { body: `PROGRESS DONE ${emitted}` });
+  };
+
+  /**
+   * The idle arm: accept the prompt and then say NOTHING until a cancel
+   * notification arrives. A wall-clock ceiling passes this arm; an idle
+   * ceiling must fail it and the driver must cancel the stalled turn.
+   */
+  const runIdleTurn = (id, sessionId) => new Promise((resolve) => {
+    activePrompt = {
+      resolve: () => {
+        activePrompt = null;
+        finishTurn(id, sessionId, { cancelledAt: true });
+        resolve();
+      },
+    };
+  });
+
   const handlePrompt = async (id, params, session) => {
     const sessionId = session.id;
     const text = promptText(params);
+    if (/FAKE_CODEBUDDY_CONTROL_STALL/.test(text)) {
+      // A later control request on this conversation answers late while the
+      // conversation streams progress (the control-timeout arm).
+      session.controlStall = true;
+    }
     if (/\bFAKE_CODEBUDDY_SLOW\b/.test(text)) {
       await runSlowTurn(id, sessionId);
+      return;
+    }
+    if (/\bFAKE_CODEBUDDY_IDLE\b/.test(text)) {
+      await runIdleTurn(id, sessionId);
+      return;
+    }
+    if (/\bFAKE_CODEBUDDY_PROGRESS\b/.test(text)) {
+      await runProgressTurn(id, sessionId);
       return;
     }
     // The measured image round asks ViewImage first. The text token lets a
@@ -554,6 +651,7 @@ const runAcp = () => {
       modelId: MODELS.currentModelId,
       autoApprove: false,
       rejectedTurn: false,
+      controlStall: false,
       words: [],
       cwd: '',
     };
@@ -662,7 +760,13 @@ const runAcp = () => {
     if (message.method === 'session/set_model') {
       // Measured: any id is echoed, known or not. Echo is a shape guard, not
       // evidence that the model was accepted.
-      respond(message.id, { modelId: String(message.params?.modelId ?? '') });
+      const session = sessions.get(message.params?.sessionId);
+      const reply = () => respond(message.id, { modelId: String(message.params?.modelId ?? '') });
+      if (session) {
+        stallControlReply(session, reply);
+      } else {
+        reply();
+      }
       return;
     }
 
@@ -710,9 +814,11 @@ const runAcp = () => {
         return;
       }
       session.mode = modeId;
-      respond(message.id, {});
-      notify(session.id, { sessionUpdate: 'current_mode_update', currentModeId: modeId });
-      notify(session.id, { sessionUpdate: 'config_option_update', configOptions: configOptionsFor(session) });
+      stallControlReply(session, () => {
+        respond(message.id, {});
+        notify(session.id, { sessionUpdate: 'current_mode_update', currentModeId: modeId });
+        notify(session.id, { sessionUpdate: 'config_option_update', configOptions: configOptionsFor(session) });
+      });
       return;
     }
 

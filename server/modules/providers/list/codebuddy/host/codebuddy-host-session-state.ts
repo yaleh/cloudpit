@@ -111,7 +111,12 @@ export type TurnOutcome = {
   stopReason: string | null;
   /** `_meta["codebuddy.ai/outcome"]`; separates a permission reject from a cancel. */
   outcome: string | null;
-  error: { message: string } | null;
+  /**
+   * The terminal failure, if any. `code` is the machine-readable reason when the
+   * driver has one (an idle timeout must be readable from the UI, not only from
+   * the sentence), so the error frame can carry it beside the message.
+   */
+  error: { message: string; code?: string } | null;
   cancelledByUser: boolean;
 };
 
