@@ -112,18 +112,62 @@ function createNodeEntrypointFileSystem(): QuayEntrypointFileSystem {
 }
 
 /**
+ * Resolve the SERVER settings file the entrypoint resolver reads. The Cloudpit location is the
+ * primary path; the pre-rename `~/.config/claudecodeui` file is a READ-ONLY fallback for a
+ * deployment that has not migrated yet. An explicit `settingsPath` (a test seam) and
+ * `SERVER_SETTINGS_PATH` win over both, because they name the file directly.
+ *
+ * Exported so a criterion can drive every arm without touching this host's real home.
+ *
+ * Consumers: {@link createSystemQuayEntrypointResolver}; `quay-entrypoint-resolver.test.ts`.
+ */
+export function resolveQuayServerSettingsPath(options: {
+  homeDir?: string;
+  settingsPath?: string;
+  env?: Record<string, string | undefined>;
+  /** Existence probe for the two default locations; injected in tests. */
+  fileExists?: (filePath: string) => boolean;
+} = {}): string {
+  if (options.settingsPath !== undefined) {
+    return options.settingsPath;
+  }
+  const env = options.env ?? process.env;
+  const named = env.SERVER_SETTINGS_PATH?.trim();
+  if (named !== undefined && named !== '') {
+    return named;
+  }
+  const homeDir = options.homeDir ?? os.homedir();
+  const fileExists = options.fileExists ?? ((filePath: string) => {
+    try {
+      return fs.statSync(filePath).isFile();
+    } catch {
+      return false;
+    }
+  });
+  const cloudpitPath = path.join(homeDir, '.config', 'cloudpit', 'server.settings.json');
+  if (fileExists(cloudpitPath)) {
+    return cloudpitPath;
+  }
+  const legacyPath = path.join(homeDir, '.config', 'claudecodeui', 'server.settings.json');
+  return fileExists(legacyPath) ? legacyPath : cloudpitPath;
+}
+
+/**
  * Builds the production resolver: the real filesystem, the process home, and the SERVER settings
- * file (`SERVER_SETTINGS_PATH`, else the shipped user copy). Consumers: `quay.module.ts` (the
- * spawn boundary, the capability identity read and the snapshot diagnostic) and this module's
+ * file (`SERVER_SETTINGS_PATH`, else {@link resolveQuayServerSettingsPath}). Consumers:
+ * `quay.module.ts` (the spawn boundary, the capability identity read and the snapshot diagnostic)
+ * and this module's
  * own default when a caller does not inject a resolver.
  */
 export function createSystemQuayEntrypointResolver(
-  options: { homeDir?: string; settingsPath?: string } = {},
+  options: { homeDir?: string; settingsPath?: string; fileExists?: (filePath: string) => boolean } = {},
 ): QuayEntrypointResolver {
   const homeDir = options.homeDir ?? os.homedir();
-  const settingsPath = options.settingsPath
-    ?? process.env.SERVER_SETTINGS_PATH?.trim()
-    ?? path.join(homeDir, '.config', 'claudecodeui', 'server.settings.json');
+  const settingsPath = resolveQuayServerSettingsPath({
+    homeDir,
+    ...(options.settingsPath === undefined ? {} : { settingsPath: options.settingsPath }),
+    ...(options.fileExists === undefined ? {} : { fileExists: options.fileExists }),
+  });
   return createQuayEntrypointResolver({
     fileSystem: createNodeEntrypointFileSystem(),
     homeDir,

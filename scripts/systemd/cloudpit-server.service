@@ -1,7 +1,7 @@
-# claudecodeui-server.service — the :3001 server as a fixed systemd USER unit.
+# cloudpit-server.service — the :3001 server as a fixed systemd USER unit.
 #
 # Installed by scripts/install-server-unit.sh, which also writes the per-host drop-in
-# (~/.config/systemd/user/claudecodeui-server.service.d/10-paths.conf) carrying the two things a unit file
+# (~/.config/systemd/user/cloudpit-server.service.d/10-paths.conf) carrying the two things a unit file
 # cannot expand: WorkingDirectory= and the server.log path.
 #
 # Deliberately NO PATH= / --setenv=PATH here. node and claude come from the user manager's own
@@ -13,7 +13,7 @@
 # bystander (docs/operations/process-isolation-and-memory-caps.md). The V8 heap ceiling below is a
 # process limit that only the server can trip; Restart= then brings it back.
 [Unit]
-Description=claudecodeui server
+Description=Cloudpit server
 StartLimitIntervalSec=60
 StartLimitBurst=5
 

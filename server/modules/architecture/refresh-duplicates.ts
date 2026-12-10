@@ -346,7 +346,7 @@ export function createRefreshDuplicates(options: {
         await client.request('initialize', {
           protocolVersion: '2024-11-05',
           capabilities: {},
-          clientInfo: { name: 'claudecodeui-architecture-refresh', version: '1.0.0' },
+          clientInfo: { name: 'cloudpit-architecture-refresh', version: '1.0.0' },
         });
         client.notify('notifications/initialized', {});
 

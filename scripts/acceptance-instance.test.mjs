@@ -418,7 +418,7 @@ test('start/status/stop runs a fresh, owned, unit-backed instance and stop is id
 
   const calls = fs.readFileSync(fixture.systemctlLog, 'utf8');
   assert.match(calls, new RegExp(`--user stop ${summary.unit}(\\.service)?\\b`));
-  assert.doesNotMatch(calls, /claudecodeui-server\.service/, 'the production unit must never be named');
+  assert.doesNotMatch(calls, /cloudpit-server\.service/, 'the production unit must never be named');
   assert.doesNotMatch(calls, /other|foreign/i, 'no foreign unit may be touched');
 });
 
@@ -470,7 +470,7 @@ test('stop refuses every identity mismatch without signalling or stopping a unit
     ['invocationId', 'identity-mismatch', { invocationId: '0'.repeat(32) }],
     ['procStart', 'identity-mismatch', { procStart: '99999999' }],
     ['mainPid', 'identity-mismatch', { mainPid: 999999 }],
-    ['unit', 'unit-not-owned', { unit: 'claudecodeui-server.service' }],
+    ['unit', 'unit-not-owned', { unit: 'cloudpit-server.service' }],
     ['stateRoot', 'manifest-invalid', { stateRoot: path.join(fixture.dir, 'elsewhere') }],
   ];
   for (const [label, expectedCode, patch] of mutations) {
@@ -539,7 +539,7 @@ test('a port conflict fails named, cleans up, and never kills the occupant or sw
       assert.equal(parseJson(started.stdout).error, 'health-timeout');
       assert.equal(occupant.listening, true, 'the port occupant must not be killed');
       const calls = fs.readFileSync(fixture.systemctlLog, 'utf8');
-      assert.doesNotMatch(calls, /claudecodeui-server\.service/);
+      assert.doesNotMatch(calls, /cloudpit-server\.service/);
       const manifest = JSON.parse(fs.readFileSync(path.join(fixture.stateDir, 'instance.json'), 'utf8'));
       assert.equal(manifest.phase, 'failed');
       assert.equal(manifest.residuals.ownedResidualProcesses, 0);

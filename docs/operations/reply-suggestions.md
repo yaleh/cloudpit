@@ -15,13 +15,16 @@ those would write a transcript and appear in the sidebar.
 |---|---|
 | `config/reply-suggestions.settings.example.json` | Tracked template. Contains defaults and no secret. |
 | `config/reply-suggestions.settings.json` | Development copy. Git-ignored; mode `600`. |
-| `~/.config/claudecodeui/reply-suggestions.settings.json` | Default local copy an installed deployment reads when `REPLY_SUGGESTIONS_SETTINGS_PATH` is unset. |
+| `~/.config/cloudpit/reply-suggestions.settings.json` | Default local copy an installed deployment reads when `REPLY_SUGGESTIONS_SETTINGS_PATH` is unset. |
+| `~/.config/claudecodeui/reply-suggestions.settings.json` | Legacy pre-rename location. Read-only fallback when the Cloudpit file is absent; writes always target the Cloudpit path. |
 | `~/.cloudpit/reply-suggestions-usage.jsonl` | Local-only usage ledger (`usageLog`). |
 
 The **only** environment entry is `REPLY_SUGGESTIONS_SETTINGS_PATH`, which names
 the settings file. Every knob lives in the file itself. If the named path does
 not exist the server reports a problem and the feature stays off; if the default
-path does not exist that is the ordinary off state and is not a problem.
+path does not exist that is the ordinary off state and is not a problem. The
+Cloudpit path is checked first; an existing legacy file is used only as a
+read-only fallback, so editing the file moves it to the Cloudpit path.
 
 ## Module layout
 
