@@ -587,3 +587,8 @@
 1901	server/modules/providers/tests/agy-cancel-timeout-serialization.test.ts
 603	server/modules/providers/tests/codebuddy-mcp-scopes.test.ts
 586	server/modules/providers/tests/codebuddy-skills-plugin-roots.test.ts
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/codebuddy-token-usage.test.ts
+# (codebuddy-live-token-budget-and-usage, measured 2026-12-11 in this worktree: __PERFILE__ duration_ms=1760;
+# the file is new, so no green ledger round contains it yet).
+1760	server/modules/providers/tests/codebuddy-token-usage.test.ts

@@ -317,19 +317,19 @@ test('providerMcpService global adder writes to all providers and rejects unsupp
     });
 
     // agy mounts only the user scope (`~/.gemini/config/mcp_config.json`) and
-    // only the stdio transport; codebuddy (M1) also mounts only its user scope
-    // (`~/.codebuddy/.mcp.json`), and dsh (M1) mounts only its user-scope
-    // declarations (`~/.agents/mcp_config.json`). A project-scope HTTP add
-    // therefore reaches four of the seven registered providers and is honestly
-    // rejected for all three.
+    // only the stdio transport; dsh mounts only its user-scope declarations
+    // (`~/.agents/mcp_config.json`). A project-scope HTTP add therefore reaches
+    // five of the seven registered providers — codebuddy now mounts the project
+    // scope (`<workspace>/.mcp.json`) and local scope alongside its user config
+    // — and is honestly rejected for agy and dsh.
     assert.equal(globalResult.length, 7);
-    assert.equal(globalResult.filter((entry) => entry.created).length, 4);
+    assert.equal(globalResult.filter((entry) => entry.created).length, 5);
     const agyEntry = globalResult.find((entry) => entry.provider === 'agy');
     assert.ok(agyEntry, 'the global adder must account for agy');
     assert.equal(agyEntry.created, false, 'agy must reject a project-scope MCP write');
     const codebuddyEntry = globalResult.find((entry) => entry.provider === 'codebuddy');
     assert.ok(codebuddyEntry, 'the global adder must account for codebuddy');
-    assert.equal(codebuddyEntry.created, false, 'codebuddy must reject a project-scope MCP write');
+    assert.equal(codebuddyEntry.created, true, 'codebuddy must accept a project-scope MCP write');
     const dshEntry = globalResult.find((entry) => entry.provider === 'dsh');
     assert.ok(dshEntry, 'the global adder must account for dsh');
     assert.equal(dshEntry.created, false, 'dsh must reject a project-scope MCP write');

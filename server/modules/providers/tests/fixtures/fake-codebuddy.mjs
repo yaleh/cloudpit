@@ -481,6 +481,18 @@ const runAcp = () => {
     }
     notify(sessionId, { sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: 'Thinking about the request.' } });
     notify(sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: body }, messageId: randomUUID() });
+    // Measured on the free-model route (protocol probe, 2.190.0): once the turn
+    // has content, the agent re-reports the context occupancy with a nonzero
+    // `used`. The first zero frame above is the placeholder; the driver must
+    // forward THIS one as a composer-facing token_budget frame.
+    notify(sessionId, {
+      sessionUpdate: 'usage_update', used: 58344, size: 960000,
+      _meta: {
+        'codebuddy.ai/usageByCategory': {
+          systemPrompt: 3478, conversation: 6, tools: 54600, mcp: 221, skills: 39, version: 1,
+        },
+      },
+    });
     finishTurn(id, sessionId, { body: null });
     emitPhase(sessionId, 'idle');
   };
