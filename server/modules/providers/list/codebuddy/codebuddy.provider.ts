@@ -1,4 +1,5 @@
 import { CodebuddyProviderAuth, type CodebuddyProcessSpawn } from '@/modules/providers/list/codebuddy/codebuddy-auth.provider.js';
+import { CodebuddyHostDriver, type CodebuddyHostDriverOptions } from '@/modules/providers/list/codebuddy/host/codebuddy-host-driver.js';
 import { CodebuddyMcpProvider } from '@/modules/providers/list/codebuddy/codebuddy-mcp.provider.js';
 import { CodebuddyProviderModels } from '@/modules/providers/list/codebuddy/codebuddy-models.provider.js';
 import { CodebuddySkillsProvider } from '@/modules/providers/list/codebuddy/codebuddy-skills.provider.js';
@@ -7,8 +8,10 @@ import {
   CodebuddySessionsProvider,
 } from '@/modules/providers/list/codebuddy/sessions/codebuddy-sessions.js';
 import { AbstractProvider } from '@/modules/providers/shared/base/abstract.provider.js';
+import { sessionHostManager } from '@/modules/session-hosts/index.js';
 import type {
   IProviderAuth,
+  IProviderHostDriver,
   IProviderMcp,
   IProviderModels,
   IProviderRuntime,
@@ -63,15 +66,17 @@ const codebuddyTokenUsage: IProviderTokenUsage = {
 };
 
 /**
- * The runtime face for M1.
+ * The per-run runtime face.
  *
- * CodeBuddy's live path is the resident ACP host driver, built by M2. M1 mounts
- * no process at all: this facet refuses a per-run turn with a readable error
- * instead of spawning a CLI, which is exactly the "not installed ⇒ fail closed"
- * rule the milestone asks for.
+ * CodeBuddy's live path is the resident ACP host driver (`hostDriver` below),
+ * mounted by M2. This object exists because `IProvider` requires a runtime
+ * facet, not because there is a per-run path: a turn that still reaches it is
+ * asking for a headless process the provider does not implement, so it refuses
+ * with a readable error instead of silently spawning a second `codebuddy`
+ * beside the resident ACP conversation holder.
  *
- * The injected spawn seam is held here and never called in M1. M2's transport
- * is the module that will use it.
+ * The injected spawn seam is held here and never called: the resident
+ * transport is the module that spawns the CLI.
  */
 export class CodebuddyRuntimeProvider implements IProviderRuntime {
   constructor(readonly processSpawn?: CodebuddyProcessSpawn) {}
@@ -83,8 +88,8 @@ export class CodebuddyRuntimeProvider implements IProviderRuntime {
     _context: ProviderRuntimeContext,
   ): Promise<unknown> {
     throw new AppError(
-      'CodeBuddy sessions are driven by the resident ACP host driver, which this milestone does not mount yet (M2). No per-run process is started.',
-      { code: 'CODEBUDDY_RUNTIME_NOT_AVAILABLE', statusCode: 409 },
+      'CodeBuddy sessions are driven by the resident ACP host driver; a per-run turn is not supported. Reopen the session or start a new one.',
+      { code: 'CODEBUDDY_RESIDENT_ONLY', statusCode: 409 },
     );
   }
 
@@ -97,16 +102,22 @@ export type CodebuddyProviderDependencies = {
   auth?: ConstructorParameters<typeof CodebuddyProviderAuth>[0];
   /** The single process-spawn seam; the read-only facets never invoke it. */
   spawn?: CodebuddyProcessSpawn;
+  /** Driver options for the resident host (injected by a criterion). */
+  hostDriver?: CodebuddyHostDriverOptions;
 };
 
 /**
  * The CodeBuddy provider (id `codebuddy`).
  *
- * M1 mounts the read-only surface only: registration, auth (file-based, never
- * starting the CLI), the runtime model catalog, user-scope MCP, skills,
- * transcript history and the projects-directory synchronizer. The live ACP
- * host driver is M2's subject; `fork` and `rename` are deliberately absent
+ * M1 registers the read-only surface (auth, runtime model catalog, user-scope
+ * MCP, skills, transcript history, projects-directory synchronizer). M2 mounts
+ * the resident ACP host driver: one `codebuddy --acp` process per app session,
+ * with the conversation held across turns. `fork` and `rename` stay absent
  * (`session/fork` answers `-32601`, and there is no title write-back reading).
+ *
+ * The capability row still declares `per-run` until M4 lands the lifecycle
+ * table; mounting the driver here is what makes that flip possible without a
+ * second wiring change.
  */
 export class CodebuddyProvider extends AbstractProvider {
   readonly runtime: IProviderRuntime;
@@ -119,6 +130,12 @@ export class CodebuddyProvider extends AbstractProvider {
   readonly shell: IProviderShell = new CodebuddyShellProvider();
   readonly tokenUsage: IProviderTokenUsage = codebuddyTokenUsage;
 
+  /** Process ownership: one ACP process per app session. */
+  readonly residentHostDriver: CodebuddyHostDriver;
+
+  /** The same instance under the facet every provider mounts. */
+  readonly hostDriver: IProviderHostDriver;
+
   constructor(dependencies: CodebuddyProviderDependencies = {}) {
     super('codebuddy');
     this.runtime = new CodebuddyRuntimeProvider(dependencies.spawn);
@@ -126,5 +143,13 @@ export class CodebuddyProvider extends AbstractProvider {
       ...(dependencies.auth ?? {}),
       ...(dependencies.spawn && !dependencies.auth?.spawn ? { spawn: dependencies.spawn } : {}),
     });
+    this.residentHostDriver = new CodebuddyHostDriver({
+      // Mounted with the process-wide manager so an on-demand start (the host
+      // route, the restore pass, or a cold resident turn) opens a host this
+      // process tracks.
+      host: sessionHostManager,
+      ...(dependencies.hostDriver ?? {}),
+    });
+    this.hostDriver = this.residentHostDriver;
   }
 }

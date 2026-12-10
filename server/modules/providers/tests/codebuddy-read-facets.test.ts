@@ -280,16 +280,24 @@ test('the read facets never spawn a process', async () => {
       'no recorded call may name codebuddy',
     );
 
-    // The stronger reading: no codebuddy module even imports a process API.
+    // The stronger reading: no READ-FACET module even imports a process API.
+    // M2's resident ACP driver (`acp/`, `host/`) is the one legitimate spawn
+    // path; this criterion owns the read-only facets, so it scans those and
+    // leaves the resident subtrees to the resident criterion.
+    const residentSubtrees = new Set(['acp', 'host']);
     for (const file of await collectTypeScriptFiles(CODEBUDDY_DIRECTORY)) {
+      const relative = path.relative(CODEBUDDY_DIRECTORY, file);
+      if (residentSubtrees.has(relative.split(path.sep)[0])) {
+        continue;
+      }
       const source = await readFile(file, 'utf8');
       assert.ok(
         !/node:child_process|child_process/.test(source),
-        `${path.relative(CODEBUDDY_DIRECTORY, file)} must not import a process-spawn API`,
+        `${relative} must not import a process-spawn API`,
       );
       assert.ok(
         !/\.spawn\s*\(/.test(source),
-        `${path.relative(CODEBUDDY_DIRECTORY, file)} must not call spawn()`,
+        `${relative} must not call spawn()`,
       );
     }
   } finally {
