@@ -48,12 +48,38 @@ const MODELS = {
   currentModelId: 'gemini-4-hydrogen-high',
 };
 
-/** The service-specific catalog a gateway-authenticated child advertises (1.5.26 shape). */
+/**
+ * The service-specific catalog a gateway-authenticated child advertises.
+ *
+ * This is the 1.5.28 capture in `docs/evidence/agy-models-catalog/`
+ * (2026-12-10, tokyo-alpha profile): twenty-one rows whose two Gemini builtins
+ * are `gemini-4-hydrogen` (Medium) and `gemini-4-neon` (High). The default
+ * `MODELS` above stays the official OAuth route's catalog — a different route
+ * with a different, smaller list — so both routes have a faithful stand-in.
+ */
 const GATEWAY_MODELS = {
   availableModels: [
-    { modelId: 'v4.1flash', name: 'V4.1 Flash' },
-    { modelId: 'gpt-5.5', name: 'GPT 5.5' },
-    { modelId: 'qwen3.8-omni-flash', name: 'Qwen 3.8 Omni Flash' },
+    { modelId: 'qwen3.8-omni-flash', name: 'qwen3.8-omni-flash' },
+    { modelId: 'v4.1flash-anthropic', name: 'v4.1flash-anthropic' },
+    { modelId: 'v4.1flash', name: 'v4.1flash' },
+    { modelId: 'v4pro', name: 'v4pro' },
+    { modelId: 'gpt-5.6-sol', name: 'gpt-5.6-sol' },
+    { modelId: 'gpt-5.6-terra', name: 'gpt-5.6-terra' },
+    { modelId: 'gpt-6.1-sol', name: 'gpt-6.1-sol' },
+    { modelId: 'gpt-6-sol', name: 'gpt-6-sol' },
+    { modelId: 'gpt-6-astra', name: 'gpt-6-astra' },
+    { modelId: 'glm-5.3', name: 'glm-5.3' },
+    { modelId: 'qwen3.8-max', name: 'qwen3.8-max' },
+    { modelId: 'qwen3.8-flash', name: 'qwen3.8-flash' },
+    { modelId: 'glm-5.2', name: 'glm-5.2' },
+    { modelId: 'v4.1flash-tc', name: 'v4.1flash-tc' },
+    { modelId: 'gpt-5.5', name: 'gpt-5.5' },
+    { modelId: 'gpt-6-luna', name: 'gpt-6-luna' },
+    { modelId: 'v4pro-anthropic', name: 'v4pro-anthropic' },
+    { modelId: 'gpt-5.6-luna', name: 'gpt-5.6-luna' },
+    { modelId: 'v4.1flash-tc-anthropic', name: 'v4.1flash-tc-anthropic' },
+    { modelId: 'gemini-4-hydrogen', name: 'Gemini 4 Hydrogen (Medium)' },
+    { modelId: 'gemini-4-neon', name: 'Gemini 4 Neon (High)' },
   ],
   currentModelId: 'qwen3.8-omni-flash',
 };

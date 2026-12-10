@@ -1,12 +1,17 @@
-# `agy models` — verbatim capture, 2026-12-10T22:04:25+08:00
+# `agy models` — verbatim capture, 2026-12-10T22:39:53+08:00
 # agy version: 1.5.28
-# Why this file exists: `server/modules/providers/list/agy/host/agy-builtin-models.ts`
-# claims to be "the model catalog measured from `agy models`" but lists four
-# gemini-4-hydrogen-* tiers that this CLI does not offer. This capture is the
-# reading that table must be reconciled against.
-# Per account tier the list differs; re-run `agy models` before editing the table.
+# Route: the configured gateway service profile (AGY_ACP_ENABLE_GATEWAY_AUTH=1,
+# AGY_LLM_GATEWAY_URL=http://127.0.0.1:26510, AGY_LLM_GATEWAY_WIRE_PROTOCOL=openai).
+# The gateway key is passed through AGY_LLM_GATEWAY_API_KEY and is never recorded here.
+#
+# Why this file exists: `AGY_PREDEFINED_MODELS` is the static table the picker and
+# the resident built-in resolver answer from when `agy models` fails. It must list
+# the Gemini builtin rows this catalog actually offers, and every id must be one
+# `session/set_model` accepts on the same route (see set-model-probe.jsonl).
+# The official OAuth route serves a different, smaller catalog; this capture is the
+# gateway route the configured tokyo-alpha profile serves.
+# Re-run `agy models` with the profile route before editing the table.
 
-Fetching available models...
 qwen3.8-omni-flash	qwen3.8-omni-flash
 v4.1flash-anthropic	v4.1flash-anthropic
 v4.1flash	v4.1flash

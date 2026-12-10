@@ -35,7 +35,9 @@ export const FALLBACK_DEFAULT_MODEL: Record<LLMProvider, string> = {
   cursor: 'gpt-5.3-codex',
   codex: 'gpt-6.2-sol',
   opencode: 'anthropic/claude-sonnet-4-5',
-  agy: 'gemini-4-hydrogen-high',
+  // The static `AGY_PREDEFINED_MODELS.DEFAULT` (server/modules/providers/list/agy/host/
+  // agy-builtin-models.ts) — the id the live gateway ACP session accepts. Keep the two equal.
+  agy: 'gemini-4-hydrogen',
   // The measured `session/new` currentModelId (proposal §2.2).
   codebuddy: 'hy4std',
   // The pinned ACP profile's model (proposal §4: `deepseek-v4-flash`).
