@@ -1,7 +1,7 @@
 ---
 id: AC-493
 title: DSH 实测契约与 fake ACP harness 可复跑
-status: draft
+status: active
 kind: criterion
 goal: GOAL-060
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -14,4 +14,15 @@ expect: "@deepseek-ai/dsh@0.2.2-rc.5 的 ACP
   进程可复现两个 session 的多路复用；fixture 不含 secrets、hostname 或账号身份。"
 origin: 2026-12-10 本会话基于 @deepseek-ai/dsh@0.2.2-rc.5 的 ACP 源码、README、--profile
   acp --dump-config 与隔离探针核对；证据将写入 docs/proposals/dsh-provider-integration.md。
+activatedAt: 2026-12-10T08:35:14.097Z
+statusLog:
+  - at: 2026-12-10T08:35:14.097Z
+    from: draft
+    to: active
+    actor: goal-cli
+    reason: ""
+fidelity:
+  verdict: not-evaluated
+  reason: no judge configured
+  at: 2026-12-10T08:35:14.097Z
 ---
