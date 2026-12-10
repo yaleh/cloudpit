@@ -290,7 +290,6 @@ const parseProvider = (value: unknown): LLMProvider => {
     || normalized === 'cursor'
     || normalized === 'opencode'
     || normalized === 'agy'
-    || normalized === 'codebuddy'
   ) {
     return normalized;
   }
