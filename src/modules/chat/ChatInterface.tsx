@@ -1248,9 +1248,8 @@ function ChatInterface({
   }, [currentProviderEffort, currentProviderModel, input, permissionMode, scheduleMessage, setInput]);
 
   const permissionContextValue = useMemo(() => ({
-    pendingPermissionRequests,
-    handlePermissionDecision,
-  }), [pendingPermissionRequests, handlePermissionDecision]);
+    pendingPermissionRequests, handlePermissionDecision, alwaysAllowMode: PROVIDER_DESCRIPTORS[provider].alwaysAllowMode,
+  }), [pendingPermissionRequests, handlePermissionDecision, provider]);
 
   // Lets markdown image paths in the transcript resolve against this project.
   const markdownWorkspaceValue = useMemo(() => ({

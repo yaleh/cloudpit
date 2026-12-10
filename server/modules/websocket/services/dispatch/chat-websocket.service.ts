@@ -1357,8 +1357,8 @@ function handleUiNavigateResult(
 
 /**
  * Handles `chat.permission-response`: forwards a tool-approval decision to the
- * pending approval resolver (Claude is the only provider with interactive
- * approvals today, but the message is intentionally provider-neutral).
+ * pending approval resolver (provider-neutral; a valid `scope:'always'` rides
+ * through verbatim for providers that grant one).
  */
 function handlePermissionResponse(data: AnyRecord, dependencies: ChatWebSocketDependencies): void {
   if (typeof data.requestId !== 'string' || data.requestId.length === 0) {
@@ -1369,7 +1369,7 @@ function handlePermissionResponse(data: AnyRecord, dependencies: ChatWebSocketDe
     allow: Boolean(data.allow),
     updatedInput: data.updatedInput,
     message: typeof data.message === 'string' ? data.message : undefined,
-    rememberEntry: data.rememberEntry,
+    rememberEntry: data.rememberEntry, scope: data.scope === 'once' || data.scope === 'always' ? data.scope : undefined,
   });
 }
 
@@ -1387,7 +1387,7 @@ function handlePermissionResponse(data: AnyRecord, dependencies: ChatWebSocketDe
  * - `ui.state_response`        { requestId, deviceId, tabId, deviceName, …report }
  * - `cockpit.hello`            { role: 'display' | 'input', deviceId, deviceName? }
  * - `cockpit.event`            { event }
- * - `chat.permission-response` { requestId, allow, updatedInput?, message?, rememberEntry? }
+ * - `chat.permission-response` { requestId, allow, scope?, updatedInput?, message?, rememberEntry? }
  *
  * Outbound protocol (server to client): every frame is `kind`-based — either
  * a provider `NormalizedMessage` (with `seq`) or a gateway event

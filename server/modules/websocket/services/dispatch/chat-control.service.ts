@@ -268,8 +268,8 @@ type PendingApprovalsResult =
 type AnswerApprovalInput = {
   /** The runtime's id for the approval being decided. */
   requestId: string;
-  /** The decision handed to `resolveToolApproval`. */
-  allow: boolean;
+  /** The decision handed to `resolveToolApproval`; `scope:'always'` is a persistent grant. */
+  allow: boolean; scope?: 'once' | 'always';
   /**
    * For an `AskUserQuestion`, the chosen answers. Forwarded as the decision's
    * `updatedInput` — not a field of its own — so it reaches the runtime on the
@@ -1082,7 +1082,7 @@ export function createChatControlService(deps: ChatControlDependencies) {
    * `answers` is forwarded as the decision's `updatedInput` and `message`
    * alongside it — the same `ProviderPermissionDecision` vocabulary the
    * WebSocket `chat.permission-response` path uses. `rememberEntry` is not
-   * introduced here.
+   * introduced here; `scope` rides along when the caller asks for a persistent grant.
    */
   async function answerApproval(
     caller: ControlCaller,
@@ -1130,7 +1130,7 @@ export function createChatControlService(deps: ChatControlDependencies) {
       };
     }
 
-    const decision: ProviderPermissionDecision = { allow: input.allow };
+    const decision: ProviderPermissionDecision = { allow: input.allow, ...(input.scope === undefined ? {} : { scope: input.scope }) };
     if (input.answers !== undefined) {
       decision.updatedInput = input.answers;
     }

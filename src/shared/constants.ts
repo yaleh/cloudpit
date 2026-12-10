@@ -384,6 +384,16 @@ export type ProviderDescriptor = {
    * the panel is chosen from this table rather than from a provider-id branch.
    */
   showsUpstreamProviderRegistry: boolean;
+  /**
+   * How a permission card can grant a persistent ("always") allow for this provider.
+   *
+   * `'scope'` sends `scope:'always'` on the decision (the ACP three-option
+   * providers such as CodeBuddy map it to `allow_always`); `'remember-entry'` is
+   * Claude's stored allow rule (`rememberEntry`); `'none'` offers no persistent
+   * allow, so the card draws only once/deny. The approval banner reads this row
+   * instead of branching on a provider id.
+   */
+  alwaysAllowMode: 'scope' | 'remember-entry' | 'none';
 };
 
 /** The order the model picker lists assistants in. */
@@ -404,6 +414,8 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     modelEnvGatewayTemplate: true,
     supportsCustomModels: true,
     showsUpstreamProviderRegistry: false,
+    // Claude's "always" is a stored allow rule, carried as `rememberEntry`.
+    alwaysAllowMode: 'remember-entry',
   },
   cursor: {
     displayName: 'Cursor',
@@ -418,6 +430,8 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     modelEnvGatewayTemplate: false,
     supportsCustomModels: true,
     showsUpstreamProviderRegistry: false,
+    // No persistent grant: the approval card offers once/deny only.
+    alwaysAllowMode: 'none',
   },
   codex: {
     displayName: 'Codex',
@@ -435,6 +449,8 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     modelEnvGatewayTemplate: false,
     supportsCustomModels: true,
     showsUpstreamProviderRegistry: true,
+    // Codex approvals are app-server decisions with no persistent scope.
+    alwaysAllowMode: 'none',
   },
   opencode: {
     displayName: 'OpenCode',
@@ -450,6 +466,8 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     modelEnvGatewayTemplate: false,
     supportsCustomModels: true,
     showsUpstreamProviderRegistry: false,
+    // OpenCode has no persistent approval vocabulary in this build.
+    alwaysAllowMode: 'none',
   },
   agy: {
     displayName: 'Antigravity',
@@ -471,6 +489,8 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     modelEnvGatewayTemplate: false,
     supportsCustomModels: false,
     showsUpstreamProviderRegistry: false,
+    // agy's ACP permissions are allow/deny only — no persistent grant is offered.
+    alwaysAllowMode: 'none',
   },
   codebuddy: {
     displayName: 'CodeBuddy',
@@ -496,6 +516,8 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     modelEnvGatewayTemplate: false,
     supportsCustomModels: false,
     showsUpstreamProviderRegistry: false,
+    // ACP offers `allow_always`; the decision's `scope:'always'` selects it.
+    alwaysAllowMode: 'scope',
   },
   dsh: {
     displayName: 'DeepSeek',
@@ -516,6 +538,8 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     modelEnvGatewayTemplate: false,
     supportsCustomModels: false,
     showsUpstreamProviderRegistry: false,
+    // DSH's ACP permissions are allow/deny only — no persistent grant.
+    alwaysAllowMode: 'none',
   },
 };
 
