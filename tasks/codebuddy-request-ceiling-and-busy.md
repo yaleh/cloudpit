@@ -1,7 +1,7 @@
 ---
 id: codebuddy-request-ceiling-and-busy
 title: codebuddy 请求上限按进展、busy 输入显式化
-status: ready
+status: done
 labels:
   - gap
   - defect
