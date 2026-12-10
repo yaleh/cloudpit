@@ -1,7 +1,7 @@
 ---
 id: AC-490
 title: codebuddy 三选项权限请求接审批且无人值守不挂起
-status: draft
+status: active
 kind: criterion
 goal: GOAL-059
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -12,5 +12,16 @@ expect: session/request_permission 的三选项进入本项目审批服务；all
   allow。任一挂起、把拒绝画成取消或把回显当生效即红。
 origin: 2026-12-10 本会话实测；证据见 docs/proposals/codebuddy-provider-integration.md
   §2.1/§2.5/§2.6 与 §7.4 最后一条；criterion 指向 M3 将创建的专用测试文件
+activatedAt: 2026-12-10T06:08:02.611Z
+statusLog:
+  - at: 2026-12-10T06:08:02.611Z
+    from: draft
+    to: active
+    actor: goal-cli
+    reason: ""
+fidelity:
+  verdict: not-evaluated
+  reason: no judge configured
+  at: 2026-12-10T06:08:02.610Z
 timeoutMs: 180000
 ---

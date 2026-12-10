@@ -835,4 +835,3 @@ npx tsx --tsconfig server/tsconfig.json --test \
 
 测试只读 fixture、spawn fake，所有子进程使用 `mkdtemp` 的 HOME 与只含 `node` 的私有 PATH；
 同一 PATH 下 `command -v codebuddy` 为空——本机是否安装真实 codebuddy 不影响结果。
-

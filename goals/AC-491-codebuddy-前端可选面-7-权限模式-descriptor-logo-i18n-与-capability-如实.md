@@ -1,7 +1,7 @@
 ---
 id: AC-491
 title: codebuddy 前端可选面：7 权限模式、descriptor、logo、i18n 与 capability 如实
-status: draft
+status: active
 kind: criterion
 goal: GOAL-059
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -14,5 +14,16 @@ expect: PROVIDER_ORDER 与 descriptor 出现 codebuddy 并可选中；picker 里
 origin: 2026-12-10 本会话实测能力矩阵；证据见
   docs/proposals/codebuddy-provider-integration.md §6/§7.2 步 4/8 与
   §7.4；criterion 指向 M4 将创建的专用测试文件
+activatedAt: 2026-12-10T06:08:04.684Z
+statusLog:
+  - at: 2026-12-10T06:08:04.684Z
+    from: draft
+    to: active
+    actor: goal-cli
+    reason: ""
+fidelity:
+  verdict: not-evaluated
+  reason: no judge configured
+  at: 2026-12-10T06:08:04.683Z
 timeoutMs: 240000
 ---

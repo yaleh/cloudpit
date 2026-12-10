@@ -1,7 +1,7 @@
 ---
 id: AC-487
 title: codebuddy 实测契约与 fake ACP harness 可复跑
-status: draft
+status: active
 kind: criterion
 goal: GOAL-059
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -13,5 +13,16 @@ expect: 测试从 fixture 读取 initialize、session/new、session/prompt、ses
 origin: 2026-12-10 本会话对 codebuddy 2.190.0 的实测；证据见
   docs/proposals/codebuddy-provider-integration.md §2/§8/§9.1；criterion 指向 M0
   将创建的专用测试文件
+activatedAt: 2026-12-10T06:07:56.488Z
+statusLog:
+  - at: 2026-12-10T06:07:56.488Z
+    from: draft
+    to: active
+    actor: goal-cli
+    reason: ""
+fidelity:
+  verdict: not-evaluated
+  reason: no judge configured
+  at: 2026-12-10T06:07:56.488Z
 timeoutMs: 180000
 ---
