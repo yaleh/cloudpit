@@ -401,6 +401,17 @@ const MANIFEST_PIN: readonly string[] = [
   'modules/providers/list/codex/app-server',
   'modules/providers/list/codex/host',
   'modules/providers/list/codex/sessions',
+  // TWENTY-SEVENTH RECORDED CHANGE (2026-12-10, codebuddy-provider-m1-read-facets):
+  // the new `codebuddy` (CodeBuddy CLI) read-facet provider and its `sessions/`
+  // subpackage are registered under AC-394 (c)'s escape hatch. The package root
+  // imports both one-way, `providers/shared/{base,mcp,skills}` are the same
+  // shared leaves every other provider imports, `sessions/` points at the
+  // `modules/database` barrel (which never points back at providers), and no
+  // directory imports the root back, so the direction is one-way and no SCC
+  // member is added — `sccs=[]` and every cycle group are untouched.
+  // `directoryManifest` and `nodeCount` rise by two (118 -> 120).
+  'modules/providers/list/codebuddy',
+  'modules/providers/list/codebuddy/sessions',
   'modules/providers/list/cursor',
   'modules/providers/list/opencode',
   // TWENTY-FOURTH RECORDED CHANGE (2026-12-08, agy-provider-m1-read-facets):

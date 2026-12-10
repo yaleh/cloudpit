@@ -181,6 +181,13 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'modules/providers/list/codex/app-server',
   'modules/providers/list/codex/host',
   'modules/providers/list/codex/sessions',
+  // TWENTY-FOURTH RECORDED CHANGE (2026-12-10, codebuddy-provider-m1-read-facets):
+  // the new `codebuddy` (CodeBuddy CLI) read-facet provider and its `sessions/`
+  // subpackage. Added here and to cloudpit-goal-exit-gate.baseline.json
+  // together, exactly as the recorded-change contract requires; the AC-394
+  // cycle groups are unchanged (`sccs=[]`).
+  'modules/providers/list/codebuddy',
+  'modules/providers/list/codebuddy/sessions',
   'modules/providers/list/cursor',
   'modules/providers/list/opencode',
   // TWENTY-THIRD RECORDED CHANGE (2026-12-08, agy-provider-m1-read-facets):
