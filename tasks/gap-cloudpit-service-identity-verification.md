@@ -38,13 +38,13 @@ depends_on:
 
 ## AC
 
-- [ ] AC1 新检查器落地：`node scripts/legacy-entrypoint-check.mjs --json` 在当前树退出 0，`violations: []`，`scannedFiles` > 0；读数包含 `allowlistHits`。
-- [ ] AC2 false-form：向 `scripts/systemd/*` 或等价的 override 注入 `claudecodeui-server`、向 scope 服务注入 `claudecodeui-session-`、向 help 注入 `claude-code-ui`，同一检查器都必须返回 `exitCode: 1` 并点名对应文件；三条都由 `scripts/legacy-entrypoint-check.test.mjs` 断言。
-- [ ] AC3 allowlist 正臂：`siteboon/claudecodeui`、`~/.config/claudecodeui`、`~/.cache/claudecodeui`、`quay://claudecodeui/`、开发目录绝对路径不产生违规；检查器不是「一律放行」也不是「一律拒绝」。
-- [ ] AC4 结构性钉子：测试断言 unit 模板文件名/`Description`、`RESIDENT_SCOPE_PREFIX`、`DEFAULT_RESIDENT_SLICE_NAME`、CLI help 四项；任意一项回退旧值即红。
-- [ ] AC5 定向测试：第 1 步列出的 `tsx --test` 四条与 `node --test` 三条全部退出 0，输出含 `fail 0`。
-- [ ] AC6 静态检查与既有品牌面：`npm run typecheck` 与 `npm run lint` 退出 0；`node scripts/brand-allowlist-check.mjs` 退出 0 且 `violations=0`；`node --test scripts/legacy-entrypoint-check.test.mjs` 退出 0。
-- [ ] AC7 anti-drift：`git diff --name-only develop...HEAD` 只列 Touches；本任务不重启/不停止生产 unit。
+- [x] AC1 新检查器落地：`node scripts/legacy-entrypoint-check.mjs --json` 在当前树退出 0，`violations: []`，`scannedFiles` > 0；读数包含 `allowlistHits`。
+- [x] AC2 false-form：向 `scripts/systemd/*` 或等价的 override 注入 `claudecodeui-server`、向 scope 服务注入 `claudecodeui-session-`、向 help 注入 `claude-code-ui`，同一检查器都必须返回 `exitCode: 1` 并点名对应文件；三条都由 `scripts/legacy-entrypoint-check.test.mjs` 断言。
+- [x] AC3 allowlist 正臂：`siteboon/claudecodeui`、`~/.config/claudecodeui`、`~/.cache/claudecodeui`、`quay://claudecodeui/`、开发目录绝对路径不产生违规；检查器不是「一律放行」也不是「一律拒绝」。
+- [x] AC4 结构性钉子：测试断言 unit 模板文件名/`Description`、`RESIDENT_SCOPE_PREFIX`、`DEFAULT_RESIDENT_SLICE_NAME`、CLI help 四项；任意一项回退旧值即红。
+- [x] AC5 定向测试：第 1 步列出的 `tsx --test` 四条与 `node --test` 三条全部退出 0，输出含 `fail 0`。
+- [x] AC6 静态检查与既有品牌面：`npm run typecheck` 与 `npm run lint` 退出 0；`node scripts/brand-allowlist-check.mjs` 退出 0 且 `violations=0`；`node --test scripts/legacy-entrypoint-check.test.mjs` 退出 0。
+- [x] AC7 anti-drift：`git diff --name-only develop...HEAD` 只列 Touches；本任务不重启/不停止生产 unit。
 
 ## DoD
 
@@ -55,6 +55,25 @@ depends_on:
 - 贴出第 1 步定向测试的 `tests/pass/fail` 末行、`npm run typecheck`/`npm run lint`/`brand-allowlist-check` 的退出码。
 - 贴出 `git diff --name-only develop...HEAD` 与 Touches 对照。
 - 明确写出：本任务未重启生产服务；本机迁移由后续任务在维护窗口执行。
+
+## 验证记录
+
+该轴仍暗,理由:本任务只新增验收检查器与测试，不改模块依赖、运行时拓扑或生产 systemd，架构 L_D/L_G 轴无新读数。
+
+- AC1 实测：`node scripts/legacy-entrypoint-check.mjs --json` → `exit 0`，`{"scannedFiles":11,"allowlistHits":0,"violations":[]}`。
+- AC2 实测（三条 false-form，均 `exitCode: 1` 且点名文件+行号）：
+  - `scripts/systemd/cloudpit-server.service:30` 注入 `# legacy unit alias: claudecodeui-server.service` → `token: claudecodeui-server`。
+  - `server/modules/providers/services/claude-activity/claude-session-scope.service.ts:754` 注入 `// legacy scope prefix: claudecodeui-session-` → `token: claudecodeui-session-`。
+  - `server/modules/cli/cli.service.ts:275` 注入 `// legacy help alias: claude-code-ui [command] [options]` → `token: claude-code-ui`。
+  - 第四条 `cloudcli-resident.slice` 在 `scripts/soak.sh` 注入同样变红（测试 AC2 循环断言全部四个 token）。
+- AC3 实测：5 条 allowlist 构造（`siteboon/claudecodeui`、`~/.config/claudecodeui`、`~/.cache/claudecodeui`、`quay://claudecodeui/`、`/data/home/yale/work/claudecodeui`）单独出现不报红；每个构造与四个 token 同行时 `exitCode: 0` 且 `allowlistHits=4`；无 allowlist 伴行的裸 token 行 `exitCode: 1`、违规数 = 4。
+- AC4 实测：unit 模板 `scripts/systemd/cloudpit-server.service` 存在、旧模板不存在、`Description=Cloudpit server`；`RESIDENT_SCOPE_PREFIX = 'cloudpit-session-'`；`DEFAULT_RESIDENT_SLICE_NAME = 'cloudpit-resident.slice'`；`cli.service.ts` 无 `claude-code-ui` 且含 `cloudpit [command] [options]`。测试 AC4 通过。
+- AC5 实测：
+  - `npx tsx --tsconfig server/tsconfig.json --test …`（四条）→ `tests 50 / pass 47 / fail 0 / skipped 3`（skipped 为 `RUN_OOM_CAP_TESTS` 设计跳过）。
+  - `node --test scripts/serve-scoped-check.test.mjs scripts/isolated-instance.test.mjs scripts/build-skew-check.test.mjs` → `tests 25 / pass 25 / fail 0`。
+- AC6 实测：`npm run typecheck` exit 0；`npm run lint` exit 0（仅既有 warning）；`node scripts/brand-allowlist-check.mjs` → `files=2902 … violations=0` exit 0；`node --test scripts/legacy-entrypoint-check.test.mjs` → `tests 6 / pass 6 / fail 0` exit 0。
+- AC7 实测：`git diff --name-only develop...HEAD` = `scripts/legacy-entrypoint-check.mjs`、`scripts/legacy-entrypoint-check.test.mjs`、`tasks/gap-cloudpit-service-identity-verification.md`，均在 Touches 内；anti-drift-touches-check 报 `ANTI-DRIFT OK`。
+- 本任务未重启生产服务；本机 systemd 迁移由后续任务在维护窗口执行。
 
 ## Touches
 
