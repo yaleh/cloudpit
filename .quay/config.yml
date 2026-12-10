@@ -118,6 +118,17 @@ loop:
     reflection_max_turns: 8
     max_wall_ms: 900000
 
+  # ── ARCHITECTURE_REVIEW (explicit cadence, human-tracked 2026-12-10) ────────────────────────────
+  # Quay's quality-gate driver already treats this routine as enabled at 60m when the section is
+  # ABSENT (built-in default). Declaring it here persists the host's expected cadence in the
+  # TRACKED config instead of leaving the reading to Quay's implicit fallback. enabled:true ⇒ every
+  # round evaluates the routine; kill switch enabled:false ⇒ not-evaluated:disabled, zero spawn.
+  # `interval` is required while enabled and must not be below the 60m floor. This block carries
+  # ONLY the schedule — do not describe detector coverage here as if it were the cadence.
+  architecture_review:
+    enabled: true
+    interval: interval:60m
+
 # Active GOAL cap (goal-store readGoalConfig; default 3). Raised to 5 by human yale 2026-10-12.
 goals:
   cap: 5
