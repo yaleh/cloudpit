@@ -85,6 +85,14 @@ const ROW = (sessionId: string): string => `[data-running-session="${sessionId}"
 const CLOSE = '[data-running-close]';
 
 /**
+ * The localStorage key a `beforeunload` listener writes.
+ *
+ * A row click that reloads the document leaves this token behind, which is the
+ * reading that separates "the router navigated" from "the browser navigated".
+ */
+const ROW_RELOAD_MARKER_KEY = 'running-view-row-reload-marker';
+
+/**
  * `:visible` on every page locator.
  *
  * The sidebar's header and its content are rendered for both form factors at once, and the hidden half is a
@@ -394,6 +402,57 @@ async function readGroup(page: Page, group: string): Promise<GroupReading> {
 }
 
 const sorted = (ids: string[]): string[] => ids.slice().sort();
+
+/**
+ * What this document can say about whether it is still the document the click started in.
+ *
+ * Three readings, and they are independent on purpose. `marker` is a value only
+ * the current document holds — a reload creates a new document, so the value an
+ * earlier document set is gone (the init scripts run again, but they never wrote
+ * it). `reloadMarker` is the half the *browser* wrote: the `beforeunload`
+ * listener installed before the click stores it, so a reload is also named by the
+ * token it left behind. `navigations` is the third: this page's premise is that
+ * its only performance navigation entry is the first load's, and a document-level
+ * click that went through the browser adds another entry in the new document.
+ * `sessionTitle` is the right pane's own statement that it opened the session.
+ */
+type DocumentReading = {
+  marker: string | null;
+  reloadMarker: string | null;
+  navigations: Array<{ startTime: number; type: string }>;
+  sessionTitle: string | null;
+};
+
+/** Installs the marker and the unload listener on the current document. */
+async function installDocumentMarker(page: Page, marker: string): Promise<void> {
+  await page.evaluate(({ value, key }) => {
+    (window as unknown as { __runningRowMarker?: string }).__runningRowMarker = value;
+    window.localStorage.removeItem(key);
+    window.addEventListener(
+      'beforeunload',
+      () => {
+        window.localStorage.setItem(key, 'unloaded');
+      },
+      { once: true },
+    );
+  }, { value: marker, key: ROW_RELOAD_MARKER_KEY });
+}
+
+/** Reads the current document's survival readings. */
+async function readDocument(page: Page): Promise<DocumentReading> {
+  return page.evaluate((key) => {
+    const holder = window as unknown as { __runningRowMarker?: string };
+    return {
+      marker: holder.__runningRowMarker ?? null,
+      reloadMarker: window.localStorage.getItem(key),
+      navigations: performance.getEntriesByType('navigation').map((entry) => ({
+        startTime: entry.startTime,
+        type: (entry as PerformanceNavigationTiming).type,
+      })),
+      sessionTitle: document.querySelector('h2[title]')?.getAttribute('title') ?? null,
+    };
+  }, ROW_RELOAD_MARKER_KEY);
+}
 
 /** The page's copy of the app's chat socket, for the frames the server pushes. */
 const socketFrames = (page: Page): Promise<Array<Record<string, unknown>>> =>
@@ -1079,6 +1138,64 @@ test.describe('resident running view', () => {
     console.log(`row.running.href=${runningHref} row.running.title=${JSON.stringify(runningTitle)}`);
     expect(runningHref, 'the row opens the session it lists').toBe(`/session/${sorted(hostsRunning)[0]}`);
     expect(runningTitle.length, 'and carries a name a reader can tell apart from another row').toBeGreaterThan(0);
+
+    // ---- A click on a row opens the session in *this* document, and not by reloading the page -----
+    //
+    // The href above is what a new-tab click follows; a plain left-click has to
+    // be intercepted and routed instead. Read from the page, not from the code:
+    // a marker set on this document before the click, the `beforeunload` token
+    // only a document-level navigation leaves behind, and the navigation timing
+    // entries. A SPA route leaves all three untouched and changes the URL and the
+    // right pane; a document reload loses the marker, sets the token and answers
+    // the URL with a fresh document. The marker alone would catch the reload, but
+    // the token says *why* the marker vanished, which is the part a future reader
+    // of a failure needs.
+    const runningRowId = sorted(hostsRunning)[0];
+    const runningMarker = `spa-running-${runningRowId}`;
+    await installDocumentMarker(page, runningMarker);
+    const runningDocumentBefore = await readDocument(page);
+    console.log(
+      `spa.running.before marker=${String(runningDocumentBefore.marker)} reloadMarker=${String(runningDocumentBefore.reloadMarker)} `
+      + `navigations=${JSON.stringify(runningDocumentBefore.navigations)} title=${JSON.stringify(runningDocumentBefore.sessionTitle)}`,
+    );
+    await page.locator(`${visible(ROW(runningRowId))} a`).first().click();
+    await expect(page).toHaveURL(new RegExp(`/session/${runningRowId}$`), { timeout: 10_000 });
+    const runningDocumentAfter = await readDocument(page);
+    console.log(
+      `spa.running.after marker=${String(runningDocumentAfter.marker)} reloadMarker=${String(runningDocumentAfter.reloadMarker)} `
+      + `navigations=${JSON.stringify(runningDocumentAfter.navigations)} title=${JSON.stringify(runningDocumentAfter.sessionTitle)}`,
+    );
+    expect(runningDocumentAfter.marker, 'a Running row click stays in the same document').toBe(runningMarker);
+    expect(runningDocumentAfter.reloadMarker, 'and no beforeunload fired').toBeNull();
+    expect(
+      runningDocumentAfter.navigations.length,
+      'the browser added no navigation entry for the click',
+    ).toBe(runningDocumentBefore.navigations.length);
+    expect(
+      runningDocumentAfter.sessionTitle,
+      'the right pane opened the session the row names',
+    ).toBe(runningTitle);
+
+    // The resident group renders the same link shape, so it gets the same
+    // reading rather than an inference from the first group. It is also the
+    // group whose rows carry the close control, which is what proves the
+    // interception is on the link and not on the row the button lives in.
+    const residentRowId = groups.residentIdle.ids[0];
+    const residentMarker = `spa-resident-${residentRowId}`;
+    await installDocumentMarker(page, residentMarker);
+    await page.locator(`${visible(ROW(residentRowId))} a`).first().click();
+    await expect(page).toHaveURL(new RegExp(`/session/${residentRowId}$`), { timeout: 10_000 });
+    const residentDocumentAfter = await readDocument(page);
+    console.log(
+      `spa.resident.after marker=${String(residentDocumentAfter.marker)} reloadMarker=${String(residentDocumentAfter.reloadMarker)} `
+      + `navigations=${JSON.stringify(residentDocumentAfter.navigations)} title=${JSON.stringify(residentDocumentAfter.sessionTitle)}`,
+    );
+    expect(residentDocumentAfter.marker, 'a Resident (idle) row click stays in the same document').toBe(residentMarker);
+    expect(residentDocumentAfter.reloadMarker, 'and no beforeunload fired').toBeNull();
+    expect(
+      residentDocumentAfter.sessionTitle?.length ?? 0,
+      'the right pane opened the resident session',
+    ).toBeGreaterThan(0);
 
     // ---- Closing an idle resident's row, while the turn keeps running ------------------------------
     const beforeCloseHosts = await readHosts(api);
