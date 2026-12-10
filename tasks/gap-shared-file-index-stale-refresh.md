@@ -70,6 +70,7 @@ extra:
 - server/modules/file-tree/file-tree.module.ts
 - server/shared/types/file-tree.ts
 - server/modules/file-tree/tests/file-tree-index.test.ts
+- server/shared/tests/architecture-ratchet.baseline.json
 - src/modules/file-tree/hooks/useProjectFileIndex.ts
 - src/modules/file-tree/index.ts
 - src/modules/file-tree/FileTree.tsx
