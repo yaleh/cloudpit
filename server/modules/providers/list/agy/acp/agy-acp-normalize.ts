@@ -2,6 +2,11 @@ import type { NormalizedMessage, ProviderCommand } from '@/shared/types.js';
 import { createNormalizedMessage, isRecord } from '@/shared/utils.js';
 
 import { resolveContextWindow } from '@/modules/providers/services/runtime/launch-spec.service.js';
+import {
+  readAcpAvailableCommands,
+  readAcpContentText,
+  readAcpToolContent,
+} from '@/modules/providers/shared/base/acp-update.js';
 
 import type { AgyAcpUpdate } from './agy-acp-client.js';
 
@@ -55,42 +60,11 @@ function readString(record: Record<string, unknown>, key: string): string | null
   return typeof value === 'string' && value ? value : null;
 }
 
-/** The text inside an ACP content envelope (`{type:'text', text}`). */
-function readContentText(value: unknown): string | null {
-  if (!isRecord(value)) {
-    return null;
-  }
-  if (value.type === 'text' && typeof value.text === 'string') {
-    return value.text;
-  }
-  return null;
-}
-
-/** Flattens the measured `tool_call_update.content[]` shapes into readable text. */
-function readToolContent(value: unknown): string | null {
-  if (!Array.isArray(value)) {
-    return null;
-  }
-  const parts: string[] = [];
-  for (const entry of value) {
-    if (!isRecord(entry)) continue;
-    const nested = isRecord(entry.content) ? readContentText(entry.content) : null;
-    if (nested) {
-      parts.push(nested);
-      continue;
-    }
-    if (entry.type === 'diff' && typeof entry.newText === 'string') {
-      parts.push(`--- ${String(entry.path ?? '')}\n${entry.newText}`);
-    }
-  }
-  return parts.length > 0 ? parts.join('\n') : null;
-}
-
 /** The output text a completed tool call produced, whichever measured shape carried it. */
 function readToolOutput(update: Record<string, unknown>): string | null {
   const rawOutput = isRecord(update.rawOutput) ? update.rawOutput : null;
   const output = rawOutput ? readString(rawOutput, 'output') : null;
-  return output ?? readToolContent(update.content);
+  return output ?? readAcpToolContent(update.content);
 }
 
 /**
@@ -133,22 +107,7 @@ function terminalToolStatusText(status: string | null): string {
 export function readAgyAcpAvailableCommands(
   update: AgyAcpUpdate,
 ): ProviderCommand[] | null {
-  if (update.sessionUpdate !== 'available_commands_update') {
-    return null;
-  }
-  const raw = update.availableCommands;
-  if (!Array.isArray(raw)) {
-    return [];
-  }
-  const commands: ProviderCommand[] = [];
-  for (const entry of raw) {
-    if (!isRecord(entry)) continue;
-    const name = readString(entry, 'name');
-    if (!name) continue;
-    const description = readString(entry, 'description');
-    commands.push(description ? { name, description } : { name });
-  }
-  return commands;
+  return readAcpAvailableCommands(update);
 }
 
 /**
@@ -258,7 +217,7 @@ export function normalizeAgyAcpUpdate(
   const base = { provider: PROVIDER, sessionId };
 
   if (kind === 'agent_message_chunk' || kind === 'user_message_chunk') {
-    const text = readContentText(update.content);
+    const text = readAcpContentText(update.content);
     if (!text) {
       return [];
     }
@@ -275,7 +234,7 @@ export function normalizeAgyAcpUpdate(
   }
 
   if (kind === 'agent_thought_chunk') {
-    const text = readContentText(update.content);
+    const text = readAcpContentText(update.content);
     if (!text) {
       return [];
     }
