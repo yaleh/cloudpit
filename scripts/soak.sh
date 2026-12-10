@@ -39,7 +39,7 @@
 #      `claude` binary can be driven end-to-end with no credentials and no network egress. This is
 #      the task's preferred session source: readings from the real binary beat readings from a fake.
 #   3. The real server (node --import tsx server/index.ts) in its OWN transient systemd unit, on a
-#      free port that is explicitly not 3001. The :3001 server (`claudecodeui-server.service`) and
+#      free port that is explicitly not 3001. The :3001 server (`cloudpit-server.service`) and
 #      its cgroup are not touched at any point.
 #   4. A 30-minute-capped observation token (scripts/mint-token.mjs) against the temp DB. The driver
 #      adopts the server's `X-Refreshed-Token` re-issue, so a run longer than the token's TTL stays
@@ -49,7 +49,7 @@
 # CLEANUP IS NOT OPTIONAL. Every path out of this script — green, red, harness error, Ctrl-C — runs
 # the same trap: session scopes owned by OUR server pid are stopped, the soak unit is stopped and
 # reset, the mock gateway is killed. The scopes are matched by the owner pid embedded in their unit
-# name (`claudecodeui-session-<ownerPid>-<suffix>`, claude-session-scope.service.ts), so a scope
+# name (`cloudpit-session-<ownerPid>-<suffix>`, claude-session-scope.service.ts), so a scope
 # belonging to the operator's own :3001 session is never a candidate.
 #
 # Exit codes: 0 = green, 1 = red, 2 = the harness could not run.
@@ -121,8 +121,8 @@ die() { echo "soak: $*" >&2; exit 2; }
 # ---------------------------------------------------------------------------------------------
 
 list_session_scopes() {
-  systemctl --user list-units 'claudecodeui-session-*' --no-legend --plain 2>/dev/null \
-    | awk '{print $1}' | grep -E '^claudecodeui-session-' || true
+  systemctl --user list-units 'cloudpit-session-*' --no-legend --plain 2>/dev/null \
+    | awk '{print $1}' | grep -E '^cloudpit-session-' || true
 }
 
 cleanup() {
@@ -145,7 +145,7 @@ cleanup() {
   # only the ones THIS server created are candidates.
   local stopped=0 unit
   if [ -n "$SERVER_PID" ]; then
-    for unit in $(list_session_scopes | grep -E "^claudecodeui-session-${SERVER_PID}-" || true); do
+    for unit in $(list_session_scopes | grep -E "^cloudpit-session-${SERVER_PID}-" || true); do
       systemctl --user stop "$unit" 2>/dev/null || true
       systemctl --user reset-failed "$unit" 2>/dev/null || true
       stopped=$((stopped + 1))
@@ -162,7 +162,7 @@ cleanup() {
     leftover_unit="yes"
   fi
   if [ -n "$SERVER_PID" ]; then
-    leftover_scopes="$(list_session_scopes | grep -cE "^claudecodeui-session-${SERVER_PID}-" || true)"
+    leftover_scopes="$(list_session_scopes | grep -cE "^cloudpit-session-${SERVER_PID}-" || true)"
   fi
   log "cleanup: stopped ${stopped} session scope(s); unit=$([ -n "$leftover_unit" ] && echo STILL-ACTIVE || echo gone); scopes-of-this-server-left=${leftover_scopes:-0}"
 

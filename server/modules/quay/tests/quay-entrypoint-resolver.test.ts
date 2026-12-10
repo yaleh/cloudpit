@@ -6,6 +6,7 @@ import {
   createQuayEntrypointResolver,
   type QuayEntrypointFileSystem,
 } from '../read/quay-entrypoint-resolver.js';
+import { resolveQuayServerSettingsPath } from '../quay-process.js';
 
 /**
  * The resolver's criteria. Every file read goes through the injected seam below, so the cases
@@ -18,7 +19,7 @@ const HOME = path.join(path.sep, 'home', 'tester');
 const PROJECT = path.join(path.sep, 'workspace', 'project');
 const OTHER_PROJECT = path.join(path.sep, 'workspace', 'other');
 
-const SETTINGS_PATH = path.join(HOME, '.config', 'claudecodeui', 'server.settings.json');
+const SETTINGS_PATH = path.join(HOME, '.config', 'cloudpit', 'server.settings.json');
 const INSTALLED_PLUGINS_PATH = path.join(HOME, '.claude', 'plugins', 'installed_plugins.json');
 const USER_SETTINGS_PATH = path.join(HOME, '.claude', 'settings.json');
 const PROJECT_SETTINGS_PATH = path.join(PROJECT, '.claude', 'settings.json');
@@ -337,4 +338,47 @@ test('AC4: repeated resolutions read installed_plugins.json once; a changed mtim
   assert.equal(upgraded.path, path.join(newInstall, 'bin', 'quay'));
   assert.equal(upgraded.version, '0.22.0');
   assert.equal(countInstalledReads(), 2);
+});
+
+test('AC3: the settings file defaults to the Cloudpit path when that file exists', () => {
+  const cloudpitPath = path.join(HOME, '.config', 'cloudpit', 'server.settings.json');
+  const legacyPath = path.join(HOME, '.config', 'claudecodeui', 'server.settings.json');
+  const existing = new Set([cloudpitPath, legacyPath]);
+
+  assert.equal(
+    resolveQuayServerSettingsPath({ homeDir: HOME, env: {}, fileExists: (filePath) => existing.has(filePath) }),
+    cloudpitPath,
+  );
+});
+
+test('AC3: the legacy file is the read-only fallback when the Cloudpit file is absent', () => {
+  const cloudpitPath = path.join(HOME, '.config', 'cloudpit', 'server.settings.json');
+  const legacyPath = path.join(HOME, '.config', 'claudecodeui', 'server.settings.json');
+  const existing = new Set([legacyPath]);
+
+  assert.equal(
+    resolveQuayServerSettingsPath({ homeDir: HOME, env: {}, fileExists: (filePath) => existing.has(filePath) }),
+    legacyPath,
+  );
+  // Neither file existing resolves to the Cloudpit path: a fresh install writes that one.
+  assert.equal(
+    resolveQuayServerSettingsPath({ homeDir: HOME, env: {}, fileExists: () => false }),
+    cloudpitPath,
+  );
+});
+
+test('AC3: an explicit path or SERVER_SETTINGS_PATH outranks both default locations', () => {
+  const explicit = path.join(path.sep, 'opt', 'custom', 'server.settings.json');
+  assert.equal(
+    resolveQuayServerSettingsPath({ homeDir: HOME, settingsPath: explicit, env: {}, fileExists: () => true }),
+    explicit,
+  );
+  assert.equal(
+    resolveQuayServerSettingsPath({
+      homeDir: HOME,
+      env: { SERVER_SETTINGS_PATH: explicit },
+      fileExists: () => true,
+    }),
+    explicit,
+  );
 });

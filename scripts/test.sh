@@ -65,7 +65,7 @@ cd "$ROOT_DIR" || exit 2
 # (gap-test-runner-unsets-host-live-voice-and-s2-env)
 #
 # WHY. The quay anchor inherits the environment of the shell (or systemd service) that started it.
-# On this host that is claudecodeui-server.service, whose drop-ins export the LIVE server's own
+# On this host that is cloudpit-server.service, whose drop-ins export the LIVE server's own
 # switches into the anchor — and the anchor hands them to the worker-driver and on to this runner:
 #   RESIDENT_RUN_IS_TURN=1   (40-resident-run-is-turn.conf)
 #   VOICE_REALTIME_*         (30-uplink-vad.conf, 50-tts-local.conf, 60-voice-realtime-settings.conf)

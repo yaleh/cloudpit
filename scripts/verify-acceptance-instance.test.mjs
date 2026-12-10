@@ -63,17 +63,17 @@ function makeFixture() {
   fs.writeFileSync(path.join(artifactDir, 'cycle1-session.png'), png);
 
   const identity = {
-    unit: 'claudecodeui-server.service',
+    unit: 'cloudpit-server.service',
     mainPid: 3533418,
     procStart: '123456',
     invocationId: 'c'.repeat(32),
     startIdentity: `${'c'.repeat(32)}@374176167118`,
     activeState: 'active',
-    controlGroup: '/user.slice/user-1004.slice/user@1004.service/app.slice/claudecodeui-server.service',
+    controlGroup: '/user.slice/user-1004.slice/user@1004.service/app.slice/cloudpit-server.service',
   };
   const production = {
     url: 'http://127.0.0.1:3001',
-    unit: 'claudecodeui-server.service',
+    unit: 'cloudpit-server.service',
     port: 3001,
     before: { sampledAt: '2026-01-01T00:00:00.000Z', httpStatus: 200, status: 'ok', buildSha: 'd'.repeat(40), identity },
     during: { sampledAt: '2026-01-01T00:01:00.000Z', httpStatus: 200, status: 'ok', buildSha: 'd'.repeat(40), identity },

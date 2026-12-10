@@ -195,7 +195,7 @@ FAKE
 printf '%s\n' "$*" >>"${QUAY_SERVE_CHECK_CALLS:?}"
 case "$*" in
   *is-active*) exit 3 ;;
-  *"show"*FragmentPath*) echo "${QUAY_SERVE_CHECK_FRAGMENT-/home/x/.config/systemd/user/claudecodeui-server.service}" ;;
+  *"show"*FragmentPath*) echo "${QUAY_SERVE_CHECK_FRAGMENT-/home/x/.config/systemd/user/cloudpit-server.service}" ;;
 esac
 exit 0
 FAKE
@@ -223,7 +223,7 @@ FAKE
   fi
 
   # 4d. the shipped unit file: restart policy, heap ceiling, no PATH of any kind.
-  local ufile="$ROOT_DIR/scripts/systemd/claudecodeui-server.service" want_u bad_u=""
+  local ufile="$ROOT_DIR/scripts/systemd/cloudpit-server.service" want_u bad_u=""
   for want_u in "Restart=on-failure" "RestartSec=5" "StartLimitBurst=5" "StartLimitIntervalSec=60" \
       "Environment=NODE_OPTIONS=--max-old-space-size=$DEFAULT_HEAP_MB" "ExecStart=/usr/bin/env node dist-server/server/index.js"; do
     grep -qxF "$want_u" "$ufile" 2>/dev/null || bad_u="$bad_u missing:$want_u"

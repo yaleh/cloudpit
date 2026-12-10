@@ -26,8 +26,7 @@ import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
-import { ComposerModelFallbackNotice } from '@/modules/chat-composer';
-import ComposerModelMenu from '@/modules/chat-composer/composer/menus/ComposerModelMenu';
+import { ComposerModelFallbackNotice, ComposerModelMenu } from '@/modules/chat-composer';
 import { useChatProviderState } from '@/modules/chat-session';
 import { resetUserPreferences } from '@/shared/settings/userSettings';
 import type {

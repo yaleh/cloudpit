@@ -23,8 +23,9 @@ Quay 状态 / 架构图 / 驾驶舱」四类观察目标。
 
 ## 配置
 
-服务级配置文件 `~/.config/claudecodeui/server.settings.json`（模板
-`config/server.settings.example.json`）：
+服务级配置文件 `~/.config/cloudpit/server.settings.json`（模板
+`config/server.settings.example.json`；旧路径 `~/.config/claudecodeui/server.settings.json`
+仅作只读回退）：
 
 ```json
 {

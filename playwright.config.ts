@@ -4141,7 +4141,7 @@ if (voiceRealtimeSelection) {
  * A VALUE, NOT AN OMISSION, and the difference is load-bearing. `webServer.env` is MERGED onto
  * `process.env`, so a selection that left the key out would hand the server whatever the invoking
  * shell exported. The deployment anchor exports `RESIDENT_RUN_IS_TURN=1` (it starts the live server
- * under `~/.config/systemd/user/claudecodeui-server.service.d/40-resident-run-is-turn.conf`), and in
+ * under `~/.config/systemd/user/cloudpit-server.service.d/40-resident-run-is-turn.conf`), and in
  * that environment the continuous-experience criterion (AC-361) went red at X-7 on code it was
  * supposed to pass: `residentRunIsTurn()` reads the flag, a busy-time delivery waits out
  * `BUSY_RETRY_INTERVAL_MS` (2000 ms) instead of superseding the run, and the per-utterance latency

@@ -5,12 +5,12 @@
  * slice exists so the kernel's choice of victim is confined to the residents,
  * and the manager's host record must carry the kernel fact (`exited`/`oom`)
  * rather than an operator log line. This file drives the real machine for that —
- * real `systemd-run --user --scope` scopes inside `cloudcli-resident.slice`, real
+ * real `systemd-run --user --scope` scopes inside `cloudpit-resident.slice`, real
  * memory-eating children, the real session-host manager — and reads four things:
  *
  *   (1) the wrapper's command line and the systemd units it really created carry
  *       the *injected* caps: `-p MemoryMax=<configured>`, `-p MemorySwapMax=0`,
- *       `--slice=cloudcli-resident.slice` verbatim, and a slice cap that systemd
+ *       `--slice=cloudpit-resident.slice` verbatim, and a slice cap that systemd
  *       holds and that tracks the configured value.
  *   (2) a child that allocates past the per-session cap is reaped by the kernel,
  *       and the host the manager tracks for it reads `closeReason: 'exited'` with
@@ -313,7 +313,7 @@ test.after(async () => {
 
 test('the caps and the slice come from configuration, and the wrapper puts them on the real units', async () => {
   // The criterion names the slice verbatim; the configuration is what produces it.
-  assert.equal(SLICE_NAME, 'cloudcli-resident.slice');
+  assert.equal(SLICE_NAME, 'cloudpit-resident.slice');
   assert.equal(resolveResidentSliceName({}), SLICE_NAME);
   assert.equal(
     resolveResidentSliceName({ CLAUDE_RESIDENT_SLICE: 'another-resident.slice' }),
@@ -358,10 +358,10 @@ test('the caps and the slice come from configuration, and the wrapper puts them 
     );
     assert.ok(commandLine.includes('-p MemorySwapMax=0'));
     assert.ok(
-      commandLine.includes('--slice=cloudcli-resident.slice'),
+      commandLine.includes('--slice=cloudpit-resident.slice'),
       `the argv must name the slice verbatim, saw ${commandLine}`,
     );
-    assert.match(commandLine, /--unit=claudecodeui-session-\d+-[0-9a-f]{8}\b/);
+    assert.match(commandLine, /--unit=cloudpit-session-\d+-[0-9a-f]{8}\b/);
     assert.ok(unitName, `the argv must name the unit it created, saw ${commandLine}`);
 
     // The same two caps, read off the unit systemd really created rather than off

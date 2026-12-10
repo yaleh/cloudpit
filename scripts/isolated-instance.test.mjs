@@ -9,7 +9,7 @@
  *   1. the settings file the server is pointed at says `residentRestore.enabled: false`;
  *   2. if the server log still reports `started>0`, `start` exits non-zero AND has already torn
  *      the instance down (the duplicate processes are not left running);
- *   3. `stop` addresses only `claudecodeui-session-<this server pid>-*` scopes — a stub
+ *   3. `stop` addresses only `cloudpit-session-<this server pid>-*` scopes — a stub
  *      `systemctl` records every invocation, and a foreign pid's scope must never be stopped.
  *
  * The product is not booted. A stub server answers `/health` and the auth routes, and a stub
@@ -87,14 +87,14 @@ const STUB_SYSTEMCTL_SOURCE = [
   '  pid=""',
   '  [[ -f "$STATE_DIR/server.pid" ]] && pid="$(cat "$STATE_DIR/server.pid")"',
   '  if [[ -n "$pid" && ! -f "$STATE_DIR/stub-scope-stopped" ]]; then',
-  "    printf 'claudecodeui-session-%s-stub.scope loaded active running test scope\\n' \"$pid\"",
+  "    printf 'cloudpit-session-%s-stub.scope loaded active running test scope\\n' \"$pid\"",
   '  fi',
-  "  printf 'claudecodeui-session-999999-other.scope loaded active running foreign scope\\n'",
+  "  printf 'cloudpit-session-999999-other.scope loaded active running foreign scope\\n'",
   '  exit 0',
   'fi',
   'if [[ "${1:-}" == "--user" && "${2:-}" == "stop" ]]; then',
   '  unit="${3:-}"',
-  '  if [[ "$unit" == claudecodeui-session-*-stub.scope ]]; then',
+  '  if [[ "$unit" == cloudpit-session-*-stub.scope ]]; then',
   '    touch "$STATE_DIR/stub-scope-stopped"',
   '  fi',
   'fi',
@@ -197,7 +197,7 @@ test('start forces resident restore off and stop addresses only this instance\'s
   assert.equal(pidAlive(Number(summary.pid)), false, 'stop must terminate the server it started');
 
   const calls = fs.readFileSync(fixture.systemctlLog, 'utf8');
-  assert.match(calls, new RegExp(`--user stop claudecodeui-session-${summary.pid}-stub\\.scope`));
+  assert.match(calls, new RegExp(`--user stop cloudpit-session-${summary.pid}-stub\\.scope`));
   assert.doesNotMatch(calls, /999999-other/);
 });
 
@@ -212,7 +212,7 @@ test('a restore pass that started sessions fails the start and leaves nothing ru
   // The teardown ran: the pid file is gone, the scope was stopped, and the port is not serving.
   assert.equal(fs.existsSync(path.join(fixture.stateDir, 'server.pid')), false);
   const calls = fs.readFileSync(fixture.systemctlLog, 'utf8');
-  assert.match(calls, /--user stop claudecodeui-session-\d+-stub\.scope/);
+  assert.match(calls, /--user stop cloudpit-session-\d+-stub\.scope/);
   assert.doesNotMatch(calls, /999999-other/);
 
   const portFile = path.join(fixture.stateDir, 'server.port');

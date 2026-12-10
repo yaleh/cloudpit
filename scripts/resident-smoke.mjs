@@ -877,7 +877,7 @@ export function protectedPortReading() {
   const owner = portOwnerPid(3001);
   const unit = spawnSync(
     'systemctl',
-    ['--user', 'show', '-p', 'MainPID', '--value', 'claudecodeui-server.service'],
+    ['--user', 'show', '-p', 'MainPID', '--value', 'cloudpit-server.service'],
     { encoding: 'utf8' },
   );
   const mainPid = (unit.stdout || '').trim() || '未读到';

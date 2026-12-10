@@ -32,7 +32,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CHECK = join(HERE, 'serve-scoped-check.sh');
 const SERVE = join(HERE, 'serve-scoped.sh');
-const UNIT_FILE = join(HERE, 'systemd', 'claudecodeui-server.service');
+const UNIT_FILE = join(HERE, 'systemd', 'cloudpit-server.service');
 
 const TMP = mkdtempSync(join(tmpdir(), 'serve-scoped-check-test-'));
 process.on('exit', () => rmSync(TMP, { recursive: true, force: true }));
@@ -48,7 +48,7 @@ function makeTree() {
   treeSeq += 1;
   const root = join(TMP, `tree-${treeSeq}`);
   mkdirSync(join(root, 'scripts', 'systemd'), { recursive: true });
-  copyFileSync(UNIT_FILE, join(root, 'scripts', 'systemd', 'claudecodeui-server.service'));
+  copyFileSync(UNIT_FILE, join(root, 'scripts', 'systemd', 'cloudpit-server.service'));
   copyFileSync(SERVE, join(root, 'scripts', 'serve-scoped.sh'));
   copyFileSync(CHECK, join(root, 'scripts', 'serve-scoped-check.sh'));
   return root;
@@ -206,7 +206,7 @@ test('no PATH is handed to a transient unit: re-adding --setenv=PATH reds no-pat
 
 test('the shipped unit file may not carry a PATH: adding one reds unit-file', () => {
   const root = makeTree();
-  const unit = join(root, 'scripts', 'systemd', 'claudecodeui-server.service');
+  const unit = join(root, 'scripts', 'systemd', 'cloudpit-server.service');
   writeFileSync(unit, readFileSync(unit, 'utf8') + 'Environment=PATH=/x/plugins/cache/quay/quay/0.11.0/bin\n');
   const after = runCheck(root, 'fake');
   assert.notEqual(after.status, 0, after.stdout);
