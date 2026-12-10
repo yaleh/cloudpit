@@ -194,6 +194,12 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   // provider leaves, the database barrel and node builtins, so the AC-394
   // cycle groups are unchanged (`sccs=[]`).
   'modules/providers/list/dsh',
+  // TWENTY-NINTH RECORDED CHANGE (2026-12-10, dsh-provider-m2-resident-acp):
+  // the resident ACP wire/driver/session-state subpackage. The direction is
+  // one-way (root -> acp; `acp/` imports only shared leaves, node builtins and
+  // each other, never the `dsh` package root back), so no SCC is added;
+  // registered here and in cloudpit-goal-exit-gate.baseline.json together.
+  'modules/providers/list/dsh/acp',
   // TWENTY-SEVENTH RECORDED CHANGE (2026-12-10,
   // codebuddy-provider-m2-resident-acp): the resident ACP wire subpackage
   // (`acp/`) and the one-process-per-session driver subpackage (`host/`).

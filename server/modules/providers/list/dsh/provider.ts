@@ -1,10 +1,19 @@
 import { DshProviderAuth } from '@/modules/providers/list/dsh/auth.js';
+import {
+  DshHostDriver,
+  type DshHostDriverLaunchOptions,
+  type DshHostPort,
+} from '@/modules/providers/list/dsh/acp/driver.js';
+import type { DshPermissionDecision } from '@/modules/providers/list/dsh/acp/host.js';
+import { resolveDshHome } from '@/modules/providers/list/dsh/config.js';
 import { DshMcpProvider } from '@/modules/providers/list/dsh/mcp.js';
 import { DshProviderModels } from '@/modules/providers/list/dsh/models.js';
 import { DshSessionsProvider, DshSessionSynchronizer } from '@/modules/providers/list/dsh/sessions.js';
 import { DshSkillsProvider } from '@/modules/providers/list/dsh/skills.js';
 import { AbstractProvider } from '@/modules/providers/shared/base/abstract.provider.js';
+import { sessionHostManager } from '@/modules/session-hosts/index.js';
 import type {
+  IProviderHostDriver,
   IProviderRuntime,
   IProviderShell,
   IProviderTokenUsage,
@@ -38,11 +47,11 @@ export class DshShellProvider implements IProviderShell {
  * The per-run runtime face.
  *
  * DSH's measured transport is ACP: one multiplexed process can hold several
- * sessions, and M1 deliberately mounts no resident driver and starts no
- * process. This facet exists because `IProvider` requires one; a turn that
- * reaches it is asking for a per-run path this provider does not implement, so
- * it refuses with a readable error instead of silently spawning a `dsh` beside
- * the (future) ACP conversation holder.
+ * sessions. M2 mounts that process as {@link DshHostDriver} (`hostDriver`
+ * below), and the capability row now declares `resident`; this facet exists
+ * because `IProvider` requires one. A turn that reaches it is asking for a
+ * per-run path this provider does not implement, so it refuses with a readable
+ * error instead of silently spawning a second `dsh` beside the ACP host.
  */
 export class DshRuntimeProvider implements IProviderRuntime {
   async run(
@@ -52,7 +61,7 @@ export class DshRuntimeProvider implements IProviderRuntime {
     _context: ProviderRuntimeContext,
   ): Promise<unknown> {
     throw new AppError(
-      'DSH sessions are driven by the resident ACP transport; M1 mounts only the read facets and no per-run turn is supported.',
+      'DSH sessions are driven by the resident ACP transport; a per-run turn is not supported.',
       { code: 'DSH_RESIDENT_ONLY', statusCode: 409 },
     );
   }
@@ -83,17 +92,31 @@ const dshTokenUsage: IProviderTokenUsage = {
 };
 
 /**
+ * Construction seams for the resident ACP driver.
+ *
+ * Production passes none: the driver resolves the user's explicit DSH_HOME
+ * through {@link resolveDshHome}, launches the exact-pinned package through
+ * `npx`, and opens hosts through the process-wide session-host manager. Tests
+ * point every one of those at a throwaway tree.
+ */
+export type DshProviderOptions = {
+  /** An explicit per-user DSH_HOME; defaults to the measured resolution. */
+  dshHome?: string;
+  /** A fully built driver, when the caller wants to share one. */
+  driver?: DshHostDriver;
+  launch?: DshHostDriverLaunchOptions;
+  /** `null` disables on-demand host starts (the driver-only criteria do this). */
+  hostPort?: DshHostPort | null;
+  permissionDecision?: DshPermissionDecision;
+};
+
+/**
  * The DSH provider (id `dsh`).
  *
- * M1 registers the read-only surface only: per-user DSH_HOME resolution and
- * profile/credential reads, the static model fallback plus a live
- * `configOptions` cache, user-scope MCP declarations, `~/.agents/skills`
- * discovery, `compression:none` journal reads and the sessions synchronizer.
- *
- * There is no resident ACP host driver yet (M2) and no per-run process path at
- * all: the runtime facet refuses, which is why the capability row keeps
- * `per-run` — declaring `resident` before its driver exists would route a turn
- * to a driver that is not there. M2 flips the row when it mounts the transport.
+ * M1 mounted the read-only surface; M2 adds the resident multiplexed ACP host
+ * driver behind `hostDriver`. The host is the only execution path: the runtime
+ * facet refuses a per-run turn, and the capability row declares `resident`
+ * only, so a turn is routed to the driver or fails closed.
  */
 export class DshProvider extends AbstractProvider {
   readonly runtime: IProviderRuntime = new DshRuntimeProvider();
@@ -106,7 +129,23 @@ export class DshProvider extends AbstractProvider {
   readonly shell: IProviderShell = new DshShellProvider();
   readonly tokenUsage: IProviderTokenUsage = dshTokenUsage;
 
-  constructor() {
+  /** The concrete driver, for callers that need its reading verbs. */
+  readonly residentHostDriver: DshHostDriver;
+
+  /** The same instance under the facet every provider mounts. */
+  readonly hostDriver: IProviderHostDriver;
+
+  constructor(options: DshProviderOptions = {}) {
     super('dsh');
+    this.residentHostDriver = options.driver ?? new DshHostDriver({
+      dshHome: options.dshHome ?? resolveDshHome().home,
+      launch: options.launch,
+      hostPort: options.hostPort === undefined ? sessionHostManager : options.hostPort,
+      permissionDecision: options.permissionDecision,
+      // The live `configOptions` array is runtime data the model facet already
+      // caches; the driver records every complete array it receives.
+      recordConfigOptions: (configOptions) => this.models.recordConfigOptions(configOptions),
+    });
+    this.hostDriver = this.residentHostDriver;
   }
 }

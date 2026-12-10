@@ -1206,6 +1206,13 @@ function registerCriteria(): void {
     assert.equal(reading.capabilities.unionValueTypeof, 'undefined', 'the union-keyed table must not know this id');
     assert.equal(reading.capabilities.rows.length, 7, 'the union table has one row per union member');
     for (const row of reading.capabilities.rows) {
+      // dsh M2 mounts a resident multiplexed driver, so its row is the one
+      // legitimate `true`; every other union member is driven by the per-run
+      // wrapper and must not claim multiplexing.
+      if (row.provider === 'dsh') {
+        assert.equal(row.multiplexedHost, true, 'dsh M2 declares one process for several sessions');
+        continue;
+      }
       assert.equal(
         row.multiplexedHost,
         false,

@@ -26,7 +26,8 @@
  * not-evaluated.
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 
@@ -35,6 +36,26 @@ const ANONYMOUS_USER_FILE = '.anonymous-user-id';
 const ACP_PROFILE = 'acp';
 
 const argv = process.argv.slice(2);
+
+/**
+ * Test-observability knobs, off unless the test sets them.
+ *
+ * `FAKE_DSH_FRAME_LOG` appends every inbound raw line, so a criterion can read
+ * the exact wire shape the production client sent (for example that
+ * `session/cancel` carries no id). `FAKE_DSH_DESCENDANT_PID_FILE` starts one
+ * long-lived worker in the same process group and records its pid, so a
+ * criterion can prove the group stop reached a descendant.
+ */
+const frameLogPath = process.env.FAKE_DSH_FRAME_LOG;
+
+const logInboundFrame = (line) => {
+  if (!frameLogPath) return;
+  appendFileSync(frameLogPath, `${line}\n`);
+};
+
+const delay = (milliseconds) => new Promise((resolveDelay) => {
+  setTimeout(resolveDelay, milliseconds);
+});
 
 const readFlagValues = (name) => {
   const values = [];
@@ -159,6 +180,18 @@ if (patchFiles.length > 0 && !patchRestatesSessionRoot()) {
 const dshHome = process.env.DSH_HOME;
 if (dshHome === undefined || dshHome.trim() === '') {
   startFailure('fake dsh: DSH_HOME must be set to an explicit per-user root');
+}
+
+// Optional same-group descendant: a real `dsh` may start workers, so a
+// shutdown criterion must be able to see the group stop reach one.
+const descendantPidFile = process.env.FAKE_DSH_DESCENDANT_PID_FILE;
+if (descendantPidFile) {
+  const descendant = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000);'], {
+    stdio: 'ignore',
+  });
+  if (typeof descendant.pid === 'number') {
+    writeFileSync(descendantPidFile, `${descendant.pid}\n`);
+  }
 }
 
 const compression = compressionFromPatches();
@@ -344,6 +377,10 @@ const runPrompt = async (session, params) => {
     throw rpcError(-32602, 'Invalid params: prompt must contain at least one content block');
   }
   session.cancelled = false;
+  const promptText = params.prompt
+    .map((block) => (block?.type === 'text' && typeof block.text === 'string' ? block.text : ''))
+    .join(' ');
+  const holdsForCancel = promptText.includes('[wait-for-cancel]');
   const toolCallId = `tool-${session.id.slice(-4)}`;
   emitUpdate(session, {
     sessionUpdate: 'tool_call',
@@ -364,6 +401,30 @@ const runPrompt = async (session, params) => {
   });
   const outcome = reply.result?.outcome;
   const allowed = outcome?.outcome === 'selected' && outcome?.optionId === 'allow-once';
+
+  // A prompt marked for cancellation stays in flight until the id-less
+  // `session/cancel` notification arrives. This is a test double for a long
+  // tool call, not a claim about real turn timing.
+  if (holdsForCancel) {
+    const deadline = Date.now() + 30_000;
+    while (!session.cancelled && Date.now() < deadline) {
+      await delay(10);
+    }
+  }
+
+  if (session.cancelled) {
+    emitUpdate(session, {
+      sessionUpdate: 'tool_call_update',
+      toolCallId,
+      status: 'failed',
+      content: [{ type: 'content', content: { type: 'text', text: 'cancelled' } }],
+    });
+    appendSessionEvents(session, [
+      { type: 'user/message', seq: 3, time: Date.now(), data: { content: promptText } },
+    ]);
+    return { stopReason: 'cancelled' };
+  }
+
   emitUpdate(session, {
     sessionUpdate: 'tool_call_update',
     toolCallId,
@@ -371,9 +432,6 @@ const runPrompt = async (session, params) => {
     content: [{ type: 'content', content: { type: 'text', text: allowed ? 'fixture tool ok' : 'rejected' } }],
   });
 
-  const promptText = params.prompt
-    .map((block) => (block?.type === 'text' && typeof block.text === 'string' ? block.text : ''))
-    .join(' ');
   emitUpdate(session, {
     sessionUpdate: 'agent_message_chunk',
     messageId: `msg-${session.id.slice(-4)}`,
@@ -478,6 +536,7 @@ const lineReader = createInterface({ input: process.stdin, crlfDelay: Infinity }
 lineReader.on('line', (line) => {
   const trimmed = line.trim();
   if (trimmed === '') return;
+  logInboundFrame(trimmed);
   let message;
   try {
     message = JSON.parse(trimmed);

@@ -432,6 +432,14 @@ const MANIFEST_PIN: readonly string[] = [
   // added and every cycle group is untouched. `directoryManifest` and
   // `nodeCount` rise 122 -> 123.
   'modules/providers/list/dsh',
+  // THIRTIETH RECORDED CHANGE (2026-12-10, dsh-provider-m2-resident-acp):
+  // the resident ACP wire/driver/session-state subpackage. Registered under
+  // AC-394 (c)'s escape hatch: it imports only `server/shared/**`,
+  // `providers/shared/base` and its own files one-way, while the `dsh` package
+  // root imports it — nothing points back at the root, so no SCC member is
+  // added and every cycle group is untouched. `directoryManifest`/`nodeCount`
+  // rise 123 -> 124.
+  'modules/providers/list/dsh/acp',
   'modules/providers/list/cursor',
   'modules/providers/list/opencode',
   // TWENTY-FOURTH RECORDED CHANGE (2026-12-08, agy-provider-m1-read-facets):
