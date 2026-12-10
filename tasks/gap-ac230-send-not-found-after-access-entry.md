@@ -67,3 +67,11 @@ AC-230 的判据文件已存在，存在性闸通过；但判据现在是红的�
 - server/modules/websocket/services/dispatch/chat-control.service.ts
 - server/modules/websocket/tests/chat-control-send.test.ts
 - tasks/gap-ac230-send-not-found-after-access-entry.md
+
+## Blocker
+
+**2026-12-10T23:10:27.535Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：AC 未全勾（checked 0/8，剩余未勾 8）——续做只需验证并勾选 AC
+- run_id：wk-prod-anchor
+- session_id：dbbe68ad-3888-4703-822d-a578b08d9d87
