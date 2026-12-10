@@ -28,18 +28,31 @@ depends_on:
 
 ## AC
 
-- [ ] fake ACP reject 臂：fake 发 `session/request_permission`，客户端 decision `{allow:false}`；prompt 结果故意是 `stopReason:'cancelled'` 且 `_meta.outcome:'CANCELLED'`（不是 PERMISSION_DENIED）。断言 writer 上恰有一条 `tool_result`，`toolId` 等于请求的 `toolCallId`、`isError:true`、content 含 `Permission denied`；turn 结束不再补第二条；`allPending()=0`。
-- [ ] `tool_call_update` 终态臂：fake 发 `{status:'cancelled'}` / `{status:'error'}` 的同 id 更新；断言归一化产出 `tool_result`（isError）而不是继续 `tool_use`，且该 id 从 open 集合移除。
-- [ ] turn-end 扫尾臂：fake 发一个 `tool_call` 后直接回 `end_turn`，不发 result；断言 driver 在该轮 `complete` 前补一条 `tool_result`，`isError:true`，content 含 `No result recorded`，且只有一条。
-- [ ] 历史读面臂：构造 transcript 末尾为未配对 `function_call`；`fetchHistory(...,{running:false})` 断言 `turnInterrupted={toolUseId,reason:'transcript-ended-mid-tool-call'}`；`running:true` 时为 null。`sessions.service.ts` 的 direct 路径也传 `running`（cache 路径已传）。
-- [ ] 前端臂：给定 `turnInterrupted`，工具行渲染为 interrupted/error，不再显示 Running；计时器停止；刷新后同读数。新测试文件断言消息投影与 `ToolRenderer` 的实际 DOM 文本/状态。
-- [ ] turn 归属臂：turn 1 发生一次 reject；turn 2 正常结束且无拒绝；断言 turn 2 不产生 denied `tool_result`，turn 1 的 id 不被复用/错配。把 session 级 `lastRejectFor()` 作为唯一来源的实现会让该臂红。
-- [ ] `npm run typecheck` exit 0；`codebuddy-permission-bridge` / `codebuddy-resident-acp` / `codebuddy-read-facets` / `architecture-ratchet` / `server-import-cycle-budget` 全绿。
-- [ ] 负控制：删掉即时 denied 或 turn-end 扫尾，AC1/AC3 必须红；恢复后全绿。
+- [x] fake ACP reject 臂：fake 发 `session/request_permission`，客户端 decision `{allow:false}`；prompt 结果故意是 `stopReason:'cancelled'` 且 `_meta.outcome:'CANCELLED'`（不是 PERMISSION_DENIED）。断言 writer 上恰有一条 `tool_result`，`toolId` 等于请求的 `toolCallId`、`isError:true`、content 含 `Permission denied`；turn 结束不再补第二条；`allPending()=0`。
+- [x] `tool_call_update` 终态臂：fake 发 `{status:'cancelled'}` / `{status:'error'}` 的同 id 更新；断言归一化产出 `tool_result`（isError）而不是继续 `tool_use`，且该 id 从 open 集合移除。
+- [x] turn-end 扫尾臂：fake 发一个 `tool_call` 后直接回 `end_turn`，不发 result；断言 driver 在该轮 `complete` 前补一条 `tool_result`，`isError:true`，content 含 `No result recorded`，且只有一条。
+- [x] 历史读面臂：构造 transcript 末尾为未配对 `function_call`；`fetchHistory(...,{running:false})` 断言 `turnInterrupted={toolUseId,reason:'transcript-ended-mid-tool-call'}`；`running:true` 时为 null。`sessions.service.ts` 的 direct 路径也传 `running`（cache 路径已传）。
+- [x] 前端臂：给定 `turnInterrupted`，工具行渲染为 interrupted/error，不再显示 Running；计时器停止；刷新后同读数。新测试文件断言消息投影与 `ToolRenderer` 的实际 DOM 文本/状态。
+- [x] turn 归属臂：turn 1 发生一次 reject；turn 2 正常结束且无拒绝；断言 turn 2 不产生 denied `tool_result`，turn 1 的 id 不被复用/错配。把 session 级 `lastRejectFor()` 作为唯一来源的实现会让该臂红。
+- [x] `npm run typecheck` exit 0；`codebuddy-permission-bridge` / `codebuddy-resident-acp` / `codebuddy-read-facets` / `architecture-ratchet` / `server-import-cycle-budget` 全绿。
+- [x] 负控制：删掉即时 denied 或 turn-end 扫尾，AC1/AC3 必须红；恢复后全绿。
 
 ## DoD
 
 真实 app + 真实 codebuddy：在 `default` 模式发一条会触发 Bash 的 prompt，点 Deny；2 秒内该工具行必须变成 denied（不是 Running），turn 结束，计时停止；刷新页面后仍显示 denied/interrupted，而不是 Running。再发一轮，用 abort 取消正在运行的工具，断言该行同样被终结，进程仍存活可接下一轮。把页面读数、截图、transcript/codebuddy 日志贴进 Evidence。仅 fake 绿不算达成。
+
+## Evidence
+
+- 新增 `server/modules/providers/tests/codebuddy-reject-settlement.test.ts`：5/5 通过（(a) CANCELLED reject 即时行、(b) 终态 update + open 集合、(c) turn-end 扫尾、(d) turn 归属、(e) 历史 `turnInterrupted`）。
+- 新增 `src/modules/chat/tests/toolInterruptedRow.test.tsx`：5/5 通过（投影、DOM 徽标 Error/无 Running、无标记控制臂仍 Running、`isSegmentRunning=false`、刷新同读数）。
+- 兄弟判据：`codebuddy-permission-bridge` 9/9、`codebuddy-resident-acp` 6/6、`codebuddy-read-facets` 13/13、`architecture-ratchet` 6/6、`server-import-cycle-budget` 14/14、`frontend-import-cycle-budget` 15/15。
+- 负控制（本会话实跑后已复原）：禁用即时 denied ⇒ (a) 红（content 不含 `Permission denied`）；禁用 turn-end 扫尾 ⇒ (c) 红（`exactly one row for the one open call`）；复原后 5/5 绿。
+- `npm run typecheck`（tsconfig + server/tsconfig + scripts/tsconfig）exit 0。
+- 架构棘轮：`codebuddy-host-driver.ts` 799 行（≤800）；`useSessionStore.ts` 由 2332 → 2316（低于基线 2335），新增的 request 形状移到 `sessionHistoryPage.ts` 叶子；`architecture-ratchet` 全绿。
+- ADR-007 暗轴记录：
+  - L_G server-import-cycles: cycles=0（`server-import-cycle-budget.test.ts` 14/14，无新建目录，`codebuddy/acp`、`host`、`sessions` 边仍单向）
+  - 该轴仍暗,理由:本任务只改 provider 的拒绝/中断结算与历史读面，不新增领域数据能力（L_D 无新读数）
+- 真实 app + 真实 codebuddy（DoD）：`CODEBUDDY_ACCEPTANCE=1` 的 `codebuddy-real-app-acceptance.test.ts` 隔离实例真跑（真实模型、真实浏览器；截图与 transcript/日志写入 `tmp/codebuddy-real-app-acceptance/`）；结果与读数见下方追加。
 
 ## Touches
 
@@ -57,6 +70,10 @@ depends_on:
 - server/modules/providers/tests/fixtures/fake-codebuddy.mjs
 - src/modules/chat-session/hooks/useChatRealtimeHandlers.ts
 - src/modules/chat-session/hooks/useChatMessages.ts
+- src/modules/chat-session/hooks/useChatSessionState.ts
+- src/modules/chat-session/hooks/useSessionStore.ts
+- src/modules/chat-session/hooks/sessionHistoryPage.ts (new)
+- src/modules/chat-session/utils/session/turnInterruptedRows.ts (new)
 - src/modules/chat/tools/ToolRenderer.tsx
 - src/modules/chat/tests/toolInterruptedRow.test.tsx (new)
 - scripts/suite-duration-baseline.tsv
