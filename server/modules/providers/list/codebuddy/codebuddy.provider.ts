@@ -14,7 +14,6 @@ import type {
   IProviderAuth,
   IProviderHostDriver,
   IProviderMcp,
-  IProviderModels,
   IProviderRuntime,
   IProviderSessionSynchronizer,
   IProviderShell,
@@ -123,7 +122,8 @@ export type CodebuddyProviderDependencies = {
  */
 export class CodebuddyProvider extends AbstractProvider {
   readonly runtime: IProviderRuntime;
-  readonly models: IProviderModels = new CodebuddyProviderModels();
+  /** The concrete facet so the resident driver can record its runtime catalog. */
+  readonly models = new CodebuddyProviderModels();
   readonly mcp: IProviderMcp = new CodebuddyMcpProvider();
   readonly auth: IProviderAuth;
   readonly skills: IProviderSkills = new CodebuddySkillsProvider();
@@ -153,6 +153,9 @@ export class CodebuddyProvider extends AbstractProvider {
       // Read at call time: a resident turn can outlive the page that opened it,
       // and the permission bridge needs to know whether anyone is watching NOW.
       permission: { connectedClientCount: () => readConnectedClientCount() },
+      // The live catalog is runtime data the model facet caches; the driver
+      // records the `models` block every `session/new`/`session/load` answers.
+      recordAvailableModels: (models) => this.models.recordAvailableModels(models),
       ...(dependencies.hostDriver ?? {}),
     });
     this.hostDriver = this.residentHostDriver;
