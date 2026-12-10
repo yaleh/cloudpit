@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-agy-codebuddy-acp-transport-fork
 title: "architecture-analysis: archguard duplicate reading of scope server
   (bcc56acf) reports 14 clone groups; 10 of them are the agy→codebuddy provider
   fork — requireUsable (18 stmts/117 "
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
