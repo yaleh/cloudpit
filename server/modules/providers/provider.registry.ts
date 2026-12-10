@@ -11,6 +11,7 @@ import { ClaudeSessionSynchronizer } from '@/modules/providers/list/claude/claud
 import { CodebuddyProvider } from '@/modules/providers/list/codebuddy/codebuddy.provider.js';
 import { CodexProvider } from '@/modules/providers/list/codex/codex.provider.js';
 import { CursorProvider } from '@/modules/providers/list/cursor/cursor.provider.js';
+import { DshProvider } from '@/modules/providers/list/dsh/provider.js';
 import { OpenCodeProvider } from '@/modules/providers/list/opencode/opencode.provider.js';
 import { agyModelRepairService } from '@/modules/providers/services/agy-model-repair.service.js';
 import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
@@ -33,6 +34,11 @@ const providers: Record<string, IProvider> = {
   // history). It mounts no live runtime: the resident ACP host driver is M2, so
   // a turn reaching the runtime facet fails closed with a readable error.
   codebuddy: new CodebuddyProvider(),
+  // M1 registers the read-only DSH surface (DSH_HOME profile/auth, models,
+  // MCP declarations, skills, compression:none journal reads). The multiplexed
+  // ACP transport is M2, so the runtime facet fails closed with a readable
+  // error and the capability row stays `per-run` until that driver exists.
+  dsh: new DshProvider(),
   agy: new AgyProvider({
     // Post-drift repair: a fallback turn records the model it actually ran on
     // under the row's own profile. The row store and catalog live in services.

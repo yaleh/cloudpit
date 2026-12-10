@@ -187,6 +187,13 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   // together, exactly as the recorded-change contract requires; the AC-394
   // cycle groups are unchanged (`sccs=[]`).
   'modules/providers/list/codebuddy',
+  // TWENTY-EIGHTH RECORDED CHANGE (2026-12-10, dsh-provider-m1-read-facets):
+  // the new `dsh` (DeepSeek Harness) read-facet provider directory. Added
+  // here and to cloudpit-goal-exit-gate.baseline.json together, exactly as the
+  // recorded-change contract requires; the directory imports only the shared
+  // provider leaves, the database barrel and node builtins, so the AC-394
+  // cycle groups are unchanged (`sccs=[]`).
+  'modules/providers/list/dsh',
   // TWENTY-SEVENTH RECORDED CHANGE (2026-12-10,
   // codebuddy-provider-m2-resident-acp): the resident ACP wire subpackage
   // (`acp/`) and the one-process-per-session driver subpackage (`host/`).
