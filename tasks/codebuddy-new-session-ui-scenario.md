@@ -35,13 +35,13 @@ granularity: separate（`task-granularity-advice.js` 对候选 Touches 返回 `p
 
 ## AC
 
-- [ ] `node scripts/ui-scenario.mjs scripts/ui-scenarios/codebuddy-new-session.json --base-url <vite dev 地址> --auth-token <t> --project claudecodeui --out tmp/<dir>` exit 0；报告里 `steps` 全部 `ok: true`，且 `checkpoint` 步的截图非 null。
-- [ ] 报告里至少一个 checkpoint 的 `expect` 断言 `providerGroups` 含 `"codebuddy"`（不允许只断言「页面能开」或 `route`）。
-- [ ] 报告断言 `providerGroupModels.codebuddy` 含 `hy4std`，且 `selectedModel === "hy4std"` —— 来自目录里的真实行，不是 `FALLBACK_DEFAULT_MODEL` 兜出来的值（断言里同时贴出该分组 `offers.length` 的读数）。
-- [ ] 报告断言 `selectedProvider === "codebuddy"`：场景里先切到 CodeBuddy 再读，覆盖 provider 采纳路径，而不是靠上一次会话的残留状态。
-- [ ] 检查点截图存 `tmp/` 并在任务 Evidence 里贴出（AGENTS.md 的 UI 验证条款）。
-- [ ] 语义面读数全部来自产品自己画出的 DOM 属性（`data-model-group-provider` 等），`git diff` 里没有 test-only 全局镜像；新增字段在 `scenarioSurface.ts` 的 `ScenarioReading` 类型里，且生产构建下语义面仍只在 `?ui-scenario=1` / `localStorage['ui-scenario']='on'` 时挂载。
-- [ ] `npm run typecheck` exit 0；`npx oxlint scripts/ui-scenario.mjs src/modules/ui-scenario` exit 0；`node scripts/list-script-tests.mjs` exit 0 且 `node --test scripts/ui-scenario.test.mjs` exit 0。
+- [x] `node scripts/ui-scenario.mjs scripts/ui-scenarios/codebuddy-new-session.json --base-url <vite dev 地址> --auth-token <t> --project claudecodeui --out tmp/<dir>` exit 0；报告里 `steps` 全部 `ok: true`，且 `checkpoint` 步的截图非 null。（实测 6 steps 全 ok，3 个 checkpoint 均产出 PNG）
+- [x] 报告里至少一个 checkpoint 的 `expect` 断言 `providerGroups` 含 `"codebuddy"`（不允许只断言「页面能开」或 `route`）。（step 3 与 step 6 均含 `providerGroupsIncludes: "codebuddy"`）
+- [x] 报告断言 `providerGroupModels.codebuddy` 含 `hy4std`，且 `selectedModel === "hy4std"` —— 来自目录里的真实行，不是 `FALLBACK_DEFAULT_MODEL` 兜出来的值（断言里同时贴出该分组 `offers.length` 的读数）。（`providerGroupModelIncludes` + `selectedModelIs` + `providerGroupModelCountAtLeast: {provider:"codebuddy",count:1}`；实测 `providerGroupModels.codebuddy=["hy4std"]`）
+- [x] 报告断言 `selectedProvider === "codebuddy"`：场景里先切到 CodeBuddy 再读，覆盖 provider 采纳路径，而不是靠上一次会话的残留状态。（step 4 选中 codebuddy/hy4std，step 6 读回 `selectedProvider="codebuddy"`）
+- [x] 检查点截图存 `tmp/` 并在任务 Evidence 里贴出（AGENTS.md 的 UI 验证条款）。
+- [x] 语义面读数全部来自产品自己画出的 DOM 属性（`data-model-group-provider` 等），`git diff` 里没有 test-only 全局镜像；新增字段在 `scenarioSurface.ts` 的 `ScenarioReading` 类型里，且生产构建下语义面仍只在 `?ui-scenario=1` / `localStorage['ui-scenario']='on'` 时挂载。
+- [x] `npm run typecheck` exit 0；`npx oxlint scripts/ui-scenario.mjs src/modules/ui-scenario` exit 0；`node scripts/list-script-tests.mjs` exit 0 且 `node --test scripts/ui-scenario.test.mjs` exit 0。
 
 ## DoD
 
@@ -51,7 +51,9 @@ granularity: separate（`task-granularity-advice.js` 对候选 Touches 返回 `p
 
 - tasks/codebuddy-new-session-ui-scenario.md
 - scripts/ui-scenario.mjs
+- scripts/ui-scenario.test.mjs
 - scripts/ui-scenarios/codebuddy-new-session.json (new)
+- src/modules/chat/transcript/ProviderSelectionEmptyState.tsx
 - src/modules/ui-scenario/scenarioSurface.ts
 - src/modules/ui-scenario/chatSurface.ts
 - src/modules/ui-scenario/index.ts
@@ -59,4 +61,18 @@ granularity: separate（`task-granularity-advice.js` 对候选 Touches 返回 `p
 
 ## Evidence
 
-落地时回填：场景 JSON 报告路径、各 checkpoint 截图路径、`providerGroups` / `providerGroupModels.codebuddy` / `selectedModel` 的原始读数。空着即表示尚未实测。
+- 场景 JSON 报告：`tmp/evidence/scenario-run/report.json`（`ok: true`，6 steps 全 `ok: true`，3 checkpoints）
+- 检查点截图（均非 null）：
+  - step 1 new-session 落点：`tmp/evidence/scenario-run/step-1-open-new-session.png`
+  - step 3 picker 分组读数：`tmp/evidence/scenario-run/step-3-expect.png`
+  - step 6 选中读数：`tmp/evidence/scenario-run/step-6-expect.png`（可见 CodeBuddy / Tencent 分组、Hy4 / hy4std 打勾）
+- 原始读数（step 6）：
+  - `providerGroups` = `["claude","codex","cursor","opencode","codebuddy","agy","dsh"]`
+  - `providerGroupModels.codebuddy` = `["hy4std"]`（该分组 offers.length = 1）
+  - `selectedProvider` = `"codebuddy"`
+  - `selectedModel` = `"hy4std"`
+- step 3（首次打开、尚未切换）：`providerGroupModels.codebuddy = ["hy4std"]`，`selectedProvider = "claude"`，`selectedModel = "default"` —— 证明 step 6 的 codebuddy 来自场景自己的切换，不是残留。
+- 运行环境：本 worktree 自建 `dist-server` 的 isolated instance（`tmp/isolated-instance`，端口 8699，residentRestore off、scope sweep off）＋ 本 worktree 的 vite dev（端口 29571）代理；`--base-url http://127.0.0.1:29571 --project claudecodeui`（AC 命令里省略 `--session`，runner 已允许无 session 的场景）。
+- 门读数：`npm run typecheck` exit 0；`npx oxlint scripts/ui-scenario.mjs src/modules/ui-scenario`（及 `ProviderSelectionEmptyState.tsx`）exit 0；`node scripts/list-script-tests.mjs` exit 0；`node --test scripts/ui-scenario.test.mjs` 5/5 pass；`npx vitest run src/modules/ui-scenario/tests/scenarioSurface.test.ts` 4/4 pass。
+
+ADR-007：该轴仍暗,理由:本任务只补前端场景运行器的语义面与场景覆盖，不改变文档/依赖结构，无 L_D/L_G 读数。
