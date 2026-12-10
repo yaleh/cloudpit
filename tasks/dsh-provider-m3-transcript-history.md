@@ -53,3 +53,17 @@ The reader and synchronizer are exercised through the provider read path with sa
 - AC3: `npm run typecheck` → exit 0.
 - Post-merge re-run on `develop` `fe4d76f18`: task test 8/8; typecheck exit 0; `server-import-cycle-budget`, `cloudpit-goal-exit-gate` and `architecture-ratchet` 23/23 pass with `directoryManifest/nodeCount` 123 → 124 and `GATE_DIRECTORY_PIN` 123 → 124 registered in the same change.
 - Boundary: the registry provider (`dsh/provider.ts`) remains on the M1 read-facets surface. The new modules implement `IProviderSessions`/`IProviderSessionSynchronizer` and are exercised through those contracts and the synchronizer service; mounting them on the registry provider is outside this task's declared `## Touches`.
+
+## Blocker
+
+**2026-12-10T11:16:54.800Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=merge-develop: Auto-merging server/shared/tests/cloudpit-goal-exit-gate.baseline.json
+CONFLICT (content): Merge conflict in server/shared/tests/cloudpit-goal-exit-gate.baseline.json
+Auto-merging server/shared/tests/cloudpit-goal-exit-gate.test.ts
+Auto-merging server/shared/tests/server-import-cycle-budget.baseline.json
+CONFLICT (content): Merge conflict in server/shared/tests/server-import-cycle-budget.baseline.json
+Auto-merging server/shared/tests/server-import-cycle-budget.test.ts
+Automatic merge failed; fix conflicts and then commit the result.
+- run_id：wk-prod-anchor
+- session_id：b5b4a93d-1182-4c44-a62b-1666d88344a1
