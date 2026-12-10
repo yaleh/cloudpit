@@ -443,7 +443,9 @@ const runAcp = () => {
   /** The workspace `session/new` named; the persisted summary reports it. */
   let sessionCwd = '';
   /** The live ACP mode, as the measured server keeps it per conversation. */
-  let currentModeId = MODES.currentModeId;
+  let currentModeId = MODES.availableModes.some((mode) => mode.id === process.env.FAKE_AGY_INITIAL_MODE)
+    ? process.env.FAKE_AGY_INITIAL_MODE
+    : MODES.currentModeId;
   /** The next persisted step index, so two turns of one session get distinct row ids. */
   let persistedStepIndex = 0;
 

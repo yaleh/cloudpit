@@ -143,7 +143,12 @@ type Rig = {
 };
 
 /** One fake-backed resident driver with its ACP log and execution marker. */
-async function createRig(): Promise<Rig> {
+async function createRig(options: {
+  /** Start the conversation in this ACP mode (the fake's `session/new` default). */
+  initialMode?: string;
+  /** Bound the approval wait so a negative-control miss cannot hang the run. */
+  approvalTimeoutMs?: number;
+} = {}): Promise<Rig> {
   const sandbox = await createFakeAgySandbox();
   const logPath = path.join(sandbox.dir, 'acp.jsonl');
   const markerPath = path.join(sandbox.dir, 'permission-executed.txt');
@@ -151,6 +156,9 @@ async function createRig(): Promise<Rig> {
   // is enough because the launch facts copy it when the process is spawned.
   sandbox.env.FAKE_AGY_ACP_LOG = logPath;
   sandbox.env.FAKE_AGY_PERMISSION_MARKER = markerPath;
+  if (options.initialMode) {
+    sandbox.env.FAKE_AGY_INITIAL_MODE = options.initialMode;
+  }
   const executable = path.join(sandbox.dir, 'bin', 'agy');
   const services = createApprovalRequestsService();
   const driver = new AgyHostDriver({
@@ -158,6 +166,7 @@ async function createRig(): Promise<Rig> {
     interruptGraceMs: 500,
     closeRequestMs: 500,
     connectedClientCount: () => 1,
+    approvalTimeoutMs: options.approvalTimeoutMs ?? 2_000,
     approvalRequests: services,
   });
   const host = createHost(APP_SESSION_ID);
@@ -312,7 +321,11 @@ test('(AC3) an unchanged mode is not sent again', async () => {
 //--------------- (AC4) DEFAULT REALLY ASKS ------------
 test('(AC4) explicit default asks, allow executes, deny does not', async () => {
   for (const decision of ['allow', 'deny'] as const) {
-    const rig = await createRig();
+    // The conversation starts in accept-edits, so this arm really exercises the
+    // switch back to default rather than inheriting the mode `session/new`
+    // reports. Removing the turn's set_mode step leaves the runtime in
+    // accept-edits and the approval card never appears.
+    const rig = await createRig({ initialMode: 'accept-edits' });
     try {
       const writer = createWriter();
       const run = rig.driver.run(
@@ -322,23 +335,22 @@ test('(AC4) explicit default asks, allow executes, deny does not', async () => {
         createContext(),
       );
       await waitFor(() => permissionFrame(writer) !== null, `the default-mode card (${decision})`);
-      // Default is the mode session/new already reports: no set_mode is needed.
-      assert.deepEqual(setModes(rig.logPath), [], 'the conversation already opens in default');
+      assert.deepEqual(setModes(rig.logPath), ['default'], 'the turn switched the session to default');
 
       rig.services.resolveToolApproval(permissionFrame(writer)!.requestId as string, {
         allow: decision === 'allow',
       });
       await run;
 
-      const executed = markerLines(rig.markerPath);
-      assert.equal(executed.length, decision === 'allow' ? 1 : 0, `marker after ${decision}`);
+      const executed = markerLines(rig.markerPath).length;
+      assert.equal(executed, decision === 'allow' ? 1 : 0, `marker after ${decision}`);
       assert.ok(
         rig.driver.readSession(APP_SESSION_ID).lastStopReason === 'end_turn',
         'the turn still ends normally after the decision',
       );
       assert.equal(permissionFrame(writer) !== null, true, 'the card really was drawn');
       console.log(
-        `[agy-mode] default decision=${decision} executed=${String(executed.length > 0)} stop=end_turn`,
+        `[agy-mode] default decision=${decision} executed=${String(executed > 0)} stop=end_turn`,
       );
     } finally {
       await rig.dispose();
