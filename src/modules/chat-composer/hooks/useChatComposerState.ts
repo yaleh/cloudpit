@@ -49,6 +49,14 @@ type UseChatComposerStateArgs = {
   selectedSession: ProjectSession | null;
   currentSessionId: string | null;
   provider: LLMProvider;
+  /**
+   * Whether this provider's resident process takes a prompt while a turn is in
+   * flight. Defaults to true (the historical resident behaviour). When false,
+   * a busy send is queued by this client instead of handed to the process, so
+   * the text is retained and the message is never marked sent for a provider
+   * that would refuse it.
+   */
+  acceptsBusyInput?: boolean;
   attachmentMode?: AttachmentMode;
   permissionMode: PermissionMode | string;
   cyclePermissionMode: () => void;
@@ -203,6 +211,7 @@ export function useChatComposerState({
   selectedSession,
   currentSessionId,
   provider,
+  acceptsBusyInput = true,
   attachmentMode,
   permissionMode,
   cyclePermissionMode,
@@ -569,6 +578,7 @@ export function useChatComposerState({
       // and says nothing about the process that is running now.
       const busySendToResidentProcess = Boolean(
         isLoading
+        && acceptsBusyInput
         && sessionKey
         && findSessionHostState(hostsSnapshot, sessionKey)?.lifecycleMode === 'resident',
       );

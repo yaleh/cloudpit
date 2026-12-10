@@ -25,6 +25,15 @@ type ProviderCapabilityRow = {
    * frontend never derives a provider's default from its id.
    */
   defaultLifecycleMode?: SessionLifecycleMode;
+  /**
+   * What a resident process can do while a turn is in flight. `inputWhileBusy`
+   * is the one fact the composer must not guess: a provider whose process
+   * refuses a second prompt (`false`) has to be queued by this client, while
+   * one whose process takes it (`true`) hands the message straight over.
+   */
+  residentFeatures?: {
+    inputWhileBusy?: boolean;
+  };
 };
 
 /**
@@ -148,8 +157,7 @@ export function useResidentProviders(): Set<LLMProvider> {
  * Entries are stable per load, so a controller synced from this record does not
  * see a new object on every render.
  */
-export function useProviderLifecycleDefaults(): Partial<Record<LLMProvider, ProviderLifecycleDefault>> {
-  const [defaults, setDefaults] = useState<Partial<Record<LLMProvider, ProviderLifecycleDefault>>>(() => ({}));
+export function useProviderLifecycleDefaults(): Partial<Record<LLMProvider, ProviderLifecycleDefault>> {  const [defaults, setDefaults] = useState<Partial<Record<LLMProvider, ProviderLifecycleDefault>>>(() => ({}));
 
   useEffect(() => {
     let cancelled = false;
@@ -176,4 +184,39 @@ export function useProviderLifecycleDefaults(): Partial<Record<LLMProvider, Prov
   }, []);
 
   return defaults;
+}
+
+/**
+ * Reports, per provider, whether a resident process accepts a prompt while a
+ * turn is already in flight.
+ *
+ * The composer's busy-send decision reads this: with a provider that accepts
+ * busy input the message goes straight to the running process; with one that
+ * does not (CodeBuddy refuses it with `CODEBUDDY_ACP_BUSY`) the client queues
+ * it instead, so the text is retained and never marked sent. A provider whose
+ * row has not loaded yet is absent from the map; callers keep their previous
+ * behaviour for that window rather than inventing an answer.
+ */
+export function useProviderAcceptsBusyInput(): Partial<Record<LLMProvider, boolean>> {
+  const [accepts, setAccepts] = useState<Partial<Record<LLMProvider, boolean>>>(() => ({}));
+
+  useEffect(() => {
+    let cancelled = false;
+
+    void loadCapabilities().then((capabilities) => {
+      if (cancelled) return;
+      const next: Partial<Record<LLMProvider, boolean>> = {};
+      for (const row of Object.values(capabilities)) {
+        if (!row) continue;
+        next[row.provider] = row.residentFeatures?.inputWhileBusy === true;
+      }
+      setAccepts(next);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return accepts;
 }

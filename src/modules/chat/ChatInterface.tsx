@@ -42,7 +42,7 @@ import {
   useProcessingSessions,
   useSessionProtectionActions,
 } from '@/shared/context/SessionProtectionContext';
-import { useProviderLifecycleDefaults } from '@/shared/hooks/useProviderCapabilities';
+import { useProviderAcceptsBusyInput, useProviderLifecycleDefaults } from '@/shared/hooks/useProviderCapabilities';
 import { useNewSessionLifecycle } from '@/modules/chat/hooks/useNewSessionLifecycle';
 import { skipsVoiceAutoStart } from '@/modules/chat/utils/voiceAutoStartSeam';
 import { useDeviceSettings } from '@/shared/hooks/useDeviceSettings';
@@ -309,6 +309,13 @@ function ChatInterface({
    * switch's position and the created row's lifecycle mode cannot disagree.
    */
   const providerLifecycleDefaults = useProviderLifecycleDefaults();
+  /**
+   * Whether the provider's resident process takes a prompt while a turn is in
+   * flight. Absent until the matrix loads, in which case the composer keeps its
+   * historical "resident takes it" behaviour rather than inventing an answer.
+   */
+  const providerBusyInputAcceptance = useProviderAcceptsBusyInput();
+  const acceptsBusyInput = providerBusyInputAcceptance[provider] ?? true;
   const {
     mode: newSessionLifecycleMode,
     canToggle: canToggleNewSessionLifecycle,
@@ -832,6 +839,7 @@ function ChatInterface({
     selectedSession,
     currentSessionId,
     provider,
+    acceptsBusyInput,
     attachmentMode,
     permissionMode,
     cyclePermissionMode,
@@ -1646,6 +1654,7 @@ function ChatInterface({
           handleGrantToolPermission={handleGrantToolPermission}
           activity={sessionActivity}
           sendFailed={sendFailed}
+          acceptsBusyInput={acceptsBusyInput}
           modelSelectionPending={modelSelectionPending}
           sendNotice={sendNotice}
           onDismissSendNotice={dismissSendNotice}

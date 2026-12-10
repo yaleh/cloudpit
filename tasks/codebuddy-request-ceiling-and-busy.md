@@ -57,6 +57,9 @@ depends_on:
 - server/modules/providers/tests/fixtures/fake-codebuddy.mjs
 - server/modules/websocket/services/dispatch/chat-run-dispatch.service.ts
 - src/modules/chat-composer/hooks/useChatComposerState.ts
+- src/modules/chat-composer/composer/ChatComposer.tsx
+- src/shared/hooks/useProviderCapabilities.ts
 - src/modules/chat/ChatInterface.tsx
 - src/modules/chat/tests/residentComposerEnableAffordance.test.tsx
 - scripts/suite-duration-baseline.tsv
+- server/shared/tests/architecture-ratchet.baseline.json
