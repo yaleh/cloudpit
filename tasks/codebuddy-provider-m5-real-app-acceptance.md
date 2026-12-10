@@ -61,8 +61,8 @@ goal_ac: AC-492
 
 ## Blocker
 
-**2026-12-10T09:50:58.049Z — worker 未落地（exited-not-landed）**
+**2026-12-10T10:29:00.805Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/modules/providers/provider.routes.ts 1217→1222 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
+- 未落地原因：step=suite: __PERFILE__ duration_ms=137869 server/modules/providers/tests/model-gateway-end-to-end.test.ts passed=false end_ms=1796897586599
 - run_id：wk-prod-anchor
-- session_id：821c285a-356b-4791-b911-bb18eac6a167
+- session_id：f884abf6-fea2-43dd-9382-b6ed22fd77a1
