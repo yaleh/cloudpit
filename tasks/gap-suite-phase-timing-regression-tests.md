@@ -21,14 +21,16 @@ depends_on:
 
 ## AC
 
-- [ ] `TSX_TSCONFIG_PATH=server/tsconfig.json node --import tsx --import ./scripts/undici-blocked-ports-preload.mjs --test server/shared/tests/quay-test-script.test.ts` 退出码为 0，新增用例覆盖正常 lane 和 e2e 失败 lane。
-- [ ] 正常控制断言四类阶段事件都只出现一次、run ID 相同、时间戳可解析且按事件顺序不递减；阶段事件只出现在 stderr，stdout per-file 行仍匹配原锚定格式。
-- [ ] 失败控制让 `QUAY_TEST_E2E_CMD` 非零退出，断言整体退出非零、e2e 的 `__PERFILE__` 行为 `passed=false` 且保留原有失败分类；阶段诊断不得把该失败改判为通过或 infra。
-- [ ] 至少一个确定性负向控制证明移除/破坏任一必需事件时测试失败，失败信息指出缺失或格式错误的事件名。
+- [x] `TSX_TSCONFIG_PATH=server/tsconfig.json node --import tsx --import ./scripts/undici-blocked-ports-preload.mjs --test server/shared/tests/quay-test-script.test.ts` 退出码为 0，新增用例覆盖正常 lane 和 e2e 失败 lane。
+- [x] 正常控制断言四类阶段事件都只出现一次、run ID 相同、时间戳可解析且按事件顺序不递减；阶段事件只出现在 stderr，stdout per-file 行仍匹配原锚定格式。
+- [x] 失败控制让 `QUAY_TEST_E2E_CMD` 非零退出，断言整体退出非零、e2e 的 `__PERFILE__` 行为 `passed=false` 且保留原有失败分类；阶段诊断不得把该失败改判为通过或 infra。
+- [x] 至少一个确定性负向控制证明移除/破坏任一必需事件时测试失败，失败信息指出缺失或格式错误的事件名。
 
 ## DoD
 
 真实落地标准是上述回归用例在 task tree 上通过，且其控制能对错误的事件顺序/缺失事件和 e2e 失败被吞掉分别取红。测试使用 stub/fixture，不依赖浏览器、真实长时 suite 或宿主负载；既有 runner 输出和判定不被测试改动放宽。
+
+该轴仍暗,理由:本任务只新增 `server/shared/tests/quay-test-script.test.ts` 内的确定性回归用例与本地 stub，未改动生产模块的 import 边、未新增模块目录或 SCC，L_D/L_G 轴没有新的量化读数。
 
 ## Touches
 
