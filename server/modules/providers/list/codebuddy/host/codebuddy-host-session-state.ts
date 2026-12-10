@@ -1,6 +1,7 @@
 import type { CodebuddyAcpLaunch } from '@/modules/providers/list/codebuddy/acp/codebuddy-acp-transport.js';
 import type { CodebuddyAdvertisedModel } from '@/modules/providers/list/codebuddy/acp/codebuddy-acp-normalize.js';
 import { createCodebuddyDeniedToolResult } from '@/modules/providers/list/codebuddy/acp/codebuddy-acp-normalize.js';
+import { mergeAcpAvailableCommands } from '@/modules/providers/shared/base/acp-update.js';
 import type { NormalizedMessage, ProviderCommand, ProviderRuntimeWriter } from '@/shared/types.js';
 import { isRecord } from '@/shared/utils.js';
 
@@ -229,18 +230,7 @@ export function readCodebuddyAvailableCommandsUnion(
   readings: ReadonlyArray<{ appSessionId: string; commands: ProviderCommand[] | null }>,
   sessionId?: string,
 ): ProviderCommand[] {
-  const seen = new Map<string, ProviderCommand>();
-  for (const reading of readings) {
-    if (sessionId && reading.appSessionId !== sessionId) {
-      continue;
-    }
-    for (const command of reading.commands ?? []) {
-      if (!seen.has(command.name)) {
-        seen.set(command.name, command);
-      }
-    }
-  }
-  return [...seen.values()];
+  return mergeAcpAvailableCommands(readings, sessionId);
 }
 
 /** Settles one turn exactly once (a cancel and a reply race here). */

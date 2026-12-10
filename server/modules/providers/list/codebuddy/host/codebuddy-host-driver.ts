@@ -44,6 +44,7 @@ import {
   type TurnOutcome,
 } from '@/modules/providers/list/codebuddy/host/codebuddy-host-session-state.js';
 import { resolveLiveHostFor } from '@/modules/providers/shared/base/live-host-resolution.js';
+import { runResidentTurn } from '@/modules/providers/shared/base/resident-turn-run.js';
 import type { SessionHostManager } from '@/modules/session-hosts/index.js';
 import { buildAcpPromptBlocks } from '@/shared/image-attachments.js';
 import type { IProviderHostDriver, IProviderHostDriverSink } from '@/shared/interfaces.js';
@@ -220,19 +221,18 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
     writer: ProviderRuntimeWriter,
     context: ProviderRuntimeContext,
   ): Promise<unknown> {
-    let host = this.liveHostFor(appSessionId);
-    if (!host) {
-      await this.startResidentSession(appSessionId, { options: turn.options ?? {}, context });
-      host = this.liveHostFor(appSessionId);
-    }
-    if (!host) {
-      throw new AppError('CodebuddyHostDriver.run was called before a host was started.', {
-        code: 'CODEBUDDY_HOST_NOT_STARTED',
-        statusCode: 409,
-      });
-    }
-    await this.dispatchTurn(host, appSessionId, turn, writer);
-    return this.readSession(appSessionId);
+    return runResidentTurn({
+      providerLabel: 'Codebuddy',
+      notStartedErrorCode: 'CODEBUDDY_HOST_NOT_STARTED',
+      appSessionId,
+      turn,
+      writer,
+      context,
+      liveHostFor: (id) => this.liveHostFor(id),
+      startResidentSession: (id, launch) => this.startResidentSession(id, launch),
+      dispatchTurn: (host, id, input, turnWriter) => this.dispatchTurn(host, id, input, turnWriter),
+      readSession: (id) => this.readSession(id),
+    });
   }
 
   /**

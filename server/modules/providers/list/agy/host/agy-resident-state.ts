@@ -11,6 +11,8 @@
 
 import type { NormalizedMessage, ProviderCommand } from '@/shared/types.js';
 
+import { mergeAcpAvailableCommands } from '@/modules/providers/shared/base/acp-update.js';
+
 import { agyPermissionModeFromId } from './agy-resident-launch.js';
 
 /**
@@ -308,18 +310,7 @@ export function readAgyAvailableCommandsUnion(
   readings: ReadonlyArray<{ appSessionId: string; commands: ProviderCommand[] | null }>,
   sessionId?: string,
 ): ProviderCommand[] {
-  const seen = new Map<string, ProviderCommand>();
-  for (const reading of readings) {
-    if (sessionId && reading.appSessionId !== sessionId) {
-      continue;
-    }
-    for (const command of reading.commands ?? []) {
-      if (!seen.has(command.name)) {
-        seen.set(command.name, command);
-      }
-    }
-  }
-  return [...seen.values()];
+  return mergeAcpAvailableCommands(readings, sessionId);
 }
 
 /** Starts one turn and returns the promise its settlement resolves. */
