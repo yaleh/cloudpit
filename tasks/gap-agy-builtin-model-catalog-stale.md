@@ -40,7 +40,7 @@ granularity: separate（`task-granularity-advice.js` 对候选 Touches 返回 `p
 - [x] `agy models` 当次重跑的输出落盘到 `docs/evidence/agy-models-catalog/`，且 `AGY_PREDEFINED_MODELS.OPTIONS` 的每个 id 在该输出里出现且仅出现一次（逐 id `grep -c` 读数贴进 Evidence）。—— 当次捕获 21 行；`grep -c '^gemini-4-hydrogen<TAB>'` = 1，`grep -c '^gemini-4-neon<TAB>'` = 1。
 - [x] 该输出与常量里都不存在 `gemini-4-hydrogen-high` / `-xhigh` / `-medium` / `-low`：`grep -n 'gemini-4-hydrogen-' server/modules/providers/list/agy/host/agy-builtin-models.ts` 无输出，`grep -c 'gemini-4-hydrogen-' docs/evidence/agy-models-catalog/<当次捕获>` 为 0。—— 两条 grep 读数均为 0/无输出，且 `agy-builtin-models.test.ts` 固化为断言。
 - [x] 新增 `server/modules/providers/tests/agy-builtin-models.test.ts`：读取 `docs/evidence/agy-models-catalog/` 里的捕获文件，断言常量的 `OPTIONS` 等于该文件中 Gemini builtin 行（逐 id、逐 label），`DEFAULT` 等于其中被 `set_model` 接受的那个；捕获文件缺失时测试**失败**而不是 skip。—— 5 个用例全绿；缺失 `existsSync` 断言在文件首例。
-- [x] 实机核对：ACP probe 对常量里的**每一个** id 各发一次 `session/set_model`，全部回 `{}`；对旧的四个 id 至少各发一次并记录 `-32602`。探针日志入 `docs/evidence/agy-models-catalog/` 并在 Evidence 贴出 id → 结果表。—— `probe-set-model.mjs` → `set-model-probe.jsonl`；两个新 id 均 `{}`，四个旧 id 均 `-32602 Unknown model ID`。
+- [x] 实机核对：ACP probe 对常量里的**每一个** id 各发一次 `session/set_model`，全部回 `{}`；对旧的四个 id 至少各发一次并记录 `-32602`。探针日志入 `docs/evidence/agy-models-catalog/` 并在 Evidence 贴出 id → 结果表。—— `probe-set-model.mjs` → `set-model-probe.jsonl`；两个新 id 均 `{}`，四个旧 id 均 `-32602 Unknown Model ID`。
 - [x] 兜底路径不再交出被拒 id：fake transport 只公布当前 id 时，`agyDefaultBuiltinModel('v41')`（无注入目录）的结果被 live session 的 `set_model` 接受；`agy-resident-acp.test.ts` 落一条断言覆盖「custom id → 兜底 id → `set_model` 成功」，而不是只断言常量字面量。—— 用例 (g)：`agyDefaultBuiltinModel('v41')` = `gemini-4-hydrogen`，fake gateway session 的 `session/set_model` 回 `{}`；同连接对四个旧 id 断言 `-32602`。
 - [x] `src/modules/chat-session/hooks/providerFallbacks.ts` 的 `FALLBACK_DEFAULT_MODEL.agy` 与常量 `DEFAULT` 相同，并在注释里指向该常量（把两处合成单一来源是另一个改动，不在本条）。—— `agy-builtin-models.test.ts` 读源文件逐字校验。
 - [x] `bash scripts/with-memory-cap.sh npx tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test --test-concurrency=2 server/modules/providers/tests/agy-*.test.ts` exit 0；`npx vitest run src/modules/chat src/modules/settings` 相关用例 exit 0；`npm run typecheck` exit 0。—— 166/166、1765 passed | 1 skipped、typecheck exit 0。
@@ -62,6 +62,7 @@ granularity: separate（`task-granularity-advice.js` 对候选 Touches 返回 `p
 - docs/evidence/agy-models-catalog/agy-models-1.5.28.txt
 - docs/evidence/agy-models-catalog/probe-set-model.mjs (new)
 - docs/evidence/agy-models-catalog/set-model-probe.jsonl (new)
+- scripts/suite-duration-baseline.tsv
 
 ## Evidence
 
@@ -81,10 +82,10 @@ granularity: separate（`task-granularity-advice.js` 对候选 Touches 返回 `p
 | --- | --- |
 | gemini-4-hydrogen | `{}` |
 | gemini-4-neon | `{}` |
-| gemini-4-hydrogen-high | `-32602 Unknown model ID` |
-| gemini-4-hydrogen-xhigh | `-32602 Unknown model ID` |
-| gemini-4-hydrogen-medium | `-32602 Unknown model ID` |
-| gemini-4-hydrogen-low | `-32602 Unknown model ID` |
+| gemini-4-hydrogen-high | `-32602 Unknown Model ID` |
+| gemini-4-hydrogen-xhigh | `-32602 Unknown Model ID` |
+| gemini-4-hydrogen-medium | `-32602 Unknown Model ID` |
+| gemini-4-hydrogen-low | `-32602 Unknown Model ID` |
 
 ### 兜底路径
 
@@ -97,6 +98,7 @@ granularity: separate（`task-granularity-advice.js` 对候选 Touches 返回 `p
 - `bash scripts/with-memory-cap.sh npx tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test --test-concurrency=2 server/modules/providers/tests/agy-*.test.ts`：tests 166 / pass 166 / fail 0
 - `npx vitest run src/modules/chat src/modules/settings`：Test Files 215 passed / Tests 1765 passed | 1 skipped
 - `npm run typecheck`：exit 0
+- 全量 suite 的 `server/shared/tests/quay-test-script.test.ts` AC7（duration baseline 覆盖率 ≥90%）在上一轮红：新增测试文件未进基线，`510/567 = 89.95%`。已按该文件头部记载的「APPENDED AFTER ROUND 1924」先例追加 `218	server/modules/providers/tests/agy-builtin-models.test.ts`（读数取自该轮 suite 的 `__PERFILE__ duration_ms=218`），覆盖率回到 `511/567 = 90.12%`；单跑 AC7 绿。基线只是 dispatch 顺序提示，未知文件不会被跳过。
 
 ### 旧 id 的 route 归属（AC8）
 
@@ -105,3 +107,12 @@ granularity: separate（`task-granularity-advice.js` 对候选 Touches 返回 `p
 ### 验证记录
 
 该轴仍暗,理由:本任务只把静态兜底表收敛到实测目录，未改动模块依赖图，无 L_D/L_G 变化读数。
+
+## Blocker
+
+**2026-12-10T14:59:34.156Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: __PERFILE__ duration_ms=112892 server/shared/tests/quay-test-script.test.ts passed=false end_ms=1796914266861 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/quay-test-script.test.ts,server/shared/tests/quay-test-script.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：0da7f278-f052-4f0b-a39b-1c79189eef3a
+- 已定位（续做轮）：红的是该文件的 AC7（duration baseline 覆盖率），根因是新增测试文件没有基线行，`510/567 = 89.95% < 90%`；已按文件头先例补行，AC7 单跑绿。
