@@ -27,23 +27,77 @@ goal_ac: AC-491
 5. 让 false 的能力在 UI 上真的不出现：模型库不显示添加自定义模型、附件入口不出现、分叉菜单项不出现。
 
 ## AC
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-frontend.test.ts` exit 0。
-- [ ] 断言 codebuddy 的 capabilities 对象与 proposal §6 表逐字段相等（用快照或逐字段断言，任一处 drift 即红）；特别包含 supportsCustomModels、supportsSessionForking、supportsFiles 三项为 false，supportsImages 为 true。
-- [ ] 权限模式 picker 能循环 7 个值且默认 default；把 plan 从枚举里删掉会让测试红。
-- [ ] `PROVIDER_ORDER` 含 codebuddy 且顺序稳定；descriptor 的显示名与 logo 键存在。
-- [ ] 12 个语言包全部含 codebuddy 的显示名与 7 个模式标签，缺任一键即红（按键名枚举断言，不靠肉眼）。
-- [ ] 断言 UI 在 supportsCustomModels 为 false 时不渲染添加自定义模型入口（用渲染断言或组件级测试），而不是只断言能力位。
-- [ ] `npm run typecheck` exit 0，`npm run lint` 对改动文件 exit 0。
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-frontend.test.ts` exit 0。
+- [x] 断言 codebuddy 的 capabilities 对象与 proposal §6 表逐字段相等（用快照或逐字段断言，任一处 drift 即红）；特别包含 supportsCustomModels、supportsSessionForking、supportsFiles 三项为 false，supportsImages 为 true。
+- [x] 权限模式 picker 能循环 7 个值且默认 default；把 plan 从枚举里删掉会让测试红。
+- [x] `PROVIDER_ORDER` 含 codebuddy 且顺序稳定；descriptor 的显示名与 logo 键存在。
+- [x] 12 个语言包全部含 codebuddy 的显示名与 7 个模式标签，缺任一键即红（按键名枚举断言，不靠肉眼）。
+- [x] 断言 UI 在 supportsCustomModels 为 false 时不渲染添加自定义模型入口（用渲染断言或组件级测试），而不是只断言能力位。
+- [x] `npm run typecheck` exit 0，`npm run lint` 对改动文件 exit 0。
 
 ## DoD
 真实应用里能选中 codebuddy、能看到它的 7 个权限模式并切换、模型列表来自运行期目录、分叉与添加自定义模型的入口对 codebuddy 不存在；12 个语言包在切换语言后都不出现原始 key。能力表的每一格都能在 proposal §6 找到对应读数或明确的 not-evaluated 标注。仅「provider 能选中」不算达成。
 
+## 验证记录
+任务提交 `f3b269392`，在 worktree `codebuddy-provider-m4-frontend-capabilities` 上实测；以下命令均在该树执行。
+
+- AC1：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-frontend.test.ts` → exit 0，5/5 通过。
+- AC2：测试 (a) 把 `providerCapabilitiesService.getProviderCapabilities('codebuddy')` 与手写的 §6 矩阵做 `deepEqual`（16 个字段含 residentFeatures 的 9 个 verb），并单列三条 false 与 `supportsImages:true` 的断言；任一字段 drift 即红。
+- AC3：测试 (b) 断言 canonical 7 项枚举与 `default`，并断言默认值在枚举内、集合大小恰为 7；测试 (c) 同时枚举 `FALLBACK_PERMISSION_MODES.codebuddy`、`PermissionMode` union 与 `MODE_APPEARANCE` 的 7 个键。一次性变异：从 canonical 枚举删掉 `'plan'` → 同命令 2/5 红（(a)(b)），`git checkout --` 复原后 5/5 绿，工作树无残留。
+- AC4：测试 (d) 断言 `PROVIDER_ORDER` 逐项等于 `['claude','codex','cursor','opencode','codebuddy','agy']`；descriptor 行含 `displayName:'CodeBuddy'`、`messageLabelKey:'messageTypes.codebuddy'`、`residentShellClosed:true`、`supportsCustomModels:false`；logo 表含 `codebuddy: CodebuddyLogo` 且组件文件存在。
+- AC5：测试 (e) 逐个 JSON 解析 12 个 locale 的 `chat.json`，断言 `messageTypes.codebuddy === 'CodeBuddy'`、`providerSelection.readyPrompt.codebuddy` 为非空字符串、`codex.modes` 的 7 个键都是非空标签；缺键或空值即红。
+- AC6：`npx vitest run src/shared/tests/codebuddy-descriptor.test.tsx` → exit 0，3/3。用例 (c) 用真实 `ModelLibraryPanel` 渲染：`initialProvider:'codebuddy'` 时 `queryByLabelText('Model ID') === null` 且 `queryByText('Add a custom model') === null`，同时运行时目录里的 `Hy4`/`GLM-5.4` 仍列出（非空面板）；同一 harness 的 claude 正对照渲染出表单，证明负断言非真空。
+- AC7：`npm run typecheck`（tsconfig / server / scripts 三份）exit 0；对全部改动 `.ts/.tsx` 跑 `npx oxlint` exit 0（只有改动行之外的既有 warning）。
+- 交叉判据：`modelCatalog.test.ts` 的 assistant 顺序钉由 5 项改为 6 项（codebuddy 在 agy 前，与 server registry 顺序一致）；四个 chat 测试夹具的 `providerModels` Record 补 `codebuddy` 空值；vitest 集合 30/30、server 集合 43/43 通过。
+- UI 附件策略（Plan 5）：composer 现在从能力表派生 `'all' | 'images' | 'none'`。codebuddy 的 `supportsFiles:false, supportsImages:true` 得到 `'images'`：picker 只接受 `image/*`，拖入/粘贴的非图片附件被拒绝并显示原因；`'none'`（agy）隐藏附件入口。没有把「图片可发」当成「文件可传」的入口。分叉入口继续由 `supportsSessionForking:false` 关闭，自定义模型表单由 descriptor 关闭。
+- 未测项保持 false：`supportsEffort`、`supportsMessageEditing`、`supportsFiles`，以及 residentFeatures 里的 `unattendedTurns/addressable/inputWhileBusy/cancelQueuedInput/backgroundTasks/authoritativeLeases/remoteControl` 全部 not-evaluated。
+
+## 架构轴（ADR-007）
+该轴仍暗,理由:本任务只落能力表与前端表格/渲染门，未拆分包边界或新增跨模块依赖边，L_D/L_G 无 before/after 可比读数
+
 ## Touches
 - tasks/codebuddy-provider-m4-frontend-capabilities.md
 - server/modules/providers/services/provider-capabilities.service.ts
-- src/shared/constants.ts
-- src/shared/ui/logos/providerLogos.ts
-- src/locales/en.json
-- src/locales/zh-CN.json
+- server/modules/providers/list/codebuddy/codebuddy.provider.ts
 - server/modules/providers/tests/codebuddy-frontend.test.ts (new)
-- src/shared/tests/codebuddy-descriptor.test.ts (new)
+- src/shared/constants.ts
+- src/shared/types/providerModels.ts
+- src/shared/types/chatMessages.ts
+- src/shared/settings/selectedProvider.ts
+- src/shared/settings/userSettings.ts
+- src/shared/utils/providerDisplay.ts
+- src/shared/ui/logos/providerLogos.ts
+- src/shared/ui/logos/CodebuddyLogo.tsx (new)
+- src/shared/tests/codebuddy-descriptor.test.tsx (new)
+- src/shared/tests/modelCatalog.test.ts
+- src/modules/chat-composer/composer/ChatComposer.tsx
+- src/modules/chat-composer/composer/menus/ComposerPermissionMenu.tsx
+- src/modules/chat-composer/hooks/attachments/useAttachmentState.ts
+- src/modules/chat-composer/hooks/useChatComposerState.ts
+- src/modules/chat-session/hooks/useChatProviderState.ts
+- src/modules/chat/ChatInterface.tsx
+- src/modules/chat/transcript/ProviderSelectionEmptyState.tsx
+- src/modules/chat/tests/newSessionModelProviderOption.test.tsx
+- src/modules/chat/tests/residentStatusBarClearsTranscript.test.tsx
+- src/modules/chat/tests/workSegmentExpansionPersistence.test.tsx
+- src/modules/chat/tests/workSegmentKeyStability.test.tsx
+- src/modules/mcp/McpServers.tsx
+- src/modules/provider-auth/hooks/useProviderAuthStatus.ts
+- src/modules/settings/tabs/agents-settings/AgentsSettingsTab.tsx
+- src/modules/settings/tabs/agents-settings/sections/AgentSelectorSection.tsx
+- src/modules/settings/tabs/agents-settings/sections/content/AccountContent.tsx
+- src/modules/settings/tabs/agents-settings/sections/content/ModelsContent.tsx
+- src/modules/sidebar/utils/sidebarProjectFormatting.ts
+- src/modules/skills/ProviderSkills.tsx
+- src/modules/i18n/locales/de/chat.json
+- src/modules/i18n/locales/en/chat.json
+- src/modules/i18n/locales/es/chat.json
+- src/modules/i18n/locales/fr/chat.json
+- src/modules/i18n/locales/id/chat.json
+- src/modules/i18n/locales/it/chat.json
+- src/modules/i18n/locales/ja/chat.json
+- src/modules/i18n/locales/ko/chat.json
+- src/modules/i18n/locales/ru/chat.json
+- src/modules/i18n/locales/tr/chat.json
+- src/modules/i18n/locales/zh-CN/chat.json
+- src/modules/i18n/locales/zh-TW/chat.json
