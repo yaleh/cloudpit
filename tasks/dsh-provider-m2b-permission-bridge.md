@@ -1,7 +1,7 @@
 ---
 id: dsh-provider-m2b-permission-bridge
 title: DSH provider M2b：ACP 权限请求接 Cloudpit 审批与无人值守 fail-closed
-status: todo
+status: ready
 labels:
   - feature
 parent: null
