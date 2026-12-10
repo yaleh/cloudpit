@@ -267,6 +267,26 @@ test('(a) fake codebuddy completes two turns on one pid and one session, spawnin
       'the first run must announce the provider-native session id',
     );
 
+    // The live usage chain, end to end: the fake sends the measured `used:0`
+    // placeholder and then a nonzero `usage_update`; exactly one composer-facing
+    // token_budget frame may reach the wire, and it carries the nonzero reading.
+    for (const writer of [firstWriter, secondWriter]) {
+      const budgets = writer.frames.filter((frame) => frame.kind === 'status' && frame.text === 'token_budget');
+      assert.equal(budgets.length, 1, 'the used:0 placeholder must not emit a budget frame');
+      const budget = budgets[0].tokenBudget as Record<string, unknown>;
+      assert.equal(budget.used, 58_344);
+      assert.equal(budget.total, 960_000);
+      assert.equal(
+        (budget.breakdown as Record<string, number>).input + (budget.breakdown as Record<string, number>).output,
+        budget.used,
+      );
+      assert.equal(
+        writer.frames.filter((frame) => frame.kind === 'status' && frame.status === 'usage').length,
+        2,
+        'both usage_updates keep the legacy status:usage frame',
+      );
+    }
+
     console.log(
       `[codebuddy-resident] two turns pid=${String(first.pid)} sessionId=${String(first.sessionId)} `
         + `stop=${String(second.lastStopReason)} spawns=${rig.spawnCount()}`,
