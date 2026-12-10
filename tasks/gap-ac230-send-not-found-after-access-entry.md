@@ -81,11 +81,3 @@ AC-230 的判据文件已存在，存在性闸通过；但判据现在是红的�
 
 1. `architecture-ratchet.test.ts` 的 `oversizeFiles`：`chat-control.service.ts` 1149→1182。实现语义不变，只把注释和三个拒绝分支压紧到 **1147 行**（≤ 基线 1149，基线内只许下降）。复跑 `architecture-ratchet.test.ts` = `tests 6 / pass 6 / fail 0`，`chat-control-send.test.ts` = `tests 5 / pass 5 / fail 0`。
 2. `lint`：develop 树上既有的 5 条 `boundaries/dependencies` 错误（`codebuddy-permission-bridge.test.ts` ×2、`codebuddy-edit-rewind.test.ts` ×1、`permissionPromptReplay.test.tsx` ×2）。fan-in 的 baseline A/B 只能按“失败文件”在 develop 工作树上重跑，`lint` 这个伪签名无法在 baseline 复现 ⇒ 只要 `npm run lint` 非 0 就恒判 task-introduced。修复：三处改用模块 barrel 导入（`@/modules/websocket/index.js`；`src/modules/chat-composer`；`src/modules/chat-session`），并在 websocket barrel 补 `createChatEditPreparationService` 导出（该服务只依赖类型；barrel 早已导出同路径的 chat-websocket，不增加重服务求值）。`npm run lint` RC=0；`npm run typecheck` 退出 0；受影响的三个测试文件复跑全绿（12/12、6/6、5/5）。
-
-## Blocker
-
-**2026-12-10T23:20:52.426Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/modules/websocket/services/dispatch/chat-control.service.ts 1149→1182 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=lint,server/shared/tests/architecture-ratchet.test.ts,lint,server/shared/tests/architecture-ratchet.test.ts changed=-]
-- run_id：wk-prod-anchor
-- session_id：ccab87f7-d750-4af0-bacb-b44f0e8c1d74
