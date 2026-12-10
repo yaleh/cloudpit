@@ -15,7 +15,7 @@ import type { ChatAttachment, ChatMessage, MarkSessionIdle, MarkSessionProcessin
 import { grantClaudeToolPermission } from '@/modules/chat-session';
 import { createChatSession } from '@/modules/chat-session';
 import { writeDraftText, writeQueuedMessage } from '@/shared/api/chatDrafts';
-import { useAttachmentState, isImageAttachment, uploadAttachmentFiles } from '@/modules/chat-composer/hooks/attachments';
+import { useAttachmentState, isImageAttachment, uploadAttachmentFiles, type AttachmentMode } from '@/modules/chat-composer/hooks/attachments';
 import { useCommandMenuState } from '@/modules/chat-composer/hooks/menus';
 import { useDraftState } from '@/modules/chat-composer/hooks/draft';
 import { useFileMentions } from '@/modules/chat-composer/hooks/attachments';
@@ -49,6 +49,7 @@ type UseChatComposerStateArgs = {
   selectedSession: ProjectSession | null;
   currentSessionId: string | null;
   provider: LLMProvider;
+  attachmentMode?: AttachmentMode;
   permissionMode: PermissionMode | string;
   cyclePermissionMode: () => void;
   resolvePermissionModeForProvider: (provider: LLMProvider, requestedMode: PermissionMode | string) => PermissionMode;
@@ -202,6 +203,7 @@ export function useChatComposerState({
   selectedSession,
   currentSessionId,
   provider,
+  attachmentMode,
   permissionMode,
   cyclePermissionMode,
   resolvePermissionModeForProvider,
@@ -315,7 +317,7 @@ export function useChatComposerState({
     isDragActive,
     openAttachmentPicker,
     handlePaste,
-  } = useAttachmentState();
+  } = useAttachmentState(attachmentMode);
 
   const { sendFailed, setSendFailed, beginDelivery, pendingDeliveryRef, undeliveredTurnRef } =
     useSendDeliveryState({ subscribe });

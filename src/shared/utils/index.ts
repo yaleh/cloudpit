@@ -13,6 +13,7 @@
  * Every module here is a leaf that imports only bare packages, never this barrel, so the
  * split adds no file-level cycle.
  */
+export * from './attachmentPolicy.js';
 export * from './classNames.js';
 export * from './clipboard.js';
 export * from './editableTarget.js';

@@ -19,13 +19,17 @@ extra:
 
 ## AC
 
-- [ ] `bash -n scripts/test.sh` 退出码为 0，且脚本在四个指定控制流位置分别输出阶段事件到 stderr，事件包含同一 run ID、事件名及毫秒时间戳。
-- [ ] `QUAY_TEST_STOP_AFTER=e2e QUAY_TEST_E2E_CMD=true bash scripts/test.sh` 的 e2e 实际启动事件出现在 stderr，带合法 run ID 和毫秒时间戳；该运行仍以 0 退出并记录既有 e2e `__PERFILE__` 行。
-- [ ] 将一次完整运行的 stdout 交给既有锚定 per-file 行形状检查时，所有 `__PERFILE__` 行仍匹配原契约；阶段事件不得出现在 stdout，也不得改变通过/失败计数。
+- [x] `bash -n scripts/test.sh` 退出码为 0，且脚本在四个指定控制流位置分别输出阶段事件到 stderr，事件包含同一 run ID、事件名及毫秒时间戳。
+- [x] `QUAY_TEST_STOP_AFTER=e2e QUAY_TEST_E2E_CMD=true bash scripts/test.sh` 的 e2e 实际启动事件出现在 stderr，带合法 run ID 和毫秒时间戳；该运行仍以 0 退出并记录既有 e2e `__PERFILE__` 行。
+- [x] 将一次完整运行的 stdout 交给既有锚定 per-file 行形状检查时，所有 `__PERFILE__` 行仍匹配原契约；阶段事件不得出现在 stdout，也不得改变通过/失败计数。
 
 ## DoD
 
 真实落地标准是四个边界读数能在同一完整 suite run 中关联到同一 run ID，并可与该轮 per-file 及 e2e 记录对读。阶段诊断写到 stderr；不以新增日志或时间点改变测试调度、判定、`__PERFILE__` 输出格式或 e2e 红绿语义。
+
+## ADR-007 暗轴记录
+
+该轴仍暗,理由:本任务只在 scripts/test.sh 增加 stderr 阶段计时事件并在既有测试文件加对应判据，未移动 src/server 模块或分层边界，故 L_D/L_G 架构读数不因本次改动变化。
 
 ## Touches
 

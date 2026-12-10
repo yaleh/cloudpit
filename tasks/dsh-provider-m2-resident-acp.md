@@ -19,23 +19,22 @@ Implement the provider's resident ACP host with one exact-pinned `@deepseek-ai/d
 Build the process host and ACP driver around isolated session state. Cover two-turn operation, same-cwd resume, fail-closed mismatched cwd, concurrent prompt busy handling, model and reasoning_effort set_config_option, id-less cancel notification, and bounded process-group shutdown. Keep the adapter's capability surface limited to verified ACP methods and exercise launch and cleanup through the fake plus real-path process fixtures.
 
 ## AC
-- [ ] `node --test server/modules/providers/tests/dsh-resident-acp.test.ts` exits 0 and proves one `dsh --profile acp` process with `multiplexedHost=true` serves two isolated sessions and two turns per session.
+- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-resident-acp.test.ts` exits 0 and proves one `dsh --profile acp` process with `multiplexedHost=true` serves two isolated sessions and two turns per session.
 - [ ] The same test verifies same-cwd resume succeeds, mismatched cwd fails closed, a concurrent prompt receives the defined busy result, and model/reasoning_effort use ACP `set_config_option`.
 - [ ] A cancel request emits the ACP cancel notification without an id; shutdown signals the process group and exits within the configured bound, with no child pid remaining after the test.
 - [ ] Launch arguments and environment assert exact package pin, ACP profile, per-user DSH_HOME, and `compression:none`; unsupported ACP calls are rejected without forwarding.
-- [ ] The fake-host tests and real-path cleanup test pass with `node --test server/modules/providers/tests/dsh-resident-acp.test.ts`; `npm run typecheck` exits 0.
+- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-resident-acp.test.ts` and `npm run typecheck` both exit 0.
 
 ## DoD
 The host is exercised through provider session operations, not just helper calls. Tests establish the one-process/many-session invariant, cwd isolation, turn/resume behavior, cancellation wire shape, bounded process-group cleanup, and fail-closed handling for unsupported methods. Real external ACP behavior remains not-evaluated beyond any explicit evidence captured by the tests.
 
 ## Touches
 - `tasks/dsh-provider-m2-resident-acp.md`
+- `server/shared/types/provider-message.ts`
+- `server/shared/types/interfaces.ts`
+- `server/modules/providers/list/dsh/provider.ts`
 - `server/modules/providers/list/dsh/acp/driver.ts (new)`
 - `server/modules/providers/list/dsh/acp/host.ts (new)`
-- `server/modules/providers/list/dsh/provider.ts`
 - `server/modules/providers/list/dsh/acp/session-state.ts (new)`
 - `server/modules/providers/tests/dsh-resident-acp.test.ts (new)`
-- `server/modules/providers/tests/fixtures/fake-dsh.mjs`
-- `server/modules/providers/tests/fixtures/dsh-acp-session.jsonl`
-- `server/modules/providers/tests/provider-capability-pins.test.ts`
-- `server/modules/providers/tests/fixtures/provider-capability-pins.json`
+- `server/modules/providers/tests/fixtures/fake-dsh.mjs

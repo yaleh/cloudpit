@@ -326,8 +326,11 @@ describe('locale key sets', () => {
   // Re-measured again on 2026-12-10 when the input-outline readiness lifecycle
   // added the `inputOutline.loading/error/retry/indexing/pending` block to every
   // locale (task gap-input-outline-readiness-address-lifecycle).
-  const EN_KEY_SET_DIGEST = 'eec914bb4eb302b4453150d1fdcc9633a937c26a6979a4e3eb6a08b5883621c7';
-  const ZH_KEY_SET_DIGEST = '3b2597b0d4b9d775cfed13ced91099c3cac4ed8f4a621a60c16273e7d3c67499';
+  // Re-measured again on 2026-12-10 when the codebuddy provider registered its
+  // `messageTypes.codebuddy`, permission-mode labels and ready prompt in every
+  // locale (task codebuddy-provider-m4-frontend-capabilities).
+  const EN_KEY_SET_DIGEST = '610f2ed986bd9d594cef1ae61f845d8d49dd10b81e9b8405c912c6ee43ff1688';
+  const ZH_KEY_SET_DIGEST = 'b051acc018a06a8dd192d52c11832cb558416271a01db51d5ad3726d02798eae';
   it('keeps the en and zh-CN key sets unchanged', () => {
     assert.equal(digestOf(enChat), EN_KEY_SET_DIGEST, 'en key set unchanged');
     assert.equal(digestOf(zhChat), ZH_KEY_SET_DIGEST, 'zh-CN key set unchanged');

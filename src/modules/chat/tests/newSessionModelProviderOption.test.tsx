@@ -106,6 +106,7 @@ const PROVIDER_MODELS: Record<LLMProvider, string> = {
   codex: 'gpt-5.6-terra',
   opencode: '',
   agy: '',
+  codebuddy: '',
 };
 
 type EmptyStateProps = React.ComponentProps<typeof ProviderSelectionEmptyState>;
