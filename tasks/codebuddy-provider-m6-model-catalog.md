@@ -2,7 +2,7 @@
 id: codebuddy-provider-m6-model-catalog
 title: codebuddy provider M6：运行期模型目录接线（session/new·load →
   recordAvailableModels）+ OPTIONS 空时静态兜底行
-status: ready
+status: done
 labels:
   - feature
 parent: null
