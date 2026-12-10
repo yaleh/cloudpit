@@ -1,0 +1,771 @@
+#!/usr/bin/env node
+/**
+ * Fake `codebuddy` executable for the codebuddy contract tests.
+ *
+ * This is a fixture, not a product adapter. It speaks only the shapes measured
+ * against codebuddy 2.190.0 (docs/proposals/codebuddy-provider-integration.md,
+ * 2026-12-10 session). It never reads the network and never executes a prompt:
+ * the "agent executes the tool itself" arm fabricates the measured rawOutput
+ * text instead of running anything.
+ *
+ * Measured surfaces reproduced here:
+ *
+ *   · `codebuddy --version`                      -> 2.190.0 (FAKE_CODEBUDDY_VERSION overrides)
+ *   · `codebuddy --acp`                          -> newline-delimited JSON-RPC 2.0 over stdio
+ *   · `codebuddy -p <prompt> --output-format {text,json,stream-json}`
+ *   · `codebuddy -p --input-format stream-json --output-format stream-json`
+ *
+ * Deliberate guards (each one mirrors a measured real behaviour):
+ *
+ *   · Without a credential file under the throwaway HOME the CLI is logged out:
+ *     `initialize` still succeeds and still claims `loadSession:true`, then every
+ *     session method answers -32000 `{data:{category:"auth"}}`. Headless `-p`
+ *     exits 0 with empty stdout and one stderr line. The handshake is therefore
+ *     not evidence of usability, and the exit code is not either.
+ *   · `session/cancel` works only as a JSON-RPC notification. Sent WITH an id it
+ *     answers -32601 and cancels nothing.
+ *   · A rejected permission request makes that turn `cancelled`/PERMISSION_DENIED
+ *     and the NEXT turn `cancelled`/CANCELLED even though its body is complete.
+ *   · `session/set_mode` validates `modeId` (whitelist); `session/set_model`
+ *     echoes any id back, known or not. Echo is not acceptance.
+ *   · Every `session/update` is sent in the real envelope
+ *     `{"method":"session/update","params":{"sessionId":…,"update":{…}}}`,
+ *     never as a bare `{sessionUpdate:…}` — else the adapter's off-by-one layer
+ *     would be hidden by the fake.
+ *   · SIGTERM on a headless turn exits 0 with no output, exactly like the real
+ *     CLI; only SIGKILL reports a signal.
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+
+const MEASURED_VERSION = '2.190.0';
+const VERSION = Object.prototype.hasOwnProperty.call(process.env, 'FAKE_CODEBUDDY_VERSION')
+  ? process.env.FAKE_CODEBUDDY_VERSION
+  : MEASURED_VERSION;
+const argv = process.argv.slice(2);
+const HOME = process.env.HOME || '';
+
+/** The measured credential location (§1.1). Its presence makes the fake logged in. */
+const CREDENTIAL_FILE = path.join(
+  HOME,
+  '.local',
+  'share',
+  'CodeBuddyExtension',
+  'Data',
+  'Public',
+  'auth',
+  'Tencent-Cloud.coding-copilot.info',
+);
+
+/** Whether a real-looking credential file makes this child authenticated. */
+const readCredential = () => {
+  try {
+    if (!existsSync(CREDENTIAL_FILE)) return null;
+    const parsed = JSON.parse(readFileSync(CREDENTIAL_FILE, 'utf8'));
+    const token = parsed?.auth?.accessToken;
+    const expiresAt = Date.parse(parsed?.auth?.expiresAt ?? '');
+    if (typeof token !== 'string' || !token) return null;
+    if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+};
+const isAuthenticated = () => readCredential() !== null;
+
+const MODE_IDS = ['default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions', 'fullAccess'];
+
+const MODES = {
+  currentModeId: 'default',
+  availableModes: [
+    { id: 'default', name: 'Always Ask', description: 'Prompts for permission on first use of each tool' },
+    { id: 'acceptEdits', name: 'Accept Edits', description: 'Automatically accepts file edit permissions for the session' },
+    { id: 'plan', name: 'Plan', description: 'Claude can analyze but not modify files or execute commands' },
+    { id: 'auto', name: 'Auto', description: 'An AI reviewer checks each action that would otherwise ask for approval' },
+    { id: 'dontAsk', name: "Don't Ask", description: 'Never shows permission prompts' },
+    { id: 'bypassPermissions', name: 'Bypass Permissions', description: 'Skips all permission prompts' },
+    { id: 'fullAccess', name: 'Full Access', description: 'Skips ALL permission checks including dangerous commands' },
+  ],
+};
+
+const MODELS = {
+  availableModels: [
+    { modelId: 'hy4std', name: 'Hy4', description: 'x0.29 credits', _meta: { supportsImages: true, supportsReasoning: true, credits: 'x0.29 credits', maxInputTokens: 960000, effortOptions: [{ value: 'high', name: 'High' }] } },
+    { modelId: 'hy4flash-free', name: 'Hy4 flash', description: 'x0.00 credits', _meta: { supportsImages: true, supportsReasoning: true, credits: 'x0.00 credits', maxInputTokens: 960000, effortOptions: [{ value: 'high', name: 'High' }] } },
+    { modelId: 'hy4flash', name: 'Hy4 flash', description: 'x0.03 credits', _meta: { supportsImages: true, supportsReasoning: true, credits: 'x0.03 credits', maxInputTokens: 960000, effortOptions: [{ value: 'high', name: 'High' }] } },
+  ],
+  currentModelId: 'hy4std',
+};
+
+const configOptionsFor = (state) => [
+  {
+    type: 'select', id: 'mode', name: 'Permission Mode', category: 'mode',
+    currentValue: state.mode,
+    options: MODES.availableModes.map((m) => ({ value: m.id, name: m.name, description: m.description })),
+  },
+  {
+    type: 'select', id: 'model', name: 'Model', category: 'model',
+    currentValue: state.modelId,
+    options: MODELS.availableModels.map((m) => ({ value: m.modelId, name: m.name, description: m.description })),
+  },
+  {
+    type: 'select', id: 'thought_level', name: 'Thinking Level', category: 'thought_level',
+    currentValue: 'enabled',
+    options: [{ value: 'high', name: 'High' }, { value: 'enabled', name: 'Enabled' }],
+  },
+  { type: 'boolean', id: 'sandbox', name: 'Sandbox', category: 'sandbox', currentValue: 'false' },
+  { type: 'boolean', id: 'multitask', name: 'Multitask', category: 'multitask', currentValue: false },
+];
+
+const AVAILABLE_COMMANDS = [
+  { name: 'background', description: 'Move this conversation to a background session and open the agent list', input: { hint: '[prompt]' } },
+  { name: 'branch', description: 'Branch off the current conversation from here', input: { hint: '[name]' } },
+  { name: 'clear', description: 'Clear the terminal and start a fresh conversation' },
+  { name: 'compact', description: 'Compact the conversation', input: { hint: '[instructions]' } },
+];
+
+const INITIALIZE_RESULT = {
+  protocolVersion: 1,
+  agentCapabilities: {
+    promptCapabilities: { image: true, embeddedContext: true },
+    mcpCapabilities: { http: true, sse: true },
+    loadSession: true,
+    delegateToolsSupport: true,
+    mainAgentSupport: false,
+    multitaskSupport: true,
+    toolModeSupport: false,
+    codeModeSupport: false,
+    metaPromptSupport: true,
+  },
+  authMethods: [
+    { id: 'iOA', name: 'Login with iOA', description: null },
+    { id: 'external', name: 'Login with Google/Github', description: null },
+    { id: 'internal', name: 'Login with WeChat', description: null },
+    { id: 'selfhosted', name: 'Login with Enterprise Domain', description: null },
+  ],
+};
+
+const AUTH_ERROR = { code: -32000, message: 'Authentication required', data: { category: 'auth' } };
+
+const writeLine = (value) => process.stdout.write(`${JSON.stringify(value)}\n`);
+
+// ── ACP server ───────────────────────────────────────────────────────────────
+
+const runAcp = () => {
+  const clientCapabilities = { terminal: false, fs: false };
+  const pending = new Map(); // client request id -> resolve(value)
+  const sessions = new Map();
+  let nextClientRequestId = 100;
+  let buffer = '';
+  let activePrompt = null; // { resolve, cancelled }
+
+  const respond = (id, result) => writeLine({ jsonrpc: '2.0', id, result });
+  const respondError = (id, code, message, data) =>
+    writeLine({ jsonrpc: '2.0', id, error: { code, message, ...(data ? { data } : {}) } });
+  const notify = (sessionId, update) =>
+    writeLine({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update } });
+
+  const requestClient = (method, params, timeoutMs = 30_000) => {
+    const id = nextClientRequestId++;
+    writeLine({ jsonrpc: '2.0', id, method, params });
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        resolve({ error: { code: -32000, message: 'client did not answer' } });
+      }, timeoutMs);
+      pending.set(id, (message) => {
+        clearTimeout(timer);
+        resolve(message);
+      });
+    });
+  };
+
+  const emitPhase = (sessionId, phase, extra = {}) => {
+    notify(sessionId, {
+      sessionUpdate: 'session_info_update',
+      _meta: { 'codebuddy.ai/agentPhase': { phase, startedAt: Date.now(), ...extra } },
+    });
+  };
+
+  const promptText = (params) => {
+    const blocks = Array.isArray(params?.prompt) ? params.prompt : [];
+    return blocks.filter((block) => block && block.type === 'text' && typeof block.text === 'string')
+      .map((block) => block.text).join('\n');
+  };
+
+  const finishTurn = (id, sessionId, { cancelledAt, denied, body, finishReason = 'stop' }) => {
+    if (body) notify(sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: body } });
+    const meta = {
+      timestamp: new Date().toISOString(),
+      'codebuddy.ai/requestId': randomUUID().replaceAll('-', ''),
+      'codebuddy.ai/conversationRequestId': randomUUID().replaceAll('-', ''),
+      'codebuddy.ai/finishReason': finishReason,
+    };
+    if (denied) {
+      meta['codebuddy.ai/errorMessage'] = 'Permission denied for tool(s): unknown';
+      meta['codebuddy.ai/finishReason'] = 'tool_calls';
+      meta['codebuddy.ai/outcome'] = 'PERMISSION_DENIED';
+    } else if (cancelledAt) {
+      // Measured: a notification cancel leaves the outcome key absent entirely.
+    } else {
+      meta['codebuddy.ai/outcome'] = 'SUCCESS';
+    }
+    respond(id, {
+      stopReason: denied || cancelledAt ? 'cancelled' : 'end_turn',
+      userMessageId: randomUUID(),
+      _meta: meta,
+    });
+  };
+
+  const runToolArm = async (id, session, sessionId, text) => {
+    emitPhase(sessionId, 'preparing');
+    notify(sessionId, { sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: 'The user wants me to run exactly this command.' } });
+    const toolCallId = `chatcmpl-tool-${randomUUID().replaceAll('-', '').slice(0, 16)}`;
+    const command = /echo (\S+)/.exec(text)?.[1] ?? 'FAKE_CODEBUDDY_OK';
+    // Frame 1 of the SAME id: a preview with kind "other" and an empty input.
+    notify(sessionId, {
+      sessionUpdate: 'tool_call', toolCallId, title: 'Bash', kind: 'other', status: 'in_progress',
+      input: {}, rawInput: {}, _meta: { 'codebuddy.ai/toolName': 'Bash' },
+    });
+    // Frame 2 of the SAME id: the real kind and title arrive only now.
+    notify(sessionId, {
+      sessionUpdate: 'tool_call_update', toolCallId,
+      rawInput: { command: `echo ${command}` },
+      content: [{ type: 'content', content: { type: 'text', text: JSON.stringify({ command: `echo ${command}` }) } }],
+      _meta: { 'codebuddy.ai/toolName': 'Bash' },
+    });
+    notify(sessionId, {
+      sessionUpdate: 'tool_call', toolCallId, status: 'pending', kind: 'execute',
+      title: `\`echo ${command}\``, rawInput: { command: `echo ${command}`, description: `Print ${command}` },
+      _meta: { 'codebuddy.ai/toolName': 'Bash', 'codebuddy.ai/toolArgumentsComplete': true },
+    });
+
+    let allowed = true;
+    if (session.mode === 'default' && !session.autoApprove) {
+      emitPhase(sessionId, 'waiting_for_permission', { toolName: 'Bash' });
+      const reply = await requestClient('session/request_permission', {
+        sessionId,
+        options: [
+          { kind: 'allow_always', name: 'Always Allow', optionId: 'allow_always' },
+          { kind: 'allow_once', name: 'Allow', optionId: 'allow' },
+          { kind: 'reject_once', name: 'Reject', optionId: 'reject' },
+        ],
+        toolCall: {
+          toolCallId,
+          rawInput: { command: `echo ${command}`, description: `Print ${command}` },
+          _meta: { 'codebuddy.ai/toolName': 'Bash' },
+        },
+      });
+      const optionId = reply?.result?.outcome?.optionId;
+      allowed = optionId === 'allow' || optionId === 'allow_always';
+      if (optionId === 'allow_always') session.autoApprove = true;
+      if (optionId === 'reject') {
+        // The rejected turn: stopReason cancelled + PERMISSION_DENIED, empty body.
+        finishTurn(id, sessionId, { denied: true });
+        session.rejectedTurn = true;
+        return;
+      }
+    }
+
+    let output = `Stdout: ${command}\r\n\nStderr: (empty)\nExit Code: 0\nSignal: (none)\nWall Time: 0.1s`;
+    if (clientCapabilities.terminal) {
+      // The delegation arm: the client runs the command, the agent only consumes it.
+      emitPhase(sessionId, 'tool_executing', { toolName: 'Bash' });
+      const created = await requestClient('terminal/create', {
+        command: `echo ${command}`, sessionId, outputByteLimit: 32000,
+      });
+      const terminalId = created?.result?.terminalId ?? 't1';
+      await requestClient('terminal/wait_for_exit', { sessionId, terminalId });
+      const collected = await requestClient('terminal/output', { sessionId, terminalId });
+      await requestClient('terminal/release', { sessionId, terminalId });
+      const textOut = collected?.result?.output;
+      output = typeof textOut === 'string' ? textOut : output;
+    } else if (clientCapabilities.fs && /FAKE_CODEBUDDY_WRITE/.test(text)) {
+      const wrote = await requestClient('fs/write_text_file', {
+        sessionId, path: path.join(session.cwd || '/tmp', 'witness-fs.txt'), content: 'WITNESS-FS',
+      });
+      output = wrote?.result === null || wrote?.result === undefined
+        ? 'Successfully wrote to file: witness-fs.txt'
+        : String(wrote.result);
+    }
+
+    notify(sessionId, {
+      sessionUpdate: 'tool_call_update', toolCallId, status: 'completed',
+      rawOutput: { type: 'text', text: allowed ? output : '' },
+    });
+    emitPhase(sessionId, 'model_done');
+    finishTurn(id, sessionId, { body: `DONE ${command}` });
+  };
+
+  const runPlainTurn = (id, session, sessionId, text) => {
+    emitPhase(sessionId, 'preparing');
+    emitPhase(sessionId, 'model_requesting');
+    emitPhase(sessionId, 'model_streaming');
+    if (/FAKE_CODEBUDDY_REPLAY/.test(text)) {
+      // Measured: a live turn may re-send the user's own message as history,
+      // always inside a historyReplay bracket.
+      notify(sessionId, {
+        sessionUpdate: 'session_info_update',
+        _meta: { 'codebuddy.ai/historyReplay': 'start', 'codebuddy.ai/historyReplayTotalItems': 1 },
+      });
+      notify(sessionId, {
+        sessionUpdate: 'user_message_chunk', content: { type: 'text', text },
+        _meta: { 'codebuddy.ai': { mode: 'history', offset: 0 } },
+      });
+      notify(sessionId, { sessionUpdate: 'session_info_update', _meta: { 'codebuddy.ai/historyReplay': 'end' } });
+    }
+    const remembered = /Remember this word:\s*([A-Za-z0-9_-]+)/.exec(text)?.[1];
+    if (remembered) session.words.push(remembered);
+    const onlyWord = /Reply with only the word\s+([A-Za-z0-9_-]+)/i.exec(text)?.[1];
+    const wantsRemembered = /What word did I ask you to remember\?/i.test(text);
+    const body = onlyWord ?? (wantsRemembered ? (session.words[0] ?? 'NOTHING') : 'FAKE_CODEBUDDY_OK');
+    // Measured: usage_update {used,size,_meta.usageByCategory} comes before the result.
+    notify(sessionId, {
+      sessionUpdate: 'usage_update', used: 0, size: 960000,
+      _meta: { 'codebuddy.ai/usageByCategory': { systemPrompt: 0, conversation: 0, tools: 0, mcp: 0, skills: 0, version: 1 } },
+    });
+    if (session.rejectedTurn) {
+      // Measured: the turn AFTER a reject answers fully but reports
+      // stopReason:"cancelled" + outcome:"CANCELLED"; the reject is not sticky.
+      notify(sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: body } });
+      const meta = {
+        timestamp: new Date().toISOString(),
+        'codebuddy.ai/requestId': randomUUID().replaceAll('-', ''),
+        'codebuddy.ai/conversationRequestId': randomUUID().replaceAll('-', ''),
+        'codebuddy.ai/finishReason': 'stop',
+        'codebuddy.ai/outcome': 'CANCELLED',
+      };
+      session.rejectedTurn = false;
+      respond(id, { stopReason: 'cancelled', userMessageId: randomUUID(), _meta: meta });
+      emitPhase(sessionId, 'idle');
+      return;
+    }
+    notify(sessionId, { sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: 'Thinking about the request.' } });
+    notify(sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: body }, messageId: randomUUID() });
+    finishTurn(id, sessionId, { body: null });
+    emitPhase(sessionId, 'idle');
+  };
+
+  const runSlowTurn = (id, sessionId) => {
+    emitPhase(sessionId, 'model_streaming');
+    // Stay in flight until session/cancel arrives as a notification.
+    return new Promise((resolve) => {
+      activePrompt = {
+        resolve: () => {
+          activePrompt = null;
+          finishTurn(id, sessionId, { cancelledAt: true });
+          resolve();
+        },
+      };
+    });
+  };
+
+  const handlePrompt = async (id, params, session) => {
+    const sessionId = session.id;
+    const text = promptText(params);
+    if (/\bFAKE_CODEBUDDY_SLOW\b/.test(text)) {
+      await runSlowTurn(id, sessionId);
+      return;
+    }
+    if (/run exactly this bash command/i.test(text)) {
+      await runToolArm(id, session, sessionId, text);
+      return;
+    }
+    runPlainTurn(id, session, sessionId, text);
+  };
+
+  const sessionResult = (session) => ({
+    sessionId: session.id,
+    models: MODELS,
+    modes: MODES,
+    configOptions: configOptionsFor(session),
+    multitaskOn: false,
+  });
+
+  const newSession = () => {
+    const session = {
+      id: randomUUID(),
+      mode: 'default',
+      modelId: MODELS.currentModelId,
+      autoApprove: false,
+      rejectedTurn: false,
+      words: [],
+      cwd: '',
+    };
+    sessions.set(session.id, session);
+    return session;
+  };
+
+  const requireAuth = (id) => {
+    if (isAuthenticated()) return true;
+    respondError(id, AUTH_ERROR.code, AUTH_ERROR.message, AUTH_ERROR.data);
+    return false;
+  };
+
+  const handleMessage = (message) => {
+    if (!message || typeof message !== 'object') return;
+    if (message.id !== undefined && pending.has(message.id) && !message.method) {
+      const settle = pending.get(message.id);
+      pending.delete(message.id);
+      settle(message);
+      return;
+    }
+    if (typeof message.method !== 'string') return;
+
+    if (message.method === 'initialize') {
+      const caps = message.params?.clientCapabilities ?? {};
+      clientCapabilities.terminal = caps.terminal === true;
+      clientCapabilities.fs = Boolean(caps.fs && typeof caps.fs === 'object');
+      respond(message.id, INITIALIZE_RESULT);
+      return;
+    }
+
+    if (message.method === 'session/cancel') {
+      // A NOTIFICATION has no id. A request form is measured to be rejected and
+      // to cancel NOTHING — keep that shape so an adapter that sends the wrong
+      // form cannot accidentally pass.
+      if (message.id !== undefined) {
+        respondError(message.id, -32601, '"Method not found": session/cancel', { method: 'session/cancel' });
+        return;
+      }
+      activePrompt?.resolve();
+      return;
+    }
+
+    if (message.method === 'session/new') {
+      if (!requireAuth(message.id)) return;
+      const session = newSession();
+      session.cwd = typeof message.params?.cwd === 'string' ? message.params.cwd : '';
+      respond(message.id, sessionResult(session));
+      notify(session.id, { sessionUpdate: 'config_option_update', configOptions: configOptionsFor(session) });
+      notify(session.id, { sessionUpdate: 'available_commands_update', availableCommands: AVAILABLE_COMMANDS });
+      return;
+    }
+
+    if (message.method === 'session/load') {
+      if (!requireAuth(message.id)) return;
+      const session = newSession();
+      session.cwd = typeof message.params?.cwd === 'string' ? message.params.cwd : '';
+      // Measured key set: load omits sessionId and keeps multitaskOn.
+      const full = sessionResult(session);
+      respond(message.id, {
+        configOptions: full.configOptions, models: full.models, modes: full.modes, multitaskOn: full.multitaskOn,
+      });
+      notify(session.id, { sessionUpdate: 'config_option_update', configOptions: configOptionsFor(session) });
+      notify(session.id, {
+        sessionUpdate: 'session_info_update',
+        _meta: { 'codebuddy.ai/historyReplay': 'start', 'codebuddy.ai/historyReplayTotalItems': 2 },
+      });
+      notify(session.id, {
+        sessionUpdate: 'session_info_update', title: 'Fixture history',
+        _meta: { 'codebuddy.ai': { mode: 'history' } },
+      });
+      notify(session.id, {
+        sessionUpdate: 'user_message_chunk',
+        content: { type: 'text', text: 'Reply with only the word PLAIN' },
+        _meta: { 'codebuddy.ai': { mode: 'history', offset: 0 } },
+      });
+      notify(session.id, {
+        sessionUpdate: 'agent_message_chunk',
+        content: { type: 'text', text: 'PLAIN' },
+        _meta: { 'codebuddy.ai': { mode: 'history', offset: 1 } },
+      });
+      notify(session.id, { sessionUpdate: 'session_info_update', _meta: { 'codebuddy.ai/historyReplay': 'end' } });
+      return;
+    }
+
+    if (message.method === 'session/resume') {
+      if (!requireAuth(message.id)) return;
+      const session = newSession();
+      // Measured key set: resume omits sessionId and multitaskOn, and replays nothing.
+      const full = sessionResult(session);
+      respond(message.id, { configOptions: full.configOptions, models: full.models, modes: full.modes });
+      return;
+    }
+
+    if (message.method === 'session/prompt') {
+      if (!requireAuth(message.id)) return;
+      const session = sessions.get(message.params?.sessionId);
+      if (!session) {
+        respondError(message.id, -32000, 'Session not found');
+        return;
+      }
+      void handlePrompt(message.id, message.params, session);
+      return;
+    }
+
+    if (message.method === 'session/set_model') {
+      // Measured: any id is echoed, known or not. Echo is a shape guard, not
+      // evidence that the model was accepted.
+      respond(message.id, { modelId: String(message.params?.modelId ?? '') });
+      return;
+    }
+
+    if (message.method === 'session/set_config_option') {
+      const session = sessions.get(message.params?.sessionId);
+      if (!session) {
+        respondError(message.id, -32000, 'Session not found');
+        return;
+      }
+      const configId = message.params?.configId;
+      const value = message.params?.value;
+      if (configId === 'mode') {
+        if (!MODE_IDS.includes(String(value))) {
+          respondError(message.id, -32603, 'Internal error', { details: `Invalid mode: ${String(value)}` });
+          return;
+        }
+        session.mode = String(value);
+      } else if (configId === 'model') {
+        session.modelId = String(value);
+      }
+      respond(message.id, { configOptions: configOptionsFor(session) });
+      notify(session.id, { sessionUpdate: 'config_option_update', configOptions: configOptionsFor(session) });
+      return;
+    }
+
+    if (message.method === 'session/set_mode') {
+      const session = sessions.get(message.params?.sessionId);
+      if (!session) {
+        respondError(message.id, -32000, 'Session not found');
+        return;
+      }
+      const modeId = message.params?.modeId;
+      if (typeof modeId !== 'string') {
+        // Measured: the field name is `modeId`; `{mode:...}` is -32602 here.
+        respondError(message.id, -32602, 'Invalid params', {
+          _errors: [], modeId: { _errors: ['Invalid input: expected string, received undefined'] },
+        });
+        return;
+      }
+      if (!MODE_IDS.includes(modeId)) {
+        // Measured: an out-of-whitelist value is -32603 and the current value
+        // does not change.
+        respondError(message.id, -32603, 'Internal error', { details: `Invalid mode: ${modeId}` });
+        notify(session.id, { sessionUpdate: 'config_option_update', configOptions: configOptionsFor(session) });
+        return;
+      }
+      session.mode = modeId;
+      respond(message.id, {});
+      notify(session.id, { sessionUpdate: 'current_mode_update', currentModeId: modeId });
+      notify(session.id, { sessionUpdate: 'config_option_update', configOptions: configOptionsFor(session) });
+      return;
+    }
+
+    // session/fork and every other unmeasured method: the real resident
+    // transport answers method-not-found; never invent a behaviour.
+    respondError(message.id, -32601, `"Method not found": ${message.method}`, { method: message.method });
+  };
+
+  process.stdin.setEncoding('utf8');
+  process.stdin.on('data', (chunk) => {
+    buffer += chunk;
+    let index;
+    while ((index = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, index).trim();
+      buffer = buffer.slice(index + 1);
+      if (!line) continue;
+      let message;
+      try {
+        message = JSON.parse(line);
+      } catch {
+        writeLine({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } });
+        continue;
+      }
+      handleMessage(message);
+    }
+  });
+  process.stdin.on('end', () => process.exit(0));
+};
+
+// ── Headless ────────────────────────────────────────────────────────────────
+
+const sessionRoot = () => path.join(HOME, '.codebuddy', 'fake-headless');
+const sessionFile = (id) => path.join(sessionRoot(), `${id}.json`);
+
+const loadHeadlessSession = (id) => {
+  if (!id || !existsSync(sessionFile(id))) return null;
+  try {
+    return JSON.parse(readFileSync(sessionFile(id), 'utf8'));
+  } catch {
+    return null;
+  }
+};
+const saveHeadlessSession = (state) => {
+  mkdirSync(sessionRoot(), { recursive: true });
+  writeFileSync(sessionFile(state.session_id), JSON.stringify(state));
+};
+
+const replyFor = (state, text) => {
+  const remembered = /Remember this word:\s*([A-Za-z0-9_-]+)/.exec(text)?.[1];
+  if (remembered) {
+    state.words.push(remembered);
+    return 'OK';
+  }
+  if (/What word did I ask you to remember\?/i.test(text)) return state.words[0] ?? 'NOTHING';
+  const onlyWord = /Reply with only the word\s+([A-Za-z0-9_-]+)/i.exec(text)?.[1];
+  if (onlyWord) return onlyWord;
+  return 'FAKE_CODEBUDDY_OK';
+};
+
+const resultRow = (state, resultText) => ({
+  type: 'result',
+  subtype: 'success',
+  is_error: false,
+  result: resultText,
+  uuid: randomUUID(),
+  session_id: state.session_id,
+  duration_ms: 12,
+  duration_api_ms: 11,
+  num_turns: 1,
+  total_cost_usd: 0,
+  usage: {
+    input_tokens: 10, output_tokens: 2, cache_creation_input_tokens: 0,
+    cache_read_input_tokens: 0, cache_creation: null, server_tool_use: null, service_tier: null,
+  },
+  permission_denials: [],
+  __timestamp: new Date().toISOString(),
+});
+
+const userRow = (text) => ({
+  id: randomUUID(),
+  timestamp: Date.now(),
+  type: 'message',
+  role: 'user',
+  content: [{ type: 'input_text', text }],
+  providerData: { agent: 'cli', conversationRequestId: randomUUID().replaceAll('-', '') },
+});
+
+const emitStreamTurn = (state, text, resultText) => {
+  const assistant = {
+    id: randomUUID(), type: 'message', role: 'assistant',
+    content: [{ type: 'output_text', text: resultText }], sessionId: state.session_id,
+  };
+  writeLine({ type: 'system', subtype: 'init', session_id: state.session_id });
+  writeLine({ type: 'system', subtype: 'status', status: 'running' });
+  writeLine({ type: 'system', subtype: 'usage_update', session_id: state.session_id });
+  writeLine({ type: 'assistant', message: assistant });
+  writeLine({ type: 'system', subtype: 'usage_update', session_id: state.session_id });
+  writeLine(resultRow(state, resultText));
+  writeLine({ type: 'file-history-snapshot', messageId: randomUUID(), timestamp: Date.now(), isSnapshotUpdate: false });
+};
+
+const runHeadless = (promptFromArgv) => {
+  const flagValue = (...names) => {
+    for (const name of names) {
+      const index = argv.indexOf(name);
+      if (index >= 0) return argv[index + 1];
+    }
+    return undefined;
+  };
+  const outputFormat = flagValue('--output-format') ?? 'text';
+  const streamInput = argv.includes('--input-format')
+    && flagValue('--input-format') === 'stream-json';
+  const resumeId = flagValue('-r', '--resume');
+  const explicitId = flagValue('--session-id');
+  const forkSession = argv.includes('--fork-session');
+  const resumeCreateMissing = argv.includes('--resume-create-missing');
+
+  // Measured: a logged-out -p exits 0 with EMPTY stdout and one stderr line.
+  if (!isAuthenticated()) {
+    process.stderr.write('Authentication required. Please use /login command to sign in to your account\n');
+    return;
+  }
+
+  let state;
+  if (resumeId) {
+    const found = loadHeadlessSession(resumeId);
+    if (!found) {
+      if (!resumeCreateMissing) {
+        // Measured: no conversation found is also rc=0 with empty stdout.
+        process.stderr.write(`No conversation found with session ID: ${resumeId}\n`);
+        return;
+      }
+      state = { session_id: resumeId, words: [], messages: [] };
+    } else if (forkSession && explicitId) {
+      // Measured: fork writes a NEW id and leaves the old session untouched.
+      state = { ...found, session_id: explicitId, messages: [...found.messages] };
+    } else {
+      state = { ...found, messages: [...found.messages] };
+    }
+  } else {
+    state = { session_id: explicitId ?? randomUUID(), words: [], messages: [] };
+  }
+
+  // Measured: SIGTERM on an in-flight `-p` turn is rc=0 with no output at all.
+  process.on('SIGTERM', () => process.exit(0));
+
+  const runTurn = (text) => {
+    const resultText = replyFor(state, text);
+    state.messages = [...state.messages, { role: 'user', text }, { role: 'assistant', text: resultText }];
+    saveHeadlessSession(state);
+    if (outputFormat === 'stream-json') {
+      emitStreamTurn(state, text, resultText);
+      return;
+    }
+    if (outputFormat === 'json') {
+      writeLine([userRow(text), {
+        id: randomUUID(), type: 'message', role: 'assistant',
+        content: [{ type: 'output_text', text: resultText }], sessionId: state.session_id,
+      }, resultRow(state, resultText)]);
+      return;
+    }
+    process.stdout.write(`${resultText}\n`);
+  };
+
+  if (streamInput) {
+    let inputBuffer = '';
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', (chunk) => {
+      inputBuffer += chunk;
+      let index;
+      while ((index = inputBuffer.indexOf('\n')) >= 0) {
+        const line = inputBuffer.slice(0, index).trim();
+        inputBuffer = inputBuffer.slice(index + 1);
+        if (!line) continue;
+        let message;
+        try {
+          message = JSON.parse(line);
+        } catch {
+          process.stderr.write('invalid stream input message\n');
+          process.exitCode = 1;
+          return;
+        }
+        const blocks = Array.isArray(message?.message?.content) ? message.message.content : [];
+        const text = blocks.filter((block) => block && block.type === 'text').map((block) => block.text).join('');
+        runTurn(text);
+      }
+    });
+    process.stdin.on('end', () => {
+      if (!process.exitCode) process.exitCode = 0;
+    });
+    return;
+  }
+
+  if (/\bFAKE_CODEBUDDY_SLOW\b/.test(promptFromArgv)) {
+    // Stay in flight; SIGTERM above exits 0 silently, exactly like the real CLI.
+    mkdirSync(sessionRoot(), { recursive: true });
+    writeFileSync(path.join(sessionRoot(), 'slow.ready'), '');
+    setInterval(() => {}, 1_000);
+    return;
+  }
+
+  runTurn(promptFromArgv ?? '');
+};
+
+// ── Dispatch ────────────────────────────────────────────────────────────────
+
+const printIndex = argv.findIndex((arg) => arg === '-p' || arg === '--print');
+if (argv.includes('--version') || argv.includes('-v')) {
+  process.stdout.write(`${VERSION}\n`);
+  process.exit(0);
+} else if (argv.includes('--acp') || argv[0] === 'acp') {
+  runAcp();
+} else if (printIndex >= 0) {
+  runHeadless(argv[printIndex + 1] ?? '');
+} else if (argv.includes('--input-format')) {
+  runHeadless('');
+} else {
+  process.stderr.write('Usage: fake-codebuddy --version | fake-codebuddy --acp | fake-codebuddy -p <prompt>\n');
+  process.exitCode = 2;
+}
