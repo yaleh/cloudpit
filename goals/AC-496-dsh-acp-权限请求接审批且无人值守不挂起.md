@@ -1,7 +1,7 @@
 ---
 id: AC-496
 title: DSH ACP 权限请求接审批且无人值守不挂起
-status: draft
+status: active
 kind: criterion
 goal: GOAL-060
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -13,4 +13,15 @@ expect: session/request_permission 的 allow-once 与 reject-once optionId
 origin: 2026-12-10 本会话基于 @deepseek-ai/dsh-acp/src/index.ts 的 approval/request
   映射与 Cloudpit agy approval broker 接缝核对；证据将写入
   docs/proposals/dsh-provider-integration.md。
+activatedAt: 2026-12-10T08:35:16.904Z
+statusLog:
+  - at: 2026-12-10T08:35:16.904Z
+    from: draft
+    to: active
+    actor: goal-cli
+    reason: ""
+fidelity:
+  verdict: not-evaluated
+  reason: no judge configured
+  at: 2026-12-10T08:35:16.904Z
 ---
