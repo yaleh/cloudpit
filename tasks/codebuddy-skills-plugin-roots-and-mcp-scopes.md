@@ -71,16 +71,6 @@ depends_on: []
 - server/shared/tests/architecture-ratchet.baseline.json
 - scripts/suite-duration-baseline.tsv
 
-## Blocker
-
-**2026-12-10T19:30:28.391Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=merge-develop: Auto-merging scripts/suite-duration-baseline.tsv
-CONFLICT (content): Merge conflict in scripts/suite-duration-baseline.tsv
-Automatic merge failed; fix conflicts and then commit the result.
-- run_id：wk-prod-anchor
-- session_id：bf72984f-bded-44fc-9458-937182f4d7d4
-
 ## Needs-Human
 
 **执行 2026-12-10T19:30:50.483Z — 连续修满重试上限仍不合格（标 needs-human）**
