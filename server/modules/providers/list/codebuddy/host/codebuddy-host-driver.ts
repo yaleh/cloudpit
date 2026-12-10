@@ -18,6 +18,7 @@ import {
 } from '@/modules/providers/list/codebuddy/acp/codebuddy-acp-transport.js';
 import {
   adoptCodebuddySessionResult,
+  applyCodebuddyTurnSelection,
   type CodebuddyModelRecorder,
 } from '@/modules/providers/list/codebuddy/host/codebuddy-model-recording.js';
 import {
@@ -365,6 +366,7 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
       lastOutcome: session.lastOutcome,
       availableCommands: session.availableCommands,
       replayedMessages: session.lastReplay.messages.length,
+      modelId: session.modelId,
     };
   }
 
@@ -560,6 +562,7 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
       const connection = this.connectionFor(host.hostId);
       providerSessionId = await this.ensureProviderSession(connection, session, turn, writer);
       active.providerSessionId = providerSessionId;
+      await applyCodebuddyTurnSelection((method, params) => connection.request(method, params), session, turn.options ?? {}, writer);
       void connection.request('session/prompt', {
         sessionId: providerSessionId,
         prompt: [{ type: 'text', text: turn.command }],

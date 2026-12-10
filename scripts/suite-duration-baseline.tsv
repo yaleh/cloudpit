@@ -301,6 +301,7 @@
 1314	server/modules/voice-realtime/tests/voice-realtime-live-executor.false-forms.test.ts
 1297	server/modules/observation/tests/observation-routes.test.ts
 1285	server/modules/observation/tests/architecture-delta.test.ts
+1221	server/modules/providers/tests/codebuddy-resident-selection.test.ts
 1176	server/shared/tests/cloudpit-goal-exit-gate.test.ts
 1160	server/modules/voice-realtime/tests/voice-realtime-tts-cache.test.ts
 1154	server/modules/mcp-gateway/tests/mcp-changes-cursor-bounds.test.ts

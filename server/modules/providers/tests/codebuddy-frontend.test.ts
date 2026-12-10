@@ -47,11 +47,21 @@ const CODEBUDDY_PERMISSION_MODES = [
   'fullAccess',
 ] as const;
 
+/**
+ * The first-paint mirror's order. `bypassPermissions` leads because the mode
+ * resolver falls back to the list's first entry until the capability matrix
+ * loads, and a codebuddy resident must not open on the asking mode.
+ */
+const CODEBUDDY_FALLBACK_MODES = [
+  'bypassPermissions',
+  ...CODEBUDDY_PERMISSION_MODES.filter((mode) => mode !== 'bypassPermissions'),
+] as const;
+
 /** The proposal §6 matrix, transcribed. Any drift in either direction reds this. */
 const EXPECTED_CAPABILITIES = {
   provider: 'codebuddy',
   permissionModes: [...CODEBUDDY_PERMISSION_MODES],
-  defaultPermissionMode: 'default',
+  defaultPermissionMode: 'bypassPermissions',
   supportsImages: true,
   supportsFiles: false,
   supportsAbort: true,
@@ -91,11 +101,13 @@ test('(a) the capability row is the proposal §6 matrix, field by field', () => 
   assert.equal(capabilities.supportsImages, true, 'three independent image readings (proposal §2.1, §2.2, §6)');
 });
 
-test('(b) the permission picker cycles the seven advertised modes and defaults to default', () => {
+test('(b) the permission picker cycles the seven advertised modes and defaults to bypass', () => {
   const capabilities = providerCapabilitiesService.getProviderCapabilities('codebuddy');
 
   assert.deepEqual(capabilities.permissionModes, [...CODEBUDDY_PERMISSION_MODES]);
-  assert.equal(capabilities.defaultPermissionMode, 'default');
+  // The resident posture (Claude/Codex/agy pin the same): nobody is attached to
+  // answer an approval in a process that outlives the page.
+  assert.equal(capabilities.defaultPermissionMode, 'bypassPermissions');
   assert.ok(
     capabilities.permissionModes.includes(capabilities.defaultPermissionMode),
     'the default must be one of the modes the picker can cycle',
@@ -110,7 +122,7 @@ test('(c) the first-paint mirror and the mode vocabulary carry the same seven mo
   const fallbackLine = state.match(/^\s*codebuddy:\s*\[([^\]]*)\],/m)?.[1];
   assert.ok(fallbackLine, 'FALLBACK_PERMISSION_MODES must declare a codebuddy row');
   const fallbackModes = [...fallbackLine.matchAll(/'([^']+)'/g)].map((match) => match[1]);
-  assert.deepEqual(fallbackModes, [...CODEBUDDY_PERMISSION_MODES]);
+  assert.deepEqual(fallbackModes, [...CODEBUDDY_FALLBACK_MODES]);
 
   const types = read('src/shared/types/chatMessages.ts');
   for (const mode of CODEBUDDY_PERMISSION_MODES) {

@@ -188,6 +188,92 @@ export function readCodebuddyAvailableCommands(
   return commands;
 }
 
+/** One model id a `session/new` / `session/load` reply advertises. */
+export type CodebuddyAdvertisedModel = { id: string; name?: string };
+
+/** What one `session/new` / `session/load` reply said the conversation runs on. */
+export type CodebuddySessionSelectionReading = {
+  /** The ids `set_model` may be handed, or null when the reply omitted `models`. */
+  availableModels: CodebuddyAdvertisedModel[] | null;
+  /** The model the reply says is current; the fallback target for an unadvertised id. */
+  currentModelId: string | null;
+  /** The mode ids the reply advertises, or null when it omitted `modes`. */
+  availableModes: string[] | null;
+  /** The mode the reply says is current. */
+  currentModeId: string | null;
+};
+
+/**
+ * Reads the selection a session-result reply carries.
+ *
+ * Both `session/new` and `session/load` answer this shape (the load reply omits
+ * only `sessionId`). A missing array answers null (catalog unknown), never `[]`
+ * (catalog empty), because the two call for different decisions: an unknown list
+ * is not permission to hand `set_model` an id the session never named.
+ */
+export function readCodebuddySessionSelection(result: unknown): CodebuddySessionSelectionReading {
+  const record = isRecord(result) ? result : {};
+  const models = isRecord(record.models) ? record.models : null;
+  const modes = isRecord(record.modes) ? record.modes : null;
+
+  let availableModels: CodebuddyAdvertisedModel[] | null = null;
+  if (Array.isArray(models?.availableModels)) {
+    const seen = new Set<string>();
+    availableModels = [];
+    for (const entry of models.availableModels) {
+      if (!isRecord(entry)) continue;
+      const id = readString(entry, 'modelId');
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      const name = readString(entry, 'name');
+      availableModels.push(name ? { id, name } : { id });
+    }
+  }
+
+  let availableModes: string[] | null = null;
+  if (Array.isArray(modes?.availableModes)) {
+    const seen = new Set<string>();
+    availableModes = [];
+    for (const entry of modes.availableModes) {
+      if (!isRecord(entry)) continue;
+      const id = readString(entry, 'id');
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      availableModes.push(id);
+    }
+  }
+
+  return {
+    availableModels,
+    currentModelId: models ? readString(models, 'currentModelId') : null,
+    availableModes,
+    currentModeId: modes ? readString(modes, 'currentModeId') : null,
+  };
+}
+
+/**
+ * The visible warning an unadvertised model rides.
+ *
+ * A resident turn still runs — on the model the session already holds — so this
+ * is a `status` row, not an error: the user sees that their pick was not
+ * applied instead of silently running (and billing) on another model.
+ */
+export function codebuddyModelFallbackFrame(input: {
+  sessionId: string;
+  requestedModel: string;
+  resolvedModel: string;
+}): NormalizedMessage {
+  return createNormalizedMessage({
+    kind: 'status',
+    status: 'model_fallback',
+    provider: PROVIDER,
+    sessionId: input.sessionId,
+    content: `Model "${input.requestedModel}" is not advertised by the live CodeBuddy ACP session; using "${input.resolvedModel}".`,
+    requestedModel: input.requestedModel,
+    resolvedModel: input.resolvedModel,
+  });
+}
+
 /**
  * Turns one `session/update` body into zero or more normalized messages.
  *

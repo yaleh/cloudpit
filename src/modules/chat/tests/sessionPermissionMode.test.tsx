@@ -4,7 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import { resetChatDrafts } from '@/shared/api/chatDrafts';
-import { resetUserPreferences } from '@/shared/settings/userSettings';
+import { resetUserPreferences, writeUserPreference } from '@/shared/settings/userSettings';
 import type { Project, ProjectSession } from '@/shared/types';
 
 /**
@@ -275,4 +275,32 @@ test('全新聊天：模式只留在内存，并随首条消息发出', async ()
     [],
     'nothing about a new chat\'s pick is written to storage',
   );
+});
+
+test('codebuddy 新聊天默认 bypassPermissions（resident 姿态，能力矩阵未加载时同）', async () => {
+  // The capability mock above carries only claude, so codebuddy resolves from
+  // FALLBACK_PERMISSION_MODES: its first entry is the default. This is the
+  // first-paint posture a codebuddy resident is opened under.
+  writeUserPreference('selectedProvider', 'codebuddy');
+
+  const { result } = await renderProviderState(null);
+
+  await waitFor(() => {
+    assert.equal(result.current.provider, 'codebuddy');
+  });
+  await waitFor(() => {
+    assert.equal(result.current.permissionMode, 'bypassPermissions');
+  });
+  // The asking mode is still available: the default is a default, not a removal.
+  assert.ok(result.current.availablePermissionModes.includes('default'));
+
+  // Sending the first message carries it, which is what makes the resident
+  // process open under bypass instead of falling back to the CLI's asking mode.
+  const { result: wired } = await renderWiredChat(null);
+  await waitFor(() => {
+    assert.equal(wired.current.providerState.provider, 'codebuddy');
+  });
+  await waitFor(() => {
+    assert.equal(wired.current.providerState.permissionMode, 'bypassPermissions');
+  });
 });

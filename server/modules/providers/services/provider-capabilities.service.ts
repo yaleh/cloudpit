@@ -335,7 +335,12 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // exit code can be trusted — unauthenticated `-p` exits 0).
     provider: 'codebuddy',
     permissionModes: ['default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions', 'fullAccess'],
-    defaultPermissionMode: 'default',
+    // The resident posture every other resident driver pins (Claude/Codex/agy):
+    // a `codebuddy --acp` process may outlive the page, and nobody would be
+    // there to answer an approval. The composer resolves its first mode from
+    // this value, so a resident turn carries `bypassPermissions` explicitly
+    // while a user who picks "Always Ask" still sends `default` and is obeyed.
+    defaultPermissionMode: 'bypassPermissions',
     // Measured three ways (proposal §6): initialize promptCapabilities.image,
     // 17/17 model _meta.supportsImages, and a real image turn.
     supportsImages: true,

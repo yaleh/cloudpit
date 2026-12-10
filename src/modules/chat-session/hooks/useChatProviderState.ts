@@ -69,8 +69,11 @@ const FALLBACK_PERMISSION_MODES: Record<LLMProvider, PermissionMode[]> = {
   codex: ['default', 'acceptEdits', 'bypassPermissions'],
   opencode: ['default', 'acceptEdits', 'bypassPermissions', 'plan'],
   agy: ['default', 'acceptEdits', 'plan'], // mirrors PROVIDER_CAPABILITIES.agy
-  // Mirrors PROVIDER_CAPABILITIES.codebuddy: the seven `session/new` modes in their advertised order.
-  codebuddy: ['default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions', 'fullAccess'],
+  // Mirrors PROVIDER_CAPABILITIES.codebuddy. `bypassPermissions` is FIRST on
+  // purpose: before the capability matrix loads, `getDefaultPermissionMode` is
+  // this list's first entry, and a codebuddy resident process must not open on
+  // the asking mode. The remaining six keep the runtime's advertised order.
+  codebuddy: ['bypassPermissions', 'default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'fullAccess'],
   // M0 measured no permission-mode vocabulary; ACP permission requests are
   // inferred but the approval bridge is M2b, so the neutral default is the only
   // mode the runtime advertises.

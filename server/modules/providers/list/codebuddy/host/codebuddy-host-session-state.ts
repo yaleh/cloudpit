@@ -1,4 +1,5 @@
 import type { CodebuddyAcpLaunch } from '@/modules/providers/list/codebuddy/acp/codebuddy-acp-transport.js';
+import type { CodebuddyAdvertisedModel } from '@/modules/providers/list/codebuddy/acp/codebuddy-acp-normalize.js';
 import type { NormalizedMessage, ProviderCommand, ProviderRuntimeWriter } from '@/shared/types.js';
 import { isRecord } from '@/shared/utils.js';
 
@@ -55,6 +56,8 @@ export type CodebuddyResidentSessionReading = {
   lastOutcome: string | null;
   availableCommands: ProviderCommand[] | null;
   replayedMessages: number;
+  /** The model this conversation's resident turns last put it on, or null. */
+  modelId: string | null;
 };
 
 export type ResidentSession = {
@@ -72,6 +75,14 @@ export type ResidentSession = {
   lastStopReason: string | null;
   lastOutcome: string | null;
   availableCommands: ProviderCommand[] | null;
+  /** The model a turn selected via `set_model`; null until one did. */
+  modelId: string | null;
+  /** The model catalog the last `session/new`/`session/load` reply advertised. */
+  availableModels: CodebuddyAdvertisedModel[] | null;
+  /** The model the last reply reported as current (the fallback target). */
+  advertisedCurrentModelId: string | null;
+  /** The mode the ACP session last held (reported by the reply or set by a turn). */
+  permissionMode: string | null;
   replay: ReplayState | null;
   lastReplay: CodebuddyReplayReading;
 };
@@ -109,6 +120,10 @@ export function createResidentSession(input: {
     lastStopReason: null,
     lastOutcome: null,
     availableCommands: null,
+    modelId: null,
+    availableModels: null,
+    advertisedCurrentModelId: null,
+    permissionMode: null,
     replay: null,
     lastReplay: { totalItems: null, messages: [] },
   };

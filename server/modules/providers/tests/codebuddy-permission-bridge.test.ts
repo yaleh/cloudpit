@@ -233,7 +233,14 @@ const framesOfKind = (writer: { frames: Frame[] }, kind: string): Frame[] =>
 const permissionFrame = (writer: { frames: Frame[] }): Frame | null =>
   writer.frames.find((frame) => frame.kind === 'permission_request') ?? null;
 
-const turn = (text: string, cwd: string) => ({ command: text, options: { cwd } });
+// These arms exist to exercise the approval path, so each turn states the
+// asking mode explicitly: a resident turn that carries no mode now defaults to
+// `bypassPermissions` (nobody is attached to answer), which would correctly
+// skip every request this file is about.
+const turn = (text: string, cwd: string) => ({
+  command: text,
+  options: { cwd, permissionMode: 'default' },
+});
 
 /** Parses the frames the driver wrote to the child's stdin. */
 const writtenFrames = (written: string[]): WrittenFrame[] =>

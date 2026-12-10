@@ -74,28 +74,52 @@ const readCredential = () => {
 };
 const isAuthenticated = () => readCredential() !== null;
 
+/**
+ * The whitelist `session/set_mode` validates against is the seven-id vocabulary
+ * the real 2.190.0 session advertises. It deliberately stays WIDE while the
+ * ADVERTISED list below is narrow: a criterion that only needs the default and
+ * bypass rows must not make `set_mode plan` (a measured arm elsewhere) illegal.
+ */
 const MODE_IDS = ['default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions', 'fullAccess'];
+
+const MODE_LIBRARY = {
+  default: { id: 'default', name: 'Always Ask', description: 'Prompts for permission on first use of each tool' },
+  acceptEdits: { id: 'acceptEdits', name: 'Accept Edits', description: 'Automatically accepts file edit permissions for the session' },
+  plan: { id: 'plan', name: 'Plan', description: 'Claude can analyze but not modify files or execute commands' },
+  auto: { id: 'auto', name: 'Auto', description: 'An AI reviewer checks each action that would otherwise ask for approval' },
+  dontAsk: { id: 'dontAsk', name: "Don't Ask", description: 'Never shows permission prompts' },
+  bypassPermissions: { id: 'bypassPermissions', name: 'Bypass Permissions', description: 'Skips all permission prompts' },
+  fullAccess: { id: 'fullAccess', name: 'Full Access', description: 'Skips ALL permission checks including dangerous commands' },
+};
+
+const MODEL_LIBRARY = {
+  hy4std: { modelId: 'hy4std', name: 'Hy4', description: 'x0.29 credits', _meta: { supportsImages: true, supportsReasoning: true, credits: 'x0.29 credits', maxInputTokens: 960000, effortOptions: [{ value: 'high', name: 'High' }] } },
+  'glm-5.4': { modelId: 'glm-5.4', name: 'GLM 5.4', description: 'x0.29 credits', _meta: { supportsImages: true, supportsReasoning: true, credits: 'x0.29 credits', maxInputTokens: 960000, effortOptions: [{ value: 'high', name: 'High' }] } },
+  'hy4flash-free': { modelId: 'hy4flash-free', name: 'Hy4 flash', description: 'x0.00 credits', _meta: { supportsImages: true, supportsReasoning: true, credits: 'x0.00 credits', maxInputTokens: 960000, effortOptions: [{ value: 'high', name: 'High' }] } },
+  hy4flash: { modelId: 'hy4flash', name: 'Hy4 flash', description: 'x0.03 credits', _meta: { supportsImages: true, supportsReasoning: true, credits: 'x0.03 credits', maxInputTokens: 960000, effortOptions: [{ value: 'high', name: 'High' }] } },
+};
+
+/** Reads a comma-separated id list; a blank/absent variable keeps the default. */
+const readIdsEnv = (name, fallback) => {
+  const raw = process.env[name];
+  if (typeof raw !== 'string' || raw.trim() === '') return fallback;
+  const ids = raw.split(',').map((value) => value.trim()).filter(Boolean);
+  return ids.length > 0 ? ids : fallback;
+};
+
+// The advertised rows are what a criterion drives the selection arms against;
+// the measured default session announces hy4std + glm-5.4 under default+bypass.
+const ADVERTISED_MODEL_IDS = readIdsEnv('FAKE_CODEBUDDY_MODELS', ['hy4std', 'glm-5.4']);
+const ADVERTISED_MODE_IDS = readIdsEnv('FAKE_CODEBUDDY_MODES', ['default', 'bypassPermissions']);
 
 const MODES = {
   currentModeId: 'default',
-  availableModes: [
-    { id: 'default', name: 'Always Ask', description: 'Prompts for permission on first use of each tool' },
-    { id: 'acceptEdits', name: 'Accept Edits', description: 'Automatically accepts file edit permissions for the session' },
-    { id: 'plan', name: 'Plan', description: 'Claude can analyze but not modify files or execute commands' },
-    { id: 'auto', name: 'Auto', description: 'An AI reviewer checks each action that would otherwise ask for approval' },
-    { id: 'dontAsk', name: "Don't Ask", description: 'Never shows permission prompts' },
-    { id: 'bypassPermissions', name: 'Bypass Permissions', description: 'Skips all permission prompts' },
-    { id: 'fullAccess', name: 'Full Access', description: 'Skips ALL permission checks including dangerous commands' },
-  ],
+  availableModes: ADVERTISED_MODE_IDS.map((id) => MODE_LIBRARY[id] ?? { id, name: id }),
 };
 
 const MODELS = {
-  availableModels: [
-    { modelId: 'hy4std', name: 'Hy4', description: 'x0.29 credits', _meta: { supportsImages: true, supportsReasoning: true, credits: 'x0.29 credits', maxInputTokens: 960000, effortOptions: [{ value: 'high', name: 'High' }] } },
-    { modelId: 'hy4flash-free', name: 'Hy4 flash', description: 'x0.00 credits', _meta: { supportsImages: true, supportsReasoning: true, credits: 'x0.00 credits', maxInputTokens: 960000, effortOptions: [{ value: 'high', name: 'High' }] } },
-    { modelId: 'hy4flash', name: 'Hy4 flash', description: 'x0.03 credits', _meta: { supportsImages: true, supportsReasoning: true, credits: 'x0.03 credits', maxInputTokens: 960000, effortOptions: [{ value: 'high', name: 'High' }] } },
-  ],
-  currentModelId: 'hy4std',
+  availableModels: ADVERTISED_MODEL_IDS.map((id) => MODEL_LIBRARY[id] ?? { modelId: id, name: id }),
+  currentModelId: ADVERTISED_MODEL_IDS[0] ?? null,
 };
 
 const configOptionsFor = (state) => [
