@@ -29,9 +29,10 @@ The delivered fixture and fake reproduce the measured ACP contract from a clean 
 
 ## Touches
 - `tasks/dsh-provider-m0-measured-contract.md`
-- `docs/proposals/dsh-provider-integration.md`
+- `server/shared/types/provider-message.ts`
+- `server/shared/types/interfaces.ts`
+- `server/modules/providers/provider.registry.ts`
+- `server/modules/providers/list/dsh/provider.ts (new)`
+- `server/modules/providers/list/dsh/acp/driver.ts (new)`
 - `server/modules/providers/tests/dsh-contract.test.ts`
-- `server/modules/providers/tests/fixtures/fake-dsh.mjs (new)`
-- `server/modules/providers/tests/fixtures/dsh-acp-session.jsonl (new)`
-- `server/modules/providers/tests/fixtures/dsh-acp-config.json (new)`
 - `server/modules/providers/tests/fixtures/dsh-contract-helpers.ts (new)`
