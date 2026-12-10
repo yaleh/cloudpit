@@ -58,3 +58,11 @@ goal_ac: AC-492
 - 验收期间发现并修复的两个接线缺口：HTTP provider 门不接受 `codebuddy`（真实 app 无法建会话行，400 UNSUPPORTED_PROVIDER）；resident host 用服务器 cwd 启动 `codebuddy --acp`，转写落到安装目录 slug、`jsonl_path` 为 null（改为用会话项目目录作子进程 cwd）。二文件已进 Touches。
 - 仍是 not-evaluated（不得当成已支持）：文件/资源附件（`supportsFiles` false）；`thought_level`/`--effort` 真实 reasoning 花费（`supportsEffort` false）；`allow_always`/`kind:"accept"` 会话级白名单（只测单次 allow/reject）；同步器对 `memory/`、`tool-results/` 的排除（本轮无端到端读数）；**运行期模型目录**：`session/new` 的 `models.availableModels` 未被记录，composer 无模型列表（本次新增缺口，未修复也未冒充）。
 - 该轴仍暗,理由:本次只补 HTTP provider 枚举与 spawn cwd 透传，未改架构分层/依赖图，无可测的 L_D/L_G 读数
+
+## Blocker
+
+**2026-12-10T09:50:58.049Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/modules/providers/provider.routes.ts 1217→1222 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：821c285a-356b-4791-b911-bb18eac6a167
