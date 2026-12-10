@@ -52,6 +52,12 @@ goal_ac: AC-491
 - UI 附件策略（Plan 5）：composer 现在从能力表派生 `'all' | 'images' | 'none'`。codebuddy 的 `supportsFiles:false, supportsImages:true` 得到 `'images'`：picker 只接受 `image/*`，拖入/粘贴的非图片附件被拒绝并显示原因；`'none'`（agy）隐藏附件入口。没有把「图片可发」当成「文件可传」的入口。分叉入口继续由 `supportsSessionForking:false` 关闭，自定义模型表单由 descriptor 关闭。
 - 未测项保持 false：`supportsEffort`、`supportsMessageEditing`、`supportsFiles`，以及 residentFeatures 里的 `unattendedTurns/addressable/inputWhileBusy/cancelQueuedInput/backgroundTasks/authoritativeLeases/remoteControl` 全部 not-evaluated。
 
+### 第二轮（suite-red 修复）实测
+- `architecture-ratchet.test.ts`：上一轮 ChatComposer 1759→1769 的越线已消除——ChatComposer 保持 1759 行（条件包装不新增行）；附件策略推导抽到叶子模块 `src/shared/utils/attachmentPolicy.ts`，`useChatProviderState` / `useChatComposerState` / `ChatInterface` 只传递结果。剩下三处不可避免的增长按 AC-394 的 RECORDED CHANGE 格式写入 `architecture-ratchet.baseline.json` 的 note 与条目（useChatProviderState 1440→1447、useChatComposerState 1365→1367、ChatInterface 1783→1786），重跑 `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → 6/6 通过；merge develop 后复测仍 6/6。
+- `inlineQuoteChip.test.tsx`：codebuddy 新增 4 个键（`messageTypes.codebuddy`、权限模式 `dontAsk`/`fullAccess`、`providerSelection.readyPrompt.codebuddy`）进入 en/zh-CN，按既定做法重测 key-set digests（EN `610f2ed9…1688`，ZH `b051acc0…8eae`）；`npx vitest run src/modules/chat/tests/inlineQuoteChip.test.tsx` → 5/5 通过（merge develop 后 digest 不变）。
+- `model-gateway-end-to-end.test.ts`：判定为与本任务无关的既有 flake，未改。受控 A/B：把本任务的两个 server 文件临时回退到 develop 版本，同一 worktree 仍红；另起干净的 develop detached worktree 连续 3 次运行，其中 2 次红在同一条 (d) `forged options.env`（`request still reached the mock`）、1 次 5/5 绿；本树 standalone 为 4/5（仅 (d)），SDK 报 `[ede_diagnostic] result_type=user`。该文件不在 Touches，文件头也禁止放宽其中断言。
+- 本轮复测：`npm run typecheck` 三分支 exit 0；`npx oxlint` 改动文件 exit 0（只有既有 warning）；`npx vitest run` 四个 chat 夹具 + `src/modules/chat-composer/tests` 共 71/71 通过；`npx tsx --test server/modules/providers/tests/codebuddy-frontend.test.ts` 5/5 通过。
+
 ## 架构轴（ADR-007）
 该轴仍暗,理由:本任务只落能力表与前端表格/渲染门，未拆分包边界或新增跨模块依赖边，L_D/L_G 无 before/after 可比读数
 
@@ -60,12 +66,15 @@ goal_ac: AC-491
 - server/modules/providers/services/provider-capabilities.service.ts
 - server/modules/providers/list/codebuddy/codebuddy.provider.ts
 - server/modules/providers/tests/codebuddy-frontend.test.ts (new)
+- server/shared/tests/architecture-ratchet.baseline.json
 - src/shared/constants.ts
 - src/shared/types/providerModels.ts
 - src/shared/types/chatMessages.ts
 - src/shared/settings/selectedProvider.ts
 - src/shared/settings/userSettings.ts
 - src/shared/utils/providerDisplay.ts
+- src/shared/utils/attachmentPolicy.ts (new)
+- src/shared/utils/index.ts
 - src/shared/ui/logos/providerLogos.ts
 - src/shared/ui/logos/CodebuddyLogo.tsx (new)
 - src/shared/tests/codebuddy-descriptor.test.tsx (new)
@@ -81,6 +90,7 @@ goal_ac: AC-491
 - src/modules/chat/tests/residentStatusBarClearsTranscript.test.tsx
 - src/modules/chat/tests/workSegmentExpansionPersistence.test.tsx
 - src/modules/chat/tests/workSegmentKeyStability.test.tsx
+- src/modules/chat/tests/inlineQuoteChip.test.tsx
 - src/modules/mcp/McpServers.tsx
 - src/modules/provider-auth/hooks/useProviderAuthStatus.ts
 - src/modules/settings/tabs/agents-settings/AgentsSettingsTab.tsx
@@ -104,8 +114,4 @@ goal_ac: AC-491
 
 ## Blocker
 
-**2026-12-10T08:25:16.730Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat-composer/composer/ChatComposer.tsx 1759→1769 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/providers/tests/model-gateway-end-to-end.test.ts,server/shared/tests/architecture-ratchet.test.ts,src/modules/chat/tests/inlineQuoteChip.test.tsx,server/modules/providers/tests/model-gateway-end-to-end.test.ts,server/shared/tests/architecture-ratchet.test.ts,src/modules/chat/tests/inlineQuoteChip.test.tsx changed=-]
-- run_id：wk-prod-anchor
-- session_id：e760af05-d905-426e-9f3c-bc9b143e56cb
+（2026-12-10T08:25:16Z 的 exited-not-landed 记录：fan-in suite 红在 architecture-ratchet / inlineQuoteChip / model-gateway 三处。前两处已在本轮修复并复测通过；model-gateway 的 (d) 经受控 A/B 判定为 develop 也可复现的既有 flake，详见「第二轮（suite-red 修复）实测」。）
