@@ -3,6 +3,7 @@ import { AgyMcpProvider } from '@/modules/providers/list/agy/agy-mcp.provider.js
 import { AgyProviderModels } from '@/modules/providers/list/agy/agy-models.provider.js';
 import { AgyShellProvider } from '@/modules/providers/list/agy/agy-shell.provider.js';
 import { AgySkillsProvider } from '@/modules/providers/list/agy/agy-skills.provider.js';
+import { AgyTokenUsageProvider } from '@/modules/providers/list/agy/agy-token-usage.provider.js';
 import { AgyHostDriver, type AgyHostDriverOptions } from '@/modules/providers/list/agy/host/agy-host-driver.provider.js';
 import { readAgyAvailableCommandsUnion } from '@/modules/providers/list/agy/host/agy-resident-state.js';
 import { AgySessionSynchronizer } from '@/modules/providers/list/agy/sessions/agy-session-synchronizer.provider.js';
@@ -28,26 +29,7 @@ import type {
   IProviderSkills,
   IProviderSessions,
   IProviderTokenUsage,
-  ProviderTokenUsageReading,
 } from '@/shared/interfaces.js';
-
-/**
- * agy reports token usage on its transcript rows, but the usage service is not
- * part of the read-facet milestone; the reading is explicitly `unsupported`
- * rather than a fabricated zero-spend snapshot.
- */
-const agyTokenUsage: IProviderTokenUsage = {
-  readSessionUsage(): ProviderTokenUsageReading {
-    return {
-      used: 0,
-      inputTokens: 0,
-      outputTokens: 0,
-      breakdown: { input: 0, output: 0 },
-      unsupported: true,
-      message: 'Antigravity token usage is not read in M1.',
-    };
-  },
-};
 
 /**
  * The resident-only runtime face for agy.
@@ -106,7 +88,12 @@ export class AgyProvider extends AbstractProvider {
   readonly sessions: IProviderSessions = new AgySessionsProvider();
   readonly sessionSynchronizer: IProviderSessionSynchronizer = new AgySessionSynchronizer();
   readonly shell: IProviderShell = new AgyShellProvider();
-  readonly tokenUsage: IProviderTokenUsage = agyTokenUsage;
+  /**
+   * Historical usage: the whole session and newest request aggregated from the
+   * session's transcript rows (the live `usage_update` frame is a separate,
+   * realtime channel the composer merges with this reading).
+   */
+  readonly tokenUsage: IProviderTokenUsage = new AgyTokenUsageProvider();
 
   /**
    * The commands the live ACP server advertised for its resident sessions.

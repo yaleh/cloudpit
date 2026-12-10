@@ -4,6 +4,7 @@ import { renderHook } from '@testing-library/react';
 import { test } from 'vitest';
 
 import { useChatRealtimeHandlers } from '@/modules/chat-session';
+import { pickFresherTokenUsage } from '@/modules/chat-session';
 import type { ServerEvent, ProjectSession } from '@/shared/types';
 import type { SessionStore } from '@/modules/chat-session';
 
@@ -115,4 +116,34 @@ test('forwards a cumulative reading with its scope and observedAt intact', () =>
     cumulative: { inputTokens: 2_000, outputTokens: 400, totalTokens: 2_400 },
     lastRequest: { inputTokens: 700, outputTokens: 120, totalTokens: 820 },
   });
+});
+
+// agy's historical `/token-usage` reading now carries the transcript's own
+// `observedAt` (the newest planner step's `created_at`). That timestamp is what
+// keeps the freshly-opened page's history reading from rewinding a live
+// `usage_update` frame that already describes a newer turn — and lets a newer
+// history page correct an older frame.
+test('an older agy historical reading cannot displace a newer live reading', () => {
+  type Reading = Record<string, unknown>;
+  const live: Reading = {
+    used: 48_999,
+    total: 200_000,
+    contextOccupancy: { used: 48_999, total: 200_000 },
+    observedAt: '2026-12-11T10:00:00.000Z',
+  };
+  const staleHistory = {
+    used: 47_000,
+    total: 200_000,
+    sessionSpend: { inputTokens: 39_386_398, outputTokens: 333_527 },
+    observedAt: '2026-12-11T09:00:00.000Z',
+  };
+  const newerHistory = {
+    used: 49_100,
+    total: 200_000,
+    contextOccupancy: { used: 49_100, total: 200_000 },
+    observedAt: '2026-12-11T10:00:01.000Z',
+  };
+
+  assert.equal(pickFresherTokenUsage(live, staleHistory), live);
+  assert.equal(pickFresherTokenUsage(live, newerHistory), newerHistory);
 });
