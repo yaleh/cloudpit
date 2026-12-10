@@ -58,17 +58,3 @@ The reader and synchronizer are exercised through the provider read path with sa
 
 - Merged `develop` (`c19bb95f6`) into the task branch; the two directory-ratchet baselines were union-resolved: the manifest now carries both `modules/providers/list/dsh/acp` (M2 resident ACP, landed on develop) and `modules/providers/list/dsh/sessions` (M3), so `directoryManifest/nodeCount` is 125 and `GATE_DIRECTORY_PIN` matches.
 - Re-verified after the union: task test 8/8; `npm run typecheck` exit 0; `server-import-cycle-budget` + `cloudpit-goal-exit-gate` + `architecture-ratchet` 23/23 pass.
-
-## Blocker
-
-**2026-12-10T11:16:54.800Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=merge-develop: Auto-merging server/shared/tests/cloudpit-goal-exit-gate.baseline.json
-CONFLICT (content): Merge conflict in server/shared/tests/cloudpit-goal-exit-gate.baseline.json
-Auto-merging server/shared/tests/cloudpit-goal-exit-gate.test.ts
-Auto-merging server/shared/tests/server-import-cycle-budget.baseline.json
-CONFLICT (content): Merge conflict in server/shared/tests/server-import-cycle-budget.baseline.json
-Auto-merging server/shared/tests/server-import-cycle-budget.test.ts
-Automatic merge failed; fix conflicts and then commit the result.
-- run_id：wk-prod-anchor
-- session_id：b5b4a93d-1182-4c44-a62b-1666d88344a1
