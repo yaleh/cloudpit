@@ -1228,10 +1228,7 @@ const buildVoiceRealtimeSeams = (input: {
     // phrases and the model's own reply are spoken on the spot. Unset (the shipped state) keeps the
     // cloud leaf and its cache.
     const ttsLocalEnabled = (process.env[VOICE_REALTIME_TTS_LOCAL_ENV] ?? '').trim() !== '';
-    const ttsLocalDir = resolveLocalTtsModelDir({
-        envDir: process.env[VOICE_REALTIME_TTS_LOCAL_DIR_ENV],
-        homeDir: os.homedir(),
-    });
+    const ttsLocalDir = resolveLocalTtsModelDir({ envDir: process.env[VOICE_REALTIME_TTS_LOCAL_DIR_ENV], homeDir: os.homedir() });
     const ttsLocalSid = parseLocalTtsSid(process.env[VOICE_REALTIME_TTS_LOCAL_SID_ENV]);
     if (ttsLocalEnabled) {
         input.log?.(`narrator TTS: local Kokoro (dir=${ttsLocalDir}, sid=${ttsLocalSid})`);
