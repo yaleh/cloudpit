@@ -132,7 +132,7 @@ test('the registry mounts agy with every read facet and the resident host driver
   assert.equal(providerCapabilitiesService.resolveDefaultLifecycleMode('agy'), 'resident');
   assert.ok(provider.hostDriver, 'M2 mounts the resident ACP host driver');
   const capabilities = providerCapabilitiesService.getProviderCapabilities('agy');
-  assert.equal(capabilities.supportsTokenUsage, false);
+  assert.equal(capabilities.supportsTokenUsage, true);
   assert.equal(capabilities.supportsSessionForking, false);
   assert.ok(
     providerCapabilitiesService

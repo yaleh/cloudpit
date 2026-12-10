@@ -1,7 +1,7 @@
 ---
 id: codebuddy-live-token-budget-and-usage
 title: codebuddy 实时 token_budget + 历史 token usage 读面
-status: todo
+status: ready
 labels:
   - feature
 parent: null

@@ -44,6 +44,7 @@ import {
 } from '@/modules/providers/list/codebuddy/host/codebuddy-host-session-state.js';
 import { resolveLiveHostFor } from '@/modules/providers/shared/base/live-host-resolution.js';
 import type { SessionHostManager } from '@/modules/session-hosts/index.js';
+import { buildAcpPromptBlocks } from '@/shared/image-attachments.js';
 import type { IProviderHostDriver, IProviderHostDriverSink } from '@/shared/interfaces.js';
 import type {
   HostCloseReason,
@@ -86,6 +87,11 @@ export type CodebuddyHostDriverOptions = {
   interruptGraceMs?: number;
   /** Per-request ceiling handed to the default connection. */
   requestTimeoutMs?: number;
+  /**
+   * Per-image byte ceiling for prompt image blocks; defaults to the shared
+   * upload limit. A criterion injects a small value to drive the over-limit arm.
+   */
+  maxImageBytes?: number;
   /** Called when one replay bracket closes, with the history it carried. */
   onReplay?: (event: {
     appSessionId: string;
@@ -113,6 +119,7 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
   private readonly driverLaunch: CodebuddyAcpLaunch;
   private readonly hostPort: CodebuddyResidentHostPort | null;
   private readonly interruptGraceMs: number;
+  private readonly maxImageBytes: number | undefined;
   private readonly onReplay: CodebuddyHostDriverOptions['onReplay'] | null;
   private readonly recordAvailableModels: CodebuddyModelRecorder | null;
   /** The ACP permission bridge: shared approval protocol + unattended policy. */
@@ -134,6 +141,7 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
     this.driverLaunch = options.launch ?? {};
     this.hostPort = options.host ?? null;
     this.interruptGraceMs = options.interruptGraceMs ?? DEFAULT_INTERRUPT_GRACE_MS;
+    this.maxImageBytes = options.maxImageBytes;
     this.onReplay = options.onReplay ?? null;
     this.recordAvailableModels = options.recordAvailableModels ?? null;
     this.permissions = createCodebuddyPermissionBridge({
@@ -565,9 +573,25 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
       providerSessionId = await this.ensureProviderSession(connection, session, turn, writer);
       active.providerSessionId = providerSessionId;
       await applyCodebuddyTurnSelection((method, params) => connection.request(method, params), session, turn.options ?? {}, writer);
+      // Attachments become real ACP `image` content blocks (proposal §2.1). A
+      // refusal is terminal and visible: an attached image that cannot be read
+      // must never be silently dropped down to a text-only prompt.
+      const prompt = await buildAcpPromptBlocks(
+        turn.command,
+        (turn.options ?? {}).images,
+        session.cwd,
+        this.maxImageBytes !== undefined ? { maxImageBytes: this.maxImageBytes } : {},
+      );
+      if (!prompt.ok) {
+        throw new AppError(prompt.error.message, {
+          code: `CODEBUDDY_${prompt.error.code}`,
+          statusCode: 400,
+          details: { path: prompt.error.path },
+        });
+      }
       void connection.request('session/prompt', {
         sessionId: providerSessionId,
-        prompt: [{ type: 'text', text: turn.command }],
+        prompt: prompt.blocks,
       }).then((result) => {
         const record = isRecord(result) ? result : {};
         settleTurn(active, {
@@ -633,6 +657,10 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
       session.lastStopReason = null;
       session.lastOutcome = null;
       if (writer) {
+        // A refused attachment (or any setup failure) names its machine-readable
+        // code so the client can render an actionable error rather than a bare
+        // sentence, and the code survives the normalized frame as an extra field.
+        const failureCode = error instanceof AppError ? error.code : null;
         writer.send(createCodebuddyAcpStreamEnd({
           sessionId: appSessionId,
           providerSessionId: session.sessionId,
@@ -640,6 +668,7 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
         }));
         writer.send({
           kind: 'error',
+          ...(failureCode ? { code: failureCode } : {}),
           sessionId: appSessionId,
           provider: 'codebuddy',
           content: errorMessage(error),

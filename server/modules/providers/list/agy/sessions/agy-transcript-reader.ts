@@ -12,6 +12,8 @@ import {
   type AgyRowContext,
   normalizeAgyTranscriptRow,
 } from '@/modules/providers/list/agy/sessions/agy-transcript-normalize.js';
+import { resolveContextWindow } from '@/modules/providers/services/runtime/launch-spec.service.js';
+import type { ProviderTokenUsageReading } from '@/shared/interfaces.js';
 import type { AnyRecord, NormalizedMessage } from '@/shared/types.js';
 import { createNormalizedMessage } from '@/shared/utils.js';
 
@@ -32,14 +34,183 @@ import { createNormalizedMessage } from '@/shared/utils.js';
 
 const PROVIDER = 'agy';
 
-/** The transcript a history read produces, plus the last step's token counts. */
+/**
+ * The usage one `PLANNER_RESPONSE` step reported, with the model and instant
+ * that decide the window and the reading's freshness.
+ *
+ * The three counts stay RAW: agy reports cache reads separately from the
+ * uncached remainder of the prompt, so folding them into `inputTokens` is the
+ * summarizer's job, not the row reader's.
+ */
+export type AgyStepUsage = {
+  inputTokens: number;
+  cacheReadTokens: number;
+  outputTokens: number;
+  model: string | null;
+  timestamp: string | null;
+};
+
+/**
+ * The whole transcript's usage as one forward pass accumulates it.
+ *
+ * `last` is the newest step that actually reported a non-zero quantity: a
+ * cancelled/error step writes an all-zero usage block, and letting it win the
+ * newest-request read is what zeroes a counter a previous step had set.
+ */
+export type AgyUsageAggregate = {
+  sessionInputTokens: number;
+  sessionCacheReadTokens: number;
+  sessionOutputTokens: number;
+  last: AgyStepUsage | null;
+};
+
+/**
+ * The context windows the agy models report, measured on agy 1.5.28
+ * (`docs/proposals/agy-token-usage-surface-2026-12.md` §8.3).
+ *
+ * The window is a property of the model, not a constant: `v4.1flash`,
+ * `v4.1flash-tc`, `v4pro` and `gpt-6-sol` answer 200,000, while the
+ * `gemini-4-*` family answers 1,048,576. Writing either value as a global
+ * window under-reports the other family by 5.24x.
+ */
+const AGY_MODEL_CONTEXT_WINDOWS: Readonly<Record<string, number>> = {
+  'v4.1flash': 200_000,
+  'v4.1flash-tc': 200_000,
+  'v4pro': 200_000,
+  'gpt-6-sol': 200_000,
+  'gemini-4-hydrogen': 1_048_576,
+  'gemini-4-neon': 1_048_576,
+};
+
+/**
+ * The window a model id declares, or the shared fallback when this build has
+ * no measured reading for it.
+ *
+ * The official OAuth route advertises tier-suffixed variants of the same
+ * Gemini models (`gemini-4-hydrogen-high`, …); the window is a family
+ * property, so a suffix does not change it. An id outside the measured table
+ * falls back to `resolveContextWindow()`'s declared default (160,000) — a
+ * declared default, never a claim that this model was measured.
+ */
+export function resolveAgyModelContextWindow(modelId: string | null | undefined): number {
+  const id = typeof modelId === 'string' ? modelId.trim() : '';
+  const exact = AGY_MODEL_CONTEXT_WINDOWS[id];
+  if (exact !== undefined) {
+    return exact;
+  }
+  if (id.startsWith('gemini-4-hydrogen') || id.startsWith('gemini-4-neon')) {
+    return 1_048_576;
+  }
+  return resolveContextWindow();
+}
+
+/**
+ * Reads one planner step's usage, or `null` when the row reported none.
+ *
+ * An all-zero usage block is the interrupted/errored shape agy writes; it is
+ * dropped here so it can neither contribute to the session sum nor win the
+ * newest-request slot. "Reported nothing" and "reported zero" are both
+ * answered `null`: neither is a measurement of spend.
+ */
+export function readAgyStepUsage(row: AnyRecord, timestamp: string | null): AgyStepUsage | null {
+  const sawInput = typeof row.input_tokens === 'number';
+  const sawCacheRead = typeof row.cache_read_tokens === 'number';
+  const sawOutput = typeof row.output_tokens === 'number';
+  if (!sawInput && !sawCacheRead && !sawOutput) {
+    return null;
+  }
+
+  const inputTokens = sawInput ? (row.input_tokens as number) : 0;
+  const cacheReadTokens = sawCacheRead ? (row.cache_read_tokens as number) : 0;
+  const outputTokens = sawOutput ? (row.output_tokens as number) : 0;
+  if (inputTokens === 0 && cacheReadTokens === 0 && outputTokens === 0) {
+    return null;
+  }
+
+  return {
+    inputTokens,
+    cacheReadTokens,
+    outputTokens,
+    model: typeof row.model === 'string' && row.model.trim() ? row.model : null,
+    timestamp,
+  };
+}
+
+/** Adds one step's usage to the running session totals, newest step wins. */
+export function accumulateAgyUsage(aggregate: AgyUsageAggregate, step: AgyStepUsage): void {
+  aggregate.sessionInputTokens += step.inputTokens + step.cacheReadTokens;
+  aggregate.sessionCacheReadTokens += step.cacheReadTokens;
+  aggregate.sessionOutputTokens += step.outputTokens;
+  aggregate.last = step;
+}
+
+/**
+ * The first-class usage reading a transcript's usage aggregate answers, or
+ * `undefined` when no step reported any usage at all.
+ *
+ * Two scopes are kept apart, of the same shapes every other provider reports:
+ * - `sessionSpend` is the whole conversation: `inputTokens` is the whole prompt
+ *   (direct input + cache reads, because cache is a subset of input) and
+ *   `outputTokens` the completion half;
+ * - `lastRequest` / `contextOccupancy` describe the newest step only. Summing
+ *   turns for an occupancy reading would count the cached prefix once per turn.
+ *
+ * `contextOccupancy.used` is the measured `input + cache_read + output` (the
+ * five-way reconciliation in §8.1), which is what the live `usage_update.used`
+ * frame reports for the same step.
+ */
+export function summarizeAgyTokenUsage(
+  aggregate: AgyUsageAggregate,
+): ProviderTokenUsageReading | undefined {
+  const last = aggregate.last;
+  if (!last) {
+    return undefined;
+  }
+
+  const lastInputTokens = last.inputTokens + last.cacheReadTokens;
+  const lastOutputTokens = last.outputTokens;
+  const contextUsed = lastInputTokens + lastOutputTokens;
+  const window = resolveAgyModelContextWindow(last.model);
+
+  const sessionSpend = {
+    inputTokens: aggregate.sessionInputTokens,
+    outputTokens: aggregate.sessionOutputTokens,
+    cacheReadTokens: aggregate.sessionCacheReadTokens,
+    totalTokens: aggregate.sessionInputTokens + aggregate.sessionOutputTokens,
+  };
+  const lastRequest = {
+    inputTokens: lastInputTokens,
+    outputTokens: lastOutputTokens,
+    cacheReadTokens: last.cacheReadTokens,
+    totalTokens: contextUsed,
+  };
+
+  return {
+    // Legacy fields keep the newest-request meaning every context-scoped
+    // reader uses; new consumers read the named fields below.
+    used: contextUsed,
+    total: window,
+    sessionSpend,
+    cumulative: sessionSpend,
+    contextOccupancy: { used: contextUsed, total: window },
+    inputTokens: lastInputTokens,
+    outputTokens: lastOutputTokens,
+    cacheReadTokens: last.cacheReadTokens,
+    lastRequest,
+    ...(last.timestamp ? { observedAt: last.timestamp } : {}),
+    breakdown: { input: lastInputTokens, output: lastOutputTokens },
+  };
+}
+
+/** The transcript a history read produces, plus its aggregated token usage. */
 export type AgyTranscriptRead = {
   messages: NormalizedMessage[];
-  tokenUsage?: {
-    inputTokens: number;
-    outputTokens: number;
-    cacheReadTokens: number;
-  };
+  /**
+   * The same first-class reading `/token-usage` answers with, built from this
+   * one forward pass. Absent when no step reported usage — an unsupported
+   * reading, not a fabricated zero-spend one.
+   */
+  tokenUsage?: ProviderTokenUsageReading;
   /**
    * Calls the transcript ends on, with no `GENERIC` output row after them.
    *
@@ -140,7 +311,15 @@ export async function readAgySessionTranscript(
 
   const messages: NormalizedMessage[] = [];
   let pendingTools: AgyPendingTool[] = [];
-  let tokenUsage: AgyTranscriptRead['tokenUsage'];
+  // One forward pass yields both the rendered history and the whole session's
+  // usage, the same way the Claude reader answers history and `/token-usage`
+  // from one parse.
+  const usageAggregate: AgyUsageAggregate = {
+    sessionInputTokens: 0,
+    sessionCacheReadTokens: 0,
+    sessionOutputTokens: 0,
+    last: null,
+  };
   // The transcript's turn/segment cursors. Segment 1 is the turn's first
   // planner step, mirroring the live driver's first block key; a step that only
   // acted advances it exactly as the live tool frame does.
@@ -208,16 +387,9 @@ export async function readAgySessionTranscript(
         // that follows an unpaired call (the transcript continued past it)
         // retires that call rather than reporting it as the turn's last one.
         pendingTools = calls;
-        if (
-          typeof row.input_tokens === 'number'
-          || typeof row.output_tokens === 'number'
-          || typeof row.cache_read_tokens === 'number'
-        ) {
-          tokenUsage = {
-            inputTokens: Number(row.input_tokens ?? 0),
-            outputTokens: Number(row.output_tokens ?? 0),
-            cacheReadTokens: Number(row.cache_read_tokens ?? 0),
-          };
+        const stepUsage = readAgyStepUsage(row, timestamp);
+        if (stepUsage) {
+          accumulateAgyUsage(usageAggregate, stepUsage);
         }
       }
       continue;
@@ -258,5 +430,9 @@ export async function readAgySessionTranscript(
     }
   }
 
-  return { messages, tokenUsage, openToolCalls: pendingTools };
+  return {
+    messages,
+    tokenUsage: summarizeAgyTokenUsage(usageAggregate),
+    openToolCalls: pendingTools,
+  };
 }

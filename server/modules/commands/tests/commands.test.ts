@@ -340,6 +340,44 @@ test('cost command derives one provider-agnostic view for a context-scoped readi
   assert.equal(Object.prototype.hasOwnProperty.call(data, 'tokenBreakdown'), false);
 });
 
+test('cost command renders agy whole-session spend and newest-step occupancy as numbers', async () => {
+  // The reading an agy session now answers with (object-session totals from
+  // `docs/proposals/agy-token-usage-surface-2026-12.md` §1.3). Cache reads are
+  // folded into input by the provider reader, so the panel must show 94.5% and
+  // a 2.16M fresh remainder — not the raw-count 1723% that adding cache again
+  // would produce.
+  const agyReading = {
+    used: 48_999,
+    total: 200_000,
+    sessionSpend: {
+      inputTokens: 39_386_398,
+      outputTokens: 333_527,
+      cacheReadTokens: 37_226_112,
+      totalTokens: 39_719_925,
+    },
+    contextOccupancy: { used: 48_999, total: 200_000 },
+    lastRequest: { inputTokens: 48_877, outputTokens: 122, cacheReadTokens: 48_384 },
+    observedAt: '2026-12-11T10:00:00.000Z',
+  };
+  const result = await executeCommand('/cost', {
+    provider: 'agy',
+    sessionId: 'session-agy',
+    tokenUsage: agyReading,
+  });
+  const data = result.data as Record<string, any>;
+  const cost = data.cost;
+
+  assert.equal(data.provider, 'agy');
+  assert.equal(cost.session.input, 39_386_398);
+  assert.equal(cost.session.output, 333_527);
+  assert.equal(cost.session.cacheRead, 37_226_112);
+  assert.ok(Math.abs(cost.session.cacheHitRatio - 0.945) < 0.001);
+  assert.equal(cost.session.fresh, 2_160_286);
+  assert.equal(cost.context.used, 48_999);
+  assert.equal(cost.context.window, 200_000);
+  assert.match(cost.accountingNote, /Antigravity transcript reports input_tokens and cache_read_tokens/);
+});
+
 test('cost command passes cacheWrite through as a subset of input', async () => {
   const tokenUsage = {
     sessionSpend: {

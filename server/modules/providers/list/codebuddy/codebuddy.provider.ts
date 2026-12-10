@@ -171,7 +171,18 @@ export class CodebuddyProvider extends AbstractProvider {
       host: sessionHostManager,
       // Read at call time: a resident turn can outlive the page that opened it,
       // and the permission bridge needs to know whether anyone is watching NOW.
-      permission: { connectedClientCount: () => readConnectedClientCount() },
+      //
+      // ViewImage product decision (capability row `supportsImages: true`): the
+      // resident path auto-allows the measured image-read step. The image is one
+      // the user already attached; a `codebuddy --acp` process can outlive the
+      // page, so routing that step through an approval card would make every
+      // image turn fail (or hang) with nobody to answer. The allowance is
+      // audited (`permission.view_image_auto_allowed`) and remains overridable
+      // through `dependencies.hostDriver.permission.autoAllowViewImage`.
+      permission: {
+        connectedClientCount: () => readConnectedClientCount(),
+        autoAllowViewImage: true,
+      },
       // The live catalog is runtime data the model facet caches; the driver
       // records the `models` block every `session/new`/`session/load` answers.
       recordAvailableModels: (models) => this.models.recordAvailableModels(models),

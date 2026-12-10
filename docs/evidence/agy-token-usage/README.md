@@ -85,3 +85,103 @@ npm run typecheck
 2. **模型目录与 08 日志不再一致**：本次 `session/new` 只 advertise 四个 `gemini-4-hydrogen-*` id，`session/set_model` 对 `v4.1flash` 回 `-32602 Unknown model ID`；08 日志那次是 21 个模型（含 gateway 路由的 `qwen3.8-omni-flash` / `v4.1flash`）。因此「同一连接 `total` 全为 `200,000`」这一 DoD 读数在本机当前状态下不可复现，不能写成已达成。
 
 这两条都属外部资源/环境状态，不是归一化层的可通过性问题：代码路径已由 5.1 的实测帧表与 5.2 的套件钉住。`WS 帧序列` / 页面 chip 两段仍待 yale 在配额恢复后用 MCP 浏览器实测（对应任务 AC 的第 7 行，标记 `待外部`）。
+
+## 六、P0-2/D3 历史读面落地（2026-12-11，`agy-historical-token-usage`）
+
+本节记录 `/token-usage` 历史读取与 `/cost`、chip 的数值读数。对象会话 `32f3bea4-…`（506 step）已不在盘上，按任务 DoD 的“同形状新会话”改用真实会话 `94dc5777-73cb-4d6f-9fb7-bf26e2d30946`（provider `agy`，模型 `v4.1flash`，416 个带 usage 的 `PLANNER_RESPONSE`，转录 3.0 MB，路径 `~/.gemini/antigravity-cli/brain/a3604c3d-…/transcript_full.jsonl`）。因此数值与 DoD 里对象会话的期望不同，但口径逐项一致（`sessionSpend` = Σ(input+cache_read)/Σoutput，`contextOccupancy.used` = 末步 input+cache+output，窗口 = 该步模型窗口）。
+
+### 6.1 实现
+
+- `server/modules/providers/list/agy/sessions/agy-transcript-reader.ts`：原来只保留最后一行裸计数的 `tokenUsage` 改为**单向聚合**：`AgyUsageAggregate` 在同一次 `for await` 里累计 `Σ(input+cache)`、`Σoutput`、`Σcache`，并用最后一个**有效** step 作为 `lastRequest`/`contextOccupancy`/`observedAt`。usage 全零的行（中断/报错形态）被跳过，不归零计数器；没有任何 usage 行的转录返回 `undefined`（unsupported），而不是“已花费 0”。
+- `server/modules/providers/list/agy/agy-token-usage.provider.ts`（新）：`AgyTokenUsageProvider.readSessionUsage()` 复用上面的流式 reader（显式传 `session.jsonl_path`，不二次整读文件），把 `AgyTranscriptRead.tokenUsage` 作为 `/token-usage` 的读数；读不到/无 usage 时返回 `unsupported:true`。
+- `agy.provider.ts` 的 `tokenUsage` 由桩改为该实现；`provider-capabilities.service.ts` 的 `supportsTokenUsage` 改为 `true`。窗口按 §8.3 实测：`v4.1flash`/`v4.1flash-tc`/`v4pro`/`gpt-6-sol` = 200,000，`gemini-4-hydrogen*`/`gemini-4-neon*` = 1,048,576，其它 id（如本机实际出现的 `gpt-6.1-sol`）回退 `resolveContextWindow()` 的 160,000 声明默认。
+- `scripts/suite-duration-baseline.tsv` 补 `server/modules/providers/tests/agy-token-usage.test.ts`（2609ms），维持 duration-baseline 覆盖率 ≥90%。
+
+### 6.2 真实 HTTP 读数（隔离实例，源库 `~/.cloudpit/auth.db` 的 backup 副本）
+
+`GET /api/providers/sessions/94dc5777-…/token-usage`（原始响应：`implement-token-usage.json`）：
+
+```json
+{"success":true,"data":{"used":124447,"total":200000,
+ "sessionSpend":{"inputTokens":33395231,"outputTokens":469285,"cacheReadTokens":32394752,"totalTokens":33864516},
+ "contextOccupancy":{"used":124447,"total":200000},
+ "lastRequest":{"inputTokens":123238,"outputTokens":1209,"cacheReadTokens":122880,"totalTokens":124447},
+ "observedAt":"2026-12-10T14:16:50Z","breakdown":{"input":123238,"output":1209}}}
+```
+
+- `data.unsupported` 不存在；`observedAt` 非空（末步 `created_at`）。
+- 归一化后 `cacheHitRatio = 32,394,752 / 33,395,231 = 0.9700`、`fresh = 1,000,479`，不是 raw 求和的 1723%。
+
+末步转录（真实行，截断）：
+
+```json
+{"step_index":1014,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-12-10T14:16:50Z","model":"v4.1flash","input_tokens":358,"cache_read_tokens":122880,"output_tokens":1209,"content":"这两条任务都已立案…"}
+```
+
+校验：`358 + 122,880 = 123,238`（末步 input+cache）、`+1,209 = 124,447`（occupancy.used）；416 个 step 的 `Σ(input+cache)` = 33,395,231、`Σoutput` = 469,285、`Σcache` = 32,394,752。
+
+### 6.3 `/cost` 命令与面板（真实页面）
+
+`POST /api/commands/execute`（`/cost`，provider `agy`）原始响应：`implement-cost-command.json`。
+
+```json
+"cost":{"session":{"total":33864516,"input":33395231,"output":469285,"cacheRead":32394752,
+ "cacheHitRatio":0.97004126128069,"fresh":1000479},
+ "context":{"used":124447,"window":200000},
+ "accountingNote":"The Antigravity transcript reports input_tokens and cache_read_tokens separately…"},
+ "provider":"agy","providerLabel":"Antigravity","model":"v4.1flash"
+```
+
+页面读数（Vite dev server → 隔离实例，`scripts/ui-scenario.mjs`，报告 `implement-cost-panel-report.json`，截图 `implement-cost-panel.png`）：
+
+| 行 | 值 |
+| --- | --- |
+| Total tokens used | 33,864,516 |
+| Cache hit rate | 97% |
+| Input tokens | 33,395,231 |
+| Cached input tokens | 32,394,752 |
+| Output tokens | 469,285 |
+| Context used | 124,447 |
+| Window capacity | 200,000 |
+
+场景 exit 0，`costPanelOpen=true`，accounting note 含 `Antigravity transcript reports input_tokens and cache_read_tokens`；provider 标签 `Antigravity`（归因修复已在前序任务落地）。
+
+### 6.4 历史会话重开后的 chip
+
+直接打开 `/session/94dc5777-…`（`implement-chip-probe.json`，截图 `implement-chip.png`）：`/token-usage` 响应 200 落地后
+
+```
+chipText = "124K tokens"
+chipTitle = "124447 tokens used"
+chipAria = "Show token usage"
+```
+
+即 chip 取自 `contextOccupancy.used`（124,447），无 `session total` / `last request` scope 后缀（该后缀只在没有占用读数时出现）。
+
+**披露两点**：(a) 本 worker 会话没有挂载浏览器 MCP，页面读数用仓库既有的一次性 Playwright 脚本（真实 Chromium、隔离实例、未拦截网络）取得，不是 MCP 浏览器里手点；(b) chip 首帧在 `/token-usage` 返回前仍是 `0 tokens used`（全 provider 既有的加载态），读数落到后为 124K；任务 AC 所说的“不闪 0”指**轮开始时** `usage_update used:0` 不得归零 chip，该帧由 5.1 的归一化丢弃规则钉住，本次未跑实时轮（无配额/未重启 agy）。
+
+### 6.5 套件与门读数
+
+```
+npx tsx --tsconfig server/tsconfig.json --test \
+  server/modules/providers/tests/agy-token-usage.test.ts \
+  server/modules/providers/tests/agy-read-facets.test.ts \
+  server/modules/providers/tests/agy-resident-acp.test.ts
+  tests 34 / pass 34 / fail 0
+npx tsx --tsconfig server/tsconfig.json --test server/modules/commands/tests/commands.test.ts
+  tests 21 / pass 21 / fail 0
+npx vitest run src/modules/chat/tests/tokenBudgetSessionScope.test.tsx
+  6 passed (含新增 agy observedAt 新旧比较 1 例)
+npm run typecheck
+  client / server / scripts 全部 exit 0
+architecture-ratchet + server-import-cycle-budget
+  20 pass / 0 fail
+quay-test-script AC7 (duration baseline)
+  20 pass / 0 fail
+```
+
+负控制（AC9）：临时删除 `summarizeAgyTokenUsage` 返回对象里的 `sessionSpend`/`cumulative` 后，`agy-token-usage.test.ts` 的 fixture 聚合、零 step 会话求和、service 用例 3 条转红（`pass 2 / fail 3`，exit 1）；按原样恢复后 `pass 5 / fail 0`。未使用 `git checkout` 还原（避免 index 版本），改回同一段代码。
+
+### 6.6 DoD 偏差（诚实记录）
+
+对象会话 `32f3bea4-…` 已被清理，DoD 的 `sessionSpend.inputTokens ≈ 39,386,398` / `contextOccupancy.used ≈ 48,999` 无法在同一会话上复读数；同形状新会话 `94dc5777-…` 的读数为 33,395,231 / 124,447 / 200,000。两者口径相同、数值随会话内容不同。`cacheHitRatio` 0.970（对象会话实测 0.945），不存在 1723%。provider 标签与 accounting note 的 provider 归因由 `agy-command-provider-attribution` 负责，本任务只让面板出现数值行。
