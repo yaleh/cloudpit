@@ -23,13 +23,16 @@ Establish an auditable DSH integration contract from read-only investigation. Pi
 5. Add sanitized fixtures, a deterministic fake and a contract test; document measured/inferred/not-evaluated evidence in docs/proposals/dsh-provider-integration.md.
 
 ## AC
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-contract.test.ts` exits 0 and asserts exact package version, ACP dump-config contract, two isolated DSH_HOME roots, one process serving two sessions, and the supported ACP method shapes.
-- [ ] The same test suite contains a named mutation red control: changing the compression patch away from `none` makes the expected `.jsonl` assertion fail.
-- [ ] `npm run typecheck` exits 0; CI contract tests use only the fake and sanitized fixtures and do not require real DSH credentials.
-- [ ] `docs/proposals/dsh-provider-integration.md` labels claims measured, inferred, or not-evaluated and does not claim external real-DSH evidence that has not been collected.
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-contract.test.ts` exits 0 and asserts exact package version, ACP dump-config contract, two isolated DSH_HOME roots, one process serving two sessions, and the supported ACP method shapes.
+- [x] The same test suite contains a named mutation red control: changing the compression patch away from `none` makes the expected `.jsonl` assertion fail.
+- [x] `npm run typecheck` exits 0; CI contract tests use only the fake and sanitized fixtures and do not require real DSH credentials.
+- [x] `docs/proposals/dsh-provider-integration.md` labels claims measured, inferred, or not-evaluated and does not claim external real-DSH evidence that has not been collected.
 
 ## DoD
 A clean checkout can reproduce the measured ACP and storage contract with a fake and disposable roots. Fixtures contain no credentials, account identities, or host-specific paths. The proposal records commands, observed outputs, package version, isolation conditions, unsupported surfaces, and remaining uncertainty. No production provider code is changed in M0.
+
+## ADR-007
+该轴仍暗,理由:M0 只新增测试 fixture、fake 与 proposal 文档，未改任何生产模块结构。
 
 ## Touches
 - `tasks/dsh-provider-m0-measured-contract.md`
