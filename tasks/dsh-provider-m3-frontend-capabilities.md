@@ -33,11 +33,12 @@ The actual application renders the DSH provider consistently from its declared c
 Verified in the task worktree (branch `task/dsh-provider-m3-frontend-capabilities`, based on develop `3c4ef9bb9`):
 
 - `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-frontend.test.ts` → 7/7 pass. The capability row is pinned field by field (`supportsImages/files/customModels/sessionForking/messageEditing/tokenUsage/permissionRequests` false; `supportsAbort/supportsEffort` true; `lifecycleModes ['resident']`; `defaultLifecycleMode resident`; `multiplexedHost true`; `liveReconfigure ['model','effort']`). The union/order/descriptor/logo/MCP tables/permission-preference/model+effort fallbacks all carry `dsh`; all 12 locales carry `messageTypes.dsh`, `providerSelection.readyPrompt.dsh`, `agents.account.dsh.description` and `mcpServers.description.dsh`; the unsupported surfaces are proven absent (attachment mode `none`, custom-model form gated on `descriptor.supportsCustomModels`, editing/forking read from the capability row, no rendered surface branches on `'dsh'`).
-- Sibling provider criteria re-run green: `codebuddy-frontend`, `dsh-read-facets`, `provider-shell-facet` (23/23); `dsh-resident-acp`, `dsh-permission-bridge`, `dsh-contract` (20/20); vitest `modelCatalog`, `codebuddy-descriptor`, `newSessionModelProviderOption`, `residentStatusBarClearsTranscript`, `workSegmentExpansionPersistence`, `workSegmentKeyStability`, `inlineQuoteChip` (37/37).
+- Sibling provider criteria re-run green: `codebuddy-frontend`, `dsh-read-facets`, `provider-shell-facet` (23/23); `dsh-resident-acp`, `dsh-permission-bridge`, `dsh-contract` (20/20); `agy-capability-and-login` + `codebuddy-frontend` + `dsh-frontend` together (16/16); vitest `modelCatalog`, `codebuddy-descriptor`, `newSessionModelProviderOption`, `residentStatusBarClearsTranscript`, `workSegmentExpansionPersistence`, `workSegmentKeyStability`, `inlineQuoteChip` (37/37).
 - `npm run test:client` → 433 files / 4030 passed, 1 skipped.
 - `npm run typecheck` → exit 0 (client, server, scripts; includes the new criterion).
 - `npm run lint` → exit 0 (warnings only).
-- Structural ratchets green without baseline edits: `server-import-cycle-budget.test.ts` (17/17) and `cloudpit-goal-exit-gate.test.ts`. The new test sits in the existing `modules/providers/tests` directory, so no directory pin changed and no package edge was added.
+- `architecture-ratchet.test.ts` → 6/6 pass. Adding DSH's model/effort fallbacks pushed `useChatProviderState.ts` past its 1447-line frozen reading (1447→1456), so the fallback mirrors were extracted into the sibling `providerFallbacks.ts` (pure data/helper; no mutable state, hooks or provider-id branches). The hook now reads them by import and sits at 1430 lines, below the baseline; the ratchet baseline is unchanged, not weakened.
+- `server-import-cycle-budget.test.ts` (17/17) and `cloudpit-goal-exit-gate.test.ts` green without baseline edits: the new test sits in the existing `modules/providers/tests` directory, and `providerFallbacks.ts` is a same-directory leaf, so no directory pin changed and no package edge was added.
 - `supportsPermissionRequests`/`unattendedTurns` stay `false`: the frontend contract keeps ACP permission requests not-evaluated for the UI (M2b's bridge is exercised by its own criterion; this milestone only exposes what the matrix declares).
 
 ## Touches
@@ -51,6 +52,7 @@ Verified in the task worktree (branch `task/dsh-provider-m3-frontend-capabilitie
 - `src/shared/tests/modelCatalog.test.ts`
 - `src/shared/tests/codebuddy-descriptor.test.tsx`
 - `src/modules/chat-session/hooks/useChatProviderState.ts`
+- `src/modules/chat-session/hooks/providerFallbacks.ts (new)`
 - `src/modules/chat/transcript/ProviderSelectionEmptyState.tsx`
 - `src/modules/chat/tests/newSessionModelProviderOption.test.tsx`
 - `src/modules/chat/tests/residentStatusBarClearsTranscript.test.tsx`
