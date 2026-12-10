@@ -593,10 +593,15 @@ export function createChatControlService(deps: ChatControlDependencies) {
    *
    * The shared access entry is consulted first — before the session-not-found
    * verdict and long before any driver call — so an unauthenticated caller
-   * (`FORBIDDEN`) can neither register a run nor reach the provider. Only then
-   * must the session exist (`SESSION_NOT_FOUND`) and its provider have a runtime
-   * (`UNSUPPORTED_PROVIDER`); the turn is handed to `dispatchRun`, which
-   * registers the run and starts the provider in the background.
+   * (`FORBIDDEN`) can neither register a run nor reach the provider. Its verdict
+   * is then combined with the session row: an authenticated caller asking about a
+   * session that does not exist gets `SESSION_NOT_FOUND`, an unauthenticated one
+   * gets the same `FORBIDDEN` for every session (so it cannot probe which ids
+   * exist), and an authenticated caller whose ownership check refuses an
+   * existing session also gets `FORBIDDEN`. Only a session that passed both
+   * checks needs its provider to have a runtime (`UNSUPPORTED_PROVIDER`); the
+   * turn is handed to `dispatchRun`, which registers the run and starts the
+   * provider in the background.
    *
    * The return is *immediate* — the run keeps going after this resolves. That is
    * achieved without a timeout by racing two facts `dispatchRun` produces in a
@@ -609,24 +614,52 @@ export function createChatControlService(deps: ChatControlDependencies) {
   async function send(caller: ControlCaller, input: SendInput): Promise<SendResult> {
     const session = sessionsDb.getSessionById(input.sessionId);
 
-    // The shared access entry runs before the session-not-found verdict, so an
-    // unauthenticated caller gets one answer for every session — it cannot tell
-    // a session it may not touch from one that does not exist.
-    if (!accessEntry(deps)(caller.userId, session)) {
-      const refusal = {
-        ok: false as const,
-        code: 'FORBIDDEN' as const,
-        message: `Caller is not allowed to send to session "${input.sessionId}".`,
-      };
+    // The shared access entry is still called FIRST and exactly once, before the
+    // refuse-and-return branches below: an unauthenticated caller is refused
+    // before any driver call, and the entry-count criterion (AC-232) keeps
+    // seeing one hit per control verb. Its verdict is read together with the
+    // session row rather than deciding existence on its own, because the entry
+    // decides IDENTITY ("was a user attached at the upgrade?") while existence is
+    // the session row's fact — and the two refusals mean different things.
+    const allowed = accessEntry(deps)(caller.userId, session);
+    // The same identity predicate the production entry is built from. A caller
+    // carrying an id is an authenticated caller; `null`/`''` is one that was
+    // never authenticated.
+    const hasIdentity =
+      caller.userId !== null
+      && caller.userId !== undefined
+      && `${caller.userId}`.trim().length > 0;
+
+    // Classification:
+    //   * authenticated caller + unknown session => the truthful NOT_FOUND, so a
+    //     caller that genuinely mistyped an id learns that rather than "you may
+    //     not do this";
+    //   * unauthenticated caller => one answer for every session (existing or
+    //     unknown), so it cannot probe which ids exist — the enumeration guard
+    //     AC-232's access-entry reordering preserves;
+    //   * authenticated caller whose ownership check refuses an EXISTING session
+    //     (another user's DSH session) => FORBIDDEN.
+    if (!session) {
+      const refusal = hasIdentity
+        ? {
+            ok: false as const,
+            code: 'SESSION_NOT_FOUND' as const,
+            message: `Session "${input.sessionId}" was not found.`,
+          }
+        : {
+            ok: false as const,
+            code: 'FORBIDDEN' as const,
+            message: `Caller is not allowed to send to session "${input.sessionId}".`,
+          };
       input.onRefuse?.(refusal);
       return refusal;
     }
 
-    if (!session) {
+    if (!allowed) {
       const refusal = {
         ok: false as const,
-        code: 'SESSION_NOT_FOUND' as const,
-        message: `Session "${input.sessionId}" was not found.`,
+        code: 'FORBIDDEN' as const,
+        message: `Caller is not allowed to send to session "${input.sessionId}".`,
       };
       input.onRefuse?.(refusal);
       return refusal;
