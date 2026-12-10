@@ -1,7 +1,7 @@
 ---
 id: dsh-provider-m2-resident-acp
 title: DSH provider M2：resident ACP 单进程多会话 host driver（resume、cancel、reconfigure、无残留）
-status: ready
+status: done
 labels:
   - feature
 parent: null
