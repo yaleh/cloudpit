@@ -58,6 +58,12 @@ process.env.JWT_SECRET ??= 'agy-resident-acp-test-secret';
 delete process.env.VITE_IS_PLATFORM;
 
 const { AgyHostDriver } = await import('@/modules/providers/list/agy/host/agy-host-driver.provider.js');
+const { agyDefaultBuiltinModel } = await import(
+  '@/modules/providers/list/agy/host/agy-resident-launch.js'
+);
+const { AGY_PREDEFINED_MODELS } = await import(
+  '@/modules/providers/list/agy/host/agy-builtin-models.js'
+);
 const { AgyAcpConnection } = await import('@/modules/providers/list/agy/acp/agy-acp-connection.js');
 const {
   AgyAcpClient,
@@ -948,6 +954,73 @@ test('(i) a refused session/load surfaces the error, keeps the id, and issues no
     );
   } finally {
     await driver.closeHost(host, 'user').catch(() => undefined);
+    await sandbox.dispose();
+  }
+});
+
+// ---------------------------
+//--- (g) THE STATIC FALLBACK ID IS ONE THE LIVE ACP SESSION ACCEPTS ------------
+test('(g) a custom id resolves to the static built-in and session/set_model accepts it', async () => {
+  // `agyDefaultBuiltinModel` is the resolver the driver uses when no adapter
+  // catalog is injected; it must hand `session/set_model` an id the live
+  // session advertises. The fake only advertises the captured catalog, so this
+  // is not a constant-literal assertion: the old four tier ids are rejected on
+  // the same connection.
+  const sandbox = await createFakeAgySandbox();
+  const connection = new AgyAcpConnection({
+    launch: {
+      command: path.join(sandbox.dir, 'bin', 'agy'),
+      args: ['acp'],
+      cwd: sandbox.dir,
+      // A gateway-profile child: the fake answers with the captured 21-row
+      // catalog, whose only Gemini builtins are the static table's.
+      env: { ...sandbox.env, AGY_ACP_ENABLE_GATEWAY_AUTH: '1' },
+    },
+    requestTimeoutMs: 10_000,
+  });
+  try {
+    await connection.initialize();
+    await connection.request('authenticate', { methodId: 'gateway' });
+    const session = (await connection.request('session/new', {
+      cwd: sandbox.dir,
+      mcpServers: [],
+    })) as {
+      sessionId: string;
+      models: { availableModels: Array<{ modelId: string }>; currentModelId: string };
+    };
+    const advertised = session.models.availableModels.map((model) => model.modelId);
+
+    // A custom/legacy id resolves onto the static built-in default...
+    const fallback = agyDefaultBuiltinModel('v41');
+    assert.equal(fallback, AGY_PREDEFINED_MODELS.DEFAULT, 'a custom id resolves to the static default');
+    // ...which the live session advertises and accepts.
+    assert.ok(advertised.includes(fallback), `the fallback id ${fallback} is on the live catalog`);
+    assert.deepEqual(
+      await connection.request('session/set_model', {
+        sessionId: session.sessionId,
+        modelId: fallback,
+      }),
+      {},
+      'session/set_model accepts the fallback id instead of answering -32602',
+    );
+
+    // The ids the stale table carried are not advertised and are rejected, so
+    // the assertion above cannot pass for the wrong table.
+    for (const stale of [
+      'gemini-4-hydrogen-high',
+      'gemini-4-hydrogen-xhigh',
+      'gemini-4-hydrogen-medium',
+      'gemini-4-hydrogen-low',
+    ]) {
+      assert.equal(advertised.includes(stale), false, `${stale} is not advertised`);
+      await assert.rejects(
+        () => connection.request('session/set_model', { sessionId: session.sessionId, modelId: stale }),
+        (error: unknown) => /Unknown model ID/.test(String((error as Error)?.message ?? '')),
+        `${stale} is rejected by the live session`,
+      );
+    }
+  } finally {
+    await connection.close();
     await sandbox.dispose();
   }
 });
