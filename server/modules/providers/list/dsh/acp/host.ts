@@ -11,6 +11,13 @@ import {
 import type { AnyRecord } from '@/shared/types.js';
 import { AppError, isRecord, readOptionalString } from '@/shared/utils.js';
 
+import {
+  DSH_CLIENT_CAPABILITIES,
+  type DshAcpPermissionRequest,
+} from './permission-bridge.js';
+
+export type { DshAcpPermissionRequest } from './permission-bridge.js';
+
 /**
  * The resident `dsh --profile acp` wire (M2).
  *
@@ -189,14 +196,6 @@ export const assertDshVerifiedAcpMethod = (method: string): DshVerifiedAcpMethod
   );
 };
 
-/** The server's `session/request_permission` payload, as the measured server sends it. */
-export type DshAcpPermissionRequest = {
-  sessionId?: string;
-  toolCall?: AnyRecord;
-  options?: Array<{ optionId?: string; name?: string; kind?: string }>;
-  [key: string]: unknown;
-};
-
 type PendingRequest = {
   method: string;
   resolve: (result: unknown) => void;
@@ -204,12 +203,27 @@ type PendingRequest = {
   timer: NodeJS.Timeout;
 };
 
+export type DshPermissionResponder = (result: AnyRecord) => void;
+
 export type DshAcpHostOptions = {
   launch: DshAcpLaunchFacts;
   /** Per-request ceiling; defaults to two minutes. */
   requestTimeoutMs?: number;
-  /** The decision M2 answers a permission request with (M2b replaces it with the approval bridge). */
+  /** The decision a host with no permission handler answers a permission request with. */
   permissionDecision?: DshPermissionDecision;
+  /**
+   * Installs the approval bridge for `session/request_permission`.
+   *
+   * When present it answers the request instead of `permissionDecision`, which
+   * becomes the fallback a bridgeless host (a bare transport test) keeps. The
+   * handler is given the JSON-RPC id and a responder that writes the result
+   * frame, so the bridge owns the decision and this layer owns the wire.
+   */
+  permissionHandler?: (
+    requestId: number | string,
+    request: DshAcpPermissionRequest,
+    respond: DshPermissionResponder,
+  ) => void;
   onUpdate?: (params: { sessionId?: string; update?: AnyRecord }) => void;
   onExit?: (reason: string) => void;
   onProtocolError?: (message: string) => void;
@@ -259,6 +273,7 @@ export class DshAcpHost {
   private readonly launch: DshAcpLaunchFacts;
   private readonly requestTimeoutMs: number;
   private readonly permissionDecision: DshPermissionDecision;
+  private readonly permissionHandler?: DshAcpHostOptions['permissionHandler'];
   private readonly onUpdate?: DshAcpHostOptions['onUpdate'];
   private readonly onExit?: DshAcpHostOptions['onExit'];
   private readonly onProtocolError: (message: string) => void;
@@ -279,6 +294,7 @@ export class DshAcpHost {
     this.launch = options.launch;
     this.requestTimeoutMs = options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
     this.permissionDecision = options.permissionDecision ?? 'reject-once';
+    this.permissionHandler = options.permissionHandler;
     this.onUpdate = options.onUpdate;
     this.onExit = options.onExit;
     this.onProtocolError = options.onProtocolError ?? (() => {});
@@ -335,13 +351,19 @@ export class DshAcpHost {
     });
   }
 
-  /** Sends `initialize` and records its result. */
+  /**
+   * Sends `initialize` and records its result.
+   *
+   * `clientCapabilities` is the measured empty object, frozen in
+   * `permission-bridge.ts`: this client delegates neither terminal nor
+   * filesystem access, and the agent never asked for either.
+   */
   async initialize(
     params: Record<string, unknown> = {},
   ): Promise<unknown> {
     const result = await this.request('initialize', {
       protocolVersion: 1,
-      clientCapabilities: {},
+      clientCapabilities: { ...DSH_CLIENT_CAPABILITIES },
       ...params,
     });
     this.initializeResult = result;
@@ -389,13 +411,21 @@ export class DshAcpHost {
     this.writeFrame({ jsonrpc: '2.0', method: method as DshAcpNotification, params });
   }
 
-  /** Answers one permission request with the M2 default (M2b installs the approval broker). */
+  /** Answers one permission request with the construction-time decision (no bridge wired). */
   respondPermission(requestId: number | string, decision: DshPermissionDecision): void {
-    this.writeFrame({
-      jsonrpc: '2.0',
-      id: requestId,
-      result: { outcome: { outcome: 'selected', optionId: decision } },
+    this.respondToServerRequest(requestId, {
+      outcome: { outcome: 'selected', optionId: decision },
     });
+  }
+
+  /**
+   * Writes one result frame for a server request.
+   *
+   * Public because the approval bridge produces the result object (it names the
+   * option id the request offered) while this layer owns the frame envelope.
+   */
+  respondToServerRequest(requestId: number | string, result: AnyRecord): void {
+    this.writeFrame({ jsonrpc: '2.0', id: requestId, result });
   }
 
   /**
@@ -527,6 +557,11 @@ export class DshAcpHost {
     params: unknown,
   ): void {
     if (method === 'session/request_permission') {
+      const request = isRecord(params) ? params as DshAcpPermissionRequest : {};
+      if (this.permissionHandler) {
+        this.permissionHandler(id, request, (result) => this.respondToServerRequest(id, result));
+        return;
+      }
       this.respondPermission(id, this.permissionDecision);
       return;
     }

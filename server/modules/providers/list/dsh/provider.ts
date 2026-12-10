@@ -11,7 +11,12 @@ import { DshProviderModels } from '@/modules/providers/list/dsh/models.js';
 import { DshSessionsProvider, DshSessionSynchronizer } from '@/modules/providers/list/dsh/sessions.js';
 import { DshSkillsProvider } from '@/modules/providers/list/dsh/skills.js';
 import { AbstractProvider } from '@/modules/providers/shared/base/abstract.provider.js';
+import {
+  approvalRequests as sharedApprovalRequests,
+  type ApprovalRequestsService,
+} from '@/modules/providers/shared/base/approval-requests.service.js';
 import { sessionHostManager } from '@/modules/session-hosts/index.js';
+import { readConnectedClientCount } from '@/shared/ports/connected-clients.port.js';
 import type {
   IProviderHostDriver,
   IProviderRuntime,
@@ -22,7 +27,9 @@ import type {
 } from '@/shared/interfaces.js';
 import type {
   AnyRecord,
+  ProviderPermissionDecision,
   ProviderRuntimeContext,
+  ProviderRuntimePermissionGateway,
   ProviderRuntimeWriter,
 } from '@/shared/types.js';
 import { AppError } from '@/shared/utils.js';
@@ -54,6 +61,31 @@ export class DshShellProvider implements IProviderShell {
  * error instead of silently spawning a second `dsh` beside the ACP host.
  */
 export class DshRuntimeProvider implements IProviderRuntime {
+  /**
+   * The permission-control facade the browser and MCP approval surfaces reach.
+   *
+   * The pending requests live in the shared approval registry the bridge arms;
+   * these verbs are the SAME registry, so a decision made over the websocket or
+   * the MCP `approval_answer` path settles the DSH wait without the caller
+   * knowing which provider minted the id. The registry is process-wide and
+   * request ids are unique, so a settle for another provider's id is a no-op.
+   */
+  readonly permissions: ProviderRuntimePermissionGateway = {
+    resolve: (
+      requestId: string,
+      decision: ProviderPermissionDecision,
+      decidedBy: string | null = null,
+    ): void => {
+      sharedApprovalRequests.resolveToolApproval(requestId, decision, decidedBy);
+    },
+    listPending: (sessionId: string): unknown[] =>
+      sharedApprovalRequests.getPendingApprovalsForSession(sessionId),
+    classifyMissingApproval: (requestId: string) =>
+      sharedApprovalRequests.classifyMissingApproval(requestId),
+    readApprovalDecision: (requestId: string) =>
+      sharedApprovalRequests.readApprovalDecision(requestId),
+  };
+
   async run(
     _command: string,
     _options: AnyRecord,
@@ -108,6 +140,12 @@ export type DshProviderOptions = {
   /** `null` disables on-demand host starts (the driver-only criteria do this). */
   hostPort?: DshHostPort | null;
   permissionDecision?: DshPermissionDecision;
+  /** Browsers connected right now; production reads the websocket port. */
+  connectedClientCount?: () => number;
+  /** Client approval wait ceiling; defaults to the shared approval timeout. */
+  approvalTimeoutMs?: number;
+  /** The shared pending-approval registry; injectable for an isolated test owner. */
+  approvalRequests?: ApprovalRequestsService;
 };
 
 /**
@@ -142,6 +180,11 @@ export class DshProvider extends AbstractProvider {
       launch: options.launch,
       hostPort: options.hostPort === undefined ? sessionHostManager : options.hostPort,
       permissionDecision: options.permissionDecision,
+      // Read at call time: a resident turn can outlive the page that opened it,
+      // and the bridge needs to know whether anyone is watching *now*.
+      connectedClientCount: options.connectedClientCount ?? (() => readConnectedClientCount()),
+      approvalTimeoutMs: options.approvalTimeoutMs,
+      approvalRequests: options.approvalRequests,
       // The live `configOptions` array is runtime data the model facet already
       // caches; the driver records every complete array it receives.
       recordConfigOptions: (configOptions) => this.models.recordConfigOptions(configOptions),

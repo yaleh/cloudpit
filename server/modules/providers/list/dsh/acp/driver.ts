@@ -19,13 +19,25 @@ import {
   isRecord,
   readOptionalString,
 } from '@/shared/utils.js';
+import type { ApprovalRequestsService } from '@/modules/providers/shared/base/approval-requests.service.js';
 
+import {
+  createDshPermissionBridge,
+  type DshPermissionBridge,
+} from './approval-bridge.js';
 import {
   DshAcpHost,
   isDshAcpCwdMismatch,
   prepareDshAcpLaunch,
   type DshPermissionDecision,
+  type DshPermissionResponder,
 } from './host.js';
+import {
+  createDshAcpStreamEnd,
+  createDshPermissionResolvedMessage,
+  normalizeDshAcpUpdate,
+} from './normalizer.js';
+import type { DshAcpPermissionRequest } from './permission-bridge.js';
 import {
   DshSessionState,
   type DshResidentSession,
@@ -82,7 +94,18 @@ export type DshHostDriverOptions = {
   launch?: DshHostDriverLaunchOptions;
   /** The session-host manager; only `startResidentSession` needs it. */
   hostPort?: DshHostPort | null;
+  /**
+   * Explicit construction-time decision. When supplied, it answers every
+   * permission request and the approval bridge is not consulted; when absent
+   * the bridge is the production path.
+   */
   permissionDecision?: DshPermissionDecision;
+  /** Browsers connected right now; 0 (the default) makes every request unattended. */
+  connectedClientCount?: () => number;
+  /** Client approval wait ceiling; defaults to the shared approval timeout. */
+  approvalTimeoutMs?: number;
+  /** The shared pending-approval registry; injectable for an isolated test owner. */
+  approvalRequests?: ApprovalRequestsService;
   /** Records every complete `configOptions` array the server returns (the provider model cache). */
   recordConfigOptions?: (configOptions: unknown[]) => void;
   requestTimeoutMs?: number;
@@ -123,13 +146,6 @@ const resolveTurnCwd = (options: AnyRecord | undefined, fallback: string | null)
   ?? fallback
   ?? process.cwd()
 );
-
-/** The text of an ACP content block (`{type:'text', text}` or a plain string). */
-const readContentText = (content: unknown): string | null => {
-  if (typeof content === 'string') return content;
-  const record = isRecord(content) ? content : null;
-  return record && typeof record.text === 'string' ? record.text : null;
-};
 
 /** The provider id inside a measured `model` option's JSON-encoded current value. */
 const readModelProviderId = (session: DshResidentSession): string | null => {
@@ -174,10 +190,19 @@ export class DshHostDriver implements IProviderHostDriver {
    */
   readonly multiplexedHost = true;
 
+  /**
+   * The ACP permission bridge: the shared Cloudpit approval protocol plus the
+   * fail-closed unattended/timeout policy. Owned by this driver because it is
+   * the one object that knows which turn is in flight, which writer delivers
+   * it, and whether anyone is watching.
+   */
+  readonly permissions: DshPermissionBridge;
+
   private readonly dshHome: string;
   private readonly launch: DshHostDriverLaunchOptions;
   private readonly hostPort: DshHostPort | null;
   private readonly permissionDecision: DshPermissionDecision;
+  private readonly explicitPermissionDecision: boolean;
   private readonly recordConfigOptions: ((configOptions: unknown[]) => void) | null;
   private readonly requestTimeoutMs: number;
   private readonly interruptGraceMs: number;
@@ -198,6 +223,44 @@ export class DshHostDriver implements IProviderHostDriver {
     this.launch = options.launch ?? {};
     this.hostPort = options.hostPort ?? null;
     this.permissionDecision = options.permissionDecision ?? 'reject-once';
+    this.explicitPermissionDecision = options.permissionDecision !== undefined;
+    this.permissions = createDshPermissionBridge({
+      resolveAppSession: (providerSessionId, hostId) => {
+        const session = this.sessions.forProviderSessionId(providerSessionId);
+        if (session) {
+          return session.appSessionId;
+        }
+        // ACP names the session on every measured request, but a request that
+        // omits it still has an unambiguous owner when this host serves one.
+        const onHost = this.sessions.forHost(hostId);
+        return onHost.length === 1 ? onHost[0].appSessionId : null;
+      },
+      writerFor: (appSessionId) => this.sessions.get(appSessionId)?.activeTurn?.writer ?? null,
+      // 0 connected clients (the default) makes every request unattended.
+      connectedClientCount: options.connectedClientCount ?? (() => 0),
+      approvalTimeoutMs: options.approvalTimeoutMs,
+      approvalRequests: options.approvalRequests,
+      onResolved: ({ appSessionId, record, writer }) => {
+        // The shared approval service already published `permission_resolved`;
+        // this frame adds WHERE the decision came from (allow / reject / cancel /
+        // timeout / unattended), which the wire reply cannot express.
+        try {
+          writer?.send(createDshPermissionResolvedMessage({
+            sessionId: appSessionId,
+            requestId: record.requestId,
+            toolCallId: record.toolCallId,
+            toolName: record.toolName,
+            action: record.action,
+            outcome: record.outcome,
+            decidedBy: record.decidedBy,
+            optionIds: record.optionIds,
+            selectedOptionId: record.selectedOptionId,
+          }));
+        } catch {
+          // A closed writer is not a reason to lose the recorded settlement.
+        }
+      },
+    });
     this.recordConfigOptions = options.recordConfigOptions ?? null;
     this.requestTimeoutMs = options.requestTimeoutMs ?? 120_000;
     this.interruptGraceMs = options.interruptGraceMs ?? DEFAULT_INTERRUPT_GRACE_MS;
@@ -232,6 +295,17 @@ export class DshHostDriver implements IProviderHostDriver {
       launch: facts,
       requestTimeoutMs: this.requestTimeoutMs,
       permissionDecision: this.permissionDecision,
+      // An explicit construction-time decision means "do not ask" (the M2 test
+      // seam); otherwise every request goes through the approval bridge.
+      ...(this.explicitPermissionDecision
+        ? {}
+        : {
+          permissionHandler: (
+            requestId: number | string,
+            request: DshAcpPermissionRequest,
+            respond: DshPermissionResponder,
+          ) => this.permissions.handlePermissionRequest(host.hostId, requestId, request, respond),
+        }),
       onUpdate: (params) => this.handleUpdate(host.hostId, params),
       onExit: (reason) => this.handleExit(host.hostId, reason),
     });
@@ -317,6 +391,9 @@ export class DshHostDriver implements IProviderHostDriver {
     }
     entry.process.notify('session/cancel', { sessionId: session.providerSessionId });
     turn.cancelled = true;
+    // A prompt parked on an approval must not wait out the approval timeout: the
+    // person's cancel is the answer, and it is a cancellation, not a rejection.
+    void this.permissions.settleSession(appSessionId);
     const settled = await Promise.race([
       turn.prompt.then(() => true),
       delay(this.interruptGraceMs).then(() => false),
@@ -369,6 +446,9 @@ export class DshHostDriver implements IProviderHostDriver {
       stopReason: null,
       error: { message: 'Session unbound.' },
     });
+    // A request nobody can answer any more is settled as a cancellation rather
+    // than left to time out against a writer that is going away.
+    await this.permissions.settleSession(appSessionId);
     if (entry && session.providerSessionId) {
       await this.closeProviderSession(entry.process, session.providerSessionId);
       this.createdSessionIds.delete(session.providerSessionId);
@@ -393,6 +473,7 @@ export class DshHostDriver implements IProviderHostDriver {
         stopReason: null,
         error: { message: 'Host closed.' },
       });
+      await this.permissions.settleSession(session.appSessionId);
       if (session.providerSessionId) {
         await this.closeProviderSession(entry.process, session.providerSessionId);
         this.createdSessionIds.delete(session.providerSessionId);
@@ -528,12 +609,9 @@ export class DshHostDriver implements IProviderHostDriver {
     }
 
     if (writer && turnState.providerSessionId) {
-      writer.send(createNormalizedMessage({
-        provider: 'dsh',
+      writer.send(createDshAcpStreamEnd({
         sessionId: appSessionId,
-        kind: 'stream_end',
         blockKey: turnState.blockKey,
-        role: 'assistant',
       }));
       if (outcome.error) {
         writer.send(createNormalizedMessage({
@@ -652,7 +730,13 @@ export class DshHostDriver implements IProviderHostDriver {
     }
   }
 
-  /** Streams the measured text chunk kind; other updates are the M2b normalizer's concern. */
+  /**
+   * Streams one `session/update` through the normalizer.
+   *
+   * Tool calls, tool results and assistant text all become transcript rows;
+   * frames the vocabulary does not own are dropped without a log of their
+   * payload (an update can carry tool input, which may hold secrets).
+   */
   private handleUpdate(
     hostId: string,
     params: { sessionId?: string; update?: AnyRecord },
@@ -663,17 +747,18 @@ export class DshHostDriver implements IProviderHostDriver {
     const turn = session.activeTurn;
     if (!turn?.writer) return;
 
-    if (params.update.sessionUpdate === 'agent_message_chunk') {
-      const text = readContentText(params.update.content);
-      if (!text) return;
-      turn.writer.send(createNormalizedMessage({
-        provider: 'dsh',
-        sessionId: session.appSessionId,
-        kind: 'stream_delta',
-        blockKey: turn.blockKey,
-        role: 'assistant',
-        content: text,
-      }));
+    const messages = normalizeDshAcpUpdate(params.update, {
+      sessionId: session.appSessionId,
+      blockKey: turn.blockKey,
+      onDropped: (kind) => {
+        // The kind name only; never the frame body.
+        console.debug('[DshAcpNormalize] Dropping unmapped session/update', kind);
+      },
+    });
+    for (const message of messages) {
+      turn.writer.send(message);
+    }
+    if (messages.length > 0) {
       this.hosts.get(hostId)?.sink?.activity(session.appSessionId);
     }
   }
@@ -685,6 +770,9 @@ export class DshHostDriver implements IProviderHostDriver {
         error: { message: `DSH ACP process exited (${reason}).` },
       });
     }
+    // The wire is gone, so every outstanding approval is a cancellation; the
+    // waits must not stay armed until their timeout.
+    void this.permissions.settleAll();
     const entry = this.hosts.get(hostId);
     this.hosts.delete(hostId);
     entry?.sink?.exited({ hostId, detail: 'error' });
