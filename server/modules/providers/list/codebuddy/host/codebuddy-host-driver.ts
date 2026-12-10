@@ -138,7 +138,17 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
     this.sink = sink;
     const pending = this.pendingLaunchForHost(host);
     if (pending) {
-      this.hostLaunches.set(host.hostId, pending.launch);
+      // The session's project directory is the process's cwd, not only the
+      // `session/new` parameter: CodeBuddy writes its transcript under
+      // `~/.codebuddy/projects/<slug-of-PROCESS-cwd>/`, and the app's
+      // synchronizer reads it by the session's project slug. Spawning from the
+      // server's own cwd would file every project's conversation under the
+      // install directory and the transcript would never be indexed (measured
+      // by the M5 real-app run: jsonl_path stayed null).
+      this.hostLaunches.set(
+        host.hostId,
+        pending.cwd ? { ...pending.launch, cwd: pending.cwd } : pending.launch,
+      );
     }
     const connection = this.connectionFor(host.hostId);
     await connection.initialize();

@@ -835,3 +835,66 @@ npx tsx --tsconfig server/tsconfig.json --test \
 
 测试只读 fixture、spawn fake，所有子进程使用 `mkdtemp` 的 HOME 与只含 `node` 的私有 PATH；
 同一 PATH 下 `command -v codebuddy` 为空——本机是否安装真实 codebuddy 不影响结果。
+
+### 11.6 M5 真实 app 验收读数（2026-12-10，AC-492）
+
+**环境。** 隔离实例的数据根是 `<worktree>/tmp/codebuddy-real-app-acceptance/run-1796894958018`，
+独立 `HOME` / `CLOUDPIT_HOME` / `DATABASE_PATH` / XDG 根；端口 `2867`（OS 分配的临时端口，非生产）；
+真实 `codebuddy 2.190.0`。凭据文件从真实
+`~/.local/share/CodeBuddyExtension/Data/Public/auth/Tencent-Cloud.coding-copilot.info`
+**复制**进隔离 HOME（0600），真实的 `~/.codebuddy/settings.json` 与 `trustedDirectories` 未改动。
+
+**实测链（`tmp/codebuddy-real-app-acceptance/evidence.json` 是原始读数）：**
+
+- 会话创建：app id `f2b7a8a6-3fa4-4e46-bdb1-525a1252b22d`，native id
+  `01a25f49-4fba-7626-ad99-b55a7135d911`，`lifecycle_mode:"resident"`；侧栏会话菜单读作
+  resident（有 **Close resident mode**，无 **Convert to resident**），并提供
+  **Copy CodeBuddy session ID**。
+- allow 轮：真实 Bash 工具 `echo <marker>`，权限卡选 **Allow once** 后执行，输出回到界面。
+- reject 轮：真实 Bash 工具 `touch <marker>`，权限卡选 **Deny**；界面把该行渲染为
+  `touch …` + `Error` + **`Permission denied for tool: Bash`**，不是「会话已取消」。
+- reject 后一轮：正文完整可见（`AFTER_REJECT_*`），说明被拒的是工具而非下一轮。
+- `session/load`：关闭 resident host 后再发一轮，host 重新 `session/load` 同一 native 会话，
+  native id 不变，`AFTER_LOAD_*` 正常返回。
+- 刷新：页面 reload 后历史仍可见，composer 仍是 CodeBuddy；Settings → Agents 仍列出 CodeBuddy。
+- 三方一致：UI 复制出的 id = 孤立 DB 的 `provider_session_id` = jsonl 文件名 =
+  `01a25f49-4fba-7626-ad99-b55a7135d911`；同步器把同一路径写进 `sessions.jsonl_path`，
+  转写 31 行，slug 由**会话项目目录**（不是服务器 cwd）产生。DB 的 `sessions.model` 是
+  provider 默认 `hy4std`，刷新后不变。
+- 清理：关闭实例 3 s 后两个 resident ACP pid（`853397`、`870722`）均消失；
+  `preRunAcpPids` 与 `postRunAcpPids` 都是空。
+- 截图：`tmp/codebuddy-real-app-acceptance/screenshots/run-1796894958018-{01-session-created-id-and-lifecycle,
+  02-allow-round,03-reject-round,04-session-load-round,05-settings-after-refresh}.png`。
+
+**验收期间发现并修掉的两个接线缺口（本任务内）：**
+
+1. **HTTP provider 门没有 codebuddy**：`parseProvider` 只接受五个既有 provider，
+   `POST /api/providers/sessions {provider:"codebuddy"}` 返回 400 `UNSUPPORTED_PROVIDER`，
+   真实 app 连会话行都建不出来。补上枚举项。该文件在 `providerNameBranches` 棘轮里，
+   但该维度只数 `claude|codex|cursor|opencode`（agy/codebuddy 不在词表），读数不变。
+2. **spawn cwd 未透传**：resident host 用服务器自身 cwd 启动 `codebuddy --acp`，转写落到
+   **安装目录**的 slug（`…/projects/data-home-yale-work-claudecodeui-worktrees-…/`），
+   `sessions.jsonl_path` 一直为 `null`、刷新读不到历史。改为把会话项目目录作为子进程 cwd 后，
+   转写落到项目 slug 并被同步器索引（见上）。验收前实测：旧树 `jsonl_path=null`；修复后
+   `jsonl_path=<项目 slug>/01a25f44-….jsonl`。
+
+**仍是 not-evaluated（不得当成已支持；本任务不把它们改成 true）：**
+
+- 文件/资源类附件：只有 `type:"image"` 一种 block 实测可用；`resource`/文件 block 未测，
+  `supportsFiles` 保持 **false**。
+- `thought_level` / `--effort` 的真实 reasoning 花费：无读数，`supportsEffort` 保持 **false**。
+- `allow_always` / `kind:"accept"` 是否真的写入会话级白名单：本轮只测单次 allow/reject。
+- 同步器对 `memory/`、`tool-results/` 的排除是否足够：本轮无端到端读数。
+- **运行期模型目录仍未落盘（本次新增缺口）**：`session/new` 返回的 `models.availableModels`
+  没有被 `recordAvailableModels` 记录（该里程碑内没有调用点），因此 composer 没有模型列表、
+  模型选择无法在 UI 上验收；DB 的 `sessions.model` 只是 provider 默认 `hy4std`。不冒充已支持。
+
+**复跑：**
+
+```
+CODEBUDDY_ACCEPTANCE=1 npx tsx --tsconfig server/tsconfig.json --test \
+  server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts
+```
+
+没有 `CODEBUDDY_ACCEPTANCE=1` 或未登录时，真实 app 那一条 arm 以
+`not-evaluated (待外部): <原因>` 跳过；capability/route/prerequisite 三条仍会执行。
