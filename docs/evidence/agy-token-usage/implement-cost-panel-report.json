@@ -1,7 +1,7 @@
 {
   "scenario": "agy-cost-panel-historical-usage",
   "description": "A reopened historical agy session (416 planner steps, v4.1flash) must render numeric /cost rows derived from the transcript aggregation: whole-session input/output/cache and the newest step's occupancy against its 200,000 window. Rows are read from the panel's own data-cost-* declarations.",
-  "baseUrl": "http://127.0.0.1:5199",
+  "baseUrl": "isolated instance (127.0.0.1, Vite dev proxy)",
   "viewport": {
     "width": 1280,
     "height": 800
@@ -17,7 +17,7 @@
   "checkpoints": [
     {
       "step": 1,
-      "file": "/data/home/yale/work/claudecodeui-worktrees/agy-historical-token-usage/tmp/ii-agy-token-usage/ui-cost/step-1-open-cost-panel.png"
+      "file": "docs/evidence/agy-token-usage/implement-cost-panel.png"
     }
   ],
   "steps": [
@@ -27,7 +27,7 @@
       "ok": true,
       "failures": [],
       "checkpoint": true,
-      "screenshot": "/data/home/yale/work/claudecodeui-worktrees/agy-historical-token-usage/tmp/ii-agy-token-usage/ui-cost/step-1-open-cost-panel.png",
+      "screenshot": "docs/evidence/agy-token-usage/implement-cost-panel.png",
       "reading": {
         "route": "/session/94dc5777-73cb-4d6f-9fb7-bf26e2d30946",
         "sidebar": {
@@ -332,5 +332,6 @@
         "debugLogLines": 391
       }
     }
-  ]
+  ],
+  "note": "Screenshot paths are repo-relative to the committed implement-cost-panel.png; the ephemeral isolated-instance port/tmp paths were removed after capture."
 }
