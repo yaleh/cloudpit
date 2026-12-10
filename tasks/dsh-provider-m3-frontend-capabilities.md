@@ -2,7 +2,7 @@
 id: dsh-provider-m3-frontend-capabilities
 title: DSH provider M3：capability matrix、descriptor、logo、MCP 表、model/effort
   picker 与 i18n
-status: ready
+status: done
 labels:
   - feature
 parent: null
