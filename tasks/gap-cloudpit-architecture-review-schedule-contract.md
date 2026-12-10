@@ -1,7 +1,7 @@
 ---
 id: gap-cloudpit-architecture-review-schedule-contract
 title: Pin cloudpit architecture-review schedule to 60 minutes
-status: todo
+status: ready
 labels:
   - gap
 parent: null
