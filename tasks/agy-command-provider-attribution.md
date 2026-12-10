@@ -2,7 +2,7 @@
 id: agy-command-provider-attribution
 title: agy/codebuddy/dsh 的 /cost 与 /models 被归因成 Claude：补 provider 白名单、label 与
   accounting note，未知 id 不再回落 Claude
-status: todo
+status: ready
 labels:
   - gap
   - defect
