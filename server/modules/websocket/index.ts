@@ -86,6 +86,10 @@ export { broadcastHostsChanged } from './services/hosts-changed-broadcast.servic
 // `createWebSocketServer` and driven directly by the gateway criteria.
 export { handleChatConnection } from './services/dispatch/chat-websocket.service.js';
 export type { ProviderRuntimeGateway } from './services/dispatch/chat-websocket.service.js';
+// The edit-preparation half of the same surface: the providers module's edit/rewind
+// criterion drives the gateway's rewind path through the barrel instead of a deep
+// import (boundaries/dependencies), and the service itself depends only on types.
+export { createChatEditPreparationService } from './services/dispatch/chat-edit-preparation.service.js';
 // The upload-store resend trust boundary. Published for the dual-root asset
 // criterion (`server/modules/assets/tests/cloudpit-assets-dual-root.test.ts`,
 // GOAL-053 A3), which must read "old-root and new-root direct children pass
