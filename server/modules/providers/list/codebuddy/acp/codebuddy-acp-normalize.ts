@@ -329,6 +329,13 @@ export function normalizeCodebuddyAcpUpdate(
     // The second frame for the same id lands here too; `id = toolCallId` makes
     // the client update that row rather than append a second one. Later fields
     // win because the frames arrive in measured order (preview → real kind).
+    //
+    // The frame's `status` is deliberately NOT carried onto the row. CodeBuddy
+    // never updates it: the opening frame says `in_progress` and the tool's
+    // END arrives as a separate terminal `tool_call_update`/result. A projected
+    // lifecycle would therefore pin the row Running even after its result
+    // arrived (the field bug), and the row's own result is the authoritative
+    // reading — the same one a history read derives.
     return [createNormalizedMessage({
       ...base,
       id: toolCallId,
@@ -336,7 +343,6 @@ export function normalizeCodebuddyAcpUpdate(
       toolId: toolCallId,
       toolName: readToolName(update),
       toolInput: update.rawInput ?? update.input ?? update.args,
-      status: readString(update, 'status') ?? undefined,
     })];
   }
 
@@ -346,16 +352,22 @@ export function normalizeCodebuddyAcpUpdate(
       return [];
     }
     const status = readString(update, 'status');
-    const failed = status === 'failed';
-    if (status === 'completed' || failed) {
+    // A terminal update is the tool's own account of how it ended. `failed` is
+    // the measured ACP spelling; `error` and `cancelled` are the two other
+    // terminal spellings an agent may use, and each owes a failed result row
+    // rather than another `tool_use` (which would leave the row Running).
+    const failed = status === 'failed' || status === 'error';
+    const cancelled = status === 'cancelled' || status === 'canceled';
+    if (status === 'completed' || failed || cancelled) {
       return [createNormalizedMessage({
         ...base,
         id: toolCallId,
         kind: 'tool_result',
         toolId: toolCallId,
         toolName: readToolName(update),
-        content: readToolOutput(update) ?? (failed ? 'Tool call failed' : ''),
-        isError: failed,
+        content: readToolOutput(update)
+          ?? (cancelled ? 'Tool call cancelled' : failed ? 'Tool call failed' : ''),
+        isError: failed || cancelled,
         status: status ?? undefined,
       })];
     }
@@ -366,7 +378,8 @@ export function normalizeCodebuddyAcpUpdate(
       toolId: toolCallId,
       toolName: readToolName(update),
       toolInput: update.rawInput ?? update.input ?? update.args,
-      status: status ?? undefined,
+      // Same reasoning as the `tool_call` branch: a non-terminal update is a
+      // progress frame, not a lifecycle the row should keep painting.
     })];
   }
 
@@ -428,28 +441,23 @@ export function createCodebuddyAcpStreamEnd(
 }
 
 /**
- * The frames a settled turn owes the client beyond its `stream_end`.
+ * The failed result row a rejected permission owes the transcript.
  *
- * Measured (`proposal §2.4`): a user reject ends the turn as `cancelled` +
- * `PERMISSION_DENIED`; the turn AFTER it is also `cancelled` but says
- * `CANCELLED` with a COMPLETE body. Rendering both as "the conversation was
- * cancelled" would hide the person's reject behind a different user action, so
- * the denial becomes the failed tool row it actually is — keyed by the tool
- * call the request named — and a `CANCELLED` turn (normal body, normal render)
- * owes no row at all.
+ * Measured (`proposal §2.4`): a user reject ends the turn `cancelled` and the
+ * turn AFTER it is also `cancelled` but says `CANCELLED` with a COMPLETE body.
+ * The verifiable fact is the DECISION, not the turn's final `stopReason` — a
+ * real reject measured in the field came back as `CANCELLED`, so a row keyed on
+ * `PERMISSION_DENIED` never appeared and the tool kept Running. The bridge
+ * writes this row the moment the reject is settled, keyed by the tool call the
+ * request named, so the row cannot depend on which spelling the turn ends with.
  */
-export function createCodebuddyTurnOutcomeMessages(input: {
+export function createCodebuddyDeniedToolResult(input: {
   sessionId: string;
-  /** `_meta["codebuddy.ai/outcome"]` from the prompt reply. */
-  outcome: string | null;
   toolCallId: string | null;
   toolName: string | null;
-}): NormalizedMessage[] {
-  if (input.outcome !== 'PERMISSION_DENIED') {
-    return [];
-  }
+}): NormalizedMessage {
   const toolName = input.toolName ?? 'unknown';
-  return [createNormalizedMessage({
+  return createNormalizedMessage({
     provider: PROVIDER,
     sessionId: input.sessionId,
     ...(input.toolCallId ? { id: input.toolCallId, toolId: input.toolCallId } : {}),
@@ -457,5 +465,32 @@ export function createCodebuddyTurnOutcomeMessages(input: {
     toolName: input.toolName ?? undefined,
     content: `Permission denied for tool: ${toolName}`,
     isError: true,
-  })];
+  });
+}
+
+/**
+ * The failed result row the turn-end sweep writes for a tool that never
+ * answered — an aborted turn, a dead process, or an agent that simply stopped
+ * after opening a call.
+ *
+ * A tool call with no result is indistinguishable from a live one while the
+ * session is running, but once the turn is over it can only mean the call will
+ * never return. Writing this row is what stops the spinner and the elapsed
+ * timer; the content names the absence rather than inventing an outcome.
+ */
+export function createCodebuddyUnsettledToolResult(input: {
+  sessionId: string;
+  toolId: string;
+  toolName: string;
+}): NormalizedMessage {
+  return createNormalizedMessage({
+    provider: PROVIDER,
+    sessionId: input.sessionId,
+    id: input.toolId,
+    kind: 'tool_result',
+    toolId: input.toolId,
+    toolName: input.toolName,
+    content: `No result recorded for tool ${input.toolName} before the turn ended.`,
+    isError: true,
+  });
 }

@@ -75,7 +75,14 @@ function deriveToolStatus(toolResult: any, reportedStatus?: string): ToolStatus 
   // Codex reports a command's lifecycle directly, so a row can show as running
   // while its output is still streaming in rather than only once it finishes.
   if (reportedStatus === 'in_progress') return 'running';
-  if (reportedStatus === 'failed' || reportedStatus === 'cancelled' || reportedStatus === 'error') {
+  // `interrupted` is the history read's label for a call cut off before it
+  // returned; it owes the same failed presentation as the other terminal words.
+  if (
+    reportedStatus === 'failed'
+    || reportedStatus === 'cancelled'
+    || reportedStatus === 'error'
+    || reportedStatus === 'interrupted'
+  ) {
     return 'error';
   }
   if (!toolResult) return 'running';

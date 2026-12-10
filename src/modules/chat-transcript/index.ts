@@ -45,6 +45,7 @@ export { getMemberActionLabel } from '@/modules/chat-transcript/utils/transcript
 export { groupConsecutiveTools } from '@/modules/chat-transcript/utils/transcript';
 export { groupWorkSegments } from '@/modules/chat-transcript/utils/transcript';
 export { isLiveRowId } from '@/modules/chat-transcript/utils/transcript';
+export { isSegmentRunning } from '@/modules/chat-transcript/utils/transcript';
 export { isToolGroupItem } from '@/modules/chat-transcript/utils/transcript';
 export { isWorkSegment } from '@/modules/chat-transcript/utils/transcript';
 export { isWorkSegmentMember } from '@/modules/chat-transcript/utils/transcript';

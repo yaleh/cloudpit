@@ -763,6 +763,7 @@ function createSessionStore(messagesBySession: Map<string, NormalizedMessage[]>)
     finalizeStreaming: vi.fn(),
     getMessages: vi.fn((sessionId: string) => messagesBySession.get(sessionId) ?? []),
     getSessionSlot: vi.fn((sessionId: string) => slotFor(sessionId)),
+    getTurnInterrupted: vi.fn(() => null),
   };
 }
 

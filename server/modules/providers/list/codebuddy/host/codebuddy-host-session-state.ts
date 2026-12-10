@@ -1,5 +1,6 @@
 import type { CodebuddyAcpLaunch } from '@/modules/providers/list/codebuddy/acp/codebuddy-acp-transport.js';
 import type { CodebuddyAdvertisedModel } from '@/modules/providers/list/codebuddy/acp/codebuddy-acp-normalize.js';
+import { createCodebuddyDeniedToolResult } from '@/modules/providers/list/codebuddy/acp/codebuddy-acp-normalize.js';
 import type { NormalizedMessage, ProviderCommand, ProviderRuntimeWriter } from '@/shared/types.js';
 import { isRecord } from '@/shared/utils.js';
 
@@ -25,7 +26,86 @@ export type ActiveTurn = {
   settled: boolean;
   /** Whether this driver asked the agent to cancel this turn. */
   cancelIssued: boolean;
+  /**
+   * Tool calls this turn opened and has not settled, by `toolCallId` → tool
+   * name. A `tool_call` adds, any `tool_result` removes, and whatever is left
+   * when the turn ends is swept with a failed "no result recorded" row — so a
+   * rejected, aborted or crashed turn can never leave a row Running forever.
+   */
+  openToolCalls: Map<string, string>;
 };
+
+/** Builds the per-turn state with its open-call set; the driver owns the maps. */
+export function createActiveTurn(input: {
+  writer: ProviderRuntimeWriter | null;
+  turnKey: string;
+  blockKey: string;
+  providerSessionId: string | null;
+  outcome: Promise<TurnOutcome>;
+  settle: (outcome: TurnOutcome) => void;
+}): ActiveTurn {
+  return {
+    ...input,
+    segmentSerial: 1,
+    settled: false,
+    cancelIssued: false,
+    openToolCalls: new Map(),
+  };
+}
+
+/**
+ * Applies one normalized frame's effect on the turn's open-tool set.
+ *
+ * `tool_call`/`tool_call_update` frames that still describe a tool open it; a
+ * terminal update (completed/failed/error/cancelled) normalizes to a
+ * `tool_result` and closes it. Called for every frame the turn forwards, so the
+ * set is always the calls this turn still owes a result.
+ */
+export function trackToolFrames(active: ActiveTurn, messages: NormalizedMessage[]): void {
+  for (const message of messages) {
+    if (!message.toolId) continue;
+    if (message.kind === 'tool_use') {
+      active.openToolCalls.set(message.toolId, message.toolName ?? 'tool');
+    } else if (message.kind === 'tool_result') {
+      active.openToolCalls.delete(message.toolId);
+    }
+  }
+}
+
+/** The calls still open when the turn ends; drained so a sweep writes once. */
+export function drainOpenToolCalls(active: ActiveTurn): Array<{ toolId: string; toolName: string }> {
+  const open = [...active.openToolCalls].map(([toolId, toolName]) => ({ toolId, toolName }));
+  active.openToolCalls.clear();
+  return open;
+}
+
+/**
+ * Settles the tool call a rejected permission named, at the decision.
+ *
+ * The row is addressed to the turn that owns the request, so turn 2 can never
+ * inherit turn 1's denial; closing the call here also keeps the turn-end sweep
+ * from writing a second row for a tool the person already answered.
+ */
+export function closeRejectedToolCall(
+  active: ActiveTurn,
+  rejected: {
+    appSessionId: string;
+    toolCallId: string | null;
+    toolName: string;
+  },
+): void {
+  if (!active.writer) {
+    return;
+  }
+  if (rejected.toolCallId) {
+    active.openToolCalls.delete(rejected.toolCallId);
+  }
+  active.writer.send(createCodebuddyDeniedToolResult({
+    sessionId: rejected.appSessionId,
+    toolCallId: rejected.toolCallId,
+    toolName: rejected.toolName,
+  }));
+}
 
 export type TurnOutcome = {
   stopReason: string | null;

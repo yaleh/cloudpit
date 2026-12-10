@@ -1,6 +1,6 @@
 import {
   createCodebuddyAcpStreamEnd,
-  createCodebuddyTurnOutcomeMessages,
+  createCodebuddyUnsettledToolResult,
   isCodebuddyHistoryFrame,
   normalizeCodebuddyAcpUpdate,
   readCodebuddyAvailableCommands,
@@ -22,8 +22,11 @@ import {
   type CodebuddyModelRecorder,
 } from '@/modules/providers/list/codebuddy/host/codebuddy-model-recording.js';
 import {
+  closeRejectedToolCall,
+  createActiveTurn,
   createDeferred,
   createResidentSession,
+  drainOpenToolCalls,
   findCodebuddySessionForPermission,
   readPromptOutcome,
   readSessionResultId,
@@ -31,6 +34,7 @@ import {
   readUpdateSessionId,
   resolveCodebuddyUpdateSession,
   settleTurn,
+  trackToolFrames,
   type ActiveTurn,
   type CodebuddyReplayReading,
   type CodebuddyResidentSessionReading,
@@ -145,6 +149,10 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
       resolveAppSession: (providerSessionId, hostId) =>
         findCodebuddySessionForPermission(this.sessions.values(), providerSessionId, hostId),
       writerFor: (appSessionId) => this.activeTurns.get(appSessionId)?.writer ?? null,
+      settleRejectedTool: (rejected) => {
+        const active = this.activeTurns.get(rejected.appSessionId);
+        if (active) closeRejectedToolCall(active, rejected);
+      },
     });
   }
 
@@ -492,6 +500,7 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
     for (const message of messages) {
       active.writer.send(message);
     }
+    trackToolFrames(active, messages);
     if (messages.length > 0) {
       this.sink?.activity(session.appSessionId);
     }
@@ -551,17 +560,10 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
     }
     const deferred = createDeferred<TurnOutcome>();
     const turnKey = `codebuddy-${appSessionId}-${++session.turnSerial}`;
-    const active: ActiveTurn = {
-      writer,
-      turnKey,
-      blockKey: `${turnKey}-1`,
-      segmentSerial: 1,
-      providerSessionId: session.sessionId,
-      outcome: deferred.promise,
-      settle: deferred.resolve,
-      settled: false,
-      cancelIssued: false,
-    };
+    const active = createActiveTurn({
+      writer, turnKey, blockKey: `${turnKey}-1`, providerSessionId: session.sessionId,
+      outcome: deferred.promise, settle: deferred.resolve,
+    });
     this.activeTurns.set(appSessionId, active);
     this.sink?.activity(appSessionId);
     let providerSessionId = session.sessionId;
@@ -617,16 +619,14 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
           providerSessionId,
           blockKey: active.blockKey,
         }));
-        // A PERMISSION_DENIED turn is rendered as the denied tool row it is;
-        // the leaked CANCELLED turn that follows owns no such row.
-        const denial = this.permissions.lastRejectFor(appSessionId);
-        for (const message of createCodebuddyTurnOutcomeMessages({
-          sessionId: appSessionId,
-          outcome: finalOutcome.outcome,
-          toolCallId: denial?.toolCallId ?? null,
-          toolName: denial?.toolName ?? null,
-        })) {
-          writer.send(message);
+        // Whatever the turn's final wording (SUCCESS, CANCELLED or the leaked
+        // CANCELLED turn after a reject), a call with no result is closed here.
+        for (const open of drainOpenToolCalls(active)) {
+          writer.send(createCodebuddyUnsettledToolResult({
+            sessionId: appSessionId,
+            toolId: open.toolId,
+            toolName: open.toolName,
+          }));
         }
         if (finalOutcome.error) {
           writer.send({

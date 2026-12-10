@@ -276,6 +276,7 @@
 1531	server/modules/observation/tests/session-digest-llm.test.ts
 1530	server/modules/voice-realtime/tests/voice-realtime-interrupt-audit.test.ts
 1527	server/modules/voice-realtime/tests/voice-realtime-queue-depth-truth.test.ts
+1520	server/modules/providers/tests/codebuddy-reject-settlement.test.ts
 1515	server/modules/voice-realtime/tests/voice-realtime-segmented-default.test.ts
 1511	server/modules/voice-realtime/tests/voice-realtime-omission-fill.test.ts
 1510	server/modules/voice-realtime/tests/voice-realtime-audio-capture-wiring.test.ts
