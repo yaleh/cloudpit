@@ -103,7 +103,7 @@ export type AgyHostDriverOptions = {
    * `AgyProvider` injects its catalog-backed resolver; the default reads the
    * measured built-in constant, which is what an isolated criterion has.
    */
-  resolveBuiltinModel?: (modelId: string) => string;
+  resolveBuiltinModel?: (modelId: string, route: 'official' | 'gateway') => string | null;
   /**
    * Resolves a session's persisted service profile into its child-only launch
    * facts. Defaults to the settings-document read; injectable so a criterion
@@ -201,7 +201,7 @@ export class AgyHostDriver implements IProviderHostDriver {
   private readonly hostPort: AgyAcpResidentHostPort | null;
   private readonly interruptGraceMs: number;
   private readonly closeRequestMs: number;
-  private readonly resolveBuiltinModel: (modelId: string) => string;
+  private readonly resolveBuiltinModel: (modelId: string, route: 'official' | 'gateway') => string | null;
   private readonly resolveProfileLaunch: (options: Record<string, unknown>) => AgyResidentProfileResolution;
   private readonly recordResolvedModel: ((fallback: AgyResolvedModelFallback) => unknown) | null;
   private readonly invalidateProfileCatalog: ((serviceProfileId: string | null) => void) | null;

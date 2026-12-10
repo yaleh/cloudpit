@@ -128,8 +128,11 @@ export type AgyTurnModelDeps = {
   /** Whether this host's child is on the native gateway route. */
   gateway: boolean;
   serviceProfileId: string | null;
-  /** Maps a requested id onto a built-in model this runtime advertises. */
-  resolveBuiltinModel: (modelId: string) => string;
+  /**
+   * Maps a requested id onto a built-in model this runtime advertises for the
+   * session's route, or null when that route has no verified static table.
+   */
+  resolveBuiltinModel: (modelId: string, route: 'official' | 'gateway') => string | null;
   /** Injected repair sink; a rejected/failed repair never blocks the turn. */
   recordResolvedModel: ((fallback: AgyResolvedModelFallback) => unknown) | null;
   /** Drops one service profile's cached catalog after an unadvertised id. */
@@ -139,10 +142,13 @@ export type AgyTurnModelDeps = {
 /** Resolves the requested model against the live advertised list and applies it. */
 export async function applyAgyTurnModel(deps: AgyTurnModelDeps): Promise<AgyTurnModelResolution> {
   const { client, session, acpSessionId, requestedModel, writer, serviceProfileId } = deps;
+  const route = deps.gateway ? 'gateway' : 'official';
   const resolution = resolveAgyTurnModel({
     requestedModel, currentModelId: session.modelId, advertisedModels: session.availableModels,
-    route: deps.gateway ? 'gateway' : 'official',
-    builtinFallback: requestedModel ? deps.resolveBuiltinModel(requestedModel) : '',
+    route,
+    // A route with no verified static table answers null, which `resolveAgyTurnModel`
+    // treats as "never select an unverified id" — see its official fail-closed arm.
+    builtinFallback: requestedModel ? deps.resolveBuiltinModel(requestedModel, route) : null,
   });
   // A model the live session does not advertise means the profile catalog the
   // picker served is stale. Drop it now (before the fallback/error frames) so
