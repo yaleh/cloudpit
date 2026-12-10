@@ -752,3 +752,86 @@ resident driver is incomplete”，沉默丢帧不算 working。
   **注意 slug 取前导 `-`**：`/tmp/cbperm` → `tmp-cbperm`。清场时按 `~/.codebuddy/projects/tmp-cb*` 一把收即可。
 - 调查过程中我的探针在 `~/.codebuddy/sessions/` 留下过孤儿进程记录；本轮已 `kill -TERM` 清理，
   现无残留 `codebuddy --acp` 进程。
+
+---
+
+## 11. M0 落地：fixture、fake 与契约测试（2026-12-10）
+
+本节把上面的实测固化成一个**可复跑**的离线契约。它不新增任何生产模块，也不改变 §7 的集成方案；
+它是 M1..M5 的输入：后续任务直接引用下列文件，而不是重新猜协议。
+
+### 11.1 产物
+
+| 文件 | 内容 |
+| --- | --- |
+| `server/modules/providers/tests/fixtures/codebuddy-acp-frames.jsonl` | 39 条 ACP 帧（请求、响应、通知）。含全部 **10 类** `sessionUpdate`、同一 `toolCallId` 的两帧 `tool_call`、三选项权限请求与 reply、`session/cancel` 的通知形态与带 id 的 `-32601`、`set_mode` 的三种响应、`set_model` 的未知 id 回显、未登录 `-32000`、`historyReplay` 边界、`terminal/*` 委托四连、`session/fork` 的 `-32601`、`session/resume` 缺 `cwd` 的 `-32602` |
+| `server/modules/providers/tests/fixtures/codebuddy-headless-events.jsonl` | 10 条 headless 记录：`result` 行、`function_call`（`arguments` 是 JSON 字符串）、`function_call_result` 的 completed 与 incomplete 两臂、user/assistant `message`、`reasoning`、`file-history-snapshot`，以及 `probe7` 记录的 stream-json 类型序列 |
+| `server/modules/providers/tests/fixtures/fake-codebuddy.mjs` | 只实现 §8 列出的 measured 动词的 fake CLI；默认**未登录**臂（无凭据文件时） |
+| `server/modules/providers/tests/helpers/fake-codebuddy-executable.ts` | 临时 HOME + 只含 `node` 的私有 PATH 沙箱、`--version` 版本守卫、ACP transport（自动答复权限与 terminal/fs 请求） |
+| `server/modules/providers/tests/codebuddy-contract.test.ts` | 27 条契约用例；离线、可在一台没装 codebuddy 的机器上全绿 |
+
+每一条 fixture 记录都带 `class`、`direction`、`codebuddyVersion:"2.190.0"`、`provenance`、`sourceCommand`。
+`provenance` 以 `measured` 开头，并注明来源是 `scratch/probe16.frames.jsonl`、`scratch/cap.json` 还是某个
+`.log` 的逐字 JSON 行。直接由日志恢复的帧（`set_mode` 缺 `modeId`、`set_model` 回显、`cancel` 带 id、
+`fork`、`resume` 缺 `cwd`）在 `provenance` 里写明了出处；`session/request_permission` 与 `terminal/*`
+的 JSON-RPC id 是重建的（捕获只存了 `params`），也在 `provenance` 里写明。
+
+### 11.2 脱敏口径
+
+fixture 只保留协议形状，不保留任何运行现场标识：
+
+- 删除 `traceparent`、`baggage`、`codebuddy.ai/traceparent` 全部键（`grep -c 'accessToken\|traceparent\|baggage'` = 0）；
+- `sessionId` / `messageId` / `userMessageId` / `requestId` / `traceId` / `toolCallId` 全部替换为**确定性**的
+  fixture 值（同一原值映射到同一假值，所以跨帧关系仍在，但不指向真实会话）；
+- `cwd` 与 `/home/yale/...` 路径改写为 `/tmp/codebuddy-fixture`；
+- 不含真实 hostname、账号昵称或凭据路径。
+
+### 11.3 fake 的守卫（每条都对应上面的 measured 读数）
+
+- **未登录臂**：`initialize` 照常成功并声明 `loadSession:true`；`session/new`/`load`/`resume` 回
+  `-32000 "Authentication required"` + `data.category:"auth"`。headless `-p` 在未登录时 `exit 0`、
+  stdout 空、stderr 一行。测试同时断言「握手看起来可用」为真、「会话实际可用」为假，删掉该用例会让
+  「握手即可用」这个错误判断重新通过。
+- **信封**：所有 `session/update` 都是 `{"method":"session/update","params":{"sessionId":…,"update":{…}}}`；
+  测试逐帧断言 `params.update` 存在，禁止裸 `{sessionUpdate:…}`。
+- **cancel**：通知形态无 `id` → 取消进行中的轮次（`stopReason:"cancelled"`，`_meta` 无 `outcome` 键）；
+  带 `id` 的请求形态 → `-32601`，且**不取消任何东西**（测试在同一轮次先后发出两种形态）。
+- **权限三选项**：`allow_always` / `allow` / `reject`；reject 后本轮 `cancelled`+`PERMISSION_DENIED`，
+  下一轮正文完整但 `cancelled`+`CANCELLED`，第三轮回到 `end_turn`+`SUCCESS`（非粘性）。
+- **`set_mode` vs `set_model`**：`{modeId:"plan"}` 接受并只发 `current_mode_update`；`{mode:"plan"}` 是
+  `-32602`（字段名是 `modeId`）；白名单外是 `-32603` 且当前值不变；`set_model` 对未知 id 也回显。
+- **默认 `clientCapabilities:{}`**：agent 自己执行工具，结果落 `tool_call_update.rawOutput`，**没有**
+  `terminal/*` 帧；只有显式声明 `terminal:true` 时才出现委托四连（测试两臂对照）。
+- **`session/load` vs `session/resume`**：`load` 在 `historyReplay:"start"` 与 `"end"` 之间回放
+  `user_message_chunk`；`resume` 不回放任何历史，且结果键集合与 `load` 不同。
+- **live 轮次的 `user_message_chunk`**：fake 在带 `FAKE_CODEBUDDY_REPLAY` 的轮次里把它包进 `historyReplay`
+  括号发出，钉住「按边界去重、不按出现位置过滤」。
+- **退出码逆守卫**：未登录与 SIGTERM 中断 headless 轮次都 `exit 0` 且无输出；只有 SIGKILL 给出
+  `signal:"SIGKILL"`。
+- **版本守卫**：`2.190.0` 放行；`2.189.9` 与空版本被 `assertMeasuredCodebuddyVersion` 以可读错误拒绝，
+  不静默降级。
+- **headless 形状**：`--output-format json` 输出转写记录数组（`result` 行 `subtype:"success"`、
+  `session_id`、`usage`、`permission_denials`）；`--session-id` 生效；`-r --fork-session --session-id`
+  产生新 id 且旧会话不变；stream-json 双轮保持 `probe7` 记录的类型序列。
+
+### 11.4 仍未闭合（not-evaluated，不得当成已支持）
+
+- **文件/资源类附件**：只有 `type:"image"` 一种 block 实测可用；`resource`/文件 block 未测，
+  `supportsFiles` 保持 `false`。（fixture 与 fake 都不声明文件附件能力。）
+- **`thought_level` 的真实 reasoning 花费**：`--effort` 与每模型 `effortOptions` 的词表/不校验已测，
+  但「设成 high 是否真的多花 reasoning token」没有读数，`supportsEffort` 保持 `false`。
+- **`allow_always` 的会话级白名单效果**：只测过它与 `allow`/`reject` 的选项形状；fake 用一个
+  会话内 `autoApprove` 标志模拟，**这不构成对真实白名单语义的证明**。
+- **同步器对 `memory/` 与 `tool-results/` 的排除是否足够**：无端到端读数；M1..M5 的同步器实现必须
+  自己验证，不能引用本文件当证据。
+- **`--serve` / `--acp-transport streamable-http` / `--sandbox`**：仍未探测。
+
+### 11.5 复跑
+
+```
+npx tsx --tsconfig server/tsconfig.json --test \
+  server/modules/providers/tests/codebuddy-contract.test.ts
+```
+
+测试只读 fixture、spawn fake，所有子进程使用 `mkdtemp` 的 HOME 与只含 `node` 的私有 PATH；
+同一 PATH 下 `command -v codebuddy` 为空——本机是否安装真实 codebuddy 不影响结果。
