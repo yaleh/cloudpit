@@ -465,7 +465,9 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // (`default`, `accept-edits`, `plan`), named in the app's own vocabulary:
     // `agyResidentModeId` maps them onto those ids and the resident host driver
     // sends the mapping through `session/set_mode` after session creation and
-    // before each turn's prompt.
+    // before each turn's prompt. The list is ordered with the resident default
+    // first, matching the frontend's fallback mirror (whose first entry is the
+    // first-paint default) and the codebuddy row's convention.
     //
     // The RESIDENT DEFAULT is `acceptEdits`, not `default`: the process no
     // longer launches with `--dangerously-skip-permissions` (that flag suppressed
@@ -478,7 +480,7 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // resident driver places an ACP `session/request_permission` card on the
     // shared approval ledger Claude and Codex use.
     provider: 'agy',
-    permissionModes: ['default', 'acceptEdits', 'plan'],
+    permissionModes: ['acceptEdits', 'default', 'plan'],
     defaultPermissionMode: 'acceptEdits',
     supportsImages: false,
     supportsFiles: false,

@@ -238,7 +238,7 @@ test('(AC1/AC2) the resident launch carries no bypass flag and the default mode 
 
   const capabilities = providerCapabilitiesService.getProviderCapabilities('agy');
   assert.equal(capabilities.defaultPermissionMode, 'acceptEdits');
-  assert.deepEqual(capabilities.permissionModes, ['default', 'acceptEdits', 'plan']);
+  assert.deepEqual(capabilities.permissionModes, ['acceptEdits', 'default', 'plan']);
   assert.equal(capabilities.supportsPermissionRequests, true);
 
   // The two control frames that carry the live mode are both readable.

@@ -59,11 +59,11 @@ depends_on: []
 - `agy-resident-launch.ts`：args 去 flag；`agyResidentModeId`（app→ACP）与新增 `agyPermissionModeFromId`（ACP→app）。
 - `agy-turn-settings.ts`（新）：`applyAgyTurnMode` / `applyAgyTurnModeForTurn` / `applyAgyTurnModel`，从 driver 抽出以守住 oversize 基线；set_mode 失败时发 `AGY_MODE_SET_FAILED` + terminal complete，绝不带着旧模式继续 prompt。
 - `agy-host-driver.provider.ts`：`dispatchTurn` 调用模式步骤；`reconfigure` 复用同一去重；`onUpdate` 消费 `current_mode_update` / `config_option_update` 并更新 `readSession()` 的 live `modeId`/`permissionMode`，有在飞 writer 时转发 `status:'permission_mode'`。
-- `provider-capabilities.service.ts`：`defaultPermissionMode: 'acceptEdits'`；前端 `FALLBACK_PERMISSION_MODES.agy = ['acceptEdits','default','plan']`。
+- `provider-capabilities.service.ts`：`defaultPermissionMode: 'acceptEdits'`，`permissionModes` 改为默认项在前 `['acceptEdits','default','plan']`（与前端 FALLBACK 镜像同序）；前端 `FALLBACK_PERMISSION_MODES.agy = ['acceptEdits','default','plan']`。兄弟钉 `agy-capability-and-login.test.ts` 同步更新（原钉 `default`/原序）。
 - `useChatRealtimeHandlers` → `useComposerControlNotices` → `ComposerPermissionModeNotice`：页面显示模式与 live 模式不一致时给出可关闭的 warning（`data-testid="permission-mode-notice"`），一致时清除。
 
 **AC1/AC2 读数**（`agy-permission-mode.test.ts`）：
-`[agy-mode] launch=acp default=acceptEdits`；args 断言不含 flag；`permissionModes=['default','acceptEdits','plan']`、`supportsPermissionRequests=true`；`readAgyAcpCurrentMode` 对 `current_mode_update`/`config_option_update` 均取值、对 `usage_update` 取 null。前端 `sessionPermissionMode.test.tsx` 新增「agy 新聊天默认 acceptEdits」：能力矩阵未加载时从 FALLBACK 首项解析为 `acceptEdits`，改回 `default` 即红。
+`[agy-mode] launch=acp default=acceptEdits`；args 断言不含 flag；`permissionModes=['acceptEdits','default','plan']`、`supportsPermissionRequests=true`；`readAgyAcpCurrentMode` 对 `current_mode_update`/`config_option_update` 均取值、对 `usage_update` 取 null。前端 `sessionPermissionMode.test.tsx` 新增「agy 新聊天默认 acceptEdits」：能力矩阵未加载时从 FALLBACK 首项解析为 `acceptEdits`，改回 `default` 即红。`agy-capability-and-login.test.ts` (a)(d) 同步（默认 acceptEdits、fallback 镜像与能力表同序）→ 4/4 绿。
 
 **AC3/AC6 读数**：
 `[agy-mode] order=new@3 set_mode@4 prompt@5 set_mode=accept-edits`（new→set_mode→prompt）；
@@ -124,6 +124,7 @@ marker 文件由 fake 仅在命令「真的执行」时写入；deny 与 plan �
 - server/modules/providers/tests/agy-custom-endpoint.test.ts
 - server/modules/providers/tests/agy-profile-launch-restore.test.ts
 - server/modules/providers/tests/agy-gateway-auth-contract.test.ts
+- server/modules/providers/tests/agy-capability-and-login.test.ts
 - server/modules/providers/tests/fixtures/fake-agy.mjs
 - e2e/agy-permission.spec.ts
 - e2e/support/agy-fake-acp.mjs

@@ -49,10 +49,14 @@ test('(a) agy advertises exactly the three ACP permission modes', () => {
 
   assert.deepEqual(
     row.permissionModes,
-    ['default', 'acceptEdits', 'plan'],
-    'the row must advertise the three modes session/new advertises, in cycle order',
+    ['acceptEdits', 'default', 'plan'],
+    'the row must advertise the three modes session/new advertises, with the resident default first',
   );
-  assert.equal(row.defaultPermissionMode, 'default', 'default stays the default mode');
+  assert.equal(
+    row.defaultPermissionMode,
+    'acceptEdits',
+    'the resident process no longer bypasses permissions, so its default is the permissive-but-visible mode',
+  );
   assert.ok(
     row.permissionModes.includes(row.defaultPermissionMode),
     'the default mode must be one of the advertised modes',
