@@ -4,7 +4,7 @@ import {
   type AgyAcpLaunch,
 } from '@/modules/providers/list/agy/acp/agy-acp-connection.js';
 import {
-  createAgyAcpStreamEnd,
+  createAgyAcpStreamEnd, createAgyInterruptedToolResult,
   normalizeAgyAcpUpdate,
   readAgyAcpAvailableCommands,
   readAgyAcpCurrentMode,
@@ -31,7 +31,7 @@ import {
   readAgyResidentSessionSnapshot,
   setAgyAvailableCommands,
   setAgyLiveMode,
-  settleAgyTurn,
+  settleAgyTurn, drainAgyOpenToolCalls, trackAgyToolFrame,
   type AgyResidentSession,
   type AgyResidentSessionReading,
 } from '@/modules/providers/list/agy/host/agy-resident-state.js';
@@ -595,6 +595,7 @@ export class AgyHostDriver implements IProviderHostDriver {
       });
       for (const message of messages) {
         active.writer.send(message);
+        trackAgyToolFrame(session.pending, message);
       }
       if (messages.length > 0) {
         this.sink?.activity(session.appSessionId);
@@ -694,7 +695,7 @@ export class AgyHostDriver implements IProviderHostDriver {
     this.activeTurns.set(appSessionId, turnState);
     this.addTurnLease(session);
     this.sink?.activity(appSessionId);
-    const { outcome } = beginAgyTurn(session, turnKey);
+    const { pending, outcome } = beginAgyTurn(session, turnKey);
     // The prompt reply AND the interrupt path both settle the same turn; the
     // first settlement wins, and this await is what makes a cancel terminal
     // without waiting for a reply the server never sends.
@@ -718,6 +719,10 @@ export class AgyHostDriver implements IProviderHostDriver {
       this.activeTurns.delete(appSessionId);
     }
     if (writer) {
+      // A turn can stop between a `tool_call` and its update (abort/timeout/exit): settle each open call first.
+      for (const tool of drainAgyOpenToolCalls(pending)) {
+        writer.send(createAgyInterruptedToolResult({ sessionId: appSessionId, toolId: tool.toolId, toolName: tool.toolName }));
+      }
       writer.send(createAgyAcpStreamEnd({
         sessionId: appSessionId,
         providerSessionId: acpSessionId,

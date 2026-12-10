@@ -94,6 +94,33 @@ function readToolOutput(update: Record<string, unknown>): string | null {
 }
 
 /**
+ * The statuses that mean the tool call will produce no further frames.
+ *
+ * `completed` is the normal end; `failed`, `cancelled` and `error` are the
+ * three ways a call ends without a result the caller can use. The ACP server
+ * has been measured to send any of them on a `tool_call_update`, and the same
+ * terminal value on the `tool_call` frame itself when the call finished before
+ * the frame was written. Both shapes must settle the row: a `cancelled`/`error`
+ * call left as `tool_use` is the permanent-spinner defect.
+ */
+function isTerminalToolStatus(status: string | null): boolean {
+  return status === 'completed' || status === 'failed' || status === 'cancelled' || status === 'error';
+}
+
+/** Whether a terminal status is a failure (as opposed to a normal completion). */
+function isFailedToolStatus(status: string | null): boolean {
+  return status === 'failed' || status === 'cancelled' || status === 'error';
+}
+
+/** The text a terminal status carries when the frame itself supplied no output. */
+function terminalToolStatusText(status: string | null): string {
+  if (status === 'cancelled') {
+    return 'Tool call cancelled';
+  }
+  return isFailedToolStatus(status) ? 'Tool call failed' : '';
+}
+
+/**
  * Reads the slash commands an ACP `available_commands_update` advertises.
  *
  * The frame arrives right after `session/new` — before any turn exists — so it
@@ -272,14 +299,33 @@ export function normalizeAgyAcpUpdate(
     if (!toolCallId) {
       return [];
     }
-    return [createNormalizedMessage({
+    const status = readString(update, 'status');
+    const toolUse = createNormalizedMessage({
       ...base,
       id: toolCallId,
       kind: 'tool_use',
       toolId: toolCallId,
       toolName: readString(update, 'name') ?? undefined,
       toolInput: update.rawInput ?? update.args,
-      status: readString(update, 'status') ?? undefined,
+      status: status ?? undefined,
+    });
+    // The measured single-frame shape: a call that already finished before its
+    // `tool_call` frame was written carries the terminal status (and, for a
+    // completion, the output) on that frame. Emitting only the `tool_use` row
+    // would leave the call with no result forever; the pair is one call and its
+    // one result, never a second result from the turn-end sweep.
+    if (!isTerminalToolStatus(status)) {
+      return [toolUse];
+    }
+    return [toolUse, createNormalizedMessage({
+      ...base,
+      id: toolCallId,
+      kind: 'tool_result',
+      toolId: toolCallId,
+      toolName: readString(update, 'name') ?? undefined,
+      content: readToolOutput(update) ?? terminalToolStatusText(status),
+      isError: isFailedToolStatus(status),
+      status: status ?? undefined,
     })];
   }
 
@@ -289,8 +335,7 @@ export function normalizeAgyAcpUpdate(
       return [];
     }
     const status = readString(update, 'status');
-    const failed = status === 'failed';
-    if (status === 'completed' || failed) {
+    if (isTerminalToolStatus(status)) {
       // The canonical live shape: the output rides in `content`/`isError` at
       // the top level, which is what the client folds onto the matching
       // `tool_use`. Nesting it under `toolResult` (M2 did) leaves the live
@@ -301,8 +346,8 @@ export function normalizeAgyAcpUpdate(
         kind: 'tool_result',
         toolId: toolCallId,
         toolName: readString(update, 'name') ?? undefined,
-        content: readToolOutput(update) ?? (failed ? 'Tool call failed' : ''),
-        isError: failed,
+        content: readToolOutput(update) ?? terminalToolStatusText(status),
+        isError: isFailedToolStatus(status),
         status: status ?? undefined,
       })];
     }
@@ -376,6 +421,35 @@ export function normalizeAgyAcpUpdate(
 
   (options.onDropped ?? (() => {}))(kind || '(missing sessionUpdate)');
   return [];
+}
+
+/**
+ * The result the driver writes for a call still open when its turn ends.
+ *
+ * An aborted, timed-out or exited turn can stop after a `tool_call` and before
+ * any `tool_call_update`; the agent will never answer that id. The row must
+ * still end, so the driver settles it with this frame — an error result, which
+ * is the same shape a provider-sent failure takes, so the client needs no new
+ * branch. `No result recorded` is the sentence the transcript and the page
+ * both show; it says exactly what is true (the tool produced no result) rather
+ * than inventing one.
+ */
+export function createAgyInterruptedToolResult(options: {
+  sessionId: string;
+  toolId: string;
+  toolName?: string;
+}): NormalizedMessage {
+  return createNormalizedMessage({
+    provider: PROVIDER,
+    sessionId: options.sessionId,
+    id: options.toolId,
+    kind: 'tool_result',
+    toolId: options.toolId,
+    toolName: options.toolName || undefined,
+    content: 'No result recorded',
+    isError: true,
+    status: 'cancelled',
+  });
 }
 
 /** The `stream_end` that settles this turn's streamed block. */

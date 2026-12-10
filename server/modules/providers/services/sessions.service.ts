@@ -818,7 +818,7 @@ export const sessionsService = {
         limit: requestedLimit,
         offset: requestedOffset,
         projectPath,
-        providerSessionId,
+        providerSessionId, running,
       });
     }
 

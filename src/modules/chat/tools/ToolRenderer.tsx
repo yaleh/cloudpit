@@ -60,18 +60,25 @@ const CLAUDE_DENIAL_MESSAGES = [
 ];
 
 function deriveToolStatus(toolResult: any, reportedStatus?: string): ToolStatus {
-  // Codex reports a command's lifecycle directly, so a row can show as running
-  // while its output is still streaming in rather than only once it finishes.
-  if (reportedStatus === 'in_progress') return 'running';
-  if (reportedStatus === 'failed') return 'error';
-  if (!toolResult) return 'running';
-  if (toolResult.isError) {
+  // A terminal error result wins over a stale lifecycle status. A turn that is
+  // aborted, times out or exits while a tool is running leaves the `tool_use`
+  // row stamped `in_progress`; the driver settles it with an error result
+  // (the turn-end sweep). Painting the row from the stale status is exactly the
+  // permanent-Running defect — the result is the newer, authoritative reading.
+  if (toolResult?.isError) {
     const content = String(toolResult.content || '').toLowerCase().trim();
     if (CLAUDE_DENIAL_MESSAGES.some((msg) => content.includes(msg))) {
       return 'denied';
     }
     return 'error';
   }
+  // Codex reports a command's lifecycle directly, so a row can show as running
+  // while its output is still streaming in rather than only once it finishes.
+  if (reportedStatus === 'in_progress') return 'running';
+  if (reportedStatus === 'failed' || reportedStatus === 'cancelled' || reportedStatus === 'error') {
+    return 'error';
+  }
+  if (!toolResult) return 'running';
   return 'completed';
 }
 
