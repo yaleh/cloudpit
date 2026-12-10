@@ -70,9 +70,14 @@ loop:
   # Board reading at authorization: 9 ready, only 1 in flight. All 9 declared
   # scripts/suite-duration-baseline.tsv in ## Touches (every new test file appends a duration row),
   # so the strict touchesDisjoint predicate serialized the whole queue against the single
-  # in-flight task. mode: shadow ⇒ the driver only ANNOTATES wouldRelax / relaxBlockedBy in
-  # worker-round.jsonl filter_trace; it does NOT dispatch anything extra. Flip to live only after
-  # the annotation shows real relaxable candidates.
+  # in-flight task. Flipped to live 2026-12-11 after the shadow window (rounds 718–720) showed
+  # consistent, correctly-scoped wouldRelax annotations across two different in-flight blockers.
+  # Observation window: the first 5 relaxed landings are checked for a merge-develop conflict on
+  # scripts/suite-duration-baseline.tsv; any such conflict that fails a round ⇒ back to shadow
+  # (or raise after_minutes / drop max_relaxed_inflight to 1), or set relax_halted:true in
+  # .quay/worker-control.json (effective next round, no restart). 5 clean landings ⇒ consider
+  # quota 3. NB: mode lives HERE; worker-control.json has no `mode` key (it only carries
+  # halted / preference / forced / relax_halted).
   # after_minutes: 30 — ready-pool tasks were waiting 15–43 min on this file; 30 lets the
   # annotation exercise the path without treating a 1–2 min overlap as "aged".
   # max_relaxed_inflight: 2 — at most 2 of the driver's default cap of 5 may be relaxed inflight,
@@ -81,7 +86,7 @@ loop:
   # append-only surface. never_relax stays empty; any future entry here must be justified as
   # append-only and non-semantic.
   touches_relax:
-    mode: shadow
+    mode: live
     after_minutes: 30
     max_relaxed_inflight: 2
     shared_files:
