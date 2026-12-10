@@ -228,6 +228,7 @@ test('one process serves two isolated sessions and two turns per session, and re
   const writerB = createWriter();
 
   try {
+    assert.equal(driver.multiplexedHost, true, 'the one process may serve several conversations');
     await driver.startHost(host, sink);
     await driver.bind(host, createBinding('app-a'));
     await driver.bind(host, createBinding('app-b'));
