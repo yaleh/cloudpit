@@ -72,7 +72,7 @@ depends_on:
   - `npx tsx --tsconfig server/tsconfig.json --test …`（四条）→ `tests 50 / pass 47 / fail 0 / skipped 3`（skipped 为 `RUN_OOM_CAP_TESTS` 设计跳过）。
   - `node --test scripts/serve-scoped-check.test.mjs scripts/isolated-instance.test.mjs scripts/build-skew-check.test.mjs` → `tests 25 / pass 25 / fail 0`。
 - AC6 实测：`npm run typecheck` exit 0；`npm run lint` exit 0（仅既有 warning）；`node scripts/brand-allowlist-check.mjs` → `files=2902 … violations=0` exit 0；`node --test scripts/legacy-entrypoint-check.test.mjs` → `tests 6 / pass 6 / fail 0` exit 0。
-- AC7 实测：`git diff --name-only develop...HEAD` = `scripts/legacy-entrypoint-check.mjs`、`scripts/legacy-entrypoint-check.test.mjs`、`tasks/gap-cloudpit-service-identity-verification.md`，均在 Touches 内；anti-drift-touches-check 报 `ANTI-DRIFT OK`。
+- AC7 实测（两次读数）：merge develop 前 `git diff --name-only develop...HEAD` = 三个文件（两个新脚本 + `tasks/gap-cloudpit-service-identity-verification.md`）；merge develop 后 = `scripts/legacy-entrypoint-check.mjs`、`scripts/legacy-entrypoint-check.test.mjs`（任务文件提交已进入 develop，故不再出现在差集），两次读数均在 Touches 内；anti-drift-touches-check 报 `ANTI-DRIFT OK — 2 actual file(s), all within declared Touches`。
 - 本任务未重启生产服务；本机 systemd 迁移由后续任务在维护窗口执行。
 
 ## Touches
