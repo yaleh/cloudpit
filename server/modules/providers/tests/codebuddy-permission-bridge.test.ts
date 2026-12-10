@@ -567,6 +567,84 @@ test('(h) ViewImage auto-allow lets the image turn through and records who allow
 });
 
 // ---------------------------
+//--------------- (j) VIEWIMAGE POLICY OFF + A BROWSER: THE CLIENT CARD DECIDES ------------
+test('(j) with the ViewImage policy off and a browser connected the request draws a card', async () => {
+  const rig = await createRig({ autoAllowViewImage: false });
+  try {
+    rig.state.connected = 1; // somebody is watching, so the ordinary card path runs
+    const run = rig.driver.run(
+      appSessionId,
+      turn('Read the attached image: FAKE_CODEBUDDY_IMAGE', rig.sandbox.dir),
+      rig.writer,
+      createContext(),
+    );
+    await waitFor(() => permissionFrame(rig.writer) !== null, 'the ViewImage card');
+
+    const frame = permissionFrame(rig.writer)!;
+    assert.equal(frame.toolName, 'ViewImage');
+    assert.equal(rig.driver.permissions.allPending().length, 1);
+
+    // The policy is off, so it must not have recorded an auto-allow.
+    const audited = rig.driver.permissions
+      .notificationsFor(appSessionId)
+      .find((event) => event.code === 'permission.view_image_auto_allowed');
+    assert.equal(audited, undefined, 'a policy-off request must not be audited as auto-allowed');
+
+    rig.services.resolveToolApproval(frame.requestId as string, { allow: true });
+    await run;
+
+    const resolved = rig.driver.permissions.resolvedFor(appSessionId);
+    assert.equal(resolved.length, 1);
+    assert.equal(resolved[0].toolName, 'ViewImage');
+    assert.equal(resolved[0].action, 'allow');
+    assert.equal(resolved[0].decidedBy, 'client', 'the browser, not the policy, allowed the read');
+    assert.equal(rig.driver.readSession(appSessionId).lastStopReason, 'end_turn');
+    assert.equal(
+      framesOfKind(rig.writer, 'stream_delta').map((chunk) => chunk.content).join(''),
+      'RED',
+      'the image turn must run after the client allowed ViewImage',
+    );
+  } finally {
+    await rig.dispose();
+  }
+});
+
+// ---------------------------
+//--------------- (k) bypassPermissions ASKS NOTHING ------------
+test('(k) a bypassPermissions image turn never sends a ViewImage request', async () => {
+  const rig = await createRig({ autoAllowViewImage: true });
+  try {
+    // A browser is connected, so "nobody could answer" cannot be what skips the
+    // request: the mode itself is the reason.
+    rig.state.connected = 1;
+    await rig.driver.run(
+      appSessionId,
+      {
+        command: 'Read the attached image: FAKE_CODEBUDDY_IMAGE',
+        options: { cwd: rig.sandbox.dir, permissionMode: 'bypassPermissions' },
+      },
+      rig.writer,
+      createContext(),
+    );
+
+    assert.equal(
+      permissionRequestInbound(rig.inbound),
+      null,
+      'bypassPermissions must not ask for ViewImage at all',
+    );
+    assert.equal(permissionFrame(rig.writer), null, 'no approval card is drawn');
+    assert.equal(rig.driver.permissions.resolvedFor(appSessionId).length, 0);
+    assert.equal(
+      framesOfKind(rig.writer, 'stream_delta').map((chunk) => chunk.content).join(''),
+      'RED',
+    );
+    assert.equal(rig.driver.readSession(appSessionId).lastStopReason, 'end_turn');
+  } finally {
+    await rig.dispose();
+  }
+});
+
+// ---------------------------
 //--------------- (i) VIEWIMAGE POLICY OFF: NO AUTO RECORD ------------
 test('(i) with the ViewImage policy off the request follows the unattended path', async () => {
   const rig = await createRig({ autoAllowViewImage: false });

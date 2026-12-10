@@ -366,6 +366,7 @@
 767	server/modules/oauth/tests/oauth-request-log.test.ts
 767	server/modules/quay/tests/quay-fleet-cli.test.ts
 757	server/modules/reply-suggestions/tests/reply-suggestions-client.test.ts
+754	server/modules/providers/tests/codebuddy-image-prompt.test.ts
 750	server/modules/voice-realtime/tests/voice-realtime-delivery-boundary.test.ts
 743	server/modules/voice-realtime/tests/voice-realtime-single-pending-message.test.ts
 729	server/modules/oauth/tests/oauth-consent-ratelimit.test.ts
@@ -565,3 +566,7 @@
 # the file is new, so no green ledger round contains it yet).
 878	server/modules/providers/tests/agy-route-fallback.test.ts
 727	server/modules/providers/tests/agy-model-catalog.test.ts
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/codebuddy-image-prompt.test.ts
+# (codebuddy-image-prompt-blocks, measured 2026-12-11 in this worktree: __PERFILE__ duration_ms=754;
+# the file is new, so no green ledger round contains it yet).
