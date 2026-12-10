@@ -2,7 +2,7 @@
 id: gap-ac230-send-not-found-after-access-entry
 title: AC-230 回归：send 对未知会话在已认证调用方下必须仍返回 SESSION_NOT_FOUND，同时保留共用访问入口先调用与未认证调用方的
   FORBIDDEN 统一答案
-status: ready
+status: done
 labels:
   - gap
   - defect
