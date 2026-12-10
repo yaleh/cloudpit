@@ -1,7 +1,7 @@
 ---
 id: gap-cloudpit-systemd-live-migration
 title: Cloudpit 本机 systemd 迁移（维护窗口）：旧 unit → cloudpit-server.service，保留旧 unit 作回滚
-status: needs-human
+status: done
 labels:
   - gap
 parent: null
