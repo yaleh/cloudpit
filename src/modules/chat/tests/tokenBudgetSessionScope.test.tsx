@@ -16,7 +16,7 @@ import type { SessionStore } from '@/modules/chat-session';
  * response was generating.
  */
 
-const renderHandlers = (provider: 'claude' | 'agy' = 'claude') => {
+const renderHandlers = (provider: 'claude' | 'agy' | 'codebuddy' = 'claude') => {
   let listener: ((event: ServerEvent) => void) | null = null;
   const budgets: Array<Record<string, unknown> | null> = [];
 
@@ -82,6 +82,26 @@ test('adopts agy token budgets stamped with the viewed session', () => {
 
 test('ignores agy token budgets from other running sessions', () => {
   const { budgets, dispatch } = renderHandlers('agy');
+
+  dispatch(budgetEvent('some-other-session'));
+
+  assert.equal(budgets.length, 0);
+});
+
+// codebuddy reaches the same channel: its `usage_update` denormalizes into a
+// `token_budget` frame, so the session-scoping rule must hold for it without a
+// provider branch in the client.
+test('adopts codebuddy token budgets stamped with the viewed session', () => {
+  const { budgets, dispatch } = renderHandlers('codebuddy');
+
+  dispatch(budgetEvent('viewed-session'));
+
+  assert.equal(budgets.length, 1);
+  assert.deepEqual(budgets[0], { used: 1234, total: 160000 });
+});
+
+test('ignores codebuddy token budgets from other running sessions', () => {
+  const { budgets, dispatch } = renderHandlers('codebuddy');
 
   dispatch(budgetEvent('some-other-session'));
 

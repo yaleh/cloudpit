@@ -4,6 +4,7 @@ import { readCodebuddyAvailableCommandsUnion } from '@/modules/providers/list/co
 import { CodebuddyMcpProvider } from '@/modules/providers/list/codebuddy/codebuddy-mcp.provider.js';
 import { CodebuddyProviderModels } from '@/modules/providers/list/codebuddy/codebuddy-models.provider.js';
 import { CodebuddySkillsProvider } from '@/modules/providers/list/codebuddy/codebuddy-skills.provider.js';
+import { CodebuddyTokenUsageProvider } from '@/modules/providers/list/codebuddy/codebuddy-token-usage.provider.js';
 import {
   CodebuddySessionSynchronizer,
   CodebuddySessionsProvider,
@@ -23,7 +24,6 @@ import type {
   IProviderSessions,
   IProviderTokenUsage,
   ProviderShellLaunchOptions,
-  ProviderTokenUsageReading,
 } from '@/shared/interfaces.js';
 import type {
   AnyRecord,
@@ -49,23 +49,23 @@ export class CodebuddyShellProvider implements IProviderShell {
 }
 
 /**
- * CodeBuddy token usage is present in its own transcript rows
- * (`model-usage`, `context-usage`), but the usage facet is outside this
- * read-facet milestone. The reading says `unsupported` rather than fabricating
- * a zero-spend snapshot.
+ * CodeBuddy token usage is read from its own transcript rows (`model-usage`
+ * for the session's spend, `context-usage` for the newest context snapshot).
+ * The live `usage_update` path is separate: the ACP normalizer appends the
+ * composer-facing `token_budget` frame.
+ *
+ * The window is the selected model's `_meta.maxInputTokens`, read through the
+ * model catalog this provider already owns; a catalog that has not recorded the
+ * model yet yields the measured default inside the reader.
  */
-const codebuddyTokenUsage: IProviderTokenUsage = {
-  readSessionUsage(): ProviderTokenUsageReading {
-    return {
-      used: 0,
-      inputTokens: 0,
-      outputTokens: 0,
-      breakdown: { input: 0, output: 0 },
-      unsupported: true,
-      message: 'CodeBuddy token usage is not read in M1.',
-    };
-  },
-};
+const createCodebuddyTokenUsage = (models: CodebuddyProviderModels): IProviderTokenUsage =>
+  new CodebuddyTokenUsageProvider({
+    resolveModelContextWindow: async (modelId) => {
+      const definition = await models.getSupportedModels();
+      const value = modelId ?? definition.DEFAULT;
+      return definition.OPTIONS.find((option) => option.value === value)?.contextWindow;
+    },
+  });
 
 /**
  * The per-run runtime face.
@@ -132,7 +132,7 @@ export class CodebuddyProvider extends AbstractProvider {
   readonly sessions: IProviderSessions = new CodebuddySessionsProvider();
   readonly sessionSynchronizer: IProviderSessionSynchronizer = new CodebuddySessionSynchronizer();
   readonly shell: IProviderShell = new CodebuddyShellProvider();
-  readonly tokenUsage: IProviderTokenUsage = codebuddyTokenUsage;
+  readonly tokenUsage: IProviderTokenUsage = createCodebuddyTokenUsage(this.models);
 
   /**
    * The slash commands the live ACP server advertised for its resident

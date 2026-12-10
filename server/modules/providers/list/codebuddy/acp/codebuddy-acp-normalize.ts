@@ -41,9 +41,29 @@ export type CodebuddyAcpNormalizeOptions = {
   providerSessionId?: string | null;
   /** Identity of this turn's stream block. */
   blockKey: string;
+  /**
+   * The selected model's context window, when the caller knows it.
+   *
+   * A `usage_update` normally carries `size` itself; this reading is the
+   * declared fallback for a frame that omits it. The model catalog records it
+   * as the model entry's `_meta.maxInputTokens`; when neither the frame nor the
+   * caller has one, {@link CODEBUDDY_DEFAULT_CONTEXT_WINDOW} is the measured
+   * default rather than an invented occupancy.
+   */
+  contextWindow?: number | null;
   /** Called for an update kind this layer deliberately does not forward. */
   onDropped?: (kind: string) => void;
 };
+
+/**
+ * The measured CodeBuddy context window (proposal §2.4: every 2.190.0
+ * `usage_update` frame measured so far reports `size:960000`).
+ *
+ * Only a fallback for a frame that omits `size`; when the model catalog has
+ * recorded the selected model's `_meta.maxInputTokens`, the caller passes it
+ * through {@link CodebuddyAcpNormalizeOptions.contextWindow} instead.
+ */
+export const CODEBUDDY_DEFAULT_CONTEXT_WINDOW = 960_000;
 
 /**
  * The stream key a turn's thought frames share.
@@ -275,6 +295,43 @@ export function codebuddyModelFallbackFrame(input: {
 }
 
 /**
+ * The context-window budget a `usage_update` frame reports.
+ *
+ * Same shape the composer already consumes from Claude/Codex/agy
+ * (`text:'token_budget'`, `TokenUsageSummary`), so CodeBuddy adds no client
+ * vocabulary of its own.
+ *
+ * The frame measured from 2.190.0 carries one total (`used`) and no
+ * input/output split, so the whole reading is reported under `inputTokens` and
+ * `outputTokens` stays 0: the invariant consumers read is
+ * `breakdown.input + breakdown.output === used`, and inventing a split the
+ * provider never sent would be a fabricated reading.
+ *
+ * `total` prefers the frame's own `size` — measured per model (`960_000` in
+ * every 2.190.0 frame so far), never a constant when the frame says otherwise.
+ * Only a frame that omits `size` falls back to the caller's model window
+ * (`_meta.maxInputTokens`) and finally to the measured default. The fallback is
+ * a declared default, not a measured occupancy, so the ratio it makes is never
+ * presented as a complete reading.
+ */
+function buildCodebuddyTokenBudget(
+  used: number,
+  size: number | null,
+  fallbackContextWindow: number,
+): Record<string, unknown> {
+  return {
+    used,
+    total: size !== null && size > 0 ? size : fallbackContextWindow,
+    inputTokens: used,
+    outputTokens: 0,
+    breakdown: {
+      input: used,
+      output: 0,
+    },
+  };
+}
+
+/**
  * Turns one `session/update` body into zero or more normalized messages.
  *
  * Zero is a real answer: usage/config/phase updates are housekeeping, not
@@ -386,13 +443,36 @@ export function normalizeCodebuddyAcpUpdate(
   if (kind === 'usage_update') {
     const used = typeof update.used === 'number' ? update.used : null;
     const size = typeof update.size === 'number' ? update.size : null;
-    return [createNormalizedMessage({
+    // The existing `status:'usage'` frame stays exactly as it was: this change
+    // APPENDS the composer-facing `token_budget` frame, it does not replace the
+    // old one.
+    const statusFrame = createNormalizedMessage({
       ...base,
       kind: 'status',
       status: 'usage',
       tokens: used ?? undefined,
       context: { used, size },
-    })];
+    });
+    // `used === 0` is the "no reading yet" placeholder the server sends once on
+    // a session's first turn, before any real `usage_update`. Forwarding it as
+    // a budget frame is what made the chip flash 0; dropping it HERE (not by a
+    // client-side dedupe) keeps the chip on its previous reading.
+    if (used === null || used === 0) {
+      return [statusFrame];
+    }
+    return [
+      statusFrame,
+      createNormalizedMessage({
+        ...base,
+        kind: 'status',
+        text: 'token_budget',
+        tokenBudget: buildCodebuddyTokenBudget(
+          used,
+          size,
+          options.contextWindow ?? CODEBUDDY_DEFAULT_CONTEXT_WINDOW,
+        ),
+      }),
+    ];
   }
 
   if (kind === 'session_info_update') {
