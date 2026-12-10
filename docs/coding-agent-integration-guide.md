@@ -72,6 +72,8 @@ Model lifecycle details explicitly:
 - Whether permissions can be requested interactively and what happens in unattended mode.
 - Whether the app can safely recover a session when a profile, model, or credential is no longer available.
 
+A persisted selection is not an applied selection. A resident process can outlive the page that opened it, so the provider must apply the session's model and permission mode through its own native verbs (or launch configuration) at `session/new`/`session/load` and reconcile them before each turn. Writing the session row, or showing the value in the composer, proves nothing about the running process. The capability row's default permission mode must describe the resident posture the shipped runtime actually uses; a picker that offers modes the launch path overrides or never sends is worse than a smaller, honest picker. See the measured CodeBuddy row/UI versus native `mode=default`/`no explicit model (auto)` mismatch (`codebuddy-resident-apply-selection`) and the agy UI `Default Mode` versus fixed `--dangerously-skip-permissions` mismatch (`agy-permission-mode-effective`).
+
 ## 5. Persist Native Session Identity and Restore Configuration
 
 Keep the app's stable session ID separate from the provider's native session/conversation ID. Persist enough data to resume deterministically, including provider ID, native ID, lifecycle mode, model/profile binding, permission mode, and any other provider-owned launch selection. Extend the database schema, migrations, repositories, and session create/read/write paths where needed.
@@ -87,6 +89,7 @@ Treat live event forwarding and persisted history as separate integrations. Impl
 - Native transcript formats and version variation.
 - User, assistant, thought, tool-call, tool-result, permission, error, cancellation, and cross-session/system rows.
 - Pagination, ordering, duplicate suppression, partial writes, and incremental refresh.
+- Terminal state for every row: a tool call without a result after reject, cancel, timeout, turn end, or process exit is an orphan, not a running tool. Close it with a normalized error result or a `turnInterrupted` reading that the client consumes; never let an unpaired `tool_use` render as Running forever.
 - Session title, timestamps, working directory, and usage metadata.
 - Unavailable/corrupt artifacts and sessions that exist upstream but not in the app database.
 
@@ -102,6 +105,10 @@ Implement the agent's model catalog and selection path independently of the codi
 - The provider's native model-selection operation, if it has one.
 - The actual model reported by the resulting turn/transcript.
 
+Model selection has a second, often-missed consumer: command attribution. `/cost`, `/models`, and the accounting notes must resolve the session's real provider ID. A command-layer fallback that rewrites an unknown provider to Claude makes an agy `v4.1flash` session show Anthropic's cache note and Claude's model catalog; treat an unknown provider as unsupported rather than silently attributing it to a different product (`agy-command-provider-attribution`).
+
+Token usage needs two independent readings and three distinguishable states. The live stream (`usage_update` or equivalent) feeds the composer's current-context budget; the historical reader feeds `/token-usage` and `/cost`. "The source did not report a quantity" (absent), "the source reported zero" (a real zero), and "this provider does not collect usage" (unsupported) are different answers. Drop leading all-zero live frames rather than showing a zero budget, skip all-zero historical steps so an interrupted turn cannot reset the counter, and resolve the context window per model/route rather than hard-coding one value. Advertise `supportsTokenUsage: true` only when the historical facet actually returns a reading (`codebuddy-live-token-budget-and-usage`, `agy-historical-token-usage`).
+
 Define profile and custom-endpoint support only if they work through the app's real runtime path. Store credentials using existing write-only secret settings; inject them into child-process environment or a documented secure SDK channel. Never place secrets in argv, URLs, logs, MCP payloads, transcript fixtures, or persisted session fields. Test redaction and secret non-readback as well as successful authentication.
 
 ## 8. Integrate Frontend Selection, Settings, and Localization
@@ -109,6 +116,10 @@ Define profile and custom-endpoint support only if they work through the app's r
 Update all frontend source-of-truth registries and provider-specific configuration surfaces. Current entry points include `src/shared/constants.ts` (provider ordering/descriptors), `src/shared/ui/logos/providerLogos.ts`, chat provider state, selected-provider preference validation, provider login/settings views, and locale files.
 
 Add the provider descriptor, display name, logo, model/permission fallback behavior, and localized labels/settings copy. Add provider settings UI only for capabilities the backend actually implements. Keep per-provider policy in descriptors or capability data rather than adding scattered provider-name branches to shared components. Verify first paint and fallback behavior before the capability/model APIs load, not only the fully hydrated state.
+
+`supportsMessageEditing` is a rewind contract, not a button toggle. Turning it on requires all of: a stable user-message anchor in normalized history, a provider-side `resolveEditAnchor`, a measured rewind transport, and proof that the old turns are gone from the transcript the next `session/load` reads. A hidden CLI flag or a control request that answers success is not enough; verify the on-disk truncation, the resident-host close/reopen, and the post-reload history. If only an append-only fallback is available, label it as such and keep the true-edit capability false (`codebuddy-edit-resend-rewind`).
+
+Three surfaces that look similar are not interchangeable: provider slash commands (ACP `available_commands_update` or equivalent, surfaced through `IProviderCommands`), disk skills (workspace/user/plugin/builtin roots, with enablement and namespacing), and MCP tools (model-invoked; not user slash commands). MCP prompts, if supported, are a fourth and separate channel. Do not add MCP tools to the slash menu to make the menu look fuller. Images are another capability that must be delivered, not just declared: `supportsImages: true` is false advertising until the prompt actually carries image blocks and the image-tool permission path is handled (`codebuddy-commands-facet`, `codebuddy-image-prompt-blocks`, `codebuddy-skills-plugin-roots-and-mcp-scopes`).
 
 ## 9. Add Cross-Module Tests and Update Ratchets
 
@@ -122,6 +133,10 @@ Test the adapter and also every cross-cutting consumer of the closed provider se
 - Frontend descriptors, logos, settings, login, selected-provider fallback, and locale key-set tests.
 - Transcript parsing/synchronization and history pagination tests.
 - Permission, cancellation, process-exit, shutdown, and resident restore tests.
+- Selection application tests: stored model/permission mode → native `set_model`/`set_mode` (or launch equivalent) before the first prompt, with a fallback/error arm for an unadvertised model.
+- Terminal-row tests: reject, abort, timeout, and process exit each close every open tool call; history reads expose the same terminal state after reload.
+- Edit/rewind tests: anchor found/not-found, rewind transport success/failure, on-disk truncation, resident close/reopen, and post-reload history.
+- Usage tests: live frame vocabulary, absent-vs-zero-vs-unsupported, per-model/route context window, and command-layer provider attribution.
 
 Adding a provider commonly changes test pins that are not import-related to the implementation: provider-union source pins, fixed provider-list expectations, model-catalog sections, global MCP-adder expectations, locale key-set digests, and architecture/directory/file-size ratchets. Inspect the current tests and baselines rather than blindly copying an older provider's list. If a ratchet requires a recorded change, document the measured old/new value and reason; do not weaken the invariant to make the new provider pass. Add every affected test/baseline file to the task's Touches before running scoped gates.
 
@@ -138,8 +153,36 @@ Unit tests and protocol fakes are necessary but not sufficient. Use an isolated 
 5. Reload/restore the same session and verify history and the next turn.
 6. Verify settings/model/profile state survives reload and matches the provider's actual selected model.
 7. Capture UI evidence and confirm API/transcript/database readings agree.
+8. Reject a permission and abort/time out a turn: each open tool row must become a visible terminal row, and a page reload must preserve that state rather than resurrect Running.
+9. If editing is advertised, edit a previous user message and resend; verify the old turns disappear, the resident host reopens, and a reload still reads the truncated history.
+10. If usage/commands/skills/MCP are advertised, exercise each surface against the live runtime: the token chip and `/cost` show the real provider/number, the slash menu shows provider-advertised commands and enabled skills, and MCP tools remain model-invoked rather than slash commands.
 
 Do not restart or modify the production service for isolated acceptance. Before relying on a running artifact, compare its build identity to the source revision under test. If the feature changes UI behavior, drive the actual page in a real browser and inspect the screenshots; a server starting without a successful user interaction is not end-to-end validation.
+
+## 11. Cross-Cutting Contracts That Fakes Miss
+
+These are not protocol details. They are the contracts that tend to pass a fake-only test while failing the real app, measured across the CodeBuddy and agy integrations. Use them as a review checklist for any new agent.
+
+| Failure mode | What to verify | Measured example / task |
+| --- | --- | --- |
+| Stored selection never reaches the runtime | Persisted model and permission mode produce the native `set_model`/`set_mode` (or launch equivalent) before the first prompt; the live mode is readable and shown. | CodeBuddy row/UI `bypassPermissions` + `hy4std`, native log `mode=default` + `no explicit model (auto)` — `codebuddy-resident-apply-selection`; agy UI `Default Mode` vs fixed `--dangerously-skip-permissions` — `agy-permission-mode-effective`. |
+| Orphaned tool rows | Reject, abort, timeout, turn end, and process exit each close every open tool call in both the live stream and a reloaded history. | CodeBuddy reject left a Bash row Running for 469s — `codebuddy-reject-settles-tool-row`; agy has the same structural gap — `agy-interrupted-tool-row`. |
+| Edit/rewind advertised without truncation | A previous user message can be edited and resent; the old turns are gone from the transcript the next `session/load` reads; the resident host reopens; reload keeps the truncation. | `codebuddy-edit-resend-rewind`; hidden CLI flags/control responses alone are not evidence. |
+| Usage treated as one number | Live context budget and historical session spend are separate; absent, zero, and unsupported are distinct; the context window is per model/route. | `codebuddy-live-token-budget-and-usage`, `agy-historical-token-usage`, `agy-command-provider-attribution`. |
+| Slash commands, skills, and MCP tools conflated | ACP/agent commands mount through the commands facet; skills come from the measured disk roots/enablement; MCP tools stay model-invoked. | `codebuddy-commands-facet`, `codebuddy-skills-plugin-roots-and-mcp-scopes`; the earlier agy slash-menu task. |
+| Image capability declared but not delivered | The prompt actually carries image content blocks; the image-tool permission path is handled; omitted images are not silently dropped. | `codebuddy-image-prompt-blocks`. |
+| Restore window crowded by ephemeral sessions | The resident-restore candidate selection prefers real projects over `/tmp`/test sessions while the launch ceiling stays bounded. | `resident-restore-window-priority`. |
+| Route-dependent catalog served as one static list | Static fallbacks are route/profile-aware, or fail closed with a visible catalog-unavailable state; no unverified model ID reaches `set_model`. | `agy-route-aware-model-fallback`. |
+| Timeout/cancel race | After a timeout or cancel, the next prompt waits for the agent to finish cancelling (or retries the known "cancelling" error once) instead of failing immediately. | `agy-cancel-timeout-serialization`. |
+| Capability row describes the protocol, not the shipped path | Every `true` is reachable through the runtime the app actually launches; a field no client reads is still a promise and must not be stale. | agy `supportsTokenUsage`/`addressable` versus the implemented live usage/address work; CodeBuddy `supportsImages` before image delivery. |
+
+Minimum evidence for each contract:
+
+- A native verb/log/transcript reading, not only a UI state or a fake's answer.
+- A before/after disk or binding reading when the contract mutates history.
+- A reload or second process that reads the same result.
+- A failure arm that proves the app does not silently append, fabricate a zero, or advertise the capability.
+- A real isolated app/browser flow; fakes prove the translation, not the integration.
 
 ## Completion Checklist
 
@@ -147,6 +190,12 @@ Do not restart or modify the production service for isolated acceptance. Before 
 - [ ] Protocol and lifecycle claims are measured or explicitly marked unverified.
 - [ ] Provider ID, facets, registry, runtime dispatch, capability row, and UI descriptor agree.
 - [ ] App/native session identity, restore configuration, history, and synchronization work.
+- [ ] Stored model and permission mode are applied by the native runtime (not only persisted/displayed), and the live mode/model are readable.
+- [ ] Reject, abort, timeout, turn end, and process exit all close open tool rows in both live and reloaded history.
+- [ ] If editing is advertised, user anchors, rewind transport, on-disk truncation, resident reopen, and post-reload history all have real evidence.
+- [ ] Usage, commands, skills, MCP, and images each have a real runtime reading; absent, zero, and unsupported are not conflated.
+- [ ] The resident-restore window prefers real projects over ephemeral test sessions while keeping its launch ceiling bounded.
+- [ ] Static model fallbacks are route/profile-aware, or fail closed without handing unverified IDs to the runtime.
 - [ ] Credentials and user data stay within documented security boundaries.
 - [ ] Cross-module tests, ratchets, typecheck, lint, and required suites pass.
 - [ ] A real isolated app/browser flow succeeds without touching production.
