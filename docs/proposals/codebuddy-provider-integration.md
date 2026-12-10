@@ -838,16 +838,16 @@ npx tsx --tsconfig server/tsconfig.json --test \
 
 ### 11.6 M5 真实 app 验收读数（2026-12-10，AC-492）
 
-**环境。** 隔离实例的数据根是 `<worktree>/tmp/codebuddy-real-app-acceptance/run-1796894648198`，
-独立 `HOME` / `CLOUDPIT_HOME` / `DATABASE_PATH` / XDG 根；端口 `4841`（OS 分配的临时端口，非生产）；
+**环境。** 隔离实例的数据根是 `<worktree>/tmp/codebuddy-real-app-acceptance/run-1796894958018`，
+独立 `HOME` / `CLOUDPIT_HOME` / `DATABASE_PATH` / XDG 根；端口 `2867`（OS 分配的临时端口，非生产）；
 真实 `codebuddy 2.190.0`。凭据文件从真实
 `~/.local/share/CodeBuddyExtension/Data/Public/auth/Tencent-Cloud.coding-copilot.info`
 **复制**进隔离 HOME（0600），真实的 `~/.codebuddy/settings.json` 与 `trustedDirectories` 未改动。
 
 **实测链（`tmp/codebuddy-real-app-acceptance/evidence.json` 是原始读数）：**
 
-- 会话创建：app id `a1630b44-83c2-4cd6-8956-4809d6bdd6d5`，native id
-  `01a25f44-7a6d-7ccd-81a6-a162dce0b135`，`lifecycle_mode:"resident"`；侧栏会话菜单读作
+- 会话创建：app id `f2b7a8a6-3fa4-4e46-bdb1-525a1252b22d`，native id
+  `01a25f49-4fba-7626-ad99-b55a7135d911`，`lifecycle_mode:"resident"`；侧栏会话菜单读作
   resident（有 **Close resident mode**，无 **Convert to resident**），并提供
   **Copy CodeBuddy session ID**。
 - allow 轮：真实 Bash 工具 `echo <marker>`，权限卡选 **Allow once** 后执行，输出回到界面。
@@ -858,12 +858,12 @@ npx tsx --tsconfig server/tsconfig.json --test \
   native id 不变，`AFTER_LOAD_*` 正常返回。
 - 刷新：页面 reload 后历史仍可见，composer 仍是 CodeBuddy；Settings → Agents 仍列出 CodeBuddy。
 - 三方一致：UI 复制出的 id = 孤立 DB 的 `provider_session_id` = jsonl 文件名 =
-  `01a25f44-7a6d-7ccd-81a6-a162dce0b135`；同步器把同一路径写进 `sessions.jsonl_path`，
+  `01a25f49-4fba-7626-ad99-b55a7135d911`；同步器把同一路径写进 `sessions.jsonl_path`，
   转写 31 行，slug 由**会话项目目录**（不是服务器 cwd）产生。DB 的 `sessions.model` 是
   provider 默认 `hy4std`，刷新后不变。
-- 清理：关闭实例 3 s 后两个 resident ACP pid（`77767`、`320099`）均消失；
+- 清理：关闭实例 3 s 后两个 resident ACP pid（`853397`、`870722`）均消失；
   `preRunAcpPids` 与 `postRunAcpPids` 都是空。
-- 截图：`tmp/codebuddy-real-app-acceptance/screenshots/run-1796894648198-{01-session-created-id-and-lifecycle,
+- 截图：`tmp/codebuddy-real-app-acceptance/screenshots/run-1796894958018-{01-session-created-id-and-lifecycle,
   02-allow-round,03-reject-round,04-session-load-round,05-settings-after-refresh}.png`。
 
 **验收期间发现并修掉的两个接线缺口（本任务内）：**
