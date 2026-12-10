@@ -2,7 +2,7 @@
 id: agy-interrupted-tool-row
 title: agy abort/timeout 后工具行必须终结：open-tool sweep + cancelled/error 终态 +
   turnInterrupted 历史读面 + 前端消费
-status: todo
+status: ready
 labels:
   - gap
   - defect
