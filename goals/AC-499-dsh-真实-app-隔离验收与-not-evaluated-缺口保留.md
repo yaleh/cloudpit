@@ -1,7 +1,7 @@
 ---
 id: AC-499
 title: DSH 真实 app 隔离验收与 not-evaluated 缺口保留
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-060
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -19,6 +19,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-10T13:11:26.517Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured
