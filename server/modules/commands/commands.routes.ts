@@ -42,23 +42,62 @@ const readSessionAiTitle = dependencies.aiTitles;
 const process = dependencies.runtime;
 const router = express.Router();
 
-const MODEL_PROVIDERS = ["claude", "cursor", "codex", "opencode"];
+// Every id in `PROVIDER_ORDER` (`src/shared/constants.ts`). The commands
+// module is compiled by the server tsconfig, which deliberately excludes
+// `src/`, so the list is spelled here rather than imported; a provider added
+// to `PROVIDER_ORDER` must be added here too, or its `/cost` and `/models`
+// would be refused instead of reported.
+const MODEL_PROVIDERS = [
+  "claude",
+  "cursor",
+  "codex",
+  "opencode",
+  "codebuddy",
+  "agy",
+  "dsh",
+];
 
 const MODEL_PROVIDER_LABELS = {
   claude: "Claude",
   cursor: "Cursor",
   codex: "Codex",
   opencode: "OpenCode",
+  codebuddy: "CodeBuddy",
+  agy: "Antigravity",
+  dsh: "DeepSeek",
 };
 
+/**
+ * Reads the provider a command should report for this request.
+ *
+ * A missing provider keeps the historical Claude default (a chat with no
+ * session row has no provider to read), but an id this build does not know is
+ * refused. Silently attributing it to a concrete product is the one option
+ * that must not happen: it turns "unsupported" into "supported, with someone
+ * else's numbers and cache accounting", which is exactly how an agy session
+ * was labelled Claude. The caller's model-catalog read fails explicitly on
+ * that id, so the user sees the truth.
+ */
 const readModelProvider = (value) => {
   if (typeof value !== "string") {
     return "claude";
   }
 
   const normalized = value.trim().toLowerCase();
-  return MODEL_PROVIDERS.includes(normalized) ? normalized : "claude";
+  if (!normalized) {
+    return "claude";
+  }
+  if (MODEL_PROVIDERS.includes(normalized)) {
+    return normalized;
+  }
+
+  const error = new Error(`Unsupported provider "${normalized}".`);
+  error.code = "UNSUPPORTED_PROVIDER";
+  throw error;
 };
+
+/** The display name for a provider id; an unknown id renders as itself. */
+const readProviderLabel = (provider) => MODEL_PROVIDER_LABELS[provider] ?? provider;
 
 /**
  * Resolves the model a command should report.
@@ -142,7 +181,7 @@ const executeModelsCommand = async (args, context, modelsService) => {
     data: {
       current: {
         provider: currentProvider,
-        providerLabel: MODEL_PROVIDER_LABELS[currentProvider],
+        providerLabel: readProviderLabel(currentProvider),
         model: currentModel,
       },
       available: {
@@ -341,6 +380,7 @@ Custom commands can be created in:
       data: {
         cost: buildCostView(tokenUsage, provider),
         provider,
+        providerLabel: readProviderLabel(provider),
         model,
         // Only when the transcript actually carries one: the modal renders
         // nothing for a session with no generated title, and an explicit null

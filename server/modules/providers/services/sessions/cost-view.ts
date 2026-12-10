@@ -26,6 +26,10 @@ const COST_ACCOUNTING_NOTES: Record<string, string> = {
   opencode:
     'Input already includes cache reads and cache writes. The cache rows are a breakdown of input, '
     + 'never additional tokens.',
+  agy:
+    'The Antigravity transcript reports input_tokens and cache_read_tokens separately. This reader '
+    + 'folds cache reads into input, so the input shown here is the whole prompt, not just its '
+    + 'uncached remainder; the cache row is a breakdown of input, never additional tokens.',
 };
 
 /**
