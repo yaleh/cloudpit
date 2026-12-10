@@ -15,6 +15,7 @@ import type {
   FetchHistoryResult,
   NormalizedMessage,
   ProviderTranscriptMessage,
+  TurnInterruptedReading,
 } from '@/shared/types.js';
 import { readObjectRecord, sliceTailPage } from '@/shared/utils.js';
 
@@ -53,6 +54,9 @@ export class AgySessionsProvider implements IProviderSessions {
     options: FetchHistoryOptions = {},
   ): Promise<FetchHistoryResult> {
     const { limit = null, offset = 0 } = options;
+    // A live turn has the same on-disk tail as an interrupted one — a call with
+    // no output yet — so the marker is withheld while the session is running.
+    const running = options.running === true;
 
     let result: AgyTranscriptRead;
     try {
@@ -82,6 +86,29 @@ export class AgySessionsProvider implements IProviderSessions {
       }
     }
 
+    // The turn's durable tail: calls the transcript ends on with no output
+    // row. While the session is idle that is the trace of a turn that stopped
+    // mid-call, so each such row is settled as an error result — the same shape
+    // the live driver writes for an abort — and the page names the last one as
+    // the interrupted turn. A running session keeps the rows open: its tool is
+    // still working, and reporting it as interrupted would replace one wrong
+    // spinner with another.
+    const openToolCalls = result.openToolCalls;
+    const turnInterrupted: TurnInterruptedReading | null = !running && openToolCalls.length > 0
+      ? {
+          toolUseId: openToolCalls[openToolCalls.length - 1].toolId,
+          reason: 'transcript-ended-mid-tool-call',
+        }
+      : null;
+    if (!running && openToolCalls.length > 0) {
+      const openIds = new Set(openToolCalls.map((tool) => tool.toolId));
+      for (const message of result.messages) {
+        if (message.kind === 'tool_use' && message.toolId && openIds.has(message.toolId)) {
+          message.toolResult = { content: 'No result recorded', isError: true };
+        }
+      }
+    }
+
     const transcript = prepareTranscriptMessages(result.messages);
     const total = transcript.length;
     const normalizedOffset = Math.max(0, offset);
@@ -95,6 +122,7 @@ export class AgySessionsProvider implements IProviderSessions {
       offset: normalizedOffset,
       limit: normalizedLimit,
       tokenUsage: result.tokenUsage,
+      turnInterrupted,
     };
   }
 }

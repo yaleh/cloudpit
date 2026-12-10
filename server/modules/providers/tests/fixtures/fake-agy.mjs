@@ -506,6 +506,29 @@ const runAcp = () => {
       return;
     }
 
+    if (/FAKE_AGY_ABORT_TOOL/.test(text)) {
+      // A tool still running when the person aborts: the call opens, then the
+      // turn is cancelled before the agent can send any `tool_call_update`.
+      // The measured server answers the prompt with `stopReason: cancelled` and
+      // never sends the update — the open-call tail the driver must settle.
+      update({
+        sessionUpdate: 'tool_call',
+        toolCallId: 'call_fake_abort_tool',
+        name: 'run_command',
+        args: { CommandLine: 'sleep 30' },
+        rawInput: { CommandLine: 'sleep 30' },
+        status: 'in_progress',
+        kind: 'execute',
+        title: 'sleep 30',
+      });
+      await new Promise((resolve) => {
+        activeSlowPrompt = { id, resolve };
+      });
+      activeSlowPrompt = null;
+      respond(id, { stopReason: 'cancelled' });
+      return;
+    }
+
     /**
      * The thought frames one turn emits, as a run of consecutive chunks.
      *
@@ -715,6 +738,104 @@ const runAcp = () => {
           persistedBody = 'DENIED';
         }
       }
+    } else if (/FAKE_AGY_CANCEL_TOOL/.test(text)) {
+      // The agent cancelled the call itself: the measured update carries
+      // `status: 'cancelled'` on the same `toolCallId`, and the turn still ends
+      // normally. The row must settle from that update, not stay `tool_use`.
+      const toolCallId = 'call_fake_cancel_tool';
+      update({
+        sessionUpdate: 'tool_call',
+        toolCallId,
+        name: 'run_command',
+        args: { CommandLine: 'echo FAKE_AGY_CANCEL_TOOL' },
+        rawInput: { CommandLine: 'echo FAKE_AGY_CANCEL_TOOL' },
+        status: 'in_progress',
+        kind: 'execute',
+        title: 'echo FAKE_AGY_CANCEL_TOOL',
+      });
+      update({
+        sessionUpdate: 'tool_call_update',
+        toolCallId,
+        name: 'run_command',
+        status: 'cancelled',
+        kind: 'execute',
+        content: [{ type: 'content', content: { type: 'text', text: 'Cancelled by the user' } }],
+      });
+      update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'CANCELLED' } });
+      persistedBody = 'CANCELLED';
+    } else if (/FAKE_AGY_ERROR_TOOL/.test(text)) {
+      // The other measured terminal failure status. Same id, same requirement:
+      // one error result, no lingering `tool_use`.
+      const toolCallId = 'call_fake_error_tool';
+      update({
+        sessionUpdate: 'tool_call',
+        toolCallId,
+        name: 'run_command',
+        args: { CommandLine: 'echo FAKE_AGY_ERROR_TOOL' },
+        rawInput: { CommandLine: 'echo FAKE_AGY_ERROR_TOOL' },
+        status: 'in_progress',
+        kind: 'execute',
+        title: 'echo FAKE_AGY_ERROR_TOOL',
+      });
+      update({
+        sessionUpdate: 'tool_call_update',
+        toolCallId,
+        name: 'run_command',
+        status: 'error',
+        kind: 'execute',
+        content: [{ type: 'content', content: { type: 'text', text: 'Tool crashed' } }],
+      });
+      update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'ERRORED' } });
+      persistedBody = 'ERRORED';
+    } else if (/FAKE_AGY_COMPLETE_TOOL/.test(text)) {
+      // The normal completion: one result, not an error, and the turn-end sweep
+      // must not add a second one.
+      const toolCallId = 'call_fake_complete_tool';
+      update({
+        sessionUpdate: 'tool_call',
+        toolCallId,
+        name: 'run_command',
+        args: { CommandLine: 'echo FAKE_AGY_COMPLETE_TOOL' },
+        rawInput: { CommandLine: 'echo FAKE_AGY_COMPLETE_TOOL' },
+        status: 'in_progress',
+        kind: 'execute',
+        title: 'echo FAKE_AGY_COMPLETE_TOOL',
+      });
+      update({
+        sessionUpdate: 'tool_call_update',
+        toolCallId,
+        name: 'run_command',
+        status: 'completed',
+        kind: 'execute',
+        rawOutput: { output: 'FAKE_AGY_COMPLETE_TOOL\r\n', exit_code: 0 },
+        content: [{ type: 'content', content: { type: 'text', text: 'FAKE_AGY_COMPLETE_TOOL\r\n' } }],
+      });
+      update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'COMPLETED' } });
+      persistedBody = 'COMPLETED';
+    } else if (/FAKE_AGY_FAILED_TOOL/.test(text)) {
+      // `failed` keeps its existing isError reading and must not gain a second
+      // result from the sweep.
+      const toolCallId = 'call_fake_failed_tool';
+      update({
+        sessionUpdate: 'tool_call',
+        toolCallId,
+        name: 'run_command',
+        args: { CommandLine: 'echo FAKE_AGY_FAILED_TOOL' },
+        rawInput: { CommandLine: 'echo FAKE_AGY_FAILED_TOOL' },
+        status: 'in_progress',
+        kind: 'execute',
+        title: 'echo FAKE_AGY_FAILED_TOOL',
+      });
+      update({
+        sessionUpdate: 'tool_call_update',
+        toolCallId,
+        name: 'run_command',
+        status: 'failed',
+        kind: 'execute',
+        content: [{ type: 'content', content: { type: 'text', text: 'Command exited with code 1' } }],
+      });
+      update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'FAILED' } });
+      persistedBody = 'FAILED';
     } else if (/FAKE_AGY_MODE_SWITCH/.test(text)) {
       // An agent-initiated mode change inside a turn: the measured server emits
       // `current_mode_update` for it too, and the driver must consume it while

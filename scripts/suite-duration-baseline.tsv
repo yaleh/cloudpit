@@ -28,6 +28,10 @@
 # (gap-agy-builtin-model-catalog-stale, measured 2026-12-10 in this worktree's full-suite run:
 # __PERFILE__ duration_ms=218; the file is new, so no green ledger round contains it yet).
 #
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-interrupted-tool.test.ts
+# (agy-interrupted-tool-row, measured 2026-12-11 in this worktree's isolated run: duration_ms=2955;
+# the file is new, so no green ledger round contains it yet).
+#
 # REGENERATE (prints the data body on stdout; keep THIS header above it, then diff):
 #   node -e 'const fs=require("fs");const rows=fs.readFileSync(process.argv[1],"utf8").trim().split("\n").map(l=>{try{return JSON.parse(l)}catch{return null}}).filter(Boolean);const g=rows.find(r=>r.round===1924&&r.fail===0&&Array.isArray(r.perFile));const s=g.perFile.filter(p=>p.file.startsWith("server/")).sort((a,b)=>b.durationMs-a.durationMs||(a.file<b.file?-1:1));process.stdout.write(s.map(p=>p.durationMs+"\t"+p.file).join("\n")+"\n")' /data/home/yale/work/claudecodeui/.quay/verification-round.jsonl
 #
@@ -192,6 +196,7 @@
 3064	server/modules/oauth/tests/token-info.routes.test.ts
 3001	server/modules/voice-realtime/tests/voice-realtime-ws-proxy.protocol-simulation.test.ts
 2964	server/modules/websocket/tests/chat-control-access.test.ts
+2955	server/modules/providers/tests/agy-interrupted-tool.test.ts
 2929	server/modules/websocket/tests/chat-control-ownership.test.ts
 2929	server/modules/websocket/tests/chat-control-send.test.ts
 2850	server/modules/providers/tests/claude-host-per-run.test.ts

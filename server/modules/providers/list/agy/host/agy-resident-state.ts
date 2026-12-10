@@ -9,7 +9,7 @@
  * a running CLI.
  */
 
-import type { ProviderCommand } from '@/shared/types.js';
+import type { NormalizedMessage, ProviderCommand } from '@/shared/types.js';
 
 import { agyPermissionModeFromId } from './agy-resident-launch.js';
 
@@ -42,12 +42,29 @@ export type AgyTurnOutcome = {
   error: AgyTurnFailure | null;
 };
 
+/** A tool call this turn opened and whose result has not arrived yet. */
+export type AgyOpenToolCall = {
+  /** The `toolCallId` the provider sent; the result must address the same id. */
+  toolId: string;
+  /** The provider's tool name, when the call frame carried one. */
+  toolName?: string;
+};
+
 /** The turn currently in flight on one session. */
 export type AgyPendingTurn = {
   /** Unique per turn of this driver instance; also the stream block's identity. */
   blockKey: string;
   promise: Promise<AgyTurnOutcome>;
   resolve: (outcome: AgyTurnOutcome) => void;
+  /**
+   * The calls this turn opened and has not settled.
+   *
+   * ACP can stop a turn between `tool_call` and `tool_call_update` (abort,
+   * timeout, process exit), and the agent will never answer that id. The set is
+   * per turn, so a late frame from one turn can never close another turn's call,
+   * and the driver drains it once at turn end to write the missing results.
+   */
+  openToolCalls: Map<string, AgyOpenToolCall>;
 };
 
 /** One model id the live ACP session advertises it will accept. */
@@ -299,9 +316,53 @@ export function beginAgyTurn(
   const promise = new Promise<AgyTurnOutcome>((settle) => {
     resolve = settle;
   });
-  const pending: AgyPendingTurn = { blockKey, promise, resolve };
+  const pending: AgyPendingTurn = { blockKey, promise, resolve, openToolCalls: new Map() };
   session.pending = pending;
   return { pending, outcome: promise };
+}
+
+/**
+ * Applies one normalized tool frame to the turn's open-call set.
+ *
+ * A `tool_use` opens the call; any `tool_result` for the same id closes it. The
+ * two rows are emitted by the normalization layer, so this is the single place
+ * that knows the open set follows them — including a terminal `tool_call` frame
+ * that produces its own result immediately (open then close in one turn).
+ * `null` (no turn in flight) is a no-op: a frame that arrives after settlement
+ * belongs to no turn and must not reopen one.
+ */
+export function trackAgyToolFrame(
+  turn: AgyPendingTurn | null | undefined,
+  message: NormalizedMessage,
+): void {
+  if (!turn || !message.toolId) {
+    return;
+  }
+  if (message.kind === 'tool_use') {
+    turn.openToolCalls.set(message.toolId, {
+      toolId: message.toolId,
+      ...(message.toolName ? { toolName: message.toolName } : {}),
+    });
+  } else if (message.kind === 'tool_result') {
+    turn.openToolCalls.delete(message.toolId);
+  }
+}
+
+/**
+ * Takes the calls still open when a turn ends, leaving the set empty.
+ *
+ * Draining is deliberate: the driver writes one result per returned call, and a
+ * second drain (a late settle path) must not write the same result twice.
+ */
+export function drainAgyOpenToolCalls(
+  turn: AgyPendingTurn | null | undefined,
+): AgyOpenToolCall[] {
+  if (!turn) {
+    return [];
+  }
+  const open = [...turn.openToolCalls.values()];
+  turn.openToolCalls.clear();
+  return open;
 }
 
 /**

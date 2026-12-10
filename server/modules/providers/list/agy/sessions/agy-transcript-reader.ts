@@ -40,6 +40,15 @@ export type AgyTranscriptRead = {
     outputTokens: number;
     cacheReadTokens: number;
   };
+  /**
+   * Calls the transcript ends on, with no `GENERIC` output row after them.
+   *
+   * A live turn has the same shape on disk while its tool is still running, so
+   * the history reader withholds the meaning while the session is running. Once
+   * it is idle, a trailing call with no output can only mean the turn stopped
+   * there — the durable trace of a crash, abort or timeout.
+   */
+  openToolCalls: AgyPendingTool[];
 };
 
 /** A `tool_use` whose `tool_result` has not been read yet. */
@@ -47,6 +56,18 @@ type AgyPendingTool = {
   toolId: string;
   toolName: string;
 };
+
+/**
+ * The measured outputs that mean the tool did not complete successfully.
+ *
+ * `exited with code <non-zero>` is the ordinary command failure. The two other
+ * phrases are the cancellation readings agy writes when a turn is aborted or
+ * its tool is killed: the step is recorded as `Step was canceled`, and the
+ * command's own row says it was terminated by signal. Neither is a successful
+ * result, so the refreshed page must draw the row as an error rather than a
+ * completed call.
+ */
+const AGY_TOOL_ERROR_OUTPUT = /exited with code [1-9]|terminated by signal|step was canceled|permission check failed|encountered error in step execution/i;
 
 /** The `tool_use` rows of a normalized step, so the next `GENERIC` can close them. */
 const pendingToolsOf = (messages: NormalizedMessage[]): AgyPendingTool[] =>
@@ -114,7 +135,7 @@ export async function readAgySessionTranscript(
 ): Promise<AgyTranscriptRead> {
   const sessionFilePath = transcriptPath ?? sessionsDb.getSessionById(sessionId)?.jsonl_path;
   if (!sessionFilePath) {
-    return { messages: [] };
+    return { messages: [], openToolCalls: [] };
   }
 
   const messages: NormalizedMessage[] = [];
@@ -147,6 +168,10 @@ export async function readAgySessionTranscript(
     if (opensAgyTurn(row)) {
       turnSerial += 1;
       segmentSerial = 0;
+      // A new turn's prompt is the last row of any earlier turn. Calls the
+      // earlier turn left open did not end this transcript; they were simply
+      // not followed by output before the person spoke again.
+      pendingTools = [];
     }
 
     const timestamp = readAgyRowTimestamp(row) ?? new Date().toISOString();
@@ -178,9 +203,11 @@ export async function readAgySessionTranscript(
 
       if (row.type === 'PLANNER_RESPONSE') {
         const calls = pendingToolsOf(normalized);
-        if (calls.length > 0) {
-          pendingTools = calls;
-        }
+        // The step's own calls are the open set: a step that acted opens them,
+        // a step that only spoke leaves nothing open. This also means a step
+        // that follows an unpaired call (the transcript continued past it)
+        // retires that call rather than reporting it as the turn's last one.
+        pendingTools = calls;
         if (
           typeof row.input_tokens === 'number'
           || typeof row.output_tokens === 'number'
@@ -209,7 +236,7 @@ export async function readAgySessionTranscript(
             kind: 'tool_result',
             toolId: tool.toolId,
             content: output,
-            isError: /exited with code [1-9]/i.test(output),
+            isError: AGY_TOOL_ERROR_OUTPUT.test(output),
           }));
         }
         pendingTools = [];
@@ -231,5 +258,5 @@ export async function readAgySessionTranscript(
     }
   }
 
-  return { messages, tokenUsage };
+  return { messages, tokenUsage, openToolCalls: pendingTools };
 }
