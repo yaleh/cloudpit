@@ -1,7 +1,7 @@
 ---
 id: AC-489
 title: codebuddy resident ACP 多轮宿主可用（回放边界、cancel、并发拒绝、无残留）
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-059
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -19,6 +19,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-10T07:44:41.277Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured
