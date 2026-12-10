@@ -465,10 +465,15 @@ test('MCP mounts user scope only and writes the CLI-shaped config file', async (
   }
 });
 
-test('the model catalog is runtime data from session/new, never a static list', async () => {
+test('the model catalog is runtime data from session/new, with one default fallback row', async () => {
   const models = new CodebuddyProviderModels();
   const empty = await models.getSupportedModels();
-  assert.deepEqual(empty.OPTIONS, []);
+  // M6: an empty runtime catalog offers ONE selectable row — the measured
+  // default — so the session gateway can accept the model the composer already
+  // shows before the first turn has asked the runtime. It is not a static
+  // catalog: exactly one measured value, replaced whole by the first reply.
+  assert.equal(empty.OPTIONS.length, 1);
+  assert.equal(empty.OPTIONS[0].value, CODEBUDDY_DEFAULT_MODEL);
   assert.equal(empty.DEFAULT, CODEBUDDY_DEFAULT_MODEL);
   assert.equal(empty.DEFAULT, 'hy4std');
 
@@ -488,7 +493,9 @@ test('the model catalog is runtime data from session/new, never a static list', 
   assert.deepEqual(await models.getCurrentActiveModel(), { model: 'hy4std' });
 
   models.clear();
-  assert.deepEqual((await models.getSupportedModels()).OPTIONS, []);
+  const cleared = await models.getSupportedModels();
+  assert.equal(cleared.OPTIONS.length, 1);
+  assert.equal(cleared.OPTIONS[0].value, CODEBUDDY_DEFAULT_MODEL);
 });
 
 test('no codebuddy module exposes a user-defined model write path', async () => {

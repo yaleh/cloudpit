@@ -46,12 +46,15 @@ const readContextWindow = (meta: AnyRecord | undefined): number | undefined => {
 /**
  * CodeBuddy's model catalog facet.
  *
- * The catalog is read from the runtime's `session/new` result
+ * The catalog is read from the runtime's `session/new`/`session/load` result
  * (`models.availableModels`, each entry carrying a `_meta` block), never from a
- * static constant and never from a custom-endpoint write path. Until a resident
- * session (M2) reports the live list, the catalog is empty and the measured
- * default stands in — which is the honest reading for "the runtime has not
- * answered yet".
+ * static constant and never from a custom-endpoint write path. Until a real
+ * `session/new` reply is recorded, the catalog offers ONE row — the measured
+ * default — so a cold start can still select the model its composer shows
+ * (M6: the session gateway's `assertSelectableModel` only accepts `OPTIONS`
+ * values, so an empty list made `model:"hy4std"` a 400 while the runtime was
+ * merely not asked yet). The recorded runtime list replaces that row as soon as
+ * it exists.
  *
  * There is intentionally no user-defined model write path: §6 measured
  * `supportsCustomModels:false` because the catalog is CodeBuddy's own and
@@ -108,20 +111,30 @@ export class CodebuddyProviderModels implements IProviderModels {
   }
 
   async getSupportedModels(): Promise<ProviderModelsDefinition> {
-    const options: ProviderModelOption[] = this.availableModels.map((model) => {
-      const effortValues = readEffortOptions(model.meta);
-      return {
-        value: model.modelId,
-        label: model.name,
-        ...(model.description ? { description: model.description } : {}),
-        ...(readContextWindow(model.meta) !== undefined
-          ? { contextWindow: readContextWindow(model.meta) }
-          : {}),
-        ...(effortValues.length > 0
-          ? { effort: { values: effortValues.map((value) => ({ value })) } }
-          : {}),
-      };
-    });
+    // The measured runtime catalog when one has been recorded; otherwise the
+    // ONE measured default row. The fallback is not a second catalog: it names
+    // exactly the model the composer already shows before the first turn, so
+    // the gateway can select it. A recorded list replaces it whole.
+    const options: ProviderModelOption[] = this.availableModels.length > 0
+      ? this.availableModels.map((model) => {
+          const effortValues = readEffortOptions(model.meta);
+          return {
+            value: model.modelId,
+            label: model.name,
+            ...(model.description ? { description: model.description } : {}),
+            ...(readContextWindow(model.meta) !== undefined
+              ? { contextWindow: readContextWindow(model.meta) }
+              : {}),
+            ...(effortValues.length > 0
+              ? { effort: { values: effortValues.map((value) => ({ value })) } }
+              : {}),
+          };
+        })
+      : [{
+          value: CODEBUDDY_DEFAULT_MODEL,
+          label: 'Hy4',
+          description: 'Static fallback: the measured default model until a live session/new reports the catalog.',
+        }];
 
     return {
       OPTIONS: options,

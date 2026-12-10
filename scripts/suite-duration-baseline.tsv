@@ -194,6 +194,7 @@
 2792	server/modules/providers/tests/model-context-window.test.ts
 2783	server/modules/mcp-gateway/tests/mcp-session-search-pruning.test.ts
 2767	server/modules/voice-realtime/tests/voice-realtime-upstream-pool.test.ts
+2722	server/modules/providers/tests/codebuddy-model-catalog.test.ts
 2663	server/modules/cli/tests/cli-environment-bootstrap.test.ts
 2652	server/shared/tests/composition-root-wiring.test.ts
 2649	server/modules/providers/tests/session-orphan-prune.test.ts

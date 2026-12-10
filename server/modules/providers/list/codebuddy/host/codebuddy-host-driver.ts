@@ -17,6 +17,10 @@ import {
   type CodebuddyAcpLaunch,
 } from '@/modules/providers/list/codebuddy/acp/codebuddy-acp-transport.js';
 import {
+  adoptCodebuddySessionResult,
+  type CodebuddyModelRecorder,
+} from '@/modules/providers/list/codebuddy/host/codebuddy-model-recording.js';
+import {
   createDeferred,
   createResidentSession,
   findCodebuddySessionForPermission,
@@ -89,6 +93,8 @@ export type CodebuddyHostDriverOptions = {
    * was not wired at the composition root refuses rather than hangs.
    */
   permission?: CodebuddyPermissionPolicyOptions;
+  /** Records the `models` block a session result carries (wired by the provider). */
+  recordAvailableModels?: CodebuddyModelRecorder;
 };
 
 const DEFAULT_INTERRUPT_GRACE_MS = 2_000;
@@ -103,6 +109,7 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
   private readonly hostPort: CodebuddyResidentHostPort | null;
   private readonly interruptGraceMs: number;
   private readonly onReplay: CodebuddyHostDriverOptions['onReplay'] | null;
+  private readonly recordAvailableModels: CodebuddyModelRecorder | null;
   /** The ACP permission bridge: shared approval protocol + unattended policy. */
   readonly permissions: CodebuddyPermissionBridge;
   private readonly sessions = new Map<string, ResidentSession>();
@@ -123,6 +130,7 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
     this.hostPort = options.host ?? null;
     this.interruptGraceMs = options.interruptGraceMs ?? DEFAULT_INTERRUPT_GRACE_MS;
     this.onReplay = options.onReplay ?? null;
+    this.recordAvailableModels = options.recordAvailableModels ?? null;
     this.permissions = createCodebuddyPermissionBridge({
       ...(options.permission ?? {}),
       resolveAppSession: (providerSessionId, hostId) =>
@@ -720,18 +728,7 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
 
   /** Records what `session/new` or `session/load` said about the conversation. */
   private adoptSessionResult(session: ResidentSession, result: unknown): string {
-    // `session/load` omits the id; the replay envelope may already have taught
-    // us the loaded conversation's id, which is what prompts must address.
-    const sessionId = readSessionResultId(result) ?? session.sessionId;
-    if (!sessionId) {
-      throw new AppError('codebuddy ACP returned no sessionId.', {
-        code: 'CODEBUDDY_ACP_NO_SESSION_ID',
-        statusCode: 502,
-      });
-    }
-    session.sessionId = sessionId;
-    session.loaded = true;
-    return sessionId;
+    return adoptCodebuddySessionResult(session, result, this.recordAvailableModels);
   }
 
   /** Settles the in-flight turn of one session, if any. */
