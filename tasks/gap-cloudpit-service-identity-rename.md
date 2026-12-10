@@ -1,7 +1,7 @@
 ---
 id: gap-cloudpit-service-identity-rename
 title: Cloudpit 服务身份改名（不重启）：systemd unit/scope/slice/默认路径 + CLI help 去旧名
-status: todo
+status: ready
 labels:
   - gap
 parent: null
