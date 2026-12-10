@@ -677,6 +677,27 @@ log_slug() { printf '%s' "$1" | sed -e 's#[/\\]#__#g' -e 's/[^A-Za-z0-9._-]/_/g'
 SUITE_RUN_ID="$(log_slug "${RUN_ID_ARG:-${QUAY_SUITE_RUN_ID:-}}")"
 [ -n "$SUITE_RUN_ID" ] || SUITE_RUN_ID="$(date +%Y%m%dT%H%M%S)-$$"
 
+# ── phase boundary timing (gap-suite-phase-boundary-timing) ───────────────────────────────────
+# WHY. A full-suite log showed ~43-44s between the last server file finishing and the e2e spec
+# actually starting, but nothing recorded WHERE in this script that span went: the server `wait`
+# returning, the per-file result-collection loop, and the e2e launch were all one unmeasured gap.
+# These readings make the span attributable WITHOUT touching dispatch, verdicts, `__PERFILE__`
+# shapes, or the e2e lane's red/green semantics — this function only prints.
+#
+# Four call sites, one stable event name each:
+#   server-wait-returned   the parallel server pool's bare `wait` has returned
+#   server-collect-begin   immediately before the per-file result-collection loop starts
+#   server-collect-end     immediately after that loop ends
+#   e2e-start              immediately before the e2e lane's command is actually launched
+#
+# stderr only: stdout is the anchored `__PERFILE__` / dry-run contract face (see the notes at the
+# top of this file), and quay's per-file parser drops any row whose shape it does not recognise.
+# Every line carries the SAME $SUITE_RUN_ID the per-file rows and `.quay/suite-logs/<run-id>/`
+# carry, so a boundary reading can be joined back to the run that produced it.
+phase_event() {
+  printf 'suite-phase: run_id=%s event=%s ts_ms=%s\n' "$SUITE_RUN_ID" "$1" "$(now_ms)" >&2
+}
+
 # wc -c rather than stat(1): the count has to survive on whatever coreutils this host has, and a
 # failed read must read as 0 rather than as an empty string that breaks every `-gt` test below.
 file_bytes() {
@@ -1248,6 +1269,8 @@ if [ "$RUN_HEAVY" = "1" ] && [ ${#SERVER_FILES[@]} -gt 0 ]; then
     while [ "$(jobs -rp | wc -l)" -ge "$CONCURRENCY" ]; do wait -n; done
   done
   wait
+  phase_event server-wait-returned
+  phase_event server-collect-begin
   i=0
   for f in "${SERVER_FILES[@]}"; do
     if [ -s "$TMP/srv-$i.res" ]; then
@@ -1287,6 +1310,7 @@ if [ "$RUN_HEAVY" = "1" ] && [ ${#SERVER_FILES[@]} -gt 0 ]; then
     fi
     i=$((i + 1))
   done
+  phase_event server-collect-end
 fi
 
 # ── e2e lane: the Scenario Runner browser arm (gap-regression-gate-fan-in-lane-for-e2e-arm) ──
@@ -1321,6 +1345,7 @@ if [ "$RUN_E2E" = "1" ] && [ ${#FILES[@]} -eq 0 ]; then
   E2E_LANE=1
   progress
   (
+    phase_event e2e-start
     s=$(now_ms); bash -c "$E2E_CMD" >"$TMP/e2e.out" 2>&1; rc=$?; e=$(now_ms)
     echo "$rc $((e - s)) $e" >"$TMP/e2e.res"
     progress
