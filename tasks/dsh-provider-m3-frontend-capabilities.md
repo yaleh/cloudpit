@@ -18,13 +18,13 @@ goal_ac: AC-498
 Complete the DSH frontend integration from the verified provider capability contract. Expose only supported capabilities and model/effort choices; unsupported controls and actions must be absent, not merely disabled or relabeled. Keep DSH identity consistent across the descriptor, logo, model picker, MCP table, and all supported locales.
 
 ## Plan
-Wire the provider capability matrix and descriptor into the existing settings and picker surfaces, add the DSH logo, model and effort options, and translate all new user-visible strings across the 12 locale JSON files. Update the repository's existing server import-cycle and goal-exit ratchets, plus the actual provider-test pins discovered while implementing; do not create invented pin-test files or weaken baselines. Verify with the dedicated frontend test, typecheck, and lint.
+Wire the provider capability matrix and descriptor into the existing settings and picker surfaces, add the DSH logo, model and effort options, and translate new user-visible strings across the 12 supported locales. Update the repository's existing server import-cycle and goal-exit ratchets plus actual provider-test pins discovered during implementation; do not invent pin files or weaken baselines. Verify with the dedicated frontend test, typecheck, and lint.
 
 ## AC
 - [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-frontend.test.ts` exits 0 and verifies capability-driven visibility, descriptor/logo identity, MCP table behavior, model and effort picker behavior, and complete DSH translations across 12 locales.
 - [ ] The same test verifies unsupported UI capabilities and actions are absent from rendered controls and action surfaces.
 - [ ] `npm run typecheck` exits 0.
-- [ ] `npm run lint` exits 0; the existing provider tests and registered ratchets pass without adding invented pin-test paths or weakening their baselines.
+- [ ] `npm run lint` exits 0; existing provider tests and registered ratchets pass without invented pin paths or weakened baselines.
 
 ## DoD
 The actual application renders the DSH provider consistently from its declared capabilities, with unsupported controls absent and model/effort choices sourced from the provider contract. All 12 locales contain the new strings, typecheck and lint pass, and existing provider pins and named repository ratchets are updated only to reflect measured structural changes.
@@ -34,7 +34,30 @@ The actual application renders the DSH provider consistently from its declared c
 - `src/shared/types/providerModels.ts`
 - `src/shared/constants.ts`
 - `src/shared/ui/logos/providerLogos.ts`
-- `src/locales/*.json`
+- `src/modules/i18n/locales/en/chat.json`
+- `src/modules/i18n/locales/en/settings.json`
+- `src/modules/i18n/locales/fr/chat.json`
+- `src/modules/i18n/locales/fr/settings.json`
+- `src/modules/i18n/locales/es/chat.json`
+- `src/modules/i18n/locales/es/settings.json`
+- `src/modules/i18n/locales/ko/chat.json`
+- `src/modules/i18n/locales/ko/settings.json`
+- `src/modules/i18n/locales/zh-CN/chat.json`
+- `src/modules/i18n/locales/zh-CN/settings.json`
+- `src/modules/i18n/locales/zh-TW/chat.json`
+- `src/modules/i18n/locales/zh-TW/settings.json`
+- `src/modules/i18n/locales/ja/chat.json`
+- `src/modules/i18n/locales/ja/settings.json`
+- `src/modules/i18n/locales/ru/chat.json`
+- `src/modules/i18n/locales/ru/settings.json`
+- `src/modules/i18n/locales/de/chat.json`
+- `src/modules/i18n/locales/de/settings.json`
+- `src/modules/i18n/locales/tr/chat.json`
+- `src/modules/i18n/locales/tr/settings.json`
+- `src/modules/i18n/locales/it/chat.json`
+- `src/modules/i18n/locales/it/settings.json`
+- `src/modules/i18n/locales/id/chat.json`
+- `src/modules/i18n/locales/id/settings.json`
 - `server/shared/types/provider-message.ts`
 - `server/modules/providers/provider.registry.ts`
 - `server/modules/providers/services/provider-capabilities.service.ts`
