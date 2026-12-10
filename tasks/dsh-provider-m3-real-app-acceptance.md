@@ -31,12 +31,10 @@ Evidence comes from the real application connected to external DSH, not only a f
 
 ## Touches
 - `tasks/dsh-provider-m3-real-app-acceptance.md`
-- `server/shared/types/provider-message.ts`
-- `server/modules/providers/provider.registry.ts`
-- `server/modules/providers/list/dsh/provider.ts`
-- `server/modules/providers/list/dsh/acp/host.ts`
-- `server/modules/providers/list/dsh/sessions/transcript-reader.ts`
+- `docs/proposals/dsh-provider-integration.md`
 - `server/modules/providers/tests/dsh-real-app-acceptance.test.ts (new)`
-- `src/shared/types/providerModels.ts`
-- `src/shared/constants.ts`
-- `src/shared/ui/logos/providerLogos.ts`
+- `tmp/dsh-provider-real-app-acceptance/acceptance.md (new)`
+- `tmp/dsh-provider-real-app-acceptance/session-create.png (new)`
+- `tmp/dsh-provider-real-app-acceptance/permission-allow.png (new)`
+- `tmp/dsh-provider-real-app-acceptance/permission-reject.png (new)`
+- `tmp/dsh-provider-real-app-acceptance/resume-refresh.png (new)`
