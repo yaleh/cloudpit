@@ -40,15 +40,15 @@ depends_on:
 
 ## AC
 
-- [ ] 新增 `AgyTokenUsageProvider`（建议 `server/modules/providers/list/agy/agy-token-usage.provider.ts`），`readSessionUsage()` 用 `readTextFileTail` / 现有流式 reader 读取 `jsonl_path`，不整文件二次读取；`agy.provider.ts` 的 `tokenUsage` 改为该实现。
-- [ ] 表驱动 fixture 臂：以 `server/modules/providers/tests/fixtures/agy-transcript-rows.jsonl` 或新增 sample（≥2 个 `PLANNER_RESPONSE`）断言 `sessionSpend.inputTokens` 等于逐行 `input+cache_read` 求和、`outputTokens` 等于逐行 output 求和、`lastRequest` 等于最后一步、`contextOccupancy.used` 等于最后一步 `input+cache+output`。
-- [ ] 窗口臂：fixture / 模型目录给出 `total=200000` 时 `contextOccupancy.total===200000`；`gemini-4-hydrogen` 给 1,048,576；无窗口信息时回退 160,000，且 `used/total` 不写成 1。
-- [ ] 全零 step 臂：最后一个 `PLANNER_RESPONSE` 的 usage 全零（中断/报错形态）时，`lastRequest` 不得被归零，`contextOccupancy` 取上一个有效 step；没有 usage 行的会话返回无 `sessionSpend`（absent/unsupported），不是全 0 的“已花费 0”。
-- [ ] `observedAt` 臂：读数带最后一步时间戳，`pickFresherTokenUsage` 能用它判断新旧；陈旧读数不会覆盖更新的 live 读数。
-- [ ] 能力与路由臂：`supportsTokenUsage` 改为 true；`GET /api/providers/sessions/<id>/token-usage` 对 agy 返回上述读数，`data.unsupported` 不存在或为 false；`/cost` 面板出现数值行（provider 归因由前一条修）。
-- [ ] 前端臂：历史会话重新打开后 composer chip 显示 `contextOccupancy.used/total`（非零、不闪 0），非当前会话的 `token_budget` 不覆盖当前 chip（扩展 `src/modules/chat/tests/tokenBudgetSessionScope.test.tsx` 加 agy 一例）。
-- [ ] `npm run typecheck` exit 0；`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-token-usage.test.ts server/modules/providers/tests/agy-read-facets.test.ts server/modules/providers/tests/agy-resident-acp.test.ts` exit 0；`npx vitest run src/modules/chat/tests/tokenBudgetSessionScope.test.tsx` exit 0；`architecture-ratchet` / `server-import-cycle-budget` 全绿。
-- [ ] 负控制：删除 `sessionSpend` 聚合，AC2/AC6 必须红；恢复后全绿。
+- [x] 新增 `AgyTokenUsageProvider`（建议 `server/modules/providers/list/agy/agy-token-usage.provider.ts`），`readSessionUsage()` 用 `readTextFileTail` / 现有流式 reader 读取 `jsonl_path`，不整文件二次读取；`agy.provider.ts` 的 `tokenUsage` 改为该实现。
+- [x] 表驱动 fixture 臂：以 `server/modules/providers/tests/fixtures/agy-transcript-rows.jsonl` 或新增 sample（≥2 个 `PLANNER_RESPONSE`）断言 `sessionSpend.inputTokens` 等于逐行 `input+cache_read` 求和、`outputTokens` 等于逐行 output 求和、`lastRequest` 等于最后一步、`contextOccupancy.used` 等于最后一步 `input+cache+output`。
+- [x] 窗口臂：fixture / 模型目录给出 `total=200000` 时 `contextOccupancy.total===200000`；`gemini-4-hydrogen` 给 1,048,576；无窗口信息时回退 160,000，且 `used/total` 不写成 1。
+- [x] 全零 step 臂：最后一个 `PLANNER_RESPONSE` 的 usage 全零（中断/报错形态）时，`lastRequest` 不得被归零，`contextOccupancy` 取上一个有效 step；没有 usage 行的会话返回无 `sessionSpend`（absent/unsupported），不是全 0 的“已花费 0”。
+- [x] `observedAt` 臂：读数带最后一步时间戳，`pickFresherTokenUsage` 能用它判断新旧；陈旧读数不会覆盖更新的 live 读数。
+- [x] 能力与路由臂：`supportsTokenUsage` 改为 true；`GET /api/providers/sessions/<id>/token-usage` 对 agy 返回上述读数，`data.unsupported` 不存在或为 false；`/cost` 面板出现数值行（provider 归因由前一条修）。
+- [x] 前端臂：历史会话重新打开后 composer chip 显示 `contextOccupancy.used/total`（非零、不闪 0），非当前会话的 `token_budget` 不覆盖当前 chip（扩展 `src/modules/chat/tests/tokenBudgetSessionScope.test.tsx` 加 agy 一例）。
+- [x] `npm run typecheck` exit 0；`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-token-usage.test.ts server/modules/providers/tests/agy-read-facets.test.ts server/modules/providers/tests/agy-resident-acp.test.ts` exit 0；`npx vitest run src/modules/chat/tests/tokenBudgetSessionScope.test.tsx` exit 0；`architecture-ratchet` / `server-import-cycle-budget` 全绿。
+- [x] 负控制：删除 `sessionSpend` 聚合，AC2/AC6 必须红；恢复后全绿。
 
 ## DoD
 
