@@ -26,13 +26,26 @@ depends_on: []
 
 ## AC
 
-- [ ] 技能 fixture 臂：临时 HOME 放一个 enabled plugin 的 `skills/<name>/SKILL.md`、一个 disabled plugin 的同形文件、一个 malformed `SKILL.md`；`listSkills()` 恰返回 enabled 那个，`command` 为 `/name`（不以 `$` 开头），带 `pluginName`/`scope='plugin'`；disabled 不出现；malformed 被跳过且日志里出现该文件路径和解析错误（不得裸 `catch {}`）。
-- [ ] 真实 home 只读臂：对本机 `~/.codebuddy/plugins/marketplaces` 跑一次只读 `listSkills()`，记录返回条数与至少一个 plugin 名；如果真实 CLI 的启用清单表明某 marketplace 未启用，测试必须能排除它，而不是把 80 个目录全算进去。
-- [ ] MCP project scope 臂：`listServers('project', workspace)` 读 `<workspace>/.mcp.json`；`upsertServer`/`removeServer` 只改该文件的 `mcpServers`，保留其他键；写入体保留非标准 `print:true`。
-- [ ] MCP local scope 臂：`listServers('local', workspace)` 读 `~/.codebuddy.json` 的 `projects.<abs cwd>.mcpServers`；写回同一位置，不破坏其他 project 条目；`disabledMcpServers` 原样保留。
-- [ ] 合并/路由臂：`GET /api/providers/codebuddy/mcp/servers` 返回 user+project+local 合并结果，同名 server 的 scope 不丢；upsert/remove 带 scope 时只影响该 scope；user-only 旧测试不回归。
-- [ ] `npm run typecheck` exit 0；`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-skills-plugin-roots.test.ts server/modules/providers/tests/codebuddy-mcp-scopes.test.ts server/modules/providers/tests/codebuddy-read-facets.test.ts` exit 0；`provider.routes` / `architecture-ratchet` / `server-import-cycle-budget` 全绿。
-- [ ] 负控制：临时移除 plugin 根，技能 AC 必须红；移除 project/local scope，MCP AC 必须红；恢复后全绿。
+- [x] 技能 fixture 臂：临时 HOME 放一个 enabled plugin 的 `skills/<name>/SKILL.md`、一个 disabled plugin 的同形文件、一个 malformed `SKILL.md`；`listSkills()` 恰返回 enabled 那个，`command` 为 `/name`（不以 `$` 开头），带 `pluginName`/`scope='plugin'`；disabled 不出现；malformed 被跳过且日志里出现该文件路径和解析错误（不得裸 `catch {}`）。
+- [x] 真实 home 只读臂：对本机 `~/.codebuddy/plugins/marketplaces` 跑一次只读 `listSkills()`，记录返回条数与至少一个 plugin 名；如果真实 CLI 的启用清单表明某 marketplace 未启用，测试必须能排除它，而不是把 80 个目录全算进去。
+- [x] MCP project scope 臂：`listServers('project', workspace)` 读 `<workspace>/.mcp.json`；`upsertServer`/`removeServer` 只改该文件的 `mcpServers`，保留其他键；写入体保留非标准 `print:true`。
+- [x] MCP local scope 臂：`listServers('local', workspace)` 读 `~/.codebuddy.json` 的 `projects.<abs cwd>.mcpServers`；写回同一位置，不破坏其他 project 条目；`disabledMcpServers` 原样保留。
+- [x] 合并/路由臂：`GET /api/providers/codebuddy/mcp/servers` 返回 user+project+local 合并结果，同名 server 的 scope 不丢；upsert/remove 带 scope 时只影响该 scope；user-only 旧测试不回归。
+- [x] `npm run typecheck` exit 0；`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-skills-plugin-roots.test.ts server/modules/providers/tests/codebuddy-mcp-scopes.test.ts server/modules/providers/tests/codebuddy-read-facets.test.ts` exit 0；`provider.routes` / `architecture-ratchet` / `server-import-cycle-budget` 全绿。
+- [x] 负控制：临时移除 plugin 根，技能 AC 必须红；移除 project/local scope，MCP AC 必须红；恢复后全绿。
+
+## Evidence
+
+- AC1 fixture: `codebuddy-skills-plugin-roots.test.ts` — temp HOME with enabled/disabled installed records + malformed `SKILL.md`; enabled-only result `alpha` with `command=/alpha`, `scope=plugin`, `pluginName=enabled-plugin`; the skip log names the malformed path and `unexpected end of the stream within a flow collection`.
+- AC2 real home (read-only): `real-home plugin skills: returned=0 enabled=0 installed=0 catalogSkillsPlugins=80 sampleCatalogPlugin=a-share-analysis@cb_teams_marketplace`. `codebuddy plugin list --json` → `[]`; `~/.codebuddy/plugins/installed_plugins.json` does not exist. The 80 catalog skill directories are excluded because no plugin is enabled — they are not counted.
+- AC3/AC4: `codebuddy-mcp-scopes.test.ts` 2/2 — project `<workspace>/.mcp.json` and local `~/.codebuddy.json#projects.<abs cwd>` read/write; sibling keys, other projects and `disabledMcpServers` preserved; `print:true` retained.
+- AC5: `provider.routes.test.ts` codebuddy case passes — the same name `shared` appears in user/project/local with three distinct scopes; project upsert/remove touches only the project file; updated user-scope case in `codebuddy-read-facets.test.ts` still passes.
+- AC6: `npm run typecheck` exit 0. AC test command 17/17 pass. `provider.routes.test.ts` 10/10. `architecture-ratchet.test.ts` + `server-import-cycle-budget.test.ts` 20/20. `quay-test-script.test.ts` AC7 duration-baseline check 20/20 after the two new rows were added.
+- AC7 negative controls: forcing `listPluginSkillSources()` to return `[]` reddened the skills fixture arm (1 fail); setting codebuddy `supportedScopes` to `['user']` reddened both MCP scope arms (2 fail); restoring the implementation returned 4/4 green.
+- Real CLI parity (read-only): in a temp project containing `.mcp.json`, `codebuddy mcp list` printed `dod-probe: Needs approval` beside the user servers; with a temporary `~/.codebuddy.json` holding `projects.<cwd>.mcpServers`, it printed `local-dod-probe …` and left the file unchanged; the temporary file was removed afterwards.
+- ADR-007 dark-axis: L_D reading is recorded below.
+- L_D phase-declare `--ld-reading` over `git diff --numstat 1c9e515e6..HEAD`: docLines=0 codeLines=864 ratio=0.000 verdict=PASS
+- DoD not-evaluated legs (truthful record, not claimed as done): the skills DoD needs a real enabled marketplace plugin and an interactive `/` menu; this machine has no installed plugin (`codebuddy plugin list --json` = `[]`) and no `installed_plugins.json`, so nothing can be enabled for a real run — the CLI's enablement/discovery rule (installed registry + `enabledPlugins`; manifest paths + `skills/`) is recorded instead. The MCP DoD's app-page screenshot/upsert-via-UI leg needs an interactive app session; only the CLI read parity above was captured.
 
 ## DoD
 
