@@ -1,7 +1,7 @@
 ---
 id: AC-495
 title: DSH resident ACP 单进程多会话宿主
-status: draft
+status: active
 kind: criterion
 goal: GOAL-060
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -14,4 +14,15 @@ expect: 每个 Cloudpit 用户由一个 exact-pinned dsh --profile acp 进程承
 origin: 2026-12-10 本会话基于 DSH ACP one-connection multi-session 契约与 Cloudpit agy
   resident host driver/session-host-manager 接缝核对；证据将写入
   docs/proposals/dsh-provider-integration.md。
+activatedAt: 2026-12-10T08:35:16.056Z
+statusLog:
+  - at: 2026-12-10T08:35:16.056Z
+    from: draft
+    to: active
+    actor: goal-cli
+    reason: ""
+fidelity:
+  verdict: not-evaluated
+  reason: no judge configured
+  at: 2026-12-10T08:35:16.056Z
 ---
