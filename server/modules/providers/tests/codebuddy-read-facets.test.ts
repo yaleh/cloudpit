@@ -285,10 +285,19 @@ test('the read facets never spawn a process', async () => {
     // M2's resident ACP driver (`acp/`, `host/`) is the one legitimate spawn
     // path; this criterion owns the read-only facets, so it scans those and
     // leaves the resident subtrees to the resident criterion.
+    //
+    // The edit path's rewind service (`sessions/codebuddy-rewind.service.ts`) is
+    // a second, deliberate process owner: the measured conversation rewind lives
+    // on the stream-json control plane, not on the resident ACP process, so the
+    // service that drives it is not a read facet. It is covered by
+    // `codebuddy-rewind-transport.test.ts` (protocol, refusal and process stop)
+    // rather than by this scan, which would otherwise prohibit the only transport
+    // the feature has.
     const residentSubtrees = new Set(['acp', 'host']);
+    const processOwners = new Set([path.join('sessions', 'codebuddy-rewind.service.ts')]);
     for (const file of await collectTypeScriptFiles(CODEBUDDY_DIRECTORY)) {
       const relative = path.relative(CODEBUDDY_DIRECTORY, file);
-      if (residentSubtrees.has(relative.split(path.sep)[0])) {
+      if (residentSubtrees.has(relative.split(path.sep)[0]) || processOwners.has(relative)) {
         continue;
       }
       const source = await readFile(file, 'utf8');

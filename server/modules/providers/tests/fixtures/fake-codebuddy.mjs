@@ -35,7 +35,7 @@
  *   · SIGTERM on a headless turn exits 0 with no output, exactly like the real
  *     CLI; only SIGKILL reports a signal.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 
@@ -174,6 +174,62 @@ const INITIALIZE_RESULT = {
 const AUTH_ERROR = { code: -32000, message: 'Authentication required', data: { category: 'auth' } };
 
 const writeLine = (value) => process.stdout.write(`${JSON.stringify(value)}\n`);
+
+/**
+ * The measured on-disk transcript layout, used by the rewind arms.
+ *
+ * A real resumed session reads `~/.codebuddy/projects/<slug>/<sessionId>.jsonl`.
+ * The fake looks the same file up so a criterion can seed a transcript, run a
+ * rewind against it, and read the truncation back from the file it wrote.
+ */
+const projectsRoot = () => path.join(HOME, '.codebuddy', 'projects');
+
+const findTranscriptForSession = (sessionId) => {
+  if (!sessionId) return null;
+  const root = projectsRoot();
+  if (!existsSync(root)) return null;
+  for (const slug of readdirSync(root, { withFileTypes: true })) {
+    if (!slug.isDirectory()) continue;
+    const candidate = path.join(root, slug.name, `${sessionId}.jsonl`);
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+};
+
+const readTranscriptRows = (file) => {
+  try {
+    return readFileSync(file, 'utf8')
+      .split('\n')
+      .filter((line) => line.trim())
+      .map((line) => {
+        try { return JSON.parse(line); } catch { return null; }
+      })
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+};
+
+const messageText = (row) => {
+  const blocks = Array.isArray(row?.content) ? row.content : [];
+  return blocks
+    .filter((block) => block && typeof block.text === 'string'
+      && ['text', 'input_text', 'output_text'].includes(block.type))
+    .map((block) => block.text)
+    .join('\n');
+};
+
+/** The rewind readings channel a criterion asserts the request order through. */
+const READINGS_PATH = process.env.FAKE_CODEBUDDY_READINGS;
+const recordReading = (row) => {
+  if (!READINGS_PATH) return;
+  try {
+    mkdirSync(path.dirname(READINGS_PATH), { recursive: true });
+    writeFileSync(READINGS_PATH, `${JSON.stringify({ ...row, at: new Date().toISOString() })}\n`, { flag: 'a' });
+  } catch {
+    // A reading is evidence, never a reason for the fake to fail.
+  }
+};
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -715,6 +771,29 @@ const runAcp = () => {
         configOptions: full.configOptions, models: full.models, modes: full.modes, multitaskOn: full.multitaskOn,
       });
       notify(session.id, { sessionUpdate: 'config_option_update', configOptions: configOptionsFor(session) });
+      // A criterion that seeded a real transcript under this HOME gets that
+      // transcript replayed — the shape a post-rewind `session/load` must show.
+      const seeded = findTranscriptForSession(message.params?.sessionId);
+      const seededRows = seeded
+        ? readTranscriptRows(seeded).filter((row) => row?.type === 'message'
+          && (row.role === 'user' || row.role === 'assistant')
+          && messageText(row).trim())
+        : [];
+      if (seeded && seededRows.length > 0) {
+        notify(session.id, {
+          sessionUpdate: 'session_info_update',
+          _meta: { 'codebuddy.ai/historyReplay': 'start', 'codebuddy.ai/historyReplayTotalItems': seededRows.length },
+        });
+        seededRows.forEach((row, offset) => {
+          notify(session.id, {
+            sessionUpdate: row.role === 'user' ? 'user_message_chunk' : 'agent_message_chunk',
+            content: { type: 'text', text: messageText(row) },
+            _meta: { 'codebuddy.ai': { mode: 'history', offset } },
+          });
+        });
+        notify(session.id, { sessionUpdate: 'session_info_update', _meta: { 'codebuddy.ai/historyReplay': 'end' } });
+        return;
+      }
       notify(session.id, {
         sessionUpdate: 'session_info_update',
         _meta: { 'codebuddy.ai/historyReplay': 'start', 'codebuddy.ai/historyReplayTotalItems': 2 },
@@ -866,6 +945,108 @@ const saveHeadlessSession = (state) => {
   writeFileSync(sessionFile(state.session_id), JSON.stringify(state));
 };
 
+/**
+ * The measured stream-json control plane (`control_request` → `control_response`).
+ *
+ * Only the two verbs the edit path uses are modelled: `initialize` (answered so
+ * an SDK-shaped client can handshake) and `rewind`. The rewind handler mirrors
+ * the real 2.190.0 rules the criterion pins:
+ *
+ *   · no prompt has been dispatched yet          → `No active session`
+ *   · the session has no on-disk transcript      → no resumable session
+ *   · the target id is not a user message        → not a user message
+ *   · the user message has no file-history row   → `No checkpoint associated …`
+ *   · otherwise                                  → canRewind + historyRewound,
+ *     and the measured on-disk tombstone (a `resend-fork-notice`) is appended.
+ *
+ * The reply deliberately does NOT remove the superseded rows: the real control
+ * plane does not either, so the caller's own truncation is the only way the disk
+ * can come to agree with `historyRewound:true`.
+ */
+const handleControlRequest = (state, message) => {
+  const requestId = message.request_id;
+  const request = message.request && typeof message.request === 'object' ? message.request : {};
+  recordReading({
+    kind: 'control_request',
+    sessionId: state.session_id,
+    request_id: requestId,
+    request,
+  });
+  const respond = (body) => writeLine({
+    type: 'control_response',
+    response: { subtype: 'success', request_id: requestId, response: body },
+  });
+
+  if (request.subtype === 'initialize') {
+    respond({});
+    return;
+  }
+
+  if (request.subtype !== 'rewind') {
+    respond({ canRewind: false, error: `unsupported control subtype ${String(request.subtype)}` });
+    return;
+  }
+
+  const userMessageId = request.user_message_id;
+  if (typeof userMessageId !== 'string' || !userMessageId) {
+    respond({ canRewind: false, error: 'rewind requires a non-empty user_message_id' });
+    return;
+  }
+  if (!state.current) {
+    respond({ canRewind: false, error: 'No active session' });
+    return;
+  }
+  const transcript = findTranscriptForSession(state.session_id);
+  if (!transcript) {
+    respond({ canRewind: false, error: `No resumable session found for ${state.session_id}` });
+    return;
+  }
+  const rows = readTranscriptRows(transcript);
+  const anchor = rows.find((row) => row?.type === 'message' && row.role === 'user' && row.id === userMessageId);
+  if (!anchor) {
+    respond({ canRewind: false, error: `${userMessageId} is not a user message in this session` });
+    return;
+  }
+  const checkpoint = rows.find(
+    (row) => row?.type === 'file-history-snapshot' && row?.snapshot?.messageId === userMessageId,
+  );
+  if (!checkpoint) {
+    respond({ canRewind: false, error: `No checkpoint associated with user message ${userMessageId}` });
+    return;
+  }
+
+  const scope = typeof request.scope === 'string' ? request.scope : 'CodeAndConversation';
+  if (request.dry_run === true) {
+    respond({
+      canRewind: true,
+      filesChanged: [],
+      insertions: 0,
+      deletions: 0,
+      historyRewound: false,
+    });
+    return;
+  }
+
+  // The measured success shape: history is "rewound" in memory only; the file
+  // keeps every row and gains one tombstone.
+  const historyRewound = scope === 'Conversation' || scope === 'CodeAndConversation';
+  if (historyRewound) {
+    writeFileSync(transcript, `${JSON.stringify({
+      type: 'resend-fork-notice',
+      id: randomUUID(),
+      timestamp: Date.now(),
+      providerData: { skipRun: true, resendForkNotice: true },
+    })}\n`, { flag: 'a' });
+  }
+  respond({
+    canRewind: true,
+    filesChanged: [],
+    insertions: 0,
+    deletions: 0,
+    historyRewound,
+  });
+};
+
 const replyFor = (state, text) => {
   const remembered = /Remember this word:\s*([A-Za-z0-9_-]+)/.exec(text)?.[1];
   if (remembered) {
@@ -947,11 +1128,19 @@ const runHeadless = (promptFromArgv) => {
     const found = loadHeadlessSession(resumeId);
     if (!found) {
       if (!resumeCreateMissing) {
-        // Measured: no conversation found is also rc=0 with empty stdout.
-        process.stderr.write(`No conversation found with session ID: ${resumeId}\n`);
-        return;
+        // A real resumed session whose transcript exists on disk is usable even
+        // when the fake's own headless state was never written: the rewind arms
+        // seed a transcript and resume by id.
+        if (findTranscriptForSession(resumeId)) {
+          state = { session_id: resumeId, words: [], messages: [], current: false };
+        } else {
+          // Measured: no conversation found is also rc=0 with empty stdout.
+          process.stderr.write(`No conversation found with session ID: ${resumeId}\n`);
+          return;
+        }
+      } else {
+        state = { session_id: resumeId, words: [], messages: [], current: false };
       }
-      state = { session_id: resumeId, words: [], messages: [] };
     } else if (forkSession && explicitId) {
       // Measured: fork writes a NEW id and leaves the old session untouched.
       state = { ...found, session_id: explicitId, messages: [...found.messages] };
@@ -959,7 +1148,7 @@ const runHeadless = (promptFromArgv) => {
       state = { ...found, messages: [...found.messages] };
     }
   } else {
-    state = { session_id: explicitId ?? randomUUID(), words: [], messages: [] };
+    state = { session_id: explicitId ?? randomUUID(), words: [], messages: [], current: false };
   }
 
   // Measured: SIGTERM on an in-flight `-p` turn is rc=0 with no output at all.
@@ -1001,8 +1190,16 @@ const runHeadless = (promptFromArgv) => {
           process.exitCode = 1;
           return;
         }
+        if (message?.type === 'control_request') {
+          handleControlRequest(state, message);
+          continue;
+        }
         const blocks = Array.isArray(message?.message?.content) ? message.message.content : [];
         const text = blocks.filter((block) => block && block.type === 'text').map((block) => block.text).join('');
+        recordReading({ kind: 'user', sessionId: state.session_id, text });
+        // A prompt is what makes the conversation current; the measured rewind
+        // handler refuses with "No active session" until one has arrived.
+        state.current = true;
         runTurn(text);
       }
     });

@@ -597,3 +597,13 @@
 # (codebuddy-live-token-budget-and-usage, measured 2026-12-11 in this worktree: __PERFILE__ duration_ms=1760;
 # the file is new, so no green ledger round contains it yet).
 1760	server/modules/providers/tests/codebuddy-token-usage.test.ts
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/codebuddy-edit-rewind.test.ts
+# (codebuddy-edit-resend-rewind, measured 2026-12-11 in this worktree: duration_ms=3527;
+# the file is new, so no green ledger round contains it yet).
+3527	server/modules/providers/tests/codebuddy-edit-rewind.test.ts
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/codebuddy-rewind-transport.test.ts
+# (codebuddy-edit-resend-rewind, measured 2026-12-11 in this worktree: duration_ms=896;
+# the file is new, so no green ledger round contains it yet).
+896	server/modules/providers/tests/codebuddy-rewind-transport.test.ts

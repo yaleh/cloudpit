@@ -68,7 +68,9 @@ const EXPECTED_CAPABILITIES = {
   supportsPermissionRequests: true,
   supportsTokenUsage: true,
   supportsEffort: false,
-  supportsMessageEditing: false,
+  // The edit path is mounted (anchor + rewind + on-disk truncation); the
+  // capability was false until that file rewrite was proven.
+  supportsMessageEditing: true,
   supportsSessionForking: false,
   supportsCustomModels: false,
   lifecycleModes: ['resident'],

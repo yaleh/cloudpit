@@ -966,6 +966,16 @@ const SPEC_BUDGET_MS: Record<string, number> = {
   // text + tool row that turn draws. Sibling shape (`agy-permission.spec.ts`): 120_000 keeps
   // the same ~5x headroom over a quiet whole-invocation reading.
   'agy-provider-select.spec.ts': 120_000,
+  // The CodeBuddy edit-and-resend criterion: onboarding + project creation, THREE real resident
+  // turns against the operator's signed-in CLI, then two edits — each closes the resident host, runs
+  // a short-lived stream-json control process (one prime model turn), rewinds, truncates the
+  // transcript on disk and reopens the conversation — plus two `page.reload()` readings and one
+  // post-edit send. It is a real-model timeline, not a fixture one, so it does not fit the 55 s
+  // single-file default. MEASURED 2026-12-11 on this worktree over two consecutive runs:
+  // `1 passed (57.7s)` and `1 passed (44.4s)` for the whole invocation (boot, both servers, browser
+  // launch, three real turns, two edits and three reloads). 240_000 is the sibling heavy-spec value
+  // and clears the slower reading ~4x.
+  'codebuddy-edit-resend.spec.ts': 240_000,
 };
 
 /**
