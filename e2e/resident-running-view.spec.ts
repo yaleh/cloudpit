@@ -92,6 +92,9 @@ const CLOSE = '[data-running-close]';
  */
 const ROW_RELOAD_MARKER_KEY = 'running-view-row-reload-marker';
 
+/** The pre-click marker's value; only the document that installed it can answer it. */
+const SPA_MARKER = 'alive';
+
 /**
  * `:visible` on every page locator.
  *
@@ -424,9 +427,9 @@ type DocumentReading = {
 };
 
 /** Installs the marker and the unload listener on the current document. */
-async function installDocumentMarker(page: Page, marker: string): Promise<void> {
+async function installDocumentMarker(page: Page): Promise<void> {
   await page.evaluate(({ value, key }) => {
-    (window as unknown as { __runningRowMarker?: string }).__runningRowMarker = value;
+    (window as unknown as { __spa_marker?: string }).__spa_marker = value;
     window.localStorage.removeItem(key);
     window.addEventListener(
       'beforeunload',
@@ -435,15 +438,15 @@ async function installDocumentMarker(page: Page, marker: string): Promise<void> 
       },
       { once: true },
     );
-  }, { value: marker, key: ROW_RELOAD_MARKER_KEY });
+  }, { value: SPA_MARKER, key: ROW_RELOAD_MARKER_KEY });
 }
 
 /** Reads the current document's survival readings. */
 async function readDocument(page: Page): Promise<DocumentReading> {
   return page.evaluate((key) => {
-    const holder = window as unknown as { __runningRowMarker?: string };
+    const holder = window as unknown as { __spa_marker?: string };
     return {
-      marker: holder.__runningRowMarker ?? null,
+      marker: holder.__spa_marker ?? null,
       reloadMarker: window.localStorage.getItem(key),
       navigations: performance.getEntriesByType('navigation').map((entry) => ({
         startTime: entry.startTime,
@@ -1151,8 +1154,7 @@ test.describe('resident running view', () => {
     // the token says *why* the marker vanished, which is the part a future reader
     // of a failure needs.
     const runningRowId = sorted(hostsRunning)[0];
-    const runningMarker = `spa-running-${runningRowId}`;
-    await installDocumentMarker(page, runningMarker);
+    await installDocumentMarker(page);
     const runningDocumentBefore = await readDocument(page);
     console.log(
       `spa.running.before marker=${String(runningDocumentBefore.marker)} reloadMarker=${String(runningDocumentBefore.reloadMarker)} `
@@ -1165,7 +1167,7 @@ test.describe('resident running view', () => {
       `spa.running.after marker=${String(runningDocumentAfter.marker)} reloadMarker=${String(runningDocumentAfter.reloadMarker)} `
       + `navigations=${JSON.stringify(runningDocumentAfter.navigations)} title=${JSON.stringify(runningDocumentAfter.sessionTitle)}`,
     );
-    expect(runningDocumentAfter.marker, 'a Running row click stays in the same document').toBe(runningMarker);
+    expect(runningDocumentAfter.marker, 'a Running row click stays in the same document').toBe(SPA_MARKER);
     expect(runningDocumentAfter.reloadMarker, 'and no beforeunload fired').toBeNull();
     expect(
       runningDocumentAfter.navigations.length,
@@ -1181,8 +1183,7 @@ test.describe('resident running view', () => {
     // group whose rows carry the close control, which is what proves the
     // interception is on the link and not on the row the button lives in.
     const residentRowId = groups.residentIdle.ids[0];
-    const residentMarker = `spa-resident-${residentRowId}`;
-    await installDocumentMarker(page, residentMarker);
+    await installDocumentMarker(page);
     await page.locator(`${visible(ROW(residentRowId))} a`).first().click();
     await expect(page).toHaveURL(new RegExp(`/session/${residentRowId}$`), { timeout: 10_000 });
     const residentDocumentAfter = await readDocument(page);
@@ -1190,7 +1191,7 @@ test.describe('resident running view', () => {
       `spa.resident.after marker=${String(residentDocumentAfter.marker)} reloadMarker=${String(residentDocumentAfter.reloadMarker)} `
       + `navigations=${JSON.stringify(residentDocumentAfter.navigations)} title=${JSON.stringify(residentDocumentAfter.sessionTitle)}`,
     );
-    expect(residentDocumentAfter.marker, 'a Resident (idle) row click stays in the same document').toBe(residentMarker);
+    expect(residentDocumentAfter.marker, 'a Resident (idle) row click stays in the same document').toBe(SPA_MARKER);
     expect(residentDocumentAfter.reloadMarker, 'and no beforeunload fired').toBeNull();
     expect(
       residentDocumentAfter.sessionTitle?.length ?? 0,
