@@ -181,18 +181,18 @@ fixture 与 fake harness：
 
 ## 9. M3 真实 app 验收读数（2026-12-10，AC-499）
 
-**环境。** 隔离实例的数据根是 `<worktree>/tmp/dsh-provider-real-app-acceptance/run-1796906290448`，
+**环境。** 隔离实例的数据根是 `<worktree>/tmp/dsh-provider-real-app-acceptance/run-1796906634957`，
 独立 `HOME` / `CLOUDPIT_HOME` / `DATABASE_PATH` / XDG 根与**每 run 独立的 `DSH_HOME`**；
-端口 `31417`（OS 分配的临时端口，非生产）。真实包 `@deepseek-ai/dsh@0.2.2-rc.5`（`npx`，
+端口 `3563`（OS 分配的临时端口，非生产）。真实包 `@deepseek-ai/dsh@0.2.2-rc.5`（`npx`，
 `--profile acp`）。凭据由 `DSH_ACCEPTANCE_API_KEY` 一次性提供，只复制进隔离的
 `<DSH_HOME>/.credentials.yaml`（0600），真实 `~/.dsh` 与 `~/.config/cloudpit` 未改动；
 验收结束删除隔离根。`/health` 的 `buildSha` 与被测 worktree HEAD 相同
-（`af7ea8f48eed525fe8bb4d5419dc25a172442f16`），陈旧构建不能冒充。
+（`63a11dfec89f1c3cb8a1a7ab9d55f7cb60f00666`），陈旧构建不能冒充。
 
 **实测链（原始读数见 `tmp/dsh-provider-real-app-acceptance/evidence.json`）：**
 
-- 会话创建：app id `754bd595-5141-4552-a6ff-0ad4b12b1098`，native id
-  `79cf1de0-d40f-41fa-aa82-7568ccbce3f7`，`lifecycle_mode:"resident"`；侧栏会话菜单读作
+- 会话创建：app id `ca99d540-fa42-4cd3-864b-5e3130facde2`，native id
+  `f32fe353-6767-44f5-8e91-315a3bef0125`，`lifecycle_mode:"resident"`；侧栏会话菜单读作
   resident（有 **Close resident mode**，无 **Convert to resident**），并提供
   **Copy DeepSeek session ID**。
 - allow 轮：真实 Bash 工具 `touch <marker>` 在只读沙箱被拒后，用
@@ -207,9 +207,9 @@ fixture 与 fake harness：
   （`Type / for commands, @ for files, or ask DeepSeek anything...`）；持久化转写未挂载（见下），
   `/api/providers/sessions/:id/messages` 返回 0 条。
 - 三方一致：UI 复制出的 id = 孤立 DB 的 `provider_session_id` = journal 文件名 =
-  `79cf1de0-d40f-41fa-aa82-7568ccbce3f7`；同步器把同一路径写进 `sessions.jsonl_path`，
-  转写 99 行，slug 由**会话项目目录**产生；DB `lifecycle_mode="resident"`。
-- 清理：关闭实例 3 s 后两个 resident ACP pid（`184375`、`206629`）均消失；
+  `f32fe353-6767-44f5-8e91-315a3bef0125`；同步器把同一路径写进 `sessions.jsonl_path`，
+  转写 86 行，slug 由**会话项目目录**产生；DB `lifecycle_mode="resident"`。
+- 清理：关闭实例 3 s 后两个 resident ACP pid（`392826`、`405608`）均消失；
   `preRunAcpPids` 与 `postRunAcpPids` 都是空。
 - 截图（`tmp/dsh-provider-real-app-acceptance/`）：`session-create.png`、`permission-allow.png`、
   `permission-reject.png`、`resume-refresh.png`。
