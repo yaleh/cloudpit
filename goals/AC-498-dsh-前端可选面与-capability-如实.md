@@ -1,7 +1,7 @@
 ---
 id: AC-498
 title: DSH 前端可选面与 capability 如实
-status: draft
+status: active
 kind: criterion
 goal: GOAL-060
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -15,4 +15,15 @@ expect: dsh 的 provider union、registry、capability matrix、descriptor、log
 origin: 2026-12-10 本会话基于 Cloudpit provider integration guide、provider capability
   service、constants/logo registries 与 DSH ACP unsupported surface 文档核对；证据将写入
   docs/proposals/dsh-provider-integration.md。
+activatedAt: 2026-12-10T08:35:18.580Z
+statusLog:
+  - at: 2026-12-10T08:35:18.580Z
+    from: draft
+    to: active
+    actor: goal-cli
+    reason: ""
+fidelity:
+  verdict: not-evaluated
+  reason: no judge configured
+  at: 2026-12-10T08:35:18.580Z
 ---
