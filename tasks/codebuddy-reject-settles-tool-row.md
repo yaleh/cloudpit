@@ -91,3 +91,11 @@ depends_on:
 - src/modules/chat/tools/ToolRenderer.tsx
 - src/modules/chat/tests/toolInterruptedRow.test.tsx (new)
 - scripts/suite-duration-baseline.tsv
+
+## Blocker
+
+**2026-12-10T17:45:05.420Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: __PERFILE__ duration_ms=14526 lint passed=false end_ms=1796924393836 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=lint,src/modules/chat/tests/activityIndicatorResponsive.test.tsx,src/modules/chat/tests/adjacentEchoCollapse.test.tsx,src/modules/chat/tests/authoritativeTokenReadingChannels.test.tsx,src/modules/chat/tests/replayCursorAcrossRuns.test.tsx,src/modules/chat/tests/transcriptScrollOwnership.test.tsx,lint,src/modules/chat/tests/activityIndicatorResponsive.test.tsx,src/modules/chat/tests/adjacentEchoCollapse.test.tsx,src/modules/chat/tests/authoritativeTokenReadingChannels.test.tsx,src/modules/chat/tests/replayCursorAcrossRuns.test.tsx,src/modules/chat/tests/transcriptScrollOwnership.test.tsx changed=-]
+- run_id：wk-prod-anchor
+- session_id：1b1b9a44-4e6b-4cd5-9a13-9d6365e8702d
