@@ -370,7 +370,8 @@ test('(f) the contract document records the 1.5.26 native evidence and no blanke
   assert.match(document, /service-specific/, 'the resulting catalog must be named as service-specific');
   assert.match(document, /session\/load/, 'the cross-profile restore evidence must be recorded');
   assert.match(document, /shipping app implements named gateway profiles/);
-  assert.match(document, /--dangerously-skip-permissions/);
+  assert.match(document, /不再用 `agy acp --dangerously-skip-permissions` 启动/);
+  assert.match(document, /session\/set_mode/, 'the resident mode policy must be documented');
   assert.match(document, /AGY_ACP_PROMPT_TIMEOUT_MS/);
   assert.match(document, /lifecycleModes: \["resident"\]/, 'the resident-only decision must stay explicit');
   assert.match(document, /v4\.1flash/, 'the measured gateway model id must appear');

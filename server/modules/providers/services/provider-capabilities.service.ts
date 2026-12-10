@@ -463,15 +463,23 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     //
     // The three permission modes are the ones `session/new` advertises
     // (`default`, `accept-edits`, `plan`), named in the app's own vocabulary:
-    // `agyModeId` maps them onto those ids and the resident host driver sends
-    // the mapping through `session/set_mode` when a session is reconfigured.
+    // `agyResidentModeId` maps them onto those ids and the resident host driver
+    // sends the mapping through `session/set_mode` after session creation and
+    // before each turn's prompt.
+    //
+    // The RESIDENT DEFAULT is `acceptEdits`, not `default`: the process no
+    // longer launches with `--dangerously-skip-permissions` (that flag suppressed
+    // `session/request_permission` entirely, making Default cosmetic), so a
+    // session that states nothing opens in the permissive-but-visible mode. An
+    // explicit `default` selection really asks — that is the M3 bridge — and
+    // `plan` really plans.
     //
     // `supportsPermissionRequests` describes the provider's bridge: the
     // resident driver places an ACP `session/request_permission` card on the
     // shared approval ledger Claude and Codex use.
     provider: 'agy',
     permissionModes: ['default', 'acceptEdits', 'plan'],
-    defaultPermissionMode: 'default',
+    defaultPermissionMode: 'acceptEdits',
     supportsImages: false,
     supportsFiles: false,
     supportsAbort: true,

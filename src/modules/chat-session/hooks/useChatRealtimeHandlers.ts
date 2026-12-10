@@ -95,6 +95,19 @@ type UseChatRealtimeHandlersArgs = {
     content: string;
   }) => void;
   /**
+   * The live permission mode the resident runtime reports (`status:
+   * 'permission_mode'`). The consumer compares it with the mode its page shows
+   * and warns when they differ, instead of silently displaying the recorded one.
+   */
+  onPermissionModeLive?: (reading: {
+    provider: LLMProvider;
+    sessionId: string;
+    /** The app's own mode word (`default` / `acceptEdits` / `plan`). */
+    permissionMode: string;
+    /** The provider's ACP id, when the frame carried it. */
+    modeId: string | null;
+  }) => void;
+  /**
    * A run ended without an assistant answer: an `error` frame arrived, or the
    * terminal `complete` reported a non-zero exit. The consumer decides whether
    * the optimistic user row of that turn has to be marked failed.
@@ -139,6 +152,7 @@ export function useChatRealtimeHandlers({
   requestLatestMessages,
   sessionStore,
   onModelFallback,
+  onPermissionModeLive,
   onRunFailure,
 }: UseChatRealtimeHandlersArgs) {
   // Session switches can send `chat.subscribe` before this effect has a chance
@@ -689,6 +703,22 @@ export function useChatRealtimeHandlers({
             });
             break;
           }
+          if (
+            msg.status === 'permission_mode'
+            && sid
+            && typeof msg.permissionMode === 'string'
+          ) {
+            // The resident runtime's live mode. The page compares it with the
+            // mode its own picker shows and warns when they disagree; the frame
+            // itself is control data and is never appended to the transcript.
+            onPermissionModeLive?.({
+              provider,
+              sessionId: sid,
+              permissionMode: msg.permissionMode,
+              modeId: typeof msg.modeId === 'string' ? msg.modeId : null,
+            });
+            break;
+          }
           if (msg.text === 'token_budget' && msg.tokenBudget) {
             // The counter shows the viewed session's context; budgets from
             // other concurrently running sessions must not overwrite it.
@@ -730,6 +760,7 @@ export function useChatRealtimeHandlers({
     requestLatestMessages,
     sessionStore,
     onModelFallback,
+    onPermissionModeLive,
     onRunFailure,
   ]);
 }

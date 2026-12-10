@@ -22,9 +22,17 @@ const AGY_CUSTOM_ENDPOINT_SETTINGS_PATH_ENV = 'AGY_CUSTOM_ENDPOINT_SETTINGS_PATH
  * `agy acp` takes its working directory as `session/new`'s `cwd`, not as a
  * process flag, but the process itself is still started in the session's
  * project directory so relative tool paths and the CLI's own cwd agree. Model,
- * effort and ACP mode are applied through ACP verbs after session creation; the
- * resident permission policy is stated on argv to match Claude Code's resident
- * bypass policy.
+ * effort and the ACP permission mode are all applied through ACP verbs after
+ * session creation; the launch states no permission policy on argv.
+ *
+ * `--dangerously-skip-permissions` is deliberately NOT part of the launch. The
+ * measured 1.5.25 behaviour is that the flag stops the agent from sending
+ * `session/request_permission` at all, which made the composer's Default mode
+ * and the whole M3 approval bridge unreachable. Without it the runtime starts
+ * in `default` and every later turn applies the mode the composer carries
+ * (`session/set_mode`); the resident default is `acceptEdits`, so an
+ * unattended session is still permissive while an explicit `default` really
+ * asks.
  */
 export type AgyResidentLaunchFacts = {
   /** Executable name or absolute path (`AGY_BIN` overrides the default). */
@@ -79,6 +87,28 @@ export function agyResidentModeId(permissionMode: string): string {
       return 'plan';
     default:
       return 'default';
+  }
+}
+
+/**
+ * The app's permission-mode word for a live ACP mode id.
+ *
+ * The reverse of {@link agyResidentModeId}, used when a `current_mode_update`
+ * (or `config_option_update`) reports what the runtime is actually in. An id
+ * this build does not know is passed through unchanged: the UI can still warn
+ * that the page and the session disagree instead of silently mapping the
+ * unknown mode onto `default`.
+ */
+export function agyPermissionModeFromId(modeId: string): string {
+  switch (modeId) {
+    case 'accept-edits':
+      return 'acceptEdits';
+    case 'plan':
+      return 'plan';
+    case 'default':
+      return 'default';
+    default:
+      return modeId;
   }
 }
 
@@ -276,7 +306,9 @@ export function agyResidentLaunchFacts(
   }
   return {
     command: process.env.AGY_BIN || 'agy',
-    args: ['acp', '--dangerously-skip-permissions'],
+    // No `--dangerously-skip-permissions`: see the type's doc comment. The mode
+    // is a per-session/per-turn ACP fact, not a process-launch policy.
+    args: ['acp'],
     cwd: path.resolve(agyResidentCwd(options)),
     env,
   };

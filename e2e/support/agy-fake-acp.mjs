@@ -50,6 +50,8 @@ const READINGS = {
   permissionReplies: [],
   toolCalls: [],
   prompts: [],
+  /** Every `session/set_mode` the shipped driver sent, in arrival order. */
+  modeChanges: [],
   /** Headless per-run invocations (`agy --print … --output-format stream-json`). */
   headless: [],
 };
@@ -76,10 +78,10 @@ const runModels = () => {
   }
 };
 
-const sessionResult = (sessionId) => ({
+const sessionResult = (sessionId, modeId = MODES.currentModeId) => ({
   sessionId,
   models: MODELS,
-  modes: MODES,
+  modes: { ...MODES, currentModeId: modeId },
   configOptions: [],
 });
 
@@ -219,6 +221,8 @@ const runAcp = () => {
   let nextServerRequestId = 1000;
   const pendingPermissions = new Map();
   let activePrompt = null;
+  /** The live mode of this conversation, as the real server keeps it. */
+  let currentModeId = MODES.currentModeId;
 
   const respond = (id, result) => writeLine({ jsonrpc: '2.0', id, result });
   const respondError = (id, code, message) =>
@@ -293,11 +297,26 @@ const runAcp = () => {
       await new Promise((resolve) => setTimeout(resolve, 2_500));
     }
 
-    const decision = await askPermission(toolCall);
-
-    if (decision === 'allow') {
+    let decision = 'not-asked';
+    if (currentModeId === 'plan') {
+      // Plan mode does not execute the command and, measured, does not ask:
+      // the turn still ends normally.
+      READINGS.toolCalls.push({
+        toolCallId, status: 'failed', executed: false, output: null, mode: currentModeId,
+      });
+      flush();
+      update({
+        ...toolCall,
+        sessionUpdate: 'tool_call_update',
+        status: 'failed',
+        content: [{ type: 'content', content: { type: 'text', text: 'Plan mode: command not executed' } }],
+      });
+      update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'PLAN_ONLY' } });
+    } else if (currentModeId === 'accept-edits') {
+      // Accept Edits runs workspace commands without asking, which is what
+      // makes it a real permissive resident default without the removed flag.
       const output = `Command exited with code 0.\n\nCommand output:\n${commandLine}\r\n`;
-      READINGS.toolCalls.push({ toolCallId, status: 'completed', executed: true, output });
+      READINGS.toolCalls.push({ toolCallId, status: 'completed', executed: true, output, mode: currentModeId });
       flush();
       update({
         ...toolCall,
@@ -308,19 +327,41 @@ const runAcp = () => {
       });
       update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'COMMAND_EXECUTED' } });
     } else {
-      READINGS.toolCalls.push({ toolCallId, status: 'failed', executed: false, output: null });
-      flush();
-      update({
-        ...toolCall,
-        sessionUpdate: 'tool_call_update',
-        status: 'failed',
-        content: [{ type: 'content', content: { type: 'text', text: 'Permission denied' } }],
-      });
-      update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'COMMAND_DENIED' } });
+      decision = await askPermission(toolCall);
+
+      if (decision === 'allow') {
+        const output = `Command exited with code 0.\n\nCommand output:\n${commandLine}\r\n`;
+        READINGS.toolCalls.push({
+          toolCallId, status: 'completed', executed: true, output, mode: currentModeId,
+        });
+        flush();
+        update({
+          ...toolCall,
+          sessionUpdate: 'tool_call_update',
+          status: 'completed',
+          rawOutput: { output, exit_code: 0 },
+          content: [{ type: 'content', content: { type: 'text', text: output } }],
+        });
+        update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'COMMAND_EXECUTED' } });
+      } else {
+        READINGS.toolCalls.push({
+          toolCallId, status: 'failed', executed: false, output: null, mode: currentModeId,
+        });
+        flush();
+        update({
+          ...toolCall,
+          sessionUpdate: 'tool_call_update',
+          status: 'failed',
+          content: [{ type: 'content', content: { type: 'text', text: 'Permission denied' } }],
+        });
+        update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'COMMAND_DENIED' } });
+      }
     }
 
     update({ sessionUpdate: 'usage_update', used: 42, size: 1048576 });
-    READINGS.prompts.push({ sessionId, toolCallId, decision, stopReason: 'end_turn', text });
+    READINGS.prompts.push({
+      sessionId, toolCallId, decision, stopReason: 'end_turn', text, mode: currentModeId,
+    });
     flush();
     activePrompt = null;
     respond(id, { stopReason: 'end_turn' });
@@ -363,17 +404,42 @@ const runAcp = () => {
       });
       return;
     }
+    if (message.method === 'authenticate') {
+      // The shipped driver authenticates the Google Official route explicitly
+      // before session/new; a stand-in that does not answer this reads as a
+      // failed turn, not as an unauthenticated one.
+      const methodId = String(message.params?.methodId ?? '');
+      if (methodId === 'oauth-personal') {
+        respond(message.id, { mode: 'oauth-personal' });
+        return;
+      }
+      respondError(message.id, -32602, `Unsupported auth method: "${methodId}"`);
+      return;
+    }
     if (message.method === 'session/new' || message.method === 'session/load') {
-      respond(message.id, sessionResult(message.params?.sessionId || sessionId));
+      respond(message.id, sessionResult(message.params?.sessionId || sessionId, currentModeId));
       return;
     }
     if (message.method === 'session/prompt') {
       void handlePrompt(message.id, message.params);
       return;
     }
+    if (message.method === 'session/set_mode') {
+      const modeId = String(message.params?.modeId ?? '');
+      if (!MODES.availableModes.some((mode) => mode.id === modeId)) {
+        respondError(message.id, -32602, `Unknown mode ID: ${modeId}`);
+        return;
+      }
+      currentModeId = modeId;
+      READINGS.modeChanges.push({ modeId, sessionId, at: new Date().toISOString() });
+      flush();
+      respond(message.id, {});
+      // Measured order (probe2.mjs): empty result, then the reading frame.
+      update({ sessionUpdate: 'current_mode_update', currentModeId: modeId });
+      return;
+    }
     if (
       message.method === 'session/set_model'
-      || message.method === 'session/set_mode'
       || message.method === 'session/close'
     ) {
       respond(message.id, {});

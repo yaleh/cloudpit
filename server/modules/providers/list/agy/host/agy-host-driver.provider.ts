@@ -7,6 +7,7 @@ import {
   createAgyAcpStreamEnd,
   normalizeAgyAcpUpdate,
   readAgyAcpAvailableCommands,
+  readAgyAcpCurrentMode,
 } from '@/modules/providers/list/agy/acp/agy-acp-normalize.js';
 import {
   createAgyPermissionBroker,
@@ -18,7 +19,6 @@ import {
   agyDefaultBuiltinModel,
   agyResidentCwd,
   agyResidentLaunchFacts,
-  agyResidentModeId,
   agyResidentModel,
   agyResidentProfileLaunch,
   type AgyResidentProfileResolution,
@@ -30,22 +30,24 @@ import {
   markAgyProcessExited,
   readAgyResidentSessionSnapshot,
   setAgyAvailableCommands,
+  setAgyLiveMode,
   settleAgyTurn,
   type AgyResidentSession,
   type AgyResidentSessionReading,
 } from '@/modules/providers/list/agy/host/agy-resident-state.js';
 import {
+  applyAgyTurnMode,
+  applyAgyTurnModeForTurn,
+  applyAgyTurnModel,
+  emitAgyPermissionModeFrame,
+} from '@/modules/providers/list/agy/host/agy-turn-settings.js';
+import {
   agyFailureFrameExtras, agyTurnFailure, formatAgyPromptFailure,
 } from '@/modules/providers/list/agy/host/agy-turn-failure.js';
 import {
-  AGY_MODEL_NOT_ADVERTISED,
-  AGY_MODEL_SET_FAILED,
   type AgyResolvedModelFallback,
-  type AgyTurnModelResolution,
   agyModelErrorFrame,
-  agyModelFallbackFrame,
   normalizeAgyAdvertisedModels,
-  resolveAgyTurnModel,
 } from '@/modules/providers/list/agy/host/agy-turn-model-resolution.js';
 import type { SessionHostManager } from '@/modules/session-hosts/index.js';
 import type { IProviderHostDriver, IProviderHostDriverSink } from '@/shared/interfaces.js';
@@ -379,11 +381,24 @@ export class AgyHostDriver implements IProviderHostDriver {
       // The live advertised list decides whether the requested id can be selected.
       const before = session.modelId;
       const writer = this.activeTurns.get(appSessionId)?.writer ?? null;
-      await this.applyTurnModel(client, session, session.sessionId, patch.model, writer, host.hostId, null);
+      await applyAgyTurnModel({
+        client,
+        session,
+        acpSessionId: session.sessionId,
+        requestedModel: patch.model,
+        writer,
+        gateway: this.gatewayAuthFor(host.hostId),
+        serviceProfileId: null,
+        resolveBuiltinModel: this.resolveBuiltinModel,
+        recordResolvedModel: this.recordResolvedModel,
+        invalidateProfileCatalog: this.invalidateProfileCatalog,
+      });
       applied = session.modelId !== before;
     }
     if (patch.permissionMode) {
-      await client.setMode(session.sessionId, agyResidentModeId(patch.permissionMode));
+      // The same step the turn path uses: a mode the session already reports
+      // is already in effect, and `session/set_mode` is not sent again.
+      await applyAgyTurnMode(client, session, session.sessionId, patch.permissionMode, null);
       applied = true;
     }
     return applied ? 'live' : 'next-turn';
@@ -546,6 +561,17 @@ export class AgyHostDriver implements IProviderHostDriver {
           setAgyAvailableCommands(session, advertised);
         }
       }
+      // `session/set_mode` is answered with `{}` and the real mode arrives in a
+      // `current_mode_update` (measured), or inside a `config_option_update`'s
+      // mode option. The ACP server is the authority: record what it reports,
+      // and when a turn's writer is live forward the reading so the page can
+      // warn if the mode it shows disagrees. Read before the active-turn guard
+      // below for the same reason the commands frame is: it can arrive between
+      // the set_mode reply and the prompt.
+      const reportedMode = readAgyAcpCurrentMode(update);
+      if (reportedMode && setAgyLiveMode(session, reportedMode)) {
+        emitAgyPermissionModeFrame(session, this.activeTurns.get(session.appSessionId)?.writer ?? null);
+      }
       const active = this.activeTurns.get(session.appSessionId);
       if (!active?.writer) {
         return;
@@ -603,66 +629,6 @@ export class AgyHostDriver implements IProviderHostDriver {
     return connection;
   }
 
-  /** Resolves the requested model against the live advertised list and applies it. */
-  private async applyTurnModel(
-    client: AgyAcpClient, session: AgyResidentSession, acpSessionId: string,
-    requestedModel: string | null, writer: ProviderRuntimeWriter | null,
-    hostId: string, serviceProfileId: string | null,
-  ): Promise<AgyTurnModelResolution> {
-    const resolution = resolveAgyTurnModel({
-      requestedModel, currentModelId: session.modelId, advertisedModels: session.availableModels,
-      route: this.gatewayAuthFor(hostId) ? 'gateway' : 'official',
-      builtinFallback: requestedModel ? this.resolveBuiltinModel(requestedModel) : '',
-    });
-    // A model the live session does not advertise means the profile catalog the
-    // picker served is stale. Drop it now (before the fallback/error frames) so
-    // the next picker read rediscovers the gateway's CURRENT list; the turn
-    // guard itself does not depend on this — a missing callback only skips the
-    // hint. A failed refresh never blocks the turn.
-    if (
-      resolution.action === 'fallback'
-      || (resolution.action === 'error' && resolution.code === AGY_MODEL_NOT_ADVERTISED)
-    ) {
-      try {
-        this.invalidateProfileCatalog?.(serviceProfileId);
-        console.info(`[agy] model catalog refresh profile=${serviceProfileId ?? 'implicit'} reason=unknown-model`);
-      } catch (error) {
-        console.error(`[agy] model catalog invalidation failed session=${session.appSessionId}: ${error instanceof Error ? error.message : 'unknown error'}`);
-      }
-    }
-    if (resolution.action === 'fallback' || (resolution.action === 'set' && resolution.fallback)) {
-      writer?.send(agyModelFallbackFrame({ requestedModel: resolution.requestedModel, resolvedModel: resolution.modelId, serviceProfileId }));
-    }
-    if (resolution.action === 'fallback') {
-      // The row still names the unadvertised id; repair it under the SAME profile.
-      console.warn(`[agy] model fallback session=${session.appSessionId} requested=${resolution.requestedModel} resolved=${resolution.modelId} profile=${serviceProfileId ?? 'implicit'} reason=not-advertised`);
-      try {
-        await this.recordResolvedModel?.({
-          appSessionId: session.appSessionId,
-          requestedModel: resolution.requestedModel,
-          resolvedModel: resolution.modelId,
-          serviceProfileId,
-          reason: 'not-advertised',
-        });
-      } catch (error) {
-        console.error(`[agy] model repair failed session=${session.appSessionId}: ${error instanceof Error ? error.message : 'unknown error'}`);
-      }
-    }
-    const selects = resolution.action === 'set' || resolution.action === 'fallback';
-    if (selects && resolution.modelId !== session.modelId) {
-      try {
-        await client.setModel(acpSessionId, resolution.modelId);
-        session.modelId = resolution.modelId;
-      } catch (error) {
-        // A set_model the live catalog still refused: report it and let the
-        // dispatch layer emit the terminal complete.
-        writer?.send(agyModelErrorFrame({ sessionId: acpSessionId, code: AGY_MODEL_SET_FAILED, requestedModel: resolution.requestedModel, supportedModels: [], serviceProfileId }));
-        throw error;
-      }
-    }
-    return resolution;
-  }
-
   /** Runs one turn to its terminal signal and forwards its frames to `writer`. */
   private async dispatchTurn(
     host: ProcessHost,
@@ -678,11 +644,35 @@ export class AgyHostDriver implements IProviderHostDriver {
     }
     const client = this.clientFor(host.hostId);
     const acpSessionId = await this.ensureProviderSession(client, session, turn, writer);
+    // The mode belongs to the conversation and is applied AFTER it exists
+    // (`session/new` or `session/load`) and BEFORE the prompt that would run
+    // under it. A failure is terminal for the turn (see the helper): prompting
+    // anyway would run an explicit Default/Plan selection under whatever mode
+    // the runtime is still in — the cosmetic-mode defect this closes.
+    const requestedMode = typeof turn.options?.permissionMode === 'string' && turn.options.permissionMode
+      ? turn.options.permissionMode
+      : null;
+    if (!await applyAgyTurnModeForTurn({
+      client, session, acpSessionId, requestedMode, writer, appSessionId,
+    })) {
+      return;
+    }
     const requestedModel = agyResidentModel(turn.options ?? {});
     const serviceProfileId = typeof turn.options?.serviceProfileId === 'string' ? turn.options.serviceProfileId : null;
     // The live session's advertised list is the authority: an id it did not
     // advertise is never handed to `session/set_model`.
-    const resolution = await this.applyTurnModel(client, session, acpSessionId, requestedModel, writer, host.hostId, serviceProfileId);
+    const resolution = await applyAgyTurnModel({
+      client,
+      session,
+      acpSessionId,
+      requestedModel,
+      writer,
+      gateway: this.gatewayAuthFor(host.hostId),
+      serviceProfileId,
+      resolveBuiltinModel: this.resolveBuiltinModel,
+      recordResolvedModel: this.recordResolvedModel,
+      invalidateProfileCatalog: this.invalidateProfileCatalog,
+    });
     if (resolution.action === 'error') {
       writer?.send(agyModelErrorFrame({ sessionId: acpSessionId, ...resolution, serviceProfileId }));
       writer?.send(createCompleteMessage({ provider: 'agy', sessionId: appSessionId, actualSessionId: acpSessionId, exitCode: 1 }));
@@ -812,6 +802,13 @@ export class AgyHostDriver implements IProviderHostDriver {
     const currentModelId = result.models?.currentModelId;
     if (typeof currentModelId === 'string' && !session.modelId) {
       session.modelId = currentModelId;
+    }
+    // The conversation's own mode, as `session/new`/`session/load` reported it.
+    // It seeds the dedupe key so the first turn only sends `set_mode` when it
+    // actually changes the mode the conversation is already in.
+    const currentModeId = result.modes?.currentModeId;
+    if (typeof currentModeId === 'string' && currentModeId) {
+      session.modeId = currentModeId;
     }
     // The live advertised list is the dispatch-time authority; it is re-captured
     // on every new/load so a catalog rename cannot leave a stale id set.

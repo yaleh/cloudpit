@@ -276,6 +276,7 @@
 1483	server/modules/voice-realtime/tests/voice-realtime-dashscope-transport.test.ts
 1479	server/modules/providers/tests/provider-models.service.test.ts
 1479	server/modules/voice-realtime/tests/voice-realtime-transport-opt-in.test.ts
+1472	server/modules/providers/tests/agy-permission-mode.test.ts
 1465	server/shared/tests/frontend-import-cycle-budget.test.ts
 1461	server/modules/providers/tests/codex-provider-model-binding.test.ts
 1451	server/modules/voice-realtime/tests/voice-realtime-function-call-output-receipt.test.ts

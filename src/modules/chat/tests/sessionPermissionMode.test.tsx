@@ -277,6 +277,34 @@ test('全新聊天：模式只留在内存，并随首条消息发出', async ()
   );
 });
 
+test('agy 新聊天默认 acceptEdits（resident 姿态；能力矩阵未加载时同）', async () => {
+  // The capability mock above carries only claude, so agy resolves from
+  // FALLBACK_PERMISSION_MODES: its first entry is the default. The resident agy
+  // process no longer launches with `--dangerously-skip-permissions`, so the
+  // default must be the permissive-but-visible mode rather than `default`.
+  writeUserPreference('selectedProvider', 'agy');
+
+  const { result } = await renderProviderState(null);
+
+  await waitFor(() => {
+    assert.equal(result.current.provider, 'agy');
+  });
+  await waitFor(() => {
+    assert.equal(result.current.permissionMode, 'acceptEdits');
+  });
+  // The asking mode is still available: the default is a default, not a removal.
+  assert.ok(result.current.availablePermissionModes.includes('default'));
+
+  // And the same fallback decides the first message's payload.
+  const { result: wired } = await renderWiredChat(null);
+  await waitFor(() => {
+    assert.equal(wired.current.providerState.provider, 'agy');
+  });
+  await waitFor(() => {
+    assert.equal(wired.current.providerState.permissionMode, 'acceptEdits');
+  });
+});
+
 test('codebuddy 新聊天默认 bypassPermissions（resident 姿态，能力矩阵未加载时同）', async () => {
   // The capability mock above carries only claude, so codebuddy resolves from
   // FALLBACK_PERMISSION_MODES: its first entry is the default. This is the

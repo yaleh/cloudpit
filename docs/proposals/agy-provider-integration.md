@@ -447,8 +447,12 @@ npx tsx --tsconfig server/tsconfig.json --test \
 ## 9. ACP native gateway 认证与跨 profile `session/load`（agy 1.5.26 实测）
 
 状态：**native CLI behavior measured**（2026-12-08，agy 1.5.26）；shipping app implements named gateway profiles and explicit authentication.
-resident app 为每个 host 启动 `agy acp --dangerously-skip-permissions`，与 Claude Code resident 的
-`bypassPermissions` 策略对齐；gateway profile 仍独立决定 child env、显式 `authenticate` 与模型目录。
+resident app 已不再用 `agy acp --dangerously-skip-permissions` 启动：该 flag 会让 agent 不再发
+`session/request_permission`（§2.5），使 composer 的 Default/Plan 选项形同虚设。启动现在是裸
+`agy acp`；resident 默认模式为 `acceptEdits`，每轮 `session/prompt` 前按
+`turn.options.permissionMode` 发 `session/set_mode`（`default`→`default`、`acceptEdits`→`accept-edits`、
+`plan`→`plan`），同一模式不重复发送，显式 `default` 真的 Ask。gateway profile 仍独立决定 child
+env、显式 `authenticate` 与模型目录。
 当前实现从 session row 解析 profile，在 `session/new` / `session/load` 前认证，并持久化 profile binding。
 `session/prompt` 只在整轮结束时返回，所以默认不是「一个固定超时」而是**空闲看门狗 + 绝对上限**：
 每收到一帧 `session/update` 就重置空闲窗口（默认 120000ms，`AGY_ACP_PROMPT_IDLE_TIMEOUT_MS`），
@@ -511,7 +515,7 @@ resident app 为每个 host 启动 `agy acp --dangerously-skip-permissions`，�
 | native ACP gateway auth（1.5.26 CLI） | measured；需 `AGY_ACP_ENABLE_GATEWAY_AUTH=1` + 显式 `authenticate`；catalog 为 service-specific |
 | shipping app capability row | **不变**：`lifecycleModes: ["resident"]`、`defaultLifecycleMode: "resident"`、`supportsCustomModels: false` |
 | resident lifecycle / 进程所有权 | **不变**：一个 resident ACP process；无 per-run；gateway auth 不是生命周期模式，也不改变进程所有权 |
-| 实现状态 | named gateway profile、child-only env、显式认证、profile-bound catalog/restore 已实现；resident launch 默认使用 `--dangerously-skip-permissions`；prompt 默认由空闲看门狗（`AGY_ACP_PROMPT_IDLE_TIMEOUT_MS`，默认 120000ms）+ 绝对上限（`AGY_ACP_PROMPT_CEILING_MS`，默认 7200000ms）看守，一个固定窗口仍可由 `AGY_ACP_PROMPT_TIMEOUT_MS` 指定 |
+| 实现状态 | named gateway profile、child-only env、显式认证、profile-bound catalog/restore 已实现；resident launch 为裸 `agy acp`（已移除 `--dangerously-skip-permissions`），模式经每轮 `session/set_mode` 生效，resident 默认 `acceptEdits`；prompt 默认由空闲看门狗（`AGY_ACP_PROMPT_IDLE_TIMEOUT_MS`，默认 120000ms）+ 绝对上限（`AGY_ACP_PROMPT_CEILING_MS`，默认 7200000ms）看守，一个固定窗口仍可由 `AGY_ACP_PROMPT_TIMEOUT_MS` 指定 |
 
 ### 9.5 回归 pin
 

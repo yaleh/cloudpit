@@ -125,6 +125,57 @@ export function readAgyAcpAvailableCommands(
 }
 
 /**
+ * Reads the live mode a control-plane update reports.
+ *
+ * Two measured frames can carry it: `current_mode_update` names the new mode
+ * directly (`{currentModeId}`), and `config_option_update` repeats the
+ * `session/new` `configOptions` array, whose mode option carries the current
+ * value. `null` means "this is not a mode frame" (or it carried no usable
+ * value), which is why the driver can call this for every update.
+ */
+export function readAgyAcpCurrentMode(update: AgyAcpUpdate): string | null {
+  if (update.sessionUpdate === 'current_mode_update') {
+    return readString(update, 'currentModeId');
+  }
+  if (update.sessionUpdate !== 'config_option_update') {
+    return null;
+  }
+  const options = Array.isArray(update.configOptions) ? update.configOptions : [];
+  for (const entry of options) {
+    if (!isRecord(entry)) continue;
+    if (entry.id !== 'mode' && entry.category !== 'mode') continue;
+    const current = readString(entry, 'currentValue');
+    if (current) {
+      return current;
+    }
+  }
+  return null;
+}
+
+/**
+ * The live-mode frame the composer's mismatch warning reads.
+ *
+ * It is a `status` control frame, not a transcript row: the client compares the
+ * runtime's mode with the one its page shows and warns when they differ. Both
+ * halves of the identity ride the frame — the ACP id and the app's word for it
+ * — so the client never has to know agy's mode vocabulary.
+ */
+export function createAgyPermissionModeFrame(options: {
+  sessionId: string;
+  modeId: string;
+  permissionMode: string;
+}): NormalizedMessage {
+  return createNormalizedMessage({
+    provider: PROVIDER,
+    sessionId: options.sessionId,
+    kind: 'status',
+    status: 'permission_mode',
+    modeId: options.modeId,
+    permissionMode: options.permissionMode,
+  });
+}
+
+/**
  * The context-window budget a `usage_update` frame reports.
  *
  * Same shape the composer already consumes from Claude/Codex (`token_budget`,
@@ -311,11 +362,10 @@ export function normalizeAgyAcpUpdate(
     })];
   }
 
-  // `available_commands_update`, `current_mode_update` and
-  // `config_option_update` describe control state. `available_commands_update`
-  // is taken by `readAgyAcpAvailableCommands` before this function is called;
-  // the others have no reader yet. None is a transcript row, so none is
-  // "dropped" as an unknown kind.
+  // `available_commands_update` and the two mode frames describe control state.
+  // `available_commands_update` is taken by `readAgyAcpAvailableCommands` and
+  // the mode frames by `readAgyAcpCurrentMode`, both before this function is
+  // called. None is a transcript row, so none is "dropped" as an unknown kind.
   if (
     kind === 'available_commands_update'
     || kind === 'current_mode_update'

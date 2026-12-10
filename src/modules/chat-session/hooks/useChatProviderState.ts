@@ -68,7 +68,13 @@ const FALLBACK_PERMISSION_MODES: Record<LLMProvider, PermissionMode[]> = {
   cursor: ['default', 'acceptEdits', 'bypassPermissions', 'plan'],
   codex: ['default', 'acceptEdits', 'bypassPermissions'],
   opencode: ['default', 'acceptEdits', 'bypassPermissions', 'plan'],
-  agy: ['default', 'acceptEdits', 'plan'], // mirrors PROVIDER_CAPABILITIES.agy
+  // Mirrors PROVIDER_CAPABILITIES.agy. `acceptEdits` is FIRST for the same
+  // reason codebuddy's is: until the matrix loads, `getDefaultPermissionMode` is
+  // this list's first entry, and agy's resident process must open permissive
+  // (it no longer launches with `--dangerously-skip-permissions`, so `default`
+  // would really ask on the first unattended turn). The runtime's own advertised
+  // order puts `default` first, so the remaining entries keep that order.
+  agy: ['acceptEdits', 'default', 'plan'],
   // Mirrors PROVIDER_CAPABILITIES.codebuddy. `bypassPermissions` is FIRST on
   // purpose: before the capability matrix loads, `getDefaultPermissionMode` is
   // this list's first entry, and a codebuddy resident process must not open on

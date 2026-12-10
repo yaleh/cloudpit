@@ -13,7 +13,6 @@ import { readModelOptionProviderId } from '@/shared/utils';
 import type {
   ChatMessage,
   ChatReplayCursorMap,
-  LLMProvider,
   Project,
   ProjectSession,
   SessionEstablishedContext,
@@ -53,6 +52,7 @@ import {
 } from '@/shared/chatMessageLocator';
 import ChatMessagesPane from '@/modules/chat/transcript/ChatMessagesPane';
 import { ChatComposer } from '@/modules/chat-composer';
+import { useModelFallbackNotice, usePermissionModeNotice } from '@/modules/chat/hooks/useComposerControlNotices';
 import { ComposerModelMenu } from '@/modules/chat-composer';
 import { PermissionRequestsBanner } from '@/modules/chat-composer';
 import {
@@ -507,18 +507,24 @@ function ChatInterface({
   const [modelSelectionNotice, setModelSelectionNotice] = useState<string | null>(null);
 
   /**
-   * A model substitution the provider published for the running session.
-   *
-   * Persistent and dismissible: the session's selection has already moved to
-   * the resolved model, and the person has to be able to see why the answer on
-   * screen was produced by a different model than the one they picked. Dismissal
-   * does not revert anything — it only hides the explanation.
+   * A model substitution and a live permission-mode mismatch, both persistent
+   * until dismissed and both reset when the viewed session changes. The hooks
+   * own their state so this page stays inside the size baseline.
    */
-  const [modelFallbackNotice, setModelFallbackNotice] = useState<{
-    requestedModel: string;
-    resolvedModel: string;
-    serviceProfileId: string | null;
-  } | null>(null);
+  const viewSessionId = selectedSession?.id || currentSessionId || null;
+  const {
+    notice: modelFallbackNotice,
+    onFallback: handleModelFallback,
+    dismiss: dismissModelFallbackNotice,
+  } = useModelFallbackNotice({ viewSessionId, applyResolvedSessionModel });
+  const {
+    notice: permissionModeNotice,
+    onLive: handlePermissionModeLive,
+    dismiss: dismissPermissionModeNotice,
+  } = usePermissionModeNotice({
+    displayedMode: permissionMode,
+    viewSessionId,
+  });
 
   /**
    * The latest run failure, used to mark the optimistic user row it left
@@ -1029,30 +1035,6 @@ function ChatInterface({
   }, [isActive, requestLatestMessages, selectedProject, selectedSession, sendMessage]);
 
   /**
-   * Moves the composer to the model the provider actually resolved, and keeps
-   * the explanation on screen until dismissed.
-   */
-  const handleModelFallback = useCallback((fallback: {
-    provider: LLMProvider;
-    sessionId: string;
-    requestedModel: string;
-    resolvedModel: string;
-    serviceProfileId: string | null;
-  }) => {
-    applyResolvedSessionModel(
-      fallback.provider,
-      fallback.sessionId,
-      fallback.resolvedModel,
-      fallback.serviceProfileId,
-    );
-    setModelFallbackNotice({
-      requestedModel: fallback.requestedModel,
-      resolvedModel: fallback.resolvedModel,
-      serviceProfileId: fallback.serviceProfileId,
-    });
-  }, [applyResolvedSessionModel]);
-
-  /**
    * The fallback notice's "Refresh model list" action.
    *
    * Forces the server to rediscover the catalog (so the picker drops the stale
@@ -1106,12 +1088,6 @@ function ChatInterface({
     });
   }, [chatMessages, currentSessionId, markUserTurnFailed, runFailure, selectedSession?.id]);
 
-  // A session switch retires a substitution notice that belonged to the old
-  // session; the resolved selection it explains is per session and stays.
-  useEffect(() => {
-    setModelFallbackNotice(null);
-  }, [selectedSession?.id]);
-
   useChatRealtimeHandlers({
     isActive,
     subscribe,
@@ -1131,6 +1107,7 @@ function ChatInterface({
     requestLatestMessages,
     sessionStore,
     onModelFallback: handleModelFallback,
+    onPermissionModeLive: handlePermissionModeLive,
     onRunFailure: handleRunFailure,
   });
 
@@ -1673,8 +1650,10 @@ function ChatInterface({
           sendNotice={sendNotice}
           onDismissSendNotice={dismissSendNotice}
           modelFallbackNotice={modelFallbackNotice}
-          onDismissModelFallback={() => setModelFallbackNotice(null)}
+          onDismissModelFallback={dismissModelFallbackNotice}
           onRefreshModelList={handleRefreshModelList}
+          permissionModeNotice={permissionModeNotice}
+          onDismissPermissionModeNotice={dismissPermissionModeNotice}
           isLoading={isProcessing}
           onAbortSession={handleAbortSession}
           permissionMode={permissionMode}

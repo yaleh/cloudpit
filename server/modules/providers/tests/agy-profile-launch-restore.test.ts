@@ -409,7 +409,7 @@ test('(b) a gateway profile supplies child-only env and authenticates before new
       'the gateway route authenticates explicitly, then creates and binds the model',
     );
     const launch = launches[0];
-    assert.deepEqual(launch?.args, ['acp', '--dangerously-skip-permissions'], 'the secret is not an argv entry');
+    assert.deepEqual(launch?.args, ['acp'], 'the secret is not an argv entry, and the launch carries no bypass flag');
     assert.equal(launch?.env?.AGY_ACP_ENABLE_GATEWAY_AUTH, '1');
     assert.equal(launch?.env?.AGY_LLM_GATEWAY_URL, GATEWAY_URL);
     assert.equal(launch?.env?.AGY_LLM_GATEWAY_API_KEY, SECRET);

@@ -167,10 +167,10 @@ const AUTH_METHODS = [
   },
 ];
 
-const sessionResult = (sessionId, models = MODELS) => ({
+const sessionResult = (sessionId, models = MODELS, modeId = MODES.currentModeId) => ({
   sessionId,
   models,
-  modes: MODES,
+  modes: { ...MODES, currentModeId: modeId },
   configOptions: CONFIG_OPTIONS,
   _meta: {
     antigravity: {
@@ -442,6 +442,8 @@ const runAcp = () => {
   let authenticatedGateway = false;
   /** The workspace `session/new` named; the persisted summary reports it. */
   let sessionCwd = '';
+  /** The live ACP mode, as the measured server keeps it per conversation. */
+  let currentModeId = MODES.currentModeId;
   /** The next persisted step index, so two turns of one session get distinct row ids. */
   let persistedStepIndex = 0;
 
@@ -573,6 +575,21 @@ const runAcp = () => {
       emitChunk(segmentText.slice(splitAt));
     };
 
+    /**
+     * The marker a `FAKE_AGY_PERMISSION` turn writes only when its command
+     * really executed. The mode arms read the file's presence/exact contents
+     * instead of inferring "ran" from a streamed word.
+     */
+    const permissionMarkerPath = process.env.FAKE_AGY_PERMISSION_MARKER;
+    const recordPermissionExecution = (commandLine) => {
+      if (!permissionMarkerPath) return;
+      try {
+        appendFileSync(permissionMarkerPath, `${commandLine}\n`);
+      } catch {
+        // A missing marker path is the criterion's own omission, not a protocol failure.
+      }
+    };
+
     if (/FAKE_AGY_TURN_SEGMENTS/.test(text)) {
       // The segment-boundary criterion's one-tool turn: two chunks, a tool call,
       // two chunks. The driver must close the first block at the call, so the
@@ -595,38 +612,23 @@ const runAcp = () => {
       persistedBody = SEGMENT_BODY;
       persistedSegments = true;
     } else if (/FAKE_AGY_PERMISSION/.test(text)) {
+      const commandLine = /FAKE_AGY_PERMISSION_[A-Z_]*/.exec(text)?.[0] ?? 'echo FAKE_AGY_PERMISSION';
       const toolCallId = 'call_fake_' + randomUUID().slice(0, 8);
       const toolCall = {
         sessionUpdate: 'tool_call',
         toolCallId,
         name: 'run_command',
-        args: { CommandLine: 'echo FAKE_AGY_PERMISSION', WaitMsBeforeAsync: 5000, toolSummary: 'Fake permission probe' },
+        args: { CommandLine: commandLine, WaitMsBeforeAsync: 5000, toolSummary: 'Fake permission probe' },
         status: 'pending',
         kind: 'execute',
-        title: 'echo FAKE_AGY_PERMISSION',
-        rawInput: { CommandLine: 'echo FAKE_AGY_PERMISSION', WaitMsBeforeAsync: 5000, toolSummary: 'Fake permission probe' },
+        title: commandLine,
+        rawInput: { CommandLine: commandLine, WaitMsBeforeAsync: 5000, toolSummary: 'Fake permission probe' },
       };
       update({ ...toolCall, status: 'in_progress' });
 
-      const permissionId = nextServerRequestId++;
-      const decision = await new Promise((resolve) => {
-        pendingPermissions.set(permissionId, resolve);
-        writeLine({
-          jsonrpc: '2.0',
-          id: permissionId,
-          method: 'session/request_permission',
-          params: {
-            sessionId,
-            toolCall,
-            options: [
-              { optionId: 'allow', name: 'Allow', kind: 'allow_once' },
-              { optionId: 'deny', name: 'Deny', kind: 'reject_once' },
-            ],
-          },
-        });
-      });
-
-      if (decision === 'allow') {
+      /** The completed branch: the command ran under this mode. */
+      const completeCommand = () => {
+        recordPermissionExecution(commandLine);
         update({
           sessionUpdate: 'tool_call_update',
           toolCallId,
@@ -652,7 +654,11 @@ const runAcp = () => {
         });
         update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'ALLOWED' } });
         persistedBody = 'ALLOWED';
-      } else {
+      };
+
+      if (currentModeId === 'plan') {
+        // The measured Plan posture: the agent does not execute the tool, and
+        // the turn still ends normally. No approval card exists in this mode.
         update({
           sessionUpdate: 'tool_call_update',
           toolCallId,
@@ -662,11 +668,60 @@ const runAcp = () => {
           kind: 'execute',
           title: toolCall.title,
           rawInput: toolCall.rawInput,
-          content: [{ type: 'content', content: { type: 'text', text: 'Permission denied' } }],
+          content: [{ type: 'content', content: { type: 'text', text: 'Plan mode: command not executed' } }],
         });
-        update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'DENIED' } });
-        persistedBody = 'DENIED';
+        update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'PLANNED' } });
+        persistedBody = 'PLANNED';
+      } else if (currentModeId === 'accept-edits') {
+        // Accept Edits executes workspace commands without asking, which is
+        // what makes it the permissive resident default without a launch flag.
+        completeCommand();
+      } else {
+        const permissionId = nextServerRequestId++;
+        const decision = await new Promise((resolve) => {
+          pendingPermissions.set(permissionId, resolve);
+          writeLine({
+            jsonrpc: '2.0',
+            id: permissionId,
+            method: 'session/request_permission',
+            params: {
+              sessionId,
+              toolCall,
+              options: [
+                { optionId: 'allow', name: 'Allow', kind: 'allow_once' },
+                { optionId: 'deny', name: 'Deny', kind: 'reject_once' },
+              ],
+            },
+          });
+        });
+
+        if (decision === 'allow') {
+          completeCommand();
+        } else {
+          update({
+            sessionUpdate: 'tool_call_update',
+            toolCallId,
+            name: 'run_command',
+            args: toolCall.args,
+            status: 'failed',
+            kind: 'execute',
+            title: toolCall.title,
+            rawInput: toolCall.rawInput,
+            content: [{ type: 'content', content: { type: 'text', text: 'Permission denied' } }],
+          });
+          update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'DENIED' } });
+          persistedBody = 'DENIED';
+        }
       }
+    } else if (/FAKE_AGY_MODE_SWITCH/.test(text)) {
+      // An agent-initiated mode change inside a turn: the measured server emits
+      // `current_mode_update` for it too, and the driver must consume it while
+      // the turn's writer is live.
+      const requested = /FAKE_AGY_MODE_SWITCH:([a-z-]+)/.exec(text)?.[1] ?? 'plan';
+      currentModeId = requested;
+      update({ sessionUpdate: 'current_mode_update', currentModeId: requested });
+      update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: `MODE_SWITCHED:${requested}` } });
+      persistedBody = `MODE_SWITCHED:${requested}`;
     } else if (/FAKE_AGY_ECHO_PROSE/.test(text)) {
       // The prompt's own tail is the reply, so two consecutive turns of one
       // session can produce DIFFERENT prose and the parity reading is not
@@ -774,7 +829,7 @@ const runAcp = () => {
     if (message.method === 'session/new') {
       log({ event: 'request', method: 'session/new' });
       sessionCwd = typeof message.params?.cwd === 'string' ? message.params.cwd : '';
-      respond(message.id, sessionResult(sessionId, currentModels()));
+      respond(message.id, sessionResult(sessionId, currentModels(), currentModeId));
       // Measured order: the commands frame follows the session reply and
       // arrives with no turn in flight.
       emitUpdateFor(sessionId, {
@@ -793,7 +848,7 @@ const runAcp = () => {
         return;
       }
       const loadedSessionId = message.params?.sessionId || sessionId;
-      respond(message.id, sessionResult(loadedSessionId, currentModels()));
+      respond(message.id, sessionResult(loadedSessionId, currentModels(), currentModeId));
       emitUpdateFor(loadedSessionId, {
         sessionUpdate: 'available_commands_update',
         availableCommands: AVAILABLE_COMMANDS,
@@ -819,8 +874,17 @@ const runAcp = () => {
     }
 
     if (message.method === 'session/set_mode') {
-      log({ event: 'request', method: 'session/set_mode' });
+      const modeId = String(message.params?.modeId ?? '');
+      log({ event: 'request', method: 'session/set_mode', modeId });
+      if (!MODES.availableModes.some((mode) => mode.id === modeId)) {
+        respondError(message.id, -32602, `Unknown mode ID: ${modeId}`);
+        return;
+      }
+      currentModeId = modeId;
       respond(message.id, {});
+      // The measured order (probe2.mjs): the empty result, then the frame that
+      // carries the mode the session is now in.
+      update({ sessionUpdate: 'current_mode_update', currentModeId: modeId });
       return;
     }
 

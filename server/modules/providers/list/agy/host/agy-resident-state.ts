@@ -11,6 +11,8 @@
 
 import type { ProviderCommand } from '@/shared/types.js';
 
+import { agyPermissionModeFromId } from './agy-resident-launch.js';
+
 /**
  * Why a turn failed: the human sentence plus the provider's machine-readable
  * fields, when the failure carried them.
@@ -74,6 +76,16 @@ export type AgyResidentSession = {
   cwd: string;
   /** Which model the live session is set to, so a turn only reconfigures on change. */
   modelId: string | null;
+  /**
+   * Which ACP mode the live session is in, as the server reported it.
+   *
+   * Seeded from `session/new`/`session/load`'s `modes.currentModeId` and kept
+   * current by `current_mode_update`/`config_option_update`. It is the
+   * deduplication key for `session/set_mode` (a turn that asks for the mode the
+   * session is already in sends nothing) and the source of the live-mode
+   * warning the page shows when its recorded mode disagrees with the runtime.
+   */
+  modeId: string | null;
   /**
    * The model ids the live ACP session advertised, captured from
    * `session/new`/`session/load`, or `null` when the reply omitted the field.
@@ -157,6 +169,7 @@ export function createAgyResidentSession(input: {
     providerSessionLoaded: false,
     cwd: input.cwd,
     modelId: null,
+    modeId: null,
     availableModels: null,
     pending: null,
     turnSerial: 0,
@@ -195,6 +208,10 @@ export type AgyResidentSessionReading = {
   sessionId: string | null;
   /** The model the live ACP session was last set to (after the built-in fallback guard). */
   modelId: string | null;
+  /** The ACP mode id the live session reports, or null when the server stated none. */
+  modeId: string | null;
+  /** The live mode in the app's own vocabulary, projected from `modeId`. */
+  permissionMode: string | null;
   lastStopReason: string | null;
   /** The commands the ACP server advertised for this conversation, or null. */
   availableCommands: ProviderCommand[] | null;
@@ -213,6 +230,8 @@ export function readAgyResidentSessionSnapshot(
     pid,
     sessionId: session.sessionId,
     modelId: session.modelId,
+    modeId: session.modeId,
+    permissionMode: session.modeId ? agyPermissionModeFromId(session.modeId) : null,
     lastStopReason: session.lastStopReason,
     availableCommands: session.availableCommands,
     availableModels: session.availableModels,
@@ -226,6 +245,22 @@ export function setAgyAvailableCommands(
   commands: ProviderCommand[],
 ): void {
   session.availableCommands = commands;
+}
+
+/**
+ * Records the mode the live ACP session reports and answers whether it changed.
+ *
+ * The server is the authority here: `session/set_mode` is answered with an
+ * empty result and the real mode arrives in a `current_mode_update` (or inside a
+ * `config_option_update`'s mode option). `true` means this reading moved the
+ * driver's view of the session, which is the fact the live-mode frame forwards.
+ */
+export function setAgyLiveMode(session: AgyResidentSession, modeId: string): boolean {
+  if (session.modeId === modeId) {
+    return false;
+  }
+  session.modeId = modeId;
+  return true;
 }
 
 /**

@@ -16,8 +16,15 @@ export { SUGGESTION_CHIP_PASS_THROUGH_PX } from '@/modules/chat-composer/compose
 export { VoiceFailureNotice } from '@/modules/chat-composer/composer/VoiceInputButton';
 export { default as ActivityIndicator } from '@/modules/chat-composer/composer/ActivityIndicator';
 export { default as ChatComposer } from '@/modules/chat-composer/composer/ChatComposer';
-export { ComposerModelFallbackNotice, ComposerSendNotice } from '@/modules/chat-composer/composer/ChatComposer';
-export type { ComposerModelFallbackNoticeData } from '@/modules/chat-composer/composer/ChatComposer';
+export {
+  ComposerModelFallbackNotice,
+  ComposerPermissionModeNotice,
+  ComposerSendNotice,
+} from '@/modules/chat-composer/composer/ComposerNotices';
+export type {
+  ComposerModelFallbackNoticeData,
+  ComposerPermissionModeNoticeData,
+} from '@/modules/chat-composer/composer/ComposerNotices';
 export { default as ComposerModelMenu } from '@/modules/chat-composer/composer/menus/ComposerModelMenu';
 export { default as PermissionRequestsBanner } from '@/modules/chat-composer/composer/PermissionRequestsBanner';
 export { default as TokenUsageSummary } from '@/modules/chat-composer/composer/TokenUsageSummary';
