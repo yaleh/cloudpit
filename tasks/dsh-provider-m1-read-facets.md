@@ -19,10 +19,10 @@ Register DSH as a provider and implement only the read-only facets explicitly su
 Add DSH to the provider union, registry, interfaces, and capability declarations. Implement isolated auth/config reads, static model fallback plus a live configOptions cache without any custom-model write path, user-scope stdio/http MCP reads, `~/.agents/skills` SKILL.md discovery, compression:none vN.jsonl history reads, and synchronizer wiring. Fail closed for unavailable settings and explicitly report zstd as unsupported.
 
 ## AC
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-read-facets.test.ts` exits 0 and verifies provider registration, per-user DSH_HOME and credential isolation, static model fallback, live configOptions cache refresh, and that no custom-model write is exposed.
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-read-facets.test.ts` verifies only user-scope stdio/http MCP entries and `~/.agents/skills/*/SKILL.md` are read, and zstd input produces an explicit unsupported result rather than guessed content.
-- [ ] The same test asserts the vN.jsonl reader uses `compression:none`, and unavailable or malformed user configuration fails closed without starting a DSH process.
-- [ ] `npm run typecheck` exits 0; the test covers the provider capability declarations and registration contract.
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-read-facets.test.ts` exits 0 and verifies provider registration, per-user DSH_HOME and credential isolation, static model fallback, live configOptions cache refresh, and that no custom-model write is exposed.
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-read-facets.test.ts` verifies only user-scope stdio/http MCP entries and `~/.agents/skills/*/SKILL.md` are read, and zstd input produces an explicit unsupported result rather than guessed content.
+- [x] The same test asserts the vN.jsonl reader uses `compression:none`, and unavailable or malformed user configuration fails closed without starting a DSH process.
+- [x] `npm run typecheck` exits 0; the test covers the provider capability declarations and registration contract.
 
 ## DoD
 Read facets operate against isolated temporary DSH_HOME roots and sanitized fixtures, with no secret values in snapshots or logs. Provider registration is exercised through the same interface used by the application; tests demonstrate no runtime launch, no user-scope widening, no custom-model write path, and an explicit unsupported zstd outcome.
