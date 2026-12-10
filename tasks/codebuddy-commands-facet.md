@@ -1,7 +1,7 @@
 ---
 id: codebuddy-commands-facet
 title: codebuddy 斜杠命令接出：mount IProviderCommands over ACP available_commands_update
-status: ready
+status: done
 labels:
   - feature
 parent: null
