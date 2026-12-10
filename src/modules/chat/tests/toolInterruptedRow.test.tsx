@@ -5,14 +5,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { initReactI18next } from 'react-i18next';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { normalizedToChatMessages } from '@/modules/chat-session/hooks/useChatMessages';
 import {
   applyTurnInterruptedToTranscript,
   INTERRUPTED_TOOL_RESULT_CONTENT,
+  normalizedToChatMessages,
   type TurnInterruptedReading,
-} from '@/modules/chat-session/utils/session/turnInterruptedRows';
+} from '@/modules/chat-session';
 import { ToolRenderer } from '@/modules/chat/tools/ToolRenderer';
-import { isSegmentRunning } from '@/modules/chat-transcript/utils/transcript/grouping/workSegmentTitle';
+import { isSegmentRunning } from '@/modules/chat-transcript';
 import enChat from '@/modules/i18n/locales/en/chat.json';
 import type { ChatMessage, NormalizedMessage, WorkSegment } from '@/shared/types';
 

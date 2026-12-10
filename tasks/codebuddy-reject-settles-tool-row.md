@@ -53,13 +53,20 @@ depends_on:
 - 架构棘轮：合并后 `codebuddy-host-driver.ts` 799 行（≤800）；`sessions.service.ts` 1392（基线 1395）；`useSessionStore.ts` 2316（基线 2335）；`useChatSessionState.ts` 1336（基线 2127）；`architecture-ratchet` 6/6。
 - 合并 develop 时与 sibling `agy-interrupted-tool-row` 的三处冲突已解：`sessions.service.ts` 采用其一行的 `providerSessionId, running,`；`ToolRenderer.tsx` 保留其 “error result 先于陈旧 lifecycle” 排序并加上 `interrupted` 终态词；`toolInterruptedRow.test.tsx` 取两套用例并集。
 
+### Suite 红修复（2026-12-11 continuation 轮）
+
+- 上一轮 exited-not-landed 的 suite 红（`added=lint,src/modules/chat/tests/{activityIndicatorResponsive,adjacentEchoCollapse,authoritativeTokenReadingChannels,replayCursorAcrossRuns,transcriptScrollOwnership}.test.tsx`）已定位并修复，非环境问题：
+  - `npm run lint` 退 1 的真因是新增 `toolInterruptedRow.test.tsx` 以深路径跨模块 import（`boundaries/dependencies` 三条 error：`@/modules/chat-session/hooks/useChatMessages`、`@/modules/chat-session/utils/session/turnInterruptedRows`、`@/modules/chat-transcript/utils/transcript/grouping/workSegmentTitle`）。改为经 `@/modules/chat-session` / `@/modules/chat-transcript` barrel 导入，并在两个 barrel 补 `TurnInterruptedReading` / `INTERRUPTED_TOOL_RESULT_CONTENT` / `applyTurnInterruptedToTranscript` / `isSegmentRunning` 的 re-export。
+  - 5 个 sibling 测试的 partial `SessionStore` mock 缺 `getTurnInterrupted`，`useChatSessionState` 的新调用抛 `TypeError: sessionStore.getTurnInterrupted is not a function`；已在每个 mock 补 `getTurnInterrupted: vi.fn(() => null)`。
+- 复跑读数：6 个 chat 测试文件 71/71；provider 判据（reject-settlement + permission-bridge + resident-acp + read-facets + contract + frontend + commands-facet + agy-interrupted-tool）73/73；`architecture-ratchet` + `server-import-cycle-budget` + `frontend-import-cycle-budget` 35/35；`npm run typecheck` exit 0；`npm run lint` exit 0。
+
 ### 真实 app + 真实 codebuddy（DoD，`CODEBUDDY_ACCEPTANCE=1`，隔离实例，真实模型，headless Chromium）
 
 - 最终读数在合并 develop 并重建后的树上取得：`codebuddy-real-app-acceptance.test.ts` (a)(b)(c)(d) 4/4 ✔，`ok:true`，`worktreeHead = 3a8c12a2cbcab5dcfe704d1dd95e720b0c00cbe2 = health.buildSha`。
-- Deny：点 Deny 后工作段 `data-work-segment-running` 翻 false，`denyRowSettledInMs = 25`（≤2000）；展开后 Bash 行 `data-card-folded-status="error"`，文本含 `Permission denied for tool: Bash`。
-- 刷新：`page.reload` 后 reject 行的段 `data-work-segment-running="false"`，展开可见 `Turn interrupted before this tool returned a result.`（`rejectRowAfterRefresh`）。
-- Abort：真实 `sleep 20` 工具运行中按 Stop；`abortRowSettledInMs = 103`（≤2000），行 `data-card-folded-status="error"`，卡片文本 `$ / sleep 20 / Error / Run the requested sleep command / cancelled`；随后同一进程接受下一轮并渲染 `AFTER_ABORT_*`（`abortNextTurnVisible:true`）。
-- Transcript 读数（agent 自己的 jsonl）：reject 的 Bash `chatcmpl-tool-8b12a264877765c9` 只有 `function_call`、**没有** `function_call_result`，且其后仍有后续 turn 行 ⇒ 只查尾部会丢这颗行，历史读数必须扫全篇未配对调用；abort 的 `chatcmpl-tool-ab9d30cf8f385232` 有 `function_call_result status:"incomplete"`。
+- Deny：点 Deny 后工作段 `data-work-segment-running` 翻 false，`denyRowSettledInMs = 25`（≤2000）；展开后 Bash 行 `data-card-folded-status=\"error\"`，文本含 `Permission denied for tool: Bash`。
+- 刷新：`page.reload` 后 reject 行的段 `data-work-segment-running=\"false\"`，展开可见 `Turn interrupted before this tool returned a result.`（`rejectRowAfterRefresh`）。
+- Abort：真实 `sleep 20` 工具运行中按 Stop；`abortRowSettledInMs = 103`（≤2000），行 `data-card-folded-status=\"error\"`，卡片文本 `$ / sleep 20 / Error / Run the requested sleep command / cancelled`；随后同一进程接受下一轮并渲染 `AFTER_ABORT_*`（`abortNextTurnVisible:true`）。
+- Transcript 读数（agent 自己的 jsonl）：reject 的 Bash `chatcmpl-tool-8b12a264877765c9` 只有 `function_call`、**没有** `function_call_result`，且其后仍有后续 turn 行 ⇒ 只查尾部会丢这颗行，历史读数必须扫全篇未配对调用；abort 的 `chatcmpl-tool-ab9d30cf8f385232` 有 `function_call_result status:\"incomplete\"`。
 - 截图（`tmp/codebuddy-real-app-acceptance/screenshots/`）：`run-1796924107191-02-allow-round.png`、`-03-reject-round.png`、`-04-session-load-round.png`、`-05b-reject-row-after-refresh.png`、`-05-settings-after-refresh.png`、`-06-abort-row.png`。隔离实例 HOME 的凭据只复制不修改，真实 `~/.codebuddy` 未被触碰。
 
 ### ADR-007 暗轴
@@ -88,6 +95,17 @@ depends_on:
 - src/modules/chat-session/hooks/useSessionStore.ts
 - src/modules/chat-session/hooks/sessionHistoryPage.ts (new)
 - src/modules/chat-session/utils/session/turnInterruptedRows.ts (new)
+- src/modules/chat-session/index.ts (barrel re-export)
+- src/modules/chat-transcript/index.ts (barrel re-export)
 - src/modules/chat/tools/ToolRenderer.tsx
 - src/modules/chat/tests/toolInterruptedRow.test.tsx (new)
+- src/modules/chat/tests/activityIndicatorResponsive.test.tsx (mock 补齐)
+- src/modules/chat/tests/adjacentEchoCollapse.test.tsx (mock 补齐)
+- src/modules/chat/tests/authoritativeTokenReadingChannels.test.tsx (mock 补齐)
+- src/modules/chat/tests/replayCursorAcrossRuns.test.tsx (mock 补齐)
+- src/modules/chat/tests/transcriptScrollOwnership.test.tsx (mock 补齐)
 - scripts/suite-duration-baseline.tsv
+
+## Blocker
+
+2026-12-10 的 exited-not-landed suite 红已解除：lint 退 1 的真因是新测试文件的跨模块深路径 import（`boundaries/dependencies`），5 个 sibling 测试的 partial `SessionStore` mock 缺 `getTurnInterrupted`。修复与复跑读数见 Evidence「Suite 红修复（2026-12-11 continuation 轮）」。

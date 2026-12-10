@@ -15,6 +15,8 @@ export type { OutlineState } from '@/modules/chat-session/hooks/sessionOutline';
 export type { SendDelivery } from '@/modules/chat-session/utils/session/sendDelivery';
 export type { SessionOutlineStatus } from '@/modules/chat-session/hooks/sessionOutline';
 export type { SessionStore } from '@/modules/chat-session/hooks/useSessionStore';
+export type { TurnInterruptedReading } from '@/modules/chat-session/utils/session/turnInterruptedRows';
+export { INTERRUPTED_TOOL_RESULT_CONTENT } from '@/modules/chat-session/utils/session/turnInterruptedRows';
 export { MarkdownWorkspaceContext } from '@/modules/chat-session/context/MarkdownWorkspaceContext';
 export { OLDER_MESSAGES_PAGE_SIZE } from '@/modules/chat-session/utils/session/sessionMessagePagination';
 export { OLDER_PAGE_PREFETCH_VIEWPORTS } from '@/modules/chat-session/utils/session/sessionMessagePagination';
@@ -57,6 +59,7 @@ export { normalizedToChatMessages } from '@/modules/chat-session/hooks/useChatMe
 export { outlineAddressOf } from '@/modules/chat-session/hooks/sessionOutline';
 export { findUnansweredUserTurn } from '@/modules/chat-session/hooks/useChatMessages';
 export { applyDerivedSendFailure } from '@/modules/chat-session/hooks/useChatMessages';
+export { applyTurnInterruptedToTranscript } from '@/modules/chat-session/utils/session/turnInterruptedRows';
 export { planLatestPageBridge } from '@/modules/chat-session/utils/session/sessionMessagePagination';
 export { planOlderPagePrefetch } from '@/modules/chat-session/utils/session/sessionMessagePagination';
 export { previewOf } from '@/modules/chat-session/hooks/sessionOutline';
