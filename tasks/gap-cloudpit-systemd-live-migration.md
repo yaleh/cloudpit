@@ -1,0 +1,78 @@
+---
+id: gap-cloudpit-systemd-live-migration
+title: Cloudpit 本机 systemd 迁移（维护窗口）：旧 unit → cloudpit-server.service，保留旧 unit 作回滚
+status: needs-human
+labels:
+  - gap
+parent: null
+children: []
+extra:
+  schema: execution
+  needs_human_cause: ops-maintenance-window
+depends_on:
+  - gap-cloudpit-service-identity-rename
+  - gap-cloudpit-service-identity-verification
+---
+## Proposal
+
+本任务对应落地顺序第 3 步：**维护窗口内把本机生产服务从 `claudecodeui-server.service` 迁移到 `cloudpit-server.service`**。这是本机 runbook 操作，不是代码任务；执行会停掉当前 server 及其全部 resident sessions（包括执行者所在的会话），因此**必须由人（yale）在维护窗口执行**，worker/agent 不得自行重启生产服务。
+
+前置条件（缺一不可）：
+
+- `gap-cloudpit-service-identity-rename` 与 `gap-cloudpit-service-identity-verification` 已完成并合入交付树。
+- 交付树 `npm run build` 通过；`dist-server/server/index.js` 与 `dist-server/build-info.json` 的 `gitSha` 对应本次交付 commit。
+- `scripts/systemd/cloudpit-server.service` 已存在；`scripts/install-server-unit.sh --check` 通过。
+- 已快照旧状态：`systemctl --user show claudecodeui-server.service -p Id,MainPID,FragmentPath,NRestarts,ActiveState`；旧 drop-in 清单；`curl :3001/health`；`systemctl --user list-units 'claudecodeui-session-*'`。
+- 执行者从**外部 tmux/独立 shell** 操作，不在该 server 托管的会话里直接 `stop/restart`。
+
+迁移步骤（逐条执行并记录）：
+
+1. 停 quay drivers/anchor（它们与 server 共享 slice/cgroup）：先停 promotion/worker driver 与 `quay-anchor-*`/`quay-serve-*`，确认没有新的 worker 被拉起。
+2. `systemctl --user disable --now claudecodeui-server.service`；确认 `ActiveState=inactive`，旧 `claudecodeui-session-*` scope 已随旧 server 退出。
+3. 安装新 unit：运行 `scripts/install-server-unit.sh`（默认 `UNIT=cloudpit-server`），或手工安装 `scripts/systemd/cloudpit-server.service` 到 `~/.config/systemd/user/cloudpit-server.service`。
+4. **复制 drop-ins**：把 `~/.config/systemd/user/claudecodeui-server.service.d/20-sensevoice.conf`、`30-uplink-vad.conf`、`40-resident-run-is-turn.conf`、`50-tts-local.conf`、`60-voice-realtime-settings.conf` 复制到 `~/.config/systemd/user/cloudpit-server.service.d/`；`10-paths.conf` 由安装脚本重新生成，不直接复制旧内容。
+5. `systemctl --user daemon-reload`。
+6. `systemctl --user enable --now cloudpit-server.service`。
+7. 健康与身份核查：`curl -fsS :3001/health`、`curl -fsS -o /dev/null -w '%{http_code}' :3001/`；`systemctl --user show cloudpit-server.service -p Id,Description,FragmentPath,ActiveState,MainPID,NRestarts`；`journalctl --user -u cloudpit-server.service --since <start>` 无启动失败。
+8. 运行身份核查：`systemctl --user list-units 'cloudpit-session-*'` 出现新 scope；`systemctl --user list-units 'claudecodeui-session-*'` 不再出现新 server 的 scope；`cat /proc/<newMainPID>/cgroup` 不包含旧 unit 名。
+9. 重启 drivers/anchor（由新 unit 环境拉起），确认 cockpit/fleet 读数恢复；若 driver 启动失败，保留旧 unit 与日志，按回滚步骤处理。
+10. **保留旧 unit 与旧 drop-in 目录**作为回滚目标；本任务不删除旧 unit、不删除 `~/.config/claudecodeui`、不删除 `~/.cache/claudecodeui`。
+
+回滚（写入 Evidence，便于维护窗口内执行）：
+
+- `systemctl --user disable --now cloudpit-server.service`
+- `systemctl --user enable --now claudecodeui-server.service`（旧 unit 与 drop-ins 仍在）
+- 恢复 drivers/anchor；确认 `:3001/health` 与旧 MainPID。旧 unit 在任务 4 观察期结束前不得删除。
+
+## AC
+
+- [ ] AC1 前置快照：记录旧 unit 的 `Id/MainPID/FragmentPath/NRestarts/ActiveState`、旧 drop-in 清单、`:3001/health`、`claudecodeui-session-*` 列表、交付树 `git rev-parse HEAD` 与 `dist-server/build-info.json` 的 `gitSha`。
+- [ ] AC2 新 unit 安装：`~/.config/systemd/user/cloudpit-server.service` 存在且 `FragmentPath` 指向它；`Description` 含 `Cloudpit server`；新 drop-in 目录包含 20/30/40/50/60 五份配置，`10-paths.conf` 指向当前交付树。
+- [ ] AC3 切换成功：旧 unit `inactive` 且 `disabled`；新 unit `active` 且 `enabled`；`GET /health` 200 且 `buildSha` 等于交付 commit；`GET /` 200；`NRestarts=0`。
+- [ ] AC4 运行时身份：新 server 的 resident scope 为 `cloudpit-session-*`；没有新产生的 `claudecodeui-session-*`；旧 server 的 scope 已随旧 unit 停止而消失；`/proc/<newMainPID>/cgroup` 不含旧 unit 名。
+- [ ] AC5 回滚可用：旧 unit 文件与旧 drop-in 目录仍在；回滚命令逐条写入 Evidence；旧 unit 未被删除或覆盖。
+- [ ] AC6 数据不删：`~/.config/claudecodeui` 与 `~/.cache/claudecodeui` 仍存在，内容未被本任务修改或删除；截图/`ls` 读数写入 Evidence。
+- [ ] AC7 诚实边界：Evidence 写明本操作由人在维护窗口执行、停掉了哪些 resident sessions、是否有会话被中断；不得把「unit 文件存在」当作「迁移完成」。
+
+## DoD
+
+- 贴出 AC1 的旧状态完整快照与交付树 buildSha。
+- 贴出新 unit 的 `systemctl --user show` 输出、`FragmentPath`、`Description`、`ActiveState`、`NRestarts`。
+- 贴出 `curl :3001/health` 的 JSON（含 `buildSha`）与 `GET /` 状态码。
+- 贴出 `systemctl --user list-units 'cloudpit-session-*'` 与 `'claudecodeui-session-*'` 的对照读数；贴出 `/proc/<newMainPID>/cgroup`。
+- 贴出旧 unit/旧 drop-in 仍存在的 `ls` 读数与回滚命令。
+- 贴出 `~/.config/claudecodeui` 与 `~/.cache/claudecodeui` 仍在的读数。
+- 明确写出维护窗口时间、被中断的 resident sessions 数量、drivers/anchor 恢复情况。
+
+## Touches
+
+- scripts/systemd/cloudpit-server.service (installed source; read-only in this task)
+- scripts/install-server-unit.sh (used with new default; read-only in this task)
+- ~/.config/systemd/user/cloudpit-server.service (host install target)
+- ~/.config/systemd/user/cloudpit-server.service.d/10-paths.conf (host, regenerated)
+- ~/.config/systemd/user/cloudpit-server.service.d/20-sensevoice.conf (host, copied)
+- ~/.config/systemd/user/cloudpit-server.service.d/30-uplink-vad.conf (host, copied)
+- ~/.config/systemd/user/cloudpit-server.service.d/40-resident-run-is-turn.conf (host, copied)
+- ~/.config/systemd/user/cloudpit-server.service.d/50-tts-local.conf (host, copied; path update deferred to task 4)
+- ~/.config/systemd/user/cloudpit-server.service.d/60-voice-realtime-settings.conf (host, copied)
+- tasks/gap-cloudpit-systemd-live-migration.md
