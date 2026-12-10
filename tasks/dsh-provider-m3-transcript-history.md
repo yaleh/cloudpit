@@ -1,7 +1,7 @@
 ---
 id: dsh-provider-m3-transcript-history
 title: DSH provider M3：compression:none transcript reader、synchronizer 与 usage 读面
-status: todo
+status: ready
 labels:
   - feature
 parent: null
