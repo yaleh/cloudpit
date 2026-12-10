@@ -1,7 +1,7 @@
 ---
 id: codebuddy-skills-plugin-roots-and-mcp-scopes
 title: codebuddy 技能插件根与 MCP project/local scope 读取面
-status: ready
+status: needs-human
 labels:
   - feature
 parent: null
@@ -80,3 +80,15 @@ CONFLICT (content): Merge conflict in scripts/suite-duration-baseline.tsv
 Automatic merge failed; fix conflicts and then commit the result.
 - run_id：wk-prod-anchor
 - session_id：bf72984f-bded-44fc-9458-937182f4d7d4
+
+## Needs-Human
+
+**执行 2026-12-10T19:30:50.483Z — 连续修满重试上限仍不合格（标 needs-human）**
+
+- 阻碍原因：worker-driver 连续 3 次 exited-not-landed 未落地（重试上限）
+- 失败步/判词：step=merge-develop: Auto-merging scripts/suite-duration-baseline.tsv
+CONFLICT (content): Merge conflict in scripts/suite-duration-baseline.tsv
+Automatic merge failed; fix conflicts and then commit the result.
+- run_id：wk-prod-anchor
+- session_id：bf72984f-bded-44fc-9458-937182f4d7d4
+- fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-codebuddy-skills-plugin-roots-and-mcp-scopes-wk-prod-anchor.log
