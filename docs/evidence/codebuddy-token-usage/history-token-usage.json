@@ -1,0 +1,46 @@
+{
+  "transcriptSource": "~/.codebuddy/projects/tmp-cbmx/01a25e28-\u2026.jsonl",
+  "transcriptSessionId": "01a25e28-263b-7906-8c59-69e2b666e10e",
+  "rawSums": {
+    "modelUsageRows": 1,
+    "inputTokens": 24937,
+    "outputTokens": 46,
+    "lastContextTokens": 25792
+  },
+  "sessionRow": {
+    "session_id": "01a25e28-263b-7906-8c59-69e2b666e10e",
+    "provider": "codebuddy",
+    "provider_session_id": "01a25e28-263b-7906-8c59-69e2b666e10e",
+    "jsonl_path": "~/.codebuddy/projects/<slug>/01a25e28-\u2026.jsonl"
+  },
+  "tokenUsage": {
+    "status": 200,
+    "body": {
+      "success": true,
+      "data": {
+        "used": 25792,
+        "total": 960000,
+        "sessionSpend": {
+          "inputTokens": 24937,
+          "outputTokens": 46,
+          "totalTokens": 24983
+        },
+        "cumulative": {
+          "inputTokens": 24937,
+          "outputTokens": 46,
+          "totalTokens": 24983
+        },
+        "contextOccupancy": {
+          "used": 25792,
+          "total": 960000
+        },
+        "inputTokens": 24937,
+        "outputTokens": 46,
+        "breakdown": {
+          "input": 24937,
+          "output": 46
+        }
+      }
+    }
+  }
+}
