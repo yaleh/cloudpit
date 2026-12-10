@@ -8,6 +8,7 @@ const PROVIDER_DISPLAY_LABELS: Record<string, string> = {
   opencode: 'OpenCode',
   agy: 'Antigravity',
   codebuddy: 'CodeBuddy',
+  dsh: 'DeepSeek',
 };
 
 /**
