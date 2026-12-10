@@ -1,7 +1,7 @@
 ---
 id: codebuddy-provider-m4-frontend-capabilities
 title: codebuddy provider M4：能力矩阵落表、descriptor/logo/i18n 与 false 能力的 UI 缺席
-status: ready
+status: done
 labels:
   - feature
 parent: null
