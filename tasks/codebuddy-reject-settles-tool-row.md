@@ -46,20 +46,21 @@ depends_on:
 ### Fake / 判据读数
 
 - `server/modules/providers/tests/codebuddy-reject-settlement.test.ts`：5/5。覆盖 (a) CANCELLED reject 即时行、(b) 终态 update（cancelled/canceled/error/failed）+ open 集合移除 + tool_call 进度 status 不入行、(c) turn-end 扫尾、(d) turn 归属、(e) 历史 `turnInterrupted`（尾部 + 中段未配对调用，`running:true` 时为 null）。
-- `src/modules/chat/tests/toolInterruptedRow.test.tsx`：6/6。投影 → DOM：Error 徽标、无 Running、控制臂（无 marker）仍 Running、live denied 行（wire 路径）Error、`isSegmentRunning=false`（计时停止）、刷新同读数。
-- 兄弟判据：`codebuddy-permission-bridge` 9/9、`codebuddy-resident-acp` 6/6、`codebuddy-read-facets` 13/13、`codebuddy-contract` 27/27、`codebuddy-frontend` 5/5、`codebuddy-commands-facet` 3/3、`architecture-ratchet` 6/6、`server-import-cycle-budget` 14/14、`frontend-import-cycle-budget` 15/15。
+- `src/modules/chat/tests/toolInterruptedRow.test.tsx`：合并 develop 后 10/10（sibling `agy-interrupted-tool-row` 的 4 臂 + 本任务的 6 臂）。本任务臂：投影 → DOM（Error 徽标、无 Running）、控制臂（无 marker）仍 Running、live denied 行（wire 路径）Error、`isSegmentRunning=false`（计时停止）、刷新同读数；sibling 臂：in_progress + sweep result 必须 Error、completed 不得变 Error。
+- 兄弟判据：`codebuddy-permission-bridge` 9/9、`codebuddy-resident-acp` 6/6、`codebuddy-read-facets` 13/13、`codebuddy-contract` 27/27、`codebuddy-frontend` 5/5、`codebuddy-commands-facet` 3/3、`agy-interrupted-tool` 5/5、`architecture-ratchet` 6/6、`server-import-cycle-budget` 14/14、`frontend-import-cycle-budget` 15/15。
 - 负控制（本会话实跑后已复原）：禁用即时 denied ⇒ (a) 红（content 不含 `Permission denied`）；禁用 turn-end 扫尾 ⇒ (c) 红（`exactly one row for the one open call`）；复原后 5/5 绿。
 - `npm run typecheck`（tsconfig + server/tsconfig + scripts/tsconfig）exit 0。
-- 架构棘轮：`codebuddy-host-driver.ts` 799 行（≤800）；`useSessionStore.ts` 2332 → 2316（低于基线 2335），wire 形状移到 `sessionHistoryPage.ts` 叶子；`architecture-ratchet` 全绿。
+- 架构棘轮：合并后 `codebuddy-host-driver.ts` 799 行（≤800）；`sessions.service.ts` 1392（基线 1395）；`useSessionStore.ts` 2316（基线 2335）；`useChatSessionState.ts` 1336（基线 2127）；`architecture-ratchet` 6/6。
+- 合并 develop 时与 sibling `agy-interrupted-tool-row` 的三处冲突已解：`sessions.service.ts` 采用其一行的 `providerSessionId, running,`；`ToolRenderer.tsx` 保留其 “error result 先于陈旧 lifecycle” 排序并加上 `interrupted` 终态词；`toolInterruptedRow.test.tsx` 取两套用例并集。
 
 ### 真实 app + 真实 codebuddy（DoD，`CODEBUDDY_ACCEPTANCE=1`，隔离实例，真实模型，headless Chromium）
 
-- 结果：`codebuddy-real-app-acceptance.test.ts` (a)(b)(c)(d) 4/4 ✔；`ok:true`，`worktreeHead = af4a0c2df642cdabc6006c28bf7f0a894e1b56e5 = health.buildSha`。
-- Deny：点 Deny 后工作段 `data-work-segment-running` 翻 false，`denyRowSettledInMs = 26`（≤2000）；展开后 Bash 行 `data-card-folded-status="error"`，文本含 `Permission denied for tool: Bash`。
+- 最终读数在合并 develop 并重建后的树上取得：`codebuddy-real-app-acceptance.test.ts` (a)(b)(c)(d) 4/4 ✔，`ok:true`，`worktreeHead = 3a8c12a2cbcab5dcfe704d1dd95e720b0c00cbe2 = health.buildSha`。
+- Deny：点 Deny 后工作段 `data-work-segment-running` 翻 false，`denyRowSettledInMs = 25`（≤2000）；展开后 Bash 行 `data-card-folded-status="error"`，文本含 `Permission denied for tool: Bash`。
 - 刷新：`page.reload` 后 reject 行的段 `data-work-segment-running="false"`，展开可见 `Turn interrupted before this tool returned a result.`（`rejectRowAfterRefresh`）。
-- Abort：真实 `sleep 20` 工具运行中按 Stop；`abortRowSettledInMs = 404`（≤2000），行 `data-card-folded-status="error"`，卡片文本 `$ / sleep 20 / Error / Run the requested sleep command / cancelled`；随后同一进程接受下一轮并渲染 `AFTER_ABORT_*`（`abortNextTurnVisible:true`）。
-- Transcript 读数（agent 自己的 jsonl，`01a26100-7071-74ea-ba1f-9eade01ae245.jsonl`）：reject 的 Bash `chatcmpl-tool-8b12a264877765c9` 只有 `function_call`、**没有** `function_call_result`，且其后仍有后续 turn 行 ⇒ 只查尾部会丢这颗行，历史读数必须扫全篇未配对调用。abort 的 `chatcmpl-tool-ab9d30cf8f385232` 有 `function_call_result status:"incomplete"`。
-- 截图（`tmp/codebuddy-real-app-acceptance/screenshots/`）：`run-1796923744161-02-allow-round.png`、`-03-reject-round.png`、`-04-session-load-round.png`、`-05b-reject-row-after-refresh.png`、`-05-settings-after-refresh.png`、`-06-abort-row.png`。受隔离实例 HOME 的凭据只复制不修改，真实 `~/.codebuddy` 未被触碰。
+- Abort：真实 `sleep 20` 工具运行中按 Stop；`abortRowSettledInMs = 103`（≤2000），行 `data-card-folded-status="error"`，卡片文本 `$ / sleep 20 / Error / Run the requested sleep command / cancelled`；随后同一进程接受下一轮并渲染 `AFTER_ABORT_*`（`abortNextTurnVisible:true`）。
+- Transcript 读数（agent 自己的 jsonl）：reject 的 Bash `chatcmpl-tool-8b12a264877765c9` 只有 `function_call`、**没有** `function_call_result`，且其后仍有后续 turn 行 ⇒ 只查尾部会丢这颗行，历史读数必须扫全篇未配对调用；abort 的 `chatcmpl-tool-ab9d30cf8f385232` 有 `function_call_result status:"incomplete"`。
+- 截图（`tmp/codebuddy-real-app-acceptance/screenshots/`）：`run-1796924107191-02-allow-round.png`、`-03-reject-round.png`、`-04-session-load-round.png`、`-05b-reject-row-after-refresh.png`、`-05-settings-after-refresh.png`、`-06-abort-row.png`。隔离实例 HOME 的凭据只复制不修改，真实 `~/.codebuddy` 未被触碰。
 
 ### ADR-007 暗轴
 
