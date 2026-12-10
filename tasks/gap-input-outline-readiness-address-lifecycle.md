@@ -1,7 +1,7 @@
 ---
 id: gap-input-outline-readiness-address-lifecycle
 title: Your inputs 抽屉的 outline 就绪性、地址与生命周期：创建竞态空缓存、agy 兜底失效、打开期间新输入不刷新
-status: ready
+status: done
 labels:
   - gap
   - defect

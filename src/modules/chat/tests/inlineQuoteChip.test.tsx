@@ -323,8 +323,11 @@ describe('locale key sets', () => {
   // gap-composer-model-selection-send-race-and-error-visibility).
   // Re-measured again on 2026-12-09 when the resident send-address copy strings
   // were added to English and Simplified Chinese (task gap-agy-resident-address-copy).
-  const EN_KEY_SET_DIGEST = '1e77a8b40f53226df9c76be2d83038472ac8a3b8275938da9d93d67c80124ccc';
-  const ZH_KEY_SET_DIGEST = '444bec74fc2d4702c81cf696533696ff151e7bc5be39864ad60b291ea6333c45';
+  // Re-measured again on 2026-12-10 when the input-outline readiness lifecycle
+  // added the `inputOutline.loading/error/retry/indexing/pending` block to every
+  // locale (task gap-input-outline-readiness-address-lifecycle).
+  const EN_KEY_SET_DIGEST = 'eec914bb4eb302b4453150d1fdcc9633a937c26a6979a4e3eb6a08b5883621c7';
+  const ZH_KEY_SET_DIGEST = '3b2597b0d4b9d775cfed13ced91099c3cac4ed8f4a621a60c16273e7d3c67499';
   it('keeps the en and zh-CN key sets unchanged', () => {
     assert.equal(digestOf(enChat), EN_KEY_SET_DIGEST, 'en key set unchanged');
     assert.equal(digestOf(zhChat), ZH_KEY_SET_DIGEST, 'zh-CN key set unchanged');

@@ -153,6 +153,7 @@ type SessionTurnOutlineTurn = {
 
 /** The outline response: the paginated `total` plus every user turn within it. */
 type SessionTurnOutline = {
+  /** False when the app session has no provider transcript bound yet — nothing is indexed. */ ready: boolean;
   total: number;
   turns: SessionTurnOutlineTurn[];
 };
@@ -203,7 +204,6 @@ function buildTurnPreview(content: string | undefined): string {
 
   return content.replace(/\s+/g, ' ').trim().slice(0, OUTLINE_PREVIEW_MAX_CHARS);
 }
-
 
 const MAX_CLOUDCLI_SESSION_NAME_WORDS = 4;
 
@@ -959,9 +959,9 @@ export const sessionsService = {
     }
 
     // App-created sessions that never produced a provider transcript yet have
-    // no turns to outline.
+    // nothing to index; `ready: false` says the empty answer is not authoritative.
     if (!session.provider_session_id) {
-      return { total: 0, turns: [] };
+      return { ready: false, total: 0, turns: [] };
     }
 
     const provider = session.provider as LLMProvider;
@@ -1002,7 +1002,7 @@ export const sessionsService = {
       });
     });
 
-    return { total: full.total, turns };
+    return { ready: true, total: full.total, turns };
   },
 
   /**

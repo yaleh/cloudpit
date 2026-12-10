@@ -1099,9 +1099,15 @@ export const TOOL_BODIES = {
 
       if (mode === 'outline') {
         const outline = await deps.sessions.fetchOutline(sessionId);
-        text = outline.turns
-          .map((turn) => `[${turn.timestamp}] #${turn.index} ${turn.id}: ${inline(turn.preview)}`)
-          .join('\n');
+        // A session with no provider transcript yet is not an indexed-empty outline:
+        // say which state it is in rather than returning a blank answer.
+        if (outline.ready === false) {
+          text = '[not-indexed] this session has no provider transcript yet, so no inputs are indexed';
+        } else {
+          text = outline.turns
+            .map((turn) => `[${turn.timestamp}] #${turn.index} ${turn.id}: ${inline(turn.preview)}`)
+            .join('\n');
+        }
       } else if (mode === 'around') {
         const window = await deps.sessions.fetchWindowAround(sessionId, {
           aroundId: requireStringArgument(args, 'aroundId'),

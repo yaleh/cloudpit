@@ -89,7 +89,16 @@ export type McpSessionLifecycle = { provider: LLMProvider; mode: HostMode };
 export type McpHistoryPage = { messages: ReadonlyArray<NormalizedMessage>; total: number };
 
 /** A turn outline (structurally satisfied by `SessionTurnOutline`). */
-export type McpOutline = { total: number; turns: ReadonlyArray<McpOutlineTurn> };
+export type McpOutline = {
+  /**
+   * `false` means the session has no provider transcript bound yet, so the empty `turns`
+   * is not an indexed-empty answer. Optional so existing fixtures that omit it stay valid —
+   * an absent flag is read as `ready` (the pre-flag service only answered for bound sessions).
+   */
+  ready?: boolean;
+  total: number;
+  turns: ReadonlyArray<McpOutlineTurn>;
+};
 
 /** A window around one message (structurally satisfied by `SessionMessageWindow`). */
 export type McpMessageWindow = { messages: ReadonlyArray<NormalizedMessage>; startIndex: number; total: number };

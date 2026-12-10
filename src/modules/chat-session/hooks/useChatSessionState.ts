@@ -1068,6 +1068,23 @@ export function useChatSessionState({
     }
   }, [cancelJump, placeJump, sessionStore]);
 
+  /**
+   * Places a row the store already holds without reading the server.
+   *
+   * A pending input in the outline is a live row this client minted; its id names
+   * nothing the server can resolve, so `jumpToMessage`'s `around` read would not find
+   * it. The row is already in the rendered window (it is the newest thing on screen),
+   * so the same placement the shared jump uses puts the viewport on it.
+   */
+  const jumpToLoadedMessage = useCallback((anchorId: string): boolean => {
+    const sessionId = activeSessionIdRef.current;
+    if (!sessionId || !anchorId) return false;
+    beginJump();
+    const stillHere = () => isActiveRef.current && activeSessionIdRef.current === sessionId;
+    placeJump(anchorId, stillHere);
+    return true;
+  }, [beginJump, placeJump]);
+
   // Search navigation target: the sidebar hands a hit over as a snippet and a
   // timestamp on the session object. It is resolved to an anchor id against
   // what the client already holds — the loaded transcript and the session's
@@ -1299,5 +1316,6 @@ export function useChatSessionState({
     handleScroll,
     requestLatestMessages,
     jumpToMessage,
+    jumpToLoadedMessage,
   };
 }

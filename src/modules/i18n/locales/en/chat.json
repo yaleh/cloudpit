@@ -554,7 +554,12 @@
     "close": "Close input outline",
     "handleTitle": "Click to toggle, drag to move",
     "empty": "No inputs yet",
-    "untitled": "(no text)"
+    "untitled": "(no text)",
+    "loading": "Loading inputs…",
+    "error": "Could not load inputs.",
+    "retry": "Retry",
+    "indexing": "Still indexing this session's inputs…",
+    "pending": "pending"
   },
   "uiNavigate": {
     "title": "An external client wants to open a session",

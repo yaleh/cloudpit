@@ -249,6 +249,7 @@ function ChatInterface({
     handleScroll,
     requestLatestMessages,
     jumpToMessage,
+    jumpToLoadedMessage,
   } = useChatSessionState({
     isActive,
     selectedProject,
@@ -319,7 +320,6 @@ function ChatInterface({
     isActive,
     sessionId: currentSessionId ?? selectedSession?.id ?? null,
     sessionStore,
-    chatMessages,
   });
   const { isMobile } = useDeviceSettings({ trackPWA: false });
 
@@ -1517,7 +1517,7 @@ function ChatInterface({
           />
         </MarkdownWorkspaceContext.Provider>
 
-        {isActive && <InputOutlineDrawer entries={inputOutline} isMobile={isMobile} onJump={jumpToMessage} />}
+        {isActive && <InputOutlineDrawer outline={inputOutline} isMobile={isMobile} onJump={jumpToMessage} onLocalJump={jumpToLoadedMessage} />}
 
         {/* data-chat-composer lets the outline handle measure where the input starts.
             Live Voice and the ordinary text composer are mutually exclusive

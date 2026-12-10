@@ -629,6 +629,14 @@ export type SessionTurnOutlineTurn = {
  * browser's React/i18next types.
  */
 export type SessionTurnOutline = {
+  /**
+   * Whether the session is actually indexed: `false` means the app session has no
+   * provider transcript bound yet (`provider_session_id` is NULL), so `total: 0` and
+   * `turns: []` are "not indexed yet", NOT "indexed and empty". Optional for wire
+   * compatibility with a server that predates the flag; absent is read as `true` by
+   * `requestSessionOutline`, matching that server's bound-sessions-only answer.
+   */
+  ready?: boolean;
   total: number;
   turns: SessionTurnOutlineTurn[];
 };
