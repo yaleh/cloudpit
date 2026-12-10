@@ -2,7 +2,7 @@
 id: agy-route-aware-model-fallback
 title: agy 静态模型兜底改为 route-aware 或 fail closed：official OAuth 与 gateway 不能共用
   gateway-only 的 AGY_PREDEFINED_MODELS，未验证 id 不再交给 set_model
-status: todo
+status: ready
 labels:
   - gap
   - defect
