@@ -1,7 +1,7 @@
 ---
 id: gap-running-view-session-row-document-navigation
 title: Running sessions 视图会话行点击触发整页重载：裸 <a href> 未拦截左键，应走 SPA 选择
-status: todo
+status: ready
 labels:
   - gap
   - defect
