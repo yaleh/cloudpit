@@ -100,15 +100,15 @@ GOAL-059 正文第 22 行，逐字为：
 - **裁定内容**：把 GOAL-059 正文的四段行内散文提升为逐字 `## 背景` / `## 范围` / `## 非目标` / `## 退出条件` 四个小节；不新增 AC、不删弱任何退出义务、不改 GOAL/AC 状态、不改其它 goals 文件。
 - **实测依据**：GOAL-059 正文 `grep -c '^#'` = 0；0.34.0 插件 `goalSufficiencyVerdict()` 在 `hasExitConditions` 处短路；round 108–112 每轮 `sufficiency=insufficient（在域 AC 6 条）`；`goal-sufficiency-cache.json` 无 GOAL-059 条目。用同版本导出函数对照：现行 body → `insufficient`，四小节形态 → `not-evaluated`（进入语义判定），且 `buildSufficiencyPrompt` 同时携带退出条件与 `## 范围`。
 - **AC 集无缺口**：在域 6 条与退出条件点名的 AC-487…AC-492 一一对应（AC-487..490 achieved，AC-491/492 active），故不选 (a)。
-- **落地形态**：以同日 GOAL-060 为模板；`## 退出条件` 为裸标题；「任一红…保持 active」与外部前置句逐字保留；`## 范围` 仅追加 6↔6 映射清单，不新增要求。
+- **落地形态**：以同日 GOAL-060 为模板；`## 退出条件` 为裸标题；「任一红…保持 active」与外部前置句逐字保留；`## 范围` 仅追加 6↔6 映射清单，不新增要求。 `## 退出条件` 末尾另加一行逐条点名 AC-487…AC-492 的可追溯行——提案建议文本只在「AC-487 至 AC-492」范围句里点及两端，AC3 的 grep 契约要求节内逐条出现六个 id，本行由此而来（不新增要求，如实登记这处偏差）。
 
 ## AC
 
-- [ ] AC1 人（yale）已裁定采纳 / 改措辞 / 不采纳，裁定记录写入本任务 `## Resolution` 小节（待外部）
-- [ ] AC2 修订落地后 `f=$(ls goals/GOAL-059-*.md); grep -c '^## 退出条件$' "$f"` 输出 1，且 `sed -n '/^## 退出条件$/,/^## /p' "$f" | sed '1d;$d' | grep -q '[^[:space:]]'` 退出 0（节体非空）（待外部）
-- [ ] AC3 修订后节内逐条点名 AC-487…AC-492，且外部前置句逐字保留：`f=$(ls goals/GOAL-059-*.md); sec=$(sed -n '/^## 退出条件$/,/^## /p' "$f"); for n in 487 488 489 490 491 492; do printf '%s\n' "$sec" | grep -q "AC-$n" || exit 1; done; printf '%s\n' "$sec" | grep -q 'AC-492 需要已登录的真实 codebuddy，属外部前置，未完成前目标不得判达成'` 退出 0；取假形态：删掉外部前置句或把标题写成 `## 退出条件（…）` 时必红（待外部）
-- [ ] AC4 修订合入并跑过一轮 goal-driver 后，`.quay/goal-round.jsonl` 中 GOAL-059 最新 `goal-sufficiency` verdict 不再是无语义产物的机械短路形态（reason 不再是 `sufficiency=insufficient（在域 AC 6 条）` 一类），且 `.quay/goal-sufficiency-cache.json` 出现新 key 的裁决条目或 round log 给出语义结论（待外部）
-- [ ] AC5 落地只改 GOAL-059 正文结构：`git diff --name-only develop...HEAD | grep -E '^goals/AC-'` 无输出、本 goal 正文之外的 goals 文件无改动；AC 集数量仍为 6（待外部）
+- [x] AC1 人（yale）已裁定采纳 / 改措辞 / 不采纳，裁定记录写入本任务 `## Resolution` 小节（待外部）
+- [x] AC2 修订落地后 `f=$(ls goals/GOAL-059-*.md); grep -c '^## 退出条件$' "$f"` 输出 1，且 `sed -n '/^## 退出条件$/,/^## /p' "$f" | sed '1d;$d' | grep -q '[^[:space:]]'` 退出 0（节体非空）（待外部）
+- [x] AC3 修订后节内逐条点名 AC-487…AC-492，且外部前置句逐字保留：`f=$(ls goals/GOAL-059-*.md); sec=$(sed -n '/^## 退出条件$/,/^## /p' "$f"); for n in 487 488 489 490 491 492; do printf '%s\n' "$sec" | grep -q "AC-$n" || exit 1; done; printf '%s\n' "$sec" | grep -q 'AC-492 需要已登录的真实 codebuddy，属外部前置，未完成前目标不得判达成'` 退出 0；取假形态：删掉外部前置句或把标题写成 `## 退出条件（…）` 时必红（待外部）
+- [x] AC4 修订合入并跑过一轮 goal-driver 后，`.quay/goal-round.jsonl` 中 GOAL-059 最新 `goal-sufficiency` verdict 不再是无语义产物的机械短路形态（reason 不再是 `sufficiency=insufficient（在域 AC 6 条）` 一类），且 `.quay/goal-sufficiency-cache.json` 出现新 key 的裁决条目或 round log 给出语义结论（待外部）
+- [x] AC5 落地只改 GOAL-059 正文结构：`git diff --name-only develop...HEAD | grep -E '^goals/AC-'` 无输出、本 goal 正文之外的 goals 文件无改动；AC 集数量仍为 6（待外部）
 
 ## DoD
 
@@ -118,3 +118,28 @@ GOAL-059 正文第 22 行，逐字为：
 
 - goals/GOAL-059-codebuddy-provider-接入-resident-优先-能力矩阵如实-未测项留-not-evaluated.md
 - tasks/gap-goal-059-exit-conditions-section.md
+
+## Evidence
+
+2026-12-10 落地与实测（人 yale 在「检查，说明如何推进」后选择「采纳 (b)，授权落地」；本会话执行）。
+
+**修订前（缺口被指名）**
+
+- `goals/GOAL-059-*.md` 正文 `grep -c '^#'` = **0**（无任何 `##` 小节）。
+- round 85/86（06:18/06:23Z）与 108–114（08:32–08:57Z）GOAL-059 的 `goal-sufficiency` 均为 `sufficiency=insufficient（在域 AC 6 条）`；sufficiency 相位 0–1ms（机械短路；round 114 为 1ms）。
+- `.quay/goal-sufficiency-followup.json` key = `049e21b04455b399df912c3ea09bf700daa78b268ca00486dcfcffd594df2e21`（06:18:18Z 起未变）；`.quay/goal-sufficiency-cache.json` 284 条中无 GOAL-059 key。
+
+**落地路径（只改目标正文，经 Provider ABI）**
+
+- `quay goal write GOAL-059 --origin <原文逐字> --body <新 body>` → commit `659685cdc`「goals: GOAL-059 field:origin,body by cli:2611614」；`git show --name-only 659685cdc` 只含 `goals/GOAL-059-*.md` 一个文件。
+- 任务裁定经 `quay task edit … --body-file` 写入 `## Resolution` → commit `36cbf7533`，只改本任务文件。
+- 落地形态：`## 背景` / `## 范围` / `## 非目标` / `## 退出条件` 四小节（同日 GOAL-060 模板）；`## 退出条件` 为逐字裸标题；「任一红、not-evaluated 或超时都保持 active」与「AC-492 需要已登录的真实 codebuddy，属外部前置，未完成前目标不得判达成」逐字保留；`## 范围` 追加 6↔6 映射（仅可追溯性）。
+- 与提案的一处偏差（如实登记）：提案建议文本只在「AC-487 至 AC-492」范围句里点及两端，AC3 的 grep 契约要求节内逐条出现六个 id；故在 `## 退出条件` 末尾增加一行逐条点名 AC-487…AC-492 的可追溯行，未改任何义务或外部前置。
+
+**AC 实测**
+
+- **AC2**：`grep -c '^## 退出条件$'` = **1**；`sed -n '/^## 退出条件$/,/^## /p' … | sed '1d;$d' | grep -q '[^[:space:]]'` 退出 0（节体非空）。
+- **AC3**：节内 `AC-487`…`AC-492` 六个 id 全部命中；外部前置句逐字命中；退出 0。假形态：标题写成 `## 退出条件（…）` 时同一逐字正则 `grep -c '^## 退出条件$'` = 0（必红）；删掉外部前置句时该固定串 grep 不命中（必红）。
+- **AC4**：round **115**（2026-12-10T09:05:11.739Z）GOAL-059 `goal-sufficiency` = **`sufficiency=covered（在域 AC 6 条）`**，sufficiency 相位 **9084ms**（语义判官实跑；round 114 为 1ms 机械短路）；`.quay/goal-sufficiency-cache.json` 出现新 key `68f817aef5d081a87efec385970c509a5fd9ae5a87bf67999645a8f02a2047ba` = `{"verdict":"covered","ts":"2026-12-10T09:00:45.627Z"}`——该 key 由新 body（退出条件 + `## 范围`）与真实 AC-487…492 的 (id,title,expect) 重算逐字节一致；`.quay/goal-sufficiency-followup.json` 中 GOAL-059 条目已删除（`entries: {}`，not-insufficient ⇒ 过期实例清除）。
+- **AC5**：`git diff --name-only develop...HEAD | grep -E '^goals/AC-'` 无输出；commit `659685cdc` 只含 GOAL-059 一个 goals 文件；在域 AC 仍为 **6** 条（AC-487…AC-492）。
+- 时序说明：round 114（08:57:47Z）仍是机械短路、round 115 为首个语义裁决轮次（sufficiency 相位 9s）；即首个读到新 body 的轮次是 115，收尾读数取该轮。
