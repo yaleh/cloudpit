@@ -1,7 +1,7 @@
 ---
 id: AC-496
 title: DSH ACP 权限请求接审批且无人值守不挂起
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-060
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -20,6 +20,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-10T11:35:56.683Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured
