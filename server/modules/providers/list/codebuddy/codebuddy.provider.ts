@@ -9,6 +9,7 @@ import {
 } from '@/modules/providers/list/codebuddy/sessions/codebuddy-sessions.js';
 import { AbstractProvider } from '@/modules/providers/shared/base/abstract.provider.js';
 import { sessionHostManager } from '@/modules/session-hosts/index.js';
+import { readConnectedClientCount } from '@/shared/ports/connected-clients.port.js';
 import type {
   IProviderAuth,
   IProviderHostDriver,
@@ -148,6 +149,9 @@ export class CodebuddyProvider extends AbstractProvider {
       // route, the restore pass, or a cold resident turn) opens a host this
       // process tracks.
       host: sessionHostManager,
+      // Read at call time: a resident turn can outlive the page that opened it,
+      // and the permission bridge needs to know whether anyone is watching NOW.
+      permission: { connectedClientCount: () => readConnectedClientCount() },
       ...(dependencies.hostDriver ?? {}),
     });
     this.hostDriver = this.residentHostDriver;

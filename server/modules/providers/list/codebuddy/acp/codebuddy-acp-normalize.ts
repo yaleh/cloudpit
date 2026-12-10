@@ -340,3 +340,36 @@ export function createCodebuddyAcpStreamEnd(
     role: 'assistant',
   });
 }
+
+/**
+ * The frames a settled turn owes the client beyond its `stream_end`.
+ *
+ * Measured (`proposal §2.4`): a user reject ends the turn as `cancelled` +
+ * `PERMISSION_DENIED`; the turn AFTER it is also `cancelled` but says
+ * `CANCELLED` with a COMPLETE body. Rendering both as "the conversation was
+ * cancelled" would hide the person's reject behind a different user action, so
+ * the denial becomes the failed tool row it actually is — keyed by the tool
+ * call the request named — and a `CANCELLED` turn (normal body, normal render)
+ * owes no row at all.
+ */
+export function createCodebuddyTurnOutcomeMessages(input: {
+  sessionId: string;
+  /** `_meta["codebuddy.ai/outcome"]` from the prompt reply. */
+  outcome: string | null;
+  toolCallId: string | null;
+  toolName: string | null;
+}): NormalizedMessage[] {
+  if (input.outcome !== 'PERMISSION_DENIED') {
+    return [];
+  }
+  const toolName = input.toolName ?? 'unknown';
+  return [createNormalizedMessage({
+    provider: PROVIDER,
+    sessionId: input.sessionId,
+    ...(input.toolCallId ? { id: input.toolCallId, toolId: input.toolCallId } : {}),
+    kind: 'tool_result',
+    toolName: input.toolName ?? undefined,
+    content: `Permission denied for tool: ${toolName}`,
+    isError: true,
+  })];
+}

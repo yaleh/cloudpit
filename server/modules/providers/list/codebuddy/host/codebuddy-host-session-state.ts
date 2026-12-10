@@ -11,14 +11,6 @@ import { isRecord } from '@/shared/utils.js';
  * maps — these are the shapes and the one-shot readers the driver composes.
  */
 
-/** One `session/request_permission` body, narrowed to what the decision reads. */
-export type CodebuddyAcpPermissionRequest = {
-  sessionId?: string;
-  options?: Array<{ kind?: string; name?: string; optionId?: string }>;
-  toolCall?: unknown;
-  [key: string]: unknown;
-};
-
 export type ActiveTurn = {
   writer: ProviderRuntimeWriter | null;
   /** Stable identity of the turn (the block key changes per segment). */
@@ -158,15 +150,54 @@ export function readSessionResultId(result: unknown): string | null {
 }
 
 /**
- * M2's default permission decision: the first option that lets this turn run.
- * M3 replaces this with the shared approval bridge and its unattended policy.
+ * Resolves the session one update belongs to.
+ *
+ * A `session/load` reply omits `sessionId`, so during a load the driver adopts
+ * the first id the envelope names for the one session on that host; outside a
+ * load, ids match the one recorded from `session/new`.
  */
-export function defaultPermissionDecision(
-  request: CodebuddyAcpPermissionRequest,
-): string | 'cancelled' {
-  const options = Array.isArray(request.options) ? request.options : [];
-  const allow = options.find((option) => option.optionId === 'allow')
-    ?? options.find((option) => option.optionId === 'allow_always')
-    ?? options.find((option) => typeof option.kind === 'string' && option.kind.startsWith('allow'));
-  return allow?.optionId ?? 'cancelled';
+export function resolveCodebuddyUpdateSession(
+  sessions: Iterable<ResidentSession>,
+  hostId: string,
+  providerSessionId: string | undefined,
+): ResidentSession | null {
+  const onHost = [...sessions].filter((session) => session.hostId === hostId);
+  if (providerSessionId) {
+    const byId = onHost.find((session) => session.sessionId === providerSessionId);
+    if (byId) {
+      byId.identityResolve?.();
+      return byId;
+    }
+  }
+  const adoptable = onHost.filter(
+    (session) => session.loading || session.sessionId === null,
+  );
+  if (adoptable.length === 1) {
+    const session = adoptable[0];
+    if (providerSessionId) {
+      session.sessionId = providerSessionId;
+    }
+    session.identityResolve?.();
+    return session;
+  }
+  return null;
+}
+
+/**
+ * The app session that owns one ACP permission request.
+ *
+ * ACP names the session on every measured request; a request that omits it
+ * still has exactly one owner on a `multiplexedHost=false` host.
+ */
+export function findCodebuddySessionForPermission(
+  sessions: Iterable<ResidentSession>,
+  providerSessionId: string | undefined,
+  hostId: string,
+): string | null {
+  const onHost = [...sessions].filter((session) => session.hostId === hostId);
+  const exact = providerSessionId
+    ? onHost.find((session) => session.sessionId === providerSessionId)
+    : undefined;
+  const owner = exact ?? (onHost.length === 1 ? onHost[0] : undefined);
+  return owner?.appSessionId ?? null;
 }

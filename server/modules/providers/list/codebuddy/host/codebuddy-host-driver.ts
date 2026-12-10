@@ -1,10 +1,17 @@
 import {
   createCodebuddyAcpStreamEnd,
+  createCodebuddyTurnOutcomeMessages,
   isCodebuddyHistoryFrame,
   normalizeCodebuddyAcpUpdate,
   readCodebuddyAvailableCommands,
   readCodebuddyHistoryReplay,
 } from '@/modules/providers/list/codebuddy/acp/codebuddy-acp-normalize.js';
+import {
+  createCodebuddyPermissionBridge,
+  type CodebuddyPermissionBridge,
+  type CodebuddyPermissionPolicyOptions,
+  type CodebuddyPermissionRequest,
+} from '@/modules/providers/list/codebuddy/acp/codebuddy-permission-bridge.js';
 import {
   CodebuddyAcpConnection,
   type CodebuddyAcpLaunch,
@@ -12,14 +19,14 @@ import {
 import {
   createDeferred,
   createResidentSession,
-  defaultPermissionDecision,
+  findCodebuddySessionForPermission,
   readPromptOutcome,
   readSessionResultId,
   readUpdateBody,
   readUpdateSessionId,
+  resolveCodebuddyUpdateSession,
   settleTurn,
   type ActiveTurn,
-  type CodebuddyAcpPermissionRequest,
   type CodebuddyReplayReading,
   type CodebuddyResidentSessionReading,
   type PendingLaunch,
@@ -77,11 +84,11 @@ export type CodebuddyHostDriverOptions = {
     messages: NormalizedMessage[];
   }) => void;
   /**
-   * Decides one ACP permission request. M2 owns the transport, not the approval
-   * bridge (M3): the default picks the first allow option the agent offered and
-   * answers `cancelled` when it offered none.
+   * The browser/approval policy for permission requests. The default (no
+   * browsers, no auto-allow) makes every request unattended, so a driver that
+   * was not wired at the composition root refuses rather than hangs.
    */
-  resolvePermission?: (request: CodebuddyAcpPermissionRequest) => string | 'cancelled';
+  permission?: CodebuddyPermissionPolicyOptions;
 };
 
 const DEFAULT_INTERRUPT_GRACE_MS = 2_000;
@@ -96,7 +103,8 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
   private readonly hostPort: CodebuddyResidentHostPort | null;
   private readonly interruptGraceMs: number;
   private readonly onReplay: CodebuddyHostDriverOptions['onReplay'] | null;
-  private readonly resolvePermission: (request: CodebuddyAcpPermissionRequest) => string | 'cancelled';
+  /** The ACP permission bridge: shared approval protocol + unattended policy. */
+  readonly permissions: CodebuddyPermissionBridge;
   private readonly sessions = new Map<string, ResidentSession>();
   private readonly connections = new Map<string, CodebuddyAcpConnection>();
   private readonly activeTurns = new Map<string, ActiveTurn>();
@@ -115,7 +123,12 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
     this.hostPort = options.host ?? null;
     this.interruptGraceMs = options.interruptGraceMs ?? DEFAULT_INTERRUPT_GRACE_MS;
     this.onReplay = options.onReplay ?? null;
-    this.resolvePermission = options.resolvePermission ?? defaultPermissionDecision;
+    this.permissions = createCodebuddyPermissionBridge({
+      ...(options.permission ?? {}),
+      resolveAppSession: (providerSessionId, hostId) =>
+        findCodebuddySessionForPermission(this.sessions.values(), providerSessionId, hostId),
+      writerFor: (appSessionId) => this.activeTurns.get(appSessionId)?.writer ?? null,
+    });
   }
 
   /** Starts the process and reports its pid on the host record. */
@@ -253,6 +266,7 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
         error: { message: 'Session unbound.' },
         cancelledByUser: false,
       });
+      await this.permissions.settleSession(appSessionId);
       this.sessions.delete(appSessionId);
     }
   }
@@ -275,6 +289,7 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
       });
       this.sessions.delete(session.appSessionId);
     }
+    await this.permissions.settleAll();
     this.connections.delete(host.hostId);
     this.hostLaunches.delete(host.hostId);
     await connection?.close();
@@ -379,12 +394,12 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
       if (method !== 'session/request_permission') {
         return false;
       }
-      const decision = this.resolvePermission(
-        (isRecord(params) ? params : {}) as CodebuddyAcpPermissionRequest,
+      this.permissions.handlePermissionRequest(
+        hostId,
+        id,
+        (isRecord(params) ? params : {}) as CodebuddyPermissionRequest,
+        (result) => connection.respondToServerRequest(id, result),
       );
-      connection.respondToServerRequest(id, decision === 'cancelled'
-        ? { outcome: { outcome: 'cancelled' } }
-        : { outcome: { outcome: 'selected', optionId: decision } });
       return true;
     });
     return connection;
@@ -400,7 +415,7 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
   private handleUpdate(hostId: string, params: unknown): void {
     const providerSessionId = readUpdateSessionId(params);
     const update = readUpdateBody(params);
-    const session = this.resolveUpdateSession(hostId, providerSessionId);
+    const session = resolveCodebuddyUpdateSession(this.sessions.values(), hostId, providerSessionId);
     if (!session || !update) {
       return;
     }
@@ -490,38 +505,6 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
     });
   }
 
-  /**
-   * Resolves the session one update belongs to.
-   *
-   * A `session/load` reply omits `sessionId`, so during a load the driver adopts
-   * the first id the envelope names for the one session on that host; outside a
-   * load, ids match the one recorded from `session/new`.
-   */
-  private resolveUpdateSession(hostId: string, providerSessionId: string | undefined): ResidentSession | null {
-    if (providerSessionId) {
-      const byId = [...this.sessions.values()].find(
-        (session) => session.hostId === hostId && session.sessionId === providerSessionId,
-      );
-      if (byId) {
-        byId.identityResolve?.();
-        return byId;
-      }
-    }
-    const adoptable = [...this.sessions.values()].filter(
-      (session) => session.hostId === hostId
-        && (session.loading || session.sessionId === null),
-    );
-    if (adoptable.length === 1) {
-      const session = adoptable[0];
-      if (providerSessionId) {
-        session.sessionId = providerSessionId;
-      }
-      session.identityResolve?.();
-      return session;
-    }
-    return null;
-  }
-
   /** Runs one turn to its terminal signal and forwards its frames to `writer`. */
   private async dispatchTurn(
     host: ProcessHost,
@@ -589,6 +572,17 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
           providerSessionId,
           blockKey: active.blockKey,
         }));
+        // A PERMISSION_DENIED turn is rendered as the denied tool row it is;
+        // the leaked CANCELLED turn that follows owns no such row.
+        const denial = this.permissions.lastRejectFor(appSessionId);
+        for (const message of createCodebuddyTurnOutcomeMessages({
+          sessionId: appSessionId,
+          outcome: finalOutcome.outcome,
+          toolCallId: denial?.toolCallId ?? null,
+          toolName: denial?.toolName ?? null,
+        })) {
+          writer.send(message);
+        }
         if (finalOutcome.error) {
           writer.send({
             kind: 'error',

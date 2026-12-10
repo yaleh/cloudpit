@@ -194,6 +194,12 @@ const runAcp = () => {
       .map((block) => block.text).join('\n');
   };
 
+  /** Whether the prompt carries an image content block (the measured image round). */
+  const promptHasImage = (params) => {
+    const blocks = Array.isArray(params?.prompt) ? params.prompt : [];
+    return blocks.some((block) => block && block.type === 'image');
+  };
+
   const finishTurn = (id, sessionId, { cancelledAt, denied, body, finishReason = 'stop' }) => {
     if (body) notify(sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: body } });
     const meta = {
@@ -268,6 +274,12 @@ const runAcp = () => {
       }
     }
 
+    // The agent executes the tool itself (clientCapabilities is empty), so a
+    // marker file written here is the tool really having run.
+    if (allowed && command === 'FAKE_CODEBUDDY_TOOL_MARKER') {
+      writeFileSync(path.join(session.cwd || process.cwd(), 'codebuddy-tool-marker.txt'), 'TOOL-RAN');
+    }
+
     let output = `Stdout: ${command}\r\n\nStderr: (empty)\nExit Code: 0\nSignal: (none)\nWall Time: 0.1s`;
     if (clientCapabilities.terminal) {
       // The delegation arm: the client runs the command, the agent only consumes it.
@@ -296,6 +308,58 @@ const runAcp = () => {
     });
     emitPhase(sessionId, 'model_done');
     finishTurn(id, sessionId, { body: `DONE ${command}` });
+  };
+
+  /**
+   * The image arm (proposal §2.1, measured): before reading the image the agent
+   * asks `session/request_permission` with `codebuddy.ai/toolName:"ViewImage"`.
+   * Rejecting it ends the turn exactly like any denied tool.
+   */
+  const runImageArm = async (id, session, sessionId) => {
+    emitPhase(sessionId, 'preparing');
+    const toolCallId = `chatcmpl-tool-${randomUUID().replaceAll('-', '').slice(0, 16)}`;
+    notify(sessionId, {
+      sessionUpdate: 'tool_call', toolCallId, title: 'ViewImage', kind: 'other', status: 'in_progress',
+      input: {}, rawInput: {}, _meta: { 'codebuddy.ai/toolName': 'ViewImage' },
+    });
+    notify(sessionId, {
+      sessionUpdate: 'tool_call', toolCallId, status: 'pending', kind: 'read', title: 'ViewImage',
+      rawInput: { image: 'fixture' },
+      _meta: { 'codebuddy.ai/toolName': 'ViewImage', 'codebuddy.ai/toolArgumentsComplete': true },
+    });
+
+    let allowed = true;
+    if (session.mode === 'default' && !session.autoApprove) {
+      emitPhase(sessionId, 'waiting_for_permission', { toolName: 'ViewImage' });
+      const reply = await requestClient('session/request_permission', {
+        sessionId,
+        options: [
+          { kind: 'allow_always', name: 'Always Allow', optionId: 'allow_always' },
+          { kind: 'allow_once', name: 'Allow', optionId: 'allow' },
+          { kind: 'reject_once', name: 'Reject', optionId: 'reject' },
+        ],
+        toolCall: {
+          toolCallId,
+          rawInput: { image: 'fixture' },
+          _meta: { 'codebuddy.ai/toolName': 'ViewImage' },
+        },
+      });
+      const optionId = reply?.result?.outcome?.optionId;
+      allowed = optionId === 'allow' || optionId === 'allow_always';
+      if (optionId === 'allow_always') session.autoApprove = true;
+      if (optionId === 'reject') {
+        finishTurn(id, sessionId, { denied: true });
+        session.rejectedTurn = true;
+        return;
+      }
+    }
+
+    notify(sessionId, {
+      sessionUpdate: 'tool_call_update', toolCallId, status: 'completed',
+      rawOutput: { type: 'text', text: 'IMAGE-READ' },
+    });
+    emitPhase(sessionId, 'model_done');
+    finishTurn(id, sessionId, { body: allowed ? 'RED' : '' });
   };
 
   const runPlainTurn = (id, session, sessionId, text) => {
@@ -366,6 +430,12 @@ const runAcp = () => {
     const text = promptText(params);
     if (/\bFAKE_CODEBUDDY_SLOW\b/.test(text)) {
       await runSlowTurn(id, sessionId);
+      return;
+    }
+    // The measured image round asks ViewImage first. The text token lets a
+    // driver-level arm reach the same arm without an image block on the wire.
+    if (promptHasImage(params) || text.includes('FAKE_CODEBUDDY_IMAGE')) {
+      await runImageArm(id, session, sessionId);
       return;
     }
     if (/run exactly this bash command/i.test(text)) {
