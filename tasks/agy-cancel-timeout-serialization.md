@@ -2,7 +2,7 @@
 id: agy-cancel-timeout-serialization
 title: agy 超时/取消后的下一轮竞态：timeout 后等待 agent 完成 cancel 或对 "running prompt is being
   cancelled" 有界重试，禁止 cancel 窗口内写入第二个 prompt
-status: ready
+status: done
 labels:
   - gap
   - defect
