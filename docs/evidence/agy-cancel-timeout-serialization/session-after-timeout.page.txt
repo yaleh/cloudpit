@@ -1,0 +1,179 @@
+url=http://127.0.0.1:13245/session/dba60988-7b40-49f9-9d15-954d4458ad67
+foundSecondTurn=true
+
+Cloudpit
+Star
+Projects
+Conversations
+Ctrl
+K
+archguard
+2
+1
+2
+cantus
+0
+claudecodeui
+141
+7
+8
+lan
+6
+meta-cc
+36
+1
+plantuml-js
+0
+ppwr
+1
+quay
+67
+7
+2
+6
+quay-dogfood-goal030
+0
+1
+2
+2
+quay-fleet
+1497
+10
+2
+4
+.baseline-red-gap-busy-restart-e2e-environment-smoke-live-calls-wk-prod-anchor
+3
+.baseline-red-gap-suite-declared-memory-max-swallowed-by-shared-host-split-wk-prod-anchor
+3
+.baseline-red-gap-suite-verdict-green-on-oom-killed-incomplete-run-lands-on-11-percent-of-files-wk-prod-anchor
+3
+.baseline-red-gap-touches-relax-live-semantics-wk-prod-anchor
+3
+.baseline-red-gap-touches-relax-off-parity-predicate-wk-prod-anchor
+3
+@yalehwang/cloudpit
+14
+7
+8
+164c3087-A-0-mv95vsj6
+1
+164c3087-A-1-mv96lrkn
+1
+164c3087-B-0-mv95mjfj
+1
+164c3087-B-0-mv95vstg
+1
+164c3087-B-1-mv95mkav
+1
+164c3087-B-1-mv96lrx7
+1
+164c3087-C-0-mv95y7l2
+1
+164c3087-C-1-mv96og11
+1
+164c3087-D-0-mv95ya4s
+1
+164c3087-D-1-mv96pcf2
+1
+164c3087-E-0-mv96pbc6
+1
+164c3087-E-1-mv96xf93
+1
+57279cc1-A-0-mv96en5n
+1
+57279cc1-A-1-mv9782w8
+1
+57279cc1-B-0-mv96ft83
+1
+57279cc1-B-1-mv97858v
+1
+57279cc1-C-0-mv96g2ds
+1
+57279cc1-C-1-mv978ur1
+1
+57279cc1-D-0-mv96gfqf
+1
+57279cc1-D-1-mv978xtz
+1
+57279cc1-E-0-mv96uy5o
+1
+57279cc1-E-1-mv973x5q
+1
+99df08d8-A-0-mv9614p6
+1
+99df08d8-A-0-mv96axa9
+1
+99df08d8-A-1-mv96qjvj
+1
+99df08d8-A-1-mv975f9y
+1
+99df08d8-B-0-mv9615mh
+1
+99df08d8-B-0-mv96az37
+1
+99df08d8-B-1-mv96qql8
+1
+99df08d8-B-1-mv975gyb
+1
+99df08d8-C-0-mv9619ib
+1
+99df08d8-C-0-mv96b0p3
+1
+99df08d8-C-1-mv96qwz9
+1
+workspace
+2
+New Session
+Untitled Session
+1m
+Untitled Session
+1m
+Show all projects
+Cloudpit v3.1.0 – Open Source
+Untitled Session
+workspace
+Resident
+Chat
+Files
+Source Control
+Shell
+
+Shell is unavailable for resident sessions. Close resident mode to use it.
+
+Run exactly this shell command and wait for it to finish: sleep 8
+TXT
+2:27:56 AM
+U
+Antigravity
+run_command
+/
+sleep 8
+Error
+Error
+Created At: 2026-12-11T02:27:58+08:00 Completed At: 2026-12-11T02:28:00+08:00 Step was canceled
+2:27:56 AM
+Say exactly: AFTER_TIMEOUT_SECOND_TURN
+TXT
+2:28:00 AM
+U
+Antigravity
+
+Thought for a few seconds
+
+2:28:00 AM
+AFTER_TIMEOUT_SECOND_TURN
+MD
+Your inputs
+1
+Run exactly this shell command and wait for it to finish: sleep 8
+2
+Say exactly: AFTER_TIMEOUT_SECOND_TURN
+按你说的来；直接继续就行
+先等等，我再想想
+好，继续
+Suggest
+14K
+tokens
+56
+v4.1flash (google-official)
+Enter to send • Shift+Enter for new line • Tab to change modes • / for slash commands
