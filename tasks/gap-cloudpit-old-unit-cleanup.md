@@ -19,13 +19,13 @@ depends_on:
 前置条件：
 
 - `gap-cloudpit-systemd-live-migration` 已完成，`cloudpit-server.service` 为 active/enabled，`GET /health` 与 `GET /` 正常。
-- 观察窗已满足：至少 **24 小时**，且期间覆盖一次正常重启或健康巡检查；`NRestarts` 无异常增长，`journalctl --user -u cloudpit-server.service` 无重复启动失败。
+- 观察窗已满足：至少 **24 小时**，且期间覆盖一次正常重启或健康巡查；`NRestarts` 无异常增长，`journalctl --user -u cloudpit-server.service` 无重复启动失败。
 - 已确认 `~/.config/cloudpit`（新配置根）与 `~/.config/cloudpit/server.settings.json` 正在被使用；`~/.config/claudecodeui` 仍可能被 reply-suggestions/voice-realtime 的兼容读取使用。
 - 已确认 `~/.cache/cloudpit/tts` 是否存在；若任务 1 只做了「新路径优先、旧路径回退」，旧 `~/.cache/claudecodeui/tts` 可能仍被读取，不能删。
 
 清理范围：
 
-1. **旧 server unit**：先备份 `~/.config/systemd/user/claudecodeui-server.service` 与整个 `claudecodeui-server.service.d/` 到 `~/.local/state/cloudpit-migration-backup/<timestamp>/`（保留一个完整周期），再 `systemctl --user disable cloudclodeui-server.service`（若仍 enabled）、删除 unit 文件与 drop-in 目录、`daemon-reload`；确认 `systemctl --user list-unit-files` 不再列出旧 unit。
+1. **旧 server unit**：先备份 `~/.config/systemd/user/claudecodeui-server.service` 与整个 `claudecodeui-server.service.d/` 到 `~/.local/state/cloudpit-migration-backup/<timestamp>/`（保留一个完整周期），再 `systemctl --user disable claudecodeui-server.service`（若仍 enabled）、删除 unit 文件与 drop-in 目录、`daemon-reload`；确认 `systemctl --user list-unit-files` 不再列出旧 unit。
 2. **旧 local-TTS unit**：`claudecodeui-local-tts.service` 当前为 disabled。若仍在用，改名为 `cloudpit-local-tts.service`（安装新 unit、`daemon-reload`、按需 enable），再删除旧 unit；若已不再使用，直接删除旧 unit。两种路径都必须在 Evidence 写明依据。
 3. **空的旧 slice**：检查 `cloudcli-resident.slice`（旧 hardcode 名）与 `claudecodeui.slice`（按开发目录 basename 生成）。只有在 `systemctl --user list-units` 无活动 scope、`/proc/*/cgroup` 无引用、且没有脚本会重新创建时才删除对应 unit 文件；若开发目录仍叫 `claudecodeui`，`claudecodeui.slice` 保留并记录原因（它会被 `start-drivers-scoped.sh` 重新创建）。
 4. **明确不删**：`~/.config/claudecodeui`、`~/.cache/claudecodeui`、`~/.cloudcli` 及其中任何用户数据/配置/模型缓存；本任务只清理 systemd unit 文件与空 slice，不清理数据根。
