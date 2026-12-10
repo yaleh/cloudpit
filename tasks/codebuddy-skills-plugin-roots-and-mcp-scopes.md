@@ -68,3 +68,11 @@ depends_on: []
 - server/modules/providers/tests/provider.routes.test.ts
 - server/shared/tests/architecture-ratchet.baseline.json
 - scripts/suite-duration-baseline.tsv
+
+## Blocker
+
+**2026-12-10T18:42:35.493Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：AC 未全勾（checked 0/7，剩余未勾 7）——续做只需验证并勾选 AC
+- run_id：wk-prod-anchor
+- session_id：e4d153e2-3824-4f99-a2b9-bf0a8642bba5
