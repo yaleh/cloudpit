@@ -6,12 +6,10 @@ import React from 'react';
 import { initReactI18next } from 'react-i18next';
 import { test } from 'vitest';
 
-import PermissionRequestsBanner from '@/modules/chat-composer/composer/PermissionRequestsBanner';
-import PermissionContext from '@/modules/chat-session/context/PermissionContext';
-import { useChatRealtimeHandlers } from '@/modules/chat-session';
+import { PermissionRequestsBanner } from '@/modules/chat-composer';
+import { PermissionContext, useChatRealtimeHandlers, type SessionStore } from '@/modules/chat-session';
 import enChat from '@/modules/i18n/locales/en/chat.json';
 import type { ServerEvent, ProjectSession, PendingPermissionRequest } from '@/shared/types';
-import type { SessionStore } from '@/modules/chat-session';
 
 await i18next.use(initReactI18next).init({
   lng: 'en',

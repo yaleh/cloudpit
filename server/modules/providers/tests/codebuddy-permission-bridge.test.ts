@@ -62,11 +62,8 @@ const { createApprovalRequestsService } = await import(
 // The browser's own path: `chat.permission-response` through the real WebSocket
 // gateway. The always-allow arm decides through it rather than calling the
 // registry directly, so a scope dropped in that adapter reds the arm.
-const { handleChatConnection } = await import(
-  '@/modules/websocket/services/dispatch/chat-websocket.service.js'
-);
-const { connectedClients } = await import(
-  '@/modules/websocket/services/websocket-state.service.js'
+const { handleChatConnection, connectedClients } = await import(
+  '@/modules/websocket/index.js'
 );
 
 type Frame = Record<string, unknown>;
