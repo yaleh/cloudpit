@@ -1,7 +1,7 @@
 ---
 id: codebuddy-provider-m3-permission-bridge
 title: codebuddy provider M3：ACP 三选项权限请求接审批与无人值守拒绝
-status: todo
+status: ready
 labels:
   - feature
 parent: null
