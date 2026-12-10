@@ -4,6 +4,7 @@ import { ArrowDownIcon } from 'lucide-react';
 
 import { NextTaskBanner, useTasksSettings } from '@/modules/task-master';
 import { useWebSocket } from '@/shared/context/WebSocketContext';
+import { invalidateProjectFileIndex, resolveFileIndexProjectId } from '@/modules/file-tree';
 import { PermissionContext } from '@/modules/chat-session';
 import { MarkdownWorkspaceContext } from '@/modules/chat-session';
 import { api } from '@/shared/api';
@@ -154,6 +155,31 @@ function ChatInterface({
     markSessionIdle: onSessionIdle,
   } = useSessionProtectionActions();
 
+  // A turn just ended, so an agent may have written files since this tab read
+  // the project's flat file index. Mark it stale rather than fetching here: the
+  // next @-mention / palette activation pays one shared revalidation, and the
+  // currently open dropdown keeps its old list in the meantime. The project id
+  // is held as primitives so the idle callback stays stable across renders.
+  const sessionFileIndexProjectId = selectedSession?.__projectId ?? null;
+  const selectedFileIndexProjectId = selectedProject?.projectId ?? null;
+  const invalidateFileIndexForSession = useCallback(() => {
+    const projectId = resolveFileIndexProjectId(
+      { __projectId: sessionFileIndexProjectId },
+      { projectId: selectedFileIndexProjectId },
+    );
+    if (projectId) {
+      invalidateProjectFileIndex(projectId);
+    }
+  }, [sessionFileIndexProjectId, selectedFileIndexProjectId]);
+
+  const markSessionIdle = useCallback(
+    (sessionId: string | null | undefined) => {
+      onSessionIdle(sessionId);
+      invalidateFileIndexForSession();
+    },
+    [invalidateFileIndexForSession, onSessionIdle],
+  );
+
   const sessionStore = useSessionStore();
   const streamTimerRef = useRef<number | null>(null);
   const accumulatedStreamRef = useRef('');
@@ -232,7 +258,7 @@ function ChatInterface({
     externalMessageUpdate,
     newSessionTrigger,
     processingSessions,
-    onSessionIdle,
+    onSessionIdle: markSessionIdle,
     resetStreamingState,
     statusCheckSentAtRef,
     lastSeqRef,
@@ -825,7 +851,7 @@ function ChatInterface({
     // The send path marks a turn before the frame leaves the socket, so it needs
     // the other half of that pair: a send the server never took takes the mark
     // back, or the dock keeps claiming a turn that was never started.
-    onSessionIdle,
+    onSessionIdle: markSessionIdle,
     // The answer to the send that is in flight arrives as a socket frame; the
     // composer listens for the first one the server addresses to the session.
     subscribe,
@@ -1098,7 +1124,7 @@ function ChatInterface({
     lastSeqRef,
     statusCheckSentAtRef,
     onSessionProcessing,
-    onSessionIdle,
+    onSessionIdle: markSessionIdle,
     onWebSocketReconnect: handleWebSocketReconnect,
     requestLatestMessages,
     sessionStore,
