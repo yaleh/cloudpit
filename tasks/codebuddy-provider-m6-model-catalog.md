@@ -51,6 +51,7 @@ granularity: separate（`task-granularity-advice.js` 对候选 Touches 返回 `p
 - server/modules/providers/list/codebuddy/codebuddy.provider.ts
 - server/modules/providers/tests/codebuddy-model-catalog.test.ts (new)
 - server/modules/providers/tests/codebuddy-read-facets.test.ts
+- scripts/suite-duration-baseline.tsv
 
 ## Evidence
 
@@ -77,6 +78,7 @@ granularity: separate（`task-granularity-advice.js` 对候选 Touches 返回 `p
   - 真实目录之后再次 `POST /api/providers/sessions {"provider":"codebuddy","projectPath":"<isolated>/home/work/m6-catalog-project","model":"hy4std"}` → **201**（`sessionId:"cc96ed9a-b60e-49c9-a364-65e0c7df0d2c"`）。
 - 兄弟判据：`server/modules/providers/tests/codebuddy-read-facets.test.ts` 由原先「空目录 / clear 后 `OPTIONS=[]`」改为「恰好一条默认兜底行」后 13/13 pass；`codebuddy-contract.test.ts` 27/27 pass。声明进 Touches。
 - 架构棘轮：第一次落地时 `architecture-ratchet.test.ts` AC4 红（`codebuddy-host-driver.ts` 基线外→819 > 800）。把 session-result adopt（含 `models` 记录）抽到同目录新 helper `host/codebuddy-model-recording.ts` 后 driver 796 行；重跑 `architecture-ratchet.test.ts` 6/6 pass，`server-import-cycle-budget` 同批通过。新 helper 声明进 Touches。
+- AC7 基线覆盖（本轮 suite 唯一红因）：本任务新增 `server/modules/providers/tests/codebuddy-model-catalog.test.ts` 后 collected=566，而 committed `scripts/suite-duration-baseline.tsv` 只有 509 行 ⇒ 509/566=89.9% < 90%，`server/shared/tests/quay-test-script.test.ts` 的 AC7 红。按既有先例（dsh 的 `b91793f60`）在基线里补一行 `2722<TAB>server/modules/providers/tests/codebuddy-model-catalog.test.ts`（2722ms 取本轮 suite 的 `__PERFILE__ duration_ms`，按降序落位）⇒ 510/566=90.1%。单跑 `node --import tsx --test --test-name-pattern AC7 server/shared/tests/quay-test-script.test.ts` → tests 1 / pass 1 / fail 0；基线文件补进 Touches。
 - DoD 的页面 composer：前端读取的正是同一条 `GET /api/providers/codebuddy/models`；本次实测的是该接口的真实目录（17 行）与 `session/new` 记录链路，未单独截图页面渲染。`supportsFiles`/`supportsEffort` 仍未 evaluated。
 - 隔离实例证据 JSON 落在 worktree `tmp/codebuddy-model-catalog-isolated/179691020657517w3ia/evidence.json`（`tmp/` 为 gitignored；原始读数已在此处逐字粘贴，不依赖该文件存续）。
 - 该轴仍暗,理由:本次为运行期模型目录接线与冷启动兜底行，未改架构分层/依赖图，无可测 L_D/L_G 读数
