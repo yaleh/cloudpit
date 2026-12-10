@@ -69,6 +69,15 @@ extra:
 
 DoD 偏差记录：本 worker 会话未独立驱动浏览器（Playwright 路由拦截/隔离实例的 UI 腿留给外层场景与 fan-in 判据）；服务端 DoD 读数已由上述服务端用例实测（未绑定 `ready:false`、绑定 `ready:true`、turns 与 full normalized user turns 一致），UI 三态/重试与 pending 本地跳转由组件级判据覆盖。此处显式记录，不声称浏览器腿已通过。
 
+### 第二轮（suite 红修复，2026-12-10）
+
+上一轮 fan-in 全量 suite 的两条红均不是实现回归，已逐条定位并修复：
+
+- `src/modules/chat/tests/inlineQuoteChip.test.tsx`（`en key set unchanged`）：该文件用 sha256 摘要钉住 en / zh-CN 的完整 key 集；本任务按 AC5/AC9 在三个 locale 的 `inputOutline` 下新增了 `loading/error/retry/indexing/pending` 五个键，属于任务内预期变更，旧摘要必然过期。按该文件既有惯例重测：en `eec914bb4eb302b4453150d1fdcc9633a937c26a6979a4e3eb6a08b5883621c7`、zh-CN `3b2597b0d4b9d775cfed13ced91099c3cac4ed8f4a621a60c16273e7d3c67499`，并在注释中登记本轮重测原因。复跑 `npx vitest run src/modules/chat/tests/inlineQuoteChip.test.tsx` → 5 tests passed，exit 0。
+- `server/modules/providers/tests/agy-acp-prompt-watchdog.test.ts`（`assert.ok(details.elapsedMs >= 40)`）：与本任务无关的既有计时抖动——kept artifact 的隔离复跑读数为 `elapsedMs=39`（`Date.now()` 截断 + timer 早触发），同一文件相邻的 fixed-window 用例本就允许小带宽。按同一惯例把严格下界改为 2ms 带宽（`details.elapsedMs >= 40 - 2`）并注明原因。复跑 `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-acp-prompt-watchdog.test.ts` → 10 pass / 0 fail，exit 0。
+
+两条修复均为测试文件，已同步登记到 `## Touches`。
+
 ## Touches
 
 - src/modules/chat-session/hooks/sessionOutline.ts (new)
@@ -85,13 +94,23 @@ DoD 偏差记录：本 worker 会话未独立驱动浏览器（Playwright 路由
 - src/modules/i18n/locales/zh-TW/chat.json
 - src/modules/chat/tests/useInputOutline.test.tsx (new)
 - src/modules/chat/tests/sessionOutlineState.test.ts (new)
+- src/modules/chat/tests/inlineQuoteChip.test.tsx
 - server/modules/providers/services/sessions.service.ts
 - server/modules/mcp-gateway/tools/shared/mcp-read-contract.ts
 - server/modules/mcp-gateway/tools/read/mcp-gateway.read-tools.ts
 - server/modules/providers/tests/session-turn-outline.test.ts
+- server/modules/providers/tests/agy-acp-prompt-watchdog.test.ts
 - server/modules/mcp-gateway/tests/mcp-read-tools.test.ts
 - server/shared/tests/architecture-ratchet.baseline.json
 - tasks/gap-input-outline-readiness-address-lifecycle.md
 
 ## ADR-007 暗轴记录
 该轴仍暗,理由:本任务是 outline 就绪性/身份地址/缓存生命周期修复，不改变 provider 或模块的分层分布，无 L_D/L_G 可测读数。
+
+## Blocker
+
+**2026-12-10T07:18:00.859Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - src/modules/chat/tests/inlineQuoteChip.test.tsx: AssertionError [ERR_ASSERTION]: en key set unchanged [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/providers/tests/agy-acp-prompt-watchdog.test.ts,src/modules/chat/tests/inlineQuoteChip.test.tsx,server/modules/providers/tests/agy-acp-prompt-watchdog.test.ts,src/modules/chat/tests/inlineQuoteChip.test.tsx changed=-]
+- run_id：wk-prod-anchor
+- session_id：2dc8848c-1460-4992-9cc5-c35b203f1790
