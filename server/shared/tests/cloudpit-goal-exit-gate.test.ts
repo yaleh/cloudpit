@@ -187,6 +187,14 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   // together, exactly as the recorded-change contract requires; the AC-394
   // cycle groups are unchanged (`sccs=[]`).
   'modules/providers/list/codebuddy',
+  // TWENTY-SEVENTH RECORDED CHANGE (2026-12-10,
+  // codebuddy-provider-m2-resident-acp): the resident ACP wire subpackage
+  // (`acp/`) and the one-process-per-session driver subpackage (`host/`).
+  // The direction is one-way (root -> host -> acp -> shared, host -> the
+  // shared provider leaves), so no SCC is added; registered here and in the
+  // JSON together.
+  'modules/providers/list/codebuddy/acp',
+  'modules/providers/list/codebuddy/host',
   'modules/providers/list/codebuddy/sessions',
   'modules/providers/list/cursor',
   'modules/providers/list/opencode',

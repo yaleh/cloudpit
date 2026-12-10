@@ -412,6 +412,18 @@ const MANIFEST_PIN: readonly string[] = [
   // `directoryManifest` and `nodeCount` rise by two (118 -> 120).
   'modules/providers/list/codebuddy',
   'modules/providers/list/codebuddy/sessions',
+  // TWENTY-EIGHTH RECORDED CHANGE (2026-12-10, codebuddy-provider-m2-resident-acp):
+  // the resident ACP path adds two subpackages. `acp/` is the wire vocabulary
+  // (process owner, JSON-RPC connection, update normalization) and `host/` is
+  // the one-process-per-session driver plus its session-state leaf. Both are
+  // registered under AC-394 (c)'s escape hatch: `acp/` points at
+  // `providers/shared/base` and `server/shared/**`; `host/` imports `acp/`,
+  // `providers/shared/base`, `modules/session-hosts` and `server/shared/**`
+  // one-way; the package root imports `host/` — nothing points back at the
+  // root, so no SCC member is added and every cycle group is untouched.
+  // `directoryManifest`/`nodeCount` rise 120 -> 122.
+  'modules/providers/list/codebuddy/acp',
+  'modules/providers/list/codebuddy/host',
   'modules/providers/list/cursor',
   'modules/providers/list/opencode',
   // TWENTY-FOURTH RECORDED CHANGE (2026-12-08, agy-provider-m1-read-facets):
