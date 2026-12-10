@@ -51,14 +51,14 @@ Extract a shared ACP transport/connection base (server/modules/providers/shared/
 - host-driver `run`（8/132）→ 共享 `runResidentTurn`（`shared/base/resident-turn-run.ts`），provider 只传 label 与 `*_HOST_NOT_STARTED` code + 自身私有动词。
 
 ## 验证记录
-- `npx tsc --noEmit -p server/tsconfig.json`：干净（无输出）。
+- `npx tsc --noEmit -p server/tsconfig.json`：干净（无输出；merge develop 后复跑仍干净）。
 - provider 测试全量：`npx tsx --tsconfig server/tsconfig.json --test --test-concurrency=8 server/modules/providers/tests/*.test.ts` → tests 1131, pass 1125, fail 0, skipped 6。
 - ACP transport 定向集（agy ceiling/watchdog/cancel、codebuddy ceiling/resident/reject/model-catalog/commands、agy resident/acp）→ 61 pass / 0 fail。
-- `server/shared/tests/architecture-ratchet.test.ts` + `server/shared/tests/server-import-cycle-budget.test.ts` → 20 pass / 0 fail（新文件均 <800 行、无 module-level 可变状态、shared/base 已在既有 manifest 内）。
+- `server/shared/tests/architecture-ratchet.test.ts` + `server/shared/tests/server-import-cycle-budget.test.ts` → 20 pass / 0 fail（merge develop 后复跑；新文件均 <800 行、无 module-level 可变状态、shared/base 已在既有 manifest 内）。
 - 净删除 779 行（9 个既有文件 202 insertions / 981 deletions，另有 4 个共享新文件）。
 
 ## ADR-007
-- L_G server-import-cycle-budget: cycles=0, unresolvedInternal=17, staticFileEdges=3227, dynamicFileEdges=4
+- L_G server-import-cycle-budget: cycles=0, unresolvedInternal=17, staticFileEdges=3228, dynamicFileEdges=4
 
 ## AC
 - [x] `.quay/routine-findings.jsonl` 中 finding `dup-agy-codebuddy-acp-transport-fork`（routine `architecture-analysis`，runId `architecture-analysis-1796944839929`）所描述的问题被复核并处置
