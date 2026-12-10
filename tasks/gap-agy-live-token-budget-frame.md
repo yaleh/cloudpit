@@ -27,12 +27,12 @@ extra:
 
 ## AC
 
-- [ ] `server/modules/providers/tests/agy-resident-acp.test.ts` 现有 `frame.status === 'usage'` 断言保留不删，并新增：同一帧集合里存在 `kind === 'status' && text === 'token_budget'` 的帧。
-- [ ] 新增断言：`used === 0` 的 `usage_update` **不产生任何** `token_budget` 帧（在归一化层断言：`normalizeAgyAcpUpdate({sessionUpdate:'usage_update', used:0, size:1048576}, opts).filter(m => m.text === 'token_budget')` 长度为 0，**且** `status:'usage'` 帧仍为 1 条）。此条不得靠客户端去重实现。
-- [ ] 新增断言：`used > 0` 时 `tokenBudget.used` 等于同轮 `session/prompt` 结果的 `usage.totalTokens`，`tokenBudget.total` 等于该帧的 `size`，`tokenBudget.breakdown.input + breakdown.output === tokenBudget.used`。用 `08-acp-zeroframe-timing.jsonl` 的 11288 / 12068 / 12132 三组实测值表驱动，任一不符即失败。
-- [ ] 新增断言：`usage_update` 只有 `used` 没有 `size` 时，`tokenBudget.total` 退回 `resolveContextWindow()`（`160000`）且不编造百分之百占用率——即 `total` 存在而 `used/total` 不写成 1。
-- [ ] `src/modules/chat/tests/tokenBudgetSessionScope.test.tsx` 加 agy 一例：非当前会话的 `token_budget` 不覆盖当前会话的 chip（沿用现有两个用例的形状，provider 改成 `agy`）。
-- [ ] `bash scripts/with-memory-cap.sh npx tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test --test-concurrency=2 server/modules/providers/tests/agy-resident-acp.test.ts server/modules/providers/tests/agy-contract.test.ts server/modules/providers/tests/agy-acp-thinking-block.test.ts` exit 0，`npx vitest run src/modules/chat/tests/tokenBudgetSessionScope.test.tsx` exit 0，`npm run typecheck` exit 0。
+- [x] `server/modules/providers/tests/agy-resident-acp.test.ts` 现有 `frame.status === 'usage'` 断言保留不删，并新增：同一帧集合里存在 `kind === 'status' && text === 'token_budget'` 的帧。
+- [x] 新增断言：`used === 0` 的 `usage_update` **不产生任何** `token_budget` 帧（在归一化层断言：`normalizeAgyAcpUpdate({sessionUpdate:'usage_update', used:0, size:1048576}, opts).filter(m => m.text === 'token_budget')` 长度为 0，**且** `status:'usage'` 帧仍为 1 条）。此条不得靠客户端去重实现。
+- [x] 新增断言：`used > 0` 时 `tokenBudget.used` 等于同轮 `session/prompt` 结果的 `usage.totalTokens`，`tokenBudget.total` 等于该帧的 `size`，`tokenBudget.breakdown.input + breakdown.output === tokenBudget.used`。用 `08-acp-zeroframe-timing.jsonl` 的 11288 / 12068 / 12132 三组实测值表驱动，任一不符即失败。
+- [x] 新增断言：`usage_update` 只有 `used` 没有 `size` 时，`tokenBudget.total` 退回 `resolveContextWindow()`（`160000`）且不编造百分之百占用率——即 `total` 存在而 `used/total` 不写成 1。
+- [x] `src/modules/chat/tests/tokenBudgetSessionScope.test.tsx` 加 agy 一例：非当前会话的 `token_budget` 不覆盖当前会话的 chip（沿用现有两个用例的形状，provider 改成 `agy`）。
+- [x] `bash scripts/with-memory-cap.sh npx tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test --test-concurrency=2 server/modules/providers/tests/agy-resident-acp.test.ts server/modules/providers/tests/agy-contract.test.ts server/modules/providers/tests/agy-acp-thinking-block.test.ts` exit 0，`npx vitest run src/modules/chat/tests/tokenBudgetSessionScope.test.tsx` exit 0，`npm run typecheck` exit 0。
 - [ ] 在运行中的页面上跑一轮 agy 会话，chip 从历史值切到 ~12K–49K 区间且不闪 0，截图存 `tmp/` 并贴进 Evidence；该行只能由人 yale 写入（待外部）
 
 ## DoD
@@ -51,4 +51,11 @@ extra:
 
 ## Evidence
 
-（落地时回填：`usage_update` → `token_budget` 的帧级读数、08 号日志三组表驱动断言输出、真实三轮的 WS 帧序列。）
+（落地回填，2026-12-10 22:25）
+
+- 归一化层：`usage_update` 先产出原 `status:'usage'` 帧（形状未动）；`used !== 0` 时再**追加**一条 `kind:'status', text:'token_budget'` 帧；`used === 0` 只保留原帧、不产生预算帧。映射 `{used, size}` → `{used, total: size ?? resolveContextWindow(), inputTokens: used, outputTokens: 0, breakdown:{input: used, output: 0}}`（帧只带总量，不编造拆分）。
+- 表驱动（源 `docs/evidence/agy-token-usage/08-acp-zeroframe-timing.jsonl`，测试运行时直接读该文件）：11288 / 12068 / 12132 三轮——帧 `used` == 同轮 `result.usage.totalTokens`，`tokenBudget.total` == 帧 `size` 200000，`breakdown.input + breakdown.output == tokenBudget.used`；缺 `size` 时 `total == 160000` 且 `used/total != 1`。
+- 套件读数：AC 指定的三个文件 tests 29 / pass 29 / fail 0；旁证 `server/modules/providers/tests/agy-*.test.ts` 25 个文件 tests 160 / pass 160 / fail 0；`npx vitest run src/modules/chat/tests/tokenBudgetSessionScope.test.tsx` 5 passed（含新增 agy 两例）；`npm run typecheck` exit 0。
+- 真实三轮 WS：**本轮未取得（DoD 不写成已达成）**。2026-12-10 22:24 用真实 `agy acp`（1.5.28，`probe2.mjs`，`PROBE_CWD=/tmp`）重放：三轮 `session/prompt` 全部返回 `⚠ Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 81h0m26s.`，`result.usage = null`，没有任何 `used>0` 的 `usage_update`。同次 `session/new` 只 advertise 四个 `gemini-4-hydrogen-*` id，`set_model v4.1flash` 回 `-32602 Unknown model ID`，与 08 日志当时的 21 模型目录（含 gateway 路由的 `qwen3.8-omni-flash` / `v4.1flash`）不一致。因此 DoD 要求的「同一连接 total 全为 200000」在本机当前状态下不可复现；WS 帧序列与页面 chip 两段留待 yale 在配额恢复后实测（对应 AC 第 7 行，待外部）。
+- 详细落地读数已写入 `docs/evidence/agy-token-usage/README.md` §五。
+- 该轴仍暗,理由:本条只改 agy ACP 归一化帧与相关测试，未改变模块/依赖图读数，故无 L_D/L_G 实测可记。
