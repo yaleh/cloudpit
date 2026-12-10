@@ -1,0 +1,62 @@
+---
+id: codebuddy-reject-settles-tool-row
+title: codebuddy 拒绝/中断后工具行必须终结（即时 denied result + turn-end open-tool sweep +
+  turnInterrupted）
+status: todo
+labels:
+  - gap
+  - defect
+parent: null
+children: []
+extra:
+  schema: execution
+depends_on:
+  - codebuddy-resident-apply-selection
+---
+## Proposal
+
+现场读数：会话 `cb4cc44a-3600-4719-b042-419b3ab5536f` 的 transcript 有 29 条 `function_call` / 28 条 `function_call_result`；最后一条 Bash `chatcmpl-tool-ae832a4a06d28e52` 没有 result。用户在 23:01:36 reject，CodeBuddy 23:01:39 以 `stopReason: cancelled` 收尾，CLI 日志写 `SDK requested interrupt, permission denials: 0`；页面侧栏已 idle，但 Bash 行仍显示 Running，计时到 469.6s。截图：`tmp/codebuddy-review/codebuddy-session-stuck-tool-row.png`。
+
+机制：`createCodebuddyTurnOutcomeMessages()` 只在 `outcome === 'PERMISSION_DENIED'` 时生成 denied `tool_result`（`server/modules/providers/list/codebuddy/acp/codebuddy-acp-normalize.ts:355-374`）；这次真实 reject 被 CodeBuddy 归为 interrupt/CANCELLED，于是没有行。`lastRejectFor()` 又是 session 级（`server/modules/providers/list/codebuddy/acp/codebuddy-permission-bridge.ts:267-279`），不区分 turn。`fetchHistory` 忽略 `options.running`（`server/modules/providers/list/codebuddy/sessions/codebuddy-sessions.ts`），Claude 已有 `readInterruptedTurn`（`server/modules/providers/list/claude/claude-sessions.provider.ts:1134-1160`）可复用；`server/modules/providers/services/sessions.service.ts:817-822` 的 direct 路径还漏传 `running`（cache 路径 `:790-801` 已传）。
+
+本任务把“拒绝 / 中断 / 进程死”三种终止都变成可见且可持久化的工具行，不允许再出现永久 Running。
+
+<!-- dedup-ref -->
+- 与 `codebuddy-provider-m3-permission-bridge`（done）不同：M3 建三选项映射与无人值守拒绝；本条负责拒绝之后的行终结、turn 归属与历史读面。
+- 与 `codebuddy-provider-m2-resident-acp`（done）不同：M2 的 cancel 只保证进程存活与下一轮可用；本条保证 UI 行与历史行一致。
+- 与 Claude 的 `readInterruptedTurn` 同机制但不同 provider；本条复用其契约，不改 Claude 行为。
+
+## AC
+
+- [ ] fake ACP reject 臂：fake 发 `session/request_permission`，客户端 decision `{allow:false}`；prompt 结果故意是 `stopReason:'cancelled'` 且 `_meta.outcome:'CANCELLED'`（不是 PERMISSION_DENIED）。断言 writer 上恰有一条 `tool_result`，`toolId` 等于请求的 `toolCallId`、`isError:true`、content 含 `Permission denied`；turn 结束不再补第二条；`allPending()=0`。
+- [ ] `tool_call_update` 终态臂：fake 发 `{status:'cancelled'}` / `{status:'error'}` 的同 id 更新；断言归一化产出 `tool_result`（isError）而不是继续 `tool_use`，且该 id 从 open 集合移除。
+- [ ] turn-end 扫尾臂：fake 发一个 `tool_call` 后直接回 `end_turn`，不发 result；断言 driver 在该轮 `complete` 前补一条 `tool_result`，`isError:true`，content 含 `No result recorded`，且只有一条。
+- [ ] 历史读面臂：构造 transcript 末尾为未配对 `function_call`；`fetchHistory(...,{running:false})` 断言 `turnInterrupted={toolUseId,reason:'transcript-ended-mid-tool-call'}`；`running:true` 时为 null。`sessions.service.ts` 的 direct 路径也传 `running`（cache 路径已传）。
+- [ ] 前端臂：给定 `turnInterrupted`，工具行渲染为 interrupted/error，不再显示 Running；计时器停止；刷新后同读数。新测试文件断言消息投影与 `ToolRenderer` 的实际 DOM 文本/状态。
+- [ ] turn 归属臂：turn 1 发生一次 reject；turn 2 正常结束且无拒绝；断言 turn 2 不产生 denied `tool_result`，turn 1 的 id 不被复用/错配。把 session 级 `lastRejectFor()` 作为唯一来源的实现会让该臂红。
+- [ ] `npm run typecheck` exit 0；`codebuddy-permission-bridge` / `codebuddy-resident-acp` / `codebuddy-read-facets` / `architecture-ratchet` / `server-import-cycle-budget` 全绿。
+- [ ] 负控制：删掉即时 denied 或 turn-end 扫尾，AC1/AC3 必须红；恢复后全绿。
+
+## DoD
+
+真实 app + 真实 codebuddy：在 `default` 模式发一条会触发 Bash 的 prompt，点 Deny；2 秒内该工具行必须变成 denied（不是 Running），turn 结束，计时停止；刷新页面后仍显示 denied/interrupted，而不是 Running。再发一轮，用 abort 取消正在运行的工具，断言该行同样被终结，进程仍存活可接下一轮。把页面读数、截图、transcript/codebuddy 日志贴进 Evidence。仅 fake 绿不算达成。
+
+## Touches
+
+- tasks/codebuddy-reject-settles-tool-row.md (self)
+- server/modules/providers/list/codebuddy/acp/codebuddy-permission-bridge.ts
+- server/modules/providers/list/codebuddy/acp/codebuddy-acp-normalize.ts
+- server/modules/providers/list/codebuddy/host/codebuddy-host-driver.ts
+- server/modules/providers/list/codebuddy/host/codebuddy-host-session-state.ts
+- server/modules/providers/list/codebuddy/sessions/codebuddy-sessions.ts
+- server/modules/providers/services/sessions.service.ts
+- server/modules/providers/tests/codebuddy-permission-bridge.test.ts
+- server/modules/providers/tests/codebuddy-resident-acp.test.ts
+- server/modules/providers/tests/codebuddy-read-facets.test.ts
+- server/modules/providers/tests/codebuddy-reject-settlement.test.ts (new)
+- server/modules/providers/tests/fixtures/fake-codebuddy.mjs
+- src/modules/chat-session/hooks/useChatRealtimeHandlers.ts
+- src/modules/chat-session/hooks/useChatMessages.ts
+- src/modules/chat/tools/ToolRenderer.tsx
+- src/modules/chat/tests/toolInterruptedRow.test.tsx (new)
+- scripts/suite-duration-baseline.tsv
