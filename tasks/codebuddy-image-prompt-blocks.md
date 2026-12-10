@@ -1,7 +1,7 @@
 ---
 id: codebuddy-image-prompt-blocks
 title: codebuddy resident 图片投递：把 options.images 变为 ACP image block，并接通 ViewImage 策略
-status: ready
+status: done
 labels:
   - gap
   - defect
