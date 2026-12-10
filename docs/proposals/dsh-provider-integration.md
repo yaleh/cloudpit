@@ -176,3 +176,73 @@ fixture 与 fake harness：
 - fake 的 prompt/工具/权限负载是测试替身，不是实测行为；它只保证 wire 形状与已测方法一致。
 - 真实外部 DSH 的凭据级行为（prompt、权限批准、刷新、跨重启）留给 M3 的真实 app 验收；在拿到真实读数之前，不得把它们写成 measured。
 - fixture 中没有任何凭据、账户标识或主机路径；会话 id 为一次性随机值，cwd 与 temp 路径均已替换为占位符。
+
+---
+
+## 9. M3 真实 app 验收读数（2026-12-10，AC-499）
+
+**环境。** 隔离实例的数据根是 `<worktree>/tmp/dsh-provider-real-app-acceptance/run-1796906634957`，
+独立 `HOME` / `CLOUDPIT_HOME` / `DATABASE_PATH` / XDG 根与**每 run 独立的 `DSH_HOME`**；
+端口 `3563`（OS 分配的临时端口，非生产）。真实包 `@deepseek-ai/dsh@0.2.2-rc.5`（`npx`，
+`--profile acp`）。凭据由 `DSH_ACCEPTANCE_API_KEY` 一次性提供，只复制进隔离的
+`<DSH_HOME>/.credentials.yaml`（0600），真实 `~/.dsh` 与 `~/.config/cloudpit` 未改动；
+验收结束删除隔离根。`/health` 的 `buildSha` 与被测 worktree HEAD 相同
+（`63a11dfec89f1c3cb8a1a7ab9d55f7cb60f00666`），陈旧构建不能冒充。
+
+**实测链（原始读数见 `tmp/dsh-provider-real-app-acceptance/evidence.json`）：**
+
+- 会话创建：app id `ca99d540-fa42-4cd3-864b-5e3130facde2`，native id
+  `f32fe353-6767-44f5-8e91-315a3bef0125`，`lifecycle_mode:"resident"`；侧栏会话菜单读作
+  resident（有 **Close resident mode**，无 **Convert to resident**），并提供
+  **Copy DeepSeek session ID**。
+- allow 轮：真实 Bash 工具 `touch <marker>` 在只读沙箱被拒后，用
+  `sandbox_permissions:"workspace-write"` 升级；权限卡选 **Allow once** 后命令执行，文件生成。
+- reject 轮：同样的升级请求，权限卡选 **Deny**；界面行是
+  `Error: the user rejected escalating this command …`，且 `reject-marker.txt` 不存在。
+- reject 后一轮：正文完整可见（`AFTER_REJECT_*`），说明被拒的是工具而非下一轮。
+- 跨进程 resume（此前 not-evaluated，本轮首次实测）：关闭 resident host（`closeReason:"user"`）
+  后再发一轮，新 host 以存储的 native id 走 `session/resume`，**native id 不变**，
+  `AFTER_RESUME_*` 正常返回。
+- 刷新：页面 reload 后 composer 仍为 DeepSeek
+  （`Type / for commands, @ for files, or ask DeepSeek anything...`）；持久化转写未挂载（见下），
+  `/api/providers/sessions/:id/messages` 返回 0 条。
+- 三方一致：UI 复制出的 id = 孤立 DB 的 `provider_session_id` = journal 文件名 =
+  `f32fe353-6767-44f5-8e91-315a3bef0125`；同步器把同一路径写进 `sessions.jsonl_path`，
+  转写 86 行，slug 由**会话项目目录**产生；DB `lifecycle_mode="resident"`。
+- 清理：关闭实例 3 s 后两个 resident ACP pid（`392826`、`405608`）均消失；
+  `preRunAcpPids` 与 `postRunAcpPids` 都是空。
+- 截图（`tmp/dsh-provider-real-app-acceptance/`）：`session-create.png`、`permission-allow.png`、
+  `permission-reject.png`、`resume-refresh.png`。
+
+**验收期间发现并修掉的一个接线缺口（本任务内）：**
+
+- **跨进程 resume 丢失会话**：`DshHostDriver.startResidentSession` 打开新 host 时没有把
+  会话行已存的 native id 带进 binding，`bind` 拿到 `null` 后走 `session/new`，用一条**新**会话
+  静默替换用户历史。改为从 `launch.context.resolveProviderSessionId(appSessionId)` 读入
+  `pendingLaunches` 并在 `bind` 使用；HTTP provider 门补上 `dsh` 词表项（否则真实 app 连
+  会话行都建不出来）。
+
+**仍是 not-evaluated（不得当成已支持；本任务不把它们改成 true）：**
+
+- 文件/资源类附件（`supportsFiles` 保持 **false**）。
+- 真实 usage 行（`supportsTokenUsage` 保持 **false**）。
+- `session/load` / forking（`supportsSessionForking` 保持 **false**）。
+- 自定义模型（`supportsCustomModels` 保持 **false**）。
+- `allow_always` / 会话级白名单：只测单次 allow/reject。
+- zstd journal 内容解码：只读 `compression:none`。
+- **持久化转写读面未挂载**：M3 的 `DshTranscriptHistoryProvider` /
+  `DshTranscriptSessionSynchronizer` 作为叶子存在，但注册表 provider 仍挂 M1 的
+  `DshSessionsProvider`（`fetchHistory` 恒空），所以刷新后的 DSH 会话不渲染历史消息；
+  本轮如实记录，不冒充已支持。
+- DeepSeek 官方账号身份/刷新：本轮用的是一次性提供的 Messages 兼容凭据。
+
+**复跑：**
+
+```bash
+DSH_ACCEPTANCE=1 DSH_ACCEPTANCE_API_KEY=<credential> DSH_ACCEPTANCE_BASE_URL=<messages-root> \
+  npx tsx --tsconfig server/tsconfig.json --test \
+  server/modules/providers/tests/dsh-real-app-acceptance.test.ts
+```
+
+没有 `DSH_ACCEPTANCE=1` 或没有凭据时，真实 app 那条 arm 以 `not-evaluated (待外部): <原因>`
+跳过；capability/model/route 三条仍会执行。
