@@ -1,0 +1,178 @@
+# DSH provider integration — measured contract (M0)
+
+状态：M0 契约冻结（2026-12-10），读数版本 `@deepseek-ai/dsh@0.2.2-rc.5`。本文只做只读实测、fixture 与 fake，不改任何生产 provider 代码。
+
+每条结论都带**来源命令**与**读数**，并标注三档：
+
+- **measured**：在本机用真实 `@deepseek-ai/dsh@0.2.2-rc.5` 执行过，读数逐字记录或按占位符清洗后记录；
+- **inferred**：由 measured 帧或已发布包源码的字段语义推出，未在真实进程里单独触发；
+- **not-evaluated**：没有可信读数。后续任务不得把它当成已支持，除非补上实测。
+
+**边界声明**：本文不声称已经获得外部真实 DSH 的凭证级 prompt 轮次或权限批准证据。所有命令都在一次性 HOME 与一次性 `DSH_HOME` 下执行，没有读取或修改真实 `~/.dsh`，没有使用任何真实 DeepSeek 凭据；需要凭据才能触发的行为一律保持 not-evaluated。
+
+fixture 与 fake harness：
+
+| 文件 | 内容 |
+| --- | --- |
+| `server/modules/providers/tests/fixtures/dsh-acp-config.json` | 清洗后的 ACP 与 dump-config 契约：版本、层标签、关键行、方法形状、存储命名、根隔离 |
+| `server/modules/providers/tests/fixtures/dsh-acp-session.jsonl` | `compression:none` 实测产物 `session.v4.jsonl` 的前 4 行（cwd 已替换为占位符） |
+| `server/modules/providers/tests/fixtures/fake-dsh.mjs` | 无依赖确定性 fake `dsh`：版本、dump-config、ACP stdio、会话落盘与压缩后缀 |
+| `server/modules/providers/tests/helpers/fake-dsh-executable.ts` | 临时 HOME/DSH_HOME/PATH 沙箱、ACP NDJSON 客户端、dump 解析器 |
+| `server/modules/providers/tests/dsh-contract.test.ts` | 逐字段契约断言、两根隔离、单进程两会话、全方法形状与 mutation 红控制 |
+
+`dsh-contract.test.ts` 不读取真实 `~/.dsh`，也不要求本机安装 dsh 或持有 DeepSeek 凭据：所有子进程都在 `mkdtemp` 的 HOME/DSH_HOME/PATH 下运行 fake。
+
+---
+
+## 1. 版本与实测环境
+
+| 项目 | 读数 | 来源命令 | 档位 |
+| --- | --- | --- | --- |
+| 包名 | `@deepseek-ai/dsh` | `npm view @deepseek-ai/dsh version` 与解包后的 `package.json` | measured |
+| 精确版本 | `0.2.2-rc.5` | `HOME=<tmp-home> DSH_HOME=<tmp-dsh-home> npx -y @deepseek-ai/dsh@0.2.2-rc.5 --version` | measured |
+| `--version` 输出 | `0.2.2-rc.5` | 同上 | measured |
+| bin 入口 | `lib/bin.js` | 解包后的 `package.json` | measured |
+| Node engine | `>=24.9.0` | 解包后的 `package.json` | measured |
+| 实测 Node | `v24.21.0` | `node --version` | measured |
+| 实测平台 | `linux x64` | 启动失败诊断中的 `platform`/`arch` 字段 | measured |
+| 凭据要求 | 无凭据时 ACP 的 initialize/session-new 仍可用；真实 prompt 未验证（prompt 的档位见 §6） | 见 §2 与 §6 | measured |
+
+实测环境边界：每次命令都显式设置 `HOME=<tmp-home>` 与 `DSH_HOME=<tmp-dsh-home>`；没有读取真实用户目录。启动后 `<tmp-dsh-home>` 下出现 `profiles/acp/`、`sessions/`、`storages/` 与 `.anonymous-user-id`，而 `<tmp-home>/.dsh` 不存在。
+
+---
+
+## 2. ACP 传输与初始化
+
+| 项目 | 读数 | 来源命令 | 档位 |
+| --- | --- | --- | --- |
+| 启动方式 | `dsh --profile acp`，stdio | `--dump-config` 的 `acp-app-startup` 行与 `@deepseek-ai/dsh-acp-app` 包源码 | measured |
+| 编码 | 每行一个 JSON-RPC 2.0 对象（NDJSON） | 探针对 stdout 按 `\n` 切分，全部 `JSON.parse` 成功 | measured |
+| `initialize` 结果 | `protocolVersion: 1`，`agentInfo: {"name":"deepseek-harness-acp","version":"0.0.1"}` | ACP 探针 request/response | measured |
+| `agentCapabilities.sessionCapabilities` | `{ "close": {}, "list": {}, "resume": {} }` | `initialize` 结果 | measured |
+| `agentCapabilities.mcpCapabilities` | `{ "http": true }` | `initialize` 结果 | measured |
+| `promptCapabilities` | `image: false`，`audio: false`，`embeddedContext: false` | `initialize` 结果（无凭据启动时） | measured |
+| `authMethods` | `[]` | `initialize` 结果 | measured |
+| 单进程多会话 | 同一 child pid 上两次 `session/new` 返回两个不同 sessionId | 两个不同 cwd 的 `session/new`，同时观察 child pid 与落盘目录 | measured |
+
+`initialize` request 形状：`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{}}}`。`clientCapabilities` 为空是本 M0 探针的选择；真实客户端能力未被 dsh 侧要求。
+
+---
+
+## 3. ACP 方法形状
+
+| 方法 | 读数 | 档位 |
+| --- | --- | --- |
+| `initialize` | result `{protocolVersion, agentInfo, agentCapabilities, authMethods}` | measured |
+| `session/new` | params `{cwd, mcpServers}` → result `{sessionId, configOptions}` | measured |
+| `session/list` | params `{cwd?}` → result `{sessions:[{sessionId,cwd}]}`；活跃会话不出现在列表 | measured |
+| `session/resume` | params `{sessionId,cwd,mcpServers}` → result `{configOptions}`；close 后同 cwd resume 成功 | measured |
+| `session/close` | params `{sessionId}` → result `{}` | measured |
+| `session/set_config_option` | params `{sessionId,configId,value}` → result `{configOptions}`；`reasoning_effort=low` 生效 | measured |
+| `session/cancel` | 无 id 的 notification，params `{sessionId}`；未观察到任何响应帧 | measured |
+| `session/update` | notification params `{sessionId, update:{sessionUpdate,...}}`；update 种类与字段来自已发布包源码 | inferred |
+| `session/request_permission` | server→client request，params `{sessionId, toolCall:{toolCallId}, options:[allow-once, reject-once]}` | inferred |
+| `session/prompt` | 需要有效凭据；未触发真实轮次，未观察 stopReason | not-evaluated |
+| `session/load` | 实测 ACP 路由未注册该方法 | not-evaluated |
+
+实测错误码与消息形状：
+
+| 场景 | 读数 | 档位 |
+| --- | --- | --- |
+| 对活跃会话再次 resume | `-32602`，`Invalid params: session is already active: <session-id>` | measured |
+| resume 一个不存在/不可恢复会话 | `-32602`，`Invalid params: session is not resumable: <session-id>`（源码分支推断；本次只触发了活跃分支） | inferred |
+| 同 id 不同 cwd resume | `-32602`，`Invalid params: session cwd does not match: <cwd>`（源码分支推断；本次先触发活跃分支） | inferred |
+| 未知方法 | JSON-RPC `-32601 Method not found`（SDK 路由推断；fake 复现） | inferred |
+
+### 3.1 `configOptions`（measured）
+
+`session/new` 与 `session/resume` 的 `configOptions` 实测为两项：
+
+| 选项 | 读数 | 档位 |
+| --- | --- | --- |
+| `model` | `type: select`，`category: model`，当前值 `["deepseek-official","deepseek-v4-flash"]`，唯一分组 `deepseek-official` | measured |
+| `reasoning_effort` | `type: select`，`category: thought_level`，当前值 `high`，可选值 `off` / `low` / `high` / `max` | measured |
+
+`set_config_option` 返回完整 `configOptions` 数组，而不是单值；调用方应以返回值替换本地缓存。
+
+---
+
+## 4. dump-config 契约与 `compression:none`
+
+| 项目 | 读数 | 来源命令 | 档位 |
+| --- | --- | --- | --- |
+| dump 规模 | 388 行 composed profile tree | `npx -y @deepseek-ai/dsh@0.2.2-rc.5 --profile acp --dump-config` | measured |
+| 层标签 | `# == @deepseek-ai/dsh-base`、`# == @deepseek-ai/dsh-acp-app`、`# == @deepseek-ai/dsh-base, patched by <patch-path>` | 同上与带 `--patch` 的 dump | measured |
+| 持久化行 | `- id: session-persistence-jsonl`，`config.root: !!js dshHomePath('sessions')` | 无 patch 的 dump | measured |
+| ACP 桥行 | `- id: acp`，`name: '@deepseek-ai/dsh-acp'`，`inject: [acpAppStartup]`，`config: {provider: deepseek-official, model: deepseek-v4-flash}` | dump 末尾 | measured |
+| 压缩 patch 行 | 带 `--patch` 的 dump 只渲染 overlay 的 `config.compression: none`，不重述 `root` | 带 `--patch <tmp-patch>/compression-none.patch.yml --dump-config` | measured |
+| patch 必须重述 root | 只写 `compression: none` 会在启动时报 `ValidationError: invalid config: $.root missing required value (at root)` | 不带 root 的 patch + `--profile acp` | measured |
+| 默认压缩 | 无 patch 时产物是 `session.v4.jsonl.zstd` | 启动 ACP 并 `session/new` 后 `find <tmp-dsh-home>/sessions -type f` | measured |
+| `compression: none` 产物 | `session.v4.jsonl`，纯 NDJSON，首行是 session header | 带正确 patch 启动并 `session/new` 后 `find` 与 `file` | measured |
+
+因此 `compression:none` 的 patch 形状（同时重述 root）：
+
+```yaml
+- id: session-persistence-jsonl
+  config:
+    root: !!js dshHomePath('sessions')
+    compression: none
+```
+
+---
+
+## 5. 存储命名、根隔离与多路复用
+
+| 项目 | 读数 | 来源命令 | 档位 |
+| --- | --- | --- | --- |
+| 会话目录 | `<tmp-dsh-home>/sessions/--<cwd-slashes-to-dashes>--/<session-id>/` | 启动 ACP 后 `find <tmp-dsh-home>/sessions` | measured |
+| 锁文件 | `session.lock` | 同上 | measured |
+| vN 命名 | v4 当前为 `session.v4.jsonl` 或 `session.v4.jsonl.zstd` | 两种压缩各跑一次 | measured |
+| header 行 | `{"type":"session","version":4,"id":"<session-id>","createdAt":<epoch-ms>,"cwd":"<workspace-cwd>","isSeeded":false,"delegationDepth":0}` | `compression:none` 产物首行 | measured |
+| 随后的固定行 | `permission/preset`、`sandbox/mode`、`approval/policy` 各一行 | 同上 | measured |
+| 两根隔离 | 两个 `DSH_HOME` 各自初始化自己的 `profiles/acp/` 与 `sessions/`，互不写入 | 两个根各跑一次 dump 与 ACP 会话 | measured |
+| HOME 隔离 | 设置 `DSH_HOME` 后 `<tmp-home>/.dsh` 不存在 | dump 与 ACP 运行后 `ls -a <tmp-home>` | measured |
+| 单进程两会话 | 一个 ACP 进程用两个不同 cwd 建会话，两个 sessionId 都落在同一 `DSH_HOME` 的不同 cwd 目录下 | ACP 探针 | measured |
+| 活跃列表语义 | `session/list` 不返回活跃会话；close 后才出现 | close 前后各一次 `session/list` | measured |
+
+`DSH_HOME` 的解析语义来自已发布包 `@deepseek-ai/dsh-home-paths` 源码：显式路径 > 非空 `$DSH_HOME` > `~/.dsh`；空白 `$DSH_HOME` 视为未设置。该优先级与空白处理是源码读数，本 M0 只实测了显式 `DSH_HOME` 分支。
+
+---
+
+## 6. not-evaluated 清单
+
+以下行为没有可信读数，后续里程碑不得当作已支持：
+
+| 未评估项 | 原因 | 档位 |
+| --- | --- | --- |
+| 真实 `session/prompt` 轮次 | 需要有效 DeepSeek 凭据；未在 M0 触发 | not-evaluated |
+| 真实 `session/request_permission` 弹出与批准 | 权限请求只在工具调用时出现；prompt 未评估，故未触发 | not-evaluated |
+| `session/update` 的真实负载 | 由已发布包源码推断；没有真实轮次产生 update | not-evaluated |
+| `allow_always` 或永久白名单语义 | 未观察；M2b 之前不声明支持 | not-evaluated |
+| zstd 内容解码 | 只实测了文件名与非明文；未解压验证内容 | not-evaluated |
+| 并发 prompt 的 busy 结果 | 未触发第二个并发 prompt | not-evaluated |
+| 真实凭据的隔离与刷新 | 未使用任何真实凭据 | not-evaluated |
+| 跨进程重启后的 resume | 只在同一进程内 close→resume 验证 | not-evaluated |
+
+---
+
+## 7. 复现命令（清洗后）
+
+所有命令都在一次性目录下执行，`<tmp-home>`、`<tmp-dsh-home>`、`<tmp-patch>` 是占位符，不代表具体主机路径。
+
+| 目的 | 命令 | 档位 |
+| --- | --- | --- |
+| 版本 | `HOME=<tmp-home> DSH_HOME=<tmp-dsh-home> npx -y @deepseek-ai/dsh@0.2.2-rc.5 --version` | measured |
+| dump | `HOME=<tmp-home> DSH_HOME=<tmp-dsh-home> npx -y @deepseek-ai/dsh@0.2.2-rc.5 --profile acp --dump-config` | measured |
+| 带压缩 patch 的 dump | 在上一行加 `--patch <tmp-patch>/compression-none.patch.yml` | measured |
+| ACP 两会话 | `spawn npx -y @deepseek-ai/dsh@0.2.2-rc.5 --profile acp`，按 NDJSON 发 `initialize`、两次 `session/new`、`session/list`、`session/close`、`session/resume`、`session/set_config_option` 与无 id `session/cancel` | measured |
+| 无压缩 patch 落盘 | 带 `<tmp-patch>/compression-none.patch.yml` 再跑一次 ACP，`find <tmp-dsh-home>/sessions -type f` | measured |
+| 契约测试 | `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-contract.test.ts`（fake） | measured |
+
+---
+
+## 8. 限制与后续
+
+- M0 交付的是**契约、fixture 与 fake**，不注册 provider、不实现 runtime。M1 及之后的任务按本文已测形状实现；本文未测形状保持 not-evaluated。
+- fake 的 prompt/工具/权限负载是测试替身，不是实测行为；它只保证 wire 形状与已测方法一致。
+- 真实外部 DSH 的凭据级行为（prompt、权限批准、刷新、跨重启）留给 M3 的真实 app 验收；在拿到真实读数之前，不得把它们写成 measured。
+- fixture 中没有任何凭据、账户标识或主机路径；会话 id 为一次性随机值，cwd 与 temp 路径均已替换为占位符。

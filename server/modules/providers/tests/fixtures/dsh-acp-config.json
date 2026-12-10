@@ -1,0 +1,278 @@
+{
+  "schema": "dsh-acp-contract-fixture/v1",
+  "task": "dsh-provider-m0-measured-contract",
+  "capturedAt": "2026-12-10",
+  "package": {
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.2-rc.5",
+    "versionOutput": "0.2.2-rc.5",
+    "bin": "lib/bin.js",
+    "enginesNode": ">=24.9.0",
+    "launchSpecifier": "@deepseek-ai/dsh@0.2.2-rc.5"
+  },
+  "profile": "acp",
+  "environment": {
+    "node": "v24.21.0",
+    "homeOverride": "<tmp-home>",
+    "dshHomeOverride": "<tmp-dsh-home>",
+    "isolation": "Every command ran with a throwaway HOME and an explicit per-user DSH_HOME; no real ~/.dsh was read or written."
+  },
+  "commands": [
+    {
+      "id": "version",
+      "kind": "measured",
+      "command": "HOME=<tmp-home> DSH_HOME=<tmp-dsh-home> npx -y @deepseek-ai/dsh@0.2.2-rc.5 --version",
+      "observed": "0.2.2-rc.5"
+    },
+    {
+      "id": "dump-config",
+      "kind": "measured",
+      "command": "HOME=<tmp-home> DSH_HOME=<tmp-dsh-home> npx -y @deepseek-ai/dsh@0.2.2-rc.5 --profile acp --dump-config",
+      "observed": "388-line composed profile tree whose layer comments name @deepseek-ai/dsh-base and @deepseek-ai/dsh-acp-app; the acp row carries provider deepseek-official and model deepseek-v4-flash."
+    },
+    {
+      "id": "dump-config-compression-none",
+      "kind": "measured",
+      "command": "HOME=<tmp-home> DSH_HOME=<tmp-dsh-home> npx -y @deepseek-ai/dsh@0.2.2-rc.5 --profile acp --patch <tmp-patch>/compression-none.patch.yml --dump-config",
+      "observed": "A layer labeled '@deepseek-ai/dsh-base, patched by <tmp-patch>/compression-none.patch.yml' renders session-persistence-jsonl config with 'compression: none' and, like the base overlay rule, without restating root."
+    },
+    {
+      "id": "acp-probe",
+      "kind": "measured",
+      "command": "spawn npx -y @deepseek-ai/dsh@0.2.2-rc.5 --profile acp [--patch <tmp-patch>/compression-none.patch.yml]; NDJSON JSON-RPC initialize, session/new x2, session/list, session/close, session/resume, session/set_config_option, id-less session/cancel",
+      "observed": "One child pid answered two session/new calls with distinct ids and identical configOptions; list returned only inactive sessions; close returned {}; same-cwd resume returned configOptions; set_config_option returned updated configOptions; cancel produced no response frame."
+    },
+    {
+      "id": "storage",
+      "kind": "measured",
+      "command": "find <tmp-dsh-home>/sessions -type f after the ACP probe, with and without the compression-none overlay",
+      "observed": "Without the overlay: <cwd-dir>/<id>/session.v4.jsonl.zstd. With compression:none: <cwd-dir>/<id>/session.v4.jsonl (plain NDJSON beginning with the session header row)."
+    }
+  ],
+  "dumpConfig": {
+    "baseLayerLabel": "@deepseek-ai/dsh-base",
+    "acpAppLayerLabel": "@deepseek-ai/dsh-acp-app",
+    "baseRows": [
+      {
+        "id": "session-persistence-jsonl",
+        "name": "@deepseek-ai/dsh-session-persistence-jsonl",
+        "config": {
+          "root": "!!js dshHomePath('sessions')"
+        }
+      }
+    ],
+    "patchedRow": {
+      "id": "session-persistence-jsonl",
+      "config": {
+        "compression": "none"
+      },
+      "note": "The measured dump renders only the overlay row's config. At boot the overlay replaces the row's whole config object, so the patch file must restate root: !!js dshHomePath('sessions') or the plugin fails validation with '$.root missing required value (at root)'."
+    },
+    "acpRows": [
+      {
+        "id": "system-prompt",
+        "name": "@deepseek-ai/dsh-system-prompt",
+        "config": {
+          "personaPrefix": "You are a coding agent powered by the {{model}} model."
+        }
+      },
+      {
+        "id": "acp-app-startup",
+        "name": "@deepseek-ai/dsh-acp-app"
+      },
+      {
+        "id": "acp",
+        "name": "@deepseek-ai/dsh-acp",
+        "inject": ["acpAppStartup"],
+        "config": {
+          "provider": "deepseek-official",
+          "model": "deepseek-v4-flash"
+        }
+      }
+    ]
+  },
+  "acp": {
+    "transport": {
+      "kind": "measured",
+      "framing": "newline-delimited JSON (one JSON-RPC 2.0 object per line on stdin/stdout)",
+      "stdio": true
+    },
+    "initialize": {
+      "kind": "measured",
+      "result": {
+        "protocolVersion": 1,
+        "agentInfo": {
+          "name": "deepseek-harness-acp",
+          "version": "0.0.1"
+        },
+        "agentCapabilities": {
+          "mcpCapabilities": {
+            "http": true
+          },
+          "promptCapabilities": {
+            "image": false,
+            "audio": false,
+            "embeddedContext": false
+          },
+          "sessionCapabilities": {
+            "close": {},
+            "list": {},
+            "resume": {}
+          }
+        },
+        "authMethods": []
+      }
+    },
+    "configOptions": [
+      {
+        "id": "model",
+        "name": "Model",
+        "category": "model",
+        "type": "select",
+        "currentValue": "[\"deepseek-official\",\"deepseek-v4-flash\"]",
+        "options": [
+          {
+            "group": "deepseek-official",
+            "name": "DeepSeek",
+            "options": [
+              {
+                "value": "[\"deepseek-official\",\"deepseek-v4-flash\"]",
+                "name": "deepseek-v4-flash"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "reasoning_effort",
+        "name": "Reasoning effort",
+        "category": "thought_level",
+        "type": "select",
+        "currentValue": "high",
+        "options": [
+          {
+            "value": "off",
+            "name": "Off",
+            "description": "Use for simple tasks that do not need reasoning."
+          },
+          {
+            "value": "low",
+            "name": "Low",
+            "description": "Prefer for routine or latency-sensitive tasks."
+          },
+          {
+            "value": "high",
+            "name": "High",
+            "description": "The default balance for most tasks."
+          },
+          {
+            "value": "max",
+            "name": "Max",
+            "description": "Reserve for the hardest quality-first tasks."
+          }
+        ]
+      }
+    ],
+    "methods": [
+      {
+        "method": "initialize",
+        "kind": "measured",
+        "shape": "result { protocolVersion, agentInfo, agentCapabilities, authMethods }"
+      },
+      {
+        "method": "session/new",
+        "kind": "measured",
+        "shape": "params { cwd, mcpServers } -> result { sessionId, configOptions }"
+      },
+      {
+        "method": "session/list",
+        "kind": "measured",
+        "shape": "params { cwd? } -> result { sessions: [{ sessionId, cwd }] }; active sessions are excluded"
+      },
+      {
+        "method": "session/resume",
+        "kind": "measured",
+        "shape": "params { sessionId, cwd, mcpServers } -> result { configOptions }; same-cwd resume succeeded after close"
+      },
+      {
+        "method": "session/close",
+        "kind": "measured",
+        "shape": "params { sessionId } -> result {}"
+      },
+      {
+        "method": "session/set_config_option",
+        "kind": "measured",
+        "shape": "params { sessionId, configId, value } -> result { configOptions }; reasoning_effort=low observed"
+      },
+      {
+        "method": "session/cancel",
+        "kind": "measured",
+        "shape": "notification (no id) params { sessionId }; no response frame observed"
+      },
+      {
+        "method": "session/update",
+        "kind": "inferred",
+        "source": "@deepseek-ai/dsh-acp updates.ts / session.ts (source read; no live prompt turn was possible without a credential)",
+        "shape": "notification params { sessionId, update: { sessionUpdate: 'agent_message_chunk' | 'agent_thought_chunk' | 'tool_call' | 'tool_call_update' | 'usage_update' | 'config_option_update', ... } }"
+      },
+      {
+        "method": "session/request_permission",
+        "kind": "inferred",
+        "source": "@deepseek-ai/dsh-acp index.ts approval bridge (source read; no live tool approval was triggered)",
+        "shape": "client request params { sessionId, toolCall: { toolCallId }, options: [{ optionId: 'allow-once', kind: 'allow_once' }, { optionId: 'reject-once', kind: 'reject_once' }] } -> result { outcome: { outcome: 'selected', optionId } }"
+      },
+      {
+        "method": "session/prompt",
+        "kind": "not-evaluated",
+        "reason": "A real prompt turn needs a valid DeepSeek credential; no credential-backed prompt or its stop reasons were observed."
+      },
+      {
+        "method": "session/load",
+        "kind": "not-evaluated",
+        "reason": "Not registered by the measured ACP bridge; no read attempted."
+      }
+    ],
+    "errors": {
+      "invalidParamsCode": -32602,
+      "alreadyActive": "session is already active: <session-id>",
+      "notResumable": "session is not resumable: <session-id>",
+      "cwdMismatch": "session cwd does not match: <cwd>",
+      "methodNotFoundCode": -32601
+    }
+  },
+  "storage": {
+    "defaultCompression": "zstd",
+    "compressionNoneFileName": "session.v4.jsonl",
+    "compressionZstdFileName": "session.v4.jsonl.zstd",
+    "sessionDirectoryName": "--<cwd-with-slashes-replaced-by-dashes>--",
+    "lockFileName": "session.lock",
+    "sessionHeader": {
+      "type": "session",
+      "version": 4,
+      "id": "<session-id>",
+      "createdAt": "<epoch-ms>",
+      "cwd": "<workspace-cwd>",
+      "isSeeded": false,
+      "delegationDepth": 0
+    },
+    "roots": {
+      "homeEnv": "DSH_HOME",
+      "defaultHomeUnderOsHome": ".dsh",
+      "blankEnvTreatedAsUnset": true,
+      "profileEntries": [
+        "profiles/acp/cordis.yml",
+        "profiles/acp/cordis.patch.yml",
+        "profiles/acp/package.json",
+        "profiles/acp/pnpm-workspace.yaml"
+      ],
+      "sessionsDir": "sessions",
+      "anonymousUserFileObserved": ".anonymous-user-id",
+      "isolation": "Two per-user roots each initialized their own profiles/acp copy and their own sessions tree; neither wrote into the other, and HOME/.dsh was not created when DSH_HOME was set."
+    }
+  },
+  "versionGuard": {
+    "versionFlag": "--version",
+    "observed": "0.2.2-rc.5",
+    "kind": "measured"
+  }
+}
