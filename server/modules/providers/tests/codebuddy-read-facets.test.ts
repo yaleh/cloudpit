@@ -153,6 +153,7 @@ test('the registry mounts codebuddy with the read facets and no fork/rename', ()
   assert.ok(provider.models);
   assert.ok(provider.mcp);
   assert.ok(provider.skills);
+  assert.ok(provider.commands, 'the ACP-advertised command facet is mounted');
   assert.ok(provider.sessions);
   assert.ok(provider.sessionSynchronizer);
   assert.ok(provider.shell);

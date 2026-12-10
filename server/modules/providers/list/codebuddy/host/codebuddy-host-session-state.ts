@@ -129,6 +129,35 @@ export function createResidentSession(input: {
   };
 }
 
+/**
+ * The de-duplicated union of the commands every bound resident session
+ * advertised.
+ *
+ * ACP sends `available_commands_update` once per conversation, right after the
+ * `session/new` reply, so the same command is physically advertised by every
+ * open session. The composer asks one question and wants one row per name; a
+ * session that has not answered yet (`null`) contributes nothing and is never
+ * an error. `sessionId` narrows the answer to one resident conversation, which
+ * is how a per-session menu is served.
+ */
+export function readCodebuddyAvailableCommandsUnion(
+  readings: ReadonlyArray<{ appSessionId: string; commands: ProviderCommand[] | null }>,
+  sessionId?: string,
+): ProviderCommand[] {
+  const seen = new Map<string, ProviderCommand>();
+  for (const reading of readings) {
+    if (sessionId && reading.appSessionId !== sessionId) {
+      continue;
+    }
+    for (const command of reading.commands ?? []) {
+      if (!seen.has(command.name)) {
+        seen.set(command.name, command);
+      }
+    }
+  }
+  return [...seen.values()];
+}
+
 /** Settles one turn exactly once (a cancel and a reply race here). */
 export function settleTurn(active: ActiveTurn, outcome: TurnOutcome): void {
   if (active.settled) {
