@@ -26,14 +26,14 @@ depends_on: []
 
 ## AC
 
-- [ ] fake ACP（`server/modules/providers/tests/fixtures/fake-codebuddy.mjs`）的 `session/new` 公布 `models.availableModels=[hy4std,glm-5.4]`、`currentModelId=hy4std`、`modes.availableModes=[default,bypassPermissions]`、`currentModeId=default`；`turn.options` 为 `{model:'glm-5.4',permissionMode:'bypassPermissions'}`。断言 `session/set_model {modelId:'glm-5.4'}` 与 `session/set_mode {modeId:'bypassPermissions'}` 都在 `session/prompt` 之前发出，且该轮没有 `session/request_permission`（fake 只在 default 模式发 ask）。
-- [ ] 显式 `default` 臂：第二轮 `turn.options.permissionMode='default'`，断言 `session/set_mode {modeId:'default'}` 在 prompt 前发出，fake 发出一次 `session/request_permission`，测试客户端 allow 后工具真的执行（marker 落盘）；证明“显式 Ask”没有被默认 bypass 吃掉。
-- [ ] 能力默认臂：`providerCapabilitiesService.getProviderCapabilities('codebuddy').defaultPermissionMode === 'bypassPermissions'`，前端 `FALLBACK_PERMISSION_MODES.codebuddy` 的默认解析也是 `bypassPermissions`；把能力值改回 `default` 会让该测试红。
-- [ ] 模型回退臂：advertised 只有 `[hy4std]`，`turn.options.model='removed-model'`；断言对 `removed-model` 的 `session/set_model` 调用次数为 0，writer 上恰有一条 `kind:'status', status:'model_fallback'` 携带 requested/resolved，`session/prompt` 仍执行，`readSession().modelId === 'hy4std'`。
-- [ ] 模型变更臂：第一轮 requested `hy4std` 只发一次 `set_model`；第二轮 requested `glm-5.4`（advertised）发一次 `set_model glm-5.4`；第三轮同值不再发。断言 set_model 次数与值表驱动，而不是只看“有调用”。
-- [ ] `session/load` 臂：绑定已有 provider session id，fake 的 `session/load` 返回 modes/models；断言 load 之后、prompt 之前仍应用 `set_mode`/`set_model`，且历史回放边界不被当成新输出。
-- [ ] `npm run typecheck` exit 0；`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-resident-selection.test.ts` exit 0；兄弟 `codebuddy-resident-acp` / `codebuddy-model-catalog` / `codebuddy-frontend` / `architecture-ratchet` / `server-import-cycle-budget` 全绿。
-- [ ] 负控制：临时删掉 `applyTurnSelection` 的调用，AC1 必须因缺少 set_mode/set_model 而红；恢复后全绿，记录变异 diff。
+- [x] fake ACP（`server/modules/providers/tests/fixtures/fake-codebuddy.mjs`）的 `session/new` 公布 `models.availableModels=[hy4std,glm-5.4]`、`currentModelId=hy4std`、`modes.availableModes=[default,bypassPermissions]`、`currentModeId=default`；`turn.options` 为 `{model:'glm-5.4',permissionMode:'bypassPermissions'}`。断言 `session/set_model {modelId:'glm-5.4'}` 与 `session/set_mode {modeId:'bypassPermissions'}` 都在 `session/prompt` 之前发出，且该轮没有 `session/request_permission`（fake 只在 default 模式发 ask）。
+- [x] 显式 `default` 臂：第二轮 `turn.options.permissionMode='default'`，断言 `session/set_mode {modeId:'default'}` 在 prompt 前发出，fake 发出一次 `session/request_permission`，测试客户端 allow 后工具真的执行（marker 落盘）；证明“显式 Ask”没有被默认 bypass 吃掉。
+- [x] 能力默认臂：`providerCapabilitiesService.getProviderCapabilities('codebuddy').defaultPermissionMode === 'bypassPermissions'`，前端 `FALLBACK_PERMISSION_MODES.codebuddy` 的默认解析也是 `bypassPermissions`；把能力值改回 `default` 会让该测试红。
+- [x] 模型回退臂：advertised 只有 `[hy4std]`，`turn.options.model='removed-model'`；断言对 `removed-model` 的 `session/set_model` 调用次数为 0，writer 上恰有一条 `kind:'status', status:'model_fallback'` 携带 requested/resolved，`session/prompt` 仍执行，`readSession().modelId === 'hy4std'`。
+- [x] 模型变更臂：第一轮 requested `hy4std` 只发一次 `set_model`；第二轮 requested `glm-5.4`（advertised）发一次 `set_model glm-5.4`；第三轮同值不再发。断言 set_model 次数与值表驱动，而不是只看“有调用”。
+- [x] `session/load` 臂：绑定已有 provider session id，fake 的 `session/load` 返回 modes/models；断言 load 之后、prompt 之前仍应用 `set_mode`/`set_model`，且历史回放边界不被当成新输出。
+- [x] `npm run typecheck` exit 0；`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-resident-selection.test.ts` exit 0；兄弟 `codebuddy-resident-acp` / `codebuddy-model-catalog` / `codebuddy-frontend` / `architecture-ratchet` / `server-import-cycle-budget` 全绿。
+- [x] 负控制：临时删掉 `applyTurnSelection` 的调用，AC1 必须因缺少 set_mode/set_model 而红；恢复后全绿，记录变异 diff。
 
 ## DoD
 
@@ -53,6 +53,29 @@ depends_on: []
 - server/modules/providers/tests/codebuddy-resident-acp.test.ts
 - server/modules/providers/tests/codebuddy-model-catalog.test.ts
 - server/modules/providers/tests/codebuddy-frontend.test.ts
+- server/modules/providers/tests/codebuddy-permission-bridge.test.ts
 - server/modules/providers/tests/fixtures/fake-codebuddy.mjs
 - server/shared/tests/architecture-ratchet.baseline.json
 - scripts/suite-duration-baseline.tsv
+
+## Evidence
+
+- AC1（`codebuddy-resident-selection.test.ts` arm (a)，绿）：fake `session/new` 结果 `models.availableModels=[hy4std,glm-5.4]`、`currentModelId=hy4std`、`modes.availableModes=[default,bypassPermissions]`、`currentModeId=default`；turn.options=`{model:'glm-5.4',permissionMode:'bypassPermissions'}`；written 帧 `session/set_model{modelId:'glm-5.4'}` 与 `session/set_mode{modeId:'bypassPermissions'}` 各 1 条且索引 < `session/prompt`；inbound `session/request_permission` 0 条；marker `codebuddy-tool-marker.txt` 落盘，stopReason=end_turn。
+- AC2（arm (b)）：第二轮 permissionMode='default' → `set_mode{modeId:'default'}` 1 条且在第二轮 prompt 之前；inbound `session/request_permission` 恰 1 条；测试客户端 allow 后 marker 落盘（工具真执行），end_turn；bypass 轮 ASK 计数 0。
+- AC3（arm (c) + vitest）：`getProviderCapabilities('codebuddy').defaultPermissionMode === 'bypassPermissions'` 且在 permissionModes 内；静态读 `src/modules/chat-session/hooks/useChatProviderState.ts` 的 `FALLBACK_PERMISSION_MODES.codebuddy` 行首为 `bypassPermissions`；`npx vitest run src/modules/chat/tests/sessionPermissionMode.test.tsx` → `Test Files 1 passed / Tests 5 passed`（新增“codebuddy 新聊天默认 bypassPermissions（能力矩阵未加载时同）”臂）。
+- AC4（arm (d)，`FAKE_CODEBUDDY_MODELS='hy4std'`）：requested `removed-model` → `session/set_model` 0 条（removed-model 0 条）；writer 恰 1 条 `kind:'status', status:'model_fallback'`，`requestedModel='removed-model'`、`resolvedModel='hy4std'`、`provider='codebuddy'`；prompt 仍执行、marker 落盘、`readSession().modelId==='hy4std'`、end_turn。
+- AC5（arm (e)，值表驱动）：requested 序列 `[hy4std, glm-5.4, glm-5.4]` → set_model 次数 `[1, 2, 2]`，值序列 `['hy4std']` → `['hy4std','glm-5.4']` → 不变；最终 modelId=glm-5.4。
+- AC6（arm (f)）：绑定 `restored-codebuddy-conversation`；written 含 `session/load`；`set_model{hy4std}` 与 `set_mode{bypassPermissions}` 均在 load 之后、prompt 之前；`readReplay().totalItems===2`；live writer 不含 `PLAIN` / `Reply with only the word PLAIN`（回放不进新输出）；live 答案 `LIVEREPLY` 仍渲染、end_turn。
+- AC7：`npm run typecheck` exit 0（root + server + scripts 三个 tsc）；`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-resident-selection.test.ts` → `tests 6 / pass 6 / fail 0`；兄弟同一 run `tests 51 / pass 51 / fail 0`（codebuddy-resident-acp 6、codebuddy-model-catalog 4、codebuddy-frontend 5、codebuddy-permission-bridge 9、codebuddy-contract 27）；`architecture-ratchet` 6/6（oversize/mutable/hook/providerName 五维读数无上调，仅 可下调基线 提示）；`server-import-cycle-budget` + `frontend-import-cycle-budget` 29/29；`quay-test-script` 20/20（duration baseline 覆盖 ≥90%，新测试文件已入基线 `1221	server/modules/providers/tests/codebuddy-resident-selection.test.ts`）。
+- AC8（负控制）：临时删除 `codebuddy-host-driver.ts` dispatchTurn 中 `await applyCodebuddyTurnSelection(...)` 一行后，`npx tsx ... --test --test-name-pattern "(a) a turn applies"` → `pass 0 / fail 1`，红在原断言 `one model switch, before the prompt`（set_model 0≠1，set_mode 亦缺；fake 停在 default 模式导致 30s 审批等待超时）。变异 diff 即删除该行：`- await applyCodebuddyTurnSelection((method, params) => connection.request(method, params), session, turn.options ?? {}, writer);`。恢复后 6/6 全绿。
+- DoD（真实 codebuddy 2.190.0，隔离实例 + 私有 HOME 的凭据副本；`health.buildSha === worktree HEAD === 210dcba899297980da0a00a6bfc53adf766c1f72`）：
+  - 会话行：`provider_session_id=01a26098-8f2b-767f-972f-9715b7cd6220, model=hy4std, permission_mode=bypassPermissions`（app session 由产品 gateway mint，resident）。
+  - 轮1（model=hy4std + permissionMode=bypassPermissions，Bash echo）：WS `permission_request` 帧 0 条；CLI 日志 `[tool-permission] ASK` 0 行；transcript 5 条 `requestModelId` 全为 `hy4std`（无 `hy4flash-free`）；工具输出 `Stdout: DOD_BYPASS_bfc9e284 … Exit Code: 0`。
+  - 轮2（permissionMode=default）：恰 1 条 permission_request（requestId=`2b7210b1-dd59-4d9c-8e12-951962f29191`，经 `chat.permission-response allow=true` 放行）；CLI ASK 行 0→1，原始行：`[12/10/2026, 11:36:14 PM.369] [Warning] [pid=790143] [cbc-kw=TOOL] [tool-permission] ASK tool=Bash mode=default reason={"type":"default"} message="Approval required for Bash" command="echo DOD_DEFAULT_bfc9e284"`；工具输出 `Stdout: DOD_DEFAULT_bfc9e284 … Exit Code: 0`。
+  - 轮3（model=hy4flash-free，另一 advertised id）：transcript `requestModelId` 由 9 条 `hy4std` 变为末尾 2 条 `hy4flash-free`；CLI `[ModelProvider] Sending request: agent=cli, model=hy4flash-free … sessionId=01a26098-8f2b-767f-972f-9715b7cd6220`。
+  - 页面（真实 Chromium，登录后 `/session/<id>`）：`Permission required` 命中 0；截图 `/data/home/yale/work/codebuddy-selection-dod-evidence/run-1796916937879-session-no-card.png`（三轮 transcript 齐全，composer 模型标签 `Hy4 flash`，无审批卡）。
+  - 原始 artifact（仓库外保留）：`/data/home/yale/work/codebuddy-selection-dod-evidence/run-1796916937879/`（CLI 日志 `cb-dod__9e1eee453bdd19035baaa6e50cfe02cd.log`、transcript `01a26098-8f2b-767f-972f-9715b7cd6220.jsonl`、server.log）与同级 `run-1796916937879-evidence.json`；采集探针是 worktree 内 gitignored 临时脚本 `tmp/dod-codebuddy-selection/probe.mjs`，不进入交付提交。
+  - 已知跟随项（不在本任务 AC/Touches 内）：`codebuddy-real-app-acceptance.test.ts` 的 (d) 真实臂（仅 `CODEBUDDY_ACCEPTANCE=1` 运行，常规 suite 恒 skip）此前假定 composer 首轮即 default 模式才会弹审批卡；默认姿态改为 bypass 后该臂需先在 UI 选 Always Ask，属 AC-492 的跟随修复。
+
+## ADR-007 暗轴记录
+该轴仍暗,理由:本任务只改 codebuddy provider 内部的 ACP 选择应用、fake 夹具与前端默认回落，无新增跨模块依赖；architecture-ratchet 五维读数与 file-level SCC 预算均未上调，无新的 L_D/L_G 读数。
