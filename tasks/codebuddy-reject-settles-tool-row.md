@@ -105,7 +105,3 @@ depends_on:
 - src/modules/chat/tests/replayCursorAcrossRuns.test.tsx (mock 补齐)
 - src/modules/chat/tests/transcriptScrollOwnership.test.tsx (mock 补齐)
 - scripts/suite-duration-baseline.tsv
-
-## Blocker
-
-2026-12-10 的 exited-not-landed suite 红已解除：lint 退 1 的真因是新测试文件的跨模块深路径 import（`boundaries/dependencies`），5 个 sibling 测试的 partial `SessionStore` mock 缺 `getTurnInterrupted`。修复与复跑读数见 Evidence「Suite 红修复（2026-12-11 continuation 轮）」。
