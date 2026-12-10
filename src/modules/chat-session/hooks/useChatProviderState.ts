@@ -12,37 +12,11 @@ import type { PendingPermissionRequest, PermissionMode,
 import { DEFAULT_EFFORT_VALUE } from '@/shared/constants';
 import { readSelectedProvider, writeSelectedProvider } from '@/shared/settings/selectedProvider';
 import { readModelOptionProviderId, readModelProviderId, resolveAttachmentMode } from '@/shared/utils';
-
-const FALLBACK_PROVIDER_EFFORT_VALUES: Partial<Record<LLMProvider, readonly string[]>> = {
-  // Superset used only before the model catalog loads; `ultracode` belongs to the
-  // xhigh-capable models alone, but listing it here keeps a stored ultracode
-  // selection from being reset during catalog hydration.
-  claude: ['low', 'medium', 'high', 'xhigh', 'max', 'ultracode'],
-  // Superset used only before the model catalog loads. Per-model metadata
-  // narrows this once available; including the GPT-6.2 tiers here prevents a
-  // valid Max/Ultra selection from being reset during catalog hydration.
-  codex: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'],
-  opencode: ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
-  // The measured `reasoning_effort` select values (proposal §3.1); listed before
-  // the runtime catalog loads so a stored effort survives hydration.
-  dsh: ['off', 'low', 'high', 'max'],
-};
-
-const toProviderEffortOptions = (
-  values: readonly string[],
-): NonNullable<ProviderModelOption['effort']>['values'] => values.map((value) => ({ value }));
-
-const FALLBACK_DEFAULT_MODEL: Record<LLMProvider, string> = {
-  claude: 'default',
-  cursor: 'gpt-5.3-codex',
-  codex: 'gpt-6.2-sol',
-  opencode: 'anthropic/claude-sonnet-4-5',
-  agy: 'gemini-4-hydrogen-high',
-  // The measured `session/new` currentModelId (proposal §2.2).
-  codebuddy: 'hy4std',
-  // The pinned ACP profile's model (proposal §4: `deepseek-v4-flash`).
-  dsh: 'deepseek-v4-flash',
-};
+import {
+  FALLBACK_DEFAULT_MODEL,
+  FALLBACK_PROVIDER_EFFORT_VALUES,
+  toProviderEffortOptions,
+} from '@/modules/chat-session/hooks/providerFallbacks';
 
 /**
  * agy's implicit service profile: a catalog row with no binding id is Google

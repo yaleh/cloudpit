@@ -193,6 +193,7 @@ test('(d) the MCP table offers only DSH’s user scope and stdio/http transports
 
 test('(e) the model and effort pickers are sourced from the provider contract', () => {
   const state = read('src/modules/chat-session/hooks/useChatProviderState.ts');
+  const fallbacks = read('src/modules/chat-session/hooks/providerFallbacks.ts');
 
   // The default model is the pinned ACP profile's model, and the effort values
   // are the measured `reasoning_effort` select — cross-checked against the
@@ -201,9 +202,9 @@ test('(e) the model and effort pickers are sourced from the provider contract', 
   assert.equal(DSH_STATIC_MODEL_LABEL, 'DeepSeek V4 Flash');
   assert.deepEqual([...DSH_STATIC_EFFORT_VALUES], ['off', 'low', 'high', 'max']);
 
-  assert.match(state, /dsh: 'deepseek-v4-flash'/, 'FALLBACK_DEFAULT_MODEL.dsh is the pinned profile model');
+  assert.match(fallbacks, /dsh: 'deepseek-v4-flash'/, 'FALLBACK_DEFAULT_MODEL.dsh is the pinned profile model');
   assert.match(
-    state,
+    fallbacks,
     /dsh: \['off', 'low', 'high', 'max'\]/,
     'FALLBACK_PROVIDER_EFFORT_VALUES.dsh is the measured reasoning_effort select',
   );
