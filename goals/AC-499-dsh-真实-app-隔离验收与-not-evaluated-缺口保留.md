@@ -1,7 +1,7 @@
 ---
 id: AC-499
 title: DSH 真实 app 隔离验收与 not-evaluated 缺口保留
-status: draft
+status: active
 kind: criterion
 goal: GOAL-060
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -12,4 +12,15 @@ expect: 在隔离 Cloudpit 数据根、非生产端口、独立用户 DSH_HOME�
   allow_always 白名单、zstd 兼容、其他未测能力仍明确标记 not-evaluated。
 origin: 2026-12-10 本会话基于 Cloudpit coding-agent integration guide §10、DSH
   ACP/JSONL 契约与真实 app 验收纪律核对；该 criterion 需要真实 DSH 凭据，未具备时不得宣称 achieved。
+activatedAt: 2026-12-10T08:35:19.404Z
+statusLog:
+  - at: 2026-12-10T08:35:19.404Z
+    from: draft
+    to: active
+    actor: goal-cli
+    reason: ""
+fidelity:
+  verdict: not-evaluated
+  reason: no judge configured
+  at: 2026-12-10T08:35:19.404Z
 ---
