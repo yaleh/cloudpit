@@ -53,6 +53,8 @@ criterion `codebuddy-resident-acp.test.ts` 6/6 通过（fake 臂，真实 spawn 
 
 真实臂（本机 codebuddy 2.190.0，已登录，HOME 为真实凭据目录）：同一 pid 3804792 连续两轮 `end_turn`/`SUCCESS`，第二轮真实执行 Bash（tool_use 帧=4、tool_result=1、output `Stdout: REAL_CB_TOOL`，证明权限请求被应答且工具在自己进程内执行）；随后长文轮在流式后 interrupt，`stopReason=cancelled` 且 pid 不变，下一轮仍 `end_turn`；`closeHost` 后 3 s 内进程组 ESRCH、`ps` 无残留 `codebuddy --acp`。
 
+recorded-change 收口（2026-12-10 续跑轮）：`modules/providers/list/codebuddy/{acp,host}` 已按 AC-455 契约同批加入 `cloudpit-goal-exit-gate.baseline.json.moduleDirectories` 与源 pin `GATE_DIRECTORY_PIN`；`cloudpit-goal-exit-gate.test.ts` 3/3 通过（measured=121 frozen=122 pin=122 extra=[] baselineOutsidePin=[]），server-import-cycle-budget 14/14 通过。
+
 ## ADR-007 暗轴
 该轴仍暗,理由:本任务是新增 resident ACP 驱动，未拆分包边界，L_D/L_G 没有可比的 before/after 读数
 
@@ -67,6 +69,8 @@ criterion `codebuddy-resident-acp.test.ts` 6/6 通过（fake 臂，真实 spawn 
 - server/modules/providers/tests/codebuddy-read-facets.test.ts
 - server/shared/tests/server-import-cycle-budget.test.ts
 - server/shared/tests/server-import-cycle-budget.baseline.json
+- server/shared/tests/cloudpit-goal-exit-gate.test.ts
+- server/shared/tests/cloudpit-goal-exit-gate.baseline.json
 
 ## Blocker
 
