@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-providers-services
 title: "architecture-analysis: Fresh archguard god-package reading of scope
   bcc56acf: modules/providers/services is 17 files / 29 entities with
   entity-relation fanOut 209 and fanIn 1 (only"
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
