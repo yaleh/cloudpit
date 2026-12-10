@@ -28,13 +28,22 @@ Build the process host and ACP driver around isolated session state. Cover two-t
 ## DoD
 The host is exercised through provider session operations, not just helper calls. Tests establish the one-process/many-session invariant, cwd isolation, turn/resume behavior, cancellation wire shape, bounded process-group cleanup, and fail-closed handling for unsupported methods. Real external ACP behavior remains not-evaluated beyond any explicit evidence captured by the tests.
 
+## ADR-007
+该轴仍暗,理由:M2 新增 dsh/acp 生产子包并把 capability 行改为 resident，但本任务未运行 archguard，L_D/L_G 结构读数未采集。
+
 ## Touches
 - `tasks/dsh-provider-m2-resident-acp.md`
 - `server/shared/types/provider-message.ts`
 - `server/shared/types/interfaces.ts`
 - `server/modules/providers/list/dsh/provider.ts`
+- `server/modules/providers/services/provider-capabilities.service.ts`
 - `server/modules/providers/list/dsh/acp/driver.ts (new)`
 - `server/modules/providers/list/dsh/acp/host.ts (new)`
 - `server/modules/providers/list/dsh/acp/session-state.ts (new)`
 - `server/modules/providers/tests/dsh-resident-acp.test.ts (new)`
-- `server/modules/providers/tests/fixtures/fake-dsh.mjs
+- `server/modules/providers/tests/dsh-read-facets.test.ts`
+- `server/modules/providers/tests/fixtures/fake-dsh.mjs`
+- `server/shared/tests/cloudpit-goal-exit-gate.test.ts`
+- `server/shared/tests/cloudpit-goal-exit-gate.baseline.json`
+- `server/shared/tests/server-import-cycle-budget.test.ts`
+- `server/shared/tests/server-import-cycle-budget.baseline.json`
