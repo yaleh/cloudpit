@@ -17,6 +17,10 @@ import {
   type CodebuddyAcpLaunch,
 } from '@/modules/providers/list/codebuddy/acp/codebuddy-acp-transport.js';
 import {
+  adoptCodebuddySessionResult,
+  type CodebuddyModelRecorder,
+} from '@/modules/providers/list/codebuddy/host/codebuddy-model-recording.js';
+import {
   createDeferred,
   createResidentSession,
   findCodebuddySessionForPermission,
@@ -89,12 +93,8 @@ export type CodebuddyHostDriverOptions = {
    * was not wired at the composition root refuses rather than hangs.
    */
   permission?: CodebuddyPermissionPolicyOptions;
-  /**
-   * Records the `models` block a `session/new` or `session/load` reply carries.
-   * The provider wires this to its model facet so the catalog is the runtime's
-   * own reading (M6); a driver constructed without it simply does not cache.
-   */
-  recordAvailableModels?: (models: unknown) => void;
+  /** Records the `models` block a session result carries (wired by the provider). */
+  recordAvailableModels?: CodebuddyModelRecorder;
 };
 
 const DEFAULT_INTERRUPT_GRACE_MS = 2_000;
@@ -109,8 +109,7 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
   private readonly hostPort: CodebuddyResidentHostPort | null;
   private readonly interruptGraceMs: number;
   private readonly onReplay: CodebuddyHostDriverOptions['onReplay'] | null;
-  /** Records the runtime model catalog from a session result, when wired. */
-  private readonly recordAvailableModels: ((models: unknown) => void) | null;
+  private readonly recordAvailableModels: CodebuddyModelRecorder | null;
   /** The ACP permission bridge: shared approval protocol + unattended policy. */
   readonly permissions: CodebuddyPermissionBridge;
   private readonly sessions = new Map<string, ResidentSession>();
@@ -727,31 +726,9 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
     return sessionId;
   }
 
-  /**
-   * Records what `session/new` or `session/load` said about the conversation.
-   *
-   * The reply carries the runtime model catalog in its `models` block; the
-   * provider wires `recordAvailableModels` to its model facet so a live
-   * `session/new` (or the load that restores a conversation) is what populates
-   * the model picker. Both verbs answer the same shape, and the last reply wins.
-   */
+  /** Records what `session/new` or `session/load` said about the conversation. */
   private adoptSessionResult(session: ResidentSession, result: unknown): string {
-    // `session/load` omits the id; the replay envelope may already have taught
-    // us the loaded conversation's id, which is what prompts must address.
-    const sessionId = readSessionResultId(result) ?? session.sessionId;
-    if (!sessionId) {
-      throw new AppError('codebuddy ACP returned no sessionId.', {
-        code: 'CODEBUDDY_ACP_NO_SESSION_ID',
-        statusCode: 502,
-      });
-    }
-    session.sessionId = sessionId;
-    session.loaded = true;
-    const models = isRecord(result) ? result.models : undefined;
-    if (models !== undefined) {
-      this.recordAvailableModels?.(models);
-    }
-    return sessionId;
+    return adoptCodebuddySessionResult(session, result, this.recordAvailableModels);
   }
 
   /** Settles the in-flight turn of one session, if any. */
