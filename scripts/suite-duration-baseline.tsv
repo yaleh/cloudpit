@@ -32,6 +32,10 @@
 # (agy-interrupted-tool-row, measured 2026-12-11 in this worktree's isolated run: duration_ms=2955;
 # the file is new, so no green ledger round contains it yet).
 #
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-cancel-timeout-serialization.test.ts
+# (agy-cancel-timeout-serialization, measured 2026-12-11 in this worktree's isolated run: duration_ms=1901;
+# the file is new, so no green ledger round contains it yet).
+#
 # REGENERATE (prints the data body on stdout; keep THIS header above it, then diff):
 #   node -e 'const fs=require("fs");const rows=fs.readFileSync(process.argv[1],"utf8").trim().split("\n").map(l=>{try{return JSON.parse(l)}catch{return null}}).filter(Boolean);const g=rows.find(r=>r.round===1924&&r.fail===0&&Array.isArray(r.perFile));const s=g.perFile.filter(p=>p.file.startsWith("server/")).sort((a,b)=>b.durationMs-a.durationMs||(a.file<b.file?-1:1));process.stdout.write(s.map(p=>p.durationMs+"\t"+p.file).join("\n")+"\n")' /data/home/yale/work/claudecodeui/.quay/verification-round.jsonl
 #
@@ -571,3 +575,4 @@
 # APPENDED AFTER ROUND 1924: server/modules/providers/tests/codebuddy-image-prompt.test.ts
 # (codebuddy-image-prompt-blocks, measured 2026-12-11 in this worktree: __PERFILE__ duration_ms=754;
 # the file is new, so no green ledger round contains it yet).
+1901	server/modules/providers/tests/agy-cancel-timeout-serialization.test.ts

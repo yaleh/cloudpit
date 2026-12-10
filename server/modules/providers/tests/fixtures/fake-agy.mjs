@@ -438,6 +438,14 @@ const runAcp = () => {
   const pendingPermissions = new Map();
   /** The prompt held open by FAKE_AGY_SLOW until a session/cancel arrives. */
   let activeSlowPrompt = null;
+  /**
+   * While non-zero, the conversation is unwinding a cancelled turn: a prompt
+   * that arrives now is refused with the measured "running prompt is being
+   * cancelled" error, exactly like the real server.
+   */
+  let cancellingUntil = 0;
+  /** Set once a FAKE_AGY_CANCEL_REJECT_ONCE prompt has been refused. */
+  let rejectedWhileCancelling = false;
   /** Set by an explicit `authenticate({methodId:"gateway"})` on a flagged child. */
   let authenticatedGateway = false;
   /** The workspace `session/new` named; the persisted summary reports it. */
@@ -892,10 +900,22 @@ const runAcp = () => {
 
     if (message.method === 'session/cancel') {
       // A NOTIFICATION by protocol: the measured real server sends no reply.
+      log({ event: 'cancel', sessionId });
+      const delayMs = Number(process.env.FAKE_AGY_CANCEL_DELAY_MS ?? 0);
       if (activeSlowPrompt) {
         const held = activeSlowPrompt;
         activeSlowPrompt = null;
-        held.resolve();
+        if (Number.isFinite(delayMs) && delayMs > 0) {
+          // The unwinding window: prompts arriving before it closes are refused.
+          cancellingUntil = Date.now() + delayMs;
+          setTimeout(() => {
+            cancellingUntil = 0;
+            log({ event: 'cancel-complete', sessionId, at: Date.now() });
+            held.resolve();
+          }, delayMs);
+        } else {
+          held.resolve();
+        }
       }
       return;
     }
@@ -980,7 +1000,31 @@ const runAcp = () => {
     }
 
     if (message.method === 'session/prompt') {
-      log({ event: 'request', method: 'session/prompt' });
+      const text = promptText(message.params);
+      if (cancellingUntil > Date.now()) {
+        // The measured real refusal, verbatim: the prompt is NOT accepted, so a
+        // caller may re-send it once the cancellation finishes.
+        log({ event: 'prompt-rejected-cancelling', sessionId });
+        respondError(
+          message.id,
+          -32602,
+          `Can't add this prompt to session ${sessionId}: the running prompt is being cancelled; wait for it to finish, then send this prompt again`,
+        );
+        return;
+      }
+      if (/FAKE_AGY_CANCEL_REJECT_ONCE/.test(text) && !rejectedWhileCancelling) {
+        // A deterministic arm for the bounded retry: refuse the first attempt
+        // without any real cancellation behind it.
+        rejectedWhileCancelling = true;
+        log({ event: 'prompt-rejected-cancelling', sessionId, once: true });
+        respondError(
+          message.id,
+          -32602,
+          `Can't add this prompt to session ${sessionId}: the running prompt is being cancelled; wait for it to finish, then send this prompt again`,
+        );
+        return;
+      }
+      log({ event: 'request', method: 'session/prompt', at: Date.now() });
       void handlePrompt(message.id, message.params);
       return;
     }

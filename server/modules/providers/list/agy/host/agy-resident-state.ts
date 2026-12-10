@@ -113,6 +113,17 @@ export type AgyResidentSession = {
   availableModels: AgyAdvertisedModel[] | null;
   /** The turn in flight, or null. ACP itself is one prompt at a time. */
   pending: AgyPendingTurn | null;
+  /**
+   * The cancellation the agent is still completing, or null when the
+   * conversation is free to accept a new prompt.
+   *
+   * A turn that timed out is settled locally at once (the driver must report
+   * the failure), but the agent may still be unwinding it. ACP refuses a
+   * prompt sent in that window ("the running prompt is being cancelled"), so
+   * the next dispatch waits for this promise — resolved by the abandoned
+   * prompt's own `cancelled` reply, or by a bounded fallback window.
+   */
+  cancelling: Promise<void> | null;
   /** Serial for the per-turn stream block key. */
   turnSerial: number;
   /** The `turn` lease this session currently holds, or null. */
@@ -189,6 +200,7 @@ export function createAgyResidentSession(input: {
     modeId: null,
     availableModels: null,
     pending: null,
+    cancelling: null,
     turnSerial: 0,
     turnLeaseRunId: null,
     lastStopReason: null,
@@ -235,6 +247,8 @@ export type AgyResidentSessionReading = {
   /** The model ids the live ACP session advertised, or null when the reply omitted them. */
   availableModels: AgyAdvertisedModel[] | null;
   busy: boolean;
+  /** Whether a timed-out/cancelled turn is still being unwound by the agent. */
+  cancelling: boolean;
 };
 
 /** Projects one session's state; the pid comes from the driver's connection map. */
@@ -253,6 +267,7 @@ export function readAgyResidentSessionSnapshot(
     availableCommands: session.availableCommands,
     availableModels: session.availableModels,
     busy: session.pending !== null,
+    cancelling: session.cancelling !== null,
   };
 }
 
@@ -382,4 +397,40 @@ export function settleAgyTurn(session: AgyResidentSession, outcome: AgyTurnOutco
   session.pending = null;
   session.lastStopReason = outcome.stopReason;
   pending.resolve(outcome);
+}
+
+/**
+ * Records the cancellation gate a next dispatch must wait behind.
+ *
+ * The gate is cleared when the promise settles, so the session reading reports
+ * `cancelling: false` as soon as the agent has finished — whether that came
+ * from its `cancelled` prompt reply or from the client's fallback window.
+ */
+export function setAgyCancelling(
+  session: AgyResidentSession,
+  gate: Promise<void> | null,
+): void {
+  session.cancelling = gate;
+  if (!gate) {
+    return;
+  }
+  const clear = (): void => {
+    if (session.cancelling === gate) {
+      session.cancelling = null;
+    }
+  };
+  void gate.then(clear, clear);
+}
+
+/**
+ * Waits out an outstanding cancellation before a new prompt is written.
+ *
+ * ACP is one prompt at a time, and the agent keeps refusing prompts until its
+ * cancellation finishes; this is the serialization point between the locally
+ * settled timed-out turn and the next one.
+ */
+export async function waitForAgyCancellation(session: AgyResidentSession): Promise<void> {
+  while (session.cancelling) {
+    await session.cancelling;
+  }
 }

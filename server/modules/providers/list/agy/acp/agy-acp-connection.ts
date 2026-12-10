@@ -87,6 +87,15 @@ export type AgyAcpConnectionOptions = {
   onProtocolError?: (error: string) => void;
 };
 
+/**
+ * Caller faces for one request. `session/prompt` may outlive its watchdog, so
+ * `onLateReply` keeps the eventual reply observable instead of dropping it.
+ */
+export type AgyAcpRequestHooks = {
+  /** Called with the settlement of a reply that arrived after the request's window fired. */
+  onLateReply?: (settlement: { result?: unknown; error?: Error }) => void;
+};
+
 type JsonRpcError = { code?: number; message?: string };
 type InboundFrame = {
   id?: number | string | null;
@@ -114,6 +123,9 @@ type PendingRequest = {
   lastProgressAt: number;
   /** Completed/failed tool calls seen this turn; a reading, not part of the decision. */
   progressCount: number;
+  /** Caller hooks for this request; `lateSettled` marks a retained late reply. */
+  hooks: AgyAcpRequestHooks | null;
+  lateSettled: boolean;
 };
 
 /**
@@ -343,6 +355,7 @@ export class AgyAcpConnection {
     method: string,
     params?: unknown,
     timeout: number | AgyAcpRequestWatchdog = this.requestTimeoutMs,
+    hooks?: AgyAcpRequestHooks,
   ): Promise<unknown> {
     this.requireUsable();
     // A new prompt starts a new turn: its tool calls are its own. A previous
@@ -368,11 +381,14 @@ export class AgyAcpConnection {
         // still trip the ceiling (AC3).
         lastProgressAt: now,
         progressCount: 0,
+        hooks: hooks ?? null,
+        lateSettled: false,
       };
       if (typeof timeout === 'number') {
         pending.timer = setTimeout(() => {
           const firedAt = Date.now();
           this.pending.delete(id);
+          clearPendingTimers(pending);
           reject(agyAcpTimeoutError(method, `${timeout}ms`, {
             mode: 'fixed',
             elapsedMs: firedAt - pending.startedAt,
@@ -381,6 +397,7 @@ export class AgyAcpConnection {
             progressCount: pending.progressCount,
             lastProgressAgoMs: firedAt - pending.lastProgressAt,
           }));
+          this.retainLateReply(id, pending);
         }, timeout);
       } else {
         // The ceiling is a NO-PROGRESS bound, so `armCeilingTimer` re-arms it
@@ -434,6 +451,7 @@ export class AgyAcpConnection {
       this.pending.delete(id);
       clearPendingTimers(pending);
       pending.reject(this.watchdogError(pending, decision));
+      this.retainLateReply(id, pending);
     }, watchdog.idleMs);
   }
 
@@ -472,6 +490,22 @@ export class AgyAcpConnection {
     this.pending.delete(id);
     clearPendingTimers(pending);
     pending.reject(this.watchdogError(pending, decision));
+    this.retainLateReply(id, pending);
+  }
+
+  /**
+   * Keeps a timed-out request addressable for its caller's late reply: the
+   * agent's terminal reply may arrive after the window fired (a cancel), and
+   * dropping it would hide that the cancellation completed.
+   */
+  private retainLateReply(id: number, pending: PendingRequest): void {
+    if (!pending.hooks?.onLateReply) {
+      return;
+    }
+    pending.lateSettled = true;
+    pending.watchdog = null;
+    clearPendingTimers(pending);
+    this.pending.set(id, pending);
   }
 
   /** Snapshot of a turn's timing, as the pure policy reads it. */
@@ -656,6 +690,18 @@ export class AgyAcpConnection {
     }
     this.pending.delete(Number(frame.id));
     clearPendingTimers(pending);
+    if (pending.lateSettled) {
+      // The window already fired; this reply ends the agent's cancellation.
+      pending.hooks?.onLateReply?.(frame.error
+        ? {
+          error: new AppError(
+            `agy ACP ${pending.method} failed: ${frame.error.message ?? 'unknown error'}`,
+            { code: 'AGY_ACP_RPC_ERROR', statusCode: 502 },
+          ),
+        }
+        : { result: frame.result });
+      return;
+    }
     if (frame.error) {
       pending.reject(new AppError(
         `agy ACP ${pending.method} failed: ${frame.error.message ?? 'unknown error'}`,
@@ -715,6 +761,10 @@ export class AgyAcpConnection {
       this.pending.delete(id);
       clearPendingTimers(pending);
       pending.reject(error);
+      // A retained entry already rejected its caller; close/exit is its last settlement.
+      if (pending.lateSettled) {
+        pending.hooks?.onLateReply?.({ error });
+      }
     }
   }
 }
