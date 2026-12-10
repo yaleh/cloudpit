@@ -21,17 +21,34 @@ Validate DSH through the actual application and a real external DSH installation
 Run the application against an isolated nonproduction configuration and real DSH process. Exercise allow, reject, resume, and refresh; compare provider/session identity across UI, database, and DSH files. Capture screenshots and sanitized evidence, then shut down the app and DSH process and verify cleanup. Record every unsupported behavior as not-evaluated without claiming it passed.
 
 ## AC
-- [ ] A real external DSH installation and valid credential are available to the authorized executor for an isolated acceptance run (待外部).
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-real-app-acceptance.test.ts` exits 0 after exercising the real app on an isolated root and nonproduction port with per-user DSH_HOME; the test verifies allow, reject, resume, refresh, UI/database/file identity agreement, screenshots, and shutdown cleanup. Fake-only execution does not satisfy this criterion.
-- [ ] The same test emits a not-evaluated inventory for unsupported or unavailable behavior and does not mark those items as passed.
-- [ ] `npm run typecheck` exits 0.
+- [x] A real external DSH installation and valid credential are available to the authorized executor for an isolated acceptance run (待外部).
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-real-app-acceptance.test.ts` exits 0 after exercising the real app on an isolated root and nonproduction port with per-user DSH_HOME; the test verifies allow, reject, resume, refresh, UI/database/file identity agreement, screenshots, and shutdown cleanup. Fake-only execution does not satisfy this criterion.
+- [x] The same test emits a not-evaluated inventory for unsupported or unavailable behavior and does not mark those items as passed.
+- [x] `npm run typecheck` exits 0.
 
 ## DoD
 Evidence comes from the real application connected to external DSH, not only a fake. The run records isolated root, nonproduction port, per-user DSH_HOME, credential provenance without secret values, operation outcomes, cross-surface identity checks, screenshots, and cleanup verification. Missing external access leaves the relevant AC unchecked; unsupported behaviors remain explicitly not-evaluated.
 
+## Evidence
+
+**2026-12-10 — real-app acceptance executed (DSH_ACCEPTANCE=1).**
+
+- AC1 (external prerequisite): real `@deepseek-ai/dsh@0.2.2-rc.5` via `npx` (`--version` → `0.2.2-rc.5`); a usable Messages-compatible credential was supplied out of band via `DSH_ACCEPTANCE_API_KEY` and copied only into the isolated `<DSH_HOME>/.credentials.yaml` (0600). The real `~/.dsh` and `~/.config/cloudpit` were not modified; the isolated root was deleted in teardown.
+- AC2 (`DSH_ACCEPTANCE=1 npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-real-app-acceptance.test.ts` → 4/4 pass, exit 0; arm (d) 47.7 s): app session `754bd595-5141-4552-a6ff-0ad4b12b1098`, native ACP id `79cf1de0-d40f-41fa-aa82-7568ccbce3f7`, `lifecycle_mode:"resident"`, isolated root `tmp/dsh-provider-real-app-acceptance/run-1796906290448`, non-production port `31417`, per-run `DSH_HOME`. Allow round: read-only sandbox denial → `sandbox_permissions:"workspace-write"` escalation → **Allow once** → command ran (`DSH_ALLOW_e4a2b4a2`). Reject round: same escalation → **Deny** → the UI row reads `Error: the user rejected escalating this command …` and `reject-marker.txt` does not exist. Reject-after turn (`AFTER_REJECT_e4a2b4a2`) visible. Resume: host closed (`closeReason:"user"`), next turn resumed the SAME native id across processes (`AFTER_RESUME_e4a2b4a2`). Refresh: composer still names DeepSeek (`Type / for commands, @ for files, or ask DeepSeek anything...`), Settings opens. Three-way identity: UI copy = DB `provider_session_id` = journal filename = `79cf1de0-d40f-41fa-aa82-7568ccbce3f7`; synchronizer indexed the same path (`jsonl_path`, 99 rows); DB `lifecycle_mode="resident"`. Shutdown: both resident ACP pids (`184375`, `206629`) gone after 3 s; no new `dsh --profile acp` process. Health `buildSha` == worktree HEAD `af7ea8f48eed525fe8bb4d5419dc25a172442f16`.
+- AC3 (not-evaluated inventory): arm (a) asserts the DSH capability row keeps unmeasured fields false (`supportsFiles`, `supportsTokenUsage`, `supportsSessionForking`, `supportsCustomModels`, `supportsImages`, `supportsMessageEditing`), and that permanent `allow_always` is `not-evaluated`. The real run writes `tmp/dsh-provider-real-app-acceptance/acceptance.md` with the full inventory; the persisted-transcript read face is recorded there as not mounted (M1 `DshSessionsProvider.fetchHistory` returns no messages), never passed.
+- AC4: `npm run typecheck` → exit 0 on the delivered tree (client + server + scripts).
+- Screenshots: `tmp/dsh-provider-real-app-acceptance/{session-create,permission-allow,permission-reject,resume-refresh}.png`; raw readings in `tmp/dsh-provider-real-app-acceptance/evidence.json`.
+- Wiring gaps found and fixed in this task: (1) the HTTP provider gate did not accept `dsh`, so the product could not mint a DSH session row (`server/modules/providers/provider.routes.ts`); (2) `DshHostDriver.startResidentSession` opened a restarted host with no stored native id, so `bind` took the `session/new` branch and silently replaced the user's conversation — it now seeds `pendingLaunches` from `launch.context.resolveProviderSessionId(appSessionId)` and `bind` resumes it (`server/modules/providers/list/dsh/acp/driver.ts`). Existing DSH contract/resident/permission/transcript tests: 40/40 pass after the fix.
+- Still not-evaluated (never passed by this run): file/resource attachments; token usage; session forking/`session/load`; custom models; `allow_always`/session whitelist; zstd journal content; persisted transcript after refresh (reader/synchronizer not mounted on the registry provider); DeepSeek-official account identity/refresh (the run uses a supplied Messages-compatible credential).
+
+## ADR-007
+该轴仍暗,理由:本次只新增 DSH 真实 app 验收测试、HTTP provider 门的一个 id 词表项与 resident driver 的 resume 种入，未改架构分层/依赖图，无可测的 L_D/L_G 读数。
+
 ## Touches
 - `tasks/dsh-provider-m3-real-app-acceptance.md`
 - `docs/proposals/dsh-provider-integration.md`
+- `server/modules/providers/provider.routes.ts`
+- `server/modules/providers/list/dsh/acp/driver.ts`
 - `server/modules/providers/tests/dsh-real-app-acceptance.test.ts (new)`
 - `tmp/dsh-provider-real-app-acceptance/acceptance.md (new)`
 - `tmp/dsh-provider-real-app-acceptance/session-create.png (new)`
