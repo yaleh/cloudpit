@@ -1,7 +1,7 @@
 ---
 id: codebuddy-provider-m5-real-app-acceptance
 title: codebuddy provider M5：真实 app 隔离验收 + not-evaluated 缺口如实保留
-status: todo
+status: ready
 labels:
   - feature
 parent: null
