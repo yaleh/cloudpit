@@ -581,6 +581,24 @@ test('(d) the real app: allow, reject, resume and refresh on an isolated instanc
     await composer.waitFor({ state: 'visible', timeout: 60_000 });
     evidence.browserComposerPlaceholder = await composer.getAttribute('placeholder');
 
+    /**
+     * Puts the composer in the asking mode.
+     *
+     * The resident posture defaults to `bypassPermissions` (nobody would answer
+     * an approval on a process that outlives the page), so a permission arm has
+     * to select "Default Mode" explicitly — that is the person's own choice, and
+     * it is what makes the approval card appear at all.
+     */
+    const selectAskingMode = async (): Promise<void> => {
+      const trigger = page
+        .getByRole('button', { name: /How should CodeBuddy actions be approved\?/ })
+        .first();
+      await trigger.waitFor({ state: 'visible', timeout: 60_000 });
+      await trigger.click();
+      await page.getByText('Default Mode', { exact: true }).first().click();
+    };
+    await selectAskingMode();
+
     /** The activity dock's own state attribute is the page's answer to "busy?". */
     const waitForTurnSettled = async (target: any): Promise<void> => {
       await target.waitForFunction(
@@ -635,6 +653,25 @@ test('(d) the real app: allow, reject, resume and refresh on an isolated instanc
     const denyButton = page.getByRole('button', { name: 'Deny', exact: true });
     await denyButton.waitFor({ state: 'visible', timeout: 120_000 });
     await denyButton.click();
+    // The person's reading, taken before any expansion: the work segment stops
+    // running — and freezes its elapsed timer — when the denied result arrives.
+    const denyClickedAt = Date.now();
+    await page.waitForFunction(
+      (marker: string) => {
+        const segments = Array.from(
+          (globalThis as any).document.querySelectorAll('[data-work-segment-running]'),
+        ) as any[];
+        const segment = segments.find((node) => (node.textContent || '').includes(marker));
+        return Boolean(segment) && segment.getAttribute('data-work-segment-running') === 'false';
+      },
+      rejectMarker,
+      { timeout: 30_000 },
+    );
+    evidence.denyRowSettledInMs = Date.now() - denyClickedAt;
+    assert.ok(
+      (evidence.denyRowSettledInMs as number) <= 2_000,
+      `the denied row must leave Running within 2 s (took ${String(evidence.denyRowSettledInMs)} ms)`,
+    );
     const deniedText = 'Permission denied for tool: Bash';
     const deniedLocator = page.getByText(deniedText, { exact: false }).first();
     // Opening the rejected work segment + its Bash row is the person's reading;
@@ -761,6 +798,69 @@ test('(d) the real app: allow, reject, resume and refresh on an isolated instanc
       String(placeholderAfterRefresh ?? '').includes('CodeBuddy'),
       `the composer still names CodeBuddy after refresh (placeholder: ${placeholderAfterRefresh})`,
     );
+
+    // The refresh face: the rejected call is still an unpaired `function_call`
+    // in the agent's own transcript, so the history read marks it and the row
+    // renders interrupted/error — never Running.
+    const postRefreshRunning = await page.evaluate((marker: string) => {
+      const segments = Array.from(
+        (globalThis as any).document.querySelectorAll('[data-work-segment-running]'),
+      ) as any[];
+      const segment = segments.find((node) => (node.textContent || '').includes(marker));
+      return segment ? segment.getAttribute('data-work-segment-running') : 'missing';
+    }, rejectMarker);
+    assert.equal(postRefreshRunning, 'false', 'the rejected row is not running after a refresh');
+    await expandBashRow(rejectMarker);
+    const interruptedRowText = 'Turn interrupted before this tool returned a result.';
+    await page.getByText(interruptedRowText, { exact: false }).first()
+      .waitFor({ state: 'visible', timeout: 60_000 });
+    evidence.rejectRowAfterRefresh = interruptedRowText;
+    await screenshot(page, '05b-reject-row-after-refresh');
+
+    // Turn 5 — abort a tool that is really running. The row must settle (the
+    // sweep writes "No result recorded"), and the process must take the next
+    // turn on the same conversation.
+    await selectAskingMode();
+    const abortAfterMarker = `AFTER_ABORT_${nonce}`;
+    await typeAndSend('Use the Bash tool to run exactly: sleep 20. Then reply ABORTED.');
+    const abortAllow = page.getByRole('button', { name: 'Allow once', exact: true });
+    await abortAllow.waitFor({ state: 'visible', timeout: 120_000 });
+    await abortAllow.click();
+    await page.waitForFunction(
+      () => {
+        const segments = Array.from(
+          (globalThis as any).document.querySelectorAll('[data-work-segment-running]'),
+        ) as any[];
+        const segment = segments.find((node) => (node.textContent || '').includes('sleep 20'));
+        return Boolean(segment) && segment.getAttribute('data-work-segment-running') === 'true';
+      },
+      undefined,
+      { timeout: 60_000 },
+    );
+    const stopButton = page.getByRole('button', { name: 'Stop', exact: true }).first();
+    await stopButton.waitFor({ state: 'visible', timeout: 30_000 });
+    const abortClickedAt = Date.now();
+    await stopButton.click();
+    await page.waitForFunction(
+      () => {
+        const segments = Array.from(
+          (globalThis as any).document.querySelectorAll('[data-work-segment-running]'),
+        ) as any[];
+        const segment = segments.find((node) => (node.textContent || '').includes('sleep 20'));
+        return Boolean(segment) && segment.getAttribute('data-work-segment-running') === 'false';
+      },
+      undefined,
+      { timeout: 60_000 },
+    );
+    evidence.abortRowSettledInMs = Date.now() - abortClickedAt;
+    await expandBashRow('sleep 20');
+    await page.getByText('No result recorded', { exact: false }).first()
+      .waitFor({ state: 'visible', timeout: 60_000 });
+    await screenshot(page, '06-abort-row');
+    await typeAndSend(`Reply with exactly: ${abortAfterMarker}`);
+    await page.getByText(abortAfterMarker, { exact: true }).first()
+      .waitFor({ state: 'visible', timeout: 180_000 });
+    evidence.abortNextTurnVisible = true;
     await page.getByTestId('open-settings').first().click();
     await page.locator('.modal-backdrop').waitFor({ state: 'visible', timeout: 30_000 });
     await page.getByRole('heading', { name: 'Settings', exact: true }).first().waitFor({ state: 'visible', timeout: 30_000 });

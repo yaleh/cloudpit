@@ -329,6 +329,13 @@ export function normalizeCodebuddyAcpUpdate(
     // The second frame for the same id lands here too; `id = toolCallId` makes
     // the client update that row rather than append a second one. Later fields
     // win because the frames arrive in measured order (preview → real kind).
+    //
+    // The frame's `status` is deliberately NOT carried onto the row. CodeBuddy
+    // never updates it: the opening frame says `in_progress` and the tool's
+    // END arrives as a separate terminal `tool_call_update`/result. A projected
+    // lifecycle would therefore pin the row Running even after its result
+    // arrived (the field bug), and the row's own result is the authoritative
+    // reading — the same one a history read derives.
     return [createNormalizedMessage({
       ...base,
       id: toolCallId,
@@ -336,7 +343,6 @@ export function normalizeCodebuddyAcpUpdate(
       toolId: toolCallId,
       toolName: readToolName(update),
       toolInput: update.rawInput ?? update.input ?? update.args,
-      status: readString(update, 'status') ?? undefined,
     })];
   }
 
@@ -372,7 +378,8 @@ export function normalizeCodebuddyAcpUpdate(
       toolId: toolCallId,
       toolName: readToolName(update),
       toolInput: update.rawInput ?? update.input ?? update.args,
-      status: status ?? undefined,
+      // Same reasoning as the `tool_call` branch: a non-terminal update is a
+      // progress frame, not a lifecycle the row should keep painting.
     })];
   }
 

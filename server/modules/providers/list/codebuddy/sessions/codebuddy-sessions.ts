@@ -380,12 +380,18 @@ const readTranscriptFile = async (filePath: string): Promise<CodebuddyTranscript
  * The durable marker a turn interrupted mid-tool-call leaves in its transcript.
  *
  * Same contract as the Claude reader, and for the same reason: the only trace
- * that survives the server process is the file — the last assistant row opens a
- * `function_call` whose `function_call_result` was never written, and nothing
- * follows it. A *live* turn has the same shape while its tool is running, so
- * the session's own running state decides; reporting a live call as interrupted
- * would replace one wrong spinner with another. Derived from the full transcript,
- * never from a page.
+ * that survives the server process is the file — the assistant opened a
+ * `function_call` whose `function_call_result` was never written. A *live*
+ * turn has the same shape while its tool is running, so the session's own
+ * running state decides; reporting a live call as interrupted would replace one
+ * wrong spinner with another. Derived from the full transcript, never a page.
+ *
+ * Deliberately walks the WHOLE transcript, unlike the Claude reader's tail
+ * check: a CodeBuddy reject/abort leaves no result row at all, and the turns
+ * after it keep writing, so the abandoned call is usually not the last row. It
+ * can never become paired later — a tool call's result is written by the agent
+ * when the call returns — so an unpaired call anywhere is an abandoned one. The
+ * newest such call is the one named.
  */
 function readCodebuddyInterruptedTurn(
   messages: NormalizedMessage[],
@@ -396,15 +402,12 @@ function readCodebuddyInterruptedTurn(
   }
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index];
-    if (message.kind === 'thinking') {
+    if (message.kind !== 'tool_use' || !message.toolId) {
       continue;
     }
-    if (message.kind !== 'tool_use' || !message.toolId) {
-      return null;
+    if (!message.toolResult) {
+      return { toolUseId: message.toolId, reason: 'transcript-ended-mid-tool-call' };
     }
-    return message.toolResult
-      ? null
-      : { toolUseId: message.toolId, reason: 'transcript-ended-mid-tool-call' };
   }
   return null;
 }

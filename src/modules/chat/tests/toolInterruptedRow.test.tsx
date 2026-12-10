@@ -114,6 +114,44 @@ describe('a turn interrupted mid-tool-call', () => {
       .toBe('running');
   });
 
+  it('renders a live denied row as an error, not Running (the wire-path arm)', () => {
+    // What the driver actually streams on a reject: the opening `tool_use`
+    // (which must NOT carry a progress status, or it would pin Running) plus
+    // the denied result written at the decision.
+    const liveRows = [
+      {
+        id: 'row-tool-use',
+        sessionId: SESSION_ID,
+        provider: 'codebuddy',
+        timestamp: '2026-12-11T00:00:00.000Z',
+        kind: 'tool_use',
+        toolId: TOOL_USE_ID,
+        toolName: 'Bash',
+        toolInput: { command: 'sleep 1000' },
+      },
+      {
+        id: TOOL_USE_ID,
+        sessionId: SESSION_ID,
+        provider: 'codebuddy',
+        timestamp: '2026-12-11T00:00:01.000Z',
+        kind: 'tool_result',
+        toolId: TOOL_USE_ID,
+        content: 'Permission denied for tool: Bash',
+        isError: true,
+      },
+    ] as unknown as NormalizedMessage[];
+
+    const message = normalizedToChatMessages(liveRows)[0];
+    expect(message.toolStatus).toBeUndefined();
+    expect(message.toolResult?.isError).toBe(true);
+
+    const { container, queryByText } = renderBashRow(message);
+    expect(queryByText('Running')).toBeNull();
+    expect(queryByText('Error')).not.toBeNull();
+    expect(container.querySelector('[data-card-folded-status]')?.getAttribute('data-card-folded-status'))
+      .toBe('error');
+  });
+
   it('stops the work segment timer once the call is settled', () => {
     // A live call is the control: the collapsed header keeps counting.
     expect(isSegmentRunning(segmentWith(project(null)[0]))).toBe(true);

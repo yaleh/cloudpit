@@ -277,6 +277,16 @@ test('(b) a cancelled/error tool_call_update normalizes to a failed result and l
     assert.equal(message.isError, true, `${status} is a failure`);
   }
 
+  // The opening frame's `status` is a progress snapshot CodeBuddy never updates;
+  // projecting it would pin the row Running after its result arrived (the field
+  // bug), so the tool_use frame must not carry one.
+  const [opening] = normalizeCodebuddyAcpUpdate(
+    { sessionUpdate: 'tool_call', toolCallId: 'call_open', status: 'in_progress' },
+    { sessionId: 's', blockKey: 'b' },
+  );
+  assert.equal(opening.kind, 'tool_use');
+  assert.equal(opening.status, undefined, 'a progress status must not become the row lifecycle');
+
   // The open-call set closes on the same frame, so the turn-end sweep has
   // nothing left to add — the second half of "not another Running row".
   const active = createActiveTurn({
@@ -462,5 +472,29 @@ test('(e) an unpaired trailing function_call reads back as turnInterrupted only 
     // interrupted one — that would replace one wrong spinner with another.
     const live = await provider.fetchHistory(sessionId, { running: true });
     assert.equal(live.turnInterrupted, null);
+
+    // A reject leaves the same unpaired call, but later turns keep writing, so
+    // the abandoned call is usually NOT the tail. The refresh face must still
+    // find it — that is what keeps the denied row from reverting to Running
+    // after a page reload.
+    const midId = 'cb-reject-settle-mid';
+    const midRows: Json[] = [
+      { type: 'message', role: 'user', cwd: '/tmp/cb-reject-settle', content: [{ type: 'input_text', text: 'run' }] },
+      { type: 'function_call', callId: 'call_denied', name: 'Bash', arguments: '{"command":"touch nope"}' },
+      { type: 'message', role: 'assistant', content: [{ type: 'text', text: 'the turn after it' }] },
+    ];
+    await writeFile(
+      path.join(slugDirectory, `${midId}.jsonl`),
+      midRows.map((row) => JSON.stringify(row)).join('\n') + '\n',
+      'utf8',
+    );
+    assert.equal(await synchronizer.synchronize(), 2, 'both transcripts are indexed');
+    const midIdle = await provider.fetchHistory(midId, { running: false });
+    assert.deepEqual(midIdle.turnInterrupted, {
+      toolUseId: 'call_denied',
+      reason: 'transcript-ended-mid-tool-call',
+    });
+    const midLive = await provider.fetchHistory(midId, { running: true });
+    assert.equal(midLive.turnInterrupted, null);
   });
 });
