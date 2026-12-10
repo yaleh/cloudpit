@@ -2,7 +2,7 @@
 id: gap-goal-059-exit-conditions-section
 title: GOAL-059 正文 0 个 `##` 标题、退出条件写成行内散文 ⇒ 机械层每轮判 insufficient；提议（选型
   b）把退出条件/范围提升为逐字小节（AC-487..492 无缺口，不加 AC）
-status: needs-human
+status: done
 labels:
   - gap
 parent: null
