@@ -107,6 +107,62 @@ export function normalizeProjectPath(inputPath: string): string {
 }
 
 /**
+ * Whether a stored project path names a throw-away location rather than a project.
+ *
+ * The restore pass ranks candidates by this reading: a resident session rooted in
+ * a test fixture must not crowd a real project's session out of the start-up
+ * window just because the fixture was written more recently.
+ *
+ * What counts as ephemeral, and why each entry is here:
+ * - the system temporary directory (`os.tmpdir()`) and the conventional `/tmp`
+ *   (and its macOS spelling `/private/tmp`): test harnesses and scratch copies
+ *   write resident rows there, and those rows are not a project a user opens;
+ * - a path SEGMENT starting `.baseline-`: the suite's baseline checkouts live
+ *   under the worktree root with that prefix and carry their own sessions;
+ * - a path under a `quay-worktrees` directory is NOT ephemeral by itself: those
+ *   are real working copies of real projects (they sit under the user's workspace
+ *   root) and are exactly the projects a restore should bring back. A
+ *   `quay-worktrees` path under a temporary root is ephemeral only because of the
+ *   temporary-root rule above, never because of its name.
+ *
+ * A NULL/blank path is not ephemeral: the row names no directory, so the launch
+ * runs where the server does, and there is no evidence it is throw-away.
+ *
+ * Consumed by the store's candidate query (registered as a SQLite function so
+ * the ordering happens before `LIMIT`) and by the restore pass's own comparator,
+ * so both sides rank by one predicate rather than two spellings.
+ */
+export function isEphemeralProjectPath(projectPath: string | null | undefined): boolean {
+  if (typeof projectPath !== 'string') {
+    return false;
+  }
+
+  const normalizedPath = normalizeProjectPath(projectPath);
+  if (!normalizedPath) {
+    return false;
+  }
+
+  const segments = normalizedPath.split(/[\\/]+/);
+  if (segments.some((segment) => segment.startsWith('.baseline-'))) {
+    return true;
+  }
+
+  const separator = normalizedPath.includes('\\') ? '\\' : '/';
+  const temporaryRoots = [os.tmpdir(), '/tmp', '/private/tmp'];
+  for (const temporaryRoot of temporaryRoots) {
+    const normalizedRoot = normalizeProjectPath(temporaryRoot);
+    if (!normalizedRoot) {
+      continue;
+    }
+    if (normalizedPath === normalizedRoot || normalizedPath.startsWith(`${normalizedRoot}${separator}`)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
  * Validates that a user-supplied workspace path is safe to use.
  *
  * Call this before any filesystem mutation that creates or registers projects.

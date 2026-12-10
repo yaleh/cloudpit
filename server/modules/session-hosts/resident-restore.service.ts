@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 
 import type { HostResidentStartResult, LLMProvider } from '@/shared/types.js';
-import { errorMessage } from '@/shared/utils.js';
+import { errorMessage, isEphemeralProjectPath } from '@/shared/utils.js';
 
 import { RESIDENT_IDLE_TIMEOUT } from './session-host-manager.service.js';
 import type { HostDriverResolver, ResidentSessionStarter } from './session-hosts.routes.js';
@@ -112,6 +112,14 @@ export type ResidentRestoreSkipReason =
 export type ResidentRestoreOutcome = {
   /** Candidates the store handed over, before any of this pass's own filters. */
   considered: number;
+  /**
+   * How many considered candidates are rooted in a real project, and how many in
+   * an ephemeral location (`isEphemeralProjectPath`). Reported so the log can be
+   * read against the candidate set: a pass that restored only ephemeral sessions
+   * is visible as such rather than merely as a small `started` count.
+   */
+  consideredReal: number;
+  consideredEphemeral: number;
   started: Array<{ appSessionId: string; hostId: string; pid: number | null }>;
   failed: Array<{ appSessionId: string; reason: string }>;
   /**
@@ -178,10 +186,11 @@ export type ResidentRestoreDeps = {
  * Builds the restore pass over the two injected seams.
  *
  * The pass is one method, {@link ResidentRestoreService.restore}, and its shape
- * is the whole decision: read the candidates, order them by last activity, drop
- * the ones this pass must not start (stale, no provider session, a project
- * directory that no longer exists, no resident driver), take the first `max`,
- * and launch them one at a time. Each launch is
+ * is the whole decision: read the candidates, order them by project kind first
+ * (a real project before an ephemeral `/tmp` or `.baseline-*` one) and by last
+ * activity second, drop the ones this pass must not start (stale, no provider
+ * session, a project directory that no longer exists, no resident driver), take
+ * the first `max`, and launch them one at a time. Each launch is
  * isolated — a rejection is recorded against its session and the pass carries on
  * — so one broken session never hides the ones behind it and never escapes as a
  * rejection of the pass. Sequential rather than concurrent by choice: the burst
@@ -211,12 +220,19 @@ export function createResidentRestoreService(deps: ResidentRestoreDeps): {
 
       const candidates = deps.listRestorableResidentSessions({ maxAgeMs, limit: max });
       const considered = candidates.length;
+      const consideredEphemeral = candidates.filter((candidate) =>
+        isEphemeralProjectPath(candidate.projectPath),
+      ).length;
+      const consideredReal = considered - consideredEphemeral;
       const skipped: ResidentRestoreOutcome['skipped'] = [];
 
       // Ordering is the reader's contract too, but the pass states it again: the
-      // ceiling takes the *most recently active* sessions, and a reader that
-      // answered out of order would silently restore the wrong ones.
-      const ordered = [...candidates].sort(compareByLastActivity);
+      // ceiling takes real projects before ephemeral ones, then the *most
+      // recently active* sessions of each kind, and a reader that answered out of
+      // order would silently restore the wrong ones. The store applies the same
+      // preference before its `LIMIT`, so the two sides cannot disagree about
+      // which rows fit inside the window.
+      const ordered = [...candidates].sort(compareByRestorePriority);
 
       const eligible: RestorableResidentSession[] = [];
       const startedAt = now();
@@ -285,13 +301,14 @@ export function createResidentRestoreService(deps: ResidentRestoreDeps): {
       }
 
       log(
-        `[resident-restore] considered=${considered} started=${started.length} ` +
+        `[resident-restore] considered=${considered} real=${consideredReal} ` +
+          `ephemeral=${consideredEphemeral} started=${started.length} ` +
           `failed=${failed.length} skipped=${skipped.length}` +
           `${budgetExhausted ? ' (budget exhausted)' : ''} ` +
           `window=${maxAgeMs}ms max=${max}`,
       );
 
-      return { considered, started, failed, skipped, budgetExhausted };
+      return { considered, consideredReal, consideredEphemeral, started, failed, skipped, budgetExhausted };
     },
   };
 }
@@ -341,7 +358,28 @@ function skipReasonFor(
 }
 
 /**
- * Orders candidates the way the restore ceiling reads them: most recent first.
+ * Orders candidates the way the restore ceiling reads them: real project first,
+ * then most recent first.
+ *
+ * The project-kind key comes first and is why this is not simply
+ * {@link compareByLastActivity}: `/tmp` test sessions and `.baseline-*` worktree
+ * sessions are often the most recently written rows in the store, and a pure
+ * recency order lets them fill the ceiling and push a live project's session out
+ * of the start-up window. The predicate is `isEphemeralProjectPath`, the same one
+ * the candidate query pushes into its `ORDER BY`, so the two sides rank by one
+ * reading rather than two.
+ */
+function compareByRestorePriority(left: RestorableResidentSession, right: RestorableResidentSession): number {
+  const leftEphemeral = isEphemeralProjectPath(left.projectPath);
+  const rightEphemeral = isEphemeralProjectPath(right.projectPath);
+  if (leftEphemeral !== rightEphemeral) {
+    return leftEphemeral ? 1 : -1;
+  }
+  return compareByLastActivity(left, right);
+}
+
+/**
+ * Orders candidates by last activity: most recent first.
  *
  * Ties are broken by app session id descending, which is the store's own
  * `session_id DESC` tiebreak — so a pass and the query that fed it agree on the
