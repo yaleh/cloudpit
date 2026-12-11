@@ -59,7 +59,10 @@ depends_on: []
 
 - tasks/codebuddy-not-evaluated-capabilities.md (self)
 - server/modules/providers/services/provider-capabilities.service.ts
-- server/modules/providers/list/codebuddy/ (按测量结果新增/修改具名文件)
+- server/modules/providers/list/codebuddy/codebuddy.provider.ts
+- server/modules/providers/list/codebuddy/codebuddy-models.provider.ts
+- server/modules/providers/list/codebuddy/acp/codebuddy-acp-normalize.ts
+- server/modules/providers/list/codebuddy/host/codebuddy-host-driver.ts
 - server/modules/providers/list/codebuddy/sessions/codebuddy-sessions.ts
 - server/modules/providers/tests/codebuddy-capability-measurements.test.ts (new，或既有精确文件)
 - server/modules/providers/tests/fixtures/fake-codebuddy.mjs (若 fake 臂需要)
