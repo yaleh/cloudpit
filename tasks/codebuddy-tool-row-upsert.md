@@ -58,4 +58,4 @@ depends_on: []
 - tasks/codebuddy-tool-row-upsert.md (self)
 - src/modules/chat-session/hooks/useSessionStore.ts
 - src/modules/chat/tests/codebuddyToolRowUpsert.test.tsx (new，或既有精确 store 判据文件)
-- src/modules/chat-transcript/ (仅当工具实体合并需复用既有 identity helper)
+- src/modules/chat-transcript/utils/transcript/grouping/messageKeys.ts (仅当工具实体合并需复用既有 identity helper)
