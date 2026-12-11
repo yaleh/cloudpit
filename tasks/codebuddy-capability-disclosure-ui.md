@@ -1,7 +1,7 @@
 ---
 id: codebuddy-capability-disclosure-ui
 title: codebuddy 未支持能力的前端明示：能力矩阵驱动的 descriptor 措辞与缺席 UI（前端）
-status: ready
+status: done
 labels:
   - feature
 parent: null
@@ -101,6 +101,14 @@ depends_on:
 
 Touches 原声明 `src/modules/settings/ui/UnsupportedCapabilityNote.tsx`。实现改为 `src/shared/ui/UnsupportedCapabilityNote.tsx`：该组件同时被 sidebar 的会话菜单与 settings 的 Agents→Account 使用，按 frontend standards 的「两个以上 feature module 使用才进 shared/ui」规则，shared/ui 是唯一合规落位；settings/ui 单消费会违反 owner 规则。
 
+### 本轮修复（2026-12-12，round 2）
+
+上一轮 suite 红的两条逐条复现并处理：
+
+1. `src/modules/sidebar/tests/debugAgentIdentity.test.tsx` — **本任务的真实回归**：`SessionOptions` 对每个 provider 渲染 `UnsupportedCapabilityNote`，而 `PROVIDER_DESCRIPTORS[provider]` 对运行期 id（control 臂的 `claud`、`debug`；ADR-003 decision 2 使运行期 id 宽于 `LLMProvider`）为 `undefined`，裸成员访问抛 `Cannot read properties of undefined (reading 'unsupportedCapabilityNotes')`。组件改为可选链读取；未知 id 与「descriptor 未写措辞」同读（返回 null），control 臂的空白读数保持不变。`npx vitest run src/modules/sidebar/tests/debugAgentIdentity.test.tsx` → 3/3 通过。
+2. `server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts` — 与本任务 delta 无代码关联（合并后 worktree 树 = develop + 本任务前端文件）；复现为负载时序，不是断言失败：该文件旧的 `TURN_TIMEOUT_MS=30s`，而本机（load average ~20–33，且另一条全量 suite 并发）每个 per-run round 实测约 30s，首轮 `complete` 帧落在旧边界之后，`sendRound` 读成死轮并在 `frame.exitCode` 抛 TypeError。同一文件单独直跑三次：30s 两次红（round 1 / round 2 超时），120s 一次绿（97s，全部 `[readings]` 完整）。develop 在本轮合并时已独立抬到 TURN 120s / case timeout 540s；冲突按语义并集处理（TURN 120s、BUDGET 420s、保留 develop 的 540s 与注释依据）。`node --import tsx --test <file>` → 1/1 通过，`duration_ms=101911.9`，`[readings] elapsed=97804ms`。
+- 合流后复跑：6 个前端判据文件 28/28 通过（`agyProviderDescriptor`、`codebuddyCapabilityNotice`、`debugAgentIdentity`、`i18nMcpSettingsCompleteness`、`sessionPermissionMode`、`codebuddyEditResend`）；`frontend-import-cycle-budget` + `architecture-ratchet` 21/21；`provider === '` 新增命中 0（总数 13）；`npm run typecheck` exit 0；oxlint 9 个改动文件 exit 0。
+
 ## Touches
 
 - tasks/codebuddy-capability-disclosure-ui.md (self)
@@ -112,11 +120,4 @@ Touches 原声明 `src/modules/settings/ui/UnsupportedCapabilityNote.tsx`。实�
 - src/modules/settings/tabs/agents-settings/sections/content/AccountContent.tsx
 - src/shared/tests/agyProviderDescriptor.test.ts
 - src/modules/chat/tests/codebuddyCapabilityNotice.test.tsx (new)
-
-## Blocker
-
-**2026-12-11T18:47:20.282Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: __PERFILE__ duration_ms=33903 server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts passed=false end_ms=1797014048901 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,src/modules/sidebar/tests/debugAgentIdentity.test.tsx,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,src/modules/sidebar/tests/debugAgentIdentity.test.tsx changed=-]
-- run_id：wk-prod-anchor
-- session_id：ad8d6366-a103-453a-9141-9e89fa831969
+- server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts (load-bound repair merged with develop's own change; no code relation to this task's delta)

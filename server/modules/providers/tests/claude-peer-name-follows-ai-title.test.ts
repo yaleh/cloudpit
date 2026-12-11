@@ -162,6 +162,8 @@ const MODEL_SECRET = `peer-name-model-row-secret-${RUN_TAG}`;
  * round: `new-round-2` timed out at 30s and its `[readings]` line still printed
  * afterwards. Measured 2026-12-12 with 120s: this file passes in ~100s and every
  * assertion below is unchanged — this is patience, not a relaxed reading.
+ * A round that produces nothing for 120s is still abandoned and fails the case,
+ * so a genuinely hung lifecycle remains this file's own reading.
  */
 const TURN_TIMEOUT_MS = 120_000;
 /** How long a transcript or registry reading is given to appear. */
@@ -172,7 +174,9 @@ const READ_TIMEOUT_MS = 15_000;
  * per-case timeout, so a lifecycle that hangs is its own reading.
  *
  * Raised 2026-12-12 from 180s alongside `TURN_TIMEOUT_MS`: a slow-but-live run
- * on CLI 2.1.337 must not be killed as a hang before its rounds settle.
+ * on CLI 2.1.337 must not be killed as a hang before its rounds settle. It stays
+ * under the suite's 600s per-file bound; the 120s turn bound is what catches an
+ * actual hang first, so this only widens patience for rounds that do land.
  */
 const BUDGET_MS = Number(process.env.CLAUDE_PEER_NAME_BUDGET_MS ?? '') > 0
   ? Number(process.env.CLAUDE_PEER_NAME_BUDGET_MS)

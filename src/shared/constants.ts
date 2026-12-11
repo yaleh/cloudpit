@@ -308,6 +308,19 @@ export const PROVIDER_PERMISSION_PREFERENCE_KEYS: Record<LLMProvider, UserPrefer
 //----------------- PROVIDER DESCRIPTORS ------------
 
 /**
+ * The capability-matrix fields a provider descriptor may explain.
+ *
+ * These names are the server matrix's own (`provider-capabilities.service.ts`),
+ * so a reason stated under one here answers the same boolean the server
+ * measures. This is display data only: the server still decides what a provider
+ * supports, and the descriptor only says WHY an absent affordance is absent.
+ */
+export type UnsupportedCapabilityKey =
+  | 'supportsEffort'
+  | 'supportsSessionForking'
+  | 'supportsCustomModels';
+
+/**
  * Everything the UI needs to render one provider's identity.
  *
  * This is the frontend half of the capability seam: the provider login modal
@@ -416,6 +429,14 @@ export type ProviderDescriptor = {
    * instead of branching on a provider id.
    */
   alwaysAllowMode: 'scope' | 'remember-entry' | 'none';
+  /**
+   * Why a capability the matrix measures as `false` is not offered, keyed by
+   * the matrix field. The session menu and provider settings render these as a
+   * readable note instead of letting the affordance vanish with no explanation.
+   * A provider whose matrix value is `true`, or that states no reason, omits the
+   * key and stays silent.
+   */
+  unsupportedCapabilityNotes?: Partial<Record<UnsupportedCapabilityKey, string>>;
 };
 
 /** The order the model picker lists assistants in. */
@@ -558,6 +579,18 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     showsUpstreamProviderRegistry: false,
     // ACP offers `allow_always`; the decision's `scope:'always'` selects it.
     alwaysAllowMode: 'scope',
+    // Measured reasons for every capability the server matrix answers false for
+    // this provider (one key per false `supports*` field). The session menu and
+    // provider settings read these instead of leaving the affordance silently
+    // absent; the server matrix remains the source of the booleans themselves.
+    unsupportedCapabilityNotes: {
+      supportsEffort:
+        'Not supported: CodeBuddy accepts a reasoning-effort setting, but no reproducible reasoning-token change was measured (2026-12-11).',
+      supportsSessionForking:
+        'Not supported: CodeBuddy ACP answers session/fork with -32601 (method not found); session/resume reopens the same conversation, not a copy.',
+      supportsCustomModels:
+        'Not supported: CodeBuddy\'s catalog is its own runtime list; set_model echoes any id, but no endpoint registers a custom model.',
+    },
   },
   dsh: {
     displayName: 'DeepSeek',
