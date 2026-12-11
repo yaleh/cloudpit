@@ -239,6 +239,14 @@ const readEnvMs = (name, fallback) => {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 };
 
+/** Reads a boolean-ish environment flag: 1/true/yes/on enables; anything else is off. */
+const readFlagEnv = (name) => {
+  const raw = process.env[name];
+  if (typeof raw !== 'string') return false;
+  const value = raw.trim().toLowerCase();
+  return value !== '' && value !== '0' && value !== 'false' && value !== 'no' && value !== 'off';
+};
+
 // ── ACP server ───────────────────────────────────────────────────────────────
 
 const runAcp = () => {
@@ -889,6 +897,15 @@ const runAcp = () => {
         // Measured: an out-of-whitelist value is -32603 and the current value
         // does not change.
         respondError(message.id, -32603, 'Internal error', { details: `Invalid mode: ${modeId}` });
+        notify(session.id, { sessionUpdate: 'config_option_update', configOptions: configOptionsFor(session) });
+        return;
+      }
+      if (readFlagEnv('FAKE_CODEBUDDY_IGNORE_MODE')) {
+        // The runtime ACCEPTS the verb (`{}`) but keeps its mode — the shape a
+        // stale/ignoring agent produces. Only the readback reveals it; an
+        // adapter that trusts the empty reply would report the requested mode.
+        respond(message.id, {});
+        notify(session.id, { sessionUpdate: 'current_mode_update', currentModeId: session.mode });
         notify(session.id, { sessionUpdate: 'config_option_update', configOptions: configOptionsFor(session) });
         return;
       }
