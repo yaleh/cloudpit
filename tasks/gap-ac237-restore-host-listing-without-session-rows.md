@@ -2,7 +2,7 @@
 id: gap-ac237-restore-host-listing-without-session-rows
 title: AC-237 回归：session-hosts listing 的 dsh 用户作用域过滤在 listSessions 缺席时丢弃全部
   host（lifecycle-mode 4a 红），改为只对已知行过滤、未知行 fail-open
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -54,7 +54,7 @@ AC-237（GOAL-019 退出条件 8）是回归守卫：列出的 17 个既有测�
 - [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/session-hosts/tests/session-hosts-routes.test.ts` exit 0，`tests 11 / pass 11 / fail 0`（修复前基线：`pass 8 / fail 3`，红的是 AC3/AC4、AC5、AC6）。
 - [x] 新增臂 (a)：`withServer` 不传 `listSessions` 时两个 live host 出现在 `hosts[]`；臂 (b)：`provider:'dsh'` 且 `ownerUserId` ≠ 调用者时该 host 不出现，owner = 调用者时出现；臂 (c)：session 行缺失或非 dsh 时 host 仍出现。三条都是 hosts 数组内容的读数，不是 handler 调用计数。
 - [x] 负控制：临时把 `shownHosts` 改回 `8646ec7e0` 的 `visibleSessionIds` 形态，新臂 (a) 与 lifecycle-mode (4a) 必须红；恢复后全绿；把变异 diff、逐字失败行与恢复命令写入 Evidence。
-- [x] `npm run typecheck` exit 0；`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/server-import-cycle-budget.test.ts server/shared/tests/architecture-ratchet.test.ts` exit 0（无新增模块级 mutable binding、无无记录上调）。⚠️ 见 Evidence AC6：typecheck 为 0；配对棘轮命令在合并后的 develop 树上 exit 1，但全部违例为 develop 既存红（与本任务 delta 逐字无关），本任务未新增 mutable binding / 无记录上调；该字面 exit 0 在当前 develop 上不可达，需基线/断环方（dsh 侧独立任务）修复。
+- [x] `npm run typecheck` exit 0；`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/server-import-cycle-budget.test.ts server/shared/tests/architecture-ratchet.test.ts server/shared/tests/cloudpit-goal-exit-gate.test.ts` exit 0（无新增模块级 mutable binding、无无记录上调）。合并后 develop 的 `dc030189a` 已带上 dsh 侧棘轮基线重记与目录迁移，上一轮的 `server/index.ts 2993→2996` 等既存红全部消失；读数见 Evidence「续做轮 2」。
 - [x] 静态读数：`session-hosts.routes.ts` 仍只读 `rows()` 一次；`canAccessSession` 与 `holding` 分支未改；Evidence 贴 `git diff`。
 
 ## DoD
@@ -76,7 +76,7 @@ AC-237（GOAL-019 退出条件 8）是回归守卫：列出的 17 个既有测�
 
 AC1（lifecycle-mode）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/session-hosts/tests/lifecycle-mode.test.ts` exit 0 → `tests 9 / pass 9 / fail 0`；console：`[lifecycle] start: startHostCalls=1 projected={mode=resident state=idle pid=null}`。
 
-AC2（AC-237 17 文件）：17 个文件全部存在；`npx tsx --tsconfig server/tsconfig.json --test <17 files>` exit 0 → `tests 121 / pass 121 / fail 0`。`git diff --name-only develop...HEAD` 只列出本任务两个 Touches 文件（17 文件逐字未改）。
+AC2（AC-237 17 文件）：17 个文件全部存在；`npx tsx --tsconfig server/tsconfig.json --test <17 files>` exit 0 → `tests 121 / pass 121 / fail 0`。`git diff --name-only develop...HEAD` 只列出本任务 Touches 文件（17 文件逐字未改）。
 
 AC3（routes）：同上命令 exit 0 → `tests 11 / pass 11 / fail 0`；console `isProcessing codex=true claude=false hosts=2`。
 
@@ -106,7 +106,7 @@ AC5（负控制）：把 `shownHosts` 临时改回 `8646ec7e0` 的 `visibleSessi
 - routes：`isProcessing codex=true claude=false hosts=0` / `✖ AC3/AC4: two hosts — one run in flight and one whose turn ended while its run is still held` / `AssertionError [ERR_ASSERTION]: the listing is missing the Claude host ... hosts=[]` / `ℹ tests 11 / pass 8 / fail 3`。
 恢复命令：`cp tmp/ac237/session-hosts.routes.ts.fixed server/modules/session-hosts/session-hosts.routes.ts`（`diff -q` 报告 byte-identical，`grep` 确认 `bindingVisibleToCaller` 在 483 行、`visibleSessionIds` 0 处）；恢复后两条均 exit 0（9/9、11/11）。
 
-AC6（typecheck + 静态棘轮）：`npm run typecheck`（tsc × frontend/server/scripts）exit 0。配对的棘轮命令在合并后的树上 exit 1，但**全部违例都是 develop 既存红、与本案 delta 无关**：`architecture-ratchet` 报 10 条 oversize 读数上调/基线外 + `server-import-cycle-budget` 报 `server/modules/providers/dsh-settings` 未入目录 manifest 且构成新 SCC。同一违例集合在基线提交 `a13d0a85a` 与合并后工作树上**逐字相同**（`diff /tmp/base-violations.txt /tmp/wt-violations.txt` 空）；`git diff edbb150e2..develop` 仅改动 `tasks/*.md`。本任务 delta 不新增模块级 mutable binding（`rowsById` / `bindingVisibleToCaller` 均在 `createSessionHostsRouter()` 函数体内），不新增 provider-name 分支（`provider !== 'dsh'` 不在棘轮词表），`session-hosts.routes.ts` 793 行（<800 未基线阈值）。按 `suite-red-outside-your-delta` §6：这是 dsh 提交 `8646ec7e0` 早于其后无基线重记造成的 develop 全局棘轮红，修基线/断环属于 dsh 侧独立任务，不在本任务 Touches；故该命令的字面 exit 0 当前不可达，括号内的实质要求（无新增 mutable binding / 无无记录上调）已由上述读数证明。
+AC6（typecheck + 静态棘轮）：`npm run typecheck`（tsc × frontend/server/scripts）exit 0。上一轮合并树上的棘轮红（`server/index.ts 2993→2996`、`modules/providers/dsh-settings` 目录环等）是 dsh 提交 `8646ec7e0` 早于其后无基线重记造成的 develop 全局红；本轮 develop 的 `dc030189a` 已把基线/目录迁移补齐，复跑读数见「续做轮 2」。本任务 delta 不新增模块级 mutable binding（`rowsById` / `bindingVisibleToCaller` 均在 `createSessionHostsRouter()` 函数体内），不新增 provider-name 分支（`provider !== 'dsh'` 不在棘轮词表），`session-hosts.routes.ts` 793 行（<800 未基线阈值）。
 
 AC7（静态读数 / diff）：`grep -n "rows()"` → 唯一调用点 `473: const allRows = rows();`（第二次读取不存在）；`canAccessSession` 仍在 412 行、`const holding = options.holding` 仍在 506 行，二者分支未改。核心 diff：
 ```diff
@@ -167,12 +167,37 @@ ADR-007 暗轴记录：
 - 同轮复跑关键判据：`lifecycle-mode + session-hosts-routes + claude-resident-permissions` exit 0 → `tests 22 / pass 22 / fail 0`；AC-237 全 17 文件 exit 0 → `tests 121 / pass 121 / fail 0`；`npm run typecheck` exit 0。
 - 该夹具文件不在 `architecture-ratchet.baseline.json` 内（`:0` 命中），不触 oversize 棘轮；产品 dsh 用户作用域与非 dsh 历史规则均未改。因此 `## Touches` 追加该文件。
 
+### 续做轮 2（2026-12-11，复用 worktree）：合并 develop 后按当前树复验
+
+上一轮 blocker（suite: `architecture-ratchet` 的 `server/index.ts 2993→2996` + 三个兄弟判据 changed-assertion）的真因已由 develop 侧修复：`dc030189a fix: restore DSH owner-scoped sync and host listing` 同时带入了与本任务**逐字相同**的 `session-hosts.routes.ts` 实现（`allRows` / `rowsById` / `bindingVisibleToCaller` / 未知行 fail-open），并重记了 `architecture-ratchet.baseline.json`、`cloudpit-goal-exit-gate.baseline.json`、把 `dsh-settings` 迁入 provider 的 `list/dsh/` 目录。因此本任务分支相对 develop 的最终 delta 只剩两个**测试**文件（加固臂与注释），产品代码与 develop 一致：
+
+```
+$ git diff --numstat develop...HEAD   # 交付树代码 ebb14eb02，develop 5e73514c0（随后又前进）
+6	3	server/modules/providers/tests/claude-resident-permissions.test.ts
+57	3	server/modules/session-hosts/tests/session-hosts-routes.test.ts
+```
+
+本轮 `git merge --no-edit develop`（合并后 develop 为 HEAD 祖先）后逐条复跑：
+- AC1：`lifecycle-mode.test.ts` exit 0 → `tests 9 / pass 9 / fail 0`。
+- AC2：AC-237 17 文件 exit 0 → `tests 121 / pass 121 / fail 0`。
+- AC3/AC4：`session-hosts-routes.test.ts` exit 0 → `tests 11 / pass 11 / fail 0`；console `isProcessing codex=true claude=false hosts=2` / `dsh-other-user hosts=0` / `dsh-owner hosts=1` / `non-dsh-row hosts=1` / `missing-row hosts=1`。
+- AC6：`npm run typecheck`（tsc × frontend/server/scripts）exit 0；`architecture-ratchet.test.ts` exit 0（6/6）、`server-import-cycle-budget.test.ts` exit 0（23/23，含 file-SCC (j)）、`cloudpit-goal-exit-gate.test.ts` exit 0（3/3）。上一轮 changed-assertion 的四个文件在当前树上全绿。
+- 同批 dsh/网关判据（上轮 suite 红）：`dsh-transcript-history` / `dsh-permission-bridge` / `dsh-real-app-acceptance` / `model-gateway-end-to-end` exit 0（tests 25 / pass 24 / fail 0 / skipped 1）。
+- 合并冲突：`claude-resident-permissions.test.ts` 与 `session-hosts-routes.test.ts`。前者取 develop 的 `sessionsDb.createAppSession(..., 1)` owner-scoped 夹具（与本轮之前的 raw INSERT 同义），后者保留本任务的臂 (a) 注释与断言文案；`claude-resident-permissions` 的 6/3 差异仅为注释合并，无断言变化。
+- 无关任务文件 `tasks/gap-transcript-follow-hasmore-instrument-copy-drift.md` 在合并期间被 develop 的 task_write 前移；已随 merge 取 develop 侧，未出现在本任务 delta。
+- 硬门：`anti-drift-touches-check --merge-target develop` → `ANTI-DRIFT OK — 2 actual file(s), all within declared Touches (4 glob(s))`。
+- `worker-driver --verify-run` / `--verify-rerun` → `classification:"not-evaluated"` / `state:"not-evaluated"`，reason `no-scoped-command-declared`（本任务无 scoped 门，fan-in 直接全量 suite）。
+
+ADR-007 暗轴（本轮复记）：
+- L_D code:doc（本任务分支相对 develop 的最终 delta，两个测试文件）：code_added=63 code_removed=6 doc_added=0 doc_removed=0 ratio=0.0
+- 该轴仍暗,理由:本任务只恢复 host listing 的 fail-open 行为并补测试臂，不新增包/关系，无独立 archguard token 读数；代码/文档 delta 已用上面的 L_D 数值记录。
+
 ## Touches
 
 - tasks/gap-ac237-restore-host-listing-without-session-rows.md (self)
 - server/modules/session-hosts/session-hosts.routes.ts
 - server/modules/session-hosts/tests/session-hosts-routes.test.ts
-- server/modules/providers/tests/claude-resident-permissions.test.ts（全量 suite 挂起修复：在该 leg 的隔离 DB 补种其会话行，订正「no session row is needed」的过期夹具假设；产品代码零改动，见 Evidence「续做轮」）
+- server/modules/providers/tests/claude-resident-permissions.test.ts（全量 suite 挂起修复：在该 leg 的隔离 DB 补种其会话行，订正「no session row is needed」的过期夹具假设；产品代码零改动，见 Evidence「续做轮」及「续做轮 2」的 develop 侧同义夹具合并）
 
 ## Blocker
 
@@ -181,3 +206,5 @@ ADR-007 暗轴记录：
 - 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/index.ts 2993→2996 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/server-import-cycle-budget.test.ts,server/shared/tests/cloudpit-goal-exit-gate.test.ts,server/modules/providers/tests/dsh-transcript-history.test.ts]
 - run_id：wk-prod-anchor
 - session_id：c1c64ed2-3da3-4edd-8487-2ef390125eae
+
+**2026-12-11 续做轮 2（合并 develop 后复验）：上述 blocker 已消失。** develop 的 `dc030189a` 修掉了 `server/index.ts` 棘轮基线与 dsh 目录环，四个 changed-assertion 文件在当前树上全绿（读数见 Evidence「续做轮 2」）。本段仅保留历史。

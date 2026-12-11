@@ -551,14 +551,68 @@ test('AC3/AC4: two hosts — one run in flight and one whose turn ended while it
     // host each, and nothing was opened for a session that never ran.
     assert.equal(listing.hosts.length, 2);
 
-    // This mount has no session reader: host visibility must not depend on a row
-    // projection that this fixture deliberately does not provide.
+    // Arm (a): this mount passes NO `listSessions`, so the listing was told about
+    // no session row at all — and both live hosts must still be in `hosts[]`.
+    // Reads the array content (providers), not a handler call count. Before this
+    // arm's fix the host half was filtered through the (empty) visible-row set, so
+    // this block read `hosts=0` and every assertion above failed. Host visibility
+    // must not depend on a row projection this fixture deliberately does not provide.
     assert.deepEqual(
       listing.hosts.map((host) => host.provider).sort(),
       ['claude', 'codex'],
-      'live hosts remain visible without listSessions',
+      'with no session reader, every live host is still listed',
     );
   });
+
+  // Arms (b) and (c): the dsh user scope applies to KNOWN rows only. The rows are
+  // the listing's seam, so this mounts one and changes what it returns between
+  // reads; every assertion below is a reading of the `hosts` array.
+  const dshSession = 'ac237-dsh-scope';
+  const { service: dshService, sessionHostManager: dshManager } = createHostLayer([
+    createProvider('dsh', inFlightRuntime()),
+  ]);
+  dispatchTurn(dshService, 'dsh', dshSession);
+  await flushMacrotasks();
+
+  let row: {
+    appSessionId: string;
+    provider: LLMProvider;
+    mode: 'resident';
+    ownerUserId: number | null;
+  } | null = { appSessionId: dshSession, provider: 'dsh', mode: 'resident', ownerUserId: 2 };
+
+  await withServer(
+    dshManager,
+    async (context) => {
+      // (b) Another user's dsh row: the host bound to it is not this caller's.
+      const otherUser = await getListing(context);
+      console.log(`dsh-other-user hosts=${otherUser.hosts.length}`);
+      assert.equal(
+        hostFor(otherUser.hosts, 'dsh'),
+        undefined,
+        'a host bound to another user\'s dsh session must not be listed',
+      );
+
+      // (b) The same row owned by the caller: the host reappears.
+      row = { ...row!, ownerUserId: USER_ID };
+      const owner = await getListing(context);
+      console.log(`dsh-owner hosts=${owner.hosts.length}`);
+      assert.ok(hostFor(owner.hosts, 'dsh'), 'the owner sees the host bound to their dsh session');
+
+      // (c) A row that is not dsh: shared state is not scoped away.
+      row = { ...row!, provider: 'claude' };
+      const shared = await getListing(context);
+      console.log(`non-dsh-row hosts=${shared.hosts.length}`);
+      assert.ok(hostFor(shared.hosts, 'dsh'), 'a non-dsh row does not scope the host away');
+
+      // (c) No row at all: fail-open, the seam was told about nothing.
+      row = null;
+      const missing = await getListing(context);
+      console.log(`missing-row hosts=${missing.hosts.length}`);
+      assert.ok(hostFor(missing.hosts, 'dsh'), 'a session row that is not there yet fails open');
+    },
+    { listSessions: () => (row ? [row] : []) },
+  );
 });
 
 // ---------------------------
