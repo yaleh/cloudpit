@@ -672,7 +672,10 @@ function ChatMessagesPane({
                 once the store says there is nothing older. Disabled while a
                 page is already in flight so a press cannot queue a second. */}
             {hasMoreMessages && !allMessagesLoaded && (
-              <div className="border-b border-gray-200 py-2 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
+              <div
+                data-has-older-page="true"
+                className="border-b border-gray-200 py-2 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400"
+              >
                 {totalMessages > 0 && !isLoadingMoreMessages && (
                   <span>
                     {t('session.messages.showingOf', { shown: sessionMessagesCount, total: totalMessages })}{' '}
