@@ -1,7 +1,7 @@
 ---
 id: codebuddy-capability-disclosure-ui
 title: codebuddy 未支持能力的前端明示：能力矩阵驱动的 descriptor 措辞与缺席 UI（前端）
-status: todo
+status: ready
 labels:
   - feature
 parent: null
