@@ -96,3 +96,11 @@ L_G 该轴仍暗，理由：同上；读数是浏览器里的像素几何与控�
 - e2e/transcript-follow.spec.ts
 - src/modules/chat/transcript/ChatMessagesPane.tsx
 - tasks/gap-transcript-follow-hasmore-instrument-copy-drift.md
+
+## Blocker
+
+**2026-12-11T15:48:59.535Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat/transcript/ChatMessagesPane.tsx 871→874 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/shared/tests/architecture-ratchet.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：13693055-2ee0-48fe-9bce-4890db79cc7d
