@@ -112,3 +112,11 @@ depends_on: []
 - src/modules/chat-session/utils/session/liveToolRowUpsert.ts (new，纯 upsert/去重判据)
 - src/modules/chat/tests/codebuddyToolRowUpsert.test.tsx (new)
 - src/modules/chat-transcript/utils/transcript/grouping/messageKeys.ts (仅当工具实体合并需复用既有 identity helper；本次未改)
+
+## Blocker
+
+**2026-12-11T04:29:09.141Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: incomplete suite (584/584 files) — recovery unsupported for this suite entry (no --lane-count control): node; needs a code/config fix, see plugin/scripts/worker-fan-in.ts
+- run_id：wk-prod-anchor
+- session_id：1927255d-94c4-4c83-8adf-0fa1bd8f295c
