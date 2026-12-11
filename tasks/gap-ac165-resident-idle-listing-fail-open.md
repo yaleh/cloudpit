@@ -2,7 +2,7 @@
 id: gap-ac165-resident-idle-listing-fail-open
 title: AC-165 判据 resident-idle leg (8) 被 session-hosts dsh 列表面过滤带红：等 AC-237
   fail-open 落地后复跑判据回绿，不弱化判据
-status: ready
+status: done
 labels:
   - gap
   - defect
