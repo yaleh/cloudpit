@@ -54,7 +54,7 @@ depends_on:
 
 - tasks/codebuddy-approval-quick-exit.md (self)
 - src/modules/chat-composer/composer/PermissionRequestsBanner.tsx
-- src/modules/chat-composer/utils/ (新 approvals controller，具名；若业务规则需要)
+- src/modules/chat-composer/utils/approvalsController.ts (new)
 - src/shared/api/clientCore.ts (集中端点定义)
 - src/shared/constants.ts (仅当需要新增 descriptor 字段)
 - src/shared/tests/wireContractTypeSync.test.ts (若新增镜像形状)
