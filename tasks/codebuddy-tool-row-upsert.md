@@ -126,8 +126,8 @@ depends_on: []
 
 ## Blocker
 
-**2026-12-11T05:28:15.677Z — worker 未落地（exited-not-landed）**
+**2026-12-11T18:21:10.510Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-addressable.test.ts:   AssertionError [ERR_ASSERTION]: the app must publish the address the process registered, and the process must have registered one (snapshot=null registry=null registryNameSource=null providerSessionId=null)
+- 未落地原因：step=suite: __PERFILE__ duration_ms=63518 server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts passed=false end_ms=1797012609635 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/providers/tests/claude-peer-name-title-guard.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts changed=-]
 - run_id：wk-prod-anchor
-- session_id：0b6a0dcd-8e93-4039-88b0-35bc384e526f
+- session_id：6f6d7eff-65e0-4f8f-aab5-6dd64aa503c7

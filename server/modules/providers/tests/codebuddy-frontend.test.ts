@@ -84,11 +84,15 @@ const EXPECTED_CAPABILITIES = {
     interruptKeepsProcess: true,
     liveReconfigure: ['model', 'permissionMode'],
     unattendedTurns: false,
-    addressable: false,
+    // CB-E2 (2026-12-12, real 2.190.0): a second pid's session/load of the same
+    // ACP session id replayed the conversation; the id is a stable address.
+    addressable: true,
     inputWhileBusy: false,
     cancelQueuedInput: false,
     backgroundTasks: false,
     authoritativeLeases: false,
+    // CB-E6: session/stop_task and session/task/cancel answer -32601.
+    stopTask: false,
     remoteControl: false,
   },
 };
