@@ -36,9 +36,9 @@ import test from 'node:test';
 process.env.JWT_SECRET ??= 'codebuddy-mode-source-test-secret';
 delete process.env.VITE_IS_PLATFORM;
 
-const { closeConnection, getConnection } = await import('@/modules/database/core/index.js');
-const { initializeDatabase } = await import('@/modules/database/init-db.js');
-const { sessionsDb } = await import('@/modules/database/repositories/sessions/sessions.db.js');
+const { closeConnection, getConnection, initializeDatabase, sessionsDb } = await import(
+  '@/modules/database/index.js'
+);
 const { providerCapabilitiesService } = await import(
   '@/modules/providers/services/provider-capabilities.service.js'
 );
