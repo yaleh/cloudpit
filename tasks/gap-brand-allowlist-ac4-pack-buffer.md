@@ -27,14 +27,28 @@ AC-451 判据在 2026-12-12 直接复跑仍红：`npx tsx --tsconfig server/tsco
 (b) 不再缓冲整份清单：跑 `npm pack --ignore-scripts --pack-destination <tmp>`（不带 `--json`），从目标目录取唯一 `*.tgz`，再 `tar -xOf` 读 `package/package.json`；tarball 名、bin、合成拒绝的断言保持原样。
 ⛔ 不得删弱任何断言，也不得把 AC4 改成只读仓库根 `package.json`：AC4 的价值就是真实打包产物的 bin 面。改动范围只到 `scripts/brand-allowlist-check.test.mjs`（以及本任务文件），不碰品牌生产面。
 
+## 验证记录
+
+- AC1 交付树（worktree `gap-brand-allowlist-ac4-pack-buffer`）判据：`npx tsx --tsconfig server/tsconfig.json --test scripts/brand-allowlist-check.test.mjs` → 退出码 0；计数器 `ℹ tests 11` / `ℹ pass 11` / `ℹ fail 0` / `ℹ cancelled 0` / `ℹ skipped 0` / `ℹ todo 0`（duration_ms 14195.41665）。
+- 修复前同一命令在主检出（AC-451 判据实际执行树）：退出码 1；`ℹ tests 11` / `ℹ pass 10` / `ℹ fail 1`，唯一红臂 AC4：`Error: spawnSync npm ENOBUFS`（`code: 'ENOBUFS'`）。
+- AC4 机制 A/B（同一主检出树；`--pack-destination` 均写 /tmp，未改主检出）：旧形状（无 `maxBuffer`）→ `old-default-buffer: FAIL code=ENOBUFS status=null signal=SIGTERM first_line=spawnSync npm ENOBUFS`；修复形状（`maxBuffer: 128 MiB`）→ `fixed-128MiB: OK stdout_bytes=1067639 tarball=yalehwang-cloudpit-3.1.0.tgz`。旁证：干净 worktree 的 manifest 仅 226,919 字节，红因是清单规模越过默认上限而不是品牌面。
+- AC2/DoD 真实 tarball 读数：`tarball=yalehwang-cloudpit-3.1.0.tgz`；`package.name=@yalehwang/cloudpit`；`package.bin={"cloudpit":"dist-server/server/modules/cli/cli.js"}`；`checkPackedManifest(real tarball)=[]`；合成 `{ bin: { cloudcli: 'dist-server/server/modules/cli/cli.js' } }` → `synthetic_rejection_count=1`，`synthetic_rejection_message=the packed manifest must expose exactly the "cloudpit" bin, found ["cloudcli"]`。
+- AC3 grep：`grep -nE "maxBuffer|pack-destination" scripts/brand-allowlist-check.test.mjs` → `182:      ['pack', '--ignore-scripts', '--json', '--pack-destination', packDirectory],` 与 `190:        maxBuffer: 128 * 1024 * 1024,`。
+- AC5/DoD diff：`git diff --stat develop...HEAD` → `scripts/brand-allowlist-check.test.mjs | 10 +++++++++-`，`1 file changed, 9 insertions(+), 1 deletion(-)`；只改 pack 调用的 options（新增显式 `maxBuffer` 与注释），AC4 四条断言（tarball 命名、`bin` deepEqual、`checkPackedManifest` 空、合成 `cloudcli` 拒绝）一行未删，判据 `tests` 仍为 11。
+- AC6 anti-drift：`git diff --name-only develop...HEAD` → 仅 `scripts/brand-allowlist-check.test.mjs`，无 Touches 之外文件；任务文件经 task_write 落 store 分支，故不在该三点 diff 内。
+
+## ADR-007 暗轴
+
+该轴仍暗,理由:本任务只给判据夹具的 execFileSync 调用补显式缓冲上限，未触碰模块依赖或架构面，无 L_D/L_G 读数。
+
 ## AC
 
-- [ ] AC1 判据真实通过：`npx tsx --tsconfig server/tsconfig.json --test scripts/brand-allowlist-check.test.mjs` 退出 0，输出含 `tests 11`、`pass 11`、`fail 0`（贴完整计数器行与退出码）。
-- [ ] AC2 AC4 仍验证真实 tarball：贴出判据输出/源码证据，证明 `npm pack` 真实产出 `yalehwang-cloudpit-*.tgz`、读回 `package/package.json` 的 `bin` 键 `deepEqual ['cloudpit']`、`checkPackedManifest(packedManifest)` 返回 `[]`，且合成 `{ bin: { cloudcli: ... } }` 被拒并点名 `cloudcli`。
-- [ ] AC3 1 MiB 默认上限依赖已消除：`grep -nE "maxBuffer|pack-destination" scripts/brand-allowlist-check.test.mjs` 显示 pack 调用带显式 `maxBuffer` ≥ 64 MiB，或已改为不带 `--json`、从目标目录发现 tarball 的路径（贴 grep 读数）。
-- [ ] AC4 假形态（机制证明）：用旧调用形状（无 `maxBuffer` 的 `execFileSync('npm', ['pack', '--ignore-scripts', '--json', ...])`）在当前树复现 `ENOBUFS`；同一树上的修复后调用成功。两次读数都贴出；采用方案 (b) 时同样要贴旧形状复现，以证明红因不在品牌面。
-- [ ] AC5 断言未削弱：`git diff scripts/brand-allowlist-check.test.mjs` 显示只改 pack 调用/发现路径（及必要 buffer/错误处理），AC4 的四条断言（tarball 命名、`bin` deepEqual、`checkPackedManifest` 空、合成 `cloudcli` 拒绝）一行未删，判据 `tests` 数仍为 11。
-- [ ] AC6 anti-drift：`git diff --name-only develop...HEAD` 只列出 `## Touches` 的文件（任务文件按 task_write 落点说明），品牌生产面零改动。
+- [x] AC1 判据真实通过：`npx tsx --tsconfig server/tsconfig.json --test scripts/brand-allowlist-check.test.mjs` 退出 0，输出含 `tests 11`、`pass 11`、`fail 0`（贴完整计数器行与退出码）。
+- [x] AC2 AC4 仍验证真实 tarball：贴出判据输出/源码证据，证明 `npm pack` 真实产出 `yalehwang-cloudpit-*.tgz`、读回 `package/package.json` 的 `bin` 键 `deepEqual ['cloudpit']`、`checkPackedManifest(packedManifest)` 返回 `[]`，且合成 `{ bin: { cloudcli: ... } }` 被拒并点名 `cloudcli`。
+- [x] AC3 1 MiB 默认上限依赖已消除：`grep -nE "maxBuffer|pack-destination" scripts/brand-allowlist-check.test.mjs` 显示 pack 调用带显式 `maxBuffer` ≥ 64 MiB，或已改为不带 `--json`、从目标目录发现 tarball 的路径（贴 grep 读数）。
+- [x] AC4 假形态（机制证明）：用旧调用形状（无 `maxBuffer` 的 `execFileSync('npm', ['pack', '--ignore-scripts', '--json', ...])`）在当前树复现 `ENOBUFS`；同一树上的修复后调用成功。两次读数都贴出；采用方案 (b) 时同样要贴旧形状复现，以证明红因不在品牌面。
+- [x] AC5 断言未削弱：`git diff scripts/brand-allowlist-check.test.mjs` 显示只改 pack 调用/发现路径（及必要 buffer/错误处理），AC4 的四条断言（tarball 命名、`bin` deepEqual、`checkPackedManifest` 空、合成 `cloudcli` 拒绝）一行未删，判据 `tests` 数仍为 11。
+- [x] AC6 anti-drift：`git diff --name-only develop...HEAD` 只列出 `## Touches` 的文件（任务文件按 task_write 落点说明），品牌生产面零改动。
 
 ## DoD
 
