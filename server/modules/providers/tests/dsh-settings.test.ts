@@ -6,13 +6,13 @@ import test from 'node:test';
 import express from 'express';
 import { parse as parseYaml } from 'yaml';
 
-import { createDshSettingsOperations } from '@/modules/providers/dsh-settings/dsh-settings-operations.js';
+import { createDshSettingsOperations } from '@/modules/providers/list/dsh/dsh-settings-operations.js';
 import { prepareDshAcpLaunch, DSH_COMPRESSION_PATCH_TEXT } from '@/modules/providers/list/dsh/acp/host.js';
-import { createDshSettingsRouter, createDshUserSettingsRouter } from '@/modules/providers/dsh-settings/dsh-settings-routes.js';
+import { createDshSettingsRouter, createDshUserSettingsRouter } from '@/modules/providers/list/dsh/dsh-settings-routes.js';
 import {
   createDshSettingsSource,
   type DshSettingsSource,
-} from '@/modules/providers/dsh-settings/dsh-settings-service.js';
+} from '@/modules/providers/list/dsh/dsh-settings-service.js';
 
 type Sandbox = { root: string; source: DshSettingsSource; close(): Promise<void> };
 

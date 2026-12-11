@@ -86,7 +86,12 @@ import {
   readSessionTurn,
   resolveToolApproval,
 } from '@/modules/providers/list/claude/claude-runtime.provider.js';
-import { closeConnection, getConnection, initializeDatabase } from '@/modules/database/index.js';
+import {
+  closeConnection,
+  initializeDatabase,
+  sessionsDb,
+  userDb,
+} from '@/modules/database/index.js';
 // The AC9 leg drives the control plane's OWN `answerApproval` verb (the one
 // `approval_answer` is a transport over), built from the same runtime service
 // production wires; both go through their module barrels.
@@ -1017,11 +1022,18 @@ test('resident permissions: the control plane settles a parked question once, le
     closeConnection();
     process.env.DATABASE_PATH = path.join(tempDirectory, 'resident-approval.db');
     await initializeDatabase();
+    const caller = userDb.createUser('ac168-control-plane', 'test-hash');
+    assert.equal(Number(caller.id), 1, 'the fixture user matches answerApproval caller userId');
 
     const leg = createLeg(`${SESSION}-9-control-plane`, { connected: () => 1 });
-    getConnection()
-      .prepare('INSERT INTO sessions (session_id, provider) VALUES (?, ?)')
-      .run(leg.sessionId, 'claude');
+    sessionsDb.createAppSession(
+      leg.sessionId,
+      'claude',
+      tempDirectory,
+      'AC168 control-plane approval',
+      undefined,
+      1,
+    );
     const writer = await beginRound(leg, 'AC168-CONTROL-PLANE 说一句话');
     const hostBefore = findHost(leg);
     const entries = entriesOf(leg.process.launches[0]);

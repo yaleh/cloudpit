@@ -216,6 +216,7 @@ const markerPath = (sandbox: Rig['sandbox']): string =>
 async function createRig(options: {
   approvalTimeoutMs?: number;
   autoAllowViewImage?: boolean;
+  maxRecordedResolutions?: number;
 } = {}): Promise<Rig> {
   const sandbox = await createFakeCodebuddySandbox({ authenticated: true });
   const services = createApprovalRequestsService();
@@ -247,6 +248,9 @@ async function createRig(options: {
       approvalRequests: services,
       ...(options.approvalTimeoutMs !== undefined ? { approvalTimeoutMs: options.approvalTimeoutMs } : {}),
       ...(options.autoAllowViewImage !== undefined ? { autoAllowViewImage: options.autoAllowViewImage } : {}),
+      ...(options.maxRecordedResolutions !== undefined
+        ? { maxRecordedResolutions: options.maxRecordedResolutions }
+        : {}),
     },
   });
   const host = createHost(appSessionId);
@@ -758,6 +762,202 @@ test('(i) with the ViewImage policy off the request follows the unattended path'
     assert.equal(resolved[0].action, 'reject');
     assert.equal(resolved[0].decidedBy, 'unattended');
     assert.equal(rig.driver.readSession(appSessionId).lastOutcome, 'PERMISSION_DENIED');
+  } finally {
+    await rig.dispose();
+  }
+});
+
+// ---------------------------
+//--------------- (l) DIGEST: PENDING ZERO AND EACH decidedBy CHANNEL ------------
+test('(l) one session reports pending zero and an exact decidedBy distribution', async () => {
+  // The timeout arm needs a real bounded wait; the client arm answers in a few
+  // milliseconds, so one shared 1 s ceiling leaves plenty of headroom.
+  const rig = await createRig({ approvalTimeoutMs: 1_000 });
+  const bashTurn = (): ReturnType<typeof turn> =>
+    turn('Run exactly this bash command: echo FAKE_CODEBUDDY_TOOL_MARKER', rig.sandbox.dir);
+  try {
+    // Channel 1 — client allow. A live card means the digest's pending count is
+    // live too, not a settled-total in disguise.
+    const allowWriter = createWriter();
+    const allowRun = rig.driver.run(appSessionId, bashTurn(), allowWriter, createContext());
+    await waitFor(() => framesOfKind(allowWriter, 'permission_request').length > 0, 'the client-allow card');
+    const whilePending = rig.driver.permissions.approvalDigestFor(appSessionId);
+    assert.equal(whilePending.pending, 1, 'a card on screen is one pending request');
+    assert.equal(whilePending.decidedBy.client, 0, 'an unanswered card is not a client decision');
+    rig.services.resolveToolApproval(
+      framesOfKind(allowWriter, 'permission_request')[0].requestId as string,
+      { allow: true },
+    );
+    await allowRun;
+
+    // Channel 2 — nobody can answer: rejected synchronously and recorded.
+    rig.state.connected = 0;
+    await rig.driver.run(appSessionId, bashTurn(), createWriter(), createContext());
+
+    // Channel 3 — a connected client stays silent: the bounded wait times out.
+    rig.state.connected = 1;
+    const timeoutWriter = createWriter();
+    await rig.driver.run(appSessionId, bashTurn(), timeoutWriter, createContext());
+    assert.equal(
+      rig.driver.permissions.resolvedFor(appSessionId).at(-1)?.decidedBy,
+      'timeout',
+      'a silent connected client must settle as timeout, not client',
+    );
+
+    // Channel 4 — the session settles while a card is still open (a closed
+    // session/cancelled wait).
+    const cancelledWriter = createWriter();
+    const cancelledRun = rig.driver.run(appSessionId, bashTurn(), cancelledWriter, createContext());
+    await waitFor(
+      () => framesOfKind(cancelledWriter, 'permission_request').length > 0,
+      'the card the close will cancel',
+    );
+    await rig.driver.permissions.settleSession(appSessionId);
+    await cancelledRun;
+
+    const digest = rig.driver.permissions.approvalDigestFor(appSessionId);
+    assert.equal(digest.sessionId, appSessionId);
+    assert.equal(digest.provider, 'codebuddy');
+    assert.equal(digest.pending, 0, 'the turn is over, so nothing is left pending');
+    assert.equal(digest.decided, 4);
+    assert.deepEqual(digest.decidedBy, {
+      client: 1,
+      unattended: 1,
+      timeout: 1,
+      cancelled: 1,
+      view_image_policy: 0,
+    });
+    assert.ok(
+      typeof digest.lastDecidedAt === 'number' && digest.lastDecidedAt > 0,
+      'the newest settlement is reported',
+    );
+    assert.ok(
+      Number.isInteger(digest.retainedLimit) && digest.retainedLimit >= digest.decided,
+      'the digest states the bound its counts describe',
+    );
+    assert.equal(rig.driver.permissions.pendingFor(appSessionId).length, 0);
+    assert.equal(rig.services.getPendingApprovalsForSession(appSessionId).length, 0);
+  } finally {
+    await rig.dispose();
+  }
+});
+
+// ---------------------------
+//--------------- (m) DIGEST: PER-SESSION ISOLATION AND view_image_policy ------------
+test('(m) digests do not mix sessions and view_image_policy is its own channel', async () => {
+  const rig = await createRig({ autoAllowViewImage: true });
+  const otherSessionId = 'codebuddy-m3-session-other';
+  const otherHost = createHost(otherSessionId);
+  try {
+    // Session A first: the driver's single `host` slot is only reassigned when
+    // the second host starts, so A's turn runs while A still owns it.
+    rig.state.connected = 0;
+    await rig.driver.run(
+      appSessionId,
+      turn('Read the attached image: FAKE_CODEBUDDY_IMAGE', rig.sandbox.dir),
+      rig.writer,
+      createContext(),
+    );
+
+    await rig.driver.startHost(otherHost, createSink());
+    await rig.driver.bind(otherHost, [...otherHost.bindings.values()][0]);
+
+    // Session B: an ordinary client decision. The same bridge serves both.
+    rig.state.connected = 1;
+    const writerB = createWriter();
+    const runB = rig.driver.run(
+      otherSessionId,
+      turn('Run exactly this bash command: echo FAKE_CODEBUDDY_TOOL_MARKER', rig.sandbox.dir),
+      writerB,
+      createContext(),
+    );
+    await waitFor(
+      () => framesOfKind(writerB, 'permission_request').length > 0,
+      'session B card',
+    );
+    rig.services.resolveToolApproval(
+      framesOfKind(writerB, 'permission_request')[0].requestId as string,
+      { allow: true },
+    );
+    await runB;
+
+    const digestA = rig.driver.permissions.approvalDigestFor(appSessionId);
+    const digestB = rig.driver.permissions.approvalDigestFor(otherSessionId);
+    assert.equal(digestA.decided, 1);
+    assert.deepEqual(digestA.decidedBy, {
+      client: 0,
+      unattended: 0,
+      timeout: 0,
+      cancelled: 0,
+      view_image_policy: 1,
+    }, 'a policy auto-allow must not be counted as a client decision');
+    assert.equal(digestB.decided, 1);
+    assert.deepEqual(digestB.decidedBy, {
+      client: 1,
+      unattended: 0,
+      timeout: 0,
+      cancelled: 0,
+      view_image_policy: 0,
+    }, "the other session's decision must not leak into A's counts");
+
+    assert.deepEqual(
+      rig.driver.permissions.approvalDigests().map((digest) => digest.sessionId),
+      [appSessionId, otherSessionId].sort(),
+      'every session with approval activity is listed once, sorted',
+    );
+
+    const unseen = rig.driver.permissions.approvalDigestFor('never-asked-session');
+    assert.equal(unseen.pending, 0);
+    assert.equal(unseen.decided, 0);
+    assert.deepEqual(unseen.decidedBy, {
+      client: 0,
+      unattended: 0,
+      timeout: 0,
+      cancelled: 0,
+      view_image_policy: 0,
+    }, 'a quiet session reads zeros rather than an error');
+  } finally {
+    await rig.driver.closeHost(otherHost, 'user').catch(() => undefined);
+    await rig.dispose();
+  }
+});
+
+// ---------------------------
+//--------------- (n) DIGEST: THE RETAINED WINDOW IS BOUNDED ------------
+test('(n) the retained decision window stops growing at its configured capacity', async () => {
+  // Two slots prove the bound cheaply; the default (50) has the same shape.
+  const rig = await createRig({ maxRecordedResolutions: 2 });
+  try {
+    for (let index = 0; index < 3; index += 1) {
+      const writer = createWriter();
+      const run = rig.driver.run(
+        appSessionId,
+        turn('Run exactly this bash command: echo FAKE_CODEBUDDY_TOOL_MARKER', rig.sandbox.dir),
+        writer,
+        createContext(),
+      );
+      await waitFor(
+        () => framesOfKind(writer, 'permission_request').length > 0,
+        `card ${index + 1}`,
+      );
+      rig.services.resolveToolApproval(
+        framesOfKind(writer, 'permission_request')[0].requestId as string,
+        { allow: true },
+      );
+      await run;
+    }
+
+    const digest = rig.driver.permissions.approvalDigestFor(appSessionId);
+    assert.equal(digest.retainedLimit, 2);
+    assert.equal(digest.decided, 2, 'the third settlement evicts the oldest instead of growing the window');
+    assert.deepEqual(digest.decidedBy, {
+      client: 2,
+      unattended: 0,
+      timeout: 0,
+      cancelled: 0,
+      view_image_policy: 0,
+    });
+    assert.equal(rig.driver.permissions.resolvedFor(appSessionId).length, 2);
   } finally {
     await rig.dispose();
   }
