@@ -52,15 +52,16 @@ depends_on: []
 
 ### 实现
 
-- 实现 commit `453de7ddd8a53b018d69ab0c9d568268d4d53103`；证据 commit `fd5ea620e`（分支 `task/gap-codebuddy-model-catalog-refresh`）。
+- 实现 commit `c17be993df900ba43678eb72bac051ac4653451a`（前序 `453de7ddd`，重构后行为不变）；证据 commit `1c9823844`（分支 `task/gap-codebuddy-model-catalog-refresh`）。
 - descriptor 表新增两列：`runtimeModelCatalog`（agy/codebuddy）与 `refreshCatalogOnSessionReady`（codebuddy）。focus 白名单与 catalog-ready 触发都从该表派生，hook 内不再有 provider-id 分支。
-- catalog-ready：会话键建立后每个会话一次 `refreshProviderModelCatalog(provider, {reason:'catalog-ready'})`；`catalogReadyRefreshedKeyRef` 同时阻止 React 双调用与该 refresh 自身重读会话选择带来的循环。
+- catalog-ready：会话键建立后每个会话一次 `refreshProviderModelCatalog(provider, {reason:'catalog-ready'})`；`useRuntimeCatalogRefresh` 的 ref 同时阻止 React 双调用与该 refresh 自身重读会话选择带来的循环。
+- 为守住 architecture-ratchet 基线，catalog-ready 的 `useRef`+`useEffect` 抽到 `useRuntimeCatalogRefresh.ts`：`useChatProviderState.ts` 行数 1446 ≤ 基线 1447，hook 状态调用 19 < 20；ratchet 对本文件报「1447→1446，可下调基线」而非红。
 - 冷启动入口：`ComposerModelMenu` 在 `catalogAwaitsSession && !modelsLoading && OPTIONS.length <= 1` 时显示 `Model list waiting for the session · Refresh`（`data-testid=model-catalog-awaiting-session`），点击走同一 refresh；17 项合并后入口消失。
 - label 去重：同一路由内 label 重复时用该行的 `description`（credits 档）消歧，描述缺失或在重复组内共享时回落 model id；`option.value` 不变，`session/set_model` 未触碰。
 
 ### AC6 静态与回归门（实跑）
 
-- `npm run typecheck` → exit 0。
+- `npm run typecheck` → exit 0（重构前后各一次）。
 - `npx vitest run src/modules/chat/tests/codebuddyModelCatalogRefresh.test.tsx` → exit 0，4 tests。
 - `npx vitest run src/modules/chat/tests/modelCatalogRefresh.test.tsx` → exit 0，2 tests（agy 不回归）。
 - `npx vitest run src/shared/tests/codebuddy-descriptor.test.tsx` → exit 0，3 tests。
@@ -73,7 +74,7 @@ depends_on: []
 - cold：初次（非 refresh）catalog 读在网边界返回服务端记录的 1 行兜底。共享后端进程已是热的 17 行，故在网边界重建“冷进程”响应；其余（mount、会话选择、自动 catalog-ready refresh、菜单与 label）全走 shipped 代码。菜单 1 行 `Hy4` + 入口 `Model list waiting for the session · Refresh`；截图 `tmp/codebuddy-model-catalog-cold.png`。
 - ready：门控释放后 catalog-ready refresh 打到真实后端 → 菜单 17 行，含 `Hy4 flash (x0.00 credits)` 与 `Hy4 flash (x0.03 credits)`；入口消失；截图 `tmp/codebuddy-model-catalog-ready.png`。
 - `GET /api/providers/codebuddy/models`（页面内 fetch，17 值）与菜单行逐值一致（`menu_labels_equal_api_values=true`）。
-- 结构化读数：`docs/evidence/gap-codebuddy-model-catalog-refresh.json`（cold/ready/api/checks；`page_errors=[]`）。真实网络日志另见实现会话：`GET /api/providers/codebuddy/models?refresh=true&reason=catalog-ready` 200。
+- 结构化读数：`docs/evidence/gap-codebuddy-model-catalog-refresh.json`（cold/ready/api/checks；`page_errors=[]`；`implementation_commit` 指向 `c17be993d`）。真实网络日志另见实现会话：`GET /api/providers/codebuddy/models?refresh=true&reason=catalog-ready` 200。
 
 ### AC7 负控制（一次性变异，恢复后全绿）
 
@@ -87,6 +88,7 @@ depends_on: []
 ## Touches
 
 - src/modules/chat-session/hooks/useChatProviderState.ts
+- src/modules/chat-session/hooks/useRuntimeCatalogRefresh.ts (new)
 - src/shared/constants.ts
 - src/modules/chat/ChatInterface.tsx
 - src/modules/chat-composer/composer/ChatComposer.tsx
