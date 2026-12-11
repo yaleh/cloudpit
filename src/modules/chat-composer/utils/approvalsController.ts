@@ -120,6 +120,11 @@ export function createApprovalsController(deps: ApprovalsControllerDeps): Approv
     },
     dispose: () => {
       requestSequence += 1;
+      // A StrictMode cleanup disposes and the second mount re-arms. The input is
+      // the same, but the read that was in flight when the cleanup ran is now
+      // ignored (its sequence is stale), so forgetting the key makes the re-armed
+      // controller read again instead of leaving the summary empty forever.
+      contextKey = null;
       store.dispose();
     },
   };

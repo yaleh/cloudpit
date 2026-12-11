@@ -134,6 +134,8 @@ type RenderBannerOptions = {
   quickExitPermissionMode?: PermissionMode | null;
   provider?: LLMProvider;
   requests?: PendingPermissionRequest[];
+  /** Render under StrictMode so the controller's dispose/re-activate pair is exercised. */
+  strict?: boolean;
 };
 
 /**
@@ -156,26 +158,53 @@ const renderBanner = (
     decisions.push({ ids, decision });
   };
   const view = render(
-    <PermissionContext.Provider
-      value={{
-        pendingPermissionRequests: requests,
-        handlePermissionDecision,
-        alwaysAllowMode,
-        provider: options.provider,
-        sessionId: requests[0]?.sessionId ?? null,
-        quickExitPermissionMode: options.quickExitPermissionMode ?? null,
-        selectPermissionMode: (mode) => modeSelections.push(mode),
-      }}
-    >
-      <PermissionRequestsBanner
-        pendingPermissionRequests={requests}
-        handlePermissionDecision={handlePermissionDecision}
-        handleGrantToolPermission={(suggestion) => {
-          grants.push(suggestion);
-          return { success: true };
-        }}
-      />
-    </PermissionContext.Provider>,
+    options.strict
+      ? (
+        <React.StrictMode>
+          <PermissionContext.Provider
+            value={{
+              pendingPermissionRequests: requests,
+              handlePermissionDecision,
+              alwaysAllowMode,
+              provider: options.provider,
+              sessionId: requests[0]?.sessionId ?? null,
+              quickExitPermissionMode: options.quickExitPermissionMode ?? null,
+              selectPermissionMode: (mode) => modeSelections.push(mode),
+            }}
+          >
+            <PermissionRequestsBanner
+              pendingPermissionRequests={requests}
+              handlePermissionDecision={handlePermissionDecision}
+              handleGrantToolPermission={(suggestion) => {
+                grants.push(suggestion);
+                return { success: true };
+              }}
+            />
+          </PermissionContext.Provider>
+        </React.StrictMode>
+      )
+      : (
+        <PermissionContext.Provider
+          value={{
+            pendingPermissionRequests: requests,
+            handlePermissionDecision,
+            alwaysAllowMode,
+            provider: options.provider,
+            sessionId: requests[0]?.sessionId ?? null,
+            quickExitPermissionMode: options.quickExitPermissionMode ?? null,
+            selectPermissionMode: (mode) => modeSelections.push(mode),
+          }}
+        >
+          <PermissionRequestsBanner
+            pendingPermissionRequests={requests}
+            handlePermissionDecision={handlePermissionDecision}
+            handleGrantToolPermission={(suggestion) => {
+              grants.push(suggestion);
+              return { success: true };
+            }}
+          />
+        </PermissionContext.Provider>
+      ),
   );
   return { view, decisions, grants, modeSelections };
 };
@@ -312,6 +341,24 @@ test('the card renders the per-session approval digest from the provider readout
     ['codebuddy', { sessionId: 'viewed-session' }],
     'the reading is narrowed to the card session on the provider readout route',
   );
+});
+
+test('a StrictMode remount still renders the digest after the first read is disposed', async () => {
+  // React StrictMode mounts, disposes and re-activates the controller. The first
+  // read settles after the cleanup and is ignored; the re-armed controller must
+  // issue a second read instead of leaving the summary empty forever.
+  const read = vi.spyOn(api.providers, 'approvals').mockImplementation(async () => jsonResponse({
+    sessions: [digest({ pending: 1, decided: 0, decidedBy: {} })],
+  }));
+  const { view } = renderBanner('scope', {
+    quickExitPermissionMode: 'bypassPermissions',
+    provider: 'codebuddy',
+    strict: true,
+  });
+
+  await waitFor(() => assert.ok(view.getByTestId('approval-digest')));
+  assert.equal(view.getByTestId('approval-digest-pending').textContent, 'Pending: 1');
+  assert.ok(read.mock.calls.length >= 2, 'the re-armed controller reads again after dispose');
 });
 
 test('an absent reading hides the summary instead of inventing zeroes', async () => {
