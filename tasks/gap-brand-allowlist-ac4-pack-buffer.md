@@ -2,7 +2,7 @@
 id: gap-brand-allowlist-ac4-pack-buffer
 title: AC-451 判据 AC4 自红：npm pack --json 超出 execFileSync 默认 1 MiB 缓冲（ENOBUFS），真实
   tarball 臂需恢复可跑
-status: todo
+status: ready
 labels:
   - gap
   - defect
