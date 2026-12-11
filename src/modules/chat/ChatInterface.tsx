@@ -1392,13 +1392,6 @@ function ChatInterface({
       selectedProviderDescriptor.messageLabelDefault ?? selectedProviderDescriptor.displayName,
   });
 
-  // True while the picker still shows only the provider's single measured
-  // fallback row: the runtime catalog cannot be read until the session has
-  // answered `session/new`/`session/load`. The menu then offers the manual
-  // refresh entry, and the same row disappears as soon as the catalog is merged.
-  const catalogAwaitsSession = selectedProviderDescriptor.refreshCatalogOnSessionReady === true
-    && (providerModelCatalog[provider]?.OPTIONS.length ?? 0) <= 1;
-
   if (!selectedProject) {
     return (
       <div className="flex h-full items-center justify-center">
@@ -1678,7 +1671,6 @@ function ChatInterface({
           modelFallbackNotice={modelFallbackNotice}
           onDismissModelFallback={dismissModelFallbackNotice}
           onRefreshModelList={handleRefreshModelList}
-          catalogAwaitsSession={catalogAwaitsSession}
           permissionModeNotice={permissionModeNotice}
           onDismissPermissionModeNotice={dismissPermissionModeNotice}
           recoveryPermissionModeNotice={recoveryPermissionModeNotice}

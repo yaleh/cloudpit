@@ -142,12 +142,6 @@ type ChatComposerProps = {
   /** Forces the provider catalog to rediscover; the notice's refresh action. */
   onRefreshModelList?: () => void;
   /**
-   * True while the picker still shows only the provider's single measured
-   * fallback row. The model menu then draws the "waiting for the session"
-   * refresh entry so one row is never mistaken for the whole catalog.
-   */
-  catalogAwaitsSession?: boolean;
-  /**
    * The live resident permission mode when it disagrees with what the composer
    * shows. Dismissible; dismissal changes no selection.
    */
@@ -351,7 +345,6 @@ export default function ChatComposer({
   modelFallbackNotice = null,
   onDismissModelFallback,
   onRefreshModelList,
-  catalogAwaitsSession = false,
   permissionModeNotice = null,
   onDismissPermissionModeNotice,
   recoveryPermissionModeNotice = null,
@@ -1595,7 +1588,6 @@ export default function ChatComposer({
               modelOptions={availableModelOptions}
               onSelectModel={onSelectModel}
               modelsLoading={modelsLoading}
-              catalogAwaitsSession={catalogAwaitsSession}
               onRefreshCatalog={onRefreshModelList}
             />
 

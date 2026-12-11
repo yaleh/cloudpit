@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronRight, RefreshCw } from 'lucide-react';
 
 import type { LLMProvider, ProviderModelOption } from '@/shared/types';
-import { DEFAULT_EFFORT_VALUE } from '@/shared/constants';
+import { DEFAULT_EFFORT_VALUE, PROVIDER_DESCRIPTORS } from '@/shared/constants';
 import {
   modelOfferLabel,
   modelRouteLabel,
@@ -53,13 +53,6 @@ type ComposerModelMenuProps = {
    * Absent on stand-alone renders, which then draw no entry.
    */
   onRefreshCatalog?: () => void;
-  /**
-   * True while the picker knows only the provider's single measured fallback
-   * row because the session has not answered `session/new`/`session/load` yet.
-   * The menu then draws a refresh entry so one row is never taken for the whole
-   * catalog; it disappears as soon as more rows are merged.
-   */
-  catalogAwaitsSession?: boolean;
 };
 
 /**
@@ -77,7 +70,6 @@ function ComposerModelMenu({
   onSelectModel,
   modelsLoading,
   onRefreshCatalog,
-  catalogAwaitsSession = false,
 }: ComposerModelMenuProps) {
   const { t } = useTranslation('chat');
   const [isOpen, setIsOpen] = useState(false);
@@ -112,6 +104,10 @@ function ComposerModelMenu({
   );
   const hasMultipleRoutes = visibleRoutes.length > 1;
   const selectedProviderId = readModelProviderId(modelProviderId);
+  // A runtime-catalog provider only has its single measured fallback row until
+  // the session answers `session/new`/`session/load`; the entry below says so
+  // instead of letting one row read as the whole catalog.
+  const catalogAwaitsSession = PROVIDER_DESCRIPTORS[provider]?.refreshCatalogOnSessionReady === true;
 
   /*
    * Rows whose runtime name is byte-identical (CodeBuddy advertises both

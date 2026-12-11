@@ -311,7 +311,6 @@ test('(c) the cold-start entry says the list is waiting and its refresh runs the
       modelOptions={CODEBUDDY_COLD.OPTIONS}
       onSelectModel={() => undefined}
       modelsLoading={false}
-      catalogAwaitsSession
       onRefreshCatalog={onRefreshCatalog}
     />,
   );
@@ -338,7 +337,6 @@ test('(c) the cold-start entry says the list is waiting and its refresh runs the
       modelOptions={CODEBUDDY_READY.OPTIONS}
       onSelectModel={() => undefined}
       modelsLoading={false}
-      catalogAwaitsSession={false}
       onRefreshCatalog={onRefreshCatalog}
     />,
   );
