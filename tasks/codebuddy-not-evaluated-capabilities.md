@@ -2,7 +2,7 @@
 id: codebuddy-not-evaluated-capabilities
 title: codebuddy 五条 not-evaluated 能力逐项实测并兑现能力表：supportsFiles / supportsEffort /
   supportsSessionForking / supportsCustomModels / 同步器排除（后端）
-status: ready
+status: done
 labels:
   - gap
   - defect
