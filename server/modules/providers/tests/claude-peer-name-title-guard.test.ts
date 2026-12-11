@@ -114,18 +114,32 @@ const MARKER_UNTITLED = `AC-UNTITLED-${RUN_TAG}`;
 const MODEL_ID = `peer-title-guard-model-${RUN_TAG}`;
 const MODEL_SECRET = `peer-title-guard-secret-${RUN_TAG}`;
 
-/** How long a turn is given to open, land and settle. */
-const TURN_TIMEOUT_MS = 30_000;
+/**
+ * How long a turn is given to open, land and settle.
+ *
+ * Raised 2026-12-12 from 30s. The CLI this file exercises is whatever PATH
+ * resolves (`resolveClaudeCodeExecutablePath` always hands the SDK a command on
+ * non-Windows); Claude Code CLI 2.1.337 (installed 2026-12-05) takes 10–30s for
+ * a round on a loaded host, and the very first round can cross 30s. Under the
+ * old deadline the harness returned no frame and the reading line then threw
+ * `Cannot read properties of undefined (reading 'exitCode')` — a dead deadline,
+ * not a dead CLI. Measured 2026-12-12 with 120s: this file passes in ~152s and
+ * every assertion below is unchanged — this is patience, not a relaxed reading.
+ */
+const TURN_TIMEOUT_MS = 120_000;
 /** How long a transcript or registry reading is given to appear. */
 const READ_TIMEOUT_MS = 15_000;
 
 /**
  * The process budget, enforced by the process rather than by node:test's own
  * per-case timeout, so a lifecycle that hangs is its own reading.
+ *
+ * Raised 2026-12-12 from 300s alongside `TURN_TIMEOUT_MS`: a slow-but-live run
+ * on CLI 2.1.337 must not be killed as a hang before its rounds settle.
  */
 const BUDGET_MS = Number(process.env.CLAUDE_PEER_TITLE_GUARD_BUDGET_MS ?? '') > 0
   ? Number(process.env.CLAUDE_PEER_TITLE_GUARD_BUDGET_MS)
-  : 300_000;
+  : 480_000;
 const STARTED_AT = Date.now();
 
 const budgetGuard = setTimeout(() => {
@@ -707,7 +721,7 @@ async function transcriptionSourceAfterSync(
 // The case
 // ---------------------------------------------------------------------------
 
-test('a session hands the CLI a title only when it has one', { timeout: 360_000 }, async () => {
+test('a session hands the CLI a title only when it has one', { timeout: 600_000 }, async () => {
   await withGuardHarness(async (context) => {
     // ---------------------------------------------------------------------
     // Leg 0 — the positive control: a session that *does* get a title.

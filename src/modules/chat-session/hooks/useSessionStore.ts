@@ -20,6 +20,7 @@ import {
   type OutlineState,
 } from '@/modules/chat-session/hooks/sessionOutline';
 import { removeOptimisticUserEchoes } from '@/modules/chat-session/utils/session/sessionMessageReconciliation';
+import { serverHasLiveToolRow, upsertLiveToolRow } from '@/modules/chat-session/utils/session/liveToolRowUpsert';
 import { hasReachedCachedTailTimeBoundary, mergeLatestServerPage, mergeOlderServerPage, messagesRepresentSamePersistedRow, planLatestPageBridge, resolveLatestPagePagination, SESSION_MESSAGES_PAGE_SIZE } from '@/modules/chat-session/utils/session/sessionMessagePagination';
 import { findAssistantTextEchoInSameTurnOnServer, isAssistantTextEchoedInSameTurnOnServer, isThinkingEchoedInSameTurnOnServer } from '@/modules/chat-session/utils/session/turnEchoMembership';
 import { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/tokenUsageFreshness';
@@ -844,7 +845,11 @@ function computeMerged(
     if (serverIds.has(message.id)) {
       return false;
     }
-    return true;
+    // A live tool row and its persisted copy never share an `id`: the frame's
+    // is the provider's tool-call id, the transcript row's is its own. Drop the
+    // live copy so one call draws one group across a refresh (see
+    // `serverHasLiveToolRow` for the identity both sides agree on).
+    return !serverHasLiveToolRow(server, message);
   });
 
   if (extra.length === 0) {
@@ -1693,6 +1698,17 @@ function liveThoughtRowToExtend(
         notify(sessionId);
         return;
       }
+    }
+
+    // A tool frame for a call this client already drew updates that row in
+    // place (see `upsertLiveToolRow`): one call draws one `tool_use` row and
+    // one `tool_result` row, not one row per preview/progress frame.
+    const toolRows = upsertLiveToolRow(slot.realtimeMessages, normalizedMessage);
+    if (toolRows) {
+      slot.realtimeMessages = toolRows;
+      recomputeMergedIfNeeded(slot);
+      notify(sessionId);
+      return;
     }
 
     let updated = [...slot.realtimeMessages, normalizedMessage];
