@@ -1249,7 +1249,9 @@ function ChatInterface({
 
   const permissionContextValue = useMemo(() => ({
     pendingPermissionRequests, handlePermissionDecision, alwaysAllowMode: PROVIDER_DESCRIPTORS[provider].alwaysAllowMode,
-  }), [pendingPermissionRequests, handlePermissionDecision, provider]);
+    // The card reads its digest from this provider and hides the action until the matrix names a mode; `bypassPermissions` resolves to the capability default.
+    provider, sessionId: viewSessionId, quickExitPermissionMode: resolvePermissionModeForProvider(provider, 'bypassPermissions'), selectPermissionMode,
+  }), [pendingPermissionRequests, handlePermissionDecision, provider, viewSessionId, resolvePermissionModeForProvider, selectPermissionMode]);
 
   // Lets markdown image paths in the transcript resolve against this project.
   const markdownWorkspaceValue = useMemo(() => ({

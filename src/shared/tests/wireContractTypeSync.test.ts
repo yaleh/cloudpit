@@ -42,6 +42,17 @@ const readLiteralUnionFromSource = (source: string, typeName: string): string[] 
   return [...new Set(members)].sort();
 };
 
+/** Reads one exported `as const` string array's members out of a source string. */
+const readConstStringArrayFromSource = (source: string, constName: string): string[] => {
+  const declaration = new RegExp(
+    `export const ${constName}\\s*(?::[^=]+)?=\\s*\\[([^\\]]*)\\]`,
+  ).exec(source);
+  assert.ok(declaration, `${constName} must be declared as a string array`);
+  const members = [...declaration[1].matchAll(/'([^']+)'/g)].map((match) => match[1]);
+  assert.ok(members.length > 0, `${constName} must be a non-empty string array`);
+  return [...new Set(members)].sort();
+};
+
 /** Returns the body of the first `{ … }` starting at `startIndex`, braces balanced. */
 const readBalancedBraces = (source: string, startIndex: number): string => {
   assert.equal(source[startIndex], '{', 'balanced-brace read must start at an opening brace');
@@ -275,6 +286,21 @@ const ROWS: readonly SyncRow[] = [
     serverFile: path.join(repoRoot, 'server', 'shared', 'types', 'interfaces.ts'),
     reader: 'object',
   },
+  {
+    // One session's digest: pending/decided and the fixed settled window. The
+    // card displays these fields by name, so a rename on either end reds.
+    client: 'ApprovalSessionDigest',
+    server: 'ApprovalSessionDigest',
+    serverFile: path.join(repoRoot, 'server', 'modules', 'providers', 'shared', 'base', 'approval-digest.ts'),
+    reader: 'object',
+  },
+  {
+    // The route's envelope: `sessions` is the only field the client reads.
+    client: 'ProviderApprovalsReadout',
+    server: 'ProviderApprovalsReadout',
+    serverFile: path.join(repoRoot, 'server', 'modules', 'providers', 'services', 'provider-approvals.service.ts'),
+    reader: 'object',
+  },
 ];
 
 /** Reads one row's type from an arbitrary source string (used for both ends). */
@@ -349,6 +375,24 @@ describe('wire contract type sync', () => {
       client,
       'a quantity removed on the server end must fail the comparison',
     );
+  });
+
+  it('(c2) the approval decision channels name the same members on both ends', () => {
+    // The server derives `ApprovalDecisionChannel` from its const array, so the
+    // shape comparison above cannot see the vocabulary. The card renders exactly
+    // these channels; a channel added on one end without the other would make a
+    // settlement fall out of the summary silently.
+    const client = readConstStringArrayFromSource(
+      readFile(path.join(repoRoot, 'src', 'shared', 'constants.ts')),
+      'APPROVAL_DECISION_CHANNELS',
+    );
+    const server = readConstStringArrayFromSource(
+      readFile(path.join(repoRoot, 'server', 'modules', 'providers', 'shared', 'base', 'approval-digest.ts')),
+      'APPROVAL_DECISION_CHANNELS',
+    );
+
+    assert.deepEqual(client, server, 'both ends must count the same decision channels');
+    assert.ok(client.includes('view_image_policy'), 'the policy channel must stay its own class');
   });
 
   it('false-form: a mutated in-memory copy is detected for a union member and an object field', () => {
