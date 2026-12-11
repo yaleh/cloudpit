@@ -98,3 +98,11 @@ depends_on: []
 - tmp/codebuddy-model-catalog-cold.png (new)
 - tmp/codebuddy-model-catalog-ready.png (new)
 - tasks/gap-codebuddy-model-catalog-refresh.md (self)
+
+## Blocker
+
+**2026-12-11T03:32:24.499Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: incomplete suite (584/584 files) — recovery unsupported for this suite entry (no --lane-count control): node; needs a code/config fix, see plugin/scripts/worker-fan-in.ts
+- run_id：wk-prod-anchor
+- session_id：ff043ea2-1668-48fa-8f11-bcb0ca554d77
