@@ -262,7 +262,17 @@ export const normalizeCodebuddyTranscriptRow = (
         toolInput = rawArguments;
       }
     }
+    // The transcript row carries the SAME `callId` the live ACP frame carries
+    // (`toolCallId`), so the persisted row must be addressed by it verbatim:
+    // `codebuddy-acp-normalize.ts` mints `id: toolCallId` for a live tool row,
+    // and the client's merge drops a live row only when its id is exactly a
+    // server row's id. A minted `tool_use_<uuid>` made the two never meet,
+    // which is why one call drew twice between history fetches. `callId` is
+    // written once per call in the JSONL, so this id is stable across pages and
+    // fetches, and it cannot collide with prose rows (their ids are the
+    // edit/fork anchors, e.g. `m-1`).
     return [createNormalizedMessage({
+      id: callId,
       sessionId: sessionId ?? '',
       timestamp,
       provider,
@@ -288,7 +298,16 @@ export const normalizeCodebuddyTranscriptRow = (
     const isError = row.status === 'incomplete'
       || rawResponse.sandboxDenied === true
       || (typeof rawResponse.exitCode === 'number' && rawResponse.exitCode !== 0);
+    // The result is derived from the same `callId` but MUST NOT take the call's
+    // own id: the result row is the same tool call's terminal half, and giving
+    // both halves one id folds them into one row and loses the `Output`
+    // (the criterion's pairing). The `:result` suffix keeps the id a stable
+    // function of `callId` — cross-page identical — while staying distinct from
+    // the call row and outside the prose/anchor id namespace. The history pass
+    // attaches this row onto the call by `toolId` and drops the standalone row,
+    // so the suffix never reaches the transcript.
     return [createNormalizedMessage({
+      id: `${callId}:result`,
       sessionId: sessionId ?? '',
       timestamp,
       provider,

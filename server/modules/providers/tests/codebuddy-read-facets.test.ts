@@ -41,6 +41,7 @@ import {
   codebuddyProjectSlug,
   listCodebuddyTranscripts,
   normalizeCodebuddyProjectSlug,
+  normalizeCodebuddyTranscriptRow,
   readCodebuddySessionTitle,
   readCodebuddyTranscriptMessage,
   readCodebuddyTranscriptRows,
@@ -427,6 +428,98 @@ test('fetchHistory normalizes prose and attaches a tool result to its call', asy
     assert.equal(toolUse.toolName, 'Bash');
     assert.deepEqual(toolUse.toolInput, { command: 'sleep 1 && echo done' });
     assert.ok(toolUse.toolResult?.content?.includes('done'), 'the tool result attaches to its call');
+  });
+});
+
+/**
+ * The persisted tool rows share the live frame's identity.
+ *
+ * Measured on a real transcript (2026-12-11): every `function_call` /
+ * `function_call_result` pair carries one `callId` (`chatcmpl-tool-…`, unique
+ * per call), and `codebuddy-acp-normalize.ts` addresses the live frame with
+ * that same token (`id = toolCallId`). Before this criterion the history reader
+ * left `id` to `createNormalizedMessage`, i.e. a fresh `tool_use_<uuid>` per
+ * read — so a live row and its persisted row were never the same id and
+ * `computeMerged`'s exact-id dedupe could not recognise them.
+ */
+test('history tool rows are addressed by callId, stably, and use/result differ', () => {
+  const rows = readFileSync(FIXTURE_PATH, 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line) as Json);
+  const callRow = rows.find((row) => row.type === 'function_call');
+  const resultRow = rows.find((row) => row.type === 'function_call_result');
+  assert.ok(callRow && resultRow, 'the fixture carries a measured call/result pair');
+  const callId = String(callRow.callId);
+  assert.equal(resultRow.callId, callId, 'the measured pair shares one callId');
+
+  const [toolUse] = normalizeCodebuddyTranscriptRow(callRow, FIXTURE_SESSION_ID);
+  const [toolResult] = normalizeCodebuddyTranscriptRow(resultRow, FIXTURE_SESSION_ID);
+  assert.ok(toolUse && toolResult);
+
+  // The persisted id IS the live frame's id, so `serverIds.has(liveRow.id)`
+  // matches: `id === toolId === callId` on both surfaces.
+  assert.equal(toolUse.kind, 'tool_use');
+  assert.equal(toolUse.id, callId, 'the persisted tool_use id is the live id (toolCallId/callId)');
+  assert.equal(toolUse.toolId, callId);
+
+  assert.equal(toolResult.kind, 'tool_result');
+  assert.equal(toolResult.toolId, callId, 'the result still names its call by toolId');
+  // Distinct ids: sharing one folds the call and its terminal half into one row
+  // and loses `Output`. The suffix is still a stable function of callId.
+  assert.notEqual(toolResult.id, toolUse.id, 'tool_use and tool_result must not share an id');
+  assert.equal(toolResult.id, `${callId}:result`, 'the result id is a stable callId derivation');
+  assert.equal(toolUse.content, undefined, 'a call row carries no prose');
+  assert.equal(toolResult.content, 'Stdout: done', 'the measured result content is unchanged');
+
+  // Re-normalizing is deterministic (no uuid minted per call); this is what
+  // makes a row read in two different pages the same row.
+  assert.equal(normalizeCodebuddyTranscriptRow(callRow, FIXTURE_SESSION_ID)[0].id, toolUse.id);
+  assert.equal(normalizeCodebuddyTranscriptRow(resultRow, FIXTURE_SESSION_ID)[0].id, toolResult.id);
+});
+
+test('the same callId reads as one id across two different page windows', async () => {
+  await withDatabase(async (sandbox) => {
+    const projectsRoot = resolveCodebuddyProjectsRoot(sandbox.home);
+    const transcriptPath = path.join(
+      projectsRoot,
+      codebuddyProjectSlug(FIXTURE_PROJECT),
+      `${FIXTURE_SESSION_ID}.jsonl`,
+    );
+    await copyFixture(transcriptPath);
+    await new CodebuddySessionSynchronizer({ projectsRoot }).synchronize();
+
+    const provider = new CodebuddySessionsProvider();
+    // The fixture's transcript is [user, thinking, tool_use, assistant]: the
+    // tool call is the third row, and these two tail windows each include it
+    // from a different side (offset 0 starts after the thinking row; offset 1
+    // reaches back over it and the user row).
+    const headWindow = await provider.fetchHistory(FIXTURE_SESSION_ID, { limit: 2, offset: 0 });
+    const deepWindow = await provider.fetchHistory(FIXTURE_SESSION_ID, { limit: 3, offset: 1 });
+    assert.equal(headWindow.total, deepWindow.total);
+
+    const headToolUse = headWindow.messages.find((message) => message.kind === 'tool_use');
+    const deepToolUse = deepWindow.messages.find((message) => message.kind === 'tool_use');
+    assert.ok(headToolUse && deepToolUse, 'both windows read the tool call');
+    assert.equal(headToolUse.id, deepToolUse.id, 'one callId is one id across page windows');
+    assert.equal(headToolUse.id, 'chatcmpl-tool-fixture-1');
+    assert.equal(headToolUse.toolId, deepToolUse.toolId);
+
+    // The prose rows keep their own identity: the user row is the edit/fork
+    // address, so its id and anchor are the transcript's own `m-1` in any page
+    // window (and the change here did not touch that path).
+    for (const window of [headWindow, deepWindow]) {
+      const userRow = window.messages.find((message) => message.kind === 'text' && message.role === 'user');
+      if (!userRow) {
+        continue;
+      }
+      assert.equal(userRow.id, 'm-1');
+      assert.equal(userRow.transcriptAnchorId, 'm-1');
+    }
+    assert.ok(
+      headWindow.messages.concat(deepWindow.messages).some((message) => message.id === 'm-1'),
+      'at least one window carries the measured user row unchanged',
+    );
   });
 });
 
