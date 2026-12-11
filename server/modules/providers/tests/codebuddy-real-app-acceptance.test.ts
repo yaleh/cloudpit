@@ -21,10 +21,12 @@
  * reason, never as a pass — `（待外部）` is not `done`. With both it performs the
  * real run and fails loudly on any divergence.
  *
- * The not-evaluated inventory is asserted, not merely described: the two
- * capability claims that still have no reading (`supportsFiles`,
- * `supportsEffort`) must stay `false`, so a later change that flips them
- * without producing the corresponding reading reds this file.
+ * The not-evaluated inventory is asserted, not merely described: the capability
+ * claim that still has no positive reading (`supportsEffort`) must stay `false`,
+ * so a later change that flips it without producing the corresponding reading
+ * reds this file. `supportsFiles` is now true because its own reading landed
+ * (`codebuddy-capability-measurements`, 2026-12-11): a `session/prompt`
+ * `resource` block carried a real file into the model.
  *
  * Run the default (cheap, no model call) arms directly:
  *   npx tsx --tsconfig server/tsconfig.json --test \
@@ -340,30 +342,29 @@ async function api(
 }
 
 // ---------------------------------------------------------------------------
-// (a) The capability claims that are still not-evaluated must stay false.
+// (a) The capability claims: the measured ones stay true/false by reading.
 // ---------------------------------------------------------------------------
 
-test('(a) supportsFiles and supportsEffort stay false until a reading exists', () => {
+test('(a) supportsFiles is true by reading; supportsEffort stays false', () => {
   const capabilities = providerCapabilitiesService.getProviderCapabilities('codebuddy');
 
-  // NOT-EVALUATED: files/resources. Only `type:"image"` blocks were measured
-  // (proposal §2.1/§6). There is NO reading for `type:"resource"`/file blocks,
-  // so `supportsFiles` must stay false. Flipping it to true without that
-  // reading reds here — which is the point of this arm.
+  // MEASURED (2026-12-11, `codebuddy-capability-measurements`): a
+  // `session/prompt` `resource` block carried a real file's text into the model
+  // (it replied with a nonce present only inside the block). Flipping this back
+  // to false, or to true without that reading, reds here.
   assert.equal(
     capabilities.supportsFiles,
-    false,
-    'not-evaluated: resource/file attachment blocks were never measured; do not claim supportsFiles without a reading',
+    true,
+    'measured: a resource content block carries a file attachment into the model',
   );
 
-  // NOT-EVALUATED: the real reasoning cost of `thought_level`/`--effort`. The
-  // two sides' vocabularies differ and the CLI accepts any string without
-  // validating it; "high really spends more reasoning tokens" has no reading
-  // (proposal §6/§11.4). `supportsEffort` must stay false.
+  // EVALUATED, NOT SUPPORTED: the real thought_level A/B found no reproducible
+  // reasoning-token delta (declaration is not effect). Flipping it to true
+  // without a positive reading reds here.
   assert.equal(
     capabilities.supportsEffort,
     false,
-    'not-evaluated: no reading shows thought_level/--effort changes reasoning spend; do not claim supportsEffort without one',
+    'evaluated-negative: thought_level is declared but no reproducible spend delta was measured',
   );
 
   // A live control: the claims that DID get readings stay true, so this arm
@@ -484,10 +485,10 @@ test('(d) the real app: allow, reject, resume and refresh on an isolated instanc
     preRunAcpPids,
     screenshots: [] as string[],
     notEvaluated: [
-      'file/resource attachments (`type:"resource"` blocks): unmeasured ⇒ supportsFiles stays false',
-      'thought_level/--effort real reasoning spend: unmeasured ⇒ supportsEffort stays false',
+      'file/resource attachments: measured separately by `codebuddy-capability-measurements` (resource block → model, 2026-12-11); not re-run in this acceptance',
+      'thought_level/--effort real reasoning spend: evaluated-negative (no reproducible delta) ⇒ supportsEffort stays false',
       '`kind:"accept"`/`allow_always` session-wide whitelist effect: only the single allow/reject decisions are measured',
-      'synchronizer exclusion of `memory/` and `tool-results/`: no end-to-end reading in this run',
+      'synchronizer exclusion of `memory/` and `tool-results/`: measured separately by `codebuddy-capability-measurements` (index reading); not re-run in this acceptance',
       'the runtime model catalog: CodeBuddy models facet was not recorded from `session/new` in this milestone, so the composer offers no model list (read at acceptance time, recorded as a gap)',
     ],
   };

@@ -365,14 +365,24 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // Measured three ways (proposal §6): initialize promptCapabilities.image,
     // 17/17 model _meta.supportsImages, and a real image turn.
     supportsImages: true,
-    // No attachment reading; image is the only measured block type.
-    supportsFiles: false,
+    // Measured 2026-12-11 on real CodeBuddy 2.190.0: a `session/prompt`
+    // `resource` block carrying a local text file reached the model (it replied
+    // with a nonce present only inside the block), and a `resource_link` was
+    // delivered as well. The driver now builds those blocks from `files`
+    // (`codebuddy-turn-attachments.ts`); images stay the separate measured path.
+    supportsFiles: true,
     supportsAbort: true,
     supportsPermissionRequests: true,
     // The transcript carries model-usage/context-usage rows; the usage facet is
     // a later milestone, so this is the protocol fact, not a mounted reader.
     supportsTokenUsage: true,
-    // CLI accepts any effort string without validating it; no effect measured.
+    // EVALUATED, NOT SUPPORTED (2026-12-11, real 2.190.0). `session/new`
+    // advertises `thought_level` (high/enabled) and `set_config_option`
+    // round-trips it, but an A/B over identical prompts found no reproducible
+    // reasoning-token delta: deepseek-v4.1-flash high 429/459/400 vs enabled
+    // 488/545/449/403; minimax-m4 high 21/37 vs enabled 24/38. The setting is
+    // accepted, the spend it is supposed to change is not. Stay false until a
+    // reading shows the effect.
     supportsEffort: false,
     // Edit-and-resend is real: `CodebuddySessionsProvider.resolveEditAnchor`
     // addresses the user row, and `rewindSession` asks the measured stream-json
@@ -382,9 +392,15 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // rows. It stayed false while that disk rewrite had no reading; the edit
     // criterion now proves it end to end.
     supportsMessageEditing: true,
-    // ACP session/fork → -32601 on the resident path.
+    // EVALUATED, NOT SUPPORTED (2026-12-11, real 2.190.0): ACP
+    // `session/fork` answers -32601 Method not found. `session/resume` exists
+    // but resumes the SAME conversation id; it is not a fork. The CLI's
+    // `--fork-session` is a per-run verb, not this resident path.
     supportsSessionForking: false,
-    // The catalog is CodeBuddy's own; set_model echoes an arbitrary id.
+    // EVALUATED, NOT SUPPORTED: the catalog is CodeBuddy's own. `set_model`
+    // echoes an arbitrary id (and `set_config_option model` adopts it into the
+    // session view), but there is no endpoint that registers a model/provider,
+    // so an echo is not acceptance.
     supportsCustomModels: false,
     // Resident-only for the same reason as the driver's single owner: the ACP
     // process holds the conversation. Proposal §6 permits adding `per-run`
