@@ -21,7 +21,11 @@ type UnsupportedCapabilityNoteProps = {
  * second way to trigger the action it explains is unavailable.
  */
 export function UnsupportedCapabilityNote({ provider, capability, className }: UnsupportedCapabilityNoteProps) {
-  const notes = PROVIDER_DESCRIPTORS[provider].unsupportedCapabilityNotes;
+  // Runtime provider ids are deliberately wider than `LLMProvider` (ADR-003
+  // decision 2 keeps ids like `debug` out of the union), so a caller can hand
+  // us an id no descriptor exists for. Staying silent is the same reading as a
+  // descriptor that states no reason.
+  const notes = PROVIDER_DESCRIPTORS[provider]?.unsupportedCapabilityNotes;
   if (!notes) return null;
 
   const wanted: UnsupportedCapabilityKey[] = capability

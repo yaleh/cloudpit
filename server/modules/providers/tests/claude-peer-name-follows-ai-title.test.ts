@@ -151,18 +151,35 @@ const MARKER_FREEZE = `AC171-F-${RUN_TAG}`;
 const MODEL_ID = `peer-name-custom-model-${RUN_TAG}`;
 const MODEL_SECRET = `peer-name-model-row-secret-${RUN_TAG}`;
 
-/** How long a turn is given to open, land and settle. */
-const TURN_TIMEOUT_MS = 30_000;
+/**
+ * How long a turn is given to open, land and settle.
+ *
+ * Re-measured 2026-12-12 on a loaded host (load average ~30; a second full suite
+ * running on the same machine): each per-run round cost ~30s wall, so the old
+ * 30s bound expired on the first round before its `complete` frame could land
+ * and the file redded in the suite with `frame.exitCode` undefined. The rounds
+ * themselves are healthy — the same run, given 120s, finished in 97s with every
+ * reading intact. This is a bound on how long a *slow* turn is tolerated, not a
+ * threshold any assertion reads: quiet-host rounds still take 10-15s, and a
+ * genuinely hung lifecycle is still caught (at 120s a round is abandoned and
+ * the case fails, well inside the suite's 240s silence guard).
+ */
+const TURN_TIMEOUT_MS = 120_000;
 /** How long a transcript or registry reading is given to appear. */
 const READ_TIMEOUT_MS = 15_000;
 
 /**
  * The process budget, enforced by the process rather than by node:test's own
  * per-case timeout, so a lifecycle that hangs is its own reading.
+ *
+ * 210s = the measured 97s run plus ~2x headroom for the three ~30s per-run
+ * rounds under load. It stays below the suite's 240s silence guard on purpose:
+ * a lifecycle that truly hangs must be this guard's reading (exit 3), not a
+ * whole-suite abort.
  */
 const BUDGET_MS = Number(process.env.CLAUDE_PEER_NAME_BUDGET_MS ?? '') > 0
   ? Number(process.env.CLAUDE_PEER_NAME_BUDGET_MS)
-  : 180_000;
+  : 210_000;
 const STARTED_AT = Date.now();
 
 const budgetGuard = setTimeout(() => {
