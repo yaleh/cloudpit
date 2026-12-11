@@ -6,6 +6,7 @@ import { providerCapabilitiesService } from '@/modules/providers/services/provid
 import { providerCommandsService } from '@/modules/providers/services/provider-commands.service.js';
 import { providerMcpService } from '@/modules/providers/services/mcp.service.js';
 import { providerModelsService } from '@/modules/providers/services/provider-models.service.js';
+import { providerApprovalsService } from '@/modules/providers/services/provider-approvals.service.js';
 import { providerTokenUsageService } from '@/modules/providers/services/provider-token-usage.service.js';
 import { providerSkillsService } from '@/modules/providers/services/skills.service.js';
 import { sessionConversationsSearchService } from '@/modules/providers/services/session-conversations-search.service.js';
@@ -965,6 +966,24 @@ router.get(
     const provider = parseProvider(req.params.provider);
     res.json(createApiSuccessResponse(
       providerCapabilitiesService.getProviderCapabilities(provider),
+    ));
+  }),
+);
+
+/**
+ * Per-session approval digest: pending count, settled count and the
+ * `decidedBy` distribution. `?sessionId=` narrows the answer; a provider or
+ * session with no reading answers an empty `sessions` list, never an error.
+ * Thin on purpose — parsing and response translation only.
+ */
+router.get(
+  '/:provider/approvals',
+  asyncHandler(async (req: Request, res: Response) => {
+    const provider = parseProvider(req.params.provider);
+    const rawSessionId = readOptionalString(req.query.sessionId);
+    const sessionId = rawSessionId ? parseSessionId(rawSessionId) : null;
+    res.json(createApiSuccessResponse(
+      providerApprovalsService.readApprovals(provider, { sessionId }),
     ));
   }),
 );

@@ -13,6 +13,7 @@
 // gap-ac-025-criterion-repoint-to-migrated-test）。**删除本文件、或放宽其中任一断言不是允许的** ——
 // 那会让 AC-025 失去它唯一钉住的属性。
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -26,7 +27,6 @@ import { createProviderRuntimeService } from '@/modules/providers/index.js';
 import { chatRunRegistry, connectedClients, handleChatConnection } from '@/modules/websocket/index.js';
 import type { ProviderModelEnvRow } from '@/shared/types.js';
 
-const SESSION_ID = 'model-gateway-e2e-session';
 const MODEL_ID = 'gw-custom-model';
 const MODEL_SECRET = 'model-row-secret-token';
 const HOST_SENTINEL = 'sk-host-sentinel-must-not-leak';
@@ -106,6 +106,7 @@ async function runChatSend(
   waitMs: number,
 ): Promise<void> {
   const tempDirectory = await mkdtemp(path.join(os.tmpdir(), 'model-gateway-e2e-'));
+  const sessionId = `model-gateway-e2e-${randomUUID()}`;
   const saved = new Map<string, string | undefined>(
     ['DATABASE_PATH', 'CLAUDE_CONFIG_DIR', 'ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY']
       .map((name) => [name, process.env[name]]),
@@ -125,8 +126,8 @@ async function runChatSend(
   const runtime = createProviderRuntimeService();
   try {
     const now = new Date().toISOString();
-    sessionsDb.createSession(SESSION_ID, 'claude', tempDirectory, 'Model gateway session', now, now, null);
-    getConnection().prepare('UPDATE sessions SET provider_session_id = NULL WHERE session_id = ?').run(SESSION_ID);
+    sessionsDb.createSession(sessionId, 'claude', tempDirectory, 'Model gateway session', now, now, null);
+    getConnection().prepare('UPDATE sessions SET provider_session_id = NULL WHERE session_id = ?').run(sessionId);
     providerModelsDb.createCustomProviderModel('claude', { id: MODEL_ID, model: MODEL_ID, config: { env: modelRows } });
 
     handleChatConnection(
@@ -137,7 +138,7 @@ async function runChatSend(
 
     socket.emit('message', JSON.stringify({
       type: 'chat.send',
-      sessionId: SESSION_ID,
+      sessionId,
       content: 'hello',
       options: { cwd: tempDirectory, model, permissionMode: 'default', ...extraOptions },
     }));
@@ -147,7 +148,7 @@ async function runChatSend(
       await new Promise((resolve) => { setTimeout(resolve, 100); });
     }
   } finally {
-    await runtime.abort('claude', SESSION_ID).catch(() => false);
+    await runtime.abort('claude', sessionId).catch(() => false);
     connectedClients.clear();
     chatRunRegistry.clearAll();
     closeConnection();
