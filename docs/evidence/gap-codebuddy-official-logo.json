@@ -105,7 +105,7 @@
         "name": "post-merge-typecheck",
         "command": "npm run typecheck (after git merge --no-edit develop)",
         "exitCode": 0,
-        "output": "no diagnostics; develop at a13d0a85a3d23741339aa0706dafb13f52594a8a"
+        "output": "no diagnostics; develop at f9eac2d9d168d3ea52b252d0c82d5f609c55c12e"
       },
       {
         "name": "post-merge-client-test",
@@ -145,7 +145,7 @@
       "outOfTouches": [],
       "note": "The PNG fallback branch is the selected resource; the task Touches line for codebuddy-official.svg is the SVG branch and is declared alongside the .png line through the task ABI. The final pre-exit anti-drift Touches check against develop is the last gate.",
       "postMergeScope": {
-        "mergeTargetCommitAtMerge": "a13d0a85a3d23741339aa0706dafb13f52594a8a",
+        "mergeTargetCommitAtMerge": "f9eac2d9d168d3ea52b252d0c82d5f609c55c12e",
         "baseToHeadDiff": [
           "docs/evidence/gap-codebuddy-official-logo.json",
           "src/shared/tests/codebuddy-descriptor.test.tsx",
@@ -155,12 +155,13 @@
           "tasks/gap-ac237-restore-host-listing-without-session-rows.md",
           "tasks/gap-agents-provider-selector-wrap.md",
           "tasks/gap-codebuddy-model-catalog-refresh.md",
+          "tasks/gap-codebuddy-official-logo.md",
           "tmp/codebuddy-official-logo-dark-large.png",
           "tmp/codebuddy-official-logo-dark-small.png",
           "tmp/codebuddy-official-logo-light-large.png",
           "tmp/codebuddy-official-logo-light-small.png"
         ],
-        "note": "The literal base..HEAD diff also contains sibling task files brought in by the develop merge. The change authored by this task is exactly the Touches set; the anti-drift-touches-check against develop (run after the merge) is the final gate."
+        "note": "develop advanced twice during the session; the branch merged it again immediately before exit. The literal base..HEAD diff also contains sibling task files brought in by those merges. The change authored by this task is exactly the Touches set; the anti-drift-touches-check against develop (run after the final merge) is the last gate."
       }
     },
     "uiScenarios": {
