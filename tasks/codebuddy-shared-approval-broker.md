@@ -1,0 +1,66 @@
+---
+id: codebuddy-shared-approval-broker
+title: 三份 ACP 审批 broker 状态机收敛：codebuddy/agy/codex 共享
+  pending/resolved/notifications 与 unattended/timeout 分支（后端）
+status: todo
+labels:
+  - gap
+  - defect
+parent: null
+children: []
+extra:
+  schema: execution
+depends_on: []
+---
+## Proposal
+
+本任务只改 `server/` 下后端代码与后端判据，遵循 `.agents/skills/backend-module-standards`（`server/modules/providers/shared/base/` 作共享能力归处、跨模块只经 `index.ts`、共享类型/接口落 `server/shared/`、约 260 行棘轮按关注点拆 sibling 并由 factory + 注入 seam 组合、状态必须归有显式生命周期方法的 class/factory owner、不得在 `providers/list/` 外新增 provider-id 分支、第二份结构相同的实现出现时就抽公共部分而不是等第三份）。无前端改动。
+
+### 现场读数
+
+三份 broker 共享同一 `server/modules/providers/shared/base/approval-requests.service.ts` 客户端协议，却各自重写了几乎相同的 per-session 状态机：
+
+- `server/modules/providers/list/codebuddy/acp/codebuddy-permission-bridge.ts`：`pendingBySession` / `resolvedBySession` / `notifications` / `rpcKeys` / `settles` 五个私有 Map/Set，`handlePermissionRequest` 的三分支（view_image_policy、unattended reject、attended wait）、`settleSession`/`settleAll`、`recordResolved`/`recordNotification`/`answer`。
+- `server/modules/providers/list/agy/acp/agy-acp-permissions.ts`：同形的 pending / last writer / resolutions / notifications 与「unattended 同步拒绝、超时即拒绝」策略。
+- `server/modules/providers/list/codex/host/codex-approval-broker.ts`：五类 server-request 的 method 表 + 同一套 per-session approval state 与「A server request is never left unanswered」策略。
+
+三者的差异其实只有**协议表**（option ids / method table / JSON-RPC result 形状 / 无人值守话术）与**少量产品策略**（`autoAllowViewImage`、attention decision）；相同的是状态机与不挂起保证。`gap-routine-architecture-analysis-dup-agy-codebuddy-acp-transport-fork.md`（done）已指出 agy/codebuddy ACP transport 的同型分叉，本条是审批状态机这一层的对应收敛。风险在于：某一 provider 漏掉 `unattended`/`timeout` 分支时，只有那一份会挂起，且无跨 provider 判据能发现。
+
+### 实现边界
+
+1. 在 `server/modules/providers/shared/base/`（或 `server/shared/` 若确属跨模块通用能力）加一个 provider-neutral 的 approval broker owner：`createApprovalBroker(deps)` 工厂或一层深的 template-method 基类，持 pending/resolved/notifications/in-flight rpc keys 于私有字段，命令为 `handle` / `settleSession` / `settleAll` / `read*`，显式生命周期方法齐全；不得出现模块级 mutable binding。
+2. 协议差异做成**策略对象**（option-id 映射 / method 表 / 结果形状 / decidedBy 分类 / 通知 code），由各 provider 传入注入 seam；不得在共享层写 `provider === 'codebuddy'` 之类分支，也不得用继承仅为复用代码（backend standards「Use inheritance and polymorphism deliberately」）。
+3. 三个 provider 逐一改为使用共享 owner，保留各自已测的 wire 映射与产品策略（`allow_always`/三选项、agy 两选项、codex 五类 method、`autoAllowViewImage`）；`approval-requests.service.ts` 的客户端协议形状不得变，避免扰动 `chat-control` / MCP `approval_answer` 回归面。
+4. 跨过约 260 行棘轮的文件按关注点拆 sibling，组合用 factory；共享定义落 `server/shared/`，不建模块本地 `types.ts`/`utils.ts`；若新增 leaf 目录，同改动登记 AC-394 的 import-cycle manifest 与 pin。
+
+<!-- dedup-ref -->
+- 与 `gap-routine-architecture-analysis-dup-agy-codebuddy-acp-transport-fork.md`（done）不同：那条是 ACP transport 分叉的架构读数；本条落地审批 broker 状态机的共享实现。
+- 与 `codebuddy-provider-m3-permission-bridge`（done）、`agy-provider-m3-permission-bridge`（done）、`gap-ac438-codex-resident-approvals-broker`（done）不同：那三条各自建 provider 的 wire 映射与 broker；本条只抽公共状态机，不改各 provider 的协议语义。
+- 与 `codebuddy-approval-storm-observability`（后端）不同：那条加计数/读面；本条做结构收敛。若两者都改 bridge，`depends_on` 或同批次串行化并在 Evidence 写清。
+- 与 `codebuddy-permission-always-allow`（done）不同：那条贯通 `scope:'always'` 决策字段。
+- 机制 grep：按 broker 状态机收敛 / 共享 approval owner 在 `tasks/*.md` 检索，无 todo/ready 任务认领。
+
+## AC
+
+- [ ] 新增共享 owner 的精确判据（建议 `server/modules/providers/tests/shared-approval-broker.test.ts`）exit 0：断言 pending/resolved/notifications 只经 owner 命令写入、`settleSession`/`settleAll` 不挂起、重复 rpc id 不产生第二张卡、`unattended` 与 `timeout` 都有确定结局；负控制（临时删掉 timeout 分支）必须红并记录变异 diff。
+- [ ] 三 provider 回归臂：`codebuddy-permission-bridge.test.ts`、`agy-permission-bridge.test.ts`、`codex-resident-approvals.test.ts`、`mcp-approvals.test.ts`、`chat-control-wiring.test.ts` 全绿；各自已测的 optionId / method / result 形状与 `decidedBy` 分类逐字不变。
+- [ ] 策略对象臂：至少两个不同策略对象（如 agy 两选项 vs codebuddy 三选项）驱动同一个 owner，断言结果形状分别符合各自协议表，且共享层不含 provider-id 字面量（`grep` 静态断言）。
+- [ ] 静态门：`grep -rnE "provider ===? '" server --include=*.ts` 无新增命中；`architecture-ratchet.test.ts` 与 `server-import-cycle-budget.test.ts` 全绿（新 leaf 目录须登记 manifest/pin）；无模块级 mutable binding；约 260 行棘轮无无记录上调；`npm run typecheck` exit 0。
+- [ ] 收敛读数：在 Evidence 贴出三份 bridge 改动前后的行数/重复 Map 数对比，证明公共状态机确实只剩一份，而非又复制一份。
+
+## DoD
+
+真实 app 上分别建 codebuddy（切 `default` 模式）与 agy resident 会话，各触发一次工具审批并分别 allow/reject，再制造一次无人值守（断开浏览器）与一次超时；证明三者都给出确定结局、无挂起回合、页面无永久 Running 的工具行，且既有 `permission_request`/`permission_resolved` 帧与 CLI 日志形态不变。贴出 ACP 帧、CLI 日志原始行与页面截图。遵守 backend-module-standards 的「Verify the result」九条；仅单测绿不算完成。
+
+## Touches
+
+- tasks/codebuddy-shared-approval-broker.md (self)
+- server/modules/providers/shared/base/approval-broker.ts (new)（新增具名 approval broker owner）
+- server/modules/providers/list/codebuddy/acp/codebuddy-permission-bridge.ts
+- server/modules/providers/list/agy/acp/agy-acp-permissions.ts
+- server/modules/providers/list/codex/host/codex-approval-broker.ts
+- server/shared/types.ts / server/shared/types/interfaces.ts (仅当形状被两个以上模块消费)
+- server/modules/providers/tests/shared-approval-broker.test.ts (new，或既有精确文件)
+- server/shared/tests/server-import-cycle-budget.baseline.json (若新增 leaf 目录)
+- server/shared/tests/architecture-ratchet.baseline.json (若需 RECORDED CHANGE)
+- scripts/suite-duration-baseline.tsv (若新增测试文件)
