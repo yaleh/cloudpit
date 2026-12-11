@@ -55,7 +55,7 @@ depends_on: []
 ## Touches
 
 - tasks/codebuddy-shared-approval-broker.md (self)
-- server/modules/providers/shared/base/ (新增具名 approval broker owner 文件)
+- server/modules/providers/shared/base/approval-broker.ts (new)（新增具名 approval broker owner）
 - server/modules/providers/list/codebuddy/acp/codebuddy-permission-bridge.ts
 - server/modules/providers/list/agy/acp/agy-acp-permissions.ts
 - server/modules/providers/list/codex/host/codex-approval-broker.ts
