@@ -100,6 +100,21 @@
         "command": "restored component -> npx vitest run src/shared/tests/codebuddy-descriptor.test.tsx",
         "exitCode": 0,
         "output": "Test Files 1 passed (1); Tests 7 passed (7)"
+      },
+      {
+        "name": "post-merge-typecheck",
+        "command": "npm run typecheck (after git merge --no-edit develop)",
+        "exitCode": 0,
+        "output": "no diagnostics; develop at a13d0a85a3d23741339aa0706dafb13f52594a8a"
+      },
+      {
+        "name": "post-merge-client-test",
+        "command": "npx vitest run src/shared/tests/codebuddy-descriptor.test.tsx (after merge)",
+        "exitCode": 0,
+        "output": "Test Files 1 passed (1); Tests 7 passed (7)",
+        "testFiles": 1,
+        "testsPassed": 7,
+        "testsFailed": 0
       }
     ],
     "changedPaths": {
@@ -128,7 +143,25 @@
         "tmp/codebuddy-official-logo-dark-large.png"
       ],
       "outOfTouches": [],
-      "note": "The PNG fallback branch is the selected resource; the task Touches line for codebuddy-official.svg is the SVG branch and is declared alongside the .png line through the task ABI. The final pre-exit anti-drift Touches check against develop is the last gate."
+      "note": "The PNG fallback branch is the selected resource; the task Touches line for codebuddy-official.svg is the SVG branch and is declared alongside the .png line through the task ABI. The final pre-exit anti-drift Touches check against develop is the last gate.",
+      "postMergeScope": {
+        "mergeTargetCommitAtMerge": "a13d0a85a3d23741339aa0706dafb13f52594a8a",
+        "baseToHeadDiff": [
+          "docs/evidence/gap-codebuddy-official-logo.json",
+          "src/shared/tests/codebuddy-descriptor.test.tsx",
+          "src/shared/ui/logos/CodebuddyLogo.tsx",
+          "src/shared/ui/logos/codebuddy-official.png",
+          "tasks/codebuddy-tool-identity-parity.md",
+          "tasks/gap-ac237-restore-host-listing-without-session-rows.md",
+          "tasks/gap-agents-provider-selector-wrap.md",
+          "tasks/gap-codebuddy-model-catalog-refresh.md",
+          "tmp/codebuddy-official-logo-dark-large.png",
+          "tmp/codebuddy-official-logo-dark-small.png",
+          "tmp/codebuddy-official-logo-light-large.png",
+          "tmp/codebuddy-official-logo-light-small.png"
+        ],
+        "note": "The literal base..HEAD diff also contains sibling task files brought in by the develop merge. The change authored by this task is exactly the Touches set; the anti-drift-touches-check against develop (run after the merge) is the final gate."
+      }
     },
     "uiScenarios": {
       "reviewed": [
