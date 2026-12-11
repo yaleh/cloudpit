@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, RefreshCw } from 'lucide-react';
 
 import type { LLMProvider, ProviderModelOption } from '@/shared/types';
 import { DEFAULT_EFFORT_VALUE } from '@/shared/constants';
@@ -48,6 +48,18 @@ type ComposerModelMenuProps = {
   /** Receives the clicked row's full identity, not just the model id. */
   onSelectModel: (model: string, modelProviderId?: string | null) => void;
   modelsLoading: boolean;
+  /**
+   * Forces the provider catalog to rediscover; the cold-start entry's action.
+   * Absent on stand-alone renders, which then draw no entry.
+   */
+  onRefreshCatalog?: () => void;
+  /**
+   * True while the picker knows only the provider's single measured fallback
+   * row because the session has not answered `session/new`/`session/load` yet.
+   * The menu then draws a refresh entry so one row is never taken for the whole
+   * catalog; it disappears as soon as more rows are merged.
+   */
+  catalogAwaitsSession?: boolean;
 };
 
 /**
@@ -64,6 +76,8 @@ function ComposerModelMenu({
   modelOptions,
   onSelectModel,
   modelsLoading,
+  onRefreshCatalog,
+  catalogAwaitsSession = false,
 }: ComposerModelMenuProps) {
   const { t } = useTranslation('chat');
   const [isOpen, setIsOpen] = useState(false);
@@ -98,6 +112,49 @@ function ComposerModelMenu({
   );
   const hasMultipleRoutes = visibleRoutes.length > 1;
   const selectedProviderId = readModelProviderId(modelProviderId);
+
+  /*
+   * Rows whose runtime name is byte-identical (CodeBuddy advertises both
+   * `hy4flash` and `hy4flash-free` as "Hy4 flash") must still be tellable
+   * apart. The catalog's own `description` — the credits tier — is the honest
+   * differentiator; the model id is the fallback when it is absent or shared.
+   * Only rows in the SAME route can be ambiguous: a route heading already tells
+   * two routes' identical names apart. This is display-only: `option.value`
+   * stays the advertised id the runtime and `session/set_model` receive.
+   */
+  const disambiguatedLabels = useMemo(() => {
+    const routeKey = (offer: ModelOffer): string => offer.binding?.id ?? '';
+    const baseLabel = new Map<string, string>();
+    const groupCounts = new Map<string, number>();
+    for (const offer of offers) {
+      const label = modelOfferLabel(offer, !hasMultipleRoutes);
+      baseLabel.set(`${routeKey(offer)}\u0000${offer.target.model}`, label);
+      const group = `${routeKey(offer)}\u0000${label}`;
+      groupCounts.set(group, (groupCounts.get(group) ?? 0) + 1);
+    }
+    for (const offer of offers) {
+      const identity = `${routeKey(offer)}\u0000${offer.target.model}`;
+      const label = baseLabel.get(identity) ?? '';
+      if ((groupCounts.get(`${routeKey(offer)}\u0000${label}`) ?? 0) < 2) {
+        continue;
+      }
+      const description = offer.option.description?.trim();
+      const sharedDescription = description
+        ? offers.filter((other) => routeKey(other) === routeKey(offer)
+          && (other.option.description?.trim() ?? '') === description).length
+        : 0;
+      const suffix = description && sharedDescription === 1 ? description : offer.target.model;
+      baseLabel.set(identity, `${label} (${suffix})`);
+    }
+    return baseLabel;
+  }, [hasMultipleRoutes, offers]);
+
+  const labelForOffer = useCallback(
+    (offer: ModelOffer): string =>
+      disambiguatedLabels.get(`${offer.binding?.id ?? ''}\u0000${offer.target.model}`)
+      ?? modelOfferLabel(offer, !hasMultipleRoutes),
+    [disambiguatedLabels, hasMultipleRoutes],
+  );
 
   /**
    * Whether the active selection is this offer. Both halves have to match: the
@@ -192,6 +249,34 @@ function ComposerModelMenu({
                 className="text-muted-foreground"
               />
 
+              {/*
+                The picker has only the provider's one measured fallback row
+                because the live session has not reported its catalog yet. Say
+                so, and give the refresh entry right here: a single row must not
+                read as "these are all the models". The row disappears once the
+                catalog is merged (or the provider does not use a runtime
+                catalog), so it cannot linger as stale copy.
+              */}
+              {catalogAwaitsSession && !modelsLoading && modelOptions.length <= 1 && onRefreshCatalog && (
+                <button
+                  type="button"
+                  data-testid="model-catalog-awaiting-session"
+                  onClick={() => onRefreshCatalog()}
+                  className="mx-1 flex w-[calc(100%-0.5rem)] items-start gap-2 rounded-md px-2 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-muted"
+                >
+                  <RefreshCw className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {t('composer.catalogAwaitingSession', {
+                      defaultValue: 'Model list waiting for the session',
+                    })}
+                    {' · '}
+                    <span className="font-medium text-foreground">
+                      {t('composer.catalogAwaitingSessionRefresh', { defaultValue: 'Refresh' })}
+                    </span>
+                  </span>
+                </button>
+              )}
+
               {isModelSectionOpen && (
                 <>
                   <ComposerMenuHeading>
@@ -234,7 +319,7 @@ function ComposerModelMenu({
                               data-service-profile-change={changesServiceProfile ? 'true' : undefined}
                             >
                               <ComposerMenuItem
-                                label={modelOfferLabel(offer, !hasMultipleRoutes)}
+                                label={labelForOffer(offer)}
                                 isSelected={isSelectedOffer(offer)}
                                 onSelect={() => {
                                   onSelectModel(offer.target.model, offer.binding?.id ?? null);
