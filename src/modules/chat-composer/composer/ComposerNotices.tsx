@@ -128,8 +128,65 @@ export function ComposerPermissionModeNotice({
   );
 }
 
-/** The refusal a send states when the model write it waited for failed. */
-export function ComposerSendNotice({ onDismiss }: { onDismiss?: () => void }) {
+/** The mode a restored session recorded plus where it came from, as the notice draws them. */
+export type ComposerRecoveryPermissionModeNoticeData = {
+  /** The asking mode the session was restored with (e.g. `default` / Always Ask). */
+  displayedMode: string;
+  /** Provenance of that mode: the session never chose it, or the row predates provenance. */
+  modeSource: 'inherited' | 'legacy';
+  /** The provider capability default the switch action selects. */
+  defaultMode: string;
+};
+
+/**
+ * The restore-time warning: a session reopened on an asking mode it did not
+ * choose. Tools will prompt one by one, so the person gets the explanation and
+ * a one-click exit to the provider's permissive default. It never rewrites the
+ * mode itself; the exit is an ordinary mode selection (which the next send
+ * records as explicit). Used by the chat page above the composer.
+ */
+export function ComposerRecoveryPermissionModeNotice({
+  notice,
+  onSwitchToDefault,
+}: {
+  notice: ComposerRecoveryPermissionModeNoticeData;
+  /** Selects the provider default in the composer; no request is issued here. */
+  onSwitchToDefault: () => void;
+}) {
+  const { t } = useTranslation('chat');
+  return (
+    <div
+      role="status"
+      data-testid="recovery-permission-mode-notice"
+      data-displayed-mode={notice.displayedMode}
+      data-mode-source={notice.modeSource}
+      className="mx-auto mb-2 flex max-w-[54.25rem] items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs leading-snug text-amber-900 dark:text-amber-200"
+    >
+      <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+      <span className="min-w-0 flex-1">
+        {t('composer.recoveryPermissionModeNotice', {
+          mode: notice.displayedMode,
+          defaultValue: 'This conversation was restored in "{{mode}}" (Always Ask), so every tool call needs approval one by one. Send a message to keep it, or switch to the provider default.',
+        })}
+      </span>
+      {notice.defaultMode !== notice.displayedMode && (
+        <button
+          type="button"
+          onClick={onSwitchToDefault}
+          data-testid="recovery-permission-mode-switch"
+          className="shrink-0 rounded-md px-1.5 py-0.5 font-medium text-amber-900 underline-offset-2 transition-colors hover:bg-amber-500/20 dark:text-amber-200"
+        >
+          {t('composer.recoveryPermissionModeSwitch', {
+            mode: notice.defaultMode,
+            defaultValue: 'Switch to {{mode}}',
+          })}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The refusal a send states when the model write it waited for failed. */export function ComposerSendNotice({ onDismiss }: { onDismiss?: () => void }) {
   const { t } = useTranslation('chat');
   return (
     <div

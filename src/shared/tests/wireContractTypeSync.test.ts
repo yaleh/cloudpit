@@ -277,6 +277,16 @@ const ROWS: readonly SyncRow[] = [
     reader: 'union',
   },
   {
+    // Where a session's recorded permission mode came from. The restore notice
+    // decides from this whether the asking mode was the user's choice or an
+    // inherited/legacy value, so a member renamed on one end would silently
+    // change which sessions get the exit.
+    client: 'SessionPermissionModeSource',
+    server: 'SessionPermissionModeSource',
+    serverFile: path.join(repoRoot, 'server', 'shared', 'types', 'provider-launch.ts'),
+    reader: 'union',
+  },
+  {
     // The `/cost` panel's usage blocks. The client's `TokenUsageCounts` is a
     // hand-copied mirror of the server's `ProviderTokenUsageCounts`, so a
     // quantity added on one end must be added on the other — including the
@@ -393,6 +403,26 @@ describe('wire contract type sync', () => {
 
     assert.deepEqual(client, server, 'both ends must count the same decision channels');
     assert.ok(client.includes('view_image_policy'), 'the policy channel must stay its own class');
+  });
+
+  it('(c3) the active-model reading names the modeSource field on both ends', () => {
+    // The union row above pins the vocabulary; this pins the FIELD that carries
+    // it. `SessionSelectionApiResponse` is a hand-written mirror of the server's
+    // active-model answer (`ProviderSessionModel`), and the restore notice reads
+    // `modeSource` off it by name. A rename on either side would leave the other
+    // end reading an absent field — silently "no provenance stated".
+    const clientSource = readFile(findClientDeclaration('SessionSelectionApiResponse'));
+    const serverSource = readFile(
+      path.join(repoRoot, 'server', 'shared', 'types', 'provider-launch.ts'),
+    );
+    const field = /\bmodeSource\?\s*:\s*[^;\n]+;/;
+    assert.ok(field.test(clientSource), 'the client mirror must name a modeSource field');
+    assert.ok(field.test(serverSource), 'the server wire shape must name a modeSource field');
+
+    // False-form: a renamed field on the client copy is detected.
+    const mutated = clientSource.replace('modeSource?: string | null;', 'modeOrigin?: string | null;');
+    assert.notEqual(mutated, clientSource, 'the field rename must apply to the copy');
+    assert.equal(field.test(mutated), false, 'a renamed field on one end must fail the check');
   });
 
   it('false-form: a mutated in-memory copy is detected for a union member and an object field', () => {

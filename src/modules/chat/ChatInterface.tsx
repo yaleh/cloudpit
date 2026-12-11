@@ -53,6 +53,7 @@ import {
 import ChatMessagesPane from '@/modules/chat/transcript/ChatMessagesPane';
 import { ChatComposer } from '@/modules/chat-composer';
 import { useModelFallbackNotice, usePermissionModeNotice } from '@/modules/chat/hooks/useComposerControlNotices';
+import { readRecoveryPermissionModeNotice } from '@/modules/chat/utils/recoveryPermissionModeNotice';
 import { ComposerModelMenu } from '@/modules/chat-composer';
 import { PermissionRequestsBanner } from '@/modules/chat-composer';
 import {
@@ -279,6 +280,8 @@ function ChatInterface({
     currentProviderModelProviderId,
     currentProviderModelOptions,
     permissionMode,
+    recordedPermissionModeSource,
+    defaultPermissionMode,
     pendingPermissionRequests,
     setPendingPermissionRequests,
     availablePermissionModes,
@@ -531,6 +534,12 @@ function ChatInterface({
   } = usePermissionModeNotice({
     displayedMode: permissionMode,
     viewSessionId,
+  });
+  // Derived, not stored: switching mode or sending (which records it) resolves it.
+  const recoveryPermissionModeNotice = readRecoveryPermissionModeNotice({
+    displayedMode: permissionMode,
+    modeSource: recordedPermissionModeSource,
+    defaultMode: defaultPermissionMode,
   });
 
   /**
@@ -1664,6 +1673,8 @@ function ChatInterface({
           onRefreshModelList={handleRefreshModelList}
           permissionModeNotice={permissionModeNotice}
           onDismissPermissionModeNotice={dismissPermissionModeNotice}
+          recoveryPermissionModeNotice={recoveryPermissionModeNotice}
+          onSwitchRecoveryPermissionMode={() => selectPermissionMode(defaultPermissionMode)}
           isLoading={isProcessing}
           onAbortSession={handleAbortSession}
           permissionMode={permissionMode}
