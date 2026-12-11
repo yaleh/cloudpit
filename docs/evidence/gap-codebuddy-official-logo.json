@@ -152,6 +152,7 @@
           "src/shared/ui/logos/CodebuddyLogo.tsx",
           "src/shared/ui/logos/codebuddy-official.png",
           "tasks/codebuddy-tool-identity-parity.md",
+          "tasks/gap-ac195-lease-parity-listing-fail-open.md",
           "tasks/gap-ac237-restore-host-listing-without-session-rows.md",
           "tasks/gap-agents-provider-selector-wrap.md",
           "tasks/gap-codebuddy-model-catalog-refresh.md",
@@ -161,7 +162,7 @@
           "tmp/codebuddy-official-logo-light-large.png",
           "tmp/codebuddy-official-logo-light-small.png"
         ],
-        "note": "develop advanced twice during the session; the branch merged it again immediately before exit. The literal base..HEAD diff also contains sibling task files brought in by those merges. The change authored by this task is exactly the Touches set; the anti-drift-touches-check against develop (run after the final merge) is the last gate."
+        "note": "develop advanced several times during the session; the branch merged its tip immediately before exit. The literal base..HEAD diff also contains sibling task files brought in by those merges. The change authored by this task is exactly the Touches set; the anti-drift-touches-check against develop (run after the final merge) is the last gate."
       }
     },
     "uiScenarios": {
