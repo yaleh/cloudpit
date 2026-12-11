@@ -65,12 +65,12 @@ goal gate 的 `runAcceptance` 有 60s 硬超时；本判据修前实测整条命
 
 ## AC
 
-- [ ] `npx playwright test e2e/transcript-follow.spec.ts -g "AC-110"` 退出码 0，且**连续 ≥2 次**同值；每次记录 `exit=… wall=… self=[…]` 与 `git rev-parse HEAD`；读数必须包含 `driftPx ≤ 2`、`scrollTopRisePx ≤ 1`、`smallestGapPx > 2`、`downwardWritesInWindow` 为空数组。
-- [ ] 仪器与文案解耦且由命令自身产出：`readFixture.hasMore` 读 `[data-has-older-page]`；`grep -rn "Scroll up to load more" e2e/ src/ --include=*.ts --include=*.tsx` 只允许命中 `src/modules/i18n/locales/*`（若 locale 键也一并清理亦可，但 ⛔ 不得留下任何组件/spec 引用）；`grep -n "data-has-older-page" src/modules/chat/transcript/ChatMessagesPane.tsx e2e/transcript-follow.spec.ts` 给出两处命中。
-- [ ] 阴性对照成立且由同一条用例产出：prepend 完成后可见行 20 → 24（整份 24 行 transcript 已全部加载），`fixture.hasMore === false`（`[data-has-older-page]` 消失）；证明仪器能区分「还有更早页」与「没有了」，而不是恒真。
-- [ ] 抗假变体真跑并留输出后还原：按 Proposal 短路 `onWheel` 的脱离写入 ⇒ 判据退出码非 0，且失败原文出自 AC-110 自己的 `drift ≤ AC110_DRIFT_PX` 或 `downwardWrites` 断言（记录 `driftPx` / `smallestGapPx` / `downwardWritesInWindow`）；`git diff` 证明 AC-110 的真实断言与常量一条未删未松，无 `retries` / `repeat-each` / `test.skip` / `test.fixme`，`RUN_CEILING_MS` 与 gate 上限未改。
-- [ ] `npm run typecheck` 与 `npm run lint` 退出码 0（`npm run lint` = `oxlint src/ server/`；⛔ 裸 `npx oxlint` 在干净 develop 上就退出 1，不作为判据）。
-- [ ] 完成记录里写明「早先修复为何没挺住」：`55dfad8b` 的行为仍在（`driftPx 0` / `smallestGapPx 302`），红因是 `2a4091df4` 改掉了控件文案而 `e2e/transcript-follow.spec.ts:635` 未随同族 `e2e/transcript-prefetch.spec.ts:50` 一起更新；⛔ 不得写成「行为回归」。
+- [x] `npx playwright test e2e/transcript-follow.spec.ts -g "AC-110"` 退出码 0，且**连续 ≥2 次**同值；每次记录 `exit=… wall=… self=[…]` 与 `git rev-parse HEAD`；读数必须包含 `driftPx ≤ 2`、`scrollTopRisePx ≤ 1`、`smallestGapPx > 2`、`downwardWritesInWindow` 为空数组。
+- [x] 仪器与文案解耦且由命令自身产出：`readFixture.hasMore` 读 `[data-has-older-page]`；`grep -rn "Scroll up to load more" e2e/ src/ --include=*.ts --include=*.tsx` 只允许命中 `src/modules/i18n/locales/*`（若 locale 键也一并清理亦可，但 ⛔ 不得留下任何组件/spec 引用）；`grep -n "data-has-older-page" src/modules/chat/transcript/ChatMessagesPane.tsx e2e/transcript-follow.spec.ts` 给出两处命中。
+- [x] 阴性对照成立且由同一条用例产出：prepend 完成后可见行 20 → 24（整份 24 行 transcript 已全部加载），`fixture.hasMore === false`（`[data-has-older-page]` 消失）；证明仪器能区分「还有更早页」与「没有了」，而不是恒真。
+- [x] 抗假变体真跑并留输出后还原：按 Proposal 短路 `onWheel` 的脱离写入 ⇒ 判据退出码非 0，且失败原文出自 AC-110 自己的 `drift ≤ AC110_DRIFT_PX` 或 `downwardWrites` 断言（记录 `driftPx` / `smallestGapPx` / `downwardWritesInWindow`）；`git diff` 证明 AC-110 的真实断言与常量一条未删未松，无 `retries` / `repeat-each` / `test.skip` / `test.fixme`，`RUN_CEILING_MS` 与 gate 上限未改。
+- [x] `npm run typecheck` 与 `npm run lint` 退出码 0（`npm run lint` = `oxlint src/ server/`；⛔ 裸 `npx oxlint` 在干净 develop 上就退出 1，不作为判据）。
+- [x] 完成记录里写明「早先修复为何没挺住」：`55dfad8b` 的行为仍在（`driftPx 0` / `smallestGapPx 302`），红因是 `2a4091df4` 改掉了控件文案而 `e2e/transcript-follow.spec.ts:635` 未随同族 `e2e/transcript-prefetch.spec.ts:50` 一起更新；⛔ 不得写成「行为回归」。
 
 ## DoD
 
@@ -81,6 +81,15 @@ goal gate 的 `runAcceptance` 有 60s 硬超时；本判据修前实测整条命
 L_D 该轴仍暗，理由：本任务只改转录面板的测试可观测信号与 e2e 夹具，不新增领域数据能力，没有可读的数据轴读数。
 
 L_G 该轴仍暗，理由：同上；读数是浏览器里的像素几何与控件存在性，不是生成质量轴读数，目标层判据仍由 GOAL-004 的其余判据承担。
+
+## Completion
+
+- **仪器与文案解耦**：`readFixture.hasMore` 改读 `pane.querySelector('[data-has-older-page]') !== null`；`ChatMessagesPane` 的 older-page 控件（`hasMoreMessages && !allMessagesLoaded` 分支）由 React 状态直接渲染 `data-has-older-page="true"`。`grep -rn "Scroll up to load more" e2e/ src/ --include=*.ts --include=*.tsx` ⇒ 0 命中（locale JSON 键 `session.scrollToLoad` 未动，AC 允许）；`grep -n "data-has-older-page" src/modules/chat/transcript/ChatMessagesPane.tsx e2e/transcript-follow.spec.ts` ⇒ 恰好 2 处。
+- **判据连续 2 次同值绿**（`npx playwright test e2e/transcript-follow.spec.ts -g "AC-110"`，实现提交 `2eac8c8ae`，HEAD `c82e384d1` 为基线）：run1 `exit=0 wall=20s`，run2 `exit=0 wall=19s`。两次读数逐字段同值：`{"rowsBeforePrepend":20,"rowsAfterPrepend":24,"scrollHeightBefore":5776,"scrollHeightAfterPrepend":6616,"paneClientHeight":5776,"gapAfterRestorePx":182,"offset0Px":458,"driftPx":0,"scrollTopRisePx":0,"smallestGapPx":302,"scrollWritesInWindow":[0],"downwardWritesInWindow":0}`。
+- **阴性对照（同一条用例内）**：prepend 后 `rows 20 → 24`（= seed 的全部 24 行），`afterPrepend.hasMore === false`（marker 消失）；断言在 AC-110 用例内并通过。
+- **抗假变体真跑并还原**：临时注释 `useTranscriptScrollIntentListeners.ts` `onWheel` 的 `setIsUserScrolledUp(true); detachedRef.current = true;`（保留 `requestOlderPageOnce()` 以仍能 prepend），`exit=1 wall=22s`，失败原文出自 AC-110 自己的 `drift` 断言：`driftPx:120`、`smallestGapPx:0`、`downwardWritesInWindow:2`（与 `55dfad8b` 记录同形）。`git checkout --` 还原后 `git status --short` 只余本任务两文件修改；AC-110 断言/常量（`AC110_DRIFT_PX=2` 等）与 `RUN_CEILING_MS` 一条未改，无 `retries` / `repeat-each` / `test.skip` / `test.fixme`。
+- **早先修复为何没挺住**：`55dfad8b` 的行为仍在（本轮读数 `driftPx 0` / `smallestGapPx 302`），**不是行为回归**。红因是 `2a4091df4` 把 older-page 控件文案改成 `session.messages.showingOf` / `session.messages.loadEarlier`，同族 `e2e/transcript-prefetch.spec.ts:50` 的仪器随提交更新为 `'Load earlier messages'`，而 `e2e/transcript-follow.spec.ts:635` 仍匹配已删除的 `'Scroll up to load more'`。
+- **静态门**：`npm run typecheck` exit=0；`npm run lint` exit=0。
 
 ## Touches
 
