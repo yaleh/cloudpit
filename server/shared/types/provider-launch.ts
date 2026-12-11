@@ -90,6 +90,26 @@ export type ProviderCurrentActiveModel = {
 export type ProviderSessionModelSource = 'session' | 'provider' | 'default';
 
 /**
+ * Where a session's recorded `permission_mode` came from.
+ *
+ * The mode alone cannot say whether reopening the session should replay it as a
+ * choice the user made: a value written by a resident launch/restore is the
+ * posture the process inherited, and a value that predates this column has no
+ * known origin. Readers that would otherwise treat every recorded mode as an
+ * explicit choice (and so re-open an Always Ask conversation into a per-tool
+ * approval storm) can tell the three apart:
+ *
+ * - `explicit` — the user picked the mode in the composer and a send recorded it.
+ * - `inherited` — a resident launch/restore recorded the posture for a session
+ *   that never stated a mode of its own.
+ * - `legacy` — the row predates provenance tracking; the mode's origin is unknown.
+ *
+ * Stored in the `sessions.mode_source` column; NULL whenever `permission_mode`
+ * is NULL (no mode has been recorded, so there is no origin to state).
+ */
+export type SessionPermissionModeSource = 'explicit' | 'inherited' | 'legacy';
+
+/**
  * Why a session's recorded `(profile, model)` pair is unusable: `invalid` is a measured
  * catalog mismatch, `unverified` a failed catalog read. A MARK — `model` is not rewritten.
  */
@@ -126,6 +146,16 @@ export type ProviderSessionModel = {
    * default" rather than as a mode of its own.
    */
   permissionMode: string | null;
+  /**
+   * Where {@link permissionMode} came from, or NULL when no mode is recorded.
+   *
+   * Optional so a hand-built reading (a test stub, an older adapter) stays a
+   * valid `ProviderSessionModel`; every answer this app produces from the row
+   * states it. A reader that sees `permissionMode` set but no source must fall
+   * back to the pre-column behaviour (treat it as an ordinary recorded mode)
+   * rather than guessing `explicit`.
+   */
+  modeSource?: SessionPermissionModeSource | null;
   /**
    * The upstream provider this session's model is bound to (a Codex
    * `model_providers.<id>` id, recorded by the session's first send). NULL
