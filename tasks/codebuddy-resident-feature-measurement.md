@@ -3,7 +3,7 @@ id: codebuddy-resident-feature-measurement
 title: codebuddy resident feature 实测与对齐 claude/codex：unattendedTurns /
   addressable / inputWhileBusy / cancelQueuedInput / backgroundTasks /
   stopTask（后端）
-status: todo
+status: ready
 labels:
   - gap
   - defect
