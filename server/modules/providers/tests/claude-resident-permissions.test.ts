@@ -1010,9 +1010,12 @@ test('resident permissions: default bypass, live mode switch, and the three entr
 test('resident permissions: the control plane settles a parked question once, leaving the host in place', async () => {
   // The control verb resolves the owning session through the database module, so
   // a database has to be live; it is pointed at a throwaway file first, or the
-  // first lookup would open the checkout's own `server/database/auth.db`. Seed
-  // the owning session row: the shared access entry rejects a missing session,
-  // which would leave the parked approval unresolved before reaching its resolver.
+  // first lookup would open the checkout's own `server/database/auth.db`. A
+  // session row is seeded because the shared access entry classifies the row:
+  // production always has the row a parked approval belongs to, while a missing
+  // row is refused (the dsh ownership rule in `assertSessionAccess`) and would
+  // leave the parked `canUseTool` promise unsettled. The row is a non-DSH one,
+  // so this leg stays about the control plane rather than about ownership.
   const previousDatabasePath = process.env.DATABASE_PATH;
   const tempDirectory = await mkdtemp(path.join(os.tmpdir(), 'ac168-resident-approval-'));
   try {
