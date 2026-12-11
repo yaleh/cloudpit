@@ -33,12 +33,12 @@ depends_on: []
 
 ## AC
 
-- [ ] **AC1 可靠本地资源**：从品牌中心下载 `assets/codebuddy-icon.svg` 为 `src/shared/ui/logos/codebuddy-official.svg`，记录 URL、获取日期、SHA256、viewBox 与 intrinsic 尺寸；断言文件非空、是独立图形 SVG（无 `<script>`、无外链 `href`/`src`、无 `<image>`/`<text>`），不拉伸/裁剪、不以 CSS `filter`/`invert`/`brightness` 改色。若该 URL 不可可靠取得，回退用本机 CLI 包的 `vendor/assets/icon.png`（记录上面 SHA256 与 150×150）或 `pwa-icon.svg`，二选一，只提交被选用的资源，不把未取得的备选写成已落地。
-- [ ] **AC2 共享入口正控与非 codebuddy 负控**：真实导入 `LLMProviderLogo` 与 `CodebuddyLogo`，不 mock logo resolver；`provider='codebuddy'` 渲染所选本地官方资产（不再是 rect + caret 路径）；claude / codex / cursor / opencode / agy / dsh 的 `renderToStaticMarkup` 与实施前基准逐字一致，debug 与 unknown fallback 行为不变。
-- [ ] **AC3 尺寸与 a11y**：覆盖默认 `w-5 h-5` 及显式 12/14/16/20/24px className 透传；每次有且仅有一个 `role="img"` / `aria-label="CodeBuddy"`；断言 `object-contain`（或 SVG `preserveAspectRatio`）等比约束，实现中不得出现 `fill-foreground` / `stroke-background` / `currentColor` 改色替身与 CSS 滤镜。
-- [ ] **AC4 真实浏览器矩阵（AGENTS.md）**：在真实运行应用用 MCP 浏览器操作到 sidebar 12/14px、WorkspaceTitle 16px、onboarding 20px、settings 24px，以及至少一个 >24px 的既有真实展示位置；浅/暗主题分别保存 `tmp/codebuddy-official-logo-light-small.png`、`tmp/codebuddy-official-logo-dark-small.png`、`tmp/codebuddy-official-logo-light-large.png`、`tmp/codebuddy-official-logo-dark-large.png`。`browser_evaluate` 的结构化读数写 `docs/evidence/gap-codebuddy-official-logo.json`，按主题/位置记录 selector、可访问名、`naturalWidth`/viewBox、尺寸盒、实际比例、`objectFit`/`filter`/祖先改色样式；逐项断言无破图、无拉伸裁切、无滤镜且名称为 CodeBuddy。截图须亲自检查颜色、轮廓与 12px 可辨性；纯 DOM 绿或纯截图不替代机械读数与视觉审阅。
-- [ ] **AC5 静态与回归门**：`npm run typecheck` exit 0；单文件 `npx vitest run src/shared/tests/codebuddyDescriptorLogo.test.tsx`（或扩展 `src/shared/tests/codebuddy-descriptor.test.tsx`）exit 0 且实际收集并执行非零测试。命令、退出码、测试计数、实现 commit 写入专属证据。遵守单文件有界执行，不在会话中跑无界全量套件。存在适用的已发布 UI 场景时跑 `node scripts/ui-scenario.mjs <场景路径>` 并贴 JSON 报告，没有则记录已查阅清单与不适用原因。
-- [ ] **AC6 负控制**：把旧手绘 `CodebuddyLogo`（rect + `M7.2 8.4…` caret path）置于隔离测试夹具充当实现 → AC1/AC2 必须红；把实现改回 `fill-foreground`/`stroke-background` 或加 `filter: invert(1)` → AC3/AC4 必须红；恢复后全绿。两臂真实命令输出贴 Evidence，负控用隔离夹具/一次性变异取得红读数，不以删断言或空跑充当红，不改无关代码。
+- [x] **AC1 可靠本地资源**：从品牌中心下载 `assets/codebuddy-icon.svg` 为 `src/shared/ui/logos/codebuddy-official.svg`，记录 URL、获取日期、SHA256、viewBox 与 intrinsic 尺寸；断言文件非空、是独立图形 SVG（无 `<script>`、无外链 `href`/`src`、无 `<image>`/`<text>`），不拉伸/裁剪、不以 CSS `filter`/`invert`/`brightness` 改色。若该 URL 不可可靠取得，回退用本机 CLI 包的 `vendor/assets/icon.png`（记录上面 SHA256 与 150×150）或 `pwa-icon.svg`，二选一，只提交被选用的资源，不把未取得的备选写成已落地。
+- [x] **AC2 共享入口正控与非 codebuddy 负控**：真实导入 `LLMProviderLogo` 与 `CodebuddyLogo`，不 mock logo resolver；`provider='codebuddy'` 渲染所选本地官方资产（不再是 rect + caret 路径）；claude / codex / cursor / opencode / agy / dsh 的 `renderToStaticMarkup` 与实施前基准逐字一致，debug 与 unknown fallback 行为不变。
+- [x] **AC3 尺寸与 a11y**：覆盖默认 `w-5 h-5` 及显式 12/14/16/20/24px className 透传；每次有且仅有一个 `role="img"` / `aria-label="CodeBuddy"`；断言 `object-contain`（或 SVG `preserveAspectRatio`）等比约束，实现中不得出现 `fill-foreground` / `stroke-background` / `currentColor` 改色替身与 CSS 滤镜。
+- [x] **AC4 真实浏览器矩阵（AGENTS.md）**：在真实运行应用用 MCP 浏览器操作到 sidebar 12/14px、WorkspaceTitle 16px、onboarding 20px、settings 24px，以及至少一个 >24px 的既有真实展示位置；浅/暗主题分别保存 `tmp/codebuddy-official-logo-light-small.png`、`tmp/codebuddy-official-logo-dark-small.png`、`tmp/codebuddy-official-logo-light-large.png`、`tmp/codebuddy-official-logo-dark-large.png`。`browser_evaluate` 的结构化读数写 `docs/evidence/gap-codebuddy-official-logo.json`，按主题/位置记录 selector、可访问名、`naturalWidth`/viewBox、尺寸盒、实际比例、`objectFit`/`filter`/祖先改色样式；逐项断言无破图、无拉伸裁切、无滤镜且名称为 CodeBuddy。截图须亲自检查颜色、轮廓与 12px 可辨性；纯 DOM 绿或纯截图不替代机械读数与视觉审阅。
+- [x] **AC5 静态与回归门**：`npm run typecheck` exit 0；单文件 `npx vitest run src/shared/tests/codebuddyDescriptorLogo.test.tsx`（或扩展 `src/shared/tests/codebuddy-descriptor.test.tsx`）exit 0 且实际收集并执行非零测试。命令、退出码、测试计数、实现 commit 写入专属证据。遵守单文件有界执行，不在会话中跑无界全量套件。存在适用的已发布 UI 场景时跑 `node scripts/ui-scenario.mjs <场景路径>` 并贴 JSON 报告，没有则记录已查阅清单与不适用原因。
+- [x] **AC6 负控制**：把旧手绘 `CodebuddyLogo`（rect + `M7.2 8.4…` caret path）置于隔离测试夹具充当实现 → AC1/AC2 必须红；把实现改回 `fill-foreground`/`stroke-background` 或加 `filter: invert(1)` → AC3/AC4 必须红；恢复后全绿。两臂真实命令输出贴 Evidence，负控用隔离夹具/一次性变异取得红读数，不以删断言或空跑充当红，不改无关代码。
 
 ## DoD
 
@@ -48,10 +48,16 @@ depends_on: []
 
 - src/shared/ui/logos/CodebuddyLogo.tsx
 - src/shared/ui/logos/codebuddy-official.svg (new)（SVG 分支与 PNG 回退二选一）
-- src/shared/tests/codebuddyDescriptorLogo.test.tsx (new) 或 src/shared/tests/codebuddy-descriptor.test.tsx
+- src/shared/ui/logos/codebuddy-official.png (new)（实际选用：PNG 回退分支，二进制与 vendor icon.png 逐字节相同）
+- src/shared/tests/codebuddyDescriptorLogo.test.tsx (new)
+- src/shared/tests/codebuddy-descriptor.test.tsx
 - docs/evidence/gap-codebuddy-official-logo.json (new)
 - tmp/codebuddy-official-logo-light-small.png (new)
 - tmp/codebuddy-official-logo-dark-small.png (new)
 - tmp/codebuddy-official-logo-light-large.png (new)
 - tmp/codebuddy-official-logo-dark-large.png (new)
 - tasks/gap-codebuddy-official-logo.md (self)
+
+## ADR-007 dark-axis
+
+该轴仍暗,理由:本任务只新增一个叶子 UI 资产并重写一个叶子组件，未改变模块/包关系，archguard 轴无可测增量。
