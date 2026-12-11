@@ -555,7 +555,8 @@ test('AC3/AC4: two hosts — one run in flight and one whose turn ended while it
     // no session row at all — and both live hosts must still be in `hosts[]`.
     // Reads the array content (providers), not a handler call count. Before this
     // arm's fix the host half was filtered through the (empty) visible-row set, so
-    // this block read `hosts=0` and every assertion above failed.
+    // this block read `hosts=0` and every assertion above failed. Host visibility
+    // must not depend on a row projection this fixture deliberately does not provide.
     assert.deepEqual(
       listing.hosts.map((host) => host.provider).sort(),
       ['claude', 'codex'],

@@ -22,7 +22,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
+import { closeConnection, initializeDatabase, sessionsDb, userDb } from '@/modules/database/index.js';
 import {
   DshTranscriptHistoryProvider,
   DshTranscriptSessionSynchronizer,
@@ -39,6 +39,7 @@ import {
   readDshTranscriptDirectory,
   readDshTranscriptFile,
 } from '@/modules/providers/list/dsh/sessions/transcript-reader.js';
+import { createDshSettingsSource } from '@/modules/providers/list/dsh/dsh-settings-service.js';
 import { providerRegistry } from '@/modules/providers/provider.registry.js';
 import { sessionSynchronizerService } from '@/modules/providers/services/session-synchronizer.service.js';
 import type { IProvider } from '@/shared/interfaces.js';
@@ -777,6 +778,19 @@ test('one DSH_HOME root cannot return a second root through the provider or the 
 
 test('the synchronizer is exercised through the provider read path and the synchronizer service', async () => {
   const sandbox = await createSandbox('dsh-transcript-service-');
+  const previousHome = process.env.HOME;
+  process.env.HOME = sandbox.dir;
+  sandbox.sessionsRoot = path.join(
+    sandbox.dir,
+    '.local',
+    'share',
+    'cloudpit',
+    'dsh',
+    'users',
+    '1',
+    'sessions',
+  );
+  await mkdir(sandbox.sessionsRoot, { recursive: true });
   try {
     const fixture = await readFile(FIXTURE_PATH, 'utf8');
     const journalPath = await writeJournal(sandbox, FIXTURE_SESSION_ID, 'session.v1.jsonl', fixture);
@@ -790,6 +804,15 @@ test('the synchronizer is exercised through the provider read path and the synch
       );
 
       await withDatabase(async () => {
+        const owner = userDb.createUser('dsh-transcript-owner', 'test-hash');
+        assert.equal(Number(owner.id), 1);
+        const settings = createDshSettingsSource({ homeDir: sandbox.dir, userId: 1 });
+        const defaults = settings.read();
+        await settings.write({
+          expectedRevision: defaults.revision,
+          profile: defaults.profile,
+          apiKey: 'sk-fake-dsh-transcript-test',
+        });
         const provider = {
           id: 'dsh',
           sessions: new DshTranscriptHistoryProvider({ sessionsRoot: sandbox.sessionsRoot }),
@@ -799,9 +822,12 @@ test('the synchronizer is exercised through the provider read path and the synch
         } as unknown as IProvider;
 
         await withInstalledPort(provider, async () => {
-          const indexed = await sessionSynchronizerService.synchronizeProviderFile('dsh', journalPath);
+          const indexed = await sessionSynchronizerService.synchronizeProviderFile('dsh', journalPath, 1);
           assert.deepEqual(indexed, { provider: 'dsh', indexed: true, sessionId: FIXTURE_SESSION_ID });
-          assert.equal(sessionsDb.getSessionById(FIXTURE_SESSION_ID)?.custom_name, FIXTURE_TITLE);
+          assert.equal(
+            sessionsDb.getSessionByProviderSessionId(FIXTURE_SESSION_ID, 'dsh', 1)?.custom_name,
+            FIXTURE_TITLE,
+          );
 
           // A file outside this synchronizer's root is refused through the same path.
           const refused = await sessionSynchronizerService.synchronizeProviderFile('dsh', outsideJournal);
@@ -818,6 +844,8 @@ test('the synchronizer is exercised through the provider read path and the synch
       await outsideRoot.dispose();
     }
   } finally {
+    if (previousHome === undefined) delete process.env.HOME;
+    else process.env.HOME = previousHome;
     await sandbox.dispose();
   }
 });
