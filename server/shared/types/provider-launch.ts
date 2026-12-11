@@ -610,6 +610,9 @@ export type ProviderRuntimeWriter = {
 
 export type ProviderPermissionDecision = {
   allow: boolean;
+  /** `'always'` = a session-level grant (CodeBuddy's `allow_always`); `'once'` or absent =
+   * this request only. Two-option providers read `allow`; Claude uses `rememberEntry`. */
+  scope?: 'once' | 'always';
   updatedInput?: unknown;
   message?: string;
   rememberEntry?: unknown;

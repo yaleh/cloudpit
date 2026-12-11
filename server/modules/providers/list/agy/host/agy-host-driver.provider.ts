@@ -15,6 +15,7 @@ import {
 } from '@/modules/providers/list/agy/acp/agy-acp-permissions.js';
 import type { ApprovalRequestsService } from '@/modules/providers/shared/base/approval-requests.service.js';
 import { resolveLiveHostFor } from '@/modules/providers/shared/base/live-host-resolution.js';
+import { runResidentTurn } from '@/modules/providers/shared/base/resident-turn-run.js';
 import {
   agyDefaultBuiltinModel,
   agyResidentCwd,
@@ -325,19 +326,18 @@ export class AgyHostDriver implements IProviderHostDriver {
     writer: ProviderRuntimeWriter,
     context: ProviderRuntimeContext,
   ): Promise<unknown> {
-    let host = this.liveHostFor(appSessionId);
-    if (!host) {
-      await this.startResidentSession(appSessionId, { options: turn.options ?? {}, context });
-      host = this.liveHostFor(appSessionId);
-    }
-    if (!host) {
-      throw new AppError('AgyHostDriver.run was called before a host was started.', {
-        code: 'AGY_HOST_NOT_STARTED',
-        statusCode: 409,
-      });
-    }
-    await this.dispatchTurn(host, appSessionId, turn, writer);
-    return this.readSession(appSessionId);
+    return runResidentTurn({
+      providerLabel: 'Agy',
+      notStartedErrorCode: 'AGY_HOST_NOT_STARTED',
+      appSessionId,
+      turn,
+      writer,
+      context,
+      liveHostFor: (id) => this.liveHostFor(id),
+      startResidentSession: (id, launch) => this.startResidentSession(id, launch),
+      dispatchTurn: (host, id, input, turnWriter) => this.dispatchTurn(host, id, input, turnWriter),
+      readSession: (id) => this.readSession(id),
+    });
   }
 
   /**

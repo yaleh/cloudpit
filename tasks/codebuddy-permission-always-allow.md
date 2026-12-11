@@ -1,7 +1,7 @@
 ---
 id: codebuddy-permission-always-allow
 title: provider-neutral `scope:'always'` 贯通 UI/WS/MCP，并接通 codebuddy `allow_always`
-status: ready
+status: done
 labels:
   - feature
 parent: null

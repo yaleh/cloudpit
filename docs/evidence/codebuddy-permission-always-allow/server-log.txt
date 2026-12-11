@@ -1,0 +1,84 @@
+2026-12-10T22:55:26.991Z No .env file found or error reading it: ENOENT: no such file or directory, open '/data/home/yale/work/claudecodeui-worktrees/codebuddy-permission-always-allow/.env'
+2026-12-10T22:55:27.094Z voice.capture mode=off
+2026-12-10T22:55:27.095Z voice.capture.raw enabled=0
+2026-12-10T22:55:27.095Z voice.capture dir=/data/home/yale/work/claudecodeui-worktrees/codebuddy-permission-always-allow/tmp/cb-permission-always/run-1796943326657/cloudpit/voice-capture
+2026-12-10T22:55:27.095Z voice.data dir=/data/home/yale/work/claudecodeui-worktrees/codebuddy-permission-always-allow/tmp/cb-permission-always/run-1796943326657/cloudpit/voice-data
+2026-12-10T22:55:27.095Z sensevoice engine: unavailable (SENSEVOICE_MODEL_DIR is not set, so this deployment has no SenseVoice weights to load.)
+2026-12-10T22:55:27.096Z voice client assets: unavailable (no model directory configured)
+2026-12-10T22:55:27.212Z SERVER_PORT from env: 6025
+2026-12-10T22:55:27.216Z voice.realtime.log dir=/data/home/yale/work/claudecodeui-worktrees/codebuddy-permission-always-allow/tmp/cb-permission-always/run-1796943326657/cloudpit/voice-realtime-log
+2026-12-10T22:55:27.216Z voice.realtime.capture dir=/data/home/yale/work/claudecodeui-worktrees/codebuddy-permission-always-allow/tmp/cb-permission-always/run-1796943326657/cloudpit/voice-realtime-capture mode=off
+2026-12-10T22:55:27.220Z [MCP] gateway mounted at /mcp (MCP_ENABLED="true")
+2026-12-10T22:55:27.220Z [MCP] oauth metadata not mounted (MCP OAuth is disabled)
+2026-12-10T22:55:27.337Z Database schema applied
+2026-12-10T22:55:27.339Z Running migration: Adding service_profile_id column to sessions table
+2026-12-10T22:55:27.420Z Database migrations completed successfully
+2026-12-10T22:55:27.425Z Web Push notifications configured
+2026-12-10T22:55:27.425Z [36m[INFO][0m Using Claude Agents SDK for Claude integration
+2026-12-10T22:55:27.425Z 
+2026-12-10T22:55:27.425Z [36m[INFO][0m To run in production mode, go to http://localhost:6025
+2026-12-10T22:55:27.425Z [36m[INFO][0m To run in development mode with hot-module replacement, go to http://localhost:5173
+2026-12-10T22:55:27.430Z [observation.sessionDigest] 启动补扫: 从事件流补进 0 个旧 askId，检查 0 个有未结束提问的会话，补发 0 条 session.answered，撤回 0 条误发提问
+2026-12-10T22:55:27.431Z 
+2026-12-10T22:55:27.432Z [2m═══════════════════════════════════════════════════════════════[0m
+2026-12-10T22:55:27.432Z   [1mCloudpit Server - Ready[0m
+2026-12-10T22:55:27.432Z [2m═══════════════════════════════════════════════════════════════[0m
+2026-12-10T22:55:27.432Z 
+2026-12-10T22:55:27.432Z [36m[INFO][0m Server URL:  [1mhttp://localhost:6025[0m
+2026-12-10T22:55:27.432Z [36m[INFO][0m Installed at: [2m/data/home/yale/work/claudecodeui-worktrees/codebuddy-permission-always-allow[0m
+2026-12-10T22:55:27.432Z [34m[TIP][0m  Run "cloudpit status" for full configuration details
+2026-12-10T22:55:27.432Z 
+2026-12-10T22:55:27.432Z Setting up session watchers
+2026-12-10T22:55:27.446Z Initial session synchronization complete {
+2026-12-10T22:55:27.446Z   processedByProvider: {
+2026-12-10T22:55:27.446Z     claude: 0,
+2026-12-10T22:55:27.446Z     codex: 0,
+2026-12-10T22:55:27.446Z     cursor: 0,
+2026-12-10T22:55:27.446Z     opencode: 0,
+2026-12-10T22:55:27.446Z     codebuddy: 0,
+2026-12-10T22:55:27.446Z     dsh: 0,
+2026-12-10T22:55:27.446Z     agy: 0
+2026-12-10T22:55:27.446Z   },
+2026-12-10T22:55:27.446Z   prunedOrphans: 0,
+2026-12-10T22:55:27.446Z   failures: []
+2026-12-10T22:55:27.446Z }
+2026-12-10T22:55:27.450Z session watcher using native filesystem events (native watcher established on the root)
+2026-12-10T22:55:27.455Z session watcher using native filesystem events (native watcher established on the root)
+2026-12-10T22:55:27.456Z session watcher using native filesystem events (native watcher established on the root)
+2026-12-10T22:55:27.457Z session watcher using native filesystem events (native watcher established on the root)
+2026-12-10T22:55:27.457Z session watcher using native filesystem events (native watcher established on the root)
+2026-12-10T22:55:27.704Z [AuthReq] POST /api/auth/register -> 200 reason=- 216ms ip=127.0.0.1 ua="node"
+2026-12-10T22:55:28.374Z [AuthReq] GET /api/auth/status -> 200 reason=- 1ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-10T22:55:28.673Z [AuthReq] POST /api/auth/login -> 200 reason=- 205ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l" lapse=storage-empty exp=- clientNow=1796943328466 skew=-207
+2026-12-10T22:55:28.702Z WebSocket connection attempt to: /ws?token=REDACTED
+2026-12-10T22:55:28.702Z [OK] WebSocket authenticated for user: always_4c0858e9
+2026-12-10T22:55:28.703Z [INFO] Chat WebSocket connected
+2026-12-10T22:55:28.713Z [INFO] Chat client disconnected
+2026-12-10T22:55:28.716Z [AuthReq] GET /api/auth/status -> 200 reason=- 1ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-10T22:55:28.720Z [AuthReq] GET /api/auth/user -> 200 reason=- 1ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-10T22:55:28.833Z [AuthReq] GET /api/auth/status -> 200 reason=- 0ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-10T22:55:28.839Z (node:1965841) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+2026-12-10T22:55:28.839Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-10T22:55:28.845Z [AuthReq] GET /api/auth/user -> 200 reason=- 0ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-10T22:55:28.861Z WebSocket connection attempt to: /ws?token=REDACTED
+2026-12-10T22:55:28.861Z [OK] WebSocket authenticated for user: always_4c0858e9
+2026-12-10T22:55:28.861Z [INFO] Chat WebSocket connected
+2026-12-10T22:55:28.929Z [codex-models] model/list discovery started
+2026-12-10T22:55:28.940Z [agy] model catalog unavailable: official discovery failed and no gateway profile offered a catalog; the picker serves no model rather than an unverified id
+2026-12-10T22:55:29.084Z [codex-models] model/list discovery ok visible=9
+2026-12-10T22:55:54.378Z [session-run-events] schema-unavailable: no installed quay-fleet release carries config/context-event.schema.v0.json
+2026-12-10T22:56:02.750Z [INFO] Chat client disconnected
+2026-12-10T22:56:02.853Z [AuthReq] GET /api/auth/status -> 200 reason=- 0ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-10T22:56:02.906Z [AuthReq] GET /api/auth/user -> 200 reason=- 1ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-10T22:56:02.939Z WebSocket connection attempt to: /ws?token=REDACTED
+2026-12-10T22:56:02.940Z [OK] WebSocket authenticated for user: always_4c0858e9
+2026-12-10T22:56:02.940Z [INFO] Chat WebSocket connected
+2026-12-10T22:56:02.984Z [codex-models] catalog read source=cache models=9
+2026-12-10T22:56:02.993Z [agy] model catalog unavailable: official discovery failed and no gateway profile offered a catalog; the picker serves no model rather than an unverified id
+2026-12-10T22:56:12.160Z [OAuthReq] POST /mcp -> 200 redirect=- 22ms client=- grant=- auth=ccp ip=127.0.0.1 ray=- ua="node"
+2026-12-10T22:56:12.174Z [OAuthReq] POST /mcp -> 202 redirect=- 6ms client=- grant=- auth=ccp ip=127.0.0.1 ray=- ua="node"
+2026-12-10T22:56:12.177Z [OAuthReq] GET /mcp -> 405 redirect=- 0ms client=- grant=- auth=ccp ip=127.0.0.1 ray=- ua="node"
+2026-12-10T22:56:12.192Z [OAuthReq] POST /mcp -> 200 redirect=- 14ms client=- grant=- auth=ccp ip=127.0.0.1 ray=- ua="node"
+2026-12-10T22:56:22.347Z [Sessions] Closed 2 session host(s)
+2026-12-10T22:56:22.347Z [Sessions] shutdown-close host=host-8f53c5c2-ba8b-43a6-afbc-27cc6a30d073 provider=codebuddy mode=resident pid=1967063 closeReason=server-shutdown
+2026-12-10T22:56:22.347Z [Sessions] shutdown-close host=host-23c16832-624f-43d0-b5d9-68c022ad7f04 provider=codebuddy mode=resident pid=1984209 closeReason=server-shutdown

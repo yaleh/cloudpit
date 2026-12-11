@@ -268,8 +268,8 @@ type PendingApprovalsResult =
 type AnswerApprovalInput = {
   /** The runtime's id for the approval being decided. */
   requestId: string;
-  /** The decision handed to `resolveToolApproval`. */
-  allow: boolean;
+  /** The decision handed to `resolveToolApproval`; `scope:'always'` is a persistent grant. */
+  allow: boolean; scope?: 'once' | 'always';
   /**
    * For an `AskUserQuestion`, the chosen answers. Forwarded as the decision's
    * `updatedInput` — not a field of its own — so it reaches the runtime on the
@@ -591,12 +591,12 @@ export function createChatControlService(deps: ChatControlDependencies) {
   /**
    * Registers a run for one session and returns its id immediately.
    *
-   * The shared access entry is consulted first — before the session-not-found
-   * verdict and long before any driver call — so an unauthenticated caller
-   * (`FORBIDDEN`) can neither register a run nor reach the provider. Only then
-   * must the session exist (`SESSION_NOT_FOUND`) and its provider have a runtime
-   * (`UNSUPPORTED_PROVIDER`); the turn is handed to `dispatchRun`, which
-   * registers the run and starts the provider in the background.
+   * The shared access entry runs first and exactly once, before any driver call,
+   * so an unauthenticated caller (`FORBIDDEN`) can neither register a run nor
+   * reach the provider. Its verdict is combined with the session row: an
+   * authenticated caller asking about an unknown session gets `SESSION_NOT_FOUND`;
+   * an unauthenticated one gets the same `FORBIDDEN` for every session. The turn
+   * is handed to `dispatchRun`, which registers the run and starts it in background.
    *
    * The return is *immediate* — the run keeps going after this resolves. That is
    * achieved without a timeout by racing two facts `dispatchRun` produces in a
@@ -609,25 +609,23 @@ export function createChatControlService(deps: ChatControlDependencies) {
   async function send(caller: ControlCaller, input: SendInput): Promise<SendResult> {
     const session = sessionsDb.getSessionById(input.sessionId);
 
-    // The shared access entry runs before the session-not-found verdict, so an
-    // unauthenticated caller gets one answer for every session — it cannot tell
-    // a session it may not touch from one that does not exist.
-    if (!accessEntry(deps)(caller.userId, session)) {
-      const refusal = {
-        ok: false as const,
-        code: 'FORBIDDEN' as const,
-        message: `Caller is not allowed to send to session "${input.sessionId}".`,
-      };
+    // The shared access entry is still called FIRST and exactly once (AC-232's
+    // entry count): an unauthenticated caller is refused before a run or a
+    // driver is touched. Its verdict is read with the session row — unknown +
+    // authenticated => SESSION_NOT_FOUND; unauthenticated => one FORBIDDEN for
+    // every id (no enumeration); a refused ownership check => FORBIDDEN.
+    const allowed = accessEntry(deps)(caller.userId, session);
+    const hasIdentity = caller.userId !== null && caller.userId !== undefined
+      && `${caller.userId}`.trim().length > 0;
+    if (!session) {
+      const refusal = hasIdentity
+        ? { ok: false as const, code: 'SESSION_NOT_FOUND' as const, message: `Session "${input.sessionId}" was not found.` }
+        : { ok: false as const, code: 'FORBIDDEN' as const, message: `Caller is not allowed to send to session "${input.sessionId}".` };
       input.onRefuse?.(refusal);
       return refusal;
     }
-
-    if (!session) {
-      const refusal = {
-        ok: false as const,
-        code: 'SESSION_NOT_FOUND' as const,
-        message: `Session "${input.sessionId}" was not found.`,
-      };
+    if (!allowed) {
+      const refusal = { ok: false as const, code: 'FORBIDDEN' as const, message: `Caller is not allowed to send to session "${input.sessionId}".` };
       input.onRefuse?.(refusal);
       return refusal;
     }
@@ -1082,7 +1080,7 @@ export function createChatControlService(deps: ChatControlDependencies) {
    * `answers` is forwarded as the decision's `updatedInput` and `message`
    * alongside it — the same `ProviderPermissionDecision` vocabulary the
    * WebSocket `chat.permission-response` path uses. `rememberEntry` is not
-   * introduced here.
+   * introduced here; `scope` rides along when the caller asks for a persistent grant.
    */
   async function answerApproval(
     caller: ControlCaller,
@@ -1130,7 +1128,7 @@ export function createChatControlService(deps: ChatControlDependencies) {
       };
     }
 
-    const decision: ProviderPermissionDecision = { allow: input.allow };
+    const decision: ProviderPermissionDecision = { allow: input.allow, ...(input.scope === undefined ? {} : { scope: input.scope }) };
     if (input.answers !== undefined) {
       decision.updatedInput = input.answers;
     }

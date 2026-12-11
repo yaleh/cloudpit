@@ -24,6 +24,7 @@
  *     server/modules/providers/tests/codebuddy-permission-bridge.test.ts
  */
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { existsSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -57,6 +58,12 @@ const {
 } = await import('@/modules/providers/list/codebuddy/acp/codebuddy-permission-bridge.js');
 const { createApprovalRequestsService } = await import(
   '@/modules/providers/shared/base/approval-requests.service.js'
+);
+// The browser's own path: `chat.permission-response` through the real WebSocket
+// gateway. The always-allow arm decides through it rather than calling the
+// registry directly, so a scope dropped in that adapter reds the arm.
+const { handleChatConnection, connectedClients } = await import(
+  '@/modules/websocket/index.js'
 );
 
 type Frame = Record<string, unknown>;
@@ -135,8 +142,42 @@ function createContext(): ProviderRuntimeContext {
   } as unknown as ProviderRuntimeContext;
 }
 
-/** The measured 2.190.0 request body for a Bash tool call, options included. */
-const measuredPermissionRequest = {
+/**
+ * Sends one client decision through the REAL WebSocket dispatch adapter, the
+ * same `chat.permission-response` → `runtime.resolveToolApproval` chain a
+ * browser drives. Its runtime gateway forwards to this rig's approval registry,
+ * so the bridge receives exactly the decision the UI sent — and a `scope`
+ * dropped in the adapter reds the always-allow arm.
+ */
+async function resolveViaBrowser(
+  services: ReturnType<typeof createApprovalRequestsService>,
+  decision: Frame & { requestId: string },
+): Promise<void> {
+  const socket = new EventEmitter() as EventEmitter & {
+    readyState: number;
+    send(data: string): void;
+  };
+  socket.readyState = 1;
+  socket.send = () => undefined;
+  handleChatConnection(
+    socket as never,
+    { user: { id: 7 } } as never,
+    {
+      runtime: { resolveToolApproval: services.resolveToolApproval },
+      control: {
+        send: async () => ({ ok: true }),
+        abort: async () => ({ ok: true }),
+        cancelQueued: async () => 'withdrawn',
+      },
+    } as never,
+  );
+  const listener = socket.listeners('message')[0] as unknown as (raw: string) => Promise<void>;
+  await listener(JSON.stringify({ type: 'chat.permission-response', ...decision }));
+  socket.emit('close');
+  connectedClients.delete(socket as never);
+}
+
+/** The measured 2.190.0 request body for a Bash tool call, options included. */const measuredPermissionRequest = {
   sessionId: 'acp-session-1',
   toolCall: {
     sessionUpdate: 'tool_call',
@@ -370,6 +411,56 @@ test('(c) allowing runs the tool, echoes the request optionId, and ends the turn
     assert.equal(rig.driver.readSession(appSessionId).lastStopReason, 'end_turn');
     assert.equal(rig.services.getPendingApprovalsForSession(appSessionId).length, 0);
     assert.equal(framesOfKind(rig.writer, 'permission_resolved').length, 1);
+  } finally {
+    await rig.dispose();
+  }
+});
+
+// ---------------------------
+//--------------- (c2) ALWAYS ALLOW: SESSION GRANT, SECOND CALL UNPROMPTED ------------
+test('(c2) scope always selects allow_always and the next same-tool call is not prompted', async () => {
+  const rig = await createRig();
+  try {
+    rmSync(markerPath(rig.sandbox), { force: true });
+    const first = rig.driver.run(
+      appSessionId,
+      turn('Run exactly this bash command: echo FAKE_CODEBUDDY_TOOL_MARKER', rig.sandbox.dir),
+      rig.writer,
+      createContext(),
+    );
+    await waitFor(() => permissionFrame(rig.writer) !== null, 'the first permission card');
+    const frame = permissionFrame(rig.writer)!;
+    await resolveViaBrowser(rig.services, { requestId: frame.requestId as string, allow: true, scope: 'always' });
+    await first;
+
+    assert.ok(existsSync(markerPath(rig.sandbox)), 'the first allowed tool must actually execute');
+    const request = permissionRequestInbound(rig.inbound);
+    assert.ok(request, 'the agent must ask for permission on the first call');
+    const alwaysOption = optionsOf(request).find((option) => option.kind === 'allow_always');
+    const reply = replyWritten(rig.written, request.id);
+    assert.equal(
+      ((reply?.result as Frame | undefined)?.outcome as Frame | undefined)?.optionId,
+      alwaysOption?.optionId,
+      'scope:"always" must select the request-carried allow_always option id',
+    );
+    const resolved = rig.driver.permissions.resolvedFor(appSessionId);
+    assert.equal(resolved.length, 1);
+    assert.equal(resolved[0].action, 'allow_always', 'the bridge records the persistent grant, not plain allow');
+
+    // Same session, same tool: the grant means the agent must not ask again, and
+    // the second command must really run rather than the turn merely completing.
+    rmSync(markerPath(rig.sandbox), { force: true });
+    const secondWriter = createWriter();
+    await rig.driver.run(
+      appSessionId,
+      turn('Run exactly this bash command: echo FAKE_CODEBUDDY_TOOL_MARKER', rig.sandbox.dir),
+      secondWriter,
+      createContext(),
+    );
+    const prompts = writtenFrames(rig.inbound).filter((entry) => entry.method === 'session/request_permission');
+    assert.equal(prompts.length, 1, 'the second same-tool call must not emit a second permission request');
+    assert.equal(permissionFrame(secondWriter), null, 'the second turn must show no approval card');
+    assert.ok(existsSync(markerPath(rig.sandbox)), 'the second same-tool call must actually execute');
   } finally {
     await rig.dispose();
   }

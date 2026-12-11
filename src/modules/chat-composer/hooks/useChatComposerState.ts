@@ -1261,7 +1261,7 @@ export function useChatComposerState({
   const handlePermissionDecision = useCallback(
     (
       requestIds: string | string[],
-      decision: { allow?: boolean; message?: string; rememberEntry?: string | null; updatedInput?: unknown },
+      decision: { allow?: boolean; message?: string; rememberEntry?: string | null; updatedInput?: unknown; scope?: 'once' | 'always' },
     ) => {
       const ids = Array.isArray(requestIds) ? requestIds : [requestIds];
       const validIds = ids.filter(Boolean);
@@ -1276,7 +1276,7 @@ export function useChatComposerState({
           allow: Boolean(decision?.allow),
           updatedInput: decision?.updatedInput,
           message: decision?.message,
-          rememberEntry: decision?.rememberEntry,
+          rememberEntry: decision?.rememberEntry, scope: decision?.scope,
         });
       });
 

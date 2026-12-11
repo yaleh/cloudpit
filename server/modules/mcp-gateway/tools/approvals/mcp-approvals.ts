@@ -94,6 +94,10 @@ const APPROVALS_LIST_INPUT_SCHEMA = {
 const APPROVAL_ANSWER_INPUT_SCHEMA = {
   requestId: z.string(),
   allow: z.boolean(),
+  // How long an allow lasts: `always` asks for a session-level grant (CodeBuddy
+  // maps it to `allow_always`); `once` (or absent) settles this request only.
+  // The enum is advertised verbatim, so `tools/list` and validation cannot drift.
+  scope: z.enum(['once', 'always']).optional(),
   answers: z.unknown().optional(),
   message: z.string().optional(),
   // AC-337: the opaque label, splices in so `tools/list` advertises it. An
@@ -130,6 +134,17 @@ function readApprovalAnswerInput(args: Record<string, unknown>): McpApprovalAnsw
     throw new McpToolError(MCP_ERROR_CODES.INVALID_ARGUMENT, '"allow" is required and must be a boolean.');
   }
   const input: McpApprovalAnswerInput = { requestId, allow };
+  if (args.scope !== undefined) {
+    // An unrecognised scope is refused, never silently downgraded to once: the
+    // caller asked for a persistent grant and must not be told it got one.
+    if (args.scope !== 'once' && args.scope !== 'always') {
+      throw new McpToolError(
+        MCP_ERROR_CODES.INVALID_ARGUMENT,
+        '"scope" must be "once" or "always" when given.',
+      );
+    }
+    input.scope = args.scope;
+  }
   if (args.answers !== undefined) {
     input.answers = args.answers;
   }
@@ -358,6 +373,7 @@ export async function buildApprovalAnswer(
   const result = await deps.control.answerApproval(caller, {
     requestId: input.requestId,
     allow: input.allow,
+    ...(input.scope === undefined ? {} : { scope: input.scope }),
     ...(input.answers === undefined ? {} : { answers: input.answers }),
     ...(input.message === undefined ? {} : { message: input.message }),
   });
@@ -463,7 +479,7 @@ export function registerMcpApprovalTools(seam: McpApprovalSeam, deps: McpApprova
   seam({
     name: 'approval_answer',
     description:
-      'Decide a pending tool approval: allow/deny through the running provider, forwarding an optional message and — for AskUserQuestion — the chosen answers as updatedInput. ' +
+      'Decide a pending tool approval: allow/deny through the running provider, forwarding an optional message, an optional scope (once|always) and — for AskUserQuestion — the chosen answers as updatedInput. ' +
       MCP_CORRELATION_ID_DESCRIPTION,
     requiredScope: APPROVE_SCOPE,
     inputSchema: APPROVAL_ANSWER_INPUT_SCHEMA,

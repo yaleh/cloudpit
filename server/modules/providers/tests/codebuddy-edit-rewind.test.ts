@@ -36,7 +36,7 @@ import {
   resolveCodebuddyProjectsRoot,
 } from '@/modules/providers/list/codebuddy/sessions/codebuddy-sessions.js';
 import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
-import { createChatEditPreparationService } from '@/modules/websocket/services/dispatch/chat-edit-preparation.service.js';
+import { createChatEditPreparationService } from '@/modules/websocket/index.js';
 import { createFakeCodebuddySandbox, type FakeCodebuddySandbox } from './helpers/fake-codebuddy-executable.js';
 
 // Importing the registry installs the provider-registry port the sessions

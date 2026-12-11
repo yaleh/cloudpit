@@ -1,6 +1,12 @@
 import type { NormalizedMessage, ProviderCommand } from '@/shared/types.js';
 import { createNormalizedMessage, isRecord } from '@/shared/utils.js';
 
+import {
+  readAcpAvailableCommands,
+  readAcpContentText,
+  readAcpToolContent,
+} from '@/modules/providers/shared/base/acp-update.js';
+
 /**
  * Translation from CodeBuddy's `session/update` dialect to the app's
  * `NormalizedMessage` vocabulary.
@@ -134,42 +140,11 @@ export function isCodebuddyHistoryFrame(update: CodebuddyAcpUpdate): boolean {
   return inner?.mode === 'history';
 }
 
-/** The text inside an ACP content envelope (`{type:'text', text}`). */
-function readContentText(value: unknown): string | null {
-  if (!isRecord(value)) {
-    return null;
-  }
-  if (value.type === 'text' && typeof value.text === 'string') {
-    return value.text;
-  }
-  return null;
-}
-
-/** Flattens the measured `tool_call_update.content[]` shapes into readable text. */
-function readToolContent(value: unknown): string | null {
-  if (!Array.isArray(value)) {
-    return null;
-  }
-  const parts: string[] = [];
-  for (const entry of value) {
-    if (!isRecord(entry)) continue;
-    const nested = isRecord(entry.content) ? readContentText(entry.content) : null;
-    if (nested) {
-      parts.push(nested);
-      continue;
-    }
-    if (entry.type === 'diff' && typeof entry.newText === 'string') {
-      parts.push(`--- ${String(entry.path ?? '')}\n${entry.newText}`);
-    }
-  }
-  return parts.length > 0 ? parts.join('\n') : null;
-}
-
 /** The output a completed tool call produced, whichever measured shape carried it. */
 function readToolOutput(update: Record<string, unknown>): string | null {
   const rawOutput = isRecord(update.rawOutput) ? update.rawOutput : null;
   const output = rawOutput ? readString(rawOutput, 'text') : null;
-  return output ?? readToolContent(update.content);
+  return output ?? readAcpToolContent(update.content);
 }
 
 /** The agent's own name for the tool, from the measured `_meta` or a plain field. */
@@ -190,22 +165,7 @@ function readToolName(update: Record<string, unknown>): string | undefined {
 export function readCodebuddyAvailableCommands(
   update: CodebuddyAcpUpdate,
 ): ProviderCommand[] | null {
-  if (update.sessionUpdate !== 'available_commands_update') {
-    return null;
-  }
-  const raw = update.availableCommands;
-  if (!Array.isArray(raw)) {
-    return [];
-  }
-  const commands: ProviderCommand[] = [];
-  for (const entry of raw) {
-    if (!isRecord(entry)) continue;
-    const name = readString(entry, 'name');
-    if (!name) continue;
-    const description = readString(entry, 'description');
-    commands.push(description ? { name, description } : { name });
-  }
-  return commands;
+  return readAcpAvailableCommands(update);
 }
 
 /** One model id a `session/new` / `session/load` reply advertises. */
@@ -348,7 +308,7 @@ export function normalizeCodebuddyAcpUpdate(
   const base = { provider: PROVIDER, sessionId: options.sessionId };
 
   if (kind === 'agent_message_chunk' || kind === 'user_message_chunk') {
-    const text = readContentText(update.content);
+    const text = readAcpContentText(update.content);
     if (!text) {
       return [];
     }
@@ -365,7 +325,7 @@ export function normalizeCodebuddyAcpUpdate(
   }
 
   if (kind === 'agent_thought_chunk') {
-    const text = readContentText(update.content);
+    const text = readAcpContentText(update.content);
     if (!text) {
       return [];
     }

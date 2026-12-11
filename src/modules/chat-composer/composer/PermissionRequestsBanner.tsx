@@ -4,7 +4,7 @@ import { ShieldAlertIcon } from 'lucide-react';
 
 import type { PendingPermissionRequest } from '@/shared/types';
 import { getClaudeSettings } from '@/shared/settings/claudeSettings';
-import { buildClaudeToolPermissionEntry, formatToolInputForDisplay } from '@/modules/chat-session';
+import { buildClaudeToolPermissionEntry, formatToolInputForDisplay, usePermission } from '@/modules/chat-session';
 
 import { getPermissionPanel, registerPermissionPanel } from '@/modules/chat-tool-configs';
 import { AskUserQuestionPanel } from '@/modules/chat-tool-configs';
@@ -22,7 +22,14 @@ type PermissionRequestsBannerProps = {
   pendingPermissionRequests: PendingPermissionRequest[];
   handlePermissionDecision: (
     requestIds: string | string[],
-    decision: { allow?: boolean; message?: string; rememberEntry?: string | null; updatedInput?: unknown },
+    decision: {
+      allow?: boolean;
+      message?: string;
+      rememberEntry?: string | null;
+      updatedInput?: unknown;
+      /** `'always'` asks for a session-level grant; only `alwaysAllowMode:'scope'` sends it. */
+      scope?: 'once' | 'always';
+    },
   ) => void;
   handleGrantToolPermission: (suggestion: { entry: string; toolName: string }) => { success: boolean };
 };
@@ -37,6 +44,10 @@ export default function PermissionRequestsBanner({
   handleGrantToolPermission,
 }: PermissionRequestsBannerProps) {
   const { t } = useTranslation();
+  // Descriptor-driven, never a provider-id branch: the card offers a persistent
+  // allow only when the provider states a mechanism for one.
+  const permissionContext = usePermission();
+  const alwaysAllowMode = permissionContext?.alwaysAllowMode ?? 'none';
   // Filter out plan tool requests — they are handled inline by PlanDisplay
   const filteredRequests = pendingPermissionRequests.filter(
     (r) => r.toolName !== 'ExitPlanMode' && r.toolName !== 'exit_plan_mode'
@@ -111,18 +122,28 @@ export default function PermissionRequestsBanner({
               >
                 Deny
               </ConfirmationAction>
-              <ConfirmationAction
-                variant="outline"
-                onClick={() => {
-                  if (permissionEntry && !alreadyAllowed) {
-                    handleGrantToolPermission({ entry: permissionEntry, toolName: request.toolName });
-                  }
-                  handlePermissionDecision(matchingRequestIds, { allow: true, rememberEntry: permissionEntry });
-                }}
-                disabled={!permissionEntry}
-              >
-                {rememberLabel}
-              </ConfirmationAction>
+              {alwaysAllowMode === 'remember-entry' && (
+                <ConfirmationAction
+                  variant="outline"
+                  onClick={() => {
+                    if (permissionEntry && !alreadyAllowed) {
+                      handleGrantToolPermission({ entry: permissionEntry, toolName: request.toolName });
+                    }
+                    handlePermissionDecision(matchingRequestIds, { allow: true, rememberEntry: permissionEntry });
+                  }}
+                  disabled={!permissionEntry}
+                >
+                  {rememberLabel}
+                </ConfirmationAction>
+              )}
+              {alwaysAllowMode === 'scope' && (
+                <ConfirmationAction
+                  variant="outline"
+                  onClick={() => handlePermissionDecision(matchingRequestIds, { allow: true, scope: 'always' })}
+                >
+                  Always allow
+                </ConfirmationAction>
+              )}
               <ConfirmationAction
                 variant="default"
                 onClick={() => handlePermissionDecision(request.requestId, { allow: true })}
