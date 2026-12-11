@@ -49,7 +49,8 @@ depends_on: []
 - src/shared/ui/logos/CodebuddyLogo.tsx
 - src/shared/ui/logos/codebuddy-official.svg (new)（SVG 分支与 PNG 回退二选一）
 - src/shared/ui/logos/codebuddy-official.png (new)（实际选用：PNG 回退分支，二进制与 vendor icon.png 逐字节相同）
-- src/shared/tests/codebuddyDescriptorLogo.test.tsx (new) 或 src/shared/tests/codebuddy-descriptor.test.tsx
+- src/shared/tests/codebuddyDescriptorLogo.test.tsx (new)
+- src/shared/tests/codebuddy-descriptor.test.tsx
 - docs/evidence/gap-codebuddy-official-logo.json (new)
 - tmp/codebuddy-official-logo-light-small.png (new)
 - tmp/codebuddy-official-logo-dark-small.png (new)
