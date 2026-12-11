@@ -48,18 +48,71 @@ goal_ac: AC-156
 
 ## AC
 
-- [ ] AC1 判据回绿：`npx tsx --tsconfig server/tsconfig.json --test server/modules/session-hosts/tests/session-hosts-routes.test.ts` 在交付树上退出 **0** 且 stdout 含 `ℹ fail 0`；Evidence 贴原命令、raw 汇总行与退出码，并贴落地前红态 `tests 11 / pass 8 / fail 3`。
-- [ ] AC2 原红三条是实的：同一运行 console 出现 `isProcessing codex=true claude=false hosts=2`、`in-window=1 closeReason=turn-complete`、`after-window=0`，以及 AC6 的 `keys=` 键集行；都是 hosts 数组内容读数，不是 handler 调用计数。
-- [ ] AC3 判据不弱化：既有 11 条用例逐字保留（允许新增臂，不允许删除/放宽/改名）；`git diff --stat` 对判据文件只有新增行；(1) 401 + 未挂载邻居 200 text/html、(2) lingering 可见、(3) 保留窗口、(4) 键集断言仍全绿。
-- [ ] AC4 机制在位 + 负控制：静态读 `session-hosts.routes.ts` 的 `answer()` —— `rows()` 只调用一次，`shownHosts` 只排除「已知且属于另一用户的 dsh 行」；临时改回 `8646ec7e0` 的 `visibleSessionIds` 形态 ⇒ AC3/AC4 必须红（`the listing is missing the Claude host … hosts=[]`），还原后复跑 exit 0。Evidence 贴变异 diff、逐字失败行与恢复命令。
-- [ ] AC5 dsh 作用域未回退：同一文件内 `dsh-other-user hosts=0`、`dsh-owner hosts=1`、`non-dsh-row hosts=1`、`missing-row hosts=1` 四条读数在案（peer 已落地则引用其臂，未落地则由本条补臂）。
-- [ ] AC6 回归面：`npx tsx --tsconfig server/tsconfig.json --test server/modules/session-hosts/tests/session-host-bindings.test.ts server/modules/session-hosts/tests/session-host-lifecycle.test.ts server/modules/session-hosts/tests/lifecycle-mode.test.ts` 退出 **0**、`fail 0`；`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-read-facets.test.ts` 退出 **0**。
-- [ ] AC7 静态门：`npm run typecheck` 退出 0；`npm run lint` 退出 0。
-- [ ] AC8 改动面与如实登记：`git diff --stat` 只含 Touches 列出的文件（peer 已落地 ⇒ 产品文件与判据文件均零改动）；完成记录写明直测读数、`8646ec7e0` blame、peer 落地 commit 或 fallback diff、负控制读数，以及「早先 done 的 undici 归因任务为何与本次无关」。
+- [x] AC1 判据回绿：`npx tsx --tsconfig server/tsconfig.json --test server/modules/session-hosts/tests/session-hosts-routes.test.ts` 在交付树上退出 **0** 且 stdout 含 `ℹ fail 0`；Evidence 贴原命令、raw 汇总行与退出码，并贴落地前红态 `tests 11 / pass 8 / fail 3`。
+- [x] AC2 原红三条是实的：同一运行 console 出现 `isProcessing codex=true claude=false hosts=2`、`in-window=1 closeReason=turn-complete`、`after-window=0`，以及 AC6 的 `keys=` 键集行；都是 hosts 数组内容读数，不是 handler 调用计数。
+- [x] AC3 判据不弱化：既有 11 条用例逐字保留（允许新增臂，不允许删除/放宽/改名）；`git diff --stat` 对判据文件只有新增行；(1) 401 + 未挂载邻居 200 text/html、(2) lingering 可见、(3) 保留窗口、(4) 键集断言仍全绿。
+- [x] AC4 机制在位 + 负控制：静态读 `session-hosts.routes.ts` 的 `answer()` —— `rows()` 只调用一次，`shownHosts` 只排除「已知且属于另一用户的 dsh 行」；临时改回 `8646ec7e0` 的 `visibleSessionIds` 形态 ⇒ AC3/AC4 必须红（`the listing is missing the Claude host … hosts=[]`），还原后复跑 exit 0。Evidence 贴变异 diff、逐字失败行与恢复命令。
+- [x] AC5 dsh 作用域未回退：同一文件内 `dsh-other-user hosts=0`、`dsh-owner hosts=1`、`non-dsh-row hosts=1`、`missing-row hosts=1` 四条读数在案（peer 已落地则引用其臂，未落地则由本条补臂）。
+- [x] AC6 回归面：`npx tsx --tsconfig server/tsconfig.json --test server/modules/session-hosts/tests/session-host-bindings.test.ts server/modules/session-hosts/tests/session-host-lifecycle.test.ts server/modules/session-hosts/tests/lifecycle-mode.test.ts` 退出 **0**、`fail 0`；`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-read-facets.test.ts` 退出 **0**。
+- [x] AC7 静态门：`npm run typecheck` 退出 0；`npm run lint` 退出 0。
+- [x] AC8 改动面与如实登记：`git diff --stat` 只含 Touches 列出的文件（peer 已落地 ⇒ 产品文件与判据文件均零改动）；完成记录写明直测读数、`8646ec7e0` blame、peer 落地 commit 或 fallback diff、负控制读数，以及「早先 done 的 undici 归因任务为何与本次无关」。
 
 ## DoD
 
 判据原命令（逐字、无 glob）在交付树上退出 0 且 `fail 0`，证据是原始 stdout/退出码与本轮红态读数，不是「测试存在」的转述。AC3/AC4 的 lingering 宿主是真实 `express` + 真实 `authenticateToken` + 真实 `SessionHostManager` 经 HTTP 读回的宿主对象（`state=lingering`、`isProcessing=false`、`hosts=2`），关闭窗口靠注入钟而不是 sleep。若 peer `gap-ac237` 已落地：本任务产品 diff 为空即可接受，Evidence 写明 peer 的落地 commit 与判据文件零改动；若本任务做 fallback：diff 只限 `session-hosts.routes.ts` 与同文件回归臂，dsh 两用户臂仍绿，判据既有 11 条一字未放宽。完成后驱动器下一轮经 `goal_ac: AC-156` 复跑时由红翻绿。
+
+## Evidence（本轮交付，2026-12-12）
+
+交付树：worktree `/data/home/yale/work/claudecodeui-worktrees/gap-ac156-listing-fail-open-follows-ac237`，基线 develop `398feed60`，`git status --porcelain` 空，`git diff --stat develop` 空。Peer `gap-ac237-restore-host-listing-without-session-rows` 已 `status: done`，且修复 `dc030189a`（fix: restore DSH owner-scoped sync and host listing）是 develop 祖先（`git merge-base --is-ancestor dc030189a develop` = 真）。故本任务**零产品改动**：Touches 里的产品文件与判据文件均无 delta。
+
+AC1（判据回绿，原命令逐字）：
+`npx tsx --tsconfig server/tsconfig.json --test server/modules/session-hosts/tests/session-hosts-routes.test.ts`
+exit 0 → `ℹ tests 11 / ℹ pass 11 / ℹ fail 0`。落地前红态（同一命令）：exit 1 → `ℹ tests 11 / ℹ pass 8 / ℹ fail 3`；三条红为 AC3/AC4（`AssertionError [ERR_ASSERTION]: the listing is missing the Claude host … (isProcessing=false) — hosts=[]`）、AC5（`the just-closed host is missing from the listing inside its retention window (hosts=0)`）、AC6（`the shape is read off an empty list otherwise`）。
+
+AC2（原红三条是实的，console 读数，均为 hosts 数组内容，非 handler 调用计数）：
+```
+isProcessing codex=true claude=false hosts=2
+in-window=1 closeReason=turn-complete hosts=1
+after-window=0 advance=300000
+keys=bindings,closeDetail,closeReason,hostId,mode,pid,provider,startedAt,state
+```
+
+AC3（判据不弱化）：既有 11 条用例逐条保留；`git diff --stat develop` 为空（peer 已落地 ⇒ 判据文件零改动），无删除/放宽/改名；401 + 未挂载邻居 200、(2) lingering 可见、(3) 保留窗口、(4) 键集断言全绿（11/11）。
+
+AC4（机制在位 + 负控制）：
+- 静态读数 `grep -n`：`473: const allRows = rows();`（唯一一次读取）、`483: const bindingVisibleToCaller`、`509: return [...host.bindings.keys()].some(bindingVisibleToCaller);`；`shownHosts` 只排除「已知且属于另一用户的 dsh 行」，未知/非 dsh 行 fail-open。
+- 负控制：把 `shownHosts` 临时改回 `8646ec7e0` 的 `visibleSessionIds` 形态，变异 diff：
+```diff
+     const holding = options.holding;
++    const visibleSessionIds = new Set(sessionRows.map((session) => session.appSessionId));
+     const shownHosts = hosts.filter((host) => {
+       if (holding !== undefined && !host.bindings.has(holding)) return false;
+-      return [...host.bindings.keys()].some(bindingVisibleToCaller);
++      const visibleBindings = [...host.bindings.keys()].filter((sessionId) => visibleSessionIds.has(sessionId));
++      return visibleBindings.length > 0;
+     });
+```
+  逐字失败行：`isProcessing codex=true claude=false hosts=0`；`✖ AC3/AC4: two hosts — one run in flight and one whose turn ended while its run is still held` → `AssertionError [ERR_ASSERTION]: the listing is missing the Claude host … (isProcessing=false) — hosts=[]`；`✖ AC5 … (hosts=0)`；`ℹ tests 11 / pass 8 / fail 3`（exit 1）。恢复命令：`cp /tmp/ac156-routes.fixed.ts <wt>/server/modules/session-hosts/session-hosts.routes.ts`（`diff -q` byte-identical，sha256 `4413fb0e33775696c4c2ca3598bc7829891817321fa22e18a3d5bf001778d99f`）；恢复后复跑 exit 0 → 11/11。
+
+AC5（dsh 作用域未回退，同一判据文件 console 读数）：
+```
+dsh-other-user hosts=0
+dsh-owner hosts=1
+non-dsh-row hosts=1
+missing-row hosts=1
+```
+
+AC6（回归面）：
+- `npx tsx --tsconfig server/tsconfig.json --test server/modules/session-hosts/tests/session-host-bindings.test.ts server/modules/session-hosts/tests/session-host-lifecycle.test.ts server/modules/session-hosts/tests/lifecycle-mode.test.ts` exit 0 → `ℹ tests 23 / ℹ pass 23 / ℹ fail 0`。
+- `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-read-facets.test.ts` exit 0 → `ℹ tests 13 / ℹ pass 13 / ℹ fail 0`。
+
+AC7（静态门）：`npm run typecheck`（`tsc --noEmit` × frontend/server/scripts 三段）exit 0；`npm run lint` exit 0（仅既有 warning，无 error）。
+
+AC8（改动面与如实登记）：`git diff --stat develop` 为空——peer 已落地，产品文件与判据文件均零改动；本任务 delta 仅 `tasks/gap-ac156-listing-fail-open-follows-ac237.md` 自身（其 `## Touches` 已声明）。直测读数、`8646ec7e0` blame、peer 落地 commit `dc030189a`、负控制读数见上。早先 done 的 `gap-ac156-criterion-ledger-red-is-undici-bad-port-lottery` 归因的是 2026-10-06 的 undici bad-port 抽签（fetch 失败、净树 7/7 绿），与本次「断言红 + hosts=[]」不是同一机制：本次丢失点在路由的可见性过滤（`visibleSessionIds` 为空），与网络层抽签无关。
+
+ADR-007 暗轴记录：
+- L_D code:doc (this task, peer landed ⇒ zero product delta): code_added=0 code_removed=0 doc_added=0 doc_removed=0 ratio=0.0
+- 该轴仍暗,理由:本任务在 peer 修复落地后只复跑判据取证，未新增包/关系，无独立 archguard token 读数；代码/文档 delta 已用上面的 L_D 数值记录。
 
 ## Touches
 
