@@ -39,13 +39,35 @@ depends_on: []
 
 ## AC
 
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-resident-selection.test.ts` exit 0：新增臂用夹具帧驱动 `readCodebuddyAcpCurrentMode`，断言 `current_mode_update{currentModeId:'default'}` 与 `config_option_update` 的 mode 选项都能读出值，非 mode 帧返回 null。
-- [ ] 同文件（或新增 `codebuddy-live-mode.test.ts`）新增 fake-ACP 臂：fake 在 `session/new` 公布 `currentModeId:'default'`，turn 带 `permissionMode:'bypassPermissions'`，在 `set_mode` 回复之后、`session/prompt` 之前发 `current_mode_update{currentModeId:'bypassPermissions'}`；断言 driver 在 active-turn guard 之前把该帧记进 `readSession()` 的 mode 读数，且 writer 上恰有一条 `kind:'status', status:'permission_mode'` 携带 `modeId`/`permissionMode`。
-- [ ] 不一致臂：fake 在 `set_mode` 之后仍回 `currentModeId:'default'`（即 agent 未接受），断言 driver 记录的是**运行态** `default` 而不是 requested `bypassPermissions`，并发出 `permission_mode` 帧；`session/prompt` 不得在未被确认的模式下发出（对照 agy 的 `applyAgyTurnModeForTurn` 返回 false 语义）。
-- [ ] 拒绝臂：fake 让 `session/set_mode` 回 `-32603 Invalid mode`，断言该轮收到可见 `error` + `complete` 终态帧、无 `session/prompt`、无未终结的工具行；日志/读数写明 requested 与实际拒绝。
-- [ ] 回归臂：`codebuddy-resident-acp`、`codebuddy-model-catalog`、`codebuddy-permission-bridge`、`agy-permission-mode`、`agy-permission-mode-effective` 相关的既有读数不变；`npm run typecheck` exit 0。
-- [ ] 静态门：`server/shared/tests/architecture-ratchet.test.ts` 与 `server-import-cycle-budget.test.ts` 全绿；若因本任务增长需上调 oversize 基线，按 RECORDED CHANGE 流程登记并把基线文件列入 Touches，不得悄悄放宽。
-- [ ] 负控制：临时删掉 `handleUpdate` 中的回读分支，AC2/AC3 必须红；恢复后全绿，把变异 diff 写入 Evidence。
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-resident-selection.test.ts` exit 0：新增臂用夹具帧驱动 `readCodebuddyAcpCurrentMode`，断言 `current_mode_update{currentModeId:'default'}` 与 `config_option_update` 的 mode 选项都能读出值，非 mode 帧返回 null。
+- [x] 同文件（或新增 `codebuddy-live-mode.test.ts`）新增 fake-ACP 臂：fake 在 `session/new` 公布 `currentModeId:'default'`，turn 带 `permissionMode:'bypassPermissions'`，在 `set_mode` 回复之后、`session/prompt` 之前发 `current_mode_update{currentModeId:'bypassPermissions'}`；断言 driver 在 active-turn guard 之前把该帧记进 `readSession()` 的 mode 读数，且 writer 上恰有一条 `kind:'status', status:'permission_mode'` 携带 `modeId`/`permissionMode`。
+- [x] 不一致臂：fake 在 `set_mode` 之后仍回 `currentModeId:'default'`（即 agent 未接受），断言 driver 记录的是**运行态** `default` 而不是 requested `bypassPermissions`，并发出 `permission_mode` 帧；`session/prompt` 不得在未被确认的模式下发出（对照 agy 的 `applyAgyTurnModeForTurn` 返回 false 语义）。
+- [x] 拒绝臂：fake 让 `session/set_mode` 回 `-32603 Invalid mode`，断言该轮收到可见 `error` + `complete` 终态帧、无 `session/prompt`、无未终结的工具行；日志/读数写明 requested 与实际拒绝。
+- [x] 回归臂：`codebuddy-resident-acp`、`codebuddy-model-catalog`、`codebuddy-permission-bridge`、`agy-permission-mode`、`agy-permission-mode-effective` 相关的既有读数不变；`npm run typecheck` exit 0。
+- [x] 静态门：`server/shared/tests/architecture-ratchet.test.ts` 与 `server-import-cycle-budget.test.ts` 全绿；若因本任务增长需上调 oversize 基线，按 RECORDED CHANGE 流程登记并把基线文件列入 Touches，不得悄悄放宽。
+- [x] 负控制：临时删掉 `handleUpdate` 中的回读分支，AC2/AC3 必须红；恢复后全绿，把变异 diff 写入 Evidence。
+
+## Evidence
+
+- AC1/AC2/AC3/AC4（fake-ACP 臂）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-resident-selection.test.ts` → `tests 10 / pass 10 / fail 0`（≈1.35s）。`(g)` 夹具帧读回：`current_mode_update`、`config_option_update`（`id` 或 `category==='mode'`）都读得出，非 mode 帧 null。`(h)` `session/new` 公布 `default`、turn 请求 `bypassPermissions`，driver 写入 `readSession().permissionMode='bypassPermissions'`/`modeId` 同名，writer 恰一条 `status:'permission_mode'`（`modeId`/`permissionMode` 均 bypass），且 wire 顺序为 readback#9 < prompt#11 ⇒ prompt 只在确认后发出。`(i)` `FAKE_CODEBUDDY_IGNORE_MODE=1`（`set_mode` 回 `{}` 但运行态仍 default）：reading 为 `default`、恰一条 `permission_mode` 帧（default）、`prompt=none`、`CODEBUDDY_MODE_NOT_CONFIRMED` + `complete exitCode=1`。`(j)` `permissionMode:'not-a-mode'` → fake `-32603`：`CODEBUDDY_MODE_SET_FAILED` 的 error 帧内容含 requested、`complete exitCode=1`、无 `session/prompt`、无 tool 行、reading 仍 `default`、busy=false。
+- AC5 回归：`npx tsx --tsconfig server/tsconfig.json --test codebuddy-resident-acp.test.ts codebuddy-model-catalog.test.ts codebuddy-permission-bridge.test.ts agy-permission-mode.test.ts` → `tests 30 / pass 30 / fail 0`；`npm run typecheck` exit 0（client + server + scripts 三个 project）。`agy-permission-mode-effective` 无独立测试文件，其读数由 `agy-permission-mode.test.ts` 的 AC7（`current_mode_update` 被消费并转发）覆盖，7/7 绿。
+- AC6 静态门：**本任务 delta 为 0 条新违规**。`architecture-ratchet.baseline.json` 按 RECORDED CHANGE 登记 `server/modules/providers/list/codebuddy/host/codebuddy-host-driver.ts` 859 -> 923（回读分支、帧发射、确认 seam 与 timeout 选项），基线文件已在 Touches。并入 develop 后两文件仍只剩 develop 的**既有红**——非本任务引入，并在干净 develop worktree（`/tmp/ratchet-develop`，detached `develop`，未改任何文件）上逐字复现：architecture-ratchet `(AC1)` 的 10 条 oversize 读数（`server/index.ts 2993→2996` 起）与 `(AC4)`；server-import-cycle-budget `(b)(c)(g)` 的 dsh 目录环。两棵树的 `AssertionError` 首行逐字相同，且 `codebuddy` 不出现在任何违规列表中 ⇒ fan-in 的 baseline-red 等价判定为 exempt（只有新增/变化的红才 hard-red）。`npm run lint`（改动文件）exit 0。
+- AC7 负控制：临时删去 `handleUpdate` 的回读分支，变异 diff（相对恢复后的文件）：
+```diff
+@@ -505,15 +505,7 @@
+-    const reportedMode = readCodebuddyAcpCurrentMode(update);
+-    if (
+-      reportedMode
+-      && recordCodebuddyLiveMode(session, reportedMode, kind === 'current_mode_update')
+-    ) {
+-      this.emitPermissionMode(session, reportedMode);
+-    }
++    // NEGATIVE CONTROL: readback branch removed.
+```
+  变异后 `tests 10 / pass 8 / fail 2`：`(h)`、`(i)` 红（两个臂各等 2s 读回超时，随后按 requested 值放行 prompt / 不再记录运行态），其余 8 臂仍绿；恢复后 `pass 10 / fail 0`。
+- DoD（真实 `codebuddy 2.190.0` + 真实 app、隔离实例私有 HOME、UI 切模式与页面截图）：**本 worker 会话未执行，不记为通过。** 已核实本机 `codebuddy --version` = 2.190.0，且前端 `useChatRealtimeHandlers` / `usePermissionModeNotice` 已是 provider-agnostic 的 `status:'permission_mode'` 消费面；但 DoD 要求的隔离实例 + 浏览器页面读数与截图属于 `codebuddy-mode-mismatch-notice`（本任务不改 `src/`）的验证面，本次未启动隔离实例走查，故如实留作未完成项，交由后续 UI 验证/人工裁定。
+- 实现落位：读者/帧词表 `acp/codebuddy-acp-normalize.ts`；会话写路径与确认 waiter `host/codebuddy-live-mode.ts`（新 sibling，`ResidentSession` 以交叉类型满足其结构）；`set_mode` 拒绝/未确认的终态语义 `host/codebuddy-model-recording.ts`；driver 在 active-turn guard 前记录并在变化时发帧。
+该轴仍暗,理由:本任务未产出 archguard 的重复度/守卫（L_D/L_G）读数——改动是 codebuddy provider 的运行态回读与确认语义，不新增可量的架构轴。
 
 ## DoD
 
@@ -57,6 +79,7 @@ depends_on: []
 - server/modules/providers/list/codebuddy/acp/codebuddy-acp-normalize.ts
 - server/modules/providers/list/codebuddy/host/codebuddy-host-driver.ts
 - server/modules/providers/list/codebuddy/host/codebuddy-host-session-state.ts
+- server/modules/providers/list/codebuddy/host/codebuddy-live-mode.ts
 - server/modules/providers/list/codebuddy/host/codebuddy-model-recording.ts
 - server/modules/providers/tests/codebuddy-resident-selection.test.ts
 - server/modules/providers/tests/fixtures/fake-codebuddy.mjs
