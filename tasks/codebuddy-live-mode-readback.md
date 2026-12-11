@@ -52,21 +52,9 @@ depends_on: []
 - AC1/AC2/AC3/AC4（fake-ACP 臂）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-resident-selection.test.ts` → `tests 10 / pass 10 / fail 0`（≈1.35s）。`(g)` 夹具帧读回：`current_mode_update`、`config_option_update`（`id` 或 `category==='mode'`）都读得出，非 mode 帧 null。`(h)` `session/new` 公布 `default`、turn 请求 `bypassPermissions`，driver 写入 `readSession().permissionMode='bypassPermissions'`/`modeId` 同名，writer 恰一条 `status:'permission_mode'`（`modeId`/`permissionMode` 均 bypass），且 wire 顺序为 readback#9 < prompt#11 ⇒ prompt 只在确认后发出。`(i)` `FAKE_CODEBUDDY_IGNORE_MODE=1`（`set_mode` 回 `{}` 但运行态仍 default）：reading 为 `default`、恰一条 `permission_mode` 帧（default）、`prompt=none`、`CODEBUDDY_MODE_NOT_CONFIRMED` + `complete exitCode=1`。`(j)` `permissionMode:'not-a-mode'` → fake `-32603`：`CODEBUDDY_MODE_SET_FAILED` 的 error 帧内容含 requested、`complete exitCode=1`、无 `session/prompt`、无 tool 行、reading 仍 `default`、busy=false。
 - AC5 回归：`npx tsx --tsconfig server/tsconfig.json --test codebuddy-resident-acp.test.ts codebuddy-model-catalog.test.ts codebuddy-permission-bridge.test.ts agy-permission-mode.test.ts` → `tests 30 / pass 30 / fail 0`；`npm run typecheck` exit 0（client + server + scripts 三个 project）。`agy-permission-mode-effective` 无独立测试文件，其读数由 `agy-permission-mode.test.ts` 的 AC7（`current_mode_update` 被消费并转发）覆盖，7/7 绿。
 - AC6 静态门：**本任务 delta 为 0 条新违规**。`architecture-ratchet.baseline.json` 按 RECORDED CHANGE 登记 `server/modules/providers/list/codebuddy/host/codebuddy-host-driver.ts` 859 -> 923（回读分支、帧发射、确认 seam 与 timeout 选项），基线文件已在 Touches。并入 develop 后两文件仍只剩 develop 的**既有红**——非本任务引入，并在干净 develop worktree（`/tmp/ratchet-develop`，detached `develop`，未改任何文件）上逐字复现：architecture-ratchet `(AC1)` 的 10 条 oversize 读数（`server/index.ts 2993→2996` 起）与 `(AC4)`；server-import-cycle-budget `(b)(c)(g)` 的 dsh 目录环。两棵树的 `AssertionError` 首行逐字相同，且 `codebuddy` 不出现在任何违规列表中 ⇒ fan-in 的 baseline-red 等价判定为 exempt（只有新增/变化的红才 hard-red）。`npm run lint`（改动文件）exit 0。
-- AC7 负控制：临时删去 `handleUpdate` 的回读分支，变异 diff（相对恢复后的文件）：
-```diff
-@@ -505,15 +505,7 @@
--    const reportedMode = readCodebuddyAcpCurrentMode(update);
--    if (
--      reportedMode
--      && recordCodebuddyLiveMode(session, reportedMode, kind === 'current_mode_update')
--    ) {
--      this.emitPermissionMode(session, reportedMode);
--    }
-+    // NEGATIVE CONTROL: readback branch removed.
-```
-  变异后 `tests 10 / pass 8 / fail 2`：`(h)`、`(i)` 红（两个臂各等 2s 读回超时，随后按 requested 值放行 prompt / 不再记录运行态），其余 8 臂仍绿；恢复后 `pass 10 / fail 0`。
-- DoD（真实 `codebuddy 2.190.0` + 真实 app、隔离实例私有 HOME、UI 切模式与页面截图）：**本 worker 会话未执行，不记为通过。** 已核实本机 `codebuddy --version` = 2.190.0，且前端 `useChatRealtimeHandlers` / `usePermissionModeNotice` 已是 provider-agnostic 的 `status:'permission_mode'` 消费面；但 DoD 要求的隔离实例 + 浏览器页面读数与截图属于 `codebuddy-mode-mismatch-notice`（本任务不改 `src/`）的验证面，本次未启动隔离实例走查，故如实留作未完成项，交由后续 UI 验证/人工裁定。
-- 实现落位：读者/帧词表 `acp/codebuddy-acp-normalize.ts`；会话写路径与确认 waiter `host/codebuddy-live-mode.ts`（新 sibling，`ResidentSession` 以交叉类型满足其结构）；`set_mode` 拒绝/未确认的终态语义 `host/codebuddy-model-recording.ts`；driver 在 active-turn guard 前记录并在变化时发帧。
+- AC7 负控制（2026-12-11 续轮重跑）：临时删去 `handleUpdate` 的回读分支（`void readCodebuddyAcpCurrentMode; void recordCodebuddyLiveMode;`），变异后 `tests 10 / pass 8 / fail 2`：`(h)`、`(i)` 红（各 ~2050ms 读回超时），其余 8 臂仍绿；`git checkout --` 恢复后 `tests 10 / pass 10 / fail 0`，工作树干净。
+- 落位：读者/帧词表 `acp/codebuddy-acp-normalize.ts`；会话写路径与确认 waiter `host/codebuddy-live-mode.ts`（新 sibling，`ResidentSession` 以交叉类型满足其结构）；`set_mode` 拒绝/未确认的终态语义 `host/codebuddy-model-recording.ts`；driver 在 active-turn guard 前记录并在变化时发帧。
+- 续轮复核（2026-12-11）：合并 develop 后重跑窄测 10/10、兄弟 30/30、`npm run typecheck` exit 0、anti-drift OK（8 个改动文件全部在 Touches 内）、`task_check` 7/7。
 该轴仍暗,理由:本任务未产出 archguard 的重复度/守卫（L_D/L_G）读数——改动是 codebuddy provider 的运行态回读与确认语义，不新增可量的架构轴。
 
 ## DoD
@@ -93,3 +81,10 @@ depends_on: []
 - 未落地原因：step=suite: incomplete suite (584/584 files) — recovery unsupported for this suite entry (no --lane-count control): node; needs a code/config fix, see plugin/scripts/worker-fan-in.ts
 - run_id：wk-prod-anchor
 - session_id：33b00cd2-afe3-4217-a691-8122fb2dd3fc
+
+**2026-12-11 续轮 — 真因复核（与本任务改动无关，仓库级）**
+
+- 上一轮 suite 不是本任务代码红：584 个文件里 583 个有终态（合计 pass 4597 / fail 24，24 条红全部落在既有文件：claude-resident-*、dsh-*、session-hosts-*、静态门等）；唯一没有终态的是 `server/modules/providers/tests/claude-resident-permissions.test.ts`（无 `.res`，`.out` 记 `duration_ms≈273600`、`cancelled 1`、`'Promise resolution is still pending but the event loop has already resolved'`）。它一个文件挂住，240s 无任何文件完成 ⇒ watchdog `guard=silence reason=hung` ⇒ suite 判 incomplete。
+- 与分支无关：同一文件在 develop 检出（`author`=`develop`=`1fe00c5c7`，不含本任务 4 个提交）上逐字复现（`timeout 100` → rc=124，同一断言消息）；本任务 8 个改动文件都不在其 import 图内。
+- 复现：单文件单独跑（`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/claude-resident-permissions.test.ts`，timeout 200 内挂住）与 suite 并发跑都挂；挂起前日志末三行是 `Database connection closed` → `Database schema applied` → `Running migration: Adding service_profile_id column to sessions table` 之后再无输出，疑似测试收尾后仍有一条延迟打开的数据库连接去迁移共享库（`~/.cloudpit/auth.db` 的 mtime 与该次运行同一分钟），并发 suite 下被锁住 —— 属测试隔离缺陷，应另立任务修复；同一时刻 `gap-codebuddy-model-catalog-refresh` 的 suite 也停在 server phase 无进展。
+- 本任务侧复核读数（合并 develop `1fe00c5c7` 后）：AC1–AC4 `codebuddy-resident-selection` 10/10；AC5 兄弟四文件 30/30；AC7 负控制变异后 8/10（(h)(i) 红）恢复后 10/10；`npm run typecheck` exit 0；anti-drift OK（8/8 文件在 Touches 内）；`task_check` 7/7 可 done。

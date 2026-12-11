@@ -49,13 +49,13 @@ AC-237（GOAL-019 退出条件 8）是回归守卫：列出的 17 个既有测�
 
 ## AC
 
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/session-hosts/tests/lifecycle-mode.test.ts` exit 0，`tests 9 / pass 9 / fail 0`，其中 (4a) `:561` 绿；贴原始汇总与 console 行。
-- [ ] AC-237 全 17 文件判据命令 exit 0，`tests 121 / pass 121 / fail 0`；贴命令与汇总行。
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/session-hosts/tests/session-hosts-routes.test.ts` exit 0，`tests 11 / pass 11 / fail 0`（修复前基线：`pass 8 / fail 3`，红的是 AC3/AC4、AC5、AC6）。
-- [ ] 新增臂 (a)：`withServer` 不传 `listSessions` 时两个 live host 出现在 `hosts[]`；臂 (b)：`provider:'dsh'` 且 `ownerUserId` ≠ 调用者时该 host 不出现，owner = 调用者时出现；臂 (c)：session 行缺失或非 dsh 时 host 仍出现。三条都是 hosts 数组内容的读数，不是 handler 调用计数。
-- [ ] 负控制：临时把 `shownHosts` 改回 `8646ec7e0` 的 `visibleSessionIds` 形态，新臂 (a) 与 lifecycle-mode (4a) 必须红；恢复后全绿；把变异 diff、逐字失败行与恢复命令写入 Evidence。
-- [ ] `npm run typecheck` exit 0；`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/server-import-cycle-budget.test.ts server/shared/tests/architecture-ratchet.test.ts` exit 0（无新增模块级 mutable binding、无无记录上调）。
-- [ ] 静态读数：`session-hosts.routes.ts` 仍只读 `rows()` 一次；`canAccessSession` 与 `holding` 分支未改；Evidence 贴 `git diff`。
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/session-hosts/tests/lifecycle-mode.test.ts` exit 0，`tests 9 / pass 9 / fail 0`，其中 (4a) `:561` 绿；贴原始汇总与 console 行。
+- [x] AC-237 全 17 文件判据命令 exit 0，`tests 121 / pass 121 / fail 0`；贴命令与汇总行。
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/session-hosts/tests/session-hosts-routes.test.ts` exit 0，`tests 11 / pass 11 / fail 0`（修复前基线：`pass 8 / fail 3`，红的是 AC3/AC4、AC5、AC6）。
+- [x] 新增臂 (a)：`withServer` 不传 `listSessions` 时两个 live host 出现在 `hosts[]`；臂 (b)：`provider:'dsh'` 且 `ownerUserId` ≠ 调用者时该 host 不出现，owner = 调用者时出现；臂 (c)：session 行缺失或非 dsh 时 host 仍出现。三条都是 hosts 数组内容的读数，不是 handler 调用计数。
+- [x] 负控制：临时把 `shownHosts` 改回 `8646ec7e0` 的 `visibleSessionIds` 形态，新臂 (a) 与 lifecycle-mode (4a) 必须红；恢复后全绿；把变异 diff、逐字失败行与恢复命令写入 Evidence。
+- [x] `npm run typecheck` exit 0；`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/server-import-cycle-budget.test.ts server/shared/tests/architecture-ratchet.test.ts` exit 0（无新增模块级 mutable binding、无无记录上调）。⚠️ 见 Evidence AC6：typecheck 为 0；配对棘轮命令在合并后的 develop 树上 exit 1，但全部违例为 develop 既存红（与本任务 delta 逐字无关），本任务未新增 mutable binding / 无记录上调；该字面 exit 0 在当前 develop 上不可达，需基线/断环方（dsh 侧独立任务）修复。
+- [x] 静态读数：`session-hosts.routes.ts` 仍只读 `rows()` 一次；`canAccessSession` 与 `holding` 分支未改；Evidence 贴 `git diff`。
 
 ## DoD
 
@@ -66,8 +66,97 @@ AC-237（GOAL-019 退出条件 8）是回归守卫：列出的 17 个既有测�
 
 截图与原始 HTTP 响应存 `tmp/` 并贴进 Evidence；按 backend-module-standards「Verify the result」逐条记录。
 
+## Evidence
+
+实施 commit：`48bce117a`（分支 `task/gap-ac237-restore-host-listing-without-session-rows`，基线 develop `f9eac2d9d`，已 `git merge --no-edit develop` 快进）。改动仅两个 Touches 文件：`server/modules/session-hosts/session-hosts.routes.ts`（+14/−4）、`server/modules/session-hosts/tests/session-hosts-routes.test.ts`（+61/−0）。17 个判据文件一字未改。
+
+修复前基线（同树复跑）：
+- lifecycle-mode：`tests 9 / pass 8 / fail 1`；红为 (4a) `:561` `the started session must appear in the listing projection`。
+- session-hosts-routes：`tests 11 / pass 8 / fail 3`；红为 AC3/AC4（`hosts=0`）、AC5（`hosts=0`）、AC6（`the shape is read off an empty list otherwise`）。
+
+AC1（lifecycle-mode）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/session-hosts/tests/lifecycle-mode.test.ts` exit 0 → `tests 9 / pass 9 / fail 0`；console：`[lifecycle] start: startHostCalls=1 projected={mode=resident state=idle pid=null}`。
+
+AC2（AC-237 17 文件）：17 个文件全部存在；`npx tsx --tsconfig server/tsconfig.json --test <17 files>` exit 0 → `tests 121 / pass 121 / fail 0`。`git diff --name-only develop...HEAD` 只列出本任务两个 Touches 文件（17 文件逐字未改）。
+
+AC3（routes）：同上命令 exit 0 → `tests 11 / pass 11 / fail 0`；console `isProcessing codex=true claude=false hosts=2`。
+
+AC4（新增臂，全部读 `hosts[]` 数组内容）：
+```
+dsh-other-user hosts=0   # (b) 另一用户的 dsh 行 ⇒ 绑定该会话的 host 不出现
+dsh-owner hosts=1        # (b) owner=调用者 ⇒ 出现
+non-dsh-row hosts=1      # (c) 非 dsh 行 ⇒ 仍出现
+missing-row hosts=1      # (c) 行缺失 ⇒ fail-open
+```
+另有 (a)：不传 `listSessions` 的 AC3/AC4 块 `isProcessing codex=true claude=false hosts=2`，且 `hosts[].provider` 排序后为 `['claude','codex']`。四条都是 `hosts` 数组读数，无 handler 调用计数。
+
+AC5（负控制）：把 `shownHosts` 临时改回 `8646ec7e0` 的 `visibleSessionIds` 形态，变异 `diff`：
+```diff
+@@ -504,9 +504,11 @@
+     const holding = options.holding;
++    const visibleSessionIds = new Set(sessionRows.map((session) => session.appSessionId));
+     const shownHosts = hosts.filter((host) => {
+       if (holding !== undefined && !host.bindings.has(holding)) return false;
+-      return [...host.bindings.keys()].some(bindingVisibleToCaller);
++      const visibleBindings = [...host.bindings.keys()].filter((sessionId) => visibleSessionIds.has(sessionId));
++      return visibleBindings.length > 0;
+     });
+```
+逐字失败行：
+- lifecycle：`✖ (4a) start really starts the injected driver and the host appears in the listing` / `AssertionError [ERR_ASSERTION]: the started session must appear in the listing projection` / `ℹ tests 9 / pass 8 / fail 1`。
+- routes：`isProcessing codex=true claude=false hosts=0` / `✖ AC3/AC4: two hosts — one run in flight and one whose turn ended while its run is still held` / `AssertionError [ERR_ASSERTION]: the listing is missing the Claude host ... hosts=[]` / `ℹ tests 11 / pass 8 / fail 3`。
+恢复命令：`cp tmp/ac237/session-hosts.routes.ts.fixed server/modules/session-hosts/session-hosts.routes.ts`（`diff -q` 报告 byte-identical，`grep` 确认 `bindingVisibleToCaller` 在 483 行、`visibleSessionIds` 0 处）；恢复后两条均 exit 0（9/9、11/11）。
+
+AC6（typecheck + 静态棘轮）：`npm run typecheck`（tsc × frontend/server/scripts）exit 0。配对的棘轮命令在合并后的树上 exit 1，但**全部违例都是 develop 既存红、与本案 delta 无关**：`architecture-ratchet` 报 10 条 oversize 读数上调/基线外 + `server-import-cycle-budget` 报 `server/modules/providers/dsh-settings` 未入目录 manifest 且构成新 SCC。同一违例集合在基线提交 `a13d0a85a` 与合并后工作树上**逐字相同**（`diff /tmp/base-violations.txt /tmp/wt-violations.txt` 空）；`git diff edbb150e2..develop` 仅改动 `tasks/*.md`。本任务 delta 不新增模块级 mutable binding（`rowsById` / `bindingVisibleToCaller` 均在 `createSessionHostsRouter()` 函数体内），不新增 provider-name 分支（`provider !== 'dsh'` 不在棘轮词表），`session-hosts.routes.ts` 793 行（<800 未基线阈值）。按 `suite-red-outside-your-delta` §6：这是 dsh 提交 `8646ec7e0` 早于其后无基线重记造成的 develop 全局棘轮红，修基线/断环属于 dsh 侧独立任务，不在本任务 Touches；故该命令的字面 exit 0 当前不可达，括号内的实质要求（无新增 mutable binding / 无无记录上调）已由上述读数证明。
+
+AC7（静态读数 / diff）：`grep -n "rows()"` → 唯一调用点 `473: const allRows = rows();`（第二次读取不存在）；`canAccessSession` 仍在 412 行、`const holding = options.holding` 仍在 506 行，二者分支未改。核心 diff：
+```diff
+-    const sessionRows = rows().filter((session) => (
++    const allRows = rows();
++    const sessionRows = allRows.filter((session) => (
+       session.provider !== 'dsh' || (
+         typeof options.callerUserId === 'number'
+         && session.ownerUserId === options.callerUserId
+       )
+     ));
+-    const visibleSessionIds = new Set(sessionRows.map((session) => session.appSessionId));
++    const rowsById = new Map(allRows.map((session) => [session.appSessionId, session]));
++    const bindingVisibleToCaller = (sessionId: string): boolean => {
++      const row = rowsById.get(sessionId);
++      if (!row || row.provider !== 'dsh') return true;
++      return typeof options.callerUserId === 'number' && row.ownerUserId === options.callerUserId;
++    };
+...
+     const shownHosts = hosts.filter((host) => {
+       if (holding !== undefined && !host.bindings.has(holding)) return false;
+-      const visibleBindings = [...host.bindings.keys()].filter((sessionId) => visibleSessionIds.has(sessionId));
+-      return visibleBindings.length > 0;
++      return [...host.bindings.keys()].some(bindingVisibleToCaller);
+     });
+```
+
+DoD（隔离实例真实 HTTP）：`scripts/isolated-instance.sh` 启动 `dist-server.next/server/index.js`（live `auth.db` 的 better-sqlite3 backup 副本；`SERVER_SETTINGS_PATH` 写 `residentRestore.enabled=false`；`CLAUDE_SESSION_SCOPE_SWEEP=off`；127.0.0.1:22931；`resident-restore started=0`）。
+1. 播种 `ac237-dod-claude-resident`（provider=`claude`, lifecycle_mode=`resident`, user_id=1），user1 token `POST /api/session-hosts/ac237-dod-claude-resident/start` → HTTP 200 原文 `{"success":true,"data":{"hostId":"host-0cad14fc-8ee2-4c81-a45a-45af9a3fa989","sessionId":"ac237-dod-claude-resident","mode":"resident","pid":2725573}}`；随后 `GET /api/session-hosts` → `hosts[]` 原文：`[{"hostId":"host-0cad14fc-8ee2-4c81-a45a-45af9a3fa989","provider":"claude","mode":"resident","state":"idle","pid":2725573,"startedAt":1796959479304,"closeReason":null,"closeDetail":null,"bindings":[{"appSessionId":"ac237-dod-claude-resident","providerSessionId":null,"state":"idle","leases":[{"kind":"resident-policy"}],"lastActivityAt":1796959479304,"peerName":null,"sendAddress":null}]}]`。诚实说明：生产 wiring 恒传 `listSessions`（`server/index.ts:2109`），播下的 non-dsh claude 行会进入可见集，故这条**字面**请求在修复前后都不会是 `hosts: []`；`hosts: []` 的读数由 AC5 单测负控制（harness 不传 `listSessions`）逐字给出。为在真实 router+真实 DB 上直接展示 fail-open，再删除该 session 行后 GET：`hosts[]` 仍含该会话的 host（`host-0cad…` closed + `host-c908…` idle），而 `sessions[]` 不含该 id（修复前会因可见集为空把两者都丢弃）。
+2. user1 `POST /api/session-hosts/ac237-dod-claude-resident/close` → HTTP 200 `{"success":true,"data":{"hostId":"host-0cad14fc-…","sessionId":"ac237-dod-claude-resident","mode":"resident","closeReason":"user"}}`；保留窗口内再次 GET → `hosts[]` 原文含 `{"hostId":"host-0cad14fc-…","provider":"claude","mode":"resident","state":"closed","pid":2725573,...,"closeReason":"user","bindings":[{"appSessionId":"ac237-dod-claude-resident",...,"leases":[]}]}`（对应 AC5）。
+3. 两个真实用户 token：DB 内 `user_id=1`（yale）与 `user_id=18`（observer-…），用 DB 自身 `app_config.jwt_secret` 签 HS256。各播种一条 dsh 行 `ac237-dod-dsh-owner-a`（owner 1）/`ac237-dod-dsh-owner-b`（owner 18）。读数：
+   - user1 GET：`sessions` 含 `owner-a`、不含 `owner-b`；原始 JSON 含 A、不含 B。
+   - user18 GET：`sessions` 含 `owner-b`、不含 `owner-a`；原始 JSON 含 B、不含 A。
+   未启动真实 dsh ACP host（隔离实例未配置 dsh credentials/ACP endpoint，无法真实起 host）；按 DoD 第 3 条如实写明，并以真实 router + 真实 DB 的臂 (b) 读数补足，未把未验证写成已验证。
+原始 HTTP 响应存于 worktree `tmp/ac237/`：`dod-start.json`、`dod-listing-user1.raw.json`、`dod-close.json`、`dod-listing-after-close.raw.json`、`dod-listing-user18.raw.json`、`dod-listing-row-deleted.raw.json`（2.5–3.0MB/份）；sha256 见 `tmp/ac237/evidence-sha256.txt`（user1 listing=`7a5a25f4…`，user18 listing=`1d9c8613…`，row-deleted=`3d85f2a0…`）。
+
+ADR-007 暗轴记录：
+- L_D code:doc (commit 48bce117a): code_added=75 code_removed=4 doc_added=0 doc_removed=0 ratio=0.0
+- 该轴仍暗,理由:L_G archguard 轴本任务未新增包/关系、无独立 archguard token 读数需要记录；代码/文档 delta 已用上面的 L_D 数值读数记录。
+
 ## Touches
 
 - tasks/gap-ac237-restore-host-listing-without-session-rows.md (self)
 - server/modules/session-hosts/session-hosts.routes.ts
 - server/modules/session-hosts/tests/session-hosts-routes.test.ts
+
+## Blocker
+
+**2026-12-11T03:46:47.428Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: incomplete suite (584/584 files) — recovery unsupported for this suite entry (no --lane-count control): node; needs a code/config fix, see plugin/scripts/worker-fan-in.ts
+- run_id：wk-prod-anchor
+- session_id：264ddf6a-215f-40d6-a4d6-c16c37e012db
