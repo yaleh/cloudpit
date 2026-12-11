@@ -1,7 +1,7 @@
 ---
 id: codebuddy-replay-tool-frame-collapse
 title: codebuddy chat.subscribe 重放按 toolCallId 折叠后下发，或让客户端对 seq 重放帧走幂等路径
-status: todo
+status: ready
 labels:
   - gap
   - defect
