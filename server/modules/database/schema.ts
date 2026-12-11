@@ -199,6 +199,15 @@ CREATE TABLE IF NOT EXISTS sessions (
     -- sent with one) is what makes every client fall back to the provider
     -- default instead of inventing a choice the user never made.
     permission_mode TEXT,
+    -- Where permission_mode came from: 'explicit' (the user picked it and a
+    -- send recorded it), 'inherited' (a resident launch/restore recorded the
+    -- posture for a session that never stated a mode), or 'legacy' (the row
+    -- predates this column, so its mode's origin is unknown). NULL exactly when
+    -- permission_mode is NULL — there is no origin to state for a mode that was
+    -- never recorded. A reader that would otherwise replay every recorded mode
+    -- as a user choice (and so re-open an Always Ask conversation into per-tool
+    -- approvals) reads this instead of guessing.
+    mode_source TEXT,
     -- How long this session's process is meant to live: 'per-run' (the
     -- default for every provider, and the only value a provider without the
     -- capability can hold) or 'resident' (one process serving many turns).

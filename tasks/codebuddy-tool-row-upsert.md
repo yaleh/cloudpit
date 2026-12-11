@@ -126,9 +126,8 @@ depends_on: []
 
 ## Blocker
 
-**2026-12-11T04:29:09.141Z — worker 未落地（exited-not-landed）**
+**2026-12-11T05:28:15.677Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: incomplete suite (584/584 files) — recovery unsupported for this suite entry (no --lane-count control): node; needs a code/config fix, see plugin/scripts/worker-fan-in.ts
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-addressable.test.ts:   AssertionError [ERR_ASSERTION]: the app must publish the address the process registered, and the process must have registered one (snapshot=null registry=null registryNameSource=null providerSessionId=null)
 - run_id：wk-prod-anchor
-- session_id：1927255d-94c4-4c83-8adf-0fa1bd8f295c
-- **（已解除，2026-12-11 续做轮）** 真因为 develop 既存 `claude-resident-permissions.test.ts` AC9 腿在 `8646ec7e0` 后确定性挂起；已由本分支 `64b3c0f9e`（cherry-pick `ed1654bff`，仅测试种子行）修复并在隔离单文件复跑 exit 0（2/2）。详见 Evidence「续做轮」。
+- session_id：0b6a0dcd-8e93-4039-88b0-35bc384e526f

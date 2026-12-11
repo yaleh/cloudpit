@@ -24,6 +24,7 @@ import type {
   ProviderCurrentActiveModel,
   ProviderModelsDefinition,
   ProviderSessionModel,
+  SessionPermissionModeSource,
 } from '@/shared/types.js';
 
 import { readRecordedProviderBinding } from './session-provider-binding.js';
@@ -40,6 +41,13 @@ export type RecordedSessionSelection = {
   model: string | null;
   effort: string | null;
   permissionMode: string | null;
+  /**
+   * Where `permissionMode` came from, or null when no mode is recorded. Kept
+   * beside the mode rather than derived by a caller: the row is the only place
+   * that knows whether the mode was an explicit choice or an inherited/legacy
+   * reading, and a guess here would be replayed as a user choice.
+   */
+  modeSource: SessionPermissionModeSource | null;
   modelProviderId: string | null;
 };
 
@@ -97,6 +105,7 @@ export function createSessionModelResolver(dependencies: SessionModelResolverDep
           model: recordedSelection.model,
           effort: recordedSelection.effort,
           permissionMode: recordedSelection.permissionMode,
+          modeSource: recordedSelection.modeSource,
           ...binding,
           source: 'session',
         };
@@ -112,6 +121,7 @@ export function createSessionModelResolver(dependencies: SessionModelResolverDep
           model: resolvedProviderModel,
           effort: recordedSelection?.effort ?? null,
           permissionMode: recordedSelection?.permissionMode ?? null,
+          modeSource: recordedSelection?.modeSource ?? null,
           ...binding,
           source: 'provider',
         };
@@ -123,6 +133,7 @@ export function createSessionModelResolver(dependencies: SessionModelResolverDep
         model: normalizedRequestedModel || providerCatalog.DEFAULT,
         effort: recordedSelection?.effort ?? null,
         permissionMode: recordedSelection?.permissionMode ?? null,
+        modeSource: recordedSelection?.modeSource ?? null,
         ...binding,
         source: normalizedRequestedModel ? 'session' : 'default',
       };
@@ -135,6 +146,7 @@ export function createSessionModelResolver(dependencies: SessionModelResolverDep
         model: normalizedRequestedModel,
         effort: null,
         permissionMode: null,
+        modeSource: null,
         modelProviderId: null,
         modelProviderProblem: null,
         source: 'session',
@@ -148,6 +160,7 @@ export function createSessionModelResolver(dependencies: SessionModelResolverDep
       model: providerCatalog.DEFAULT,
       effort: null,
       permissionMode: null,
+      modeSource: null,
       modelProviderId: null,
       modelProviderProblem: null,
       source: 'default',

@@ -4,9 +4,10 @@
  * This criterion pins the two halves the UI reads and nothing else:
  *
  *   1. the backend capability row is the proposal §6 matrix, field by field
- *      (the seven `session/new` modes, `supportsImages:true`, and the three
- *      deliberately-false claims `supportsCustomModels` / `supportsSessionForking` /
- *      `supportsFiles`), and the lifecycle M2's resident driver made real;
+ *      (the seven `session/new` modes, `supportsImages:true`, the measured
+ *      file-attachment reading, and the deliberately-false claims
+ *      `supportsCustomModels` / `supportsSessionForking` / `supportsEffort`), and
+ *      the lifecycle M2's resident driver made real;
  *   2. the frontend tables that must carry codebuddy for the provider to be
  *      selectable really carry it — `PROVIDER_ORDER`, the descriptor row, the
  *      logo table, the first-paint permission mirror, and every one of the 12
@@ -62,8 +63,11 @@ const EXPECTED_CAPABILITIES = {
   provider: 'codebuddy',
   permissionModes: [...CODEBUDDY_PERMISSION_MODES],
   defaultPermissionMode: 'bypassPermissions',
+  residentPermissionMode: 'bypassPermissions',
   supportsImages: true,
-  supportsFiles: false,
+  // Measured 2026-12-11: a `resource` block carried a real file's text into the
+  // model; the driver builds it from `files`.
+  supportsFiles: true,
   supportsAbort: true,
   supportsPermissionRequests: true,
   supportsTokenUsage: true,
@@ -93,13 +97,15 @@ test('(a) the capability row is the proposal §6 matrix, field by field', () => 
   const capabilities = providerCapabilitiesService.getProviderCapabilities('codebuddy');
   assert.deepEqual(capabilities, EXPECTED_CAPABILITIES);
 
-  // The three traps stated again as their own assertions, so a future reader
-  // cannot "fix" the snapshot by editing a value they did not read the reason
-  // for. `set_model` echoing an id is not acceptance; `--fork-session` is a
-  // per-run CLI verb, not the resident path; an image block is not a file block.
+  // The traps stated again as their own assertions, so a future reader cannot
+  // "fix" the snapshot by editing a value they did not read the reason for.
+  // `set_model` echoing an id is not acceptance; `--fork-session` is a per-run
+  // CLI verb, not the resident path; `thought_level` is a declaration, not a
+  // measured reasoning-spend effect.
   assert.equal(capabilities.supportsCustomModels, false, 'set_model echoes arbitrary ids — echo is not acceptance');
   assert.equal(capabilities.supportsSessionForking, false, 'ACP session/fork is -32601; the CLI flag is not the resident path');
-  assert.equal(capabilities.supportsFiles, false, 'only type:"image" blocks were measured; resource blocks were not');
+  assert.equal(capabilities.supportsEffort, false, 'thought_level is declared; the A/B found no reproducible spend delta');
+  assert.equal(capabilities.supportsFiles, true, 'a session/prompt resource block carried a real file into the model');
   assert.equal(capabilities.supportsImages, true, 'three independent image readings (proposal §2.1, §2.2, §6)');
 });
 

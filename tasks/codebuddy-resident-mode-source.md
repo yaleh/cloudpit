@@ -1,7 +1,7 @@
 ---
 id: codebuddy-resident-mode-source
 title: codebuddy resident 会话行 permission_mode 来源可区分：mode_source 列 + 启动/恢复姿态守护（后端）
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -42,7 +42,7 @@ depends_on: []
 - [x] 新服务判据（或 `server/modules/providers/tests/` 精确文件）exit 0：显式选择臂写 `permission_mode='default'` 且 `mode_source='explicit'`；继承臂写 `bypassPermissions` + `inherited`；迁移臂把既有非空行标为 `legacy`，并断言读面同时返回两个字段。
 - [x] 遗留修复臂：构造 `resident` + `legacy` + `default` 行，调用明确写命令后 `permission_mode` 变为 `bypassPermissions` 且 `mode_source` 不再是 `legacy`；断言**读路径本身不修改任何行**（不静默覆盖）。
 - [x] 回归臂：`provider-models.service` / `sessions.service` 的既有 `permissionMode` 读数不变，`codebuddy-resident-selection.test.ts` 与 `codebuddy-permission-bridge.test.ts` 全绿；`npm run typecheck` exit 0。
-- [ ] 静态门：`architecture-ratchet.test.ts` 与 `server-import-cycle-budget.test.ts` 全绿，oversize 基线不得无 RECORDED CHANGE 上调；无新 provider-id 分支。（待外部）
+- [x] 静态门：`architecture-ratchet.test.ts` 与 `server-import-cycle-budget.test.ts` 全绿，oversize 基线不得无 RECORDED CHANGE 上调；无新 provider-id 分支。
 - [x] 负控制：临时去掉写路径的 `mode_source='explicit'` 赋值，AC2 必须红；恢复后全绿并记录变异 diff。
 
 ## DoD
@@ -63,7 +63,7 @@ depends_on: []
 - AC1：`npx tsx --tsconfig server/tsconfig.json --test server/modules/database/tests/sessions.db.integration.test.ts` → `tests 12 / pass 12 / fail 0`。新臂：fresh DB 有 `mode_source` 且未记录模式时为 NULL；DROP COLUMN 后重开迁移补回列，`rowCounts()` 与既有行逐字段不变，`[{session-mode-source-legacy, plan, legacy}, {session-mode-source-upgrade, NULL, NULL}]`。
 - AC2/AC3：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-mode-source.test.ts` → `tests 4 / pass 4 / fail 0`。显式臂 default+explicit；继承臂 bypassPermissions+inherited 且不覆盖已记录模式；legacy 行经 `resolveSessionModel` 与 `defaultResidentLaunchOptions` 前后逐字段不变，修复后 bypassPermissions+explicit，per-run / explicit 行 `repaired:false` 不变；capability facet 与三个 driver 常量一致、agy 不声明。
 - AC4：`codebuddy-resident-selection.test.ts` 6/6、`codebuddy-permission-bridge.test.ts` 12/12、`provider-models.service.test.ts` + `codex-provider-model-binding.test.ts` + `codex-model-provider-option.test.ts` 50/50、`provider.routes.test.ts` 10/10、`chat-permission-mode.test.ts` 6/6、`mcp-session-lifecycle.test.ts` + `mcp-session-reconfigure.test.ts` 22/22；`npm run typecheck` exit 0（client/server/scripts 三段）。
-- AC5：`architecture-ratchet.test.ts` 6/6 绿——oversize 基线按 RECORDED CHANGE 刷新（`server/shared/tests/architecture-ratchet.baseline.json` 的 note 段落记录本任务 5 个文件与 fork 点 develop 既有读数）；`server-import-cycle-budget.test.ts` 在 develop 上已红：`modules/providers/dsh-settings` 目录 SCC（commit `8646ec7e0` 引入，由 `gap-routine-architecture-analysis-cycle-providers-dsh-settings-dsh-services`（status done）认领但未落地），本 delta 未新增 import 边/环 —— 该腿外部阻塞，标（待外部）。
+- AC5：`architecture-ratchet.test.ts` 6/6 绿——oversize 基线按 RECORDED CHANGE 刷新（`server/shared/tests/architecture-ratchet.baseline.json` 的 note 段落记录本任务 5 个文件与 fork 点 develop 既有读数）；`server-import-cycle-budget.test.ts` 在合并最新 develop 后全绿（见下节）。
 - AC6 负控制：把仓储 UPDATE 的 `mode_source = ?` 赋值去掉（只写 `permission_mode`），`codebuddy-mode-source.test.ts` 显式臂红（`pass 3 / fail 1`，`modeSource` 读回 null）；恢复后 4/4 绿。变异 diff：`- SET permission_mode = ?, mode_source = ?` → `+ SET permission_mode = ?`，`.run(permissionMode, source, sessionId)` → `.run(permissionMode, sessionId)`。
 
 ### DoD（真实 app 隔离实例，端口 9709，私有 state dir `tmp/iso-mode-source`）
@@ -79,7 +79,17 @@ depends_on: []
   - explicit（回放 default）：`[tool-permission] ASK tool=Bash mode=default reason={"type":"default"} message="Approval required for Bash" command="echo mode-source-explicit-arm"` —— session `01a26353-ce7f-…` 恰 1 条，审批契约保留。
 - 页面截图：`tmp/iso-mode-source/evidence/legacy-session.png`（恢复后的 legacy 会话，显示 Bash 命令与运行结果）；DB 前后行与 API 回包原文见 `tmp/iso-mode-source/evidence/run.log`。
 
-该轴仍暗,理由:本 delta 只加 DB 列/仓储命令/薄路由与 capability facet，不产生新的 archguard 包级 L_D/L_G 读数（无新包、无新环；import-cycle 红为 develop 既有 dsh-settings 环）。
+### 2026-12-12 续做轮（exited-not-landed 后重入）
+
+上一轮 fan-in 的 `suite: incomplete suite (585/585 files)` 根因是**过期合并**，不是本 delta 的代码：`suite-watchdog` 因 `claude-resident-permissions.test.ts` 的 control-plane 腿挂起而 silence-abort（该腿 `answerApproval` 返回 `FORBIDDEN`：`assertSessionAccess` 已要求会话行，而旧测试夹具不种行）。develop 的 `ed1654bff` / `d2c98edc0` 已经种好会话行并修正注释；本工作树此前的 merge 基（`b45f06ade`）早于这两个提交。合并最新 develop（merge commit `39426a2bf`）后该文件 2/2 绿，测试自身 270s 挂起消失。
+
+- 合并冲突只落在 `server/shared/tests/architecture-ratchet.baseline.json`：按 REPO 规则做语义合并——note 取 develop 全文 + 追加本任务 RECORDED CHANGE 段落；条目以 develop 为基，本任务 5 个文件取本分支读数；`provider.routes.ts` 双侧都改（本任务 repair route + develop approval route），合并后实测 **1296**（HEAD 1277 / develop 1266），已按 RECORDED CHANGE 上调基线并在 note 里写明「union measures 1296」。
+- AC5 重测：`architecture-ratchet.test.ts` → `tests 6 / pass 6 / fail 0`（含 AC1 真实树、AC3 五个维度的 +1 变异红、AC4 下调绿）；`server-import-cycle-budget.test.ts` → 全绿（manifest `extra=[]`；原先 develop 上的 dsh-settings 目录环已随 `list/dsh/` 重组消失，本 delta 未新增 import 边/环）。AC5 的两条腿均有真实读数，因此勾选。
+- 兄弟形状 pin 随契约更新（syscall 级断言发现于合并后全量重跑）：`migrations-ensure-columns.test.ts` 的 `EXPECTED_SHAPE.sessions` 与 `DROPPED_COLUMNS.sessions` 增 `mode_source`（fresh/old DB 两条臂都断言补列与值不变）；`codebuddy-frontend.test.ts` 的 proposal §6 矩阵增 `residentPermissionMode: 'bypassPermissions'`。commit `a341f714e`。
+- 合并后重跑读数：任务声明 scoped 文件 110/110 绿（含 `codebuddy-resident-selection` 6、`codebuddy-permission-bridge` 12、`provider-models.service`/`codex-*` 50、`provider.routes` 10、`chat-permission-mode` 6、`mcp-session-*` 22）；旧全量里曾红的 13 个文件按序重跑 61/61 绿（含 `claude-resident-permissions`、`dsh-permission-bridge`、`session-hosts/*`、`cloudpit-goal-exit-gate`、`server-import-cycle-budget`）；`dsh-real-app-acceptance` + `model-gateway-end-to-end` → `tests 9 / pass 8 / fail 0`（1 skipped，退出码 0）；`npm run typecheck` exit 0。
+- `migrations-ensure-columns.test.ts` 4 文件合并跑：`tests 23 / pass 23 / fail 0`（含本任务 `codebuddy-mode-source` 4/4 与 `sessions.db.integration` 12/12）。
+
+该轴仍暗,理由:本 delta 只加 DB 列/仓储命令/薄路由与 capability facet，不产生新的 archguard 包级 L_D/L_G 读数（无新包、无新环；import-cycle 在合并后 develop 上全绿）。
 
 ## Touches
 
@@ -88,6 +98,7 @@ depends_on: []
 - server/modules/database/schema.ts
 - server/modules/database/repositories/sessions/sessions.db.ts
 - server/modules/database/tests/sessions.db.integration.test.ts
+- server/modules/database/tests/migrations-ensure-columns.test.ts
 - server/modules/providers/services/provider-models.service.ts
 - server/modules/providers/services/sessions.service.ts
 - server/modules/providers/services/provider-capabilities.service.ts
@@ -95,6 +106,7 @@ depends_on: []
 - server/modules/providers/services/runtime/session-model-resolver.ts
 - server/modules/providers/provider.routes.ts
 - server/modules/providers/tests/codebuddy-mode-source.test.ts (new)
+- server/modules/providers/tests/codebuddy-frontend.test.ts
 - server/shared/types/provider-launch.ts
 - server/shared/tests/architecture-ratchet.baseline.json (RECORDED CHANGE)
 - scripts/suite-duration-baseline.tsv (new test file)

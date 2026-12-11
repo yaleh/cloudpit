@@ -18,6 +18,18 @@ export type AppTab = 'chat' | 'files' | 'shell' | 'git' | 'tasks' | 'quay' | 'ar
 export type SessionLifecycleMode = 'per-run' | 'resident';
 
 /**
+ * Where a session's recorded permission mode came from.
+ *
+ * `explicit` means the user picked it in the composer and a send recorded it;
+ * `inherited` means a resident launch/restore recorded a posture the session
+ * never chose; `legacy` means the row predates provenance tracking. The restore
+ * notice offers an exit only for the latter two. Mirrors the server's
+ * `SessionPermissionModeSource`; `wireContractTypeSync` reads both declarations,
+ * so renaming a member on one side reds the run.
+ */
+export type SessionPermissionModeSource = 'explicit' | 'inherited' | 'legacy';
+
+/**
  * What the provider capability matrix says about one provider's session
  * lifecycle, as the new-session switch needs it.
  *
