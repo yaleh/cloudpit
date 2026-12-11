@@ -1,0 +1,786 @@
+{
+  "task": "gap-codebuddy-official-logo",
+  "asset": {
+    "assetPath": "src/shared/ui/logos/codebuddy-official.png",
+    "kind": "png",
+    "sha256": "3628c1891ff84443439bb1905b81a816367b3e994e9de4ee4a3baeb0bc9ab314",
+    "bytes": 23433,
+    "intrinsic": {
+      "width": 150,
+      "height": 150,
+      "viewBox": "n/a (raster PNG; intrinsic size read from the IHDR chunk)"
+    },
+    "provenance": {
+      "retrievedAt": "2026-12-11",
+      "selectedBranch": "png-fallback",
+      "brandCentreAssetUrl": "assets/codebuddy-icon.svg (published brand-centre standalone symbol; not reachable from this environment)",
+      "brandCentreAttempt": {
+        "primaryAssetUrl": "assets/codebuddy-icon.svg",
+        "pagesProbed": [
+          "https://www.codebuddy.ai/ (HTTP 200; SPA homepage, no brand-centre route)",
+          "https://www.codebuddy.ai/brand (HTTP 404)",
+          "https://www.codebuddy.ai/brand-center (HTTP 404)",
+          "https://www.codebuddy.ai/press (HTTP 404)",
+          "https://www.codebuddy.ai/assets/codebuddy-icon.svg (HTTP 404)",
+          "https://www.codebuddy.cn/ (HTTP 200; no brand-centre link)",
+          "https://www.codebuddy.ai/docs/ (HTTP 200; product docs, no brand assets)"
+        ],
+        "outcome": "The published CodeBuddy brand centre / design-guideline page and its assets/codebuddy-icon.svg were not retrievable. Per AC1's documented fallback the local vendor CLI package's icon.png is selected instead; the unreachable primary source is recorded, not claimed as landed."
+      },
+      "sourcePackage": "@tencent-ai/codebuddy-code",
+      "sourcePackageVersion": "2.190.0",
+      "sourcePath": "vendor/assets/icon.png",
+      "sourcePackageRoot": "/home/yale/.nvm/versions/node/v24.21.0/lib/node_modules/@tencent-ai/codebuddy-code",
+      "fallbackReason": "AC1 fallback branch: the brand centre's assets/codebuddy-icon.svg could not be reliably obtained, so the vendor CLI's shipped official icon.png (150x150, SHA256 3628c1891ff84443439bb1905b81a816367b3e994e9de4ee4a3baeb0bc9ab314) was copied byte-for-byte. Only the selected resource is committed; the pwa-icon.svg / logo.svg alternates were inspected and not shipped.",
+      "independentGraphic": true,
+      "independentGraphicNote": "icon.png is the standalone rounded-tile product icon (purple #3411DB-family container with the buddy cat mark), not the 873x612 wordmark lockup (dist/web-ui/logo.svg) and not the dark monochrome pwa tile (dist/web-ui/pwa-icon.svg).",
+      "license": "Package metadata: SEE LICENSE IN README.md (@tencent-ai/codebuddy-code 2.190.0, homepage https://cnb.cool/codebuddy/codebuddy-code). Brand use follows the published CodeBuddy guidance to use the symbol unaltered: do not change its colours, do not stretch or squash it, do not recolour or redraw it, and keep the brand colours on dark surfaces.",
+      "attribution": "CodeBuddy product mark © Tencent / CodeBuddy. Source: @tencent-ai/codebuddy-code@2.190.0 vendor/assets/icon.png; copied unmodified into this repository for provider identification."
+    }
+  },
+  "verification": {
+    "baseCommit": "05de616d255328a381424152881188b191aea59e",
+    "implementationCommit": "898f5c421319604bfd54e859c09c59d7a9e6959a",
+    "environment": {
+      "worktree": "/data/home/yale/work/claudecodeui-worktrees/gap-codebuddy-official-logo",
+      "app": "Vite dev server (worktree source, in-process createServer) on http://127.0.0.1:5198 proxying a throwaway isolated Cloudpit server on http://127.0.0.1:33191",
+      "isolatedInstance": "scripts/isolated-instance.sh start with ISOLATED_INSTANCE_SOURCE_DB=$HOME/.cloudpit/auth.db; better-sqlite3 backup copy, residentRestore disabled. The onboarding inspection flipped the copied user has_completed_onboarding to 0 and restored it to 1; the live DB was never written.",
+      "session": "cb4cc44a-3600-4719-b042-419b3ab5536f",
+      "browser": "Playwright 1.63.0 Chromium (headless), desktop viewport 1440x900; mobile session-options dialog viewport 390x844",
+      "note": "CI=true is required for the in-process Vite dev server: without it, Vite registers a stdin \"end\" handler that immediately closes the server with /dev/null stdin."
+    },
+    "commands": [
+      {
+        "name": "typecheck",
+        "command": "npm run typecheck",
+        "exitCode": 0,
+        "output": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p server/tsconfig.json && tsc --noEmit -p scripts/tsconfig.json (no diagnostics)"
+      },
+      {
+        "name": "client-test",
+        "command": "npx vitest run src/shared/tests/codebuddy-descriptor.test.tsx",
+        "exitCode": 0,
+        "output": "Test Files 1 passed (1); Tests 7 passed (7); Duration 981ms",
+        "testFiles": 1,
+        "testsPassed": 7,
+        "testsFailed": 0
+      },
+      {
+        "name": "browser-harness",
+        "command": "CI=true SERVER_PORT=33191 VITE_PORT=5198 VITE_CACHE_DIR=/tmp/cb-logo-vite-cache node tmp/verify-cb-logo.mjs (throwaway harness, not shipped)",
+        "exitCode": 0,
+        "output": "light and dark: 5/5 positions pass all verdicts (assertionsFailed []); mobile session-options 20px passes; onboarding renders no CodeBuddy mark (expected gap)"
+      },
+      {
+        "name": "negative-control-old-component",
+        "command": "old hand-drawn CodebuddyLogo in place -> npx vitest run src/shared/tests/codebuddy-descriptor.test.tsx",
+        "exitCode": 1,
+        "output": "Tests 4 failed | 3 passed; (b)/AC2/AC3/AC6 red: \"the mark is the shipped official image asset\", \"the codebuddy mark is an image element\""
+      },
+      {
+        "name": "negative-control-old-without-asset",
+        "command": "old hand-drawn CodebuddyLogo + codebuddy-official.png absent -> npx vitest run src/shared/tests/codebuddy-descriptor.test.tsx",
+        "exitCode": 1,
+        "output": "Tests 5 failed | 2 passed; AC1 red: ENOENT codebuddy-official.png"
+      },
+      {
+        "name": "negative-control-filter-mutation",
+        "command": "shipped component + style={{ filter: \"invert(1)\" }} -> npx vitest run src/shared/tests/codebuddy-descriptor.test.tsx",
+        "exitCode": 1,
+        "output": "Tests 3 failed | 4 passed; AC2/AC3/AC6 red: \"the artwork is not filtered\", \"the implementation applies no colour-altering filter\""
+      },
+      {
+        "name": "negative-control-filter-browser",
+        "command": "same filter mutation -> CI=true ... node tmp/verify-cb-logo.mjs",
+        "exitCode": 0,
+        "output": "light and dark: every position reports computed filter=invert(1) and noFilter=false (5/5 assertionsFailed per theme), while the harness JSON records the red readings"
+      },
+      {
+        "name": "restored-green",
+        "command": "restored component -> npx vitest run src/shared/tests/codebuddy-descriptor.test.tsx",
+        "exitCode": 0,
+        "output": "Test Files 1 passed (1); Tests 7 passed (7)"
+      }
+    ],
+    "changedPaths": {
+      "base": "05de616d255328a381424152881188b191aea59e",
+      "implementationDiff": [
+        "src/shared/ui/logos/CodebuddyLogo.tsx",
+        "src/shared/ui/logos/codebuddy-official.png",
+        "src/shared/tests/codebuddy-descriptor.test.tsx",
+        "docs/evidence/gap-codebuddy-official-logo.json"
+      ],
+      "evidenceCommitPaths": [
+        "docs/evidence/gap-codebuddy-official-logo.json",
+        "tmp/codebuddy-official-logo-light-small.png",
+        "tmp/codebuddy-official-logo-dark-small.png",
+        "tmp/codebuddy-official-logo-light-large.png",
+        "tmp/codebuddy-official-logo-dark-large.png"
+      ],
+      "touches": [
+        "src/shared/ui/logos/CodebuddyLogo.tsx",
+        "src/shared/ui/logos/codebuddy-official.png",
+        "src/shared/tests/codebuddy-descriptor.test.tsx",
+        "docs/evidence/gap-codebuddy-official-logo.json",
+        "tmp/codebuddy-official-logo-light-small.png",
+        "tmp/codebuddy-official-logo-dark-small.png",
+        "tmp/codebuddy-official-logo-light-large.png",
+        "tmp/codebuddy-official-logo-dark-large.png"
+      ],
+      "outOfTouches": [],
+      "note": "The PNG fallback branch is the selected resource; the task Touches line for codebuddy-official.svg is the SVG branch and is declared alongside the .png line through the task ABI. The final pre-exit anti-drift Touches check against develop is the last gate."
+    },
+    "uiScenarios": {
+      "reviewed": [
+        "cockpit-knowledge-application.json",
+        "cockpit-session-start-settings.json",
+        "codebuddy-new-session.json",
+        "codex-provider-import.json",
+        "codex-provider-settings.json",
+        "cost-panel-cache-ratio.json",
+        "project-row-session-open.json",
+        "quay-session-mentions.json",
+        "session-activity-restart.json",
+        "session-edit-continuity.json"
+      ],
+      "applicable": [],
+      "reason": "None of the published scenarios asserts a provider mark's artwork, size, ratio, theme or computed style. codebuddy-new-session.json is the closest (it drives the CodeBuddy provider/model picker) but its readings are the picker data-model attributes, not the logo; running it would not test this change. The real-browser matrix above is the evidence."
+    },
+    "negativeControls": {
+      "oldComponent": "Tests 4 failed | 3 passed; AC2/AC3 red on the pre-change hand-drawn SVG.",
+      "oldComponentWithoutAsset": "Tests 5 failed | 2 passed; AC1 red with ENOENT on the official asset.",
+      "filterMutationUnit": "Tests 3 failed | 4 passed; AC2/AC3 red on filter/currentColor source and rendered markup.",
+      "filterMutationBrowser": "Every 12/14/16/20(settings 24) position in both themes reported computed filter=invert(1), noFilter=false; the commit restores filter=none and all verdicts pass.",
+      "restored": "Tests 7 passed (7); browser harness assertionsFailed [] for both themes."
+    },
+    "drifts": {
+      "adr007": [
+        "L_G archguard: not run for this task — the change adds one leaf UI asset and rewrites one leaf component; it does not alter module/package relations."
+      ]
+    }
+  },
+  "browser": {
+    "baseUrl": "http://127.0.0.1:5198",
+    "sessionId": "cb4cc44a-3600-4719-b042-419b3ab5536f",
+    "generatedAt": "2026-12-11T03:12:05.494Z",
+    "viewports": {
+      "desktop": "1440x900",
+      "mobile": "390x844"
+    },
+    "screenshots": {
+      "lightSmall": "tmp/codebuddy-official-logo-light-small.png",
+      "darkSmall": "tmp/codebuddy-official-logo-dark-small.png",
+      "lightLarge": "tmp/codebuddy-official-logo-light-large.png",
+      "darkLarge": "tmp/codebuddy-official-logo-dark-large.png"
+    },
+    "reproduction": [
+      "Start the isolated server: ISOLATED_INSTANCE_STATE_DIR=<worktree>/tmp/iso-cb-logo ISOLATED_INSTANCE_SOURCE_DB=$HOME/.cloudpit/auth.db ISOLATED_INSTANCE_PORT=33191 ISOLATED_INSTANCE_SERVER_ENTRY=<develop checkout>/dist-server/server/index.js bash scripts/isolated-instance.sh start.",
+      "Run the throwaway harness: CI=true SERVER_PORT=33191 VITE_PORT=5198 VITE_CACHE_DIR=/tmp/cb-logo-vite-cache node tmp/verify-cb-logo.mjs. It starts Vite in-process, seeds localStorage auth-token and device-settings{theme}, then drives the browser.",
+      "Desktop: open /session/<codebuddy session>; read the 12px mark in the project session rows, 16px in the WorkspaceTitle header, and the 24px assistant-message header avatar.",
+      "14px: switch to Conversations, type \"pwd\" into input.nav-search-input, read the codebuddy result mark (h-3.5 w-3.5).",
+      "Settings 24px: click [data-testid=open-settings], [data-settings-tab=agents], [data-settings-agent=codebuddy]; read img.object-contain.h-6.w-6.",
+      "Mobile 20px: 390x844, open /session/<id>, click button[aria-label=\"Open menu\"], click the CodeBuddy row's \"Session options for ...\" button, read img.object-contain.h-5.w-5 inside [role=dialog].",
+      "Onboarding: flip the copied user has_completed_onboarding to 0, reload /, click Next past the git step, read the agent cards (no CodeBuddy mark), then restore the flag to 1."
+    ],
+    "themes": {
+      "light": {
+        "documentClassDark": false,
+        "positions": {
+          "sidebar-session-12": {
+            "position": "sidebar-session-12",
+            "description": "Sidebar project session rows (SidebarSessionItem) — 12px size class",
+            "found": true,
+            "selector": "img.object-contain.h-3.w-3",
+            "src": "/src/shared/ui/logos/codebuddy-official.png",
+            "alt": "CodeBuddy",
+            "ariaLabel": "CodeBuddy",
+            "role": "img",
+            "loaded": true,
+            "naturalSize": [
+              150,
+              150
+            ],
+            "boxSize": [
+              12,
+              12
+            ],
+            "clientSize": [
+              12,
+              12
+            ],
+            "intrinsicRatio": 1,
+            "boxRatio": 1,
+            "ratioDelta": 0,
+            "objectFit": "contain",
+            "filter": "none",
+            "mixBlendMode": "normal",
+            "opacity": "1",
+            "color": "rgb(13, 11, 8)",
+            "ancestorFilters": [],
+            "ancestorBlendModes": [],
+            "ancestorColorClasses": [],
+            "insideHeader": false,
+            "insideChatMessage": false,
+            "parentTestId": null,
+            "documentClass": "",
+            "verdict": {
+              "namedCodeBuddy": true,
+              "loadedNonEmpty": true,
+              "noFilter": true,
+              "noAncestorFilter": true,
+              "squareIntrinsic": true,
+              "noStretchOrCrop": true,
+              "contain": true
+            }
+          },
+          "workspace-title-16": {
+            "position": "workspace-title-16",
+            "description": "WorkspaceTitle header — 16px size class",
+            "found": true,
+            "selector": "img.object-contain.h-4.w-4",
+            "src": "/src/shared/ui/logos/codebuddy-official.png",
+            "alt": "CodeBuddy",
+            "ariaLabel": "CodeBuddy",
+            "role": "img",
+            "loaded": true,
+            "naturalSize": [
+              150,
+              150
+            ],
+            "boxSize": [
+              16,
+              16
+            ],
+            "clientSize": [
+              16,
+              16
+            ],
+            "intrinsicRatio": 1,
+            "boxRatio": 1,
+            "ratioDelta": 0,
+            "objectFit": "contain",
+            "filter": "none",
+            "mixBlendMode": "normal",
+            "opacity": "1",
+            "color": "rgb(13, 11, 8)",
+            "ancestorFilters": [],
+            "ancestorBlendModes": [],
+            "ancestorColorClasses": [],
+            "insideHeader": true,
+            "insideChatMessage": false,
+            "parentTestId": null,
+            "documentClass": "",
+            "verdict": {
+              "namedCodeBuddy": true,
+              "loadedNonEmpty": true,
+              "noFilter": true,
+              "noAncestorFilter": true,
+              "squareIntrinsic": true,
+              "noStretchOrCrop": true,
+              "contain": true
+            }
+          },
+          "chat-message-header-24": {
+            "position": "chat-message-header-24",
+            "description": "MessageComponent assistant message header — 24x24 content box (h-full w-full in an h-8 w-8 p-1 bubble)",
+            "found": true,
+            "selector": "img.object-contain.h-full.w-full",
+            "src": "/src/shared/ui/logos/codebuddy-official.png",
+            "alt": "CodeBuddy",
+            "ariaLabel": "CodeBuddy",
+            "role": "img",
+            "loaded": true,
+            "naturalSize": [
+              150,
+              150
+            ],
+            "boxSize": [
+              24,
+              24
+            ],
+            "clientSize": [
+              24,
+              24
+            ],
+            "intrinsicRatio": 1,
+            "boxRatio": 1,
+            "ratioDelta": 0,
+            "objectFit": "contain",
+            "filter": "none",
+            "mixBlendMode": "normal",
+            "opacity": "1",
+            "color": "rgb(13, 11, 8)",
+            "ancestorFilters": [],
+            "ancestorBlendModes": [],
+            "ancestorColorClasses": [],
+            "insideHeader": false,
+            "insideChatMessage": true,
+            "parentTestId": null,
+            "documentClass": "",
+            "verdict": {
+              "namedCodeBuddy": true,
+              "loadedNonEmpty": true,
+              "noFilter": true,
+              "noAncestorFilter": true,
+              "squareIntrinsic": true,
+              "noStretchOrCrop": true,
+              "contain": true
+            }
+          },
+          "sidebar-search-14": {
+            "position": "sidebar-search-14",
+            "description": "Sidebar Conversations search results — 14px size class",
+            "found": true,
+            "selector": "img.object-contain.h-3.5.w-3.5",
+            "src": "/src/shared/ui/logos/codebuddy-official.png",
+            "alt": "CodeBuddy",
+            "ariaLabel": "CodeBuddy",
+            "role": "img",
+            "loaded": true,
+            "naturalSize": [
+              150,
+              150
+            ],
+            "boxSize": [
+              14,
+              14
+            ],
+            "clientSize": [
+              14,
+              14
+            ],
+            "intrinsicRatio": 1,
+            "boxRatio": 1,
+            "ratioDelta": 0,
+            "objectFit": "contain",
+            "filter": "none",
+            "mixBlendMode": "normal",
+            "opacity": "1",
+            "color": "rgb(13, 11, 8)",
+            "ancestorFilters": [],
+            "ancestorBlendModes": [],
+            "ancestorColorClasses": [],
+            "insideHeader": false,
+            "insideChatMessage": false,
+            "parentTestId": null,
+            "documentClass": "",
+            "verdict": {
+              "namedCodeBuddy": true,
+              "loadedNonEmpty": true,
+              "noFilter": true,
+              "noAncestorFilter": true,
+              "squareIntrinsic": true,
+              "noStretchOrCrop": true,
+              "contain": true
+            }
+          },
+          "settings-account-24": {
+            "position": "settings-account-24",
+            "description": "Settings → Agents → CodeBuddy → Account (AccountContent) — 24px size class",
+            "found": true,
+            "selector": "img.object-contain.h-6.w-6",
+            "src": "/src/shared/ui/logos/codebuddy-official.png",
+            "alt": "CodeBuddy",
+            "ariaLabel": "CodeBuddy",
+            "role": "img",
+            "loaded": true,
+            "naturalSize": [
+              150,
+              150
+            ],
+            "boxSize": [
+              24,
+              24
+            ],
+            "clientSize": [
+              24,
+              24
+            ],
+            "intrinsicRatio": 1,
+            "boxRatio": 1,
+            "ratioDelta": 0,
+            "objectFit": "contain",
+            "filter": "none",
+            "mixBlendMode": "normal",
+            "opacity": "1",
+            "color": "rgb(13, 11, 8)",
+            "ancestorFilters": [],
+            "ancestorBlendModes": [],
+            "ancestorColorClasses": [],
+            "insideHeader": false,
+            "insideChatMessage": false,
+            "parentTestId": null,
+            "documentClass": "",
+            "verdict": {
+              "namedCodeBuddy": true,
+              "loadedNonEmpty": true,
+              "noFilter": true,
+              "noAncestorFilter": true,
+              "squareIntrinsic": true,
+              "noStretchOrCrop": true,
+              "contain": true
+            }
+          }
+        },
+        "assertionsFailed": [],
+        "pageErrors": [
+          "Failed to load resource: the server responded with a status of 403 ()",
+          "Failed to load resource: the server responded with a status of 403 ()",
+          "Failed to load resource: the server responded with a status of 403 ()",
+          "Failed to load resource: the server responded with a status of 403 ()",
+          "Warning: validateDOMNesting(...): %s cannot appear as a descendant of <%s>.%s <button> button \n    at button\n    at _c (http://127.0.0.1:5198/src/shared/ui/Button.tsx:46:11)\n    at div\n    at ActionMenu (http://127.0.0.1:5198/src/shared/ui/ActionMenu.tsx:24:3)\n    at SidebarProjectActionsMenuBody (http://127.0.0.1:5198/src/modules/sidebar/projects/SidebarProjectActionsMenu.tsx:24:3)\n    at RoutedSidebarProjectActionsMenu (http://127.0.0.1:5198/src/modules/sidebar/projects/SidebarProjectActionsMenu.tsx:111:20)\n    at SidebarProjectActionsMenu (http://127.0.0.1:5198/src/modules/sidebar/projects/SidebarProjectActionsMenu.tsx:134:20)\n    at div\n    at div\n    at button\n    at _c (http://127.0.0.1:5198/src/shared/ui/Button.tsx:46:11)\n    at div\n    at div\n    at SidebarProjectItem (http://127.0.0.1:5198/src/modules/sidebar/projects/SidebarProjectItem.tsx:117:3)\n    at div\n    at SidebarProjectList (http://127.0.0.1:5198/src/modules/sidebar/projects/SidebarProjectList.tsx:28:3)\n    at div\n    at div\n    at _c (http://127.0.0.1:5198/src/shared/ui/ScrollArea.tsx:20:11)\n    at div\n    at SidebarContent (http://127.0.0.1:5198/src/modules/sidebar/SidebarContent.tsx:84:3)\n    at Sidebar (http://127.0.0.1:5198/src/modules/sidebar/Sidebar.tsx:31:3)\n    at div\n    at ProjectSidebarRegion (http://127.0.0.1:5198/src/modules/project-workspace/ProjectSidebarRegion.tsx:23:3)\n    at CockpitColumnProvider (http://127.0.0.1:5198/src/modules/cockpit/workspace/CockpitColumn.tsx:35:41)\n    at TranscriptExportProvider (http://127.0.0.1:5198/src/shared/context/TranscriptExportContext.tsx:26:44)\n    at div\n    at ProjectWorkspaceShell (http://127.0.0.1:5198/src/modules/project-workspace/ProjectWorkspaceShell.tsx:25:3)\n    at OptimisticSessionProvider (http://127.0.0.1:5198/src/shared/context/OptimisticSessionContext.tsx:21:3)\n    at ProjectsStateProvider (http://127.0.0.1:5198/src/modules/project-workspace/context/ProjectsStateContext.tsx:27:3)\n    at ProjectWorkspaceRouteContent (http://127.0.0.1:5198/src/modules/project-workspace/ProjectWorkspaceRoute.tsx:51:20)\n    at PaletteOpsProvider (http://127.0.0.1:5198/src/modules/command-palette/context/PaletteOpsContext.tsx:27:38)\n    at SessionProtectionProvider (http://127.0.0.1:5198/src/shared/context/SessionProtectionContext.tsx:71:45)\n    at ProjectWorkspaceRoute\n    at RenderedRoute (http://127.0.0.1:5198/@fs/tmp/cb-logo-vite-cache/deps/react-router-dom.js?v=60ce1b46:4088:5)\n    at Routes (http://127.0.0.1:5198/@fs/tmp/cb-logo-vite-cache/deps/react-router-dom.js?v=60ce1b46:4558:5)\n    at Router (http://127.0.0.1:5198/@fs/tmp/cb-logo-vite-cache/deps/react-router-dom.js?v=60ce1b46:4501:15)\n    at BrowserRouter (http://127.0.0.1:5198/@fs/tmp/cb-logo-vite-cache/deps/react-router-dom.js?v=60ce1b46:5247:5)\n    at ProtectedRoute (http://127.0.0.1:5198/src/modules/auth/ProtectedRoute.tsx:28:42)\n    at TaskMasterProvider (http://127.0.0.1:5198/src/modules/task-master/context/TaskMasterContext.tsx:58:38)\n    at TasksSettingsProvider (http://127.0.0.1:5198/src/modules/task-master/context/TasksSettingsContext.tsx:46:41)\n    at PluginsProvider (http://127.0.0.1:5198/src/modules/plugins/context/PluginsContext.tsx:30:35)\n    at WebSocketProvider (http://127.0.0.1:5198/src/shared/context/WebSocketContext.tsx:178:37)\n    at AuthenticatedWebSocket (http://127.0.0.1:5198/src/App.tsx:107:35)\n    at AuthProvider (http://127.0.0.1:5198/src/modules/auth/context/AuthContext.tsx:68:32)\n    at UiPreferencesProvider (http://127.0.0.1:5198/src/shared/context/UiPreferencesContext.tsx:26:41)\n    at ThemeProvider (http://127.0.0.1:5198/src/shared/context/ThemeContext.tsx:34:33)\n    at I18nextProvider (http://127.0.0.1:5198/@fs/tmp/cb-logo-vite-cache/deps/react-i18next.js?v=60ce1b46:1467:3)\n    at App",
+          "Failed to load resource: the server responded with a status of 403 ()",
+          "Failed to load resource: the server responded with a status of 403 ()",
+          "Failed to load resource: the server responded with a status of 403 ()",
+          "Failed to load resource: the server responded with a status of 403 ()",
+          "Warning: validateDOMNesting(...): %s cannot appear as a descendant of <%s>.%s <button> button \n    at button\n    at _c (http://127.0.0.1:5198/src/shared/ui/Button.tsx:46:11)\n    at div\n    at ActionMenu (http://127.0.0.1:5198/src/shared/ui/ActionMenu.tsx:24:3)\n    at SidebarProjectActionsMenuBody (http://127.0.0.1:5198/src/modules/sidebar/projects/SidebarProjectActionsMenu.tsx:24:3)\n    at RoutedSidebarProjectActionsMenu (http://127.0.0.1:5198/src/modules/sidebar/projects/SidebarProjectActionsMenu.tsx:111:20)\n    at SidebarProjectActionsMenu (http://127.0.0.1:5198/src/modules/sidebar/projects/SidebarProjectActionsMenu.tsx:134:20)\n    at div\n    at div\n    at button\n    at _c (http://127.0.0.1:5198/src/shared/ui/Button.tsx:46:11)\n    at div\n    at div\n    at SidebarProjectItem (http://127.0.0.1:5198/src/modules/sidebar/projects/SidebarProjectItem.tsx:117:3)\n    at div\n    at SidebarProjectList (http://127.0.0.1:5198/src/modules/sidebar/projects/SidebarProjectList.tsx:28:3)\n    at div\n    at div\n    at _c (http://127.0.0.1:5198/src/shared/ui/ScrollArea.tsx:20:11)\n    at div\n    at SidebarContent (http://127.0.0.1:5198/src/modules/sidebar/SidebarContent.tsx:84:3)\n    at Sidebar (http://127.0.0.1:5198/src/modules/sidebar/Sidebar.tsx:31:3)\n    at div\n    at ProjectSidebarRegion (http://127.0.0.1:5198/src/modules/project-workspace/ProjectSidebarRegion.tsx:23:3)\n    at CockpitColumnProvider (http://127.0.0.1:5198/src/modules/cockpit/workspace/CockpitColumn.tsx:35:41)\n    at TranscriptExportProvider (http://127.0.0.1:5198/src/shared/context/TranscriptExportContext.tsx:26:44)\n    at div\n    at ProjectWorkspaceShell (http://127.0.0.1:5198/src/modules/project-workspace/ProjectWorkspaceShell.tsx:25:3)\n    at OptimisticSessionProvider (http://127.0.0.1:5198/src/shared/context/OptimisticSessionContext.tsx:21:3)\n    at ProjectsStateProvider (http://127.0.0.1:5198/src/modules/project-workspace/context/ProjectsStateContext.tsx:27:3)\n    at ProjectWorkspaceRouteContent (http://127.0.0.1:5198/src/modules/project-workspace/ProjectWorkspaceRoute.tsx:51:20)\n    at PaletteOpsProvider (http://127.0.0.1:5198/src/modules/command-palette/context/PaletteOpsContext.tsx:27:38)\n    at SessionProtectionProvider (http://127.0.0.1:5198/src/shared/context/SessionProtectionContext.tsx:71:45)\n    at ProjectWorkspaceRoute\n    at RenderedRoute (http://127.0.0.1:5198/@fs/tmp/cb-logo-vite-cache/deps/react-router-dom.js?v=60ce1b46:4088:5)\n    at Routes (http://127.0.0.1:5198/@fs/tmp/cb-logo-vite-cache/deps/react-router-dom.js?v=60ce1b46:4558:5)\n    at Router (http://127.0.0.1:5198/@fs/tmp/cb-logo-vite-cache/deps/react-router-dom.js?v=60ce1b46:4501:15)\n    at BrowserRouter (http://127.0.0.1:5198/@fs/tmp/cb-logo-vite-cache/deps/react-router-dom.js?v=60ce1b46:5247:5)\n    at ProtectedRoute (http://127.0.0.1:5198/src/modules/auth/ProtectedRoute.tsx:28:42)\n    at TaskMasterProvider (http://127.0.0.1:5198/src/modules/task-master/context/TaskMasterContext.tsx:58:38)\n    at TasksSettingsProvider (http://127.0.0.1:5198/src/modules/task-master/context/TasksSettingsContext.tsx:46:41)\n    at PluginsProvider (http://127.0.0.1:5198/src/modules/plugins/context/PluginsContext.tsx:30:35)\n    at WebSocketProvider (http://127.0.0.1:5198/src/shared/context/WebSocketContext.tsx:178:37)\n    at AuthenticatedWebSocket (http://127.0.0.1:5198/src/App.tsx:107:35)\n    at AuthProvider (http://127.0.0.1:5198/src/modules/auth/context/AuthContext.tsx:68:32)\n    at UiPreferencesProvider (http://127.0.0.1:5198/src/shared/context/UiPreferencesContext.tsx:26:41)\n    at ThemeProvider (http://127.0.0.1:5198/src/shared/context/ThemeContext.tsx:34:33)\n    at I18nextProvider (http://127.0.0.1:5198/@fs/tmp/cb-logo-vite-cache/deps/react-i18next.js?v=60ce1b46:1467:3)\n    at App"
+        ]
+      },
+      "dark": {
+        "documentClassDark": true,
+        "positions": {
+          "sidebar-session-12": {
+            "position": "sidebar-session-12",
+            "description": "Sidebar project session rows (SidebarSessionItem) — 12px size class",
+            "found": true,
+            "selector": "img.object-contain.h-3.w-3",
+            "src": "/src/shared/ui/logos/codebuddy-official.png",
+            "alt": "CodeBuddy",
+            "ariaLabel": "CodeBuddy",
+            "role": "img",
+            "loaded": true,
+            "naturalSize": [
+              150,
+              150
+            ],
+            "boxSize": [
+              12,
+              12
+            ],
+            "clientSize": [
+              12,
+              12
+            ],
+            "intrinsicRatio": 1,
+            "boxRatio": 1,
+            "ratioDelta": 0,
+            "objectFit": "contain",
+            "filter": "none",
+            "mixBlendMode": "normal",
+            "opacity": "1",
+            "color": "rgb(239, 238, 236)",
+            "ancestorFilters": [],
+            "ancestorBlendModes": [],
+            "ancestorColorClasses": [],
+            "insideHeader": false,
+            "insideChatMessage": false,
+            "parentTestId": null,
+            "documentClass": "dark",
+            "verdict": {
+              "namedCodeBuddy": true,
+              "loadedNonEmpty": true,
+              "noFilter": true,
+              "noAncestorFilter": true,
+              "squareIntrinsic": true,
+              "noStretchOrCrop": true,
+              "contain": true
+            }
+          },
+          "workspace-title-16": {
+            "position": "workspace-title-16",
+            "description": "WorkspaceTitle header — 16px size class",
+            "found": true,
+            "selector": "img.object-contain.h-4.w-4",
+            "src": "/src/shared/ui/logos/codebuddy-official.png",
+            "alt": "CodeBuddy",
+            "ariaLabel": "CodeBuddy",
+            "role": "img",
+            "loaded": true,
+            "naturalSize": [
+              150,
+              150
+            ],
+            "boxSize": [
+              16,
+              16
+            ],
+            "clientSize": [
+              16,
+              16
+            ],
+            "intrinsicRatio": 1,
+            "boxRatio": 1,
+            "ratioDelta": 0,
+            "objectFit": "contain",
+            "filter": "none",
+            "mixBlendMode": "normal",
+            "opacity": "1",
+            "color": "rgb(239, 238, 236)",
+            "ancestorFilters": [],
+            "ancestorBlendModes": [],
+            "ancestorColorClasses": [],
+            "insideHeader": true,
+            "insideChatMessage": false,
+            "parentTestId": null,
+            "documentClass": "dark",
+            "verdict": {
+              "namedCodeBuddy": true,
+              "loadedNonEmpty": true,
+              "noFilter": true,
+              "noAncestorFilter": true,
+              "squareIntrinsic": true,
+              "noStretchOrCrop": true,
+              "contain": true
+            }
+          },
+          "chat-message-header-24": {
+            "position": "chat-message-header-24",
+            "description": "MessageComponent assistant message header — 24x24 content box (h-full w-full in an h-8 w-8 p-1 bubble)",
+            "found": true,
+            "selector": "img.object-contain.h-full.w-full",
+            "src": "/src/shared/ui/logos/codebuddy-official.png",
+            "alt": "CodeBuddy",
+            "ariaLabel": "CodeBuddy",
+            "role": "img",
+            "loaded": true,
+            "naturalSize": [
+              150,
+              150
+            ],
+            "boxSize": [
+              24,
+              24
+            ],
+            "clientSize": [
+              24,
+              24
+            ],
+            "intrinsicRatio": 1,
+            "boxRatio": 1,
+            "ratioDelta": 0,
+            "objectFit": "contain",
+            "filter": "none",
+            "mixBlendMode": "normal",
+            "opacity": "1",
+            "color": "rgb(239, 238, 236)",
+            "ancestorFilters": [],
+            "ancestorBlendModes": [],
+            "ancestorColorClasses": [],
+            "insideHeader": false,
+            "insideChatMessage": true,
+            "parentTestId": null,
+            "documentClass": "dark",
+            "verdict": {
+              "namedCodeBuddy": true,
+              "loadedNonEmpty": true,
+              "noFilter": true,
+              "noAncestorFilter": true,
+              "squareIntrinsic": true,
+              "noStretchOrCrop": true,
+              "contain": true
+            }
+          },
+          "sidebar-search-14": {
+            "position": "sidebar-search-14",
+            "description": "Sidebar Conversations search results — 14px size class",
+            "found": true,
+            "selector": "img.object-contain.h-3.5.w-3.5",
+            "src": "/src/shared/ui/logos/codebuddy-official.png",
+            "alt": "CodeBuddy",
+            "ariaLabel": "CodeBuddy",
+            "role": "img",
+            "loaded": true,
+            "naturalSize": [
+              150,
+              150
+            ],
+            "boxSize": [
+              14,
+              14
+            ],
+            "clientSize": [
+              14,
+              14
+            ],
+            "intrinsicRatio": 1,
+            "boxRatio": 1,
+            "ratioDelta": 0,
+            "objectFit": "contain",
+            "filter": "none",
+            "mixBlendMode": "normal",
+            "opacity": "1",
+            "color": "rgb(239, 238, 236)",
+            "ancestorFilters": [],
+            "ancestorBlendModes": [],
+            "ancestorColorClasses": [],
+            "insideHeader": false,
+            "insideChatMessage": false,
+            "parentTestId": null,
+            "documentClass": "dark",
+            "verdict": {
+              "namedCodeBuddy": true,
+              "loadedNonEmpty": true,
+              "noFilter": true,
+              "noAncestorFilter": true,
+              "squareIntrinsic": true,
+              "noStretchOrCrop": true,
+              "contain": true
+            }
+          },
+          "settings-account-24": {
+            "position": "settings-account-24",
+            "description": "Settings → Agents → CodeBuddy → Account (AccountContent) — 24px size class",
+            "found": true,
+            "selector": "img.object-contain.h-6.w-6",
+            "src": "/src/shared/ui/logos/codebuddy-official.png",
+            "alt": "CodeBuddy",
+            "ariaLabel": "CodeBuddy",
+            "role": "img",
+            "loaded": true,
+            "naturalSize": [
+              150,
+              150
+            ],
+            "boxSize": [
+              24,
+              24
+            ],
+            "clientSize": [
+              24,
+              24
+            ],
+            "intrinsicRatio": 1,
+            "boxRatio": 1,
+            "ratioDelta": 0,
+            "objectFit": "contain",
+            "filter": "none",
+            "mixBlendMode": "normal",
+            "opacity": "1",
+            "color": "rgb(239, 238, 236)",
+            "ancestorFilters": [],
+            "ancestorBlendModes": [],
+            "ancestorColorClasses": [],
+            "insideHeader": false,
+            "insideChatMessage": false,
+            "parentTestId": null,
+            "documentClass": "dark",
+            "verdict": {
+              "namedCodeBuddy": true,
+              "loadedNonEmpty": true,
+              "noFilter": true,
+              "noAncestorFilter": true,
+              "squareIntrinsic": true,
+              "noStretchOrCrop": true,
+              "contain": true
+            }
+          }
+        },
+        "assertionsFailed": [],
+        "pageErrors": [
+          "Failed to load resource: the server responded with a status of 403 ()",
+          "Failed to load resource: the server responded with a status of 403 ()",
+          "Failed to load resource: the server responded with a status of 403 ()",
+          "Failed to load resource: the server responded with a status of 403 ()",
+          "Warning: validateDOMNesting(...): %s cannot appear as a descendant of <%s>.%s <button> button \n    at button\n    at _c (http://127.0.0.1:5198/src/shared/ui/Button.tsx:46:11)\n    at div\n    at ActionMenu (http://127.0.0.1:5198/src/shared/ui/ActionMenu.tsx:24:3)\n    at SidebarProjectActionsMenuBody (http://127.0.0.1:5198/src/modules/sidebar/projects/SidebarProjectActionsMenu.tsx:24:3)\n    at RoutedSidebarProjectActionsMenu (http://127.0.0.1:5198/src/modules/sidebar/projects/SidebarProjectActionsMenu.tsx:111:20)\n    at SidebarProjectActionsMenu (http://127.0.0.1:5198/src/modules/sidebar/projects/SidebarProjectActionsMenu.tsx:134:20)\n    at div\n    at div\n    at button\n    at _c (http://127.0.0.1:5198/src/shared/ui/Button.tsx:46:11)\n    at div\n    at div\n    at SidebarProjectItem (http://127.0.0.1:5198/src/modules/sidebar/projects/SidebarProjectItem.tsx:117:3)\n    at div\n    at SidebarProjectList (http://127.0.0.1:5198/src/modules/sidebar/projects/SidebarProjectList.tsx:28:3)\n    at div\n    at div\n    at _c (http://127.0.0.1:5198/src/shared/ui/ScrollArea.tsx:20:11)\n    at div\n    at SidebarContent (http://127.0.0.1:5198/src/modules/sidebar/SidebarContent.tsx:84:3)\n    at Sidebar (http://127.0.0.1:5198/src/modules/sidebar/Sidebar.tsx:31:3)\n    at div\n    at ProjectSidebarRegion (http://127.0.0.1:5198/src/modules/project-workspace/ProjectSidebarRegion.tsx:23:3)\n    at CockpitColumnProvider (http://127.0.0.1:5198/src/modules/cockpit/workspace/CockpitColumn.tsx:35:41)\n    at TranscriptExportProvider (http://127.0.0.1:5198/src/shared/context/TranscriptExportContext.tsx:26:44)\n    at div\n    at ProjectWorkspaceShell (http://127.0.0.1:5198/src/modules/project-workspace/ProjectWorkspaceShell.tsx:25:3)\n    at OptimisticSessionProvider (http://127.0.0.1:5198/src/shared/context/OptimisticSessionContext.tsx:21:3)\n    at ProjectsStateProvider (http://127.0.0.1:5198/src/modules/project-workspace/context/ProjectsStateContext.tsx:27:3)\n    at ProjectWorkspaceRouteContent (http://127.0.0.1:5198/src/modules/project-workspace/ProjectWorkspaceRoute.tsx:51:20)\n    at PaletteOpsProvider (http://127.0.0.1:5198/src/modules/command-palette/context/PaletteOpsContext.tsx:27:38)\n    at SessionProtectionProvider (http://127.0.0.1:5198/src/shared/context/SessionProtectionContext.tsx:71:45)\n    at ProjectWorkspaceRoute\n    at RenderedRoute (http://127.0.0.1:5198/@fs/tmp/cb-logo-vite-cache/deps/react-router-dom.js?v=60ce1b46:4088:5)\n    at Routes (http://127.0.0.1:5198/@fs/tmp/cb-logo-vite-cache/deps/react-router-dom.js?v=60ce1b46:4558:5)\n    at Router (http://127.0.0.1:5198/@fs/tmp/cb-logo-vite-cache/deps/react-router-dom.js?v=60ce1b46:4501:15)\n    at BrowserRouter (http://127.0.0.1:5198/@fs/tmp/cb-logo-vite-cache/deps/react-router-dom.js?v=60ce1b46:5247:5)\n    at ProtectedRoute (http://127.0.0.1:5198/src/modules/auth/ProtectedRoute.tsx:28:42)\n    at TaskMasterProvider (http://127.0.0.1:5198/src/modules/task-master/context/TaskMasterContext.tsx:58:38)\n    at TasksSettingsProvider (http://127.0.0.1:5198/src/modules/task-master/context/TasksSettingsContext.tsx:46:41)\n    at PluginsProvider (http://127.0.0.1:5198/src/modules/plugins/context/PluginsContext.tsx:30:35)\n    at WebSocketProvider (http://127.0.0.1:5198/src/shared/context/WebSocketContext.tsx:178:37)\n    at AuthenticatedWebSocket (http://127.0.0.1:5198/src/App.tsx:107:35)\n    at AuthProvider (http://127.0.0.1:5198/src/modules/auth/context/AuthContext.tsx:68:32)\n    at UiPreferencesProvider (http://127.0.0.1:5198/src/shared/context/UiPreferencesContext.tsx:26:41)\n    at ThemeProvider (http://127.0.0.1:5198/src/shared/context/ThemeContext.tsx:34:33)\n    at I18nextProvider (http://127.0.0.1:5198/@fs/tmp/cb-logo-vite-cache/deps/react-i18next.js?v=60ce1b46:1467:3)\n    at App",
+          "Failed to load resource: the server responded with a status of 403 ()",
+          "Failed to load resource: the server responded with a status of 403 ()",
+          "Failed to load resource: the server responded with a status of 403 ()",
+          "Failed to load resource: the server responded with a status of 403 ()",
+          "Warning: validateDOMNesting(...): %s cannot appear as a descendant of <%s>.%s <button> button \n    at button\n    at _c (http://127.0.0.1:5198/src/shared/ui/Button.tsx:46:11)\n    at div\n    at ActionMenu (http://127.0.0.1:5198/src/shared/ui/ActionMenu.tsx:24:3)\n    at SidebarProjectActionsMenuBody (http://127.0.0.1:5198/src/modules/sidebar/projects/SidebarProjectActionsMenu.tsx:24:3)\n    at RoutedSidebarProjectActionsMenu (http://127.0.0.1:5198/src/modules/sidebar/projects/SidebarProjectActionsMenu.tsx:111:20)\n    at SidebarProjectActionsMenu (http://127.0.0.1:5198/src/modules/sidebar/projects/SidebarProjectActionsMenu.tsx:134:20)\n    at div\n    at div\n    at button\n    at _c (http://127.0.0.1:5198/src/shared/ui/Button.tsx:46:11)\n    at div\n    at div\n    at SidebarProjectItem (http://127.0.0.1:5198/src/modules/sidebar/projects/SidebarProjectItem.tsx:117:3)\n    at div\n    at SidebarProjectList (http://127.0.0.1:5198/src/modules/sidebar/projects/SidebarProjectList.tsx:28:3)\n    at div\n    at div\n    at _c (http://127.0.0.1:5198/src/shared/ui/ScrollArea.tsx:20:11)\n    at div\n    at SidebarContent (http://127.0.0.1:5198/src/modules/sidebar/SidebarContent.tsx:84:3)\n    at Sidebar (http://127.0.0.1:5198/src/modules/sidebar/Sidebar.tsx:31:3)\n    at div\n    at ProjectSidebarRegion (http://127.0.0.1:5198/src/modules/project-workspace/ProjectSidebarRegion.tsx:23:3)\n    at CockpitColumnProvider (http://127.0.0.1:5198/src/modules/cockpit/workspace/CockpitColumn.tsx:35:41)\n    at TranscriptExportProvider (http://127.0.0.1:5198/src/shared/context/TranscriptExportContext.tsx:26:44)\n    at div\n    at ProjectWorkspaceShell (http://127.0.0.1:5198/src/modules/project-workspace/ProjectWorkspaceShell.tsx:25:3)\n    at OptimisticSessionProvider (http://127.0.0.1:5198/src/shared/context/OptimisticSessionContext.tsx:21:3)\n    at ProjectsStateProvider (http://127.0.0.1:5198/src/modules/project-workspace/context/ProjectsStateContext.tsx:27:3)\n    at ProjectWorkspaceRouteContent (http://127.0.0.1:5198/src/modules/project-workspace/ProjectWorkspaceRoute.tsx:51:20)\n    at PaletteOpsProvider (http://127.0.0.1:5198/src/modules/command-palette/context/PaletteOpsContext.tsx:27:38)\n    at SessionProtectionProvider (http://127.0.0.1:5198/src/shared/context/SessionProtectionContext.tsx:71:45)\n    at ProjectWorkspaceRoute\n    at RenderedRoute (http://127.0.0.1:5198/@fs/tmp/cb-logo-vite-cache/deps/react-router-dom.js?v=60ce1b46:4088:5)\n    at Routes (http://127.0.0.1:5198/@fs/tmp/cb-logo-vite-cache/deps/react-router-dom.js?v=60ce1b46:4558:5)\n    at Router (http://127.0.0.1:5198/@fs/tmp/cb-logo-vite-cache/deps/react-router-dom.js?v=60ce1b46:4501:15)\n    at BrowserRouter (http://127.0.0.1:5198/@fs/tmp/cb-logo-vite-cache/deps/react-router-dom.js?v=60ce1b46:5247:5)\n    at ProtectedRoute (http://127.0.0.1:5198/src/modules/auth/ProtectedRoute.tsx:28:42)\n    at TaskMasterProvider (http://127.0.0.1:5198/src/modules/task-master/context/TaskMasterContext.tsx:58:38)\n    at TasksSettingsProvider (http://127.0.0.1:5198/src/modules/task-master/context/TasksSettingsContext.tsx:46:41)\n    at PluginsProvider (http://127.0.0.1:5198/src/modules/plugins/context/PluginsContext.tsx:30:35)\n    at WebSocketProvider (http://127.0.0.1:5198/src/shared/context/WebSocketContext.tsx:178:37)\n    at AuthenticatedWebSocket (http://127.0.0.1:5198/src/App.tsx:107:35)\n    at AuthProvider (http://127.0.0.1:5198/src/modules/auth/context/AuthContext.tsx:68:32)\n    at UiPreferencesProvider (http://127.0.0.1:5198/src/shared/context/UiPreferencesContext.tsx:26:41)\n    at ThemeProvider (http://127.0.0.1:5198/src/shared/context/ThemeContext.tsx:34:33)\n    at I18nextProvider (http://127.0.0.1:5198/@fs/tmp/cb-logo-vite-cache/deps/react-i18next.js?v=60ce1b46:1467:3)\n    at App"
+        ]
+      }
+    },
+    "mobileSessionOptions20": {
+      "clicked": true,
+      "dialog": {
+        "count": 1,
+        "hasCodeBuddy": 1
+      },
+      "reading": {
+        "position": "session-options-20",
+        "description": "Mobile session-options dialog (SidebarSessionItem compact menu) — 20px size class",
+        "found": true,
+        "selector": "img.object-contain.h-5.w-5",
+        "src": "/src/shared/ui/logos/codebuddy-official.png",
+        "alt": "CodeBuddy",
+        "ariaLabel": "CodeBuddy",
+        "role": "img",
+        "loaded": true,
+        "naturalSize": [
+          150,
+          150
+        ],
+        "boxSize": [
+          20,
+          20
+        ],
+        "clientSize": [
+          20,
+          20
+        ],
+        "intrinsicRatio": 1,
+        "boxRatio": 1,
+        "ratioDelta": 0,
+        "objectFit": "contain",
+        "filter": "none",
+        "mixBlendMode": "normal",
+        "opacity": "1",
+        "color": "rgb(13, 11, 8)",
+        "ancestorFilters": [],
+        "ancestorBlendModes": [],
+        "ancestorColorClasses": [],
+        "insideHeader": false,
+        "insideChatMessage": false,
+        "parentTestId": null,
+        "documentClass": "",
+        "verdict": {
+          "namedCodeBuddy": true,
+          "loadedNonEmpty": true,
+          "noFilter": true,
+          "noAncestorFilter": true,
+          "squareIntrinsic": true,
+          "noStretchOrCrop": true,
+          "contain": true
+        }
+      },
+      "pageErrors": [
+        "Failed to load resource: the server responded with a status of 403 ()",
+        "Failed to load resource: the server responded with a status of 403 ()",
+        "Failed to load resource: the server responded with a status of 403 ()",
+        "Failed to load resource: the server responded with a status of 403 ()"
+      ]
+    },
+    "onboardingInspection": {
+      "step0": {
+        "bodyText": "Git Configuration\n\nRequired\n\nConnect Agents\n\nGit Configuration\n\nConfigure your git identity to ensure proper attribution for commits.\n\nGit Name\n*\n\nSaved as `git config --global user.name`.\n\nGit Email\n*\n\nSaved as `git config --global user.email`.\n\nPrevious\nNext",
+        "buttons": [
+          "Previous",
+          "Next"
+        ]
+      },
+      "step1": {
+        "bodyText": "Git Configuration\n\nRequired\n\nConnect Agents\n\nConnect Your AI Agents\n\nLogin to one or more AI coding assistants. All are optional.\n\nClaude Code\nAuth Token\nCursor\nCursor CLI is not installed\nLogin\nOpenAI Codex\nyale.huang@hwang.men\nOpenCode\nOpenCode not configured\nLogin\n\nYou can configure these later in Settings.\n\nPrevious\nComplete Setup",
+        "providerCards": [],
+        "codebuddyImages": 0,
+        "allMarks": [
+          "Claude",
+          "Cursor",
+          "Codex",
+          "OpenCode"
+        ]
+      },
+      "pageErrors": []
+    },
+    "gaps": {
+      "above24px": "No existing call site renders the CodeBuddy mark above 24px. The largest are AccountContent h-6 w-6 (24px) and the MessageComponent assistant-message avatar (h-full w-full inside an h-8 w-8 p-1 bubble, a 24x24 content box). Per AC4 this concrete gap is reported; no production UI was added to manufacture a larger mark.",
+      "onboarding20px": "Onboarding AgentConnectionsStep hardcodes claude/cursor/codex/opencode. The live onboarding page rendered no CodeBuddy card or mark, so there is no 20px CodeBuddy mark at that named location. The 20px size class is verified on the real mobile session-options dialog instead; adding CodeBuddy to onboarding would be new production UI and is out of scope."
+    },
+    "visualReview": {
+      "lightSmall": "The official CodeBuddy tile (purple/blue rounded container with the buddy-cat mark) is visible at 12px in the sidebar session rows, 16px in the workspace title and 24px in the assistant message avatar on the light theme. The 12px mark is legible as the official shape and distinct from Claude/Cursor/Codex/OpenCode/agy; no broken image, distortion or recolouring.",
+      "darkSmall": "Same marks on the dark theme: the official purple/blue artwork is preserved (no invert/filter), the tile reads clearly against the dark surface, and the 12px mark remains distinguishable.",
+      "lightLarge": "Settings → Agents → CodeBuddy → Account shows the official mark at 24px next to CodeBuddy; crisp, undistorted, official colours, light page.",
+      "darkLarge": "Same 24px mark on the dark theme; official colours preserved, crisp and undistorted.",
+      "smallSizeLegibility": "At 12px the fine buddy-cat detail is necessarily reduced, but the purple rounded-tile silhouette is still recognisable and distinct from the other provider marks; 14/16/20/24px are clearly legible."
+    }
+  }
+}
