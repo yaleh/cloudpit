@@ -61,3 +61,11 @@ depends_on: []
 ## ADR-007 dark-axis
 
 该轴仍暗,理由:本任务只新增一个叶子 UI 资产并重写一个叶子组件，未改变模块/包关系，archguard 轴无可测增量。
+
+## Blocker
+
+**2026-12-11T03:39:15.136Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: incomplete suite (584/584 files) — recovery unsupported for this suite entry (no --lane-count control): node; needs a code/config fix, see plugin/scripts/worker-fan-in.ts
+- run_id：wk-prod-anchor
+- session_id：5b751fd8-7968-4f3d-bf70-9b3c397e13c4
