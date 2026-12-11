@@ -46,7 +46,7 @@ import {
 import { resolveLiveHostFor } from '@/modules/providers/shared/base/live-host-resolution.js';
 import { runResidentTurn } from '@/modules/providers/shared/base/resident-turn-run.js';
 import type { SessionHostManager } from '@/modules/session-hosts/index.js';
-import { buildAcpPromptBlocks } from '@/shared/image-attachments.js';
+import { buildCodebuddyPromptBlocks } from '@/modules/providers/list/codebuddy/host/codebuddy-turn-attachments.js';
 import type { IProviderHostDriver, IProviderHostDriverSink } from '@/shared/interfaces.js';
 import type {
   HostCloseReason,
@@ -583,12 +583,12 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
       providerSessionId = await this.ensureProviderSession(connection, session, turn, writer);
       active.providerSessionId = providerSessionId;
       await applyCodebuddyTurnSelection((method, params) => connection.request(method, params), session, turn.options ?? {}, writer);
-      // Attachments become real ACP `image` content blocks (proposal §2.1). A
-      // refusal is terminal and visible: an attached image that cannot be read
-      // must never be silently dropped down to a text-only prompt.
-      const prompt = await buildAcpPromptBlocks(
+      // Attachments become real ACP content blocks (proposal §2.1; file
+      // resources measured 2026-12-11). A refusal is terminal and visible: an
+      // unreadable attachment must never be silently dropped to text-only.
+      const prompt = await buildCodebuddyPromptBlocks(
         turn.command,
-        (turn.options ?? {}).images,
+        turn.options ?? {},
         session.cwd,
         this.maxImageBytes !== undefined ? { maxImageBytes: this.maxImageBytes } : {},
       );
