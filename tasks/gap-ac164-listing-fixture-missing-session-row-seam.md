@@ -3,7 +3,7 @@ id: gap-ac164-listing-fixture-missing-session-row-seam
 title: AC-164 地址判据红：判据夹具的 listing 路由只挂 manager、未挂
   listSessions/readSessionState，8646ec7e0 的可见行过滤把全部 host 丢光 —— 让夹具照
   server/index.ts 的接线重建 listing，并加组合根守卫与显式 listing leg（判据命令、四条地址承诺与假形态不变）
-status: ready
+status: done
 labels:
   - gap
   - defect
