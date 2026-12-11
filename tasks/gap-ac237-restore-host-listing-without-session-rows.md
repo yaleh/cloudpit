@@ -152,3 +152,11 @@ ADR-007 暗轴记录：
 - tasks/gap-ac237-restore-host-listing-without-session-rows.md (self)
 - server/modules/session-hosts/session-hosts.routes.ts
 - server/modules/session-hosts/tests/session-hosts-routes.test.ts
+
+## Blocker
+
+**2026-12-11T03:46:47.428Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: incomplete suite (584/584 files) — recovery unsupported for this suite entry (no --lane-count control): node; needs a code/config fix, see plugin/scripts/worker-fan-in.ts
+- run_id：wk-prod-anchor
+- session_id：264ddf6a-215f-40d6-a4d6-c16c37e012db
