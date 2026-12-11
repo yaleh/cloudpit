@@ -1,7 +1,7 @@
 ---
 id: gap-codebuddy-official-logo
 title: codebuddy provider 标识：用官网品牌中心官方 SVG 替换手绘 CodebuddyLogo，保留比例与无障碍名称
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -82,11 +82,3 @@ depends_on: []
 
 - `docs/evidence/gap-codebuddy-official-logo.json`：资产 provenance（`vendor/assets/icon.png` 150×150、SHA256 `3628c1…b314`、retrievedAt 2026-12-11、PNG 回退分支）、浅/暗主题小/大尺寸浏览器结构化读数与截图。
 - 实现 commit：`898f5c421 codebuddy: render the vendor's official mark`；suite 解阻 commit：`18da9990e`。
-
-## Blocker
-
-**2026-12-11T05:02:35.030Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-addressable.test.ts:   AssertionError [ERR_ASSERTION]: the app must publish the address the process registered, and the process must have registered one (snapshot=null registry=null registryNameSource=null providerSessionId=null)
-- run_id：wk-prod-anchor
-- session_id：1efe3572-a3fd-4502-a36d-cba28e49930d

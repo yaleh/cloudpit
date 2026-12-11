@@ -45,12 +45,12 @@ idle (8) before-close status=200 closeReason=undefined state=undefined
 
 ## AC
 
-- [ ] AC1 判据回绿：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/claude-resident-idle.test.ts` 退出 **0**，stdout 含 `fail 0` 与 `elapsed=<n>ms` 且 `< 60000`；Evidence 贴命令、raw 汇总行与退出码。
-- [ ] AC2 leg (8) 是实的：同一运行 console 出现 `idle (8) before-close status=200 closeReason=null state=idle` 与 `idle (8) after-close status=200 closeReason=idle state=closed hostId=host-…`；是 hosts 数组内容读数，不是 handler 调用计数。
-- [ ] AC3 判据文件零改动：`git diff --stat "$(git merge-base HEAD develop)...HEAD" -- server/modules/providers/tests/claude-resident-idle.test.ts` 输出为空。
-- [ ] AC4 机制在位 + 负控制：静态读 `server/modules/session-hosts/session-hosts.routes.ts` —— `answer()` 内 `rows()` 只调用一次，`shownHosts` 只排除「已知且属于另一用户的 dsh 行」；临时改回 `8646ec7e0` 的 `visibleSessionIds` 形态 ⇒ leg (8) 必须红（`the host is in the listing before it closes`），`git checkout --` 还原后复跑 exit 0。Evidence 贴变异 diff、逐字失败行与恢复命令。
-- [ ] AC5 回归面：`npx tsx --tsconfig server/tsconfig.json --test server/modules/session-hosts/tests/session-hosts-routes.test.ts server/modules/session-hosts/tests/lifecycle-mode.test.ts` 退出 **0**、`fail 0`；另一用户 dsh 行/host 不可见、owner=调用者可见的臂仍绿。
-- [ ] AC6 静态门：`npm run typecheck` 退出 0；`npm run lint` 退出 0。
+- [x] AC1 判据回绿：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/claude-resident-idle.test.ts` 退出 **0**，stdout 含 `fail 0` 与 `elapsed=<n>ms` 且 `< 60000`；Evidence 贴命令、raw 汇总行与退出码。
+- [x] AC2 leg (8) 是实的：同一运行 console 出现 `idle (8) before-close status=200 closeReason=null state=idle` 与 `idle (8) after-close status=200 closeReason=idle state=closed hostId=host-…`；是 hosts 数组内容读数，不是 handler 调用计数。
+- [x] AC3 判据文件零改动：`git diff --stat "$(git merge-base HEAD develop)...HEAD" -- server/modules/providers/tests/claude-resident-idle.test.ts` 输出为空。
+- [x] AC4 机制在位 + 负控制：静态读 `server/modules/session-hosts/session-hosts.routes.ts` —— `answer()` 内 `rows()` 只调用一次，`shownHosts` 只排除「已知且属于另一用户的 dsh 行」；临时改回 `8646ec7e0` 的 `visibleSessionIds` 形态 ⇒ leg (8) 必须红（`the host is in the listing before it closes`），`git checkout --` 还原后复跑 exit 0。Evidence 贴变异 diff、逐字失败行与恢复命令。
+- [x] AC5 回归面：`npx tsx --tsconfig server/tsconfig.json --test server/modules/session-hosts/tests/session-hosts-routes.test.ts server/modules/session-hosts/tests/lifecycle-mode.test.ts` 退出 **0**、`fail 0`；另一用户 dsh 行/host 不可见、owner=调用者可见的臂仍绿。
+- [x] AC6 静态门：`npm run typecheck` 退出 0；`npm run lint` 退出 0。
 
 ## DoD
 
@@ -58,6 +58,62 @@ idle (8) before-close status=200 closeReason=undefined state=undefined
 - leg (8) 是真实对象被真实路由操作：真实 `express` + 真实 `SessionHostManager` 经 HTTP 读回 host 对象，关闭前 `closeReason=null`，注入钟拨过 24 小时后同一宿主 `closeReason=idle/state=closed`；只跑单文件不够。
 - 判据文件逐字未改（`git diff` 空）：AC-165 由修 listing 契约变真，而不是教判据换一个 seam 自证。
 - 若 peer `gap-ac237` 已落地修复：本任务产品 diff 为空即可接受，Evidence 写明 peer 的落地 commit；若本任务做了 fallback 修复：diff 仅限 `session-hosts.routes.ts`（+ 可选的 `session-hosts-routes.test.ts` fail-open 回归臂），且 dsh 作用域两用户臂仍绿。
+
+## Evidence
+
+**AC1 — 判据回绿（交付树；peer `dc030189a` 已在 develop）。** 命令：
+`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/claude-resident-idle.test.ts`
+退出码 **0**；原始汇总行：
+```
+idle elapsed=70ms
+ℹ tests 1
+ℹ pass 1
+ℹ fail 0
+ℹ duration_ms 4445.102808
+```
+复跑第二次 `idle elapsed=65ms`，仍 `< 60000`。
+
+**AC2 — leg (8) 内容读数。** 同一运行 console 逐字：
+```
+idle (8) before-close status=200 closeReason=null state=idle
+idle (8) after-close status=200 closeReason=idle state=closed hostId=host-ff334a5f-6633-4f25-bf22-d24a925e0cc9
+```
+由真实 `express` + 真实 `SessionHostManager` 经 HTTP 读回的 `hosts` 数组内容（`before.host`/`after.host`），不是 handler 调用计数。
+
+**AC3 — 判据文件零改动。** `git diff --stat "$(git merge-base HEAD develop)...HEAD" -- server/modules/providers/tests/claude-resident-idle.test.ts` 输出为空，exit 0。
+
+**AC4 — 机制在位 + 负控制。**
+静态：`grep -n "rows()" server/modules/session-hosts/session-hosts.routes.ts` 只有 `473:    const allRows = rows();`（`answer()` 内一次读取）；`shownHosts` 用 `bindingVisibleToCaller`：未知行/非 dsh ⇒ `true`，dsh ⇒ 仅当 `callerUserId` 匹配 `ownerUserId`。
+负控制变异（临时改回 `8646ec7e0` 的 `visibleSessionIds` 形态）的逐字 diff：
+```diff
+@@ -504,9 +504,10 @@ export function createSessionHostsRouter({
+     const holding = options.holding;
++    const visibleSessionIds = new Set(sessionRows.map((session) => session.appSessionId));
+     const shownHosts = hosts.filter((host) => {
+       if (holding !== undefined && !host.bindings.has(holding)) return false;
+-      return [...host.bindings.keys()].some(bindingVisibleToCaller);
++      return [...host.bindings.keys()].some((id) => visibleSessionIds.has(id));
+     });
+```
+变异后判据退出 **1**，逐字失败行：
+```
+idle (8) before-close status=200 closeReason=undefined state=undefined
+  AssertionError [ERR_ASSERTION]: the host is in the listing before it closes
+ℹ tests 1 / pass 0 / fail 1
+```
+恢复命令 `git checkout -- server/modules/session-hosts/session-hosts.routes.ts`；恢复后 `git diff` 对该文件为空，复跑 exit **0** / `fail 0`。
+
+**AC5 — 回归面。** 命令：
+`npx tsx --tsconfig server/tsconfig.json --test server/modules/session-hosts/tests/session-hosts-routes.test.ts server/modules/session-hosts/tests/lifecycle-mode.test.ts`
+退出码 **0**；`ℹ tests 20 / ℹ pass 20 / ℹ fail 0`。两用户 dsh 臂在 `session-hosts-routes.test.ts:567-612`：(b) 另一用户的 dsh host 不可见，owner=调用者时 re-appear；(c) 非 dsh 行不被 scope 掉、缺失行 fail-open。
+
+**AC6 — 静态门。** `npm run typecheck` 退出 **0**；`npm run lint` 退出 **0**（仅 develop 既有的 oxlint warning，无 error）。
+
+**落地形态（DoD 第 4 条）。** 本任务产品 diff 为空：peer `gap-ac237-restore-host-listing-without-session-rows` 的修复提交 `dc030189a fix: restore DSH owner-scoped sync and host listing` 已在 develop；本任务只复跑与取证，未改任何产品文件。
+
+## ADR-007 暗轴记录
+
+- 该轴仍暗，理由：本任务零产品改动（peer gap-ac237 的 dc030189a 已在 develop 恢复 host listing），仅复跑 AC-165 判据并做负控制取证，未改依赖/生成结构，不产生 L_D/L_G 读数。
 
 ## Touches
 

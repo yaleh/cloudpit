@@ -1,7 +1,7 @@
 ---
 id: gap-ac156-listing-fail-open-follows-ac237
 title: AC-156 判据被 session-hosts dsh 列表面过滤带红（3/11）：等 AC-237 fail-open 落地后按原命令复跑回绿，不弱化判据
-status: ready
+status: done
 labels:
   - gap
   - defect
