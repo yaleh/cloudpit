@@ -1,7 +1,7 @@
 ---
 id: codebuddy-approval-quick-exit
 title: 显式 Ask 模式审批卡的运行中出口与计数展示：切到 Bypass 并继续 + 审批摘要（前端）
-status: ready
+status: done
 labels:
   - feature
 parent: null

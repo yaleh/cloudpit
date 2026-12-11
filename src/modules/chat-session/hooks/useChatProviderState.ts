@@ -17,6 +17,16 @@ import {
   FALLBACK_PROVIDER_EFFORT_VALUES,
   toProviderEffortOptions,
 } from '@/modules/chat-session/hooks/providerFallbacks';
+import type {
+  SessionProviderSelection,
+  SessionSelectionApiResponse,
+} from '@/modules/chat-session/utils/session/sessionSelectionReading';
+import {
+  getSessionSelectionKey,
+  readCarriedModeSource,
+  readRecordedPermissionMode,
+  readSessionPermissionModeSource,
+} from '@/modules/chat-session/utils/session/sessionSelectionReading';
 
 /**
  * agy's implicit service profile: a catalog row with no binding id is Google
@@ -129,52 +139,6 @@ type ProviderModelMutationApiResponse = {
     message?: string;
   };
 };
-type SessionSelectionApiResponse = {
-  success?: boolean;
-  data?: {
-    provider?: LLMProvider;
-    sessionId?: string | null;
-    model?: string | null;
-    effort?: string | null;
-    /**
-     * The permission mode the session last sent a message with, or null when
-     * no message has carried one yet. Unlike the model there is no client-side
-     * fallback: a null here means "provider default", not "the user's pick".
-     */
-    permissionMode?: string | null;
-    /**
-     * The upstream provider the session's model is bound to (a Codex
-     * `model_providers.<id>` id, recorded by the session's first send). Absent or
-     * null means no binding was recorded — the run inherits the provider's own
-     * default — which is not the same answer as "the default provider".
-     */
-    modelProviderId?: string | null;
-    /** The agy service profile the model was selected under (never the Codex provider column). */
-    serviceProfileId?: string | null;
-    /** The label of that profile, so the composer can move its selection without a reload. */
-    profileLabel?: string | null;
-    /**
-     * `session` and `provider` are real answers for this session; `default`
-     * means the backend had nothing recorded and returned the catalog default,
-     * which the composer replaces with the user's per-provider selection.
-     */
-    source?: 'session' | 'provider' | 'default';
-  };
-  error?: {
-    code?: string;
-    message?: string;
-  };
-};
-type SessionProviderSelection = {
-  provider: LLMProvider;
-  sessionId: string;
-  model: string | null;
-  effort: string | null;
-  permissionMode: PermissionMode | null;
-  /** The upstream provider the open session's model runs under, or null when none was recorded. */
-  modelProviderId: string | null;
-};
-
 /**
  * What a send learns from a model write it had to wait for.
  *
@@ -206,15 +170,6 @@ const readCommittedModelSelection = (
       : null;
   return { model: record.model.trim(), modelProviderId: providerId };
 };
-
-/** Reads a recorded mode out of an API answer, rejecting anything unusable. */
-const readRecordedPermissionMode = (value: unknown): PermissionMode | null => (
-  typeof value === 'string' && value.trim() ? value.trim() as PermissionMode : null
-);
-
-const getSessionSelectionKey = (provider: LLMProvider, sessionId: string): string => (
-  `${provider}:${sessionId}`
-);
 
 export function useChatProviderState({ selectedSession, selectedProject: _selectedProject, currentSessionId }: UseChatProviderStateArgs) {
   const [permissionMode, setPermissionMode] = useState<PermissionMode>('default');
@@ -719,6 +674,10 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
           model: recordedModel,
           effort: body.success ? resolvedEffort : null,
           permissionMode: body.success ? readRecordedPermissionMode(body.data?.permissionMode) : null,
+          // Stated beside the mode, never derived from it: a composer that
+          // treated every recorded mode as a pick is what re-opened an Always
+          // Ask conversation into a per-tool approval storm.
+          modeSource: body.success ? readSessionPermissionModeSource(body.data?.modeSource) : null,
           // The binding is part of the session's identity, and the server keeps
           // reporting it even after the provider is deleted — so it is read
           // verbatim, never re-derived from the catalog, and never paired with a
@@ -740,6 +699,7 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
             model: null,
             effort: null,
             permissionMode: null,
+            modeSource: null,
             modelProviderId: null,
           });
         }
@@ -755,6 +715,10 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
   }, [selectedSessionId, selectedSessionProvider]);
 
   const recordedPermissionMode = activeSessionSelection?.permissionMode ?? null;
+  /** Provenance of `recordedPermissionMode`, read verbatim; null means "none stated". */
+  const recordedPermissionModeSource = activeSessionSelection?.modeSource ?? null;
+  /** The provider capability default, which the restore notice's one-click exit selects. */
+  const defaultPermissionMode = getDefaultPermissionModeForProvider(provider);
   const hasSessionSelection = Boolean(activeSessionSelection);
   // The session id of the previous render, so the one transition where keeping
   // the in-memory mode is the *correct* answer — a brand-new chat receiving its
@@ -892,6 +856,12 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
         permissionMode: current?.provider === targetProvider && current.sessionId === normalizedSessionId
           ? current.permissionMode
           : readRecordedPermissionMode(body.data?.permissionMode),
+        modeSource: readCarriedModeSource(
+          current,
+          targetProvider,
+          normalizedSessionId,
+          readSessionPermissionModeSource(body.data?.modeSource),
+        ),
         modelProviderId: storedProviderId,
       }));
     }
@@ -1005,6 +975,7 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
       permissionMode: current?.provider === targetProvider && current.sessionId === normalizedSessionId
         ? current.permissionMode
         : null,
+      modeSource: readCarriedModeSource(current, targetProvider, normalizedSessionId, null),
       modelProviderId: readModelProviderId(modelProviderId),
     }));
   }, []);
@@ -1081,6 +1052,12 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
         permissionMode: current?.provider === targetProvider && current.sessionId === normalizedSessionId
           ? current.permissionMode
           : readRecordedPermissionMode(body.data?.permissionMode),
+        modeSource: readCarriedModeSource(
+          current,
+          targetProvider,
+          normalizedSessionId,
+          readSessionPermissionModeSource(body.data?.modeSource),
+        ),
         modelProviderId: storedProfileId,
       }));
     }
@@ -1134,6 +1111,7 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
       model: previousSelection?.model ?? null,
       effort,
       permissionMode: previousSelection?.permissionMode ?? null,
+      modeSource: previousSelection?.modeSource ?? null,
       modelProviderId: previousSelection?.modelProviderId ?? null,
     });
 
@@ -1164,6 +1142,12 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
             && current.sessionId === normalizedSessionId
             ? current.permissionMode
             : previousSelection?.permissionMode ?? null,
+          modeSource: readCarriedModeSource(
+            current,
+            targetProvider,
+            normalizedSessionId,
+            previousSelection?.modeSource ?? null,
+          ),
           // Choosing an effort is not an occasion to change the model's
           // upstream provider, so that half of the identity rides along.
           modelProviderId: current?.provider === targetProvider
@@ -1409,6 +1393,10 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
     currentProviderModelProviderId,
     currentProviderModelOptions,
     permissionMode,
+    /** Provenance of the open session's recorded mode (`explicit`/`inherited`/`legacy`), or null. */
+    recordedPermissionModeSource,
+    /** The provider capability default, which the restore notice's action selects. */
+    defaultPermissionMode,
     pendingPermissionRequests,
     setPendingPermissionRequests,
     availablePermissionModes,
