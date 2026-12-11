@@ -85,3 +85,11 @@ depends_on: []
 - server/modules/providers/tests/fixtures/fake-codebuddy.mjs
 - server/shared/tests/architecture-ratchet.baseline.json (若需 RECORDED CHANGE)
 - scripts/suite-duration-baseline.tsv (若新增测试文件)
+
+## Blocker
+
+**2026-12-11T02:51:20.874Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: incomplete suite (584/584 files) — recovery unsupported for this suite entry (no --lane-count control): node; needs a code/config fix, see plugin/scripts/worker-fan-in.ts
+- run_id：wk-prod-anchor
+- session_id：33b00cd2-afe3-4217-a691-8122fb2dd3fc
