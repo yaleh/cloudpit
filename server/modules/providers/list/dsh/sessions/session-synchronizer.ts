@@ -235,7 +235,10 @@ export class DshTranscriptHistoryProvider implements IProviderSessions {
   }
 }
 
-export type DshTranscriptSessionSynchronizerOptions = DshTranscriptRootOptions;
+export type DshTranscriptSessionSynchronizerOptions = DshTranscriptRootOptions & {
+  /** Persisted owner for user-scoped Cloudpit DSH journals. */
+  ownerUserId?: number;
+};
 
 /**
  * Session indexer for DSH's plaintext journals.
@@ -252,9 +255,15 @@ export type DshTranscriptSessionSynchronizerOptions = DshTranscriptRootOptions;
  */
 export class DshTranscriptSessionSynchronizer implements IProviderSessionSynchronizer {
   private readonly sessionsRoot: string;
+  private readonly ownerUserId: number | null;
 
   constructor(options: DshTranscriptSessionSynchronizerOptions = {}) {
     this.sessionsRoot = resolveDshTranscriptSessionsRoot(options);
+    this.ownerUserId = typeof options.ownerUserId === 'number'
+      && Number.isSafeInteger(options.ownerUserId)
+      && options.ownerUserId > 0
+      ? options.ownerUserId
+      : null;
   }
 
   async synchronize(since?: Date): Promise<number> {
@@ -320,6 +329,7 @@ export class DshTranscriptSessionSynchronizer implements IProviderSessionSynchro
       updatedAt,
       current.filePath,
       nameSource,
+      this.ownerUserId,
     );
     return current.header.id;
   }

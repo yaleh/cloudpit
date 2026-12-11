@@ -2,7 +2,7 @@
 id: gap-transcript-follow-hasmore-instrument-copy-drift
 title: AC-110 判据仪器的 hasMore 仍匹配已删除的文案「Scroll up to load more」：改读面板实际渲染的
   older-page 控件（稳定信号），使 prepend/restore 判据重新可测并转绿
-status: todo
+status: ready
 labels:
   - gap
   - defect

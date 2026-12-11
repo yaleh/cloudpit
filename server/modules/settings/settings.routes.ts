@@ -1,6 +1,12 @@
 import express from 'express';
 
-import { agySettingsRoutes, dshSettingsRoutes } from '@/modules/providers/index.js';
+import {
+  agySettingsRoutes,
+  createDshSettingsRoutes,
+  registerDshOwnerSessionRoot,
+} from '@/modules/providers/index.js';
+
+const dshSettingsRoutes = createDshSettingsRoutes({ onProfileSaved: registerDshOwnerSessionRoot });
 
 import type { createSettingsService } from './settings.service.js';
 

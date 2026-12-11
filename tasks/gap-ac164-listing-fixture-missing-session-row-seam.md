@@ -77,16 +77,16 @@ goal_ac: AC-164
 
 ## AC
 
-- [ ] 判据回绿（锚点 flag-on 世界）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/claude-resident-addressable.test.ts` 在 `RESIDENT_RUN_IS_TURN=1` 下退出 **0**、`ℹ pass 1` / `ℹ fail 0`、`elapsed=<n>ms` 且 `< 60000`；Evidence 贴原始 `[readings]`：A/B/C 均 `registryNameSource=derived`、`snapshotPeerName` 逐字等于注册表 `name`、`equalToSnapshot=true`、`selfWrittenNames=[]`；甲送达 `delivered=true`、乙 `run.source=unattended run.trigger=cross-session-message`、`replayed=produced>0`、`opened=true`。
-- [ ] 判据回绿（flag-off 世界）：同一命令在 `env -u RESIDENT_RUN_IS_TURN` 下也退出 **0**、`pass 1 / fail 0`，并打印同样的四条地址与送达读数；证明修复不是锚点环境碰巧。
-- [ ] listing 接线真的在夹具里：`grep -nE "listSessions:|readSessionState:" server/modules/providers/tests/claude-resident-addressable.test.ts` 在 harness 的 `createSessionHostsRouter(` 挂载块内命中两行；Evidence 贴夹具挂载片段与 `server/index.ts:2109-2143` 的对应片段，两者字段同形。
-- [ ] 组合根守卫有分辨力：一次全绿运行打印 `compositionRootListingWire ... 接 line`；临时删除 `server/index.ts` 里的 `listSessions:` 行 ⇒ 判据退出 **1** 且断言名点名缺失的 listing seam；`git checkout -- server/index.ts` 还原后 `git status --porcelain` 不含该文件，复跑退出 0。
-- [ ] 显式 listing 腿有分辨力：全绿运行打印 `listingHosts=3`（或 `hosts=3 listed=3`）且 `grep -n "assertLeg('listingHosts'"` 命中；把夹具的 `listSessions:` seam 从旁路备份副本里临时去掉（**回到本轮红态的挂法**）⇒ 判据退出 **1**，压平 stdout 的末 500 字节里能 `grep -o 'listingHosts=false'`，落盘诊断件 `falseLegs` 含 `listingHosts`；从备份恢复后 `diff -q` 逐字一致、复跑退出 0。
-- [ ] 假形态仍必红：把身份投影临时改成 App 自造的 `<slug>-<id6>` ⇒ 判据退出 **1**，断言原文含 `equalToSnapshot=false` 且**没有** `listingHosts=false`、没有 `waitFor timed out`；`git checkout -- server/modules/providers/list/claude/claude-host-driver.provider.ts` 还原后该文件不在 `git status --porcelain` 里。
-- [ ] 四条地址承诺与 handed-over 控制仍在：`grep -c` 在判据里命中 `registryNameSource`、`equalToSnapshot`、`selfWrittenNames` 与 handed-over 的 `'user'`；一次真实运行仍打印 A/B/C 的 `registryNameSource=derived`、`snapshotPeerName == registryName`、`selfWrittenNames=[]`，以及 handed-over 的 `registryNameSource=user`。
-- [ ] 没有靠重试换绿：`grep -nE 'retries|\.skip\(|\{ *skip:' server/modules/providers/tests/claude-resident-addressable.test.ts` 无命中；`git diff develop -- goals/` 输出为空（判据命令与 `expect` 未改）。
-- [ ] `npm run typecheck` 与 `npm run lint` 退出 0（lint 仅既有 warning）；兄弟判据 `claude-resident-unattended-turn.test.ts`、`claude-resident-busy-input.test.ts` 各自独立进程退出 0，逐条打印命令与退出码。
-- [ ] `git diff --name-only develop...HEAD` 只含 `## Touches` 的文件（若实测根因在夹具侧之外，先补 Touches 再落，不得越界改生产路由）。
+- [x] 判据回绿（锚点 flag-on 世界）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/claude-resident-addressable.test.ts` 在 `RESIDENT_RUN_IS_TURN=1` 下退出 **0**、`ℹ pass 1` / `ℹ fail 0`、`elapsed=<n>ms` 且 `< 60000`；Evidence 贴原始 `[readings]`：A/B/C 均 `registryNameSource=derived`、`snapshotPeerName` 逐字等于注册表 `name`、`equalToSnapshot=true`、`selfWrittenNames=[]`；甲送达 `delivered=true`、乙 `run.source=unattended run.trigger=cross-session-message`、`replayed=produced>0`、`opened=true`。
+- [x] 判据回绿（flag-off 世界）：同一命令在 `env -u RESIDENT_RUN_IS_TURN` 下也退出 **0**、`pass 1 / fail 0`，并打印同样的四条地址与送达读数；证明修复不是锚点环境碰巧。
+- [x] listing 接线真的在夹具里：`grep -nE "listSessions:|readSessionState:" server/modules/providers/tests/claude-resident-addressable.test.ts` 在 harness 的 `createSessionHostsRouter(` 挂载块内命中两行；Evidence 贴夹具挂载片段与 `server/index.ts:2109-2143` 的对应片段，两者字段同形。
+- [x] 组合根守卫有分辨力：一次全绿运行打印 `compositionRootListingWire ... 接 line`；临时删除 `server/index.ts` 里的 `listSessions:` 行 ⇒ 判据退出 **1** 且断言名点名缺失的 listing seam；`git checkout -- server/index.ts` 还原后 `git status --porcelain` 不含该文件，复跑退出 0。
+- [x] 显式 listing 腿有分辨力：全绿运行打印 `listingHosts=3`（或 `hosts=3 listed=3`）且 `grep -n "assertLeg('listingHosts'"` 命中；把夹具的 `listSessions:` seam 从旁路备份副本里临时去掉（**回到本轮红态的挂法**）⇒ 判据退出 **1**，压平 stdout 的末 500 字节里能 `grep -o 'listingHosts=false'`，落盘诊断件 `falseLegs` 含 `listingHosts`；从备份恢复后 `diff -q` 逐字一致、复跑退出 0。
+- [x] 假形态仍必红：把身份投影临时改成 App 自造的 `<slug>-<id6>` ⇒ 判据退出 **1**，断言原文含 `equalToSnapshot=false` 且**没有** `listingHosts=false`、没有 `waitFor timed out`；`git checkout -- server/modules/providers/list/claude/claude-host-driver.provider.ts` 还原后该文件不在 `git status --porcelain` 里。
+- [x] 四条地址承诺与 handed-over 控制仍在：`grep -c` 在判据里命中 `registryNameSource`、`equalToSnapshot`、`selfWrittenNames` 与 handed-over 的 `'user'`；一次真实运行仍打印 A/B/C 的 `registryNameSource=derived`、`snapshotPeerName == registryName`、`selfWrittenNames=[]`，以及 handed-over 的 `registryNameSource=user`。
+- [x] 没有靠重试换绿：`grep -nE 'retries|\.skip\(|\{ *skip:' server/modules/providers/tests/claude-resident-addressable.test.ts` 无命中；`git diff develop -- goals/` 输出为空（判据命令与 `expect` 未改）。
+- [x] `npm run typecheck` 与 `npm run lint` 退出 0（lint 仅既有 warning）；兄弟判据 `claude-resident-unattended-turn.test.ts`、`claude-resident-busy-input.test.ts` 各自独立进程退出 0，逐条打印命令与退出码。
+- [x] `git diff --name-only develop...HEAD` 只含 `## Touches` 的文件（若实测根因在夹具侧之外，先补 Touches 再落，不得越界改生产路由）。
 
 ## DoD
 
@@ -99,6 +99,65 @@ goal_ac: AC-164
 生产零改动：`git diff --name-only develop...HEAD` 只含判据文件与本任务文件；`session-hosts.routes.ts` 与 `server/index.ts` 都不在 diff 里。假形态（投影回落 `<slug>-<id6>`）仍红在地址断言，不是 listing 腿。
 
 L_D / L_G 该轴仍暗，理由：本任务只把判据夹具对齐既有组合根接线并加两条诊断腿，不新增常驻/寻址领域能力，也不改模块/包关系。
+
+## 完成记录
+
+**落地物（零产品改动，只改判据夹具）。** 提交 `3510202be`（`test(ac164): mount listing seams in the addressable fixture and pin them`）只动 `server/modules/providers/tests/claude-resident-addressable.test.ts`：
+
+- harness 的 `createSessionHostsRouter` 挂载按 `server/index.ts:2096-2143` 重建：传 `listSessions`（`sessionsDb.getAllSessions()` 映射 `appSessionId/provider/mode/ownerUserId/providerSessionId`）与 `readSessionState`（`getSessionById`，archived ⇒ null）。
+- 组合根守卫扩展：在 `createSessionHostsRouter({...})` 自己的调用块（2096-2143）内查 `listSessions:` / `readSessionState:`，打印 `compositionRootListingWire`；缺任一 seam 在起进程前断言失败。
+- 新增 `listingHosts` 显式腿：boot 三条会话后读一次 `GET /api/session-hosts`，要求 A/B/C 三个 `appSessionId` 都出现在某个 host 的 bindings 里。
+
+**AC-1 判据回绿（锚点 flag-on 世界，`RESIDENT_RUN_IS_TURN=1`）。** 命令 `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/claude-resident-addressable.test.ts` ⇒ 退出 **0**，`tests 1 / pass 1 / fail 0`，`duration_ms 9579.564203`，`[readings] elapsed=5203ms < 60000`：
+
+```
+[readings] compositionRootListingWire server/index.ts: listSessions: () => / readSessionState: (sessionId) => { (found=true block=2096-2143)
+[readings] booted=true bootExits=0,0,0 bootAttempts=1,1,1 agentRequests=3 leg1=1451ms
+[readings] listingHosts=3 hosts=3 listed=3 sessions=638db24b-a,638db24b-b,638db24b-c
+[readings] session=A hostPid=1901551 hostState=idle registryName=claude-resident-addressable-fjobol-aa registryNameSource=derived registrySessionId=f981a997-3d3e-4e74-8139-0a7d438bbc4e registrySocket=present snapshotPeerName=claude-resident-addressable-fjobol-aa equalToSnapshot=true selfWrittenNames=[] titleHeldByApp="AC164 Addressable Alpha"
+[readings] session=B hostPid=1902701 hostState=idle registryName=claude-resident-addressable-fjobol-3b registryNameSource=derived registrySessionId=2083f6ef-2cc1-48c1-a919-ba07f9bbde01 registrySocket=present snapshotPeerName=claude-resident-addressable-fjobol-3b equalToSnapshot=true selfWrittenNames=[] titleHeldByApp="AC164 Addressable Beta"
+[readings] session=C hostPid=1903970 hostState=idle registryName=claude-resident-addressable-fjobol-6e registryNameSource=derived registrySessionId=626871ef-9a5d-4bb1-90df-ad5ba2286a38 registrySocket=present snapshotPeerName=claude-resident-addressable-fjobol-6e equalToSnapshot=true selfWrittenNames=[] titleHeldByApp=""
+[readings] transcriptFile=f981a997-3d3e-4e74-8139-0a7d438bbc4e.jsonl transcriptsScanned=3 bindingProviderSessionId=null leg2=11ms
+[readings] sendMessageInToolTable=true absentToolInToolTable=false tools=26 leg2=11ms
+[readings] handed-over session=C-named requested=638db24b-handed-over exit=0 registryName=638db24b-handed-over registryNameSource=user snapshotPeerName=638db24b-handed-over selfWrittenNames=["638db24b-handed-over","638db24b-handed-over"]
+[readings] addressSource=GET /api/session-hosts peerName=claude-resident-addressable-fjobol-3b
+[readings] userTurn run.source=user run.trigger=none reportsBefore=0 roundExit=0
+[readings] pidBefore=1901551 pidAfter=1901551 peerNameBefore=claude-resident-addressable-fjobol-aa peerNameAfter=claude-resident-addressable-fjobol-aa pidUnchanged=true nameUnchanged=true
+[readings] sentFrom=claude-resident-addressable-fjobol-aa sentTo=claude-resident-addressable-fjobol-3b delivered=true sendExit=0
+[readings] run.source=unattended run.trigger=cross-session-message runsBefore=0 runsAfter=1
+[readings] replayed=9 produced=9 replayed-before=0 replayEventsBefore=0 replayedAtSubscribe=4 framesBeforeSubscribe=4 appSessionId=638db24b-b
+[readings] buffered=true replayLanded=true opened=true
+[readings] elapsed=5203ms
+```
+
+**AC-2 判据回绿（flag-off 世界）。** 同一命令 `env -u RESIDENT_RUN_IS_TURN` ⇒ 退出 **0**、`pass 1 / fail 0`、`elapsed=5099ms`；同样打印 `listingHosts=3`、A/B/C `registryNameSource=derived` / `equalToSnapshot=true` / `selfWrittenNames=[]`、`delivered=true`、`run.source=unattended run.trigger=cross-session-message`、`replayed=9 produced=9`、`opened=true`。
+
+**AC-3 listing 接线真的在夹具里。** `grep -nE "listSessions:|readSessionState:" server/modules/providers/tests/claude-resident-addressable.test.ts` 在 harness 的 `createSessionHostsRouter(` 挂载块内命中两行（`listSessions: () => sessionsDb.getAllSessions().map(...)` / `readSessionState: (sessionId) => {`）；两段与 `server/index.ts:2109-2137` 字段同形：`appSessionId/provider/mode/ownerUserId/providerSessionId`，`getSessionById` + `isArchived`。
+
+**AC-4 组合根守卫有分辨力。** 全绿运行打印 `[readings] compositionRootListingWire server/index.ts: listSessions: () => / readSessionState: (sessionId) => { (found=true block=2096-2143)`；临时删除 `server/index.ts` 的 `listSessions:` 行 ⇒ 退出 **1**，断言逐字 `the composition root must install the listing reader this fixture mirrors (server/index.ts createSessionHostsRouter block: listSessions: not found)`；`git checkout -- server/index.ts` 后 `git status --porcelain` 不含该文件，复跑退出 0。
+
+**AC-5 显式 listing 腿有分辨力。** 全绿打印 `listingHosts=3 hosts=3 listed=3`，`grep -n "assertLeg('listingHosts'"` 命中；临时把夹具挂载还原成 bare `createSessionHostsRouter({ sessionHostManager })`（旁路备份 `tmp/ac164-addressable.test.ts.bak`）⇒ 退出 **1**，末 500 字节 `grep -o 'listingHosts=false'` 命中，落盘 `tmp/ac164-criterion-legs.json` 的 `falseLegs` = `["listingHosts"]`；`cp` 恢复后 `diff -q` 逐字一致，复跑退出 0。
+
+**AC-6 假形态仍必红。** 临时把身份投影改成 App 自造 `app-invented-<appSessionId 前6位>`（`claude-resident-lifecycle-outcome-handlers.ts` 的 settled publish）⇒ 退出 **1**，断言原文含 `A.equalToSnapshot=false`（`snapshot=app-invented-e5a626 registry=claude-resident-addressable-vayyga-3b registryNameSource=derived`），**没有** `listingHosts=false`、没有 `waitFor timed out`；`git checkout --` 还原后该文件不在 `git status --porcelain`。
+
+**AC-7 四条地址承诺与 handed-over 控制。** `grep -c`：`registryNameSource` 17、`equalToSnapshot` 13、`selfWrittenNames` 13；handed-over 的 `'user'` 在判据里命中（`registryNameSource === 'user'`）。真实运行仍打印 A/B/C `registryNameSource=derived`、`snapshotPeerName == registryName`、`selfWrittenNames=[]`，以及 handed-over `registryNameSource=user`。
+
+**AC-8 没有靠重试换绿。** `grep -nE 'retries|\.skip\(|\{ *skip:' server/modules/providers/tests/claude-resident-addressable.test.ts` 无命中；`git diff develop -- goals/` 输出为空。
+
+**AC-9 契约与兄弟判据。**
+
+```
+npm run typecheck     EXIT=0
+npm run lint          EXIT=0（只剩既有 warning）
+npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/claude-resident-unattended-turn.test.ts   EXIT=0  pass 1 / fail 0
+npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/claude-resident-busy-input.test.ts       EXIT=0  pass 1 / fail 0
+```
+
+**AC-10 Touches。** `git diff --name-only develop...HEAD` 只含 `server/modules/providers/tests/claude-resident-addressable.test.ts`（任务文件由 task_write 提交）；`session-hosts.routes.ts` 与 `server/index.ts` 都不在 diff 里。
+
+**DoD 独立性。** 判据自己起三个真实 `claude` 常驻进程（`which claude` → `/data/home/yale/.nvm/versions/node/v24.21.0/bin/claude`，`claude --version` → `2.1.337 (Claude Code)`）；`snapshotPeerName` 与判据独立从 `<configDir>/sessions/<pid>.json` 读出的 `name` 逐字相等（`registryNameSource=derived`）；甲以该名 `SendMessage` ⇒ `delivered=true`，乙产出 `source=unattended`、`trigger=cross-session-message`、可 `chat.subscribe(lastSeq=0)` 完整回放的 run（`replayed=produced=9`、`opened=true`）。
+
+该轴仍暗,理由:本任务只把判据夹具对齐既有组合根接线并加两条诊断腿,不新增常驻/寻址领域能力,也不改模块/包关系。
 
 ## Touches
 

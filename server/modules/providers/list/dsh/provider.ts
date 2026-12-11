@@ -34,7 +34,7 @@ import type {
 } from '@/shared/types.js';
 import { AppError } from '@/shared/utils.js';
 
-import { createDshSettingsSource, type DshSettingsSource } from '../../dsh-settings/dsh-settings-service.js';
+import { createDshSettingsSource, type DshSettingsSource } from './dsh-settings-service.js';
 
 /**
  * DSH's terminal launch contract.
