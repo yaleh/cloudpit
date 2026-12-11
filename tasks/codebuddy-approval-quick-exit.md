@@ -55,7 +55,11 @@ depends_on:
 - tasks/codebuddy-approval-quick-exit.md (self)
 - src/modules/chat-composer/composer/PermissionRequestsBanner.tsx
 - src/modules/chat-composer/utils/approvalsController.ts (new)
+- src/modules/chat-session/context/PermissionContext.tsx (只读上下文接线：provider/sessionId/quickExitPermissionMode/selectPermissionMode)
+- src/modules/chat/ChatInterface.tsx (仅接线 context value，不新增状态簇)
 - src/shared/api/clientCore.ts (集中端点定义)
-- src/shared/constants.ts (仅当需要新增 descriptor 字段)
+- src/shared/types.ts (镜像 wire 形状 barrel re-export)
+- src/shared/types/providerApprovals.ts (new，镜像 wire 形状)
+- src/shared/constants.ts (APPROVAL_DECISION_CHANNELS 展示顺序)
 - src/shared/tests/wireContractTypeSync.test.ts (若新增镜像形状)
 - src/modules/chat/tests/permissionPromptReplay.test.tsx (或新增精确判据文件)
