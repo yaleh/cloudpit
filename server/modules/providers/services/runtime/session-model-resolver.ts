@@ -50,7 +50,7 @@ export type SessionModelResolverDependencies = {
   /** The installed upstream-provider registry, or null when none is wired. */
   readCodexRegistry(): CodexProviderRegistryReading | null;
   /** The provider's catalog merged with its custom model rows. */
-  getProviderModels(provider: LLMProvider): Promise<ProviderModelsDefinition>;
+  getProviderModels(provider: LLMProvider, sessionId?: string): Promise<ProviderModelsDefinition>;
   /** The model the provider itself reports for one of its session ids. */
   getCurrentActiveModel(provider: LLMProvider, sessionId?: string): Promise<ProviderCurrentActiveModel>;
 };
@@ -102,7 +102,7 @@ export function createSessionModelResolver(dependencies: SessionModelResolverDep
         };
       }
 
-      const providerCatalog = await getProviderModels(provider);
+      const providerCatalog = await getProviderModels(provider, normalizedSessionId);
       const providerModel = await getCurrentActiveModel(provider, normalizedSessionId);
       const resolvedProviderModel = providerModel.model?.trim();
       if (resolvedProviderModel && resolvedProviderModel !== providerCatalog.DEFAULT) {

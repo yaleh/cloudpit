@@ -132,6 +132,8 @@ CREATE TABLE IF NOT EXISTS sessions (
     -- \`provider_session_id\` is filled in once the provider announces its own
     -- id mid-run, or equals \`session_id\` for sessions discovered on disk.
     provider_session_id TEXT,
+    -- DSH ownership only; NULL preserves shared/legacy sessions discovered from provider artifacts.
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
     -- The name the user explicitly chose for this session: a rename through
     -- the app. NULL means the user has not named it and the session's name is
     -- whatever \`transcript_name\` holds; readers that show a session's name
@@ -370,8 +372,8 @@ CREATE TABLE IF NOT EXISTS superseded_provider_sessions (
     -- stops pointing at it, and "delete this conversation from disk" has to
     -- reach every file the conversation ever lived in.
     jsonl_path TEXT,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (provider_session_id, provider)
+    owner_user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 `;
 

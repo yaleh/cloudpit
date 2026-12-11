@@ -1,7 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmod, mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import readline from 'node:readline';
+import { stringify as stringifyYaml } from 'yaml';
 
 import {
   createProcessGroupControl,
@@ -67,6 +70,53 @@ export const DSH_COMPRESSION_PATCH_TEXT = [
   '',
 ].join('\n');
 
+function processStartTicks(pid: number): string | null {
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+    const fields = stat.slice(stat.lastIndexOf(')') + 1).trim().split(/\s+/);
+    return fields[19] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function processGroupExists(pid: number): boolean {
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch (failure) {
+    return (failure as NodeJS.ErrnoException).code !== 'ESRCH';
+  }
+}
+
+function reconcileHostCredentialDirectories(dshHome: string): void {
+  const hostsRoot = path.join(dshHome, '.cloudpit', 'hosts');
+  let entries: string[];
+  try {
+    entries = readdirSync(hostsRoot);
+  } catch (failure) {
+    if ((failure as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw failure;
+  }
+  for (const entry of entries) {
+    const directory = path.join(hostsRoot, entry);
+    let owner: { pid?: unknown; startTicks?: unknown };
+    try {
+      owner = JSON.parse(readFileSync(path.join(directory, 'owner.json'), 'utf8')) as typeof owner;
+    } catch {
+      console.warn('[DshAcpHost] preserving a credential directory without a readable process identity');
+      continue;
+    }
+    if (typeof owner.pid !== 'number' || !Number.isSafeInteger(owner.pid) || typeof owner.startTicks !== 'string') {
+      console.warn('[DshAcpHost] preserving a credential directory with an invalid process identity');
+      continue;
+    }
+    const currentTicks = processStartTicks(owner.pid);
+    if (currentTicks === owner.startTicks || processGroupExists(owner.pid)) continue;
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
 /**
  * The ACP request methods this build may send.
  *
@@ -103,6 +153,12 @@ export const DSH_ACP_INVALID_FRAME_CODE = 'DSH_ACP_INVALID_FRAME';
 
 export type DshPermissionDecision = 'allow-once' | 'reject-once';
 
+export type DshAcpProfileSnapshot = {
+  endpoint: { kind: 'official' | 'litellm'; baseURL: string; model: string };
+  apiKey: string;
+  dshHome: string;
+};
+
 export type DshAcpLaunchOptions = {
   /** The explicit per-user DSH_HOME this process must use. */
   dshHome: string;
@@ -117,6 +173,8 @@ export type DshAcpLaunchOptions = {
   env?: NodeJS.ProcessEnv;
   /** Overrides the deterministic patch path (tests pin it explicitly). */
   patchPath?: string;
+  /** Launch-time endpoint and key snapshot supplied by the Cloudpit settings source. */
+  profile?: DshAcpProfileSnapshot;
 };
 
 export type DshAcpLaunchFacts = {
@@ -128,6 +186,7 @@ export type DshAcpLaunchFacts = {
   profile: typeof DSH_ACP_PROFILE;
   patchPath: string;
   patchText: string;
+  hostCredentialDirectory: string | null;
   compression: 'none';
 };
 
@@ -154,13 +213,58 @@ export const prepareDshAcpLaunch = async (
   const patchPath = options.patchPath
     ?? path.join(home, ...DSH_COMPRESSION_PATCH_RELATIVE_PATH);
   await mkdir(path.dirname(patchPath), { recursive: true });
-  await writeFile(patchPath, DSH_COMPRESSION_PATCH_TEXT, 'utf8');
+
+  let hostCredentialDirectory: string | null = null;
+  let patchText = DSH_COMPRESSION_PATCH_TEXT;
+  if (options.profile !== undefined) {
+    await mkdir(home, { recursive: true, mode: 0o700 });
+    await chmod(home, 0o700);
+    reconcileHostCredentialDirectories(home);
+    if (options.profile.apiKey.trim() === '') {
+      throw new AppError('DSH ACP launch requires a configured API key.', {
+        code: 'DSH_CREDENTIAL_MISSING', statusCode: 409,
+      });
+    }
+    hostCredentialDirectory = path.join(home, '.cloudpit', 'hosts', randomUUID());
+    await mkdir(hostCredentialDirectory, { recursive: true, mode: 0o700 });
+    await chmod(path.dirname(hostCredentialDirectory), 0o700);
+    await chmod(hostCredentialDirectory, 0o700);
+    const credentialsPath = path.join(hostCredentialDirectory, 'credentials.yaml');
+    try {
+      await writeFile(credentialsPath, stringifyYaml({ version: 1, refs: { DEEPSEEK_API_KEY: options.profile.apiKey } }), {
+        encoding: 'utf8', mode: 0o600, flag: 'wx',
+      });
+      const settingsPatch = stringifyYaml([
+        { id: 'credentials', config: { path: credentialsPath } },
+        {
+          id: 'llm-deepseek',
+          config: {
+            baseURL: options.profile.endpoint.baseURL,
+            apiKeyEnv: 'DEEPSEEK_API_KEY',
+            models: [{ id: options.profile.endpoint.model, name: options.profile.endpoint.model }],
+          },
+        },
+        { id: 'acp', config: { provider: 'deepseek-official', model: options.profile.endpoint.model } },
+      ]);
+      patchText += settingsPatch;
+      await writeFile(patchPath, patchText, 'utf8');
+    } catch (error) {
+      await rm(hostCredentialDirectory, { recursive: true, force: true });
+      throw error;
+    }
+  } else {
+    await writeFile(patchPath, patchText, 'utf8');
+  }
 
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     ...options.env,
     DSH_HOME: home,
   };
+  if (options.profile !== undefined) {
+    delete env.DEEPSEEK_API_KEY;
+    delete env.DEEPSEEK_BASE_URL;
+  }
 
   const launcherFlags = ['--profile', DSH_ACP_PROFILE, '--patch', patchPath];
   const command = options.command ?? 'npx';
@@ -176,7 +280,8 @@ export const prepareDshAcpLaunch = async (
     packageSpecifier: DSH_PACKAGE_SPECIFIER,
     profile: DSH_ACP_PROFILE,
     patchPath,
-    patchText: DSH_COMPRESSION_PATCH_TEXT,
+    patchText,
+    hostCredentialDirectory,
     compression: 'none',
   };
 };
@@ -330,6 +435,20 @@ export class DshAcpHost {
     });
     this.child = child;
     this.control = createProcessGroupControl(child.pid, child);
+    if (this.launch.hostCredentialDirectory !== null && typeof child.pid === 'number') {
+      const startTicks = processStartTicks(child.pid);
+      if (startTicks !== null) {
+        try {
+          writeFileSync(
+            path.join(this.launch.hostCredentialDirectory, 'owner.json'),
+            `${JSON.stringify({ pid: child.pid, startTicks })}\n`,
+            { encoding: 'utf8', mode: 0o600, flag: 'wx' },
+          );
+        } catch {
+          console.warn('[DshAcpHost] could not record the credential process identity; orphan cleanup will preserve it');
+        }
+      }
+    }
 
     const reader = readline.createInterface({ input: child.stdout });
     reader.on('line', (line: string) => this.handleLine(line));
@@ -446,10 +565,13 @@ export class DshAcpHost {
         // Already closed.
       }
       const control = this.control;
-      if (!control) {
-        return { groupEmpty: true, escalated: false, groupStop: false };
+      const result = control
+        ? await stopProcessGroup(control, { graceMs: this.graceMs, killMs: this.killMs })
+        : { groupEmpty: true, escalated: false, groupStop: false };
+      if (result.groupEmpty && this.launch.hostCredentialDirectory !== null) {
+        await rm(this.launch.hostCredentialDirectory, { recursive: true, force: true });
       }
-      return stopProcessGroup(control, { graceMs: this.graceMs, killMs: this.killMs });
+      return result;
     })();
     return this.stopped;
   }

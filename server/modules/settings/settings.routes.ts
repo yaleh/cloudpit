@@ -1,6 +1,6 @@
 import express from 'express';
 
-import { agySettingsRoutes } from '@/modules/providers/index.js';
+import { agySettingsRoutes, dshSettingsRoutes } from '@/modules/providers/index.js';
 
 import type { createSettingsService } from './settings.service.js';
 
@@ -177,5 +177,7 @@ export function createSettingsRouter(
   // Google Official is implicit; the legacy endpoint above remains readable and is reported
   // by the profiles GET as a distinguishable `gemini-compatible` profile.
   router.use('/agy/service-profiles', agySettingsRoutes);
+  // DSH profile settings are service-instance-wide and share the route group's existing auth.
+  router.use('/dsh', dshSettingsRoutes);
   return router;
 }

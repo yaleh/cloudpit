@@ -747,6 +747,7 @@ const mcpReadToolDeps: McpReadToolDeps = {
                 after: { atMs: number; sessionId: string | null },
                 projectIds: string[] | null,
                 limit: number,
+                dshOwnerUserId?: number,
             ) => {
                 const projectPaths =
                     projectIds === null
@@ -758,6 +759,7 @@ const mcpReadToolDeps: McpReadToolDeps = {
                     { atIso: new Date(after.atMs).toISOString(), sessionId: after.sessionId },
                     projectPaths,
                     limit,
+                    dshOwnerUserId,
                 );
                 return {
                     hasMore,
@@ -2109,6 +2111,7 @@ app.use('/api/session-hosts', authenticateToken, createSessionHostsRouter({
         appSessionId: session.session_id,
         provider: session.provider as LLMProvider,
         mode: (session.lifecycle_mode ?? 'per-run') as HostMode,
+        ownerUserId: session.user_id ?? null,
         // The provider's own id, which is the only key the CLI's registry knows
         // this conversation by — a background job is filed under it, never under
         // the app's session id. `null` for a session the provider has not named
@@ -2128,6 +2131,7 @@ app.use('/api/session-hosts', authenticateToken, createSessionHostsRouter({
         appSessionId: session.session_id,
         provider: session.provider as LLMProvider,
         mode: (session.lifecycle_mode ?? 'per-run') as HostMode,
+        ownerUserId: session.user_id ?? null,
         providerSessionId: session.provider_session_id ?? null,
       };
     },

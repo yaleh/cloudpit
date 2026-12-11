@@ -121,9 +121,14 @@ const collectModelOptions = (options: unknown, into: DshAvailableModel[], effort
  * turn. The capability row states that fact for the model service.
  */
 export class DshProviderModels implements IProviderModels {
-  private availableModels: DshAvailableModel[] = [];
+  constructor(private readonly readConfiguredModel?: (ownerUserId: number) => string | null) {}
 
-  private currentModelId: string = DSH_STATIC_MODEL_ID;
+  private readonly ownerReadings = new Map<number, { models: DshAvailableModel[]; modelId: string }>();
+
+  private fallbackReading: { models: DshAvailableModel[]; modelId: string } = {
+    models: [],
+    modelId: DSH_STATIC_MODEL_ID,
+  };
 
   /**
    * Records a `configOptions` array the runtime reported (from `session/new`,
@@ -134,10 +139,14 @@ export class DshProviderModels implements IProviderModels {
    * response rather than merge it. `null`/malformed input clears the cache back
    * to the static fallback; it never leaves a half-parsed catalog behind.
    */
-  recordConfigOptions(configOptions: unknown): void {
-    this.clear();
-
+  recordConfigOptions(configOptions: unknown, ownerUserId?: number): void {
+    const reading = { models: [] as DshAvailableModel[], modelId: DSH_STATIC_MODEL_ID };
+    const store = () => {
+      if (ownerUserId === undefined) this.fallbackReading = reading;
+      else this.ownerReadings.set(ownerUserId, reading);
+    };
     if (!Array.isArray(configOptions)) {
+      store();
       return;
     }
 
@@ -156,54 +165,61 @@ export class DshProviderModels implements IProviderModels {
       || readOptionalString(option.id) === 'model'
     ));
     if (!modelOption) {
+      store();
       return;
     }
 
-    const models: DshAvailableModel[] = [];
-    collectModelOptions(modelOption.options, models, effortValues);
-    if (models.length === 0) {
-      return;
+    collectModelOptions(modelOption.options, reading.models, effortValues);
+    if (reading.models.length > 0) {
+      reading.modelId = readDshModelIdFromConfigValue(modelOption.currentValue)
+        ?? reading.models[0].value;
     }
-
-    this.availableModels = models;
-    this.currentModelId = readDshModelIdFromConfigValue(modelOption.currentValue)
-      ?? models[0].value;
+    store();
   }
 
-  /** Clears the runtime cache back to the measured static fallback. */
-  clear(): void {
-    this.availableModels = [];
-    this.currentModelId = DSH_STATIC_MODEL_ID;
+  /** Clears the runtime cache for one owner, or the unscoped test fallback. */
+  clear(ownerUserId?: number): void {
+    const reading = { models: [], modelId: DSH_STATIC_MODEL_ID };
+    if (ownerUserId === undefined) this.fallbackReading = reading;
+    else this.ownerReadings.delete(ownerUserId);
   }
 
   /** The cached runtime catalog as recorded; exposed for tests and the M2 driver. */
-  readAvailableModels(): readonly DshAvailableModel[] {
-    return this.availableModels;
+  readAvailableModels(ownerUserId?: number): readonly DshAvailableModel[] {
+    return (ownerUserId === undefined ? this.fallbackReading : this.ownerReadings.get(ownerUserId) ?? this.fallbackReading).models;
   }
 
-  async getSupportedModels(): Promise<ProviderModelsDefinition> {
-    const options: ProviderModelOption[] = this.availableModels.length > 0
-      ? this.availableModels.map((model) => ({
+  async getSupportedModels(ownerUserId?: number): Promise<ProviderModelsDefinition> {
+    const ownerReading = ownerUserId === undefined ? undefined : this.ownerReadings.get(ownerUserId);
+    const reading = ownerReading ?? this.fallbackReading;
+    const configuredModel = ownerUserId === undefined ? null : this.readConfiguredModel?.(ownerUserId)?.trim() || null;
+    const options: ProviderModelOption[] = reading.models.length > 0
+      ? reading.models.map((model) => ({
           value: model.value,
           label: model.label,
           ...(model.description ? { description: model.description } : {}),
           ...(model.effort ? { effort: model.effort } : {}),
         }))
       : [{
-          value: DSH_STATIC_MODEL_ID,
-          label: DSH_STATIC_MODEL_LABEL,
-          description: `Static fallback from the pinned ACP profile (${DSH_STATIC_PROVIDER_ID}).`,
+          value: configuredModel ?? DSH_STATIC_MODEL_ID,
+          label: configuredModel ?? DSH_STATIC_MODEL_LABEL,
+          description: configuredModel
+            ? 'Configured in this user’s DSH profile.'
+            : `Static fallback from the pinned ACP profile (${DSH_STATIC_PROVIDER_ID}).`,
           effort: { values: DSH_STATIC_EFFORT_VALUES.map((value) => ({ value })) },
         }];
 
     return {
       OPTIONS: options,
-      DEFAULT: this.currentModelId,
+      DEFAULT: ownerReading === undefined ? configuredModel ?? reading.modelId : reading.modelId,
       ASSISTANT: { id: 'dsh', productLabel: 'DeepSeek', vendorLabel: 'DeepSeek' },
     };
   }
 
-  async getCurrentActiveModel(_sessionId?: string): Promise<ProviderCurrentActiveModel> {
-    return { model: this.currentModelId };
+  async getCurrentActiveModel(_sessionId?: string, ownerUserId?: number): Promise<ProviderCurrentActiveModel> {
+    const ownerReading = ownerUserId === undefined ? undefined : this.ownerReadings.get(ownerUserId);
+    const reading = ownerReading ?? this.fallbackReading;
+    const configuredModel = ownerUserId === undefined ? null : this.readConfiguredModel?.(ownerUserId)?.trim() || null;
+    return { model: ownerReading === undefined ? configuredModel ?? reading.modelId : reading.modelId };
   }
 }

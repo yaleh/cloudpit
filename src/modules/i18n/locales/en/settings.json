@@ -1,5 +1,24 @@
 {
   "title": "Settings",
+  "dshProfile": {
+    "title": "DeepSeek Harness profile",
+    "description": "Configure the API route used by Cloudpit's resident DSH ACP sessions.",
+    "serviceScopeWarning": "This profile is scoped to your Cloudpit account. DSH tools run as the service operating-system account, so same-account processes can access this account's files.",
+    "nextHostNotice": "Profile and key changes apply to newly started DSH ACP hosts; live sessions keep their current route.",
+    "loading": "Loading DSH profile…",
+    "error": "Could not update the DSH profile: {{message}}",
+    "reload": "Reload",
+    "endpointMode": "Endpoint",
+    "official": "DeepSeek Official",
+    "litellm": "LiteLLM-compatible proxy",
+    "baseURL": "Messages API base URL",
+    "model": "Model ID",
+    "apiKey": "API key",
+    "credentialStored": "API key is stored",
+    "credentialMissing": "No API key is stored",
+    "save": "Save profile",
+    "removeKey": "Remove stored key"
+  },
   "tabs": {
     "account": "Account",
     "permissions": "Permissions",

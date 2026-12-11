@@ -26,7 +26,7 @@
  *     server/modules/providers/tests/dsh-resident-acp.test.ts
  */
 import assert from 'node:assert/strict';
-import { mkdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -51,6 +51,8 @@ import {
 } from '@/modules/providers/list/dsh/acp/host.js';
 import { DSH_ACP_CWD_MISMATCH_CODE } from '@/modules/providers/list/dsh/acp/driver.js';
 import { DSH_ACP_BUSY_CODE } from '@/modules/providers/list/dsh/acp/session-state.js';
+import { createDshSettingsSource } from '@/modules/providers/dsh-settings/dsh-settings-service.js';
+import { createSessionHostManager } from '@/modules/session-hosts/index.js';
 import { DshProvider } from '@/modules/providers/list/dsh/provider.js';
 import {
   MEASURED_DSH_VERSION,
@@ -58,7 +60,9 @@ import {
   type FakeDshSandbox,
 } from './helpers/fake-dsh-executable.js';
 
-const PROVIDER_RUNTIME_CONTEXT = {} as ProviderRuntimeContext;
+const PROVIDER_RUNTIME_CONTEXT = {
+  resolveSessionOwnerId: () => 1,
+} as unknown as ProviderRuntimeContext;
 
 type Frame = AnyRecord;
 
@@ -86,6 +90,7 @@ const createHostRecord = (hostId: string): ProcessHost => ({
   state: 'starting',
   pid: null,
   startedAt: Date.now(),
+  scopeKey: 'dsh-user:1',
   bindings: new Map<string, SessionBinding>(),
   closeReason: null,
 });
@@ -159,6 +164,7 @@ type SandboxWithLog = {
   sandbox: FakeDshSandbox;
   frameLog: string;
   descendantPidFile: string;
+  settingsSource: ReturnType<typeof createDshSettingsSource>;
 };
 
 const createSandbox = async (options: { descendant?: boolean } = {}): Promise<SandboxWithLog> => {
@@ -167,7 +173,18 @@ const createSandbox = async (options: { descendant?: boolean } = {}): Promise<Sa
   const env: NodeJS.ProcessEnv = { FAKE_DSH_FRAME_LOG: frameLog };
   if (options.descendant) env.FAKE_DSH_DESCENDANT_PID_FILE = descendantPidFile;
   const sandbox = await createFakeDshSandbox({ env });
-  return { sandbox, frameLog, descendantPidFile };
+  const settingsSource = createDshSettingsSource({
+    settingsPath: path.join(sandbox.dir, 'cloudpit', 'dsh.settings.json'),
+    secretsDir: path.join(sandbox.dir, 'cloudpit', 'dsh.secrets'),
+    dshHome: sandbox.dshHome,
+  });
+  const defaults = settingsSource.read();
+  await settingsSource.write({
+    expectedRevision: defaults.revision,
+    profile: defaults.profile,
+    apiKey: 'sk-fake-dsh-test-credential',
+  });
+  return { sandbox, frameLog, descendantPidFile, settingsSource };
 };
 
 const disposeSandbox = async (created: SandboxWithLog): Promise<void> => {
@@ -180,6 +197,7 @@ const createProvider = (created: SandboxWithLog): DshProvider => new DshProvider
   dshHome: created.sandbox.dshHome,
   hostPort: null,
   permissionDecision: 'allow-once',
+  settingsSource: created.settingsSource,
   launch: {
     command: created.sandbox.executable,
     env: created.sandbox.env,
@@ -330,7 +348,58 @@ test('one process serves two isolated sessions and two turns per session, and re
     assert.ok(pid !== null);
     await driver.closeHost(host, 'user');
     await waitFor(() => !pidIsAlive(pid), 'the ACP process group to exit');
+    assert.deepEqual(await readdir(path.join(created.sandbox.dshHome, '.cloudpit', 'hosts')), []);
   } finally {
+    await disposeSandbox(created);
+  }
+});
+
+test('same-user sessions multiplex on one ACP host and different owners get separate homes and pids', async (t) => {
+  const created = await createSandbox();
+  t.after(() => disposeSandbox(created));
+  const ownerIds = new Map([['owner-a1', 17], ['owner-a2', 17], ['owner-b1', 29]]);
+  const sources = new Map<number, ReturnType<typeof createDshSettingsSource>>();
+  for (const [userId, model] of [[17, 'tenant-model-a'], [29, 'tenant-model-b']] as const) {
+    const source = createDshSettingsSource({ homeDir: created.sandbox.homeDir, userId });
+    const reading = source.read();
+    await source.write({
+      expectedRevision: reading.revision,
+      profile: { endpoint: { kind: 'litellm', baseURL: `https://proxy-${userId}.example/v1`, model } },
+      apiKey: `sk-owner-${userId}`,
+    });
+    sources.set(userId, source);
+  }
+  let hostSerial = 0;
+  const manager = createSessionHostManager({
+    now: () => Date.now(),
+    createHostId: () => `dsh-owner-host-${++hostSerial}`,
+    scheduler: { schedule: () => () => undefined },
+  });
+  const provider = new DshProvider({
+    dshHome: created.sandbox.dshHome,
+    hostPort: manager,
+    permissionDecision: 'allow-once',
+    settingsSourceForUser: (userId) => sources.get(userId)!,
+    launch: { command: created.sandbox.executable, env: created.sandbox.env },
+  });
+  const context = {
+    ...PROVIDER_RUNTIME_CONTEXT,
+    resolveProviderSessionId: () => null,
+    resolveSessionOwnerId: (sessionId: string | null | undefined) => sessionId ? ownerIds.get(sessionId) ?? null : null,
+  } as ProviderRuntimeContext;
+  try {
+    const first = await provider.residentHostDriver.startResidentSession('owner-a1', { options: {}, context });
+    const second = await provider.residentHostDriver.startResidentSession('owner-a2', { options: {}, context });
+    const other = await provider.residentHostDriver.startResidentSession('owner-b1', { options: {}, context });
+    assert.equal(second.hostId, first.hostId);
+    assert.notEqual(other.hostId, first.hostId);
+    assert.notEqual(other.pid, first.pid);
+    const hosts = manager.snapshot();
+    assert.equal(hosts.find((host) => host.hostId === first.hostId)?.scopeKey, 'dsh-user:17');
+    assert.equal(hosts.find((host) => host.hostId === other.hostId)?.scopeKey, 'dsh-user:29');
+    assert.equal((await readFile(path.join(created.sandbox.homeDir, '.config', 'cloudpit', 'dsh', 'users', '17', 'profile.json'), 'utf8')).includes('sk-owner-17'), false);
+  } finally {
+    await manager.shutdown({ timeoutMs: 5_000 });
     await disposeSandbox(created);
   }
 });

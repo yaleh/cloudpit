@@ -112,6 +112,8 @@ type ScanFilesFn = (pattern: string, filePaths: string[], signal?: AbortSignal) 
 
 /** The optional scan controls `searchConversations` accepts on top of its positional arguments. */
 type SessionConversationSearchOptions = {
+  /** Authenticated owner used to filter DSH titles and session rows. */
+  dshOwnerUserId?: number;
   /** Inclusive lower bound on a session's `updated_at` (ISO 8601). Out-of-window sessions are never scanned. */
   since?: string;
   /** Inclusive upper bound on a session's `updated_at` (ISO 8601). */
@@ -131,6 +133,7 @@ type SessionConversationSearchOptions = {
 type SearchSessionConversationsInput = {
   query: string;
   limit: number;
+  dshOwnerUserId?: number;
   signal?: AbortSignal;
   onTitleResults?: (results: SessionTitleSearchResult[]) => void;
   onProgress?: (update: SessionConversationSearchProgressUpdate) => void;
@@ -1190,7 +1193,10 @@ export async function searchConversations(
   const maxScannedFiles = normalizeScanCap(options.maxScannedFiles, DEFAULT_MAX_SCANNED_FILES);
   const maxScanMs = normalizeScanCap(options.maxScanMs, DEFAULT_MAX_SCAN_MS);
 
-  const activeSessions = sessionsDb.getAllSessions();
+  const activeSessions = sessionsDb.getAllSessions().filter((session) => (
+    session.provider !== 'dsh'
+    || (typeof options.dshOwnerUserId === 'number' && session.user_id === options.dshOwnerUserId)
+  ));
   // The window prunes BEFORE any bucket is built, so an out-of-range session is
   // not merely filtered out of the answer — its transcript is never handed to
   // ripgrep at all. With no bounds this is the identity read.

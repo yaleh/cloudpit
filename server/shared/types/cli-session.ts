@@ -436,6 +436,8 @@ export type ProcessHost = {
   state: HostState;
   pid: number | null;
   startedAt: number;
+  /** Optional isolation scope used by multiplexing providers such as per-user DSH. */
+  scopeKey?: string | null;
   /** Keyed by application session id; see `SessionBinding`. */
   bindings: Map<string, SessionBinding>;
   closeReason: HostCloseReason | null;
@@ -507,6 +509,8 @@ export type HostTurnInput = {
  * other would write a turn nobody sent.
  */
 export type HostResidentLaunch = {
+  /** Persisted account scope; absent for providers without owner-scoped hosts. */
+  scopeKey?: string | null;
   /** The options the session's next turn would launch under; assembled by the caller. */
   options: AnyRecord;
   /** The provider-scoped lookups (session-id mapping, model catalogue) the launch needs. */

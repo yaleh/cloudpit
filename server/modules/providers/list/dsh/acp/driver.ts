@@ -29,6 +29,7 @@ import {
   DshAcpHost,
   isDshAcpCwdMismatch,
   prepareDshAcpLaunch,
+  type DshAcpProfileSnapshot,
   type DshPermissionDecision,
   type DshPermissionResponder,
 } from './host.js';
@@ -70,12 +71,14 @@ export const DSH_SERVICE_PROFILE_UNKNOWN_CODE = 'DSH_SERVICE_PROFILE_UNKNOWN';
 
 /** The subset of the session-host manager this driver needs. */
 export type DshHostPort = {
-  openHost(input: {
+  bindSession(input: {
     provider: 'dsh';
     mode: 'resident';
     appSessionId: string;
     driver: DshHostDriver;
-  }): Promise<ProcessHost>;
+    scopeKey: string;
+  }): Promise<{ ok: true; hostId: string } | { ok: false; code: string; existingHostId?: string | null }>;
+  liveHostForSession(appSessionId: string): ProcessHost | null;
 };
 
 export type DshHostDriverLaunchOptions = {
@@ -91,6 +94,8 @@ export type DshHostDriverLaunchOptions = {
 export type DshHostDriverOptions = {
   /** The explicit per-user DSH_HOME; the provider resolves the default before constructing the driver. */
   dshHome: string;
+  /** Reads one settings+secret snapshot immediately before a new host starts. */
+  readProfile?: (ownerUserId: number) => DshAcpProfileSnapshot;
   launch?: DshHostDriverLaunchOptions;
   /** The session-host manager; only `startResidentSession` needs it. */
   hostPort?: DshHostPort | null;
@@ -106,8 +111,8 @@ export type DshHostDriverOptions = {
   approvalTimeoutMs?: number;
   /** The shared pending-approval registry; injectable for an isolated test owner. */
   approvalRequests?: ApprovalRequestsService;
-  /** Records every complete `configOptions` array the server returns (the provider model cache). */
-  recordConfigOptions?: (configOptions: unknown[]) => void;
+  /** Records complete options against the owner whose ACP process returned them. */
+  recordConfigOptions?: (configOptions: unknown[], ownerUserId: number) => void;
   requestTimeoutMs?: number;
   /** How long the in-flight prompt gets to settle after `session/cancel`. */
   interruptGraceMs?: number;
@@ -124,6 +129,7 @@ type HostEntry = {
   host: ProcessHost;
   process: DshAcpHost;
   sink: IProviderHostDriverSink | null;
+  ownerUserId: number;
 };
 
 type PendingLaunch = {
@@ -201,11 +207,12 @@ export class DshHostDriver implements IProviderHostDriver {
   readonly permissions: DshPermissionBridge;
 
   private readonly dshHome: string;
+  private readonly readProfile: ((ownerUserId: number) => DshAcpProfileSnapshot) | null;
   private readonly launch: DshHostDriverLaunchOptions;
   private readonly hostPort: DshHostPort | null;
   private readonly permissionDecision: DshPermissionDecision;
   private readonly explicitPermissionDecision: boolean;
-  private readonly recordConfigOptions: ((configOptions: unknown[]) => void) | null;
+  private readonly recordConfigOptions: ((configOptions: unknown[], ownerUserId: number) => void) | null;
   private readonly requestTimeoutMs: number;
   private readonly interruptGraceMs: number;
   private readonly closeRequestMs: number;
@@ -222,6 +229,7 @@ export class DshHostDriver implements IProviderHostDriver {
 
   constructor(options: DshHostDriverOptions) {
     this.dshHome = options.dshHome;
+    this.readProfile = options.readProfile ?? null;
     this.launch = options.launch ?? {};
     this.hostPort = options.hostPort ?? null;
     this.permissionDecision = options.permissionDecision ?? 'reject-once';
@@ -286,8 +294,21 @@ export class DshHostDriver implements IProviderHostDriver {
       return host;
     }
 
+    const scopeKey = host.scopeKey;
+    const ownerMatch = typeof scopeKey === 'string' ? /^dsh-user:([1-9][0-9]*)$/.exec(scopeKey) : null;
+    if (!ownerMatch || !this.readProfile) {
+      throw new AppError('DSH host start requires an owner-scoped profile source.', {
+        code: 'DSH_SESSION_OWNER_REQUIRED', statusCode: 409,
+      });
+    }
+    const ownerId = Number(ownerMatch[1]);
+    if (!Number.isSafeInteger(ownerId)) {
+      throw new AppError('DSH host owner scope is invalid.', { code: 'DSH_SESSION_OWNER_REQUIRED', statusCode: 409 });
+    }
+    const profile = this.readProfile(ownerId);
     const facts = await prepareDshAcpLaunch({
-      dshHome: this.dshHome,
+      dshHome: profile.dshHome || this.dshHome,
+      profile,
       command: this.launch.command,
       commandArgs: this.launch.commandArgs,
       env: this.launch.env,
@@ -320,7 +341,7 @@ export class DshHostDriver implements IProviderHostDriver {
       throw error;
     }
 
-    this.hosts.set(host.hostId, { host, process, sink });
+    this.hosts.set(host.hostId, { host, process, sink, ownerUserId: ownerId });
     host.pid = process.pid;
     return host;
   }
@@ -507,6 +528,13 @@ export class DshHostDriver implements IProviderHostDriver {
         { code: DSH_HOST_PORT_MISSING_CODE, statusCode: 500 },
       );
     }
+    const ownerId = launch.context.resolveSessionOwnerId?.(appSessionId);
+    const scopeKey = launch.scopeKey ?? (ownerId === null || ownerId === undefined ? null : `dsh-user:${ownerId}`);
+    if (scopeKey === null || !/^dsh-user:[1-9][0-9]*$/.test(scopeKey)) {
+      throw new AppError('DSH resident launch requires the persisted session owner.', {
+        code: 'DSH_SESSION_OWNER_REQUIRED', statusCode: 409,
+      });
+    }
     const options = launch.options ?? {};
     this.pendingLaunches.set(appSessionId, {
       cwd: resolveTurnCwd(options, null),
@@ -515,12 +543,24 @@ export class DshHostDriver implements IProviderHostDriver {
       providerSessionId: launch.context.resolveProviderSessionId(appSessionId),
     });
     try {
-      const host = await hostPort.openHost({
+      const bound = await hostPort.bindSession({
         provider: 'dsh',
         mode: 'resident',
         appSessionId,
         driver: this,
+        scopeKey,
       });
+      if (!bound.ok) {
+        throw new AppError(`DSH session could not bind to its owner-scoped host (${bound.code}).`, {
+          code: 'DSH_HOST_BIND_REFUSED', statusCode: 409,
+        });
+      }
+      const host = hostPort.liveHostForSession(appSessionId);
+      if (!host || host.hostId !== bound.hostId) {
+        throw new AppError('DSH host manager did not return the newly bound owner-scoped host.', {
+          code: DSH_HOST_NOT_STARTED_CODE, statusCode: 409,
+        });
+      }
       return { hostId: host.hostId, pid: host.pid };
     } catch (error) {
       this.pendingLaunches.delete(appSessionId);
@@ -703,7 +743,8 @@ export class DshHostDriver implements IProviderHostDriver {
     if (!isRecord(result) || !Array.isArray(result.configOptions)) return;
     const options = result.configOptions.filter((entry): entry is AnyRecord => isRecord(entry));
     session.configOptions = options;
-    this.recordConfigOptions?.(options);
+    const ownerUserId = this.hosts.get(session.hostId)?.ownerUserId;
+    if (ownerUserId !== undefined) this.recordConfigOptions?.(options, ownerUserId);
   }
 
   private async applyConfigOption(

@@ -112,7 +112,7 @@ export function assertAgyModelSwitchAllowed(
 
 /** The validation seams the launch/model writers use; `providerModelsService` satisfies them. */
 export type AgySelectionValidationDeps = {
-  assertSelectableModel(provider: LLMProvider, model: string): Promise<string>;
+  assertSelectableModel(provider: LLMProvider, model: string, ownerUserId?: number | null): Promise<string>;
   getProviderModels(provider: LLMProvider): Promise<ProviderModelsDefinition>;
 };
 
@@ -140,12 +140,13 @@ export async function prepareSessionLaunchSelection(
   provider: LLMProvider,
   selection: SessionLaunchSelection,
   deps: AgySelectionValidationDeps,
+  ownerUserId?: number | null,
 ): Promise<void> {
   if (!selection.model) {
     return;
   }
   if (provider !== 'agy') {
-    selection.model = await deps.assertSelectableModel(provider, selection.model);
+    selection.model = await deps.assertSelectableModel(provider, selection.model, ownerUserId);
     return;
   }
   const profileId = resolveRequestedAgyServiceProfileId(selection);

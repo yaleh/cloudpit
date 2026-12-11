@@ -390,8 +390,8 @@ type SessionRow = {
  * reads the first page, which is the same bound every other recents consumer
  * takes.
  */
-function readRecentSessionRows(deps: McpReadToolDepsBase): SessionRow[] {
-  const page = deps.sessions.listRecentSessions(SESSION_LIST_PAGE_SIZE, 0);
+function readRecentSessionRows(deps: McpReadToolDepsBase, dshOwnerUserId?: number): SessionRow[] {
+  const page = deps.sessions.listRecentSessions(SESSION_LIST_PAGE_SIZE, 0, dshOwnerUserId);
   return page.conversations.map((row) => ({
     id: row.sessionId,
     title: row.sessionTitle,
@@ -402,11 +402,16 @@ function readRecentSessionRows(deps: McpReadToolDepsBase): SessionRow[] {
 }
 
 /** The sessions of one project, as the same flat rows. */
-async function readProjectSessionRows(deps: McpReadToolDepsBase, projectId: string): Promise<SessionRow[]> {
+async function readProjectSessionRows(
+  deps: McpReadToolDepsBase,
+  projectId: string,
+  dshOwnerUserId?: number,
+): Promise<SessionRow[]> {
   const page = await deps.projects.getProjectSessionsPage(projectId, {
     limit: SESSION_LIST_PAGE_SIZE,
     offset: 0,
     includeHidden: true,
+    dshOwnerUserId,
   });
   return page.sessions.map((row) => ({
     id: row.id,
@@ -479,7 +484,7 @@ function isResident(reading: McpSessionReading): boolean {
  * bodies would have to keep by hand. Consumers: `session_get`'s body table, and
  * `mcp-ui-tools.js`'s `buildUiLastOpened`.
  */
-export function buildSessionDetail(deps: McpReadToolDepsBase, sessionId: string) {
+export function buildSessionDetail(deps: McpReadToolDepsBase, sessionId: string, dshOwnerUserId?: number) {
   // By id when the mount wires the direct reader — one row looked up, with no
   // page it could fall outside of — else the recents-page scan this tool has
   // always used for a mount that predates the reader. An archived row reads as
@@ -487,9 +492,11 @@ export function buildSessionDetail(deps: McpReadToolDepsBase, sessionId: string)
   let row: SessionRow | null;
   if (deps.sessions.readSessionById) {
     const stored = deps.sessions.readSessionById(sessionId);
-    row = stored !== null && stored.isArchived === 0 ? toSessionRow(stored, deps) : null;
+    const ownerAllowed = stored?.provider !== 'dsh'
+      || (typeof dshOwnerUserId === 'number' && stored.user_id === dshOwnerUserId);
+    row = stored !== null && stored.isArchived === 0 && ownerAllowed ? toSessionRow(stored, deps) : null;
   } else {
-    row = readRecentSessionRows(deps).find((candidate) => candidate.id === sessionId) ?? null;
+    row = readRecentSessionRows(deps, dshOwnerUserId).find((candidate) => candidate.id === sessionId) ?? null;
   }
   if (row === null) {
     throw new McpToolError(MCP_ERROR_CODES.SESSION_NOT_FOUND, `No session has id "${sessionId}".`);
@@ -849,13 +856,14 @@ export const TOOL_BODIES = {
   projects_list: {
     inputSchema: { includeArchived: z.boolean().optional() },
     outputSchema: { projects: z.array(projectSchema) },
-    async handle(args, deps) {
+    async handle(args, deps, ctx) {
       const includeArchived = args.includeArchived === true;
-      const read = (options: { skipSynchronization?: boolean; includeHidden?: boolean }) =>
+      const dshOwnerUserId = ctx?.principal?.userId;
+      const read = (options: { skipSynchronization?: boolean; includeHidden?: boolean; dshOwnerUserId?: number }) =>
         deps.projects.getProjectsWithSessions(options);
-      const active = await read({ skipSynchronization: true, includeHidden: true });
+      const active = await read({ skipSynchronization: true, includeHidden: true, dshOwnerUserId });
       const archived = includeArchived
-        ? await deps.projects.getArchivedProjectsWithSessions({ skipSynchronization: true })
+        ? await deps.projects.getArchivedProjectsWithSessions({ skipSynchronization: true, dshOwnerUserId })
         : [];
 
       // Newest activity first, so the reading is ordered by the same fact the
@@ -892,11 +900,14 @@ export const TOOL_BODIES = {
       limit: z.number().int().min(1).max(MCP_SESSION_LIST_MAX_LIMIT).optional(),
     },
     outputSchema: { sessions: z.array(sessionSchema), total: z.number() },
-    async handle(args, deps) {
+    async handle(args, deps, ctx) {
       const project = typeof args.project === 'string' && args.project.length > 0 ? args.project : null;
       const state = typeof args.state === 'string' ? (args.state as 'running' | 'idle' | 'resident' | 'any') : 'any';
       const correlationId = readCorrelationId(args.correlationId);
-      const rows = project === null ? readRecentSessionRows(deps) : await readProjectSessionRows(deps, project);
+      const dshOwnerUserId = ctx?.principal?.userId;
+      const rows = project === null
+        ? readRecentSessionRows(deps, dshOwnerUserId)
+        : await readProjectSessionRows(deps, project, dshOwnerUserId);
       const liveRuns = deps.runs.listRunningRuns();
       const running = new Set(liveRuns.map((run) => run.sessionId));
       // The label filter is answered from the RUN REGISTRY's live reading — no
@@ -935,7 +946,11 @@ export const TOOL_BODIES = {
   session_get: {
     inputSchema: { session: z.string() },
     outputSchema: { ...sessionDetailOutputSchema },
-    handle: (args, deps) => buildSessionDetail(deps, requireStringArgument(args, 'session')),
+    handle: (args, deps, ctx) => buildSessionDetail(
+      deps,
+      requireStringArgument(args, 'session'),
+      ctx?.principal?.userId,
+    ),
   },
   ui_last_opened_session: {
     inputSchema: {},
@@ -1092,8 +1107,13 @@ export const TOOL_BODIES = {
       content: z.string(),
       cursor: z.string().optional(),
     },
-    async handle(args, deps) {
+    async handle(args, deps, ctx) {
       const sessionId = requireStringArgument(args, 'session');
+      const ownerId = ctx?.principal?.userId;
+      const row = deps.sessions.readSessionById?.(sessionId);
+      if (row?.provider === 'dsh' && (typeof ownerId !== 'number' || row.user_id !== ownerId)) {
+        throw new McpToolError(MCP_ERROR_CODES.SESSION_NOT_FOUND, `No session has id "${sessionId}".`);
+      }
       const mode = typeof args.mode === 'string' ? (args.mode as 'latest' | 'outline' | 'around') : 'latest';
       let text: string;
 

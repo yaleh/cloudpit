@@ -8,12 +8,13 @@ import test from 'node:test';
 
 import express from 'express';
 
-import { closeConnection, initializeDatabase, projectsDb, sessionsDb } from '@/modules/database/index.js';
+import { closeConnection, getConnection, initializeDatabase, projectsDb, sessionsDb } from '@/modules/database/index.js';
 import { searchConversations, sessionsService } from '@/modules/providers/index.js';
 import projectsRoutes from '@/modules/projects/projects.routes.js';
 
 const PROJECT_PATH = '/workspace/filter-project';
 const OTHER_PROJECT_PATH = '/workspace/unfiltered-project';
+const DSH_OWNER_PROJECT_PATH = '/workspace/dsh-owner-filter-project';
 
 async function withServer(run: (baseUrl: string, projectId: string) => Promise<void>): Promise<void> {
   const previousDatabasePath = process.env.DATABASE_PATH;
@@ -24,6 +25,15 @@ async function withServer(run: (baseUrl: string, projectId: string) => Promise<v
 
   const app = express();
   app.use(express.json());
+  // The production route reads the authenticated user off `req.user`; this
+  // fixture adds only that identity so the DSH owner-scope path is exercised.
+  app.use((req, _res, next) => {
+    const raw = req.get('x-test-user');
+    if (raw !== undefined && /^[1-9][0-9]*$/.test(raw)) {
+      (req as express.Request & { user?: { id: number } }).user = { id: Number(raw) };
+    }
+    next();
+  });
   app.use('/api/projects', projectsRoutes);
   app.use((error: { statusCode?: number; message: string }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     res.status(error.statusCode ?? 500).json({ error: { message: error.message } });
@@ -122,6 +132,63 @@ test('invalid filters return 400 with a line number and preview never writes', a
     assert.equal(body.data.preview.unmatchedCount, 10);
     assert.equal(body.data.preview.matchedSessionNames.length, 5);
     assert.equal(projectsDb.getProjectSessionFilterById(projectId), null);
+  });
+});
+
+test('preview only reads DSH sessions owned by the authenticated user', async () => {
+  await withServer(async (baseUrl) => {
+    const users = getConnection().prepare('INSERT INTO users (id, username, password_hash) VALUES (?, ?, ?)');
+    users.run(1, 'dsh-owner-one', 'x');
+    users.run(2, 'dsh-owner-two', 'x');
+    const ownedId = sessionsDb.createSession(
+      'dsh-owned',
+      'dsh',
+      DSH_OWNER_PROJECT_PATH,
+      'alpha-owned-title',
+      '2026-03-01 00:00:00',
+      '2026-03-01 00:10:00',
+      null,
+      'derived',
+      1,
+    );
+    const foreignId = sessionsDb.createSession(
+      'dsh-foreign',
+      'dsh',
+      DSH_OWNER_PROJECT_PATH,
+      'beta-foreign-title',
+      '2026-03-01 00:00:00',
+      '2026-03-01 00:20:00',
+      null,
+      'derived',
+      2,
+    );
+    assert.notEqual(ownedId, foreignId);
+
+    const project = projectsDb.getProjectPath(DSH_OWNER_PROJECT_PATH);
+    assert.ok(project);
+    const response = await fetch(`${baseUrl}/api/projects/${project.project_id}/session-filter/preview`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-test-user': '1' },
+      body: JSON.stringify({ hide: ['beta-foreign-title'] }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json() as {
+      data: {
+        preview: {
+          matchedCount: number;
+          unmatchedCount: number;
+          matchedSessionNames: string[];
+          unmatchedSessionNames: string[];
+        };
+      };
+    };
+
+    // The foreign title must not be counted or named. If the owner scope is
+    // dropped it becomes a matching row and the first two assertions go red.
+    assert.equal(body.data.preview.matchedCount, 0);
+    assert.deepEqual(body.data.preview.matchedSessionNames, []);
+    assert.equal(body.data.preview.unmatchedCount, 1);
+    assert.deepEqual(body.data.preview.unmatchedSessionNames, ['alpha-owned-title']);
   });
 });
 

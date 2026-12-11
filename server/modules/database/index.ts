@@ -73,6 +73,7 @@ export type {
   SessionNameHiddenByFilterJson,
   SessionNameSource,
   SessionNameVisibility,
+  DshDiscoveredSessionRecord,
 } from '@/modules/database/repositories/sessions/sessions.db.js';
 // sessionProfileBindingDb: the agy service-profile binding column's read/write
 // pair (model + profile). Split out for the same reason as the provider-session

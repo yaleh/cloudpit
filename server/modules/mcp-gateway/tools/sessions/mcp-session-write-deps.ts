@@ -75,6 +75,7 @@ export type McpSessionCreateWiring = {
       projectPath: string,
       initialMessage: string,
       selection?: SessionLaunchSelection,
+      ownerUserId?: number | null,
     ): { sessionId: string; lifecycleMode?: HostMode };
     switchSessionLifecycleMode?(provider: LLMProvider, sessionId: string, mode: string): unknown;
   };
@@ -133,8 +134,8 @@ export function buildSessionCreateDeps(wiring: McpSessionCreateWiring): McpSessi
       // `model`, the row kept `model = NULL`, the first child launched with
       // `--model default` and spent the host account). Every argument the tool
       // states therefore reaches `createAppSession` verbatim.
-      create: (provider, projectPath, initialMessage, selection) =>
-        wiring.sessions.createAppSession(provider, projectPath, initialMessage, selection),
+      create: (provider, projectPath, initialMessage, selection, ownerUserId) =>
+        wiring.sessions.createAppSession(provider, projectPath, initialMessage, selection, ownerUserId),
       ...(wiring.sessions.switchSessionLifecycleMode === undefined
         ? {}
         : {

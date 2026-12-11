@@ -74,7 +74,7 @@ export { initializeSessionsWatcher } from './services/sessions-watcher.service.j
 // criterion (`sessions-watcher-failure-guard.test.ts`), which drives both the
 // raw and the guarded entry in real child processes.
 export { startSessionsWatcherSafely } from './services/sessions-watcher.service.js';
-export { closeSessionsWatcher } from './services/sessions-watcher.service.js';
+export { closeSessionsWatcher, registerDshOwnerSessionRoot } from './services/sessions-watcher.service.js';
 // resolveProviderWatchPaths / ensureProviderWatchRoots: the observation set's own
 // seam, driven by the debug-agent gate criterion (`debug-agent-gate.test.ts`), which
 // reads the set on both sides of the gate and then confirms the fixture root was
@@ -391,6 +391,16 @@ export type {
   AgyServiceProfileReading,
   AgyServiceProfilesReading,
 } from './agy/index.js';
+// The DSH ACP profile editor is mounted by the Settings module behind its existing
+// authenticated route group. Keep its filesystem source provider-owned like agy's.
+export { createDshSettingsModule, dshSettingsRoutes } from './dsh-settings/dsh-settings-module.js';
+export { createDshSettingsSource } from './dsh-settings/dsh-settings-service.js';
+export type {
+  DshSettingsReading,
+  DshSettingsSource,
+  DshSettingsSourceOptions,
+  DshSettingsProfile,
+} from './dsh-settings/dsh-settings-service.js';
 // resolveAgyDataRoots: the one place the agy on-disk layout (`brain/`, the
 // summaries database) is computed. `server/index.ts` wires the host listing's
 // send-address resolver to `brainRoot`, so the address check reads the same

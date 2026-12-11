@@ -698,6 +698,8 @@ export type MissingApprovalReason = 'expired' | 'never_issued';
  */
 export type ProviderRuntimeContext = {
   resolveProviderSessionId(sessionId: string | null | undefined): string | null;
+  /** Stable persisted owner id when a provider requires an owner-scoped host. */
+  resolveSessionOwnerId?(sessionId: string | null | undefined): number | null;
   resolveResumeModel(
     sessionId: string | undefined,
     requestedModel?: string | null,

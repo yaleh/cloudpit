@@ -307,13 +307,15 @@ function summarizeCachedQuay(snapshot: QuaySnapshot, scope: McpOverviewQuayScope
 export async function buildOverview(
   deps: McpOverviewReadDeps,
   projectIds?: string | readonly string[],
+  dshOwnerUserId?: number,
 ): Promise<OverviewPayload> {
   const at = deps.now();
-  const sessionPage = deps.sessions.listRecentSessions(OVERVIEW_SESSION_PAGE, 0);
+  const sessionPage = deps.sessions.listRecentSessions(OVERVIEW_SESSION_PAGE, 0, dshOwnerUserId);
   const sessionById = new Map(sessionPage.conversations.map((row) => [row.sessionId, row]));
   const projects = await deps.projects.getProjectsWithSessions({
     skipSynchronization: true,
     includeHidden: true,
+    dshOwnerUserId,
   });
 
   // The scope as a SET, so one id and an array of ids take the one path: `null`
@@ -630,7 +632,11 @@ export function registerMcpOverviewTools(
     // (gap-mcp-resolve-deps-production-wiring). The target gate has already
     // resolved a caller's name to an id by this point, so a name is accepted end
     // to end instead of being silently dropped — in either form.
-    handler: (args) => buildOverview(deps, readOverviewProjectArgument(args)),
+    handler: (args, ctx) => buildOverview(
+      deps,
+      readOverviewProjectArgument(args),
+      ctx?.principal?.userId,
+    ),
   });
 
   seam({

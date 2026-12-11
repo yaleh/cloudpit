@@ -384,6 +384,10 @@ export type ProviderDescriptor = {
    * the panel is chosen from this table rather than from a provider-id branch.
    */
   showsUpstreamProviderRegistry: boolean;
+  /** Provider-owned Settings panel rendered above the model library, when present. */
+  settingsPanel?: 'dsh-profile';
+  /** Whether the generic provider login modal represents a real login flow. */
+  loginMode?: 'cli' | 'settings';
 };
 
 /** The order the model picker lists assistants in. */
@@ -516,6 +520,8 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     modelEnvGatewayTemplate: false,
     supportsCustomModels: false,
     showsUpstreamProviderRegistry: false,
+    settingsPanel: 'dsh-profile',
+    loginMode: 'settings',
   },
 };
 

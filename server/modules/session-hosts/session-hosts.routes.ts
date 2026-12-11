@@ -251,6 +251,8 @@ export type SessionHostStateReading = {
   appSessionId: string;
   provider: LLMProvider;
   mode: HostMode;
+  /** Persisted DSH owner; absent for shared-provider sessions. */
+  ownerUserId?: number | null;
   /**
    * The provider's own id for this conversation, or null/absent when it has none.
    *
@@ -398,6 +400,20 @@ export function createSessionHostsRouter({
   resolveSendAddress?: SendAddressResolver;
 }) {
   const router = express.Router();
+  const callerUserId = (request: Request): number | null => {
+    const raw = (request as Request & { user?: { id?: unknown } }).user?.id;
+    if (typeof raw === 'number' && Number.isSafeInteger(raw) && raw > 0) return raw;
+    if (typeof raw === 'string' && /^[1-9][0-9]*$/.test(raw)) {
+      const parsed = Number(raw);
+      return Number.isSafeInteger(parsed) ? parsed : null;
+    }
+    return null;
+  };
+  const canAccessSession = (request: Request, sessionId: string): boolean => {
+    const state = readSessionState?.(sessionId);
+    return !state || state.provider !== 'dsh'
+      || (callerUserId(request) !== null && state.ownerUserId === callerUserId(request));
+  };
 
   /**
    * Builds one listing answer from the manager's snapshot and a set of session rows.
@@ -410,7 +426,7 @@ export function createSessionHostsRouter({
   const answer = (
     response: Response,
     rows: () => SessionHostStateReading[],
-    options: { holding?: string; onlyActive?: boolean } = {},
+    options: { holding?: string; onlyActive?: boolean; callerUserId?: number | null } = {},
   ) => {
     const hosts = sessionHostManager.snapshot();
 
@@ -451,7 +467,13 @@ export function createSessionHostsRouter({
     // row — and that id is exactly what the provider's send verb takes. Keeping
     // the fallback on the projection rather than on the wire's `providerSessionId`
     // means the binding's own field still reports only what the runtime announced.
-    const sessionRows = rows();
+    const sessionRows = rows().filter((session) => (
+      session.provider !== 'dsh' || (
+        typeof options.callerUserId === 'number'
+        && session.ownerUserId === options.callerUserId
+      )
+    ));
+    const visibleSessionIds = new Set(sessionRows.map((session) => session.appSessionId));
     const providerSessionIds = new Map<string, string | null>();
     for (const session of sessionRows) {
       providerSessionIds.set(session.appSessionId, session.providerSessionId ?? null);
@@ -471,7 +493,11 @@ export function createSessionHostsRouter({
     }
 
     const holding = options.holding;
-    const shownHosts = holding === undefined ? hosts : hosts.filter((host) => host.bindings.has(holding));
+    const shownHosts = hosts.filter((host) => {
+      if (holding !== undefined && !host.bindings.has(holding)) return false;
+      const visibleBindings = [...host.bindings.keys()].filter((sessionId) => visibleSessionIds.has(sessionId));
+      return visibleBindings.length > 0;
+    });
 
     response.json(createApiSuccessResponse({
       hosts: shownHosts.map((host) => toHostView(host, resolveSendAddress, providerSessionIds)),
@@ -487,7 +513,10 @@ export function createSessionHostsRouter({
    * what scripts and the MCP smoke legs read.
    */
   router.get('/', (request: Request, response: Response) => {
-    answer(response, () => listSessions?.() ?? [], { onlyActive: request.query.scope === 'active' });
+    answer(response, () => listSessions?.() ?? [], {
+      onlyActive: request.query.scope === 'active',
+      callerUserId: callerUserId(request),
+    });
   });
 
   /**
@@ -507,7 +536,7 @@ export function createSessionHostsRouter({
         const row = readSessionState?.(sessionId) ?? null;
         return row ? [row] : [];
       },
-      { holding: sessionId },
+      { holding: sessionId, callerUserId: callerUserId(request) },
     );
   });
 
@@ -526,6 +555,10 @@ export function createSessionHostsRouter({
     '/:sessionId/start',
     asyncHandler(async (request: Request, response: Response) => {
       const sessionId = routeParameter(request.params.sessionId);
+      if (!canAccessSession(request, sessionId)) {
+        sendRefusal(response, 404, 'SESSION_NOT_FOUND', 'Session not found.');
+        return;
+      }
       const result = await startResidentHost(sessionId, {
         sessionHostManager,
         readSession,
@@ -573,6 +606,10 @@ export function createSessionHostsRouter({
    */
   router.post('/:sessionId/close', (request: Request, response: Response) => {
     const sessionId = routeParameter(request.params.sessionId);
+    if (!canAccessSession(request, sessionId)) {
+      sendRefusal(response, 404, 'SESSION_NOT_FOUND', 'Session not found.');
+      return;
+    }
     const force = (request.body as { force?: unknown } | undefined)?.force;
 
     const live = readLiveHost(sessionHostManager, sessionId);

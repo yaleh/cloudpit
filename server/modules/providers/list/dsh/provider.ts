@@ -34,6 +34,8 @@ import type {
 } from '@/shared/types.js';
 import { AppError } from '@/shared/utils.js';
 
+import { createDshSettingsSource, type DshSettingsSource } from '../../dsh-settings/dsh-settings-service.js';
+
 /**
  * DSH's terminal launch contract.
  *
@@ -136,6 +138,10 @@ export type DshProviderOptions = {
   dshHome?: string;
   /** A fully built driver, when the caller wants to share one. */
   driver?: DshHostDriver;
+  /** A fixed settings source for isolated driver tests. */
+  settingsSource?: Pick<DshSettingsSource, 'read' | 'readForHost'>;
+  /** Production resolves a distinct settings/secret source from each persisted owner id. */
+  settingsSourceForUser?: (ownerUserId: number) => Pick<DshSettingsSource, 'read' | 'readForHost'>;
   launch?: DshHostDriverLaunchOptions;
   /** `null` disables on-demand host starts (the driver-only criteria do this). */
   hostPort?: DshHostPort | null;
@@ -158,7 +164,7 @@ export type DshProviderOptions = {
  */
 export class DshProvider extends AbstractProvider {
   readonly runtime: IProviderRuntime = new DshRuntimeProvider();
-  readonly models = new DshProviderModels();
+  readonly models: DshProviderModels;
   readonly mcp = new DshMcpProvider();
   readonly auth = new DshProviderAuth();
   readonly skills = new DshSkillsProvider();
@@ -175,8 +181,15 @@ export class DshProvider extends AbstractProvider {
 
   constructor(options: DshProviderOptions = {}) {
     super('dsh');
+    const settingsSourceForUser = (ownerUserId: number) => options.settingsSourceForUser?.(ownerUserId)
+      ?? options.settingsSource
+      ?? createDshSettingsSource({ userId: ownerUserId });
+    this.models = new DshProviderModels((ownerUserId) =>
+      settingsSourceForUser(ownerUserId).read().profile.endpoint.model,
+    );
     this.residentHostDriver = options.driver ?? new DshHostDriver({
       dshHome: options.dshHome ?? resolveDshHome().home,
+      readProfile: (ownerUserId) => settingsSourceForUser(ownerUserId).readForHost(),
       launch: options.launch,
       hostPort: options.hostPort === undefined ? sessionHostManager : options.hostPort,
       permissionDecision: options.permissionDecision,
@@ -187,7 +200,7 @@ export class DshProvider extends AbstractProvider {
       approvalRequests: options.approvalRequests,
       // The live `configOptions` array is runtime data the model facet already
       // caches; the driver records every complete array it receives.
-      recordConfigOptions: (configOptions) => this.models.recordConfigOptions(configOptions),
+      recordConfigOptions: (configOptions, ownerUserId) => this.models.recordConfigOptions(configOptions, ownerUserId),
     });
     this.hostDriver = this.residentHostDriver;
   }

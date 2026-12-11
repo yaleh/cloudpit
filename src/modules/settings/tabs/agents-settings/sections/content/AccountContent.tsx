@@ -2,6 +2,7 @@ import { LogIn } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { Badge, Button, LLMProviderLogo } from '@/shared/ui';
+import { PROVIDER_DESCRIPTORS } from '@/shared/constants';
 import type { AgentProvider, ProviderAuthStatus } from '@/shared/types';
 
 type AccountContentProps = {
@@ -138,7 +139,7 @@ export default function AccountContent({ agent, authStatus, onLogin }: AccountCo
             </div>
           </div>
 
-          {authStatus.method !== 'api_key' && (
+          {authStatus.method !== 'api_key' && PROVIDER_DESCRIPTORS[agent].loginMode !== 'settings' && (
             <div className="border-t border-border/50 pt-4">
               <div className="flex items-center justify-between">
                 <div>

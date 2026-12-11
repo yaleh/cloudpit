@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { sessionsDb } from '@/modules/database/index.js';
+import { sessionsDb, type DshDiscoveredSessionRecord } from '@/modules/database/index.js';
 import { DSH_SESSIONS_DIRECTORY, resolveDshHome, resolveDshSessionsRoot } from '@/modules/providers/list/dsh/config.js';
 import type { IProviderSessionSynchronizer, IProviderSessions } from '@/shared/interfaces.js';
 import type {
@@ -306,6 +306,8 @@ export class DshSessionsProvider implements IProviderSessions {
 }
 
 export type DshSessionSynchronizerOptions = {
+  /** Persisted internal owner id. The global legacy synchronizer must omit this and does no scan. */
+  ownerUserId?: number;
   /** An explicit DSH_HOME; defaults to the measured resolution. */
   dshHome?: string;
   /** The OS home used when the default DSH_HOME is built. */
@@ -325,8 +327,12 @@ export type DshSessionSynchronizerOptions = {
  */
 export class DshSessionSynchronizer implements IProviderSessionSynchronizer {
   private readonly sessionsRoot: string;
+  private readonly ownerUserId: number | null;
 
   constructor(options: DshSessionSynchronizerOptions = {}) {
+    this.ownerUserId = typeof options.ownerUserId === 'number' && Number.isSafeInteger(options.ownerUserId) && options.ownerUserId > 0
+      ? options.ownerUserId
+      : null;
     if (options.sessionsRoot) {
       this.sessionsRoot = options.sessionsRoot;
     } else {
@@ -337,8 +343,9 @@ export class DshSessionSynchronizer implements IProviderSessionSynchronizer {
   }
 
   async synchronize(since?: Date): Promise<number> {
+    if (this.ownerUserId === null) return 0;
     const sinceMs = since ? since.getTime() : null;
-    let processed = 0;
+    const staged: DshDiscoveredSessionRecord[] = [];
 
     for (const discovered of await discoverDshSessions(this.sessionsRoot)) {
       if (sinceMs !== null) {
@@ -348,15 +355,15 @@ export class DshSessionSynchronizer implements IProviderSessionSynchronizer {
           continue;
         }
       }
-      if (await this.indexJournal(discovered.filePath, discovered.directorySessionId)) {
-        processed += 1;
-      }
+      const reading = await this.readJournal(discovered.filePath, discovered.directorySessionId);
+      if (reading) staged.push(reading);
     }
 
-    return processed;
+    return sessionsDb.createDshSessionBatch(this.ownerUserId, staged).length;
   }
 
   async synchronizeFile(filePath: string): Promise<string | null> {
+    if (this.ownerUserId === null) return null;
     const baseName = path.basename(filePath);
     if (DSH_SESSION_JOURNAL_ZSTD_PATTERN.test(baseName)) {
       // Explicit unsupported outcome: the watcher fired for a journal M1
@@ -368,26 +375,22 @@ export class DshSessionSynchronizer implements IProviderSessionSynchronizer {
     }
 
     const directorySessionId = path.basename(path.dirname(filePath));
-    return (await this.indexJournal(filePath, directorySessionId)) ? directorySessionId : null;
+    const staged = await this.readJournal(filePath, directorySessionId);
+    if (!staged) return null;
+    return sessionsDb.createDshSessionBatch(this.ownerUserId, [staged])[0] ?? null;
   }
 
-  private async indexJournal(filePath: string, directorySessionId: string): Promise<boolean> {
+  private async readJournal(filePath: string, directorySessionId: string): Promise<DshDiscoveredSessionRecord | null> {
     const reading = await readDshSessionJournal(filePath);
-    if (reading.status !== 'ok' || !reading.header.cwd) {
-      return false;
-    }
-
-    const sessionId = reading.header.id ?? directorySessionId;
+    if (reading.status !== 'ok' || !reading.header.cwd) return null;
     const timestamps = await readFileTimestamps(filePath);
-    sessionsDb.createSession(
-      sessionId,
-      'dsh',
-      reading.header.cwd,
-      normalizeSessionName('', DSH_UNTITLED_SESSION),
-      reading.header.createdAt ?? timestamps.createdAt,
-      timestamps.updatedAt,
-      filePath,
-    );
-    return true;
+    return {
+      providerSessionId: reading.header.id ?? directorySessionId,
+      projectPath: reading.header.cwd,
+      customName: normalizeSessionName('', DSH_UNTITLED_SESSION),
+      createdAt: reading.header.createdAt ?? timestamps.createdAt,
+      updatedAt: timestamps.updatedAt,
+      jsonlPath: filePath,
+    };
   }
 }

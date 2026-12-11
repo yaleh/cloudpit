@@ -538,7 +538,7 @@ export interface IProviderModels {
   /**
    * Returns the curated predefined catalog owned by this provider adapter.
    */
-  getSupportedModels(): Promise<ProviderModelsDefinition>;
+  getSupportedModels(ownerUserId?: number): Promise<ProviderModelsDefinition>;
 
   /**
    * Reads the model the provider itself believes one session is running with.
@@ -549,7 +549,7 @@ export interface IProviderModels {
    * are read-only and must fall back to the catalog default when the
    * provider-specific lookup finds nothing.
    */
-  getCurrentActiveModel(sessionId?: string): Promise<ProviderCurrentActiveModel>;
+  getCurrentActiveModel(sessionId?: string, ownerUserId?: number): Promise<ProviderCurrentActiveModel>;
 
   /**
    * Whether a model selection may name the upstream provider it runs under.

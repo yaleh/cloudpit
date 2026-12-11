@@ -52,6 +52,7 @@ const EXPECTED_SHAPE: Record<string, ColumnShape[]> = {
     ['session_id', 'TEXT', 1, null, 1],
     ['provider', 'TEXT', 1, "'claude'", 0],
     ['provider_session_id', 'TEXT', 0, null, 0],
+    ['user_id', 'INTEGER', 0, null, 0],
     ['custom_name', 'TEXT', 0, null, 0],
     ['name_source', 'TEXT', 0, "'derived'", 0],
     ['transcript_name', 'TEXT', 0, null, 0],
@@ -70,10 +71,11 @@ const EXPECTED_SHAPE: Record<string, ColumnShape[]> = {
     ['updated_at', 'DATETIME', 0, 'CURRENT_TIMESTAMP', 0],
   ],
   superseded_provider_sessions: [
-    ['provider_session_id', 'TEXT', 1, null, 1],
-    ['provider', 'TEXT', 1, null, 2],
+    ['provider_session_id', 'TEXT', 1, null, 0],
+    ['provider', 'TEXT', 1, null, 0],
     ['session_id', 'TEXT', 1, null, 0],
     ['jsonl_path', 'TEXT', 0, null, 0],
+    ['owner_user_id', 'INTEGER', 0, null, 0],
     ['created_at', 'DATETIME', 0, 'CURRENT_TIMESTAMP', 0],
   ],
   provider_models: [
@@ -126,6 +128,7 @@ const DROPPED_COLUMNS: Record<string, string[]> = {
   users: ['git_name', 'git_email', 'has_completed_onboarding'],
   projects: ['session_filter'],
   sessions: [
+    'user_id',
     'name_source',
     'transcript_name',
     'transcript_name_source',
@@ -136,7 +139,7 @@ const DROPPED_COLUMNS: Record<string, string[]> = {
     'permission_mode',
     'lifecycle_mode',
   ],
-  superseded_provider_sessions: ['jsonl_path'],
+  superseded_provider_sessions: ['jsonl_path', 'owner_user_id'],
   provider_models: ['config_json'],
 };
 
@@ -295,8 +298,36 @@ test('a database missing migrated columns gains the fresh shape, and repeated mi
       }
     }
 
+    db.prepare(`INSERT INTO sessions (session_id, provider, provider_session_id) VALUES (?, ?, ?)`)
+      .run('legacy-dsh-app', 'dsh', 'legacy-native');
+    db.prepare(`INSERT INTO superseded_provider_sessions (provider_session_id, provider, session_id) VALUES (?, ?, ?)`)
+      .run('legacy-native', 'dsh', 'legacy-dsh-app');
+
     runMigrations(db);
     assertMigratedShape('old database after migration');
+    assert.equal(
+      (db.prepare('SELECT user_id FROM sessions WHERE session_id = ?').get('legacy-dsh-app') as { user_id: number | null }).user_id,
+      null,
+      'legacy sessions remain explicitly unowned',
+    );
+    assert.equal(
+      (db.prepare('SELECT owner_user_id FROM superseded_provider_sessions WHERE provider_session_id = ?').get('legacy-native') as { owner_user_id: number | null }).owner_user_id,
+      null,
+      'legacy supersession bindings remain ownerless',
+    );
+    db.prepare(`INSERT INTO users (username, password_hash) VALUES (?, ?), (?, ?)`)
+      .run('dsh-owner-a', 'test-hash', 'dsh-owner-b', 'test-hash');
+    const ownerIds = db.prepare('SELECT id FROM users WHERE username LIKE ? ORDER BY username').all('dsh-owner-%') as Array<{ id: number }>;
+    db.prepare(`INSERT INTO superseded_provider_sessions (provider_session_id, provider, session_id, owner_user_id) VALUES (?, ?, ?, ?), (?, ?, ?, ?)`)
+      .run('shared-native', 'dsh', 'app-a', ownerIds[0]!.id, 'shared-native', 'dsh', 'app-b', ownerIds[1]!.id);
+    const scopedRetirements = db.prepare(
+      'SELECT COUNT(*) AS count FROM superseded_provider_sessions WHERE provider_session_id = ? AND provider = ?',
+    ).get('shared-native', 'dsh') as { count: number };
+    assert.equal(
+      scopedRetirements.count,
+      2,
+      'identical DSH native ids can be retired separately for two owners',
+    );
 
     const logMock = t.mock.method(console, 'log');
     runMigrations(db);

@@ -23,7 +23,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
+import { closeConnection, getConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
 import {
   DSH_API_KEY_CREDENTIAL_REF,
   DshProviderAuth,
@@ -439,6 +439,24 @@ test('the model catalog falls back to the measured pair and refreshes from confi
   assert.deepEqual((await models.getSupportedModels()).OPTIONS.map((entry) => entry.value), [DSH_STATIC_MODEL_ID]);
 });
 
+test('runtime model catalogs and profile defaults stay isolated per DSH owner', async () => {
+  const configured = new Map([[17, 'proxy-model-a'], [29, 'proxy-model-b']]);
+  const models = new DshProviderModels((ownerUserId) => configured.get(ownerUserId) ?? null);
+  assert.equal((await models.getSupportedModels(17)).DEFAULT, 'proxy-model-a');
+  assert.equal((await models.getSupportedModels(29)).DEFAULT, 'proxy-model-b');
+  const optionSet = (value: string) => [{
+    id: 'model', name: 'Model', category: 'model', type: 'select',
+    currentValue: JSON.stringify(['deepseek-official', value]),
+    options: [{ value: JSON.stringify(['deepseek-official', value]), name: value }],
+  }];
+  models.recordConfigOptions(optionSet('proxy-model-a'), 17);
+  models.recordConfigOptions(optionSet('proxy-model-b'), 29);
+  assert.deepEqual((await models.getSupportedModels(17)).OPTIONS.map((entry) => entry.label), ['proxy-model-a']);
+  assert.deepEqual((await models.getSupportedModels(29)).OPTIONS.map((entry) => entry.label), ['proxy-model-b']);
+  assert.deepEqual(await models.getCurrentActiveModel('session-a', 17), { model: 'proxy-model-a' });
+  assert.deepEqual(await models.getCurrentActiveModel('session-b', 29), { model: 'proxy-model-b' });
+});
+
 test('MCP mounts the user scope only and accepts exactly the ACP transports', async () => {
   const sandbox = await createSandbox();
   try {
@@ -582,6 +600,8 @@ test('the journal reader reads compression:none and states zstd as unsupported',
 
 test('the synchronizer indexes readable journals and skips zstd/malformed ones', async () => {
   await withDatabase(async (sandbox) => {
+    getConnection().prepare('INSERT INTO users (id, username, password_hash) VALUES (?, ?, ?)')
+      .run(17, 'dsh-discovery-owner', 'test-hash');
     const sessionsRoot = resolveDshSessionsRoot(sandbox.dshHome);
     const cwdDirectory = path.join(sessionsRoot, '--tmp-dsh-workspace--');
     const journalPath = path.join(cwdDirectory, FIXTURE_SESSION_ID, 'session.v4.jsonl');
@@ -595,16 +615,32 @@ test('the synchronizer indexes readable journals and skips zstd/malformed ones',
     await mkdir(malformedDirectory, { recursive: true });
     await writeFile(path.join(malformedDirectory, 'session.v4.jsonl'), '{"type":"session",\n', 'utf8');
 
-    const synchronizer = new DshSessionSynchronizer({ sessionsRoot });
+    const synchronizer = new DshSessionSynchronizer({ sessionsRoot, ownerUserId: 17 });
     const processed = await synchronizer.synchronize();
     assert.equal(processed, 1, 'only the readable journal is indexed');
 
-    const row = sessionsDb.getSessionByProviderSessionId(FIXTURE_SESSION_ID);
+    const row = sessionsDb.getSessionByProviderSessionId(FIXTURE_SESSION_ID, 'dsh', 17);
     assert.ok(row);
     assert.equal(row.provider, 'dsh');
+    assert.equal(row.user_id, 17);
+    assert.notEqual(row.session_id, FIXTURE_SESSION_ID, 'Cloudpit app id stays distinct from the DSH native id');
     assert.equal(row.custom_name, DSH_UNTITLED_SESSION);
     assert.equal(row.project_path, FIXTURE_WORKSPACE);
     assert.equal(row.jsonl_path, journalPath);
+
+    const ownerB = 29;
+    getConnection().prepare('INSERT INTO users (id, username, password_hash) VALUES (?, ?, ?)')
+      .run(ownerB, 'dsh-second-owner', 'test-hash');
+    const secondRoot = path.join(sandbox.dir, 'second-owner-sessions');
+    const secondJournal = path.join(secondRoot, '--tmp-dsh-workspace--', FIXTURE_SESSION_ID, 'session.v4.jsonl');
+    await writeJournal(secondJournal);
+    const secondSynchronizer = new DshSessionSynchronizer({ sessionsRoot: secondRoot, ownerUserId: ownerB });
+    assert.equal(await secondSynchronizer.synchronize(), 1);
+    const rowB = sessionsDb.getSessionByProviderSessionId(FIXTURE_SESSION_ID, 'dsh', ownerB);
+    assert.ok(rowB);
+    assert.equal(rowB.user_id, ownerB);
+    assert.notEqual(rowB.session_id, row.session_id, 'same native id under another owner gets a different app id');
+    assert.equal(sessionsDb.getSessionByProviderSessionId(FIXTURE_SESSION_ID, 'dsh', 17)?.session_id, row.session_id);
 
     assert.equal(sessionsDb.getSessionByProviderSessionId('dsh-zstd-session'), null);
     assert.equal(sessionsDb.getSessionByProviderSessionId('dsh-malformed-session'), null);
@@ -614,7 +650,7 @@ test('the synchronizer indexes readable journals and skips zstd/malformed ones',
       await synchronizer.synchronizeFile(path.join(zstdDirectory, 'session.v4.jsonl.zstd')),
       null,
     );
-    assert.equal(await synchronizer.synchronizeFile(journalPath), FIXTURE_SESSION_ID);
+    assert.equal(await synchronizer.synchronizeFile(journalPath), row.session_id);
 
     // History is journal-backed but prose-free in M1: no invented messages.
     const history = await new DshSessionsProvider().fetchHistory(FIXTURE_SESSION_ID);

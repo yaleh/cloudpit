@@ -44,6 +44,7 @@ type ProviderModelsSessionStore = {
     effort: string | null;
     permission_mode: string | null;
     model_provider_id?: string | null;
+    user_id?: number | null;
   } | null;
   setSessionModel(sessionId: string, model: string): void;
   /** Returns false when the row already carries a binding (the column is write-once). */
@@ -96,6 +97,8 @@ type RefreshableProviderModels = IProviderModels & {
 
 /** Options the models route may state for one catalog read. */
 export type ProviderModelsReadOptions = {
+  /** Authenticated owner for provider catalogs that are scoped per account (DSH). */
+  ownerUserId?: number;
   /** Force a rediscovery instead of serving the adapter's cached list. */
   refresh?: boolean;
   /** The service profile to refresh, when the adapter caches per profile. */
@@ -346,7 +349,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
     if (options.refresh) {
       await models.refreshCatalog?.(options.profileId, options.reason);
     }
-    const predefined = await models.getSupportedModels();
+    const predefined = await models.getSupportedModels(options.ownerUserId);
     return mergeProviderModels(
       provider,
       predefined,
@@ -355,10 +358,22 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
     );
   };
 
+  const ownerIdForSession = (sessionId?: string): number | undefined => {
+    if (!sessionId) return undefined;
+    const userId = sessions.getSessionById(sessionId)?.user_id;
+    return typeof userId === 'number' ? userId : undefined;
+  };
+
+  const getProviderModelsForSession = (provider: LLMProvider, sessionId?: string) =>
+    getProviderModels(provider, { ownerUserId: ownerIdForSession(sessionId) });
+
   const getCurrentActiveModel = async (
     provider: LLMProvider,
     sessionId?: string,
-  ): Promise<ProviderCurrentActiveModel> => resolveProvider(provider).models.getCurrentActiveModel(sessionId);
+  ): Promise<ProviderCurrentActiveModel> => resolveProvider(provider).models.getCurrentActiveModel(
+    sessionId,
+    ownerIdForSession(sessionId),
+  );
 
   /**
    * Refuses a model the app cannot select, and answers the normalized id.
@@ -378,7 +393,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
    * handed (see `sessionsService.createAppSession`), the same contract
    * `setSessionModel` has for a model chosen after the fact.
    */
-  const assertSelectableModel = async (provider: LLMProvider, model: string): Promise<string> => {
+  const assertSelectableModel = async (provider: LLMProvider, model: string, ownerUserId?: number): Promise<string> => {
     const normalizedModel = model.trim();
     if (!normalizedModel) {
       throw new AppError('model is required.', {
@@ -387,7 +402,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
       });
     }
 
-    const catalog = await getProviderModels(provider);
+    const catalog = await getProviderModels(provider, { ownerUserId });
     const known = catalog.OPTIONS.some((option) => option.value === normalizedModel);
     if (!known) {
       const supported = catalog.OPTIONS.map((option) => option.value);
@@ -593,7 +608,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
   const { resolveSessionModel, resolveResumeModel } = createSessionModelResolver({
     readRecordedSelection: readRecordedSessionSelection,
     readCodexRegistry,
-    getProviderModels,
+    getProviderModels: getProviderModelsForSession,
     getCurrentActiveModel,
   });
 

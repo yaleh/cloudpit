@@ -115,6 +115,7 @@ export type McpSessionLookupRow = {
   created_at: string | null;
   updated_at: string | null;
   isArchived: number;
+  user_id?: number | null;
 };
 
 /** One live run (structurally satisfied by the chat run registry's reading). */
@@ -161,13 +162,15 @@ export type McpReadToolDepsBase = {
       sessionsLimit?: number;
       sessionsOffset?: number;
       includeHidden?: boolean;
+      dshOwnerUserId?: number;
     }): Promise<ReadonlyArray<McpProjectPage>>;
     getArchivedProjectsWithSessions(options?: {
       skipSynchronization?: boolean;
+      dshOwnerUserId?: number;
     }): Promise<ReadonlyArray<McpProjectPage>>;
     getProjectSessionsPage(
       projectId: string,
-      options?: { limit?: number; offset?: number; includeHidden?: boolean },
+      options?: { limit?: number; offset?: number; includeHidden?: boolean; dshOwnerUserId?: number },
     ): Promise<McpProjectSessionsPage>;
     /**
      * The id of the project stored at one filesystem path, or null when no
@@ -188,7 +191,7 @@ export type McpReadToolDepsBase = {
     getProjectIdByPath(projectPath: string): string | null;
   };
   sessions: {
-    listRecentSessions(limit: number, offset: number): McpRecentSessionsPage;
+    listRecentSessions(limit: number, offset: number, dshOwnerUserId?: number): McpRecentSessionsPage;
     /**
      * One session's recents row read straight by id, or null when the id names
      * no visible session (gap-mcp-session-get-past-recents-page-and-small-

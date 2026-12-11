@@ -1,11 +1,13 @@
 import os from 'node:os';
 import path from 'node:path';
-import { promises as fsPromises } from 'node:fs';
+import { existsSync, promises as fsPromises } from 'node:fs';
 
 import chokidar, { type FSWatcher } from 'chokidar';
 
+import { getConnection } from '@/modules/database/index.js';
+
 import { DEBUG_AGENT_PROVIDER_ID, getDebugAgentProjectsRoot } from '@/modules/debug-agent/index.js';
-import { sessionSynchronizerService } from '@/modules/providers/services/session-synchronizer.service.js';
+import { sessionSynchronizerService, synchronizeDshOwnerSessions } from '@/modules/providers/services/session-synchronizer.service.js';
 import { writeCrashReportSync } from '@/shared/process-crash-guard.js';
 import { readSessionBroadcastPort } from '@/shared/ports/session-broadcast.port.js';
 import type { LLMProvider } from '@/shared/types.js';
@@ -13,7 +15,7 @@ import type { LLMProvider } from '@/shared/types.js';
 type WatcherEventType = 'add' | 'change';
 
 /** Where a provider's session artifacts live. Exported for the gate criterion. */
-export type ProviderWatchPath = { provider: LLMProvider; rootPath: string };
+export type ProviderWatchPath = { provider: LLMProvider; rootPath: string; ownerUserId?: number };
 
 const PROVIDER_WATCH_PATHS: ProviderWatchPath[] = [
   {
@@ -67,9 +69,25 @@ export function resolveProviderWatchPaths(): ProviderWatchPath[] {
     roots.push({ provider: DEBUG_AGENT_PROVIDER_ID as LLMProvider, rootPath: debugAgentRoot });
   }
 
+  const accountHome = process.env.HOME ?? os.homedir();
+  try {
+    const users = getConnection().prepare('SELECT id FROM users ORDER BY id').all() as Array<{ id: number }>;
+    for (const { id } of users) {
+      const profilePath = path.join(accountHome, '.config', 'cloudpit', 'dsh', 'users', String(id), 'profile.json');
+      if (!existsSync(profilePath)) continue;
+      roots.push({
+        provider: 'dsh',
+        ownerUserId: id,
+        rootPath: path.join(accountHome, '.local', 'share', 'cloudpit', 'dsh', 'users', String(id), 'sessions'),
+      });
+    }
+  } catch {
+    // Database initialization may not have completed before a read-only caller asks for roots.
+  }
+
   const seen = new Set<string>();
-  return roots.filter(({ rootPath }) => {
-    const key = path.resolve(rootPath);
+  return roots.filter(({ rootPath, ownerUserId }) => {
+    const key = `${path.resolve(rootPath)}:${ownerUserId ?? ''}`;
     if (seen.has(key)) {
       return false;
     }
@@ -438,7 +456,8 @@ async function countTrackedFiles(rootPath: string, provider: LLMProvider): Promi
 export type WatcherFileEventSink = (
   eventType: WatcherEventType,
   filePath: string,
-  provider: LLMProvider
+  provider: LLMProvider,
+  ownerUserId?: number,
 ) => void;
 
 /**
@@ -478,14 +497,16 @@ export type ProviderRootWatcher = {
 export async function watchProviderRoot(input: {
   provider: LLMProvider;
   rootPath: string;
+  ownerUserId?: number;
   resolution: ResolvedWatcherMode;
   /** The file count the degradation path's polling interval backs off on. */
   trackedFileCount: number;
   onFileEvent?: WatcherFileEventSink;
 }): Promise<ProviderRootWatcher> {
-  const { provider, rootPath, resolution, trackedFileCount } = input;
+  const { provider, rootPath, resolution, trackedFileCount, ownerUserId } = input;
   const onFileEvent: WatcherFileEventSink =
-    input.onFileEvent ?? ((eventType, filePath, eventProvider) => void onUpdate(eventType, filePath, eventProvider));
+    input.onFileEvent ?? ((eventType, filePath, eventProvider, eventOwnerUserId) =>
+      void onUpdate(eventType, filePath, eventProvider, eventOwnerUserId));
 
   function readySignal(): { promise: Promise<void>; resolve: () => void } {
     let resolve: () => void = () => undefined;
@@ -521,10 +542,10 @@ export async function watchProviderRoot(input: {
     // through without a line of its own, which is what the signal above is for.
     watcher
       .on('add', (filePath: string) => {
-        onFileEvent('add', filePath, provider);
+        onFileEvent('add', filePath, provider, ownerUserId);
       })
       .on('change', (filePath: string) => {
-        onFileEvent('change', filePath, provider);
+        onFileEvent('change', filePath, provider, ownerUserId);
       })
       .on('error', (error: unknown) => {
         onWatcherError(watcher, error);
@@ -633,6 +654,21 @@ class SessionsWatcher {
     return this.watchers.map((handle) => ({ rootPath: handle.rootPath, mode: handle.mode() }));
   }
 
+  async registerRoot(root: ProviderWatchPath): Promise<void> {
+    if (this.watchers.some((watcher) => watcher.rootPath === root.rootPath)) return;
+    await fsPromises.mkdir(root.rootPath, { recursive: true });
+    if (root.provider === 'dsh' && root.ownerUserId !== undefined) {
+      await synchronizeDshOwnerSessions(root.ownerUserId);
+    }
+    const requestedMode = process.env[WATCHER_MODE_ENV_VAR];
+    const probe = isExplicitPollRequest(requestedMode) ? null : await probeNativeWatcher(root.rootPath);
+    const trackedFileCount = await countTrackedFiles(root.rootPath, root.provider);
+    const resolution = resolveWatcherMode(requestedMode, probe, trackedFileCount);
+    const watcher = await watchProviderRoot({ ...root, resolution, trackedFileCount });
+    this.watchers.push(watcher);
+    await watcher.whenReady();
+  }
+
   /**
    * Starts provider filesystem watchers and performs initial DB synchronization.
    */
@@ -676,25 +712,14 @@ class SessionsWatcher {
       });
     }
 
-    const requestedMode = process.env[WATCHER_MODE_ENV_VAR];
-
-    for (const { provider, rootPath } of await ensureProviderWatchRoots()) {
-      // Resolved OUTSIDE the per-root try below on purpose. An explicit
-      // `CLOUDCLI_WATCHER_MODE=native` that this root cannot honour is a
-      // configuration error, not a per-root hiccup: swallowing it would leave the
-      // root unwatched instead of polling it, which is worse than either mode.
-      const probe = isExplicitPollRequest(requestedMode) ? null : await probeNativeWatcher(rootPath);
-      const trackedFileCount = await countTrackedFiles(rootPath, provider);
-      const resolution = resolveWatcherMode(requestedMode, probe, trackedFileCount);
-
+    for (const root of await ensureProviderWatchRoots()) {
       try {
-        this.watchers.push(
-          await watchProviderRoot({ provider, rootPath, resolution, trackedFileCount })
-        );
+        await this.registerRoot(root);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        console.error(`Failed to initialize session watcher for provider "${provider}"`, {
-          rootPath,
+        console.error(`Failed to initialize session watcher for provider "${root.provider}"`, {
+          rootPath: root.rootPath,
+          ownerUserId: root.ownerUserId,
           error: message,
         });
       }
@@ -856,14 +881,15 @@ function isWatcherTargetFile(provider: LLMProvider, filePath: string): boolean {
 async function onUpdate(
   eventType: WatcherEventType,
   filePath: string,
-  provider: LLMProvider
+  provider: LLMProvider,
+  ownerUserId?: number,
 ): Promise<void> {
   if (!isWatcherTargetFile(provider, filePath)) {
     return;
   }
 
   try {
-    const result = await sessionSynchronizerService.synchronizeProviderFile(provider, filePath);
+    const result = await sessionSynchronizerService.synchronizeProviderFile(provider, filePath, ownerUserId);
     if (!result.indexed) {
       return;
     }
@@ -903,6 +929,17 @@ export type SessionsWatcherStartOptions = {
 
 export async function initializeSessionsWatcher(options: SessionsWatcherStartOptions = {}): Promise<void> {
   await sessionsWatcher.start(options);
+}
+
+/** Registers a newly configured owner's DSH journal root in a live watcher. */
+export async function registerDshOwnerSessionRoot(ownerUserId: number): Promise<void> {
+  if (!Number.isSafeInteger(ownerUserId) || ownerUserId <= 0) return;
+  const home = process.env.HOME ?? os.homedir();
+  await sessionsWatcher.registerRoot({
+    provider: 'dsh',
+    ownerUserId,
+    rootPath: path.join(home, '.local', 'share', 'cloudpit', 'dsh', 'users', String(ownerUserId), 'sessions'),
+  });
 }
 
 /**

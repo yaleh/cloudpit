@@ -402,16 +402,22 @@ export const sessionsService = {
    * This is intentionally status-only: callers that only need sidebar activity
    * indicators should not attach to chat streams or request replayed messages.
    */
-  listRunningSessions(): RunningSessionSummary[] {
-    return readChatRunLiveness().listRunningRuns();
+  listRunningSessions(dshOwnerUserId?: number): RunningSessionSummary[] {
+    const running = readChatRunLiveness().listRunningRuns();
+    if (dshOwnerUserId === undefined) return running;
+    return running.filter((entry) => {
+      const session = sessionsDb.getSessionById(entry.sessionId);
+      return session?.provider !== 'dsh' || session.user_id === dshOwnerUserId;
+    });
   },
 
   /**
    * Returns the active conversation feed in true global activity order.
    */
-  listRecentSessions(limit: number, offset: number): RecentSessionsPage {
+  listRecentSessions(limit: number, offset: number, dshOwnerUserId?: number): RecentSessionsPage {
     const page = sessionsDb.getRecentSessionsPage(limit, offset, (sessionName, filterJson) =>
       compileStoredSessionFilter(filterJson)(sessionName),
+      dshOwnerUserId,
     );
     const projectCache = new Map<string, ReturnType<typeof projectsDb.getProjectPath>>();
     const conversations = page.sessions.map((session) => {
@@ -503,6 +509,7 @@ export const sessionsService = {
     projectPath: string,
     initialMessage: string,
     selection?: SessionLaunchSelection,
+    ownerUserId?: number | null,
   ): CreateAppSessionResult {
     const normalizedProjectPath = projectPath.trim();
     if (!normalizedProjectPath) {
@@ -520,6 +527,11 @@ export const sessionsService = {
     // the returned session is already in the mode its first turn will run
     // under — there is no per-run-then-switch window for a caller to race.
     const lifecycleMode = resolveCreateLifecycleMode(provider, selection?.lifecycleMode);
+    if (provider === 'dsh' && (typeof ownerUserId !== 'number' || !Number.isSafeInteger(ownerUserId) || ownerUserId <= 0)) {
+      throw new AppError('An authenticated owner is required to create a DSH session.', {
+        code: 'DSH_SESSION_OWNER_REQUIRED', statusCode: 401,
+      });
+    }
 
     // The id is minted here, and the row is written before this call returns:
     // no client can name the session before its row exists, which is what keeps
@@ -533,7 +545,7 @@ export const sessionsService = {
     sessionsDb.createAppSession(sessionId, provider, normalizedProjectPath, sessionName, {
       ...selection,
       lifecycleMode,
-    });
+    }, provider === 'dsh' ? ownerUserId : null);
 
     return {
       sessionId,
@@ -1050,8 +1062,8 @@ export const sessionsService = {
    * Returns archived sessions with enough project metadata for the sidebar to
    * group, filter, open, and restore them without a per-row follow-up query.
    */
-  listArchivedSessions(): ArchivedSessionListItem[] {
-    const archivedSessions = sessionsDb.getArchivedSessions();
+  listArchivedSessions(dshOwnerUserId?: number): ArchivedSessionListItem[] {
+    const archivedSessions = sessionsDb.getArchivedSessions(dshOwnerUserId);
     const projectCache = new Map<string, ReturnType<typeof projectsDb.getProjectPath>>();
 
     return archivedSessions.map((session) => {
