@@ -55,7 +55,7 @@ depends_on: []
 - tasks/codebuddy-approval-storm-observability.md (self)
 - server/modules/providers/shared/base/approval-requests.service.ts
 - server/modules/providers/list/codebuddy/acp/codebuddy-permission-bridge.ts
-- server/modules/providers/services/ (新增 approvals 读数服务，具名)
+- server/modules/providers/services/provider-approvals.service.ts (new)（新增 approvals 读数服务，具名）
 - server/modules/providers/provider.routes.ts (仅薄路由)
 - server/shared/types.ts (仅当形状被两个以上模块消费)
 - server/modules/providers/tests/codebuddy-permission-bridge.test.ts
