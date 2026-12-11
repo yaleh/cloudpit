@@ -1,4 +1,8 @@
 export { default as Sidebar } from '@/modules/sidebar/Sidebar';
+// The session row's options menu, exported so the capability-disclosure criterion
+// renders the exact menu a person opens (tests import cross-module symbols through
+// barrels; see AGENTS.md).
+export { default as SessionOptions } from '@/modules/sidebar/projects/SessionOptions';
 export { default as ResidentMark } from '@/modules/sidebar/projects/ResidentMark';
 // The two-mode 「会话 / 驾驶舱」 control. The cockpit page header renders the same component
 // (its active segment is `cockpit`), which is how the stage leads back to the session list.
