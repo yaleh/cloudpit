@@ -45,7 +45,7 @@ depends_on: []
 - [ ] 若选备选路径：`src/modules/chat/tests/` 的精确 store 判据断言同 `toolId` 只留一行、不同 `toolId` 同 `toolName` 仍两行，并在 Evidence 标明未走后端路径。
 - [ ] 回归臂：`codebuddy-real-app-acceptance`、`codebuddy-model-catalog`、`codebuddy-edit-resend-rewind`、`turnEchoMembership.test.ts`、`session-store-window-model` 相关判据全绿；`npm run typecheck` exit 0。
 - [ ] 静态门：`architecture-ratchet.test.ts` 与 `server-import-cycle-budget.test.ts` 全绿；oversize 基线无 RECORDED CHANGE 不得上调；无新 provider-id 分支。
-- [ ] 负控制：临时去掉新 id 赋值（或去掉 `computeMerged` 的 toolId 归并），`codebuddy-shown-exceeds-total-criterion` 的帧回放假据必须红；恢复后全绿，变异 diff 写入 Evidence。
+- [ ] 负控制：临时去掉新 id 赋值（或去掉 `computeMerged` 的 toolId 归并），`codebuddy-shown-exceeds-total-criterion` 的帧回放判据必须红；恢复后全绿，变异 diff 写入 Evidence。
 
 ## DoD
 
@@ -55,7 +55,7 @@ depends_on: []
 
 - tasks/codebuddy-tool-identity-parity.md (self)
 - server/modules/providers/list/codebuddy/sessions/codebuddy-sessions.ts
-- server/modules/providers/tests/ (精确判据文件，具名)
+- server/modules/providers/tests/codebuddy-read-facets.test.ts (精确判据文件)
 - src/modules/chat-session/hooks/useSessionStore.ts (仅当选 computeMerged 备选路径)
 - server/shared/types.ts (仅当形状被两个以上模块消费)
 - server/shared/tests/architecture-ratchet.baseline.json (若需 RECORDED CHANGE)
