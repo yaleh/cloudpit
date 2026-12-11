@@ -9,7 +9,7 @@ import type { PendingPermissionRequest, PermissionMode,
   ProviderModelActions,
   ProviderModelOption,
   ProviderModelsDefinition } from '@/shared/types';
-import { DEFAULT_EFFORT_VALUE, PROVIDER_DESCRIPTORS } from '@/shared/constants';
+import { DEFAULT_EFFORT_VALUE } from '@/shared/constants';
 import { readSelectedProvider, writeSelectedProvider } from '@/shared/settings/selectedProvider';
 import { readModelOptionProviderId, readModelProviderId, resolveAttachmentMode } from '@/shared/utils';
 import {
@@ -17,6 +17,7 @@ import {
   FALLBACK_PROVIDER_EFFORT_VALUES,
   toProviderEffortOptions,
 } from '@/modules/chat-session/hooks/providerFallbacks';
+import { providerUsesRuntimeModelCatalog, useRuntimeCatalogRefresh } from '@/modules/chat-session/hooks/useRuntimeCatalogRefresh';
 
 /**
  * agy's implicit service profile: a catalog row with no binding id is Google
@@ -32,18 +33,6 @@ const AGY_DEFAULT_SERVICE_PROFILE_ID = 'google-official';
 const FOCUS_CATALOG_REFRESH_THROTTLE_MS = 5_000;
 
 const PROVIDERS: LLMProvider[] = ['claude', 'cursor', 'codex', 'opencode', 'codebuddy', 'agy', 'dsh'];
-
-/**
- * Which providers own a runtime-produced catalog, read from the descriptor
- * table rather than restated here. The focus re-read and the session-ready
- * refresh both consult these two predicates, so a provider is added by editing
- * its row — never by adding another `provider === '…'` chain to this hook.
- */
-const hasRuntimeModelCatalog = (targetProvider: LLMProvider): boolean =>
-  PROVIDER_DESCRIPTORS[targetProvider]?.runtimeModelCatalog === true;
-
-const refreshesCatalogOnSessionReady = (targetProvider: LLMProvider): boolean =>
-  PROVIDER_DESCRIPTORS[targetProvider]?.refreshCatalogOnSessionReady === true;
 
 /** localStorage key holding the user's default model for one provider. */
 const providerModelStorageKey = (provider: LLMProvider): string => `${provider}-model`;
@@ -1274,40 +1263,16 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
     }
   }, [applyProviderCatalog]);
 
-  /**
-   * A session's establishment is when a runtime catalog becomes readable: the
-   * provider records its advertised list only when `session/new`/`session/load`
-   * answers, and that can land after this page mounted — which is the cold start
-   * this refresh fixes. Ask the server once per established session.
-   *
-   * The ref makes a second read impossible (React double-invokes effects in
-   * development, and the refresh itself re-reads the session selection in its
-   * `finally`); no dependency below changes on that re-read, so it cannot loop.
-   * Clearing the key when no session is open is what lets returning to a session
-   * establish it again.
-   */
-  const catalogReadyRefreshedKeyRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!selectedSessionKey) {
-      catalogReadyRefreshedKeyRef.current = null;
-      return;
-    }
-    if (!refreshesCatalogOnSessionReady(selectedSessionProvider)) {
-      return;
-    }
-    if (catalogReadyRefreshedKeyRef.current === selectedSessionKey) {
-      return;
-    }
-    catalogReadyRefreshedKeyRef.current = selectedSessionKey;
-    void refreshProviderModelCatalog(selectedSessionProvider, { reason: 'catalog-ready' });
-  }, [refreshProviderModelCatalog, selectedSessionKey, selectedSessionProvider]);
+  // A session's establishment is when a runtime catalog becomes readable: the
+  // provider records its list only when session/new or session/load answers,
+  // which can land after mount (the cold start this refresh fixes).
+  useRuntimeCatalogRefresh({ sessionKey: selectedSessionKey, provider: selectedSessionProvider, refresh: refreshProviderModelCatalog });
 
   // A tab that regains focus re-reads what may have changed while it was hidden:
   // the open session's active model always, and every runtime-produced catalog
-  // (another tab or another client may have repaired a stale row). Which
-  // providers those are is the descriptor table's answer, not a list kept here.
-  // Throttled so a focus burst collapses to one read, and the effect's deps are
-  // stable so it never loops.
+  // (another tab or another client may have repaired a stale row). Throttled so
+  // a focus burst collapses to one read, and the effect's deps are stable so it
+  // never loops.
   useEffect(() => {
     const reread = (): void => {
       const currentTime = Date.now();
@@ -1316,7 +1281,7 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
       }
       sessionSelectionReloadRef.current.lastFocusAt = currentTime;
       sessionSelectionReloadRef.current.reload?.();
-      if (hasRuntimeModelCatalog(selectedSessionProvider)) {
+      if (providerUsesRuntimeModelCatalog(selectedSessionProvider)) {
         void refreshProviderModelCatalog(selectedSessionProvider, { reason: 'focus' });
       }
     };
