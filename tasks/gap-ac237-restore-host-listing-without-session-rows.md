@@ -147,11 +147,32 @@ ADR-007 暗轴记录：
 - L_D code:doc (commit 48bce117a): code_added=75 code_removed=4 doc_added=0 doc_removed=0 ratio=0.0
 - 该轴仍暗,理由:L_G archguard 轴本任务未新增包/关系、无独立 archguard token 读数需要记录；代码/文档 delta 已用上面的 L_D 数值读数记录。
 
+### 续做轮（2026-12-11）：全量 suite 挂起的真因与修复（未落地 blocker）
+
+上一轮 exited-not-landed 的真因不是缺文件，而是**全量 suite 被一个挂起的测试文件卡死**：`suite-watchdog: ABORT guard=silence reason=hung threshold_ms=240000 elapsed_ms=401927 silent_ms=241177`，`SUITE-INCOMPLETE planned=584 terminal=2 missing=584`。逐文件产物里唯一没有 `.res` 的计划文件是 `server/modules/providers/tests/claude-resident-permissions.test.ts`；计划 584 个文件里 583 个都产出了结果，只有它挂住 240s 触发 watchdog。
+
+机制（在交付树上逐步注入 marker 与 async_hooks 读数定位）：该文件的第二个 leg `resident permissions: the control plane settles a parked question once` 先 `canUseTool('AskUserQuestion')` 造出一条 parked approval（`requiresInteraction` ⇒ `timeoutMs=0`，永不超时），再经 `createChatControlService().answerApproval` 结算。`askWait` 一直不 settle 的读数：
+```
+[MARK] before answerApproval Promise.all
+[MARK] results {"ok":false,"code":"FORBIDDEN",...} {"ok":false,"code":"FORBIDDEN",...}
+[MARK] before await askWait
+[ADIAG] living promise ... ApprovalRequestsService.waitForToolApproval
+```
+`answerApproval` 的 `accessEntry` 返回 false ⇒ `resolveToolApproval` 从未被调用 ⇒ parked promise 永不 settle ⇒ 文件进程空转、suite 静默 240s 被 watchdog 杀。
+
+`FORBIDDEN` 的来源是该 leg 的过期夹具假设：它注释写「No session row is needed: `assertSessionAccess` ignores the session」，但 `8646ec7e0` 同日把 `assertSessionAccess` 改成 `... || !session) return false`（缺失行也被拒）。生产里 parked approval 所属会话一定有 session 行，所以这是夹具假设失效，不是产品语义要回退。
+
+修复（仅测试夹具，产品代码零改动、不改任何断言）：在隔离临时 DB `initializeDatabase()` 之后为 `leg.sessionId` 补种一条非 dsh 的 `sessions` 行（`INSERT INTO sessions (session_id, provider) VALUES (?, 'claude')`），并订正那段注释。读数：
+- 修复后单文件：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/claude-resident-permissions.test.ts` exit 0，`tests 2 / pass 2 / fail 0`，耗时 3.1s（修复前 90s 超时仍挂）；`perm (9) parkedPhase=awaitingPermission parkedPending=1 resolvedPhase=idle resolveCount=1 first={"ok":true,...} second={"ok":false,"code":"ALREADY_DECIDED",...}`，hostId/pid 未变。
+- 同轮复跑关键判据：`lifecycle-mode + session-hosts-routes + claude-resident-permissions` exit 0 → `tests 22 / pass 22 / fail 0`；AC-237 全 17 文件 exit 0 → `tests 121 / pass 121 / fail 0`；`npm run typecheck` exit 0。
+- 该夹具文件不在 `architecture-ratchet.baseline.json` 内（`:0` 命中），不触 oversize 棘轮；产品 dsh 用户作用域与非 dsh 历史规则均未改。因此 `## Touches` 追加该文件。
+
 ## Touches
 
 - tasks/gap-ac237-restore-host-listing-without-session-rows.md (self)
 - server/modules/session-hosts/session-hosts.routes.ts
 - server/modules/session-hosts/tests/session-hosts-routes.test.ts
+- server/modules/providers/tests/claude-resident-permissions.test.ts（全量 suite 挂起修复：在该 leg 的隔离 DB 补种其会话行，订正「no session row is needed」的过期夹具假设；产品代码零改动，见 Evidence「续做轮」）
 
 ## Blocker
 
@@ -160,3 +181,4 @@ ADR-007 暗轴记录：
 - 未落地原因：step=suite: incomplete suite (584/584 files) — recovery unsupported for this suite entry (no --lane-count control): node; needs a code/config fix, see plugin/scripts/worker-fan-in.ts
 - run_id：wk-prod-anchor
 - session_id：264ddf6a-215f-40d6-a4d6-c16c37e012db
+- 续做轮已定位真因并修复（见 Evidence「续做轮」）：`claude-resident-permissions.test.ts` 的 parked approval 因缺失 session 行被 `answerApproval` 拒绝而永不 settle，卡死全量 suite；夹具补种行后单文件 3.1s 内 exit 0。
