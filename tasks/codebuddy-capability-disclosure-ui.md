@@ -52,8 +52,8 @@ depends_on:
 - tasks/codebuddy-capability-disclosure-ui.md (self)
 - src/shared/constants.ts
 - src/modules/chat/ChatInterface.tsx (仅接线，不新增状态簇)
-- src/modules/settings/ (会话菜单/设置内展示说明的具名文件)
+- src/modules/settings/ui/UnsupportedCapabilityNote.tsx (new — 会话菜单/设置内展示「此 provider 不支持」说明的具名组件)
 - src/shared/api/clientCore.ts (仅当需要读实时能力值)
 - src/shared/tests/wireContractTypeSync.test.ts (若新增镜像形状)
 - src/shared/tests/agyProviderDescriptor.test.ts (或新增精确判据文件)
-- src/modules/chat/tests/ (组件臂精确判据文件)
+- src/modules/chat/tests/codebuddyCapabilityNotice.test.tsx (new — 组件臂精确判据文件)
