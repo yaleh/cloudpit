@@ -98,3 +98,11 @@ depends_on: []
 - server/shared/types/provider-launch.ts
 - server/shared/tests/architecture-ratchet.baseline.json (RECORDED CHANGE)
 - scripts/suite-duration-baseline.tsv (new test file)
+
+## Blocker
+
+**2026-12-11T05:10:36.915Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: incomplete suite (585/585 files) — recovery unsupported for this suite entry (no --lane-count control): node; needs a code/config fix, see plugin/scripts/worker-fan-in.ts
+- run_id：wk-prod-anchor
+- session_id：6dd19c61-899c-4074-9ee2-c18daa16dea7
