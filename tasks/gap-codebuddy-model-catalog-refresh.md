@@ -1,7 +1,7 @@
 ---
 id: gap-codebuddy-model-catalog-refresh
 title: codebuddy 模型下拉停在冷启动 Hy4：catalog-ready 后刷新运行期模型目录 + 刷新路径覆盖 codebuddy
-status: ready
+status: done
 labels:
   - gap
   - defect
