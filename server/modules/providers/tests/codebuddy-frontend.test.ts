@@ -62,6 +62,7 @@ const EXPECTED_CAPABILITIES = {
   provider: 'codebuddy',
   permissionModes: [...CODEBUDDY_PERMISSION_MODES],
   defaultPermissionMode: 'bypassPermissions',
+  residentPermissionMode: 'bypassPermissions',
   supportsImages: true,
   supportsFiles: false,
   supportsAbort: true,
