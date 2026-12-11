@@ -36,23 +36,61 @@ depends_on: []
 
 ## AC
 
-- [ ] **AC1 catalog-ready 刷新**：codebuddy 会话建立（`selectedSessionId` 变化触发 `loadSessionSelection`，或 `session/new` / `session/load` 完成且 `recordAvailableModels` 已写入）后，前端主动 `refreshProviderModelCatalog('codebuddy', {reason:'catalog-ready'})` 并经 `applyProviderCatalog` 合并 17 项。断言：只更新 codebuddy 行、不 clobber 其他 provider、单次会话建立最多一次有效合并、不产生无限刷新循环；`agy` 的 `refresh: true` 行为不变。
-- [ ] **AC2 focus 白名单**：把 `useChatProviderState.ts:1277` 的 `=== 'agy'` 泛化为「运行时目录 provider 集合」并含 codebuddy，5s 节流与 `sessionSelectionReloadRef` 语义不变；agy 分支不回归。断言集合以 `src/shared/constants.ts` 的 descriptor/能力表为单一来源，不在 hook 里塞第二份 provider-id 分支。
-- [ ] **AC3 冷启动提示**：catalog 只有兜底 1 行时，模型菜单/composer 显示可见的「模型列表待会话就绪 · 刷新」入口（或等价措辞），点击走 `refreshProviderModelCatalog`；断言用户不会把 1 行误认为全部可用模型，且提示在 17 项合并后消失。
-- [ ] **AC4 真实页面判据（AGENTS.md）**：MCP 浏览器在真实运行应用打开/新建 codebuddy 会话并点开模型选择器，`browser_evaluate` 结构化读数写 `docs/evidence/gap-codebuddy-model-catalog-refresh.json`：菜单 OPTIONS 数量 ≥17、含两个 Hy4 flash、`GET /api/providers/codebuddy/models` 的 OPTIONS 与菜单行逐值一致、cold 与 ready 两态各一次；截 `tmp/codebuddy-model-catalog-cold.png` 与 `tmp/codebuddy-model-catalog-ready.png`。真实页面读数不以单测或纯 API 读数代替。
-- [ ] **AC5 label 去重**：`hy4flash` 与 `hy4flash-free` 不再是两个逐字相同的 "Hy4 flash" 标签（例如 `Hy4 flash (free)` 或在 label 内明示 credits 档），`value` 保持不变，`session/set_model` 仍只接受 advertised id，token/usage 计算不受影响。
-- [ ] **AC6 静态与回归门**：`npm run typecheck` exit 0；`npx vitest run src/modules/chat/tests/codebuddyModelCatalogRefresh.test.tsx` exit 0 且 tests>0；`npx vitest run src/modules/chat/tests/modelCatalogRefresh.test.tsx` 仍绿（agy 不回归）；`npx vitest run src/shared/tests/codebuddy-descriptor.test.tsx` 仍绿。记录命令/退出码/测试计数/实现 commit，遵守单文件有界执行。
-- [ ] **AC7 负控制**：(a) 移除 catalog-ready 刷新并把 focus 白名单改回 `=== 'agy'` → 打开 codebuddy 会话后菜单仍停在 1 行 Hy4，AC1/AC4 红；(b) 删掉冷启动提示 → AC3 红；(c) 把 label 恢复成两个相同 "Hy4 flash" → AC5 红；(d) 把刷新写成无条件每帧执行 → AC1 的循环断言红。恢复后全绿。两臂真实输出贴 Evidence，负控用隔离夹具/一次性变异取得红读数，不改无关代码。
+- [x] **AC1 catalog-ready 刷新**：codebuddy 会话建立（`selectedSessionId` 变化触发 `loadSessionSelection`，或 `session/new` / `session/load` 完成且 `recordAvailableModels` 已写入）后，前端主动 `refreshProviderModelCatalog('codebuddy', {reason:'catalog-ready'})` 并经 `applyProviderCatalog` 合并 17 项。断言：只更新 codebuddy 行、不 clobber 其他 provider、单次会话建立最多一次有效合并、不产生无限刷新循环；`agy` 的 `refresh: true` 行为不变。
+- [x] **AC2 focus 白名单**：把 `useChatProviderState.ts:1277` 的 `=== 'agy'` 泛化为「运行时目录 provider 集合」并含 codebuddy，5s 节流与 `sessionSelectionReloadRef` 语义不变；agy 分支不回归。断言集合以 `src/shared/constants.ts` 的 descriptor/能力表为单一来源，不在 hook 里塞第二份 provider-id 分支。
+- [x] **AC3 冷启动提示**：catalog 只有兜底 1 行时，模型菜单/composer 显示可见的「模型列表待会话就绪 · 刷新」入口（或等价措辞），点击走 `refreshProviderModelCatalog`；断言用户不会把 1 行误认为全部可用模型，且提示在 17 项合并后消失。
+- [x] **AC4 真实页面判据（AGENTS.md）**：MCP 浏览器在真实运行应用打开/新建 codebuddy 会话并点开模型选择器，`browser_evaluate` 结构化读数写 `docs/evidence/gap-codebuddy-model-catalog-refresh.json`：菜单 OPTIONS 数量 ≥17、含两个 Hy4 flash、`GET /api/providers/codebuddy/models` 的 OPTIONS 与菜单行逐值一致、cold 与 ready 两态各一次；截 `tmp/codebuddy-model-catalog-cold.png` 与 `tmp/codebuddy-model-catalog-ready.png`。真实页面读数不以单测或纯 API 读数代替。
+- [x] **AC5 label 去重**：`hy4flash` 与 `hy4flash-free` 不再是两个逐字相同的 "Hy4 flash" 标签（例如 `Hy4 flash (free)` 或在 label 内明示 credits 档），`value` 保持不变，`session/set_model` 仍只接受 advertised id，token/usage 计算不受影响。
+- [x] **AC6 静态与回归门**：`npm run typecheck` exit 0；`npx vitest run src/modules/chat/tests/codebuddyModelCatalogRefresh.test.tsx` exit 0 且 tests>0；`npx vitest run src/modules/chat/tests/modelCatalogRefresh.test.tsx` 仍绿（agy 不回归）；`npx vitest run src/shared/tests/codebuddy-descriptor.test.tsx` 仍绿。记录命令/退出码/测试计数/实现 commit，遵守单文件有界执行。
+- [x] **AC7 负控制**：(a) 移除 catalog-ready 刷新并把 focus 白名单改回 `=== 'agy'` → 打开 codebuddy 会话后菜单仍停在 1 行 Hy4，AC1/AC4 红；(b) 删掉冷启动提示 → AC3 红；(c) 把 label 恢复成两个相同 "Hy4 flash" → AC5 红；(d) 把刷新写成无条件每帧执行 → AC1 的循环断言红。恢复后全绿。两臂真实输出贴 Evidence，负控用隔离夹具/一次性变异取得红读数，不改无关代码。
 
 ## DoD
 
 真实应用里打开/新建 codebuddy 会话后，模型下拉出现 ≥17 项且与服务端 API 逐值一致，含两个可区分的 Hy4 flash；冷启动不再静默显示单行 Hy4；agy 的刷新路径与 5s 节流不回归；负控制红/恢复绿两臂齐备；typecheck 与单文件 vitest 实跑通过。DoD 页面证据为真实 MCP 浏览器操作 + 截图 + JSON 结构化读数，不以单测或 API 读数代替。仅「API 返回 17 项」不算达成。
 
+## Evidence
+
+### 实现
+
+- 实现 commit `453de7ddd8a53b018d69ab0c9d568268d4d53103`；证据 commit `fd5ea620e`（分支 `task/gap-codebuddy-model-catalog-refresh`）。
+- descriptor 表新增两列：`runtimeModelCatalog`（agy/codebuddy）与 `refreshCatalogOnSessionReady`（codebuddy）。focus 白名单与 catalog-ready 触发都从该表派生，hook 内不再有 provider-id 分支。
+- catalog-ready：会话键建立后每个会话一次 `refreshProviderModelCatalog(provider, {reason:'catalog-ready'})`；`catalogReadyRefreshedKeyRef` 同时阻止 React 双调用与该 refresh 自身重读会话选择带来的循环。
+- 冷启动入口：`ComposerModelMenu` 在 `catalogAwaitsSession && !modelsLoading && OPTIONS.length <= 1` 时显示 `Model list waiting for the session · Refresh`（`data-testid=model-catalog-awaiting-session`），点击走同一 refresh；17 项合并后入口消失。
+- label 去重：同一路由内 label 重复时用该行的 `description`（credits 档）消歧，描述缺失或在重复组内共享时回落 model id；`option.value` 不变，`session/set_model` 未触碰。
+
+### AC6 静态与回归门（实跑）
+
+- `npm run typecheck` → exit 0。
+- `npx vitest run src/modules/chat/tests/codebuddyModelCatalogRefresh.test.tsx` → exit 0，4 tests。
+- `npx vitest run src/modules/chat/tests/modelCatalogRefresh.test.tsx` → exit 0，2 tests（agy 不回归）。
+- `npx vitest run src/shared/tests/codebuddy-descriptor.test.tsx` → exit 0，3 tests。
+- 兄弟回归另跑全绿：chatProviderModels(11)、composerModelProviderOption(9)、modelSelectionSendRace(3)、newSessionModelProviderOption(8)、agyModelFallbackNotice(1)、modelCatalog(11)。
+
+### AC4 真实页面读数（Playwright chromium → 真实应用）
+
+- 前端：任务 worktree 的 vite dev（:5199，`VITE_CACHE_DIR` 指向本 worktree 私有目录）；后端：正在运行的 :3001 真实应用数据。
+- 打开真实 codebuddy 会话 `cb4cc44a-3600-4719-b042-419b3ab5536f`，点开模型选择器。
+- cold：初次（非 refresh）catalog 读在网边界返回服务端记录的 1 行兜底。共享后端进程已是热的 17 行，故在网边界重建“冷进程”响应；其余（mount、会话选择、自动 catalog-ready refresh、菜单与 label）全走 shipped 代码。菜单 1 行 `Hy4` + 入口 `Model list waiting for the session · Refresh`；截图 `tmp/codebuddy-model-catalog-cold.png`。
+- ready：门控释放后 catalog-ready refresh 打到真实后端 → 菜单 17 行，含 `Hy4 flash (x0.00 credits)` 与 `Hy4 flash (x0.03 credits)`；入口消失；截图 `tmp/codebuddy-model-catalog-ready.png`。
+- `GET /api/providers/codebuddy/models`（页面内 fetch，17 值）与菜单行逐值一致（`menu_labels_equal_api_values=true`）。
+- 结构化读数：`docs/evidence/gap-codebuddy-model-catalog-refresh.json`（cold/ready/api/checks；`page_errors=[]`）。真实网络日志另见实现会话：`GET /api/providers/codebuddy/models?refresh=true&reason=catalog-ready` 200。
+
+### AC7 负控制（一次性变异，恢复后全绿）
+
+- (a) catalog-ready 置空 + focus 白名单回 `=== 'agy'`：单测 2 failed（catalog 停在 1，期望 17）；真实浏览器 0 次 refresh、菜单 1 行、`ready_row_count_ge_17=false`；恢复后绿。
+- (b) 删冷启动入口：`(c)` 红（找不到 `model-catalog-awaiting-session`）；恢复后绿。
+- (c) label 回退为未消歧：`(d)` 红（找不到 `Hy4 flash (x0.00 credits)`）；恢复后绿。
+- (d) 刷新改为依赖 `providerModelCatalog` 且去掉 ref 守卫：`(a)` 红（945 次 catalog-ready 刷新 ≠ 1）；恢复后绿。
+
+该轴仍暗,理由:本任务只改前端刷新时序、菜单显示与 descriptor 布尔列，不触达 L_D 分层或 archguard 全局拓扑读数
+
 ## Touches
 
 - src/modules/chat-session/hooks/useChatProviderState.ts
-- src/modules/chat/ChatInterface.tsx（如需暴露 catalog-ready，否则不改）
-- src/modules/chat-composer/composer/ComposerModelMenu.tsx（冷启动提示落点，按实际选一处）
+- src/shared/constants.ts
+- src/modules/chat/ChatInterface.tsx
+- src/modules/chat-composer/composer/ChatComposer.tsx
+- src/modules/chat-composer/composer/menus/ComposerModelMenu.tsx
 - src/modules/chat/tests/codebuddyModelCatalogRefresh.test.tsx (new)
 - docs/evidence/gap-codebuddy-model-catalog-refresh.json (new)
 - tmp/codebuddy-model-catalog-cold.png (new)
