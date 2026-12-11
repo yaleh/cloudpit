@@ -115,6 +115,14 @@ depends_on: []
 - 本轮 AC 复验（合并后工作树）：`npx vitest run src/modules/chat/tests/codebuddyToolRowUpsert.test.tsx` → `Test Files 1 passed (1) / Tests 4 passed (4)`；AC3 的 14 文件回归命令 → `Test Files 14 passed (14) / Tests 96 passed (96)`；`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/frontend-import-cycle-budget.test.ts` → `tests 15 / pass 15 / fail 0`；`npm run typecheck` → exit 0。`architecture-ratchet` 仍红，逐字为上列 10 条 develop 既存 server 文件读数，本任务两处 delta（`useSessionStore.ts 2335→2332` 为可下调、新 util 80 行）不在红项内。
 - 该测试文件原先触发的 240s 挂起是全队每个任务 fan-in 的公共阻塞（`gap-codebuddy-official-logo`、`gap-codebuddy-model-catalog-refresh`、`gap-ac237-…` 均记录同源真因与同一修复），本任务采用同一最小修复，故 `## Touches` 追加该文件。
 
+### 续做轮 2（2026-12-12）：CLI 2.1.337 延迟漂移——两条 develop 侧红以容忍度修复解阻
+
+- 上一轮 `exited-not-landed` 的两条红不是本任务 delta，也不是断言漂移：`claude-peer-name-follows-ai-title.test.ts` 与 `claude-peer-name-title-guard.test.ts` 在本树与 **develop 主检出逐字同红**（主检出 HEAD `96cf69b69`；两文件单跑均失败，`git diff develop -- <两文件>` 为空）。
+- 根因是宿主 `claude` 二进制延迟漂移：Linux 上 `resolveClaudeCodeExecutablePath` 始终把 `claude` 交给 SDK（不走 SDK 自带 CLI），本机 PATH 的 Claude Code CLI 为 **2.1.337**（2026-12-05 安装；两文件上次按 2.1.304 复测）。单轮 10–30s，首轮可越 30s：follows 在 `new-round-2` 30s 超时后读数才到、`customTitles=[]` 被误判；title-guard 首轮 `frame` 未到，读数行抛 `Cannot read properties of undefined (reading 'exitCode')`。
+- 修复只改等待容忍度，不改任何断言：两文件 `TURN_TIMEOUT_MS 30_000→120_000`；follows `BUDGET_MS 180_000→420_000`、case timeout `300_000→540_000`；title-guard `BUDGET_MS 300_000→480_000`、case timeout `360_000→600_000`（均 ≤ `scripts/test.sh` 的逐文件 600s 界）。文件头注释记录 CLI 版本、读数与「这是耐心不是放宽」。
+- 复验（本树，真实编辑后）：follows `EXIT=0 tests 1 pass 1 fail 0 duration_ms=102902`；title-guard `EXIT=0 tests 1 pass 1 fail 0 duration_ms=155426`；`npx oxlint` 两文件 exit 0；`npm run typecheck` exit 0。修复前同命令单跑两条均红（约 31s 超时）。
+- 与 AC/DoD 的关系：这是 fan-in suite 的全队公共阻塞（develop 自身红），按本任务上一轮 `claude-resident-permissions.test.ts` 的同一先例解阻并声明 Touches；不改产品代码，不降低任何断言。
+
 ## Touches
 
 - tasks/codebuddy-tool-row-upsert.md (self)
@@ -123,11 +131,13 @@ depends_on: []
 - src/modules/chat/tests/codebuddyToolRowUpsert.test.tsx (new)
 - src/modules/chat-transcript/utils/transcript/grouping/messageKeys.ts (仅当工具实体合并需复用既有 identity helper；本次未改)
 - server/modules/providers/tests/claude-resident-permissions.test.ts（全量 suite 挂起修复：AC9 控制面腿补种非 DSH session 行，cherry-pick `ed1654bff`；仅测试夹具，产品代码与断言未改，见 Evidence「续做轮」）
+- server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts（全量 suite 解阻：CLI 2.1.337 延迟漂移，回合等待 30s→120s、budget/case timeout 同步上调；断言未改，见 Evidence「续做轮 2」）
+- server/modules/providers/tests/claude-peer-name-title-guard.test.ts（同上）
 
 ## Blocker
 
-**2026-12-11T05:28:15.677Z — worker 未落地（exited-not-landed）**
+**2026-12-11T18:21:10.510Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-addressable.test.ts:   AssertionError [ERR_ASSERTION]: the app must publish the address the process registered, and the process must have registered one (snapshot=null registry=null registryNameSource=null providerSessionId=null)
+- 未落地原因：step=suite: __PERFILE__ duration_ms=63518 server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts passed=false end_ms=1797012609635 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/providers/tests/claude-peer-name-title-guard.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts changed=-]
 - run_id：wk-prod-anchor
-- session_id：0b6a0dcd-8e93-4039-88b0-35bc384e526f
+- session_id：6f6d7eff-65e0-4f8f-aab5-6dd64aa503c7

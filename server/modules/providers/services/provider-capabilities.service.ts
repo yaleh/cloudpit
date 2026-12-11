@@ -408,23 +408,51 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     lifecycleModes: ['resident'],
     defaultLifecycleMode: 'resident',
     multiplexedHost: false,
-    // Proposal §6: only interrupt-keeps-process and live reconfigure have
-    // readings. Every other verb is unmeasured and therefore stays false —
-    // the same "unmeasured means unsupported" discipline the claude/codex rows
-    // follow.
+    // CB-E1..E7 (2026-12-12, real codebuddy 2.190.0 with an isolated HOME and a
+    // copy of the operator's credential). Each entry states what the experiment
+    // read; only `addressable` was measured positive. The rest keep the
+    // conservative `false` because the `--acp` endpoint either answered
+    // method-not-found or produced no reading — never because the author
+    // expected it. The criterion that pins this equality is
+    // `codebuddy-resident-features.test.ts` arm (a), and its arm (e) flips a
+    // `false` to `true` in a copy of this module to prove the reading reds.
     residentFeatures: {
-      // cancel is a notification → stopReason:cancelled, same pid, next turn accepted.
+      // M2 §2.8: cancel is a notification → stopReason:cancelled, same pid,
+      // next turn accepted.
       interruptKeepsProcess: true,
-      // `set_config_option` readbacks for mode/model; `session/set_mode` also
-      // rejects invalid values, so both entries are measured live.
+      // M2/M3: `set_config_option` readbacks for mode/model; `session/set_mode`
+      // also rejects invalid values, so both entries are measured live.
       liveReconfigure: ['model', 'permissionMode'],
-      unattendedTurns: false, // unmeasured ⇒ false
-      addressable: false, // unmeasured ⇒ false
-      inputWhileBusy: false, // §2.9: two concurrent prompts only answer one; not measured as supported
-      cancelQueuedInput: false, // unmeasured ⇒ false
-      backgroundTasks: false, // unmeasured ⇒ false
-      authoritativeLeases: false, // unmeasured ⇒ false
-      remoteControl: false, // unmeasured ⇒ false
+      // CB-E1: a 6 s idle window after `end_turn` emitted 0 frames and the ACP
+      // surface advertises no cron/wakeup trigger, so no self-initiated turn
+      // was observed. Not evaluated, not claimed.
+      unattendedTurns: false, // CB-E1: no unattended turn observed ⇒ not evaluated
+      // CB-E2: a second process, same HOME, `session/load` of the first
+      // process's ACP session id replayed the conversation (9–10 history frames
+      // across runs) carrying turn 1's nonce, and `session/resume` kept the
+      // same conversation. The id really addresses the conversation across
+      // processes.
+      addressable: true, // CB-E2
+      // CB-E3: a second `session/prompt` while one is in flight answers
+      // `end_turn` with no userMessageId and no assistant turn; the driver
+      // refuses the send up front with CODEBUDDY_ACP_BUSY. (`session/steer`
+      // injects into a running turn, but it is a different verb this app does
+      // not carry.)
+      inputWhileBusy: false, // CB-E3: the second prompt is refused, not served
+      // CB-E4: no queue exists on `--acp` — get_message_queue,
+      // enqueue_message and remove_queue_item all answer -32601.
+      cancelQueuedInput: false, // CB-E4: no queue exists
+      // CB-E5: no promote-to-background verb — session/background_task and
+      // session/tasks/background answer -32601. `set_multitask` toggles a
+      // config option; it promotes no running tool.
+      backgroundTasks: false, // CB-E5: no promote verb
+      // No CLI liveness/lease event was measured.
+      authoritativeLeases: false, // not evaluated: no CLI liveness event
+      // CB-E6: session/stop_task and session/task/cancel answer -32601.
+      stopTask: false, // CB-E6: no resident task ledger
+      // CB-E7: session/remote_control and session/attach answer -32601; ACP is
+      // a stdio loopback with no remote bridge.
+      remoteControl: false, // CB-E7: no remote bridge
     },
   },
   dsh: {
