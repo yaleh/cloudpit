@@ -2,7 +2,7 @@
 id: gap-ac195-lease-parity-listing-fail-open
 title: AC-195 判据的 resident-idle leg (8) 被 session-hosts dsh 列表面过滤带红：恢复「无 session
   行时 hosts 照列」fail-open 后，租约对照三文件判据全绿
-status: ready
+status: done
 labels:
   - gap
   - defect
