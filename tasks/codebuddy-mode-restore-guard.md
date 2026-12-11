@@ -56,7 +56,11 @@ depends_on:
 - tasks/codebuddy-mode-restore-guard.md (self)
 - src/modules/chat-session/hooks/useChatProviderState.ts
 - src/modules/chat-composer/composer/ComposerNotices.tsx (或同模块新增 notice 组件)
+- src/modules/chat-composer/composer/ChatComposer.tsx
+- src/modules/chat-composer/index.ts
 - src/modules/chat/ChatInterface.tsx (仅接线，不新增状态簇)
+- src/modules/chat/utils/recoveryPermissionModeNotice.ts (new)
+- src/shared/types/projectsSessions.ts
 - src/shared/constants.ts (仅当需要新增 descriptor 字段)
 - src/shared/tests/wireContractTypeSync.test.ts (若新增镜像形状)
 - src/modules/chat/tests/sessionPermissionMode.test.tsx (或新增精确判据文件)
