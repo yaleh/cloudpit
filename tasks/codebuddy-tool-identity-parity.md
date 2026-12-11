@@ -109,3 +109,11 @@ RESULT row.id=01a26071-b854-7e1f-9009-7ba1dda77f60 callId=chatcmpl-tool-87a1d87f
 - server/shared/types.ts (仅当形状被两个以上模块消费)
 - server/shared/tests/architecture-ratchet.baseline.json (若需 RECORDED CHANGE)
 - scripts/suite-duration-baseline.tsv (若新增测试文件)
+
+## Blocker
+
+**2026-12-11T03:15:50.316Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: incomplete suite (584/584 files) — recovery unsupported for this suite entry (no --lane-count control): node; needs a code/config fix, see plugin/scripts/worker-fan-in.ts
+- run_id：wk-prod-anchor
+- session_id：e52c1d0e-6fa2-4523-81f1-0cdf283efd79
