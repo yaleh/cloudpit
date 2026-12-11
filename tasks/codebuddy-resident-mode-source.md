@@ -1,7 +1,7 @@
 ---
 id: codebuddy-resident-mode-source
 title: codebuddy resident 会话行 permission_mode 来源可区分：mode_source 列 + 启动/恢复姿态守护（后端）
-status: todo
+status: ready
 labels:
   - gap
   - defect
