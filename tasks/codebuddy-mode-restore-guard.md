@@ -2,7 +2,7 @@
 id: codebuddy-mode-restore-guard
 title: codebuddy 会话恢复时的 Always Ask 提示与一键切 Bypass：recordedPermissionMode
   读回不制造静默卡片风暴（前端）
-status: todo
+status: ready
 labels:
   - feature
 parent: null
