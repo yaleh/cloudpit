@@ -39,16 +39,32 @@ depends_on:
 
 ## AC
 
-- [ ] `npx vitest run src/modules/chat/tests/permissionPromptReplay.test.tsx`（或新增精确判据文件）exit 0：新臂渲染 `PermissionRequestsBanner` 且 `alwaysAllowMode='scope'`，点击「切到 Bypass Permissions 并继续」，断言 `handlePermissionDecision` 收到当前 `matchingRequestIds` 的合法决策，且 `selectPermissionMode` 被调用为 capability default `bypassPermissions`；`alwaysAllowMode='none'/'remember-entry'` 臂不渲染该动作。
-- [ ] 摘要臂：mock `api.providers` 的汇总读数，断言卡片显示 pending/decided 与 `decidedBy` 分组；读数缺失/失败时不显示伪造数字、不抛错、不阻塞既有 Allow once / Always allow / Deny 动作。
-- [ ] 回归：`permissionPromptReplay.test.tsx`、`sessionPermissionMode.test.tsx`、`agyPermissionModeNotice.test.tsx`、`composerClearInput.test.tsx` 全绿；`npm run typecheck` exit 0。
-- [ ] 静态门：控制器/工厂臂证明业务规则不在 hook/component 内（可断言 controller 的纯函数读数）；`frontend-import-cycle-budget` 全绿；所有新增 import 为 `@/`、无新 `interface`、无 `provider ===? '...` 新增命中、共享定义注释与分组符齐全、新增状态声明带必要性注释。
-- [ ] 若新增镜像 wire 形状：TypeSync 判据读两侧且任一侧改字段名即红；如实写明复用还是新增条目。
-- [ ] 负控制：临时屏蔽 `selectPermissionMode` 调用，AC1 必须红；恢复后全绿并记录变异 diff。
+- [x] `npx vitest run src/modules/chat/tests/permissionPromptReplay.test.tsx`（或新增精确判据文件）exit 0：新臂渲染 `PermissionRequestsBanner` 且 `alwaysAllowMode='scope'`，点击「切到 Bypass Permissions 并继续」，断言 `handlePermissionDecision` 收到当前 `matchingRequestIds` 的合法决策，且 `selectPermissionMode` 被调用为 capability default `bypassPermissions`；`alwaysAllowMode='none'/'remember-entry'` 臂不渲染该动作。
+- [x] 摘要臂：mock `api.providers` 的汇总读数，断言卡片显示 pending/decided 与 `decidedBy` 分组；读数缺失/失败时不显示伪造数字、不抛错、不阻塞既有 Allow once / Always allow / Deny 动作。
+- [x] 回归：`permissionPromptReplay.test.tsx`、`sessionPermissionMode.test.tsx`、`agyPermissionModeNotice.test.tsx`、`composerClearInput.test.tsx` 全绿；`npm run typecheck` exit 0。
+- [x] 静态门：控制器/工厂臂证明业务规则不在 hook/component 内（可断言 controller 的纯函数读数）；`frontend-import-cycle-budget` 全绿；所有新增 import 为 `@/`、无新 `interface`、无 `provider ===? '...` 新增命中、共享定义注释与分组符齐全、新增状态声明带必要性注释。
+- [x] 若新增镜像 wire 形状：TypeSync 判据读两侧且任一侧改字段名即红；如实写明复用还是新增条目。
+- [x] 负控制：临时屏蔽 `selectPermissionMode` 调用，AC1 必须红；恢复后全绿并记录变异 diff。
 
 ## DoD
 
 真实运行页面上亲手走一遍（AGENTS.md UI 验证条款）：codebuddy resident 会话把模式切到 `default`（Ask），发一条会触发多次不同工具的 prompt，在真实审批卡上读到摘要数字，点「切到 Bypass Permissions 并继续」，确认当前工具真的执行、后续工具不再弹卡、CLI 日志里 `[tool-permission] ASK` 停止增长；截图存 `tmp/` 并贴进 Evidence。若 `scripts/scenarios/` 存在可用场景，同时跑 `node scripts/ui-scenario.mjs <scenario.json> …` 并贴出 JSON 报告与检查点截图；无场景则如实写明。遵守 frontend standards 的「Verify the result」十一条；仅单测绿不算完成。
+
+## Evidence
+
+- AC1/AC2（banner 判据）：`npx vitest run src/modules/chat/tests/permissionPromptReplay.test.tsx` → `tests 10 / pass 10 / fail 0`。新臂：`alwaysAllowMode='scope'` + 两张同工具卡，点 `Switch to Bypass Permissions and continue` 后 `handlePermissionDecision` 恰好一次、`ids=['req-1','req-2']`、`decision={allow:true,scope:'always'}`，`selectPermissionMode` 收到 `['bypassPermissions']`；`remember-entry`/`none` 臂即使 context 给出 `quickExitPermissionMode='bypassPermissions'` 也不渲染该动作。摘要臂 mock `api.providers.approvals` 返回 `pending:2, decided:2, decidedBy:{client:1,unattended:1}`，断言 `Pending: 2` / `Decided: 2` / `client: 1` / `unattended: 1` / `timeout: 0` / `view_image_policy: 0`，且读取按 `['codebuddy',{sessionId:'viewed-session'}]` 收窄；`sessions: []` 与拒绝两种读数都隐藏摘要、不抛错，Allow once / Always allow / Deny 仍可点。另加 StrictMode 重挂臂：第一次读在 cleanup 后被丢弃，重挂后必须再读一次并渲染（`read.mock.calls.length >= 2`）。
+- AC3（回归臂）：`npx vitest run src/modules/chat/tests/permissionPromptReplay.test.tsx src/modules/chat/tests/sessionPermissionMode.test.tsx src/modules/chat/tests/agyPermissionModeNotice.test.tsx src/modules/chat/tests/composerClearInput.test.tsx src/shared/tests/wireContractTypeSync.test.ts` → `tests 33 / pass 33 / fail 0`。`npm run typecheck`（根 + server + scripts 三个 tsconfig）exit 0。
+- AC4（静态门）：`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/frontend-import-cycle-budget.test.ts server/shared/tests/architecture-ratchet.test.ts` → `tests 21 / pass 21 / fail 0`。`src/shared` files=118 edges=200 sccs=[]；`src` 目录环仍是既有的 `9/3/2` 三组（读数未变）；oversize 无 RECORDED CHANGE（`ChatInterface.tsx` 1775 ≤ 基线 1786，`ChatComposer.tsx` 1759 未动）。业务规则在 `src/modules/chat-composer/utils/approvalsController.ts`（`createApprovalsController(deps)` 工厂 + 注入 `readApprovals`/`decide`/`selectPermissionMode`，`createSnapshotStore` 单一写路径、序列号丢弃过期答案、dispose 后不复活），banner 只做 `useSyncExternalStore` 绑定与事件转发；未新增 `useState`/`useRef` 簇。`grep -rnE "provider ===? '" src/modules/chat src/modules/chat-composer src/modules/chat-session` 的命中均在既有测试/既有代码，新文件无命中；无新 `interface`（全部 `type`），新增 import 均为 `@/`，`constants.ts` 的 `APPROVAL_DECISION_CHANNELS` 带分组注释。
+- AC5（TypeSync）：`wireContractTypeSync.test.ts` 新增 `ApprovalSessionDigest`、`ProviderApprovalsReadout`（object 行，读客户端 `src/shared/types/providerApprovals.ts` 与服务端 `server/modules/providers/shared/base/approval-digest.ts` / `provider-approvals.service.ts` 的字段集）以及 `(c2)` 决策渠道值列表（同时读两侧 `APPROVAL_DECISION_CHANNELS`，并断言 `view_image_policy` 独立成类）。任一侧改字段名/加渠道即红。复用了既有 `pending/decided/decidedBy` 形状，未改 `permission_request`/`permission_resolved` 帧。
+- AC6（负控制）：临时把 `quickExit` 的第二写改成注释 `// deps.selectPermissionMode(mode); void mode;` 后重跑 AC1 臂 → 红：`AssertionError: expected [] to deeply equal [ 'bypassPermissions' ]`（`modeSelections` 为空），其余 9 条仍绿；恢复该行后 `tests 10 / pass 10`。变异 diff 即 `- deps.selectPermissionMode(mode);` / `+ // deps.selectPermissionMode(mode);` / `+ void mode;`。
+- DoD（真实页面，codebuddy 2.190.0）：worktree 起隔离 server（`DATABASE_PATH=<copy of ~/.cloudpit/auth.db> SERVER_PORT=3210 SERVER_SETTINGS_PATH=… residentRestore.enabled=false CLAUDE_SESSION_SCOPE_SWEEP=off npx tsx --tsconfig server/tsconfig.json server/index.ts`）+ worktree vite（`SERVER_PORT=3210 VITE_PORT=5210 VITE_CACHE_DIR=tmp/dod-approval/vite-cache`），真实 codebuddy resident 会话 `3bc04d90-407e-449b-90d8-8ee202e67b4d`（`permission_mode=default`, `lifecycle_mode=resident`），Playwright 打开 `/session/<id>`：
+  - 首轮 Write tool 弹真卡，摘要读数逐字为 `Pending: 1 Decided: 1 client: 1 unattended: 0 timeout: 0 cancelled: 0 view_image_policy: 0`（上一轮 Bash 的 `client` 结算 + 当前 pending）。截图 `tmp/dod-approval/30-write-card.png`。
+  - 点 `Switch to Bypass Permissions and continue` 后卡片消失；读面 `GET /api/providers/codebuddy/approvals?sessionId=…` 由 `pending:1,decided:0` 变为 `pending:0,decided:1,decidedBy.client:1`（证明决策真的落账）。
+  - 打开权限菜单，选中的 radio 文本为 `Bypass Permissions …`（证明第二写 `selectPermissionMode` 生效）。截图 `tmp/dod-approval/31-mode-menu.png`。
+  - 同页第二轮 Write：无卡片、`/tmp/quay-approval-probe-write2.txt` 真实生成、页面无 `pageerror`。截图 `tmp/dod-approval/32-second-write.png`。
+  - CLI 原始行（`~/.codebuddy/logs/2026-12-11/claudecodeui__ced28c2c7fcd0171414c0994c8bb069c.log`）：`12:49:31 [tool-permission] ASK tool=Write mode=default` → 快速出口 → `12:49:35 setSessionMode … modeId=bypassPermissions` → 第二轮 Write 无新 `ASK` 行（ASK 计数停止增长）。
+  - 无 `scripts/scenarios/` 的 codebuddy approval 场景（目录只有 agy 场景），故只跑上述一次性 Playwright 路径并如实记录。
+- ADR-007：该轴仍暗,理由:本任务只新增 chat-composer `utils/` 下的 controller 与 `shared/types` 镜像叶子，未新增依赖环；frontend-import-cycle-budget 与 architecture-ratchet 实测全绿（sccs 读数未变、oversize 无 RECORDED CHANGE），无可记录的 L_D/L_G 量化读数。
 
 ## Touches
 
