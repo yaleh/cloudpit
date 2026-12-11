@@ -1588,6 +1588,7 @@ export default function ChatComposer({
               modelOptions={availableModelOptions}
               onSelectModel={onSelectModel}
               modelsLoading={modelsLoading}
+              onRefreshCatalog={onRefreshModelList}
             />
 
             <ComposerPermissionMenu

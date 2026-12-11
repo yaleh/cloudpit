@@ -1073,7 +1073,10 @@ test('resident permissions: the control plane settles a parked question once, le
       ),
       control.answerApproval({ userId: 1, via: 'mcp' }, { requestId, allow: false }),
     ]);
-    const settleResult = await askWait;
+    // Bounded: an access predicate that refuses the request leaves this promise
+    // parked forever. Without the budget the whole file hangs (no red), which is
+    // exactly how a stale access premise took the suite down.
+    const settleResult = await withinBudget('canUseTool(AskUserQuestion) settled by the control plane', () => askWait);
     await settle();
 
     const hostAfter = findHost(leg);

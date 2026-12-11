@@ -17,6 +17,7 @@ import {
   FALLBACK_PROVIDER_EFFORT_VALUES,
   toProviderEffortOptions,
 } from '@/modules/chat-session/hooks/providerFallbacks';
+import { providerUsesRuntimeModelCatalog, useRuntimeCatalogRefresh } from '@/modules/chat-session/hooks/useRuntimeCatalogRefresh';
 import type {
   SessionProviderSelection,
   SessionSelectionApiResponse,
@@ -1246,10 +1247,16 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
     }
   }, [applyProviderCatalog]);
 
+  // A session's establishment is when a runtime catalog becomes readable: the
+  // provider records its list only when session/new or session/load answers,
+  // which can land after mount (the cold start this refresh fixes).
+  useRuntimeCatalogRefresh({ sessionKey: selectedSessionKey, provider: selectedSessionProvider, refresh: refreshProviderModelCatalog });
+
   // A tab that regains focus re-reads what may have changed while it was hidden:
-  // the open session's active model always, and the agy catalog (another tab or
-  // another client may have repaired a stale row). Throttled so a focus burst
-  // collapses to one read, and the effect's deps are stable so it never loops.
+  // the open session's active model always, and every runtime-produced catalog
+  // (another tab or another client may have repaired a stale row). Throttled so
+  // a focus burst collapses to one read, and the effect's deps are stable so it
+  // never loops.
   useEffect(() => {
     const reread = (): void => {
       const currentTime = Date.now();
@@ -1258,8 +1265,8 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
       }
       sessionSelectionReloadRef.current.lastFocusAt = currentTime;
       sessionSelectionReloadRef.current.reload?.();
-      if (selectedSessionProvider === 'agy') {
-        void refreshProviderModelCatalog('agy', { reason: 'focus' });
+      if (providerUsesRuntimeModelCatalog(selectedSessionProvider)) {
+        void refreshProviderModelCatalog(selectedSessionProvider, { reason: 'focus' });
       }
     };
     const onVisibilityChange = (): void => {
