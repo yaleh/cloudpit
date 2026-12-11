@@ -2,7 +2,7 @@
 id: gap-ac237-restore-host-listing-without-session-rows
 title: AC-237 回归：session-hosts listing 的 dsh 用户作用域过滤在 listSessions 缺席时丢弃全部
   host（lifecycle-mode 4a 红），改为只对已知行过滤、未知行 fail-open
-status: todo
+status: ready
 labels:
   - gap
   - defect

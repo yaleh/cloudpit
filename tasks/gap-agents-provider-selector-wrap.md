@@ -16,15 +16,43 @@ Settings → Agents 的 provider selector 在 780×493 浏览器视口中，Deep
 
 ## AC
 
-- [ ] 新增真浏览器响应式判据 `npx playwright test e2e/agents-provider-selector-layout.spec.ts` 退出码为 0；至少覆盖 320、360、390、780 与 1280 CSS 像素宽度，并打印各视口下按钮可见性、选择条/主区域边界、滚动宽度与 `scrollLeft` 读数。
-- [ ] 在 360、390、780 宽度下，所有已注册 provider（含 CodeBuddy 与 DeepSeek）都位于 Agents 内容区域内、可见且可操作；provider buttons 的布局由内容宽度决定，不被 `flex-1` 拉伸，常见窄屏通过自然增加行数容纳按钮，而不是把内容裁切在 Settings 主区域之外。
-- [ ] 在 320 宽度下，内容若不能自然换行容纳，用户仍可到达最后一个 provider：通过可复现的键盘或指针滚动操作使 DeepSeek 进入可视区域，并断言滚动提示/边缘 affordance 可见；若该视口自然换行已容纳所有项，则断言没有多余横向滚动区域或误导性滚动提示。
-- [ ] 判据断言 provider 集合具有 `tablist`/`tab` 语义，当前 provider 唯一标记 `aria-selected="true"` 且其它项为 false；方向键按既定 tab 键盘模式移动焦点，Enter/Space（或所选 tab pattern 的方向键）切换 provider，焦点与选中态同步。
-- [ ] 在 1280 宽度回归断言所有 provider 仍可见可选，选择条不产生意外页面级水平溢出；上述 Playwright 判据在现有 Settings 用户态下运行，不提交表单或改变持久设置。
+- [x] 新增真浏览器响应式判据 `npx playwright test e2e/agents-provider-selector-layout.spec.ts` 退出码为 0；至少覆盖 320、360、390、780 与 1280 CSS 像素宽度，并打印各视口下按钮可见性、选择条/主区域边界、滚动宽度与 `scrollLeft` 读数。
+- [x] 在 360、390、780 宽度下，所有已注册 provider（含 CodeBuddy 与 DeepSeek）都位于 Agents 内容区域内、可见且可操作；provider buttons 的布局由内容宽度决定，不被 `flex-1` 拉伸，常见窄屏通过自然增加行数容纳按钮，而不是把内容裁切在 Settings 主区域之外。
+- [x] 在 320 宽度下，内容若不能自然换行容纳，用户仍可到达最后一个 provider：通过可复现的键盘或指针滚动操作使 DeepSeek 进入可视区域，并断言滚动提示/边缘 affordance 可见；若该视口自然换行已容纳所有项，则断言没有多余横向滚动区域或误导性滚动提示。
+- [x] 判据断言 provider 集合具有 `tablist`/`tab` 语义，当前 provider 唯一标记 `aria-selected="true"` 且其它项为 false；方向键按既定 tab 键盘模式移动焦点，Enter/Space（或所选 tab pattern 的方向键）切换 provider，焦点与选中态同步。
+- [x] 在 1280 宽度回归断言所有 provider 仍可见可选，选择条不产生意外页面级水平溢出；上述 Playwright 判据在现有 Settings 用户态下运行，不提交表单或改变持久设置。
 
 ## DoD
 
 修复必须在实际 Cloudpit Settings → Agents 页面中运作，而不只是单测/样式存在：真浏览器依次读取 320×700、360×800、390×844、780×493 与 1280×800 视口，记录 provider 按钮可见范围、包裹行数、横向可滚动性/提示状态及 `document.documentElement.scrollWidth`；证明 780×493 下 DeepSeek 不再被裁切，并实际用键盘选中一个 provider、确认可访问选中状态随之更新。常见宽度以换行呈现，只有极窄且确有必要时才滚动。任务执行不得保存偏好或提交设置；提供截图与判据原始读数作为 Evidence。
+
+## Evidence
+
+实现提交：`c394e885f`（task 分支），已 `git merge develop`（无冲突），anti-drift Touches 检查通过（3 actual files，全部在声明的 5 个 Touches 内）。
+
+判据命令：`npx playwright test e2e/agents-provider-selector-layout.spec.ts` → exit 0，`1 passed (16.7s)`，整轮 ceiling 55000ms 内。
+
+逐视口原始读数（真 Chromium，无 stub；`agentsPane` 为 Agents 内容区，`mainPane` 为 Settings `<main>`）：
+
+- 320×700：7 个 provider 全部 visible；行数 4；`dsh` x=136..244，agentsPane x=1..319，mainPane x=1..319；`tablistScroll={scrollWidth:294,clientWidth:294,scrollLeft:0}`；`document.documentElement.scrollWidth=320`。自然换行已容纳全部项，故无横向滚动区域/提示（判据断言不溢出且 `scrollLeft=0`）。
+- 360×800：7 个全部 visible；行数 3；`dsh` x=136..244，agentsPane x=1..359；scrollWidth=clientWidth=334，scrollLeft=0；docScrollWidth=360。
+- 390×844：7 个全部 visible；行数 3；`dsh` x=16..124，agentsPane x=1..389；scrollWidth=clientWidth=364，scrollLeft=0；docScrollWidth=390。
+- 780×493（缺陷视口）：7 个全部 visible；行数 4（换行）；`dsh` x=498..606，agentsPane x=241..763、mainPane x=241..763 ⇒ DeepSeek 完整位于 Agents 内容区域右边界内，不再被裁切；tablist box 257..747，scrollWidth=clientWidth=490，scrollLeft=0；docScrollWidth=780。
+- 1280×800：7 个全部 visible；行数 2；`dsh` x=436..544，agentsPane x=417..1087；scrollWidth=clientWidth=638，scrollLeft=0；`document.documentElement.scrollWidth=1280`（无页面级水平溢出）。
+
+内容宽度而非 `flex-1`：每个视口 `distinctWidths=7`，且 `dsh.width(108) > cursor.width(86)` —— 被 `flex-1` 拉伸时会等宽，判据会红。
+
+键盘（780×493）：tablist role=`tablist`、`aria-orientation=horizontal`，7 个 `role=tab`，恰一个 `aria-selected="true"`；ArrowRight → focus+selection 到 cursor；End → dsh；ArrowRight 环绕到 claude；ArrowLeft 环绕到 dsh；对 codebuddy 聚焦后 Enter → 唯一选中 codebuddy；对 dsh 聚焦后 Space → 唯一选中 dsh。选中 tab `tabindex=0`，其余 `tabindex=-1`。
+
+回归：`npx vitest run src/modules/settings` → 29 files / 130 tests 全绿；`npx tsc --noEmit -p tsconfig.json` exit 0；oxlint 变更文件无错误。
+
+截图（DoD）：`artifacts/gap-agents-provider-selector-dod-780x493.png`、`artifacts/gap-agents-provider-selector-dod-320x700.png`、`artifacts/gap-agents-provider-selector-dod-keyboard-dsh.png`（artifacts/ 为 session 产物目录，不入库）。
+
+未提交表单、未保存任何偏好：选择 provider 仅是 Agents tab 的内存 React state。
+
+## ADR-007 暗轴
+
+该轴仍暗,理由:本次为 UI 布局与可访问性修复，未改变模块依赖或架构层结构，无可重算的 L_D/L_G 增量读数。
 
 ## Touches
 
