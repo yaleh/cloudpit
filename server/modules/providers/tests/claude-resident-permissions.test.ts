@@ -86,7 +86,7 @@ import {
   readSessionTurn,
   resolveToolApproval,
 } from '@/modules/providers/list/claude/claude-runtime.provider.js';
-import { closeConnection, initializeDatabase } from '@/modules/database/index.js';
+import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
 // The AC9 leg drives the control plane's OWN `answerApproval` verb (the one
 // `approval_answer` is a transport over), built from the same runtime service
 // production wires; both go through their module barrels.
@@ -1005,16 +1005,26 @@ test('resident permissions: default bypass, live mode switch, and the three entr
 test('resident permissions: the control plane settles a parked question once, leaving the host in place', async () => {
   // The control verb resolves the owning session through the database module, so
   // a database has to be live; it is pointed at a throwaway file first, or the
-  // first lookup would open the checkout's own `server/database/auth.db`. No
-  // session row is needed: the shared access entry answers on the caller's id
-  // alone (`assertSessionAccess` ignores the session), and this leg is not about
-  // ownership.
+  // first lookup would open the checkout's own `server/database/auth.db`. A row
+  // for the leg's session is seeded because the shared access entry requires one
+  // to exist (`assertSessionAccess` denies a missing row since the DSH
+  // per-user-scope change); the leg is otherwise not about ownership.
   const previousDatabasePath = process.env.DATABASE_PATH;
   const tempDirectory = await mkdtemp(path.join(os.tmpdir(), 'ac168-resident-approval-'));
   try {
     closeConnection();
     process.env.DATABASE_PATH = path.join(tempDirectory, 'resident-approval.db');
     await initializeDatabase();
+    const now = new Date().toISOString();
+    sessionsDb.createSession(
+      `${SESSION}-9-control-plane`,
+      'claude',
+      tempDirectory,
+      'AC168 control plane session',
+      now,
+      now,
+      null,
+    );
 
     const leg = createLeg(`${SESSION}-9-control-plane`, { connected: () => 1 });
     const writer = await beginRound(leg, 'AC168-CONTROL-PLANE 说一句话');
@@ -1056,7 +1066,10 @@ test('resident permissions: the control plane settles a parked question once, le
       ),
       control.answerApproval({ userId: 1, via: 'mcp' }, { requestId, allow: false }),
     ]);
-    const settleResult = await askWait;
+    // Bounded: an access predicate that refuses the request leaves this promise
+    // parked forever. Without the budget the whole file hangs (no red), which is
+    // exactly how a stale access premise took the suite down.
+    const settleResult = await withinBudget('canUseTool(AskUserQuestion) settled by the control plane', () => askWait);
     await settle();
 
     const hostAfter = findHost(leg);
