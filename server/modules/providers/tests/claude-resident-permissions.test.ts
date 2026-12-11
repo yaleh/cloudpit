@@ -86,7 +86,7 @@ import {
   readSessionTurn,
   resolveToolApproval,
 } from '@/modules/providers/list/claude/claude-runtime.provider.js';
-import { closeConnection, initializeDatabase } from '@/modules/database/index.js';
+import { closeConnection, getConnection, initializeDatabase } from '@/modules/database/index.js';
 // The AC9 leg drives the control plane's OWN `answerApproval` verb (the one
 // `approval_answer` is a transport over), built from the same runtime service
 // production wires; both go through their module barrels.
@@ -1005,10 +1005,12 @@ test('resident permissions: default bypass, live mode switch, and the three entr
 test('resident permissions: the control plane settles a parked question once, leaving the host in place', async () => {
   // The control verb resolves the owning session through the database module, so
   // a database has to be live; it is pointed at a throwaway file first, or the
-  // first lookup would open the checkout's own `server/database/auth.db`. No
-  // session row is needed: the shared access entry answers on the caller's id
-  // alone (`assertSessionAccess` ignores the session), and this leg is not about
-  // ownership.
+  // first lookup would open the checkout's own `server/database/auth.db`. A
+  // session row is seeded because the shared access entry classifies the row:
+  // production always has the row a parked approval belongs to, while a missing
+  // row is refused (the dsh ownership rule in `assertSessionAccess`) and would
+  // leave the parked `canUseTool` promise unsettled. The row is a non-DSH one,
+  // so this leg stays about the control plane rather than about ownership.
   const previousDatabasePath = process.env.DATABASE_PATH;
   const tempDirectory = await mkdtemp(path.join(os.tmpdir(), 'ac168-resident-approval-'));
   try {
@@ -1017,6 +1019,9 @@ test('resident permissions: the control plane settles a parked question once, le
     await initializeDatabase();
 
     const leg = createLeg(`${SESSION}-9-control-plane`, { connected: () => 1 });
+    getConnection()
+      .prepare('INSERT INTO sessions (session_id, provider) VALUES (?, ?)')
+      .run(leg.sessionId, 'claude');
     const writer = await beginRound(leg, 'AC168-CONTROL-PLANE 说一句话');
     const hostBefore = findHost(leg);
     const entries = entriesOf(leg.process.launches[0]);
