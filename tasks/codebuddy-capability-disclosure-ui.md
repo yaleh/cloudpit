@@ -112,3 +112,11 @@ Touches 原声明 `src/modules/settings/ui/UnsupportedCapabilityNote.tsx`。实�
 - src/modules/settings/tabs/agents-settings/sections/content/AccountContent.tsx
 - src/shared/tests/agyProviderDescriptor.test.ts
 - src/modules/chat/tests/codebuddyCapabilityNotice.test.tsx (new)
+
+## Blocker
+
+**2026-12-11T18:47:20.282Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: __PERFILE__ duration_ms=33903 server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts passed=false end_ms=1797014048901 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,src/modules/sidebar/tests/debugAgentIdentity.test.tsx,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,src/modules/sidebar/tests/debugAgentIdentity.test.tsx changed=-]
+- run_id：wk-prod-anchor
+- session_id：ad8d6366-a103-453a-9141-9e89fa831969
