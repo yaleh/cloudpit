@@ -1,7 +1,7 @@
 ---
 id: gap-codebuddy-official-logo
 title: codebuddy provider 标识：用官网品牌中心官方 SVG 替换手绘 CodebuddyLogo，保留比例与无障碍名称
-status: todo
+status: ready
 labels:
   - gap
   - defect
