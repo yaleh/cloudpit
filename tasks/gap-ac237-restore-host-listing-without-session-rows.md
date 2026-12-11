@@ -176,9 +176,8 @@ ADR-007 暗轴记录：
 
 ## Blocker
 
-**2026-12-11T03:46:47.428Z — worker 未落地（exited-not-landed）**
+**2026-12-11T04:43:34.959Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: incomplete suite (584/584 files) — recovery unsupported for this suite entry (no --lane-count control): node; needs a code/config fix, see plugin/scripts/worker-fan-in.ts
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/index.ts 2993→2996 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/server-import-cycle-budget.test.ts,server/shared/tests/cloudpit-goal-exit-gate.test.ts,server/modules/providers/tests/dsh-transcript-history.test.ts]
 - run_id：wk-prod-anchor
-- session_id：264ddf6a-215f-40d6-a4d6-c16c37e012db
-- 续做轮已定位真因并修复（见 Evidence「续做轮」）：`claude-resident-permissions.test.ts` 的 parked approval 因缺失 session 行被 `answerApproval` 拒绝而永不 settle，卡死全量 suite；夹具补种行后单文件 3.1s 内 exit 0。
+- session_id：c1c64ed2-3da3-4edd-8487-2ef390125eae
