@@ -42,8 +42,10 @@ import ComposerAttachment from '@/modules/chat-composer/composer/ComposerAttachm
 import {
   ComposerModelFallbackNotice,
   ComposerPermissionModeNotice,
+  ComposerRecoveryPermissionModeNotice,
   ComposerSendNotice,
   type ComposerPermissionModeNoticeData,
+  type ComposerRecoveryPermissionModeNoticeData,
 } from '@/modules/chat-composer/composer/ComposerNotices';
 import VoiceInputButton, { VoiceFailureNotice } from '@/modules/chat-composer/composer/VoiceInputButton';
 import VoiceUploadButton from '@/modules/chat-composer/composer/VoiceUploadButton';
@@ -151,6 +153,13 @@ type ChatComposerProps = {
    */
   permissionModeNotice?: ComposerPermissionModeNoticeData | null;
   onDismissPermissionModeNotice?: () => void;
+  /**
+   * The restore-time warning when the session reopened on an asking mode it did
+   * not explicitly choose. Resolved by switching to the provider default.
+   */
+  recoveryPermissionModeNotice?: ComposerRecoveryPermissionModeNoticeData | null;
+  /** Selects the provider default; an ordinary mode pick, not a write. */
+  onSwitchRecoveryPermissionMode?: () => void;
   isLoading: boolean;
   onAbortSession: () => void;
   permissionMode: PermissionMode;
@@ -345,6 +354,8 @@ export default function ChatComposer({
   catalogAwaitsSession = false,
   permissionModeNotice = null,
   onDismissPermissionModeNotice,
+  recoveryPermissionModeNotice = null,
+  onSwitchRecoveryPermissionMode,
   isLoading,
   onAbortSession,
   permissionMode,
@@ -937,6 +948,13 @@ export default function ChatComposer({
         <ComposerPermissionModeNotice
           notice={permissionModeNotice}
           onDismiss={onDismissPermissionModeNotice}
+        />
+      )}
+
+      {recoveryPermissionModeNotice && (
+        <ComposerRecoveryPermissionModeNotice
+          notice={recoveryPermissionModeNotice}
+          onSwitchToDefault={() => onSwitchRecoveryPermissionMode?.()}
         />
       )}
 

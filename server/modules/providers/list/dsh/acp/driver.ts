@@ -15,11 +15,9 @@ import {
   AppError,
   createCompleteMessage,
   createNormalizedMessage,
-  errorMessage,
   isRecord,
   readOptionalString,
 } from '@/shared/utils.js';
-import type { ApprovalRequestsService } from '@/modules/providers/shared/base/approval-requests.service.js';
 
 import {
   createDshPermissionBridge,
@@ -39,6 +37,36 @@ import {
   normalizeDshAcpUpdate,
 } from './normalizer.js';
 import type { DshAcpPermissionRequest } from './permission-bridge.js';
+import {
+  DEFAULT_CLOSE_REQUEST_MS,
+  DEFAULT_INTERRUPT_GRACE_MS,
+  DEFAULT_MODEL_PROVIDER_ID,
+  DSH_ACP_CWD_MISMATCH_CODE,
+  DSH_ACP_NO_SESSION_ID_CODE,
+  DSH_HOST_NOT_FOUND_CODE,
+  DSH_HOST_NOT_STARTED_CODE,
+  DSH_HOST_PORT_MISSING_CODE,
+  DSH_SERVICE_PROFILE_UNKNOWN_CODE,
+  cwdMismatch,
+  delay,
+  readModelProviderId,
+  resolveTurnCwd,
+  turnFailure,
+  type DshHostDriverLaunchOptions,
+  type DshHostDriverOptions,
+  type DshHostEntry as HostEntry,
+  type DshHostPort,
+  type DshPendingLaunch as PendingLaunch,
+} from './driver-contracts.js';
+export {
+  DSH_ACP_CWD_MISMATCH_CODE,
+  DSH_ACP_NO_SESSION_ID_CODE,
+  DSH_HOST_NOT_FOUND_CODE,
+  DSH_HOST_NOT_STARTED_CODE,
+  DSH_HOST_PORT_MISSING_CODE,
+  DSH_SERVICE_PROFILE_UNKNOWN_CODE,
+} from './driver-contracts.js';
+export type { DshHostDriverLaunchOptions, DshHostPort } from './driver-contracts.js';
 import {
   DshSessionState,
   type DshResidentSession,
@@ -60,136 +88,6 @@ import {
  * decision, whose default is `reject-once`, so an unbridged request fails
  * closed without parking the turn.
  */
-
-/** Error codes this driver states. */
-export const DSH_ACP_CWD_MISMATCH_CODE = 'DSH_ACP_CWD_MISMATCH';
-export const DSH_ACP_NO_SESSION_ID_CODE = 'DSH_ACP_NO_SESSION_ID';
-export const DSH_HOST_NOT_STARTED_CODE = 'DSH_HOST_NOT_STARTED';
-export const DSH_HOST_NOT_FOUND_CODE = 'DSH_HOST_NOT_FOUND';
-export const DSH_HOST_PORT_MISSING_CODE = 'DSH_HOST_PORT_MISSING';
-export const DSH_SERVICE_PROFILE_UNKNOWN_CODE = 'DSH_SERVICE_PROFILE_UNKNOWN';
-
-/** The subset of the session-host manager this driver needs. */
-export type DshHostPort = {
-  bindSession(input: {
-    provider: 'dsh';
-    mode: 'resident';
-    appSessionId: string;
-    driver: DshHostDriver;
-    scopeKey: string;
-  }): Promise<{ ok: true; hostId: string } | { ok: false; code: string; existingHostId?: string | null }>;
-  liveHostForSession(appSessionId: string): ProcessHost | null;
-};
-
-export type DshHostDriverLaunchOptions = {
-  /** Executable override; production launches the pinned package through `npx`. */
-  command?: string;
-  commandArgs?: readonly string[];
-  /** Extra environment; `DSH_HOME` is always the resolved home. */
-  env?: NodeJS.ProcessEnv;
-  /** Overrides the deterministic compression patch path. */
-  patchPath?: string;
-};
-
-export type DshHostDriverOptions = {
-  /** The explicit per-user DSH_HOME; the provider resolves the default before constructing the driver. */
-  dshHome: string;
-  /** Reads one settings+secret snapshot immediately before a new host starts. */
-  readProfile?: (ownerUserId: number) => DshAcpProfileSnapshot;
-  launch?: DshHostDriverLaunchOptions;
-  /** The session-host manager; only `startResidentSession` needs it. */
-  hostPort?: DshHostPort | null;
-  /**
-   * Explicit construction-time decision. When supplied, it answers every
-   * permission request and the approval bridge is not consulted; when absent
-   * the bridge is the production path.
-   */
-  permissionDecision?: DshPermissionDecision;
-  /** Browsers connected right now; 0 (the default) makes every request unattended. */
-  connectedClientCount?: () => number;
-  /** Client approval wait ceiling; defaults to the shared approval timeout. */
-  approvalTimeoutMs?: number;
-  /** The shared pending-approval registry; injectable for an isolated test owner. */
-  approvalRequests?: ApprovalRequestsService;
-  /** Records complete options against the owner whose ACP process returned them. */
-  recordConfigOptions?: (configOptions: unknown[], ownerUserId: number) => void;
-  requestTimeoutMs?: number;
-  /** How long the in-flight prompt gets to settle after `session/cancel`. */
-  interruptGraceMs?: number;
-  /** How long a best-effort `session/close` may wait. */
-  closeRequestMs?: number;
-  /** SIGTERM grace / post-SIGKILL wait for the process group. */
-  closeGraceMs?: number;
-  closeKillMs?: number;
-  /** The provider id used in a model config value when none is readable (M0 measured `deepseek-official`). */
-  defaultModelProviderId?: string;
-};
-
-type HostEntry = {
-  host: ProcessHost;
-  process: DshAcpHost;
-  sink: IProviderHostDriverSink | null;
-  ownerUserId: number;
-};
-
-type PendingLaunch = {
-  cwd: string | null;
-  /** The stored ACP conversation id; a restarted host resumes it instead of minting one. */
-  providerSessionId: string | null;
-};
-
-const DEFAULT_INTERRUPT_GRACE_MS = 1_000;
-const DEFAULT_CLOSE_REQUEST_MS = 750;
-const DEFAULT_MODEL_PROVIDER_ID = 'deepseek-official';
-
-const delay = (milliseconds: number): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, milliseconds);
-  });
-
-/** The project directory a turn or launch works in. */
-const resolveTurnCwd = (options: AnyRecord | undefined, fallback: string | null): string => (
-  readOptionalString(options?.cwd)
-  ?? readOptionalString(options?.projectPath)
-  ?? fallback
-  ?? process.cwd()
-);
-
-/** The provider id inside a measured `model` option's JSON-encoded current value. */
-const readModelProviderId = (session: DshResidentSession): string | null => {
-  for (const option of session.configOptions) {
-    const id = readOptionalString(option.id);
-    const category = readOptionalString(option.category);
-    if (id !== 'model' && category !== 'model') continue;
-    const current = readOptionalString(option.currentValue);
-    if (!current) return null;
-    if (!current.startsWith('[')) return null;
-    try {
-      const parsed = JSON.parse(current) as unknown;
-      if (Array.isArray(parsed)) {
-        const first = parsed.find((entry): entry is string => typeof entry === 'string');
-        return first ?? null;
-      }
-    } catch {
-      return null;
-    }
-  }
-  return null;
-};
-
-const cwdMismatch = (session: DshResidentSession, cwd: string): AppError => new AppError(
-  `DSH ACP session "${session.appSessionId}" was opened in "${session.cwd ?? '<unknown>'}" and cannot move to "${cwd}".`,
-  {
-    code: DSH_ACP_CWD_MISMATCH_CODE,
-    statusCode: 409,
-    details: { appSessionId: session.appSessionId, expectedCwd: session.cwd, requestedCwd: cwd },
-  },
-);
-
-const turnFailure = (error: unknown): DshTurnOutcome['error'] => ({
-  message: errorMessage(error),
-  ...(error instanceof AppError ? { code: error.code } : {}),
-});
 
 export class DshHostDriver implements IProviderHostDriver {
   /**

@@ -111,8 +111,8 @@ depends_on: []
 
 ## Blocker
 
-**2026-12-11T03:32:24.499Z — worker 未落地（exited-not-landed）**
+**2026-12-11T04:21:48.209Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: incomplete suite (584/584 files) — recovery unsupported for this suite entry (no --lane-count control): node; needs a code/config fix, see plugin/scripts/worker-fan-in.ts
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-addressable.test.ts:   AssertionError [ERR_ASSERTION]: the app must publish the address the process registered, and the process must have registered one (snapshot=null registry=null registryNameSource=null providerSessionId=null)
 - run_id：wk-prod-anchor
-- session_id：ff043ea2-1668-48fa-8f11-bcb0ca554d77
+- session_id：610f76b5-caa5-4217-a895-f52a2dde11f6

@@ -18,6 +18,7 @@ import { providerModelsService, providerRegistry } from '@/modules/providers/ind
 import { toAgyGatewayModelOptions } from '@/modules/providers/agy/agy-profile-model-catalog.js';
 import { readAgyAvailableCommandsUnion } from '@/modules/providers/list/agy/host/agy-resident-state.js';
 import providerRouter from '@/modules/providers/provider.routes.js';
+import type { ApprovalSessionDigest } from '@/modules/providers/shared/base/approval-digest.js';
 import { installProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
 import type { IProvider } from '@/shared/interfaces.js';
 import type { ProviderModelsDefinition } from '@/shared/types.js';
@@ -752,4 +753,101 @@ test('codebuddy MCP routes merge user+project+local and keep per-scope writes is
       await rm(sandboxHome, { recursive: true, force: true });
     }
   });
+});
+
+/**
+ * The approvals read surface: one envelope, per-session rows, an optional
+ * `sessionId` narrowing, and an empty structure — never an error — for a
+ * provider that mounts no digest facet. The fake registry is installed only
+ * for this criterion and restored to the real one afterwards, the same
+ * pattern the commands-facet arm above uses.
+ */
+test('the approvals route answers per-session digests and an empty structure', async () => {
+  const digestA: ApprovalSessionDigest = {
+    sessionId: 'approval-session-a',
+    provider: 'codebuddy',
+    pending: 2,
+    decided: 3,
+    decidedBy: { client: 2, unattended: 1, timeout: 0, cancelled: 0, view_image_policy: 0 },
+    lastDecidedAt: 1_767_000_000_000,
+    retainedLimit: 50,
+  };
+  const digestB: ApprovalSessionDigest = {
+    sessionId: 'approval-session-b',
+    provider: 'codebuddy',
+    pending: 0,
+    decided: 1,
+    decidedBy: { client: 0, unattended: 0, timeout: 0, cancelled: 0, view_image_policy: 1 },
+    lastDecidedAt: 1_767_000_000_100,
+    retainedLimit: 50,
+  };
+  const codebuddyProvider = {
+    id: 'codebuddy',
+    hostDriver: { permissions: { approvalDigests: () => [digestA, digestB] } },
+  } as unknown as IProvider;
+  // A provider whose host driver mounts no permission facet: the ordinary shape
+  // for every provider that does not keep approval state.
+  const claudeProvider = { id: 'claude' } as unknown as IProvider;
+
+  installProviderRegistryPort({
+    listProviders: () => [codebuddyProvider, claudeProvider],
+    resolveProvider: (id) => {
+      if (id === 'codebuddy') return codebuddyProvider;
+      if (id === 'claude') return claudeProvider;
+      throw new AppError(`Unsupported provider "${id}".`, {
+        code: 'UNSUPPORTED_PROVIDER',
+        statusCode: 400,
+      });
+    },
+  });
+
+  try {
+    await withProviderServer(async (baseUrl) => {
+      const all = await fetch(`${baseUrl}/api/providers/codebuddy/approvals`);
+      const allPayload = await all.json() as {
+        success: boolean;
+        data: { sessions: ApprovalSessionDigest[] };
+      };
+      assert.equal(all.status, 200);
+      assert.equal(allPayload.success, true);
+      assert.deepEqual(allPayload.data.sessions, [digestA, digestB], 'one row per session, verbatim');
+
+      const narrowed = await fetch(
+        `${baseUrl}/api/providers/codebuddy/approvals?sessionId=approval-session-b`,
+      );
+      const narrowedPayload = await narrowed.json() as {
+        success: boolean;
+        data: { sessions: ApprovalSessionDigest[] };
+      };
+      assert.equal(narrowed.status, 200);
+      assert.equal(narrowedPayload.success, true);
+      assert.deepEqual(narrowedPayload.data.sessions, [digestB], '?sessionId= narrows to that session');
+
+      const quiet = await fetch(
+        `${baseUrl}/api/providers/codebuddy/approvals?sessionId=approval-session-never-seen`,
+      );
+      const quietPayload = await quiet.json() as {
+        success: boolean;
+        data: { sessions: ApprovalSessionDigest[] };
+      };
+      assert.equal(quiet.status, 200);
+      assert.equal(quietPayload.success, true);
+      assert.deepEqual(quietPayload.data.sessions, [], 'no reading is an empty structure, not an error');
+
+      const noFacet = await fetch(`${baseUrl}/api/providers/claude/approvals`);
+      const noFacetPayload = await noFacet.json() as {
+        success: boolean;
+        data: { sessions: ApprovalSessionDigest[] };
+      };
+      assert.equal(noFacet.status, 200);
+      assert.equal(noFacetPayload.success, true);
+      assert.deepEqual(
+        noFacetPayload.data.sessions,
+        [],
+        'a provider without the facet answers an empty list rather than an error',
+      );
+    });
+  } finally {
+    installProviderRegistryPort(providerRegistry);
+  }
 });

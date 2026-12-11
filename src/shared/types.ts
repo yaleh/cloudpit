@@ -8,6 +8,7 @@
 import type { ReplySuggestionsFailure } from '@/shared/replySuggestionsType';
 
 export * from '@/shared/types/providerModels';
+export * from '@/shared/types/providerApprovals';
 export * from '@/shared/types/projectsSessions';
 export * from '@/shared/types/quay';
 export * from '@/shared/types/uiFrames';

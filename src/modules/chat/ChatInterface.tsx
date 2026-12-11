@@ -53,6 +53,7 @@ import {
 import ChatMessagesPane from '@/modules/chat/transcript/ChatMessagesPane';
 import { ChatComposer } from '@/modules/chat-composer';
 import { useModelFallbackNotice, usePermissionModeNotice } from '@/modules/chat/hooks/useComposerControlNotices';
+import { readRecoveryPermissionModeNotice } from '@/modules/chat/utils/recoveryPermissionModeNotice';
 import { ComposerModelMenu } from '@/modules/chat-composer';
 import { PermissionRequestsBanner } from '@/modules/chat-composer';
 import {
@@ -279,6 +280,8 @@ function ChatInterface({
     currentProviderModelProviderId,
     currentProviderModelOptions,
     permissionMode,
+    recordedPermissionModeSource,
+    defaultPermissionMode,
     pendingPermissionRequests,
     setPendingPermissionRequests,
     availablePermissionModes,
@@ -531,6 +534,12 @@ function ChatInterface({
   } = usePermissionModeNotice({
     displayedMode: permissionMode,
     viewSessionId,
+  });
+  // Derived, not stored: switching mode or sending (which records it) resolves it.
+  const recoveryPermissionModeNotice = readRecoveryPermissionModeNotice({
+    displayedMode: permissionMode,
+    modeSource: recordedPermissionModeSource,
+    defaultMode: defaultPermissionMode,
   });
 
   /**
@@ -1249,7 +1258,9 @@ function ChatInterface({
 
   const permissionContextValue = useMemo(() => ({
     pendingPermissionRequests, handlePermissionDecision, alwaysAllowMode: PROVIDER_DESCRIPTORS[provider].alwaysAllowMode,
-  }), [pendingPermissionRequests, handlePermissionDecision, provider]);
+    // The card reads its digest from this provider and hides the action until the matrix names a mode; `bypassPermissions` resolves to the capability default.
+    provider, sessionId: viewSessionId, quickExitPermissionMode: resolvePermissionModeForProvider(provider, 'bypassPermissions'), selectPermissionMode,
+  }), [pendingPermissionRequests, handlePermissionDecision, provider, viewSessionId, resolvePermissionModeForProvider, selectPermissionMode]);
 
   // Lets markdown image paths in the transcript resolve against this project.
   const markdownWorkspaceValue = useMemo(() => ({
@@ -1670,6 +1681,8 @@ function ChatInterface({
           catalogAwaitsSession={catalogAwaitsSession}
           permissionModeNotice={permissionModeNotice}
           onDismissPermissionModeNotice={dismissPermissionModeNotice}
+          recoveryPermissionModeNotice={recoveryPermissionModeNotice}
+          onSwitchRecoveryPermissionMode={() => selectPermissionMode(defaultPermissionMode)}
           isLoading={isProcessing}
           onAbortSession={handleAbortSession}
           permissionMode={permissionMode}

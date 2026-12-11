@@ -55,13 +55,23 @@ const rowCounts = (): Record<string, number> =>
       ])
   );
 
-/** Every session row, ordered, ignoring the column under test. */
+/** Every session row, ordered, ignoring the columns under test. */
 const sessionRowsWithoutPermissionMode = (): unknown[] =>
   getConnection()
     .prepare(
       `SELECT session_id, provider, provider_session_id, project_path, jsonl_path,
               custom_name, model, effort, forked_from_session_id, isArchived,
               created_at, updated_at
+       FROM sessions
+       ORDER BY session_id`
+    )
+    .all();
+
+/** `session_id` → recorded provenance, for the `mode_source` upgrade arm. */
+const sessionModeSourceRows = (): unknown[] =>
+  getConnection()
+    .prepare(
+      `SELECT session_id, permission_mode, mode_source
        FROM sessions
        ORDER BY session_id`
     )
@@ -134,6 +144,92 @@ test('opening a database from before the permission-mode column adds it and keep
     assert.equal(sessionsDb.setSessionPermissionMode('session-mode-upgrade', 'plan'), true);
     assert.equal(sessionsDb.getSessionById('session-mode-upgrade')?.permission_mode, 'plan');
     assert.equal(sessionsDb.setSessionPermissionMode('session-not-there', 'plan'), false);
+  });
+});
+
+test('a fresh database carries the session mode_source column, unset until a mode is recorded', async () => {
+  await withIsolatedDatabase(() => {
+    assert.ok(
+      sessionColumnNames().includes('mode_source'),
+      'a fresh sessions table must carry the mode_source column'
+    );
+
+    sessionsDb.createAppSession('session-mode-source-fresh', 'claude', '/workspace/demo-project');
+    sessionsDb.createAppSession(
+      'session-mode-source-explicit',
+      'claude',
+      '/workspace/demo-project',
+      'Explicit Session',
+      { permissionMode: 'default' },
+    );
+
+    // No mode recorded means there is no origin to state.
+    assert.equal(sessionsDb.getSessionById('session-mode-source-fresh')?.permission_mode, null);
+    assert.equal(sessionsDb.getSessionById('session-mode-source-fresh')?.mode_source, null);
+
+    // A creation selection is a stated choice, so it is recorded as explicit.
+    assert.equal(
+      sessionsDb.getSessionById('session-mode-source-explicit')?.permission_mode,
+      'default',
+    );
+    assert.equal(sessionsDb.getSessionById('session-mode-source-explicit')?.mode_source, 'explicit');
+  });
+});
+
+test('opening a database from before the mode_source column adds it and marks recorded modes legacy', async () => {
+  await withIsolatedDatabase(async () => {
+    sessionsDb.createAppSession('session-mode-source-upgrade', 'claude', '/workspace/demo-project', 'Upgrade Session');
+    sessionsDb.createAppSession('session-mode-source-legacy', 'codex', '/workspace/demo-project', 'Legacy Session');
+    // Give the second row a recorded mode before the column exists; the first
+    // stays NULL, which is the shape the 65 live resident rows have.
+    assert.equal(sessionsDb.setSessionPermissionMode('session-mode-source-legacy', 'plan'), true);
+
+    // Settle the other startup migrations before taking the baseline.
+    closeConnection();
+    await initializeDatabase();
+
+    // The shape the previous release left behind: same table, one column fewer.
+    getConnection().exec('ALTER TABLE sessions DROP COLUMN mode_source');
+    assert.ok(
+      !sessionColumnNames().includes('mode_source'),
+      'the fixture must really start without the column'
+    );
+
+    const countsBefore = rowCounts();
+    const rowsBefore = sessionRowsWithoutPermissionMode();
+
+    // The app starts again against that file; migrations run on open.
+    closeConnection();
+    await initializeDatabase();
+
+    assert.ok(
+      sessionColumnNames().includes('mode_source'),
+      'the upgrade must add the mode_source column'
+    );
+    assert.deepEqual(rowCounts(), countsBefore, 'no table may gain or lose a row across the upgrade');
+    assert.deepEqual(
+      sessionRowsWithoutPermissionMode(),
+      rowsBefore,
+      'the upgrade must leave every existing session row as it was'
+    );
+    assert.deepEqual(sessionModeSourceRows(), [
+      // A recorded mode whose origin predates the column is honestly `legacy`,
+      // never an invented `explicit` choice.
+      { session_id: 'session-mode-source-legacy', permission_mode: 'plan', mode_source: 'legacy' },
+      // A row with no mode has no origin to state.
+      { session_id: 'session-mode-source-upgrade', permission_mode: null, mode_source: null },
+    ]);
+
+    // The added column is the real one: an explicit send records its source,
+    // and an inherited posture never overwrites the null-only row's neighbour.
+    assert.equal(sessionsDb.setSessionPermissionMode('session-mode-source-upgrade', 'plan'), true);
+    assert.equal(sessionsDb.getSessionById('session-mode-source-upgrade')?.mode_source, 'explicit');
+    assert.equal(
+      sessionsDb.inheritSessionPermissionMode('session-mode-source-upgrade', 'bypassPermissions'),
+      false,
+      'an inherited posture must never replace a recorded mode',
+    );
+    assert.equal(sessionsDb.getSessionById('session-mode-source-upgrade')?.permission_mode, 'plan');
   });
 });
 

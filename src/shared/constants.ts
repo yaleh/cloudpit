@@ -12,6 +12,7 @@ import {
 import type { ComponentType } from 'react';
 
 import type {
+  ApprovalDecisionChannel,
   FileStatusCode,
   LLMProvider,
   McpProvider,
@@ -596,6 +597,26 @@ export const resolveProviderDescriptor = (
   provider && Object.prototype.hasOwnProperty.call(PROVIDER_DESCRIPTORS, provider)
     ? PROVIDER_DESCRIPTORS[provider as LLMProvider]
     : undefined;
+
+// ---------------------------
+
+//----------------- APPROVAL DIGEST ------------
+
+/**
+ * The decision channels an approval digest reports, in display order.
+ *
+ * Mirrors the server's `APPROVAL_DECISION_CHANNELS`
+ * (`server/modules/providers/shared/base/approval-digest.ts`); the union type is
+ * pinned by `src/shared/tests/wireContractTypeSync.test.ts` reading both ends,
+ * and this array is the one display order every surface renders.
+ */
+export const APPROVAL_DECISION_CHANNELS: readonly ApprovalDecisionChannel[] = [
+  'client',
+  'unattended',
+  'timeout',
+  'cancelled',
+  'view_image_policy',
+];
 
 // ---------------------------
 

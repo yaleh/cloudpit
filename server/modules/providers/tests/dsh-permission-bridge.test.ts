@@ -37,6 +37,7 @@ import type {
 import { createApprovalRequestsService } from '@/modules/providers/shared/base/approval-requests.service.js';
 import { DshHostDriver } from '@/modules/providers/list/dsh/acp/driver.js';
 import { createDshPermissionBridge } from '@/modules/providers/list/dsh/acp/approval-bridge.js';
+import { createDshSettingsSource } from '@/modules/providers/list/dsh/dsh-settings-service.js';
 import {
   DSH_ACP_CLIENT_CAPABILITY_DECLARATION,
   DSH_PERMANENT_PERMISSION_SEMANTICS,
@@ -83,6 +84,7 @@ const createHostRecord = (hostId: string): ProcessHost => ({
   state: 'starting',
   pid: null,
   startedAt: Date.now(),
+  scopeKey: 'dsh-user:1',
   bindings: new Map<string, SessionBinding>(),
   closeReason: null,
 });
@@ -153,8 +155,27 @@ const createRig = async (
 ): Promise<Rig> => {
   const approvalRequests = createApprovalRequestsService();
   const connected = { count: options.connected ?? 1 };
+  const ownerId = 1;
+  const ownerDshHome = path.join(created.sandbox.dir, 'dsh-home', 'users', String(ownerId));
+  const settingsSource = createDshSettingsSource({
+    settingsPath: path.join(created.sandbox.dir, 'settings', 'profile.json'),
+    secretsDir: path.join(created.sandbox.dir, 'settings', 'secrets'),
+    dshHome: ownerDshHome,
+    homeDir: created.sandbox.homeDir,
+    userId: ownerId,
+  });
+  const defaults = settingsSource.read();
+  await settingsSource.write({
+    expectedRevision: defaults.revision,
+    profile: defaults.profile,
+    apiKey: 'sk-fake-dsh-permission-test',
+  });
   const driver = new DshHostDriver({
-    dshHome: created.sandbox.dshHome,
+    dshHome: ownerDshHome,
+    readProfile: (requestedOwnerId) => {
+      assert.equal(requestedOwnerId, ownerId, 'the DSH host requests the owning user profile');
+      return settingsSource.readForHost();
+    },
     launch: { command: created.sandbox.executable, env: created.sandbox.env },
     hostPort: null,
     connectedClientCount: () => connected.count,
