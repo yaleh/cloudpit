@@ -83,6 +83,15 @@ depends_on: []
 - (c) label 回退为未消歧：`(d)` 红（找不到 `Hy4 flash (x0.00 credits)`）；恢复后绿。
 - (d) 刷新改为依赖 `providerModelCatalog` 且去掉 ref 守卫：`(a)` 红（945 次 catalog-ready 刷新 ≠ 1）；恢复后绿。
 
+### 套件挂死修复（landing 前置；develop 既存回归，非本任务 delta）
+
+- 上一轮 fan-in 的 true-cause suite log（`.quay/fan-in-suite-gap-codebuddy-model-catalog-refresh~wk-prod-anchor~1796958962715-238de4.log`）显示 suite-watchdog 以 silence 240s 中止：`588 tests / pass 2 / fail 1 / cancelled 585`；唯一未终结的文件是 `server/modules/providers/tests/claude-resident-permissions.test.ts`（271062ms，"Promise resolution is still pending"）。
+- 复现与根因：单独运行该文件即确定性挂死（非负载 flake；committed 基线耗时 1544ms）。第二个用例（AC9 control-plane leg）在 `Promise.all([answerApproval, answerApproval])` 之后 `await askWait` 永不 settle：develop 提交 `8646ec7e0`（feat(dsh): scope ... per user）把 `assertSessionAccess` 改为 `!session` 即拒绝，而该用例原注释假设「无需 session 行」⇒ `getSessionById` 返回 undefined ⇒ 两次 `answerApproval` 均为 FORBIDDEN ⇒ 被挂起的 AskUserQuestion 永不被 resolve。
+- 修复（最小、不掩盖）：按 sibling `chat-control-*.test.ts` 的既有做法，在临时 DB 里 `sessionsDb.createSession(<leg session>)` 播种该行；并用文件自带的 `withinBudget` 包住 `await askWait`，使未来 access 回归在 ~1s 内变红而不是挂死。既有四个用例的断言与门一字未改。
+- 复跑：`node --import tsx --import ./scripts/undici-blocked-ports-preload.mjs --test server/modules/providers/tests/claude-resident-permissions.test.ts` → exit 0，`tests 2 / pass 2 / fail 0`，`duration_ms≈3.4s`；`perm (9) ... resolveCount=1 ... second={"ok":false,"code":"ALREADY_DECIDED",...}`，`perm elapsed=432ms budgetPerCall=1000ms`。
+- 本轮 landing 前 AC6 复验（合并 develop 后当前树）：`npm run typecheck` exit 0；`codebuddyModelCatalogRefresh.test.tsx` 4/4、`modelCatalogRefresh.test.tsx` 2/2、`codebuddy-descriptor.test.tsx` 3/3 全绿。
+- 同一 suite 里其余红（architecture-ratchet `server/index.ts 2993→2996`、server-import-cycle-budget 的 `dsh-settings` SCC、cloudpit-goal-exit-gate 的 `modules/providers/dsh-settings`、session-hosts listing 两条）都来自 develop 既存提交 `8646ec7e0`，本任务 delta 未触及；对应修复属 dsh 侧任务与 `gap-ac237-restore-host-listing-without-session-rows`，fan-in delta 面据此判定。
+
 该轴仍暗,理由:本任务只改前端刷新时序、菜单显示与 descriptor 布尔列，不触达 L_D 分层或 archguard 全局拓扑读数
 
 ## Touches
@@ -97,4 +106,13 @@ depends_on: []
 - docs/evidence/gap-codebuddy-model-catalog-refresh.json (new)
 - tmp/codebuddy-model-catalog-cold.png (new)
 - tmp/codebuddy-model-catalog-ready.png (new)
+- server/modules/providers/tests/claude-resident-permissions.test.ts (suite-hang repair: seed the session row the access predicate now requires; bound the parked answer)
 - tasks/gap-codebuddy-model-catalog-refresh.md (self)
+
+## Blocker
+
+**2026-12-11T03:32:24.499Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: incomplete suite (584/584 files) — recovery unsupported for this suite entry (no --lane-count control): node; needs a code/config fix, see plugin/scripts/worker-fan-in.ts
+- run_id：wk-prod-anchor
+- session_id：ff043ea2-1668-48fa-8f11-bcb0ca554d77
