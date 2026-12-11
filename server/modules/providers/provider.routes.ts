@@ -784,6 +784,36 @@ router.post(
 );
 
 /**
+ * Repairs one resident session left in the pre-provenance `default` posture.
+ *
+ * The auditable entry for the one row shape that reopens into per-tool
+ * approvals nobody asked for: `lifecycle_mode='resident'`, `mode_source='legacy'`
+ * and `permission_mode='default'`. The service refuses every other shape (a
+ * per-run session, a mode the user really chose), so this route can never
+ * overwrite an explicit Always Ask — and the read path itself never repairs,
+ * which is what keeps reopening a session free of silent writes.
+ *
+ * The answer states the before/after readings (`repaired: false` when nothing
+ * matched), so an operator can audit exactly what the call changed.
+ */
+router.post(
+  '/:provider/sessions/:sessionId/permission-mode-repair',
+  asyncHandler(async (req: Request, res: Response) => {
+    const provider = parseProvider(req.params.provider);
+    const sessionId = parseSessionId(req.params.sessionId);
+    assertDshSessionOwner(req, sessionId);
+    const result = providerModelsService.repairLegacyResidentPermissionMode(provider, sessionId);
+    if (!result) {
+      throw new AppError(`Session "${sessionId}" was not found.`, {
+        code: 'SESSION_NOT_FOUND',
+        statusCode: 404,
+      });
+    }
+    res.json(createApiSuccessResponse(result));
+  }),
+);
+
+/**
  * Records the lifecycle-mode preference for one app session.
  *
  * The fourth member of the `/:provider/sessions/:sessionId/...` family, and the

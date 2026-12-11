@@ -43,6 +43,17 @@ type ProviderCapabilities = {
   /** Permission modes the provider runtime understands, in cycle order. */
   permissionModes: string[];
   defaultPermissionMode: string;
+  /**
+   * The mode a resident process is pinned to, when the driver pins one.
+   *
+   * A resident process may outlive the page, so a driver that runs unattended
+   * must state the trusted mode it holds the process on. Absent means the
+   * resident runtime keeps the stored mode (or its own default), so a launch
+   * must not invent one. Expressed as a capability rather than a provider-id
+   * branch: every consumer (launch assembly, the legacy `default` repair) reads
+   * this one fact.
+   */
+  residentPermissionMode?: string;
   /** Whether image attachments can be included in a chat.send. */
   supportsImages: boolean;
   /** Whether general file attachments can be included in a chat.send. */
@@ -135,6 +146,9 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     provider: 'claude',
     permissionModes: ['default', 'auto', 'acceptEdits', 'bypassPermissions', 'plan'],
     defaultPermissionMode: 'default',
+    // The Claude resident host pins `RESIDENT_PERMISSION_MODE`
+    // (`bypassPermissions`) for an unattended process.
+    residentPermissionMode: 'bypassPermissions',
     supportsImages: true,
     supportsFiles: true,
     supportsAbort: true,
@@ -238,6 +252,9 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     provider: 'codex',
     permissionModes: ['default', 'acceptEdits', 'bypassPermissions'],
     defaultPermissionMode: 'default',
+    // The Codex resident driver pins `CODEX_RESIDENT_PERMISSION_MODE`
+    // (`bypassPermissions`) through `residentThreadDefaults`.
+    residentPermissionMode: 'bypassPermissions',
     supportsImages: true,
     supportsFiles: true,
     supportsAbort: true,
@@ -341,6 +358,10 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // this value, so a resident turn carries `bypassPermissions` explicitly
     // while a user who picks "Always Ask" still sends `default` and is obeyed.
     defaultPermissionMode: 'bypassPermissions',
+    // The resident driver pins `CODEBUDDY_RESIDENT_PERMISSION_MODE`
+    // (`bypassPermissions`) when a turn states no mode of its own, so a
+    // restored session's row records that posture as `inherited`.
+    residentPermissionMode: 'bypassPermissions',
     // Measured three ways (proposal §6): initialize promptCapabilities.image,
     // 17/17 model _meta.supportsImages, and a real image turn.
     supportsImages: true,
