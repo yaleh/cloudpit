@@ -2,7 +2,7 @@
 id: codebuddy-live-mode-readback
 title: codebuddy resident 运行态权限模式回读：current_mode_update/config_option_update
   读出权威 mode、发 permission_mode 帧、set_mode 拒绝变终态（后端）
-status: ready
+status: needs-human
 labels:
   - gap
   - defect
@@ -88,3 +88,14 @@ depends_on: []
 - 与分支无关：同一文件在 develop 检出（`author`=`develop`=`1fe00c5c7`，不含本任务 4 个提交）上逐字复现（`timeout 100` → rc=124，同一断言消息）；本任务 8 个改动文件都不在其 import 图内。
 - 复现：单文件单独跑（`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/claude-resident-permissions.test.ts`，timeout 200 内挂住）与 suite 并发跑都挂；挂起前日志末三行是 `Database connection closed` → `Database schema applied` → `Running migration: Adding service_profile_id column to sessions table` 之后再无输出，疑似测试收尾后仍有一条延迟打开的数据库连接去迁移共享库（`~/.cloudpit/auth.db` 的 mtime 与该次运行同一分钟），并发 suite 下被锁住 —— 属测试隔离缺陷，应另立任务修复；同一时刻 `gap-codebuddy-model-catalog-refresh` 的 suite 也停在 server phase 无进展。
 - 本任务侧复核读数（合并 develop `1fe00c5c7` 后）：AC1–AC4 `codebuddy-resident-selection` 10/10；AC5 兄弟四文件 30/30；AC7 负控制变异后 8/10（(h)(i) 红）恢复后 10/10；`npm run typecheck` exit 0；anti-drift OK（8/8 文件在 Touches 内）；`task_check` 7/7 可 done。
+
+## Needs-Human
+
+**执行 2026-12-11T03:54:54.036Z — 停派终止（失败无法归因，⛔ 不再重派）**
+
+- 阻碍原因：exited-not-landed 失败无法归因（基建/契约疑似，非实现缺陷）——停止重派，⛔ 不再拿新会话撞同一堵墙：suite red could not be attributed to any failing test file in 2 consecutive rounds (bounded to at most one retry) — infra/contract suspected, not an implementable defect (parser extracted 0 of 1 failing lines and attributed none to a file; pseudo-stage tokens: suite-watchdog); stopping instead of spending another worker session
+- 失败步/判词：step=suite: incomplete suite (584/584 files) — recovery unsupported for this suite entry (no --lane-count control): node; needs a code/config fix, see plugin/scripts/worker-fan-in.ts
+- run_id：wk-prod-anchor
+- session_id：250a7b86-512d-41e0-a475-e4a3a33144bd
+- suite 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-suite-codebuddy-live-mode-readback~wk-prod-anchor~1796959866110-987b98.log
+- fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-codebuddy-live-mode-readback-wk-prod-anchor.log
