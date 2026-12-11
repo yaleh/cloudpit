@@ -52,19 +52,19 @@ depends_on: []
 
 ### 实现
 
-- 实现 commit `c17be993df900ba43678eb72bac051ac4653451a`（前序 `453de7ddd`，重构后行为不变）；证据 commit `1c9823844`（分支 `task/gap-codebuddy-model-catalog-refresh`）。
+- 实现 commit `c17be993df900ba43678eb72bac051ac4653451a`（前序 `453de7ddd`，重构后行为不变）；证据 commit `1c9823844`（分支 `task/gap-codebuddy-model-catalog-refresh`）。landing 轮把冷启动入口的判定移进菜单本身：`4d02a6a78`。
 - descriptor 表新增两列：`runtimeModelCatalog`（agy/codebuddy）与 `refreshCatalogOnSessionReady`（codebuddy）。focus 白名单与 catalog-ready 触发都从该表派生，hook 内不再有 provider-id 分支。
 - catalog-ready：会话键建立后每个会话一次 `refreshProviderModelCatalog(provider, {reason:'catalog-ready'})`；`useRuntimeCatalogRefresh` 的 ref 同时阻止 React 双调用与该 refresh 自身重读会话选择带来的循环。
-- 为守住 architecture-ratchet 基线，catalog-ready 的 `useRef`+`useEffect` 抽到 `useRuntimeCatalogRefresh.ts`：`useChatProviderState.ts` 行数 1446 ≤ 基线 1447，hook 状态调用 19 < 20；ratchet 对本文件报「1447→1446，可下调基线」而非红。
-- 冷启动入口：`ComposerModelMenu` 在 `catalogAwaitsSession && !modelsLoading && OPTIONS.length <= 1` 时显示 `Model list waiting for the session · Refresh`（`data-testid=model-catalog-awaiting-session`），点击走同一 refresh；17 项合并后入口消失。
+- 为守住 architecture-ratchet 基线，catalog-ready 的 `useRef`+`useEffect` 抽到 `useRuntimeCatalogRefresh.ts`：`useChatProviderState.ts` 当前读数 1434 ≤ 基线 1447，hook 状态调用 19 < 20。
+- 冷启动入口：`ComposerModelMenu` 自己读 `PROVIDER_DESCRIPTORS[provider].refreshCatalogOnSessionReady`，在 `!modelsLoading && OPTIONS.length <= 1 && onRefreshCatalog` 时显示 `Model list waiting for the session · Refresh`（`data-testid=model-catalog-awaiting-session`），点击走同一 refresh；17 项合并后入口消失。判定放在菜单内而不是经 ChatInterface 传 prop，使 `ChatInterface.tsx` 保持基线 1786 行不上调（见下「本轮 landing 复核」）。
 - label 去重：同一路由内 label 重复时用该行的 `description`（credits 档）消歧，描述缺失或在重复组内共享时回落 model id；`option.value` 不变，`session/set_model` 未触碰。
 
 ### AC6 静态与回归门（实跑）
 
-- `npm run typecheck` → exit 0（重构前后各一次）。
+- `npm run typecheck` → exit 0（重构前后各一次；本轮菜单内判定后再跑一次仍 exit 0）。
 - `npx vitest run src/modules/chat/tests/codebuddyModelCatalogRefresh.test.tsx` → exit 0，4 tests。
 - `npx vitest run src/modules/chat/tests/modelCatalogRefresh.test.tsx` → exit 0，2 tests（agy 不回归）。
-- `npx vitest run src/shared/tests/codebuddy-descriptor.test.tsx` → exit 0，3 tests。
+- `npx vitest run src/shared/tests/codebuddy-descriptor.test.tsx` → exit 0，7 tests。
 - 兄弟回归另跑全绿：chatProviderModels(11)、composerModelProviderOption(9)、modelSelectionSendRace(3)、newSessionModelProviderOption(8)、agyModelFallbackNotice(1)、modelCatalog(11)。
 
 ### AC4 真实页面读数（Playwright chromium → 真实应用）
@@ -87,10 +87,15 @@ depends_on: []
 
 - 上一轮 fan-in 的 true-cause suite log（`.quay/fan-in-suite-gap-codebuddy-model-catalog-refresh~wk-prod-anchor~1796958962715-238de4.log`）显示 suite-watchdog 以 silence 240s 中止：`588 tests / pass 2 / fail 1 / cancelled 585`；唯一未终结的文件是 `server/modules/providers/tests/claude-resident-permissions.test.ts`（271062ms，"Promise resolution is still pending"）。
 - 复现与根因：单独运行该文件即确定性挂死（非负载 flake；committed 基线耗时 1544ms）。第二个用例（AC9 control-plane leg）在 `Promise.all([answerApproval, answerApproval])` 之后 `await askWait` 永不 settle：develop 提交 `8646ec7e0`（feat(dsh): scope ... per user）把 `assertSessionAccess` 改为 `!session` 即拒绝，而该用例原注释假设「无需 session 行」⇒ `getSessionById` 返回 undefined ⇒ 两次 `answerApproval` 均为 FORBIDDEN ⇒ 被挂起的 AskUserQuestion 永不被 resolve。
-- 修复（最小、不掩盖）：按 sibling `chat-control-*.test.ts` 的既有做法，在临时 DB 里 `sessionsDb.createSession(<leg session>)` 播种该行；并用文件自带的 `withinBudget` 包住 `await askWait`，使未来 access 回归在 ~1s 内变红而不是挂死。既有四个用例的断言与门一字未改。
+- 修复（最小、不掩盖）：在临时 DB 里播种该 leg 的 session 行，并用文件自带的 `withinBudget` 包住 `await askWait`，使未来 access 回归在 ~1s 内变红而不是挂死。既有四个用例的断言与门一字未改。landing 轮合并 develop 时的冲突解决采用 develop 更新的播种形状（`userDb.createUser('ac168-control-plane', ...)` + `sessionsDb.createAppSession(..., owner 1)`，既满足 caller 也满足行存在）；本分支此前的 `sessionsDb.createSession` 写法被 develop 的等价修复取代，`withinBudget` 边界保留。
 - 复跑：`node --import tsx --import ./scripts/undici-blocked-ports-preload.mjs --test server/modules/providers/tests/claude-resident-permissions.test.ts` → exit 0，`tests 2 / pass 2 / fail 0`，`duration_ms≈3.4s`；`perm (9) ... resolveCount=1 ... second={"ok":false,"code":"ALREADY_DECIDED",...}`，`perm elapsed=432ms budgetPerCall=1000ms`。
-- 本轮 landing 前 AC6 复验（合并 develop 后当前树）：`npm run typecheck` exit 0；`codebuddyModelCatalogRefresh.test.tsx` 4/4、`modelCatalogRefresh.test.tsx` 2/2、`codebuddy-descriptor.test.tsx` 3/3 全绿。
-- 同一 suite 里其余红（architecture-ratchet `server/index.ts 2993→2996`、server-import-cycle-budget 的 `dsh-settings` SCC、cloudpit-goal-exit-gate 的 `modules/providers/dsh-settings`、session-hosts listing 两条）都来自 develop 既存提交 `8646ec7e0`，本任务 delta 未触及；对应修复属 dsh 侧任务与 `gap-ac237-restore-host-listing-without-session-rows`，fan-in delta 面据此判定。
+
+### 本轮 landing 复核（2026-12-12，merge develop 后）
+
+- 合并 develop（含 134 个前序提交 + 会话期间新推送的 `75e1a580c`）进 worktree。两处冲突：`useChatProviderState.ts` 取 import 并集（本任务的 runtime-catalog hook + develop 的 sessionSelectionReading）；`claude-resident-permissions.test.ts` 取 develop 的 `userDb.createUser` + `createAppSession` 播种，并保留本分支的 `withinBudget` 边界。
+- 上轮 suite 的 `architecture-ratchet` 红是本分支真实引入：`ChatInterface.tsx 1786→1794`（冷启动判定经 prop 传入）。改为菜单内读取 descriptor 后该文件回到 develop 的 1786 行，`architecture-ratchet.test.ts` 6/6 绿。
+- 上轮 suite log 中其余 12 个红文件在当前合并树上逐一单跑 exit 0：`claude-resident-addressable`(1/1)、`model-gateway-end-to-end`(5/5)、`dsh-real-app-acceptance`(3 pass, 1 skip)、`session-hosts-routes`(11/11)、`lifecycle-mode`(9/9)、`claude-resident-peer-name-refresh`(1/1)、`claude-resident-idle`(1/1)、`backgroundTaskLeaseSince`(1/1)、`dsh-permission-bridge`(8/8)、`dsh-transcript-history`(8/8)、`cloudpit-goal-exit-gate`(3/3)、`server-import-cycle-budget`(14/14)。它们来自上轮树落后 develop 的既存状态，非本任务 delta。
+- 本轮 AC6 复验（当前树）：`npm run typecheck` exit 0；`codebuddyModelCatalogRefresh.test.tsx` 4/4；`modelCatalogRefresh.test.tsx` 2/2；`codebuddy-descriptor.test.tsx` 7/7。
 
 该轴仍暗,理由:本任务只改前端刷新时序、菜单显示与 descriptor 布尔列，不触达 L_D 分层或 archguard 全局拓扑读数
 
@@ -116,3 +121,4 @@ depends_on: []
 - 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-addressable.test.ts:   AssertionError [ERR_ASSERTION]: the app must publish the address the process registered, and the process must have registered one (snapshot=null registry=null registryNameSource=null providerSessionId=null)
 - run_id：wk-prod-anchor
 - session_id：610f76b5-caa5-4217-a895-f52a2dde11f6
+- 复核：该文件在当前合并树上单跑通过（1/1）；上轮红来自落后 develop 的树。
