@@ -550,6 +550,14 @@ test('AC3/AC4: two hosts — one run in flight and one whose turn ended while it
     // Two hosts, not three and not one: both dispatches registered exactly one
     // host each, and nothing was opened for a session that never ran.
     assert.equal(listing.hosts.length, 2);
+
+    // This mount has no session reader: host visibility must not depend on a row
+    // projection that this fixture deliberately does not provide.
+    assert.deepEqual(
+      listing.hosts.map((host) => host.provider).sort(),
+      ['claude', 'codex'],
+      'live hosts remain visible without listSessions',
+    );
   });
 });
 
