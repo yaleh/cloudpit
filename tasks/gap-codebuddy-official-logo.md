@@ -85,4 +85,8 @@ depends_on: []
 
 ## Blocker
 
-（已解除，2026-12-11）上一轮 `exited-not-landed`：全套 suite 因 `claude-resident-permissions.test.ts` 的 AC9 控制面腿挂起而触发 240s silence watchdog，判 incomplete。根因为 `8646ec7e0` 的 fail-closed session 行检查，已由 `18da9990e`（cherry-pick `ed1654bff`，仅测试种子行）修复并单文件验证通过；详见 Evidence。
+**2026-12-11T05:02:35.030Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-addressable.test.ts:   AssertionError [ERR_ASSERTION]: the app must publish the address the process registered, and the process must have registered one (snapshot=null registry=null registryNameSource=null providerSessionId=null)
+- run_id：wk-prod-anchor
+- session_id：1efe3572-a3fd-4502-a36d-cba28e49930d
