@@ -1,7 +1,7 @@
 ---
 id: codebuddy-approval-storm-observability
 title: 显式 Ask 模式下审批卡片风暴的后端可观测性：按会话汇总 pending/decided 与 decidedBy，并产出可读读数（后端）
-status: todo
+status: ready
 labels:
   - gap
   - defect
