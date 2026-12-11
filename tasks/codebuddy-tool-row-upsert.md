@@ -1,7 +1,7 @@
 ---
 id: codebuddy-tool-row-upsert
 title: codebuddy 工具行去重：appendRealtime 按 id/toolId + kind 对同一工具的多帧 upsert（前端）
-status: ready
+status: done
 labels:
   - gap
   - defect
