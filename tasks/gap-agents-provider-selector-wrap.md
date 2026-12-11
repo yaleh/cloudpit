@@ -61,3 +61,11 @@ Settings → Agents 的 provider selector 在 780×493 浏览器视口中，Deep
 - src/modules/settings/tabs/agents-settings/AgentsSettingsTab.tsx
 - src/shared/ui/PillBar.tsx (仅当 selector tab/button 语义需要共享 primitive 支持)
 - e2e/agents-provider-selector-layout.spec.ts (new)
+
+## Blocker
+
+**2026-12-11T03:24:30.599Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: incomplete suite (584/584 files) — recovery unsupported for this suite entry (no --lane-count control): node; needs a code/config fix, see plugin/scripts/worker-fan-in.ts
+- run_id：wk-prod-anchor
+- session_id：b6f91b29-35ee-47cf-91c9-9a4e13ae2408
