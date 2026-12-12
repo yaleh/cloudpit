@@ -24,3 +24,10 @@ extra: {}
 ## DoD
 
 贴迁移前后 clone-group 读数（agy/codebuddy/dsh 三方）、typecheck 与门读数；真实 app 跑一轮 DSH 对话无回归。
+
+## Touches
+
+- tasks/dsh-acp-shared-connection-base.md
+- server/modules/providers/list/dsh/acp/host.ts
+- server/modules/providers/shared/base/acp-connection.ts
+- server/modules/providers/tests/dsh-resident-acp.test.ts
