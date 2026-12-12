@@ -12,6 +12,13 @@
 # Deliberately NO MemoryMax=: a cgroup cap would make the server the OOM victim instead of a
 # bystander (docs/operations/process-isolation-and-memory-caps.md). The V8 heap ceiling below is a
 # process limit that only the server can trip; Restart= then brings it back.
+#
+# Restart=always, NOT on-failure (2026-12-12). The server's SIGTERM handler shuts down cleanly and
+# calls process.exit(0) (server/index.ts), so an *external* SIGTERM is a SUCCESS to systemd and
+# on-failure deliberately left the unit down — twice on 2026-12-12, for 6m15s and 10m07s, until a
+# human started it. `always` makes any exit (including 0) restart, while an explicit
+# `systemctl stop` is a stop job and is still never restarted. The 5/60s burst limit stays as the
+# guard against a signal loop. See docs/operations/process-isolation-and-memory-caps.md.
 [Unit]
 Description=Cloudpit server
 StartLimitIntervalSec=60
@@ -24,7 +31,7 @@ ExecStart=/usr/bin/env node dist-server/server/index.js
 Environment=HOST=0.0.0.0
 Environment=SERVER_PORT=3001
 Environment=NODE_OPTIONS=--max-old-space-size=2048
-Restart=on-failure
+Restart=always
 RestartSec=5
 
 [Install]
