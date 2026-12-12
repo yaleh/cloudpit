@@ -4,8 +4,8 @@ import { I18nextProvider } from 'react-i18next';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { i18n } from '@/modules/i18n';
-import InitiativeView from '@/modules/cockpit/InitiativeView';
-import type { InitiativeReading } from '@/modules/cockpit/cockpitView';
+import InitiativeView from '@/modules/cockpit/workspace/InitiativeView';
+import type { InitiativeReading } from '@/modules/cockpit/contract/cockpitView';
 
 /**
  * The cockpit's 「倡议」 view.

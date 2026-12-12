@@ -92,7 +92,8 @@
     "notifications": "Notifiche",
     "plugins": "Plugin",
     "about": "Informazioni",
-    "cockpit": "Cockpit"
+    "cockpit": "Cockpit",
+    "diagnostics": "Diagnostica"
   },
   "notifications": {
     "title": "Notifiche",
@@ -321,6 +322,12 @@
       },
       "codex": {
         "description": "Assistente AI OpenAI Codex"
+      },
+      "agy": {
+        "description": "Assistente di programmazione AI Antigravity di Google"
+      },
+      "dsh": {
+        "description": "Assistente AI DeepSeek"
       }
     },
     "connectionStatus": "Stato connessione",
@@ -415,7 +422,9 @@
     "description": {
       "claude": "I server Model Context Protocol forniscono strumenti e fonti dati aggiuntive a Claude",
       "cursor": "I server Model Context Protocol forniscono strumenti e fonti dati aggiuntive a Cursor",
-      "codex": "I server Model Context Protocol forniscono strumenti e fonti dati aggiuntive a Codex"
+      "codex": "I server Model Context Protocol forniscono strumenti e fonti dati aggiuntive a Codex",
+      "agy": "I server Model Context Protocol forniscono strumenti e origini dati aggiuntivi ad Antigravity",
+      "dsh": "I server Model Context Protocol forniscono strumenti e fonti dati aggiuntive a DeepSeek"
     },
     "addButton": "Aggiungi server MCP",
     "empty": "Nessun server MCP configurato",
@@ -691,5 +700,98 @@
     "saveFailed": "Impossibile salvare le impostazioni del cockpit",
     "save": "Salva",
     "reload": "Ricarica"
+  },
+  "diagnostics": {
+    "title": "Diagnostica e log",
+    "description": "Stato delle funzionalità, errori recenti e un pacchetto di diagnostica oscurato da copiare.",
+    "refresh": "Aggiorna",
+    "loading": "Caricamento diagnostica…",
+    "error": "Impossibile caricare la diagnostica.",
+    "retry": "Riprova",
+    "featuresTitle": "Stato delle funzionalità",
+    "featuresEmpty": "Nessun provider di diagnostica registrato.",
+    "features": {
+      "replySuggestions": "Suggerimenti di risposta"
+    },
+    "state": {
+      "off": "Disattivato",
+      "misconfigured": "Configurazione errata",
+      "ready": "Pronto",
+      "degraded": "Degradato",
+      "ok": "OK"
+    },
+    "enabled": "Abilitato",
+    "disabled": "Disabilitato",
+    "configLabel": "Configurazione",
+    "defaultSource": "Predefinito",
+    "lastSuccessLabel": "Ultimo successo",
+    "lastFailureLabel": "Ultimo errore",
+    "never": "Mai",
+    "none": "Nessuno",
+    "problemsLabel": "Problemi",
+    "failuresTitle": "Errori recenti",
+    "failuresEmpty": "Nessun errore recente.",
+    "viewRecentFailures": "Visualizza errori recenti",
+    "table": {
+      "time": "Ora",
+      "feature": "Funzionalità",
+      "category": "Codice errore",
+      "httpStatus": "Stato upstream",
+      "duration": "Durata",
+      "requestId": "ID richiesta"
+    },
+    "copy": {
+      "button": "Copia pacchetto di diagnostica",
+      "copying": "Copia…",
+      "copied": "Diagnostica copiata negli appunti",
+      "failed": "Copia non riuscita — seleziona il testo manualmente",
+      "hint": "Il pacchetto è oscurato sul server: nessuna chiave o corpo dei messaggi."
+    },
+    "debugLog": {
+      "title": "Registro di debug della rifinitura della bozza",
+      "description": "Attivandolo, la bozza corrente, il contesto recente della conversazione e il testo candidato vengono scritti in un log locale; il file resta su questa macchina, non viene caricato e non fa parte della telemetria. Disattivato per impostazione predefinita; la rotazione è l’unica politica di conservazione.",
+      "label": "Scrivi i tentativi di rifinitura nel registro di debug locale",
+      "saveFailed": "Salvataggio non riuscito — l’impostazione non è stata modificata."
+    }
+  },
+  "agyCustomEndpoint": {
+    "title": "Endpoint compatibile con Gemini",
+    "description": "agy può usare un gateway personalizzato compatibile con Gemini. Al salvataggio il provider e i modelli personalizzati vengono scritti nel file di impostazioni di agy; la chiave API è memorizzata in sola scrittura e iniettata come GEMINI_API_KEY all'avvio.",
+    "loading": "Caricamento dell'endpoint…",
+    "retry": "Riprova",
+    "loadError": "Impossibile leggere le impostazioni dell'endpoint agy: {{message}}",
+    "enabled": "Abilita l'endpoint personalizzato",
+    "endpointId": "ID dell'endpoint",
+    "modelProvider": "Provider dei modelli",
+    "baseUrl": "URL di base",
+    "baseUrlHint": "Inviata ad agy come GOOGLE_GEMINI_BASE_URL. agy aggiunge /v1beta/models/….",
+    "modelName": "Modello selezionato",
+    "modelNameHint": "Un id di modello personalizzato sotto, o un URL gemini-api:// completo.",
+    "secretFile": "File del segreto",
+    "secretFilePlaceholder": "lasciare vuoto per il percorso predefinito",
+    "secret": "Chiave API",
+    "secretStoredPlaceholder": "•••••• memorizzata — lasciare vuoto per conservarla",
+    "secretMissingPlaceholder": "non impostata",
+    "secretStored": "•••••• segreto memorizzato nel suo file 0600",
+    "secretMissing": "nessun segreto memorizzato",
+    "customModels": "Modelli personalizzati",
+    "customModelsHint": "Voci oggetto scritte in customModelsConfig.customModels.",
+    "addModel": "Aggiungi modello",
+    "noModels": "Nessun modello personalizzato configurato.",
+    "modelId": "ID",
+    "modelLabel": "Etichetta",
+    "modelUrl": "URL del modello",
+    "thinkingLevel": "Ragionamento",
+    "removeModel": "Elimina modello personalizzato {{index}}",
+    "save": "Salva l'endpoint",
+    "reload": "Ricarica",
+    "testConnection": "Prova connessione",
+    "conflict": "Un altro editor ha modificato l'endpoint. Ricarica e salva di nuovo.",
+    "saveError": "Impossibile salvare l'endpoint: {{message}}",
+    "connectionError": "Impossibile eseguire il test di connessione: {{message}}",
+    "probeOk": "L'endpoint ha risposto",
+    "probeFailed": "Test dell'endpoint fallito",
+    "probeModel": "modello={{model}}",
+    "probeResponse": "risposta={{text}}"
   }
 }

@@ -2,6 +2,7 @@ import spawn from 'cross-spawn';
 
 import type { IProviderAuth } from '@/shared/interfaces.js';
 import type { ProviderAuthStatus } from '@/shared/types.js';
+import { checkCliInstalled } from '@/shared/utils.js';
 
 type CursorLoginStatus = {
   authenticated: boolean;
@@ -12,22 +13,10 @@ type CursorLoginStatus = {
 
 export class CursorProviderAuth implements IProviderAuth {
   /**
-   * Checks whether the cursor-agent CLI is available on this host.
-   */
-  private checkInstalled(): boolean {
-    try {
-      spawn.sync('cursor-agent', ['--version'], { stdio: 'ignore', timeout: 5000 });
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  /**
    * Returns Cursor CLI installation and login status.
    */
   async getStatus(): Promise<ProviderAuthStatus> {
-    const installed = this.checkInstalled();
+    const installed = checkCliInstalled('cursor-agent');
 
     if (!installed) {
       return {

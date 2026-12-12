@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-file-scc-src-architecture-render-9
 title: "architecture-analysis: 9 files of src/modules/architecture/render form a
   file-level SCC (ArchitecturePanel.tsx:48 → architecturePanelShell.tsx:24 →
   ArchitecturePanel.tsx); the fron"
-status: needs-human
+status: ready
 labels:
   - gap
   - routine-filed
@@ -118,3 +118,11 @@ Move the panel model type into a leaf `architecturePanelModel.ts` (as src/shared
 - 为什么 park 而不是再退一轮：这两个红都不在本任务 `## Touches`，修它们会撞 anti-drift；语料是仓库外真人语音（e2e 注释原文「real human speech outside the repo」），无法在仓库内重建；`provider-models` 目录红即便修掉，`voiceLiveSegmenter` 仍会因上面的空签名工件判 hard-red ⇒ 恢复语料前本任务机械不可落地。纯 exit 只会被同样的签名无限重派（跨任务 fileRecurrence 会跳过重试上限）。
 - 恢复落地所需的最小外部条件：把 `/data/home/yale/work/tc-verify`（至少 `corpus/long/{L1-dense,L2-mixed,L3-sparse,L4-nonstop,manifest.json}` 与 `corpus/public/LibriSpeech/dev-clean`）恢复到本机，或在租约环境里用 `VAD_LONG` / `VAD_CORPUS` 指向一份等价语料。恢复后 fan-in 可直接落地：`provider-models` 红与 develop 基线逐字相同 ⇒ baseline-exempt，本任务的 delta 判据（frontend-import-cycle-budget 13/13、architecture panel 691 项，上一轮记录）本来就是绿的。
 - 实现未回退：AC 2/2、DoD 2/2 仍勾；本轮 `anti-drift-touches-check` 复跑 OK（12 个实际文件全部落在 13 条声明内），`task_check` 报 `acTotal=2 acChecked=2 dodTotal=2 dodChecked=2`。
+
+## 解阻复核（2026-12-12）
+
+- 旧停派真因已消失：`voiceLiveSegmenter.test.ts` 的缺料红来自仓库外语料 `/data/home/yale/work/tc-verify`（当时整目录不存在）；现该目录已恢复（`corpus/long/L4-nonstop.wav`、`manifest.json` 均在，manifest sha256 `5c1fc562…`），最近全量 suite round 2312–2316 连续 `green / complete`（最新一轮 1031 pass / 0 fail / complete）。
+
+- finding 仍成立：当前 develop 上 `ArchitecturePanel.tsx:48` → `architecturePanelShell.tsx`，`architecturePanelShell.tsx:24` → `ArchitecturePanel.tsx`（value + type 回边）。
+- 分支 `task/gap-routine-architecture-analysis-file-scc-src-architecture-render-9`：**8 ahead / 2730 behind**；12 文件；`git merge-tree HEAD develop` 报 **1 处冲突**。
+- 重发裁决：人类授权 `needs-human → todo`；worker 合并 develop 解冲突，按分支既有「修掉」处置（`architecture/render` 分量归 0 的读数）复跑 `frontend-import-cycle-budget` 后走 fan-in。

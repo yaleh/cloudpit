@@ -112,3 +112,21 @@ Split the handler TABLE (data) from the registry (behaviour) into a leaf module 
 - 该红是环境资源缺失：`/data/home/yale/work/tc-verify` 整个目录在本机不存在，测试在 `existsSync(L4_PATH)` 处硬断言失败。
 - `.quay/develop-red-set.json`（evaluatedAt 2026-11-18T10:57:04Z）已把同一文件登记为 develop 红，且 lastSignature 正是同一条 missing-corpus 文本；上轮被判 `changed-assertion` 是基线快照文本与任务侧文本前缀（`AssertionError [ERR_ASSERTION]: `）不一致所致，不是测试行为变化。
 - 本轮任务侧全部判据实跑通过（见上「重跑证据」），未新增任何红文件。
+## Needs-Human
+
+**执行 2026-11-18T11:08:02.147Z — 停派终止（失败无法归因，⛔ 不再重派）**
+
+- 阻碍原因：LOOP DEADLOCK: task gap-routine-architecture-analysis-file-scc-server-claude-resident-lifecycle-8 has been blocked by the SAME pre-existing red set for 3 consecutive fan-in rounds (signature unchanged across rounds). Blocked red points: src/modules/chat/utils/tests/voiceLiveSegmenter.test.ts. Other tasks blocked by the identical red set: gap-ac309-real-runner-probe-stale-transport-path, gap-routine-architecture-analysis-file-scc-server-voice-realtime-connection-15, gap-routine-architecture-analysis-file-scc-src-architecture-render-9 — each of these tasks fixes a red point OUTSIDE the blocked set, so they are mutually landing gates (none can produce a green full suite while the others' reds remain). Suggested resolution: land ANY ONE of them first (each one's own fix is outside the blocked set, so the red set does not grow); the others' blocked sets then shrink by that red point and they land in turn. If a landing still makes it worse, a human must decide the order. ⛔ The gates were NOT relaxed: every new/changed red point still hard-fails this task (baseline-equivalence exemption never covers a red the task introduced). — 停止自动重派（电路断路器：同一既存红签名连续 3 轮未变）。⛔ 判据未放宽：本次新增 / 断言文本变化的红点仍然硬红（既存红等价豁免只覆盖「不变差」的方向）。
+- 失败步/判词：step=suite: not ok - src/modules/chat/utils/tests/voiceLiveSegmenter.test.ts: AssertionError [ERR_ASSERTION]: the long-corpus sample is missing at /data/home/yale/work/tc-verify/corpus/long/L4-nonstop.wav — the criterion cannot run without it [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=src/modules/chat/utils/tests/voiceLiveSegmenter.test.ts]
+- run_id：wk-prod-anchor
+- session_id：2a915b26-4423-4bb4-817f-feb6a97e9012
+- suite 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-suite-gap-routine-architecture-analysis-file-scc-server-claude-resident-lifecycle-8~wk-prod-anchor~1794999746752-ade0b8.log
+- fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-routine-architecture-analysis-file-scc-server-claude-resident-lifecycle-8-wk-prod-anchor.log
+
+## 解阻复核（2026-12-12）
+
+- 旧停派真因已消失：`voiceLiveSegmenter.test.ts` 的缺料红来自仓库外语料 `/data/home/yale/work/tc-verify`（当时整目录不存在）；现该目录已恢复（`corpus/long/L4-nonstop.wav`、`manifest.json` 均在，manifest sha256 `5c1fc562…`），最近全量 suite round 2312–2316 连续 `green / complete`（最新一轮 1031 pass / 0 fail / complete）。
+
+- finding 仍成立：当前 develop 上 `claude-resident-outcome-registry.ts:49` → `claude-resident-outcome-handlers.ts`，`claude-resident-outcome-handlers.ts:56` → `claude-resident-outcome-registry.ts`（两侧均为 value import）。
+- 分支 `task/gap-routine-architecture-analysis-file-scc-server-claude-resident-lifecycle-8`：**4 ahead / 2726 behind**；6 文件；`git merge-tree HEAD develop` 报 **1 处冲突**。
+- 重发裁决：人类授权 `needs-human → todo`；worker 合并 develop 解冲突，按分支既有「修掉」处置（包内 SCC 归零）复跑 `server-import-cycle-budget` 与兄弟判据后走 fan-in。它与 voice-realtime connection 任务共享 `server/shared/tests/server-import-cycle-budget.test.ts`，按 Touches 互斥串行。

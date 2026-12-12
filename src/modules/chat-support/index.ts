@@ -4,7 +4,8 @@
  */
 export type { DictationToggleRegistration } from '@/modules/chat-support/utils/voiceShortcutController';
 export type { InlineQuoteChipPosition } from '@/modules/chat-support/utils/inlineQuoteChipLayout';
-export type { ModelGroup } from '@/modules/chat-support/components/ModelGroupList';
+export type { InputOutlineEntry } from '@/modules/chat-support/outline/useInputOutline';
+export type { InputOutlineResult } from '@/modules/chat-support/outline/useInputOutline';
 export type { ReplySuggestionsApi } from '@/modules/chat-support/utils/replySuggestionsController';
 export type { ReplySuggestionsBatchCache } from '@/modules/chat-support/utils/replySuggestionsController';
 export type { ReplySuggestionsClock } from '@/modules/chat-support/utils/replySuggestionsController';

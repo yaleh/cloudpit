@@ -802,7 +802,22 @@
   .animate-spin {
     animation: spin 1s linear infinite;
   }
-  
+
+  /*
+   * The sidebar's activity spinner keeps the plain rotation above.
+   *
+   * It was stepped down to 15 updates/s because a running-session page carried
+   * ~172 compositor layers (154 promoted 276x52 sticky project rows), and a 60fps
+   * transform made the compositor walk that tree every frame (~20% of one core
+   * on a running session). Once collapsed project rows stopped being sticky the
+   * same page measured 13 layers; re-running the 5x10s interleaved CDP matrix on
+   * that page put 60fps inside the 15Hz cost envelope (paired delta total -0.9
+   * points, GPU -0.0 points), so the stepping is gone and the spinner is smooth
+   * again. See task gap-running-spinner-60fps-after-layer-fix. If a rule like
+   * this is ever reintroduced, it needs its own measured reason: the cost came
+   * from the layer count, not from the rotation itself.
+   */
+
   /* Force hardware acceleration for smoother animation on mobile */
   .loading-spinner {
     animation: spin 1s linear infinite;

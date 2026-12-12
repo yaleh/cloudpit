@@ -1,6 +1,6 @@
 import { scheduledMessagesDb, sessionsDb } from '@/modules/database/index.js';
 import type { ScheduledMessageRow } from '@/modules/database/index.js';
-import { AppError } from '@/shared/utils.js';
+import { AppError, readJsonRecord } from '@/shared/utils.js';
 
 /** How far ahead a message may be scheduled. Beyond this it is almost certainly a mistake. */
 const MAX_SCHEDULE_AHEAD_MS = 365 * 24 * 60 * 60 * 1000;
@@ -17,24 +17,12 @@ export type ScheduledMessage = {
   createdAt: string;
 };
 
-function readOptions(raw: string): Record<string, unknown> {
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? parsed as Record<string, unknown>
-      : {};
-  } catch {
-    // A corrupt options blob must not stop the message from being sent.
-    return {};
-  }
-}
-
 export function toScheduledMessage(row: ScheduledMessageRow): ScheduledMessage {
   return {
     id: row.id,
     sessionId: row.session_id,
     content: row.content,
-    options: readOptions(row.options),
+    options: readJsonRecord(row.options) ?? {},
     scheduledFor: row.scheduled_for,
     status: row.status,
     failureReason: row.failure_reason,

@@ -9,7 +9,7 @@ import type {
   InitiativeReadingAnswer,
   InitiativeReadingDocument,
   InitiativeReadingUnavailable,
-} from '@/modules/cockpit/cockpitView';
+} from '@/modules/cockpit/contract/cockpitView';
 
 /**
  * The initiative view's client half.

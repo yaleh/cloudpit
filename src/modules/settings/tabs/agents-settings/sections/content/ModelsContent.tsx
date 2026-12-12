@@ -31,7 +31,7 @@ type ModelsContentProps = {
 
 type CatalogByProvider = Partial<Record<LLMProvider, ProviderModelsDefinition>>;
 
-const PROVIDER_IDS: LLMProvider[] = ['claude', 'codex', 'cursor', 'opencode'];
+const PROVIDER_IDS: LLMProvider[] = ['claude', 'codex', 'cursor', 'opencode', 'agy', 'codebuddy', 'dsh'];
 
 /** Reads a provider-models API envelope, throwing the server's message on failure. */
 const readCatalogResponse = async (response: Response): Promise<ProviderModelsDefinition> => {
@@ -61,7 +61,14 @@ export default function ModelsContent({ agent, codexProviders, bindCodexProvider
     }))
       .then((entries) => {
         if (cancelled) return;
-        setCatalog(Object.fromEntries(entries.filter(([, models]) => models)) as CatalogByProvider);
+        // Hydration is a snapshot from before any mutation this page may have
+        // already applied. Merge it UNDER the current catalog so a create /
+        // update / delete that landed while these GETs were in flight is not
+        // rolled back to the pre-mutation directory.
+        const hydrated = Object.fromEntries(
+          entries.filter(([, models]) => models),
+        ) as CatalogByProvider;
+        setCatalog((previous) => ({ ...hydrated, ...previous }));
       })
       .catch((error: unknown) => {
         if (!cancelled) setLoadError(error instanceof Error ? error.message : String(error));

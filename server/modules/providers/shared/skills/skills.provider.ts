@@ -118,8 +118,12 @@ export abstract class SkillsProvider implements IProviderSkills {
             pluginName: source.pluginName,
             pluginId: source.pluginId,
           });
-        } catch {
-          // A malformed or unreadable skill markdown file should not hide other valid skills.
+        } catch (error) {
+          // A malformed or unreadable skill markdown file should not hide other valid skills,
+          // but the skip must stay observable: name the file and surface the parser's own error
+          // so a silently missing command can be traced back to the line that broke it.
+          const reason = error instanceof Error ? error.message : String(error);
+          console.warn(`[SkillsProvider] Skipping malformed skill markdown ${skillPath}:`, reason);
         }
       }
     }

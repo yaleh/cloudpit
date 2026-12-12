@@ -2,12 +2,12 @@
 // `/cockpit/remote`; the next cockpit task (push-to-talk + focus routing) reuses the same
 // deterministic intent parser, so it is exported here rather than deep-imported from its file.
 export { default as CockpitPage } from '@/modules/cockpit/workspace/CockpitPage';
-export { default as CockpitRemote } from '@/modules/cockpit/CockpitRemote';
+export { default as CockpitRemote } from '@/modules/cockpit/workspace/CockpitRemote';
 // The route gate `App` mounts for both cockpit addresses. It reads the server's boot-time
 // switch through the shared store and redirects to the workspace when the feature is off.
 export { default as CockpitRoute } from '@/modules/cockpit/workspace/CockpitRoute';
-export { parseCockpitIntent } from '@/modules/cockpit/cockpitIntent';
-export type { CockpitIntent, CockpitIntentContext } from '@/modules/cockpit/cockpitIntent';
+export { parseCockpitIntent } from '@/modules/cockpit/contract/cockpitIntent';
+export type { CockpitIntent, CockpitIntentContext } from '@/modules/cockpit/contract/cockpitIntent';
 // The cockpit's address grammar, exported so the sidebar's mode switch and its project rows
 // mint the same deep link this module parses (`?view=board&project=…`) instead of each
 // spelling `/cockpit` by hand. The storage helpers are the round trip: a session page records
@@ -20,12 +20,12 @@ export {
   readCockpitReturnPath,
   rememberCockpitReturnPath,
   resolveCockpitProject,
-} from '@/modules/cockpit/cockpitView';
+} from '@/modules/cockpit/contract/cockpitView';
 // The one action every route into the cockpit surface goes through (the header's gauge here;
 // the sidebar's mode switch reaches the same function through the leaf contract). Exported at
 // the barrel so a criterion can exercise the entry points against one entry action.
-export { enterCockpit } from '@/modules/cockpit/cockpitEntry';
-export type { CockpitEntryOptions } from '@/modules/cockpit/cockpitEntry';
+export { enterCockpit } from '@/modules/cockpit/contract/cockpitEntry';
+export type { CockpitEntryOptions } from '@/modules/cockpit/contract/cockpitEntry';
 export type {
   CockpitProject,
   CockpitView,
@@ -43,17 +43,17 @@ export type {
   InitiativeReadingAnswer,
   InitiativeReadingDocument,
   InitiativeReadingUnavailable,
-} from '@/modules/cockpit/cockpitView';
+} from '@/modules/cockpit/contract/cockpitView';
 // The initiative view and the decision queue: the two surfaces `CockpitPage` mounts for
 // `/cockpit?view=initiatives`. Exported so a scenario runner (and a sibling criterion) can
 // render them without the whole page.
-export { default as InitiativeView } from '@/modules/cockpit/InitiativeView';
-export { default as DecisionQueue, sampleAuditDecisions } from '@/modules/cockpit/DecisionQueue';
+export { default as InitiativeView } from '@/modules/cockpit/workspace/InitiativeView';
+export { default as DecisionQueue, sampleAuditDecisions } from '@/modules/cockpit/workspace/DecisionQueue';
 // The deployment strip: `CockpitPage` mounts it persistently. `DeployConfirmDialog` is the one
 // confirmation panel and confirmed write, reused by the notices module's slot so a deploy started
 // from the chat page passes through the same human confirmation. Exported here so the notices
 // module reaches it through this barrel rather than deep-importing the cockpit's files.
-export { default as DeployReadiness, DeployConfirmDialog } from '@/modules/cockpit/DeployReadiness';
+export { default as DeployReadiness, DeployConfirmDialog } from '@/modules/cockpit/workspace/DeployReadiness';
 export type {
   DeployCommitReading,
   DeployConfirmDialogProps,
@@ -63,7 +63,7 @@ export type {
   DeployReadinessPort,
   DeployReadinessReading,
   DeployStatus,
-} from '@/modules/cockpit/DeployReadiness';
+} from '@/modules/cockpit/workspace/DeployReadiness';
 export {
   decideInitiative,
   fetchInitiativeReading,
@@ -81,16 +81,16 @@ export {
   formatProjectUri,
   formatSessionUri,
   parseObservationUri,
-} from '@/modules/cockpit/observationUri';
+} from '@/modules/cockpit/contract/observationUri';
 // The observation wall itself, and the row action the sidebar shares with it. Exported here so
 // the sidebar mints its pin toggle from the same module (and the same pin cache) the wall uses.
-export { default as ObservationWall } from '@/modules/cockpit/ObservationWall';
-export { default as ObservationPreview } from '@/modules/cockpit/ObservationPreview';
+export { default as ObservationWall } from '@/modules/cockpit/workspace/ObservationWall';
+export { default as ObservationPreview } from '@/modules/cockpit/workspace/ObservationPreview';
 export {
   WatchPinToggle,
   observationLiveness,
   observationSummary,
-} from '@/modules/cockpit/ObservationTile';
+} from '@/modules/cockpit/workspace/ObservationTile';
 export {
   deriveSelfReading,
   fetchObservationWall,
@@ -123,15 +123,15 @@ export { default as CockpitCardDetails } from '@/modules/cockpit/cards/CockpitCa
 export { default as CockpitBriefView } from '@/modules/cockpit/cards/CockpitBriefView';
 export { CockpitBriefBlockView } from '@/modules/cockpit/cards/cockpitBriefBlocks';
 export type { CockpitBriefBlockContext } from '@/modules/cockpit/cards/cockpitBriefBlocks';
-export type { CockpitBriefState } from '@/modules/cockpit/cards/cockpitCardController';
+export type { CockpitBriefState } from '@/modules/cockpit/derive/cockpitCardController';
 export {
   cockpitCardDescriptor,
   DEFAULT_COCKPIT_CARD_DESCRIPTOR,
-} from '@/modules/cockpit/cockpitCardDescriptors';
+} from '@/modules/cockpit/derive/cockpitCardDescriptors';
 export type {
   CockpitCardDescriptor,
   CockpitCardVizKind,
-} from '@/modules/cockpit/cockpitCardDescriptors';
+} from '@/modules/cockpit/derive/cockpitCardDescriptors';
 export {
   CARD_DISMISSED_NOTICE,
   cockpitCardsReading,
@@ -141,7 +141,7 @@ export {
   dismissTargetOf,
   isIrreversibleOption,
   shownOptionOf,
-} from '@/modules/cockpit/cards/cockpitCardController';
+} from '@/modules/cockpit/derive/cockpitCardController';
 export type {
   CockpitCardConfirmOutcome,
   CockpitCardConfirmRequest,
@@ -156,7 +156,7 @@ export type {
   CockpitCardReading,
   CockpitCardShown,
   CockpitCardTypeFilter,
-} from '@/modules/cockpit/cards/cockpitCardController';
+} from '@/modules/cockpit/derive/cockpitCardController';
 export { useCockpitCards } from '@/modules/cockpit/hooks/useCockpitCards';
 export type {
   CockpitCardsBinding,
@@ -175,7 +175,7 @@ export {
   COCKPIT_COLUMN_MIN_WIDTH,
   COCKPIT_COLUMN_OVERLAY_MIN_WIDTH,
   COCKPIT_COLUMN_STORAGE_KEY,
-} from '@/modules/cockpit/workspace/cockpitColumnController';
+} from '@/modules/cockpit/derive/cockpitColumnController';
 export type {
   CockpitColumnController,
   CockpitColumnControllerDeps,
@@ -183,7 +183,7 @@ export type {
   CockpitColumnLayout,
   CockpitColumnSnapshot,
   CockpitColumnStorage,
-} from '@/modules/cockpit/workspace/cockpitColumnController';
+} from '@/modules/cockpit/derive/cockpitColumnController';
 export {
   CockpitColumnContext,
   useCockpitColumn,

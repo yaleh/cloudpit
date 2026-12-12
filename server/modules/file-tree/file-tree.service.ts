@@ -247,12 +247,80 @@ export function createFileTreeService(dependencies: FileTreeServiceDependencies)
   // Files-tab search shares one unfiltered walk. The cached value is the
   // Promise, so concurrent first readers join the same build; any path
   // mutation clears both entries for that project.
-  const fileIndexCache = new Map<string, Promise<FileTreeIndex>>();
+  //
+  // The flat index also carries a settle time. Its inputs live in git, and a
+  // change written outside the app (an external `git commit`, an agent writing
+  // files) never reaches `invalidateFileIndex`, so a settled entry older than
+  // `indexCacheMaxAgeMs` is rebuilt on the next read. The search index is a
+  // disk walk with its own invalidation and keeps the process-lifetime cache.
+  const DEFAULT_INDEX_CACHE_MAX_AGE_MS = 5_000;
+  const configuredIndexCacheMaxAgeMs = dependencies.indexCacheMaxAgeMs;
+  const indexCacheMaxAgeMs = typeof configuredIndexCacheMaxAgeMs === 'number'
+    && Number.isFinite(configuredIndexCacheMaxAgeMs)
+    && configuredIndexCacheMaxAgeMs >= 0
+    ? configuredIndexCacheMaxAgeMs
+    : DEFAULT_INDEX_CACHE_MAX_AGE_MS;
+  const now = dependencies.now ?? Date.now;
+
+  type FileIndexCacheEntry = {
+    // The in-flight or settled build. Concurrent readers join it.
+    promise: Promise<FileTreeIndex>;
+    // When the build settled; null while it is still in flight.
+    settledAt: number | null;
+    // The last successful value. A failed rebuild keeps serving it instead of
+    // blanking every filename-reference surface for a transient error.
+    value: FileTreeIndex | undefined;
+  };
+
+  const fileIndexCache = new Map<string, FileIndexCacheEntry>();
   const searchIndexCache = new Map<string, Promise<FileTreeIndex>>();
 
   function invalidateFileIndex(projectId: string): void {
     fileIndexCache.delete(projectId);
     searchIndexCache.delete(projectId);
+  }
+
+  /**
+   * Starts one flat-index build and records when it settles.
+   *
+   * A rebuild failure keeps the last successful index (and logs), so an
+   * intermittent git error cannot empty the reference surfaces; only a project
+   * with no previous success surfaces the failure.
+   */
+  function rebuildFileIndex(projectId: string, previousValue: FileTreeIndex | undefined): Promise<FileTreeIndex> {
+    const indexPromise = buildProjectFileIndex(projectId).then(
+      (value) => {
+        const entry = fileIndexCache.get(projectId);
+        if (entry?.promise === indexPromise) {
+          entry.value = value;
+          entry.settledAt = now();
+        }
+        return value;
+      },
+      (error: unknown) => {
+        const entry = fileIndexCache.get(projectId);
+        if (entry?.promise === indexPromise) {
+          if (previousValue !== undefined) {
+            // Keep the last success and retry after one more TTL window.
+            entry.value = previousValue;
+            entry.settledAt = now();
+            dependencies.logger.error(
+              `Error refreshing file index for project "${projectId}"; serving the last successful index`,
+              error,
+            );
+            return previousValue;
+          }
+          fileIndexCache.delete(projectId);
+        }
+        throw error;
+      },
+    );
+    fileIndexCache.set(projectId, {
+      promise: indexPromise,
+      settledAt: null,
+      value: previousValue,
+    });
+    return indexPromise;
   }
 
   async function readFallbackEntryFilter(projectRoot: string): Promise<FileTreeEntryFilter> {
@@ -759,20 +827,22 @@ export function createFileTreeService(dependencies: FileTreeServiceDependencies)
     },
 
     async listProjectFileIndex(projectId) {
-      const cachedIndex = fileIndexCache.get(projectId);
-      if (cachedIndex) {
-        return cachedIndex;
+      const cachedEntry = fileIndexCache.get(projectId);
+      if (cachedEntry) {
+        if (cachedEntry.settledAt === null) {
+          // A build is in flight: every reader joins it.
+          return cachedEntry.promise;
+        }
+        if (now() - cachedEntry.settledAt < indexCacheMaxAgeMs) {
+          return cachedEntry.value ?? cachedEntry.promise;
+        }
+        // The entry outlived its freshness window. Rebuild, keeping the last
+        // successful value available to a concurrent reader that is caught
+        // between the delete and the new settle (rebuild replaces the entry
+        // synchronously, so that reader joins the new promise instead).
       }
 
-      const indexPromise = buildProjectFileIndex(projectId);
-      fileIndexCache.set(projectId, indexPromise);
-      try {
-        return await indexPromise;
-      } catch (error) {
-        // A failed build must not pin the failure for the process lifetime.
-        fileIndexCache.delete(projectId);
-        throw error;
-      }
+      return rebuildFileIndex(projectId, cachedEntry?.value);
     },
 
     async listProjectSearchIndex(projectId) {

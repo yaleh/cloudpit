@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 
 import { beforeEach, test } from 'vitest';
 
-import { resetUserPreferences, writeUserPreference } from '@/shared/settings/userSettings';
+import { __resetDeviceSettingsForTests, writeStoredDeviceVoiceShortcuts } from '@/shared/settings/deviceSettings';
+import { resetUserPreferences } from '@/shared/settings/userSettings';
 import {
   canonicalChord,
   chordFromKeyEvent,
@@ -28,9 +29,10 @@ import type { VoiceShortcutChord } from '@/shared/voice/voiceShortcuts';
 
 beforeEach(() => {
   localStorage.clear();
-  // The preference store is a module-level singleton, so its in-memory copy
-  // outlives localStorage.clear() and would leak one case's write into the next.
+  // The stores are module-level singletons, so their in-memory copies outlive
+  // localStorage.clear() and would leak one case's write into the next.
   resetUserPreferences();
+  __resetDeviceSettingsForTests();
 });
 
 const chord = (overrides: Partial<VoiceShortcutChord> = {}): VoiceShortcutChord => ({
@@ -64,7 +66,7 @@ test('a fresh install starts with the feature off, nothing bound, and both optio
 });
 
 test('a stored blob is normalized: booleans coerced, unknown fields dropped', () => {
-  writeUserPreference('voiceShortcuts' as never, {
+  writeStoredDeviceVoiceShortcuts({
     enabled: 'true',
     dictationChord: { code: 'KeyD', ctrl: true, alt: false, shift: false, meta: false },
     liveVoiceChord: { code: 'KeyL', ctrl: false, alt: true, shift: false, meta: false, extra: 1 },

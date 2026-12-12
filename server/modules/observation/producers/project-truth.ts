@@ -30,6 +30,7 @@
  * `server/modules/observation/tests/project-truth.test.ts` (the criterion).
  */
 import type { QuayFleetLivenessReading } from '@/modules/quay/index.js';
+import { epochMsFromIso } from '@/shared/utils.js';
 
 import type { ObservedStatus } from '../core/index.js';
 
@@ -228,12 +229,6 @@ const GATE_EXCLUDED_GOAL_STATUSES = new Set(['draft', 'superseded', 'retired']);
 
 /** The layer keys, in the wall's display order, for aggregation and delta scanning. */
 const LAYER_KEYS = ['inflight', 'landed', 'deploy', 'verification', 'liveness'] as const;
-
-function toEpochMs(value: string | null): number | null {
-  if (value === null) return null;
-  const epoch = Date.parse(value);
-  return Number.isFinite(epoch) ? epoch : null;
-}
 
 /**
  * Builds one project's five-layer reading.
@@ -486,7 +481,7 @@ function buildLivenessLayer(
   const base = {
     driverState: project.driverState,
     driverAgeSec: project.driverAgeSec,
-    lastGateAt: toEpochMs(project.lastGateAt),
+    lastGateAt: epochMsFromIso(project.lastGateAt),
     halted: project.halted,
   };
 

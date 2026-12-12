@@ -1,4 +1,4 @@
-import { Bell, Bot, GitBranch, Info, Key, ListChecks, Mic, MonitorPlay, Palette, Puzzle, Rocket } from 'lucide-react';
+import { Activity, Bell, Bot, GitBranch, Info, Key, Laptop, ListChecks, Mic, MonitorPlay, Palette, Puzzle, Rocket } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/shared/utils';
@@ -13,12 +13,17 @@ type SettingsSidebarProps = {
 type NavItem = {
   id: SettingsMainTab;
   labelKey: string;
+  /** Inline copy for a tab whose translations have not shipped yet. */
+  defaultLabel?: string;
   icon: typeof Bot;
 };
 
 const NAV_ITEMS: NavItem[] = [
   { id: 'agents', labelKey: 'mainTabs.agents', icon: Bot },
   { id: 'appearance', labelKey: 'mainTabs.appearance', icon: Palette },
+  // The device-scoped settings: theme, send key and voice shortcuts. Placed
+  // next to Appearance because that is where a user expects to find the theme.
+  { id: 'thisDevice', labelKey: 'mainTabs.thisDevice', defaultLabel: 'This device', icon: Laptop },
   { id: 'git', labelKey: 'mainTabs.git', icon: GitBranch },
   { id: 'api', labelKey: 'mainTabs.apiTokens', icon: Key },
   { id: 'voice', labelKey: 'mainTabs.voice', icon: Mic },
@@ -28,6 +33,8 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'plugins', labelKey: 'mainTabs.plugins', icon: Puzzle },
   { id: 'notifications', labelKey: 'mainTabs.notifications', icon: Bell },
   { id: 'about', labelKey: 'mainTabs.about', icon: Info },
+  // Low-frequency operator entry, kept last: feature health and recent failures.
+  { id: 'diagnostics', labelKey: 'mainTabs.diagnostics', icon: Activity },
 ];
 
 /** Rendered by Settings to switch between the settings dialog's main sections. */
@@ -56,7 +63,7 @@ export default function SettingsSidebar({ activeTab, onChange }: SettingsSidebar
                 )}
               >
                 <Icon className="h-4 w-4 flex-shrink-0" />
-                {t(item.labelKey)}
+                {t(item.labelKey, { defaultValue: item.defaultLabel })}
               </button>
             );
           })}
@@ -78,7 +85,7 @@ export default function SettingsSidebar({ activeTab, onChange }: SettingsSidebar
                 className="flex-shrink-0"
               >
                 <Icon className="h-3.5 w-3.5" />
-                {t(item.labelKey)}
+                {t(item.labelKey, { defaultValue: item.defaultLabel })}
               </Pill>
             );
           })}

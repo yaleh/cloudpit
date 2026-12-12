@@ -5,7 +5,7 @@
 import { truncateRenderedVoiceContext } from "@shared/voice/voiceContextTruncation.js";
 import { VOICE_REALTIME_STATUS_MAX_INJECTIONS_PER_RUN, VOICE_REALTIME_STATUS_RATE_MS, createVoiceRealtimeExecStatus, runIdOf } from "./voice-realtime-exec-status.js";
 import { buildInterruptAftermathNote } from "./voice-realtime-instructions.js";
-import { createVoiceRealtimeNarratorQueue } from "./voice-realtime-narrator-queue.js";
+import { createVoiceRealtimeNarratorQueue } from "./narration/voice-realtime-narrator-queue.js";
 import { readOmissionFillParams } from '../frames/omission-fill-params.js';
 import { EMPTY_RELAY_TEXT, SEGMENT_TRANSCRIPT_GRACE_MS, VOICE_QUEUE_FULL_REASON, VOICE_REALTIME_CONTEXT_MAX_CHARS, normalizeRelayText, relayRestatesDelivery, voiceMessageBytes } from '../frames/relay-text.js';
 import { clearVoiceSessionActive, markVoiceSessionActive } from "../frames/voice-realtime-active.js";
@@ -28,8 +28,8 @@ import type { VoiceRealtimeFrameConnectionState, VoiceRealtimeFrameContext } fro
 import { composeVoiceRealtimeInstructions, loadVoiceRealtimeSettings, resolveContextPackRuntimeSettings } from './voice-realtime-settings.js';
 import { createSpeakerWindowAccumulator } from '../core/voice-realtime-speaker-seam.js';
 import type { SpeakerWindowAccumulator } from '../core/voice-realtime-speaker-seam.js';
-import { createDefaultVoiceRealtimeTrunkSteps } from './voice-realtime-trunk-step-handlers.js';
-import type { VoiceRealtimeTrunkPayloads, VoiceRealtimeTrunkTiming } from './voice-realtime-trunk-steps.js';
+import { createDefaultVoiceRealtimeTrunkSteps } from './trunk/voice-realtime-trunk-step-handlers.js';
+import type { VoiceRealtimeTrunkPayloads, VoiceRealtimeTrunkTiming } from './trunk/voice-realtime-trunk-steps.js';
 import type { VoiceRealtimeConnection } from './voice-realtime-ws-proxy.service.js';
 
 

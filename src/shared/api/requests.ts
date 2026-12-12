@@ -1,7 +1,12 @@
 /**
  * The request plumbing every endpoint goes through: verb helpers, query serialization,
  * the envelope reader, the URL builders a non-`fetch` consumer needs, and the
- * reply-suggestions response readers.
+ * reply-suggestions draw/status readers.
+ *
+ * The failed-draw reader is NOT here: it lives in `src/shared/replySuggestionsFailure/`
+ * beside its type leaf. It is feature vocabulary rather than transport, and keeping it
+ * here put this package at 50 entities — the god-package `tooManyEntities` threshold.
+ * `clientTail.ts` (its only consumer) imports it from that leaf directly.
  *
  * WHY THIS IS NOT (ANY MORE) PART OF `index.ts`. `voiceConfig.ts` has to reach
  * `api.voice.config/saveConfig/capture` because the settings document lives on the server,
@@ -22,10 +27,18 @@ import {
 } from '@/shared/authToken';
 import type {
   ActivitySnapshotFrame,
-  ReplySuggestionsResult,
-  ReplySuggestionsStatus,
   SessionMessagesQuery,
 } from '@/shared/types';
+import type {
+  ReplySuggestionsFailureCategory,
+  ReplySuggestionsLastFailure,
+  ReplySuggestionsResult,
+  ReplySuggestionsState,
+  ReplySuggestionsStatus,
+} from '@/shared/replySuggestionsType';
+// The ONE client-side category vocabulary: the failed-draw reader owns it, and the
+// `/status` last-failure reader below validates against the same list.
+import { REPLY_SUGGESTIONS_FAILURE_CATEGORIES } from '@/shared/replySuggestionsFailure';
 import { IS_PLATFORM } from '@/shared/utils';
 
 // Headers are a plain record rather than the full `HeadersInit` union so the
@@ -272,18 +285,59 @@ export function readReplySuggestionsResult(body: unknown, maxChips: number): Rep
 }
 
 /**
- * Reads the four-field `/status` answer. A missing or mistyped field falls back to
- * the disabled/default reading rather than propagating a malformed shape.
+ * Reads the `/status` answer: the four draw fields plus the three visibility
+ * fields (`state`, `problems`, `lastFailure`). A missing or mistyped field falls
+ * back to the disabled/default reading rather than propagating a malformed shape;
+ * an older server that predates `state` reads as enabled-implied-ready / off.
  */
 export function readReplySuggestionsStatus(body: unknown): ReplySuggestionsStatus | null {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return null;
   }
   const record = body as Record<string, unknown>;
+  const enabled = record.enabled === true;
   return {
-    enabled: record.enabled === true,
+    enabled,
+    state: readState(record.state, enabled),
+    problems: Array.isArray(record.problems)
+      ? record.problems.filter((problem): problem is string => typeof problem === 'string')
+      : [],
+    lastFailure: readLastFailure(record.lastFailure),
     expansion: record.expansion === 'vary' ? 'vary' : 'off',
     maxChips: typeof record.maxChips === 'number' ? record.maxChips : DEFAULT_REPLY_SUGGESTIONS_MAX_CHIPS,
     maxChipChars: typeof record.maxChipChars === 'number' ? record.maxChipChars : 120,
+    // A server that predates the debug ledger omits it; an absent/mistyped value is OFF.
+    debugLog: record.debugLog === true,
   };
+}
+
+/** Validates one `/status` state; an older server's missing field derives from `enabled`. */
+function readState(value: unknown, enabled: boolean): ReplySuggestionsState {
+  if (value === 'ready' || value === 'misconfigured' || value === 'off') return value;
+  return enabled ? 'ready' : 'off';
+}
+
+/** The last-failure record, validated field by field; anything unusable reads as null. */
+function readLastFailure(value: unknown): ReplySuggestionsLastFailure | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  if (typeof record.at !== 'string' || typeof record.requestId !== 'string') return null;
+  const category = readCategory(record.category);
+  if (category === null) return null;
+  return {
+    at: record.at,
+    requestId: record.requestId,
+    category,
+    httpStatus: typeof record.httpStatus === 'number' ? record.httpStatus : null,
+    durationMs: typeof record.durationMs === 'number' ? record.durationMs : 0,
+    model: typeof record.model === 'string' ? record.model : '',
+    protocol: record.protocol === 'openai' ? 'openai' : 'anthropic',
+  };
+}
+
+/** Reads a category, or null when the value is not one of the declared members. */
+function readCategory(value: unknown): ReplySuggestionsFailureCategory | null {
+  return typeof value === 'string' && (REPLY_SUGGESTIONS_FAILURE_CATEGORIES as readonly string[]).includes(value)
+    ? value as ReplySuggestionsFailureCategory
+    : null;
 }

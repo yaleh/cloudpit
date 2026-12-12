@@ -895,7 +895,7 @@ type ScopeReading = {
  */
 function readScopes(): ScopeReading {
   const listing = () =>
-    spawnSync('systemctl', ['--user', 'list-units', 'claudecodeui-session-*', '--no-legend', '--plain'], {
+    spawnSync('systemctl', ['--user', 'list-units', 'cloudpit-session-*', '--no-legend', '--plain'], {
       encoding: 'utf8',
     });
 
@@ -911,7 +911,7 @@ function readScopes(): ScopeReading {
       return (listing().stdout ?? '')
         .split('\n')
         .map((line) => line.trim().split(/\s+/)[0])
-        .filter((unit) => unit.startsWith('claudecodeui-session-') && unit.endsWith('.scope'));
+        .filter((unit) => unit.startsWith('cloudpit-session-') && unit.endsWith('.scope'));
     },
     raw: (pattern: string) => {
       const result = spawnSync('systemctl', ['--user', 'list-units', pattern, '--no-legend', '--plain'], {
@@ -966,9 +966,9 @@ test('a stopped or killed server leaves no resident process behind, and the next
   // rows would start a host for each of them and change what leg 4 observes, so the temporary
   // HOME carries an explicit opt-out. The pass itself is measured by the sibling
   // resident-restore.service criterion.
-  await fsp.mkdir(path.join(tempRoot, 'home', '.config', 'claudecodeui'), { recursive: true });
+  await fsp.mkdir(path.join(tempRoot, 'home', '.config', 'cloudpit'), { recursive: true });
   await fsp.writeFile(
-    path.join(tempRoot, 'home', '.config', 'claudecodeui', 'server.settings.json'),
+    path.join(tempRoot, 'home', '.config', 'cloudpit', 'server.settings.json'),
     JSON.stringify({ residentRestore: { enabled: false } }),
   );
   try {
@@ -1249,7 +1249,7 @@ test('a stopped or killed server leaves no resident process behind, and the next
     );
 
     if (scopes.available) {
-      const pattern = `claudecodeui-session-${killedServerPid}-*`;
+      const pattern = `cloudpit-session-${killedServerPid}-*`;
       await waitFor(() => scopes.raw(pattern) === '', SCOPE_TIMEOUT_MS, `scope units matching ${pattern} to clear`);
       console.log(`scopes pattern=${pattern} output=${JSON.stringify(scopes.raw(pattern))}`);
       assert.equal(scopes.units().some((unit) => unit.includes(`-${killedServerPid}-`)), false);
@@ -1344,7 +1344,7 @@ test('a stopped or killed server leaves no resident process behind, and the next
     }
     // Anything the criterion started that is still alive is stopped by the scopes that own it —
     // and if scopes are unavailable, by pid. Only scopes owned by a server this run booted: the
-    // listing is host-wide, and stopping every `claudecodeui-session-*` unit on it also stopped the
+    // listing is host-wide, and stopping every `cloudpit-session-*` unit on it also stopped the
     // sessions of the operator's own running server.
     for (const server of booted) {
       const ownerPid = server.serverPid();

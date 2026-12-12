@@ -65,7 +65,7 @@ cd "$ROOT_DIR" || exit 2
 # (gap-test-runner-unsets-host-live-voice-and-s2-env)
 #
 # WHY. The quay anchor inherits the environment of the shell (or systemd service) that started it.
-# On this host that is claudecodeui-server.service, whose drop-ins export the LIVE server's own
+# On this host that is cloudpit-server.service, whose drop-ins export the LIVE server's own
 # switches into the anchor — and the anchor hands them to the worker-driver and on to this runner:
 #   RESIDENT_RUN_IS_TURN=1   (40-resident-run-is-turn.conf)
 #   VOICE_REALTIME_*         (30-uplink-vad.conf, 50-tts-local.conf, 60-voice-realtime-settings.conf)
@@ -343,7 +343,9 @@ OPTDEPS_ARGS=()
 [ -n "${QUAY_OPTIONAL_DEPS_ROOT:-}" ] && OPTDEPS_ARGS=(--root "$QUAY_OPTIONAL_DEPS_ROOT")
 bash "$ROOT_DIR/scripts/optional-deps-preflight.sh" ${OPTDEPS_ARGS[@]+"${OPTDEPS_ARGS[@]}"} 1>&2
 # 只把退出码 1（确实缺件）读成环境判词。2 = 检查自身的环境错误（node / package.json 读不到），
-# 它已在 stderr 自报；尾部那条指针不该把「检查跑不起来」误说成「缺 optionalDependency」。
+# 它已在 stderr 自报；尾部那条指针不该把「检查跑不起来」误说成「缺件」。缺件既可能是
+# optionalDependency，也可能是 better-sqlite3 这类原生绑定（`npm ci --ignore-scripts` 跳过
+# install 脚本 ⇒ build/Release/better_sqlite3.node 不存在，2026-11-26 实测）。
 case "$?" in 1) OPTDEPS_MISSING=1 ;; esac
 
 TMP="$(mktemp -d)"
@@ -674,6 +676,27 @@ LEDGER_RESERVE=65536
 log_slug() { printf '%s' "$1" | sed -e 's#[/\\]#__#g' -e 's/[^A-Za-z0-9._-]/_/g'; }
 SUITE_RUN_ID="$(log_slug "${RUN_ID_ARG:-${QUAY_SUITE_RUN_ID:-}}")"
 [ -n "$SUITE_RUN_ID" ] || SUITE_RUN_ID="$(date +%Y%m%dT%H%M%S)-$$"
+
+# ── phase boundary timing (gap-suite-phase-boundary-timing) ───────────────────────────────────
+# WHY. A full-suite log showed ~43-44s between the last server file finishing and the e2e spec
+# actually starting, but nothing recorded WHERE in this script that span went: the server `wait`
+# returning, the per-file result-collection loop, and the e2e launch were all one unmeasured gap.
+# These readings make the span attributable WITHOUT touching dispatch, verdicts, `__PERFILE__`
+# shapes, or the e2e lane's red/green semantics — this function only prints.
+#
+# Four call sites, one stable event name each:
+#   server-wait-returned   the parallel server pool's bare `wait` has returned
+#   server-collect-begin   immediately before the per-file result-collection loop starts
+#   server-collect-end     immediately after that loop ends
+#   e2e-start              immediately before the e2e lane's command is actually launched
+#
+# stderr only: stdout is the anchored `__PERFILE__` / dry-run contract face (see the notes at the
+# top of this file), and quay's per-file parser drops any row whose shape it does not recognise.
+# Every line carries the SAME $SUITE_RUN_ID the per-file rows and `.quay/suite-logs/<run-id>/`
+# carry, so a boundary reading can be joined back to the run that produced it.
+phase_event() {
+  printf 'suite-phase: run_id=%s event=%s ts_ms=%s\n' "$SUITE_RUN_ID" "$1" "$(now_ms)" >&2
+}
 
 # wc -c rather than stat(1): the count has to survive on whatever coreutils this host has, and a
 # failed read must read as 0 rather than as an empty string that breaks every `-gt` test below.
@@ -1246,6 +1269,8 @@ if [ "$RUN_HEAVY" = "1" ] && [ ${#SERVER_FILES[@]} -gt 0 ]; then
     while [ "$(jobs -rp | wc -l)" -ge "$CONCURRENCY" ]; do wait -n; done
   done
   wait
+  phase_event server-wait-returned
+  phase_event server-collect-begin
   i=0
   for f in "${SERVER_FILES[@]}"; do
     if [ -s "$TMP/srv-$i.res" ]; then
@@ -1285,6 +1310,7 @@ if [ "$RUN_HEAVY" = "1" ] && [ ${#SERVER_FILES[@]} -gt 0 ]; then
     fi
     i=$((i + 1))
   done
+  phase_event server-collect-end
 fi
 
 # ── e2e lane: the Scenario Runner browser arm (gap-regression-gate-fan-in-lane-for-e2e-arm) ──
@@ -1319,6 +1345,7 @@ if [ "$RUN_E2E" = "1" ] && [ ${#FILES[@]} -eq 0 ]; then
   E2E_LANE=1
   progress
   (
+    phase_event e2e-start
     s=$(now_ms); bash -c "$E2E_CMD" >"$TMP/e2e.out" 2>&1; rc=$?; e=$(now_ms)
     echo "$rc $((e - s)) $e" >"$TMP/e2e.res"
     progress
@@ -1427,12 +1454,16 @@ watchdog_stop
 echo
 for l in "${FAILED_LINES[@]+"${FAILED_LINES[@]}"}"; do echo "$l"; done
 # Environment signal, co-located with the failures so a reader scanning the red sees WHY a whole
-# family of files can red at once: a DECLARED optionalDependency is missing from the shared
-# node_modules (the prelude printed the named `ENV-MISSING`/`ENV-FAIL` verdict above). It goes to
-# stderr and is deliberately NOT a `__PERFILE__` row — it is an environment reading, not a per-file
-# test verdict, so it never enters the per-file red count (AC3).
+# family of files can red at once: a shared node_modules dependency is missing — either a DECLARED
+# optionalDependency, or the native addon of an installed package (better-sqlite3 after
+# `npm ci --ignore-scripts` skipped its install script). The prelude printed the named
+# `ENV-MISSING`/`ENV-FAIL` verdict above. It goes to stderr and is deliberately NOT a `__PERFILE__`
+# row — it is an environment reading, not a per-file test verdict, so it never enters the per-file
+# red count (AC3). The kind deliberately does NOT say "optional-deps": mis-attributing a native
+# addon to the optionalDependency check is what sent the 2026-11-26 incident looking in the wrong
+# place.
 if [ "$OPTDEPS_MISSING" = "1" ]; then
-  printf 'optional-deps-preflight: ENV-VERDICT kind=environment-missing-optional-deps — the per-file reds above may be caused by a declared optionalDependency missing from the shared node_modules, not by this task'"'"'s delta (see the prelude ENV-MISSING/ENV-FAIL lines)\n' >&2
+  printf 'optional-deps-preflight: ENV-VERDICT kind=environment-missing-shared-dependency — the per-file reds above may be caused by a dependency missing from the shared node_modules (a declared optionalDependency, or a native addon whose install script was skipped by `--ignore-scripts`), not by this task'"'"'s delta (see the prelude ENV-MISSING/ENV-FAIL lines)\n' >&2
 fi
 # The kept evidence is named right next to the failures it explains, so the directory is readable
 # straight out of the run's own stdout (and therefore out of `.quay/fan-in-suite-*.log`) instead

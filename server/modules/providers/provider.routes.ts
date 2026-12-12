@@ -1,9 +1,12 @@
 import express, { type Request, type Response } from 'express';
 
+import { sessionProfileBindingDb, sessionsDb } from '@/modules/database/index.js';
 import { providerAuthService } from '@/modules/providers/services/provider-auth.service.js';
 import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
+import { providerCommandsService } from '@/modules/providers/services/provider-commands.service.js';
 import { providerMcpService } from '@/modules/providers/services/mcp.service.js';
 import { providerModelsService } from '@/modules/providers/services/provider-models.service.js';
+import { providerApprovalsService } from '@/modules/providers/services/provider-approvals.service.js';
 import { providerTokenUsageService } from '@/modules/providers/services/provider-token-usage.service.js';
 import { providerSkillsService } from '@/modules/providers/services/skills.service.js';
 import { sessionConversationsSearchService } from '@/modules/providers/services/session-conversations-search.service.js';
@@ -22,7 +25,11 @@ import type {
   SessionLaunchSelection,
   UpsertProviderMcpServerInput,
 } from '@/shared/types.js';
-import { AppError, asyncHandler, createApiSuccessResponse } from '@/shared/utils.js';
+import { AppError, asyncHandler, createApiSuccessResponse, readOptionalString } from '@/shared/utils.js';
+
+import { prepareSessionLaunchSelection, recordSessionModelSelection } from './agy/agy-session-profile-binding.js';
+import { registerAgyProfileSessionRoutes } from './agy/agy-profile-session-routes.js';
+import { agyModelRepairService } from './services/agy-model-repair.service.js';
 
 const router = express.Router();
 
@@ -58,21 +65,25 @@ const parseSessionId = (value: unknown): string => {
   return sessionId;
 };
 
-const readOptionalQueryString = (value: unknown): string | undefined => {
-  if (typeof value !== 'string') {
-    return undefined;
-  }
+function authenticatedUserId(req: Request): number | null {
+  const id = (req as Request & { user?: { id?: unknown } }).user?.id;
+  return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : null;
+}
 
-  const normalized = value.trim();
-  return normalized.length > 0 ? normalized : undefined;
-};
+function assertDshSessionOwner(req: Request, sessionId: string): void {
+  const session = sessionsDb.getSessionById(sessionId);
+  if (!session || session.provider !== 'dsh') return;
+  if (authenticatedUserId(req) === null || session.user_id !== authenticatedUserId(req)) {
+    throw new AppError('Session not found.', { code: 'SESSION_NOT_FOUND', statusCode: 404 });
+  }
+}
 
 const parseOptionalBooleanQuery = (value: unknown, name: string): boolean | undefined => {
   if (value === undefined) {
     return undefined;
   }
 
-  const normalized = readOptionalQueryString(value);
+  const normalized = readOptionalString(value);
   if (!normalized) {
     return undefined;
   }
@@ -95,7 +106,7 @@ const parseMcpScope = (value: unknown): McpScope | undefined => {
     return undefined;
   }
 
-  const normalized = readOptionalQueryString(value);
+  const normalized = readOptionalString(value);
   if (!normalized) {
     return undefined;
   }
@@ -111,7 +122,7 @@ const parseMcpScope = (value: unknown): McpScope | undefined => {
 };
 
 const parseMcpTransport = (value: unknown): McpTransport => {
-  const normalized = readOptionalQueryString(value);
+  const normalized = readOptionalString(value);
   if (!normalized) {
     throw new AppError('transport is required.', {
       code: 'MCP_TRANSPORT_REQUIRED',
@@ -138,7 +149,7 @@ const parseMcpUpsertPayload = (payload: unknown): UpsertProviderMcpServerInput =
   }
 
   const body = payload as Record<string, unknown>;
-  const name = readOptionalQueryString(body.name);
+  const name = readOptionalString(body.name);
   if (!name) {
     throw new AppError('name is required.', {
       code: 'MCP_NAME_REQUIRED',
@@ -148,14 +159,14 @@ const parseMcpUpsertPayload = (payload: unknown): UpsertProviderMcpServerInput =
 
   const transport = parseMcpTransport(body.transport);
   const scope = parseMcpScope(body.scope);
-  const workspacePath = readOptionalQueryString(body.workspacePath);
+  const workspacePath = readOptionalString(body.workspacePath);
 
   return {
     name,
     transport,
     scope,
     workspacePath,
-    command: readOptionalQueryString(body.command),
+    command: readOptionalString(body.command),
     args: Array.isArray(body.args) ? body.args.filter((entry): entry is string => typeof entry === 'string') : undefined,
     env: typeof body.env === 'object' && body.env !== null
       ? Object.fromEntries(
@@ -164,8 +175,8 @@ const parseMcpUpsertPayload = (payload: unknown): UpsertProviderMcpServerInput =
         ),
       )
       : undefined,
-    cwd: readOptionalQueryString(body.cwd),
-    url: readOptionalQueryString(body.url),
+    cwd: readOptionalString(body.cwd),
+    url: readOptionalString(body.url),
     headers: typeof body.headers === 'object' && body.headers !== null
       ? Object.fromEntries(
         Object.entries(body.headers as Record<string, unknown>).filter(
@@ -176,7 +187,7 @@ const parseMcpUpsertPayload = (payload: unknown): UpsertProviderMcpServerInput =
     envVars: Array.isArray(body.envVars)
       ? body.envVars.filter((entry): entry is string => typeof entry === 'string')
       : undefined,
-    bearerTokenEnvVar: readOptionalQueryString(body.bearerTokenEnvVar),
+    bearerTokenEnvVar: readOptionalString(body.bearerTokenEnvVar),
     envHttpHeaders: typeof body.envHttpHeaders === 'object' && body.envHttpHeaders !== null
       ? Object.fromEntries(
         Object.entries(body.envHttpHeaders as Record<string, unknown>).filter(
@@ -224,8 +235,8 @@ const parseProviderSkillCreatePayload = (payload: unknown): ProviderSkillCreateI
 
     const record = entry as Record<string, unknown>;
     const content = typeof record.content === 'string' ? record.content : '';
-    const directoryName = readOptionalQueryString(record.directoryName);
-    const fileName = readOptionalQueryString(record.fileName);
+    const directoryName = readOptionalString(record.directoryName);
+    const fileName = readOptionalString(record.fileName);
     const rawFiles = record.files;
 
     if (!content.trim()) {
@@ -251,7 +262,7 @@ const parseProviderSkillCreatePayload = (payload: unknown): ProviderSkillCreateI
       }
 
       const fileRecord = file as Record<string, unknown>;
-      const relativePath = readOptionalQueryString(fileRecord.relativePath);
+      const relativePath = readOptionalString(fileRecord.relativePath);
       const fileContent = typeof fileRecord.content === 'string' ? fileRecord.content : null;
       const encoding = fileRecord.encoding === 'utf8' || fileRecord.encoding === 'base64'
         ? fileRecord.encoding
@@ -292,6 +303,7 @@ const parseProvider = (value: unknown): LLMProvider => {
     || normalized === 'codex'
     || normalized === 'cursor'
     || normalized === 'opencode'
+    || normalized === 'agy' || normalized === 'codebuddy' || normalized === 'dsh' // M5/M3: ACP host + capability rows already serve these ids
   ) {
     return normalized;
   }
@@ -352,7 +364,7 @@ const parseSessionRenameSummary = (payload: unknown): string => {
 };
 
 const parseSessionSearchQuery = (value: unknown): string => {
-  const query = readOptionalQueryString(value) ?? '';
+  const query = readOptionalString(value) ?? '';
   if (query.length < 2) {
     throw new AppError('Query must be at least 2 characters', {
       code: 'INVALID_SEARCH_QUERY',
@@ -364,7 +376,7 @@ const parseSessionSearchQuery = (value: unknown): string => {
 };
 
 const parseSessionSearchLimit = (value: unknown): number => {
-  const raw = readOptionalQueryString(value);
+  const raw = readOptionalString(value);
   if (!raw) {
     return 50;
   }
@@ -387,7 +399,7 @@ const parseBoundedIntegerQuery = <T extends number | null>(
   minimum: number,
   maximum = Number.MAX_SAFE_INTEGER,
 ): number | T => {
-  const raw = readOptionalQueryString(value);
+  const raw = readOptionalString(value);
   if (raw === undefined) {
     return fallback;
   }
@@ -404,16 +416,13 @@ const parseBoundedIntegerQuery = <T extends number | null>(
 };
 
 /**
- * The model write body: `model` plus the picker's optional `modelProviderId`.
- *
- * A built-in model is offered once per registered upstream provider, so those
- * rows share `model` and the provider id is the only thing telling them apart.
- * The pair is returned as the transport input; validating the id against the
- * registry is the service's job.
+ * The model write body: `model`, the picker's generic `modelProviderId`, or an
+ * agy `serviceProfileId`. Built-in rows share `model`, so the binding id is what
+ * tells two offers apart; validating it is the service's job.
  */
 const parseSessionModelPayload = (
   payload: unknown,
-): { model: string; modelProviderId?: string } => {
+): { model: string; modelProviderId?: string; serviceProfileId?: string } => {
   if (!payload || typeof payload !== 'object') {
     throw new AppError('Request body must be an object.', {
       code: 'INVALID_REQUEST_BODY',
@@ -422,7 +431,7 @@ const parseSessionModelPayload = (
   }
 
   const body = payload as Record<string, unknown>;
-  const model = readOptionalQueryString(body.model);
+  const model = readOptionalString(body.model);
   if (!model) {
     throw new AppError('model is required.', {
       code: 'MODEL_REQUIRED',
@@ -430,8 +439,9 @@ const parseSessionModelPayload = (
     });
   }
 
-  const modelProviderId = readOptionalQueryString(body.modelProviderId);
-  return modelProviderId === undefined ? { model } : { model, modelProviderId };
+  const modelProviderId = readOptionalString(body.modelProviderId);
+  const serviceProfileId = readOptionalString(body.serviceProfileId);
+  return { model, ...(modelProviderId ? { modelProviderId } : {}), ...(serviceProfileId ? { serviceProfileId } : {}) };
 };
 
 const parseSessionEffortPayload = (payload: unknown): string => {
@@ -443,7 +453,7 @@ const parseSessionEffortPayload = (payload: unknown): string => {
   }
 
   const body = payload as Record<string, unknown>;
-  const effort = readOptionalQueryString(body.effort);
+  const effort = readOptionalString(body.effort);
   if (!effort) {
     throw new AppError('effort is required.', {
       code: 'EFFORT_REQUIRED',
@@ -486,7 +496,7 @@ const HOST_MODES: readonly HostMode[] = ['per-run', 'resident'];
  * travelling on and being silently dropped by the service.
  */
 const readOptionalLifecycleMode = (value: unknown): HostMode | undefined => {
-  const mode = readOptionalQueryString(value);
+  const mode = readOptionalString(value);
   if (mode === undefined) {
     return undefined;
   }
@@ -508,7 +518,7 @@ const parseLifecycleModePayload = (payload: unknown): HostMode => {
   }
 
   const body = payload as Record<string, unknown>;
-  const mode = readOptionalQueryString(body.mode);
+  const mode = readOptionalString(body.mode);
   if (!mode || !HOST_MODES.includes(mode as HostMode)) {
     throw new AppError(`mode must be one of: ${HOST_MODES.join(', ')}.`, {
       code: 'LIFECYCLE_MODE_UNKNOWN',
@@ -587,8 +597,8 @@ const parseCustomProviderModelPayload = (payload: unknown): CustomProviderModelI
   }
 
   const body = payload as Record<string, unknown>;
-  const model = readOptionalQueryString(body.model);
-  const id = readOptionalQueryString(body.id);
+  const model = readOptionalString(body.model);
+  const id = readOptionalString(body.id);
   if (!model) {
     throw new AppError('model is required.', {
       code: 'MODEL_NAME_REQUIRED',
@@ -631,7 +641,21 @@ router.get(
   '/:provider/models',
   asyncHandler(async (req: Request, res: Response) => {
     const provider = parseProvider(req.params.provider);
-    const models = await providerModelsService.getProviderModels(provider);
+    // `?refresh=1` forces a rediscovery (for agy, per service profile via
+    // `&profile=<id>`) instead of serving the adapter's cached list; a normal
+    // read keeps the TTL + single-flight behaviour. Both `1` and `true` mean
+    // "force"; anything else (including absent) is a normal read. `reason` is
+    // log-only.
+    const refreshValue = readOptionalString(req.query.refresh);
+    const refresh = refreshValue === '1' || refreshValue === 'true';
+    const profileId = readOptionalString(req.query.profile);
+    const reason = readOptionalString(req.query.reason);
+    const models = await providerModelsService.getProviderModels(provider, {
+      refresh,
+      profileId,
+      reason,
+      ownerUserId: authenticatedUserId(req) ?? undefined,
+    });
     res.json(createApiSuccessResponse({ provider, models }));
   }),
 );
@@ -699,12 +723,15 @@ router.get(
   asyncHandler(async (req: Request, res: Response) => {
     const provider = parseProvider(req.params.provider);
     const sessionId = parseSessionId(req.params.sessionId);
-    const requestedModel = readOptionalQueryString(req.query.requestedModel);
+    assertDshSessionOwner(req, sessionId);
+    const requestedModel = readOptionalString(req.query.requestedModel);
     const result = await providerModelsService.resolveSessionModel(provider, {
       sessionId,
       requestedModel,
     });
-    res.json(createApiSuccessResponse(result));
+    // A stale agy `(profile, model)` pair is stated, not presented as normal.
+    const selection = await agyModelRepairService.readModelSelection(provider, sessionId);
+    res.json(createApiSuccessResponse({ ...result, ...selection }));
   }),
 );
 
@@ -713,17 +740,20 @@ router.post(
   asyncHandler(async (req: Request, res: Response) => {
     const provider = parseProvider(req.params.provider);
     const sessionId = parseSessionId(req.params.sessionId);
-    const { model, modelProviderId } = parseSessionModelPayload(req.body);
-    const stored = providerModelsService.setSessionModel(provider, sessionId, model, modelProviderId);
+    assertDshSessionOwner(req, sessionId);
+    const payload = parseSessionModelPayload(req.body);
+    const { stored, serviceProfileId } = await recordSessionModelSelection(provider, sessionId, payload, {
+      ...providerModelsService,
+      sessionProfileBinding: sessionProfileBindingDb,
+    });
     // A session row only exists once the gateway has allocated one. Report the
-    // selection back either way so the client can hold it until the first send.
-    // A session with no row has no recorded permission mode either, so that
-    // answer is null rather than a mode the session never sent with.
-    res.json(createApiSuccessResponse(
-      stored ?? {
+    // selection back either way so the client can hold it until the first send;
+    // with no row there is no recorded permission mode either, so it answers null.
+    res.json(createApiSuccessResponse({
+      ...(stored ?? {
         provider,
         sessionId,
-        model,
+        model: payload.model,
         effort: null,
         permissionMode: null,
         // No row yet, so no binding has been recorded either; the first send
@@ -731,8 +761,9 @@ router.post(
         modelProviderId: null,
         modelProviderProblem: null,
         source: 'session' as const,
-      },
-    ));
+      }),
+      ...(serviceProfileId ? { serviceProfileId } : {}),
+    }));
   }),
 );
 
@@ -742,6 +773,7 @@ router.post(
   asyncHandler(async (req: Request, res: Response) => {
     const provider = parseProvider(req.params.provider);
     const sessionId = parseSessionId(req.params.sessionId);
+    assertDshSessionOwner(req, sessionId);
     const effort = parseSessionEffortPayload(req.body);
     const stored = providerModelsService.setSessionEffort(provider, sessionId, effort);
     // Mirror active-model behavior for a composer that picked an effort just
@@ -749,6 +781,36 @@ router.post(
     res.json(createApiSuccessResponse(
       stored ?? { provider, sessionId, effort, source: 'session' as const },
     ));
+  }),
+);
+
+/**
+ * Repairs one resident session left in the pre-provenance `default` posture.
+ *
+ * The auditable entry for the one row shape that reopens into per-tool
+ * approvals nobody asked for: `lifecycle_mode='resident'`, `mode_source='legacy'`
+ * and `permission_mode='default'`. The service refuses every other shape (a
+ * per-run session, a mode the user really chose), so this route can never
+ * overwrite an explicit Always Ask — and the read path itself never repairs,
+ * which is what keeps reopening a session free of silent writes.
+ *
+ * The answer states the before/after readings (`repaired: false` when nothing
+ * matched), so an operator can audit exactly what the call changed.
+ */
+router.post(
+  '/:provider/sessions/:sessionId/permission-mode-repair',
+  asyncHandler(async (req: Request, res: Response) => {
+    const provider = parseProvider(req.params.provider);
+    const sessionId = parseSessionId(req.params.sessionId);
+    assertDshSessionOwner(req, sessionId);
+    const result = providerModelsService.repairLegacyResidentPermissionMode(provider, sessionId);
+    if (!result) {
+      throw new AppError(`Session "${sessionId}" was not found.`, {
+        code: 'SESSION_NOT_FOUND',
+        statusCode: 404,
+      });
+    }
+    res.json(createApiSuccessResponse(result));
   }),
 );
 
@@ -769,6 +831,7 @@ router.put(
   asyncHandler(async (req: Request, res: Response) => {
     const provider = parseProvider(req.params.provider);
     const sessionId = parseSessionId(req.params.sessionId);
+    assertDshSessionOwner(req, sessionId);
     const mode = parseLifecycleModePayload(req.body);
     const result = sessionsService.switchSessionLifecycleMode(provider, sessionId, mode);
     res.json(createApiSuccessResponse(result));
@@ -780,7 +843,7 @@ router.get(
   '/:provider/skills',
   asyncHandler(async (req: Request, res: Response) => {
     const provider = parseProvider(req.params.provider);
-    const workspacePath = readOptionalQueryString(req.query.workspacePath);
+    const workspacePath = readOptionalString(req.query.workspacePath);
     const skills = await providerSkillsService.listProviderSkills(provider, { workspacePath });
     res.json(createApiSuccessResponse({ provider, skills }));
   }),
@@ -807,12 +870,30 @@ router.delete(
   }),
 );
 
+// ----------------- Commands routes -----------------
+/**
+ * The provider's own slash commands (agy: the ACP `available_commands_update`
+ * list). `?sessionId=` narrows the answer to one resident conversation; without
+ * it the service answers the de-duplicated union of every resident session, so
+ * the composer needs one request and no session id.
+ */
+router.get(
+  '/:provider/commands',
+  asyncHandler(async (req: Request, res: Response) => {
+    const provider = parseProvider(req.params.provider);
+    const sessionId = readOptionalString(req.query.sessionId);
+    if (sessionId) assertDshSessionOwner(req, sessionId);
+    const commands = await providerCommandsService.listProviderCommands(provider, { sessionId });
+    res.json(createApiSuccessResponse({ provider, commands }));
+  }),
+);
+
 // ----------------- MCP routes -----------------
 router.get(
   '/:provider/mcp/servers',
   asyncHandler(async (req: Request, res: Response) => {
     const provider = parseProvider(req.params.provider);
-    const workspacePath = readOptionalQueryString(req.query.workspacePath);
+    const workspacePath = readOptionalString(req.query.workspacePath);
     const scope = parseMcpScope(req.query.scope);
 
     if (scope) {
@@ -841,7 +922,7 @@ router.delete(
   asyncHandler(async (req: Request, res: Response) => {
     const provider = parseProvider(req.params.provider);
     const scope = parseMcpScope(req.query.scope);
-    const workspacePath = readOptionalQueryString(req.query.workspacePath);
+    const workspacePath = readOptionalString(req.query.workspacePath);
     const result = await providerMcpService.removeProviderMcpServer(provider, {
       name: readPathParam(req.params.name, 'name'),
       scope,
@@ -889,16 +970,29 @@ router.get(
   }),
 );
 
+/**
+ * Per-session approval digest: pending count, settled count and the
+ * `decidedBy` distribution. `?sessionId=` narrows the answer; a provider or
+ * session with no reading answers an empty `sessions` list, never an error.
+ * Thin on purpose — parsing and response translation only.
+ */
+router.get(
+  '/:provider/approvals',
+  asyncHandler(async (req: Request, res: Response) => {
+    const provider = parseProvider(req.params.provider);
+    const rawSessionId = readOptionalString(req.query.sessionId);
+    const sessionId = rawSessionId ? parseSessionId(rawSessionId) : null;
+    res.json(createApiSuccessResponse(
+      providerApprovalsService.readApprovals(provider, { sessionId }),
+    ));
+  }),
+);
+
 // ----------------- Session routes -----------------
 /**
- * Reads the launch selection a session-gateway call may state.
- *
- * All three fields are optional and a blank one is read as absent (the composer
- * sends `''` for "nothing picked"), so a caller that states nothing keeps the
- * exact request shape it had before these fields existed. `model` is validated
- * against the provider catalog by the route before the row is minted — an unknown
- * id would otherwise be recorded and launch the session as whatever the provider
- * CLI defaults to, which is the incident the gateway call is here to prevent.
+ * Reads the launch selection a session-gateway call may state. Every field is
+ * optional and blank reads as absent; `model` is validated against the provider
+ * catalog before the row exists, so an unknown id cannot launch a wrong default.
  */
 const parseSessionLaunchSelection = (payload: unknown): SessionLaunchSelection => {
   if (!payload || typeof payload !== 'object') {
@@ -909,10 +1003,11 @@ const parseSessionLaunchSelection = (payload: unknown): SessionLaunchSelection =
   }
 
   const body = payload as Record<string, unknown>;
-  const model = readOptionalQueryString(body.model);
-  const modelProviderId = readOptionalQueryString(body.modelProviderId);
-  const effort = readOptionalQueryString(body.effort);
-  const permissionMode = readOptionalQueryString(body.permissionMode);
+  const model = readOptionalString(body.model);
+  const modelProviderId = readOptionalString(body.modelProviderId);
+  const serviceProfileId = readOptionalString(body.serviceProfileId);
+  const effort = readOptionalString(body.effort);
+  const permissionMode = readOptionalString(body.permissionMode);
   // The lifecycle selection is checked against the same vocabulary the
   // dedicated lifecycle route uses, so a typo is the transport's
   // `LIFECYCLE_MODE_UNKNOWN` rather than something the creation service has to
@@ -923,6 +1018,7 @@ const parseSessionLaunchSelection = (payload: unknown): SessionLaunchSelection =
   return {
     ...(model ? { model } : {}),
     ...(modelProviderId ? { modelProviderId } : {}),
+    ...(serviceProfileId ? { serviceProfileId } : {}),
     ...(effort ? { effort } : {}),
     ...(permissionMode ? { permissionMode } : {}),
     ...(lifecycleMode ? { lifecycleMode } : {}),
@@ -950,19 +1046,21 @@ router.post(
     const projectPath = typeof body.projectPath === 'string' ? body.projectPath : '';
     const initialMessage = typeof body.initialMessage === 'string' ? body.initialMessage : '';
     const selection = parseSessionLaunchSelection(body);
+    const ownerUserId = authenticatedUserId(req);
     // Validated before the row exists, so a refused model leaves nothing behind.
-    if (selection.model) {
-      selection.model = await providerModelsService.assertSelectableModel(provider, selection.model);
+    await prepareSessionLaunchSelection(provider, selection, providerModelsService, ownerUserId);
+    const result = sessionsService.createAppSession(provider, projectPath, initialMessage, selection, ownerUserId);
+    if (provider === 'agy' && selection.model && selection.serviceProfileId) {
+      sessionProfileBindingDb.write(result.sessionId, { model: selection.model, serviceProfileId: selection.serviceProfileId });
     }
-    const result = sessionsService.createAppSession(provider, projectPath, initialMessage, selection);
     res.status(201).json(createApiSuccessResponse(result));
   }),
 );
 
 router.get(
   '/sessions/running',
-  asyncHandler(async (_req: Request, res: Response) => {
-    const sessions = sessionsService.listRunningSessions();
+  asyncHandler(async (req: Request, res: Response) => {
+    const sessions = sessionsService.listRunningSessions(authenticatedUserId(req) ?? -1);
     res.json(createApiSuccessResponse({ sessions }));
   }),
 );
@@ -972,15 +1070,15 @@ router.get(
   asyncHandler(async (req: Request, res: Response) => {
     const limit = parseBoundedIntegerQuery(req.query.limit, 'limit', 40, 1, 100);
     const offset = parseBoundedIntegerQuery(req.query.offset, 'offset', 0, 0);
-    const page = sessionsService.listRecentSessions(limit, offset);
+    const page = sessionsService.listRecentSessions(limit, offset, authenticatedUserId(req) ?? -1);
     res.json(createApiSuccessResponse(page));
   }),
 );
 
 router.get(
   '/sessions/archived',
-  asyncHandler(async (_req: Request, res: Response) => {
-    const sessions = sessionsService.listArchivedSessions();
+  asyncHandler(async (req: Request, res: Response) => {
+    const sessions = sessionsService.listArchivedSessions(authenticatedUserId(req) ?? -1);
     res.json(createApiSuccessResponse({ sessions }));
   }),
 );
@@ -989,6 +1087,7 @@ router.get(
   '/sessions/:sessionId/provider-id',
   asyncHandler(async (req: Request, res: Response) => {
     const sessionId = parseSessionId(req.params.sessionId);
+    assertDshSessionOwner(req, sessionId);
     const providerSessionId = sessionsService.getProviderSessionId(sessionId);
     res.json(createApiSuccessResponse({ sessionId: providerSessionId }));
   }),
@@ -998,6 +1097,7 @@ router.get(
   '/sessions/:sessionId/token-usage',
   asyncHandler(async (req: Request, res: Response) => {
     const sessionId = parseSessionId(req.params.sessionId);
+    assertDshSessionOwner(req, sessionId);
     const result = await providerTokenUsageService.getSessionTokenUsage(sessionId);
     res.json(createApiSuccessResponse(result));
   }),
@@ -1009,6 +1109,7 @@ router.get(
   '/sessions/:sessionId',
   asyncHandler(async (req: Request, res: Response) => {
     const sessionId = parseSessionId(req.params.sessionId);
+    assertDshSessionOwner(req, sessionId);
     const result = sessionsService.getSessionDetailsById(sessionId);
     res.json(createApiSuccessResponse(result));
   }),
@@ -1018,6 +1119,7 @@ router.delete(
   '/sessions/:sessionId',
   asyncHandler(async (req: Request, res: Response) => {
     const sessionId = parseSessionId(req.params.sessionId);
+    assertDshSessionOwner(req, sessionId);
     const force = parseOptionalBooleanQuery(req.query.force, 'force') ?? false;
     const deletedFromDisk = parseOptionalBooleanQuery(req.query.deletedFromDisk, 'deletedFromDisk') ?? force;
     const result = await sessionsService.deleteOrArchiveSessionById(sessionId, {
@@ -1032,6 +1134,7 @@ router.post(
   '/sessions/:sessionId/restore',
   asyncHandler(async (req: Request, res: Response) => {
     const sessionId = parseSessionId(req.params.sessionId);
+    assertDshSessionOwner(req, sessionId);
     const result = sessionsService.restoreSessionById(sessionId);
     res.json(createApiSuccessResponse(result));
   }),
@@ -1041,6 +1144,7 @@ router.post(
   '/sessions/:sessionId/fork',
   asyncHandler(async (req: Request, res: Response) => {
     const sessionId = parseSessionId(req.params.sessionId);
+    assertDshSessionOwner(req, sessionId);
     const result = await sessionsService.forkSessionById(sessionId, parseSessionForkPayload(req.body));
     res.status(201).json(createApiSuccessResponse(result));
   }),
@@ -1050,6 +1154,7 @@ router.put(
   '/sessions/:sessionId',
   asyncHandler(async (req: Request, res: Response) => {
     const sessionId = parseSessionId(req.params.sessionId);
+    assertDshSessionOwner(req, sessionId);
     const summary = parseSessionRenameSummary(req.body);
     const result = await sessionsService.renameSessionById(sessionId, summary);
     res.json(createApiSuccessResponse(result));
@@ -1072,7 +1177,8 @@ router.get(
   '/sessions/:sessionId/messages',
   asyncHandler(async (req: Request, res: Response) => {
     const sessionId = parseSessionId(req.params.sessionId);
-    const aroundId = readOptionalQueryString(req.query.around);
+    assertDshSessionOwner(req, sessionId);
+    const aroundId = readOptionalString(req.query.around);
 
     // The browser asking for this session's transcript IS the user opening the
     // session: neither this route nor the outline route is called speculatively
@@ -1116,6 +1222,7 @@ router.get(
   '/sessions/:sessionId/outline',
   asyncHandler(async (req: Request, res: Response) => {
     const sessionId = parseSessionId(req.params.sessionId);
+    assertDshSessionOwner(req, sessionId);
     // The outline route is the second face of the same signal: the chat view
     // fetches the input outline only for the session it has open, so it is
     // recorded as opened here too. The write is idempotent — opening an already
@@ -1148,6 +1255,7 @@ router.get('/search/sessions', asyncHandler(async (req: Request, res: Response) 
     await sessionConversationsSearchService.search({
       query,
       limit,
+      dshOwnerUserId: authenticatedUserId(req) ?? undefined,
       signal: abortController.signal,
       onTitleResults: (titleResults) => {
         if (!closed) {
@@ -1182,5 +1290,7 @@ router.get('/search/sessions', asyncHandler(async (req: Request, res: Response) 
     }
   }
 }));
+
+registerAgyProfileSessionRoutes(router);
 
 export default router;

@@ -39,6 +39,7 @@ import {
   steerCurrentTurn,
   type CodexSteerResult,
 } from '@/modules/providers/list/codex/host/codex-resident-steer.js';
+import { resolveLiveHostFor } from '@/modules/providers/shared/base/live-host-resolution.js';
 import type { IProviderHostDriver, IProviderHostDriverSink } from '@/shared/interfaces.js';
 import type {
   AnyRecord,
@@ -755,18 +756,13 @@ export class CodexHostDriver implements IProviderHostDriver {
    * instead of demanding a manager it does not have.
    */
   private liveHostFor(appSessionId: string): ProcessHost | null {
-    const own = this.host;
-    const ownServesSession = own !== null
-      && (own.bindings.has(appSessionId) || this.sessions.get(appSessionId)?.hostId === own.hostId);
-    if (own && !this.closedHostIds.has(own.hostId) && own.state !== 'closed' && ownServesSession) {
-      return own;
-    }
-    for (const host of this.hostPort?.snapshot() ?? []) {
-      if (host.state !== 'closed' && host.bindings.has(appSessionId)) {
-        return host;
-      }
-    }
-    return null;
+    return resolveLiveHostFor({
+      appSessionId,
+      own: this.host,
+      closedHostIds: this.closedHostIds,
+      sessions: this.sessions,
+      hostPort: this.hostPort,
+    });
   }
 
   private sessionForThread(threadId: string): ResidentSession | null {

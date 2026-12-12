@@ -262,6 +262,27 @@ export async function fetchWithTransportRetry(
   throw lastError;
 }
 
+/**
+ * A failure body, read for its evidence and never for its text: an unreadable one is empty.
+ *
+ * THE FOUR ADAPTERS' ONE COPY. `dashscope-omni`, `dashscope-omni-relay`, `multimodal` and
+ * `openai-compatible` each carried this body byte-identically (archguard duplicate group
+ * `b833dad620bcea93`: 3 statements / 28 tokens, below the instrument's default floor of 6
+ * statements and 50 tokens, so it only surfaced at the documented lower reading 3/20). Four
+ * copies of an error-body read are four places to change what a failed upstream answer is
+ * folded into, so there is one, here, beside the wire read it belongs to.
+ *
+ * It stays as quiet as each copy was: a body that throws while being read answers `''` rather
+ * than replacing the caller's failure classification with a read failure.
+ */
+export async function readTextQuietly(response: Response): Promise<string> {
+  try {
+    return await response.text();
+  } catch {
+    return '';
+  }
+}
+
 // ── the byte arithmetic the wire's budget guard and its encoder both read ────────────────────
 //
 // THESE LIVE BESIDE THE WIRE PROTOCOL, NOT IN THE CONTRACT LEAF. They are wire arithmetic — what

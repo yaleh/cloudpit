@@ -1,0 +1,61 @@
+{
+  "task": "agy-interrupted-tool-row",
+  "capturedAt": "2026-12-11T01:18:00+08:00",
+  "environment": {
+    "app": "isolated instance built from this worktree (dist-server/server/index.js), real Cloudpit UI",
+    "agy": "real agy 1.5.28 (ACP)",
+    "route": "configured gateway service profile tokyo-alpha, model gpt-6-sol",
+    "note": "The official OAuth route answers 'Individual quota reached ... Resets in 78h42m52s', so the real turn ran on the app's configured gateway profile instead. That is the real product route, not a fixture."
+  },
+  "liveAbort": {
+    "session": "d374b06d-ddd5-48c8-8fbf-f3f152dff0a5",
+    "tool": "run_command (CommandLine: sleep 30)",
+    "observedToolUseStatus": "in_progress",
+    "abort": "chat.abort while the tool was running",
+    "toolResults": [
+      {
+        "toolId": "call_a2390b44fc184c5c94c173e19bfab60c",
+        "isError": true,
+        "content": "Command was terminated by signal or canceled.\n\nNo output from the command.",
+        "status": "failed"
+      }
+    ],
+    "toolResultCount": 1,
+    "complete": { "aborted": true, "exitCode": 0 },
+    "reading": "exactly one error result for the open call; the turn carries exactly one aborted complete; the process stayed alive for the next turn"
+  },
+  "idleTimeout": {
+    "session": "2391e5df-25eb-456a-917a-16dc9559fc3d",
+    "env": "AGY_ACP_PROMPT_IDLE_TIMEOUT_MS=5000 (the 2000ms arm fired before the tool frame; both end the turn with no Running row)",
+    "toolUse": { "toolId": "call_e3c4b3ee10a64062892e7e4c99de1e1b", "status": "in_progress" },
+    "toolResults": [
+      {
+        "toolId": "call_e3c4b3ee10a64062892e7e4c99de1e1b",
+        "isError": true,
+        "content": "No result recorded",
+        "status": "cancelled"
+      }
+    ],
+    "toolResultCount": 1,
+    "complete": { "aborted": false, "exitCode": 1 },
+    "nextTurn": { "exitCode": 0, "text": "AFTER_TIMEOUT_OK", "runningSessionsAfter": 0 },
+    "reading": "the idle watchdog settled the open tool through the turn-end sweep with exactly one No result recorded error; the next turn on the same resident process completed normally"
+  },
+  "pageAfterRefresh": {
+    "session": "46a31ecd-45c4-4ad0-a0c3-78d23a086330",
+    "transcript": "real-agy-abort-transcript.jsonl",
+    "screenshot": "page-after-refresh-error.png",
+    "toolRowText": "run_command / sleep 8 / Error",
+    "errorBadges": 4,
+    "runningBadges": 0,
+    "reading": "the real page, reloaded over the real aborted transcript, draws the tool row as Error (Step was canceled) and shows no Running badge"
+  },
+  "liveUiRendering": {
+    "coverage": "src/modules/chat/tests/toolInterruptedRow.test.tsx",
+    "reading": "the live sweep shape (tool_use still stamped in_progress + an isError tool_result for the same id) projects to an error result and renders Error, never Running; a live call without a result still renders Running"
+  },
+  "processAndCleanup": {
+    "fakeArm": "server/modules/providers/tests/agy-interrupted-tool.test.ts AC1 asserts the pid survives an abort, the next turn is end_turn on the same pid, and closeHost leaves no process-group member",
+    "realArm": "the idle-timeout arm's next turn ran on the same resident process (exitCode 0)"
+  }
+}

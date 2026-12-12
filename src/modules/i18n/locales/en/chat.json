@@ -19,7 +19,10 @@
     "cursor": "Cursor",
     "codex": "Codex",
     "debug": "Debug Agent",
-    "opencode": "OpenCode"
+    "opencode": "OpenCode",
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy",
+    "dsh": "DeepSeek"
   },
   "tools": {
     "settings": "Tool Settings",
@@ -93,7 +96,9 @@
       "auto": "Auto Mode",
       "acceptEdits": "Accept Edits",
       "bypassPermissions": "Bypass Permissions",
-      "plan": "Plan Mode"
+      "plan": "Plan Mode",
+      "dontAsk": "Don't Ask",
+      "fullAccess": "Full Access"
     },
     "descriptions": {
       "default": "Only trusted commands (ls, cat, grep, git status, etc.) run automatically. Other commands are skipped. Can write to workspace.",
@@ -175,9 +180,28 @@
       "listLabel": "Frequent inputs",
       "suggest": "Suggest",
       "suggesting": "Suggesting…",
+      "suggestFailed": "Suggest failed",
       "suggestHint": "Suggest replies from the conversation so far",
       "suggestForSelection": "Suggest from selection",
-      "quoteChip": "Quote: {{text}}"
+      "quoteChip": "Quote: {{text}}",
+      "failure": {
+        "title": "Reply suggestions unavailable",
+        "misconfigured": "Reply suggestions are on but a required setting is missing",
+        "upstream": "The suggestion service returned an error ({{status}})",
+        "rateLimited": "Too many suggestion requests — try again in a minute",
+        "circuitOpen": "Reply suggestions are paused after repeated failures",
+        "network": "Could not reach the suggestion service",
+        "unknown": "Reply suggestions could not be generated",
+        "retry": "Retry",
+        "dismiss": "Ignore for now",
+        "close": "Close",
+        "fieldCode": "Code",
+        "fieldStatus": "Upstream status",
+        "fieldTime": "Time",
+        "fieldModel": "Model",
+        "fieldRequestId": "Request ID",
+        "fieldAttempts": "Consecutive failures"
+      }
     },
     "showAllCommands": "Show all commands",
     "moreTools": "More tools",
@@ -192,9 +216,24 @@
       "deliveredDetail": "Will be handled when this answer finishes",
       "edit": "Edit queued message",
       "delete": "Delete queued message"
+    },
+    "draftRewrite": {
+      "chip": "✦ Polish",
+      "panelLabel": "Draft polish candidate",
+      "apply": "Apply to draft",
+      "retry": "Polish again",
+      "loading": "Polishing…",
+      "failed": "Polish failed; the draft is unchanged."
     }
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "Switch service profile?",
+      "description": "This model runs under the {{profile}} profile. Switching closes the current Antigravity process and reloads this same conversation on that profile; the history is kept.",
+      "confirm": "Switch profile",
+      "cancel": "Cancel",
+      "busy": "The current turn is still running — switch profiles after it finishes."
+    },
     "reasoning": "Reasoning",
     "model": "Model",
     "effortDefault": "Default",
@@ -205,7 +244,11 @@
       "title": "Replacing an earlier message",
       "filesNotReverted": "files the agent already changed are not reverted",
       "cancel": "Cancel"
-    }
+    },
+    "modelSelectionPending": "Applying model selection…",
+    "modelSelectionFailed": "The model change did not go through, so the message was not sent.",
+    "modelFallbackNotice": "The requested model \"{{requested}}\" is not available in this session; using \"{{resolved}}\".",
+    "dismissNotice": "Dismiss notice"
   },
   "providerSelection": {
     "title": "Choose Your AI Assistant",
@@ -222,7 +265,10 @@
       "cursor": "Ready to use Cursor with {{model}}. Start typing your message below.",
       "codex": "Ready to use Codex with {{model}}. Start typing your message below.",
       "opencode": "Ready to use OpenCode with {{model}}. Start typing your message below.",
-      "default": "Select a provider above to begin"
+      "default": "Select a provider above to begin",
+      "agy": "Ready to use {{provider}} with {{model}}. Start typing your message below.",
+      "codebuddy": "Ready to use CodeBuddy with {{model}}. Start typing your message below.",
+      "dsh": "Ready to use DeepSeek with {{model}}. Start typing your message below."
     },
     "pressToSearch": "Press <kbd>{{shortcut}}</kbd> to search sessions, files, and commits",
     "chooseModel": "Choose a model",
@@ -351,7 +397,9 @@
     "voiceUnrecognized": "Not recognized — this part of your speech was never transcribed.",
     "voiceSegmentRetrying": "Connection interrupted — retrying this part.",
     "voiceSegmentLostUpstream": "This part never reached the model — please say it again.",
-    "voiceSegmentLostConnection": "The voice connection closed — this part was not sent."
+    "voiceSegmentLostConnection": "The voice connection closed — this part was not sent.",
+    "sendFailed": "Send failed",
+    "retrySend": "Retry"
   },
   "export": {
     "trigger": "Export conversation",
@@ -486,6 +534,8 @@
       "restart": "Restart",
       "close": "Close resident process",
       "copyAddress": "Copy address",
+      "copySendMessageAddress": "Copy agy send_message address",
+      "sendMessageCopied": "Copied — agy send_message address",
       "copied": "Copied",
       "address": "Address",
       "activeCount": "{{count}} active"
@@ -510,7 +560,12 @@
     "close": "Close input outline",
     "handleTitle": "Click to toggle, drag to move",
     "empty": "No inputs yet",
-    "untitled": "(no text)"
+    "untitled": "(no text)",
+    "loading": "Loading inputs…",
+    "error": "Could not load inputs.",
+    "retry": "Retry",
+    "indexing": "Still indexing this session's inputs…",
+    "pending": "pending"
   },
   "uiNavigate": {
     "title": "An external client wants to open a session",

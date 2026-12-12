@@ -52,7 +52,7 @@ test('a write publishes a same-tab change, which the storage event does not', ()
 
 test('a change to an unrelated preference does not read as a provider switch', () => {
   // The cross-tab `storage` listener this replaced had to filter by key, or a
-  // theme toggle in another tab looked like a provider switch. The preference
+  // language change in another tab looked like a provider switch. The preference
   // store notifies on any change, so the guarantee moved to the reader: it must
   // still report the provider that is actually stored.
   writeSelectedProvider('codex');
@@ -61,7 +61,7 @@ test('a change to an unrelated preference does not read as a provider switch', (
   const unsubscribe = subscribeToUserPreferences(() => {
     observed = readSelectedProvider();
   });
-  writeUserPreference('theme', 'dark');
+  writeUserPreference('userLanguage', 'de');
   unsubscribe();
 
   assert.equal(observed, 'codex');

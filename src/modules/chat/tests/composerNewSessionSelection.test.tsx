@@ -34,6 +34,7 @@ const PROJECT: Project = {
 const CREATED_SESSION_ID = 'server-minted-selection-session';
 const MODEL = 'v4.1flash';
 const EFFORT = 'high';
+const PROFILE_ID = 'deepseek-v41flash';
 
 const state = vi.hoisted(() => ({
   createSessionPayloads: [] as Array<Record<string, unknown>>,
@@ -82,15 +83,18 @@ vi.mock('@/shared/api', () => {
 const renderComposer = (overrides: {
   newSessionLifecycleMode?: 'per-run' | 'resident';
   onNewSessionLifecycleSpent?: () => void;
+  provider?: 'claude' | 'agy';
+  modelProviderId?: string | null;
 } = {}) => renderHook(() => useChatComposerState({
   selectedProject: PROJECT,
   selectedSession: null,
   currentSessionId: null,
-  provider: 'claude',
+  provider: overrides.provider ?? 'claude',
   permissionMode: 'acceptEdits',
   cyclePermissionMode: () => undefined,
   resolvePermissionModeForProvider: () => 'acceptEdits' as PermissionMode,
   currentProviderModel: MODEL,
+  currentProviderModelProviderId: overrides.modelProviderId,
   currentProviderEffort: EFFORT,
   isLoading: false,
   canAbortSession: false,
@@ -137,6 +141,21 @@ test('the first send of a brand-new conversation states its selection on the gat
   );
   assert.equal(state.createSessionPayloads[0].effort, EFFORT);
   assert.equal(state.createSessionPayloads[0].permissionMode, 'acceptEdits');
+});
+
+test('the first send of an agy gateway session carries its profile binding', async () => {
+  const view = renderComposer({ provider: 'agy', modelProviderId: PROFILE_ID });
+  await act(async () => {
+    view.result.current.setInput('first message');
+  });
+  await act(async () => {
+    await view.result.current.handleSubmit({ preventDefault: () => undefined } as never);
+  });
+
+  await waitFor(() => assert.equal(state.createSessionPayloads.length, 1));
+  assert.equal(state.createSessionPayloads[0].provider, 'agy');
+  assert.equal(state.createSessionPayloads[0].model, MODEL);
+  assert.equal(state.createSessionPayloads[0].modelProviderId, PROFILE_ID);
 });
 
 test('an explicit new-session lifecycle mode rides the creation and is spent after success', async () => {

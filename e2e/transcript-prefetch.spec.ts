@@ -25,6 +25,29 @@ const PROJECT_NAME = 'transcript-jump-workspace';
  * open *outside* the prefetch band and makes the request below the wheel's doing.
  */
 const VIEWPORT = { width: 1200, height: 460 };
+/**
+ * A tall viewport: the seeded first page (20 messages, which draw ~10 rows)
+ * fits with no scrollbar at all, so no scroll report can arm the proximity
+ * prefetch and only direct intent can ask for the older page.
+ */
+const VIEWPORT_SHORT = { width: 1200, height: 4200 };
+/**
+ * Even taller, for the smaller seeded conversation whose assistant rows are
+ * long: its first page must fit too, or opening it would arm the proximity
+ * prefetch on its own and the control's absent state would arrive before the
+ * press under test.
+ */
+const VIEWPORT_NO_OLDER = { width: 1200, height: 8000 };
+/**
+ * The smaller seeded conversation the no-older phase opens. 48 messages load as
+ * a 20-row first page plus one older page, so a single press exhausts it — which
+ * is what makes the control's absent state reachable in the real UI.
+ */
+const FOLLOW_SESSION_ID = 'e2e-transcript-follow';
+const FOLLOW_SESSION_NAME = 'transcript-follow';
+const FOLLOW_PROJECT_NAME = 'transcript-follow-workspace';
+/** The control's accessible name, from `session.messages.loadEarlier`. */
+const LOAD_EARLIER = 'Load earlier messages';
 /** The criterion's own page floor, in rows. */
 const PAGE_FLOOR = 50;
 /** The edge the old trigger waited for; the prefetch must ask before the pane reaches it. */
@@ -140,29 +163,40 @@ const ensureSignedIn = async (page: Page) => {
   }
 };
 
-/** The sidebar row for the seeded session. */
-const sessionLink = (page: Page) =>
-  page.locator('a[href^="/session/"]').filter({ hasText: SESSION_NAME });
+/** The sidebar row for a seeded session. */
+const sessionLink = (page: Page, name = SESSION_NAME) =>
+  page.locator('a[href^="/session/"]').filter({ hasText: name });
 
-/** Opens the seeded session through the sidebar's own link — never by writing the store or the URL. */
-const openSeededSession = async (page: Page) => {
+/**
+ * Opens a seeded session through the sidebar's own link — never by writing the
+ * store or the URL. The jump session is the default; the no-older phase below
+ * opens a smaller seeded conversation by name.
+ */
+const openSeededSession = async (
+  page: Page,
+  seeded: { name: string; projectName: string; sessionId: string } = {
+    name: SESSION_NAME,
+    projectName: PROJECT_NAME,
+    sessionId: SESSION_ID,
+  },
+) => {
   const projectRow = () =>
-    page.getByRole('button', { name: new RegExp(`^${PROJECT_NAME}`) }).first();
+    page.getByRole('button', { name: new RegExp(`^${seeded.projectName}`) }).first();
   await expect(projectRow(), 'indexing the seeded transcript must register its project').toBeVisible({ timeout: 30_000 });
 
   for (let attempt = 0; attempt < 4; attempt += 1) {
-    if (await sessionLink(page).isVisible().catch(() => false)) break;
+    if (await sessionLink(page, seeded.name).isVisible().catch(() => false)) break;
     await projectRow().click();
     try {
-      await expect(sessionLink(page)).toBeVisible({ timeout: 10_000 });
+      await expect(sessionLink(page, seeded.name)).toBeVisible({ timeout: 10_000 });
       break;
     } catch {
       // Collapsed again (or the click missed); the loop clicks once more.
     }
   }
-  await expect(sessionLink(page)).toBeVisible({ timeout: 30_000 });
-  await sessionLink(page).click({ timeout: 15_000 });
-  await expect(page).toHaveURL(new RegExp(`/session/${SESSION_ID}$`));
+  await expect(sessionLink(page, seeded.name)).toBeVisible({ timeout: 30_000 });
+  await sessionLink(page, seeded.name).click({ timeout: 15_000 });
+  await expect(page).toHaveURL(new RegExp(`/session/${seeded.sessionId}$`));
   await expect(page.locator(`${PANE} .chat-message`).first()).toBeVisible({ timeout: 30_000 });
 };
 
@@ -206,6 +240,10 @@ const readHistoryRequests = (page: Page): Promise<HistoryRequest[]> =>
       (window as unknown as { __historyRequests?: { requests: HistoryRequest[] } }).__historyRequests?.requests ?? [],
     )) as HistoryRequest[],
   );
+
+/** The requests that asked for an older page — the criterion's own page floor. */
+const readOlderPageRequests = async (page: Page): Promise<HistoryRequest[]> =>
+  (await readHistoryRequests(page)).filter((request) => request.limit >= PAGE_FLOOR);
 
 /** The offset of a row's top from the pane's top, in CSS pixels — the row's place in the viewport. */
 const readRowOffset = (page: Page, stamp: string) =>
@@ -425,5 +463,114 @@ test.describe('transcript prefetch before the edge', () => {
       new Set(offsets).size,
       `no older page may be requested twice (offsets ${JSON.stringify(offsets)})`,
     ).toBe(offsets.length);
+  });
+
+  // AC: direction intent and the explicit control, on a first page that cannot
+  // scroll at all. The 20-message first page of the same seeded conversation fits
+  // a tall viewport, so the browser raises no `scroll` report for a gesture to
+  // trigger the proximity prefetch with; the wheel itself must ask. A downward
+  // wheel is the negative control: near the top, but the wrong direction.
+  test('short first page: an upward wheel asks for one older page and the Load Earlier control covers both states', async ({ page }) => {
+    await page.setViewportSize(VIEWPORT_SHORT);
+    await ensureSignedIn(page);
+    await openSeededSession(page);
+
+    const opened = await waitForSettledPane(page);
+    const loadEarlier = page.getByRole('button', { name: LOAD_EARLIER });
+
+    // The premise the wheel's reading rests on: no overflow, yet older history
+    // exists — so only direct intent can ask for the older page.
+    expect(
+      opened.scrollHeight,
+      `the first page must fit the pane with no scrollbar (scrollHeight ${opened.scrollHeight} > clientHeight ${opened.clientHeight})`,
+    ).toBeLessThanOrEqual(opened.clientHeight);
+    await expect(
+      loadEarlier,
+      'older history exists on the first page, so the control must be on screen',
+    ).toBeVisible({ timeout: 15_000 });
+
+    await page.evaluate(installHistoryRequestRecorder);
+    await page.evaluate(installPaneWriteRecorder);
+    await pointAtPane(page);
+
+    // Negative control: a wheel down at the same geometry is not older intent.
+    await page.mouse.wheel(0, Math.max(160, Math.round(opened.clientHeight / 4)));
+    await page.waitForTimeout(500);
+    expect(
+      (await readOlderPageRequests(page)).length,
+      'a downward wheel must not fetch older history merely because the pane is at the top',
+    ).toBe(0);
+
+    const openedRows = await readRows(page);
+    await page.mouse.wheel(0, -Math.max(160, Math.round(opened.clientHeight / 4)));
+
+    let older = await readOlderPageRequests(page);
+    for (let attempt = 0; attempt < 60 && older.length === 0; attempt += 1) {
+      await page.waitForTimeout(100);
+      older = await readOlderPageRequests(page);
+    }
+    console.log(`short first page readings ${JSON.stringify({
+      viewport: VIEWPORT_SHORT,
+      opened: { scrollTop: Math.round(opened.scrollTop), clientHeight: Math.round(opened.clientHeight), scrollHeight: Math.round(opened.scrollHeight), rows: openedRows },
+      olderRequests: older.map((request) => ({ offset: request.offset, limit: request.limit })),
+    })}`);
+    expect(older.length, 'the wheel up over a pane with no scrollbar must ask for one older page').toBe(1);
+    expect(older[0].limit, `the older page must ask for at least ${PAGE_FLOOR} rows`).toBeGreaterThanOrEqual(PAGE_FLOOR);
+
+    let rowsAfter = openedRows;
+    for (let attempt = 0; attempt < 60; attempt += 1) {
+      rowsAfter = await readRows(page);
+      if (rowsAfter > openedRows) break;
+      await page.waitForTimeout(100);
+    }
+    expect(rowsAfter, 'the older page must have been rendered').toBeGreaterThan(openedRows);
+
+    // The same pane is scrollable after the prepend, and the control is still there.
+    const afterWheel = await waitForSettledPane(page);
+    expect(afterWheel.scrollHeight).toBeGreaterThan(afterWheel.clientHeight);
+    await expect(loadEarlier).toBeVisible();
+
+    // One press, one page — through the same guarded dispatcher the gesture used.
+    await loadEarlier.click();
+    let afterClick = await readOlderPageRequests(page);
+    for (let attempt = 0; attempt < 60 && afterClick.length < 2; attempt += 1) {
+      await page.waitForTimeout(100);
+      afterClick = await readOlderPageRequests(page);
+    }
+    expect(afterClick.length, 'the control must load exactly one older page').toBe(2);
+    expect(afterClick[1].offset, 'the second page must be a different offset than the first').not.toBe(afterClick[0].offset);
+
+    // The control's other state: gone once no older page remains. The smaller
+    // seeded conversation loads as a first page plus one older page, so a single
+    // press exhausts it — and the taller viewport keeps its first page from
+    // arming the proximity prefetch before the press.
+    await page.setViewportSize(VIEWPORT_NO_OLDER);
+    await page.waitForTimeout(300);
+    await page.evaluate(() => {
+      const state = (window as unknown as { __historyRequests?: { requests: unknown[] } }).__historyRequests;
+      if (state) state.requests.length = 0;
+    });
+    await openSeededSession(page, {
+      name: FOLLOW_SESSION_NAME,
+      projectName: FOLLOW_PROJECT_NAME,
+      sessionId: FOLLOW_SESSION_ID,
+    });
+
+    const followControl = page.getByRole('button', { name: LOAD_EARLIER });
+    await expect(
+      followControl,
+      'the smaller seeded conversation has an older page, so the control must be on screen',
+    ).toBeVisible({ timeout: 15_000 });
+    await followControl.click();
+    let followRequests = await readOlderPageRequests(page);
+    for (let attempt = 0; attempt < 60 && followRequests.length === 0; attempt += 1) {
+      await page.waitForTimeout(100);
+      followRequests = await readOlderPageRequests(page);
+    }
+    expect(followRequests.length, 'the press must load the remaining older page').toBe(1);
+    await expect(
+      followControl,
+      'with no older page left, the control must be absent',
+    ).toHaveCount(0, { timeout: 20_000 });
   });
 });

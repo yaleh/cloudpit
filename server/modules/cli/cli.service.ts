@@ -141,7 +141,6 @@ function showHelp(dependencies: CliServiceDependencies): void {
 ╚═══════════════════════════════════════════════════════════════╝
 
 Usage:
-  claude-code-ui [command] [options]
   cloudpit [command] [options]
 
 Commands:

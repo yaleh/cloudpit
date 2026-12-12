@@ -1,0 +1,1860 @@
+{
+  "provenance": {
+    "purpose": "Real CodeBuddy resident turn replayed through the real realtime handler/store, to pin the shown-vs-total count and tool-row identity after the three CodeBuddy row fixes.",
+    "capturedAt": "2026-12-11T19:09:27.399Z..2026-12-11T19:09:40.878Z",
+    "capturedFrom": "/data/home/yale/work/codebuddy-replay-tool-frame-collapse-dod/ws-frames-live.jsonl",
+    "transcript": "/data/home/yale/work/codebuddy-replay-tool-frame-collapse-dod/run-1797016166301/home/.codebuddy/projects/data-home-yale-work-codebuddy-replay-tool-frame-collapse-dod-run-1797016166301-home-work-cb-replay/01a26682-ae31-7154-991d-4849d7f6c528.jsonl",
+    "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+    "providerSessionId": "01a26682-ae31-7154-991d-4849d7f6c528",
+    "runId": "290e9961-5b29-4340-a008-53f014079409",
+    "provider": "codebuddy",
+    "prompt": "Six sequential Bash calls (echo REPLAY_STEP_<n>_4c88b017), then DONE.",
+    "defectReading": {
+      "note": "The original 2026-12-11 15s capture on :3001 that opened the three sibling tasks. The slice below is the recorded part of that same defect class, not invented frames.",
+      "windowSeconds": 15,
+      "frames": 6134,
+      "thinking": 3631,
+      "loadingProgress": 956,
+      "streamEnd": 592,
+      "toolUseFrames": 517,
+      "distinctToolCallIds": 77,
+      "maxFramesPerToolCall": 19,
+      "worstToolCallId": "chatcmpl-tool-8824cf57168e383c",
+      "headerReadings": [
+        "Showing 355 of 314",
+        "Showing 245 of 348",
+        "work segment rows 150"
+      ]
+    },
+    "slice": {
+      "frames": 119,
+      "thinking": 23,
+      "streamDelta": 2,
+      "streamEnd": 37,
+      "toolUseFrames": 30,
+      "toolResultFrames": 6,
+      "distinctToolCallIds": 6,
+      "maxFramesPerToolCall": 6,
+      "historyRows": 9,
+      "historyTotal": 9
+    }
+  },
+  "frames": [
+    {
+      "kind": "chat_subscribed",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "isProcessing": false,
+      "lastSeq": 0,
+      "pendingPermissions": [],
+      "bootId": "4baa6193-fa12-4d9b-9c0e-b24470bcfd69",
+      "rev": 0,
+      "heartbeatIntervalMs": 5000,
+      "unreachableAfterMs": 15000,
+      "phase": "idle",
+      "toolName": null,
+      "timestamp": "2026-12-11T19:09:27.399Z",
+      "__receivedAt": 1797016167405
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "status",
+      "status": "usage",
+      "tokens": 0,
+      "context": {
+        "used": 0,
+        "size": 960000
+      },
+      "id": "status_6853a2a7-360e-4e50-807f-bccd48e5fe84",
+      "timestamp": "2026-12-11T19:09:30.509Z",
+      "seq": 1,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016170509
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "status",
+      "status": "usage",
+      "tokens": 58451,
+      "context": {
+        "used": 58451,
+        "size": 960000
+      },
+      "id": "status_83d61077-6f89-4da6-b8fb-64b4c75cb033",
+      "timestamp": "2026-12-11T19:09:30.550Z",
+      "seq": 2,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016170550
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "status",
+      "text": "token_budget",
+      "tokenBudget": {
+        "used": 58451,
+        "total": 960000,
+        "inputTokens": 58451,
+        "outputTokens": 0,
+        "breakdown": {
+          "input": 58451,
+          "output": 0
+        }
+      },
+      "id": "status_63bcf413-cf9b-448b-afad-19da142df615",
+      "timestamp": "2026-12-11T19:09:30.550Z",
+      "seq": 3,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016170550
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "thinking",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-1#thought",
+      "role": "assistant",
+      "content": "The",
+      "id": "thinking_1b6d5a51-9318-405b-8edc-a629ab0a33b7",
+      "timestamp": "2026-12-11T19:09:31.923Z",
+      "seq": 4,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016171923
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "status",
+      "status": "session_info",
+      "summary": "Run six replay Bash commands",
+      "id": "status_4ea3df5b-dc87-482e-97b2-685ce00866b1",
+      "timestamp": "2026-12-11T19:09:31.974Z",
+      "seq": 5,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016171975
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "thinking",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-1#thought",
+      "role": "assistant",
+      "content": " user",
+      "id": "thinking_b3eb8ced-660c-4280-97e9-7508bc78bab8",
+      "timestamp": "2026-12-11T19:09:32.102Z",
+      "seq": 6,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172103
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "thinking",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-1#thought",
+      "role": "assistant",
+      "content": " wants me to run six",
+      "id": "thinking_ef25a8fe-2f11-4350-b5b1-8c766232add8",
+      "timestamp": "2026-12-11T19:09:32.126Z",
+      "seq": 7,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172127
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "thinking",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-1#thought",
+      "role": "assistant",
+      "content": " Bash commands,",
+      "id": "thinking_36d1f577-95d0-408b-831a-215eb9e552f0",
+      "timestamp": "2026-12-11T19:09:32.152Z",
+      "seq": 8,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172152
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "thinking",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-1#thought",
+      "role": "assistant",
+      "content": " one Bash tool call per",
+      "id": "thinking_bfff8bf6-34b5-4ef5-b570-93d58bb89cbc",
+      "timestamp": "2026-12-11T19:09:32.176Z",
+      "seq": 9,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172176
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "thinking",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-1#thought",
+      "role": "assistant",
+      "content": " command, in order.",
+      "id": "thinking_856079e6-faca-4b5d-b020-000048e16655",
+      "timestamp": "2026-12-11T19:09:32.201Z",
+      "seq": 10,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172201
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "thinking",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-1#thought",
+      "role": "assistant",
+      "content": " Let me do that sequentially",
+      "id": "thinking_5806857f-6220-4165-b4d0-4ddd57b9fbd2",
+      "timestamp": "2026-12-11T19:09:32.227Z",
+      "seq": 11,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172227
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "thinking",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-1#thought",
+      "role": "assistant",
+      "content": " since",
+      "id": "thinking_3322544b-0dce-4f68-8a7e-9c939d214815",
+      "timestamp": "2026-12-11T19:09:32.251Z",
+      "seq": 12,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172252
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "thinking",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-1#thought",
+      "role": "assistant",
+      "content": " they need",
+      "id": "thinking_69a0ad04-db28-4464-8561-d56af5f50a14",
+      "timestamp": "2026-12-11T19:09:32.276Z",
+      "seq": 13,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172277
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "thinking",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-1#thought",
+      "role": "assistant",
+      "content": " to be in order.\n\n",
+      "id": "thinking_7c9a1d95-7f06-48d4-9b09-af5f1d3eab7e",
+      "timestamp": "2026-12-11T19:09:32.301Z",
+      "seq": 14,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172301
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "thinking",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-1#thought",
+      "role": "assistant",
+      "content": "Actually",
+      "id": "thinking_3cdb466e-2c4a-4230-89b9-8f665f084c86",
+      "timestamp": "2026-12-11T19:09:32.328Z",
+      "seq": 15,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172328
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "thinking",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-1#thought",
+      "role": "assistant",
+      "content": ", they",
+      "id": "thinking_808c96da-1917-4c93-8d4a-1ea071e51d2c",
+      "timestamp": "2026-12-11T19:09:32.351Z",
+      "seq": 16,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172351
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "thinking",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-1#thought",
+      "role": "assistant",
+      "content": " say \"one",
+      "id": "thinking_af5704bb-719b-466e-bb9c-7180f338d9e2",
+      "timestamp": "2026-12-11T19:09:32.377Z",
+      "seq": 17,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172377
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "thinking",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-1#thought",
+      "role": "assistant",
+      "content": " Bash tool call per command",
+      "id": "thinking_9bc18c5c-da8b-443f-b251-e9a9c9a26de7",
+      "timestamp": "2026-12-11T19:09:32.402Z",
+      "seq": 18,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172402
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "thinking",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-1#thought",
+      "role": "assistant",
+      "content": ", in order\" -",
+      "id": "thinking_b2efb1ea-657f-4399-ab4d-c6d17d96b8ba",
+      "timestamp": "2026-12-11T19:09:32.427Z",
+      "seq": 19,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172427
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "thinking",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-1#thought",
+      "role": "assistant",
+      "content": " so I should make six",
+      "id": "thinking_9f95fb70-d286-4b7f-9b02-1ea51e9b2ac1",
+      "timestamp": "2026-12-11T19:09:32.452Z",
+      "seq": 20,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172452
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "thinking",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-1#thought",
+      "role": "assistant",
+      "content": " separate Bash",
+      "id": "thinking_76f02dcb-6856-4663-bc93-fa76baaaec8f",
+      "timestamp": "2026-12-11T19:09:32.477Z",
+      "seq": 21,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172477
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "thinking",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-1#thought",
+      "role": "assistant",
+      "content": " calls. Let me do",
+      "id": "thinking_1158ce49-f7ba-4e22-b84d-f375d9d69e9a",
+      "timestamp": "2026-12-11T19:09:32.503Z",
+      "seq": 22,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172503
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "thinking",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-1#thought",
+      "role": "assistant",
+      "content": " them sequentially to ensure",
+      "id": "thinking_c8975796-8455-446b-9f42-4dea0ee65f50",
+      "timestamp": "2026-12-11T19:09:32.526Z",
+      "seq": 23,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172526
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "thinking",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-1#thought",
+      "role": "assistant",
+      "content": " order.\n\nLet",
+      "id": "thinking_b6aa1d23-3616-43f3-acb1-e26671fdf294",
+      "timestamp": "2026-12-11T19:09:32.558Z",
+      "seq": 24,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172558
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "thinking",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-1#thought",
+      "role": "assistant",
+      "content": " me just do them one",
+      "id": "thinking_05337f95-ecd9-45b4-ad3c-08a127d61979",
+      "timestamp": "2026-12-11T19:09:32.578Z",
+      "seq": 25,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172578
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "thinking",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-1#thought",
+      "role": "assistant",
+      "content": " at",
+      "id": "thinking_b370f9bc-46f2-4c54-963a-011b2ce1f60e",
+      "timestamp": "2026-12-11T19:09:32.602Z",
+      "seq": 26,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172602
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "thinking",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-1#thought",
+      "role": "assistant",
+      "content": " a time.",
+      "id": "thinking_7bfafcd9-4418-4bc5-918e-1c3c85bc96d4",
+      "timestamp": "2026-12-11T19:09:32.633Z",
+      "seq": 27,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172633
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-1",
+      "role": "assistant",
+      "id": "stream_end_4e177f6e-42d8-45c4-8b01-35fe37eb3475",
+      "timestamp": "2026-12-11T19:09:32.654Z",
+      "seq": 28,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172655
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-a452977e4e98cf37",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-a452977e4e98cf37",
+      "toolName": "Bash",
+      "toolInput": {},
+      "timestamp": "2026-12-11T19:09:32.654Z",
+      "seq": 29,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172655
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-2",
+      "role": "assistant",
+      "id": "stream_end_d299d869-8ea5-44e9-a3c4-cdb7e125777f",
+      "timestamp": "2026-12-11T19:09:32.678Z",
+      "seq": 30,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172678
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-a452977e4e98cf37",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-a452977e4e98cf37",
+      "toolName": "Bash",
+      "toolInput": {
+        "command": "echo REPLAY"
+      },
+      "timestamp": "2026-12-11T19:09:32.678Z",
+      "seq": 31,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172678
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-3",
+      "role": "assistant",
+      "id": "stream_end_a6cfb1a5-22e7-44a8-8dbc-a5ff167fa747",
+      "timestamp": "2026-12-11T19:09:32.802Z",
+      "seq": 32,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172803
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-a452977e4e98cf37",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-a452977e4e98cf37",
+      "toolName": "Bash",
+      "toolInput": {
+        "command": "echo REPLAY_STEP_1_4c88b017",
+        "description": "Run step 1"
+      },
+      "timestamp": "2026-12-11T19:09:32.803Z",
+      "seq": 33,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172803
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-4",
+      "role": "assistant",
+      "id": "stream_end_1571a98a-c57c-4a47-ba08-cae4dd46c1cc",
+      "timestamp": "2026-12-11T19:09:32.893Z",
+      "seq": 34,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172893
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-a452977e4e98cf37",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-a452977e4e98cf37",
+      "toolName": "Bash",
+      "toolInput": {
+        "command": "echo REPLAY_STEP_1_4c88b017",
+        "description": "Run step 1"
+      },
+      "timestamp": "2026-12-11T19:09:32.893Z",
+      "seq": 35,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172893
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-5",
+      "role": "assistant",
+      "id": "stream_end_3d4633ce-b39a-4acd-86be-222a3eed9d40",
+      "timestamp": "2026-12-11T19:09:32.979Z",
+      "seq": 36,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172980
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-a452977e4e98cf37",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-a452977e4e98cf37",
+      "toolName": "Bash",
+      "toolInput": {
+        "command": "echo REPLAY_STEP_1_4c88b017",
+        "description": "Run step 1"
+      },
+      "timestamp": "2026-12-11T19:09:32.979Z",
+      "seq": 37,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172980
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-6",
+      "role": "assistant",
+      "id": "stream_end_407625ff-39f6-46ff-8741-519432d24d3a",
+      "timestamp": "2026-12-11T19:09:32.983Z",
+      "seq": 38,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172983
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-a452977e4e98cf37",
+      "kind": "tool_result",
+      "toolId": "chatcmpl-tool-a452977e4e98cf37",
+      "toolName": "Bash",
+      "content": "Stdout: REPLAY_STEP_1_4c88b017\r\n\nStderr: (empty)\nExit Code: 0\nSignal: (none)\nWall Time: 0.0s",
+      "isError": false,
+      "status": "completed",
+      "timestamp": "2026-12-11T19:09:32.983Z",
+      "seq": 39,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016172983
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "status",
+      "status": "usage",
+      "tokens": 58451,
+      "context": {
+        "used": 58451,
+        "size": 960000
+      },
+      "id": "status_dd828817-5efd-450a-a238-f5816469297b",
+      "timestamp": "2026-12-11T19:09:33.146Z",
+      "seq": 40,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016173146
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "status",
+      "text": "token_budget",
+      "tokenBudget": {
+        "used": 58451,
+        "total": 960000,
+        "inputTokens": 58451,
+        "outputTokens": 0,
+        "breakdown": {
+          "input": 58451,
+          "output": 0
+        }
+      },
+      "id": "status_87e849d2-6ae6-4d04-8d52-574db86d83c6",
+      "timestamp": "2026-12-11T19:09:33.146Z",
+      "seq": 41,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016173146
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-7",
+      "role": "assistant",
+      "id": "stream_end_4aae7a12-e38d-4a7e-9c06-8e5cc76d6906",
+      "timestamp": "2026-12-11T19:09:34.067Z",
+      "seq": 42,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016174068
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-a06f2ae341ceb45e",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-a06f2ae341ceb45e",
+      "toolName": "Bash",
+      "toolInput": {},
+      "timestamp": "2026-12-11T19:09:34.068Z",
+      "seq": 43,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016174068
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-8",
+      "role": "assistant",
+      "id": "stream_end_df703739-2877-4a20-9d48-e33deace06d7",
+      "timestamp": "2026-12-11T19:09:34.082Z",
+      "seq": 44,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016174082
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-a06f2ae341ceb45e",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-a06f2ae341ceb45e",
+      "toolName": "Bash",
+      "toolInput": {
+        "command": "echo REPLAY"
+      },
+      "timestamp": "2026-12-11T19:09:34.082Z",
+      "seq": 45,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016174082
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-9",
+      "role": "assistant",
+      "id": "stream_end_d6f81f53-6e9f-4417-9203-851e143cd5fc",
+      "timestamp": "2026-12-11T19:09:34.220Z",
+      "seq": 46,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016174220
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-a06f2ae341ceb45e",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-a06f2ae341ceb45e",
+      "toolName": "Bash",
+      "toolInput": {
+        "command": "echo REPLAY_STEP_2_4c88b017",
+        "description": "Run step 2"
+      },
+      "timestamp": "2026-12-11T19:09:34.220Z",
+      "seq": 47,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016174220
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-10",
+      "role": "assistant",
+      "id": "stream_end_8344ea72-260b-48d4-8341-4757f3faa28c",
+      "timestamp": "2026-12-11T19:09:34.280Z",
+      "seq": 48,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016174280
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-a06f2ae341ceb45e",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-a06f2ae341ceb45e",
+      "toolName": "Bash",
+      "toolInput": {
+        "command": "echo REPLAY_STEP_2_4c88b017",
+        "description": "Run step 2"
+      },
+      "timestamp": "2026-12-11T19:09:34.280Z",
+      "seq": 49,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016174280
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-11",
+      "role": "assistant",
+      "id": "stream_end_96ba5b00-e2de-4c1b-85de-fde9f2bd071c",
+      "timestamp": "2026-12-11T19:09:34.286Z",
+      "seq": 50,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016174286
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-a06f2ae341ceb45e",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-a06f2ae341ceb45e",
+      "toolName": "Bash",
+      "toolInput": {
+        "command": "echo REPLAY_STEP_2_4c88b017",
+        "description": "Run step 2"
+      },
+      "timestamp": "2026-12-11T19:09:34.286Z",
+      "seq": 51,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016174286
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-12",
+      "role": "assistant",
+      "id": "stream_end_f67d1eec-80cf-4e8c-84c4-c0e047095a58",
+      "timestamp": "2026-12-11T19:09:34.312Z",
+      "seq": 52,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016174312
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-a06f2ae341ceb45e",
+      "kind": "tool_result",
+      "toolId": "chatcmpl-tool-a06f2ae341ceb45e",
+      "toolName": "Bash",
+      "content": "Stdout: REPLAY_STEP_2_4c88b017\r\n\nStderr: (empty)\nExit Code: 0\nSignal: (none)\nWall Time: 0.0s",
+      "isError": false,
+      "status": "completed",
+      "timestamp": "2026-12-11T19:09:34.312Z",
+      "seq": 53,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016174312
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "status",
+      "status": "usage",
+      "tokens": 58451,
+      "context": {
+        "used": 58451,
+        "size": 960000
+      },
+      "id": "status_964814e7-a0f3-4ea3-a512-1c2d45a2d32e",
+      "timestamp": "2026-12-11T19:09:34.529Z",
+      "seq": 54,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016174529
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "status",
+      "text": "token_budget",
+      "tokenBudget": {
+        "used": 58451,
+        "total": 960000,
+        "inputTokens": 58451,
+        "outputTokens": 0,
+        "breakdown": {
+          "input": 58451,
+          "output": 0
+        }
+      },
+      "id": "status_e8143461-a722-49bf-87f1-d77c44786fc9",
+      "timestamp": "2026-12-11T19:09:34.529Z",
+      "seq": 55,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016174530
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-13",
+      "role": "assistant",
+      "id": "stream_end_f14f1109-f234-4cf8-b264-85e5da9e01c2",
+      "timestamp": "2026-12-11T19:09:35.372Z",
+      "seq": 56,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016175372
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-a1bb5ca3ef07bdcb",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-a1bb5ca3ef07bdcb",
+      "toolName": "Bash",
+      "toolInput": {},
+      "timestamp": "2026-12-11T19:09:35.372Z",
+      "seq": 57,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016175372
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-14",
+      "role": "assistant",
+      "id": "stream_end_0693a00e-3a88-4244-b714-4ba94c740125",
+      "timestamp": "2026-12-11T19:09:35.390Z",
+      "seq": 58,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016175390
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-a1bb5ca3ef07bdcb",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-a1bb5ca3ef07bdcb",
+      "toolName": "Bash",
+      "toolInput": {
+        "command": "echo REPLAY"
+      },
+      "timestamp": "2026-12-11T19:09:35.390Z",
+      "seq": 59,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016175390
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-15",
+      "role": "assistant",
+      "id": "stream_end_5de10330-4998-42b3-99ea-fbb714967b0d",
+      "timestamp": "2026-12-11T19:09:35.516Z",
+      "seq": 60,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016175517
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-a1bb5ca3ef07bdcb",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-a1bb5ca3ef07bdcb",
+      "toolName": "Bash",
+      "toolInput": {
+        "command": "echo REPLAY_STEP_3_4c88b017",
+        "description": "Run step 3"
+      },
+      "timestamp": "2026-12-11T19:09:35.516Z",
+      "seq": 61,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016175517
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-16",
+      "role": "assistant",
+      "id": "stream_end_845cf5db-4d24-405f-8b0a-d59a41d0da22",
+      "timestamp": "2026-12-11T19:09:35.631Z",
+      "seq": 62,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016175631
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-a1bb5ca3ef07bdcb",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-a1bb5ca3ef07bdcb",
+      "toolName": "Bash",
+      "toolInput": {
+        "command": "echo REPLAY_STEP_3_4c88b017",
+        "description": "Run step 3"
+      },
+      "timestamp": "2026-12-11T19:09:35.631Z",
+      "seq": 63,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016175631
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-17",
+      "role": "assistant",
+      "id": "stream_end_0b5f56d6-021a-4a0f-8de8-9552a6cc79dd",
+      "timestamp": "2026-12-11T19:09:35.636Z",
+      "seq": 64,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016175637
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-a1bb5ca3ef07bdcb",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-a1bb5ca3ef07bdcb",
+      "toolName": "Bash",
+      "toolInput": {
+        "command": "echo REPLAY_STEP_3_4c88b017",
+        "description": "Run step 3"
+      },
+      "timestamp": "2026-12-11T19:09:35.637Z",
+      "seq": 65,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016175637
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-18",
+      "role": "assistant",
+      "id": "stream_end_f3f9544e-298d-437d-91ec-8969d92f6232",
+      "timestamp": "2026-12-11T19:09:35.662Z",
+      "seq": 66,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016175662
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-a1bb5ca3ef07bdcb",
+      "kind": "tool_result",
+      "toolId": "chatcmpl-tool-a1bb5ca3ef07bdcb",
+      "toolName": "Bash",
+      "content": "Stdout: REPLAY_STEP_3_4c88b017\r\n\nStderr: (empty)\nExit Code: 0\nSignal: (none)\nWall Time: 0.0s",
+      "isError": false,
+      "status": "completed",
+      "timestamp": "2026-12-11T19:09:35.662Z",
+      "seq": 67,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016175662
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "status",
+      "status": "usage",
+      "tokens": 58451,
+      "context": {
+        "used": 58451,
+        "size": 960000
+      },
+      "id": "status_a1da2cdb-95d6-4314-8975-f4bb4046a502",
+      "timestamp": "2026-12-11T19:09:35.879Z",
+      "seq": 68,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016175879
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "status",
+      "text": "token_budget",
+      "tokenBudget": {
+        "used": 58451,
+        "total": 960000,
+        "inputTokens": 58451,
+        "outputTokens": 0,
+        "breakdown": {
+          "input": 58451,
+          "output": 0
+        }
+      },
+      "id": "status_7216f561-422d-417e-971d-bee7f80733a1",
+      "timestamp": "2026-12-11T19:09:35.879Z",
+      "seq": 69,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016175879
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-19",
+      "role": "assistant",
+      "id": "stream_end_912edfac-b690-4083-aa53-bf00682ad74d",
+      "timestamp": "2026-12-11T19:09:36.744Z",
+      "seq": 70,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016176744
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-973fdba16431c426",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-973fdba16431c426",
+      "toolName": "Bash",
+      "toolInput": {},
+      "timestamp": "2026-12-11T19:09:36.744Z",
+      "seq": 71,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016176744
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-20",
+      "role": "assistant",
+      "id": "stream_end_9130bf35-5b9e-4aae-885e-e43e3f77a423",
+      "timestamp": "2026-12-11T19:09:36.760Z",
+      "seq": 72,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016176760
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-973fdba16431c426",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-973fdba16431c426",
+      "toolName": "Bash",
+      "toolInput": {
+        "command": "echo REPLAY"
+      },
+      "timestamp": "2026-12-11T19:09:36.760Z",
+      "seq": 73,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016176760
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-21",
+      "role": "assistant",
+      "id": "stream_end_5157d687-f083-4879-8b66-09aa496fb1f7",
+      "timestamp": "2026-12-11T19:09:36.897Z",
+      "seq": 74,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016176898
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-973fdba16431c426",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-973fdba16431c426",
+      "toolName": "Bash",
+      "toolInput": {
+        "command": "echo REPLAY_STEP_4_4c88b017",
+        "description": "Run step 4"
+      },
+      "timestamp": "2026-12-11T19:09:36.898Z",
+      "seq": 75,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016176898
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-22",
+      "role": "assistant",
+      "id": "stream_end_bf4247bf-b1e1-4e7d-a0e3-0443a534370f",
+      "timestamp": "2026-12-11T19:09:36.953Z",
+      "seq": 76,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016176953
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-973fdba16431c426",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-973fdba16431c426",
+      "toolName": "Bash",
+      "toolInput": {
+        "command": "echo REPLAY_STEP_4_4c88b017",
+        "description": "Run step 4"
+      },
+      "timestamp": "2026-12-11T19:09:36.953Z",
+      "seq": 77,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016176953
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-23",
+      "role": "assistant",
+      "id": "stream_end_ab9fab27-d98d-42af-bd25-1157b178d698",
+      "timestamp": "2026-12-11T19:09:36.958Z",
+      "seq": 78,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016176958
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-973fdba16431c426",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-973fdba16431c426",
+      "toolName": "Bash",
+      "toolInput": {
+        "command": "echo REPLAY_STEP_4_4c88b017",
+        "description": "Run step 4"
+      },
+      "timestamp": "2026-12-11T19:09:36.958Z",
+      "seq": 79,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016176958
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-24",
+      "role": "assistant",
+      "id": "stream_end_e8c21537-e0c6-4d58-b3f4-9099dad50ba7",
+      "timestamp": "2026-12-11T19:09:36.996Z",
+      "seq": 80,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016176996
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-973fdba16431c426",
+      "kind": "tool_result",
+      "toolId": "chatcmpl-tool-973fdba16431c426",
+      "toolName": "Bash",
+      "content": "Stdout: REPLAY_STEP_4_4c88b017\r\n\nStderr: (empty)\nExit Code: 0\nSignal: (none)\nWall Time: 0.0s",
+      "isError": false,
+      "status": "completed",
+      "timestamp": "2026-12-11T19:09:36.996Z",
+      "seq": 81,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016176996
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "status",
+      "status": "usage",
+      "tokens": 58451,
+      "context": {
+        "used": 58451,
+        "size": 960000
+      },
+      "id": "status_d25e967a-12ab-467a-9555-82672a828538",
+      "timestamp": "2026-12-11T19:09:37.201Z",
+      "seq": 82,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016177201
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "status",
+      "text": "token_budget",
+      "tokenBudget": {
+        "used": 58451,
+        "total": 960000,
+        "inputTokens": 58451,
+        "outputTokens": 0,
+        "breakdown": {
+          "input": 58451,
+          "output": 0
+        }
+      },
+      "id": "status_ee33302f-fe33-4ceb-8ecf-354bd9ae8694",
+      "timestamp": "2026-12-11T19:09:37.201Z",
+      "seq": 83,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016177201
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-25",
+      "role": "assistant",
+      "id": "stream_end_c951bddd-591d-41f4-aaa6-cc8988c8eb46",
+      "timestamp": "2026-12-11T19:09:38.094Z",
+      "seq": 84,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016178094
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-9fd51dbe2cedee99",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-9fd51dbe2cedee99",
+      "toolName": "Bash",
+      "toolInput": {},
+      "timestamp": "2026-12-11T19:09:38.094Z",
+      "seq": 85,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016178094
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-26",
+      "role": "assistant",
+      "id": "stream_end_aad180ad-82ba-4d4f-9f48-1df7aa84c4a6",
+      "timestamp": "2026-12-11T19:09:38.111Z",
+      "seq": 86,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016178111
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-9fd51dbe2cedee99",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-9fd51dbe2cedee99",
+      "toolName": "Bash",
+      "toolInput": {
+        "command": "echo REPLAY"
+      },
+      "timestamp": "2026-12-11T19:09:38.111Z",
+      "seq": 87,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016178111
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-27",
+      "role": "assistant",
+      "id": "stream_end_46caf7d2-1d8e-4e4a-9c3d-c9e89fd747e3",
+      "timestamp": "2026-12-11T19:09:38.240Z",
+      "seq": 88,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016178240
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-9fd51dbe2cedee99",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-9fd51dbe2cedee99",
+      "toolName": "Bash",
+      "toolInput": {
+        "command": "echo REPLAY_STEP_5_4c88b017",
+        "description": "Run step 5"
+      },
+      "timestamp": "2026-12-11T19:09:38.240Z",
+      "seq": 89,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016178240
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-28",
+      "role": "assistant",
+      "id": "stream_end_40e622d6-d08e-439e-9fdf-29cf50fcfb4c",
+      "timestamp": "2026-12-11T19:09:38.329Z",
+      "seq": 90,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016178329
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-9fd51dbe2cedee99",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-9fd51dbe2cedee99",
+      "toolName": "Bash",
+      "toolInput": {
+        "command": "echo REPLAY_STEP_5_4c88b017",
+        "description": "Run step 5"
+      },
+      "timestamp": "2026-12-11T19:09:38.329Z",
+      "seq": 91,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016178329
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-29",
+      "role": "assistant",
+      "id": "stream_end_e21ec7bf-acc1-4745-8be6-62e41d5801ff",
+      "timestamp": "2026-12-11T19:09:38.334Z",
+      "seq": 92,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016178334
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-9fd51dbe2cedee99",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-9fd51dbe2cedee99",
+      "toolName": "Bash",
+      "toolInput": {
+        "command": "echo REPLAY_STEP_5_4c88b017",
+        "description": "Run step 5"
+      },
+      "timestamp": "2026-12-11T19:09:38.334Z",
+      "seq": 93,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016178334
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-30",
+      "role": "assistant",
+      "id": "stream_end_8d87b221-4848-4120-b24e-07a4a1cc3dc8",
+      "timestamp": "2026-12-11T19:09:38.360Z",
+      "seq": 94,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016178360
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-9fd51dbe2cedee99",
+      "kind": "tool_result",
+      "toolId": "chatcmpl-tool-9fd51dbe2cedee99",
+      "toolName": "Bash",
+      "content": "Stdout: REPLAY_STEP_5_4c88b017\r\n\nStderr: (empty)\nExit Code: 0\nSignal: (none)\nWall Time: 0.0s",
+      "isError": false,
+      "status": "completed",
+      "timestamp": "2026-12-11T19:09:38.360Z",
+      "seq": 95,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016178360
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "status",
+      "status": "usage",
+      "tokens": 58451,
+      "context": {
+        "used": 58451,
+        "size": 960000
+      },
+      "id": "status_c0377978-085f-47bd-afe6-36f5d728d07e",
+      "timestamp": "2026-12-11T19:09:38.576Z",
+      "seq": 96,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016178577
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "status",
+      "text": "token_budget",
+      "tokenBudget": {
+        "used": 58451,
+        "total": 960000,
+        "inputTokens": 58451,
+        "outputTokens": 0,
+        "breakdown": {
+          "input": 58451,
+          "output": 0
+        }
+      },
+      "id": "status_d464b3be-d669-482c-8be1-c46ef7109876",
+      "timestamp": "2026-12-11T19:09:38.577Z",
+      "seq": 97,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016178577
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-31",
+      "role": "assistant",
+      "id": "stream_end_f735b200-9831-4a3f-8c8a-1aff21d14f0a",
+      "timestamp": "2026-12-11T19:09:39.439Z",
+      "seq": 98,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016179439
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-be21010d889afa24",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-be21010d889afa24",
+      "toolName": "Bash",
+      "toolInput": {},
+      "timestamp": "2026-12-11T19:09:39.439Z",
+      "seq": 99,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016179439
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-32",
+      "role": "assistant",
+      "id": "stream_end_f28eb9e1-0b6f-498d-b7dc-8af9e2a89e35",
+      "timestamp": "2026-12-11T19:09:39.455Z",
+      "seq": 100,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016179455
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-be21010d889afa24",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-be21010d889afa24",
+      "toolName": "Bash",
+      "toolInput": {
+        "command": "echo REPLAY"
+      },
+      "timestamp": "2026-12-11T19:09:39.455Z",
+      "seq": 101,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016179455
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-33",
+      "role": "assistant",
+      "id": "stream_end_9b857496-760d-400d-a4fc-2df586571afd",
+      "timestamp": "2026-12-11T19:09:39.589Z",
+      "seq": 102,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016179590
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-be21010d889afa24",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-be21010d889afa24",
+      "toolName": "Bash",
+      "toolInput": {
+        "command": "echo REPLAY_STEP_6_4c88b017",
+        "description": "Run step 6"
+      },
+      "timestamp": "2026-12-11T19:09:39.589Z",
+      "seq": 103,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016179590
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-34",
+      "role": "assistant",
+      "id": "stream_end_2d126049-6bff-40d4-99d5-4e3b2f6a3c34",
+      "timestamp": "2026-12-11T19:09:39.660Z",
+      "seq": 104,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016179660
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-be21010d889afa24",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-be21010d889afa24",
+      "toolName": "Bash",
+      "toolInput": {
+        "command": "echo REPLAY_STEP_6_4c88b017",
+        "description": "Run step 6"
+      },
+      "timestamp": "2026-12-11T19:09:39.660Z",
+      "seq": 105,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016179660
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-35",
+      "role": "assistant",
+      "id": "stream_end_b27d224a-f4fe-4e19-809e-3004e459f20d",
+      "timestamp": "2026-12-11T19:09:39.665Z",
+      "seq": 106,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016179665
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-be21010d889afa24",
+      "kind": "tool_use",
+      "toolId": "chatcmpl-tool-be21010d889afa24",
+      "toolName": "Bash",
+      "toolInput": {
+        "command": "echo REPLAY_STEP_6_4c88b017",
+        "description": "Run step 6"
+      },
+      "timestamp": "2026-12-11T19:09:39.665Z",
+      "seq": 107,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016179665
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-36",
+      "role": "assistant",
+      "id": "stream_end_17057029-bac5-4f9e-afe7-cd12f82f136c",
+      "timestamp": "2026-12-11T19:09:39.690Z",
+      "seq": 108,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016179690
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "id": "chatcmpl-tool-be21010d889afa24",
+      "kind": "tool_result",
+      "toolId": "chatcmpl-tool-be21010d889afa24",
+      "toolName": "Bash",
+      "content": "Stdout: REPLAY_STEP_6_4c88b017\r\n\nStderr: (empty)\nExit Code: 0\nSignal: (none)\nWall Time: 0.0s",
+      "isError": false,
+      "status": "completed",
+      "timestamp": "2026-12-11T19:09:39.690Z",
+      "seq": 109,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016179690
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "status",
+      "status": "usage",
+      "tokens": 58451,
+      "context": {
+        "used": 58451,
+        "size": 960000
+      },
+      "id": "status_a72efd10-01df-4e39-a48f-c59ade154b06",
+      "timestamp": "2026-12-11T19:09:39.908Z",
+      "seq": 110,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016179908
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "status",
+      "text": "token_budget",
+      "tokenBudget": {
+        "used": 58451,
+        "total": 960000,
+        "inputTokens": 58451,
+        "outputTokens": 0,
+        "breakdown": {
+          "input": 58451,
+          "output": 0
+        }
+      },
+      "id": "status_015e5271-f69f-4cfd-bd02-93da692eb2a0",
+      "timestamp": "2026-12-11T19:09:39.908Z",
+      "seq": 111,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016179909
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_delta",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-37",
+      "role": "assistant",
+      "content": "D",
+      "id": "stream_delta_800f8401-728a-46aa-bc07-f026e35e4fa9",
+      "timestamp": "2026-12-11T19:09:40.740Z",
+      "seq": 112,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016180740
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_delta",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-37",
+      "role": "assistant",
+      "content": "ONE",
+      "id": "stream_delta_c0aea68a-0cce-40bb-9235-1ba68237e388",
+      "timestamp": "2026-12-11T19:09:40.832Z",
+      "seq": 113,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016180833
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "status",
+      "status": "session_info",
+      "summary": "Run six replay Bash commands",
+      "id": "status_1301284d-f655-4112-ac1f-b1836ce9d587",
+      "timestamp": "2026-12-11T19:09:40.860Z",
+      "seq": 114,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016180861
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "status",
+      "status": "usage",
+      "tokens": 58451,
+      "context": {
+        "used": 58451,
+        "size": 960000
+      },
+      "id": "status_d087335d-ae5b-498a-9c1d-57b5fea2dca2",
+      "timestamp": "2026-12-11T19:09:40.870Z",
+      "seq": 115,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016180871
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "status",
+      "text": "token_budget",
+      "tokenBudget": {
+        "used": 58451,
+        "total": 960000,
+        "inputTokens": 58451,
+        "outputTokens": 0,
+        "breakdown": {
+          "input": 58451,
+          "output": 0
+        }
+      },
+      "id": "status_f5351db2-30c0-4ae9-8de5-348f0d1b1f79",
+      "timestamp": "2026-12-11T19:09:40.871Z",
+      "seq": 116,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016180871
+    },
+    {
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-0aab6f95-4ac5-4668-9512-ea99c40411bf-1-37",
+      "role": "assistant",
+      "id": "stream_end_6c1293a6-3ccd-49e2-9ca0-f46326015833",
+      "timestamp": "2026-12-11T19:09:40.877Z",
+      "seq": 117,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016180878
+    },
+    {
+      "kind": "complete",
+      "provider": "codebuddy",
+      "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "actualSessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+      "exitCode": 0,
+      "success": true,
+      "aborted": false,
+      "id": "complete_daf11cdf-8461-4700-8b7d-7b92e7c9343d",
+      "timestamp": "2026-12-11T19:09:40.878Z",
+      "seq": 118,
+      "runId": "290e9961-5b29-4340-a008-53f014079409",
+      "__receivedAt": 1797016180879
+    }
+  ],
+  "history": {
+    "messages": [
+      {
+        "id": "01a26682-b020-769e-bc94-af0bac9c253e",
+        "transcriptAnchorId": "01a26682-b020-769e-bc94-af0bac9c253e",
+        "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+        "timestamp": "2026-12-11T19:09:30.494Z",
+        "provider": "codebuddy",
+        "kind": "text",
+        "role": "user",
+        "content": "Run these six Bash commands, one Bash tool call per command, in order:\necho REPLAY_STEP_1_4c88b017\necho REPLAY_STEP_2_4c88b017\necho REPLAY_STEP_3_4c88b017\necho REPLAY_STEP_4_4c88b017\necho REPLAY_STEP_5_4c88b017\necho REPLAY_STEP_6_4c88b017\nAfter the last one, reply DONE."
+      },
+      {
+        "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+        "timestamp": "2026-12-11T19:09:32.895Z",
+        "provider": "codebuddy",
+        "kind": "thinking",
+        "content": "The user wants me to run six Bash commands, one Bash tool call per command, in order. Let me do that sequentially since they need to be in order.\n\nActually, they say \"one Bash tool call per command, in order\" - so I should make six separate Bash calls. Let me do them sequentially to ensure order.\n\nLet me just do them one at a time.",
+        "id": "thinking_3d8bd0fe-8af7-4d19-8a61-c273e2de0a9d"
+      },
+      {
+        "id": "chatcmpl-tool-a452977e4e98cf37",
+        "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+        "timestamp": "2026-12-11T19:09:32.960Z",
+        "provider": "codebuddy",
+        "kind": "tool_use",
+        "toolId": "chatcmpl-tool-a452977e4e98cf37",
+        "toolName": "Bash",
+        "toolInput": {
+          "command": "echo REPLAY_STEP_1_4c88b017",
+          "description": "Run step 1"
+        },
+        "toolResult": {
+          "content": "Stdout: REPLAY_STEP_1_4c88b017\r\n\nStderr: (empty)\nExit Code: 0\nSignal: (none)\nWall Time: 0.0s",
+          "isError": false
+        }
+      },
+      {
+        "id": "chatcmpl-tool-a06f2ae341ceb45e",
+        "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+        "timestamp": "2026-12-11T19:09:34.284Z",
+        "provider": "codebuddy",
+        "kind": "tool_use",
+        "toolId": "chatcmpl-tool-a06f2ae341ceb45e",
+        "toolName": "Bash",
+        "toolInput": {
+          "command": "echo REPLAY_STEP_2_4c88b017",
+          "description": "Run step 2"
+        },
+        "toolResult": {
+          "content": "Stdout: REPLAY_STEP_2_4c88b017\r\n\nStderr: (empty)\nExit Code: 0\nSignal: (none)\nWall Time: 0.0s",
+          "isError": false
+        }
+      },
+      {
+        "id": "chatcmpl-tool-a1bb5ca3ef07bdcb",
+        "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+        "timestamp": "2026-12-11T19:09:35.632Z",
+        "provider": "codebuddy",
+        "kind": "tool_use",
+        "toolId": "chatcmpl-tool-a1bb5ca3ef07bdcb",
+        "toolName": "Bash",
+        "toolInput": {
+          "command": "echo REPLAY_STEP_3_4c88b017",
+          "description": "Run step 3"
+        },
+        "toolResult": {
+          "content": "Stdout: REPLAY_STEP_3_4c88b017\r\n\nStderr: (empty)\nExit Code: 0\nSignal: (none)\nWall Time: 0.0s",
+          "isError": false
+        }
+      },
+      {
+        "id": "chatcmpl-tool-973fdba16431c426",
+        "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+        "timestamp": "2026-12-11T19:09:36.954Z",
+        "provider": "codebuddy",
+        "kind": "tool_use",
+        "toolId": "chatcmpl-tool-973fdba16431c426",
+        "toolName": "Bash",
+        "toolInput": {
+          "command": "echo REPLAY_STEP_4_4c88b017",
+          "description": "Run step 4"
+        },
+        "toolResult": {
+          "content": "Stdout: REPLAY_STEP_4_4c88b017\r\n\nStderr: (empty)\nExit Code: 0\nSignal: (none)\nWall Time: 0.0s",
+          "isError": false
+        }
+      },
+      {
+        "id": "chatcmpl-tool-9fd51dbe2cedee99",
+        "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+        "timestamp": "2026-12-11T19:09:38.330Z",
+        "provider": "codebuddy",
+        "kind": "tool_use",
+        "toolId": "chatcmpl-tool-9fd51dbe2cedee99",
+        "toolName": "Bash",
+        "toolInput": {
+          "command": "echo REPLAY_STEP_5_4c88b017",
+          "description": "Run step 5"
+        },
+        "toolResult": {
+          "content": "Stdout: REPLAY_STEP_5_4c88b017\r\n\nStderr: (empty)\nExit Code: 0\nSignal: (none)\nWall Time: 0.0s",
+          "isError": false
+        }
+      },
+      {
+        "id": "chatcmpl-tool-be21010d889afa24",
+        "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+        "timestamp": "2026-12-11T19:09:39.660Z",
+        "provider": "codebuddy",
+        "kind": "tool_use",
+        "toolId": "chatcmpl-tool-be21010d889afa24",
+        "toolName": "Bash",
+        "toolInput": {
+          "command": "echo REPLAY_STEP_6_4c88b017",
+          "description": "Run step 6"
+        },
+        "toolResult": {
+          "content": "Stdout: REPLAY_STEP_6_4c88b017\r\n\nStderr: (empty)\nExit Code: 0\nSignal: (none)\nWall Time: 0.0s",
+          "isError": false
+        }
+      },
+      {
+        "id": "01a26682-d3f6-7672-a8c3-9f04f0b8870e",
+        "sessionId": "0aab6f95-4ac5-4668-9512-ea99c40411bf",
+        "timestamp": "2026-12-11T19:09:40.835Z",
+        "provider": "codebuddy",
+        "kind": "text",
+        "role": "assistant",
+        "content": "DONE"
+      }
+    ],
+    "total": 9,
+    "hasMore": false,
+    "startIndex": 0
+  }
+}

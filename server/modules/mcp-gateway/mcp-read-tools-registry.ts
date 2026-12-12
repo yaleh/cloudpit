@@ -19,6 +19,17 @@
  * this registrar ← barrel/transport. A future tool adds its implementation
  * module and one line here; it does not add an edge from an implementation back
  * into the registrar.
+ *
+ * ARCHITECTURE NOTE (routine finding `mcp-gateway-high-fanout`, rechecked
+ * 2026-12-04): the routine's package-fanOut instrument counts this registrar's
+ * edges into the sibling `mcp-gateway/tools/*` subpackages as "cross-package"
+ * even though they stay inside the `mcp-gateway` module. That aggregation is
+ * deliberate — it is the stage-2 inversion that broke the 23-file import cycle
+ * — so moving the registrar into a subpackage would only re-attribute the same
+ * edges, not reduce coupling. The real reduction (gateway root on contracts
+ * only; composition root wires the tools) is the four-layer target in
+ * `docs/proposals/mcp-gateway-tool-architecture.md`, whose stage 0 is a human
+ * adjudication and is not implemented.
  */
 
 import type { McpRunGetRegistration } from './tools/read/mcp-run-get.js';

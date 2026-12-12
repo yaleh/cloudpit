@@ -427,6 +427,7 @@ import {
   parseMountTable,
   mountFor,
   parseXfsQuotaHeadroom,
+  readQuotaHeadroom,
   readWritableHeadroom,
 } from './e2e-data-dir-selection.mjs';
 
@@ -450,7 +451,7 @@ test('AC1 quota-headroom-below-floor: the refusal names the headroom, the floor 
     new RegExp(`candidate /home/someone/\\.cache/quay-e2e-tmp: ${headroomBytes} bytes available, shortfall ${floorBytes - headroomBytes} bytes`),
     'the headroom and the gap are both named, with the arithmetic done',
   );
-  assert.match(message, /headroom-source=xfs-quota/, 'the reading the refusal was made against is named');
+  assert.match(message, new RegExp(`headroom-source=${HEADROOM_SOURCE_QUOTA}`), 'the reading the refusal was made against is named');
 });
 
 test('AC1 quota-headroom-above-floor: a quota reading over the floor is accepted and its source is printed', () => {
@@ -586,4 +587,107 @@ test('AC4 a short candidate is swept and re-read before the decision; a healthy 
   });
   assert.equal(stillShort.ok, false);
   assert.match(stillShort.reason, /candidate \/short: 104857600 bytes available, shortfall 968884224 bytes/);
+});
+
+// Appended by gap-ac331-e2e-quota-headroom-mount-table-symlink. The mount table is keyed by real
+// paths while this host reaches /data through `/home/yale -> /data/home/yale`; these three cases pin
+// the resolution (positive), its non-vacuity (negative control), and its failure mode (ENOENT).
+test('AC1 mount-table-symlink: the quota reading follows the candidate through a symlink to its real mount', () => {
+  // The scenario measured on this host: `/home/yale -> /data/home/yale`, `/` is ext4, `/data` is the
+  // quota-carrying XFS mount. Written as the literal `/home/u/...` from the task's AC so the path in
+  // the case is the path in the criterion.
+  const candidate = '/home/u/.cache/quay-e2e-tmp';
+  const mounts = parseMountTable(
+    '/dev/vda2 / ext4 rw 0 0\n'
+      + '/dev/vdb /data xfs rw,relatime,attr2,inode64,logbufs=8,logbsize=32k,usrquota,prjquota 0 0\n',
+  );
+  const ledger = [
+    'Filesystem              Blocks      Quota      Limit  Warn/Time      Mounted on',
+    '/dev/vdb                  100         50        500   00  [5 days] /data',
+    '',
+  ].join('\n');
+  /** @type {string[]} */
+  const quotaMountsAsked = [];
+  /** @type {(_file: string, args: string[]) => string} */
+  const execFile = (_file, args) => {
+    // `xfs_quota -c '<query>' <mount>`: the mount point is the last argument. The ledger answers for
+    // `/data` only; `/` is ext4 and would answer nothing, as it really does here.
+    const mountPath = args[args.length - 1];
+    quotaMountsAsked.push(mountPath);
+    return mountPath === '/data' ? ledger : '';
+  };
+  /** @type {(target: string) => string} */
+  const realpath = (target) => target.replace(/^\/home\/u(?=\/|$)/, '/data/home/u');
+  const options = { uid: 1004, mountTable: mounts, realpath, execFile };
+
+  // (a) POSITIVE arm: realpath puts the candidate on `/data`, the ledger line is read, and the
+  // headroom is hard-limit minus blocks in KiB→bytes.
+  assert.equal(readQuotaHeadroom(candidate, options), (500 - 100) * 1024);
+  assert.deepEqual(quotaMountsAsked, ['/data'], 'the quota question is asked of the real mount, not of `/`');
+  assert.deepEqual(
+    readWritableHeadroom(candidate, options),
+    { availableBytes: (500 - 100) * 1024, source: HEADROOM_SOURCE_QUOTA },
+  );
+  assert.equal(HEADROOM_SOURCE_QUOTA, 'quota', 'the accepted reading names itself `quota` on the [e2e] line');
+
+  // Non-vacuity: with no resolution (identity realpath) the same candidate matches `/`, the ledger is
+  // not reached, and the reading is unavailable. Without this half, "it found the ledger" could be
+  // satisfied by a mount table that put the candidate on `/data` anyway.
+  quotaMountsAsked.length = 0;
+  assert.equal(
+    readQuotaHeadroom(candidate, { uid: 1004, mountTable: mounts, realpath: /** @type {(target: string) => string} */ ((target) => target), execFile }),
+    null,
+  );
+  assert.deepEqual(quotaMountsAsked, ['/'], 'the literal spelling matches the root mount');
+});
+
+test('AC1 negative control: realpath reaches the right mount, but an empty ledger still falls back to statfs', () => {
+  // Same mount table and the same resolution as the positive arm; only `xfs_quota` moved. This is
+  // what stops the positive case from being read as "any candidate with a `/data` mount reports a
+  // quota": the source must still degrade to statfs when no quota answer exists.
+  const candidate = '/home/u/.cache/quay-e2e-tmp';
+  const mounts = parseMountTable('/dev/vda2 / ext4 rw 0 0\n/dev/vdb /data xfs rw,usrquota 0 0\n');
+  const statfsBytes = 5 * 1024 * MIB;
+  const options = {
+    uid: 1004,
+    mountTable: mounts,
+    realpath: /** @type {(target: string) => string} */ ((target) => target.replace(/^\/home\/u(?=\/|$)/, '/data/home/u')),
+    // An empty stdout is the shape this host produced for `/`: parseable as nothing, so unavailable.
+    execFile: () => '',
+    statfsAvailable: () => statfsBytes,
+  };
+
+  assert.equal(readQuotaHeadroom(candidate, options), null, 'no ledger row is not a zero headroom');
+  assert.deepEqual(
+    readWritableHeadroom(candidate, options),
+    { availableBytes: statfsBytes, source: HEADROOM_SOURCE_STATFS },
+  );
+});
+
+test('AC1 realpath-unresolvable: an ENOENT candidate does not throw, and is read by its literal path', () => {
+  // A candidate this run is about to create has no realpath yet. The decision must still answer:
+  // the literal path is matched (`/` here), the absent ledger leaves the quota reading unavailable,
+  // and statfs supplies the number — with the source line saying so.
+  const candidate = '/home/u/.cache/quay-e2e-tmp';
+  const mounts = parseMountTable('/dev/vda2 / ext4 rw 0 0\n/dev/vdb /data xfs rw,usrquota 0 0\n');
+  const statfsBytes = 42 * 1024 * MIB;
+  const realpath = () => {
+    const error = new Error('ENOENT: no such file or directory');
+    Object.assign(error, { code: 'ENOENT' });
+    throw error;
+  };
+  const options = {
+    uid: 1004,
+    mountTable: mounts,
+    realpath,
+    execFile: () => '',
+    statfsAvailable: () => statfsBytes,
+  };
+
+  assert.doesNotThrow(() => readQuotaHeadroom(candidate, options), 'an unresolvable candidate is a reading, not an exception');
+  assert.equal(readQuotaHeadroom(candidate, options), null);
+  assert.deepEqual(
+    readWritableHeadroom(candidate, options),
+    { availableBytes: statfsBytes, source: HEADROOM_SOURCE_STATFS },
+  );
 });
