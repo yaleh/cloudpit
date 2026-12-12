@@ -25,3 +25,12 @@ extra: {}
 ## DoD
 
 真实 app：改一次正确/错误端点各一遍，贴写前读数、写后读回、UI 模型显示与截图。
+
+## Touches
+
+- tasks/dsh-profile-endpoint-verify.md
+- server/modules/providers/list/dsh/dsh-settings-service.ts
+- server/modules/providers/list/dsh/dsh-settings-routes.ts
+- src/modules/settings/tabs/agents-settings/sections/content/DshProfileSettingsContent.tsx
+- src/modules/settings/hooks/useDshProfileSettings.ts
+- server/modules/providers/tests/dsh-settings.test.ts
