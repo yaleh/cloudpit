@@ -25,3 +25,9 @@ extra: {}
 ## DoD
 
 贴真实 ACP NDJSON、WS 帧、server.log、页面截图与 `docs/evidence/dsh-long-turn-acceptance/`；仅 fake 绿不算达成。
+
+## Touches
+
+- tasks/dsh-long-turn-acceptance.md
+- docs/proposals/dsh-provider-integration.md
+- server/modules/providers/tests/dsh-real-app-acceptance.test.ts
