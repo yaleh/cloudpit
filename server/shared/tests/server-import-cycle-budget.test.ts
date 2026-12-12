@@ -1116,6 +1116,52 @@ test('(g) pulling a real out-of-cycle directory into a real cycle reds (b); the 
 });
 
 // ---------------------------------------------------------------------------
+// (k) the connection package's file-level reading: no cycle after the seam extraction
+// ---------------------------------------------------------------------------
+
+/**
+ * `file-scc-server-voice-realtime-connection-15` (routine `architecture-analysis`): all 15 files
+ * of `server/modules/voice-realtime/connection` formed ONE file-level SCC. The directory-level
+ * ratchet above could not see it (a single directory is one node), which is exactly the blind spot
+ * `scanFileImportGraph` exists for.
+ *
+ * The cycle was a knot of three shapes, not one: the chunk installers type-imported the
+ * `VoiceRealtimeConnection` class from the composition root that imports them; the injected seam
+ * bag (`VoiceRealtimeProxySeams`) lived in the wire contract while naming the frame registry, the
+ * settings reader and the trunk step table; and the trunk files imported the wire/common types
+ * back out of `ws-proxy.service.ts` instead of their declaring module. The fix keeps every file
+ * inside one package and makes the declarations flow DOWN: the state object and the seam bag live
+ * one level below their consumers, and each context types `seams` with the narrow structural view
+ * it actually reads.
+ *
+ * The synthetic pair first proves the scanner DISCRIMINATES, then the real package must report no
+ * component larger than one file, with a non-vacuity floor on the edges it actually resolved.
+ */
+test('(k) server/modules/voice-realtime/connection has no file-level import cycle', () => {
+  const cyclicFixture = scanFileImportGraph([
+    { path: 'pkg/a.ts', text: "import { b } from './b.js';\nexport const a = 1;\n" },
+    { path: 'pkg/b.ts', text: "import { a } from './a.js';\nexport const b = 2;\n" },
+  ]);
+  assert.deepEqual(cyclicFixture.nonTrivialSccs, [['pkg/a.ts', 'pkg/b.ts']], 'the file-level scanner must report a two-file cycle');
+
+  const acyclicFixture = scanFileImportGraph([
+    { path: 'pkg/a.ts', text: "import { b } from './b.js';\nexport const a = 1;\n" },
+    { path: 'pkg/b.ts', text: 'export const b = 2;\n' },
+  ]);
+  assert.deepEqual(acyclicFixture.nonTrivialSccs, [], 'a one-way import is not a cycle');
+
+  const PACKAGE_PREFIX = 'modules/voice-realtime/connection/';
+  const packageSources = sourcesOnce().filter((source) => source.path.startsWith(PACKAGE_PREFIX));
+  assert.ok(packageSources.length >= 15, `the scan must read the package's sources, found ${packageSources.length}`);
+  const fileGraph = scanFileImportGraph(packageSources, { includeDynamic: true });
+  const intraPackageEdges = fileGraph.fileEdges.filter((edge) => edge.from.startsWith(PACKAGE_PREFIX) && edge.to.startsWith(PACKAGE_PREFIX));
+  console.log(`[file-scc] files=${fileGraph.files} intraPackageEdges=${intraPackageEdges.length} sccs=${JSON.stringify(fileGraph.nonTrivialSccs)}`);
+  assert.ok(intraPackageEdges.length >= 15, `non-vacuity: the package must really import its own files, saw ${intraPackageEdges.length}`);
+  assert.deepEqual(fileGraph.nonTrivialSccs, [], 'no file in server/modules/voice-realtime/connection may sit in an intra-package import cycle');
+});
+
+// ---------------------------------------------------------------------------
+// (j) the file-level companion reading: no cycle inside one package
 // (j) the file-level companion reading over the WHOLE server tree
 // ---------------------------------------------------------------------------
 
@@ -1498,3 +1544,4 @@ test('(k) server/modules/websocket has no file-level import cycle', () => {
   assert.ok(intraPackageEdges.length >= 10, `non-vacuity: the package must really import its own files, saw ${intraPackageEdges.length}`);
   assert.deepEqual(fileGraph.nonTrivialSccs, [], 'no file in server/modules/websocket may sit in an intra-package import cycle');
 });
+

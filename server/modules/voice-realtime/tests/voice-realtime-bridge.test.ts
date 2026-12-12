@@ -691,6 +691,13 @@ const MODULE_DIR = path.resolve(HERE, '..');
 const SHIPPING_BRIDGE_MODULE = path.join(MODULE_DIR, 'frames/voice-realtime-bridge.service.ts');
 /** The shipping proxy: what the import retarget copies. */
 const SHIPPING_PROXY_MODULE = path.join(MODULE_DIR, 'connection/voice-realtime-ws-proxy.service.ts');
+/**
+ * The shipping connection state module: since 2026-11-18 the bridge import lives here rather than
+ * in the proxy (routine finding `file-scc-server-voice-realtime-connection-15` moved the class one
+ * level below the chunk installers). A mutant bridge is reached by retargeting THIS module's import
+ * and pointing the proxy copy at this copy.
+ */
+const SHIPPING_CONNECTION_MODULE = path.join(MODULE_DIR, 'connection/voice-realtime-connection.ts');
 /** The prefix every falsify copy carries, so this process's own copies are identifiable. */
 const TEMP_PREFIX = '__criterion-falsify-';
 /** The shipping proxy's own directory — its mutant copy must sit beside it so its relative imports resolve. */
@@ -704,6 +711,8 @@ const HOLD_ANCHOR = '          holdMalformed(fault);';
 const IMMEDIATE_MUTANT = '          emitError(fault);';
 /** The proxy's single import of the bridge: retargeted so the mutant proxy drives the mutant bridge. */
 const BRIDGE_IMPORT_ANCHOR = "} from \"../frames/voice-realtime-bridge.service.js\";";
+/** The proxy's single import of the connection state module, retargeted at the mutating copy. */
+const CONNECTION_IMPORT_ANCHOR = "import { VoiceRealtimeConnection } from './voice-realtime-connection.js';";
 
 /** Rewrites ONE anchor in the shipping source, refusing to proceed unless it occurs exactly once. */
 function mutate(source: string, anchor: string, replacement: string): string {
@@ -723,18 +732,27 @@ test('AC4 false form: reporting a truncated call on arrival puts the MALFORMED_F
   const mutatedBridge = mutate(bridgeSource, HOLD_ANCHOR, IMMEDIATE_MUTANT);
 
   const bridgeCopyPath = path.join(path.dirname(SHIPPING_BRIDGE_MODULE), `${TEMP_PREFIX}bridge-hold-${process.pid}.ts`);
+  const connectionCopyPath = ownCopy('connection-hold');
   const proxyCopyPath = ownCopy('proxy-immediate');
-  // The mutant proxy imports the mutant bridge BY NAME: the shipping proxy hard-codes the shipping
-  // module's specifier, so a copy of the bridge alone would never be the one the proxy runs.
+  // The mutant proxy imports the mutant connection copy BY NAME, and that copy imports the mutant
+  // bridge BY NAME: the shipping modules hard-code those specifiers, so a copy of the bridge alone
+  // would never be the one the proxy runs.
+  const connectionSource = readFileSync(SHIPPING_CONNECTION_MODULE, 'utf8');
+  const mutatedConnection = mutate(
+    connectionSource,
+    BRIDGE_IMPORT_ANCHOR,
+    `} from '../frames/${path.basename(bridgeCopyPath, '.ts')}.js';`,
+  );
   const proxySource = readFileSync(SHIPPING_PROXY_MODULE, 'utf8');
   const mutatedProxy = mutate(
     proxySource,
-    BRIDGE_IMPORT_ANCHOR,
-    `} from '../frames/${path.basename(bridgeCopyPath, '.ts')}.js';`,
+    CONNECTION_IMPORT_ANCHOR,
+    `import { VoiceRealtimeConnection } from './${path.basename(connectionCopyPath, '.ts')}.js';`,
   );
 
   try {
     writeFileSync(bridgeCopyPath, mutatedBridge, 'utf8');
+    writeFileSync(connectionCopyPath, mutatedConnection, 'utf8');
     writeFileSync(proxyCopyPath, mutatedProxy, 'utf8');
     const mutant = await importProxy(proxyCopyPath);
 
@@ -753,6 +771,7 @@ test('AC4 false form: reporting a truncated call on arrival puts the MALFORMED_F
     mutRun.socket.close();
   } finally {
     rmSync(bridgeCopyPath, { force: true });
+    rmSync(connectionCopyPath, { force: true });
     rmSync(proxyCopyPath, { force: true });
   }
 });
