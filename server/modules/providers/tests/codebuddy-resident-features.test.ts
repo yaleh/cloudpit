@@ -96,6 +96,14 @@ const {
   CodebuddyAcpConnection,
   spawnCodebuddyAcpTransport,
 } = await import('@/modules/providers/list/codebuddy/acp/codebuddy-acp-transport.js');
+const { CodebuddyProvider } = await import(
+  '@/modules/providers/list/codebuddy/codebuddy.provider.js'
+);
+const {
+  CODEBUDDY_AGENT_TEAMS_ENV,
+  CLOUDPIT_CODEBUDDY_AGENT_TEAMS_ENV,
+  resolveCodebuddyAgentTeamsEnv,
+} = await import('@/modules/providers/list/codebuddy/codebuddy-agent-teams.js');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../..');
@@ -897,3 +905,170 @@ async function waitForFrame(
     await wait(50);
   }
 }
+
+// ---------------------------------------------------------------------------
+// THE AGENT TEAMS GATE (task codebuddy-agent-teams-default-off)
+//
+// codebuddy 2.190.0 turns Agent Teams ON unless the launch env carries
+// `CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS=0` (only the literal `'0'` disables
+// it; unset and `'false'` leave it on). Cloudpit cannot consume the team frames
+// yet, so the provider pins the gate closed and opens it only through its own
+// opt-in, `CLOUDPIT_CODEBUDDY_AGENT_TEAMS=1`.
+//
+// These arms read the launch env the DRIVER actually receives (the object
+// handed to `createConnection`) — not the helper's constant — on both a cold
+// `startResidentSession` and a restore-style direct `startHost`.
+// ---------------------------------------------------------------------------
+
+type RecordedLaunch = { env?: NodeJS.ProcessEnv };
+
+function createStubAcpConnection(): InstanceType<typeof CodebuddyAcpConnection> {
+  return {
+    pid: 4242,
+    initialize: async (): Promise<void> => {},
+    onExit(): void {},
+    onNotification(): void {},
+    onServerRequest(): boolean {
+      return false;
+    },
+    close: async (): Promise<void> => {},
+  } as unknown as InstanceType<typeof CodebuddyAcpConnection>;
+}
+
+/**
+ * A provider wired with a stub connection that records every launch it is
+ * handed, plus two start paths: the cold `startResidentSession` (pending launch
+ * copied from `driverLaunch`) and a direct `startHost` (the restore/on-demand
+ * path, which reads `driverLaunch` with no pending entry).
+ */
+async function createAgentTeamsGateRig(): Promise<{
+  provider: InstanceType<typeof CodebuddyProvider>;
+  launches: RecordedLaunch[];
+  startCold: (appSessionId: string) => Promise<ProcessHost>;
+  startDirect: (appSessionId: string) => Promise<ProcessHost>;
+}> {
+  const launches: RecordedLaunch[] = [];
+  let provider: InstanceType<typeof CodebuddyProvider>;
+  const hostPort = {
+    snapshot: (): ProcessHost[] => [],
+    openHost: async (spec: { appSessionId: string }): Promise<ProcessHost> => {
+      const host = createHost(spec.appSessionId, null);
+      await provider.residentHostDriver.startHost(host, createSink());
+      await provider.residentHostDriver.bind(host, [...host.bindings.values()][0]);
+      return host;
+    },
+  };
+  provider = new CodebuddyProvider({
+    hostDriver: {
+      host: hostPort,
+      createConnection: (launch) => {
+        launches.push(launch as RecordedLaunch);
+        return createStubAcpConnection();
+      },
+    },
+  });
+  return {
+    provider,
+    launches,
+    startCold: async (appSessionId: string): Promise<ProcessHost> => {
+      await provider.residentHostDriver.startResidentSession(appSessionId, {
+        options: { cwd: process.cwd() },
+        context: createContext(),
+      });
+      const live = provider.residentHostDriver.readSession(appSessionId);
+      return { hostId: live.hostId } as ProcessHost;
+    },
+    startDirect: async (appSessionId: string): Promise<ProcessHost> => {
+      const host = createHost(appSessionId, null);
+      await provider.residentHostDriver.startHost(host, createSink());
+      return host;
+    },
+  };
+}
+
+test('(g) agent teams gate: the default launch env pins =0 on every start path and keeps PATH/HOME', async () => {
+  const previousOptIn = process.env[CLOUDPIT_CODEBUDDY_AGENT_TEAMS_ENV];
+  const previousAmbient = process.env[CODEBUDDY_AGENT_TEAMS_ENV];
+  // No Cloudpit opt-in, plus an ambient codebuddy value that MUST NOT leak.
+  delete process.env[CLOUDPIT_CODEBUDDY_AGENT_TEAMS_ENV];
+  process.env[CODEBUDDY_AGENT_TEAMS_ENV] = '1';
+  try {
+    const rig = await createAgentTeamsGateRig();
+    let coldHost: ProcessHost | null = null;
+    let directHost: ProcessHost | null = null;
+    try {
+      coldHost = await rig.startCold('agent-teams-default-cold');
+      directHost = await rig.startDirect('agent-teams-default-restore');
+      assert.equal(rig.launches.length, 2, 'one recorded launch per started host');
+      const [cold, direct] = rig.launches;
+      assert.equal(cold.env?.[CODEBUDDY_AGENT_TEAMS_ENV], '0', 'cold start pins Agent Teams off');
+      assert.equal(direct.env?.[CODEBUDDY_AGENT_TEAMS_ENV], '0', 'restore/on-demand start pins Agent Teams off');
+      assert.deepEqual(cold.env, direct.env, 'cold start and restore share one resolved launch env');
+      assert.equal(cold.env?.PATH, process.env.PATH, 'PATH survives the gate');
+      assert.equal(cold.env?.HOME, process.env.HOME, 'HOME survives the gate');
+      assert.notEqual(cold.env, process.env, 'the child env is a fresh object, not process.env');
+      assert.equal(
+        process.env[CODEBUDDY_AGENT_TEAMS_ENV],
+        '1',
+        'resolving a launch env does not mutate the server env',
+      );
+    } finally {
+      if (coldHost) await rig.provider.residentHostDriver.closeHost(coldHost, 'user');
+      if (directHost) await rig.provider.residentHostDriver.closeHost(directHost, 'user');
+    }
+  } finally {
+    if (previousOptIn === undefined) delete process.env[CLOUDPIT_CODEBUDDY_AGENT_TEAMS_ENV];
+    else process.env[CLOUDPIT_CODEBUDDY_AGENT_TEAMS_ENV] = previousOptIn;
+    if (previousAmbient === undefined) delete process.env[CODEBUDDY_AGENT_TEAMS_ENV];
+    else process.env[CODEBUDDY_AGENT_TEAMS_ENV] = previousAmbient;
+  }
+});
+
+test('(h) agent teams gate: CLOUDPIT_CODEBUDDY_AGENT_TEAMS=1 opens =1 for the isolated experiment', async () => {
+  const previousOptIn = process.env[CLOUDPIT_CODEBUDDY_AGENT_TEAMS_ENV];
+  process.env[CLOUDPIT_CODEBUDDY_AGENT_TEAMS_ENV] = '1';
+  try {
+    const rig = await createAgentTeamsGateRig();
+    let host: ProcessHost | null = null;
+    try {
+      host = await rig.startCold('agent-teams-optin');
+      assert.equal(rig.launches.length, 1);
+      const env = rig.launches[0].env;
+      assert.equal(env?.[CODEBUDDY_AGENT_TEAMS_ENV], '1', 'the opt-in reaches the real launch env');
+      assert.equal(env?.PATH, process.env.PATH, 'PATH survives the opt-in arm');
+      assert.equal(env?.HOME, process.env.HOME, 'HOME survives the opt-in arm');
+    } finally {
+      if (host) await rig.provider.residentHostDriver.closeHost(host, 'user');
+    }
+  } finally {
+    if (previousOptIn === undefined) delete process.env[CLOUDPIT_CODEBUDDY_AGENT_TEAMS_ENV];
+    else process.env[CLOUDPIT_CODEBUDDY_AGENT_TEAMS_ENV] = previousOptIn;
+  }
+});
+
+test('(i) agent teams gate helper: only the literal Cloudpit opt-in 1 opens it, and the input env is untouched', () => {
+  const base: NodeJS.ProcessEnv = {
+    PATH: '/usr/local/bin:/usr/bin',
+    HOME: '/home/isolated',
+    [CODEBUDDY_AGENT_TEAMS_ENV]: '1',
+  };
+  const closed = resolveCodebuddyAgentTeamsEnv(base);
+  assert.equal(closed[CODEBUDDY_AGENT_TEAMS_ENV], '0', 'no opt-in closes the gate even with ambient =1');
+  assert.equal(base[CODEBUDDY_AGENT_TEAMS_ENV], '1', 'the input env keeps its ambient value (pure)');
+  assert.notEqual(closed, base, 'the resolved env is a fresh object');
+
+  for (const value of ['0', 'false', 'true', 'yes', ' 1 1 ']) {
+    const resolved = resolveCodebuddyAgentTeamsEnv({
+      ...base,
+      [CLOUDPIT_CODEBUDDY_AGENT_TEAMS_ENV]: value,
+    });
+    assert.equal(resolved[CODEBUDDY_AGENT_TEAMS_ENV], '0', `opt-in ${JSON.stringify(value)} stays closed`);
+  }
+  const opened = resolveCodebuddyAgentTeamsEnv({
+    ...base,
+    [CLOUDPIT_CODEBUDDY_AGENT_TEAMS_ENV]: '1',
+  });
+  assert.equal(opened[CODEBUDDY_AGENT_TEAMS_ENV], '1', 'the literal 1 opens the gate');
+  assert.equal(opened.PATH, base.PATH, 'PATH is carried through');
+  assert.equal(opened.HOME, base.HOME, 'HOME is carried through');
+});

@@ -1,3 +1,6 @@
+import {
+  resolveCodebuddyAgentTeamsEnv,
+} from '@/modules/providers/list/codebuddy/codebuddy-agent-teams.js';
 import { CodebuddyProviderAuth, type CodebuddyProcessSpawn } from '@/modules/providers/list/codebuddy/codebuddy-auth.provider.js';
 import { CodebuddyHostDriver, type CodebuddyHostDriverOptions } from '@/modules/providers/list/codebuddy/host/codebuddy-host-driver.js';
 import { readCodebuddyAvailableCommandsUnion } from '@/modules/providers/list/codebuddy/host/codebuddy-host-session-state.js';
@@ -164,6 +167,8 @@ export class CodebuddyProvider extends AbstractProvider {
       ...(dependencies.auth ?? {}),
       ...(dependencies.spawn && !dependencies.auth?.spawn ? { spawn: dependencies.spawn } : {}),
     });
+    const hostDriverOptions = dependencies.hostDriver ?? {};
+    const baseLaunch = hostDriverOptions.launch ?? {};
     this.residentHostDriver = new CodebuddyHostDriver({
       // Mounted with the process-wide manager so an on-demand start (the host
       // route, the restore pass, or a cold resident turn) opens a host this
@@ -186,7 +191,17 @@ export class CodebuddyProvider extends AbstractProvider {
       // The live catalog is runtime data the model facet caches; the driver
       // records the `models` block every `session/new`/`session/load` answers.
       recordAvailableModels: (models) => this.models.recordAvailableModels(models),
-      ...(dependencies.hostDriver ?? {}),
+      ...hostDriverOptions,
+      // One launch fact for every start path (cold start, resident restore,
+      // on-demand start): the driver reads `driverLaunch` whenever a host has no
+      // pending launch, and `startResidentSession` copies it into the pending
+      // entry, so this is the single place the Agent Teams gate is applied.
+      // Always merge the server env — PATH/HOME/credentials must survive — and
+      // never inherit an ambient agent-teams value.
+      launch: {
+        ...baseLaunch,
+        env: resolveCodebuddyAgentTeamsEnv(baseLaunch.env ?? process.env),
+      },
     });
     this.hostDriver = this.residentHostDriver;
   }
