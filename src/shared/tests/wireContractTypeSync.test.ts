@@ -350,6 +350,33 @@ const ROWS: readonly SyncRow[] = [
     serverFile: path.join(repoRoot, 'server', 'modules', 'providers', 'services', 'provider-approvals.service.ts'),
     reader: 'object',
   },
+  {
+    // The unified session-address object. The copy control reads `value` and
+    // the diagnostic disclosure reads the rest by name, so a field added on the
+    // server without the client (or vice versa) reds this row.
+    client: 'SessionAddress',
+    server: 'SessionAddress',
+    serverFile: SERVER_TYPES,
+    reader: 'object',
+  },
+  {
+    client: 'SessionAddressKind',
+    server: 'SessionAddressKind',
+    serverFile: SERVER_TYPES,
+    reader: 'union',
+  },
+  {
+    client: 'SessionAddressLifetime',
+    server: 'SessionAddressLifetime',
+    serverFile: SERVER_TYPES,
+    reader: 'union',
+  },
+  {
+    client: 'SessionAddressReason',
+    server: 'SessionAddressReason',
+    serverFile: SERVER_TYPES,
+    reader: 'union',
+  },
 ];
 
 /** Reads one row's type from an arbitrary source string (used for both ends). */

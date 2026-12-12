@@ -486,7 +486,20 @@
       "copyAddress": "複製位址",
       "copied": "已複製",
       "address": "位址",
-      "activeCount": "{{count}} 個活動"
+      "activeCount": "{{count}} 個活動",
+      "addressLoading": "正在載入位址…",
+      "addressCopied": "位址已複製",
+      "addressUnavailable": "位址不可用",
+      "addressCopyFailed": "無法複製位址",
+      "addressReason": {
+        "hostNotRunning": "此工作階段目前沒有執行中的程序。",
+        "noProviderSession": "Provider 尚未命名此工作階段。",
+        "processPeerNameMissing": "執行中的程序尚未註冊位址。",
+        "conversationNotFound": "Provider 已不再擁有此工作階段。",
+        "threadNotHosted": "沒有託管執行緒回應此位址。",
+        "threadNotDeliverable": "託管執行緒目前無法接受排隊的回合。",
+        "providerHasNoAddress": "此 Provider 不發佈工作階段位址。"
+      }
     },
     "divider": {
       "cron": "⏰ 排程工作 · {{time}}",
@@ -497,6 +510,17 @@
     "stopResident": "停止本次回覆（行程與排程工作繼續）",
     "backgroundTasks": {
       "count": "{{n}} 個任務"
+    },
+    "diagnostics": {
+      "title": "診斷識別碼",
+      "appSessionId": "應用程式工作階段 ID",
+      "providerSessionId": "Provider 工作階段 ID",
+      "addressValue": "位址值",
+      "addressKind": "位址類型",
+      "addressLifetime": "位址生命週期",
+      "hostId": "宿主 ID",
+      "pid": "宿主 PID",
+      "unavailable": "不可用"
     }
   },
   "workspaceMenu": {

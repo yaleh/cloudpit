@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Check, Copy, Play, Power, RotateCcw, Zap } from 'lucide-react';
+import { Loader2, Play, Power, RotateCcw, Zap } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
 import {
@@ -9,9 +9,26 @@ import {
   findSessionOccupancy,
   useSessionHosts,
 } from '@/shared/hooks/useSessionHosts';
+import type { SessionAddress } from '@/shared/types';
+import {
+  useSessionAddressCopy,
+  type SessionAddressSource,
+} from '@/modules/sidebar/hooks/useSessionAddressCopy';
 
-/** How long the copy control says so before returning to its resting label. */
-const COPIED_NOTICE_MS = 1500;
+/**
+ * The one unavailable answer a panel shows when the listing holds no binding.
+ *
+ * Constructed locally rather than imported from the hook: the hook's own copy is
+ * private because it also carries the fetch path's defaults; this is the panel's
+ * reading of "no host is serving this session right now".
+ */
+const NO_LIVE_HOST_ADDRESS: SessionAddress = {
+  value: null,
+  available: false,
+  reason: 'host-not-running',
+  kind: 'none',
+  lifetime: 'none',
+};
 
 /**
  * Formats an elapsed span the way the uptime line reads it.
@@ -68,7 +85,6 @@ export default function ResidentPanel({
   t: TFunction;
 }) {
   const { snapshot, error, start, close, forceClose } = useSessionHosts();
-  const [copied, setCopied] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   /**
    * True while a [start] request is in flight.
@@ -81,15 +97,40 @@ export default function ResidentPanel({
    */
   const [startPending, setStartPending] = useState(false);
 
-  const copyAddress = useCallback(async (address: string) => {
-    try {
-      await navigator.clipboard.writeText(address);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), COPIED_NOTICE_MS);
-    } catch (error) {
-      setActionError(error instanceof Error ? error.message : String(error));
-    }
-  }, []);
+  const stateView = sessionId ? findSessionHostState(snapshot, sessionId) : null;
+  const host = sessionId ? findSessionHost(snapshot, sessionId) : null;
+  const binding = sessionId ? findBinding(snapshot, sessionId) : null;
+
+  // The server's unified address is the ONLY source of the copy payload. There
+  // is deliberately no `address ?? peerName` fallback here: peerName and the
+  // provider session id are diagnostic fields, and an unavailable address must
+  // leave the control unavailable rather than quietly copying an id the other
+  // side's send channel may not accept.
+  const resolvedAddress = binding?.address ?? NO_LIVE_HOST_ADDRESS;
+  const addressSource: SessionAddressSource | null = sessionId
+    ? {
+        address: resolvedAddress,
+        diagnostics: {
+          appSessionId: sessionId,
+          providerSessionId: binding?.providerSessionId ?? stateView?.providerSessionId ?? null,
+          addressValue: resolvedAddress.value,
+          kind: resolvedAddress.kind,
+          lifetime: resolvedAddress.lifetime,
+          hostId: host?.hostId ?? null,
+          pid: host?.pid ?? null,
+        },
+      }
+    : null;
+  const {
+    address,
+    diagnostics,
+    copyState,
+    copyLabel,
+    handleCopyAction,
+    isCopyPending,
+    isCopyDisabled,
+    CopyStateIcon,
+  } = useSessionAddressCopy({ sessionId: sessionId ?? '', t, source: addressSource });
 
   const runAction = useCallback(async (action: (id: string) => Promise<void>, id: string): Promise<boolean> => {
     setActionError(null);
@@ -106,21 +147,9 @@ export default function ResidentPanel({
     }
   }, []);
 
-  const stateView = sessionId ? findSessionHostState(snapshot, sessionId) : null;
-
   if (!sessionId || stateView?.lifecycleMode !== 'resident') {
     return null;
   }
-
-  const host = findSessionHost(snapshot, sessionId);
-  const binding = findBinding(snapshot, sessionId);
-  // The provider's own send address wins when it has one, because it is the id
-  // that provider's send verb actually accepts; `peerName` remains the fallback
-  // and the whole story for Claude, whose address is a name it registered
-  // inside the process. Neither field is rewritten here: the panel only chooses
-  // which one to show.
-  const sendAddress = binding?.sendAddress ?? null;
-  const address = sendAddress ?? binding?.peerName ?? '';
 
   // A background job holds this session, so the resident process is not ours to
   // start: the launch is refused server-side, and a control that can only fail
@@ -134,6 +163,16 @@ export default function ResidentPanel({
   const hostAlive = host !== null && host.state !== 'closed';
   const lastReadFailed = error !== null;
 
+  /** One diagnostic row; a missing technical id says so instead of borrowing another. */
+  const diagnosticRow = (key: string, labelKey: string, value: string | number | null): JSX.Element => (
+    <div data-diagnostic-row={key} className="flex gap-1">
+      <dt className="shrink-0 text-muted-foreground">{t(labelKey)}:</dt>
+      <dd data-diagnostic-value={key} className="min-w-0 break-all font-mono">
+        {value === null || value === '' ? t('resident.diagnostics.unavailable') : String(value)}
+      </dd>
+    </div>
+  );
+
   return (
     <div
       data-resident-panel="true"
@@ -144,9 +183,33 @@ export default function ResidentPanel({
           {t('resident.statusBar.address')}
         </span>
         <span data-resident-address="true" className="block break-all font-mono text-xs">
-          {address}
+          {address?.value ?? '—'}
         </span>
       </div>
+
+      {/*
+        The diagnostic identifiers, collapsed.
+
+        A debug surface, not part of the main action: the copy button above still
+        copies the address's `value` and nothing else. Expanded, it lists the
+        app session id, the provider's own id, the address kind/lifetime, and the
+        host's id/pid — each row states `unavailable` when the fact does not
+        exist, so a missing provider id is never impersonated by the app id.
+      */}
+      <details data-resident-diagnostics="true" className="mb-2">
+        <summary className="cursor-pointer text-[11px] text-muted-foreground">
+          {t('resident.diagnostics.title')}
+        </summary>
+        <dl data-resident-diagnostics-list="true" className="mt-1 space-y-0.5 text-[10px]">
+          {diagnosticRow('app-session-id', 'resident.diagnostics.appSessionId', diagnostics?.appSessionId ?? null)}
+          {diagnosticRow('provider-session-id', 'resident.diagnostics.providerSessionId', diagnostics?.providerSessionId ?? null)}
+          {diagnosticRow('address-value', 'resident.diagnostics.addressValue', diagnostics?.addressValue ?? null)}
+          {diagnosticRow('address-kind', 'resident.diagnostics.addressKind', diagnostics?.kind ?? null)}
+          {diagnosticRow('address-lifetime', 'resident.diagnostics.addressLifetime', diagnostics?.lifetime ?? null)}
+          {diagnosticRow('host-id', 'resident.diagnostics.hostId', diagnostics?.hostId ?? null)}
+          {diagnosticRow('host-pid', 'resident.diagnostics.pid', diagnostics?.pid ?? null)}
+        </dl>
+      </details>
 
       {/*
         The pid, and nothing about what the process is *doing*.
@@ -168,14 +231,14 @@ export default function ResidentPanel({
         <button
           type="button"
           data-resident-copy="true"
-          disabled={!address}
-          onClick={() => void copyAddress(address)}
+          disabled={isCopyDisabled || isCopyPending}
+          onClick={() => void handleCopyAction()}
           className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs transition-colors hover:bg-accent disabled:opacity-40"
         >
-          {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-          {copied
-            ? t(sendAddress ? 'resident.statusBar.sendMessageCopied' : 'resident.statusBar.copied')
-            : t(sendAddress ? 'resident.statusBar.copySendMessageAddress' : 'resident.statusBar.copyAddress')}
+          {isCopyPending
+            ? <Loader2 className="h-3 w-3 animate-spin" />
+            : <CopyStateIcon className="h-3 w-3" />}
+          {copyLabel}
         </button>
 
         {!occupied && (!hostAlive || lastReadFailed) ? (

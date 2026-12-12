@@ -35,7 +35,7 @@ import {
     providerModelsService,
     providerRegistry,
     providerRuntimeService,
-    readClaudeSessionOccupancy, resolveAgyDataRoots,
+    readClaudeSessionOccupancy,
     resolveResidentScopeSweepEnabled,
     sessionConversationsSearchService,
     sessionSynchronizerService,
@@ -46,7 +46,7 @@ import {
     uiLastOpenedSessionService,
 } from '@/modules/providers/index.js';
 import { activityStore, BOOT_ID, broadcastHostsChanged, broadcastSessionUpserted, broadcastSessionUpsertedBatch, chatRunRegistry, connectedClients, createActivityRouter, createChatControlService, createUiNavigationService, createWebSocketServer, listUiClients, uiClientRegistry, uiStateRequestService, WS_OPEN_STATE } from '@/modules/websocket/index.js';
-import { createAgyBrainSendAddressResolver, createResidentRestoreService, createSessionHostsRouter, sessionHostManager } from '@/modules/session-hosts/index.js';
+import { createProviderSessionAddressResolver, createResidentRestoreService, createSessionHostsRouter, sessionHostManager } from '@/modules/session-hosts/index.js';
 
 import { getConnectableHost } from '../shared/networkHosts.js';
 import { OAUTH_CONSENT_SPA_PATH } from '../shared/oauthConsent.js';
@@ -2093,6 +2093,9 @@ app.use('/api/scheduled-messages', authenticateToken, scheduledMessagesRoutes);
 // opening a resident process needs a launch options bag assembled from the
 // session row and the model settings the providers layer recorded, so the route
 // reaches it through `providerRuntimeService` instead of assembling one itself.
+// The one dispatch behind the listing's `address` object: each provider's own
+// strategy, looked up by id. The host module cannot name a provider and must not
+// branch on one, so the map is assembled here where the registry is in scope.
 app.use('/api/session-hosts', authenticateToken, createSessionHostsRouter({
     sessionHostManager,
     readSession: (sessionId) => sessionsService.readSessionLifecycle(sessionId),
@@ -2139,7 +2142,12 @@ app.use('/api/session-hosts', authenticateToken, createSessionHostsRouter({
     // these conversations a Claude Code background job is holding. Read whole,
     // once, per request — `readClaudeSessionOccupancy` scans the CLI's registry
     // directory a single time however many sessions the list above holds.
-    readSessionOccupancy: () => readClaudeSessionOccupancy(), resolveSendAddress: createAgyBrainSendAddressResolver(resolveAgyDataRoots().brainRoot),
+    readSessionOccupancy: () => readClaudeSessionOccupancy(),
+    resolveSessionAddress: createProviderSessionAddressResolver(Object.fromEntries(
+      providerRegistry.listProviders().flatMap((provider) => (
+        provider.sessionAddress ? [[provider.id, provider.sessionAddress] as const] : []
+      )),
+    )),
 }));
 
 // The activity protocol's REST read port (protected). A late-joining client asks

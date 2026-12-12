@@ -23,6 +23,39 @@ export type SessionHostLease =
 /** The `kind` discriminator of {@link SessionHostLease}, as its own union. */
 export type SessionHostLeaseKind = SessionHostLease['kind'];
 
+/** The `kind` discriminator a unified session address carries. */
+export type SessionAddressKind =
+  | 'process-peer-name'
+  | 'conversation-id'
+  | 'queue-thread'
+  | 'none';
+
+/** How long an available address stays usable. */
+export type SessionAddressLifetime = 'process' | 'conversation' | 'thread' | 'none';
+
+/** The stable reason an address is unavailable. */
+export type SessionAddressReason =
+  | 'host-not-running'
+  | 'no-provider-session'
+  | 'process-peer-name-missing'
+  | 'conversation-not-found'
+  | 'thread-not-hosted'
+  | 'thread-not-deliverable'
+  | 'provider-has-no-address';
+
+/**
+ * One conversation's unified send address, mirroring the server's
+ * `SessionAddress`. `available: false` always carries `value: null` and a
+ * non-null `reason`; the copy control reads `value` and nothing else.
+ */
+export type SessionAddress = {
+  value: string | null;
+  available: boolean;
+  reason: SessionAddressReason | null;
+  kind: SessionAddressKind;
+  lifetime: SessionAddressLifetime;
+};
+
 /** One conversation on a host, as `GET /api/session-hosts` reports it. */
 export type SessionHostBindingView = {
   appSessionId: string;
@@ -37,17 +70,19 @@ export type SessionHostBindingView = {
    */
   peerName: string | null;
   /**
-   * The address this conversation's provider takes its own send verb on, or
-   * null when it has none — for agy, the conversation id `send_message`
-   * accepts. Separate from {@link peerName}: that is a name registered inside
-   * a process (Claude), this is an id the provider's tooling already knows.
+   * The unified address another independent session can send to.
    *
    * Optional in the type even though the server always sends it, for the same
-   * reason `occupiedBy` is: the sibling tests that build a snapshot by hand
-   * predate the field and mean "this provider has no native address". The
-   * server's contract is the stronger one — the routes criterion pins the key
-   * on every binding it sends — so a client reads `undefined` only from a
-   * hand-built snapshot, never from the wire.
+   * reason `occupiedBy` is: hand-built snapshots in sibling tests mean "no
+   * address published". The server's contract is the stronger one (the routes
+   * criterion pins the key on every binding), so a client reads `undefined`
+   * only from a hand-built snapshot, never from the wire.
+   */
+  address?: SessionAddress;
+  /**
+   * @deprecated The pre-unification string projection. New code reads
+   * {@link address}; this stays while an older payload shape is still read by
+   * one release of the client.
    */
   sendAddress?: string | null;
 };
@@ -91,6 +126,11 @@ export type SessionHostStateView = {
   appSessionId: string;
   provider: LLMProvider;
   lifecycleMode: string;
+  /**
+   * The provider's own id for the conversation, or null. Optional in the type
+   * because hand-built sibling snapshots predate it; the server always sends it.
+   */
+  providerSessionId?: string | null;
   running: boolean;
   /** Why a resident session has no process, or null when the question does not apply. */
   reason: string | null;

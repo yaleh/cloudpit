@@ -11,27 +11,29 @@ import { afterEach, beforeEach, describe, it, vi } from 'vitest';
 // `import()` annotation (which this repo's lint forbids) and without a runtime import (the factory
 // is hoisted above every statement in this file). Erased before that hoisting runs.
 import type * as SessionHostsModule from '@/shared/hooks/useSessionHosts';
-import type { SessionHostsSnapshot } from '@/shared/types';
+import type { SessionAddress, SessionHostsSnapshot } from '@/shared/types';
 
 /**
- * The address field on an agy resident session.
+ * The Resident popup's half of the unified session-address contract.
  *
- * `peerName` was the field the panel read, and it is a name a process registers
- * inside itself — Claude's CLI registry has one, agy has none, so an agy
- * session's address field stayed empty and its copy button copied the empty
- * string. agy's own `send_message` takes the conversation id, which the server
- * now publishes as `sendAddress` when `brain/<id>/` exists.
+ * The panel used to choose between `sendAddress` and `peerName` and word its
+ * copy control per provider. It now reads ONE server object (`address`) and
+ * shares the sidebar's `useSessionAddressCopy` controller: the visible copy is
+ * always "Copy address", the clipboard receives `address.value` byte for byte,
+ * and an unavailable address leaves the control disabled instead of falling back
+ * to a provider id.
  *
- * So this file holds the panel's half: the address shown is `sendAddress` when
- * the listing has one, the copy control puts exactly that string on the
- * clipboard, and its visible copy names agy's `send_message` verb. The last
- * case is the non-regression arm — with no native address the field falls back
- * to `peerName` and the old wording, which is what Claude still reads.
+ * The second half of this file is the diagnostic disclosure: app session id,
+ * provider session id, address value/kind/lifetime and host id/pid, each read by
+ * its own row. A missing provider id says `Unavailable` rather than showing the
+ * app session id in its place.
  */
 
-const SESSION_ID = 'session-agy-address';
-const CONVERSATION_ID = '9bf49b76-4a1c-4f3e-9d20-7c7b9f2f4a11';
+const SESSION_ID = 'session-unified-address';
+const PROVIDER_SESSION_ID = 'thread-9bf49b76';
 const PEER_NAME = 'resident@claude-host';
+const HOST_ID = 'host-unified-address';
+const HOST_PID = 4242;
 const LOCALES_DIR = resolve(process.cwd(), 'src', 'modules', 'i18n', 'locales');
 
 type BindingFixture = {
@@ -41,12 +43,12 @@ type BindingFixture = {
   leases: Array<Record<string, unknown>>;
   lastActivityAt: number;
   peerName: string | null;
-  sendAddress?: string | null;
+  address?: SessionAddress;
 };
 
-/** Mutable so one case can re-render against the other provider's address shape. */
+/** Mutable so each case can render against a different provider/address reading. */
 const harness = vi.hoisted(() => ({
-  provider: 'agy' as 'agy' | 'claude',
+  provider: 'agy' as 'agy' | 'claude' | 'codex',
   binding: null as unknown as BindingFixture,
   clipboard: [] as string[],
 }));
@@ -60,11 +62,11 @@ vi.mock('@/shared/hooks/useSessionHosts', async (importOriginal) => {
     ({
       hosts: [
         {
-          hostId: 'host-agy-address',
+          hostId: HOST_ID,
           provider: harness.provider,
           mode: 'resident',
           state: 'idle',
-          pid: 4242,
+          pid: HOST_PID,
           startedAt: 0,
           closeReason: null,
           closeDetail: null,
@@ -108,9 +110,9 @@ function readKey(node: unknown, keyPath: string): unknown {
 }
 
 /** The shipped English copy, interpolated — the sentence a user reads, not a key name. */
-const t = ((key: string) => {
+const t = ((key: string, options?: { defaultValue?: string }) => {
   const template = readKey(enChat, key);
-  return typeof template === 'string' ? template : key;
+  return typeof template === 'string' ? template : (options?.defaultValue ?? key);
 }) as unknown as TFunction;
 
 const ResidentPanel = (await import('@/modules/chat/transcript/ResidentStatusBar')).default;
@@ -119,21 +121,25 @@ function renderPanel(): ReturnType<typeof render> {
   return render(createElement(ResidentPanel, { sessionId: SESSION_ID, t }));
 }
 
-/** The lowercased visible text of a control, so wording is read as rendered. */
+/** The visible text of one node, so wording is read as rendered. */
 function visibleText(node: Element | null): string {
   return (node?.textContent ?? '').trim();
+}
+
+function availableAddress(value: string, kind: SessionAddress['kind'], lifetime: SessionAddress['lifetime']): SessionAddress {
+  return { value, available: true, reason: null, kind, lifetime };
 }
 
 beforeEach(() => {
   harness.provider = 'agy';
   harness.binding = {
     appSessionId: SESSION_ID,
-    providerSessionId: CONVERSATION_ID,
+    providerSessionId: PROVIDER_SESSION_ID,
     state: 'idle',
     leases: [],
     lastActivityAt: 0,
     peerName: PEER_NAME,
-    sendAddress: CONVERSATION_ID,
+    address: availableAddress(PROVIDER_SESSION_ID, 'conversation-id', 'conversation'),
   };
   harness.clipboard = [];
   Object.defineProperty(navigator, 'clipboard', {
@@ -146,55 +152,127 @@ afterEach(() => {
   cleanup();
 });
 
-describe('an agy resident session has an address that names its own send verb', () => {
-  it('shows the conversation id, not the (absent) Claude peer name', () => {
+describe('the unified address is the only copy source', () => {
+  it('copies address.value for an agy conversation address and says "Copy address"', async () => {
     const view = renderPanel();
     const address = view.container.querySelector('[data-resident-address]');
     assert.ok(address, 'the panel must draw the address field');
-    assert.equal(visibleText(address), CONVERSATION_ID, 'the address is the provider session id the listing published');
-  });
+    assert.equal(visibleText(address), PROVIDER_SESSION_ID);
 
-  it('copies exactly that id and names agy send_message in the visible copy', async () => {
-    const view = renderPanel();
     const copy = view.container.querySelector<HTMLButtonElement>('[data-resident-copy]');
     assert.ok(copy, 'the panel must draw the copy control');
-    assert.equal(copy.disabled, false, 'a non-empty address must be copyable');
+    assert.equal(copy.disabled, false);
+    assert.equal(visibleText(copy), t('resident.statusBar.copyAddress'));
 
     await act(async () => {
       fireEvent.click(copy);
     });
 
-    assert.deepEqual(harness.clipboard, [CONVERSATION_ID], 'the clipboard must receive the address, byte for byte');
-    const text = visibleText(view.container.querySelector('[data-resident-copy]'));
-    assert.match(text, /send_message/, `the copied notice must name agy's send verb; it reads ${JSON.stringify(text)}`);
+    assert.deepEqual(harness.clipboard, [PROVIDER_SESSION_ID], 'the clipboard must receive the address value, byte for byte');
+    assert.equal(visibleText(view.container.querySelector('[data-resident-copy]')), t('resident.statusBar.addressCopied'));
   });
-});
 
-describe('the Claude path is unchanged', () => {
-  it('falls back to peerName and keeps the old copy wording when there is no native address', async () => {
+  it('copies the peer name for a Claude process address, with the same unified wording', async () => {
     harness.provider = 'claude';
-    harness.binding = {
-      appSessionId: SESSION_ID,
-      providerSessionId: 'claude-session-id',
-      state: 'idle',
-      leases: [],
-      lastActivityAt: 0,
-      peerName: PEER_NAME,
-      sendAddress: null,
+    harness.binding.address = availableAddress(PEER_NAME, 'process-peer-name', 'process');
+
+    const view = renderPanel();
+    assert.equal(visibleText(view.container.querySelector('[data-resident-address]')), PEER_NAME);
+
+    const copy = view.container.querySelector<HTMLButtonElement>('[data-resident-copy]');
+    assert.ok(copy);
+    assert.equal(visibleText(copy), t('resident.statusBar.copyAddress'));
+
+    await act(async () => {
+      fireEvent.click(copy);
+    });
+    assert.deepEqual(harness.clipboard, [PEER_NAME]);
+  });
+
+  it('copies a Codex thread address and never substitutes a non-address field', async () => {
+    harness.provider = 'codex';
+    harness.binding.peerName = null;
+    harness.binding.address = availableAddress(PROVIDER_SESSION_ID, 'queue-thread', 'thread');
+
+    const view = renderPanel();
+    assert.equal(visibleText(view.container.querySelector('[data-resident-address]')), PROVIDER_SESSION_ID);
+    const copy = view.container.querySelector<HTMLButtonElement>('[data-resident-copy]');
+    assert.ok(copy);
+    await act(async () => {
+      fireEvent.click(copy);
+    });
+    assert.deepEqual(harness.clipboard, [PROVIDER_SESSION_ID]);
+  });
+
+  it('leaves the control disabled and says the same unavailable reason when the address is unavailable', async () => {
+    harness.binding.address = {
+      value: null,
+      available: false,
+      reason: 'thread-not-deliverable',
+      kind: 'queue-thread',
+      lifetime: 'thread',
     };
 
     const view = renderPanel();
-    const address = view.container.querySelector('[data-resident-address]');
-    assert.equal(visibleText(address), PEER_NAME, 'with no sendAddress the panel reads the registered peer name');
+    const copy = view.container.querySelector<HTMLButtonElement>('[data-resident-copy]');
+    assert.ok(copy);
+    assert.equal(copy.disabled, true, 'an unavailable address must not be copyable');
+    assert.equal(visibleText(copy), t('resident.statusBar.addressReason.threadNotDeliverable'));
 
-    const copy = view.container.querySelector<HTMLElement>('[data-resident-copy]');
-    assert.ok(copy, 'the copy control is still there');
     await act(async () => {
       fireEvent.click(copy);
     });
+    assert.deepEqual(harness.clipboard, [], 'clicking a disabled control must copy nothing');
+  });
+});
 
-    assert.deepEqual(harness.clipboard, [PEER_NAME]);
-    const text = visibleText(view.container.querySelector('[data-resident-copy]'));
-    assert.doesNotMatch(text, /send_message/, `the Claude path must keep its old wording; it reads ${JSON.stringify(text)}`);
+describe('the diagnostic identifiers are complete and isolated from the main action', () => {
+  it('expands to every technical row, including address kind/lifetime and host id/pid', () => {
+    const view = renderPanel();
+    const details = view.container.querySelector<HTMLDetailsElement>('[data-resident-diagnostics]');
+    assert.ok(details, 'the panel must draw a diagnostics disclosure');
+    assert.equal(details.open, false, 'technical identifiers are collapsed by default');
+    assert.equal(visibleText(details.querySelector('summary')), t('resident.diagnostics.title'));
+
+    const read = (key: string): string =>
+      visibleText(view.container.querySelector(`[data-diagnostic-value="${key}"]`));
+
+    assert.equal(read('app-session-id'), SESSION_ID);
+    assert.equal(read('provider-session-id'), PROVIDER_SESSION_ID);
+    assert.equal(read('address-value'), PROVIDER_SESSION_ID);
+    assert.equal(read('address-kind'), 'conversation-id');
+    assert.equal(read('address-lifetime'), 'conversation');
+    assert.equal(read('host-id'), HOST_ID);
+    assert.equal(read('host-pid'), String(HOST_PID));
+  });
+
+  it('shows Unavailable for a missing provider id rather than impersonating the app id', () => {
+    harness.binding.providerSessionId = null;
+    harness.binding.address = {
+      value: null,
+      available: false,
+      reason: 'no-provider-session',
+      kind: 'queue-thread',
+      lifetime: 'thread',
+    };
+
+    const view = renderPanel();
+    const providerRow = view.container.querySelector('[data-diagnostic-value="provider-session-id"]');
+    assert.equal(visibleText(providerRow), t('resident.diagnostics.unavailable'));
+    assert.notEqual(visibleText(providerRow), SESSION_ID, 'the app id must never stand in for the provider id');
+  });
+
+  it('keeps the copy action reading only address.value while diagnostics are expanded', async () => {
+    const view = renderPanel();
+    const details = view.container.querySelector<HTMLDetailsElement>('[data-resident-diagnostics]');
+    assert.ok(details);
+    details.open = true;
+
+    const copy = view.container.querySelector<HTMLButtonElement>('[data-resident-copy]');
+    assert.ok(copy);
+    await act(async () => {
+      fireEvent.click(copy);
+    });
+    assert.deepEqual(harness.clipboard, [PROVIDER_SESSION_ID]);
   });
 });

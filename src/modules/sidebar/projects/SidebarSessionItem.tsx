@@ -12,7 +12,7 @@ import { PROVIDER_LABELS, createSessionViewModel, formatCompactAge } from '@/mod
 import { presentSessionActivity } from '@/modules/sidebar/utils/sessionActivityPresentation';
 import { useServerFeatures } from '@/shared/hooks/useServerFeatures';
 import { useCompactSidebar } from '@/modules/sidebar/hooks/useCompactSidebar';
-import { useProviderSessionIdCopy } from '@/modules/sidebar/hooks/useProviderSessionIdCopy';
+import { useSessionAddressCopy } from '@/modules/sidebar/hooks/useSessionAddressCopy';
 import { useTickingNow } from '@/modules/sidebar/hooks/useTickingNow';
 import ResidentMark from '@/modules/sidebar/projects/ResidentMark';
 import SessionBranchBadge from '@/modules/sidebar/projects/SessionBranchBadge';
@@ -103,9 +103,9 @@ function SidebarSessionItem({
 
   // The desktop controls live in SessionOptions, which owns the rename panel and
   // its outside-click dismissal. The mobile rename sits inside the bottom sheet,
-  // which owns its own.
-  const { copyState, copyLabel, setOptionsOpen, handleCopyAction, isCopyPending, CopyStateIcon } =
-    useProviderSessionIdCopy(session.id, providerLabel);
+  // which owns its own. Both surfaces share the ONE address controller.
+  const { copyState, copyLabel, setOptionsOpen, handleCopyAction, isCopyPending, isCopyDisabled, CopyStateIcon } =
+    useSessionAddressCopy({ sessionId: session.id, t: tChat });
 
   // Sessions are owned by a project identified by `projectId` (DB primary key)
   // after the projectName → projectId migration.
@@ -262,6 +262,7 @@ function SidebarSessionItem({
               aria-label={`Session options for ${sessionView.sessionName}`}
               aria-haspopup="dialog"
               aria-expanded={isMobileOptionsOpen}
+              data-session-options-trigger={session.id}
               className="ml-1 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted active:scale-95"
               onClick={(event) => {
                 event.stopPropagation();
@@ -350,8 +351,9 @@ function SidebarSessionItem({
 
                 <button
                   type="button"
+                  data-session-address-copy="true"
                   onClick={handleCopyAction}
-                  disabled={isCopyPending}
+                  disabled={isCopyPending || isCopyDisabled}
                   className={cn(
                     'flex min-h-12 w-full items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors',
                     copyState === 'copied'

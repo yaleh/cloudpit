@@ -106,7 +106,7 @@ const PANEL_TIMEOUT_MS = 30_000;
  *   waitForChat?: boolean,
  *   waitForCards?: boolean,
  *   drive?: Record<string, unknown>,
- *   residentAddress?: 'read' | 'copy',
+ *   residentAddress?: 'read' | 'copy' | 'diagnostics' | 'sidebar-copy',
  *   waitFor?: string,
  *   timeoutMs?: number,
  *   debugLog?: { set?: boolean, rewrite?: string, sessionId?: string },
@@ -981,6 +981,57 @@ export function expectationFailures(expect, reading, previous = {}) {
         if (actual === null || !actual.includes(String(expected))) fail(key, expected, actual);
         break;
       }
+      case 'residentCopyLabelIsUnified': {
+        // The main action names the ADDRESS, not a provider or a native verb. Read the
+        // rendered label so a reintroduced "Copy Codex session ID" reds.
+        const label = reading.residentAddress?.copyLabel;
+        const actual = typeof label === 'string'
+          && !/session\s*id|send_message|\b(agy|claude|codex|antigravity)\b/i.test(label);
+        if (actual !== expected) fail(key, expected, label ?? null);
+        break;
+      }
+      case 'residentDiagnosticKeysPresent': {
+        const diagnostics = reading.residentAddress?.diagnostics;
+        const required = [
+          'app-session-id',
+          'provider-session-id',
+          'address-value',
+          'address-kind',
+          'address-lifetime',
+          'host-id',
+          'host-pid',
+        ];
+        const actual = diagnostics !== null
+          && typeof diagnostics === 'object'
+          && required.every((name) => typeof diagnostics[name] === 'string' && diagnostics[name] !== '');
+        if (actual !== expected) fail(key, expected, { expectedKeys: required, diagnostics: diagnostics ?? null });
+        break;
+      }
+      case 'residentDiagnosticsMatchBinding': {
+        const diagnostics = reading.residentAddress?.diagnostics;
+        const binding = reading.residentAddress?.bindingAddress;
+        const expectedValue = binding ?? reading.residentAddress?.displayed ?? null;
+        const actual = diagnostics !== null
+          && typeof diagnostics === 'object'
+          && diagnostics['app-session-id'] === reading.residentAddress?.appSessionId
+          && diagnostics['provider-session-id'] === reading.residentAddress?.providerSessionId
+          && diagnostics['address-value'] === expectedValue;
+        if (actual !== expected) fail(key, expected, diagnostics ?? null);
+        break;
+      }
+      case 'sidebarClipboardMatchesAddress': {
+        const displayed = reading.residentAddress?.displayed;
+        const clipboard = reading.residentAddress?.sidebarClipboard;
+        const actual = typeof displayed === 'string' && typeof clipboard === 'string' && displayed === clipboard;
+        if (actual !== expected) fail(key, expected, { displayed, sidebarClipboard: clipboard ?? null });
+        break;
+      }
+      case 'sidebarCopyLabelIsUnified': {
+        const label = reading.residentAddress?.sidebarCopyLabel;
+        const actual = typeof label === 'string' && !/session\s*id|send_message/i.test(label);
+        if (actual !== expected) fail(key, expected, label ?? null);
+        break;
+      }
       case 'sidebarRowCount': {
         const actual = Array.isArray(reading.sidebar?.rows) ? reading.sidebar.rows.length : null;
         if (actual !== expected) fail(key, expected, actual);
@@ -1729,6 +1780,7 @@ async function openCostPanel(page, target, authToken) {
  *   scenarioFile: string,
  *   viewport?: { width: number, height: number },
  *   mock?: { responses: unknown[] } | null,
+ *   skipProjectSync?: boolean,
  *   debugLogFile?: string,
  * }} options
  * @returns {Promise<{ report: any, ok: boolean }>}
@@ -1755,6 +1807,19 @@ async function runScenario(browser, scenario, options) {
   );
 
   const page = await context.newPage();
+  if (options.skipProjectSync === true) {
+    // A locally-injected reading, like `--mock-gateway`: the projects listing is asked to skip its
+    // provider-session synchronization, which on a large copied database scans every provider store
+    // before answering. The project/session rows themselves are still the server's; only the
+    // pre-read sync is skipped, so an address scenario does not wait minutes for an unrelated scan.
+    await page.route('**/api/projects**', async (route) => {
+      const url = new URL(route.request().url());
+      if (!url.searchParams.has('skipSynchronization')) {
+        url.searchParams.set('skipSynchronization', '1');
+      }
+      await route.continue({ url: url.toString() });
+    });
+  }
   /** How many draft-rewrite POSTs the local mock gateway has answered for this run. */
   const gatewayCounter = { count: 0 };
   if (options.mock !== null && options.mock !== undefined) {
@@ -1986,7 +2051,7 @@ async function runScenario(browser, scenario, options) {
         let failure = null;
         let residentAddress = null;
         try {
-          if (step.residentAddress !== 'read' && step.residentAddress !== 'copy') {
+          if (!['read', 'copy', 'diagnostics', 'sidebar-copy'].includes(step.residentAddress)) {
             throw new Error(`unsupported residentAddress action ${JSON.stringify(step.residentAddress)}`);
           }
           const badge = page.locator('[data-resident-badge]').first();
@@ -2008,6 +2073,9 @@ async function runScenario(browser, scenario, options) {
           const binding = (listing?.data?.hosts ?? [])
             .flatMap((/** @type {any} */ host) => host.bindings ?? [])
             .find((/** @type {any} */ candidate) => candidate.appSessionId === routeSessionId);
+          const sessionRow = (listing?.data?.sessions ?? [])
+            .find((/** @type {any} */ candidate) => candidate.appSessionId === routeSessionId);
+          const bindingAddress = binding?.address ?? null;
           if (step.residentAddress === 'copy') {
             await page.locator('[data-resident-copy]').click();
             await page.waitForFunction(
@@ -2017,19 +2085,70 @@ async function runScenario(browser, scenario, options) {
               { timeout: PANEL_TIMEOUT_MS },
             );
           }
+          let diagnostics = null;
+          if (step.residentAddress === 'diagnostics') {
+            const disclosure = page.locator('[data-resident-diagnostics]').first();
+            await disclosure.waitFor({ state: 'attached', timeout: PANEL_TIMEOUT_MS });
+            if (!(await disclosure.evaluate((node) => /** @type {any} */ (node).open === true))) {
+              await disclosure.locator('summary').first().click();
+            }
+            diagnostics = await page.evaluate(() => {
+              /** @type {Record<string, string>} */
+              const values = {};
+              for (const node of document.querySelectorAll('[data-diagnostic-value]')) {
+                const key = node.getAttribute('data-diagnostic-value');
+                if (key) values[key] = (node.textContent ?? '').trim();
+              }
+              return values;
+            });
+          }
+          let sidebarClipboard = null;
+          let sidebarCopyLabel = null;
+          if (step.residentAddress === 'sidebar-copy') {
+            // The top popover would overlay the sidebar; close it the way a person would
+            // (the badge is its toggle) before reaching for the row's menu.
+            await badge.click();
+            await panel.waitFor({ state: 'hidden', timeout: PANEL_TIMEOUT_MS });
+            // Scope to THIS session's row: a long project list has many options triggers.
+            const row = page.locator(`[data-session-id="${routeSessionId ?? ''}"]`).first();
+            await row.waitFor({ state: 'attached', timeout: PANEL_TIMEOUT_MS });
+            const options = row.locator('button[aria-label^="Session options for"]').first();
+            await options.scrollIntoViewIfNeeded();
+            await options.click();
+            // Desktop renders an ActionMenu item; the phone sheet renders the same controller
+            // behind this data attribute. Either is the product control, not a second path.
+            const mobile = page.locator('[data-session-address-copy]').first();
+            if (await mobile.isVisible().catch(() => false)) {
+              sidebarCopyLabel = (await mobile.innerText()).trim();
+              await mobile.click();
+            } else {
+              const item = page.getByText(/^(copy address|复制地址)$/i).last();
+              await item.waitFor({ state: 'visible', timeout: PANEL_TIMEOUT_MS });
+              sidebarCopyLabel = (await item.innerText()).trim();
+              await item.click();
+            }
+            await page.waitForTimeout(150);
+            sidebarClipboard = await page.evaluate(
+              () => /** @type {any} */ (globalThis).navigator.clipboard.readText(),
+            );
+          }
           const clipboard = step.residentAddress === 'copy'
             ? await page.evaluate(() => /** @type {any} */ (globalThis).navigator.clipboard.readText())
-            : null;
+            : sidebarClipboard;
           residentAddress = {
             appSessionId: routeSessionId ?? null,
-            providerSessionId: binding?.providerSessionId ?? null,
-            bindingAddress: binding?.sendAddress ?? null,
+            providerSessionId: binding?.providerSessionId ?? sessionRow?.providerSessionId ?? null,
+            bindingAddress: bindingAddress?.value ?? binding?.sendAddress ?? null,
             displayed,
-            matchesBinding: typeof binding?.sendAddress === 'string' && binding.sendAddress === displayed,
+            matchesBinding: typeof (bindingAddress?.value ?? binding?.sendAddress) === 'string'
+              && (bindingAddress?.value ?? binding?.sendAddress) === displayed,
             clipboard,
-            copyLabel: step.residentAddress === 'copy'
-              ? (await page.locator('[data-resident-copy]').innerText()).trim()
+            sidebarClipboard,
+            sidebarCopyLabel,
+            copyLabel: step.residentAddress === 'copy' || step.residentAddress === 'sidebar-copy'
+              ? (await page.locator('[data-resident-copy]').innerText().catch(() => '')).trim()
               : null,
+            diagnostics,
           };
         } catch (error) {
           failure = error instanceof Error ? error.message : String(error);
@@ -2172,6 +2291,9 @@ async function runScenario(browser, scenario, options) {
     description: scenario.description ?? null,
     baseUrl: options.baseUrl,
     viewport: options.viewport ?? { width: 1280, height: 800 },
+    projectSync: options.skipProjectSync === true
+      ? { used: true, note: 'local injection: /api/projects asks skipSynchronization=1; rows are still the server\'s' }
+      : { used: false },
     mockGateway: options.mock === null || options.mock === undefined
       ? { used: false, requests: gatewayCounter.count }
       : {
@@ -2223,6 +2345,7 @@ async function main() {
   // session, so `--session` is optional. The openers that DO address a session still fail loudly
   // when it is absent, because an empty target matches no sidebar row.
   const session = flags.session ?? '';
+  const skipProjectSync = flags['skip-project-sync'] === 'true' || flags['skip-project-sync'] === '1';
   for (const [name, value] of Object.entries({ 'base-url': baseUrl, 'auth-token': authToken, project })) {
     if (value === undefined || value === '') {
       return usage(`--${name} is required`);
@@ -2277,6 +2400,7 @@ async function main() {
       scenarioFile,
       viewport,
       mock,
+      skipProjectSync,
       ...(flags['debug-log-file'] === undefined
         ? {}
         : { debugLogFile: path.resolve(flags['debug-log-file']) }),

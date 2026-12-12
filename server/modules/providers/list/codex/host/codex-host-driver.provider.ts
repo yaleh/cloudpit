@@ -85,6 +85,19 @@ export type { CodexResidentSessionReading, CodexApprovalDriverOptions };
 export type { CodexSettingsCapabilities, CodexTurnSettingsPatch, CodexSteerResult };
 
 /**
+ * What one address-addressed delivery answered.
+ *
+ * `ok` names the session the bridge resolved the address to, and echoes the
+ * address verbatim so a caller can prove the copy and the queue recipient were
+ * the same string. The two refusals are the ownership/liveness gates, one each:
+ * a thread this driver does not host, and a thread it hosts but cannot deliver
+ * to right now.
+ */
+export type CodexAddressDelivery =
+  | { ok: true; appSessionId: string; address: string }
+  | { ok: false; reason: 'thread-not-hosted' | 'thread-not-deliverable' };
+
+/**
  * One app session owns one app-server: `multiplexedHost = false` keeps the
  * manager from placing a second conversation on this process.
  */
@@ -533,6 +546,59 @@ export class CodexHostDriver implements IProviderHostDriver {
   /** How much the app-server's own queue still holds, from the `thread/queue/list` mirror. */
   pendingQueuedInputs(appSessionId: string): HostPendingQueuedInputs | null {
     return this.sessions.get(appSessionId)?.queue.pending() ?? null;
+  }
+
+  /**
+   * Whether this driver is hosting a live, queue-capable app-server thread for
+   * `threadId`.
+   *
+   * The address facet's only input. Three facts must hold together: the thread
+   * belongs to a session THIS driver bound (ownership), that session's host was
+   * not closed (liveness), and the connection negotiated the experimental
+   * `thread/queue/*` group (deliverability). `thread/resume` succeeding proves
+   * none of them — a rollout on disk has no listener — so it is deliberately
+   * absent from this reading.
+   */
+  isThreadDeliverable(threadId: string): boolean {
+    if (!threadId) {
+      return false;
+    }
+    const session = this.sessionForThread(threadId);
+    if (!session) {
+      return false;
+    }
+    if (this.closedHostIds.has(session.hostId)) {
+      return false;
+    }
+    const connection = this.liveConnectionFor(session.hostId);
+    return connection !== null && connection.isExperimentalApiAvailable();
+  }
+
+  /**
+   * Queues one cross-session delivery into the thread the copied address names.
+   *
+   * The bridge is the official resident path (`run` → queue when busy, `submit`
+   * when idle), never a direct `thread/queue/add` from the sender: a raw queue
+   * write would prove only that the API accepted a string, not that the hosted
+   * thread started a turn or that Cloudpit can replay it. Ownership is checked
+   * before anything is written, so an address naming another app-server's
+   * same-named thread is refused instead of landing in this session's queue.
+   */
+  async deliverByAddress(
+    address: string,
+    prompt: string,
+    writer: ProviderRuntimeWriter,
+    context: ProviderRuntimeContext,
+  ): Promise<CodexAddressDelivery> {
+    const session = this.sessionForThread(address);
+    if (!session) {
+      return { ok: false, reason: 'thread-not-hosted' };
+    }
+    if (!this.isThreadDeliverable(address)) {
+      return { ok: false, reason: 'thread-not-deliverable' };
+    }
+    await this.run(session.appSessionId, { command: prompt, options: {} }, writer, context);
+    return { ok: true, appSessionId: session.appSessionId, address };
   }
 
   /**

@@ -11,13 +11,13 @@ export { sessionHostManager, createSessionHostManager } from './session-host-man
 // /:sessionId/start`, `POST /:sessionId/close`), which is why its two reader
 // seams travel with it.
 export { createSessionHostsRouter } from './session-hosts.routes.js';
-// createAgyBrainSendAddressResolver: builds the resolver the listing uses to
-// publish an agy conversation id as that conversation's send address. The
-// factory takes the brain root rather than reading the home directory itself,
-// so the composition root points it at the same roots the provider's readers
-// use and a criterion can point it at a temporary tree.
-export { createAgyBrainSendAddressResolver } from './session-hosts.routes.js';
-export type { SendAddressResolver } from './session-hosts.routes.js';
+// createProviderSessionAddressResolver: builds the ONE dispatch the listing uses
+// to publish a provider-neutral session-address object. Its input is the map of
+// provider strategies the registry mounts (each provider owns its own id space),
+// so the shared route never branches on a provider id. A criterion can pass its
+// own map over a temporary tree or a fake driver.
+export { createProviderSessionAddressResolver } from './session-hosts.routes.js';
+export type { SessionAddressResolver } from './session-hosts.routes.js';
 // startResidentHost / closeResidentHost: the resident start/close decision,
 // lifted out of the route so a SECOND transport can reach the same code instead
 // of writing its own. Consumers: the MCP gateway's `session_start` /
