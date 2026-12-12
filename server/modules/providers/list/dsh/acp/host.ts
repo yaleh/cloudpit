@@ -23,6 +23,14 @@ import {
   DSH_CLIENT_CAPABILITIES,
   type DshAcpPermissionRequest,
 } from './permission-bridge.js';
+import {
+  DSH_ACP_PROMPT_TIMEOUT_CODE,
+  DshPromptWatchdog,
+  readDshPromptSessionId,
+  resolveDshPromptCeilingMs,
+  resolveDshPromptIdleTimeoutMs,
+  type DshAcpRequestOptions,
+} from './prompt-watchdog.js';
 
 export type { DshAcpPermissionRequest } from './permission-bridge.js';
 
@@ -150,7 +158,8 @@ export type DshAcpNotification = (typeof DSH_ACP_NOTIFICATIONS)[number];
 /** Error codes this wire layer states, so callers can branch without parsing prose. */
 export const DSH_ACP_METHOD_UNSUPPORTED_CODE = 'DSH_ACP_METHOD_UNSUPPORTED';
 export const DSH_ACP_RPC_ERROR_CODE = 'DSH_ACP_RPC_ERROR';
-export const DSH_ACP_TIMEOUT_CODE = 'DSH_ACP_REQUEST_TIMEOUT';
+/** The one code every request deadline carries; a prompt adds `details.mode`. */
+export const DSH_ACP_TIMEOUT_CODE = DSH_ACP_PROMPT_TIMEOUT_CODE;
 export const DSH_ACP_EXITED_CODE = 'DSH_ACP_EXITED';
 export const DSH_ACP_CLOSED_CODE = 'DSH_ACP_CLOSED';
 export const DSH_ACP_HOME_MISSING_CODE = 'DSH_ACP_HOME_MISSING';
@@ -307,16 +316,29 @@ export const assertDshVerifiedAcpMethod = (method: string): DshVerifiedAcpMethod
 };
 
 type PendingRequest = AcpPendingRequest & {
-  /** The one fixed window this host gives a request; cleared on every settlement. */
-  timer: NodeJS.Timeout;
+  /** The fixed request timer; null when a prompt watchdog owns the deadline. */
+  timer: NodeJS.Timeout | null;
+  /** Progress-aware deadline for a `session/prompt`; null for a fixed-timer request. */
+  watchdog: DshPromptWatchdog | null;
 };
 
 export type DshPermissionResponder = (result: AnyRecord) => void;
 
 export type DshAcpHostOptions = {
   launch: DshAcpLaunchFacts;
-  /** Per-request ceiling; defaults to two minutes. */
+  /** Per-request ceiling for control requests; defaults to two minutes. */
   requestTimeoutMs?: number;
+  /**
+   * Idle window for `session/prompt`: a turn silent for longer is presumed
+   * dead. Defaults to `DSH_ACP_PROMPT_IDLE_TIMEOUT_MS`, then 120 s.
+   */
+  promptIdleTimeoutMs?: number;
+  /**
+   * No-progress ceiling for `session/prompt`: a turn with no completed/failed
+   * tool call for longer is cut. Defaults to `DSH_ACP_PROMPT_CEILING_MS`,
+   * then ten minutes.
+   */
+  promptCeilingMs?: number;
   /** The decision a host with no permission handler answers a permission request with. */
   permissionDecision?: DshPermissionDecision;
   /**
@@ -420,6 +442,8 @@ function createDshAcpTransport(facts: DshAcpLaunchFacts, launch: AcpLaunch): Acp
  */
 export class DshAcpHost extends AcpConnectionBase<AcpLaunch, PendingRequest> {
   private readonly launchFacts: DshAcpLaunchFacts;
+  private readonly promptIdleTimeoutMs: number;
+  private readonly promptCeilingMs: number;
   private readonly permissionDecision: DshPermissionDecision;
   private readonly permissionHandler?: DshAcpHostOptions['permissionHandler'];
   private readonly onUpdate?: DshAcpHostOptions['onUpdate'];
@@ -445,6 +469,14 @@ export class DshAcpHost extends AcpConnectionBase<AcpLaunch, PendingRequest> {
       onProtocolError: options.onProtocolError ?? (() => {}),
     });
     this.launchFacts = facts;
+    // A caller that tuned the fixed request ceiling keeps an equivalent
+    // silence bound unless it names a prompt idle window (or the env does).
+    this.promptIdleTimeoutMs = resolveDshPromptIdleTimeoutMs(
+      options.promptIdleTimeoutMs,
+      process.env,
+      this.requestTimeoutMs,
+    );
+    this.promptCeilingMs = resolveDshPromptCeilingMs(options.promptCeilingMs);
     this.permissionDecision = options.permissionDecision ?? 'reject-once';
     this.permissionHandler = options.permissionHandler;
     this.onUpdate = options.onUpdate;
@@ -486,22 +518,50 @@ export class DshAcpHost extends AcpConnectionBase<AcpLaunch, PendingRequest> {
    *
    * Anything outside {@link DSH_VERIFIED_ACP_METHODS} is refused here, before
    * `writeFrame`, so an unsupported call can never reach the server.
+   *
+   * `session/prompt` answers only when the whole turn ends, so unless the
+   * caller passes an explicit fixed `timeoutMs` it is armed with the
+   * progress-aware watchdog. Every other verb keeps the fixed ceiling: a late
+   * control reply is not "progress" and must fail on its own deadline.
    */
-  request(method: string, params?: unknown, timeoutMs?: number): Promise<unknown> {
+  request(
+    method: string,
+    params?: unknown,
+    options: number | DshAcpRequestOptions = {},
+  ): Promise<unknown> {
     assertDshVerifiedAcpMethod(method);
     this.requireUsable();
+    const settings: DshAcpRequestOptions = typeof options === 'number'
+      ? { timeoutMs: options }
+      : options;
     const id = this.nextRequestId;
     this.nextRequestId += 1;
     return new Promise<unknown>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.pending.delete(id);
-        reject(new AppError(`DSH ACP ${method} timed out after ${timeoutMs ?? this.requestTimeoutMs}ms.`, {
-          code: DSH_ACP_TIMEOUT_CODE,
-          statusCode: 504,
-          details: { method },
-        }));
-      }, timeoutMs ?? this.requestTimeoutMs);
-      this.pending.set(id, { method, resolve, reject, timer });
+      const watchdogEligible = method === 'session/prompt' && settings.timeoutMs === undefined;
+      if (watchdogEligible) {
+        const watchdog = new DshPromptWatchdog({
+          sessionId: settings.progressSessionId ?? readDshPromptSessionId(params),
+          idleMs: settings.idleTimeoutMs ?? this.promptIdleTimeoutMs,
+          ceilingMs: settings.ceilingMs ?? this.promptCeilingMs,
+          onTimeout: (error) => {
+            this.pending.delete(id);
+            reject(error);
+          },
+        });
+        this.pending.set(id, { method, resolve, reject, timer: null, watchdog });
+        watchdog.start();
+      } else {
+        const timeoutMs = settings.timeoutMs ?? this.requestTimeoutMs;
+        const timer = setTimeout(() => {
+          this.pending.delete(id);
+          reject(new AppError(`DSH ACP ${method} timed out after ${timeoutMs}ms.`, {
+            code: DSH_ACP_TIMEOUT_CODE,
+            statusCode: 504,
+            details: { method },
+          }));
+        }, timeoutMs);
+        this.pending.set(id, { method, resolve, reject, timer, watchdog: null });
+      }
       this.writeFrame({ jsonrpc: '2.0', id, method, params });
     });
   }
@@ -562,17 +622,20 @@ export class DshAcpHost extends AcpConnectionBase<AcpLaunch, PendingRequest> {
     }
     const params = isRecord(frame.params) ? frame.params : null;
     const update = params && isRecord(params.update) ? params.update : undefined;
+    const sessionId = readOptionalString(params?.sessionId) ?? null;
     if (update) {
       this.onUpdate?.({
-        sessionId: readOptionalString(params?.sessionId) ?? undefined,
+        sessionId: sessionId ?? undefined,
         update,
       });
+      this.observeProgress(sessionId, update);
     }
   }
 
   /** Provider seam: clears the deadline and settles one reply. */
   protected settleReply(pending: PendingRequest, frame: AcpInboundFrame): void {
-    clearTimeout(pending.timer);
+    if (pending.timer !== null) clearTimeout(pending.timer);
+    pending.watchdog?.stop();
     if (frame.error) {
       const details: DshAcpRpcErrorDetails = {
         method: pending.method,
@@ -591,7 +654,21 @@ export class DshAcpHost extends AcpConnectionBase<AcpLaunch, PendingRequest> {
 
   /** Provider seam: clears the deadline and rejects the entry on close/exit. */
   protected abandonPending(pending: PendingRequest, error: Error): void {
-    clearTimeout(pending.timer);
+    if (pending.timer !== null) clearTimeout(pending.timer);
+    pending.watchdog?.stop();
     pending.reject(error);
+  }
+
+  /**
+   * Feeds one `session/update` to every in-flight prompt watchdog.
+   *
+   * Each watchdog ignores frames for a session other than its own, so a
+   * multiplexed process's traffic for one conversation cannot renew another
+   * conversation's turn.
+   */
+  private observeProgress(sessionId: string | null, update: Record<string, unknown>): void {
+    for (const pending of this.pending.values()) {
+      pending.watchdog?.observe(sessionId, update);
+    }
   }
 }

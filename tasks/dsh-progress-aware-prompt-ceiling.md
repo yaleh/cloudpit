@@ -1,7 +1,7 @@
 ---
 id: dsh-progress-aware-prompt-ceiling
 title: DSH ACP session/prompt 改为按进展计量，不再用 120s 墙钟误杀长回合
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -75,11 +75,3 @@ extra: {}
 - docs/evidence/dsh-progress-aware-prompt-ceiling/01-progress-outlives-120s.png
 - docs/evidence/dsh-progress-aware-prompt-ceiling/02-idle-error-visible.png
 - docs/evidence/dsh-progress-aware-prompt-ceiling/03-next-turn-after-idle.png
-
-## Blocker
-
-**2026-12-12T06:07:04.688Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts:   AssertionError [ERR_ASSERTION]: the frame's title must be the transcript's own newest title byte for byte (frame=null transcript="镜像延迟标题 a64b05b9 latency title") [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts,server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts]
-- run_id：wk-prod-anchor
-- session_id：fa2a157a-5a28-423a-81e8-fc9e0430040f
