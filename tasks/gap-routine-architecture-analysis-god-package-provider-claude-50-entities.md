@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-provider-claude-50-entities
 title: "architecture-analysis: scope bcc56acf: 19 files / 50 entities / 9,726
   lines, fanIn 6 fanOut 366 (highFanIn/highFanOut/tooManyEntities);
   claude-runtime 2,141, claude-sessions 1,838 "
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
