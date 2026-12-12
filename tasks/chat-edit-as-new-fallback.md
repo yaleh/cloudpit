@@ -56,11 +56,16 @@ extra: {}
 
 codebuddy 的 true rewind 会截断被编辑消息及其后的所有 turn（控制面 `rewind` + 磁盘 transcript 截断 + 重新 resume），历史行消失；本 fallback 只把文本拿回 composer，发送走 `chat.send`，旧行与其后全部对话原样留在历史里，页面也不出现「Replacing an earlier message」。Claude/codebuddy 的 `supportsMessageEditing:true` 路径未改：`beginEditMessage` 仍要求 `transcriptAnchorId`，仍发 `chat.edit-send`。
 
+### 落地轮次补记（2026-12-12，round 2）
+
+上一轮 suite-red 的三个 `claude-peer-name-*` / `claude-resident-name-mirror-latency` 红是本分支落后 develop 28 commit 所致，develop 的 `cdddf1b04`（follow CLI 2.1.346 self-adopted peer name and mirror timing）已修；本轮 `git merge develop` 后三文件单独重跑 `tests 3 / pass 3 / fail 0`。`server/shared/tests/architecture-ratchet.test.ts` 的四个 oversize 读数（本任务四个已交付生产文件的真实增行）走该文件自带的 RECORDED CHANGE 通道上调，记录写进 `server/shared/tests/architecture-ratchet.baseline.json` 的 `note`；单跑 `tests 6 / pass 6 / fail 0`。
+
 ADR-007 dark-axis: 该轴仍暗,理由:本任务只改前端 chat/composer 的 fallback 交互与文案，未运行 archguard 图层度量，任务不含架构层判据。
 
 ## Touches
 
 - tasks/chat-edit-as-new-fallback.md
+- server/shared/tests/architecture-ratchet.baseline.json
 - src/modules/chat/ChatInterface.tsx
 - src/modules/chat-composer/hooks/useChatComposerState.ts
 - src/modules/chat-session/hooks/useChatProviderState.ts
@@ -80,3 +85,4 @@ ADR-007 dark-axis: 该轴仍暗,理由:本任务只改前端 chat/composer 的 f
 - 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts:   AssertionError [ERR_ASSERTION]: the frame's title must be the transcript's own newest title byte for byte (frame=null transcript="镜像延迟标题 e4697708 latency title") [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts,server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts]
 - run_id：wk-prod-anchor
 - session_id：4123dfb0-d3f0-41fc-89f5-697473a267ed
+- 已解除（round 2, 2026-12-12）：peer-name 红随 `git merge develop`（含 `cdddf1b04`）消失；ratchet 四个 oversize 读数按 RECORDED CHANGE 上调并写进 baseline note。
