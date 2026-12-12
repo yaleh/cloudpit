@@ -2,7 +2,7 @@
 id: codebuddy-agent-teams-process-wake-unattended
 title: codebuddy Agent Teams：进程自发 wake → unattended run（依赖发出
   codebuddy.ai/turn/wake 帧的 build）
-status: ready
+status: needs-human
 labels:
   - gap
   - feature
@@ -11,6 +11,8 @@ parent: null
 children: []
 extra:
   schema: execution
+depends_on:
+  - codebuddy-agent-teams-observation-unattended
 ---
 ## Proposal
 
@@ -54,4 +56,13 @@ extra:
 
 ## 前置条件
 
-上游 codebuddy build 必须发出进程自发 wake 帧（`codebuddy.ai/turn` phase started 或等价）。当前 2.190.0 不发出；2.191.0 运行时复测被账号 429 阻断（重置 2026-12-13 12:06:31 UTC+8），静态对比未见 team/turn 发射路径变化。满足前置前保持 todo，不晋升 ready。
+上游 codebuddy build 必须发出进程自发 wake 帧（`codebuddy.ai/turn` phase started 或等价）。当前 2.190.0 不发出；2.191.0 运行时复测被账号 429 阻断（重置 2026-12-13 12:06:31 UTC+8），静态对比未见 team/turn 发射路径变化。满足前置前保持 needs-human 停车（⛔ promotion-driver 会把 todo 机械晋升 ready，所以不能用 todo 表达外部依赖）。
+
+
+## Needs-Human
+
+**2026-12-12T09:38Z — 外部依赖未满足，停车等待上游 build**
+
+- 缺的是：上游 codebuddy build 发出进程自发 wake 帧（`codebuddy.ai/turn` phase started 或等价）。当前 2.190.0 不发出；2.191.0 运行时复测被账号 429 阻断（`Quota exceeded ... 2026-12-13 12:06:31 UTC+8 重置`），静态 bundle 对比未见 team/turn 发射路径变化。
+- 结构依赖：`depends_on: codebuddy-agent-teams-observation-unattended`（本任务的 turn-fence/unattended 路径由父任务先落地）。
+- 处置：满足上述两个条件前不晋升 ready、不派发 worker；满足后由人/调度器重新 triage。
