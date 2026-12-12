@@ -65,15 +65,15 @@ DoD 读数（对 live `~/.cloudpit/auth.db` 的**副本**跑真实 `initializeDa
 - 修正：守卫改为「owner 或 journal 至少其一」（无 owner 且无 journal 才拒绝，错误码 `DSH_GHOST_ROW_REFUSED`），discovery INSERT 用 `COALESCE(@lifecycleMode, 'per-run')`。
 - 复跑：`dsh-transcript-history.test.ts` 8/8、`chat-edit-preparation.test.ts` 26/26、本任务测试 3/3 全绿；`tsc` 与 `oxlint` 无输出。
 
+落地轮（2026-12-12，合并 develop 后）：
+
+- 上一轮三条 claude peer-name 红点属 develop 基线红点（Claude Code CLI 2.1.346 行为漂移）；兄弟任务 `gap-baseline-red-claude-peer-name-namesource-auto-drift` 已以 `cdddf1b04 fix(providers): follow CLI 2.1.346's self-adopted peer name and mirror timing` 落地。
+- 本 worktree 合并 develop（`90debbb58`）后，三条基线红点全部转绿：`claude-peer-name-follows-ai-title.test.ts` 1/1、`claude-peer-name-title-guard.test.ts` 1/1、`claude-resident-name-mirror-latency.test.ts` 1/1（各自 isolated re-run，RC=0）。
+- 本任务判据与相邻判据复跑：`dsh-resident-only-db-hygiene.test.ts` 3/3、`dsh-transcript-history.test.ts` 8/8、`chat-edit-preparation.test.ts` 26/26。
+- `tsc --noEmit -p server/tsconfig.json` exit 0；anti-drift Touches 检查 5 个实际文件全部在声明内。
+- 未落地原因已消除：三条 claude peer-name 测试为既有基线红点，非本任务 delta 引入。
+
 ADR-007 暗轴读数：
 
 - L_G server-import-cycle-budget: newFileCycles=0 (16/16 pass; 新模块零 import 出边)
 - L_D server-import-cycle-budget: dirEdges=0 (同上，未新增目录边)
-
-## Blocker
-
-**2026-12-12T06:48:51.883Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts:   AssertionError [ERR_ASSERTION]: the frame's title must be the transcript's own newest title byte for byte (frame=null transcript="镜像延迟标题 8ee59ea3 latency title") [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts,server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts]
-- run_id：wk-prod-anchor
-- session_id：880459a2-22a8-4a26-a46d-f2fea37cd035
