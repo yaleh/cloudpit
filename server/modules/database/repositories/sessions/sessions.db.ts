@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
 import { getConnection } from '@/modules/database/core/index.js';
+import {
+  assertDshDiscoveryCreate, assertDshProviderBinding, resolveDshCreateLifecycleMode,
+} from '@/modules/database/repositories/sessions/dsh-session-hygiene.js';
 import { projectsDb } from '@/modules/database/repositories/sessions/projects.db.js';
 import {
   providerSessionBindingDb,
@@ -11,13 +14,9 @@ import { isEphemeralProjectPath, normalizeProjectPath } from '@/shared/utils.js'
 
 /**
  * Every provenance a recorded `permission_mode` can have, as a runtime value.
- *
- * The union (`SessionPermissionModeSource`, in `@/shared/types.js`) is the
- * definition; this is the same list in a form a program can iterate, which is
- * what lets the write gate reject an unknown source instead of storing a typo
- * no reader would ever match. The `satisfies` makes a member that is not a
- * `SessionPermissionModeSource` a compile error, so the array cannot invent a
- * provenance the rest of the app does not understand.
+ * The union in `@/shared/types.js` is the definition; the `satisfies` makes a
+ * member that is not a `SessionPermissionModeSource` a compile error, so a
+ * write gate can reject an unknown provenance instead of storing a typo.
  */
 const SESSION_PERMISSION_MODE_SOURCES: readonly string[] = [
   'explicit',
@@ -25,15 +24,7 @@ const SESSION_PERMISSION_MODE_SOURCES: readonly string[] = [
   'legacy',
 ] satisfies readonly SessionPermissionModeSource[];
 
-/**
- * Every session lifecycle mode, as a runtime value.
- *
- * The union (`HostMode`, in `@/shared/types.js`) is the definition; this is the
- * same list in a form a program can iterate, which is what lets the write gate
- * in `setSessionLifecycleMode` reject an unknown mode instead of storing it.
- * The `satisfies` makes a member that is not a `HostMode` a compile error, so
- * the array cannot invent a mode the rest of the app does not understand.
- */
+/** Every lifecycle mode as a runtime value; the `HostMode` union is the definition. */
 const SESSION_LIFECYCLE_MODES: readonly string[] = ['per-run', 'resident'] satisfies readonly HostMode[];
 
 /**
@@ -501,6 +492,10 @@ export const sessionsDb = {
     const updatedAtValue = normalizeTimestamp(updatedAt);
     const normalizedProjectPath = normalizeProjectPathForProvider(provider, projectPath);
 
+    // DSH discovery has no app-facing gateway to validate it: a row without an
+    // owner would key itself by the provider id, so the binding is required here.
+    assertDshDiscoveryCreate({ provider, providerSessionId, ownerUserId });
+
     // First, ensure the project path is recorded in the projects table,
     // since it's a foreign key in the sessions table.
     projectsDb.createProjectPath(normalizedProjectPath);
@@ -566,8 +561,8 @@ export const sessionsDb = {
       ? randomUUID()
       : providerSessionId;
     db.prepare(
-      `INSERT INTO sessions (session_id, provider, provider_session_id, user_id, custom_name, name_source, project_path, jsonl_path, isArchived, created_at, updated_at)
-       VALUES (@sessionId, @provider, @providerSessionId, @userId, @incomingName, @incomingSource, @projectPath, @jsonlPath, 0, COALESCE(@createdAt, CURRENT_TIMESTAMP), COALESCE(@updatedAt, CURRENT_TIMESTAMP))
+      `INSERT INTO sessions (session_id, provider, provider_session_id, user_id, custom_name, name_source, project_path, jsonl_path, lifecycle_mode, isArchived, created_at, updated_at)
+       VALUES (@sessionId, @provider, @providerSessionId, @userId, @incomingName, @incomingSource, @projectPath, @jsonlPath, @lifecycleMode, 0, COALESCE(@createdAt, CURRENT_TIMESTAMP), COALESCE(@updatedAt, CURRENT_TIMESTAMP))
        ON CONFLICT(session_id) DO UPDATE SET
          provider = excluded.provider,
          provider_session_id = excluded.provider_session_id,
@@ -575,6 +570,7 @@ export const sessionsDb = {
          updated_at = excluded.updated_at,
          project_path = excluded.project_path,
          jsonl_path = excluded.jsonl_path,
+         lifecycle_mode = CASE WHEN excluded.provider = 'dsh' THEN 'resident' ELSE sessions.lifecycle_mode END,
          isArchived = CASE WHEN @updatedAt IS NULL OR julianday(excluded.updated_at) > julianday(sessions.updated_at) THEN 0 ELSE sessions.isArchived END,
          custom_name = CASE WHEN ${conflictNameWins} THEN excluded.custom_name ELSE sessions.custom_name END,
          name_source = CASE WHEN ${conflictNameWins} THEN excluded.name_source ELSE sessions.name_source END`
@@ -587,6 +583,7 @@ export const sessionsDb = {
       incomingSource: nameSource,
       projectPath: normalizedProjectPath,
       jsonlPath: jsonlPath ?? null,
+      lifecycleMode: resolveDshCreateLifecycleMode(provider, undefined),
       createdAt: createdAtValue,
       updatedAt: updatedAtValue,
     });
@@ -665,7 +662,7 @@ export const sessionsDb = {
       // gateway) handed the mode in, so it is `explicit` rather than inherited.
       selection?.permissionMode ? 'explicit' : null,
       // NULL keeps the column's DB default for a caller that stated nothing.
-      selection?.lifecycleMode ?? null,
+      resolveDshCreateLifecycleMode(provider, selection?.lifecycleMode),
     );
 
     return sessionId;
@@ -710,6 +707,7 @@ export const sessionsDb = {
     const db = getConnection();
     const normalizedProjectPath = normalizeProjectPathForProvider(input.provider, input.projectPath);
 
+    assertDshProviderBinding(input);
     projectsDb.createProjectPath(normalizedProjectPath);
 
     // The watcher may already have created a row for the new transcript. Its
@@ -733,7 +731,7 @@ export const sessionsDb = {
         input.modelProviderId ?? null,
         input.permissionMode,
         input.permissionMode ? (input.modeSource ?? 'inherited') : null,
-        input.lifecycleMode,
+        resolveDshCreateLifecycleMode(input.provider, input.lifecycleMode),
         input.forkedFromSessionId,
       );
     })();
