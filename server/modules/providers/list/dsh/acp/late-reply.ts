@@ -110,3 +110,22 @@ export function settleDshLateTurn(
     // journal still holds the answer.
   }
 }
+
+/**
+ * Settles the late segment when the agent's terminal reply lands.
+ *
+ * Only a reply that belongs to the timed-out turn opens the gate: that reply
+ * IS the cancellation completing, so the bounded grace can be released early.
+ */
+export function settleLateReplyForTurn(
+  registry: DshLateTurnRegistry,
+  appSessionId: string,
+  turn: DshActiveTurn,
+  settlement: { result?: unknown; error?: Error },
+  openGate: () => void,
+): void {
+  const late = registry.take(appSessionId, turn);
+  if (!late) return;
+  openGate();
+  settleDshLateTurn(late, settlement);
+}

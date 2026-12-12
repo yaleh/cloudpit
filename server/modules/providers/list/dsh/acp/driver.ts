@@ -38,7 +38,7 @@ import {
   createDshPermissionResolvedMessage,
   normalizeDshAcpUpdate,
 } from './normalizer.js';
-import { DshLateTurnRegistry, cancelTimedOutPrompt, settleDshLateTurn } from './late-reply.js';
+import { DshLateTurnRegistry, cancelTimedOutPrompt, settleLateReplyForTurn } from './late-reply.js';
 import type { DshAcpPermissionRequest } from './permission-bridge.js';
 import {
   DEFAULT_CLOSE_REQUEST_MS,
@@ -75,7 +75,6 @@ import {
   dshCancelGraceMs,
   dshCancelledPromptRetryDelayMs,
   isDshSessionActiveError,
-  type DshActiveTurn,
   type DshResidentSession,
   type DshResidentSessionReading,
   type DshTurnOutcome,
@@ -572,7 +571,9 @@ export class DshHostDriver implements IProviderHostDriver {
         // The reply may land after the client window fired (a long turn, or the
         // cancellation completing): it settles the late segment instead of
         // being reported as an unknown id.
-        onLateReply: (settlement) => this.handleLateReply(appSessionId, turnState, settlement),
+        onLateReply: (settlement) =>
+          settleLateReplyForTurn(this.lateTurns, appSessionId, turnState, settlement,
+            () => this.sessions.get(appSessionId)?.cancelling?.settle()),
       })
         .then((result) => {
           const stopReason = isRecord(result) ? readOptionalString(result.stopReason) ?? null : null;
@@ -759,24 +760,6 @@ export class DshHostDriver implements IProviderHostDriver {
     } catch {
       // The process stop is the terminal answer; a failed close RPC is not.
     }
-  }
-
-  /**
-   * Settles the late segment when the agent's terminal reply lands; the
-   * turn-level `error`/`complete` frames the timeout already sent keep their
-   * meaning.
-   */
-  private handleLateReply(
-    appSessionId: string,
-    turn: DshActiveTurn,
-    settlement: { result?: unknown; error?: Error },
-  ): void {
-    const late = this.lateTurns.take(appSessionId, turn);
-    if (!late) return;
-    // The agent's terminal reply IS the cancellation completing: open the
-    // serialization gate now instead of waiting out the bounded grace.
-    this.sessions.get(appSessionId)?.cancelling?.settle();
-    settleDshLateTurn(late, settlement);
   }
 
   /**
