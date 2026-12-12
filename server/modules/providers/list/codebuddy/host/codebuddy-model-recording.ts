@@ -1,5 +1,6 @@
 import {
   codebuddyModelFallbackFrame,
+  createCodebuddyPermissionModeFrame,
   readCodebuddySessionSelection,
 } from '@/modules/providers/list/codebuddy/acp/codebuddy-acp-normalize.js';
 import {
@@ -7,7 +8,7 @@ import {
   type ResidentSession,
 } from '@/modules/providers/list/codebuddy/host/codebuddy-host-session-state.js';
 import type { AnyRecord, NormalizedMessage, ProviderRuntimeWriter } from '@/shared/types.js';
-import { AppError, isRecord } from '@/shared/utils.js';
+import { AppError, errorMessage, isRecord } from '@/shared/utils.js';
 
 /** Records the `models` block a `session/new` or `session/load` reply carries. */
 export type CodebuddyModelRecorder = (models: unknown) => void;
@@ -85,6 +86,23 @@ export type CodebuddyTurnSelectionResult = {
   fallback: NormalizedMessage | null;
 };
 
+/**
+ * The driver-owned seam that turns `session/set_mode`'s uninformative `{}` reply
+ * into an observable reading.
+ *
+ * `set_mode` returns no result; the ACP session is the authority, and it says
+ * what mode it now holds in `current_mode_update` / `config_option_update`.
+ * `awaitModeReadback` resolves with the first such reading pushed after the
+ * serial it is given, or null when the runtime stays silent for its window.
+ */
+export type CodebuddySelectionDeps = {
+  /**
+   * `sinceSerial` is `ResidentSession.modeConfirmSerial` immediately before the
+   * request, so a frame that arrived earlier cannot confirm it.
+   */
+  awaitModeReadback?: (sinceSerial: number) => Promise<string | null>;
+};
+
 const readNonEmptyString = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
 
@@ -121,12 +139,23 @@ function resolveAdvertisedFallback(session: ResidentSession, advertised: string[
  * Both verbs are skipped when the session already holds the requested value, so
  * the third turn naming the same model writes nothing (selection is idempotent,
  * not a per-turn echo).
+ *
+ * The mode is the runtime's fact, not the caller's: `set_mode` answers `{}`, so
+ * a successful reply is NOT acceptance. The turn waits (bounded) for the live
+ * reading the server pushes after the request and treats it as the authority —
+ * the defect this closes is a page showing `bypassPermissions` while the CLI
+ * kept asking in `default`. Two refusals make this turn terminal before its
+ * prompt is written (`CODEBUDDY_MODE_SET_FAILED` for an ACP error,
+ * `CODEBUDDY_MODE_NOT_CONFIRMED` for a readback that disagrees); the driver's
+ * dispatch catch turns either into the visible `error` + `complete` frames, so a
+ * prompt can never run in a mode the runtime did not confirm.
  */
 export async function applyCodebuddyTurnSelection(
   request: CodebuddySelectionRequest,
   session: ResidentSession,
   options: AnyRecord,
   writer: ProviderRuntimeWriter | null,
+  deps: CodebuddySelectionDeps = {},
 ): Promise<CodebuddyTurnSelectionResult> {
   const sessionId = session.sessionId;
   const requestedModel = readNonEmptyString(options.model);
@@ -172,9 +201,53 @@ export async function applyCodebuddyTurnSelection(
   }
 
   if (requestedMode !== session.permissionMode) {
-    await request('session/set_mode', { sessionId, modeId: requestedMode });
-    session.permissionMode = requestedMode;
+    // Snapshot BEFORE the request: only a reading pushed after it can confirm
+    // the switch (a frame from `session/new` must never count).
+    const sinceSerial = session.modeConfirmSerial;
     reading.modeSet = requestedMode;
+    try {
+      await request('session/set_mode', { sessionId, modeId: requestedMode });
+    } catch (error) {
+      // An ACP error is a real refusal: report it with the requested mode (the
+      // reply says only "Internal error") and fail the turn before its prompt.
+      console.error(
+        `[codebuddy] ACP set_mode rejected session=${session.appSessionId} `
+          + `requested=${requestedMode} :: ${errorMessage(error)}`,
+      );
+      throw new AppError(
+        `CodeBuddy rejected permission mode "${requestedMode}": ${errorMessage(error)}`,
+        { code: 'CODEBUDDY_MODE_SET_FAILED', statusCode: 502, details: { requestedMode } },
+      );
+    }
+    const confirmed = deps.awaitModeReadback
+      ? await deps.awaitModeReadback(sinceSerial)
+      : null;
+    if (confirmed !== null && confirmed !== requestedMode) {
+      // The agent accepted the verb but kept the old mode. Record the runtime's
+      // answer (the reading already holds it) and make the disagreement visible
+      // instead of running the prompt in the mode the user did not ask for.
+      console.error(
+        `[codebuddy] ACP set_mode not honoured session=${session.appSessionId} `
+          + `requested=${requestedMode} live=${confirmed}`,
+      );
+      writer?.send(createCodebuddyPermissionModeFrame({
+        sessionId: session.appSessionId,
+        modeId: confirmed,
+        permissionMode: confirmed,
+      }));
+      throw new AppError(
+        `CodeBuddy did not switch to permission mode "${requestedMode}" `
+          + `(the runtime reports "${confirmed}"); refusing to run the turn unconfirmed.`,
+        {
+          code: 'CODEBUDDY_MODE_NOT_CONFIRMED',
+          statusCode: 409,
+          details: { requestedMode, liveMode: confirmed },
+        },
+      );
+    }
+    // The readback is the authority. Only a silent runtime falls back to the
+    // requested value — silence is unmeasured, not proof of a wrong mode.
+    session.permissionMode = confirmed ?? requestedMode;
   }
 
   return reading;

@@ -168,6 +168,69 @@ export function readCodebuddyAvailableCommands(
   return readAcpAvailableCommands(update);
 }
 
+/**
+ * Reads the live permission mode a control-plane update reports.
+ *
+ * Two measured 2.190.0 frames can carry it (§2.4): `current_mode_update` names
+ * the new mode directly (`{currentModeId}`), and `config_option_update` repeats
+ * the `session/new` `configOptions` array whose mode option carries the current
+ * value. `session/set_mode` itself is answered with `{}`, so these frames — not
+ * the verb's reply — are the authority on which mode the ACP session really
+ * holds; the same reading is what a mismatch warning is derived from.
+ *
+ * `null` means "this is not a mode frame" (or it carried no usable value), so
+ * the driver can call it for every update. Consumed by
+ * `codebuddy-host-driver.ts` (recording the live reading) and
+ * `codebuddy-model-recording.ts` (confirming a turn's `set_mode`).
+ */
+export function readCodebuddyAcpCurrentMode(update: CodebuddyAcpUpdate): string | null {
+  if (update.sessionUpdate === 'current_mode_update') {
+    return readString(update, 'currentModeId');
+  }
+  if (update.sessionUpdate !== 'config_option_update') {
+    return null;
+  }
+  const options = Array.isArray(update.configOptions) ? update.configOptions : [];
+  for (const entry of options) {
+    if (!isRecord(entry)) continue;
+    if (entry.id !== 'mode' && entry.category !== 'mode') continue;
+    const current = readString(entry, 'currentValue');
+    if (current) {
+      return current;
+    }
+  }
+  return null;
+}
+
+/**
+ * The live-mode frame the client's mismatch warning reads.
+ *
+ * Shape-identical to agy's `createAgyPermissionModeFrame`: a `status` control
+ * frame (never a transcript row) carrying both halves of the identity — the ACP
+ * id and the app's word for it — so the page can compare the runtime's mode
+ * with the one it displays and explain a disagreement instead of silently
+ * showing the recorded mode. CodeBuddy uses one vocabulary for both fields, but
+ * the two fields stay separate to match the shared frame shape.
+ *
+ * Emitted by `codebuddy-host-driver.ts` when an unsolicited readback changes the
+ * live reading, and by `codebuddy-model-recording.ts` when a turn's requested
+ * mode was not the one the runtime confirmed.
+ */
+export function createCodebuddyPermissionModeFrame(options: {
+  sessionId: string;
+  modeId: string;
+  permissionMode: string;
+}): NormalizedMessage {
+  return createNormalizedMessage({
+    provider: PROVIDER,
+    sessionId: options.sessionId,
+    kind: 'status',
+    status: 'permission_mode',
+    modeId: options.modeId,
+    permissionMode: options.permissionMode,
+  });
+}
+
 /** One model id a `session/new` / `session/load` reply advertises. */
 export type CodebuddyAdvertisedModel = { id: string; name?: string };
 
