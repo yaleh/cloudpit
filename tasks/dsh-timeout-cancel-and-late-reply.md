@@ -61,6 +61,8 @@ extra: {}
 
 2026-12-12 合并 develop（含 `dsh-acp-shared-connection-base`）后重跑：host 改为继承共享 `AcpConnectionBase`，保留逻辑落在其 `settleReply` / `abandonPending` seam 上；prompt 默认窗口是进度感知 watchdog（idle/ceiling），显式 `timeoutMs` 仍走固定 timer，两条路径都保留 id。`dsh-permission-bridge.test.ts` 10 pass / 0 fail（`unit-ac-criteria.tap` 已按合并后代码刷新）；同批 `dsh-contract` / `dsh-resident-acp` / `dsh-settings` / `dsh-transcript-history` / `dsh-read-facets` 61 pass / 0 fail；`npx tsc --noEmit -p server/tsconfig.json` exit 0。判据中 timeout 行的文案改为 watchdog 的真实读数 `made no progress for 500ms (idle window)`，并同时断言机器码 `DSH_ACP_REQUEST_TIMEOUT`（driver 分支依赖该码，文案不是契约）。
 
+2026-12-12 修复上一轮 suite 红（oversize ratchet `driver.ts 841→845`）：把 `handleLateReply` 的结算从 driver 抽到 `late-reply.ts` 的 `settleLateReplyForTurn`（driver 传入注册表、turn 与开闸回调），`driver.ts` 841→828，回到已提交基线 841 以下且不调基线；行为不变。复核：`architecture-ratchet.test.ts` 6 pass / 0 fail（`oversizeFiles` 无 driver.ts 违规）、`dsh-permission-bridge.test.ts` 10 pass / 0 fail、`dsh-contract`/`dsh-resident-acp`/`dsh-transcript-history`/`dsh-read-facets` 48 pass / 0 fail、`npx tsc --noEmit -p server/tsconfig.json` exit 0。
+
 真实 DSH 证据（`docs/evidence/.../README.md`、`long-turn-*.ndjson/json`、`long-turn-journal-tail.ndjson`）：真实 `@deepseek-ai/dsh@0.2.2-rc.5` + 真实 user-1 litellm profile，120000ms 窗口，agent 停在 `sleep 150` 的 bash 工具里；+121483ms 本地超时，inbound 记录无 id 的 `session/cancel`，随后 agent 的终帧 `{"id":3,"result":{"stopReason":"cancelled"}}` 落到保留 id；超时后的 `tool_result` 与 `#late` 的 `stream_end` 写回 writer；进程存活；journal `turn/end` seq 22（`aborted`）。
 
 未执行（如实披露，不计为已达成）：DoD 的隔离实例 + 浏览器截图臂未跑。真实 agent 遵守 `session/cancel`，超时后只剩被中止的工具/思考帧，无法用真实模型稳定产出「自然结束的完整 late prose 答案」；该 prose 路径由确定性 fake 判据覆盖，真实臂覆盖保留 id / 可观测定理。
@@ -76,3 +78,4 @@ extra: {}
 - 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/modules/providers/list/dsh/acp/driver.ts 841→845 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
 - run_id：wk-prod-anchor
 - session_id：b9c8a527-ad51-46f7-a606-7ae90d0191ec
+- 2026-12-12 已修复：`driver.ts` 回到 828 行（结算逻辑抽到 `late-reply.ts`），本地 `architecture-ratchet.test.ts` 已绿。
