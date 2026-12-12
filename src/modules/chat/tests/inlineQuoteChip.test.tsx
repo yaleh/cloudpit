@@ -345,8 +345,14 @@ describe('locale key sets', () => {
   // `resident.diagnostics.*` identifiers block to every locale (task
   // gap-unified-session-address-surface); the pin still catches any later
   // accidental add.
-  const EN_KEY_SET_DIGEST = '74ec4aa4999f32ea729b035707067910e7a599b8a6218cd973ca289b423b2072';
-  const ZH_KEY_SET_DIGEST = '19cb45acc65ae75f70ec18a13376cb58166318d019c4e5d1ceb3522779e45aa2';
+  // Re-measured again on 2026-12-12 for develop commit 21dfd2e31 (fix(i18n):
+  // stop the ready sentence leaking {{provider}}), which collapsed the
+  // `providerSelection.readyPrompt` provider map into one leaf template in all
+  // 12 locales; that commit pinned the token contract but did not re-measure
+  // this key-set digest, so develop itself redded here. The value changes only
+  // because the map's eight sub-keys became one leaf — no new block was added.
+  const EN_KEY_SET_DIGEST = 'c62d1fd0b29313c01db31007202137d334813ea4df42668607f2870e9de609e8';
+  const ZH_KEY_SET_DIGEST = 'f951962fcf12187a3799ba7ea59e6112a3de0e8402bd3c8aa55cdc0e6ab7bc00';
   it('keeps the en and zh-CN key sets unchanged', () => {
     assert.equal(digestOf(enChat), EN_KEY_SET_DIGEST, 'en key set unchanged');
     assert.equal(digestOf(zhChat), ZH_KEY_SET_DIGEST, 'zh-CN key set unchanged');
