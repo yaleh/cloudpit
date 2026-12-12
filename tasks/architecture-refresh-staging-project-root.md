@@ -48,7 +48,7 @@ extra:
 
 **AC3（端到端作业）**：job `state=succeeded exitCode=0 error=null`；spawn argv = `node .../archguard/dist/cli/index.js analyze -s <tmp>/src --lang typescript -f json --work-dir <tmp>/.archguard-staging-archguard-mxkdz2f8-e89p1r`；`--work-dir` 的父目录 = `<tmp>`（project root）。发布 manifest 无 true flag。
 
-**AC4（ignore 规则）**：`git check-ignore -v .archguard-staging-probe` → `.gitignore:158:.archguard-staging-*	.archguard-staging-probe`（exit 0）；`mkdir .archguard-staging-probe && git status --porcelain | grep -c ".archguard-staging-probe"` → `0`；随后删除目录。（模式不带尾部 `/`，否则 `check-ignore` 对尚不存在的路径名不命中。）
+**AC4（ignore 规则）**：`git check-ignore -v .archguard-staging-probe` → `.gitignore:158:.archguard-staging-*\t.archguard-staging-probe`（exit 0）；`mkdir .archguard-staging-probe && git status --porcelain | grep -c ".archguard-staging-probe"` → `0`；随后删除目录。（模式不带尾部 `/`，否则 `check-ignore` 对尚不存在的路径名不命中。）
 
 **AC5（相邻判据 + typecheck）**：`refreshRoutes.test.ts refresh-duplicates.test.ts` → `tests 7 / pass 7 / fail 0`；`npm run typecheck` → 三条 tsc 全绿，`TYPECHECK_EXIT=0`。
 
@@ -65,6 +65,8 @@ extra:
 **DoD (c) 浏览器 DOM 读数**：headless Chromium 打开真实会话 `082b9c0a-94d3-4067-a7c0-de496b0b104c`（标题「我注意到本项目在 agy 的会话中的每次 assistant」，transcript 提到 `ProviderSelectionEmptyState`）的独立 Architecture 页 `http://127.0.0.1:3001/session/082b9c0a-94d3-4067-a7c0-de496b0b104c/architecture`。读数：`[data-architecture-panel]` 存在；`[data-architecture-empty]` 不存在；body 不含 "No nodes to draw"；`[data-architecture-unresolved]` = `"0"`；readout = `Showing 38 (38 functions) · 38 related`；SVG 内有 72 个 rect / 68 个 text（即实际画出的实体节点）。服务端同一请求 `entityNodes=38 entityTotal=38`，`unresolved.files=0 / unresolved.identifiers=0`，且目标实体 id `93e0a992/modules/chat/transcript/ProviderSelectionEmptyState.tsx.ProviderSelectionEmptyState` 在被画出的 38 节点集合中。截图：`/data/home/yale/work/claudecodeui/.archguard/arch-standalone-2026-12-12.png`。说明：面板默认元素过滤只开 UML 结构类（function 关闭），首屏 class 视图为空是既有默认过滤、不是本缺陷；通过 `Filter → 43 functions` 打开 function 后即画出 38 个实体节点（unresolved 始终为 0）。
 
 **DoD (e)**：真实刷新成功，(e) 的还原分支不适用；备份保留在 `.archguard/query.backup-2026-12-12T12-26-28-577Z`。
+
+**2026-12-12 续跑（exited-not-landed 之后；suite 的两条红都是 develop 自带回归）**：上一轮 suite 红的两条都不在本任务 delta 内，而且 develop 自身已经红。`fbd77367e`（2026-12-12 20:13:40，test(ui-scenario): give the runner a reading for the ready sentence）给 `src/modules/ui-scenario/scenarioSurface.ts` 加了 9 行（799→802）却没有更新 `server/shared/tests/architecture-ratchet.baseline.json` 的 oversize 基线；`21dfd2e31`（2026-12-12 20:13:31，fix(i18n): stop the ready sentence leaking {{provider}}）把 `providerSelection.readyPrompt` 的 8 个子键折叠为一个叶子键却没有重测 `src/modules/chat/tests/inlineQuoteChip.test.tsx` 的 EN/ZH_KEY_SET_DIGEST。本任务的提交从未触碰这两个文件（原 `git diff --name-only develop...HEAD` 只有 `.gitignore`、`refresh-publish.ts`、`refreshJob.test.ts`），且 develop 与本分支的合并基之后只有一条任务注释提交——两条红是 develop-wide 的 pin/census 未重测，不是本任务的改动。为了让 fan-in 的全量 suite 能在本分支上变绿（否则本任务与后续任务都无法落地），按 ratchet 自己的 RECORDED CHANGE 程序把 `scenarioSurface.ts` 以当前实测 802 登记进 oversize 基线（note 写清是 stale-census re-sync、不是本任务的增长），并按既有做法重测两个 locale key-set digest（注释写清是 21dfd2e31 的键折叠、不是新增 key block）。修复后单跑：`server/shared/tests/architecture-ratchet.test.ts` → `tests 6 / pass 6 / fail 0 / skipped 0`；`src/modules/chat/tests/inlineQuoteChip.test.tsx` → `5 passed (5)`。`## Touches` 同步增加这两个文件，故本任务 final diff 为 5 个代码/配置/基线文件 + 任务文件，全部在 Touches 内。
 
 ## DoD
 
@@ -86,11 +88,14 @@ extra:
 - server/modules/architecture/tests/refreshJob.test.ts
 - .gitignore
 - tasks/architecture-refresh-staging-project-root.md
+- server/shared/tests/architecture-ratchet.baseline.json
+- src/modules/chat/tests/inlineQuoteChip.test.tsx
 
 ## Blocker
 
-**2026-12-12T12:37:31.255Z — worker 未落地（exited-not-landed）**
+**2026-12-12T12:48:29.866Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: # fail 1
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/ui-scenario/scenarioSurface.ts 基线外→802 — 基线外的文件不得超过 800 行 [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/shared/tests/architecture-ratchet.test.ts,src/modules/chat/tests/inlineQuoteChip.test.tsx]
 - run_id：wk-prod-anchor
-- session_id：699f13a1-f923-46f8-b06c-0adffd9fd110
+- session_id：8f576309-b57e-4c72-b68f-78361efa88fd
+- 续跑处理：见上「2026-12-12 续跑」段；两条红已按 RECORDED CHANGE / digest re-measure 修复并单跑转绿，Touches 已同步。
