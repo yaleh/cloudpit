@@ -1510,8 +1510,9 @@ function ChatInterface({
             // server stamped with an anchor can be replaced, and any other row
             // still offers the explicit "edit as new message" fallback. Both
             // callbacks are supplied whenever the matrix has answered, so a
-            // provider whose editing is real (agy: only its first prompt) does
-            // not lose the fallback on the rows it cannot rewind.
+            // provider whose editing is real (agy: every typed prompt is an
+            // anchor after the Phase 2 fork/projection) does not lose the
+            // fallback on the inbound rows it cannot rewind.
             onEditAsNewMessage={
               providerCapabilitiesLoaded && !isProcessing ? beginEditAsNewMessage : undefined
             }

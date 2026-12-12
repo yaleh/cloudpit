@@ -1,6 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import net from 'node:net';
+import os from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
@@ -966,6 +967,13 @@ const SPEC_BUDGET_MS: Record<string, number> = {
   // text + tool row that turn draws. Sibling shape (`agy-permission.spec.ts`): 120_000 keeps
   // the same ~5x headroom over a quiet whole-invocation reading.
   'agy-provider-select.spec.ts': 120_000,
+  // The agy edit-and-resend criterion: onboarding + project creation, THREE real agy 1.5.30 turns
+  // through the shipped resident ACP driver, then two edits — the second prompt forks at the previous
+  // turn, the first detaches to a fresh conversation — plus reload readings before and after. It is a
+  // real-model timeline (the gateway route measured ~1-2 s per turn on this host), so it does not fit
+  // the 55 s single-file default. 300_000 leaves room for three turns, two forks, three reloads and the
+  // browser boot; the sibling real-model CodeBuddy criterion is the 240_000 precedent.
+  'agy-edit-and-resend.spec.ts': 300_000,
   // The CodeBuddy edit-and-resend criterion: onboarding + project creation, THREE real resident
   // turns against the operator's signed-in CLI, then two edits — each closes the resident host, runs
   // a short-lived stream-json control process (one prime model turn), rewinds, truncates the
@@ -2682,6 +2690,94 @@ const agyProviderSelectSelection = selectedSpecFiles().includes(AGY_PROVIDER_SEL
 /** Either agy browser criterion needs the stand-in CLI and the seeded credential. */
 const agySelection = agyPermissionSelection || agyProviderSelectSelection;
 
+/**
+ * The agy edit-and-resend criterion (Phase 2 frontend).
+ *
+ * It is a REAL-CLI criterion: the measured promise is that the operator's
+ * installed `agy 1.5.30` forks the conversation at the previous turn and that
+ * the reloaded transcript is the projected prefix. Faking that would prove the
+ * fixture, not the product. One server cannot be both the unmodified stand-in
+ * (the sibling agy criteria) and the real CLI, so when a full-tree run also
+ * selects a stand-in criterion this file is skipped rather than fed the fake:
+ * the criterion's own named invocation is the one that measures the product.
+ */
+const AGY_EDIT_SPEC = 'agy-edit-and-resend.spec.ts';
+const agyEditNamed = selectedSpecFiles().includes(AGY_EDIT_SPEC);
+const agyEditSelection = agyEditNamed && !agySelection;
+
+/** The project the edit criterion creates; its own, like every spec's. */
+const AGY_EDIT_WORKSPACE = path.join(dataDir, 'agy-edit-and-resend-workspace');
+/** The measured credential + settings tree the real CLI reads under the isolated HOME. */
+const AGY_EDIT_CLI_ROOT = path.join(dataDir, '.gemini', 'antigravity-cli');
+/** The configured gateway profile (and its write-only secret) the live host routes through. */
+const AGY_EDIT_CLOUD_CONFIG = path.join(dataDir, '.config', 'cloudpit');
+/** The checked-in stand-in, spawned DIRECTLY by the spec for the no-fork negative control. */
+const AGY_EDIT_FAKE_SOURCE = path.join(CONFIG_DIR, 'e2e', 'support', 'agy-fake-acp.mjs');
+
+/**
+ * Copies the operator's signed-in agy surface into the isolated HOME.
+ *
+ * `HOME` is the run's data directory, so the real `agy` child resolves its
+ * OAuth token and its profiles document from here. Both are COPIES: nothing is
+ * ever written back to the operator's tree. The gateway profile's secret is
+ * what makes the measured turn reachable — the official OAuth route's quota is
+ * an external resource, so the criterion prefers the configured local gateway
+ * route (the live host's own).
+ *
+ * The profile document is copied verbatim; the workspace is not added to
+ * `trustedWorkspaces` because the resident launch runs in the composer's
+ * `acceptEdits`-mapped mode and the benchmark prompts call no tools.
+ */
+const seedAgyEditSelection = () => {
+  fs.mkdirSync(AGY_EDIT_WORKSPACE, { recursive: true });
+
+  const copyTreeFile = (from: string, to: string) => {
+    if (!fs.existsSync(from)) return;
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.copyFileSync(from, to);
+  };
+
+  // The signed-in token and the CLI's own settings (model / trusted workspaces).
+  const sourceCliRoot = path.join(os.homedir(), '.gemini', 'antigravity-cli');
+  copyTreeFile(
+    path.join(sourceCliRoot, 'antigravity-oauth-token'),
+    path.join(AGY_EDIT_CLI_ROOT, 'antigravity-oauth-token'),
+  );
+  copyTreeFile(
+    path.join(sourceCliRoot, 'installation_id'),
+    path.join(AGY_EDIT_CLI_ROOT, 'installation_id'),
+  );
+  const settingsPath = path.join(AGY_EDIT_CLI_ROOT, 'settings.json');
+  if (!fs.existsSync(settingsPath)) {
+    fs.writeFileSync(
+      settingsPath,
+      `${JSON.stringify({
+        model: 'Gemini 4 Hydrogen (High)',
+        trustedWorkspaces: [AGY_EDIT_WORKSPACE],
+      })}\n`,
+      'utf8',
+    );
+  }
+
+  // The gateway profile document and every secret it names. The reader resolves
+  // `<settings-dir>/agy.secrets/<id>.key` when `secretFile` is blank.
+  const sourceCloudConfig = path.join(os.homedir(), '.config', 'cloudpit');
+  copyTreeFile(
+    path.join(sourceCloudConfig, 'agy.settings.json'),
+    path.join(AGY_EDIT_CLOUD_CONFIG, 'agy.settings.json'),
+  );
+  const sourceSecrets = path.join(sourceCloudConfig, 'agy.secrets');
+  if (fs.existsSync(sourceSecrets)) {
+    fs.mkdirSync(path.join(AGY_EDIT_CLOUD_CONFIG, 'agy.secrets'), { recursive: true });
+    for (const entry of fs.readdirSync(sourceSecrets)) {
+      copyTreeFile(
+        path.join(sourceSecrets, entry),
+        path.join(AGY_EDIT_CLOUD_CONFIG, 'agy.secrets', entry),
+      );
+    }
+  }
+};
+
 /** The project the criterion's new session is created under; its own, like every spec's. */
 const AGY_PERMISSION_WORKSPACE = path.join(dataDir, 'agy-permission-workspace');
 /** The per-run criterion's own workspace (see the permission one's note). */
@@ -3287,6 +3383,9 @@ if (isDataDirOwner) {
   if (agySelection) {
     seedAgySelection();
   }
+  if (agyEditSelection) {
+    seedAgyEditSelection();
+  }
   seedMobileLayoutWorkspace();
   seedWorkSegmentTranscript();
   seedForkAnchorTranscript();
@@ -3747,6 +3846,19 @@ process.env.QUAY_E2E_CODEX_HOLD_MARKER = CODEX_FAKE_HOLD_MARKER;
 process.env.QUAY_E2E_AGY_READINGS = AGY_FAKE_READINGS;
 process.env.QUAY_E2E_AGY_WORKSPACE = AGY_PERMISSION_WORKSPACE;
 process.env.QUAY_E2E_AGY_SELECT_WORKSPACE = AGY_PROVIDER_SELECT_WORKSPACE;
+// Published for the agy edit-and-resend criterion. `MODE` tells the spec whether this run may measure
+// the real CLI (`real`), must skip because the shared server carries the stand-in (`skip`), or is not
+// this criterion's invocation at all (`off`). The fake source path is what its no-fork negative-control
+// leg spawns directly — never on the server's PATH.
+process.env.QUAY_E2E_AGY_EDIT_WORKSPACE = AGY_EDIT_WORKSPACE;
+// `MODE` is selection-derived, and a Playwright WORKER re-evaluates this file with a different argv
+// (the worker's own), where the named-spec reading falls back to the whole tree. Publishing the main
+// process's answer only keeps that fallback from relabelling a named real-CLI run as a skip.
+if (process.env.TEST_WORKER_INDEX === undefined) {
+  process.env.QUAY_E2E_AGY_EDIT_MODE = agyEditSelection ? 'real' : (agyEditNamed ? 'skip' : 'off');
+}
+process.env.QUAY_E2E_AGY_EDIT_FAKE_SOURCE = AGY_EDIT_FAKE_SOURCE;
+process.env.QUAY_E2E_AGY_EDIT_CLI_ROOT = AGY_EDIT_CLI_ROOT;
 // The criterion that watches the dock degrade needs to see the server's beat and its silence budget
 // inside one gate. Only this selection shortens them, and only on the *server*: the client reads the
 // numbers the server announces in its hello, so the spec itself carries no threshold literal.

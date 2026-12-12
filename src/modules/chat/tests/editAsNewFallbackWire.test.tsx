@@ -26,7 +26,7 @@ import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import { resetChatDrafts } from '@/shared/api/chatDrafts';
 import { resetUserPreferences, writeUserPreference } from '@/shared/settings/userSettings';
-import type { ChatMessage, Project, ProjectSession } from '@/shared/types';
+import type { ChatMessage, Project, ProjectSession, ServerEvent } from '@/shared/types';
 
 const PROJECT: Project = {
   projectId: 'project-agy',
@@ -36,12 +36,14 @@ const PROJECT: Project = {
 
 const SESSION: ProjectSession = { id: 'session-dsh' };
 const CODEBUDDY_SESSION: ProjectSession = { id: 'session-codebuddy', __provider: 'codebuddy' };
+const AGY_SESSION: ProjectSession = { id: 'session-agy', __provider: 'agy' };
 
 /**
  * The capability matrix, stubbed rather than fetched. dsh is a measured
- * no-rewind provider (its ACP surface has no fork/edit facet); codebuddy is the
- * true-rewind control. agy is deliberately NOT used here: Phase 1 made its first
- * prompt editable, so it is no longer a pure fallback provider.
+ * no-rewind provider (its ACP surface has no fork/edit facet); codebuddy and
+ * agy are true-rewind providers. Phase 2 makes every agy prompt an anchor, so
+ * agy is a positive control here as well as the provider whose failed
+ * replacement this file pins.
  */
 const CAPABILITIES = {
   providers: [
@@ -61,11 +63,25 @@ const CAPABILITIES = {
       supportsSessionForking: false,
       supportsEffort: false,
     },
+    {
+      provider: 'agy',
+      permissionModes: ['acceptEdits', 'default', 'plan'],
+      defaultPermissionMode: 'acceptEdits',
+      supportsMessageEditing: true,
+      supportsSessionForking: false,
+      supportsEffort: false,
+    },
   ],
 };
 
 const state = vi.hoisted(() => ({
   sent: [] as Array<Record<string, unknown>>,
+  /**
+   * The frame listener the composer's delivery machine installed. The failure
+   * leg hands it a `protocol_error`, which is exactly how the shipped gateway
+   * refuses a replacement (`EDIT_NOT_SUPPORTED`, `EDIT_REWIND_FAILED`, …).
+   */
+  listeners: [] as Array<(event: ServerEvent) => void>,
 }));
 
 const okJson = (data: unknown) => Promise.resolve({
@@ -137,6 +153,12 @@ const renderWiredChat = async (session: ProjectSession | null, provider: string)
       addMessage: () => undefined,
       setIsUserScrolledUp: () => undefined,
       setPendingPermissionRequests: providerState.setPendingPermissionRequests,
+      subscribe: (listener: (event: ServerEvent) => void) => {
+        state.listeners.push(listener);
+        return () => {
+          state.listeners = state.listeners.filter((entry) => entry !== listener);
+        };
+      },
     });
     return { providerState, composerState };
   }, { initialProps: { selectedSession: session } });
@@ -153,6 +175,7 @@ beforeEach(() => {
   resetUserPreferences();
   resetChatDrafts();
   state.sent = [];
+  state.listeners = [];
 });
 
 afterEach(() => {
@@ -243,4 +266,70 @@ test('positive control: a true anchored edit still sends chat.edit-send', async 
   // the fallback through this path.
   assert.equal(state.sent[0].type, 'chat.edit-send');
   assert.equal(state.sent[0].anchorId, 'cb-row-u1');
+});
+
+test('agy: a refused chat.edit-send keeps the draft and the anchor, and the retry stays an edit', async () => {
+  const { result } = await renderWiredChat(AGY_SESSION, 'agy');
+  await waitFor(() => {
+    assert.equal(result.current.providerState.provider, 'agy');
+    assert.equal(result.current.providerState.supportsMessageEditing, true);
+    assert.equal(result.current.providerState.providerCapabilitiesLoaded, true);
+  });
+
+  await act(async () => {
+    result.current.composerState.beginEditMessage({
+      ...USER_MESSAGE,
+      transcriptAnchorId: 'agy-user-2',
+    } as ChatMessage);
+  });
+  assert.equal(result.current.composerState.editingAnchorId, 'agy-user-2');
+
+  await act(async () => {
+    await result.current.composerState.handleSubmit({ preventDefault: () => undefined } as never);
+  });
+  await waitFor(() => {
+    assert.equal(state.sent.length, 1);
+  });
+  assert.equal(state.sent[0].type, 'chat.edit-send', 'the first press is a replacement');
+
+  // The server refuses the replacement — a fork/version/profile failure is
+  // reported as a `protocol_error`, and its `history_truncated` never arrives.
+  // The composer must keep everything the retry needs.
+  await act(async () => {
+    for (const listener of state.listeners) {
+      listener({
+        kind: 'protocol_error',
+        sessionId: AGY_SESSION.id,
+        code: 'EDIT_NOT_SUPPORTED',
+        error: 'agy cannot fork this message',
+      } as unknown as ServerEvent);
+    }
+  });
+  await waitFor(() => {
+    assert.equal(result.current.composerState.sendFailed, true);
+  });
+  assert.equal(result.current.composerState.input, 'the original question', 'the draft survives the refusal');
+  assert.equal(
+    result.current.composerState.editingAnchorId,
+    'agy-user-2',
+    'the replacement anchor survives the refusal, so a retry is still an edit',
+  );
+
+  await act(async () => {
+    await result.current.composerState.handleSubmit({ preventDefault: () => undefined } as never);
+  });
+  await waitFor(() => {
+    assert.equal(state.sent.length, 2);
+  });
+
+  // The discriminating reading: the retry replaces the same message. An
+  // implementation that quietly dropped the anchor would send `chat.send` here
+  // and leave the original turn (and everything after it) in place.
+  assert.equal(state.sent[1].type, 'chat.edit-send');
+  assert.equal(state.sent[1].anchorId, 'agy-user-2');
+  assert.equal(
+    state.sent.some((frame) => frame.type === 'chat.send'),
+    false,
+    'a refused edit must never degrade into a new-message send',
+  );
 });

@@ -972,6 +972,12 @@ export function useChatComposerState({
         return;
       }
 
+      // The anchor this frame is replacing, captured before the successful
+      // send retires it. A refused replacement must come back to this state so
+      // a retry stays a replacement; clearing it would turn the next press into
+      // an ordinary `chat.send` that leaves the original turn in place.
+      const replacingAnchorId = editingAnchorId;
+
       // Watch this send to its answer. The first frame the server addresses to
       // the session settles it delivered — the composer clears and the marked
       // turn stands. The deadline with nothing said settles it failed — the
@@ -986,6 +992,13 @@ export function useChatComposerState({
         }
         setSendFailed(true);
         onSessionIdle?.(targetSessionId);
+        // A failed edit is still an edit. The server refused the replacement
+        // (`EDIT_NOT_SUPPORTED`, `EDIT_REWIND_FAILED`, `ANCHOR_NOT_FOUND`, …)
+        // and left the binding untouched, so the composer keeps the anchor and
+        // the retry emits `chat.edit-send` again — never a new `chat.send`.
+        if (replacingAnchorId) {
+          setEditingAnchorId(replacingAnchorId);
+        }
         if (optimisticRowId) {
           markUserTurnUndelivered?.(optimisticRowId);
           undeliveredTurnRef.current = { id: optimisticRowId, text: currentInput };
