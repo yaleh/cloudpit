@@ -53,3 +53,11 @@ M3 已实现 `DshTranscriptHistoryProvider`（`sessions/session-synchronizer.ts:
 - AC4: all DSH tests 70 (69 pass, 1 skipped real-credential arm); sibling read/history regression set 113/113 (`agy-read-facets`, `claude-sessions`, `codebuddy-read-facets`, `codex-sessions`, `provider-attachment-history`, `session-history-cache.service`, `sessions-details`, `sessions.service`); `architecture-ratchet` 6/6 pass; `npm run typecheck` exit 0 (client + server + scripts).
 - AC5: negative-control test constructs the M1 `DshSessionsProvider` on the same indexed session: `fetchHistory` answers total 0 / 0 messages, the shipped facet answers 6, and both the total assertion and the rendered-message assertion throw under the swapped facet.
 - Boundary: the real-page run reuses a persisted real-DSH transcript, so it exercises the read face end to end without a model credential; it does not create a new DSH turn.
+
+## Blocker
+
+**2026-12-12T05:51:53.123Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts:   AssertionError [ERR_ASSERTION]: the frame's title must be the transcript's own newest title byte for byte (frame=null transcript="镜像延迟标题 15ba1c7d latency title") [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts,server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts]
+- run_id：wk-prod-anchor
+- session_id：66161d4e-29c8-4ceb-aa0c-1d3ee9d65608
