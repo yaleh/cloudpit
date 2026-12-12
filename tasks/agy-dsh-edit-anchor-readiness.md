@@ -25,3 +25,10 @@ codebuddy 的编辑重发有隐藏 CLI 控制面（`--resume-session-at` / `--re
 ## DoD
 
 贴 agy/dsh 的 CLI/ACP 实测命令与输出、journal 行样本、结论（支持/不支持 rewind）与截图；不接受「按钮出现」作为达成。
+
+## Touches
+
+- tasks/agy-dsh-edit-anchor-readiness.md
+- server/modules/providers/list/agy/acp/agy-acp-connection.ts
+- server/modules/providers/list/agy/host/agy-host-driver.provider.ts
+- server/modules/websocket/services/dispatch/chat-edit-preparation.service.ts
