@@ -1,0 +1,72 @@
+2026-12-10T19:16:55.402Z No .env file found or error reading it: ENOENT: no such file or directory, open '/data/home/yale/work/claudecodeui-worktrees/codebuddy-request-ceiling-and-busy/.env'
+2026-12-10T19:16:55.510Z voice.capture mode=off
+2026-12-10T19:16:55.511Z voice.capture.raw enabled=0
+2026-12-10T19:16:55.511Z voice.capture dir=/data/home/yale/work/claudecodeui-worktrees/codebuddy-request-ceiling-and-busy/tmp/cb-ceiling-real/run-1796930215060/cloudpit/voice-capture
+2026-12-10T19:16:55.511Z voice.data dir=/data/home/yale/work/claudecodeui-worktrees/codebuddy-request-ceiling-and-busy/tmp/cb-ceiling-real/run-1796930215060/cloudpit/voice-data
+2026-12-10T19:16:55.511Z sensevoice engine: unavailable (SENSEVOICE_MODEL_DIR is not set, so this deployment has no SenseVoice weights to load.)
+2026-12-10T19:16:55.512Z voice client assets: unavailable (no model directory configured)
+2026-12-10T19:16:55.628Z SERVER_PORT from env: 16625
+2026-12-10T19:16:55.633Z voice.realtime.log dir=/data/home/yale/work/claudecodeui-worktrees/codebuddy-request-ceiling-and-busy/tmp/cb-ceiling-real/run-1796930215060/cloudpit/voice-realtime-log
+2026-12-10T19:16:55.633Z voice.realtime.capture dir=/data/home/yale/work/claudecodeui-worktrees/codebuddy-request-ceiling-and-busy/tmp/cb-ceiling-real/run-1796930215060/cloudpit/voice-realtime-capture mode=off
+2026-12-10T19:16:55.636Z [MCP] gateway not mounted at /mcp (MCP_ENABLED is unset)
+2026-12-10T19:16:55.636Z [MCP] oauth metadata not mounted (MCP OAuth is disabled)
+2026-12-10T19:16:55.748Z Database schema applied
+2026-12-10T19:16:55.750Z Running migration: Adding service_profile_id column to sessions table
+2026-12-10T19:16:55.815Z Database migrations completed successfully
+2026-12-10T19:16:55.819Z Web Push notifications configured
+2026-12-10T19:16:55.820Z [36m[INFO][0m Using Claude Agents SDK for Claude integration
+2026-12-10T19:16:55.820Z 
+2026-12-10T19:16:55.820Z [36m[INFO][0m To run in production mode, go to http://localhost:16625
+2026-12-10T19:16:55.820Z [36m[INFO][0m To run in development mode with hot-module replacement, go to http://localhost:5173
+2026-12-10T19:16:55.824Z [observation.sessionDigest] 启动补扫: 从事件流补进 0 个旧 askId，检查 0 个有未结束提问的会话，补发 0 条 session.answered，撤回 0 条误发提问
+2026-12-10T19:16:55.826Z 
+2026-12-10T19:16:55.826Z [2m═══════════════════════════════════════════════════════════════[0m
+2026-12-10T19:16:55.827Z   [1mCloudpit Server - Ready[0m
+2026-12-10T19:16:55.827Z [2m═══════════════════════════════════════════════════════════════[0m
+2026-12-10T19:16:55.827Z 
+2026-12-10T19:16:55.827Z [36m[INFO][0m Server URL:  [1mhttp://localhost:16625[0m
+2026-12-10T19:16:55.827Z [36m[INFO][0m Installed at: [2m/data/home/yale/work/claudecodeui-worktrees/codebuddy-request-ceiling-and-busy[0m
+2026-12-10T19:16:55.827Z [34m[TIP][0m  Run "cloudpit status" for full configuration details
+2026-12-10T19:16:55.827Z 
+2026-12-10T19:16:55.827Z Setting up session watchers
+2026-12-10T19:16:55.840Z Initial session synchronization complete {
+2026-12-10T19:16:55.840Z   processedByProvider: {
+2026-12-10T19:16:55.840Z     claude: 0,
+2026-12-10T19:16:55.840Z     codex: 0,
+2026-12-10T19:16:55.840Z     cursor: 0,
+2026-12-10T19:16:55.840Z     opencode: 0,
+2026-12-10T19:16:55.840Z     codebuddy: 0,
+2026-12-10T19:16:55.840Z     dsh: 0,
+2026-12-10T19:16:55.840Z     agy: 0
+2026-12-10T19:16:55.840Z   },
+2026-12-10T19:16:55.840Z   prunedOrphans: 0,
+2026-12-10T19:16:55.840Z   failures: []
+2026-12-10T19:16:55.840Z }
+2026-12-10T19:16:55.848Z session watcher using native filesystem events (native watcher established on the root)
+2026-12-10T19:16:55.849Z session watcher using native filesystem events (native watcher established on the root)
+2026-12-10T19:16:55.850Z session watcher using native filesystem events (native watcher established on the root)
+2026-12-10T19:16:55.850Z session watcher using native filesystem events (native watcher established on the root)
+2026-12-10T19:16:55.851Z session watcher using native filesystem events (native watcher established on the root)
+2026-12-10T19:16:56.100Z [AuthReq] POST /api/auth/register -> 200 reason=- 207ms ip=127.0.0.1 ua="node"
+2026-12-10T19:16:56.701Z [AuthReq] GET /api/auth/status -> 200 reason=- 0ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-10T19:16:57.013Z [AuthReq] POST /api/auth/login -> 200 reason=- 205ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l" lapse=storage-empty exp=- clientNow=1796930216805 skew=-208
+2026-12-10T19:16:57.044Z WebSocket connection attempt to: /ws?token=REDACTED
+2026-12-10T19:16:57.044Z [OK] WebSocket authenticated for user: ceiling_aa7ec212
+2026-12-10T19:16:57.045Z [INFO] Chat WebSocket connected
+2026-12-10T19:16:57.054Z [INFO] Chat client disconnected
+2026-12-10T19:16:57.058Z [AuthReq] GET /api/auth/status -> 200 reason=- 0ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-10T19:16:57.060Z [AuthReq] GET /api/auth/user -> 200 reason=- 1ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-10T19:16:57.188Z [AuthReq] GET /api/auth/status -> 200 reason=- 0ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-10T19:16:57.194Z (node:12118) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+2026-12-10T19:16:57.194Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-10T19:16:57.195Z [AuthReq] GET /api/auth/user -> 200 reason=- 1ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-10T19:16:57.214Z WebSocket connection attempt to: /ws?token=REDACTED
+2026-12-10T19:16:57.214Z [OK] WebSocket authenticated for user: ceiling_aa7ec212
+2026-12-10T19:16:57.215Z [INFO] Chat WebSocket connected
+2026-12-10T19:16:57.270Z [codex-models] model/list discovery started
+2026-12-10T19:16:57.284Z [agy] model catalog unavailable: official discovery failed and no gateway profile offered a catalog; the picker serves no model rather than an unverified id
+2026-12-10T19:16:57.445Z [codex-models] model/list discovery ok visible=9
+2026-12-10T19:18:39.908Z [session-run-events] schema-unavailable: no installed quay-fleet release carries config/context-event.schema.v0.json
+2026-12-10T19:19:44.953Z [codebuddy] prompt failed session=356233da-ac15-43c2-957e-6e30e5f77cf7: codebuddy ACP session/prompt made no progress for 45000ms (idle ceiling)
+2026-12-10T19:20:37.973Z [Sessions] Closed 1 session host(s)
+2026-12-10T19:20:37.973Z [Sessions] shutdown-close host=host-8c4a4973-2d86-485e-9cd1-7dd42aa02697 provider=codebuddy mode=resident pid=15120 closeReason=server-shutdown

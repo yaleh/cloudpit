@@ -1,0 +1,43 @@
+{
+  "real": true,
+  "loginPassed": true,
+  "projectOpened": true,
+  "sessionOpened": true,
+  "conversationVisible": true,
+  "routeMocksUsed": false,
+  "injectedToken": false,
+  "origin": "http://127.0.0.1:16409",
+  "projectId": "cd000077-6118-412c-b269-4af3be7cea5a",
+  "sessionId": "f2c8a6a0-c3cc-4441-a2f1-7298fd0f87bc",
+  "finalUrl": "http://127.0.0.1:16409/session/f2c8a6a0-c3cc-4441-a2f1-7298fd0f87bc",
+  "routeSessionId": "f2c8a6a0-c3cc-4441-a2f1-7298fd0f87bc",
+  "fixtureSessionId": "f2c8a6a0-c3cc-4441-a2f1-7298fd0f87bc",
+  "domAssertions": {
+    "loginFormVisible": true,
+    "projectRowVisible": true,
+    "sessionRowVisible": true,
+    "conversationVisible": true,
+    "sessionRoute": true
+  },
+  "networkOrigins": [
+    "http://127.0.0.1:16409",
+    "https://fonts.googleapis.com",
+    "https://fonts.gstatic.com",
+    "https://api.github.com"
+  ],
+  "productionOriginRequests": 0,
+  "screenshots": [
+    {
+      "label": "cycle1-after-login.png",
+      "path": "docs/evidence/isolated-acceptance-environment/cycle1-after-login.png",
+      "sha256": "91d8f09ca2621a6f57ee58ed9d75434c682bf82d013ffeaf893dee0fc9b77a8c",
+      "bytes": 69677
+    },
+    {
+      "label": "cycle1-session.png",
+      "path": "docs/evidence/isolated-acceptance-environment/cycle1-session.png",
+      "sha256": "2d6901db758c3f5b23ce51be0a6633031f81b41fbc04835016d80643b4b34a28",
+      "bytes": 63598
+    }
+  ]
+}

@@ -46,7 +46,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 
-import { defaultAuthDatabasePath } from '@/shared/data-root.js';
+import { resolveDirectoryBesideDatabase } from '@/shared/data-root.js';
 import { directoryBytes } from '@/shared/fs-bytes.js';
 import type { VoiceDataEditLabel, VoiceSettings } from '@/shared/types.js';
 
@@ -212,26 +212,21 @@ export type VoiceDataStore = {
 /**
  * Where voice data goes, from the two values the composition root read.
  *
+ * THE RULE ITSELF lives in `@/shared/data-root.js`'s {@link resolveDirectoryBesideDatabase}, shared
+ * with the voice-capture, realtime-capture and realtime-log resolvers; this wrapper supplies only
+ * this module's directory name. "Beside the database" is what makes the default follow a deployment
+ * that moved its state, so its recordings move with it.
+ *
  * THE INPUTS ARE ARGUMENTS, for the same reason `resolveVoiceCaptureDir`'s are: the environment
  * belongs to the composition root, and a resolver that read a variable itself could not be asked
- * what a given pair of values means without mutating the process first. An explicit directory wins;
- * otherwise the default sits BESIDE THE DATABASE, so a deployment that moved its state moved its
- * recordings with it.
+ * what a given pair of values means without mutating the process first.
  *
  * THIS ONLY COMPUTES A PATH. Nothing is created here — the writer creates the directory on the
  * first record it actually writes — which is why a user who turned recording off leaves no
  * directory behind even though one was resolved.
  */
 export function resolveVoiceDataDir(raw: string | undefined, databasePath: string | undefined): string {
-  const explicit = raw === undefined ? '' : raw.trim();
-  if (explicit !== '') {
-    return explicit;
-  }
-
-  const database = databasePath === undefined || databasePath.trim() === ''
-    ? defaultAuthDatabasePath()
-    : databasePath;
-  return path.join(path.dirname(database), VOICE_DATA_DIRECTORY_NAME);
+  return resolveDirectoryBesideDatabase(raw, databasePath, VOICE_DATA_DIRECTORY_NAME);
 }
 
 /** The start-up line naming where records land, one literal with nothing to construct. */

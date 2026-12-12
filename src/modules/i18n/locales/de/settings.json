@@ -92,7 +92,8 @@
     "notifications": "Benachrichtigungen",
     "plugins": "Plugins",
     "about": "Info",
-    "cockpit": "Cockpit"
+    "cockpit": "Cockpit",
+    "diagnostics": "Diagnose"
   },
   "notifications": {
     "title": "Benachrichtigungen",
@@ -321,6 +322,12 @@
       },
       "codex": {
         "description": "OpenAI Codex KI-Assistent"
+      },
+      "agy": {
+        "description": "Googles Antigravity KI-Programmierassistent"
+      },
+      "dsh": {
+        "description": "DeepSeek KI-Assistent"
       }
     },
     "connectionStatus": "Verbindungsstatus",
@@ -415,7 +422,9 @@
     "description": {
       "claude": "Model Context Protocol-Server stellen Claude zusätzliche Werkzeuge und Datenquellen zur Verfügung",
       "cursor": "Model Context Protocol-Server stellen Cursor zusätzliche Werkzeuge und Datenquellen zur Verfügung",
-      "codex": "Model Context Protocol-Server stellen Codex zusätzliche Werkzeuge und Datenquellen zur Verfügung"
+      "codex": "Model Context Protocol-Server stellen Codex zusätzliche Werkzeuge und Datenquellen zur Verfügung",
+      "agy": "Model Context Protocol-Server stellen Antigravity zusätzliche Tools und Datenquellen bereit",
+      "dsh": "Model Context Protocol-Server stellen DeepSeek zusätzliche Werkzeuge und Datenquellen zur Verfügung"
     },
     "addButton": "MCP-Server hinzufügen",
     "empty": "Keine MCP-Server konfiguriert",
@@ -685,5 +694,98 @@
     "saveFailed": "Die Cockpit-Einstellungen konnten nicht gespeichert werden",
     "save": "Speichern",
     "reload": "Neu laden"
+  },
+  "diagnostics": {
+    "title": "Diagnose & Protokolle",
+    "description": "Funktionszustand, letzte Fehler und ein geschwärztes Diagnosepaket zum Kopieren.",
+    "refresh": "Aktualisieren",
+    "loading": "Diagnose wird geladen…",
+    "error": "Diagnose konnte nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "featuresTitle": "Funktionszustand",
+    "featuresEmpty": "Keine Diagnoseanbieter registriert.",
+    "features": {
+      "replySuggestions": "Antwortvorschläge"
+    },
+    "state": {
+      "off": "Aus",
+      "misconfigured": "Fehlkonfiguriert",
+      "ready": "Bereit",
+      "degraded": "Beeinträchtigt",
+      "ok": "OK"
+    },
+    "enabled": "Aktiviert",
+    "disabled": "Deaktiviert",
+    "configLabel": "Konfiguration",
+    "defaultSource": "Standard",
+    "lastSuccessLabel": "Letzter Erfolg",
+    "lastFailureLabel": "Letzter Fehler",
+    "never": "Nie",
+    "none": "Keine",
+    "problemsLabel": "Probleme",
+    "failuresTitle": "Letzte Fehler",
+    "failuresEmpty": "Keine aktuellen Fehler.",
+    "viewRecentFailures": "Letzte Fehler anzeigen",
+    "table": {
+      "time": "Zeit",
+      "feature": "Funktion",
+      "category": "Fehlercode",
+      "httpStatus": "Upstream-Status",
+      "duration": "Dauer",
+      "requestId": "Anfrage-ID"
+    },
+    "copy": {
+      "button": "Diagnosepaket kopieren",
+      "copying": "Wird kopiert…",
+      "copied": "Diagnose in die Zwischenablage kopiert",
+      "failed": "Kopieren fehlgeschlagen — Pakettext manuell markieren",
+      "hint": "Das Paket wird auf dem Server geschwärzt: keine Schlüssel oder Nachrichtentexte."
+    },
+    "debugLog": {
+      "title": "Debug-Protokoll für Entwurfsüberarbeitung",
+      "description": "Wenn diese Option aktiviert ist, werden der aktuelle Entwurf, der letzte Gesprächskontext und der Kandidatentext in ein lokales Protokoll geschrieben; die Datei bleibt lokal, wird nicht hochgeladen und ist nicht Teil der Telemetrie. Standardmäßig aus; Rotation ist die einzige Aufbewahrungsrichtlinie.",
+      "label": "Entwurfsüberarbeitungen im lokalen Debug-Protokoll speichern",
+      "saveFailed": "Speichern fehlgeschlagen — die Einstellung wurde nicht geändert."
+    }
+  },
+  "agyCustomEndpoint": {
+    "title": "Gemini-kompatibler Endpunkt",
+    "description": "agy kann ein eigenes Gemini-kompatibles Gateway ansprechen. Beim Speichern werden Provider und benutzerdefinierte Modelle in die agy-Konfigurationsdatei geschrieben; der API-Schlüssel wird nur schreibbar gespeichert und beim Start als GEMINI_API_KEY injiziert.",
+    "loading": "Endpunkt wird geladen…",
+    "retry": "Erneut versuchen",
+    "loadError": "Die agy-Endpunkteinstellungen konnten nicht gelesen werden: {{message}}",
+    "enabled": "Benutzerdefinierten Endpunkt aktivieren",
+    "endpointId": "Endpunkt-ID",
+    "modelProvider": "Modellanbieter",
+    "baseUrl": "Basis-URL",
+    "baseUrlHint": "Wird agy als GOOGLE_GEMINI_BASE_URL übergeben. agy hängt /v1beta/models/… an.",
+    "modelName": "Ausgewähltes Modell",
+    "modelNameHint": "Eine benutzerdefinierte Modell-ID unten oder eine vollständige gemini-api://-URL.",
+    "secretFile": "Geheimnisdatei",
+    "secretFilePlaceholder": "leer lassen für den Standardpfad",
+    "secret": "API-Schlüssel",
+    "secretStoredPlaceholder": "•••••• gespeichert — leer lassen zum Behalten",
+    "secretMissingPlaceholder": "nicht gesetzt",
+    "secretStored": "•••••• Geheimnis in seiner 0600-Datei gespeichert",
+    "secretMissing": "noch kein Geheimnis gespeichert",
+    "customModels": "Benutzerdefinierte Modelle",
+    "customModelsHint": "Objekteinträge in customModelsConfig.customModels.",
+    "addModel": "Modell hinzufügen",
+    "noModels": "Keine benutzerdefinierten Modelle konfiguriert.",
+    "modelId": "ID",
+    "modelLabel": "Bezeichnung",
+    "modelUrl": "Modell-URL",
+    "thinkingLevel": "Denkstufe",
+    "removeModel": "Benutzerdefiniertes Modell {{index}} löschen",
+    "save": "Endpunkt speichern",
+    "reload": "Neu laden",
+    "testConnection": "Verbindung testen",
+    "conflict": "Ein anderer Editor hat den Endpunkt zuerst geändert. Neu laden, dann erneut speichern.",
+    "saveError": "Der Endpunkt konnte nicht gespeichert werden: {{message}}",
+    "connectionError": "Der Verbindungstest konnte nicht ausgeführt werden: {{message}}",
+    "probeOk": "Endpunkt hat geantwortet",
+    "probeFailed": "Endpunkttest fehlgeschlagen",
+    "probeModel": "modell={{model}}",
+    "probeResponse": "antwort={{text}}"
   }
 }

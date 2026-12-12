@@ -1,4 +1,6 @@
 import type { TurnPhase, TurnState } from '@/shared/types.js';
+
+import { readRecord } from './claude-activity-record.js';
 export type { TurnPhase, TurnState };
 /**
  * The Turn Tracker: reduces Claude's raw SDK frame stream into the real phase of
@@ -88,21 +90,6 @@ type SessionTurn = {
   /** The request id of the outstanding prompt, for correlating its resolution. */
   pendingPermissionRequestId: string | null;
 };
-
-/**
- * Narrows an unknown frame to a plain object.
- *
- * Written here rather than imported from `@/shared/utils.js` on purpose: that
- * module pulls in `node:fs`/`express`, and this reducer is required to stay
- * free of filesystem, process and network imports so its criterion proves the
- * phase is signal-driven and not a side effect of the host.
- */
-function readRecord(value: unknown): Record<string, unknown> | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return null;
-  }
-  return value as Record<string, unknown>;
-}
 
 /**
  * Whether a frame belongs to a subagent's sidechain rather than the main line.

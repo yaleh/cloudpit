@@ -1,7 +1,8 @@
 import { LogIn } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { Badge, Button, LLMProviderLogo } from '@/shared/ui';
+import { Badge, Button, LLMProviderLogo, UnsupportedCapabilityNote } from '@/shared/ui';
+import { PROVIDER_DESCRIPTORS } from '@/shared/constants';
 import type { AgentProvider, ProviderAuthStatus } from '@/shared/types';
 
 type AccountContentProps = {
@@ -53,6 +54,33 @@ const agentConfig: Record<AgentProvider, AgentVisualConfig> = {
     textClass: 'text-zinc-900 dark:text-zinc-100',
     subtextClass: 'text-zinc-700 dark:text-zinc-300',
     buttonClass: 'bg-zinc-900 hover:bg-zinc-800 active:bg-zinc-950 dark:bg-zinc-700 dark:hover:bg-zinc-600',
+  },
+  agy: {
+    name: 'Antigravity',
+    description: 'Google Antigravity AI coding assistant',
+    bgClass: 'bg-emerald-50 dark:bg-emerald-900/20',
+    borderClass: 'border-emerald-200 dark:border-emerald-800',
+    textClass: 'text-emerald-900 dark:text-emerald-100',
+    subtextClass: 'text-emerald-700 dark:text-emerald-300',
+    buttonClass: 'bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800',
+  },
+  codebuddy: {
+    name: 'CodeBuddy',
+    description: "Tencent CodeBuddy AI coding assistant",
+    bgClass: 'bg-sky-50 dark:bg-sky-900/20',
+    borderClass: 'border-sky-200 dark:border-sky-800',
+    textClass: 'text-sky-900 dark:text-sky-100',
+    subtextClass: 'text-sky-700 dark:text-sky-300',
+    buttonClass: 'bg-sky-600 hover:bg-sky-700 active:bg-sky-800',
+  },
+  dsh: {
+    name: 'DeepSeek',
+    description: 'DeepSeek AI coding assistant',
+    bgClass: 'bg-indigo-50 dark:bg-indigo-900/20',
+    borderClass: 'border-indigo-200 dark:border-indigo-800',
+    textClass: 'text-indigo-900 dark:text-indigo-100',
+    subtextClass: 'text-indigo-700 dark:text-indigo-300',
+    buttonClass: 'bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800',
   },
 };
 
@@ -111,7 +139,7 @@ export default function AccountContent({ agent, authStatus, onLogin }: AccountCo
             </div>
           </div>
 
-          {authStatus.method !== 'api_key' && (
+          {authStatus.method !== 'api_key' && PROVIDER_DESCRIPTORS[agent].loginMode !== 'settings' && (
             <div className="border-t border-border/50 pt-4">
               <div className="flex items-center justify-between">
                 <div>
@@ -145,6 +173,11 @@ export default function AccountContent({ agent, authStatus, onLogin }: AccountCo
           )}
         </div>
       </div>
+
+      {/* Settings is the other place a person asks "why is this missing?"; it lists
+          every reason the descriptor states, so an absent control is explained
+          here too rather than only being discoverable from the session menu. */}
+      <UnsupportedCapabilityNote provider={agent} />
     </div>
   );
 }

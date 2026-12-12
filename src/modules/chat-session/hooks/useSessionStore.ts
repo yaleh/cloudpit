@@ -12,11 +12,24 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { api } from '@/shared/api';
 import type { CommandLifecycleState, DeliveryView, LLMProvider, NormalizedMessage, SessionMessagesQuery, SessionTurnOutline } from '@/shared/types';
 import { createLiveRowId, isLiveRowId, messageAnchorId } from '@/modules/chat-transcript';
+import {
+  createOutlineState,
+  ensureSessionOutline,
+  requestSessionOutline,
+  type EnsureOutlineOptions,
+  type OutlineState,
+} from '@/modules/chat-session/hooks/sessionOutline';
 import { removeOptimisticUserEchoes } from '@/modules/chat-session/utils/session/sessionMessageReconciliation';
+import { serverHasLiveToolRow, upsertLiveToolRow } from '@/modules/chat-session/utils/session/liveToolRowUpsert';
 import { hasReachedCachedTailTimeBoundary, mergeLatestServerPage, mergeOlderServerPage, messagesRepresentSamePersistedRow, planLatestPageBridge, resolveLatestPagePagination, SESSION_MESSAGES_PAGE_SIZE } from '@/modules/chat-session/utils/session/sessionMessagePagination';
+import { findAssistantTextEchoInSameTurnOnServer, isAssistantTextEchoedInSameTurnOnServer, isThinkingEchoedInSameTurnOnServer } from '@/modules/chat-session/utils/session/turnEchoMembership';
 import { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/tokenUsageFreshness';
-
 import type { SessionMessagesRequestOptions } from '@/modules/chat-session/utils/session/sessionMessagePagination';
+import type { TurnInterruptedReading } from '@/modules/chat-session/utils/session/turnInterruptedRows';
+import {
+  requestSessionHistoryPage,
+  type SessionHistoryPage,
+} from '@/modules/chat-session/hooks/sessionHistoryPage';
 
 // ─── NormalizedMessage (mirrors server/adapters/types.js) ────────────────────
 
@@ -86,11 +99,18 @@ export type SessionSlot = {
   anchorIndex: number;
   tokenUsage: unknown;
   /**
-   * The session's user-turn outline, once read. `null` means "not read yet" —
-   * distinct from an outline that legitimately has no turns — so the rail can
-   * tell a session it has not indexed from one with an empty conversation.
+   * The history read's marker for a turn cut off mid-tool-call, or null. Read
+   * from the full transcript with the run's own state as the gate, so it is
+   * cleared on a live refresh and set once the turn is over.
    */
-  outline: SessionTurnOutline | null;
+  turnInterrupted: TurnInterruptedReading | null;
+  /**
+   * The session's user-turn outline and its readiness. The state machine (idle /
+   * loading / ready / not-indexed / error) lives in `sessionOutline.ts`; keeping it
+   * here per slot is what lets the rail survive a pane unmount and still know whether
+   * an empty answer was authoritative. `outline === null` means "not read yet".
+   */
+  outlineState: OutlineState;
 };
 
 const EMPTY: NormalizedMessage[] = [];
@@ -122,24 +142,21 @@ function createEmptySlot(): SessionSlot {
     // history refresh overwrote the value fetched from the token-usage
     // endpoint with it.
     tokenUsage: undefined,
-    outline: null,
+    turnInterrupted: null,
+    outlineState: createOutlineState(),
     _historyMutationQueue: Promise.resolve(),
   };
 }
 
-type SessionHistoryPage = {
-  messages: NormalizedMessage[];
-  /**
-   * Absolute subscript of `messages[0]` in the full normalized history. The
-   * server returns it so a page carries its own origin instead of leaving the
-   * client to reconstruct one from `total` and an offset that may not describe
-   * the page it just received.
-   */
-  startIndex: number;
-  total: number;
-  hasMore: boolean;
-  tokenUsage?: unknown;
-};
+/**
+ * Applies a read's interruption marker, or clears it when the read said null.
+ * A page that carries no such key (an older server, a test double) leaves the
+ * last reading alone rather than inventing "not interrupted".
+ */
+function applyTurnInterrupted(slot: SessionSlot, page: SessionHistoryPage): void {
+  if (page.turnInterrupted === undefined) return;
+  slot.turnInterrupted = page.turnInterrupted ?? null;
+}
 
 function enqueueHistoryMutation<T>(
   slot: SessionSlot,
@@ -151,36 +168,6 @@ function enqueueHistoryMutation<T>(
     () => undefined,
   );
   return result;
-}
-
-async function requestSessionHistoryPage(
-  sessionId: string,
-  options: SessionMessagesRequestOptions,
-): Promise<SessionHistoryPage> {
-  const response = await api.providers.sessionMessages(sessionId, options, {
-    signal: AbortSignal.timeout(SESSION_HISTORY_REQUEST_TIMEOUT_MS),
-  });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-  const body = await response.json();
-  const data = body?.data ?? body;
-  const messages: NormalizedMessage[] = Array.isArray(data.messages) ? data.messages : [];
-
-  return {
-    messages,
-    // Older servers (and test doubles) do not send an origin; a page that ends
-    // at the tail starts `total - length` rows back.
-    startIndex: typeof data.startIndex === 'number'
-      ? data.startIndex
-      : Math.max(0, (typeof data.total === 'number' ? data.total : messages.length) - messages.length),
-    total: typeof data.total === 'number' ? data.total : messages.length,
-    hasMore: Boolean(data.hasMore),
-    ...(
-      data && typeof data === 'object' && 'tokenUsage' in data
-        ? { tokenUsage: data.tokenUsage }
-        : {}
-    ),
-  };
 }
 
 type SessionWindowPage = {
@@ -234,27 +221,6 @@ async function requestSessionWindow(
     total: typeof data.total === 'number' ? data.total : messages.length,
     hasMoreBefore: Boolean(data.hasMoreBefore),
     hasMoreAfter: Boolean(data.hasMoreAfter),
-  };
-}
-
-/**
- * Reads a session's user-turn outline — every user prompt in transcript order,
- * including the parts no client has loaded. Read-only and cached on the slot,
- * so the rail's index survives the pane unmounting and coming back.
- */
-async function requestSessionOutline(sessionId: string): Promise<SessionTurnOutline> {
-  const response = await api.providers.sessionOutline(sessionId, {
-    signal: AbortSignal.timeout(SESSION_HISTORY_REQUEST_TIMEOUT_MS),
-  });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-  const body = await response.json();
-  const data = body?.data ?? body;
-  const turns = Array.isArray(data?.turns) ? data.turns : [];
-
-  return {
-    total: typeof data?.total === 'number' ? data.total : turns.length,
-    turns,
   };
 }
 
@@ -364,15 +330,6 @@ function readMessageTime(m: NormalizedMessage): number | null {
   return Number.isFinite(time) ? time : null;
 }
 
-function compareMessagesChronologically(a: NormalizedMessage, b: NormalizedMessage): number {
-  const timeA = readMessageTime(a) ?? 0;
-  const timeB = readMessageTime(b) ?? 0;
-  if (timeA !== timeB) {
-    return timeA - timeB;
-  }
-  return 0;
-}
-
 /**
  * The time a row sorts by, which is its own except for one case.
  *
@@ -390,99 +347,6 @@ function compareMessagesChronologically(a: NormalizedMessage, b: NormalizedMessa
 function readSortTime(message: NormalizedMessage, replacementFloor: number): number {
   const time = readMessageTime(message) ?? 0;
   return message.replacesAnchorId ? Math.max(time, replacementFloor) : time;
-}
-
-/**
- * Count how many user turns precede `message` in a chronologically merged view
- * of server + realtime rows. Used to match a realtime row to the correct turn
- * on disk when several turns share identical assistant text.
- */
-function getUserTurnOrdinalBefore(
-  message: NormalizedMessage,
-  serverMessages: NormalizedMessage[],
-  realtimeMessages: NormalizedMessage[],
-): number {
-  const messageTime = readMessageTime(message);
-  let userCount = 0;
-
-  for (const candidate of [...serverMessages, ...realtimeMessages].sort(compareMessagesChronologically)) {
-    if (candidate.id === message.id) {
-      break;
-    }
-
-    const candidateTime = readMessageTime(candidate);
-    if (
-      messageTime !== null
-      && candidateTime !== null
-      && candidateTime > messageTime
-    ) {
-      break;
-    }
-
-    if (candidate.kind === 'text' && candidate.role === 'user') {
-      userCount++;
-    }
-  }
-
-  return Math.max(0, userCount - 1);
-}
-
-function findServerTurnRangeByOrdinal(
-  serverMessages: NormalizedMessage[],
-  turnOrdinal: number,
-): { start: number; end: number } | null {
-  let userCount = -1;
-  let start = -1;
-
-  for (let index = 0; index < serverMessages.length; index++) {
-    const message = serverMessages[index];
-    if (message.kind === 'text' && message.role === 'user') {
-      userCount++;
-      if (userCount === turnOrdinal) {
-        start = index;
-        break;
-      }
-    }
-  }
-
-  if (start < 0) {
-    return null;
-  }
-
-  let end = serverMessages.length;
-  for (let index = start + 1; index < serverMessages.length; index++) {
-    if (serverMessages[index].kind === 'text' && serverMessages[index].role === 'user') {
-      end = index;
-      break;
-    }
-  }
-
-  return { start, end };
-}
-
-function isAssistantTextEchoedInSameTurnOnServer(
-  message: NormalizedMessage,
-  serverMessages: NormalizedMessage[],
-  realtimeMessages: NormalizedMessage[],
-): boolean {
-  const assistantText = (message.content || '').trim();
-  if (!assistantText) {
-    return false;
-  }
-
-  const turnOrdinal = getUserTurnOrdinalBefore(message, serverMessages, realtimeMessages);
-  const turnRange = findServerTurnRangeByOrdinal(serverMessages, turnOrdinal);
-  if (!turnRange) {
-    return false;
-  }
-
-  return serverMessages
-    .slice(turnRange.start + 1, turnRange.end)
-    .some((serverMessage) =>
-      serverMessage.kind === 'text'
-      && serverMessage.role === 'assistant'
-      && (serverMessage.content || '').trim() === assistantText,
-    );
 }
 
 /**
@@ -630,23 +494,29 @@ function pruneRealtimeSupersededByServer(
     }
   }
 
+  // The page is served unlabelled (a history read never stamps a live block's
+  // key); the labels this store already owns are what name a turn. Apply them
+  // BEFORE the membership pass decides which turn a live row belongs to — a
+  // turn's earlier rows are labelled from ITS refresh, and that label is the
+  // boundary the next (host-opened, user-row-less) turn is located against.
+  // Applying them only on the way out would hand the pass a page on which the
+  // earlier turn is indistinguishable from the one now streaming.
+  const labelledServerMessages = withBlockKeysCarriedOntoServer(serverMessages, blockKeyByRowId);
+
   if (realtimeMessages.length === 0) {
-    return {
-      serverMessages: withBlockKeysCarriedOntoServer(serverMessages, blockKeyByRowId),
-      realtimeMessages,
-    };
+    return { serverMessages: labelledServerMessages, realtimeMessages };
   }
 
-  const serverIds = new Set(serverMessages.map((message) => message.id));
+  const serverIds = new Set(labelledServerMessages.map((message) => message.id));
   const reconciledRealtimeMessages = removeOptimisticUserEchoes(
-    serverMessages,
+    labelledServerMessages,
     realtimeMessages,
     serverWindowStart,
   );
   // A server page that now carries the turn a resident pending row stands for
   // reclaims that row here, exactly as it reclaims an optimistic echo above —
   // the message is on disk, so the client's own copy of it is done.
-  const deliveredRealtimeMessages = retireDeliveredResidentPending(serverMessages, reconciledRealtimeMessages);
+  const deliveredRealtimeMessages = retireDeliveredResidentPending(labelledServerMessages, reconciledRealtimeMessages);
 
   const nextRealtimeMessages = deliveredRealtimeMessages.filter((message) => {
     if (serverIds.has(message.id)) {
@@ -654,23 +524,49 @@ function pruneRealtimeSupersededByServer(
     }
 
     if (isLiveRowId(message.id)) {
-      // The row this client streamed the turn into. It is what the transcript
-      // keys that turn by, and the server's echo of the same reply does not
-      // supersede it — the two are collapsed into one row, the client's, by
-      // `dedupeAdjacentAssistantEchoes`. Pruning it here would take the turn's
-      // identity with it and re-key the row on the refresh.
+      // A settled, block-keyed row is different from the unkeyed live row the
+      // paragraph below is about. A keyed block publishes no settled record of
+      // its own on agy (only `stream_end`), so the persisted page IS the
+      // block's record; and the persisted row of a step can sit more than one
+      // row away from the live copy (the step's own Think row, or a tool row
+      // sharing the step's instant), where the adjacency collapse can never
+      // reach them. Keeping the live copy there draws the same prose twice for
+      // the rest of the tab's life. Retire it and hand its block identity to
+      // the row that supersedes it, so the transcript keys the survivor
+      // exactly as it keyed the live row (`getIntrinsicMessageKey` leads with
+      // `blockKey`) and the refresh is not a re-key.
+      if (message.blockKey && message.kind === 'text' && message.role === 'assistant') {
+        const echo = findAssistantTextEchoInSameTurnOnServer(message, labelledServerMessages, realtimeMessages);
+        if (echo) {
+          blockKeyByRowId.set(echo.id, message.blockKey);
+          return false;
+        }
+      }
+      // Otherwise: the row this client streamed the turn into. It is what the
+      // transcript keys that turn by, and the server's echo of the same reply
+      // does not supersede it — the two are collapsed into one row, the
+      // client's, by `dedupeAdjacentAssistantEchoes`. Pruning it here would
+      // take the turn's identity with it and re-key the row on the refresh.
       return true;
     }
 
     if (message.kind === 'stream_delta') {
-      if (isAssistantTextEchoedInSameTurnOnServer(message, serverMessages, realtimeMessages)) {
+      if (isAssistantTextEchoedInSameTurnOnServer(message, labelledServerMessages, realtimeMessages)) {
         return false;
       }
       return true;
     }
 
     if (message.kind === 'text' && message.role === 'assistant') {
-      if (isAssistantTextEchoedInSameTurnOnServer(message, serverMessages, realtimeMessages)) {
+      if (isAssistantTextEchoedInSameTurnOnServer(message, labelledServerMessages, realtimeMessages)) {
+        return false;
+      }
+      return true;
+    }
+
+    if (message.kind === 'thinking') {
+      // The history now owns this thought, drawn at the step's own instant.
+      if (isThinkingEchoedInSameTurnOnServer(message, labelledServerMessages, realtimeMessages)) {
         return false;
       }
       return true;
@@ -681,7 +577,7 @@ function pruneRealtimeSupersededByServer(
     }
 
     if (message.kind === 'tool_use' && message.toolId) {
-      if (serverMessages.some((serverMessage) => serverMessage.kind === 'tool_use' && serverMessage.toolId === message.toolId)) {
+      if (labelledServerMessages.some((serverMessage) => serverMessage.kind === 'tool_use' && serverMessage.toolId === message.toolId)) {
         return false;
       }
     }
@@ -690,7 +586,7 @@ function pruneRealtimeSupersededByServer(
   });
 
   return {
-    serverMessages: withBlockKeysCarriedOntoServer(serverMessages, blockKeyByRowId),
+    serverMessages: withBlockKeysCarriedOntoServer(labelledServerMessages, blockKeyByRowId),
     realtimeMessages: nextRealtimeMessages,
   };
 }
@@ -872,9 +768,9 @@ const RESIDENT_PENDING_ECHO_FLOOR_SKEW_MS = 10_000;
  * existed, which is exactly the disappearance this fixes.
  *
  * So the key is the one the voice side uses for a delivered caption: the
- * replacement is *visible*. A persisted user row whose text matches and whose
- * clock is not before the send retires the pending row — one-to-one, so two
- * sends of the same words retire two rows rather than one row twice.
+ * replacement is *visible*. A persisted user row whose text the pending text
+ * *prefixes* (capped delivery; MCP sends have no `local_` row), clock not
+ * before the send, retires it one-to-one; an older same-prefix turn cannot.
  */
 function retireDeliveredResidentPending(
   serverMessages: NormalizedMessage[],
@@ -902,7 +798,7 @@ function retireDeliveredResidentPending(
     }
 
     const echo = echoCandidates.find((candidate) => {
-      if (claimed.has(candidate) || (candidate.content || '').trim() !== text) {
+      if (claimed.has(candidate) || !(candidate.content || '').trim().startsWith(text)) {
         return false;
       }
       const echoTime = readMessageTime(candidate);
@@ -949,7 +845,11 @@ function computeMerged(
     if (serverIds.has(message.id)) {
       return false;
     }
-    return true;
+    // A live tool row and its persisted copy never share an `id`: the frame's
+    // is the provider's tool-call id, the transcript row's is its own. Drop the
+    // live copy so one call draws one group across a refresh (see
+    // `serverHasLiveToolRow` for the identity both sides agree on).
+    return !serverHasLiveToolRow(server, message);
   });
 
   if (extra.length === 0) {
@@ -1402,6 +1302,8 @@ async function refreshLatestSlotFromServer(
     }
   }
 
+  applyTurnInterrupted(slot, latestPage);
+
   let changed = false;
   if (latestPage.tokenUsage !== undefined) {
     const nextTokenUsage = pickFresherTokenUsage(slot.tokenUsage, latestPage.tokenUsage);
@@ -1508,6 +1410,7 @@ export function useSessionStore() {
 
       try {
         const data = await requestSessionHistoryPage(sessionId, requestOptions);
+        applyTurnInterrupted(slot, data);
         slot.serverMessages = data.messages;
         slot.total = data.total;
         slot.hasMore = data.hasMore;
@@ -1696,6 +1599,49 @@ export function useSessionStore() {
     notify(sessionId);
   }, [notify]);
 
+/**
+ * Whether a row kind ends a thought's accumulation even when the next frame
+ * carries the same block key.
+ *
+ * A turn may think, act, then think again (a tool call between the two
+ * segments). Those are two blocks, not one: folding the second into the first
+ * would delete the boundary the tool row draws between them. Every other row
+ * kind (a body `stream_delta` flush, an optimistic echo) does not end a thought:
+ * the frames of one thought are delivered back to back, and a render flush that
+ * lands between two of them is not a new thought.
+ */
+function breaksThoughtSegment(kind: NormalizedMessage['kind']): boolean {
+  return kind === 'tool_use' || kind === 'tool_result';
+}
+
+/**
+ * The live thought row the given thought frame continues, or -1.
+ *
+ * Selected by block key, from the end: the newest row minted under the same
+ * thought key. A tool row after it starts a new segment; anything else between
+ * two frames is a render-side row and does not. The row keeps its own id and
+ * timestamp — it is the transcript's React key — and each frame's text is
+ * appended onto it, so N frames of one thought are drawn as one block.
+ */
+function liveThoughtRowToExtend(
+  messages: NormalizedMessage[],
+  blockKey: string,
+): number {
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index];
+    if (message.kind !== 'thinking' || message.blockKey !== blockKey) {
+      continue;
+    }
+    for (let later = index + 1; later < messages.length; later++) {
+      if (breaksThoughtSegment(messages[later].kind)) {
+        return -1;
+      }
+    }
+    return index;
+  }
+  return -1;
+}
+
   /**
    * Adds one realtime row to the record.
    *
@@ -1731,6 +1677,38 @@ export function useSessionStore() {
         notify(sessionId);
         return;
       }
+    }
+
+    // A turn's thought arrives as many `agent_thought_chunk` frames, all
+    // carrying the same thought key. Fold them onto the row the first frame
+    // minted — appending each frame's text in arrival order — so the turn draws
+    // ONE thought block rather than one block per frame. A tool row between two
+    // segments ends the fold: thinking, acting, thinking again is two blocks.
+    if (normalizedMessage.kind === 'thinking' && normalizedMessage.blockKey) {
+      const thoughtIndex = liveThoughtRowToExtend(slot.realtimeMessages, normalizedMessage.blockKey);
+      if (thoughtIndex >= 0) {
+        const existing = slot.realtimeMessages[thoughtIndex];
+        const merged: NormalizedMessage = {
+          ...existing,
+          content: (existing.content ?? '') + (normalizedMessage.content ?? ''),
+        };
+        slot.realtimeMessages = [...slot.realtimeMessages];
+        slot.realtimeMessages[thoughtIndex] = merged;
+        recomputeMergedIfNeeded(slot);
+        notify(sessionId);
+        return;
+      }
+    }
+
+    // A tool frame for a call this client already drew updates that row in
+    // place (see `upsertLiveToolRow`): one call draws one `tool_use` row and
+    // one `tool_result` row, not one row per preview/progress frame.
+    const toolRows = upsertLiveToolRow(slot.realtimeMessages, normalizedMessage);
+    if (toolRows) {
+      slot.realtimeMessages = toolRows;
+      recomputeMergedIfNeeded(slot);
+      notify(sessionId);
+      return;
     }
 
     let updated = [...slot.realtimeMessages, normalizedMessage];
@@ -2228,6 +2206,7 @@ export function useSessionStore() {
         slot.attached = true;
         slot.anchorIndex = Math.max(slot.startIndex, slot.endIndex - 1);
         slot.fetchedAt = Date.now();
+        applyTurnInterrupted(slot, data);
         if (data.tokenUsage !== undefined) {
           slot.tokenUsage = pickFresherTokenUsage(slot.tokenUsage, data.tokenUsage);
         }
@@ -2275,26 +2254,40 @@ export function useSessionStore() {
   }, []);
 
   /**
-   * Reads and caches a session's user-turn outline. Idempotent per session: a
-   * call after a successful read is a no-op, so the rail can ask on every mount
-   * without hitting the server again. Failures are swallowed to `null` rather
-   * than thrown — a missing index hides the rail, it does not break the pane.
+   * Ensures a session's user-turn outline is read.
+   *
+   * The TTL and single-flight rules live in {@link ensureSessionOutline}: a `ready`
+   * read is reused within the window, a `not-indexed` read never is, concurrent calls
+   * join one request, and a failed refresh keeps the last good turns. `force` is the
+   * drawer's retry; `fetchOutline` is the compatibility alias the on-demand search
+   * resolution calls (it reads unless a fresh ready answer is already held).
    */
-  const fetchOutline = useCallback(async (sessionId: string): Promise<SessionTurnOutline | null> => {
+  const ensureOutline = useCallback((sessionId: string, options?: EnsureOutlineOptions): Promise<SessionTurnOutline | null> => {
     const slot = getSlot(sessionId);
-    if (slot.outline) return slot.outline;
-    try {
-      slot.outline = await requestSessionOutline(sessionId);
-      notify(sessionId);
-    } catch (error) {
-      console.error(`[SessionStore] outline read failed for ${sessionId}:`, error);
-    }
-    return slot.outline;
+    return ensureSessionOutline({
+      state: slot.outlineState,
+      sessionId,
+      read: requestSessionOutline,
+      now: () => Date.now(),
+      maxAgeMs: options?.maxAgeMs,
+      force: options?.force,
+      onChange: () => notify(sessionId),
+    });
   }, [getSlot, notify]);
+
+  /** Compatibility alias: read on demand, honouring the freshness window. */
+  const fetchOutline = useCallback((sessionId: string): Promise<SessionTurnOutline | null> => {
+    return ensureOutline(sessionId);
+  }, [ensureOutline]);
+
+  /** The session's cached outline snapshot (status, turns, freshness). */
+  const getOutlineState = useCallback((sessionId: string): OutlineState => {
+    return storeRef.current.get(sessionId)?.outlineState ?? createOutlineState();
+  }, []);
 
   /** The session's cached user-turn outline, or `null` while it has not been read. */
   const getOutline = useCallback((sessionId: string): SessionTurnOutline | null => {
-    return storeRef.current.get(sessionId)?.outline ?? null;
+    return storeRef.current.get(sessionId)?.outlineState.outline ?? null;
   }, []);
 
   return useMemo(() => ({
@@ -2319,7 +2312,11 @@ export function useSessionStore() {
     getBufferedRealtimeCount,
     getMessages,
     getSessionSlot,
+    /** The latest history read's interrupted-turn marker for one session. */
+    getTurnInterrupted: (sessionId: string) => storeRef.current.get(sessionId)?.turnInterrupted ?? null,
+    ensureOutline,
     fetchOutline,
+    getOutlineState,
     getOutline,
   }), [
     fetchFromServer, fetchMore, appendRealtime, truncateAt, refreshLatestFromServer,
@@ -2327,7 +2324,7 @@ export function useSessionStore() {
     addResidentPending, applyCommandLifecycle,
     applyDeliveries,
     loadWindowAround, fetchScrubWindow, applyScrubWindow, loadBefore, loadAfter, jumpToLatest,
-    getBufferedRealtimeCount, getMessages, getSessionSlot, fetchOutline, getOutline,
+    getBufferedRealtimeCount, getMessages, getSessionSlot, ensureOutline, fetchOutline, getOutlineState, getOutline,
   ]);
 }
 

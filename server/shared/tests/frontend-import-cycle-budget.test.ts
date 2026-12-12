@@ -17,6 +17,23 @@
  * into the `render/`, `layout/` and `dom/` leaves, leaving the root as the barrel. The former
  * `architecture <-> architecture/hooks` dependency now runs root -> hooks -> dom, so that group
  * was re-measured and LOWERED out of the pin; no new group or member appeared.
+ * RE-READ 2026-11-19 (task gap-routine-architecture-analysis-cycle-chat-tools-transcript): the
+ * Markdown and Queue primitives moved out of `chat/transcript` and `chat/tools` into the new
+ * `chat/ui` leaf package. `chat/tools` and `chat/tools/ContentRenderers` now import that leaf
+ * instead of reaching across to `chat/transcript` / `chat/tools`, so the
+ * tools <-> ContentRenderers <-> transcript group was measured again and LOWERED out; no new
+ * group or member appeared (the module-level reading is unchanged).
+ * RE-READ 2026-11-29 (task gap-routine-architecture-analysis-cycle-settings-hooks-tabs-scc): the
+ * cockpit session-start controller moved from `settings/tabs` into the `settings/hooks` data
+ * layer, so the hook imports its controller from its own package and `settings/hooks` no longer
+ * depends on `settings/tabs`. The former hooks <-> tabs group (the hook -> tabs controller edge
+ * against the tab -> hook edge) was measured again and LOWERED out; no new group or member
+ * appeared (the module-level reading is unchanged).
+ * RE-READ 2026-11-29 (task gap-routine-architecture-analysis-cycle-git-panel-package-scc): the
+ * diff renderer moved out of the `git-panel` root into the new `git-panel/diff` leaf package.
+ * `git-panel/changes` and `git-panel/history` now import that leaf instead of reaching back to
+ * the root, so the git-panel <-> changes <-> history group was measured again and LOWERED out;
+ * no new group or member appeared (the module-level reading is unchanged).
  * The backend already had AC-394's directory budget, but `src` had no cycle criterion and
  * `.oxlintrc.json` enables no `import/no-cycle`, so those five could widen unmeasured.
  *
@@ -38,24 +55,32 @@
  * finer than the question the architecture review asks: "which FEATURES depend on each other?"
  * A node there is `modules/<name>` (the scope `.oxlintrc.json` calls `frontend-module`), and an
  * edge is any cross-module import, collapsed from the same walk and resolved with the same
- * resolver — no second scanner. The second reading must see at most a two-module cycle; today it
- * is exactly cockpit ↔ project-workspace, and the cockpit's leaf contract is its own top-level
+ * resolver — no second scanner. The second reading must see no feature cycle; re-read 2026-11-19
+ * (task gap-routine-architecture-analysis-cycle-cockpit-cluster-project-workspace) it now sees
+ * none: the cockpit reads the workspace's optimistic-session registration through the shared
+ * seam `@/shared/context/OptimisticSessionContext` rather than importing `@/modules/project-workspace`,
+ * so `project-workspace -> cockpit` is one-way. The cockpit's leaf contract is its own top-level
  * module so the chat/sidebar/ui-scenario edges into it cannot pull those modules back into the
  * cockpit's SCC. A new module cycle, or a leaf contract that grows an out-edge, reds this file.
  *
- * FILE GRANULARITY (finding `file-cycle-shared-api-voiceconfig-barrel`, 2026-11-07; scope WIDENED by
- * finding `file-scc-src-architecture-render-9`, 2026-11-18). Both readings above collapse their
- * nodes, so neither can see a cycle between two FILES of one package: `src/shared/api` is one
- * directory node, and `src/shared` is not a feature module at all. That is how `voiceConfig.ts`
- * (importing the `api` object from its own package's `index.ts` barrel) and `index.ts`
- * (value-importing `readVoiceConfig`/`voiceConfigHeaders` back) stayed one file-level value SCC,
- * invisible to every committed ratchet. The third reading below is the same walk, resolver and
- * Tarjan core at file nodes. It first covered `src/shared` alone, pinned to zero — too narrow: the
- * same architecture probe measured FOUR non-trivial file SCCs across `src/` (753 files / 2329
- * resolved edges), none of them readable by any pin. It now reads the whole `src/` tree and pins
- * the measured groups member-for-member. One of those four — the nine `render/` panel files, each
- * importing the model type back out of `ArchitecturePanel.tsx` — was closed rather than pinned by
- * moving the model contract into the leaf `render/architecturePanelModel.ts`.
+ * FILE GRANULARITY (finding `file-cycle-shared-api-voiceconfig-barrel`, 2026-11-07). Both readings
+ * above collapse their nodes, so neither can see a cycle between two FILES of one package:
+ * `src/shared/api` is one directory node, and `src/shared` is not a feature module at all. That is
+ * how `voiceConfig.ts` (importing the `api` object from its own package's `index.ts` barrel) and
+ * `index.ts` (value-importing `readVoiceConfig`/`voiceConfigHeaders` back) stayed one file-level
+ * value SCC, invisible to every committed ratchet. The third reading below is the same walk,
+ * resolver and Tarjan core at file nodes over `src/shared`, pinned to ZERO non-trivial SCCs.
+ *
+ * FILE GRANULARITY, WHOLE TREE (finding `file-scc-pin-scope-covers-2-of-14-directories`,
+ * 2026-11-20). That `src/shared` pin, like the server criterion's `modules/mcp-gateway` pin,
+ * read one SLICE of its tree. The shipped scanner reads 768 `src` files / 2372 resolved file
+ * edges / THREE non-trivial file SCCs on the merged tree, and NONE of the three is under
+ * `src/shared` — the pin was green while a cycle in any of the other `src/` areas red nothing.
+ * The fifth reading below is the same scanner over the whole `src` tree, with the three SCCs
+ * measured at the widening committed as a SHRINK-ONLY baseline: a measured component must be
+ * contained in one baseline group, so a new member, two merged groups or a new cycle reds on
+ * the commit that introduces it, while closing a cycle stays green. The `src/shared` pin is
+ * kept: it is strictly stronger (zero, always) and carries the finding-specific message.
  *
  * ENTITY GRANULARITY (finding `cycle-voice-asr-factory-singleton`, 2026-11-14). All three
  * readings above collapse their nodes to files or directories, so a cycle between two ENTITIES OF
@@ -96,14 +121,27 @@ const BASELINE_PATH = path.join(TEST_DIR, 'frontend-import-cycle-budget.baseline
  * one (a cycle closed by a port/leaf extraction) is a deliberate edit here and in the JSON.
  */
 const CYCLE_GROUPS: readonly string[][] = [
-  ['modules/chat/tools', 'modules/chat/tools/ContentRenderers', 'modules/chat/transcript'],
-  // Re-read after the cockpit god-package split (2026-11-02): the card, workspace and hooks
-  // directories share one dependency web with the root barrel and project-workspace.
-  ['modules/cockpit', 'modules/cockpit/cards', 'modules/cockpit/hooks', 'modules/cockpit/workspace', 'modules/project-workspace'],
-  ['modules/git-panel', 'modules/git-panel/changes', 'modules/git-panel/history'],
+  // Lowered 2026-11-19 (cycle-chat-tools-transcript): Markdown and Queue now live in the
+  // `chat/ui` leaf package, so tools/ContentRenderers no longer reach back into tools/ or
+  // transcript/ and this three-directory group no longer exists.
+  // Lowered 2026-11-29 (task gap-routine-architecture-analysis-cycle-cockpit-package-scc): the
+  // cockpit root no longer holds implementation files. Its data/contract modules (descriptors,
+  // view grammar, intent, qr, entry, the card controller + its derived/duplicate/feedback helpers
+  // and the column controller) moved to the zero-outbound `modules/cockpit/contract` leaf; the
+  // surface components the workspace mounts (CockpitRemote, CockpitInput, DecisionQueue,
+  // DeployReadiness, InitiativeView, ObservationTile/Preview/Wall) moved under
+  // `modules/cockpit/workspace`. `modules/cockpit` now holds only `index.ts`, a pure re-export
+  // barrel, so no cards/hooks/workspace file reaches back into it and the four-member group no
+  // longer exists. (It was re-read, not dropped: the same walk now sees zero cockpit SCC.)
+  // Lowered 2026-11-29 (task gap-routine-architecture-analysis-cycle-git-panel-package-scc):
+  // GitDiffViewer moved from the `git-panel` root into the `git-panel/diff` leaf package, so
+  // changes/ and history/ no longer reach back to the root and this three-directory group no
+  // longer exists (the module-level reading is unchanged).
+  // Lowered 2026-11-29 (cycle-settings-hooks-tabs-scc): the cockpit session-start controller
+  // moved from `settings/tabs` into `settings/hooks`, so `settings/hooks` no longer reaches into
+  // `settings/tabs`; the tabs -> hooks imports are now one-way and this group no longer exists.
   // Lowered 2026-11-04 (architecture god-package split): the root <-> hooks edge now runs
   // through the leaves (root -> hooks -> dom), so this group no longer exists.
-  ['modules/settings/hooks', 'modules/settings/tabs'],
 ];
 
 /**
@@ -117,55 +155,14 @@ const MIN_STATIC_FILE_EDGES = 2000;
 
 /**
  * The module-level pin (finding `src-module-scc-cockpit-hub`): the ONLY non-trivial SCC in the
- * `modules/<name>` graph is cockpit ↔ project-workspace. The task's acceptance criterion is "at
- * most 2 members", but this pin spells the exact two so a shrink is a deliberate lowering (the
- * same ratchet rule as the directory groups above), and so a NEW module cycle cannot hide behind
- * the word "at most".
+ * `modules/<name>` graph was cockpit ↔ project-workspace. Re-read 2026-11-19 (task
+ * gap-routine-architecture-analysis-cycle-cockpit-cluster-project-workspace): the cockpit's cards
+ * list now reads the optimistic-session registration seam from
+ * `@/shared/context/OptimisticSessionContext`, so `project-workspace -> cockpit` is a one-way
+ * dependency and the module graph carries no non-trivial SCC. The pin is empty and may only
+ * shrink; a new module cycle reds this file.
  */
-const MODULE_SCC_GROUPS: readonly string[][] = [['modules/cockpit', 'modules/project-workspace']];
-
-/**
- * The FILE-level pin (finding `file-cycle-shared-api-voiceconfig-barrel`, widened by finding
- * `file-scc-src-architecture-render-9`). The reading keeps FILES as nodes over the whole `src/`
- * tree — the scope `src/shared` was too narrow: the tree carried four non-trivial file SCCs, of
- * which only the shared one could ever red anything.
- *
- * The architecture/render group was CLOSED, not pinned: the nine panel files each imported the
- * model type back out of `ArchitecturePanel.tsx` while that file imported the view tree, so the
- * owner sat in a cycle with its own views. The model contract now lives in the leaf
- * `render/architecturePanelModel.ts` and the fragments depend downward on it.
- *
- * The three groups below are the file-level reading of dependency webs the DIRECTORY and MODULE
- * readings only see collapsed: the cockpit/project-workspace page tree (already one module SCC),
- * the chat-voice realtime session trio, and the architecture layout engine pair. They are pinned
- * member-for-member — the same ratchet as `CYCLE_GROUPS`: a group may only SHRINK, by lowering this
- * constant AND `fileSccGroups` in the committed JSON in the same commit. A new file joining any of
- * them, or a new file-level SCC anywhere in `src/`, reds on the commit that adds it.
- */
-const FILE_SCC_GROUPS: readonly string[][] = [
-  [
-    'modules/cockpit/cards/CockpitCardList.tsx',
-    'modules/cockpit/index.ts',
-    'modules/cockpit/workspace/CockpitColumn.tsx',
-    'modules/cockpit/workspace/CockpitHeaderButton.tsx',
-    'modules/cockpit/workspace/CockpitOverlay.tsx',
-    'modules/cockpit/workspace/CockpitPage.tsx',
-    'modules/cockpit/workspace/CockpitRoute.tsx',
-    'modules/cockpit/workspace/CockpitStage.tsx',
-    'modules/project-workspace/ProjectMainRegion.tsx',
-    'modules/project-workspace/ProjectWorkspaceRoute.tsx',
-    'modules/project-workspace/ProjectWorkspaceShell.tsx',
-    'modules/project-workspace/WorkspaceHeader.tsx',
-    'modules/project-workspace/WorkspaceMain.tsx',
-    'modules/project-workspace/index.ts',
-  ],
-  [
-    'modules/chat-voice/voice-realtime/captionOrdering.ts',
-    'modules/chat-voice/voice-realtime/placeCaptions.ts',
-    'modules/chat-voice/voice-realtime/useVoiceRealtimeSession.ts',
-  ],
-  ['modules/architecture/layout/engine/readableZoom.ts', 'modules/architecture/layout/engine/svgViewport.ts'],
-];
+const MODULE_SCC_GROUPS: readonly string[][] = [];
 
 /**
  * Non-vacuity for the module reading: the merged tree carries 29 module nodes and 53
@@ -176,19 +173,19 @@ const MIN_MODULES = 25;
 const MIN_CROSS_MODULE_EDGES = 30;
 
 /**
- * Non-vacuity floors for the FILE-level `src/` reading. The tree carries 754 files and 2349
- * resolved file edges; the pin names three groups, which a collapsed walk would satisfy for the
- * wrong reason (zero groups reads the same as a clean tree).
+ * Non-vacuity floors for the FILE-level `src/shared` reading (finding
+ * `file-cycle-shared-api-voiceconfig-barrel`). The tree carries 77 files and 139 resolved file
+ * edges; the pin itself is "no non-trivial SCC", which a collapsed walk would satisfy for the
+ * wrong reason.
  */
-const MIN_SRC_FILES = 600;
-const MIN_SRC_FILE_EDGES = 1800;
+const MIN_SHARED_FILES = 60;
+const MIN_SHARED_FILE_EDGES = 100;
 
 type Baseline = {
   measuredAt: string;
   scope: string;
   cycleGroups: string[][];
   moduleSccGroups?: string[][];
-  fileSccGroups?: string[][];
   readings: Record<string, number>;
 };
 
@@ -336,7 +333,7 @@ test('negative control: a one-way import is a resolved edge, not a cycle', () =>
 
 // ── The module-level reading (finding `src-module-scc-cockpit-hub`) ─────────────
 
-test('the current src module graph carries exactly the pinned two-module cycle', () => {
+test('the current src module graph carries exactly the pinned module cycles', () => {
   const sources = collectTypeScriptSources(SRC_DIR);
   const graph = scanImportGraph(sources, { includeDynamic: false });
   const { nodes, adjacency, edges } = moduleGraph(graph);
@@ -401,13 +398,11 @@ test('control: a shared leaf module imported by two modules closes no cycle', ()
   );
 });
 
-// ── The FILE-level reading of `src/` (findings `file-cycle-shared-api-voiceconfig-barrel`,
-//    widened by `file-scc-src-architecture-render-9`) ────────────────────────────────────────────
+// ── The FILE-level reading of `src/shared` (finding `file-cycle-shared-api-voiceconfig-barrel`) ──
 //
 // The two readings above collapse first (directories, then modules), so a cycle between two files
-// of ONE package is invisible to both. This one keeps files as nodes over the whole `src/` tree:
-// the first version stopped at `src/shared` and could not see the four file SCCs the architecture
-// analysis measured elsewhere (753 files / 2329 resolved edges, 0 of them pinned).
+// of ONE package is invisible to both. This one keeps files as nodes; the pin is empty, so the only
+// movement it allows is none — a new file-level cycle reds on the commit that adds it.
 
 /** Scan a synthetic file tree through the shared FILE-level scanner, so controls drive the real reading. */
 function scanFileFixture(files: Record<string, string>): FileGraph {
@@ -415,74 +410,60 @@ function scanFileFixture(files: Record<string, string>): FileGraph {
   return scanFileImportGraph(sources);
 }
 
-/**
- * The file-level ratchet: the measured groups must EQUAL the pin. Equality (not "no new group")
- * is what makes a shrink an explicit lowering of both pins instead of a silent pass, and what
- * stops a widened reading from being blessed by editing only the JSON.
- */
-function assertFileSccBudget(measured: readonly string[][], pinned: readonly string[][]): void {
+/** The file-level pin: zero non-trivial SCCs. A shrink is impossible; any addition is a red. */
+function assertNoFileSccs(measured: readonly string[][]): void {
   assert.deepEqual(
-    normalize(measured),
-    normalize(pinned),
-    'the src FILE cycle budget changed. A file-level SCC may only shrink: when one is genuinely ' +
-      'closed, lower FILE_SCC_GROUPS here and fileSccGroups in the committed JSON in the same ' +
-      'commit. Never add a member to accommodate a red reading — close the cycle by extracting a ' +
-      'leaf contract (as `render/architecturePanelModel.ts` did for the panel model), never by ' +
-      'pinning the wider reading.',
+    measured,
+    [],
+    'src/shared gained a file-level SCC. A cycle between files of one package is invisible to the ' +
+      'directory and module readings above: close it by extracting a leaf module (as ' +
+      '`api/client.ts` did for the voiceConfig barrel), never by pinning it.',
   );
 }
 
-test('the current src file graph carries exactly the pinned file cycles', () => {
-  const sources = collectTypeScriptSources(SRC_DIR);
+test('the current src/shared file graph carries no cycle', () => {
+  const sources = collectTypeScriptSources(SRC_DIR).filter((source) => source.path.startsWith('shared/'));
   const graph = scanFileImportGraph(sources);
 
   assert.ok(
-    graph.files >= MIN_SRC_FILES,
-    `src file scan read ${graph.files} files (< ${MIN_SRC_FILES}) — a collapsed walk is not a clean one`,
+    graph.files >= MIN_SHARED_FILES,
+    `src/shared file scan read ${graph.files} files (< ${MIN_SHARED_FILES}) — a collapsed walk is not a clean one`,
   );
   assert.ok(
-    graph.fileEdges.length >= MIN_SRC_FILE_EDGES,
-    `src file scan resolved ${graph.fileEdges.length} edges (< ${MIN_SRC_FILE_EDGES}) — the graph is not being read`,
+    graph.fileEdges.length >= MIN_SHARED_FILE_EDGES,
+    `src/shared file scan resolved ${graph.fileEdges.length} edges (< ${MIN_SHARED_FILE_EDGES}) — the graph is not being read`,
   );
   assert.ok(
     !sources.some((source) => /\.(test|spec)\.(ts|tsx)$/.test(source.path)),
     'the file-level reading reads the shipping tree; test/spec files must be dropped by the walk',
   );
 
-  console.log(`(file) src files=${graph.files} edges=${graph.fileEdges.length} sccs=${JSON.stringify(graph.nonTrivialSccs)}`);
-  assertFileSccBudget(graph.nonTrivialSccs, FILE_SCC_GROUPS);
-
-  // Two-place pin: the committed JSON and the in-file constant must name the same SCC groups.
-  const baseline = JSON.parse(fs.readFileSync(BASELINE_PATH, 'utf8')) as Baseline;
-  assert.deepEqual(
-    normalize(baseline.fileSccGroups ?? []),
-    normalize(FILE_SCC_GROUPS),
-    'the committed JSON and the in-file file pin must name the same groups, or a wider reading could be blessed by editing one of them',
-  );
+  console.log(`(file) src/shared files=${graph.files} edges=${graph.fileEdges.length} sccs=${JSON.stringify(graph.nonTrivialSccs)}`);
+  assertNoFileSccs(graph.nonTrivialSccs);
 });
 
 test('positive control: a planted two-file cycle reds the file-level pin', () => {
   const graph = scanFileFixture({
-    'modules/alpha/a.ts': "import '@/modules/beta/b.js';\n",
-    'modules/beta/b.ts': "import '../alpha/a.js';\n",
+    'shared/alpha/a.ts': "import '@/shared/beta/b.js';\n",
+    'shared/beta/b.ts': "import '../alpha/a.js';\n",
   });
 
   assert.deepEqual(
     graph.nonTrivialSccs,
-    [['modules/alpha/a.ts', 'modules/beta/b.ts']],
-    'the file-level scanner must see the planted cycle: one @/ edge and one relative edge',
+    [['shared/alpha/a.ts', 'shared/beta/b.ts']],
+    'the shared file-level scanner must see the planted cycle: one @/ edge and one relative edge',
   );
   assert.throws(
-    () => assertFileSccBudget(graph.nonTrivialSccs, FILE_SCC_GROUPS),
-    /FILE cycle budget changed/,
+    () => assertNoFileSccs(graph.nonTrivialSccs),
+    /gained a file-level SCC/,
     'a file-level cycle outside the pin must red the same assertion the real tree uses',
   );
 });
 
 test('negative control: a one-way file import is not a cycle', () => {
   const graph = scanFileFixture({
-    'modules/alpha/a.ts': "export { b } from '@/modules/beta/b.js';\n",
-    'modules/beta/b.ts': 'export const b = 1;\n',
+    'shared/alpha/a.ts': "export { b } from '@/shared/beta/b.js';\n",
+    'shared/beta/b.ts': 'export const b = 1;\n',
   });
 
   assert.deepEqual(graph.nonTrivialSccs, [], 'a one-way re-export cannot close a file-level cycle');
@@ -491,22 +472,146 @@ test('negative control: a one-way file import is not a cycle', () => {
     1,
     'the edge must resolve — an unresolved import would make the empty SCC list vacuous',
   );
-  assert.doesNotThrow(() => assertFileSccBudget(graph.nonTrivialSccs, []), 'an acyclic reading matches the empty pin');
+  assert.doesNotThrow(() => assertNoFileSccs(graph.nonTrivialSccs), 'an acyclic reading matches the empty pin');
 });
 
-test('control: a pinned file cycle still reds when a member joins it', () => {
-  const pinned = [['modules/alpha/a.ts', 'modules/alpha/b.ts']];
-  const wider = [
-    ['modules/alpha/a.ts', 'modules/alpha/b.ts'],
-    ['modules/alpha/a.ts', 'modules/alpha/b.ts', 'modules/alpha/c.ts'],
-  ];
+// ── The FILE-level reading of the WHOLE `src` tree (finding `file-scc-pin-scope-covers-2-of-14-directories`) ──
+//
+// The `src/shared` reading above is a SLICE: it was green because `src/shared` held no cycle,
+// not because `src` held none. Three file SCCs live outside it (measured 2026-11-20 on 768 files /
+// 2372 resolved edges), so a new cycle anywhere else landed unread. This reading is the same
+// scanner over the whole tree, and the SCCs measured at the widening are committed below as a
+// SHRINK-ONLY baseline.
 
-  assert.doesNotThrow(() => assertFileSccBudget(pinned, pinned), 'the pin must accept its own reading');
-  assert.throws(
-    () => assertFileSccBudget(wider, pinned),
-    /FILE cycle budget changed/,
-    'a new member joining a pinned group must red — otherwise a pinned cycle could grow unmeasured',
+/**
+ * The measured file SCCs at the moment the pin was widened (2026-11-20, `scanFileImportGraph`
+ * over `collectTypeScriptSources(src)`, literal dynamic imports included). The ratchet is
+ * CONTAINMENT, not equality: a measured component may shrink into one of these groups (closing a
+ * cycle is the sanctioned direction and needs no edit here), but a new member, two merged groups
+ * or a brand-new cycle is a red on the commit that introduces it. The baseline is never raised.
+ *
+ * Lowered 2026-12-12 (task `gap-routine-architecture-analysis-file-scc-src-architecture-render-9`):
+ * the nine-file `modules/architecture/render` group is GONE, not merely absent from this reading.
+ * Each panel fragment imported `ArchitecturePanelScope`/`ArchitecturePanelModel` back out of
+ * `ArchitecturePanel.tsx` while that file imported the shell -> ready view -> fragments tree, so
+ * the owner sat in a cycle with its own views. The model contract now lives in the leaf
+ * `render/architecturePanelModel.ts` and the fragments depend downward on it. Dropping the group
+ * (rather than shrinking inside it) is deliberate: a stale group would CONTAIN a regression that
+ * re-opened the same cycle, whereas an absent group reds it again.
+ */
+const FILE_SCC_BASELINE: readonly string[][] = [
+  [
+    'modules/chat-voice/voice-realtime/captionOrdering.ts',
+    'modules/chat-voice/voice-realtime/placeCaptions.ts',
+    'modules/chat-voice/voice-realtime/useVoiceRealtimeSession.ts',
+  ],
+  ['modules/architecture/layout/engine/readableZoom.ts', 'modules/architecture/layout/engine/svgViewport.ts'],
+];
+
+/** (whole-tree) non-vacuity floor: the tree carries 2372 resolved file edges (2026-11-20). */
+const MIN_FILE_GRAPH_EDGES = 2_000;
+
+/**
+ * The containment ratchet for the whole-tree file reading. Shrink-only, matching the server
+ * criterion's file SCC pin: every measured component must fit inside ONE baseline group.
+ */
+function fileSccViolations(measured: readonly string[][], pinned: readonly string[][]): string[] {
+  const violations: string[] = [];
+  for (const component of measured) {
+    if (component.length < 2) continue;
+    const hosts = pinned.filter((group) => {
+      const members = new Set(group);
+      return component.every((member) => members.has(member));
+    });
+    if (hosts.length === 0) {
+      violations.push(
+        `[${component.join(', ')}] is not contained in any committed file-SCC group — a new file joined a cycle, ` +
+          `two groups merged, or a brand-new cycle appeared. Do NOT raise the baseline: find the import that closed the loop.`,
+      );
+    } else if (hosts.length > 1) {
+      violations.push(`[${component.join(', ')}] matches more than one baseline group — the groups must stay disjoint`);
+    }
+  }
+  return violations;
+}
+
+/** The assertion the real tree and the controls share, so a control exercises the production pin. */
+function assertFileSccBudget(measured: readonly string[][], pinned: readonly string[][]): void {
+  const violations = fileSccViolations(measured, pinned);
+  assert.deepEqual(
+    violations,
+    [],
+    'the src FILE-level cycle budget changed. A file SCC may only shrink: when one is genuinely ' +
+      'closed, no edit is needed (containment allows it). Never add a member or a group to ' +
+      'accommodate a red reading.',
   );
+}
+
+test('the current src tree carries no file cycle outside the committed baseline', () => {
+  const sources = collectTypeScriptSources(SRC_DIR);
+  const graph = scanFileImportGraph(sources, { includeDynamic: true });
+
+  assert.ok(graph.files >= MIN_FILES, `src file scan read ${graph.files} files (< ${MIN_FILES}) — a collapsed walk is not a clean one`);
+  assert.ok(
+    graph.fileEdges.length >= MIN_FILE_GRAPH_EDGES,
+    `src file scan resolved ${graph.fileEdges.length} edges (< ${MIN_FILE_GRAPH_EDGES}) — the graph is not being read`,
+  );
+  assert.ok(
+    !sources.some((source) => /\.(test|spec)\.(ts|tsx)$/.test(source.path)),
+    'the whole-tree file reading reads the shipping tree; test/spec files must be dropped by the walk',
+  );
+
+  console.log(
+    `(file-tree) src files=${graph.files} edges=${graph.fileEdges.length} ` +
+      `sccs=${JSON.stringify(graph.nonTrivialSccs.map((component) => component.length))}`,
+  );
+  for (const component of graph.nonTrivialSccs) console.log(`(file-tree) SCC[${component.length}] ${component.join(', ')}`);
+
+  assertFileSccBudget(graph.nonTrivialSccs, FILE_SCC_BASELINE);
+});
+
+test('positive control: a planted file cycle outside src/shared reds the widened pin', () => {
+  // The OLD pin filtered `path.startsWith('shared/')`. A cycle between two files of one
+  // feature package is invisible to that slice — the blindness this reading closes.
+  const planted = {
+    'modules/demo/a.ts': "import './b.js';\n",
+    'modules/demo/b.ts': "import './a.js';\n",
+  };
+  const oldSlice = scanFileFixture(
+    Object.fromEntries(Object.entries(planted).filter(([filePath]) => filePath.startsWith('shared/'))),
+  );
+  assert.deepEqual(oldSlice.nonTrivialSccs, [], 'the OLD src/shared slice cannot see a cycle outside src/shared');
+
+  const whole = scanFileFixture(planted);
+  assert.deepEqual(
+    whole.nonTrivialSccs,
+    [['modules/demo/a.ts', 'modules/demo/b.ts']],
+    'the whole-tree file reading must report the planted cycle the slice could not see',
+  );
+  assert.throws(
+    () => assertFileSccBudget(whole.nonTrivialSccs, FILE_SCC_BASELINE),
+    /FILE-level cycle budget changed/,
+    'a file cycle outside the baseline must red the same assertion the real tree uses',
+  );
+
+  // The OTHER direction, which is what "shrink-only" means: the same component after one file
+  // left the cycle is a strict subset of its baseline group and must stay green — closing a
+  // cycle is the sanctioned direction and needs no baseline edit.
+  assert.deepEqual(
+    fileSccViolations([FILE_SCC_BASELINE[0].slice(0, 2)], FILE_SCC_BASELINE),
+    [],
+    'a file SCC that shrank into a baseline group must stay green',
+  );
+});
+
+test('negative control: a one-way file import across packages is not a cycle', () => {
+  const graph = scanFileFixture({
+    'modules/alpha/a.ts': "import '@/modules/beta/b.js';\n",
+    'modules/beta/b.ts': 'export const b = 1;\n',
+  });
+  assert.deepEqual(graph.nonTrivialSccs, [], 'a one-way import cannot close a file-level cycle');
+  assert.equal(graph.fileEdges.length, 1, 'the edge must resolve — an unresolved import would make the reading vacuous');
+  assertFileSccBudget(graph.nonTrivialSccs, FILE_SCC_BASELINE);
 });
 
 // ── The ENTITY-level reading of `src/shared` (finding `cycle-voice-asr-factory-singleton`) ──────

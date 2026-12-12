@@ -1,24 +1,17 @@
 import path from 'node:path';
-import { access } from 'node:fs/promises';
+import os from 'node:os';
+import { existsSync } from 'node:fs';
 
-import { scanStateDb, sessionsDb } from '@/modules/database/index.js';
+import { getConnection, scanStateDb, sessionsDb } from '@/modules/database/index.js';
 import { readProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
 import type { LLMProvider } from '@/shared/types.js';
+import { pathExists } from '@/shared/utils.js';
 
 type SessionSynchronizeResult = {
   processedByProvider: Record<LLMProvider, number>;
   /** Indexed sessions dropped because their transcript file no longer exists. */
   prunedOrphans: number;
   failures: string[];
-};
-
-const pathExists = async (target: string): Promise<boolean> => {
-  try {
-    await access(target);
-    return true;
-  } catch {
-    return false;
-  }
 };
 
 /**
@@ -37,7 +30,8 @@ const pruneOrphanedSessions = async (): Promise<number> => {
   const knownDirectoryExists = new Map<string, boolean>();
   let pruned = 0;
 
-  for (const { session_id: sessionId, jsonl_path: jsonlPath } of sessionsDb.getSessionsWithTranscriptPath()) {
+  for (const { session_id: sessionId, jsonl_path: jsonlPath, provider } of sessionsDb.getSessionsWithTranscriptPath()) {
+    if (provider === 'dsh') continue;
     if (await pathExists(jsonlPath)) {
       continue;
     }
@@ -84,14 +78,20 @@ async function runSessionSynchronization(): Promise<SessionSynchronizeResult> {
     codex: 0,
     cursor: 0,
     opencode: 0,
+    codebuddy: 0,
+    dsh: 0,
+    agy: 0,
   };
   const failures: string[] = [];
 
+  const registeredProviders = readProviderRegistryPort().listProviders();
   const results = await Promise.allSettled(
-    readProviderRegistryPort().listProviders().map(async (provider) => ({
-      provider: provider.id,
-      processed: await provider.sessionSynchronizer.synchronize(lastScanAt ?? undefined),
-    }))
+    registeredProviders
+      .filter((provider) => provider.id !== 'dsh')
+      .map(async (provider) => ({
+        provider: provider.id,
+        processed: await provider.sessionSynchronizer.synchronize(lastScanAt ?? undefined),
+      }))
   );
 
   for (const result of results) {
@@ -113,6 +113,21 @@ async function runSessionSynchronization(): Promise<SessionSynchronizeResult> {
     failures.push(reason);
   }
 
+  // DSH has owner-scoped roots and must not use the process-global DSH_HOME scan.
+  const home = process.env.HOME ?? os.homedir();
+  const initializedDshOwners = (getConnection()
+    .prepare('SELECT id FROM users ORDER BY id')
+    .all() as Array<{ id: number }>).filter(({ id }) => existsSync(
+      path.join(home, '.config', 'cloudpit', 'dsh', 'users', String(id), 'profile.json'),
+    ));
+  for (const { id: ownerUserId } of initializedDshOwners) {
+    try {
+      processedByProvider.dsh += await synchronizeDshOwnerSessions(ownerUserId);
+    } catch (failure) {
+      failures.push(`dsh owner ${ownerUserId}: ${failure instanceof Error ? failure.message : String(failure)}`);
+    }
+  }
+
   // Pruning is skipped after a partial sync: a provider that just failed may
   // not have re-indexed transcripts it would otherwise have re-created.
   const prunedOrphans = failures.length === 0 ? await pruneOrphanedSessions() : 0;
@@ -130,6 +145,29 @@ async function runSessionSynchronization(): Promise<SessionSynchronizeResult> {
     prunedOrphans,
     failures,
   };
+}
+
+/** Full DSH scan for one owner. Each indexer stages the scan before its transactional upsert. */
+export async function synchronizeDshOwnerSessions(ownerUserId: number): Promise<number> {
+  if (!Number.isSafeInteger(ownerUserId) || ownerUserId <= 0) return 0;
+  const { DshTranscriptSessionSynchronizer } = await import(
+    '@/modules/providers/list/dsh/sessions/session-synchronizer.js'
+  );
+  const home = process.env.HOME ?? os.homedir();
+  const synchronizer = new DshTranscriptSessionSynchronizer({
+    ownerUserId,
+    sessionsRoot: path.join(
+      home,
+      '.local',
+      'share',
+      'cloudpit',
+      'dsh',
+      'users',
+      String(ownerUserId),
+      'sessions',
+    ),
+  });
+  return synchronizer.synchronize();
 }
 
 /**
@@ -157,10 +195,36 @@ export const sessionSynchronizerService = {
    */
   async synchronizeProviderFile(
     provider: LLMProvider,
-    filePath: string
+    filePath: string,
+    ownerUserId?: number,
   ): Promise<{ provider: LLMProvider; indexed: boolean; sessionId: string | null }> {
-    const resolvedProvider = readProviderRegistryPort().resolveProvider(provider);
-    const sessionId = await resolvedProvider.sessionSynchronizer.synchronizeFile(filePath);
+    let sessionId: string | null;
+    if (provider === 'dsh') {
+      if (ownerUserId === undefined || !Number.isSafeInteger(ownerUserId) || ownerUserId <= 0) {
+        return { provider, indexed: false, sessionId: null };
+      }
+      const { DshTranscriptSessionSynchronizer } = await import(
+        '@/modules/providers/list/dsh/sessions/session-synchronizer.js'
+      );
+      const home = process.env.HOME ?? os.homedir();
+      const synchronizer = new DshTranscriptSessionSynchronizer({
+        ownerUserId,
+        sessionsRoot: path.join(
+          home,
+          '.local',
+          'share',
+          'cloudpit',
+          'dsh',
+          'users',
+          String(ownerUserId),
+          'sessions',
+        ),
+      });
+      sessionId = await synchronizer.synchronizeFile(filePath);
+    } else {
+      const resolvedProvider = readProviderRegistryPort().resolveProvider(provider);
+      sessionId = await resolvedProvider.sessionSynchronizer.synchronizeFile(filePath);
+    }
     return {
       provider,
       indexed: Boolean(sessionId),

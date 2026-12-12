@@ -3,14 +3,14 @@ import { I18nextProvider } from 'react-i18next';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { i18n } from '@/modules/i18n';
-import DecisionQueue, { sampleAuditDecisions } from '@/modules/cockpit/DecisionQueue';
+import DecisionQueue, { sampleAuditDecisions } from '@/modules/cockpit/workspace/DecisionQueue';
 import type {
   InitiativeAuditDecision,
   InitiativeCounterVoicePort,
   InitiativeCounterVoiceReading,
   InitiativeDecidePort,
   InitiativeQueueItem,
-} from '@/modules/cockpit/cockpitView';
+} from '@/modules/cockpit/contract/cockpitView';
 
 /**
  * The cockpit's 裁定队列 (M6 AC2).

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import {
   COCKPIT_SOURCE_LABEL_KEY,
   cockpitTagIcon,
-} from '@/modules/cockpit/cockpitCardDescriptors';
+} from '@/modules/cockpit/derive/cockpitCardDescriptors';
 import type { CockpitCard as CockpitCardData, CockpitCardOption } from '@/shared/types';
 import { cn } from '@/shared/utils';
 

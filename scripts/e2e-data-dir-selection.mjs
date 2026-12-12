@@ -41,7 +41,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, statfsSync, writeSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, statfsSync, writeSync } from 'node:fs';
 import { homedir as osHomedir, tmpdir as osTmpdirPath } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -78,10 +78,10 @@ const BYTES_PER_MIB = 1024 * 1024;
  * The two readings `readWritableHeadroom` can answer with.
  *
  * Printed on the `[e2e]` line rather than kept private: a reader checking the run against `df`/`xfs_quota`
- * has to know *which* number the run was bounded by. `xfs-quota` is the user's own remaining hard-limit
+ * has to know *which* number the run was bounded by. `quota` is the user's own remaining hard-limit
  * headroom; `statfs` is the filesystem's `bavail`, the fallback that is blind to a quota.
  */
-export const HEADROOM_SOURCE_QUOTA = 'xfs-quota';
+export const HEADROOM_SOURCE_QUOTA = 'quota';
 export const HEADROOM_SOURCE_STATFS = 'statfs';
 
 /**
@@ -256,6 +256,35 @@ export const parseXfsQuotaHeadroom = (output, options = {}) => {
 };
 
 /**
+ * The path the mount table is matched against: `target` with symbolic links resolved.
+ *
+ * The mount table in `/proc/self/mounts` is keyed by the kernel's mount points, which are real
+ * paths; a candidate reached through a symlink is not spelled the way its mount is. On this host
+ * `/home/yale -> /data/home/yale`, so a literal match put `$HOME/.cache/quay-e2e-tmp` on the ext4
+ * mount at `/`, where `xfs_quota` reports nothing and the quota reading silently degraded to statfs
+ * (1634 GiB) while the user's XFS quota on `/data` had under 1 GiB left — the exact reading the
+ * quota-first path exists to expose. Resolving first is what puts the candidate on `/data`.
+ *
+ * Failure is not an error: a candidate that does not exist yet (the directory this run is about to
+ * create) cannot be resolved, and `realpathSync` throws ENOENT for it. The literal spelling is then
+ * used unchanged, so the caller still gets a reading — the statfs fallback — rather than an
+ * exception from a decision that must always answer. `realpath` is a parameter so that both arms
+ * are reachable from a test without a privileged symlink on the host.
+ *
+ * @param {string} target
+ * @param {((target: string) => string) | undefined} realpath
+ * @returns {string}
+ */
+const resolveQuotaTarget = (target, realpath) => {
+  const resolve = realpath ?? realpathSync;
+  try {
+    return String(resolve(target));
+  } catch {
+    return target;
+  }
+};
+
+/**
  * The invoking user's remaining hard-quota headroom on `target`'s filesystem, or null.
  *
  * The defect this closes: `statfs` reported 1739 GiB `bavail` on `/data` while the user's XFS quota
@@ -269,6 +298,7 @@ export const parseXfsQuotaHeadroom = (output, options = {}) => {
  *   uid?: number | null,
  *   mountTable?: MountReading[],
  *   readMounts?: () => string,
+ *   realpath?: (target: string) => string,
  *   execFile?: (file: string, args: string[], options: object) => string | Buffer,
  *   timeoutMs?: number,
  * }} [options]
@@ -293,7 +323,7 @@ export const readQuotaHeadroom = (target, options = {}) => {
     }
   }
 
-  const mount = mountFor(target, mounts);
+  const mount = mountFor(resolveQuotaTarget(target, options.realpath), mounts);
   if (mount === null) return null;
 
   const exec = options.execFile ?? ((file, args, execOptions) => execFileSync(file, args, /** @type {any} */ (execOptions)));

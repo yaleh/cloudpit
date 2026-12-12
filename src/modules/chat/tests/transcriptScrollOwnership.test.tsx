@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { NormalizedMessage, Project, ProjectSession } from '@/shared/types';
+import { OLDER_MESSAGES_PAGE_SIZE, useTranscriptScrollController } from '@/modules/chat-session';
 
 /**
- * The transcript's scroll position is written from five places coordinated by
- * refs and timers rather than by one owner. These are the two cases where that
- * coordination was observably wrong; both are timing bugs, so they are driven
- * on fake timers rather than by clicking.
+ * The transcript's scroll position used to be written from five places
+ * coordinated by refs and timers rather than by one owner. The behaviour cases
+ * below drive the session hook; the last block drives the controller that now
+ * owns the viewport directly, so the ownership itself — not only its outcomes —
+ * is what is asserted.
  */
 
 vi.mock('@/shared/api', () => ({
@@ -204,6 +207,7 @@ function createStore(
     finalizeStreaming: vi.fn(),
     getMessages: vi.fn((sessionId: string) => messagesBySession.get(sessionId) ?? []),
     getSessionSlot: vi.fn((sessionId: string) => slotFor(sessionId)),
+    getTurnInterrupted: vi.fn(() => null),
   };
 }
 
@@ -1136,7 +1140,7 @@ describe('content-growth follow', () => {
         'a wheel up over a first screen with nothing to scroll is still the user leaving the bottom',
       );
 
-      // The prepend, through the entry the pane's own `onWheel` prop calls. The
+      // The prepend, through the pane's own scroll entry. The
       // restore state is captured synchronously inside the call and the fetch
       // resolves later, so the older page lands in between — the browser's own
       // ordering: capture → older page on screen → restore. Those rows are also
@@ -1225,6 +1229,267 @@ describe('content-growth follow', () => {
       container.element.remove();
     }
   });
+
+  /**
+   * A smooth wheel's first step is often under a pixel. The report it raises is
+   * inside the tolerance the direction comparison uses, so the report cannot
+   * say "the user moved up" — and the near-bottom branch used to read the same
+   * report as "still following", handing the viewport back to the follow over a
+   * gesture that had already started. The wheel is taken at the input, and the
+   * report that lands after it must not undo that claim.
+   */
+  it('keeps the pane detached through a sub-pixel first report', async () => {
+    const { result, container, observer, commitGrownRow } = await mountFollow();
+    document.body.appendChild(container.element);
+    try {
+      const atBottom = container.scrollTop;
+      act(() => {
+        container.element.dispatchEvent(new WheelEvent('wheel', { deltaY: -0.5, bubbles: true }));
+      });
+      container.scrollTo(atBottom - 0.5);
+      act(() => {
+        dispatchScroll(container.element);
+      });
+
+      assert.equal(
+        result.current.isUserScrolledUp,
+        true,
+        'a sub-pixel wheel-up is still the user leaving the bottom',
+      );
+
+      // Every writer that could pull the viewport back is given its chance: the
+      // growth the gesture's own arrival commits, the observer's report of it,
+      // and the deferred placement a new row arms.
+      container.writes.length = 0;
+      container.grow(480);
+      commitGrownRow();
+      act(() => {
+        observer.emit();
+      });
+      act(() => {
+        runFrames();
+      });
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+
+      assert.deepEqual(
+        container.writes,
+        [],
+        `no deferred writer may pull a sub-pixel gesture back to the bottom; got ${JSON.stringify(container.writes)}`,
+      );
+      assert.equal(
+        result.current.isUserScrolledUp,
+        true,
+        'and no report may re-attach the follow behind the gesture',
+      );
+    } finally {
+      container.element.remove();
+    }
+  });
+
+  /**
+   * The direction control for the case above: the same report path, moving the
+   * other way. Without this, "no writes" would be equally true of a follow that
+   * had simply stopped answering a report.
+   */
+  it('re-attaches when a report really moves down to the bottom', async () => {
+    const { result, container } = await mountFollow();
+    document.body.appendChild(container.element);
+    try {
+      act(() => {
+        container.element.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
+      });
+      container.scrollTo(container.bottom - 400);
+      act(() => {
+        dispatchScroll(container.element);
+      });
+      assert.equal(
+        result.current.isUserScrolledUp,
+        true,
+        'premise: the wheel-up took the pane',
+      );
+
+      // A wheel down and the report that carries it to the bottom.
+      act(() => {
+        container.element.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true }));
+      });
+      container.scrollTo(container.bottom - 20);
+      act(() => {
+        dispatchScroll(container.element);
+      });
+
+      assert.equal(
+        result.current.isUserScrolledUp,
+        false,
+        'a real downward move that reaches the bottom is the user returning',
+      );
+    } finally {
+      container.element.remove();
+    }
+  });
+
+  /**
+   * A long conversation whose pages are all loaded has no older page to fetch,
+   * but it still has somewhere to scroll — and the wheel up is still the user
+   * going there. The older-page condition alone read that gesture as following
+   * and left the follow in charge of the next growth.
+   */
+  it('detaches on a wheel up over a scrollable pane with no older page left', async () => {
+    const { result, container } = await mountFollow();
+    document.body.appendChild(container.element);
+    try {
+      assert.equal(
+        result.current.hasMoreMessages,
+        false,
+        'premise: there is no older page left to fetch',
+      );
+      assert.ok(
+        container.element.scrollHeight > container.element.clientHeight,
+        'premise: the pane can still scroll',
+      );
+
+      act(() => {
+        container.element.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
+      });
+
+      assert.equal(
+        result.current.isUserScrolledUp,
+        true,
+        'a wheel up must detach whenever the pane can scroll, even with no page to fetch',
+      );
+    } finally {
+      container.element.remove();
+    }
+  });
+
+  /**
+   * A write that moves the offset nowhere raises no `scroll`, so it must not
+   * leave an echo behind. The stale echo would be consumed by the next report —
+   * the user's own, from a gesture already in flight — and the direction that
+   * report carries would never be read.
+   */
+  it('does not let a no-op write swallow the next report the user caused', async () => {
+    const { result, container } = await mountFollow();
+    document.body.appendChild(container.element);
+    try {
+      // The pane reports the offset the app's next placement targets.
+      container.scrollTo(container.element.scrollHeight);
+      act(() => {
+        dispatchScroll(container.element);
+      });
+
+      // A drag begins: the gesture window opens, no direction yet.
+      act(() => {
+        container.element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      });
+
+      // The app places the viewport exactly where it already is — a write with
+      // no report behind it.
+      act(() => {
+        result.current.scrollToBottom();
+      });
+      container.writes.length = 0;
+
+      // The drag's own report, moving the viewport up off the bottom.
+      container.scrollTo(container.element.scrollHeight - 1000);
+      act(() => {
+        dispatchScroll(container.element);
+      });
+
+      assert.equal(
+        result.current.isUserScrolledUp,
+        true,
+        'the drag\'s report must be read, not consumed by an echo a no-op write left behind',
+      );
+    } finally {
+      container.element.remove();
+    }
+  });
+});
+
+/**
+ * The settle that re-seats the viewport while a freshly opened transcript's lazy
+ * content reflows. It is the app placing the viewport, and a reader who takes
+ * the pane in the meantime has made the newer claim: every later frame that
+ * wrote the bottom back would be the app overriding a gesture it had already
+ * seen.
+ */
+describe('initial settle ownership', () => {
+  beforeEach(() => {
+    pendingFrames = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      pendingFrames.push(callback);
+      return pendingFrames.length;
+    });
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+  });
+
+  it('stops re-seating the bottom once the reader scrolls up', async () => {
+    const session = { id: SESSION_A } as ProjectSession;
+    const messages = new Map([[SESSION_A, [buildMessage(0, '2026-01-01T00:00:00.000Z')]]]);
+    const store = createStore(messages);
+    const { result } = await renderChatSessionState({ session, store });
+
+    const container = createResizableContainer(5000, 500);
+    (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
+
+    // Let the first page load settle, so the initial scroll starts over the
+    // pane that was attached a moment ago.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    // The premise: the settle is running and its first frame writes the bottom.
+    act(() => {
+      runFrames();
+    });
+    assert.ok(
+      container.writes.length > 0
+        && container.writes[container.writes.length - 1] === container.element.scrollHeight,
+      `the initial settle has to be running before the gesture below can stop it; wrote ${JSON.stringify(container.writes)}`,
+    );
+    container.writes.length = 0;
+
+    document.body.appendChild(container.element);
+    try {
+      // The reader takes the pane while the content is still reflowing.
+      act(() => {
+        container.element.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
+      });
+      container.scrollTo(container.bottom - 300);
+      act(() => {
+        container.element.dispatchEvent(new Event('scroll'));
+      });
+      assert.equal(
+        result.current.isUserScrolledUp,
+        true,
+        'premise: the gesture detached the pane',
+      );
+      container.writes.length = 0;
+
+      // Every frame that was still armed for the settle.
+      act(() => {
+        runFrames();
+      });
+      act(() => {
+        runFrames();
+      });
+
+      assert.deepEqual(
+        container.writes,
+        [],
+        `the settle must not write the bottom back after the reader took the pane; got ${JSON.stringify(container.writes)}`,
+      );
+      assert.equal(
+        container.scrollTop,
+        container.bottom - 300,
+        'the viewport must stay where the gesture put it',
+      );
+    } finally {
+      container.element.remove();
+    }
+  });
 });
 
 describe('search jump ownership', () => {
@@ -1279,5 +1544,537 @@ describe('search jump ownership', () => {
       0,
       'and must not flash the search highlight on one of its rows',
     );
+  });
+});
+
+/**
+ * The controller as the transcript's only scroll writer, driven without the
+ * session hook: restore and jump placement through its own channel, the detach
+ * it settles, and the listeners/observer it owns for its lifetime.
+ */
+describe('transcript scroll controller ownership', () => {
+  beforeEach(() => {
+    pendingFrames = [];
+    vi.useFakeTimers();
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      pendingFrames.push(callback);
+      return pendingFrames.length;
+    });
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    FakeResizeObserver.latest = null;
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  function renderController(
+    initialTranscript: unknown[] = [],
+    options: { hasOlderPage?: boolean; requestOlderPage?: () => void | Promise<void> } = {},
+  ) {
+    const scrollHandler = vi.fn();
+    const requestOlderPage = vi.fn(options.requestOlderPage ?? (() => undefined));
+    // Stable ref objects, as the production hook's own `useRef`s are: inline
+    // literals change identity every render and would re-install the controller's
+    // listeners, which is not a shape the app has.
+    const scrollHandlerRef = { current: scrollHandler };
+    const requestOlderPageRef = { current: requestOlderPage };
+    const view = renderHook(
+      ({ transcript }: { transcript: unknown[] }) => useTranscriptScrollController({
+        isActive: true,
+        transcript,
+        isLoadingSessionMessages: false,
+        isPageLoadInFlight: () => false,
+        hasOlderPage: options.hasOlderPage ?? false,
+        paginationBusy: false,
+        sessionKey: 'project-1:session-a',
+        scrollHandlerRef,
+        requestOlderPageRef,
+      }),
+      { initialProps: { transcript: initialTranscript } },
+    );
+    return { ...view, scrollHandler, requestOlderPage };
+  }
+
+  it('applies a captured reading position through its own single write channel', async () => {
+    const { result, rerender } = renderController([{ id: 'row-0' }]);
+    const container = createResizableContainer(5000, 500);
+    result.current.containerRef.current = container.element;
+
+    // Let the session-open settle finish so its frames cannot be read as the
+    // restore.
+    for (let frame = 0; frame < 6; frame += 1) {
+      act(() => {
+        runFrames();
+      });
+    }
+    container.writes.length = 0;
+
+    const captured = result.current.captureReadingPosition();
+    assert.ok(captured, 'the pane has to yield a reading position');
+    result.current.armRestore(captured);
+
+    // The older page adds 400px above the reader. The restore has to keep the
+    // reading position, which means moving down by exactly that delta: the pane
+    // sat at 5000 − 500 = 4500 and the content is now 5400 tall.
+    container.grow(400);
+    act(() => {
+      rerender({ transcript: [{ id: 'row-0' }, { id: 'older-row' }] });
+    });
+
+    expect(container.writes).toEqual([5000 - 500 + 400]);
+  });
+
+  it('places a jump target through the single writer and settles the detach itself', async () => {
+    const { result } = renderController();
+    const container = createContainer(5000, 500);
+    const target = document.createElement('div');
+    target.setAttribute('data-message-anchor-id', 'anchor-1');
+    target.getBoundingClientRect = () => ({ top: 1000 } as DOMRect);
+    container.element.appendChild(target);
+    result.current.containerRef.current = container.element;
+    container.writes.length = 0;
+
+    act(() => {
+      result.current.beginJump();
+      result.current.placeJump('anchor-1', () => true);
+    });
+    act(() => {
+      runFrames();
+    });
+
+    // Centred on the target, clamped to the pane's own bottom: (4500 + 1000) -
+    // (500 - 0) / 2 = 5250 → clamped to 4500. The write is the controller's, and
+    // the jump settles the intent as detached.
+    expect(container.writes).toEqual([4500]);
+    expect(result.current.isUserScrolledUp).toBe(true);
+    expect(result.current.isReaderDetached()).toBe(true);
+    expect(target.classList.contains('search-highlight-flash')).toBe(true);
+    expect(result.current.isJumpActive()).toBe(true);
+  });
+
+  it('takes a wheel-up over the pane as the reader detaching, and ignores a bare scroll', () => {
+    const { result } = renderController();
+    const container = createResizableContainer(5000, 500);
+    document.body.appendChild(container.element);
+    try {
+      result.current.containerRef.current = container.element;
+
+      // The browser's own scroll: no input in front of it, so no intent.
+      act(() => {
+        container.element.dispatchEvent(new Event('scroll'));
+      });
+      expect(result.current.isUserScrolledUp).toBe(false);
+
+      // A wheel up aimed at the pane is the user reaching for older content.
+      act(() => {
+        container.element.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
+      });
+      expect(result.current.isUserScrolledUp).toBe(true);
+
+      // And the guarded placement refuses to pull the pane back afterwards.
+      container.scrollTo(container.bottom - 300);
+      container.writes.length = 0;
+      act(() => {
+        result.current.scrollToBottom();
+      });
+      expect(container.writes).toEqual([]);
+    } finally {
+      container.element.remove();
+    }
+  });
+
+  it('owns its listeners and observer for exactly its lifetime', () => {
+    const { result, unmount } = renderController();
+    const content = document.createElement('div');
+    act(() => {
+      result.current.contentRef(content);
+    });
+    const observer = FakeResizeObserver.latest;
+    assert.ok(observer, 'the content column installs an observer');
+    expect(observer.observed).toEqual([content]);
+
+    const removed: string[] = [];
+    const removeListener = window.removeEventListener.bind(window);
+    const spy = vi.spyOn(window, 'removeEventListener').mockImplementation((type, ...rest) => {
+      removed.push(type);
+      return removeListener(type, ...rest as [EventListenerOrEventListenerObject, boolean | EventListenerOptions | undefined]);
+    });
+    try {
+      unmount();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(removed).toContain('wheel');
+    expect(removed).toContain('scroll');
+    expect(removed).toContain('keydown');
+
+    // The ref callback's null call is the observer tear-down.
+    act(() => {
+      result.current.contentRef(null);
+    });
+    expect(observer.observed).toEqual([]);
+  });
+});
+
+/**
+ * Every input that can carry direction, driven through the controller's real
+ * listeners. The shared contract is what decides "older"; the dispatcher those
+ * listeners call is the session layer's one guarded entry.
+ */
+describe('direction intent over the real listeners', () => {
+  beforeEach(() => {
+    pendingFrames = [];
+    vi.useFakeTimers();
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      pendingFrames.push(callback);
+      return pendingFrames.length;
+    });
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    FakeResizeObserver.latest = null;
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  function renderController(
+    initialTranscript: unknown[] = [],
+    options: { hasOlderPage?: boolean; requestOlderPage?: () => void | Promise<void> } = {},
+  ) {
+    const scrollHandler = vi.fn();
+    const requestOlderPage = vi.fn(options.requestOlderPage ?? (() => undefined));
+    // Stable ref objects, as the production hook's own `useRef`s are: inline
+    // literals change identity every render and would re-install the controller's
+    // listeners, which is not a shape the app has.
+    const scrollHandlerRef = { current: scrollHandler };
+    const requestOlderPageRef = { current: requestOlderPage };
+    const view = renderHook(
+      ({ transcript }: { transcript: unknown[] }) => useTranscriptScrollController({
+        isActive: true,
+        transcript,
+        isLoadingSessionMessages: false,
+        isPageLoadInFlight: () => false,
+        hasOlderPage: options.hasOlderPage ?? false,
+        paginationBusy: false,
+        sessionKey: 'project-1:session-a',
+        scrollHandlerRef,
+        requestOlderPageRef,
+      }),
+      { initialProps: { transcript: initialTranscript } },
+    );
+    return { ...view, scrollHandler, requestOlderPage };
+  }
+
+  const wheel = (element: HTMLElement, deltaY: number) => {
+    element.dispatchEvent(new WheelEvent('wheel', { deltaY, bubbles: true }));
+  };
+  const touch = (element: HTMLElement, type: 'touchstart' | 'touchmove', clientY: number) => {
+    const event = new Event(type, { bubbles: true });
+    Object.defineProperty(event, 'touches', { value: [{ clientY }] });
+    Object.defineProperty(event, 'changedTouches', { value: [{ clientY }] });
+    element.dispatchEvent(event);
+  };
+  const key = (element: HTMLElement, name: string) => {
+    element.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }));
+  };
+
+  it('asks for an older page on an upward wheel when the first page cannot scroll, and not on a downward one', () => {
+    const { result, requestOlderPage } = renderController([], { hasOlderPage: true });
+    // Exactly as tall as its content: no overflow, so the browser will raise no
+    // `scroll` report for a gesture to trigger the proximity prefetch with.
+    const container = createResizableContainer(500, 500);
+    document.body.appendChild(container.element);
+    try {
+      result.current.containerRef.current = container.element;
+
+      act(() => {
+        wheel(container.element, 120);
+      });
+      expect(requestOlderPage, 'a downward gesture at the top asks for nothing older').not.toHaveBeenCalled();
+      expect(result.current.isUserScrolledUp).toBe(false);
+
+      act(() => {
+        wheel(container.element, -120);
+      });
+      expect(requestOlderPage).toHaveBeenCalledTimes(1);
+      expect(
+        result.current.isUserScrolledUp,
+        'a wheel up over a first screen with nothing to scroll is still the reader leaving the bottom',
+      ).toBe(true);
+    } finally {
+      container.element.remove();
+    }
+  });
+
+  it('reads a touch drag and the scroll keys through the same direction contract', () => {
+    const { result, requestOlderPage } = renderController([], { hasOlderPage: true });
+    const container = createResizableContainer(500, 500);
+    document.body.appendChild(container.element);
+    try {
+      result.current.containerRef.current = container.element;
+
+      // A finger dragged down pulls older content into the viewport.
+      act(() => {
+        touch(container.element, 'touchstart', 200);
+        touch(container.element, 'touchmove', 260);
+      });
+      expect(requestOlderPage).toHaveBeenCalledTimes(1);
+
+      // Dragged up is the tail direction: no older page.
+      act(() => {
+        vi.advanceTimersByTime(250);
+      });
+      act(() => {
+        touch(container.element, 'touchstart', 260);
+        touch(container.element, 'touchmove', 200);
+      });
+      expect(requestOlderPage).toHaveBeenCalledTimes(1);
+
+      requestOlderPage.mockClear();
+      act(() => {
+        vi.advanceTimersByTime(250);
+      });
+      act(() => {
+        key(container.element, 'PageUp');
+      });
+      expect(requestOlderPage).toHaveBeenCalledTimes(1);
+      act(() => {
+        vi.advanceTimersByTime(250);
+      });
+      act(() => {
+        key(container.element, 'ArrowUp');
+      });
+      expect(requestOlderPage).toHaveBeenCalledTimes(2);
+      act(() => {
+        vi.advanceTimersByTime(250);
+      });
+      act(() => {
+        key(container.element, 'ArrowDown');
+      });
+      expect(requestOlderPage, 'a down key is not older intent').toHaveBeenCalledTimes(2);
+    } finally {
+      container.element.remove();
+    }
+  });
+
+  it('reads scrollbar movement from the offset its report carries', () => {
+    const { result, requestOlderPage } = renderController([], { hasOlderPage: true });
+    const container = createResizableContainer(5000, 500);
+    document.body.appendChild(container.element);
+    try {
+      result.current.containerRef.current = container.element;
+      // A bare report with no gesture open only re-seats the direction baseline.
+      act(() => {
+        container.element.dispatchEvent(new Event('scroll', { bubbles: true }));
+      });
+
+      // The press is the evidence that a scrollbar drag is a gesture; the report
+      // it lets through carries the direction — and lands inside the prefetch band,
+      // where a reach for older rows belongs.
+      act(() => {
+        container.element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        container.scrollTo(900);
+        container.element.dispatchEvent(new Event('scroll', { bubbles: true }));
+      });
+
+      expect(requestOlderPage).toHaveBeenCalledTimes(1);
+      expect(result.current.isUserScrolledUp).toBe(true);
+    } finally {
+      container.element.remove();
+    }
+  });
+
+  it('leaves a wheel up deep in a long transcript to the proximity prefetch', () => {
+    const { result, requestOlderPage } = renderController([], { hasOlderPage: true });
+    // 4500/500: far below the two-viewport prefetch band (1000px).
+    const container = createResizableContainer(5000, 500);
+    document.body.appendChild(container.element);
+    try {
+      result.current.containerRef.current = container.element;
+      act(() => {
+        wheel(container.element, -120);
+      });
+      expect(
+        requestOlderPage,
+        'outside the band the scroll-driven prefetch arms at the approach; the input must not jump the gun',
+      ).not.toHaveBeenCalled();
+      expect(result.current.isUserScrolledUp, 'the reader is still leaving the bottom').toBe(true);
+    } finally {
+      container.element.remove();
+    }
+  });
+
+  it('asks for at most one older page per gesture, and a new gesture may ask again', () => {
+    const { result, requestOlderPage } = renderController([], { hasOlderPage: true });
+    const container = createResizableContainer(500, 500);
+    document.body.appendChild(container.element);
+    try {
+      result.current.containerRef.current = container.element;
+      act(() => {
+        wheel(container.element, -120);
+        wheel(container.element, -120);
+      });
+      expect(requestOlderPage, 'one reach for older rows is one page').toHaveBeenCalledTimes(1);
+
+      // The gesture window ends; a fresh one is a fresh request.
+      act(() => {
+        vi.advanceTimersByTime(250);
+      });
+      act(() => {
+        wheel(container.element, -120);
+      });
+      expect(requestOlderPage).toHaveBeenCalledTimes(2);
+    } finally {
+      container.element.remove();
+    }
+  });
+
+  it('never classifies the programmatic anchor restore as user intent', () => {
+    const { result, rerender, requestOlderPage } = renderController([{ id: 'row-0' }], { hasOlderPage: true });
+    const container = createResizableContainer(5000, 500);
+    document.body.appendChild(container.element);
+    try {
+      result.current.containerRef.current = container.element;
+      // Let the session-open settle finish; its frames are the app's writes.
+      for (let frame = 0; frame < 6; frame += 1) {
+        act(() => {
+          runFrames();
+        });
+      }
+
+      const captured = result.current.captureReadingPosition();
+      assert.ok(captured, 'the pane has to yield a reading position');
+      result.current.armRestore(captured);
+      container.grow(400);
+      act(() => {
+        rerender({ transcript: [{ id: 'row-0' }, { id: 'older-row' }] });
+      });
+      // The report the app's own write raises is not input either.
+      act(() => {
+        container.element.dispatchEvent(new Event('scroll', { bubbles: true }));
+      });
+
+      expect(
+        requestOlderPage,
+        'the prepend restore is the app placing the viewport, not a reader gesture',
+      ).not.toHaveBeenCalled();
+    } finally {
+      container.element.remove();
+    }
+  });
+});
+
+/**
+ * The session layer's one older-page dispatcher, as the direction intent and the
+ * proximity prefetch both enter it. A gesture and a prefetch contending for the
+ * same arrival must produce one request, not two.
+ */
+describe('shared older-page dispatcher', () => {
+  async function mountWithOlderPage(fetchMoreOverride?: () => Promise<unknown>) {
+    const messages = new Map<string, NormalizedMessage[]>([
+      [SESSION_A, [buildMessage(0, '2026-01-01T00:00:00.000Z')]],
+    ]);
+    const store = createStore(messages, { hasMore: true, prependCount: 1 });
+    if (fetchMoreOverride) {
+      (store as unknown as { fetchMore: ReturnType<typeof vi.fn> }).fetchMore = vi.fn(fetchMoreOverride);
+    }
+    const view = await renderChatSessionState({
+      session: { id: SESSION_A } as ProjectSession,
+      store,
+    });
+    // The first page reports whether an older page exists from a resolved
+    // promise; the dispatcher gates on that reading.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    const container = createResizableContainer(500, 500);
+    document.body.appendChild(container.element);
+    (view.result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
+    return { ...view, store, container };
+  }
+
+  it('loads one page on an upward gesture over a short first page, and none on a downward one', async () => {
+    const { store, container } = await mountWithOlderPage();
+    try {
+      act(() => {
+        container.element.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true }));
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(store.fetchMore, 'downward intent must not ask for older history').not.toHaveBeenCalled();
+
+      act(() => {
+        container.element.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+
+      expect(store.fetchMore).toHaveBeenCalledTimes(1);
+      expect((store.fetchMore.mock.calls[0] as unknown[])[1]).toMatchObject({ limit: OLDER_MESSAGES_PAGE_SIZE });
+    } finally {
+      container.element.remove();
+    }
+  });
+
+  it('cannot issue a second request while one page is already in flight', async () => {
+    let release: (value: unknown) => void = () => undefined;
+    const pending = new Promise((resolve) => {
+      release = resolve;
+    });
+    const { store, container } = await mountWithOlderPage(() => pending);
+    try {
+      act(() => {
+        container.element.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      // The gesture continues while the first page is still travelling.
+      act(() => {
+        container.element.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+
+      expect(store.fetchMore).toHaveBeenCalledTimes(1);
+
+      release({
+        slot: { fetchedAt: 1, status: 'idle', total: 2, hasMore: true, offset: 2 },
+        prependedCount: 1,
+      });
+      await act(async () => {
+        await pending;
+      });
+    } finally {
+      container.element.remove();
+    }
+  });
+});
+
+/**
+ * The boundary the refactor has to keep: the controller is the scroll writer and
+ * never touches the session store; the session hook keeps the store and the
+ * pagination reads, but no `scrollTop` write of its own.
+ */
+describe('viewport ownership boundary', () => {
+  const readModule = (relative: string) =>
+    readFileSync(new URL(relative, import.meta.url), 'utf8');
+
+  it('keeps the store out of the controller and every scrollTop write in it', () => {
+    const controller = readModule('../../chat-session/hooks/useTranscriptScrollController.ts');
+    const session = readModule('../../chat-session/hooks/useChatSessionState.ts');
+
+    expect(controller).not.toMatch(/useSessionStore|sessionStore|loadWindowAround|fetchMore/);
+    expect(controller).toMatch(/container\.scrollTop = next;/);
+    expect(session).toMatch(/sessionStore\.fetchMore/);
+    expect(session).not.toMatch(/\.scrollTop\s*=/);
   });
 });

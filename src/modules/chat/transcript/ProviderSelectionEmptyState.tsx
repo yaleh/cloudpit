@@ -21,21 +21,12 @@ import {
   Button,
   LLMProviderLogo,
 } from "@/shared/ui";
-import { ModelGroupList, ResidentToggle, type ModelGroup } from '@/modules/chat-support';
+import { ModelGroupList, ResidentToggle } from '@/modules/chat-support';
 import { ModelLibraryPanel } from "@/modules/model-library";
+import { PROVIDER_DESCRIPTORS } from '@/shared/constants';
+import { buildAssistantCatalogs } from '@/shared/modelCatalog';
 import { writeSelectedProvider } from '@/shared/settings/selectedProvider';
-import {
-  modelOptionDisplayName,
-  readModelOptionProviderId,
-  readModelProviderId,
-} from '@/shared/utils';
-
-const PROVIDER_META: { id: LLMProvider; name: string }[] = [
-  { id: "claude", name: "Anthropic" },
-  { id: "codex", name: "OpenAI" },
-  { id: "cursor", name: "Cursor" },
-  { id: "opencode", name: "OpenCode" },
-];
+import { readModelProviderId } from '@/shared/utils';
 
 const MOD_KEY =
   typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
@@ -115,80 +106,6 @@ type ProviderSelectionEmptyStateProps = {
   nextTaskBanner?: NextTaskBannerComponent;
 };
 
-function getModelConfig(
-  p: LLMProvider,
-  catalog: Partial<Record<LLMProvider, ProviderModelsDefinition>>,
-): ProviderModelsDefinition {
-  const entry = catalog[p];
-  return entry ?? { OPTIONS: [], DEFAULT: "" };
-}
-
-function getProviderDisplayName(p: LLMProvider) {
-  if (p === "claude") return "Claude";
-  if (p === "cursor") return "Cursor";
-  if (p === "codex") return "Codex";
-  if (p === "opencode") return "OpenCode";
-  return "Claude";
-}
-
-/**
- * The picker's branches, decided by the catalog rather than by a provider id.
- *
- * A catalog whose rows name an upstream provider is grouped by model: those
- * rows share `value` and differ only by provider, so one provider branch would
- * hold several rows with the same name and the clicked row's identity would not
- * be readable back. Every other catalog keeps the single branch per provider it
- * has always had. Nothing here knows which provider a catalog belongs to, so a
- * new provider needs a catalog row, not a code path.
- */
-function buildVisibleGroups(
-  catalog: Partial<Record<LLMProvider, ProviderModelsDefinition>>,
-): ModelGroup[] {
-  const groups: ModelGroup[] = [];
-  const byKey = new Map<string, ModelGroup>();
-
-  for (const meta of PROVIDER_META) {
-    const options = catalog[meta.id]?.OPTIONS ?? [];
-    const bindsUpstreamProvider = options.some(
-      (option) => readModelOptionProviderId(option) !== null,
-    );
-
-    if (!bindsUpstreamProvider) {
-      groups.push({
-        key: meta.id,
-        provider: meta.id,
-        name: meta.name,
-        models: options,
-      });
-      continue;
-    }
-
-    for (const option of options) {
-      const providerId = readModelOptionProviderId(option);
-      const key = `${meta.id}:model:${option.value}`;
-      let group = byKey.get(key);
-      if (!group) {
-        group = {
-          key,
-          provider: meta.id,
-          name: modelOptionDisplayName(option, providerId),
-          models: [],
-        };
-        byKey.set(key, group);
-        groups.push(group);
-      }
-
-      // Two rows for the same (model, provider) are one identity; the first wins.
-      if (group.models.some((entry) => readModelOptionProviderId(entry) === providerId)) {
-        continue;
-      }
-      group.models.push(option);
-    }
-  }
-
-  return groups;
-}
-
 /**
  * Rendered by chat's ChatMessagesPane when a session has no messages yet, so
  * the user can pick a provider, model and permission mode before their first turn.
@@ -235,11 +152,12 @@ export default function ProviderSelectionEmptyState({
   }, []);
 
   /**
-   * One collapsible branch per model for a provider-bound catalog, one per
-   * provider otherwise — see `buildVisibleGroups`.
+   * One section per assistant (the runtime), with its routes inside. The
+   * normalization is shared with the composer menu and never derives a section
+   * from how many rows happen to carry a binding.
    */
-  const visibleProviderGroups = useMemo<ModelGroup[]>(
-    () => buildVisibleGroups(providerModelCatalog),
+  const assistantSections = useMemo(
+    () => buildAssistantCatalogs(providerModelCatalog),
     [providerModelCatalog],
   );
 
@@ -283,31 +201,42 @@ export default function ProviderSelectionEmptyState({
       return pickedRow.providerId;
     }
 
-    const matching = (providerModelCatalog[provider]?.OPTIONS ?? [])
-      .filter((option) => option.value === currentModel);
+    const matching = (assistantSections.find((section) => section.provider === provider)?.offers ?? [])
+      .filter((offer) => offer.target.model === currentModel);
     if (matching.length !== 1) {
       return null;
     }
-    return readModelOptionProviderId(matching[0]);
-  }, [explicitModelProviderId, pickedRow, provider, providerModelCatalog, currentModel]);
+    return matching[0].binding?.id ?? null;
+  }, [explicitModelProviderId, pickedRow, provider, assistantSections, currentModel]);
 
   const currentModelLabel = useMemo(() => {
-    const config = getModelConfig(provider, providerModelCatalog);
-    // The row matching the full identity wins; several rows can share a value.
-    const found = config.OPTIONS.find((option) => (
-      option.value === currentModel
-      && readModelOptionProviderId(option) === currentModelProviderId
-    )) ?? config.OPTIONS.find((option) => option.value === currentModel);
-    if (!found) {
-      return currentModel;
-    }
-    return modelOptionDisplayName(found, readModelOptionProviderId(found));
-  }, [provider, currentModel, currentModelProviderId, providerModelCatalog]);
+    const offers = assistantSections.find((section) => section.provider === provider)?.offers ?? [];
+    // The offer matching the full identity wins; several offers can share a model.
+    const found = offers.find((offer) => (
+      offer.target.model === currentModel
+      && (offer.binding?.id ?? null) === currentModelProviderId
+    )) ?? offers.find((offer) => offer.target.model === currentModel);
+    return found?.modelLabel ?? currentModel;
+  }, [provider, currentModel, currentModelProviderId, assistantSections]);
 
-  /** The collapsed card's label: the model, plus the provider when the pick names one. */
-  const currentModelDisplayLabel = currentModelProviderId === null
+  /**
+   * The human label of the active route, from the catalog. Falls back to the id
+   * when the catalog no longer offers it (a deleted provider), so the card still
+   * reports the selection the session really holds.
+   */
+  const currentBindingLabel = useMemo(() => {
+    if (currentModelProviderId === null) {
+      return null;
+    }
+    const offers = assistantSections.find((section) => section.provider === provider)?.offers ?? [];
+    const found = offers.find((offer) => offer.binding?.id === currentModelProviderId);
+    return found?.binding?.label ?? currentModelProviderId;
+  }, [provider, currentModelProviderId, assistantSections]);
+
+  /** The collapsed card's label: the model, plus the route when the pick names one. */
+  const currentModelDisplayLabel = currentBindingLabel === null
     ? currentModelLabel
-    : `${currentModelLabel} (${currentModelProviderId})`;
+    : `${currentModelLabel} (${currentBindingLabel})`;
 
   const handleModelSelect = useCallback(
     (providerId: LLMProvider, modelValue: string, modelProviderId: string | null) => {
@@ -349,6 +278,7 @@ export default function ProviderSelectionEmptyState({
           <Dialog open={dialogOpen} onOpenChange={setPickerOpen}>
             <DialogTrigger asChild>
               <Card
+                data-testid="provider-selection-card"
                 className="group mx-auto max-w-xs cursor-pointer border-border/60 transition-all duration-150 hover:border-border hover:shadow-md active:scale-[0.99]"
                 role="button"
                 tabIndex={0}
@@ -361,7 +291,7 @@ export default function ProviderSelectionEmptyState({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1">
                       <span className="text-xs font-semibold text-foreground">
-                        {getProviderDisplayName(provider)}
+                        {PROVIDER_DESCRIPTORS[provider].displayName}
                       </span>
                       <span className="text-xs text-muted-foreground">·</span>
                       <span className="truncate text-xs text-foreground">
@@ -439,12 +369,15 @@ export default function ProviderSelectionEmptyState({
                     })}
                   </CommandEmpty>
                   <ModelGroupList
-                    groups={visibleProviderGroups}
+                    sections={assistantSections}
                     provider={provider}
                     currentModel={currentModel}
                     currentModelProviderId={currentModelProviderId}
                     loading={providerModelsLoading}
                     searching={modelSearch.trim().length > 0}
+                    defaultRouteLabel={t("providerSelection.defaultRoute", {
+                      defaultValue: "Default route",
+                    })}
                     onSelect={handleModelSelect}
                     loadingLabel={t("providerSelection.loadingModels", {
                       defaultValue: "Loading models…",
@@ -495,6 +428,18 @@ export default function ProviderSelectionEmptyState({
                 opencode: t("providerSelection.readyPrompt.opencode", {
                   model: providerModels.opencode,
                   defaultValue: "Ready with OpenCode {{model}}",
+                }),
+                agy: t("providerSelection.readyPrompt.agy", {
+                  model: providerModels.agy,
+                  defaultValue: "Ready to use Antigravity with {{model}}",
+                }),
+                codebuddy: t("providerSelection.readyPrompt.codebuddy", {
+                  model: providerModels.codebuddy,
+                  defaultValue: "Ready to use CodeBuddy with {{model}}",
+                }),
+                dsh: t("providerSelection.readyPrompt.dsh", {
+                  model: providerModels.dsh,
+                  defaultValue: "Ready to use DeepSeek with {{model}}",
                 }),
               }[provider]
             }

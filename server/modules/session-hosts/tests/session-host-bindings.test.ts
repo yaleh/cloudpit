@@ -463,6 +463,19 @@ test('AC6: the replacement host starts only after the old close is acknowledged'
   assert.equal(liveBindingsFor(manager, 'A'), 1);
 });
 
+test('owner scope keeps DSH multiplexing within one authenticated user', async () => {
+  const manager = createManager();
+  const driver = createFakeDriver({ multiplexed: true });
+  const first = await manager.bindSession({ provider: 'dsh', appSessionId: 'dsh-a1', driver, scopeKey: 'user:1' });
+  const second = await manager.bindSession({ provider: 'dsh', appSessionId: 'dsh-a2', driver, scopeKey: 'user:1' });
+  const other = await manager.bindSession({ provider: 'dsh', appSessionId: 'dsh-b1', driver, scopeKey: 'user:2' });
+  assert.ok(first.ok && second.ok && other.ok);
+  assert.equal(second.hostId, first.hostId, 'one user may multiplex on one ACP process');
+  assert.notEqual(other.hostId, first.hostId, 'another user must receive another ACP process');
+  assert.equal(readHost(manager, first.hostId).scopeKey, 'user:1');
+  assert.equal(readHost(manager, other.hostId).scopeKey, 'user:2');
+});
+
 // ---------------------------
 //----------------- DETERMINISM READING ------------
 test('AC8: the criterion contains no real waiting', () => {

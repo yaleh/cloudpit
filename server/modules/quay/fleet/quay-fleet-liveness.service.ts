@@ -1,6 +1,8 @@
 
 import { execFile } from 'node:child_process';
 
+import { parseJsonObjectRecord } from '@/shared/utils.js';
+
 import { locateQuayFleetCli } from '../cli/quay-fleet-locator.js';
 
 /**
@@ -128,17 +130,6 @@ export type QuayFleetLivenessReaderOptions = {
 export type QuayFleetLivenessReader = {
   read(): Promise<QuayFleetLivenessReading>;
 };
-
-function readJsonRecord(text: string): Record<string, unknown> | null {
-  try {
-    const parsed: unknown = JSON.parse(text);
-    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
-}
 
 function asLivenessRecord(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -357,7 +348,7 @@ export function createQuayFleetLivenessReader(
           );
           continue;
         }
-        const document = readJsonRecord(result.stdout);
+        const document = parseJsonObjectRecord(result.stdout);
         const reading =
           document === null
             ? null

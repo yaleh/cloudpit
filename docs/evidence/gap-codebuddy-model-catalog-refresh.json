@@ -1,0 +1,121 @@
+{
+  "task": "gap-codebuddy-model-catalog-refresh",
+  "generated_at": "2026-12-11T03:14:27.133Z",
+  "implementation_commit": "c17be993df900ba43678eb72bac051ac4653451a",
+  "app": {
+    "base_url": "http://127.0.0.1:5199",
+    "backend": "127.0.0.1:3001 (live app data)",
+    "session_id": "cb4cc44a-3600-4719-b042-419b3ab5536f"
+  },
+  "method": {
+    "tool": "Playwright chromium (real browser, real app, worktree frontend via vite dev)",
+    "cold_state": "The shared backend already has the 17-row runtime catalog in memory, so the page mount's non-refresh read is fulfilled at the network boundary with the recorded server fallback row (the exact payload a cold server process serves) while the refresh request is held. Everything else — mount, session selection, the automatic catalog-ready refresh, menu and labels — is the shipped code.",
+    "ready_state": "The held catalog-ready refresh is then released and passes through to the real backend, whose /api/providers/codebuddy/models answers the 17 recorded rows."
+  },
+  "cold": {
+    "menu": true,
+    "rows": [
+      "Hy4"
+    ],
+    "rowCount": 1,
+    "awaitingSessionEntry": "Model list waiting for the session · Refresh",
+    "menuText": "Hy4Model list waiting for the session · RefreshModelHy4"
+  },
+  "ready": {
+    "menu": true,
+    "rows": [
+      "Hy4",
+      "Hy4 flash (x0.00 credits)",
+      "Hy4 flash (x0.03 credits)",
+      "MiniMax-M4",
+      "DeepSeek-V4.1-Flash",
+      "GLM-5.4",
+      "GLM-5.3",
+      "GLM-5.3-Flash",
+      "GLM-5.2",
+      "Space-Bunny",
+      "MiniMax-M3.1-Flash",
+      "Kimi-K3.1-Pro",
+      "Kimi-K3",
+      "Kimi-K2.8-Preview",
+      "DeepSeek-V4-Pro",
+      "Step-5",
+      "Xiaomi MiMo-V2.6-Pro"
+    ],
+    "rowCount": 17,
+    "awaitingSessionEntry": null,
+    "menuText": "Hy4ModelHy4Hy4 flash (x0.00 credits)Hy4 flash (x0.03 credits)MiniMax-M4DeepSeek-V4.1-FlashGLM-5.4GLM-5.3GLM-5.3-FlashGLM-5.2Space-BunnyMiniMax-M3.1-FlashKimi-K3.1-ProKimi-K3Kimi-K2.8-PreviewDeepSeek-V4-ProStep-5Xiaomi MiMo-V2.6-Pro"
+  },
+  "api": {
+    "url": "/api/providers/codebuddy/models",
+    "status": 200,
+    "option_count": 17,
+    "values": [
+      "hy4std",
+      "hy4flash-free",
+      "hy4flash",
+      "minimax-m4",
+      "deepseek-v4.1-flash",
+      "glm-5.4",
+      "glm-5.3",
+      "glm-5.3-flash",
+      "glm-5.2",
+      "space-bunny",
+      "minimax-m3.1-flash",
+      "kimi-k3.1-pro",
+      "kimi-k3-1",
+      "kimi-k2.8-preview",
+      "deepseek-v4-pro",
+      "step-5",
+      "mimo-v2.6-pro"
+    ],
+    "labels": [
+      "Hy4",
+      "Hy4 flash",
+      "Hy4 flash",
+      "MiniMax-M4",
+      "DeepSeek-V4.1-Flash",
+      "GLM-5.4",
+      "GLM-5.3",
+      "GLM-5.3-Flash",
+      "GLM-5.2",
+      "Space-Bunny",
+      "MiniMax-M3.1-Flash",
+      "Kimi-K3.1-Pro",
+      "Kimi-K3",
+      "Kimi-K2.8-Preview",
+      "DeepSeek-V4-Pro",
+      "Step-5",
+      "Xiaomi MiMo-V2.6-Pro"
+    ],
+    "descriptions": [
+      "x0.29 credits",
+      "x0.00 credits",
+      "x0.03 credits",
+      "x0.35 credits",
+      "x0.11 credits",
+      "x0.69 credits",
+      "x0.69 credits",
+      "x0.08 credits",
+      "x0.79 credits",
+      "x0.08 credits",
+      "x0.08 credits",
+      "x0.97 credits",
+      "x1.62 credits",
+      "x0.77 credits",
+      "x0.51 credits",
+      "x0.33 credits",
+      "x0.13 credits"
+    ]
+  },
+  "checks": {
+    "cold_row_count_is_one": true,
+    "cold_shows_awaiting_entry": true,
+    "ready_row_count_ge_17": true,
+    "ready_has_two_distinct_hy4_flash_rows": true,
+    "menu_labels_equal_api_values": true,
+    "awaiting_entry_gone_when_ready": true
+  },
+  "page_errors": [],
+  "refresh_released": true
+}

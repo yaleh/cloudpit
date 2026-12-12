@@ -1,11 +1,12 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+
 import express from 'express';
 import type { Request, Response } from 'express';
 
-import type { IProviderHostDriver } from '@/shared/interfaces.js';
 import type {
   HostLease,
   HostMode,
-  HostResidentStartResult,
   LifecycleModeErrorCode,
   LLMProvider,
   ProcessHost,
@@ -43,6 +44,18 @@ import {
 
 import { closeResidentHost, startResidentHost } from './resident-host.service.js';
 import type { SessionHostManager } from './session-host-manager.service.js';
+import type {
+  HostDriverResolver,
+  ResidentSessionStarter,
+  SessionLifecycleReading,
+} from './session-hosts.contract.js';
+
+// The start/close seam types live in the leaf contract module (imported by
+// `resident-host.service.ts` too) so the service no longer imports this route
+// and the file-level import cycle is gone — the only edge between the two files
+// now points this way (route → service). Re-exported here because this module's
+// barrel and the criterion still name them through the route.
+export type { HostDriverResolver, ResidentSessionStarter, SessionLifecycleReading };
 
 /**
  * One host as the listing endpoint reports it.
@@ -97,7 +110,59 @@ type BindingView = {
    * session has nowhere else to read it from.
    */
   peerName: string | null;
+  /**
+   * The address this conversation's *provider* takes its own send verb on, or
+   * null when the provider has no such channel (or the conversation is not one
+   * the provider recognises).
+   *
+   * Deliberately a second field rather than a widening of {@link peerName}: the
+   * two are different facts from different sources. `peerName` is the name a
+   * process registered inside itself (Claude's CLI registry, read back by the
+   * driver), while this is the id a provider's own tooling accepts — for agy,
+   * the `conversation id` its `send_message` verb takes. A client that only had
+   * `peerName` had nothing to offer on a provider that keeps no such registry;
+   * merging the two would make "which send verb is this address for" a guess.
+   */
+  sendAddress: string | null;
 };
+
+/**
+ * Resolves the address a provider's own send verb accepts for one conversation.
+ *
+ * A dependency rather than an implementation, for the same reason
+ * {@link SessionOccupancyReader} is one: the provider's id space and the layout
+ * of its on-disk state are the providers layer's business, and this module is
+ * imported by it. `server/index.ts` supplies the real resolver; a criterion
+ * supplies one over a temporary brain root.
+ *
+ * Returning `null` is the fail-closed answer: a caller that cannot tell whether
+ * the id is one the provider still recognises must not publish it, because a
+ * copied address that no send verb accepts is worse than no address.
+ */
+export type SendAddressResolver = (
+  provider: LLMProvider,
+  providerSessionId: string | null,
+) => string | null;
+
+/**
+ * Builds the agy resolver: the conversation id is an address exactly while
+ * `brain/<id>/` exists.
+ *
+ * The directory — not the app's session id, and not the summary row — is the
+ * measured fact that says agy still owns this conversation: agy writes
+ * `brain/<conversation-id>/` for every conversation it can still send to, and
+ * the two id spaces are not equal (the app's session id is never the
+ * conversation id). A path check is deliberately the whole judgement; nothing
+ * here writes, deletes or probes the provider's own ledgers.
+ */
+export function createAgyBrainSendAddressResolver(brainRoot: string): SendAddressResolver {
+  return (provider, providerSessionId) => {
+    if (provider !== 'agy' || !providerSessionId) {
+      return null;
+    }
+    return existsSync(path.join(brainRoot, providerSessionId)) ? providerSessionId : null;
+  };
+}
 
 /**
  * One session's host state, as the listing endpoint reports it — including the
@@ -174,59 +239,6 @@ export type SessionOccupiedBy = {
 export type SessionOccupancyReader = () => Map<string, SessionOccupiedBy>;
 
 /**
- * What one route needs to know about a session, and nothing else.
- *
- * The `/start` route cannot answer its own question from the host layer — a
- * session that has never been started has no host to look up — so it asks the
- * module that owns session rows for the two facts that decide the request: the
- * provider whose driver would serve it, and the mode the user asked for. Narrow
- * on purpose: a route that received the whole row could be tempted to branch on
- * a field that is not its business, and the mode read has to come through
- * `getSessionLifecycleMode` (the reader that supplies `per-run` for a row that
- * has never been written) rather than off the raw column.
- */
-export type SessionLifecycleReading = {
-  provider: LLMProvider;
-  mode: HostMode;
-};
-
-/**
- * Resolves the host driver a provider mounts, or null when it mounts none.
- *
- * A dependency rather than an import because the driving module
- * (`providers`) already imports this one: reaching back for
- * `providerRegistry` here would close an import cycle, which is the same reason
- * `provider.registry` keeps its own consumers at arm's length. `server/index.ts`
- * — the composition root, which imports both — supplies the real one.
- */
-export type HostDriverResolver = (provider: LLMProvider) => IProviderHostDriver | null;
-
-/**
- * Opens one session's own resident process, without a turn.
- *
- * A dependency for the same reason {@link HostDriverResolver} is one, one step
- * further along: starting a resident process needs a launch options bag and a
- * provider runtime context, and both are assembled from facts this module does
- * not own — the session row's project path and the model/effort/permission mode
- * the user last sent, read by the `providers` layer, which already imports this
- * module and so cannot be imported back. `server/index.ts` supplies the real one
- * over `providerRuntimeService.startResidentSession`.
- *
- * Only meaningful together with a driver that implements
- * `IProviderHostDriver.startResidentSession`; a caller that has the seam but a
- * driver without the verb must not call it (see the start route's branch), since
- * a driver that cannot be asked would otherwise have its options assembled and
- * thrown away.
- *
- * Rejects rather than answering a refusal value: every failure it can report is
- * one the route turns into its own named refusal with the sentence kept.
- */
-export type ResidentSessionStarter = (
-  provider: LLMProvider,
-  appSessionId: string,
-) => Promise<HostResidentStartResult>;
-
-/**
  * What a session's own row says about whether a host *should* be serving it.
  *
  * The listing needs one fact the host layer cannot hold: a session's stored
@@ -239,6 +251,8 @@ export type SessionHostStateReading = {
   appSessionId: string;
   provider: LLMProvider;
   mode: HostMode;
+  /** Persisted DSH owner; absent for shared-provider sessions. */
+  ownerUserId?: number | null;
   /**
    * The provider's own id for this conversation, or null/absent when it has none.
    *
@@ -340,6 +354,7 @@ export function createSessionHostsRouter({
   listSessions,
   readSessionState,
   readSessionOccupancy,
+  resolveSendAddress,
 }: {
   sessionHostManager: SessionHostManager;
   /**
@@ -374,8 +389,31 @@ export function createSessionHostsRouter({
    * so it has nothing to read an occupancy from.
    */
   readSessionOccupancy?: SessionOccupancyReader;
+  /**
+   * Resolves the provider-native address each binding can be sent to, or the
+   * resolver that answers null for every binding.
+   *
+   * Absent means "publish no address": this route cannot know a provider's id
+   * space on its own, and guessing one would be the empty string the address
+   * field exists to stop. See {@link SendAddressResolver}.
+   */
+  resolveSendAddress?: SendAddressResolver;
 }) {
   const router = express.Router();
+  const callerUserId = (request: Request): number | null => {
+    const raw = (request as Request & { user?: { id?: unknown } }).user?.id;
+    if (typeof raw === 'number' && Number.isSafeInteger(raw) && raw > 0) return raw;
+    if (typeof raw === 'string' && /^[1-9][0-9]*$/.test(raw)) {
+      const parsed = Number(raw);
+      return Number.isSafeInteger(parsed) ? parsed : null;
+    }
+    return null;
+  };
+  const canAccessSession = (request: Request, sessionId: string): boolean => {
+    const state = readSessionState?.(sessionId);
+    return !state || state.provider !== 'dsh'
+      || (callerUserId(request) !== null && state.ownerUserId === callerUserId(request));
+  };
 
   /**
    * Builds one listing answer from the manager's snapshot and a set of session rows.
@@ -388,7 +426,7 @@ export function createSessionHostsRouter({
   const answer = (
     response: Response,
     rows: () => SessionHostStateReading[],
-    options: { holding?: string; onlyActive?: boolean } = {},
+    options: { holding?: string; onlyActive?: boolean; callerUserId?: number | null } = {},
   ) => {
     const hosts = sessionHostManager.snapshot();
 
@@ -422,7 +460,37 @@ export function createSessionHostsRouter({
     // the read-only state it implies is the same.
     const occupancy = readSessionOccupancy?.() ?? null;
 
-    let sessions = rows().map((session) => toSessionHostStateView(session, running, occupancy));
+    // The rows are read once and both halves share that one read. The provider
+    // id map exists for the address projection: a freshly started resident host
+    // has announced no provider id yet (agy's is announced with the first turn),
+    // while the session the host serves already knows its provider id from the
+    // row — and that id is exactly what the provider's send verb takes. Keeping
+    // the fallback on the projection rather than on the wire's `providerSessionId`
+    // means the binding's own field still reports only what the runtime announced.
+    // The rows are read once and both halves share that one read. `sessions` keeps
+    // the caller-scope filter; `hosts` needs its own predicate because a host is not
+    // a session row and a missing row means the seam was told about no session.
+    const allRows = rows();
+    const sessionRows = allRows.filter((session) => (
+      session.provider !== 'dsh' || (
+        typeof options.callerUserId === 'number'
+        && session.ownerUserId === options.callerUserId
+      )
+    ));
+    const rowsById = new Map(allRows.map((session) => [session.appSessionId, session]));
+    // Over known rows only: absent ⇒ fail-open (the old seam contract), non-dsh ⇒
+    // shared state, dsh ⇒ visible exactly to its owner.
+    const bindingVisibleToCaller = (sessionId: string): boolean => {
+      const row = rowsById.get(sessionId);
+      if (!row || row.provider !== 'dsh') return true;
+      return typeof options.callerUserId === 'number' && row.ownerUserId === options.callerUserId;
+    };
+    const providerSessionIds = new Map<string, string | null>();
+    for (const session of sessionRows) {
+      providerSessionIds.set(session.appSessionId, session.providerSessionId ?? null);
+    }
+
+    let sessions = sessionRows.map((session) => toSessionHostStateView(session, running, occupancy));
 
     // A row that is per-run, has no live host and has no occupant says exactly
     // what a client already assumes of a session the listing does not mention
@@ -436,9 +504,15 @@ export function createSessionHostsRouter({
     }
 
     const holding = options.holding;
-    const shownHosts = holding === undefined ? hosts : hosts.filter((host) => host.bindings.has(holding));
+    const shownHosts = hosts.filter((host) => {
+      if (holding !== undefined && !host.bindings.has(holding)) return false;
+      return [...host.bindings.keys()].some(bindingVisibleToCaller);
+    });
 
-    response.json(createApiSuccessResponse({ hosts: shownHosts.map(toHostView), sessions }));
+    response.json(createApiSuccessResponse({
+      hosts: shownHosts.map((host) => toHostView(host, resolveSendAddress, providerSessionIds)),
+      sessions,
+    }));
   };
 
   /**
@@ -449,7 +523,10 @@ export function createSessionHostsRouter({
    * what scripts and the MCP smoke legs read.
    */
   router.get('/', (request: Request, response: Response) => {
-    answer(response, () => listSessions?.() ?? [], { onlyActive: request.query.scope === 'active' });
+    answer(response, () => listSessions?.() ?? [], {
+      onlyActive: request.query.scope === 'active',
+      callerUserId: callerUserId(request),
+    });
   });
 
   /**
@@ -469,7 +546,7 @@ export function createSessionHostsRouter({
         const row = readSessionState?.(sessionId) ?? null;
         return row ? [row] : [];
       },
-      { holding: sessionId },
+      { holding: sessionId, callerUserId: callerUserId(request) },
     );
   });
 
@@ -488,6 +565,10 @@ export function createSessionHostsRouter({
     '/:sessionId/start',
     asyncHandler(async (request: Request, response: Response) => {
       const sessionId = routeParameter(request.params.sessionId);
+      if (!canAccessSession(request, sessionId)) {
+        sendRefusal(response, 404, 'SESSION_NOT_FOUND', 'Session not found.');
+        return;
+      }
       const result = await startResidentHost(sessionId, {
         sessionHostManager,
         readSession,
@@ -535,6 +616,10 @@ export function createSessionHostsRouter({
    */
   router.post('/:sessionId/close', (request: Request, response: Response) => {
     const sessionId = routeParameter(request.params.sessionId);
+    if (!canAccessSession(request, sessionId)) {
+      sendRefusal(response, 404, 'SESSION_NOT_FOUND', 'Session not found.');
+      return;
+    }
     const force = (request.body as { force?: unknown } | undefined)?.force;
 
     const live = readLiveHost(sessionHostManager, sessionId);
@@ -610,7 +695,11 @@ function routeParameter(value: string | string[]): string {
 }
 
 /** Projects one manager record into the wire shape above. */
-function toHostView(host: ProcessHost): HostView {
+function toHostView(
+  host: ProcessHost,
+  resolveSendAddress?: SendAddressResolver,
+  providerSessionIds?: ReadonlyMap<string, string | null>,
+): HostView {
   return {
     hostId: host.hostId,
     provider: host.provider,
@@ -620,7 +709,16 @@ function toHostView(host: ProcessHost): HostView {
     startedAt: host.startedAt,
     closeReason: host.closeReason,
     closeDetail: host.closeDetail ?? null,
-    bindings: [...host.bindings.values()].map(toBindingView),
+    bindings: [...host.bindings.values()].map((binding) =>
+      toBindingView(
+        binding,
+        host.provider,
+        resolveSendAddress,
+        // The row's id is only a fallback for the address; the binding's own
+        // field stays what the runtime announced.
+        binding.providerSessionId ?? providerSessionIds?.get(binding.appSessionId) ?? null,
+      ),
+    ),
   };
 }
 
@@ -667,7 +765,13 @@ function toSessionHostStateView(
  * never later than the hold. `cron` and the two lifetime kinds pass through
  * untouched: `cron` carries its own schedule and the others carry no clock.
  */
-function toBindingView(binding: SessionBinding): BindingView {
+function toBindingView(
+  binding: SessionBinding,
+  provider: LLMProvider,
+  resolveSendAddress: SendAddressResolver | undefined,
+  /** The provider id to resolve the address for: the binding's, else its row's. */
+  providerSessionId: string | null,
+): BindingView {
   return {
     appSessionId: binding.appSessionId,
     providerSessionId: binding.providerSessionId,
@@ -680,5 +784,10 @@ function toBindingView(binding: SessionBinding): BindingView {
     }),
     lastActivityAt: binding.lastActivityAt,
     peerName: binding.peerName,
+    // `peerName` passes through untouched: this field is additive, and a client
+    // that still reads the Claude registry name keeps reading exactly what the
+    // driver reported. The address is resolved per binding because it is a fact
+    // about *this conversation*, not about the host.
+    sendAddress: resolveSendAddress ? resolveSendAddress(provider, providerSessionId) : null,
   };
 }

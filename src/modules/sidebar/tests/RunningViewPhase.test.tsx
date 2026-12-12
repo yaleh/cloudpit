@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-import { act, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import i18next from 'i18next';
 import React from 'react';
 import { I18nextProvider } from 'react-i18next';
@@ -9,7 +9,7 @@ import { beforeEach, test, vi } from 'vitest';
 import enChat from '@/modules/i18n/locales/en/chat.json';
 import enSidebar from '@/modules/i18n/locales/en/sidebar.json';
 import RunningView from '@/modules/sidebar/RunningView';
-import SidebarSessionItem from '@/modules/sidebar/SidebarSessionItem';
+import SidebarSessionItem from '@/modules/sidebar/projects/SidebarSessionItem';
 import WebSocketContext from '@/shared/context/WebSocketContext';
 import { SessionProtectionProvider } from '@/shared/context/SessionProtectionContext';
 import type {
@@ -189,13 +189,15 @@ const makeConnection = () => {
   return { connection, sent, push };
 };
 
-const renderView = async () => {
+const renderView = async (
+  onSessionSelect: React.ComponentProps<typeof RunningView>['onSessionSelect'] = () => {},
+) => {
   const harness = makeConnection();
   const view = render(
     <I18nextProvider i18n={i18n}>
       <WebSocketContext.Provider value={harness.connection}>
         <SessionProtectionProvider>
-          <RunningView projects={[PROJECT]} searchQuery="" t={t} />
+          <RunningView projects={[PROJECT]} searchQuery="" onSessionSelect={onSessionSelect} t={t} />
         </SessionProtectionProvider>
       </WebSocketContext.Provider>
     </I18nextProvider>,
@@ -207,6 +209,12 @@ const rowFor = (container: HTMLElement, sessionId: string): HTMLElement => {
   const row = container.querySelector<HTMLElement>(`[data-running-session="${sessionId}"]`);
   assert.ok(row, `expected a row for ${sessionId}`);
   return row;
+};
+
+const linkFor = (container: HTMLElement, sessionId: string): HTMLAnchorElement => {
+  const link = container.querySelector<HTMLAnchorElement>(`a[href="/session/${sessionId}"]`);
+  assert.ok(link, `expected a link for ${sessionId}`);
+  return link;
 };
 
 /**
@@ -307,6 +315,64 @@ test('a tool phase with no name falls back to the generic tool word', async () =
   const row = rowFor(container, RUNNING_SESSION);
   assert.equal(row.getAttribute('data-activity-tool'), '');
   assert.match(row.textContent ?? '', /Running a tool/);
+});
+
+/**
+ * The row's link: a plain left-click is routed inside the app, a modified one is
+ * left to the browser.
+ *
+ * The reading that decides this is `defaultPrevented` on the native event after
+ * React's delegated handler ran — recorded on `window`'s bubble, which is after
+ * the root container's handler, so it sees exactly what the row did. The listener
+ * cancels the event itself only after recording, because jsdom has no navigation
+ * to perform and its unimplemented default action is not this criterion's subject.
+ */
+test('a plain click opens the session in the app; a modified click keeps the native link', async () => {
+  apiState.runningSessions = [{ sessionId: RUNNING_SESSION, startedAt: START }];
+  const onSessionSelect = vi.fn();
+  const { container } = await renderView(onSessionSelect);
+  await waitFor(() => rowFor(container, RESIDENT_SESSION));
+
+  const runningLink = linkFor(container, RUNNING_SESSION);
+  const residentLink = linkFor(container, RESIDENT_SESSION);
+  // The href is still the row's link: a new-tab click follows it rather than the
+  // app's router, which is the half of the contract preventDefault must not take.
+  assert.equal(runningLink.getAttribute('href'), `/session/${RUNNING_SESSION}`);
+  assert.equal(residentLink.getAttribute('href'), `/session/${RESIDENT_SESSION}`);
+
+  const preventedReadings: boolean[] = [];
+  const observe = (event: MouseEvent) => {
+    preventedReadings.push(event.defaultPrevented);
+    event.preventDefault();
+  };
+  window.addEventListener('click', observe);
+  try {
+    fireEvent.click(runningLink, { ctrlKey: true });
+    assert.deepEqual(preventedReadings, [false], 'a Ctrl-click is not cancelled');
+    assert.equal(onSessionSelect.mock.calls.length, 0, 'and it does not open in-app');
+
+    fireEvent.click(residentLink, { metaKey: true });
+    assert.deepEqual(preventedReadings, [false, false], 'a Cmd-click is not cancelled');
+    assert.equal(onSessionSelect.mock.calls.length, 0, 'and it does not open in-app');
+
+    fireEvent.click(runningLink);
+    assert.equal(preventedReadings[2], true, 'a plain left-click is cancelled');
+    assert.deepEqual(
+      onSessionSelect.mock.calls.at(-1),
+      ['project-1', RUNNING_SESSION, 'claude'],
+      'and the selection callback receives the row session',
+    );
+
+    fireEvent.click(residentLink);
+    assert.equal(preventedReadings[3], true, 'the resident-idle row is intercepted too');
+    assert.deepEqual(
+      onSessionSelect.mock.calls.at(-1),
+      ['project-1', RESIDENT_SESSION, 'claude'],
+      'and it opens its own session',
+    );
+  } finally {
+    window.removeEventListener('click', observe);
+  }
 });
 
 // AC4: the project row's two layouts are separate render branches — a tappable

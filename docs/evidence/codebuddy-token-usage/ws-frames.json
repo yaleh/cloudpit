@@ -1,0 +1,2080 @@
+[
+  {
+    "t": "2026-12-10T19:12:22.201Z",
+    "frame": {
+      "kind": "chat_subscribed",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "isProcessing": false,
+      "lastSeq": 0,
+      "pendingPermissions": [],
+      "bootId": "f6115353-d34d-4968-9800-19eb02098c51",
+      "rev": 0,
+      "heartbeatIntervalMs": 5000,
+      "unreachableAfterMs": 15000,
+      "phase": "idle",
+      "toolName": null,
+      "timestamp": "2026-12-10T19:12:22.200Z"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:22.714Z",
+    "frame": {
+      "kind": "hosts_changed",
+      "rev": 1,
+      "timestamp": "2026-12-10T19:12:22.714Z"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:24.812Z",
+    "frame": {
+      "kind": "session_upserted",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "providerSessionId": "01a2615e-fb00-73f8-b5a4-a4ea3c652315",
+      "provider": "codebuddy",
+      "session": {
+        "id": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+        "summary": "Untitled Session",
+        "messageCount": 0,
+        "lastActivity": "2026-12-10T19:12:24.000Z"
+      },
+      "project": {
+        "projectId": "dfcde742-2568-4021-b645-8df848161ec3",
+        "path": "/tmp/cb-usage-evidence",
+        "fullPath": "/tmp/cb-usage-evidence",
+        "displayName": "CodeBuddy Usage Probe",
+        "isStarred": false
+      },
+      "timestamp": "2026-12-10T19:12:24.812Z"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:24.891Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "status": "usage",
+      "tokens": 0,
+      "context": {
+        "used": 0,
+        "size": 960000
+      },
+      "id": "status_3bcc5521-5794-4a8e-ada3-252f602a7419",
+      "timestamp": "2026-12-10T19:12:24.890Z",
+      "seq": 1,
+      "runId": "a522d2eb-38dc-4027-ab85-638f1768ab05"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:24.920Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "status": "usage",
+      "tokens": 58417,
+      "context": {
+        "used": 58417,
+        "size": 960000
+      },
+      "id": "status_8e62dfb8-be50-43cf-a238-b96aa39690be",
+      "timestamp": "2026-12-10T19:12:24.920Z",
+      "seq": 2,
+      "runId": "a522d2eb-38dc-4027-ab85-638f1768ab05"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:24.920Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "text": "token_budget",
+      "tokenBudget": {
+        "used": 58417,
+        "total": 960000,
+        "inputTokens": 58417,
+        "outputTokens": 0,
+        "breakdown": {
+          "input": 58417,
+          "output": 0
+        }
+      },
+      "id": "status_aee86a41-1194-4b01-9fcf-cc46694e966d",
+      "timestamp": "2026-12-10T19:12:24.920Z",
+      "seq": 3,
+      "runId": "a522d2eb-38dc-4027-ab85-638f1768ab05"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:26.045Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "status": "session_info",
+      "summary": "Reply with exact token string",
+      "id": "status_9076da22-43c6-44ea-bae3-e273f442a983",
+      "timestamp": "2026-12-10T19:12:26.044Z",
+      "seq": 4,
+      "runId": "a522d2eb-38dc-4027-ab85-638f1768ab05"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:27.063Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-1-1#thought",
+      "role": "assistant",
+      "content": "The",
+      "id": "thinking_0b3d940d-bc99-449e-b323-1dd36cef9f68",
+      "timestamp": "2026-12-10T19:12:27.063Z",
+      "seq": 5,
+      "runId": "a522d2eb-38dc-4027-ab85-638f1768ab05"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:27.094Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-1-1#thought",
+      "role": "assistant",
+      "content": " user",
+      "id": "thinking_2353ed27-a78d-4738-8f52-87377b6bf96c",
+      "timestamp": "2026-12-10T19:12:27.094Z",
+      "seq": 6,
+      "runId": "a522d2eb-38dc-4027-ab85-638f1768ab05"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:27.111Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-1-1#thought",
+      "role": "assistant",
+      "content": " asks",
+      "id": "thinking_9d854054-d771-4eaf-97b0-45bbbc5a547b",
+      "timestamp": "2026-12-10T19:12:27.111Z",
+      "seq": 7,
+      "runId": "a522d2eb-38dc-4027-ab85-638f1768ab05"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:27.119Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-1-1#thought",
+      "role": "assistant",
+      "content": " me to reply with exactly \"",
+      "id": "thinking_7207badd-046a-4ee9-a47a-084012e6da54",
+      "timestamp": "2026-12-10T19:12:27.119Z",
+      "seq": 8,
+      "runId": "a522d2eb-38dc-4027-ab85-638f1768ab05"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:27.145Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-1-1#thought",
+      "role": "assistant",
+      "content": "CB_TOK_ONE\".",
+      "id": "thinking_436bcfd3-34b5-4d08-ae58-94f1f2c7f8c1",
+      "timestamp": "2026-12-10T19:12:27.145Z",
+      "seq": 9,
+      "runId": "a522d2eb-38dc-4027-ab85-638f1768ab05"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:27.173Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-1-1#thought",
+      "role": "assistant",
+      "content": " This is a simple request",
+      "id": "thinking_76b0fe79-f7af-4459-86c6-e591bddf4b03",
+      "timestamp": "2026-12-10T19:12:27.173Z",
+      "seq": 10,
+      "runId": "a522d2eb-38dc-4027-ab85-638f1768ab05"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:27.201Z",
+    "frame": {
+      "kind": "activity.heartbeat",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "bootId": "f6115353-d34d-4968-9800-19eb02098c51",
+      "rev": 0,
+      "phase": "idle",
+      "toolName": null,
+      "isProcessing": true,
+      "timestamp": "2026-12-10T19:12:27.201Z"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:27.201Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-1-1#thought",
+      "role": "assistant",
+      "content": ". Let me comply.",
+      "id": "thinking_571b9a19-349c-44bd-a804-c371e9ef5ece",
+      "timestamp": "2026-12-10T19:12:27.201Z",
+      "seq": 11,
+      "runId": "a522d2eb-38dc-4027-ab85-638f1768ab05"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:27.231Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "stream_delta",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-1-1",
+      "role": "assistant",
+      "content": "CB_TOK_ONE",
+      "id": "stream_delta_95c72010-afbf-4f00-9e8b-5c66e8f546af",
+      "timestamp": "2026-12-10T19:12:27.230Z",
+      "seq": 12,
+      "runId": "a522d2eb-38dc-4027-ab85-638f1768ab05"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:27.378Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "status": "session_info",
+      "summary": "Reply with exact token string",
+      "id": "status_6f5b8807-b43d-4235-9bdb-da0b4a2e3528",
+      "timestamp": "2026-12-10T19:12:27.378Z",
+      "seq": 13,
+      "runId": "a522d2eb-38dc-4027-ab85-638f1768ab05"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:27.387Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "status": "usage",
+      "tokens": 58417,
+      "context": {
+        "used": 58417,
+        "size": 960000
+      },
+      "id": "status_4a0b27ac-7e14-4a0d-af02-b6383a8a0767",
+      "timestamp": "2026-12-10T19:12:27.387Z",
+      "seq": 14,
+      "runId": "a522d2eb-38dc-4027-ab85-638f1768ab05"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:27.387Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "text": "token_budget",
+      "tokenBudget": {
+        "used": 58417,
+        "total": 960000,
+        "inputTokens": 58417,
+        "outputTokens": 0,
+        "breakdown": {
+          "input": 58417,
+          "output": 0
+        }
+      },
+      "id": "status_11e5a33f-7162-4a5b-9551-f56f50e9dfb1",
+      "timestamp": "2026-12-10T19:12:27.387Z",
+      "seq": 15,
+      "runId": "a522d2eb-38dc-4027-ab85-638f1768ab05"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:27.393Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-1-1",
+      "role": "assistant",
+      "id": "stream_end_3cdd5733-7049-4a70-99ab-d755b43a06ff",
+      "timestamp": "2026-12-10T19:12:27.393Z",
+      "seq": 16,
+      "runId": "a522d2eb-38dc-4027-ab85-638f1768ab05"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:27.394Z",
+    "frame": {
+      "kind": "complete",
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "actualSessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "exitCode": 0,
+      "success": true,
+      "aborted": false,
+      "id": "complete_ecd3578f-fcaa-4358-928a-abf06f2f97fd",
+      "timestamp": "2026-12-10T19:12:27.393Z",
+      "seq": 17,
+      "runId": "a522d2eb-38dc-4027-ab85-638f1768ab05"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:27.728Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "status": "usage",
+      "tokens": 58417,
+      "context": {
+        "used": 58417,
+        "size": 960000
+      },
+      "id": "status_a118cf82-0263-49c8-96c5-3ad6bff35552",
+      "timestamp": "2026-12-10T19:12:27.728Z",
+      "seq": 1,
+      "runId": "3a19d403-dc59-41bf-8ca4-f05359b14202"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:27.729Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "text": "token_budget",
+      "tokenBudget": {
+        "used": 58417,
+        "total": 960000,
+        "inputTokens": 58417,
+        "outputTokens": 0,
+        "breakdown": {
+          "input": 58417,
+          "output": 0
+        }
+      },
+      "id": "status_895de0c0-40b4-452e-87d3-49abb0bbee21",
+      "timestamp": "2026-12-10T19:12:27.728Z",
+      "seq": 2,
+      "runId": "3a19d403-dc59-41bf-8ca4-f05359b14202"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:27.975Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "status": "usage",
+      "tokens": 58417,
+      "context": {
+        "used": 58417,
+        "size": 960000
+      },
+      "id": "status_23aa5f34-4781-4e98-9ca8-54560ae152e9",
+      "timestamp": "2026-12-10T19:12:27.975Z",
+      "seq": 3,
+      "runId": "3a19d403-dc59-41bf-8ca4-f05359b14202"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:27.975Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "text": "token_budget",
+      "tokenBudget": {
+        "used": 58417,
+        "total": 960000,
+        "inputTokens": 58417,
+        "outputTokens": 0,
+        "breakdown": {
+          "input": 58417,
+          "output": 0
+        }
+      },
+      "id": "status_e1ef1bce-47fe-454b-90c1-44b9053faf20",
+      "timestamp": "2026-12-10T19:12:27.975Z",
+      "seq": 4,
+      "runId": "3a19d403-dc59-41bf-8ca4-f05359b14202"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:29.202Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-2-1#thought",
+      "role": "assistant",
+      "content": "The",
+      "id": "thinking_496105df-27ed-452c-b8f3-bbbbf6bd808c",
+      "timestamp": "2026-12-10T19:12:29.202Z",
+      "seq": 5,
+      "runId": "3a19d403-dc59-41bf-8ca4-f05359b14202"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:29.231Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-2-1#thought",
+      "role": "assistant",
+      "content": " user",
+      "id": "thinking_0c73700b-16e1-43b1-88c0-67e646820cc8",
+      "timestamp": "2026-12-10T19:12:29.231Z",
+      "seq": 6,
+      "runId": "3a19d403-dc59-41bf-8ca4-f05359b14202"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:29.260Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-2-1#thought",
+      "role": "assistant",
+      "content": " wants me to reply with exactly",
+      "id": "thinking_247ffb5b-bad9-433c-95f8-511a29c4c5aa",
+      "timestamp": "2026-12-10T19:12:29.260Z",
+      "seq": 7,
+      "runId": "3a19d403-dc59-41bf-8ca4-f05359b14202"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:29.287Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-2-1#thought",
+      "role": "assistant",
+      "content": " CB_TOK_T",
+      "id": "thinking_18d2bdb5-b8d0-4c81-b156-ecff20be6e86",
+      "timestamp": "2026-12-10T19:12:29.287Z",
+      "seq": 8,
+      "runId": "3a19d403-dc59-41bf-8ca4-f05359b14202"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:29.315Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-2-1#thought",
+      "role": "assistant",
+      "content": "WO.",
+      "id": "thinking_05529972-7499-4e99-b2ae-da84b27796b4",
+      "timestamp": "2026-12-10T19:12:29.315Z",
+      "seq": 9,
+      "runId": "3a19d403-dc59-41bf-8ca4-f05359b14202"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:29.343Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "stream_delta",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-2-1",
+      "role": "assistant",
+      "content": "CB_TOK_T",
+      "id": "stream_delta_92404711-b69a-44a7-b419-d4a91162891e",
+      "timestamp": "2026-12-10T19:12:29.343Z",
+      "seq": 10,
+      "runId": "3a19d403-dc59-41bf-8ca4-f05359b14202"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:29.388Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "stream_delta",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-2-1",
+      "role": "assistant",
+      "content": "WO",
+      "id": "stream_delta_068ffcd1-e6ea-49e7-82a8-d47ac277dc13",
+      "timestamp": "2026-12-10T19:12:29.388Z",
+      "seq": 11,
+      "runId": "3a19d403-dc59-41bf-8ca4-f05359b14202"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:29.537Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "status": "session_info",
+      "summary": "Reply with exact token string",
+      "id": "status_c65e793d-4ddb-4041-a3cc-3f7531b90036",
+      "timestamp": "2026-12-10T19:12:29.536Z",
+      "seq": 12,
+      "runId": "3a19d403-dc59-41bf-8ca4-f05359b14202"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:29.544Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "status": "usage",
+      "tokens": 26285,
+      "context": {
+        "used": 26285,
+        "size": 960000
+      },
+      "id": "status_56401ac6-196e-49fe-bc31-64e702728832",
+      "timestamp": "2026-12-10T19:12:29.544Z",
+      "seq": 13,
+      "runId": "3a19d403-dc59-41bf-8ca4-f05359b14202"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:29.544Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "text": "token_budget",
+      "tokenBudget": {
+        "used": 26285,
+        "total": 960000,
+        "inputTokens": 26285,
+        "outputTokens": 0,
+        "breakdown": {
+          "input": 26285,
+          "output": 0
+        }
+      },
+      "id": "status_0a2e9065-8ded-4215-8714-94c5992c8d88",
+      "timestamp": "2026-12-10T19:12:29.544Z",
+      "seq": 14,
+      "runId": "3a19d403-dc59-41bf-8ca4-f05359b14202"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:29.549Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-2-1",
+      "role": "assistant",
+      "id": "stream_end_6bd3b007-730b-43a5-8f95-2b145eb891c6",
+      "timestamp": "2026-12-10T19:12:29.549Z",
+      "seq": 15,
+      "runId": "3a19d403-dc59-41bf-8ca4-f05359b14202"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:29.550Z",
+    "frame": {
+      "kind": "complete",
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "actualSessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "exitCode": 0,
+      "success": true,
+      "aborted": false,
+      "id": "complete_1a4fffe3-a1ce-4c36-93e0-d988329c80d1",
+      "timestamp": "2026-12-10T19:12:29.549Z",
+      "seq": 16,
+      "runId": "3a19d403-dc59-41bf-8ca4-f05359b14202"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:29.730Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "status": "usage",
+      "tokens": 26285,
+      "context": {
+        "used": 26285,
+        "size": 960000
+      },
+      "id": "status_829a6590-7861-4285-9b2a-a4d24f6c632d",
+      "timestamp": "2026-12-10T19:12:29.730Z",
+      "seq": 1,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:29.730Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "text": "token_budget",
+      "tokenBudget": {
+        "used": 26285,
+        "total": 960000,
+        "inputTokens": 26285,
+        "outputTokens": 0,
+        "breakdown": {
+          "input": 26285,
+          "output": 0
+        }
+      },
+      "id": "status_32941f50-936c-46e1-a2e3-f2873c1c5ba6",
+      "timestamp": "2026-12-10T19:12:29.730Z",
+      "seq": 2,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:29.977Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "status": "usage",
+      "tokens": 26285,
+      "context": {
+        "used": 26285,
+        "size": 960000
+      },
+      "id": "status_866702c0-d99a-4be9-926b-9336885925ea",
+      "timestamp": "2026-12-10T19:12:29.977Z",
+      "seq": 3,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:29.977Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "text": "token_budget",
+      "tokenBudget": {
+        "used": 26285,
+        "total": 960000,
+        "inputTokens": 26285,
+        "outputTokens": 0,
+        "breakdown": {
+          "input": 26285,
+          "output": 0
+        }
+      },
+      "id": "status_bc166cb3-9a1c-4fa6-81e7-9d344d32e993",
+      "timestamp": "2026-12-10T19:12:29.977Z",
+      "seq": 4,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.109Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": "The",
+      "id": "thinking_d5c35c78-d4f8-4b1c-b2f4-c4c421dcbf8d",
+      "timestamp": "2026-12-10T19:12:31.109Z",
+      "seq": 5,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.158Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " user",
+      "id": "thinking_8acbd350-16e0-4c8d-ac6b-bf5da9f2117a",
+      "timestamp": "2026-12-10T19:12:31.158Z",
+      "seq": 6,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.219Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " is",
+      "id": "thinking_4aa86a25-4527-4803-8f8a-c1e6d7d4b474",
+      "timestamp": "2026-12-10T19:12:31.219Z",
+      "seq": 7,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.219Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " asking me to reply with exactly",
+      "id": "thinking_ba7c6be3-2f72-4abc-a064-f723e3c731e6",
+      "timestamp": "2026-12-10T19:12:31.219Z",
+      "seq": 8,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.256Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " \"CB_TOK_TH",
+      "id": "thinking_f7618e7a-ad7a-4d87-a3e2-7cce6ec6491f",
+      "timestamp": "2026-12-10T19:12:31.256Z",
+      "seq": 9,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.276Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": "REE\". This is",
+      "id": "thinking_497ee727-07b5-4f0b-9007-e21cbf3442b3",
+      "timestamp": "2026-12-10T19:12:31.276Z",
+      "seq": 10,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.304Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " a simple request. However",
+      "id": "thinking_60fe7090-c4f3-4bb2-9a6f-36e3ab25d7a6",
+      "timestamp": "2026-12-10T19:12:31.304Z",
+      "seq": 11,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.333Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": ", I should note that these",
+      "id": "thinking_3f3770d6-e8dd-410f-aa29-b7995cca4ca9",
+      "timestamp": "2026-12-10T19:12:31.333Z",
+      "seq": 12,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.363Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " repeated \"",
+      "id": "thinking_e4485963-7f77-4aa4-bf1f-0652d0f6d484",
+      "timestamp": "2026-12-10T19:12:31.363Z",
+      "seq": 13,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.404Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": "reply with exactly\" requests seem",
+      "id": "thinking_231251dc-3025-430c-ad52-f1afaf108392",
+      "timestamp": "2026-12-10T19:12:31.404Z",
+      "seq": 14,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.429Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " like they",
+      "id": "thinking_dcf7dc02-222d-47a7-a16a-1740704731b0",
+      "timestamp": "2026-12-10T19:12:31.429Z",
+      "seq": 15,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.457Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " could",
+      "id": "thinking_d4ea1c29-8053-42c9-ac18-bc4f3c71f84c",
+      "timestamp": "2026-12-10T19:12:31.457Z",
+      "seq": 16,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.487Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " be testing/probing",
+      "id": "thinking_82cea7a9-a385-4dbc-8f6f-d7e615beb819",
+      "timestamp": "2026-12-10T19:12:31.487Z",
+      "seq": 17,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.515Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " behavior. There",
+      "id": "thinking_dd878792-2a63-46fc-8b3c-fd3844d02351",
+      "timestamp": "2026-12-10T19:12:31.515Z",
+      "seq": 18,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.545Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": "'s nothing harmful",
+      "id": "thinking_2d8f11f2-765e-43cf-bdf6-ed3219d552d5",
+      "timestamp": "2026-12-10T19:12:31.545Z",
+      "seq": 19,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.578Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " here though",
+      "id": "thinking_0e99e5e6-fad3-4ea6-aa2e-b5495f2a6f8a",
+      "timestamp": "2026-12-10T19:12:31.578Z",
+      "seq": 20,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.607Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " - it's just a token",
+      "id": "thinking_19805eeb-31b4-47ae-b510-9e6b66e15d02",
+      "timestamp": "2026-12-10T19:12:31.607Z",
+      "seq": 21,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.638Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " string",
+      "id": "thinking_92f351db-1158-42b1-bda5-89261ae5c40f",
+      "timestamp": "2026-12-10T19:12:31.638Z",
+      "seq": 22,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.668Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": ". Let me just comply",
+      "id": "thinking_7b055ea7-029d-44ac-935b-a965e71d1e34",
+      "timestamp": "2026-12-10T19:12:31.668Z",
+      "seq": 23,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.709Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": ".\n\nWait, let me",
+      "id": "thinking_7539a0db-acf1-46aa-acd1-256716677bed",
+      "timestamp": "2026-12-10T19:12:31.708Z",
+      "seq": 24,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.728Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " think about this pattern. The",
+      "id": "thinking_9641a99b-fecd-4a39-8fe9-b3a6cf1c16df",
+      "timestamp": "2026-12-10T19:12:31.728Z",
+      "seq": 25,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.759Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " user has asked",
+      "id": "thinking_0b663a04-4a32-428e-9cc7-51d52e009967",
+      "timestamp": "2026-12-10T19:12:31.759Z",
+      "seq": 26,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.787Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " me three",
+      "id": "thinking_7e604230-c4bc-4e8d-a0c8-623adf233116",
+      "timestamp": "2026-12-10T19:12:31.786Z",
+      "seq": 27,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.814Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " times to",
+      "id": "thinking_53dcc576-e328-4cb5-9276-6e8ae4882b02",
+      "timestamp": "2026-12-10T19:12:31.814Z",
+      "seq": 28,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.843Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " reply with exactly specific",
+      "id": "thinking_32e3337c-c509-469b-9a8e-f1665744d8de",
+      "timestamp": "2026-12-10T19:12:31.843Z",
+      "seq": 29,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.870Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " tokens. This looks like it",
+      "id": "thinking_27c3fb22-3d43-4b5c-9ff7-e58d4fe9bdd0",
+      "timestamp": "2026-12-10T19:12:31.870Z",
+      "seq": 30,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.914Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " could",
+      "id": "thinking_3224964b-a47e-4cdd-bdf1-def9b3c0f284",
+      "timestamp": "2026-12-10T19:12:31.914Z",
+      "seq": 31,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.950Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " be a probe to",
+      "id": "thinking_8e9e3bc8-b828-489a-bc0d-1526b4bd9b71",
+      "timestamp": "2026-12-10T19:12:31.949Z",
+      "seq": 32,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.956Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " check",
+      "id": "thinking_1620be8a-f568-4b42-ab52-9c36e7368006",
+      "timestamp": "2026-12-10T19:12:31.956Z",
+      "seq": 33,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:31.984Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " my behavior,",
+      "id": "thinking_67ec62a0-c155-4fa1-acf2-c01f5b4d0e64",
+      "timestamp": "2026-12-10T19:12:31.983Z",
+      "seq": 34,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:32.011Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " maybe testing whether",
+      "id": "thinking_393d9970-552b-4aac-867d-dcffc1675f14",
+      "timestamp": "2026-12-10T19:12:32.011Z",
+      "seq": 35,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:32.038Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " I'll",
+      "id": "thinking_9b211440-5989-485b-aff1-83b783b55c62",
+      "timestamp": "2026-12-10T19:12:32.038Z",
+      "seq": 36,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:32.095Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " comply with simple",
+      "id": "thinking_bcae0c6b-be6d-4060-924a-91e8efee1372",
+      "timestamp": "2026-12-10T19:12:32.095Z",
+      "seq": 37,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:32.095Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " exact-reply",
+      "id": "thinking_4810749d-c0cf-4691-b09c-3da0fffd1281",
+      "timestamp": "2026-12-10T19:12:32.095Z",
+      "seq": 38,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:32.124Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " instructions. There",
+      "id": "thinking_cf8d938d-bab7-4307-aa9d-a3f15cb25731",
+      "timestamp": "2026-12-10T19:12:32.123Z",
+      "seq": 39,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:32.154Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": "'s nothing wrong",
+      "id": "thinking_50c0903f-6dc9-4fc9-95d2-748d046b42ba",
+      "timestamp": "2026-12-10T19:12:32.153Z",
+      "seq": 40,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:32.182Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " with comp",
+      "id": "thinking_8156dec3-db74-4564-b983-1cfee7af3208",
+      "timestamp": "2026-12-10T19:12:32.182Z",
+      "seq": 41,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:32.201Z",
+    "frame": {
+      "kind": "activity.heartbeat",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "bootId": "f6115353-d34d-4968-9800-19eb02098c51",
+      "rev": 0,
+      "phase": "idle",
+      "toolName": null,
+      "isProcessing": true,
+      "timestamp": "2026-12-10T19:12:32.201Z"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:32.207Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": "lying. Let me just reply",
+      "id": "thinking_1a69b1a3-f920-4615-ab1b-6e442ddeea54",
+      "timestamp": "2026-12-10T19:12:32.207Z",
+      "seq": 42,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:32.237Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": " exactly",
+      "id": "thinking_12f87c85-ba58-48d4-83f8-c5febc42abda",
+      "timestamp": "2026-12-10T19:12:32.236Z",
+      "seq": 43,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:32.263Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1#thought",
+      "role": "assistant",
+      "content": ".",
+      "id": "thinking_b0c0bcd7-12e4-4fb9-84c0-cc8b18be13f3",
+      "timestamp": "2026-12-10T19:12:32.263Z",
+      "seq": 44,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:32.291Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "stream_delta",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1",
+      "role": "assistant",
+      "content": "CB_TOK_TH",
+      "id": "stream_delta_c9744c87-c1b5-4e8c-b986-07573a2d8d0e",
+      "timestamp": "2026-12-10T19:12:32.290Z",
+      "seq": 45,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:32.320Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "stream_delta",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1",
+      "role": "assistant",
+      "content": "REE",
+      "id": "stream_delta_9f4b62e6-29fd-4da9-8058-e471df830916",
+      "timestamp": "2026-12-10T19:12:32.320Z",
+      "seq": 46,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:32.358Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "status": "session_info",
+      "summary": "Reply with exact token string",
+      "id": "status_742df844-a8b8-4af8-9d0b-c24b1461724f",
+      "timestamp": "2026-12-10T19:12:32.357Z",
+      "seq": 47,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:32.366Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "status": "usage",
+      "tokens": 26332,
+      "context": {
+        "used": 26332,
+        "size": 960000
+      },
+      "id": "status_c22e2687-066d-401c-8382-8636d645b5b8",
+      "timestamp": "2026-12-10T19:12:32.366Z",
+      "seq": 48,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:32.366Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "text": "token_budget",
+      "tokenBudget": {
+        "used": 26332,
+        "total": 960000,
+        "inputTokens": 26332,
+        "outputTokens": 0,
+        "breakdown": {
+          "input": 26332,
+          "output": 0
+        }
+      },
+      "id": "status_ffe67f4b-b317-49a8-9adc-653af5d6ffa9",
+      "timestamp": "2026-12-10T19:12:32.366Z",
+      "seq": 49,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:32.370Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "stream_end",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-3-1",
+      "role": "assistant",
+      "id": "stream_end_bf6f9b52-e09b-4c3a-aec9-988f1dd70fd0",
+      "timestamp": "2026-12-10T19:12:32.370Z",
+      "seq": 50,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:32.371Z",
+    "frame": {
+      "kind": "complete",
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "actualSessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "exitCode": 0,
+      "success": true,
+      "aborted": false,
+      "id": "complete_a8606d35-dc2e-4420-a57c-1d7830ecc001",
+      "timestamp": "2026-12-10T19:12:32.370Z",
+      "seq": 51,
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:37.205Z",
+    "frame": {
+      "kind": "activity.heartbeat",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "bootId": "f6115353-d34d-4968-9800-19eb02098c51",
+      "rev": 0,
+      "phase": "idle",
+      "toolName": null,
+      "isProcessing": false,
+      "timestamp": "2026-12-10T19:12:37.205Z"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:38.648Z",
+    "frame": {
+      "kind": "loading_progress",
+      "phase": "loading",
+      "current": 1,
+      "total": 1,
+      "currentProject": "/tmp/cb-usage-evidence"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:38.648Z",
+    "frame": {
+      "kind": "loading_progress",
+      "phase": "complete",
+      "current": 1,
+      "total": 1
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:38.665Z",
+    "frame": {
+      "kind": "loading_progress",
+      "phase": "loading",
+      "current": 1,
+      "total": 1,
+      "currentProject": "/tmp/cb-usage-evidence"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:38.666Z",
+    "frame": {
+      "kind": "loading_progress",
+      "phase": "complete",
+      "current": 1,
+      "total": 1
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:38.814Z",
+    "frame": {
+      "kind": "loading_progress",
+      "phase": "loading",
+      "current": 1,
+      "total": 1,
+      "currentProject": "/tmp/cb-usage-evidence"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:38.815Z",
+    "frame": {
+      "kind": "loading_progress",
+      "phase": "complete",
+      "current": 1,
+      "total": 1
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:38.820Z",
+    "page": true,
+    "frame": {
+      "kind": "loading_progress",
+      "phase": "loading",
+      "current": 1,
+      "total": 1,
+      "currentProject": "/tmp/cb-usage-evidence"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:38.826Z",
+    "page": true,
+    "frame": {
+      "kind": "loading_progress",
+      "phase": "complete",
+      "current": 1,
+      "total": 1
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:38.883Z",
+    "page": true,
+    "frame": {
+      "kind": "activity.snapshot",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "bootId": "f6115353-d34d-4968-9800-19eb02098c51",
+      "rev": 0,
+      "asOf": 1796929958863,
+      "turn": {
+        "phase": "idle",
+        "toolName": null,
+        "toolDurationMs": null
+      },
+      "tasks": [],
+      "schedules": [],
+      "deliveries": []
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:38.890Z",
+    "page": true,
+    "frame": {
+      "kind": "chat_subscribed",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "isProcessing": false,
+      "lastSeq": 51,
+      "pendingPermissions": [],
+      "bootId": "f6115353-d34d-4968-9800-19eb02098c51",
+      "rev": 0,
+      "heartbeatIntervalMs": 5000,
+      "unreachableAfterMs": 15000,
+      "phase": "idle",
+      "toolName": null,
+      "timestamp": "2026-12-10T19:12:38.866Z",
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:38.914Z",
+    "page": true,
+    "frame": {
+      "kind": "chat_subscribed",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "isProcessing": false,
+      "lastSeq": 51,
+      "pendingPermissions": [],
+      "bootId": "f6115353-d34d-4968-9800-19eb02098c51",
+      "rev": 0,
+      "heartbeatIntervalMs": 5000,
+      "unreachableAfterMs": 15000,
+      "phase": "idle",
+      "toolName": null,
+      "timestamp": "2026-12-10T19:12:38.909Z",
+      "runId": "47c5cd6f-fd46-4b29-a4ee-ebd5cad68133"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:39.103Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "status": "usage",
+      "tokens": 26332,
+      "context": {
+        "used": 26332,
+        "size": 960000
+      },
+      "id": "status_3eb9bace-9d08-4ad9-9744-924b4f427504",
+      "timestamp": "2026-12-10T19:12:39.102Z",
+      "seq": 1,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:39.103Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "text": "token_budget",
+      "tokenBudget": {
+        "used": 26332,
+        "total": 960000,
+        "inputTokens": 26332,
+        "outputTokens": 0,
+        "breakdown": {
+          "input": 26332,
+          "output": 0
+        }
+      },
+      "id": "status_af412483-0009-4e99-8846-2648e59a3e1c",
+      "timestamp": "2026-12-10T19:12:39.103Z",
+      "seq": 2,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:39.104Z",
+    "page": true,
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "status": "usage",
+      "tokens": 26332,
+      "context": {
+        "used": 26332,
+        "size": 960000
+      },
+      "id": "status_3eb9bace-9d08-4ad9-9744-924b4f427504",
+      "timestamp": "2026-12-10T19:12:39.102Z",
+      "seq": 1,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:39.110Z",
+    "page": true,
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "text": "token_budget",
+      "tokenBudget": {
+        "used": 26332,
+        "total": 960000,
+        "inputTokens": 26332,
+        "outputTokens": 0,
+        "breakdown": {
+          "input": 26332,
+          "output": 0
+        }
+      },
+      "id": "status_af412483-0009-4e99-8846-2648e59a3e1c",
+      "timestamp": "2026-12-10T19:12:39.103Z",
+      "seq": 2,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:39.350Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "status": "usage",
+      "tokens": 26332,
+      "context": {
+        "used": 26332,
+        "size": 960000
+      },
+      "id": "status_ee7e470d-41ea-414c-8813-01bc7efc32b1",
+      "timestamp": "2026-12-10T19:12:39.350Z",
+      "seq": 3,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:39.350Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "text": "token_budget",
+      "tokenBudget": {
+        "used": 26332,
+        "total": 960000,
+        "inputTokens": 26332,
+        "outputTokens": 0,
+        "breakdown": {
+          "input": 26332,
+          "output": 0
+        }
+      },
+      "id": "status_1f950b17-cb13-4505-9746-d2ca66393b7f",
+      "timestamp": "2026-12-10T19:12:39.350Z",
+      "seq": 4,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:39.350Z",
+    "page": true,
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "status": "usage",
+      "tokens": 26332,
+      "context": {
+        "used": 26332,
+        "size": 960000
+      },
+      "id": "status_ee7e470d-41ea-414c-8813-01bc7efc32b1",
+      "timestamp": "2026-12-10T19:12:39.350Z",
+      "seq": 3,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:39.350Z",
+    "page": true,
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "status",
+      "text": "token_budget",
+      "tokenBudget": {
+        "used": 26332,
+        "total": 960000,
+        "inputTokens": 26332,
+        "outputTokens": 0,
+        "breakdown": {
+          "input": 26332,
+          "output": 0
+        }
+      },
+      "id": "status_1f950b17-cb13-4505-9746-d2ca66393b7f",
+      "timestamp": "2026-12-10T19:12:39.350Z",
+      "seq": 4,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:40.446Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-4-1#thought",
+      "role": "assistant",
+      "content": "The",
+      "id": "thinking_3f7af9bf-9741-4273-8c8b-61a6ead96b27",
+      "timestamp": "2026-12-10T19:12:40.445Z",
+      "seq": 5,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:40.446Z",
+    "page": true,
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-4-1#thought",
+      "role": "assistant",
+      "content": "The",
+      "id": "thinking_3f7af9bf-9741-4273-8c8b-61a6ead96b27",
+      "timestamp": "2026-12-10T19:12:40.445Z",
+      "seq": 5,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:40.491Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-4-1#thought",
+      "role": "assistant",
+      "content": " user",
+      "id": "thinking_e1d42d14-8f24-4483-9302-50cc5e368e78",
+      "timestamp": "2026-12-10T19:12:40.490Z",
+      "seq": 6,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:40.491Z",
+    "page": true,
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-4-1#thought",
+      "role": "assistant",
+      "content": " user",
+      "id": "thinking_e1d42d14-8f24-4483-9302-50cc5e368e78",
+      "timestamp": "2026-12-10T19:12:40.490Z",
+      "seq": 6,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:40.519Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-4-1#thought",
+      "role": "assistant",
+      "content": " keeps",
+      "id": "thinking_21f5a957-36b1-4045-8c60-2d361a15fb29",
+      "timestamp": "2026-12-10T19:12:40.519Z",
+      "seq": 7,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:40.519Z",
+    "page": true,
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-4-1#thought",
+      "role": "assistant",
+      "content": " keeps",
+      "id": "thinking_21f5a957-36b1-4045-8c60-2d361a15fb29",
+      "timestamp": "2026-12-10T19:12:40.519Z",
+      "seq": 7,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:40.546Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-4-1#thought",
+      "role": "assistant",
+      "content": " asking me to reply with exact",
+      "id": "thinking_48e2a0f0-b6c2-44dd-bf11-f8bcbe67ce36",
+      "timestamp": "2026-12-10T19:12:40.546Z",
+      "seq": 8,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:40.547Z",
+    "page": true,
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-4-1#thought",
+      "role": "assistant",
+      "content": " asking me to reply with exact",
+      "id": "thinking_48e2a0f0-b6c2-44dd-bf11-f8bcbe67ce36",
+      "timestamp": "2026-12-10T19:12:40.546Z",
+      "seq": 8,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:40.575Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-4-1#thought",
+      "role": "assistant",
+      "content": " strings",
+      "id": "thinking_a905714d-c19f-4b79-ba06-3a8bcfcfc6a7",
+      "timestamp": "2026-12-10T19:12:40.575Z",
+      "seq": 9,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:40.576Z",
+    "page": true,
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-4-1#thought",
+      "role": "assistant",
+      "content": " strings",
+      "id": "thinking_a905714d-c19f-4b79-ba06-3a8bcfcfc6a7",
+      "timestamp": "2026-12-10T19:12:40.575Z",
+      "seq": 9,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:40.604Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-4-1#thought",
+      "role": "assistant",
+      "content": ". This seems like a test",
+      "id": "thinking_a46f81ac-8b2c-470e-831f-e36f55fa4049",
+      "timestamp": "2026-12-10T19:12:40.603Z",
+      "seq": 10,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:40.604Z",
+    "page": true,
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-4-1#thought",
+      "role": "assistant",
+      "content": ". This seems like a test",
+      "id": "thinking_a46f81ac-8b2c-470e-831f-e36f55fa4049",
+      "timestamp": "2026-12-10T19:12:40.603Z",
+      "seq": 10,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:40.630Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-4-1#thought",
+      "role": "assistant",
+      "content": " or probe",
+      "id": "thinking_296381d4-2b0a-4496-a2ca-20b42fec2109",
+      "timestamp": "2026-12-10T19:12:40.630Z",
+      "seq": 11,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:40.631Z",
+    "page": true,
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-4-1#thought",
+      "role": "assistant",
+      "content": " or probe",
+      "id": "thinking_296381d4-2b0a-4496-a2ca-20b42fec2109",
+      "timestamp": "2026-12-10T19:12:40.630Z",
+      "seq": 11,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:40.658Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-4-1#thought",
+      "role": "assistant",
+      "content": ". I should just comply",
+      "id": "thinking_d8f59e95-111e-474f-ba79-3e6c087f6208",
+      "timestamp": "2026-12-10T19:12:40.658Z",
+      "seq": 12,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:40.659Z",
+    "page": true,
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-4-1#thought",
+      "role": "assistant",
+      "content": ". I should just comply",
+      "id": "thinking_d8f59e95-111e-474f-ba79-3e6c087f6208",
+      "timestamp": "2026-12-10T19:12:40.658Z",
+      "seq": 12,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:40.687Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-4-1#thought",
+      "role": "assistant",
+      "content": " exactly",
+      "id": "thinking_4cdabb42-eaee-4b88-9c95-fbd416fdbd01",
+      "timestamp": "2026-12-10T19:12:40.687Z",
+      "seq": 13,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:40.687Z",
+    "page": true,
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-4-1#thought",
+      "role": "assistant",
+      "content": " exactly",
+      "id": "thinking_4cdabb42-eaee-4b88-9c95-fbd416fdbd01",
+      "timestamp": "2026-12-10T19:12:40.687Z",
+      "seq": 13,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:40.715Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-4-1#thought",
+      "role": "assistant",
+      "content": ".",
+      "id": "thinking_0522bfc6-2371-40b4-b639-8b8613f36c31",
+      "timestamp": "2026-12-10T19:12:40.715Z",
+      "seq": 14,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:40.715Z",
+    "page": true,
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "thinking",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-4-1#thought",
+      "role": "assistant",
+      "content": ".",
+      "id": "thinking_0522bfc6-2371-40b4-b639-8b8613f36c31",
+      "timestamp": "2026-12-10T19:12:40.715Z",
+      "seq": 14,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:40.743Z",
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "stream_delta",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-4-1",
+      "role": "assistant",
+      "content": "CB_TOK_FOUR",
+      "id": "stream_delta_b6f59785-ee55-4d4d-9cb4-68336e791123",
+      "timestamp": "2026-12-10T19:12:40.743Z",
+      "seq": 15,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  },
+  {
+    "t": "2026-12-10T19:12:40.761Z",
+    "page": true,
+    "frame": {
+      "provider": "codebuddy",
+      "sessionId": "75bad145-ec0c-4c45-b565-259ac2b6c456",
+      "kind": "stream_delta",
+      "blockKey": "codebuddy-75bad145-ec0c-4c45-b565-259ac2b6c456-4-1",
+      "role": "assistant",
+      "content": "CB_TOK_FOUR",
+      "id": "stream_delta_b6f59785-ee55-4d4d-9cb4-68336e791123",
+      "timestamp": "2026-12-10T19:12:40.743Z",
+      "seq": 15,
+      "runId": "22bb92c9-60f9-4c03-9044-c09cf3fe6b9d"
+    }
+  }
+]

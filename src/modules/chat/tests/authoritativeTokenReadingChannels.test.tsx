@@ -138,6 +138,7 @@ function sessionStoreStub() {
     finalizeStreaming: vi.fn(),
     getMessages: vi.fn(() => []),
     getSessionSlot: vi.fn(() => slot),
+    getTurnInterrupted: vi.fn(() => null),
   } as unknown as SessionStore;
 }
 

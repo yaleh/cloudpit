@@ -42,7 +42,9 @@
  *   (e) a read-only token's `approval_answer` is refused with one `denied` audit
  *       row and no resolver call; the `cloudcli:approve` token's call succeeds;
  *   (f) `approvals_list({})`'s pending session set equals `overview()`'s
- *       `awaitingPermission` set, and a session with neither is in neither.
+ *       `awaitingPermission` set, and a session with neither is in neither;
+ *   (g) `approval_answer`'s optional `scope:'always'` reaches the decision
+ *       verbatim, while an unknown scope is `INVALID_ARGUMENT` with no resolve.
  *
  * The false forms (AC9) mutate the implementation after this criterion is green;
  * they are recorded in the task's change notes.
@@ -714,6 +716,44 @@ test('(f) the pending session set equals overview awaitingPermission, and neithe
       assert.deepEqual(listed, awaiting, 'the two readings agree');
       assert.equal(listed.includes(harness.coldSessionId), false, 'the idle session is not listed as pending');
       assert.equal(awaiting.includes(harness.coldSessionId), false, 'the idle session is not awaiting permission');
+    },
+  );
+});
+
+// --------------------------- (g) decision scope ---------------------------
+
+test('(g) approval_answer forwards scope always and refuses an unknown scope as INVALID_ARGUMENT', { concurrency: false }, async () => {
+  await withHarness(
+    {
+      label: 'decision-scope',
+      pending: (sessionId) => [normalPending(sessionId)],
+    },
+    async (harness) => {
+      const always = await harness.call(
+        'approval_answer',
+        { requestId: R_NORMAL, allow: true, scope: 'always' },
+        'approve',
+      );
+      say(`(g) alwaysIsError=${always.isError} payload=${JSON.stringify(always.payload)}`);
+      say(`(g) decision=${JSON.stringify(harness.resolveCalls[0]?.decision)}`);
+      assert.equal(always.isError, false, `scope:"always" must be accepted (text=${always.text})`);
+      assert.equal(resolveCountFor(harness.resolveCalls, R_NORMAL), 1, 'the resolver is called once');
+      assert.equal(
+        harness.resolveCalls[0]?.decision.scope,
+        'always',
+        'the decision carries scope verbatim, not just allow',
+      );
+
+      // A value outside the vocabulary is refused, never silently downgraded to once.
+      const bogus = await harness.call(
+        'approval_answer',
+        { requestId: 'req-bogus', allow: true, scope: 'sometimes' },
+        'approve',
+      );
+      say(`(g) bogusIsError=${bogus.isError} code=${JSON.stringify(bogus.payload?.code)}`);
+      assert.equal(bogus.isError, true, 'an unknown scope is an error');
+      assert.equal(bogus.payload?.code, 'INVALID_ARGUMENT', 'the refusal carries INVALID_ARGUMENT');
+      assert.equal(resolveCountFor(harness.resolveCalls, 'req-bogus'), 0, 'a refused scope never reaches the resolver');
     },
   );
 });

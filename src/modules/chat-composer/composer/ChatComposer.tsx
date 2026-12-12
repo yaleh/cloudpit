@@ -17,14 +17,14 @@ import { useActivityFreshness } from '@/modules/chat-session';
 import { useVoiceInput, type VoiceCaptureEngine } from '@/modules/chat-voice';
 import { useVoiceAvailable } from '@/modules/chat-support';
 import type { DictationToggleRegistration } from '@/modules/chat-support';
-import { useSendOnEnter } from '@/modules/chat-composer/hooks/useSendOnEnter';
+import { useSendOnEnter } from '@/modules/chat-composer/hooks/send';
 import { useComposerCompactTier } from '@/modules/chat-composer/hooks/useComposerCompactTier';
 import { loadProjectFileIndex } from '@/modules/file-tree';
 import { useDeviceSettings } from '@/shared/hooks/useDeviceSettings';
 import { findSessionHostState, findSessionOccupancy, useSessionHosts } from '@/shared/hooks/useSessionHosts';
 import { loadProjectIdentifiers } from '@/shared/projectIdentifiers';
 import { isVoiceDebugEnabled } from '@/shared/voice/voiceDebug';
-import type { ChatMessage, ComposerChipStrip, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,PendingPermissionRequest,PermissionMode,ProviderModelOption,VoiceFailureReport } from '@/shared/types';
+import type { ChatMessage, ComposerChipStrip, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,PendingPermissionRequest,PermissionMode,ProviderModelOption,VoiceFailureReport,LLMProvider } from '@/shared/types';
 import {
   PromptInput,
   PromptInputHeader,
@@ -35,10 +35,18 @@ import {
   PromptInputButton,
   PromptInputSubmit,
 } from '@/modules/chat-composer/composer/PromptInput';
-import CommandMenu from '@/modules/chat-composer/composer/CommandMenu';
+import CommandMenu from '@/modules/chat-composer/composer/menus/CommandMenu';
 import { deriveActivityDockView } from '@/modules/chat-session';
 import type { VoiceInsertion } from '@/modules/chat-voice';
 import ComposerAttachment from '@/modules/chat-composer/composer/ComposerAttachment';
+import {
+  ComposerModelFallbackNotice,
+  ComposerPermissionModeNotice,
+  ComposerRecoveryPermissionModeNotice,
+  ComposerSendNotice,
+  type ComposerPermissionModeNoticeData,
+  type ComposerRecoveryPermissionModeNoticeData,
+} from '@/modules/chat-composer/composer/ComposerNotices';
 import VoiceInputButton, { VoiceFailureNotice } from '@/modules/chat-composer/composer/VoiceInputButton';
 import VoiceUploadButton from '@/modules/chat-composer/composer/VoiceUploadButton';
 import VoiceClipButton from '@/modules/chat-composer/composer/VoiceClipButton';
@@ -47,10 +55,12 @@ import TokenUsageSummary from '@/modules/chat-composer/composer/TokenUsageSummar
 import QueuedMessageCard from '@/modules/chat-composer/composer/QueuedMessageCard';
 import { ScheduleMessagePopover } from '@/modules/chat-composer/composer/ScheduleMessagePopover';
 import { ScheduledMessageList } from '@/modules/chat-composer/composer/ScheduledMessageList';
-import ComposerModelMenu from '@/modules/chat-composer/composer/ComposerModelMenu';
-import ComposerPermissionMenu from '@/modules/chat-composer/composer/ComposerPermissionMenu';
+import ComposerModelMenu from '@/modules/chat-composer/composer/menus/ComposerModelMenu';
+import ComposerPermissionMenu from '@/modules/chat-composer/composer/menus/ComposerPermissionMenu';
 import ComposerMobileMoreMenu from '@/modules/chat-composer/composer/ComposerMobileMoreMenu';
 import { InputSuggestionChips } from '@/modules/chat-composer/composer/InputSuggestionChips';
+import DraftRewriteCandidate from '@/modules/chat-composer/composer/DraftRewriteCandidate';
+import type { UseDraftRewriteResult } from '@/modules/chat-composer/hooks/draft';
 import ReplyReferencePreview from '@/modules/chat-composer/composer/ReplyReferencePreview';
 import { suggestionOptionId, truncateSuggestionLabel } from '@/modules/chat-support';
 import type { ReplyItem, ReplyReference } from '@/modules/chat-transcript';
@@ -100,17 +110,62 @@ type ChatComposerProps = {
   pendingPermissionRequests: PendingPermissionRequest[];
   handlePermissionDecision: (
     requestIds: string | string[],
-    decision: { allow?: boolean; message?: string; rememberEntry?: string | null; updatedInput?: unknown },
+    decision: { allow?: boolean; message?: string; rememberEntry?: string | null; updatedInput?: unknown; scope?: 'once' | 'always' },
   ) => void;
   handleGrantToolPermission: (suggestion: { entry: string; toolName: string }) => { success: boolean };
   activity: SessionActivity | null;
   /** True when the last send was never delivered; the dock reports it instead of a turn. */
   sendFailed?: boolean;
+  /**
+   * Whether this provider's resident process takes a prompt while a turn is in
+   * flight. Defaults to true — the behaviour every resident provider had before
+   * the matrix existed. A provider that refuses busy input (`inputWhileBusy:
+   * false`, CodeBuddy) is queued by this client instead: the text is kept, the
+   * button becomes the queue arrow, and the message is never marked sent.
+   */
+  acceptsBusyInput?: boolean;
+  /**
+   * True while a model write is in flight. A send issued now waits for it, so
+   * the composer states why it has not gone out yet.
+   */
+  modelSelectionPending?: boolean;
+  /** A send the composer refused before it left, `null` when there is nothing to say. */
+  sendNotice?: 'modelSelectionFailed' | null;
+  onDismissSendNotice?: () => void;
+  /** A model the provider substituted for the running session; dismissible explanation. */
+  modelFallbackNotice?: {
+    requestedModel: string;
+    resolvedModel: string;
+    serviceProfileId: string | null;
+  } | null;
+  onDismissModelFallback?: () => void;
+  /** Forces the provider catalog to rediscover; the notice's refresh action. */
+  onRefreshModelList?: () => void;
+  /**
+   * The live resident permission mode when it disagrees with what the composer
+   * shows. Dismissible; dismissal changes no selection.
+   */
+  permissionModeNotice?: ComposerPermissionModeNoticeData | null;
+  onDismissPermissionModeNotice?: () => void;
+  /**
+   * The restore-time warning when the session reopened on an asking mode it did
+   * not explicitly choose. Resolved by switching to the provider default.
+   */
+  recoveryPermissionModeNotice?: ComposerRecoveryPermissionModeNoticeData | null;
+  /** Selects the provider default; an ordinary mode pick, not a write. */
+  onSwitchRecoveryPermissionMode?: () => void;
   isLoading: boolean;
   onAbortSession: () => void;
   permissionMode: PermissionMode;
   availablePermissionModes: PermissionMode[];
+  attachmentMode?: 'all' | 'images' | 'none';
   onSelectPermissionMode: (mode: PermissionMode) => void;
+  /**
+   * The assistant the composer is bound to; the model menu keys its routes by it.
+   * Optional only for stand-alone renders that predate the assistant facet: the
+   * value never names a visible identity, so the menu's fallback is inert there.
+   */
+  provider?: LLMProvider;
   providerLabel: string;
   effort: string;
   availableEffortOptions: NonNullable<ProviderModelOption['effort']>['values'];
@@ -259,6 +314,11 @@ type ChatComposerProps = {
    */
   chipStrip?: ComposerChipStrip;
   /**
+   * The ✦ draft-rewrite surface: the non-blank-draft chip and its one-candidate panel. Produced
+   * by `useDraftRewrite`; absent means the deployment has no rewrite surface and nothing is drawn.
+   */
+  draftRewrite?: UseDraftRewriteResult;
+  /**
    * What the draft currently points at in the latest assistant reply, if
    * anything. Drawn as one line above the input box; `none` draws nothing.
    */
@@ -278,11 +338,24 @@ export default function ChatComposer({
   handleGrantToolPermission,
   activity,
   sendFailed = false,
+  acceptsBusyInput = true,
+  modelSelectionPending = false,
+  sendNotice = null,
+  onDismissSendNotice,
+  modelFallbackNotice = null,
+  onDismissModelFallback,
+  onRefreshModelList,
+  permissionModeNotice = null,
+  onDismissPermissionModeNotice,
+  recoveryPermissionModeNotice = null,
+  onSwitchRecoveryPermissionMode,
   isLoading,
   onAbortSession,
   permissionMode,
   availablePermissionModes,
+  attachmentMode,
   onSelectPermissionMode,
+  provider,
   providerLabel,
   effort,
   availableEffortOptions,
@@ -352,6 +425,7 @@ export default function ChatComposer({
   isTextareaExpanded,
   sendByCtrlEnter,
   chipStrip,
+  draftRewrite,
   replyReference = null,
   replyItems = [],
 }: ChatComposerProps) {
@@ -557,7 +631,6 @@ export default function ChatComposer({
   const requestSuggestionBatch = chipStrip?.onRequestSuggestions;
   const expansionChips = chipStrip?.expansionChips ?? [];
   const acceptExpansionChip = chipStrip?.onAcceptExpansionChip;
-
   // The Suggest control advertises a selected transcript passage: with the box
   // empty, a press will re-draw the chips around exactly that passage. This is an
   // affordance only — the press path and the request body are unchanged. A draw in
@@ -736,12 +809,14 @@ export default function ChatComposer({
   // row under it.
   // One listbox carries all three sources, so the strip reads a single prop.
   const canQueueDraft = isLoading && Boolean(input.trim() || attachedFiles.length > 0);
-  // The same button press, two different outcomes. For a per-run session the text waits in this
-  // client's queue until the turn ends, which is why the button becomes a queue arrow and the hint
-  // says so. For a resident session nothing waits — the process takes the message while its answer
-  // is still being written — so the button is the same one that sends, and the words around it have
-  // to say "send" rather than "queue" or they would be describing a wait that is not happening.
-  const busySendGoesToProcess = canQueueDraft && isResidentSession;
+  // The same button press, two different outcomes. For a per-run session — or a
+  // resident provider whose process refuses busy input (`inputWhileBusy:false`)
+  // — the text waits in this client's queue until the turn ends, which is why
+  // the button becomes a queue arrow and the hint says so. For a resident
+  // provider that DOES take the message while its answer is still being written
+  // nothing waits, so the button is the same one that sends and the words say
+  // "send" rather than "queue".
+  const busySendGoesToProcess = canQueueDraft && isResidentSession && acceptsBusyInput;
   // The one entry into the composer's submit. The send button is a `type="submit"` control, so a click
   // and an Enter key press both arrive here as the form's own `submit` event; the key path is routed to
   // the form rather than given a send of its own (see `useChatComposerState`'s keydown). The resident
@@ -849,6 +924,53 @@ export default function ChatComposer({
       */}
       {voiceFailure !== null && (
         <VoiceFailureNotice failure={voiceFailure} onDismiss={dismissVoiceFailure} />
+      )}
+
+      {/* A model the provider substituted for this session. The selection has
+          already moved to the resolved model; the notice explains why the answer
+          came from a different one than was picked. Persistent until dismissed. */}
+      {modelFallbackNotice && (
+        <ComposerModelFallbackNotice
+          notice={modelFallbackNotice}
+          onDismiss={onDismissModelFallback}
+          onRefresh={onRefreshModelList}
+        />
+      )}
+
+      {permissionModeNotice && (
+        <ComposerPermissionModeNotice
+          notice={permissionModeNotice}
+          onDismiss={onDismissPermissionModeNotice}
+        />
+      )}
+
+      {recoveryPermissionModeNotice && (
+        <ComposerRecoveryPermissionModeNotice
+          notice={recoveryPermissionModeNotice}
+          onSwitchToDefault={() => onSwitchRecoveryPermissionMode?.()}
+        />
+      )}
+
+      {/* A send the composer refused before it left (the model write it waited
+          for failed). Stated rather than silently dropped, so the draft does not
+          look like it was never noticed. */}
+      {sendNotice === 'modelSelectionFailed' && (
+        <ComposerSendNotice onDismiss={onDismissSendNotice} />
+      )}
+
+      {/* The model write a send is waiting for. Drawn where the pending draft
+          is, so "my message did not go out" has an explanation on screen. */}
+      {modelSelectionPending && !sendNotice && (
+        <div
+          role="status"
+          data-testid="model-selection-pending"
+          className="mx-auto mb-2 flex max-w-[54.25rem] items-center gap-2 px-3 text-[11px] leading-snug text-muted-foreground"
+        >
+          <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+          <span>
+            {t('composer.modelSelectionPending', { defaultValue: 'Applying model selection…' })}
+          </span>
+        </div>
       )}
 
       {pendingPermissionRequests.length > 0 && (
@@ -1194,6 +1316,12 @@ export default function ChatComposer({
                 ))}
               </div>
             )}
+            {/*
+              The draft-rewrite surface: a ✦ chip on a non-blank draft, and the one-candidate
+              panel it expands into. It sits after the textarea and before the footer in the same
+              composer, so the candidate is beside the draft and never becomes a floating card.
+            */}
+            {draftRewrite && <DraftRewriteCandidate draftRewrite={draftRewrite} />}
             {/* Inline tier only: the row below is a sibling of this body, and the form is a row on
                 that tier, so a sibling here would become a third column of its own. It moves into
                 this column instead, under the textarea, where it costs the input height rather than
@@ -1257,19 +1385,17 @@ export default function ChatComposer({
         >
           <PromptInputTools
             // Six controls now share the compact row (attach and more on the left; model, permission,
-            // the dictation mic and send on the right). Below 360px the long-model-name reading
-            // overflows the box by a few px, so the tool buttons narrow by 4px each there (height
-            // stays, so the row alignment holds); wider widths are untouched.
+            // the dictation mic and send on the right). Below 360px the long-model-name reading overflows
+            // the box by a few px, so the tool buttons narrow by 4px each there; wider widths are untouched.
             className={isCompactTier ? 'shrink-0 max-[359px]:[&_button]:w-7' : 'min-w-0 flex-wrap'}
           >
-            <PromptInputButton
+            {attachmentMode !== 'none' && <PromptInputButton
               tooltip={{ content: t('input.attachFiles') }}
               onClick={openAttachmentPicker}
               aria-label={t('input.attachFiles')}
             >
               <PaperclipIcon />
-            </PromptInputButton>
-
+            </PromptInputButton>}
             {/*
               The Suggest button lives in the footer on purpose: it is the one control that
               regenerates the chips above the input, and it must stay reachable while the
@@ -1456,11 +1582,13 @@ export default function ChatComposer({
               effort={effort}
               effortOptions={availableEffortOptions}
               onSelectEffort={onSelectEffort}
+              provider={provider}
               model={model}
               modelProviderId={modelProviderId}
               modelOptions={availableModelOptions}
               onSelectModel={onSelectModel}
               modelsLoading={modelsLoading}
+              onRefreshCatalog={onRefreshModelList}
             />
 
             <ComposerPermissionMenu

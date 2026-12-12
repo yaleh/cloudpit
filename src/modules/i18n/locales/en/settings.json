@@ -1,5 +1,24 @@
 {
   "title": "Settings",
+  "dshProfile": {
+    "title": "DeepSeek Harness profile",
+    "description": "Configure the API route used by Cloudpit's resident DSH ACP sessions.",
+    "serviceScopeWarning": "This profile is scoped to your Cloudpit account. DSH tools run as the service operating-system account, so same-account processes can access this account's files.",
+    "nextHostNotice": "Profile and key changes apply to newly started DSH ACP hosts; live sessions keep their current route.",
+    "loading": "Loading DSH profile…",
+    "error": "Could not update the DSH profile: {{message}}",
+    "reload": "Reload",
+    "endpointMode": "Endpoint",
+    "official": "DeepSeek Official",
+    "litellm": "LiteLLM-compatible proxy",
+    "baseURL": "Messages API base URL",
+    "model": "Model ID",
+    "apiKey": "API key",
+    "credentialStored": "API key is stored",
+    "credentialMissing": "No API key is stored",
+    "save": "Save profile",
+    "removeKey": "Remove stored key"
+  },
   "tabs": {
     "account": "Account",
     "permissions": "Permissions",
@@ -172,7 +191,8 @@
     "notifications": "Notifications",
     "plugins": "Plugins",
     "about": "About",
-    "cockpit": "Cockpit"
+    "cockpit": "Cockpit",
+    "diagnostics": "Diagnostics"
   },
   "notifications": {
     "title": "Notifications",
@@ -428,6 +448,12 @@
       },
       "opencode": {
         "description": "OpenCode CLI assistant"
+      },
+      "agy": {
+        "description": "Google Antigravity AI coding assistant"
+      },
+      "dsh": {
+        "description": "DeepSeek AI coding assistant"
       }
     },
     "connectionStatus": "Connection Status",
@@ -523,7 +549,9 @@
       "claude": "Model Context Protocol servers provide additional tools and data sources to Claude",
       "cursor": "Model Context Protocol servers provide additional tools and data sources to Cursor",
       "codex": "Model Context Protocol servers provide additional tools and data sources to Codex",
-      "opencode": "Model Context Protocol servers provide additional tools and data sources to OpenCode"
+      "opencode": "Model Context Protocol servers provide additional tools and data sources to OpenCode",
+      "agy": "Model Context Protocol servers provide additional tools and data sources to Antigravity",
+      "dsh": "Model Context Protocol servers provide additional tools and data sources to DeepSeek"
     },
     "addButton": "Add MCP Server",
     "empty": "No MCP servers configured",
@@ -1034,5 +1062,142 @@
     "saveFailed": "Could not save the cockpit settings",
     "save": "Save",
     "reload": "Reload"
+  },
+  "diagnostics": {
+    "title": "Diagnostics & Logs",
+    "description": "Feature health, recent failures, and a redacted diagnostics bundle you can copy.",
+    "refresh": "Refresh",
+    "loading": "Loading diagnostics…",
+    "error": "Could not load diagnostics.",
+    "retry": "Retry",
+    "featuresTitle": "Feature health",
+    "featuresEmpty": "No diagnostic providers are registered.",
+    "features": {
+      "replySuggestions": "Reply suggestions"
+    },
+    "state": {
+      "off": "Off",
+      "misconfigured": "Misconfigured",
+      "ready": "Ready",
+      "degraded": "Degraded",
+      "ok": "OK"
+    },
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "configLabel": "Configuration",
+    "defaultSource": "Default",
+    "lastSuccessLabel": "Last success",
+    "lastFailureLabel": "Last failure",
+    "never": "Never",
+    "none": "None",
+    "problemsLabel": "Problems",
+    "failuresTitle": "Recent failures",
+    "failuresEmpty": "No recent failures.",
+    "viewRecentFailures": "View recent failures",
+    "table": {
+      "time": "Time",
+      "feature": "Feature",
+      "category": "Error code",
+      "httpStatus": "Upstream status",
+      "duration": "Duration",
+      "requestId": "Request ID"
+    },
+    "copy": {
+      "button": "Copy diagnostics bundle",
+      "copying": "Copying…",
+      "copied": "Diagnostics copied to clipboard",
+      "failed": "Copy failed — select the bundle text manually",
+      "hint": "The bundle is redacted on the server: no keys or message bodies."
+    },
+    "debugLog": {
+      "title": "Draft polish debug log",
+      "description": "Turning this on writes the current draft, the recent conversation context and the candidate text into a local log; it is a local-only file that is not uploaded and not part of telemetry. Off by default; rotation is the only retention policy.",
+      "label": "Write draft polish attempts to the local debug log",
+      "saveFailed": "Save failed — the setting was not changed."
+    }
+  },
+  "agyCustomEndpoint": {
+    "title": "Gemini-compatible endpoint",
+    "description": "agy can dial a custom Gemini-compatible gateway. Saving projects the provider and custom models into agy's settings file; the API key is stored write-only and is injected as GEMINI_API_KEY at launch.",
+    "loading": "Loading endpoint…",
+    "retry": "Retry",
+    "loadError": "Could not read the agy endpoint settings: {{message}}",
+    "enabled": "Enable the custom endpoint",
+    "endpointId": "Endpoint ID",
+    "modelProvider": "Model provider",
+    "baseUrl": "Base URL",
+    "baseUrlHint": "Sent to agy as GOOGLE_GEMINI_BASE_URL. agy appends /v1beta/models/….",
+    "modelName": "Selected model",
+    "modelNameHint": "A custom model id below, or a full gemini-api:// URL.",
+    "secretFile": "Secret file",
+    "secretFilePlaceholder": "leave blank for the default path",
+    "secret": "API key",
+    "secretStoredPlaceholder": "•••••• stored — leave blank to keep it",
+    "secretMissingPlaceholder": "not set",
+    "secretStored": "•••••• secret stored in its 0600 file",
+    "secretMissing": "no secret stored yet",
+    "customModels": "Custom models",
+    "customModelsHint": "Object entries written to customModelsConfig.customModels.",
+    "addModel": "Add model",
+    "noModels": "No custom models configured.",
+    "modelId": "ID",
+    "modelLabel": "Label",
+    "modelUrl": "Model URL",
+    "thinkingLevel": "Thinking",
+    "removeModel": "Delete custom model {{index}}",
+    "save": "Save endpoint",
+    "reload": "Reload",
+    "testConnection": "Test connection",
+    "conflict": "Another editor changed the endpoint first. Reload to see the saved file, then save again.",
+    "saveError": "Could not save the endpoint: {{message}}",
+    "connectionError": "Could not run the connection test: {{message}}",
+    "probeOk": "Endpoint answered",
+    "probeFailed": "Endpoint test failed",
+    "probeModel": "model={{model}}",
+    "probeResponse": "response={{text}}"
+  },
+  "agyServiceProfiles": {
+    "title": "Service profiles",
+    "description": "Named agy services. Google Official uses agy's own native authentication; a gateway profile carries a base URL, the measured openai wire protocol and a write-only API key. The legacy Gemini-compatible endpoint below stays available and is never treated as an ACP gateway.",
+    "loading": "Loading service profiles…",
+    "retry": "Retry",
+    "loadError": "Could not read the agy service profiles: {{message}}",
+    "settingsPath": "Settings file: {{path}}",
+    "official": "Google Official",
+    "officialHint": "Implicit profile. agy authenticates with the Google credentials it already stores; there is no base URL or secret to configure here.",
+    "auth": {
+      "googleNative": "Google native auth",
+      "geminiApiKey": "Legacy Gemini-compatible",
+      "gatewayAcp": "ACP gateway",
+      "unknown": "Unknown route"
+    },
+    "state": {
+      "native": "Native",
+      "configured": "Configured",
+      "missingSecret": "Missing key",
+      "unconfigured": "Unconfigured"
+    },
+    "legacyBadge": "Migrated legacy",
+    "newProfile": "New profile",
+    "enabled": "Enabled",
+    "profileId": "Profile ID",
+    "label": "Label",
+    "labelPlaceholder": "Primary gateway",
+    "baseUrl": "Base URL",
+    "wireProtocol": "Wire protocol",
+    "secretFile": "Secret file",
+    "secretFilePlaceholder": "leave blank for the default path",
+    "secret": "API key",
+    "secretStoredPlaceholder": "•••••• stored — leave blank to keep it",
+    "secretMissingPlaceholder": "not set",
+    "secretStored": "•••••• secret stored in its 0600 file",
+    "secretMissing": "no secret stored yet",
+    "noProfiles": "No gateway profiles configured yet.",
+    "addGateway": "Add gateway profile",
+    "removeProfile": "Remove",
+    "save": "Save profiles",
+    "reload": "Reload",
+    "conflict": "Another editor changed the service profiles first. Reload to see the saved file, then save again.",
+    "saveError": "Could not save the service profiles: {{message}}"
   }
 }

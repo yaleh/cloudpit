@@ -7,7 +7,7 @@
  * Use this as the source of truth whenever a function or payload needs to identify
  * a specific LLM integration.
  */
-export type LLMProvider = 'claude' | 'codex' | 'cursor' | 'opencode';
+export type LLMProvider = 'claude' | 'codex' | 'cursor' | 'opencode' | 'agy' | 'codebuddy' | 'dsh';
 
 /**
  * The user- or assistant-authored prose one provider transcript row carries.
@@ -50,6 +50,12 @@ export type ProviderModelOption = {
    * those rows share `value` and differ only by this field.
    */
   modelProviderId?: string;
+  /**
+   * Normalized upstream route for this row. Absent means the row inherits the
+   * assistant's default route. This is the field new clients read; the legacy
+   * `modelProviderId` above carries the same fact for older clients.
+   */
+  binding?: { id: string; label: string; isDefault?: boolean } | null;
   effort?: {
     default?: string;
     values: {
@@ -73,6 +79,12 @@ export type ProviderModelOption = {
 export type ProviderModelsDefinition = {
   OPTIONS: ProviderModelOption[];
   DEFAULT: string;
+  /**
+   * The assistant (runtime) this catalog belongs to. The labels are published
+   * here so a client never has to hard-code a provider-name table or conflate
+   * the runtime with the model vendor.
+   */
+  ASSISTANT?: { id: LLMProvider; productLabel: string; vendorLabel?: string };
 };
 
 /**

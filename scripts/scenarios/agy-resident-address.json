@@ -1,0 +1,34 @@
+{
+  "name": "agy-resident-address",
+  "description": "Open a real agy resident session, read its send address from the panel and host binding, then copy it and verify the clipboard and send_message label.",
+  "steps": [
+    {
+      "open": "session",
+      "project": "agy address verification",
+      "session": "Untitled Session",
+      "waitForChat": false,
+      "timeoutMs": 90000,
+      "expect": {
+        "routeIncludes": "/session/",
+        "sidebarMounted": true
+      },
+      "checkpoint": true
+    },
+    {
+      "residentAddress": "read",
+      "expect": {
+        "residentAddressPresent": true,
+        "residentAddressMatchesBinding": true
+      },
+      "checkpoint": true
+    },
+    {
+      "residentAddress": "copy",
+      "expect": {
+        "residentClipboardMatchesAddress": true,
+        "residentCopyLabelIncludes": "send_message"
+      },
+      "checkpoint": true
+    }
+  ]
+}

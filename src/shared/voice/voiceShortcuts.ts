@@ -1,5 +1,7 @@
-import { readUserPreference, writeUserPreference } from '@/shared/settings/userSettings';
-import type { UserPreferenceKey } from '@/shared/settings/userSettings';
+import {
+  readStoredDeviceVoiceShortcuts,
+  writeStoredDeviceVoiceShortcuts,
+} from '@/shared/settings/deviceSettings';
 
 /**
  * The user's keyboard bindings for the two voice surfaces — dictation (the
@@ -78,16 +80,11 @@ export const DEFAULT_VOICE_SHORTCUTS: VoiceShortcuts = {
 };
 
 /**
- * The preference key the blob is stored under.
- *
- * THE CAST IS DELIBERATE. `UserPreferenceKey` is the client's list of keys it
- * knows how to migrate from legacy localStorage, not the set of keys the server
- * accepts: `/api/user/preferences` stores an open key/value map and the
- * preference store reads and writes any key in it. Adding a migration entry for
- * a brand-new setting would seed it from a legacy location that never existed,
- * so this key stays out of that union instead.
+ * The bindings are a DEVICE setting: the same finger position means different
+ * things on a laptop and a phone, and a key that is free on one keyboard may be
+ * reserved by the browser or the OS on another. They are stored in the device
+ * blob, never in the account's user preferences.
  */
-const VOICE_SHORTCUTS_PREFERENCE_KEY = 'voiceShortcuts' as unknown as UserPreferenceKey;
 
 /** The keys that only ever act as modifiers, so they cannot end a chord themselves. */
 const MODIFIER_CODES: readonly string[] = [
@@ -164,16 +161,14 @@ export function normalizeVoiceShortcuts(value: unknown): VoiceShortcuts {
   };
 }
 
-/** Reads the user's bindings synchronously, from the same store as the UI preferences. */
+/** Reads the device's bindings synchronously, from the device-settings store. */
 export function readStoredVoiceShortcuts(): VoiceShortcuts {
-  return normalizeVoiceShortcuts(
-    readUserPreference<unknown>(VOICE_SHORTCUTS_PREFERENCE_KEY, null),
-  );
+  return normalizeVoiceShortcuts(readStoredDeviceVoiceShortcuts());
 }
 
-/** Writes the blob through the preference store (localStorage mirror, then the server). */
+/** Writes the blob to this device's settings (no account write). */
 export function writeStoredVoiceShortcuts(shortcuts: VoiceShortcuts): void {
-  writeUserPreference(VOICE_SHORTCUTS_PREFERENCE_KEY, normalizeVoiceShortcuts(shortcuts));
+  writeStoredDeviceVoiceShortcuts(normalizeVoiceShortcuts(shortcuts));
 }
 
 /** The keys whose display name is not derivable from their code. */

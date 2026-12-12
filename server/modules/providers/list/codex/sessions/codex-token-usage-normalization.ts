@@ -4,6 +4,7 @@ import type {
 } from '@/shared/interfaces.js';
 import type { AnyRecord } from '@/shared/types.js';
 import { isRecord } from '@/shared/utils.js';
+import { readNumericQuantity } from '@shared/readNumericQuantity.js';
 
 /**
  * One Codex `token_count` snapshot, normalized the same way for all three
@@ -30,18 +31,6 @@ import { isRecord } from '@/shared/utils.js';
  */
 
 /**
- * Reads one quantity while preserving the difference between "absent/invalid"
- * (`undefined`) and an explicit zero.
- */
-function readQuantity(value: unknown): number | undefined {
-  if (value === null || value === undefined) {
-    return undefined;
-  }
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : undefined;
-}
-
-/**
  * Reads one Codex usage block into the shared counts shape.
  *
  * Only fields the source actually reported are copied. Returns `undefined` when
@@ -54,14 +43,14 @@ function readCodexUsageCounts(value: unknown): ProviderTokenUsageCounts | undefi
   }
 
   const counts: ProviderTokenUsageCounts = {};
-  const inputTokens = readQuantity(value.input_tokens);
-  const outputTokens = readQuantity(value.output_tokens);
-  const cacheReadTokens = readQuantity(value.cached_input_tokens);
-  const cacheWriteTokens = readQuantity(
+  const inputTokens = readNumericQuantity(value.input_tokens);
+  const outputTokens = readNumericQuantity(value.output_tokens);
+  const cacheReadTokens = readNumericQuantity(value.cached_input_tokens);
+  const cacheWriteTokens = readNumericQuantity(
     value.cache_write_input_tokens ?? value.cacheWriteInputTokens,
   );
-  const reasoningOutputTokens = readQuantity(value.reasoning_output_tokens);
-  const totalTokens = readQuantity(value.total_tokens);
+  const reasoningOutputTokens = readNumericQuantity(value.reasoning_output_tokens);
+  const totalTokens = readNumericQuantity(value.total_tokens);
 
   if (inputTokens !== undefined) counts.inputTokens = inputTokens;
   if (outputTokens !== undefined) counts.outputTokens = outputTokens;
@@ -110,7 +99,7 @@ export function normalizeCodexTokenCountInfo(
     && cumulative?.outputTokens !== undefined
     ? cumulative.inputTokens + cumulative.outputTokens
     : undefined;
-  const window = readQuantity(info.model_context_window);
+  const window = readNumericQuantity(info.model_context_window);
   const timestamp = readObservedAt(observedAt);
 
   return {

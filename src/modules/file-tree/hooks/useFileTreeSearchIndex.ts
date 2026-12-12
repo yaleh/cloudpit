@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { isFileIndexEntry } from '@/modules/file-tree/utils/fileIndexEntry';
 import { api } from '@/shared/api';
 
 /**
@@ -34,13 +35,6 @@ type FileTreeSearchIndexState = {
 // git-aligned index, and a search must not consume that set.
 const searchIndexLoads = new Map<string, Promise<FileTreeSearchIndexEntry[]>>();
 
-/** Reads the fields this hook publishes, ignoring whatever else the endpoint adds. */
-function isFileTreeSearchIndexEntry(value: unknown): value is FileTreeSearchIndexEntry {
-  if (typeof value !== 'object' || value === null) return false;
-  const entry = value as { name?: unknown; path?: unknown };
-  return typeof entry.name === 'string' && typeof entry.path === 'string';
-}
-
 /** One request for one project's search index. Never rejects: every failure is `[]`. */
 async function fetchFileTreeSearchIndex(projectId: string): Promise<FileTreeSearchIndexEntry[]> {
   try {
@@ -48,7 +42,7 @@ async function fetchFileTreeSearchIndex(projectId: string): Promise<FileTreeSear
     if (!response.ok) return [];
     const payload = (await response.json()) as { files?: unknown };
     if (!Array.isArray(payload?.files)) return [];
-    return payload.files.filter(isFileTreeSearchIndexEntry).map(({ name, path }) => ({ name, path }));
+    return payload.files.filter(isFileIndexEntry).map(({ name, path }) => ({ name, path }));
   } catch {
     return [];
   }

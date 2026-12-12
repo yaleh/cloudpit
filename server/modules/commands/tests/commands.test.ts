@@ -13,12 +13,20 @@ import { createCommandsRouter } from '../commands.routes.js';
  * session wins, otherwise the client's requested model, otherwise the catalog
  * default.
  */
-function createModelsService(sessionModels: Record<string, string> = {}) {
+type ProviderCatalog = {
+  OPTIONS: Array<{ value: string; label: string }>;
+  DEFAULT: string;
+};
+
+function createModelsService(
+  sessionModels: Record<string, string> = {},
+  catalogs: Record<string, ProviderCatalog> = {},
+) {
   return {
-    getProviderModels: async () => ({
+    getProviderModels: async (provider: string) => catalogs[provider] ?? {
       OPTIONS: [{ value: 'default', label: 'Default' }],
       DEFAULT: 'default',
-    }),
+    },
     getCurrentActiveModel: async () => ({ model: 'default' }),
     setSessionModel: () => null,
     resolveSessionModel: async (
@@ -59,20 +67,21 @@ const noAuthoritativeReading: TokenUsageService = {
   getSessionTokenUsage: async () => null,
 };
 
-async function executeCommand(
+async function executeCommandResponse(
   commandName: string,
   context: Record<string, unknown>,
   sessionModels: Record<string, string> = {},
   aiTitles: (sessionId: string) => Promise<string | null> = noAiTitle,
   tokenUsage: TokenUsageService = noAuthoritativeReading,
-): Promise<Record<string, unknown>> {
+  catalogs: Record<string, ProviderCatalog> = {},
+): Promise<{ status: number; body: Record<string, any> }> {
   const router = createCommandsRouter({
     fileSystem: {
       readFile: async () => JSON.stringify({ name: 'claude-code-ui', version: '0.0.0-test' }),
     } as unknown as typeof import('node:fs/promises'),
     homeDirectory: () => '/home/test',
     appRoot: '/app',
-    models: createModelsService(sessionModels) as never,
+    models: createModelsService(sessionModels, catalogs) as never,
     aiTitles: aiTitles as never,
     tokenUsage: tokenUsage as never,
     runtime: {
@@ -90,11 +99,25 @@ async function executeCommand(
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ commandName, context }),
     });
-    assert.equal(response.status, 200);
-    return await response.json() as Record<string, unknown>;
+    return { status: response.status, body: await response.json() as Record<string, any> };
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
+}
+
+async function executeCommand(
+  commandName: string,
+  context: Record<string, unknown>,
+  sessionModels: Record<string, string> = {},
+  aiTitles: (sessionId: string) => Promise<string | null> = noAiTitle,
+  tokenUsage: TokenUsageService = noAuthoritativeReading,
+  catalogs: Record<string, ProviderCatalog> = {},
+): Promise<Record<string, unknown>> {
+  const { status, body } = await executeCommandResponse(
+    commandName, context, sessionModels, aiTitles, tokenUsage, catalogs,
+  );
+  assert.equal(status, 200);
+  return body;
 }
 
 test('models command returns models only for the active provider using injected catalog', async () => {
@@ -103,10 +126,11 @@ test('models command returns models only for the active provider using injected 
   assert.deepEqual(Object.keys(data.available as object), ['codex']);
 });
 
-test('models command falls back to claude for unsupported providers', async () => {
-  const result = await executeCommand('/models', { provider: 'unknown-provider' });
-  const data = result.data as { current: { provider: string } };
-  assert.equal(data.current.provider, 'claude');
+test('models command refuses an unknown provider instead of attributing it to claude', async () => {
+  const { status, body } = await executeCommandResponse('/models', { provider: 'unknown-provider' });
+  assert.equal(status, 500);
+  assert.match(String(body.message), /unknown-provider/);
+  assert.equal(body.data, undefined, 'no payload may label the unknown id as claude');
 });
 
 test('models command reports the model recorded for the session', async () => {
@@ -316,6 +340,44 @@ test('cost command derives one provider-agnostic view for a context-scoped readi
   assert.equal(Object.prototype.hasOwnProperty.call(data, 'tokenBreakdown'), false);
 });
 
+test('cost command renders agy whole-session spend and newest-step occupancy as numbers', async () => {
+  // The reading an agy session now answers with (object-session totals from
+  // `docs/proposals/agy-token-usage-surface-2026-12.md` §1.3). Cache reads are
+  // folded into input by the provider reader, so the panel must show 94.5% and
+  // a 2.16M fresh remainder — not the raw-count 1723% that adding cache again
+  // would produce.
+  const agyReading = {
+    used: 48_999,
+    total: 200_000,
+    sessionSpend: {
+      inputTokens: 39_386_398,
+      outputTokens: 333_527,
+      cacheReadTokens: 37_226_112,
+      totalTokens: 39_719_925,
+    },
+    contextOccupancy: { used: 48_999, total: 200_000 },
+    lastRequest: { inputTokens: 48_877, outputTokens: 122, cacheReadTokens: 48_384 },
+    observedAt: '2026-12-11T10:00:00.000Z',
+  };
+  const result = await executeCommand('/cost', {
+    provider: 'agy',
+    sessionId: 'session-agy',
+    tokenUsage: agyReading,
+  });
+  const data = result.data as Record<string, any>;
+  const cost = data.cost;
+
+  assert.equal(data.provider, 'agy');
+  assert.equal(cost.session.input, 39_386_398);
+  assert.equal(cost.session.output, 333_527);
+  assert.equal(cost.session.cacheRead, 37_226_112);
+  assert.ok(Math.abs(cost.session.cacheHitRatio - 0.945) < 0.001);
+  assert.equal(cost.session.fresh, 2_160_286);
+  assert.equal(cost.context.used, 48_999);
+  assert.equal(cost.context.window, 200_000);
+  assert.match(cost.accountingNote, /Antigravity transcript reports input_tokens and cache_read_tokens/);
+});
+
 test('cost command passes cacheWrite through as a subset of input', async () => {
   const tokenUsage = {
     sessionSpend: {
@@ -444,4 +506,89 @@ test('cost command reads the authoritative session reading, never the injected l
   assert.equal(cost.session.total, 118_500_000);
   assert.equal(cost.context.used, 437_000);
   assert.equal(cost.context.window, 917_000);
+});
+
+test('cost command attributes an agy session to Antigravity, not Claude', async () => {
+  const agy = await executeCommand('/cost', { provider: 'agy', sessionId: 'agy-1' });
+  const claude = await executeCommand('/cost', { provider: 'claude', sessionId: 'claude-1' });
+  const agyData = agy.data as {
+    provider: string;
+    providerLabel: string;
+    cost: { accountingNote: string };
+  };
+  const claudeData = claude.data as { cost: { accountingNote: string } };
+
+  assert.equal(agyData.provider, 'agy');
+  assert.equal(agyData.providerLabel, 'Antigravity');
+  assert.notEqual(
+    agyData.cost.accountingNote,
+    claudeData.cost.accountingNote,
+    'an agy panel must not carry the Anthropic cache-accounting statement',
+  );
+  assert.equal(agyData.cost.accountingNote.includes('Anthropic'), false);
+  assert.equal(agyData.cost.accountingNote.includes('cache_read_input_tokens'), false);
+});
+
+test('models command lists the agy catalog, never Claude models', async () => {
+  const catalogs = {
+    agy: {
+      OPTIONS: [
+        { value: 'gemini-4-hydrogen-high', label: 'Gemini 4 Hydrogen (High)' },
+        { value: 'gemini-4-neon', label: 'Gemini 4 Neon' },
+      ],
+      DEFAULT: 'gemini-4-hydrogen-high',
+    },
+    claude: {
+      OPTIONS: [
+        { value: 'claude-opus-5', label: 'Opus 5' },
+        { value: 'sonnet', label: 'Sonnet' },
+      ],
+      DEFAULT: 'claude-opus-5',
+    },
+  };
+
+  const result = await executeCommand(
+    '/models',
+    { provider: 'agy' },
+    {},
+    noAiTitle,
+    noAuthoritativeReading,
+    catalogs,
+  );
+  const data = result.data as {
+    current: { provider: string; providerLabel: string };
+    available: Record<string, string[]>;
+    availableModels: string[];
+  };
+
+  assert.equal(data.current.provider, 'agy');
+  assert.equal(data.current.providerLabel, 'Antigravity');
+  assert.deepEqual(data.available.agy, ['gemini-4-hydrogen-high', 'gemini-4-neon']);
+  assert.equal(
+    data.availableModels.some((id) => id === 'claude-opus-5' || id === 'sonnet'),
+    false,
+    'the Claude catalog must not stand in for the agy one',
+  );
+});
+
+test('cost command labels codebuddy and dsh with their own providers', async () => {
+  const cases: Array<[string, string]> = [
+    ['codebuddy', 'CodeBuddy'],
+    ['dsh', 'DeepSeek'],
+  ];
+
+  for (const [provider, label] of cases) {
+    const result = await executeCommand('/cost', { provider });
+    const data = result.data as { provider: string; providerLabel: string };
+    assert.equal(data.provider, provider);
+    assert.equal(data.providerLabel, label);
+  }
+});
+
+test('cost command refuses an unknown provider instead of attributing it to claude', async () => {
+  const { status, body } = await executeCommandResponse('/cost', { provider: 'not-a-provider' });
+
+  assert.equal(status, 500);
+  assert.match(String(body.message), /not-a-provider/);
+  assert.equal(body.data, undefined, 'no payload may label the unknown id as claude');
 });

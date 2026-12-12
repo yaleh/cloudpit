@@ -25,11 +25,11 @@ vi.mock('@/shared/api', () => ({
   },
 }));
 
-vi.mock('@/modules/sidebar/SidebarSessionItem', () => ({
+vi.mock('@/modules/sidebar/projects/SidebarSessionItem', () => ({
   default: ({ session }: { session: { id: string } }) => React.createElement('div', { 'data-testid': 'session-row' }, session.id),
 }));
 
-const { default: SidebarProjectSessions } = await import('@/modules/sidebar/SidebarProjectSessions');
+const { default: SidebarProjectSessions } = await import('@/modules/sidebar/projects/SidebarProjectSessions');
 const { useProjectSessionFilter } = await import('@/modules/project-workspace');
 
 const i18n = i18next.createInstance();

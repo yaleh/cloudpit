@@ -84,6 +84,7 @@ import {
 import { ANNOUNCE_PHRASES } from '../server/modules/voice-realtime/core/voice-realtime-announce-phrases';
 import { installWavMic, playWavMic, wavMicReading } from '../experiments/voice-e2e-harness/wavMic';
 import { startScriptedUpstream, type ScriptedUpstreamServer } from './voiceRealtimeScriptedUpstream';
+import { publishVoiceUpstreamEndpoint } from './support/voice-upstream-endpoint';
 import {
   navigateClientBounded,
   warmClientStartup,
@@ -687,17 +688,14 @@ test.describe('the frozen wav sample through the real Live Voice chain', () => {
       }
       const fixtureHome = process.env.QUAY_E2E_DEBUG_AGENT_HOME;
       if (!fixtureHome) throw new Error('playwright.config.ts must publish QUAY_E2E_DEBUG_AGENT_HOME');
-      const upstreamPort = Number(process.env.QUAY_E2E_VOICE_REALTIME_PORT);
-      if (!Number.isInteger(upstreamPort) || upstreamPort <= 0) {
-        throw new Error('playwright.config.ts must publish QUAY_E2E_VOICE_REALTIME_PORT for this selection');
-      }
 
       const dataDir = path.dirname(fixtureHome);
       const journalDir = path.join(dataDir, 'voice-realtime-log');
       const egressLog = path.join(dataDir, 'egress.jsonl');
 
       currentPhase = 'upstream-standin';
-      const upstream = await startScriptedUpstream(upstreamPort);
+      const upstream = await startScriptedUpstream(0);
+      publishVoiceUpstreamEndpoint(upstream.port());
       upstreamHandle = upstream;
       // The CosyVoice HTTP stand-in the app server's TTS leaf dials. Started here, before any page
       // connects, so the first announce remark's synthesis never races a missing listener.

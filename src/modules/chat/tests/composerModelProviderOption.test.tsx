@@ -1,17 +1,16 @@
 /**
- * One composer model choice is a (model, upstream provider) pair.
+ * One composer model choice is a (model, upstream route) pair.
  *
- * THE CLAIM, IN ONE SENTENCE. The composer's model menu offers a built-in model
- * once bare (inherit the provider's default) and once per upstream provider the
- * catalog names — `gpt-5.6-terra` and `gpt-5.6-terra (fjdac)` — keeps a custom
- * model as a single row, and sends the clicked row's full identity to the
- * session's model write; the collapsed trigger shows that identity.
+ * THE CLAIM, IN ONE SENTENCE. The composer's model menu groups rows by ROUTE —
+ * the default route plus each upstream provider the catalog names — keeps a
+ * custom model as a single row, and sends the clicked row's full identity to
+ * the session's model write; the collapsed trigger shows that identity.
  *
- * WHY THE PAIR, NOT THE MODEL. The two rows carry the same model id, so a menu
- * that only remembers `value` cannot say which one was picked and a write that
- * only sends `model` cannot record which upstream endpoint the session must
- * run under. The provider id is therefore carried separately through the whole
- * chain: catalog row → menu entry → composer callback → `selectProviderModel`.
+ * WHY ROUTE, NOT MODEL. The session already fixes the assistant, so the menu's
+ * second axis is where the row runs. A model is a row, never a section: the
+ * catalog can hold 29 offers without producing 29 headings. The identity is a
+ * `LaunchTarget` (provider + model + binding), carried through catalog row →
+ * menu entry → composer callback → `selectProviderModel`.
  *
  * WHAT IS COMPOSED HERE, AND WHAT IS NOT. The real `ChatInterface`, the real
  * `ChatComposer` and the real `ComposerModelMenu` are rendered — the menu's own
@@ -63,9 +62,21 @@ const SESSION: ProjectSession = { id: SESSION_ID };
  */
 const CATALOG: ProviderModelOption[] = [
   { value: 'gpt-5.6-terra', label: 'gpt-5.6-terra' },
-  { value: 'gpt-5.6-terra', label: 'gpt-5.6-terra · fjdac', modelProviderId: 'fjdac' },
+  {
+    value: 'gpt-5.6-terra',
+    label: 'gpt-5.6-terra · fjdac',
+    modelProviderId: 'fjdac',
+    binding: { id: 'fjdac', label: 'FJDAC Local' },
+  },
   { value: 'gpt-5.6-sol', label: 'gpt-5.6-sol' },
-  { value: 'my-model', label: 'my-model · fjdac', modelProviderId: 'fjdac', isCustom: true, recordId: 7 },
+  {
+    value: 'my-model',
+    label: 'my-model · fjdac',
+    modelProviderId: 'fjdac',
+    binding: { id: 'fjdac', label: 'FJDAC Local' },
+    isCustom: true,
+    recordId: 7,
+  },
 ];
 
 /**
@@ -352,65 +363,61 @@ const openModelList = () => {
   return menu;
 };
 
-/** The rows of one model's group, in render order, by their visible labels. */
-const groupRowLabels = (menu: HTMLElement, modelLabel: string): string[] => {
-  const group = within(menu).getByRole('group', { name: modelLabel });
+/** The rows of one route's group, in render order, by their visible labels. */
+const groupRowLabels = (menu: HTMLElement, routeLabel: string): string[] => {
+  const group = within(menu).getByRole('group', { name: routeLabel });
   return within(group)
     .getAllByRole('menuitemradio')
     .map((row) => (row.textContent ?? '').trim());
 };
 
+const routeGroupLabels = (menu: HTMLElement): string[] => within(menu)
+  .getAllByRole('group')
+  .map((group) => group.getAttribute('aria-label') ?? '');
+
+const routeHeadingCount = (menu: HTMLElement): number =>
+  menu.querySelectorAll('[data-composer-route-heading]').length;
+
 /* ─── The readings ───────────────────────────────────────────────────────── */
 
-test('(a) built-ins expand into bare + one row per provider, a custom model stays one row', () => {
+test('(a) rows are grouped by route: the default keeps the bare models, each binding keeps its own', () => {
   const view = renderInterface();
   const menu = openModelList();
 
-  // Premise: the trigger really draws the model menu, so the readings below are
-  // taken off the shipped surface rather than an empty popover.
   assert.ok(menu, 'premise: the model menu must be open');
   assert.equal(state.calls.length, 0, 'premise: opening the menu selects nothing');
 
-  // The grouped-by-model reading: each model is its own group, and the two
-  // provider rows share it with the bare row.
   assert.deepEqual(
-    groupRowLabels(menu, 'gpt-5.6-terra'),
-    ['gpt-5.6-terra', 'gpt-5.6-terra (fjdac)'],
-    'a built-in model must offer its bare row and each registered provider variant, grouped together',
+    routeGroupLabels(menu),
+    ['Default route', 'FJDAC Local'],
+    'the assistant is fixed by the session; its routes are the second axis',
   );
-
-  // A built-in the catalog did not expand gains no variant of its own.
   assert.deepEqual(
-    groupRowLabels(menu, 'gpt-5.6-sol'),
-    ['gpt-5.6-sol'],
-    'a model with no provider row must not be fanned out speculatively',
+    groupRowLabels(menu, 'Default route'),
+    ['gpt-5.6-terra', 'gpt-5.6-sol'],
+    'the bare rows live under the default route',
   );
-
-  // A custom model is already bound to one provider: one row, no `(provider)`
-  // suffix, no expansion.
   assert.deepEqual(
-    groupRowLabels(menu, 'my-model'),
-    ['my-model'],
-    'a custom model must stay a single row even though it carries a provider id',
+    groupRowLabels(menu, 'FJDAC Local'),
+    ['gpt-5.6-terra', 'my-model'],
+    'a built-in variant and a custom entry bound to the same provider share that route',
   );
-
-  // Exactly the rows the catalog carried: 4 entries (2 + 1 + 1), never a
-  // fabricated row for a provider the catalog did not name.
+  assert.equal(routeHeadingCount(menu), 2, 'two routes get two headings');
   assert.equal(
     within(menu).getAllByRole('menuitemradio').length,
     4,
-    'the menu must render exactly the catalog rows, grouped by model',
+    'the menu renders exactly the catalog rows, never a fabricated one',
   );
 
   view.unmount();
 });
 
-test('(b) selecting a variant sends model + provider id; the collapsed trigger shows the composed label', () => {
+test('(b) selecting a variant sends model + binding id; the trigger shows the human route label', () => {
   const view = renderInterface();
   const menu = openModelList();
 
-  const variant = within(within(menu).getByRole('group', { name: 'gpt-5.6-terra' }))
-    .getByRole('menuitemradio', { name: 'gpt-5.6-terra (fjdac)' });
+  const variant = within(within(menu).getByRole('group', { name: 'FJDAC Local' }))
+    .getByRole('menuitemradio', { name: 'gpt-5.6-terra' });
   fireEvent.click(variant);
 
   assert.deepEqual(
@@ -418,18 +425,15 @@ test('(b) selecting a variant sends model + provider id; the collapsed trigger s
     [{ provider: 'codex', model: 'gpt-5.6-terra', sessionId: SESSION_ID, modelProviderId: 'fjdac' }],
     'clicking a variant must hand the whole identity to selectProviderModel',
   );
-
   view.unmount();
 
-  // The collapsed button, read from a composer whose session selection IS the
-  // variant — the state the click above produces once the write is recorded.
   state.calls = [];
   state.selection = { model: 'gpt-5.6-terra', modelProviderId: 'fjdac' };
   const settled = renderInterface();
   assert.equal(
     (modelTrigger().textContent ?? '').trim(),
-    'gpt-5.6-terra (fjdac)',
-    'the collapsed trigger must show the composed model (provider) label',
+    'gpt-5.6-terra (FJDAC Local)',
+    'the collapsed trigger must show the binding label, not the raw slug',
   );
   settled.unmount();
 });
@@ -438,23 +442,20 @@ test('(c) selecting the bare row sends no provider id', () => {
   const view = renderInterface();
   const menu = openModelList();
 
-  const bare = within(within(menu).getByRole('group', { name: 'gpt-5.6-terra' }))
+  const bare = within(within(menu).getByRole('group', { name: 'Default route' }))
     .getByRole('menuitemradio', { name: 'gpt-5.6-terra' });
   fireEvent.click(bare);
 
   assert.deepEqual(
     state.calls,
     [{ provider: 'codex', model: 'gpt-5.6-terra', sessionId: SESSION_ID, modelProviderId: null }],
-    'the bare row must carry no provider id — absent means "inherit the provider default"',
+    'the bare row must carry no binding id — absent means "inherit the provider default"',
   );
 
   view.unmount();
 });
 
-test('(c2) a provider the catalog no longer carries has no variant row', () => {
-  // The session still records the binding `gone` — that was the conversation's
-  // real endpoint — but the current catalog offers no such row, and the menu is
-  // built from the catalog, not from a provider list.
+test('(c2) a provider the catalog no longer carries has no route or row', () => {
   state.selection = { model: 'gpt-5.6-terra', modelProviderId: 'gone' };
   const view = renderInterface();
   const menu = openModelList();
@@ -462,19 +463,17 @@ test('(c2) a provider the catalog no longer carries has no variant row', () => {
   assert.equal(
     within(menu).queryByRole('group', { name: 'gone' }),
     null,
-    'a deleted provider must not become a group of its own',
+    'a deleted provider must not become a route of its own',
   );
   assert.equal(
     within(menu).queryAllByRole('menuitemradio', { name: 'gpt-5.6-terra (gone)' }).length,
     0,
-    'a variant row may only exist for a (model, provider) row the catalog carries',
+    'a variant row may only exist for a (model, binding) row the catalog carries',
   );
-  // The trigger, by contrast, reports the session's real binding: the composer
-  // must not silently pretend the conversation runs under the bare default.
   assert.equal(
     (modelTrigger().textContent ?? '').trim(),
     'gpt-5.6-terra (gone)',
-    'the collapsed trigger must keep reporting the session\'s recorded binding',
+    'the trigger keeps reporting the session\'s recorded binding',
   );
 
   view.unmount();
@@ -487,81 +486,81 @@ test('(c3) a blank provider id is the bare identity, not an empty variant', () =
   const view = renderInterface();
   const menu = openModelList();
 
+  assert.deepEqual(routeGroupLabels(menu), ['Default route'], 'a blank id is the default route');
   assert.deepEqual(
-    groupRowLabels(menu, 'gpt-5.6-terra'),
+    groupRowLabels(menu, 'Default route'),
     ['gpt-5.6-terra'],
     'a whitespace-only provider id must read as the bare row, never as "()"',
   );
+  assert.equal(routeHeadingCount(menu), 0, 'one route needs no heading');
 
   view.unmount();
 });
 
-test('(d) the menu is one model list grouped by model — not a provider picker beside a model picker', () => {
+test('(d) the menu is one model list grouped by route — not by model, and not a provider picker', () => {
   const view = renderInterface();
   const menu = openModelList();
 
-  // No second dropdown of any kind: the model menu is a menu, and nothing on
-  // the page is a <select>/combobox.
   assert.equal(document.querySelectorAll('select').length, 0, 'the composer must not grow a provider <select>');
   assert.equal(screen.queryAllByRole('combobox').length, 0, 'neither a model nor a provider combobox may appear');
 
-  // Grouping is by MODEL: the group labels are model names, and no provider id
-  // is a group of its own.
-  const groupLabels = within(menu)
-    .getAllByRole('group')
-    .map((group) => group.getAttribute('aria-label'));
   assert.deepEqual(
-    groupLabels,
-    ['gpt-5.6-terra', 'gpt-5.6-sol', 'my-model'],
-    'each model must be its own group, in catalog order',
+    routeGroupLabels(menu),
+    ['Default route', 'FJDAC Local'],
+    'the group labels are routes, in catalog order',
   );
   assert.equal(
-    within(menu).queryByRole('group', { name: 'fjdac' }),
+    within(menu).queryByRole('group', { name: 'gpt-5.6-terra' }),
     null,
-    'the menu must not be grouped by provider',
+    'a model must never be a group',
+  );
+  assert.equal(
+    within(menu).queryByRole('group', { name: 'codex' }),
+    null,
+    'the assistant is fixed by the session and must never become a group',
   );
 
   view.unmount();
 });
 
 test('(d2) expansion follows the catalog, not the provider name: the same rows appear for claude', () => {
-  // Data-driven, by construction: a hardcoded `provider === 'codex'` path would
-  // leave this provider's catalog unexpanded (or its callback single-argument).
   state.provider = 'claude';
   state.calls = [];
   state.options = [
     { value: 'claude-sonnet-4-5', label: 'claude-sonnet-4-5' },
-    { value: 'claude-sonnet-4-5', label: 'claude-sonnet-4-5 · fjdac', modelProviderId: 'fjdac' },
+    {
+      value: 'claude-sonnet-4-5',
+      label: 'claude-sonnet-4-5 · fjdac',
+      modelProviderId: 'fjdac',
+      binding: { id: 'fjdac', label: 'FJDAC Local' },
+    },
   ];
   const view = renderInterface();
   const menu = openModelList();
 
+  assert.deepEqual(routeGroupLabels(menu), ['Default route', 'FJDAC Local']);
   assert.deepEqual(
-    groupRowLabels(menu, 'claude-sonnet-4-5'),
-    ['claude-sonnet-4-5', 'claude-sonnet-4-5 (fjdac)'],
+    groupRowLabels(menu, 'FJDAC Local'),
+    ['claude-sonnet-4-5'],
     'the same catalog shape must expand the same way under another provider name',
   );
 
   fireEvent.click(
-    within(within(menu).getByRole('group', { name: 'claude-sonnet-4-5' }))
-      .getByRole('menuitemradio', { name: 'claude-sonnet-4-5 (fjdac)' }),
+    within(within(menu).getByRole('group', { name: 'FJDAC Local' }))
+      .getByRole('menuitemradio', { name: 'claude-sonnet-4-5' }),
   );
   assert.deepEqual(
     state.calls,
     [{ provider: 'claude', model: 'claude-sonnet-4-5', sessionId: SESSION_ID, modelProviderId: 'fjdac' }],
-    'the provider id must reach the write under any provider, not only codex',
+    'the binding id must reach the write under any provider, not only codex',
   );
 
   view.unmount();
 });
 
-test('(d3) the menu source carries no provider === \'codex\' branch', () => {
-  // The behavioural arm above proves today's behavior; this arm makes the
-  // architecture red line itself falsifiable. Provider differences belong in
-  // the catalog data (server) and in PROVIDER_DESCRIPTORS (client), never in a
-  // branch inside the composer menu.
+test('(d3) the menu source carries no provider-name branch and no private suffix parser', () => {
   const source = readFileSync(
-    path.join(process.cwd(), 'src/modules/chat-composer/composer/ComposerModelMenu.tsx'),
+    path.join(process.cwd(), 'src/modules/chat-composer/composer/menus/ComposerModelMenu.tsx'),
     'utf8',
   );
   assert.doesNotMatch(
@@ -574,4 +573,33 @@ test('(d3) the menu source carries no provider === \'codex\' branch', () => {
     /['"]codex['"]\s*===\s*provider/,
     'the composer model menu must not branch on the provider name (reversed comparison)',
   );
+  assert.match(source, /normalizeModelRoutes/, 'the menu consumes the shared normalizer');
+  assert.doesNotMatch(source, /const modelNameOf|const groupModelOptions/, 'the private copy is gone');
+});
+
+test('(e) a single-route menu draws no route heading and spells the binding on the row', () => {
+  state.options = [
+    {
+      value: 'my-model',
+      label: 'my-model · fjdac',
+      modelProviderId: 'fjdac',
+      binding: { id: 'fjdac', label: 'FJDAC Local' },
+      isCustom: true,
+      recordId: 7,
+    },
+  ];
+  state.selection = { model: 'my-model', modelProviderId: 'fjdac' };
+  const view = renderInterface();
+  const menu = openModelList();
+
+  assert.deepEqual(routeGroupLabels(menu), ['FJDAC Local'], 'the one route still names its identity');
+  assert.equal(routeHeadingCount(menu), 0, 'a single route needs no second level');
+  assert.deepEqual(
+    groupRowLabels(menu, 'FJDAC Local'),
+    ['my-model (FJDAC Local)'],
+    'with no heading the row carries the binding, so the identity stays visible',
+  );
+  assert.equal((modelTrigger().textContent ?? '').trim(), 'my-model (FJDAC Local)');
+
+  view.unmount();
 });

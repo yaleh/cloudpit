@@ -3,4 +3,4 @@
  * voice-realtime god-package split; this file remains so every existing
  * `…/voice-realtime-trunk-step-handlers.js` import path keeps resolving.
  */
-export * from './connection/voice-realtime-trunk-step-handlers.js';
+export * from './connection/trunk/voice-realtime-trunk-step-handlers.js';

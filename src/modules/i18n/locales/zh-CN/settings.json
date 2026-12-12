@@ -162,7 +162,8 @@
     "notifications": "通知",
     "plugins": "插件",
     "about": "关于",
-    "cockpit": "驾驶舱"
+    "cockpit": "驾驶舱",
+    "diagnostics": "诊断与日志"
   },
   "notifications": {
     "title": "通知",
@@ -401,6 +402,12 @@
       },
       "opencode": {
         "description": "OpenCode CLI 助手"
+      },
+      "agy": {
+        "description": "Google Antigravity AI 编程助手"
+      },
+      "dsh": {
+        "description": "DeepSeek AI 助手"
       }
     },
     "connectionStatus": "连接状态",
@@ -496,7 +503,9 @@
       "claude": "Model Context Protocol 服务器为 Claude 提供额外的工具和数据源",
       "cursor": "Model Context Protocol 服务器为 Cursor 提供额外的工具和数据源",
       "codex": "Model Context Protocol 服务器为 Codex 提供额外的工具和数据源",
-      "opencode": "Model Context Protocol 服务器为 OpenCode 提供额外的工具和数据源"
+      "opencode": "Model Context Protocol 服务器为 OpenCode 提供额外的工具和数据源",
+      "agy": "Model Context Protocol 服务器为 Antigravity 提供额外的工具和数据源",
+      "dsh": "Model Context Protocol 服务器为 DeepSeek 提供额外的工具和数据源"
     },
     "addButton": "添加 MCP 服务器",
     "empty": "未配置 MCP 服务器",
@@ -805,5 +814,98 @@
     "saveFailed": "无法保存 cockpit 设置",
     "save": "保存",
     "reload": "重新加载"
+  },
+  "diagnostics": {
+    "title": "诊断与日志",
+    "description": "功能健康、最近失败，以及可复制的脱敏诊断包。",
+    "refresh": "刷新",
+    "loading": "正在加载诊断…",
+    "error": "无法加载诊断。",
+    "retry": "重试",
+    "featuresTitle": "功能健康",
+    "featuresEmpty": "没有已注册的诊断提供方。",
+    "features": {
+      "replySuggestions": "回复建议"
+    },
+    "state": {
+      "off": "已关闭",
+      "misconfigured": "配置不完整",
+      "ready": "正常",
+      "degraded": "上游异常",
+      "ok": "正常"
+    },
+    "enabled": "已启用",
+    "disabled": "已关闭",
+    "configLabel": "配置来源",
+    "defaultSource": "默认",
+    "lastSuccessLabel": "最后成功",
+    "lastFailureLabel": "最近失败",
+    "never": "从未",
+    "none": "无",
+    "problemsLabel": "问题",
+    "failuresTitle": "最近失败",
+    "failuresEmpty": "最近没有失败。",
+    "viewRecentFailures": "查看最近失败",
+    "table": {
+      "time": "时间",
+      "feature": "功能",
+      "category": "错误码",
+      "httpStatus": "上游状态",
+      "duration": "耗时",
+      "requestId": "请求 ID"
+    },
+    "copy": {
+      "button": "复制诊断包",
+      "copying": "正在复制…",
+      "copied": "诊断已复制到剪贴板",
+      "failed": "复制失败 — 请手动选择文本",
+      "hint": "诊断包在服务端脱敏：不含密钥或消息正文。"
+    },
+    "debugLog": {
+      "title": "草稿润色调试日志",
+      "description": "开启后会把当前草稿、最近对话上下文与候选原文写入本机日志；该文件仅保存在本机，不上传、不参与遥测。默认关闭，轮转是唯一保留策略。",
+      "label": "把草稿润色记录写入本机调试日志",
+      "saveFailed": "保存失败，设置未改变。"
+    }
+  },
+  "agyCustomEndpoint": {
+    "title": "Gemini 兼容端点",
+    "description": "agy 可以连接自定义的 Gemini 兼容网关。保存后，provider 与自定义模型会写入 agy 的 settings.json；API key 以只写方式存储，并在启动时注入为 GEMINI_API_KEY。",
+    "loading": "正在加载端点…",
+    "retry": "重试",
+    "loadError": "读取 agy 端点设置失败：{{message}}",
+    "enabled": "启用自定义端点",
+    "endpointId": "端点 ID",
+    "modelProvider": "模型提供方",
+    "baseUrl": "Base URL",
+    "baseUrlHint": "作为 GOOGLE_GEMINI_BASE_URL 传给 agy；agy 会追加 /v1beta/models/…。",
+    "modelName": "选中模型",
+    "modelNameHint": "下方某个自定义模型 ID，或完整的 gemini-api:// URL。",
+    "secretFile": "密钥文件",
+    "secretFilePlaceholder": "留空使用默认路径",
+    "secret": "API key",
+    "secretStoredPlaceholder": "•••••• 已存储 — 留空则保留",
+    "secretMissingPlaceholder": "未设置",
+    "secretStored": "•••••• 密钥已存储在其 0600 文件中",
+    "secretMissing": "尚未存储密钥",
+    "customModels": "自定义模型",
+    "customModelsHint": "以对象形式写入 customModelsConfig.customModels。",
+    "addModel": "添加模型",
+    "noModels": "尚未配置自定义模型。",
+    "modelId": "ID",
+    "modelLabel": "标签",
+    "modelUrl": "模型 URL",
+    "thinkingLevel": "思考等级",
+    "removeModel": "删除自定义模型 {{index}}",
+    "save": "保存端点",
+    "reload": "重新加载",
+    "testConnection": "测试连接",
+    "conflict": "另一位编辑者已先修改端点。请重新加载后再保存。",
+    "saveError": "保存端点失败：{{message}}",
+    "connectionError": "无法执行连接测试：{{message}}",
+    "probeOk": "端点已响应",
+    "probeFailed": "端点测试失败",
+    "probeModel": "模型={{model}}",
+    "probeResponse": "响应={{text}}"
   }
 }

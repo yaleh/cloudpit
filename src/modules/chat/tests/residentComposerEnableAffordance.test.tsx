@@ -212,6 +212,87 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
+/**
+ * Renders a WORKING resident session (a turn is in flight) and reports the
+ * readings a busy send leaves on screen.
+ *
+ * `inputWhileBusy` is the capability's one bit: a provider that refuses busy
+ * input must be queued by this client, so the submit control becomes the queue
+ * arrow, the queued card keeps the text, and no failure state is claimed. A
+ * provider that accepts it keeps the send button — the paired positive control
+ * that the queue label is produced by the capability rather than by a dead
+ * selector.
+ */
+const renderBusyComposer = (acceptsBusyInput: boolean) => {
+  hostFixture.snapshot = snapshotWith(SESSION_ID, 'resident');
+  installMatchMedia();
+  const keptText = 'kept busy message';
+  const view = render(
+    React.createElement(ChatComposer, {
+      ...baseProps(),
+      isLoading: true,
+      input: keptText,
+      hasInput: true,
+      acceptsBusyInput,
+      queuedDraft: { content: keptText, attachments: [] },
+    } as unknown as React.ComponentProps<typeof ChatComposer>),
+  );
+  const container = view.container;
+  const submit = container.querySelector('button[aria-label="Update queued message"]')
+    ?? container.querySelector('button[aria-label="Queue next message"]')
+    ?? container.querySelector('button[aria-label="input.send"]');
+  return {
+    submitLabel: submit?.getAttribute('aria-label') ?? null,
+    queuedCard: container.querySelector('[data-queued-message-card="true"]'),
+    textarea: container.querySelector('textarea'),
+    text: container.textContent ?? '',
+    keptText,
+  };
+};
+
+test('a resident provider that refuses busy input queues the message instead of claiming it was sent', () => {
+  const reading = renderBusyComposer(false);
+
+  assert.ok(
+    reading.submitLabel === 'Queue next message' || reading.submitLabel === 'Update queued message',
+    `a busy send to a provider with inputWhileBusy:false must become the queue affordance `
+      + `(submit label ${JSON.stringify(reading.submitLabel)})`,
+  );
+  assert.ok(
+    reading.queuedCard,
+    'the kept message must be visible as the queued card — a busy refusal is not an ordinary failure',
+  );
+  assert.match(
+    reading.queuedCard.textContent ?? '',
+    new RegExp(reading.keptText),
+    'the queued card must still carry the message text, so it can be edited and re-sent',
+  );
+  assert.equal(
+    reading.textarea?.value,
+    reading.keptText,
+    'the draft must stay in the box as well; a refused send must never look delivered',
+  );
+  assert.doesNotMatch(
+    reading.text,
+    /Send failed/,
+    'a busy refusal must not be reported as the generic send failure state',
+  );
+});
+
+test('the queue affordance is gated by the capability, not by being resident (positive control)', () => {
+  const reading = renderBusyComposer(true);
+
+  assert.ok(
+    reading.submitLabel !== null,
+    'the submit control must exist in both arms, or the reading is about a dead selector',
+  );
+  assert.ok(
+    reading.submitLabel !== 'Queue next message' && reading.submitLabel !== 'Update queued message',
+    `a provider whose process takes a busy prompt keeps the ordinary send control `
+      + `(submit label ${JSON.stringify(reading.submitLabel)})`,
+  );
+});
+
 test('a per-run session already has no switch in the composer — the affordance is the empty state\'s', () => {
   hostFixture.snapshot = snapshotWith(SESSION_ID, 'per-run');
   const reading = renderComposer();

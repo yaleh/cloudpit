@@ -2,7 +2,7 @@
 id: gap-ac309-real-runner-probe-stale-transport-path
 title: AC-309 判据 runner 的 probe 路径被 voice-realtime god-package 分裂搬空（transport →
   core/）致判据恒红；重指现存出货模块 + 命名 server tsconfig 注册 + 守用例
-status: needs-human
+status: ready
 labels:
   - gap
   - defect
@@ -215,3 +215,11 @@ $ npx tsx --tsconfig server/tsconfig.json --test server/modules/voice-realtime/t
 - session_id：2698e4bf-289d-44ca-b03b-4aa740e77376
 - suite 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-suite-gap-ac309-real-runner-probe-stale-transport-path~wk-prod-anchor~1794997027060-aa8810.log
 - fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-ac309-real-runner-probe-stale-transport-path-wk-prod-anchor.log
+
+## 解阻复核（2026-12-12）
+
+- 旧停派真因已消失：`voiceLiveSegmenter.test.ts` 的缺料红来自仓库外语料 `/data/home/yale/work/tc-verify`（当时整目录不存在）；现该目录已恢复（`corpus/long/L4-nonstop.wav`、`manifest.json` 均在，manifest sha256 `5c1fc562…`），最近全量 suite round 2312–2316 连续 `green / complete`（最新一轮 1031 pass / 0 fail / complete）。
+
+- 判据仍红（任务仍必要）：AC-309 goal gate `2026-12-12T03:09:29.206Z` fail，`[probe] transport: …/server/modules/voice-realtime/voice-realtime-dashscope-transport.ts`；该文件已移至 `core/`。
+- 分支 `task/gap-ac309-real-runner-probe-stale-transport-path`：**5 ahead / 2739 behind**；2 文件（`run-real.mjs` 探针重指 + 守用例）；`git merge-tree HEAD develop` **无冲突**。
+- 重发裁决：人类授权 `needs-human → todo`；worker 合并 develop 后复跑 AC-309 判据与守用例，再走 fan-in。

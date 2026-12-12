@@ -57,7 +57,7 @@ delete process.env.VITE_IS_PLATFORM;
 import type { McpChangesDeps, McpChangesPayload } from '../tools/read/mcp-changes.js';
 
 const { buildChanges, decodeChangesCursor, readChangesInput } = await import('../tools/read/mcp-changes.js');
-const { closeConnection, initializeDatabase, projectsDb, sessionsDb } = await import('@/modules/database/index.js');
+const { closeConnection, getConnection, initializeDatabase, projectsDb, sessionsDb } = await import('@/modules/database/index.js');
 
 // --------------------------- fixture ---------------------------
 
@@ -127,7 +127,7 @@ function projectIdOf(dir: string): string {
 function changesDeps(): McpChangesDeps {
   return {
     sessions: {
-      listChangedSince: (after, projectIds, limit) => {
+      listChangedSince: (after, projectIds, limit, dshOwnerUserId) => {
         const projectPaths =
           projectIds === null
             ? null
@@ -138,6 +138,7 @@ function changesDeps(): McpChangesDeps {
           { atIso: new Date(after.atMs).toISOString(), sessionId: after.sessionId },
           projectPaths,
           limit,
+          dshOwnerUserId,
         );
         return {
           hasMore,
@@ -380,5 +381,69 @@ test('(e) a v1 cursor is accepted, read from its watermark, and upgraded to v3',
     const past = await buildChanges(readChangesInput({ kinds: ['session'], limit: 50, cursor: pastCursor }), undefined, changesDeps());
     assert.equal(past.events.length, 0, 'the same reader with a future watermark sees nothing');
     assert.equal(past.complete, true);
+  });
+});
+
+// --------------------------- (f) DSH owner scope ---------------------------
+
+test('(f) session changes are scoped to the authenticated DSH owner', async () => {
+  await withRealSessionsTable(async (dirs) => {
+    const users = getConnection().prepare('INSERT INTO users (id, username, password_hash) VALUES (?, ?, ?)');
+    users.run(1, 'dsh-owner-one', 'x');
+    users.run(2, 'dsh-owner-two', 'x');
+    const dir = dirs.get(PROJECT_A_DIR) as string;
+    const owned = sessionsDb.createSession(
+      'dsh-owned',
+      'dsh',
+      dir,
+      'alpha-owned-title',
+      new Date(BASE_MS).toISOString(),
+      new Date(BASE_MS + 1000).toISOString(),
+      null,
+      'derived',
+      1,
+    );
+    const foreign = sessionsDb.createSession(
+      'dsh-foreign',
+      'dsh',
+      dir,
+      'beta-foreign-title',
+      new Date(BASE_MS).toISOString(),
+      new Date(BASE_MS + 2000).toISOString(),
+      null,
+      'derived',
+      2,
+    );
+    const shared = sessionsDb.createSession(
+      'claude-shared',
+      'claude',
+      dir,
+      'shared-title',
+      new Date(BASE_MS).toISOString(),
+      new Date(BASE_MS + 3000).toISOString(),
+    );
+    const principal = (userId: number) => ({
+      principal: { userId, tokenId: 1, clientId: null, scopes: [] },
+    });
+
+    const asOwner = await buildChanges(
+      readChangesInput({ kinds: ['session'], limit: 50 }),
+      principal(1),
+      changesDeps(),
+    );
+    const ownerIds = sessionIds(asOwner);
+    assert.ok(ownerIds.includes(owned), 'the owner must see their own DSH session');
+    assert.ok(ownerIds.includes(shared), 'shared-provider sessions remain visible');
+    assert.ok(!ownerIds.includes(foreign), 'another user’s DSH session must not leak into the stream');
+
+    const asForeign = await buildChanges(
+      readChangesInput({ kinds: ['session'], limit: 50 }),
+      principal(2),
+      changesDeps(),
+    );
+    const foreignIds = sessionIds(asForeign);
+    assert.ok(foreignIds.includes(foreign), 'the second owner must see their own DSH session');
+    assert.ok(foreignIds.includes(shared), 'shared-provider sessions remain visible to the second owner');
+    assert.ok(!foreignIds.includes(owned), 'the first owner’s DSH session must not leak into the second stream');
   });
 });

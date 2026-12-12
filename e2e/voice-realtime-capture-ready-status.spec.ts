@@ -13,7 +13,7 @@
  *
  * WHAT IS REAL AND WHAT IS NOT. The account, the session, the proxy and the relay are the run's
  * real server. The Realtime upstream is the shared scripted stand-in on
- * `QUAY_E2E_VOICE_REALTIME_PORT` (it answers `session.update`, which is what drives the proxy to
+ * the address it publishes after binding (`QUAY_E2E_VOICE_ENDPOINT_FILE`; it answers `session.update`, which is what drives the proxy to
  * `state: open`), and the microphone is an init-script capture graph whose `getUserMedia` is held
  * 1.5 s and whose first frame is pushed BY THIS SPEC — so "no frame yet" is a fact the test owns,
  * not a race. `playwright.config.ts` arms both selections this file needs (see the
@@ -29,6 +29,7 @@ import path from 'node:path';
 import { expect, request, test, type APIRequestContext, type Page } from '@playwright/test';
 
 import { startScriptedUpstream, type ScriptedUpstreamServer } from './voiceRealtimeScriptedUpstream';
+import { publishVoiceUpstreamEndpoint } from './support/voice-upstream-endpoint';
 
 /** This run's throwaway data directory, published by playwright.config.ts. */
 const DATA_DIR = process.env.QUAY_E2E_DATA_DIR!;
@@ -128,12 +129,9 @@ test.describe('the capture reading is the attribute, not the words on the status
     if (!clientUrl) throw new Error('playwright.config.ts must give this project a baseURL');
     const fixtureHome = process.env.QUAY_E2E_DEBUG_AGENT_HOME;
     if (!fixtureHome) throw new Error('playwright.config.ts must publish QUAY_E2E_DEBUG_AGENT_HOME');
-    const upstreamPort = Number(process.env.QUAY_E2E_VOICE_REALTIME_PORT);
-    if (!Number.isInteger(upstreamPort) || upstreamPort <= 0) {
-      throw new Error('playwright.config.ts must publish QUAY_E2E_VOICE_REALTIME_PORT for this selection');
-    }
 
-    upstream = await startScriptedUpstream(upstreamPort);
+    upstream = await startScriptedUpstream(0);
+    publishVoiceUpstreamEndpoint(upstream.port());
 
     const workspace = path.join(fixtureHome, 'voice-capture-ready-workspace');
     const workspaceName = path.basename(workspace);

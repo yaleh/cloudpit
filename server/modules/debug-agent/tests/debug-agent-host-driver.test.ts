@@ -150,7 +150,7 @@ const SIBLING_CRITERIA = [
  * unreadable (every id in the union has a row by construction) and would put an
  * id that can serve no user-facing request on every request path.
  */
-const PROVIDER_UNION_LINE = "export type LLMProvider = 'claude' | 'codex' | 'cursor' | 'opencode';";
+const PROVIDER_UNION_LINE = "export type LLMProvider = 'claude' | 'codex' | 'cursor' | 'opencode' | 'agy' | 'codebuddy' | 'dsh';";
 
 /** The id this criterion addresses the debug agent by, cast once — the whole id seam the module has. */
 const DEBUG_PROVIDER = DEBUG_AGENT_PROVIDER_ID as LLMProvider;
@@ -1204,8 +1204,15 @@ function registerCriteria(): void {
     // The union table's reading of the same id stays `undefined` (AC-127): the
     // declaration landed in the runtime store instead of widening the union.
     assert.equal(reading.capabilities.unionValueTypeof, 'undefined', 'the union-keyed table must not know this id');
-    assert.equal(reading.capabilities.rows.length, 4, 'the union table has one row per union member');
+    assert.equal(reading.capabilities.rows.length, 7, 'the union table has one row per union member');
     for (const row of reading.capabilities.rows) {
+      // dsh M2 mounts a resident multiplexed driver, so its row is the one
+      // legitimate `true`; every other union member is driven by the per-run
+      // wrapper and must not claim multiplexing.
+      if (row.provider === 'dsh') {
+        assert.equal(row.multiplexedHost, true, 'dsh M2 declares one process for several sessions');
+        continue;
+      }
       assert.equal(
         row.multiplexedHost,
         false,

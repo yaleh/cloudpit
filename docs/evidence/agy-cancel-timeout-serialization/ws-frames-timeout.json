@@ -1,0 +1,710 @@
+{
+  "baseUrl": "http://127.0.0.1:13245",
+  "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+  "firstElapsedMs": 4109,
+  "firstComplete": {
+    "kind": "complete",
+    "provider": "agy",
+    "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+    "actualSessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+    "exitCode": 1,
+    "success": false,
+    "aborted": false,
+    "id": "complete_b31feab8-7aac-416d-bf34-3d8c2e4a3306",
+    "timestamp": "2026-12-10T18:28:00.165Z",
+    "seq": 12,
+    "runId": "9aaee6ab-836b-489b-91f3-7f5d8c48f442"
+  },
+  "firstError": {
+    "kind": "error",
+    "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+    "provider": "agy",
+    "content": "agy ACP did not answer session/prompt within the 2000ms idle window",
+    "timestamp": "2026-12-10T18:28:00.165Z",
+    "code": "AGY_ACP_REQUEST_TIMEOUT",
+    "statusCode": 504,
+    "details": {
+      "mode": "idle",
+      "elapsedMs": 3853,
+      "lastUpdateAgoMs": 2001,
+      "inFlightToolCalls": 1,
+      "progressCount": 0,
+      "lastProgressAgoMs": 3853,
+      "idleMs": 2000
+    },
+    "seq": 11,
+    "runId": "9aaee6ab-836b-489b-91f3-7f5d8c48f442"
+  },
+  "secondElapsedMs": 2103,
+  "secondComplete": {
+    "kind": "complete",
+    "provider": "agy",
+    "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+    "actualSessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+    "exitCode": 0,
+    "success": true,
+    "aborted": false,
+    "id": "complete_ed3ced4d-2b6f-48d2-875c-6d84f8558fcc",
+    "timestamp": "2026-12-10T18:28:02.256Z",
+    "seq": 33,
+    "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+  },
+  "cancellationRefusals": 0,
+  "secondErrors": 0,
+  "secondErrorFrames": [],
+  "frames": [
+    {
+      "kind": "chat_subscribed",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "isProcessing": false,
+      "lastSeq": 0,
+      "pendingPermissions": [],
+      "bootId": "7a9d2c1b-6dbb-4105-bd27-96c8978f3875",
+      "rev": 0,
+      "heartbeatIntervalMs": 5000,
+      "unreachableAfterMs": 15000,
+      "phase": "idle",
+      "toolName": null,
+      "timestamp": "2026-12-10T18:27:55.992Z"
+    },
+    {
+      "kind": "hosts_changed",
+      "rev": 6,
+      "timestamp": "2026-12-10T18:27:56.099Z"
+    },
+    {
+      "kind": "session_upserted",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "providerSessionId": "ad32ab9a-b98d-4def-afed-b9796c83576f",
+      "provider": "agy",
+      "session": {
+        "id": "dba60988-7b40-49f9-9d15-954d4458ad67",
+        "summary": "Untitled Session",
+        "messageCount": 0,
+        "lastActivity": "2026-12-10T18:27:56.000Z"
+      },
+      "project": {
+        "projectId": "639c88c1-8fa4-40bd-8e7d-5eab2ac217ea",
+        "path": "/data/home/yale/work/claudecodeui-worktrees/agy-cancel-timeout-serialization/tmp/dod-agy-cancel/workspace",
+        "fullPath": "/data/home/yale/work/claudecodeui-worktrees/agy-cancel-timeout-serialization/tmp/dod-agy-cancel/workspace",
+        "displayName": "workspace",
+        "isStarred": false
+      },
+      "timestamp": "2026-12-10T18:27:56.308Z"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "status",
+      "status": "permission_mode",
+      "modeId": "accept-edits",
+      "permissionMode": "acceptEdits",
+      "id": "status_dcb6130a-0929-4d86-9f5f-0792ed8cf3cc",
+      "timestamp": "2026-12-10T18:27:56.309Z",
+      "seq": 1,
+      "runId": "9aaee6ab-836b-489b-91f3-7f5d8c48f442"
+    },
+    {
+      "kind": "hosts_changed",
+      "rev": 7,
+      "timestamp": "2026-12-10T18:27:56.311Z"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "status",
+      "status": "usage",
+      "tokens": 13051,
+      "context": {
+        "used": 13051,
+        "size": 200000
+      },
+      "id": "status_4fd144dd-3b78-4919-a0e1-2d1209e7f50f",
+      "timestamp": "2026-12-10T18:27:58.153Z",
+      "seq": 2,
+      "runId": "9aaee6ab-836b-489b-91f3-7f5d8c48f442"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "status",
+      "text": "token_budget",
+      "tokenBudget": {
+        "used": 13051,
+        "total": 200000,
+        "inputTokens": 13051,
+        "outputTokens": 0,
+        "breakdown": {
+          "input": 13051,
+          "output": 0
+        }
+      },
+      "id": "status_ef63c22f-0ad3-4b38-92a5-566bedefcd94",
+      "timestamp": "2026-12-10T18:27:58.153Z",
+      "seq": 3,
+      "runId": "9aaee6ab-836b-489b-91f3-7f5d8c48f442"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "stream_end",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-1-1",
+      "role": "assistant",
+      "id": "stream_end_d3d0d369-dd35-48a2-881f-d34297f257d5",
+      "timestamp": "2026-12-10T18:27:58.162Z",
+      "seq": 4,
+      "runId": "9aaee6ab-836b-489b-91f3-7f5d8c48f442"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "id": "call_00_irkbo9tfjusayiajsjybfibg",
+      "kind": "tool_use",
+      "toolId": "call_00_irkbo9tfjusayiajsjybfibg",
+      "toolName": "run_command",
+      "toolInput": {
+        "CommandLine": "sleep 8",
+        "WaitMsBeforeAsync": 10000,
+        "toolSummary": "Sleep eight seconds"
+      },
+      "status": "in_progress",
+      "timestamp": "2026-12-10T18:27:58.163Z",
+      "seq": 5,
+      "runId": "9aaee6ab-836b-489b-91f3-7f5d8c48f442"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "stream_end",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-1-2",
+      "role": "assistant",
+      "id": "stream_end_5459ac95-7f8e-4d6f-9446-7b73d98098ae",
+      "timestamp": "2026-12-10T18:27:58.163Z",
+      "seq": 6,
+      "runId": "9aaee6ab-836b-489b-91f3-7f5d8c48f442"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "id": "call_00_irkbo9tfjusayiajsjybfibg",
+      "kind": "tool_use",
+      "toolId": "call_00_irkbo9tfjusayiajsjybfibg",
+      "toolName": "run_command",
+      "toolInput": {
+        "CommandLine": "sleep 8",
+        "WaitMsBeforeAsync": 10000,
+        "toolSummary": "Sleep eight seconds"
+      },
+      "status": "pending",
+      "timestamp": "2026-12-10T18:27:58.163Z",
+      "seq": 7,
+      "runId": "9aaee6ab-836b-489b-91f3-7f5d8c48f442"
+    },
+    {
+      "kind": "permission_request",
+      "requestId": "9ff5584e-9e45-4741-a42b-b0e25d62fa9e",
+      "toolName": "run_command",
+      "input": {
+        "CommandLine": "sleep 8",
+        "WaitMsBeforeAsync": 10000,
+        "toolSummary": "Sleep eight seconds"
+      },
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "provider": "agy",
+      "id": "permission_request_585da6d8-43c4-48a8-b928-394358c1b42c",
+      "timestamp": "2026-12-10T18:27:58.163Z",
+      "seq": 8,
+      "runId": "9aaee6ab-836b-489b-91f3-7f5d8c48f442"
+    },
+    {
+      "kind": "hosts_changed",
+      "rev": 8,
+      "timestamp": "2026-12-10T18:28:00.165Z"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "id": "call_00_irkbo9tfjusayiajsjybfibg",
+      "kind": "tool_result",
+      "toolId": "call_00_irkbo9tfjusayiajsjybfibg",
+      "toolName": "run_command",
+      "content": "No result recorded",
+      "isError": true,
+      "status": "cancelled",
+      "timestamp": "2026-12-10T18:28:00.165Z",
+      "seq": 9,
+      "runId": "9aaee6ab-836b-489b-91f3-7f5d8c48f442"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "stream_end",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-1-3",
+      "role": "assistant",
+      "id": "stream_end_3246cf62-fcb7-449a-a2af-6b3ecf445804",
+      "timestamp": "2026-12-10T18:28:00.165Z",
+      "seq": 10,
+      "runId": "9aaee6ab-836b-489b-91f3-7f5d8c48f442"
+    },
+    {
+      "kind": "error",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "provider": "agy",
+      "content": "agy ACP did not answer session/prompt within the 2000ms idle window",
+      "timestamp": "2026-12-10T18:28:00.165Z",
+      "code": "AGY_ACP_REQUEST_TIMEOUT",
+      "statusCode": 504,
+      "details": {
+        "mode": "idle",
+        "elapsedMs": 3853,
+        "lastUpdateAgoMs": 2001,
+        "inFlightToolCalls": 1,
+        "progressCount": 0,
+        "lastProgressAgoMs": 3853,
+        "idleMs": 2000
+      },
+      "seq": 11,
+      "runId": "9aaee6ab-836b-489b-91f3-7f5d8c48f442"
+    },
+    {
+      "kind": "complete",
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "actualSessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "exitCode": 1,
+      "success": false,
+      "aborted": false,
+      "id": "complete_b31feab8-7aac-416d-bf34-3d8c2e4a3306",
+      "timestamp": "2026-12-10T18:28:00.165Z",
+      "seq": 12,
+      "runId": "9aaee6ab-836b-489b-91f3-7f5d8c48f442"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "status",
+      "status": "permission_mode",
+      "modeId": "accept-edits",
+      "permissionMode": "acceptEdits",
+      "id": "status_74239519-ab79-4073-a101-1fb21d910fe0",
+      "timestamp": "2026-12-10T18:28:00.203Z",
+      "seq": 1,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "kind": "hosts_changed",
+      "rev": 9,
+      "timestamp": "2026-12-10T18:28:00.204Z"
+    },
+    {
+      "kind": "activity.heartbeat",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "bootId": "7a9d2c1b-6dbb-4105-bd27-96c8978f3875",
+      "rev": 0,
+      "phase": "idle",
+      "toolName": null,
+      "isProcessing": true,
+      "timestamp": "2026-12-10T18:28:00.995Z"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "thinking",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1#thought",
+      "role": "assistant",
+      "content": "The",
+      "id": "thinking_16532195-cf88-421e-ad99-8f87fdd46409",
+      "timestamp": "2026-12-10T18:28:01.774Z",
+      "seq": 2,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "thinking",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1#thought",
+      "role": "assistant",
+      "content": " first command was canceled",
+      "id": "thinking_698cfa05-ea16-45b7-a6a9-7884c10d1c5f",
+      "timestamp": "2026-12-10T18:28:01.774Z",
+      "seq": 3,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "thinking",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1#thought",
+      "role": "assistant",
+      "content": ". The user now",
+      "id": "thinking_b43af2b3-3c0c-43f7-93fc-ad4d2b3c94b5",
+      "timestamp": "2026-12-10T18:28:01.795Z",
+      "seq": 4,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "thinking",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1#thought",
+      "role": "assistant",
+      "content": " asks to say",
+      "id": "thinking_7240cecc-e4b4-4b7e-8764-bc2780ed6877",
+      "timestamp": "2026-12-10T18:28:01.856Z",
+      "seq": 5,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "thinking",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1#thought",
+      "role": "assistant",
+      "content": " exactly AFTER_TIM",
+      "id": "thinking_12df38bb-330e-4e66-bf6b-5f878b81e245",
+      "timestamp": "2026-12-10T18:28:01.857Z",
+      "seq": 6,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "thinking",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1#thought",
+      "role": "assistant",
+      "content": "EOUT_SECOND_TURN",
+      "id": "thinking_640ccba3-2313-4a6f-bc7f-1a237f261e44",
+      "timestamp": "2026-12-10T18:28:01.857Z",
+      "seq": 7,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "thinking",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1#thought",
+      "role": "assistant",
+      "content": ". Note the",
+      "id": "thinking_e380ebc4-e589-496e-a13f-9f2cdc9c5cc2",
+      "timestamp": "2026-12-10T18:28:01.865Z",
+      "seq": 8,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "thinking",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1#thought",
+      "role": "assistant",
+      "content": " first tool call got",
+      "id": "thinking_d6f79ff4-5432-4d7b-a8ea-51ef4f695610",
+      "timestamp": "2026-12-10T18:28:01.884Z",
+      "seq": 9,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "thinking",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1#thought",
+      "role": "assistant",
+      "content": " canceled —",
+      "id": "thinking_8d7442b7-f034-4caa-ac63-f7549abce6f5",
+      "timestamp": "2026-12-10T18:28:01.903Z",
+      "seq": 10,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "thinking",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1#thought",
+      "role": "assistant",
+      "content": " likely a timeout",
+      "id": "thinking_6eb50e4c-ce0f-4add-9072-520cbc9e0905",
+      "timestamp": "2026-12-10T18:28:01.914Z",
+      "seq": 11,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "thinking",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1#thought",
+      "role": "assistant",
+      "content": " cancellation test",
+      "id": "thinking_b7e660e3-7cb8-42a7-923d-cb379f04a81d",
+      "timestamp": "2026-12-10T18:28:01.936Z",
+      "seq": 12,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "thinking",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1#thought",
+      "role": "assistant",
+      "content": ". Should",
+      "id": "thinking_63784240-c977-4cfa-aef8-3f38afe713dc",
+      "timestamp": "2026-12-10T18:28:01.955Z",
+      "seq": 13,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "thinking",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1#thought",
+      "role": "assistant",
+      "content": " I re",
+      "id": "thinking_7c750c23-a22c-4a9b-be6e-e3f4018ebbd8",
+      "timestamp": "2026-12-10T18:28:01.966Z",
+      "seq": 14,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "thinking",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1#thought",
+      "role": "assistant",
+      "content": "-run the sleep? The user",
+      "id": "thinking_9a9729f8-e757-417e-82f4-72291fc3a33b",
+      "timestamp": "2026-12-10T18:28:01.984Z",
+      "seq": 15,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "thinking",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1#thought",
+      "role": "assistant",
+      "content": "'s",
+      "id": "thinking_8db3d1ba-6f19-4ddc-9a04-6e149a87aef1",
+      "timestamp": "2026-12-10T18:28:02.013Z",
+      "seq": 16,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "thinking",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1#thought",
+      "role": "assistant",
+      "content": " new request supers",
+      "id": "thinking_b5e4df6c-3451-484a-80b4-b66c66afd641",
+      "timestamp": "2026-12-10T18:28:02.023Z",
+      "seq": 17,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "thinking",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1#thought",
+      "role": "assistant",
+      "content": "edes: say",
+      "id": "thinking_5a61cee6-e8e9-462a-a8ae-e6accaa911b7",
+      "timestamp": "2026-12-10T18:28:02.042Z",
+      "seq": 18,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "thinking",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1#thought",
+      "role": "assistant",
+      "content": " exactly that string",
+      "id": "thinking_7e8a15df-e6f8-4879-b81e-9a8dfd517bf3",
+      "timestamp": "2026-12-10T18:28:02.062Z",
+      "seq": 19,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "thinking",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1#thought",
+      "role": "assistant",
+      "content": ". I'll comply",
+      "id": "thinking_8da80b53-2b8a-4bba-9201-b167de612db5",
+      "timestamp": "2026-12-10T18:28:02.074Z",
+      "seq": 20,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "thinking",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1#thought",
+      "role": "assistant",
+      "content": ".\n\nShould",
+      "id": "thinking_4220174e-0e2a-463e-b88f-1a4ab1a64872",
+      "timestamp": "2026-12-10T18:28:02.100Z",
+      "seq": 21,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "thinking",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1#thought",
+      "role": "assistant",
+      "content": " I mention the canceled",
+      "id": "thinking_ad73ddb1-adef-4e1d-b32f-34f69fe52c34",
+      "timestamp": "2026-12-10T18:28:02.120Z",
+      "seq": 22,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "thinking",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1#thought",
+      "role": "assistant",
+      "content": " command? Keep",
+      "id": "thinking_e82415c7-f0dc-4283-ae65-67bba9ad3872",
+      "timestamp": "2026-12-10T18:28:02.131Z",
+      "seq": 23,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "thinking",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1#thought",
+      "role": "assistant",
+      "content": " concise",
+      "id": "thinking_a09e5592-a4b4-4856-a474-98c87d1f4df7",
+      "timestamp": "2026-12-10T18:28:02.152Z",
+      "seq": 24,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "thinking",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1#thought",
+      "role": "assistant",
+      "content": ".",
+      "id": "thinking_e3a98099-67d5-4a21-91eb-21cfd1c79d4a",
+      "timestamp": "2026-12-10T18:28:02.170Z",
+      "seq": 25,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "stream_delta",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1",
+      "role": "assistant",
+      "content": "AF",
+      "id": "stream_delta_1a43b56a-4b1b-4c95-88d1-588bd9d1c81c",
+      "timestamp": "2026-12-10T18:28:02.171Z",
+      "seq": 26,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "stream_delta",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1",
+      "role": "assistant",
+      "content": "TER",
+      "id": "stream_delta_d2bb27e7-3850-45c9-a006-772395bd9c3b",
+      "timestamp": "2026-12-10T18:28:02.171Z",
+      "seq": 27,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "stream_delta",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1",
+      "role": "assistant",
+      "content": "_TIM",
+      "id": "stream_delta_8a2c97e4-e594-4abf-8603-83058cc630ca",
+      "timestamp": "2026-12-10T18:28:02.171Z",
+      "seq": 28,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "stream_delta",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1",
+      "role": "assistant",
+      "content": "EOUT_SECOND_TURN",
+      "id": "stream_delta_7d419303-304e-450f-ba66-d91d239bbd9a",
+      "timestamp": "2026-12-10T18:28:02.203Z",
+      "seq": 29,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "status",
+      "status": "usage",
+      "tokens": 14026,
+      "context": {
+        "used": 14026,
+        "size": 200000
+      },
+      "id": "status_cf7c1fb1-4e38-4b37-bb53-8da8b23bbc93",
+      "timestamp": "2026-12-10T18:28:02.255Z",
+      "seq": 30,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "status",
+      "text": "token_budget",
+      "tokenBudget": {
+        "used": 14026,
+        "total": 200000,
+        "inputTokens": 14026,
+        "outputTokens": 0,
+        "breakdown": {
+          "input": 14026,
+          "output": 0
+        }
+      },
+      "id": "status_41f7b4aa-f44c-4db3-b0db-517c56d34939",
+      "timestamp": "2026-12-10T18:28:02.255Z",
+      "seq": 31,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "kind": "hosts_changed",
+      "rev": 10,
+      "timestamp": "2026-12-10T18:28:02.256Z"
+    },
+    {
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "kind": "stream_end",
+      "blockKey": "agy-dba60988-7b40-49f9-9d15-954d4458ad67-2-1",
+      "role": "assistant",
+      "id": "stream_end_171f228e-2ab7-45c9-8abe-9d6da8ec99ef",
+      "timestamp": "2026-12-10T18:28:02.256Z",
+      "seq": 32,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    },
+    {
+      "kind": "complete",
+      "provider": "agy",
+      "sessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "actualSessionId": "dba60988-7b40-49f9-9d15-954d4458ad67",
+      "exitCode": 0,
+      "success": true,
+      "aborted": false,
+      "id": "complete_ed3ced4d-2b6f-48d2-875c-6d84f8558fcc",
+      "timestamp": "2026-12-10T18:28:02.256Z",
+      "seq": 33,
+      "runId": "4bf6077a-a8e3-4072-a554-37c0101637bb"
+    }
+  ]
+}
