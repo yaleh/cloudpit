@@ -23,7 +23,7 @@ import {
 import {
   normalizeComparablePath,
   runRipgrepFilesWithMatches,
-} from '@/modules/providers/services/session-conversations-search-ripgrep.js';
+} from '@/modules/providers/services/sessions/session-conversations-search-ripgrep.js';
 
 type AnyRecord = Record<string, any>;
 type SearchableProvider = 'claude' | 'codex' | 'agy';

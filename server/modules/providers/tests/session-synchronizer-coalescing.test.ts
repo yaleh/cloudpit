@@ -6,8 +6,8 @@ import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { closeConnection, initializeDatabase, sessionsDb, userDb } from '@/modules/database/index.js';
-import { createKeyedChangeCoalescer } from '@/modules/providers/services/journal-change-coalescer.js';
-import type { ResolvedWatcherMode } from '@/modules/providers/services/sessions-watcher.service.js';
+import { createKeyedChangeCoalescer } from '@/modules/providers/services/sessions/journal-change-coalescer.js';
+import type { ResolvedWatcherMode } from '@/modules/providers/services/sessions/sessions-watcher.service.js';
 import type { IProvider } from '@/shared/interfaces.js';
 
 // Each provider synchronizer resolves `os.homedir()` when the registry module is
@@ -21,12 +21,12 @@ process.env.USERPROFILE = fixtureHome;
 
 const { providerRegistry } = await import('@/modules/providers/provider.registry.js');
 const { sessionSynchronizerService } = await import(
-  '@/modules/providers/services/session-synchronizer.service.js'
+  '@/modules/providers/services/sessions/session-synchronizer.service.js'
 );
 // Imported after HOME is redirected: the watcher module evaluates its provider
 // roots and pulls the registry's synchronizers at import time.
 const { handleWatcherFileEvent, watchProviderRoot } = await import(
-  '@/modules/providers/services/sessions-watcher.service.js'
+  '@/modules/providers/services/sessions/sessions-watcher.service.js'
 );
 
 process.on('exit', () => {

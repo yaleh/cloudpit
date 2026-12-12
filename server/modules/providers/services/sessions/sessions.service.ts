@@ -7,7 +7,8 @@ import { compileStoredSessionFilter } from '@/modules/projects/index.js';
 import { quayService } from '@/modules/quay/index.js';
 import { readProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
 import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
-import { sessionHistoryCache } from '@/modules/providers/services/sessions/session-history-cache.service.js';
+import { resolveProviderSessionId as resolveProviderSessionIdRow } from '@/modules/providers/services/runtime/provider-session-id.js';
+import { sessionHistoryCache } from '@/modules/providers/services/runtime/session-history-cache.service.js';
 import { sessionHostManager } from '@/modules/session-hosts/index.js';
 import type { SessionLifecycleReading } from '@/modules/session-hosts/index.js';
 import { readChatRunRegistryPort, type ChatRunRegistryPort } from '@/shared/ports/chat-run-registry.port.js';
@@ -460,12 +461,7 @@ export const sessionsService = {
    * API callers that reference sessions the watcher has not indexed yet).
    */
   resolveProviderSessionId(sessionId: string | null | undefined): string | null {
-    if (!sessionId) {
-      return null;
-    }
-
-    const session = sessionsDb.getSessionById(sessionId);
-    return session ? session.provider_session_id : sessionId;
+    return resolveProviderSessionIdRow(sessionId);
   },
 
   /**

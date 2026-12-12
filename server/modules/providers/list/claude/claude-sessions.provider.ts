@@ -39,7 +39,7 @@ import {
   readClaudeTranscriptMessage,
 } from '@/modules/providers/list/claude/claude-transcript-format.js';
 import { summarizeClaudeHistoryTokenUsage } from '@/modules/providers/list/claude/claude-token-usage.provider.js';
-import { takeHistoryLoadContext } from '@/modules/providers/services/sessions/session-history-cache.service.js';
+import { takeHistoryLoadContext } from '@/modules/providers/services/runtime/session-history-cache.service.js';
 
 const PROVIDER = 'claude';
 

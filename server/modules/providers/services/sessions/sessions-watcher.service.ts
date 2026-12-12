@@ -7,12 +7,12 @@ import chokidar, { type FSWatcher } from 'chokidar';
 import { getConnection } from '@/modules/database/index.js';
 
 import { DEBUG_AGENT_PROVIDER_ID, getDebugAgentProjectsRoot } from '@/modules/debug-agent/index.js';
-import { createKeyedChangeCoalescer } from '@/modules/providers/services/journal-change-coalescer.js';
-import { sessionSynchronizerService, synchronizeDshOwnerSessions } from '@/modules/providers/services/session-synchronizer.service.js';
+import { createKeyedChangeCoalescer } from '@/modules/providers/services/sessions/journal-change-coalescer.js';
+import { sessionSynchronizerService, synchronizeDshOwnerSessions } from '@/modules/providers/services/sessions/session-synchronizer.service.js';
 import {
   WATCH_DEPTH,
   countTrackedFiles,
-} from '@/modules/providers/services/sessions-watcher-file-count.js';
+} from '@/modules/providers/services/sessions/sessions-watcher-file-count.js';
 import { writeCrashReportSync } from '@/shared/process-crash-guard.js';
 import { readSessionBroadcastPort } from '@/shared/ports/session-broadcast.port.js';
 import type { LLMProvider } from '@/shared/types.js';

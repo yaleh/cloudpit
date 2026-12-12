@@ -45,7 +45,7 @@ import {
 } from '@/modules/providers/list/dsh/sessions/transcript-reader.js';
 import { createDshSettingsSource } from '@/modules/providers/list/dsh/dsh-settings-service.js';
 import { providerRegistry } from '@/modules/providers/provider.registry.js';
-import { sessionSynchronizerService } from '@/modules/providers/services/session-synchronizer.service.js';
+import { sessionSynchronizerService } from '@/modules/providers/services/sessions/session-synchronizer.service.js';
 import type { IProvider } from '@/shared/interfaces.js';
 import {
   installProviderRegistryPort,
