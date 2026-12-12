@@ -1,16 +1,21 @@
 import { randomUUID } from 'node:crypto';
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { chmod, mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import readline from 'node:readline';
 import { stringify as stringifyYaml } from 'yaml';
 
 import {
-  createProcessGroupControl,
-  stopProcessGroup,
-  type ProcessGroupStopResult,
-} from '@/modules/providers/shared/base/process-group-control.js';
+  AcpConnectionBase,
+  type AcpInboundFrame,
+  type AcpPendingRequest,
+} from '@/modules/providers/shared/base/acp-connection.js';
+import {
+  spawnAcpTransport,
+  startAcpProcess,
+  type AcpLaunch,
+  type AcpTransport,
+} from '@/modules/providers/shared/base/acp-transport.js';
+import type { ProcessGroupStopResult } from '@/modules/providers/shared/base/process-group-control.js';
 import type { AnyRecord } from '@/shared/types.js';
 import { AppError, isRecord, readOptionalString } from '@/shared/utils.js';
 
@@ -301,10 +306,8 @@ export const assertDshVerifiedAcpMethod = (method: string): DshVerifiedAcpMethod
   );
 };
 
-type PendingRequest = {
-  method: string;
-  resolve: (result: unknown) => void;
-  reject: (error: Error) => void;
+type PendingRequest = AcpPendingRequest & {
+  /** The one fixed window this host gives a request; cleared on every settlement. */
   timer: NodeJS.Timeout;
 };
 
@@ -367,107 +370,104 @@ export const isDshAcpCwdMismatch = (error: unknown): boolean => {
 };
 
 /**
- * One long-lived ACP process: its group, framing and correlation.
+ * Records the spawned process identity beside its per-host credentials.
  *
- * Spawning is explicit (`start()`), so a caller can build the object, assert
- * the launch facts, and only then let the process exist. Shutdown closes stdin
- * first (the protocol's own "no more requests" signal) and then signals the
- * whole group, because `dsh` may start worker processes.
+ * DSH-specific: only this host materialises a credential directory per
+ * process, and the owner file is what lets a later launch tell an orphan (a
+ * dead pid, or a reused pid whose start ticks differ) from a live host.
  */
-export class DshAcpHost {
-  private readonly launch: DshAcpLaunchFacts;
-  private readonly requestTimeoutMs: number;
+function recordHostCredentialOwner(facts: DshAcpLaunchFacts, pid: number | undefined): void {
+  if (facts.hostCredentialDirectory === null || typeof pid !== 'number') return;
+  const startTicks = processStartTicks(pid);
+  if (startTicks === null) return;
+  try {
+    writeFileSync(
+      path.join(facts.hostCredentialDirectory, 'owner.json'),
+      `${JSON.stringify({ pid, startTicks })}\n`,
+      { encoding: 'utf8', mode: 0o600, flag: 'wx' },
+    );
+  } catch {
+    console.warn('[DshAcpHost] could not record the credential process identity; orphan cleanup will preserve it');
+  }
+}
+
+/**
+ * Builds the shared process-group transport for the measured DSH launch.
+ *
+ * The launch facts — exact package specifier, `--profile acp`, the
+ * `compression:none` overlay and the per-host credential paths — stay DSH's
+ * own; the spawn/readline/exit machine and its process-group ownership are the
+ * ones every ACP learner uses.
+ */
+function createDshAcpTransport(facts: DshAcpLaunchFacts, launch: AcpLaunch): AcpTransport {
+  return spawnAcpTransport(launch, (options) => {
+    const process = startAcpProcess(options, { command: facts.command, args: facts.args });
+    recordHostCredentialOwner(facts, process.pid);
+    return process;
+  });
+}
+
+/**
+ * One long-lived ACP process: the shared JSON-RPC envelope plus DSH's own wire.
+ *
+ * The process group, NDJSON framing, request correlation, server-request
+ * dispatch and exit/close machine come from `AcpConnectionBase`; what stays
+ * here is what the measured DSH contract adds on top — the exact launch facts,
+ * the `compression:none` overlay and per-host credentials, the verified method
+ * and notification whitelists, `session/update` routing, and the permission
+ * request decision. Spawning stays explicit (`start()`) so a caller can build
+ * the object, assert its launch facts, and only then let the process exist.
+ */
+export class DshAcpHost extends AcpConnectionBase<AcpLaunch, PendingRequest> {
+  private readonly launchFacts: DshAcpLaunchFacts;
   private readonly permissionDecision: DshPermissionDecision;
   private readonly permissionHandler?: DshAcpHostOptions['permissionHandler'];
   private readonly onUpdate?: DshAcpHostOptions['onUpdate'];
-  private readonly onExit?: DshAcpHostOptions['onExit'];
-  private readonly onProtocolError: (message: string) => void;
-  private readonly graceMs?: number;
-  private readonly killMs?: number;
-
-  private child: ChildProcessWithoutNullStreams | null = null;
-  private control: ReturnType<typeof createProcessGroupControl> | null = null;
-  private nextRequestId = 1;
-  private readonly pending = new Map<number, PendingRequest>();
-  private closed = false;
-  private exitReason: string | null = null;
-  private terminating = false;
   private stopped: Promise<ProcessGroupStopResult> | null = null;
-  private initializeResult: unknown = null;
+  private stopReading: ProcessGroupStopResult | null = null;
 
   constructor(options: DshAcpHostOptions) {
-    this.launch = options.launch;
-    this.requestTimeoutMs = options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+    const facts = options.launch;
+    super({
+      providerName: 'DSH',
+      errorCodePrefix: 'DSH',
+      // This layer calls the object a host; keep its sentences verbatim.
+      connectionLabel: 'DSH ACP host',
+      createTransport: (launch) => createDshAcpTransport(facts, launch),
+      launch: {
+        command: facts.command,
+        args: facts.args,
+        env: facts.env,
+        graceMs: options.graceMs,
+        killMs: options.killMs,
+      },
+      requestTimeoutMs: options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS,
+      onProtocolError: options.onProtocolError ?? (() => {}),
+    });
+    this.launchFacts = facts;
     this.permissionDecision = options.permissionDecision ?? 'reject-once';
     this.permissionHandler = options.permissionHandler;
     this.onUpdate = options.onUpdate;
-    this.onExit = options.onExit;
-    this.onProtocolError = options.onProtocolError ?? (() => {});
-    this.graceMs = options.graceMs;
-    this.killMs = options.killMs;
-  }
-
-  get pid(): number | null {
-    return typeof this.child?.pid === 'number' ? this.child.pid : null;
-  }
-
-  get initialized(): unknown {
-    return this.initializeResult;
-  }
-
-  isAlive(): boolean {
-    return this.child !== null && this.exitReason === null && !this.closed
-      && this.control !== null && this.control.isGroupAlive();
+    if (options.onExit) {
+      this.onExit(options.onExit);
+    }
+    // `session/request_permission` is this learner's own server request; every
+    // other method is answered method-not-found by the shared envelope.
+    this.onServerRequest((id, method, params) => {
+      if (method !== 'session/request_permission') return false;
+      const request = isRecord(params) ? params as DshAcpPermissionRequest : {};
+      if (this.permissionHandler) {
+        this.permissionHandler(id, request, (result) => this.respondToServerRequest(id, result));
+        return true;
+      }
+      this.respondPermission(id, this.permissionDecision);
+      return true;
+    });
   }
 
   /** Starts the child as its own process-group leader. Idempotent. */
   start(): void {
-    if (this.child) return;
-    if (this.closed) {
-      throw new AppError('DSH ACP host is closed.', { code: DSH_ACP_CLOSED_CODE, statusCode: 409 });
-    }
-
-    const child = spawn(this.launch.command, this.launch.args, {
-      env: this.launch.env,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      // A group of its own: shutdown must reach any worker `dsh` started.
-      detached: true,
-    });
-    this.child = child;
-    this.control = createProcessGroupControl(child.pid, child);
-    if (this.launch.hostCredentialDirectory !== null && typeof child.pid === 'number') {
-      const startTicks = processStartTicks(child.pid);
-      if (startTicks !== null) {
-        try {
-          writeFileSync(
-            path.join(this.launch.hostCredentialDirectory, 'owner.json'),
-            `${JSON.stringify({ pid: child.pid, startTicks })}\n`,
-            { encoding: 'utf8', mode: 0o600, flag: 'wx' },
-          );
-        } catch {
-          console.warn('[DshAcpHost] could not record the credential process identity; orphan cleanup will preserve it');
-        }
-      }
-    }
-
-    const reader = readline.createInterface({ input: child.stdout });
-    reader.on('line', (line: string) => this.handleLine(line));
-    // stderr is drained: an unread pipe can stall the child, and the ACP frames
-    // are the contract while log lines are not client-visible.
-    child.stderr.resume();
-    // A missing/unspawnable executable emits `error` instead of `exit`.
-    child.on('error', (error: Error) => {
-      if (this.terminating) return;
-      this.handleExit(`spawn error: ${error.message}`);
-    });
-    child.stdin.on('error', () => {
-      // A write that loses the race with a dying process is dropped; the exit
-      // path rejects the pending request rather than this stream event.
-    });
-    child.on('exit', (code, signal) => {
-      if (this.terminating) return;
-      this.handleExit(signal ? `signal ${signal}` : `exit ${code ?? 'unknown'}`);
-    });
+    this.requireUsable();
   }
 
   /**
@@ -477,16 +477,8 @@ export class DshAcpHost {
    * `permission-bridge.ts`: this client delegates neither terminal nor
    * filesystem access, and the agent never asked for either.
    */
-  async initialize(
-    params: Record<string, unknown> = {},
-  ): Promise<unknown> {
-    const result = await this.request('initialize', {
-      protocolVersion: 1,
-      clientCapabilities: { ...DSH_CLIENT_CAPABILITIES },
-      ...params,
-    });
-    this.initializeResult = result;
-    return result;
+  async initialize(params: Record<string, unknown> = {}): Promise<unknown> {
+    return super.initialize({ clientCapabilities: { ...DSH_CLIENT_CAPABILITIES }, ...params });
   }
 
   /**
@@ -526,8 +518,7 @@ export class DshAcpHost {
         },
       );
     }
-    this.requireUsable();
-    this.writeFrame({ jsonrpc: '2.0', method: method as DshAcpNotification, params });
+    super.notify(method, params);
   }
 
   /** Answers one permission request with the construction-time decision (no bridge wired). */
@@ -538,118 +529,50 @@ export class DshAcpHost {
   }
 
   /**
-   * Writes one result frame for a server request.
-   *
-   * Public because the approval bridge produces the result object (it names the
-   * option id the request offered) while this layer owns the frame envelope.
-   */
-  respondToServerRequest(requestId: number | string, result: AnyRecord): void {
-    this.writeFrame({ jsonrpc: '2.0', id: requestId, result });
-  }
-
-  /**
    * Ends the process group and rejects every pending request. Idempotent and
    * bounded by `graceMs`/`killMs`; a process already gone is a successful stop.
+   *
+   * The process-group reading is the shared transport's; DSH's own post-stop
+   * step is dropping a credential directory whose host is gone.
    */
   async stop(): Promise<ProcessGroupStopResult> {
     this.stopped ??= (async (): Promise<ProcessGroupStopResult> => {
-      this.terminating = true;
-      this.closed = true;
-      this.failPending(new AppError('DSH ACP host was closed.', {
-        code: DSH_ACP_CLOSED_CODE,
-        statusCode: 409,
-      }));
-      try {
-        this.child?.stdin.end();
-      } catch {
-        // Already closed.
-      }
-      const control = this.control;
-      const result = control
-        ? await stopProcessGroup(control, { graceMs: this.graceMs, killMs: this.killMs })
-        : { groupEmpty: true, escalated: false, groupStop: false };
-      if (result.groupEmpty && this.launch.hostCredentialDirectory !== null) {
-        await rm(this.launch.hostCredentialDirectory, { recursive: true, force: true });
+      await this.close();
+      const result = this.stopReading
+        ?? { groupEmpty: true, escalated: false, groupStop: false };
+      if (result.groupEmpty && this.launchFacts.hostCredentialDirectory !== null) {
+        await rm(this.launchFacts.hostCredentialDirectory, { recursive: true, force: true });
       }
       return result;
     })();
     return this.stopped;
   }
 
-  private requireUsable(): void {
-    if (this.closed) {
-      throw new AppError('DSH ACP host is closed.', { code: DSH_ACP_CLOSED_CODE, statusCode: 409 });
+  /** Keeps what the shared transport reported when it ended the process group. */
+  protected async terminateTransport(): Promise<void> {
+    const transport = this.takeTransport();
+    await transport?.terminate();
+    this.stopReading = transport?.stopReading?.() ?? null;
+  }
+
+  /** Provider seam: routes this conversation's `session/update` notifications. */
+  protected observeInboundFrame(frame: AcpInboundFrame, hasId: boolean): void {
+    if (hasId || frame.method !== 'session/update') {
+      return;
     }
-    if (this.exitReason !== null) {
-      throw new AppError(`DSH ACP process is gone (${this.exitReason}).`, {
-        code: DSH_ACP_EXITED_CODE,
-        statusCode: 409,
+    const params = isRecord(frame.params) ? frame.params : null;
+    const update = params && isRecord(params.update) ? params.update : undefined;
+    if (update) {
+      this.onUpdate?.({
+        sessionId: readOptionalString(params?.sessionId) ?? undefined,
+        update,
       });
     }
-    if (!this.child) {
-      this.start();
-    }
   }
 
-  private writeFrame(frame: Record<string, unknown>): void {
-    if (this.closed) {
-      throw new AppError('DSH ACP host is closed.', { code: DSH_ACP_CLOSED_CODE, statusCode: 409 });
-    }
-    if (!this.child) this.start();
-    try {
-      this.child?.stdin.write(`${JSON.stringify(frame)}\n`);
-    } catch {
-      // A write after the process went away is dropped; the pending request is
-      // rejected by the exit path, not by this throw.
-    }
-  }
-
-  private handleLine(line: string): void {
-    const trimmed = line.trim();
-    if (!trimmed) return;
-
-    let frame: DshAcpInboundFrame;
-    try {
-      frame = JSON.parse(trimmed) as DshAcpInboundFrame;
-    } catch {
-      this.onProtocolError(`invalid JSON frame: ${trimmed.slice(0, 120)}`);
-      return;
-    }
-    if (!isRecord(frame)) {
-      this.onProtocolError('inbound frame is not an object');
-      return;
-    }
-
-    const hasId = frame.id !== undefined && frame.id !== null;
-    if (typeof frame.method === 'string') {
-      if (hasId) {
-        this.handleServerRequest(frame.id as number | string, frame.method, frame.params);
-      } else if (frame.method === 'session/update') {
-        const params = isRecord(frame.params) ? frame.params : null;
-        const update = params && isRecord(params.update) ? params.update : undefined;
-        if (update) {
-          this.onUpdate?.({
-            sessionId: readOptionalString(params?.sessionId) ?? undefined,
-            update,
-          });
-        }
-      }
-      return;
-    }
-
-    if (!hasId) {
-      this.onProtocolError('reply frame has no id');
-      return;
-    }
-    const idNumber = typeof frame.id === 'number' ? frame.id : Number(frame.id);
-    const pending = this.pending.get(idNumber);
-    if (!pending) {
-      this.onProtocolError(`reply for unknown id ${String(frame.id)}`);
-      return;
-    }
-    this.pending.delete(idNumber);
+  /** Provider seam: clears the deadline and settles one reply. */
+  protected settleReply(pending: PendingRequest, frame: AcpInboundFrame): void {
     clearTimeout(pending.timer);
-
     if (frame.error) {
       const details: DshAcpRpcErrorDetails = {
         method: pending.method,
@@ -666,49 +589,9 @@ export class DshAcpHost {
     pending.resolve(frame.result);
   }
 
-  /**
-   * Answers one server request.
-   *
-   * `session/request_permission` is answered with the M2 default decision; any
-   * other request is answered method-not-found as JSON-RPC requires, so a
-   * missing optional handler never parks the agent on a reply it cannot get.
-   */
-  private handleServerRequest(
-    id: number | string,
-    method: string,
-    params: unknown,
-  ): void {
-    if (method === 'session/request_permission') {
-      const request = isRecord(params) ? params as DshAcpPermissionRequest : {};
-      if (this.permissionHandler) {
-        this.permissionHandler(id, request, (result) => this.respondToServerRequest(id, result));
-        return;
-      }
-      this.respondPermission(id, this.permissionDecision);
-      return;
-    }
-    this.writeFrame({
-      jsonrpc: '2.0',
-      id,
-      error: { code: -32601, message: `Method not found: ${method}` },
-    });
-  }
-
-  private handleExit(reason: string): void {
-    if (this.exitReason !== null) return;
-    this.exitReason = reason;
-    this.failPending(new AppError(`DSH ACP process exited (${reason}).`, {
-      code: DSH_ACP_EXITED_CODE,
-      statusCode: 409,
-    }));
-    this.onExit?.(reason);
-  }
-
-  private failPending(error: Error): void {
-    for (const [id, pending] of this.pending) {
-      this.pending.delete(id);
-      clearTimeout(pending.timer);
-      pending.reject(error);
-    }
+  /** Provider seam: clears the deadline and rejects the entry on close/exit. */
+  protected abandonPending(pending: PendingRequest, error: Error): void {
+    clearTimeout(pending.timer);
+    pending.reject(error);
   }
 }
