@@ -60,7 +60,7 @@ Phase 1 做观测与归属，Phase 2 做 turn 内成员帧的归属/转发与 `a
 - [x] fake codebuddy 在无 active turn 时发出 `codebuddy.ai/turn` phase started、若干 `agent_message_chunk`、phase ended；判据断言 driver 只打开一个 unattended run、帧转发到该 run、ended 后只 settle 一次、没有重复 complete。
 - [x] 有 active turn 时同一帧序列不得开第二个 run；`CODEBUDDY_ACP_BUSY` 回归不变。
 - [x] `team_busy` / `team_idle` 驱动 dock/activity 状态；teammate 在跑时 reading 不是 idle。
-- [ ] 实机臂（delivered-turn，收窄后）：真实 codebuddy 2.190.0 隔离 HOME + 凭据的 raw frames（Evidence 已记录）显示 lead 建 team、spawn worker、worker 发消息；成员帧/消息在 lead 在飞 turn 内被归属并转发；lead turn resolve 后 ≤120 s 内没有进程自发帧；`agentPhase=idle` 收尾，`teamUnattendedWake=false`。判据/Evidence 贴出 raw ACP 帧与 pid。⛔ 不要求复跑真实模型：账号 429 配额到 2026-12-13 12:06 +08 重置；2.191.0 运行时复测被配额阻断，静态 bundle 对比见 Evidence。仅 fake 绿不算通过。
+- [x] 实机臂（delivered-turn，收窄后）：真实 codebuddy 2.190.0 隔离 HOME + 凭据的 raw frames（Evidence 已记录）显示 lead 建 team、spawn worker、worker 发消息；成员帧/消息在 lead 在飞 turn 内被归属并转发；lead turn resolve 后 ≤120 s 内没有进程自发帧；`agentPhase=idle` 收尾，`teamUnattendedWake=false`。判据/Evidence 贴出 raw ACP 帧与 pid。⛔ 不要求复跑真实模型：账号 429 配额到 2026-12-13 12:06 +08 重置；2.191.0 运行时复测被配额阻断，静态 bundle 对比见 Evidence。仅 fake 绿不算通过。
 - [x] 能力表：Phase 1 的 `teamObservation`、Phase 2 的 `teamUnattendedWake` / `unattendedTurns` 只在有对应读数时置 true；未测项 false + not-evaluated。
 - [x] 负控制：删掉 teamUpdate 解析 → roster 臂红；删掉 memberEvent parent 映射 → 归属臂红；删掉 turn-fence 处理 → unattended 臂红。恢复后全绿并记录变异 diff。
 
@@ -118,7 +118,7 @@ raw frames 与 probe 脚本已复制到仓库外 `/data/home/yale/work/cb-agent-
 
 拆分任务 id：`codebuddy-agent-teams-process-wake-unattended`。
 
-该轴仍暗,理由:本任务只改 codebuddy provider 的 team 帧消费，不改变 archguard 设计轴或循环读数。
+**续做核验（2026-12-12，实机臂勾选依据）** — 工作树 HEAD 包含 `a4cd64b06` / `3a255ea9a` / `0d95847a3` / `5fe3143a1`；`codebuddy-agent-teams.test.ts` 复跑 17/17 pass。raw frames 仍在：`tmp/real-team/frames.jsonl`（pid 315878，`team_created`/`member_status_change` worker+blue+parentToolCallId/`memberEvent`×25/`teammate-message`/`agentPhase=idle`；member 帧均在 `PROMPT_RESULT` 之前，即 lead 在飞 turn 内）；`tmp/real-wake4/frames.jsonl`（`TURN1_RESULT` → `team_idle` → `PROBE_DONE waitedMs=120008`，其间 0 帧）；capability row `teamObservation: true` / `teamUnattendedWake: false`。该轴仍暗,理由:本任务只改 codebuddy provider 的 team 帧消费，不改变 archguard 设计轴或循环读数。
 
 ## Touches
 
