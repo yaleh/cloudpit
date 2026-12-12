@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-provider-services-20-files
 title: "architecture-analysis: scope bcc56acf: 20 files / 32 entities / 8,385
   lines, fanOut 213; sessions.service 1,404, session-conversations-search 1,407
   and provider-runtime 1,284 domin"
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
