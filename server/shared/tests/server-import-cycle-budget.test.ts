@@ -389,6 +389,18 @@ const MANIFEST_PIN: readonly string[] = [
   // 106 -> 107; the fileCount reading it lowers is
   // `modules/providers/list/claude` 20 -> 19 (entityCount 53 -> 49).
   'modules/providers/list/claude/transcript',
+  // THIRTY-FIRST RECORDED CHANGE (2026-12-13,
+  // gap-routine-architecture-analysis-god-package-provider-claude-50-entities):
+  // the god-package finding's fix regrouped the Claude runtime, sessions and
+  // host-driver facets into these three subpackages. Registered under AC-394
+  // (c)'s escape hatch: the package root keeps compatibility barrels that import
+  // each subpackage one-way; `host-driver/` imports `runtime/`, `lifecycle/` and
+  // `transcript/`, and `sessions/` imports `lifecycle/` — no subpackage imports
+  // the root back, so the directory graph stays acyclic (`sccs=[]`, every cycle
+  // group untouched). `directoryManifest`/`nodeCount` rise 125 -> 128.
+  'modules/providers/list/claude/runtime',
+  'modules/providers/list/claude/sessions',
+  'modules/providers/list/claude/host-driver',
   // SIXTEENTH RECORDED CHANGE (2026-11-06,
   // gap-routine-architecture-analysis-god-package-server-codex): the god-package
   // finding's fix split `modules/providers/list/codex` into three subpackages.

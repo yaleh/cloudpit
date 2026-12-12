@@ -174,7 +174,7 @@ export type {
 // subscribes with), because that is the one id space the heartbeat has; the
 // forwarder feeds the tracker under the same id (`turnSessionId`) so a running
 // turn is not reported as `idle`.
-export { readSessionTurn } from './list/claude/claude-runtime.provider.js';
+export { readSessionTurn } from './list/claude/runtime/index.js';
 // The Task and Schedule read models, as the run loop holds them (AC-194's
 // wiring leg). `readSessionTasks` / `readSessionSchedules` are what the activity
 // protocol's snapshot carries, `reconcileSessionHeldWork` is what the Stop hook
@@ -185,14 +185,14 @@ export {
   readSessionTasks,
   reconcileSessionHeldWork,
   setActivityChangeNotifier,
-} from './list/claude/claude-runtime.provider.js';
+} from './list/claude/runtime/index.js';
 // readSessionForegroundToolUseId: the `tool_use.id` of the session's currently
 // pending foreground tool, or null. Companion to `readSessionTurn` over the same
 // Turn Tracker, and the addressing seam AC-197's `chat.background-task` reads —
 // the handler accepts a background request only when the requested toolUseId
 // equals this, because a foreground tool is not yet a task in the task table.
 // Consumed by the websocket module's chat handler and by AC-197's criterion.
-export { readSessionForegroundToolUseId } from './list/claude/claude-runtime.provider.js';
+export { readSessionForegroundToolUseId } from './list/claude/runtime/index.js';
 export { providerRegistry } from './provider.registry.js';
 // providerRoutes: the module's HTTP face. Mounted by `server/index.ts`, and by
 // the lifecycle-mode criterion, which has to drive the real
@@ -212,20 +212,20 @@ export { resolveModelLaunchSpec, resolveModelContextWindowRow } from './services
 export type { LaunchSpecGuards } from './services/runtime/index.js';
 // mapCliOptionsToSDK: driven by the passthrough-parity test to prove the SDK env
 // stays byte-identical when no configured model is selected.
-export { mapCliOptionsToSDK } from './list/claude/claude-runtime.provider.js';
+export { mapCliOptionsToSDK } from './list/claude/runtime/index.js';
 // Token-budget helpers: driven by the token-budget tests to prove the context
 // window follows the resolved model entry.
-export { extractCumulativeTokenBudget, extractTokenBudget } from './list/claude/claude-runtime.provider.js';
+export { extractCumulativeTokenBudget, extractTokenBudget } from './list/claude/runtime/index.js';
 // forwardNormalizedFrames: the normalizer→writer seam, driven by the frame-forwarding
 // test with a fake writer to prove every normalized frame (stream_delta included) is
 // actually handed over — the half neither the normalizer's tests nor the broadcaster's
 // tests can see.
-export { forwardNormalizedFrames } from './list/claude/claude-runtime.provider.js';
+export { forwardNormalizedFrames } from './list/claude/runtime/index.js';
 // requestClientToolDecision: the claude runtime's own approval-request path.
 // Consumed by the AC-287 criterion, which arms the real approval ledger through
 // it (so `classifyMissingApproval` reads a genuinely held-then-abandoned id as
 // `'expired'`) instead of stubbing the distinction it is meant to prove.
-export { requestClientToolDecision } from './list/claude/claude-runtime.provider.js';
+export { requestClientToolDecision } from './list/claude/runtime/index.js';
 // describeApprovalPolicy / TOOL_APPROVAL_TIMEOUT_MS: the one derivation of "is
 // this request interactive, and does it auto-deny" and the real deadline it
 // names. Consumed by the MCP gateway's `approvals_list` / `session_get`
@@ -233,13 +233,13 @@ export { requestClientToolDecision } from './list/claude/claude-runtime.provider
 // same request without re-deriving them, and by the pending-interaction
 // criterion, which reads the constant to prove the value is injected rather
 // than hard-coded.
-export { describeApprovalPolicy, TOOL_APPROVAL_TIMEOUT_MS } from './list/claude/claude-runtime.provider.js';
-export type { ApprovalPolicy } from './list/claude/claude-runtime.provider.js';
+export { describeApprovalPolicy, TOOL_APPROVAL_TIMEOUT_MS } from './list/claude/runtime/index.js';
+export type { ApprovalPolicy } from './list/claude/runtime/index.js';
 export { createProviderTokenUsageService, providerTokenUsageService, summarizeClaudeTokenUsage } from './services/provider-token-usage.service.js';
 // ClaudeSessionsProvider: driven by the stream-event unwrap test, which needs the
 // normalizer's own class to prove a partial SDK frame reaches the wire as a
 // `stream_delta` without a live CLI in the loop.
-export { ClaudeSessionsProvider } from './list/claude/claude-sessions.provider.js';
+export { ClaudeSessionsProvider } from './list/claude/sessions/index.js';
 // The provider-owned transcript prose readers. The Quay session-mentions criterion lives in
 // the quay module and must prove the REAL Claude and Codex row formats reach the mention join,
 // so these are exported here rather than reached through each provider's internal path — the
@@ -258,8 +258,8 @@ export { ClaudeSessionSynchronizer } from './list/claude/claude-session-synchron
 // it itself, since providers already imports that one and the edge back would
 // close a cycle — and the host-listing criterion points the same reader at a
 // registry it owns to count the scans.
-export { readClaudeSessionOccupancy } from './list/claude/claude-host-driver.provider.js';
-export type { ClaudeSessionOccupancy } from './list/claude/claude-host-driver.provider.js';
+export { readClaudeSessionOccupancy } from './list/claude/host-driver/index.js';
+export type { ClaudeSessionOccupancy } from './list/claude/host-driver/index.js';
 // The delivery state channel's two read models (SPEC §7.1): the resident driver's
 // ledger projected as the activity snapshot's `deliveries`, and the run identity
 // of the turn in flight. `readSessionDeliveries` is the deliberate twin of
@@ -276,7 +276,7 @@ export {
   lookupResidentDeliveryById,
   readSessionDeliveries,
   readSessionTurnRun,
-} from './list/claude/claude-host-driver.provider.js';
+} from './list/claude/host-driver/index.js';
 // The ledger's `processing` predicate and the sessions it says are processing
 // (SPEC §4.3, I6). The single writer: the run registry reads these instead of
 // deciding from a run's `status`, and every other reader (the
@@ -287,8 +287,8 @@ export {
 export {
   listProcessingSessions,
   readSessionProcessing,
-} from './list/claude/claude-host-driver.provider.js';
-export type { ClaudeResidentProcessingReading } from './list/claude/claude-host-driver.provider.js';
+} from './list/claude/host-driver/index.js';
+export type { ClaudeResidentProcessingReading } from './list/claude/host-driver/index.js';
 // The resident driver and the per-run runtime verbs, for AC-196's criterion
 // (`server/modules/websocket/tests/chat-stop-task.test.ts`). That criterion
 // lives in the websocket module — the control verb's home — and has to drive the
@@ -297,12 +297,12 @@ export type { ClaudeResidentProcessingReading } from './list/claude/claude-host-
 // here rather than reached through a provider's internal path: the module
 // boundary lint and the backend module standards both require cross-module
 // access to go through this barrel.
-export { ClaudeResidentHostDriver } from './list/claude/claude-host-driver.provider.js';
+export { ClaudeResidentHostDriver } from './list/claude/host-driver/index.js';
 export type {
   ClaudeResidentProcess,
   ClaudeResidentProcessFactory,
   ClaudeResidentQuery,
-} from './list/claude/claude-host-driver.provider.js';
+} from './list/claude/host-driver/index.js';
 // The Codex resident driver and its protocol seam, for AC-441's criterion
 // (`server/modules/session-hosts/tests/codex-resident-lifecycle.test.ts`). That
 // criterion lives in the session-hosts module — the state machine's home — and
@@ -315,7 +315,7 @@ export { CodexHostDriver } from './list/codex/host/index.js';
 export type { CodexResidentHostPort } from './list/codex/host/index.js';
 export { CodexAppServerConnection } from './list/codex/app-server/index.js';
 export type { CodexAppServerTransport } from './list/codex/app-server/index.js';
-export { CLAUDE_PREDEFINED_MODELS } from './list/claude/claude-models.provider.js';
+export { CLAUDE_PREDEFINED_MODELS } from './list/claude/runtime/claude-models.provider.js';
 export {
   abortClaudeSDKSession,
   backgroundClaudeSDKTask,
@@ -323,7 +323,7 @@ export {
   getActiveClaudeSDKSessions,
   queryClaudeSDK,
   stopClaudeSDKTask,
-} from './list/claude/claude-runtime.provider.js';
+} from './list/claude/runtime/index.js';
 
 // Resident scoping: `mapCliOptionsToSDK` installs the spawn hook that puts every
 // resident session in its own capped systemd scope inside the shared resident
