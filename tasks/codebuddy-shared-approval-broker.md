@@ -2,7 +2,7 @@
 id: codebuddy-shared-approval-broker
 title: 三份 ACP 审批 broker 状态机收敛：codebuddy/agy/codex 共享
   pending/resolved/notifications 与 unattended/timeout 分支（后端）
-status: todo
+status: ready
 labels:
   - gap
   - defect
