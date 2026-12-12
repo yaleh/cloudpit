@@ -7,7 +7,13 @@ import chokidar, { type FSWatcher } from 'chokidar';
 import { getConnection } from '@/modules/database/index.js';
 
 import { DEBUG_AGENT_PROVIDER_ID, getDebugAgentProjectsRoot } from '@/modules/debug-agent/index.js';
+import { createKeyedChangeCoalescer } from '@/modules/providers/services/journal-change-coalescer.js';
 import { sessionSynchronizerService, synchronizeDshOwnerSessions } from '@/modules/providers/services/session-synchronizer.service.js';
+import {
+  WATCH_DEPTH,
+  countTrackedFiles,
+  isWatcherTargetFile,
+} from '@/modules/providers/services/sessions-watcher-file-count.js';
 import { writeCrashReportSync } from '@/shared/process-crash-guard.js';
 import { readSessionBroadcastPort } from '@/shared/ports/session-broadcast.port.js';
 import type { LLMProvider } from '@/shared/types.js';
@@ -137,9 +143,6 @@ const WATCHER_IGNORED_PATTERNS = [
   '**/.DS_Store',
 ];
 
-/** How deep the watcher's walk goes into each root. */
-const WATCH_DEPTH = 6;
-
 /**
  * Selects the watcher's mechanism: `auto` (default), `native`, or `poll`.
  *
@@ -188,15 +191,6 @@ const POLL_INTERVAL_REFERENCE_FILES = 2_186;
  * merely large.
  */
 const WATCHER_PROBE_TIMEOUT_MS = 5_000;
-
-/**
- * The largest number of entries `countTrackedFiles` visits before it stops.
- *
- * The count only ever sizes a timer, and a root past this many entries is
- * already at the backoff's ceiling, so the walk stops rather than paying a full
- * traversal of an arbitrarily large tree.
- */
-const WATCHER_FILE_COUNT_SCAN_MAX = 50_000;
 
 /** Which mechanism delivers filesystem events for a watched root. */
 export type WatcherMode = 'native' | 'poll';
@@ -394,62 +388,8 @@ async function probeNativeWatcher(rootPath: string): Promise<WatcherModeProbe> {
 }
 
 /**
- * Estimates how many of this root's files the watcher tracks, which is what the
- * polling backoff scales on.
- *
- * An estimate is the point: an exact count would be another full traversal, and
- * the number only ever sizes a timer. Ignored directories are counted too, so
- * this is an upper bound — which is the safe direction, since an over-count only
- * widens the interval. The walk is bounded in depth (`WATCH_DEPTH`, the
- * watcher's own) and in entries (`WATCHER_FILE_COUNT_SCAN_MAX`), and it reads
- * directory listings only: no file is stat'ed, so the sizing step cannot itself
- * become the cost it is sizing.
- */
-async function countTrackedFiles(rootPath: string, provider: LLMProvider): Promise<number> {
-  let count = 0;
-  let visited = 0;
-  const queue: Array<{ dir: string; depth: number }> = [{ dir: rootPath, depth: 0 }];
-
-  while (queue.length > 0 && visited < WATCHER_FILE_COUNT_SCAN_MAX) {
-    const next = queue.shift();
-    if (!next) {
-      break;
-    }
-
-    let entries;
-    try {
-      entries = await fsPromises.readdir(next.dir, { withFileTypes: true });
-    } catch {
-      // A missing or unreadable root is expected on a first run; it tracks nothing.
-      continue;
-    }
-
-    for (const entry of entries) {
-      visited += 1;
-      if (visited > WATCHER_FILE_COUNT_SCAN_MAX) {
-        break;
-      }
-
-      const fullPath = path.join(next.dir, entry.name);
-      if (entry.isDirectory()) {
-        if (next.depth < WATCH_DEPTH) {
-          queue.push({ dir: fullPath, depth: next.depth + 1 });
-        }
-        continue;
-      }
-
-      if (entry.isFile() && isWatcherTargetFile(provider, fullPath)) {
-        count += 1;
-      }
-    }
-  }
-
-  return count;
-}
-
-/**
  * Where one root's watcher delivers the files it noticed. `initializeSessionsWatcher`
- * omits this and the default routes each event to `onUpdate` (index + broadcast);
+ * omits this and the default routes each event to `handleWatcherFileEvent` (index + broadcast);
  * the watcher-mode criterion supplies its own, so it can read a degradation
  * without standing up a database.
  */
@@ -506,7 +446,7 @@ export async function watchProviderRoot(input: {
   const { provider, rootPath, resolution, trackedFileCount, ownerUserId } = input;
   const onFileEvent: WatcherFileEventSink =
     input.onFileEvent ?? ((eventType, filePath, eventProvider, eventOwnerUserId) =>
-      void onUpdate(eventType, filePath, eventProvider, eventOwnerUserId));
+      handleWatcherFileEvent(eventType, filePath, eventProvider, eventOwnerUserId));
 
   function readySignal(): { promise: Promise<void>; resolve: () => void } {
     let resolve: () => void = () => undefined;
@@ -684,7 +624,7 @@ class SessionsWatcher {
     // unhandled-rejection handler exited the whole process (1) and tore down
     // every resident session scope with it. A watcher is a capability, not a
     // reason to kill the server: report the full stack synchronously and keep
-    // going. The first file event retries the sync through `onUpdate`.
+    // going. The first file event retries the sync through `handleWatcherFileEvent`.
     //
     // `isolateInitialSyncFailure: false` is the pre-fix behaviour, kept as a
     // real code path so the failure-guard criterion can show the red baseline
@@ -847,7 +787,7 @@ class SessionsWatcher {
  * The process-wide watcher instance.
  *
  * `initializeSessionsWatcher`/`closeSessionsWatcher` are its exported lifecycle
- * and `onUpdate` queues into it; no other module reaches the instance itself.
+ * and `handleWatcherFileEvent` queues into it; no other module reaches the instance itself.
  */
 const sessionsWatcher = new SessionsWatcher();
 
@@ -864,57 +804,61 @@ export function readActiveWatcherModes(): Array<{ rootPath: string; mode: Watche
   return sessionsWatcher.activeModes();
 }
 
-/**
- * Filters watcher events to provider-specific session artifact file types.
- */
-function isWatcherTargetFile(provider: LLMProvider, filePath: string): boolean {
-  if (provider === 'opencode') {
-    return path.basename(filePath) === 'opencode.db';
-  }
-
-  return filePath.endsWith('.jsonl');
-}
+/** One queued watcher event. Only the newest event per path survives a window. */
+type PendingJournalChange = {
+  eventType: WatcherEventType;
+  provider: LLMProvider;
+  filePath: string;
+  ownerUserId?: number;
+};
 
 /**
- * Handles file watcher updates and triggers provider file-level synchronization.
+ * Indexes each journal at most once per quiet period (bounded by a max wait),
+ * merging events that arrive while its previous index is still running. The
+ * mechanism is in `journal-change-coalescer.ts`; this is the production work.
+ *
+ * Exported for the criterion (`tests/session-synchronizer-coalescing.test.ts`),
+ * which drives a real append storm through this exact sink and counts the raw
+ * events against the indexes they produced.
  */
-async function onUpdate(
+export const journalChangeCoalescer = createKeyedChangeCoalescer<PendingJournalChange>({
+  run: async ({ eventType, provider, filePath, ownerUserId }) => {
+    try {
+      const result = await sessionSynchronizerService.synchronizeProviderFile(provider, filePath, ownerUserId);
+      if (!result.indexed) {
+        return;
+      }
+
+      console.log(`Session synchronization triggered by ${eventType} event for provider "${provider}"`, {
+        filePath,
+        sessionId: result.sessionId,
+      });
+      sessionsWatcher.enqueue(eventType, provider, result.sessionId);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`Session watcher sync failed for provider "${provider}"`, {
+        eventType,
+        filePath,
+        error: message,
+      });
+    }
+  },
+});
+
+/** Handles a watcher event: filters to provider artifacts, then queues one coalesced index. */
+export function handleWatcherFileEvent(
   eventType: WatcherEventType,
   filePath: string,
   provider: LLMProvider,
   ownerUserId?: number,
-): Promise<void> {
+): void {
   if (!isWatcherTargetFile(provider, filePath)) {
     return;
   }
 
-  try {
-    const result = await sessionSynchronizerService.synchronizeProviderFile(provider, filePath, ownerUserId);
-    if (!result.indexed) {
-      return;
-    }
-
-    console.log(`Session synchronization triggered by ${eventType} event for provider "${provider}"`, {
-      filePath,
-      sessionId: result.sessionId,
-    });
-    sessionsWatcher.enqueue(eventType, provider, result.sessionId);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error(`Session watcher sync failed for provider "${provider}"`, {
-      eventType,
-      filePath,
-      error: message,
-    });
-  }
+  journalChangeCoalescer.schedule(filePath, { eventType, provider, filePath, ownerUserId });
 }
 
-/**
- * Starts provider filesystem watchers and performs initial DB synchronization.
- *
- * Exported for the server bootstrap, which calls it once at startup; the
- * watcher lifetime itself is `SessionsWatcher.start()`.
- */
 /**
  * How the watcher's start pass handles a failed initial synchronization.
  *
