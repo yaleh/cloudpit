@@ -2,7 +2,7 @@
 id: acp-capability-truth-drift
 title: ACP provider capability 与已达成 AC 漂移：dsh/agy 的 permissionRequests 与
   unattendedTurns
-status: todo
+status: ready
 labels:
   - gap
   - defect
