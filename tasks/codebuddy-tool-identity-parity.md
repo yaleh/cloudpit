@@ -2,7 +2,7 @@
 id: codebuddy-tool-identity-parity
 title: codebuddy live/历史工具身份同构：历史 tool_use/tool_result 行 id 取 callId，或
   computeMerged 按 toolId 归并
-status: ready
+status: done
 labels:
   - gap
   - defect
