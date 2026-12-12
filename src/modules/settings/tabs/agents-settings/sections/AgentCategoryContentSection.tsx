@@ -6,6 +6,7 @@ import AccountContent from '@/modules/settings/tabs/agents-settings/sections/con
 import AgyCustomEndpointContent from '@/modules/settings/tabs/agents-settings/sections/content/AgyCustomEndpointContent';
 import AgyServiceProfilesContent from '@/modules/settings/tabs/agents-settings/sections/content/AgyServiceProfilesContent';
 import CodexProvidersContent from '@/modules/settings/tabs/agents-settings/sections/content/CodexProvidersContent';
+import CodebuddyModelsContent from '@/modules/settings/tabs/agents-settings/sections/content/CodebuddyModelsContent';
 import DshProfileSettingsContent from '@/modules/settings/tabs/agents-settings/sections/content/DshProfileSettingsContent';
 import ModelsContent from '@/modules/settings/tabs/agents-settings/sections/content/ModelsContent';
 import PermissionsContent from '@/modules/settings/tabs/agents-settings/sections/content/PermissionsContent';
@@ -115,6 +116,10 @@ export default function AgentCategoryContentSection({
               above the catalog so an operator configures the route, then picks its models. */}
           {selectedAgent === 'agy' && <AgyCustomEndpointContent />}
           {PROVIDER_DESCRIPTORS[selectedAgent].settingsPanel === 'dsh-profile' && <DshProfileSettingsContent />}
+          {/* CodeBuddy's OWN user-level models.json. The row's `modelConfigKind` decides it,
+              exactly like the Codex registry below: no provider-id branch here. */}
+          {PROVIDER_DESCRIPTORS[selectedAgent].modelConfigKind === 'codebuddy-models'
+            && <CodebuddyModelsContent />}
           {/* The panel is chosen from the provider table, not from a provider-id branch: a
               provider whose descriptor declares an upstream registry gets the registry +
               bound model library. */}

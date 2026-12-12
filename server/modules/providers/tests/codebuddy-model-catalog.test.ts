@@ -531,3 +531,74 @@ test('(e) each session reply logs the catalog call count, source and row count',
   assert.match(recorded[1], /calls=2/, 'the second call is counted');
   assert.match(recorded[1], /models=3/, 'the load reply replaced the earlier row count');
 });
+
+// ---------------------------
+//--------------- (f) CONFIGURED models.json ENTRIES JOIN THE COLD-START LIST ----
+test('(f) configured models.json entries are offered at cold start, version-cached and deduped against the runtime list', async () => {
+  const { installCodebuddyModelsPort } = await import('@/shared/ports/codebuddy-models.port.js');
+
+  // The installed reading is what Settings → Agents → CodeBuddy → Models writes.
+  // The version is the cache key: bumping it must be visible on the NEXT read.
+  let version = 'file-v1';
+  const configured = [
+    {
+      id: 'v41flash',
+      name: 'v4.1 flash',
+      // CodeBuddy advertises a configured entry as `custom-<vendor>:<id>`; the facet
+      // mints that form so a cold-start selection is one the driver may forward.
+      vendor: 'local',
+      url: 'http://127.0.0.1:26510/v1/chat/completions',
+      maxInputTokens: 128000,
+    },
+    // An entry with no vendor keeps its raw id (no known prefix to mint).
+    { id: 'raw-only', name: 'Raw', url: 'https://api.example.com/v1/chat/completions' },
+    // An entry with no url is not offered: the CLI could not call it.
+    { id: 'half-written', name: 'Half', url: '' },
+  ];
+  installCodebuddyModelsPort({ read: () => ({ version, models: configured }) });
+
+  const calls: string[] = [];
+  const provider = createProvider({}, calls);
+  const cold = await provider.models.getSupportedModels();
+  assert.deepEqual(
+    cold.OPTIONS.map((option) => option.value),
+    ['hy4std', 'custom-local:v41flash', 'raw-only'],
+    'the measured fallback stays first; configured entries follow in the CLI-advertised id form; an unusable row is dropped',
+  );
+  const configuredRow = cold.OPTIONS[1]!;
+  assert.equal(configuredRow.isCustom, true, 'a configured row is marked as custom');
+  assert.equal(configuredRow.contextWindow, 128000, 'the declared token limit becomes the context window');
+
+  // A save (a new content version) reaches the SAME facet without a new instance.
+  version = 'file-v2';
+  configured.push({
+    id: 'glm-5.4',
+    name: 'GLM 5.4',
+    url: 'https://api.example.com/v1/chat/completions',
+  });
+  const afterSave = await provider.models.getSupportedModels();
+  assert.deepEqual(
+    afterSave.OPTIONS.map((option) => option.value),
+    ['hy4std', 'custom-local:v41flash', 'raw-only', 'glm-5.4'],
+    'the new file version is re-read; a stale cache would still show three rows',
+  );
+
+  // Once the runtime advertises the entry, the same model must not appear twice:
+  // the runtime id is `custom-<vendor>:<id>`, so the configured row is deduped.
+  const dedupeProvider = createProvider({
+    newModels: {
+      currentModelId: 'hy4std',
+      availableModels: [
+        { modelId: 'hy4std', name: 'Hy4' },
+        { modelId: 'custom-local:v41flash', name: 'v4.1 flash' },
+      ],
+    },
+  }, calls);
+  await driveTurn(dedupeProvider, 'codebuddy-configured-dedupe');
+  const merged = await dedupeProvider.models.getSupportedModels();
+  assert.deepEqual(
+    merged.OPTIONS.map((option) => option.value),
+    ['hy4std', 'custom-local:v41flash', 'raw-only', 'glm-5.4'],
+    'the runtime row wins; the configured row for the same endpoint is not offered a second time',
+  );
+});
