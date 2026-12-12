@@ -150,6 +150,13 @@ dev-debug.log
 # Task files
 tasks.json
 
+# ArchGuard refresh staging (server/modules/architecture/refresh-publish.ts). A first-level
+# temporary work-dir beside .archguard/ — its parent must be the project root, because
+# ArchGuard derives the project root from the work-dir's parent. Deleted after every refresh;
+# a crashed run can leave one behind, and it must never be committed. No trailing slash: the
+# name itself (matched even when the path does not exist yet) is what has to be ignored.
+.archguard-staging-*
+
 # Translations
 !src/i18n/locales/*/tasks.json
 
