@@ -43,7 +43,7 @@ Related: T1（`gap-agy-fork-edit-contract`）钉 1.5.30 契约；T2（`gap-agy-e
 ## AC
 - [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-edit-fork.test.ts` exits 0：非首条 anchor 触发一次 `session/fork`，参数含嵌套 `_meta` 与 `step-<prevStep>`；新 id 写入 binding；旧 id 进 `superseded_provider_sessions`；fork source 行与 binding 同事务；`-32602`/超时/profile 失败时旧 binding 原样保留且 run 不启动。
 - [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-transcript-projection.test.ts` exits 0：父前缀 + 子行按一个 transcript 渲染；继承消息的 id/anchor 稳定；跨 fork 边界的 turn/block key 与 tool call/output 配对正确；usage = 父前缀 + 子；父文件缺失或 step 非单调 fail closed。
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/websocket/tests/chat-edit-send.test.ts` exits 0：agy 非首条 edit 先发 `history_truncated`，再 fork，一旦，随后在**新** provider id 上发送编辑后的 prompt；fork 失败时没有 prompt。
+- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/websocket/tests/chat-edit-send.test.ts` exits 0：agy 非首条 edit 先发 `history_truncated`，再 fork 一次，随后在**新** provider id 上发送编辑后的 prompt；fork 失败时没有 prompt。
 - [ ] `grep -n "session_edit_fork_sources" server/modules/database/schema.ts server/modules/database/migrations.ts` exits 0，且迁移可重复执行（upgrade 一个旧库后表存在）。
 - [ ] 版本门用例：fake ACP 的 initialize 不广告 fork 时，agy 非首条 edit 返回 `EDIT_NOT_SUPPORTED`/as-new，且没有 `session/fork` 调用。
 - [ ] `npx tsc --noEmit -p server/tsconfig.json` exits 0。
