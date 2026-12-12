@@ -536,3 +536,96 @@ npx tsx --tsconfig server/tsconfig.json --test \
 npx tsx --tsconfig server/tsconfig.json --test \
   server/modules/providers/tests/agy-acp-prompt-watchdog.test.ts
 ```
+
+## 10. 编辑锚点 / 回退机制实测（2026-12-12，agy 1.5.29）
+
+目的：回答 `agy-dsh-edit-anchor-readiness` 的 AC1——agy 是否存在可定位到 user
+message 的回退/截断机制，并判断能否把 `supportsMessageEditing` 翻 true。
+
+环境与路由：真实 `agy 1.5.29`（`agy --version` → `1.5.29`）。官方 OAuth 路由当轮
+quota 到期（`⚠ Individual quota reached … Resets in 41h`），因此真实轮次走本机已配置
+的 gateway profile（`AGY_ACP_ENABLE_GATEWAY_AUTH=1`、`AGY_LLM_GATEWAY_URL=http://127.0.0.1:26510`、
+`AGY_LLM_GATEWAY_WIRE_PROTOCOL=openai`，secret 只进 child env），显式
+`authenticate {methodId:"gateway"}` 后 `session/set_model {modelId:"v4.1flash"}`。所有
+一次性会话都在 probe 结束后 `session/close`。
+
+### 10.1 `initialize` 声明了 fork
+
+`initialize` 的 `agentCapabilities.sessionCapabilities` 逐字读数：
+
+```json
+{"resume":{},"close":{},"load":{},"list":{},"additionalDirectories":{},"fork":{}}
+```
+
+`agentInfo.version` = `1.5.29`。1.5.29 的 changelog 写明 `session/fork` 会把
+step-keyed `messageId` 附在 `agent_message_chunk` / `agent_thought_chunk` 上，并在
+`session/fork` 中消费 `_meta.jetbrains.air.fork`（`messageId`）。
+
+### 10.2 实时帧的 messageId
+
+两轮真实 prompt（`ALPHAONE` / `BETATWO`）的逐字帧：
+
+```json
+{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"AL"},"messageId":"step-1"}
+{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"B"},"messageId":"step-3"}
+```
+
+`messageId` 在 update 顶层，不是 `_meta`；编号是 provider step index（第一轮
+user=0 / assistant=1，第二轮 user=2 / assistant=3）。它不是 user 行上的 id：app 的
+user 行归一化 id 是 `agy-user-<stepIndex>`，实时 user 帧不带 `messageId`。
+
+### 10.3 `session/fork` 的形状与截断读数
+
+嵌套 `_meta` 是唯一被消费的形状；扁平写法被忽略（不报错、也不截断）：
+
+| 请求 | 读数 | 档位 |
+| --- | --- | --- |
+| `session/fork {sessionId, cwd}`（无 `_meta`） | 新 sessionId；新 `.db` steps=4（完整复制） | measured |
+| `_meta: {"jetbrains.air.fork": {messageId:"step-1"}}`（扁平） | 新 sessionId；steps=4（**未**截断） | measured |
+| `_meta: {jetbrains:{air:{fork:{messageId:"step-1"}}}}` | 新 sessionId；steps=2（只保留第 1 轮） | measured |
+| 同上 `messageId:"step-2"`（第 2 轮 user） | 新 sessionId；steps=4（"turn containing that message" = 第 2 轮，整轮保留） | measured |
+| 同上 `messageId:"step-999"` | `-32602` `Failed to fork session …: conversation … has no step 999 to fork at` | measured |
+| 同上 `messageId:"abc"` | `-32602` `fork point message "abc" is not a message of this agent` | measured |
+
+截断内容读数：fork at `step-1` 后，新 conversation 的 SQLite `steps` 只有
+`idx 0=USER_INPUT(ALPHAONE)`、`idx 1=PLANNER_RESPONSE(ALPHAONE)`；在新 fork 上继续
+prompt `GAMMATHREE` 后追问"你之前要求我说过哪些词"，模型只回答
+`ALPHAONE, GAMMATHREE`（`BETATWO` 已不在上下文）。即：**协议层确实存在一个有磁盘
+截断效果的 turn-boundary branch**。
+
+### 10.4 为什么它仍不能作为 app 的 edit anchor 翻 true
+
+1. **fork point 不是 app 的 anchor。** 可用的 id 是 provider step（`step-N`），由实时
+   assistant chunk 发出；app 持久化的 user 行没有这个字段。把
+   `agy-user-<stepIndex>` 映射到"上一轮 user step"在原理上可行（Codex 也这样做），
+   但需要新增 `resolveEditAnchor`/`rewindSession` 和写入 `transcriptAnchorId`，这不是
+   当前接线。
+2. **fork 出来的 transcript 读面缺前缀。** 新 session 的
+   `brain/<forkId>/.system_generated/logs/transcript_full.jsonl` 从 `step_index` 2
+   开始（只含 fork 后的新轮），继承的 0/1 只在新 `.db` 里。app 的 history 读的是
+   `transcript_full.jsonl`，且 M1 明确**从不读取** per-conversation SQLite
+   （`agy-session-synchronizer.provider.ts` 的边界声明）。因此 fork 后直接 reload，
+   被保留的前缀会消失，`fetchHistory` 只剩新轮。
+3. **补写前缀是越过读面边界的私有格式写入。** 实测可以先把旧 transcript 的
+   `step_index < edited` 行写进新 session 的 `transcript_full.jsonl`，再让新轮追加
+   （seed 后 rows=4：0/1 保留 + 2/3 新轮）。但这要求 app 写 agy 的私有日志目录，并把
+   `step-N` 编号当作契约；它既未在本任务证明可跨版本安全，也与 M1 的"只读
+   `transcript_full.jsonl`、从不打开 SQLite/私有结构"边界冲突。
+4. **没有 app facet。** `AgySessionsProvider` 没有 `resolveEditAnchor`/`rewindSession`，
+   `AgyProvider` 没有 `fork` facet；`providerRewindsForEdit` 为 false，
+   `chat.edit-send` 会回 `EDIT_NOT_SUPPORTED`。
+
+结论（本任务）：agy 存在 **turn-boundary fork**，但不存在一个在现有 app 读面下
+**可安全 reload 的用户消息级 rewind**。`supportsMessageEditing` 保持 **false**；
+用户可达性交给 `chat-edit-as-new-fallback`。若后续要做真 rewind，最小安全切片是：
+新增 app anchor/fork facet + 受版本钉住的 transcript projection 判据 + 真实
+reload（保留前缀仍在、被编辑行及其后消失），并证明补写私有日志的失败模式。
+
+### 10.5 负控制
+
+`provider-capability-truth-drift.test.ts` 增加 capability↔facet 闸门：任何
+`supportsMessageEditing:true` 的 provider 必须有 `resolveEditAnchor`，且没有
+`rewindSession` 时必须是被实测的 resume-anchor consumer（当前只有 Claude）。把
+agy/dsh 单翻 true（无 facet）或"加 anchor 但不加磁盘截断"都会让该闸门变红；
+`chat-edit-send.test.ts` 另断言 agy/dsh 的编辑请求回 `EDIT_NOT_SUPPORTED`、不启动
+replacement run、不发 `history_truncated`——旧行仍在，reload 截断断言不可能成立。

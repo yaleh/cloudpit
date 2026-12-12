@@ -246,3 +246,66 @@ DSH_ACCEPTANCE=1 DSH_ACCEPTANCE_API_KEY=<credential> DSH_ACCEPTANCE_BASE_URL=<me
 
 没有 `DSH_ACCEPTANCE=1` 或没有凭据时，真实 app 那条 arm 以 `not-evaluated (待外部): <原因>`
 跳过；capability/model/route 三条仍会执行。
+
+## 10. 编辑锚点 / 回退机制实测（2026-12-12，0.2.2-rc.5）
+
+目的：回答 `agy-dsh-edit-anchor-readiness` 的 AC1——dsh 是否存在可定位到 user
+message 的回退/截断机制（ACP 方法 / CLI 参数 / journal checkpoint），并决定
+`supportsMessageEditing` 是否可翻 true。
+
+环境：真实 `@deepseek-ai/dsh@0.2.2-rc.5`，一次性 `HOME` + `DSH_HOME`，启动命令
+`npx -y @deepseek-ai/dsh@0.2.2-rc.5 --profile acp --patch <compression-none patch>`；
+无真实 DeepSeek 凭据，因此只驱动到 `session/new` 与 ACP 方法层（不伪造 prompt 轮次）。
+
+### 10.1 `initialize` 的方法表（逐字）
+
+```json
+{"agentInfo":{"name":"deepseek-harness-acp","version":"0.0.1"},
+ "agentCapabilities":{"sessionCapabilities":{"close":{},"list":{},"resume":{}},
+                      "promptCapabilities":{"image":false,"audio":false,"embeddedContext":false}},
+ "authMethods":[]}
+```
+
+`sessionCapabilities` 只有 `close` / `list` / `resume`，没有 `fork`，也没有 `load`。
+
+### 10.2 回退方法逐个实测
+
+先 `session/new` 得到 `sessionId=cdb31e02-…`，再直接请求：
+
+| 请求 | 逐字读数 | 档位 |
+| --- | --- | --- |
+| `session/load {sessionId,cwd,mcpServers}` | `{"code":-32601,"message":"\"Method not found\": session/load"}` | measured |
+| `session/fork {sessionId,cwd}` | `{"code":-32601,"message":"\"Method not found\": session/fork"}` | measured |
+| `session/resume {sessionId,cwd,mcpServers}`（会话仍活跃） | `{"code":-32602,"message":"Invalid params: session is already active: cdb31e02-…"}` | measured |
+| `session/close {sessionId}` | `{}` | measured |
+
+`session/resume` 只在 close 之后恢复**同一个** sessionId/同一段 history；它不是
+fork，也不是截断。CLI 侧没有 `--resume-session-at` / `--rewind-files` / `--fork-session`
+之类的隐藏参数（`dsh --help` 的 profile/ACP 参数表只有启动与配置项）。
+
+### 10.3 journal 行样本：append-only，无 rewind/checkpoint
+
+`session/new` 后真实落盘的 `<DSH_HOME>/sessions/--<cwd>--/<id>/session.v4.jsonl`
+前 4 行（逐字）：
+
+```json
+{"type":"session","version":4,"id":"cdb31e02-6bdc-4654-a503-cc120bad240c","createdAt":1797054473111,"cwd":"/tmp/agy-dsh-probe-2685870","isSeeded":false,"delegationDepth":0}
+{"type":"permission/preset","seq":0,"time":1797054473116,"data":{"preset":"workspace-write"}}
+{"type":"sandbox/mode","seq":1,"time":1797054473118,"data":{"mode":"workspace-write"}}
+{"type":"approval/policy","seq":2,"time":1797054473118,"data":{"policy":"ask"}}
+```
+
+已发布包的 `docs/subsystems/session.md` 与 `docs/persistence-schema.json` 列举了全部
+事件类型：`session/end-seed`、`turn/*`、`step/*`、`tool/*`、`user/message`、
+`assistant/message`、`compaction/*` 等；没有 `rewind`、`checkpoint`（对话回退义的）、
+或 `truncate` 事件。`compaction/start|summary|end` 是压缩事务的 log-only 记录，
+`session/end-seed {inherited:true}` 是库内 `buildForkSeed` 的 seed 边界——两者都
+**不是 ACP 客户端可发送的动词**，也不能把某个 user message 之后的 history 截掉。
+
+### 10.4 结论
+
+dsh 不存在可定位到 user message 的回退/截断机制：ACP 没有 `session/load`/`session/fork`
+（均 `-32601`），`session/resume` 恢复同一会话，journal 是 append-only 且无 rewind
+事件，库内 fork seed 不是客户端面。`supportsMessageEditing` 保持 **false**；
+用户可达性交给 `chat-edit-as-new-fallback`。若未来发布 `session/fork` 或可写的
+surface-op ACP 动词，再按 agy §10 的同一判据（磁盘截断 + reload 保留前缀）重新评估。
