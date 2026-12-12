@@ -61,3 +61,11 @@ DoD 读数（对 live `~/.cloudpit/auth.db` 的**副本**跑真实 `initializeDa
 ADR-007 暗轴读数：
 
 - L_G server-import-cycle-budget: newFileCycles=0 (16/16 pass; 新模块零 import 出边)
+
+## Blocker
+
+**2026-12-12T06:00:03.290Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts:   AssertionError [ERR_ASSERTION]: the frame's title must be the transcript's own newest title byte for byte (frame=null transcript="镜像延迟标题 4db38db1 latency title") [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/websocket/tests/chat-edit-preparation.test.ts,server/modules/providers/tests/dsh-transcript-history.test.ts,server/modules/websocket/tests/chat-edit-preparation.test.ts,server/modules/providers/tests/dsh-transcript-history.test.ts changed=server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts,server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts]
+- run_id：wk-prod-anchor
+- session_id：3961f95d-de1c-4abf-b0a9-dc8eef9861d5
