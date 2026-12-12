@@ -111,3 +111,11 @@ archguard `@yalehwang/archguard` 0.1.45 `detectDuplicates(root, ['server'], …)
 - server/modules/providers/shared/base/acp-connection.ts
 - server/modules/providers/shared/base/acp-transport.ts
 - server/modules/providers/tests/dsh-resident-acp.test.ts
+
+## Blocker
+
+**2026-12-12T06:41:31.350Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts:   AssertionError [ERR_ASSERTION]: the frame's title must be the transcript's own newest title byte for byte (frame=null transcript="镜像延迟标题 6d611a8e latency title") [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts,server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts]
+- run_id：wk-prod-anchor
+- session_id：bd2a8478-763e-4b07-86cf-8a59e5f47fe1
