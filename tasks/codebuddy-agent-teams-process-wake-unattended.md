@@ -2,7 +2,7 @@
 id: codebuddy-agent-teams-process-wake-unattended
 title: codebuddy Agent Teams：进程自发 wake → unattended run（依赖发出
   codebuddy.ai/turn/wake 帧的 build）
-status: todo
+status: ready
 labels:
   - gap
   - feature
