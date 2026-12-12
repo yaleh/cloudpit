@@ -57,6 +57,7 @@ extra:
 
 - tasks/gap-unified-session-address-surface.md (self)
 - server/shared/interfaces.ts
+- server/shared/types/interfaces.ts
 - server/shared/types/cli-session.ts
 - server/shared/tests/architecture-ratchet.baseline.json
 - server/modules/providers/provider.routes.ts
