@@ -592,29 +592,27 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // `/token-usage` route and the history page both consume.
     supportsTokenUsage: true,
     supportsEffort: false,
-    // PHASE 1: THE FIRST PROMPT IS EDITABLE (2026-12-13). Editing the first
-    // USER_INPUT means starting the conversation over — nothing precedes it, so
-    // `AgySessionsProvider.rewindSession(null)` detaches the session from its
-    // old conversation (recorded as superseded) and the next run opens a fresh
-    // ACP `session/new`. `resolveEditAnchor` accepts only that first row; every
-    // later prompt is still refused and keeps the "edit as new" fallback.
+    // ANY PROMPT IS EDITABLE (Phase 2, 2026-12-13). agy's `session/fork` is a
+    // turn-boundary branch: `AgySessionsProvider.resolveEditAnchor` maps an app
+    // anchor (`agy-user-<stepIndex>`) to the PREVIOUS turn's user step
+    // (`step-<prevStep>`), and `rewindSession` forks there through a short-lived
+    // ACP process, then moves the binding (old id retired) in one transaction.
+    // The forked `transcript_full.jsonl` omits the retained prefix, so the
+    // history reader replays the parent prefix (`session_edit_fork_sources`)
+    // and the child suffix in ONE pass — ids/anchors, turn/block keys, tool
+    // pairing and usage all see a single conversation. The FIRST prompt still
+    // takes the empty-binding path: forking at `step-0` keeps turn 1, it does
+    // not empty the conversation.
     //
-    // EVALUATED, NOT SUPPORTED for arbitrary rows (2026-12-12, real agy 1.5.29):
-    // ACP does advertise `sessionCapabilities.fork`, and `session/fork` with
-    // nested `_meta.jetbrains.air.fork.messageId` really branches the
-    // conversation (unknown/malformed ids are -32602; a fork at `step-1` keeps
-    // turn 1 and drops turn 2). That mechanism is NOT usable as a general
-    // app-level edit anchor as shipped: the fork point is a provider step id the
-    // app's persisted user rows do not carry, the forked session's
-    // `transcript_full.jsonl` omits the inherited prefix, and the app never
-    // reads agy's per-conversation SQLite (M1). Generalising past the first
-    // prompt needs an anchor/fork facet plus a transcript projection, which is
-    // Phase 2/T3. `supportsSessionForking` stays false: the user-visible branch
-    // control is a separate face from this edit path.
+    // VERSION GATE. A build that does not advertise
+    // `initialize.agentCapabilities.sessionCapabilities.fork` answers a non-first
+    // edit `EDIT_NOT_SUPPORTED` before any binding change. A second fork of an
+    // already-forked session is likewise unsupported (one-level projection).
+    // `supportsSessionForking` stays false: that flag is the user-visible branch
+    // control, a separate face from this internal edit path.
     supportsMessageEditing: true,
-    // The ACP verb exists (above), but the app mounts no `fork` facet and the
-    // forked transcript face omits the inherited prefix; a UI fork control
-    // would have nothing it can honestly show after a reload.
+    // The ACP verb exists (above), but the app mounts no user-facing `fork`
+    // facet; the edit path is internal and single-level.
     supportsSessionForking: false,
     // ACP session/new advertises built-in models only; session/set_model
     // refuses every custom id. The library must not offer what the runtime

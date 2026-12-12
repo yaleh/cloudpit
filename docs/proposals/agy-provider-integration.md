@@ -666,11 +666,14 @@ message 的回退/截断机制，并判断能否把 `supportsMessageEditing` 翻
    `AgyProvider` 没有 `fork` facet；`providerRewindsForEdit` 为 false，
    `chat.edit-send` 会回 `EDIT_NOT_SUPPORTED`。
 
-结论（1.5.30）：agy 存在 **turn-boundary fork**，但不存在一个在现有 app 读面下
-**可安全 reload 的用户消息级 rewind**。`supportsMessageEditing` 保持 **false**；
-用户可达性交给 `chat-edit-as-new-fallback`。若后续要做真 rewind，最小安全切片是：
-新增 app anchor/fork facet + 受版本钉住的 transcript projection 判据 + 真实
-reload（保留前缀仍在、被编辑行及其后消失），并证明补写私有日志的失败模式。
+结论（1.5.30）：agy 存在 **turn-boundary fork**，但在 1.5.29 当时的现有 app 读面下
+**没有可安全 reload 的用户消息级 rewind**。该历史结论随后被分两阶段推翻：Phase 1
+（`gap-agy-edit-first-message`）把首条 message 的编辑落成空绑定路径，
+`supportsMessageEditing` 对首条翻 **true**；Phase 2（`gap-agy-edit-fork-projection`，
+见 §10.9）补齐 fork facet + read-side 前缀投影，把编辑泛化到任意 user 行。最小安全
+切片正是本节列的三件事：app anchor/fork facet、受版本钉住的 transcript projection
+判据、真实 reload（保留前缀仍在、被编辑行及其后消失）——并且**不**补写 agy 私有日志，
+投影只读父 transcript + 子 transcript。
 
 ### 10.7 T2/T3 要消费的 fork 序列（1.5.30）
 
@@ -709,7 +712,45 @@ reload（保留前缀仍在、被编辑行及其后消失），并证明补写�
   `~/.gemini/antigravity-cli` 写入新会话。
 - **capability↔facet 闸门（不变）**：`provider-capability-truth-drift.test.ts` 断言任何
   `supportsMessageEditing:true` 的 provider 必须有 `resolveEditAnchor`，且没有
-  `rewindSession` 时必须是被实测的 resume-anchor consumer（当前只有 Claude）；
-  `chat-edit-send.test.ts` 另断言 agy/dsh 的编辑请求回 `EDIT_NOT_SUPPORTED`、不启动
-  replacement run、不发 `history_truncated`——旧行仍在，reload 截断断言不可能成立。
+  `rewindSession` 时必须是被实测的 resume-anchor consumer（当前只有 Claude）。
+  agy 由 Phase 2 同时提供 `resolveEditAnchor` 与 `rewindSession`，闸门继续成立。
+
+### 10.9 Phase 2 实现结论（2026-12-13）
+
+`gap-agy-edit-fork-projection` 按 §10.7 的序列落地，**仍保持
+`supportsSessionForking:false`**（用户可见的分支按钮是另一个面）：
+
+1. **anchor 映射**：`AgySessionsProvider.resolveEditAnchor` 对任意 `agy-user-<step>`
+   找到前一条 typed prompt，返回 `step-<prevUserStep>`；首条返回
+   `resumeThroughId:null`（空绑定，不 fork）。入站 `SYSTEM_MESSAGE` 行不是 anchor。
+2. **版本门**：非首条 anchor 先探测 `initialize.agentCapabilities.sessionCapabilities.fork`；
+   缺失/探测失败时整个答案返回 `null`，gateway 报 `EDIT_NOT_SUPPORTED` 且不启动 run、
+   不发 `session/fork`。探测结果按 service 实例缓存（是安装版本的属性，不是每会话查询）。
+3. **fork**：`agy-edit-fork.service.ts` 用 session 的 service profile 启动短生命周期
+   `agy acp`（gateway/oauth 认证、URL/secret 只进 child env、cwd = project path），
+   `session/fork {sessionId, cwd, _meta:{jetbrains:{air:{fork:{messageId}}}}}`
+   返回新 id 后 `session/close` 并结束进程。model 由 fork 继承父会话（不重设）；1.5.30
+   不广告 effort 配置项，不伪造 effort 读数。
+4. **原子换绑**：`sessionBindingService.replaceBinding({…, forkSource})` 在同一事务里
+   把旧 provider id 记入 `superseded_provider_sessions`、写
+   `session_edit_fork_sources(session_id, parent_provider_session_id, parent_jsonl_path,
+   fork_message_id)`、移动 binding。fork 的 `-32602`/超时/profile/auth 失败都在任何
+   绑定变更之前抛出，旧 binding 原样保留。
+5. **投影**：`readAgySessionTranscript` 在传入 prefix source 时，把父 transcript 中
+   "包含 fork 点的整轮"（对 user-step fork 即 `step_index <= forkStep+1`）的原始行与
+   子 transcript 全部行喂进**同一个** reader pass（turn/block 游标与 usage 聚合共用一次
+   遍历）；usage 因此含父前缀。子 transcript 从 0 重新编号时按 `prefixMax+1` 重映射并
+   断言唯一；父文件缺失、fork 点不在父文件、或 step 非严格单调整体 fail closed
+   （可读 `AppError`，`fetchHistory` 向上抛而不是只显示新轮）。子 transcript 尚未产生
+   （fork 后、替换轮之前）时按"仅前缀"渲染。
+6. **一次 fork 上限**：本实现是**单层**投影；已 fork 的会话对非首条 anchor 返回
+   `null`（unsupported），避免第二次 fork 静默丢掉更早的前缀。重复 `chat.edit-send`
+   因此不会产生第二次 `session/fork`。
+7. **读取边界不变**：投影只读父/子 `transcript_full.jsonl`，不打开 per-conversation
+   SQLite，也不写 agy 私有日志。
+
+判据：`agy-edit-fork.test.ts`（fork/版本门/失败不换绑/迁移幂等）、
+`agy-transcript-projection.test.ts`（单 pass 投影、跨边界 turn/block/tool 配对、usage
+前缀、父缺失/重叠 fail closed）、`chat-edit-send.test.ts`（truncation→fork→新 id 上发
+prompt；fork 失败无 prompt；无 fork 能力 EDIT_NOT_SUPPORTED）。
 

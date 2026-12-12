@@ -387,6 +387,36 @@ CREATE TABLE IF NOT EXISTS superseded_provider_sessions (
 `;
 
 /**
+ * The transcript a turn-boundary edit fork inherited its prefix from.
+ *
+ * Editing a message partway through an agy conversation is a provider-side
+ * `session/fork`: the child provider session keeps the retained turns in its own
+ * per-conversation store, but its `transcript_full.jsonl` starts at the first
+ * step AFTER the retained prefix. The app therefore cannot render the forked
+ * conversation from the child transcript alone. This row names the parent
+ * transcript and the fork point so the history reader can replay the retained
+ * prefix from the parent file and the new suffix from the child file in one
+ * pass — read-only, never writing agy's private structures.
+ *
+ * One row per app session, and the row travels with the binding: a fork writes
+ * it in the same transaction that retires the old provider session, and a
+ * detach/recovery removes it so a later conversation cannot be projected through
+ * a stale parent.
+ *
+ * `fork_message_id` is the provider step id the fork cut at (`step-<n>`); the
+ * reader derives the retained prefix boundary from it.
+ */
+export const SESSION_EDIT_FORK_SOURCES_TABLE_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS session_edit_fork_sources (
+    session_id TEXT PRIMARY KEY,
+    parent_provider_session_id TEXT NOT NULL,
+    parent_jsonl_path TEXT NOT NULL,
+    fork_message_id TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+`;
+
+/**
  * Access tokens issued by the OAuth module — both personal access tokens (PAT)
  * and OAuth access/refresh tokens.
  *
@@ -710,6 +740,8 @@ ${USER_PREFERENCES_TABLE_SCHEMA_SQL}
 ${SESSION_DRAFTS_TABLE_SCHEMA_SQL}
 
 ${SUPERSEDED_PROVIDER_SESSIONS_TABLE_SCHEMA_SQL}
+
+${SESSION_EDIT_FORK_SOURCES_TABLE_SCHEMA_SQL}
 
 ${USER_VOICE_SETTINGS_TABLE_SCHEMA_SQL}
 

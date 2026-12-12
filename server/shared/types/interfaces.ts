@@ -721,13 +721,19 @@ export interface IProviderSessions {
    * the conversation should start over. `found` is false when `anchorId` is not
    * in the transcript, which the caller must report rather than guess at.
    *
+   * `null` (the whole answer) says this provider build cannot replace THIS
+   * anchor at all — e.g. its runtime advertises no fork capability — even though
+   * the provider does implement the facet for other anchors. The caller reports
+   * that as "edit not supported" rather than as a missing row, and must not
+   * start a replacement run.
+   *
    * Implemented only by providers whose transcripts have stable per-row
    * identity; its absence is what makes "edit this message" unavailable.
    */
   resolveEditAnchor?(
     sessionId: string,
     anchorId: string,
-  ): Promise<{ found: boolean; resumeThroughId: string | null }>;
+  ): Promise<{ found: boolean; resumeThroughId: string | null } | null>;
 
   /**
    * Rewinds the session so `keepThroughId` is the last row of its

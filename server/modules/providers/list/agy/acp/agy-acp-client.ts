@@ -327,6 +327,41 @@ export class AgyAcpClient {
     })) as AgyAcpSessionResult;
   }
 
+  /**
+   * Branches one conversation at a provider step (`step-<n>`).
+   *
+   * The ONLY shape agy consumes is the nested `_meta.jetbrains.air.fork`
+   * object (measured on 1.5.29 and re-measured on 1.5.30). A flat
+   * `_meta` is silently ignored and copies the whole conversation, so the
+   * request is built here rather than passed through: a caller cannot
+   * accidentally send the non-truncating form.
+   *
+   * The reply has the `session/new` shape and carries the NEW provider session
+   * id. The old conversation is left untouched; moving the app session onto the
+   * branch is the caller's binding transaction.
+   */
+  async forkSession(input: {
+    sessionId: string;
+    cwd: string;
+    /** The provider step id the fork cuts at, inclusive of its turn. */
+    messageId: string;
+    mcpServers?: unknown[];
+    /** Per-request window; the connection default applies when omitted. */
+    timeoutMs?: number;
+  }): Promise<AgyAcpSessionResult> {
+    const params = {
+      mcpServers: input.mcpServers ?? [],
+      sessionId: input.sessionId,
+      cwd: input.cwd,
+      _meta: { jetbrains: { air: { fork: { messageId: input.messageId } } } },
+    };
+    return (await this.connection.request(
+      'session/fork',
+      params,
+      input.timeoutMs,
+    )) as AgyAcpSessionResult;
+  }
+
   async listSessions(): Promise<AgyAcpSessionListEntry[]> {
     const result = (await this.connection.request('session/list', {})) as { sessions?: unknown };
     return Array.isArray(result?.sessions) ? (result.sessions as AgyAcpSessionListEntry[]) : [];
