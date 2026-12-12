@@ -1,15 +1,14 @@
 import { promises as fsPromises } from 'node:fs';
 import path from 'node:path';
 
-import type { LLMProvider } from '@/shared/types.js';
-
 /**
  * The watcher's corpus-inventory half, split out of
  * `sessions-watcher.service.ts` so the oversize ratchet on that file can absorb
  * the per-journal coalescing (which is a correctness fix, not new surface).
  *
- * Both exports are unchanged from their previous definitions; the service
- * re-imports them and remains the only caller.
+ * The walk is provider-agnostic (`isTargetFile` is supplied by the service), so
+ * the provider-name branch the ratchet counts stays in `sessions-watcher.service.ts`
+ * where it was already declared.
  */
 
 /** How deep the watcher's walk goes into each root. */
@@ -24,15 +23,6 @@ export const WATCH_DEPTH = 6;
  */
 const WATCHER_FILE_COUNT_SCAN_MAX = 50_000;
 
-/** Filters watcher events to provider-specific session artifact file types. */
-export function isWatcherTargetFile(provider: LLMProvider, filePath: string): boolean {
-  if (provider === 'opencode') {
-    return path.basename(filePath) === 'opencode.db';
-  }
-
-  return filePath.endsWith('.jsonl');
-}
-
 /**
  * Estimates how many of this root's files the watcher tracks, which is what the
  * polling backoff scales on.
@@ -45,7 +35,10 @@ export function isWatcherTargetFile(provider: LLMProvider, filePath: string): bo
  * directory listings only: no file is stat'ed, so the sizing step cannot itself
  * become the cost it is sizing.
  */
-export async function countTrackedFiles(rootPath: string, provider: LLMProvider): Promise<number> {
+export async function countTrackedFiles(
+  rootPath: string,
+  isTargetFile: (filePath: string) => boolean,
+): Promise<number> {
   let count = 0;
   let visited = 0;
   const queue: Array<{ dir: string; depth: number }> = [{ dir: rootPath, depth: 0 }];
@@ -78,7 +71,7 @@ export async function countTrackedFiles(rootPath: string, provider: LLMProvider)
         continue;
       }
 
-      if (entry.isFile() && isWatcherTargetFile(provider, fullPath)) {
+      if (entry.isFile() && isTargetFile(fullPath)) {
         count += 1;
       }
     }

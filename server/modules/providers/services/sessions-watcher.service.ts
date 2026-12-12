@@ -12,7 +12,6 @@ import { sessionSynchronizerService, synchronizeDshOwnerSessions } from '@/modul
 import {
   WATCH_DEPTH,
   countTrackedFiles,
-  isWatcherTargetFile,
 } from '@/modules/providers/services/sessions-watcher-file-count.js';
 import { writeCrashReportSync } from '@/shared/process-crash-guard.js';
 import { readSessionBroadcastPort } from '@/shared/ports/session-broadcast.port.js';
@@ -602,7 +601,10 @@ class SessionsWatcher {
     }
     const requestedMode = process.env[WATCHER_MODE_ENV_VAR];
     const probe = isExplicitPollRequest(requestedMode) ? null : await probeNativeWatcher(root.rootPath);
-    const trackedFileCount = await countTrackedFiles(root.rootPath, root.provider);
+    const trackedFileCount = await countTrackedFiles(
+      root.rootPath,
+      (filePath) => isWatcherTargetFile(root.provider, filePath),
+    );
     const resolution = resolveWatcherMode(requestedMode, probe, trackedFileCount);
     const watcher = await watchProviderRoot({ ...root, resolution, trackedFileCount });
     this.watchers.push(watcher);
@@ -802,6 +804,15 @@ const sessionsWatcher = new SessionsWatcher();
  */
 export function readActiveWatcherModes(): Array<{ rootPath: string; mode: WatcherMode }> {
   return sessionsWatcher.activeModes();
+}
+
+/** Filters watcher events to provider-specific session artifact file types. */
+function isWatcherTargetFile(provider: LLMProvider, filePath: string): boolean {
+  if (provider === 'opencode') {
+    return path.basename(filePath) === 'opencode.db';
+  }
+
+  return filePath.endsWith('.jsonl');
 }
 
 /** One queued watcher event. Only the newest event per path survives a window. */
