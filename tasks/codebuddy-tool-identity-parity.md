@@ -95,7 +95,7 @@ RESULT row.id=01a26071-b854-7e1f-9009-7ba1dda77f60 callId=chatcmpl-tool-87a1d87f
 
 ### DoD — 已完成/未完成部分（如实）
 - 已完成：真实 codebuddy transcript 的**两窗口逐行读数**（上文 AC2，API 端点同一 `fetchHistory` 读面）与原始 JSONL 行；真实 transcript 的 `callId` 全唯一、`id===toolId===callId`。
-- 未完成：**真实页面一轮 + HTTP 截图 + `shown`/`total` 读数**。原因需如实登记：(a) 页面级「一次工具调用只画一行」与 `shown <= total` 还依赖前端 `codebuddy-tool-row-upsert`（`appendRealtime` 按 id/toolId upsert）并把结果钉在 `codebuddy-shown-exceeds-total-criterion`，二者均在依赖本任务的下游、不在本任务 Touches；(b) 真实页面回合需要 `CODEBUDDY_ACCEPTANCE=1` 的隔离实例 + 真实模型调用（约 20 分钟、opt-in），本次 worker 会话未执行。`(c)` 外部前置已绿，隔离实例路径可用；该半条由判据任务以合并族证据补齐，不在本任务单方面放宽。
+- 已由 `codebuddy-shown-exceeds-total-criterion` 的真实页面证据补齐（2026-12-12）：真实 Chromium + 真实 codebuddy 2.190.0 resident 回合，整回合 155 帧 / 36 个 `tool_use` 仅 8 个不同 `toolCallId`、work segment 折叠为 9 行；中途真实 reload 后头部 `Showing 20 of 23 messages`（`shown<=total`），并断言同一 callId 只画一行。证据见该任务 Evidence 的「DoD — 真实运行页面」段。历史说明（当时未完成的原因）：(a) 页面级「一次工具调用只画一行」与 `shown <= total` 还依赖前端 `codebuddy-tool-row-upsert`（`appendRealtime` 按 id/toolId upsert）并把结果钉在 `codebuddy-shown-exceeds-total-criterion`，二者均在依赖本任务的下游、不在本任务 Touches；(b) 真实页面回合需要 `CODEBUDDY_ACCEPTANCE=1` 的隔离实例 + 真实模型调用（约 20 分钟、opt-in），本次 worker 会话未执行。`(c)` 外部前置已绿，隔离实例路径可用；该半条由判据任务以合并族证据补齐，不在本任务单方面放宽。
 
 ### ADR-007 dark-axis
 该轴仍暗,理由:本任务只改一个既有 sessions 文件的工具行 id 字段与一个既有判据文件，无新目录/新 import 边，L_D/L_G 的正本 archguard 读数不在本任务交付面；静态门的实际读数已按上节以 develop A/B 记录。
@@ -106,7 +106,7 @@ RESULT row.id=01a26071-b854-7e1f-9009-7ba1dda77f60 callId=chatcmpl-tool-87a1d87f
 - 上轮 13 个红文件逐个隔离复跑（`scripts/quay-rerun-failed.sh`）全绿：`architecture-ratchet`、`server-import-cycle-budget`、`cloudpit-goal-exit-gate`、`dsh-permission-bridge`、`dsh-real-app-acceptance`、`dsh-transcript-history`、`session-hosts-routes`、`lifecycle-mode`、`backgroundTaskLeaseSince`、`claude-peer-name-title-guard`、`claude-resident-addressable`、`claude-resident-idle`、`claude-resident-peer-name-refresh`（exit 0）；`claude-resident-permissions.test.ts` 单跑 2.6s exit 0。
 - 本任务判据复验（合并后）：`codebuddy-read-facets.test.ts` 2.6s passed=true；AC4 server 5 文件 `# tests 5 / # pass 5 / # fail 0`；vitest 3 文件 `3 passed / 20 tests passed`；`npm run typecheck` exit 0。
 - anti-drift：`ANTI-DRIFT OK — 2 actual file(s), all within declared Touches`。`verify-run`：`no-scoped-command-declared`（not-evaluated，符合预期）。
-- 结论：无需改代码；suite 可完成，分支仅含既有实现。真页 DoD 半条仍由下游判据任务补齐（同上节，不单方面放宽）。
+- 结论：无需改代码；suite 可完成，分支仅含既有实现。真页 DoD 半条已由下游判据任务 `codebuddy-shown-exceeds-total-criterion` 补齐（见上节与其实页面 Evidence）。
 
 ## Touches
 
