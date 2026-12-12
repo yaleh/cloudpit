@@ -23,7 +23,27 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import type { IProviderHostDriverSink } from '@/shared/interfaces.js';
+import type {
+  ProcessHost,
+  ProviderRuntimeContext,
+  ProviderRuntimeWriter,
+  SessionBinding,
+} from '@/shared/types.js';
+
 import { closeConnection, getConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
+import {
+  DshHostDriver,
+} from '@/modules/providers/list/dsh/acp/driver.js';
+import { DSH_ACP_TIMEOUT_CODE } from '@/modules/providers/list/dsh/acp/host.js';
+import {
+  DEFAULT_DSH_CANCELLED_PROMPT_RETRY_DELAY_MS,
+  DEFAULT_DSH_CANCEL_GRACE_MS,
+  DshSessionState,
+  dshCancelGraceMs,
+  dshCancelledPromptRetryDelayMs,
+  isDshSessionActiveError,
+} from '@/modules/providers/list/dsh/acp/session-state.js';
 import {
   DSH_API_KEY_CREDENTIAL_REF,
   DshProviderAuth,
@@ -54,6 +74,8 @@ import {
 import { DshSkillsProvider } from '@/modules/providers/list/dsh/skills.js';
 import { providerRegistry } from '@/modules/providers/provider.registry.js';
 import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
+
+import { createFakeDshSandbox, type FakeDshSandbox } from './helpers/fake-dsh-executable.js';
 
 const TEST_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
 const DSH_DIRECTORY = path.join(TEST_DIRECTORY, '..', 'list', 'dsh');
@@ -689,5 +711,418 @@ test('the read facets import no process API and no dsh file exposes a model writ
       !/\.spawn\s*\(/.test(source),
       `${relative} must not call spawn()`,
     );
+  }
+});
+
+/**
+ * dsh cancelling gate — the turn after a timeout/abort must not race the
+ * agent's cancellation.
+ *
+ * ACP runs one prompt at a time. A timed-out or aborted turn is settled locally
+ * at once (the failure must reach the user), but the agent keeps refusing
+ * prompts until it has finished cancelling — the M0-measured
+ * `-32602 session is already active`. This section pins the serialization:
+ *
+ *   (1) after a timeout/abort the session is `cancelling`; the next turn waits
+ *       for the agent's own completion (or the bounded grace) before its
+ *       `session/prompt` is written;
+ *   (2) a prompt the agent still refuses is re-sent exactly once after the
+ *       bounded delay, without duplicating the user row or the terminal frame;
+ *   (3) a normal abort settles as cancelled, keeps the process, and the next
+ *       turn runs on the same process;
+ *   (4) the process group is gone after `closeHost`.
+ *
+ * Everything runs through the shipped driver + real ACP host over the committed
+ * fake executable, so the timers under test are the production ones; the
+ * criterion drives them short through their documented env knobs.
+ */
+
+type CapturedWriter = {
+  writer: ProviderRuntimeWriter;
+  frames: Array<Record<string, unknown>>;
+};
+
+const createCapturedWriter = (): CapturedWriter => {
+  const frames: Array<Record<string, unknown>> = [];
+  return {
+    frames,
+    writer: {
+      send(data: unknown): void {
+        frames.push(data as Record<string, unknown>);
+      },
+    },
+  };
+};
+
+const createDriverSink = (): IProviderHostDriverSink => ({
+  leaseAdded: () => {},
+  leaseRemoved: () => {},
+  activity: () => {},
+  identity: () => {},
+  exited: () => {},
+});
+
+const ACP_TEST_CONTEXT = {
+  resolveSessionOwnerId: () => 1,
+} as unknown as ProviderRuntimeContext;
+
+const waitMs = (milliseconds: number): Promise<void> => new Promise((resolve) => {
+  setTimeout(resolve, milliseconds);
+});
+
+const waitUntil = async (
+  predicate: () => boolean | Promise<boolean>,
+  message: string,
+  timeoutMs = 8_000,
+): Promise<void> => {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await predicate()) return;
+    await waitMs(20);
+  }
+  throw new Error(`timed out waiting for ${message}`);
+};
+
+const readJsonLines = async (filePath: string): Promise<Array<Record<string, unknown>>> => {
+  let text: string;
+  try {
+    text = await readFile(filePath, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
+  }
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
+    .map((line) => JSON.parse(line) as Record<string, unknown>);
+};
+
+const processAlive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== 'ESRCH';
+  }
+};
+
+const groupAlive = (pid: number): boolean => {
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== 'ESRCH';
+  }
+};
+
+const waitForGroupGone = async (pid: number, timeoutMs = 5_000): Promise<void> => {
+  const deadline = Date.now() + timeoutMs;
+  while (groupAlive(pid)) {
+    if (Date.now() >= deadline) {
+      throw new Error(`process group ${pid} still has members after close`);
+    }
+    await waitMs(20);
+  }
+};
+
+type AcpRig = {
+  sandbox: FakeDshSandbox;
+  driver: DshHostDriver;
+  host: ProcessHost;
+  eventLog: string;
+  frameLog: string;
+  dispose: () => Promise<void>;
+};
+
+const createAcpRig = async (input: {
+  appSessionId: string;
+  requestTimeoutMs?: number;
+  interruptGraceMs?: number;
+  cancelDelayMs?: number;
+}): Promise<AcpRig> => {
+  const eventLog = path.join(os.tmpdir(), `fake-dsh-events-${process.pid}-${Date.now()}.jsonl`);
+  const frameLog = path.join(os.tmpdir(), `fake-dsh-frames-${process.pid}-${Date.now()}.jsonl`);
+  const sandbox = await createFakeDshSandbox({
+    env: {
+      FAKE_DSH_EVENT_LOG: eventLog,
+      FAKE_DSH_FRAME_LOG: frameLog,
+      FAKE_DSH_CANCEL_DELAY_MS: String(input.cancelDelayMs ?? 0),
+    },
+  });
+  const driver = new DshHostDriver({
+    dshHome: sandbox.dshHome,
+    readProfile: () => ({
+      endpoint: { kind: 'official', baseURL: 'https://api.deepseek.com', model: 'deepseek-v4-flash' },
+      apiKey: 'sk-fake-dsh-cancelling-gate',
+      dshHome: sandbox.dshHome,
+    }),
+    // Answer permission requests synchronously so the fake reaches its
+    // cancel-hold window without an approval round-trip.
+    permissionDecision: 'reject-once',
+    requestTimeoutMs: input.requestTimeoutMs ?? 10_000,
+    interruptGraceMs: input.interruptGraceMs ?? 1_000,
+    launch: { command: sandbox.executable, env: sandbox.env },
+  });
+  const binding: SessionBinding = {
+    appSessionId: input.appSessionId,
+    providerSessionId: null,
+    state: 'idle',
+    leases: [],
+    lastActivityAt: Date.now(),
+    peerName: null,
+    detachReason: null,
+  };
+  const host: ProcessHost = {
+    hostId: `dsh-cancel-host-${Date.now()}`,
+    provider: 'dsh',
+    mode: 'resident',
+    state: 'starting',
+    pid: null,
+    startedAt: Date.now(),
+    scopeKey: 'dsh-user:1',
+    bindings: new Map([[input.appSessionId, binding]]),
+    closeReason: null,
+  };
+  await driver.startHost(host, createDriverSink());
+  await driver.bind(host, binding);
+  return {
+    sandbox,
+    driver,
+    host,
+    eventLog,
+    frameLog,
+    dispose: async () => {
+      await driver.closeHost(host, 'user').catch(() => undefined);
+      await sandbox.dispose();
+      await rm(eventLog, { force: true });
+      await rm(frameLog, { force: true });
+    },
+  };
+};
+
+test('dsh cancelling gate: the gate is per-session, idempotent, and opens early or on the bounded grace', async () => {
+  assert.equal(DEFAULT_DSH_CANCEL_GRACE_MS, 1_500);
+  assert.equal(DEFAULT_DSH_CANCELLED_PROMPT_RETRY_DELAY_MS, 250);
+  assert.equal(dshCancelGraceMs({}), 1_500);
+  assert.equal(dshCancelGraceMs({ DSH_ACP_CANCEL_GRACE_MS: '1200' }), 1_200);
+  assert.equal(dshCancelledPromptRetryDelayMs({}), 250);
+  assert.equal(dshCancelledPromptRetryDelayMs({ DSH_ACP_CANCELLED_PROMPT_RETRY_DELAY_MS: '50' }), 50);
+
+  const state = new DshSessionState();
+  const session = state.bind({ appSessionId: 'dsh-gate-unit', hostId: 'host-unit' });
+  const gate = state.beginCancellation(session, 5_000);
+  assert.equal(state.beginCancellation(session, 5_000), gate, 'one gate per session, not one per caller');
+
+  let released = false;
+  const waiter = state.waitForCancellation(session).then(() => {
+    released = true;
+  });
+  await waitMs(20);
+  assert.equal(released, false, 'the waiter must block while the gate is armed');
+  gate.settle();
+  await waiter;
+  assert.equal(session.cancelling, null, 'settling the gate clears the cancelling state');
+
+  // The bounded grace opens the gate without an explicit settlement.
+  state.beginCancellation(session, 30);
+  assert.equal(session.cancelling !== null, true);
+  await state.waitForCancellation(session);
+  assert.equal(session.cancelling, null);
+
+  assert.equal(
+    isDshSessionActiveError(new Error('DSH ACP session/prompt failed: Invalid params: session is already active: abc')),
+    true,
+  );
+  assert.equal(isDshSessionActiveError(new Error('some other failure')), false);
+});
+
+test('dsh cancelling gate: a timed-out turn keeps the conversation closed until the agent finishes cancelling', async () => {
+  process.env.DSH_ACP_CANCEL_GRACE_MS = '1200';
+  process.env.DSH_ACP_CANCELLED_PROMPT_RETRY_DELAY_MS = '50';
+  try {
+    const appSessionId = 'dsh-cancel-timeout';
+    const rig = await createAcpRig({
+      appSessionId,
+      requestTimeoutMs: 1_000,
+      cancelDelayMs: 300,
+    });
+    try {
+      const firstWriter = createCapturedWriter();
+      await rig.driver.run(
+        appSessionId,
+        { command: '[wait-for-cancel] hold the turn', options: { cwd: rig.sandbox.dir } },
+        firstWriter.writer,
+        ACP_TEST_CONTEXT,
+      );
+      const errorFrame = firstWriter.frames.find((frame) => frame.kind === 'error');
+      assert.ok(errorFrame, 'the first turn must report its timeout');
+      assert.equal(errorFrame.code, DSH_ACP_TIMEOUT_CODE);
+      assert.equal(
+        rig.driver.readSession(appSessionId).cancelling,
+        true,
+        'a timed-out turn must leave the conversation in the cancelling state',
+      );
+
+      // Dispatch the next turn immediately: the agent is 300 ms away from
+      // finishing the cancel. The gate — not luck — must hold its prompt back.
+      const secondWriter = createCapturedWriter();
+      await rig.driver.run(
+        appSessionId,
+        { command: 'Say exactly: after timeout', options: { cwd: rig.sandbox.dir } },
+        secondWriter.writer,
+        ACP_TEST_CONTEXT,
+      );
+
+      // The fake's cancellation always completes (it is delayed, not absent);
+      // wait for it so the ordering assertion below is about WHICH happened
+      // first, not about whether the log had caught up yet.
+      await waitUntil(async () => (
+        (await readJsonLines(rig.eventLog)).some((event) => event.event === 'cancel-complete')
+      ), 'the fake cancellation to complete', 3_000);
+      const events = await readJsonLines(rig.eventLog);
+      const arrived = events
+        .map((event, index) => ({ event, index }))
+        .filter(({ event }) => event.event === 'prompt-arrived')
+        .map(({ index }) => index);
+      const cancelComplete = events.findIndex((event) => event.event === 'cancel-complete');
+      assert.ok(cancelComplete >= 0, 'the fake must record when its cancellation completed');
+      assert.equal(
+        events.filter((event) => event.event === 'prompt-rejected-cancelling').length,
+        0,
+        'the serialized prompt must never meet the "already active" refusal',
+      );
+      assert.equal(arrived.length, 2, 'one accepted prompt for each turn');
+      assert.ok(
+        arrived[1]! > cancelComplete,
+        'the second session/prompt must be written AFTER the agent completed the cancel',
+      );
+
+      assert.equal(
+        rig.driver.readSession(appSessionId).cancelling,
+        false,
+        'the gate must be released once the agent finished cancelling',
+      );
+      assert.equal(secondWriter.frames.filter((frame) => frame.kind === 'complete').length, 1);
+      assert.equal(secondWriter.frames.filter((frame) => frame.kind === 'stream_end').length, 1);
+      assert.equal(secondWriter.frames.filter((frame) => frame.kind === 'error').length, 0);
+      assert.equal(
+        secondWriter.frames.find((frame) => frame.kind === 'complete')?.aborted,
+        false,
+        'the turn after a cancellation must run normally',
+      );
+    } finally {
+      await rig.dispose();
+    }
+  } finally {
+    delete process.env.DSH_ACP_CANCEL_GRACE_MS;
+    delete process.env.DSH_ACP_CANCELLED_PROMPT_RETRY_DELAY_MS;
+  }
+});
+
+test('dsh cancelling gate: a prompt refused while cancelling is retried exactly once', async () => {
+  process.env.DSH_ACP_CANCELLED_PROMPT_RETRY_DELAY_MS = '50';
+  try {
+    const appSessionId = 'dsh-cancel-retry';
+    const rig = await createAcpRig({ appSessionId, requestTimeoutMs: 10_000 });
+    try {
+      const writer = createCapturedWriter();
+      await rig.driver.run(
+        appSessionId,
+        { command: 'Say exactly: FAKE_DSH_REJECT_ONCE', options: { cwd: rig.sandbox.dir } },
+        writer.writer,
+        ACP_TEST_CONTEXT,
+      );
+
+      const events = await readJsonLines(rig.eventLog);
+      const rejected = events.filter((event) => event.event === 'prompt-rejected-cancelling');
+      assert.equal(rejected.length, 1, 'the driver must retry exactly once after the refusal');
+      assert.equal(rejected[0]?.once, true, 'the refusal is the deterministic retry arm');
+
+      const frames = await readJsonLines(rig.frameLog);
+      assert.equal(
+        frames.filter((frame) => frame.method === 'session/prompt').length,
+        2,
+        'the turn must be written exactly twice: the refused attempt and its one retry',
+      );
+      assert.equal(writer.frames.filter((frame) => frame.kind === 'complete').length, 1);
+      assert.equal(writer.frames.filter((frame) => frame.kind === 'stream_end').length, 1);
+      assert.equal(writer.frames.filter((frame) => frame.kind === 'error').length, 0);
+      assert.equal(
+        writer.frames.find((frame) => frame.kind === 'complete')?.aborted,
+        false,
+        'the retried turn must finish normally',
+      );
+    } finally {
+      await rig.dispose();
+    }
+  } finally {
+    delete process.env.DSH_ACP_CANCELLED_PROMPT_RETRY_DELAY_MS;
+  }
+});
+
+test('dsh cancelling gate: a normal abort settles cancelled, keeps the process, and the next turn runs', async () => {
+  process.env.DSH_ACP_CANCEL_GRACE_MS = '1200';
+  try {
+    const appSessionId = 'dsh-cancel-abort';
+    const rig = await createAcpRig({
+      appSessionId,
+      requestTimeoutMs: 10_000,
+      interruptGraceMs: 1_000,
+      cancelDelayMs: 300,
+    });
+    try {
+      const slowWriter = createCapturedWriter();
+      const slowRun = rig.driver.run(
+        appSessionId,
+        { command: '[wait-for-cancel] hold this turn', options: { cwd: rig.sandbox.dir } },
+        slowWriter.writer,
+        ACP_TEST_CONTEXT,
+      );
+      await waitUntil(async () => (
+        (await readJsonLines(rig.frameLog)).some((frame) => frame.method === 'session/prompt')
+      ), 'the held prompt to reach the agent');
+
+      const pid = rig.host.pid;
+      assert.ok(typeof pid === 'number' && Number.isInteger(pid), 'the host must own a live pid');
+
+      assert.equal(await rig.driver.interrupt(rig.host, appSessionId), true);
+      await slowRun;
+      assert.equal(
+        slowWriter.frames.find((frame) => frame.kind === 'complete')?.aborted,
+        true,
+        'the aborted turn settles as cancelled',
+      );
+      assert.equal(processAlive(pid), true, 'the cancel must not replace the process');
+      assert.equal(rig.host.pid, pid, 'the next turn runs on the same process');
+
+      const afterWriter = createCapturedWriter();
+      await rig.driver.run(
+        appSessionId,
+        { command: 'Say exactly: after abort', options: { cwd: rig.sandbox.dir } },
+        afterWriter.writer,
+        ACP_TEST_CONTEXT,
+      );
+      assert.equal(
+        afterWriter.frames.find((frame) => frame.kind === 'complete')?.aborted,
+        false,
+        'the turn after an abort must finish normally',
+      );
+      assert.equal(rig.driver.readSession(appSessionId).cancelling, false);
+      assert.equal(processAlive(pid), true);
+      assert.equal(
+        (await readJsonLines(rig.eventLog)).filter((event) => event.event === 'prompt-rejected-cancelling').length,
+        0,
+        'a normal abort must not leave a refusal for the next prompt',
+      );
+
+      await rig.driver.closeHost(rig.host, 'user');
+      await waitForGroupGone(pid);
+      assert.equal(groupAlive(pid), false, 'closeHost must leave no process-group member');
+    } finally {
+      await rig.dispose();
+    }
+  } finally {
+    delete process.env.DSH_ACP_CANCEL_GRACE_MS;
   }
 });

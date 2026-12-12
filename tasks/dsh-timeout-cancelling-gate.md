@@ -1,7 +1,7 @@
 ---
 id: dsh-timeout-cancelling-gate
 title: DSH 超时/取消后串行化下一轮，避免 "session is already active"
-status: ready
+status: done
 labels:
   - gap
   - defect
