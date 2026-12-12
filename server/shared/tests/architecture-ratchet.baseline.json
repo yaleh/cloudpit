@@ -18,10 +18,6 @@
     "server/modules/mcp-gateway/tools/read/mcp-changes.ts": 1377,
     "server/modules/mcp-gateway/tools/read/mcp-gateway.read-tools.ts": 1766,
     "server/modules/mcp-gateway/tools/read/mcp-session-search.ts": 826,
-    "server/modules/providers/list/claude/claude-host-driver.provider.ts": 5896,
-    "server/modules/providers/list/claude/claude-resident-lifecycle-outcome-handlers.ts": 1256,
-    "server/modules/providers/list/claude/claude-runtime.provider.ts": 2433,
-    "server/modules/providers/list/claude/claude-sessions.provider.ts": 1838,
     "server/modules/providers/list/codebuddy/host/codebuddy-host-driver.ts": 1217,
     "server/modules/providers/list/codex/host/codex-host-driver.provider.ts": 919,
     "server/modules/providers/list/codex/sessions/codex-sessions.provider.ts": 2361,
@@ -86,7 +82,9 @@
     "server/modules/providers/services/provider-models.service.ts": 994,
     "server/modules/providers/list/dsh/acp/driver.ts": 841,
     "server/shared/types/provider-launch.ts": 838,
-    "src/modules/ui-scenario/scenarioSurface.ts": 802
+    "src/modules/ui-scenario/scenarioSurface.ts": 802,
+    "server/modules/providers/list/claude/host-driver/claude-host-driver.provider.ts": 1193,
+    "server/modules/providers/list/claude/host-driver/claude-resident-lifecycle-outcome-handlers.ts": 1254
   },
   "moduleMutableState": {
     "server/index.ts": 1,
@@ -113,9 +111,6 @@
     "server/modules/observation/producers/project-truth.ts": 1,
     "server/modules/observation/session-digest/session-digest-llm.ts": 1,
     "server/modules/observation/view-events.service.ts": 1,
-    "server/modules/providers/list/claude/claude-host-driver.provider.ts": 1,
-    "server/modules/providers/list/claude/claude-runtime.provider.ts": 5,
-    "server/modules/providers/list/claude/claude-sessions.provider.ts": 1,
     "server/modules/providers/list/codex/host/codex-runtime.provider.ts": 1,
     "server/modules/providers/list/codex/sessions/codex-sessions.provider.ts": 1,
     "server/modules/providers/services/claude-activity-lease-deriver.service.ts": 1,
@@ -201,7 +196,9 @@
     "server/modules/voice-realtime/connection/voice-realtime-transport-errors.ts": 1,
     "server/modules/websocket/services/dispatch/chat-control.service.ts": 1,
     "server/modules/websocket/services/dispatch/chat-websocket.service.ts": 2,
-    "server/modules/websocket/services/ui/shell-websocket.service.ts": 1
+    "server/modules/websocket/services/ui/shell-websocket.service.ts": 1,
+    "server/modules/providers/list/claude/host-driver/host-types.ts": 1,
+    "server/modules/providers/list/claude/runtime/approvals.ts": 1
   },
   "hookStateHeavy": {
     "src/modules/chat-session/hooks/useChatSessionState.ts": 52,

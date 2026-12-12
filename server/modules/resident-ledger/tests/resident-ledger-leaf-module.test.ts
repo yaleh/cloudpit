@@ -85,7 +85,7 @@ const BARREL_SPECIFIER = '@/modules/resident-ledger/index.js';
 const BARREL_RESOLVED = `${MODULE_REL}/index.ts`;
 
 /** The driver, as the scanner spells it, and the legacy path AC-395 left behind. */
-const DRIVER_REL = 'modules/providers/list/claude/claude-host-driver.provider.ts';
+const DRIVER_REL = 'modules/providers/list/claude/host-driver/claude-host-driver.provider.ts';
 const DRIVER_FILE = path.join(SERVER_DIR, DRIVER_REL);
 const LEGACY_REL = 'modules/providers/list/claude/claude-resident-ledger.ts';
 const LEGACY_FILE = path.join(SERVER_DIR, LEGACY_REL);

@@ -57,8 +57,8 @@ Regroup the remaining top-level service files into the existing services/session
 - L_G server-import-cycle-budget: cycles=0 directorySccs=0 files=824 staticEdges=3304 dynamicEdges=6 nodes=124
 - L_G archguard: rootFiles=13 rootEntities=14 rootFanOut=120 rootFanIn=2
 
-**复跑命令（本任务 worktree，最终树 `bb83379c9`）**：
-- `./node_modules/.bin/tsx --tsconfig server/tsconfig.json --test server/shared/tests/server-import-cycle-budget.test.ts server/shared/tests/architecture-ratchet.test.ts` → 22/22 pass，目录级 `sccs=[]`、`[ac394] nodes=124`。
+**复跑命令（本任务 worktree）**：
+- `./node_modules/.bin/tsx --tsconfig server/tsconfig.json --test server/shared/tests/server-import-cycle-budget.test.ts server/shared/tests/architecture-ratchet.test.ts` → 22/22 pass，目录级 `sccs=[]`。
 - `./node_modules/.bin/tsc --noEmit -p server/tsconfig.json`、`-p tsconfig.json`、`-p scripts/tsconfig.json` → 均 exit 0。
 - `./node_modules/.bin/tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test --test-concurrency=8 server/modules/providers/tests/*.test.ts server/modules/providers/list/opencode/opencode-runtime.provider.test.js` → tests 1253 / pass 1246 / fail 0 / skipped 7（含搬家后全部 session/watcher/synchronizer/runtime 用例）。
 - archguard：`node /home/yale/.claude/plugins/npm-cache/node_modules/@yalehwang/archguard/dist/cli/index.js analyze --lang typescript --sources server --work-dir <外部> --diagrams package --format json` 后 `query --arch-dir <外部> --package-stats 2 --format json`；BEFORE 对 `git archive HEAD server` 的干净副本取，AFTER 对最终树取，读数见上。
@@ -75,6 +75,7 @@ Regroup the remaining top-level service files into the existing services/session
 - `server/modules/providers/index.ts`
 - `server/modules/providers/provider.routes.ts`
 - `server/modules/providers/list/claude/claude-sessions.provider.ts`
+- `server/modules/providers/list/claude/sessions/transcript.ts`
 - `server/modules/providers/services/provider-runtime.service.ts`
 - `server/modules/providers/services/sessions/index.ts`
 - `server/modules/providers/services/sessions/sessions.service.ts` (new)
@@ -86,6 +87,7 @@ Regroup the remaining top-level service files into the existing services/session
 - `server/modules/providers/services/sessions/journal-change-coalescer.ts` (new)
 - `server/modules/providers/services/runtime/provider-session-id.ts` (new)
 - `server/modules/providers/services/runtime/session-history-cache.service.ts` (new)
+- `server/modules/mcp-gateway/tests/mcp-session-search-pruning.test.ts`
 - `server/modules/providers/tests/agy-interrupted-tool.test.ts`
 - `server/modules/providers/tests/agy-read-facets.test.ts`
 - `server/modules/providers/tests/claude-session-name-authority.test.ts`
@@ -108,10 +110,8 @@ Regroup the remaining top-level service files into the existing services/session
 
 ## Blocker
 
-**2026-12-12T16:51:55.549Z — worker 未落地（exited-not-landed）**
+**2026-12-12T17:24:35.732Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=merge-develop: Auto-merging server/shared/tests/architecture-ratchet.baseline.json
-CONFLICT (content): Merge conflict in server/shared/tests/architecture-ratchet.baseline.json
-Automatic merge failed; fix conflicts and then commit the result.
+- 未落地原因：step=suite: __PERFILE__ duration_ms=2789 server/modules/mcp-gateway/tests/mcp-session-search-pruning.test.ts passed=false end_ms=1797096089817 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/mcp-gateway/tests/mcp-session-search-pruning.test.ts,server/modules/mcp-gateway/tests/mcp-session-search-pruning.test.ts changed=-]
 - run_id：wk-prod-anchor
-- session_id：ccdffc61-c6c1-460a-bb16-ab3c7920fa49
+- session_id：59eb8b6d-16af-49db-bfd3-011cba05d219
