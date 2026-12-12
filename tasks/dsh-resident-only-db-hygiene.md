@@ -39,14 +39,15 @@ extra: {}
 
 实现（分支 `task/dsh-resident-only-db-hygiene`）：
 
-- 新叶模块 `dsh-session-hygiene.ts` 拥有三件事：`auditDshSessionHygiene`（守卫断言：无残留行才 ok）、`cleanDshResidentOnlySessions`（一个事务里删除无 journal 的 `provider_session_id = session_id` 壳、把有 journal 的 per-run 行改为 resident）、以及创建守卫（discovery 行必须有 owner 与 ACP provider id；app/discovery/fork 写入一律 resident，per-run 请求被纠正并打 `[DSH hygiene]` 读数；fork 不得把 app id 当作 provider id）。
+- 新叶模块 `dsh-session-hygiene.ts` 拥有三件事：`auditDshSessionHygiene`（守卫断言：无残留行才 ok）、`cleanDshResidentOnlySessions`（一个事务里删除无 journal 的 `provider_session_id = session_id` 壳、把有 journal 的 per-run 行改为 resident）、以及创建守卫（discovery 行必须有 ACP provider id，且 **owner 或 journal 至少其一**；app/fork 写入一律 resident，per-run 请求被纠正并打 `[DSH hygiene]` 读数；fork 不得把 app id 当作 provider id）。
 - `migrations.ts` 在 lifecycle 列之后注册清理；`sessions.db.ts` 的三条插入路径接上守卫。
+- 非 DSH 的 discovery INSERT 现在显式写 `lifecycle_mode` 列，故用 `COALESCE(@lifecycleMode, 'per-run')` 保留列默认值（否则会把 NULL 写进去，`chat-edit-preparation` 的 per-run 读数变 null）。
 
 机械验证（全部实跑，worktree 内）：
 
 - `server/modules/database/tests/dsh-resident-only-db-hygiene.test.ts`：3/3 pass。覆盖迁移清理、sidebar 读取、fetchHistory 404、负控制（恢复残留行后 `audit.ok=false`）、创建守卫正负臂、Claude/codebuddy/agy 行不受影响。
 - 相邻套件 `sessions.db.integration`、`sessions-provider-mapping`、`migrations-ensure-columns`、`sessions.service`、`launch-profiles-drop-migration`、`session-binding-consistency`：50/50 pass。
-- `architecture-ratchet` 6/6 pass（sessions.db.ts 1615 ≤ 基线 1617，其余两文件未增行）。
+- `architecture-ratchet` 22/22 pass（sessions.db.ts 1617 ≤ 基线 1617，其余两文件未增行）。
 - `server-import-cycle-budget` 16/16 pass（新模块零出边，未新增文件级环）。
 - `tsc --noEmit -p server/tsconfig.json` 与 `oxlint`（改动文件）均无输出。
 
@@ -58,14 +59,22 @@ DoD 读数（对 live `~/.cloudpit/auth.db` 的**副本**跑真实 `initializeDa
 - 兄弟 provider 计数不变（agy 129 resident + 2 null、claude 7803 per-run + 552 resident、codebuddy 12 per-run + 135 resident、codex 595 per-run + 59 resident）。
 - sidebar 证明走机械判据：清理后 `getSessionsByProjectPath` 与 `fetchHistory('dsh-ghost-a')`（SESSION_NOT_FOUND）在测试中断言；未另起隔离 UI 实例，故本记录不含页面截图（DoD 的查询读数已给出）。
 
+修复轮（2026-12-12，suite 红后重验证）：
+
+- 全量 suite 曾额外红两条与 delta 相邻的既有测试：`dsh-transcript-history.test.ts`（新 owner 守卫拒绝了合法的无 owner 但有 journal 的 discovery 行）与 `chat-edit-preparation.test.ts`（discovery INSERT 显式写 `lifecycle_mode=NULL` 覆盖了列默认 `per-run`）。
+- 修正：守卫改为「owner 或 journal 至少其一」（无 owner 且无 journal 才拒绝，错误码 `DSH_GHOST_ROW_REFUSED`），discovery INSERT 用 `COALESCE(@lifecycleMode, 'per-run')`。
+- 复跑：`dsh-transcript-history.test.ts` 8/8、`chat-edit-preparation.test.ts` 26/26、本任务测试 3/3 全绿；`tsc` 与 `oxlint` 无输出。
+
 ADR-007 暗轴读数：
 
 - L_G server-import-cycle-budget: newFileCycles=0 (16/16 pass; 新模块零 import 出边)
+- L_D server-import-cycle-budget: dirEdges=0 (同上，未新增目录边)
 
 ## Blocker
 
 **2026-12-12T06:00:03.290Z — worker 未落地（exited-not-landed）**
 
 - 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts:   AssertionError [ERR_ASSERTION]: the frame's title must be the transcript's own newest title byte for byte (frame=null transcript="镜像延迟标题 4db38db1 latency title") [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/websocket/tests/chat-edit-preparation.test.ts,server/modules/providers/tests/dsh-transcript-history.test.ts,server/modules/websocket/tests/chat-edit-preparation.test.ts,server/modules/providers/tests/dsh-transcript-history.test.ts changed=server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts,server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts]
+- 该轮 added 的两条（dsh-transcript-history / chat-edit-preparation）已在后续修复轮修掉；其余三条 claude peer-name 测试在 develop 基线轮同样红，属既有基线红点。
 - run_id：wk-prod-anchor
 - session_id：3961f95d-de1c-4abf-b0a9-dc8eef9861d5

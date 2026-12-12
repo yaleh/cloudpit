@@ -149,12 +149,12 @@ test('a pristine tree passes the fake section, and the fake section touches no u
   );
 });
 
-test('AC1: dropping Restart=on-failure reds the default case, naming it and the actual argv', () => {
+test('AC1: dropping Restart=always reds the default case, naming it and the actual argv', () => {
   const stdout = afterMutation('restart-property-dropped', (root) => {
-    mutate(root, '--property=Restart=on-failure', '--property=Restart=no');
+    mutate(root, '--property=Restart=always', '--property=Restart=no');
   });
   const line = failLine(stdout, 'default');
-  assert.ok(line.includes('argv is missing: Restart=on-failure'), line);
+  assert.ok(line.includes('argv is missing: Restart=always'), line);
   assert.ok(line.includes('actual argv:'), `the verdict must carry the actual argv: ${line}`);
   assert.ok(line.includes('--property=Restart=no'), line);
 });
