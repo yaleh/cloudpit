@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-src-architecture-viewport-338-
 title: "architecture-analysis: scope 93e0a992: 18 files / 45 entities / 7,129
   lines, fanOut 338 — the highest in src — with PlantUmlGraph.tsx at 1,820 lines
   holding drawing, navigation and"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
