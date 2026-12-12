@@ -21,7 +21,7 @@ import type { AcpTransport } from './acp-transport.js';
  * forced into one shape.
  */
 
-export type AcpJsonRpcError = { code?: number; message?: string };
+export type AcpJsonRpcError = { code?: number; message?: string; data?: unknown };
 
 export type AcpInboundFrame = {
   id?: number | string | null;
@@ -52,6 +52,13 @@ export type AcpConnectionBaseOptions<Launch> = {
   providerName: string;
   /** Upper-case error-code prefix (`AGY`, `CODEBUDDY`). */
   errorCodePrefix: string;
+  /**
+   * The subject of the close/unusable sentences; defaults to
+   * `${providerName} ACP connection`. A learner whose public surface calls the
+   * same object a host (`DSH ACP host`) passes that noun so the sentences it
+   * emitted before the extraction stay verbatim.
+   */
+  connectionLabel?: string;
   createTransport: (launch: Launch) => AcpTransport;
   launch: Launch;
   requestTimeoutMs: number;
@@ -71,6 +78,7 @@ export abstract class AcpConnectionBase<
 > {
   protected readonly providerName: string;
   protected readonly errorCodePrefix: string;
+  protected readonly connectionLabel: string;
   protected readonly createTransport: (launch: Launch) => AcpTransport;
   protected readonly launch: Launch;
   protected readonly requestTimeoutMs: number;
@@ -88,6 +96,7 @@ export abstract class AcpConnectionBase<
   protected constructor(options: AcpConnectionBaseOptions<Launch>) {
     this.providerName = options.providerName;
     this.errorCodePrefix = options.errorCodePrefix;
+    this.connectionLabel = options.connectionLabel ?? `${options.providerName} ACP connection`;
     this.createTransport = options.createTransport;
     this.launch = options.launch;
     this.requestTimeoutMs = options.requestTimeoutMs;
@@ -180,9 +189,25 @@ export abstract class AcpConnectionBase<
     }
     this.closed = true;
     this.failPending(this.connectionWasClosedError());
+    await this.terminateTransport();
+  }
+
+  /**
+   * Ends the transport and drops the reference.
+   *
+   * A learner whose public stop reports the process-group reading overrides
+   * this to keep what the transport returned (`stopReading`); the base itself
+   * has no use for the reading and discards it.
+   */
+  protected async terminateTransport(): Promise<void> {
+    await this.takeTransport()?.terminate();
+  }
+
+  /** Detaches and returns the transport, so an override can keep its stop reading. */
+  protected takeTransport(): AcpTransport | null {
     const transport = this.transport;
     this.transport = null;
-    await transport?.terminate();
+    return transport;
   }
 
   protected requireUsable(): void {
@@ -298,14 +323,14 @@ export abstract class AcpConnectionBase<
   protected abstract abandonPending(pending: Pending, error: Error): void;
 
   private connectionClosedError(): AppError {
-    return new AppError(`${this.providerName} ACP connection is closed.`, {
+    return new AppError(`${this.connectionLabel} is closed.`, {
       code: `${this.errorCodePrefix}_ACP_CLOSED`,
       statusCode: 409,
     });
   }
 
   private connectionWasClosedError(): AppError {
-    return new AppError(`${this.providerName} ACP connection was closed.`, {
+    return new AppError(`${this.connectionLabel} was closed.`, {
       code: `${this.errorCodePrefix}_ACP_CLOSED`,
       statusCode: 409,
     });

@@ -29,6 +29,7 @@ import {
   isDshAcpCwdMismatch,
   prepareDshAcpLaunch,
   type DshAcpProfileSnapshot,
+  type DshAcpRequestHooks,
   type DshPermissionDecision,
   type DshPermissionResponder,
 } from './host.js';
@@ -37,6 +38,7 @@ import {
   createDshPermissionResolvedMessage,
   normalizeDshAcpUpdate,
 } from './normalizer.js';
+import { DshLateTurnRegistry, cancelTimedOutPrompt, settleLateReplyForTurn } from './late-reply.js';
 import type { DshAcpPermissionRequest } from './permission-bridge.js';
 import {
   DEFAULT_CLOSE_REQUEST_MS,
@@ -132,6 +134,8 @@ export class DshHostDriver implements IProviderHostDriver {
   private readonly hostIdByAppSession = new Map<string, string>();
   private readonly createdSessionIds = new Set<string>();
   private readonly closedHostIds = new Set<string>();
+  /** Timed-out turns whose agent has not yet sent its terminal reply. */
+  private readonly lateTurns = new DshLateTurnRegistry();
 
   constructor(options: DshHostDriverOptions) {
     this.dshHome = options.dshHome;
@@ -404,6 +408,7 @@ export class DshHostDriver implements IProviderHostDriver {
     }
     this.sessions.remove(appSessionId);
     this.hostIdByAppSession.delete(appSessionId);
+    this.lateTurns.clear(appSessionId);
   }
 
   /** Ends the conversation(s) and the process group; bound is the configured grace. */
@@ -429,6 +434,7 @@ export class DshHostDriver implements IProviderHostDriver {
       }
       this.sessions.remove(session.appSessionId);
       this.hostIdByAppSession.delete(session.appSessionId);
+      this.lateTurns.clear(session.appSessionId);
     }
     await entry.process.stop();
   }
@@ -561,7 +567,14 @@ export class DshHostDriver implements IProviderHostDriver {
     try {
       const providerSessionId = await this.ensureProviderSession(entry.process, session, requestedCwd, writer);
       turnState.providerSessionId = providerSessionId;
-      this.requestPrompt(entry.process, session, providerSessionId, turn.command)
+      this.requestPrompt(entry.process, session, providerSessionId, turn.command, {
+        // The reply may land after the client window fired (a long turn, or the
+        // cancellation completing): it settles the late segment instead of
+        // being reported as an unknown id.
+        onLateReply: (settlement) =>
+          settleLateReplyForTurn(this.lateTurns, appSessionId, turnState, settlement,
+            () => this.sessions.get(appSessionId)?.cancelling?.settle()),
+      })
         .then((result) => {
           const stopReason = isRecord(result) ? readOptionalString(result.stopReason) ?? null : null;
           this.sessions.settleTurn(appSessionId, { stopReason, error: null });
@@ -572,13 +585,11 @@ export class DshHostDriver implements IProviderHostDriver {
           // gate BEFORE settling this turn so a dispatch already waiting on the
           // gate cannot slip its prompt into the cancelling window.
           if (error instanceof AppError && error.code === DSH_ACP_TIMEOUT_CODE) {
+            // The late segment must exist before the local settle.
+            this.lateTurns.begin(appSessionId, turnState);
             this.sessions.beginCancellation(session, this.cancelGraceMs);
             void this.permissions.settleSession(appSessionId);
-            try {
-              entry.process.notify('session/cancel', { sessionId: providerSessionId });
-            } catch {
-              // The process may have gone; the exit path settles the turn.
-            }
+            cancelTimedOutPrompt(entry.process, providerSessionId);
           }
           this.sessions.settleTurn(appSessionId, { stopReason: null, error: turnFailure(error) });
         });
@@ -635,13 +646,14 @@ export class DshHostDriver implements IProviderHostDriver {
     session: DshResidentSession,
     providerSessionId: string,
     command: string,
+    hooks?: DshAcpRequestHooks,
   ): Promise<unknown> {
     await this.sessions.waitForCancellation(session);
     try {
       return await process.request('session/prompt', {
         sessionId: providerSessionId,
         prompt: [{ type: 'text', text: command }],
-      });
+      }, undefined, hooks);
     } catch (error) {
       if (!isDshSessionActiveError(error)) throw error;
       await this.sessions.waitForCancellation(session);
@@ -649,7 +661,7 @@ export class DshHostDriver implements IProviderHostDriver {
       return process.request('session/prompt', {
         sessionId: providerSessionId,
         prompt: [{ type: 'text', text: command }],
-      });
+      }, undefined, hooks);
     }
   }
 
@@ -765,18 +777,22 @@ export class DshHostDriver implements IProviderHostDriver {
     const session = this.sessions.forProviderSessionId(params.sessionId);
     if (!session || session.hostId !== hostId) return;
     const turn = session.activeTurn;
-    if (!turn?.writer) return;
+    // A timed-out turn's agent may keep working: its updates go to the late block.
+    const late = turn ? null : this.lateTurns.current(session.appSessionId);
+    const writer = turn?.writer ?? late?.writer ?? null;
+    const blockKey = turn?.blockKey ?? late?.blockKey;
+    if (!writer || !blockKey) return;
 
     const messages = normalizeDshAcpUpdate(params.update, {
       sessionId: session.appSessionId,
-      blockKey: turn.blockKey,
+      blockKey,
       onDropped: (kind) => {
         // The kind name only; never the frame body.
         console.debug('[DshAcpNormalize] Dropping unmapped session/update', kind);
       },
     });
     for (const message of messages) {
-      turn.writer.send(message);
+      writer.send(message);
     }
     if (messages.length > 0) {
       this.hosts.get(hostId)?.sink?.activity(session.appSessionId);
@@ -789,6 +805,7 @@ export class DshHostDriver implements IProviderHostDriver {
         stopReason: null,
         error: { message: `DSH ACP process exited (${reason}).` },
       });
+      this.lateTurns.clear(session.appSessionId);
     }
     // The wire is gone, so every outstanding approval is a cancellation; the
     // waits must not stay armed until their timeout.

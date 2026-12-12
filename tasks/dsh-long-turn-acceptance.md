@@ -50,13 +50,20 @@ goal_ac: ""
 ### 真实 app 臂（`docs/evidence/dsh-long-turn-acceptance/readings.json`）
 
 1. **长回合不被 120s 误杀**：7 个独立 `sleep 20 && echo STEP_n` bash 调用 + 900 词长文，`progress.wallMs=185071`（>120000），`errorFrames=0`，`oneHundredTwentySecondTimeoutFrames=0`，`updateFrames=36`，相邻 WS 帧最大间隔 `maxFrameGapMs=5002`（< 30000 idle 窗口），marker 可见 → `01-progress-outlives-120s.png`。
-2. **静默 idle 可见错误 + 进程存活 + 下一轮正常**：`sleep 45` 回合在 `elapsedMs=34417` 得到 `kind:error`/`code:"DSH_ACP_REQUEST_TIMEOUT"`，紧随 `kind:complete, exitCode:1`；host pid `processAlive=true`；下一轮 `NEXT_OK_650b7602` 在同一 pid 上成功（`errorFramesAdded=0`、`completeSuccessFrames=1`）→ `02-idle-error-visible.png`、`03-next-turn-after-idle.png`。
+2. **静默 idle 可见错误 + 进程存活 + 下一轮正常**：`sleep 45` 回合在 `elapsedMs=34417` 得到 `kind:error`/`code:"DSH_ACP_REQUEST_TIMEOUT"`，紧随 `kind:complete, exitCode=1`；host pid `processAlive=true`；下一轮 `NEXT_OK_650b7602` 在同一 pid 上成功（`errorFramesAdded=0`、`completeSuccessFrames=1`）→ `02-idle-error-visible.png`、`03-next-turn-after-idle.png`。
 3. **busy 输入**：第一轮未结束时提交 `BUSY_SECOND_650b7602`；DSH journal 中该 marker 出现 **0** 次（第二个 prompt 从未到达模型），草稿镜像保留其内容（`draftMirror.entry.text`），未标为已发送。
+
+### merge develop 后复验（2026-12-12，CLI 2.1.346）
+
+上一轮 fan-in 的三条 claude-name 判据红是**旧断言**造成的假红：`gap-baseline-red-claude-peer-name-namesource-auto-drift` 已在 develop 提交 `cdddf1b04` 把断言改到 CLI 2.1.346 的实测行为。本任务 merge develop（含该修复）后：
+
+- `claude-peer-name-title-guard` / `claude-peer-name-follows-ai-title` / `claude-resident-name-mirror-latency` 三条判据 `tests 3 / pass 3 / fail 0`，exit 0。
+- 本任务自己的 `dsh-*.test.ts`（含新落地的兄弟 dsh 任务）`tests 87 / pass 86 / fail 0 / skipped 1`（唯一 skip = 真实 app 臂，需 `DSH_ACCEPTANCE=1`，证据见上）。
 
 ## ADR-007 dark axis
 
 - L_D archguard: cycles=3, files=812, resolvedEdges=2778, sccs=[6,3,2]
-- L_G server-import-cycle-budget: cycles=3, serverFiles=812, resolvedEdges=2778, unresolvedInternal=17/19, nonLiteralDynamic=2
+- L_G server-import-cycle-budget: cycles=3, serverFiles=817, resolvedEdges=2792, unresolvedInternal=17/19, nonLiteralDynamic=2（merge develop 后复测）
 
 ## Touches
 
@@ -89,5 +96,6 @@ goal_ac: ""
 **2026-12-12T07:03:17.211Z — worker 未落地（exited-not-landed）**
 
 - 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts:   AssertionError [ERR_ASSERTION]: the frame's title must be the transcript's own newest title byte for byte (frame=null transcript="镜像延迟标题 9fe2ed82 latency title") [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts,server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts]
+- 根因已定位：develop `cdddf1b04` 已把这三条断言改到 CLI 2.1.346；本分支 merge develop 后三条 3/3 绿（见 Evidence「merge develop 后复验」）。
 - run_id：wk-prod-anchor
 - session_id：d520df29-ebc8-4883-941e-d8f0da2bca8d

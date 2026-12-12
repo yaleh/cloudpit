@@ -446,6 +446,26 @@ const runPrompt = async (session, params) => {
     const outcome = reply.result?.outcome;
     const allowed = outcome?.outcome === 'selected' && outcome?.optionId === 'allow-once';
 
+    // A prompt marked `[late-answer]` keeps working past the client's window and
+    // answers anyway: a test double for an agent that was already past a
+    // tool-call's cancellation point when the client timed out (the measured
+    // incident: the client stopped waiting at 120s, the agent finished at 242s).
+    // The cancel notification is deliberately ignored in this mode.
+    if (promptText.includes('[late-answer]')) {
+      const lateAnswerDelayMs = Number(process.env.FAKE_DSH_LATE_ANSWER_MS ?? '700');
+      await delay(Number.isFinite(lateAnswerDelayMs) && lateAnswerDelayMs >= 0 ? lateAnswerDelayMs : 700);
+      emitUpdate(session, {
+        sessionUpdate: 'agent_message_chunk',
+        messageId: `msg-late-${session.id.slice(-4)}`,
+        content: { type: 'text', text: `late answer: ${promptText}` },
+      });
+      appendSessionEvents(session, [
+        { type: 'user/message', seq: 3, time: Date.now(), data: { content: promptText } },
+        { type: 'assistant/message', seq: 4, time: Date.now(), data: { content: `late answer: ${promptText}` } },
+      ]);
+      return { stopReason: 'end_turn' };
+    }
+
     // A prompt marked for cancellation stays in flight until the id-less
     // `session/cancel` notification arrives. This is a test double for a long
     // tool call, not a claim about real turn timing.
@@ -475,7 +495,6 @@ const runPrompt = async (session, params) => {
       logEvent('cancel-complete', { sessionId: session.id });
       return { stopReason: 'cancelled' };
     }
-
     emitUpdate(session, {
       sessionUpdate: 'tool_call_update',
       toolCallId,

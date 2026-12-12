@@ -1,0 +1,4 @@
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{}}}
+{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"/data/home/yale/work/claudecodeui-worktrees/dsh-timeout-cancel-and-late-reply/tmp/dsh-late-reply-real/runs/long-turn/workspace","mcpServers":[]}}
+{"jsonrpc":"2.0","id":3,"method":"session/prompt","params":{"sessionId":"40ff3f75-1102-49e0-bb77-30dd7172359b","prompt":[{"type":"text","text":"Use the bash tool to run exactly this command and wait for it to finish: sleep 150; echo late-pong. Then reply with only the command output."}]}}
+{"jsonrpc":"2.0","method":"session/cancel","params":{"sessionId":"40ff3f75-1102-49e0-bb77-30dd7172359b"}}

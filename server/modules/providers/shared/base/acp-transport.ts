@@ -118,6 +118,12 @@ export type AcpTransport = {
   isAlive(): boolean;
   /** Ends the process group and releases its pipes. Idempotent; never reports an exit. */
   terminate(): Promise<void>;
+  /**
+   * The reading the last `terminate` produced, when this transport owns a
+   * process group. Absent on a transport that has no group to report (the
+   * in-process fakes), and `null` before the first stop.
+   */
+  stopReading?(): AcpStopResult | null;
 };
 
 /**
@@ -137,6 +143,7 @@ export function spawnAcpTransport(
   const exitHandlers = new Set<(reason: string) => void>();
   let terminating = false;
   let exited = false;
+  let lastStopReading: AcpStopResult | null = null;
 
   const reader = readline.createInterface({ input: proc.child.stdout });
   reader.on('line', (line: string) => {
@@ -197,7 +204,10 @@ export function spawnAcpTransport(
     },
     async terminate(): Promise<void> {
       terminating = true;
-      await proc.stop();
+      lastStopReading = await proc.stop();
+    },
+    stopReading(): AcpStopResult | null {
+      return lastStopReading;
     },
   };
 }
