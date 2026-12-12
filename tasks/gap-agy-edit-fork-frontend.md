@@ -1,0 +1,49 @@
+---
+id: gap-agy-edit-fork-frontend
+title: "agy edit-and-resend Phase 2 frontend: anchor every user row and prove
+  the real browser reload"
+status: todo
+labels:
+  - gap
+  - agy
+parent: null
+children: []
+extra:
+  schema: execution
+depends_on:
+  - gap-agy-edit-fork-projection
+---
+## Proposal
+Phase 2 的用户可达面：把 T3 的服务端 fork/投影能力接到 UI，并在真实 agy 1.5.30 上做浏览器级 DoD。
+
+- `AgySessionsProvider.fetchHistory` 给**所有** `USER_INPUT` 行附 `transcriptAnchorId = agy-user-<stepIndex>`；`SYSTEM_MESSAGE` 入站行仍然不附。T2 的“首条 anchor”限制在这里解除，`resolveEditAnchor` 已由 T3 泛化到上一轮。
+- `MessageComponent` 继续按“有 anchor → 编辑并重发；无 anchor → 编辑为新消息”二选一；T3 之后 agy 的每个 user 行都有 anchor，所以编辑入口对全部 user 行出现，as-new 只留给没有 anchor 的 provider/行。
+- 编辑失败（fork `-32602`、profile/auth、父 transcript 缺失、版本门不满足）时：草稿保留、显示可读错误、不发送普通 `chat.send`、不改绑定；服务端也必须保证没有 prompt 发出。
+- 首次编辑返回空会话后，派生标题/会话摘要按新的首条消息更新，不保留旧首条的标题。
+- E2E spec：真实 agy 3 轮 marker（ALPHA/BETA/GAMMA），编辑第 2 轮 → `chat.edit-send` → fork → 新 prompt 只回忆 ALPHA + 新 marker；reload 后前缀仍在、被编辑轮及其后消失；编辑第 1 轮 → 空会话；负控制：fake ACP 不广告 fork 时走 as-new/错误而不是假成功。
+- 注册 `e2e/agy-edit-and-resend.spec.ts` 到 `playwright.config.ts`，避免 spec 未注册时静默不跑。
+
+<!-- dedup-ref -->
+Related: T2（`gap-agy-edit-first-message`）建立了消息级双编辑入口；T3（`gap-agy-edit-fork-projection`）提供 fork/投影服务端。本任务只做“全行 anchor + 真实浏览器验收”，不重复 T2/T3 的服务端机制。
+
+## AC
+- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-edit-first-message.test.ts` exits 0（该文件由 T2 建立、本任务更新）：每个 `USER_INPUT` 行都有 `transcriptAnchorId`，`SYSTEM_MESSAGE` 入站行没有；首条仍返回 `resumeThroughId:null`。
+- [ ] `bash scripts/with-memory-cap.sh vitest run src/modules/chat/tests/agyEditAndResend.test.tsx src/modules/chat/tests/editAsNewFallbackWire.test.tsx` exits 0：有 anchor 的行只显示“编辑并重发”；无 anchor 的 provider/行只显示“编辑为新消息”；`chat.edit-send` 失败时草稿保留、错误可见、没有退化成 `chat.send`。
+- [ ] `npx playwright test e2e/agy-edit-and-resend.spec.ts` exits 0，覆盖：3 轮 marker 编辑第 2 轮；`chat.edit-send` 帧；reload 后前缀保留、被编辑轮及其后消失；编辑第 1 轮得到空会话；fake ACP 无 fork 的负控制。
+- [ ] `grep -n "agy-edit-and-resend" playwright.config.ts` exits 0，证明 spec 已注册而不是只存在于目录。
+- [ ] `npx tsc --noEmit -p tsconfig.json` exits 0。
+- [ ] 负控制：anchored edit 不发出 `chat.send`；fork 失败时没有 `session/prompt`、没有绑定变更、没有“成功截断”的 UI 状态。
+
+## DoD
+真实浏览器 + 真实 agy 1.5.30：每个 user 行都显示“编辑并重发”。编辑第 2 轮发出 `chat.edit-send`，服务端 fork 后只回忆前缀 marker + 新 marker；reload 显示前缀 + 新轮，且不显示被编辑轮及其后。编辑第 1 轮回到空会话。旧 conversation 在磁盘但已 retirement，侧栏不出现、服务重启后不被重新索引。附 WS 帧（`chat.edit-send`，无 `chat.send`）、ACP log 的 `session/fork` + `session/prompt`、fork source/retirement 行、reload 前后 transcript、失败路径的错误 UI。负控制附“无 fork 能力 → as-new/错误”。
+
+## Touches
+- server/modules/providers/list/agy/sessions/agy-sessions.provider.ts
+- src/modules/chat/ChatInterface.tsx
+- src/modules/chat/transcript/MessageComponent.tsx
+- src/modules/chat-composer/hooks/useChatComposerState.ts
+- src/modules/chat/tests/agyEditAndResend.test.tsx (new)
+- src/modules/chat/tests/editAsNewFallbackWire.test.tsx
+- e2e/agy-edit-and-resend.spec.ts (new)
+- playwright.config.ts
+- tasks/gap-agy-edit-fork-frontend.md
