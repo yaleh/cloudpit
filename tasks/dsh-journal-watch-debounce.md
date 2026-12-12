@@ -25,3 +25,11 @@ extra: {}
 ## DoD
 
 用 12:25 那种工具密集回合复现，贴去抖前后 watcher 事件计数、DB 写次数与 server.log 片段。
+
+## Touches
+
+- tasks/dsh-journal-watch-debounce.md
+- server/modules/providers/services/session-synchronizer.service.ts
+- server/modules/providers/services/sessions-watcher.service.ts
+- server/modules/providers/list/dsh/sessions/session-synchronizer.ts
+- server/modules/providers/tests/session-synchronizer-coalescing.test.ts
