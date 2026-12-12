@@ -2,7 +2,7 @@
 id: codebuddy-shared-approval-broker
 title: 三份 ACP 审批 broker 状态机收敛：codebuddy/agy/codex 共享
   pending/resolved/notifications 与 unattended/timeout 分支（后端）
-status: done
+status: ready
 labels:
   - gap
   - defect
@@ -12,6 +12,8 @@ extra:
   schema: execution
 depends_on: []
 ---
+> **RETREATED / 搁置（DoD 真实 app 审批验收证据缺失（当前 Evidence 只有单测/静态门，DoD 原文写明「仅单测绿不算完成」），按 done 语义重开：done→ready，交 worker 补跑真实 codebuddy + agy 的 allow/reject、无人值守与超时臂，并把 ACP 帧/CLI 日志/截图提交到 docs/evidence/codebuddy-shared-approval-broker/。剩余工作已追加到正文 ## DoD 剩余（真实 app 审批验收）。）**
+
 ## Proposal
 
 本任务只改 `server/` 下后端代码与后端判据，遵循 `.agents/skills/backend-module-standards`（`server/modules/providers/shared/base/` 作共享能力归处、跨模块只经 `index.ts`、共享类型/接口落 `server/shared/`、约 260 行棘轮按关注点拆 sibling 并由 factory + 注入 seam 组合、状态必须归有显式生命周期方法的 class/factory owner、不得在 `providers/list/` 外新增 provider-id 分支、第二份结构相同的实现出现时就抽公共部分而不是等第三份）。无前端改动。
@@ -42,11 +44,11 @@ depends_on: []
 
 ## AC
 
-- [x] 新增共享 owner 的精确判据（建议 `server/modules/providers/tests/shared-approval-broker.test.ts`）exit 0：断言 pending/resolved/notifications 只经 owner 命令写入、`settleSession`/`settleAll` 不挂起、重复 rpc id 不产生第二张卡、`unattended` 与 `timeout` 都有确定结局；负控制（临时删掉 timeout 分支）必须红并记录变异 diff。
-- [x] 三 provider 回归臂：`codebuddy-permission-bridge.test.ts`、`agy-permission-bridge.test.ts`、`codex-resident-approvals.test.ts`、`mcp-approvals.test.ts`、`chat-control-wiring.test.ts` 全绿；各自已测的 optionId / method / result 形状与 `decidedBy` 分类逐字不变。
-- [x] 策略对象臂：至少两个不同策略对象（如 agy 两选项 vs codebuddy 三选项）驱动同一个 owner，断言结果形状分别符合各自协议表，且共享层不含 provider-id 字面量（`grep` 静态断言）。
-- [x] 静态门：`grep -rnE "provider ===? '" server --include=*.ts` 无新增命中；`architecture-ratchet.test.ts` 与 `server-import-cycle-budget.test.ts` 全绿（新 leaf 目录须登记 manifest/pin）；无模块级 mutable binding；约 260 行棘轮无无记录上调；`npm run typecheck` exit 0。
-- [x] 收敛读数：在 Evidence 贴出三份 bridge 改动前后的行数/重复 Map 数对比，证明公共状态机确实只剩一份，而非又复制一份。
+- [ ] 新增共享 owner 的精确判据（建议 `server/modules/providers/tests/shared-approval-broker.test.ts`）exit 0：断言 pending/resolved/notifications 只经 owner 命令写入、`settleSession`/`settleAll` 不挂起、重复 rpc id 不产生第二张卡、`unattended` 与 `timeout` 都有确定结局；负控制（临时删掉 timeout 分支）必须红并记录变异 diff。
+- [ ] 三 provider 回归臂：`codebuddy-permission-bridge.test.ts`、`agy-permission-bridge.test.ts`、`codex-resident-approvals.test.ts`、`mcp-approvals.test.ts`、`chat-control-wiring.test.ts` 全绿；各自已测的 optionId / method / result 形状与 `decidedBy` 分类逐字不变。
+- [ ] 策略对象臂：至少两个不同策略对象（如 agy 两选项 vs codebuddy 三选项）驱动同一个 owner，断言结果形状分别符合各自协议表，且共享层不含 provider-id 字面量（`grep` 静态断言）。
+- [ ] 静态门：`grep -rnE "provider ===? '" server --include=*.ts` 无新增命中；`architecture-ratchet.test.ts` 与 `server-import-cycle-budget.test.ts` 全绿（新 leaf 目录须登记 manifest/pin）；无模块级 mutable binding；约 260 行棘轮无无记录上调；`npm run typecheck` exit 0。
+- [ ] 收敛读数：在 Evidence 贴出三份 bridge 改动前后的行数/重复 Map 数对比，证明公共状态机确实只剩一份，而非又复制一份。
 
 ## DoD
 
