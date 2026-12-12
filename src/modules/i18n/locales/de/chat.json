@@ -227,15 +227,7 @@
       "cursorEditor": "KI-Code-Editor",
       "google": "von Google"
     },
-    "readyPrompt": {
-      "claude": "Bereit, Claude mit {{model}} zu verwenden. Gib unten deine Nachricht ein.",
-      "cursor": "Bereit, Cursor mit {{model}} zu verwenden. Gib unten deine Nachricht ein.",
-      "codex": "Bereit, Codex mit {{model}} zu verwenden. Gib unten deine Nachricht ein.",
-      "default": "Wähl oben einen Anbieter, um zu beginnen",
-      "agy": "Bereit, {{provider}} mit {{model}} zu verwenden. Beginne unten mit der Eingabe deiner Nachricht.",
-      "codebuddy": "Bereit, CodeBuddy mit {{model}} zu verwenden. Gib unten deine Nachricht ein.",
-      "dsh": "Bereit, DeepSeek mit {{model}} zu verwenden. Gib unten deine Nachricht ein."
-    },
+    "readyPrompt": "Bereit, {{provider}} mit {{model}} zu verwenden. Gib unten deine Nachricht ein.",
     "pressToSearch": "Drücke <kbd>{{shortcut}}</kbd>, um Sitzungen, Dateien und Commits zu durchsuchen"
   },
   "session": {

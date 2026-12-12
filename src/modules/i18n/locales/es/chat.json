@@ -264,16 +264,7 @@
       "cursorEditor": "Editor de código con IA",
       "google": "de Google"
     },
-    "readyPrompt": {
-      "claude": "Listo para usar Claude con {{model}}. Escribe tu mensaje abajo.",
-      "cursor": "Listo para usar Cursor con {{model}}. Escribe tu mensaje abajo.",
-      "codex": "Listo para usar Codex con {{model}}. Escribe tu mensaje abajo.",
-      "opencode": "Listo para usar OpenCode con {{model}}. Escribe tu mensaje abajo.",
-      "default": "Selecciona un proveedor arriba para empezar",
-      "agy": "Listo para usar {{provider}} con {{model}}. Empieza a escribir tu mensaje abajo.",
-      "codebuddy": "Listo para usar CodeBuddy con {{model}}. Escribe tu mensaje abajo.",
-      "dsh": "Listo para usar DeepSeek con {{model}}. Escribe tu mensaje abajo."
-    },
+    "readyPrompt": "Listo para usar {{provider}} con {{model}}. Escribe tu mensaje abajo.",
     "pressToSearch": "Pulsa <kbd>{{shortcut}}</kbd> para buscar sesiones, archivos y commits"
   },
   "session": {

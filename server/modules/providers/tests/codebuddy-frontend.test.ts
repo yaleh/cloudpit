@@ -32,6 +32,8 @@ import { fileURLToPath } from 'node:url';
 
 import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
 
+import { type ReadyPromptChatPack, readReadyPrompt } from './helpers/ready-prompt-copy.js';
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../..');
 
@@ -188,24 +190,19 @@ test('(e) all 12 locale packs carry the display name and the seven mode labels',
       read(`src/modules/i18n/locales/${locale}/chat.json`),
     ) as {
       messageTypes?: Record<string, unknown>;
-      providerSelection?: { readyPrompt?: Record<string, unknown> };
       codex?: { modes?: Record<string, unknown> };
-    };
+    } & ReadyPromptChatPack;
 
     assert.equal(
       chat.messageTypes?.codebuddy,
       'CodeBuddy',
       `${locale}: messageTypes.codebuddy must name the provider`,
     );
-    assert.equal(
-      typeof chat.providerSelection?.readyPrompt?.codebuddy,
-      'string',
-      `${locale}: the ready prompt must not fall back to a raw key`,
-    );
-    assert.ok(
-      String(chat.providerSelection?.readyPrompt?.codebuddy).length > 0,
-      `${locale}: the ready prompt must not be empty`,
-    );
+    // The old `readyPrompt.codebuddy` entry was one of seven near-identical map entries that
+    // hard-coded the provider name; the template interpolates it now, so the reading is the token
+    // set the call site satisfies plus the rendered sentence. `CodeBuddy` is the word
+    // `messageTypes.codebuddy` carries in every pack, and it is what the empty state passes.
+    readReadyPrompt(locale, chat, { providerName: 'CodeBuddy', model: 'v4.1flash' });
 
     const modes = chat.codex?.modes ?? {};
     for (const mode of CODEBUDDY_PERMISSION_MODES) {

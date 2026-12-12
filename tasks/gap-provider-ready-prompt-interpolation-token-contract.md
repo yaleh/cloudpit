@@ -1,7 +1,7 @@
 ---
 id: gap-provider-ready-prompt-interpolation-token-contract
 title: 消除 readyPrompt 占位符原文：合并模板、补 count、空值守卫，并以双向令牌契约测试钉住整类缺陷
-status: todo
+status: done
 labels:
   - gap
   - defect
@@ -45,15 +45,15 @@ extra:
 
 ## AC
 
-- [ ] `providerSelection.readyPrompt` 已由 7 个 provider 的 map 合并为**每条 locale 一条**模板（`{{provider}}` + `{{model}}`），唯一调用处统一传两个变量：`grep -rn "readyPrompt" src server --include=*.ts --include=*.tsx | grep -v tests/` 只剩 1 处命中（`ProviderSelectionEmptyState.tsx`）。
-- [ ] 12 个 locale 的 `chat.json` 一次只改一个 key，`git diff --stat` 对该批文件读出 `12 insertions(+), 114 deletions(-)`（无消费者、随 map 一并删除的 `readyPrompt.default` 计入）。
-- [ ] `ArchitectureCurationManager.tsx` 的 `role="tablist"` `aria-label` 补 `count: total`；浏览器实测读数 `Manual adjustments (0)` 且无 `{{`。
-- [ ] 新增 `src/modules/i18n/tests/localeInterpolationTokens.test.ts` 双向断言：(a) 每个字面量 key 的调用处提供 `en` 模板声明的每个 token；(b) 每个 locale 的 token 集合按 namespace 与 `en` 逐一相等；含反空洞守卫（`englishIndex.size > 2000`、`callSites.length > 2000`、`locales.length > 1`）。红→绿实测：修前 `2 failed`（正是两处真缺陷），修后 `4 passed`。
-- [ ] 三处服务端断言改为「token 集合 + 真实 i18next 渲染」并共用 `server/modules/providers/tests/helpers/ready-prompt-copy.ts`；`--test` 三文件跑出 `18 / 7 / 5 passed, 0 fail`。
-- [ ] 空模型守卫：`currentModel !== ""` 时才渲染该句；确定性双臂测试（有模型 → `Ready to use Codex with gpt-5.6-terra.`；空模型 → 该段落不存在）。
-- [ ] 场景运行器可真正判红该类缺陷：新增 `readyPrompt` 读数与 `readyPromptPresent` / `readyPromptIncludes` / `readyPromptLeavesNoPlaceholder` 三个 key，并带 `{{provider}}` 原文的反臂单测（`node --test scripts/ui-scenario.test.mjs` → 8 passed）。
-- [ ] UI DoD 两腿都跑通：MCP 浏览器实操截图 `tmp/i18n-token-evidence/01-ready-prompt-codebuddy.png`、`02-curation-manager-count.png`；`scripts/scenarios/provider-ready-prompt.json` 4/4 步绿、2 checkpoint，`tmp/scenario-ready-prompt/report.json`。
-- [ ] 全套验证绿：`vitest` 30 passed、`tsc` 双项目 exit 0、`oxlint`（9 文件）0 warnings/0 errors、`brand-allowlist-check.mjs` `violations=0`。
+- [x] `providerSelection.readyPrompt` 已由 7 个 provider 的 map 合并为**每条 locale 一条**模板（`{{provider}}` + `{{model}}`），唯一调用处统一传两个变量：`grep -rn "readyPrompt" src server --include=*.ts --include=*.tsx | grep -v tests/` 只剩 1 处命中（`ProviderSelectionEmptyState.tsx:484`）。
+- [x] 12 个 locale 的 `chat.json` 一次只改一个 key，`git diff --stat` 对该批文件读出 `12 files changed, 12 insertions(+), 114 deletions(-)`（无消费者、随 map 一并删除的 `readyPrompt.default` 计入）。
+- [x] `ArchitectureCurationManager.tsx` 的 `role="tablist"` `aria-label` 补 `count: total`；浏览器实测读数 `Manual adjustments (0)` 且无 `{{`。
+- [x] 新增 `src/modules/i18n/tests/localeInterpolationTokens.test.ts` 双向断言：(a) 每个字面量 key 的调用处提供 `en` 模板声明的每个 token；(b) 每个 locale 的 token 集合按 namespace 与 `en` 逐一相等；含反空洞守卫（`englishIndex.size > 2000`、`callSites.length > 2000`、`locales.length > 1`）。红→绿实测：修前 `2 failed`（正是两处真缺陷），修后 `4 passed`。
+- [x] 三处服务端断言改为「token 集合 + 真实 i18next 渲染」并共用 `server/modules/providers/tests/helpers/ready-prompt-copy.ts`；`--test` 三文件跑出 `18 / 7 / 5 passed, 0 fail`。
+- [x] 空模型守卫：`currentModel !== ""` 时才渲染该句；确定性双臂测试（有模型 → `Ready to use Codex with gpt-5.6-terra.`；空模型 → 该段落不存在）。
+- [x] 场景运行器可真正判红该类缺陷：新增 `readyPrompt` 读数与 `readyPromptPresent` / `readyPromptIncludes` / `readyPromptLeavesNoPlaceholder` 三个 key，并带 `{{provider}}` 原文的反臂单测（`node --test scripts/ui-scenario.test.mjs` → 8 passed）。
+- [x] UI DoD 两腿都跑通：MCP 浏览器实操截图 `tmp/i18n-token-evidence/01-ready-prompt-codebuddy.png`、`02-curation-manager-count.png`；`scripts/scenarios/provider-ready-prompt.json` 4/4 步绿、2 checkpoint，`tmp/scenario-ready-prompt/report.json`。
+- [x] 全套验证绿：`vitest` 30 passed、`tsc` 双项目 exit 0、`oxlint`（9 文件）0 warnings/0 errors、`brand-allowlist-check.mjs` `violations=0`。
 
 ## DoD
 
@@ -64,6 +64,18 @@ extra:
 3. 新的双向契约检查器在**未修**代码上确实红 2 处（`agy` 缺 `{provider}`、`managerTitle` 缺 `{count}`），修后转为 `4 passed`；反空洞守卫保证它不是空跑。
 
 文件/fixture 只是必要不充分：判据是上面的真实页面读数与真实判红记录。
+
+## 证据（红 → 绿）
+
+| 检查器 | 修前 | 修后 |
+|---|---|---|
+| `localeInterpolationTokens.test.ts` | 2 failed（2 处真缺陷） | 4 passed |
+| `scripts/ui-scenario.test.mjs` | — | 8 passed |
+| `vitest`（4 文件） | — | 30 passed |
+| `tsc -p tsconfig.json` / `-p server/tsconfig.json` | — | exit 0 / exit 0 |
+| `oxlint`（9 文件） | — | 0 warnings, 0 errors |
+| `brand-allowlist-check.mjs` | — | violations=0 |
+| `ui-scenario.mjs provider-ready-prompt.json` | step 3 红过一次 | exit=0, ok True, 4/4 steps, 2 checkpoints |
 
 ## Touches
 

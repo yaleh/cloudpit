@@ -101,7 +101,17 @@ export function ArchitectureCurationManager({
       }
     >
       <div className="flex items-center gap-1">
-        <div role="tablist" aria-label={t('architecture.curation.managerTitle', { defaultValue: 'Manual adjustments' })} className="flex flex-1 gap-1">
+        <div
+          role="tablist"
+          // `count` is not decoration: the English value is "Manual adjustments ({{count}})", and a
+          // call that omits it renders the placeholder verbatim (i18next keeps an unsupplied
+          // variable rather than emptying it). Same reading as the dialog's own label above.
+          aria-label={t('architecture.curation.managerTitle', {
+            defaultValue: 'Manual adjustments ({{count}})',
+            count: total,
+          })}
+          className="flex flex-1 gap-1"
+        >
           {PAGES.map((entry) => {
             const count = entry === 'pins'
               ? state.pins.length
