@@ -1,7 +1,7 @@
 ---
 id: dsh-profile-endpoint-verify
 title: DSH profile 端点/模型写前校验与写后读回，避免 litellm 配置错误难定位
-status: ready
+status: done
 labels:
   - gap
   - usability
