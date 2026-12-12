@@ -127,3 +127,12 @@ Extract a leaf contract module for the VoiceRealtimeConnection shape that frames
 - session_id：d8986b67-aa48-415e-94a7-4b166db6bb47
 - suite 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-suite-gap-routine-architecture-analysis-file-scc-server-voice-realtime-connection-15~wk-prod-anchor~1794998817193-efb0fa.log
 - fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-routine-architecture-analysis-file-scc-server-voice-realtime-connection-15-wk-prod-anchor.log
+
+## 解阻复核（2026-12-12）
+
+- 旧停派真因已消失：`voiceLiveSegmenter.test.ts` 的缺料红来自仓库外语料 `/data/home/yale/work/tc-verify`（当时整目录不存在）；现该目录已恢复（`corpus/long/L4-nonstop.wav`、`manifest.json` 均在，manifest sha256 `5c1fc562…`），最近全量 suite round 2312–2316 连续 `green / complete`（最新一轮 1031 pass / 0 fail / complete）。
+
+- finding 仍成立：当前 develop 上 `voice-realtime-connection-frames.ts:33` type-import → `voice-realtime-ws-proxy.service.ts`，`voice-realtime-ws-proxy.service.ts:385` value-import → frames；2026-12-09 的 god-package 拆分未删除这条回边。
+- 分支 `task/gap-routine-architecture-analysis-file-scc-server-voice-realtime-connection-15`：**6 ahead / 2729 behind**；13 文件；`git merge-tree HEAD develop` 报 **6 处冲突**（本轮四条重发任务中最多）。
+- 排序：按冲突数排在其他两个 SCC 任务（claude lifecycle 1 处、architecture render 1 处）之后送入队列；且它与 claude lifecycle 任务共享 `server/shared/tests/server-import-cycle-budget.test.ts`，Touches 互斥会进一步串行。
+- 重发裁决：人类授权 `needs-human → todo`；worker 合并 develop 解 6 处冲突，按分支既有「包内 SCC 归零」处置复跑 `server-import-cycle-budget` 后走 fan-in。
