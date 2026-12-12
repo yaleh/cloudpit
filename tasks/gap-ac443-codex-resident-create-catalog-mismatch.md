@@ -204,3 +204,11 @@ The first fan-in suite run reddened only `server/shared/tests/architecture-ratch
   1. `server/shared/tests/architecture-ratchet.baseline.json`（合并后按实测行数重新登记，遵守只降不升 + RECORDED CHANGE）
   2. `src/modules/chat-composer/hooks/useChatComposerState.ts`（develop 侧已有大量改动，按语义并集保留「首个 `chat.send` 携带创建实际 model」这条腿）
 - 重发裁决：人类授权 `needs-human → todo` 重新排队；worker 合并 develop、解决上述两处冲突，并按现有 Verification Record 复跑 e2e 与兄弟判据后走 fan-in。⛔ 不得以「分支旧」为由丢弃 AC3/AC4 的产品保证。
+
+
+
+## 复验记录（2026-12-12，merge develop 后 final tree @ 8f87cc22b）
+
+冲突解决：3 处内容冲突按语义并集解决——(1) `useChatComposerState.ts` 保留 develop 的 `buildSendOptions(messageContent, committedSelection)` 两参签名，再叠加本分支 `firstTurnSelection` 对首发送 model 的覆写；(2) `composerNewSessionSelection.test.tsx` overrides 类型并集保留 `currentProviderModel` 与 develop 的 `provider`/`modelProviderId`；(3) `architecture-ratchet.baseline.json` 以 develop 为基座，`useChatComposerState.ts` 按合并实测 1406 行经 RECORDED CHANGE 上调（1377→1406，develop 侧 1377 是本分支 +29 行的基座），note 并集追加本任务段落，measuredAt=2026-12-12。
+
+final tree 复跑读数：AC1 `npx playwright test e2e/codex-resident-ui.spec.ts` → exit 0，`4 passed (22.0s)`、0 failed；AC3 `npx vitest run src/modules/chat/tests/composerNewSessionSelection.test.tsx` → exit 0，7 passed；AC5 `npx vitest run ...chatProviderModels.test.ts ...composerNewSessionSelection.test.tsx` → 18 passed，`npm run typecheck` → exit 0；AC4 grep 零命中；AC6 `ANTI-DRIFT OK ... 6 actual file(s)`，diff 6 文件全在 Touches。ratchet 隔离复跑 6/6 green。developed 先进 13 提交后再 merge 一次，worktree clean 且 develop 为 HEAD 祖先（ff-able）。
