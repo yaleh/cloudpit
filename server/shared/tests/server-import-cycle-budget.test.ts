@@ -1363,6 +1363,93 @@ test('(k) server/shared/types has no file-level import cycle — including one c
 });
 
 // ---------------------------------------------------------------------------
+// (k) the Claude resident lifecycle package's file graph
+// ---------------------------------------------------------------------------
+
+/**
+ * `file-scc-server-claude-resident-lifecycle-8` (routine `architecture-analysis`):
+ * 8 of the 18 files in `server/modules/providers/list/claude/lifecycle` sat in
+ * one SCC. The named pair was
+ * `claude-resident-outcome-registry.ts:49` → handlers and
+ * `claude-resident-outcome-handlers.ts:56` → registry, and
+ * `resident-host.types.ts` carried an import of the registry module that closed
+ * the rest of the component through the ledger/settings/process type tangle.
+ *
+ * The fix split the extension point into its two natural halves: the reading API
+ * types and the shipped handler TABLE are now the leaf data module
+ * (`claude-resident-outcome-handlers.ts`), the registry class and the factory
+ * that assembles the table are the behaviour module
+ * (`claude-resident-outcome-registry.ts`), and `resident-host.types.ts`'s dead
+ * registry import is gone. The dependency runs one way (registry → handlers) and
+ * both outcome files left the package's SCC — the residual 6-file component is
+ * the ledger/settings/process type tangle, which this task did not open.
+ *
+ * That residual is pinned, not blessed: the member set may only SHRINK. A file
+ * outside it joining a component — including either outcome file returning to
+ * one — reds here. The one-way edge is asserted directly, so the exact
+ * regression that produced the finding cannot pass as a "different" cycle.
+ */
+test('(k) the claude resident lifecycle package: registry -> handlers is one-way and neither sits in a file cycle', () => {
+  const cyclicFixture = scanFileImportGraph([
+    { path: 'pkg/a.ts', text: "import { b } from './b.js';\nexport const a = 1;\n" },
+    { path: 'pkg/b.ts', text: "import { a } from './a.js';\nexport const b = 2;\n" },
+  ]);
+  assert.deepEqual(cyclicFixture.nonTrivialSccs, [['pkg/a.ts', 'pkg/b.ts']], 'the file-level scanner must report a two-file cycle');
+
+  const acyclicFixture = scanFileImportGraph([
+    { path: 'pkg/a.ts', text: "import { b } from './b.js';\nexport const a = 1;\n" },
+    { path: 'pkg/b.ts', text: 'export const b = 2;\n' },
+  ]);
+  assert.deepEqual(acyclicFixture.nonTrivialSccs, [], 'a one-way import is not a cycle');
+
+  const PACKAGE_PREFIX = 'modules/providers/list/claude/lifecycle/';
+  const packageSources = sourcesOnce().filter((source) => source.path.startsWith(PACKAGE_PREFIX));
+  assert.ok(packageSources.length >= 15, `the scan must read the package's sources, found ${packageSources.length}`);
+
+  const fileGraph = scanFileImportGraph(packageSources, { includeDynamic: true });
+  const intraPackageEdges = fileGraph.fileEdges.filter(
+    (edge) => edge.from.startsWith(PACKAGE_PREFIX) && edge.to.startsWith(PACKAGE_PREFIX),
+  );
+  console.log(
+    `[file-scc] ${PACKAGE_PREFIX} files=${fileGraph.files} intraPackageEdges=${intraPackageEdges.length} ` +
+      `sccs=${JSON.stringify(fileGraph.nonTrivialSccs.map((component) => component.map((path) => path.startsWith(PACKAGE_PREFIX) ? path.slice(PACKAGE_PREFIX.length) : path)))}`,
+  );
+  assert.ok(intraPackageEdges.length >= 30, `non-vacuity: the package must really import its own files, saw ${intraPackageEdges.length}`);
+
+  const DATA_FILE = `${PACKAGE_PREFIX}claude-resident-outcome-handlers.ts`;
+  const REGISTRY_FILE = `${PACKAGE_PREFIX}claude-resident-outcome-registry.ts`;
+
+  // The finding's closing edge: the data half must never import the behaviour
+  // half again. This is the direction assertion, independent of today's SCC shape.
+  const reversed = fileGraph.fileEdges.find((edge) => edge.from === DATA_FILE && edge.to === REGISTRY_FILE);
+  assert.equal(reversed, undefined, 'the handler table must not import the registry module — registry → handlers is the only direction');
+
+  const cyclicMembers = new Set(fileGraph.nonTrivialSccs.flat());
+  assert.ok(!cyclicMembers.has(DATA_FILE), 'the handler table must not sit in a package file cycle');
+  assert.ok(!cyclicMembers.has(REGISTRY_FILE), 'the registry must not sit in a package file cycle');
+
+  // The measured residual component (after `file-scc-server-claude-resident-lifecycle-8`).
+  // A ratchet: this set may only shrink. Lowering it is an explicit edit here, exactly
+  // as AC-394's directory groups are lowered — never by re-pinning to accommodate a reading.
+  const PINNED_RESIDUAL = new Set([
+    `${PACKAGE_PREFIX}resident-host.types.ts`,
+    `${PACKAGE_PREFIX}resident-launch.ts`,
+    `${PACKAGE_PREFIX}resident-ledger-runtime.ts`,
+    `${PACKAGE_PREFIX}resident-process.types.ts`,
+    `${PACKAGE_PREFIX}resident-settings.ts`,
+    `${PACKAGE_PREFIX}resident-turn.types.ts`,
+  ]);
+  for (const component of fileGraph.nonTrivialSccs) {
+    for (const member of component) {
+      assert.ok(
+        PINNED_RESIDUAL.has(member),
+        `${member} joined a package file cycle; the pinned residual set may only shrink — if this file is part of a real fix, lower PINNED_RESIDUAL explicitly`,
+      );
+    }
+  }
+});
+
+// ---------------------------------------------------------------------------
 // (k) the websocket services package: its two 2-file SCCs stay broken
 // ---------------------------------------------------------------------------
 
@@ -1411,4 +1498,3 @@ test('(k) server/modules/websocket has no file-level import cycle', () => {
   assert.ok(intraPackageEdges.length >= 10, `non-vacuity: the package must really import its own files, saw ${intraPackageEdges.length}`);
   assert.deepEqual(fileGraph.nonTrivialSccs, [], 'no file in server/modules/websocket may sit in an intra-package import cycle');
 });
-

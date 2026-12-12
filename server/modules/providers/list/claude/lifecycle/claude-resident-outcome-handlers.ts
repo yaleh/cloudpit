@@ -1,7 +1,8 @@
 /**
- * The shipped reading handlers for `ClaudeResidentHostDriver`.
+ * The shipped reading handlers for `ClaudeResidentHostDriver` — the handler
+ * TABLE and the reading API types, and nothing that runs a registry.
  *
- * Every body in this file was moved here verbatim from
+ * Every handler body in this file was moved here verbatim from
  * `claude-host-driver.provider.ts` (the reading methods that used to be inlined
  * in the class). The move is a pure displacement: the expressions, the field
  * reads, the copies and the `null` answers are the originals, and the driver's
@@ -10,14 +11,20 @@
  * readings against the old answers and compares each handler's `source` with the
  * driver's own path.
  *
- * Registration lives here rather than in the driver: {@link
- * createDefaultClaudeResidentOutcomeRegistry} builds a fresh registry and
- * registers every handler below, so the shipped set is assembled by a file
- * beside the driver. The driver imports only the factory — it never names a
- * handler body.
+ * ## This file is the leaf half of the extension point
  *
- * Consumers: `claude-host-driver.provider.ts` (its constructor builds the
- * default registry from here) and the criterion above (which drives both the
+ * The reading API types ({@link ClaudeResidentOutcomeName}, {@link
+ * ClaudeResidentOutcomeContext}, {@link ClaudeResidentOutcomeHandler}, {@link
+ * ClaudeResidentOutcomeDispatch}) and the shipped set ({@link
+ * CLAUDE_RESIDENT_OUTCOME_HANDLERS}) live HERE; the registry class and the
+ * factory that assembles it live in `claude-resident-outcome-registry.ts`. The
+ * dependency runs one way — registry → this file — so this data module never
+ * imports the behaviour module. That direction is pinned by the package-local
+ * file-graph case in `server/shared/tests/server-import-cycle-budget.test.ts`
+ * (case (k)), which also keeps the two files out of the package's residual SCC.
+ *
+ * Consumers: `claude-resident-outcome-registry.ts` (its factory registers this
+ * table over a fresh registry) and the criterion above (which drives both the
  * shipped handlers and a probe registered from the test file).
  */
 import { fileURLToPath } from 'node:url';
@@ -49,11 +56,64 @@ import type {
   ClaudeResidentLifecycleReading,
   ClaudeUnattendedReading
 } from './resident-turn.types.js';
-import {
-  ClaudeResidentOutcomeRegistry,
-  type ClaudeResidentOutcomeContext,
-  type ClaudeResidentOutcomeHandler,
-} from './claude-resident-outcome-registry.js';
+
+/**
+ * The reading kinds the driver dispatches.
+ *
+ * One name per public reading method, plus the two private state lookups
+ * (`liveState`, `ledgerState`) that every other reading is built on. The union is
+ * closed on purpose: a new reading is a new name here and a new handler beside
+ * it, which is the visible diff this extension point exists to produce.
+ */
+export type ClaudeResidentOutcomeName =
+  | 'unattendedReading'
+  | 'busyInputReading'
+  | 'ledgerReading'
+  | 'queuedInputUuid'
+  | 'pendingQueuedInputs'
+  | 'startedQueuedCommands'
+  | 'runInFlight'
+  | 'lifecycleReading'
+  | 'permissionReading'
+  | 'remoteControlRefusal'
+  | 'liveState'
+  | 'ledgerState';
+
+/**
+ * The host state a reading is allowed to see.
+ *
+ * Deliberately two maps and nothing else: a handler reads host state through
+ * this view, so moving a body out of the driver cannot quietly reach a driver
+ * private it used to close over. `hosts` is the per-host state map keyed by host
+ * id (iterated, exactly as the old `liveStateFor`/`ledgerStateFor` did), and
+ * `refusals` is the Remote Control refusal log — the one reading whose subject
+ * is a session with no host at all.
+ */
+export type ClaudeResidentOutcomeContext = {
+  readonly hosts: ReadonlyMap<string, ResidentHostState>;
+  readonly refusals: ReadonlyMap<string, ClaudeRemoteControlRefusal>;
+};
+
+/**
+ * One registered reading.
+ *
+ * `label` is the registration's own name (distinct from the kind it answers, so
+ * a probe can replace the shipped handler and still say who it is), and `source`
+ * is the file the handler was defined in — the value the criterion compares
+ * against the driver's own path to prove the handler came from outside it.
+ */
+export type ClaudeResidentOutcomeHandler<TResult = unknown> = {
+  readonly name: ClaudeResidentOutcomeName;
+  readonly label: string;
+  readonly source: string;
+  readonly handle: (context: ClaudeResidentOutcomeContext, appSessionId: string) => TResult;
+};
+
+/** What one dispatch answered, and which handler answered it. */
+export type ClaudeResidentOutcomeDispatch<TResult> = {
+  readonly handler: ClaudeResidentOutcomeHandler<TResult>;
+  readonly value: TResult;
+};
 
 /**
  * The file this handler set was defined in.
@@ -349,10 +409,11 @@ const ledgerState: ClaudeResidentOutcomeHandler<ResidentHostState | null> = {
 /**
  * Every shipped reading handler, keyed by the kind it answers.
  *
- * Exported as data (rather than only through the factory) so the criterion can
- * enumerate the shipped set and assert each handler's `source` is this file —
- * the registration is a list a reader can see, not a side effect hidden in an
- * import.
+ * Exported as data so the criterion can enumerate the shipped set and assert
+ * each handler's `source` is this file — the registration is a list a reader can
+ * see, not a side effect hidden in an import. The factory that registers this
+ * table over a fresh registry lives in `claude-resident-outcome-registry.ts`,
+ * the behaviour half of the extension point.
  */
 export const CLAUDE_RESIDENT_OUTCOME_HANDLERS: readonly ClaudeResidentOutcomeHandler[] = [
   liveState,
@@ -418,22 +479,3 @@ export const CLAUDE_RESIDENT_OUTCOME_HANDLERS: readonly ClaudeResidentOutcomeHan
     handle: remoteControlRefusal,
   },
 ];
-
-/**
- * Builds the registry the driver ships with.
- *
- * A fresh registry per driver (not a module-level singleton): a criterion's
- * probe registration must not leak into another driver, and the shipped set is
- * re-registered from {@link CLAUDE_RESIDENT_OUTCOME_HANDLERS} so the default
- * dispatch path is exactly this file's list.
- *
- * Consumers: `ClaudeResidentHostDriver`'s constructor, and the criterion, which
- * builds its own registry to register a probe over a shipped handler.
- */
-export function createDefaultClaudeResidentOutcomeRegistry(): ClaudeResidentOutcomeRegistry {
-  const registry = new ClaudeResidentOutcomeRegistry();
-  for (const handler of CLAUDE_RESIDENT_OUTCOME_HANDLERS) {
-    registry.register(handler);
-  }
-  return registry;
-}
