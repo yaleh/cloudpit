@@ -1,7 +1,7 @@
 ---
 id: dsh-timeout-cancel-and-late-reply
 title: DSH 超时先发 session/cancel 并保留迟到 reply，禁止答案静默丢弃
-status: todo
+status: ready
 labels:
   - gap
   - defect
