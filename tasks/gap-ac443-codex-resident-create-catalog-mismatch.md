@@ -2,7 +2,7 @@
 id: gap-ac443-codex-resident-create-catalog-mismatch
 title: "AC-443 green again: Codex resident e2e first send must survive a model
   default absent from the isolated-HOME catalog"
-status: done
+status: ready
 labels:
   - gap
   - defect
@@ -177,14 +177,6 @@ The first fan-in suite run reddened only `server/shared/tests/architecture-ratch
 
 若修复最终落在其他文件，先经 `task_write` 把该文件补进 Touches 再改（anti-drift 只认本任务声明的路径）。
 
-## Blocker
-
-**2026-12-08T12:37:46.875Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=ff: fan-in-ff-merge:    M server/modules/providers/tests/agy-profile-load-fail-closed.test.ts
-- run_id：wk-prod-anchor
-- session_id：032dc1ed-4585-4e7b-b8b8-eb85cf54c498
-
 ## Needs-Human
 
 **执行 2026-12-08T12:40:13.732Z — 连续修满重试上限仍不合格（标 needs-human）**
@@ -212,3 +204,11 @@ The first fan-in suite run reddened only `server/shared/tests/architecture-ratch
 冲突解决：3 处内容冲突按语义并集解决——(1) `useChatComposerState.ts` 保留 develop 的 `buildSendOptions(messageContent, committedSelection)` 两参签名，再叠加本分支 `firstTurnSelection` 对首发送 model 的覆写；(2) `composerNewSessionSelection.test.tsx` overrides 类型并集保留 `currentProviderModel` 与 develop 的 `provider`/`modelProviderId`；(3) `architecture-ratchet.baseline.json` 以 develop 为基座，`useChatComposerState.ts` 按合并实测 1406 行经 RECORDED CHANGE 上调（1377→1406，develop 侧 1377 是本分支 +29 行的基座），note 并集追加本任务段落，measuredAt=2026-12-12。
 
 final tree 复跑读数：AC1 `npx playwright test e2e/codex-resident-ui.spec.ts` → exit 0，`4 passed (22.0s)`、0 failed；AC3 `npx vitest run src/modules/chat/tests/composerNewSessionSelection.test.tsx` → exit 0，7 passed；AC5 `npx vitest run ...chatProviderModels.test.ts ...composerNewSessionSelection.test.tsx` → 18 passed，`npm run typecheck` → exit 0；AC4 grep 零命中；AC6 `ANTI-DRIFT OK ... 6 actual file(s)`，diff 6 文件全在 Touches。ratchet 隔离复跑 6/6 green。developed 先进 13 提交后再 merge 一次，worktree clean 且 develop 为 HEAD 祖先（ff-able）。
+
+## Blocker
+
+**2026-12-12T04:06:56.309Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - src/modules/chat/tests/voiceEntryNewSessionSelection.test.tsx: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=src/modules/chat/tests/voiceEntryNewSessionSelection.test.tsx,src/modules/chat/tests/voiceEntryNewSessionSelection.test.tsx changed=-]
+- run_id：wk-prod-anchor
+- session_id：ac08ae16-98fb-4238-a284-699b3f399013
