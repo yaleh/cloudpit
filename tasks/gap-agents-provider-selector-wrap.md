@@ -1,7 +1,7 @@
 ---
 id: gap-agents-provider-selector-wrap
 title: Agents 设置中的 provider 选择器窄视口裁切、换行与键盘语义
-status: todo
+status: ready
 labels:
   - gap
   - defect
