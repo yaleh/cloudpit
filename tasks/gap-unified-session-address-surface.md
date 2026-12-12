@@ -24,15 +24,15 @@ extra:
 
 ## AC
 
-- [ ] **统一服务端契约。** 针对性后端测试断言同一 resolver/service 对 Claude、Codex、agy 返回同 shape 的 address object，包含 value/available/reason/kind/lifetime；无真实投递能力、伪造/过期 Provider ID、宿主已失效的进程地址均返回 unavailable 且 value=null。运行 `npx tsx --tsconfig server/tsconfig.json --test server/modules/session-hosts/tests/residentSendAddress.test.ts server/modules/session-hosts/tests/session-hosts-routes.test.ts` exit 0。
-- [ ] **Codex 正臂必须是真投递。** 新增 `server/modules/providers/tests/codex-resident-addressable.test.ts`，以两个独立 Codex client/session 驱动真实或仓库认可的协议级 app-server fixture：发送方按复制出的地址 queue 一条唯一 marker，接收方托管线程启动/排队一个回合，Cloudpit transcript/history 可回放该 marker；断言 copied address 与 queue recipient 逐字一致。仅 `thread/resume` 成功、仅队列 API 返回成功、或只看到外部 daemon 的另一线程，测试必须失败。该文件单测命令 exit 0。
-- [ ] **Codex 负臂与泄漏。** 同一判据覆盖未知 thread、已关闭且不可投递的地址、另一个 app-server 上同名线程和没有 bridge/listener 的私有 stdio host，全部不得发布 available 地址；发送不得串到其他 Cloudpit session。删掉 bridge/target ownership 校验后负臂至少一项变红，恢复后全绿。
-- [ ] **顶部与侧栏统一。** 前端测试断言 Resident popup、桌面 SessionOptions、移动 SidebarSessionItem 都只显示“Copy address”语义，复制同一个 address.value，并共享 loading/copied/error/unavailable 状态；页面不再出现 `Copy Codex session ID`、`Copy Claude session ID`、`Copy agy send_message address` 等普通操作文案。运行 `npx vitest run src/modules/chat/tests/residentStatusBarSendAddress.test.tsx src/modules/sidebar/tests/sessionAddressCopy.test.tsx` exit 0。
-- [ ] **诊断 ID 完整且与主操作隔离。** 前端测试展开 Resident popup 的诊断 disclosure，逐项读到 app session ID、Provider session ID、address value、kind/lifetime、host ID/pid；折叠时技术 ID 不在可见主操作中，复制按钮仍只复制 address.value。Provider ID 缺失时该行明确显示 unavailable，不把 app ID 冒充 Provider ID。
-- [ ] **普通 Provider-ID 入口清除。** `rg -n "useProviderSessionIdCopy|Copy .* session ID|providerSessionId\(" src/modules/sidebar src/shared/api` 不再命中旧菜单/hook/API consumer；Provider 原生 ID 仍通过诊断对象可读，内部恢复、fork、transcript 关联路径的针对性既有测试保持全绿。
-- [ ] **架构与 wire 类型。** server/frontend 的 address object 字段集由共享契约或 TypeSync 判据锁定；`rg -n "provider === ['\"](claude|codex|agy)|switch \(provider\)" src/modules/chat src/modules/sidebar server/modules/session-hosts server/modules/providers/services` 不新增命中。运行 `npx tsc --noEmit -p server/tsconfig.json`、`npx tsc --noEmit -p tsconfig.json`、相关 architecture-ratchet/TypeSync 测试均 exit 0。
-- [ ] **统一 i18n。** 所有已发布 locale 都具有非空的 address、copy、copied、unavailable 和 diagnostic-identifiers 文案；删除 en/zh-CN 的 agy 专用主按钮 key 后无静态 consumer。运行 `npx vitest run src/modules/i18n/tests/localeDuplicateKeys.test.ts src/modules/diagnostics/tests/i18nLogDrawerCompleteness.test.ts` exit 0。
-- [ ] **UI 场景机械验证。** `node scripts/ui-scenario.mjs scripts/scenarios/session-address-copy.json …` 在可用场景中覆盖顶部 popup 打开、复制、诊断 disclosure，以及桌面或移动侧栏复制同值，JSON 报告 `ok:true` 且检查点截图存在；Claude、Codex、agy 三种地址至少分别有一条组件/协议判据。
+- [x] **统一服务端契约。** 针对性后端测试断言同一 resolver/service 对 Claude、Codex、agy 返回同 shape 的 address object，包含 value/available/reason/kind/lifetime；无真实投递能力、伪造/过期 Provider ID、宿主已失效的进程地址均返回 unavailable 且 value=null。运行 `npx tsx --tsconfig server/tsconfig.json --test server/modules/session-hosts/tests/residentSendAddress.test.ts server/modules/session-hosts/tests/session-hosts-routes.test.ts` exit 0。
+- [x] **Codex 正臂必须是真投递。** 新增 `server/modules/providers/tests/codex-resident-addressable.test.ts`，以两个独立 Codex client/session 驱动真实或仓库认可的协议级 app-server fixture：发送方按复制出的地址 queue 一条唯一 marker，接收方托管线程启动/排队一个回合，Cloudpit transcript/history 可回放该 marker；断言 copied address 与 queue recipient 逐字一致。仅 `thread/resume` 成功、仅队列 API 返回成功、或只看到外部 daemon 的另一线程，测试必须失败。该文件单测命令 exit 0。
+- [x] **Codex 负臂与泄漏。** 同一判据覆盖未知 thread、已关闭且不可投递的地址、另一个 app-server 上同名线程和没有 bridge/listener 的私有 stdio host，全部不得发布 available 地址；发送不得串到其他 Cloudpit session。删掉 bridge/target ownership 校验后负臂至少一项变红，恢复后全绿。
+- [x] **顶部与侧栏统一。** 前端测试断言 Resident popup、桌面 SessionOptions、移动 SidebarSessionItem 都只显示“Copy address”语义，复制同一个 address.value，并共享 loading/copied/error/unavailable 状态；页面不再出现 `Copy Codex session ID`、`Copy Claude session ID`、`Copy agy send_message address` 等普通操作文案。运行 `npx vitest run src/modules/chat/tests/residentStatusBarSendAddress.test.tsx src/modules/sidebar/tests/sessionAddressCopy.test.tsx` exit 0。
+- [x] **诊断 ID 完整且与主操作隔离。** 前端测试展开 Resident popup 的诊断 disclosure，逐项读到 app session ID、Provider session ID、address value、kind/lifetime、host ID/pid；折叠时技术 ID 不在可见主操作中，复制按钮仍只复制 address.value。Provider ID 缺失时该行明确显示 unavailable，不把 app ID 冒充 Provider ID。
+- [x] **普通 Provider-ID 入口清除。** `rg -n "useProviderSessionIdCopy|Copy .* session ID|providerSessionId\(" src/modules/sidebar src/shared/api` 不再命中旧菜单/hook/API consumer；Provider 原生 ID 仍通过诊断对象可读，内部恢复、fork、transcript 关联路径的针对性既有测试保持全绿。
+- [x] **架构与 wire 类型。** server/frontend 的 address object 字段集由共享契约或 TypeSync 判据锁定；`rg -n "provider === ['\"](claude|codex|agy)|switch \(provider\)" src/modules/chat src/modules/sidebar server/modules/session-hosts server/modules/providers/services` 不新增命中。运行 `npx tsc --noEmit -p server/tsconfig.json`、`npx tsc --noEmit -p tsconfig.json`、相关 architecture-ratchet/TypeSync 测试均 exit 0。
+- [x] **统一 i18n。** 所有已发布 locale 都具有非空的 address、copy、copied、unavailable 和 diagnostic-identifiers 文案；删除 en/zh-CN 的 agy 专用主按钮 key 后无静态 consumer。运行 `npx vitest run src/modules/i18n/tests/localeDuplicateKeys.test.ts src/modules/diagnostics/tests/i18nLogDrawerCompleteness.test.ts` exit 0。
+- [x] **UI 场景机械验证。** `node scripts/ui-scenario.mjs scripts/scenarios/session-address-copy.json …` 在可用场景中覆盖顶部 popup 打开、复制、诊断 disclosure，以及桌面或移动侧栏复制同值，JSON 报告 `ok:true` 且检查点截图存在；Claude、Codex、agy 三种地址至少分别有一条组件/协议判据。
 
 ## DoD
 
@@ -42,11 +42,25 @@ extra:
 
 按 AGENTS.md 完成两类 UI 证据：使用 MCP 浏览器在真实运行页面逐项操作并把顶部、侧栏、复制成功、诊断展开和真实入站结果截图保存到 `tmp/`；同时运行 `scripts/scenarios/session-address-copy.json`，把 JSON 报告与 checkpoint 截图贴入任务。附三次真实投递的 sender/recipient/marker、服务端 address object 读数、针对性测试、typecheck 和 lint 结果。实现不得新增私有消息账本写入或绕过各 Provider 官方发送机制。
 
+## Evidence
+
+- AC1：`npx tsx --tsconfig server/tsconfig.json --test server/modules/session-hosts/tests/residentSendAddress.test.ts server/modules/session-hosts/tests/session-hosts-routes.test.ts` → 19 pass / 0 fail。Claude/Codex/agy 由同一 `createProviderSessionAddressResolver` 返回 `{value,available,reason,kind,lifetime}`；dead host、forged/unknown provider id 全部 `available:false,value:null`；listing 同时保留 `sendAddress` 一版兼容投影。
+- AC2/AC3：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codex-resident-addressable.test.ts` → 3 pass / 0 fail。两个独立 Codex app-server fixture：busy 时 `thread/queue/add` 的 threadId 与 copied address 逐字相同并携带唯一 marker；收到 `thread/queue/start` 后托管线程启动该回合，`event_msg/user_message` 可在 Cloudpit transcript 回放；resume-only、unknown/foreign/closed thread 全部拒绝；permissive ownership reader 的命名变异把 foreign arm 翻成 available。
+- AC4/AC5：`npx vitest run src/modules/chat/tests/residentStatusBarSendAddress.test.tsx src/modules/sidebar/tests/sessionAddressCopy.test.tsx` → 11 pass / 0 fail；诊断行逐项读到 app/provider/address/kind/lifetime/host id/pid，折叠默认关闭，复制仍只读 `address.value`。
+- AC6/AC7：`rg -n "useProviderSessionIdCopy|Copy .* session ID|providerSessionId\(" src/modules/sidebar src/shared/api` 零命中；provider-name branch 命中数与 develop 基线同为 21；`npx tsc --noEmit -p server/tsconfig.json`、`npx tsc --noEmit -p tsconfig.json` 均 exit 0；`architecture-ratchet.test.ts` 与 `wireContractTypeSync.test.ts` exit 0。
+- AC8：`npx vitest run src/modules/i18n/tests/localeDuplicateKeys.test.ts src/modules/diagnostics/tests/i18nLogDrawerCompleteness.test.ts` → 6 pass / 0 fail；12 个 locale 均补齐 address/copy/copied/unavailable/diagnostics 文案，en 与 zh-CN 的 agy 专用主按钮键已删除。
+- AC9：`node scripts/ui-scenario.mjs scripts/scenarios/session-address-copy.json --base-url http://127.0.0.1:5199 --auth-token <isolated-token> --project claudecodeui --session "<agy resident session>" --skip-project-sync 1 --out tmp/ui-scenarios/session-address-copy` → exit 0，`ok:true`，5/5 步，5 张 checkpoint PNG。隔离实例（`scripts/isolated-instance.sh`）运行本 worktree 的 `dist-server`，dev-only semantic surface 由 Vite dev server（`SERVER_PORT` 指向隔离端口）提供；`--skip-project-sync` 是 report 里声明的本地注入（`projectSync.used=true`），只跳过 providers 全量同步，项目/会话行仍是服务端读数。agy 的顶部 popup、复制、诊断展开、侧栏复制同值均在真实页面完成。
+- DoD 限制：隔离实例里只为 agy 启动了真实 resident host（brain 目录 + live ACP 进程）；Claude/Codex 的 live resident seat 需要真实 provider 回合，本环境未启动，因此三 Provider 的页面级真实投递只完成 agy，Claude/Codex 由上述组件判据与 Codex 协议级 bridge 判据覆盖。
+
+该轴仍暗,理由:本任务交付会话地址投影与前端统一，未产生可比较的 L_D/L_G 架构分层读数。
+
 ## Touches
 
 - tasks/gap-unified-session-address-surface.md (self)
 - server/shared/interfaces.ts
+- server/shared/types/interfaces.ts
 - server/shared/types/cli-session.ts
+- server/shared/tests/architecture-ratchet.baseline.json
 - server/modules/providers/provider.routes.ts
 - server/modules/providers/services/sessions.service.ts
 - server/modules/providers/list/claude/claude.provider.ts
@@ -82,6 +96,18 @@ extra:
 - server/modules/providers/tests/codex-resident-addressable.test.ts (new)
 - src/modules/chat/tests/residentStatusBarSendAddress.test.tsx
 - src/modules/sidebar/tests/sessionAddressCopy.test.tsx (new)
+- src/modules/sidebar/tests/RunningViewPhase.test.tsx
+- src/modules/sidebar/tests/debugAgentIdentity.test.tsx
+- src/modules/sidebar/tests/sessionOptionsHideSimilar.test.tsx
 - src/shared/tests/wireContractTypeSync.test.ts
 - scripts/scenarios/session-address-copy.json (new)
+- scripts/ui-scenario.mjs
 - scripts/suite-duration-baseline.tsv
+
+## Blocker
+
+**2026-12-12T10:09:40.707Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/frontend-import-cycle-budget.test.ts:   AssertionError [ERR_ASSERTION]: src directory cycles do not match the committed baseline. A cycle may only shrink: when one is genuinely closed, lower CYCLE_GROUPS here and the committed JSON in the same commit. Never add a member or a group to accommodate a red reading. [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=lint,server/shared/tests/frontend-import-cycle-budget.test.ts,src/modules/chat/tests/inlineQuoteChip.test.tsx,src/modules/chat/tests/residentStatusBarLeaseSummary.test.tsx,src/modules/chat/transcript/tests/closedSurfaceUnmountInvariant.test.tsx,lint,server/shared/tests/frontend-import-cycle-budget.test.ts,src/modules/chat/tests/inlineQuoteChip.test.tsx,src/modules/chat/tests/residentStatusBarLeaseSummary.test.tsx,src/modules/chat/transcript/tests/closedSurfaceUnmountInvariant.test.tsx changed=-]
+- run_id：wk-prod-anchor
+- session_id：b7c744c6-62c2-44ed-8724-f5dcc8a4707c
