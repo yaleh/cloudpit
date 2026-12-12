@@ -42,9 +42,10 @@ extra: {}
 `createKeyedChangeCoalescer`（`journal-change-coalescer.ts`）：150 ms 去抖窗 + 1000 ms
 历史上限 + in-flight 合并（飞行中到达的事件保留一次 trailing run，取最新事件）。
 `synchronizeProviderFile` / `synchronizeFile` 与全量扫描路径未改。为不撑大
-`sessions-watcher.service.ts` 的 979 行棘轮基线，把既有的 `countTrackedFiles` /
-`isWatcherTargetFile` / `WATCH_DEPTH` 原样搬到 `sessions-watcher-file-count.ts`（同目录、
-零新依赖边），service 改为导入，最终该文件 923 行（只降不升）。
+`sessions-watcher.service.ts` 的 979 行棘轮基线，把既有 `countTrackedFiles` 走查与
+`WATCH_DEPTH` 搬到 `sessions-watcher-file-count.ts`（同目录叶子；目标文件谓词
+`isTargetFile` 由 service 传入，provider 名分支仍留在原处，architecture-ratchet 的
+providerNameBranches 维持基线），service 改为导入，最终该文件 934 行（只降不升）。
 
 判据：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/session-synchronizer-coalescing.test.ts`
 → 8 tests / 8 pass / 0 fail。其中：
@@ -56,6 +57,11 @@ extra: {}
   append 的 `time`（`2026-12-12T04:19:50.180Z`）与 DB 行 `updated_at` 相等（无丢尾）。
 - 负控制：关闭去抖（每个事件直接索引，即改动前的 `onUpdate` 路径）时 25 个事件 = 25 次
   索引，`assert.equal(preChangeRuns.length, 1)` 抛 `Expected values to be strictly equal`。
+
+回归：`sessions-watcher-mode.test.ts` + `sessions-watcher-failure-guard.test.ts` 18/18 绿；
+`dsh-transcript-history.test.ts` 8/8 绿（显式 `synchronizeFile`、全量同步与 root 隔离未变）；
+`server/shared/tests/architecture-ratchet.test.ts` 6/6 绿（service 934 ≤ 979，新叶子无
+providerNameBranches / moduleMutableState 增量）。
 
 A/B（同一 harness：真实 watcher 默认 sink + 真实 DSH 同步器，隔离 HOME/DATABASE_PATH，
 60 次 append × 20 ms；两臂各复跑两次，读数完全一致）：
