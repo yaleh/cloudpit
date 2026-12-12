@@ -1,7 +1,7 @@
 ---
 id: codebuddy-models-json-ui
 title: CodeBuddy 自定义模型 UI：直接管理 OS 用户级 ~/.codebuddy/models.json（单操作者全局写）
-status: ready
+status: done
 labels:
   - feature
 parent: null
