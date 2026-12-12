@@ -27,3 +27,10 @@ extra: {}
 ## DoD
 
 贴 agy/dsh 真实页面读数与截图；说明与 codebuddy true rewind 的用户可见差异。
+
+## Touches
+
+- tasks/chat-edit-as-new-fallback.md
+- src/modules/chat/ChatInterface.tsx
+- src/modules/chat-composer/hooks/useChatComposerState.ts
+- src/modules/i18n/locales/en/chat.json
