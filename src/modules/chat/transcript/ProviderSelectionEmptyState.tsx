@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from "react";
-import { ChevronDown, Plus } from "lucide-react";
+import { ChevronDown, Plus, RefreshCw } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import type {
@@ -81,6 +81,8 @@ type ProviderSelectionEmptyStateProps = {
   providerModelCatalog: Partial<Record<LLMProvider, ProviderModelsDefinition>>;
   providerModelActions: ProviderModelActions;
   providerModelsLoading: boolean;
+  /** Bounded runtime-catalog re-read; also the cold-state refresh entry's action. */
+  onRefreshCatalog?: () => void;
   tasksEnabled: boolean;
   isTaskMasterInstalled: boolean | null;
   onShowAllTasks?: (() => void) | null;
@@ -122,6 +124,7 @@ export default function ProviderSelectionEmptyState({
   providerModelCatalog,
   providerModelActions,
   providerModelsLoading,
+  onRefreshCatalog,
   tasksEnabled,
   isTaskMasterInstalled,
   onShowAllTasks,
@@ -146,10 +149,14 @@ export default function ProviderSelectionEmptyState({
    */
   const setPickerOpen = useCallback((open: boolean) => {
     setDialogOpen(open);
-    if (!open) {
+    if (open) {
+      // Opening the picker is a catalog re-read trigger, not only a UI toggle:
+      // the runtime list may have arrived while the page sat on another surface.
+      onRefreshCatalog?.();
+    } else {
       setModelSearch("");
     }
-  }, []);
+  }, [onRefreshCatalog]);
 
   /**
    * One section per assistant (the runtime), with its routes inside. The
@@ -166,6 +173,11 @@ export default function ProviderSelectionEmptyState({
   });
 
   const currentModel = providerModels[provider];
+
+  /** The picker's honest catalog reading: a cold fallback row vs the live runtime list. */
+  const activeOptions = providerModelCatalog[provider]?.OPTIONS ?? [];
+  const catalogAwaitsSession = PROVIDER_DESCRIPTORS[provider]?.refreshCatalogOnSessionReady === true;
+  const catalogIsFallback = catalogAwaitsSession && !providerModelsLoading && activeOptions.length <= 1;
 
   /**
    * The row this picker itself just chose, as `(model, provider id)`.
@@ -342,6 +354,13 @@ export default function ProviderSelectionEmptyState({
                       defaultValue: "Built-in and custom models in one list",
                     })}
                   </p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground" data-testid="provider-selection-catalog-source">
+                    {providerModelsLoading
+                      ? t("providerSelection.catalogLoading", { defaultValue: "Loading catalog…" })
+                      : catalogIsFallback
+                        ? t("providerSelection.catalogFallback", { count: activeOptions.length, defaultValue: "Fallback · {{count}} model" })
+                        : t("providerSelection.catalogLive", { count: activeOptions.length, defaultValue: "Live catalog · {{count}} models" })}
+                  </p>
                 </div>
                 <Button
                   type="button"
@@ -354,6 +373,25 @@ export default function ProviderSelectionEmptyState({
                   {t("providerSelection.addModel", { defaultValue: "Add model" })}
                 </Button>
               </div>
+              {catalogIsFallback && onRefreshCatalog && (
+                <button
+                  type="button"
+                  data-testid="model-catalog-awaiting-session"
+                  onClick={onRefreshCatalog}
+                  className="mx-4 my-2 flex items-start gap-2 rounded-md px-2 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-muted"
+                >
+                  <RefreshCw className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {t("composer.catalogAwaitingSession", {
+                      defaultValue: "Model list waiting for the session",
+                    })}
+                    {" · "}
+                    <span className="font-medium text-foreground">
+                      {t("composer.catalogAwaitingSessionRefresh", { defaultValue: "Refresh" })}
+                    </span>
+                  </span>
+                </button>
+              )}
               <Command filter={modelSearchFilter}>
                 <CommandInput
                   value={modelSearch}

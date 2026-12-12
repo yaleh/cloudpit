@@ -194,6 +194,8 @@ type ChatMessagesPaneProps = {
   providerModelCatalog: Partial<Record<LLMProvider, ProviderModelsDefinition>>;
   providerModelActions: ProviderModelActions;
   providerModelsLoading: boolean;
+  /** Bounded runtime-catalog re-read when the new-session model picker opens. */
+  onModelPickerOpen?: () => void;
   tasksEnabled: boolean;
   isTaskMasterInstalled: boolean | null;
   onShowAllTasks?: (() => void) | null;
@@ -247,11 +249,7 @@ type ChatMessagesPaneProps = {
   onWithdrawResidentCommand?: (message: ChatMessage) => void;
   /** Loads an already-sent message back into the composer; absent when the provider cannot re-run from a point. */
   onEditMessage?: (message: ChatMessage) => void;
-  /**
-   * Loads an already-sent message into the composer as a NEW message. The
-   * fallback for a provider with no rewind verb: the send is `chat.send`, and
-   * the original turn stays in the transcript. Absent when true editing exists.
-   */
+  /** Re-sends a past message as a new one when no rewind verb exists. */
   onEditAsNewMessage?: (message: ChatMessage) => void;
   /**
    * Re-sends a message whose optimistic row was marked failed (the turn ended
@@ -297,6 +295,7 @@ function ChatMessagesPane({
   providerModelCatalog,
   providerModelActions,
   providerModelsLoading,
+  onModelPickerOpen,
   tasksEnabled,
   isTaskMasterInstalled,
   onShowAllTasks,
@@ -652,6 +651,7 @@ function ChatMessagesPane({
             providerModelCatalog={providerModelCatalog}
             providerModelActions={providerModelActions}
             providerModelsLoading={providerModelsLoading}
+            onRefreshCatalog={onModelPickerOpen}
             tasksEnabled={tasksEnabled}
             isTaskMasterInstalled={isTaskMasterInstalled}
             onShowAllTasks={onShowAllTasks}

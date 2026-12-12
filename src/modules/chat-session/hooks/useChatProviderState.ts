@@ -17,7 +17,7 @@ import {
   FALLBACK_PROVIDER_EFFORT_VALUES,
   toProviderEffortOptions,
 } from '@/modules/chat-session/hooks/providerFallbacks';
-import { providerUsesRuntimeModelCatalog, useRuntimeCatalogRefresh } from '@/modules/chat-session/hooks/useRuntimeCatalogRefresh';
+import { useRuntimeCatalogRefresh } from '@/modules/chat-session/hooks/useRuntimeCatalogRefresh';
 import type {
   SessionProviderSelection,
   SessionSelectionApiResponse,
@@ -34,13 +34,6 @@ import {
  * Official, and a session that never recorded one has been running it.
  */
 const AGY_DEFAULT_SERVICE_PROFILE_ID = 'google-official';
-
-/**
- * Minimum spacing between window-focus catalog re-reads. A focus burst (the
- * browser firing `focus` and `visibilitychange` together, or a fast tab dance)
- * must collapse to one read rather than one per event.
- */
-const FOCUS_CATALOG_REFRESH_THROTTLE_MS = 5_000;
 
 const PROVIDERS: LLMProvider[] = ['claude', 'cursor', 'codex', 'opencode', 'codebuddy', 'agy', 'dsh'];
 
@@ -237,12 +230,9 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
    * fallback notice's action) or a window focus re-read — so a repair made in
    * another tab becomes visible without a reload. The loader is registered by the
    * selection effect, which is what gives a re-read the same cancellation guards
-   * as the initial load. `lastFocusAt` throttles a focus burst.
+   * as the initial load.
    */
-  const sessionSelectionReloadRef = useRef<{ reload: (() => void) | null; lastFocusAt: number }>({
-    reload: null,
-    lastFocusAt: 0,
-  });
+  const sessionSelectionReloadRef = useRef<{ reload: (() => void) | null }>({ reload: null });
   const sessionModelMutationIdRef = useRef(0);
   const sessionEffortMutationIdRef = useRef(0);
   /**
@@ -1257,40 +1247,25 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
     }
   }, [applyProviderCatalog]);
 
-  // A session's establishment is when a runtime catalog becomes readable: the
-  // provider records its list only when session/new or session/load answers,
-  // which can land after mount (the cold start this refresh fixes).
-  useRuntimeCatalogRefresh({ sessionKey: selectedSessionKey, provider: selectedSessionProvider, refresh: refreshProviderModelCatalog });
+  const reloadSessionSelection = useCallback(() => {
+    sessionSelectionReloadRef.current.reload?.();
+  }, []);
 
-  // A tab that regains focus re-reads what may have changed while it was hidden:
-  // the open session's active model always, and every runtime-produced catalog
-  // (another tab or another client may have repaired a stale row). Throttled so
-  // a focus burst collapses to one read, and the effect's deps are stable so it
-  // never loops.
-  useEffect(() => {
-    const reread = (): void => {
-      const currentTime = Date.now();
-      if (currentTime - sessionSelectionReloadRef.current.lastFocusAt < FOCUS_CATALOG_REFRESH_THROTTLE_MS) {
-        return;
-      }
-      sessionSelectionReloadRef.current.lastFocusAt = currentTime;
-      sessionSelectionReloadRef.current.reload?.();
-      if (providerUsesRuntimeModelCatalog(selectedSessionProvider)) {
-        void refreshProviderModelCatalog(selectedSessionProvider, { reason: 'focus' });
-      }
-    };
-    const onVisibilityChange = (): void => {
-      if (document.visibilityState === 'visible') {
-        reread();
-      }
-    };
-    window.addEventListener('focus', reread);
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => {
-      window.removeEventListener('focus', reread);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-    };
-  }, [refreshProviderModelCatalog, selectedSessionProvider]);
+  // The controller owns every re-read trigger: session establishment, provider
+  // switch, focus, and the picker-open/manual commands handed back below.
+  const { request: requestRuntimeCatalogRefresh, switchProvider } = useRuntimeCatalogRefresh({
+    sessionKey: selectedSessionKey,
+    sessionProvider: selectedSessionProvider,
+    activeProvider: provider,
+    refresh: refreshProviderModelCatalog,
+    reloadSelection: reloadSessionSelection,
+  });
+
+  /** A user-facing provider switch; the controller decides whether it changed. */
+  const selectProvider = useCallback((next: LLMProvider) => {
+    setProvider(next);
+    switchProvider(next);
+  }, [switchProvider]);
 
   const readModelMutationResponse = useCallback(async (
     response: Response,
@@ -1401,7 +1376,7 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
 
   return {
     provider,
-    setProvider,
+    setProvider: selectProvider,
     providerModels,
     setStoredProviderModel,
     currentProviderEffort,
@@ -1436,6 +1411,8 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
     applyResolvedSessionModel,
     /** Forces a catalog rediscovery and re-reads the open session's selection. */
     refreshProviderModelCatalog,
+    /** Bounded, deduplicated catalog re-read for provider/picker/focus events. */
+    requestRuntimeCatalogRefresh,
     resolvePermissionModeForProvider,
     supportsMessageEditing,
     providerCapabilitiesLoaded,

@@ -301,7 +301,7 @@ function ChatInterface({
     modelSelectionPending,
     awaitPendingModelSelection,
     applyResolvedSessionModel,
-    refreshProviderModelCatalog,
+    requestRuntimeCatalogRefresh,
   } = useChatProviderState({ selectedSession, selectedProject, currentSessionId });
 
   /*
@@ -1056,18 +1056,13 @@ function ChatInterface({
     });
   }, [isActive, requestLatestMessages, selectedProject, selectedSession, sendMessage]);
 
-  /**
-   * The fallback notice's "Refresh model list" action.
-   *
-   * Forces the server to rediscover the catalog (so the picker drops the stale
-   * id and shows the current one) and re-reads the open session's selection.
-   * It never changes the selected model on its own; a refused/expired notice is
-   * cleared because it described the previous catalog.
-   */
+  /** Clears the stale notice and re-reads the runtime catalog on a manual click. */
   const handleRefreshModelList = useCallback(() => {
     setModelSelectionNotice(null);
-    void refreshProviderModelCatalog(provider, { reason: 'user-refresh' });
-  }, [provider, refreshProviderModelCatalog]);
+    requestRuntimeCatalogRefresh(provider, 'user-refresh');
+  }, [provider, requestRuntimeCatalogRefresh]);
+  /** A new-session picker opening is another bounded catalog re-read. */
+  const handleModelPickerOpen = useCallback(() => requestRuntimeCatalogRefresh(provider, 'picker-open'), [provider, requestRuntimeCatalogRefresh]);
 
   const handleRunFailure = useCallback((failure: {
     sessionId: string;
@@ -1477,6 +1472,7 @@ function ChatInterface({
             providerModelCatalog={providerModelCatalog}
             providerModelActions={providerModelActions}
             providerModelsLoading={providerModelsLoading}
+            onModelPickerOpen={handleModelPickerOpen}
             tasksEnabled={tasksEnabled}
             isTaskMasterInstalled={isTaskMasterInstalled}
             onShowAllTasks={onShowAllTasks}

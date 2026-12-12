@@ -386,3 +386,64 @@ test('(h) the source carries no provider-name table or data-sparsity grouping he
     'no provider-name branch replaced the data-driven design',
   );
 });
+
+/** The cold-start row the server serves before a live codebuddy session reports. */
+const CODEBUDDY_COLD_CATALOG = definition([
+  { value: 'hy4std', label: 'Hy4', description: 'Static fallback: the measured default model.' },
+]);
+const CODEBUDDY_LIVE_CATALOG = definition([
+  { value: 'hy4std', label: 'Hy4' },
+  { value: 'hy4flash-free', label: 'Hy4 flash' },
+  { value: 'glm-5.4', label: 'GLM-5.4' },
+]);
+
+test('the new-session picker names the fallback source/count and refreshes on open and on click', () => {
+  const onRefreshCatalog = vi.fn();
+  const { view } = renderEmptyState({
+    provider: 'codebuddy',
+    providerModelCatalog: { ...CATALOG, codebuddy: CODEBUDDY_COLD_CATALOG },
+    onRefreshCatalog,
+  });
+
+  openPicker(view);
+  assert.equal(onRefreshCatalog.mock.calls.length, 1, 'opening the picker is a bounded re-read trigger');
+  assert.match(
+    view.getByTestId('provider-selection-catalog-source').textContent ?? '',
+    /Fallback · 1 model/i,
+    'the cold row is named as a fallback with its row count',
+  );
+  const entry = view.getByTestId('model-catalog-awaiting-session');
+  assert.match(entry.textContent ?? '', /waiting for the session/i);
+  assert.match(entry.textContent ?? '', /refresh/i);
+  fireEvent.click(entry);
+  assert.equal(onRefreshCatalog.mock.calls.length, 2, 'the entry runs the same refresh');
+});
+
+test('the new-session picker names a live catalog and draws no waiting entry', () => {
+  const { view } = renderEmptyState({
+    provider: 'codebuddy',
+    providerModelCatalog: { ...CATALOG, codebuddy: CODEBUDDY_LIVE_CATALOG },
+    onRefreshCatalog: vi.fn(),
+  });
+
+  openPicker(view);
+  assert.match(
+    view.getByTestId('provider-selection-catalog-source').textContent ?? '',
+    /Live catalog · 3 models/i,
+    'the runtime list reports its live source and row count',
+  );
+  assert.equal(view.queryByTestId('model-catalog-awaiting-session'), null, 'no cold entry when live');
+});
+
+test('a loading catalog is not labelled live or fallback', () => {
+  const { view } = renderEmptyState({
+    provider: 'codebuddy',
+    providerModelCatalog: { ...CATALOG, codebuddy: CODEBUDDY_COLD_CATALOG },
+    providerModelsLoading: true,
+    onRefreshCatalog: vi.fn(),
+  });
+
+  openPicker(view);
+  assert.match(view.getByTestId('provider-selection-catalog-source').textContent ?? '', /Loading catalog/i);
+  assert.equal(view.queryByTestId('model-catalog-awaiting-session'), null, 'no refresh entry while loading');
+});

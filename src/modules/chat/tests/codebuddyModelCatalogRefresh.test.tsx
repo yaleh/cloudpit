@@ -385,3 +385,59 @@ test('(d) the two "Hy4 flash" rows are distinguishable while values stay the adv
     'the clicked row still hands over the advertised model id',
   );
 });
+
+const reasonCalls = (provider: string, reason: string) => refreshCalls(provider).filter(
+  ([, options]) => (options as { reason?: string }).reason === reason,
+);
+
+const renderEmptyProviderState = () => renderHook(() => useChatProviderState({
+  selectedSession: null,
+  selectedProject: null,
+}));
+
+test('(e) 8 focus events in one burst issue exactly one focus catalog read', async () => {
+  const hook = renderProviderState(CODEBUDDY_SESSION);
+  await waitFor(() => {
+    assert.equal(optionValues(hook.result.current.providerModelCatalog, 'codebuddy').length, 17);
+  });
+  const before = refreshCalls('codebuddy').length;
+
+  act(() => {
+    for (let index = 0; index < 8; index += 1) {
+      window.dispatchEvent(new Event('focus'));
+    }
+  });
+  await waitFor(() => assert.equal(reasonCalls('codebuddy', 'focus').length, 1));
+  await act(async () => { await Promise.resolve(); });
+  assert.equal(reasonCalls('codebuddy', 'focus').length, 1, 'the dedupe guard holds through the burst');
+  assert.equal(refreshCalls('codebuddy').length, before + 1, 'no extra read accompanies the burst');
+});
+
+test('(f) switching provider with no open session re-reads that runtime catalog once', async () => {
+  const hook = renderEmptyProviderState();
+  await waitFor(() => assert.ok(hook.result.current.providerModelCatalog.claude));
+  assert.equal(reasonCalls('codebuddy', 'provider-switch').length, 0, 'mount does not claim a switch');
+
+  act(() => { hook.result.current.setProvider('codebuddy'); });
+  await waitFor(() => assert.equal(reasonCalls('codebuddy', 'provider-switch').length, 1));
+  await act(async () => { await Promise.resolve(); });
+  assert.equal(reasonCalls('codebuddy', 'provider-switch').length, 1, 'one bounded read, no loop');
+  assert.equal(
+    optionValues(hook.result.current.providerModelCatalog, 'codebuddy').length,
+    17,
+    'the switch merges the live catalog without a session',
+  );
+});
+
+test('(g) the picker-open command is deduplicated', async () => {
+  const hook = renderEmptyProviderState();
+  await waitFor(() => assert.ok(hook.result.current.providerModelCatalog.claude));
+
+  act(() => {
+    hook.result.current.requestRuntimeCatalogRefresh('codebuddy', 'picker-open');
+    hook.result.current.requestRuntimeCatalogRefresh('codebuddy', 'picker-open');
+  });
+  await waitFor(() => assert.equal(reasonCalls('codebuddy', 'picker-open').length, 1));
+  await act(async () => { await Promise.resolve(); });
+  assert.equal(reasonCalls('codebuddy', 'picker-open').length, 1, 'repeated opens do not queue reads');
+});
