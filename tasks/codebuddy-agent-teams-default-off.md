@@ -2,7 +2,7 @@
 id: codebuddy-agent-teams-default-off
 title: codebuddy Agent Teams 默认关闭：launch env 钉
   CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS=0，隔离实验显式 =1
-status: todo
+status: ready
 labels:
   - gap
   - codebuddy
