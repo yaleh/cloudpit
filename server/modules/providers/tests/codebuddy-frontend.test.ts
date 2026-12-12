@@ -94,6 +94,11 @@ const EXPECTED_CAPABILITIES = {
     // CB-E6: session/stop_task and session/task/cancel answer -32601.
     stopTask: false,
     remoteControl: false,
+    // Agent Teams Phase 1: the 2.190.0 team protocol is consumed (measured
+    // from the shipped AcpTeamBridge and reproduced by the committed fake).
+    teamObservation: true,
+    // Phase 2's real wake-up run is not measured yet; keep false.
+    teamUnattendedWake: false,
   },
 };
 

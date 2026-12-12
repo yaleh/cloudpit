@@ -78,7 +78,13 @@ import type {
   SessionBinding,
   SubagentInfo,
 } from '@/shared/types.js';
-import { AppError, createCompleteMessage, errorMessage, isRecord } from '@/shared/utils.js';
+import {
+  AppError,
+  createCompleteMessage,
+  createNormalizedMessage,
+  errorMessage,
+  isRecord,
+} from '@/shared/utils.js';
 
 /**
  * CodeBuddy's resident ACP host driver: one `codebuddy --acp` process per app
@@ -528,6 +534,12 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
       // container and the member's frames arrive in the same order they are
       // drawn.
       session.memberToolCalls.set(spawn.memberName, spawnToolCallId);
+      session.memberSpawns.set(spawn.memberName, {
+        toolCallId: spawnToolCallId,
+        subagentType: spawn.subagentType,
+        description: spawn.description,
+        toolInput: update.rawInput ?? update.input ?? update.args,
+      });
     }
 
     if (kind === 'available_commands_update') {
@@ -634,6 +646,12 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
     const teamUpdate = readCodebuddyTeamUpdate(update);
     if (!teamUpdate) return;
     session.team = applyCodebuddyTeamUpdate(session.team, teamUpdate);
+    // The measured order can be Agent-spawn → roster snapshot, so a container
+    // that was forwarded before its member's colour/status was known is
+    // refreshed in place (same toolId, client upsert).
+    if (teamUpdate.type === 'member_status_change') {
+      this.refreshTeamContainers(session);
+    }
     // A busy/created/member frame is real work; an idle or delete signal is the
     // end of it, so it must not move `lastActivityAt` (the dock would read the
     // session as fresh forever).
@@ -654,6 +672,30 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
     } else if (!busy && session.teamLeaseHeld) {
       session.teamLeaseHeld = false;
       this.sink?.leaseRemoved(session.appSessionId, 'background-task');
+    }
+  }
+
+  /** Re-emits each spawned member's container with the roster's colour/status. */
+  private refreshTeamContainers(session: ResidentSession): void {
+    const active = this.activeTurns.get(session.appSessionId);
+    if (!active?.writer || !session.team) return;
+    for (const member of session.team.members) {
+      const spawn = session.memberSpawns.get(member.name);
+      if (!spawn) continue;
+      active.writer.send(createNormalizedMessage({
+        provider: 'codebuddy',
+        sessionId: session.appSessionId,
+        id: spawn.toolCallId,
+        kind: 'tool_use',
+        toolId: spawn.toolCallId,
+        toolName: 'Agent',
+        toolInput: spawn.toolInput,
+        subagent: this.buildSubagent(session, {
+          memberName: member.name,
+          subagentType: spawn.subagentType,
+          description: spawn.description,
+        }, spawn.toolCallId),
+      }));
     }
   }
 

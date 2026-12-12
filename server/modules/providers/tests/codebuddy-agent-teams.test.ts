@@ -61,7 +61,7 @@ const {
   CodebuddyAcpConnection,
   spawnCodebuddyAcpTransport,
 } = await import('@/modules/providers/list/codebuddy/acp/codebuddy-acp-transport.js');
-const { CodebuddySessionSynchronizer } = await import(
+const { CodebuddySessionSynchronizer, CodebuddySessionsProvider } = await import(
   '@/modules/providers/list/codebuddy/sessions/codebuddy-sessions.js'
 );
 const { initializeDatabase, closeConnection } = await import('@/modules/database/index.js');
@@ -224,6 +224,31 @@ test('a teammate-message user chunk parses its sender, summary and payload text'
 
   assert.equal(parseCodebuddyTeammateMessage('just a normal user message'), null);
   assert.equal(parseCodebuddyTeammateMessage('<task-notification></task-notification>'), null);
+});
+
+test('a persisted teammate user row is not repainted as the reader\'s own turn', () => {
+  const provider = new CodebuddySessionsProvider();
+  const [message] = provider.normalizeMessage({
+    type: 'message',
+    role: 'user',
+    id: 'm-7',
+    content: [{
+      type: 'input_text',
+      text: '<teammate-message teammate_id="worker" summary="Build finished">{"text":"All widgets built"}</teammate-message>',
+    }],
+  }, 'lead-session');
+  assert.ok(message);
+  assert.equal(message.content, 'All widgets built');
+  assert.deepEqual(message.origin, { trigger: 'cross-session', sender: 'worker' });
+  assert.equal(message.teammateFrom, 'worker');
+  assert.equal(message.teammateSummary, 'Build finished');
+
+  // An ordinary user row keeps no origin.
+  const [plain] = provider.normalizeMessage({
+    type: 'message', role: 'user', id: 'm-8',
+    content: [{ type: 'input_text', text: 'build it' }],
+  }, 'lead-session');
+  assert.equal(plain.origin, undefined);
 });
 
 test('a teammate transcript is detected from any session-meta marker', () => {

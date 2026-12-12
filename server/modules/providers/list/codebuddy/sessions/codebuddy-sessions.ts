@@ -5,7 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { sessionsDb } from '@/modules/database/index.js';
-import { isCodebuddyTeammateTranscript } from '@/modules/providers/list/codebuddy/acp/codebuddy-team-protocol.js';
+import {
+  isCodebuddyTeammateTranscript,
+  parseCodebuddyTeammateMessage,
+} from '@/modules/providers/list/codebuddy/acp/codebuddy-team-protocol.js';
 import {
   requestCodebuddyConversationRewind,
   truncateCodebuddyTranscriptAtUserMessage,
@@ -219,6 +222,12 @@ export const normalizeCodebuddyTranscriptRow = (
     // everything after it"). Assistant rows carry no anchor: an edit is always
     // addressed from the prompt that produced the turn.
     const anchorId = prose.role === 'user' ? readOptionalString(row.id) ?? undefined : undefined;
+    // A teammate's message is persisted as a `user` row wrapping the same
+    // `<teammate-message>` envelope the live frame carries. Parsing it here is
+    // what keeps a reload from repainting the worker as the reader's own turn.
+    const teammate = prose.role === 'user'
+      ? parseCodebuddyTeammateMessage(prose.text)
+      : null;
     return [createNormalizedMessage({
       id: readOptionalString(row.id) ?? undefined,
       ...(anchorId ? { transcriptAnchorId: anchorId } : {}),
@@ -227,7 +236,14 @@ export const normalizeCodebuddyTranscriptRow = (
       provider,
       kind: 'text',
       role: prose.role,
-      content: prose.text,
+      content: teammate?.content ?? prose.text,
+      ...(teammate
+        ? {
+            origin: { trigger: 'cross-session', sender: teammate.from },
+            teammateFrom: teammate.from,
+            ...(teammate.summary ? { teammateSummary: teammate.summary } : {}),
+          }
+        : {}),
     })];
   }
 

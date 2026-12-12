@@ -200,6 +200,16 @@ export type ResidentSession = CodebuddyLiveModeState & {
    */
   memberToolCalls: Map<string, string>;
   /**
+   * The spawn facts per member nickname, so a later roster snapshot can refresh
+   * the container header (colour/status) without re-reading the spawn frame.
+   */
+  memberSpawns: Map<string, {
+    toolCallId: string;
+    subagentType: string | null;
+    description: string | null;
+    toolInput: unknown;
+  }>;
+  /**
    * Who to report an unattended turn to, and what to call the session.
    *
    * Captured from the last dispatched turn's writer/options because by the time
@@ -254,6 +264,7 @@ export function createResidentSession(input: {
     lastReplay: { totalItems: null, messages: [] },
     team: null,
     memberToolCalls: new Map(),
+    memberSpawns: new Map(),
     lastUserId: null,
     lastSessionName: null,
     teamLeaseHeld: false,
