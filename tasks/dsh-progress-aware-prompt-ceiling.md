@@ -1,7 +1,7 @@
 ---
 id: dsh-progress-aware-prompt-ceiling
 title: DSH ACP session/prompt 改为按进展计量，不再用 120s 墙钟误杀长回合
-status: ready
+status: done
 labels:
   - gap
   - defect
