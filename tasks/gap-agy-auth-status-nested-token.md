@@ -2,7 +2,7 @@
 id: gap-agy-auth-status-nested-token
 title: agy auth status misreports signed-out because the reader treats the
   nested OAuth token as a string
-status: todo
+status: ready
 labels:
   - gap
   - defect
