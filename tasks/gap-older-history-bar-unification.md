@@ -68,7 +68,7 @@ Implementation (worktree `gap-older-history-bar-unification`, branch `task/gap-o
 Command readings (run in the worktree after merging `develop`):
 
 - `npx vitest run src/modules/chat/tests/olderHistoryBar.test.tsx` → 10 passed. The state table (a–e), the single-surface assertions (f–i), and the realtime-over-total clamp (355 client rows / 314 persisted → `shown = 314`, no `355 of 314`) are in this file.
-- `npx vitest run src/modules/chat/tests/olderHistoryBar.test.tsx src/modules/chat/tests/sessionStoreWindow.test.ts src/modules/chat/tests/transcriptScrollOwnership.test.tsx src/modules/chat/tests/chatMessageLocate.test.ts src/modules/chat/tests/searchTargetLocator.test.ts src/modules/chat/tests/inlineQuoteChip.test.tsx` → 6 files, 79 passed.
+- `npx vitest run src/modules/chat/tests/olderHistoryBar.test.tsx src/modules/chat/tests/sessionStoreWindow.test.ts src/modules/chat/tests/transcriptScrollOwnership.test.tsx src/modules/chat/tests/chatMessageLocate.test.tsx src/modules/chat/tests/searchTargetLocator.test.ts src/modules/chat/tests/inlineQuoteChip.test.tsx` → 6 files, 79 passed.
 - The 20 sibling prop fixtures that declared the retired props were stripped; their files all pass (`20 files, 113 tests`).
 - `npm run typecheck` → exit 0 (client + server + scripts); `npm run lint` → exit 0 (warnings only, none in the changed files).
 - `architecture-ratchet.test.ts` → 6/6 pass; `ChatMessagesPane.tsx` 880 → 853 lines, no baseline edit. `server-import-cycle-budget.test.ts` → 16/16 pass.
