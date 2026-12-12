@@ -103,3 +103,11 @@ extra:
 - scripts/scenarios/session-address-copy.json (new)
 - scripts/ui-scenario.mjs
 - scripts/suite-duration-baseline.tsv
+
+## Blocker
+
+**2026-12-12T10:09:40.707Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/frontend-import-cycle-budget.test.ts:   AssertionError [ERR_ASSERTION]: src directory cycles do not match the committed baseline. A cycle may only shrink: when one is genuinely closed, lower CYCLE_GROUPS here and the committed JSON in the same commit. Never add a member or a group to accommodate a red reading. [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=lint,server/shared/tests/frontend-import-cycle-budget.test.ts,src/modules/chat/tests/inlineQuoteChip.test.tsx,src/modules/chat/tests/residentStatusBarLeaseSummary.test.tsx,src/modules/chat/transcript/tests/closedSurfaceUnmountInvariant.test.tsx,lint,server/shared/tests/frontend-import-cycle-budget.test.ts,src/modules/chat/tests/inlineQuoteChip.test.tsx,src/modules/chat/tests/residentStatusBarLeaseSummary.test.tsx,src/modules/chat/transcript/tests/closedSurfaceUnmountInvariant.test.tsx changed=-]
+- run_id：wk-prod-anchor
+- session_id：b7c744c6-62c2-44ed-8724-f5dcc8a4707c
