@@ -6,7 +6,7 @@ import {
   defaultResidentLaunchOptions,
   recordedServiceProfileId,
 } from '@/modules/providers/services/resident-launch-options.service.js';
-import { sessionsService } from '@/modules/providers/services/sessions.service.js';
+import { resolveProviderSessionId } from '@/modules/providers/services/runtime/provider-session-id.js';
 import { sessionHostManager as processWideSessionHostManager } from '@/modules/session-hosts/index.js';
 import type { SessionHostManager } from '@/modules/session-hosts/index.js';
 import type { IProvider } from '@/shared/interfaces.js';
@@ -240,7 +240,7 @@ const BACKGROUND_TASK_CALL_TIMEOUT_ENV = 'CLAUDE_BACKGROUND_TASK_CALL_TIMEOUT_MS
 const defaultDependencies: ProviderRuntimeServiceDependencies = {
   listProviders: () => readProviderRegistryPort().listProviders(),
   resolveProvider: (provider) => readProviderRegistryPort().resolveProvider(provider),
-  resolveProviderSessionId: (sessionId) => sessionsService.resolveProviderSessionId(sessionId),
+  resolveProviderSessionId: (sessionId) => resolveProviderSessionId(sessionId),
   resolveResumeModel: (provider, sessionId, requestedModel) =>
     providerModelsService.resolveResumeModel(provider, sessionId, requestedModel),
   getProviderModels: (provider) => providerModelsService.getProviderModels(provider),

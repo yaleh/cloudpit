@@ -192,8 +192,8 @@ async function runChildAndProbe(
 
 /** A child that reproduces the PRE-FIX wiring: the sync rejection escapes. */
 const RED_SCRIPT = `
-import { sessionSynchronizerService } from '@/modules/providers/services/session-synchronizer.service.js';
-import { initializeSessionsWatcher } from '@/modules/providers/services/sessions-watcher.service.js';
+import { sessionSynchronizerService } from '@/modules/providers/services/sessions/session-synchronizer.service.js';
+import { initializeSessionsWatcher } from '@/modules/providers/services/sessions/sessions-watcher.service.js';
 
 const error = new Error(${JSON.stringify(SQLITE_OPEN_FAILURE)});
 error.name = 'SqliteError';
@@ -206,8 +206,8 @@ console.log('RED_SHOULD_NOT_REACH');
 /** A child that mounts the fixed wiring and keeps an HTTP server answering. */
 const GREEN_SCRIPT = `
 import { createServer } from 'node:http';
-import { sessionSynchronizerService } from '@/modules/providers/services/session-synchronizer.service.js';
-import { startSessionsWatcherSafely } from '@/modules/providers/services/sessions-watcher.service.js';
+import { sessionSynchronizerService } from '@/modules/providers/services/sessions/session-synchronizer.service.js';
+import { startSessionsWatcherSafely } from '@/modules/providers/services/sessions/sessions-watcher.service.js';
 
 const error = new Error(${JSON.stringify(SQLITE_OPEN_FAILURE)});
 error.name = 'SqliteError';

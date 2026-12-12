@@ -9,8 +9,8 @@ import { providerModelsService } from '@/modules/providers/services/provider-mod
 import { providerApprovalsService } from '@/modules/providers/services/provider-approvals.service.js';
 import { providerTokenUsageService } from '@/modules/providers/services/provider-token-usage.service.js';
 import { providerSkillsService } from '@/modules/providers/services/skills.service.js';
-import { sessionConversationsSearchService } from '@/modules/providers/services/session-conversations-search.service.js';
-import { sessionsService } from '@/modules/providers/services/sessions.service.js';
+import { sessionConversationsSearchService } from '@/modules/providers/services/sessions/index.js';
+import { sessionsService } from '@/modules/providers/services/sessions/index.js';
 import { uiLastOpenedSessionService } from '@/modules/providers/services/sessions/ui-last-opened-session.service.js';
 import type {
   CustomProviderModelInput,

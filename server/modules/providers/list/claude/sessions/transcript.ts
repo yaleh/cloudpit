@@ -10,7 +10,7 @@ import type {
   TurnInterruptedReading,
 } from '@/shared/types.js';
 import { isClaudeRequestCaptureRow, readObjectRecord } from '@/shared/utils.js';
-import { takeHistoryLoadContext } from '@/modules/providers/services/sessions/session-history-cache.service.js';
+import { takeHistoryLoadContext } from '@/modules/providers/services/runtime/session-history-cache.service.js';
 
 import { isInternalContent } from '../lifecycle/claude-transcript-format.js';
 

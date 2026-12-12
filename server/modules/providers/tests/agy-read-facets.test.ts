@@ -47,9 +47,9 @@ import {
 } from '@/modules/providers/list/agy/sessions/agy-transcript-format.js';
 import { providerRegistry } from '@/modules/providers/provider.registry.js';
 import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
-import { searchConversations } from '@/modules/providers/services/session-conversations-search.service.js';
-import { normalizeComparablePath } from '@/modules/providers/services/session-conversations-search-ripgrep.js';
-import { resolveProviderWatchPaths } from '@/modules/providers/services/sessions-watcher.service.js';
+import { searchConversations } from '@/modules/providers/services/sessions/session-conversations-search.service.js';
+import { normalizeComparablePath } from '@/modules/providers/services/sessions/session-conversations-search-ripgrep.js';
+import { resolveProviderWatchPaths } from '@/modules/providers/services/sessions/sessions-watcher.service.js';
 
 import { type ReadyPromptChatPack, readReadyPrompt } from './helpers/ready-prompt-copy.js';
 

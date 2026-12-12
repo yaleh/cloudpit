@@ -30,7 +30,7 @@ const { readAgySessionTranscript } = await import(
 const { AgySessionsProvider } = await import(
   '@/modules/providers/list/agy/sessions/agy-sessions.provider.js'
 );
-const { sessionsService } = await import('@/modules/providers/services/sessions.service.js');
+const { sessionsService } = await import('@/modules/providers/services/sessions/sessions.service.js');
 const { closeConnection, initializeDatabase, sessionsDb } = await import(
   '@/modules/database/index.js'
 );

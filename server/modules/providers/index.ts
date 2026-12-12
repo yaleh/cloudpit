@@ -1,4 +1,4 @@
-export { sessionSynchronizerService } from './services/session-synchronizer.service.js';
+export { sessionSynchronizerService } from './services/sessions/index.js';
 export { providerSkillsService } from './services/skills.service.js';
 export { providerMcpService } from './services/mcp.service.js';
 export { providerRuntimeService, createProviderRuntimeService } from './services/provider-runtime.service.js';
@@ -32,7 +32,7 @@ export { providerModelsService } from './services/provider-models.service.js';
 
 // sessionsService: used by the websocket module's chat gateway to resolve an
 // edited message's resume point, which only the providers module can read.
-export { sessionsService } from './services/sessions.service.js';
+export { sessionsService } from './services/sessions/index.js';
 // uiLastOpenedSessionService: the browser's last-opened-session pointer. The
 // routes in this module write it; `server/index.ts` binds its reader into the
 // MCP gateway so `ui_last_opened_session` answers from the same one store.
@@ -41,15 +41,15 @@ export { uiLastOpenedSessionService } from './services/sessions/index.js';
 // gives — the stored mode plus what happened to the host that was serving the
 // session — exported so a criterion can type what the lifecycle-mode route
 // answered without restating the shape.
-export type { LifecycleModeSwitchResult } from './services/sessions.service.js';
-export { searchConversations } from './services/session-conversations-search.service.js';
+export type { LifecycleModeSwitchResult } from './services/sessions/index.js';
+export { searchConversations } from './services/sessions/index.js';
 // sessionConversationsSearchService: the conversation-search ENGINE as the MCP
 // gateway's `session_search` tool consumes it — `server/index.ts` binds its
 // `search` verb into the read tools' `sessionSearch` deps, so an MCP caller and
 // the session-search route scan through one implementation rather than two.
 // (`searchConversations` above is the same engine's plain-function face, kept
 // for the route that already imports it.)
-export { sessionConversationsSearchService } from './services/session-conversations-search.service.js';
+export { sessionConversationsSearchService } from './services/sessions/index.js';
 
 // readSessionAiTitle: used by the commands module's `/cost` handler to show the
 // title Claude generated for a session. Only the providers module knows a
@@ -67,14 +67,14 @@ export type {
   CostViewSession,
 } from './services/sessions/index.js';
 
-export { initializeSessionsWatcher } from './services/sessions-watcher.service.js';
+export { initializeSessionsWatcher } from './services/sessions/index.js';
 // startSessionsWatcherSafely: the guarded start the server bootstrap awaits.
 // Consumed by `server/index.ts` (so a watcher/DB open failure cannot become an
 // unhandled rejection in the `async` `listen` callback) and by the failure-guard
 // criterion (`sessions-watcher-failure-guard.test.ts`), which drives both the
 // raw and the guarded entry in real child processes.
-export { startSessionsWatcherSafely } from './services/sessions-watcher.service.js';
-export { closeSessionsWatcher, registerDshOwnerSessionRoot } from './services/sessions-watcher.service.js';
+export { startSessionsWatcherSafely } from './services/sessions/index.js';
+export { closeSessionsWatcher, registerDshOwnerSessionRoot } from './services/sessions/index.js';
 // resolveProviderWatchPaths / ensureProviderWatchRoots: the observation set's own
 // seam, driven by the debug-agent gate criterion (`debug-agent-gate.test.ts`), which
 // reads the set on both sides of the gate and then confirms the fixture root was
@@ -83,15 +83,15 @@ export { closeSessionsWatcher, registerDshOwnerSessionRoot } from './services/se
 export {
   resolveProviderWatchPaths,
   ensureProviderWatchRoots,
-} from './services/sessions-watcher.service.js';
-export type { ProviderWatchPath } from './services/sessions-watcher.service.js';
+} from './services/sessions/index.js';
+export type { ProviderWatchPath } from './services/sessions/index.js';
 // readActiveWatcherModes: consumed by the debug agent's external-write criterion
 // (`debug-agent-external-write.test.ts`), whose arms must each prove the fixture
 // root came up in the mechanism that arm pinned — an arm that asked for native
 // events and silently got a polling clock would be reporting a different
 // experiment than the one it names.
-export { readActiveWatcherModes } from './services/sessions-watcher.service.js';
-export type { WatcherMode } from './services/sessions-watcher.service.js';
+export { readActiveWatcherModes } from './services/sessions/index.js';
+export type { WatcherMode } from './services/sessions/index.js';
 // createClaudeTurnTracker: the Turn Tracker facade. Consumed by the turn-phase
 // criterion (`claude-turn-phase.test.ts`), which feeds captured SDK frame
 // sequences and asserts the phase each real signal produces; a future activity

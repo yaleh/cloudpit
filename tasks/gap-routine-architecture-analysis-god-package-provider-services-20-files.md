@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-provider-services-20-files
 title: "architecture-analysis: scope bcc56acf: 20 files / 32 entities / 8,385
   lines, fanOut 213; sessions.service 1,404, session-conversations-search 1,407
   and provider-runtime 1,284 domin"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
@@ -107,11 +107,3 @@ Regroup the remaining top-level service files into the existing services/session
 - `server/modules/providers/tests/sessions.service.test.ts`
 - `server/shared/tests/architecture-ratchet.baseline.json`
 - `tasks/gap-routine-architecture-analysis-god-package-provider-services-20-files.md`
-
-## Blocker
-
-**2026-12-12T17:24:35.732Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: __PERFILE__ duration_ms=2789 server/modules/mcp-gateway/tests/mcp-session-search-pruning.test.ts passed=false end_ms=1797096089817 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/mcp-gateway/tests/mcp-session-search-pruning.test.ts,server/modules/mcp-gateway/tests/mcp-session-search-pruning.test.ts changed=-]
-- run_id：wk-prod-anchor
-- session_id：59eb8b6d-16af-49db-bfd3-011cba05d219

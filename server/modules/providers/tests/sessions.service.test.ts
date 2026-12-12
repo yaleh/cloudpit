@@ -8,7 +8,7 @@ import { closeConnection, getConnection, initializeDatabase, projectsDb, session
 // The service reads the registry through the shared port; evaluating the registry
 // module is what installs that port (it is no longer a static dependency of the service).
 import '@/modules/providers/provider.registry.js';
-import { sessionsService } from '@/modules/providers/services/sessions.service.js';
+import { sessionsService } from '@/modules/providers/services/sessions/sessions.service.js';
 
 async function withIsolatedDatabase(runTest: () => void | Promise<void>): Promise<void> {
   const previousDatabasePath = process.env.DATABASE_PATH;
