@@ -1,0 +1,35 @@
+# `agy models` — verbatim capture, 2026-12-10T22:39:53+08:00
+# agy version: 1.5.28
+# Route: the configured gateway service profile (AGY_ACP_ENABLE_GATEWAY_AUTH=1,
+# AGY_LLM_GATEWAY_URL=http://127.0.0.1:26510, AGY_LLM_GATEWAY_WIRE_PROTOCOL=openai).
+# The gateway key is passed through AGY_LLM_GATEWAY_API_KEY and is never recorded here.
+#
+# Why this file exists: `AGY_PREDEFINED_MODELS` is the static table the picker and
+# the resident built-in resolver answer from when `agy models` fails. It must list
+# the Gemini builtin rows this catalog actually offers, and every id must be one
+# `session/set_model` accepts on the same route (see set-model-probe.jsonl).
+# The official OAuth route serves a different, smaller catalog; this capture is the
+# gateway route the configured tokyo-alpha profile serves.
+# Re-run `agy models` with the profile route before editing the table.
+
+qwen3.8-omni-flash	qwen3.8-omni-flash
+v4.1flash-anthropic	v4.1flash-anthropic
+v4.1flash	v4.1flash
+v4pro	v4pro
+gpt-5.6-sol	gpt-5.6-sol
+gpt-5.6-terra	gpt-5.6-terra
+gpt-6.1-sol	gpt-6.1-sol
+gpt-6-sol	gpt-6-sol
+gpt-6-astra	gpt-6-astra
+glm-5.3	glm-5.3
+qwen3.8-max	qwen3.8-max
+qwen3.8-flash	qwen3.8-flash
+glm-5.2	glm-5.2
+v4.1flash-tc	v4.1flash-tc
+gpt-5.5	gpt-5.5
+gpt-6-luna	gpt-6-luna
+v4pro-anthropic	v4pro-anthropic
+gpt-5.6-luna	gpt-5.6-luna
+v4.1flash-tc-anthropic	v4.1flash-tc-anthropic
+gemini-4-hydrogen	Gemini 4 Hydrogen (Medium)
+gemini-4-neon	Gemini 4 Neon (High)

@@ -1,18 +1,21 @@
 import os from 'node:os';
 import path from 'node:path';
-import { promises as fsPromises } from 'node:fs';
+import { existsSync, promises as fsPromises } from 'node:fs';
 
 import chokidar, { type FSWatcher } from 'chokidar';
 
+import { getConnection } from '@/modules/database/index.js';
+
 import { DEBUG_AGENT_PROVIDER_ID, getDebugAgentProjectsRoot } from '@/modules/debug-agent/index.js';
-import { sessionSynchronizerService } from '@/modules/providers/services/session-synchronizer.service.js';
+import { sessionSynchronizerService, synchronizeDshOwnerSessions } from '@/modules/providers/services/session-synchronizer.service.js';
+import { writeCrashReportSync } from '@/shared/process-crash-guard.js';
 import { readSessionBroadcastPort } from '@/shared/ports/session-broadcast.port.js';
 import type { LLMProvider } from '@/shared/types.js';
 
 type WatcherEventType = 'add' | 'change';
 
 /** Where a provider's session artifacts live. Exported for the gate criterion. */
-export type ProviderWatchPath = { provider: LLMProvider; rootPath: string };
+export type ProviderWatchPath = { provider: LLMProvider; rootPath: string; ownerUserId?: number };
 
 const PROVIDER_WATCH_PATHS: ProviderWatchPath[] = [
   {
@@ -66,9 +69,25 @@ export function resolveProviderWatchPaths(): ProviderWatchPath[] {
     roots.push({ provider: DEBUG_AGENT_PROVIDER_ID as LLMProvider, rootPath: debugAgentRoot });
   }
 
+  const accountHome = process.env.HOME ?? os.homedir();
+  try {
+    const users = getConnection().prepare('SELECT id FROM users ORDER BY id').all() as Array<{ id: number }>;
+    for (const { id } of users) {
+      const profilePath = path.join(accountHome, '.config', 'cloudpit', 'dsh', 'users', String(id), 'profile.json');
+      if (!existsSync(profilePath)) continue;
+      roots.push({
+        provider: 'dsh',
+        ownerUserId: id,
+        rootPath: path.join(accountHome, '.local', 'share', 'cloudpit', 'dsh', 'users', String(id), 'sessions'),
+      });
+    }
+  } catch {
+    // Database initialization may not have completed before a read-only caller asks for roots.
+  }
+
   const seen = new Set<string>();
-  return roots.filter(({ rootPath }) => {
-    const key = path.resolve(rootPath);
+  return roots.filter(({ rootPath, ownerUserId }) => {
+    const key = `${path.resolve(rootPath)}:${ownerUserId ?? ''}`;
     if (seen.has(key)) {
       return false;
     }
@@ -437,7 +456,8 @@ async function countTrackedFiles(rootPath: string, provider: LLMProvider): Promi
 export type WatcherFileEventSink = (
   eventType: WatcherEventType,
   filePath: string,
-  provider: LLMProvider
+  provider: LLMProvider,
+  ownerUserId?: number,
 ) => void;
 
 /**
@@ -477,14 +497,16 @@ export type ProviderRootWatcher = {
 export async function watchProviderRoot(input: {
   provider: LLMProvider;
   rootPath: string;
+  ownerUserId?: number;
   resolution: ResolvedWatcherMode;
   /** The file count the degradation path's polling interval backs off on. */
   trackedFileCount: number;
   onFileEvent?: WatcherFileEventSink;
 }): Promise<ProviderRootWatcher> {
-  const { provider, rootPath, resolution, trackedFileCount } = input;
+  const { provider, rootPath, resolution, trackedFileCount, ownerUserId } = input;
   const onFileEvent: WatcherFileEventSink =
-    input.onFileEvent ?? ((eventType, filePath, eventProvider) => void onUpdate(eventType, filePath, eventProvider));
+    input.onFileEvent ?? ((eventType, filePath, eventProvider, eventOwnerUserId) =>
+      void onUpdate(eventType, filePath, eventProvider, eventOwnerUserId));
 
   function readySignal(): { promise: Promise<void>; resolve: () => void } {
     let resolve: () => void = () => undefined;
@@ -520,10 +542,10 @@ export async function watchProviderRoot(input: {
     // through without a line of its own, which is what the signal above is for.
     watcher
       .on('add', (filePath: string) => {
-        onFileEvent('add', filePath, provider);
+        onFileEvent('add', filePath, provider, ownerUserId);
       })
       .on('change', (filePath: string) => {
-        onFileEvent('change', filePath, provider);
+        onFileEvent('change', filePath, provider, ownerUserId);
       })
       .on('error', (error: unknown) => {
         onWatcherError(watcher, error);
@@ -632,38 +654,72 @@ class SessionsWatcher {
     return this.watchers.map((handle) => ({ rootPath: handle.rootPath, mode: handle.mode() }));
   }
 
+  async registerRoot(root: ProviderWatchPath): Promise<void> {
+    if (this.watchers.some((watcher) => watcher.rootPath === root.rootPath)) return;
+    await fsPromises.mkdir(root.rootPath, { recursive: true });
+    if (root.provider === 'dsh' && root.ownerUserId !== undefined) {
+      await synchronizeDshOwnerSessions(root.ownerUserId);
+    }
+    const requestedMode = process.env[WATCHER_MODE_ENV_VAR];
+    const probe = isExplicitPollRequest(requestedMode) ? null : await probeNativeWatcher(root.rootPath);
+    const trackedFileCount = await countTrackedFiles(root.rootPath, root.provider);
+    const resolution = resolveWatcherMode(requestedMode, probe, trackedFileCount);
+    const watcher = await watchProviderRoot({ ...root, resolution, trackedFileCount });
+    this.watchers.push(watcher);
+    await watcher.whenReady();
+  }
+
   /**
    * Starts provider filesystem watchers and performs initial DB synchronization.
    */
-  async start(): Promise<void> {
+  async start(options: SessionsWatcherStartOptions = {}): Promise<void> {
+    const isolateInitialSyncFailure = options.isolateInitialSyncFailure ?? true;
     console.log('Setting up session watchers');
 
-    const initialSync = await sessionSynchronizerService.synchronizeSessions();
-    console.log('Initial session synchronization complete', {
-      processedByProvider: initialSync.processedByProvider,
-      prunedOrphans: initialSync.prunedOrphans,
-      failures: initialSync.failures,
-    });
-
-    const requestedMode = process.env[WATCHER_MODE_ENV_VAR];
-
-    for (const { provider, rootPath } of await ensureProviderWatchRoots()) {
-      // Resolved OUTSIDE the per-root try below on purpose. An explicit
-      // `CLOUDCLI_WATCHER_MODE=native` that this root cannot honour is a
-      // configuration error, not a per-root hiccup: swallowing it would leave the
-      // root unwatched instead of polling it, which is worse than either mode.
-      const probe = isExplicitPollRequest(requestedMode) ? null : await probeNativeWatcher(rootPath);
-      const trackedFileCount = await countTrackedFiles(rootPath, provider);
-      const resolution = resolveWatcherMode(requestedMode, probe, trackedFileCount);
-
+    // The initial synchronization opens the SQLite database, and the database
+    // lives on a filesystem that can be briefly unopenable (`unable to open
+    // database file`). This used to be an unguarded `await`: the rejection
+    // escaped `initializeSessionsWatcher()` into the server's `async`
+    // `listen` callback, which has no `.catch`, so Node's default
+    // unhandled-rejection handler exited the whole process (1) and tore down
+    // every resident session scope with it. A watcher is a capability, not a
+    // reason to kill the server: report the full stack synchronously and keep
+    // going. The first file event retries the sync through `onUpdate`.
+    //
+    // `isolateInitialSyncFailure: false` is the pre-fix behaviour, kept as a
+    // real code path so the failure-guard criterion can show the red baseline
+    // against THIS tree rather than trusting a git checkout.
+    let initialSync: Awaited<ReturnType<typeof sessionSynchronizerService.synchronizeSessions>> | null = null;
+    if (isolateInitialSyncFailure) {
       try {
-        this.watchers.push(
-          await watchProviderRoot({ provider, rootPath, resolution, trackedFileCount })
-        );
+        initialSync = await sessionSynchronizerService.synchronizeSessions();
+      } catch (error) {
+        writeCrashReportSync('initial-session-sync-failure', error, 'served-through');
+      }
+    } else {
+      initialSync = await sessionSynchronizerService.synchronizeSessions();
+    }
+
+    if (initialSync) {
+      console.log('Initial session synchronization complete', {
+        processedByProvider: initialSync.processedByProvider,
+        prunedOrphans: initialSync.prunedOrphans,
+        failures: initialSync.failures,
+      });
+    } else {
+      console.log('Initial session synchronization incomplete; starting watchers anyway', {
+        retry: 'the next watched file event re-runs the sync',
+      });
+    }
+
+    for (const root of await ensureProviderWatchRoots()) {
+      try {
+        await this.registerRoot(root);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        console.error(`Failed to initialize session watcher for provider "${provider}"`, {
-          rootPath,
+        console.error(`Failed to initialize session watcher for provider "${root.provider}"`, {
+          rootPath: root.rootPath,
+          ownerUserId: root.ownerUserId,
           error: message,
         });
       }
@@ -825,14 +881,15 @@ function isWatcherTargetFile(provider: LLMProvider, filePath: string): boolean {
 async function onUpdate(
   eventType: WatcherEventType,
   filePath: string,
-  provider: LLMProvider
+  provider: LLMProvider,
+  ownerUserId?: number,
 ): Promise<void> {
   if (!isWatcherTargetFile(provider, filePath)) {
     return;
   }
 
   try {
-    const result = await sessionSynchronizerService.synchronizeProviderFile(provider, filePath);
+    const result = await sessionSynchronizerService.synchronizeProviderFile(provider, filePath, ownerUserId);
     if (!result.indexed) {
       return;
     }
@@ -858,8 +915,57 @@ async function onUpdate(
  * Exported for the server bootstrap, which calls it once at startup; the
  * watcher lifetime itself is `SessionsWatcher.start()`.
  */
-export async function initializeSessionsWatcher(): Promise<void> {
-  await sessionsWatcher.start();
+/**
+ * How the watcher's start pass handles a failed initial synchronization.
+ *
+ * `isolateInitialSyncFailure` defaults to `true`: the failure is reported and
+ * the watchers still start. `false` restores the pre-fix behaviour (the
+ * rejection escapes) and exists only so the failure-guard criterion can measure
+ * the red baseline on this tree.
+ */
+export type SessionsWatcherStartOptions = {
+  isolateInitialSyncFailure?: boolean;
+};
+
+export async function initializeSessionsWatcher(options: SessionsWatcherStartOptions = {}): Promise<void> {
+  await sessionsWatcher.start(options);
+}
+
+/** Registers a newly configured owner's DSH journal root in a live watcher. */
+export async function registerDshOwnerSessionRoot(ownerUserId: number): Promise<void> {
+  if (!Number.isSafeInteger(ownerUserId) || ownerUserId <= 0) return;
+  const home = process.env.HOME ?? os.homedir();
+  await sessionsWatcher.registerRoot({
+    provider: 'dsh',
+    ownerUserId,
+    rootPath: path.join(home, '.local', 'share', 'cloudpit', 'dsh', 'users', String(ownerUserId), 'sessions'),
+  });
+}
+
+/**
+ * Starts the watchers without ever letting a watcher/DB open failure reach the
+ * process's top level.
+ *
+ * This is the guard the server bootstrap awaits. `SessionsWatcher.start()`
+ * already isolates the initial sync and each root, but a failure in a step
+ * OUTSIDE those `try` blocks (resolving roots, probing a native watcher,
+ * counting a root's files) would still reject here. Left unguarded that
+ * rejection becomes an unhandled rejection in the `async` `listen` callback and
+ * Node exits 1 — killing every resident session the server is hosting. The
+ * report is written synchronously with the full stack so the failure is
+ * diagnosable even though the process keeps running.
+ *
+ * `start` is injectable so the criterion can drive the guard with a failing
+ * start pass directly; production always uses the default.
+ */
+export async function startSessionsWatcherSafely(
+  start: () => Promise<void> = initializeSessionsWatcher,
+): Promise<void> {
+  try {
+    await start();
+  } catch (error) {
+    writeCrashReportSync('watcher-start-failure', error, 'served-through');
+  }
 }
 
 /**

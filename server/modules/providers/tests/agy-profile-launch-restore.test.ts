@@ -101,6 +101,7 @@ type Agent = {
  */
 function createAgent(options: { gatewayEnabled: boolean }): Agent {
   const written: Frame[] = [];
+  let authenticatedOfficial = false;
   let authenticatedGateway = false;
   let messageHandler: ((line: string) => void) | null = null;
 
@@ -149,6 +150,11 @@ function createAgent(options: { gatewayEnabled: boolean }): Agent {
             return;
           case 'authenticate': {
             const methodId = frame.params?.methodId;
+            if (methodId === 'oauth-personal') {
+              authenticatedOfficial = true;
+              reply(frame.id, { mode: 'oauth-personal' });
+              return;
+            }
             if (methodId !== 'gateway' || !options.gatewayEnabled) {
               fail(frame.id, -32602, `Unsupported auth method: "${String(methodId)}"`);
               return;
@@ -158,10 +164,19 @@ function createAgent(options: { gatewayEnabled: boolean }): Agent {
             return;
           }
           case 'session/new':
-            reply(frame.id, sessionResult('new-session-id'));
-            return;
           case 'session/load':
-            reply(frame.id, sessionResult(String(frame.params?.sessionId ?? 'loaded-session-id')));
+            if (!authenticatedOfficial && !authenticatedGateway) {
+              fail(frame.id, -32000, 'Authentication required');
+              return;
+            }
+            reply(
+              frame.id,
+              sessionResult(
+                frame.method === 'session/load'
+                  ? String(frame.params?.sessionId ?? 'loaded-session-id')
+                  : 'new-session-id',
+              ),
+            );
             return;
           case 'session/set_model': {
             const requested = String(frame.params?.modelId ?? '');
@@ -318,11 +333,10 @@ const GATEWAY_PROFILE = (secretFile: string) => ({
   ],
 });
 
-test('(a) Google Official: no gateway env, order initialize -> new -> set_model', async () => {
+test('(a) Google Official: no gateway env, order initialize -> oauth-personal -> new -> set_model', async () => {
   const agent = createAgent({ gatewayEnabled: false });
   const launches: Array<{ args?: readonly string[]; env?: NodeJS.ProcessEnv }> = [];
   const driver = new AgyHostDriver({
-    launch: { command: 'agy', args: ['acp'], cwd: '/tmp', env: {} },
     createConnection: (launch) => {
       launches.push(launch);
       return new AgyAcpConnection({ createTransport: () => agent.transport });
@@ -342,16 +356,18 @@ test('(a) Google Official: no gateway env, order initialize -> new -> set_model'
 
     assert.deepEqual(
       agent.methods(),
-      ['initialize', 'session/new', 'session/set_model', 'session/prompt'],
-      'Google Official creates the session, then selects the bound model',
+      ['initialize', 'authenticate', 'session/new', 'session/set_model', 'session/prompt'],
+      'Google Official explicitly authenticates OAuth before creating the session',
     );
-    assert.equal(agent.methods().includes('authenticate'), false, 'the official route authenticates normally');
+    assert.deepEqual(
+      agent.written.find((frame) => frame.method === 'authenticate')?.params,
+      { methodId: 'oauth-personal' },
+    );
     assert.equal(
       launches[0]?.env?.AGY_ACP_ENABLE_GATEWAY_AUTH,
       undefined,
       'the official child carries no gateway enable flag',
     );
-    assert.deepEqual(launches[0]?.args, ['acp']);
     assert.equal(driver.readSession('agy-google-profile').modelId, 'gemini-4-hydrogen-low');
     assert.ok(
       writer.frames.some((frame) => frame.kind === 'session_created' && frame.newSessionId === 'new-session-id'),
@@ -393,7 +409,7 @@ test('(b) a gateway profile supplies child-only env and authenticates before new
       'the gateway route authenticates explicitly, then creates and binds the model',
     );
     const launch = launches[0];
-    assert.deepEqual(launch?.args, ['acp'], 'the secret is not an argv entry');
+    assert.deepEqual(launch?.args, ['acp'], 'the secret is not an argv entry, and the launch carries no bypass flag');
     assert.equal(launch?.env?.AGY_ACP_ENABLE_GATEWAY_AUTH, '1');
     assert.equal(launch?.env?.AGY_LLM_GATEWAY_URL, GATEWAY_URL);
     assert.equal(launch?.env?.AGY_LLM_GATEWAY_API_KEY, SECRET);
@@ -463,12 +479,13 @@ test('(c) restoring a gateway session issues session/load, never session/new', a
 test('(d) the launch resolver defaults to official and refuses an unknown profile', () => {
   assert.deepEqual(agyResidentProfileLaunch({}), {
     serviceProfileId: 'google-official',
+    authMethod: 'oauth-personal',
     gateway: false,
     environment: {},
   });
   assert.deepEqual(
     agyResidentProfileLaunch({ serviceProfileId: 'google-official' }),
-    { serviceProfileId: 'google-official', gateway: false, environment: {} },
+    { serviceProfileId: 'google-official', authMethod: 'oauth-personal', gateway: false, environment: {} },
   );
   assert.throws(
     () => agyResidentProfileLaunch({ serviceProfileId: 'gateway-a' }, { profiles: [] }),

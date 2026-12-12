@@ -67,8 +67,17 @@ type FakeReadings = {
     options: Array<{ optionId: string; name: string; kind: string }>;
   }>;
   permissionReplies: Array<{ rpcId: number; optionId: string }>;
-  toolCalls: Array<{ toolCallId: string; status: string; executed: boolean; output: string | null }>;
-  prompts: Array<{ sessionId: string; toolCallId: string; decision: string; stopReason: string; text: string }>;
+  toolCalls: Array<{ toolCallId: string; status: string; executed: boolean; output: string | null; mode?: string }>;
+  prompts: Array<{
+    sessionId: string;
+    toolCallId: string;
+    decision: string;
+    stopReason: string;
+    text: string;
+    mode?: string;
+  }>;
+  /** Every `session/set_mode` the shipped driver sent, in arrival order. */
+  modeChanges: Array<{ modeId: string; sessionId: string; at: string }>;
 };
 
 const readReadings = (): FakeReadings | null => {
@@ -213,8 +222,29 @@ const openComposer = async (page: Page) => {
 };
 
 const permissionCard = (page: Page) => page.getByText(PERMISSION_TITLE, { exact: true });
-const allowButton = (page: Page) => page.getByRole('button', { name: 'Allow once' });
-const denyButton = (page: Page) => page.getByRole('button', { name: 'Deny' });
+const allowButton = (page: Page) => page.getByRole('button', { name: 'Allow once', exact: true });
+// Exact: a tool row whose command line contains DENY is also a button whose
+// accessible name mentions it.
+const denyButton = (page: Page) => page.getByRole('button', { name: 'Deny', exact: true });
+
+/**
+ * Switches the composer's permission mode through the real picker.
+ *
+ * This is the whole point of the criterion: the mode has to travel from the
+ * composer (not an MCP reconfigure, not a launch flag) to the live ACP session.
+ * `label` is the picker row's visible name.
+ */
+const selectPermissionMode = async (page: Page, label: string) => {
+  // The heading names the provider's user-facing label ("Antigravity"), not
+  // the wire id; the label is not what this criterion is about.
+  const trigger = page.getByRole('button', { name: /How should .+ actions be approved\?/ }).first();
+  await expect(trigger).toBeVisible({ timeout: 15_000 });
+  await trigger.click();
+  const row = page.getByRole('menuitemradio', { name: label, exact: false }).first();
+  await expect(row).toBeVisible({ timeout: 10_000 });
+  await row.click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+};
 
 /** The session id the send navigated to. */
 const waitForSessionUrl = async (page: Page): Promise<string> => {
@@ -284,6 +314,10 @@ async function runAttendedLeg(
   }
   const beforeRequests = readReadings()?.permissionRequests.length ?? 0;
 
+  // The resident default is Accept Edits (the launch no longer bypasses
+  // permissions), so an arm about asking has to state Default through the
+  // composer — which is exactly the path this criterion exercises.
+  await selectPermissionMode(page, 'Default Mode');
   await composer(page).fill(`Run exactly this command: ${command}`);
   await page.locator(SEND_BUTTON).click();
   const sessionId = await waitForSessionUrl(page);
@@ -341,10 +375,71 @@ test('Deny refuses the command and the turn still ends', async ({ page }) => {
   expect(outcome.executed, 'denying must not execute the command').toBe(false);
 });
 
+test('Accept Edits executes the command with no approval card', async ({ page }) => {
+  await openComposer(page);
+  const beforeRequests = readReadings()?.permissionRequests.length ?? 0;
+  const beforeModes = readReadings()?.modeChanges.length ?? 0;
+
+  await selectPermissionMode(page, 'Accept Edits');
+  await composer(page).fill('Run exactly this command: echo AGY_E2E_ACCEPT_EDITS');
+  await page.locator(SEND_BUTTON).click();
+  const sessionId = await waitForSessionUrl(page);
+  console.log(`acceptEdits.sessionId=${sessionId}`);
+
+  await expect(
+    page.getByText('COMMAND_EXECUTED', { exact: false }).first(),
+    'the transcript must show the executed branch',
+  ).toBeVisible({ timeout: 20_000 });
+  const settled = await waitForReadings(
+    (readings) => readings.toolCalls.at(-1)?.mode === 'accept-edits'
+      && readings.toolCalls.at(-1)?.status !== 'pending',
+    20_000,
+  );
+  const toolCall = settled!.toolCalls.at(-1)!;
+  console.log(`acceptEdits.mode=${String(toolCall.mode)} executed=${String(toolCall.executed)}`);
+  expect(toolCall.executed, 'Accept Edits must run workspace commands').toBe(true);
+  expect(settled!.permissionRequests.length, 'Accept Edits must not ask').toBe(beforeRequests);
+  expect(settled!.permissionRequests.length, 'no card may be pending either').toBe(beforeRequests);
+  expect(settled!.modeChanges.length, 'the mode must reach the live session').toBeGreaterThan(beforeModes);
+  expect(settled!.modeChanges.at(-1)!.modeId).toBe('accept-edits');
+  await expect(permissionCard(page)).toHaveCount(0);
+});
+
+test('Plan Mode does not execute the command and the turn still ends', async ({ page }) => {
+  await openComposer(page);
+  const beforeRequests = readReadings()?.permissionRequests.length ?? 0;
+  const beforeModes = readReadings()?.modeChanges.length ?? 0;
+
+  await selectPermissionMode(page, 'Plan Mode');
+  await composer(page).fill('Run exactly this command: echo AGY_E2E_PLAN_ONLY');
+  await page.locator(SEND_BUTTON).click();
+  const sessionId = await waitForSessionUrl(page);
+  console.log(`plan.sessionId=${sessionId}`);
+
+  await expect(
+    page.getByText('PLAN_ONLY', { exact: false }).first(),
+    'the transcript must show the plan branch',
+  ).toBeVisible({ timeout: 20_000 });
+  const settled = await waitForReadings(
+    (readings) => readings.toolCalls.at(-1)?.mode === 'plan'
+      && readings.toolCalls.at(-1)?.status !== 'pending',
+    20_000,
+  );
+  const toolCall = settled!.toolCalls.at(-1)!;
+  const prompt = settled!.prompts.at(-1)!;
+  console.log(`plan.mode=${String(toolCall.mode)} executed=${String(toolCall.executed)} stop=${prompt.stopReason}`);
+  expect(toolCall.executed, 'Plan must not run the command').toBe(false);
+  expect(prompt.stopReason, 'the turn must still end normally').toBe('end_turn');
+  expect(settled!.permissionRequests.length, 'Plan must not ask for approval').toBe(beforeRequests);
+  expect(settled!.modeChanges.at(-1)!.modeId).toBe('plan');
+  await expect(permissionCard(page)).toHaveCount(0);
+});
+
 test('with the browser closed the request is refused and the turn does not hang', async ({ browser, page }) => {
   // The message carries the stand-in's delay marker: the fake waits before asking, so the browser
   // can really be gone (0 connected clients) when the bridge decides.
   await openComposer(page);
+  await selectPermissionMode(page, 'Default Mode');
   const before = readReadings()?.permissionRequests.length ?? 0;
   await composer(page).fill('Run exactly this command: echo AGY_E2E_UNATTENDED (AGY_E2E_DELAY)');
   await page.locator(SEND_BUTTON).click();

@@ -1,0 +1,33 @@
+{
+  "name": "agy-turn-row-parity",
+  "description": "An agy 'say → call a tool → say' turn is drawn as one prose row per step (narration, narration, body) and a real reload draws the same prose rows — the body is never drawn twice.",
+  "steps": [
+    {
+      "open": "session",
+      "waitForChat": true,
+      "checkpoint": true,
+      "expect": {
+        "routeIncludes": "/session/",
+        "chatMessagesInclude": [
+          "已确认候选 ID 空闲",
+          "任务对象已创建",
+          "任务已经写入存储盘"
+        ]
+      }
+    },
+    {
+      "reload": true,
+      "waitForChat": true,
+      "checkpoint": true,
+      "expect": {
+        "routeIncludes": "/session/",
+        "chatMessagesInclude": [
+          "已确认候选 ID 空闲",
+          "任务对象已创建",
+          "任务已经写入存储盘"
+        ],
+        "chatMessageCountDeltaIs": 0
+      }
+    }
+  ]
+}

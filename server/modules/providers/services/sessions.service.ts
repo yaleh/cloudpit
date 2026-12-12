@@ -153,6 +153,7 @@ type SessionTurnOutlineTurn = {
 
 /** The outline response: the paginated `total` plus every user turn within it. */
 type SessionTurnOutline = {
+  /** False when the app session has no provider transcript bound yet — nothing is indexed. */ ready: boolean;
   total: number;
   turns: SessionTurnOutlineTurn[];
 };
@@ -203,7 +204,6 @@ function buildTurnPreview(content: string | undefined): string {
 
   return content.replace(/\s+/g, ' ').trim().slice(0, OUTLINE_PREVIEW_MAX_CHARS);
 }
-
 
 const MAX_CLOUDCLI_SESSION_NAME_WORDS = 4;
 
@@ -402,16 +402,22 @@ export const sessionsService = {
    * This is intentionally status-only: callers that only need sidebar activity
    * indicators should not attach to chat streams or request replayed messages.
    */
-  listRunningSessions(): RunningSessionSummary[] {
-    return readChatRunLiveness().listRunningRuns();
+  listRunningSessions(dshOwnerUserId?: number): RunningSessionSummary[] {
+    const running = readChatRunLiveness().listRunningRuns();
+    if (dshOwnerUserId === undefined) return running;
+    return running.filter((entry) => {
+      const session = sessionsDb.getSessionById(entry.sessionId);
+      return session?.provider !== 'dsh' || session.user_id === dshOwnerUserId;
+    });
   },
 
   /**
    * Returns the active conversation feed in true global activity order.
    */
-  listRecentSessions(limit: number, offset: number): RecentSessionsPage {
+  listRecentSessions(limit: number, offset: number, dshOwnerUserId?: number): RecentSessionsPage {
     const page = sessionsDb.getRecentSessionsPage(limit, offset, (sessionName, filterJson) =>
       compileStoredSessionFilter(filterJson)(sessionName),
+      dshOwnerUserId,
     );
     const projectCache = new Map<string, ReturnType<typeof projectsDb.getProjectPath>>();
     const conversations = page.sessions.map((session) => {
@@ -503,6 +509,7 @@ export const sessionsService = {
     projectPath: string,
     initialMessage: string,
     selection?: SessionLaunchSelection,
+    ownerUserId?: number | null,
   ): CreateAppSessionResult {
     const normalizedProjectPath = projectPath.trim();
     if (!normalizedProjectPath) {
@@ -520,6 +527,11 @@ export const sessionsService = {
     // the returned session is already in the mode its first turn will run
     // under — there is no per-run-then-switch window for a caller to race.
     const lifecycleMode = resolveCreateLifecycleMode(provider, selection?.lifecycleMode);
+    if (provider === 'dsh' && (typeof ownerUserId !== 'number' || !Number.isSafeInteger(ownerUserId) || ownerUserId <= 0)) {
+      throw new AppError('An authenticated owner is required to create a DSH session.', {
+        code: 'DSH_SESSION_OWNER_REQUIRED', statusCode: 401,
+      });
+    }
 
     // The id is minted here, and the row is written before this call returns:
     // no client can name the session before its row exists, which is what keeps
@@ -533,7 +545,7 @@ export const sessionsService = {
     sessionsDb.createAppSession(sessionId, provider, normalizedProjectPath, sessionName, {
       ...selection,
       lifecycleMode,
-    });
+    }, provider === 'dsh' ? ownerUserId : null);
 
     return {
       sessionId,
@@ -818,17 +830,14 @@ export const sessionsService = {
         limit: requestedLimit,
         offset: requestedOffset,
         projectPath,
-        providerSessionId,
+        providerSessionId, running,
       });
     }
 
     // The page's absolute origin. `offset` counts back from the newest row, so
     // the page ending at `total - offset` starts `messages.length` before that;
     // an unlimited read has offset 0 and returns the whole history from 0.
-    const pageStartIndex = Math.max(
-      0,
-      result.total - Math.max(0, result.offset ?? requestedOffset) - result.messages.length,
-    );
+    const pageStartIndex = Math.max(0, result.total - Math.max(0, result.offset ?? requestedOffset) - result.messages.length);
 
     return {
       ...result,
@@ -959,9 +968,9 @@ export const sessionsService = {
     }
 
     // App-created sessions that never produced a provider transcript yet have
-    // no turns to outline.
+    // nothing to index; `ready: false` says the empty answer is not authoritative.
     if (!session.provider_session_id) {
-      return { total: 0, turns: [] };
+      return { ready: false, total: 0, turns: [] };
     }
 
     const provider = session.provider as LLMProvider;
@@ -1002,7 +1011,7 @@ export const sessionsService = {
       });
     });
 
-    return { total: full.total, turns };
+    return { ready: true, total: full.total, turns };
   },
 
   /**
@@ -1053,8 +1062,8 @@ export const sessionsService = {
    * Returns archived sessions with enough project metadata for the sidebar to
    * group, filter, open, and restore them without a per-row follow-up query.
    */
-  listArchivedSessions(): ArchivedSessionListItem[] {
-    const archivedSessions = sessionsDb.getArchivedSessions();
+  listArchivedSessions(dshOwnerUserId?: number): ArchivedSessionListItem[] {
+    const archivedSessions = sessionsDb.getArchivedSessions(dshOwnerUserId);
     const projectCache = new Map<string, ReturnType<typeof projectsDb.getProjectPath>>();
 
     return archivedSessions.map((session) => {

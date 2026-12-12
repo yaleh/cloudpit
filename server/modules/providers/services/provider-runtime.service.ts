@@ -604,6 +604,11 @@ export function createProviderRuntimeService(
     provider: IProvider,
   ): ProviderRuntimeContext => ({
     resolveProviderSessionId: dependencies.resolveProviderSessionId,
+    resolveSessionOwnerId: (sessionId) => {
+      if (typeof sessionId !== 'string' || sessionId.trim() === '') return null;
+      const ownerId = sessionsDb.getSessionById(sessionId)?.user_id;
+      return typeof ownerId === 'number' && Number.isSafeInteger(ownerId) ? ownerId : null;
+    },
     resolveResumeModel: (sessionId, requestedModel) =>
       dependencies.resolveResumeModel(provider.id, sessionId, requestedModel),
     getProviderModels: async () => dependencies.getProviderModels(provider.id),
@@ -1147,7 +1152,12 @@ export function createProviderRuntimeService(
         );
       }
 
+      const ownerId = sessionsDb.getSessionById(sessionId)?.user_id;
+      const scopeKey = providerName === 'dsh' && typeof ownerId === 'number'
+        ? `dsh-user:${ownerId}`
+        : undefined;
       return start.call(driver, sessionId, {
+        ...(scopeKey === undefined ? {} : { scopeKey }),
         options: await dependencies.resolveResidentLaunchOptions(providerName, sessionId),
         context: createRuntimeContext(provider),
       });

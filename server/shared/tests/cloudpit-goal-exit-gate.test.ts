@@ -147,6 +147,18 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'modules/projects',
   'modules/projects/services',
   'modules/providers',
+  // TWENTY-SIXTH RECORDED CHANGE (2026-12-09,
+  // gap-routine-architecture-analysis-god-package-server-providers-coupling-hub):
+  // the 13-file agy settings/model-profile/session-binding layer moved from the
+  // `modules/providers` package root into `modules/providers/agy/` behind its own
+  // barrel (root direct files 16 -> 3, entities 38 -> 0). Added here and to
+  // cloudpit-goal-exit-gate.baseline.json together, exactly as the
+  // recorded-change contract requires; edges run root -> agy one-way and the
+  // subpackage points at modules/database, modules/session-hosts,
+  // modules/providers/services, modules/providers/list/agy/host and
+  // server/shared/**, none of which points back, so the directory graph stays
+  // acyclic and the AC-394 reading stays sccs=[].
+  'modules/providers/agy',
   'modules/providers/list/claude',
   'modules/providers/list/claude/lifecycle',
   // TWENTY-SECOND RECORDED CHANGE (2026-11-22,
@@ -169,6 +181,40 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'modules/providers/list/codex/app-server',
   'modules/providers/list/codex/host',
   'modules/providers/list/codex/sessions',
+  // TWENTY-FOURTH RECORDED CHANGE (2026-12-10, codebuddy-provider-m1-read-facets):
+  // the new `codebuddy` (CodeBuddy CLI) read-facet provider and its `sessions/`
+  // subpackage. Added here and to cloudpit-goal-exit-gate.baseline.json
+  // together, exactly as the recorded-change contract requires; the AC-394
+  // cycle groups are unchanged (`sccs=[]`).
+  'modules/providers/list/codebuddy',
+  // TWENTY-EIGHTH RECORDED CHANGE (2026-12-10, dsh-provider-m1-read-facets):
+  // the new `dsh` (DeepSeek Harness) read-facet provider directory. Added
+  // here and to cloudpit-goal-exit-gate.baseline.json together, exactly as the
+  // recorded-change contract requires; the directory imports only the shared
+  // provider leaves, the database barrel and node builtins, so the AC-394
+  // cycle groups are unchanged (`sccs=[]`).
+  'modules/providers/list/dsh',
+  // TWENTY-NINTH RECORDED CHANGE (2026-12-10, dsh-provider-m2-resident-acp):
+  // the resident ACP wire/driver/session-state subpackage. The direction is
+  // one-way (root -> acp; `acp/` imports only shared leaves, node builtins and
+  // each other, never the `dsh` package root back), so no SCC is added;
+  // registered here and in cloudpit-goal-exit-gate.baseline.json together.
+  'modules/providers/list/dsh/acp',
+  // TWENTY-SEVENTH RECORDED CHANGE (2026-12-10,
+  // codebuddy-provider-m2-resident-acp): the resident ACP wire subpackage
+  // (`acp/`) and the one-process-per-session driver subpackage (`host/`).
+  // The direction is one-way (root -> host -> acp -> shared, host -> the
+  // shared provider leaves), so no SCC is added; registered here and in the
+  // JSON together.
+  'modules/providers/list/codebuddy/acp',
+  'modules/providers/list/codebuddy/host',
+  'modules/providers/list/codebuddy/sessions',
+  // THIRTIETH RECORDED CHANGE (2026-12-10, dsh-provider-m3-transcript-history):
+  // the DSH transcript-history leaf. It imports the modules/database barrel,
+  // server/shared/** and node builtins only and does not import its parent
+  // modules/providers/list/dsh, so no SCC is added; registered here and in the
+  // JSON together.
+  'modules/providers/list/dsh/sessions',
   'modules/providers/list/cursor',
   'modules/providers/list/opencode',
   // TWENTY-THIRD RECORDED CHANGE (2026-12-08, agy-provider-m1-read-facets):
@@ -233,6 +279,14 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   // cloudpit-goal-exit-gate.baseline.json together, exactly as the
   // recorded-change contract requires.
   'modules/voice-realtime/connection',
+  // 2026-12-09 recorded change (gap-routine-architecture-analysis-god-package-server-voice-realtime-connection):
+  // the connection god-package split moved the narrator family and the trunk family into their own
+  // subpackages and the type declarations they name into a leaf below both. Added here and to
+  // cloudpit-goal-exit-gate.baseline.json together; edges are one-way (root -> each subpackage,
+  // narration/trunk -> contracts, contracts -> frames/core), so the directory graph stays acyclic.
+  'modules/voice-realtime/connection/contracts',
+  'modules/voice-realtime/connection/narration',
+  'modules/voice-realtime/connection/trunk',
   'modules/voice-realtime/core',
   'modules/voice-realtime/frames',
   'modules/voice-realtime/transport',

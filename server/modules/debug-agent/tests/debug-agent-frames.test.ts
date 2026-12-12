@@ -86,7 +86,7 @@ const TYPES_MODULE = path.join(REPO_ROOT, 'server', 'shared', 'types', 'provider
  * (every id in the union resolves by construction), so the line is asserted here
  * rather than left to review.
  */
-const PROVIDER_UNION_LINE = "export type LLMProvider = 'claude' | 'codex' | 'cursor' | 'opencode' | 'agy';";
+const PROVIDER_UNION_LINE = "export type LLMProvider = 'claude' | 'codex' | 'cursor' | 'opencode' | 'agy' | 'codebuddy' | 'dsh';";
 
 /**
  * The scenario one `frames` child drives: two rows (the row count moves) and one

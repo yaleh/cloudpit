@@ -58,12 +58,15 @@ vi.mock('@/shared/api', () => ({
   },
 }));
 
-const renderProviderState = async (selectedSession: ProjectSession | null = null) => {
+const renderProviderState = async (
+  selectedSession: ProjectSession | null = null,
+  currentSessionId: string | null = null,
+) => {
   const { useChatProviderState } = await import(
     '@/modules/chat-session'
   );
   return renderHook(() =>
-    useChatProviderState({ selectedSession, selectedProject: null }),
+    useChatProviderState({ selectedSession, selectedProject: null, currentSessionId }),
   );
 };
 
@@ -209,6 +212,62 @@ test('choosing a model persists it under that provider’s key only', async () =
     'setting one provider must not disturb another',
   );
   assert.equal(localStorage.getItem('claude-model'), null);
+});
+
+test('agy catalog hydration preserves a selected service-profile binding', async () => {
+  localStorage.setItem('agy-model', 'v4.1flash');
+  localStorage.setItem('agy-model-provider', 'deepseek-v41flash');
+  apiMocks.models.mockImplementation(async (provider: string) => okJson({
+    success: true,
+    data: provider === 'agy' ? {
+      models: {
+        OPTIONS: [{
+          value: 'v4.1flash',
+          label: 'v4.1flash · deepseek-v41flash',
+          binding: { id: 'deepseek-v41flash', label: 'DeepSeek V4.1 Flash' },
+        }],
+        DEFAULT: 'gemini-4-hydrogen-high',
+      },
+    } : null,
+  }));
+
+  const { result } = await renderProviderState();
+
+  await waitFor(() => {
+    assert.deepEqual(
+      result.current.providerModelCatalog.agy?.OPTIONS[0]?.binding,
+      { id: 'deepseek-v41flash', label: 'DeepSeek V4.1 Flash' },
+    );
+  });
+  assert.equal(
+    localStorage.getItem('agy-model-provider'),
+    'deepseek-v41flash',
+    'hydration must retain the stored profile paired with the gateway model',
+  );
+});
+
+test('a route-owned session id restores its recorded agy model and service profile', async () => {
+  writeUserPreference('selectedProvider', 'agy');
+  apiMocks.sessionActiveModel.mockImplementation(async (_provider: string, sessionId: string) => okJson({
+    success: true,
+    data: {
+      provider: 'agy',
+      sessionId,
+      model: 'v4.1flash',
+      effort: 'default',
+      permissionMode: 'default',
+      serviceProfileId: 'gateway-local',
+      source: 'session',
+    },
+  }));
+
+  const { result } = await renderProviderState(null, 'route-resident-session');
+
+  await waitFor(() => {
+    assert.equal(result.current.currentProviderModel, 'v4.1flash');
+  });
+  assert.equal(result.current.currentProviderModelProviderId, 'gateway-local');
+  assert.equal(apiMocks.sessionActiveModel.mock.calls[0]?.[1], 'route-resident-session');
 });
 
 test('setting the same model twice keeps the record identity stable', async () => {

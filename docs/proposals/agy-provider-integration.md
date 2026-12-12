@@ -446,10 +446,20 @@ npx tsx --tsconfig server/tsconfig.json --test \
 
 ## 9. ACP native gateway 认证与跨 profile `session/load`（agy 1.5.26 实测）
 
-状态：**native CLI behavior measured**（2026-12-08，agy 1.5.26）；**shipping app 未实现**。
-当前 app 仍以 plain `agy acp` 启动（resident-only），不设置 gateway 环境、不调用
-`authenticate`、不持久化 profile 绑定。§8 的 A 决策（resident-only、no per-run、picker
-不提供 custom model）**不变**；本节只记录 native 契约与后续任务可依赖的读数，不声称产品已支持。
+状态：**native CLI behavior measured**（2026-12-08，agy 1.5.26）；shipping app implements named gateway profiles and explicit authentication.
+resident app 已不再用 `agy acp --dangerously-skip-permissions` 启动：该 flag 会让 agent 不再发
+`session/request_permission`（§2.5），使 composer 的 Default/Plan 选项形同虚设。启动现在是裸
+`agy acp`；resident 默认模式为 `acceptEdits`，每轮 `session/prompt` 前按
+`turn.options.permissionMode` 发 `session/set_mode`（`default`→`default`、`acceptEdits`→`accept-edits`、
+`plan`→`plan`），同一模式不重复发送，显式 `default` 真的 Ask。gateway profile 仍独立决定 child
+env、显式 `authenticate` 与模型目录。
+当前实现从 session row 解析 profile，在 `session/new` / `session/load` 前认证，并持久化 profile binding。
+`session/prompt` 只在整轮结束时返回，所以默认不是「一个固定超时」而是**空闲看门狗 + 绝对上限**：
+每收到一帧 `session/update` 就重置空闲窗口（默认 120000ms，`AGY_ACP_PROMPT_IDLE_TIMEOUT_MS`），
+总时长另受绝对上限约束（默认 7200000ms，`AGY_ACP_PROMPT_CEILING_MS`）。沉默到空闲窗口即判定 agent
+已死并回复 `AGY_ACP_REQUEST_TIMEOUT`；绝对上限是「永远在说话的死进程」的最后防线。显式固定窗口仍可用
+`AGY_ACP_PROMPT_TIMEOUT_MS`（或调用方 `timeoutMs`）指定，此时不启用看门狗。任何超时都会发
+`session/cancel`。§8 的 A 决策（resident-only、no per-run、不创建 app 自定义模型行）**不变**。
 
 ### 9.1 显式 `authenticate({methodId: "gateway"})`
 
@@ -491,9 +501,9 @@ npx tsx --tsconfig server/tsconfig.json --test \
 
 语义边界：
 
-- 这是 **native ACP behavior evidence**，不是 shipping app 行为的证明。app 侧的 profile
-  绑定、错误语义与 fail-closed 由后续任务实现。
-- app 必须在 `session/load` 失败时保留原 `provider_session_id` 与应用历史并暴露错误，
+- 上述表格是 **native ACP behavior evidence**；shipping app 的 profile binding、显式认证与
+  fail-closed restore 已由 `gap-agy-gateway-acp-binding` 落地。
+- app 在 `session/load` 失败时保留原 `provider_session_id` 与应用历史并暴露错误，
   **不得**清 id 后静默 `session/new`（`gap-agy-gateway-acp-binding` 的契约）。
 - conversation 数据在 profile 切换间不变（同一 data root），restore 不依赖网关或 Google
   凭据本身，只依赖 conversation 数据与错误的处理方式。
@@ -505,7 +515,7 @@ npx tsx --tsconfig server/tsconfig.json --test \
 | native ACP gateway auth（1.5.26 CLI） | measured；需 `AGY_ACP_ENABLE_GATEWAY_AUTH=1` + 显式 `authenticate`；catalog 为 service-specific |
 | shipping app capability row | **不变**：`lifecycleModes: ["resident"]`、`defaultLifecycleMode: "resident"`、`supportsCustomModels: false` |
 | resident lifecycle / 进程所有权 | **不变**：一个 resident ACP process；无 per-run；gateway auth 不是生命周期模式，也不改变进程所有权 |
-| 实现状态 | app 未设置 gateway env、未调用 `authenticate`、未绑定 profile；后续 `gap-agy-service-profile-settings` 与 `gap-agy-gateway-acp-binding` |
+| 实现状态 | named gateway profile、child-only env、显式认证、profile-bound catalog/restore 已实现；resident launch 为裸 `agy acp`（已移除 `--dangerously-skip-permissions`），模式经每轮 `session/set_mode` 生效，resident 默认 `acceptEdits`；prompt 默认由空闲看门狗（`AGY_ACP_PROMPT_IDLE_TIMEOUT_MS`，默认 120000ms）+ 绝对上限（`AGY_ACP_PROMPT_CEILING_MS`，默认 7200000ms）看守，一个固定窗口仍可由 `AGY_ACP_PROMPT_TIMEOUT_MS` 指定 |
 
 ### 9.5 回归 pin
 
@@ -514,9 +524,15 @@ npx tsx --tsconfig server/tsconfig.json --test \
 catalog 与 `set_model`、以及 provider capability 与 resident lifecycle 的区分；同时钉住
 本文档包含上述 native 读数并明确标注 app 未实现。
 
+`server/modules/providers/tests/agy-acp-prompt-watchdog.test.ts` 在真实 `AgyAcpConnection` 上钉住
+prompt 等待规则：持续推 `session/update` 的长轮不会因空闲窗口到期而失败；沉默的轮在空闲窗口后以
+`AGY_ACP_REQUEST_TIMEOUT` 失败并发 `session/cancel`；永不结束的轮由绝对上限止住；显式固定窗口优先。
+
 运行方式：
 
 ```bash
 npx tsx --tsconfig server/tsconfig.json --test \
   server/modules/providers/tests/agy-gateway-auth-contract.test.ts
+npx tsx --tsconfig server/tsconfig.json --test \
+  server/modules/providers/tests/agy-acp-prompt-watchdog.test.ts
 ```

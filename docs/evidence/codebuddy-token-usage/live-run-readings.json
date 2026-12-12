@@ -1,0 +1,234 @@
+{
+  "head": "2f680e12151321d12d9ec27318639cb2e0513572",
+  "model": "hy4flash-free",
+  "binary": "codebuddy (2.190.0 on PATH)",
+  "turns": [
+    {
+      "index": 1,
+      "content": "Reply with exactly: CB_TOK_ONE",
+      "completeAt": "2026-12-10T19:12:27.703Z",
+      "success": true,
+      "tokenBudgets": [
+        {
+          "used": 58417,
+          "total": 960000,
+          "inputTokens": 58417,
+          "outputTokens": 0,
+          "breakdown": {
+            "input": 58417,
+            "output": 0
+          }
+        },
+        {
+          "used": 58417,
+          "total": 960000,
+          "inputTokens": 58417,
+          "outputTokens": 0,
+          "breakdown": {
+            "input": 58417,
+            "output": 0
+          }
+        }
+      ],
+      "zeroBudgetFrames": 0,
+      "usageStatusFrames": [
+        {
+          "tokens": 0,
+          "context": {
+            "used": 0,
+            "size": 960000
+          }
+        },
+        {
+          "tokens": 58417,
+          "context": {
+            "used": 58417,
+            "size": 960000
+          }
+        },
+        {
+          "tokens": 58417,
+          "context": {
+            "used": 58417,
+            "size": 960000
+          }
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "content": "Reply with exactly: CB_TOK_TWO",
+      "completeAt": "2026-12-10T19:12:29.706Z",
+      "success": true,
+      "tokenBudgets": [
+        {
+          "used": 58417,
+          "total": 960000,
+          "inputTokens": 58417,
+          "outputTokens": 0,
+          "breakdown": {
+            "input": 58417,
+            "output": 0
+          }
+        },
+        {
+          "used": 58417,
+          "total": 960000,
+          "inputTokens": 58417,
+          "outputTokens": 0,
+          "breakdown": {
+            "input": 58417,
+            "output": 0
+          }
+        },
+        {
+          "used": 26285,
+          "total": 960000,
+          "inputTokens": 26285,
+          "outputTokens": 0,
+          "breakdown": {
+            "input": 26285,
+            "output": 0
+          }
+        }
+      ],
+      "zeroBudgetFrames": 0,
+      "usageStatusFrames": [
+        {
+          "tokens": 58417,
+          "context": {
+            "used": 58417,
+            "size": 960000
+          }
+        },
+        {
+          "tokens": 58417,
+          "context": {
+            "used": 58417,
+            "size": 960000
+          }
+        },
+        {
+          "tokens": 26285,
+          "context": {
+            "used": 26285,
+            "size": 960000
+          }
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "content": "Reply with exactly: CB_TOK_THREE",
+      "completeAt": "2026-12-10T19:12:32.708Z",
+      "success": true,
+      "tokenBudgets": [
+        {
+          "used": 26285,
+          "total": 960000,
+          "inputTokens": 26285,
+          "outputTokens": 0,
+          "breakdown": {
+            "input": 26285,
+            "output": 0
+          }
+        },
+        {
+          "used": 26285,
+          "total": 960000,
+          "inputTokens": 26285,
+          "outputTokens": 0,
+          "breakdown": {
+            "input": 26285,
+            "output": 0
+          }
+        },
+        {
+          "used": 26332,
+          "total": 960000,
+          "inputTokens": 26332,
+          "outputTokens": 0,
+          "breakdown": {
+            "input": 26332,
+            "output": 0
+          }
+        }
+      ],
+      "zeroBudgetFrames": 0,
+      "usageStatusFrames": [
+        {
+          "tokens": 26285,
+          "context": {
+            "used": 26285,
+            "size": 960000
+          }
+        },
+        {
+          "tokens": 26285,
+          "context": {
+            "used": 26285,
+            "size": 960000
+          }
+        },
+        {
+          "tokens": 26332,
+          "context": {
+            "used": 26332,
+            "size": 960000
+          }
+        }
+      ]
+    }
+  ],
+  "tokenUsage": {
+    "status": 200,
+    "body": {
+      "success": true,
+      "data": {
+        "used": 26332,
+        "total": 960000,
+        "contextOccupancy": {
+          "used": 26332,
+          "total": 960000
+        },
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "breakdown": {
+          "input": 0,
+          "output": 0
+        }
+      }
+    }
+  },
+  "chipBefore": {
+    "text": "26K\ntokens",
+    "title": "26332 tokens used"
+  },
+  "chipAfter": {
+    "text": "26K\ntokens",
+    "title": "26332 tokens used"
+  },
+  "chipNeverDroppedToZeroAfterNonzero": true,
+  "pageReceivedTokenBudgets": [
+    {
+      "used": 26332,
+      "total": 960000,
+      "inputTokens": 26332,
+      "outputTokens": 0,
+      "breakdown": {
+        "input": 26332,
+        "output": 0
+      }
+    },
+    {
+      "used": 26332,
+      "total": 960000,
+      "inputTokens": 26332,
+      "outputTokens": 0,
+      "breakdown": {
+        "input": 26332,
+        "output": 0
+      }
+    }
+  ]
+}

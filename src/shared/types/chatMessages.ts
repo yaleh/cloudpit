@@ -6,7 +6,7 @@ import type { Project } from '@/shared/types/quay';
 //----------------- CHAT MESSAGES AND PERMISSIONS ------------
 
 /** Permission preset a provider runs a turn under ('default', 'acceptEdits', 'auto', 'bypassPermissions' or 'plan'), chosen in the composer and sent with each message; the backend capability matrix decides which values a given provider accepts. */
-export type PermissionMode = 'default' | 'acceptEdits' | 'auto' | 'bypassPermissions' | 'plan';
+export type PermissionMode = 'default' | 'acceptEdits' | 'auto' | 'bypassPermissions' | 'plan' | 'dontAsk' | 'fullAccess';
 
 /** A non-image file attached to a chat message, described by its path in the server-managed attachment store plus display metadata so it can be listed and downloaded. */
 export type ChatAttachment = {
@@ -258,6 +258,39 @@ export type ChatMessage = {
   subagentActivity?: SubagentActivity[];
   /** Stored memory this reply drew on, shown as a footnote beneath it. */
   memoryCitations?: MemoryCitation[];
+  /**
+   * The machine-readable half of a provider error row, carried from a
+   * `kind: 'error'` frame that named one.
+   *
+   * The frame publishes the stable `code`, the HTTP-shaped `statusCode` and the
+   * provider's structured `details` beside the human sentence in `content`
+   * (for an ACP timeout: `mode`, elapsed time, time since the last frame and the
+   * tool calls still in flight). Reading only `content` draws all three timeout
+   * instruments the same and leaves "is it still working?" unanswerable, so the
+   * three travel here and the row can disclose them. They are absent on an
+   * error that never carried them — a plain sentence stays a plain row.
+   */
+  errorCode?: string;
+  /** The HTTP-shaped status the provider attached to the error, when it sent one. */
+  errorStatusCode?: number;
+  /** The provider's structured error details, shown as a key/value disclosure under the row. */
+  errorDetails?: Record<string, unknown>;
+  /**
+   * Set on the optimistic user row when the turn it stands for ended before the
+   * provider ever answered it: the dispatch failed before the first prompt, so
+   * no assistant row follows and the failure is the row's own fact.
+   *
+   * The row stays in the transcript (unlike an undelivered send, which is
+   * withheld) and draws a failed state with a retry action, because a reload
+   * that merely dropped it would make the failure look like a successful send.
+   * The stable code and human sentence ride beside it for the same reason the
+   * error row carries them: "what failed" is machine-readable, not only prose.
+   */
+  sendFailed?: boolean;
+  /** The stable code of the failure that left {@link sendFailed} set, when one was published. */
+  sendFailureCode?: string;
+  /** The human sentence of that failure, when one was published. */
+  sendFailureMessage?: string;
   /** Lifecycle the provider reported for this tool call, when it reports one; otherwise the status is inferred from whether a result has arrived. */
   toolStatus?: string;
   /**
@@ -449,6 +482,16 @@ export type NormalizedMessage = {
   role?: 'user' | 'assistant';
   content?: string;
   /**
+   * The machine-readable half a provider attaches to a `kind: 'error'` frame,
+   * beside the human sentence in `content`. `agyFailureFrameExtras` spreads the
+   * stable `code`, the HTTP-shaped `statusCode` and the provider's structured
+   * `details` onto the frame's top level (and adds no key when it has none), so
+   * these are the wire names and are read as-is by the normalizer.
+   */
+  code?: string;
+  statusCode?: number;
+  details?: Record<string, unknown>;
+  /**
    * Mirrors optional transcript metadata from the server.
    *
    * These fields are currently used by Claude history normalization so local
@@ -480,8 +523,30 @@ export type NormalizedMessage = {
   context?: unknown;
   newSessionId?: string;
   status?: string;
+  /**
+   * The `status` frame's typed fallback reading: the model the turn asked for,
+   * the model the live provider session actually resolved it to, and the service
+   * profile that holds the resolved model.
+   *
+   * A provider can silently substitute a model when the requested id is not
+   * advertised (`status: 'model_fallback'`). The client can only tell the person
+   * — and move the composer's selection — if the frame's three facts survive
+   * normalization instead of being flattened into `content`.
+   */
+  requestedModel?: string;
+  resolvedModel?: string;
+  serviceProfileId?: string | null;
   summary?: string;
   exitCode?: number;
+  /**
+   * The terminal `complete` frame's two verdicts, beside its exit code: whether
+   * the run is a success (`exitCode === 0` and not aborted) and whether it was
+   * cancelled. The client reads them off the wire through `ServerEvent`'s index
+   * signature; declaring them here is what lets the server's own criteria read
+   * the same frame without a cast.
+   */
+  success?: boolean;
+  aborted?: boolean;
   actualSessionId?: string;
   parentToolUseId?: string;
   /** Timeline of a spawned subagent's work, attached by the backend to the tool call that spawned it. */
@@ -564,6 +629,14 @@ export type SessionTurnOutlineTurn = {
  * browser's React/i18next types.
  */
 export type SessionTurnOutline = {
+  /**
+   * Whether the session is actually indexed: `false` means the app session has no
+   * provider transcript bound yet (`provider_session_id` is NULL), so `total: 0` and
+   * `turns: []` are "not indexed yet", NOT "indexed and empty". Optional for wire
+   * compatibility with a server that predates the flag; absent is read as `true` by
+   * `requestSessionOutline`, matching that server's bound-sessions-only answer.
+   */
+  ready?: boolean;
   total: number;
   turns: SessionTurnOutlineTurn[];
 };

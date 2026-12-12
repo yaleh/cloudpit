@@ -389,6 +389,9 @@
       },
       "agy": {
         "description": "Asisten pemrograman AI Antigravity dari Google"
+      },
+      "dsh": {
+        "description": "Asisten AI DeepSeek"
       }
     },
     "connectionStatus": "Status Koneksi",
@@ -485,7 +488,8 @@
       "cursor": "Server Model Context Protocol menyediakan tool dan sumber data tambahan untuk Cursor",
       "codex": "Server Model Context Protocol menyediakan tool dan sumber data tambahan untuk Codex",
       "opencode": "Server Model Context Protocol menyediakan tool dan sumber data tambahan untuk OpenCode",
-      "agy": "Server Model Context Protocol menyediakan alat dan sumber data tambahan untuk Antigravity"
+      "agy": "Server Model Context Protocol menyediakan alat dan sumber data tambahan untuk Antigravity",
+      "dsh": "Server Model Context Protocol menyediakan tool dan sumber data tambahan untuk DeepSeek"
     },
     "addButton": "Tambah Server MCP",
     "empty": "Belum ada server MCP yang dikonfigurasi",

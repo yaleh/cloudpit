@@ -14,9 +14,18 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+
+import {
+  normalizeAgyAcpUpdate,
+  readAgyAcpAvailableCommands,
+} from '@/modules/providers/list/agy/acp/agy-acp-normalize.js';
+import type { AgyAcpUpdate } from '@/modules/providers/list/agy/acp/agy-acp-client.js';
+import { readAgySessionTranscript } from '@/modules/providers/list/agy/sessions/agy-transcript-reader.js';
 
 import {
   MEASURED_AGY_VERSION,
@@ -30,6 +39,13 @@ const ACP_FIXTURE = path.join(TEST_DIRECTORY, 'fixtures', 'agy-acp-frames.jsonl'
 const HEADLESS_FIXTURE = path.join(TEST_DIRECTORY, 'fixtures', 'agy-headless-events.jsonl');
 const TRANSCRIPT_FIXTURE = path.join(TEST_DIRECTORY, 'fixtures', 'agy-transcript-rows.jsonl');
 const SUMMARIES_FIXTURE = path.join(TEST_DIRECTORY, 'fixtures', 'agy-summaries-metadata.json');
+// The measured three-turn ACP log this task's token_budget table is driven
+// from: `docs/evidence/agy-token-usage/08-acp-zeroframe-timing.jsonl`.
+const USAGE_TIMING_LOG = path.resolve(
+  TEST_DIRECTORY,
+  '../../../..',
+  'docs/evidence/agy-token-usage/08-acp-zeroframe-timing.jsonl',
+);
 
 type Json = Record<string, unknown>;
 
@@ -655,6 +671,158 @@ test('conversation_summaries metadata keeps the measured schema', () => {
   assert.throws(() => validateSummariesMetadata(missingColumn));
 });
 
+test('the measured available_commands_update frame reads as the advertised slash commands', () => {
+  const record = acpRecordById('acp-session-update-available-commands');
+  const params = recordAt(record.frame.params, 'session/update.params');
+  const update = recordAt(
+    field(params, 'update', 'session/update.params'),
+    'session/update.params.update',
+  ) as AgyAcpUpdate;
+
+  const commands = readAgyAcpAvailableCommands(update);
+  assert.ok(commands, 'the reader must recognize an available_commands_update frame');
+  assert.equal(commands.length, 9, 'the measured frame advertises nine commands');
+  assert.deepEqual(
+    commands.map((command) => command.name),
+    [
+      'goal',
+      'compact',
+      'schedule',
+      'browser',
+      'plan',
+      'grill-me',
+      'learn',
+      'agy-customizations',
+      'antigravity-guide',
+    ],
+  );
+  for (const command of commands) {
+    assert.ok(command.name.trim(), 'every advertised command must carry a non-empty name');
+    assert.ok(command.description?.trim(), `command ${command.name} must carry a non-empty description`);
+  }
+
+  // The reader takes the frame out of the transcript path deliberately: it is
+  // not an unknown kind, so normalizing it must neither emit a row nor reach
+  // `onDropped`. This is the "read, not dropped" half of the criterion.
+  const dropped: string[] = [];
+  const rows = normalizeAgyAcpUpdate(update, {
+    sessionId: 'app-session',
+    blockKey: 'block-1',
+    onDropped: (kind) => dropped.push(kind),
+  });
+  assert.deepEqual(rows, [], 'a control frame is not a transcript row');
+  assert.deepEqual(dropped, [], 'available_commands_update is read, never reported as an unknown frame');
+
+  assert.equal(
+    readAgyAcpAvailableCommands({ sessionUpdate: 'agent_message_chunk' } as typeof update),
+    null,
+    'a non-command frame is not claimed by the reader',
+  );
+});
+
+test('a usage_update frame yields the token_budget shape the composer consumes', () => {
+  const options = { sessionId: 'app-session', blockKey: 'block-1' };
+  const usageFrames = (update: AgyAcpUpdate) =>
+    normalizeAgyAcpUpdate(update, options).filter(
+      (message) => message.kind === 'status' && message.status === 'usage',
+    );
+
+  // The first turn's `used: 0` is a "no reading yet" placeholder, measured in
+  // `08-acp-zeroframe-timing.jsonl` to arrive ~5ms after `session/prompt` and
+  // before every `agent_message_chunk`; the second and third turns never send
+  // it. The normalization layer drops it (a client dedupe would still let the
+  // chip flash 0), while the established `status:'usage'` frame is untouched.
+  const zero = normalizeAgyAcpUpdate(
+    { sessionUpdate: 'usage_update', used: 0, size: 1048576 },
+    options,
+  );
+  assert.equal(usageFrames({ sessionUpdate: 'usage_update', used: 0, size: 1048576 }).length, 1);
+  assert.equal(
+    zero.filter((message) => message.text === 'token_budget').length,
+    0,
+    'a used:0 frame must not produce a token_budget frame',
+  );
+
+  // The measured three-turn table. Every turn's frame `used` equals that same
+  // turn's `session/prompt` result `usage.totalTokens` (README §8.1), and the
+  // frame's `size` is the per-model window (200_000 for v4.1flash here).
+  const records = readJsonl<Json>(USAGE_TIMING_LOG);
+  const turnResults = records
+    .filter((record) => record.kind === 'turn-result')
+    .map((record) => record.resultUsage as { totalTokens: number });
+  const measuredUpdates = records
+    .filter((record) => record.kind === 'notification')
+    .map((record) => record.update as Json | undefined)
+    .filter(
+      (update): update is Json =>
+        update !== undefined
+        && update.sessionUpdate === 'usage_update'
+        && typeof update.used === 'number'
+        && update.used > 0,
+    );
+  assert.equal(turnResults.length, 3, 'the log holds the three measured turns');
+  assert.equal(measuredUpdates.length, 3, 'one positive usage_update per measured turn');
+
+  const table = turnResults.map((result, index) => {
+    const update = measuredUpdates[index]!;
+    assert.equal(
+      update.used,
+      result.totalTokens,
+      `frame ${index + 1} used must equal that turn's usage.totalTokens`,
+    );
+    return {
+      used: update.used as number,
+      size: update.size as number,
+      totalTokens: result.totalTokens,
+    };
+  });
+  assert.deepEqual(
+    table.map((row) => row.used),
+    [11288, 12068, 12132],
+    'the table must be driven by the measured 08 log, not a hand-typed choice',
+  );
+
+  for (const row of table) {
+    const frames = normalizeAgyAcpUpdate(
+      { sessionUpdate: 'usage_update', used: row.used, size: row.size },
+      options,
+    );
+    const budgetFrame = frames.find((message) => message.text === 'token_budget');
+    assert.ok(budgetFrame, `used=${row.used} must produce a token_budget frame`);
+    const budget = budgetFrame.tokenBudget as Record<string, unknown>;
+    assert.equal(budget.used, row.totalTokens);
+    assert.equal(budget.total, row.size);
+    const breakdown = budget.breakdown as { input: number; output: number };
+    assert.equal(
+      breakdown.input + breakdown.output,
+      budget.used,
+      `breakdown must sum to used for ${row.used}`,
+    );
+    // The existing status:'usage' frame is retained alongside the new one.
+    assert.equal(
+      frames.filter((message) => message.kind === 'status' && message.status === 'usage').length,
+      1,
+    );
+  }
+
+  // A frame without `size` falls back to the shared default window. The budget
+  // still carries a `total`, but it is a declared default rather than a
+  // measured occupancy, so `used/total` must not read as a complete occupancy.
+  const noSize = normalizeAgyAcpUpdate(
+    { sessionUpdate: 'usage_update', used: 11288 },
+    options,
+  );
+  const fallbackFrame = noSize.find((message) => message.text === 'token_budget');
+  assert.ok(fallbackFrame, 'a used:>0 frame without size still produces a token_budget frame');
+  const fallbackBudget = fallbackFrame.tokenBudget as Record<string, number>;
+  assert.equal(fallbackBudget.total, 160000, 'size-less frames fall back to resolveContextWindow()');
+  assert.ok(
+    fallbackBudget.used < fallbackBudget.total,
+    'the fallback window must not be reported as complete occupancy',
+  );
+  assert.notEqual(fallbackBudget.used / fallbackBudget.total, 1);
+});
+
 test('fake agy runs under a temp PATH without a real agy or ~/.gemini', async () => {
   const sandbox = await createFakeAgySandbox();
   try {
@@ -887,5 +1055,188 @@ test('fake headless stream-json reproduces the measured error branches', async (
     );
   } finally {
     await sandbox.dispose();
+  }
+});
+
+test('a history read stamps every persisted assistant row with its turn identity', async () => {
+  // A complete transcript whose last two turns were opened by messages delivered
+  // into the session (a background-task receipt), not by a typed prompt — the
+  // shape that leaves a tail page with assistant rows and no visible user row
+  // once the page window starts past the turn opener. Every assistant row must
+  // come out carrying `agy-<session>-<turn>-<segment>`, the same turn half the
+  // live driver mints, so `turnEchoMembership` can scope a live echo by turn
+  // without a user row in sight.
+  const sessionId = '7b5a9c1d-2e3f-4a5b-8c9d-0e1f2a3b4c5d';
+  const sharedBody = 'the reply both turns happen to give';
+  const stamp = (seconds: number) => new Date(Date.UTC(2026, 11, 9, 2, 15, seconds)).toISOString();
+  const receipt = (task: number, seconds: number) => ({
+    step_index: 0,
+    source: 'MODEL',
+    type: 'SYSTEM_MESSAGE',
+    status: 'DONE',
+    created_at: stamp(seconds),
+    content:
+      'The following is a <SYSTEM_MESSAGE> not actually sent by the user. '
+      + 'It is provided by the system as important information to pay attention to.\n\n'
+      + '<SYSTEM_MESSAGE>\n'
+      + `[Message] timestamp=${stamp(seconds)} sender=${sessionId}/task-${task} `
+      + `priority=MESSAGE_PRIORITY_HIGH content=Task ${task} finished.\n`
+      + '</SYSTEM_MESSAGE>',
+  });
+
+  const rows: Json[] = [
+    {
+      step_index: 0,
+      source: 'USER_EXPLICIT',
+      type: 'USER_INPUT',
+      status: 'DONE',
+      created_at: stamp(0),
+      content: '<USER_REQUEST>\nturn one\n</USER_REQUEST>',
+    },
+    {
+      step_index: 1,
+      source: 'MODEL',
+      type: 'PLANNER_RESPONSE',
+      status: 'DONE',
+      created_at: stamp(1),
+      model: 'gemini-4-hydrogen-high',
+      input_tokens: 120,
+      cache_read_tokens: 0,
+      output_tokens: 12,
+      content: sharedBody,
+    },
+    { ...receipt(1, 2), step_index: 2 },
+    {
+      step_index: 3,
+      source: 'MODEL',
+      type: 'PLANNER_RESPONSE',
+      status: 'DONE',
+      created_at: stamp(3),
+      model: 'gemini-4-hydrogen-high',
+      input_tokens: 140,
+      cache_read_tokens: 0,
+      output_tokens: 12,
+      content: sharedBody,
+    },
+    { ...receipt(2, 4), step_index: 4 },
+    {
+      step_index: 5,
+      source: 'MODEL',
+      type: 'PLANNER_RESPONSE',
+      status: 'DONE',
+      created_at: stamp(5),
+      model: 'gemini-4-hydrogen-high',
+      input_tokens: 160,
+      cache_read_tokens: 0,
+      output_tokens: 12,
+      thinking: 'deciding how to close the third turn',
+      content: sharedBody,
+    },
+    {
+      step_index: 6,
+      source: 'MODEL',
+      type: 'PLANNER_RESPONSE',
+      status: 'DONE',
+      created_at: stamp(6),
+      model: 'gemini-4-hydrogen-high',
+      input_tokens: 180,
+      cache_read_tokens: 0,
+      output_tokens: 20,
+      tool_calls: [{ name: 'run_command', args: { CommandLine: 'true' } }],
+    },
+    {
+      step_index: 7,
+      source: 'MODEL',
+      type: 'GENERIC',
+      status: 'DONE',
+      created_at: stamp(7),
+      content: 'Command exited with code 0.',
+    },
+    {
+      step_index: 8,
+      source: 'MODEL',
+      type: 'PLANNER_RESPONSE',
+      status: 'DONE',
+      created_at: stamp(8),
+      model: 'gemini-4-hydrogen-high',
+      input_tokens: 200,
+      cache_read_tokens: 0,
+      output_tokens: 12,
+      content: 'the closing sentence',
+    },
+  ];
+
+  const sandboxDirectory = await mkdtemp(path.join(os.tmpdir(), 'agy-history-identity-'));
+  const transcriptPath = path.join(sandboxDirectory, 'transcript_full.jsonl');
+  await writeFile(transcriptPath, rows.map((row) => JSON.stringify(row)).join('\n') + '\n');
+
+  try {
+    const history = await readAgySessionTranscript(sessionId, transcriptPath);
+    const assistantRows = history.messages.filter(
+      (message) => message.role === 'assistant' && (message.kind === 'text' || message.kind === 'thinking'),
+    );
+    const assistantKeys = assistantRows.map((message) => `${message.id}=${message.blockKey ?? '(none)'}`);
+
+    // The pre-fix reading of this array was six `(none)` values; the assertion
+    // names the ids so a regression reports which row lost its identity.
+    assert.deepEqual(
+      assistantRows.map((message) => message.blockKey),
+      [
+        `agy-${sessionId}-1-1`,
+        `agy-${sessionId}-2-1`,
+        `agy-${sessionId}-3-1#thought`,
+        `agy-${sessionId}-3-1`,
+        `agy-${sessionId}-3-3`,
+      ],
+      `every persisted assistant row must carry its turn identity, got: ${assistantKeys.join(', ')}`,
+    );
+
+    // Three turns, each opened by a row the reader draws as a user row: the
+    // typed prompt, then the two delivered receipts.
+    const userRows = history.messages.filter(
+      (message) => message.role === 'user' && message.kind === 'text',
+    );
+    assert.equal(userRows.length, 3, 'a prompt and the two receipts are the three turn openers');
+    assert.ok(
+      userRows.every((message) => !message.blockKey),
+      'a turn opener is not an assistant block and carries no block key',
+    );
+
+    // Identity is the turn half, not the whole key: the third turn's thought,
+    // first reply and closing reply share `agy-<session>-3` even though each
+    // names a different segment.
+    const turnHalf = (blockKey: string | undefined) =>
+      (blockKey ?? '').replace(/#thought$/, '').replace(/-\d+$/, '');
+    const thirdTurn = assistantRows.filter((message) => message.content === sharedBody && message.kind === 'text' && turnHalf(message.blockKey) === `agy-${sessionId}-3`);
+    assert.equal(thirdTurn.length, 1, 'the third turn has one text row at its first segment');
+    assert.deepEqual(
+      assistantRows
+        .filter((message) => message.id === 'agy-thinking-5' || message.id === 'agy-assistant-5' || message.id === 'agy-assistant-8')
+        .map((message) => turnHalf(message.blockKey)),
+      [`agy-${sessionId}-3`, `agy-${sessionId}-3`, `agy-${sessionId}-3`],
+      'same-turn rows share one turn identity',
+    );
+    assert.equal(
+      turnHalf(assistantRows.find((message) => message.id === 'agy-assistant-1')?.blockKey),
+      `agy-${sessionId}-1`,
+      'the first turn keeps its own identity',
+    );
+    assert.equal(
+      turnHalf(assistantRows.find((message) => message.id === 'agy-assistant-3')?.blockKey),
+      `agy-${sessionId}-2`,
+      'the first host-opened turn keeps its own identity',
+    );
+
+    // The three turns say exactly the same words; identity is the only thing
+    // that tells their rows apart, which is what the merge relies on.
+    assert.deepEqual(
+      history.messages
+        .filter((message) => message.kind === 'text' && message.role === 'assistant')
+        .map((message) => message.content),
+      [sharedBody, sharedBody, sharedBody, 'the closing sentence'],
+      'measured shape: turns 1-3 repeat the same reply word for word',
+    );
+  } finally {
+    await rm(sandboxDirectory, { recursive: true, force: true });
   }
 });

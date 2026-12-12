@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Check, Edit2, EyeOff, GitBranch, Info, MoreHorizontal, PowerOff, Timer, Trash2, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
-import { ActionMenu, Tooltip } from '@/shared/ui';
+import { ActionMenu, Tooltip, UnsupportedCapabilityNote } from '@/shared/ui';
 import { cn } from '@/shared/utils';
 import type { LLMProvider } from '@/shared/types';
 import { useResidentProviders, useSessionForkingProviders } from '@/shared/hooks/useProviderCapabilities';
@@ -295,6 +295,16 @@ export default function SessionOptions({
                   </Tooltip>
                 )}
               </div>
+              {/* A capability the provider does not support is stated here, where
+                  the fork item would otherwise simply be missing, so the menu
+                  answers "why can't I fork this?" instead of staying silent.
+                  The component reads the provider descriptor; it renders nothing
+                  for a provider that supports forking or states no reason. */}
+              <UnsupportedCapabilityNote
+                provider={provider}
+                capability="supportsSessionForking"
+                className="mt-1.5 border-t border-border/60 pt-1.5"
+              />
             </div>
           )}
           items={[

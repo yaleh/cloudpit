@@ -1,0 +1,22 @@
+{
+  "name": "agy-thought-rows-one-block",
+  "description": "An agy turn whose thought arrived as five agent_thought_chunk frames is drawn as ONE thought block, before and after a real reload.",
+  "steps": [
+    {
+      "open": "session",
+      "waitForChat": true,
+      "checkpoint": true,
+      "expect": {
+        "routeIncludes": "/session/"
+      }
+    },
+    {
+      "reload": true,
+      "waitForChat": true,
+      "checkpoint": true,
+      "expect": {
+        "routeIncludes": "/session/"
+      }
+    }
+  ]
+}

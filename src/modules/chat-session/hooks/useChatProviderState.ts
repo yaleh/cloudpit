@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { api } from '@/shared/api';
+import { api, ApiRequestError } from '@/shared/api';
 import type { PendingPermissionRequest, PermissionMode,
   ProjectSession,
   LLMProvider,
@@ -11,32 +11,38 @@ import type { PendingPermissionRequest, PermissionMode,
   ProviderModelsDefinition } from '@/shared/types';
 import { DEFAULT_EFFORT_VALUE } from '@/shared/constants';
 import { readSelectedProvider, writeSelectedProvider } from '@/shared/settings/selectedProvider';
+import { readModelOptionProviderId, readModelProviderId, resolveAttachmentMode } from '@/shared/utils';
+import {
+  FALLBACK_DEFAULT_MODEL,
+  FALLBACK_PROVIDER_EFFORT_VALUES,
+  toProviderEffortOptions,
+} from '@/modules/chat-session/hooks/providerFallbacks';
+import { providerUsesRuntimeModelCatalog, useRuntimeCatalogRefresh } from '@/modules/chat-session/hooks/useRuntimeCatalogRefresh';
+import type {
+  SessionProviderSelection,
+  SessionSelectionApiResponse,
+} from '@/modules/chat-session/utils/session/sessionSelectionReading';
+import {
+  getSessionSelectionKey,
+  readCarriedModeSource,
+  readRecordedPermissionMode,
+  readSessionPermissionModeSource,
+} from '@/modules/chat-session/utils/session/sessionSelectionReading';
 
-const FALLBACK_PROVIDER_EFFORT_VALUES: Partial<Record<LLMProvider, readonly string[]>> = {
-  // Superset used only before the model catalog loads; `ultracode` belongs to the
-  // xhigh-capable models alone, but listing it here keeps a stored ultracode
-  // selection from being reset during catalog hydration.
-  claude: ['low', 'medium', 'high', 'xhigh', 'max', 'ultracode'],
-  // Superset used only before the model catalog loads. Per-model metadata
-  // narrows this once available; including the GPT-6.2 tiers here prevents a
-  // valid Max/Ultra selection from being reset during catalog hydration.
-  codex: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'],
-  opencode: ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
-};
+/**
+ * agy's implicit service profile: a catalog row with no binding id is Google
+ * Official, and a session that never recorded one has been running it.
+ */
+const AGY_DEFAULT_SERVICE_PROFILE_ID = 'google-official';
 
-const toProviderEffortOptions = (
-  values: readonly string[],
-): NonNullable<ProviderModelOption['effort']>['values'] => values.map((value) => ({ value }));
+/**
+ * Minimum spacing between window-focus catalog re-reads. A focus burst (the
+ * browser firing `focus` and `visibilitychange` together, or a fast tab dance)
+ * must collapse to one read rather than one per event.
+ */
+const FOCUS_CATALOG_REFRESH_THROTTLE_MS = 5_000;
 
-const FALLBACK_DEFAULT_MODEL: Record<LLMProvider, string> = {
-  claude: 'default',
-  cursor: 'gpt-5.3-codex',
-  codex: 'gpt-6.2-sol',
-  opencode: 'anthropic/claude-sonnet-4-5',
-  agy: 'gemini-4-hydrogen-high',
-};
-
-const PROVIDERS: LLMProvider[] = ['claude', 'cursor', 'codex', 'opencode', 'agy'];
+const PROVIDERS: LLMProvider[] = ['claude', 'cursor', 'codex', 'opencode', 'codebuddy', 'agy', 'dsh'];
 
 /** localStorage key holding the user's default model for one provider. */
 const providerModelStorageKey = (provider: LLMProvider): string => `${provider}-model`;
@@ -62,11 +68,6 @@ type ProviderModelSelection = {
   modelProviderId: string | null;
 };
 
-/** Reads a provider id off the wire or storage, treating blank as "the bare choice". */
-const readModelProviderId = (value: unknown): string | null => (
-  typeof value === 'string' && value.trim() ? value.trim() : null
-);
-
 /**
  * Fallback permission-mode matrix used only until the backend capability
  * matrix (`GET /api/providers/capabilities`) has loaded. The backend is the
@@ -78,7 +79,22 @@ const FALLBACK_PERMISSION_MODES: Record<LLMProvider, PermissionMode[]> = {
   cursor: ['default', 'acceptEdits', 'bypassPermissions', 'plan'],
   codex: ['default', 'acceptEdits', 'bypassPermissions'],
   opencode: ['default', 'acceptEdits', 'bypassPermissions', 'plan'],
-  agy: ['default', 'acceptEdits', 'plan'], // mirrors PROVIDER_CAPABILITIES.agy
+  // Mirrors PROVIDER_CAPABILITIES.agy. `acceptEdits` is FIRST for the same
+  // reason codebuddy's is: until the matrix loads, `getDefaultPermissionMode` is
+  // this list's first entry, and agy's resident process must open permissive
+  // (it no longer launches with `--dangerously-skip-permissions`, so `default`
+  // would really ask on the first unattended turn). The runtime's own advertised
+  // order puts `default` first, so the remaining entries keep that order.
+  agy: ['acceptEdits', 'default', 'plan'],
+  // Mirrors PROVIDER_CAPABILITIES.codebuddy. `bypassPermissions` is FIRST on
+  // purpose: before the capability matrix loads, `getDefaultPermissionMode` is
+  // this list's first entry, and a codebuddy resident process must not open on
+  // the asking mode. The remaining six keep the runtime's advertised order.
+  codebuddy: ['bypassPermissions', 'default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'fullAccess'],
+  // M0 measured no permission-mode vocabulary; ACP permission requests are
+  // inferred but the approval bridge is M2b, so the neutral default is the only
+  // mode the runtime advertises.
+  dsh: ['default'],
 };
 
 type ProviderCapabilities = {
@@ -104,7 +120,7 @@ type ProviderCapabilitiesApiResponse = {
 
 type UseChatProviderStateArgs = {
   selectedSession: ProjectSession | null;
-  selectedProject: Project | null;
+  selectedProject: Project | null; currentSessionId?: string | null;
 };
 
 type ProviderModelsApiResponse = {
@@ -124,56 +140,39 @@ type ProviderModelMutationApiResponse = {
     message?: string;
   };
 };
-type SessionSelectionApiResponse = {
-  success?: boolean;
-  data?: {
-    provider?: LLMProvider;
-    sessionId?: string | null;
-    model?: string | null;
-    effort?: string | null;
-    /**
-     * The permission mode the session last sent a message with, or null when
-     * no message has carried one yet. Unlike the model there is no client-side
-     * fallback: a null here means "provider default", not "the user's pick".
-     */
-    permissionMode?: string | null;
-    /**
-     * The upstream provider the session's model is bound to (a Codex
-     * `model_providers.<id>` id, recorded by the session's first send). Absent or
-     * null means no binding was recorded — the run inherits the provider's own
-     * default — which is not the same answer as "the default provider".
-     */
-    modelProviderId?: string | null;
-    /** The agy service profile the model was selected under (never the Codex provider column). */
-    serviceProfileId?: string | null;
-    /**
-     * `session` and `provider` are real answers for this session; `default`
-     * means the backend had nothing recorded and returned the catalog default,
-     * which the composer replaces with the user's per-provider selection.
-     */
-    source?: 'session' | 'provider' | 'default';
-  };
-};
-type SessionProviderSelection = {
-  provider: LLMProvider;
-  sessionId: string;
-  model: string | null;
-  effort: string | null;
-  permissionMode: PermissionMode | null;
-  /** The upstream provider the open session's model runs under, or null when none was recorded. */
-  modelProviderId: string | null;
+/**
+ * What a send learns from a model write it had to wait for.
+ *
+ * `result` is the committed selection the write landed on (`null` when the
+ * write selected nothing — a session-less default pick or a rebind that needs
+ * confirmation, the latter reported as `ok: false` because a send must not use
+ * a model the server has not recorded). `ok: false` means the write failed and
+ * the send must not go out with the model it was rendered with.
+ */
+type ModelSelectionOutcome =
+  | { ok: true; result: { model: string; modelProviderId: string | null } | null }
+  | { ok: false; error: unknown };
+
+/** Reads the committed half of a model-write answer, or null when it committed none. */
+const readCommittedModelSelection = (
+  result: unknown,
+): { model: string; modelProviderId: string | null } | null => {
+  if (!result || typeof result !== 'object') {
+    return null;
+  }
+  const record = result as Record<string, unknown>;
+  if (record.scope === 'rebind-required' || typeof record.model !== 'string' || !record.model.trim()) {
+    return null;
+  }
+  const providerId = typeof record.modelProviderId === 'string' && record.modelProviderId.trim()
+    ? record.modelProviderId.trim()
+    : typeof record.serviceProfileId === 'string' && record.serviceProfileId.trim()
+      ? record.serviceProfileId.trim()
+      : null;
+  return { model: record.model.trim(), modelProviderId: providerId };
 };
 
-/** Reads a recorded mode out of an API answer, rejecting anything unusable. */
-const readRecordedPermissionMode = (value: unknown): PermissionMode | null => (
-  typeof value === 'string' && value.trim() ? value.trim() as PermissionMode : null
-);
-
-const getSessionSelectionKey = (provider: LLMProvider, sessionId: string): string => (
-  `${provider}:${sessionId}`
-);
-
-export function useChatProviderState({ selectedSession, selectedProject: _selectedProject }: UseChatProviderStateArgs) {
+export function useChatProviderState({ selectedSession, selectedProject: _selectedProject, currentSessionId }: UseChatProviderStateArgs) {
   const [permissionMode, setPermissionMode] = useState<PermissionMode>('default');
   const [pendingPermissionRequests, setPendingPermissionRequests] = useState<PendingPermissionRequest[]>([]);
   // The provider the composer sends under. Held here rather than read from
@@ -233,8 +232,33 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
 
   const providerModelsRequestIdRef = useRef(0);
   const sessionSelectionLoadRequestIdRef = useRef(0);
+  /**
+   * Re-runs the open session's selection load on demand — a catalog refresh (the
+   * fallback notice's action) or a window focus re-read — so a repair made in
+   * another tab becomes visible without a reload. The loader is registered by the
+   * selection effect, which is what gives a re-read the same cancellation guards
+   * as the initial load. `lastFocusAt` throttles a focus burst.
+   */
+  const sessionSelectionReloadRef = useRef<{ reload: (() => void) | null; lastFocusAt: number }>({
+    reload: null,
+    lastFocusAt: 0,
+  });
   const sessionModelMutationIdRef = useRef(0);
   const sessionEffortMutationIdRef = useRef(0);
+  /**
+   * The model write a send may have to wait for.
+   *
+   * Choosing a model is an asynchronous `POST /active-model`, while the send
+   * path reads the committed session selection. A send issued while that write
+   * is in flight used to carry the previous model — the 2026-12-09 incident
+   * sent `gemini-4-hydrogen-high` at 13:39:31 while the write for `v4.1flash`
+   * landed at 13:39:32. The promise is held until it settles so the submit can
+   * await the committed answer instead of the render-time one.
+   */
+  const pendingModelSelectionRef = useRef<Promise<ModelSelectionOutcome> | null>(null);
+  /** Orders overlapping writes; only the latest one clears the pending slot. */
+  const modelSelectionSeqRef = useRef(0);
+  const [modelSelectionPending, setModelSelectionPending] = useState(false);
 
   const setStoredProviderModel = useCallback((
     targetProvider: LLMProvider,
@@ -464,7 +488,7 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
       } else if (
         nextProviderId !== null
         && !catalog.OPTIONS.some((option) => (
-          option.value === nextModel && readModelProviderId(option.modelProviderId) === nextProviderId
+          option.value === nextModel && readModelOptionProviderId(option) === nextProviderId
         ))
       ) {
         nextProviderId = null;
@@ -581,6 +605,8 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
   const supportsMessageEditing = Boolean(providerCapabilities?.[provider]?.supportsMessageEditing);
   const supportsSessionForking = Boolean(providerCapabilities?.[provider]?.supportsSessionForking);
 
+  const attachmentMode = resolveAttachmentMode(providerCapabilities?.[provider]);
+
   const resolvePermissionModeForProvider = useCallback((
     targetProvider: LLMProvider,
     requestedMode: PermissionMode | string,
@@ -593,7 +619,7 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
 
   /** Model and reasoning effort recorded for the open session by the backend. */
   const [sessionSelection, setSessionSelection] = useState<SessionProviderSelection | null>(null);
-  const selectedSessionId = selectedSession?.id?.trim() || null;
+  const selectedSessionId = selectedSession?.id?.trim() || currentSessionId?.trim() || null;
   const selectedSessionProvider = selectedSession?.__provider ?? provider;
   const selectedSessionKey = selectedSessionId
     ? getSessionSelectionKey(selectedSessionProvider, selectedSessionId)
@@ -610,11 +636,9 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
   const sessionModel = activeSessionSelection?.model ?? null;
 
   useEffect(() => {
-    const requestId = sessionSelectionLoadRequestIdRef.current + 1;
-    sessionSelectionLoadRequestIdRef.current = requestId;
-
     if (!selectedSessionId) {
       setSessionSelection(null);
+      sessionSelectionReloadRef.current.reload = null;
       return;
     }
 
@@ -622,7 +646,13 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
     const targetProvider = selectedSessionProvider;
     const targetSessionKey = getSessionSelectionKey(targetProvider, selectedSessionId);
 
+    // The request id is claimed at CALL time, not effect time: a catalog refresh
+    // or focus re-read re-invokes this loader after the effect already ran, and
+    // it must supersede any GET still in flight (the same rule
+    // `applyResolvedSessionModel` follows).
     const loadSessionSelection = async () => {
+      const requestId = sessionSelectionLoadRequestIdRef.current + 1;
+      sessionSelectionLoadRequestIdRef.current = requestId;
       try {
         const response = await api.providers.sessionActiveModel(targetProvider, selectedSessionId);
         const body = (await response.json()) as SessionSelectionApiResponse;
@@ -645,6 +675,10 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
           model: recordedModel,
           effort: body.success ? resolvedEffort : null,
           permissionMode: body.success ? readRecordedPermissionMode(body.data?.permissionMode) : null,
+          // Stated beside the mode, never derived from it: a composer that
+          // treated every recorded mode as a pick is what re-opened an Always
+          // Ask conversation into a per-tool approval storm.
+          modeSource: body.success ? readSessionPermissionModeSource(body.data?.modeSource) : null,
           // The binding is part of the session's identity, and the server keeps
           // reporting it even after the provider is deleted — so it is read
           // verbatim, never re-derived from the catalog, and never paired with a
@@ -666,19 +700,26 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
             model: null,
             effort: null,
             permissionMode: null,
+            modeSource: null,
             modelProviderId: null,
           });
         }
       }
     };
 
+    sessionSelectionReloadRef.current.reload = () => { void loadSessionSelection(); };
     void loadSessionSelection();
     return () => {
       cancelled = true;
+      sessionSelectionReloadRef.current.reload = null;
     };
   }, [selectedSessionId, selectedSessionProvider]);
 
   const recordedPermissionMode = activeSessionSelection?.permissionMode ?? null;
+  /** Provenance of `recordedPermissionMode`, read verbatim; null means "none stated". */
+  const recordedPermissionModeSource = activeSessionSelection?.modeSource ?? null;
+  /** The provider capability default, which the restore notice's one-click exit selects. */
+  const defaultPermissionMode = getDefaultPermissionModeForProvider(provider);
   const hasSessionSelection = Boolean(activeSessionSelection);
   // The session id of the previous render, so the one transition where keeping
   // the in-memory mode is the *correct* answer — a brand-new chat receiving its
@@ -729,26 +770,37 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
   /**
    * Applies a model choice.
    *
-   * The pick always becomes the per-provider default so the next new chat
-   * inherits it, and — when a session is open — is also recorded against that
-   * session so reopening it later restores this model. The choice is the pair
-   * `(model, modelProviderId)`: a built-in model is offered once bare and once
-   * per registered provider, so two clicks on the same model can mean different
-   * upstream providers. `modelProviderId` is explicit rather than derived from
-   * the catalog because the row — not the model id — is what was clicked.
+   * A session-less pick is the per-provider default and is stored at once. With
+   * an open session the choice is recorded first and the default is committed
+   * only after the server accepted it — a refused switch must not move the next
+   * new chat onto a model this session could not use.
+   *
+   * For agy the picked row's binding id is its service profile. A row from a
+   * DIFFERENT profile is not a model switch: it answers `rebind-required` and a
+   * caller must confirm it (`rebindProviderServiceProfile`), which closes the
+   * old host before the profile is written.
    */
-  const selectProviderModel = useCallback(async (
+  const performSelectProviderModel = useCallback(async (
     targetProvider: LLMProvider,
     model: string,
     sessionId?: string | null,
     modelProviderId?: string | null,
   ) => {
     const normalizedProviderId = readModelProviderId(modelProviderId);
-    setStoredProviderModel(targetProvider, model, normalizedProviderId);
-
     const normalizedSessionId = typeof sessionId === 'string' ? sessionId.trim() : '';
     if (!normalizedSessionId) {
+      setStoredProviderModel(targetProvider, model, normalizedProviderId);
       return { scope: 'default' as const, model, modelProviderId: normalizedProviderId };
+    }
+
+    // The binding id IS the profile for agy; a binding-less row is Google
+    // Official. Only a recorded profile can say whether this is a profile change.
+    const requestedProfileId = targetProvider === 'agy'
+      ? normalizedProviderId ?? AGY_DEFAULT_SERVICE_PROFILE_ID
+      : null;
+    const recordedProfileId = activeSessionSelection?.modelProviderId ?? null;
+    if (requestedProfileId !== null && recordedProfileId !== null && recordedProfileId !== requestedProfileId) {
+      return { scope: 'rebind-required' as const, model, serviceProfileId: requestedProfileId };
     }
 
     // A pending GET represents the state before this click and must not win
@@ -767,7 +819,19 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
 
     const body = (await response.json()) as SessionSelectionApiResponse;
     if (!response.ok || !body.success) {
-      throw new Error('Unable to change the active model for this session.');
+      // The server's 409 is the same instruction the branch above answers: this
+      // is a profile change that needs confirmation, not an ordinary failure.
+      if (
+        targetProvider === 'agy'
+        && requestedProfileId !== null
+        && body.error?.code === 'AGY_PROFILE_REBIND_REQUIRED'
+      ) {
+        return { scope: 'rebind-required' as const, model, serviceProfileId: requestedProfileId };
+      }
+      throw new ApiRequestError(
+        body.error?.message || 'Unable to change the active model for this session.',
+        { code: body.error?.code, status: response.status },
+      );
     }
 
     const storedModel = body.data?.model?.trim() || model;
@@ -793,11 +857,228 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
         permissionMode: current?.provider === targetProvider && current.sessionId === normalizedSessionId
           ? current.permissionMode
           : readRecordedPermissionMode(body.data?.permissionMode),
+        modeSource: readCarriedModeSource(
+          current,
+          targetProvider,
+          normalizedSessionId,
+          readSessionPermissionModeSource(body.data?.modeSource),
+        ),
         modelProviderId: storedProviderId,
       }));
     }
+    // Committed only now: a failed session write never reaches this line.
+    setStoredProviderModel(targetProvider, storedModel, storedProviderId);
     return { scope: 'session' as const, model: storedModel, modelProviderId: storedProviderId };
+  }, [activeSessionSelection?.modelProviderId, setStoredProviderModel]);
+
+  /**
+   * Watches one model mutation so a send can wait for it.
+   *
+   * The tracked promise never rejects: a rejected write is reported as
+   * `{ ok: false }` to whoever awaits the selection, while the ORIGINAL promise
+   * is still returned to the picker so its own error handling is unchanged. The
+   * pending slot is cleared by the latest mutation only, so an earlier write
+   * landing after a later pick cannot claim the composer is still waiting.
+   */
+  const trackPendingModelSelection = useCallback(<T,>(work: Promise<T>): Promise<T> => {
+    const seq = modelSelectionSeqRef.current + 1;
+    modelSelectionSeqRef.current = seq;
+    setModelSelectionPending(true);
+    const settle = () => {
+      if (modelSelectionSeqRef.current === seq) {
+        pendingModelSelectionRef.current = null;
+        setModelSelectionPending(false);
+      }
+    };
+    const outcome: Promise<ModelSelectionOutcome> = work.then(
+      (result) => {
+        settle();
+        const committed = readCommittedModelSelection(result);
+        if (!committed) {
+          // A rebind-required answer wrote nothing: a send must not treat the
+          // requested model as the session's committed selection.
+          return {
+            ok: false,
+            error: new ApiRequestError(
+              'The model change needs a service-profile confirmation.',
+              { code: 'AGY_PROFILE_REBIND_REQUIRED', status: 409 },
+            ),
+          };
+        }
+        return { ok: true, result: committed };
+      },
+      (error) => {
+        settle();
+        return { ok: false, error };
+      },
+    );
+    pendingModelSelectionRef.current = outcome;
+    return work;
+  }, []);
+
+  /**
+   * Waits for the latest model write, if one is in flight.
+   *
+   * Returns the committed selection the send should use, `null` when nothing
+   * was pending, or `{ ok: false }` when the write failed (the caller aborts the
+   * send rather than sending the model the page rendered a moment ago). The
+   * loop re-reads the slot so a newer pick made while an older write settles is
+   * waited for too.
+   */
+  const awaitPendingModelSelection = useCallback(async (): Promise<ModelSelectionOutcome> => {
+    let latest: { model: string; modelProviderId: string | null } | null = null;
+    let pending = pendingModelSelectionRef.current;
+    while (pending) {
+      const outcome = await pending;
+      if (!outcome.ok) {
+        return outcome;
+      }
+      if (outcome.result) {
+        latest = outcome.result;
+      }
+      pending = pendingModelSelectionRef.current;
+    }
+    return { ok: true, result: latest };
+  }, []);
+
+  /**
+   * Moves the open session's selection to a model the server resolved on its
+   * own — the `model_fallback` status frame.
+   *
+   * Deliberately session-scoped: a substitution this session had to make says
+   * nothing about what a NEW chat should start on, so the per-provider default
+   * is left untouched.
+   */
+  const applyResolvedSessionModel = useCallback((
+    targetProvider: LLMProvider,
+    sessionId: string,
+    model: string,
+    modelProviderId?: string | null,
+  ) => {
+    const normalizedSessionId = typeof sessionId === 'string' ? sessionId.trim() : '';
+    const normalizedModel = typeof model === 'string' ? model.trim() : '';
+    if (!normalizedSessionId || !normalizedModel) {
+      return;
+    }
+    if (selectedSessionKeyRef.current !== getSessionSelectionKey(targetProvider, normalizedSessionId)) {
+      return;
+    }
+    // A fallback frame is authoritative about the running session, so any GET
+    // still in flight describes an older answer and must not win.
+    sessionSelectionLoadRequestIdRef.current += 1;
+    setSessionSelection((current) => ({
+      provider: targetProvider,
+      sessionId: normalizedSessionId,
+      model: normalizedModel,
+      effort: current?.provider === targetProvider && current.sessionId === normalizedSessionId
+        ? current.effort
+        : null,
+      permissionMode: current?.provider === targetProvider && current.sessionId === normalizedSessionId
+        ? current.permissionMode
+        : null,
+      modeSource: readCarriedModeSource(current, targetProvider, normalizedSessionId, null),
+      modelProviderId: readModelProviderId(modelProviderId),
+    }));
+  }, []);
+
+  /** A model pick, tracked so a concurrent send can await its committed answer. */
+  const selectProviderModel = useCallback((
+    targetProvider: LLMProvider,
+    model: string,
+    sessionId?: string | null,
+    modelProviderId?: string | null,
+  ) => trackPendingModelSelection(
+    performSelectProviderModel(targetProvider, model, sessionId, modelProviderId),
+  ), [performSelectProviderModel, trackPendingModelSelection]);
+
+  /**
+   * Confirms and performs the explicit agy service-profile change.
+   *
+   * The order is the point: close the resident host first (non-force; a host that
+   * is busy is refused by the server), then ask for the atomic rebind, then move
+   * the composer's selection to the pair the server stored. Nothing is written to
+   * the per-provider defaults until the rebind succeeded, so a refused change
+   * leaves the next new chat where it was.
+   */
+  const performRebindProviderServiceProfile = useCallback(async (
+    targetProvider: LLMProvider,
+    sessionId: string,
+    input: { model: string; serviceProfileId: string; closeHost?: boolean },
+  ) => {
+    const normalizedSessionId = sessionId.trim();
+    if (!normalizedSessionId) {
+      throw new ApiRequestError('A session is required to change its service profile.', { status: 400 });
+    }
+    try {
+      await api.sessionHosts.close(normalizedSessionId);
+    } catch (error) {
+      // "Nothing resident to close" is not a failure: the atomic route below
+      // still writes the pair, and a session between hosts is a normal state.
+      const code = (error as { code?: string }).code;
+      if (code !== 'SESSION_HOST_NOT_FOUND' && code !== 'LIFECYCLE_MODE_NOT_RESIDENT') {
+        throw error;
+      }
+    }
+
+    const response = await api.providers.setSessionServiceProfile(
+      targetProvider,
+      normalizedSessionId,
+      { ...input, closeHost: input.closeHost ?? true },
+    );
+    const body = (await response.json()) as SessionSelectionApiResponse;
+    if (!response.ok || !body.success) {
+      throw new ApiRequestError(
+        body.error?.message || 'Unable to switch this session\'s service profile.',
+        { code: body.error?.code, status: response.status },
+      );
+    }
+
+    sessionSelectionLoadRequestIdRef.current += 1;
+    const mutationId = sessionModelMutationIdRef.current + 1;
+    sessionModelMutationIdRef.current = mutationId;
+    const targetSessionKey = getSessionSelectionKey(targetProvider, normalizedSessionId);
+    const storedModel = body.data?.model?.trim() || input.model;
+    const storedProfileId = readModelProviderId(body.data?.serviceProfileId) ?? input.serviceProfileId;
+    if (
+      sessionModelMutationIdRef.current === mutationId
+      && selectedSessionKeyRef.current === targetSessionKey
+    ) {
+      setSessionSelection((current) => ({
+        provider: targetProvider,
+        sessionId: normalizedSessionId,
+        model: storedModel,
+        effort: current?.provider === targetProvider && current.sessionId === normalizedSessionId
+          ? current.effort
+          : body.data?.effort?.trim() || null,
+        permissionMode: current?.provider === targetProvider && current.sessionId === normalizedSessionId
+          ? current.permissionMode
+          : readRecordedPermissionMode(body.data?.permissionMode),
+        modeSource: readCarriedModeSource(
+          current,
+          targetProvider,
+          normalizedSessionId,
+          readSessionPermissionModeSource(body.data?.modeSource),
+        ),
+        modelProviderId: storedProfileId,
+      }));
+    }
+    setStoredProviderModel(targetProvider, storedModel, storedProfileId);
+    return {
+      scope: 'rebound' as const,
+      model: storedModel,
+      serviceProfileId: storedProfileId,
+      profileLabel: body.data?.profileLabel?.trim() || storedProfileId,
+    };
   }, [setStoredProviderModel]);
+
+  /** The confirmed rebind is a model write too: a concurrent send waits for it. */
+  const rebindProviderServiceProfile = useCallback((
+    targetProvider: LLMProvider,
+    sessionId: string,
+    input: { model: string; serviceProfileId: string; closeHost?: boolean },
+  ) => trackPendingModelSelection(
+    performRebindProviderServiceProfile(targetProvider, sessionId, input),
+  ), [performRebindProviderServiceProfile, trackPendingModelSelection]);
 
   /**
    * Applies an effort choice optimistically and persists it for the open
@@ -831,6 +1112,7 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
       model: previousSelection?.model ?? null,
       effort,
       permissionMode: previousSelection?.permissionMode ?? null,
+      modeSource: previousSelection?.modeSource ?? null,
       modelProviderId: previousSelection?.modelProviderId ?? null,
     });
 
@@ -861,6 +1143,12 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
             && current.sessionId === normalizedSessionId
             ? current.permissionMode
             : previousSelection?.permissionMode ?? null,
+          modeSource: readCarriedModeSource(
+            current,
+            targetProvider,
+            normalizedSessionId,
+            previousSelection?.modeSource ?? null,
+          ),
           // Choosing an effort is not an occasion to change the model's
           // upstream provider, so that half of the identity rides along.
           modelProviderId: current?.provider === targetProvider
@@ -926,6 +1214,73 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
       [targetProvider]: models,
     }));
   }, []);
+
+  /**
+   * Forces the server to rediscover one provider's catalog and applies the
+   * answer, then re-reads the open session's selection.
+   *
+   * The refresh does not change the selected model by itself: it only replaces
+   * the catalog rows, so the picker drops an id the gateway renamed or removed
+   * and shows the new one. Re-reading the session selection (through the loader
+   * the selection effect registers) is what picks up a repair another tab made.
+   */
+  const refreshProviderModelCatalog = useCallback(async (
+    targetProvider: LLMProvider,
+    options: { profileId?: string; reason?: string } = {},
+  ) => {
+    try {
+      const response = await api.providers.models(targetProvider, {
+        refresh: true,
+        profileId: options.profileId,
+        reason: options.reason,
+      });
+      const body = (await response.json()) as ProviderModelsApiResponse;
+      if (body.success && body.data?.models) {
+        applyProviderCatalog(targetProvider, body.data.models);
+      }
+    } catch (error) {
+      console.error('Error refreshing the provider model catalog:', error);
+    } finally {
+      // Re-read the active-model answer whether or not the catalog read changed,
+      // so a repair made elsewhere becomes visible without a reload.
+      sessionSelectionReloadRef.current.reload?.();
+    }
+  }, [applyProviderCatalog]);
+
+  // A session's establishment is when a runtime catalog becomes readable: the
+  // provider records its list only when session/new or session/load answers,
+  // which can land after mount (the cold start this refresh fixes).
+  useRuntimeCatalogRefresh({ sessionKey: selectedSessionKey, provider: selectedSessionProvider, refresh: refreshProviderModelCatalog });
+
+  // A tab that regains focus re-reads what may have changed while it was hidden:
+  // the open session's active model always, and every runtime-produced catalog
+  // (another tab or another client may have repaired a stale row). Throttled so
+  // a focus burst collapses to one read, and the effect's deps are stable so it
+  // never loops.
+  useEffect(() => {
+    const reread = (): void => {
+      const currentTime = Date.now();
+      if (currentTime - sessionSelectionReloadRef.current.lastFocusAt < FOCUS_CATALOG_REFRESH_THROTTLE_MS) {
+        return;
+      }
+      sessionSelectionReloadRef.current.lastFocusAt = currentTime;
+      sessionSelectionReloadRef.current.reload?.();
+      if (providerUsesRuntimeModelCatalog(selectedSessionProvider)) {
+        void refreshProviderModelCatalog(selectedSessionProvider, { reason: 'focus' });
+      }
+    };
+    const onVisibilityChange = (): void => {
+      if (document.visibilityState === 'visible') {
+        reread();
+      }
+    };
+    window.addEventListener('focus', reread);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('focus', reread);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [refreshProviderModelCatalog, selectedSessionProvider]);
 
   const readModelMutationResponse = useCallback(async (
     response: Response,
@@ -1045,6 +1400,10 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
     currentProviderModelProviderId,
     currentProviderModelOptions,
     permissionMode,
+    /** Provenance of the open session's recorded mode (`explicit`/`inherited`/`legacy`), or null. */
+    recordedPermissionModeSource,
+    /** The provider capability default, which the restore notice's action selects. */
+    defaultPermissionMode,
     pendingPermissionRequests,
     setPendingPermissionRequests,
     availablePermissionModes,
@@ -1054,9 +1413,22 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
     providerModelsLoading,
     providerModelActions,
     selectProviderModel,
+    rebindProviderServiceProfile,
     selectProviderEffort,
+    /**
+     * True from the moment a model write is issued until the latest one
+     * settles. The composer reports it while a send waits for the selection.
+     */
+    modelSelectionPending,
+    /** Waits for any in-flight model write and reports its committed selection. */
+    awaitPendingModelSelection,
+    /** Applies a model the server resolved itself (`model_fallback`), session-scoped. */
+    applyResolvedSessionModel,
+    /** Forces a catalog rediscovery and re-reads the open session's selection. */
+    refreshProviderModelCatalog,
     resolvePermissionModeForProvider,
     supportsMessageEditing,
     supportsSessionForking,
+    attachmentMode,
   };
 }

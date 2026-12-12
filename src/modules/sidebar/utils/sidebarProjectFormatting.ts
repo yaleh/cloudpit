@@ -267,5 +267,7 @@ export const PROVIDER_LABELS: ProviderLabels = {
   cursor: 'Cursor',
   opencode: 'OpenCode',
   agy: 'Antigravity',
+  codebuddy: 'CodeBuddy',
+  dsh: 'DeepSeek',
   debug: 'Debug Agent',
 };

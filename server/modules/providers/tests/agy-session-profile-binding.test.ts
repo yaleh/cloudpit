@@ -33,7 +33,7 @@ import {
   AGY_GOOGLE_OFFICIAL_PROFILE_ID,
   toAgyGatewayModelOptions,
   type AgyGatewayProfileDescriptor,
-} from '@/modules/providers/agy-profile-model-catalog.js';
+} from '@/modules/providers/agy/agy-profile-model-catalog.js';
 import {
   assertAgyModelSwitchAllowed,
   createAgySessionProfileBindingService,
@@ -41,7 +41,8 @@ import {
   readActiveAgyServiceProfileId,
   recordSessionModelSelection,
   resolveAgySessionProfileBinding,
-} from '@/modules/providers/agy-session-profile-binding.js';
+} from '@/modules/providers/agy/agy-session-profile-binding.js';
+import { readAgySessionModelSelection } from '@/modules/providers/services/agy-model-repair.service.js';
 import type { ProviderModelsDefinition } from '@/shared/types.js';
 
 async function withIsolatedDatabase(run: () => Promise<void>): Promise<void> {
@@ -238,8 +239,7 @@ test('(d) rebind is closed-host-only and validates the offer', () => {
   });
 });
 
-test('(e) model writes stay within the bound profile and never use the Codex column', async () => {
-  let stored = { model: 'v4.1flash', service_profile_id: 'gateway-a' };
+test('(e) model writes stay within the bound profile and never use the Codex column', async () => {  let stored = { model: 'v4.1flash', service_profile_id: 'gateway-a' };
   const setSessionModelCalls: Array<{ model: string; modelProviderId: string | null | undefined }> = [];
   const deps = {
     assertSelectableModel: async (_provider: string, model: string) => model,
@@ -323,4 +323,65 @@ test('(e) model writes stay within the bound profile and never use the Codex col
     { ...deps, assertSelectableModel: async () => 'claude-normalized' },
   );
   assert.equal(claudeSelection.model, 'claude-normalized', 'non-agy validation is unchanged');
+});
+
+test('(f) the read-side report validates the recorded pair, suggests a same-profile model, and never writes', async () => {
+  const rows = new Map<string, { provider: string; model: string | null; service_profile_id: string | null }>([
+    ['sess-valid', { provider: 'agy', model: 'v4.1flash', service_profile_id: 'gateway-a' }],
+    ['sess-invalid', { provider: 'agy', model: 'gemini-4-hydrogen-high', service_profile_id: 'gateway-a' }],
+  ]);
+  let writes = 0;
+  const sessionProfileBinding = {
+    read: (sessionId: string) => rows.get(sessionId) ?? null,
+    write: (sessionId: string, binding: { model: string; serviceProfileId: string }) => {
+      writes += 1;
+      rows.set(sessionId, { provider: 'agy', model: binding.model, service_profile_id: binding.serviceProfileId });
+      return true;
+    },
+  };
+  const getProviderModels = async (): Promise<ProviderModelsDefinition> => CATALOG;
+
+  const valid = await readAgySessionModelSelection('agy', 'sess-valid', {
+    getProviderModels,
+    sessionProfileBinding,
+  });
+  assert.equal(valid.modelSelectionProblem, null, 'a valid pair carries no problem');
+  assert.equal(valid.suggestedModel, null);
+  assert.equal(valid.serviceProfileId, 'gateway-a');
+
+  const invalid = await readAgySessionModelSelection('agy', 'sess-invalid', {
+    getProviderModels,
+    sessionProfileBinding,
+    readLiveModelHint: () => ({ currentModelId: 'v4.1flash', availableModels: [{ id: 'v4.1flash' }] }),
+  });
+  assert.equal(invalid.modelSelectionProblem?.status, 'invalid');
+  assert.equal(invalid.modelSelectionProblem?.code, 'AGY_MODEL_NOT_ADVERTISED');
+  assert.equal(invalid.modelSelectionProblem?.serviceProfileId, 'gateway-a');
+  assert.deepEqual(invalid.modelSelectionProblem?.supportedModels, ['v4.1flash', 'gpt-5.5']);
+  assert.equal(invalid.suggestedModel, 'v4.1flash', 'the live current model is preferred');
+
+  const noLiveHost = await readAgySessionModelSelection('agy', 'sess-invalid', {
+    getProviderModels,
+    sessionProfileBinding,
+  });
+  assert.equal(noLiveHost.suggestedModel, 'v4.1flash', 'with no live host the first offer of the profile is suggested');
+
+  const unverified = await readAgySessionModelSelection('agy', 'sess-invalid', {
+    getProviderModels: async () => {
+      throw new Error('catalog discovery failed');
+    },
+    sessionProfileBinding,
+  });
+  assert.equal(unverified.modelSelectionProblem?.status, 'unverified');
+  assert.equal(unverified.modelSelectionProblem?.code, 'AGY_MODEL_CATALOG_UNAVAILABLE');
+  assert.equal(unverified.suggestedModel, null, 'an unreadable catalog cannot suggest a model');
+  assert.equal(writes, 0, 'the read side never writes the row');
+
+  const nonAgy = await readAgySessionModelSelection('claude', 'sess-valid', {
+    getProviderModels,
+    sessionProfileBinding,
+  });
+  assert.equal(nonAgy.modelSelectionProblem, null);
+  assert.equal(nonAgy.suggestedModel, null);
+  assert.equal(nonAgy.serviceProfileId, undefined);
 });

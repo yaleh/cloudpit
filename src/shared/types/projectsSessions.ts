@@ -18,6 +18,18 @@ export type AppTab = 'chat' | 'files' | 'shell' | 'git' | 'tasks' | 'quay' | 'ar
 export type SessionLifecycleMode = 'per-run' | 'resident';
 
 /**
+ * Where a session's recorded permission mode came from.
+ *
+ * `explicit` means the user picked it in the composer and a send recorded it;
+ * `inherited` means a resident launch/restore recorded a posture the session
+ * never chose; `legacy` means the row predates provenance tracking. The restore
+ * notice offers an exit only for the latter two. Mirrors the server's
+ * `SessionPermissionModeSource`; `wireContractTypeSync` reads both declarations,
+ * so renaming a member on one side reds the run.
+ */
+export type SessionPermissionModeSource = 'explicit' | 'inherited' | 'legacy';
+
+/**
  * What the provider capability matrix says about one provider's session
  * lifecycle, as the new-session switch needs it.
  *
@@ -35,6 +47,13 @@ export type ProviderLifecycleDefault = {
    */
   supportsPerRun: boolean;
   defaultLifecycleMode: SessionLifecycleMode | null;
+  /**
+   * Whether a resident process accepts a prompt while a turn is already in
+   * flight. Optional because every existing fixture predates the fact; an
+   * absent value means "the historical resident behaviour" (accepted), so a
+   * provider whose process refuses busy input must declare `false`.
+   */
+  acceptsBusyInput?: boolean;
 };
 
 /** A message queued to be sent to a session at a future time. */

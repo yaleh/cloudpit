@@ -187,12 +187,12 @@ test('(h) the picker builds every known assistant section in one stable order', 
 
   assert.deepEqual(
     sections.map((section) => section.key),
-    ['claude', 'codex', 'cursor', 'opencode', 'agy'],
+    ['claude', 'codex', 'cursor', 'opencode', 'codebuddy', 'agy', 'dsh'],
     'the top-level sections are assistants, not models or vendors',
   );
   assert.deepEqual(
     sections.map((section) => section.productLabel),
-    ['Claude', 'Codex', 'Cursor', 'OpenCode', 'Antigravity'],
+    ['Claude', 'Codex', 'Cursor', 'OpenCode', 'CodeBuddy', 'Antigravity', 'DeepSeek'],
   );
   assert.equal(
     sections.filter((section) => section.key === 'codex').length,

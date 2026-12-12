@@ -255,12 +255,14 @@ test('(d) both resolvers select the SESSION ROW profile and refuse deleted/missi
       // test (e) proves that read; this test proves the resolution itself).
       const shipped = agyResidentProfileLaunch({ serviceProfileId: 'gateway-local' });
       assert.equal(shipped.serviceProfileId, 'gateway-local');
+      assert.equal(shipped.authMethod, 'gateway');
       assert.equal(shipped.gateway, true);
       assert.equal(shipped.environment.AGY_LLM_GATEWAY_URL, GATEWAY_URL);
       assert.equal(shipped.environment.AGY_ACP_ENABLE_GATEWAY_AUTH, '1');
 
       const shippedDefault = agyResidentProfileLaunch({});
       assert.equal(shippedDefault.serviceProfileId, 'google-official');
+      assert.equal(shippedDefault.authMethod, 'oauth-personal');
       assert.deepEqual(shippedDefault.environment, {});
 
       assert.throws(

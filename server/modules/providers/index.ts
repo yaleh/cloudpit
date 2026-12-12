@@ -68,7 +68,13 @@ export type {
 } from './services/sessions/index.js';
 
 export { initializeSessionsWatcher } from './services/sessions-watcher.service.js';
-export { closeSessionsWatcher } from './services/sessions-watcher.service.js';
+// startSessionsWatcherSafely: the guarded start the server bootstrap awaits.
+// Consumed by `server/index.ts` (so a watcher/DB open failure cannot become an
+// unhandled rejection in the `async` `listen` callback) and by the failure-guard
+// criterion (`sessions-watcher-failure-guard.test.ts`), which drives both the
+// raw and the guarded entry in real child processes.
+export { startSessionsWatcherSafely } from './services/sessions-watcher.service.js';
+export { closeSessionsWatcher, registerDshOwnerSessionRoot } from './services/sessions-watcher.service.js';
 // resolveProviderWatchPaths / ensureProviderWatchRoots: the observation set's own
 // seam, driven by the debug-agent gate criterion (`debug-agent-gate.test.ts`), which
 // reads the set on both sides of the gate and then confirms the fixture root was
@@ -377,13 +383,26 @@ export type {
 // boundaries lint requires a cross-module import to come through this barrel. The source is
 // also exported for the profile-aware launch task, which reads it AT SPAWN TIME (reads are
 // uncached, so a Settings save reaches the next launch without a restart).
-export { agySettingsRoutes, createAgySettingsModule } from './agy.module.js';
-export {
-  createAgySettingsOperations,
-  createAgySettingsSource,
-} from './agy-settings-service.js';
-export type { AgySettingsSource, AgySettingsSourceOptions } from './agy-settings-service.js';
+export { agySettingsRoutes, createAgySettingsModule } from './agy/index.js';
+export { createAgySettingsOperations } from './agy/index.js';
+export { createAgySettingsSource } from './agy/index.js';
+export type { AgySettingsSource, AgySettingsSourceOptions } from './agy/index.js';
 export type {
   AgyServiceProfileReading,
   AgyServiceProfilesReading,
-} from './agy-settings.schema.js';
+} from './agy/index.js';
+// The DSH ACP profile editor is mounted by the Settings module behind its existing
+// authenticated route group. Keep its filesystem source provider-owned like agy's.
+export { createDshSettingsModule, createDshSettingsRoutes } from './list/dsh/dsh-settings-module.js';
+export { createDshSettingsSource } from './list/dsh/dsh-settings-service.js';
+export type {
+  DshSettingsReading,
+  DshSettingsSource,
+  DshSettingsSourceOptions,
+  DshSettingsProfile,
+} from './list/dsh/dsh-settings-service.js';
+// resolveAgyDataRoots: the one place the agy on-disk layout (`brain/`, the
+// summaries database) is computed. `server/index.ts` wires the host listing's
+// send-address resolver to `brainRoot`, so the address check reads the same
+// directory the transcript reader does rather than restating the path.
+export { resolveAgyDataRoots } from './list/agy/sessions/agy-summaries-db.js';

@@ -1,10 +1,12 @@
 import express, { type Request, type Response } from 'express';
 
-import { sessionProfileBindingDb } from '@/modules/database/index.js';
+import { sessionProfileBindingDb, sessionsDb } from '@/modules/database/index.js';
 import { providerAuthService } from '@/modules/providers/services/provider-auth.service.js';
 import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
+import { providerCommandsService } from '@/modules/providers/services/provider-commands.service.js';
 import { providerMcpService } from '@/modules/providers/services/mcp.service.js';
 import { providerModelsService } from '@/modules/providers/services/provider-models.service.js';
+import { providerApprovalsService } from '@/modules/providers/services/provider-approvals.service.js';
 import { providerTokenUsageService } from '@/modules/providers/services/provider-token-usage.service.js';
 import { providerSkillsService } from '@/modules/providers/services/skills.service.js';
 import { sessionConversationsSearchService } from '@/modules/providers/services/session-conversations-search.service.js';
@@ -25,8 +27,9 @@ import type {
 } from '@/shared/types.js';
 import { AppError, asyncHandler, createApiSuccessResponse, readOptionalString } from '@/shared/utils.js';
 
-import { prepareSessionLaunchSelection, readActiveAgyServiceProfileId, recordSessionModelSelection } from './agy-session-profile-binding.js';
-import { registerAgyProfileSessionRoutes } from './agy-profile-session-routes.js';
+import { prepareSessionLaunchSelection, recordSessionModelSelection } from './agy/agy-session-profile-binding.js';
+import { registerAgyProfileSessionRoutes } from './agy/agy-profile-session-routes.js';
+import { agyModelRepairService } from './services/agy-model-repair.service.js';
 
 const router = express.Router();
 
@@ -61,6 +64,19 @@ const parseSessionId = (value: unknown): string => {
 
   return sessionId;
 };
+
+function authenticatedUserId(req: Request): number | null {
+  const id = (req as Request & { user?: { id?: unknown } }).user?.id;
+  return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+function assertDshSessionOwner(req: Request, sessionId: string): void {
+  const session = sessionsDb.getSessionById(sessionId);
+  if (!session || session.provider !== 'dsh') return;
+  if (authenticatedUserId(req) === null || session.user_id !== authenticatedUserId(req)) {
+    throw new AppError('Session not found.', { code: 'SESSION_NOT_FOUND', statusCode: 404 });
+  }
+}
 
 const parseOptionalBooleanQuery = (value: unknown, name: string): boolean | undefined => {
   if (value === undefined) {
@@ -287,7 +303,7 @@ const parseProvider = (value: unknown): LLMProvider => {
     || normalized === 'codex'
     || normalized === 'cursor'
     || normalized === 'opencode'
-    || normalized === 'agy'
+    || normalized === 'agy' || normalized === 'codebuddy' || normalized === 'dsh' // M5/M3: ACP host + capability rows already serve these ids
   ) {
     return normalized;
   }
@@ -625,7 +641,21 @@ router.get(
   '/:provider/models',
   asyncHandler(async (req: Request, res: Response) => {
     const provider = parseProvider(req.params.provider);
-    const models = await providerModelsService.getProviderModels(provider);
+    // `?refresh=1` forces a rediscovery (for agy, per service profile via
+    // `&profile=<id>`) instead of serving the adapter's cached list; a normal
+    // read keeps the TTL + single-flight behaviour. Both `1` and `true` mean
+    // "force"; anything else (including absent) is a normal read. `reason` is
+    // log-only.
+    const refreshValue = readOptionalString(req.query.refresh);
+    const refresh = refreshValue === '1' || refreshValue === 'true';
+    const profileId = readOptionalString(req.query.profile);
+    const reason = readOptionalString(req.query.reason);
+    const models = await providerModelsService.getProviderModels(provider, {
+      refresh,
+      profileId,
+      reason,
+      ownerUserId: authenticatedUserId(req) ?? undefined,
+    });
     res.json(createApiSuccessResponse({ provider, models }));
   }),
 );
@@ -693,15 +723,15 @@ router.get(
   asyncHandler(async (req: Request, res: Response) => {
     const provider = parseProvider(req.params.provider);
     const sessionId = parseSessionId(req.params.sessionId);
+    assertDshSessionOwner(req, sessionId);
     const requestedModel = readOptionalString(req.query.requestedModel);
     const result = await providerModelsService.resolveSessionModel(provider, {
       sessionId,
       requestedModel,
     });
-    const serviceProfileId = readActiveAgyServiceProfileId(provider, sessionId, {
-      sessionProfileBinding: sessionProfileBindingDb,
-    });
-    res.json(createApiSuccessResponse({ ...result, ...(serviceProfileId ? { serviceProfileId } : {}) }));
+    // A stale agy `(profile, model)` pair is stated, not presented as normal.
+    const selection = await agyModelRepairService.readModelSelection(provider, sessionId);
+    res.json(createApiSuccessResponse({ ...result, ...selection }));
   }),
 );
 
@@ -710,6 +740,7 @@ router.post(
   asyncHandler(async (req: Request, res: Response) => {
     const provider = parseProvider(req.params.provider);
     const sessionId = parseSessionId(req.params.sessionId);
+    assertDshSessionOwner(req, sessionId);
     const payload = parseSessionModelPayload(req.body);
     const { stored, serviceProfileId } = await recordSessionModelSelection(provider, sessionId, payload, {
       ...providerModelsService,
@@ -742,6 +773,7 @@ router.post(
   asyncHandler(async (req: Request, res: Response) => {
     const provider = parseProvider(req.params.provider);
     const sessionId = parseSessionId(req.params.sessionId);
+    assertDshSessionOwner(req, sessionId);
     const effort = parseSessionEffortPayload(req.body);
     const stored = providerModelsService.setSessionEffort(provider, sessionId, effort);
     // Mirror active-model behavior for a composer that picked an effort just
@@ -749,6 +781,36 @@ router.post(
     res.json(createApiSuccessResponse(
       stored ?? { provider, sessionId, effort, source: 'session' as const },
     ));
+  }),
+);
+
+/**
+ * Repairs one resident session left in the pre-provenance `default` posture.
+ *
+ * The auditable entry for the one row shape that reopens into per-tool
+ * approvals nobody asked for: `lifecycle_mode='resident'`, `mode_source='legacy'`
+ * and `permission_mode='default'`. The service refuses every other shape (a
+ * per-run session, a mode the user really chose), so this route can never
+ * overwrite an explicit Always Ask — and the read path itself never repairs,
+ * which is what keeps reopening a session free of silent writes.
+ *
+ * The answer states the before/after readings (`repaired: false` when nothing
+ * matched), so an operator can audit exactly what the call changed.
+ */
+router.post(
+  '/:provider/sessions/:sessionId/permission-mode-repair',
+  asyncHandler(async (req: Request, res: Response) => {
+    const provider = parseProvider(req.params.provider);
+    const sessionId = parseSessionId(req.params.sessionId);
+    assertDshSessionOwner(req, sessionId);
+    const result = providerModelsService.repairLegacyResidentPermissionMode(provider, sessionId);
+    if (!result) {
+      throw new AppError(`Session "${sessionId}" was not found.`, {
+        code: 'SESSION_NOT_FOUND',
+        statusCode: 404,
+      });
+    }
+    res.json(createApiSuccessResponse(result));
   }),
 );
 
@@ -769,6 +831,7 @@ router.put(
   asyncHandler(async (req: Request, res: Response) => {
     const provider = parseProvider(req.params.provider);
     const sessionId = parseSessionId(req.params.sessionId);
+    assertDshSessionOwner(req, sessionId);
     const mode = parseLifecycleModePayload(req.body);
     const result = sessionsService.switchSessionLifecycleMode(provider, sessionId, mode);
     res.json(createApiSuccessResponse(result));
@@ -804,6 +867,24 @@ router.delete(
       directoryName: readPathParam(req.params.directoryName, 'directoryName'),
     });
     res.json(createApiSuccessResponse(result));
+  }),
+);
+
+// ----------------- Commands routes -----------------
+/**
+ * The provider's own slash commands (agy: the ACP `available_commands_update`
+ * list). `?sessionId=` narrows the answer to one resident conversation; without
+ * it the service answers the de-duplicated union of every resident session, so
+ * the composer needs one request and no session id.
+ */
+router.get(
+  '/:provider/commands',
+  asyncHandler(async (req: Request, res: Response) => {
+    const provider = parseProvider(req.params.provider);
+    const sessionId = readOptionalString(req.query.sessionId);
+    if (sessionId) assertDshSessionOwner(req, sessionId);
+    const commands = await providerCommandsService.listProviderCommands(provider, { sessionId });
+    res.json(createApiSuccessResponse({ provider, commands }));
   }),
 );
 
@@ -889,6 +970,24 @@ router.get(
   }),
 );
 
+/**
+ * Per-session approval digest: pending count, settled count and the
+ * `decidedBy` distribution. `?sessionId=` narrows the answer; a provider or
+ * session with no reading answers an empty `sessions` list, never an error.
+ * Thin on purpose — parsing and response translation only.
+ */
+router.get(
+  '/:provider/approvals',
+  asyncHandler(async (req: Request, res: Response) => {
+    const provider = parseProvider(req.params.provider);
+    const rawSessionId = readOptionalString(req.query.sessionId);
+    const sessionId = rawSessionId ? parseSessionId(rawSessionId) : null;
+    res.json(createApiSuccessResponse(
+      providerApprovalsService.readApprovals(provider, { sessionId }),
+    ));
+  }),
+);
+
 // ----------------- Session routes -----------------
 /**
  * Reads the launch selection a session-gateway call may state. Every field is
@@ -947,9 +1046,10 @@ router.post(
     const projectPath = typeof body.projectPath === 'string' ? body.projectPath : '';
     const initialMessage = typeof body.initialMessage === 'string' ? body.initialMessage : '';
     const selection = parseSessionLaunchSelection(body);
+    const ownerUserId = authenticatedUserId(req);
     // Validated before the row exists, so a refused model leaves nothing behind.
-    await prepareSessionLaunchSelection(provider, selection, providerModelsService);
-    const result = sessionsService.createAppSession(provider, projectPath, initialMessage, selection);
+    await prepareSessionLaunchSelection(provider, selection, providerModelsService, ownerUserId);
+    const result = sessionsService.createAppSession(provider, projectPath, initialMessage, selection, ownerUserId);
     if (provider === 'agy' && selection.model && selection.serviceProfileId) {
       sessionProfileBindingDb.write(result.sessionId, { model: selection.model, serviceProfileId: selection.serviceProfileId });
     }
@@ -959,8 +1059,8 @@ router.post(
 
 router.get(
   '/sessions/running',
-  asyncHandler(async (_req: Request, res: Response) => {
-    const sessions = sessionsService.listRunningSessions();
+  asyncHandler(async (req: Request, res: Response) => {
+    const sessions = sessionsService.listRunningSessions(authenticatedUserId(req) ?? -1);
     res.json(createApiSuccessResponse({ sessions }));
   }),
 );
@@ -970,15 +1070,15 @@ router.get(
   asyncHandler(async (req: Request, res: Response) => {
     const limit = parseBoundedIntegerQuery(req.query.limit, 'limit', 40, 1, 100);
     const offset = parseBoundedIntegerQuery(req.query.offset, 'offset', 0, 0);
-    const page = sessionsService.listRecentSessions(limit, offset);
+    const page = sessionsService.listRecentSessions(limit, offset, authenticatedUserId(req) ?? -1);
     res.json(createApiSuccessResponse(page));
   }),
 );
 
 router.get(
   '/sessions/archived',
-  asyncHandler(async (_req: Request, res: Response) => {
-    const sessions = sessionsService.listArchivedSessions();
+  asyncHandler(async (req: Request, res: Response) => {
+    const sessions = sessionsService.listArchivedSessions(authenticatedUserId(req) ?? -1);
     res.json(createApiSuccessResponse({ sessions }));
   }),
 );
@@ -987,6 +1087,7 @@ router.get(
   '/sessions/:sessionId/provider-id',
   asyncHandler(async (req: Request, res: Response) => {
     const sessionId = parseSessionId(req.params.sessionId);
+    assertDshSessionOwner(req, sessionId);
     const providerSessionId = sessionsService.getProviderSessionId(sessionId);
     res.json(createApiSuccessResponse({ sessionId: providerSessionId }));
   }),
@@ -996,6 +1097,7 @@ router.get(
   '/sessions/:sessionId/token-usage',
   asyncHandler(async (req: Request, res: Response) => {
     const sessionId = parseSessionId(req.params.sessionId);
+    assertDshSessionOwner(req, sessionId);
     const result = await providerTokenUsageService.getSessionTokenUsage(sessionId);
     res.json(createApiSuccessResponse(result));
   }),
@@ -1007,6 +1109,7 @@ router.get(
   '/sessions/:sessionId',
   asyncHandler(async (req: Request, res: Response) => {
     const sessionId = parseSessionId(req.params.sessionId);
+    assertDshSessionOwner(req, sessionId);
     const result = sessionsService.getSessionDetailsById(sessionId);
     res.json(createApiSuccessResponse(result));
   }),
@@ -1016,6 +1119,7 @@ router.delete(
   '/sessions/:sessionId',
   asyncHandler(async (req: Request, res: Response) => {
     const sessionId = parseSessionId(req.params.sessionId);
+    assertDshSessionOwner(req, sessionId);
     const force = parseOptionalBooleanQuery(req.query.force, 'force') ?? false;
     const deletedFromDisk = parseOptionalBooleanQuery(req.query.deletedFromDisk, 'deletedFromDisk') ?? force;
     const result = await sessionsService.deleteOrArchiveSessionById(sessionId, {
@@ -1030,6 +1134,7 @@ router.post(
   '/sessions/:sessionId/restore',
   asyncHandler(async (req: Request, res: Response) => {
     const sessionId = parseSessionId(req.params.sessionId);
+    assertDshSessionOwner(req, sessionId);
     const result = sessionsService.restoreSessionById(sessionId);
     res.json(createApiSuccessResponse(result));
   }),
@@ -1039,6 +1144,7 @@ router.post(
   '/sessions/:sessionId/fork',
   asyncHandler(async (req: Request, res: Response) => {
     const sessionId = parseSessionId(req.params.sessionId);
+    assertDshSessionOwner(req, sessionId);
     const result = await sessionsService.forkSessionById(sessionId, parseSessionForkPayload(req.body));
     res.status(201).json(createApiSuccessResponse(result));
   }),
@@ -1048,6 +1154,7 @@ router.put(
   '/sessions/:sessionId',
   asyncHandler(async (req: Request, res: Response) => {
     const sessionId = parseSessionId(req.params.sessionId);
+    assertDshSessionOwner(req, sessionId);
     const summary = parseSessionRenameSummary(req.body);
     const result = await sessionsService.renameSessionById(sessionId, summary);
     res.json(createApiSuccessResponse(result));
@@ -1070,6 +1177,7 @@ router.get(
   '/sessions/:sessionId/messages',
   asyncHandler(async (req: Request, res: Response) => {
     const sessionId = parseSessionId(req.params.sessionId);
+    assertDshSessionOwner(req, sessionId);
     const aroundId = readOptionalString(req.query.around);
 
     // The browser asking for this session's transcript IS the user opening the
@@ -1114,6 +1222,7 @@ router.get(
   '/sessions/:sessionId/outline',
   asyncHandler(async (req: Request, res: Response) => {
     const sessionId = parseSessionId(req.params.sessionId);
+    assertDshSessionOwner(req, sessionId);
     // The outline route is the second face of the same signal: the chat view
     // fetches the input outline only for the session it has open, so it is
     // recorded as opened here too. The write is idempotent — opening an already
@@ -1146,6 +1255,7 @@ router.get('/search/sessions', asyncHandler(async (req: Request, res: Response) 
     await sessionConversationsSearchService.search({
       query,
       limit,
+      dshOwnerUserId: authenticatedUserId(req) ?? undefined,
       signal: abortController.signal,
       onTitleResults: (titleResults) => {
         if (!closed) {

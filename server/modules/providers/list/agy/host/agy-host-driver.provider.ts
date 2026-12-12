@@ -4,29 +4,54 @@ import {
   type AgyAcpLaunch,
 } from '@/modules/providers/list/agy/acp/agy-acp-connection.js';
 import {
-  createAgyAcpStreamEnd,
+  createAgyAcpStreamEnd, createAgyInterruptedToolResult,
   normalizeAgyAcpUpdate,
+  readAgyAcpAvailableCommands,
+  readAgyAcpCurrentMode,
 } from '@/modules/providers/list/agy/acp/agy-acp-normalize.js';
 import {
   createAgyPermissionBroker,
   type AgyPermissionBroker,
 } from '@/modules/providers/list/agy/acp/agy-acp-permissions.js';
 import type { ApprovalRequestsService } from '@/modules/providers/shared/base/approval-requests.service.js';
+import { resolveLiveHostFor } from '@/modules/providers/shared/base/live-host-resolution.js';
+import { runResidentTurn } from '@/modules/providers/shared/base/resident-turn-run.js';
 import {
   agyDefaultBuiltinModel,
   agyResidentCwd,
   agyResidentLaunchFacts,
-  agyResidentModeId,
   agyResidentModel,
   agyResidentProfileLaunch,
   type AgyResidentProfileResolution,
 } from '@/modules/providers/list/agy/host/agy-resident-launch.js';
 import {
+  adoptAgyResidentSession,
   beginAgyTurn,
-  createAgyResidentSession,
-  settleAgyTurn,
+  findAgyResidentSession,
+  markAgyProcessExited,
+  readAgyResidentSessionSnapshot,
+  setAgyAvailableCommands,
+  setAgyCancelling,
+  setAgyLiveMode,
+  settleAgyTurn, drainAgyOpenToolCalls, trackAgyToolFrame,
+  waitForAgyCancellation,
   type AgyResidentSession,
+  type AgyResidentSessionReading,
 } from '@/modules/providers/list/agy/host/agy-resident-state.js';
+import {
+  applyAgyTurnMode,
+  applyAgyTurnModeForTurn,
+  applyAgyTurnModel,
+  emitAgyPermissionModeFrame,
+} from '@/modules/providers/list/agy/host/agy-turn-settings.js';
+import {
+  agyFailureFrameExtras, agyTurnFailure, formatAgyPromptFailure,
+} from '@/modules/providers/list/agy/host/agy-turn-failure.js';
+import {
+  type AgyResolvedModelFallback,
+  agyModelErrorFrame,
+  normalizeAgyAdvertisedModels,
+} from '@/modules/providers/list/agy/host/agy-turn-model-resolution.js';
 import type { SessionHostManager } from '@/modules/session-hosts/index.js';
 import type { IProviderHostDriver, IProviderHostDriverSink } from '@/shared/interfaces.js';
 import type {
@@ -36,11 +61,12 @@ import type {
   HostResidentStartResult,
   HostTurnInput,
   ProcessHost,
+  ProviderCommand,
   ProviderRuntimeContext,
   ProviderRuntimeWriter,
   SessionBinding,
 } from '@/shared/types.js';
-import { AppError, createCompleteMessage, createNormalizedMessage } from '@/shared/utils.js';
+import { AppError, createCompleteMessage } from '@/shared/utils.js';
 
 /**
  * The manager face this driver needs to open a session's own process.
@@ -62,6 +88,15 @@ export type AgyHostDriverOptions = {
   interruptGraceMs?: number;
   /** How long `session/close` may take before the group kill proceeds. */
   closeRequestMs?: number;
+  /**
+   * Fallback window for the agent's cancellation, and the delay before the one
+   * retry of a prompt refused while a previous turn is still cancelling.
+   *
+   * The defaults are the client's production constants; a criterion drives them
+   * short instead of snapping the timers.
+   */
+  cancelGraceMs?: number;
+  cancelledPromptRetryDelayMs?: number;
   /** Browsers connected right now; 0 (the default) means every permission request is unattended. */
   connectedClientCount?: () => number;
   /** Client approval wait ceiling; defaults to the shared approval timeout. */
@@ -80,13 +115,26 @@ export type AgyHostDriverOptions = {
    * `AgyProvider` injects its catalog-backed resolver; the default reads the
    * measured built-in constant, which is what an isolated criterion has.
    */
-  resolveBuiltinModel?: (modelId: string) => string;
+  resolveBuiltinModel?: (modelId: string, route: 'official' | 'gateway') => string | null;
   /**
    * Resolves a session's persisted service profile into its child-only launch
    * facts. Defaults to the settings-document read; injectable so a criterion
    * can drive a gateway profile without a real `~/.config/cloudpit`.
    */
   resolveProfileLaunch?: (options: Record<string, unknown>) => AgyResidentProfileResolution;
+  /** Injected by the composition root; a rejected/failed repair never blocks the turn. */
+  recordResolvedModel?: (fallback: AgyResolvedModelFallback) => unknown;
+  /**
+   * Drops one service profile's cached catalog after a turn met a model the live
+   * session did not advertise, so the picker rediscovers the current list
+   * instead of serving the stale one until its TTL expires.
+   *
+   * Injected by `AgyProvider` (which wires it to the model adapter); a driver
+   * built without it still falls back — only the refresh hint is skipped. A null
+   * profile (the implicit Google Official route) is passed through so the
+   * adapter can decide it caches nothing.
+   */
+  invalidateProfileCatalog?: (serviceProfileId: string | null) => void;
 };
 
 /** How long `interrupt` waits for a cancel to surface before settling locally. */
@@ -106,7 +154,26 @@ const AGY_GATEWAY_ENABLE_AUTH_ENV = 'AGY_ACP_ENABLE_GATEWAY_AUTH';
 /** What one dispatched turn keeps while it is in flight. */
 type ActiveTurn = {
   writer: ProviderRuntimeWriter | null;
+  /**
+   * The turn's own identity, stable for every segment of it.
+   *
+   * It is what `dispatchTurn` compares to know whether the turn that just
+   * settled is still the one this driver is tracking; the stream block key is
+   * NOT usable for that any more, because a turn now has several of them.
+   */
+  turnKey: string;
+  /**
+   * The block key of the segment currently being streamed.
+   *
+   * A turn's text arrives as several segments — one per run of chunks between
+   * tool frames — and each segment is the unit the client settles and the
+   * history read reproduces (`agy-assistant-<step>`). Advancing it at a tool
+   * boundary is what makes the live row-per-segment shape equal the persisted
+   * row-per-step shape.
+   */
   blockKey: string;
+  /** Serial of the segment named by `blockKey`; the first segment is 1. */
+  segmentSerial: number;
   providerSessionId: string | null;
 };
 
@@ -115,8 +182,8 @@ type PendingLaunch = {
   providerSessionId: string | null;
   launch: AgyAcpLaunch;
   cwd: string;
-  /** True when the launch authenticates through the native gateway route. */
-  gateway: boolean;
+  /** ACP authentication method selected by the persisted service profile. */
+  authMethod: 'oauth-personal' | 'gateway';
 };
 
 /**
@@ -146,18 +213,21 @@ export class AgyHostDriver implements IProviderHostDriver {
   private readonly hostPort: AgyAcpResidentHostPort | null;
   private readonly interruptGraceMs: number;
   private readonly closeRequestMs: number;
-  private readonly resolveBuiltinModel: (modelId: string) => string;
+  private readonly clientOptions: { cancelGraceMs?: number; cancelledPromptRetryDelayMs?: number };
+  private readonly resolveBuiltinModel: (modelId: string, route: 'official' | 'gateway') => string | null;
   private readonly resolveProfileLaunch: (options: Record<string, unknown>) => AgyResidentProfileResolution;
+  private readonly recordResolvedModel: ((fallback: AgyResolvedModelFallback) => unknown) | null;
+  private readonly invalidateProfileCatalog: ((serviceProfileId: string | null) => void) | null;
   private readonly sessions = new Map<string, AgyResidentSession>();
   private readonly connections = new Map<string, AgyAcpConnection>();
   private readonly clients = new Map<string, AgyAcpClient>();
   private readonly activeTurns = new Map<string, ActiveTurn>();
   private readonly pendingLaunches = new Map<string, PendingLaunch>();
   private readonly hostLaunches = new Map<string, AgyAcpLaunch>();
+  private readonly hostAuthMethods = new Map<string, 'oauth-personal' | 'gateway'>();
   private readonly closedHostIds = new Set<string>();
   private host: ProcessHost | null = null;
   private sink: IProviderHostDriverSink | null = null;
-  private turnSerial = 0;
 
   constructor(options: AgyHostDriverOptions = {}) {
     this.createConnection = options.createConnection ?? ((launch) => new AgyAcpConnection({ launch }));
@@ -165,8 +235,16 @@ export class AgyHostDriver implements IProviderHostDriver {
     this.hostPort = options.host ?? null;
     this.interruptGraceMs = options.interruptGraceMs ?? DEFAULT_INTERRUPT_GRACE_MS;
     this.closeRequestMs = options.closeRequestMs ?? DEFAULT_CLOSE_REQUEST_MS;
+    this.clientOptions = {
+      ...(options.cancelGraceMs !== undefined ? { cancelGraceMs: options.cancelGraceMs } : {}),
+      ...(options.cancelledPromptRetryDelayMs !== undefined
+        ? { cancelledPromptRetryDelayMs: options.cancelledPromptRetryDelayMs }
+        : {}),
+    };
     this.resolveBuiltinModel = options.resolveBuiltinModel ?? agyDefaultBuiltinModel;
     this.resolveProfileLaunch = options.resolveProfileLaunch ?? agyResidentProfileLaunch;
+    this.recordResolvedModel = options.recordResolvedModel ?? null;
+    this.invalidateProfileCatalog = options.invalidateProfileCatalog ?? null;
     this.permissions = createAgyPermissionBroker({
       resolveAppSession: (providerSessionId, hostId) => {
         const session = this.sessionForProviderSession(providerSessionId);
@@ -194,15 +272,19 @@ export class AgyHostDriver implements IProviderHostDriver {
     const pending = this.pendingLaunchForHost(host);
     if (pending) {
       this.hostLaunches.set(host.hostId, pending.launch);
+      this.hostAuthMethods.set(host.hostId, pending.authMethod);
+    } else {
+      // A directly opened or legacy host without a pending profile is the
+      // Google Official route; authenticate it explicitly as well.
+      this.hostAuthMethods.set(host.hostId, 'oauth-personal');
     }
     const client = this.clientFor(host.hostId);
     await client.initialize();
-    // The gateway method is callable though `initialize` does not advertise it;
-    // the child's own environment flag is what makes it available, so the
-    // launch the manager was given is the source of truth here.
-    if (this.gatewayAuthFor(host.hostId)) {
-      await client.authenticate('gateway');
-    }
+    // agy 1.5.26 can answer Authentication required to session/new after
+    // silent OAuth sign-in fails. Gateway auth is also not advertised by
+    // initialize, so both profiles explicitly authenticate before any session
+    // create/load request.
+    await client.authenticate(this.hostAuthMethods.get(host.hostId) ?? 'oauth-personal');
     host.pid = client.pid;
     return host;
   }
@@ -211,20 +293,17 @@ export class AgyHostDriver implements IProviderHostDriver {
   async bind(host: ProcessHost, binding: SessionBinding): Promise<void> {
     const pending = this.pendingLaunches.get(binding.appSessionId);
     this.pendingLaunches.delete(binding.appSessionId);
-    if (this.sessions.has(binding.appSessionId)) {
-      return;
-    }
+    const existing = this.sessions.get(binding.appSessionId);
     const cwd = pending?.cwd ?? agyResidentCwd({});
-    const session = createAgyResidentSession({
-      appSessionId: binding.appSessionId,
-      hostId: host.hostId,
-      sessionId: binding.providerSessionId ?? pending?.providerSessionId ?? null,
-      cwd,
-    });
     // `modelId` stays the ACP session's own reading (set by `session/new` or
     // `session/load`), never the intended launch model: the first turn must
     // still issue `session/set_model` when the bound model differs.
-    this.sessions.set(binding.appSessionId, session);
+    adoptAgyResidentSession(this.sessions, {
+      appSessionId: binding.appSessionId,
+      hostId: host.hostId,
+      sessionId: binding.providerSessionId ?? pending?.providerSessionId ?? null,
+      cwd: existing?.cwd ?? cwd,
+    });
     // Answer permission requests while no turn is in flight too, so a server
     // request that races the turn's start cannot park the agent.
     this.clientFor(host.hostId);
@@ -247,19 +326,18 @@ export class AgyHostDriver implements IProviderHostDriver {
     writer: ProviderRuntimeWriter,
     context: ProviderRuntimeContext,
   ): Promise<unknown> {
-    let host = this.liveHostFor(appSessionId);
-    if (!host) {
-      await this.startResidentSession(appSessionId, { options: turn.options ?? {}, context });
-      host = this.liveHostFor(appSessionId);
-    }
-    if (!host) {
-      throw new AppError('AgyHostDriver.run was called before a host was started.', {
-        code: 'AGY_HOST_NOT_STARTED',
-        statusCode: 409,
-      });
-    }
-    await this.dispatchTurn(host, appSessionId, turn, writer);
-    return this.readSession(appSessionId);
+    return runResidentTurn({
+      providerLabel: 'Agy',
+      notStartedErrorCode: 'AGY_HOST_NOT_STARTED',
+      appSessionId,
+      turn,
+      writer,
+      context,
+      liveHostFor: (id) => this.liveHostFor(id),
+      startResidentSession: (id, launch) => this.startResidentSession(id, launch),
+      dispatchTurn: (host, id, input, turnWriter) => this.dispatchTurn(host, id, input, turnWriter),
+      readSession: (id) => this.readSession(id),
+    });
   }
 
   /**
@@ -283,7 +361,11 @@ export class AgyHostDriver implements IProviderHostDriver {
     if (!client) {
       return false;
     }
-    client.cancel(session.sessionId);
+    // The cancel is a notification, so the agent's acceptance of it is only
+    // observable through the in-flight prompt's reply. Track it as a gate the
+    // next dispatch must wait behind, exactly like a timeout's cancellation.
+    const cancellation = client.cancelAndTrack(session.sessionId, this.interruptGraceMs);
+    setAgyCancelling(session, cancellation);
     if (session.pending === pending) {
       const timer = setTimeout(() => {
         if (session.pending === pending) {
@@ -293,6 +375,9 @@ export class AgyHostDriver implements IProviderHostDriver {
       void pending.promise.finally(() => clearTimeout(timer));
     }
     await pending.promise;
+    // The turn is settled for this caller; the conversation is not free until
+    // the agent has actually stopped, which the next prompt's gate waits for.
+    await waitForAgyCancellation(session);
     return true;
   }
 
@@ -318,22 +403,27 @@ export class AgyHostDriver implements IProviderHostDriver {
     }
     let applied = false;
     if (patch.model && patch.model !== session.modelId) {
-      // A custom/legacy id has no ACP row: `session/set_model` would answer
-      // `-32602 Unknown model ID` and fail the reconfigure. Fall back to the
-      // built-in the catalog resolves and report the substitution on the live
-      // turn's writer when one is in flight. A gateway session skips the
-      // fallback for the same reason its turns do: its id is the profile's own.
-      const model = this.gatewayAuthFor(host.hostId)
-        ? patch.model
-        : this.resolveResidentModel(patch.model, this.activeTurns.get(appSessionId)?.writer ?? null);
-      if (model && model !== session.modelId) {
-        await client.setModel(session.sessionId, model);
-        session.modelId = model;
-        applied = true;
-      }
+      // The live advertised list decides whether the requested id can be selected.
+      const before = session.modelId;
+      const writer = this.activeTurns.get(appSessionId)?.writer ?? null;
+      await applyAgyTurnModel({
+        client,
+        session,
+        acpSessionId: session.sessionId,
+        requestedModel: patch.model,
+        writer,
+        gateway: this.gatewayAuthFor(host.hostId),
+        serviceProfileId: null,
+        resolveBuiltinModel: this.resolveBuiltinModel,
+        recordResolvedModel: this.recordResolvedModel,
+        invalidateProfileCatalog: this.invalidateProfileCatalog,
+      });
+      applied = session.modelId !== before;
     }
     if (patch.permissionMode) {
-      await client.setMode(session.sessionId, agyResidentModeId(patch.permissionMode));
+      // The same step the turn path uses: a mode the session already reports
+      // is already in effect, and `session/set_mode` is not sent again.
+      await applyAgyTurnMode(client, session, session.sessionId, patch.permissionMode, null);
       applied = true;
     }
     return applied ? 'live' : 'next-turn';
@@ -345,7 +435,7 @@ export class AgyHostDriver implements IProviderHostDriver {
     const session = this.sessions.get(appSessionId);
     if (session) {
       await this.permissions.settleSession(appSessionId);
-      settleAgyTurn(session, { stopReason: null, error: 'Session unbound.' });
+      settleAgyTurn(session, { stopReason: null, error: { message: 'Session unbound.' } });
       await this.closeProviderSession(host.hostId, session);
       this.sessions.delete(appSessionId);
       this.activeTurns.delete(appSessionId);
@@ -365,7 +455,7 @@ export class AgyHostDriver implements IProviderHostDriver {
     this.closedHostIds.add(host.hostId);
     for (const session of sessions) {
       await this.permissions.settleSession(session.appSessionId);
-      settleAgyTurn(session, { stopReason: null, error: 'Host closed.' });
+      settleAgyTurn(session, { stopReason: null, error: { message: 'Host closed.' } });
       await this.closeProviderSession(host.hostId, session);
       this.sessions.delete(session.appSessionId);
       this.activeTurns.delete(session.appSessionId);
@@ -373,6 +463,7 @@ export class AgyHostDriver implements IProviderHostDriver {
     this.connections.delete(host.hostId);
     this.clients.delete(host.hostId);
     this.hostLaunches.delete(host.hostId);
+    this.hostAuthMethods.delete(host.hostId);
     await connection?.close();
   }
 
@@ -408,7 +499,7 @@ export class AgyHostDriver implements IProviderHostDriver {
       providerSessionId: launch.context.resolveProviderSessionId(appSessionId),
       launch: { ...facts, ...this.driverLaunch },
       cwd: agyResidentCwd(sessionOptions),
-      gateway: profile.gateway,
+      authMethod: profile.authMethod,
     });
     try {
       const host = await hostPort.openHost({
@@ -425,24 +516,48 @@ export class AgyHostDriver implements IProviderHostDriver {
   }
 
   /** The reading the M2 criterion prints: identity, pid and last stop reason. */
-  readSession(appSessionId: string): {
-    hostId: string;
-    pid: number | null;
-    sessionId: string | null;
-    /** The model the live ACP session was last set to (after the built-in fallback guard). */
-    modelId: string | null;
-    lastStopReason: string | null;
-    busy: boolean;
-  } {
+  readSession(appSessionId: string): AgyResidentSessionReading {
     const session = this.requireSession(appSessionId);
-    return {
-      hostId: session.hostId,
-      pid: this.connections.get(session.hostId)?.pid ?? null,
-      sessionId: session.sessionId,
-      modelId: session.modelId,
-      lastStopReason: session.lastStopReason,
-      busy: session.pending !== null,
-    };
+    return readAgyResidentSessionSnapshot(session, this.connections.get(session.hostId)?.pid ?? null);
+  }
+
+  /** The live current/advertised model facts for the read-side problem report. */
+  readModelSelectionHint(appSessionId: string): AgyResidentSessionReading | null {
+    return this.sessions.has(appSessionId) ? this.readSession(appSessionId) : null;
+  }
+
+  /**
+   * The advertised commands of every bound resident session.
+   *
+   * The provider's `commands` facet merges this reading into the slash menu;
+   * a session whose runtime advertised nothing yet reports `null`, which
+   * contributes no entries rather than an error.
+   */
+  readAvailableCommands(): Array<{ appSessionId: string; commands: ProviderCommand[] | null }> {
+    return [...this.sessions.values()].map((session) => ({
+      appSessionId: session.appSessionId,
+      commands: session.availableCommands,
+    }));
+  }
+
+  /**
+   * Closes the turn's current text segment and opens the next one.
+   *
+   * Called when a tool frame arrives. The `stream_end` names the segment that
+   * just ended, so the client settles that row in place exactly as it settles
+   * the turn's last segment when the turn ends; the next chunk then streams
+   * into a fresh block. The segment is closed even when nothing streamed into
+   * it — a settle with no row to find is a no-op on the client, while skipping
+   * the boundary would merge two persisted steps back into one live row.
+   */
+  private advanceSegment(appSessionId: string, active: ActiveTurn): void {
+    active.writer?.send(createAgyAcpStreamEnd({
+      sessionId: appSessionId,
+      providerSessionId: active.providerSessionId,
+      blockKey: active.blockKey,
+    }));
+    active.segmentSerial += 1;
+    active.blockKey = `${active.turnKey}-${active.segmentSerial}`;
   }
 
   /** Opens the client (and so, lazily, the process) for one host, once. */
@@ -453,15 +568,47 @@ export class AgyHostDriver implements IProviderHostDriver {
       return existing;
     }
     const connection = this.connectionFor(hostId);
-    const client = new AgyAcpClient(connection);
+    const client = new AgyAcpClient(connection, this.clientOptions);
     client.onUpdate(({ sessionId, update }) => {
       const session = this.sessionForProviderSession(sessionId);
       if (!session || !update) {
         return;
       }
+      const updateKind = typeof update.sessionUpdate === 'string' ? update.sessionUpdate : '';
+      // The ACP server advertises the session's slash commands in a frame that
+      // arrives right after `session/new` — BEFORE any turn exists. Reading it
+      // here, ahead of the active-turn guard below, is what keeps the provider's
+      // own commands from being discarded: at this moment there is no writer to
+      // forward them to, and they are not transcript rows anyway.
+      if (updateKind === 'available_commands_update') {
+        const advertised = readAgyAcpAvailableCommands(update);
+        if (advertised) {
+          setAgyAvailableCommands(session, advertised);
+        }
+      }
+      // `session/set_mode` is answered with `{}` and the real mode arrives in a
+      // `current_mode_update` (measured), or inside a `config_option_update`'s
+      // mode option. The ACP server is the authority: record what it reports,
+      // and when a turn's writer is live forward the reading so the page can
+      // warn if the mode it shows disagrees. Read before the active-turn guard
+      // below for the same reason the commands frame is: it can arrive between
+      // the set_mode reply and the prompt.
+      const reportedMode = readAgyAcpCurrentMode(update);
+      if (reportedMode && setAgyLiveMode(session, reportedMode)) {
+        emitAgyPermissionModeFrame(session, this.activeTurns.get(session.appSessionId)?.writer ?? null);
+      }
       const active = this.activeTurns.get(session.appSessionId);
       if (!active?.writer) {
         return;
+      }
+      // A tool frame is the boundary between two text segments: the narration
+      // before it is a step of its own in the persisted transcript, so settle
+      // the live segment here and let the chunks after it stream into a new
+      // block. Without this, one turn's whole text accumulated into a single
+      // row whose text never equals any single history row, and the refreshed
+      // transcript drew the body a second time.
+      if (updateKind === 'tool_call' || updateKind === 'tool_call_update') {
+        this.advanceSegment(session.appSessionId, active);
       }
       const messages = normalizeAgyAcpUpdate(update, {
         sessionId: session.appSessionId,
@@ -473,6 +620,7 @@ export class AgyHostDriver implements IProviderHostDriver {
       });
       for (const message of messages) {
         active.writer.send(message);
+        trackAgyToolFrame(session.pending, message);
       }
       if (messages.length > 0) {
         this.sink?.activity(session.appSessionId);
@@ -507,38 +655,6 @@ export class AgyHostDriver implements IProviderHostDriver {
     return connection;
   }
 
-  /**
-   * Resolves a requested model id to one the resident ACP session can select.
-   *
-   * Custom model ids are not selectable in resident mode (agy 1.5.25 answers
-   * `Unknown model ID`) and per-run — the only path that accepted them — was
-   * removed. A legacy session or stale picker choice therefore falls back to
-   * the catalog's built-in default and receives a visible warning frame; it
-   * must NOT throw, because that would fail the turn instead of answering it
-   * with the default.
-   */
-  private resolveResidentModel(
-    requestedModel: string | null,
-    writer: ProviderRuntimeWriter | null,
-  ): string | null {
-    if (!requestedModel) {
-      return null;
-    }
-    const resolved = this.resolveBuiltinModel(requestedModel);
-    if (resolved !== requestedModel && writer) {
-      writer.send(createNormalizedMessage({
-        kind: 'status',
-        status: 'model_fallback',
-        provider: 'agy',
-        sessionId: null,
-        content: `Model "${requestedModel}" is not available to Antigravity resident sessions; using "${resolved}".`,
-        requestedModel,
-        resolvedModel: resolved,
-      }));
-    }
-    return resolved;
-  }
-
   /** Runs one turn to its terminal signal and forwards its frames to `writer`. */
   private async dispatchTurn(
     host: ProcessHost,
@@ -548,31 +664,67 @@ export class AgyHostDriver implements IProviderHostDriver {
   ): Promise<void> {
     const session = this.requireSession(appSessionId);
     // ACP runs one prompt at a time. A second dispatch waits for the turn in
-    // flight rather than writing a prompt the agent would reject.
+    // flight rather than writing a prompt the agent would reject — and, after a
+    // timeout/cancel, for the agent to finish cancelling: the local settlement
+    // above reports the failure to the user, but the conversation is not free
+    // until the agent says so ("the running prompt is being cancelled").
     while (session.pending) {
       await session.pending.promise;
     }
+    await waitForAgyCancellation(session);
     const client = this.clientFor(host.hostId);
     const acpSessionId = await this.ensureProviderSession(client, session, turn, writer);
+    // The mode belongs to the conversation and is applied AFTER it exists
+    // (`session/new` or `session/load`) and BEFORE the prompt that would run
+    // under it. A failure is terminal for the turn (see the helper): prompting
+    // anyway would run an explicit Default/Plan selection under whatever mode
+    // the runtime is still in — the cosmetic-mode defect this closes.
+    const requestedMode = typeof turn.options?.permissionMode === 'string' && turn.options.permissionMode
+      ? turn.options.permissionMode
+      : null;
+    if (!await applyAgyTurnModeForTurn({
+      client, session, acpSessionId, requestedMode, writer, appSessionId,
+    })) {
+      return;
+    }
     const requestedModel = agyResidentModel(turn.options ?? {});
-    // A gateway session's model id is the profile's own catalog row, which the
-    // official built-in catalog does not advertise; remapping it onto the
-    // official default would silently run a different model than the row bound.
-    // The id is validated against the profile catalog when the selection is
-    // stored, so it is passed through verbatim and a refusal fails the turn.
-    const model = this.gatewayAuthFor(host.hostId)
-      ? requestedModel
-      : this.resolveResidentModel(requestedModel, writer);
-    if (model && model !== session.modelId) {
-      await client.setModel(acpSessionId, model);
-      session.modelId = model;
+    const serviceProfileId = typeof turn.options?.serviceProfileId === 'string' ? turn.options.serviceProfileId : null;
+    // The live session's advertised list is the authority: an id it did not
+    // advertise is never handed to `session/set_model`.
+    const resolution = await applyAgyTurnModel({
+      client,
+      session,
+      acpSessionId,
+      requestedModel,
+      writer,
+      gateway: this.gatewayAuthFor(host.hostId),
+      serviceProfileId,
+      resolveBuiltinModel: this.resolveBuiltinModel,
+      recordResolvedModel: this.recordResolvedModel,
+      invalidateProfileCatalog: this.invalidateProfileCatalog,
+    });
+    if (resolution.action === 'error') {
+      writer?.send(agyModelErrorFrame({ sessionId: acpSessionId, ...resolution, serviceProfileId }));
+      writer?.send(createCompleteMessage({ provider: 'agy', sessionId: appSessionId, actualSessionId: acpSessionId, exitCode: 1 }));
+      return;
     }
 
-    const blockKey = `agy-${appSessionId}-${++this.turnSerial}`;
-    this.activeTurns.set(appSessionId, { writer, blockKey, providerSessionId: acpSessionId });
+    // A turn's stream identity carries two levels: the turn, then the segment.
+    // `advanceSegment` bumps the segment at every tool frame, so the block key
+    // the client settles (and the history row it is replaced by) names the same
+    // step on both sides. The serial is THIS session's own count, not the driver's.
+    const turnKey = `agy-${appSessionId}-${++session.turnSerial}`;
+    const turnState: ActiveTurn = {
+      writer,
+      turnKey,
+      blockKey: `${turnKey}-1`,
+      segmentSerial: 1,
+      providerSessionId: acpSessionId,
+    };
+    this.activeTurns.set(appSessionId, turnState);
     this.addTurnLease(session);
     this.sink?.activity(appSessionId);
-    const { outcome } = beginAgyTurn(session, blockKey);
+    const { pending, outcome } = beginAgyTurn(session, turnKey);
     // The prompt reply AND the interrupt path both settle the same turn; the
     // first settlement wins, and this await is what makes a cancel terminal
     // without waiting for a reply the server never sends.
@@ -581,31 +733,49 @@ export class AgyHostDriver implements IProviderHostDriver {
         settleAgyTurn(session, { stopReason: result.stopReason ?? null, error: null });
       })
       .catch((error: unknown) => {
-        settleAgyTurn(session, {
-          stopReason: null,
-          error: error instanceof Error ? error.message : String(error),
-        });
+        // Keep the machine-readable half for the frame below and the log line.
+        const failure = agyTurnFailure(error);
+        console.error(formatAgyPromptFailure(failure));
+        // A timed-out turn is cancelled, not finished. Record the gate the next
+        // dispatch waits behind BEFORE settling this one, so a dispatch already
+        // parked on `session.pending` cannot slip its prompt into the window.
+        if (failure.code === 'AGY_ACP_REQUEST_TIMEOUT') {
+          setAgyCancelling(session, client.pendingCancellation(acpSessionId));
+        }
+        settleAgyTurn(session, { stopReason: null, error: failure });
       });
     const finalOutcome = await outcome;
-    const stillThisTurn = this.activeTurns.get(appSessionId)?.blockKey === blockKey;
+    // Compared by the turn's identity, not by a block key: this turn may have
+    // advanced through several segments by the time it settles, and the key it
+    // started on no longer names the segment still open.
+    const stillThisTurn = this.activeTurns.get(appSessionId) === turnState;
     if (stillThisTurn) {
       this.removeTurnLease(session);
       this.activeTurns.delete(appSessionId);
     }
     if (writer) {
+      // A turn can stop between a `tool_call` and its update (abort/timeout/exit): settle each open call first.
+      for (const tool of drainAgyOpenToolCalls(pending)) {
+        writer.send(createAgyInterruptedToolResult({ sessionId: appSessionId, toolId: tool.toolId, toolName: tool.toolName }));
+      }
       writer.send(createAgyAcpStreamEnd({
         sessionId: appSessionId,
         providerSessionId: acpSessionId,
-        blockKey,
+        // The state object is this turn's own, even when a later turn has
+        // already replaced it in the map: settle exactly the segment still open.
+        blockKey: turnState.blockKey,
       }));
       const aborted = finalOutcome.stopReason === 'cancelled';
       if (finalOutcome.error) {
+        const failure = finalOutcome.error;
         writer.send({
           kind: 'error',
           sessionId: acpSessionId,
           provider: 'agy',
-          content: finalOutcome.error,
+          content: failure.message,
           timestamp: new Date().toISOString(),
+          // The non-flattened half rides the frame; no null-valued keys.
+          ...agyFailureFrameExtras(failure),
         });
       }
       writer.send(createCompleteMessage({
@@ -673,6 +843,16 @@ export class AgyHostDriver implements IProviderHostDriver {
     if (typeof currentModelId === 'string' && !session.modelId) {
       session.modelId = currentModelId;
     }
+    // The conversation's own mode, as `session/new`/`session/load` reported it.
+    // It seeds the dedupe key so the first turn only sends `set_mode` when it
+    // actually changes the mode the conversation is already in.
+    const currentModeId = result.modes?.currentModeId;
+    if (typeof currentModeId === 'string' && currentModeId) {
+      session.modeId = currentModeId;
+    }
+    // The live advertised list is the dispatch-time authority; it is re-captured
+    // on every new/load so a catalog rename cannot leave a stale id set.
+    session.availableModels = normalizeAgyAdvertisedModels(result.models?.availableModels);
     return sessionId;
   }
 
@@ -718,9 +898,10 @@ export class AgyHostDriver implements IProviderHostDriver {
     for (const session of this.sessions.values()) {
       if (session.hostId !== hostId) continue;
       void this.permissions.settleSession(session.appSessionId);
-      settleAgyTurn(session, { stopReason: null, error: `agy acp exited (${reason}).` });
+      settleAgyTurn(session, { stopReason: null, error: { message: `agy acp exited (${reason}).` } });
       this.removeTurnLease(session);
       this.activeTurns.delete(session.appSessionId);
+      markAgyProcessExited(session);
     }
     if (this.host?.hostId === hostId) {
       this.sink?.exited({ hostId, detail: 'error' });
@@ -738,30 +919,17 @@ export class AgyHostDriver implements IProviderHostDriver {
   }
 
   private sessionForProviderSession(providerSessionId: string | undefined): AgyResidentSession | null {
-    if (!providerSessionId) {
-      return null;
-    }
-    for (const session of this.sessions.values()) {
-      if (session.sessionId === providerSessionId) {
-        return session;
-      }
-    }
-    return null;
+    return findAgyResidentSession(this.sessions.values(), providerSessionId);
   }
 
   private liveHostFor(appSessionId: string): ProcessHost | null {
-    const own = this.host;
-    const ownServes = own !== null
-      && (own.bindings.has(appSessionId) || this.sessions.get(appSessionId)?.hostId === own.hostId);
-    if (own && !this.closedHostIds.has(own.hostId) && own.state !== 'closed' && ownServes) {
-      return own;
-    }
-    for (const host of this.hostPort?.snapshot() ?? []) {
-      if (host.state !== 'closed' && host.bindings.has(appSessionId)) {
-        return host;
-      }
-    }
-    return null;
+    return resolveLiveHostFor({
+      appSessionId,
+      own: this.host,
+      closedHostIds: this.closedHostIds,
+      sessions: this.sessions,
+      hostPort: this.hostPort,
+    });
   }
 
   private requireSession(appSessionId: string): AgyResidentSession {

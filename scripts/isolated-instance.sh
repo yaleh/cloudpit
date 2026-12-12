@@ -19,7 +19,7 @@
 #      isolation did not hold, so it stops everything and exits non-zero instead of leaving the
 #      duplicate processes behind;
 #   5. `stop` addresses ONLY the scopes whose names embed THIS instance's server pid
-#      (`claudecodeui-session-<pid>-*`), then terminates the server it started — never a
+#      (`cloudpit-session-<pid>-*`), then terminates the server it started — never a
 #      command-line text match, which would also kill the operator's real sessions.
 #
 # USAGE.
@@ -161,9 +161,9 @@ NODE
 # Mirrors the server's own listing so the names this script stops are the names it created.
 list_scopes() {
   local pid="$1"
-  "$SYSTEMCTL_BIN" --user list-units "claudecodeui-session-$pid-*" --no-legend --plain 2>/dev/null \
+  "$SYSTEMCTL_BIN" --user list-units "cloudpit-session-$pid-*" --no-legend --plain 2>/dev/null \
     | awk '{ print $1 }' \
-    | grep -E "^claudecodeui-session-$pid-[^[:space:]]+\.scope$" \
+    | grep -E "^cloudpit-session-$pid-[^[:space:]]+\.scope$" \
     || true
 }
 

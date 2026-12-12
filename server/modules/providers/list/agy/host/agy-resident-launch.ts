@@ -11,7 +11,10 @@ import {
   readAgyGatewayProfiles,
   type AgyGatewayProfileDescriptor,
 } from './agy-profile-catalog.js';
-import { AGY_PREDEFINED_MODELS } from './agy-builtin-models.js';
+import {
+  type AgyModelRoute,
+  resolveAgyStaticModelId,
+} from './agy-builtin-models.js';
 
 /** Names the Cloudpit-owned agy endpoint document (the schema owner is the settings module). */
 const AGY_CUSTOM_ENDPOINT_SETTINGS_PATH_ENV = 'AGY_CUSTOM_ENDPOINT_SETTINGS_PATH';
@@ -22,8 +25,17 @@ const AGY_CUSTOM_ENDPOINT_SETTINGS_PATH_ENV = 'AGY_CUSTOM_ENDPOINT_SETTINGS_PATH
  * `agy acp` takes its working directory as `session/new`'s `cwd`, not as a
  * process flag, but the process itself is still started in the session's
  * project directory so relative tool paths and the CLI's own cwd agree. Model,
- * effort and permission mode are applied through ACP verbs after the session
- * is created; only the executable and its environment belong here.
+ * effort and the ACP permission mode are all applied through ACP verbs after
+ * session creation; the launch states no permission policy on argv.
+ *
+ * `--dangerously-skip-permissions` is deliberately NOT part of the launch. The
+ * measured 1.5.25 behaviour is that the flag stops the agent from sending
+ * `session/request_permission` at all, which made the composer's Default mode
+ * and the whole M3 approval bridge unreachable. Without it the runtime starts
+ * in `default` and every later turn applies the mode the composer carries
+ * (`session/set_mode`); the resident default is `acceptEdits`, so an
+ * unattended session is still permissive while an explicit `default` really
+ * asks.
  */
 export type AgyResidentLaunchFacts = {
   /** Executable name or absolute path (`AGY_BIN` overrides the default). */
@@ -52,16 +64,24 @@ export function agyResidentModel(options: AnyRecord): string | null {
 }
 
 /**
- * The default built-in-model resolver: the measured catalog's own answer.
+ * The default built-in-model resolver: the measured catalog's own answer, for
+ * the route the session runs on.
  *
- * `AgyProvider` injects its adapter's cached catalog; this fallback is the
- * honest answer when no adapter is wired (the isolated criteria construct the
- * driver directly).
+ * `AgyProvider` injects its adapter's catalog-aware resolver; this fallback is
+ * the honest answer when no adapter is wired (the isolated criteria construct
+ * the driver directly). The static table is GATEWAY-route scoped: a gateway
+ * session normalizes a legacy/custom id onto `gemini-4-hydrogen`, while an
+ * official session answers null — there is no official static capture, and
+ * handing the gateway-only id to the official route's `session/set_model` is
+ * the `-32602 Unknown model ID` this task removes. An omitted route is the
+ * undetermined case and fails closed. A null answer means "keep the session's
+ * current model"; the caller must never select an unverified id.
  */
-export function agyDefaultBuiltinModel(modelId: string): string {
-  return AGY_PREDEFINED_MODELS.OPTIONS.some((option) => option.value === modelId)
-    ? modelId
-    : AGY_PREDEFINED_MODELS.DEFAULT;
+export function agyDefaultBuiltinModel(
+  modelId: string,
+  route: AgyModelRoute = 'official',
+): string | null {
+  return resolveAgyStaticModelId(modelId, route);
 }
 
 /**
@@ -78,6 +98,28 @@ export function agyResidentModeId(permissionMode: string): string {
       return 'plan';
     default:
       return 'default';
+  }
+}
+
+/**
+ * The app's permission-mode word for a live ACP mode id.
+ *
+ * The reverse of {@link agyResidentModeId}, used when a `current_mode_update`
+ * (or `config_option_update`) reports what the runtime is actually in. An id
+ * this build does not know is passed through unchanged: the UI can still warn
+ * that the page and the session disagree instead of silently mapping the
+ * unknown mode onto `default`.
+ */
+export function agyPermissionModeFromId(modeId: string): string {
+  switch (modeId) {
+    case 'accept-edits':
+      return 'acceptEdits';
+    case 'plan':
+      return 'plan';
+    case 'default':
+      return 'default';
+    default:
+      return modeId;
   }
 }
 
@@ -100,6 +142,8 @@ export const AGY_RESIDENT_GATEWAY_ENV = {
 /** The service profile a resident launch resolves to, and the env it implies. */
 export type AgyResidentProfileResolution = {
   serviceProfileId: string;
+  /** ACP auth must be explicit; silent OAuth sign-in can fail in hosted launches. */
+  authMethod: 'oauth-personal' | 'gateway';
   /** True when the profile runs through agy's native ACP gateway route. */
   gateway: boolean;
   /** Child-process environment entries; the secret lives here and nowhere else. */
@@ -117,7 +161,7 @@ export type AgyResidentProfileResolveDeps = {
  * Resolves the session's persisted service profile into launch facts.
  *
  * Google Official is the default route and contributes NO gateway variables:
- * it authenticates the way `agy` normally does. A named gateway profile must
+ * the ACP driver explicitly authenticates it with `oauth-personal`. A named gateway profile must
  * still exist in the settings document and must still have a non-blank secret;
  * a deleted/malformed profile or a missing credential is refused HERE, before
  * any process is spawned, rather than launching a child that would fail the
@@ -129,7 +173,7 @@ export function agyResidentProfileLaunch(
 ): AgyResidentProfileResolution {
   const serviceProfileId = optionString(options, 'serviceProfileId') ?? AGY_GOOGLE_OFFICIAL_PROFILE_ID;
   if (serviceProfileId === AGY_GOOGLE_OFFICIAL_PROFILE_ID) {
-    return { serviceProfileId, gateway: false, environment: {} };
+    return { serviceProfileId, authMethod: 'oauth-personal', gateway: false, environment: {} };
   }
   const profiles = deps.profiles ?? readAgyGatewayProfiles();
   const profile = profiles.find((candidate) => candidate.id === serviceProfileId);
@@ -156,6 +200,7 @@ export function agyResidentProfileLaunch(
   }
   return {
     serviceProfileId,
+    authMethod: 'gateway',
     gateway: true,
     environment: {
       [AGY_RESIDENT_GATEWAY_ENV.enableAuth]: '1',
@@ -272,6 +317,8 @@ export function agyResidentLaunchFacts(
   }
   return {
     command: process.env.AGY_BIN || 'agy',
+    // No `--dangerously-skip-permissions`: see the type's doc comment. The mode
+    // is a per-session/per-turn ACP fact, not a process-launch policy.
     args: ['acp'],
     cwd: path.resolve(agyResidentCwd(options)),
     env,

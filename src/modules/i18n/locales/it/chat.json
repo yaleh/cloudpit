@@ -19,7 +19,9 @@
     "cursor": "Cursor",
     "codex": "Codex",
     "debug": "Debug Agent",
-    "agy": "Antigravity"
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy",
+    "dsh": "DeepSeek"
   },
   "tools": {
     "settings": "Impostazioni strumento",
@@ -86,7 +88,9 @@
       "auto": "Auto Mode",
       "acceptEdits": "Accetta modifiche",
       "bypassPermissions": "Ignora permessi",
-      "plan": "Modalità piano"
+      "plan": "Modalità piano",
+      "dontAsk": "Non chiedere",
+      "fullAccess": "Accesso completo"
     },
     "descriptions": {
       "default": "Solo i comandi attendibili (ls, cat, grep, git status, ecc.) vengono eseguiti automaticamente. Gli altri comandi vengono saltati. Può scrivere nell'area di lavoro.",
@@ -214,7 +218,9 @@
       "cursor": "Pronto a usare Cursor con {{model}}. Inizia a digitare il tuo messaggio qui sotto.",
       "codex": "Pronto a usare Codex con {{model}}. Inizia a digitare il tuo messaggio qui sotto.",
       "default": "Seleziona un provider sopra per iniziare",
-      "agy": "Pronto per usare {{provider}} con {{model}}. Inizia a scrivere il tuo messaggio qui sotto."
+      "agy": "Pronto per usare {{provider}} con {{model}}. Inizia a scrivere il tuo messaggio qui sotto.",
+      "codebuddy": "Pronto a usare CodeBuddy con {{model}}. Inizia a digitare il tuo messaggio qui sotto.",
+      "dsh": "Pronto a usare DeepSeek con {{model}}. Inizia a digitare il tuo messaggio qui sotto."
     },
     "pressToSearch": "Premi <kbd>{{shortcut}}</kbd> per cercare sessioni, file e commit"
   },
@@ -332,14 +338,27 @@
     "voiceUnrecognized": "Non riconosciuto — questa parte del parlato non è stata trascritta.",
     "voiceSegmentRetrying": "Connessione interrotta — nuovo tentativo per questa parte.",
     "voiceSegmentLostUpstream": "Questa parte non è mai arrivata al modello — ripetila, per favore.",
-    "voiceSegmentLostConnection": "La connessione vocale è stata chiusa — questa parte non è stata inviata."
+    "voiceSegmentLostConnection": "La connessione vocale è stata chiusa — questa parte non è stata inviata.",
+    "sendFailed": "Invio non riuscito",
+    "retrySend": "Riprova"
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "Cambiare profilo di servizio?",
+      "description": "Questo modello viene eseguito con il profilo «{{profile}}». Il cambio chiude il processo Antigravity corrente e ricarica questa stessa conversazione con quel profilo; la cronologia viene conservata.",
+      "confirm": "Cambia profilo",
+      "cancel": "Annulla",
+      "busy": "Il turno corrente è ancora in esecuzione: cambia profilo al termine."
+    },
     "editing": {
       "title": "Sostituzione di un messaggio precedente",
       "filesNotReverted": "i file già modificati non vengono ripristinati",
       "cancel": "Annulla"
-    }
+    },
+    "modelSelectionPending": "Applicazione della selezione del modello…",
+    "modelSelectionFailed": "La modifica del modello non è andata a buon fine, quindi il messaggio non è stato inviato.",
+    "modelFallbackNotice": "Il modello richiesto «{{requested}}» non è disponibile in questa sessione; verrà usato «{{resolved}}».",
+    "dismissNotice": "Chiudi avviso"
   },
   "export": {
     "trigger": "Esporta conversazione",

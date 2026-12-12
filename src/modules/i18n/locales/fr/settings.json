@@ -328,6 +328,9 @@
       },
       "agy": {
         "description": "Assistant de programmation IA Antigravity de Google"
+      },
+      "dsh": {
+        "description": "Assistant IA DeepSeek"
       }
     },
     "connectionStatus": "Statut de la connexion",
@@ -424,7 +427,8 @@
       "cursor": "Les serveurs Model Context Protocol fournissent des outils et sources de données supplémentaires à Cursor",
       "codex": "Les serveurs Model Context Protocol fournissent des outils et sources de données supplémentaires à Codex",
       "opencode": "Les serveurs Model Context Protocol fournissent des outils et sources de données supplémentaires à OpenCode",
-      "agy": "Les serveurs Model Context Protocol fournissent des outils et des sources de données supplémentaires à Antigravity"
+      "agy": "Les serveurs Model Context Protocol fournissent des outils et des sources de données supplémentaires à Antigravity",
+      "dsh": "Les serveurs Model Context Protocol fournissent des outils et sources de données supplémentaires à DeepSeek"
     },
     "addButton": "Ajouter un serveur MCP",
     "empty": "Aucun serveur MCP configuré",

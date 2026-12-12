@@ -15,7 +15,7 @@ import {
 } from '@/shared/image-attachments.js';
 import { CHAT_TURN_OPTION, DELIVERY_SOURCE_OPTION } from '@/shared/types.js';
 import type { AnyRecord, ChatRunSource, LLMProvider, RealtimeClientConnection } from '@/shared/types.js';
-import { AppError, residentRunIsTurn } from '@/shared/utils.js';
+import { AppError, createNormalizedMessage, residentRunIsTurn } from '@/shared/utils.js';
 
 /**
  * The slice of dependencies the run dispatcher reads.
@@ -328,6 +328,26 @@ export async function dispatchRun(
   } catch (error) {
     failure = error instanceof Error ? error.message : String(error);
     console.error(`[Chat] Provider runtime "${provider}" failed`, { sessionId, error: failure });
+    // A throw BEFORE the provider emitted its first transcript row used to reach
+    // only this catch: the run completed with exitCode 1, no `kind: 'error'`
+    // frame was written, and the client's optimistic user row stayed until a
+    // reload silently dropped it. Every provider shares this funnel, so the
+    // safety net lives here and is provider-agnostic — but only when the runtime
+    // has not already published its own error (a runtime that reports and THEN
+    // throws must not be given a duplicate), and only when the run has not
+    // already written its terminal `complete`: an aborted turn's killed process
+    // still rejects, but that run is over (and its `complete: aborted` is the
+    // honest reading), so synthesizing an error row there would turn every
+    // user cancel into a failure.
+    if (!run.writer.hasEmittedErrorFrame && !run.writer.hasEmittedCompleteFrame) {
+      run.writer.send(createNormalizedMessage({
+        kind: 'error',
+        provider,
+        sessionId,
+        content: failure || 'The provider runtime failed before the turn started.',
+        code: 'PROVIDER_RUNTIME_ERROR',
+      }));
+    }
   } finally {
     // Safety net: a runtime that crashed (or resolved) without emitting its
     // terminal `complete` would otherwise leave the session stuck in

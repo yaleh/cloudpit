@@ -180,7 +180,7 @@ const paneProps = (): React.ComponentProps<typeof ChatMessagesPane> => ({
   provider: 'claude' as const,
   setProvider: () => undefined,
   textareaRef: { current: null },
-  providerModels: { claude: 'claude-sonnet-4-5', cursor: 'cursor-small', codex: 'codex-mini', opencode: 'opencode-default', agy: 'gemini-4-hydrogen-high' },
+  providerModels: { claude: 'claude-sonnet-4-5', cursor: 'cursor-small', codex: 'codex-mini', opencode: 'opencode-default', agy: 'gemini-4-hydrogen-high', codebuddy: 'hy4std', dsh: 'deepseek-v4-flash' },
   setProviderModel: () => undefined,
   providerModelCatalog: {},
   providerModelActions: {} as ProviderModelActions,

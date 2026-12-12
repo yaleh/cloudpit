@@ -1,16 +1,3 @@
-import crypto from 'node:crypto';
-
-import { createNotificationEvent, notifyUserIfEnabled } from '@/modules/notifications/index.js';
-import {
-  approvalRequests as sharedApprovalRequests,
-  TOOL_APPROVAL_TIMEOUT_MS,
-  type ApprovalRequestsService,
-} from '@/modules/providers/shared/base/approval-requests.service.js';
-import { isRecord } from '@/shared/utils.js';
-import type { AnyRecord, ProviderRuntimeWriter } from '@/shared/types.js';
-
-import type { AgyAcpPermissionRequest } from './agy-acp-client.js';
-
 /**
  * The agy ACP permission bridge: maps one `session/request_permission` onto the
  * shared approval-request protocol the other resident providers already speak.
@@ -19,9 +6,8 @@ import type { AgyAcpPermissionRequest } from './agy-acp-client.js';
  * the agent asks with a `toolCall` and exactly two `options` — `allow`
  * (`allow_once`) and `deny` (`reject_once`) — and the client answers with
  * `{outcome:{outcome:'selected',optionId}}`. This module owns that wire mapping
- * plus the per-session state that makes the answer deliverable: the pending
- * requests, the last writer a turn used, and the resolutions a criterion can
- * read back.
+ * plus the strategy agy injects into the shared approval broker, which holds
+ * the per-session pending/resolved/notification state and the no-hang guarantee.
  *
  * The client protocol itself (a `permission_request` frame, an `action_required`
  * notification, a bounded wait, then `permission_resolved`) is the shared
@@ -29,6 +15,17 @@ import type { AgyAcpPermissionRequest } from './agy-acp-client.js';
  * unattended requests are denied synchronously, and an answer the client never
  * gives is a timeout — which is a deny, not a hang.
  */
+import { createNotificationEvent } from '@/modules/notifications/index.js';
+import {
+  createApprovalBroker,
+  type ApprovalBroker,
+  type PendingApproval,
+} from '@/modules/providers/shared/base/approval-broker.js';
+import type { ApprovalRequestsService } from '@/modules/providers/shared/base/approval-requests.service.js';
+import { isRecord } from '@/shared/utils.js';
+import type { AnyRecord, ProviderRuntimeWriter } from '@/shared/types.js';
+
+import type { AgyAcpPermissionRequest } from './agy-acp-client.js';
 
 const PROVIDER = 'agy' as const;
 
@@ -136,19 +133,12 @@ export function buildAgyPermissionResult(
 /* -------------------------------------------------------------------------- */
 
 /** One request the client has been asked about and has not answered yet. */
-export type PendingAgyPermission = {
-  requestId: string;
-  rpcId: number | string;
-  toolCallId: string | null;
-  toolName: string;
-  appSessionId: string;
-  startedAt: number;
-};
+export type PendingAgyPermission = PendingApproval;
 
 /** How one request was settled. */
 export type ResolvedAgyPermission = {
   requestId: string;
-  rpcId: number | string;
+  rpcId: number | string | null;
   toolCallId: string | null;
   toolName: string;
   appSessionId: string;
@@ -173,48 +163,64 @@ export type AgyPermissionBrokerDeps = {
 /** The resolution function one request's answer is written through. */
 export type AgyPermissionResponder = (result: AnyRecord) => void;
 
-/** How many resolutions one session keeps readable. */
-const MAX_RECORDED_RESOLUTIONS = 50;
-
 export class AgyPermissionBroker {
   private readonly deps: AgyPermissionBrokerDeps;
-  private readonly approvalRequests: ApprovalRequestsService;
-  private readonly approvalTimeoutMs: number;
-  /** Outstanding requests, keyed by app session. */
-  private readonly pendingBySession = new Map<string, Map<string, PendingAgyPermission>>();
-  /** Settled requests, per session, newest last. */
-  private readonly resolvedBySession = new Map<string, ResolvedAgyPermission[]>();
-  /** `action_required` events emitted per session, in order. */
-  private readonly notifications = new Map<string, AnyRecord[]>();
-  /** In-flight request ids, keyed by `<hostId>:<rpcId>` so a duplicate frame is not a second card. */
-  private readonly rpcKeys = new Set<string>();
-  /** The wait each pending request is parked on, so a close can settle it. */
-  private readonly settles = new Map<string, { requestId: string; done: Promise<void> }>();
+  private readonly broker: ApprovalBroker<AgyAcpPermissionRequest, AgyPermissionAction>;
 
   constructor(deps: AgyPermissionBrokerDeps) {
     this.deps = deps;
-    this.approvalRequests = deps.approvalRequests ?? sharedApprovalRequests;
-    this.approvalTimeoutMs = deps.approvalTimeoutMs ?? TOOL_APPROVAL_TIMEOUT_MS;
+    this.broker = createApprovalBroker<AgyAcpPermissionRequest, AgyPermissionAction>(
+      {
+        provider: PROVIDER,
+        toolName: agyPermissionToolName,
+        toolCallId: agyPermissionToolCallId,
+        input: agyPermissionInput,
+        // The measured agent has no "always" option: every non-allow outcome is
+        // a deny, and the client's own deny maps to the same action.
+        unattendedAction: 'deny',
+        timeoutAction: 'deny',
+        cancelledAction: 'deny',
+        clientAction: (decision) => (decision.allow === true ? 'allow' : 'deny'),
+        buildResult: (request, settlement) => buildAgyPermissionResult(request, settlement.action),
+        unattendedNotification: ({ requestId, appSessionId, toolName, toolCallId }) =>
+          createNotificationEvent({
+            provider: PROVIDER,
+            sessionId: appSessionId,
+            kind: 'action_required',
+            code: 'permission.unattended_refused',
+            meta: { toolName, toolCallId, reason: 'unattended' },
+            severity: 'warning',
+            requiresUserAction: true,
+            dedupeKey: `agy:permission:unattended:${appSessionId}:${requestId}`,
+          } as unknown as Parameters<typeof createNotificationEvent>[0]),
+      },
+      {
+        writerFor: (appSessionId) => this.deps.writerFor(appSessionId),
+        connectedClientCount: () => this.deps.connectedClientCount(),
+        approvalTimeoutMs: this.deps.approvalTimeoutMs,
+        approvalRequests: this.deps.approvalRequests,
+      },
+    );
   }
 
   /** The session's outstanding requests, in arrival order. */
   pendingFor(appSessionId: string): PendingAgyPermission[] {
-    return [...(this.pendingBySession.get(appSessionId)?.values() ?? [])];
+    return this.broker.pendingFor(appSessionId);
   }
 
   /** Every session's outstanding requests, in arrival order. */
   allPending(): PendingAgyPermission[] {
-    return [...this.pendingBySession.values()].flatMap((session) => [...session.values()]);
+    return this.broker.allPending();
   }
 
   /** The session's settled requests, oldest first. */
   resolvedFor(appSessionId: string): ResolvedAgyPermission[] {
-    return [...(this.resolvedBySession.get(appSessionId) ?? [])];
+    return this.broker.resolvedFor(appSessionId) as ResolvedAgyPermission[];
   }
 
   /** The `action_required` events emitted for the session, in order. */
   notificationsFor(appSessionId: string): AnyRecord[] {
-    return [...(this.notifications.get(appSessionId) ?? [])];
+    return this.broker.notificationsFor(appSessionId);
   }
 
   /**
@@ -231,71 +237,12 @@ export class AgyPermissionBroker {
     request: AgyAcpPermissionRequest,
     respond: AgyPermissionResponder,
   ): void {
-    const rpcKey = `${hostId}:${String(rpcId)}`;
-    if (this.rpcKeys.has(rpcKey)) {
-      // A repeated frame for the same JSON-RPC id is the same question, not a
-      // second approval card. The first answer settles it.
-      return;
-    }
-    this.rpcKeys.add(rpcKey);
-
-    const appSessionId = this.deps.resolveAppSession(request.sessionId, hostId);
-    const toolName = agyPermissionToolName(request);
-    const toolCallId = agyPermissionToolCallId(request);
-    const requestId = crypto.randomUUID();
-    const writer = appSessionId ? this.deps.writerFor(appSessionId) : null;
-
-    if (!appSessionId || !writer || this.deps.connectedClientCount() <= 0) {
-      const sessionId = appSessionId ?? null;
-      this.recordResolved(requestId, rpcId, toolCallId, toolName, sessionId, 'deny', 'unattended');
-      if (sessionId) {
-        this.recordNotification(sessionId, createNotificationEvent({
-          provider: PROVIDER,
-          sessionId,
-          kind: 'action_required',
-          code: 'permission.unattended_refused',
-          meta: { toolName, toolCallId, reason: 'unattended' },
-          severity: 'warning',
-          requiresUserAction: true,
-          dedupeKey: `agy:permission:unattended:${sessionId}:${requestId}`,
-        } as unknown as Parameters<typeof createNotificationEvent>[0]));
-      }
-      this.rpcKeys.delete(rpcKey);
-      this.answer(respond, request, 'deny');
-      return;
-    }
-
-    const pending: PendingAgyPermission = {
-      requestId,
+    this.broker.handle({
+      appSessionId: this.deps.resolveAppSession(request.sessionId, hostId),
       rpcId,
-      toolCallId,
-      toolName,
-      appSessionId,
-      startedAt: Date.now(),
-    };
-    const sessionPending = this.pendingBySession.get(appSessionId)
-      ?? new Map<string, PendingAgyPermission>();
-    this.pendingBySession.set(appSessionId, sessionPending);
-    sessionPending.set(requestId, pending);
-
-    const wait = this.awaitDecision({
+      rpcKey: `${hostId}:${String(rpcId)}`,
       request,
       respond,
-      appSessionId,
-      requestId,
-      rpcId,
-      toolCallId,
-      toolName,
-      writer,
-    });
-    this.settles.set(requestId, { requestId, done: wait });
-    void wait.finally(() => {
-      this.settles.delete(requestId);
-      this.rpcKeys.delete(rpcKey);
-      sessionPending.delete(requestId);
-      if (sessionPending.size === 0) {
-        this.pendingBySession.delete(appSessionId);
-      }
     });
   }
 
@@ -308,143 +255,12 @@ export class AgyPermissionBroker {
    * observable instead of a race with a microtask.
    */
   async settleSession(appSessionId: string): Promise<void> {
-    const pending = this.pendingBySession.get(appSessionId);
-    if (!pending || pending.size === 0) {
-      return;
-    }
-    const records = [...pending.values()];
-    for (const record of records) {
-      this.approvalRequests.resolveToolApproval(record.requestId, { cancelled: true });
-    }
-    const waits = records
-      .map((record) => this.settles.get(record.requestId)?.done)
-      .filter((done): done is Promise<void> => Boolean(done));
-    await Promise.allSettled(waits);
-    this.pendingBySession.delete(appSessionId);
+    await this.broker.settleSession(appSessionId);
   }
 
   /** Settles every session's requests; the process is going away. */
   async settleAll(): Promise<void> {
-    await Promise.allSettled(
-      [...this.pendingBySession.keys()].map((sessionId) => this.settleSession(sessionId)),
-    );
-  }
-
-  /** Asks the client and maps its answer back onto the protocol. */
-  private async awaitDecision(input: {
-    request: AgyAcpPermissionRequest;
-    respond: AgyPermissionResponder;
-    appSessionId: string;
-    requestId: string;
-    rpcId: number | string;
-    toolCallId: string | null;
-    toolName: string;
-    writer: ProviderRuntimeWriter;
-  }): Promise<void> {
-    const {
-      request,
-      respond,
-      appSessionId,
-      requestId,
-      rpcId,
-      toolCallId,
-      toolName,
-      writer,
-    } = input;
-
-    let decision: AnyRecord | null = null;
-    try {
-      decision = await this.approvalRequests.requestClientToolDecision({
-        provider: PROVIDER,
-        toolName,
-        input: agyPermissionInput(request),
-        // Every permission request is a human decision; the explicit deadline is
-        // what keeps "connected but silent" bounded rather than unbounded.
-        requiresInteraction: true,
-        requestId,
-        ws: writer,
-        emitNotification: (event) => this.recordNotification(appSessionId, event),
-        sessionId: appSessionId,
-        sessionSummary: null,
-        timeoutMs: this.approvalTimeoutMs,
-      });
-    } catch {
-      // A write that failed (the browser went away mid-answer) is a refusal, not
-      // a hang.
-      decision = null;
-    }
-
-    const allowed = decision?.allow === true && decision?.cancelled !== true;
-    const action: AgyPermissionAction = allowed ? 'allow' : 'deny';
-    const decidedBy = decision === null
-      ? 'timeout'
-      : decision.cancelled === true
-        ? 'cancelled'
-        : 'client';
-    this.recordResolved(
-      requestId,
-      rpcId,
-      toolCallId,
-      toolName,
-      appSessionId,
-      action,
-      decidedBy,
-    );
-    this.answer(respond, request, action);
-  }
-
-  /** Writes the JSON-RPC answer; a frame that cannot be written is not retried. */
-  private answer(
-    respond: AgyPermissionResponder,
-    request: AgyAcpPermissionRequest,
-    action: AgyPermissionAction,
-  ): void {
-    try {
-      respond(buildAgyPermissionResult(request, action));
-    } catch {
-      // The connection closed between the decision and the write. The turn's
-      // close path is the terminal answer; retrying on a dead socket is noise.
-    }
-  }
-
-  /** Records one settlement so "no pending" and "was resolved" are both readable. */
-  private recordResolved(
-    requestId: string,
-    rpcId: number | string,
-    toolCallId: string | null,
-    toolName: string,
-    appSessionId: string | null,
-    action: AgyPermissionAction,
-    decidedBy: ResolvedAgyPermission['decidedBy'],
-  ): void {
-    if (!appSessionId) {
-      return;
-    }
-    const record: ResolvedAgyPermission = {
-      requestId,
-      rpcId,
-      toolCallId,
-      toolName,
-      appSessionId,
-      action,
-      decidedBy,
-      decidedAt: Date.now(),
-    };
-    const records = this.resolvedBySession.get(appSessionId) ?? [];
-    records.push(record);
-    while (records.length > MAX_RECORDED_RESOLUTIONS) {
-      records.shift();
-    }
-    this.resolvedBySession.set(appSessionId, records);
-  }
-
-  /** Records one notification and hands it to the user-notification channels. */
-  private recordNotification(appSessionId: string, event: AnyRecord): void {
-    const recorded = this.notifications.get(appSessionId) ?? [];
-    recorded.push(event);
-    this.notifications.set(appSessionId, recorded);
-    const writer = this.deps.writerFor(appSessionId);
-    notifyUserIfEnabled({ userId: writer?.userId ?? null, event });
+    await this.broker.settleAll();
   }
 }
 

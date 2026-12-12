@@ -1,11 +1,31 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, waitFor } from '@testing-library/react';
+import i18next from 'i18next';
+import { initReactI18next } from 'react-i18next';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
+import { ComposerRecoveryPermissionModeNotice } from '@/modules/chat-composer';
+import { readRecoveryPermissionModeNotice } from '@/modules/chat/utils/recoveryPermissionModeNotice';
 import { resetChatDrafts } from '@/shared/api/chatDrafts';
-import { resetUserPreferences } from '@/shared/settings/userSettings';
+import { resetUserPreferences, writeUserPreference } from '@/shared/settings/userSettings';
 import type { Project, ProjectSession } from '@/shared/types';
+
+const EN_CHAT = JSON.parse(
+  readFileSync(resolve(process.cwd(), 'src', 'modules', 'i18n', 'locales', 'en', 'chat.json'), 'utf8'),
+) as Record<string, unknown>;
+
+await i18next.use(initReactI18next).init({
+  lng: 'en',
+  fallbackLng: false,
+  ns: ['chat'],
+  defaultNS: 'chat',
+  resources: { en: { chat: EN_CHAT } },
+  interpolation: { escapeValue: false },
+  react: { useSuspense: false },
+});
 
 /**
  * The permission mode used to live in two localStorage keys, one per session
@@ -274,5 +294,225 @@ test('全新聊天：模式只留在内存，并随首条消息发出', async ()
     legacyPermissionModeKeys(),
     [],
     'nothing about a new chat\'s pick is written to storage',
+  );
+});
+
+test('agy 新聊天默认 acceptEdits（resident 姿态；能力矩阵未加载时同）', async () => {
+  // The capability mock above carries only claude, so agy resolves from
+  // FALLBACK_PERMISSION_MODES: its first entry is the default. The resident agy
+  // process no longer launches with `--dangerously-skip-permissions`, so the
+  // default must be the permissive-but-visible mode rather than `default`.
+  writeUserPreference('selectedProvider', 'agy');
+
+  const { result } = await renderProviderState(null);
+
+  await waitFor(() => {
+    assert.equal(result.current.provider, 'agy');
+  });
+  await waitFor(() => {
+    assert.equal(result.current.permissionMode, 'acceptEdits');
+  });
+  // The asking mode is still available: the default is a default, not a removal.
+  assert.ok(result.current.availablePermissionModes.includes('default'));
+
+  // And the same fallback decides the first message's payload.
+  const { result: wired } = await renderWiredChat(null);
+  await waitFor(() => {
+    assert.equal(wired.current.providerState.provider, 'agy');
+  });
+  await waitFor(() => {
+    assert.equal(wired.current.providerState.permissionMode, 'acceptEdits');
+  });
+});
+
+test('codebuddy 新聊天默认 bypassPermissions（resident 姿态，能力矩阵未加载时同）', async () => {
+  // The capability mock above carries only claude, so codebuddy resolves from
+  // FALLBACK_PERMISSION_MODES: its first entry is the default. This is the
+  // first-paint posture a codebuddy resident is opened under.
+  writeUserPreference('selectedProvider', 'codebuddy');
+
+  const { result } = await renderProviderState(null);
+
+  await waitFor(() => {
+    assert.equal(result.current.provider, 'codebuddy');
+  });
+  await waitFor(() => {
+    assert.equal(result.current.permissionMode, 'bypassPermissions');
+  });
+  // The asking mode is still available: the default is a default, not a removal.
+  assert.ok(result.current.availablePermissionModes.includes('default'));
+
+  // Sending the first message carries it, which is what makes the resident
+  // process open under bypass instead of falling back to the CLI's asking mode.
+  const { result: wired } = await renderWiredChat(null);
+  await waitFor(() => {
+    assert.equal(wired.current.providerState.provider, 'codebuddy');
+  });
+  await waitFor(() => {
+    assert.equal(wired.current.providerState.permissionMode, 'bypassPermissions');
+  });
+});
+
+/**
+ * Restore-time provenance arms.
+ *
+ * The session row records a mode and, since `codebuddy-resident-mode-source`,
+ * where it came from. A mode the user did not choose (`inherited`/`legacy`) must
+ * be explained and offered an exit; an `explicit` asking mode must not be
+ * touched, and an unknown provenance must keep the pre-column behaviour.
+ *
+ * The notice is the shipped component fed by the shipped derivation (the same
+ * expression `ChatInterface` uses), so the assertion is about what the page
+ * draws, not a re-implementation of it.
+ */
+const CODEBUDDY_SESSION: ProjectSession = { id: 'session-1', __provider: 'codebuddy' };
+
+const restoredSelection = (modeSource: unknown) => ({
+  success: true,
+  data: {
+    model: 'codebuddy-model',
+    effort: null,
+    permissionMode: 'default',
+    ...(modeSource === undefined ? {} : { modeSource }),
+    source: 'session',
+  },
+});
+
+const noticeFor = (providerState: {
+  permissionMode: string;
+  recordedPermissionModeSource: string | null;
+  defaultPermissionMode: string;
+}) => readRecoveryPermissionModeNotice({
+  displayedMode: providerState.permissionMode,
+  modeSource: providerState.recordedPermissionModeSource,
+  defaultMode: providerState.defaultPermissionMode,
+});
+
+test('legacy Always Ask 会话恢复时显示逐项审批提示，且不静默改写模式', async () => {
+  writeUserPreference('selectedProvider', 'codebuddy');
+  state.activeModel = restoredSelection('legacy');
+
+  const { result } = await renderProviderState(CODEBUDDY_SESSION);
+  await waitFor(() => {
+    assert.equal(result.current.permissionMode, 'default');
+  });
+  assert.equal(
+    result.current.recordedPermissionModeSource,
+    'legacy',
+    'the provenance is read from the answer, not inferred from the mode',
+  );
+
+  const notice = noticeFor(result.current);
+  assert.ok(notice, 'a legacy Always Ask mode must produce the restore notice');
+  assert.equal(notice.defaultMode, 'bypassPermissions');
+  const view = render(
+    <ComposerRecoveryPermissionModeNotice notice={notice} onSwitchToDefault={() => undefined} />,
+  );
+  assert.match(
+    view.getByTestId('recovery-permission-mode-notice').textContent ?? '',
+    /one by one/,
+    'the page states that tools will need approval one by one',
+  );
+  assert.equal(
+    result.current.permissionMode,
+    'default',
+    'reading the notice must not rewrite the recorded mode',
+  );
+});
+
+test('inherited Always Ask 与 legacy 一样显示提示；缺失/未知来源保持现状', async () => {
+  writeUserPreference('selectedProvider', 'codebuddy');
+
+  state.activeModel = restoredSelection('inherited');
+  const { result: inherited } = await renderProviderState(CODEBUDDY_SESSION);
+  await waitFor(() => {
+    assert.equal(inherited.current.permissionMode, 'default');
+  });
+  assert.ok(noticeFor(inherited.current), 'an inherited asking mode must be explained');
+
+  state.activeModel = restoredSelection(undefined);
+  const { result: missing } = await renderProviderState(CODEBUDDY_SESSION);
+  await waitFor(() => {
+    assert.equal(missing.current.permissionMode, 'default');
+  });
+  assert.equal(missing.current.recordedPermissionModeSource, null);
+  assert.equal(noticeFor(missing.current), null, 'no provenance stated keeps the old behaviour');
+
+  state.activeModel = restoredSelection('something-new');
+  const { result: unknown } = await renderProviderState(CODEBUDDY_SESSION);
+  await waitFor(() => {
+    assert.equal(unknown.current.permissionMode, 'default');
+  });
+  assert.equal(unknown.current.recordedPermissionModeSource, null);
+  assert.equal(noticeFor(unknown.current), null, 'an unknown provenance is not guessed as explicit');
+});
+
+test('一键切换臂：动作选到 capability default 并随下一次 send 送出；explicit 臂无提示且不改值', async () => {
+  writeUserPreference('selectedProvider', 'codebuddy');
+  state.activeModel = restoredSelection('legacy');
+
+  const { result } = await renderWiredChat(CODEBUDDY_SESSION);
+  await waitFor(() => {
+    assert.equal(result.current.providerState.permissionMode, 'default');
+  });
+  const notice = noticeFor(result.current.providerState);
+  assert.ok(notice);
+
+  const view = render(
+    <ComposerRecoveryPermissionModeNotice
+      notice={notice}
+      onSwitchToDefault={() => result.current.providerState.selectPermissionMode(
+        result.current.providerState.defaultPermissionMode,
+      )}
+    />,
+  );
+  act(() => {
+    fireEvent.click(view.getByTestId('recovery-permission-mode-switch'));
+  });
+  assert.equal(
+    result.current.providerState.permissionMode,
+    'bypassPermissions',
+    'the action selects the provider capability default',
+  );
+
+  await act(async () => {
+    result.current.composerState.setInput('ship it');
+  });
+  await act(async () => {
+    await result.current.composerState.handleSubmit(
+      { preventDefault: () => undefined } as never,
+    );
+  });
+  assert.equal(state.sent.length, 1);
+  assert.deepEqual(
+    (state.sent[0].options as Record<string, unknown>)?.permissionMode,
+    'bypassPermissions',
+    'the switched mode rides the next send, which records it as explicit',
+  );
+
+  // The explicit arm: the same asking mode, but chosen by the user. No warning
+  // and no rewrite — an explicit Always Ask is a valid choice, not an accident.
+  state.activeModel = restoredSelection('explicit');
+  state.sent = [];
+  const { result: explicit } = await renderWiredChat(CODEBUDDY_SESSION);
+  await waitFor(() => {
+    assert.equal(explicit.current.providerState.permissionMode, 'default');
+  });
+  assert.equal(explicit.current.providerState.recordedPermissionModeSource, 'explicit');
+  assert.equal(noticeFor(explicit.current.providerState), null);
+
+  await act(async () => {
+    explicit.current.composerState.setInput('keep asking');
+  });
+  await act(async () => {
+    await explicit.current.composerState.handleSubmit(
+      { preventDefault: () => undefined } as never,
+    );
+  });
+  assert.equal(state.sent.length, 1);
+  assert.deepEqual(
+    (state.sent[0].options as Record<string, unknown>)?.permissionMode,
+    'default',
+    'the explicit asking mode is sent unchanged',
   );
 });

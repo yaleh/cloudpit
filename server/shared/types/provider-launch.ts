@@ -90,6 +90,42 @@ export type ProviderCurrentActiveModel = {
 export type ProviderSessionModelSource = 'session' | 'provider' | 'default';
 
 /**
+ * Where a session's recorded `permission_mode` came from.
+ *
+ * The mode alone cannot say whether reopening the session should replay it as a
+ * choice the user made: a value written by a resident launch/restore is the
+ * posture the process inherited, and a value that predates this column has no
+ * known origin. Readers that would otherwise treat every recorded mode as an
+ * explicit choice (and so re-open an Always Ask conversation into a per-tool
+ * approval storm) can tell the three apart:
+ *
+ * - `explicit` — the user picked the mode in the composer and a send recorded it.
+ * - `inherited` — a resident launch/restore recorded the posture for a session
+ *   that never stated a mode of its own.
+ * - `legacy` — the row predates provenance tracking; the mode's origin is unknown.
+ *
+ * Stored in the `sessions.mode_source` column; NULL whenever `permission_mode`
+ * is NULL (no mode has been recorded, so there is no origin to state).
+ */
+export type SessionPermissionModeSource = 'explicit' | 'inherited' | 'legacy';
+
+/**
+ * Why a session's recorded `(profile, model)` pair is unusable: `invalid` is a measured
+ * catalog mismatch, `unverified` a failed catalog read. A MARK — `model` is not rewritten.
+ */
+export type ProviderModelSelectionProblem = {
+  status: 'invalid' | 'unverified';
+  /** Stable code, e.g. `AGY_MODEL_NOT_ADVERTISED` / `AGY_MODEL_CATALOG_UNAVAILABLE`. */
+  code: string;
+  /** One sentence a client may show as-is. */
+  message: string;
+  /** The service profile the recorded model is bound to. */
+  serviceProfileId: string;
+  /** The ids the profile still offers; empty when the catalog is unreadable. */
+  supportedModels: string[];
+};
+
+/**
  * The model one session runs with, its persisted reasoning effort and
  * permission mode when they have been recorded, and where the model answer
  * came from.
@@ -111,6 +147,16 @@ export type ProviderSessionModel = {
    */
   permissionMode: string | null;
   /**
+   * Where {@link permissionMode} came from, or NULL when no mode is recorded.
+   *
+   * Optional so a hand-built reading (a test stub, an older adapter) stays a
+   * valid `ProviderSessionModel`; every answer this app produces from the row
+   * states it. A reader that sees `permissionMode` set but no source must fall
+   * back to the pre-column behaviour (treat it as an ordinary recorded mode)
+   * rather than guessing `explicit`.
+   */
+  modeSource?: SessionPermissionModeSource | null;
+  /**
    * The upstream provider this session's model is bound to (a Codex
    * `model_providers.<id>` id, recorded by the session's first send). NULL
    * means no binding has been recorded — the run uses the provider's own
@@ -130,6 +176,13 @@ export type ProviderSessionModel = {
    * silently showing a default model the conversation never used.
    */
   modelProviderProblem: string | null;
+  /**
+   * Why the recorded `(serviceProfileId, model)` pair is invalid against the live catalog,
+   * or NULL when it is valid/never recorded. Only the agy active-model read sets it.
+   */
+  modelSelectionProblem?: ProviderModelSelectionProblem | null;
+  /** A same-profile replacement the composer may offer; never written by a read. */
+  suggestedModel?: string | null;
   source: ProviderSessionModelSource;
 };
 
@@ -587,6 +640,9 @@ export type ProviderRuntimeWriter = {
 
 export type ProviderPermissionDecision = {
   allow: boolean;
+  /** `'always'` = a session-level grant (CodeBuddy's `allow_always`); `'once'` or absent =
+   * this request only. Two-option providers read `allow`; Claude uses `rememberEntry`. */
+  scope?: 'once' | 'always';
   updatedInput?: unknown;
   message?: string;
   rememberEntry?: unknown;
@@ -675,6 +731,8 @@ export type MissingApprovalReason = 'expired' | 'never_issued';
  */
 export type ProviderRuntimeContext = {
   resolveProviderSessionId(sessionId: string | null | undefined): string | null;
+  /** Stable persisted owner id when a provider requires an owner-scoped host. */
+  resolveSessionOwnerId?(sessionId: string | null | undefined): number | null;
   resolveResumeModel(
     sessionId: string | undefined,
     requestedModel?: string | null,
@@ -719,6 +777,29 @@ export type FetchHistoryOptions = {
 };
 
 /**
+ * The machine-readable marker a history read returns when the transcript's last
+ * turn ended mid-tool-call and the session is not running.
+ *
+ * A resident turn interrupted by a server crash leaves exactly one durable
+ * trace: the assistant's `tool_use` row has no matching `tool_result` and no
+ * message follows it. The transcript is the only evidence that survives the
+ * process, so this reading is derived from it rather than from in-memory state.
+ * A *live* turn has the same shape on disk, which is why the reader withholds
+ * the marker while `running` is true — it names an interrupted turn, not a tool
+ * that is still working.
+ *
+ * This task does NOT replay the interrupted turn; it surfaces the interruption
+ * so a client can render it instead of leaving a spinner on a tool call that
+ * will never return. The field is the user-visible signal entry point.
+ */
+export type TurnInterruptedReading = {
+  /** The `tool_use.id` whose result never arrived. */
+  readonly toolUseId: string;
+  /** Why the turn reads as interrupted. A closed vocabulary, so clients can switch on it. */
+  readonly reason: 'transcript-ended-mid-tool-call';
+};
+
+/**
  * Standardized response payload returned from provider history readers.
  *
  * Use this as the contract for APIs that return paginated conversation history.
@@ -737,6 +818,13 @@ export type FetchHistoryResult = {
   offset: number;
   limit: number | null;
   tokenUsage?: unknown;
+  /**
+   * Set when the transcript's final turn stopped mid-tool-call and the session
+   * is not running — the durable marker a crash-interrupted turn leaves behind.
+   * `null`/absent for an idle, cleanly-ended, or live transcript. Optional so
+   * providers without an on-disk turn tail need no second code path.
+   */
+  turnInterrupted?: TurnInterruptedReading | null;
 };
 
 // ---------------------------

@@ -162,7 +162,7 @@ test('agy: launches the bare CLI and never resumes the resident conversation', (
 });
 
 test('the registry mounts a shell facet for every selectable provider', () => {
-  for (const provider of ['claude', 'codex', 'cursor', 'opencode', 'agy'] as const) {
+  for (const provider of ['claude', 'codex', 'cursor', 'opencode', 'agy', 'codebuddy', 'dsh'] as const) {
     const shell = providerRegistry.resolveProvider(provider).shell;
     assert.ok(shell, `${provider} mounts no shell facet`);
     assert.ok(shell.displayName.length > 0, `${provider} has no display name`);

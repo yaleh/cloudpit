@@ -1,11 +1,29 @@
+import { randomUUID } from 'node:crypto';
+
 import { getConnection } from '@/modules/database/core/index.js';
 import { projectsDb } from '@/modules/database/repositories/sessions/projects.db.js';
 import {
   providerSessionBindingDb,
   type ProviderSessionBindingOutcome,
 } from '@/modules/database/repositories/sessions/session-binding.db.js';
-import type { HostMode, SessionLaunchSelection } from '@/shared/types.js';
-import { normalizeProjectPath } from '@/shared/utils.js';
+import type { HostMode, SessionLaunchSelection, SessionPermissionModeSource } from '@/shared/types.js';
+import { isEphemeralProjectPath, normalizeProjectPath } from '@/shared/utils.js';
+
+/**
+ * Every provenance a recorded `permission_mode` can have, as a runtime value.
+ *
+ * The union (`SessionPermissionModeSource`, in `@/shared/types.js`) is the
+ * definition; this is the same list in a form a program can iterate, which is
+ * what lets the write gate reject an unknown source instead of storing a typo
+ * no reader would ever match. The `satisfies` makes a member that is not a
+ * `SessionPermissionModeSource` a compile error, so the array cannot invent a
+ * provenance the rest of the app does not understand.
+ */
+const SESSION_PERMISSION_MODE_SOURCES: readonly string[] = [
+  'explicit',
+  'inherited',
+  'legacy',
+] satisfies readonly SessionPermissionModeSource[];
 
 /**
  * Every session lifecycle mode, as a runtime value.
@@ -46,10 +64,20 @@ const SESSION_LIFECYCLE_MODES: readonly string[] = ['per-run', 'resident'] satis
  */
 export type SessionNameSource = 'derived' | 'self-assigned' | 'ai' | 'manual' | 'agent';
 
+export type DshDiscoveredSessionRecord = {
+  providerSessionId: string;
+  projectPath: string;
+  customName: string;
+  createdAt?: string;
+  updatedAt?: string;
+  jsonlPath: string;
+};
+
 type SessionRow = {
   session_id: string;
   provider: string;
   provider_session_id: string | null;
+  user_id?: number | null;
   project_path: string | null;
   jsonl_path: string | null;
   /**
@@ -92,6 +120,16 @@ type SessionRow = {
    */
   permission_mode: string | null;
   /**
+   * Where {@link permission_mode} came from; NULL exactly when no mode is
+   * recorded. See `SessionPermissionModeSource`.
+   *
+   * Optional in the type the way `transcript_name` is — a hand-built row (a
+   * test stub or an in-memory lookup) written before the column existed stays a
+   * valid `SessionRow` — but never absent from one this repository read out of
+   * the database.
+   */
+  mode_source?: SessionPermissionModeSource | null;
+  /**
    * How long this session's process is meant to live; see `HostMode`.
    *
    * Never NULL on a row read from the database: the column carries
@@ -120,19 +158,20 @@ type RecentSessionsPage = {
 /**
  * One session a start-up restore pass may bring back, as the store reports it.
  *
- * The four facts the pass decides on and nothing else: which application
- * session, which provider would launch it, the provider's own id for the
- * conversation (never NULL — the query excludes rows without one), and the last
- * activity instant as epoch milliseconds. Left unexported because the shape is
- * the contract: `server/index.ts` maps the value structurally onto the
- * session-hosts module's `RestorableResidentSession`, and a named export would
- * only invite a second spelling of those four fields.
+ * The facts the pass decides on and nothing else: which application session,
+ * which provider would launch it, the provider's own id for the conversation
+ * (never NULL — the query excludes rows without one), the last activity
+ * instant as epoch milliseconds, and the project directory the launch runs in
+ * (a missing one is the pass's skip, not a spawn's `ENOENT`). Left unexported
+ * because the shape is the contract: `server/index.ts` maps it structurally
+ * onto `RestorableResidentSession`; a named export would invite a second spelling.
  */
 type RestorableResidentSessionRow = {
   appSessionId: string;
   provider: string;
   providerSessionId: string;
   lastActiveAt: number;
+  projectPath: string | null; // the stored `sessions.project_path`; NULL when unset
 };
 
 /**
@@ -227,11 +266,12 @@ function displayNameSourceSql(prefix = ''): string {
 
 function sessionRowColumns(prefix = ''): string {
   return `
-  ${prefix}session_id, ${prefix}provider, ${prefix}provider_session_id, ${prefix}project_path, ${prefix}jsonl_path,
+  ${prefix}session_id, ${prefix}provider, ${prefix}provider_session_id, ${prefix}user_id, ${prefix}project_path, ${prefix}jsonl_path,
   ${displayNameSql(prefix)} AS custom_name,
   ${displayNameSourceSql(prefix)} AS name_source,
   ${prefix}transcript_name, ${prefix}transcript_name_source,
   ${prefix}model, ${prefix}effort, ${prefix}model_provider_id, ${prefix}permission_mode,
+  ${prefix}mode_source,
   ${prefix}lifecycle_mode,
   ${prefix}forked_from_session_id, ${prefix}isArchived, ${prefix}created_at, ${prefix}updated_at`;
 }
@@ -248,7 +288,7 @@ const SESSION_ROW_COLUMNS_QUALIFIED = sessionRowColumns('sessions.');
  * override, freezing the other row's reading into `custom_name`.
  */
 const SESSION_ROW_RAW_COLUMNS =
-  'session_id, provider, provider_session_id, project_path, jsonl_path, custom_name, name_source, transcript_name, transcript_name_source, model, effort, permission_mode, lifecycle_mode, forked_from_session_id, isArchived, created_at, updated_at';
+  'session_id, provider, provider_session_id, user_id, project_path, jsonl_path, custom_name, name_source, transcript_name, transcript_name_source, model, effort, permission_mode, mode_source, lifecycle_mode, forked_from_session_id, isArchived, created_at, updated_at';
 
 /**
  * Whether `name` is one of the addresses this app assigned to a session.
@@ -415,15 +455,16 @@ function normalizeProjectPathForProvider(provider: string, projectPath: string):
  * the only difference between them, so callers pass whether archived rows are
  * part of the result scope instead of repeating the query.
  */
-function queryByProjectPath(projectPath: string, includeArchived: boolean): SessionRow[] {
+function queryByProjectPath(projectPath: string, includeArchived: boolean, dshOwnerUserId?: number): SessionRow[] {
   const rows = getConnection()
     .prepare(
       `SELECT ${SESSION_ROW_COLUMNS}
        FROM sessions
        WHERE project_path = ?
-         ${includeArchived ? '' : 'AND isArchived = 0'}`
+         ${includeArchived ? '' : 'AND isArchived = 0'}
+         ${dshOwnerUserId === undefined ? '' : "AND (provider != 'dsh' OR user_id = ?)"}`
     )
-    .all(normalizeProjectPath(projectPath)) as SessionRow[];
+    .all(normalizeProjectPath(projectPath), ...(dshOwnerUserId === undefined ? [] : [dshOwnerUserId])) as SessionRow[];
 
   return normalizeSessionRows(rows);
 }
@@ -452,7 +493,8 @@ export const sessionsDb = {
     createdAt?: string,
     updatedAt?: string,
     jsonlPath?: string | null,
-    nameSource: SessionNameSource = 'derived'
+    nameSource: SessionNameSource = 'derived',
+    ownerUserId?: number | null,
   ): string {
     const db = getConnection();
     const createdAtValue = normalizeTimestamp(createdAt);
@@ -467,9 +509,12 @@ export const sessionsDb = {
       .prepare(
         `SELECT session_id FROM sessions
          WHERE provider_session_id = ? AND provider = ?
+           ${provider === 'dsh' && ownerUserId !== undefined ? 'AND user_id = ?' : ''}
          LIMIT 1`
       )
-      .get(providerSessionId, provider) as { session_id: string } | undefined;
+      .get(...(provider === 'dsh' && ownerUserId !== undefined
+        ? [providerSessionId, provider, ownerUserId]
+        : [providerSessionId, provider])) as { session_id: string } | undefined;
 
     if (existing) {
       // `session_id <> provider_session_id` is NULL for a row whose provider
@@ -517,12 +562,16 @@ export const sessionsDb = {
       appOwnedRowSql: 'COALESCE(sessions.session_id <> sessions.provider_session_id, 0)',
     });
 
+    const appSessionId = provider === 'dsh' && ownerUserId !== undefined && ownerUserId !== null
+      ? randomUUID()
+      : providerSessionId;
     db.prepare(
-      `INSERT INTO sessions (session_id, provider, provider_session_id, custom_name, name_source, project_path, jsonl_path, isArchived, created_at, updated_at)
-       VALUES (@sessionId, @provider, @providerSessionId, @incomingName, @incomingSource, @projectPath, @jsonlPath, 0, COALESCE(@createdAt, CURRENT_TIMESTAMP), COALESCE(@updatedAt, CURRENT_TIMESTAMP))
+      `INSERT INTO sessions (session_id, provider, provider_session_id, user_id, custom_name, name_source, project_path, jsonl_path, isArchived, created_at, updated_at)
+       VALUES (@sessionId, @provider, @providerSessionId, @userId, @incomingName, @incomingSource, @projectPath, @jsonlPath, 0, COALESCE(@createdAt, CURRENT_TIMESTAMP), COALESCE(@updatedAt, CURRENT_TIMESTAMP))
        ON CONFLICT(session_id) DO UPDATE SET
          provider = excluded.provider,
          provider_session_id = excluded.provider_session_id,
+         user_id = excluded.user_id,
          updated_at = excluded.updated_at,
          project_path = excluded.project_path,
          jsonl_path = excluded.jsonl_path,
@@ -530,9 +579,10 @@ export const sessionsDb = {
          custom_name = CASE WHEN ${conflictNameWins} THEN excluded.custom_name ELSE sessions.custom_name END,
          name_source = CASE WHEN ${conflictNameWins} THEN excluded.name_source ELSE sessions.name_source END`
     ).run({
-      sessionId: providerSessionId,
+      sessionId: appSessionId,
       provider,
       providerSessionId,
+      userId: ownerUserId ?? null,
       incomingName: customName ?? null,
       incomingSource: nameSource,
       projectPath: normalizedProjectPath,
@@ -541,7 +591,23 @@ export const sessionsDb = {
       updatedAt: updatedAtValue,
     });
 
-    return providerSessionId;
+    return appSessionId;
+  },
+
+  /** Commits one owner's staged DSH scan atomically; every write keeps owner scope. */
+  createDshSessionBatch(ownerUserId: number, discovered: readonly DshDiscoveredSessionRecord[]): string[] {
+    const db = getConnection();
+    return db.transaction(() => discovered.map((entry) => this.createSession(
+      entry.providerSessionId,
+      'dsh',
+      entry.projectPath,
+      entry.customName,
+      entry.createdAt,
+      entry.updatedAt,
+      entry.jsonlPath,
+      'derived',
+      ownerUserId,
+    )))();
   },
 
   /**
@@ -574,6 +640,7 @@ export const sessionsDb = {
     projectPath: string,
     customName?: string,
     selection?: SessionLaunchSelection,
+    ownerUserId?: number | null,
   ): string {
     const db = getConnection();
     const normalizedProjectPath = normalizeProjectPathForProvider(provider, projectPath);
@@ -582,17 +649,21 @@ export const sessionsDb = {
 
     // Every selection field defaults to NULL: a caller that states nothing leaves its reader as before.
     db.prepare(
-      `INSERT INTO sessions (session_id, provider, provider_session_id, transcript_name, transcript_name_source, project_path, jsonl_path, model, model_provider_id, effort, permission_mode, lifecycle_mode, isArchived, created_at, updated_at)
-       VALUES (?, ?, NULL, ?, 'derived', ?, NULL, ?, ?, ?, ?, ?, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`
+      `INSERT INTO sessions (session_id, provider, provider_session_id, user_id, transcript_name, transcript_name_source, project_path, jsonl_path, model, model_provider_id, effort, permission_mode, mode_source, lifecycle_mode, isArchived, created_at, updated_at)
+       VALUES (?, ?, NULL, ?, ?, 'derived', ?, NULL, ?, ?, ?, ?, ?, ?, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`
     ).run(
       sessionId,
       provider,
+      ownerUserId ?? null,
       customName ?? null,
       normalizedProjectPath,
       selection?.model ?? null,
       selection?.modelProviderId ?? null,
       selection?.effort ?? null,
       selection?.permissionMode ?? null,
+      // A creation selection is a stated choice: the caller (composer or MCP
+      // gateway) handed the mode in, so it is `explicit` rather than inherited.
+      selection?.permissionMode ? 'explicit' : null,
       // NULL keeps the column's DB default for a caller that stated nothing.
       selection?.lifecycleMode ?? null,
     );
@@ -627,6 +698,13 @@ export const sessionsDb = {
     /** The source's upstream-provider binding; copied so the branch resumes it. */
     modelProviderId?: string | null;
     permissionMode: string | null;
+    /**
+     * Where the copied permission mode came from. A fork did not choose it for
+     * itself — it branches from a conversation that was being run in that mode —
+     * so the caller passes the source row's provenance, and an older caller that
+     * states none gets `inherited`.
+     */
+    modeSource?: SessionPermissionModeSource | null;
     lifecycleMode: HostMode;
   }): string {
     const db = getConnection();
@@ -641,8 +719,8 @@ export const sessionsDb = {
       db.prepare('DELETE FROM sessions WHERE session_id = ? AND session_id <> ?')
         .run(input.providerSessionId, input.sessionId);
       db.prepare(
-        `INSERT INTO sessions (session_id, provider, provider_session_id, custom_name, project_path, jsonl_path, model, effort, model_provider_id, permission_mode, lifecycle_mode, forked_from_session_id, isArchived, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`
+        `INSERT INTO sessions (session_id, provider, provider_session_id, custom_name, project_path, jsonl_path, model, effort, model_provider_id, permission_mode, mode_source, lifecycle_mode, forked_from_session_id, isArchived, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`
       ).run(
         input.sessionId,
         input.provider,
@@ -654,6 +732,7 @@ export const sessionsDb = {
         input.effort,
         input.modelProviderId ?? null,
         input.permissionMode,
+        input.permissionMode ? (input.modeSource ?? 'inherited') : null,
         input.lifecycleMode,
         input.forkedFromSessionId,
       );
@@ -698,8 +777,8 @@ export const sessionsDb = {
     const db = getConnection();
     db.transaction(() => {
       const row = db
-        .prepare('SELECT provider_session_id FROM sessions WHERE session_id = ? LIMIT 1')
-        .get(input.sessionId) as { provider_session_id: string | null } | undefined;
+        .prepare('SELECT provider_session_id, user_id FROM sessions WHERE session_id = ? LIMIT 1')
+        .get(input.sessionId) as { provider_session_id: string | null; user_id: number | null } | undefined;
 
       if (row?.provider_session_id && row.provider_session_id === input.providerSessionId) {
         throw new Error(
@@ -709,25 +788,28 @@ export const sessionsDb = {
       }
 
       db.prepare(
-        `INSERT INTO superseded_provider_sessions (provider_session_id, provider, session_id, jsonl_path)
-         VALUES (?, ?, ?, ?)
-         ON CONFLICT(provider_session_id, provider) DO UPDATE SET
+        `INSERT INTO superseded_provider_sessions (provider_session_id, provider, session_id, jsonl_path, owner_user_id)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT DO UPDATE SET
            session_id = excluded.session_id,
            jsonl_path = excluded.jsonl_path,
            created_at = CURRENT_TIMESTAMP`
-      ).run(input.providerSessionId, input.provider, input.sessionId, input.jsonlPath);
+      ).run(input.providerSessionId, input.provider, input.sessionId, input.jsonlPath, row?.user_id ?? null);
     })();
   },
 
-  isProviderSessionSuperseded(providerSessionId: string, provider: string): boolean {
+  isProviderSessionSuperseded(providerSessionId: string, provider: string, ownerUserId?: number | null): boolean {
     const db = getConnection();
+    const ownerClause = provider === 'dsh' ? 'AND owner_user_id = ?' : 'AND owner_user_id IS NULL';
     const row = db
       .prepare(
         `SELECT 1 AS found FROM superseded_provider_sessions
-         WHERE provider_session_id = ? AND provider = ?
+         WHERE provider_session_id = ? AND provider = ? ${ownerClause}
          LIMIT 1`
       )
-      .get(providerSessionId, provider) as { found: number } | undefined;
+      .get(...(provider === 'dsh'
+        ? [providerSessionId, provider, ownerUserId ?? -1]
+        : [providerSessionId, provider])) as { found: number } | undefined;
 
     return Boolean(row);
   },
@@ -818,22 +900,94 @@ export const sessionsDb = {
   },
 
   /**
-   * Records the permission mode one session last sent a message with.
+   * Records the permission mode one session last sent a message with, and where
+   * that mode came from.
    *
-   * Only a send calls this — unlike model and effort there is no picker route
-   * that persists a mode on click, so an UPDATE is the whole write.
+   * A send is the only writer that records a mode the user picked, so the
+   * default source is `explicit`. The column and the source are written
+   * together because a mode without its provenance is exactly the ambiguity
+   * this column exists to remove — a reader must never see one without the
+   * other.
+   *
+   * `source` is checked against {@link SESSION_PERMISSION_MODE_SOURCES} before
+   * the write, for the same reason `setSessionLifecycleMode` checks its mode:
+   * the column is `TEXT`, and a typo no reader matches would silently read as
+   * "no provenance stated". A source outside the vocabulary is a caller bug, so
+   * it throws.
    *
    * Returns whether a row was actually updated. The send path resolves the
    * session row before it writes, so `false` means the row is not there
    * (yet), which the caller has to handle rather than lose the mode to a
    * silent no-op UPDATE.
    */
-  setSessionPermissionMode(sessionId: string, permissionMode: string): boolean {
+  setSessionPermissionMode(
+    sessionId: string,
+    permissionMode: string,
+    source: SessionPermissionModeSource = 'explicit',
+  ): boolean {
+    if (!SESSION_PERMISSION_MODE_SOURCES.includes(source)) {
+      throw new Error(
+        `Unknown session permission-mode source "${source}"; expected one of ${SESSION_PERMISSION_MODE_SOURCES.join(', ')}.`,
+      );
+    }
     const db = getConnection();
     return db.prepare(
       `UPDATE sessions
-       SET permission_mode = ?
+       SET permission_mode = ?, mode_source = ?
        WHERE session_id = ?`
+    ).run(permissionMode, source, sessionId).changes > 0;
+  },
+
+  /**
+   * Records the resident posture a session inherits, without ever replacing a
+   * mode the row already recorded.
+   *
+   * Called from the resident launch/restore assembly: a process opened by the
+   * [Start] control or a cold restore runs under the posture every resident
+   * driver pins, and a row that has never stated a mode would otherwise say
+   * nothing about the mode it is actually running. `WHERE permission_mode IS
+   * NULL` is what keeps this from overwriting a genuine choice — an explicit
+   * `default` must stay `explicit` and keep asking.
+   *
+   * Returns whether the row was actually written (`false` when it already had a
+   * mode, or when no row matched).
+   */
+  inheritSessionPermissionMode(sessionId: string, permissionMode: string): boolean {
+    const db = getConnection();
+    return db.prepare(
+      `UPDATE sessions
+       SET permission_mode = ?, mode_source = 'inherited'
+       WHERE session_id = ? AND permission_mode IS NULL`
+    ).run(permissionMode, sessionId).changes > 0;
+  },
+
+  /**
+   * Repairs a session left in the pre-provenance `default` posture, but only
+   * when the row matches every part of that description.
+   *
+   * A resident row whose mode was recorded before this column existed
+   * (`mode_source = 'legacy'`) and that asks (`permission_mode = 'default'`) is
+   * the row that reopens into per-tool approval prompts nobody chose. This is
+   * the one auditable write that moves it to the resident posture; the read
+   * path deliberately does not, because silently rewriting every recorded
+   * `default` would break the contract that an explicit Always Ask is obeyed.
+   *
+   * Writing `explicit` is the honest provenance: the repair is an operator
+   * decision, not an inheritance. Rows that do not match (a per-run session, an
+   * `explicit`/`inherited` source, another mode) are left untouched, which is
+   * what makes the call safe to repeat.
+   *
+   * Returns whether a row was repaired.
+   */
+  promoteLegacyResidentPermissionMode(sessionId: string, permissionMode: string): boolean {
+    const db = getConnection();
+    return db.prepare(
+      `UPDATE sessions
+       SET permission_mode = ?, mode_source = 'explicit'
+       WHERE session_id = ?
+         AND lifecycle_mode = 'resident'
+         AND mode_source = 'legacy'
+         AND permission_mode = 'default'`
     ).run(permissionMode, sessionId).changes > 0;
   },
 
@@ -990,17 +1144,28 @@ export const sessionsDb = {
    * file names), so it uses this lookup to translate disk artifacts back to
    * the app-facing session row before broadcasting sidebar updates.
    */
-  getSessionByProviderSessionId(providerSessionId: string): SessionRow | null {
+  getSessionByProviderSessionId(providerSessionId: string, provider?: string, ownerUserId?: number): SessionRow | null {
     const db = getConnection();
+    const filters = ['provider_session_id = ?'];
+    const params: Array<string | number> = [providerSessionId];
+    if (provider === undefined) filters.push("(provider != 'dsh' OR user_id IS NULL)");
+    if (provider !== undefined) {
+      filters.push('provider = ?');
+      params.push(provider);
+    }
+    if (provider === 'dsh') {
+      filters.push('user_id = ?');
+      params.push(ownerUserId ?? -1);
+    }
     const row = db
       .prepare(
         `SELECT ${SESSION_ROW_COLUMNS}
          FROM sessions
-         WHERE provider_session_id = ?
+         WHERE ${filters.join(' AND ')}
          ORDER BY updated_at DESC
          LIMIT 1`
       )
-      .get(providerSessionId) as SessionRow | undefined;
+      .get(...params) as SessionRow | undefined;
 
     return normalizeSessionRow(row) ?? null;
   },
@@ -1056,7 +1221,7 @@ export const sessionsDb = {
   },
 
   /**
-   * The stored sessions a start-up restore pass may bring back, most recent first.
+   * The stored sessions a start-up restore pass may bring back, real projects first.
    *
    * A session is restorable when it is visible (`isArchived = 0`), was stored as
    * resident (`lifecycle_mode = 'resident'` — the only persisted statement that
@@ -1068,29 +1233,33 @@ export const sessionsDb = {
    * the SQLite `julianday` arithmetic makes a plain number rather than a
    * timestamp format the caller would have to parse.
    *
-   * Ordering is `getRecentSessionsPage`'s own — `COALESCE(updated_at,
-   * created_at)` descending, `session_id` descending as the tiebreak — because
-   * `updated_at` here is the last activity the transcript re-derivation
-   * produced, which is exactly "how recently was this session alive". Archived
-   * project rows are not excluded the way the page query excludes them: the
-   * mode is a property of the session, and a resident session whose project was
-   * archived is still a process the user asked to keep.
+   * Ordering puts a real project before an ephemeral one — `/tmp`/`os.tmpdir()`
+   * test projects and `.baseline-*` worktrees (`isEphemeralProjectPath`) — then
+   * `COALESCE(updated_at, created_at)` descending, `session_id` descending, as
+   * the page query orders. The store applies that preference before `LIMIT`:
+   * recent throw-away rows would otherwise fill the window and crowd a live
+   * project's session out. Archived project rows are still not excluded here:
+   * the mode belongs to the session, and the user asked to keep it.
    *
    * Consumed by `server/index.ts`'s restore wiring and by the session-hosts
    * module's restore criterion, which drives it on a temporary database.
    */
   listRestorableResidentSessions(options: { maxAgeMs: number; limit: number }): RestorableResidentSessionRow[] {
     const db = getConnection();
+    db.function('resident_restore_ephemeral_path', { deterministic: true }, (value: unknown) =>
+      typeof value === 'string' && isEphemeralProjectPath(value) ? 1 : 0,
+    );
     const rows = db
       .prepare(
-        `SELECT session_id, provider, provider_session_id,
+        `SELECT session_id, provider, provider_session_id, project_path,
                 CAST((julianday(COALESCE(updated_at, created_at)) - 2440587.5) * 86400000.0 AS INTEGER) AS last_active_ms
          FROM sessions
          WHERE isArchived = 0
            AND lifecycle_mode = 'resident'
            AND provider_session_id IS NOT NULL
            AND julianday(COALESCE(updated_at, created_at)) >= julianday(?)
-         ORDER BY julianday(COALESCE(updated_at, created_at)) DESC,
+         ORDER BY resident_restore_ephemeral_path(project_path) ASC,
+                  julianday(COALESCE(updated_at, created_at)) DESC,
                   session_id DESC
          LIMIT ?`
       )
@@ -1098,6 +1267,7 @@ export const sessionsDb = {
         session_id: string;
         provider: string;
         provider_session_id: string;
+        project_path: string | null;
         last_active_ms: number;
       }[];
 
@@ -1106,6 +1276,7 @@ export const sessionsDb = {
       provider: row.provider,
       providerSessionId: row.provider_session_id,
       lastActiveAt: Number(row.last_active_ms),
+      projectPath: row.project_path,
     }));
   },
 
@@ -1121,6 +1292,7 @@ export const sessionsDb = {
     limit: number,
     offset: number,
     isHiddenByProjectFilter?: SessionNameHiddenByFilterJson,
+    dshOwnerUserId?: number,
   ): RecentSessionsPage {
     const db = getConnection();
     if (isHiddenByProjectFilter) {
@@ -1135,6 +1307,7 @@ export const sessionsDb = {
       ${isHiddenByProjectFilter
         ? "AND session_hidden_by_project_filter(COALESCE(sessions.custom_name, sessions.transcript_name, ''), projects.session_filter) = 0"
         : ''}
+      ${dshOwnerUserId === undefined ? '' : "AND (sessions.provider != 'dsh' OR sessions.user_id = ?)"}
     `;
     const rows = db
       .prepare(
@@ -1146,7 +1319,7 @@ export const sessionsDb = {
                   sessions.session_id DESC
          LIMIT ? OFFSET ?`
       )
-      .all(limit, offset) as SessionRow[];
+      .all(...(dshOwnerUserId === undefined ? [limit, offset] : [dshOwnerUserId, limit, offset])) as SessionRow[];
     const countRow = db
       .prepare(
         `SELECT COUNT(*) AS count
@@ -1154,7 +1327,7 @@ export const sessionsDb = {
          LEFT JOIN projects ON projects.project_path = sessions.project_path
          WHERE ${visibilityClause}`
       )
-      .get() as { count: number } | undefined;
+      .get(...(dshOwnerUserId === undefined ? [] : [dshOwnerUserId])) as { count: number } | undefined;
 
     return {
       sessions: normalizeSessionRows(rows),
@@ -1166,16 +1339,17 @@ export const sessionsDb = {
    * Archived rows are intentionally queried separately so the caller can render
    * them in a dedicated view without reintroducing them into active session lists.
    */
-  getArchivedSessions(): SessionRow[] {
+  getArchivedSessions(dshOwnerUserId?: number): SessionRow[] {
     const db = getConnection();
     const rows = db
       .prepare(
         `SELECT ${SESSION_ROW_COLUMNS}
          FROM sessions
          WHERE isArchived = 1
+         ${dshOwnerUserId === undefined ? '' : "AND (provider != 'dsh' OR user_id = ?)"}
          ORDER BY datetime(COALESCE(updated_at, created_at)) DESC, session_id DESC`
       )
-      .all() as SessionRow[];
+      .all(...(dshOwnerUserId === undefined ? [] : [dshOwnerUserId])) as SessionRow[];
 
     return normalizeSessionRows(rows);
   },
@@ -1222,6 +1396,7 @@ export const sessionsDb = {
     after: { atIso: string; sessionId: string | null },
     projectPaths: string[] | null,
     limit: number,
+    dshOwnerUserId?: number,
   ): { rows: SessionRow[]; hasMore: boolean } {
     const db = getConnection();
     const instant = 'julianday(COALESCE(updated_at, created_at))';
@@ -1235,6 +1410,11 @@ export const sessionsDb = {
       }
       conditions.push(`project_path IN (${projectPaths.map(() => '?').join(', ')})`);
       params.push(...projectPaths);
+    }
+
+    if (dshOwnerUserId !== undefined) {
+      conditions.push("(provider != 'dsh' OR user_id = ?)");
+      params.push(dshOwnerUserId);
     }
 
     if (after.sessionId === null) {
@@ -1267,8 +1447,8 @@ export const sessionsDb = {
    * Permanent project deletion must see every session row for the path,
    * including archived ones, so their transcript files can be cleaned up.
    */
-  getSessionsByProjectPathIncludingArchived(projectPath: string): SessionRow[] {
-    return queryByProjectPath(projectPath, true);
+  getSessionsByProjectPathIncludingArchived(projectPath: string, dshOwnerUserId?: number): SessionRow[] {
+    return queryByProjectPath(projectPath, true, dshOwnerUserId);
   },
 
   getSessionsByProjectPathPage(
@@ -1276,10 +1456,12 @@ export const sessionsDb = {
     limit: number,
     offset: number,
     visibility?: SessionNameVisibility,
+    dshOwnerUserId?: number,
   ): SessionRow[] {
     const db = getConnection();
     const normalizedProjectPath = normalizeProjectPath(projectPath);
     const nameClause = buildNameVisibilityClause(db, visibility);
+    const ownerClause = dshOwnerUserId === undefined ? '' : "AND (provider != 'dsh' OR user_id = ?)";
     const rows = db
       .prepare(
         `SELECT ${SESSION_ROW_COLUMNS}
@@ -1287,45 +1469,50 @@ export const sessionsDb = {
          WHERE project_path = ?
            AND isArchived = 0
            ${nameClause.clause}
+           ${ownerClause}
          ORDER BY datetime(COALESCE(updated_at, created_at)) DESC, session_id DESC
          LIMIT ? OFFSET ?`
       )
-      .all(normalizedProjectPath, ...nameClause.params, limit, offset) as SessionRow[];
+      .all(normalizedProjectPath, ...nameClause.params, ...(dshOwnerUserId === undefined ? [] : [dshOwnerUserId]), limit, offset) as SessionRow[];
 
     return normalizeSessionRows(rows);
   },
 
-  countSessionsByProjectPath(projectPath: string, visibility?: SessionNameVisibility): number {
+  countSessionsByProjectPath(projectPath: string, visibility?: SessionNameVisibility, dshOwnerUserId?: number): number {
     const db = getConnection();
     const normalizedProjectPath = normalizeProjectPath(projectPath);
     const nameClause = buildNameVisibilityClause(db, visibility);
+    const ownerClause = dshOwnerUserId === undefined ? '' : "AND (provider != 'dsh' OR user_id = ?)";
     const row = db
       .prepare(
         `SELECT COUNT(*) AS count
          FROM sessions
          WHERE project_path = ?
            AND isArchived = 0
-           ${nameClause.clause}`
+           ${nameClause.clause}
+           ${ownerClause}`
       )
-      .get(normalizedProjectPath, ...nameClause.params) as { count: number } | undefined;
+      .get(normalizedProjectPath, ...nameClause.params, ...(dshOwnerUserId === undefined ? [] : [dshOwnerUserId])) as { count: number } | undefined;
 
     return Number(row?.count ?? 0);
   },
 
   /** Counts the non-archived sessions the given visibility rule actually excludes (matched and not kept). */
-  countHiddenSessionsByProjectPath(projectPath: string, visibility: SessionNameVisibility): number {
+  countHiddenSessionsByProjectPath(projectPath: string, visibility: SessionNameVisibility, dshOwnerUserId?: number): number {
     const db = getConnection();
     const normalizedProjectPath = normalizeProjectPath(projectPath);
     const nameClause = buildNameVisibilityClause(db, visibility, true);
+    const ownerClause = dshOwnerUserId === undefined ? '' : "AND (provider != 'dsh' OR user_id = ?)";
     const row = db
       .prepare(
         `SELECT COUNT(*) AS count
          FROM sessions
          WHERE project_path = ?
            AND isArchived = 0
-           ${nameClause.clause}`
+           ${nameClause.clause}
+           ${ownerClause}`
       )
-      .get(normalizedProjectPath, ...nameClause.params) as { count: number } | undefined;
+      .get(normalizedProjectPath, ...nameClause.params, ...(dshOwnerUserId === undefined ? [] : [dshOwnerUserId])) as { count: number } | undefined;
 
     return Number(row?.count ?? 0);
   },
@@ -1386,16 +1573,16 @@ export const sessionsDb = {
    * backfill to find the rows it must re-derive. Pass `provider` to restrict
    * the result to one provider's transcripts.
    */
-  getSessionsWithTranscriptPath(provider?: string): Array<{ session_id: string; jsonl_path: string }> {
+  getSessionsWithTranscriptPath(provider?: string): Array<{ session_id: string; jsonl_path: string; provider: string }> {
     const db = getConnection();
     return db
       .prepare(
-        `SELECT session_id, jsonl_path
+        `SELECT session_id, jsonl_path, provider
          FROM sessions
          WHERE jsonl_path IS NOT NULL AND jsonl_path <> ''
            AND (@provider IS NULL OR provider = @provider)`
       )
-      .all({ provider: provider ?? null }) as Array<{ session_id: string; jsonl_path: string }>;
+      .all({ provider: provider ?? null }) as Array<{ session_id: string; jsonl_path: string; provider: string }>;
   },
 
   /**

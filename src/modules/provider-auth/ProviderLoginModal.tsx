@@ -72,7 +72,7 @@ export default function ProviderLoginModal({
   isAuthenticated = false,
 }: ProviderLoginModalProps) {
   const { t } = useTranslation();
-  if (!isOpen) {
+  if (!isOpen || (PROVIDER_DESCRIPTORS[provider].loginMode === 'settings' && !customCommand)) {
     return null;
   }
 

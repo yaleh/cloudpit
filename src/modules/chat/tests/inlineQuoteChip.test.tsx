@@ -314,9 +314,26 @@ describe('locale key sets', () => {
   // Re-measured again on 2026-12-08 when the agy (Antigravity) provider
   // registered its `messageTypes.agy` label in every locale (task
   // agy-provider-m1-read-facets); the pin still catches any later accidental add.
-  const EN_KEY_SET_DIGEST = 'c51aa8f87591e89951c9643f9854cec7b103b65a432c99a2291d605c39e661f7';
-  const ZH_KEY_SET_DIGEST = '1e9f7160fddb71e01d2988ccf40e620ceecfada990a3432b75df5af1d44c8e79';
-
+  // Re-measured again on 2026-12-09 when the agy composer cross-profile rebind
+  // added the `composer.serviceProfileRebind` block to every locale (task
+  // gap-agy-composer-service-profile-rebind); the pin still catches any later
+  // accidental add.
+  // Re-measured again on 2026-12-09 when the composer model-selection gate and
+  // failed-send row added their keys to every locale (task
+  // gap-composer-model-selection-send-race-and-error-visibility).
+  // Re-measured again on 2026-12-09 when the resident send-address copy strings
+  // were added to English and Simplified Chinese (task gap-agy-resident-address-copy).
+  // Re-measured again on 2026-12-10 when the input-outline readiness lifecycle
+  // added the `inputOutline.loading/error/retry/indexing/pending` block to every
+  // locale (task gap-input-outline-readiness-address-lifecycle).
+  // Re-measured again on 2026-12-10 when the codebuddy provider registered its
+  // `messageTypes.codebuddy`, permission-mode labels and ready prompt in every
+  // locale (task codebuddy-provider-m4-frontend-capabilities).
+  // Re-measured again on 2026-12-10 when the dsh provider registered its
+  // `messageTypes.dsh` and ready prompt in every locale (task
+  // dsh-provider-m3-frontend-capabilities).
+  const EN_KEY_SET_DIGEST = '88ee96a283bf50af8f23dbc882f2e8bf8156c598ca909fbfc38f4a643aaa017a';
+  const ZH_KEY_SET_DIGEST = 'e7c0ee0d494d4b4a019eefdb07303769380493ca25ef4cd8463f5132f8d82ebc';
   it('keeps the en and zh-CN key sets unchanged', () => {
     assert.equal(digestOf(enChat), EN_KEY_SET_DIGEST, 'en key set unchanged');
     assert.equal(digestOf(zhChat), ZH_KEY_SET_DIGEST, 'zh-CN key set unchanged');

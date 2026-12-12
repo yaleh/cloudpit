@@ -221,6 +221,7 @@ function returningStore() {
     finalizeStreaming: vi.fn(),
     getMessages: vi.fn(() => []),
     getSessionSlot: vi.fn((_sessionId: string) => slot),
+    getTurnInterrupted: vi.fn(() => null),
   };
 }
 

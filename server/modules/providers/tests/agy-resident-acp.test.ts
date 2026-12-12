@@ -58,7 +58,18 @@ process.env.JWT_SECRET ??= 'agy-resident-acp-test-secret';
 delete process.env.VITE_IS_PLATFORM;
 
 const { AgyHostDriver } = await import('@/modules/providers/list/agy/host/agy-host-driver.provider.js');
+const { agyDefaultBuiltinModel } = await import(
+  '@/modules/providers/list/agy/host/agy-resident-launch.js'
+);
+const { AGY_PREDEFINED_MODELS } = await import(
+  '@/modules/providers/list/agy/host/agy-builtin-models.js'
+);
 const { AgyAcpConnection } = await import('@/modules/providers/list/agy/acp/agy-acp-connection.js');
+const {
+  AgyAcpClient,
+  agyAcpPromptTimeoutMs,
+  DEFAULT_AGY_ACP_PROMPT_TIMEOUT_MS,
+} = await import('@/modules/providers/list/agy/acp/agy-acp-client.js');
 const { AgyProvider } = await import('@/modules/providers/list/agy/agy.provider.js');
 const { providerCapabilitiesService } = await import(
   '@/modules/providers/services/provider-capabilities.service.js'
@@ -68,6 +79,42 @@ const { createSessionHostManager, createSessionHostsRouter } = await import(
 );
 
 type Frame = Record<string, unknown>;
+
+test('agy prompt timeout defaults to ten minutes, is configurable, and cancels a stalled turn', async () => {
+  assert.equal(DEFAULT_AGY_ACP_PROMPT_TIMEOUT_MS, 600_000);
+  assert.equal(agyAcpPromptTimeoutMs({}), 600_000);
+  assert.equal(agyAcpPromptTimeoutMs({ AGY_ACP_PROMPT_TIMEOUT_MS: 'bad' }), 600_000);
+
+  const requests: Array<{ method: string; params: unknown; timeoutMs?: number }> = [];
+  const notifications: Array<{ method: string; params: unknown }> = [];
+  const connection = {
+    request: async (method: string, params: unknown, timeoutMs?: number) => {
+      requests.push({ method, params, timeoutMs });
+      throw Object.assign(new Error('prompt request timed out'), { code: 'AGY_ACP_REQUEST_TIMEOUT' });
+    },
+    notify: (method: string, params: unknown) => notifications.push({ method, params }),
+  } as unknown as InstanceType<typeof AgyAcpConnection>;
+  const client = new AgyAcpClient(connection);
+  const previous = process.env.AGY_ACP_PROMPT_TIMEOUT_MS;
+  process.env.AGY_ACP_PROMPT_TIMEOUT_MS = '420000';
+
+  try {
+    await assert.rejects(client.prompt({ sessionId: 'session-1', text: 'slow turn' }), /timed out/);
+  } finally {
+    if (previous === undefined) delete process.env.AGY_ACP_PROMPT_TIMEOUT_MS;
+    else process.env.AGY_ACP_PROMPT_TIMEOUT_MS = previous;
+  }
+
+  assert.deepEqual(requests, [{
+    method: 'session/prompt',
+    params: { sessionId: 'session-1', prompt: [{ type: 'text', text: 'slow turn' }] },
+    timeoutMs: 420000,
+  }]);
+  assert.deepEqual(notifications, [{
+    method: 'session/cancel',
+    params: { sessionId: 'session-1' },
+  }]);
+});
 
 /** What the fake arm expects the matrix to say; the real arm supplied the two `true`s. */
 const EXPECTED_AGY_RESIDENT_FEATURES = {
@@ -371,6 +418,28 @@ test('(c) tool_call/tool_call_update normalize without a provider branch', async
       writer.frames.some((frame) => frame.kind === 'status' && frame.status === 'usage'),
       'usage_update must normalize to the existing status vocabulary',
     );
+    // The same frame ALSO produces the composer-facing `token_budget` frame.
+    // The fake emits the session's first-turn `used: 0` placeholder and then the
+    // real `used: 42` reading, so exactly one budget frame may reach the wire —
+    // the zero placeholder is dropped by the normalization layer, not a client
+    // dedupe.
+    const budgetFrames = writer.frames.filter(
+      (frame) => frame.kind === 'status' && frame.text === 'token_budget',
+    );
+    assert.equal(
+      budgetFrames.length,
+      1,
+      `the used:0 placeholder must not emit a token_budget frame; got ${budgetFrames.length}`,
+    );
+    const budget = budgetFrames[0]!.tokenBudget as Record<string, unknown>;
+    assert.equal(budget.used, 42, 'the budget carries the measured occupancy');
+    assert.equal(budget.total, 1048576, 'the budget carries the frame size, never a constant');
+    const breakdown = budget.breakdown as { input: number; output: number };
+    assert.equal(
+      breakdown.input + breakdown.output,
+      budget.used,
+      'the budget breakdown must sum to used',
+    );
     assert.ok(
       writer.frames.some((frame) => frame.kind === 'status' && frame.status === 'session_info'),
       'session_info_update must normalize to a status row',
@@ -522,9 +591,9 @@ test('(f) real fake process: close and force-close stop the host; restore loads 
     assert.ok(firstSessionId, 'the first process announced a provider session id');
     const firstMethods = requestMethods(await logLines());
     assert.deepEqual(
-      firstMethods.slice(0, 4),
-      ['initialize', 'session/new', 'session/set_model', 'session/prompt'],
-      'a cold session creates the conversation before prompting',
+      firstMethods.slice(0, 5),
+      ['initialize', 'authenticate', 'session/new', 'session/set_model', 'session/prompt'],
+      'a cold Google Official session authenticates OAuth before prompting',
     );
 
     // Plain close: no force, no blocking leases.
@@ -549,6 +618,8 @@ test('(f) real fake process: close and force-close stop the host; restore loads 
     );
     const restoredMethods = requestMethods((await logLines()).slice(beforeRestore));
     assert.equal(restoredMethods.includes('session/new'), false, 'restore must not start a new conversation');
+    assert.ok(restoredMethods.includes('authenticate'), 'the restarted Google Official host authenticates before restore');
+    assert.ok(restoredMethods.indexOf('authenticate') < restoredMethods.indexOf('session/load'));
     assert.ok(restoredMethods.includes('session/load'), 'restore loads the provider conversation');
     const load = (await logLines()).slice(beforeRestore)
       .find((entry) => entry.method === 'session/load');
@@ -645,4 +716,313 @@ test('(e) agy declares resident only with measured features and mounts the drive
     `[agy-resident] lifecycleModes=${modes.join(',')} default=${row.defaultLifecycleMode} `
       + `features=${JSON.stringify(row.residentFeatures)}`,
   );
+});
+
+// ---------------------------
+//--------------- (g) THE ADVERTISED COMMANDS SURVIVE THE NO-TURN EARLY RETURN ------------
+test('(g) an available_commands_update sent with no turn in flight is stored on the resident session', async () => {
+  const rig = await createFakeRig();
+  try {
+    // The fake emits the frame right after its `session/new` reply and before it
+    // accepts any prompt — the same ordering the real 1.5.25 server produced.
+    // At that instant the driver has no active turn (and so no writer), which is
+    // exactly the branch that used to `return` before reading the frame.
+    const writer = createWriter();
+    await rig.driver.run('agy-m2-session', turn('Say exactly: AGY_M2_ONE'), writer, createContext());
+
+    await waitFor(
+      () => rig.driver.readSession('agy-m2-session').availableCommands !== null,
+      'the driver to store the advertised commands',
+    );
+    const reading = rig.driver.readSession('agy-m2-session');
+    assert.ok(reading.sessionId, 'the commands frame must belong to the real ACP session');
+    assert.deepEqual(
+      reading.availableCommands,
+      [
+        { name: 'goal', description: 'Run until the specified goal is completely finished.' },
+        { name: 'swarm', description: 'Run a swarm of agents working in parallel.' },
+        { name: 'quay:execute', description: 'Drive a quay task toward done.' },
+      ],
+      'the same advertised entries must be readable back from the resident session',
+    );
+    // The control frame is not a transcript row: it must not have leaked into
+    // the turn's streamed frames.
+    assert.equal(
+      writer.frames.filter((frame) => frame.kind === 'stream_delta').length,
+      1,
+      'the advertised-commands frame must not become a transcript row',
+    );
+
+    console.log(
+      `[agy-resident] availableCommands=${reading.availableCommands
+        .map((command) => command.name)
+        .join(',')}`,
+    );
+  } finally {
+    await rig.dispose();
+  }
+});
+
+// ---------------------------
+//--------------- (h) A DEAD PROCESS MUST RE-LOAD, NOT PROMPT A STRANGER ------------
+test('(h) a process that died re-loads its provider conversation instead of prompting one it never loaded', async () => {
+  const appSessionId = 'agy-exit-reload';
+  const sandbox = await createFakeAgySandbox();
+  const logPath = path.join(sandbox.dir, 'acp.log');
+  const executable = path.join(sandbox.dir, 'bin', 'agy');
+  const manager = createSessionHostManager();
+  const context = (providerSessionId: string | null) => ({
+    ...createContext(),
+    resolveProviderSessionId: () => providerSessionId,
+  });
+  const driver = new AgyHostDriver({
+    host: manager,
+    launch: {
+      command: executable,
+      args: ['acp'],
+      cwd: sandbox.dir,
+      env: { ...sandbox.env, FAKE_AGY_ACP_LOG: logPath },
+    },
+    interruptGraceMs: 500,
+    closeRequestMs: 500,
+  });
+  const logLines = async (): Promise<Frame[]> => {
+    try {
+      return (await readFile(logPath, 'utf8'))
+        .split('\n')
+        .filter((line) => line.trim() !== '')
+        .map((line) => JSON.parse(line) as Frame);
+    } catch {
+      return [];
+    }
+  };
+  const requestMethods = (lines: Frame[]): string[] => lines
+    .filter((entry) => entry.event === 'request')
+    .map((entry) => String(entry.method));
+
+  try {
+    // The cold process: `session/new` is what issues the provider conversation id.
+    const first = await driver.startResidentSession(appSessionId, {
+      options: { cwd: sandbox.dir, model: 'gemini-4-hydrogen-low' },
+      context: context(null),
+    });
+    await driver.run(
+      appSessionId,
+      { command: 'Say exactly: AGY_EXIT_ONE', options: { cwd: sandbox.dir, model: 'gemini-4-hydrogen-low' } },
+      createWriter(),
+      context(null),
+    );
+    const providerSessionId = driver.readSession(appSessionId).sessionId;
+    assert.ok(providerSessionId, 'the first process announced a provider session id');
+    const firstPid = Number(first.pid);
+    assert.ok(Number.isInteger(firstPid) && firstPid > 0);
+
+    // The process dies on its own. No `closeHost` is asked for, so the ONLY path
+    // that runs is the transport's exit report — the same path the incident took
+    // when the resident `agy acp` process was SIGTERM'd under a live session.
+    const beforeExit = (await logLines()).length;
+    process.kill(-firstPid, 'SIGKILL');
+    await waitFor(
+      () => manager.liveHostForSession(appSessionId) === null,
+      'the driver to report the exited host',
+    );
+
+    // A replacement process for the SAME app session, handed the SAME provider
+    // conversation the row names.
+    const second = await driver.startResidentSession(appSessionId, {
+      options: { cwd: sandbox.dir, model: 'gemini-4-hydrogen-low' },
+      context: context(providerSessionId),
+    });
+    assert.notEqual(Number(second.pid), firstPid, 'the replacement is a new process');
+    await driver.run(
+      appSessionId,
+      { command: 'Say exactly: AGY_EXIT_TWO', options: { cwd: sandbox.dir, model: 'gemini-4-hydrogen-low' } },
+      createWriter(),
+      context(providerSessionId),
+    );
+
+    const secondMethods = requestMethods((await logLines()).slice(beforeExit));
+    // The defect this arm pins: a session row that survived the exit still says
+    // `providerSessionLoaded === true`, so the replacement process skips the load
+    // and prompts a conversation it has never spoken to — which the real ACP
+    // server rejects with `Session not found`.
+    assert.ok(
+      secondMethods.includes('session/load'),
+      `the replacement process must load the provider conversation; got ${secondMethods.join(',')}`,
+    );
+    assert.equal(
+      secondMethods.includes('session/new'),
+      false,
+      'a dead process must not be replaced by a fresh conversation',
+    );
+    assert.ok(
+      secondMethods.indexOf('session/load') < secondMethods.indexOf('session/prompt'),
+      `the load must precede the prompt; got ${secondMethods.join(',')}`,
+    );
+    const load = (await logLines()).slice(beforeExit)
+      .find((entry) => entry.method === 'session/load');
+    assert.equal(load?.sessionId, providerSessionId, 'the row\'s provider session id is the one loaded');
+    assert.equal(driver.readSession(appSessionId).sessionId, providerSessionId);
+
+    console.log(
+      `[agy-exit-reload] providerSessionId=${providerSessionId} firstPid=${firstPid} `
+        + `secondPid=${second.pid} secondMethods=${secondMethods.join(',')}`,
+    );
+
+    await driver.closeHost(manager.liveHostForSession(appSessionId) ?? ({} as ProcessHost), 'user')
+      .catch(() => undefined);
+  } finally {
+    await manager.shutdown({ timeoutMs: 2_000 }).catch(() => undefined);
+    await sandbox.dispose();
+  }
+});
+
+// ---------------------------
+//--------------- (i) A REFUSED LOAD SURFACES AND NEVER FORKS A CONVERSATION ------------
+test('(i) a refused session/load surfaces the error, keeps the id, and issues no session/new', async () => {
+  const appSessionId = 'agy-load-refused';
+  const sandbox = await createFakeAgySandbox();
+  const logPath = path.join(sandbox.dir, 'acp.log');
+  const executable = path.join(sandbox.dir, 'bin', 'agy');
+  const providerSessionId = 'provider-conversation-that-cannot-be-loaded';
+  const driver = new AgyHostDriver({
+    launch: {
+      command: executable,
+      args: ['acp'],
+      cwd: sandbox.dir,
+      // The fixture's negative arm: this child answers `session/load` with
+      // `-32000 Session not found`, the measured shape of a conversation the
+      // server does not have.
+      env: { ...sandbox.env, FAKE_AGY_ACP_LOG: logPath, FAKE_AGY_FAIL_LOAD: '1' },
+    },
+    interruptGraceMs: 500,
+    closeRequestMs: 500,
+  });
+  const host = createHost(appSessionId, providerSessionId);
+  const sink = createSink();
+  const logLines = async (): Promise<Frame[]> => {
+    try {
+      return (await readFile(logPath, 'utf8'))
+        .split('\n')
+        .filter((line) => line.trim() !== '')
+        .map((line) => JSON.parse(line) as Frame);
+    } catch {
+      return [];
+    }
+  };
+  const requestMethods = (lines: Frame[]): string[] => lines
+    .filter((entry) => entry.event === 'request')
+    .map((entry) => String(entry.method));
+
+  try {
+    await driver.startHost(host, sink);
+    await driver.bind(host, [...host.bindings.values()][0]);
+
+    const writer = createWriter();
+    await assert.rejects(
+      driver.run(
+        appSessionId,
+        { command: 'Say exactly: AGY_LOAD_REFUSED', options: { cwd: sandbox.dir, model: 'gemini-4-hydrogen-low' } },
+        writer,
+        createContext(),
+      ),
+      /Session not found/,
+      'a load the ACP server refuses must surface to the caller',
+    );
+
+    const methods = requestMethods(await logLines());
+    assert.ok(methods.includes('session/load'), `the load was attempted; got ${methods.join(',')}`);
+    assert.equal(
+      methods.includes('session/new'),
+      false,
+      'a failed load must never be converted into a fresh conversation',
+    );
+    assert.equal(
+      methods.includes('session/prompt'),
+      false,
+      'no prompt may be written into a conversation this process never loaded',
+    );
+    // The row still names the user's conversation, so a later repair can load it.
+    assert.equal(
+      driver.readSession(appSessionId).sessionId,
+      providerSessionId,
+      'the provider session id is preserved for a later repair',
+    );
+
+    console.log(
+      `[agy-load-refused] methods=${methods.join(',')} preservedId=${providerSessionId}`,
+    );
+  } finally {
+    await driver.closeHost(host, 'user').catch(() => undefined);
+    await sandbox.dispose();
+  }
+});
+
+// ---------------------------
+//--- (g) THE STATIC FALLBACK ID IS ONE THE LIVE ACP SESSION ACCEPTS ------------
+test('(g) a custom id resolves to the static built-in and session/set_model accepts it', async () => {
+  // `agyDefaultBuiltinModel` is the resolver the driver uses when no adapter
+  // catalog is injected; it must hand `session/set_model` an id the live
+  // session advertises. The fake only advertises the captured catalog, so this
+  // is not a constant-literal assertion: the old four tier ids are rejected on
+  // the same connection.
+  const sandbox = await createFakeAgySandbox();
+  const connection = new AgyAcpConnection({
+    launch: {
+      command: path.join(sandbox.dir, 'bin', 'agy'),
+      args: ['acp'],
+      cwd: sandbox.dir,
+      // A gateway-profile child: the fake answers with the captured 21-row
+      // catalog, whose only Gemini builtins are the static table's.
+      env: { ...sandbox.env, AGY_ACP_ENABLE_GATEWAY_AUTH: '1' },
+    },
+    requestTimeoutMs: 10_000,
+  });
+  try {
+    await connection.initialize();
+    await connection.request('authenticate', { methodId: 'gateway' });
+    const session = (await connection.request('session/new', {
+      cwd: sandbox.dir,
+      mcpServers: [],
+    })) as {
+      sessionId: string;
+      models: { availableModels: Array<{ modelId: string }>; currentModelId: string };
+    };
+    const advertised = session.models.availableModels.map((model) => model.modelId);
+
+    // A custom/legacy id resolves onto the static built-in default on the
+    // GATEWAY route (the static table's provenance); the official route answers
+    // null, so an unverified id never reaches `session/set_model`.
+    const fallback = agyDefaultBuiltinModel('v41', 'gateway');
+    assert.equal(fallback, AGY_PREDEFINED_MODELS.DEFAULT, 'a custom id resolves to the static default');
+    // ...which the live session advertises and accepts.
+    assert.ok(advertised.includes(fallback), `the fallback id ${fallback} is on the live catalog`);
+    assert.deepEqual(
+      await connection.request('session/set_model', {
+        sessionId: session.sessionId,
+        modelId: fallback,
+      }),
+      {},
+      'session/set_model accepts the fallback id instead of answering -32602',
+    );
+
+    // The ids the stale table carried are not advertised and are rejected, so
+    // the assertion above cannot pass for the wrong table.
+    for (const stale of [
+      'gemini-4-hydrogen-high',
+      'gemini-4-hydrogen-xhigh',
+      'gemini-4-hydrogen-medium',
+      'gemini-4-hydrogen-low',
+    ]) {
+      assert.equal(advertised.includes(stale), false, `${stale} is not advertised`);
+      await assert.rejects(
+        () => connection.request('session/set_model', { sessionId: session.sessionId, modelId: stale }),
+        (error: unknown) => /Unknown model ID/.test(String((error as Error)?.message ?? '')),
+        `${stale} is rejected by the live session`,
+      );
+    }
+  } finally {
+    await connection.close();
+    await sandbox.dispose();
+  }
 });

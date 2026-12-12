@@ -278,6 +278,7 @@ export default function ProviderSelectionEmptyState({
           <Dialog open={dialogOpen} onOpenChange={setPickerOpen}>
             <DialogTrigger asChild>
               <Card
+                data-testid="provider-selection-card"
                 className="group mx-auto max-w-xs cursor-pointer border-border/60 transition-all duration-150 hover:border-border hover:shadow-md active:scale-[0.99]"
                 role="button"
                 tabIndex={0}
@@ -431,6 +432,14 @@ export default function ProviderSelectionEmptyState({
                 agy: t("providerSelection.readyPrompt.agy", {
                   model: providerModels.agy,
                   defaultValue: "Ready to use Antigravity with {{model}}",
+                }),
+                codebuddy: t("providerSelection.readyPrompt.codebuddy", {
+                  model: providerModels.codebuddy,
+                  defaultValue: "Ready to use CodeBuddy with {{model}}",
+                }),
+                dsh: t("providerSelection.readyPrompt.dsh", {
+                  model: providerModels.dsh,
+                  defaultValue: "Ready to use DeepSeek with {{model}}",
                 }),
               }[provider]
             }

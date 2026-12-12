@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-host-live-resolution
 title: "architecture-analysis: archguard group b3d585c4 (183 tokens / 14 lines
   at HEAD): liveHostFor is identical in both resident host drivers — own-host
   served-by check, closedHostIds/st"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
@@ -59,11 +59,3 @@ Extract own-host/hostPort resolution into a shared host-resolution helper under 
 - `server/modules/providers/list/codex/host/codex-host-driver.provider.ts`
 - `server/modules/providers/shared/base/live-host-resolution.ts`
 - `tasks/gap-routine-architecture-analysis-dup-host-live-resolution.md`
-
-## Blocker
-
-**2026-12-08T12:21:40.009Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=ff: fan-in-ff-merge:    M server/modules/providers/tests/agy-profile-load-fail-closed.test.ts
-- run_id：wk-prod-anchor
-- session_id：4d5249ff-2f8a-4f8a-b72d-c019e1e375b7

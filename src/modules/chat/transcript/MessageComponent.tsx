@@ -24,6 +24,7 @@ import MessageCopyControl from '@/modules/chat/transcript/MessageCopyControl';
 import MessageSpeakControl from '@/modules/chat/transcript/MessageSpeakControl';
 import { useIsExportingTranscript } from '@/modules/chat-session';
 import { MemoryCitations } from '@/modules/chat/transcript/MemoryCitations';
+import { TranscriptDetails } from '@/modules/chat/transcript/TranscriptDetails';
 import { resolveProviderDescriptor } from '@/shared/constants';
 import type { ReplyItemRenderContext } from '@/modules/chat-transcript';
 import {
@@ -53,6 +54,12 @@ type MessageComponentProps = {
    * Absent when the provider cannot copy a transcript prefix.
    */
   onForkFromMessage?: (message: ChatMessage) => void;
+  /**
+   * Re-sends a message whose turn ended before the provider answered. Present
+   * only on the failed optimistic user row; absent hides the action rather than
+   * drawing one that would do nothing.
+   */
+  onRetryMessage?: (message: ChatMessage) => void;
   /**
    * Whether this row belongs to the turn the session is still writing.
    *
@@ -134,6 +141,39 @@ function collapseToSingleLine(text: string): string {
 }
 
 /**
+ * Whether an error row carries anything machine-readable to disclose. The frame
+ * publishes `code`/`statusCode`/`details` only when the provider had them, so a
+ * plain error row keeps its one line and draws no empty disclosure.
+ */
+function hasErrorMachineFields(message: ChatMessage): boolean {
+  return message.type === 'error'
+    && (message.errorCode !== undefined
+      || message.errorStatusCode !== undefined
+      || (message.errorDetails !== undefined && Object.keys(message.errorDetails).length > 0));
+}
+
+const ERROR_DETAIL_LINE = 'whitespace-pre-wrap break-words font-mono text-xs text-gray-500 dark:text-gray-400';
+
+/** One detail value as a single readable token; structured values as compact JSON. */
+function formatErrorDetailValue(value: unknown): string {
+  if (value === null) return 'null';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  try { return JSON.stringify(value) ?? String(value); } catch { return String(value); }
+}
+
+/** The closed summary: the stable code and, when the provider named it, the failed instrument. */
+function errorDetailsSummary(message: ChatMessage): string {
+  const parts: string[] = [];
+  if (message.errorCode) parts.push(`code=${message.errorCode}`);
+  const mode = message.errorDetails?.mode;
+  if (mode !== undefined) parts.push(`mode=${formatErrorDetailValue(mode)}`);
+  // Only when details came without either a code or a named instrument.
+  if (parts.length === 0) parts.push(`details=${Object.keys(message.errorDetails ?? {}).length}`);
+  return parts.join(' · ');
+}
+
+/**
  * The sentence a divider shows for the trigger behind a turn.
  *
  * Read from the locale at render time rather than kept as prose here: which words
@@ -176,7 +216,7 @@ function readDividerLabel(
  * Rendered by chat's ChatMessagesPane and ToolGroupContainer to draw one
  * transcript entry — user turn, assistant turn, or a tool call and its result.
  */
-const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, showRawParameters, showThinking, selectedProject, provider, onEditMessage, onForkFromMessage, isInFlightTurn, replyItems }: MessageComponentProps) => {
+const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, showRawParameters, showThinking, selectedProject, provider, onEditMessage, onForkFromMessage, onRetryMessage, isInFlightTurn, replyItems }: MessageComponentProps) => {
   const { t } = useTranslation('chat');
   // What this build knows about the message's provider. Absent for an id the
   // table cannot describe (the debug agent's runtime id, an id from a newer
@@ -373,6 +413,41 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                 <span>{formattedTime}</span>
               </div>
             )}
+            {message.sendFailed && (
+              /*
+               * The turn ended before the provider answered. The row stays — a
+               * reload must not turn the failure into an ordinary successful
+               * send — and carries the server's code beside a retry that sends
+               * the same message under the same row id.
+               */
+              <div
+                data-send-failed="true"
+                className="flex flex-wrap items-center justify-end gap-2 rounded-lg border border-red-500/40 bg-red-500/10 px-2.5 py-1.5 text-xs text-red-900 dark:text-red-200"
+              >
+                <span className="font-medium">
+                  {t('message.sendFailed', { defaultValue: 'Send failed' })}
+                </span>
+                {message.sendFailureCode && (
+                  <code data-send-failure-code={message.sendFailureCode} className="font-mono text-[11px]">
+                    {message.sendFailureCode}
+                  </code>
+                )}
+                {message.sendFailureMessage && (
+                  <span className="min-w-0 max-w-[18rem] truncate text-[11px] text-muted-foreground" title={message.sendFailureMessage}>
+                    {message.sendFailureMessage}
+                  </span>
+                )}
+                {onRetryMessage && (
+                  <button
+                    type="button"
+                    onClick={() => onRetryMessage(message)}
+                    className="rounded-md border border-red-500/40 px-2 py-0.5 font-medium transition-colors hover:bg-red-500/20"
+                  >
+                    {t('message.retrySend', { defaultValue: 'Retry' })}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
           {!isGrouped && (
             <div className="hidden h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm text-white sm:flex">
@@ -438,16 +513,16 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
             </span>
           </div>
           {message.compactSummary && (
-            <details className="ml-3.5 mt-0.5">
-              <summary className="cursor-pointer text-xs text-gray-500 hover:text-foreground dark:text-gray-400">
-                {t('chat:misc.compactionSummary', 'full summary')}
-              </summary>
+            <TranscriptDetails
+              className="ml-3.5 mt-0.5"
+              summary={t('chat:misc.compactionSummary', 'full summary')}
+            >
               <div className="mt-1">
                 <Markdown className="prose prose-sm prose-gray max-w-none font-serif dark:prose-invert">
                   {message.compactSummary}
                 </Markdown>
               </div>
-            </details>
+            </TranscriptDetails>
           )}
         </div>
       ) : message.isMonitorCollapse ? (
@@ -482,10 +557,10 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
               </span>
             )}
           </div>
-          <details className="ml-3.5 mt-0.5">
-            <summary className="cursor-pointer text-xs text-gray-500 hover:text-foreground dark:text-gray-400">
-              {t('chat:misc.monitorEvents', 'Monitor events')}
-            </summary>
+          <TranscriptDetails
+            className="ml-3.5 mt-0.5"
+            summary={t('chat:misc.monitorEvents', 'Monitor events')}
+          >
             <ul className="mt-1 space-y-0.5">
               {(message.monitorEvents ?? []).map((event, index) => (
                 <li
@@ -496,7 +571,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                 </li>
               ))}
             </ul>
-          </details>
+          </TranscriptDetails>
         </div>
       ) : message.isTaskNotification ? (
         /*
@@ -695,6 +770,29 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                   );
                 })()}
               </div>
+            )}
+
+            {/* A row that named a code/status/details shows them beside the
+                sentence: the three ACP timeout instruments differ in exactly
+                these fields. A row carrying nothing draws nothing. */}
+            {hasErrorMachineFields(message) && (
+              <TranscriptDetails
+                className="ml-3.5 mt-0.5"
+                dataErrorDetails
+                summary={errorDetailsSummary(message)}
+              >
+                <ul className="mt-1 space-y-0.5">
+                  {message.errorCode !== undefined && (
+                    <li className={ERROR_DETAIL_LINE} data-error-code={message.errorCode}>{`code=${message.errorCode}`}</li>
+                  )}
+                  {message.errorStatusCode !== undefined && (
+                    <li className={ERROR_DETAIL_LINE}>{`statusCode=${message.errorStatusCode}`}</li>
+                  )}
+                  {Object.entries(message.errorDetails ?? {}).map(([key, value]) => (
+                    <li key={key} className={ERROR_DETAIL_LINE}>{`${key}=${formatErrorDetailValue(value)}`}</li>
+                  ))}
+                </ul>
+              </TranscriptDetails>
             )}
 
             {/* Outside the branches on purpose: a provider can cite memory on a

@@ -320,6 +320,14 @@ export function toAgyGatewayModelOptions(
   return options;
 }
 
+/**
+ * Why a profile catalog was invalidated or refreshed. It is a log-only label
+ * (never a secret, never a wire value): the turn-time guard reports
+ * `unknown-model`, the models route reports `user-refresh`, and the window
+ * focus re-read reports `focus`.
+ */
+export type AgyCatalogRefreshReason = 'unknown-model' | 'user-refresh' | 'focus';
+
 export type AgyGatewayCatalogSourceOptions = AgyGatewayProfilesReadOptions & {
   /** Overrides document reading entirely (tests and a future settings-owned source). */
   readProfiles?: () => AgyGatewayProfileDescriptor[];
@@ -334,18 +342,39 @@ export type AgyGatewayCatalogSourceOptions = AgyGatewayProfilesReadOptions & {
   now?: () => number;
   cacheTtlMs?: number;
   failureTtlMs?: number;
+  /** Receives the structured refresh line; no secret ever appears in it. */
+  log?: (line: string) => void;
 };
 
-/** The one read the model adapter needs from this module. */
+/** The one read the model adapter needs from this module, plus cache control. */
 export type AgyGatewayCatalogSource = {
   /** The picker rows for every configured gateway profile, in document order. */
   listGatewayModelOptions(): Promise<ProviderModelOption[]>;
+  /**
+   * Drops one profile's cached catalog (and any discovery still in flight), so
+   * the next read discovers again. Per-profile: another profile's successful
+   * catalog is left untouched.
+   */
+  invalidateProfileCatalog(profileId: string, reason?: AgyCatalogRefreshReason): void;
+  /**
+   * Awaits fresh discovery for one profile (or every configured profile when
+   * `profileId` is omitted) and updates the cache. Refreshing one profile never
+   * drops another profile's successful list.
+   */
+  refreshProfileCatalog(profileId?: string, reason?: AgyCatalogRefreshReason): Promise<void>;
 };
 
 /**
  * Builds the catalog source. Discovery is per profile and cached: a successful
  * catalog for `cacheTtlMs`, a failed one (empty) for `failureTtlMs`, so a
  * settings read does not respawn `agy acp` per request.
+ *
+ * The cache is also controllable per profile: `invalidateProfileCatalog` drops
+ * one profile's entry so the next read rediscovers, and `refreshProfileCatalog`
+ * awaits that rediscovery immediately. Both keep per-profile isolation — a
+ * refresh of one gateway profile never discards another profile's successful
+ * list, which is what lets two profiles advertise the same model id as two
+ * offers.
  */
 export function createAgyGatewayCatalogSource(
   options: AgyGatewayCatalogSourceOptions = {},
@@ -364,32 +393,108 @@ export function createAgyGatewayCatalogSource(
       requestTimeoutMs: options.requestTimeoutMs,
       openConnection: options.openConnection,
     }));
+  const log = options.log ?? ((line: string) => console.info(line));
   // A closure-scoped cache, not module state: one source per adapter instance.
   // The entry holds the RAW discovered models, never shaped picker rows, so a
   // cache hit cannot append the profile suffix twice.
   const cache = new Map<string, { models: AgyDiscoveredModel[] | null; expiresAt: number }>();
+  // Invalidation bumps a per-profile generation. A discovery that was already in
+  // flight captured the OLD generation, so when it settles it must not
+  // repopulate the cache that was just cleared — the caller asked for fresh data.
+  const generations = new Map<string, number>();
+  const inflight = new Map<
+    string,
+    { promise: Promise<AgyDiscoveredModel[] | null>; generation: number }
+  >();
+
+  const generationOf = (profileId: string): number => generations.get(profileId) ?? 0;
+
+  /** One single-flight discovery per profile; concurrent reads share it. */
+  const discoverProfile = (
+    profile: AgyGatewayProfileDescriptor,
+  ): { promise: Promise<AgyDiscoveredModel[] | null>; generation: number } => {
+    const existing = inflight.get(profile.id);
+    if (existing) {
+      return existing;
+    }
+    const generation = generationOf(profile.id);
+    const promise = (async () => {
+      const secret = loadSecret(profile);
+      return secret === null ? null : await discover(profile, secret);
+    })();
+    const entry = { promise, generation };
+    inflight.set(profile.id, entry);
+    void promise.finally(() => {
+      if (inflight.get(profile.id) === entry) {
+        inflight.delete(profile.id);
+      }
+    });
+    return entry;
+  };
+
+  const readProfileModels = async (
+    profile: AgyGatewayProfileDescriptor,
+  ): Promise<AgyDiscoveredModel[] | null> => {
+    const cached = cache.get(profile.id);
+    if (cached && now() < cached.expiresAt) {
+      return cached.models;
+    }
+    const { promise, generation } = discoverProfile(profile);
+    const models = await promise;
+    // Only cache when no invalidation happened while the discovery ran.
+    if (generationOf(profile.id) === generation) {
+      cache.set(profile.id, {
+        models,
+        expiresAt: now() + (models !== null ? cacheTtlMs : failureTtlMs),
+      });
+    }
+    return models;
+  };
+
+  const dropProfile = (profileId: string): void => {
+    generations.set(profileId, generationOf(profileId) + 1);
+    cache.delete(profileId);
+    inflight.delete(profileId);
+  };
 
   return {
     async listGatewayModelOptions(): Promise<ProviderModelOption[]> {
       const entries: AgyGatewayCatalogEntry[] = [];
       for (const profile of readProfiles()) {
-        const cached = cache.get(profile.id);
-        let models: AgyDiscoveredModel[] | null;
-        if (cached && now() < cached.expiresAt) {
-          models = cached.models;
-        } else {
-          const secret = loadSecret(profile);
-          models = secret === null ? null : await discover(profile, secret);
-          cache.set(profile.id, {
-            models,
-            expiresAt: now() + (models !== null ? cacheTtlMs : failureTtlMs),
-          });
-        }
+        const models = await readProfileModels(profile);
         if (models !== null) {
           entries.push({ profile, models });
         }
       }
       return toAgyGatewayModelOptions(entries);
+    },
+
+    invalidateProfileCatalog(
+      profileId: string,
+      reason: AgyCatalogRefreshReason = 'unknown-model',
+    ): void {
+      const id = profileId.trim();
+      if (id === '') {
+        return;
+      }
+      dropProfile(id);
+      log(`[agy] model catalog invalidated profile=${id} reason=${reason}`);
+    },
+
+    async refreshProfileCatalog(
+      profileId?: string,
+      reason: AgyCatalogRefreshReason = 'user-refresh',
+    ): Promise<void> {
+      const targetId = typeof profileId === 'string' ? profileId.trim() : '';
+      const profiles = readProfiles();
+      const targets = targetId === ''
+        ? profiles
+        : profiles.filter((profile) => profile.id === targetId);
+      await Promise.all(targets.map(async (profile) => {
+        dropProfile(profile.id);
+        const models = await readProfileModels(profile);
+        log(`[agy] model catalog refreshed profile=${profile.id} reason=${reason} models=${models?.length ?? 0}`);
+      }));
     },
   };
 }

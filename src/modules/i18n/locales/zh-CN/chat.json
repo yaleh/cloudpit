@@ -20,7 +20,9 @@
     "codex": "Codex",
     "debug": "Debug Agent",
     "opencode": "OpenCode",
-    "agy": "Antigravity"
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy",
+    "dsh": "DeepSeek"
   },
   "tools": {
     "settings": "工具设置",
@@ -87,7 +89,9 @@
       "auto": "Auto Mode",
       "acceptEdits": "编辑模式",
       "bypassPermissions": "无限制模式",
-      "plan": "计划模式"
+      "plan": "计划模式",
+      "dontAsk": "不再询问",
+      "fullAccess": "完全访问"
     },
     "descriptions": {
       "default": "只有受信任的命令（ls、cat、grep、git status 等）自动运行。其他命令将被跳过。可以写入工作区。",
@@ -231,7 +235,9 @@
       "codex": "准备好使用带有 {{model}} 的 Codex。请在下方开始输入您的消息。",
       "opencode": "准备好使用带有 {{model}} 的 OpenCode。请在下方开始输入您的消息。",
       "default": "请在上方选择一个提供者以开始",
-      "agy": "已准备好使用 {{model}} 的 {{provider}}。在下方输入你的消息。"
+      "agy": "已准备好使用 {{model}} 的 {{provider}}。在下方输入你的消息。",
+      "codebuddy": "已准备好使用 {{model}} 的 CodeBuddy。在下方输入你的消息。",
+      "dsh": "已准备好使用 {{model}} 的 DeepSeek。在下方输入你的消息。"
     },
     "pressToSearch": "按 <kbd>{{shortcut}}</kbd> 搜索会话、文件和提交"
   },
@@ -352,14 +358,27 @@
     "voiceUnrecognized": "未识别 — 这一段话没有被转写。",
     "voiceSegmentRetrying": "连接中断，正在重试这段话。",
     "voiceSegmentLostUpstream": "这段话没有送达模型，请重说。",
-    "voiceSegmentLostConnection": "语音连接已关闭，这段话没有发送。"
+    "voiceSegmentLostConnection": "语音连接已关闭，这段话没有发送。",
+    "sendFailed": "发送失败",
+    "retrySend": "重试"
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "切换服务配置？",
+      "description": "该模型运行在「{{profile}}」配置下。切换会关闭当前 Antigravity 进程，并在该配置上重新加载同一段会话；历史记录会保留。",
+      "confirm": "切换配置",
+      "cancel": "取消",
+      "busy": "当前轮次仍在运行，请在本轮结束后再切换配置。"
+    },
     "editing": {
       "title": "正在替换先前的消息",
       "filesNotReverted": "已修改的文件不会被还原",
       "cancel": "取消"
-    }
+    },
+    "modelSelectionPending": "正在应用模型选择…",
+    "modelSelectionFailed": "模型更改未生效，消息未发送。",
+    "modelFallbackNotice": "请求的模型“{{requested}}”在本会话中不可用，正在使用“{{resolved}}”。",
+    "dismissNotice": "关闭提示"
   },
   "export": {
     "trigger": "导出对话",
@@ -432,6 +451,8 @@
       "restart": "重启",
       "close": "关闭常驻进程",
       "copyAddress": "复制地址",
+      "copySendMessageAddress": "复制 agy send_message 地址",
+      "sendMessageCopied": "已复制 agy send_message 地址",
       "copied": "已复制",
       "address": "地址",
       "activeCount": "{{count}} 个活动"
@@ -456,7 +477,12 @@
     "close": "关闭输入目录",
     "handleTitle": "点击开关，拖动移动",
     "empty": "暂无输入",
-    "untitled": "（无文本）"
+    "untitled": "（无文本）",
+    "loading": "正在加载输入…",
+    "error": "无法加载输入。",
+    "retry": "重试",
+    "indexing": "仍在索引本会话的输入…",
+    "pending": "待处理"
   },
   "uiNavigate": {
     "title": "外部客户端请求打开会话",

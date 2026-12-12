@@ -132,6 +132,8 @@ CREATE TABLE IF NOT EXISTS sessions (
     -- \`provider_session_id\` is filled in once the provider announces its own
     -- id mid-run, or equals \`session_id\` for sessions discovered on disk.
     provider_session_id TEXT,
+    -- DSH ownership only; NULL preserves shared/legacy sessions discovered from provider artifacts.
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
     -- The name the user explicitly chose for this session: a rename through
     -- the app. NULL means the user has not named it and the session's name is
     -- whatever \`transcript_name\` holds; readers that show a session's name
@@ -197,6 +199,15 @@ CREATE TABLE IF NOT EXISTS sessions (
     -- sent with one) is what makes every client fall back to the provider
     -- default instead of inventing a choice the user never made.
     permission_mode TEXT,
+    -- Where permission_mode came from: 'explicit' (the user picked it and a
+    -- send recorded it), 'inherited' (a resident launch/restore recorded the
+    -- posture for a session that never stated a mode), or 'legacy' (the row
+    -- predates this column, so its mode's origin is unknown). NULL exactly when
+    -- permission_mode is NULL — there is no origin to state for a mode that was
+    -- never recorded. A reader that would otherwise replay every recorded mode
+    -- as a user choice (and so re-open an Always Ask conversation into per-tool
+    -- approvals) reads this instead of guessing.
+    mode_source TEXT,
     -- How long this session's process is meant to live: 'per-run' (the
     -- default for every provider, and the only value a provider without the
     -- capability can hold) or 'resident' (one process serving many turns).
@@ -370,8 +381,8 @@ CREATE TABLE IF NOT EXISTS superseded_provider_sessions (
     -- stops pointing at it, and "delete this conversation from disk" has to
     -- reach every file the conversation ever lived in.
     jsonl_path TEXT,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (provider_session_id, provider)
+    owner_user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 `;
 

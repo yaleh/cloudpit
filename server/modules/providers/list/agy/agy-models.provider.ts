@@ -10,9 +10,15 @@ import type {
   ProviderModelOption,
   ProviderModelsDefinition,
 } from '@/shared/types.js';
-import { AGY_PREDEFINED_MODELS } from '@/modules/providers/list/agy/host/agy-builtin-models.js';
+import {
+  AGY_PREDEFINED_MODELS,
+  agyStaticCatalogForRoute,
+  resolveAgyStaticModelId,
+  type AgyModelRoute,
+} from '@/modules/providers/list/agy/host/agy-builtin-models.js';
 import {
   createAgyGatewayCatalogSource,
+  type AgyCatalogRefreshReason,
   type AgyGatewayCatalogSource,
 } from '@/modules/providers/list/agy/host/agy-profile-catalog.js';
 import {
@@ -119,7 +125,9 @@ export function filterCustomModels(
   const defaultSurvives = options.some((option) => option.value === catalog.DEFAULT);
   return {
     OPTIONS: options,
-    DEFAULT: defaultSurvives ? catalog.DEFAULT : (options[0]?.value ?? AGY_PREDEFINED_MODELS.DEFAULT),
+    // No fallback id when every row was filtered out: an id the route never
+    // advertised is exactly what `session/set_model` answers -32602 for.
+    DEFAULT: defaultSurvives ? catalog.DEFAULT : (options[0]?.value ?? ''),
   };
 }
 
@@ -155,9 +163,10 @@ export function runAgyModelsCommand(): Promise<string | null> {
  * answers `-32602 Unknown model ID` to `session/set_model` for every custom id;
  * only the removed per-run headless path accepted one. agy 1.5.26's native
  * gateway authentication can list and select gateway models on a SEPARATE
- * route (docs/proposals/agy-provider-integration.md §9), but the shipping app
- * does not implement that route and still launches plain `agy acp`, so this
- * catalog keeps refusing custom settings entries. A settings.json that still
+ * route (docs/proposals/agy-provider-integration.md §9); the shipping app now
+ * resolves that route through a persisted service profile. This catalog still
+ * refuses legacy custom-model settings entries because those are not profile
+ * offers and cannot be selected safely. A settings.json that still
  * carries `customModelsConfig.customModels` (or a projected `agy models` line
  * for one) therefore contributes NO picker row and can never become the
  * default: the catalog filters those entries out and the active-model read
@@ -181,6 +190,16 @@ export class AgyProviderModels implements IProviderModels {
 
   private source: 'live' | 'fallback' = 'fallback';
 
+  /**
+   * Whether the most recent `getSupportedModels()` read could offer any model.
+   *
+   * `catalog-unavailable` is the fail-closed reading: the official route's
+   * discovery failed (there is no official static capture) and no configured
+   * gateway profile offered a catalog, so the picker must show "catalog
+   * unavailable" rather than a fabricated id.
+   */
+  private availability: 'available' | 'catalog-unavailable' = 'available';
+
   constructor(dependencies: AgyProviderModelsDependencies = {}) {
     this.listModels = dependencies.listModels ?? runAgyModelsCommand;
     this.now = dependencies.now ?? Date.now;
@@ -198,6 +217,17 @@ export class AgyProviderModels implements IProviderModels {
   }
 
   /**
+   * Whether the picker has any model it can honestly offer.
+   *
+   * `catalog-unavailable` means the official route's discovery failed and no
+   * gateway profile offered a catalog; the picker renders an empty list rather
+   * than serving ids the live session would refuse.
+   */
+  catalogStatus(): 'available' | 'catalog-unavailable' {
+    return this.availability;
+  }
+
+  /**
    * The catalog the picker shows: the CLI's own built-in list, with any
    * custom-model entry filtered out, plus one distinct offer block per
    * configured gateway profile.
@@ -211,18 +241,33 @@ export class AgyProviderModels implements IProviderModels {
    * configured service while two profiles advertising the same model id remain
    * two offers. A profile whose catalog cannot be discovered contributes no
    * row at all — a freeform/guessed gateway model is never offered.
+   *
+   * THE STATIC FALLBACK IS ROUTE-SCOPED. The measured table's provenance is the
+   * GATEWAY route; the official OAuth route has no capture, so when `agy models`
+   * fails there is no official row to serve. The picker therefore answers only
+   * the gateway profiles' live offers — and, when there are none either, an
+   * EMPTY catalog with `catalogStatus() === 'catalog-unavailable'`. It never
+   * lends the gateway ids to the official route, which is the defect
+   * `agy-route-aware-model-fallback` fixes.
    */
   async getSupportedModels(): Promise<ProviderModelsDefinition> {
     const base = await this.baseCatalog();
     const customIds = await this.readCustomModelIds();
     const official = filterCustomModels(base, customIds);
     const gatewayOptions = await this.gatewayCatalog.listGatewayModelOptions();
-    if (gatewayOptions.length === 0) {
-      return official;
+    const options = [...official.OPTIONS, ...gatewayOptions];
+    if (options.length === 0) {
+      this.availability = 'catalog-unavailable';
+      console.warn(
+        '[agy] model catalog unavailable: official discovery failed and no gateway '
+          + 'profile offered a catalog; the picker serves no model rather than an unverified id',
+      );
+      return { OPTIONS: [], DEFAULT: '' };
     }
+    this.availability = 'available';
     return {
-      OPTIONS: [...official.OPTIONS, ...gatewayOptions],
-      DEFAULT: official.DEFAULT,
+      OPTIONS: options,
+      DEFAULT: official.DEFAULT || (gatewayOptions[0]?.value ?? ''),
     };
   }
 
@@ -262,30 +307,78 @@ export class AgyProviderModels implements IProviderModels {
 
   /**
    * The built-in model id a resident turn may select: the requested id when the
-   * current catalog advertises it, else the catalog default.
+   * current catalog advertises it, else the catalog default — or null when the
+   * route has no verified static table.
    *
    * Synchronous on purpose: the resident host driver reads this before writing
    * `session/set_model`, and a custom/legacy id must become a warning-and-default
    * instead of an ACP `Unknown model ID` failing the turn. The cache is read
-   * without triggering discovery; an unread catalog answers from the measured
-   * fallback, which is the same list the CLI was measured against.
+   * without triggering discovery. An unread/empty catalog answers from the
+   * route-scoped static table: the gateway route normalizes onto
+   * `gemini-4-hydrogen`, the official route answers null (fail closed) because
+   * its ids were measured on the other route and `session/set_model` refuses
+   * them. A null answer means "keep the session's current model".
    */
-  resolveBuiltinModelId(requested: string): string {
-    const catalog = this.cached?.models ?? AGY_PREDEFINED_MODELS;
+  resolveBuiltinModelId(
+    requested: string,
+    route: AgyModelRoute = 'official',
+  ): string | null {
+    const catalog = this.cached?.models;
+    if (catalog === undefined) {
+      return resolveAgyStaticModelId(requested, route);
+    }
+    if (catalog.OPTIONS.length === 0) {
+      // The discovery-failure / empty catalog is the official-route fail-closed
+      // state; there is no id this route can verify.
+      return null;
+    }
     return catalog.OPTIONS.some((option) => option.value === requested)
       ? requested
       : catalog.DEFAULT;
   }
 
   /** Whether `requested` is a built-in id the current catalog advertises. */
-  isBuiltinModelId(requested: string): boolean {
-    const catalog = this.cached?.models ?? AGY_PREDEFINED_MODELS;
+  isBuiltinModelId(requested: string, route: AgyModelRoute = 'official'): boolean {
+    const catalog = this.cached?.models ?? agyStaticCatalogForRoute(route);
     return catalog.OPTIONS.some((option) => option.value === requested);
   }
 
+  /**
+   * Drops one gateway profile's cached catalog so the next picker read
+   * rediscovers it.
+   *
+   * Wired to the turn-time guard: when the live ACP session does not advertise
+   * the requested id, the picker must stop serving the stale list without
+   * waiting out the five-minute TTL. A null/blank profile (the implicit Google
+   * Official route) has no per-profile cache to drop, so it is a no-op.
+   */
+  invalidateProfileCatalog(
+    profileId: string | null | undefined,
+    reason: AgyCatalogRefreshReason = 'unknown-model',
+  ): void {
+    const id = typeof profileId === 'string' ? profileId.trim() : '';
+    if (id === '') {
+      return;
+    }
+    this.gatewayCatalog.invalidateProfileCatalog(id, reason);
+  }
+
+  /**
+   * Awaits a fresh discovery for one gateway profile (or every configured
+   * profile when `profileId` is omitted) and updates the cache, so the models
+   * route can answer the just-discovered list. Per-profile isolation lives in
+   * the catalog source: refreshing one profile never drops another's catalog.
+   */
+  async refreshProfileCatalog(
+    profileId?: string | null,
+    reason: AgyCatalogRefreshReason = 'user-refresh',
+  ): Promise<void> {
+    const id = typeof profileId === 'string' ? profileId.trim() : '';
+    await this.gatewayCatalog.refreshProfileCatalog(id === '' ? undefined : id, reason);
+  }
+
   /** The CLI-discovered catalog (or the measured fallback), cached for `CATALOG_TTL_MS`. */
-  private async baseCatalog(): Promise<ProviderModelsDefinition> {
-    if (this.cached && this.now() < this.cached.expiresAt) {
+  private async baseCatalog(): Promise<ProviderModelsDefinition> {    if (this.cached && this.now() < this.cached.expiresAt) {
       this.source = this.cached.source;
       return this.cached.models;
     }
@@ -371,13 +464,18 @@ export class AgyProviderModels implements IProviderModels {
 
     const discovered = stdout ? parseAgyModelsOutput(stdout) : null;
     if (!discovered) {
+      // The static table's provenance is the GATEWAY route, so it is never the
+      // official route's fallback: that route answers an empty catalog (and
+      // `catalogStatus()` reports `catalog-unavailable`) rather than lending out
+      // ids its `session/set_model` refuses with -32602.
+      const fallback = agyStaticCatalogForRoute('official');
       this.source = 'fallback';
       this.cached = {
-        models: AGY_PREDEFINED_MODELS,
+        models: fallback,
         expiresAt: this.now() + CATALOG_FAILURE_TTL_MS,
         source: 'fallback',
       };
-      return AGY_PREDEFINED_MODELS;
+      return fallback;
     }
 
     this.source = 'live';

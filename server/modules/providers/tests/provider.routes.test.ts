@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,9 +8,20 @@ import test from 'node:test';
 
 import express, { type NextFunction, type Request, type Response } from 'express';
 
-import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
-import { providerModelsService } from '@/modules/providers/index.js';
+import {
+  closeConnection,
+  initializeDatabase,
+  sessionProfileBindingDb,
+  sessionsDb,
+} from '@/modules/database/index.js';
+import { providerModelsService, providerRegistry } from '@/modules/providers/index.js';
+import { toAgyGatewayModelOptions } from '@/modules/providers/agy/agy-profile-model-catalog.js';
+import { readAgyAvailableCommandsUnion } from '@/modules/providers/list/agy/host/agy-resident-state.js';
 import providerRouter from '@/modules/providers/provider.routes.js';
+import type { ApprovalSessionDigest } from '@/modules/providers/shared/base/approval-digest.js';
+import { installProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
+import type { IProvider } from '@/shared/interfaces.js';
+import type { ProviderModelsDefinition } from '@/shared/types.js';
 import { AppError } from '@/shared/utils.js';
 
 async function withProviderServer(
@@ -372,4 +383,471 @@ test('model routes expose immutable defaults and full custom model CRUD', async 
       false,
     );
   });
+});
+
+test('the commands route serves the provider facet, narrows by session, and answers empty when absent', async () => {
+  const readings = [
+    {
+      appSessionId: 'session-a',
+      commands: [
+        { name: 'goal', description: 'Run until done.' },
+        { name: 'swarm', description: 'Run a swarm.' },
+      ],
+    },
+    {
+      appSessionId: 'session-b',
+      commands: [
+        { name: 'goal', description: 'Run until done.' },
+        { name: 'browser', description: 'Invoke the browser agent.' },
+      ],
+    },
+  ];
+  // The real merge the agy provider mounts: union de-duplicated by name, or one
+  // session's list when `sessionId` is given.
+  const agyProvider = {
+    id: 'agy',
+    commands: {
+      listCommands: (options?: { sessionId?: string }) =>
+        Promise.resolve(readAgyAvailableCommandsUnion(readings, options?.sessionId)),
+    },
+  } as unknown as IProvider;
+  // A provider with no `commands` facet is the ordinary shape (skills are read
+  // from disk); its route must answer an empty list, not an error.
+  const claudeProvider = { id: 'claude' } as unknown as IProvider;
+
+  installProviderRegistryPort({
+    listProviders: () => [agyProvider, claudeProvider],
+    resolveProvider: (id) => {
+      if (id === 'agy') return agyProvider;
+      if (id === 'claude') return claudeProvider;
+      throw new AppError(`Unsupported provider "${id}".`, {
+        code: 'UNSUPPORTED_PROVIDER',
+        statusCode: 400,
+      });
+    },
+  });
+
+  try {
+    await withProviderServer(async (baseUrl) => {
+      const allResponse = await fetch(`${baseUrl}/api/providers/agy/commands`);
+      const allPayload = await allResponse.json() as {
+        success: boolean;
+        data: { provider: string; commands: Array<{ name: string; description?: string }> };
+      };
+      assert.equal(allResponse.status, 200);
+      assert.equal(allPayload.success, true);
+      assert.equal(allPayload.data.provider, 'agy');
+      assert.deepEqual(
+        allPayload.data.commands.map((command) => command.name),
+        ['goal', 'swarm', 'browser'],
+        'without a session id the route answers the name-deduplicated union',
+      );
+
+      const sessionResponse = await fetch(
+        `${baseUrl}/api/providers/agy/commands?sessionId=session-a`,
+      );
+      const sessionPayload = await sessionResponse.json() as {
+        data: { commands: Array<{ name: string }> };
+      };
+      assert.equal(sessionResponse.status, 200);
+      assert.deepEqual(
+        sessionPayload.data.commands.map((command) => command.name),
+        ['goal', 'swarm'],
+        'a session id narrows the answer to that resident session',
+      );
+
+      const absentResponse = await fetch(`${baseUrl}/api/providers/claude/commands`);
+      const absentPayload = await absentResponse.json() as {
+        success: boolean;
+        data: { provider: string; commands: unknown[] };
+      };
+      assert.equal(absentResponse.status, 200);
+      assert.equal(absentPayload.success, true);
+      assert.equal(absentPayload.data.provider, 'claude');
+      assert.deepEqual(absentPayload.data.commands, [], 'a provider without the facet answers an empty list');
+    });
+  } finally {
+    installProviderRegistryPort(providerRegistry);
+  }
+});
+
+test('the active-model answer reports a stale agy pair and suggests a same-profile model', async () => {  const gatewayMain = {
+    id: 'gateway-main',
+    label: 'Gateway Main',
+    baseUrl: 'https://gateway-main.example/v1',
+    wireProtocol: 'openai',
+    secretFile: '/tmp/agy/main.key',
+  };
+  const catalog: ProviderModelsDefinition = {
+    OPTIONS: [
+      { value: 'gemini-4-hydrogen-high', label: 'Gemini 4 Hydrogen (High)' },
+      ...toAgyGatewayModelOptions([
+        { profile: gatewayMain, models: [{ value: 'v4.1flash', label: 'V4.1 Flash' }] },
+      ]),
+    ],
+    DEFAULT: 'gemini-4-hydrogen-high',
+  };
+  const installAgyProvider = (getSupportedModels: () => Promise<ProviderModelsDefinition>): void => {
+    const agyProvider = {
+      id: 'agy',
+      models: {
+        getSupportedModels,
+        getCurrentActiveModel: async () => ({ model: 'v4.1flash' }),
+      },
+      hostDriver: {
+        readModelSelectionHint: () => ({ modelId: 'v4.1flash', availableModels: [{ id: 'v4.1flash' }] }),
+      },
+    } as unknown as IProvider;
+    installProviderRegistryPort({
+      listProviders: () => [agyProvider],
+      resolveProvider: (id) => {
+        if (id === 'agy') {
+          return agyProvider;
+        }
+        throw new AppError(`Unsupported provider "${id}".`, {
+          code: 'UNSUPPORTED_PROVIDER',
+          statusCode: 400,
+        });
+      },
+    });
+  };
+
+  try {
+    await withProviderServer(async (baseUrl, workspacePath) => {
+      sessionsDb.createAppSession('agy-valid-pair', 'agy', workspacePath, 'Valid', { model: 'v4.1flash' });
+      sessionProfileBindingDb.write('agy-valid-pair', {
+        model: 'v4.1flash',
+        serviceProfileId: 'gateway-main',
+      });
+      sessionsDb.createAppSession('agy-invalid-pair', 'agy', workspacePath, 'Invalid', {
+        model: 'gemini-4-hydrogen-high',
+      });
+      sessionProfileBindingDb.write('agy-invalid-pair', {
+        model: 'gemini-4-hydrogen-high',
+        serviceProfileId: 'gateway-main',
+      });
+
+      installAgyProvider(async () => catalog);
+
+      const read = async (sessionId: string) => {
+        const response = await fetch(
+          `${baseUrl}/api/providers/agy/sessions/${sessionId}/active-model`,
+        );
+        assert.equal(response.status, 200);
+        return (await response.json()) as {
+          data: {
+            model: string;
+            serviceProfileId?: string;
+            modelSelectionProblem: {
+              status: string;
+              code: string;
+              serviceProfileId: string;
+              supportedModels: string[];
+            } | null;
+            suggestedModel: string | null;
+          };
+        };
+      };
+
+      const valid = await read('agy-valid-pair');
+      assert.equal(valid.data.model, 'v4.1flash');
+      assert.equal(valid.data.serviceProfileId, 'gateway-main');
+      assert.equal(valid.data.modelSelectionProblem, null, 'a valid pair carries no problem');
+      assert.equal(valid.data.suggestedModel, null);
+
+      const invalid = await read('agy-invalid-pair');
+      assert.equal(invalid.data.modelSelectionProblem?.status, 'invalid');
+      assert.equal(invalid.data.modelSelectionProblem?.code, 'AGY_MODEL_NOT_ADVERTISED');
+      assert.equal(invalid.data.modelSelectionProblem?.serviceProfileId, 'gateway-main');
+      assert.deepEqual(invalid.data.modelSelectionProblem?.supportedModels, ['v4.1flash']);
+      assert.equal(invalid.data.suggestedModel, 'v4.1flash');
+      assert.equal(
+        sessionProfileBindingDb.read('agy-invalid-pair')?.model,
+        'gemini-4-hydrogen-high',
+        'the read side never rewrites the row',
+      );
+
+      installAgyProvider(async () => {
+        throw new Error('catalog discovery failed');
+      });
+      const unverified = await read('agy-invalid-pair');
+      assert.equal(unverified.data.modelSelectionProblem?.status, 'unverified');
+      assert.equal(unverified.data.modelSelectionProblem?.code, 'AGY_MODEL_CATALOG_UNAVAILABLE');
+      assert.equal(unverified.data.suggestedModel, null);
+      assert.equal(sessionProfileBindingDb.read('agy-invalid-pair')?.model, 'gemini-4-hydrogen-high');
+    });
+  } finally {
+    installProviderRegistryPort(providerRegistry);
+  }
+});
+
+test('GET /api/providers/agy/models?refresh=1 forces discovery while a normal read uses the cache', async () => {
+  const oldCatalog: ProviderModelsDefinition = {
+    OPTIONS: [{ value: 'old-model', label: 'Old Model' }],
+    DEFAULT: 'old-model',
+  };
+  const newCatalog: ProviderModelsDefinition = {
+    OPTIONS: [{ value: 'new-model', label: 'New Model' }],
+    DEFAULT: 'new-model',
+  };
+  let current = oldCatalog;
+  let refreshCalls = 0;
+  const refreshArgs: Array<{ profileId?: string; reason?: string }> = [];
+
+  // The adapter's own cache is doubled by the mutable `current` list: a normal
+  // read serves it, `refreshCatalog` replaces it with the rediscovered list.
+  const agyProvider = {
+    id: 'agy',
+    models: {
+      getSupportedModels: async () => current,
+      getCurrentActiveModel: async () => ({ model: current.DEFAULT }),
+      refreshCatalog: async (profileId?: string, reason?: string) => {
+        refreshCalls += 1;
+        refreshArgs.push({ profileId, reason });
+        current = newCatalog;
+      },
+    },
+  } as unknown as IProvider;
+
+  try {
+    await withProviderServer(async (baseUrl) => {
+      installProviderRegistryPort({
+        listProviders: () => [agyProvider],
+        resolveProvider: (id) => {
+          if (id === 'agy') {
+            return agyProvider;
+          }
+          throw new AppError(`Unsupported provider "${id}".`, {
+            code: 'UNSUPPORTED_PROVIDER',
+            statusCode: 400,
+          });
+        },
+      });
+
+      const readModels = async (queryString: string): Promise<string[]> => {
+        const response = await fetch(`${baseUrl}/api/providers/agy/models${queryString}`);
+        const text = await response.text();
+        assert.equal(response.status, 200, text);
+        const payload = JSON.parse(text) as {
+          data: { models: ProviderModelsDefinition };
+        };
+        return payload.data.models.OPTIONS.map((option) => option.value);
+      };
+
+      assert.deepEqual(await readModels(''), ['old-model'], 'a normal read serves the cached list');
+      assert.equal(refreshCalls, 0, 'a normal read does not force discovery');
+
+      assert.deepEqual(
+        await readModels('?refresh=1&profile=gateway-main&reason=user-refresh'),
+        ['new-model'],
+        '?refresh=1 answers the rediscovered list',
+      );
+      assert.equal(refreshCalls, 1, '?refresh=1 forces exactly one discovery');
+      assert.deepEqual(
+        refreshArgs[0],
+        { profileId: 'gateway-main', reason: 'user-refresh' },
+        'the profile and reason reach the adapter',
+      );
+
+      assert.deepEqual(
+        await readModels(''),
+        ['new-model'],
+        'a later normal read serves the refreshed list from cache',
+      );
+      assert.equal(refreshCalls, 1, 'a normal read after the refresh uses the cache');
+    });
+  } finally {
+    installProviderRegistryPort(providerRegistry);
+  }
+});
+
+test('codebuddy MCP routes merge user+project+local and keep per-scope writes isolated', async () => {
+  await withProviderServer(async (baseUrl, workspacePath) => {
+    const previousHome = process.env.HOME;
+    const sandboxHome = await mkdtemp(path.join(os.tmpdir(), 'codebuddy-routes-home-'));
+    process.env.HOME = sandboxHome;
+    try {
+      await mkdir(workspacePath, { recursive: true });
+      const userConfigPath = path.join(sandboxHome, '.codebuddy', '.mcp.json');
+      const projectConfigPath = path.join(workspacePath, '.mcp.json');
+      const localConfigPath = path.join(sandboxHome, '.codebuddy.json');
+      await mkdir(path.dirname(userConfigPath), { recursive: true });
+      await writeFile(userConfigPath, `${JSON.stringify({
+        mcpServers: { shared: { type: 'stdio', command: 'node', print: true } },
+        disabledMcpServers: [],
+      }, null, 2)}\n`);
+      await writeFile(projectConfigPath, `${JSON.stringify({
+        mcpServers: { shared: { type: 'stdio', command: 'node', print: true } },
+        disabledMcpServers: [],
+      }, null, 2)}\n`);
+      await writeFile(localConfigPath, `${JSON.stringify({
+        projects: {
+          [path.resolve(workspacePath)]: {
+            mcpServers: { shared: { type: 'http', url: 'https://local.test/mcp' } },
+            disabledMcpServers: ['off'],
+          },
+        },
+      }, null, 2)}\n`);
+
+      const query = `?workspacePath=${encodeURIComponent(workspacePath)}`;
+      const readScopes = async (): Promise<Record<string, Array<{ name: string; scope: string; transport: string }>>> => {
+        const response = await fetch(`${baseUrl}/api/providers/codebuddy/mcp/servers${query}`);
+        const text = await response.text();
+        assert.equal(response.status, 200, text);
+        const payload = JSON.parse(text) as {
+          data: { scopes: Record<string, Array<{ name: string; scope: string; transport: string }>> };
+        };
+        return payload.data.scopes;
+      };
+
+      // The same server name lives in three scopes and each row keeps its own
+      // scope label (a merge must not collapse names).
+      let scopes = await readScopes();
+      assert.deepEqual(scopes.user.map((server) => [server.name, server.scope]), [['shared', 'user']]);
+      assert.deepEqual(scopes.project.map((server) => [server.name, server.scope]), [['shared', 'project']]);
+      assert.deepEqual(scopes.local.map((server) => [server.name, server.scope, server.transport]), [
+        ['shared', 'local', 'http'],
+      ]);
+
+      const upsert = async (body: Record<string, unknown>): Promise<void> => {
+        const response = await fetch(`${baseUrl}/api/providers/codebuddy/mcp/servers`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ workspacePath, ...body }),
+        });
+        const text = await response.text();
+        assert.equal(response.status, 201, text);
+      };
+      const remove = async (name: string, scope: string): Promise<void> => {
+        const response = await fetch(
+          `${baseUrl}/api/providers/codebuddy/mcp/servers/${encodeURIComponent(name)}?scope=${scope}&workspacePath=${encodeURIComponent(workspacePath)}`,
+          { method: 'DELETE' },
+        );
+        const text = await response.text();
+        assert.equal(response.status, 200, text);
+      };
+
+      await upsert({ name: 'project-only', scope: 'project', transport: 'stdio', command: 'node' });
+      scopes = await readScopes();
+      assert.ok(scopes.project.some((server) => server.name === 'project-only'));
+      assert.ok(scopes.user.every((server) => server.name !== 'project-only'), 'a project upsert must not leak into user');
+      assert.ok(scopes.local.every((server) => server.name !== 'project-only'), 'a project upsert must not leak into local');
+
+      await remove('project-only', 'project');
+      scopes = await readScopes();
+      assert.ok(scopes.project.every((server) => server.name !== 'project-only'));
+      assert.deepEqual(scopes.user.map((server) => server.name), ['shared']);
+      assert.deepEqual(scopes.local.map((server) => server.name), ['shared']);
+      const projectOnDisk = JSON.parse(await readFile(projectConfigPath, 'utf8')) as { mcpServers: Record<string, unknown> };
+      assert.deepEqual(Object.keys(projectOnDisk.mcpServers), ['shared'], 'only the project file changed');
+      const localOnDisk = JSON.parse(await readFile(localConfigPath, 'utf8')) as {
+        projects: Record<string, { disabledMcpServers: string[] }>;
+      };
+      assert.deepEqual(localOnDisk.projects[path.resolve(workspacePath)].disabledMcpServers, ['off']);
+    } finally {
+      if (previousHome === undefined) {
+        delete process.env.HOME;
+      } else {
+        process.env.HOME = previousHome;
+      }
+      await rm(sandboxHome, { recursive: true, force: true });
+    }
+  });
+});
+
+/**
+ * The approvals read surface: one envelope, per-session rows, an optional
+ * `sessionId` narrowing, and an empty structure — never an error — for a
+ * provider that mounts no digest facet. The fake registry is installed only
+ * for this criterion and restored to the real one afterwards, the same
+ * pattern the commands-facet arm above uses.
+ */
+test('the approvals route answers per-session digests and an empty structure', async () => {
+  const digestA: ApprovalSessionDigest = {
+    sessionId: 'approval-session-a',
+    provider: 'codebuddy',
+    pending: 2,
+    decided: 3,
+    decidedBy: { client: 2, unattended: 1, timeout: 0, cancelled: 0, view_image_policy: 0 },
+    lastDecidedAt: 1_767_000_000_000,
+    retainedLimit: 50,
+  };
+  const digestB: ApprovalSessionDigest = {
+    sessionId: 'approval-session-b',
+    provider: 'codebuddy',
+    pending: 0,
+    decided: 1,
+    decidedBy: { client: 0, unattended: 0, timeout: 0, cancelled: 0, view_image_policy: 1 },
+    lastDecidedAt: 1_767_000_000_100,
+    retainedLimit: 50,
+  };
+  const codebuddyProvider = {
+    id: 'codebuddy',
+    hostDriver: { permissions: { approvalDigests: () => [digestA, digestB] } },
+  } as unknown as IProvider;
+  // A provider whose host driver mounts no permission facet: the ordinary shape
+  // for every provider that does not keep approval state.
+  const claudeProvider = { id: 'claude' } as unknown as IProvider;
+
+  installProviderRegistryPort({
+    listProviders: () => [codebuddyProvider, claudeProvider],
+    resolveProvider: (id) => {
+      if (id === 'codebuddy') return codebuddyProvider;
+      if (id === 'claude') return claudeProvider;
+      throw new AppError(`Unsupported provider "${id}".`, {
+        code: 'UNSUPPORTED_PROVIDER',
+        statusCode: 400,
+      });
+    },
+  });
+
+  try {
+    await withProviderServer(async (baseUrl) => {
+      const all = await fetch(`${baseUrl}/api/providers/codebuddy/approvals`);
+      const allPayload = await all.json() as {
+        success: boolean;
+        data: { sessions: ApprovalSessionDigest[] };
+      };
+      assert.equal(all.status, 200);
+      assert.equal(allPayload.success, true);
+      assert.deepEqual(allPayload.data.sessions, [digestA, digestB], 'one row per session, verbatim');
+
+      const narrowed = await fetch(
+        `${baseUrl}/api/providers/codebuddy/approvals?sessionId=approval-session-b`,
+      );
+      const narrowedPayload = await narrowed.json() as {
+        success: boolean;
+        data: { sessions: ApprovalSessionDigest[] };
+      };
+      assert.equal(narrowed.status, 200);
+      assert.equal(narrowedPayload.success, true);
+      assert.deepEqual(narrowedPayload.data.sessions, [digestB], '?sessionId= narrows to that session');
+
+      const quiet = await fetch(
+        `${baseUrl}/api/providers/codebuddy/approvals?sessionId=approval-session-never-seen`,
+      );
+      const quietPayload = await quiet.json() as {
+        success: boolean;
+        data: { sessions: ApprovalSessionDigest[] };
+      };
+      assert.equal(quiet.status, 200);
+      assert.equal(quietPayload.success, true);
+      assert.deepEqual(quietPayload.data.sessions, [], 'no reading is an empty structure, not an error');
+
+      const noFacet = await fetch(`${baseUrl}/api/providers/claude/approvals`);
+      const noFacetPayload = await noFacet.json() as {
+        success: boolean;
+        data: { sessions: ApprovalSessionDigest[] };
+      };
+      assert.equal(noFacet.status, 200);
+      assert.equal(noFacetPayload.success, true);
+      assert.deepEqual(
+        noFacetPayload.data.sessions,
+        [],
+        'a provider without the facet answers an empty list rather than an error',
+      );
+    });
+  } finally {
+    installProviderRegistryPort(providerRegistry);
+  }
 });

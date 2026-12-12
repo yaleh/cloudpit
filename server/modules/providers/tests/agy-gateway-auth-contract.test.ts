@@ -348,8 +348,8 @@ test('(e) the resident-only capability row is independent of the native gateway 
   );
   assert.deepEqual(providerCapabilitiesService.resolveLifecycleModes('agy'), ['resident']);
 
-  // The declaration must not smuggle the native capability into the provider
-  // row while the app still launches plain `agy acp`.
+  // Gateway model offers and process permission policy stay outside the
+  // provider capability row: they do not change resident lifecycle semantics.
   const declaration = JSON.stringify(row);
   assert.equal(declaration.includes('gateway'), false);
   assert.equal(declaration.includes('v4.1flash'), false);
@@ -369,7 +369,10 @@ test('(f) the contract document records the 1.5.26 native evidence and no blanke
   );
   assert.match(document, /service-specific/, 'the resulting catalog must be named as service-specific');
   assert.match(document, /session\/load/, 'the cross-profile restore evidence must be recorded');
-  assert.match(document, /shipping app 未实现/, 'the document must not claim the app implements this');
+  assert.match(document, /shipping app implements named gateway profiles/);
+  assert.match(document, /不再用 `agy acp --dangerously-skip-permissions` 启动/);
+  assert.match(document, /session\/set_mode/, 'the resident mode policy must be documented');
+  assert.match(document, /AGY_ACP_PROMPT_TIMEOUT_MS/);
   assert.match(document, /lifecycleModes: \["resident"\]/, 'the resident-only decision must stay explicit');
   assert.match(document, /v4\.1flash/, 'the measured gateway model id must appear');
 

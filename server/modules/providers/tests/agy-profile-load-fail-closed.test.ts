@@ -17,7 +17,10 @@
  *       guessed gateway;
  *   (d) a failing `session/load` surfaces the error, keeps the original
  *       provider session id and never issues `session/new`;
- *   (e) an unknown gateway model fails the turn closed;
+ *   (e) an unadvertised gateway model falls back to the session's own current
+ *       model (a visible `model_fallback` frame, never the official built-in)
+ *       and the turn still prompts, because the live advertised list is the
+ *       authority at dispatch time;
  *   (f) a CROSS-PROFILE restore (the row's persisted profile did not change, its
  *       provider conversation did) fails closed exactly like (d): the measured
  *       `-32002` surfaces, `session/new` is never issued and the app session
@@ -262,6 +265,9 @@ function createGatewayCatalogAgent(): ReturnType<typeof createFailingLoadAgent> 
             reply(frame.id, {});
             return;
           }
+          case 'session/prompt':
+            reply(frame.id, { stopReason: 'end_turn' });
+            return;
           case 'session/close':
             reply(frame.id, {});
             return;
@@ -416,7 +422,7 @@ test('(d) a failing session/load surfaces and never becomes session/new', async 
       'the load failure must surface as the turn\'s error',
     );
 
-    assert.deepEqual(agent.methods(), ['initialize', 'session/load']);
+    assert.deepEqual(agent.methods(), ['initialize', 'authenticate', 'session/load']);
     assert.equal(agent.methods().includes('session/new'), false, 'no fresh conversation may be opened');
     assert.equal(
       writer.frames.some((frame) => frame.kind === 'session_created'),
@@ -492,7 +498,7 @@ test('(f) a failed cross-profile restore surfaces -32002, keeps the id, opens no
   }
 });
 
-test('(e) an unknown gateway model fails the turn closed; the session id survives', async () => {
+test('(e) an unadvertised gateway model falls back to the session\'s current model; the session id survives', async () => {
   const agent = createGatewayCatalogAgent();
   const driver = new AgyHostDriver({
     launch: {
@@ -511,37 +517,35 @@ test('(e) an unknown gateway model fails the turn closed; the session id survive
     await driver.startHost(host, createSink());
     await driver.bind(host, [...host.bindings.values()][0]);
 
-    await assert.rejects(
-      () => driver.run(
-        'agy-unknown-model',
-        { command: 'Say exactly: AGY_UNKNOWN_MODEL', options: { cwd: '/tmp', model: 'bogus-model' } },
-        writer,
-        createContext(),
-      ),
-      (error: unknown) => /Unknown model ID: bogus-model/.test(String((error as Error).message)),
-      'an id the profile catalog does not advertise must fail the turn, not be remapped',
+    await driver.run(
+      'agy-unknown-model',
+      { command: 'Say exactly: AGY_UNKNOWN_MODEL', options: { cwd: '/tmp', model: 'bogus-model' } },
+      writer,
+      createContext(),
     );
 
+    // The live advertised list is the authority: `bogus-model` is not on it, so
+    // it never reaches `session/set_model`. The session already runs the
+    // profile's own current model, which is where the turn falls back to.
     assert.deepEqual(
       agent.methods(),
-      ['initialize', 'authenticate', 'session/new', 'session/set_model'],
-      'the refusal happens at set_model, before any prompt',
+      ['initialize', 'authenticate', 'session/new', 'session/prompt'],
+      'an unadvertised id is not handed to set_model; the prompt still runs',
     );
-    assert.equal(
-      agent.methods().includes('session/prompt'),
-      false,
-      'no prompt may run under a model the profile did not accept',
+    const warning = writer.frames.find(
+      (frame) => frame.kind === 'status' && frame.status === 'model_fallback',
     );
-    assert.equal(
-      writer.frames.some((frame) => frame.kind === 'model_fallback'),
-      false,
+    assert.ok(warning, 'the substitution must be a visible warning');
+    assert.equal(warning.requestedModel, 'bogus-model');
+    assert.equal(warning.resolvedModel, 'v4.1flash', 'the fallback is the gateway\'s own current model');
+    assert.notEqual(
+      warning.resolvedModel,
+      'gemini-4-hydrogen-high',
       'a gateway model is never silently remapped to the official built-in',
     );
-    assert.equal(
-      driver.readSession('agy-unknown-model').sessionId,
-      'gateway-created-session',
-      'the created conversation id is preserved for the next attempt',
-    );
+    const reading = driver.readSession('agy-unknown-model');
+    assert.equal(reading.sessionId, 'gateway-created-session', 'the created conversation id is preserved');
+    assert.equal(reading.modelId, 'v4.1flash', 'the session runs the gateway current model');
   } finally {
     await driver.closeHost(host, 'user');
   }

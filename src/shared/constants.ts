@@ -12,6 +12,7 @@ import {
 import type { ComponentType } from 'react';
 
 import type {
+  ApprovalDecisionChannel,
   FileStatusCode,
   LLMProvider,
   McpProvider,
@@ -42,6 +43,8 @@ export type UserPreferences = {
   codexPermissions: unknown;
   opencodePermissions: unknown;
   agyPermissions: unknown;
+  codebuddyPermissions: unknown;
+  dshPermissions: unknown;
   codeEditorSettings: unknown;
   uiPreferences: unknown;
   selectedProvider: string;
@@ -170,6 +173,8 @@ export const MCP_PROVIDER_NAMES: Record<McpProvider, string> = {
   codex: 'Codex',
   opencode: 'OpenCode',
   agy: 'Antigravity',
+  codebuddy: 'CodeBuddy',
+  dsh: 'DeepSeek',
 };
 
 /** Scopes each provider can install an MCP server into; drives the scope selector and validation. */
@@ -181,6 +186,15 @@ export const MCP_SUPPORTED_SCOPES: Record<McpProvider, McpScope[]> = {
   // agy reads only the user-level `~/.gemini/config/mcp_config.json`; a project
   // scope would be a write no agy process picks up.
   agy: ['user'],
+  // Only the user scope is mounted (proposal §5, `~/.codebuddy/.mcp.json`).
+  // Project/local scopes were measured on the CLI, but this app's own reader
+  // does not model them yet, so the selector must not offer a write it cannot
+  // read back.
+  codebuddy: ['user'],
+  // DSH receives MCP servers only as `session/new` params; the app-owned
+  // declaration is the user-scope `~/.agents/mcp_config.json`, so no
+  // project/local DSH config exists to write.
+  dsh: ['user'],
 };
 
 /** Transports each provider can talk to an MCP server over; drives the transport selector and validation. */
@@ -190,6 +204,12 @@ export const MCP_SUPPORTED_TRANSPORTS: Record<McpProvider, McpTransport[]> = {
   codex: ['stdio', 'http'],
   opencode: ['stdio', 'http'],
   agy: ['stdio'],
+  // `initialize` advertises mcpCapabilities {http, sse} and `mcp add -t` accepts
+  // all three; the user-scope file stores `type` verbatim (proposal §5).
+  codebuddy: ['stdio', 'http', 'sse'],
+  // DSH's ACP `initialize` advertises mcpCapabilities {http:true}; the store
+  // accepts exactly the stable stdio and Streamable-HTTP declarations.
+  dsh: ['stdio', 'http'],
 };
 
 /** Transports offered when configuring a global (provider-agnostic) MCP server. */
@@ -202,6 +222,12 @@ export const MCP_SUPPORTS_WORKING_DIRECTORY: Record<McpProvider, boolean> = {
   codex: true,
   opencode: false,
   agy: false,
+  // The user-scope file stores no working-directory key; the CLI's own entries
+  // carry only type/command/args/env.
+  codebuddy: false,
+  // The app-owned `~/.agents/mcp_config.json` declaration carries no cwd; the
+  // ACP `session/new` params are the only place DSH sees a server.
+  dsh: false,
 };
 
 // ---------------------------
@@ -273,11 +299,26 @@ export const PROVIDER_PERMISSION_PREFERENCE_KEYS: Record<LLMProvider, UserPrefer
   codex: 'codexPermissions',
   opencode: 'opencodePermissions',
   agy: 'agyPermissions',
+  codebuddy: 'codebuddyPermissions',
+  dsh: 'dshPermissions',
 };
 
 // ---------------------------
 
 //----------------- PROVIDER DESCRIPTORS ------------
+
+/**
+ * The capability-matrix fields a provider descriptor may explain.
+ *
+ * These names are the server matrix's own (`provider-capabilities.service.ts`),
+ * so a reason stated under one here answers the same boolean the server
+ * measures. This is display data only: the server still decides what a provider
+ * supports, and the descriptor only says WHY an absent affordance is absent.
+ */
+export type UnsupportedCapabilityKey =
+  | 'supportsEffort'
+  | 'supportsSessionForking'
+  | 'supportsCustomModels';
 
 /**
  * Everything the UI needs to render one provider's identity.
@@ -352,15 +393,54 @@ export type ProviderDescriptor = {
    */
   supportsCustomModels: boolean;
   /**
+   * Whether this provider's catalog is produced by its own runtime — a list
+   * advertised by a live `session/new`/`session/load` reply, or a gateway
+   * profile read — rather than a static table. A tab that regains focus
+   * re-reads such a catalog, because another tab/client may have repaired or
+   * extended it. The row is the single source for that provider set; no caller
+   * keeps its own `provider === '…'` list.
+   */
+  runtimeModelCatalog: boolean;
+  /**
+   * Whether a session's establishment is what makes this provider's catalog
+   * readable. Until the runtime has answered `session/new`/`session/load` the
+   * picker can only offer the one measured fallback row, so the client asks the
+   * server once per established session. `false` where the catalog does not
+   * depend on a first turn (`agy` reads its gateway profiles up front).
+   */
+  refreshCatalogOnSessionReady: boolean;
+  /**
    * Whether Settings → Agents → Models shows this provider's project-owned upstream
    * provider registry beside the model library. Read by the agents category dispatcher so
    * the panel is chosen from this table rather than from a provider-id branch.
    */
   showsUpstreamProviderRegistry: boolean;
+  /** Provider-owned Settings panel rendered above the model library, when present. */
+  settingsPanel?: 'dsh-profile';
+  /** Whether the generic provider login modal represents a real login flow. */
+  loginMode?: 'cli' | 'settings';
+  /**
+   * How a permission card can grant a persistent ("always") allow for this provider.
+   *
+   * `'scope'` sends `scope:'always'` on the decision (the ACP three-option
+   * providers such as CodeBuddy map it to `allow_always`); `'remember-entry'` is
+   * Claude's stored allow rule (`rememberEntry`); `'none'` offers no persistent
+   * allow, so the card draws only once/deny. The approval banner reads this row
+   * instead of branching on a provider id.
+   */
+  alwaysAllowMode: 'scope' | 'remember-entry' | 'none';
+  /**
+   * Why a capability the matrix measures as `false` is not offered, keyed by
+   * the matrix field. The session menu and provider settings render these as a
+   * readable note instead of letting the affordance vanish with no explanation.
+   * A provider whose matrix value is `true`, or that states no reason, omits the
+   * key and stays silent.
+   */
+  unsupportedCapabilityNotes?: Partial<Record<UnsupportedCapabilityKey, string>>;
 };
 
 /** The order the model picker lists assistants in. */
-export const PROVIDER_ORDER: readonly LLMProvider[] = ['claude', 'codex', 'cursor', 'opencode', 'agy'];
+export const PROVIDER_ORDER: readonly LLMProvider[] = ['claude', 'codex', 'cursor', 'opencode', 'codebuddy', 'agy', 'dsh'];
 
 /** One row per selectable provider; see {@link ProviderDescriptor}. */
 export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
@@ -376,7 +456,11 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     modelConfigKind: 'env',
     modelEnvGatewayTemplate: true,
     supportsCustomModels: true,
+    runtimeModelCatalog: false,
+    refreshCatalogOnSessionReady: false,
     showsUpstreamProviderRegistry: false,
+    // Claude's "always" is a stored allow rule, carried as `rememberEntry`.
+    alwaysAllowMode: 'remember-entry',
   },
   cursor: {
     displayName: 'Cursor',
@@ -390,7 +474,11 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     modelConfigKind: 'env',
     modelEnvGatewayTemplate: false,
     supportsCustomModels: true,
+    runtimeModelCatalog: false,
+    refreshCatalogOnSessionReady: false,
     showsUpstreamProviderRegistry: false,
+    // No persistent grant: the approval card offers once/deny only.
+    alwaysAllowMode: 'none',
   },
   codex: {
     displayName: 'Codex',
@@ -407,7 +495,11 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     modelConfigKind: 'codex-provider',
     modelEnvGatewayTemplate: false,
     supportsCustomModels: true,
+    runtimeModelCatalog: false,
+    refreshCatalogOnSessionReady: false,
     showsUpstreamProviderRegistry: true,
+    // Codex approvals are app-server decisions with no persistent scope.
+    alwaysAllowMode: 'none',
   },
   opencode: {
     displayName: 'OpenCode',
@@ -422,7 +514,11 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     modelConfigKind: 'none',
     modelEnvGatewayTemplate: false,
     supportsCustomModels: true,
+    runtimeModelCatalog: false,
+    refreshCatalogOnSessionReady: false,
     showsUpstreamProviderRegistry: false,
+    // OpenCode has no persistent approval vocabulary in this build.
+    alwaysAllowMode: 'none',
   },
   agy: {
     displayName: 'Antigravity',
@@ -443,7 +539,84 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     modelConfigKind: 'none',
     modelEnvGatewayTemplate: false,
     supportsCustomModels: false,
+    // agy's picker serves the gateway profile catalog, which can be repaired
+    // from another tab; a focus re-read covers that. It does not wait for a
+    // first turn, so it is not a session-ready refresh provider.
+    runtimeModelCatalog: true,
+    refreshCatalogOnSessionReady: false,
     showsUpstreamProviderRegistry: false,
+    // agy's ACP permissions are allow/deny only — no persistent grant is offered.
+    alwaysAllowMode: 'none',
+  },
+  codebuddy: {
+    displayName: 'CodeBuddy',
+    // Tencent's assistant; the model catalog is its own 17-item list (proposal
+    // §2.2), so the vendor label names the product owner rather than a model
+    // vendor the user selects.
+    vendorLabel: 'Tencent',
+    loginTitle: 'CodeBuddy CLI Login',
+    // There is no `codebuddy auth` subcommand (proposal §1): sign-in happens
+    // inside the interactive TUI via `/login`, so the bare CLI is the command
+    // the dialog offers. The ACP credential file is read directly by the auth
+    // facet; this string is display copy the person runs themselves.
+    loginCommand: 'codebuddy',
+    messageLabelKey: 'messageTypes.codebuddy',
+    messageLabelDefault: 'CodeBuddy',
+    stripsProposedPlanEnvelope: false,
+    // Resident-only in M2/M4: the ACP process owns the conversation, so a Shell
+    // resuming it would be a second process against the same session.
+    residentShellClosed: true,
+    // `set_model` echoes arbitrary ids and the catalog is CodeBuddy's own; the
+    // library must not offer a custom-model form (server answers 409).
+    modelConfigKind: 'none',
+    modelEnvGatewayTemplate: false,
+    supportsCustomModels: false,
+    // CodeBuddy's 17-row catalog is only ever the runtime's own advertised list
+    // (`session/new`/`session/load`), so it is both a runtime catalog and one
+    // that a session's establishment makes readable.
+    runtimeModelCatalog: true,
+    refreshCatalogOnSessionReady: true,
+    showsUpstreamProviderRegistry: false,
+    // ACP offers `allow_always`; the decision's `scope:'always'` selects it.
+    alwaysAllowMode: 'scope',
+    // Measured reasons for every capability the server matrix answers false for
+    // this provider (one key per false `supports*` field). The session menu and
+    // provider settings read these instead of leaving the affordance silently
+    // absent; the server matrix remains the source of the booleans themselves.
+    unsupportedCapabilityNotes: {
+      supportsEffort:
+        'Not supported: CodeBuddy accepts a reasoning-effort setting, but no reproducible reasoning-token change was measured (2026-12-11).',
+      supportsSessionForking:
+        'Not supported: CodeBuddy ACP answers session/fork with -32601 (method not found); session/resume reopens the same conversation, not a copy.',
+      supportsCustomModels:
+        'Not supported: CodeBuddy\'s catalog is its own runtime list; set_model echoes any id, but no endpoint registers a custom model.',
+    },
+  },
+  dsh: {
+    displayName: 'DeepSeek',
+    vendorLabel: 'DeepSeek',
+    loginTitle: 'DeepSeek CLI Login',
+    // DSH signs in through the credential document its ACP profile reads; the
+    // bare CLI is the command a person runs, and the login dialog only prints it.
+    loginCommand: 'dsh',
+    messageLabelKey: 'messageTypes.dsh',
+    messageLabelDefault: 'DeepSeek',
+    stripsProposedPlanEnvelope: false,
+    // Resident-only: the multiplexed ACP process owns the conversation, so a
+    // Shell resuming it would be a second process against the same journal.
+    residentShellClosed: true,
+    // `set_config_option` accepts only the runtime's own advertised values, so
+    // the library must not persist a row this adapter cannot select.
+    modelConfigKind: 'none',
+    modelEnvGatewayTemplate: false,
+    supportsCustomModels: false,
+    runtimeModelCatalog: false,
+    refreshCatalogOnSessionReady: false,
+    showsUpstreamProviderRegistry: false,
+    settingsPanel: 'dsh-profile',
+    loginMode: 'settings',
+    // DSH's ACP permissions are allow/deny only — no persistent grant.
+    alwaysAllowMode: 'none',
   },
 };
 
@@ -457,6 +630,26 @@ export const resolveProviderDescriptor = (
   provider && Object.prototype.hasOwnProperty.call(PROVIDER_DESCRIPTORS, provider)
     ? PROVIDER_DESCRIPTORS[provider as LLMProvider]
     : undefined;
+
+// ---------------------------
+
+//----------------- APPROVAL DIGEST ------------
+
+/**
+ * The decision channels an approval digest reports, in display order.
+ *
+ * Mirrors the server's `APPROVAL_DECISION_CHANNELS`
+ * (`server/modules/providers/shared/base/approval-digest.ts`); the union type is
+ * pinned by `src/shared/tests/wireContractTypeSync.test.ts` reading both ends,
+ * and this array is the one display order every surface renders.
+ */
+export const APPROVAL_DECISION_CHANNELS: readonly ApprovalDecisionChannel[] = [
+  'client',
+  'unattended',
+  'timeout',
+  'cancelled',
+  'view_image_policy',
+];
 
 // ---------------------------
 

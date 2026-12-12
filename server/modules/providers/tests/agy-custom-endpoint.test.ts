@@ -35,7 +35,7 @@ import {
   createAgyCustomEndpointSource,
   resolveAgyEndpointModelUrl,
 } from '@/modules/settings/index.js';
-import { createAgySettingsSource } from '@/modules/providers/agy-settings-service.js';
+import { createAgySettingsSource } from '@/modules/providers/agy/agy-settings-service.js';
 import type { IProviderHostDriverSink } from '@/shared/interfaces.js';
 import type {
   HostLease,
@@ -188,6 +188,8 @@ test('the resident launch injects the endpoint pair and stays silent when disabl
     const launch = agyResidentLaunchFacts({ cwd: h.root }, { endpointEnv });
     assert.equal(launch.env?.GEMINI_API_KEY, SECRET);
     assert.equal(launch.env?.GOOGLE_GEMINI_BASE_URL, BASE_URL);
+    // The launch carries the endpoint in the child's environment only; the
+    // resident permission policy is applied through ACP, so argv stays plain.
     assert.deepEqual(launch.args, ['acp']);
 
     // Disabled endpoint: nothing is injected.

@@ -40,7 +40,7 @@ export default function AgentsSettingsTab({
   ), [selectedAgent]);
 
   const visibleAgents = useMemo<AgentProvider[]>(() => {
-    return ['claude', 'cursor', 'codex', 'opencode', 'agy'];
+    return ['claude', 'cursor', 'codex', 'opencode', 'agy', 'codebuddy', 'dsh'];
   }, []);
 
   const agentContextById = useMemo<AgentContextByProvider>(() => ({
@@ -64,6 +64,14 @@ export default function AgentsSettingsTab({
       authStatus: providerAuthStatus.agy,
       onLogin: () => onProviderLogin('agy'),
     },
+    codebuddy: {
+      authStatus: providerAuthStatus.codebuddy,
+      onLogin: () => onProviderLogin('codebuddy'),
+    },
+    dsh: {
+      authStatus: providerAuthStatus.dsh,
+      onLogin: () => onProviderLogin('dsh'),
+    },
   }), [
     onProviderLogin,
     providerAuthStatus.claude,
@@ -71,6 +79,8 @@ export default function AgentsSettingsTab({
     providerAuthStatus.cursor,
     providerAuthStatus.opencode,
     providerAuthStatus.agy,
+    providerAuthStatus.codebuddy,
+    providerAuthStatus.dsh,
   ]);
 
   useEffect(() => {
@@ -80,7 +90,12 @@ export default function AgentsSettingsTab({
   }, [selectedCategory, visibleCategories]);
 
   return (
-    <div className="-mx-4 -mb-4 -mt-2 flex min-h-[300px] min-w-0 flex-col overflow-hidden md:-mx-6 md:-mb-6 md:-mt-2 md:min-h-[500px]">
+    <div
+      className="-mx-4 -mb-4 -mt-2 flex min-h-[300px] min-w-0 flex-col md:-mx-6 md:-mb-6 md:-mt-2 md:min-h-[500px]"
+      data-testid="agents-settings-tab"
+    >
+      {/* The selector strip wraps by content width, so the tab root must not clip it:
+          the overflow lives on the scrolling content pane below instead. */}
       <AgentSelectorSection
         agents={visibleAgents}
         selectedAgent={selectedAgent}

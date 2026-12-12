@@ -36,6 +36,20 @@ export type SessionHostBindingView = {
    * the name is registered inside the process.
    */
   peerName: string | null;
+  /**
+   * The address this conversation's provider takes its own send verb on, or
+   * null when it has none — for agy, the conversation id `send_message`
+   * accepts. Separate from {@link peerName}: that is a name registered inside
+   * a process (Claude), this is an id the provider's tooling already knows.
+   *
+   * Optional in the type even though the server always sends it, for the same
+   * reason `occupiedBy` is: the sibling tests that build a snapshot by hand
+   * predate the field and mean "this provider has no native address". The
+   * server's contract is the stronger one — the routes criterion pins the key
+   * on every binding it sends — so a client reads `undefined` only from a
+   * hand-built snapshot, never from the wire.
+   */
+  sendAddress?: string | null;
 };
 
 /**

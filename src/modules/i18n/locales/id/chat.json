@@ -20,7 +20,9 @@
     "codex": "Codex",
     "debug": "Debug Agent",
     "opencode": "OpenCode",
-    "agy": "Antigravity"
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy",
+    "dsh": "DeepSeek"
   },
   "tools": {
     "settings": "Pengaturan Tool",
@@ -94,7 +96,9 @@
       "auto": "Mode Otomatis",
       "acceptEdits": "Terima Edit",
       "bypassPermissions": "Lewati Izin",
-      "plan": "Mode Rencana"
+      "plan": "Mode Rencana",
+      "dontAsk": "Jangan tanya",
+      "fullAccess": "Akses penuh"
     },
     "descriptions": {
       "default": "Hanya perintah tepercaya (ls, cat, grep, git status, dll.) yang berjalan otomatis. Perintah lain dilewati. Dapat menulis ke workspace.",
@@ -220,6 +224,13 @@
     }
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "Ganti profil layanan?",
+      "description": "Model ini berjalan di bawah profil «{{profile}}». Mengganti akan menutup proses Antigravity saat ini dan memuat ulang percakapan yang sama pada profil itu; riwayat tetap disimpan.",
+      "confirm": "Ganti profil",
+      "cancel": "Batal",
+      "busy": "Giliran saat ini masih berjalan — ganti profil setelah selesai."
+    },
     "reasoning": "Penalaran",
     "model": "Model",
     "effortDefault": "Default",
@@ -230,7 +241,11 @@
       "title": "Mengganti pesan sebelumnya",
       "filesNotReverted": "file yang sudah diubah agen tidak dikembalikan",
       "cancel": "Batal"
-    }
+    },
+    "modelSelectionPending": "Menerapkan pilihan model…",
+    "modelSelectionFailed": "Perubahan model tidak berhasil, jadi pesan tidak dikirim.",
+    "modelFallbackNotice": "Model yang diminta \"{{requested}}\" tidak tersedia di sesi ini; menggunakan \"{{resolved}}\".",
+    "dismissNotice": "Tutup pemberitahuan"
   },
   "providerSelection": {
     "title": "Pilih Asisten AI",
@@ -248,7 +263,9 @@
       "codex": "Siap menggunakan Codex dengan {{model}}. Mulai ketik pesan di bawah.",
       "opencode": "Siap menggunakan OpenCode dengan {{model}}. Mulai ketik pesan di bawah.",
       "default": "Pilih provider di atas untuk memulai",
-      "agy": "Siap menggunakan {{provider}} dengan {{model}}. Mulai ketik pesan Anda di bawah."
+      "agy": "Siap menggunakan {{provider}} dengan {{model}}. Mulai ketik pesan Anda di bawah.",
+      "codebuddy": "Siap menggunakan CodeBuddy dengan {{model}}. Mulai ketik pesan di bawah.",
+      "dsh": "Siap menggunakan DeepSeek dengan {{model}}. Mulai ketik pesan di bawah."
     },
     "pressToSearch": "Tekan <kbd>{{shortcut}}</kbd> untuk mencari sesi, file, dan commit",
     "chooseModel": "Pilih model",
@@ -375,7 +392,9 @@
     "voiceUnrecognized": "Tidak dikenali — bagian ucapan ini tidak ditranskripsikan.",
     "voiceSegmentRetrying": "Koneksi terputus — mencoba ulang bagian ini.",
     "voiceSegmentLostUpstream": "Bagian ini tidak pernah sampai ke model — silakan ucapkan lagi.",
-    "voiceSegmentLostConnection": "Koneksi suara ditutup — bagian ini tidak terkirim."
+    "voiceSegmentLostConnection": "Koneksi suara ditutup — bagian ini tidak terkirim.",
+    "sendFailed": "Gagal mengirim",
+    "retrySend": "Coba lagi"
   },
   "export": {
     "trigger": "Ekspor percakapan",

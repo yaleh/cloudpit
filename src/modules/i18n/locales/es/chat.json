@@ -20,7 +20,9 @@
     "codex": "Codex",
     "debug": "Debug Agent",
     "opencode": "OpenCode",
-    "agy": "Antigravity"
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy",
+    "dsh": "DeepSeek"
   },
   "tools": {
     "settings": "Ajustes de herramientas",
@@ -87,7 +89,9 @@
       "auto": "Modo automático",
       "acceptEdits": "Aceptar ediciones",
       "bypassPermissions": "Omitir permisos",
-      "plan": "Modo de planificación"
+      "plan": "Modo de planificación",
+      "dontAsk": "No preguntar",
+      "fullAccess": "Acceso total"
     },
     "descriptions": {
       "default": "Solo los comandos de confianza (ls, cat, grep, git status, etc.) se ejecutan automáticamente. Los demás comandos se omiten. Puede escribir en el espacio de trabajo.",
@@ -213,6 +217,13 @@
     }
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "¿Cambiar el perfil de servicio?",
+      "description": "Este modelo se ejecuta con el perfil «{{profile}}». El cambio cierra el proceso actual de Antigravity y vuelve a cargar esta misma conversación con ese perfil; el historial se conserva.",
+      "confirm": "Cambiar perfil",
+      "cancel": "Cancelar",
+      "busy": "El turno actual sigue en ejecución; cambia de perfil cuando termine."
+    },
     "reasoning": "Razonamiento",
     "model": "Modelo",
     "effortDefault": "Por defecto",
@@ -223,7 +234,11 @@
       "title": "Reemplazando un mensaje anterior",
       "filesNotReverted": "los archivos ya modificados no se revierten",
       "cancel": "Cancelar"
-    }
+    },
+    "modelSelectionPending": "Aplicando la selección de modelo…",
+    "modelSelectionFailed": "El cambio de modelo no se aplicó, así que el mensaje no se envió.",
+    "modelFallbackNotice": "El modelo solicitado «{{requested}}» no está disponible en esta sesión; se usará «{{resolved}}».",
+    "dismissNotice": "Descartar aviso"
   },
   "providerSelection": {
     "title": "Elige tu asistente de IA",
@@ -241,7 +256,9 @@
       "codex": "Listo para usar Codex con {{model}}. Escribe tu mensaje abajo.",
       "opencode": "Listo para usar OpenCode con {{model}}. Escribe tu mensaje abajo.",
       "default": "Selecciona un proveedor arriba para empezar",
-      "agy": "Listo para usar {{provider}} con {{model}}. Empieza a escribir tu mensaje abajo."
+      "agy": "Listo para usar {{provider}} con {{model}}. Empieza a escribir tu mensaje abajo.",
+      "codebuddy": "Listo para usar CodeBuddy con {{model}}. Escribe tu mensaje abajo.",
+      "dsh": "Listo para usar DeepSeek con {{model}}. Escribe tu mensaje abajo."
     },
     "pressToSearch": "Pulsa <kbd>{{shortcut}}</kbd> para buscar sesiones, archivos y commits"
   },
@@ -360,7 +377,9 @@
     "voiceUnrecognized": "No reconocido — esta parte de lo que dijiste no se transcribió.",
     "voiceSegmentRetrying": "Conexión interrumpida — reintentando esta parte.",
     "voiceSegmentLostUpstream": "Esta parte nunca llegó al modelo — vuelve a decirlo, por favor.",
-    "voiceSegmentLostConnection": "La conexión de voz se cerró — esta parte no se envió."
+    "voiceSegmentLostConnection": "La conexión de voz se cerró — esta parte no se envió.",
+    "sendFailed": "Error al enviar",
+    "retrySend": "Reintentar"
   },
   "export": {
     "trigger": "Exportar conversación",

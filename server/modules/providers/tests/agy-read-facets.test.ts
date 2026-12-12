@@ -29,7 +29,6 @@ import { closeConnection, initializeDatabase, providerModelsDb, sessionsDb } fro
 import { AgyProviderAuth } from '@/modules/providers/list/agy/agy-auth.provider.js';
 import { AgyMcpProvider } from '@/modules/providers/list/agy/agy-mcp.provider.js';
 import {
-  AGY_PREDEFINED_MODELS,
   AgyProviderModels,
   parseAgyModelsOutput,
 } from '@/modules/providers/list/agy/agy-models.provider.js';
@@ -120,6 +119,7 @@ test('the registry mounts agy with every read facet and the resident host driver
   assert.ok(provider.models);
   assert.ok(provider.mcp);
   assert.ok(provider.skills);
+  assert.ok(provider.commands, 'the ACP-advertised command facet is mounted');
   assert.ok(provider.sessions);
   assert.ok(provider.sessionSynchronizer);
   assert.ok(provider.shell);
@@ -132,7 +132,7 @@ test('the registry mounts agy with every read facet and the resident host driver
   assert.equal(providerCapabilitiesService.resolveDefaultLifecycleMode('agy'), 'resident');
   assert.ok(provider.hostDriver, 'M2 mounts the resident ACP host driver');
   const capabilities = providerCapabilitiesService.getProviderCapabilities('agy');
-  assert.equal(capabilities.supportsTokenUsage, false);
+  assert.equal(capabilities.supportsTokenUsage, true);
   assert.equal(capabilities.supportsSessionForking, false);
   assert.ok(
     providerCapabilitiesService
@@ -241,13 +241,18 @@ test('getSupportedModels answers live when the CLI runs and the constant when it
     await cached.getSupportedModels();
     assert.equal(calls, 1);
 
+    // AC (route-aware static fallback): the measured table is GATEWAY-route
+    // scoped, so a failed official discovery serves NO official row — not the
+    // gateway ids the official session would answer -32602 for. The picker
+    // reports the fail-closed state instead of inventing an id.
     const fallback = new AgyProviderModels({
       listModels: async () => null,
       now: () => 0,
       homeDir: () => sandbox.home,
     });
-    assert.deepEqual(await fallback.getSupportedModels(), AGY_PREDEFINED_MODELS);
+    assert.deepEqual(await fallback.getSupportedModels(), { OPTIONS: [], DEFAULT: '' });
     assert.equal(fallback.lastCatalogSource(), 'fallback');
+    assert.equal(fallback.catalogStatus(), 'catalog-unavailable');
   } finally {
     await sandbox.dispose();
   }
@@ -323,28 +328,154 @@ test('MCP reads the user-level config and refuses a project scope rather than fa
   }
 });
 
-test('skills discover workspace and user `.agents/skills` roots', async () => {
+test('skills cover `.agents/skills`, installed plugins and the bundled builtin trees, all slash-addressed', async () => {
   const sandbox = await createSandbox();
   try {
     const workspace = path.join(sandbox.dir, 'workspace');
-    const writeSkill = async (root: string, name: string): Promise<void> => {
-      const dir = path.join(root, '.agents', 'skills', name);
-      await mkdir(dir, { recursive: true });
-      await writeFile(path.join(dir, 'SKILL.md'), `---\nname: ${name}\ndescription: ${name} description\n---\nbody\n`);
+    const writeSkill = async (directory: string, name: string): Promise<void> => {
+      await mkdir(directory, { recursive: true });
+      await writeFile(
+        path.join(directory, 'SKILL.md'),
+        `---\nname: ${name}\ndescription: ${name} description\n---\nbody\n`,
+      );
     };
-    await writeSkill(workspace, 'workspace-skill');
-    await writeSkill(sandbox.home, 'user-skill');
+
+    // The four measured agent-skill style roots keep their layout; only the
+    // command prefix changed from `$` to `/`.
+    await writeSkill(path.join(workspace, '.agents', 'skills', 'workspace-skill'), 'workspace-skill');
+    await writeSkill(path.join(sandbox.home, '.agents', 'skills', 'user-skill'), 'user-skill');
+    // Installed plugin: the namespace is the plugin directory name.
+    await writeSkill(
+      path.join(sandbox.home, '.gemini', 'config', 'plugins', 'quay', 'skills', 'execute'),
+      'execute',
+    );
+    // Bundled builtin tree: `native_swarm`'s front-matter name is `swarm`.
+    await writeSkill(
+      path.join(sandbox.home, '.gemini', 'antigravity-cli', 'builtin', 'skills', 'native_swarm'),
+      'swarm',
+    );
+    // Bundled contrib tree.
+    await writeSkill(
+      path.join(
+        sandbox.home,
+        '.gemini',
+        'antigravity-cli',
+        'builtin',
+        'contrib',
+        'skills',
+        'document_deliverables',
+      ),
+      'document_deliverables',
+    );
 
     const previousHome = process.env.HOME;
     process.env.HOME = sandbox.home;
     try {
       const skills = await new AgySkillsProvider().listSkills({ workspacePath: workspace });
-      const names = skills.map((skill) => skill.name).sort();
-      assert.deepEqual(names, ['user-skill', 'workspace-skill']);
-      const workspaceSkill = skills.find((skill) => skill.name === 'workspace-skill');
-      assert.equal(workspaceSkill?.command, '$workspace-skill');
-      assert.equal(workspaceSkill?.provider, 'agy');
+      const commands = skills.map((skill) => skill.command).sort();
+      assert.deepEqual(commands, [
+        '/document_deliverables',
+        '/quay:execute',
+        '/swarm',
+        '/user-skill',
+        '/workspace-skill',
+      ]);
+      assert.deepEqual(
+        skills.filter((skill) => skill.command.startsWith('$')).map((skill) => skill.command),
+        [],
+        'agy commands are slash-addressed; no command may keep the old `$` prefix',
+      );
+      assert.equal(
+        skills.find((skill) => skill.name === 'execute')?.pluginName,
+        'quay',
+        'a plugin skill names the plugin that ships it',
+      );
+      assert.equal(skills.find((skill) => skill.name === 'execute')?.scope, 'plugin');
+      assert.equal(skills.find((skill) => skill.name === 'swarm')?.command, '/swarm');
+      assert.equal(skills.find((skill) => skill.name === 'workspace-skill')?.provider, 'agy');
     } finally {
+      if (previousHome === undefined) {
+        delete process.env.HOME;
+      } else {
+        process.env.HOME = previousHome;
+      }
+    }
+  } finally {
+    await sandbox.dispose();
+  }
+});
+
+test('a malformed skill front matter is skipped with a located warning, never silently', async () => {
+  const sandbox = await createSandbox();
+  try {
+    const workspace = path.join(sandbox.dir, 'workspace');
+    const pluginSkillsRoot = path.join(
+      sandbox.home,
+      '.gemini',
+      'config',
+      'plugins',
+      'quay',
+      'skills',
+    );
+    const writeSkill = async (directory: string, content: string): Promise<void> => {
+      await mkdir(directory, { recursive: true });
+      await writeFile(path.join(directory, 'SKILL.md'), content);
+    };
+
+    const validSkillPath = path.join(pluginSkillsRoot, 'execute', 'SKILL.md');
+    await writeSkill(
+      path.join(pluginSkillsRoot, 'execute'),
+      '---\nname: execute\ndescription: execute description\n---\nbody\n',
+    );
+    // The unquoted `: ` in the description value makes js-yaml read it as the start of a
+    // nested mapping. This is the shape that silently dropped
+    // quay-webui-bootstrap-methodology from the menu before the fix.
+    const malformedSkillPath = path.join(pluginSkillsRoot, 'broken-front-matter', 'SKILL.md');
+    await writeSkill(
+      path.join(pluginSkillsRoot, 'broken-front-matter'),
+      [
+        '---',
+        'name: broken-front-matter',
+        'description: Reference material (dual mandatory checks: mechanical threshold',
+        '---',
+        'body',
+        '',
+      ].join('\n'),
+    );
+
+    const previousHome = process.env.HOME;
+    const warnings: string[] = [];
+    const originalWarn = console.warn;
+    process.env.HOME = sandbox.home;
+    console.warn = (...args: unknown[]) => {
+      warnings.push(args.map(String).join(' '));
+    };
+    try {
+      const skills = await new AgySkillsProvider().listSkills({ workspacePath: workspace });
+      const commands = skills.map((skill) => skill.command).sort();
+      assert.deepEqual(
+        commands,
+        ['/quay:execute'],
+        'the malformed skill is skipped and the valid sibling still surfaces',
+      );
+      const executeSkill = skills.find((skill) => skill.name === 'execute');
+      assert.equal(executeSkill?.scope, 'plugin', 'a valid plugin skill keeps its plugin scope');
+      assert.equal(executeSkill?.pluginName, 'quay', 'a valid plugin skill keeps its plugin name');
+
+      const locatedWarning = warnings.find(
+        (line) => line.includes(malformedSkillPath)
+          && line.includes('incomplete explicit mapping pair'),
+      );
+      assert.ok(
+        locatedWarning,
+        `expected a warning naming ${malformedSkillPath} and the parser error; saw: ${warnings.join(' | ')}`,
+      );
+      assert.ok(
+        !warnings.some((line) => line.includes(validSkillPath)),
+        'the valid skill must not be reported as skipped',
+      );
+    } finally {
+      console.warn = originalWarn;
       if (previousHome === undefined) {
         delete process.env.HOME;
       } else {

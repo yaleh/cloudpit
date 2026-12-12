@@ -132,12 +132,12 @@ export function readModelProviderId(value: unknown): string | null {
 /**
  * The upstream provider id one catalog row carries.
  *
- * `modelProviderId` is the catalog's own identity field. A custom entry from a catalog that
- * predates it carries the same fact as `config.codexProviderId`, so that is read as a
- * fallback rather than requiring the server to publish the identity twice.
+ * `binding.id` is the normalized route identity. Older catalog rows may instead carry
+ * `modelProviderId`, and older custom Codex rows may encode it as `config.codexProviderId`.
  */
 export function readModelOptionProviderId(option: ProviderModelOption): string | null {
-  return readModelProviderId(option.modelProviderId)
+  return readModelProviderId(option.binding?.id)
+    ?? readModelProviderId(option.modelProviderId)
     ?? readModelProviderId(option.config?.codexProviderId);
 }
 

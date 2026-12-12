@@ -28,10 +28,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import {
-  createAgySettingsOperations,
-  createAgySettingsSource,
-} from '@/modules/providers/agy-settings-service.js';
+import { createAgySettingsOperations } from '@/modules/providers/agy/agy-settings-operations.js';
+import { createAgySettingsSource } from '@/modules/providers/agy/agy-settings-service.js';
 import { AppError } from '@/shared/utils.js';
 
 const PRIMARY_SECRET = 'test-gateway-key-primary-1234';
@@ -363,6 +361,73 @@ test('the legacy Gemini-compatible endpoint is distinguishable and migrated on f
     const after = source.read();
     assert.equal(profileById(after, 'gemini')?.legacy, false);
     assert.equal(profileById(after, 'gemini')?.auth.method, 'gemini-api-key');
+  } finally {
+    h.cleanup();
+  }
+});
+
+test('renaming a profile id with a blank secret migrates its default secret file', async () => {
+  const h = harness();
+  try {
+    const source = sourceFor(h);
+    const first = await source.write({
+      expectedRevision: source.read().revision,
+      serviceProfiles: [{ ...gatewayProfile('deepseek-v41flash'), secret: PRIMARY_SECRET }],
+    });
+    assert.equal(existsSync(secretFileFor(h, 'deepseek-v41flash')), true);
+
+    const renamed = await source.write({
+      expectedRevision: first.revision,
+      serviceProfiles: [
+        {
+          ...gatewayProfile('tokyo-alpha', { label: 'Tokyo Alpha' }),
+          previousId: 'deepseek-v41flash',
+        },
+      ],
+    });
+
+    const profile = profileById(renamed, 'tokyo-alpha');
+    assert.ok(profile);
+    assert.equal(profile.label, 'Tokyo Alpha');
+    assert.equal(profile.secret.set, true);
+    assert.equal(profile.auth.state, 'configured');
+    assert.equal(readFileSync(secretFileFor(h, 'tokyo-alpha'), 'utf8'), PRIMARY_SECRET);
+    assert.equal(statSync(secretFileFor(h, 'tokyo-alpha')).mode & 0o777, 0o600);
+    assert.equal(existsSync(secretFileFor(h, 'deepseek-v41flash')), false);
+
+    // previousId must not be persisted into agy.settings.json.
+    const stored = JSON.parse(readFileSync(h.settingsPath, 'utf8')) as {
+      serviceProfiles: Array<Record<string, unknown>>;
+    };
+    assert.equal(Object.prototype.hasOwnProperty.call(stored.serviceProfiles[0], 'previousId'), false);
+  } finally {
+    h.cleanup();
+  }
+});
+
+test('renaming a profile id with a new secret uses the new secret and removes the old default file', async () => {
+  const h = harness();
+  try {
+    const source = sourceFor(h);
+    const first = await source.write({
+      expectedRevision: source.read().revision,
+      serviceProfiles: [{ ...gatewayProfile('old-id'), secret: PRIMARY_SECRET }],
+    });
+
+    const renamed = await source.write({
+      expectedRevision: first.revision,
+      serviceProfiles: [
+        {
+          ...gatewayProfile('new-id'),
+          previousId: 'old-id',
+          secret: ROTATED_SECRET,
+        },
+      ],
+    });
+
+    assert.equal(profileById(renamed, 'new-id')?.secret.set, true);
+    assert.equal(readFileSync(secretFileFor(h, 'new-id'), 'utf8'), ROTATED_SECRET);
+    assert.equal(existsSync(secretFileFor(h, 'old-id')), false);
   } finally {
     h.cleanup();
   }
