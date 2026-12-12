@@ -2,7 +2,7 @@
 id: gap-ac443-codex-resident-create-catalog-mismatch
 title: "AC-443 green again: Codex resident e2e first send must survive a model
   default absent from the isolated-HOME catalog"
-status: needs-human
+status: ready
 labels:
   - gap
   - defect
@@ -194,3 +194,13 @@ The first fan-in suite run reddened only `server/shared/tests/architecture-ratch
 - run_id：wk-prod-anchor
 - session_id：79499109-2673-41bb-a4da-cd80c6e8756c
 - fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-ac443-codex-resident-create-catalog-mismatch-wk-prod-anchor.log
+
+
+## 解阻复核（2026-12-12）
+
+- 旧停派判词的真因：fan-in 的 `ff` 被主检出已跟踪修改挡住（`step=ff: fan-in-ff-merge:    M server/modules/providers/tests/agy-profile-load-fail-closed.test.ts`），不是本任务实现红；该文件是当时的他人 WIP，主检出现已是干净树。
+- 必要性复核：2026-12-12 在 develop 上实跑判据 `npx playwright test e2e/codex-resident-ui.spec.ts` → **exit 1**，`1 failed / 3 did not run`，页面错误仍为 `Failed to start a new session: Failed to create session (400)`，与立案时快照一致 ⇒ 任务仍必要，未被他任务顺带修复。
+- 分支状态：`task/gap-ac443-codex-resident-create-catalog-mismatch` 相对 develop **13 ahead / 1398 behind**；`git merge-tree HEAD develop` 报**两处内容冲突**：
+  1. `server/shared/tests/architecture-ratchet.baseline.json`（合并后按实测行数重新登记，遵守只降不升 + RECORDED CHANGE）
+  2. `src/modules/chat-composer/hooks/useChatComposerState.ts`（develop 侧已有大量改动，按语义并集保留「首个 `chat.send` 携带创建实际 model」这条腿）
+- 重发裁决：人类授权 `needs-human → todo` 重新排队；worker 合并 develop、解决上述两处冲突，并按现有 Verification Record 复跑 e2e 与兄弟判据后走 fan-in。⛔ 不得以「分支旧」为由丢弃 AC3/AC4 的产品保证。
