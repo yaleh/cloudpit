@@ -59,7 +59,8 @@ depends_on: []
 - server/modules/providers/list/codebuddy/acp/codebuddy-permission-bridge.ts
 - server/modules/providers/list/agy/acp/agy-acp-permissions.ts
 - server/modules/providers/list/codex/host/codex-approval-broker.ts
-- server/shared/types.ts / server/shared/types/interfaces.ts (仅当形状被两个以上模块消费)
+- server/shared/types.ts (仅当形状被两个以上模块消费)
+- server/shared/types/interfaces.ts (仅当形状被两个以上模块消费)
 - server/modules/providers/tests/shared-approval-broker.test.ts (new，或既有精确文件)
 - server/shared/tests/server-import-cycle-budget.baseline.json (若新增 leaf 目录)
 - server/shared/tests/architecture-ratchet.baseline.json (若需 RECORDED CHANGE)
