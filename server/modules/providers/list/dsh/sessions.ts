@@ -1,8 +1,13 @@
 import { readdir, readFile } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 
 import { sessionsDb, type DshDiscoveredSessionRecord } from '@/modules/database/index.js';
 import { DSH_SESSIONS_DIRECTORY, resolveDshHome, resolveDshSessionsRoot } from '@/modules/providers/list/dsh/config.js';
+import {
+  DshTranscriptHistoryProvider,
+  type DshTranscriptRootOptions,
+} from '@/modules/providers/list/dsh/sessions/session-synchronizer.js';
 import type { IProviderSessionSynchronizer, IProviderSessions } from '@/shared/interfaces.js';
 import type {
   AnyRecord,
@@ -258,14 +263,18 @@ const emptyHistory = (offset: number, limit: number | null): FetchHistoryResult 
 });
 
 /**
- * DSH's history reader.
+ * DSH's M1 history reader.
  *
  * `jsonl_path` is the journal the synchronizer indexed, so
- * `transcriptFileBacked` is true. M1 reads that journal's header/metadata but
- * answers no chat messages: a real prompt turn's persisted row shape was
- * not-evaluated in M0, and guessing one would put invented prose in the
- * transcript. A zstd journal (or a malformed one) also answers an empty list —
- * explicitly, never as decompressed guesswork.
+ * `transcriptFileBacked` is true. This metadata-only reader states the journal's
+ * compression/malformed outcome but answers no chat messages: a real prompt
+ * turn's persisted row shape was not-evaluated in M0, and guessing one would put
+ * invented prose in the transcript.
+ *
+ * It is still exported as the explicit EMPTY control the transcript-history
+ * read-face task names: mounting this class on the registry is the regression
+ * whose refresh assertion must go red. Production mounts
+ * {@link DshOwnerSessionsProvider} instead.
  */
 export class DshSessionsProvider implements IProviderSessions {
   readonly transcriptFileBacked = true;
@@ -302,6 +311,114 @@ export class DshSessionsProvider implements IProviderSessions {
     }
 
     return emptyHistory(normalizedOffset, normalizedLimit);
+  }
+}
+
+/**
+ * The per-owner Cloudpit DSH share home: `<home>/.local/share/cloudpit/dsh/users/<id>`.
+ *
+ * This is the exact layout `dsh-settings-service.ts` hands the resident driver
+ * as that owner's DSH_HOME, so the journals a turn writes and the history read
+ * face reads are the same tree — never the global `~/.dsh` and never another
+ * owner's `users/<id>`.
+ */
+export const resolveDshOwnerShareHome = (
+  ownerUserId: number,
+  options: { homeDir?: () => string } = {},
+): string => {
+  const home = options.homeDir?.() ?? process.env.HOME ?? os.homedir();
+  return path.join(home, '.local', 'share', 'cloudpit', 'dsh', 'users', String(ownerUserId));
+};
+
+export type DshOwnerSessionsProviderOptions = {
+  /** The OS home the per-owner share home is built under; defaults to `$HOME`. */
+  homeDir?: () => string;
+  /** Explicit sessions root for every owner; wins over per-owner resolution (tests). */
+  sessionsRoot?: string;
+  /** Per-owner sessions-root resolver; wins over the measured share layout (tests). */
+  sessionsRootForUser?: (ownerUserId: number) => string;
+};
+
+/**
+ * DSH's production `IProviderSessions` facet: one transcript reader per owner.
+ *
+ * A DSH journal lives under the owning user's own DSH_HOME, so a single
+ * root-less reader cannot serve it. `fetchHistory` reads the session row's
+ * `user_id`, constructs (and caches) a {@link DshTranscriptHistoryProvider}
+ * rooted at that owner's `sessions` directory, and delegates. The delegate's
+ * own lexical containment check refuses a row whose `jsonl_path` lies outside
+ * the owner's root, so a process holding two owners can never answer one
+ * owner's history through the other's facade.
+ *
+ * A legacy row with no owner keeps the measured global `DSH_HOME` resolution
+ * (`$DSH_HOME` or `~/.dsh`), which is the same root the M1 indexer used.
+ */
+export class DshOwnerSessionsProvider implements IProviderSessions {
+  readonly transcriptFileBacked = true;
+
+  private readonly options: DshOwnerSessionsProviderOptions;
+  private readonly delegates = new Map<string, DshTranscriptHistoryProvider>();
+
+  constructor(options: DshOwnerSessionsProviderOptions = {}) {
+    this.options = options;
+  }
+
+  normalizeMessage(raw: unknown, sessionId: string | null): NormalizedMessage[] {
+    // Row normalization is root-independent; the reader's { } construction only
+    // resolves the default home, which `normalizeMessage` never reads.
+    return this.rootlessDelegate().normalizeMessage(raw, sessionId);
+  }
+
+  readTranscriptMessage(row: unknown): ProviderTranscriptMessage | null {
+    return this.rootlessDelegate().readTranscriptMessage(row);
+  }
+
+  async fetchHistory(
+    sessionId: string,
+    options: FetchHistoryOptions = {},
+  ): Promise<FetchHistoryResult> {
+    const { limit = null, offset = 0 } = options;
+    const normalizedOffset = Math.max(0, offset);
+    const normalizedLimit = limit === null ? null : Math.max(0, limit);
+
+    const row = sessionsDb.getSessionById(sessionId);
+    if (!row || row.provider !== 'dsh' || !row.jsonl_path) {
+      return emptyHistory(normalizedOffset, normalizedLimit);
+    }
+
+    return this.delegateForOwner(row.user_id ?? null).fetchHistory(sessionId, options);
+  }
+
+  private rootlessDelegate(): DshTranscriptHistoryProvider {
+    return this.delegateForRoot(this.sessionsRootForOwner(null));
+  }
+
+  private delegateForOwner(ownerUserId: number | null): DshTranscriptHistoryProvider {
+    return this.delegateForRoot(this.sessionsRootForOwner(ownerUserId));
+  }
+
+  private delegateForRoot(sessionsRoot: string): DshTranscriptHistoryProvider {
+    const key = path.resolve(sessionsRoot);
+    let delegate = this.delegates.get(key);
+    if (!delegate) {
+      const rootOptions: DshTranscriptRootOptions = { sessionsRoot: key };
+      delegate = new DshTranscriptHistoryProvider(rootOptions);
+      this.delegates.set(key, delegate);
+    }
+    return delegate;
+  }
+
+  private sessionsRootForOwner(ownerUserId: number | null): string {
+    if (this.options.sessionsRoot) {
+      return path.resolve(this.options.sessionsRoot);
+    }
+    if (ownerUserId !== null && Number.isSafeInteger(ownerUserId) && ownerUserId > 0) {
+      const root = this.options.sessionsRootForUser?.(ownerUserId)
+        ?? path.join(resolveDshOwnerShareHome(ownerUserId, this.options), DSH_SESSIONS_DIRECTORY);
+      return path.resolve(root);
+    }
+    // Legacy/global journal: the measured default DSH_HOME, exactly as M1 read it.
+    return resolveDshSessionsRoot(resolveDshHome({ homeDir: this.options.homeDir?.() }).home);
   }
 }
 

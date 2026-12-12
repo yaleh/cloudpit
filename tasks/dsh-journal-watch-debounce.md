@@ -1,7 +1,7 @@
 ---
 id: dsh-journal-watch-debounce
 title: DSH journal 文件监视去抖，避免每次 append 触发全量扫描与 DB upsert
-status: ready
+status: done
 labels:
   - gap
   - performance
@@ -92,11 +92,3 @@ Provenance：改后读数是在隔离 HOME/DB 上按 12:25 那类工具密集回
 `npx tsc --noEmit -p server/tsconfig.json` 全绿。
 
 该轴仍暗,理由:本任务只在既有 providers/services 目录内新增零依赖叶子（去抖器与文件计数搬运），未新增包、目录或模块间依赖边，无独立的 L_D/L_G 结构读数；import-cycle 与 architecture-ratchet 由 fan-in 全量判据覆盖。
-
-## Blocker
-
-**2026-12-12T06:56:09.107Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts:   AssertionError [ERR_ASSERTION]: the frame's title must be the transcript's own newest title byte for byte (frame=null transcript="镜像延迟标题 6850f1c2 latency title") [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts,server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts]
-- run_id：wk-prod-anchor
-- session_id：20c4dc63-9f4f-46a5-bdec-f5c8514bc23c

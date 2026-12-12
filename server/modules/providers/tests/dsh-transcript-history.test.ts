@@ -29,6 +29,10 @@ import {
   DSH_TRANSCRIPT_UNTITLED_SESSION,
 } from '@/modules/providers/list/dsh/sessions/session-synchronizer.js';
 import {
+  DshOwnerSessionsProvider,
+  DshSessionsProvider,
+} from '@/modules/providers/list/dsh/sessions.js';
+import {
   normalizeDshTranscript,
   proseEntriesOf,
   readDshTranscriptMessage,
@@ -843,6 +847,263 @@ test('the synchronizer is exercised through the provider read path and the synch
     } finally {
       await outsideRoot.dispose();
     }
+  } finally {
+    if (previousHome === undefined) delete process.env.HOME;
+    else process.env.HOME = previousHome;
+    await sandbox.dispose();
+  }
+});
+
+/** `<home>/.local/share/cloudpit/dsh/users/<id>/sessions` (the per-owner DSH_HOME). */
+const ownerSessionsRoot = (home: string, ownerUserId: number): string => path.join(
+  home,
+  '.local',
+  'share',
+  'cloudpit',
+  'dsh',
+  'users',
+  String(ownerUserId),
+  'sessions',
+);
+
+const writeOwnerJournal = async (
+  sessionsRoot: string,
+  sessionId: string,
+  filename: string,
+  content: string,
+): Promise<string> => {
+  const directory = path.join(sessionsRoot, '--tmp-dsh-transcript-workspace--', sessionId);
+  await mkdir(directory, { recursive: true });
+  const filePath = path.join(directory, filename);
+  await writeFile(filePath, content, 'utf8');
+  return filePath;
+};
+
+/** A malformed journal (unparseable row with a trailing newline) is not a torn tail. */
+const malformedJournal = (sessionId: string): string => journalText(
+  sessionHeader(sessionId, 1, 1796893300000),
+  [{ type: 'turn/start', seq: 0, time: 1796893301000, data: { turn: 1 } }],
+) + '{"broken\n';
+
+/**
+ * The app-side session id for a provider session id.
+ *
+ * An owner-scoped DSH row is inserted under a random app UUID with the DSH
+ * journal id in `provider_session_id` (the API reads history by the app id), so
+ * a test must look the row up rather than assume the two ids are equal.
+ */
+const appSessionIdOf = (providerSessionId: string, ownerUserId: number): string => {
+  const row = sessionsDb.getSessionByProviderSessionId(providerSessionId, 'dsh', ownerUserId);
+  assert.ok(row, `session ${providerSessionId} must be indexed for owner ${ownerUserId}`);
+  return row.session_id;
+};
+
+test('the registry dsh sessions facet reads the owning user DSH_HOME transcript', async () => {
+  const sandbox = await createSandbox('dsh-transcript-facet-');
+  const previousHome = process.env.HOME;
+  process.env.HOME = sandbox.dir;
+  const sessionsRoot = ownerSessionsRoot(sandbox.dir, 1);
+  await mkdir(sessionsRoot, { recursive: true });
+  try {
+    const fixture = await readFile(FIXTURE_PATH, 'utf8');
+    await writeOwnerJournal(sessionsRoot, FIXTURE_SESSION_ID, 'session.v1.jsonl', fixture);
+
+    await withDatabase(async () => {
+      const owner = userDb.createUser('dsh-facet-owner', 'test-hash');
+      assert.equal(Number(owner.id), 1);
+      const synchronizer = new DshTranscriptSessionSynchronizer({ ownerUserId: 1, sessionsRoot });
+      assert.equal(await synchronizer.synchronize(), 1);
+      const fixtureAppId = appSessionIdOf(FIXTURE_SESSION_ID, 1);
+      assert.equal(sessionsDb.getSessionById(fixtureAppId)?.user_id, 1);
+
+      // The exact facet the registry mounts for `dsh` — not a hand-built reader.
+      const facet = providerRegistry.resolveProvider('dsh').sessions;
+      assert.equal(facet.transcriptFileBacked, true);
+
+      const history = await facet.fetchHistory(fixtureAppId);
+      assert.equal(history.total, 6);
+      assert.equal(history.messages.length, 6);
+      assert.equal(history.hasMore, false);
+      assert.deepEqual(
+        new Set(history.messages.map((message) => message.kind)),
+        new Set(['text', 'thinking', 'tool_use', 'tool_result']),
+      );
+      assert.ok(history.tokenUsage, 'the facet forwards the normalized usage reading');
+      assert.equal(history.messages.some((message) => message.kind === 'tool_use'), true);
+      assert.equal(history.messages.some((message) => message.kind === 'tool_result'), true);
+      // The shared chat projection pairs a tool_result onto its tool_use and
+      // renders the TOP-LEVEL `content`; a nested-only row reaches the browser
+      // as an undefined string and crashes the transcript. Pin both carriers.
+      const toolResults = history.messages.filter((message) => message.kind === 'tool_result');
+      assert.ok(toolResults.length > 0);
+      assert.equal(
+        toolResults.every((message) => typeof message.content === 'string' && message.content.length > 0),
+        true,
+        'every tool_result carries its text in the top-level content field',
+      );
+      assert.equal(
+        toolResults.every((message) => typeof message.toolResult?.content === 'string'),
+        true,
+        'the typed toolResult.content reading stays present',
+      );
+
+      const page = await facet.fetchHistory(fixtureAppId, { offset: 1, limit: 2 });
+      assert.equal(page.messages.length, 2);
+      assert.equal(page.startIndex, 1);
+      assert.equal(page.total, 6);
+      assert.equal(page.hasMore, true);
+      assert.deepEqual(
+        page.messages.map((message) => message.id),
+        history.messages.slice(1, 3).map((message) => message.id),
+      );
+
+      // Row-level normalization stays available through the same facet.
+      const userRow = parseRows(fixture).find((row) => row.type === 'user/message');
+      assert.ok(userRow);
+      const normalized = facet.normalizeMessage(userRow, FIXTURE_SESSION_ID);
+      assert.equal(normalized.length, 1);
+      assert.equal(normalized[0].kind, 'text');
+
+      // zstd and malformed journals are explicit empty answers, never a guess.
+      const zstdPath = await writeOwnerJournal(
+        sessionsRoot,
+        'dsh-facet-zstd',
+        'session.v1.jsonl.zstd',
+        'not-a-real-frame',
+      );
+      sessionsDb.createSession(
+        'dsh-facet-zstd', 'dsh', FIXTURE_WORKSPACE, 'zstd', undefined, undefined, zstdPath, 'derived', 1,
+      );
+      const zstdHistory = await facet.fetchHistory(appSessionIdOf('dsh-facet-zstd', 1));
+      assert.equal(zstdHistory.total, 0);
+      assert.equal(zstdHistory.messages.length, 0);
+      assert.equal(zstdHistory.hasMore, false);
+
+      const malformedPath = await writeOwnerJournal(
+        sessionsRoot,
+        'dsh-facet-malformed',
+        'session.v1.jsonl',
+        malformedJournal('dsh-facet-malformed'),
+      );
+      sessionsDb.createSession(
+        'dsh-facet-malformed', 'dsh', FIXTURE_WORKSPACE, 'malformed', undefined, undefined, malformedPath, 'derived', 1,
+      );
+      const malformedHistory = await facet.fetchHistory(appSessionIdOf('dsh-facet-malformed', 1));
+      assert.equal(malformedHistory.total, 0);
+      assert.equal(malformedHistory.messages.length, 0);
+
+      // A session that is not DSH is not this facet's answer.
+      assert.equal((await facet.fetchHistory('no-such-session')).total, 0);
+    });
+  } finally {
+    if (previousHome === undefined) delete process.env.HOME;
+    else process.env.HOME = previousHome;
+    await sandbox.dispose();
+  }
+});
+
+test('the registry facet resolves one reader per owner and never reads across roots', async () => {
+  const sandbox = await createSandbox('dsh-transcript-owner-roots-');
+  const previousHome = process.env.HOME;
+  process.env.HOME = sandbox.dir;
+  const rootOne = ownerSessionsRoot(sandbox.dir, 1);
+  const rootTwo = ownerSessionsRoot(sandbox.dir, 2);
+  await mkdir(rootOne, { recursive: true });
+  await mkdir(rootTwo, { recursive: true });
+  try {
+    const fixture = await readFile(FIXTURE_PATH, 'utf8');
+    const journalOne = await writeOwnerJournal(rootOne, FIXTURE_SESSION_ID, 'session.v1.jsonl', fixture);
+    const secondId = 'dsh-owner-two-session';
+    const journalTwo = await writeOwnerJournal(rootTwo, secondId, 'session.v1.jsonl', journalText(
+      sessionHeader(secondId, 1, 1796893900000),
+      [{
+        type: 'user/message',
+        seq: 0,
+        time: 1796893901000,
+        data: {
+          id: 'owner-two-user',
+          role: 'user',
+          source: { kind: 'user' },
+          content: [{ type: 'text', text: 'Owner two only.' }],
+        },
+        surfaceOp: 'append',
+      }],
+    ));
+
+    await withDatabase(async () => {
+      userDb.createUser('dsh-owner-one', 'test-hash');
+      userDb.createUser('dsh-owner-two', 'test-hash');
+      assert.equal(await new DshTranscriptSessionSynchronizer({ ownerUserId: 1, sessionsRoot: rootOne }).synchronize(), 1);
+      assert.equal(await new DshTranscriptSessionSynchronizer({ ownerUserId: 2, sessionsRoot: rootTwo }).synchronize(), 1);
+
+      const facet = providerRegistry.resolveProvider('dsh').sessions;
+      assert.equal((await facet.fetchHistory(appSessionIdOf(FIXTURE_SESSION_ID, 1))).total, 6);
+      assert.equal((await facet.fetchHistory(appSessionIdOf(secondId, 2))).total, 1);
+
+      // A row owned by user 1 but pointing into user 2's root is refused by the
+      // user-1 reader's own containment check — the cross-root reading.
+      const crossA = sessionsDb.createSession(
+        'dsh-cross-owner-a', 'dsh', FIXTURE_WORKSPACE, 'cross', undefined, undefined, journalTwo, 'derived', 1,
+      );
+      assert.equal(
+        (await facet.fetchHistory(crossA)).total,
+        0,
+        'owner 1 must not serve a journal under owner 2 root',
+      );
+
+      // …and the reverse direction.
+      const crossB = sessionsDb.createSession(
+        'dsh-cross-owner-b', 'dsh', FIXTURE_WORKSPACE, 'cross', undefined, undefined, journalOne, 'derived', 2,
+      );
+      assert.equal(
+        (await facet.fetchHistory(crossB)).total,
+        0,
+        'owner 2 must not serve a journal under owner 1 root',
+      );
+    });
+  } finally {
+    if (previousHome === undefined) delete process.env.HOME;
+    else process.env.HOME = previousHome;
+    await sandbox.dispose();
+  }
+});
+
+test('negative control: swapping the facet back to DshSessionsProvider reds the refresh assertion', async () => {
+  const sandbox = await createSandbox('dsh-transcript-negative-control-');
+  const previousHome = process.env.HOME;
+  process.env.HOME = sandbox.dir;
+  const sessionsRoot = ownerSessionsRoot(sandbox.dir, 1);
+  await mkdir(sessionsRoot, { recursive: true });
+  try {
+    const fixture = await readFile(FIXTURE_PATH, 'utf8');
+    await writeOwnerJournal(sessionsRoot, FIXTURE_SESSION_ID, 'session.v1.jsonl', fixture);
+
+    await withDatabase(async () => {
+      userDb.createUser('dsh-negative-control', 'test-hash');
+      assert.equal(await new DshTranscriptSessionSynchronizer({ ownerUserId: 1, sessionsRoot }).synchronize(), 1);
+      const appSessionId = appSessionIdOf(FIXTURE_SESSION_ID, 1);
+
+      // The positive reading the shipped facet must produce…
+      const fixed = new DshOwnerSessionsProvider();
+      const fixedHistory = await fixed.fetchHistory(appSessionId);
+      assert.equal(fixedHistory.total, 6);
+
+      // …and the M1 facet mounted instead answers 0, so the same assertion reds.
+      const swapped = new DshSessionsProvider();
+      const swappedHistory = await swapped.fetchHistory(appSessionId);
+      assert.equal(swappedHistory.total, 0);
+      assert.equal(swappedHistory.messages.length, 0);
+      assert.throws(
+        () => assert.equal(swappedHistory.total, fixedHistory.total),
+        /strictly equal/,
+        'the refresh assertion must go red under the swapped facet',
+      );
+      assert.throws(
+        () => assert.equal(swappedHistory.messages.length, 6),
+        /strictly equal/,
+        'the rendered-message assertion must go red under the swapped facet',
+      );
+    });
   } finally {
     if (previousHome === undefined) delete process.env.HOME;
     else process.env.HOME = previousHome;
