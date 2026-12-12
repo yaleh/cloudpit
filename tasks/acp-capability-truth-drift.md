@@ -31,3 +31,8 @@ extra: {}
 ## DoD
 
 贴真实 app 权限卡截图、无人值守拒绝读数，以及 capability 与 goal 状态对照表。
+
+## Touches
+
+- tasks/acp-capability-truth-drift.md
+- server/modules/providers/services/provider-capabilities.service.ts
