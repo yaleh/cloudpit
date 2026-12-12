@@ -72,9 +72,8 @@ ADR-007 暗轴读数：
 
 ## Blocker
 
-**2026-12-12T06:00:03.290Z — worker 未落地（exited-not-landed）**
+**2026-12-12T06:48:51.883Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts:   AssertionError [ERR_ASSERTION]: the frame's title must be the transcript's own newest title byte for byte (frame=null transcript="镜像延迟标题 4db38db1 latency title") [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/websocket/tests/chat-edit-preparation.test.ts,server/modules/providers/tests/dsh-transcript-history.test.ts,server/modules/websocket/tests/chat-edit-preparation.test.ts,server/modules/providers/tests/dsh-transcript-history.test.ts changed=server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts,server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts]
-- 该轮 added 的两条（dsh-transcript-history / chat-edit-preparation）已在后续修复轮修掉；其余三条 claude peer-name 测试在 develop 基线轮同样红，属既有基线红点。
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts:   AssertionError [ERR_ASSERTION]: the frame's title must be the transcript's own newest title byte for byte (frame=null transcript="镜像延迟标题 8ee59ea3 latency title") [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts,server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts]
 - run_id：wk-prod-anchor
-- session_id：3961f95d-de1c-4abf-b0a9-dc8eef9861d5
+- session_id：880459a2-22a8-4a26-a46d-f2fea37cd035
