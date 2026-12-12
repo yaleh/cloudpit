@@ -1,18 +1,3 @@
-import crypto from 'node:crypto';
-
-import { createNotificationEvent, notifyUserIfEnabled } from '@/modules/notifications/index.js';
-import {
-  summarizeApprovalDecisions,
-  type ApprovalSessionDigest,
-} from '@/modules/providers/shared/base/approval-digest.js';
-import {
-  approvalRequests as sharedApprovalRequests,
-  TOOL_APPROVAL_TIMEOUT_MS,
-  type ApprovalRequestsService,
-} from '@/modules/providers/shared/base/approval-requests.service.js';
-import { isRecord } from '@/shared/utils.js';
-import type { AnyRecord, ProviderRuntimeWriter } from '@/shared/types.js';
-
 /**
  * The CodeBuddy ACP permission bridge: maps one `session/request_permission`
  * onto the shared approval protocol Claude, Codex and agy already speak.
@@ -36,10 +21,26 @@ import type { AnyRecord, ProviderRuntimeWriter } from '@/shared/types.js';
  *     event; when it is off the request follows the ordinary path (a card when
  *     somebody is watching, a refusal when nobody is).
  *
- * A request is NEVER left unanswered: unattended requests are rejected
- * synchronously, and a connected client that goes silent times out as a reject,
- * which the agent reads as `PERMISSION_DENIED`, not as a hung turn.
+ * The per-session state machine is the shared `approval-broker.ts` owner; this
+ * module supplies only CodeBuddy's wire table, the three-option mapping and the
+ * ViewImage policy. A request is NEVER left unanswered: unattended requests are
+ * rejected synchronously, and a connected client that goes silent times out as
+ * a reject, which the agent reads as `PERMISSION_DENIED`, not as a hung turn.
  */
+import { createNotificationEvent } from '@/modules/notifications/index.js';
+import {
+  summarizeApprovalDecisions,
+  type ApprovalDecisionChannel,
+  type ApprovalSessionDigest,
+} from '@/modules/providers/shared/base/approval-digest.js';
+import {
+  createApprovalBroker,
+  type ApprovalBroker,
+  type PendingApproval,
+} from '@/modules/providers/shared/base/approval-broker.js';
+import type { ApprovalRequestsService } from '@/modules/providers/shared/base/approval-requests.service.js';
+import { isRecord } from '@/shared/utils.js';
+import type { AnyRecord, ProviderRuntimeWriter } from '@/shared/types.js';
 
 const PROVIDER = 'codebuddy' as const;
 
@@ -176,19 +177,12 @@ export function buildCodebuddyPermissionResult(
 /* -------------------------------------------------------------------------- */
 
 /** One request the client has been asked about and has not answered yet. */
-export type PendingCodebuddyPermission = {
-  requestId: string;
-  rpcId: number | string;
-  toolCallId: string | null;
-  toolName: string;
-  appSessionId: string;
-  startedAt: number;
-};
+export type PendingCodebuddyPermission = PendingApproval;
 
 /** How one request was settled. */
 export type ResolvedCodebuddyPermission = {
   requestId: string;
-  rpcId: number | string;
+  rpcId: number | string | null;
   toolCallId: string | null;
   toolName: string;
   appSessionId: string;
@@ -215,9 +209,8 @@ export type CodebuddyPermissionPolicyOptions = {
   /**
    * How many settled requests one session keeps readable for the digest.
    *
-   * Defaults to {@link MAX_RECORDED_RESOLUTIONS}. A smaller value is the
-   * dependency seam a criterion uses to prove the window is bounded; the
-   * production wiring never sets it.
+   * Defaults to the shared broker's 50. A smaller value is the dependency seam
+   * a criterion uses to prove the window is bounded; production never sets it.
    */
   maxRecordedResolutions?: number;
 };
@@ -249,59 +242,109 @@ export type CodebuddyPermissionBridgeDeps = CodebuddyPermissionPolicyOptions & {
 /** The resolution function one request's answer is written through. */
 export type CodebuddyPermissionResponder = (result: AnyRecord) => void;
 
-/** How many resolutions one session keeps readable. */
-const MAX_RECORDED_RESOLUTIONS = 50;
-
 export class CodebuddyPermissionBridge {
   private readonly deps: CodebuddyPermissionBridgeDeps;
-  private readonly approvalRequests: ApprovalRequestsService;
-  private readonly approvalTimeoutMs: number;
   private readonly autoAllowViewImage: boolean;
-  private readonly maxRecordedResolutions: number;
-  /** Browsers connected right now; an unwired driver concludes nobody is. */
-  private readonly connectedClientCount: () => number;
-  /** Outstanding requests, keyed by app session. */
-  private readonly pendingBySession = new Map<string, Map<string, PendingCodebuddyPermission>>();
-  /** Settled requests, per session, newest last. */
-  private readonly resolvedBySession = new Map<string, ResolvedCodebuddyPermission[]>();
-  /** Events emitted for the session, in order. */
-  private readonly notifications = new Map<string, AnyRecord[]>();
-  /** In-flight request ids, keyed by `<hostId>:<rpcId>` so a duplicate frame is not a second card. */
-  private readonly rpcKeys = new Set<string>();
-  /** The wait each pending request is parked on, so a close can settle it. */
-  private readonly settles = new Map<string, { requestId: string; done: Promise<void> }>();
+  private readonly broker: ApprovalBroker<CodebuddyPermissionRequest, CodebuddyPermissionAction>;
 
   constructor(deps: CodebuddyPermissionBridgeDeps) {
     this.deps = deps;
-    this.approvalRequests = deps.approvalRequests ?? sharedApprovalRequests;
-    this.approvalTimeoutMs = deps.approvalTimeoutMs ?? TOOL_APPROVAL_TIMEOUT_MS;
     this.autoAllowViewImage = deps.autoAllowViewImage === true;
-    const maxRecorded = deps.maxRecordedResolutions ?? MAX_RECORDED_RESOLUTIONS;
-    if (!Number.isInteger(maxRecorded) || maxRecorded < 1) {
-      throw new RangeError(`maxRecordedResolutions must be a positive integer, got ${maxRecorded}`);
-    }
-    this.maxRecordedResolutions = maxRecorded;
-    this.connectedClientCount = deps.connectedClientCount ?? (() => 0);
+    this.broker = createApprovalBroker<CodebuddyPermissionRequest, CodebuddyPermissionAction>(
+      {
+        provider: PROVIDER,
+        toolName: codebuddyPermissionToolName,
+        toolCallId: codebuddyPermissionToolCallId,
+        input: codebuddyPermissionInput,
+        // Every channel that is not a person's "yes" is a reject here: the
+        // agent reads a rejected option as the measured PERMISSION_DENIED.
+        unattendedAction: 'reject',
+        timeoutAction: 'reject',
+        cancelledAction: 'reject',
+        clientAction: (decision) => {
+          const allowed = decision.allow === true && decision.cancelled !== true;
+          const always = allowed && (decision.allowAlways === true || decision.scope === 'always');
+          return allowed ? (always ? 'allow_always' : 'allow') : 'reject';
+        },
+        buildResult: (request, settlement) =>
+          buildCodebuddyPermissionResult(request, settlement.action),
+        decideWithoutAsking: (request, { appSessionId, requestId }) => {
+          if (!this.autoAllowViewImage || !appSessionId || !isCodebuddyViewImageRequest(request)) {
+            return null;
+          }
+          // The product chose to let the image step through. The decision and
+          // the reason are recorded, so "who allowed that ViewImage" is
+          // answerable.
+          const toolName = codebuddyPermissionToolName(request);
+          const toolCallId = codebuddyPermissionToolCallId(request);
+          return {
+            action: 'allow',
+            decidedBy: 'view_image_policy',
+            notification: createNotificationEvent({
+              provider: PROVIDER,
+              sessionId: appSessionId,
+              kind: 'info',
+              code: 'permission.view_image_auto_allowed',
+              meta: { toolName, toolCallId, reason: 'view_image_auto_allow' },
+              severity: 'info',
+              requiresUserAction: false,
+              dedupeKey: `codebuddy:permission:view_image:${appSessionId}:${requestId}`,
+            } as unknown as Parameters<typeof createNotificationEvent>[0]),
+          };
+        },
+        unattendedNotification: ({ requestId, appSessionId, toolName, toolCallId }) =>
+          createNotificationEvent({
+            provider: PROVIDER,
+            sessionId: appSessionId,
+            kind: 'action_required',
+            code: 'permission.unattended_refused',
+            meta: { toolName, toolCallId, reason: 'unattended' },
+            severity: 'warning',
+            requiresUserAction: true,
+            dedupeKey: `codebuddy:permission:unattended:${appSessionId}:${requestId}`,
+          } as unknown as Parameters<typeof createNotificationEvent>[0]),
+        onSettled: ({ resolved }) => {
+          // A reject is settled HERE, at the decision, not at the turn's
+          // outcome: the row must appear even when the agent reports the turn
+          // as plain CANCELLED.
+          if (resolved.action !== 'reject') return;
+          this.deps.settleRejectedTool?.({
+            appSessionId: resolved.appSessionId,
+            requestId: resolved.requestId,
+            toolCallId: resolved.toolCallId,
+            toolName: resolved.toolName,
+            decidedBy: resolved.decidedBy as ResolvedCodebuddyPermission['decidedBy'],
+          });
+        },
+      },
+      {
+        writerFor: (appSessionId) => this.deps.writerFor(appSessionId),
+        connectedClientCount: () => (this.deps.connectedClientCount ?? (() => 0))(),
+        approvalTimeoutMs: this.deps.approvalTimeoutMs,
+        approvalRequests: this.deps.approvalRequests,
+        maxRecordedResolutions: this.deps.maxRecordedResolutions,
+      },
+    );
   }
 
   /** The session's outstanding requests, in arrival order. */
   pendingFor(appSessionId: string): PendingCodebuddyPermission[] {
-    return [...(this.pendingBySession.get(appSessionId)?.values() ?? [])];
+    return this.broker.pendingFor(appSessionId);
   }
 
   /** Every session's outstanding requests, in arrival order. */
   allPending(): PendingCodebuddyPermission[] {
-    return [...this.pendingBySession.values()].flatMap((session) => [...session.values()]);
+    return this.broker.allPending();
   }
 
   /** The session's settled requests, oldest first. */
   resolvedFor(appSessionId: string): ResolvedCodebuddyPermission[] {
-    return [...(this.resolvedBySession.get(appSessionId) ?? [])];
+    return this.broker.resolvedFor(appSessionId) as ResolvedCodebuddyPermission[];
   }
 
   /** The newest reject the session recorded, or null — the row a denial names. */
   lastRejectFor(appSessionId: string): ResolvedCodebuddyPermission | null {
-    const records = this.resolvedBySession.get(appSessionId) ?? [];
+    const records = this.resolvedFor(appSessionId);
     for (let index = records.length - 1; index >= 0; index -= 1) {
       if (records[index].action === 'reject') {
         return records[index];
@@ -312,7 +355,7 @@ export class CodebuddyPermissionBridge {
 
   /** The events emitted for the session, in order. */
   notificationsFor(appSessionId: string): AnyRecord[] {
-    return [...(this.notifications.get(appSessionId) ?? [])];
+    return this.broker.notificationsFor(appSessionId);
   }
 
   /**
@@ -328,9 +371,12 @@ export class CodebuddyPermissionBridge {
     return summarizeApprovalDecisions({
       sessionId: appSessionId,
       provider: PROVIDER,
-      pending: this.pendingBySession.get(appSessionId)?.size ?? 0,
-      decisions: this.resolvedBySession.get(appSessionId) ?? [],
-      retainedLimit: this.maxRecordedResolutions,
+      pending: this.broker.pendingCountFor(appSessionId),
+      decisions: this.broker.resolvedFor(appSessionId).map(({ decidedBy, decidedAt }) => ({
+        decidedBy: decidedBy as ApprovalDecisionChannel,
+        decidedAt,
+      })),
+      retainedLimit: this.broker.retainedLimit,
     });
   }
 
@@ -343,20 +389,15 @@ export class CodebuddyPermissionBridge {
    * row yet.
    */
   approvalDigests(): ApprovalSessionDigest[] {
-    const sessionIds = new Set([
-      ...this.pendingBySession.keys(),
-      ...this.resolvedBySession.keys(),
-    ]);
-    return [...sessionIds].sort().map((sessionId) => this.approvalDigestFor(sessionId));
+    return this.broker.sessionsWithActivity().map((sessionId) => this.approvalDigestFor(sessionId));
   }
 
   /**
    * Answers one `session/request_permission`.
    *
-   * The ViewImage policy (when enabled and an app session owns the request) is
-   * decided here and audited; unattended requests (no writer, or no connected
-   * browser) are rejected synchronously; attended requests arm a shared
-   * approval wait. The answer is written exactly once.
+   * The shared broker applies the ViewImage policy (when enabled), refuses
+   * unattended requests synchronously and parks attended ones on a bounded
+   * wait. The answer is written exactly once.
    */
   handlePermissionRequest(
     hostId: string,
@@ -364,250 +405,23 @@ export class CodebuddyPermissionBridge {
     request: CodebuddyPermissionRequest,
     respond: CodebuddyPermissionResponder,
   ): void {
-    const rpcKey = `${hostId}:${String(rpcId)}`;
-    if (this.rpcKeys.has(rpcKey)) {
-      // A repeated frame for the same JSON-RPC id is the same question, not a
-      // second approval card. The first answer settles it.
-      return;
-    }
-    this.rpcKeys.add(rpcKey);
-
-    const appSessionId = this.deps.resolveAppSession(request.sessionId, hostId);
-    const toolName = codebuddyPermissionToolName(request);
-    const toolCallId = codebuddyPermissionToolCallId(request);
-    const requestId = crypto.randomUUID();
-    const writer = appSessionId ? this.deps.writerFor(appSessionId) : null;
-
-    if (this.autoAllowViewImage && appSessionId && isCodebuddyViewImageRequest(request)) {
-      // The product chose to let the image step through. The decision and the
-      // reason are recorded, so "who allowed that ViewImage" is answerable.
-      this.recordResolved(requestId, rpcId, toolCallId, toolName, appSessionId, 'allow', 'view_image_policy');
-      this.recordNotification(appSessionId, createNotificationEvent({
-        provider: PROVIDER,
-        sessionId: appSessionId,
-        kind: 'info',
-        code: 'permission.view_image_auto_allowed',
-        meta: { toolName, toolCallId, reason: 'view_image_auto_allow' },
-        severity: 'info',
-        requiresUserAction: false,
-        dedupeKey: `codebuddy:permission:view_image:${appSessionId}:${requestId}`,
-      } as unknown as Parameters<typeof createNotificationEvent>[0]));
-      this.rpcKeys.delete(rpcKey);
-      this.answer(respond, request, 'allow');
-      return;
-    }
-
-    if (!appSessionId || !writer || this.connectedClientCount() <= 0) {
-      const sessionId = appSessionId ?? null;
-      this.recordResolved(requestId, rpcId, toolCallId, toolName, sessionId, 'reject', 'unattended');
-      if (sessionId) {
-        this.recordNotification(sessionId, createNotificationEvent({
-          provider: PROVIDER,
-          sessionId,
-          kind: 'action_required',
-          code: 'permission.unattended_refused',
-          meta: { toolName, toolCallId, reason: 'unattended' },
-          severity: 'warning',
-          requiresUserAction: true,
-          dedupeKey: `codebuddy:permission:unattended:${sessionId}:${requestId}`,
-        } as unknown as Parameters<typeof createNotificationEvent>[0]));
-      }
-      this.rpcKeys.delete(rpcKey);
-      this.answer(respond, request, 'reject');
-      return;
-    }
-
-    const pending: PendingCodebuddyPermission = {
-      requestId,
+    this.broker.handle({
+      appSessionId: this.deps.resolveAppSession(request.sessionId, hostId),
       rpcId,
-      toolCallId,
-      toolName,
-      appSessionId,
-      startedAt: Date.now(),
-    };
-    const sessionPending = this.pendingBySession.get(appSessionId)
-      ?? new Map<string, PendingCodebuddyPermission>();
-    this.pendingBySession.set(appSessionId, sessionPending);
-    sessionPending.set(requestId, pending);
-
-    const wait = this.awaitDecision({
+      rpcKey: `${hostId}:${String(rpcId)}`,
       request,
       respond,
-      appSessionId,
-      requestId,
-      rpcId,
-      toolCallId,
-      toolName,
-      writer,
-    });
-    this.settles.set(requestId, { requestId, done: wait });
-    void wait.finally(() => {
-      this.settles.delete(requestId);
-      this.rpcKeys.delete(rpcKey);
-      sessionPending.delete(requestId);
-      if (sessionPending.size === 0) {
-        this.pendingBySession.delete(appSessionId);
-      }
     });
   }
 
-  /**
-   * Settles every request the session still has with the cancel shape and
-   * waits for each answer to be written.
-   */
+  /** Settles every request the session still has and waits for each answer. */
   async settleSession(appSessionId: string): Promise<void> {
-    const pending = this.pendingBySession.get(appSessionId);
-    if (!pending || pending.size === 0) {
-      return;
-    }
-    const records = [...pending.values()];
-    for (const record of records) {
-      this.approvalRequests.resolveToolApproval(record.requestId, { cancelled: true });
-    }
-    const waits = records
-      .map((record) => this.settles.get(record.requestId)?.done)
-      .filter((done): done is Promise<void> => Boolean(done));
-    await Promise.allSettled(waits);
-    this.pendingBySession.delete(appSessionId);
+    await this.broker.settleSession(appSessionId);
   }
 
   /** Settles every session's requests; the process is going away. */
   async settleAll(): Promise<void> {
-    await Promise.allSettled(
-      [...this.pendingBySession.keys()].map((sessionId) => this.settleSession(sessionId)),
-    );
-  }
-
-  /** Asks the client and maps its answer back onto the protocol. */
-  private async awaitDecision(input: {
-    request: CodebuddyPermissionRequest;
-    respond: CodebuddyPermissionResponder;
-    appSessionId: string;
-    requestId: string;
-    rpcId: number | string;
-    toolCallId: string | null;
-    toolName: string;
-    writer: ProviderRuntimeWriter;
-  }): Promise<void> {
-    const {
-      request,
-      respond,
-      appSessionId,
-      requestId,
-      rpcId,
-      toolCallId,
-      toolName,
-      writer,
-    } = input;
-
-    let decision: AnyRecord | null = null;
-    try {
-      decision = await this.approvalRequests.requestClientToolDecision({
-        provider: PROVIDER,
-        toolName,
-        input: codebuddyPermissionInput(request),
-        // Every permission request is a human decision; the explicit deadline is
-        // what keeps "connected but silent" bounded rather than unbounded.
-        requiresInteraction: true,
-        requestId,
-        ws: writer,
-        emitNotification: (event) => this.recordNotification(appSessionId, event),
-        sessionId: appSessionId,
-        sessionSummary: null,
-        timeoutMs: this.approvalTimeoutMs,
-      });
-    } catch {
-      // A write that failed (the browser went away mid-answer) is a refusal,
-      // not a hang.
-      decision = null;
-    }
-
-    const allowed = decision?.allow === true && decision?.cancelled !== true;
-    const always = allowed
-      && (decision?.allowAlways === true || decision?.scope === 'always');
-    const action: CodebuddyPermissionAction = allowed
-      ? (always ? 'allow_always' : 'allow')
-      : 'reject';
-    const decidedBy = decision === null
-      ? 'timeout'
-      : decision.cancelled === true
-        ? 'cancelled'
-        : 'client';
-    this.recordResolved(
-      requestId,
-      rpcId,
-      toolCallId,
-      toolName,
-      appSessionId,
-      action,
-      decidedBy,
-    );
-    this.answer(respond, request, action);
-  }
-
-  /** Writes the JSON-RPC answer; a frame that cannot be written is not retried. */
-  private answer(
-    respond: CodebuddyPermissionResponder,
-    request: CodebuddyPermissionRequest,
-    action: CodebuddyPermissionAction,
-  ): void {
-    try {
-      respond(buildCodebuddyPermissionResult(request, action));
-    } catch {
-      // The connection closed between the decision and the write. The turn's
-      // close path is the terminal answer; retrying on a dead socket is noise.
-    }
-  }
-
-  /** Records one settlement so "no pending" and "was resolved" are both readable. */
-  private recordResolved(
-    requestId: string,
-    rpcId: number | string,
-    toolCallId: string | null,
-    toolName: string,
-    appSessionId: string | null,
-    action: CodebuddyPermissionAction,
-    decidedBy: ResolvedCodebuddyPermission['decidedBy'],
-  ): void {
-    if (!appSessionId) {
-      return;
-    }
-    const record: ResolvedCodebuddyPermission = {
-      requestId,
-      rpcId,
-      toolCallId,
-      toolName,
-      appSessionId,
-      action,
-      decidedBy,
-      decidedAt: Date.now(),
-    };
-    const records = this.resolvedBySession.get(appSessionId) ?? [];
-    records.push(record);
-    while (records.length > this.maxRecordedResolutions) {
-      records.shift();
-    }
-    this.resolvedBySession.set(appSessionId, records);
-    // A reject is settled HERE, at the decision, not at the turn's outcome: the
-    // row must appear even when the agent reports the turn as plain CANCELLED.
-    if (action === 'reject') {
-      this.deps.settleRejectedTool?.({
-        appSessionId,
-        requestId,
-        toolCallId,
-        toolName,
-        decidedBy,
-      });
-    }
-  }
-
-  /** Records one notification and hands it to the user-notification channels. */
-  private recordNotification(appSessionId: string, event: AnyRecord): void {
-    const recorded = this.notifications.get(appSessionId) ?? [];
-    recorded.push(event);
-    this.notifications.set(appSessionId, recorded);
-    const writer = this.deps.writerFor(appSessionId);
-    notifyUserIfEnabled({ userId: writer?.userId ?? null, event });
+    await this.broker.settleAll();
   }
 }
 

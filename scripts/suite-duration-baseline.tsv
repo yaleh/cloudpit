@@ -196,6 +196,7 @@
 3154	server/modules/providers/tests/session-history-incremental-cache.test.ts
 3151	server/modules/voice-realtime/tests/voice-realtime-busy-quiet-window.test.ts
 3093	server/modules/websocket/tests/chat-control-source.test.ts
+3081	server/modules/providers/tests/shared-approval-broker.test.ts
 3075	server/modules/websocket/tests/chat-background-task.test.ts
 3064	server/modules/oauth/tests/token-info.routes.test.ts
 3001	server/modules/voice-realtime/tests/voice-realtime-ws-proxy.protocol-simulation.test.ts
