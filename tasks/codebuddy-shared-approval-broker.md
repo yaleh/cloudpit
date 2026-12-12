@@ -42,20 +42,60 @@ depends_on: []
 
 ## AC
 
-- [ ] 新增共享 owner 的精确判据（建议 `server/modules/providers/tests/shared-approval-broker.test.ts`）exit 0：断言 pending/resolved/notifications 只经 owner 命令写入、`settleSession`/`settleAll` 不挂起、重复 rpc id 不产生第二张卡、`unattended` 与 `timeout` 都有确定结局；负控制（临时删掉 timeout 分支）必须红并记录变异 diff。
-- [ ] 三 provider 回归臂：`codebuddy-permission-bridge.test.ts`、`agy-permission-bridge.test.ts`、`codex-resident-approvals.test.ts`、`mcp-approvals.test.ts`、`chat-control-wiring.test.ts` 全绿；各自已测的 optionId / method / result 形状与 `decidedBy` 分类逐字不变。
-- [ ] 策略对象臂：至少两个不同策略对象（如 agy 两选项 vs codebuddy 三选项）驱动同一个 owner，断言结果形状分别符合各自协议表，且共享层不含 provider-id 字面量（`grep` 静态断言）。
-- [ ] 静态门：`grep -rnE "provider ===? '" server --include=*.ts` 无新增命中；`architecture-ratchet.test.ts` 与 `server-import-cycle-budget.test.ts` 全绿（新 leaf 目录须登记 manifest/pin）；无模块级 mutable binding；约 260 行棘轮无无记录上调；`npm run typecheck` exit 0。
-- [ ] 收敛读数：在 Evidence 贴出三份 bridge 改动前后的行数/重复 Map 数对比，证明公共状态机确实只剩一份，而非又复制一份。
+- [x] 新增共享 owner 的精确判据（建议 `server/modules/providers/tests/shared-approval-broker.test.ts`）exit 0：断言 pending/resolved/notifications 只经 owner 命令写入、`settleSession`/`settleAll` 不挂起、重复 rpc id 不产生第二张卡、`unattended` 与 `timeout` 都有确定结局；负控制（临时删掉 timeout 分支）必须红并记录变异 diff。
+- [x] 三 provider 回归臂：`codebuddy-permission-bridge.test.ts`、`agy-permission-bridge.test.ts`、`codex-resident-approvals.test.ts`、`mcp-approvals.test.ts`、`chat-control-wiring.test.ts` 全绿；各自已测的 optionId / method / result 形状与 `decidedBy` 分类逐字不变。
+- [x] 策略对象臂：至少两个不同策略对象（如 agy 两选项 vs codebuddy 三选项）驱动同一个 owner，断言结果形状分别符合各自协议表，且共享层不含 provider-id 字面量（`grep` 静态断言）。
+- [x] 静态门：`grep -rnE "provider ===? '" server --include=*.ts` 无新增命中；`architecture-ratchet.test.ts` 与 `server-import-cycle-budget.test.ts` 全绿（新 leaf 目录须登记 manifest/pin）；无模块级 mutable binding；约 260 行棘轮无无记录上调；`npm run typecheck` exit 0。
+- [x] 收敛读数：在 Evidence 贴出三份 bridge 改动前后的行数/重复 Map 数对比，证明公共状态机确实只剩一份，而非又复制一份。
 
 ## DoD
 
 真实 app 上分别建 codebuddy（切 `default` 模式）与 agy resident 会话，各触发一次工具审批并分别 allow/reject，再制造一次无人值守（断开浏览器）与一次超时；证明三者都给出确定结局、无挂起回合、页面无永久 Running 的工具行，且既有 `permission_request`/`permission_resolved` 帧与 CLI 日志形态不变。贴出 ACP 帧、CLI 日志原始行与页面截图。遵守 backend-module-standards 的「Verify the result」九条；仅单测绿不算完成。
 
+## Evidence
+
+- AC1（共享 owner 精确判据）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/shared-approval-broker.test.ts` → `tests 9 / pass 9 / fail 0`（duration_ms 2922.8）。
+  - (a) connected=0 同步返回 deny、无 `permission_request` 卡、pending=0、`decidedBy=unattended`、`permission.unattended_refused` 通知 ×1；
+  - (b) `approvalTimeoutMs=60` 的连接静默臂在 61.5 ms 内以 `decidedBy=timeout` 结束，共享账本 pending=0；
+  - (c) resolve `{allow:true}` → `decidedBy=client`，回送该策略自己的 optionId；
+  - (d) 同一 rpcKey 连发两次 → 卡 1 张、pending=1、答复 1 次、resolved 1 条；
+  - (e) `settleSession` 只排空目标会话（另一会话 pending 仍为 1），`settleAll` 在 2 s 墙内排空两会话（Promise.race 未触发），各答复 1 次、`decidedBy=cancelled`；
+  - 负控制（临时删掉 `classify()` 的 `decision === null` timeout 分支后重跑）：`✖ (b) a connected client that never answers times out as a refusal`，`TypeError: Cannot read properties of null (reading 'cancelled')`，其余 8 条仍绿；恢复后 9/9 绿。变异 diff：
+    ```
+    --- approval-broker.ts.orig
+    +++ approval-broker.ts
+    @@ -258,9 +258,6 @@
+       private classify(decision: AnyRecord | null): { action: Action; decidedBy: string } {
+    -    if (decision === null) {
+    -      return { action: this.strategy.timeoutAction, decidedBy: 'timeout' };
+    -    }
+         if (decision.cancelled === true) {
+    ```
+- AC2（三 provider + 客户端回归臂，逐条实跑）：`codebuddy-permission-bridge.test.ts` 15/15（9666.3 ms）、`agy-permission-bridge.test.ts` 7/7（1389.0 ms）、`codex-resident-approvals.test.ts` 23/23（1954.9 ms）、`mcp-approvals.test.ts` 7/7（6728.0 ms）、`chat-control-wiring.test.ts` 4/4（4446.7 ms），均 `fail 0`。三份适配器的 optionId/method/result 形状函数逐字未动；codex 五类 method 表、agy 两选项、codebuddy 三选项与 `autoAllowViewImage` 全部由策略对象注入，回归臂按原断言读回原有帧与决策面。
+- AC3（策略对象臂）：同一条 `createApprovalBroker` 由两个策略驱动 —— 两选项策略回送 `{outcome:{outcome:'selected',optionId:'yes-allow'}}`，三选项策略在 `scope:'always'` 下回送 `optionId:'always'`（test (f)）；test (g) 对 `approval-broker.ts` / `approval-broker.contract.ts` / `approval-broker-state.ts` 做静态断言：不含 `'claude'|'codex'|'cursor'|'opencode'|'agy'|'codebuddy'|'dsh'` 字面量，也不含 `provider === '…'` 分支。
+- AC4（静态门）：
+  - `grep -rnE "provider ===? '" server --include=*.ts | wc -l`：worktree 68，develop 68（无新增）。
+  - `architecture-ratchet.test.ts` → `tests 6 / pass 6 / fail 0`（real scan files=1695；新文件不在 oversize/moduleMutableState 基线外）。
+  - `server-import-cycle-budget.test.ts` → `tests 14 / pass 14 / fail 0`（未新增 leaf 目录，manifest/pin 无需登记）。
+  - `npm run typecheck`（根 + server + scripts 三 tsconfig）exit 0。
+  - 新增文件行数 327 / 143 / 140，均未越过 800 行 oversize 棘轮；状态机按「flow / state store / contract」三个关注点拆分 sibling；5 个 Map/Set 全在 state owner 的私有字段，无模块级 mutable binding。
+- AC5（收敛读数）：
+
+  | 文件 | 改前行数 | 改后行数 | 私有状态容器 改前→改后 |
+  | --- | --- | --- | --- |
+  | codebuddy-permission-bridge.ts | 619 | 433 | 5→0 |
+  | agy-acp-permissions.ts | 454 | 270 | 5→0 |
+  | codex-approval-broker.ts | 516 | 465 | 4→2（余下 sessionWriters/threadStatuses 为 provider 自有，不属审批状态机） |
+  | 共享 owner（3 文件） | — | 327+143+140 | 5（唯一一份：pending/resolved/notifications/rpcKeys/settles） |
+
+  重复的审批状态机容器合计 12（codebuddy 5 + agy 5 + codex 2）→ 5（共享 owner 一份）；wire 映射仍按 provider 各一份，符合「差异只是协议表」的边界。
+
 ## Touches
 
 - tasks/codebuddy-shared-approval-broker.md (self)
 - server/modules/providers/shared/base/approval-broker.ts (new)（新增具名 approval broker owner）
+- server/modules/providers/shared/base/approval-broker.contract.ts (new)（策略对象与记录形状）
+- server/modules/providers/shared/base/approval-broker-state.ts (new)（状态 map 生命周期 owner）
 - server/modules/providers/list/codebuddy/acp/codebuddy-permission-bridge.ts
 - server/modules/providers/list/agy/acp/agy-acp-permissions.ts
 - server/modules/providers/list/codex/host/codex-approval-broker.ts
@@ -65,3 +105,6 @@ depends_on: []
 - server/shared/tests/server-import-cycle-budget.baseline.json (若新增 leaf 目录)
 - server/shared/tests/architecture-ratchet.baseline.json (若需 RECORDED CHANGE)
 - scripts/suite-duration-baseline.tsv (若新增测试文件)
+
+## ADR-007 暗轴记录
+该轴仍暗,理由:本任务只在既有的 providers/shared/base 与 providers/list/<provider> 目录内收敛审批状态机并新增同目录 sibling 文件，未新增模块目录或跨目录边（architecture-ratchet 与 server-import-cycle-budget 判据全绿），L_D/L_G 两轴没有新的量化读数。
