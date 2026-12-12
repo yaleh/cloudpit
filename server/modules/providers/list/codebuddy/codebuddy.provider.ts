@@ -190,7 +190,7 @@ export class CodebuddyProvider extends AbstractProvider {
       },
       // The live catalog is runtime data the model facet caches; the driver
       // records the `models` block every `session/new`/`session/load` answers.
-      recordAvailableModels: (models) => this.models.recordAvailableModels(models),
+      recordAvailableModels: (models, source) => this.models.recordAvailableModels(models, source),
       ...hostDriverOptions,
       // One launch fact for every start path (cold start, resident restore,
       // on-demand start): the driver reads `driverLaunch` whenever a host has no

@@ -32,7 +32,7 @@ import {
 import {
   adoptCodebuddySessionResult,
   applyCodebuddyTurnSelection,
-  type CodebuddyModelRecorder,
+  type CodebuddyCatalogSource, type CodebuddyModelRecorder,
 } from '@/modules/providers/list/codebuddy/host/codebuddy-model-recording.js';
 import {
   closeRejectedToolCall,
@@ -1099,7 +1099,7 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
             });
           });
         }
-        this.adoptSessionResult(session, loaded);
+        this.adoptSessionResult(session, loaded, 'session-load');
       } finally {
         session.identityResolve = null;
         session.loading = false;
@@ -1113,7 +1113,7 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
       cwd: session.cwd,
       mcpServers: [],
     });
-    const sessionId = this.adoptSessionResult(session, result);
+    const sessionId = this.adoptSessionResult(session, result, 'session-new');
     if (writer) {
       writer.send({
         kind: 'session_created',
@@ -1128,8 +1128,8 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
   }
 
   /** Records what `session/new` or `session/load` said about the conversation. */
-  private adoptSessionResult(session: ResidentSession, result: unknown): string {
-    return adoptCodebuddySessionResult(session, result, this.recordAvailableModels);
+  private adoptSessionResult(session: ResidentSession, result: unknown, source: CodebuddyCatalogSource): string {
+    return adoptCodebuddySessionResult(session, result, this.recordAvailableModels, source);
   }
 
   /** Settles the in-flight turn of one session, if any. */

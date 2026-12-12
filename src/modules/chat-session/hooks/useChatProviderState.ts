@@ -1228,6 +1228,7 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
     targetProvider: LLMProvider,
     options: { profileId?: string; reason?: string } = {},
   ) => {
+    const reason = options.reason ?? 'none';
     try {
       const response = await api.providers.models(targetProvider, {
         refresh: true,
@@ -1235,10 +1236,18 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
         reason: options.reason,
       });
       const body = (await response.json()) as ProviderModelsApiResponse;
-      if (body.success && body.data?.models) {
-        applyProviderCatalog(targetProvider, body.data.models);
+      const models = body.success ? body.data?.models : undefined;
+      // Log-only attribution: the server sees `reason` as a query value, but the
+      // browser console is where the trigger and the row count are read side by
+      // side (cold start, provider switch, picker open, focus, manual refresh).
+      console.info(
+        `[catalog] refresh provider=${targetProvider} reason=${reason} models=${models?.OPTIONS.length ?? 0}`,
+      );
+      if (models) {
+        applyProviderCatalog(targetProvider, models);
       }
     } catch (error) {
+      console.info(`[catalog] refresh provider=${targetProvider} reason=${reason} models=0 ok=false`);
       console.error('Error refreshing the provider model catalog:', error);
     } finally {
       // Re-read the active-model answer whether or not the catalog read changed,

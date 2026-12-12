@@ -10,8 +10,11 @@ import {
 import type { AnyRecord, NormalizedMessage, ProviderRuntimeWriter } from '@/shared/types.js';
 import { AppError, errorMessage, isRecord } from '@/shared/utils.js';
 
+/** The reply that carried a catalog; carried into the recorder's log line. */
+export type CodebuddyCatalogSource = 'session-new' | 'session-load';
+
 /** Records the `models` block a `session/new` or `session/load` reply carries. */
-export type CodebuddyModelRecorder = (models: unknown) => void;
+export type CodebuddyModelRecorder = (models: unknown, source?: CodebuddyCatalogSource) => void;
 
 /**
  * The resident permission posture: a turn that carries no explicit mode runs on
@@ -42,6 +45,7 @@ export function adoptCodebuddySessionResult(
   session: ResidentSession,
   result: unknown,
   recordAvailableModels: CodebuddyModelRecorder | null,
+  source?: CodebuddyCatalogSource,
 ): string {
   const sessionId = readSessionResultId(result) ?? session.sessionId;
   if (!sessionId) {
@@ -54,7 +58,7 @@ export function adoptCodebuddySessionResult(
   session.loaded = true;
   const models = isRecord(result) ? result.models : undefined;
   if (models !== undefined) {
-    recordAvailableModels?.(models);
+    recordAvailableModels?.(models, source);
   }
   const selection = readCodebuddySessionSelection(result);
   if (selection.availableModels !== null) {

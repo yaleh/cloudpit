@@ -1719,6 +1719,7 @@ function ChatInterface({
           modelFallbackNotice={modelFallbackNotice}
           onDismissModelFallback={dismissModelFallbackNotice}
           onRefreshModelList={handleRefreshModelList}
+          onModelPickerOpen={handleModelPickerOpen}
           permissionModeNotice={permissionModeNotice}
           onDismissPermissionModeNotice={dismissPermissionModeNotice}
           recoveryPermissionModeNotice={recoveryPermissionModeNotice}

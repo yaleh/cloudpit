@@ -141,6 +141,8 @@ type ChatComposerProps = {
   onDismissModelFallback?: () => void;
   /** Forces the provider catalog to rediscover; the notice's refresh action. */
   onRefreshModelList?: () => void;
+  /** A model-menu open; the bounded runtime-catalog re-read trigger. */
+  onModelPickerOpen?: () => void;
   /**
    * The live resident permission mode when it disagrees with what the composer
    * shows. Dismissible; dismissal changes no selection.
@@ -345,6 +347,7 @@ export default function ChatComposer({
   modelFallbackNotice = null,
   onDismissModelFallback,
   onRefreshModelList,
+  onModelPickerOpen,
   permissionModeNotice = null,
   onDismissPermissionModeNotice,
   recoveryPermissionModeNotice = null,
@@ -1589,6 +1592,7 @@ export default function ChatComposer({
               onSelectModel={onSelectModel}
               modelsLoading={modelsLoading}
               onRefreshCatalog={onRefreshModelList}
+              onOpen={onModelPickerOpen}
             />
 
             <ComposerPermissionMenu

@@ -65,12 +65,20 @@ export class CodebuddyProviderModels implements IProviderModels {
 
   private currentModelId: string = CODEBUDDY_DEFAULT_MODEL;
 
+  /** How many times the runtime has reported a catalog to this facet. */
+  private recordCalls = 0;
+
   /**
    * Records the `session/new` `models` object (or the `availableModels` array
    * alone) the runtime reported. Last write wins; `null`/malformed input clears
    * the list back to the default.
+   *
+   * Logs one line per call so the catalog's growth (and the time from process
+   * start to the full runtime list) is measurable from `server.log` instead of
+   * inferred from a later HTTP read. `source` is the reply that carried it:
+   * `session-new` or `session-load`.
    */
-  recordAvailableModels(models: unknown): void {
+  recordAvailableModels(models: unknown, source: string = 'unknown'): void {
     const record = readObjectRecord(models) ?? {};
     const rawList = Array.isArray((models as { availableModels?: unknown })?.availableModels)
       ? (models as { availableModels: unknown[] }).availableModels
@@ -97,6 +105,11 @@ export class CodebuddyProviderModels implements IProviderModels {
 
     const currentModelId = readOptionalString(record.currentModelId);
     this.currentModelId = currentModelId ?? CODEBUDDY_DEFAULT_MODEL;
+
+    this.recordCalls += 1;
+    console.log(
+      `[codebuddy-models] catalog recorded source=${source} calls=${this.recordCalls} models=${this.availableModels.length} current=${this.currentModelId}`,
+    );
   }
 
   /** Clears the runtime catalog back to the measured default. */

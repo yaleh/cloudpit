@@ -441,3 +441,52 @@ test('(g) the picker-open command is deduplicated', async () => {
   await act(async () => { await Promise.resolve(); });
   assert.equal(reasonCalls('codebuddy', 'picker-open').length, 1, 'repeated opens do not queue reads');
 });
+
+test('(h) opening the composer menu is a catalog re-read trigger; closing is not', () => {
+  const onOpen = vi.fn();
+  render(
+    <ComposerModelMenu
+      effort="medium"
+      effortOptions={[]}
+      onSelectEffort={() => undefined}
+      provider="codebuddy"
+      model="hy4std"
+      modelProviderId={null}
+      modelOptions={CODEBUDDY_READY_OPTIONS}
+      onSelectModel={() => undefined}
+      modelsLoading={false}
+      onOpen={onOpen}
+    />,
+  );
+
+  fireEvent.click(menuTrigger());
+  assert.equal(onOpen.mock.calls.length, 1, 'opening the menu asks for a bounded catalog re-read');
+  fireEvent.click(menuTrigger());
+  assert.equal(onOpen.mock.calls.length, 1, 'closing the menu asks for nothing');
+  fireEvent.click(menuTrigger());
+  assert.equal(onOpen.mock.calls.length, 2, 'a later open asks again; the controller dedupes the burst');
+});
+
+test('(i) a catalog re-read logs its provider, reason and row count', async () => {
+  const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+  try {
+    const hook = renderProviderState(CODEBUDDY_SESSION);
+    await waitFor(() => {
+      assert.equal(optionValues(hook.result.current.providerModelCatalog, 'codebuddy').length, 17);
+    });
+
+    act(() => {
+      hook.result.current.requestRuntimeCatalogRefresh('codebuddy', 'picker-open');
+    });
+    await waitFor(() => {
+      assert.ok(
+        info.mock.calls.some(([line]) => String(line).includes('provider=codebuddy')
+          && String(line).includes('reason=picker-open')
+          && String(line).includes('models=17')),
+        `the log names the trigger and the row count: ${JSON.stringify(info.mock.calls)}`,
+      );
+    });
+  } finally {
+    info.mockRestore();
+  }
+});

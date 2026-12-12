@@ -505,3 +505,29 @@ test('(d) a recorded catalog is not a support reading for effort', async () => {
   );
   assert.equal(capabilities.supportsImages, true, 'image support is the one measured attachment fact');
 });
+
+// ---------------------------
+//--------------- (e) EVERY RECORDED CATALOG NAMES ITS SOURCE AND COUNT --------
+test('(e) each session reply logs the catalog call count, source and row count', async () => {
+  const calls: string[] = [];
+  const provider = createProvider({ newModels: CATALOG_A, loadModels: CATALOG_B }, calls);
+
+  const lines: string[] = [];
+  const originalLog = console.log;
+  console.log = (...args: unknown[]) => { lines.push(args.map(String).join(' ')); };
+  try {
+    await driveTurn(provider, 'codebuddy-catalog-log-new');
+    await driveTurn(provider, 'codebuddy-catalog-log-load', 'restored-codebuddy-conversation');
+  } finally {
+    console.log = originalLog;
+  }
+
+  const recorded = lines.filter((line) => line.includes('[codebuddy-models] catalog recorded'));
+  assert.equal(recorded.length, 2, 'one line per session/new or session/load reply that carried a catalog');
+  assert.match(recorded[0], /source=session-new/, 'the new-session reply names its source');
+  assert.match(recorded[0], /calls=1/, 'the first call is counted');
+  assert.match(recorded[0], /models=2/, 'the logged row count is the recorded one');
+  assert.match(recorded[1], /source=session-load/, 'the restore reply names its source');
+  assert.match(recorded[1], /calls=2/, 'the second call is counted');
+  assert.match(recorded[1], /models=3/, 'the load reply replaced the earlier row count');
+});

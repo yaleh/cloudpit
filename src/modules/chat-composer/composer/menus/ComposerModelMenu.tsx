@@ -53,6 +53,12 @@ type ComposerModelMenuProps = {
    * Absent on stand-alone renders, which then draw no entry.
    */
   onRefreshCatalog?: () => void;
+  /**
+   * Fired each time the popover opens. The host wires a bounded, deduplicated
+   * runtime-catalog re-read here, so a picker that mounted before the session
+   * reported is repaired by the act of opening it.
+   */
+  onOpen?: () => void;
 };
 
 /**
@@ -70,6 +76,7 @@ function ComposerModelMenu({
   onSelectModel,
   modelsLoading,
   onRefreshCatalog,
+  onOpen,
 }: ComposerModelMenuProps) {
   const { t } = useTranslation('chat');
   const [isOpen, setIsOpen] = useState(false);
@@ -192,7 +199,11 @@ function ComposerModelMenu({
         type="button"
         onClick={() => {
           updateAnchor();
-          setIsOpen((current) => !current);
+          if (!isOpen) {
+            // Opening is the trigger; the controller bounds and dedupes it.
+            onOpen?.();
+          }
+          setIsOpen(!isOpen);
         }}
         className="flex h-8 max-w-20 shrink-0 items-center gap-1 rounded-lg border border-border/60 bg-muted/40 px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted sm:max-w-56"
         aria-haspopup="menu"
