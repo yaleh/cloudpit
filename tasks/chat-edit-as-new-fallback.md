@@ -72,3 +72,11 @@ ADR-007 dark-axis: 该轴仍暗,理由:本任务只改前端 chat/composer 的 f
 - src/modules/chat/tests/editAsNewFallback.test.tsx
 - src/modules/chat/tests/editAsNewFallbackWire.test.tsx
 - src/modules/chat/tests/inlineQuoteChip.test.tsx
+
+## Blocker
+
+**2026-12-12T06:28:06.956Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts:   AssertionError [ERR_ASSERTION]: the frame's title must be the transcript's own newest title byte for byte (frame=null transcript="镜像延迟标题 e4697708 latency title") [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts,server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts]
+- run_id：wk-prod-anchor
+- session_id：4123dfb0-d3f0-41fc-89f5-697473a267ed
