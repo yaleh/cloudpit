@@ -1,3 +1,4 @@
+import { sessionBindingService, sessionsDb } from '@/modules/database/index.js';
 import {
   type AgyRowContext,
   normalizeAgyTranscriptRow,
@@ -17,7 +18,7 @@ import type {
   ProviderTranscriptMessage,
   TurnInterruptedReading,
 } from '@/shared/types.js';
-import { readObjectRecord, sliceTailPage } from '@/shared/utils.js';
+import { AppError, readObjectRecord, sliceTailPage } from '@/shared/utils.js';
 
 /**
  * agy's history reader: the `IProviderSessions` surface over the transcript row
@@ -49,6 +50,76 @@ export class AgySessionsProvider implements IProviderSessions {
     return readAgyTranscriptMessage(row);
   }
 
+  /**
+   * Resolves the one edit anchor agy can honour today: the first prompt.
+   *
+   * Replacing a prompt in agy means starting the conversation over. The ACP
+   * host has no resume-at-an-arbitrary-step, and the measured `session/fork`
+   * face writes a transcript that omits the inherited prefix, so nothing after
+   * the first prompt is addressable without the projection milestone. The first
+   * prompt is the exception: nothing precedes it, so the replacement can open a
+   * fresh `session/new` with no prefix to replay. Every other anchor answers
+   * `found:false`, which the gateway reports instead of appending the edit as a
+   * new turn at the end.
+   */
+  async resolveEditAnchor(
+    sessionId: string,
+    anchorId: string,
+  ): Promise<{ found: boolean; resumeThroughId: string | null }> {
+    const session = sessionsDb.getSessionById(sessionId);
+    const jsonlPath = session?.jsonl_path;
+    if (!jsonlPath || !session?.provider_session_id) {
+      return { found: false, resumeThroughId: null };
+    }
+
+    const { messages } = await readAgySessionTranscript(sessionId, jsonlPath);
+    // The anchor `fetchHistory` stamps is the first USER_INPUT row. An inbound
+    // SYSTEM_MESSAGE draws a user row too, so `origin` is what separates a
+    // prompt this session's person typed from a message delivered into it.
+    const firstUserInput = messages.find(
+      (message) =>
+        message.kind === 'text'
+        && message.role === 'user'
+        && message.origin === undefined,
+    );
+    if (!firstUserInput || firstUserInput.id !== anchorId) {
+      return { found: false, resumeThroughId: null };
+    }
+
+    // Nothing is kept: the replacement starts the conversation over.
+    return { found: true, resumeThroughId: null };
+  }
+
+  /**
+   * Detaches the session from its current conversation so the next run opens a
+   * new one.
+   *
+   * Only the first-prompt edit reaches here (`keepThroughId === null`): there is
+   * nothing to fork and no prefix to replay. The old conversation stays on disk
+   * but is recorded as superseded and the session's binding is cleared in one
+   * transaction, so the next agy run starts `session/new` and the indexer
+   * cannot hand the edited-away conversation back as a sidebar session after a
+   * restart.
+   */
+  async rewindSession(sessionId: string, keepThroughId: string | null): Promise<void> {
+    if (keepThroughId !== null) {
+      throw new AppError(
+        'Editing an agy message other than the first prompt is not supported yet.',
+        { code: 'EDIT_NOT_SUPPORTED', statusCode: 409 },
+      );
+    }
+
+    const session = sessionsDb.getSessionById(sessionId);
+    if (!session?.provider_session_id) {
+      throw new AppError('This session has not produced a transcript yet.', {
+        code: 'EDIT_SOURCE_NOT_READY',
+        statusCode: 409,
+      });
+    }
+
+    sessionBindingService.detachForEdit(sessionId);
+  }
+
   async fetchHistory(
     sessionId: string,
     options: FetchHistoryOptions = {},
@@ -65,6 +136,21 @@ export class AgySessionsProvider implements IProviderSessions {
       const message = error instanceof Error ? error.message : String(error);
       console.warn(`[AgyProvider] Failed to load session ${sessionId}:`, message);
       return { messages: [], total: 0, hasMore: false, offset: 0, limit: null };
+    }
+
+    // Address the one prompt agy can edit. The row id is stable across reads
+    // (`agy-user-<step>`), which is exactly what an edit anchor needs to survive
+    // a reload; a synthesized id would move on every read. Only the first
+    // USER_INPUT qualifies — an inbound SYSTEM_MESSAGE draws a user row too, so
+    // `origin` is what distinguishes a typed prompt from a delivered message.
+    const firstUserInput = result.messages.find(
+      (message) =>
+        message.kind === 'text'
+        && message.role === 'user'
+        && message.origin === undefined,
+    );
+    if (firstUserInput) {
+      firstUserInput.transcriptAnchorId = firstUserInput.id;
     }
 
     // Attach each result to the call it belongs to; the shared transcript pass

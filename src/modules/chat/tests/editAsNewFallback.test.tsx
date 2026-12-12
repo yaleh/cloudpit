@@ -1,11 +1,13 @@
 /**
  * The no-rewind fallback, the affordance.
  *
- * THE CLAIM. A provider whose capability row says `supportsMessageEditing:false`
- * (agy, dsh, cursor, opencode) gets an explicit "Edit as new message" control on
- * its historical user bubbles. The control carries the same text back to the
- * composer; it never claims a rewind. A provider that really can rewind keeps
- * the existing "Edit and resend" control and does not grow the fallback.
+ * THE CLAIM. A user bubble with no server-stamped `transcriptAnchorId` gets an
+ * explicit "Edit as new message" control. The control carries the same text
+ * back to the composer; it never claims a rewind. A row that DOES carry an
+ * anchor keeps the existing "Edit and resend" control and never grows the
+ * fallback — the two are mutually exclusive per row, which is what lets agy
+ * (only its first prompt is addressable) draw the rewind pencil on row one and
+ * the as-new pencil on every later row.
  *
  * WHAT IS REAL. The shipped `ChatInterface`, `ChatMessagesPane` and
  * `MessageComponent` are rendered; only their data sources are doubled, the
@@ -337,7 +339,7 @@ test('the fallback waits for the capability answer; an unanswered false draws no
   assert.equal(editAsNewButton(rowFor(container, 'first question')), null);
 });
 
-test('a rewind-capable provider keeps Edit and resend and gains no fallback', () => {
+test('a provider that can edit per row draws exactly one control on each row', () => {
   state.supportsMessageEditing = true;
   state.provider = 'codebuddy';
   const { container } = renderInterface();
@@ -345,8 +347,18 @@ test('a rewind-capable provider keeps Edit and resend and gains no fallback', ()
   const anchoredRow = rowFor(container, 'anchored question');
   assert.ok(anchoredRow);
   assert.ok(rewindButton(anchoredRow), 'the true rewind control still works');
-  assert.equal(editAsNewButton(anchoredRow), null, 'true editing must not also show the fallback');
+  assert.equal(editAsNewButton(anchoredRow), null, 'an editable row must not also show the fallback');
 
+  // The row has no anchor, so this provider cannot replace it — but the same
+  // text can still come back as a new message. That is agy's shape too: first
+  // prompt editable, later prompts fall back.
   const unanchoredRow = rowFor(container, 'first question');
-  assert.equal(editAsNewButton(unanchoredRow), null);
+  assert.ok(
+    editAsNewButton(unanchoredRow),
+    'a row with no anchor keeps the explicit as-new fallback',
+  );
+  assert.equal(rewindButton(unanchoredRow), null, 'the true edit control needs an anchor');
+
+  const assistantRow = rowFor(container, 'first answer');
+  assert.equal(editAsNewButton(assistantRow), null, 'an edit is addressed from the prompt, never the answer');
 });

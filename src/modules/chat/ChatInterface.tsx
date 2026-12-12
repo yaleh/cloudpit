@@ -1506,14 +1506,14 @@ function ChatInterface({
             // a live stream writing into it is not recoverable.
             onWithdrawResidentCommand={handleWithdrawResidentCommand}
             onEditMessage={supportsMessageEditing && !isProcessing ? beginEditMessage : undefined}
-            // No rewind verb for this provider: the honest alternative is the
-            // explicit "edit as new message" fallback, which the matrix must
-            // have actually answered for (a false before the fetch lands means
-            // "unknown", not "cannot").
+            // The two controls are decided per row, not per provider: a row the
+            // server stamped with an anchor can be replaced, and any other row
+            // still offers the explicit "edit as new message" fallback. Both
+            // callbacks are supplied whenever the matrix has answered, so a
+            // provider whose editing is real (agy: only its first prompt) does
+            // not lose the fallback on the rows it cannot rewind.
             onEditAsNewMessage={
-              providerCapabilitiesLoaded && !supportsMessageEditing && !isProcessing
-                ? beginEditAsNewMessage
-                : undefined
+              providerCapabilitiesLoaded && !isProcessing ? beginEditAsNewMessage : undefined
             }
             onForkFromMessage={supportsSessionForking ? handleForkFromMessage : undefined}
             onRetryMessage={handleRetryFailedSend}

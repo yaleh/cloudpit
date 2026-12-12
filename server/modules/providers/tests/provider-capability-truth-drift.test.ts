@@ -307,15 +307,23 @@ test('(5) message editing is evidence-gated: the flag alone is never enough', ()
   const facets = messageEditingFacets();
   assert.deepEqual(findMessageEditingDrift(facets), []);
 
-  // The measured false rows. agy's ACP fork and dsh's absent fork/load verbs are
-  // protocol readings, but neither app facet exists; the flag must stay false.
-  for (const id of ['agy', 'dsh']) {
+  // The measured false rows. dsh's ACP surface has no app-level edit facet, so
+  // the flag must stay false.
+  for (const id of ['dsh']) {
     const facet = facets.find((entry) => entry.id === id);
     assert.ok(facet, `provider registry must carry ${id}`);
     assert.equal(facet.supportsMessageEditing, false, `${id} has no app-level edit facet`);
     assert.equal(facet.hasAnchor, false, `${id} must not declare resolveEditAnchor`);
     assert.equal(facet.hasRewind, false, `${id} must not declare rewindSession`);
   }
+
+  // agy Phase 1 edits only its first prompt, so it is genuinely editable now —
+  // and the claim is backed by both facets: the anchor lookup the gateway needs
+  // and the detach that starts the conversation over.
+  const agy = facets.find((entry) => entry.id === 'agy');
+  assert.equal(agy?.supportsMessageEditing, true, 'agy edits its first prompt (Phase 1)');
+  assert.equal(agy?.hasAnchor, true, 'agy answers resolveEditAnchor');
+  assert.equal(agy?.hasRewind, true, 'agy detaches its binding to start over');
 
   // The measured true rows are backed by their facet: Claude resumes at an
   // anchor; CodeBuddy and Codex replace the transcript binding on disk.
@@ -330,17 +338,28 @@ test('(5) message editing is evidence-gated: the flag alone is never enough', ()
   }
 });
 
-test('(6) negative control: flipping agy/dsh to true without a facet reds the guard', () => {
-  for (const id of ['agy', 'dsh']) {
-    const facets = messageEditingFacets().map((facet) =>
-      facet.id === id ? { ...facet, supportsMessageEditing: true } : facet,
-    );
-    const failures = findMessageEditingDrift(facets);
-    assert.ok(
-      failures.some((failure) => failure.includes(id) && failure.includes('no resolveEditAnchor')),
-      `flipping ${id}.supportsMessageEditing without a facet must red, got: ${JSON.stringify(failures)}`,
-    );
-  }
+test('(6) negative control: the flag alone never passes, on any provider', () => {
+  // dsh: flipping the flag without a facet reds.
+  const dshFacets = messageEditingFacets().map((facet) =>
+    facet.id === 'dsh' ? { ...facet, supportsMessageEditing: true } : facet,
+  );
+  const dshFailures = findMessageEditingDrift(dshFacets);
+  assert.ok(
+    dshFailures.some((failure) => failure.includes('dsh') && failure.includes('no resolveEditAnchor')),
+    `flipping dsh.supportsMessageEditing without a facet must red, got: ${JSON.stringify(dshFailures)}`,
+  );
+
+  // agy: the real facets exist, so the guard must red when the flag is left
+  // true but the anchor lookup is removed — the same "flag is not evidence"
+  // rule, exercised on the provider this task makes editable.
+  const agyNoAnchor = messageEditingFacets().map((facet) =>
+    facet.id === 'agy' ? { ...facet, supportsMessageEditing: true, hasAnchor: false } : facet,
+  );
+  const agyFailures = findMessageEditingDrift(agyNoAnchor);
+  assert.ok(
+    agyFailures.some((failure) => failure.includes('agy') && failure.includes('no resolveEditAnchor')),
+    `agy with the flag but no anchor facet must red, got: ${JSON.stringify(agyFailures)}`,
+  );
 });
 
 test('(7) negative control: a flag plus an anchor but no truncation still reds', () => {

@@ -411,11 +411,11 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                       <PencilIcon className="h-3.5 w-3.5" />
                     </button>
                   )}
-                  {/* No rewind on this provider: the same text can still be
-                      brought back, but as a NEW message. The label states that
-                      difference so the pencil is never mistaken for the true
-                      edit-and-resend control above. */}
-                  {onEditAsNewMessage && (
+                  {/* One control per row: an anchored row can really be replaced,
+                      so it shows only "edit and resend"; without an anchor the
+                      same text comes back as a NEW message. agy offers both
+                      callbacks but each row draws exactly one pencil. */}
+                  {onEditAsNewMessage && !message.transcriptAnchorId && (
                     <button
                       type="button"
                       onClick={() => onEditAsNewMessage(message)}
