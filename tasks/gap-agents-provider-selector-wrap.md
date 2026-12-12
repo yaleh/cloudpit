@@ -83,3 +83,13 @@ Settings → Agents 的 provider selector 在 780×493 浏览器视口中，Deep
 - session_id：b3934141-f7dd-4356-b5b7-e098dee0f471
 - suite 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-suite-gap-agents-provider-selector-wrap~wk-prod-anchor~1796960728375-fb5fc3.log
 - fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-agents-provider-selector-wrap-wk-prod-anchor.log
+
+**2026-12-12T01:05:59Z — 人类授权重发（解阻复核）**
+
+- 解阻证据（develop 树实测，2026-12-12 09:05 CST，develop tip `3c437fd2f`）：
+  - `server/shared/tests/architecture-ratchet.test.ts` → tests 6 / pass 6 / fail 0（oversize 基线已与 12-11 的高文件同步，且无新增越界）
+  - `server/shared/tests/server-import-cycle-budget.test.ts` → 14/14 pass；`server/shared/tests/cloudpit-goal-exit-gate.test.ts` → 3/3 pass
+  - `server/modules/providers/tests/claude-resident-permissions.test.ts`（上一轮 240s 挂住、令 suite 判 incomplete 的文件）→ 2/2 pass，3.2s
+  - 全量 suite round 2312–2314 连续 `green / complete`；最后一轮 2026-12-12 03:13 CST：1031 pass / 0 fail / complete
+- 分支状态：`task/gap-agents-provider-selector-wrap` 相对 develop 7 ahead / 210 behind；`git merge-tree HEAD develop` 无冲突。
+- 裁决：旧停派判词指向的仓库级红已全部消失，非本任务实现缺陷；人类在会话中明确授权重新排队（needs-human → todo），由 worker 合并 develop、复跑 `e2e/agents-provider-selector-layout.spec.ts` 与 typecheck 后走 fan-in。
