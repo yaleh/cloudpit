@@ -187,7 +187,7 @@ fixture：`acp-session-request-permission`、`acp-session-request-permission-rep
 | `session/set_mode` | `result:{}`；随后发 `current_mode_update`（`accept-edits`） | `probe2.mjs` | measured |
 | `session/close` | `result:{}` | `probe2.mjs` | measured |
 | `session/cancel` | 发出后 **没有 JSON-RPC 响应**（探针超时）；进程仍存活直到 SIGTERM，`exit 0` | `probe3.mjs` | measured（无响应）/ not-evaluated（cancel 后下一轮） |
-| `session/fork` | 请求超时，无响应 | `probe2.mjs` | not-evaluated |
+| `session/fork` | 1.5.24/1.5.25 请求超时、无响应；1.5.30 复测有响应（turn-boundary branch，嵌套 `_meta` 生效），见 §10 | `probe2.mjs` / `experiments/agy-fork-probe/probe.mjs` | measured（1.5.30） |
 | `session/resume` | 请求超时，无响应（`session/load` 可用） | `probe3.mjs` | not-evaluated |
 
 后续 M2 不得仅凭 `agentCapabilities` 就声明 resident/cancel 能力：`session/cancel` 的下一轮
@@ -537,19 +537,31 @@ npx tsx --tsconfig server/tsconfig.json --test \
   server/modules/providers/tests/agy-acp-prompt-watchdog.test.ts
 ```
 
-## 10. 编辑锚点 / 回退机制实测（2026-12-12，agy 1.5.29）
+## 10. 编辑锚点 / 回退机制实测（2026-12-13，agy 1.5.30 复测）
 
 目的：回答 `agy-dsh-edit-anchor-readiness` 的 AC1——agy 是否存在可定位到 user
-message 的回退/截断机制，并判断能否把 `supportsMessageEditing` 翻 true。
+message 的回退/截断机制，并判断能否把 `supportsMessageEditing` 翻 true。本节的
+1.5.30 复测（`gap-agy-fork-edit-contract`）把 1.5.29 的结论升级为受版本钉住的契约，
+供 T2（`gap-agy-edit-first-message`）/T3（`gap-agy-edit-fork-projection`）消费。
 
-环境与路由：真实 `agy 1.5.29`（`agy --version` → `1.5.29`）。官方 OAuth 路由当轮
-quota 到期（`⚠ Individual quota reached … Resets in 41h`），因此真实轮次走本机已配置
-的 gateway profile（`AGY_ACP_ENABLE_GATEWAY_AUTH=1`、`AGY_LLM_GATEWAY_URL=http://127.0.0.1:26510`、
+> **版本限定。** 下面 §10 旧读数（2026-12-12，`agy 1.5.29`）只对 1.5.29 成立，
+> **不再作为唯一依据**；2026-12-13 的 `agy 1.5.30` 复测（本节的读数与表格）是当前
+> 契约。两版结论一致（存在 turn-boundary fork，但不存在可安全 reload 的 user-message
+> 级 rewind），差异只在具体数字与新增的四个读数。
+
+环境与路由：真实 `agy 1.5.30`（`agy --version` → `1.5.30`）。真实轮次走本机已配置
+的 gateway profile（`--profiles-file ~/.config/cloudpit/agy.settings.json` 解析出
+`tokyo-alpha` = `http://127.0.0.1:26510`，`AGY_ACP_ENABLE_GATEWAY_AUTH=1`、
 `AGY_LLM_GATEWAY_WIRE_PROTOCOL=openai`，secret 只进 child env），显式
 `authenticate {methodId:"gateway"}` 后 `session/set_model {modelId:"v4.1flash"}`。所有
-一次性会话都在 probe 结束后 `session/close`。
+一次性会话都在 probe 结束后 `session/close`，child 跑在隔离 `HOME` 下；真实数据根
+`conversations` 559→559、`brain` 517→517（未新增/删除任何会话）。
 
-### 10.1 `initialize` 声明了 fork
+探针：`experiments/agy-fork-probe/probe.mjs`（new）。AC1 命令
+`node experiments/agy-fork-probe/probe.mjs --expect-version 1.5.30 --json /tmp/agy-fork-contract.json`
+→ `exit 0`；receipt 见本任务 Evidence。
+
+### 10.1 `initialize` 声明了 fork（1.5.30）
 
 `initialize` 的 `agentCapabilities.sessionCapabilities` 逐字读数：
 
@@ -557,75 +569,147 @@ quota 到期（`⚠ Individual quota reached … Resets in 41h`），因此真�
 {"resume":{},"close":{},"load":{},"list":{},"additionalDirectories":{},"fork":{}}
 ```
 
-`agentInfo.version` = `1.5.29`。1.5.29 的 changelog 写明 `session/fork` 会把
-step-keyed `messageId` 附在 `agent_message_chunk` / `agent_thought_chunk` 上，并在
-`session/fork` 中消费 `_meta.jetbrains.air.fork`（`messageId`）。
+`agentInfo.version` = `1.5.30`。1.5.29 起 `session/fork` 会把 step-keyed
+`messageId` 附在 `agent_message_chunk` / `agent_thought_chunk` 上，并在
+`session/fork` 中消费 `_meta.jetbrains.air.fork`（`messageId`）；1.5.30 复测与
+1.5.29 逐字一致（`fork` 仍是空对象 capability，只有嵌套 `_meta` 生效）。
 
-### 10.2 实时帧的 messageId
+### 10.2 实时帧的 messageId 与 app anchor 映射（1.5.30）
 
-两轮真实 prompt（`ALPHAONE` / `BETATWO`）的逐字帧：
+三轮真实 prompt（`ALPHAONE` / `BETATWO` / `GAMMATHREE`）的逐字帧：
 
 ```json
-{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"AL"},"messageId":"step-1"}
-{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"B"},"messageId":"step-3"}
+{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"ALPHAONE"},"messageId":"step-1"}
+{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"BETATWO"},"messageId":"step-3"}
+{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"GAMMATHREE"},"messageId":"step-5"}
 ```
 
-`messageId` 在 update 顶层，不是 `_meta`；编号是 provider step index（第一轮
-user=0 / assistant=1，第二轮 user=2 / assistant=3）。它不是 user 行上的 id：app 的
-user 行归一化 id 是 `agy-user-<stepIndex>`，实时 user 帧不带 `messageId`。
+`messageId` 在 update 顶层，不是 `_meta`；编号是 provider step index。它不是 user
+行上的 id：app 的 user 行归一化 id 是 `agy-user-<stepIndex>`（`agy-transcript-normalize.ts:112,128`），
+实时 user 帧不带 `messageId`。第 k 轮 user 的 step 是 `2*(k-1)`，assistant 是
+`2*(k-1)+1`，因此 app anchor 到 provider step 的映射是：
 
-### 10.3 `session/fork` 的形状与截断读数
+| app user turn | app anchor | provider user step | provider assistant step |
+| --- | --- | --- | --- |
+| 1 | `agy-user-0` | `step-0` | `step-1` |
+| 2 | `agy-user-2` | `step-2` | `step-3` |
+| 3 | `agy-user-4` | `step-4` | `step-5` |
 
-嵌套 `_meta` 是唯一被消费的形状；扁平写法被忽略（不报错、也不截断）：
+即编辑第 k 轮要 fork 在第 k-1 轮的 user step `step-2*(k-2)`（第 1 轮没有上一轮，
+走空绑定路径）。
 
-| 请求 | 读数 | 档位 |
+### 10.3 `session/fork` 的形状与截断读数（1.5.30）
+
+`session/fork` 成功返回 `{sessionId, models, modes, configOptions}`（与
+`session/new` 同形状）。嵌套 `_meta` 是唯一被消费的形状；扁平写法被忽略（不报错、
+也不截断）。基线是 3 轮 = 6 个 step（`USER_INPUT`/`PLANNER_RESPONSE` 交替，step
+`0..5`）：
+
+| 请求 | 读数（fork 后纯 `.db` 步数） | 档位 |
 | --- | --- | --- |
-| `session/fork {sessionId, cwd}`（无 `_meta`） | 新 sessionId；新 `.db` steps=4（完整复制） | measured |
-| `_meta: {"jetbrains.air.fork": {messageId:"step-1"}}`（扁平） | 新 sessionId；steps=4（**未**截断） | measured |
-| `_meta: {jetbrains:{air:{fork:{messageId:"step-1"}}}}` | 新 sessionId；steps=2（只保留第 1 轮） | measured |
-| 同上 `messageId:"step-2"`（第 2 轮 user） | 新 sessionId；steps=4（"turn containing that message" = 第 2 轮，整轮保留） | measured |
-| 同上 `messageId:"step-999"` | `-32602` `Failed to fork session …: conversation … has no step 999 to fork at` | measured |
+| `session/fork {sessionId, cwd}`（无 `_meta`） | 新 sessionId；steps=6（完整复制，**未**截断） | measured |
+| `_meta: {"jetbrains.air.fork": {messageId:"step-1"}}`（扁平） | 新 sessionId；steps=6（**未**截断） | measured |
+| `_meta: {jetbrains:{air:{fork:{messageId:"step-1"}}}}`（第 1 轮 assistant） | 新 sessionId；steps=2（只保留第 1 轮） | measured |
+| 同上 `messageId:"step-2"`（第 2 轮 user，= 编辑第 3 轮时的上一轮） | 新 sessionId；steps=4（保留第 1-2 轮，**丢弃被编辑的第 3 轮**） | measured |
+| 同上 `messageId:"step-4"`（第 3 轮 user，= 被编辑轮，正对照） | 新 sessionId；steps=6（"turn containing that message" = 第 3 轮，**整轮保留**） | measured |
+| 同上 `messageId:"step-0"`（第 1 轮 user） | 新 sessionId；steps=2（保留第 1 轮，**不是**空会话） | measured |
+| 同上 `messageId:"step-999"` | `-32602` `Failed to fork session …: invalid_argument: conversation … has no step 999 to fork at` | measured |
 | 同上 `messageId:"abc"` | `-32602` `fork point message "abc" is not a message of this agent` | measured |
+| `session/new {cwd, mcpServers:[]}`（对照） | 新 sessionId；steps=0（空会话） | measured |
 
-截断内容读数：fork at `step-1` 后，新 conversation 的 SQLite `steps` 只有
-`idx 0=USER_INPUT(ALPHAONE)`、`idx 1=PLANNER_RESPONSE(ALPHAONE)`；在新 fork 上继续
-prompt `GAMMATHREE` 后追问"你之前要求我说过哪些词"，模型只回答
-`ALPHAONE, GAMMATHREE`（`BETATWO` 已不在上下文）。即：**协议层确实存在一个有磁盘
-截断效果的 turn-boundary branch**。
+截断语义：**fork 保留"包含该 step 的整轮"及其之前的所有轮**，丢弃之后的轮。因此
+"传上一轮 user step" 得到"保留到上一轮"（编辑第 3 轮 → 传 `step-2` → 只留第 1-2
+轮），"传被编辑轮 user step" 得到"保留被编辑轮"（传 `step-4` → 留全 3 轮）。
 
-### 10.4 为什么它仍不能作为 app 的 edit anchor 翻 true
+### 10.4 第一条消息：必须走 `session/new`，不能 fork
+
+`session/new` 开出的会话是 **0 step 的空会话**；`session/fork step-0` 保留第 1 轮
+（2 steps）。因此编辑第一条消息**必须**走空绑定（`session/new` 或 T2 的
+`detachForEdit` → 下一次 run 无绑定走 `session/new`），fork 无法产生空会话，不能
+用来实现首条编辑。
+
+### 10.5 fork 出的 transcript 起始 step 与前缀缺失形状（1.5.30）
+
+- **起始 `step_index`**：子 `transcript_full.jsonl` 从"保留前缀的 step 数"开始（即
+  父会话的最后一步 + 1）。fork at `step-1` → 从 2 开始；fork at `step-2` → 从 4；
+  fork at `step-4` → 从 6；flat/无 `_meta` 完整复制 → 从 6。
+- **step 编号全局单调连续**：fork 后在新会话上继续 prompt，新轮的 step 编号紧接着
+  保留前缀（`retainedCount, retainedCount+1, …`），**不重启为 0**，也不与保留前缀
+  冲突。三臂实测 `globallyMonotonic=true`。
+- **父前缀缺失形状**：保留前缀（`step <= forkStep`）只存在于子会话的 per-conversation
+  `.db` 里，子 `transcript_full.jsonl` 只含 `step > forkStep` 的**后缀**。fork at
+  `step-1` → 缺失 `[0,1]`；fork at `step-2` → 缺失 `[0,1,2,3]`；flat/无 `_meta`
+  完整复制 → 缺失 `[0..5]`。
+
+对 T3 的含义：投影可以**单次遍历**把"父 transcript 中 `step_index <= forkStep` 的
+原始行" + "子 transcript 全部行"喂进同一个 reader，因为编号连续、无需 offset 重映射；
+但仍须断言 step 唯一且单调，否则 fail closed（不能把半截历史当完整历史）。
+
+### 10.6 为什么它仍不能作为 app 的 edit anchor 翻 true（1.5.30 不变）
 
 1. **fork point 不是 app 的 anchor。** 可用的 id 是 provider step（`step-N`），由实时
    assistant chunk 发出；app 持久化的 user 行没有这个字段。把
-   `agy-user-<stepIndex>` 映射到"上一轮 user step"在原理上可行（Codex 也这样做），
+   `agy-user-<stepIndex>` 映射到"上一轮 user step"（§10.2 的表格）在原理上可行，
    但需要新增 `resolveEditAnchor`/`rewindSession` 和写入 `transcriptAnchorId`，这不是
    当前接线。
-2. **fork 出来的 transcript 读面缺前缀。** 新 session 的
-   `brain/<forkId>/.system_generated/logs/transcript_full.jsonl` 从 `step_index` 2
-   开始（只含 fork 后的新轮），继承的 0/1 只在新 `.db` 里。app 的 history 读的是
+2. **fork 出来的 transcript 读面缺前缀。** §10.5：子 `transcript_full.jsonl` 只含
+   fork 之后的后缀，保留前缀只在子 `.db` 里。app 的 history 读的是
    `transcript_full.jsonl`，且 M1 明确**从不读取** per-conversation SQLite
    （`agy-session-synchronizer.provider.ts` 的边界声明）。因此 fork 后直接 reload，
-   被保留的前缀会消失，`fetchHistory` 只剩新轮。
-3. **补写前缀是越过读面边界的私有格式写入。** 实测可以先把旧 transcript 的
-   `step_index < edited` 行写进新 session 的 `transcript_full.jsonl`，再让新轮追加
-   （seed 后 rows=4：0/1 保留 + 2/3 新轮）。但这要求 app 写 agy 的私有日志目录，并把
-   `step-N` 编号当作契约；它既未在本任务证明可跨版本安全，也与 M1 的"只读
-   `transcript_full.jsonl`、从不打开 SQLite/私有结构"边界冲突。
+   被保留的前缀会消失，`fetchHistory` 只剩新轮——必须由 T3 的投影补上。
+3. **补写前缀是越过读面边界的私有格式写入。** 1.5.29 实测可以先把旧 transcript 的
+   `step_index < edited` 行写进新 session 的 `transcript_full.jsonl`，再让新轮追加；
+   但这要求 app 写 agy 的私有日志目录，并把 `step-N` 编号当作契约；它既未证明可跨
+   版本安全，也与 M1 的"只读 `transcript_full.jsonl`、从不打开 SQLite/私有结构"
+   边界冲突。T3 的投影**只读**，不写私有日志。
 4. **没有 app facet。** `AgySessionsProvider` 没有 `resolveEditAnchor`/`rewindSession`，
    `AgyProvider` 没有 `fork` facet；`providerRewindsForEdit` 为 false，
    `chat.edit-send` 会回 `EDIT_NOT_SUPPORTED`。
 
-结论（本任务）：agy 存在 **turn-boundary fork**，但不存在一个在现有 app 读面下
+结论（1.5.30）：agy 存在 **turn-boundary fork**，但不存在一个在现有 app 读面下
 **可安全 reload 的用户消息级 rewind**。`supportsMessageEditing` 保持 **false**；
 用户可达性交给 `chat-edit-as-new-fallback`。若后续要做真 rewind，最小安全切片是：
 新增 app anchor/fork facet + 受版本钉住的 transcript projection 判据 + 真实
 reload（保留前缀仍在、被编辑行及其后消失），并证明补写私有日志的失败模式。
 
-### 10.5 负控制
+### 10.7 T2/T3 要消费的 fork 序列（1.5.30）
 
-`provider-capability-truth-drift.test.ts` 增加 capability↔facet 闸门：任何
-`supportsMessageEditing:true` 的 provider 必须有 `resolveEditAnchor`，且没有
-`rewindSession` 时必须是被实测的 resume-anchor consumer（当前只有 Claude）。把
-agy/dsh 单翻 true（无 facet）或"加 anchor 但不加磁盘截断"都会让该闸门变红；
-`chat-edit-send.test.ts` 另断言 agy/dsh 的编辑请求回 `EDIT_NOT_SUPPORTED`、不启动
-replacement run、不发 `history_truncated`——旧行仍在，reload 截断断言不可能成立。
+1. **版本门**：只有 `initialize.agentCapabilities.sessionCapabilities.fork` 存在时才
+   允许非空 fork 路径；缺失时 `resolveEditAnchor` 返回不支持，UI 保持 as-new。
+2. **fork 请求**（短生命周期进程，profile/model/secret 只进 child env，cwd 用
+   session 的 project path）：
+   ```json
+   {"sessionId":"<oldProviderId>","cwd":"<projectPath>",
+    "_meta":{"jetbrains":{"air":{"fork":{"messageId":"step-<prevUserStep>"}}}}}
+   ```
+   返回**新的** `sessionId`（`models.currentModelId` 继承父会话的 `v4.1flash`，
+   `modes.currentModeId` = `default`）。
+3. **随后 `session/close` 并结束进程**；新 `sessionId` 写进 binding，旧 id 进
+   `superseded_provider_sessions`（T3 的 `replaceBinding` 同事务）。
+4. **投影**：父 transcript 中 `step_index <= forkStep` 的原始行 + 子 transcript 全部
+   行，**单 pass** 喂进 reader（§10.5：编号连续）；usage 前缀一起累计；step 非单调
+   或父文件缺失 fail closed。
+5. **首条**：没有上一轮 user step，走空绑定（§10.4 的 `session/new` 路径），`resumeThroughId`
+   为 `null`。
+6. **model / effort / service profile 继承**：fork 与 `session/new` 在同一个 child
+   进程（同一个 launch profile env）下运行，service profile 是进程级（不在 fork
+   参数里）；`configOptions` 实测只有 `model` / `mode` 两项，**1.5.30 不广告 effort
+   配置项**，不要伪造 effort 读数（gateway 路线的档位由 model id 承载）。
+
+### 10.8 负控制（1.5.30）
+
+- **扁平 `_meta` 与缺 `_meta` 都记录为"完整复制/未截断"**：两臂都是 6 steps，与嵌套
+  `step-1`（2 steps）、`step-2`（4 steps）逐项对比；扁平写法被静默忽略，既不报错也
+  不截断。
+- **未知 step**：`step-999` → `-32602` `Failed to fork session …: invalid_argument:
+  conversation … has no step 999 to fork at`（完整文本）；畸形 `abc` → `-32602`
+  `fork point message "abc" is not a message of this agent`。
+- **清理**：8 个探针会话全部 `session/close`，进程组空（`processGroupEmpty=true`，
+  未升级 SIGKILL）；真实数据根 `conversations` 559→559、`brain` 517→517，未向真实
+  `~/.gemini/antigravity-cli` 写入新会话。
+- **capability↔facet 闸门（不变）**：`provider-capability-truth-drift.test.ts` 断言任何
+  `supportsMessageEditing:true` 的 provider 必须有 `resolveEditAnchor`，且没有
+  `rewindSession` 时必须是被实测的 resume-anchor consumer（当前只有 Claude）；
+  `chat-edit-send.test.ts` 另断言 agy/dsh 的编辑请求回 `EDIT_NOT_SUPPORTED`、不启动
+  replacement run、不发 `history_truncated`——旧行仍在，reload 截断断言不可能成立。
+
