@@ -2,7 +2,7 @@
 id: gap-baseline-red-claude-peer-name-namesource-auto-drift
 title: develop 基线红 C：Claude CLI 2.1.346 把首轮自生名写成 nameSource=auto，三个 peer-name
   判据确定红（卡住 8 个 fan-in 任务）
-status: ready
+status: done
 labels:
   - gap
   - defect
