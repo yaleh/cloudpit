@@ -493,8 +493,9 @@ export const sessionsDb = {
     const normalizedProjectPath = normalizeProjectPathForProvider(provider, projectPath);
 
     // DSH discovery has no app-facing gateway to validate it: a row without an
-    // owner would key itself by the provider id, so the binding is required here.
-    assertDshDiscoveryCreate({ provider, providerSessionId, ownerUserId });
+    // owner would key itself by the provider id, so it must at least carry its
+    // journal (an ownerless, journalless row is the ghost the clean-up deletes).
+    assertDshDiscoveryCreate({ provider, providerSessionId, ownerUserId, jsonlPath });
 
     // First, ensure the project path is recorded in the projects table,
     // since it's a foreign key in the sessions table.
@@ -549,6 +550,7 @@ export const sessionsDb = {
     // Sessions created outside the app (directly via the provider CLI) are
     // keyed by the provider-native id for both columns. The ON CONFLICT path
     // covers legacy rows that predate the provider_session_id mapping.
+    // COALESCE restores the column default an explicit INSERT would overwrite with NULL.
     const conflictNameWins = incomingNameWinsSql({
       existingNameSql: displayNameSql('sessions.'),
       existingSourceSql: displayNameSourceSql('sessions.'),
@@ -562,7 +564,7 @@ export const sessionsDb = {
       : providerSessionId;
     db.prepare(
       `INSERT INTO sessions (session_id, provider, provider_session_id, user_id, custom_name, name_source, project_path, jsonl_path, lifecycle_mode, isArchived, created_at, updated_at)
-       VALUES (@sessionId, @provider, @providerSessionId, @userId, @incomingName, @incomingSource, @projectPath, @jsonlPath, @lifecycleMode, 0, COALESCE(@createdAt, CURRENT_TIMESTAMP), COALESCE(@updatedAt, CURRENT_TIMESTAMP))
+       VALUES (@sessionId, @provider, @providerSessionId, @userId, @incomingName, @incomingSource, @projectPath, @jsonlPath, COALESCE(@lifecycleMode, 'per-run'), 0, COALESCE(@createdAt, CURRENT_TIMESTAMP), COALESCE(@updatedAt, CURRENT_TIMESTAMP))
        ON CONFLICT(session_id) DO UPDATE SET
          provider = excluded.provider,
          provider_session_id = excluded.provider_session_id,

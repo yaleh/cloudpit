@@ -213,7 +213,7 @@ test('negative control: restoring a residual row makes the guard assertion red a
   });
 });
 
-test('creating a DSH row writes resident and refuses an ownerless or self-bound binding', async () => {
+test('creating a DSH row writes resident and refuses a journalless ghost or a self-bound binding', async () => {
   await withIsolatedDatabase(() => {
     const warn = mock.method(console, 'warn');
     try {
@@ -224,11 +224,16 @@ test('creating a DSH row writes resident and refuses an ownerless or self-bound 
     assert.equal(warn.mock.calls.length, 1, 'the explicit per-run correction is the reading, not a silent rewrite');
 
     assert.doesNotThrow(() => assertDshDiscoveryCreate({ provider: 'dsh', providerSessionId: 'acp-1', ownerUserId: 1 }));
+    assert.doesNotThrow(
+      () => assertDshDiscoveryCreate({ provider: 'dsh', providerSessionId: 'acp-1', jsonlPath: '/tmp/legacy/session.v4.jsonl' }),
+      'an ownerless discovery row that carries its journal is the legitimate legacy shape',
+    );
     assert.doesNotThrow(() => assertDshDiscoveryCreate({ provider: 'claude', providerSessionId: 'x' }));
 
     assert.throws(
       () => assertDshDiscoveryCreate({ provider: 'dsh', providerSessionId: 'acp-1' }),
-      (error: unknown) => (error as { code?: string }).code === 'DSH_SESSION_OWNER_REQUIRED',
+      (error: unknown) => (error as { code?: string }).code === 'DSH_GHOST_ROW_REFUSED',
+      'an ownerless, journalless row can never serve history',
     );
     assert.throws(
       () => assertDshDiscoveryCreate({ provider: 'dsh', providerSessionId: '   ', ownerUserId: 1 }),
@@ -263,9 +268,13 @@ test('creating a DSH row writes resident and refuses an ownerless or self-bound 
     assert.equal(discovered?.provider_session_id, 'acp-discovered');
     assert.equal(discovered?.lifecycle_mode, 'resident', 'a discovered DSH row is not stored as per-run');
 
+    const legacyId = sessionsDb.createSession('acp-ownerless', 'dsh', PROJECT_PATH, 'ownerless', undefined, undefined, '/tmp/legacy/session.v4.jsonl');
+    assert.equal(legacyId, 'acp-ownerless', 'an ownerless journalled discovery row keeps the provider id as its app id');
+    assert.equal(sessionsDb.getSessionById(legacyId)?.lifecycle_mode, 'resident', 'and is still stored resident');
     assert.throws(
-      () => sessionsDb.createSession('acp-ownerless', 'dsh', PROJECT_PATH, 'ownerless', undefined, undefined, '/tmp/x.jsonl'),
-      (error: unknown) => (error as { code?: string }).code === 'DSH_SESSION_OWNER_REQUIRED',
+      () => sessionsDb.createSession('acp-ghost', 'dsh', PROJECT_PATH, 'ghost'),
+      (error: unknown) => (error as { code?: string }).code === 'DSH_GHOST_ROW_REFUSED',
+      'an ownerless row with no journal is refused rather than stored as a ghost',
     );
     assert.throws(
       () => sessionsDb.createSession('', 'dsh', PROJECT_PATH, 'no provider id', undefined, undefined, '/tmp/x.jsonl', 'derived', 1),

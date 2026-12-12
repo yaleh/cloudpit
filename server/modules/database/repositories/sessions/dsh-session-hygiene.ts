@@ -158,34 +158,43 @@ export function resolveDshCreateLifecycleMode(
 /**
  * The creation guard for a DSH row discovered from the provider side.
  *
- * Discovery has no app-facing call to validate, so the two facts that make the
- * row usable are required here: an owner (without one the insert has no app id
- * to mint and would key the row by its provider id) and the provider's own
- * conversation id (without one there is nothing to resume). Both refusals are
- * tagged so a caller can tell a guard from an SQL failure.
+ * Discovery has no app-facing call to validate, so the facts that keep the row
+ * out of the residue shape are required here:
+ *
+ * - the provider's own conversation id, because a row without it has nothing to
+ *   resume;
+ * - either an owner or a journal. An ownerless row keys itself by the provider
+ *   id (the app id is never minted), so an ownerless row *without* a journal is
+ *   exactly the ghost the clean-up deletes: it can never serve history and only
+ *   the sidebar can see it. An ownerless row that does carry its journal is the
+ *   legitimate legacy discovery shape and stays createable.
+ *
+ * Every refusal is tagged so a caller can tell a guard from an SQL failure.
  */
 export function assertDshDiscoveryCreate(input: {
   provider: string;
   providerSessionId: string | null | undefined;
   ownerUserId?: number | null;
+  jsonlPath?: string | null;
 }): void {
   if (input.provider !== 'dsh') {
     return;
-  }
-  if (
-    typeof input.ownerUserId !== 'number'
-    || !Number.isSafeInteger(input.ownerUserId)
-    || input.ownerUserId <= 0
-  ) {
-    throw dshGuardError(
-      'DSH_SESSION_OWNER_REQUIRED',
-      'DSH discovery rows require an authenticated owner; an ownerless row would reuse the provider id as the app id.',
-    );
   }
   if (!input.providerSessionId || input.providerSessionId.trim() === '') {
     throw dshGuardError(
       'DSH_PROVIDER_SESSION_ID_REQUIRED',
       'DSH discovery rows require the ACP provider session id; a row without it has no conversation to resume.',
+    );
+  }
+  const hasOwner = typeof input.ownerUserId === 'number'
+    && Number.isSafeInteger(input.ownerUserId)
+    && input.ownerUserId > 0;
+  const hasJournal = typeof input.jsonlPath === 'string' && input.jsonlPath.trim() !== '';
+  if (!hasOwner && !hasJournal) {
+    throw dshGuardError(
+      'DSH_GHOST_ROW_REFUSED',
+      'A DSH discovery row with neither an owner nor a journal is a ghost: '
+      + 'it would key itself by the provider id and can never serve history or resume.',
     );
   }
 }
