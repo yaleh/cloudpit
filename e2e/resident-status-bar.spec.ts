@@ -839,9 +839,25 @@ test.describe('resident status bar', () => {
       .catch((error: unknown) => ({ ok: false, status: -1, body: { failed: String(error) } }));
 
     // The panel was opened above and stays open; the scenario's identity step runs at the walk's own
-    // zero, so the address arrives with it.
+    // zero, so the address arrives with it. The unified address surface draws "—" while no address is
+    // available, so a non-empty check would pass on that placeholder and read the value before the
+    // identity step's `hosts_changed` frame has been applied. Wait for the panel and the listing to
+    // agree instead — with no provider address facet the placeholder never leaves, so this wait still
+    // turns red for the defect it is here to catch.
     await expect(page.locator(ADDRESS)).toBeVisible({ timeout: 10_000 });
-    await expect(page.locator(ADDRESS)).not.toBeEmpty({ timeout: 10_000 });
+    await expect
+      .poll(
+        async () => {
+          const published = liveBinding(await readHosts(api), armA)?.peerName ?? null;
+          if (published === null) {
+            return null;
+          }
+          const shown = (await page.locator(ADDRESS).innerText()).trim();
+          return shown === published ? shown : null;
+        },
+        { timeout: 10_000, message: 'the panel must show the address the listing publishes' },
+      )
+      .not.toBeNull();
 
     const address = (await page.locator(ADDRESS).innerText()).trim();
     const snapshotAtAddress = await readHosts(api);

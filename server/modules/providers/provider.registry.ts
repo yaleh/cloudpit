@@ -154,7 +154,21 @@ const debugAgentProvider = createDebugAgentProvider({
 });
 
 if (debugAgentProvider) {
-  providerRegistry.registerDebugAgentProvider(debugAgentProvider);
+  // The substitute inherits its base provider's address facet here, at the one
+  // composition point that sees both. `createDebugAgentProvider` builds the
+  // debug provider from an explicit facet list and deliberately mounts no
+  // address of its own; the unified session-address surface (ADR / unified
+  // address contract) reads only `binding.address.value`, with no fallback to
+  // `peerName`. Without this facet the runtime-registered `debug` id resolves
+  // to `provider-has-no-address`, so a resident popover prints "—" while the
+  // listing still publishes a peer name. Claude's strategy is a pure reading
+  // (`hostLive && peerName` -> that peer name), which is the same identity the
+  // debug scenario's `identity` step registers, so the substitute answers the
+  // listing with the value the popover must show.
+  providerRegistry.registerDebugAgentProvider({
+    ...debugAgentProvider,
+    sessionAddress: providers.claude.sessionAddress,
+  });
 }
 
 // The registry's read face, installed as the shared port while this module
