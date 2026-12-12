@@ -146,9 +146,9 @@ export function resolveDshCreateLifecycleMode(
   if (provider !== 'dsh') {
     return requested ?? null;
   }
-  if (requested !== DSH_LIFECYCLE_MODE) {
-    console.warn('[DSH hygiene] writing a DSH session row as resident', {
-      requested: requested ?? 'unstated (DB default would be per-run)',
+  if (requested !== undefined && requested !== null && requested !== DSH_LIFECYCLE_MODE) {
+    console.warn('[DSH hygiene] corrected a DSH session row to resident', {
+      requested,
       correctedTo: DSH_LIFECYCLE_MODE,
     });
   }

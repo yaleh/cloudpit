@@ -16,7 +16,6 @@ import {
   resolveDshCreateLifecycleMode,
 } from '@/modules/database/repositories/sessions/dsh-session-hygiene.js';
 import { sessionsDb } from '@/modules/database/repositories/sessions/sessions.db.js';
-import { sessionsService } from '@/modules/providers/services/sessions.service.js';
 
 const PROJECT_PATH = '/workspace/dsh-resident-only-hygiene';
 
@@ -177,6 +176,10 @@ test('the migration removes journalless app-id DSH shells and corrects per-run r
       'dsh-legacy-per-run',
       'dsh-real',
     ]);
+    // Loaded through the module barrel and only once the rows exist: the
+    // providers barrel evaluates the provider registries, which other database
+    // tests must not pull in at module load.
+    const { sessionsService } = await import('@/modules/providers/index.js');
     await assert.rejects(
       () => sessionsService.fetchHistory('dsh-ghost-a'),
       (error: unknown) => (error as { code?: string }).code === 'SESSION_NOT_FOUND',
@@ -218,7 +221,7 @@ test('creating a DSH row writes resident and refuses an ownerless or self-bound 
     assert.equal(resolveDshCreateLifecycleMode('dsh', undefined), 'resident', 'an unstated mode must not fall back to the per-run DB default');
     assert.equal(resolveDshCreateLifecycleMode('dsh', 'per-run'), 'resident', 'a per-run request is corrected');
     assert.equal(resolveDshCreateLifecycleMode('claude', undefined), null, 'other providers keep the DB default');
-    assert.ok(warn.mock.calls.length >= 2, 'a correction is a reading, not a silent rewrite');
+    assert.equal(warn.mock.calls.length, 1, 'the explicit per-run correction is the reading, not a silent rewrite');
 
     assert.doesNotThrow(() => assertDshDiscoveryCreate({ provider: 'dsh', providerSessionId: 'acp-1', ownerUserId: 1 }));
     assert.doesNotThrow(() => assertDshDiscoveryCreate({ provider: 'claude', providerSessionId: 'x' }));
