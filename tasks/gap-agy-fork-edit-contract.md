@@ -2,7 +2,7 @@
 id: gap-agy-fork-edit-contract
 title: Re-measure the agy 1.5.30 session/fork edit contract (messageId, first
   turn, transcript start, profile)
-status: todo
+status: ready
 labels:
   - gap
   - investigation
