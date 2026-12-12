@@ -2,7 +2,7 @@
 id: gap-agy-edit-first-message
 title: "agy edit-and-resend Phase 1: first user message rewinds by detaching to
   a fresh conversation"
-status: ready
+status: done
 labels:
   - gap
   - agy
