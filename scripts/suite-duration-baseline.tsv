@@ -607,3 +607,12 @@
 # (codebuddy-edit-resend-rewind, measured 2026-12-11 in this worktree: duration_ms=896;
 # the file is new, so no green ledger round contains it yet).
 896	server/modules/providers/tests/codebuddy-rewind-transport.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/codebuddy-mode-source.test.ts
+# (codebuddy-resident-mode-source, measured 2026-12-11 in this worktree: duration_ms=1817;
+# the file is new, so no green ledger round contains it yet).
+1817	server/modules/providers/tests/codebuddy-mode-source.test.ts
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/codebuddy-capability-measurements.test.ts
+# (codebuddy-not-evaluated-capabilities, measured 2026-12-12 in this worktree: duration_ms=1368;
+# the file is new, so no green ledger round contains it yet).
+1368	server/modules/providers/tests/codebuddy-capability-measurements.test.ts

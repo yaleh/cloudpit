@@ -39,6 +39,15 @@ export async function defaultResidentLaunchOptions(
   const selection = await providerModelsService.resolveSessionModel(provider, { sessionId });
   const serviceProfileId = recordedServiceProfileId(provider, sessionId);
 
+  // A resident process runs under the posture its driver pins, whether or not
+  // the row ever recorded a mode. Recording it there (with `inherited`
+  // provenance) is what lets a reader tell that posture apart from a mode the
+  // user explicitly picked; it is a no-op once the row records any mode, so an
+  // explicit Always Ask survives a launch. The bag itself is left as the row
+  // stated it — every resident driver already defaults to the same posture, and
+  // a provider whose driver pins none (agy) inherits nothing.
+  providerModelsService.recordInheritedPermissionMode(provider, sessionId);
+
   return {
     sessionId,
     ...(projectPath ? { cwd: projectPath, projectPath } : {}),

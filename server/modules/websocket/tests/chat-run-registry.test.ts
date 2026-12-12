@@ -290,6 +290,156 @@ test('replayEvents returns only events after the requested seq', async () => {
   });
 });
 
+/**
+ * A run whose one tool call streamed `updateCount` `tool_use` frames (the
+ * provider's preview + progress updates), interleaved with non-tool frames and
+ * closed by the terminal `tool_result`.
+ *
+ * Returns the app session id, the tool call id, the run, and the non-tool
+ * frames exactly as they were buffered — the latter is the "逐字相同" arm: a
+ * folded replay must return those frames unchanged, in order.
+ */
+function seedToolHeavyRun(options: {
+  appSessionId: string;
+  toolCallId: string;
+  toolName?: string;
+  updateCount: number;
+  interleaveAt?: number;
+}): { run: NonNullable<ReturnType<typeof chatRunRegistry.startRun>>; nonToolKinds: string[] } {
+  const { appSessionId, toolCallId, updateCount, interleaveAt } = options;
+  const run = chatRunRegistry.startRun({
+    appSessionId,
+    provider: 'codebuddy',
+    providerSessionId: null,
+    connection: null,
+    userId: null,
+  });
+  assert.ok(run);
+
+  const send = (frame: Record<string, unknown>) => run.writer.send({
+    provider: 'codebuddy',
+    sessionId: 'codebuddy-native',
+    ...frame,
+  });
+
+  send({ kind: 'thinking', content: 'planning the call' });
+  for (let attempt = 0; attempt < updateCount; attempt += 1) {
+    send({
+      kind: 'tool_use',
+      id: toolCallId,
+      toolId: toolCallId,
+      toolName: options.toolName ?? 'DeferExecuteTool',
+      toolInput: { attempt },
+    });
+    if (interleaveAt !== undefined && attempt === interleaveAt) {
+      send({ kind: 'stream_delta', content: 'progress prose' });
+    }
+  }
+  send({ kind: 'tool_result', id: toolCallId, toolId: toolCallId, content: 'call finished' });
+  send({ kind: 'status', status: 'ready' });
+
+  return {
+    run,
+    nonToolKinds: ['thinking', 'stream_delta', 'tool_result', 'status'],
+  };
+}
+
+test('replayEvents folds one tool call\'s repeated tool_use frames to its final state', async () => {
+  await withIsolatedDatabase(() => {
+    const appSessionId = 'app-run-tool-fold';
+    sessionsDb.createAppSession(appSessionId, 'codebuddy', '/workspace/demo');
+    const toolCallId = 'chatcmpl-tool-8824cf57168e383c';
+    const { run, nonToolKinds } = seedToolHeavyRun({
+      appSessionId,
+      toolCallId,
+      updateCount: 19,
+      interleaveAt: 9,
+    });
+
+    const replayed = chatRunRegistry.replayEvents(appSessionId, 0);
+
+    // Exactly one `tool_use` survives for the call, and it is the final state
+    // (the last progress update), not the preview.
+    const toolUses = replayed.filter((event) => event.kind === 'tool_use');
+    assert.equal(toolUses.length, 1, 'one tool call replays as one tool_use frame');
+    assert.equal(toolUses[0]?.toolId, toolCallId);
+    assert.deepEqual(toolUses[0]?.toolInput, { attempt: 18 }, 'the retained frame is the call\'s final state');
+    assert.deepEqual(toolUses[0]?.toolName, 'DeferExecuteTool');
+
+    // The terminal result is never folded away: without it the tool row would
+    // render Running forever.
+    assert.equal(replayed.filter((event) => event.kind === 'tool_result').length, 1);
+    assert.equal(replayed.find((event) => event.kind === 'tool_result')?.content, 'call finished');
+
+    // Every non-tool frame is untouched — same kinds, same order, same bytes.
+    const replayedNonTool = replayed.filter((event) => event.kind !== 'tool_use');
+    assert.deepEqual(replayedNonTool.map((event) => event.kind), nonToolKinds);
+    assert.deepEqual(
+      replayedNonTool.map((event) => event.content ?? event.status),
+      ['planning the call', 'progress prose', 'call finished', 'ready'],
+    );
+
+    // The replay is a subsequence of the buffered log: the retained frame keeps
+    // its original `seq` and `runId`, so the client's high-water mark does not
+    // move backwards.
+    assert.equal(toolUses[0]?.seq, 21, 'the final tool_use keeps the seq it was buffered with');
+    assert.equal(toolUses[0]?.runId, run.runId);
+    const replayedSeqs = replayed.map((event) => event.seq);
+    assert.deepEqual(replayedSeqs, [1, 12, 21, 22, 23]);
+    assert.equal(Math.max(...(replayedSeqs as number[])), run.lastSeq);
+  });
+});
+
+test('tool-call folding keeps distinct calls apart and preserves the run cursor semantics', async () => {
+  await withIsolatedDatabase(() => {
+    const appSessionId = 'app-run-tool-fold-cursor';
+    sessionsDb.createAppSession(appSessionId, 'codebuddy', '/workspace/demo');
+    const run = chatRunRegistry.startRun({
+      appSessionId,
+      provider: 'codebuddy',
+      providerSessionId: null,
+      connection: null,
+      userId: null,
+    });
+    assert.ok(run);
+    const send = (frame: Record<string, unknown>) => run.writer.send({
+      provider: 'codebuddy',
+      sessionId: 'codebuddy-native',
+      ...frame,
+    });
+
+    // Two different calls to the SAME tool: keyed by `toolId`, they must not
+    // merge into one row even though `toolName` matches.
+    send({ kind: 'tool_use', id: 'call-a', toolId: 'call-a', toolName: 'DeferExecuteTool', toolInput: { n: 1 } });
+    send({ kind: 'tool_use', id: 'call-a', toolId: 'call-a', toolName: 'DeferExecuteTool', toolInput: { n: 2 } });
+    send({ kind: 'tool_use', id: 'call-b', toolId: 'call-b', toolName: 'DeferExecuteTool', toolInput: { n: 3 } });
+    send({ kind: 'tool_use', id: 'call-b', toolId: 'call-b', toolName: 'DeferExecuteTool', toolInput: { n: 4 } });
+    send({ kind: 'tool_result', id: 'call-a', toolId: 'call-a', content: 'a done' });
+    send({ kind: 'tool_result', id: 'call-b', toolId: 'call-b', content: 'b done' });
+
+    const folded = chatRunRegistry.replayEvents(appSessionId, 0);
+    assert.deepEqual(
+      folded.filter((event) => event.kind === 'tool_use').map((event) => [event.toolId, event.toolInput]),
+      [['call-a', { n: 2 }], ['call-b', { n: 4 }]],
+      'each call folds to its own final state',
+    );
+    assert.deepEqual(folded.map((event) => event.seq), [2, 4, 5, 6]);
+
+    // A cursor inside one call's progress still replays that call's in-window
+    // final state (the upsert the client needs), not nothing.
+    const midCall = chatRunRegistry.replayEvents(appSessionId, 3);
+    assert.deepEqual(
+      midCall.map((event) => [event.kind, event.seq]),
+      [['tool_use', 4], ['tool_result', 5], ['tool_result', 6]],
+    );
+
+    // A cursor recorded against a different run ignores `afterSeq` — the folded
+    // window is then the whole buffer, exactly as the unfolded rule replayed it.
+    const staleRun = chatRunRegistry.replayEvents(appSessionId, 5, 'some-other-run');
+    assert.deepEqual(staleRun.map((event) => event.seq), [2, 4, 5, 6]);
+  });
+});
+
 test('attachConnection adds a socket without cutting off the ones already watching', async () => {
   await withIsolatedDatabase(() => {
     sessionsDb.createAppSession('app-run-5', 'opencode', '/workspace/demo');

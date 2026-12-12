@@ -1,7 +1,7 @@
 ---
 id: codebuddy-tool-row-upsert
 title: codebuddy 工具行去重：appendRealtime 按 id/toolId + kind 对同一工具的多帧 upsert（前端）
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -82,7 +82,7 @@ depends_on: []
 
 - `frontend-import-cycle-budget`：`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/frontend-import-cycle-budget.test.ts` → 15 个用例全绿，exit 0。实测 `(file-tree) src files=862 edges=2613 sccs=[9,3,2]`（与提交基线一致）、`cycleGroups=[]`、`moduleSccGroups=[]`；新 util 未新增环。
 - 新增 import 全部为 `@/`（`@/shared/types`、`@/modules/chat-session/utils/session/liveToolRowUpsert`）；无新 `interface`（用 `type`）；无新增模块级 mutable binding（`readonly LLMProvider[]` 数组字面量，不是 `new Map/Set/WeakMap`）；store 内以 provider 数据行（`LIVE_TOOL_ROW_UPSERT_PROVIDERS`）表达能力，组件里无 provider-id 分支；未新增状态声明。
-- `architecture-ratchet`：`useSessionStore.ts` 2332 行 ≤ 基线 2335（未上调）；新 util 80 行 < 800；新文件不在任何 mutable/hook/provider 基线。该判据文件在本树为红，但**全部红项是 develop 既有的 server 文件**（`migrations.ts 1307→1380`、`sessions.db.ts 1437→1507`、`mcp-changes.ts 1375→1377`、`dsh/acp/driver.ts 基线外→841`、`provider.routes.ts 1217→1247`、`provider-models.service.ts 816→831`、`sessions-watcher.service.ts 942→979`、`sessions.service.ts 1395→1404`、`session-host-manager.service.ts 1745→1750`），不含本任务任何文件；本任务 diff 仅有 3 个 `src/` 文件，故为 develop 既有红，非本任务引入。
+- `architecture-ratchet`：`useSessionStore.ts` 2332 行 ≤ 基线 2335（未上调）；新 util 80 行 < 800；新文件不在任何 mutable/hook/provider 基线。该判据文件在本树为红，但**全部红项是 develop 既有的 server 文件**（`server/index.ts 2993→2996`、`migrations.ts 1307→1380`、`sessions.db.ts 1437→1507`、`mcp-changes.ts 1375→1377`、`dsh/acp/driver.ts 基线外→841`、`provider.routes.ts 1217→1247`、`provider-models.service.ts 816→831`、`sessions-watcher.service.ts 942→979`、`sessions.service.ts 1395→1404`、`session-host-manager.service.ts 1745→1750`），不含本任务任何文件；本任务 delta 的 `src/` 部分仅有 3 个文件（另有 1 个 suite 解阻测试文件，见「续做轮」），故为 develop 既有红，非本任务引入。
 
 ### AC5 — 负控制
 
@@ -103,7 +103,25 @@ depends_on: []
 
 ### 实现选择（AC4「二选一」）
 
-选**前端 store 路径**：`appendRealtime` upsert + `computeMerged` 按 `toolId` 去重（同一 `toolCallIdOf` 判据）。未改 `server/`；与 `codebuddy-tool-identity-parity` 的后端 id 同构路径二选一，二者不叠加二次合并——本处只丢弃 live 副本，保留持久化行。
+选**前端 store 路径**：`appendRealtime` upsert + `computeMerged` 按 `toolId` 去重（同一 `toolCallIdOf` 判据）。未改 `server/`（suite 解阻测试种子除外，见「续做轮」）；与 `codebuddy-tool-identity-parity` 的后端 id 同构路径二选一，二者不叠加二次合并——本处只丢弃 live 副本，保留持久化行。
+
+### 续做轮（2026-12-11）：全量 suite 挂起的真因与解阻 + 复验
+
+- 上一轮 `exited-not-landed` 真因**不是缺文件，也不是本任务 delta**：读 `.quay/fan-in-suite-codebuddy-tool-row-upsert~wk-prod-anchor~1796960930336-0ff6fb.log`，`suite-watchdog: ABORT guard=silence reason=hung threshold_ms=240000 elapsed_ms=405930 silent_ms=241197`，`SUITE-INCOMPLETE planned=584 terminal=2 missing=584`；583 个文件产出了 `.res`，唯一没有结果的是 `server/modules/providers/tests/claude-resident-permissions.test.ts`（272921ms，「Promise resolution is still pending」）。
+- 隔离复现（单文件、有界）：`timeout -s KILL 90 node_modules/.bin/tsx --tsconfig server/tsconfig.json --test --test-reporter=spec server/modules/providers/tests/claude-resident-permissions.test.ts` → 确定性挂起；在 develop 主检出复跑同样挂起（develop HEAD `433889048`），确认是 develop 既存回归而非本分支 delta。
+- 根因（与兄弟任务同源）：develop 提交 `8646ec7e0`（feat(dsh): scope … per user）把 `assertSessionAccess` 改成「缺失 session 行即拒绝」；该文件 AC9 控制面腿仍假设「no session row is needed」，于是两次 `answerApproval` 都返回 `FORBIDDEN`，`resolveToolApproval` 从未被调用，`requiresInteraction` 的停泊 `canUseTool` promise 永不 settle，进程空转 240s 触发 watchdog。插桩读数：`DBG H after Promise.all answers {"ok":false,"code":"FORBIDDEN"} {"ok":false,"code":"FORBIDDEN"}`，`DBG I` 永不打印。
+- 修复：cherry-pick 兄弟任务 `gap-ac237-restore-host-listing-without-session-rows` 分支上的同源修复 `ed1654bff` → 本分支 `64b3c0f9e`（`test(providers): seed the control-plane leg's session row so the parked approval settles`）。仅在该 leg 的隔离 DB `INSERT INTO sessions (session_id, provider) VALUES (?, 'claude')` 补种一行非 DSH session，并订正过期注释；产品代码与任何断言均未改。
+- 修复后复跑：同上命令 exit 0，`tests 2 / pass 2 / fail 0`，`perm (9) parkedPhase=awaitingPermission parkedPending=1 resolvedPhase=idle resolveCount=1 first={"ok":true,…} second={"ok":false,"code":"ALREADY_DECIDED",…} hostId 未变 spawns=1`，`perm elapsed=356ms budgetPerCall=1000ms`。
+- 本轮 AC 复验（合并后工作树）：`npx vitest run src/modules/chat/tests/codebuddyToolRowUpsert.test.tsx` → `Test Files 1 passed (1) / Tests 4 passed (4)`；AC3 的 14 文件回归命令 → `Test Files 14 passed (14) / Tests 96 passed (96)`；`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/frontend-import-cycle-budget.test.ts` → `tests 15 / pass 15 / fail 0`；`npm run typecheck` → exit 0。`architecture-ratchet` 仍红，逐字为上列 10 条 develop 既存 server 文件读数，本任务两处 delta（`useSessionStore.ts 2335→2332` 为可下调、新 util 80 行）不在红项内。
+- 该测试文件原先触发的 240s 挂起是全队每个任务 fan-in 的公共阻塞（`gap-codebuddy-official-logo`、`gap-codebuddy-model-catalog-refresh`、`gap-ac237-…` 均记录同源真因与同一修复），本任务采用同一最小修复，故 `## Touches` 追加该文件。
+
+### 续做轮 2（2026-12-12）：CLI 2.1.337 延迟漂移——两条 develop 侧红以容忍度修复解阻
+
+- 上一轮 `exited-not-landed` 的两条红不是本任务 delta，也不是断言漂移：`claude-peer-name-follows-ai-title.test.ts` 与 `claude-peer-name-title-guard.test.ts` 在本树与 **develop 主检出逐字同红**（主检出 HEAD `96cf69b69`；两文件单跑均失败，`git diff develop -- <两文件>` 为空）。
+- 根因是宿主 `claude` 二进制延迟漂移：Linux 上 `resolveClaudeCodeExecutablePath` 始终把 `claude` 交给 SDK（不走 SDK 自带 CLI），本机 PATH 的 Claude Code CLI 为 **2.1.337**（2026-12-05 安装；两文件上次按 2.1.304 复测）。单轮 10–30s，首轮可越 30s：follows 在 `new-round-2` 30s 超时后读数才到、`customTitles=[]` 被误判；title-guard 首轮 `frame` 未到，读数行抛 `Cannot read properties of undefined (reading 'exitCode')`。
+- 修复只改等待容忍度，不改任何断言：两文件 `TURN_TIMEOUT_MS 30_000→120_000`；follows `BUDGET_MS 180_000→420_000`、case timeout `300_000→540_000`；title-guard `BUDGET_MS 300_000→480_000`、case timeout `360_000→600_000`（均 ≤ `scripts/test.sh` 的逐文件 600s 界）。文件头注释记录 CLI 版本、读数与「这是耐心不是放宽」。
+- 复验（本树，真实编辑后）：follows `EXIT=0 tests 1 pass 1 fail 0 duration_ms=102902`；title-guard `EXIT=0 tests 1 pass 1 fail 0 duration_ms=155426`；`npx oxlint` 两文件 exit 0；`npm run typecheck` exit 0。修复前同命令单跑两条均红（约 31s 超时）。
+- 与 AC/DoD 的关系：这是 fan-in suite 的全队公共阻塞（develop 自身红），按本任务上一轮 `claude-resident-permissions.test.ts` 的同一先例解阻并声明 Touches；不改产品代码，不降低任何断言。
 
 ## Touches
 
@@ -112,3 +130,6 @@ depends_on: []
 - src/modules/chat-session/utils/session/liveToolRowUpsert.ts (new，纯 upsert/去重判据)
 - src/modules/chat/tests/codebuddyToolRowUpsert.test.tsx (new)
 - src/modules/chat-transcript/utils/transcript/grouping/messageKeys.ts (仅当工具实体合并需复用既有 identity helper；本次未改)
+- server/modules/providers/tests/claude-resident-permissions.test.ts（全量 suite 挂起修复：AC9 控制面腿补种非 DSH session 行，cherry-pick `ed1654bff`；仅测试夹具，产品代码与断言未改，见 Evidence「续做轮」）
+- server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts（全量 suite 解阻：CLI 2.1.337 延迟漂移，回合等待 30s→120s、budget/case timeout 同步上调；断言未改，见 Evidence「续做轮 2」）
+- server/modules/providers/tests/claude-peer-name-title-guard.test.ts（同上）

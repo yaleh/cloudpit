@@ -88,3 +88,26 @@ depends_on: []
 - 与分支无关：同一文件在 develop 检出（`author`=`develop`=`1fe00c5c7`，不含本任务 4 个提交）上逐字复现（`timeout 100` → rc=124，同一断言消息）；本任务 8 个改动文件都不在其 import 图内。
 - 复现：单文件单独跑（`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/claude-resident-permissions.test.ts`，timeout 200 内挂住）与 suite 并发跑都挂；挂起前日志末三行是 `Database connection closed` → `Database schema applied` → `Running migration: Adding service_profile_id column to sessions table` 之后再无输出，疑似测试收尾后仍有一条延迟打开的数据库连接去迁移共享库（`~/.cloudpit/auth.db` 的 mtime 与该次运行同一分钟），并发 suite 下被锁住 —— 属测试隔离缺陷，应另立任务修复；同一时刻 `gap-codebuddy-model-catalog-refresh` 的 suite 也停在 server phase 无进展。
 - 本任务侧复核读数（合并 develop `1fe00c5c7` 后）：AC1–AC4 `codebuddy-resident-selection` 10/10；AC5 兄弟四文件 30/30；AC7 负控制变异后 8/10（(h)(i) 红）恢复后 10/10；`npm run typecheck` exit 0；anti-drift OK（8/8 文件在 Touches 内）；`task_check` 7/7 可 done。
+
+## Needs-Human
+
+**执行 2026-12-11T03:54:54.036Z — 停派终止（失败无法归因，⛔ 不再重派）**
+
+- 阻碍原因：exited-not-landed 失败无法归因（基建/契约疑似，非实现缺陷）——停止重派，⛔ 不再拿新会话撞同一堵墙：suite red could not be attributed to any failing test file in 2 consecutive rounds (bounded to at most one retry) — infra/contract suspected, not an implementable defect (parser extracted 0 of 1 failing lines and attributed none to a file; pseudo-stage tokens: suite-watchdog); stopping instead of spending another worker session
+- 失败步/判词：step=suite: incomplete suite (584/584 files) — recovery unsupported for this suite entry (no --lane-count control): node; needs a code/config fix, see plugin/scripts/worker-fan-in.ts
+- run_id：wk-prod-anchor
+- session_id：250a7b86-512d-41e0-a475-e4a3a33144bd
+- suite 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-suite-codebuddy-live-mode-readback~wk-prod-anchor~1796959866110-987b98.log
+- fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-codebuddy-live-mode-readback-wk-prod-anchor.log
+
+**2026-12-12T01:06:31Z — 人类授权重发（解阻复核 + 两项附加要求）**
+
+- 解阻证据（develop 树实测，2026-12-12 09:05 CST，develop tip `3c437fd2f`）：
+  - `server/modules/providers/tests/claude-resident-permissions.test.ts`（上一轮唯一无终态、240s 挂住并令 suite 判 incomplete 的文件）→ 2/2 pass，3.2s
+  - `server/shared/tests/architecture-ratchet.test.ts` → 6/6；`server/shared/tests/server-import-cycle-budget.test.ts` → 14/14；`server/shared/tests/cloudpit-goal-exit-gate.test.ts` → 3/3
+  - 全量 suite round 2312–2314 连续 `green / complete`；最后一轮 2026-12-12 03:13 CST：1031 pass / 0 fail / complete
+- 分支状态：`task/codebuddy-live-mode-readback` 相对 develop 8 ahead / 213 behind；`git merge-tree HEAD develop` 报两处内容冲突（见下）。
+- 裁决：旧停派判词指向的仓库级红已消失，非本任务实现缺陷；人类在会话中明确授权重新排队（needs-human → todo）。
+- 重发附加要求（本轮必须完成，不得跳过）：
+  1. 合并 develop 时解决两处真实冲突：`server/modules/providers/list/codebuddy/host/codebuddy-host-driver.ts`（develop 已把附件构建切换为 `buildCodebuddyPromptBlocks`，与本分支新增的 import 相邻）与 `server/shared/tests/architecture-ratchet.baseline.json`（按合并后实测行数重新登记，遵守只降不升与 RECORDED CHANGE 流程）。
+  2. `## DoD` 的真实 codebuddy 2.190.0 + 真实 app 证据仍是必做项：fake-ACP 10/10 不算完成。须在 Evidence 贴出页面 mode 读数/截图、ACP 双向 `current_mode_update` 帧，以及 CLI `SandboxFinalState … permissionMode=` 原始日志行；若环境无法满足，必须如实记录 not-evaluated 并停在 needs-human，不得声称完成。

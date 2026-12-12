@@ -43,6 +43,17 @@ type ProviderCapabilities = {
   /** Permission modes the provider runtime understands, in cycle order. */
   permissionModes: string[];
   defaultPermissionMode: string;
+  /**
+   * The mode a resident process is pinned to, when the driver pins one.
+   *
+   * A resident process may outlive the page, so a driver that runs unattended
+   * must state the trusted mode it holds the process on. Absent means the
+   * resident runtime keeps the stored mode (or its own default), so a launch
+   * must not invent one. Expressed as a capability rather than a provider-id
+   * branch: every consumer (launch assembly, the legacy `default` repair) reads
+   * this one fact.
+   */
+  residentPermissionMode?: string;
   /** Whether image attachments can be included in a chat.send. */
   supportsImages: boolean;
   /** Whether general file attachments can be included in a chat.send. */
@@ -135,6 +146,9 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     provider: 'claude',
     permissionModes: ['default', 'auto', 'acceptEdits', 'bypassPermissions', 'plan'],
     defaultPermissionMode: 'default',
+    // The Claude resident host pins `RESIDENT_PERMISSION_MODE`
+    // (`bypassPermissions`) for an unattended process.
+    residentPermissionMode: 'bypassPermissions',
     supportsImages: true,
     supportsFiles: true,
     supportsAbort: true,
@@ -238,6 +252,9 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     provider: 'codex',
     permissionModes: ['default', 'acceptEdits', 'bypassPermissions'],
     defaultPermissionMode: 'default',
+    // The Codex resident driver pins `CODEX_RESIDENT_PERMISSION_MODE`
+    // (`bypassPermissions`) through `residentThreadDefaults`.
+    residentPermissionMode: 'bypassPermissions',
     supportsImages: true,
     supportsFiles: true,
     supportsAbort: true,
@@ -341,17 +358,31 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // this value, so a resident turn carries `bypassPermissions` explicitly
     // while a user who picks "Always Ask" still sends `default` and is obeyed.
     defaultPermissionMode: 'bypassPermissions',
+    // The resident driver pins `CODEBUDDY_RESIDENT_PERMISSION_MODE`
+    // (`bypassPermissions`) when a turn states no mode of its own, so a
+    // restored session's row records that posture as `inherited`.
+    residentPermissionMode: 'bypassPermissions',
     // Measured three ways (proposal §6): initialize promptCapabilities.image,
     // 17/17 model _meta.supportsImages, and a real image turn.
     supportsImages: true,
-    // No attachment reading; image is the only measured block type.
-    supportsFiles: false,
+    // Measured 2026-12-11 on real CodeBuddy 2.190.0: a `session/prompt`
+    // `resource` block carrying a local text file reached the model (it replied
+    // with a nonce present only inside the block), and a `resource_link` was
+    // delivered as well. The driver now builds those blocks from `files`
+    // (`codebuddy-turn-attachments.ts`); images stay the separate measured path.
+    supportsFiles: true,
     supportsAbort: true,
     supportsPermissionRequests: true,
     // The transcript carries model-usage/context-usage rows; the usage facet is
     // a later milestone, so this is the protocol fact, not a mounted reader.
     supportsTokenUsage: true,
-    // CLI accepts any effort string without validating it; no effect measured.
+    // EVALUATED, NOT SUPPORTED (2026-12-11, real 2.190.0). `session/new`
+    // advertises `thought_level` (high/enabled) and `set_config_option`
+    // round-trips it, but an A/B over identical prompts found no reproducible
+    // reasoning-token delta: deepseek-v4.1-flash high 429/459/400 vs enabled
+    // 488/545/449/403; minimax-m4 high 21/37 vs enabled 24/38. The setting is
+    // accepted, the spend it is supposed to change is not. Stay false until a
+    // reading shows the effect.
     supportsEffort: false,
     // Edit-and-resend is real: `CodebuddySessionsProvider.resolveEditAnchor`
     // addresses the user row, and `rewindSession` asks the measured stream-json
@@ -361,9 +392,15 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // rows. It stayed false while that disk rewrite had no reading; the edit
     // criterion now proves it end to end.
     supportsMessageEditing: true,
-    // ACP session/fork → -32601 on the resident path.
+    // EVALUATED, NOT SUPPORTED (2026-12-11, real 2.190.0): ACP
+    // `session/fork` answers -32601 Method not found. `session/resume` exists
+    // but resumes the SAME conversation id; it is not a fork. The CLI's
+    // `--fork-session` is a per-run verb, not this resident path.
     supportsSessionForking: false,
-    // The catalog is CodeBuddy's own; set_model echoes an arbitrary id.
+    // EVALUATED, NOT SUPPORTED: the catalog is CodeBuddy's own. `set_model`
+    // echoes an arbitrary id (and `set_config_option model` adopts it into the
+    // session view), but there is no endpoint that registers a model/provider,
+    // so an echo is not acceptance.
     supportsCustomModels: false,
     // Resident-only for the same reason as the driver's single owner: the ACP
     // process holds the conversation. Proposal §6 permits adding `per-run`
@@ -371,23 +408,51 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     lifecycleModes: ['resident'],
     defaultLifecycleMode: 'resident',
     multiplexedHost: false,
-    // Proposal §6: only interrupt-keeps-process and live reconfigure have
-    // readings. Every other verb is unmeasured and therefore stays false —
-    // the same "unmeasured means unsupported" discipline the claude/codex rows
-    // follow.
+    // CB-E1..E7 (2026-12-12, real codebuddy 2.190.0 with an isolated HOME and a
+    // copy of the operator's credential). Each entry states what the experiment
+    // read; only `addressable` was measured positive. The rest keep the
+    // conservative `false` because the `--acp` endpoint either answered
+    // method-not-found or produced no reading — never because the author
+    // expected it. The criterion that pins this equality is
+    // `codebuddy-resident-features.test.ts` arm (a), and its arm (e) flips a
+    // `false` to `true` in a copy of this module to prove the reading reds.
     residentFeatures: {
-      // cancel is a notification → stopReason:cancelled, same pid, next turn accepted.
+      // M2 §2.8: cancel is a notification → stopReason:cancelled, same pid,
+      // next turn accepted.
       interruptKeepsProcess: true,
-      // `set_config_option` readbacks for mode/model; `session/set_mode` also
-      // rejects invalid values, so both entries are measured live.
+      // M2/M3: `set_config_option` readbacks for mode/model; `session/set_mode`
+      // also rejects invalid values, so both entries are measured live.
       liveReconfigure: ['model', 'permissionMode'],
-      unattendedTurns: false, // unmeasured ⇒ false
-      addressable: false, // unmeasured ⇒ false
-      inputWhileBusy: false, // §2.9: two concurrent prompts only answer one; not measured as supported
-      cancelQueuedInput: false, // unmeasured ⇒ false
-      backgroundTasks: false, // unmeasured ⇒ false
-      authoritativeLeases: false, // unmeasured ⇒ false
-      remoteControl: false, // unmeasured ⇒ false
+      // CB-E1: a 6 s idle window after `end_turn` emitted 0 frames and the ACP
+      // surface advertises no cron/wakeup trigger, so no self-initiated turn
+      // was observed. Not evaluated, not claimed.
+      unattendedTurns: false, // CB-E1: no unattended turn observed ⇒ not evaluated
+      // CB-E2: a second process, same HOME, `session/load` of the first
+      // process's ACP session id replayed the conversation (9–10 history frames
+      // across runs) carrying turn 1's nonce, and `session/resume` kept the
+      // same conversation. The id really addresses the conversation across
+      // processes.
+      addressable: true, // CB-E2
+      // CB-E3: a second `session/prompt` while one is in flight answers
+      // `end_turn` with no userMessageId and no assistant turn; the driver
+      // refuses the send up front with CODEBUDDY_ACP_BUSY. (`session/steer`
+      // injects into a running turn, but it is a different verb this app does
+      // not carry.)
+      inputWhileBusy: false, // CB-E3: the second prompt is refused, not served
+      // CB-E4: no queue exists on `--acp` — get_message_queue,
+      // enqueue_message and remove_queue_item all answer -32601.
+      cancelQueuedInput: false, // CB-E4: no queue exists
+      // CB-E5: no promote-to-background verb — session/background_task and
+      // session/tasks/background answer -32601. `set_multitask` toggles a
+      // config option; it promotes no running tool.
+      backgroundTasks: false, // CB-E5: no promote verb
+      // No CLI liveness/lease event was measured.
+      authoritativeLeases: false, // not evaluated: no CLI liveness event
+      // CB-E6: session/stop_task and session/task/cancel answer -32601.
+      stopTask: false, // CB-E6: no resident task ledger
+      // CB-E7: session/remote_control and session/attach answer -32601; ACP is
+      // a stdio loopback with no remote bridge.
+      remoteControl: false, // CB-E7: no remote bridge
     },
   },
   dsh: {

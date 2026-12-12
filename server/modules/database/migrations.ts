@@ -934,6 +934,46 @@ const addSessionLifecycleModeColumn = (db: Database): void => {
 };
 
 /**
+ * Adds the `mode_source` column: where a session's `permission_mode` came from
+ * ('explicit', 'inherited' or 'legacy').
+ *
+ * The column exists so a reader can tell "the user chose Always Ask" from
+ * "this row happened to carry a mode before provenance was tracked" — the
+ * distinction that keeps reopening a legacy session from replaying its recorded
+ * mode as an explicit choice and turning every tool call into an approval.
+ *
+ * Existing rows keep their `permission_mode`; the one-time backfill only states
+ * the provenance it can honestly know. A non-NULL mode recorded before this
+ * column existed has an unknown origin, so it becomes `legacy`; a row with no
+ * mode stays NULL (there is no mode whose origin it could describe). The
+ * backfill runs only on the upgrade that introduced the column, so a second
+ * startup neither re-labels values an operator repaired nor resurrects a
+ * `legacy` mark a writer deliberately replaced.
+ *
+ * Called after every sessions-table rebuild: `dropLaunchProfileStructures` and
+ * the name-split copies name their columns explicitly, so a `mode_source`
+ * added before them would be dropped with the old table.
+ */
+const addSessionPermissionModeSourceColumn = (db: Database): void => {
+  const added = ensureColumns(db, 'sessions', [['mode_source', 'TEXT']]);
+  if (!added.includes('mode_source')) {
+    return;
+  }
+
+  const result = db
+    .prepare(
+      `UPDATE sessions SET mode_source = 'legacy'
+       WHERE permission_mode IS NOT NULL AND mode_source IS NULL`,
+    )
+    .run();
+  if (result.changes > 0) {
+    console.log(
+      `Running migration: marked ${result.changes} recorded permission mode(s) as legacy`,
+    );
+  }
+};
+
+/**
  * Moves every stored `per-run` agy session onto the one mode agy now implements.
  *
  * The A decision (2026-12-08) removed agy's per-run headless runtime: its
@@ -1287,6 +1327,9 @@ export const runMigrations = (db: Database) => {
     addSessionLifecycleModeColumn(db);
     // After every rebuild, for the same reason: the copy names columns explicitly.
     addSessionModelProviderIdColumn(db);
+    // Likewise after every rebuild; also after `permission_mode` exists, because
+    // its one-time backfill reads that column.
+    addSessionPermissionModeSourceColumn(db);
     ensureColumns(db, 'sessions', [['service_profile_id', 'TEXT']]); // agy profile binding, never Codex's provider column
     // After the lifecycle column exists and after every rebuild that copies it:
     // legacy agy per-run rows must become resident before any reader dispatches

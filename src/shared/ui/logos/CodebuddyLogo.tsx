@@ -1,3 +1,5 @@
+import codebuddyOfficialLogoUrl from '@/shared/ui/logos/codebuddy-official.png';
+
 type CodebuddyLogoProps = {
   className?: string;
 };
@@ -5,29 +7,29 @@ type CodebuddyLogoProps = {
 /**
  * Rendered by the shared LLMProviderLogo when the provider is CodeBuddy.
  *
- * CodeBuddy ships no distributable mark in this repository, so this is an
- * original terminal-prompt glyph in the same visual family as the other
- * product marks: a rounded tile with a prompt caret and an underscore. It is
- * identified to assistive tech by name, not by colour alone.
+ * The mark is the official CodeBuddy product icon distributed by the vendor CLI
+ * (`@tencent-ai/codebuddy-code@2.190.0`, `vendor/assets/icon.png`, 150×150), copied
+ * here byte-for-byte as `codebuddy-official.png`. The published brand centre's
+ * `assets/codebuddy-icon.svg` was not reachable from this environment, so the
+ * task's documented PNG fallback is the selected branch; the source, SHA-256,
+ * size, retrieval date and attribution are recorded in
+ * `docs/evidence/gap-codebuddy-official-logo.json`.
+ *
+ * `object-contain` keeps the intrinsic square aspect ratio inside whatever size
+ * box the caller's className sets — the 12/14px sidebar rows through the 24px
+ * account header — and the artwork is rendered unaltered, with no recolouring or
+ * colour-altering effect added. The accessible name is the provider name and is
+ * carried by a single `img` node.
  */
 const CodebuddyLogo = ({ className = 'w-5 h-5' }: CodebuddyLogoProps) => (
-  <svg
-    viewBox="0 0 24 24"
+  <img
+    src={codebuddyOfficialLogoUrl}
+    alt="CodeBuddy"
     role="img"
     aria-label="CodeBuddy"
-    className={className}
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-  >
-    <rect x="2.5" y="2.5" width="19" height="19" rx="4" className="fill-foreground" />
-    <path
-      d="M7.2 8.4 10.8 12l-3.6 3.6M12.6 15.6h4.2"
-      className="stroke-background"
-      strokeWidth="1.9"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
+    draggable={false}
+    className={`object-contain ${className}`}
+  />
 );
 
 export default CodebuddyLogo;
