@@ -604,6 +604,16 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
    */
   const supportsMessageEditing = Boolean(providerCapabilities?.[provider]?.supportsMessageEditing);
   const supportsSessionForking = Boolean(providerCapabilities?.[provider]?.supportsSessionForking);
+  /**
+   * Whether the matrix has answered for this provider yet.
+   *
+   * `supportsMessageEditing:false` is now two different facts — "provider cannot
+   * rewind" (the fallback's trigger) and "we have not heard from the server
+   * yet". Callers that turn the false into an affordance must require this flag
+   * too, so the affordance is never offered and then withdrawn once the answer
+   * arrives.
+   */
+  const providerCapabilitiesLoaded = providerCapabilities !== null;
 
   const attachmentMode = resolveAttachmentMode(providerCapabilities?.[provider]);
 
@@ -1428,6 +1438,7 @@ export function useChatProviderState({ selectedSession, selectedProject: _select
     refreshProviderModelCatalog,
     resolvePermissionModeForProvider,
     supportsMessageEditing,
+    providerCapabilitiesLoaded,
     supportsSessionForking,
     attachmentMode,
   };

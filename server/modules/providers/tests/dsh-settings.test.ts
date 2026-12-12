@@ -1,29 +1,77 @@
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { createServer as createHttpServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import express from 'express';
 import { parse as parseYaml } from 'yaml';
 
+import { DshProviderModels } from '@/modules/providers/list/dsh/models.js';
 import { createDshSettingsOperations } from '@/modules/providers/list/dsh/dsh-settings-operations.js';
 import { prepareDshAcpLaunch, DSH_COMPRESSION_PATCH_TEXT } from '@/modules/providers/list/dsh/acp/host.js';
 import { createDshSettingsRouter, createDshUserSettingsRouter } from '@/modules/providers/list/dsh/dsh-settings-routes.js';
 import {
   createDshSettingsSource,
+  verifyDshLiteLlmEndpoint,
+  type DshEndpointVerifier,
   type DshSettingsSource,
 } from '@/modules/providers/list/dsh/dsh-settings-service.js';
 
 type Sandbox = { root: string; source: DshSettingsSource; close(): Promise<void> };
 
-async function createSandbox(): Promise<Sandbox> {
+async function createSandbox(options: { verifyEndpoint?: DshEndpointVerifier | null } = {}): Promise<Sandbox> {
   const root = await mkdtemp(path.join(os.tmpdir(), 'cloudpit-dsh-settings-'));
   const source = createDshSettingsSource({
     settingsPath: path.join(root, 'cloudpit', 'dsh.settings.json'),
     secretsDir: path.join(root, 'cloudpit', 'dsh.secrets'),
     dshHome: path.join(root, 'dsh-home'),
+    ...(options.verifyEndpoint === undefined ? {} : { verifyEndpoint: options.verifyEndpoint }),
   });
   return { root, source, close: () => rm(root, { recursive: true, force: true }) };
+}
+
+/**
+ * A local stand-in for a LiteLLM gateway's `GET /v1/models`.
+ *
+ * `expectedAuthorization` is the header the probe must send; anything else is
+ * answered 401, so the positive arm also proves the key travelled as a header
+ * (never the URL). Every request is recorded for the assertions.
+ */
+async function startModelsGateway(
+  offered: readonly string[],
+  expectedAuthorization: string | null,
+): Promise<{ baseURL: string; requests: Array<{ url?: string; authorization?: string }>; close(): Promise<void> }> {
+  const requests: Array<{ url?: string; authorization?: string }> = [];
+  let closed = false;
+  const server = createHttpServer((req, res) => {
+    requests.push({ url: req.url, authorization: req.headers.authorization });
+    if (expectedAuthorization !== null && req.headers.authorization !== expectedAuthorization) {
+      res.writeHead(401, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: 'unauthorized' }));
+      return;
+    }
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ object: 'list', data: offered.map((id) => ({ id, object: 'model' })) }));
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  return {
+    baseURL: `http://127.0.0.1:${address.port}/v1`,
+    requests,
+    close: () => {
+      // Closing twice is a no-op: the unreachable arm closes the positive
+      // gateway explicitly and its `t.after` hook then sees it already gone.
+      if (closed) return Promise.resolve();
+      closed = true;
+      return new Promise<void>((resolve, reject) => {
+        // fetch keeps an idle keep-alive socket; close() alone would wait on it.
+        server.closeAllConnections();
+        server.close((error) => (error ? reject(error) : resolve()));
+      });
+    },
+  };
 }
 
 test('official profile defaults to the pinned DeepSeek Messages route and has no stored secret', async (t) => {
@@ -34,7 +82,18 @@ test('official profile defaults to the pinned DeepSeek Messages route and has no
   assert.equal(reading.profile.endpoint.baseURL, 'https://api.deepseek.com/anthropic');
   assert.equal(reading.profile.endpoint.model, 'deepseek-v4-flash');
   assert.deepEqual(reading.credential, { set: false, masked: '••••••' });
-  assert.equal(JSON.stringify(reading).includes('DEEPSEEK_API_KEY'), false);
+  // The applied patch names the env REF (`DEEPSEEK_API_KEY`) but never a secret
+  // value: an assignment or a key-shaped token in the reading would be the leak.
+  assert.equal(JSON.stringify(reading).includes('DEEPSEEK_API_KEY='), false);
+  assert.equal(JSON.stringify(reading).includes('sk-'), false);
+  assert.deepEqual(reading.appliedPatch, {
+    llmDeepseek: {
+      baseURL: 'https://api.deepseek.com/anthropic',
+      apiKeyEnv: 'DEEPSEEK_API_KEY',
+      models: [{ id: 'deepseek-v4-flash', name: 'deepseek-v4-flash' }],
+    },
+    acp: { provider: 'deepseek-official', model: 'deepseek-v4-flash' },
+  });
 });
 
 test('authenticated user ids resolve disjoint DSH profiles, secrets and DSH_HOME paths', async (t) => {
@@ -295,4 +354,193 @@ test('profile router requires its enclosing auth gate, uses ETag CAS, and never 
     body: JSON.stringify({ expectedRevision: saved.headers.get('etag')?.replaceAll('"', ''), profile: {}, surprise: true }),
   });
   assert.equal(unknownField.status, 400);
+});
+
+test('saving a LiteLLM profile probes /models first, reads the applied patch rows back, and refuses a bad endpoint', async (t) => {
+  const box = await createSandbox({ verifyEndpoint: verifyDshLiteLlmEndpoint });
+  t.after(box.close);
+  const initial = box.source.read();
+  const gateway = await startModelsGateway(['v4.1flash', 'deepseek-v4-flash'], 'Bearer sk-gateway-sentinel');
+  t.after(gateway.close);
+
+  const saved = await box.source.write({
+    expectedRevision: initial.revision,
+    profile: { endpoint: { kind: 'litellm', baseURL: gateway.baseURL, model: 'v4.1flash' } },
+    apiKey: 'sk-gateway-sentinel',
+  });
+
+  // AC1: the save reached the gateway's model list before the document existed.
+  assert.equal(gateway.requests.length, 1);
+  assert.equal(gateway.requests[0].url, '/v1/models');
+  assert.equal(gateway.requests[0].authorization, 'Bearer sk-gateway-sentinel');
+  assert.equal(saved.profile.endpoint.baseURL, gateway.baseURL);
+  assert.equal(saved.profile.endpoint.model, 'v4.1flash');
+
+  // AC4: the key is header-only and never appears in the reading or its JSON.
+  assert.equal(JSON.stringify(saved).includes('sk-gateway-sentinel'), false);
+  assert.equal(saved.credential.set, true);
+  assert.equal((await stat(saved.credential.filePath!)).mode & 0o777, 0o600);
+
+  // AC2: profile.json re-read from disk and the launch patch rows agree.
+  const persisted = JSON.parse(await readFile(saved.path, 'utf8')) as { endpoint: Record<string, unknown> };
+  assert.deepEqual(persisted.endpoint, { kind: 'litellm', baseURL: gateway.baseURL, model: 'v4.1flash' });
+  assert.deepEqual(saved.appliedPatch, {
+    llmDeepseek: {
+      baseURL: gateway.baseURL,
+      apiKeyEnv: 'DEEPSEEK_API_KEY',
+      models: [{ id: 'v4.1flash', name: 'v4.1flash' }],
+    },
+    acp: { provider: 'deepseek-official', model: 'v4.1flash' },
+  });
+  const facts = await prepareDshAcpLaunch({
+    dshHome: path.join(box.root, 'dsh-home'),
+    profile: box.source.readForHost(),
+  });
+  assert.ok(facts.hostCredentialDirectory);
+  t.after(async () => rm(facts.hostCredentialDirectory!, { recursive: true, force: true }));
+  const overlay = parseYaml(facts.patchText.slice(DSH_COMPRESSION_PATCH_TEXT.length)) as Array<{
+    id: string;
+    config: Record<string, unknown>;
+  }>;
+  const llm = overlay.find((row) => row.id === 'llm-deepseek');
+  const acp = overlay.find((row) => row.id === 'acp');
+  assert.ok(llm && acp);
+  assert.equal(llm.config.baseURL, saved.appliedPatch.llmDeepseek.baseURL);
+  assert.equal(llm.config.apiKeyEnv, saved.appliedPatch.llmDeepseek.apiKeyEnv);
+  assert.deepEqual(llm.config.models, saved.appliedPatch.llmDeepseek.models);
+  assert.deepEqual(acp.config, {
+    provider: saved.appliedPatch.acp.provider,
+    model: saved.appliedPatch.acp.model,
+  });
+
+  // AC1 negative arm: a reachable gateway that does not advertise the model is
+  // refused with the offered list, and the stored profile is untouched.
+  const other = await startModelsGateway(['some-other-model'], null);
+  t.after(other.close);
+  await assert.rejects(
+    box.source.write({
+      expectedRevision: saved.revision,
+      profile: { endpoint: { kind: 'litellm', baseURL: other.baseURL, model: 'v4.1flash' } },
+    }),
+    (failure: unknown) => (failure as { code?: string }).code === 'DSH_MODEL_NOT_OFFERED',
+  );
+  // The probe reused the stored credential (no apiKey in this write) and sent it
+  // as a header, not as a URL/query parameter.
+  assert.equal(other.requests[0]?.authorization, 'Bearer sk-gateway-sentinel');
+  assert.equal((box.source.read()).revision, saved.revision);
+
+  // AC5 negative control: an unreachable baseURL cannot be saved. Closing the
+  // listener makes the loopback port refuse; the save is red, visibly, and
+  // nothing was persisted.
+  const unreachableBaseURL = gateway.baseURL;
+  await gateway.close();
+  const refused = await box.source.write({
+    expectedRevision: saved.revision,
+    profile: { endpoint: { kind: 'litellm', baseURL: unreachableBaseURL, model: 'v4.1flash' } },
+    apiKey: 'sk-gateway-sentinel',
+  }).then(() => null, (failure: unknown) => failure as { code?: string; message?: string; details?: unknown });
+  assert.equal(refused?.code, 'DSH_ENDPOINT_UNREACHABLE');
+  assert.match(refused?.message ?? '', /could not be reached|did not answer/i);
+  assert.equal(JSON.stringify(refused).includes('sk-gateway-sentinel'), false);
+  const afterFailure = box.source.read();
+  assert.equal(afterFailure.revision, saved.revision);
+  assert.equal(afterFailure.profile.endpoint.baseURL, gateway.baseURL);
+});
+
+test('the production user router wires the endpoint probe before it persists a LiteLLM profile', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'cloudpit-dsh-route-verify-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const gateway = await startModelsGateway(['team-model'], 'Bearer sk-route-gateway');
+  t.after(gateway.close);
+
+  const app = express();
+  app.use(express.json());
+  app.use('/api/settings/dsh', (req, res, next) => {
+    if (req.get('authorization') !== 'Bearer user-a') return res.sendStatus(401);
+    (req as express.Request & { user?: { id: number } }).user = { id: 17 };
+    next();
+  }, createDshUserSettingsRouter({ homeDir: root }));
+  app.use((error: { statusCode?: number; code?: string }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    res.status(error.statusCode ?? 500).json({ code: error.code ?? 'INTERNAL_ERROR' });
+  });
+  const server = app.listen(0, '127.0.0.1');
+  t.after(() => new Promise<void>((resolve, reject) => {
+    server.closeAllConnections();
+    server.close((error) => (error ? reject(error) : resolve()));
+  }));
+  await new Promise<void>((resolve) => server.once('listening', resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const url = `http://127.0.0.1:${address.port}/api/settings/dsh/profile`;
+  const headers = { authorization: 'Bearer user-a' };
+
+  const initial = await fetch(url, { headers });
+  assert.equal(initial.status, 200);
+  const initialReading = await initial.json() as { revision: string; profile: unknown };
+  const saved = await fetch(url, {
+    method: 'PUT',
+    headers: { ...headers, 'content-type': 'application/json', 'if-match': `"${initialReading.revision}"` },
+    body: JSON.stringify({
+      profile: { endpoint: { kind: 'litellm', baseURL: gateway.baseURL, model: 'team-model' } },
+      apiKey: 'sk-route-gateway',
+    }),
+  });
+  assert.equal(saved.status, 200);
+  const savedReading = await saved.json() as {
+    profile: { endpoint: { baseURL: string; model: string } };
+    appliedPatch: { acp: { model: string } };
+  };
+  assert.equal(savedReading.profile.endpoint.baseURL, gateway.baseURL);
+  assert.equal(savedReading.appliedPatch.acp.model, 'team-model');
+  assert.equal(gateway.requests.length, 1);
+
+  // The negative control at the production boundary: a closed port answers 502
+  // with a readable reason, and the stored profile still names the good gateway.
+  await gateway.close();
+  const refused = await fetch(url, {
+    method: 'PUT',
+    headers: { ...headers, 'content-type': 'application/json', 'if-match': `"${saved.headers.get('etag')?.replaceAll('"', '')}"` },
+    body: JSON.stringify({
+      profile: { endpoint: { kind: 'litellm', baseURL: 'http://127.0.0.1:1/v1', model: 'team-model' } },
+    }),
+  });
+  assert.equal(refused.status, 502);
+  assert.equal(((await refused.json()) as { code?: string }).code, 'DSH_ENDPOINT_UNREACHABLE');
+  const readback = await (await fetch(url, { headers })).json() as { profile: { endpoint: { baseURL: string } } };
+  assert.equal(readback.profile.endpoint.baseURL, gateway.baseURL);
+});
+
+test('before live configOptions the model catalog offers the profile model, then live wins', async (t) => {
+  const box = await createSandbox();
+  t.after(box.close);
+  const initial = box.source.read();
+  await box.source.write({
+    expectedRevision: initial.revision,
+    profile: { endpoint: { kind: 'litellm', baseURL: 'https://gateway.example/v1', model: 'team-v4.1flash' } },
+  });
+
+  // This is the production wiring shape: provider.ts hands DshProviderModels a
+  // reader over the persisted profile, and the models route passes the
+  // authenticated owner id (provider.routes.ts), so the composer's catalog shows
+  // the configured model before any session/configOptions exists.
+  const models = new DshProviderModels((ownerUserId) => (
+    ownerUserId === 17 ? box.source.read().profile.endpoint.model : null
+  ));
+  const prelive = await models.getSupportedModels(17);
+  assert.equal(prelive.DEFAULT, 'team-v4.1flash');
+  assert.deepEqual(prelive.OPTIONS.map((option) => option.value), ['team-v4.1flash']);
+  assert.equal(prelive.OPTIONS.some((option) => option.value === 'deepseek-v4-flash'), false);
+  assert.deepEqual(await models.getCurrentActiveModel(undefined, 17), { model: 'team-v4.1flash' });
+
+  models.recordConfigOptions([{
+    id: 'model',
+    name: 'Model',
+    category: 'model',
+    type: 'select',
+    currentValue: JSON.stringify(['deepseek-official', 'live-v4.1flash']),
+    options: [{ value: JSON.stringify(['deepseek-official', 'live-v4.1flash']), name: 'live-v4.1flash' }],
+  }], 17);
+  const live = await models.getSupportedModels(17);
+  assert.equal(live.DEFAULT, 'live-v4.1flash');
+  assert.deepEqual(live.OPTIONS.map((option) => option.value), ['live-v4.1flash']);
 });

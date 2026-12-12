@@ -3,6 +3,7 @@ import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
 import { Database } from 'better-sqlite3';
 
 import { isSelfAssignedSessionName, stripSelfAssignedSuffix } from '@/modules/database/repositories/sessions/sessions.db.js';
+import { cleanDshResidentOnlySessions } from '@/modules/database/repositories/sessions/dsh-session-hygiene.js';
 import {
   ACCESS_TOKENS_TABLE_SCHEMA_SQL,
   APP_CONFIG_TABLE_SCHEMA_SQL,
@@ -1331,12 +1332,11 @@ export const runMigrations = (db: Database) => {
     // its one-time backfill reads that column.
     addSessionPermissionModeSourceColumn(db);
     ensureColumns(db, 'sessions', [['service_profile_id', 'TEXT']]); // agy profile binding, never Codex's provider column
-    // After the lifecycle column exists and after every rebuild that copies it:
-    // legacy agy per-run rows must become resident before any reader dispatches
-    // a turn (the per-run runtime no longer exists).
+    // After every explicit-column rebuild: legacy agy per-run rows become resident.
     migrateAgySessionsToResident(db);
-    // Ownership is added after every explicit-column sessions rebuild so legacy rows
-    // stay ownerless and later migrations cannot silently discard the new column.
+    // DSH is resident-only (its per-run facet refuses): remove journalless app-id shells and correct stored per-run rows.
+    cleanDshResidentOnlySessions(db);
+    // After every explicit-column rebuild so legacy rows stay ownerless.
     addDshSessionOwnerColumn(db);
     migrateSupersededProviderSessionOwnership(db);
     ensureProjectsForSessionPaths(db);

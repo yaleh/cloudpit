@@ -1,7 +1,7 @@
 ---
 id: dsh-resident-only-db-hygiene
 title: 清理 DSH per-run 残留会话行并加 resident-only 守卫
-status: ready
+status: done
 labels:
   - gap
   - defect

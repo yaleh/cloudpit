@@ -46,6 +46,10 @@ export type DshHostDriverOptions = {
   approvalRequests?: ApprovalRequestsService;
   recordConfigOptions?: (configOptions: unknown[], ownerUserId: number) => void;
   requestTimeoutMs?: number;
+  /** Idle window for `session/prompt`; unset ⇒ env override, then 120 s. */
+  promptIdleTimeoutMs?: number;
+  /** No-progress ceiling for `session/prompt`; unset ⇒ env override, then 10 min. */
+  promptCeilingMs?: number;
   interruptGraceMs?: number;
   closeRequestMs?: number;
   closeGraceMs?: number;
