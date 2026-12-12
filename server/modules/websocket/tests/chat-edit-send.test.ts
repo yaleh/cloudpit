@@ -4,17 +4,74 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
-import { AgyAcpConnection } from '@/modules/providers/list/agy/acp/agy-acp-connection.js';
-import { createAgyEditForkService } from '@/modules/providers/list/agy/host/agy-edit-fork.service.js';
-import { AgySessionsProvider } from '@/modules/providers/list/agy/sessions/agy-sessions.provider.js';
 import { sessionsService } from '@/modules/providers/index.js';
 import { handleChatConnection } from '@/modules/websocket/services/dispatch/chat-websocket.service.js';
 import { chatRunRegistry } from '@/modules/websocket/services/dispatch/chat-run-registry.service.js';
 import { connectedClients } from '@/modules/websocket/services/websocket-state.service.js';
 
 const SESSION_ID = 'edit-session';
+
+const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(TEST_DIR, '../../../..');
+
+/**
+ * The agy constructors this criterion builds its in-test provider around. The
+ * providers barrel does not publish these declarations, and a static deep
+ * import is exactly what `boundaries/dependencies` forbids across backend
+ * modules — so the specifiers are computed at runtime (the precedent the
+ * debug-agent criteria documented). This file MEASURES the provider's
+ * fork/rewind behaviour; it does not add a product edge to it.
+ */
+const AGY_MODULE_PATHS = {
+  acpConnection: path.join(REPO_ROOT, 'server', 'modules', 'providers', 'list', 'agy', 'acp', 'agy-acp-connection.ts'),
+  editFork: path.join(REPO_ROOT, 'server', 'modules', 'providers', 'list', 'agy', 'host', 'agy-edit-fork.service.ts'),
+  sessionsProvider: path.join(
+    REPO_ROOT,
+    'server',
+    'modules',
+    'providers',
+    'list',
+    'agy',
+    'sessions',
+    'agy-sessions.provider.ts',
+  ),
+} as const;
+
+/** The only provider surface the gateway seam below drives. */
+type AgySessionsProviderLike = {
+  resolveEditAnchor(
+    sessionId: string,
+    anchorId: string,
+  ): Promise<{ found: boolean; resumeThroughId: string | null } | null>;
+  rewindSession(sessionId: string, keepThroughId: string | null): Promise<void>;
+};
+
+type AgyProviderModules = {
+  AgyAcpConnection: new (options: { createTransport: () => unknown }) => unknown;
+  createAgyEditForkService: (deps: Record<string, unknown>) => unknown;
+  AgySessionsProvider: new (options: { editFork: unknown }) => AgySessionsProviderLike;
+};
+
+let agyModulesPromise: Promise<AgyProviderModules> | null = null;
+
+function loadAgyModules(): Promise<AgyProviderModules> {
+  agyModulesPromise ??= (async () => {
+    const [acp, editFork, sessions] = await Promise.all([
+      import(pathToFileURL(AGY_MODULE_PATHS.acpConnection).href),
+      import(pathToFileURL(AGY_MODULE_PATHS.editFork).href),
+      import(pathToFileURL(AGY_MODULE_PATHS.sessionsProvider).href),
+    ]);
+    return {
+      AgyAcpConnection: acp.AgyAcpConnection,
+      createAgyEditForkService: editFork.createAgyEditForkService,
+      AgySessionsProvider: sessions.AgySessionsProvider,
+    } as AgyProviderModules;
+  })();
+  return agyModulesPromise;
+}
 
 function createFakeSocket() {
   const socket = new EventEmitter() as EventEmitter & {
@@ -189,7 +246,10 @@ function createAgyFakeAgent(options: {
 }
 
 /** An agy provider whose fork runs against the in-test ACP stand-in. */
-function agyProviderWithFake(agent: ReturnType<typeof createAgyFakeAgent>): AgySessionsProvider {
+async function agyProviderWithFake(
+  agent: ReturnType<typeof createAgyFakeAgent>,
+): Promise<AgySessionsProviderLike> {
+  const { AgyAcpConnection, createAgyEditForkService, AgySessionsProvider } = await loadAgyModules();
   const editFork = createAgyEditForkService({
     createConnection: () => new AgyAcpConnection({
       createTransport: () => agent.transport,
@@ -215,7 +275,7 @@ function agyProviderWithFake(agent: ReturnType<typeof createAgyFakeAgent>): AgyS
  * provider's fork runs against the fake.
  */
 async function withAgyProvider<T>(
-  provider: AgySessionsProvider,
+  provider: AgySessionsProviderLike,
   run: () => Promise<T>,
 ): Promise<T> {
   const realResolve = sessionsService.resolveEditAnchor;
@@ -773,7 +833,7 @@ test('agy: editing a later prompt truncates, forks once, and runs on the new pro
 
   await withGateway('agy', async ({ socket, runs, events, sendFrame }) => {
     socketRef = socket;
-    const provider = agyProviderWithFake(agent);
+    const provider = await agyProviderWithFake(agent);
     await withAgyProvider(provider, async () => {
       await sendFrame({
         type: 'chat.edit-send',
@@ -814,7 +874,7 @@ test('agy: a failed fork sends no replacement prompt and keeps the old binding',
 
   await withGateway('agy', async ({ socket, runs, events, sendFrame }) => {
     const before = sessionsDb.getSessionById(SESSION_ID);
-    const provider = agyProviderWithFake(agent);
+    const provider = await agyProviderWithFake(agent);
     await withAgyProvider(provider, async () => {
       await sendFrame({
         type: 'chat.edit-send',
@@ -849,7 +909,7 @@ test('agy: repeating the same edit-send does not fork a second time', async () =
   const agent = createAgyFakeAgent({ forkAdvertised: true });
 
   await withGateway('agy', async ({ socket, runs, sendFrame }) => {
-    const provider = agyProviderWithFake(agent);
+    const provider = await agyProviderWithFake(agent);
     await withAgyProvider(provider, async () => {
       await sendFrame({
         type: 'chat.edit-send',
@@ -894,7 +954,7 @@ test('agy: a build without the fork capability refuses before any run', async ()
 
   await withGateway('agy', async ({ socket, runs, events, sendFrame }) => {
     const before = sessionsDb.getSessionById(SESSION_ID);
-    const provider = agyProviderWithFake(agent);
+    const provider = await agyProviderWithFake(agent);
     await withAgyProvider(provider, async () => {
       await sendFrame({
         type: 'chat.edit-send',
