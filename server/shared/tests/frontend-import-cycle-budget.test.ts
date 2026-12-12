@@ -489,19 +489,17 @@ test('negative control: a one-way file import is not a cycle', () => {
  * CONTAINMENT, not equality: a measured component may shrink into one of these groups (closing a
  * cycle is the sanctioned direction and needs no edit here), but a new member, two merged groups
  * or a brand-new cycle is a red on the commit that introduces it. The baseline is never raised.
+ *
+ * Lowered 2026-12-12 (task `gap-routine-architecture-analysis-file-scc-src-architecture-render-9`):
+ * the nine-file `modules/architecture/render` group is GONE, not merely absent from this reading.
+ * Each panel fragment imported `ArchitecturePanelScope`/`ArchitecturePanelModel` back out of
+ * `ArchitecturePanel.tsx` while that file imported the shell -> ready view -> fragments tree, so
+ * the owner sat in a cycle with its own views. The model contract now lives in the leaf
+ * `render/architecturePanelModel.ts` and the fragments depend downward on it. Dropping the group
+ * (rather than shrinking inside it) is deliberate: a stale group would CONTAIN a regression that
+ * re-opened the same cycle, whereas an absent group reds it again.
  */
 const FILE_SCC_BASELINE: readonly string[][] = [
-  [
-    'modules/architecture/render/ArchitecturePanel.tsx',
-    'modules/architecture/render/architecturePanelCanvas.tsx',
-    'modules/architecture/render/architecturePanelFilters.tsx',
-    'modules/architecture/render/architecturePanelGroups.tsx',
-    'modules/architecture/render/architecturePanelMobileChrome.tsx',
-    'modules/architecture/render/architecturePanelReadout.tsx',
-    'modules/architecture/render/architecturePanelReadyView.tsx',
-    'modules/architecture/render/architecturePanelShell.tsx',
-    'modules/architecture/render/architecturePanelToolbar.tsx',
-  ],
   [
     'modules/chat-voice/voice-realtime/captionOrdering.ts',
     'modules/chat-voice/voice-realtime/placeCaptions.ts',
@@ -600,7 +598,7 @@ test('positive control: a planted file cycle outside src/shared reds the widened
   // left the cycle is a strict subset of its baseline group and must stay green — closing a
   // cycle is the sanctioned direction and needs no baseline edit.
   assert.deepEqual(
-    fileSccViolations([FILE_SCC_BASELINE[0].slice(0, 3)], FILE_SCC_BASELINE),
+    fileSccViolations([FILE_SCC_BASELINE[0].slice(0, 2)], FILE_SCC_BASELINE),
     [],
     'a file SCC that shrank into a baseline group must stay green',
   );
