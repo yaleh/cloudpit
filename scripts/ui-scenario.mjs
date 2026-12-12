@@ -872,6 +872,34 @@ export function expectationFailures(expect, reading, previous = {}) {
         if (actual !== expected) fail(key, expected, actual);
         break;
       }
+      case 'readyPromptPresent': {
+        // `false` is a real assertion (the card is not drawn); the reading never fabricates it.
+        const actual = reading.readyPrompt?.present ?? null;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'readyPromptIncludes': {
+        // Phrases the rendered sentence must contain. The reading is the sentence a person reads,
+        // so "the provider's name is in it" fails when the template's variable went unsupplied —
+        // which is the defect this key exists for.
+        const rendered = reading.readyPrompt?.text;
+        const phrases = Array.isArray(expected) ? expected.map(String) : null;
+        const actual = typeof rendered === 'string' ? rendered : null;
+        if (phrases === null) {
+          failures.push(`${key}: expected a list of phrases`);
+        } else if (actual === null || !phrases.every((phrase) => actual.includes(phrase))) {
+          fail(key, expected, actual);
+        }
+        break;
+      }
+      case 'readyPromptLeavesNoPlaceholder': {
+        // i18next is configured with `escapeValue: false`, so an unsupplied `{{variable}}` reaches
+        // the reader verbatim. `true` asserts the rendered sentence carries none.
+        const rendered = reading.readyPrompt?.text;
+        const actual = typeof rendered === 'string' ? !/\{\{/.test(rendered) : null;
+        if (actual !== expected) fail(key, expected, rendered ?? null);
+        break;
+      }
       case 'cockpitCardDismissNoticeOk': {
         // The last dismiss answer's outcome, read from the list-level line that outlives the card.
         // `null` (no dismiss attempted yet) is a real reading, not "skip".

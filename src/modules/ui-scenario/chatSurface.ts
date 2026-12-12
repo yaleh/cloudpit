@@ -337,6 +337,42 @@ export function readProviderPickerReading(): ScenarioProviderPickerReading {
 }
 
 /**
+ * The new-session card's "ready to use" sentence, as the page actually renders it.
+ *
+ * WHY A SEPARATE READING. The sentence is the page's only interpolation of BOTH the provider's
+ * name and its model, and i18next is configured with `escapeValue: false` — so a template whose
+ * `{{provider}}` no call site supplies is rendered VERBATIM, not emptied. `text` is therefore
+ * what a person reads: a run that asserts "no `{{` and both names present" fails on exactly that
+ * defect, which a scenario reading only the picker's rows cannot see.
+ */
+export type ScenarioReadyPromptReading = {
+  /** `true` when the new-session card drew the sentence (the page is in that state). */
+  present: boolean;
+  /** The sentence's rendered text, whitespace-normalised; `''` when it is not drawn. */
+  text: string;
+};
+
+/** The new-session card's sentence, marked by the paragraph the component renders it into. */
+const READY_PROMPT = '[data-provider-ready-prompt="true"]';
+
+/**
+ * Reads the ready sentence from the page.
+ *
+ * `present: false` is the honest answer for every other page (a session, the cockpit, settings), so
+ * a scenario cannot mistake "the card is not drawn" for "the sentence is correctly interpolated".
+ */
+export function readReadyPromptReading(): ScenarioReadyPromptReading {
+  if (typeof document === 'undefined') {
+    return { present: false, text: '' };
+  }
+  const node = document.querySelector(READY_PROMPT);
+  if (!(node instanceof HTMLElement)) {
+    return { present: false, text: '' };
+  }
+  return { present: true, text: (node.textContent ?? '').replace(/\s+/g, ' ').trim() };
+}
+
+/**
  * Presses the new-session card, which is the product's own entry into the model picker.
  *
  * Returns `false` when the card is absent (the page is not on the new-session state), so a
