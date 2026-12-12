@@ -1,7 +1,7 @@
 ---
 id: dsh-journal-watch-debounce
 title: DSH journal 文件监视去抖，避免每次 append 触发全量扫描与 DB upsert
-status: todo
+status: ready
 labels:
   - gap
   - performance
