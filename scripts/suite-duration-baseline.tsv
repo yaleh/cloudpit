@@ -219,6 +219,7 @@
 2548	server/modules/database/tests/sessions-provider-mapping.test.ts
 2544	server/modules/mcp-gateway/tests/mcp-ui-clients-list.test.ts
 2482	server/modules/mcp-gateway/tests/mcp-invalid-argument.test.ts
+2482	server/modules/providers/tests/codebuddy-agent-teams.test.ts
 2480	server/modules/database/tests/projects.db.integration.test.ts
 2465	server/modules/voice-realtime/tests/voice-realtime-live-executor.test.ts
 2376	server/modules/database/tests/api-keys-drop-migration.test.ts

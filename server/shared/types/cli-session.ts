@@ -614,6 +614,19 @@ export type ResidentFeatures = {
   authoritativeLeases: boolean;
   /** Reserved: reachability through the provider's own remote-control bridge. */
   remoteControl: boolean;
+  /**
+   * The provider's Agent-Teams frames are consumed: team roster, member
+   * attribution and teammate messages reach the transcript/dock readings.
+   *
+   * Optional, and `true` only where it was measured — a row written before this
+   * field existed simply does not claim it.
+   */
+  teamObservation?: boolean;
+  /**
+   * A teammate waking the lead opens an unattended run whose frames are
+   * forwarded and whose terminal fence settles it exactly once.
+   */
+  teamUnattendedWake?: boolean;
 };
 
 /**

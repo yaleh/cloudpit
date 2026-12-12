@@ -394,7 +394,18 @@ const runAcp = () => {
         toolCall: {
           toolCallId,
           rawInput: { command: `echo ${command}`, description: `Print ${command}` },
-          _meta: { 'codebuddy.ai/toolName': 'Bash' },
+          _meta: {
+            'codebuddy.ai/toolName': 'Bash',
+            // Measured team-member request shape (interruptionRequest meta):
+            // the member's approval reaches the lead's connection labelled.
+            ...(process.env.FAKE_CODEBUDDY_PERMISSION_MEMBER
+              ? {
+                  'codebuddy.ai/isTeamMember': true,
+                  'codebuddy.ai/memberName': process.env.FAKE_CODEBUDDY_PERMISSION_MEMBER,
+                  'codebuddy.ai/agentColor': '#10b981',
+                }
+              : {}),
+          },
         },
       });
       const optionId = reply?.result?.outcome?.optionId;
@@ -540,6 +551,245 @@ const runAcp = () => {
     finishTurn(id, sessionId, { body: 'TURN ENDED' });
   };
 
+  /* ── Agent Teams (2.190.0 shapes measured from AcpTeamBridge) ───────────── */
+
+  const teamMember = (overrides = {}) => ({
+    name: 'worker',
+    agentType: 'general-purpose',
+    color: '#f59e0b',
+    description: 'Build widgets',
+    status: 'running',
+    taskId: 'team-task-1',
+    sessionId: 'member-session-1',
+    ...overrides,
+  });
+
+  /**
+   * One delivered turn that carries the whole Phase-1 team surface: roster
+   * frames, an `Agent` spawn row, a member's own tool/text frames (tagged with
+   * `codebuddy.ai/memberEvent`), a nested explicit `parentToolCallId`, and a
+   * `<teammate-message>` inbox chunk.
+   */
+  const runTeamArm = (id, sessionId) => {
+    emitPhase(sessionId, 'preparing');
+    notify(sessionId, {
+      sessionUpdate: 'session_info_update',
+      _meta: { 'codebuddy.ai/teamUpdate': { type: 'team_created', teamName: 'alpha' } },
+    });
+    notify(sessionId, {
+      sessionUpdate: 'session_info_update',
+      _meta: {
+        'codebuddy.ai/teamUpdate': {
+          type: 'member_status_change',
+          teamName: 'alpha',
+          isAutoTeam: false,
+          hasLiveMembers: true,
+          members: [teamMember()],
+        },
+      },
+    });
+    notify(sessionId, {
+      sessionUpdate: 'session_info_update',
+      _meta: { 'codebuddy.ai/teamUpdate': { type: 'team_busy', teamName: 'alpha' } },
+    });
+    const parentId = 'team-agent-call-1';
+    notify(sessionId, {
+      sessionUpdate: 'tool_call',
+      toolCallId: parentId,
+      title: '@worker',
+      kind: 'other',
+      status: 'in_progress',
+      rawInput: { description: 'Build widgets', subagent_type: 'general-purpose', name: 'worker' },
+      _meta: {
+        'codebuddy.ai/toolName': 'Agent',
+        'codebuddy.ai/isSubagent': true,
+        'codebuddy.ai/subagentType': 'general-purpose',
+        'codebuddy.ai/memberName': 'worker',
+        'codebuddy.ai/description': 'Build widgets',
+      },
+    });
+    notify(sessionId, {
+      sessionUpdate: 'tool_call',
+      toolCallId: 'member-tool-1',
+      status: 'in_progress',
+      rawInput: { command: 'ls' },
+      _meta: { 'codebuddy.ai/toolName': 'Bash', 'codebuddy.ai/memberEvent': 'worker' },
+    });
+    notify(sessionId, {
+      sessionUpdate: 'agent_message_chunk',
+      content: { type: 'text', text: 'worker: listing done' },
+      _meta: { 'codebuddy.ai/memberEvent': 'worker' },
+    });
+    notify(sessionId, {
+      sessionUpdate: 'tool_call_update',
+      toolCallId: 'member-tool-1',
+      status: 'completed',
+      rawOutput: { type: 'text', text: 'a b c' },
+      _meta: { 'codebuddy.ai/toolName': 'Bash', 'codebuddy.ai/memberEvent': 'worker' },
+    });
+    notify(sessionId, {
+      sessionUpdate: 'tool_call',
+      toolCallId: 'member-inner-1',
+      status: 'in_progress',
+      rawInput: { command: 'pwd' },
+      _meta: {
+        'codebuddy.ai/toolName': 'Bash',
+        'codebuddy.ai/memberEvent': 'worker',
+        'codebuddy.ai/parentToolCallId': 'member-tool-1',
+      },
+    });
+    notify(sessionId, {
+      sessionUpdate: 'tool_call_update',
+      toolCallId: 'member-inner-1',
+      status: 'completed',
+      rawOutput: { type: 'text', text: '/tmp' },
+      _meta: {
+        'codebuddy.ai/memberEvent': 'worker',
+        'codebuddy.ai/parentToolCallId': 'member-tool-1',
+      },
+    });
+    notify(sessionId, {
+      sessionUpdate: 'user_message_chunk',
+      content: {
+        type: 'text',
+        text: '<teammate-message teammate_id="worker" summary="Build finished">{"text":"All widgets built"}</teammate-message>',
+      },
+    });
+    notify(sessionId, {
+      sessionUpdate: 'tool_call_update',
+      toolCallId: parentId,
+      status: 'completed',
+      rawOutput: { type: 'text', text: '@worker completed' },
+      _meta: { 'codebuddy.ai/toolName': 'Agent' },
+    });
+    finishTurn(id, sessionId, { body: 'TEAM DONE' });
+  };
+
+  /**
+   * A turn the process begins by itself after a finished delivered turn.
+   *
+   * The frame order is the measured fence shape: turn started → content/tool
+   * frames → turn ended. No prompt request is in flight, so only the host's
+   * unattended seam can carry the frames.
+   */
+  const scheduleUnattendedTurn = (sessionId) => {
+    if (!readFlagEnv('FAKE_CODEBUDDY_UNATTENDED_TURN')) return;
+    const delay = readEnvMs('FAKE_CODEBUDDY_UNATTENDED_DELAY_MS', 150);
+    const timer = setTimeout(() => {
+      const fence = (phase) => notify(sessionId, {
+        sessionUpdate: 'session_info_update',
+        _meta: {
+          'codebuddy.ai/turn': { phase, turnId: 99, promptId: 'wake-1' },
+          'codebuddy.ai/conversationRequestId': 'wake-1',
+        },
+      });
+      fence('started');
+      notify(sessionId, {
+        sessionUpdate: 'agent_message_chunk',
+        content: { type: 'text', text: 'WOKEN BY TEAMMATE' },
+      });
+      notify(sessionId, {
+        sessionUpdate: 'tool_call',
+        toolCallId: 'wake-tool-1',
+        status: 'in_progress',
+        rawInput: { command: 'echo hi' },
+        _meta: { 'codebuddy.ai/toolName': 'Bash', 'codebuddy.ai/memberEvent': 'worker' },
+      });
+      notify(sessionId, {
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 'wake-tool-1',
+        status: 'completed',
+        rawOutput: { type: 'text', text: 'hi' },
+        _meta: { 'codebuddy.ai/memberEvent': 'worker' },
+      });
+      fence('ended');
+    }, delay);
+    timer.unref?.();
+  };
+
+  /**
+   * A process-originated turn in the shape the REAL 2.190.0 build emits: no
+   * `codebuddy.ai/turn` fence, only the `agentPhase` sequence. The host must
+   * still open one unattended run and settle it at `idle`.
+   */
+  const schedulePhaseWake = (sessionId) => {
+    if (!readFlagEnv('FAKE_CODEBUDDY_PHASE_WAKE')) return;
+    const delay = readEnvMs('FAKE_CODEBUDDY_PHASE_WAKE_DELAY_MS', 150);
+    const timer = setTimeout(() => {
+      emitPhase(sessionId, 'preparing');
+      notify(sessionId, {
+        sessionUpdate: 'agent_message_chunk',
+        content: { type: 'text', text: 'PHASE WOKEN' },
+      });
+      emitPhase(sessionId, 'model_done');
+      emitPhase(sessionId, 'idle');
+    }, delay);
+    timer.unref?.();
+  };
+
+  /**
+   * Roster signals that arrive with no turn in flight: created → member
+   * snapshot → busy, then idle, then deleted. The gaps are observable so a
+   * criterion can read each state.
+   */
+  const scheduleIdleTeamSequence = (sessionId) => {
+    if (!readFlagEnv('FAKE_CODEBUDDY_TEAM_IDLE_SEQUENCE')) return;
+    const delay = readEnvMs('FAKE_CODEBUDDY_TEAM_IDLE_DELAY_MS', 200);
+    const step = readEnvMs('FAKE_CODEBUDDY_TEAM_IDLE_STEP_MS', 300);
+    const timer = setTimeout(() => {
+      notify(sessionId, {
+        sessionUpdate: 'session_info_update',
+        _meta: { 'codebuddy.ai/teamUpdate': { type: 'team_created', teamName: 'idle-team' } },
+      });
+      notify(sessionId, {
+        sessionUpdate: 'session_info_update',
+        _meta: {
+          'codebuddy.ai/teamUpdate': {
+            type: 'member_status_change',
+            teamName: 'idle-team',
+            hasLiveMembers: true,
+            members: [teamMember({ name: 'idle-worker' })],
+          },
+        },
+      });
+      notify(sessionId, {
+        sessionUpdate: 'session_info_update',
+        _meta: { 'codebuddy.ai/teamUpdate': { type: 'team_busy', teamName: 'idle-team' } },
+      });
+      const idle = setTimeout(() => {
+        notify(sessionId, {
+          sessionUpdate: 'session_info_update',
+          _meta: { 'codebuddy.ai/teamUpdate': { type: 'team_idle', teamName: 'idle-team' } },
+        });
+        const deleted = setTimeout(() => {
+          notify(sessionId, {
+            sessionUpdate: 'session_info_update',
+            _meta: { 'codebuddy.ai/teamUpdate': { type: 'team_deleted', teamName: 'idle-team' } },
+          });
+        }, step);
+        deleted.unref?.();
+      }, step);
+      idle.unref?.();
+    }, delay);
+    timer.unref?.();
+  };
+
+  /** A turn fence arriving WHILE a delivered prompt is in flight. */
+  const runBusyFenceArm = async (id, sessionId) => {
+    const fence = (phase) => notify(sessionId, {
+      sessionUpdate: 'session_info_update',
+      _meta: { 'codebuddy.ai/turn': { phase, turnId: 41, promptId: 'busy-nested' } },
+    });
+    fence('started');
+    await sleep(50);
+    notify(sessionId, {
+      sessionUpdate: 'agent_message_chunk',
+      content: { type: 'text', text: 'DELIVERED WORK' },
+    });
+    fence('ended');
+    finishTurn(id, sessionId, { body: 'BUSY DONE' });
+  };
+
   const runPlainTurn = (id, session, sessionId, text) => {
     emitPhase(sessionId, 'preparing');
     emitPhase(sessionId, 'model_requesting');
@@ -599,6 +849,11 @@ const runAcp = () => {
     });
     finishTurn(id, sessionId, { body: null });
     emitPhase(sessionId, 'idle');
+    // Signals that happen after the delivered turn has settled — the window
+    // where the app has no active turn of its own.
+    scheduleIdleTeamSequence(sessionId);
+    scheduleUnattendedTurn(sessionId);
+    schedulePhaseWake(sessionId);
   };
 
   const runSlowTurn = (id, sessionId) => {
@@ -691,6 +946,14 @@ const runAcp = () => {
     }
     if (/\bFAKE_CODEBUDDY_TOOL_NO_RESULT\b/.test(text)) {
       runNoResultToolArm(id, sessionId);
+      return;
+    }
+    if (/\bFAKE_CODEBUDDY_TEAM\b/.test(text)) {
+      runTeamArm(id, sessionId);
+      return;
+    }
+    if (/\bFAKE_CODEBUDDY_TURN_FENCE_WHILE_BUSY\b/.test(text)) {
+      await runBusyFenceArm(id, sessionId);
       return;
     }
     if (/run exactly this bash command/i.test(text)) {

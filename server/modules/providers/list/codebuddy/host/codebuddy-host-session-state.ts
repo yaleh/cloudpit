@@ -1,5 +1,6 @@
 import type { CodebuddyAcpLaunch } from '@/modules/providers/list/codebuddy/acp/codebuddy-acp-transport.js';
 import type { CodebuddyAdvertisedModel } from '@/modules/providers/list/codebuddy/acp/codebuddy-acp-normalize.js';
+import type { CodebuddyTeamState } from '@/modules/providers/list/codebuddy/acp/codebuddy-team-protocol.js';
 import type { CodebuddyLiveModeState } from '@/modules/providers/list/codebuddy/host/codebuddy-live-mode.js';
 import { createCodebuddyDeniedToolResult } from '@/modules/providers/list/codebuddy/acp/codebuddy-acp-normalize.js';
 import { mergeAcpAvailableCommands } from '@/modules/providers/shared/base/acp-update.js';
@@ -17,6 +18,14 @@ import { isRecord } from '@/shared/utils.js';
 
 export type ActiveTurn = {
   writer: ProviderRuntimeWriter | null;
+  /**
+   * Whether this turn was opened on the process's own initiative.
+   *
+   * A turn the CLI began by itself (a teammate woke the lead) has no prompt
+   * result to settle it; its terminal signal is the turn fence / `session_end`.
+   * A dispatched turn keeps settling on its prompt result exactly as before.
+   */
+  unattended?: { runId: string; turnId: number | null };
   /** Stable identity of the turn (the block key changes per segment). */
   turnKey: string;
   blockKey: string;
@@ -154,6 +163,8 @@ export type CodebuddyResidentSessionReading = {
    */
   permissionMode: string | null;
   modeId: string | null;
+  /** The team this session leads, or null once it has none. */
+  team: CodebuddyTeamState | null;
 };
 
 export type ResidentSession = CodebuddyLiveModeState & {
@@ -179,6 +190,35 @@ export type ResidentSession = CodebuddyLiveModeState & {
   advertisedCurrentModelId: string | null;
   replay: ReplayState | null;
   lastReplay: CodebuddyReplayReading;
+  /** The team this conversation leads, folded from its `teamUpdate` frames. */
+  team: CodebuddyTeamState | null;
+  /**
+   * The member nickname → `Agent` toolCallId map.
+   *
+   * A member's own frames name the nickname, not the container; this map is the
+   * join that lets them hang under the tool call that spawned them.
+   */
+  memberToolCalls: Map<string, string>;
+  /**
+   * The spawn facts per member nickname, so a later roster snapshot can refresh
+   * the container header (colour/status) without re-reading the spawn frame.
+   */
+  memberSpawns: Map<string, {
+    toolCallId: string;
+    subagentType: string | null;
+    description: string | null;
+    toolInput: unknown;
+  }>;
+  /**
+   * Who to report an unattended turn to, and what to call the session.
+   *
+   * Captured from the last dispatched turn's writer/options because by the time
+   * a teammate wakes the lead the round is gone.
+   */
+  lastUserId: string | number | null;
+  lastSessionName: string | null;
+  /** Whether this session holds the team's background-work lease. */
+  teamLeaseHeld: boolean;
 };
 
 export type PendingLaunch = {
@@ -222,6 +262,12 @@ export function createResidentSession(input: {
     modeWaiter: null,
     replay: null,
     lastReplay: { totalItems: null, messages: [] },
+    team: null,
+    memberToolCalls: new Map(),
+    memberSpawns: new Map(),
+    lastUserId: null,
+    lastSessionName: null,
+    teamLeaseHeld: false,
   };
 }
 

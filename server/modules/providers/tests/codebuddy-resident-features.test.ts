@@ -186,6 +186,16 @@ export const RESIDENT_FEATURE_MEASUREMENTS = {
     experiment: 'CB-E7',
     reading: 'session/remote_control and session/attach answer -32601; ACP is a stdio loopback with no remote bridge',
   },
+  teamObservation: {
+    value: true,
+    experiment: 'Agent Teams Phase 1',
+    reading: 'teamUpdate roster/memberEvent/member permission meta are consumed; measured from the shipped 2.190.0 AcpTeamBridge and reproduced by the committed fake',
+  },
+  teamUnattendedWake: {
+    value: false,
+    experiment: 'Agent Teams Phase 2 (not-evaluated)',
+    reading: 'the turn fence opens an unattended run in the fake arm; a real lead woken by a teammate has not been measured yet, so the value stays false',
+  },
 } as const;
 
 // ---------------------------

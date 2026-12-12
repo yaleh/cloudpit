@@ -51,6 +51,7 @@ extra:
 - AC8：`npx vitest run src/modules/i18n/tests/localeDuplicateKeys.test.ts src/modules/diagnostics/tests/i18nLogDrawerCompleteness.test.ts` → 6 pass / 0 fail；12 个 locale 均补齐 address/copy/copied/unavailable/diagnostics 文案，en 与 zh-CN 的 agy 专用主按钮键已删除。
 - AC9：`node scripts/ui-scenario.mjs scripts/scenarios/session-address-copy.json --base-url http://127.0.0.1:5199 --auth-token <isolated-token> --project claudecodeui --session "<agy resident session>" --skip-project-sync 1 --out tmp/ui-scenarios/session-address-copy` → exit 0，`ok:true`，5/5 步，5 张 checkpoint PNG。隔离实例（`scripts/isolated-instance.sh`）运行本 worktree 的 `dist-server`，dev-only semantic surface 由 Vite dev server（`SERVER_PORT` 指向隔离端口）提供；`--skip-project-sync` 是 report 里声明的本地注入（`projectSync.used=true`），只跳过 providers 全量同步，项目/会话行仍是服务端读数。agy 的顶部 popup、复制、诊断展开、侧栏复制同值均在真实页面完成。
 - DoD 限制：隔离实例里只为 agy 启动了真实 resident host（brain 目录 + live ACP 进程）；Claude/Codex 的 live resident seat 需要真实 provider 回合，本环境未启动，因此三 Provider 的页面级真实投递只完成 agy，Claude/Codex 由上述组件判据与 Codex 协议级 bridge 判据覆盖。
+- 复跑修复：`frontend-import-cycle-budget.test.ts` 的 chat↔sidebar 环由侧栏 hook 搬进 `src/shared/hooks/` 关闭（目录/模块 SCC 归零）；`closedSurfaceUnmountInvariant.test.tsx` 记录 ResidentStatusBar 诊断折叠并在关闭时真正卸载行；`residentStatusBarLeaseSummary.test.tsx` 夹具补统一 address；`inlineQuoteChip.test.tsx` en/zh-CN key-set digest 重测；`npm run lint` 0 error（provider strategy 经 providers barrel 进入），`npm run typecheck` exit 0。
 
 该轴仍暗,理由:本任务交付会话地址投影与前端统一，未产生可比较的 L_D/L_G 架构分层读数。
 
@@ -61,6 +62,7 @@ extra:
 - server/shared/types/interfaces.ts
 - server/shared/types/cli-session.ts
 - server/shared/tests/architecture-ratchet.baseline.json
+- server/modules/providers/index.ts
 - server/modules/providers/provider.routes.ts
 - server/modules/providers/services/sessions.service.ts
 - server/modules/providers/list/claude/claude.provider.ts
@@ -74,11 +76,12 @@ extra:
 - server/index.ts
 - src/shared/api/clientCore.ts
 - src/shared/types/sessionHosts.ts
+- src/shared/hooks/useSessionAddressCopy.ts (new)
 - src/modules/sidebar/hooks/useProviderSessionIdCopy.ts (delete/replace)
-- src/modules/sidebar/hooks/useSessionAddressCopy.ts (new)
 - src/modules/sidebar/projects/SessionOptions.tsx
 - src/modules/sidebar/projects/SidebarSessionItem.tsx
 - src/modules/chat/transcript/ResidentStatusBar.tsx
+- src/modules/chat/transcript/closedSurfaceInventory.ts
 - src/modules/i18n/locales/de/chat.json
 - src/modules/i18n/locales/en/chat.json
 - src/modules/i18n/locales/es/chat.json
@@ -95,6 +98,8 @@ extra:
 - server/modules/session-hosts/tests/session-hosts-routes.test.ts
 - server/modules/providers/tests/codex-resident-addressable.test.ts (new)
 - src/modules/chat/tests/residentStatusBarSendAddress.test.tsx
+- src/modules/chat/tests/residentStatusBarLeaseSummary.test.tsx
+- src/modules/chat/tests/inlineQuoteChip.test.tsx
 - src/modules/sidebar/tests/sessionAddressCopy.test.tsx (new)
 - src/modules/sidebar/tests/RunningViewPhase.test.tsx
 - src/modules/sidebar/tests/debugAgentIdentity.test.tsx
@@ -103,3 +108,11 @@ extra:
 - scripts/scenarios/session-address-copy.json (new)
 - scripts/ui-scenario.mjs
 - scripts/suite-duration-baseline.tsv
+
+## Blocker
+
+**2026-12-12T10:09:40.707Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/frontend-import-cycle-budget.test.ts:   AssertionError [ERR_ASSERTION]: src directory cycles do not match the committed baseline. A cycle may only shrink: when one is genuinely closed, lower CYCLE_GROUPS here and the committed JSON in the same commit. Never add a member or a group to accommodate a red reading. [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=lint,server/shared/tests/frontend-import-cycle-budget.test.ts,src/modules/chat/tests/inlineQuoteChip.test.tsx,src/modules/chat/tests/residentStatusBarLeaseSummary.test.tsx,src/modules/chat/transcript/tests/closedSurfaceUnmountInvariant.test.tsx,lint,server/shared/tests/frontend-import-cycle-budget.test.ts,src/modules/chat/tests/inlineQuoteChip.test.tsx,src/modules/chat/tests/residentStatusBarLeaseSummary.test.tsx,src/modules/chat/transcript/tests/closedSurfaceUnmountInvariant.test.tsx changed=-]
+- run_id：wk-prod-anchor
+- session_id：b7c744c6-62c2-44ed-8724-f5dcc8a4707c

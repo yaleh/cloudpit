@@ -6,6 +6,10 @@ import path from 'node:path';
 
 import { sessionsDb } from '@/modules/database/index.js';
 import {
+  isCodebuddyTeammateTranscript,
+  parseCodebuddyTeammateMessage,
+} from '@/modules/providers/list/codebuddy/acp/codebuddy-team-protocol.js';
+import {
   requestCodebuddyConversationRewind,
   truncateCodebuddyTranscriptAtUserMessage,
   type CodebuddyRewindLaunch,
@@ -218,6 +222,12 @@ export const normalizeCodebuddyTranscriptRow = (
     // everything after it"). Assistant rows carry no anchor: an edit is always
     // addressed from the prompt that produced the turn.
     const anchorId = prose.role === 'user' ? readOptionalString(row.id) ?? undefined : undefined;
+    // A teammate's message is persisted as a `user` row wrapping the same
+    // `<teammate-message>` envelope the live frame carries. Parsing it here is
+    // what keeps a reload from repainting the worker as the reader's own turn.
+    const teammate = prose.role === 'user'
+      ? parseCodebuddyTeammateMessage(prose.text)
+      : null;
     return [createNormalizedMessage({
       id: readOptionalString(row.id) ?? undefined,
       ...(anchorId ? { transcriptAnchorId: anchorId } : {}),
@@ -226,7 +236,14 @@ export const normalizeCodebuddyTranscriptRow = (
       provider,
       kind: 'text',
       role: prose.role,
-      content: prose.text,
+      content: teammate?.content ?? prose.text,
+      ...(teammate
+        ? {
+            origin: { trigger: 'cross-session', sender: teammate.from },
+            teammateFrom: teammate.from,
+            ...(teammate.summary ? { teammateSummary: teammate.summary } : {}),
+          }
+        : {}),
     })];
   }
 
@@ -713,6 +730,13 @@ export class CodebuddySessionSynchronizer implements IProviderSessionSynchronize
         return false;
       }
       throw error;
+    }
+
+    // A teammate's transcript belongs to the lead's session, which forwards its
+    // frames; indexing the file would add a worker conversation to the sidebar
+    // that nobody opened. The member's own session-meta says so.
+    if (isCodebuddyTeammateTranscript(transcript.rows)) {
+      return false;
     }
 
     const projectPath = transcript.cwd ?? '';
