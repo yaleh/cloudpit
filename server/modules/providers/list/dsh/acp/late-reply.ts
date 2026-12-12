@@ -1,6 +1,7 @@
 import type { ProviderRuntimeWriter } from '@/shared/types.js';
 import { createNormalizedMessage } from '@/shared/utils.js';
 
+import type { DshAcpHost } from './host.js';
 import { createDshAcpStreamEnd, dshLateBlockKey } from './normalizer.js';
 import type { DshActiveTurn } from './session-state.js';
 
@@ -56,6 +57,21 @@ export class DshLateTurnRegistry {
   /** Forgets a conversation's late segment (unbind, close, process exit). */
   clear(appSessionId: string): void {
     this.bySession.delete(appSessionId);
+  }
+}
+
+/**
+ * Sends the measured id-less `session/cancel` for the turn that timed out.
+ *
+ * A notification, not a request: there is no id and no reply to wait for.
+ * Best-effort — a process that died with the timeout has nothing to cancel.
+ */
+export function cancelTimedOutPrompt(process: DshAcpHost, providerSessionId: string | null): void {
+  if (!providerSessionId || !process.isAlive()) return;
+  try {
+    process.notify('session/cancel', { sessionId: providerSessionId });
+  } catch {
+    // The turn already settled locally; an unreachable wire changes nothing.
   }
 }
 

@@ -38,4 +38,6 @@ extra: {}
 - tasks/dsh-progress-aware-prompt-ceiling.md
 - server/modules/providers/list/dsh/acp/driver.ts
 - server/modules/providers/list/dsh/acp/driver-contracts.ts
+- server/modules/providers/list/dsh/acp/host.ts
+- server/modules/providers/list/dsh/acp/prompt-watchdog.ts
 - server/modules/providers/tests/dsh-contract.test.ts

@@ -29,6 +29,7 @@ import {
   isDshAcpCwdMismatch,
   prepareDshAcpLaunch,
   type DshAcpProfileSnapshot,
+  type DshAcpRequestHooks,
   type DshPermissionDecision,
   type DshPermissionResponder,
 } from './host.js';
@@ -37,7 +38,7 @@ import {
   createDshPermissionResolvedMessage,
   normalizeDshAcpUpdate,
 } from './normalizer.js';
-import { DshLateTurnRegistry, settleDshLateTurn } from './late-reply.js';
+import { DshLateTurnRegistry, cancelTimedOutPrompt, settleDshLateTurn } from './late-reply.js';
 import type { DshAcpPermissionRequest } from './permission-bridge.js';
 import {
   DEFAULT_CLOSE_REQUEST_MS,
@@ -71,6 +72,9 @@ export {
 export type { DshHostDriverLaunchOptions, DshHostPort } from './driver-contracts.js';
 import {
   DshSessionState,
+  dshCancelGraceMs,
+  dshCancelledPromptRetryDelayMs,
+  isDshSessionActiveError,
   type DshActiveTurn,
   type DshResidentSession,
   type DshResidentSessionReading,
@@ -116,6 +120,8 @@ export class DshHostDriver implements IProviderHostDriver {
   private readonly recordConfigOptions: ((configOptions: unknown[], ownerUserId: number) => void) | null;
   private readonly requestTimeoutMs: number;
   private readonly interruptGraceMs: number;
+  private readonly cancelGraceMs: number;
+  private readonly cancelledPromptRetryDelayMs: number;
   private readonly closeRequestMs: number;
   private readonly closeGraceMs: number | undefined;
   private readonly closeKillMs: number | undefined;
@@ -127,11 +133,7 @@ export class DshHostDriver implements IProviderHostDriver {
   private readonly hostIdByAppSession = new Map<string, string>();
   private readonly createdSessionIds = new Set<string>();
   private readonly closedHostIds = new Set<string>();
-  /**
-   * Conversations whose last turn timed out and whose agent has not yet sent
-   * its terminal reply. Post-timeout updates stream into a late block instead
-   * of being dropped with the settled turn.
-   */
+  /** Timed-out turns whose agent has not yet sent its terminal reply. */
   private readonly lateTurns = new DshLateTurnRegistry();
 
   constructor(options: DshHostDriverOptions) {
@@ -181,6 +183,8 @@ export class DshHostDriver implements IProviderHostDriver {
     this.recordConfigOptions = options.recordConfigOptions ?? null;
     this.requestTimeoutMs = options.requestTimeoutMs ?? 120_000;
     this.interruptGraceMs = options.interruptGraceMs ?? DEFAULT_INTERRUPT_GRACE_MS;
+    this.cancelGraceMs = dshCancelGraceMs();
+    this.cancelledPromptRetryDelayMs = dshCancelledPromptRetryDelayMs();
     this.closeRequestMs = options.closeRequestMs ?? DEFAULT_CLOSE_REQUEST_MS;
     this.closeGraceMs = options.closeGraceMs;
     this.closeKillMs = options.closeKillMs;
@@ -323,6 +327,10 @@ export class DshHostDriver implements IProviderHostDriver {
     }
     entry.process.notify('session/cancel', { sessionId: session.providerSessionId });
     turn.cancelled = true;
+    // The cancel is a notification, so the agent's acceptance of it is only
+    // observable through the in-flight prompt's reply. Track it as a gate the
+    // next dispatch must wait behind, exactly like a timeout's cancellation.
+    const cancellation = this.sessions.beginCancellation(session, this.cancelGraceMs);
     // A prompt parked on an approval must not wait out the approval timeout: the
     // person's cancel is the answer, and it is a cancellation, not a rejection.
     void this.permissions.settleSession(appSessionId);
@@ -332,7 +340,13 @@ export class DshHostDriver implements IProviderHostDriver {
     ]);
     if (!settled) {
       this.sessions.settleTurn(appSessionId, { stopReason: 'cancelled', error: null });
+    } else {
+      // The agent's own reply is the terminal signal that the cancel completed.
+      cancellation.settle();
     }
+    // The turn is settled for this caller; the conversation is not free until
+    // the agent has actually stopped, which the next prompt's gate waits for.
+    await this.sessions.waitForCancellation(session);
     return true;
   }
 
@@ -503,6 +517,7 @@ export class DshHostDriver implements IProviderHostDriver {
       cwd: session.cwd,
       configOptions: session.configOptions.map((option) => ({ ...option })),
       active: session.activeTurn !== null,
+      cancelling: session.cancelling !== null,
       turnSerial: session.turnSerial,
     };
   }
@@ -545,27 +560,30 @@ export class DshHostDriver implements IProviderHostDriver {
     try {
       const providerSessionId = await this.ensureProviderSession(entry.process, session, requestedCwd, writer);
       turnState.providerSessionId = providerSessionId;
-      entry.process.request('session/prompt', {
-        sessionId: providerSessionId,
-        prompt: [{ type: 'text', text: turn.command }],
-      }, undefined, {
+      this.requestPrompt(entry.process, session, providerSessionId, turn.command, {
         // The reply may land after the client window fired (a long turn, or the
         // cancellation completing): it settles the late segment instead of
         // being reported as an unknown id.
         onLateReply: (settlement) => this.handleLateReply(appSessionId, turnState, settlement),
-      }).then((result) => {
-        const stopReason = isRecord(result) ? readOptionalString(result.stopReason) ?? null : null;
-        this.sessions.settleTurn(appSessionId, { stopReason, error: null });
-      }).catch((error: unknown) => {
-        if (error instanceof AppError && error.code === DSH_ACP_TIMEOUT_CODE) {
-          // AC-1: cancel on the wire FIRST, then let the local turn settle. The
-          // wire keeps writing into a late block when the agent is past its
-          // cancellation point.
-          this.lateTurns.begin(appSessionId, turnState);
-          this.sendTimeoutCancel(entry.process, turnState.providerSessionId);
-        }
-        this.sessions.settleTurn(appSessionId, { stopReason: null, error: turnFailure(error) });
-      });
+      })
+        .then((result) => {
+          const stopReason = isRecord(result) ? readOptionalString(result.stopReason) ?? null : null;
+          this.sessions.settleTurn(appSessionId, { stopReason, error: null });
+        }).catch((error: unknown) => {
+          // A timed-out prompt is cancelled, not finished: keep the conversation
+          // closed until the agent's own cancellation completes (its late reply
+          // settles the gate early; otherwise the bounded grace does). Arm the
+          // gate BEFORE settling this turn so a dispatch already waiting on the
+          // gate cannot slip its prompt into the cancelling window.
+          if (error instanceof AppError && error.code === DSH_ACP_TIMEOUT_CODE) {
+            // The late segment must exist before the local settle.
+            this.lateTurns.begin(appSessionId, turnState);
+            this.sessions.beginCancellation(session, this.cancelGraceMs);
+            void this.permissions.settleSession(appSessionId);
+            cancelTimedOutPrompt(entry.process, providerSessionId);
+          }
+          this.sessions.settleTurn(appSessionId, { stopReason: null, error: turnFailure(error) });
+        });
     } catch (error) {
       failure = error;
       this.sessions.settleTurn(appSessionId, { stopReason: null, error: turnFailure(error) });
@@ -602,6 +620,40 @@ export class DshHostDriver implements IProviderHostDriver {
     }
 
     if (failure) throw failure;
+  }
+
+  /**
+   * Writes one `session/prompt`, serialized behind any cancellation in flight.
+   *
+   * ACP is one prompt at a time. After a timeout/abort the previous prompt is
+   * settled locally but the agent may still be unwinding it; writing here would
+   * draw `-32602 session is already active`. The gate is awaited first. If the
+   * agent still refuses (its cancellation outlived the bounded grace), the
+   * refused prompt was never accepted, so exactly one bounded re-send is safe:
+   * it cannot duplicate the user's row or this turn's terminal frame.
+   */
+  private async requestPrompt(
+    process: DshAcpHost,
+    session: DshResidentSession,
+    providerSessionId: string,
+    command: string,
+    hooks?: DshAcpRequestHooks,
+  ): Promise<unknown> {
+    await this.sessions.waitForCancellation(session);
+    try {
+      return await process.request('session/prompt', {
+        sessionId: providerSessionId,
+        prompt: [{ type: 'text', text: command }],
+      }, undefined, hooks);
+    } catch (error) {
+      if (!isDshSessionActiveError(error)) throw error;
+      await this.sessions.waitForCancellation(session);
+      await delay(this.cancelledPromptRetryDelayMs);
+      return process.request('session/prompt', {
+        sessionId: providerSessionId,
+        prompt: [{ type: 'text', text: command }],
+      }, undefined, hooks);
+    }
   }
 
   /** Creates or resumes the ACP conversation on first use. */
@@ -702,21 +754,6 @@ export class DshHostDriver implements IProviderHostDriver {
   }
 
   /**
-   * Sends the measured id-less `session/cancel` for the turn that timed out.
-   *
-   * A notification, not a request: there is no id and no reply to wait for.
-   * Best-effort — a process that died with the timeout has nothing to cancel.
-   */
-  private sendTimeoutCancel(process: DshAcpHost, providerSessionId: string | null): void {
-    if (!providerSessionId || !process.isAlive()) return;
-    try {
-      process.notify('session/cancel', { sessionId: providerSessionId });
-    } catch {
-      // The turn already settled locally; an unreachable wire changes nothing.
-    }
-  }
-
-  /**
    * Settles the late segment when the agent's terminal reply lands; the
    * turn-level `error`/`complete` frames the timeout already sent keep their
    * meaning.
@@ -727,7 +764,11 @@ export class DshHostDriver implements IProviderHostDriver {
     settlement: { result?: unknown; error?: Error },
   ): void {
     const late = this.lateTurns.take(appSessionId, turn);
-    if (late) settleDshLateTurn(late, settlement);
+    if (!late) return;
+    // The agent's terminal reply IS the cancellation completing: open the
+    // serialization gate now instead of waiting out the bounded grace.
+    this.sessions.get(appSessionId)?.cancelling?.settle();
+    settleDshLateTurn(late, settlement);
   }
 
   /**
