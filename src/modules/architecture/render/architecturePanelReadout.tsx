@@ -13,7 +13,7 @@ import { diffHighlightCounts } from '@/modules/architecture/render/architectureP
 import { formatRefreshElapsed } from '@/modules/architecture/render/viewport';
 import { formatAbsoluteTime, formatRelativeTime } from '@/shared/utils';
 import type { ArchitecturePanelActions } from '@/modules/architecture/render/useArchitecturePanelActions';
-import type { ArchitecturePanelScope } from '@/modules/architecture/render/ArchitecturePanel';
+import type { ArchitecturePanelScope } from '@/modules/architecture/render/architecturePanelModel';
 
 /** The ready arm of the panel model: every field these fragments read. */
 type ReadyScope = Extract<ArchitecturePanelScope, { branch: 'ready' }> & ArchitecturePanelActions;

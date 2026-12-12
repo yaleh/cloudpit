@@ -42,11 +42,11 @@ depends_on: []
 
 ## AC
 
-- [ ] 新增共享 owner 的精确判据（建议 `server/modules/providers/tests/shared-approval-broker.test.ts`）exit 0：断言 pending/resolved/notifications 只经 owner 命令写入、`settleSession`/`settleAll` 不挂起、重复 rpc id 不产生第二张卡、`unattended` 与 `timeout` 都有确定结局；负控制（临时删掉 timeout 分支）必须红并记录变异 diff。
-- [ ] 三 provider 回归臂：`codebuddy-permission-bridge.test.ts`、`agy-permission-bridge.test.ts`、`codex-resident-approvals.test.ts`、`mcp-approvals.test.ts`、`chat-control-wiring.test.ts` 全绿；各自已测的 optionId / method / result 形状与 `decidedBy` 分类逐字不变。
-- [ ] 策略对象臂：至少两个不同策略对象（如 agy 两选项 vs codebuddy 三选项）驱动同一个 owner，断言结果形状分别符合各自协议表，且共享层不含 provider-id 字面量（`grep` 静态断言）。
-- [ ] 静态门：`grep -rnE "provider ===? '" server --include=*.ts` 无新增命中；`architecture-ratchet.test.ts` 与 `server-import-cycle-budget.test.ts` 全绿（新 leaf 目录须登记 manifest/pin）；无模块级 mutable binding；约 260 行棘轮无无记录上调；`npm run typecheck` exit 0。
-- [ ] 收敛读数：在 Evidence 贴出三份 bridge 改动前后的行数/重复 Map 数对比，证明公共状态机确实只剩一份，而非又复制一份。
+- [x] 新增共享 owner 的精确判据（建议 `server/modules/providers/tests/shared-approval-broker.test.ts`）exit 0：断言 pending/resolved/notifications 只经 owner 命令写入、`settleSession`/`settleAll` 不挂起、重复 rpc id 不产生第二张卡、`unattended` 与 `timeout` 都有确定结局；负控制（临时删掉 timeout 分支）必须红并记录变异 diff。
+- [x] 三 provider 回归臂：`codebuddy-permission-bridge.test.ts`、`agy-permission-bridge.test.ts`、`codex-resident-approvals.test.ts`、`mcp-approvals.test.ts`、`chat-control-wiring.test.ts` 全绿；各自已测的 optionId / method / result 形状与 `decidedBy` 分类逐字不变。
+- [x] 策略对象臂：至少两个不同策略对象（如 agy 两选项 vs codebuddy 三选项）驱动同一个 owner，断言结果形状分别符合各自协议表，且共享层不含 provider-id 字面量（`grep` 静态断言）。
+- [x] 静态门：`grep -rnE "provider ===? '" server --include=*.ts` 无新增命中；`architecture-ratchet.test.ts` 与 `server-import-cycle-budget.test.ts` 全绿（新 leaf 目录须登记 manifest/pin）；无模块级 mutable binding；约 260 行棘轮无无记录上调；`npm run typecheck` exit 0。
+- [x] 收敛读数：在 Evidence 贴出三份 bridge 改动前后的行数/重复 Map 数对比，证明公共状态机确实只剩一份，而非又复制一份。
 
 ## DoD
 
@@ -101,6 +101,26 @@ depends_on: []
 - 产物提交到 `docs/evidence/codebuddy-shared-approval-broker/`：ACP 双向帧、CLI 审批日志原始行、页面截图；在 Evidence 贴出路径与逐条读数。
 - 若环境无法满足，如实记录 not-evaluated 并停在 needs-human；⚠️ 不得再次以单测绿翻 done。
 
+## DoD 真实 app 验收证据（2026-12-12 实跑，`docs/evidence/codebuddy-shared-approval-broker/`）
+
+隔离实例（本 worktree 的 `dist`/`dist-server`，私有 HOME/DB/端口，`residentRestore=false`，health `buildSha == git HEAD == 657209a1b`）驱动真实 `codebuddy 2.190.0` 与真实 `agy 1.5.29`（gateway profile `tokyo-alpha`，`v4.1flash`）。ACP 双向字节由 PATH wrapper 记录（`acp-codebuddy.log` / `acp-agy.log`）；浏览器走标准登录表单 + composer + 审批卡；客户端帧记录在 `ws-frames.jsonl`。复跑命令：`PROBE_APPROVAL_TIMEOUT_MS=12000 node docs/evidence/codebuddy-shared-approval-broker/probe.mjs`（`readings.json.pass=true`）。
+
+| 腿 | 读数 |
+| --- | --- |
+| CB-ALLOW（codebuddy，切 `Default Mode`，点 Allow once） | Bash 行执行（卡状态 `completed`，transcript 含 marker，`tool_result` 帧 ×1）；digest `client=1, pending=0` |
+| CB-REJECT（codebuddy，点 Deny） | `Permission denied for tool: Bash` 行，卡状态 `error`，行 549 ms 内结束；下一回合仍正常回答；digest `client=2, pending=0` |
+| CB-UNATTENDED（回合进行中关闭页面，0 浏览器） | digest `unattended=1, pending=0`；无挂起请求；工具卡 `error`；无 Running 行 |
+| CB-TIMEOUT（保持连接但静默不答） | `permission_cancelled` 帧 `reason=timeout`（12.7 s）；digest `timeout=1, pending=0`；工具卡 `error`（拒绝行照常送达） |
+| AGY-ALLOW（agy / tokyo-alpha / v4.1flash，点 Allow once） | `run_command` 执行：transcript 显示 `Command output: AGY_SHARED_ALLOW_…` + `Exit code: 0`；回合 `complete`；刷新后行 `running=false`、无 Running 标签 |
+| AGY-REJECT（agy，点 Deny） | `run_command` 行渲染 **Error** + `permission check failed … user denied permission`；回合 `complete`；下一回合仍正常回答；刷新后 `running=false`、4× Error、无 Running 标签 |
+
+codebuddy 最终 digest（`GET /api/providers/codebuddy/approvals?sessionId=…`）：`pending=0, decided=4, decidedBy={client:2, unattended:1, timeout:1, cancelled:0, view_image_policy:0}`。
+ACP：codebuddy `session/request_permission` 4 次、4 次 selected 回复（allow optionId ×1、reject optionId ×3、cancelled ×0）；agy 2 次、2 次 selected（allow ×1、deny ×1、cancelled ×0）。`permission_request`/`permission_resolved` 帧形态与 CLI 日志形态未变（逐腿帧计数在 `readings.json.frames`）。
+
+诚实披露（不属于本任务机制、未在本任务修复）：agy 实时 transcript 把同一 `toolCallId` 的 `pending`/`in_progress`/terminal 更新折叠成多行，非终态行带 `Running` 徽标（`09-agy-allow-ran.png`、`readings.json.legs.agyAllow.statusBadges`）；工具自身结果是终态（`Command output` + `Exit code: 0`），刷新后历史 transcript 为一行且无 Running 标签（`09b-agy-allow-after-reload.png`）。ACP 证据（同一 `toolCallId`、1 个 terminal `completed`、1 个 selected allow 回复）表明这是 transcript 折叠重复行，不是未答复的审批；该问题属 agy tool-update normalizer + transcript grouping 的独立缺陷，应另立任务，未在本任务中改前端/规范器。
+
+产物：`probe.mjs`、`readings.json`、`acp-codebuddy.log`、`acp-agy.log`、`ws-frames.jsonl`、`server-log.txt`、`01…11-*.png`（含 `09b`/`10b` 刷新后读数）、`README.md`。
+
 ## Touches
 
 - tasks/codebuddy-shared-approval-broker.md (self)
@@ -116,6 +136,10 @@ depends_on: []
 - server/shared/tests/server-import-cycle-budget.baseline.json (若新增 leaf 目录)
 - server/shared/tests/architecture-ratchet.baseline.json (若需 RECORDED CHANGE)
 - scripts/suite-duration-baseline.tsv (若新增测试文件)
+- docs/evidence/codebuddy-shared-approval-broker/ (new)
+- docs/evidence/codebuddy-shared-approval-broker/probe.mjs (new)
+- docs/evidence/codebuddy-shared-approval-broker/readings.json (new)
+- docs/evidence/codebuddy-shared-approval-broker/README.md (new)
 
 ## ADR-007 暗轴记录
 该轴仍暗,理由:本任务只在既有的 providers/shared/base 与 providers/list/<provider> 目录内收敛审批状态机并新增同目录 sibling 文件，未新增模块目录或跨目录边（architecture-ratchet 与 server-import-cycle-budget 判据全绿），L_D/L_G 两轴没有新的量化读数。
