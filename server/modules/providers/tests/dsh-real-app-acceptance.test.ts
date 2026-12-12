@@ -52,6 +52,14 @@ import { fileURLToPath } from 'node:url';
 
 import Database from 'better-sqlite3';
 
+import type { IProviderHostDriverSink } from '@/shared/interfaces.js';
+import type {
+  ProcessHost,
+  ProviderRuntimeContext,
+  ProviderRuntimeWriter,
+  SessionBinding,
+} from '@/shared/types.js';
+
 process.env.JWT_SECRET ??= 'dsh-real-app-acceptance-test-secret';
 delete process.env.VITE_IS_PLATFORM;
 
@@ -77,6 +85,13 @@ const {
 const { DSH_PERMANENT_PERMISSION_SEMANTICS, DSH_ACP_CLIENT_CAPABILITY_DECLARATION } = await import(
   '@/modules/providers/list/dsh/acp/permission-bridge.js'
 );
+// The deadline arms drive the production driver, so they resolve after the
+// private DATABASE_PATH above: a static import here would open the shared
+// database before this file could point it at its own per-process file.
+const { DshHostDriver } = await import('@/modules/providers/list/dsh/acp/driver.js');
+const { DSH_ACP_TIMEOUT_CODE } = await import('@/modules/providers/list/dsh/acp/host.js');
+const { DSH_ACP_BUSY_CODE } = await import('@/modules/providers/list/dsh/acp/session-state.js');
+const { createFakeDshSandbox } = await import('./helpers/fake-dsh-executable.js');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../..');
@@ -346,6 +361,561 @@ test('(c) the provider HTTP gate resolves dsh (a session can be minted)', async 
     if (previousHome === undefined) delete process.env.HOME;
     else process.env.HOME = previousHome;
     fs.rmSync(temporaryRoot, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// (e) Driver-level fake arms for the progress-aware prompt deadline.
+//
+// The codebuddy transport fixed the same class of bug (a fixed wall clock over
+// `session/prompt` cuts a healthy long turn) and its criterion pins the arms
+// driver-side. DSH's host-level deadline arithmetic is pinned in
+// `dsh-contract.test.ts`; this file pins the DRIVER surface the application
+// actually calls — writer frames, host pid survival, the busy refusal and the
+// id-less cancel — using a scripted ACP child so the turn can be made to
+// outlive a fixed ceiling, go silent, or hold a control reply on demand.
+// ---------------------------------------------------------------------------
+
+/**
+ * A minimal ACP child driven by prompt-text directives.
+ *
+ *   · `stream-for=<ms>` + `stream-every=<ms>`: emit `session/update` frames on
+ *     that cadence for that long, then answer `end_turn`;
+ *   · `progress-every=<ms>`: make each tick a COMPLETED tool call (progress for
+ *     the no-progress ceiling); without it each tick is a plain message chunk
+ *     (liveness only);
+ *   · `stay-silent`: accept the prompt and never answer;
+ *   · `hold`: emit one in-progress tool call, then wait for `session/cancel`;
+ *   · a `session/set_config_option` value carrying `stall=<ms>`: answer that
+ *     control request only after the delay.
+ * Every inbound line is appended to `FAKE_SCRIPTED_FRAME_LOG` when set.
+ */
+const SCRIPTED_ACP_SOURCE = `
+import { appendFileSync } from 'node:fs';
+import { createInterface } from 'node:readline';
+
+const frameLog = process.env.FAKE_SCRIPTED_FRAME_LOG;
+const write = (frame) => process.stdout.write(JSON.stringify(frame) + '\\n');
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const directive = (text, name) => {
+  const at = text.indexOf(name + '=');
+  if (at < 0) return null;
+  const digits = /^[0-9]+/.exec(text.slice(at + name.length + 1));
+  return digits ? Number(digits[0]) : null;
+};
+const emit = (sessionId, update) => write({
+  jsonrpc: '2.0',
+  method: 'session/update',
+  params: { sessionId, update },
+});
+
+const cancelled = new Set();
+let toolSerial = 0;
+const runPrompt = async (id, params) => {
+  const sessionId = params.sessionId;
+  // A new prompt starts a fresh turn: a cancel from the previous turn must not
+  // be inherited by it (the previous turn is over).
+  cancelled.delete(sessionId);
+  const text = Array.isArray(params.prompt)
+    ? params.prompt.map((block) => (block && block.type === 'text' ? String(block.text ?? '') : '')).join(' ')
+    : '';
+  if (text.includes('stay-silent')) return;
+  if (text.includes('hold')) {
+    toolSerial += 1;
+    emit(sessionId, { sessionUpdate: 'tool_call', toolCallId: 'scripted-hold-' + toolSerial, title: 'hold', status: 'in_progress' });
+    while (!cancelled.has(sessionId)) await wait(20);
+    write({ jsonrpc: '2.0', id, result: { stopReason: 'cancelled' } });
+    return;
+  }
+  const total = directive(text, 'stream-for');
+  const every = directive(text, 'stream-every') ?? 200;
+  const progressEvery = directive(text, 'progress-every');
+  if (total !== null) {
+    const started = Date.now();
+    while (Date.now() - started < total) {
+      if (cancelled.has(sessionId)) break;
+      const remaining = total - (Date.now() - started);
+      await wait(Math.max(1, Math.min(every, remaining)));
+      toolSerial += 1;
+      const toolCallId = 'scripted-tool-' + toolSerial;
+      emit(sessionId, { sessionUpdate: 'tool_call', toolCallId, title: 'step', status: 'in_progress' });
+      if (progressEvery !== null) {
+        emit(sessionId, {
+          sessionUpdate: 'tool_call_update',
+          toolCallId,
+          status: 'completed',
+          content: [{ type: 'content', content: { type: 'text', text: 'ok' } }],
+        });
+      } else {
+        emit(sessionId, {
+          sessionUpdate: 'agent_message_chunk',
+          messageId: 'scripted-message-' + toolSerial,
+          content: { type: 'text', text: '.' },
+        });
+      }
+    }
+  }
+  write({ jsonrpc: '2.0', id, result: { stopReason: cancelled.has(sessionId) ? 'cancelled' : 'end_turn' } });
+};
+
+let sessionSerial = 0;
+const handle = async (line) => {
+  if (frameLog) appendFileSync(frameLog, line + '\\n');
+  let message;
+  try { message = JSON.parse(line); } catch { return; }
+  if (typeof message.method !== 'string') return;
+  if (message.method === 'session/cancel') {
+    cancelled.add(message.params?.sessionId);
+    return;
+  }
+  switch (message.method) {
+    case 'initialize':
+      write({ jsonrpc: '2.0', id: message.id, result: { protocolVersion: 1 } });
+      return;
+    case 'session/new': {
+      sessionSerial += 1;
+      write({
+        jsonrpc: '2.0',
+        id: message.id,
+        result: { sessionId: 'scripted-session-' + sessionSerial, configOptions: [] },
+      });
+      return;
+    }
+    case 'session/close':
+      write({ jsonrpc: '2.0', id: message.id, result: {} });
+      return;
+    case 'session/set_config_option': {
+      const stall = directive(String(message.params?.value ?? ''), 'stall');
+      if (stall !== null) await wait(stall);
+      write({ jsonrpc: '2.0', id: message.id, result: { configOptions: [] } });
+      return;
+    }
+    case 'session/prompt':
+      void runPrompt(message.id, message.params ?? {});
+      return;
+    default:
+      write({ jsonrpc: '2.0', id: message.id, error: { code: -32601, message: 'Method not found' } });
+  }
+};
+
+createInterface({ input: process.stdin, crlfDelay: Infinity })
+  .on('line', (line) => { void handle(line); });
+`;
+
+type CapturedWriter = { writer: ProviderRuntimeWriter; frames: Frame[] };
+
+const captureWriter = (): CapturedWriter => {
+  const frames: Frame[] = [];
+  return {
+    frames,
+    writer: {
+      send(data: unknown): void {
+        frames.push(data as Frame);
+      },
+      setSessionId(): void {},
+    },
+  };
+};
+
+const runtimeContext = {
+  resolveProviderSessionId: () => null,
+  resolveProviderModel: (_sessionId: string, requestedModel: string | null) => requestedModel ?? null,
+  getProviderModels: async () => [],
+  normalizeMessage: (raw: unknown) => raw,
+  isProviderInstalled: async () => true,
+} as unknown as ProviderRuntimeContext;
+
+const recordingSink = (): IProviderHostDriverSink => ({
+  leaseAdded: () => {},
+  leaseRemoved: () => {},
+  activity: () => {},
+  identity: () => {},
+  exited: () => {},
+});
+
+const hostRecord = (hostId: string): ProcessHost => ({
+  hostId,
+  provider: 'dsh',
+  mode: 'resident',
+  state: 'starting',
+  pid: null,
+  startedAt: Date.now(),
+  scopeKey: 'dsh-user:1',
+  bindings: new Map<string, SessionBinding>(),
+  closeReason: null,
+});
+
+const sessionBinding = (appSessionId: string): SessionBinding => ({
+  appSessionId,
+  providerSessionId: null,
+  state: 'idle',
+  leases: [],
+  lastActivityAt: Date.now(),
+  peerName: null,
+  detachReason: null,
+});
+
+type DriverRig = {
+  driver: InstanceType<typeof DshHostDriver>;
+  host: ProcessHost;
+  appSessionId: string;
+  dir: string;
+  writer: CapturedWriter;
+  sandbox: Awaited<ReturnType<typeof createFakeDshSandbox>>;
+  frameLog: string;
+  allFrames: () => Frame[];
+  promptFrames: () => Frame[];
+  dispose: () => Promise<void>;
+};
+
+/** One driver backed by the scripted ACP child, with the wire readings. */
+async function createDriverRig(options: {
+  appSessionId: string;
+  requestTimeoutMs: number;
+  promptIdleTimeoutMs: number;
+  promptCeilingMs: number;
+  interruptGraceMs?: number;
+  cancelGraceMs?: number;
+}): Promise<DriverRig> {
+  const sandbox = await createFakeDshSandbox();
+  const scriptPath = path.join(sandbox.dir, 'scripted-acp.mjs');
+  fs.writeFileSync(scriptPath, SCRIPTED_ACP_SOURCE);
+  const frameLog = path.join(sandbox.dir, 'scripted-frames.jsonl');
+  const previousFrameLog = process.env.FAKE_SCRIPTED_FRAME_LOG;
+  const previousGrace = process.env.DSH_ACP_CANCEL_GRACE_MS;
+  process.env.FAKE_SCRIPTED_FRAME_LOG = frameLog;
+  if (options.cancelGraceMs !== undefined) {
+    process.env.DSH_ACP_CANCEL_GRACE_MS = String(options.cancelGraceMs);
+  }
+
+  const driver = new DshHostDriver({
+    dshHome: sandbox.dshHome,
+    readProfile: () => ({
+      dshHome: sandbox.dshHome,
+      endpoint: { kind: 'litellm', baseURL: 'http://127.0.0.1:1/v1', model: 'fake-model' },
+      apiKey: 'sk-fake-scripted-acp',
+    }),
+    launch: {
+      command: process.execPath,
+      commandArgs: [scriptPath],
+      env: sandbox.env,
+    },
+    hostPort: null,
+    permissionDecision: 'allow-once',
+    requestTimeoutMs: options.requestTimeoutMs,
+    promptIdleTimeoutMs: options.promptIdleTimeoutMs,
+    promptCeilingMs: options.promptCeilingMs,
+    interruptGraceMs: options.interruptGraceMs ?? 500,
+  });
+  const host = hostRecord(`dsh-scripted-${options.appSessionId}`);
+  await driver.startHost(host, recordingSink());
+  await driver.bind(host, sessionBinding(options.appSessionId));
+  const writer = captureWriter();
+  const allFrames = (): Frame[] => {
+    if (!fs.existsSync(frameLog)) return [];
+    return fs.readFileSync(frameLog, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as Frame);
+  };
+  const promptFrames = (): Frame[] => allFrames().filter((frame) => frame.method === 'session/prompt');
+  return {
+    driver,
+    host,
+    appSessionId: options.appSessionId,
+    dir: sandbox.dir,
+    writer,
+    sandbox,
+    frameLog,
+    allFrames,
+    promptFrames,
+    dispose: async () => {
+      await driver.closeHost(host, 'user').catch(() => undefined);
+      await sandbox.dispose();
+      if (previousFrameLog === undefined) delete process.env.FAKE_SCRIPTED_FRAME_LOG;
+      else process.env.FAKE_SCRIPTED_FRAME_LOG = previousFrameLog;
+      if (previousGrace === undefined) delete process.env.DSH_ACP_CANCEL_GRACE_MS;
+      else process.env.DSH_ACP_CANCEL_GRACE_MS = previousGrace;
+    },
+  };
+}
+
+const turnInput = (text: string, cwd: string) => ({ command: text, options: { cwd } });
+
+function groupAlive(pid: number): boolean {
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== 'ESRCH';
+  }
+}
+
+test('(e1) a progressing DSH turn outlives the fixed request ceiling and ends with end_turn', async () => {
+  // The windows are scaled 1:200 from production: the old fixed 120_000ms
+  // ceiling is 600ms here and this turn runs 1500ms (2.5x), emitting a
+  // COMPLETED tool call every 200ms. Before the watchdog the fixed timer would
+  // have killed it at 600ms.
+  const rig = await createDriverRig({
+    appSessionId: 'dsh-long-progress',
+    requestTimeoutMs: 600,
+    promptIdleTimeoutMs: 300,
+    promptCeilingMs: 700,
+  });
+  try {
+    const startedAt = Date.now();
+    const reading = await rig.driver.run(
+      rig.appSessionId,
+      turnInput('stream-for=1500 stream-every=200 progress-every=200', rig.dir),
+      rig.writer.writer,
+      runtimeContext,
+    );
+    const elapsed = Date.now() - startedAt;
+
+    assert.ok(elapsed > 600, `the turn must outlive the 600ms fixed ceiling (elapsed=${elapsed}ms)`);
+    assert.ok(elapsed >= 1400, `the turn must run its requested length (elapsed=${elapsed}ms)`);
+    assert.equal(reading.active, false, 'the turn settled');
+    assert.equal(
+      rig.writer.frames.filter((frame) => frame.kind === 'error').length,
+      0,
+      'no error frame may be written for a turn that kept producing progress',
+    );
+    assert.ok(
+      rig.writer.frames.some((frame) => frame.kind === 'complete' && frame.success === true),
+      'the turn ends with a successful complete',
+    );
+    const pid = rig.host.pid;
+    assert.ok(pid !== null && Number.isInteger(pid));
+    assert.equal(groupAlive(pid), true, 'a progressing turn must not be killed');
+
+    console.log(
+      `[dsh-long-turn] progress elapsed=${elapsed}ms frames=${rig.writer.frames.length} pid=${String(pid)}`,
+    );
+  } finally {
+    await rig.dispose();
+  }
+});
+
+test('(e2) a silent DSH turn is cancelled at the idle window and the process survives', async () => {
+  const rig = await createDriverRig({
+    appSessionId: 'dsh-long-idle',
+    requestTimeoutMs: 6_000,
+    promptIdleTimeoutMs: 300,
+    promptCeilingMs: 5_000,
+    cancelGraceMs: 200,
+  });
+  try {
+    const startedAt = Date.now();
+    await rig.driver.run(
+      rig.appSessionId,
+      turnInput('stay-silent', rig.dir),
+      rig.writer.writer,
+      runtimeContext,
+    );
+    const elapsed = Date.now() - startedAt;
+
+    assert.ok(elapsed >= 250, `the idle window must be honoured (elapsed=${elapsed}ms)`);
+    assert.ok(elapsed < 3_000, `the turn must fail at the idle window, not wait forever (elapsed=${elapsed}ms)`);
+    const errorFrame = rig.writer.frames.find((frame) => frame.kind === 'error');
+    assert.ok(errorFrame, 'an idle turn must publish a visible error frame');
+    assert.equal(
+      errorFrame.code,
+      DSH_ACP_TIMEOUT_CODE,
+      'the idle failure must name the shared timeout code',
+    );
+    assert.match(String(errorFrame.content ?? ''), /idle window/);
+    assert.ok(
+      rig.writer.frames.some((frame) => frame.kind === 'complete' && frame.exitCode === 1),
+      'the idle turn settles with a failing complete',
+    );
+    const promptFrames = rig.promptFrames();
+    assert.equal(promptFrames.length, 1, 'exactly one prompt reached the fake');
+
+    const pid = rig.host.pid;
+    assert.ok(pid !== null && Number.isInteger(pid));
+    assert.doesNotThrow(() => process.kill(pid, 0), 'an idle timeout must not kill the process');
+    assert.equal(groupAlive(pid), true, 'the process group must survive an idle timeout');
+
+    const nextWriter = captureWriter();
+    const next = await rig.driver.run(
+      rig.appSessionId,
+      turnInput('Say exactly: AFTER_IDLE', rig.dir),
+      nextWriter.writer,
+      runtimeContext,
+    );
+    assert.equal(next.active, false, 'the turn after an idle timeout succeeds');
+    assert.equal(rig.host.pid, pid, 'the next turn must run on the same process');
+    assert.ok(
+      nextWriter.frames.some((frame) => frame.kind === 'complete' && frame.success === true),
+      'the next turn ends with a successful complete',
+    );
+
+    console.log(
+      `[dsh-long-turn] idle elapsed=${elapsed}ms code=${String(errorFrame.code)} pid=${String(pid)} next=ok`,
+    );
+  } finally {
+    await rig.dispose();
+  }
+});
+
+test('(e3) a stalled control request keeps its fixed ceiling and is not renewed by progress', async () => {
+  const rig = await createDriverRig({
+    appSessionId: 'dsh-long-control',
+    requestTimeoutMs: 600,
+    promptIdleTimeoutMs: 300,
+    promptCeilingMs: 5_000,
+  });
+  try {
+    // A chatty prompt keeps emitting updates for the same session while the
+    // control request waits. If the control request inherited the prompt
+    // watchdog, those frames would renew it and its stalled reply would land.
+    const streaming = rig.driver.run(
+      rig.appSessionId,
+      turnInput('stream-for=1800 stream-every=80', rig.dir),
+      captureWriter().writer,
+      runtimeContext,
+    );
+    await wait(120);
+    const startedAt = Date.now();
+    await assert.rejects(
+      () => rig.driver.reconfigure(rig.host, rig.appSessionId, { model: 'stall=1800' }),
+      (error: unknown) => (error as { code?: string }).code === DSH_ACP_TIMEOUT_CODE,
+      'a late control reply must fail on the ordinary fixed deadline',
+    );
+    const elapsed = Date.now() - startedAt;
+    assert.ok(elapsed >= 550, `the control request must wait its own fixed deadline (elapsed=${elapsed}ms)`);
+    assert.ok(elapsed < 1_500, `progress must NOT renew the control deadline (elapsed=${elapsed}ms)`);
+
+    await streaming;
+    const pid = rig.host.pid;
+    assert.ok(pid !== null && groupAlive(pid), 'a timed-out control request must not kill the process');
+
+    console.log(`[dsh-long-turn] control elapsed=${elapsed}ms code=${DSH_ACP_TIMEOUT_CODE}`);
+  } finally {
+    await rig.dispose();
+  }
+});
+
+test('(e4) a concurrent DSH prompt is refused busy and never reaches the agent', async () => {
+  const rig = await createDriverRig({
+    appSessionId: 'dsh-long-busy',
+    requestTimeoutMs: 6_000,
+    promptIdleTimeoutMs: 10_000,
+    promptCeilingMs: 10_000,
+  });
+  try {
+    const firstWriter = captureWriter();
+    const firstRun = rig.driver.run(
+      rig.appSessionId,
+      turnInput('hold', rig.dir),
+      firstWriter.writer,
+      runtimeContext,
+    );
+    await waitFor(() => rig.driver.readSession(rig.appSessionId).active, 'the holding prompt to be in flight');
+    await waitFor(() => rig.promptFrames().length === 1, 'the first prompt frame');
+
+    const refusedWriter = captureWriter();
+    await assert.rejects(
+      () => rig.driver.run(
+        rig.appSessionId,
+        turnInput('Say exactly: BUSY_SECOND', rig.dir),
+        refusedWriter.writer,
+        runtimeContext,
+      ),
+      (error: unknown) => (error as { code?: string; statusCode?: number }).code === DSH_ACP_BUSY_CODE
+        && (error as { statusCode?: number }).statusCode === 409,
+      'the second prompt must be refused with the explicit busy code and a 409',
+    );
+    assert.equal(
+      rig.promptFrames().length,
+      1,
+      'the refused prompt must never be written to the agent',
+    );
+    assert.deepEqual(refusedWriter.frames, [], 'the refused turn must not write any frame');
+
+    const stopped = await rig.driver.interrupt(rig.host, rig.appSessionId);
+    assert.equal(stopped, true, 'interrupt must report a turn was stopped');
+    await firstRun;
+    assert.ok(
+      firstWriter.frames.some((frame) => frame.kind === 'complete' && frame.aborted === true),
+      'a user-cancelled turn reports an aborted complete',
+    );
+
+    const nextWriter = captureWriter();
+    await rig.driver.run(
+      rig.appSessionId,
+      turnInput('Say exactly: AFTER_BUSY', rig.dir),
+      nextWriter.writer,
+      runtimeContext,
+    );
+    assert.equal(rig.promptFrames().length, 2, 'the next turn reaches the agent once');
+    assert.ok(nextWriter.frames.some((frame) => frame.kind === 'complete' && frame.success === true));
+
+    console.log(
+      `[dsh-long-turn] busy=DSH_ACP_SESSION_BUSY prompts=1 next=${rig.promptFrames().length}`,
+    );
+  } finally {
+    await rig.dispose();
+  }
+});
+
+test('(e5) an interrupt during a progress turn cancels by notification and the next turn runs', async () => {
+  const rig = await createDriverRig({
+    appSessionId: 'dsh-long-abort',
+    requestTimeoutMs: 10_000,
+    promptIdleTimeoutMs: 5_000,
+    promptCeilingMs: 10_000,
+    interruptGraceMs: 1_000,
+    cancelGraceMs: 200,
+  });
+  try {
+    const writer = captureWriter();
+    const slowRun = rig.driver.run(
+      rig.appSessionId,
+      turnInput('stream-for=5000 stream-every=100 progress-every=100', rig.dir),
+      writer.writer,
+      runtimeContext,
+    );
+    await waitFor(() => rig.driver.readSession(rig.appSessionId).active, 'the progress prompt to be in flight');
+    // Let at least two progress updates arrive, so the abort lands inside a
+    // turn that is visibly alive rather than before it started.
+    await waitFor(
+      () => writer.frames.filter((frame) => frame.kind === 'tool_result').length >= 2,
+      'two progress updates',
+    );
+
+    const stopped = await rig.driver.interrupt(rig.host, rig.appSessionId);
+    assert.equal(stopped, true, 'interrupt must report a turn was stopped');
+    await slowRun;
+
+    const cancelFrames = rig.allFrames().filter((frame) => frame.method === 'session/cancel');
+    assert.equal(cancelFrames.length, 1, 'exactly one cancel is written');
+    assert.equal(
+      Object.prototype.hasOwnProperty.call(cancelFrames[0], 'id'),
+      false,
+      'the cancel must be a notification',
+    );
+    const pid = rig.host.pid;
+    assert.ok(pid !== null && Number.isInteger(pid), 'the process must still have a pid');
+    assert.doesNotThrow(() => process.kill(pid, 0), 'the abort must not kill the process');
+    assert.equal(groupAlive(pid), true, 'the process group must survive an abort');
+    assert.ok(
+      writer.frames.some((frame) => frame.kind === 'complete' && frame.aborted === true),
+      'a user-cancelled turn reports an aborted complete',
+    );
+
+    const nextWriter = captureWriter();
+    await rig.driver.run(
+      rig.appSessionId,
+      turnInput('Say exactly: AFTER_ABORT', rig.dir),
+      nextWriter.writer,
+      runtimeContext,
+    );
+    assert.ok(nextWriter.frames.some((frame) => frame.kind === 'complete' && frame.success === true));
+
+    console.log(`[dsh-long-turn] abort pid=${String(pid)} cancel=notification next=ok`);
+  } finally {
+    await rig.dispose();
   }
 });
 

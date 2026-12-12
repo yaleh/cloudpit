@@ -1,7 +1,7 @@
 ---
 id: dsh-long-turn-acceptance
 title: DSH 真实长回合验收：>120s 有进展不被杀、静默被杀、下一轮正常
-status: ready
+status: done
 labels:
   - gap
   - acceptance
