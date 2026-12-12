@@ -1,7 +1,7 @@
 import { LogIn } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { Badge, Button, LLMProviderLogo } from '@/shared/ui';
+import { Badge, Button, LLMProviderLogo, UnsupportedCapabilityNote } from '@/shared/ui';
 import { PROVIDER_DESCRIPTORS } from '@/shared/constants';
 import type { AgentProvider, ProviderAuthStatus } from '@/shared/types';
 
@@ -173,6 +173,11 @@ export default function AccountContent({ agent, authStatus, onLogin }: AccountCo
           )}
         </div>
       </div>
+
+      {/* Settings is the other place a person asks "why is this missing?"; it lists
+          every reason the descriptor states, so an absent control is explained
+          here too rather than only being discoverable from the session menu. */}
+      <UnsupportedCapabilityNote provider={agent} />
     </div>
   );
 }

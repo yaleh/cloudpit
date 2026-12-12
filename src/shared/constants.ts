@@ -12,6 +12,7 @@ import {
 import type { ComponentType } from 'react';
 
 import type {
+  ApprovalDecisionChannel,
   FileStatusCode,
   LLMProvider,
   McpProvider,
@@ -307,6 +308,19 @@ export const PROVIDER_PERMISSION_PREFERENCE_KEYS: Record<LLMProvider, UserPrefer
 //----------------- PROVIDER DESCRIPTORS ------------
 
 /**
+ * The capability-matrix fields a provider descriptor may explain.
+ *
+ * These names are the server matrix's own (`provider-capabilities.service.ts`),
+ * so a reason stated under one here answers the same boolean the server
+ * measures. This is display data only: the server still decides what a provider
+ * supports, and the descriptor only says WHY an absent affordance is absent.
+ */
+export type UnsupportedCapabilityKey =
+  | 'supportsEffort'
+  | 'supportsSessionForking'
+  | 'supportsCustomModels';
+
+/**
  * Everything the UI needs to render one provider's identity.
  *
  * This is the frontend half of the capability seam: the provider login modal
@@ -379,6 +393,23 @@ export type ProviderDescriptor = {
    */
   supportsCustomModels: boolean;
   /**
+   * Whether this provider's catalog is produced by its own runtime — a list
+   * advertised by a live `session/new`/`session/load` reply, or a gateway
+   * profile read — rather than a static table. A tab that regains focus
+   * re-reads such a catalog, because another tab/client may have repaired or
+   * extended it. The row is the single source for that provider set; no caller
+   * keeps its own `provider === '…'` list.
+   */
+  runtimeModelCatalog: boolean;
+  /**
+   * Whether a session's establishment is what makes this provider's catalog
+   * readable. Until the runtime has answered `session/new`/`session/load` the
+   * picker can only offer the one measured fallback row, so the client asks the
+   * server once per established session. `false` where the catalog does not
+   * depend on a first turn (`agy` reads its gateway profiles up front).
+   */
+  refreshCatalogOnSessionReady: boolean;
+  /**
    * Whether Settings → Agents → Models shows this provider's project-owned upstream
    * provider registry beside the model library. Read by the agents category dispatcher so
    * the panel is chosen from this table rather than from a provider-id branch.
@@ -398,6 +429,14 @@ export type ProviderDescriptor = {
    * instead of branching on a provider id.
    */
   alwaysAllowMode: 'scope' | 'remember-entry' | 'none';
+  /**
+   * Why a capability the matrix measures as `false` is not offered, keyed by
+   * the matrix field. The session menu and provider settings render these as a
+   * readable note instead of letting the affordance vanish with no explanation.
+   * A provider whose matrix value is `true`, or that states no reason, omits the
+   * key and stays silent.
+   */
+  unsupportedCapabilityNotes?: Partial<Record<UnsupportedCapabilityKey, string>>;
 };
 
 /** The order the model picker lists assistants in. */
@@ -417,6 +456,8 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     modelConfigKind: 'env',
     modelEnvGatewayTemplate: true,
     supportsCustomModels: true,
+    runtimeModelCatalog: false,
+    refreshCatalogOnSessionReady: false,
     showsUpstreamProviderRegistry: false,
     // Claude's "always" is a stored allow rule, carried as `rememberEntry`.
     alwaysAllowMode: 'remember-entry',
@@ -433,6 +474,8 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     modelConfigKind: 'env',
     modelEnvGatewayTemplate: false,
     supportsCustomModels: true,
+    runtimeModelCatalog: false,
+    refreshCatalogOnSessionReady: false,
     showsUpstreamProviderRegistry: false,
     // No persistent grant: the approval card offers once/deny only.
     alwaysAllowMode: 'none',
@@ -452,6 +495,8 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     modelConfigKind: 'codex-provider',
     modelEnvGatewayTemplate: false,
     supportsCustomModels: true,
+    runtimeModelCatalog: false,
+    refreshCatalogOnSessionReady: false,
     showsUpstreamProviderRegistry: true,
     // Codex approvals are app-server decisions with no persistent scope.
     alwaysAllowMode: 'none',
@@ -469,6 +514,8 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     modelConfigKind: 'none',
     modelEnvGatewayTemplate: false,
     supportsCustomModels: true,
+    runtimeModelCatalog: false,
+    refreshCatalogOnSessionReady: false,
     showsUpstreamProviderRegistry: false,
     // OpenCode has no persistent approval vocabulary in this build.
     alwaysAllowMode: 'none',
@@ -492,6 +539,11 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     modelConfigKind: 'none',
     modelEnvGatewayTemplate: false,
     supportsCustomModels: false,
+    // agy's picker serves the gateway profile catalog, which can be repaired
+    // from another tab; a focus re-read covers that. It does not wait for a
+    // first turn, so it is not a session-ready refresh provider.
+    runtimeModelCatalog: true,
+    refreshCatalogOnSessionReady: false,
     showsUpstreamProviderRegistry: false,
     // agy's ACP permissions are allow/deny only — no persistent grant is offered.
     alwaysAllowMode: 'none',
@@ -519,9 +571,26 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     modelConfigKind: 'none',
     modelEnvGatewayTemplate: false,
     supportsCustomModels: false,
+    // CodeBuddy's 17-row catalog is only ever the runtime's own advertised list
+    // (`session/new`/`session/load`), so it is both a runtime catalog and one
+    // that a session's establishment makes readable.
+    runtimeModelCatalog: true,
+    refreshCatalogOnSessionReady: true,
     showsUpstreamProviderRegistry: false,
     // ACP offers `allow_always`; the decision's `scope:'always'` selects it.
     alwaysAllowMode: 'scope',
+    // Measured reasons for every capability the server matrix answers false for
+    // this provider (one key per false `supports*` field). The session menu and
+    // provider settings read these instead of leaving the affordance silently
+    // absent; the server matrix remains the source of the booleans themselves.
+    unsupportedCapabilityNotes: {
+      supportsEffort:
+        'Not supported: CodeBuddy accepts a reasoning-effort setting, but no reproducible reasoning-token change was measured (2026-12-11).',
+      supportsSessionForking:
+        'Not supported: CodeBuddy ACP answers session/fork with -32601 (method not found); session/resume reopens the same conversation, not a copy.',
+      supportsCustomModels:
+        'Not supported: CodeBuddy\'s catalog is its own runtime list; set_model echoes any id, but no endpoint registers a custom model.',
+    },
   },
   dsh: {
     displayName: 'DeepSeek',
@@ -541,6 +610,8 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     modelConfigKind: 'none',
     modelEnvGatewayTemplate: false,
     supportsCustomModels: false,
+    runtimeModelCatalog: false,
+    refreshCatalogOnSessionReady: false,
     showsUpstreamProviderRegistry: false,
     settingsPanel: 'dsh-profile',
     loginMode: 'settings',
@@ -559,6 +630,26 @@ export const resolveProviderDescriptor = (
   provider && Object.prototype.hasOwnProperty.call(PROVIDER_DESCRIPTORS, provider)
     ? PROVIDER_DESCRIPTORS[provider as LLMProvider]
     : undefined;
+
+// ---------------------------
+
+//----------------- APPROVAL DIGEST ------------
+
+/**
+ * The decision channels an approval digest reports, in display order.
+ *
+ * Mirrors the server's `APPROVAL_DECISION_CHANNELS`
+ * (`server/modules/providers/shared/base/approval-digest.ts`); the union type is
+ * pinned by `src/shared/tests/wireContractTypeSync.test.ts` reading both ends,
+ * and this array is the one display order every surface renders.
+ */
+export const APPROVAL_DECISION_CHANNELS: readonly ApprovalDecisionChannel[] = [
+  'client',
+  'unattended',
+  'timeout',
+  'cancelled',
+  'view_image_policy',
+];
 
 // ---------------------------
 

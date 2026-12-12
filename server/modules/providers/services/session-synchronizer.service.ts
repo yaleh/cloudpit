@@ -150,11 +150,22 @@ async function runSessionSynchronization(): Promise<SessionSynchronizeResult> {
 /** Full DSH scan for one owner. Each indexer stages the scan before its transactional upsert. */
 export async function synchronizeDshOwnerSessions(ownerUserId: number): Promise<number> {
   if (!Number.isSafeInteger(ownerUserId) || ownerUserId <= 0) return 0;
-  const { DshSessionSynchronizer } = await import('@/modules/providers/list/dsh/sessions.js');
+  const { DshTranscriptSessionSynchronizer } = await import(
+    '@/modules/providers/list/dsh/sessions/session-synchronizer.js'
+  );
   const home = process.env.HOME ?? os.homedir();
-  const synchronizer = new DshSessionSynchronizer({
+  const synchronizer = new DshTranscriptSessionSynchronizer({
     ownerUserId,
-    dshHome: path.join(home, '.local', 'share', 'cloudpit', 'dsh', 'users', String(ownerUserId)),
+    sessionsRoot: path.join(
+      home,
+      '.local',
+      'share',
+      'cloudpit',
+      'dsh',
+      'users',
+      String(ownerUserId),
+      'sessions',
+    ),
   });
   return synchronizer.synchronize();
 }
@@ -192,11 +203,22 @@ export const sessionSynchronizerService = {
       if (ownerUserId === undefined || !Number.isSafeInteger(ownerUserId) || ownerUserId <= 0) {
         return { provider, indexed: false, sessionId: null };
       }
-      const { DshSessionSynchronizer } = await import('@/modules/providers/list/dsh/sessions.js');
+      const { DshTranscriptSessionSynchronizer } = await import(
+        '@/modules/providers/list/dsh/sessions/session-synchronizer.js'
+      );
       const home = process.env.HOME ?? os.homedir();
-      const synchronizer = new DshSessionSynchronizer({
+      const synchronizer = new DshTranscriptSessionSynchronizer({
         ownerUserId,
-        dshHome: path.join(home, '.local', 'share', 'cloudpit', 'dsh', 'users', String(ownerUserId)),
+        sessionsRoot: path.join(
+          home,
+          '.local',
+          'share',
+          'cloudpit',
+          'dsh',
+          'users',
+          String(ownerUserId),
+          'sessions',
+        ),
       });
       sessionId = await synchronizer.synchronizeFile(filePath);
     } else {

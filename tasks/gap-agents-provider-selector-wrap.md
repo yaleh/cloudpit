@@ -73,3 +73,23 @@ Settings → Agents 的 provider selector 在 780×493 浏览器视口中，Deep
 - session_id：b6f91b29-35ee-47cf-91c9-9a4e13ae2408
 
 **本轮 suite 未绿的独立真因（develop 侧，与本任务 3 个文件无关）**：worktree 代码树与 develop 逐字一致（`git diff develop HEAD` 仅本任务 3 文件 + tasks/）；在 worktree 单跑 `server/shared/tests/architecture-ratchet.test.ts` 仍红，读数为 develop 提交 `8646ec7e0`（feat(dsh): scope profiles, credentials, and ACP hosts per user，2026-12-11 09:28）抬高文件却未同步基线：server/index.ts 2993→2996、migrations.ts 1307→1380、sessions.db.ts 1437→1507、mcp-changes.ts 1375→1377、list/dsh/acp/driver.ts 基线外→841、provider.routes.ts 1217→1247、provider-models.service.ts 816→831、sessions-watcher.service.ts 942→979、sessions.service.ts 1395→1404、session-host-manager.service.ts 1745→1750。同提交还使 `server-import-cycle-budget` 读到新 SCC [dsh-settings, list/dsh, services]（判据要求断边、⛔ 不得抬基线），并使 `cloudpit-goal-exit-gate` 读到新模块目录 modules/providers/dsh-settings（需同批写 baseline + GATE_DIRECTORY_PIN）。这些文件均不在本任务 Touches；修复属 DSH 落地线的 remediation，本任务不改基线（ratchet 只降不升）。另：首轮 suite 还因一条 lane 静默 241s 被 silence watchdog 杀（`fail 1` 之外 585 cancelled），且 `recoverySuiteCommand` 只匹配 `full-suite-runner.ts` 而发布版解析为 `.js` ⇒ recovery 不可用。上述两者叠加使 fan-in 必以 exited-not-landed 结束。
+## Needs-Human
+
+**执行 2026-12-11T04:02:53.929Z — 停派终止（失败无法归因，⛔ 不再重派）**
+
+- 阻碍原因：exited-not-landed 失败无法归因（基建/契约疑似，非实现缺陷）——停止重派，⛔ 不再拿新会话撞同一堵墙：suite red could not be attributed to any failing test file in 2 consecutive rounds (bounded to at most one retry) — infra/contract suspected, not an implementable defect (parser extracted 0 of 1 failing lines and attributed none to a file; pseudo-stage tokens: suite-watchdog); stopping instead of spending another worker session
+- 失败步/判词：step=suite: incomplete suite (584/584 files) — recovery unsupported for this suite entry (no --lane-count control): node; needs a code/config fix, see plugin/scripts/worker-fan-in.ts
+- run_id：wk-prod-anchor
+- session_id：b3934141-f7dd-4356-b5b7-e098dee0f471
+- suite 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-suite-gap-agents-provider-selector-wrap~wk-prod-anchor~1796960728375-fb5fc3.log
+- fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-agents-provider-selector-wrap-wk-prod-anchor.log
+
+**2026-12-12T01:05:59Z — 人类授权重发（解阻复核）**
+
+- 解阻证据（develop 树实测，2026-12-12 09:05 CST，develop tip `3c437fd2f`）：
+  - `server/shared/tests/architecture-ratchet.test.ts` → tests 6 / pass 6 / fail 0（oversize 基线已与 12-11 的高文件同步，且无新增越界）
+  - `server/shared/tests/server-import-cycle-budget.test.ts` → 14/14 pass；`server/shared/tests/cloudpit-goal-exit-gate.test.ts` → 3/3 pass
+  - `server/modules/providers/tests/claude-resident-permissions.test.ts`（上一轮 240s 挂住、令 suite 判 incomplete 的文件）→ 2/2 pass，3.2s
+  - 全量 suite round 2312–2314 连续 `green / complete`；最后一轮 2026-12-12 03:13 CST：1031 pass / 0 fail / complete
+- 分支状态：`task/gap-agents-provider-selector-wrap` 相对 develop 7 ahead / 210 behind；`git merge-tree HEAD develop` 无冲突。
+- 裁决：旧停派判词指向的仓库级红已全部消失，非本任务实现缺陷；人类在会话中明确授权重新排队（needs-human → todo），由 worker 合并 develop、复跑 `e2e/agents-provider-selector-layout.spec.ts` 与 typecheck 后走 fan-in。

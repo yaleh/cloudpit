@@ -393,14 +393,14 @@ export type {
 } from './agy/index.js';
 // The DSH ACP profile editor is mounted by the Settings module behind its existing
 // authenticated route group. Keep its filesystem source provider-owned like agy's.
-export { createDshSettingsModule, dshSettingsRoutes } from './dsh-settings/dsh-settings-module.js';
-export { createDshSettingsSource } from './dsh-settings/dsh-settings-service.js';
+export { createDshSettingsModule, createDshSettingsRoutes } from './list/dsh/dsh-settings-module.js';
+export { createDshSettingsSource } from './list/dsh/dsh-settings-service.js';
 export type {
   DshSettingsReading,
   DshSettingsSource,
   DshSettingsSourceOptions,
   DshSettingsProfile,
-} from './dsh-settings/dsh-settings-service.js';
+} from './list/dsh/dsh-settings-service.js';
 // resolveAgyDataRoots: the one place the agy on-disk layout (`brain/`, the
 // summaries database) is computed. `server/index.ts` wires the host listing's
 // send-address resolver to `brainRoot`, so the address check reads the same

@@ -467,13 +467,24 @@ export function createSessionHostsRouter({
     // row — and that id is exactly what the provider's send verb takes. Keeping
     // the fallback on the projection rather than on the wire's `providerSessionId`
     // means the binding's own field still reports only what the runtime announced.
-    const sessionRows = rows().filter((session) => (
+    // The rows are read once and both halves share that one read. `sessions` keeps
+    // the caller-scope filter; `hosts` needs its own predicate because a host is not
+    // a session row and a missing row means the seam was told about no session.
+    const allRows = rows();
+    const sessionRows = allRows.filter((session) => (
       session.provider !== 'dsh' || (
         typeof options.callerUserId === 'number'
         && session.ownerUserId === options.callerUserId
       )
     ));
-    const visibleSessionIds = new Set(sessionRows.map((session) => session.appSessionId));
+    const rowsById = new Map(allRows.map((session) => [session.appSessionId, session]));
+    // Over known rows only: absent ⇒ fail-open (the old seam contract), non-dsh ⇒
+    // shared state, dsh ⇒ visible exactly to its owner.
+    const bindingVisibleToCaller = (sessionId: string): boolean => {
+      const row = rowsById.get(sessionId);
+      if (!row || row.provider !== 'dsh') return true;
+      return typeof options.callerUserId === 'number' && row.ownerUserId === options.callerUserId;
+    };
     const providerSessionIds = new Map<string, string | null>();
     for (const session of sessionRows) {
       providerSessionIds.set(session.appSessionId, session.providerSessionId ?? null);
@@ -495,8 +506,7 @@ export function createSessionHostsRouter({
     const holding = options.holding;
     const shownHosts = hosts.filter((host) => {
       if (holding !== undefined && !host.bindings.has(holding)) return false;
-      const visibleBindings = [...host.bindings.keys()].filter((sessionId) => visibleSessionIds.has(sessionId));
-      return visibleBindings.length > 0;
+      return [...host.bindings.keys()].some(bindingVisibleToCaller);
     });
 
     response.json(createApiSuccessResponse({
