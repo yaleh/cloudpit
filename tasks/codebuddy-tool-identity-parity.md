@@ -86,7 +86,7 @@ RESULT row.id=01a26071-b854-7e1f-9009-7ba1dda77f60 callId=chatcmpl-tool-87a1d87f
 - `npm run typecheck` → exit 0（三段 tsconfig 全过）；`npx oxlint` 两个改动文件 exit 0。
 
 ### AC5 — 静态门（本任务 delta 0 条新违规；develop 既有红逐字复现）
-`architecture-ratchet.test.ts`：`(AC1)`/`(AC4)` 红；`server-import-cycle-budget.test.ts`：`(b)`/`(c)`/`(g)` 红。**两者在干净 develop（主检出，HEAD `05de616d`，未改任何文件）上逐字同红**。在 develop 与 worktree 分别跑两文件并按失败签名去重排序：两棵树的签名集合 **diff 为空（各 81 行）**，即 **本任务新增违规 = 0**；任何违规列表都不出现 `codebuddy`。既有红来自 2026-12-11 09:28 的 dsh 落地方 `8646ec7e0`（`server/index.ts 2993→2996`、`migrations.ts 1307→1380`、`sessions.db.ts`、`mcp-changes.ts`、`dsh/acp/driver.ts 基线外→841`、`provider.routes.ts`、`provider-models.service.ts`、`sessions-watcher.service.ts`、`sessions.service.ts`、`session-host-manager.service.ts`，以及新目录 `server/modules/providers/dsh-settings` 的 SCC/leaf 违规）。cycle-budget 自身的判词明确「Do NOT raise the baseline: find the import that closed the loop」，不属本任务可修面。`architecture-ratchet.baseline.json` 未改（`codebuddy-sessions.ts` 749 行，基线外且 <800，无需 RECORDED CHANGE）。diff 只新增 `id` 字符串，无新 provider-id 分支。fan-in 的 baseline-red 等价判定按同一 precedent（`codebuddy-live-mode-readback` AC6）应为 exempt，只有新增/变化的红才 hard-red。
+`architecture-ratchet.test.ts`：`(AC1)`/`(AC4)` 红；`server-import-cycle-budget.test.ts`：`(b)`/`(c)`/`(g)` 红。**两者在干净 develop（主检出，HEAD `05de616d`，未改任何文件）上逐字同红**。在 develop 与 worktree 分别跑两文件并按失败签名去重排序：两棵树的签名集合 **diff 为空（各 81 行）**，即 **本任务新增违规 = 0**；任何违规列表都不出现 `codebuddy`。既有红来自 2026-12-11 09:28 的 dsh 落地方 `8646ec7e0`（`server/index.ts 2993→2996`、`migrations.ts 1307→1380`、`sessions.db.ts`、`mcp-changes.ts`、`dsh/acp/driver.ts` 基线外→841、`provider.routes.ts`、`provider-models.service.ts`、`sessions-watcher.service.ts`、`sessions.service.ts`、`session-host-manager.service.ts`，以及新目录 `server/modules/providers/dsh-settings` 的 SCC/leaf 违规）。cycle-budget 自身的判词明确「Do NOT raise the baseline: find the import that closed the loop」，不属本任务可修面。`architecture-ratchet.baseline.json` 未改（`codebuddy-sessions.ts` 749 行，基线外且 <800，无需 RECORDED CHANGE）。diff 只新增 `id` 字符串，无新 provider-id 分支。fan-in 的 baseline-red 等价判定按同一 precedent（`codebuddy-live-mode-readback` AC6）应为 exempt，只有新增/变化的红才 hard-red。
 
 ### AC6 — 负控制
 1) **去掉新 id 赋值**（`git checkout -- codebuddy-sessions.ts` 回到未改版本）→ 判据文件 2 条红：`the persisted tool_use id is the live id (toolCallId/callId)` 与 `one callId is one id across page windows`（`tests 15 / pass 13 / fail 2`，exit 1）；恢复后 `pass 15 / fail 0`。变异 diff 即本任务 `+id: callId` / `+id: "<callId>:result"` 的 19 行。
@@ -99,6 +99,14 @@ RESULT row.id=01a26071-b854-7e1f-9009-7ba1dda77f60 callId=chatcmpl-tool-87a1d87f
 
 ### ADR-007 dark-axis
 该轴仍暗,理由:本任务只改一个既有 sessions 文件的工具行 id 字段与一个既有判据文件，无新目录/新 import 边，L_D/L_G 的正本 archguard 读数不在本任务交付面；静态门的实际读数已按上节以 develop A/B 记录。
+
+### 2026-12-12 续做轮 — suite 阻断解除（不重做实现）
+- 上轮 `exited-not-landed` 的真因是 suite **挂起**（240s silence watchdog），不是断言红：584 个文件里唯一没有 `.res` 的是 `server/modules/providers/tests/claude-resident-permissions.test.ts`（271s，"Promise resolution is still pending"）。该测试的真因（`8646ec7e0` 的 `assertSessionAccess` 对缺失 session 行 fail-closed + 陈旧 premise）已由兄弟任务落在 develop（`ed1654bff` / `d47911003` / `64b3c0f9e` / `30aef68d7` 系），本任务只需把 develop 合并进来。
+- 合并：`git merge --no-edit develop` → clean，merge commit `b4148e7da`；`git diff --stat develop...HEAD` 仍只有 2 个声明文件 / 112 insertions。
+- 上轮 13 个红文件逐个隔离复跑（`scripts/quay-rerun-failed.sh`）全绿：`architecture-ratchet`、`server-import-cycle-budget`、`cloudpit-goal-exit-gate`、`dsh-permission-bridge`、`dsh-real-app-acceptance`、`dsh-transcript-history`、`session-hosts-routes`、`lifecycle-mode`、`backgroundTaskLeaseSince`、`claude-peer-name-title-guard`、`claude-resident-addressable`、`claude-resident-idle`、`claude-resident-peer-name-refresh`（exit 0）；`claude-resident-permissions.test.ts` 单跑 2.6s exit 0。
+- 本任务判据复验（合并后）：`codebuddy-read-facets.test.ts` 2.6s passed=true；AC4 server 5 文件 `# tests 5 / # pass 5 / # fail 0`；vitest 3 文件 `3 passed / 20 tests passed`；`npm run typecheck` exit 0。
+- anti-drift：`ANTI-DRIFT OK — 2 actual file(s), all within declared Touches`。`verify-run`：`no-scoped-command-declared`（not-evaluated，符合预期）。
+- 结论：无需改代码；suite 可完成，分支仅含既有实现。真页 DoD 半条仍由下游判据任务补齐（同上节，不单方面放宽）。
 
 ## Touches
 
@@ -117,3 +125,8 @@ RESULT row.id=01a26071-b854-7e1f-9009-7ba1dda77f60 callId=chatcmpl-tool-87a1d87f
 - 未落地原因：step=suite: incomplete suite (584/584 files) — recovery unsupported for this suite entry (no --lane-count control): node; needs a code/config fix, see plugin/scripts/worker-fan-in.ts
 - run_id：wk-prod-anchor
 - session_id：e52c1d0e-6fa2-4523-81f1-0cdf283efd79
+
+**2026-12-12 续做轮 — 已解除**
+
+- 真因与处置见上节「2026-12-12 续做轮 — suite 阻断解除」：挂起文件的上游修复已在 develop，合并 `ce32dff35` 后隔离复跑全绿。
+- 当前分支 delta 未变（2 文件 / 112 行），AC 6/6 已勾，fan-in 可直接跑全量 suite。
