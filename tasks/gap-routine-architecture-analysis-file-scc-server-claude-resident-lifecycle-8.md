@@ -130,3 +130,16 @@ Split the handler TABLE (data) from the registry (behaviour) into a leaf module 
 - finding 仍成立：当前 develop 上 `claude-resident-outcome-registry.ts:49` → `claude-resident-outcome-handlers.ts`，`claude-resident-outcome-handlers.ts:56` → `claude-resident-outcome-registry.ts`（两侧均为 value import）。
 - 分支 `task/gap-routine-architecture-analysis-file-scc-server-claude-resident-lifecycle-8`：**4 ahead / 2726 behind**；6 文件；`git merge-tree HEAD develop` 报 **1 处冲突**。
 - 重发裁决：人类授权 `needs-human → todo`；worker 合并 develop 解冲突，按分支既有「修掉」处置（包内 SCC 归零）复跑 `server-import-cycle-budget` 与兄弟判据后走 fan-in。它与 voice-realtime connection 任务共享 `server/shared/tests/server-import-cycle-budget.test.ts`，按 Touches 互斥串行。
+
+### 本轮实跑（2026-12-12 continuation，merge develop 后）
+
+- merge：`git merge --no-edit develop` → 1 处冲突 `server/shared/tests/server-import-cycle-budget.test.ts`（两侧各新增一个 (k) 用例）；按语义并集保留两臂（claude lifecycle (k) + websocket (k)），commit `e05cc086a`。
+- `tsc --noEmit -p server/tsconfig.json` → exit 0
+- `oxlint`（6 个改动文件）→ exit 0
+- `server/shared/tests/server-import-cycle-budget.test.ts` + `claude-resident-outcome-registry.test.ts` + `claude-resident-lifecycle-outcome-registry.test.ts` + `claude-resident-control-queue.test.ts` + `provider-models.service.test.ts` → 59/59 pass；用例 (k) 打印 `files=18 intraPackageEdges=50 sccs=[[6 members]]`
+- `src/modules/chat/utils/tests/voiceLiveSegmenter.test.ts` → 29/29 pass（语料 `/data/home/yale/work/tc-verify/corpus/long/L4-nonstop.wav` 已存在；上轮 missing-corpus 红不复现）
+- `provider-models.service.test.ts` → pass（上轮 `[codex-models] model/list discovery empty-or-failed` 不复现）
+- `architecture-ratchet.test.ts` + `cloudpit-goal-exit-gate.test.ts` → 9/9 pass
+- `anti-drift-touches-check` → ANTI-DRIFT OK：6 actual files 全在 Touches 内
+- `task_check` → ok:true acTotal=2 acChecked=2 dodTotal=2 dodChecked=2
+- L_G file-graph (2026-12-12 continuation re-measure, `scanFileImportGraph`): files=18 intraPackageEdges=50 nonTrivialSccs=1 maxSccMembers=6 outcomeFilesInScc=0
