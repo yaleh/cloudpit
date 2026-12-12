@@ -49,7 +49,7 @@ codebuddy 2.190.0 的 Agent Teams 在 `TeamManager.isEnabled()` 中默认开启�
 - server/modules/providers/list/codebuddy/codebuddy.provider.ts
 - server/modules/providers/list/codebuddy/host/codebuddy-host-driver.ts (仅 launch env 传递)
 - server/modules/providers/provider.registry.ts (若构造需要 deps)
-- server/modules/providers/tests/codebuddy-resident-features.test.ts 或新增 codebuddy-agent-teams-gate.test.ts
+- server/modules/providers/tests/codebuddy-resident-features.test.ts
 - server/modules/providers/tests/fixtures/fake-codebuddy.mjs (若 fake 需要暴露 env)
 - server/shared/tests/architecture-ratchet.baseline.json (若需 RECORDED CHANGE)
 - scripts/suite-duration-baseline.tsv (若新增测试文件)
