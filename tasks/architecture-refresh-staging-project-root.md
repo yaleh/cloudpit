@@ -86,3 +86,11 @@ extra:
 - server/modules/architecture/tests/refreshJob.test.ts
 - .gitignore
 - tasks/architecture-refresh-staging-project-root.md
+
+## Blocker
+
+**2026-12-12T12:37:31.255Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: # fail 1
+- run_id：wk-prod-anchor
+- session_id：699f13a1-f923-46f8-b06c-0adffd9fd110
