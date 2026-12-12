@@ -57,8 +57,8 @@ Regroup the remaining top-level service files into the existing services/session
 - L_G server-import-cycle-budget: cycles=0 directorySccs=0 files=824 staticEdges=3304 dynamicEdges=6 nodes=124
 - L_G archguard: rootFiles=13 rootEntities=14 rootFanOut=120 rootFanIn=2
 
-**复跑命令（本任务 worktree，最终树 `bb83379c9`）**：
-- `./node_modules/.bin/tsx --tsconfig server/tsconfig.json --test server/shared/tests/server-import-cycle-budget.test.ts server/shared/tests/architecture-ratchet.test.ts` → 22/22 pass，目录级 `sccs=[]`、`[ac394] nodes=124`。
+**复跑命令（本任务 worktree）**：
+- `./node_modules/.bin/tsx --tsconfig server/tsconfig.json --test server/shared/tests/server-import-cycle-budget.test.ts server/shared/tests/architecture-ratchet.test.ts` → 22/22 pass，目录级 `sccs=[]`。
 - `./node_modules/.bin/tsc --noEmit -p server/tsconfig.json`、`-p tsconfig.json`、`-p scripts/tsconfig.json` → 均 exit 0。
 - `./node_modules/.bin/tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test --test-concurrency=8 server/modules/providers/tests/*.test.ts server/modules/providers/list/opencode/opencode-runtime.provider.test.js` → tests 1253 / pass 1246 / fail 0 / skipped 7（含搬家后全部 session/watcher/synchronizer/runtime 用例）。
 - archguard：`node /home/yale/.claude/plugins/npm-cache/node_modules/@yalehwang/archguard/dist/cli/index.js analyze --lang typescript --sources server --work-dir <外部> --diagrams package --format json` 后 `query --arch-dir <外部> --package-stats 2 --format json`；BEFORE 对 `git archive HEAD server` 的干净副本取，AFTER 对最终树取，读数见上。
@@ -75,6 +75,7 @@ Regroup the remaining top-level service files into the existing services/session
 - `server/modules/providers/index.ts`
 - `server/modules/providers/provider.routes.ts`
 - `server/modules/providers/list/claude/claude-sessions.provider.ts`
+- `server/modules/providers/list/claude/sessions/transcript.ts`
 - `server/modules/providers/services/provider-runtime.service.ts`
 - `server/modules/providers/services/sessions/index.ts`
 - `server/modules/providers/services/sessions/sessions.service.ts` (new)
