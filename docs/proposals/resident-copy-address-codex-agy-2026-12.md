@@ -1,9 +1,9 @@
-# Codex / agy 会话的「复制地址」：今天的事实与正确的实现路径
+# 跨 provider 会话的「复制地址」：统一产品语义与实现路径
 
-- 状态：proposal（取证 + 设计；不含代码改动）
-- 日期：2026-12-09
+- 状态：**设计已裁定，待任务落地**（原始取证保留；2026-12-12 更新统一 UI/后端契约与 CodeBuddy 读数）
+- 日期：2026-12-09；最近更新：2026-12-12
 - 关联：`docs/proposals/claude-resident-sessions.md`（§12 身份与寻址、§15.2 会话菜单）、`docs/proposals/multi-agent-collaboration-comparison-2026-12.md`（§2.1 实测、§5 无法作数）、`docs/proposals/agy-provider-integration.md`
-- 取证方式：静态读码 + 本机数据库/文件系统只读读数。**没有**让第二个 runtime 真的向 App 托管的 Codex/agy 会话投递过消息，也没有改任何产品代码。
+- 取证方式：静态读码 + 本机数据库/文件系统只读读数；agy 独立会话投递与 CodeBuddy Agent Teams 忙/闲投递另有真实运行时读数。Codex 对 App 托管会话的真实跨会话投递仍由落地任务验收，不能用 resume 代替。
 
 > 术语沿用 `claude-session-activity-dock.md` 的分级：**实测**＝真的运行了命令并读到输出；**读二进制**＝只读提取字符串/结构；**推断**＝由结构推出，未验证；**无法作数**＝没取到读数，不能当证据用。
 
@@ -11,17 +11,19 @@
 
 ## 0. 直接回答
 
-**Codex / agy 今天没有「可立即投递的地址」；它们有的是「可 resume 的原生会话 id」。这两件事在 Claude 上恰好重合（Claude 的 `peerName` 是进程注册名），在 Codex / agy 上不重合。**
+裁定后的产品语义只有一个：**“地址”是另一个执行上下文可以实际投递消息的目标，不是 app session ID，也不是只能 resume/load 的 provider native ID。**
 
-因此正确的实现不是「给 Codex/agy 也填一个 `peerName`」，而是三件分开的事：
+据此统一为：
 
-1. **措辞**：侧栏那一项今天已是 `provider_session_id`，对 Codex 它叫 *thread id*、对 agy 叫 *conversation id*，**不是** Claude 语义下的 address。名字必须按 provider 说清是什么。
-2. **出处判别**：`/sessions/:id/provider-id` 今天只回答「字符串非空」，不回答「这是 provider 自己声明的，还是 App 自己的 id / 迁移回填的」。复制地址的可用性必须由后者决定。
-3. **活地址仍然只有 Claude**：常驻面板里那一格地址对 Codex/agy 是空的，这是**对的**，不是 bug——它是 `peerName`，只有 Claude 的 driver 写过 `sink.identity`。要让它显示，得先取到入站读数，而不是先改 UI。
+1. 顶部 resident popup 与侧栏菜单都叫 **「复制地址」**，并复制后端返回的同一个 address object 的 display/copy value。
+2. 普通菜单删除 `Provider session ID` 项；app ID、provider native ID、live peer name 等完整列表只在诊断面板中保留，并标明 kind/source/scope。
+3. 后端返回统一地址对象；没有经过真实投递验证的 provider 返回 unavailable，而不是用 native ID 填空。
+4. `peerName` 保持 Claude live-process identity；provider 中立层在它之上建模，不扩宽旧字段含义。
+5. CodeBuddy native ID 只支持 load/resume；它的真实 queue/wake 只存在于 Agent Teams 的 `teamName/memberName` scope，不能拿 native ID 冒充地址。
 
 ---
 
-## 1. 现状读数：App 里有两个不同的「地址」
+## 1. 现状读数：App 里有两个曾被混称为「地址」的身份
 
 | | 字段 | 存在哪 | 谁写 | 何时有值 | 语义 |
 |---|---|---|---|---|---|
@@ -55,7 +57,7 @@ const address = binding?.peerName ?? '';
 
 ---
 
-## 2. 三个 provider 的「地址」到底是什么
+## 2. 四个 provider 的身份与投递原语到底是什么
 
 ### 2.1 Claude：读回来的进程注册名（唯一真正的活地址）
 
@@ -91,7 +93,13 @@ conversation id 就是 `~/.gemini/antigravity-cli/brain/<id>/` 的目录名；`a
 | 相等但目录不存在 | **2** | 占位行：`jsonl_path` 为空，从未真正跑过 |
 | 不等且目录不存在 | **0** | — |
 
-也就是说：**对 agy，「等于 app id」不等于「回填的假 id」**——它常常是真正的 conversation id。判据只能是「磁盘上有这个对象」，不能是字符串比较。这一点直接决定了 §4 档 B 的判据，也否掉了「用 id 是否等于 session_id 判真伪」的朴素做法。
+也就是说：**对 agy，「等于 app id」不等于「回填的假 id」**——它常常是真正的 conversation id。判据只能是 provider provenance/磁盘对象/真实投递证据，不能是字符串比较；但磁盘存在仍只证明 native identity，不能单独证明可投递。
+
+### 2.4 CodeBuddy：native session ID 与 team member address 是两种对象
+
+真实 CodeBuddy 2.190.0 读数把两者分得很清楚：第二个 ACP PID 可以 `session/load`/`session/resume` 同一 native ID；但普通 ACP 没有 queue RPC，忙时第二条 `session/prompt` 不进入下一轮，空闲 6 秒也没有自发 frame。因此 native ID 是恢复键，不是消息地址。
+
+开启 Agent Teams 后，`SendMessage` 可以按同一 team 的成员名投递。真实实验中，busy message 在 receiver 当前 turn 完成后才出现；receiver 进入 `activity: idle` 后，第二条 message 使其切到 `starting/working` 并产生新 task ID。这个地址的正确 scope 是 `teamName/memberName`，生命周期随 team，不适用于任意顶层 CodeBuddy 会话。Cloudpit 当前默认关闭该实验能力，因为尚未消费 teammate 事件与 wake turn。
 
 ---
 
@@ -99,9 +107,10 @@ conversation id 就是 `~/.gemini/antigravity-cli/brain/<id>/` 的目录名；`a
 
 ### 3.1 作数
 
-- **agy 裸 conversation id 可点对点投递**（`multi-agent-collaboration-comparison-2026-12.md` §2.1，2026-12-09 实测，双向）：`send_message{Recipient}` 直接填裸 id，不需要 swarm、不需要父子、不需要 `@children`；接收侧落成一条入站步。这是三家之中**唯一**一条「按 id 投递」的运行时读数。
-- **Codex thread id 跨 app-server 进程可 resume**（capabilities 的 E1/E6 注释；能力表 `addressable: true`）。
+- **agy 裸 conversation id 可点对点投递**（`multi-agent-collaboration-comparison-2026-12.md` §2.1，2026-12-09 实测，双向）：`send_message{Recipient}` 直接填裸 id，不需要 swarm、不需要父子、不需要 `@children`；接收侧落成一条入站步。
+- **Codex thread id 跨 app-server 进程可 resume**（capabilities 的 E1/E6 注释）。这只证明恢复；能力表若因此写 `addressable: true`，必须在统一地址任务中纠正或重定义。
 - **Claude 的地址是读回来的**，且 `null` 不猜。
+- **CodeBuddy team member 可忙时排队、空闲唤醒**（2026-12-12 真实 2.190.0），但它是 team-scoped name，不是 native session ID。
 
 ### 3.2 无法作数（不得写成结论）
 
@@ -110,7 +119,7 @@ conversation id 就是 `~/.gemini/antigravity-cli/brain/<id>/` 的目录名；`a
 | agy 消息投到**本 App 托管的 ACP 进程**，App 能不能看见 | **无法作数，且有反向线索**：`agy-host-driver.provider.ts:511` `const active = this.activeTurns.get(...)`; `:512` `if (!active?.writer) { return; }` —— 没有活跃 writer 的 `session/update` 被**丢弃**。空闲会话收到入站消息，恰是「没有 writer」的情形 |
 | Codex 同一活线程能否被另一个 runtime 追加一轮 | **无法作数**（§5-2/5-6 同类） |
 | Codex/agy 的名字（非 UUID）能否被 `send_message` / `queue --thread` 接受 | **无法作数**；Codex 的 `name` 非空仅 18/565 |
-| 三个 provider 的地址语义是否等价 | **不等价**，且 §2 已给出结构差异；等价是一个待测命题，不是前提 |
+| 四个 provider 的地址语义是否等价 | **不等价**，且 §2 已给出结构差异；统一对象必须保留 kind/scope/lifetime，不能假设等价 |
 
 ### 3.3 实测的数据面覆盖（决定「复制出来是不是空」）
 
@@ -122,73 +131,66 @@ conversation id 就是 `~/.gemini/antigravity-cli/brain/<id>/` 的目录名；`a
 
 ---
 
-## 4. 实现路径：四档，按「先取证、后改 UI」排序
+## 4. 已裁定的统一契约
 
-### 档 A — 只改措辞（零服务端风险）
+### 4.1 后端返回 address object，不让前端猜
 
-- `src/modules/sidebar/hooks/useProviderSessionIdCopy.ts`：`copyLabel` 由 `Copy ${providerLabel} session ID` 改为按 provider 命名：
-  - claude → `Copy Claude session ID`（或直接让位于档 C 的地址项）
-  - codex → `Copy Codex thread ID`
-  - agy → `Copy Antigravity conversation ID`
-- 同时保留 `copyState`/重试逻辑不动：它已经把「取不到 → 报错并可重试」做完了。
-- 判据：`src/modules/sidebar/tests/` 下一条断言标签随 provider 变化的测试；无需 UI 浏览器验证（纯文案）。
-
-**这一档就能消掉今天最大的误导**：用户看到 `Copy Codex session ID` 会以为它能被另一个 agent 用；看到 `thread ID` 才知道该喂给 `codex queue --thread`。
-
-### 档 B — `/provider-id` 回答「出处」（服务端小改，是档 C 的前置）
-
-`provider.routes.ts:987` 的响应加两个字段：
+后端为每个会话解析一个 provider-neutral object；字段名可在实现任务中收敛，但语义至少包含：
 
 ```ts
-{ sessionId: string, native: boolean, nativeKind: 'thread' | 'conversation' | 'session' | null }
+type SessionAddress = {
+  available: boolean;
+  value: string | null;
+  display: string | null;
+  kind: 'claude-peer' | 'codex-thread' | 'agy-conversation' | 'codebuddy-team-member' | null;
+  scope: 'process' | 'conversation' | 'team' | null;
+  source: 'provider-live' | 'provider-native' | null;
+  measured: boolean;
+  unavailableReason?: string;
+};
 ```
 
-- `native` 的判据**必须是「provider 声明过 / 磁盘上有对象」**，不是「字符串非空、也不是不等于 app id」：
-  - codex：存在 `~/.codex/sessions/**` 的 rollout 或 `~/.cloudcli/codex-resident-transcripts/<id>.jsonl`；
-  - agy：存在 `brain/<id>/`（`resolveAgyTranscriptPath` 已有现成解析器，`agy-summaries-db.ts:67`）；
-  - claude：存在进程注册表记录或转录。
-- 缺 `native` 时前端沿用今天的 `providerSessionId unavailable` 分支，不新增状态机。
-- 判据（`sessions.service.test.ts` 已有同类夹具）：三条腿——真 id → `native:true`；迁移回填但无对象 → `native:false`；占位行（`codex-resident-injection`）→ `native:false`。
-- 备选：用 `sessions.provider_session_id` 的**写入来源**（`session-binding.service.ts` 的「run discovered」vs 迁移回填）建一个布尔列，比每次请求做磁盘探测便宜；但需要迁移，且「声明过但文件已删」会退化。建议先用探测，探测是当前唯一的真相源。
+`kind` 不是一份永远封闭的枚举示例；真正不可放宽的是 `available`：只有真实跨执行上下文投递通过时才为 true。`session/load`、`resume`、磁盘对象存在和字符串非空都不能单独把它翻成 true。
 
-### 档 C — 让常驻面板那一格对 Codex/agy 也有内容（**前置是档 D 的读数**）
+完整身份列表另由 diagnostics 返回，至少列 app session ID、provider native ID、live peer name、host/binding ID，以及每项的来源和用途。diagnostics 可以复制这些值，但不得把它们都叫 address。
 
-现在面板读 `peerName`。**不要**为此让 Codex/agy 的 driver 去调 `sink.identity`：那等于宣称「这个进程答这个名字」，而 §3.2 第一行没有读数支撑，agy 甚至有一条反向线索。真要显示，只有一种诚实写法：
+### 4.2 两个普通入口统一成一个动作
 
-- 面板新增第二行，标签与来源都不同：`原生会话 id`（不是 `地址`），值取 `binding.providerSessionId ?? row.provider_session_id`；
-- 为此需在 `bindSession`/`openHost` 时把会话行的 `provider_session_id` 种进绑定（`createBinding` 今天写死 `null`，`:1228`），或让面板走 `/provider-id`；
-- 且**必须**带一句「这不是活地址」的说明，否则就是 Claude 那条 yale 裁定的反面（「我不指望用这个 derived 收发消息」——占位/派生值永远不得作为地址）。
+- resident popup panel 与 sidebar menu 都显示 **Copy address / 复制地址**。
+- 两处读取同一个 address object，复制同一个 `value`，共用 loading/success/error/unavailable 状态。
+- 普通菜单删除 `Provider session ID`；native ID 不再作为第二个相似动作与地址并列。
+- address unavailable 时不回退复制 native ID。可以禁用并给出简短原因；诊断入口仍能找到完整 ID。
 
-**建议：档 C 推迟，直到档 D 取到 agy 入站读数。** 否则面板会同时展示一个「地址」和一个「像地址但投不进去的 id」，正是这轮要避免的混淆。
+### 4.3 provider 适配规则
 
-### 档 D — 取两个读数，决定要不要做「真正的 address」
-
-1. **agy 入站**：向本 App 托管、且**空闲**（无 writer）的 agy 会话发一条 `send_message`，看 (a) ACP 进程是否收到 `session/update`，(b) 是否被 `agy-host-driver.provider.ts:512` 丢掉，(c) 下一次有 writer 的回合能否补上。这条读数决定 `addressable` 对 agy 该是 `true` 还是继续 `false`——注意能力表今天写的是 `addressable: false, // unmeasured ⇒ false`（`provider-capabilities.service.ts:385`），而 §2.1 已证明 agy **在 CLI 侧**可寻址，两者不矛盾但必须写清是哪个口径。
-2. **Codex 活线程**：第二个 app-server 进程 `queue --thread <活着 threadId>`，看是否被原进程接受。
-
-若两条都成立，才做：
-
-- `mcp-resolve-target.ts` 增加一个**精确**层（provider 原生 id → 会话），排在现有 5 层之前；写操作沿用 AC-333 的 `exact_target_required`，地址层天生精确，不进模糊尾；
-- `session_send` 接受该地址；
-- `addressable` 重新定义为 provider 中立（类型注释本来就是中立的：`cli-session.ts` ~592「The process has a stable address another session can send a message to」），但**必须带上各自的口径与测量日期**，不允许 Codex 的「跨进程 resume」与 agy 的「点对点投递」共用一个 `true`。
+- **Claude**：继续读取并校验 live `peerName`；它是 process-scoped address，失活后不可继续发布。
+- **agy**：conversation ID 已有独立会话点对点实测，但 Cloudpit resident 空闲入站仍需端到端证明；证明前 App surface 返回 unavailable。
+- **Codex**：必须通过真实 `session_send`/native queue 投到 App 托管目标并由目标消费；resume 读数不算。落地任务把这一条列为硬 AC。
+- **CodeBuddy**：普通 native ID 返回 unavailable。只有 Cloudpit 正式接入 Agent Teams 生命周期后，才可另发 `teamName/memberName` 的 team-scoped address；不得把这一 scoped 能力投影成顶层 session address。
 
 ---
 
-## 5. 不要做的四件事
+## 5. 不要做的五件事
 
-1. **不要给 Codex/agy 的绑定填 `peerName`**。它是「进程此刻答这个名字」，Codex/agy 没有这个读数；一旦填了，`ResidentStatusBar` 的 `[data-resident-copy]` 会对一个投不进去的字符串亮起来。
-2. **不要用 `provider_session_id` 非空当「有地址」**。8425 行 0 空，但其中有迁移回填、占位行、旧夹具（§3.3）。
-3. **不要用「等于 app id」判真伪**。对 agy 它是**常见且正确**的形态（33/45）。
-4. **不要复用 `addressable` 而不重定义**。它今天**没有任何读者**（实测 grep：`server/` 与 `src/` 中除能力表与注释外无运行时读取），所以改它零风险——但也意味着它一旦成为新 UI 的门，就必须同时写下两个 provider 各自的测量口径。
+1. **不要给 Codex/agy/CodeBuddy 的绑定伪造 `peerName`**。旧字段仍表示「这个 live process 此刻答这个名字」。
+2. **不要用 `provider_session_id` 非空当「有地址」**。8425 行 0 空，但其中有迁移回填、占位行、旧夹具；CodeBuddy 又证明 native ID 可恢复而不可投递。
+3. **不要用「等于 app id」判真伪**。对 agy 它是常见且正确的形态（33/45）。
+4. **不要让顶部与侧栏各自解析地址**。两个入口一旦读取不同字段，就会再次产生「同名按钮复制不同对象」。
+5. **不要复用 `addressable` 而不重定义**。它成为 UI/API gate 时必须只表示可投递，并随 provider 写下 scope、版本、测量日期和负臂。
 
 ---
 
-## 6. 建议顺序与需要裁定的问题
+## 6. 落地顺序与验收
 
-顺序：**档 A（措辞）→ 档 B（出处判别）→ 档 D 两条读数 → 再决定 C / 是否进 MCP 解析器**。
+该方案已裁定，无需再决定“地址还是 resume ID”：普通入口只复制地址，IDs 进 diagnostics。
 
-需要人裁定：
+建议顺序：
 
-1. **产品口径**：对 Codex/agy，菜单里要的是「复制一个能投递的地址」，还是「复制一个能被 CLI resume 的原生 id」？前者今天取不到读数，后者今天已能复制（只是名字不对）。
-2. **`peerName` 是否维持 Claude 专属**。本稿建议维持；若要扩展，扩展的应是一个新字段（如 `nativeId` + `nativeKind`），而不是把 `peerName` 的含义放宽。
-3. **档 C 是否现在就做**。本稿建议推迟到档 D 之后：先证明投得进去，再在界面上叫它地址。
+1. 定义统一 address/diagnostic identity types 与后端 resolver；先写 Claude 正臂和 resume-only 负臂。
+2. 让顶部与侧栏消费同一个对象，删除普通 `Provider session ID` 菜单项。
+3. 补 Codex 真实投递闭环；只有 target 实际消费才把其地址置为 available。
+4. 补 agy 的 App-hosted idle inbound 闭环，不能只引用裸 CLI 双向实验。
+5. CodeBuddy 保持普通 session address unavailable；Agent Teams 走独立接入任务，不阻塞统一 UI。
+6. diagnostics 展示完整 ID 列表，并验证它不会改变普通 copy action。
+
+UI Definition of Done 需同时包含真实 MCP 浏览器操作截图与可用场景运行器报告。协议 Definition of Done 至少包含：第二执行上下文投递、busy ordering、idle wake 或明确不支持、错误 target、进程重启/地址失效，以及“native resume ID 不会被误发布”的负臂。

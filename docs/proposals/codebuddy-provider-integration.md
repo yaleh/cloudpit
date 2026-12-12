@@ -1,6 +1,6 @@
 # codebuddy 集成调查与方案 — 只读实测（2026-12-10）
 
-状态：**调查与提案**，未改动任何仓库代码。本文按 `docs/coding-agent-integration-guide.md` 的十步路径组织，
+状态：**调查、已落地读数与后续提案**。初稿未改动仓库代码；§11 记录随后已落地的契约与真实 App 读数，§11.7 补记 2026-12-12 的跨会话消息原语实验。本文按 `docs/coding-agent-integration-guide.md` 的十步路径组织，
 结构对齐 `docs/proposals/agy-provider-integration.md`。每条结论标注三档：
 
 - **measured**：在本机真实 `codebuddy` 上执行过，读数逐字记录，附来源命令与探针日志路径；
@@ -627,7 +627,7 @@ resident driver is incomplete”，沉默丢帧不算 working。
   “分叉会话” 对 codebuddy 不出现。**但 fail closed 不等于不记录**：CLI 的 `--fork-session` 实测可用（§3.1），
   若将来开 per-run，这里是唯一入口，不要因为“ACP 没有”而当成产品没能力。
 - **自定义模型 / 自定义端点**：目录自有，`set_model` 不校验，每模型绑定了 `maxInputTokens`/`effortOptions`。
-- **地址化（addressable）/ 后台任务 / 排队输入撤回 / remote control**：全无读数。
+- **任意顶层会话地址化 / 后台任务 / 排队输入撤回 / remote control**：普通 ACP 路径没有这些原语；后续 §11.7 已测出 Agent Teams 有独立的 team-scoped mailbox，不能据此把 native session ID 标成地址。
 - **第二个控制面**（`sessions/<pid>.json` 里的本地 HTTP `url`）：存在但未探测，本方案不依赖。
 - **`supportsFiles`**：图片接 `type:"image"` 这一种 block 已证明；文件/资源类 block 仍**未测**，
   所以附件能力继续 `false`（不让图片通就当文件通）。
@@ -898,3 +898,54 @@ CODEBUDDY_ACCEPTANCE=1 npx tsx --tsconfig server/tsconfig.json --test \
 
 没有 `CODEBUDDY_ACCEPTANCE=1` 或未登录时，真实 app 那一条 arm 以
 `not-evaluated (待外部): <原因>` 跳过；capability/route/prerequisite 三条仍会执行。
+
+### 11.7 跨会话发送、消息队列与空闲唤醒（2026-12-12，真实 CodeBuddy 2.190.0）
+
+本节纠正一个能力词汇问题：§11.6 证明 native session ID 能被另一进程 `session/load`，只说明**可恢复**，不说明它是另一个会话可投递的**地址**。以下实验均在复制有效凭据的隔离 HOME、临时 cwd 和真实 `codebuddy --acp` 上运行。
+
+#### 普通 ACP 会话：可恢复，不可按 native ID 发消息
+
+命令：
+
+```bash
+CODEBUDDY_RESIDENT_FEATURES_REAL=1 npx tsx --tsconfig server/tsconfig.json --test \
+  server/modules/providers/tests/codebuddy-resident-features.test.ts
+```
+
+9/9 通过，关键读数：
+
+- 第二个 PID 对同一 native session 执行 `session/load`，回放 9 帧并读到第一轮 nonce；`session/resume` 也成功。
+- 会话完成后空闲 6 秒，没有任何 method frame 或 `session/update`，因此普通 resident 会话不会无事件自唤醒。
+- 第一条 prompt 执行 `sleep 10` 时并发第二条 `session/prompt`：第二条返回 `end_turn`，但没有 `userMessageId`，忙窗口内也没有第二条 nonce；它没有进入下一轮队列。
+- `session/steer` 存在，但只改变当前活跃 turn，不是空闲跨会话投递。
+- `session/get_message_queue`、`session/enqueue_message`、`session/remove_queue_item`、后台任务、停止任务与 remote-control 候选方法全部返回 `-32601`。
+
+所以普通 CodeBuddy native session ID 不能发布为 Cloudpit 的 `address`；能力表若用 `addressable` 表示“可被另一执行上下文投递”，这里必须是 false。恢复能力应由独立字段表达。
+
+#### Agent Teams：team-scoped mailbox 实测有忙时排队和空闲唤醒
+
+开启 `CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS=1` 后，用 `TeamCreate` 创建隔离 team，spawn 名为 `receiver` 的 detached teammate。实验发送两个唯一 nonce：
+
+| 时间（UTC） | 事件 |
+| --- | --- |
+| 08:12:35.664 | `receiver` 为 `running/working`，初始 task ID `agent-f603…` |
+| 08:12:39.585 | leader 的 `SendMessage` 把 `CB_BUSY_MXK4ZQBY` 写入 receiver inbox |
+| 08:12:40.325–52.329 | receiver 执行 `sleep 12` |
+| 08:12:52.343 | sleep 结束后，busy nonce 才作为 receiver 的下一段输入出现 |
+| 08:12:54.877 | receiver 精确回执 busy nonce |
+| 08:12:58.992 | receiver 进入 `completed/idle` |
+| 08:13:08.701 | leader 向 idle receiver 发送 `CB_IDLE_MXK4ZQBY` |
+| 08:13:08.702–.703 | receiver 从 `starting` 进入 `running/working`，task ID 变为 `agent-6ba3…` |
+| 08:13:11.158 | 新 turn 精确回执 idle nonce |
+| 08:13:20.159 | `shutdown_request` 使成员进入 `terminated/idle` |
+
+ACP 同时给出 17 条 `codebuddy.ai/teamUpdate` 与 109 条 `codebuddy.ai/memberEvent`，因此这不是模型自述：状态切换、inbox 投递和两个不同 task ID 都来自协议事件。
+
+边界同样明确：
+
+- `SendMessage` 的 recipient 是同一 team 中的**成员名**，不是 UUID，也不是任意顶层 CodeBuddy 会话。
+- 忙时队列是内部 inbox；ACP 没有查询、撤回或重排它的 RPC。
+- 空闲唤醒需要一条 team message；没有消息时普通会话不会自己启动 turn。
+- `A2ASendMessage` 是另一套面向已配置远端 A2A agent 的异步任务协议；本机没有可用 A2A agent，本轮未做真实投递，不能算作本地 session addressing。
+
+Cloudpit 当前默认把 `CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS` 钉为 `0`，只有显式 `CLOUDPIT_CODEBUDDY_AGENT_TEAMS=1` 才打开。原因不是上游原语不存在，而是 Cloudpit 尚未把 `teamUpdate`、`memberEvent`、teammate transcript ownership 与 wake turn 纳入对象模型。正式接入前，普通菜单不得把 CodeBuddy native ID 暴露为“复制地址”；若以后支持 Teams，应发布带 scope/lifetime 的 team member 地址对象，例如 `teamName/memberName`。
