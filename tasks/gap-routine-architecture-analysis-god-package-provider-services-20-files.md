@@ -105,3 +105,13 @@ Regroup the remaining top-level service files into the existing services/session
 - `server/modules/providers/tests/sessions.service.test.ts`
 - `server/shared/tests/architecture-ratchet.baseline.json`
 - `tasks/gap-routine-architecture-analysis-god-package-provider-services-20-files.md`
+
+## Blocker
+
+**2026-12-12T16:51:55.549Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=merge-develop: Auto-merging server/shared/tests/architecture-ratchet.baseline.json
+CONFLICT (content): Merge conflict in server/shared/tests/architecture-ratchet.baseline.json
+Automatic merge failed; fix conflicts and then commit the result.
+- run_id：wk-prod-anchor
+- session_id：ccdffc61-c6c1-460a-bb16-ab3c7920fa49

@@ -172,6 +172,21 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   // the sanctioned extraction shape. The directory arm rises 106 -> 107; the
   // utils line count is untouched.
   'modules/providers/list/claude/transcript',
+  // THIRTIETH RECORDED CHANGE (2026-12-13,
+  // gap-routine-architecture-analysis-god-package-provider-claude-50-entities):
+  // the Claude runtime, sessions and host-driver facets moved out of the
+  // `modules/providers/list/claude` package root into these three subpackages,
+  // each behind an index.ts barrel (root direct files 19 -> 19 compatibility
+  // shims, entities 50 -> 7). Added here and to
+  // cloudpit-goal-exit-gate.baseline.json together, exactly as the
+  // recorded-change contract requires. Edges run root -> each subpackage,
+  // `host-driver/` -> runtime/lifecycle/transcript, `sessions/` -> lifecycle;
+  // no subpackage imports the root back, so the directory graph stays acyclic,
+  // `sccs=[]` and every AC-394 cycle group are untouched. `utilsLineCount` is
+  // unchanged.
+  'modules/providers/list/claude/runtime',
+  'modules/providers/list/claude/sessions',
+  'modules/providers/list/claude/host-driver',
   // FIFTH RECORDED CHANGE (2026-11-06,
   // gap-routine-architecture-analysis-god-package-server-codex): the codex
   // provider god-package was split into three subpackages
