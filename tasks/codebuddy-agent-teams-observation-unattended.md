@@ -135,3 +135,11 @@ Phase 1 做观测与归属，Phase 2 做 unattended turn。Phase 1 必须复用�
 - server/modules/providers/tests/helpers/fake-codebuddy-executable.ts (if needed)
 - server/shared/tests/architecture-ratchet.baseline.json (if needed)
 - scripts/suite-duration-baseline.tsv (if new test file)
+
+## Blocker
+
+**2026-12-12T09:14:59.565Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：AC 未全勾（checked 11/12，剩余未勾 1）——续做只需验证并勾选 AC
+- run_id：wk-prod-anchor
+- session_id：be5b89d5-890f-4aef-a495-96585504e94b
