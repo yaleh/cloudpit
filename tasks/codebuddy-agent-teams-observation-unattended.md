@@ -80,6 +80,7 @@ Phase 1 做观测与归属，Phase 2 做 unattended turn。Phase 1 必须复用�
 
 - tasks/codebuddy-agent-teams-observation-unattended.md (self)
 - server/modules/providers/list/codebuddy/acp/codebuddy-acp-normalize.ts
+- server/modules/providers/list/codebuddy/acp/codebuddy-team-protocol.ts (new: pure measured team/turn readers)
 - server/modules/providers/list/codebuddy/host/codebuddy-host-driver.ts
 - server/modules/providers/list/codebuddy/host/codebuddy-host-session-state.ts
 - server/modules/providers/list/codebuddy/acp/codebuddy-permission-bridge.ts
@@ -88,6 +89,7 @@ Phase 1 做观测与归属，Phase 2 做 unattended turn。Phase 1 必须复用�
 - server/modules/providers/services/provider-capabilities.service.ts
 - server/modules/session-hosts/session-host-manager.service.ts (仅当 port type/seam 变化)
 - server/shared/types/chatMessages.ts
+- server/shared/types/provider-launch.ts (SubagentInfo.color)
 - server/shared/types/cli-session.ts
 - server/shared/types/interfaces.ts (仅当需要新 sink/read)
 - src/shared/types/chatMessages.ts (mirror if needed)
@@ -95,6 +97,7 @@ Phase 1 做观测与归属，Phase 2 做 unattended turn。Phase 1 必须复用�
 - src/modules/chat/transcript/MessageComponent.tsx
 - src/modules/chat-session/hooks/useChatMessages.ts
 - server/modules/providers/tests/codebuddy-agent-teams.test.ts (new) 或既有 codebuddy-resident-features.test.ts
+- server/modules/providers/tests/codebuddy-frontend.test.ts
 - server/modules/providers/tests/fixtures/fake-codebuddy.mjs
 - server/modules/providers/tests/helpers/fake-codebuddy-executable.ts (if needed)
 - server/shared/tests/architecture-ratchet.baseline.json (if needed)
