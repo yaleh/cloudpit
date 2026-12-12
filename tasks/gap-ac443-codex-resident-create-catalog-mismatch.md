@@ -205,14 +205,6 @@ The first fan-in suite run reddened only `server/shared/tests/architecture-ratch
 
 final tree 复跑读数：AC1 `npx playwright test e2e/codex-resident-ui.spec.ts` → exit 0，`4 passed (22.0s)`、0 failed；AC3 `npx vitest run src/modules/chat/tests/composerNewSessionSelection.test.tsx` → exit 0，7 passed；AC5 `npx vitest run ...chatProviderModels.test.ts ...composerNewSessionSelection.test.tsx` → 18 passed，`npm run typecheck` → exit 0；AC4 grep 零命中；AC6 `ANTI-DRIFT OK ... 6 actual file(s)`，diff 6 文件全在 Touches。ratchet 隔离复跑 6/6 green。developed 先进 13 提交后再 merge 一次，worktree clean 且 develop 为 HEAD 祖先（ff-able）。
 
-## Blocker
-
-**2026-12-12T04:06:56.309Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - src/modules/chat/tests/voiceEntryNewSessionSelection.test.tsx: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=src/modules/chat/tests/voiceEntryNewSessionSelection.test.tsx,src/modules/chat/tests/voiceEntryNewSessionSelection.test.tsx changed=-]
-- run_id：wk-prod-anchor
-- session_id：ac08ae16-98fb-4238-a284-699b3f399013
-
 ## 复验记录（2026-12-12，第三轮：suite 红根因与修正）
 
 - 上一轮 suite 红的逐字读数：`src/modules/chat/tests/voiceEntryNewSessionSelection.test.tsx` → `AssertionError: Expected values to be strictly equal: + 'claude-sonnet-4-5' - 'v4.1flash'`，行 `assert.equal(state.createSessionPayloads[0].model, 'v4.1flash')`（test: `the Live Voice entry carries an agy gateway profile binding on allocation`）。
