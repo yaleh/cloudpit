@@ -586,7 +586,8 @@ const CONTENT_COLUMN = `${PANE} > div:last-child`;
  * being discriminated. Read from the seeded file rather than assumed, so the clock
  * and the fixture cannot drift apart.
  */
-const seededTranscriptEndsAt = () => {
+/** The seeded transcript's own records, parsed once per read for the two readers below. */
+const readSeededTranscript = () => {
   const seeded = path.join(
     process.env.QUAY_E2E_DATA_DIR!,
     '.claude',
@@ -594,9 +595,22 @@ const seededTranscriptEndsAt = () => {
     'transcript-follow-workspace',
     `${SESSION_ID}.jsonl`,
   );
-  const records = fs.readFileSync(seeded, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+  return fs.readFileSync(seeded, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+};
+
+const seededTranscriptEndsAt = () => {
+  const records = readSeededTranscript();
   return Math.max(...records.map((record) => Date.parse(record.timestamp)).filter(Number.isFinite));
 };
+
+/**
+ * How many message rows the seeded transcript carries, read from the same file the pane reads.
+ *
+ * The negative control below needs the whole: the older page the wheel asks for is the rest of
+ * this transcript, so "nothing older is left" is a statement about this count, not about a page.
+ */
+const seededTranscriptRowCount = () =>
+  readSeededTranscript().filter((record) => record.type === 'user' || record.type === 'assistant').length;
 
 type PaneFixture = {
   scrollHeight: number;
@@ -616,9 +630,9 @@ type PaneFixture = {
  * and whether the transcript has an older page left.
  *
  * The rows are the outermost elements carrying a timestamp — the lazy row wrapper —
- * so a row is one element here whether or not its content is mounted. The pagination
- * banner is matched on the string the app renders rather than on a class, and it is
- * the same string the criterion's precondition names.
+ * so a row is one element here whether or not its content is mounted. The older-page
+ * control is read from the pane's own marker attribute rather than from the copy it
+ * renders, so a change of wording or locale cannot make this reading lie.
  */
 const readFixture = (page: Page) =>
   page.evaluate(() => {
@@ -632,7 +646,7 @@ const readFixture = (page: Page) =>
       gap: pane.scrollHeight - pane.scrollTop - pane.clientHeight,
       rows: pane.querySelectorAll('.chat-message').length,
       firstStamp: rows[0]?.getAttribute('data-message-timestamp') ?? null,
-      hasMore: (pane.textContent ?? '').includes('Scroll up to load more'),
+      hasMore: pane.querySelector('[data-has-older-page]') !== null,
     };
   });
 
@@ -2644,6 +2658,20 @@ test.describe('transcript follow in a real browser', () => {
       Date.parse(prepended.firstStamp!),
       'the rows that arrived must be older than the ones that were there',
     ).toBeLessThan(Date.parse(originalFirst!));
+
+    // ── the negative control: the older page was the rest of the transcript, so the marker is gone ──
+    // If `hasMore` were simply always true, the two readings below would be identical and the
+    // green above would prove nothing. They are not: the whole seed is now loaded, and the pane
+    // has stopped offering an older page.
+    const afterPrepend = await readFixture(page);
+    expect(
+      afterPrepend.rows,
+      `the prepend must exhaust the transcript (${fixture.rows} → ${afterPrepend.rows} of ${seededTranscriptRowCount()} seeded rows)`,
+    ).toBe(seededTranscriptRowCount());
+    expect(
+      afterPrepend.hasMore,
+      'the older-page marker must disappear once nothing older is left, or the instrument reads "more" unconditionally',
+    ).toBe(false);
     const gestureReadings = await readInstruments(page);
     expect(
       gestureReadings.__scrollInputs.some((event) => event.type === 'wheel'),

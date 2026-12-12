@@ -2,7 +2,7 @@
 id: codebuddy-live-mode-readback
 title: codebuddy resident 运行态权限模式回读：current_mode_update/config_option_update
   读出权威 mode、发 permission_mode 帧、set_mode 拒绝变终态（后端）
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -52,21 +52,16 @@ depends_on: []
 - AC1/AC2/AC3/AC4（fake-ACP 臂）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-resident-selection.test.ts` → `tests 10 / pass 10 / fail 0`（≈1.35s）。`(g)` 夹具帧读回：`current_mode_update`、`config_option_update`（`id` 或 `category==='mode'`）都读得出，非 mode 帧 null。`(h)` `session/new` 公布 `default`、turn 请求 `bypassPermissions`，driver 写入 `readSession().permissionMode='bypassPermissions'`/`modeId` 同名，writer 恰一条 `status:'permission_mode'`（`modeId`/`permissionMode` 均 bypass），且 wire 顺序为 readback#9 < prompt#11 ⇒ prompt 只在确认后发出。`(i)` `FAKE_CODEBUDDY_IGNORE_MODE=1`（`set_mode` 回 `{}` 但运行态仍 default）：reading 为 `default`、恰一条 `permission_mode` 帧（default）、`prompt=none`、`CODEBUDDY_MODE_NOT_CONFIRMED` + `complete exitCode=1`。`(j)` `permissionMode:'not-a-mode'` → fake `-32603`：`CODEBUDDY_MODE_SET_FAILED` 的 error 帧内容含 requested、`complete exitCode=1`、无 `session/prompt`、无 tool 行、reading 仍 `default`、busy=false。
 - AC5 回归：`npx tsx --tsconfig server/tsconfig.json --test codebuddy-resident-acp.test.ts codebuddy-model-catalog.test.ts codebuddy-permission-bridge.test.ts agy-permission-mode.test.ts` → `tests 30 / pass 30 / fail 0`；`npm run typecheck` exit 0（client + server + scripts 三个 project）。`agy-permission-mode-effective` 无独立测试文件，其读数由 `agy-permission-mode.test.ts` 的 AC7（`current_mode_update` 被消费并转发）覆盖，7/7 绿。
 - AC6 静态门：**本任务 delta 为 0 条新违规**。`architecture-ratchet.baseline.json` 按 RECORDED CHANGE 登记 `server/modules/providers/list/codebuddy/host/codebuddy-host-driver.ts` 859 -> 923（回读分支、帧发射、确认 seam 与 timeout 选项），基线文件已在 Touches。并入 develop 后两文件仍只剩 develop 的**既有红**——非本任务引入，并在干净 develop worktree（`/tmp/ratchet-develop`，detached `develop`，未改任何文件）上逐字复现：architecture-ratchet `(AC1)` 的 10 条 oversize 读数（`server/index.ts 2993→2996` 起）与 `(AC4)`；server-import-cycle-budget `(b)(c)(g)` 的 dsh 目录环。两棵树的 `AssertionError` 首行逐字相同，且 `codebuddy` 不出现在任何违规列表中 ⇒ fan-in 的 baseline-red 等价判定为 exempt（只有新增/变化的红才 hard-red）。`npm run lint`（改动文件）exit 0。
-- AC7 负控制：临时删去 `handleUpdate` 的回读分支，变异 diff（相对恢复后的文件）：
-```diff
-@@ -505,15 +505,7 @@
--    const reportedMode = readCodebuddyAcpCurrentMode(update);
--    if (
--      reportedMode
--      && recordCodebuddyLiveMode(session, reportedMode, kind === 'current_mode_update')
--    ) {
--      this.emitPermissionMode(session, reportedMode);
--    }
-+    // NEGATIVE CONTROL: readback branch removed.
-```
-  变异后 `tests 10 / pass 8 / fail 2`：`(h)`、`(i)` 红（两个臂各等 2s 读回超时，随后按 requested 值放行 prompt / 不再记录运行态），其余 8 臂仍绿；恢复后 `pass 10 / fail 0`。
-- DoD（真实 `codebuddy 2.190.0` + 真实 app、隔离实例私有 HOME、UI 切模式与页面截图）：**本 worker 会话未执行，不记为通过。** 已核实本机 `codebuddy --version` = 2.190.0，且前端 `useChatRealtimeHandlers` / `usePermissionModeNotice` 已是 provider-agnostic 的 `status:'permission_mode'` 消费面；但 DoD 要求的隔离实例 + 浏览器页面读数与截图属于 `codebuddy-mode-mismatch-notice`（本任务不改 `src/`）的验证面，本次未启动隔离实例走查，故如实留作未完成项，交由后续 UI 验证/人工裁定。
-- 实现落位：读者/帧词表 `acp/codebuddy-acp-normalize.ts`；会话写路径与确认 waiter `host/codebuddy-live-mode.ts`（新 sibling，`ResidentSession` 以交叉类型满足其结构）；`set_mode` 拒绝/未确认的终态语义 `host/codebuddy-model-recording.ts`；driver 在 active-turn guard 前记录并在变化时发帧。
+- AC7 负控制（2026-12-11 续轮重跑）：临时删去 `handleUpdate` 的回读分支（`void readCodebuddyAcpCurrentMode; void recordCodebuddyLiveMode;`），变异后 `tests 10 / pass 8 / fail 2`：`(h)`、`(i)` 红（各 ~2050ms 读回超时），其余 8 臂仍绿；`git checkout --` 恢复后 `tests 10 / pass 10 / fail 0`，工作树干净。
+- 落位：读者/帧词表 `acp/codebuddy-acp-normalize.ts`；会话写路径与确认 waiter `host/codebuddy-live-mode.ts`（新 sibling，`ResidentSession` 以交叉类型满足其结构）；`set_mode` 拒绝/未确认的终态语义 `host/codebuddy-model-recording.ts`；driver 在 active-turn guard 前记录并在变化时发帧。
+- 续轮复核（2026-12-11）：合并 develop 后重跑窄测 10/10、兄弟 30/30、`npm run typecheck` exit 0、anti-drift OK（8 个改动文件全部在 Touches 内）、`task_check` 7/7。
+- 2026-12-12 续轮 · 合并 develop（`009f052a4`）：两处真实冲突按语义解决。`codebuddy-host-driver.ts` 取联合——保留本分支的 `awaitModeReadback` 注入（`awaitCodebuddyLiveMode`），同时采用 develop 的 `buildCodebuddyPromptBlocks` 重命名（文件资源，2026-12-11 实测）。`architecture-ratchet.baseline.json` 取 develop 的 note 再追加本任务 RECORDED CHANGE；条目按合并后实测登记：`codebuddy-host-driver.ts` 859 -> 923（实测 923）、develop 新增 `server/modules/providers/list/dsh/acp/driver.ts` 841（实测 841）。合并后窄测 10/10、`npm run typecheck` exit 0、anti-drift OK。
+- 2026-12-12 续轮 · 真实 codebuddy 2.190.0 + 真实 app（隔离实例）DoD：本 worktree `009f052a4` 构建，`dist-server/build-info.json` 与 `/health.buildSha` 均为 `009f052a48131d1cd5435b587ea0a7d8dcc3150b` = 采集时 HEAD；私有 HOME/DB/随机端口（凭证是副本，未改本机 `~/.codebuddy/settings.json`），PATH 上的真实 `codebuddy 2.190.0` 外包一层 ACP 双向字节记录 wrapper，Playwright 真实浏览器。探针 `docs/evidence/codebuddy-live-mode-readback/probe.mjs`，全量读数 `readings.json`，`pageErrors=[]`，host 进程存活。
+  - 页面显示与 CLI 一致（UI 切 default → bypass）：A 默认基线（UI `Default Mode`，文本轮）页面 `chat.send.options.permissionMode=default`、CLI `[SandboxFinalState] … permissionMode=default`；因 ACP `session/new` 已是 default，该轮无变化帧（帧是变化通知）。B（UI `Bypass Permissions`，Bash 轮）页面 applied `bypassPermissions`、WS 恰一条 `status:'permission_mode'`（`permissionMode=bypassPermissions`）、`tool_result` 含 marker 且无 `permission_request`、CLI `permissionMode=bypassPermissions`。B2（UI 切回 `Default Mode`）恰一条 `permission_mode` 帧 `default`、ACP `session/set_mode {modeId:'default'}` 后收到 `current_mode_update {currentModeId:'default'}`、CLI `permissionMode=default`。D（UI 再切 bypass）恰一条帧 `bypassPermissions`、ACP 与 CLI 一致。
+  - 6 条 CLI 原始行（A,B,B2,C,C2,D）：`default,bypassPermissions,default,bypassPermissions,default,bypassPermissions`（`cli-log-sandbox-lines.txt`），与页面每轮 applied mode 逐轮相同。ACP 正向读数：`session/set_mode` 6 条（B/B2/C/C2/D 的合法 mode + E 的 `not-a-mode`）；`current_mode_update` 5 条 `bypassPermissions,default,bypassPermissions,default,bypassPermissions`；`config_option_update` 7 条（`acp-frames.log`）。
+  - 页面消费运行态读数（不一致可见）：C（picker 停在 default，页面 socket 注入 `chat.send options.permissionMode=bypassPermissions`）→ 页面收到 `permission_mode=bypassPermissions` 并渲染 `[data-testid=permission-mode-notice]`：`displayedMode=default`、`liveMode=bypassPermissions`（`04-live-reading-mismatch-notice.png`）；C2（UI 切回 default 再发一轮）读数一致后通知消失（`05-notice-cleared.png`）。
+  - 非法 mode 终态（真实 CLI 拒绝）：E（页面 socket 注入 `permissionMode:'not-a-mode'` 且要求跑 Bash）→ 真实 CLI 回 `{"jsonrpc":"2.0","id":15,"error":{"code":-32603,"message":"Internal error","data":{"details":"Invalid mode: not-a-mode"}}}`；页面收到 `kind:'error'` `CODEBUDDY_MODE_SET_FAILED` + `complete exitCode=1`，正文可读失败 `CodeBuddy rejected permission mode "not-a-mode": codebuddy ACP session/set_mode failed: Internal error`（`07-invalid-mode-visible-error.png`）；该臂 ACP delta 无 `session/prompt`、无 `tool_result`（工具未在错误模式下执行），`readings.json` 记 `hasSetModeIllegal=true / hasSessionPrompt=false`。
+  - 产物：`probe.mjs`、`readings.json`、`ws-frames.jsonl`（页面 WS 帧）、`acp-frames.log`（ACP 双向原始字节）、`cli-log-sandbox-lines.txt`（CLI 原始 `SandboxFinalState` 行）、`server.log`、7 张页面截图（`01`–`07`）。
 该轴仍暗,理由:本任务未产出 archguard 的重复度/守卫（L_D/L_G）读数——改动是 codebuddy provider 的运行态回读与确认语义，不新增可量的架构轴。
 
 ## DoD
@@ -85,11 +80,39 @@ depends_on: []
 - server/modules/providers/tests/fixtures/fake-codebuddy.mjs
 - server/shared/tests/architecture-ratchet.baseline.json (若需 RECORDED CHANGE)
 - scripts/suite-duration-baseline.tsv (若新增测试文件)
+- docs/evidence/codebuddy-live-mode-readback/probe.mjs
+- docs/evidence/codebuddy-live-mode-readback/readings.json
+- docs/evidence/codebuddy-live-mode-readback/ws-frames.jsonl
+- docs/evidence/codebuddy-live-mode-readback/acp-frames.log
+- docs/evidence/codebuddy-live-mode-readback/cli-log-sandbox-lines.txt
+- docs/evidence/codebuddy-live-mode-readback/server.log
+- docs/evidence/codebuddy-live-mode-readback/01-default-mode-turn.png
+- docs/evidence/codebuddy-live-mode-readback/02-bypass-mode-tool-ran.png
+- docs/evidence/codebuddy-live-mode-readback/03-switch-to-default.png
+- docs/evidence/codebuddy-live-mode-readback/04-live-reading-mismatch-notice.png
+- docs/evidence/codebuddy-live-mode-readback/05-notice-cleared.png
+- docs/evidence/codebuddy-live-mode-readback/06-switch-back-to-bypass.png
+- docs/evidence/codebuddy-live-mode-readback/07-invalid-mode-visible-error.png
 
-## Blocker
+## Needs-Human
 
-**2026-12-11T02:51:20.874Z — worker 未落地（exited-not-landed）**
+**执行 2026-12-11T03:54:54.036Z — 停派终止（失败无法归因，⛔ 不再重派）**
 
-- 未落地原因：step=suite: incomplete suite (584/584 files) — recovery unsupported for this suite entry (no --lane-count control): node; needs a code/config fix, see plugin/scripts/worker-fan-in.ts
+- 阻碍原因：exited-not-landed 失败无法归因（基建/契约疑似，非实现缺陷）——停止重派，⛔ 不再拿新会话撞同一堵墙：suite red could not be attributed to any failing test file in 2 consecutive rounds (bounded to at most one retry) — infra/contract suspected, not an implementable defect (parser extracted 0 of 1 failing lines and attributed none to a file; pseudo-stage tokens: suite-watchdog); stopping instead of spending another worker session
+- 失败步/判词：step=suite: incomplete suite (584/584 files) — recovery unsupported for this suite entry (no --lane-count control): node; needs a code/config fix, see plugin/scripts/worker-fan-in.ts
 - run_id：wk-prod-anchor
-- session_id：33b00cd2-afe3-4217-a691-8122fb2dd3fc
+- session_id：250a7b86-512d-41e0-a475-e4a3a33144bd
+- suite 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-suite-codebuddy-live-mode-readback~wk-prod-anchor~1796959866110-987b98.log
+- fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-codebuddy-live-mode-readback-wk-prod-anchor.log
+
+**2026-12-12T01:06:31Z — 人类授权重发（解阻复核 + 两项附加要求）**
+
+- 解阻证据（develop 树实测，2026-12-12 09:05 CST，develop tip `3c437fd2f`）：
+  - `server/modules/providers/tests/claude-resident-permissions.test.ts`（上一轮唯一无终态、240s 挂住并令 suite 判 incomplete 的文件）→ 2/2 pass，3.2s
+  - `server/shared/tests/architecture-ratchet.test.ts` → 6/6；`server/shared/tests/server-import-cycle-budget.test.ts` → 14/14；`server/shared/tests/cloudpit-goal-exit-gate.test.ts` → 3/3
+  - 全量 suite round 2312–2314 连续 `green / complete`；最后一轮 2026-12-12 03:13 CST：1031 pass / 0 fail / complete
+- 分支状态：`task/codebuddy-live-mode-readback` 相对 develop 8 ahead / 213 behind；`git merge-tree HEAD develop` 报两处内容冲突（见下）。
+- 裁决：旧停派判词指向的仓库级红已消失，非本任务实现缺陷；人类在会话中明确授权重新排队（needs-human → todo）。
+- 重发附加要求（本轮必须完成，不得跳过）：
+  1. 合并 develop 时解决两处真实冲突：`server/modules/providers/list/codebuddy/host/codebuddy-host-driver.ts`（develop 已把附件构建切换为 `buildCodebuddyPromptBlocks`，与本分支新增的 import 相邻）与 `server/shared/tests/architecture-ratchet.baseline.json`（按合并后实测行数重新登记，遵守只降不升与 RECORDED CHANGE 流程）。
+  2. `## DoD` 的真实 codebuddy 2.190.0 + 真实 app 证据仍是必做项：fake-ACP 10/10 不算完成。须在 Evidence 贴出页面 mode 读数/截图、ACP 双向 `current_mode_update` 帧，以及 CLI `SandboxFinalState … permissionMode=` 原始日志行；若环境无法满足，必须如实记录 not-evaluated 并停在 needs-human，不得声称完成。

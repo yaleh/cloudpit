@@ -1,8 +1,10 @@
 import {
   createCodebuddyAcpStreamEnd,
+  createCodebuddyPermissionModeFrame,
   createCodebuddyUnsettledToolResult,
   isCodebuddyHistoryFrame,
   normalizeCodebuddyAcpUpdate,
+  readCodebuddyAcpCurrentMode,
   readCodebuddyAvailableCommands,
   readCodebuddyHistoryReplay,
 } from '@/modules/providers/list/codebuddy/acp/codebuddy-acp-normalize.js';
@@ -43,10 +45,14 @@ import {
   type ResidentSession,
   type TurnOutcome,
 } from '@/modules/providers/list/codebuddy/host/codebuddy-host-session-state.js';
+import {
+  awaitCodebuddyLiveMode,
+  recordCodebuddyLiveMode,
+} from '@/modules/providers/list/codebuddy/host/codebuddy-live-mode.js';
 import { resolveLiveHostFor } from '@/modules/providers/shared/base/live-host-resolution.js';
 import { runResidentTurn } from '@/modules/providers/shared/base/resident-turn-run.js';
 import type { SessionHostManager } from '@/modules/session-hosts/index.js';
-import { buildAcpPromptBlocks } from '@/shared/image-attachments.js';
+import { buildCodebuddyPromptBlocks } from '@/modules/providers/list/codebuddy/host/codebuddy-turn-attachments.js';
 import type { IProviderHostDriver, IProviderHostDriverSink } from '@/shared/interfaces.js';
 import type {
   HostCloseReason,
@@ -97,6 +103,14 @@ export type CodebuddyHostDriverOptions = {
    */
   turnIdleTimeoutMs?: number;
   /**
+   * How long a turn waits for the ACP server's live-mode reading after
+   * `session/set_mode`. The verb replies `{}`, so the reading is the only
+   * evidence of what mode the session actually holds; a silent runtime falls
+   * back to the requested value after this window. Defaults to
+   * {@link DEFAULT_CODEBUDDY_MODE_READBACK_TIMEOUT_MS}.
+   */
+  modeReadbackTimeoutMs?: number;
+  /**
    * Per-image byte ceiling for prompt image blocks; defaults to the shared
    * upload limit. A criterion injects a small value to drive the over-limit arm.
    */
@@ -120,6 +134,13 @@ export type CodebuddyHostDriverOptions = {
 const DEFAULT_INTERRUPT_GRACE_MS = 2_000;
 /** How long a `session/load` reply without an id waits for the envelope to teach it. */
 const DEFAULT_LOAD_IDENTITY_WINDOW_MS = 250;
+/**
+ * How long one turn waits for the live-mode reading after `session/set_mode`.
+ *
+ * The measured server pushes `current_mode_update` immediately after the reply,
+ * so this window only covers a slow link; it is not a turn ceiling.
+ */
+const DEFAULT_CODEBUDDY_MODE_READBACK_TIMEOUT_MS = 2_000;
 
 export class CodebuddyHostDriver implements IProviderHostDriver {
   readonly multiplexedHost = false;
@@ -129,6 +150,7 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
   private readonly hostPort: CodebuddyResidentHostPort | null;
   private readonly interruptGraceMs: number;
   private readonly turnIdleTimeoutMs: number;
+  private readonly modeReadbackTimeoutMs: number;
   private readonly maxImageBytes: number | undefined;
   private readonly onReplay: CodebuddyHostDriverOptions['onReplay'] | null;
   private readonly recordAvailableModels: CodebuddyModelRecorder | null;
@@ -152,6 +174,8 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
     this.hostPort = options.host ?? null;
     this.interruptGraceMs = options.interruptGraceMs ?? DEFAULT_INTERRUPT_GRACE_MS;
     this.turnIdleTimeoutMs = resolveCodebuddyTurnIdleTimeoutMs(options.turnIdleTimeoutMs);
+    this.modeReadbackTimeoutMs = options.modeReadbackTimeoutMs
+      ?? DEFAULT_CODEBUDDY_MODE_READBACK_TIMEOUT_MS;
     this.maxImageBytes = options.maxImageBytes;
     this.onReplay = options.onReplay ?? null;
     this.recordAvailableModels = options.recordAvailableModels ?? null;
@@ -393,6 +417,8 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
       availableCommands: session.availableCommands,
       replayedMessages: session.lastReplay.messages.length,
       modelId: session.modelId,
+      permissionMode: session.permissionMode,
+      modeId: session.permissionMode,
     };
   }
 
@@ -475,6 +501,22 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
       return;
     }
 
+    // The ACP server is the authority on the session's live permission mode:
+    // `session/set_mode` answers `{}`, so the mode is read back from
+    // `current_mode_update` / `config_option_update`. Read BEFORE the replay and
+    // active-turn guards for the same reason the commands frame is: the
+    // confirmation can arrive between the set_mode reply and the prompt, and it
+    // must land in `readSession()` even when no turn is forwarding frames.
+    const reportedMode = readCodebuddyAcpCurrentMode(update);
+    if (
+      reportedMode
+      // Only `current_mode_update` is the measured `set_mode` announcement; a
+      // `config_option_update` can be a late echo of the PREVIOUS state.
+      && recordCodebuddyLiveMode(session, reportedMode, kind === 'current_mode_update')
+    ) {
+      this.emitPermissionMode(session, reportedMode);
+    }
+
     const replayMarker = readCodebuddyHistoryReplay(update);
     if (replayMarker?.kind === 'start') {
       session.replay = { active: true, totalItems: replayMarker.totalItems, messages: [] };
@@ -514,6 +556,15 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
     if (messages.length > 0) {
       this.sink?.activity(session.appSessionId);
     }
+  }
+
+  /** Forwards a live mode to the turn in flight (no writer, no frame). */
+  private emitPermissionMode(session: ResidentSession, modeId: string): void {
+    this.activeTurns.get(session.appSessionId)?.writer?.send(createCodebuddyPermissionModeFrame({
+      sessionId: session.appSessionId,
+      modeId,
+      permissionMode: modeId,
+    }));
   }
 
   /** Adds one replayed frame to the history channel, never the live writer. */
@@ -582,13 +633,26 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
       const connection = this.connectionFor(host.hostId);
       providerSessionId = await this.ensureProviderSession(connection, session, turn, writer);
       active.providerSessionId = providerSessionId;
-      await applyCodebuddyTurnSelection((method, params) => connection.request(method, params), session, turn.options ?? {}, writer);
-      // Attachments become real ACP `image` content blocks (proposal §2.1). A
-      // refusal is terminal and visible: an attached image that cannot be read
-      // must never be silently dropped down to a text-only prompt.
-      const prompt = await buildAcpPromptBlocks(
+      await applyCodebuddyTurnSelection(
+        (method, params) => connection.request(method, params),
+        session,
+        turn.options ?? {},
+        writer,
+        {
+          // `set_mode` replies `{}`; the confirmation is the live-mode reading
+          // the server pushes after it. A rejected verb (or a disagreement)
+          // throws, so the catch below reports the turn as failed and its
+          // prompt is never written.
+          awaitModeReadback: (sinceSerial) =>
+            awaitCodebuddyLiveMode(session, sinceSerial, this.modeReadbackTimeoutMs),
+        },
+      );
+      // Attachments become real ACP content blocks (proposal §2.1; file
+      // resources measured 2026-12-11). A refusal is terminal and visible: an
+      // unreadable attachment must never be silently dropped to text-only.
+      const prompt = await buildCodebuddyPromptBlocks(
         turn.command,
-        (turn.options ?? {}).images,
+        turn.options ?? {},
         session.cwd,
         this.maxImageBytes !== undefined ? { maxImageBytes: this.maxImageBytes } : {},
       );

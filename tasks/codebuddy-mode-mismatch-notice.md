@@ -2,7 +2,7 @@
 id: codebuddy-mode-mismatch-notice
 title: codebuddy 权限模式不一致告警前端判据：status:'permission_mode' 帧 →
   ComposerPermissionModeNotice（前端）
-status: todo
+status: ready
 labels:
   - gap
   - defect

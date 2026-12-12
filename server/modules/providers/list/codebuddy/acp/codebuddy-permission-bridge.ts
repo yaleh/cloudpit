@@ -2,6 +2,10 @@ import crypto from 'node:crypto';
 
 import { createNotificationEvent, notifyUserIfEnabled } from '@/modules/notifications/index.js';
 import {
+  summarizeApprovalDecisions,
+  type ApprovalSessionDigest,
+} from '@/modules/providers/shared/base/approval-digest.js';
+import {
   approvalRequests as sharedApprovalRequests,
   TOOL_APPROVAL_TIMEOUT_MS,
   type ApprovalRequestsService,
@@ -208,6 +212,14 @@ export type CodebuddyPermissionPolicyOptions = {
    * mode), so enabling this is an explicit product choice and is audited.
    */
   autoAllowViewImage?: boolean;
+  /**
+   * How many settled requests one session keeps readable for the digest.
+   *
+   * Defaults to {@link MAX_RECORDED_RESOLUTIONS}. A smaller value is the
+   * dependency seam a criterion uses to prove the window is bounded; the
+   * production wiring never sets it.
+   */
+  maxRecordedResolutions?: number;
 };
 
 export type CodebuddyPermissionBridgeDeps = CodebuddyPermissionPolicyOptions & {
@@ -245,6 +257,7 @@ export class CodebuddyPermissionBridge {
   private readonly approvalRequests: ApprovalRequestsService;
   private readonly approvalTimeoutMs: number;
   private readonly autoAllowViewImage: boolean;
+  private readonly maxRecordedResolutions: number;
   /** Browsers connected right now; an unwired driver concludes nobody is. */
   private readonly connectedClientCount: () => number;
   /** Outstanding requests, keyed by app session. */
@@ -263,6 +276,11 @@ export class CodebuddyPermissionBridge {
     this.approvalRequests = deps.approvalRequests ?? sharedApprovalRequests;
     this.approvalTimeoutMs = deps.approvalTimeoutMs ?? TOOL_APPROVAL_TIMEOUT_MS;
     this.autoAllowViewImage = deps.autoAllowViewImage === true;
+    const maxRecorded = deps.maxRecordedResolutions ?? MAX_RECORDED_RESOLUTIONS;
+    if (!Number.isInteger(maxRecorded) || maxRecorded < 1) {
+      throw new RangeError(`maxRecordedResolutions must be a positive integer, got ${maxRecorded}`);
+    }
+    this.maxRecordedResolutions = maxRecorded;
     this.connectedClientCount = deps.connectedClientCount ?? (() => 0);
   }
 
@@ -295,6 +313,41 @@ export class CodebuddyPermissionBridge {
   /** The events emitted for the session, in order. */
   notificationsFor(appSessionId: string): AnyRecord[] {
     return [...(this.notifications.get(appSessionId) ?? [])];
+  }
+
+  /**
+   * The approval digest for one session: live pending count, settled count and
+   * the `decidedBy` distribution over the retained window.
+   *
+   * A session that has never asked reads all zeros rather than throwing — a
+   * read surface must be able to say "nothing yet" without inventing an error.
+   * The counts describe the bounded window (`retainedLimit`), never an
+   * unbounded per-session total.
+   */
+  approvalDigestFor(appSessionId: string): ApprovalSessionDigest {
+    return summarizeApprovalDecisions({
+      sessionId: appSessionId,
+      provider: PROVIDER,
+      pending: this.pendingBySession.get(appSessionId)?.size ?? 0,
+      decisions: this.resolvedBySession.get(appSessionId) ?? [],
+      retainedLimit: this.maxRecordedResolutions,
+    });
+  }
+
+  /**
+   * Every session this bridge has approval activity for, sorted by session id.
+   *
+   * The union of the live pending map and the retained settled map is the
+   * honest answer: a session with no pending request but settled history is
+   * still a readable digest, and one that is waiting right now has no settled
+   * row yet.
+   */
+  approvalDigests(): ApprovalSessionDigest[] {
+    const sessionIds = new Set([
+      ...this.pendingBySession.keys(),
+      ...this.resolvedBySession.keys(),
+    ]);
+    return [...sessionIds].sort().map((sessionId) => this.approvalDigestFor(sessionId));
   }
 
   /**
@@ -531,7 +584,7 @@ export class CodebuddyPermissionBridge {
     };
     const records = this.resolvedBySession.get(appSessionId) ?? [];
     records.push(record);
-    while (records.length > MAX_RECORDED_RESOLUTIONS) {
+    while (records.length > this.maxRecordedResolutions) {
       records.shift();
     }
     this.resolvedBySession.set(appSessionId, records);

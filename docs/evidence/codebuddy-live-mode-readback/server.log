@@ -1,0 +1,74 @@
+2026-12-12T01:24:42.500Z No .env file found or error reading it: ENOENT: no such file or directory, open '/data/home/yale/work/claudecodeui-worktrees/codebuddy-live-mode-readback/.env'
+2026-12-12T01:24:42.620Z voice.capture mode=off
+2026-12-12T01:24:42.621Z voice.capture.raw enabled=0
+2026-12-12T01:24:42.621Z voice.capture dir=/data/home/yale/work/claudecodeui-worktrees/codebuddy-live-mode-readback/tmp/cb-live-mode/run-1797038682139/cloudpit/voice-capture
+2026-12-12T01:24:42.621Z voice.data dir=/data/home/yale/work/claudecodeui-worktrees/codebuddy-live-mode-readback/tmp/cb-live-mode/run-1797038682139/cloudpit/voice-data
+2026-12-12T01:24:42.621Z sensevoice engine: unavailable (SENSEVOICE_MODEL_DIR is not set, so this deployment has no SenseVoice weights to load.)
+2026-12-12T01:24:42.622Z voice client assets: unavailable (no model directory configured)
+2026-12-12T01:24:42.750Z SERVER_PORT from env: 3079
+2026-12-12T01:24:42.755Z voice.realtime.log dir=/data/home/yale/work/claudecodeui-worktrees/codebuddy-live-mode-readback/tmp/cb-live-mode/run-1797038682139/cloudpit/voice-realtime-log
+2026-12-12T01:24:42.755Z voice.realtime.capture dir=/data/home/yale/work/claudecodeui-worktrees/codebuddy-live-mode-readback/tmp/cb-live-mode/run-1797038682139/cloudpit/voice-realtime-capture mode=off
+2026-12-12T01:24:42.759Z [MCP] gateway not mounted at /mcp (MCP_ENABLED is unset)
+2026-12-12T01:24:42.759Z [MCP] oauth metadata not mounted (MCP OAuth is disabled)
+2026-12-12T01:24:42.866Z Database schema applied
+2026-12-12T01:24:42.868Z Running migration: Adding service_profile_id column to sessions table
+2026-12-12T01:24:42.950Z Database migrations completed successfully
+2026-12-12T01:24:42.955Z Web Push notifications configured
+2026-12-12T01:24:42.955Z [36m[INFO][0m Using Claude Agents SDK for Claude integration
+2026-12-12T01:24:42.955Z 
+2026-12-12T01:24:42.955Z [36m[INFO][0m To run in production mode, go to http://localhost:3079
+2026-12-12T01:24:42.955Z [36m[INFO][0m To run in development mode with hot-module replacement, go to http://localhost:5173
+2026-12-12T01:24:42.960Z [observation.sessionDigest] 启动补扫: 从事件流补进 0 个旧 askId，检查 0 个有未结束提问的会话，补发 0 条 session.answered，撤回 0 条误发提问
+2026-12-12T01:24:42.962Z 
+2026-12-12T01:24:42.962Z [2m═══════════════════════════════════════════════════════════════[0m
+2026-12-12T01:24:42.962Z   [1mCloudpit Server - Ready[0m
+2026-12-12T01:24:42.962Z [2m═══════════════════════════════════════════════════════════════[0m
+2026-12-12T01:24:42.963Z 
+2026-12-12T01:24:42.963Z [36m[INFO][0m Server URL:  [1mhttp://localhost:3079[0m
+2026-12-12T01:24:42.963Z [36m[INFO][0m Installed at: [2m/data/home/yale/work/claudecodeui-worktrees/codebuddy-live-mode-readback[0m
+2026-12-12T01:24:42.963Z [34m[TIP][0m  Run "cloudpit status" for full configuration details
+2026-12-12T01:24:42.963Z 
+2026-12-12T01:24:42.963Z Setting up session watchers
+2026-12-12T01:24:42.976Z Initial session synchronization complete {
+2026-12-12T01:24:42.976Z   processedByProvider: {
+2026-12-12T01:24:42.976Z     claude: 0,
+2026-12-12T01:24:42.976Z     codex: 0,
+2026-12-12T01:24:42.976Z     cursor: 0,
+2026-12-12T01:24:42.976Z     opencode: 0,
+2026-12-12T01:24:42.976Z     codebuddy: 0,
+2026-12-12T01:24:42.976Z     dsh: 0,
+2026-12-12T01:24:42.976Z     agy: 0
+2026-12-12T01:24:42.976Z   },
+2026-12-12T01:24:42.976Z   prunedOrphans: 0,
+2026-12-12T01:24:42.976Z   failures: []
+2026-12-12T01:24:42.976Z }
+2026-12-12T01:24:42.982Z session watcher using native filesystem events (native watcher established on the root)
+2026-12-12T01:24:42.983Z session watcher using native filesystem events (native watcher established on the root)
+2026-12-12T01:24:42.984Z session watcher using native filesystem events (native watcher established on the root)
+2026-12-12T01:24:42.985Z session watcher using native filesystem events (native watcher established on the root)
+2026-12-12T01:24:42.993Z session watcher using native filesystem events (native watcher established on the root)
+2026-12-12T01:24:43.434Z [AuthReq] POST /api/auth/register -> 200 reason=- 208ms ip=127.0.0.1 ua="node"
+2026-12-12T01:24:44.009Z [AuthReq] GET /api/auth/status -> 200 reason=- 0ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-12T01:24:44.319Z [AuthReq] POST /api/auth/login -> 200 reason=- 201ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l" lapse=storage-empty exp=- clientNow=1797038684115 skew=-204
+2026-12-12T01:24:44.359Z WebSocket connection attempt to: /ws?token=REDACTED
+2026-12-12T01:24:44.360Z [OK] WebSocket authenticated for user: livemode_e2e14395
+2026-12-12T01:24:44.361Z [INFO] Chat WebSocket connected
+2026-12-12T01:24:44.362Z [AuthReq] GET /api/auth/status -> 200 reason=- 1ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-12T01:24:44.365Z [INFO] Chat client disconnected
+2026-12-12T01:24:44.367Z [AuthReq] GET /api/auth/user -> 200 reason=- 1ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-12T01:24:44.382Z WebSocket connection attempt to: /ws?token=REDACTED
+2026-12-12T01:24:44.383Z [OK] WebSocket authenticated for user: livemode_e2e14395
+2026-12-12T01:24:44.383Z [INFO] Chat WebSocket connected
+2026-12-12T01:24:44.387Z [INFO] Chat client disconnected
+2026-12-12T01:24:44.499Z [AuthReq] GET /api/auth/status -> 200 reason=- 1ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-12T01:24:44.505Z (node:2322215) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+2026-12-12T01:24:44.505Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-12T01:24:44.510Z [AuthReq] GET /api/auth/user -> 200 reason=- 1ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-12T01:24:44.528Z WebSocket connection attempt to: /ws?token=REDACTED
+2026-12-12T01:24:44.528Z [OK] WebSocket authenticated for user: livemode_e2e14395
+2026-12-12T01:24:44.529Z [INFO] Chat WebSocket connected
+2026-12-12T01:24:44.592Z [codex-models] model/list discovery started
+2026-12-12T01:24:44.606Z [agy] model catalog unavailable: official discovery failed and no gateway profile offered a catalog; the picker serves no model rather than an unverified id
+2026-12-12T01:24:44.747Z [codex-models] model/list discovery ok visible=9
+2026-12-12T01:24:49.285Z [session-run-events] schema-unavailable: no installed quay-fleet release carries config/context-event.schema.v0.json
+2026-12-12T01:25:29.695Z [codebuddy] ACP set_mode rejected session=1354e66b-f1c0-4ed5-b0c3-9670f81262e3 requested=not-a-mode :: codebuddy ACP session/set_mode failed: Internal error

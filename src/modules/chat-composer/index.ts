@@ -19,11 +19,13 @@ export { default as ChatComposer } from '@/modules/chat-composer/composer/ChatCo
 export {
   ComposerModelFallbackNotice,
   ComposerPermissionModeNotice,
+  ComposerRecoveryPermissionModeNotice,
   ComposerSendNotice,
 } from '@/modules/chat-composer/composer/ComposerNotices';
 export type {
   ComposerModelFallbackNoticeData,
   ComposerPermissionModeNoticeData,
+  ComposerRecoveryPermissionModeNoticeData,
 } from '@/modules/chat-composer/composer/ComposerNotices';
 export { default as ComposerModelMenu } from '@/modules/chat-composer/composer/menus/ComposerModelMenu';
 export { default as PermissionRequestsBanner } from '@/modules/chat-composer/composer/PermissionRequestsBanner';

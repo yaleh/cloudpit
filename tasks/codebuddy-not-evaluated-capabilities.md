@@ -2,7 +2,7 @@
 id: codebuddy-not-evaluated-capabilities
 title: codebuddy 五条 not-evaluated 能力逐项实测并兑现能力表：supportsFiles / supportsEffort /
   supportsSessionForking / supportsCustomModels / 同步器排除（后端）
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -43,17 +43,95 @@ depends_on: []
 
 ## AC
 
-- [ ] 新增精确判据文件（如 `server/modules/providers/tests/codebuddy-capability-measurements.test.ts`）exit 0：四项能力 + 同步器排除各一个 arm，每个 arm 断言真实协议帧 / transcript 行 / 索引读数之一，不得只断言常量。
-- [ ] 能力矩阵臂：`getProviderCapabilities('codebuddy')` 的四个字段与判据读数逐字对应；对任一仍为 false 的项，测试里带 not-evaluated 注解且改成 true 而无对应读数时红（沿用 M5 AC5 的形状）。
-- [ ] 同步器排除臂：在隔离项目里造 `memory/`、`tool-results/` 文件，断言索引/会话列表不含它们且正常 transcript 仍被收录。
-- [ ] 实现臂：对任一翻 true 的项，断言后端真的走了新路径（如 resource block 进 prompt、effort 进 set_config_option、fork 落到可用动词）；全部维持 false 时写明「本轮无能力翻正」且不得造假。
-- [ ] 回归：`codebuddy-real-app-acceptance.test.ts`（无 opt-in 时 3 pass + 1 显式 skip 文案不变）、`codebuddy-model-catalog.test.ts`、`codebuddy-image-prompt-blocks` 相关判据、`codebuddy-frontend.test.ts` 全绿；`npm run typecheck` exit 0。
-- [ ] 静态门：`architecture-ratchet.test.ts`、`server-import-cycle-budget.test.ts` 全绿；无新 provider-id 分支；oversize 基线无 RECORDED CHANGE 不得上调。
-- [ ] 负控制：临时把某个 false 项改 true，能力矩阵臂必须红；恢复后全绿并记录变异 diff。
+- [x] 新增精确判据文件（如 `server/modules/providers/tests/codebuddy-capability-measurements.test.ts`）exit 0：四项能力 + 同步器排除各一个 arm，每个 arm 断言真实协议帧 / transcript 行 / 索引读数之一，不得只断言常量。
+- [x] 能力矩阵臂：`getProviderCapabilities('codebuddy')` 的四个字段与判据读数逐字对应；对任一仍为 false 的项，测试里带 not-evaluated 注解且改成 true 而无对应读数时红（沿用 M5 AC5 的形状）。
+- [x] 同步器排除臂：在隔离项目里造 `memory/`、`tool-results/` 文件，断言索引/会话列表不含它们且正常 transcript 仍被收录。
+- [x] 实现臂：对任一翻 true 的项，断言后端真的走了新路径（如 resource block 进 prompt、effort 进 set_config_option、fork 落到可用动词）；全部维持 false 时写明「本轮无能力翻正」且不得造假。
+- [x] 回归：`codebuddy-real-app-acceptance.test.ts`（无 opt-in 时 3 pass + 1 显式 skip 文案不变）、`codebuddy-model-catalog.test.ts`、`codebuddy-image-prompt-blocks` 相关判据、`codebuddy-frontend.test.ts` 全绿；`npm run typecheck` exit 0。
+- [x] 静态门：`architecture-ratchet.test.ts`、`server-import-cycle-budget.test.ts` 全绿；无新 provider-id 分支；oversize 基线无 RECORDED CHANGE 不得上调。
+- [x] 负控制：临时把某个 false 项改 true，能力矩阵臂必须红；恢复后全绿并记录变异 diff。
 
 ## DoD
 
 真实 codebuddy 2.190.0 上跑完探针，贴出每项原始帧/transcript 行/索引读数与最终能力表差异（哪些翻 true、哪些仍 not-evaluated 及原因）；对翻 true 的项在真实 app 里走一次对应的用户路径（附件/effort/fork/模型库）并给出页面或日志读数。遵守 backend-module-standards 的「Verify the result」九条；仅 fake 绿或仅改常量不算完成。
+
+## Evidence (2026-12-12, real codebuddy 2.190.0, isolated HOME credential copy)
+
+### 能力表差异
+
+- `supportsFiles`: `false → true`（`session/prompt` 的 `resource` block 把文件内容送进模型）。
+- `supportsEffort`: 保持 `false`（评测为负：`thought_level` 可设置、可回读，但真实 A/B 无稳定 reasoning 花费差）。
+- `supportsSessionForking`: 保持 `false`（ACP `session/fork` → `-32601`；`session/resume` 是恢复同一会话，不是 fork）。
+- `supportsCustomModels`: 保持 `false`（`set_model` 回显未知 id，但模型库无注册端点，回显不是接受）。
+
+### supportsFiles — 原始帧与真实 app 读数
+
+探针 `session/prompt` content（真实 2.190.0 接受）：
+
+```json
+[{"type":"text","text":"The attached resource contains a secret nonce. Reply with the exact nonce token and nothing else."},{"type":"resource","resource":{"uri":"file:///…/note.txt","mimeType":"text/plain","text":"The secret nonce is RESOURCE_NONCE_ABC123.\n"}}]
+```
+
+模型回复 `RESOURCE_NONCE_ABC123`（该 token 只存在于 block 内）。`resource_link` 也被接受：模型发出 client 请求 `fs/read_text_file` 并答 `LINK_NONCE_XYZ789`；shipped connection 没有该 handler（未注册的 client 请求回 `-32601`），所以实现走 inline `resource.text`，超出上限/非文本才降级为 `resource_link`。
+
+真实 app（隔离实例；`health.buildSha = de779eb467abf6211584c4cadc116bfb7a3417a6` = worktree HEAD）：浏览器登录 → 打开 resident 会话 → composer 附件按钮可见 → 通过 file input 附加 `note.txt`（47 B）→ 发送。页面读数：
+
+```
+note.txt
+47 B
+Read the attached file and reply with the exact nonce token it contains, nothing else.
+CodeBuddy
+Thought for a few seconds
+APP_ATTACH_NONCE_20542ef2
+```
+
+transcript（`…/01a2662e-9688-7ad6-884c-54b3c817fb14.jsonl`）user row 带 `Read tool` hint 与文件原文，assistant row 带同一 nonce；row types = `[session-meta, message, file-history-snapshot, ai-title, reasoning, summary, context-usage]`。
+
+### supportsEffort — A/B 读数
+
+`session/new` 的 `configOptions` 含 `thought_level {currentValue:"enabled", options:[high,enabled]}`；`session/set_config_option {configId:"thought_level", value:"high"}` 回读 `currentValue:"high"`（low/medium/max 也被接受，无校验）。同 prompt、独立 session 的 `completion_tokens_details.reasoning_tokens`：
+
+- deepseek-v4.1-flash: high `429/459/400` vs enabled `488/545/449/403`（区间重叠）。
+- minimax-m4: high `21/37` vs enabled `24/38`（无差）。
+
+因此 `supportsEffort` 保持 false，driver 不发 `set_config_option`；判据 (b) 断言该 verb 的 absence，只置 true 而无正读数会红。
+
+### supportsSessionForking — 原始帧
+
+```json
+{"jsonrpc":"2.0","id":3,"error":{"code":-32601,"message":"\"Method not found\": session/fork","data":{"method":"session/fork"}}}
+```
+
+`session/resume` 返回同一会话的 runtime catalog，不产生新会话 id —— resume 不是 fork。
+
+### supportsCustomModels — 原始帧
+
+`session/set_model {modelId:"totally-unknown-model-xyz"}` → `{"result":{"modelId":"totally-unknown-model-xyz"}}`；`session/set_config_option {configId:"model"}` 回读 `currentValue` 同一未知 id。但 `GET /api/providers/codebuddy/models` 只服务 `session/new` 广告项，没有注册端点 ⇒ echo 不是 acceptance，保持 false。
+
+### 同步器排除 — 索引读数
+
+隔离 projectsRoot 造 `normal-session.jsonl` + `memory/ghost-session.jsonl` + `tool-results/ghost-session.jsonl` + `normal-session/tool-results/ghost.jsonl`：
+
+- `listCodebuddyTranscripts` → `['normal-session']`。
+- `synchronize()` = `1`；`synchronizeFile(memory|tool-results)` = `null`；DB session list = `['normal-session']`。
+
+### 负控制（变异 diff）
+
+临时把 codebuddy 行 `supportsSessionForking: false → true`，判据 (c)/(f) 变红（`actual: true, expected: false`）；恢复后 7/7 绿。
+
+```diff
+-    supportsSessionForking: false,
++    supportsSessionForking: true,
+```
+
+### 回归 / 静态门 / 类型
+
+- `codebuddy-real-app-acceptance.test.ts` + `codebuddy-model-catalog.test.ts` + `codebuddy-image-prompt.test.ts` + `codebuddy-frontend.test.ts`: 18 pass, 1 skip（skip 文案仍为 `set CODEBUDDY_ACCEPTANCE=1 …`）。
+- `codebuddy-capability-measurements.test.ts`: 7/7 pass。
+- `architecture-ratchet.test.ts`: 6/6；`server-import-cycle-budget.test.ts`: 14/14；driver 仍 859 行，oversize 基线未上调。
+- `npm run typecheck` exit 0；`quay-test-script.test.ts` AC7 pass（新判据文件已进 `scripts/suite-duration-baseline.tsv`，duration_ms=1368）。
+
+该轴仍暗,理由:本任务只改 server/ 后端能力与后端判据，不新增或修改用户文档面
 
 ## Touches
 
@@ -63,8 +141,12 @@ depends_on: []
 - server/modules/providers/list/codebuddy/codebuddy-models.provider.ts
 - server/modules/providers/list/codebuddy/acp/codebuddy-acp-normalize.ts
 - server/modules/providers/list/codebuddy/host/codebuddy-host-driver.ts
+- server/modules/providers/list/codebuddy/host/codebuddy-turn-attachments.ts (new)
 - server/modules/providers/list/codebuddy/sessions/codebuddy-sessions.ts
-- server/modules/providers/tests/codebuddy-capability-measurements.test.ts (new，或既有精确文件)
+- server/modules/providers/tests/codebuddy-capability-measurements.test.ts (new)
+- server/modules/providers/tests/codebuddy-frontend.test.ts
+- server/modules/providers/tests/codebuddy-model-catalog.test.ts
+- server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts
 - server/modules/providers/tests/fixtures/fake-codebuddy.mjs (若 fake 臂需要)
 - server/shared/tests/architecture-ratchet.baseline.json (若需 RECORDED CHANGE)
 - scripts/suite-duration-baseline.tsv (若新增测试文件)

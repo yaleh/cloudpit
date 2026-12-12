@@ -562,6 +562,21 @@ export const apiCore = {
   // Provider (coding agent) endpoints — models, capabilities, sessions, MCP, skills.
   providers: {
     capabilities: () => get('/api/providers/capabilities'),
+    /**
+     * The per-session approval digest: pending count, settled count and the
+     * `decidedBy` distribution, read from whichever provider bridge owns the
+     * session. `sessionId` narrows the answer to one session; a provider or
+     * session with no reading answers `{ sessions: [] }` rather than an error.
+     *
+     * The path lives here rather than in the approval card: the card renders
+     * the reading, and a second surface must not spell the route again.
+     */
+    approvals: (provider: string, options: { sessionId?: string | null } = {}) =>
+      get(
+        `/api/providers/${encodeURIComponent(provider)}/approvals${query({
+          sessionId: options.sessionId ?? undefined,
+        })}`,
+      ),
     authStatus: (provider: string) =>
       get(`/api/providers/${encodeURIComponent(provider)}/auth/status`),
 

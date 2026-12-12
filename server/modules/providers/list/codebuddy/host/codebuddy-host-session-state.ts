@@ -1,5 +1,6 @@
 import type { CodebuddyAcpLaunch } from '@/modules/providers/list/codebuddy/acp/codebuddy-acp-transport.js';
 import type { CodebuddyAdvertisedModel } from '@/modules/providers/list/codebuddy/acp/codebuddy-acp-normalize.js';
+import type { CodebuddyLiveModeState } from '@/modules/providers/list/codebuddy/host/codebuddy-live-mode.js';
 import { createCodebuddyDeniedToolResult } from '@/modules/providers/list/codebuddy/acp/codebuddy-acp-normalize.js';
 import { mergeAcpAvailableCommands } from '@/modules/providers/shared/base/acp-update.js';
 import type { NormalizedMessage, ProviderCommand, ProviderRuntimeWriter } from '@/shared/types.js';
@@ -144,9 +145,18 @@ export type CodebuddyResidentSessionReading = {
   replayedMessages: number;
   /** The model this conversation's resident turns last put it on, or null. */
   modelId: string | null;
+  /**
+   * The mode the ACP runtime last reported it holds (the authority), or null.
+   *
+   * `modeId` is kept beside it because the `permission_mode` frame carries both
+   * halves; CodeBuddy uses one vocabulary for the ACP id and the app's word, so
+   * the two readings are equal here.
+   */
+  permissionMode: string | null;
+  modeId: string | null;
 };
 
-export type ResidentSession = {
+export type ResidentSession = CodebuddyLiveModeState & {
   appSessionId: string;
   hostId: string;
   sessionId: string | null;
@@ -167,8 +177,6 @@ export type ResidentSession = {
   availableModels: CodebuddyAdvertisedModel[] | null;
   /** The model the last reply reported as current (the fallback target). */
   advertisedCurrentModelId: string | null;
-  /** The mode the ACP session last held (reported by the reply or set by a turn). */
-  permissionMode: string | null;
   replay: ReplayState | null;
   lastReplay: CodebuddyReplayReading;
 };
@@ -210,6 +218,8 @@ export function createResidentSession(input: {
     availableModels: null,
     advertisedCurrentModelId: null,
     permissionMode: null,
+    modeConfirmSerial: 0,
+    modeWaiter: null,
     replay: null,
     lastReplay: { totalItems: null, messages: [] },
   };

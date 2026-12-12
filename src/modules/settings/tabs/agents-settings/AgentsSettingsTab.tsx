@@ -90,7 +90,12 @@ export default function AgentsSettingsTab({
   }, [selectedCategory, visibleCategories]);
 
   return (
-    <div className="-mx-4 -mb-4 -mt-2 flex min-h-[300px] min-w-0 flex-col overflow-hidden md:-mx-6 md:-mb-6 md:-mt-2 md:min-h-[500px]">
+    <div
+      className="-mx-4 -mb-4 -mt-2 flex min-h-[300px] min-w-0 flex-col md:-mx-6 md:-mb-6 md:-mt-2 md:min-h-[500px]"
+      data-testid="agents-settings-tab"
+    >
+      {/* The selector strip wraps by content width, so the tab root must not clip it:
+          the overflow lives on the scrolling content pane below instead. */}
       <AgentSelectorSection
         agents={visibleAgents}
         selectedAgent={selectedAgent}

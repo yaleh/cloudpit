@@ -91,11 +91,11 @@ RESULT row.id=01a26071-b854-7e1f-9009-7ba1dda77f60 callId=chatcmpl-tool-87a1d87f
 ### AC6 — 负控制
 1) **去掉新 id 赋值**（`git checkout -- codebuddy-sessions.ts` 回到未改版本）→ 判据文件 2 条红：`the persisted tool_use id is the live id (toolCallId/callId)` 与 `one callId is one id across page windows`（`tests 15 / pass 13 / fail 2`，exit 1）；恢复后 `pass 15 / fail 0`。变异 diff 即本任务 `+id: callId` / `+id: "<callId>:result"` 的 19 行。
 2) **生产合并判据**（同 `codebuddy-shown-exceeds-total-criterion` 的机制、同一生产函数 `mergeSessionRows` = `computeMerged`）：server 行 `id=callId` + realtime 行 `id=callId` → `merged length=1 / tool rows=1`；换成修复前 `id=tool_use_<uuid>` → `merged length=2 / tool rows=2`（同一次工具调用两行）。
-3) 说明：`codebuddy-shown-exceeds-total-criterion` 的帧回放判据文件**尚不存在**（该任务 `status: todo`，`depends_on` 本任务与 `codebuddy-tool-row-upsert`/`codebuddy-replay-tool-frame-collapse`），故此处以同一生产合并函数 + 同一身份做了等价负控制；其真实帧回放待该判据任务落地后复用本读数。
+3) 说明：`codebuddy-shown-exceeds-total-criterion` 的帧回放判据文件**尚不存在**（该任务 `status: todo`，其依赖边指向本任务与 `codebuddy-tool-row-upsert`/`codebuddy-replay-tool-frame-collapse`），故此处以同一生产合并函数 + 同一身份做了等价负控制；其真实帧回放待该判据任务落地后复用本读数。
 
 ### DoD — 已完成/未完成部分（如实）
 - 已完成：真实 codebuddy transcript 的**两窗口逐行读数**（上文 AC2，API 端点同一 `fetchHistory` 读面）与原始 JSONL 行；真实 transcript 的 `callId` 全唯一、`id===toolId===callId`。
-- 未完成：**真实页面一轮 + HTTP 截图 + `shown`/`total` 读数**。原因需如实登记：(a) 页面级「一次工具调用只画一行」与 `shown <= total` 还依赖前端 `codebuddy-tool-row-upsert`（`appendRealtime` 按 id/toolId upsert）并把结果钉在 `codebuddy-shown-exceeds-total-criterion`，二者均在 `depends_on` 下游、不在本任务 Touches；(b) 真实页面回合需要 `CODEBUDDY_ACCEPTANCE=1` 的隔离实例 + 真实模型调用（约 20 分钟、opt-in），本次 worker 会话未执行。`(c)` 外部前置已绿，隔离实例路径可用；该半条由判据任务以合并族证据补齐，不在本任务单方面放宽。
+- 未完成：**真实页面一轮 + HTTP 截图 + `shown`/`total` 读数**。原因需如实登记：(a) 页面级「一次工具调用只画一行」与 `shown <= total` 还依赖前端 `codebuddy-tool-row-upsert`（`appendRealtime` 按 id/toolId upsert）并把结果钉在 `codebuddy-shown-exceeds-total-criterion`，二者均在依赖本任务的下游、不在本任务 Touches；(b) 真实页面回合需要 `CODEBUDDY_ACCEPTANCE=1` 的隔离实例 + 真实模型调用（约 20 分钟、opt-in），本次 worker 会话未执行。`(c)` 外部前置已绿，隔离实例路径可用；该半条由判据任务以合并族证据补齐，不在本任务单方面放宽。
 
 ### ADR-007 dark-axis
 该轴仍暗,理由:本任务只改一个既有 sessions 文件的工具行 id 字段与一个既有判据文件，无新目录/新 import 边，L_D/L_G 的正本 archguard 读数不在本任务交付面；静态门的实际读数已按上节以 develop A/B 记录。
@@ -109,3 +109,11 @@ RESULT row.id=01a26071-b854-7e1f-9009-7ba1dda77f60 callId=chatcmpl-tool-87a1d87f
 - server/shared/types.ts (仅当形状被两个以上模块消费)
 - server/shared/tests/architecture-ratchet.baseline.json (若需 RECORDED CHANGE)
 - scripts/suite-duration-baseline.tsv (若新增测试文件)
+
+## Blocker
+
+**2026-12-11T03:15:50.316Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: incomplete suite (584/584 files) — recovery unsupported for this suite entry (no --lane-count control): node; needs a code/config fix, see plugin/scripts/worker-fan-in.ts
+- run_id：wk-prod-anchor
+- session_id：e52c1d0e-6fa2-4523-81f1-0cdf283efd79

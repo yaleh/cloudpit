@@ -294,17 +294,32 @@ test('(c) the provider HTTP gate resolves dsh (a session can be minted)', async 
     process.env.HOME = privateHome;
     const database = await import('@/modules/database/index.js');
     await database.initializeDatabase();
+    const owner = database.userDb.createUser('dsh-route-gate-owner', 'test-hash');
+    const { authenticateToken } = await import('@/modules/auth/index.js');
     const { default: providerRouter } = await import('@/modules/providers/provider.routes.js');
     const express = (await import('express')).default;
 
-    const app = express().use(express.json()).use('/api/providers', providerRouter);
+    const app = express().use(express.json()).use('/api/providers', authenticateToken, providerRouter);
     const server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');
     try {
       const address = server.address() as { port: number };
+      const issuedAt = Math.floor(Date.now() / 1000);
+      const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
+      const tokenHeader = encode({ alg: 'HS256', typ: 'JWT' });
+      const tokenPayload = encode({
+        userId: Number(owner.id),
+        username: owner.username,
+        iat: issuedAt,
+        exp: issuedAt + 3600,
+      });
+      const tokenSignature = crypto.createHmac('sha256', process.env.JWT_SECRET!)
+        .update(`${tokenHeader}.${tokenPayload}`)
+        .digest('base64url');
+      const token = `${tokenHeader}.${tokenPayload}.${tokenSignature}`;
       const response = await fetch(`http://127.0.0.1:${address.port}/api/providers/sessions`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
         body: JSON.stringify({ provider: 'dsh', projectPath }),
         signal: AbortSignal.timeout(30_000),
       });

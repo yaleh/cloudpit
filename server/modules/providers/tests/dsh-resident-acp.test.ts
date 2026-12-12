@@ -51,7 +51,7 @@ import {
 } from '@/modules/providers/list/dsh/acp/host.js';
 import { DSH_ACP_CWD_MISMATCH_CODE } from '@/modules/providers/list/dsh/acp/driver.js';
 import { DSH_ACP_BUSY_CODE } from '@/modules/providers/list/dsh/acp/session-state.js';
-import { createDshSettingsSource } from '@/modules/providers/dsh-settings/dsh-settings-service.js';
+import { createDshSettingsSource } from '@/modules/providers/list/dsh/dsh-settings-service.js';
 import { createSessionHostManager } from '@/modules/session-hosts/index.js';
 import { DshProvider } from '@/modules/providers/list/dsh/provider.js';
 import {

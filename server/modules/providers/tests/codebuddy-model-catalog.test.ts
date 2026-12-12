@@ -22,11 +22,12 @@
  *   (c) `session/load` records too, and the later reply replaces the earlier
  *       one whole (last write wins), which is what makes the load path load-bearing
  *       rather than a second code path that only the new-session arm exercises;
- *   (d) recording a catalog is NOT evidence that effort or file attachments are
- *       supported: both capability flags stay `false` (`not-evaluated`). The
- *       runtime advertises per-model `_meta.effortOptions`, but no turn was run
- *       at any effort value and no attachment was read; a recorded picker row is
- *       not a support reading.
+ *   (d) recording a catalog is NOT evidence that effort is supported: the flag
+ *       stays `false` (the runtime advertises per-model `_meta.effortOptions`
+ *       and `configOptions`, but the real thought_level A/B found no
+ *       reproducible reasoning-spend delta). File attachments are a separate
+ *       measured reading (`codebuddy-capability-measurements`), not a catalog
+ *       inference.
  *
  * The fake is an injected ACP connection (`createTransport`), so the whole arm
  * is hermetic and never spawns `codebuddy`. `session/new` and `session/load`
@@ -477,27 +478,30 @@ test('(c) session/load records the catalog and replaces the earlier reading whol
 
 // ---------------------------
 //--------------- (d) A RECORDED CATALOG IS NOT A SUPPORT READING ---------------
-test('(d) recording models leaves supportsEffort/supportsFiles false (not-evaluated)', async () => {
+test('(d) a recorded catalog is not a support reading for effort', async () => {
   const calls: string[] = [];
   const provider = createProvider({ newModels: CATALOG_A }, calls);
   await driveTurn(provider, 'codebuddy-catalog-capability');
 
   const capabilities = providerCapabilitiesService.getProviderCapabilities('codebuddy');
 
-  // `not-evaluated`: the runtime's per-model `_meta.effortOptions` is now
-  // recorded (it populates the picker), but that is a DECLARATION by the
-  // runtime. No turn was run at any effort value, and no attachment was read —
-  // so neither flag may be inferred from "the catalog is populated". Flipping
-  // either to true without that reading reds this assertion.
+  // The runtime's per-model `_meta.effortOptions` is now recorded (it
+  // populates the picker), but that is a DECLARATION by the runtime. The real
+  // thought_level A/B found no reproducible reasoning-spend delta, so
+  // `supportsEffort` stays false. Flipping it to true without that reading
+  // reds this assertion.
   assert.equal(
     capabilities.supportsEffort,
     false,
     'a recorded catalog is not evidence that effort is honoured on the wire',
   );
+  // File support has its own reading (a `session/prompt` resource block carried
+  // a real file's text into the model, 2026-12-11); a recorded catalog still
+  // contributes nothing to that claim.
   assert.equal(
     capabilities.supportsFiles,
-    false,
-    'a recorded catalog is not evidence that file attachments are supported',
+    true,
+    'file support is measured by the resource-block reading, not inferred here',
   );
   assert.equal(capabilities.supportsImages, true, 'image support is the one measured attachment fact');
 });

@@ -6,8 +6,24 @@ import {
   providerSessionBindingDb,
   type ProviderSessionBindingOutcome,
 } from '@/modules/database/repositories/sessions/session-binding.db.js';
-import type { HostMode, SessionLaunchSelection } from '@/shared/types.js';
+import type { HostMode, SessionLaunchSelection, SessionPermissionModeSource } from '@/shared/types.js';
 import { isEphemeralProjectPath, normalizeProjectPath } from '@/shared/utils.js';
+
+/**
+ * Every provenance a recorded `permission_mode` can have, as a runtime value.
+ *
+ * The union (`SessionPermissionModeSource`, in `@/shared/types.js`) is the
+ * definition; this is the same list in a form a program can iterate, which is
+ * what lets the write gate reject an unknown source instead of storing a typo
+ * no reader would ever match. The `satisfies` makes a member that is not a
+ * `SessionPermissionModeSource` a compile error, so the array cannot invent a
+ * provenance the rest of the app does not understand.
+ */
+const SESSION_PERMISSION_MODE_SOURCES: readonly string[] = [
+  'explicit',
+  'inherited',
+  'legacy',
+] satisfies readonly SessionPermissionModeSource[];
 
 /**
  * Every session lifecycle mode, as a runtime value.
@@ -103,6 +119,16 @@ type SessionRow = {
    * carried a mode for this session yet.
    */
   permission_mode: string | null;
+  /**
+   * Where {@link permission_mode} came from; NULL exactly when no mode is
+   * recorded. See `SessionPermissionModeSource`.
+   *
+   * Optional in the type the way `transcript_name` is — a hand-built row (a
+   * test stub or an in-memory lookup) written before the column existed stays a
+   * valid `SessionRow` — but never absent from one this repository read out of
+   * the database.
+   */
+  mode_source?: SessionPermissionModeSource | null;
   /**
    * How long this session's process is meant to live; see `HostMode`.
    *
@@ -245,6 +271,7 @@ function sessionRowColumns(prefix = ''): string {
   ${displayNameSourceSql(prefix)} AS name_source,
   ${prefix}transcript_name, ${prefix}transcript_name_source,
   ${prefix}model, ${prefix}effort, ${prefix}model_provider_id, ${prefix}permission_mode,
+  ${prefix}mode_source,
   ${prefix}lifecycle_mode,
   ${prefix}forked_from_session_id, ${prefix}isArchived, ${prefix}created_at, ${prefix}updated_at`;
 }
@@ -261,7 +288,7 @@ const SESSION_ROW_COLUMNS_QUALIFIED = sessionRowColumns('sessions.');
  * override, freezing the other row's reading into `custom_name`.
  */
 const SESSION_ROW_RAW_COLUMNS =
-  'session_id, provider, provider_session_id, user_id, project_path, jsonl_path, custom_name, name_source, transcript_name, transcript_name_source, model, effort, permission_mode, lifecycle_mode, forked_from_session_id, isArchived, created_at, updated_at';
+  'session_id, provider, provider_session_id, user_id, project_path, jsonl_path, custom_name, name_source, transcript_name, transcript_name_source, model, effort, permission_mode, mode_source, lifecycle_mode, forked_from_session_id, isArchived, created_at, updated_at';
 
 /**
  * Whether `name` is one of the addresses this app assigned to a session.
@@ -622,8 +649,8 @@ export const sessionsDb = {
 
     // Every selection field defaults to NULL: a caller that states nothing leaves its reader as before.
     db.prepare(
-      `INSERT INTO sessions (session_id, provider, provider_session_id, user_id, transcript_name, transcript_name_source, project_path, jsonl_path, model, model_provider_id, effort, permission_mode, lifecycle_mode, isArchived, created_at, updated_at)
-       VALUES (?, ?, NULL, ?, ?, 'derived', ?, NULL, ?, ?, ?, ?, ?, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`
+      `INSERT INTO sessions (session_id, provider, provider_session_id, user_id, transcript_name, transcript_name_source, project_path, jsonl_path, model, model_provider_id, effort, permission_mode, mode_source, lifecycle_mode, isArchived, created_at, updated_at)
+       VALUES (?, ?, NULL, ?, ?, 'derived', ?, NULL, ?, ?, ?, ?, ?, ?, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`
     ).run(
       sessionId,
       provider,
@@ -634,6 +661,9 @@ export const sessionsDb = {
       selection?.modelProviderId ?? null,
       selection?.effort ?? null,
       selection?.permissionMode ?? null,
+      // A creation selection is a stated choice: the caller (composer or MCP
+      // gateway) handed the mode in, so it is `explicit` rather than inherited.
+      selection?.permissionMode ? 'explicit' : null,
       // NULL keeps the column's DB default for a caller that stated nothing.
       selection?.lifecycleMode ?? null,
     );
@@ -668,6 +698,13 @@ export const sessionsDb = {
     /** The source's upstream-provider binding; copied so the branch resumes it. */
     modelProviderId?: string | null;
     permissionMode: string | null;
+    /**
+     * Where the copied permission mode came from. A fork did not choose it for
+     * itself — it branches from a conversation that was being run in that mode —
+     * so the caller passes the source row's provenance, and an older caller that
+     * states none gets `inherited`.
+     */
+    modeSource?: SessionPermissionModeSource | null;
     lifecycleMode: HostMode;
   }): string {
     const db = getConnection();
@@ -682,8 +719,8 @@ export const sessionsDb = {
       db.prepare('DELETE FROM sessions WHERE session_id = ? AND session_id <> ?')
         .run(input.providerSessionId, input.sessionId);
       db.prepare(
-        `INSERT INTO sessions (session_id, provider, provider_session_id, custom_name, project_path, jsonl_path, model, effort, model_provider_id, permission_mode, lifecycle_mode, forked_from_session_id, isArchived, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`
+        `INSERT INTO sessions (session_id, provider, provider_session_id, custom_name, project_path, jsonl_path, model, effort, model_provider_id, permission_mode, mode_source, lifecycle_mode, forked_from_session_id, isArchived, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`
       ).run(
         input.sessionId,
         input.provider,
@@ -695,6 +732,7 @@ export const sessionsDb = {
         input.effort,
         input.modelProviderId ?? null,
         input.permissionMode,
+        input.permissionMode ? (input.modeSource ?? 'inherited') : null,
         input.lifecycleMode,
         input.forkedFromSessionId,
       );
@@ -862,22 +900,94 @@ export const sessionsDb = {
   },
 
   /**
-   * Records the permission mode one session last sent a message with.
+   * Records the permission mode one session last sent a message with, and where
+   * that mode came from.
    *
-   * Only a send calls this — unlike model and effort there is no picker route
-   * that persists a mode on click, so an UPDATE is the whole write.
+   * A send is the only writer that records a mode the user picked, so the
+   * default source is `explicit`. The column and the source are written
+   * together because a mode without its provenance is exactly the ambiguity
+   * this column exists to remove — a reader must never see one without the
+   * other.
+   *
+   * `source` is checked against {@link SESSION_PERMISSION_MODE_SOURCES} before
+   * the write, for the same reason `setSessionLifecycleMode` checks its mode:
+   * the column is `TEXT`, and a typo no reader matches would silently read as
+   * "no provenance stated". A source outside the vocabulary is a caller bug, so
+   * it throws.
    *
    * Returns whether a row was actually updated. The send path resolves the
    * session row before it writes, so `false` means the row is not there
    * (yet), which the caller has to handle rather than lose the mode to a
    * silent no-op UPDATE.
    */
-  setSessionPermissionMode(sessionId: string, permissionMode: string): boolean {
+  setSessionPermissionMode(
+    sessionId: string,
+    permissionMode: string,
+    source: SessionPermissionModeSource = 'explicit',
+  ): boolean {
+    if (!SESSION_PERMISSION_MODE_SOURCES.includes(source)) {
+      throw new Error(
+        `Unknown session permission-mode source "${source}"; expected one of ${SESSION_PERMISSION_MODE_SOURCES.join(', ')}.`,
+      );
+    }
     const db = getConnection();
     return db.prepare(
       `UPDATE sessions
-       SET permission_mode = ?
+       SET permission_mode = ?, mode_source = ?
        WHERE session_id = ?`
+    ).run(permissionMode, source, sessionId).changes > 0;
+  },
+
+  /**
+   * Records the resident posture a session inherits, without ever replacing a
+   * mode the row already recorded.
+   *
+   * Called from the resident launch/restore assembly: a process opened by the
+   * [Start] control or a cold restore runs under the posture every resident
+   * driver pins, and a row that has never stated a mode would otherwise say
+   * nothing about the mode it is actually running. `WHERE permission_mode IS
+   * NULL` is what keeps this from overwriting a genuine choice — an explicit
+   * `default` must stay `explicit` and keep asking.
+   *
+   * Returns whether the row was actually written (`false` when it already had a
+   * mode, or when no row matched).
+   */
+  inheritSessionPermissionMode(sessionId: string, permissionMode: string): boolean {
+    const db = getConnection();
+    return db.prepare(
+      `UPDATE sessions
+       SET permission_mode = ?, mode_source = 'inherited'
+       WHERE session_id = ? AND permission_mode IS NULL`
+    ).run(permissionMode, sessionId).changes > 0;
+  },
+
+  /**
+   * Repairs a session left in the pre-provenance `default` posture, but only
+   * when the row matches every part of that description.
+   *
+   * A resident row whose mode was recorded before this column existed
+   * (`mode_source = 'legacy'`) and that asks (`permission_mode = 'default'`) is
+   * the row that reopens into per-tool approval prompts nobody chose. This is
+   * the one auditable write that moves it to the resident posture; the read
+   * path deliberately does not, because silently rewriting every recorded
+   * `default` would break the contract that an explicit Always Ask is obeyed.
+   *
+   * Writing `explicit` is the honest provenance: the repair is an operator
+   * decision, not an inheritance. Rows that do not match (a per-run session, an
+   * `explicit`/`inherited` source, another mode) are left untouched, which is
+   * what makes the call safe to repeat.
+   *
+   * Returns whether a row was repaired.
+   */
+  promoteLegacyResidentPermissionMode(sessionId: string, permissionMode: string): boolean {
+    const db = getConnection();
+    return db.prepare(
+      `UPDATE sessions
+       SET permission_mode = ?, mode_source = 'explicit'
+       WHERE session_id = ?
+         AND lifecycle_mode = 'resident'
+         AND mode_source = 'legacy'
+         AND permission_mode = 'default'`
     ).run(permissionMode, sessionId).changes > 0;
   },
 
