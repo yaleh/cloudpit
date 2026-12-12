@@ -142,17 +142,21 @@ vi.mock('@/shared/api', () => ({
     providers: {
       // The session gateway checks a stated model against the provider's own
       // catalog before minting the row (the same definition the server's
-      // `assertSelectableModel` resolves against). This mocked world offers the
-      // model the page shows, so the allocation states it verbatim.
-      models: async () => ({
+      // `assertSelectableModel` resolves against). This mocked world offers,
+      // per provider, the model the page shows — so the allocation states it
+      // verbatim. The catalog is provider-keyed because the two cases below
+      // carry different selections (`claude` shows `claude-sonnet-4-5`, the agy
+      // gateway profile case shows `v4.1flash`); a single shared catalog would
+      // make the agy case's model look like a non-member and get substituted.
+      models: async (provider: string) => ({
         ok: true,
         json: async () => ({
           success: true,
           data: {
-            models: {
-              DEFAULT: 'claude-sonnet-4-5',
-              OPTIONS: [{ value: 'claude-sonnet-4-5' }],
-            },
+            models:
+              provider === 'agy'
+                ? { DEFAULT: 'v4.1flash', OPTIONS: [{ value: 'v4.1flash' }] }
+                : { DEFAULT: 'claude-sonnet-4-5', OPTIONS: [{ value: 'claude-sonnet-4-5' }] },
           },
         }),
       }),
