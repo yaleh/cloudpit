@@ -1,7 +1,7 @@
 ---
 id: gap-provider-ready-prompt-interpolation-token-contract
 title: 消除 readyPrompt 占位符原文：合并模板、补 count、空值守卫，并以双向令牌契约测试钉住整类缺陷
-status: todo
+status: ready
 labels:
   - gap
   - defect
