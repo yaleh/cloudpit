@@ -87,6 +87,7 @@ Regroup the remaining top-level service files into the existing services/session
 - `server/modules/providers/services/sessions/journal-change-coalescer.ts` (new)
 - `server/modules/providers/services/runtime/provider-session-id.ts` (new)
 - `server/modules/providers/services/runtime/session-history-cache.service.ts` (new)
+- `server/modules/mcp-gateway/tests/mcp-session-search-pruning.test.ts`
 - `server/modules/providers/tests/agy-interrupted-tool.test.ts`
 - `server/modules/providers/tests/agy-read-facets.test.ts`
 - `server/modules/providers/tests/claude-session-name-authority.test.ts`
