@@ -2,7 +2,7 @@
 id: architecture-refresh-staging-project-root
 title: 架构刷新 staging 父级修正：stagingDir 改为项目根下的一级目录，消除 archguard 误标
   outsideProjectRoot 导致全部 scope 被丢弃
-status: todo
+status: ready
 labels:
   - defect
 parent: null
