@@ -78,13 +78,9 @@ extra: {}
 
 ## Blocker
 
-**2026-12-12T07:12Z — 本轮（attempt 2）复核：实现已完成（6/6 AC、dsh 判据 14/14、anti-drift OK），suite 红是 develop 既存红，非本任务引入；须先落地前置任务 `gap-baseline-red-claude-peer-name-namesource-auto-drift`。**
+无 — 上一轮的 develop 既存红已解除，本任务可落地。
 
-- **三条红在未改动的 develop 树上就红**：`.quay/develop-red-set.json`（develop=0240eae3d，evaluatedAt 2026-12-12T07:03:16Z）已把 `claude-peer-name-follows-ai-title` / `claude-peer-name-title-guard` / `claude-resident-name-mirror-latency` 登记为 develop 红，`blockedTasks` 含本任务；`.quay/baseline-red-rounds.jsonl` 自 2026-12-12T05:38Z 起每轮重复同样三条签名（仅随机 pid/sessionId/标题后缀不同）。
-- **本任务 delta 不触及这三文件**：`git diff --stat develop...HEAD` 仅含 dsh acp 源码、`dsh-contract.test.ts`、`docs/evidence/…` 与任务文件；one-hop import 也不相交。
-- **本轮独立复现**（worktree 已 merge develop d7700f57f，单文件隔离跑）：`claude-peer-name-follows-ai-title` → `'auto' !== 'derived'`（`{"name":"AC171 Title …","nameSource":"auto"}`）；`claude-peer-name-title-guard` → 同形 `'auto' !== 'derived'`；`claude-resident-name-mirror-latency` → `frame=null transcript="镜像延迟标题 … latency title"`。与 develop-red-set 记录逐字同形。
-- **根因**：Claude Code CLI 2.1.346 把首轮自生名写成 `nameSource:auto`（既存 CLI 漂移）。对应修复任务 `gap-baseline-red-claude-peer-name-namesource-auto-drift` 已 ready、AC 3/3 + tsc 已勾；其实现分支 `task/gap-baseline-red-claude-peer-name-namesource-auto-drift`（commit cdddf1b04）存在，但**尚未落到 develop**（本轮已确认 `cdddf1b04` 不是 `develop` 祖先）。
-- **为什么 fan-in 判 `changed-assertion` 是假阳性**：`worker-driver.js` 的 `compareFailureSignatures` 用 `file\0text` 精确比对，而这三种断言的消息内嵌每轮随机 `pid`/`sessionId`/`RUN_TAG`（`randomUUID().slice(0,8)`）⇒ 基线侧与任务侧同一断言永远不逐字相等；`develop-red-set` 只记录不豁免（`runBaselineEquivalence` 先返回 hard-red）。
-- **解锁条件（外部）**：先落地 `gap-baseline-red-claude-peer-name-namesource-auto-drift`（develop 上三条判据转绿），再重派本任务；届时 suite 仅剩零红，fan-in 直接过。
-- **本任务侧本轮读数**（merge develop d7700f57f 后）：`dsh-contract.test.ts` 14/14 pass、`task_check` 6/6 AC、anti-drift `ANTI-DRIFT OK`（12 files ⊂ 14 globs）。
-- 历史：run_id wk-prod-anchor / session_id fa2a157a-5a28-423a-81e8-fc9e0430040f（上一轮 06:07:04Z exited-not-landed，同一 A/B 假阳性）。
+- 上一轮（attempt 2 早期）记录的三条 develop 既存红（`claude-peer-name-follows-ai-title` / `claude-peer-name-title-guard` / `claude-resident-name-mirror-latency`，根因 Claude CLI 2.1.346 把首轮自生名写成 `nameSource:auto`）由前置任务 `gap-baseline-red-claude-peer-name-namesource-auto-drift` 修复并已机械 fan-in 落地（develop `66570c7ff` 翻 done，实现 merge `af88bf8d3`）。
+- 本轮在 worktree merge develop（`af88bf8d3`）后单文件复跑三条判据：各 `1/1 pass`（follows-ai-title 24.6s、title-guard 25.7s、mirror-latency 14.7s），不再出现 `'auto' !== 'derived'` 与 `frame=null`。
+- 本任务侧：`dsh-contract.test.ts` 14/14 pass；anti-drift OK（12 files ⊂ Touches）；`task_check` 6/6 AC。
+- 前一轮 06:07:04Z `exited-not-landed` 的 `changed-assertion` 是 A/B 用 `file\0text` 精确比对的假阳性（断言消息内嵌随机 pid/sessionId/RUN_TAG），随 develop 红转绿而消失。
