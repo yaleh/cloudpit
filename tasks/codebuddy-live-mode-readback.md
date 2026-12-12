@@ -55,6 +55,13 @@ depends_on: []
 - AC7 负控制（2026-12-11 续轮重跑）：临时删去 `handleUpdate` 的回读分支（`void readCodebuddyAcpCurrentMode; void recordCodebuddyLiveMode;`），变异后 `tests 10 / pass 8 / fail 2`：`(h)`、`(i)` 红（各 ~2050ms 读回超时），其余 8 臂仍绿；`git checkout --` 恢复后 `tests 10 / pass 10 / fail 0`，工作树干净。
 - 落位：读者/帧词表 `acp/codebuddy-acp-normalize.ts`；会话写路径与确认 waiter `host/codebuddy-live-mode.ts`（新 sibling，`ResidentSession` 以交叉类型满足其结构）；`set_mode` 拒绝/未确认的终态语义 `host/codebuddy-model-recording.ts`；driver 在 active-turn guard 前记录并在变化时发帧。
 - 续轮复核（2026-12-11）：合并 develop 后重跑窄测 10/10、兄弟 30/30、`npm run typecheck` exit 0、anti-drift OK（8 个改动文件全部在 Touches 内）、`task_check` 7/7。
+- 2026-12-12 续轮 · 合并 develop（`009f052a4`）：两处真实冲突按语义解决。`codebuddy-host-driver.ts` 取联合——保留本分支的 `awaitModeReadback` 注入（`awaitCodebuddyLiveMode`），同时采用 develop 的 `buildCodebuddyPromptBlocks` 重命名（文件资源，2026-12-11 实测）。`architecture-ratchet.baseline.json` 取 develop 的 note 再追加本任务 RECORDED CHANGE；条目按合并后实测登记：`codebuddy-host-driver.ts` 859 -> 923（实测 923）、develop 新增 `server/modules/providers/list/dsh/acp/driver.ts` 841（实测 841）。合并后窄测 10/10、`npm run typecheck` exit 0、anti-drift OK。
+- 2026-12-12 续轮 · 真实 codebuddy 2.190.0 + 真实 app（隔离实例）DoD：本 worktree `009f052a4` 构建，`dist-server/build-info.json` 与 `/health.buildSha` 均为 `009f052a48131d1cd5435b587ea0a7d8dcc3150b` = 采集时 HEAD；私有 HOME/DB/随机端口（凭证是副本，未改本机 `~/.codebuddy/settings.json`），PATH 上的真实 `codebuddy 2.190.0` 外包一层 ACP 双向字节记录 wrapper，Playwright 真实浏览器。探针 `docs/evidence/codebuddy-live-mode-readback/probe.mjs`，全量读数 `readings.json`，`pageErrors=[]`，host 进程存活。
+  - 页面显示与 CLI 一致（UI 切 default → bypass）：A 默认基线（UI `Default Mode`，文本轮）页面 `chat.send.options.permissionMode=default`、CLI `[SandboxFinalState] … permissionMode=default`；因 ACP `session/new` 已是 default，该轮无变化帧（帧是变化通知）。B（UI `Bypass Permissions`，Bash 轮）页面 applied `bypassPermissions`、WS 恰一条 `status:'permission_mode'`（`permissionMode=bypassPermissions`）、`tool_result` 含 marker 且无 `permission_request`、CLI `permissionMode=bypassPermissions`。B2（UI 切回 `Default Mode`）恰一条 `permission_mode` 帧 `default`、ACP `session/set_mode {modeId:'default'}` 后收到 `current_mode_update {currentModeId:'default'}`、CLI `permissionMode=default`。D（UI 再切 bypass）恰一条帧 `bypassPermissions`、ACP 与 CLI 一致。
+  - 6 条 CLI 原始行（A,B,B2,C,C2,D）：`default,bypassPermissions,default,bypassPermissions,default,bypassPermissions`（`cli-log-sandbox-lines.txt`），与页面每轮 applied mode 逐轮相同。ACP 正向读数：`session/set_mode` 6 条（B/B2/C/C2/D 的合法 mode + E 的 `not-a-mode`）；`current_mode_update` 5 条 `bypassPermissions,default,bypassPermissions,default,bypassPermissions`；`config_option_update` 7 条（`acp-frames.log`）。
+  - 页面消费运行态读数（不一致可见）：C（picker 停在 default，页面 socket 注入 `chat.send options.permissionMode=bypassPermissions`）→ 页面收到 `permission_mode=bypassPermissions` 并渲染 `[data-testid=permission-mode-notice]`：`displayedMode=default`、`liveMode=bypassPermissions`（`04-live-reading-mismatch-notice.png`）；C2（UI 切回 default 再发一轮）读数一致后通知消失（`05-notice-cleared.png`）。
+  - 非法 mode 终态（真实 CLI 拒绝）：E（页面 socket 注入 `permissionMode:'not-a-mode'` 且要求跑 Bash）→ 真实 CLI 回 `{"jsonrpc":"2.0","id":15,"error":{"code":-32603,"message":"Internal error","data":{"details":"Invalid mode: not-a-mode"}}}`；页面收到 `kind:'error'` `CODEBUDDY_MODE_SET_FAILED` + `complete exitCode=1`，正文可读失败 `CodeBuddy rejected permission mode "not-a-mode": codebuddy ACP session/set_mode failed: Internal error`（`07-invalid-mode-visible-error.png`）；该臂 ACP delta 无 `session/prompt`、无 `tool_result`（工具未在错误模式下执行），`readings.json` 记 `hasSetModeIllegal=true / hasSessionPrompt=false`。
+  - 产物：`probe.mjs`、`readings.json`、`ws-frames.jsonl`（页面 WS 帧）、`acp-frames.log`（ACP 双向原始字节）、`cli-log-sandbox-lines.txt`（CLI 原始 `SandboxFinalState` 行）、`server.log`、7 张页面截图（`01`–`07`）。
 该轴仍暗,理由:本任务未产出 archguard 的重复度/守卫（L_D/L_G）读数——改动是 codebuddy provider 的运行态回读与确认语义，不新增可量的架构轴。
 
 ## DoD
@@ -73,6 +80,19 @@ depends_on: []
 - server/modules/providers/tests/fixtures/fake-codebuddy.mjs
 - server/shared/tests/architecture-ratchet.baseline.json (若需 RECORDED CHANGE)
 - scripts/suite-duration-baseline.tsv (若新增测试文件)
+- docs/evidence/codebuddy-live-mode-readback/probe.mjs
+- docs/evidence/codebuddy-live-mode-readback/readings.json
+- docs/evidence/codebuddy-live-mode-readback/ws-frames.jsonl
+- docs/evidence/codebuddy-live-mode-readback/acp-frames.log
+- docs/evidence/codebuddy-live-mode-readback/cli-log-sandbox-lines.txt
+- docs/evidence/codebuddy-live-mode-readback/server.log
+- docs/evidence/codebuddy-live-mode-readback/01-default-mode-turn.png
+- docs/evidence/codebuddy-live-mode-readback/02-bypass-mode-tool-ran.png
+- docs/evidence/codebuddy-live-mode-readback/03-switch-to-default.png
+- docs/evidence/codebuddy-live-mode-readback/04-live-reading-mismatch-notice.png
+- docs/evidence/codebuddy-live-mode-readback/05-notice-cleared.png
+- docs/evidence/codebuddy-live-mode-readback/06-switch-back-to-bypass.png
+- docs/evidence/codebuddy-live-mode-readback/07-invalid-mode-visible-error.png
 
 ## Blocker
 
