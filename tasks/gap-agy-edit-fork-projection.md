@@ -73,4 +73,35 @@ Related: T1（`gap-agy-fork-edit-contract`）钉 1.5.30 契约；T2（`gap-agy-e
 - server/modules/providers/tests/agy-edit-first-message.test.ts
 - server/modules/websocket/tests/chat-edit-send.test.ts
 - docs/proposals/agy-provider-integration.md
+- scripts/suite-duration-baseline.tsv
+- server/shared/tests/architecture-ratchet.baseline.json
 - tasks/gap-agy-edit-fork-projection.md
+
+## Evidence
+
+### 1. 真实 agy 1.5.30 DoD 运行（隔离 HOME）
+
+- 环境：真实 `agy --version` → `1.5.30`；gateway profile `tokyo-alpha`（`http://127.0.0.1:26510`，`wireProtocol:openai`），模型 `v4.1flash`；HOME 指向临时树 `/tmp/agy-dod-fork-unVj2S`（profile 文档与 secret 复制进去），真实 `~/.gemini/antigravity-cli` 未被写入。
+- 三轮 marker（`ALPHAONE`/`BETATWO`/`GAMMATHREE`）全部 `stopReason=end_turn`，转写落盘。
+- 编辑第 2 轮：`resolveEditAnchor(appSession, "agy-user-2")` → `{"found":true,"resumeThroughId":"step-0"}`。
+- ACP log（客户端侧逐帧记录，secret 不在帧里）：
+  - `session/prompt {"sessionId":"c4117ae4-…","prompt":[{"type":"text","text":"Reply with exactly ALPHAONE…"}]}`（BETA/GAMMA 同形）
+  - `session/fork {"mcpServers":[],"sessionId":"c4117ae4-…","cwd":"/tmp/agy-dod-fork-…/workspace","_meta":{"jetbrains":{"air":{"fork":{"messageId":"step-0"}}}}}`
+  - `session/close {"sessionId":"fbd6cc2c-…"}`
+  - 随后 `session/load` 新 id + `session/set_model v4.1flash` + `session/prompt` 替换问题
+- 换绑：`2307eaa2/beta run → 3c36ba7c…`（最终运行 `c4117ae4 → fbd6cc2c`），旧 id 进入 `superseded_provider_sessions`。
+- fork source 行（最终运行）：`{"session_id":"32c809a6-…","parent_provider_session_id":"c4117ae4-…","parent_jsonl_path":"/tmp/…/brain/c4117ae4-…/.system_generated/logs/transcript_full.jsonl","fork_message_id":"step-0"}`。
+- 替换轮回答：`ALPHAONE\n\nDELTAFOUR` —— 只回忆 ALPHA，BETA/GAMMA 不在上下文。
+- reload `fetchHistory`：
+  - user rows：`["Reply with exactly ALPHAONE…","In our conversation so far, … DELTAFOUR …"]`
+  - assistant rows：`["ALPHAONE","ALPHAONE\n\nDELTAFOUR"]`
+  - 被编辑轮（BETA）与其后的 GAMMA 不出现。
+- token usage：投影读取 `sessionSpend.inputTokens=18982`，子 transcript 单独读取 `9604` ⇒ 父前缀已累计。
+- 侧栏/重启：`AgySessionSynchronizer.synchronize()` 后旧 conversation 不存在；`closeConnection()` + `initializeDatabase()` + 再次 synchronize 后仍不存在。
+- 边界：app 没有写 agy 私有日志或 per-conversation SQLite；投影只读父/子 `transcript_full.jsonl`。真实数据根未被修改（隔离 HOME）。
+
+### 2. 相邻判据回归
+
+- `agy-edit-fork` / `agy-transcript-projection` / `agy-edit-first-message` / `agy-read-facets` / `agy-token-usage` / `agy-transcript-origin` / `agy-transcript-thinking` / `agy-turn-segments` / `agy-interrupted-tool` / `provider-capability-truth-drift`：68/68 pass。
+- `agy-contract` / `agy-profile-session-rebind` / `agy-session-profile-binding` / `chat-edit-preparation` / `session-edit-continuity` / `sessions.db.integration` / `sessions-provider-mapping`：71/71 pass。
+- `architecture-ratchet` / `server-import-cycle-budget` / `resident-legacy-path-ratchet` / `cloudpit-goal-exit-gate` / `quay-test-script`：全部 pass。新测试文件已补 `scripts/suite-duration-baseline.tsv`（覆盖率 537/596 = 90.10%）；`host↔sessions` SCC 已通过把 transcript 路径字面量留在 host 叶子打破；`migrations.ts 1423→1430` 与 `server/shared/types/interfaces.ts 837→843` 以 RECORDED CHANGE 记录。
