@@ -56,3 +56,11 @@ Related: T2（`gap-agy-edit-first-message`）建立了消息级双编辑入口�
 - e2e/agy-edit-and-resend.spec.ts (new)
 - playwright.config.ts
 - tasks/gap-agy-edit-fork-frontend.md
+
+## Blocker
+
+**2026-12-12T18:12:33.526Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat-composer/hooks/useChatComposerState.ts 1469→1482 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=lint,server/shared/tests/architecture-ratchet.test.ts,lint,server/shared/tests/architecture-ratchet.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：d4cf9783-2272-400d-9d2e-4b16297ac8a5
