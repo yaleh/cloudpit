@@ -177,13 +177,15 @@ to `server.log`. Refuses to `start` when already active, and refuses to run at a
 the reason on stderr — when there is no *usable* systemd user manager, rather than starting an
 unscoped server.
 
-**Restart policy.** The unit carries `Restart=on-failure`, `RestartSec=5`, `StartLimitBurst=5`,
+**Restart policy.** The unit carries `Restart=always`, `RestartSec=5`, `StartLimitBurst=5`,
 `StartLimitIntervalSec=60`. Isolation alone still left a dead server dead: on 2026-09-25
 `server.log` simply ended and the only detector was a person happening to look. A crash, a `kill -9`
-or an abort now brings the server back within ~5s. A *clean* `stop` is not a failure and is never
-restarted — the burst limit is the asymmetry that matters in the other direction: five restarts
-inside 60s means something is genuinely wrong, and the unit is left visibly failed instead of
-spinning forever.
+or an abort now brings the server back within ~5s. `always` (not `on-failure`) is load-bearing: the
+server's SIGTERM handler exits 0, so an **external** SIGTERM is a success to systemd — on
+2026-12-12 two of them left the unit down for 6m15s and 10m07s. A *clean* `systemctl stop` is a
+stop job and is still never restarted — the burst limit is the asymmetry that matters in the other
+direction: five restarts inside 60s means something is genuinely wrong, and the unit is left
+visibly failed instead of spinning forever.
 
 **Heap ceiling.** The server starts with `NODE_OPTIONS=--max-old-space-size=<MB>`, default **2048**,
 `QUAY_SERVER_HEAP_MB` overriding it and `off` (or `0`) omitting it. A caller's own `NODE_OPTIONS` is
@@ -342,7 +344,7 @@ are their own problem, and the append target should be revisited once it is solv
 ### `scripts/serve-scoped-check.sh [all|fake|restart|stop|heap]`
 
 Re-runnable proof of the two promises above, as readings rather than as source text — grepping the
-script for `Restart=on-failure` would pass for a unit that never comes back.
+script for `Restart=always` would pass for a unit that never comes back.
 
 | Section | What it reads |
 |---|---|
@@ -634,7 +636,9 @@ Two things this pair *does* establish, independently of the differential:
 ### The 30-minute reading, and what it says about the 2048MB heap default
 
 `gap-server-unit-restart-heap-limit` gave the server unit `Restart=on-failure` plus a provisional
-`--max-old-space-size=2048`, explicitly "待 soak 读数收紧". The reading has now arrived (one run,
+`--max-old-space-size=2048`, explicitly "待 soak 读数收紧". (The policy was later widened to
+`Restart=always` after the 2026-12-12 external-SIGTERM incident; the heap-ceiling reading below is
+unaffected.) The reading has now arrived (one run,
 `bash scripts/soak.sh --duration 1800`, real server, real CLI behind the mock gateway; log kept as
 `dod-1800.log`, report `dod-1800-report.json`):
 

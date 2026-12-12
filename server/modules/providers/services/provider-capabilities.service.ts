@@ -484,8 +484,16 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // `reasoning_effort` is a measured select in `configOptions`; M2 applies it
     // through `session/set_config_option`.
     supportsEffort: true,
+    // EVALUATED, NOT SUPPORTED (2026-12-12, real @deepseek-ai/dsh@0.2.2-rc.5).
+    // `initialize` advertises sessionCapabilities {close,list,resume} only;
+    // `session/load` and `session/fork` both answer -32601 Method not found.
+    // `session/resume` resumes the SAME id after close — it is not a cut. The
+    // journal (`session.v4.jsonl`) is append-only with no rewind/checkpoint
+    // event, and the package's `buildForkSeed`/`session/end-seed` is a library
+    // API no ACP client can send. An edit control has nothing to call.
     supportsMessageEditing: false,
-    // ACP `session/load` was not registered; forking was never measured.
+    // The same reading: no fork verb over ACP (-32601). The internal
+    // `buildForkSeed` is not a client-facing fork.
     supportsSessionForking: false,
     // The runtime's `set_config_option` accepts only its own advertised values,
     // so a persisted row this adapter cannot select is refused (the model
@@ -570,7 +578,21 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // `/token-usage` route and the history page both consume.
     supportsTokenUsage: true,
     supportsEffort: false,
+    // EVALUATED, NOT SUPPORTED for the app's edit face (2026-12-12, real agy
+    // 1.5.29). ACP does advertise `sessionCapabilities.fork`, and
+    // `session/fork` with nested `_meta.jetbrains.air.fork.messageId` really
+    // branches the conversation (unknown/malformed ids are -32602; a fork at
+    // `step-1` keeps turn 1 and drops turn 2). That mechanism is NOT usable as
+    // an app-level edit anchor as shipped: the fork point is a provider step id
+    // the app's persisted user rows do not carry, the forked session's
+    // `transcript_full.jsonl` omits the inherited prefix, and the app never
+    // reads agy's per-conversation SQLite (M1). A reload-safe edit therefore
+    // needs an anchor/fork facet plus a transcript projection, neither of which
+    // exists. User reachability goes to `chat-edit-as-new-fallback`.
     supportsMessageEditing: false,
+    // The ACP verb exists (above), but the app mounts no `fork` facet and the
+    // forked transcript face omits the inherited prefix; a UI fork control
+    // would have nothing it can honestly show after a reload.
     supportsSessionForking: false,
     // ACP session/new advertises built-in models only; session/set_model
     // refuses every custom id. The library must not offer what the runtime

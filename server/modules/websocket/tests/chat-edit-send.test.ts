@@ -549,3 +549,44 @@ test('a resident rebuild whose replacement will not start ends the run and repor
     assert.deepEqual(sessionsDb.getSessionById(SESSION_ID), before);
   }, TRANSCRIPT_ROWS, { resident: true, failRun: new Error('the CLI would not come back up') });
 });
+
+/**
+ * The negative control for ADR-007's edit gate: the UI flag is not the server
+ * contract.
+ *
+ * `supportsMessageEditing` is what makes `ChatInterface` pass `onEditMessage`,
+ * but a provider with no `resolveEditAnchor`/`rewindSession` cannot perform the
+ * edit. Flipping the flag (or drawing the button from it) therefore cannot
+ * land a fake rewind: no run starts, no `history_truncated` frame is sent, and
+ * the transcript the reload reads is unchanged — an assertion that expected
+ * the edited row to disappear would red.
+ *
+ * agy's ACP `session/fork` and dsh's absent fork/load verbs are measured in
+ * `docs/proposals/agy-provider-integration.md` §10 and
+ * `docs/proposals/dsh-provider-integration.md` §10; neither app facet exists.
+ */
+test('agy and dsh refuse an edit and leave the old transcript in place', async () => {
+  for (const provider of ['agy', 'dsh']) {
+    await withGateway(provider, async ({ socket, runs, events, sendFrame }) => {
+      await sendFrame({
+        type: 'chat.edit-send',
+        sessionId: SESSION_ID,
+        anchorId: 'e-u2',
+        content: 'replacement',
+      });
+
+      assert.equal(runs.length, 0, `${provider}: the replacement run must not start`);
+      assert.equal(events.includes('run'), false, `${provider}: the runtime was never asked to run`);
+      assert.equal(
+        socket.frames.at(-1)?.code,
+        'EDIT_NOT_SUPPORTED',
+        `${provider}: the refusal is visible, not a silent append`,
+      );
+      assert.equal(
+        socket.frames.some((frame) => frame.kind === 'history_truncated'),
+        false,
+        `${provider}: nothing may announce a truncation that did not happen`,
+      );
+    });
+  }
+});

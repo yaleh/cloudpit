@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# serve-scoped-check.sh [all|fake|restart|stop|heap] — re-runnable proof of the two promises
+# serve-scoped-check.sh [all|fake|restart|term-zero|stop|heap] — re-runnable proof of the two promises
 # `scripts/serve-scoped.sh` makes about restarts and the heap ceiling.
 #
-# Why this is not a grep. "Does the script pass Restart=on-failure?" is the easy half and the
+# Why this is not a grep. "Does the script pass Restart=always?" is the easy half and the
 # worthless half: a unit that is handed the property and never comes back looks identical to one
 # that is not handed it at all, from the text. So every assertion below reads a READING rather
 # than a shape — the argv `systemd-run` was actually given (fake section), or a real transient
-# unit's own counters after a real signal (restart/stop/heap sections). That is also why the fake
-# section asserts the actual argv on failure: a red has to be diagnosable without a re-run.
+# unit's own counters after a real signal (restart/term-zero/stop/heap sections). That is also why
+# the fake section asserts the actual argv on failure: a red has to be diagnosable without a re-run.
 #
 # The sections:
 #
@@ -19,23 +19,28 @@
 #
 #   restart  A throwaway unit runs a liveness stub. Its main process is `kill -9`ed; inside
 #            RESTART_WAIT_SECS the unit must be active again with a DIFFERENT MainPID and
-#            `NRestarts=1`. A kill by signal is a failure to systemd, so Restart=on-failure is the
+#            `NRestarts=1`. A kill by signal is a failure to systemd, so Restart=always is the
 #            only thing that can bring it back — this is what "crash auto-recovery" means here.
 #            The same live unit is then read back through `serve-scoped.sh status`, which must
 #            report its counters (`NRestarts`/`MemoryCurrent`/`MemoryPeak`/`MainPID`).
+#
+#   term-zero  The 2026-12-12 incident's exact shape: a stub that exits **0** on SIGTERM (the
+#            server's own handler). An external `kill -TERM` must be followed by a restart with a
+#            new MainPID and `NRestarts>=1`. `Restart=on-failure` fails this leg (exit 0 is a
+#            success); `always` passes it.
 #
 #   stop     A second throwaway unit is started and then stopped through `serve-scoped.sh stop`.
 #            `NRestarts` must be 0 while it runs (nothing restarted it), and afterwards the unit
 #            must be unloaded (`LoadState=not-found`, `--collect`). A unit that had restarted
 #            would be loaded and active, so "unloaded" is what proves a clean stop is NOT a
-#            failure path — the one asymmetry Restart=on-failure has to get right.
+#            failure path — the one asymmetry Restart=always has to get right.
 #
 #   heap     A third throwaway unit runs a stub that retains objects. With the DEFAULT ceiling it
 #            must come back restarted (`NRestarts >= 1`) within HEAP_WAIT_SECS and its log must
-#            carry node's heap-limit abort. Restart=on-failure only restarts on a FAILURE exit, so
-#            a restart count of at least one IS the "exited non-zero" reading; the log line says
-#            which failure it was. The unit's `MemoryPeak` must stay under 2x the ceiling, which is
-#            what makes this a *cap* and not just a crash.
+#            carry node's heap-limit abort. Restart=always restarts on any exit, so a restart
+#            count of at least one IS the "exited" reading; the log line says which failure it
+#            was. The unit's `MemoryPeak` must stay under 2x the ceiling, which is what makes this
+#            a *cap* and not just a crash.
 #
 # The three real sections run in PARALLEL (each is seconds of waiting on systemd, and the whole
 # script has to fit inside a 60s criterion gate). They are SKIPPED — loudly, with the word SKIP in
@@ -155,7 +160,7 @@ FAKE
   PATH="$bin:$PATH" QUAY_SERVE_CHECK_ARGV="$argv_file" QUAY_SERVER_UNIT="$unit" \
     QUAY_SERVER_CMD="npm run server" bash "$SCRIPT" start >/dev/null 2>&1
   assert_argv "$(last_argv "$argv_file")" "default" \
-    "--unit=$unit" "Restart=on-failure" "RestartSec=" "StartLimitBurst=" "StartLimitIntervalSec=" \
+    "--unit=$unit" "Restart=always" "RestartSec=" "StartLimitBurst=" "StartLimitIntervalSec=" \
     "--setenv=NODE_OPTIONS=--max-old-space-size=$DEFAULT_HEAP_MB" "-- npm run server" || rc=1
 
   # 2. the ceiling can be turned off, and turning it off removes the flag rather than blanking it.
@@ -178,7 +183,7 @@ FAKE
   PATH="$bin:$PATH" QUAY_SERVE_CHECK_ARGV="$argv_file" QUAY_SERVER_UNIT="$unit" \
     QUAY_SERVER_CMD="node /tmp/serve-scoped-check-stub.js" bash "$SCRIPT" start >/dev/null 2>&1
   assert_argv "$(last_argv "$argv_file")" "cmd-override" \
-    "-- node /tmp/serve-scoped-check-stub.js" "Restart=on-failure" || rc=1
+    "-- node /tmp/serve-scoped-check-stub.js" "Restart=always" || rc=1
 
   # 4b. neither transient-mode start may hand the unit a PATH: the unit must inherit the user
   #     manager's, which is the whole point of dropping `--setenv=PATH="$PATH"`.
@@ -224,7 +229,7 @@ FAKE
 
   # 4d. the shipped unit file: restart policy, heap ceiling, no PATH of any kind.
   local ufile="$ROOT_DIR/scripts/systemd/cloudpit-server.service" want_u bad_u=""
-  for want_u in "Restart=on-failure" "RestartSec=5" "StartLimitBurst=5" "StartLimitIntervalSec=60" \
+  for want_u in "Restart=always" "RestartSec=5" "StartLimitBurst=5" "StartLimitIntervalSec=60" \
       "Environment=NODE_OPTIONS=--max-old-space-size=$DEFAULT_HEAP_MB" "ExecStart=/usr/bin/env node dist-server/server/index.js"; do
     grep -qxF "$want_u" "$ufile" 2>/dev/null || bad_u="$bad_u missing:$want_u"
   done
@@ -280,6 +285,18 @@ setInterval(() => {}, 1000);
 while (true) retained.push('y'.repeat(1 << 20));
 JS
   printf '%s\n' "$TMP/alloc.js"
+}
+
+stub_exit_zero_on_term() {
+  cat >"$TMP/exit-zero-on-term.js" <<'JS'
+// The server's own SIGTERM shape (server/index.ts: shutdownRuntimeServices -> process.exit(0)).
+// On 2026-12-12 an external SIGTERM was therefore a SUCCESS to systemd and Restart=on-failure
+// left the unit down for 6m15s / 10m07s. This stub turns that into a reading: the unit must come
+// back with a new MainPID and NRestarts>=1.
+process.on('SIGTERM', () => process.exit(0));
+setInterval(() => {}, 1000);
+JS
+  printf '%s\n' "$TMP/exit-zero-on-term.js"
 }
 
 start_stub_unit() {
@@ -345,6 +362,50 @@ restart_section() {
   return "$rc"
 }
 
+# The incident's exact shape (2026-12-12): an external SIGTERM, the app exits 0, and the unit must
+# come back. This is the leg `Restart=on-failure` fails and `Restart=always` passes.
+term_zero_section() {
+  local unit="serve-scoped-check-term-zero-$SUFFIX" rc=0
+  local t0=$SECONDS
+  local zero; zero="$(stub_exit_zero_on_term)"
+  if ! start_stub_unit "$unit" "node $zero" "term-zero.log"; then
+    log "FAIL term-zero: serve-scoped.sh start failed for $unit"
+    return 1
+  fi
+
+  local pid; pid="$(current_main_pid "$unit")"
+  if [ -z "$pid" ] || [ "$pid" = 0 ]; then
+    log "FAIL term-zero: $unit has no MainPID right after start"
+    return 1
+  fi
+
+  kill -TERM "$pid" 2>/dev/null || true
+
+  local deadline=$((SECONDS + RESTART_WAIT_SECS)) newpid="" nr="0" state=""
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    newpid="$(current_main_pid "$unit")"
+    nr="$(unit_prop "$unit" NRestarts)"
+    if [ -n "$newpid" ] && [ "$newpid" != 0 ] && [ "$newpid" != "$pid" ]; then break; fi
+    sleep 0.5
+  done
+  state="$(unit_prop "$unit" ActiveState)"
+
+  if [ -z "$newpid" ] || [ "$newpid" = 0 ] || [ "$newpid" = "$pid" ]; then
+    log "FAIL term-zero: $unit did not come back within ${RESTART_WAIT_SECS}s of kill -TERM $pid (stub exits 0); Restart=always must restart an exit-0 signal death (MainPID='${newpid:-none}', ActiveState='$state', NRestarts='${nr:-0}')"
+    return 1
+  fi
+  if [ "${nr:-0}" -lt 1 ] 2>/dev/null; then
+    log "FAIL term-zero: $unit came back (MainPID $pid -> $newpid) but NRestarts='$nr', expected >=1"
+    return 1
+  fi
+  if [ "$state" != active ]; then
+    log "FAIL term-zero: $unit has a new MainPID $newpid but ActiveState='$state', expected active"
+    return 1
+  fi
+  log "ok   term-zero: kill -TERM $pid (stub exits 0) -> MainPID $newpid, ActiveState=active, NRestarts=$nr after $((SECONDS - t0))s"
+  return "$rc"
+}
+
 stop_section() {
   local unit="serve-scoped-check-stop-$SUFFIX"
   local alive; alive="$(stub_alive)"
@@ -371,7 +432,7 @@ stop_section() {
   fi
 
   # `--collect` unloads the unit once it has stopped, so LoadState=not-found is the reading that
-  # distinguishes "stopped and stayed stopped" from "restarted by Restart=on-failure".
+  # distinguishes "stopped and stayed stopped" from "restarted by Restart=always".
   local deadline=$((SECONDS + 10)) loadstate=""
   while [ "$SECONDS" -lt "$deadline" ]; do
     loadstate="$(unit_prop "$unit" LoadState)"
@@ -383,7 +444,7 @@ stop_section() {
     return 1
   fi
   if systemctl --user is-active --quiet "$unit.service"; then
-    log "FAIL stop: $unit is active after stop; Restart=on-failure restarted a clean stop"
+    log "FAIL stop: $unit is active after stop; Restart=always restarted a clean stop"
     return 1
   fi
   log "ok   stop: NRestarts=0 while running, and after stop $unit is unloaded (LoadState=not-found, not active) — the clean stop was not restarted"
@@ -439,6 +500,7 @@ run_section() {
   case "$name" in
     fake) fake_section >"$TMP/fake.out" 2>&1 ;;
     restart) restart_section >"$TMP/restart.out" 2>&1 ;;
+    term-zero) term_zero_section >"$TMP/term-zero.out" 2>&1 ;;
     stop) stop_section >"$TMP/stop.out" 2>&1 ;;
     heap) heap_section >"$TMP/heap.out" 2>&1 ;;
     *) return 2 ;;
@@ -448,15 +510,15 @@ run_section() {
 
 main() {
   case "$MODE" in
-    all|fake|restart|stop|heap) ;;
+    all|fake|restart|term-zero|stop|heap) ;;
     *)
-      echo "usage: serve-scoped-check.sh [all|fake|restart|stop|heap]" >&2
+      echo "usage: serve-scoped-check.sh [all|fake|restart|term-zero|stop|heap]" >&2
       exit 2
       ;;
   esac
 
   local -a sections
-  if [ "$MODE" = all ]; then sections=(fake restart stop heap); else sections=("$MODE"); fi
+  if [ "$MODE" = all ]; then sections=(fake restart term-zero stop heap); else sections=("$MODE"); fi
 
   local want_real=0 s
   for s in "${sections[@]}"; do [ "$s" = fake ] || want_real=1; done
@@ -467,6 +529,7 @@ main() {
   if [ "$want_real" = 1 ]; then
     stub_alive >/dev/null
     stub_alloc >/dev/null
+    stub_exit_zero_on_term >/dev/null
     if has_usable_systemd; then real_ok=1; fi
   fi
 

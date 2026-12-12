@@ -66,3 +66,11 @@ extra: {}
 ## 架构轴 (ADR-007)
 
 该轴仍暗,理由:本任务只在既有 dsh provider acp 包内新增 late-reply 注册表与一条请求钩子，未改架构分层或跨模块依赖边，无可比的 L_D/L_G 新读数。
+
+## Blocker
+
+**2026-12-12T05:38:27.411Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts:   AssertionError [ERR_ASSERTION]: the frame's title must be the transcript's own newest title byte for byte (frame=null transcript="镜像延迟标题 7887ed6e latency title") [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts,server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts]
+- run_id：wk-prod-anchor
+- session_id：edd29bd4-24d6-416f-9c14-266db5d195b1

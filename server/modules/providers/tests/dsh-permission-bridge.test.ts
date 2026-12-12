@@ -609,6 +609,10 @@ test('a prompt timeout cancels on the wire first and streams the late answer int
     );
 
     // The client-side timeout settles the turn and reports a visible failure.
+    // After the merge the prompt deadline is the progress-aware watchdog: a
+    // `requestTimeoutMs` used only as the host's fallback is the prompt's idle
+    // window, so the row states the window that fired. The machine code is the
+    // same one the driver branches on.
     await waitFor(
       () => captured.frames.some((frame) => frame.kind === 'complete'),
       'the timeout complete',
@@ -617,7 +621,8 @@ test('a prompt timeout cancels on the wire first and streams the late answer int
     assert.equal((await done).error, null, 'a timeout settles the dispatch, it does not throw');
     const timeoutError = firstFrame(captured.frames, (frame) => frame.kind === 'error');
     assert.ok(timeoutError, 'the timeout is a visible row');
-    assert.match(String(timeoutError.content ?? ''), /timed out/);
+    assert.match(String(timeoutError.content ?? ''), /made no progress for 500ms \(idle window\)/);
+    assert.equal(timeoutError.code, 'DSH_ACP_REQUEST_TIMEOUT');
 
     const complete = firstFrame(captured.frames, (frame) => frame.kind === 'complete')!;
     assert.equal(complete.exitCode, 1, 'the timed-out turn still ends as a failed run');

@@ -1,13 +1,13 @@
-✔ initialize advertises empty client capabilities with no terminal or filesystem delegation (84.573043ms)
-✔ allow-once reaches the approval broker verbatim and the approved fake tool executes (60.096645ms)
-✔ reject-once fails the tool while preserving assistant text, distinct from cancellation (76.953685ms)
-✔ unattended mode rejects within five seconds and the next prompt reuses the process (72.004466ms)
-✔ no approval writer rejects within five seconds and the next prompt reuses the process (105.761216ms)
-✔ a forced approval timeout rejects within five seconds and the next prompt reuses the process (367.377297ms)
-✔ allow_always and permanent whitelist are absent and explicitly not-evaluated (0.503188ms)
-✔ a prompt timeout cancels on the wire first and streams the late answer into a late block (1276.259457ms)
-✔ the ACP connection retains a timed-out prompt id for its late reply (and drops it without a hook) (1459.973015ms)
-✔ captured events, notifications and logs carry no fixture secret sentinel (11.56183ms)
+✔ initialize advertises empty client capabilities with no terminal or filesystem delegation (70.961125ms)
+✔ allow-once reaches the approval broker verbatim and the approved fake tool executes (55.87505ms)
+✔ reject-once fails the tool while preserving assistant text, distinct from cancellation (66.915078ms)
+✔ unattended mode rejects within five seconds and the next prompt reuses the process (62.253064ms)
+✔ no approval writer rejects within five seconds and the next prompt reuses the process (56.971555ms)
+✔ a forced approval timeout rejects within five seconds and the next prompt reuses the process (356.426326ms)
+✔ allow_always and permanent whitelist are absent and explicitly not-evaluated (0.43623ms)
+✔ a prompt timeout cancels on the wire first and streams the late answer into a late block (1263.726637ms)
+✔ the ACP connection retains a timed-out prompt id for its late reply (and drops it without a hook) (1450.574397ms)
+✔ captured events, notifications and logs carry no fixture secret sentinel (11.203554ms)
 ℹ tests 10
 ℹ suites 0
 ℹ pass 10
@@ -15,4 +15,4 @@
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 4546.634807
+ℹ duration_ms 4351.042806

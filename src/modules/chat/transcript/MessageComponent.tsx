@@ -50,6 +50,16 @@ type MessageComponentProps = {
    */
   onEditMessage?: (message: ChatMessage) => void;
   /**
+   * Loads this message into the composer as a NEW message.
+   *
+   * The explicit fallback for a provider with no rewind verb: the words are
+   * copied, the conversation is not replaced. It does not require an anchor —
+   * these providers never stamp one — and it never stands in for a true edit,
+   * because the caller only passes it when the capability matrix says editing
+   * is unavailable and the matrix has actually answered.
+   */
+  onEditAsNewMessage?: (message: ChatMessage) => void;
+  /**
    * Branches the conversation into a new session ending at this message.
    * Absent when the provider cannot copy a transcript prefix.
    */
@@ -216,7 +226,7 @@ function readDividerLabel(
  * Rendered by chat's ChatMessagesPane and ToolGroupContainer to draw one
  * transcript entry — user turn, assistant turn, or a tool call and its result.
  */
-const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, showRawParameters, showThinking, selectedProject, provider, onEditMessage, onForkFromMessage, onRetryMessage, isInFlightTurn, replyItems }: MessageComponentProps) => {
+const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, showRawParameters, showThinking, selectedProject, provider, onEditMessage, onEditAsNewMessage, onForkFromMessage, onRetryMessage, isInFlightTurn, replyItems }: MessageComponentProps) => {
   const { t } = useTranslation('chat');
   // What this build knows about the message's provider. Absent for an id the
   // table cannot describe (the debug agent's runtime id, an id from a newer
@@ -396,6 +406,21 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                       onClick={() => onEditMessage(message)}
                       title={t('message.editAndResend')}
                       aria-label={t('message.editAndResend')}
+                      className="rounded p-1 opacity-0 transition-opacity hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100"
+                    >
+                      <PencilIcon className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  {/* No rewind on this provider: the same text can still be
+                      brought back, but as a NEW message. The label states that
+                      difference so the pencil is never mistaken for the true
+                      edit-and-resend control above. */}
+                  {onEditAsNewMessage && (
+                    <button
+                      type="button"
+                      onClick={() => onEditAsNewMessage(message)}
+                      title={t('message.editAsNew')}
+                      aria-label={t('message.editAsNew')}
                       className="rounded p-1 opacity-0 transition-opacity hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100"
                     >
                       <PencilIcon className="h-3.5 w-3.5" />
