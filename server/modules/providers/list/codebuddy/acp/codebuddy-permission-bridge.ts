@@ -127,6 +127,40 @@ export function isCodebuddyViewImageRequest(request: CodebuddyPermissionRequest)
 }
 
 /**
+ * The team member a request belongs to, when it is a teammate's tool call.
+ *
+ * A teammate's approval request reaches the lead's connection with its
+ * `toolCall._meta` naming the member (`codebuddy.ai/isTeamMember`,
+ * `memberName`, `agentColor`). The approval card has to say whose tool it is —
+ * an unattributed card reads as the lead's own work, and a person answering it
+ * would be granting a different agent than the one that asked.
+ */
+export type CodebuddyPermissionMember = {
+  name: string;
+  color: string | null;
+  isTeamMember: boolean;
+};
+
+export function codebuddyPermissionMember(
+  request: CodebuddyPermissionRequest,
+): CodebuddyPermissionMember | null {
+  const toolCall = readToolCall(request);
+  const meta = isRecord(toolCall._meta) ? toolCall._meta : {};
+  const isTeamMember = meta['codebuddy.ai/isTeamMember'] === true;
+  const rawName = meta['codebuddy.ai/memberName'];
+  const name = typeof rawName === 'string' && rawName.trim() ? rawName.trim() : null;
+  if (!isTeamMember && !name) {
+    return null;
+  }
+  const rawColor = meta['codebuddy.ai/agentColor'];
+  return {
+    name: name ?? 'teammate',
+    color: typeof rawColor === 'string' && rawColor.trim() ? rawColor.trim() : null,
+    isTeamMember,
+  };
+}
+
+/**
  * The option id one action selects, copied from the request.
  *
  * Options are matched by `kind` first and then by the measured option id, so a
@@ -177,7 +211,10 @@ export function buildCodebuddyPermissionResult(
 /* -------------------------------------------------------------------------- */
 
 /** One request the client has been asked about and has not answered yet. */
-export type PendingCodebuddyPermission = PendingApproval;
+export type PendingCodebuddyPermission = PendingApproval & {
+  /** The teammate whose tool asked, when it is not the lead's own. */
+  member?: CodebuddyPermissionMember | null;
+};
 
 /** How one request was settled. */
 export type ResolvedCodebuddyPermission = {
@@ -189,7 +226,12 @@ export type ResolvedCodebuddyPermission = {
   action: CodebuddyPermissionAction;
   decidedBy: 'client' | 'unattended' | 'timeout' | 'cancelled' | 'view_image_policy';
   decidedAt: number;
+  /** The teammate whose tool asked, when it is not the lead's own. */
+  member?: CodebuddyPermissionMember | null;
 };
+
+/** How many settled requests keep their member attribution readable. */
+const MAX_REMEMBERED_MEMBERS = 200;
 
 /** The Browser/approval facts a driver injects; tests own them per rig. */
 export type CodebuddyPermissionPolicyOptions = {
@@ -246,6 +288,14 @@ export class CodebuddyPermissionBridge {
   private readonly deps: CodebuddyPermissionBridgeDeps;
   private readonly autoAllowViewImage: boolean;
   private readonly broker: ApprovalBroker<CodebuddyPermissionRequest, CodebuddyPermissionAction>;
+  /**
+   * Member attribution keyed by the tool call the request is about.
+   *
+   * Held here rather than on the shared approval records: the broker's contract
+   * is provider-neutral, and widening it would make every provider's approval
+   * record carry a field only CodeBuddy can fill.
+   */
+  private readonly memberByToolCallId = new Map<string, CodebuddyPermissionMember>();
 
   constructor(deps: CodebuddyPermissionBridgeDeps) {
     this.deps = deps;
@@ -327,9 +377,17 @@ export class CodebuddyPermissionBridge {
     );
   }
 
+  /** The member one tool call belongs to, if it was recorded. */
+  private memberFor(toolCallId: string | null): CodebuddyPermissionMember | null {
+    return toolCallId ? this.memberByToolCallId.get(toolCallId) ?? null : null;
+  }
+
   /** The session's outstanding requests, in arrival order. */
   pendingFor(appSessionId: string): PendingCodebuddyPermission[] {
-    return this.broker.pendingFor(appSessionId);
+    return this.broker.pendingFor(appSessionId).map((pending) => ({
+      ...pending,
+      member: this.memberFor(pending.toolCallId),
+    }));
   }
 
   /** Every session's outstanding requests, in arrival order. */
@@ -339,7 +397,8 @@ export class CodebuddyPermissionBridge {
 
   /** The session's settled requests, oldest first. */
   resolvedFor(appSessionId: string): ResolvedCodebuddyPermission[] {
-    return this.broker.resolvedFor(appSessionId) as ResolvedCodebuddyPermission[];
+    return (this.broker.resolvedFor(appSessionId) as ResolvedCodebuddyPermission[])
+      .map((resolved) => ({ ...resolved, member: this.memberFor(resolved.toolCallId) }));
   }
 
   /** The newest reject the session recorded, or null — the row a denial names. */
@@ -405,6 +464,18 @@ export class CodebuddyPermissionBridge {
     request: CodebuddyPermissionRequest,
     respond: CodebuddyPermissionResponder,
   ): void {
+    const member = codebuddyPermissionMember(request);
+    const toolCallId = codebuddyPermissionToolCallId(request);
+    if (member && toolCallId) {
+      this.memberByToolCallId.set(toolCallId, member);
+      // Bounded like the settled window: attribution is a display fact, and an
+      // unbounded map would grow for the life of a long-lived process.
+      while (this.memberByToolCallId.size > MAX_REMEMBERED_MEMBERS) {
+        const oldest = this.memberByToolCallId.keys().next().value;
+        if (oldest === undefined) break;
+        this.memberByToolCallId.delete(oldest);
+      }
+    }
     this.broker.handle({
       appSessionId: this.deps.resolveAppSession(request.sessionId, hostId),
       rpcId,

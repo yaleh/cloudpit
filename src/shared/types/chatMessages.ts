@@ -66,6 +66,8 @@ export type SubagentInfo = {
   description?: string;
   status: 'running' | 'completed' | 'failed';
   model?: string;
+  /** The agent's display colour, when the provider assigns one (CodeBuddy Agent Teams). */
+  color?: string;
   /** Total entries the agent recorded, which exceeds the received timeline when a long run was truncated for transport. */
   activityCount?: number;
 };

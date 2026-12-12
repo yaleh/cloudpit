@@ -458,6 +458,17 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
       // CB-E7: session/remote_control and session/attach answer -32601; ACP is
       // a stdio loopback with no remote bridge.
       remoteControl: false, // CB-E7: no remote bridge
+      // Agent Teams Phase 1 (2026-12-12): the 2.190.0 team protocol was
+      // measured from the shipped runtime (`AcpTeamBridge`/`DetachedSseBridge`
+      // in @tencent-ai/codebuddy-code 2.190.0) and reproduced by the committed
+      // fake: teamUpdate roster frames, memberEvent/parentToolCallId
+      // attribution, teammate-message envelopes and member permission meta all
+      // reach the driver readings and the transcript projection.
+      teamObservation: true,
+      // Phase 2: the turn fence is consumed and opens an unattended run, but
+      // the real-agent reading (lead woken by a teammate) is still pending;
+      // keep the conservative false until that run is measured.
+      teamUnattendedWake: false,
     },
   },
   dsh: {

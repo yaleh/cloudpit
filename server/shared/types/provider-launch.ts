@@ -617,6 +617,14 @@ export type SubagentInfo = {
   /** Model the subagent ran on, when the provider records it. */
   model?: string;
   /**
+   * The agent's display colour, when the provider assigns one.
+   *
+   * CodeBuddy's Agent Teams gives every teammate an `agentColor` and pushes it
+   * on the member roster; carrying it on the container is what lets the header
+   * draw the same colour the roster names, instead of inventing one per row.
+   */
+  color?: string;
+  /**
    * How many activities the agent actually recorded. It exceeds
    * `subagentTools.length` when a long run was truncated for transport, which
    * lets the UI say so instead of silently showing a partial timeline.

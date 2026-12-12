@@ -1,11 +1,11 @@
-import type { NormalizedMessage, ProviderCommand } from '@/shared/types.js';
-import { createNormalizedMessage, isRecord } from '@/shared/utils.js';
-
+import type { NormalizedMessage, ProviderCommand, SubagentInfo } from '@/shared/types.js';
+import { createNormalizedMessage, isRecord, type NormalizedMessageInput } from '@/shared/utils.js';
 import {
   readAcpAvailableCommands,
   readAcpContentText,
   readAcpToolContent,
 } from '@/modules/providers/shared/base/acp-update.js';
+import { parseCodebuddyTeammateMessage } from '@/modules/providers/list/codebuddy/acp/codebuddy-team-protocol.js';
 
 /**
  * Translation from CodeBuddy's `session/update` dialect to the app's
@@ -59,7 +59,27 @@ export type CodebuddyAcpNormalizeOptions = {
   contextWindow?: number | null;
   /** Called for an update kind this layer deliberately does not forward. */
   onDropped?: (kind: string) => void;
+  /**
+   * The team container a forwarded frame belongs to.
+   *
+   * A member's tool/text/thinking frames are stamped with the `Agent` tool call
+   * that spawned it, so the existing live fold groups them under one container
+   * instead of drawing them as the lead's own work.
+   */
+  parentToolUseId?: string | null;
+  /** The agent identity to attach when this frame IS the spawning tool call. */
+  subagent?: SubagentInfo | null;
 };
+
+/** Spreads the turn's parent identity onto one normalized frame. */
+function withParent<T extends NormalizedMessageInput>(
+  message: T,
+  options: CodebuddyAcpNormalizeOptions,
+): T {
+  return options.parentToolUseId
+    ? { ...message, parentToolUseId: options.parentToolUseId }
+    : message;
+}
 
 /**
  * The measured CodeBuddy context window (proposal §2.4: every 2.190.0
@@ -376,15 +396,33 @@ export function normalizeCodebuddyAcpUpdate(
       return [];
     }
     if (kind === 'user_message_chunk') {
-      return [createNormalizedMessage({ ...base, kind: 'text', role: 'user', content: text })];
+      // A teammate waking the lead writes its message into the lead's inbox as
+      // a user chunk. Left as a plain user row it would look typed; the origin
+      // marker makes the transcript draw it as a cross-session turn instead.
+      const teammate = parseCodebuddyTeammateMessage(text);
+      if (teammate) {
+        return [createNormalizedMessage(withParent({
+          ...base,
+          kind: 'text',
+          role: 'user',
+          content: teammate.content,
+          origin: { trigger: 'cross-session', sender: teammate.from },
+          teammateFrom: teammate.from,
+          ...(teammate.summary ? { teammateSummary: teammate.summary } : {}),
+        }, options))];
+      }
+      return [createNormalizedMessage(withParent(
+        { ...base, kind: 'text', role: 'user', content: text },
+        options,
+      ))];
     }
-    return [createNormalizedMessage({
+    return [createNormalizedMessage(withParent({
       ...base,
       kind: 'stream_delta',
       blockKey: options.blockKey,
       role: 'assistant',
       content: text,
-    })];
+    }, options))];
   }
 
   if (kind === 'agent_thought_chunk') {
@@ -392,13 +430,13 @@ export function normalizeCodebuddyAcpUpdate(
     if (!text) {
       return [];
     }
-    return [createNormalizedMessage({
+    return [createNormalizedMessage(withParent({
       ...base,
       kind: 'thinking',
       blockKey: codebuddyThoughtBlockKey(options.blockKey),
       role: 'assistant',
       content: text,
-    })];
+    }, options))];
   }
 
   if (kind === 'tool_call') {
@@ -416,14 +454,17 @@ export function normalizeCodebuddyAcpUpdate(
     // lifecycle would therefore pin the row Running even after its result
     // arrived (the field bug), and the row's own result is the authoritative
     // reading — the same one a history read derives.
-    return [createNormalizedMessage({
+    return [createNormalizedMessage(withParent({
       ...base,
       id: toolCallId,
       kind: 'tool_use',
       toolId: toolCallId,
       toolName: readToolName(update),
       toolInput: update.rawInput ?? update.input ?? update.args,
-    })];
+      // Only the spawning `Agent` call carries the identity; a member's own
+      // tool call is stamped with its parent instead.
+      ...(options.subagent ? { subagent: options.subagent } : {}),
+    }, options))];
   }
 
   if (kind === 'tool_call_update') {
@@ -439,7 +480,7 @@ export function normalizeCodebuddyAcpUpdate(
     const failed = status === 'failed' || status === 'error';
     const cancelled = status === 'cancelled' || status === 'canceled';
     if (status === 'completed' || failed || cancelled) {
-      return [createNormalizedMessage({
+      return [createNormalizedMessage(withParent({
         ...base,
         id: toolCallId,
         kind: 'tool_result',
@@ -449,9 +490,9 @@ export function normalizeCodebuddyAcpUpdate(
           ?? (cancelled ? 'Tool call cancelled' : failed ? 'Tool call failed' : ''),
         isError: failed || cancelled,
         status: status ?? undefined,
-      })];
+      }, options))];
     }
-    return [createNormalizedMessage({
+    return [createNormalizedMessage(withParent({
       ...base,
       id: toolCallId,
       kind: 'tool_use',
@@ -460,7 +501,7 @@ export function normalizeCodebuddyAcpUpdate(
       toolInput: update.rawInput ?? update.input ?? update.args,
       // Same reasoning as the `tool_call` branch: a non-terminal update is a
       // progress frame, not a lifecycle the row should keep painting.
-    })];
+    }, options))];
   }
 
   if (kind === 'usage_update') {

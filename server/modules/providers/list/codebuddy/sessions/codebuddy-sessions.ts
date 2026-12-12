@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { sessionsDb } from '@/modules/database/index.js';
+import { isCodebuddyTeammateTranscript } from '@/modules/providers/list/codebuddy/acp/codebuddy-team-protocol.js';
 import {
   requestCodebuddyConversationRewind,
   truncateCodebuddyTranscriptAtUserMessage,
@@ -713,6 +714,13 @@ export class CodebuddySessionSynchronizer implements IProviderSessionSynchronize
         return false;
       }
       throw error;
+    }
+
+    // A teammate's transcript belongs to the lead's session, which forwards its
+    // frames; indexing the file would add a worker conversation to the sidebar
+    // that nobody opened. The member's own session-meta says so.
+    if (isCodebuddyTeammateTranscript(transcript.rows)) {
+      return false;
     }
 
     const projectPath = transcript.cwd ?? '';
