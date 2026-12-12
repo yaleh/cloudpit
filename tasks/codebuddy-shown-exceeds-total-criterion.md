@@ -2,7 +2,7 @@
 id: codebuddy-shown-exceeds-total-criterion
 title: 把 shown > total 做成可断言判据：以 unviewedSessionStreamAccumulation.test.tsx
   为模板，用真实 codebuddy 回合帧回放驱动
-status: todo
+status: ready
 labels:
   - feature
 parent: null
