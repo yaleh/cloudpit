@@ -109,10 +109,8 @@ Regroup the remaining top-level service files into the existing services/session
 
 ## Blocker
 
-**2026-12-12T16:51:55.549Z — worker 未落地（exited-not-landed）**
+**2026-12-12T17:24:35.732Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=merge-develop: Auto-merging server/shared/tests/architecture-ratchet.baseline.json
-CONFLICT (content): Merge conflict in server/shared/tests/architecture-ratchet.baseline.json
-Automatic merge failed; fix conflicts and then commit the result.
+- 未落地原因：step=suite: __PERFILE__ duration_ms=2789 server/modules/mcp-gateway/tests/mcp-session-search-pruning.test.ts passed=false end_ms=1797096089817 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/mcp-gateway/tests/mcp-session-search-pruning.test.ts,server/modules/mcp-gateway/tests/mcp-session-search-pruning.test.ts changed=-]
 - run_id：wk-prod-anchor
-- session_id：ccdffc61-c6c1-460a-bb16-ab3c7920fa49
+- session_id：59eb8b6d-16af-49db-bfd3-011cba05d219
