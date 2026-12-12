@@ -1,7 +1,7 @@
 ---
 id: agy-dsh-edit-anchor-readiness
 title: 核实 agy/dsh 编辑锚点与 rewind 可行性，具备条件才翻 supportsMessageEditing
-status: ready
+status: done
 labels:
   - gap
   - investigation

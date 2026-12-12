@@ -76,6 +76,16 @@ export type ChatEditApplyResult =
  *
  * Every member answers one question of the shipped services; the preparation
  * itself owns only their order and the rule that a failure stops the chain.
+ *
+ * EVIDENCE, NOT A FLAG. Whether the UI draws an edit control is decided by the
+ * provider capability row (`supportsMessageEditing`), but that row is not proof
+ * that a rewind works. A provider becomes editable here only by supplying
+ * `resolveEditAnchor`; a provider with no measured resume-anchor consumer must
+ * also supply `rewindSession`, which is the disk/binding replacement itself.
+ * `server/modules/providers/tests/provider-capability-truth-drift.test.ts`
+ * pins that table↔facet relation: flipping the flag without the facet leaves
+ * every edit `unsupported-provider` (no run starts, the old rows remain), so a
+ * reload assertion expecting truncation reds instead of passing on the flag.
  */
 export type ChatEditPreparationDeps = {
   /**

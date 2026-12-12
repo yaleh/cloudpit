@@ -31,6 +31,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { providerRegistry } from '@/modules/providers/index.js';
 import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -231,4 +232,126 @@ test('(4) negative control: restoring a pre-milestone comment reds the guard', (
       `reinstating the ${entry.provider}.${entry.capability} deferral comment must red the guard`,
     );
   }
+});
+
+// ---------------------------------------------------------------------------
+// Message editing is evidence-gated by the provider facet, not by the flag
+// ---------------------------------------------------------------------------
+
+/**
+ * Providers whose runtime really consumes the `resumeAnchorId` option this
+ * service emits for a `resume-at-anchor` recovery.
+ *
+ * Claude's SDK resumes a transcript partway (`resumeSessionAt`), and its
+ * sessions facet answers `resolveEditAnchor`; it deliberately has no
+ * `rewindSession` because no disk rewrite is needed. Every other provider that
+ * declares editing must supply `rewindSession` (CodeBuddy's transcript
+ * truncation, Codex's `thread/fork` binding replacement). The list is
+ * exhaustive by construction: a new provider must either implement the disk
+ * replacement or be measured as a resume-anchor consumer and named here.
+ */
+const RESUME_ANCHOR_CONSUMERS = new Set<string>(['claude']);
+
+/** The capability↔facet facts one message-editing declaration must satisfy. */
+type MessageEditingFacet = {
+  id: string;
+  supportsMessageEditing: boolean;
+  hasAnchor: boolean;
+  hasRewind: boolean;
+};
+
+/** Reads the real registry and capability row into the facts the guard checks. */
+function messageEditingFacets(): MessageEditingFacet[] {
+  return providerRegistry.listProviders().map((provider) => ({
+    id: provider.id,
+    supportsMessageEditing: Boolean(
+      providerCapabilitiesService.getProviderCapabilities(provider.id).supportsMessageEditing,
+    ),
+    hasAnchor: typeof provider.sessions.resolveEditAnchor === 'function',
+    hasRewind: typeof provider.sessions.rewindSession === 'function',
+  }));
+}
+
+/**
+ * Every declaration that claims editing without a way to perform it.
+ *
+ * Empty means the capability row is backed by the facet it needs. A flip of
+ * `supportsMessageEditing` alone cannot pass: the anchor lookup is what the
+ * gateway requires (`prepare` answers `unsupported-provider` without it), and
+ * a provider with no resume-anchor consumer and no `rewindSession` has no
+ * truncation the reload assertion could observe.
+ */
+function findMessageEditingDrift(facets: readonly MessageEditingFacet[]): string[] {
+  const failures: string[] = [];
+  for (const facet of facets) {
+    if (!facet.supportsMessageEditing) {
+      continue;
+    }
+    if (!facet.hasAnchor) {
+      failures.push(
+        `${facet.id} declares message editing but has no resolveEditAnchor facet`,
+      );
+      continue;
+    }
+    if (!facet.hasRewind && !RESUME_ANCHOR_CONSUMERS.has(facet.id)) {
+      failures.push(
+        `${facet.id} declares message editing but has no rewindSession (disk truncation) `
+          + 'and is not a measured resume-anchor consumer',
+      );
+    }
+  }
+  return failures;
+}
+
+test('(5) message editing is evidence-gated: the flag alone is never enough', () => {
+  const facets = messageEditingFacets();
+  assert.deepEqual(findMessageEditingDrift(facets), []);
+
+  // The measured false rows. agy's ACP fork and dsh's absent fork/load verbs are
+  // protocol readings, but neither app facet exists; the flag must stay false.
+  for (const id of ['agy', 'dsh']) {
+    const facet = facets.find((entry) => entry.id === id);
+    assert.ok(facet, `provider registry must carry ${id}`);
+    assert.equal(facet.supportsMessageEditing, false, `${id} has no app-level edit facet`);
+    assert.equal(facet.hasAnchor, false, `${id} must not declare resolveEditAnchor`);
+    assert.equal(facet.hasRewind, false, `${id} must not declare rewindSession`);
+  }
+
+  // The measured true rows are backed by their facet: Claude resumes at an
+  // anchor; CodeBuddy and Codex replace the transcript binding on disk.
+  const claude = facets.find((entry) => entry.id === 'claude');
+  assert.equal(claude?.hasAnchor, true, 'Claude answers resolveEditAnchor');
+  assert.equal(claude?.hasRewind, false, 'Claude needs no disk rewrite');
+  assert.ok(RESUME_ANCHOR_CONSUMERS.has('claude'));
+  for (const id of ['codebuddy', 'codex']) {
+    const facet = facets.find((entry) => entry.id === id);
+    assert.equal(facet?.hasAnchor, true, `${id} answers resolveEditAnchor`);
+    assert.equal(facet?.hasRewind, true, `${id} replaces its transcript binding`);
+  }
+});
+
+test('(6) negative control: flipping agy/dsh to true without a facet reds the guard', () => {
+  for (const id of ['agy', 'dsh']) {
+    const facets = messageEditingFacets().map((facet) =>
+      facet.id === id ? { ...facet, supportsMessageEditing: true } : facet,
+    );
+    const failures = findMessageEditingDrift(facets);
+    assert.ok(
+      failures.some((failure) => failure.includes(id) && failure.includes('no resolveEditAnchor')),
+      `flipping ${id}.supportsMessageEditing without a facet must red, got: ${JSON.stringify(failures)}`,
+    );
+  }
+});
+
+test('(7) negative control: a flag plus an anchor but no truncation still reds', () => {
+  const facets = messageEditingFacets().map((facet) =>
+    facet.id === 'agy'
+      ? { ...facet, supportsMessageEditing: true, hasAnchor: true, hasRewind: false }
+      : facet,
+  );
+  const failures = findMessageEditingDrift(facets);
+  assert.ok(
+    failures.some((failure) => failure.includes('agy') && failure.includes('no rewindSession')),
+    `an anchor with no disk truncation must red, got: ${JSON.stringify(failures)}`,
+  );
 });
