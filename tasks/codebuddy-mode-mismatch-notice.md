@@ -38,15 +38,27 @@ depends_on:
 
 ## AC
 
-- [ ] `npx vitest run src/modules/chat/tests/codebuddyPermissionModeNotice.test.tsx`（新文件或既有精确文件）exit 0：不一致臂（displayed `bypassPermissions`、live `default`）断言 `usePermissionModeNotice` 产 notice 且真实 `ComposerPermissionModeNotice` 含 `composer.permissionModeMismatch` 渲染；一致臂断言 notice 被清空；换 session 臂断言重置。
-- [ ] 同判据臂：真实 `useChatRealtimeHandlers` 收到 `status:'permission_mode', provider:'codebuddy'` 帧后调用 `onPermissionModeLive` 且 `modeId` 原样传递；该帧不得追加到 transcript（对照既有 agy 臂的断言形状）。
-- [ ] TypeSync 臂：`src/shared/tests/wireContractTypeSync.test.ts`（或其泛化读数的扩展）能读到后端帧字面量/字段集与前端 handler 读取字段两侧，任一侧改字段名即红；如实写明复用还是新增条目。
-- [ ] 回归：`agyPermissionModeNotice.test.tsx`、`sessionPermissionMode.test.tsx`、`permissionPromptReplay.test.tsx` 全绿；`npm run typecheck` exit 0。
-- [ ] 静态门：`frontend-import-cycle-budget` 全绿；`grep -rnE "provider ===? '" src/modules/chat src/modules/chat-composer src/modules/chat-session` 无新增命中；新增 `@/` 导入合规、无新 `interface`、共享定义注释与分组符齐全。
+- [x] `npx vitest run src/modules/chat/tests/codebuddyPermissionModeNotice.test.tsx`（新文件或既有精确文件）exit 0：不一致臂（displayed `bypassPermissions`、live `default`）断言 `usePermissionModeNotice` 产 notice 且真实 `ComposerPermissionModeNotice` 含 `composer.permissionModeMismatch` 渲染；一致臂断言 notice 被清空；换 session 臂断言重置。
+- [x] 同判据臂：真实 `useChatRealtimeHandlers` 收到 `status:'permission_mode', provider:'codebuddy'` 帧后调用 `onPermissionModeLive` 且 `modeId` 原样传递；该帧不得追加到 transcript（对照既有 agy 臂的断言形状）。
+- [x] TypeSync 臂：`src/shared/tests/wireContractTypeSync.test.ts`（或其泛化读数的扩展）能读到后端帧字面量/字段集与前端 handler 读取字段两侧，任一侧改字段名即红；如实写明复用还是新增条目。
+- [x] 回归：`agyPermissionModeNotice.test.tsx`、`sessionPermissionMode.test.tsx`、`permissionPromptReplay.test.tsx` 全绿；`npm run typecheck` exit 0。
+- [x] 静态门：`frontend-import-cycle-budget` 全绿；`grep -rnE "provider ===? '" src/modules/chat src/modules/chat-composer src/modules/chat-session` 无新增命中；新增 `@/` 导入合规、无新 `interface`、共享定义注释与分组符齐全。
 
 ## DoD
 
 真实运行的页面上亲手走一遍（AGENTS.md UI 验证条款）：在 codebuddy resident 会话里用权限模式 picker 由 `bypassPermissions` 切到 `default` 再切回，并人为制造一次页面显示与运行态不一致（可由后端任务的不一致臂驱动），确认 `ComposerPermissionModeNotice` 出现解释文字、一致后自动消失；截图存 `tmp/` 并贴进 Evidence。若 `scripts/scenarios/` 存在可用场景，同时跑 `node scripts/ui-scenario.mjs <scenario.json> …` 并贴出 JSON 报告与检查点截图；无场景则如实写明。遵守 frontend standards 的「Verify the result」十一条，跑窄测试后按环境跑 `npm run test:client` / `npm run build:client` / `npm run typecheck` / `npm run lint`。仅单测绿不算完成。
+
+## Evidence
+
+- AC1/AC2（`npx vitest run src/modules/chat/tests/codebuddyPermissionModeNotice.test.tsx`）：2/2 通过。不一致臂读出 `{permissionMode:'default', modeId:'codebuddy-acp-mode-default'}`（modeId 原样、非由 permissionMode 派生），`usePermissionModeNotice` 产 `{displayedMode:'bypassPermissions', liveMode:'default'}`，真实 `ComposerPermissionModeNotice` 画出 `This page shows "bypassPermissions" but the running session is in "default" mode.`；一致臂 notice 清空为 null；换 session 臂 reset 且旧 session 帧被忽略；两臂 `appendRealtime` 调用数均为 0（控制帧不进 transcript）。
+- AC3（`wireContractTypeSync.test.ts`）：8/8 通过，新增 `(c4)` 条目（非复用）。读后端 `createCodebuddyPermissionModeFrame` 的 `createNormalizedMessage` 字段集 `{kind,modeId,permissionMode,provider,sessionId,status}` 与前端 handler 该分支消费的 `{modeId,permissionMode,sessionId,status}`，并做双侧改名 false-form（server `permissionMode→appMode`、client `msg.permissionMode→msg.appMode`）各自判红。
+- AC4 回归：`agyPermissionModeNotice.test.tsx`(1)、`sessionPermissionMode.test.tsx`(9)、`permissionPromptReplay.test.tsx`(10) 全绿；`npm run typecheck`（client+server+scripts 三个 tsconfig）exit 0；改动文件 `npx oxlint` exit 0。
+- AC5 静态门：`server/shared/tests/frontend-import-cycle-budget.test.ts` 15/15 通过；`grep -rnE "provider ===? '" src/modules/chat src/modules/chat-composer src/modules/chat-session` 命中均为既有文件，新增测试文件 0 命中；新增文件只用 `type`，全部 `@/` 导入。
+- UI（部分，真实浏览器 / 真实组件，非 resident 会话）：用 gitignored 的 `tmp/permission-notice-harness/` 在 vite dev + Playwright(chromium) 中挂载**真实** `useChatRealtimeHandlers` + `usePermissionModeNotice` + `ComposerPermissionModeNotice`（socket 用按钮注入的 stub `subscribe`）。截图 `tmp/permission-notice-harness/codebuddy-permission-mode-mismatch.png` 显示解释文字与 `data-displayed-mode=bypassPermissions`/`data-live-mode=default`；`codebuddy-permission-mode-agree.png` 为一致后 `no notice`；console errors 0。**边界（如实写明）**：未在真实 codebuddy resident 会话里用 picker 切模式制造不一致（需要正在运行的 codebuddy resident runtime 发帧），`scripts/scenarios/` 亦无 permission-mode 场景；因此 resident-session DoD 腿未完成，仅以真实浏览器组件渲染 + AC 集成测试覆盖 wiring，未 overclaim。
+
+### Dark axis (ADR-007)
+
+- L_G frontend-import-cycle-budget: srcFiles=868 srcEdges=2632 fileTreeSccs=3 (pinned, unchanged); srcSharedFiles=119 srcSharedEdges=204 sccs=0 — 新测试文件未引入新环。
 
 ## Touches
 
