@@ -1,0 +1,68 @@
+---
+id: codebuddy-agent-teams-process-wake-unattended
+title: codebuddy Agent Teams：进程自发 wake → unattended run（依赖发出
+  codebuddy.ai/turn/wake 帧的 build）
+status: needs-human
+labels:
+  - gap
+  - feature
+  - codebuddy
+parent: null
+children: []
+extra:
+  schema: execution
+depends_on:
+  - codebuddy-agent-teams-observation-unattended
+---
+## Proposal
+
+`codebuddy-agent-teams-observation-unattended` 的 2026-12-12 实测裁定：真实 codebuddy 2.190.0 在 lead turn resolve 后不再发出任何 ACP 帧（probe2/3/4 在 `team_idle` 后 65s / 86s / 116s 零帧），也从不发出 `codebuddy.ai/turn`；唯一终态词是 `agentPhase=idle`。因此“lead 在 idle 后被 teammate 消息唤醒 → Cloudpit 打开 unattended run”在该 build 上不可达，已从父任务拆出。
+
+本任务只在**上游 build 真正发出进程自发 wake 帧**后执行：复跑 wake probe，拿到 raw ACP 帧（`codebuddy.ai/turn` phase started 或等价 wake 帧），确认 driver 打开且只打开一个 unattended run、帧转发、ended/session_end 后只 settle 一次；然后把 `teamUnattendedWake` 置 true。未拿到运行时读数前保持 false + not-evaluated。
+
+当前阻断（2026-12-12）：本机全局 codebuddy 已升到 2.191.0；2.191.0 隔离复测在 `session/prompt` 返回账号 429（`Quota exceeded ... 2026-12-13 12:06:31 UTC+8 重置`），默认模型与 5 个备选模型均同；静态 bundle 对比显示 2.190.0/2.191.0 的 team/turn 发射路径未变（见父任务 Evidence）。⛔ 不要把配额阻断当成“无 wake”，也不要在没有运行时读数时置 `teamUnattendedWake=true`。
+
+## Plan
+
+1. 确认上游 build：`codebuddy --version` 与 `dist/codebuddy.js` SHA；在隔离 HOME + 复制凭据下启动 `codebuddy --acp`。
+2. 复跑 `tmp/probe-real-wake4.ts`（或把它提交为 `scripts/probe-codebuddy-team-wake.ts` 并参数化 `REAL_CODEBUDDY_BIN` / `PROBE_ROOT`），保留 `frames.jsonl`、pid、console。
+3. 判定 wake：lead `session/prompt` resolve 后，raw frames 出现 `codebuddy.ai/turn` phase started（或等价进程自发 wake 帧），且随后的成员帧被转发到新 run。
+4. driver 只开一个 unattended run；ended/session_end 后只 settle 一次；有 active turn 时不开第二个 run。
+5. 能力表：只有第 3/4 步的运行时读数存在时置 `teamUnattendedWake=true`；否则保持 false + not-evaluated。
+6. 负控：删掉 turn-fence/agentPhase wake 处理 → 对应臂红；恢复后全绿。
+7. 回归：codebuddy 套件、`npm run typecheck`、architecture-ratchet、server-import-cycle-budget。
+
+## AC
+
+- [ ] 运行时 wake 读数：隔离 HOME + 凭据的真实 build 上，lead turn resolve 后收到进程自发 `codebuddy.ai/turn` phase started（或等价 wake 帧）；贴出 raw ACP 帧、pid、build version。仅 fake 绿不算通过。
+- [ ] unattended run：driver 只打开一个 run，帧转发到该 run，ended/session_end 后只 settle 一次，无重复 complete；有 active turn 时不开第二个 run。
+- [ ] 能力表：`teamUnattendedWake=true` 只在上述运行时读数存在时置 true；未测项 false + not-evaluated。`teamObservation` 保持 true。
+- [ ] 负控：删掉 turn-fence/agentPhase wake 处理 → wake 臂红；恢复后全绿并记录变异 diff。
+- [ ] 回归：`codebuddy-*.test.ts` 全绿；`npm run typecheck` exit 0；architecture-ratchet / server-import-cycle-budget 全绿。
+
+## DoD
+
+在隔离 Cloudpit 实例 + 真实 build 上完成一次真实 team：worker 在 lead turn resolve 后发消息，Cloudpit 打开一个 unattended run，lead 的回复可见，run 只 settle 一次；页面显示 team roster 与成员归属；侧栏没有多出 teammate 会话；关闭 host 后无残留进程。贴出 raw ACP 帧、runId、pid、截图/日志与测试读数。生产 :3001 不重启、不改 env。
+
+## Touches
+
+- tasks/codebuddy-agent-teams-process-wake-unattended.md (self)
+- server/modules/providers/list/codebuddy/acp/codebuddy-team-protocol.ts
+- server/modules/providers/list/codebuddy/host/codebuddy-host-driver.ts
+- server/modules/providers/services/provider-capabilities.service.ts
+- server/modules/providers/tests/codebuddy-agent-teams.test.ts
+- scripts/probe-codebuddy-team-wake.ts (new, if the probe is committed)
+- scripts/suite-duration-baseline.tsv (if new test file)
+
+## 前置条件
+
+上游 codebuddy build 必须发出进程自发 wake 帧（`codebuddy.ai/turn` phase started 或等价）。当前 2.190.0 不发出；2.191.0 运行时复测被账号 429 阻断（重置 2026-12-13 12:06:31 UTC+8），静态对比未见 team/turn 发射路径变化。满足前置前保持 needs-human 停车（⛔ promotion-driver 会把 todo 机械晋升 ready，所以不能用 todo 表达外部依赖）。
+
+
+## Needs-Human
+
+**2026-12-12T09:38Z — 外部依赖未满足，停车等待上游 build**
+
+- 缺的是：上游 codebuddy build 发出进程自发 wake 帧（`codebuddy.ai/turn` phase started 或等价）。当前 2.190.0 不发出；2.191.0 运行时复测被账号 429 阻断（`Quota exceeded ... 2026-12-13 12:06:31 UTC+8 重置`），静态 bundle 对比未见 team/turn 发射路径变化。
+- 结构依赖：`depends_on: codebuddy-agent-teams-observation-unattended`（本任务的 turn-fence/unattended 路径由父任务先落地）。
+- 处置：满足上述两个条件前不晋升 ready、不派发 worker；满足后由人/调度器重新 triage。
