@@ -160,23 +160,55 @@ test('auth reads the oauth token, falls back to GEMINI_API_KEY, and reports sign
   try {
     const tokenPath = path.join(sandbox.home, '.gemini', 'antigravity-cli', 'antigravity-oauth-token');
     await mkdir(path.dirname(tokenPath), { recursive: true });
-    await writeFile(tokenPath, JSON.stringify({
-      token: 'ya29.secret',
-      auth_method: 'oauth-personal',
-      id_token_email: 'yale@example.com',
-    }));
 
     const oauth = new AgyProviderAuth({
       checkInstalled: () => true,
       homeDir: () => sandbox.home,
       env: {},
     });
+
+    // Real agy 1.5.30 shape: `token` is a nested OAuth credential object.
+    await writeFile(tokenPath, JSON.stringify({
+      token: {
+        access_token: 'ya29.secret',
+        token_type: 'Bearer',
+        refresh_token: 'refresh-secret',
+        expiry: '2026-12-13T00:00:00Z',
+      },
+      auth_method: 'consumer',
+      id_token_email: 'yale@example.com',
+    }));
+
     const oauthStatus = await oauth.getStatus();
     assert.equal(oauthStatus.installed, true);
     assert.equal(oauthStatus.provider, 'agy');
     assert.equal(oauthStatus.authenticated, true);
-    assert.equal(oauthStatus.method, 'oauth-personal');
+    assert.equal(oauthStatus.method, 'consumer');
     assert.equal(oauthStatus.email, 'yale@example.com');
+
+    // Legacy flat shape: `token` is the bare access token string.
+    await writeFile(tokenPath, JSON.stringify({
+      token: 'ya29.legacy',
+      auth_method: 'oauth-personal',
+      id_token_email: 'legacy@example.com',
+    }));
+
+    const legacyStatus = await oauth.getStatus();
+    assert.equal(legacyStatus.authenticated, true);
+    assert.equal(legacyStatus.method, 'oauth-personal');
+    assert.equal(legacyStatus.email, 'legacy@example.com');
+
+    // A nested token carrying an empty access_token is signed out, with an error.
+    await writeFile(tokenPath, JSON.stringify({
+      token: { access_token: '', token_type: 'Bearer' },
+      auth_method: 'consumer',
+      id_token_email: 'yale@example.com',
+    }));
+
+    const emptyNestedStatus = await oauth.getStatus();
+    assert.equal(emptyNestedStatus.authenticated, false);
+    assert.ok(emptyNestedStatus.error);
+    assert.equal(emptyNestedStatus.error, 'OAuth token is empty');
 
     const apiKey = new AgyProviderAuth({
       checkInstalled: () => true,

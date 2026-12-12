@@ -92,7 +92,13 @@ export class AgyProviderAuth implements IProviderAuth {
     try {
       const content = await this.readTextFile(tokenPath);
       const token = readObjectRecord(JSON.parse(content)) ?? {};
-      if (!readOptionalString(token.token)) {
+      // agy 1.5.30 writes `token` as a nested OAuth credential object
+      // (`{token:{access_token,...},auth_method,id_token_email}`); older builds
+      // wrote the same field as a bare string. Accept both without weakening the
+      // signed-in test: either form must carry a non-empty credential.
+      const accessToken = readOptionalString(token.token)
+        ?? readOptionalString(readObjectRecord(token.token)?.access_token);
+      if (!accessToken) {
         return { authenticated: false, email: null, method: null, error: 'OAuth token is empty' };
       }
 
