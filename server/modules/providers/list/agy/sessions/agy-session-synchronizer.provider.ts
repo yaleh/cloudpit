@@ -104,6 +104,14 @@ export class AgySessionSynchronizer implements IProviderSessionSynchronizer {
     conversationId: string,
     summary: AgyConversationSummary | null,
   ): Promise<string | null> {
+    // A conversation this app edited away is nobody's session any more. It
+    // stays on disk on purpose, but re-indexing it — on a watcher tick or the
+    // full scan after a restart — would add a sidebar entry for the version the
+    // person replaced.
+    if (sessionsDb.isProviderSessionSuperseded(conversationId, PROVIDER)) {
+      return null;
+    }
+
     const projectPath = summary?.workspaceUris[0] ?? '';
     if (!projectPath) {
       return null;
