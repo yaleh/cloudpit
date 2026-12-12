@@ -245,6 +245,12 @@
       "filesNotReverted": "files the agent already changed are not reverted",
       "cancel": "Cancel"
     },
+    "editAsNew": {
+      "title": "Sending as a new message",
+      "kept": "The original message and the rest of this conversation stay in the history; nothing is rewound.",
+      "confirm": "Send as new message",
+      "cancel": "Cancel"
+    },
     "modelSelectionPending": "Applying model selection…",
     "modelSelectionFailed": "The model change did not go through, so the message was not sent.",
     "modelFallbackNotice": "The requested model \"{{requested}}\" is not available in this session; using \"{{resolved}}\".",
@@ -391,6 +397,7 @@
   },
   "message": {
     "editAndResend": "Edit and resend",
+    "editAsNew": "Edit as new message",
     "forkFromHere": "Fork from here",
     "fromVoiceTranscript": "From voice transcript",
     "heardAs": "Heard as: ",

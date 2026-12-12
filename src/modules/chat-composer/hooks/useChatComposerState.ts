@@ -283,6 +283,18 @@ export function useChatComposerState({
   const [editingAnchorId, setEditingAnchorId] = useState<string | null>(null);
 
   /**
+   * The already-sent message whose text the composer is holding as a NEW
+   * message, or null.
+   *
+   * This is the fallback for a provider with no rewind verb (agy, dsh, cursor,
+   * opencode): the words come back, but the conversation is not touched. It is
+   * deliberately separate from `editingAnchorId` — that state is what puts
+   * `chat.edit-send` and an `anchorId` on the wire, and this path must never do
+   * either. The banner states the difference before the person sends.
+   */
+  const [editAsNewSource, setEditAsNewSource] = useState<{ content: string } | null>(null);
+
+  /**
    * A send that did not go out, stated above the composer rather than silently
    * discarded. Today's one cause is a model write the send had to wait for and
    * that failed: sending anyway would use the model the page showed before the
@@ -955,6 +967,7 @@ export function useChatComposerState({
         // it; there is no delivery to await.
         sendMessage(sendFrame);
         setEditingAnchorId(null);
+        setEditAsNewSource(null);
         commitSentComposerState();
         return;
       }
@@ -981,6 +994,7 @@ export function useChatComposerState({
 
       sendMessage(sendFrame);
       setEditingAnchorId(null);
+      setEditAsNewSource(null);
     },
     [
       selectedSession,
@@ -1125,6 +1139,9 @@ export function useChatComposerState({
     if (inputValueRef.current !== '') {
       reportCleared();
     }
+    // Clearing the box ends the "re-send as new" posture with it; the banner
+    // must not outlive the text it describes.
+    setEditAsNewSource(null);
     setInput('');
     inputValueRef.current = '';
     forgetChipState();
@@ -1319,6 +1336,9 @@ export function useChatComposerState({
   /** Loads an already-sent message back into the composer to be replaced. */
   const beginEditMessage = useCallback((message: ChatMessage) => {
     if (!message.transcriptAnchorId) return;
+    // The two paths are mutually exclusive: a row cannot be both replaced and
+    // re-sent as a new message.
+    setEditAsNewSource(null);
     setEditingAnchorId(message.transcriptAnchorId);
     clearExpansion();
     setInput(message.content || '');
@@ -1332,6 +1352,40 @@ export function useChatComposerState({
     setInput('');
     inputValueRef.current = '';
   }, [clearExpansion, inputValueRef, setInput]);
+
+  /**
+   * Loads an already-sent message into the composer as a NEW message.
+   *
+   * The fallback for a provider that has no rewind verb. It copies the text and
+   * nothing else: `editingAnchorId` stays null, so the send is an ordinary
+   * `chat.send` with no `anchorId`/`replacesAnchorId`, and the original turn —
+   * with everything after it — remains in the transcript. The composer's banner
+   * says that in words before the person sends.
+   */
+  const beginEditAsNewMessage = useCallback((message: ChatMessage) => {
+    setEditingAnchorId(null);
+    setEditAsNewSource({ content: message.content || '' });
+    clearExpansion();
+    setInput(message.content || '');
+    inputValueRef.current = message.content || '';
+    textareaRef.current?.focus();
+  }, [clearExpansion, inputValueRef, setInput, textareaRef]);
+
+  const cancelEditAsNewMessage = useCallback(() => {
+    setEditAsNewSource(null);
+    clearExpansion();
+    setInput('');
+    inputValueRef.current = '';
+  }, [clearExpansion, inputValueRef, setInput]);
+
+  /**
+   * Sends whatever the composer currently holds, without an event source.
+   *
+   * The fallback banner's own "Send as new message" button is an explicit
+   * confirmation; it must run the ordinary submit path (drafts, model waits and
+   * delivery all included), not a second send implementation.
+   */
+  const submitComposerMessage = submitComposer;
 
   return {
     input,
@@ -1350,6 +1404,15 @@ export function useChatComposerState({
     editingAnchorId,
     beginEditMessage,
     cancelEditMessage,
+    /**
+     * The no-rewind fallback: text is copied back, the conversation is not
+     * touched. `editAsNewSource` is what the banner reads; the send it leads to
+     * is an ordinary `chat.send`.
+     */
+    editAsNewSource,
+    beginEditAsNewMessage,
+    cancelEditAsNewMessage,
+    submitComposerMessage,
     textareaRef,
     inputHighlightRef,
     isTextareaExpanded,

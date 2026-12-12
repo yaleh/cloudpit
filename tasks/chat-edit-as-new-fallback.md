@@ -1,7 +1,7 @@
 ---
 id: chat-edit-as-new-fallback
 title: 为无 rewind 能力的 provider 提供显式「编辑为新消息」fallback
-status: ready
+status: done
 labels:
   - gap
   - feature
