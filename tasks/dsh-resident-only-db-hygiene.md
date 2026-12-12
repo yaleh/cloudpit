@@ -24,3 +24,9 @@ extra: {}
 ## DoD
 
 贴清理前后 `select provider, lifecycle_mode, jsonl_path is null from sessions where provider='dsh'` 读数与页面截图。
+
+## Touches
+
+- tasks/dsh-resident-only-db-hygiene.md
+- server/modules/database/repositories/sessions/sessions.db.ts
+- server/modules/providers/services/sessions.service.ts
