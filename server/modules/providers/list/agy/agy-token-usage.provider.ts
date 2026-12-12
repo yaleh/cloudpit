@@ -1,7 +1,7 @@
 import path from 'node:path';
 
 import { resolveAgyTranscriptPath } from '@/modules/providers/list/agy/sessions/agy-summaries-db.js';
-import { readAgySessionTranscript } from '@/modules/providers/list/agy/sessions/agy-transcript-reader.js';
+import { readAgySessionTranscript, readAgyTranscriptPrefixSource } from '@/modules/providers/list/agy/sessions/agy-transcript-reader.js';
 import type {
   IProviderTokenUsage,
   ProviderTokenUsageDependencies,
@@ -61,8 +61,12 @@ export class AgyTokenUsageProvider implements IProviderTokenUsage {
     let read: Awaited<ReturnType<typeof readAgySessionTranscript>>;
     try {
       // The explicit path is the session row's own record; the reader's
-      // database fallback is only for callers that pass none.
-      read = await readAgySessionTranscript(session.session_id, sessionFilePath);
+      // database fallback is only for callers that pass none. A forked session
+      // also replays the retained parent prefix, so the reading counts the
+      // spend of the conversation the edit kept, not just the suffix.
+      read = await readAgySessionTranscript(session.session_id, sessionFilePath, {
+        prefixSource: readAgyTranscriptPrefixSource(session.session_id),
+      });
     } catch {
       return unsupportedAgyTokenUsage(
         'The Antigravity transcript for this session could not be read; no token usage is recorded.',

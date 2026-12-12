@@ -1,7 +1,7 @@
 import fsSync from 'node:fs';
 import readline from 'node:readline';
 
-import { sessionsDb } from '@/modules/database/index.js';
+import { sessionEditForkSourcesDb, sessionsDb } from '@/modules/database/index.js';
 import {
   isAgyTranscriptRow,
   readAgyInboundMessage,
@@ -15,7 +15,7 @@ import {
 import { resolveContextWindow } from '@/modules/providers/services/runtime/launch-spec.service.js';
 import type { ProviderTokenUsageReading } from '@/shared/interfaces.js';
 import type { AnyRecord, NormalizedMessage } from '@/shared/types.js';
-import { createNormalizedMessage } from '@/shared/utils.js';
+import { AppError, createNormalizedMessage } from '@/shared/utils.js';
 
 /**
  * Walks agy's `transcript_full.jsonl` and returns the compact normalized
@@ -299,21 +299,215 @@ const opensAgyTurn = (row: AnyRecord): boolean => {
  * `transcriptPath` is the reader's file seam: the default resolves the session's
  * `jsonl_path` from the store, and an explicit path lets a criterion read a
  * measured-shaped file without a database row.
+ *
+ * FORK PROJECTION. An edit mid-conversation is a provider `session/fork`, and
+ * the forked `transcript_full.jsonl` contains only the step AFTER the retained
+ * prefix (measured 1.5.30: fork at `step-2` keeps steps 0..3 in its own store but
+ * its transcript starts at step 4). The `session_edit_fork_sources` row names the
+ * parent file and the fork point; when it exists, the retained parent rows and
+ * the child rows are fed into ONE normalization pass so turn serials, block
+ * keys, tool-call/output pairing and usage aggregation all see a single
+ * conversation. A missing parent or a non-monotonic step sequence is a readable
+ * failure, never a half history presented as a whole one.
  */
+
+/** The parent transcript a forked session inherited its prefix from. */
+export type AgyTranscriptPrefixSource = {
+  /** The pre-fork transcript; the retained rows are read from it. */
+  parentTranscriptPath: string;
+  /** The provider step id the fork cut at, e.g. `step-2`. */
+  forkMessageId: string;
+};
+
+export type AgyTranscriptReadOptions = {
+  /**
+   * Projection source. Omitted means "no projection": a caller that has a
+   * session id and wants the stored source asks for it explicitly with
+   * {@link readAgyTranscriptPrefixSource}. That keeps a bare fixture read (the
+   * reader's file seam) from opening a database it never needed.
+   */
+  prefixSource?: AgyTranscriptPrefixSource | null;
+};
+
+/** The measured provider step id shape a fork point uses. */
+const AGY_FORK_STEP_ID = /^step-(\d+)$/;
+
+/** Reads `step-N` into N; null for anything agy would also reject. */
+function parseAgyForkStep(messageId: string): number | null {
+  const match = AGY_FORK_STEP_ID.exec(messageId.trim());
+  if (!match) {
+    return null;
+  }
+  const step = Number(match[1]);
+  return Number.isSafeInteger(step) && step >= 0 ? step : null;
+}
+
+/** The readable failure a broken projection produces. */
+function agyProjectionError(code: string, message: string): AppError {
+  return new AppError(message, { code, statusCode: 502 });
+}
+
+/**
+ * Parses one JSONL file into transcript rows.
+ *
+ * `missing` separates the two file roles: the child transcript may legitimately
+ * not exist yet (a fork creates it when the replacement turn first writes), so
+ * a missing child is an empty suffix; a missing PARENT means the retained prefix
+ * is gone, which must fail closed rather than silently render a truncated
+ * conversation.
+ */
+async function readAgyJsonlRows(
+  filePath: string,
+  missing: 'empty' | 'error',
+): Promise<AnyRecord[]> {
+  const rows: AnyRecord[] = [];
+  const stream = fsSync.createReadStream(filePath);
+  const rl = readline.createInterface({ input: stream, crlfDelay: Infinity });
+  try {
+    for await (const line of rl) {
+      if (!line.trim()) {
+        continue;
+      }
+      try {
+        const row = JSON.parse(line) as AnyRecord;
+        if (row && typeof row === 'object') {
+          rows.push(row);
+        }
+      } catch {
+        // A malformed line is skipped, exactly as the row-by-row reader did.
+      }
+    }
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT') {
+      if (missing === 'empty') {
+        return rows;
+      }
+      throw agyProjectionError(
+        'AGY_PROJECTION_PARENT_MISSING',
+        `The transcript this session was forked from (${filePath}) is missing; refusing to show a partial history as the whole conversation.`,
+      );
+    }
+    throw error;
+  }
+  return rows;
+}
+
+/** The retained prefix + child suffix, plus how each half maps to step indices. */
+type AgyProjectedRows = {
+  rows: AnyRecord[];
+  /** Number of leading rows that came from the parent prefix. */
+  prefixCount: number;
+  /** Added to child step indices that restarted at 0. */
+  childOffset: number;
+};
+
+/**
+ * Builds the single row sequence the reader normalizes.
+ *
+ * The retained prefix is every parent row up to the END of the turn containing
+ * the fork point — the provider's own "turn-boundary fork" semantics
+ * (`step-2` keeps steps 0..3). The child transcript is the suffix. Step
+ * numbering is asserted, not assumed: the measured child continues at the
+ * retained count, and a child that restarts at 0 is remapped onto the prefix's
+ * next step. Any overlap is a failure.
+ */
+async function readAgyProjectedRows(
+  sessionFilePath: string,
+  prefixSource: AgyTranscriptPrefixSource | null,
+): Promise<AgyProjectedRows> {
+  const childRows = await readAgyJsonlRows(sessionFilePath, 'empty');
+  if (!prefixSource) {
+    return { rows: childRows, prefixCount: 0, childOffset: 0 };
+  }
+
+  const forkStep = parseAgyForkStep(prefixSource.forkMessageId);
+  if (forkStep === null) {
+    throw agyProjectionError(
+      'AGY_PROJECTION_INVALID_SOURCE',
+      `The recorded fork point "${prefixSource.forkMessageId}" is not a provider step id; refusing to project this session.`,
+    );
+  }
+
+  const parentRows = await readAgyJsonlRows(prefixSource.parentTranscriptPath, 'error');
+  const forkRowIndex = parentRows.findIndex(
+    (row) => isAgyTranscriptRow(row) && row.step_index === forkStep,
+  );
+  if (forkRowIndex < 0) {
+    throw agyProjectionError(
+      'AGY_PROJECTION_INVALID_SOURCE',
+      `The transcript this session was forked from does not contain ${prefixSource.forkMessageId}; refusing to project this session.`,
+    );
+  }
+
+  let endExclusive = parentRows.length;
+  for (let index = forkRowIndex + 1; index < parentRows.length; index += 1) {
+    const row = parentRows[index];
+    if (isAgyTranscriptRow(row) && opensAgyTurn(row)) {
+      endExclusive = index;
+      break;
+    }
+  }
+  const prefixRows = parentRows.slice(0, endExclusive);
+
+  const prefixMax = prefixRows.reduce<number | null>((max, row) => {
+    if (typeof row.step_index !== 'number') {
+      return max;
+    }
+    return max === null ? row.step_index : Math.max(max, row.step_index);
+  }, null);
+
+  const childFirst = childRows.find((row) => typeof row.step_index === 'number')?.step_index;
+  let childOffset = 0;
+  if (childRows.length > 0 && typeof childFirst === 'number' && prefixMax !== null) {
+    if (childFirst === 0) {
+      // A child that renumbers from zero is the case the contract warns about;
+      // remap it onto the prefix's next step rather than renaming the prefix.
+      childOffset = prefixMax + 1;
+    } else if (childFirst <= prefixMax) {
+      throw agyProjectionError(
+        'AGY_PROJECTION_NON_MONOTONIC',
+        `The forked transcript restarts at step ${childFirst}, which the retained prefix already covers (through step ${prefixMax}); refusing to merge overlapping histories.`,
+      );
+    }
+  }
+
+  return { rows: [...prefixRows, ...childRows], prefixCount: prefixRows.length, childOffset };
+}
+
+/** The stored fork source for a session, or null when it was not created by a fork. */
+export function readAgyTranscriptPrefixSource(sessionId: string): AgyTranscriptPrefixSource | null {
+  const row = sessionEditForkSourcesDb.read(sessionId);
+  return row
+    ? {
+        parentTranscriptPath: row.parent_jsonl_path,
+        forkMessageId: row.fork_message_id,
+      }
+    : null;
+}
+
 export async function readAgySessionTranscript(
   sessionId: string,
   transcriptPath?: string,
+  options: AgyTranscriptReadOptions = {},
 ): Promise<AgyTranscriptRead> {
   const sessionFilePath = transcriptPath ?? sessionsDb.getSessionById(sessionId)?.jsonl_path;
   if (!sessionFilePath) {
     return { messages: [], openToolCalls: [] };
   }
 
+  // A caller that wants the stored fork source asks for it explicitly (the
+  // provider's history/token/editing paths do); a bare file read projects
+  // nothing.
+  const prefixSource = options.prefixSource ?? null;
+  const projected = await readAgyProjectedRows(sessionFilePath, prefixSource);
+
   const messages: NormalizedMessage[] = [];
   let pendingTools: AgyPendingTool[] = [];
   // One forward pass yields both the rendered history and the whole session's
   // usage, the same way the Claude reader answers history and `/token-usage`
-  // from one parse.
+  // from one parse. For a forked session this pass spans BOTH files, so the
+  // turn/block cursors and the usage totals cannot disagree about the boundary.
   const usageAggregate: AgyUsageAggregate = {
     sessionInputTokens: 0,
     sessionCacheReadTokens: 0,
@@ -325,23 +519,32 @@ export async function readAgySessionTranscript(
   // acted advances it exactly as the live tool frame does.
   let turnSerial = 0;
   let segmentSerial = 0;
+  // Strictly increasing provider steps across the merged sequence. Enforced
+  // only when two files are being merged: a single file is whatever agy wrote,
+  // and the projection is the place a non-monotonic sequence would mean the
+  // retained prefix and the child overlap.
+  let lastStep = Number.NEGATIVE_INFINITY;
+  const enforceMonotonic = prefixSource !== null;
 
-  const stream = fsSync.createReadStream(sessionFilePath);
-  const rl = readline.createInterface({ input: stream, crlfDelay: Infinity });
-
-  for await (const line of rl) {
-    if (!line.trim()) {
-      continue;
-    }
-
-    let row: AnyRecord;
-    try {
-      row = JSON.parse(line) as AnyRecord;
-    } catch {
-      continue;
-    }
+  for (const [rowIndex, row] of projected.rows.entries()) {
     if (!isAgyTranscriptRow(row)) {
       continue;
+    }
+
+    // Only the child half may be re-numbered; the prefix keeps its original
+    // indices, which is what keeps inherited row ids/anchors stable.
+    const offset = rowIndex >= projected.prefixCount ? projected.childOffset : 0;
+    const numericStep = typeof row.step_index === 'number'
+      ? row.step_index + offset
+      : null;
+    if (numericStep !== null && enforceMonotonic) {
+      if (numericStep <= lastStep) {
+        throw agyProjectionError(
+          'AGY_PROJECTION_NON_MONOTONIC',
+          `The transcript's step indices are not strictly increasing (${numericStep} after ${lastStep}); refusing to render a possibly duplicated or reordered history.`,
+        );
+      }
+      lastStep = numericStep;
     }
 
     if (opensAgyTurn(row)) {
@@ -356,7 +559,7 @@ export async function readAgySessionTranscript(
     const timestamp = readAgyRowTimestamp(row) ?? new Date().toISOString();
     // The step index names rows (`agy-assistant-<step>`), so a row without one
     // falls back to its position rather than colliding with step 0.
-    const stepIndex = typeof row.step_index === 'number' ? row.step_index : messages.length;
+    const stepIndex = numericStep ?? messages.length + offset;
 
     // `SYSTEM_MESSAGE` is routed through the same vocabulary as a prompt: an
     // inbound message is a message THIS conversation received, and the row

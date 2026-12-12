@@ -1,4 +1,9 @@
 import { getConnection } from '@/modules/database/core/index.js';
+import {
+  deleteSessionEditForkSource,
+  writeSessionEditForkSource,
+  type WriteSessionEditForkSourceInput,
+} from '@/modules/database/repositories/sessions/session-edit-fork-sources.db.js';
 
 /**
  * The provider-session binding writes: everything that decides which
@@ -389,6 +394,17 @@ export const providerSessionBindingDb = {
     providerSessionId: string;
     jsonlPath: string | null;
     clearSupersededForNewBinding?: boolean;
+    /**
+     * How the new binding was produced, when it came from an edit fork.
+     *
+     * Written in the same transaction as the retirement and the binding move:
+     * a row claiming the child provider session while the history reader cannot
+     * see the retained prefix would render a truncated conversation, and a
+     * projection source left behind after a non-fork replacement would replay a
+     * prefix the new thread never had. Omitted means "not a fork", and any
+     * existing source is removed.
+     */
+    forkSource?: WriteSessionEditForkSourceInput;
   }): { previousProviderSessionId: string | null; previousJsonlPath: string | null } {
     const db = getConnection();
 
@@ -446,6 +462,17 @@ export const providerSessionBindingDb = {
         .run(input.providerSessionId, input.jsonlPath, input.sessionId);
       if (updated.changes === 0) {
         throw new Error(`Session "${input.sessionId}" vanished while replacing its provider binding.`);
+      }
+
+      // The projection source travels with the binding: both are one statement
+      // of "where this conversation's history lives now". A fork writes it here,
+      // so the reader can never observe the new binding without the parent it
+      // must replay; any other replacement clears it, so a later read cannot
+      // project through a parent this thread never inherited.
+      if (input.forkSource) {
+        writeSessionEditForkSource(db, input.forkSource);
+      } else {
+        deleteSessionEditForkSource(db, input.sessionId);
       }
 
       return { previousProviderSessionId, previousJsonlPath };
@@ -540,6 +567,10 @@ export const providerSessionBindingDb = {
         throw new Error(`Session "${input.sessionId}" vanished while recovering its provider binding.`);
       }
 
+      // Recovery restores a thread the fork edit displaced; it is not a fork of
+      // its own, so it must not keep projecting a prefix into the restored one.
+      deleteSessionEditForkSource(db, input.sessionId);
+
       return {
         kind: 'recovered',
         previousProviderSessionId,
@@ -607,6 +638,10 @@ export const providerSessionBindingDb = {
       if (updated.changes === 0) {
         throw new Error(`Session "${sessionId}" vanished while detaching its provider binding.`);
       }
+
+      // Nothing of the old conversation is addressable after a detach, so a
+      // projection source would describe a prefix this row no longer owns.
+      deleteSessionEditForkSource(db, sessionId);
 
       return { previousProviderSessionId, previousJsonlPath };
     })();

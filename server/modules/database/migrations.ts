@@ -23,6 +23,7 @@ import {
   PROVIDER_MODELS_TABLE_SCHEMA_SQL,
   PUSH_SUBSCRIPTIONS_TABLE_SCHEMA_SQL,
   SESSION_DRAFTS_TABLE_SCHEMA_SQL,
+  SESSION_EDIT_FORK_SOURCES_TABLE_SCHEMA_SQL,
   SUPERSEDED_PROVIDER_SESSIONS_TABLE_SCHEMA_SQL,
   SCHEDULED_MESSAGES_TABLE_SCHEMA_SQL,
   SESSIONS_TABLE_SCHEMA_SQL,
@@ -1280,6 +1281,12 @@ export const runMigrations = (db: Database) => {
     db.exec(SESSION_DRAFTS_TABLE_SCHEMA_SQL);
     db.exec(SUPERSEDED_PROVIDER_SESSIONS_TABLE_SCHEMA_SQL);
     addSupersededTranscriptPathColumn(db);
+    // The agy edit-fork projection source (gap-agy-edit-fork-projection). The
+    // `session_edit_fork_sources` table holds one row per app session, written
+    // in the same transaction that replaces the provider binding;
+    // `CREATE TABLE IF NOT EXISTS` makes a second startup a no-op and an
+    // install that predates the fork gains the table in place.
+    db.exec(SESSION_EDIT_FORK_SOURCES_TABLE_SCHEMA_SQL);
 
     // The U-source lexicon (gap-voice-user-identifier-index-import). Owned by no
     // other table — it keys off a project path, not a `projects` row — so it has
