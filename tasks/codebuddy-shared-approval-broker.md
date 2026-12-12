@@ -90,6 +90,17 @@ depends_on: []
 
   重复的审批状态机容器合计 12（codebuddy 5 + agy 5 + codex 2）→ 5（共享 owner 一份）；wire 映射仍按 provider 各一份，符合「差异只是协议表」的边界。
 
+## DoD 剩余（真实 app 审批验收）
+
+2026-12-12 复核：本任务此前以单测/静态门证据翻 done，但 `## DoD` 要求真实 app 上的审批验收，且原文写明「仅单测绿不算完成」。该腿尚无证据，故任务已 `done → ready` 重开；本轮必须补齐：
+
+- 真实 codebuddy resident 会话（切 `default` 模式）：各触发一次工具审批并分别 allow / reject，证明回合有确定结局、页面无永久 Running 工具行、`permission_request` / `permission_resolved` 帧与 CLI 日志形态不变。
+- 真实 agy resident 会话：同样 allow / reject 各一次。
+- 无人值守：断开浏览器触发一次，`decidedBy=unattended`、无挂起回合。
+- 超时：制造一次静默不答复，`decidedBy=timeout`、无挂起回合。
+- 产物提交到 `docs/evidence/codebuddy-shared-approval-broker/`：ACP 双向帧、CLI 审批日志原始行、页面截图；在 Evidence 贴出路径与逐条读数。
+- 若环境无法满足，如实记录 not-evaluated 并停在 needs-human；⚠️ 不得再次以单测绿翻 done。
+
 ## Touches
 
 - tasks/codebuddy-shared-approval-broker.md (self)
