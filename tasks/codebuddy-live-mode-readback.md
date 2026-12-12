@@ -2,7 +2,7 @@
 id: codebuddy-live-mode-readback
 title: codebuddy resident 运行态权限模式回读：current_mode_update/config_option_update
   读出权威 mode、发 permission_mode 帧、set_mode 拒绝变终态（后端）
-status: todo
+status: ready
 labels:
   - gap
   - defect
