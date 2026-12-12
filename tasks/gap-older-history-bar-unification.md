@@ -1,7 +1,7 @@
 ---
 id: gap-older-history-bar-unification
 title: 统一 transcript 更早历史为单一 OlderHistoryBar，并移除 visibleMessageCount 第二窗口（P0/P1/P2）
-status: todo
+status: ready
 labels:
   - feature
   - ui
