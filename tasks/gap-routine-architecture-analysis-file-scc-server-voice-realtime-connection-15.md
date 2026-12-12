@@ -97,6 +97,15 @@ Extract a leaf contract module for the VoiceRealtimeConnection shape that frames
 - `anti-drift-touches-check` → `ANTI-DRIFT OK`：13 个实际改动文件全在声明的 15 条 Touches 内。
 - `task_check` → `execute->done` 门 `ok:true`（acTotal=2 acChecked=2 dodTotal=2 dodChecked=2）。
 
+### 复验（第 3 轮 worker，2026-12-12，merge 最新 develop 之后）
+- develop 在 2026-12-09 的 god-package 拆分中把 `connection/` 重排为 `contracts/`（interrupt / wire-frames / narration-contract）、`trunk/`、`narration/` 三个子包；本轮 6 处冲突按语义并集解：保留 develop 的新布局与新增功能，把本任务的抽取重放到新布局上（`voice-realtime-connection.ts` 状态对象与 `voice-realtime-proxy-seams.ts` seam bag 仍下沉；`connection-frames.ts` 从 `./trunk/…` 与 `./voice-realtime-connection.js` 取类型；trunk 两文件从 `../contracts/…` 取声明；ws-proxy 组合根只留 re-export + 启动顺序）。merge commit `eb53b61c1`。
+- L_G scanFileImportGraph(modules/voice-realtime/connection/): sccs=0 files=21 intraPackageEdges=55
+- case `(k)` 实跑 `[file-scc] files=21 intraPackageEdges=55 sccs=[]`（非空性下限 files>=15 / edges>=15 满足）。
+- `npm run typecheck`（root + server + scripts 三配置）→ EXIT 0。
+- `server/shared/tests/server-import-cycle-budget.test.ts` 1/1 pass、`server/shared/tests/architecture-ratchet.test.ts` 1/1 pass；voice-realtime 10 个相关测试文件全部 pass（ws-proxy.protocol-simulation / trunk-steps / frame-registry / diagnose / segmented-protocol / active-sessions / teardown-races / bridge / continuous-empty-guard-span / provider-capabilities-cancel-queued）。
+- `anti-drift-touches-check --merge-target develop` → `ANTI-DRIFT OK`：11 个实际改动文件全在声明的 15 条 Touches 内。
+- 旧停派真因（外部语料缺失）已消失：`src/modules/chat/utils/tests/voiceLiveSegmenter.test.ts` 隔离复跑 `passed=true`（36s），不再是 suite 红。
+
 ### 未做 / 边界
 - 未下调 `architecture-ratchet.baseline.json` 的 contract 条目（1176）：现读数已低于 800 直接不计数，ratchet 判绿并提示可下调；本任务不改共享基线，避免与并行 SCC 任务争同一文件。
 - 目录级 AC-394 读数未变（单目录本来 0 环），`GATE_DIRECTORY_PIN` 无新目录，故未改。
@@ -136,3 +145,4 @@ Extract a leaf contract module for the VoiceRealtimeConnection shape that frames
 - 分支 `task/gap-routine-architecture-analysis-file-scc-server-voice-realtime-connection-15`：**6 ahead / 2729 behind**；13 文件；`git merge-tree HEAD develop` 报 **6 处冲突**（本轮四条重发任务中最多）。
 - 排序：按冲突数排在其他两个 SCC 任务（claude lifecycle 1 处、architecture render 1 处）之后送入队列；且它与 claude lifecycle 任务共享 `server/shared/tests/server-import-cycle-budget.test.ts`，Touches 互斥会进一步串行。
 - 重发裁决：人类授权 `needs-human → todo`；worker 合并 develop 解 6 处冲突，按分支既有「包内 SCC 归零」处置复跑 `server-import-cycle-budget` 后走 fan-in。
+
