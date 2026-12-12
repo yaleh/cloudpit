@@ -19,6 +19,7 @@ import {
   type DshAcpPermissionRequest,
 } from './permission-bridge.js';
 import {
+  DSH_ACP_PROMPT_TIMEOUT_CODE,
   DshPromptWatchdog,
   readDshPromptSessionId,
   resolveDshPromptCeilingMs,
@@ -152,7 +153,8 @@ export type DshAcpNotification = (typeof DSH_ACP_NOTIFICATIONS)[number];
 /** Error codes this wire layer states, so callers can branch without parsing prose. */
 export const DSH_ACP_METHOD_UNSUPPORTED_CODE = 'DSH_ACP_METHOD_UNSUPPORTED';
 export const DSH_ACP_RPC_ERROR_CODE = 'DSH_ACP_RPC_ERROR';
-export const DSH_ACP_TIMEOUT_CODE = 'DSH_ACP_REQUEST_TIMEOUT';
+/** The one code every request deadline carries; a prompt adds `details.mode`. */
+export const DSH_ACP_TIMEOUT_CODE = DSH_ACP_PROMPT_TIMEOUT_CODE;
 export const DSH_ACP_EXITED_CODE = 'DSH_ACP_EXITED';
 export const DSH_ACP_CLOSED_CODE = 'DSH_ACP_CLOSED';
 export const DSH_ACP_HOME_MISSING_CODE = 'DSH_ACP_HOME_MISSING';
@@ -421,7 +423,13 @@ export class DshAcpHost {
   constructor(options: DshAcpHostOptions) {
     this.launch = options.launch;
     this.requestTimeoutMs = options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
-    this.promptIdleTimeoutMs = resolveDshPromptIdleTimeoutMs(options.promptIdleTimeoutMs);
+    // A caller that tuned the fixed request ceiling keeps an equivalent
+    // silence bound unless it names a prompt idle window (or the env does).
+    this.promptIdleTimeoutMs = resolveDshPromptIdleTimeoutMs(
+      options.promptIdleTimeoutMs,
+      process.env,
+      this.requestTimeoutMs,
+    );
     this.promptCeilingMs = resolveDshPromptCeilingMs(options.promptCeilingMs);
     this.permissionDecision = options.permissionDecision ?? 'reject-once';
     this.permissionHandler = options.permissionHandler;

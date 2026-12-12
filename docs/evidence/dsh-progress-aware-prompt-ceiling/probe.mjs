@@ -446,9 +446,10 @@ async function main() {
       };
       if (!evidence.idle.visibleError) throw new Error('the idle error is not visible on the page');
       if (!idleErrorFrame) throw new Error('no coded idle error frame reached the page');
-      if (idleErrorFrame.code !== 'DSH_ACP_PROMPT_IDLE_TIMEOUT') {
+      if (idleErrorFrame.code !== 'DSH_ACP_REQUEST_TIMEOUT') {
         throw new Error(`unexpected idle error code ${String(idleErrorFrame.code)}`);
       }
+
       if (!idleCompleteFrame) throw new Error('the idle turn produced no failing complete');
       if (!evidence.idle.processAlive) throw new Error('the DSH host process did not survive the idle timeout');
 

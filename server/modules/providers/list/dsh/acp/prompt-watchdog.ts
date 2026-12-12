@@ -36,11 +36,16 @@ export const DEFAULT_DSH_ACP_PROMPT_IDLE_TIMEOUT_MS = 120_000;
 /** How long a prompt may go without a completed/failed tool call. */
 export const DEFAULT_DSH_ACP_PROMPT_CEILING_MS = 10 * 60_000;
 
-/** The machine-readable code an idle-window failure carries. */
-export const DSH_ACP_PROMPT_IDLE_TIMEOUT_CODE = 'DSH_ACP_PROMPT_IDLE_TIMEOUT';
-
-/** The machine-readable code a no-progress ceiling failure carries. */
-export const DSH_ACP_PROMPT_CEILING_CODE = 'DSH_ACP_PROMPT_CEILING';
+/**
+ * The machine-readable code a prompt deadline carries.
+ *
+ * Deliberately the SAME code the host's fixed request ceiling uses: the
+ * driver's timeout path (cancel + cancellation gate) branches on it, so an
+ * idle/ceiling prompt timeout must be indistinguishable by code and
+ * distinguishable by `details.mode` — otherwise a prompt timeout would settle
+ * locally without cancelling the agent's still-running turn.
+ */
+export const DSH_ACP_PROMPT_TIMEOUT_CODE = 'DSH_ACP_REQUEST_TIMEOUT';
 
 function readPositive(value: unknown): number | null {
   if (typeof value === 'number') {
@@ -55,16 +60,20 @@ function readPositive(value: unknown): number | null {
 
 /**
  * Resolves the prompt idle window: an explicit caller value wins, then the
- * environment override, then the shipped default. A non-positive or
- * unparsable override is ignored rather than disabling the watchdog — a turn
- * that goes silent must still settle.
+ * environment override, then the host's own fixed request ceiling (so a
+ * caller that tuned the old per-request deadline keeps an equivalent silence
+ * bound), then the shipped 120 s default. A non-positive or unparsable value
+ * is ignored rather than disabling the watchdog — a turn that goes silent must
+ * still settle.
  */
 export function resolveDshPromptIdleTimeoutMs(
   explicit?: number,
   env: NodeJS.ProcessEnv = process.env,
+  fallback?: number,
 ): number {
   return readPositive(explicit)
     ?? readPositive(env[DSH_ACP_PROMPT_IDLE_TIMEOUT_ENV])
+    ?? readPositive(fallback)
     ?? DEFAULT_DSH_ACP_PROMPT_IDLE_TIMEOUT_MS;
 }
 
@@ -275,7 +284,7 @@ export class DshPromptWatchdog {
       : `produced no completed step for ${this.ceilingMs}ms (progress ceiling)`;
     this.stop();
     this.onTimeout(new AppError(`DSH ACP session/prompt ${reason}`, {
-      code: mode === 'idle' ? DSH_ACP_PROMPT_IDLE_TIMEOUT_CODE : DSH_ACP_PROMPT_CEILING_CODE,
+      code: DSH_ACP_PROMPT_TIMEOUT_CODE,
       statusCode: 504,
       details,
     }));

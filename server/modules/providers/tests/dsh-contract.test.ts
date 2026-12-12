@@ -29,6 +29,7 @@ import { fileURLToPath } from 'node:url';
 
 import { DshHostDriver } from '@/modules/providers/list/dsh/acp/driver.js';
 import {
+  DSH_ACP_TIMEOUT_CODE,
   DSH_PACKAGE_SPECIFIER,
   DshAcpHost,
   type DshAcpLaunchFacts,
@@ -36,9 +37,7 @@ import {
 import {
   DEFAULT_DSH_ACP_PROMPT_CEILING_MS,
   DEFAULT_DSH_ACP_PROMPT_IDLE_TIMEOUT_MS,
-  DSH_ACP_PROMPT_CEILING_CODE,
   DSH_ACP_PROMPT_CEILING_ENV,
-  DSH_ACP_PROMPT_IDLE_TIMEOUT_CODE,
   DSH_ACP_PROMPT_IDLE_TIMEOUT_ENV,
   resolveDshPromptCeilingMs,
   resolveDshPromptIdleTimeoutMs,
@@ -811,6 +810,11 @@ test('prompt watchdog windows resolve from explicit values, env, then defaults',
   assert.equal(DEFAULT_DSH_ACP_PROMPT_CEILING_MS, 600_000);
   assert.equal(resolveDshPromptIdleTimeoutMs(undefined, {}), 120_000);
   assert.equal(resolveDshPromptCeilingMs(undefined, {}), 600_000);
+  // A tuned fixed request ceiling is the idle bound when neither the caller
+  // nor the env names one (the sibling deadline criteria rely on this).
+  assert.equal(resolveDshPromptIdleTimeoutMs(undefined, {}, 250), 250);
+  assert.equal(resolveDshPromptIdleTimeoutMs(200, { [DSH_ACP_PROMPT_IDLE_TIMEOUT_ENV]: '900' }, 250), 200);
+  assert.equal(resolveDshPromptIdleTimeoutMs(undefined, { [DSH_ACP_PROMPT_IDLE_TIMEOUT_ENV]: '900' }, 250), 900);
   // An explicit caller value wins over both.
   assert.equal(resolveDshPromptIdleTimeoutMs(250, { [DSH_ACP_PROMPT_IDLE_TIMEOUT_ENV]: '900' }), 250);
   // The env override is the production knob (the short-window test arm).
@@ -875,7 +879,7 @@ test('a silent DSH prompt fails the idle window with a visible code and the next
       () => rig.host.request('session/prompt', promptParams(rig.sessionId, 'stay-silent')),
       (error: unknown) => {
         const failure = error as { code?: string; message?: string; details?: DshPromptTimeoutDetails };
-        assert.equal(failure.code, DSH_ACP_PROMPT_IDLE_TIMEOUT_CODE);
+        assert.equal(failure.code, DSH_ACP_TIMEOUT_CODE);
         assert.match(failure.message ?? '', /session\/prompt/);
         assert.match(failure.message ?? '', /idle window/);
         assert.equal(failure.details?.mode, 'idle');
@@ -894,7 +898,7 @@ test('a silent DSH prompt fails the idle window with a visible code and the next
     };
     assert.equal(next.stopReason, 'end_turn', 'the turn after an idle timeout must succeed');
     console.log(
-      `[dsh-watchdog] idle elapsed=${elapsed}ms code=${DSH_ACP_PROMPT_IDLE_TIMEOUT_CODE} `
+      `[dsh-watchdog] idle elapsed=${elapsed}ms code=${DSH_ACP_TIMEOUT_CODE} `
         + `alive=${rig.host.isAlive()} next=${String(next.stopReason)}`,
     );
   } finally {
@@ -918,7 +922,7 @@ test('a chatty DSH turn that completes no step is cut by the progress ceiling', 
       () => rig.host.request('session/prompt', promptParams(rig.sessionId, 'stream-for=2000 stream-every=80')),
       (error: unknown) => {
         const failure = error as { code?: string; message?: string; details?: DshPromptTimeoutDetails };
-        assert.equal(failure.code, DSH_ACP_PROMPT_CEILING_CODE);
+        assert.equal(failure.code, DSH_ACP_TIMEOUT_CODE);
         assert.match(failure.message ?? '', /progress ceiling/);
         assert.equal(failure.details?.mode, 'ceiling');
         assert.equal(failure.details?.ceilingMs, 400);
@@ -933,7 +937,7 @@ test('a chatty DSH turn that completes no step is cut by the progress ceiling', 
     assert.equal(rig.host.isAlive(), true, 'a ceiling timeout must not kill the process');
     console.log(
       `[dsh-watchdog] ceiling elapsed=${elapsed}ms updates=${rig.updates.length} `
-        + `code=${DSH_ACP_PROMPT_CEILING_CODE} alive=${rig.host.isAlive()}`,
+        + `code=${DSH_ACP_TIMEOUT_CODE} alive=${rig.host.isAlive()}`,
     );
   } finally {
     await rig.dispose();
@@ -1050,7 +1054,7 @@ test('the DSH driver surfaces an idle timeout as a coded error then a failing co
     );
     const errorFrame = frames.find((frame) => frame.kind === 'error');
     assert.ok(errorFrame, 'an idle timeout must publish a visible error frame');
-    assert.equal(errorFrame.code, DSH_ACP_PROMPT_IDLE_TIMEOUT_CODE);
+    assert.equal(errorFrame.code, DSH_ACP_TIMEOUT_CODE);
     assert.match(String(errorFrame.content), /idle window/);
     const complete = frames.find((frame) => frame.kind === 'complete');
     assert.ok(complete, 'the idle turn must settle with one complete');
