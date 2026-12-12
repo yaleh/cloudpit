@@ -24,3 +24,10 @@ DSH 一超时，`session-state.ts:199-205` 的 `settleTurn` 就清空 `activeTur
 ## DoD
 
 真实 DSH + 真实 app：触发超时后立即发下一条 prompt，页面不得出现 `session is already active`；贴 server.log、ACP 帧顺序与截图。参考 `docs/evidence/agy-cancel-timeout-serialization/`。
+
+## Touches
+
+- tasks/dsh-timeout-cancelling-gate.md
+- server/modules/providers/list/dsh/acp/session-state.ts
+- server/modules/providers/list/dsh/acp/approval-bridge.ts
+- server/modules/providers/tests/dsh-read-facets.test.ts
