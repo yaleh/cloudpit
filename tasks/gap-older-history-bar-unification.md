@@ -136,11 +136,3 @@ One deliberate divergence from the Plan's wording, recorded here rather than hid
 ## ADR-007 dark axis
 
 L_G server-import-cycle-budget: cycles=0, files=819, staticFileEdges=3282, unresolvedInternalBudget=17
-
-## Blocker
-
-**2026-12-12T12:14:28.748Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: # fail 1
-- run_id：wk-prod-anchor
-- session_id：0622f9f7-31ad-4d6b-8dc6-aa549dfdd621
