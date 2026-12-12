@@ -10,7 +10,7 @@
  *
  * WHAT IS REAL. The shipped `useChatProviderState` and `useChatComposerState`,
  * wired the way `ChatInterface` wires them; `/api/providers/capabilities` is a
- * stubbed HTTP answer that says agy cannot rewind, exactly as the shipped matrix
+ * stubbed HTTP answer that says dsh cannot rewind, exactly as the shipped matrix
  * does. The positive control beside it (a real anchored edit) proves the same
  * composer still produces `chat.edit-send` when a rewind-capable path is used —
  * so the test discriminates between the two, rather than only asserting an
@@ -34,17 +34,19 @@ const PROJECT: Project = {
   fullPath: '/repo',
 };
 
-const SESSION: ProjectSession = { id: 'session-agy' };
+const SESSION: ProjectSession = { id: 'session-dsh' };
 const CODEBUDDY_SESSION: ProjectSession = { id: 'session-codebuddy', __provider: 'codebuddy' };
 
 /**
- * The capability matrix, stubbed rather than fetched. agy is the measured
- * no-rewind provider this task is about; codebuddy is the true-rewind control.
+ * The capability matrix, stubbed rather than fetched. dsh is a measured
+ * no-rewind provider (its ACP surface has no fork/edit facet); codebuddy is the
+ * true-rewind control. agy is deliberately NOT used here: Phase 1 made its first
+ * prompt editable, so it is no longer a pure fallback provider.
  */
 const CAPABILITIES = {
   providers: [
     {
-      provider: 'agy',
+      provider: 'dsh',
       permissionModes: ['acceptEdits', 'default', 'plan'],
       defaultPermissionMode: 'acceptEdits',
       supportsMessageEditing: false,
@@ -157,10 +159,10 @@ afterEach(() => {
   vi.resetModules();
 });
 
-test('agy: the fallback fills the composer and sends chat.send with no anchor', async () => {
-  const { result } = await renderWiredChat(SESSION, 'agy');
+test('dsh: the fallback fills the composer and sends chat.send with no anchor', async () => {
+  const { result } = await renderWiredChat(SESSION, 'dsh');
   await waitFor(() => {
-    assert.equal(result.current.providerState.provider, 'agy');
+    assert.equal(result.current.providerState.provider, 'dsh');
     assert.equal(result.current.providerState.supportsMessageEditing, false);
     assert.equal(result.current.providerState.providerCapabilitiesLoaded, true);
   });
@@ -196,8 +198,8 @@ test('agy: the fallback fills the composer and sends chat.send with no anchor', 
   assert.equal(result.current.composerState.editAsNewSource, null, 'the banner retires with the send');
 });
 
-test('agy: cancelling the fallback leaves no banner and no edit state', async () => {
-  const { result } = await renderWiredChat(SESSION, 'agy');
+test('dsh: cancelling the fallback leaves no banner and no edit state', async () => {
+  const { result } = await renderWiredChat(SESSION, 'dsh');
   await waitFor(() => {
     assert.equal(result.current.providerState.supportsMessageEditing, false);
   });

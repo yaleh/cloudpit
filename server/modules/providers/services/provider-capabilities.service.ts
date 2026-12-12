@@ -592,18 +592,26 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // `/token-usage` route and the history page both consume.
     supportsTokenUsage: true,
     supportsEffort: false,
-    // EVALUATED, NOT SUPPORTED for the app's edit face (2026-12-12, real agy
-    // 1.5.29). ACP does advertise `sessionCapabilities.fork`, and
-    // `session/fork` with nested `_meta.jetbrains.air.fork.messageId` really
-    // branches the conversation (unknown/malformed ids are -32602; a fork at
-    // `step-1` keeps turn 1 and drops turn 2). That mechanism is NOT usable as
-    // an app-level edit anchor as shipped: the fork point is a provider step id
-    // the app's persisted user rows do not carry, the forked session's
+    // PHASE 1: THE FIRST PROMPT IS EDITABLE (2026-12-13). Editing the first
+    // USER_INPUT means starting the conversation over — nothing precedes it, so
+    // `AgySessionsProvider.rewindSession(null)` detaches the session from its
+    // old conversation (recorded as superseded) and the next run opens a fresh
+    // ACP `session/new`. `resolveEditAnchor` accepts only that first row; every
+    // later prompt is still refused and keeps the "edit as new" fallback.
+    //
+    // EVALUATED, NOT SUPPORTED for arbitrary rows (2026-12-12, real agy 1.5.29):
+    // ACP does advertise `sessionCapabilities.fork`, and `session/fork` with
+    // nested `_meta.jetbrains.air.fork.messageId` really branches the
+    // conversation (unknown/malformed ids are -32602; a fork at `step-1` keeps
+    // turn 1 and drops turn 2). That mechanism is NOT usable as a general
+    // app-level edit anchor as shipped: the fork point is a provider step id the
+    // app's persisted user rows do not carry, the forked session's
     // `transcript_full.jsonl` omits the inherited prefix, and the app never
-    // reads agy's per-conversation SQLite (M1). A reload-safe edit therefore
-    // needs an anchor/fork facet plus a transcript projection, neither of which
-    // exists. User reachability goes to `chat-edit-as-new-fallback`.
-    supportsMessageEditing: false,
+    // reads agy's per-conversation SQLite (M1). Generalising past the first
+    // prompt needs an anchor/fork facet plus a transcript projection, which is
+    // Phase 2/T3. `supportsSessionForking` stays false: the user-visible branch
+    // control is a separate face from this edit path.
+    supportsMessageEditing: true,
     // The ACP verb exists (above), but the app mounts no `fork` facet and the
     // forked transcript face omits the inherited prefix; a UI fork control
     // would have nothing it can honestly show after a reload.

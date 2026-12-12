@@ -58,6 +58,30 @@ const CODEX_TRANSCRIPT_ROWS = [
   { type: 'event_msg', payload: { type: 'task_complete', turn_id: 'turn-b' } },
 ];
 
+/**
+ * The same two turns as an agy transcript. agy's user rows already carry stable
+ * `agy-user-<step>` ids, and only the FIRST `USER_INPUT` is an edit anchor:
+ * replacing it starts the conversation over, which needs no fork or projection.
+ */
+const AGY_TRANSCRIPT_ROWS = [
+  {
+    type: 'USER_INPUT', step_index: 0, created_at: '2026-08-23T10:00:00.000Z',
+    content: '<USER_REQUEST>first</USER_REQUEST>',
+  },
+  {
+    type: 'PLANNER_RESPONSE', step_index: 1, created_at: '2026-08-23T10:00:01.000Z',
+    content: 'reply',
+  },
+  {
+    type: 'USER_INPUT', step_index: 2, created_at: '2026-08-23T10:00:02.000Z',
+    content: '<USER_REQUEST>second</USER_REQUEST>',
+  },
+  {
+    type: 'PLANNER_RESPONSE', step_index: 3, created_at: '2026-08-23T10:00:03.000Z',
+    content: 'second reply',
+  },
+];
+
 type RunCall = { provider: string; command: string; options: Record<string, unknown> };
 
 /**
@@ -550,23 +574,71 @@ test('a resident rebuild whose replacement will not start ends the run and repor
   }, TRANSCRIPT_ROWS, { resident: true, failRun: new Error('the CLI would not come back up') });
 });
 
-/**
- * The negative control for ADR-007's edit gate: the UI flag is not the server
- * contract.
- *
- * `supportsMessageEditing` is what makes `ChatInterface` pass `onEditMessage`,
- * but a provider with no `resolveEditAnchor`/`rewindSession` cannot perform the
- * edit. Flipping the flag (or drawing the button from it) therefore cannot
- * land a fake rewind: no run starts, no `history_truncated` frame is sent, and
- * the transcript the reload reads is unchanged — an assertion that expected
- * the edited row to disappear would red.
- *
- * agy's ACP `session/fork` and dsh's absent fork/load verbs are measured in
- * `docs/proposals/agy-provider-integration.md` §10 and
- * `docs/proposals/dsh-provider-integration.md` §10; neither app facet exists.
- */
-test('agy and dsh refuse an edit and leave the old transcript in place', async () => {
-  for (const provider of ['agy', 'dsh']) {
+test('agy: editing the first prompt restarts the conversation and detaches the old one', async () => {
+  await withGateway('agy', async ({ socket, runs, events, sendFrame }) => {
+    await sendFrame({
+      type: 'chat.edit-send',
+      sessionId: SESSION_ID,
+      anchorId: 'agy-user-0',
+      content: 'a better first prompt',
+    });
+
+    // The replacement really ran, as an ordinary run: the provider replaced its
+    // own binding, so no resume anchor is handed to a runtime that never reads
+    // it (the next agy run opens a fresh `session/new`).
+    assert.equal(runs.length, 1, 'the replacement run must start');
+    assert.equal(events.includes('run'), true);
+    assert.equal(runs[0].command, 'a better first prompt');
+    assert.equal(runs[0].options.resumeAnchorId, undefined);
+    assert.equal(runs[0].options.resumeFromScratch, undefined);
+
+    // Clients are told to drop the superseded turns.
+    const truncation = socket.frames.find((frame) => frame.kind === 'history_truncated');
+    assert.ok(truncation, 'a history_truncated frame is emitted');
+    assert.equal(truncation?.anchorId, 'agy-user-0');
+
+    // The old conversation is retired and the session detached, in one step:
+    // the next run has no binding to resume, and the indexer will not hand the
+    // edited-away transcript back as a sidebar session.
+    const after = sessionsDb.getSessionById(SESSION_ID);
+    assert.equal(after?.provider_session_id, null);
+    assert.equal(after?.jsonl_path, null);
+    assert.equal(
+      sessionsDb.isProviderSessionSuperseded(SESSION_ID, 'agy'),
+      true,
+      'the old provider conversation is recorded as superseded',
+    );
+  }, AGY_TRANSCRIPT_ROWS);
+});
+
+test('agy: a prompt past the first is refused, not appended', async () => {
+  await withGateway('agy', async ({ socket, runs, events, sendFrame }) => {
+    const before = sessionsDb.getSessionById(SESSION_ID);
+    const supersededBefore = sessionsDb.isProviderSessionSuperseded(SESSION_ID, 'agy');
+
+    await sendFrame({
+      type: 'chat.edit-send',
+      sessionId: SESSION_ID,
+      anchorId: 'agy-user-2',
+      content: 'a better second prompt',
+    });
+
+    assert.equal(runs.length, 0, 'no replacement run may start');
+    assert.equal(events.includes('run'), false, 'the runtime was never asked to run');
+    assert.equal(socket.frames.at(-1)?.code, 'ANCHOR_NOT_FOUND');
+    assert.equal(
+      socket.frames.some((frame) => frame.kind === 'history_truncated'),
+      false,
+      'nothing may announce a truncation that did not happen',
+    );
+    // The negative control's other half: a refused edit touches nothing.
+    assert.deepEqual(sessionsDb.getSessionById(SESSION_ID), before);
+    assert.equal(sessionsDb.isProviderSessionSuperseded(SESSION_ID, 'agy'), supersededBefore);
+  }, AGY_TRANSCRIPT_ROWS);
+});
+
+test('dsh refuses an edit and leaves the old transcript in place', async () => {
+  for (const provider of ['dsh']) {
     await withGateway(provider, async ({ socket, runs, events, sendFrame }) => {
       await sendFrame({
         type: 'chat.edit-send',
