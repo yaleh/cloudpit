@@ -51,10 +51,10 @@ npx tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-
 
 ## AC
 
-- [ ] `npx tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test server/modules/providers/tests/claude-peer-name-title-guard.test.ts server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts` 在 develop 检出上 exit 0
-- [ ] Evidence 写明 CLI 版本（`claude --version`）、三条腿的新读数（`nameSource` 实际值、镜像窗口的 frame/title 读数）、产品影响结论（有/无，及依据）
-- [ ] 断言描述当前 CLI 的真实行为；改断言的文件头保留「CLI 版本 + 漂移内容」注释，且 diff 中无 `skip`/`todo`/删除断言
-- [ ] `npx tsc --noEmit -p server/tsconfig.json` exit 0
+- [x] `npx tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test server/modules/providers/tests/claude-peer-name-title-guard.test.ts server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts` 在 develop 检出上 exit 0
+- [x] Evidence 写明 CLI 版本（`claude --version`）、三条腿的新读数（`nameSource` 实际值、镜像窗口的 frame/title 读数）、产品影响结论（有/无，及依据）
+- [x] 断言描述当前 CLI 的真实行为；改断言的文件头保留「CLI 版本 + 漂移内容」注释，且 diff 中无 `skip`/`todo`/删除断言
+- [x] `npx tsc --noEmit -p server/tsconfig.json` exit 0
 - [ ] `.quay/develop-red-set.json` 的下一次真实求值写出 `state: "clean"` 且 `consecutiveNonClean: 0`（待外部）
 
 ## DoD
@@ -88,3 +88,17 @@ npx tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-
 **基线台账** — `.quay/develop-red-set.json`（2026-12-12T06:27:46Z）三条 red point 的 `blockedTasks` 共 8 个任务；`.quay/baseline-red-rounds.jsonl` 自 14:00 起每轮重写同样的三行签名（仅随机 id / 毫秒不同）。
 
 **为什么判词 `changed-assertion` 是假阳性** — `worker-driver.js` 的 `compareFailureSignatures` 用 `file\0text` 精确比对；同一测试同一断言，只因断言消息内嵌本轮 `pid`/`sessionId`/随机标题后缀而永远不相等；基线侧本身就在红，任务并未改这些断言（三文件均不在本任务 delta 中，one-hop import 也不相交）。
+
+**本轮实测（2026-12-12，CLI `2.1.346 (Claude Code)`；任务 worktree，merge develop `b39a0a4e8` 后）** — 三条判据 3/3 pass（合计 ~57s），读数：
+
+- `claude-peer-name-title-guard`：titled-round-1 `registration={"name":"AC Generated 89fedbad","nameSource":"auto"}`（首轮不交入标题，CLI 把自生标题采纳进注册名）；untitled-round-1/2 仍 `nameSource:"derived"`（无可采纳标题）；rename 轮 `nameSource:"auto"`、`name="AC Renamed 89fedbad"`。
+- `claude-peer-name-follows-ai-title`：new-round-1 `registration={"name":"AC171 Title f63ebb75","nameSource":"auto"}`（`titleGenRequests=1`、`aiTitles` 含同一串、`customTitles=[]`）；resident-boot `launchRegistration` 首见 `derived`（`launchName="claude-peer-name-tep8nz-fa"`）、回合末 `auto`；resident-restart `auto`。
+- `claude-resident-name-mirror-latency`：windowMidTurn `addressMoved=true frameWritten=true frameAdopted=true sideEffectsLanded=true renameFrames=1`；`after={"name":"镜像延迟标题 300e8e4a latency title","nameSource":"auto"}`（`nameSince-startedAt` = 57ms）→ `afterFrame={...,"nameSource":"user"}`；`frame.title` 逐字等于转录最新 `ai-title`；`customTitlesAfterFrame`/`agentNamesAfterFrame` 各一行同值；负控制 `derived` 不动、`renameFrames=0`。
+
+**产品影响结论：无（不改产品逻辑）。** 依据（同一轮实测）：交入标题的启动仍注册 `nameSource:"auto"` 且 `titleGenRequests=0`；无标题启动仍可先读到 `derived` 再由 CLI 自采纳为 `auto`；rename 控制帧（`source:"host"`）实测把注册表落到 `user` lane。因此 `startIdentityReadback` 的 `launchedTitle && nameSource==='derived'` 仍正确表达「交入标题尚未落地」，`refreshIdentityAfterRename` 的 `nameSource!=='derived'` 仍正确表达「帧已落地」；CLI 自采纳造成的 transient `derived` 首见由镜像帧后的 re-read 纠正，不会误发布也不误判已采纳。产品文件只更新注释记录 2.1.346 读数（行数保持 1256，oversize 棘轮不变）。
+
+**验证** — 提交 `cdddf1b04`（merge develop 后同命令复跑同结果）。三条判据 `tests 3 / pass 3 / fail 0`、exit 0；`npx tsc --noEmit -p server/tsconfig.json` exit 0；`server/shared/tests/architecture-ratchet.test.ts` 6/6 pass；anti-drift Touches check `ANTI-DRIFT OK`（4 actual files，all within declared Touches）。
+
+## ADR-007 暗轴
+
+该轴仍暗,理由:本任务只把 CLI 2.1.346 漂移下的三个判据与产品注释改成实测行为，未改动模块依赖/分层（L_D/L_G）读数。
