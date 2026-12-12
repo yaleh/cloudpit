@@ -164,7 +164,7 @@ systemd-run --user --scope --quiet true >/dev/null 2>&1 || die "no usable system
 [ -f "$ROOT/scripts/serve-scoped.sh" ] || die "$ROOT/scripts/serve-scoped.sh missing"
 UNIT_DIR="${QUAY_UNIT_DIR:-$HOME/.config/systemd/user}"
 [ -f "$UNIT_DIR/$UNIT.service" ] || die "$UNIT_DIR/$UNIT.service is not installed — run scripts/install-server-unit.sh first"
-grep -q 'Restart=on-failure' "$UNIT_DIR/$UNIT.service" || die "the installed unit has no Restart=on-failure; re-run scripts/install-server-unit.sh"
+grep -q 'Restart=always' "$UNIT_DIR/$UNIT.service" || die "the installed unit has no Restart=always; re-run scripts/install-server-unit.sh"
 bash "$ROOT/scripts/install-server-unit.sh" --check >/dev/null 2>&1 || die "install-server-unit.sh --check refuses (run it by hand for the reason): the user manager's node/claude/PATH is not what the server needs"
 [ -f "$ROOT/dist-server/server/index.js" ] || die "dist-server/server/index.js missing — nothing to run"
 [ "$(systemctl --user is-active $UNIT.service 2>/dev/null)" = active ] || die "$UNIT.service is not active — use serve-scoped.sh start instead (this script restarts a running unit)"
