@@ -42,6 +42,8 @@ import {
 } from '@/modules/providers/list/dsh/models.js';
 import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
 
+import { type ReadyPromptChatPack, readReadyPrompt } from './helpers/ready-prompt-copy.js';
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../..');
 
@@ -267,13 +269,13 @@ test('(g) all 12 locale packs carry the new DSH strings', () => {
   for (const locale of LOCALES) {
     const chat = JSON.parse(read(`src/modules/i18n/locales/${locale}/chat.json`)) as {
       messageTypes?: Record<string, unknown>;
-      providerSelection?: { readyPrompt?: Record<string, unknown> };
-    };
+    } & ReadyPromptChatPack;
     assert.equal(chat.messageTypes?.dsh, 'DeepSeek', `${locale}: messageTypes.dsh must name the provider`);
-    const ready = chat.providerSelection?.readyPrompt?.dsh;
-    assert.equal(typeof ready, 'string', `${locale}: providerSelection.readyPrompt.dsh must be a label`);
-    assert.ok(String(ready).trim().length > 0, `${locale}: the ready prompt must not be empty`);
-    assert.match(String(ready), /\{\{model\}\}/, `${locale}: the ready prompt must interpolate the model`);
+    // The old `readyPrompt.dsh` entry hard-coded the provider name into 12 translation files. The
+    // template now interpolates it, so this reads the token set the call site must satisfy and
+    // renders the sentence: both names appear and no `{{…}}` survives. `DeepSeek` is the word
+    // `messageTypes.dsh` carries in every pack, and it is what the empty state passes.
+    readReadyPrompt(locale, chat, { providerName: 'DeepSeek', model: 'deepseek-chat' });
 
     const settings = JSON.parse(read(`src/modules/i18n/locales/${locale}/settings.json`)) as {
       agents?: { account?: Record<string, { description?: unknown }> };

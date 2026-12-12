@@ -51,6 +51,8 @@ import { searchConversations } from '@/modules/providers/services/session-conver
 import { normalizeComparablePath } from '@/modules/providers/services/session-conversations-search-ripgrep.js';
 import { resolveProviderWatchPaths } from '@/modules/providers/services/sessions-watcher.service.js';
 
+import { type ReadyPromptChatPack, readReadyPrompt } from './helpers/ready-prompt-copy.js';
+
 const TEST_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
 const TRANSCRIPT_FIXTURE = path.join(TEST_DIRECTORY, 'fixtures', 'agy-transcript-rows.jsonl');
 
@@ -776,10 +778,13 @@ test('all twelve locale packs carry the agy copy', async () => {
   for (const locale of locales) {
     const chat = JSON.parse(await readFile(path.join(localesRoot, locale, 'chat.json'), 'utf8')) as {
       messageTypes?: Record<string, string>;
-      providerSelection?: { readyPrompt?: Record<string, string> };
-    };
+    } & ReadyPromptChatPack;
     assert.equal(chat.messageTypes?.agy, 'Antigravity', `${locale} chat.json messageTypes.agy`);
-    assert.ok(chat.providerSelection?.readyPrompt?.agy, `${locale} chat.json readyPrompt.agy`);
+    // The agy entry of the old per-provider map is what declared `{{provider}}` while the call site
+    // passed only `model`, so the screen printed the placeholder. Read the shared template instead:
+    // its token set must equal the call site's arguments, and it must render with the provider's
+    // translated name — `Antigravity`, the same word `messageTypes.agy` carries here.
+    readReadyPrompt(locale, chat, { providerName: 'Antigravity', model: 'v4.1flash' });
 
     const settings = JSON.parse(await readFile(path.join(localesRoot, locale, 'settings.json'), 'utf8')) as {
       agents?: { account?: Record<string, { description?: string }> };

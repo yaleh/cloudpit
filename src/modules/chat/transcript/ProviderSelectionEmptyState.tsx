@@ -174,6 +174,16 @@ export default function ProviderSelectionEmptyState({
 
   const currentModel = providerModels[provider];
 
+  /**
+   * The provider's own name, translated. The ready prompt interpolates it, so it must come from the
+   * descriptor's `chat`-namespace leaf rather than `displayName` — otherwise the sentence names the
+   * provider in English inside every other language.
+   */
+  const providerLabel = t(PROVIDER_DESCRIPTORS[provider].messageLabelKey, {
+    defaultValue:
+      PROVIDER_DESCRIPTORS[provider].messageLabelDefault ?? PROVIDER_DESCRIPTORS[provider].displayName,
+  });
+
   /** The picker's honest catalog reading: a cold fallback row vs the live runtime list. */
   const activeOptions = providerModelCatalog[provider]?.OPTIONS ?? [];
   const catalogAwaitsSession = PROVIDER_DESCRIPTORS[provider]?.refreshCatalogOnSessionReady === true;
@@ -451,37 +461,29 @@ export default function ProviderSelectionEmptyState({
             </DialogContent>
           </Dialog>
 
-          <p className="mt-4 text-center text-sm text-muted-foreground/70">
-            {
-              {
-                claude: t("providerSelection.readyPrompt.claude", {
-                  model: providerModels.claude,
-                }),
-                cursor: t("providerSelection.readyPrompt.cursor", {
-                  model: providerModels.cursor,
-                }),
-                codex: t("providerSelection.readyPrompt.codex", {
-                  model: providerModels.codex,
-                }),
-                opencode: t("providerSelection.readyPrompt.opencode", {
-                  model: providerModels.opencode,
-                  defaultValue: "Ready with OpenCode {{model}}",
-                }),
-                agy: t("providerSelection.readyPrompt.agy", {
-                  model: providerModels.agy,
-                  defaultValue: "Ready to use Antigravity with {{model}}",
-                }),
-                codebuddy: t("providerSelection.readyPrompt.codebuddy", {
-                  model: providerModels.codebuddy,
-                  defaultValue: "Ready to use CodeBuddy with {{model}}",
-                }),
-                dsh: t("providerSelection.readyPrompt.dsh", {
-                  model: providerModels.dsh,
-                  defaultValue: "Ready to use DeepSeek with {{model}}",
-                }),
-              }[provider]
-            }
-          </p>
+          {/*
+            Withheld until the model is known. i18next interpolates an EMPTY value without
+            complaint (`escapeValue: false` only governs the escaping, and `skipOnVariables`
+            only reacts to a variable that is absent), so an unknown model used to render the
+            sentence as `Ready to use Antigravity with .` on a cold page. A token-contract test
+            cannot see that: every declared token WAS supplied, with an empty string.
+          */}
+          {currentModel !== "" && (
+            <p
+              // The scenario surface reads this sentence through the marker below, so a run can
+              // assert the RENDERED copy (both names present, no `{{` left behind) instead of
+              // trusting that the template's variables were supplied.
+              data-provider-ready-prompt="true"
+              className="mt-4 text-center text-sm text-muted-foreground/70"
+            >
+              {/*
+                One template for every provider: both the provider's name and its model are
+                variables. The per-provider map this replaced is how `agy` came to declare
+                `{{provider}}` with no call site passing it, which rendered the raw placeholder.
+              */}
+              {t("providerSelection.readyPrompt", { provider: providerLabel, model: currentModel })}
+            </p>
+          )}
 
           <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground/60">
             <Trans

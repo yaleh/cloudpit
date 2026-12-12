@@ -263,15 +263,7 @@
       "cursorEditor": "AI 程式碼編輯器",
       "google": "由 Google 提供"
     },
-    "readyPrompt": {
-      "claude": "準備好使用 {{model}} 的 Claude。請在下方開始輸入您的訊息。",
-      "cursor": "準備好使用 {{model}} 的 Cursor。請在下方開始輸入您的訊息。",
-      "codex": "準備好使用 {{model}} 的 Codex。請在下方開始輸入您的訊息。",
-      "default": "請在上方選擇一個提供者以開始",
-      "agy": "已準備好使用 {{model}} 的 {{provider}}。在下方輸入你的訊息。",
-      "codebuddy": "已準備好使用 {{model}} 的 CodeBuddy。在下方輸入你的訊息。",
-      "dsh": "已準備好使用 {{model}} 的 DeepSeek。在下方輸入你的訊息。"
-    },
+    "readyPrompt": "已準備好使用 {{model}} 的 {{provider}}。在下方輸入你的訊息。",
     "pressToSearch": "按 <kbd>{{shortcut}}</kbd> 搜尋工作階段、檔案和提交"
   },
   "session": {

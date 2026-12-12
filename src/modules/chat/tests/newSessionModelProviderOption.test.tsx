@@ -447,3 +447,37 @@ test('a loading catalog is not labelled live or fallback', () => {
   assert.match(view.getByTestId('provider-selection-catalog-source').textContent ?? '', /Loading catalog/i);
   assert.equal(view.queryByTestId('model-catalog-awaiting-session'), null, 'no refresh entry while loading');
 });
+
+/**
+ * The ready sentence interpolates BOTH names, and it is withheld until the model is known.
+ *
+ * TWO DEFECTS, ONE FAMILY. `escapeValue: false` makes i18next substitute whatever it is given:
+ * · a declared token with NO value renders `{{provider}}` verbatim (the shipped defect);
+ * · a declared token with an EMPTY value renders `with .` — a sentence that names nothing, and
+ *   which no token-contract test can reject because every token was supplied.
+ * The second is why the paragraph is conditional rather than trusting the interpolation.
+ */
+test('the ready sentence names both the provider and the model', () => {
+  const { view } = renderEmptyState();
+  const sentence = view.container.querySelector('[data-provider-ready-prompt="true"]');
+
+  assert.ok(sentence, 'the sentence is drawn when the model is known');
+  assert.equal(
+    sentence.textContent,
+    'Ready to use Codex with gpt-5.6-terra. Start typing your message below.',
+  );
+  assert.doesNotMatch(sentence.textContent ?? '', /\{\{/, 'no template placeholder reaches the reader');
+});
+
+test('the ready sentence is withheld while the model is unknown, rather than naming nothing', () => {
+  // A cold page: the host has not resolved a model for the assistant yet.
+  const { view } = renderEmptyState({
+    providerModels: { ...PROVIDER_MODELS, codex: '' },
+  });
+
+  assert.equal(
+    view.container.querySelector('[data-provider-ready-prompt="true"]'),
+    null,
+    'an empty model must not render "Ready to use Codex with ."',
+  );
+});
