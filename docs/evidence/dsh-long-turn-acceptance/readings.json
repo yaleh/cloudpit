@@ -1,0 +1,124 @@
+{
+  "task": "dsh-long-turn-acceptance",
+  "startedAt": "2026-12-12T06:25:15.901Z",
+  "dshRoute": {
+    "kind": "litellm",
+    "baseURL": "http://127.0.0.1:26510/v1",
+    "model": "v4.1flash"
+  },
+  "idleWindowMs": 30000,
+  "isolated": {
+    "stateRoot": "/data/home/yale/work/claudecodeui-worktrees/dsh-long-turn-acceptance/tmp/dsh-long-turn-acceptance/run-1797056715891",
+    "port": 31821,
+    "home": "/data/home/yale/work/claudecodeui-worktrees/dsh-long-turn-acceptance/tmp/dsh-long-turn-acceptance/run-1797056715891/home",
+    "dshHome": "/data/home/yale/work/claudecodeui-worktrees/dsh-long-turn-acceptance/tmp/dsh-long-turn-acceptance/run-1797056715891/dsh-home",
+    "databasePath": "/data/home/yale/work/claudecodeui-worktrees/dsh-long-turn-acceptance/tmp/dsh-long-turn-acceptance/run-1797056715891/cloudpit/auth.db",
+    "credentialCopiedNotLogged": true
+  },
+  "progress": {
+    "prompt": "Use the Bash tool to run the following commands ONE AT A TIME, each in its own separate Bash tool call,\nwaiting for each command to finish before starting the next. Do not combine them into one call:\nsleep 20 && echo STEP_1\nsleep 20 && echo STEP_2\nsleep 20 && echo STEP_3\nsleep 20 && echo STEP_4\nsleep 20 && echo STEP_5\nsleep 20 && echo STEP_6\nsleep 20 && echo STEP_7\n\nThen write a detailed 900-word essay about distributed consensus in several sections.\nFinally reply with exactly: PROGRESS_650b7602",
+    "wallMs": 185071,
+    "outlivedOldFixedCeiling": true,
+    "completionVisible": true,
+    "errorFrames": 0,
+    "oneHundredTwentySecondTimeoutFrames": 0,
+    "updateFrames": 36,
+    "maxFrameGapMs": 5002,
+    "permissionClicks": 0,
+    "note": "maxFrameGapMs stays under the idle window: the turn lived on progress, not one long wait"
+  },
+  "idle": {
+    "prompt": "Use the Bash tool to run exactly: sleep 45. Then reply with the word IDLE_DONE.",
+    "elapsedMs": 34417,
+    "exceededIdleWindow": true,
+    "visibleError": true,
+    "errorFrame": {
+      "provider": "dsh",
+      "sessionId": "7a7969f6-e0cf-4c6d-9f1b-aa55fedb46b2",
+      "kind": "error",
+      "content": "DSH ACP session/prompt made no progress for 30000ms (idle window)",
+      "code": "DSH_ACP_REQUEST_TIMEOUT",
+      "id": "error_bfe126e6-f5bd-4b4e-8eae-0c6d1c326020",
+      "timestamp": "2026-12-12T06:28:55.941Z",
+      "seq": 4,
+      "runId": "7d247c50-bdaa-4f1a-862e-66fd2acbe3bc"
+    },
+    "completeFrame": {
+      "kind": "complete",
+      "provider": "dsh",
+      "sessionId": "7a7969f6-e0cf-4c6d-9f1b-aa55fedb46b2",
+      "actualSessionId": "7a7969f6-e0cf-4c6d-9f1b-aa55fedb46b2",
+      "exitCode": 1,
+      "success": false,
+      "aborted": false,
+      "id": "complete_933a5e5a-4b61-439f-9297-f76def26b6d0",
+      "timestamp": "2026-12-12T06:28:55.941Z",
+      "seq": 5,
+      "runId": "7d247c50-bdaa-4f1a-862e-66fd2acbe3bc"
+    },
+    "hostPid": 1301493,
+    "processAlive": true,
+    "permissionClicks": 0,
+    "nextTurn": {
+      "marker": "NEXT_OK_650b7602",
+      "answerVisible": true,
+      "errorFramesAdded": 0,
+      "completeSuccessFrames": 1,
+      "samePidAlive": true
+    }
+  },
+  "screenshots": [
+    "docs/evidence/dsh-long-turn-acceptance/01-progress-outlives-120s.png",
+    "docs/evidence/dsh-long-turn-acceptance/02-idle-error-visible.png",
+    "docs/evidence/dsh-long-turn-acceptance/03-next-turn-after-idle.png"
+  ],
+  "health": {
+    "status": "ok",
+    "timestamp": "2026-12-12T06:25:17.201Z",
+    "installMode": "git",
+    "version": "3.1.0",
+    "buildSha": "ac754e697e05b120d95d458cf7db34d47456cfaa",
+    "builtAt": "2026-12-12T06:12:33.700Z"
+  },
+  "worktreeHead": "ac754e697e05b120d95d458cf7db34d47456cfaa",
+  "dshProfile": {
+    "endpoint": {
+      "kind": "litellm",
+      "baseURL": "http://127.0.0.1:26510/v1",
+      "model": "v4.1flash"
+    },
+    "credentialSet": true
+  },
+  "session": {
+    "appSessionId": "7a7969f6-e0cf-4c6d-9f1b-aa55fedb46b2",
+    "projectPath": "/data/home/yale/work/claudecodeui-worktrees/dsh-long-turn-acceptance/tmp/dsh-long-turn-acceptance/run-1797056715891/home/work/dsh-watchdog",
+    "lifecycleMode": "resident"
+  },
+  "browserComposerPlaceholder": "Type / for commands, @ for files, or ask DeepSeek anything...",
+  "busy": {
+    "marker": "BUSY_SECOND_650b7602",
+    "inputBeforeEnter": "BUSY_SECOND_650b7602",
+    "inputAfterEnter": "BUSY_SECOND_650b7602",
+    "queuedCardCount": 0,
+    "queuedText": "",
+    "draftMirror": {
+      "scopes": [
+        "7a7969f6-e0cf-4c6d-9f1b-aa55fedb46b2"
+      ],
+      "entry": {
+        "text": "BUSY_SECOND_650b7602",
+        "queuedMessage": null
+      }
+    },
+    "sentFramesWhileBusy": 0,
+    "journalOccurrences": 0,
+    "contentPreserved": true
+  },
+  "wire": {
+    "totalFrames": 109,
+    "errorFrames": 1,
+    "completeFrames": 3
+  },
+  "pageErrors": [],
+  "dshJournal": "tmp/dsh-long-turn-acceptance/run-1797056715891/home/.local/share/cloudpit/dsh/users/1/sessions/--data-home-yale-work-claudecodeui-worktrees-dsh-long-turn-acceptance-tmp-dsh-long-turn-acceptance-run-1797056715891-home-work-dsh-watchdog--/0e4ef524-893c-49b9-8655-92cc1af33057/session.v4.jsonl"
+}
