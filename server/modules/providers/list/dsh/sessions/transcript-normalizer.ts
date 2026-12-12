@@ -553,6 +553,12 @@ export const toNormalizedMessages = (
     timestamp: entry.timestamp,
     provider: PROVIDER,
     kind: 'tool_result',
+    // The top-level `content` is the carrier the shared chat projection reads
+    // (it pairs a tool_result row onto its tool_use by `toolId` and renders
+    // `tr.content`); the nested `toolResult` keeps the typed reading. Every
+    // sibling provider's normalizer sets both, so a nested-only row would reach
+    // the client as an undefined string and break the transcript projection.
+    content: entry.content,
     toolId: entry.toolId,
     toolResult: { content: entry.content, isError: entry.isError },
     isError: entry.isError,
