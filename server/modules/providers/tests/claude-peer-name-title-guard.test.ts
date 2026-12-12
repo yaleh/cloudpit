@@ -41,6 +41,17 @@
  *    — and, because leg 1's session provably has no `ai-title`, the string in
  *    the registry can only have come from the rename.
  *
+ * CLI drift (measured 2026-12-12, Claude Code CLI `2.1.346`): the positive
+ * control's *first* round no longer settles on the machine-shaped derived name.
+ * The CLI now adopts the title it generated for itself into the registry name on
+ * its own, as `nameSource: "auto"`, without the app handing anything over. That
+ * first-round assertion was moved from `derived` to `auto` plus the generated
+ * title byte for byte; the "nothing was handed over" half it used to encode is
+ * read instead off `titleGenRequests > 0`, the `ai-title` row, and the empty
+ * `custom-title` ladder. The no-title arm still reads `derived` on both rounds
+ * (there is nothing for the CLI to adopt), and the `/rename` arm still reads
+ * `auto`.
+ *
  * What is deliberately *not* an input: the app's own `transcript_name_source`
  * column. It is a reading of this app's ladder over the transcript and it can
  * already have been moved by an override, so it answers a different question
@@ -746,11 +757,23 @@ test('a session hands the CLI a title only when it has one', { timeout: 600_000 
       true,
       `the endpoint's title must land in the transcript as an ai-title (aiTitles=${JSON.stringify(titledFirst.aiTitles)})`,
     );
+    // CLI 2.1.346 (measured 2026-12-12): a first round still hands over no
+    // title, but the process no longer stays on its machine-shaped derived name
+    // — it adopts the title it generated for itself, on the `auto` lane. The
+    // reading below is therefore the generated title, byte for byte; the
+    // no-handover half of the premise is carried by `titleGenRequests > 0`,
+    // `aiTitles` holding the endpoint's answer, and the empty `customTitles`.
     assert.strictEqual(
       titledFirst.registration?.nameSource,
-      'derived',
-      `a first round hands over no title, so the process keeps the CLI's own derived name ` +
+      'auto',
+      `a first round hands over no title, so the process registers the CLI's own generated title ` +
         `(${JSON.stringify(titledFirst.registration)})`,
+    );
+    assert.strictEqual(
+      titledFirst.registration?.name,
+      GENERATED_TITLE,
+      `the registered name must be the title the CLI generated for itself, byte for byte ` +
+        `(registered=${JSON.stringify(titledFirst.registration?.name)} generated=${JSON.stringify(GENERATED_TITLE)})`,
     );
 
     const titledProviderId = titledFirst.providerSessionId as string;
