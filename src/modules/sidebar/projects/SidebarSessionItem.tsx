@@ -12,7 +12,7 @@ import { PROVIDER_LABELS, createSessionViewModel, formatCompactAge } from '@/mod
 import { presentSessionActivity } from '@/modules/sidebar/utils/sessionActivityPresentation';
 import { useServerFeatures } from '@/shared/hooks/useServerFeatures';
 import { useCompactSidebar } from '@/modules/sidebar/hooks/useCompactSidebar';
-import { useSessionAddressCopy } from '@/modules/sidebar/hooks/useSessionAddressCopy';
+import { useSessionAddressCopy } from '@/shared/hooks/useSessionAddressCopy';
 import { useTickingNow } from '@/modules/sidebar/hooks/useTickingNow';
 import ResidentMark from '@/modules/sidebar/projects/ResidentMark';
 import SessionBranchBadge from '@/modules/sidebar/projects/SessionBranchBadge';

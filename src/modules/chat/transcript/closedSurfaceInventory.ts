@@ -155,6 +155,14 @@ export const TRANSCRIPT_CLOSED_SURFACES: TranscriptClosedSurface[] = [
     closedHeader: 'the badge pill itself (resident state word)',
   },
   {
+    id: 'resident-diagnostic-identifiers',
+    component: 'ResidentStatusBar',
+    files: ['src/modules/chat/transcript/ResidentStatusBar.tsx'],
+    strategy: 'native-details-controlled',
+    unmountEvidence: ['<details', '{diagnosticsOpen ? ('],
+    closedHeader: 'the "Diagnostic identifiers" `<summary>` line; the rows are technical ids, never a body preview',
+  },
+  {
     id: 'transcript-details',
     component: 'TranscriptDetails',
     files: ['src/modules/chat/transcript/TranscriptDetails.tsx'],

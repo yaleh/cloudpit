@@ -31,13 +31,9 @@ import express from 'express';
 
 import {
   createAgySessionAddressStrategy,
-} from '@/modules/providers/list/agy/agy.provider.js';
-import {
   createClaudeSessionAddressStrategy,
-} from '@/modules/providers/list/claude/claude.provider.js';
-import {
   createCodexSessionAddressStrategy,
-} from '@/modules/providers/list/codex/codex.provider.js';
+} from '@/modules/providers/index.js';
 import {
   createProviderSessionAddressResolver,
   createSessionHostsRouter,

@@ -8,7 +8,7 @@ import { cn } from '@/shared/utils';
 import type { LLMProvider } from '@/shared/types';
 import { useResidentProviders, useSessionForkingProviders } from '@/shared/hooks/useProviderCapabilities';
 import { api } from '@/shared/api';
-import { useSessionAddressCopy } from '@/modules/sidebar/hooks/useSessionAddressCopy';
+import { useSessionAddressCopy } from '@/shared/hooks/useSessionAddressCopy';
 import { PROVIDER_LABELS } from '@/modules/sidebar/utils/sidebarProjectFormatting';
 
 type SessionOptionsProps = {

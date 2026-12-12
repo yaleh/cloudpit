@@ -108,7 +108,7 @@ vi.mock('@/shared/hooks/useProviderCapabilities', () => ({
 
 // The row's "copy provider session id" action fetches only when its menu opens;
 // stubbing it keeps the row's render synchronous and network-free.
-vi.mock('@/modules/sidebar/hooks/useSessionAddressCopy', () => ({
+vi.mock('@/shared/hooks/useSessionAddressCopy', () => ({
   useSessionAddressCopy: () => ({
     copyState: 'idle',
     copyLabel: 'Copy session ID',

@@ -406,3 +406,11 @@ export type {
 // send-address resolver to `brainRoot`, so the address check reads the same
 // directory the transcript reader does rather than restating the path.
 export { resolveAgyDataRoots } from './list/agy/sessions/agy-summaries-db.js';
+// The three provider address strategies, exported for the session-hosts module's
+// criterion: that test drives the SAME resolver the host listing uses across the
+// module boundary, which the boundaries lint requires to enter through this barrel.
+// Each strategy is provider-owned (`list/<provider>/<provider>.provider.ts`); the
+// shared session-hosts route never branches on the provider name itself.
+export { createClaudeSessionAddressStrategy } from './list/claude/claude.provider.js';
+export { createCodexSessionAddressStrategy } from './list/codex/codex.provider.js';
+export { createAgySessionAddressStrategy } from './list/agy/agy.provider.js';

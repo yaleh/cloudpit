@@ -233,6 +233,17 @@ describe('the diagnostic identifiers are complete and isolated from the main act
     assert.ok(details, 'the panel must draw a diagnostics disclosure');
     assert.equal(details.open, false, 'technical identifiers are collapsed by default');
     assert.equal(visibleText(details.querySelector('summary')), t('resident.diagnostics.title'));
+    assert.equal(
+      view.container.querySelector('[data-diagnostic-value="app-session-id"]'),
+      null,
+      'a closed fold must not keep the technical rows in the document',
+    );
+
+    // jsdom does not toggle a native `<details>` on a summary click, so drive the
+    // same `toggle` event the browser fires.
+    details.open = true;
+    fireEvent(details, new Event('toggle'));
+    assert.notEqual(view.container.querySelector('[data-diagnostic-value="app-session-id"]'), null);
 
     const read = (key: string): string =>
       visibleText(view.container.querySelector(`[data-diagnostic-value="${key}"]`));
@@ -257,6 +268,10 @@ describe('the diagnostic identifiers are complete and isolated from the main act
     };
 
     const view = renderPanel();
+    const details = view.container.querySelector<HTMLDetailsElement>('[data-resident-diagnostics]');
+    assert.ok(details);
+    details.open = true;
+    fireEvent(details, new Event('toggle'));
     const providerRow = view.container.querySelector('[data-diagnostic-value="provider-session-id"]');
     assert.equal(visibleText(providerRow), t('resident.diagnostics.unavailable'));
     assert.notEqual(visibleText(providerRow), SESSION_ID, 'the app id must never stand in for the provider id');
@@ -267,6 +282,7 @@ describe('the diagnostic identifiers are complete and isolated from the main act
     const details = view.container.querySelector<HTMLDetailsElement>('[data-resident-diagnostics]');
     assert.ok(details);
     details.open = true;
+    fireEvent(details, new Event('toggle'));
 
     const copy = view.container.querySelector<HTMLButtonElement>('[data-resident-copy]');
     assert.ok(copy);

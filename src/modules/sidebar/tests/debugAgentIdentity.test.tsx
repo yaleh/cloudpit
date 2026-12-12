@@ -37,7 +37,7 @@ vi.mock('@/shared/hooks/useProviderCapabilities', () => ({
   useSessionForkingProviders: () => new Set<string>(),
   useResidentProviders: () => new Set<string>(),
 }));
-vi.mock('@/modules/sidebar/hooks/useSessionAddressCopy', () => ({
+vi.mock('@/shared/hooks/useSessionAddressCopy', () => ({
   useSessionAddressCopy: () => ({
     copyState: 'idle',
     copyLabel: 'Copy session ID',

@@ -13,7 +13,7 @@ import type { SessionAddress } from '@/shared/types';
 import {
   useSessionAddressCopy,
   type SessionAddressSource,
-} from '@/modules/sidebar/hooks/useSessionAddressCopy';
+} from '@/shared/hooks/useSessionAddressCopy';
 
 /**
  * The one unavailable answer a panel shows when the listing holds no binding.
@@ -96,6 +96,9 @@ export default function ResidentPanel({
    * wait can never be mistaken for a host state a reader is entitled to trust.
    */
   const [startPending, setStartPending] = useState(false);
+  // The diagnostic fold is controlled so the closed state can unmount the rows
+  // (the transcript's closed-surface invariant), not merely hide them.
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
 
   const stateView = sessionId ? findSessionHostState(snapshot, sessionId) : null;
   const host = sessionId ? findSessionHost(snapshot, sessionId) : null;
@@ -196,19 +199,29 @@ export default function ResidentPanel({
         host's id/pid — each row states `unavailable` when the fact does not
         exist, so a missing provider id is never impersonated by the app id.
       */}
-      <details data-resident-diagnostics="true" className="mb-2">
+      <details
+        data-resident-diagnostics="true"
+        className="mb-2"
+        open={diagnosticsOpen}
+        onToggle={(event) => setDiagnosticsOpen(event.currentTarget.open)}
+      >
         <summary className="cursor-pointer text-[11px] text-muted-foreground">
           {t('resident.diagnostics.title')}
         </summary>
-        <dl data-resident-diagnostics-list="true" className="mt-1 space-y-0.5 text-[10px]">
-          {diagnosticRow('app-session-id', 'resident.diagnostics.appSessionId', diagnostics?.appSessionId ?? null)}
-          {diagnosticRow('provider-session-id', 'resident.diagnostics.providerSessionId', diagnostics?.providerSessionId ?? null)}
-          {diagnosticRow('address-value', 'resident.diagnostics.addressValue', diagnostics?.addressValue ?? null)}
-          {diagnosticRow('address-kind', 'resident.diagnostics.addressKind', diagnostics?.kind ?? null)}
-          {diagnosticRow('address-lifetime', 'resident.diagnostics.addressLifetime', diagnostics?.lifetime ?? null)}
-          {diagnosticRow('host-id', 'resident.diagnostics.hostId', diagnostics?.hostId ?? null)}
-          {diagnosticRow('host-pid', 'resident.diagnostics.pid', diagnostics?.pid ?? null)}
-        </dl>
+        {/* Closed means the body is not in the document: a native `<details>` alone
+            keeps the folded identifiers readable in `textContent`. The transcript's
+            closed-surface invariant applies here too. */}
+        {diagnosticsOpen ? (
+          <dl data-resident-diagnostics-list="true" className="mt-1 space-y-0.5 text-[10px]">
+            {diagnosticRow('app-session-id', 'resident.diagnostics.appSessionId', diagnostics?.appSessionId ?? null)}
+            {diagnosticRow('provider-session-id', 'resident.diagnostics.providerSessionId', diagnostics?.providerSessionId ?? null)}
+            {diagnosticRow('address-value', 'resident.diagnostics.addressValue', diagnostics?.addressValue ?? null)}
+            {diagnosticRow('address-kind', 'resident.diagnostics.addressKind', diagnostics?.kind ?? null)}
+            {diagnosticRow('address-lifetime', 'resident.diagnostics.addressLifetime', diagnostics?.lifetime ?? null)}
+            {diagnosticRow('host-id', 'resident.diagnostics.hostId', diagnostics?.hostId ?? null)}
+            {diagnosticRow('host-pid', 'resident.diagnostics.pid', diagnostics?.pid ?? null)}
+          </dl>
+        ) : null}
       </details>
 
       {/*
