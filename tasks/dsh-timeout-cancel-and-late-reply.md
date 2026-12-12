@@ -25,3 +25,10 @@ extra: {}
 ## DoD
 
 隔离实例 + 真实 DSH：构造一个 >120s 的长回合，在客户端超时后等待 agent 自然结束，断言 UI 能看到最终答案或可达入口、journal 有对应 turn/end；贴 ACP 双向 NDJSON、WS 帧与截图。
+
+## Touches
+
+- tasks/dsh-timeout-cancel-and-late-reply.md
+- server/modules/providers/list/dsh/acp/normalizer.ts
+- server/modules/providers/list/dsh/acp/permission-bridge.ts
+- server/modules/providers/tests/dsh-permission-bridge.test.ts
