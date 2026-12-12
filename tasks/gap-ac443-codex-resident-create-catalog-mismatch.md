@@ -212,3 +212,11 @@ final tree 复跑读数：AC1 `npx playwright test e2e/codex-resident-ui.spec.ts
 - 未落地原因：step=suite: not ok - src/modules/chat/tests/voiceEntryNewSessionSelection.test.tsx: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=src/modules/chat/tests/voiceEntryNewSessionSelection.test.tsx,src/modules/chat/tests/voiceEntryNewSessionSelection.test.tsx changed=-]
 - run_id：wk-prod-anchor
 - session_id：ac08ae16-98fb-4238-a284-699b3f399013
+
+## 复验记录（2026-12-12，第三轮：suite 红根因与修正）
+
+- 上一轮 suite 红的逐字读数：`src/modules/chat/tests/voiceEntryNewSessionSelection.test.tsx` → `AssertionError: Expected values to be strictly equal: + 'claude-sonnet-4-5' - 'v4.1flash'`，行 `assert.equal(state.createSessionPayloads[0].model, 'v4.1flash')`（test: `the Live Voice entry carries an agy gateway profile binding on allocation`）。
+- 真因：上一轮给该文件 `@/shared/api` 补 catalog 时写成 **provider 无关** 的单一目录（`DEFAULT/OPTIONS = claude-sonnet-4-5`）。该用例 `provider='agy'`、`model='v4.1flash'`，于是 `resolveLaunchModelSelection` 把 v4.1flash 判为非成员并替换为 catalog DEFAULT ⇒ 断言红。产品侧选择逻辑本身正确，未予放宽。
+- 修正（仅测试夹具）：mock 的 `api.providers.models(provider)` 按 provider 返回各自目录——agy ⇒ `DEFAULT/OPTIONS = v4.1flash`，claude ⇒ `DEFAULT/OPTIONS = claude-sonnet-4-5`，使被测世界与页面选择一致。
+- 复跑读数（merge develop @ `92e12ba22` 之后的 final tree）：`npx vitest run src/modules/chat/tests/voiceEntryNewSessionSelection.test.tsx` → exit 0，`2 passed`；三文件合跑 `composerNewSessionSelection`(7) + `chatProviderModels`(11) + 本文件(2) = `20 passed`，0 failed；`npm run typecheck` → exit 0；AC1 `npx playwright test e2e/codex-resident-ui.spec.ts` → exit 0，`4 passed (24.1s)`，0 failed；AC4 grep `gpt-[0-9]` 零命中；ratchet 隔离复跑 `tests 6 / pass 6 / fail 0`；AC6 `ANTI-DRIFT OK ... 5 actual file(s)`，`git diff --name-only develop...HEAD` 5 文件全在 Touches。
+- 任务文件合并：develop 侧 `status: ready` 逐字保留（6/6 AC ticks 与本文记录均在 develop 版本中），分支旧 `Blocker` 段不覆盖 develop 的新读法。
