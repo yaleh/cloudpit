@@ -37,6 +37,18 @@
  *    clamped only `custom-title`, leaving the ladder's top rung (the rung `--name`
  *    once wrote) unclamped.
  *
+ * CLI drift (measured 2026-12-12, Claude Code CLI `2.1.346`): a resident process
+ * now adopts its own generated `ai-title` into the registry name
+ * (`nameSource: "auto"`) within ~60 ms of starting, before this driver writes
+ * anything. The mirror frame is still written (once, carrying the transcript's
+ * own title) and the CLI still lands it on the `user` lane its `source: "host"`
+ * declares, but the *name* move is no longer attributable to the frame. Leg 2
+ * therefore reads the frame itself from the driver's control-frame log (bounded
+ * wait) and waits for the lane move and the appended `custom-title` /
+ * `agent-name` rows; the address reading remains an assertion about where the
+ * address ends before the result. The no-`ai-title` negative control is
+ * unaffected and still stays `derived`.
+ *
  * Red lines:
  * - The process budget guard kills the whole process with `exit 3` rather than
  *   failing one case, so a lifecycle that hangs is a budget kill with its own
@@ -798,7 +810,7 @@ async function openResidentTurn(
 // The case
 // ---------------------------------------------------------------------------
 
-test('a resident session can be renamed mid-turn, and its mirror moves the address before the result', { timeout: 400_000 }, async () => {
+test('a resident session can be renamed mid-turn, and its mirror writes the transcript title before the result', { timeout: 400_000 }, async () => {
   await withLatencyHarness(async (context) => {
     const { socket, cwd, configDir, mock } = context;
 
@@ -952,16 +964,55 @@ test('a resident session can be renamed mid-turn, and its mirror moves the addre
     const winAfter = readRegistration(configDir, win.pid);
     const transcriptAtAdoption = findTranscriptByMarker(configDir, MARKER_WINDOW);
     const titlesAtAdoption = titleRows(transcriptAtAdoption ? readJsonLines(transcriptAtAdoption) : []);
+    // The address move above is no longer this criterion's frame reading. On
+    // Claude Code CLI 2.1.346 (measured 2026-12-12) the process adopts its own
+    // generated `ai-title` into the registry name (`nameSource: "auto"`) within
+    // ~60 ms of starting, without any frame from us — so an address already on
+    // the title says nothing about what the product's window wrote. Read the
+    // frame itself: the driver records it before the write, so a bounded wait is
+    // a reading of what went out, not of what the CLI did on its own.
+    const frameWritten = await waitFor(
+      () => renameFrames(SESSION_WINDOW).length > 0,
+      MIDTURN_TIMEOUT_MS,
+      'the product window to write the mirror frame before the result',
+    );
+    // The CLI processes the frame asynchronously: the registry lane moves to
+    // `user` (the source this frame declares) and the transcript gains the
+    // `custom-title`/`agent-name` rows the clamp below reads. Both are readings
+    // of the frame having landed, so they are waited for rather than inferred
+    // from the write alone.
+    const frameAdopted = await waitFor(
+      () => readRegistration(configDir, win.pid)?.nameSource === 'user',
+      MIDTURN_TIMEOUT_MS,
+      'the mirror frame to move the registry onto the user lane',
+    );
+    const sideEffectsLanded = await waitFor(() => {
+      const file = findTranscriptByMarker(configDir, MARKER_WINDOW);
+      const rows = titleRows(file ? readJsonLines(file) : []);
+      return rows.customTitles.length > 0 && rows.agentNames.length > 0;
+    }, MIDTURN_TIMEOUT_MS, 'the mirror frame side effects to land in the transcript');
+    const winAfterFrame = readRegistration(configDir, win.pid);
+    const transcriptAfterFrame = findTranscriptByMarker(configDir, MARKER_WINDOW);
+    const titlesAfterFrame = titleRows(transcriptAfterFrame ? readJsonLines(transcriptAfterFrame) : []);
     const framesBeforeResult = renameFrames(SESSION_WINDOW).length;
     console.log(
-      `[readings] windowMidTurn addressMoved=${addressMoved} completesBefore=${completesBeforeWindow} ` +
+      `[readings] windowMidTurn addressMoved=${addressMoved} frameWritten=${frameWritten} ` +
+        `frameAdopted=${frameAdopted} sideEffectsLanded=${sideEffectsLanded} ` +
+        `completesBefore=${completesBeforeWindow} ` +
         `completesNow=${completes(socket, SESSION_WINDOW).length} renameFrames=${framesBeforeResult} ` +
-        `after=${JSON.stringify(winAfter)} aiTitlesAtAdoption=${JSON.stringify(titlesAtAdoption.aiTitles)} ` +
+        `after=${JSON.stringify(winAfter)} afterFrame=${JSON.stringify(winAfterFrame)} ` +
+        `aiTitlesAtAdoption=${JSON.stringify(titlesAtAdoption.aiTitles)} ` +
         `customTitlesAtAdoption=${JSON.stringify(titlesAtAdoption.customTitles)} ` +
-        `agentNamesAtAdoption=${JSON.stringify(titlesAtAdoption.agentNames)}`,
+        `agentNamesAtAdoption=${JSON.stringify(titlesAtAdoption.agentNames)} ` +
+        `customTitlesAfterFrame=${JSON.stringify(titlesAfterFrame.customTitles)} ` +
+        `agentNamesAfterFrame=${JSON.stringify(titlesAfterFrame.agentNames)}`,
     );
 
-    // AC3 — the address is in place before the first `result`.
+    // AC3 — the address is in place before the first `result`. On CLI 2.1.346
+    // the CLI itself has already adopted the title by the time this reads (see
+    // `windowUp`'s `before` and the `auto` lane above), so this assertion is
+    // about where the address ends, not about who moved it; `frameWritten` below
+    // is the reading of what this driver wrote.
     assert.strictEqual(
       addressMoved,
       true,
@@ -972,7 +1023,28 @@ test('a resident session can be renamed mid-turn, and its mirror moves the addre
     assert.notStrictEqual(
       winAfter?.nameSource,
       'derived',
-      `the mirrored name must leave the derived rung (nameSource=${JSON.stringify(winAfter?.nameSource)})`,
+      `the registered name must leave the derived rung (nameSource=${JSON.stringify(winAfter?.nameSource)})`,
+    );
+    // The product's own window wrote exactly the frame this criterion is about,
+    // and the CLI landed it on the `user` lane its `source: "host"` declares.
+    assert.strictEqual(
+      frameWritten,
+      true,
+      `the product's title mirror must write its rename frame before the result ` +
+        `(frames=${framesBeforeResult})`,
+    );
+    assert.strictEqual(
+      frameAdopted,
+      true,
+      `the frame must be processed by the CLI: the registry moves onto the user lane ` +
+        `(afterFrame=${JSON.stringify(winAfterFrame)})`,
+    );
+    assert.strictEqual(winAfterFrame?.name, MOCK_AI_TITLE, 'the frame must leave the name on the generated title');
+    assert.strictEqual(
+      winAfterFrame?.nameSource,
+      'user',
+      `the frame declares source "host", which the CLI lands as "user" ` +
+        `(afterFrame=${JSON.stringify(winAfterFrame)})`,
     );
     // AC4 — not early: at adoption the transcript already holds the mirrored
     // title, so the frame provably went out after the title was written.
@@ -1005,27 +1077,34 @@ test('a resident session can be renamed mid-turn, and its mirror moves the addre
     // lines make the clamps below non-vacuous: the rename writes a
     // `custom-title` *and* an `agent-name`, measured, so an `every` over an
     // empty list would pass while proving nothing.
-    assert.ok(
-      titlesAtAdoption.customTitles.length > 0,
-      `the rename must append a custom-title for the clamp to read ` +
-        `(customTitles=${JSON.stringify(titlesAtAdoption.customTitles)})`,
+    assert.strictEqual(
+      sideEffectsLanded,
+      true,
+      `the rename must append a custom-title and an agent-name for the clamp to read ` +
+        `(customTitles=${JSON.stringify(titlesAfterFrame.customTitles)} ` +
+        `agentNames=${JSON.stringify(titlesAfterFrame.agentNames)})`,
     );
     assert.ok(
-      titlesAtAdoption.agentNames.length > 0,
+      titlesAfterFrame.customTitles.length > 0,
+      `the rename must append a custom-title for the clamp to read ` +
+        `(customTitles=${JSON.stringify(titlesAfterFrame.customTitles)})`,
+    );
+    assert.ok(
+      titlesAfterFrame.agentNames.length > 0,
       `the rename must append an agent-name for the clamp to read ` +
-        `(agentNames=${JSON.stringify(titlesAtAdoption.agentNames)})`,
+        `(agentNames=${JSON.stringify(titlesAfterFrame.agentNames)})`,
     );
     assert.strictEqual(
-      titlesAtAdoption.customTitles.every((title) => title === MOCK_AI_TITLE),
+      titlesAfterFrame.customTitles.every((title) => title === MOCK_AI_TITLE),
       true,
       `every custom-title must be byte-equal to the mirrored value ` +
-        `(customTitles=${JSON.stringify(titlesAtAdoption.customTitles)})`,
+        `(customTitles=${JSON.stringify(titlesAfterFrame.customTitles)})`,
     );
     assert.strictEqual(
-      titlesAtAdoption.agentNames.every((name) => name === MOCK_AI_TITLE),
+      titlesAfterFrame.agentNames.every((name) => name === MOCK_AI_TITLE),
       true,
       `every agent-name must be byte-equal to the mirrored value ` +
-        `(agentNames=${JSON.stringify(titlesAtAdoption.agentNames)})`,
+        `(agentNames=${JSON.stringify(titlesAfterFrame.agentNames)})`,
     );
 
     // Let the first turn finish, then a second round: the same title is appended
