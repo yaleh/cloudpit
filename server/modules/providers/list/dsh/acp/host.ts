@@ -301,11 +301,43 @@ export const assertDshVerifiedAcpMethod = (method: string): DshVerifiedAcpMethod
   );
 };
 
+/**
+ * Caller hooks for one request.
+ *
+ * `session/prompt` replies only when the whole turn ends, so its window can
+ * fire while the agent is still working. Dropping the correlation id at that
+ * moment is what made the eventual answer invisible: the reply arrived as
+ * "reply for unknown id" and the transcript never learned the turn had
+ * completed. `onLateReply` keeps the id addressable until that terminal frame
+ * lands, and hands its settlement (result or error) to the caller instead.
+ */
+export type DshAcpRequestHooks = {
+  /** Called with the settlement of a reply that arrived after the timeout already rejected the caller. */
+  onLateReply?: (settlement: { result?: unknown; error?: Error }) => void;
+};
+
 type PendingRequest = {
   method: string;
   resolve: (result: unknown) => void;
   reject: (error: Error) => void;
   timer: NodeJS.Timeout;
+  hooks: DshAcpRequestHooks | null;
+  /** True once the window fired and the caller kept this id for its late reply. */
+  lateSettled: boolean;
+};
+
+/** The JSON-RPC failure one reply frame describes, as the caller sees it. */
+const rpcErrorFor = (method: string, error: DshAcpInboundFrame['error']): AppError => {
+  const details: DshAcpRpcErrorDetails = {
+    method,
+    code: typeof error?.code === 'number' ? error.code : null,
+    message: readOptionalString(error?.message) ?? 'unknown error',
+    data: error?.data ?? null,
+  };
+  return new AppError(
+    `DSH ACP ${method} failed: ${details.message}`,
+    { code: DSH_ACP_RPC_ERROR_CODE, statusCode: 502, details },
+  );
 };
 
 export type DshPermissionResponder = (result: AnyRecord) => void;
@@ -494,22 +526,39 @@ export class DshAcpHost {
    *
    * Anything outside {@link DSH_VERIFIED_ACP_METHODS} is refused here, before
    * `writeFrame`, so an unsupported call can never reach the server.
+   *
+   * `hooks.onLateReply` opts the request into late-reply retention: when its
+   * window fires the caller is rejected as before, but the id stays in the
+   * pending map so the terminal frame is delivered to the hook rather than
+   * reported as an unknown id.
    */
-  request(method: string, params?: unknown, timeoutMs?: number): Promise<unknown> {
+  request(
+    method: string,
+    params?: unknown,
+    timeoutMs?: number,
+    hooks?: DshAcpRequestHooks,
+  ): Promise<unknown> {
     assertDshVerifiedAcpMethod(method);
     this.requireUsable();
     const id = this.nextRequestId;
     this.nextRequestId += 1;
     return new Promise<unknown>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.pending.delete(id);
-        reject(new AppError(`DSH ACP ${method} timed out after ${timeoutMs ?? this.requestTimeoutMs}ms.`, {
-          code: DSH_ACP_TIMEOUT_CODE,
-          statusCode: 504,
-          details: { method },
-        }));
-      }, timeoutMs ?? this.requestTimeoutMs);
-      this.pending.set(id, { method, resolve, reject, timer });
+      const pending: PendingRequest = {
+        method,
+        resolve,
+        reject,
+        timer: setTimeout(() => {
+          pending.reject(new AppError(`DSH ACP ${method} timed out after ${timeoutMs ?? this.requestTimeoutMs}ms.`, {
+            code: DSH_ACP_TIMEOUT_CODE,
+            statusCode: 504,
+            details: { method },
+          }));
+          this.retainLateReply(id, pending);
+        }, timeoutMs ?? this.requestTimeoutMs),
+        hooks: hooks ?? null,
+        lateSettled: false,
+      };
+      this.pending.set(id, pending);
       this.writeFrame({ jsonrpc: '2.0', id, method, params });
     });
   }
@@ -650,17 +699,21 @@ export class DshAcpHost {
     this.pending.delete(idNumber);
     clearTimeout(pending.timer);
 
+    if (pending.lateSettled) {
+      // The window already rejected the caller; this is the agent's terminal
+      // word on a turn the client had given up on. It is delivered, not dropped.
+      try {
+        pending.hooks?.onLateReply?.(frame.error
+          ? { error: rpcErrorFor(pending.method, frame.error) }
+          : { result: frame.result });
+      } catch (failure) {
+        this.onProtocolError(`late reply handler threw: ${(failure as Error).message}`);
+      }
+      return;
+    }
+
     if (frame.error) {
-      const details: DshAcpRpcErrorDetails = {
-        method: pending.method,
-        code: typeof frame.error.code === 'number' ? frame.error.code : null,
-        message: readOptionalString(frame.error.message) ?? 'unknown error',
-        data: frame.error.data ?? null,
-      };
-      pending.reject(new AppError(
-        `DSH ACP ${pending.method} failed: ${details.message}`,
-        { code: DSH_ACP_RPC_ERROR_CODE, statusCode: 502, details },
-      ));
+      pending.reject(rpcErrorFor(pending.method, frame.error));
       return;
     }
     pending.resolve(frame.result);
@@ -709,6 +762,31 @@ export class DshAcpHost {
       this.pending.delete(id);
       clearTimeout(pending.timer);
       pending.reject(error);
+      if (pending.lateSettled) {
+        try {
+          pending.hooks?.onLateReply?.({ error });
+        } catch (failure) {
+          this.onProtocolError(`late reply handler threw: ${(failure as Error).message}`);
+        }
+      }
     }
+  }
+
+  /**
+   * Keeps a timed-out request addressable for its caller's late reply.
+   *
+   * The agent's terminal reply may arrive after the client's window fired (a
+   * long turn, or the cancellation completing); dropping the id there is
+   * exactly what hid a finished answer. A request with no hook keeps the old
+   * behaviour: the caller asked for nothing after the timeout, so the entry is
+   * forgotten.
+   */
+  private retainLateReply(id: number, pending: PendingRequest): void {
+    if (!pending.hooks?.onLateReply) {
+      this.pending.delete(id);
+      return;
+    }
+    pending.lateSettled = true;
+    this.pending.set(id, pending);
   }
 }

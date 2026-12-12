@@ -35,6 +35,16 @@ import type { DshPermissionAction } from './permission-bridge.js';
 /** Separates a turn's thought identity from the key its text block uses. */
 const THOUGHT_BLOCK_KEY_SUFFIX = '#thought';
 
+/**
+ * Separates the segment a turn streams after its client-side window fired.
+ *
+ * The original block is settled (`stream_end`) when the timeout reports, so a
+ * late delta carrying the SAME key would be discarded by the client as a
+ * straggler. The agent's answer is a real second segment, not a straggler, and
+ * gets a key of its own so the transcript can draw it.
+ */
+const LATE_BLOCK_KEY_SUFFIX = '#late';
+
 /** One `session/update` body as the agent sends it. */
 export type DshAcpUpdate = {
   sessionUpdate?: string;
@@ -53,6 +63,16 @@ export type DshAcpNormalizeOptions = {
 /** The stream key a turn's thought frames share (disjoint from its text block). */
 export function dshThoughtBlockKey(blockKey: string): string {
   return `${blockKey}${THOUGHT_BLOCK_KEY_SUFFIX}`;
+}
+
+/**
+ * The stream key for content the agent produced after the client's window fired.
+ *
+ * Disjoint from both the original block and its thought block, so the late
+ * answer is a transcript row of its own instead of a discarded straggler.
+ */
+export function dshLateBlockKey(blockKey: string): string {
+  return `${blockKey}${LATE_BLOCK_KEY_SUFFIX}`;
 }
 
 /** Reads a non-empty string property without widening the value to `any`. */

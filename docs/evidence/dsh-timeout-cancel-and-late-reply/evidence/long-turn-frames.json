@@ -1,0 +1,146 @@
+{
+  "arm": "long-turn",
+  "windowMs": 120000,
+  "timeoutAtMs": 121483,
+  "lateClosedAtMs": 121734,
+  "errorFrame": {
+    "provider": "dsh",
+    "sessionId": "probe-long-turn",
+    "kind": "error",
+    "content": "DSH ACP session/prompt timed out after 120000ms.",
+    "code": "DSH_ACP_REQUEST_TIMEOUT",
+    "id": "error_1c676a38-f79b-475a-855c-f2c2761be5bf",
+    "timestamp": "2026-12-12T05:26:59.876Z"
+  },
+  "completeFrame": {
+    "kind": "complete",
+    "provider": "dsh",
+    "sessionId": "probe-long-turn",
+    "actualSessionId": "40ff3f75-1102-49e0-bb77-30dd7172359b",
+    "exitCode": 1,
+    "success": false,
+    "aborted": false,
+    "id": "complete_20ae2dc1-13d5-4ddf-ae3c-d5342b432139",
+    "timestamp": "2026-12-12T05:26:59.876Z"
+  },
+  "cancelOnWire": {
+    "jsonrpc": "2.0",
+    "method": "session/cancel",
+    "params": {
+      "sessionId": "40ff3f75-1102-49e0-bb77-30dd7172359b"
+    }
+  },
+  "cancelHasId": false,
+  "lateBlockKey": "dsh-probe-long-turn-1-1#late",
+  "lateStreamDeltaCount": 0,
+  "lateFrames": [
+    {
+      "atMs": 121507,
+      "kind": "stream_end",
+      "content": null
+    }
+  ],
+  "lateText": "",
+  "terminalFrameCount": 1,
+  "processAliveAfterLateReply": true,
+  "writerFrames": [
+    {
+      "atMs": 1481,
+      "frame": {
+        "kind": "session_created",
+        "newSessionId": "40ff3f75-1102-49e0-bb77-30dd7172359b",
+        "sessionId": "probe-long-turn",
+        "provider": "dsh",
+        "timestamp": "2026-12-12T05:24:59.874Z"
+      }
+    },
+    {
+      "atMs": 3293,
+      "frame": {
+        "provider": "dsh",
+        "sessionId": "probe-long-turn",
+        "id": "call_00_gd3wxa9e8u4eox0lhpfe74iv",
+        "kind": "tool_use",
+        "toolId": "call_00_gd3wxa9e8u4eox0lhpfe74iv",
+        "toolName": "bash",
+        "toolInput": {
+          "description": "Run sleep then echo command",
+          "command": "sleep 150; echo late-pong",
+          "timeoutMs": 200000
+        },
+        "status": "in_progress",
+        "timestamp": "2026-12-12T05:25:01.686Z"
+      }
+    },
+    {
+      "atMs": 121483,
+      "frame": {
+        "provider": "dsh",
+        "sessionId": "probe-long-turn",
+        "kind": "stream_end",
+        "blockKey": "dsh-probe-long-turn-1-1",
+        "role": "assistant",
+        "id": "stream_end_72a78b09-7799-416e-ab92-dbb0f0d51aca",
+        "timestamp": "2026-12-12T05:26:59.876Z"
+      }
+    },
+    {
+      "atMs": 121483,
+      "frame": {
+        "provider": "dsh",
+        "sessionId": "probe-long-turn",
+        "kind": "error",
+        "content": "DSH ACP session/prompt timed out after 120000ms.",
+        "code": "DSH_ACP_REQUEST_TIMEOUT",
+        "id": "error_1c676a38-f79b-475a-855c-f2c2761be5bf",
+        "timestamp": "2026-12-12T05:26:59.876Z"
+      }
+    },
+    {
+      "atMs": 121483,
+      "frame": {
+        "kind": "complete",
+        "provider": "dsh",
+        "sessionId": "probe-long-turn",
+        "actualSessionId": "40ff3f75-1102-49e0-bb77-30dd7172359b",
+        "exitCode": 1,
+        "success": false,
+        "aborted": false,
+        "id": "complete_20ae2dc1-13d5-4ddf-ae3c-d5342b432139",
+        "timestamp": "2026-12-12T05:26:59.876Z"
+      }
+    },
+    {
+      "atMs": 121505,
+      "frame": {
+        "provider": "dsh",
+        "sessionId": "probe-long-turn",
+        "id": "call_00_gd3wxa9e8u4eox0lhpfe74iv",
+        "kind": "tool_result",
+        "toolId": "call_00_gd3wxa9e8u4eox0lhpfe74iv",
+        "content": "Error: tool call aborted",
+        "isError": true,
+        "status": "failed",
+        "timestamp": "2026-12-12T05:26:59.898Z"
+      }
+    },
+    {
+      "atMs": 121507,
+      "frame": {
+        "provider": "dsh",
+        "sessionId": "probe-long-turn",
+        "kind": "stream_end",
+        "blockKey": "dsh-probe-long-turn-1-1#late",
+        "role": "assistant",
+        "id": "stream_end_e76c1a1e-5644-4ec3-b952-98659ee45c1a",
+        "timestamp": "2026-12-12T05:26:59.900Z"
+      }
+    }
+  ],
+  "inboundMethods": [
+    "initialize",
+    "session/new",
+    "session/prompt",
+    "session/cancel"
+  ]
+}

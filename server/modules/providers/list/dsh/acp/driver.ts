@@ -24,6 +24,7 @@ import {
   type DshPermissionBridge,
 } from './approval-bridge.js';
 import {
+  DSH_ACP_TIMEOUT_CODE,
   DshAcpHost,
   isDshAcpCwdMismatch,
   prepareDshAcpLaunch,
@@ -36,6 +37,7 @@ import {
   createDshPermissionResolvedMessage,
   normalizeDshAcpUpdate,
 } from './normalizer.js';
+import { DshLateTurnRegistry, settleDshLateTurn } from './late-reply.js';
 import type { DshAcpPermissionRequest } from './permission-bridge.js';
 import {
   DEFAULT_CLOSE_REQUEST_MS,
@@ -69,6 +71,7 @@ export {
 export type { DshHostDriverLaunchOptions, DshHostPort } from './driver-contracts.js';
 import {
   DshSessionState,
+  type DshActiveTurn,
   type DshResidentSession,
   type DshResidentSessionReading,
   type DshTurnOutcome,
@@ -124,6 +127,12 @@ export class DshHostDriver implements IProviderHostDriver {
   private readonly hostIdByAppSession = new Map<string, string>();
   private readonly createdSessionIds = new Set<string>();
   private readonly closedHostIds = new Set<string>();
+  /**
+   * Conversations whose last turn timed out and whose agent has not yet sent
+   * its terminal reply. Post-timeout updates stream into a late block instead
+   * of being dropped with the settled turn.
+   */
+  private readonly lateTurns = new DshLateTurnRegistry();
 
   constructor(options: DshHostDriverOptions) {
     this.dshHome = options.dshHome;
@@ -378,6 +387,7 @@ export class DshHostDriver implements IProviderHostDriver {
     }
     this.sessions.remove(appSessionId);
     this.hostIdByAppSession.delete(appSessionId);
+    this.lateTurns.clear(appSessionId);
   }
 
   /** Ends the conversation(s) and the process group; bound is the configured grace. */
@@ -403,6 +413,7 @@ export class DshHostDriver implements IProviderHostDriver {
       }
       this.sessions.remove(session.appSessionId);
       this.hostIdByAppSession.delete(session.appSessionId);
+      this.lateTurns.clear(session.appSessionId);
     }
     await entry.process.stop();
   }
@@ -537,10 +548,22 @@ export class DshHostDriver implements IProviderHostDriver {
       entry.process.request('session/prompt', {
         sessionId: providerSessionId,
         prompt: [{ type: 'text', text: turn.command }],
+      }, undefined, {
+        // The reply may land after the client window fired (a long turn, or the
+        // cancellation completing): it settles the late segment instead of
+        // being reported as an unknown id.
+        onLateReply: (settlement) => this.handleLateReply(appSessionId, turnState, settlement),
       }).then((result) => {
         const stopReason = isRecord(result) ? readOptionalString(result.stopReason) ?? null : null;
         this.sessions.settleTurn(appSessionId, { stopReason, error: null });
       }).catch((error: unknown) => {
+        if (error instanceof AppError && error.code === DSH_ACP_TIMEOUT_CODE) {
+          // AC-1: cancel on the wire FIRST, then let the local turn settle. The
+          // wire keeps writing into a late block when the agent is past its
+          // cancellation point.
+          this.lateTurns.begin(appSessionId, turnState);
+          this.sendTimeoutCancel(entry.process, turnState.providerSessionId);
+        }
         this.sessions.settleTurn(appSessionId, { stopReason: null, error: turnFailure(error) });
       });
     } catch (error) {
@@ -679,6 +702,35 @@ export class DshHostDriver implements IProviderHostDriver {
   }
 
   /**
+   * Sends the measured id-less `session/cancel` for the turn that timed out.
+   *
+   * A notification, not a request: there is no id and no reply to wait for.
+   * Best-effort — a process that died with the timeout has nothing to cancel.
+   */
+  private sendTimeoutCancel(process: DshAcpHost, providerSessionId: string | null): void {
+    if (!providerSessionId || !process.isAlive()) return;
+    try {
+      process.notify('session/cancel', { sessionId: providerSessionId });
+    } catch {
+      // The turn already settled locally; an unreachable wire changes nothing.
+    }
+  }
+
+  /**
+   * Settles the late segment when the agent's terminal reply lands; the
+   * turn-level `error`/`complete` frames the timeout already sent keep their
+   * meaning.
+   */
+  private handleLateReply(
+    appSessionId: string,
+    turn: DshActiveTurn,
+    settlement: { result?: unknown; error?: Error },
+  ): void {
+    const late = this.lateTurns.take(appSessionId, turn);
+    if (late) settleDshLateTurn(late, settlement);
+  }
+
+  /**
    * Streams one `session/update` through the normalizer.
    *
    * Tool calls, tool results and assistant text all become transcript rows;
@@ -693,18 +745,22 @@ export class DshHostDriver implements IProviderHostDriver {
     const session = this.sessions.forProviderSessionId(params.sessionId);
     if (!session || session.hostId !== hostId) return;
     const turn = session.activeTurn;
-    if (!turn?.writer) return;
+    // A timed-out turn's agent may keep working: its updates go to the late block.
+    const late = turn ? null : this.lateTurns.current(session.appSessionId);
+    const writer = turn?.writer ?? late?.writer ?? null;
+    const blockKey = turn?.blockKey ?? late?.blockKey;
+    if (!writer || !blockKey) return;
 
     const messages = normalizeDshAcpUpdate(params.update, {
       sessionId: session.appSessionId,
-      blockKey: turn.blockKey,
+      blockKey,
       onDropped: (kind) => {
         // The kind name only; never the frame body.
         console.debug('[DshAcpNormalize] Dropping unmapped session/update', kind);
       },
     });
     for (const message of messages) {
-      turn.writer.send(message);
+      writer.send(message);
     }
     if (messages.length > 0) {
       this.hosts.get(hostId)?.sink?.activity(session.appSessionId);
@@ -717,6 +773,7 @@ export class DshHostDriver implements IProviderHostDriver {
         stopReason: null,
         error: { message: `DSH ACP process exited (${reason}).` },
       });
+      this.lateTurns.clear(session.appSessionId);
     }
     // The wire is gone, so every outstanding approval is a cancellation; the
     // waits must not stay armed until their timeout.
