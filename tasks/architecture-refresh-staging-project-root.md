@@ -33,12 +33,38 @@ extra:
 
 ## AC
 
-- [ ] AC1 **staging 的父目录是项目根**：`npx tsx --tsconfig server/tsconfig.json --test server/modules/architecture/tests/refreshJob.test.ts` exit 0；断言对 `defect=''` 的每个 jobId，`path.dirname(publisher.stagingDir(projectPath, jobId, '')) === projectPath` 且路径逐字形如 `<project>/.archguard-staging-<jobId>`；`installStagedQuery` 仍从 `workDir/query` 安装（既有 swap leg 继续绿）。完成记录贴 tests/pass/fail 与断言行。
-- [ ] AC2 **真实 CLI 正/负对照**：同一测试文件里的真实 CLI 用例实际运行（非 skip），打印并断言：旧 work-dir `<project>/.archguard/refresh/<job>` 的 `query/manifest.json` 至少一个 scope `outsideProjectRoot === true`；新 work-dir `<project>/.archguard-staging-<job>` 的 manifest 中 `outsideProjectRoot === true` 的 scope 数为 0，且每个 scope 的 sources 都在 `path.resolve(projectPath)` 内。完成记录贴两份 manifest 的 scopes 片段与计数。
-- [ ] AC3 **端到端作业不再发布坏 manifest**：用 `createArchguardRefreshJob`（真实 spawn、duplicates 桩）对临时项目跑一次 `start()` → `succeeded`，读取被 `installStagedQuery` 换入的 live `.archguard/query/manifest.json`，断言无 true flag；同时断言本次 spawn 的 `--work-dir` 父目录是 projectPath。完成记录贴 job 状态、argv 与发布 manifest 片段。
-- [ ] AC4 **ignore 规则生效**：`git check-ignore -v .archguard-staging-probe` 命中 `.gitignore` 的新规则；`mkdir .archguard-staging-probe && git status --porcelain | grep -c '.archguard-staging-probe'` 为 0（随后删除该目录）。完成记录贴命令输出。
-- [ ] AC5 **相邻判据与类型检查**：`npx tsx --tsconfig server/tsconfig.json --test server/modules/architecture/tests/refreshRoutes.test.ts server/modules/architecture/tests/refresh-duplicates.test.ts` exit 0；`npm run typecheck` exit 0。完成记录贴 tests/pass/fail 与 typecheck 退出码。
-- [ ] AC6 **范围与契约不变**：`node --no-warnings <quay>/scripts/dist/anti-drift-touches-check.js --task architecture-refresh-staging-project-root --worktree <worktree> --merge-target develop` 打印 `ANTI-DRIFT OK`；`git diff --name-only develop...HEAD` 只含 Touches 内文件；`server/modules/architecture/scope-hygiene.ts` 与 `server/modules/architecture/tests/architecture-routes.test.ts` 不在 diff 中。完成记录贴命令输出与文件清单。
+- [x] AC1 **staging 的父目录是项目根**：`npx tsx --tsconfig server/tsconfig.json --test server/modules/architecture/tests/refreshJob.test.ts` exit 0；断言对 `defect=''` 的每个 jobId，`path.dirname(publisher.stagingDir(projectPath, jobId, '')) === projectPath` 且路径逐字形如 `<project>/.archguard-staging-<jobId>`；`installStagedQuery` 仍从 `workDir/query` 安装（既有 swap leg 继续绿）。完成记录贴 tests/pass/fail 与断言行。
+- [x] AC2 **真实 CLI 正/负对照**：同一测试文件里的真实 CLI 用例实际运行（非 skip），打印并断言：旧 work-dir `<project>/.archguard/refresh/<job>` 的 `query/manifest.json` 至少一个 scope `outsideProjectRoot === true`；新 work-dir `<project>/.archguard-staging-<job>` 的 manifest 中 `outsideProjectRoot === true` 的 scope 数为 0，且每个 scope 的 sources 都在 `path.resolve(projectPath)` 内。完成记录贴两份 manifest 的 scopes 片段与计数。
+- [x] AC3 **端到端作业不再发布坏 manifest**：用 `createArchguardRefreshJob`（真实 spawn、duplicates 桩）对临时项目跑一次 `start()` → `succeeded`，读取被 `installStagedQuery` 换入的 live `.archguard/query/manifest.json`，断言无 true flag；同时断言本次 spawn 的 `--work-dir` 父目录是 projectPath。完成记录贴 job 状态、argv 与发布 manifest 片段。
+- [x] AC4 **ignore 规则生效**：`git check-ignore -v .archguard-staging-probe` 命中 `.gitignore` 的新规则；`mkdir .archguard-staging-probe && git status --porcelain | grep -c '.archguard-staging-probe'` 为 0（随后删除该目录）。完成记录贴命令输出。
+- [x] AC5 **相邻判据与类型检查**：`npx tsx --tsconfig server/tsconfig.json --test server/modules/architecture/tests/refreshRoutes.test.ts server/modules/architecture/tests/refresh-duplicates.test.ts` exit 0；`npm run typecheck` exit 0。完成记录贴 tests/pass/fail 与 typecheck 退出码。
+- [x] AC6 **范围与契约不变**：`node --no-warnings <quay>/scripts/dist/anti-drift-touches-check.js --task architecture-refresh-staging-project-root --worktree <worktree> --merge-target develop` 打印 `ANTI-DRIFT OK`；`git diff --name-only develop...HEAD` 只含 Touches 内文件；`server/modules/architecture/scope-hygiene.ts` 与 `server/modules/architecture/tests/architecture-routes.test.ts` 不在 diff 中。完成记录贴命令输出与文件清单。
+
+## 验证记录
+
+**AC1（刷新作业测试）**：`npx tsx --tsconfig server/tsconfig.json --test server/modules/architecture/tests/refreshJob.test.ts` → `tests 11 / pass 11 / fail 0 / skipped 0`（duration ≈10.8s）。新增用例 `the staging parent is structurally the project root for every job id` 对 `archguard-1`、`archguard-2`、`job-abc123` 断言 `path.dirname(stagingDir) === projectPath` 且 `stagingDir === path.join(projectPath, ".archguard-staging-" + jobId)`；`no-preserve` → `<project>/.archguard`。既有 swap leg `a successful run swaps the staged query in…` 继续绿，并新增断言 `path.dirname(workDir) === projectPath`、`workDir === <project>/.archguard-staging-<jobId>`、交换后 staging 已清理。假子进程用例 `the spawn is an argv array…` 也断言每次 spawn 的 `--work-dir` 父目录为 projectPath。
+
+**AC2（真实 CLI 正/负对照，实际运行非 skip）**：解析到 CLI `/home/yale/.claude/plugins/npm-cache/node_modules/@yalehwang/archguard/dist/cli/index.js`。负对照旧 work-dir `<tmp>/.archguard/refresh/probe-job` 的 manifest：`[{ key: "8a0bc608", sources: ["<tmp>/src"], outsideProjectRoot: true, entityCount: 1 }]`，`outsideProjectRoot` 计数 = 1。正例经真实作业发布后的 live manifest：`[{ key: "8a0bc608", sources: ["<tmp>/src"], entityCount: 1 }]`（无 `outsideProjectRoot` 字段），计数 = 0；每个 scope 的 sources 都在 `path.resolve(projectPath)` 内。
+
+**AC3（端到端作业）**：job `state=succeeded exitCode=0 error=null`；spawn argv = `node .../archguard/dist/cli/index.js analyze -s <tmp>/src --lang typescript -f json --work-dir <tmp>/.archguard-staging-archguard-mxkdz2f8-e89p1r`；`--work-dir` 的父目录 = `<tmp>`（project root）。发布 manifest 无 true flag。
+
+**AC4（ignore 规则）**：`git check-ignore -v .archguard-staging-probe` → `.gitignore:158:.archguard-staging-*	.archguard-staging-probe`（exit 0）；`mkdir .archguard-staging-probe && git status --porcelain | grep -c ".archguard-staging-probe"` → `0`；随后删除目录。（模式不带尾部 `/`，否则 `check-ignore` 对尚不存在的路径名不命中。）
+
+**AC5（相邻判据 + typecheck）**：`refreshRoutes.test.ts refresh-duplicates.test.ts` → `tests 7 / pass 7 / fail 0`；`npm run typecheck` → 三条 tsc 全绿，`TYPECHECK_EXIT=0`。
+
+**AC6（范围与契约不变）**：anti-drift → `ANTI-DRIFT OK: task architecture-refresh-staging-project-root — 3 actual file(s), all within declared Touches (4 glob(s))`。`git diff --name-only develop...HEAD`（勾选提交前）= `.gitignore`、`server/modules/architecture/refresh-publish.ts`、`server/modules/architecture/tests/refreshJob.test.ts`；本任务的 `tasks/architecture-refresh-staging-project-root.md` 勾选提交也属已声明 Touches。`scope-hygiene.ts` 与 `architecture-routes.test.ts` 不在 diff 中（未改）。
+
+**DoD (a) 真实刷新**：先备份 `.archguard/query` → `.archguard/query.backup-2026-12-12T12-26-28-577Z`。用真实 spawn 的 `createArchguardRefreshJob`（duplicates 桩）对主检出 `/data/home/yale/work/claudecodeui` 跑一次：`state=succeeded exitCode=0 elapsedMs=9234`。发布后的 `.archguard/query/manifest.json` scopes：
+- `7911e2cb` sources=`["/data/home/yale/work/claudecodeui/shared"]` `outsideProjectRoot=undefined` entityCount=115
+- `93e0a992` sources=`["/data/home/yale/work/claudecodeui/src"]` `outsideProjectRoot=undefined` entityCount=1612
+- `bcc56acf` sources=`["/data/home/yale/work/claudecodeui/server"]` `outsideProjectRoot=undefined` entityCount=1895
+`outsideProjectRoot === true` 计数 = 0；刷新后项目根无残留 `.archguard-staging-*` 目录。
+
+**DoD (b) 同一 mergeScopesWithHygiene 合并**：`merged files=1417 entities=3622`；`hygiene total=3 kept=3 droppedOutsideRoot=0 subsumed=0`。目标文件 `src/modules/chat/transcript/ProviderSelectionEmptyState.tsx` → ids=`["93e0a992/modules/chat/transcript/ProviderSelectionEmptyState.tsx.ProviderSelectionEmptyState"]`，`idToName` = `ProviderSelectionEmptyState`（可解析）。
+
+**DoD (c) 浏览器 DOM 读数**：headless Chromium 打开真实会话 `082b9c0a-94d3-4067-a7c0-de496b0b104c`（标题「我注意到本项目在 agy 的会话中的每次 assistant」，transcript 提到 `ProviderSelectionEmptyState`）的独立 Architecture 页 `http://127.0.0.1:3001/session/082b9c0a-94d3-4067-a7c0-de496b0b104c/architecture`。读数：`[data-architecture-panel]` 存在；`[data-architecture-empty]` 不存在；body 不含 "No nodes to draw"；`[data-architecture-unresolved]` = `"0"`；readout = `Showing 38 (38 functions) · 38 related`；SVG 内有 72 个 rect / 68 个 text（即实际画出的实体节点）。服务端同一请求 `entityNodes=38 entityTotal=38`，`unresolved.files=0 / unresolved.identifiers=0`，且目标实体 id `93e0a992/modules/chat/transcript/ProviderSelectionEmptyState.tsx.ProviderSelectionEmptyState` 在被画出的 38 节点集合中。截图：`/data/home/yale/work/claudecodeui/.archguard/arch-standalone-2026-12-12.png`。说明：面板默认元素过滤只开 UML 结构类（function 关闭），首屏 class 视图为空是既有默认过滤、不是本缺陷；通过 `Filter → 43 functions` 打开 function 后即画出 38 个实体节点（unresolved 始终为 0）。
+
+**DoD (e)**：真实刷新成功，(e) 的还原分支不适用；备份保留在 `.archguard/query.backup-2026-12-12T12-26-28-577Z`。
 
 ## DoD
 
@@ -49,6 +75,10 @@ extra:
 (c) 在浏览器打开一个提到该文件的真实会话的 Architecture 标签，贴出不再出现 “No nodes to draw…” / “were not found in the analysis cache” 的截图或 DOM 读数，并至少显示一个实体节点；
 (d) 贴出 AC1–AC6 的逐条输出；
 (e) 若真实刷新失败，必须还原备份并写明失败原因，不得以「测试绿了」代替。
+
+## ADR-007 暗轴
+
+该轴仍暗,理由:本任务只改架构刷新 staging 目录选择、对应测试与 ignore 规则，不改变模块 import 图、包环计数或依赖层读数。
 
 ## Touches
 
