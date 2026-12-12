@@ -2,7 +2,7 @@
 id: codebuddy-agent-teams-observation-unattended
 title: codebuddy Agent Teams Phase 1→2：消费 teamUpdate/memberEvent/turn fence，复用
   SubagentPanel，实测 delivered-turn wake（进程自发 wake 拆独立任务）
-status: ready
+status: done
 labels:
   - gap
   - feature
