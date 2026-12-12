@@ -91,9 +91,9 @@ const FALLBACK_PERMISSION_MODES: Record<LLMProvider, PermissionMode[]> = {
   // this list's first entry, and a codebuddy resident process must not open on
   // the asking mode. The remaining six keep the runtime's advertised order.
   codebuddy: ['bypassPermissions', 'default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'fullAccess'],
-  // M0 measured no permission-mode vocabulary; ACP permission requests are
-  // inferred but the approval bridge is M2b, so the neutral default is the only
-  // mode the runtime advertises.
+  // M0 measured no permission-mode vocabulary beyond the neutral default; M2b
+  // bridged permission requests (AC-496) but added no mode, so the neutral
+  // default is the only mode the runtime advertises.
   dsh: ['default'],
 };
 

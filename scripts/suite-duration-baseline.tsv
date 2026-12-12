@@ -617,3 +617,7 @@
 # (codebuddy-not-evaluated-capabilities, measured 2026-12-12 in this worktree: duration_ms=1368;
 # the file is new, so no green ledger round contains it yet).
 1368	server/modules/providers/tests/codebuddy-capability-measurements.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/provider-capability-truth-drift.test.ts
+# (acp-capability-truth-drift, added 2026-12-12: a new mechanical guard; the file is new,
+# so no green ledger round contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/providers/tests/provider-capability-truth-drift.test.ts

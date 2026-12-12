@@ -235,7 +235,7 @@ test('the registry mounts dsh with every read facet and no host driver', async (
   assert.equal(row.residentFeatures?.inputWhileBusy, false);
   assert.equal(row.supportsCustomModels, false);
   assert.equal(row.supportsImages, false);
-  assert.equal(row.supportsPermissionRequests, false);
+  assert.equal(row.supportsPermissionRequests, true);
   assert.deepEqual(providerCapabilitiesService.resolveLifecycleModes('dsh'), ['resident']);
   assert.equal(providerCapabilitiesService.resolveDefaultLifecycleMode('dsh'), 'resident');
 
