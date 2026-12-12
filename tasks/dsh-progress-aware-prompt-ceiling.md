@@ -32,3 +32,11 @@ extra: {}
 ## Evidence
 
 待补：用户报告的 12:25/12:27 时间戳、journal turn/end 242s 读数、相关代码行。
+
+## Touches
+
+- `tasks/dsh-progress-aware-prompt-ceiling.md`
+- `server/modules/providers/list/dsh/acp/host.ts`
+- `server/modules/providers/list/dsh/acp/driver.ts`
+- `server/modules/providers/tests/dsh-resident-acp.test.ts`
+- `server/modules/providers/tests/fixtures/fake-dsh.mjs`
