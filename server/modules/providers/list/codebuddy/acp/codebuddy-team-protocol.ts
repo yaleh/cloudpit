@@ -221,6 +221,29 @@ export function readCodebuddyTurnFence(
 }
 
 /* -------------------------------------------------------------------------- */
+/* Agent phase (Phase 2 fallback)                                             */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The `codebuddy.ai/agentPhase.phase` word, when the frame carries one.
+ *
+ * Measured on the real 2.190.0 wire: a turn the process starts by itself emits
+ * `preparing → model_requesting → model_streaming → model_done → tool_executing…
+ * → idle` on the lead's session even when the build emits no
+ * `codebuddy.ai/turn` fence. `idle` is the terminal word; every other word means
+ * a turn is running. Reading it is what lets the host open/settle an unattended
+ * run against the real build, while the fence remains the primary signal.
+ */
+export function readCodebuddyAgentPhase(
+  update: Record<string, unknown>,
+): string | null {
+  if (update.sessionUpdate !== TEAM_UPDATE_KIND) return null;
+  const meta = readRecord(update._meta);
+  const phase = meta ? readRecord(meta['codebuddy.ai/agentPhase']) : null;
+  return phase ? readNonEmptyString(phase.phase) : null;
+}
+
+/* -------------------------------------------------------------------------- */
 /* Member events (Phase 1)                                                    */
 /* -------------------------------------------------------------------------- */
 

@@ -48,6 +48,7 @@ const {
   applyCodebuddyTeamUpdate,
   isCodebuddyTeammateTranscript,
   parseCodebuddyTeammateMessage,
+  readCodebuddyAgentPhase,
   readCodebuddyAgentSpawn,
   readCodebuddyMemberEvent,
   readCodebuddyTeamUpdate,
@@ -166,6 +167,17 @@ test('the turn fence decodes started/ended and the session_end terminal', () => 
     { phase: 'ended', turnId: null, promptId: null, sessionEnd: true },
   );
   assert.equal(readCodebuddyTurnFence({ sessionUpdate: 'agent_message_chunk' }), null);
+});
+
+test('the agent phase (the real build\'s fence-less turn signal) is readable', () => {
+  const frame = (phase: string) => ({
+    sessionUpdate: 'session_info_update',
+    _meta: { 'codebuddy.ai/agentPhase': { phase, startedAt: 1 } },
+  });
+  assert.equal(readCodebuddyAgentPhase(frame('preparing')), 'preparing');
+  assert.equal(readCodebuddyAgentPhase(frame('tool_executing')), 'tool_executing');
+  assert.equal(readCodebuddyAgentPhase(frame('idle')), 'idle');
+  assert.equal(readCodebuddyAgentPhase({ sessionUpdate: 'agent_message_chunk' }), null);
 });
 
 test('memberEvent and Agent-spawn metadata decode the measured join keys', () => {
@@ -591,6 +603,40 @@ test('a turn the process starts by itself opens ONE unattended run and settles i
       () => rig.driver.readSession(rig.appSessionId).busy === false,
       'the session to return to idle',
     );
+  } finally {
+    await rig.dispose();
+  }
+});
+
+test('the real build\'s fence-less wake (agentPhase only) still opens and settles one run', async () => {
+  const openTurnCalls: OpenTurnInput[] = [];
+  const runWriter = createWriter('user-7');
+  const rig = await createFakeRig({
+    appSessionId: 'codebuddy-teams-phase-wake',
+    env: { FAKE_CODEBUDDY_PHASE_WAKE: '1', FAKE_CODEBUDDY_PHASE_WAKE_DELAY_MS: '100' },
+    openTurn: (input) => {
+      openTurnCalls.push(input);
+      return { runId: 'run-phase-wake', writer: runWriter };
+    },
+  });
+  try {
+    await rig.driver.run(
+      rig.appSessionId,
+      { command: 'Reply with only the word OK', options: { cwd: rig.sandbox.dir } },
+      createWriter('user-7'),
+      createContext(),
+    );
+    await waitFor(() => openTurnCalls.length === 1, 'the phase-only wake to open a run');
+    await waitFor(
+      () => runWriter.frames.some((frame) => frame.kind === 'complete'),
+      'the phase-only run to settle',
+    );
+    assert.equal(openTurnCalls.length, 1);
+    assert.equal(openTurnCalls[0].kind, 'unattended');
+    assert.ok(runWriter.frames.some(
+      (frame) => frame.kind === 'stream_delta' && frame.content === 'PHASE WOKEN',
+    ));
+    assert.equal(runWriter.frames.filter((frame) => frame.kind === 'complete').length, 1);
   } finally {
     await rig.dispose();
   }

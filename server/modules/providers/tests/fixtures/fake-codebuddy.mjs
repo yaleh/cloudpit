@@ -708,6 +708,26 @@ const runAcp = () => {
   };
 
   /**
+   * A process-originated turn in the shape the REAL 2.190.0 build emits: no
+   * `codebuddy.ai/turn` fence, only the `agentPhase` sequence. The host must
+   * still open one unattended run and settle it at `idle`.
+   */
+  const schedulePhaseWake = (sessionId) => {
+    if (!readFlagEnv('FAKE_CODEBUDDY_PHASE_WAKE')) return;
+    const delay = readEnvMs('FAKE_CODEBUDDY_PHASE_WAKE_DELAY_MS', 150);
+    const timer = setTimeout(() => {
+      emitPhase(sessionId, 'preparing');
+      notify(sessionId, {
+        sessionUpdate: 'agent_message_chunk',
+        content: { type: 'text', text: 'PHASE WOKEN' },
+      });
+      emitPhase(sessionId, 'model_done');
+      emitPhase(sessionId, 'idle');
+    }, delay);
+    timer.unref?.();
+  };
+
+  /**
    * Roster signals that arrive with no turn in flight: created → member
    * snapshot → busy, then idle, then deleted. The gaps are observable so a
    * criterion can read each state.
@@ -833,6 +853,7 @@ const runAcp = () => {
     // where the app has no active turn of its own.
     scheduleIdleTeamSequence(sessionId);
     scheduleUnattendedTurn(sessionId);
+    schedulePhaseWake(sessionId);
   };
 
   const runSlowTurn = (id, sessionId) => {

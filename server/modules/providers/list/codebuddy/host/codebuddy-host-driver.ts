@@ -10,6 +10,7 @@ import {
 } from '@/modules/providers/list/codebuddy/acp/codebuddy-acp-normalize.js';
 import {
   applyCodebuddyTeamUpdate,
+  readCodebuddyAgentPhase,
   readCodebuddyAgentSpawn,
   readCodebuddyMemberEvent,
   readCodebuddyTeamUpdate,
@@ -569,16 +570,31 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
       return;
     }
 
-    // The turn fence: a turn the process began by itself (a teammate woke the
-    // lead) has no prompt result of ours, so the host must open a run to carry
-    // its frames and settle it when the fence closes. With a prompt in flight
-    // the fence belongs to that turn and nothing is opened.
+    // A turn the process began by itself (a teammate woke the lead) has no
+    // prompt result of ours, so the host must open a run to carry its frames
+    // and settle it at the turn's terminal signal. The fence is the primary
+    // reading; the measured 2.190.0 build emits no fence, so the agent phase
+    // (`idle` terminal, any other word running) and a member-tagged frame are
+    // the fallbacks that make the real wake visible. With a prompt in flight
+    // every one of these belongs to that turn and nothing is opened.
     const fence = readCodebuddyTurnFence(update);
-    if (fence?.phase === 'started') {
-      this.openUnattendedTurn(session, fence);
+    const phase = readCodebuddyAgentPhase(update);
+    const memberActivity = Boolean(memberEvent) && (
+      kind === 'agent_message_chunk'
+      || kind === 'agent_thought_chunk'
+      || kind === 'tool_call'
+      || kind === 'tool_call_update'
+      || kind === 'user_message_chunk'
+    );
+    if (!this.activeTurns.has(session.appSessionId)) {
+      if (fence?.phase === 'started' || (phase !== null && phase !== 'idle') || memberActivity) {
+        this.openUnattendedTurn(session, fence ?? {
+          phase: 'started', turnId: null, promptId: null, sessionEnd: false,
+        });
+      }
     }
     const active = this.activeTurns.get(session.appSessionId);
-    if (fence?.phase === 'ended') {
+    if (fence?.phase === 'ended' || (phase === 'idle' && active?.unattended)) {
       if (active?.unattended) {
         this.finishUnattendedTurn(session.appSessionId, active);
       }
@@ -623,6 +639,21 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
     // session as fresh forever).
     if (teamUpdate.type !== 'team_idle' && teamUpdate.type !== 'team_deleted') {
       this.sink?.activity(session.appSessionId);
+    }
+    // A live teammate is background work that outlives the lead's turn: hold a
+    // `background-task` lease so the quiet-close policy cannot reap the process
+    // while the worker is still running, and release it at team_idle/deleted.
+    const busy = session.team?.busy === true;
+    if (busy && !session.teamLeaseHeld) {
+      session.teamLeaseHeld = true;
+      this.sink?.leaseAdded(session.appSessionId, {
+        kind: 'background-task',
+        id: `codebuddy-team:${session.team?.teamName ?? 'team'}`,
+        since: Date.now(),
+      });
+    } else if (!busy && session.teamLeaseHeld) {
+      session.teamLeaseHeld = false;
+      this.sink?.leaseRemoved(session.appSessionId, 'background-task');
     }
   }
 

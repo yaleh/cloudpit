@@ -207,6 +207,8 @@ export type ResidentSession = CodebuddyLiveModeState & {
    */
   lastUserId: string | number | null;
   lastSessionName: string | null;
+  /** Whether this session holds the team's background-work lease. */
+  teamLeaseHeld: boolean;
 };
 
 export type PendingLaunch = {
@@ -254,6 +256,7 @@ export function createResidentSession(input: {
     memberToolCalls: new Map(),
     lastUserId: null,
     lastSessionName: null,
+    teamLeaseHeld: false,
   };
 }
 
