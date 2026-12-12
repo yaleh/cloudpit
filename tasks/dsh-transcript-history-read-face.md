@@ -27,3 +27,11 @@ M3 已实现 `DshTranscriptHistoryProvider`（`sessions/session-synchronizer.ts:
 ## DoD
 
 隔离实例 + 真实 DSH：建一个至少 3 轮 + 工具调用的会话，`page.reload()` 后断言历史消息数与工具行数；贴 WS/API 读数和截图。仅 fake 绿不算达成。
+
+## Touches
+
+- tasks/dsh-transcript-history-read-face.md
+- server/modules/providers/list/dsh/sessions.ts
+- server/modules/providers/list/dsh/sessions/transcript-reader.ts
+- server/modules/providers/list/dsh/sessions/transcript-normalizer.ts
+- server/modules/providers/tests/dsh-transcript-history.test.ts
