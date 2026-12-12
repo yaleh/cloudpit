@@ -35,8 +35,7 @@ extra: {}
 
 ## Touches
 
-- `tasks/dsh-progress-aware-prompt-ceiling.md`
-- `server/modules/providers/list/dsh/acp/host.ts`
-- `server/modules/providers/list/dsh/acp/driver.ts`
-- `server/modules/providers/tests/dsh-resident-acp.test.ts`
-- `server/modules/providers/tests/fixtures/fake-dsh.mjs`
+- tasks/dsh-progress-aware-prompt-ceiling.md
+- server/modules/providers/list/dsh/acp/driver.ts
+- server/modules/providers/list/dsh/acp/driver-contracts.ts
+- server/modules/providers/tests/dsh-contract.test.ts
