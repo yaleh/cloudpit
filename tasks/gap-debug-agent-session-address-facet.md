@@ -2,7 +2,7 @@
 id: gap-debug-agent-session-address-facet
 title: AC-177 窄视口常驻弹层关闭判据红：统一地址面后 debug 替身 provider 不挂 sessionAddress，弹层显示「—」而非
   peer name
-status: todo
+status: ready
 labels:
   - gap
   - defect
