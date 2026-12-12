@@ -1,7 +1,7 @@
 ---
 id: dsh-progress-aware-prompt-ceiling
 title: DSH ACP session/prompt 改为按进展计量，不再用 120s 墙钟误杀长回合
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -75,12 +75,3 @@ extra: {}
 - docs/evidence/dsh-progress-aware-prompt-ceiling/01-progress-outlives-120s.png
 - docs/evidence/dsh-progress-aware-prompt-ceiling/02-idle-error-visible.png
 - docs/evidence/dsh-progress-aware-prompt-ceiling/03-next-turn-after-idle.png
-
-## Blocker
-
-无 — 上一轮的 develop 既存红已解除，本任务可落地。
-
-- 上一轮（attempt 2 早期）记录的三条 develop 既存红（`claude-peer-name-follows-ai-title` / `claude-peer-name-title-guard` / `claude-resident-name-mirror-latency`，根因 Claude CLI 2.1.346 把首轮自生名写成 `nameSource:auto`）由前置任务 `gap-baseline-red-claude-peer-name-namesource-auto-drift` 修复并已机械 fan-in 落地（develop `66570c7ff` 翻 done，实现 merge `af88bf8d3`）。
-- 本轮在 worktree merge develop（`af88bf8d3`）后单文件复跑三条判据：各 `1/1 pass`（follows-ai-title 24.6s、title-guard 25.7s、mirror-latency 14.7s），不再出现 `'auto' !== 'derived'` 与 `frame=null`。
-- 本任务侧：`dsh-contract.test.ts` 14/14 pass；anti-drift OK（12 files ⊂ Touches）；`task_check` 6/6 AC。
-- 前一轮 06:07:04Z `exited-not-landed` 的 `changed-assertion` 是 A/B 用 `file\0text` 精确比对的假阳性（断言消息内嵌随机 pid/sessionId/RUN_TAG），随 develop 红转绿而消失。

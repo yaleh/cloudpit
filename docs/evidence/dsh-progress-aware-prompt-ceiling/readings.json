@@ -1,0 +1,105 @@
+{
+  "task": "dsh-progress-aware-prompt-ceiling",
+  "startedAt": "2026-12-12T05:49:10.705Z",
+  "dshRoute": {
+    "kind": "litellm",
+    "baseURL": "http://127.0.0.1:26510/v1",
+    "model": "v4.1flash"
+  },
+  "idleWindowMs": 30000,
+  "isolated": {
+    "stateRoot": "/data/home/yale/work/claudecodeui-worktrees/dsh-progress-aware-prompt-ceiling/tmp/dsh-watchdog-real/run-1797054550695",
+    "port": 23707,
+    "home": "/data/home/yale/work/claudecodeui-worktrees/dsh-progress-aware-prompt-ceiling/tmp/dsh-watchdog-real/run-1797054550695/home",
+    "dshHome": "/data/home/yale/work/claudecodeui-worktrees/dsh-progress-aware-prompt-ceiling/tmp/dsh-watchdog-real/run-1797054550695/dsh-home",
+    "databasePath": "/data/home/yale/work/claudecodeui-worktrees/dsh-progress-aware-prompt-ceiling/tmp/dsh-watchdog-real/run-1797054550695/cloudpit/auth.db",
+    "credentialCopiedNotLogged": true
+  },
+  "progress": {
+    "prompt": "Use the Bash tool to run the following commands ONE AT A TIME, each in its own separate Bash tool call,\nwaiting for each command to finish before starting the next. Do not combine them into one call:\nsleep 20 && echo STEP_1\nsleep 20 && echo STEP_2\nsleep 20 && echo STEP_3\nsleep 20 && echo STEP_4\nsleep 20 && echo STEP_5\nsleep 20 && echo STEP_6\nsleep 20 && echo STEP_7\n\nThen write a detailed 900-word essay about distributed consensus in several sections.\nFinally reply with exactly: PROGRESS_ad1f9202",
+    "wallMs": 219894,
+    "outlivedOldFixedCeiling": true,
+    "completionVisible": true,
+    "errorFrames": 0,
+    "oneHundredTwentySecondTimeoutFrames": 0,
+    "updateFrames": 3,
+    "maxFrameGapMs": 5001,
+    "permissionClicks": 0,
+    "note": "maxFrameGapMs stays under the idle window: the turn lived on progress, not one long wait"
+  },
+  "idle": {
+    "prompt": "Use the Bash tool to run exactly: sleep 45. Then reply with the word IDLE_DONE.",
+    "elapsedMs": 34578,
+    "exceededIdleWindow": true,
+    "visibleError": true,
+    "errorFrame": {
+      "provider": "dsh",
+      "sessionId": "83a0adbc-6f5f-4bad-9748-657df02c2655",
+      "kind": "error",
+      "content": "DSH ACP session/prompt made no progress for 30000ms (idle window)",
+      "code": "DSH_ACP_REQUEST_TIMEOUT",
+      "id": "error_1beabebc-d225-4ebe-8381-ecd4d9015c42",
+      "timestamp": "2026-12-12T05:53:25.340Z",
+      "seq": 4,
+      "runId": "647ed662-7d9d-4ac1-83a1-2091bf1e53a6"
+    },
+    "completeFrame": {
+      "kind": "complete",
+      "provider": "dsh",
+      "sessionId": "83a0adbc-6f5f-4bad-9748-657df02c2655",
+      "actualSessionId": "83a0adbc-6f5f-4bad-9748-657df02c2655",
+      "exitCode": 1,
+      "success": false,
+      "aborted": false,
+      "id": "complete_71d12fa0-a271-40e5-b627-d3352d793f41",
+      "timestamp": "2026-12-12T05:53:25.340Z",
+      "seq": 5,
+      "runId": "647ed662-7d9d-4ac1-83a1-2091bf1e53a6"
+    },
+    "hostPid": 2932712,
+    "processAlive": true,
+    "permissionClicks": 0,
+    "nextTurn": {
+      "marker": "NEXT_OK_ad1f9202",
+      "answerVisible": true,
+      "errorFramesAdded": 0,
+      "completeSuccessFrames": 1,
+      "samePidAlive": true
+    }
+  },
+  "screenshots": [
+    "docs/evidence/dsh-progress-aware-prompt-ceiling/01-progress-outlives-120s.png",
+    "docs/evidence/dsh-progress-aware-prompt-ceiling/02-idle-error-visible.png",
+    "docs/evidence/dsh-progress-aware-prompt-ceiling/03-next-turn-after-idle.png"
+  ],
+  "health": {
+    "status": "ok",
+    "timestamp": "2026-12-12T05:49:11.743Z",
+    "installMode": "git",
+    "version": "3.1.0",
+    "buildSha": "4facc02b20dd4b94785dda15665e304ae6803ff1",
+    "builtAt": "2026-12-12T05:49:05.936Z"
+  },
+  "worktreeHead": "4facc02b20dd4b94785dda15665e304ae6803ff1",
+  "dshProfile": {
+    "endpoint": {
+      "kind": "litellm",
+      "baseURL": "http://127.0.0.1:26510/v1",
+      "model": "v4.1flash"
+    },
+    "credentialSet": true
+  },
+  "session": {
+    "appSessionId": "83a0adbc-6f5f-4bad-9748-657df02c2655",
+    "projectPath": "/data/home/yale/work/claudecodeui-worktrees/dsh-progress-aware-prompt-ceiling/tmp/dsh-watchdog-real/run-1797054550695/home/work/dsh-watchdog",
+    "lifecycleMode": "resident"
+  },
+  "browserComposerPlaceholder": "Type / for commands, @ for files, or ask DeepSeek anything...",
+  "wire": {
+    "totalFrames": 125,
+    "errorFrames": 1,
+    "completeFrames": 3
+  },
+  "pageErrors": [],
+  "dshJournal": "tmp/dsh-watchdog-real/run-1797054550695/home/.local/share/cloudpit/dsh/users/1/sessions/--data-home-yale-work-claudecodeui-worktrees-dsh-progress-aware-prompt-ceiling-tmp-dsh-watchdog-real-run-1797054550695-home-work-dsh-watchdog--/0e21b78d-8cf1-45a2-8cb3-b4b4c799ebb7/session.v4.jsonl"
+}
