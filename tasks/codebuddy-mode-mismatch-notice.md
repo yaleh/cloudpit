@@ -56,6 +56,8 @@ depends_on:
 - AC5 静态门：`server/shared/tests/frontend-import-cycle-budget.test.ts` 15/15 通过；`grep -rnE "provider ===? '" src/modules/chat src/modules/chat-composer src/modules/chat-session` 命中均为既有文件，新增测试文件 0 命中；新增文件只用 `type`，全部 `@/` 导入。
 - UI（部分，真实浏览器 / 真实组件，非 resident 会话）：用 gitignored 的 `tmp/permission-notice-harness/` 在 vite dev + Playwright(chromium) 中挂载**真实** `useChatRealtimeHandlers` + `usePermissionModeNotice` + `ComposerPermissionModeNotice`（socket 用按钮注入的 stub `subscribe`）。截图 `tmp/permission-notice-harness/codebuddy-permission-mode-mismatch.png` 显示解释文字与 `data-displayed-mode=bypassPermissions`/`data-live-mode=default`；`codebuddy-permission-mode-agree.png` 为一致后 `no notice`；console errors 0。**边界（如实写明）**：未在真实 codebuddy resident 会话里用 picker 切模式制造不一致（需要正在运行的 codebuddy resident runtime 发帧），`scripts/scenarios/` 亦无 permission-mode 场景；因此 resident-session DoD 腿未完成，仅以真实浏览器组件渲染 + AC 集成测试覆盖 wiring，未 overclaim。
 
+- 交叉引用（2026-12-12）：本任务 DoD 的 resident-session 腿标为「部分」，但同一真实 app 行为已由 `codebuddy-live-mode-readback` 的隔离实例真实探针覆盖——C 臂在真实页面渲染 `[data-testid=permission-mode-notice]`（`displayedMode=default` / `liveMode=bypassPermissions`），证据 `docs/evidence/codebuddy-live-mode-readback/04-live-reading-mismatch-notice.png`；C2 臂读数一致后通知消失，证据 `docs/evidence/codebuddy-live-mode-readback/05-notice-cleared.png`。该探针使用真实 codebuddy 2.190.0 + 真实 resident 会话。
+
 ### Dark axis (ADR-007)
 
 - L_G frontend-import-cycle-budget: srcFiles=868 srcEdges=2632 fileTreeSccs=3 (pinned, unchanged); srcSharedFiles=119 srcSharedEdges=204 sccs=0 — 新测试文件未引入新环。
