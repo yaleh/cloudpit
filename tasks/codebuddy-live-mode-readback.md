@@ -99,3 +99,15 @@ depends_on: []
 - session_id：250a7b86-512d-41e0-a475-e4a3a33144bd
 - suite 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-suite-codebuddy-live-mode-readback~wk-prod-anchor~1796959866110-987b98.log
 - fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-codebuddy-live-mode-readback-wk-prod-anchor.log
+
+**2026-12-12T01:06:31Z — 人类授权重发（解阻复核 + 两项附加要求）**
+
+- 解阻证据（develop 树实测，2026-12-12 09:05 CST，develop tip `3c437fd2f`）：
+  - `server/modules/providers/tests/claude-resident-permissions.test.ts`（上一轮唯一无终态、240s 挂住并令 suite 判 incomplete 的文件）→ 2/2 pass，3.2s
+  - `server/shared/tests/architecture-ratchet.test.ts` → 6/6；`server/shared/tests/server-import-cycle-budget.test.ts` → 14/14；`server/shared/tests/cloudpit-goal-exit-gate.test.ts` → 3/3
+  - 全量 suite round 2312–2314 连续 `green / complete`；最后一轮 2026-12-12 03:13 CST：1031 pass / 0 fail / complete
+- 分支状态：`task/codebuddy-live-mode-readback` 相对 develop 8 ahead / 213 behind；`git merge-tree HEAD develop` 报两处内容冲突（见下）。
+- 裁决：旧停派判词指向的仓库级红已消失，非本任务实现缺陷；人类在会话中明确授权重新排队（needs-human → todo）。
+- 重发附加要求（本轮必须完成，不得跳过）：
+  1. 合并 develop 时解决两处真实冲突：`server/modules/providers/list/codebuddy/host/codebuddy-host-driver.ts`（develop 已把附件构建切换为 `buildCodebuddyPromptBlocks`，与本分支新增的 import 相邻）与 `server/shared/tests/architecture-ratchet.baseline.json`（按合并后实测行数重新登记，遵守只降不升与 RECORDED CHANGE 流程）。
+  2. `## DoD` 的真实 codebuddy 2.190.0 + 真实 app 证据仍是必做项：fake-ACP 10/10 不算完成。须在 Evidence 贴出页面 mode 读数/截图、ACP 双向 `current_mode_update` 帧，以及 CLI `SandboxFinalState … permissionMode=` 原始日志行；若环境无法满足，必须如实记录 not-evaluated 并停在 needs-human，不得声称完成。
