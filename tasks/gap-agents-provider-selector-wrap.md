@@ -64,15 +64,6 @@ Settings → Agents 的 provider selector 在 780×493 浏览器视口中，Deep
 - src/shared/ui/PillBar.tsx (仅当 selector tab/button 语义需要共享 primitive 支持)
 - e2e/agents-provider-selector-layout.spec.ts (new)
 
-## Blocker
-
-**2026-12-11T03:24:30.599Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: incomplete suite (584/584 files) — recovery unsupported for this suite entry (no --lane-count control): node; needs a code/config fix, see plugin/scripts/worker-fan-in.ts
-- run_id：wk-prod-anchor
-- session_id：b6f91b29-35ee-47cf-91c9-9a4e13ae2408
-
-**本轮 suite 未绿的独立真因（develop 侧，与本任务 3 个文件无关）**：worktree 代码树与 develop 逐字一致（`git diff develop HEAD` 仅本任务 3 文件 + tasks/）；在 worktree 单跑 `server/shared/tests/architecture-ratchet.test.ts` 仍红，读数为 develop 提交 `8646ec7e0`（feat(dsh): scope profiles, credentials, and ACP hosts per user，2026-12-11 09:28）抬高文件却未同步基线：server/index.ts 2993→2996、migrations.ts 1307→1380、sessions.db.ts 1437→1507、mcp-changes.ts 1375→1377、list/dsh/acp/driver.ts 基线外→841、provider.routes.ts 1217→1247、provider-models.service.ts 816→831、sessions-watcher.service.ts 942→979、sessions.service.ts 1395→1404、session-host-manager.service.ts 1745→1750。同提交还使 `server-import-cycle-budget` 读到新 SCC [dsh-settings, list/dsh, services]（判据要求断边、⛔ 不得抬基线），并使 `cloudpit-goal-exit-gate` 读到新模块目录 modules/providers/dsh-settings（需同批写 baseline + GATE_DIRECTORY_PIN）。这些文件均不在本任务 Touches；修复属 DSH 落地线的 remediation，本任务不改基线（ratchet 只降不升）。另：首轮 suite 还因一条 lane 静默 241s 被 silence watchdog 杀（`fail 1` 之外 585 cancelled），且 `recoverySuiteCommand` 只匹配 `full-suite-runner.ts` 而发布版解析为 `.js` ⇒ recovery 不可用。上述两者叠加使 fan-in 必以 exited-not-landed 结束。
 ## Needs-Human
 
 **执行 2026-12-11T04:02:53.929Z — 停派终止（失败无法归因，⛔ 不再重派）**
