@@ -49,7 +49,7 @@ extra: {}
 
 实现（commit `c68256bac`）：
 
-- `host.ts`：`request(..., hooks?)` 增加 `onLateReply`；超时先 reject 调用方，再把该 id 以 `lateSettled` 留在 pending map；迟到帧交给 hook（result 或 RPC error），不再 `reply for unknown id`；`failPending` 对保留项也回调 hook。
+- `host.ts`：`request(..., options, hooks?)` 增加 `DshAcpRequestHooks.onLateReply`；超时（watchdog idle/ceiling 或固定 timer）先 reject 调用方，再把该 id 以 `lateSettled` 留在 pending map；共享 `AcpConnectionBase` 的 `settleReply` 把迟到帧交给 hook（result 或 RPC error），不再 `reply for unknown id`；`abandonPending`（close/exit）对保留项也回调 hook。
 - `driver.ts`：`session/prompt` 的 timeout 分支先 `notify('session/cancel', {sessionId})`（无 id、无响应）再 `settleTurn`；`DshLateTurnRegistry` 记录 `#late` 块；超时后的 `session/update` 继续规范化写入该块；保留的终帧到达时补 `stream_end` 关闭该块。原 turn 的 `error`/`complete` 帧语义不变（`aborted=false`，超时不是用户 abort）。
 - `normalizer.ts`：`dshLateBlockKey(blockKey) = blockKey + '#late'`，避免被客户端当作已 settle 块的散帧丢弃。
 - `late-reply.ts`：late 段注册表与终帧结算（错误时追加一条 informational `error` 行）。
@@ -58,6 +58,8 @@ extra: {}
 
 - `a prompt timeout cancels on the wire first and streams the late answer into a late block`：inbound 帧序 `session/prompt` → 无 id 的 `session/cancel`；本地先出 timeout `error` + `complete(exitCode=1, aborted=false)`；fake 越过窗口继续产出，助手文本以 `stream_delta` 落在 `dsh-app-late-1-1#late`，迟到终帧补 `stream_end`；只有 1 个 `complete`；下一轮复用同一 pid。
 - `the ACP connection retains a timed-out prompt id for its late reply (and drops it without a hook)`：正臂 `onLateReply` 收到 `{stopReason:'end_turn'}` 且无 unknown-id 协议错误；负臂（无 hook，等价于删掉保留）同一迟到帧被判 `reply for unknown id`，即删除保留会让正臂断言红。
+
+2026-12-12 合并 develop（含 `dsh-acp-shared-connection-base`）后重跑：host 改为继承共享 `AcpConnectionBase`，保留逻辑落在其 `settleReply` / `abandonPending` seam 上；prompt 默认窗口是进度感知 watchdog（idle/ceiling），显式 `timeoutMs` 仍走固定 timer，两条路径都保留 id。`dsh-permission-bridge.test.ts` 10 pass / 0 fail（`unit-ac-criteria.tap` 已按合并后代码刷新）；同批 `dsh-contract` / `dsh-resident-acp` / `dsh-settings` / `dsh-transcript-history` / `dsh-read-facets` 61 pass / 0 fail；`npx tsc --noEmit -p server/tsconfig.json` exit 0。判据中 timeout 行的文案改为 watchdog 的真实读数 `made no progress for 500ms (idle window)`，并同时断言机器码 `DSH_ACP_REQUEST_TIMEOUT`（driver 分支依赖该码，文案不是契约）。
 
 真实 DSH 证据（`docs/evidence/.../README.md`、`long-turn-*.ndjson/json`、`long-turn-journal-tail.ndjson`）：真实 `@deepseek-ai/dsh@0.2.2-rc.5` + 真实 user-1 litellm profile，120000ms 窗口，agent 停在 `sleep 150` 的 bash 工具里；+121483ms 本地超时，inbound 记录无 id 的 `session/cancel`，随后 agent 的终帧 `{"id":3,"result":{"stopReason":"cancelled"}}` 落到保留 id；超时后的 `tool_result` 与 `#late` 的 `stream_end` 写回 writer；进程存活；journal `turn/end` seq 22（`aborted`）。
 
