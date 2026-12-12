@@ -1,7 +1,7 @@
 ---
 id: dsh-acp-shared-connection-base
 title: 把 DshAcpHost 迁入 agy/codebuddy 共享 ACP connection base
-status: todo
+status: ready
 labels:
   - gap
   - architecture
