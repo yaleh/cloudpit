@@ -2,7 +2,7 @@
 id: gap-agy-edit-fork-frontend
 title: "agy edit-and-resend Phase 2 frontend: anchor every user row and prove
   the real browser reload"
-status: ready
+status: done
 labels:
   - gap
   - agy
