@@ -246,3 +246,52 @@ DSH_ACCEPTANCE=1 DSH_ACCEPTANCE_API_KEY=<credential> DSH_ACCEPTANCE_BASE_URL=<me
 
 没有 `DSH_ACCEPTANCE=1` 或没有凭据时，真实 app 那条 arm 以 `not-evaluated (待外部): <原因>`
 跳过；capability/model/route 三条仍会执行。
+
+---
+
+## 10. 长回合验收（2026-12-12，dsh-long-turn-acceptance）
+
+§9 的实测轮次都在 120s 以内，没有覆盖「>120s 且持续有工具调用」的真实长回合。
+2026-12-12 12:25 的事故正是这一类：`session/prompt` 被固定的 120s 墙钟判死，而 agent
+又继续工作了 2 分钟。本节把「按进展计量」的行为固定下来。
+
+### 10.1 机制（fake 臂，`dsh-real-app-acceptance.test.ts` §e）
+
+`DshAcpHost` 的 `session/prompt` 改由 `DshPromptWatchdog` 计时：每个该会话的
+`session/update` 续期 idle 窗口；只有 completed/failed 的 tool call 续期 no-progress
+ceiling。控制类请求（initialize/session/new/resume/close/set_config_option）保留固定上限。
+五个 driver 级 fake 臂（scaled 1:200，100–600ms 窗口）全绿：
+
+- progress：1500ms 回合每 200ms 完成一次 tool call，活过 600ms 固定上限，`end_turn`，进程存活；
+- idle：静默回合在 300ms 以 `DSH_ACP_REQUEST_TIMEOUT` 失败（`details.mode='idle'`），
+  `complete.exitCode=1`，进程存活，下一轮同 pid 成功；
+- control：被拖到 1800ms 的 `session/set_config_option` 仍在 600ms 固定上限失败，
+  同会话的 update 不续期控制请求；
+- busy：并发 prompt 得到 `DSH_ACP_SESSION_BUSY`(409)，fake 只收到 1 个 prompt；
+- abort：progress 回合中断发 id-less `session/cancel`，`complete.aborted=true`，下一轮成功。
+- 负控制：停掉 `DshPromptWatchdog.observe` 的续期后 progress 臂在 303ms 变红（idle 窗口），
+  恢复后全绿。
+
+### 10.2 真实 app 读数（DoD）
+
+隔离实例（独立 HOME/DB/端口/`DSH_HOME`），`buildSha = ac754e697e05b120d95d458cf7db34d47456cfaa`
+= 采集时 HEAD；`@deepseek-ai/dsh@0.2.2-rc.5` + 本地 LiteLLM `v4.1flash`；
+`DSH_ACP_PROMPT_IDLE_TIMEOUT_MS=30000`。原始读数在
+`docs/evidence/dsh-long-turn-acceptance/`（`readings.json`、`ws-frames.jsonl`、
+`dsh-acp-journal.jsonl`、`server.log`、`probe.mjs`、3 张 PNG）。
+
+1. **长回合不被 120s 误杀**：7 个独立 `sleep 20 && echo STEP_n` bash 调用 + 长文，
+   `wallMs=185071`（> 120000），`errorFrames=0`，`oneHundredTwentySecondTimeoutFrames=0`，
+   36 个 update 帧，相邻帧最大间隔 `maxFrameGapMs=5002`（< 30000 idle 窗口），
+   最终 marker 可见 → `01-progress-outlives-120s.png`。
+2. **静默 idle 可见错误 + 进程存活 + 下一轮正常**：`sleep 45` 回合在 `elapsedMs=34417`
+   得到 `kind:error`/`code:"DSH_ACP_REQUEST_TIMEOUT"`，紧随 `kind:complete, exitCode:1`；
+   host pid 存活；下一轮 `NEXT_OK_650b7602` 在同一 pid 上成功（`errorFramesAdded=0`,
+   `completeSuccessFrames=1`）→ `02-idle-error-visible.png`、`03-next-turn-after-idle.png`。
+3. **busy 输入**：第一轮未结束时提交 `BUSY_SECOND_650b7602`，DSH journal 中该 marker
+   出现 **0** 次（第二个 prompt 从未到达模型）；草稿镜像保留其内容
+   （`draftMirror.entry.text`），未标记为已发送，可重发。
+
+**仍是 not-evaluated（不得当成已支持）：** §9 末尾的清单不变；本节只把「长回合按进展
+计量」和「busy 输入不丢」从 not-evaluated 提升为 measured。
+

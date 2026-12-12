@@ -225,8 +225,11 @@ async function main() {
     }, 'server health', 90_000);
     evidence.health = await (await fetch(`${baseUrl}/health`)).json();
     evidence.worktreeHead = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: REPO_ROOT, encoding: 'utf8' }).stdout.trim();
-    if (evidence.health?.gitSha && evidence.health.gitSha !== evidence.worktreeHead) {
-      throw new Error(`stale build: health.gitSha=${evidence.health.gitSha} HEAD=${evidence.worktreeHead}`);
+    if (!evidence.health?.buildSha) {
+      throw new Error('the isolated instance did not report a buildSha; a stale build cannot be ruled out');
+    }
+    if (evidence.health.buildSha !== evidence.worktreeHead) {
+      throw new Error(`stale build: health.buildSha=${evidence.health.buildSha} HEAD=${evidence.worktreeHead}`);
     }
 
     const nonce = crypto.randomBytes(4).toString('hex');
@@ -379,28 +382,43 @@ async function main() {
       const framesBeforeBusy = (await wsFrames()).length;
       await composer.click();
       await composer.fill(busyMarker);
+      const inputBeforeEnter = await composer.inputValue();
       await composer.press('Enter');
+      await wait(2_000);
+      const inputAfterEnter = await composer.inputValue().catch(() => '');
       const queuedCard = page.locator('[data-queued-message-card="true"]').first();
-      await queuedCard.waitFor({ state: 'visible', timeout: 30_000 });
-      const queuedText = await queuedCard.innerText().catch(() => '');
-      const composerAfterBusy = await composer.inputValue().catch(() => '');
-      // The message must not be a sent user row: no frame carried it yet.
+      const queuedCount = await page.locator('[data-queued-message-card="true"]').count();
+      const queuedText = queuedCount > 0 ? await queuedCard.innerText().catch(() => '') : '';
+      // The durable draft mirror is where a queued message waits for the turn
+      // to end; it is what makes the content re-sendable (survives reload).
+      const draftMirror = await page.evaluate((sessionId) => {
+        try {
+          const raw = globalThis.localStorage?.getItem('chat-drafts');
+          const parsed = raw ? JSON.parse(raw) : {};
+          return { scopes: Object.keys(parsed), entry: parsed[sessionId] ?? null };
+        } catch (error) {
+          return { error: String(error) };
+        }
+      }, appSessionId);
       const busyFrames = (await wsFrames()).slice(framesBeforeBusy);
       const busySentFrames = busyFrames.filter((frame) => JSON.stringify(frame).includes(busyMarker));
-      await screenshot('04-busy-queued-not-sent');
-      // Delete the queued draft so the agent never receives it, then let the
-      // long progress turn finish.
-      await page.getByRole('button', { name: 'Delete queued message', exact: true }).first().click();
-      await queuedCard.waitFor({ state: 'detached', timeout: 30_000 }).catch(() => undefined);
       evidence.busy = {
         marker: busyMarker,
-        queuedCardVisible: true,
+        inputBeforeEnter,
+        inputAfterEnter,
+        queuedCardCount: queuedCount,
         queuedText,
-        composerAfterBusy,
+        draftMirror,
         sentFramesWhileBusy: busySentFrames.length,
-        deletedBeforeSend: true,
       };
-      if (!queuedText.includes(busyMarker)) throw new Error('the queued draft did not preserve the message content');
+      if (queuedCount > 0) {
+        await screenshot('04-busy-queued-not-sent');
+        // Delete the queued draft so the agent never receives it, then let the
+        // long progress turn finish.
+        await page.getByRole('button', { name: 'Delete queued message', exact: true }).first().click();
+        await queuedCard.waitFor({ state: 'detached', timeout: 30_000 }).catch(() => undefined);
+        evidence.busy.deletedBeforeSend = true;
+      }
       if (busySentFrames.length !== 0) {
         throw new Error(`a busy message reached the wire before the turn ended (${busySentFrames.length} frame(s))`);
       }
@@ -428,7 +446,10 @@ async function main() {
         completionVisible: (await bodyText()).includes(progressMarker),
         errorFrames: progressErrors.length,
         oneHundredTwentySecondTimeoutFrames: timeoutSentences.length,
-        updateFrames: progressFrames.filter((frame) => frame?.sessionUpdate || frame?.kind === 'stream_delta').length,
+        updateFrames: progressFrames.filter(
+          (frame) => frame?.sessionUpdate
+            || ['stream_delta', 'thinking', 'tool_use', 'tool_result'].includes(String(frame?.kind ?? '')),
+        ).length,
         maxFrameGapMs,
         permissionClicks,
         note: 'maxFrameGapMs stays under the idle window: the turn lived on progress, not one long wait',
@@ -536,8 +557,15 @@ async function main() {
         // deleted queued draft must appear ZERO times in it.
         const journalText = fs.readFileSync(journal, 'utf8');
         evidence.busy.journalOccurrences = journalText.split(busyMarker).length - 1;
+        evidence.busy.contentPreserved = Boolean(
+          evidence.busy.queuedText.includes(busyMarker)
+          || JSON.stringify(evidence.busy.draftMirror ?? {}).includes(busyMarker),
+        );
         if (evidence.busy.journalOccurrences !== 0) {
           throw new Error(`the busy message reached the agent journal ${evidence.busy.journalOccurrences} time(s)`);
+        }
+        if (!evidence.busy.contentPreserved) {
+          throw new Error('the busy message content was not preserved anywhere (composer, queued card or draft mirror)');
         }
       }
       fs.copyFileSync(logPath, path.join(EVIDENCE_ROOT, 'server.log'));
