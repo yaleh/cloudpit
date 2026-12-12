@@ -1,7 +1,7 @@
 ---
 id: dsh-transcript-history-read-face
 title: 把 DSH 历史读面接到 DshTranscriptHistoryProvider，刷新后恢复历史
-status: ready
+status: done
 labels:
   - gap
   - defect
