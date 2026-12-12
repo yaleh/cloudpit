@@ -143,7 +143,7 @@ function usage(message) {
   process.stderr.write(`ui-scenario: ${message}\n`);
   process.stderr.write(
     'usage: node scripts/ui-scenario.mjs <scenario.json> --base-url <url> --auth-token <token>'
-    + ' --project <name> [--session <name>] [--out <dir>]\n',
+    + ' --project <name> [--session <name>] [--out <dir>] [--skip-project-sync 1]\n',
   );
   return EXIT_UNUSABLE;
 }
@@ -2095,7 +2095,8 @@ async function runScenario(browser, scenario, options) {
             diagnostics = await page.evaluate(() => {
               /** @type {Record<string, string>} */
               const values = {};
-              for (const node of document.querySelectorAll('[data-diagnostic-value]')) {
+              const doc = /** @type {any} */ (globalThis).document;
+              for (const node of doc.querySelectorAll('[data-diagnostic-value]')) {
                 const key = node.getAttribute('data-diagnostic-value');
                 if (key) values[key] = (node.textContent ?? '').trim();
               }
