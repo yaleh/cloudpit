@@ -24,6 +24,7 @@ Before coding, inventory the upstream product and measure the behaviors the app 
 - Tool calls, tool results, permission requests, approvals/denials, and unattended behavior.
 - Model catalog, model selection/update semantics, permission modes, and other runtime configuration.
 - Session creation, native session ID, resume/load/fork, working-directory binding, and cleanup semantics.
+- Cross-session delivery as a separate contract: delivery address, scope, busy-message queuing, idle wake-up, acknowledgement, and whether the queue is observable or cancellable.
 - Transcript layout, history pagination, title/metadata sources, and session discovery/synchronization.
 - Attachments, MCP servers, skills, shell, rename, fork, and other product features the agent can actually support.
 
@@ -78,6 +79,16 @@ A persisted selection is not an applied selection. A resident process can outliv
 
 Keep the app's stable session ID separate from the provider's native session/conversation ID. Persist enough data to resume deterministically, including provider ID, native ID, lifecycle mode, model/profile binding, permission mode, and any other provider-owned launch selection. Extend the database schema, migrations, repositories, and session create/read/write paths where needed.
 
+Do not call a native resume/load ID an address unless another execution context can actually deliver a message through it. Keep three identities distinct:
+
+- the app session ID, which identifies Cloudpit's row;
+- the provider session/thread/conversation ID, which may only support history lookup or resume;
+- a delivery address, which is accepted by a measured cross-session send primitive.
+
+The last one may be process-scoped (Claude's live peer name), conversation-scoped, or team-scoped. CodeBuddy 2.190.0 demonstrates why the distinction matters: a second ACP process can `session/load` the same native session, but ordinary ACP exposes no message-queue RPC and a concurrent second `session/prompt` is not queued. Its Agent Teams mailbox does queue messages for a busy teammate and wakes an idle teammate, but that address is a temporary `teamName/memberName`, not the native session ID and not an arbitrary top-level-session address.
+
+User-facing copy controls should therefore consume one backend-owned address object rather than derive meaning from `provider_session_id`. The top resident panel and sidebar menu should use the same **Copy address** label and copy the same value. If no measured delivery address exists, omit or disable that action. Keep provider/app/native IDs out of ordinary menus and expose their complete, labelled list in diagnostics, where resume and support workflows can use them without implying message delivery.
+
 On restore, resolve the same provider and reconstruct its launch configuration before loading the native conversation. Fail closed with a readable error if the required provider/profile is missing or the provider rejects the load. Do not clear a native ID and silently create a new session: that converts a failed restore into apparent success while losing continuity.
 
 Add tests for new-session allocation, native ID mapping, restart/restore, mismatched profile/configuration, missing configuration, and legacy rows requiring migration. Keep migrations safe for existing user data.
@@ -128,6 +139,7 @@ Test the adapter and also every cross-cutting consumer of the closed provider se
 - Provider type-union and exhaustive-record tests.
 - Provider registry/runtime dispatch and provider-list tests.
 - Session creation, selection, restore, migration, and native-ID mapping tests.
+- Delivery-address tests: address provenance/scope, exact target resolution, busy-message ordering, idle wake-up, and a negative arm proving that a resume-only native ID is not published as an address.
 - Model catalog, custom model/provider settings, auth, and secret-redaction tests.
 - MCP/skills capability behavior and unsupported-scope behavior.
 - Frontend descriptors, logos, settings, login, selected-provider fallback, and locale key-set tests.
@@ -156,6 +168,7 @@ Unit tests and protocol fakes are necessary but not sufficient. Use an isolated 
 8. Reject a permission and abort/time out a turn: each open tool row must become a visible terminal row, and a page reload must preserve that state rather than resurrect Running.
 9. If editing is advertised, edit a previous user message and resend; verify the old turns disappear, the resident host reopens, and a reload still reads the truncated history.
 10. If usage/commands/skills/MCP are advertised, exercise each surface against the live runtime: the token chip and `/cost` show the real provider/number, the slash menu shows provider-advertised commands and enabled skills, and MCP tools remain model-invoked rather than slash commands.
+11. If an address is advertised, use it from a second execution context. Send once while the target is busy and once while it is idle; verify ordering, wake-up, acknowledgement, and the exact address shown by both copy surfaces. A successful `session/load` or resume is not this test.
 
 Do not restart or modify the production service for isolated acceptance. Before relying on a running artifact, compare its build identity to the source revision under test. If the feature changes UI behavior, drive the actual page in a real browser and inspect the screenshots; a server starting without a successful user interaction is not end-to-end validation.
 
@@ -175,6 +188,7 @@ These are not protocol details. They are the contracts that tend to pass a fake-
 | Route-dependent catalog served as one static list | Static fallbacks are route/profile-aware, or fail closed with a visible catalog-unavailable state; no unverified model ID reaches `set_model`. | `agy-route-aware-model-fallback`. |
 | Timeout/cancel race | After a timeout or cancel, the next prompt waits for the agent to finish cancelling (or retries the known "cancelling" error once) instead of failing immediately. | `agy-cancel-timeout-serialization`. |
 | Capability row describes the protocol, not the shipped path | Every `true` is reachable through the runtime the app actually launches; a field no client reads is still a promise and must not be stale. | agy `supportsTokenUsage`/`addressable` versus the implemented live usage/address work; CodeBuddy `supportsImages` before image delivery. |
+| Resume ID presented as a delivery address | A second context sends through the copied value; busy delivery and idle wake are measured; scope and lifetime are explicit. | CodeBuddy 2.190.0 can load/resume by native ID, while only its Agent Teams `teamName/memberName` mailbox has measured queue/wake behavior. |
 
 Minimum evidence for each contract:
 
@@ -190,6 +204,7 @@ Minimum evidence for each contract:
 - [ ] Protocol and lifecycle claims are measured or explicitly marked unverified.
 - [ ] Provider ID, facets, registry, runtime dispatch, capability row, and UI descriptor agree.
 - [ ] App/native session identity, restore configuration, history, and synchronization work.
+- [ ] Resume IDs and delivery addresses are modelled separately; ordinary copy surfaces expose only a measured delivery address, while complete IDs remain available in diagnostics.
 - [ ] Stored model and permission mode are applied by the native runtime (not only persisted/displayed), and the live mode/model are readable.
 - [ ] Reject, abort, timeout, turn end, and process exit all close open tool rows in both live and reloaded history.
 - [ ] If editing is advertised, user anchors, rewind transport, on-disk truncation, resident reopen, and post-reload history all have real evidence.
