@@ -676,9 +676,9 @@ function writeReconcileLine(
  * Called once per host, at the first message that names the provider session —
  * the earliest point at which the process is far enough along to have written
  * its registry entry. It is the *startup* read rather than the whole story: a
- * launch handed no title settles on the CLI's derived name here, and the title
- * mirror moves that name later in the same turn, so
- * {@link refreshIdentityAfterRename} reads it back again once the frame is out.
+ * launch handed no title reads whatever name the CLI has by then — derived, or
+ * (CLI 2.1.346) the title it generated for itself — and the title mirror moves
+ * it later in the same turn, so {@link refreshIdentityAfterRename} re-reads it.
  * The poll is bounded and unref'd: the entry is written at startup, so a
  * process that has not produced it within the budget has not registered an
  * address, and a driver must not hold the event loop open waiting for one that
@@ -717,8 +717,8 @@ function startIdentityReadback(
     // Reporting that first sighting would publish an address the process stops
     // answering to a moment later, so on such a launch a `derived` reading is
     // read as "not settled yet" and the poll keeps going. A launch that handed
-    // nothing over is left exactly as it was — there a derived name *is* the
-    // settled answer, and waiting on one would stall every first boot.
+    // nothing over takes the name it finds — no handover is pending, so waiting
+    // would stall every first boot; the mirror re-reads a later self-adoption.
     const settled = Boolean(registration?.name) && !(state.launchedTitle && registration?.nameSource === 'derived');
     if (!settled) {
       if (Date.now() >= deadline) {
@@ -767,13 +767,13 @@ function publishIdentity(
 /**
  * Re-reads the process's registered address after the title mirror moved it.
  *
- * A cold-start launch registers under the CLI's derived name and settles there
- * (see {@link startIdentityReadback}), and the `rename_session` frame that
- * {@link mirrorResidentTitle} writes is the one event that moves it: the CLI
- * rewrites `~/.claude/sessions/<pid>.json` when it adopts the title. Without a
- * read here the projection keeps the startup snapshot for the process's whole
- * life, so every peer is handed the machine-shaped name long after the registry
- * stopped answering to it — the stale-address defect this pass exists for.
+ * A cold-start launch may register under the CLI's derived name (see
+ * {@link startIdentityReadback}); the `rename_session` frame that
+ * {@link mirrorResidentTitle} writes is this driver's event that moves it, and
+ * without a re-read here the projection keeps the startup snapshot for the
+ * process's whole life, so every peer is handed the machine-shaped name long
+ * after the registry stopped answering to it — the stale-address defect this
+ * pass exists for.
  *
  * The re-read is a bounded poll, not a watcher, and it is *armed by the frame*
  * rather than run for the life of the host. The registry rewrite is
@@ -805,11 +805,11 @@ function refreshIdentityAfterRename(
       return;
     }
     const registration = context.readCliSessionRegistration(state.configDir, pid, sessionId);
-    // The CLI adopts the mirrored title as a name it did not derive itself
-    // (`nameSource: "user"`), which is what "the rewrite landed" reads as. The
-    // derived name it may still be showing is the pre-frame value, not the
-    // answer; leaving it unpublished keeps `publishIdentity`'s dedup from even
-    // considering it.
+    // The CLI adopts the mirrored title as a name it did not derive itself —
+    // `nameSource: "user"` for this frame's `source: "host"` (CLI 2.1.346 may
+    // already show its own generated title as `auto`) — which is what "the
+    // rewrite landed" reads as. The derived name it may still be showing is the
+    // pre-frame value, not the answer; leaving it unpublished keeps the dedup.
     const adopted = Boolean(registration?.name) && registration?.nameSource !== 'derived';
     if (adopted) {
       publishIdentity(context, state, { value: registration?.name ?? null });
