@@ -472,11 +472,22 @@
       "restart": "重启",
       "close": "关闭常驻进程",
       "copyAddress": "复制地址",
-      "copySendMessageAddress": "复制 agy send_message 地址",
-      "sendMessageCopied": "已复制 agy send_message 地址",
       "copied": "已复制",
       "address": "地址",
-      "activeCount": "{{count}} 个活动"
+      "activeCount": "{{count}} 个活动",
+      "addressLoading": "正在加载地址…",
+      "addressCopied": "地址已复制",
+      "addressUnavailable": "地址不可用",
+      "addressCopyFailed": "无法复制地址",
+      "addressReason": {
+        "hostNotRunning": "此会话当前没有运行中的进程。",
+        "noProviderSession": "Provider 尚未命名此会话。",
+        "processPeerNameMissing": "运行中的进程尚未注册地址。",
+        "conversationNotFound": "Provider 已不再拥有此会话。",
+        "threadNotHosted": "没有托管线程响应该地址。",
+        "threadNotDeliverable": "托管线程当前无法接受排队的回合。",
+        "providerHasNoAddress": "此 Provider 不发布会话地址。"
+      }
     },
     "divider": {
       "cron": "⏰ 定时任务 · {{time}}",
@@ -487,6 +498,17 @@
     "stopResident": "停止本次回答（进程与定时任务继续）",
     "backgroundTasks": {
       "count": "{{n}} 个任务"
+    },
+    "diagnostics": {
+      "title": "诊断标识",
+      "appSessionId": "应用会话 ID",
+      "providerSessionId": "Provider 会话 ID",
+      "addressValue": "地址值",
+      "addressKind": "地址类型",
+      "addressLifetime": "地址生命周期",
+      "hostId": "宿主 ID",
+      "pid": "宿主 PID",
+      "unavailable": "不可用"
     }
   },
   "workspaceMenu": {

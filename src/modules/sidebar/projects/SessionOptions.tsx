@@ -8,7 +8,7 @@ import { cn } from '@/shared/utils';
 import type { LLMProvider } from '@/shared/types';
 import { useResidentProviders, useSessionForkingProviders } from '@/shared/hooks/useProviderCapabilities';
 import { api } from '@/shared/api';
-import { useProviderSessionIdCopy } from '@/modules/sidebar/hooks/useProviderSessionIdCopy';
+import { useSessionAddressCopy } from '@/shared/hooks/useSessionAddressCopy';
 import { PROVIDER_LABELS } from '@/modules/sidebar/utils/sidebarProjectFormatting';
 
 type SessionOptionsProps = {
@@ -69,8 +69,6 @@ export default function SessionOptions({
 }: SessionOptionsProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const providerLabel = PROVIDER_LABELS[provider];
-  const { copyState, copyLabel, setOptionsOpen, handleCopyAction, isCopyPending, CopyStateIcon } =
-    useProviderSessionIdCopy(sessionId, providerLabel);
 
   // Read from the backend capability matrix rather than branching on the
   // provider id here; the request is cached module-side, so every row shares one.
@@ -104,6 +102,11 @@ export default function SessionOptions({
   // entry points state, and sharing the keys is what keeps the three entry points from drifting into
   // three different disclosures. Only the menu's own wording lives in the sidebar namespace.
   const { t: tChat } = useTranslation('chat');
+  // The ONE address controller: the same hook, state vocabulary and copy payload
+  // the Resident popup and the mobile sheet use. The provider label no longer
+  // reaches the copy action — the server's unified address does.
+  const { copyState, copyLabel, setOptionsOpen, handleCopyAction, isCopyPending, isCopyDisabled, CopyStateIcon } =
+    useSessionAddressCopy({ sessionId, t: tChat });
 
   const convertToResident = async () => {
     setResidentConverting(true);
@@ -320,6 +323,7 @@ export default function SessionOptions({
               description: copyState === 'error' ? 'Click to try again.' : undefined,
               icon: CopyStateIcon,
               loading: isCopyPending,
+              disabled: isCopyDisabled,
               closeOnSelect: false,
               onSelect: handleCopyAction,
             },

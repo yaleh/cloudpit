@@ -30,6 +30,8 @@ import type {
   ProviderRuntimePermissionGateway,
   ProviderRuntimeWriter,
   ProviderTranscriptMessage,
+  SessionAddress,
+  SessionAddressContext,
   SessionAskEvent,
   SessionBinding,
   UpsertProviderMcpServerInput,
@@ -121,6 +123,32 @@ export interface IProvider {
    * every provider whose commands are discovered from disk instead.
    */
   readonly commands?: IProviderCommands;
+  /**
+   * The address facet: one provider-neutral projection of "where can another
+   * independent session send to this conversation".
+   *
+   * Same seam shape as `shell`/`tokenUsage`: the provider's id space and live
+   * delivery channel are its own business, so the shared session-host listing
+   * consults this facet instead of branching on the provider id. Absent means
+   * the provider publishes no address, which is the fail-closed answer for a
+   * runtime-registered id with no such channel.
+   */
+  readonly sessionAddress?: IProviderSessionAddress;
+}
+
+// ---------------------------
+//----------------- SESSION ADDRESS INTERFACE ------------
+/**
+ * Resolves one binding's send address from facts the host listing already holds.
+ *
+ * MUST be a pure reading: it may inspect the provider's own live state (a
+ * driver's thread ownership, the conversation ledger on disk) but must not
+ * write, spawn or resume anything. `available` is the promise that the value
+ * can be delivered to *now*; a channel that would need a resume first is
+ * `thread-not-deliverable` / `conversation-not-found`, never a published id.
+ */
+export interface IProviderSessionAddress {
+  resolve(context: SessionAddressContext): SessionAddress;
 }
 
 // ---------------------------

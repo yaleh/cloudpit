@@ -340,8 +340,13 @@ describe('locale key sets', () => {
   // locales (task agy-permission-bypass-session-grant): the composer's
   // permission menu now prefers the provider's own copy, and the exact key set
   // is still pinned here so a later accidental add reds this criterion.
-  const EN_KEY_SET_DIGEST = '275d3cd035753166ff0336efd11fdeb5c1f0534534a13bb42b729c9db32121a9';
-  const ZH_KEY_SET_DIGEST = '0f09717f2605e2c00b728f8f07cf4ced0f8bb1602fef19d2b89e863e1bd4e414';
+  // Re-measured again on 2026-12-12 when the unified session-address surface added
+  // the shared `resident.statusBar.address*` copy/unavailable strings and the
+  // `resident.diagnostics.*` identifiers block to every locale (task
+  // gap-unified-session-address-surface); the pin still catches any later
+  // accidental add.
+  const EN_KEY_SET_DIGEST = '74ec4aa4999f32ea729b035707067910e7a599b8a6218cd973ca289b423b2072';
+  const ZH_KEY_SET_DIGEST = '19cb45acc65ae75f70ec18a13376cb58166318d019c4e5d1ceb3522779e45aa2';
   it('keeps the en and zh-CN key sets unchanged', () => {
     assert.equal(digestOf(enChat), EN_KEY_SET_DIGEST, 'en key set unchanged');
     assert.equal(digestOf(zhChat), ZH_KEY_SET_DIGEST, 'zh-CN key set unchanged');

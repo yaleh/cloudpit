@@ -114,6 +114,7 @@ const HOST_VIEW_KEYS = [
  * is always present, so the element shape does not vary by state.
  */
 const BINDING_VIEW_KEYS = [
+  'address',
   'appSessionId',
   'lastActivityAt',
   'leases',
@@ -722,6 +723,7 @@ const SESSION_VIEW_KEYS = [
   'lifecycleMode',
   'occupiedBy',
   'provider',
+  'providerSessionId',
   'reason',
   'running',
 ];

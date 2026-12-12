@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+
 import { AgyProviderAuth } from '@/modules/providers/list/agy/agy-auth.provider.js';
 import { AgyMcpProvider } from '@/modules/providers/list/agy/agy-mcp.provider.js';
 import { AgyProviderModels } from '@/modules/providers/list/agy/agy-models.provider.js';
@@ -8,6 +11,7 @@ import { AgyHostDriver, type AgyHostDriverOptions } from '@/modules/providers/li
 import { readAgyAvailableCommandsUnion } from '@/modules/providers/list/agy/host/agy-resident-state.js';
 import { AgySessionSynchronizer } from '@/modules/providers/list/agy/sessions/agy-session-synchronizer.provider.js';
 import { AgySessionsProvider } from '@/modules/providers/list/agy/sessions/agy-sessions.provider.js';
+import { resolveAgyDataRoots } from '@/modules/providers/list/agy/sessions/agy-summaries-db.js';
 import { AbstractProvider } from '@/modules/providers/shared/base/abstract.provider.js';
 import { sessionHostManager } from '@/modules/session-hosts/index.js';
 import { readConnectedClientCount } from '@/shared/ports/connected-clients.port.js';
@@ -24,12 +28,55 @@ import type {
   IProviderMcp,
   IProviderModels,
   IProviderRuntime,
+  IProviderSessionAddress,
   IProviderSessionSynchronizer,
   IProviderShell,
   IProviderSkills,
   IProviderSessions,
   IProviderTokenUsage,
 } from '@/shared/interfaces.js';
+import type { SessionAddress, SessionAddressContext } from '@/shared/types.js';
+
+/**
+ * agy's address: the conversation id its own `send_message` verb takes, valid
+ * exactly while `brain/<conversation-id>/` exists on disk.
+ *
+ * The directory — not the app session id and not the summary row — is the
+ * measured fact that agy still owns the conversation. `brainRoot` is a thunk so
+ * a criterion can point it at a temporary tree, and production re-resolves the
+ * user's home on every call rather than capturing it at module load.
+ */
+export function createAgySessionAddressStrategy(
+  brainRoot: () => string = () => resolveAgyDataRoots().brainRoot,
+): IProviderSessionAddress {
+  return {
+    resolve(context: SessionAddressContext): SessionAddress {
+      const unavailable = (reason: SessionAddress['reason']): SessionAddress => ({
+        value: null,
+        available: false,
+        reason,
+        kind: 'conversation-id',
+        lifetime: 'conversation',
+      });
+      if (!context.hostLive) {
+        return unavailable('host-not-running');
+      }
+      if (!context.providerSessionId) {
+        return unavailable('no-provider-session');
+      }
+      if (!existsSync(path.join(brainRoot(), context.providerSessionId))) {
+        return unavailable('conversation-not-found');
+      }
+      return {
+        value: context.providerSessionId,
+        available: true,
+        reason: null,
+        kind: 'conversation-id',
+        lifetime: 'conversation',
+      };
+    },
+  };
+}
 
 /**
  * The resident-only runtime face for agy.
@@ -94,6 +141,12 @@ export class AgyProvider extends AbstractProvider {
    * realtime channel the composer merges with this reading).
    */
   readonly tokenUsage: IProviderTokenUsage = new AgyTokenUsageProvider();
+
+  /**
+   * The address facet: agy's `send_message` conversation id, published only
+   * while the brain directory proves agy still owns it.
+   */
+  readonly sessionAddress: IProviderSessionAddress = createAgySessionAddressStrategy();
 
   /**
    * The commands the live ACP server advertised for its resident sessions.
