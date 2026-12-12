@@ -62,15 +62,15 @@ UI 层还有两处放大了问题：
 
 ## AC
 
-- [ ] (AC1 能力矩阵与前端镜像) `getProviderCapabilities('agy').permissionModes` 以 `bypassPermissions` 开头并包含 `acceptEdits`/`default`/`plan`，`defaultPermissionMode === 'bypassPermissions'`；`src/modules/chat-session/hooks/useChatProviderState.ts` 的 `FALLBACK_PERMISSION_MODES.agy` 同序，`resolvePermissionModeForProvider('agy','bypassPermissions') === 'bypassPermissions'`（不得回落到 `acceptEdits`）。
-- [ ] (AC2 descriptor 与卡片出口) `PROVIDER_DESCRIPTORS.agy.alwaysAllowMode === 'scope'`；前端测试用 AGY context 渲染 `PermissionRequestsBanner`，断言出现 “Always allow” 与 “Switch to Bypass Permissions and continue”，点击 Always allow 发送 `{allow:true,scope:'always'}`，quick exit 的 `selectPermissionMode` 收到 `bypassPermissions`；`none`/`remember-entry` 臂不出现这些动作。不得新增 `provider === 'agy'` 分支。
-- [ ] (AC3 bypass 正臂) `applyAgyTurnMode` 把有效 app mode 存到 resident session（请求值，或 `turn.options.permissionMode` 缺省时按能力矩阵 `defaultPermissionMode`）；`bypassPermissions` 不发未知 `session/set_mode`。`AgyPermissionBroker.decideWithoutAsking` 对 bypass session 返回 allow（`decidedBy:'bypass_mode'` + audit notification），fake ACP 的 `run_command` **0 张卡**且命令真实执行（marker 落盘）。
-- [ ] (AC4 default/acceptEdits 负臂) 同一 fake 会话：`default` 下 `run_command` 仍发 1 次 `session/request_permission`，卡片 1 张，Allow 后执行、Deny 后不执行；`acceptEdits` 下 `run_command` 仍然 1 张卡并执行（用这条把“acceptEdits 只自动批准编辑”的语义钉住，不能让它被误改成 0 卡）。
-- [ ] (AC5 无人值守臂) `connectedClientCount() === 0` 时：bypass session 的请求由 `decideWithoutAsking` 自动 allow，命令执行；default session 的请求仍走 `unattendedAction:'deny'`，记录 `permission.unattended_refused`，turn 正常结束不挂起。证明 AGY 后台常驻命令型任务可用，且 Ask 模式仍安全拒绝。
-- [ ] (AC6 session grant 臂) `default` 第一条请求弹卡；客户端发 `{allow:true,scope:'always'}`：当前请求按 allow 执行；`onSettled` 把 grant 记到该 app session；第二条同 session 请求 **0 张卡**并执行；另一个 app session 仍弹卡；session 关闭/ host 关闭后 grant 清除，不跨 session 泄漏。
-- [ ] (AC7 实时切回 default 臂) 从 `bypassPermissions` 切到 `default`（composer/下一轮，不重启 host、不调 MCP `session_reconfigure`）：下一条命令重新弹 1 张卡；再切回 bypass：下一条 0 卡。断言 host pid 不变、没有 host restart，且 `permission_mode` 状态帧在 bypass 期间报告 `bypassPermissions`（不得报告 `default`），前端 `agyPermissionModeNotice` 不出现假 mismatch。
-- [ ] (AC8 provider-aware 文案 + locale digest) `ComposerPermissionMenu` 改为 provider-aware：AGY 的 `default`/`acceptEdits`/`bypassPermissions`/`plan` 描述分别准确说明“命令也询问 / 只免编辑、命令仍询问 / 全免 / 不执行”；12 个 `src/modules/i18n/locales/*/chat.json` 都补齐 AGY 新 key，不删除既有 key；`src/modules/chat/tests/inlineQuoteChip.test.tsx:338-339` 的 en/zh-CN chat.json key-set sha256 按合并后的树重测并更新（不得放宽判据）。若最终选择 descriptor 内联文案而非新增 locale key，必须在 Evidence 说明并证明不触发 digest 变化；默认执行新增 key 路径。
-- [ ] (AC9 门与负控制) `npm run typecheck` exit 0；目标 server 测试（`agy-permission-mode`、`agy-permission-bridge`、`agy-resident-acp`、`agy-capability-and-login`）与前端测试（`sessionPermissionMode`、`permissionPromptReplay`、`agyPermissionModeNotice`、`inlineQuoteChip`）全绿；`architecture-ratchet`、`server-import-cycle-budget` 全绿；e2e `e2e/agy-permission.spec.ts` 若扩展则 exit 0；scoped suite 通过。负控制：临时删掉 `decideWithoutAsking` → AC3/AC5 红；把 descriptor 改回 `none` → AC2 红；把 `applyAgyTurnMode` 的 session 存储去掉 → AC6/AC7 红；恢复后全绿，记录变异 diff。若新增 server 测试文件，必须补 `scripts/suite-duration-baseline.tsv` 并过 AC7 覆盖率闸；不得新增 oversize 基线外文件。
+- [x] (AC1 能力矩阵与前端镜像) `getProviderCapabilities('agy').permissionModes` 以 `bypassPermissions` 开头并包含 `acceptEdits`/`default`/`plan`，`defaultPermissionMode === 'bypassPermissions'`；`src/modules/chat-session/hooks/useChatProviderState.ts` 的 `FALLBACK_PERMISSION_MODES.agy` 同序，`resolvePermissionModeForProvider('agy','bypassPermissions') === 'bypassPermissions'`（不得回落到 `acceptEdits`）。
+- [x] (AC2 descriptor 与卡片出口) `PROVIDER_DESCRIPTORS.agy.alwaysAllowMode === 'scope'`；前端测试用 AGY context 渲染 `PermissionRequestsBanner`，断言出现 “Always allow” 与 “Switch to Bypass Permissions and continue”，点击 Always allow 发送 `{allow:true,scope:'always'}`，quick exit 的 `selectPermissionMode` 收到 `bypassPermissions`；`none`/`remember-entry` 臂不出现这些动作。不得新增 `provider === 'agy'` 分支。
+- [x] (AC3 bypass 正臂) `applyAgyTurnMode` 把有效 app mode 存到 resident session（请求值，或 `turn.options.permissionMode` 缺省时按能力矩阵 `defaultPermissionMode`）；`bypassPermissions` 不发未知 `session/set_mode`。`AgyPermissionBroker.decideWithoutAsking` 对 bypass session 返回 allow（`decidedBy:'bypass_mode'` + audit notification），fake ACP 的 `run_command` **0 张卡**且命令真实执行（marker 落盘）。
+- [x] (AC4 default/acceptEdits 负臂) 同一 fake 会话：`default` 下 `run_command` 仍发 1 次 `session/request_permission`，卡片 1 张，Allow 后执行、Deny 后不执行；`acceptEdits` 下 `run_command` 仍然 1 张卡并执行（用这条把“acceptEdits 只自动批准编辑”的语义钉住，不能让它被误改成 0 卡）。
+- [x] (AC5 无人值守臂) `connectedClientCount() === 0` 时：bypass session 的请求由 `decideWithoutAsking` 自动 allow，命令执行；default session 的请求仍走 `unattendedAction:'deny'`，记录 `permission.unattended_refused`，turn 正常结束不挂起。证明 AGY 后台常驻命令型任务可用，且 Ask 模式仍安全拒绝。
+- [x] (AC6 session grant 臂) `default` 第一条请求弹卡；客户端发 `{allow:true,scope:'always'}`：当前请求按 allow 执行；`onSettled` 把 grant 记到该 app session；第二条同 session 请求 **0 张卡**并执行；另一个 app session 仍弹卡；session 关闭/ host 关闭后 grant 清除，不跨 session 泄漏。
+- [x] (AC7 实时切回 default 臂) 从 `bypassPermissions` 切到 `default`（composer/下一轮，不重启 host、不调 MCP `session_reconfigure`）：下一条命令重新弹 1 张卡；再切回 bypass：下一条 0 卡。断言 host pid 不变、没有 host restart，且 `permission_mode` 状态帧在 bypass 期间报告 `bypassPermissions`（不得报告 `default`），前端 `agyPermissionModeNotice` 不出现假 mismatch。
+- [x] (AC8 provider-aware 文案 + locale digest) `ComposerPermissionMenu` 改为 provider-aware：AGY 的 `default`/`acceptEdits`/`bypassPermissions`/`plan` 描述分别准确说明“命令也询问 / 只免编辑、命令仍询问 / 全免 / 不执行”；12 个 `src/modules/i18n/locales/*/chat.json` 都补齐 AGY 新 key，不删除既有 key；`src/modules/chat/tests/inlineQuoteChip.test.tsx:338-339` 的 en/zh-CN chat.json key-set sha256 按合并后的树重测并更新（不得放宽判据）。若最终选择 descriptor 内联文案而非新增 locale key，必须在 Evidence 说明并证明不触发 digest 变化；默认执行新增 key 路径。
+- [x] (AC9 门与负控制) `npm run typecheck` exit 0；目标 server 测试（`agy-permission-mode`、`agy-permission-bridge`、`agy-resident-acp`、`agy-capability-and-login`）与前端测试（`sessionPermissionMode`、`permissionPromptReplay`、`agyPermissionModeNotice`、`inlineQuoteChip`）全绿；`architecture-ratchet`、`server-import-cycle-budget` 全绿；e2e `e2e/agy-permission.spec.ts` 若扩展则 exit 0；scoped suite 通过。负控制：临时删掉 `decideWithoutAsking` → AC3/AC5 红；把 descriptor 改回 `none` → AC2 红；把 `applyAgyTurnMode` 的 session 存储去掉 → AC6/AC7 红；恢复后全绿，记录变异 diff。若新增 server 测试文件，必须补 `scripts/suite-duration-baseline.tsv` 并过 AC7 覆盖率闸；不得新增 oversize 基线外文件。
 
 ## DoD
 
@@ -87,7 +87,45 @@ UI 层还有两处放大了问题：
 
 ## Evidence
 
-本任务尚未执行（status: todo）。实现与验收后在此填入：ACP `session/request_permission` 计数与选项、`permission_mode` 状态帧、server/client 测试命令与 pass/fail、e2e/真实页面截图路径与读数、locale digest 旧/新值、负控制变异 diff。不得用计划、意图或 transcript 叙述替代实测证据。
+**环境**：真实 `agy --version = 1.5.29`；本 worktree `npm run build` 后用 `scripts/isolated-instance.sh start` 起隔离实例（worktree 的 `dist-server` + 真实页面，server log `tmp/iso-dod/server.log`，`resident_restore_started=0`）。真实 gateway service profile `tokyo-alpha`（`http://127.0.0.1:26510`，wire `openai`），模型 `v4.1flash`；secret 只在 child env（经 `AGY_LLM_GATEWAY_API_KEY`），未进 argv/请求体。会话由 `POST /api/providers/sessions` 以 `{model:'v4.1flash',serviceProfileId:'tokyo-alpha'}` 创建，页面显示 `v4.1flash (Tokyo Alpha)`。截图/读数在 worktree `tmp/agy-dod/`（gitignored，按要求放 tmp）。
+
+**ACP 帧读数**（`tmp/agy-dod/real-acp-readings.json`；用 shipped `AgyAcpClient` 直连真实 `agy acp`，每臂计数 `session/request_permission`）：
+- bypass（app 级；ACP 停在 `default`）：1 次 request，options `allow:allow_once,deny:reject_once`；auto-allow 后回复 `Command executed successfully (exit code 0) … AGY_ACP_BYPASS`，`stopReason=end_turn`。证明 ACP 仍然每条都问，0 张卡来自 broker 而不是 flag。
+- default：1 次 request，allow 后执行 `AGY_ACP_DEFAULT`，`end_turn`。
+- acceptEdits：`session/set_mode=accept-edits` 后仍 1 次 request，allow 后执行 `AGY_ACP_ACCEPT_EDITS`——accept-edits 只免文件编辑，命令仍询问。
+- plan：0 次 request，命令未执行，`end_turn`；模型回复 `Planning mode is active, so I have **not** run the command yet`。
+
+**真实页面六条腿**（`tmp/agy-dod/attended.mjs` + `unattended.mjs`；读数 `attended-log.json`、`L*.txt`、`L*.png`）：
+1. bypass 正臂：新 resident 会话（默认 bypass）发 `run_command` prompt，页面 **0 张审批卡**，transcript `Command executed successfully (exit code 0) … AGY_DOD_L1_BYPASS`，`cards=0 sawMarker=true executed=true`（`L1.png`）。
+2. default 负臂（同一会话）：菜单切 `Default Mode`，`run_command` 出现 **1 张卡**；Allow once 后执行 `AGY_DOD_L2_ALLOW`；再发一条并 Deny，该 `run_command` 行 error badge（截图 8），下一轮模型明确记录 `the earlier echo AGY_DOD_L2_DENY request was denied by the permission check, and I haven't retried or worked around it`（`L2a.png`/`L2b.png`）。
+3. acceptEdits 负臂：切 `Accept Edits`，`run_command` **仍然 1 张卡**，Allow once 后执行 `AGY_DOD_L3_ACCEPT`（`L3.png`）。
+4. 无人值守臂：关闭浏览器后用 ws `chat.send` 发送即断开（页面 0 connected clients）。bypass 会话：命令执行，transcript 出现 `AGY_DOD_L4_BYPASS_UNATTENDED`；default 会话：`toolResult.isError=true`、内容 `Step was canceled`、无输出，turn 正常结束、host 从 busy 回 idle。broker 的 `permission.unattended_refused` 记录由 server 单元臂 `agy-permission-bridge (d)` 钉住。
+5. session grant 臂：default 会话第一张卡点 **Always allow**（`{allow:true,scope:'always'}`），第一条执行 `AGY_DOD_L5_GRANT_ONE`；第二条同工具命令 **0 张卡**并执行 `AGY_DOD_L5_GRANT_TWO`；另开一个 default 会话仍弹 **1 张卡**（`L5.png`/`L5b.png`）。
+6. 实时切回 default：bypass → default 再发命令重新出现 **1 张卡**，再切回 bypass 下一轮 **0 张卡**；`GET /api/session-hosts` 的 host pid 前后同为 `282445`，无 host restart。`attended-log.json` 读数 `{samePid:true, bypass1Cards:0, defaultCards:1, bypass2Cards:0}`（`L6.txt`）。
+
+**菜单文案 + locale digest**：真实页面（`tmp/agy-dod/mode-menu.png`）读到
+- `Bypass Permissions Every tool, including shell commands, runs without asking, even when no page is watching.`
+- `Accept Edits Only file edits are approved automatically; shell commands still ask.`
+- `Default Mode Nothing runs automatically: every tool call asks. With no page connected, the request is refused.`
+- `Plan Mode Planning mode - no commands are executed`
+default 卡同时含 `Always allow` / `Switch to Bypass Permissions and continue` / `Allow once` / `Deny`（`card-default-actions.png`）。
+`inlineQuoteChip.test.tsx` key-set digest 旧→新：en `b65b7ead8d1fe9022d8cbbffecad22d2ecc707bf5150f7ad4fe7c4fbcac0aa6d` → `275d3cd035753166ff0336efd11fdeb5c1f0534534a13bb42b729c9db32121a9`；zh-CN `9c5d99219fdf20d483f6596fe04fb4a0221329e7dd091f99e156766a1921b5c1` → `0f09717f2605e2c00b728f8f07cf4ced0f8bb1602fef19d2b89e863e1bd4e414`（12 个 locale 均只新增 `agy.modes.*`/`agy.descriptions.*`，未删既有 key）。
+
+**机械读数**：
+- `npm run typecheck` exit 0（client + server + scripts）。
+- server 目标测试 `agy-permission-mode`、`agy-permission-bridge`、`agy-resident-acp`、`agy-capability-and-login`：`tests 36 / pass 36 / fail 0`。
+- 前端目标测试 `sessionPermissionMode`、`permissionPromptReplay`、`agyPermissionModeNotice`、`inlineQuoteChip`：`Test Files 4 passed / Tests 28 passed`。
+- `npx playwright test e2e/agy-permission.spec.ts`：`7 passed (43.4s)`（新增 bypass-default 与 Always-allow grant 两条腿；Accept Edits 腿改为“仍弹卡并执行”）。
+- `architecture-ratchet` + `server-import-cycle-budget`：`tests 22 / pass 22 / fail 0`（driver 958 行 ≤ 基线；新增 `agy-permission-modes.ts` 为零依赖 leaf，`agy/host ↔ services` 目录环未闭合）；`frontend-import-cycle-budget` `15/15`。
+
+**负控制（实跑后恢复）**：
+- 让 `decideWithoutAsking` 始终 `return null`：bridge (h)(i)(j)(k) + mode AC3-bypass + AC7-live-switch 红（`pass 15 / fail 6`）。
+- descriptor 改回 `alwaysAllowMode:'none'`：`permissionPromptReplay` 的 AGY 腿红（`1 failed / 11 passed`）。
+- 去掉 `applyAgyTurnMode` 的 `session.permissionMode` 写入：bridge (h)(i)(j) 与 mode AC3-bypass/AC7-live-switch 红；恢复后 36/36 全绿。
+
+## ADR-007
+
+该轴仍暗,理由:本任务只改 agy 权限姿态与 broker 会话授权，未新增依赖环（architecture-ratchet 与 server-import-cycle-budget violations=0），不产生 L_D/L_G 结构读数。
 
 ## Touches
 
@@ -97,11 +135,14 @@ UI 层还有两处放大了问题：
 - server/modules/providers/list/agy/host/agy-host-driver.provider.ts
 - server/modules/providers/list/agy/host/agy-turn-settings.ts
 - server/modules/providers/list/agy/host/agy-resident-state.ts
+- server/modules/providers/list/agy/host/agy-resident-launch.ts
+- server/modules/providers/list/agy/host/agy-permission-modes.ts (new)
 - server/modules/providers/tests/agy-permission-mode.test.ts
 - server/modules/providers/tests/agy-permission-bridge.test.ts
 - server/modules/providers/tests/agy-resident-acp.test.ts
 - server/modules/providers/tests/agy-capability-and-login.test.ts
 - server/modules/providers/tests/helpers/fake-agy-executable.ts
+- server/modules/providers/tests/fixtures/fake-agy.mjs
 - src/shared/constants.ts
 - src/modules/chat-session/hooks/useChatProviderState.ts
 - src/modules/chat-composer/composer/menus/ComposerPermissionMenu.tsx
@@ -123,5 +164,6 @@ UI 层还有两处放大了问题：
 - src/modules/i18n/locales/zh-CN/chat.json
 - src/modules/i18n/locales/zh-TW/chat.json
 - e2e/agy-permission.spec.ts
+- e2e/support/agy-fake-acp.mjs
 - scripts/suite-duration-baseline.tsv
 - docs/proposals/agy-provider-integration.md
