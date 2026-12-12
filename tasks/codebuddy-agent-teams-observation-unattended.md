@@ -118,7 +118,9 @@ raw frames 与 probe 脚本已复制到仓库外 `/data/home/yale/work/cb-agent-
 
 拆分任务 id：`codebuddy-agent-teams-process-wake-unattended`。
 
-**续做核验（2026-12-12，实机臂勾选依据）** — 工作树 HEAD 包含 `a4cd64b06` / `3a255ea9a` / `0d95847a3` / `5fe3143a1`；`codebuddy-agent-teams.test.ts` 复跑 17/17 pass。raw frames 仍在：`tmp/real-team/frames.jsonl`（pid 315878，`team_created`/`member_status_change` worker+blue+parentToolCallId/`memberEvent`×25/`teammate-message`/`agentPhase=idle`；member 帧均在 `PROMPT_RESULT` 之前，即 lead 在飞 turn 内）；`tmp/real-wake4/frames.jsonl`（`TURN1_RESULT` → `team_idle` → `PROBE_DONE waitedMs=120008`，其间 0 帧）；capability row `teamObservation: true` / `teamUnattendedWake: false`。该轴仍暗,理由:本任务只改 codebuddy provider 的 team 帧消费，不改变 archguard 设计轴或循环读数。
+**续做核验（2026-12-12，实机臂勾选依据）** — 工作树 HEAD 包含 `a4cd64b06` / `3a255ea9a` / `0d95847a3` / `5fe3143a1`；`codebuddy-agent-teams.test.ts` 复跑 17/17 pass。raw frames 仍在：`tmp/real-team/frames.jsonl`（pid 315878，`team_created`/`member_status_change` worker+blue+parentToolCallId/`memberEvent`×25/`teammate-message`/`agentPhase=idle`；member 帧均在 `PROMPT_RESULT` 之前，即 lead 在飞 turn 内）；`tmp/real-wake4/frames.jsonl`（`TURN1_RESULT` → `team_idle` → `PROBE_DONE waitedMs=120008`，其间 0 帧）；capability row `teamObservation: true` / `teamUnattendedWake: false`。
+
+该轴仍暗,理由:本任务只改 codebuddy provider 的 team 帧消费，不改变 archguard 设计轴或循环读数。
 
 ## Touches
 
