@@ -546,14 +546,19 @@ test.describe('transcript prefetch before the edge', () => {
     // arming the proximity prefetch before the press.
     await page.setViewportSize(VIEWPORT_NO_OLDER);
     await page.waitForTimeout(300);
-    await page.evaluate(() => {
-      const state = (window as unknown as { __historyRequests?: { requests: unknown[] } }).__historyRequests;
-      if (state) state.requests.length = 0;
-    });
     await openSeededSession(page, {
       name: FOLLOW_SESSION_NAME,
       projectName: FOLLOW_PROJECT_NAME,
       sessionId: FOLLOW_SESSION_ID,
+    });
+    // Clear only after the long session's pane is gone: resizing to the taller
+    // viewport puts its pane inside the prefetch band, and a throttled scroll
+    // report can still ask for one last page a few hundred milliseconds later.
+    // That request belongs to the previous conversation, not to the press under
+    // test, and the follow pane has no scrollbar to arm one of its own.
+    await page.evaluate(() => {
+      const state = (window as unknown as { __historyRequests?: { requests: unknown[] } }).__historyRequests;
+      if (state) state.requests.length = 0;
     });
 
     const followControl = page.getByRole('button', { name: LOAD_EARLIER });
@@ -567,10 +572,88 @@ test.describe('transcript prefetch before the edge', () => {
       await page.waitForTimeout(100);
       followRequests = await readOlderPageRequests(page);
     }
+    console.log(`follow older-page readings ${JSON.stringify(followRequests.map((request) => ({ offset: request.offset, limit: request.limit, scrollTop: Math.round(request.scrollTop), rows: request.rows })))}`);
     expect(followRequests.length, 'the press must load the remaining older page').toBe(1);
     await expect(
       followControl,
       'with no older page left, the control must be absent',
     ).toHaveCount(0, { timeout: 20_000 });
+  });
+
+  // The unification's own criterion: whatever state the transcript is in, the
+  // top of the pane carries exactly one older-history surface, and its marker —
+  // not its button copy — says which state that is. The `page` arm is a first
+  // page with a network older page left; the `local` arm is the same session
+  // after `Load all messages` read the rest of the transcript into the store, so
+  // every row is held and only the drawn window is narrower. `Show earlier` must
+  // widen that window without a network read, and `Show all` must settle the
+  // marker at `exhausted` with no second control anywhere.
+  test('one older history control: page mode and local mode each draw exactly one', async ({ page }) => {
+    // The tall viewport keeps the first page from raising a scroll report, so
+    // the bar sits at a stable scrollTop 0 and the evidence shot is taken from
+    // the settled `page` controls rather than from a scroll-armed loading state.
+    await page.setViewportSize(VIEWPORT_SHORT);
+    await ensureSignedIn(page);
+    await openSeededSession(page);
+
+    const marker = page.locator('[data-older-history]');
+    await expect(marker, 'the transcript must publish exactly one older-history marker').toHaveCount(1);
+    await expect(marker, 'a first page with a server-side older page is `page`').toHaveAttribute(
+      'data-older-history',
+      'page',
+    );
+
+    const loadEarlier = page.getByRole('button', { name: LOAD_EARLIER });
+    const loadAll = page.getByRole('button', { name: /Load all messages/ });
+    await expect(loadEarlier, 'page mode must offer the network page control').toBeVisible({ timeout: 15_000 });
+    await expect(loadAll, 'page mode must offer the whole-transcript read').toBeVisible();
+    await expect(loadAll, 'there must be exactly one Load all surface').toHaveCount(1);
+    await expect(
+      page.getByText(/Showing last \d+ messages/),
+      'the legacy `Showing last N messages (M total)` row must be gone',
+    ).toHaveCount(0);
+    // The tall viewport leaves the first page un-scrollable, so the bar is on
+    // screen without a scroll report and no proximity read is armed.
+    await marker.screenshot({ path: 'docs/evidence/older-history-bar/page.png' });
+
+    await loadAll.click();
+    await expect(
+      marker,
+      'with every row held but only the drawn window narrower, the state is `local`',
+    ).toHaveAttribute('data-older-history', 'local', { timeout: 90_000 });
+    await expect(marker).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Show earlier messages' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Show all messages' })).toBeVisible();
+    await expect(page.getByRole('button', { name: LOAD_EARLIER }), 'local mode must not offer a network read').toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Load all messages/ }), 'local mode must not offer Load all again').toHaveCount(0);
+    // No older page remains, so bringing the bar into view cannot arm a read.
+    await page.locator('.chat-messages-pane').evaluate((pane) => {
+      (pane as HTMLElement).scrollTop = 0;
+    });
+    await expect(marker, 'the settled local bar is still the state after the scroll').toHaveAttribute(
+      'data-older-history',
+      'local',
+    );
+    await marker.screenshot({ path: 'docs/evidence/older-history-bar/local.png' });
+
+    await page.evaluate(installHistoryRequestRecorder);
+    await page.getByRole('button', { name: 'Show earlier messages' }).click();
+    await page.waitForTimeout(400);
+    expect(
+      (await readHistoryRequests(page)).length,
+      'Show earlier must widen the drawn window from rows already held — no history request',
+    ).toBe(0);
+    expect(await marker.getAttribute('data-older-history'), 'a widening press is still `local`').toBe('local');
+
+    await page.getByRole('button', { name: 'Show all messages' }).click();
+    await expect(
+      marker,
+      'with every held row drawn, nothing older is left — and the marker reads it',
+    ).toHaveAttribute('data-older-history', 'exhausted');
+    await expect(marker, 'there is still exactly one control surface').toHaveCount(1);
+    expect(
+      await page.locator('[data-older-history] button').count(),
+      'the exhausted bar must offer no older-history action',
+    ).toBe(0);
   });
 });

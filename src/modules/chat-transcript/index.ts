@@ -62,7 +62,6 @@ export { parseToolPayload } from '@/modules/chat-transcript/utils/transcript';
 export { readCaretQuery } from '@/modules/chat-transcript/utils/transcript';
 export { replyItemLabel } from '@/modules/chat-transcript/utils/transcript';
 export { resolveReplyReference } from '@/modules/chat-transcript/utils/transcript';
-export { resolveSearchWindowSize } from '@/modules/chat-transcript/utils/transcript';
 export { rowAtAbove } from '@/modules/chat-transcript/utils/transcript';
 export { shouldUpdateEstimate } from '@/modules/chat-transcript/utils/transcript';
 export { setTranscriptSelection } from '@/modules/chat-transcript/utils/transcript';

@@ -232,16 +232,15 @@ function ChatInterface({
     liveFrame,
     setLiveFrame,
     authoritativeReading,
-    visibleMessageCount,
     visibleMessages,
-    loadEarlierMessages,
+    showEarlierMessages,
+    showAllMessages,
     loadOlderPage,
     loadAllMessages,
     loadFullTranscript,
     allMessagesLoaded,
     isLoadingAllMessages,
     loadAllJustFinished,
-    showLoadAllOverlay,
     createDiff,
     scrollContainerRef,
     scrollContentRef,
@@ -1487,15 +1486,14 @@ function ChatInterface({
             hasMoreMessages={hasMoreMessages}
             totalMessages={totalMessages}
             sessionMessagesCount={chatMessages.length}
-            visibleMessageCount={visibleMessageCount}
             visibleMessages={visibleMessages}
-            loadEarlierMessages={loadEarlierMessages}
             onLoadOlderPage={loadOlderPage}
+            onShowEarlierMessages={showEarlierMessages}
+            onShowAllMessages={showAllMessages}
             loadAllMessages={loadAllMessages}
             allMessagesLoaded={allMessagesLoaded}
             isLoadingAllMessages={isLoadingAllMessages}
             loadAllJustFinished={loadAllJustFinished}
-            showLoadAllOverlay={showLoadAllOverlay}
             createDiff={createDiff}
             onFileOpen={onFileOpen}
             onShowSettings={onShowSettings}

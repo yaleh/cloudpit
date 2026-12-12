@@ -9,7 +9,7 @@ import type { ChatMessage,
   ProviderModelActions,
   ProviderModelsDefinition,
   SessionActivity } from '@/shared/types';
-import { RESIDENT_PENDING_MESSAGE_TYPE, UNATTENDED_TURN_MESSAGE_TYPE, resolveTranscriptScrollDirection } from '@/modules/chat-session';
+import { RESIDENT_PENDING_MESSAGE_TYPE, UNATTENDED_TURN_MESSAGE_TYPE, resolveTranscriptScrollDirection, selectOlderHistory } from '@/modules/chat-session';
 import { getIntrinsicMessageKey, messageAnchorId } from '@/modules/chat-transcript';
 import { groupWorkSegments, isWorkSegment } from '@/modules/chat-transcript';
 import { findSearchTargetIndex } from '@/modules/chat-transcript';
@@ -26,7 +26,7 @@ import PendingResidentMessage from '@/modules/chat/transcript/PendingResidentMes
 import ProviderSelectionEmptyState from '@/modules/chat/transcript/ProviderSelectionEmptyState';
 import type { NextTaskBannerComponent } from '@/modules/chat/transcript/ProviderSelectionEmptyState';
 import WorkSegmentRecord from '@/modules/chat/transcript/WorkSegmentRecord';
-import LoadAllMessagesOverlay from '@/modules/chat/transcript/LoadAllMessagesOverlay';
+import OlderHistoryBar from '@/modules/chat/transcript/OlderHistoryBar';
 import { TranscriptSelectionAction } from '@/modules/chat/transcript/TranscriptSelectionAction';
 import { ActivityIndicator } from '@/modules/chat-support';
 
@@ -141,6 +141,13 @@ function useTranscriptPxPerMessage(scrollContainerRef: RefObject<HTMLDivElement>
  */
 const noopResidentToggle = () => {};
 
+/**
+ * The default for the bar's local widening controls, for a render that supplies
+ * no session wiring (a standalone render, or a props fixture). Stable so the bar
+ * is not handed a fresh function on every commit; the controls draw either way.
+ */
+const noopShowEarlier = () => {};
+
 type ChatMessagesPaneProps = {
   scrollContainerRef: RefObject<HTMLDivElement>;
   /**
@@ -220,21 +227,20 @@ type ChatMessagesPaneProps = {
   hasMoreMessages: boolean;
   totalMessages: number;
   sessionMessagesCount: number;
-  visibleMessageCount: number;
   visibleMessages: ChatMessage[];
-  loadEarlierMessages: () => void;
   /**
    * Loads one older page through the session layer's guarded dispatcher — the
-   * same entry the direction gestures use. The explicit Load Earlier control
-   * calls it; a standalone render that omits it falls back to widening the
-   * render window, which is all a caller outside the session can do.
+   * same entry the direction gestures use. The bar's explicit control calls it.
    */
   onLoadOlderPage?: () => void;
+  /** Widens the drawn window over rows the client already holds; no I/O. */
+  onShowEarlierMessages?: () => void;
+  /** Draws every client-held row; no I/O. */
+  onShowAllMessages?: () => void;
   loadAllMessages: () => void;
   allMessagesLoaded: boolean;
   isLoadingAllMessages: boolean;
   loadAllJustFinished: boolean;
-  showLoadAllOverlay: boolean;
   createDiff: any;
   onFileOpen?: (filePath: string, diffInfo?: unknown) => void;
   onShowSettings?: () => void;
@@ -308,15 +314,14 @@ function ChatMessagesPane({
   hasMoreMessages,
   totalMessages,
   sessionMessagesCount,
-  visibleMessageCount,
   visibleMessages,
-  loadEarlierMessages,
   onLoadOlderPage,
+  onShowEarlierMessages,
+  onShowAllMessages,
   loadAllMessages,
   allMessagesLoaded,
   isLoadingAllMessages,
   loadAllJustFinished,
-  showLoadAllOverlay,
   createDiff,
   onWithdrawResidentCommand,
   onEditMessage,
@@ -456,18 +461,30 @@ function ChatMessagesPane({
   }, []);
 
   /**
-   * The explicit older-page control. In the app this is the session layer's
-   * guarded dispatcher, so a press while a page is in flight is a no-op and a
-   * press loads exactly one page; the fallback keeps a standalone render (and
-   * the legacy non-paginated view) widening its window instead of doing nothing.
+   * The older-history reading for this render: one selector over the store's
+   * pagination flags and the two counts (held rows, drawn rows). The bar is the
+   * only surface that renders it, and it renders it once.
    */
-  const handleLoadOlderPage = useCallback(() => {
-    if (onLoadOlderPage) {
-      onLoadOlderPage();
-    } else {
-      loadEarlierMessages();
-    }
-  }, [loadEarlierMessages, onLoadOlderPage]);
+  const olderHistory = useMemo(
+    () => selectOlderHistory({
+      isLoadingMoreMessages,
+      isLoadingAllMessages,
+      hasMoreMessages,
+      allMessagesLoaded,
+      heldMessageCount: sessionMessagesCount,
+      drawnMessageCount: visibleMessages.length,
+      totalMessages,
+    }),
+    [
+      allMessagesLoaded,
+      hasMoreMessages,
+      isLoadingAllMessages,
+      isLoadingMoreMessages,
+      sessionMessagesCount,
+      totalMessages,
+      visibleMessages.length,
+    ],
+  );
 
   /**
    * The pane's own gesture gate for the pager entry. A first page too short to
@@ -663,63 +680,19 @@ function ChatMessagesPane({
           />
         ) : (
           <>
-            {/* Loading indicator for older messages (hide when load-all is active) */}
-            {isLoadingMoreMessages && !isLoadingAllMessages && !allMessagesLoaded && (
-              <div className="py-3 text-center text-gray-500 dark:text-gray-400">
-                <div className="flex items-center justify-center space-x-2">
-                  <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-gray-400" />
-                  <p className="text-sm">{t('session.loading.olderMessages')}</p>
-                </div>
-              </div>
-            )}
-
-            {/* The explicit way to reach older rows. Always present while an
-                older page exists — including on a first page too short to
-                scroll natively, where no gesture can move the pane — and gone
-                once the store says there is nothing older. Disabled while a
-                page is already in flight so a press cannot queue a second. */}
-            {hasMoreMessages && !allMessagesLoaded && (
-              <div data-has-older-page="true" className="border-b border-gray-200 py-2 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
-                {totalMessages > 0 && !isLoadingMoreMessages && (
-                  <span>
-                    {t('session.messages.showingOf', { shown: sessionMessagesCount, total: totalMessages })}{' '}
-                  </span>
-                )}
-                <button
-                  type="button"
-                  onClick={handleLoadOlderPage}
-                  disabled={isLoadingMoreMessages || isLoadingAllMessages}
-                  className="text-blue-600 underline hover:text-blue-700 disabled:cursor-wait disabled:opacity-60 dark:text-blue-400 dark:hover:text-blue-300"
-                >
-                  {t('session.messages.loadEarlier')}
-                </button>
-              </div>
-            )}
-
-            <LoadAllMessagesOverlay
-              showLoadAllOverlay={showLoadAllOverlay}
+            {/* The single older-history surface. Its state (loading / page /
+                local / exhausted) comes from the one selector, and it is the
+                only thing at the top of the transcript that offers older
+                rows — there is no second row, pill or overlay. */}
+            <OlderHistoryBar
+              olderHistory={olderHistory}
               isLoadingAllMessages={isLoadingAllMessages}
               loadAllJustFinished={loadAllJustFinished}
-              totalMessages={totalMessages}
+              onLoadOlderPage={onLoadOlderPage}
               onLoadAllMessages={loadAllMessages}
+              onShowEarlier={onShowEarlierMessages ?? noopShowEarlier}
+              onShowAll={onShowAllMessages ?? noopShowEarlier}
             />
-
-            {/* Legacy message count indicator (for non-paginated view) */}
-            {!hasMoreMessages && chatMessages.length > visibleMessageCount && (
-              <div className="border-b border-gray-200 py-2 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
-                {t('session.messages.showingLast', { count: visibleMessageCount, total: chatMessages.length })} |
-                <button className="ml-1 text-blue-600 underline hover:text-blue-700" onClick={loadEarlierMessages}>
-                  {t('session.messages.loadEarlier')}
-                </button>
-                {' | '}
-                <button
-                  className="text-blue-600 underline hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
-                  onClick={loadAllMessages}
-                >
-                  {t('session.messages.loadAll')}
-                </button>
-              </div>
-            )}
 
             {groupedVisibleMessages.map((item, index) => {
               // Rows near the tail mount their content on first commit so the

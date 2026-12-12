@@ -1,0 +1,184 @@
+import assert from 'node:assert/strict';
+
+import { render } from '@testing-library/react';
+import i18next from 'i18next';
+import React from 'react';
+import { initReactI18next } from 'react-i18next';
+import { describe, it } from 'vitest';
+
+import OlderHistoryBar from '@/modules/chat/transcript/OlderHistoryBar';
+import { selectOlderHistory } from '@/modules/chat-session';
+import type { OlderHistoryInput } from '@/modules/chat-session';
+import enChat from '@/modules/i18n/locales/en/chat.json';
+
+/**
+ * One older-history control, one four-state reading.
+ *
+ * The transcript used to answer "is there older history, and how do I reach it"
+ * three ways: a paginated store row, a legacy two-link row that widened a
+ * second render window (a local message counter), and a 2.5 s blue `Load all`
+ * pill. The window they read could disagree with the store — pagination grew a
+ * counter while a live refresh replaced the rows under it — and the top of the
+ * transcript then offered different controls from one moment to the next.
+ *
+ * This file pins the unified answer:
+ * - the state table (`loading` / `page` / `local` / `exhausted`) with its
+ *   precedence — loading first, then a network page, then a drawn window
+ *   narrower than the held rows, else exhausted — and exactly one state at a
+ *   time;
+ * - `shown <= total`, including the observed realtime-over-total case where 355
+ *   client rows sit against 314 persisted ones (never `Showing 355 of 314`);
+ * - the vocabulary split: `Load earlier` / `Load all` in `page`, `Show earlier`
+ *   / `Show all` in `local`, and nothing to press in `exhausted`;
+ * - the marker: `[data-older-history]` renders once and always carries the
+ *   state, so the AC-110 e2e reading does not depend on button copy.
+ */
+
+await i18next.use(initReactI18next).init({
+  lng: 'en',
+  fallbackLng: 'en',
+  ns: ['chat'],
+  defaultNS: 'chat',
+  resources: { en: { chat: enChat } },
+  interpolation: { escapeValue: false },
+  react: { useSuspense: false },
+});
+
+const base: OlderHistoryInput = {
+  isLoadingMoreMessages: false,
+  isLoadingAllMessages: false,
+  hasMoreMessages: false,
+  allMessagesLoaded: false,
+  heldMessageCount: 20,
+  drawnMessageCount: 20,
+  totalMessages: 4800,
+};
+
+const stateOf = (overrides: Partial<OlderHistoryInput>) => selectOlderHistory({ ...base, ...overrides }).state;
+
+const renderBar = (overrides: Partial<OlderHistoryInput> = {}) =>
+  render(
+    <OlderHistoryBar
+      olderHistory={selectOlderHistory({ ...base, ...overrides })}
+      isLoadingAllMessages={Boolean(overrides.isLoadingAllMessages)}
+      loadAllJustFinished={false}
+      onLoadOlderPage={() => undefined}
+      onLoadAllMessages={() => undefined}
+      onShowEarlier={() => undefined}
+      onShowAll={() => undefined}
+    />,
+  );
+
+/** Every `[data-older-history]` marker in the document, as their state values. */
+const markersOf = (view: { container: HTMLElement }): string[] =>
+  Array.from(view.container.querySelectorAll<HTMLElement>('[data-older-history]'))
+    .map((marker) => marker.getAttribute('data-older-history') ?? 'missing');
+
+const textOf = (view: { container: HTMLElement }): string =>
+  (view.container.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+describe('the older-history selector is one four-state reading', () => {
+  it('(a) loading wins over every settled state, including a pending older page', () => {
+    assert.equal(stateOf({ isLoadingMoreMessages: true }), 'loading');
+    assert.equal(stateOf({ isLoadingMoreMessages: true, hasMoreMessages: true }), 'loading');
+    assert.equal(
+      stateOf({ isLoadingMoreMessages: true, heldMessageCount: 4800, drawnMessageCount: 100 }),
+      'loading',
+      'a page in flight must not be reported as a local widening',
+    );
+    assert.equal(stateOf({ isLoadingAllMessages: true, hasMoreMessages: true }), 'loading');
+  });
+
+  it('(b) page is a network older page; local is held rows beyond the drawn window', () => {
+    assert.equal(stateOf({ hasMoreMessages: true, heldMessageCount: 20, drawnMessageCount: 20 }), 'page');
+    assert.equal(
+      stateOf({ hasMoreMessages: false, heldMessageCount: 4800, drawnMessageCount: 100 }),
+      'local',
+      'every row is held, only the drawn window is narrower',
+    );
+    assert.equal(
+      stateOf({ hasMoreMessages: false, heldMessageCount: 4800, drawnMessageCount: 4800 }),
+      'exhausted',
+    );
+    assert.equal(
+      stateOf({ hasMoreMessages: true, allMessagesLoaded: true }),
+      'exhausted',
+      'a fully read store cannot still offer a network page',
+    );
+  });
+
+  it('(c) exactly one state wins', () => {
+    const states = new Set([
+      stateOf({}),
+      stateOf({ hasMoreMessages: true }),
+      stateOf({ heldMessageCount: 4800, drawnMessageCount: 100 }),
+      stateOf({ isLoadingMoreMessages: true }),
+    ]);
+    assert.deepEqual([...states].sort(), ['exhausted', 'loading', 'local', 'page']);
+  });
+
+  it('(d) shown never exceeds total — the realtime-over-total fixture (355 rows / 314 persisted)', () => {
+    const reading = selectOlderHistory({
+      ...base,
+      heldMessageCount: 355,
+      drawnMessageCount: 355,
+      totalMessages: 314,
+      hasMoreMessages: true,
+    });
+    assert.equal(reading.state, 'page', 'the extra live rows must not invent a local window');
+    assert.equal(reading.shown, 314, 'shown clamps to the persisted total');
+    assert.equal(reading.total, 314);
+    assert.equal(reading.remaining, 0);
+
+    const view = renderBar({ heldMessageCount: 355, drawnMessageCount: 355, totalMessages: 314, hasMoreMessages: true });
+    const text = textOf(view);
+    assert.ok(!text.includes('355 of 314'), `the bar must never render a count above its total: ${text}`);
+    assert.ok(text.includes('314 of 314'), `the clamped count must still be readable: ${text}`);
+  });
+
+  it('(e) no total reading falls back to the held count', () => {
+    const reading = selectOlderHistory({ ...base, totalMessages: 0, heldMessageCount: 120, drawnMessageCount: 120 });
+    assert.equal(reading.total, 120);
+    assert.equal(reading.shown, 120);
+  });
+});
+
+describe('the older-history bar is the only surface that renders the reading', () => {
+  it('(f) page mode offers Load earlier + Load all, never two of either', () => {
+    const view = renderBar({ hasMoreMessages: true, heldMessageCount: 20, drawnMessageCount: 20 });
+    assert.deepEqual(markersOf(view), ['page'], 'exactly one marker');
+    const buttons = Array.from(view.container.querySelectorAll('button')).map((button) => button.textContent ?? '');
+    assert.deepEqual(buttons, ['Load earlier messages', 'Load all messages (4800)']);
+    assert.ok(!textOf(view).includes('Showing last'), 'the legacy two-link row must be gone');
+    // The legacy row's doubled separator is gone: the bar uses a laid-out gap,
+    // never two pipe characters in the copy.
+    assert.ok(!new RegExp('[|] [|]').test(textOf(view)), 'there must be no literal separator pair');
+  });
+
+  it('(g) local mode offers Show earlier + Show all and performs no network wording', () => {
+    const view = renderBar({ hasMoreMessages: false, heldMessageCount: 4800, drawnMessageCount: 100 });
+    assert.deepEqual(markersOf(view), ['local'], 'exactly one marker');
+    const buttons = Array.from(view.container.querySelectorAll('button')).map((button) => button.textContent ?? '');
+    assert.deepEqual(buttons, ['Show earlier messages', 'Show all messages']);
+    assert.ok(textOf(view).includes('Showing 100 of 4800 messages'), textOf(view));
+  });
+
+  it('(h) loading draws no control to press twice', () => {
+    const view = renderBar({ isLoadingMoreMessages: true, hasMoreMessages: true });
+    assert.deepEqual(markersOf(view), ['loading']);
+    assert.equal(view.container.querySelectorAll('button').length, 0);
+  });
+
+  it('(i) exhausted keeps the marker but offers nothing', () => {
+    const view = renderBar({ hasMoreMessages: false, heldMessageCount: 48, drawnMessageCount: 48 });
+    assert.deepEqual(markersOf(view), ['exhausted'], 'the instrument still reads "nothing older"');
+    assert.equal(view.container.querySelectorAll('button').length, 0);
+  });
+
+  it('(j) a realtime row beyond the persisted total keeps page/local truthful and clamped', () => {
+    const view = renderBar({ hasMoreMessages: false, allMessagesLoaded: true, heldMessageCount: 355, drawnMessageCount: 100, totalMessages: 314 });
+    assert.deepEqual(markersOf(view), ['local']);
+    assert.ok(!textOf(view).includes('355 of 314'), textOf(view));
+    assert.ok(textOf(view).includes('Showing 100 of 314 messages'), textOf(view));
+  });
+});

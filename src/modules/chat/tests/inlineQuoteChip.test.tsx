@@ -345,8 +345,12 @@ describe('locale key sets', () => {
   // `resident.diagnostics.*` identifiers block to every locale (task
   // gap-unified-session-address-surface); the pin still catches any later
   // accidental add.
-  const EN_KEY_SET_DIGEST = '74ec4aa4999f32ea729b035707067910e7a599b8a6218cd973ca289b423b2072';
-  const ZH_KEY_SET_DIGEST = '19cb45acc65ae75f70ec18a13376cb58166318d019c4e5d1ceb3522779e45aa2';
+  // Re-measured again on 2026-12-12 when the older-history bar replaced the
+  // legacy last-N / scroll-to-load copy with `showEarlier` / `showAll` in every
+  // locale (task gap-older-history-bar-unification); the pin still catches any
+  // later accidental add.
+  const EN_KEY_SET_DIGEST = '2713f264418e8ff718149b0949065abd731523553dfa8a47f9463c527cee7e4c';
+  const ZH_KEY_SET_DIGEST = '43f66db8341a7cf29299f2a362c17b47d44c046aaf0e2f9c6f1104c92dab3ad0';
   it('keeps the en and zh-CN key sets unchanged', () => {
     assert.equal(digestOf(enChat), EN_KEY_SET_DIGEST, 'en key set unchanged');
     assert.equal(digestOf(zhChat), ZH_KEY_SET_DIGEST, 'zh-CN key set unchanged');

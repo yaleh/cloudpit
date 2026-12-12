@@ -62,6 +62,8 @@ export { applyDerivedSendFailure } from '@/modules/chat-session/hooks/useChatMes
 export { applyTurnInterruptedToTranscript } from '@/modules/chat-session/utils/session/turnInterruptedRows';
 export { planLatestPageBridge } from '@/modules/chat-session/utils/session/sessionMessagePagination';
 export { planOlderPagePrefetch } from '@/modules/chat-session/utils/session/sessionMessagePagination';
+export type { OlderHistoryInput, OlderHistoryReading, OlderHistoryState } from '@/modules/chat-session/utils/session/olderHistoryState';
+export { selectOlderHistory } from '@/modules/chat-session/utils/session/olderHistoryState';
 export { previewOf } from '@/modules/chat-session/hooks/sessionOutline';
 export { projectInputOutline } from '@/modules/chat-session/hooks/sessionOutline';
 export { resolveTranscriptScrollDirection } from '@/modules/chat-session/utils/session/sessionMessagePagination';

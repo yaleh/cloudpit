@@ -13,7 +13,6 @@ import { applyTurnInterruptedToTranscript } from '@/modules/chat-session/utils/s
 import { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/tokenUsageFreshness';
 
 import { createCachedDiffCalculator } from '@/modules/chat-transcript';
-import { resolveSearchWindowSize } from '@/modules/chat-transcript';
 import {
   applyDerivedSendFailure,
   collapseMonitorEventRows,
@@ -21,10 +20,19 @@ import {
 } from '@/modules/chat-session/hooks/useChatMessages';
 import type { SearchTarget } from '@/modules/chat-transcript';
 import { readSelectedProvider } from '@/shared/settings/selectedProvider';
-const INITIAL_VISIBLE_MESSAGES = 100;
 
-/** Messages kept below a search hit so it lands mid-viewport rather than at the edge. */
-const SEARCH_TARGET_CONTEXT_MESSAGES = 20;
+/**
+ * How many of the held rows the transcript draws on the first pass.
+ *
+ * The store window is the one thing that decides what is *held*; this bound only
+ * decides how much of it is *drawn*. It keeps a fully loaded long session from
+ * painting thousands of rows at once, and it is what the bar's `local` state
+ * offers to widen without a network read.
+ */
+const INITIAL_DRAWN_MESSAGES = 100;
+
+/** How many held rows one "Show earlier messages" press adds to the drawn window. */
+const DRAWN_MESSAGES_STEP = 100;
 
 /**
  * How many messages are loaded on each side of a jump target.
@@ -140,13 +148,11 @@ export function useChatSessionState({
   // Live frame → composer counter; authoritative reading → `/cost`.
   const [liveFrame, setLiveFrame] = useState<Record<string, unknown> | null>(null);
   const [authoritativeReading, setAuthoritativeReading] = useState<Record<string, unknown> | null>(null);
-  const [visibleMessageCount, setVisibleMessageCount] = useState(INITIAL_VISIBLE_MESSAGES);
+  const [drawnMessageCount, setDrawnMessageCount] = useState(INITIAL_DRAWN_MESSAGES);
   const [allMessagesLoaded, setAllMessagesLoaded] = useState(false);
   const [isLoadingAllMessages, setIsLoadingAllMessages] = useState(false);
   const [loadAllJustFinished, setLoadAllJustFinished] = useState(false);
-  const [showLoadAllOverlay, setShowLoadAllOverlay] = useState(false);
 
-  const wasNearTopRef = useRef(false);
   const isLoadingMoreRef = useRef(false);
   /** Guards the detached-window's own newer-page read, the mirror of `isLoadingMoreRef`. */
   const isLoadingNewerRef = useRef(false);
@@ -160,7 +166,6 @@ export function useChatSessionState({
   const topLoadLockRef = useRef<number | null>(null);
   const messagesOffsetRef = useRef(0);
   const loadAllFinishedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const loadAllOverlayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastLoadedSessionKeyRef = useRef<string | null>(null);
   /**
    * The session key whose first page this hook has requested but not yet seen
@@ -220,23 +225,17 @@ export function useChatSessionState({
     setTotalMessages(0);
     
     setLiveFrame(null); setAuthoritativeReading(null);
-    setVisibleMessageCount(INITIAL_VISIBLE_MESSAGES);
+    setDrawnMessageCount(INITIAL_DRAWN_MESSAGES);
     setAllMessagesLoaded(false);
     allMessagesLoadedRef.current = false;
     setIsLoadingAllMessages(false);
     setLoadAllJustFinished(false);
-    setShowLoadAllOverlay(false);
-    wasNearTopRef.current = false;
     topLoadLockRef.current = null;
     // The viewport claim, the pending restore and the first settle are the
     // controller's; a New Session click drops them exactly like a session change.
     resetViewport();
     lastLoadedSessionKeyRef.current = null;
 
-    if (loadAllOverlayTimerRef.current) {
-      clearTimeout(loadAllOverlayTimerRef.current);
-      loadAllOverlayTimerRef.current = null;
-    }
     if (loadAllFinishedTimerRef.current) {
       clearTimeout(loadAllFinishedTimerRef.current);
       loadAllFinishedTimerRef.current = null;
@@ -574,7 +573,7 @@ export function useChatSessionState({
             messagesOffsetRef.current = after.offset;
           }
           armRestore(windowRestore);
-          setVisibleMessageCount((prev) => prev + OLDER_MESSAGES_PAGE_SIZE);
+          setDrawnMessageCount((prev) => prev + OLDER_MESSAGES_PAGE_SIZE);
           return true;
         } finally {
           isLoadingMoreRef.current = false;
@@ -609,25 +608,15 @@ export function useChatSessionState({
           if (!slot.hasMore) {
             allMessagesLoadedRef.current = true;
             setAllMessagesLoaded(true);
-            if (loadAllOverlayTimerRef.current) {
-              clearTimeout(loadAllOverlayTimerRef.current);
-              loadAllOverlayTimerRef.current = null;
-            }
-            setShowLoadAllOverlay(false);
           }
           return false;
         }
 
         armRestore(scrollRestoreState);
-        setVisibleMessageCount((prev) => prev + OLDER_MESSAGES_PAGE_SIZE);
+        setDrawnMessageCount((prev) => prev + OLDER_MESSAGES_PAGE_SIZE);
         if (!slot.hasMore) {
           allMessagesLoadedRef.current = true;
           setAllMessagesLoaded(true);
-          if (loadAllOverlayTimerRef.current) {
-            clearTimeout(loadAllOverlayTimerRef.current);
-            loadAllOverlayTimerRef.current = null;
-          }
-          setShowLoadAllOverlay(false);
         }
         return true;
       } finally {
@@ -665,9 +654,9 @@ export function useChatSessionState({
           setTotalMessages(after.total);
           messagesOffsetRef.current = after.offset;
         }
-        // Widening the render window is what shows the rows the read appended:
-        // `visibleMessages` is a tail slice and the window just grew under it.
-        setVisibleMessageCount((prev) => prev + OLDER_MESSAGES_PAGE_SIZE);
+        // The store window just grew toward its tail; widening the drawn share
+        // by the same page keeps the rows the read appended inside it.
+        setDrawnMessageCount((prev) => prev + OLDER_MESSAGES_PAGE_SIZE);
         return true;
       } finally {
         isLoadingNewerRef.current = false;
@@ -743,24 +732,6 @@ export function useChatSessionState({
     container: HTMLDivElement,
     gestureRequestedOlderPage = false,
   ) => {
-    const scrolledNearTop = container.scrollTop < 100;
-
-    // "Load all" prompt: appear (with fade-in) when the user reaches the top
-    if (scrolledNearTop && hasMoreMessages && !allMessagesLoadedRef.current) {
-      if (!wasNearTopRef.current) {
-        wasNearTopRef.current = true;
-        if (loadAllOverlayTimerRef.current) clearTimeout(loadAllOverlayTimerRef.current);
-
-        setShowLoadAllOverlay(true);
-        loadAllOverlayTimerRef.current = setTimeout(() => {
-          setShowLoadAllOverlay(false);
-          loadAllOverlayTimerRef.current = null;
-        }, 2500);
-      }
-    } else if (!scrolledNearTop) {
-      wasNearTopRef.current = false;
-    }
-
     // Detached from the tail, reaching the window's own bottom offers the newer
     // page — the mirror of the older-page prefetch below. The id-anchored read
     // extends the window flush, and when it reaches the newest row the slot
@@ -778,7 +749,7 @@ export function useChatSessionState({
     if (!allMessagesLoadedRef.current) {
       await dispatchOlderPage(container, 'proximity', gestureRequestedOlderPage);
     }
-  }, [hasMoreMessages, loadNewerMessages, dispatchOlderPage, sessionStore]);
+  }, [loadNewerMessages, dispatchOlderPage, sessionStore]);
 
   // The controller keeps a ref to the latest handler so a scroll it forwards
   // never calls a stale closure of this one.
@@ -802,9 +773,8 @@ export function useChatSessionState({
   // Reset pagination state on session change. The viewport's own claim, restore
   // and baseline reset alongside it, inside the controller.
   useEffect(() => {
-    setVisibleMessageCount(INITIAL_VISIBLE_MESSAGES);
+    setDrawnMessageCount(INITIAL_DRAWN_MESSAGES);
     topLoadLockRef.current = null;
-    wasNearTopRef.current = false;
   }, [selectedProject?.projectId, selectedSession?.id]);
 
   // Session replay/subscription remains active regardless of which main tab is
@@ -891,14 +861,11 @@ export function useChatSessionState({
     messagesOffsetRef.current = 0;
     setHasMoreMessages(false);
     setTotalMessages(0);
-    setVisibleMessageCount(INITIAL_VISIBLE_MESSAGES);
+    setDrawnMessageCount(INITIAL_DRAWN_MESSAGES);
     setAllMessagesLoaded(false);
     allMessagesLoadedRef.current = false;
     setIsLoadingAllMessages(false);
     setLoadAllJustFinished(false);
-    setShowLoadAllOverlay(false);
-    wasNearTopRef.current = false;
-    if (loadAllOverlayTimerRef.current) clearTimeout(loadAllOverlayTimerRef.current);
     if (loadAllFinishedTimerRef.current) clearTimeout(loadAllFinishedTimerRef.current);
 
     if (sessionChanged) {
@@ -1060,10 +1027,11 @@ export function useChatSessionState({
         return false;
       }
 
-      setVisibleMessageCount((previous) => Math.max(
-        previous,
-        resolveSearchWindowSize(projected.length, targetIndex, SEARCH_TARGET_CONTEXT_MESSAGES),
-      ));
+      // The held window is the drawn window for a jump: the store bounded it
+      // around the target (`trimWindowToCap`), so drawing all of it is what
+      // guarantees the target row is on screen — there is no second window to
+      // size here.
+      setDrawnMessageCount(Infinity);
 
       // The target is inside the window by construction; the controller owns the
       // wait for React to commit the widened list, the placement write, the
@@ -1165,12 +1133,22 @@ export function useChatSessionState({
   }, [selectedSession?.id]);
 
   const visibleMessages = useMemo(() => {
-    if (chatMessages.length <= visibleMessageCount) return chatMessages;
-    return chatMessages.slice(-visibleMessageCount);
-  }, [chatMessages, visibleMessageCount]);
+    if (chatMessages.length <= drawnMessageCount) return chatMessages;
+    return chatMessages.slice(-drawnMessageCount);
+  }, [chatMessages, drawnMessageCount]);
 
-  // "Load all" overlay visibility is driven by scroll-to-top in the session
-  // scroll handler; timers are cleared on session change via the reset effect.
+  /**
+   * Widens the drawn window by one step over rows the client already holds.
+   * No network read: every row this reveals is already in the session store.
+   */
+  const showEarlierMessages = useCallback(() => {
+    setDrawnMessageCount((previous) => previous + DRAWN_MESSAGES_STEP);
+  }, []);
+
+  /** Draws every held row. Still no network read — the store already has them. */
+  const showAllMessages = useCallback(() => {
+    setDrawnMessageCount(Infinity);
+  }, []);
 
   const loadAllMessages = useCallback(async () => {
     if (!isActive) return;
@@ -1180,11 +1158,6 @@ export function useChatSessionState({
     allMessagesLoadedRef.current = true;
     isLoadingMoreRef.current = true;
     setIsLoadingAllMessages(true);
-    setShowLoadAllOverlay(true);
-    if (loadAllOverlayTimerRef.current) {
-      clearTimeout(loadAllOverlayTimerRef.current);
-      loadAllOverlayTimerRef.current = null;
-    }
 
     const container = scrollContainerRef.current;
     const scrollRestoreState = container ? captureReadingPosition(container) : null;
@@ -1209,24 +1182,20 @@ export function useChatSessionState({
         setHasMoreMessages(false);
         setTotalMessages(slot.total);
         messagesOffsetRef.current = slot.offset;
-        setVisibleMessageCount(Infinity);
         setAllMessagesLoaded(true);
 
         setLoadAllJustFinished(true);
         if (loadAllFinishedTimerRef.current) clearTimeout(loadAllFinishedTimerRef.current);
         loadAllFinishedTimerRef.current = setTimeout(() => {
           setLoadAllJustFinished(false);
-          setShowLoadAllOverlay(false);
           loadAllFinishedTimerRef.current = null;
         }, 2500);
       } else {
         allMessagesLoadedRef.current = false;
-        setShowLoadAllOverlay(false);
       }
     } catch (error) {
       console.error('Error loading all messages:', error);
       allMessagesLoadedRef.current = false;
-      setShowLoadAllOverlay(false);
     } finally {
       isLoadingMoreRef.current = false;
       setIsLoadingAllMessages(false);
@@ -1259,10 +1228,6 @@ export function useChatSessionState({
     );
   }, [sessionStore]);
 
-  const loadEarlierMessages = useCallback(() => {
-    setVisibleMessageCount((prev) => prev + 100);
-  }, []);
-
   /**
    * Returns the transcript to the bottom, from wherever the reader is.
    *
@@ -1275,6 +1240,10 @@ export function useChatSessionState({
    * content's bottom would land on the *window's* bottom, not the
    * conversation's. The held window is dropped for the newest page first; once
    * it is re-attached the deferred placement settles on the real tail.
+   *
+   * The drawn window is narrowed back to its first pass with it: "to the
+   * bottom" is the reader asking for the tail, not for every row a full read
+   * ever loaded to stay painted.
    */
   const scrollToBottomAndReset = useCallback(() => {
     const sessionId = activeSessionIdRef.current;
@@ -1287,7 +1256,7 @@ export function useChatSessionState({
       placeAtBottom();
     }
     if (allMessagesLoaded) {
-      setVisibleMessageCount(INITIAL_VISIBLE_MESSAGES);
+      setDrawnMessageCount(INITIAL_DRAWN_MESSAGES);
       setAllMessagesLoaded(false);
       allMessagesLoadedRef.current = false;
     }
@@ -1313,16 +1282,15 @@ export function useChatSessionState({
     setIsUserScrolledUp,
     liveFrame, setLiveFrame,
     authoritativeReading, setAuthoritativeReading,
-    visibleMessageCount,
     visibleMessages,
-    loadEarlierMessages,
+    showEarlierMessages,
+    showAllMessages,
     loadOlderPage,
     loadAllMessages,
     loadFullTranscript,
     allMessagesLoaded,
     isLoadingAllMessages,
     loadAllJustFinished,
-    showLoadAllOverlay,
     createDiff,
     scrollContainerRef,
     scrollContentRef,

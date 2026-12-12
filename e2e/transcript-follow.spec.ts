@@ -621,17 +621,17 @@ type PaneFixture = {
   rows: number;
   /** The first row's own timestamp, which is how the row is found again later. */
   firstStamp: string | null;
-  /** True while the pane still offers an older page. */
-  hasMore: boolean;
+  /** The older-history bar's own state: `page`, `local`, `loading` or `exhausted`. */
+  olderHistory: string | null;
 };
 
 /**
  * Reads the pane's fixture state: geometry, row count, the first row's identity,
- * and whether the transcript has an older page left.
+ * and the older-history state the transcript itself publishes.
  *
  * The rows are the outermost elements carrying a timestamp — the lazy row wrapper —
  * so a row is one element here whether or not its content is mounted. The older-page
- * control is read from the pane's own marker attribute rather than from the copy it
+ * state is read from the pane's own marker attribute rather than from the copy it
  * renders, so a change of wording or locale cannot make this reading lie.
  */
 const readFixture = (page: Page) =>
@@ -646,7 +646,7 @@ const readFixture = (page: Page) =>
       gap: pane.scrollHeight - pane.scrollTop - pane.clientHeight,
       rows: pane.querySelectorAll('.chat-message').length,
       firstStamp: rows[0]?.getAttribute('data-message-timestamp') ?? null,
-      hasMore: pane.querySelector('[data-has-older-page]') !== null,
+      olderHistory: pane.querySelector('[data-older-history]')?.getAttribute('data-older-history') ?? null,
     };
   });
 
@@ -2643,7 +2643,7 @@ test.describe('transcript follow in a real browser', () => {
       fixture.rows,
       'the seeded transcript must open on exactly one page of rows, so the wheel has an older page to ask for',
     ).toBe(AC110_FIRST_PAGE_ROWS);
-    expect(fixture.hasMore, 'the first page must not be the whole transcript').toBe(true);
+    expect(fixture.olderHistory, 'the first page must not be the whole transcript').toBe('page');
     const originalFirst = fixture.firstStamp;
     expect(originalFirst, 'the first row must carry a timestamp to be found again by').not.toBeNull();
 
@@ -2669,9 +2669,9 @@ test.describe('transcript follow in a real browser', () => {
       `the prepend must exhaust the transcript (${fixture.rows} → ${afterPrepend.rows} of ${seededTranscriptRowCount()} seeded rows)`,
     ).toBe(seededTranscriptRowCount());
     expect(
-      afterPrepend.hasMore,
-      'the older-page marker must disappear once nothing older is left, or the instrument reads "more" unconditionally',
-    ).toBe(false);
+      afterPrepend.olderHistory,
+      'the older-history marker must read exhausted once nothing older is left, or the instrument reads "more" unconditionally',
+    ).toBe('exhausted');
     const gestureReadings = await readInstruments(page);
     expect(
       gestureReadings.__scrollInputs.some((event) => event.type === 'wheel'),
