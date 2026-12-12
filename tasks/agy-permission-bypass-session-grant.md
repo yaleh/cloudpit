@@ -2,7 +2,7 @@
 id: agy-permission-bypass-session-grant
 title: agy 常驻默认 bypassPermissions：broker 会话级 auto-allow + descriptor scope +
   provider-aware 文案
-status: todo
+status: ready
 labels:
   - gap
   - defect
