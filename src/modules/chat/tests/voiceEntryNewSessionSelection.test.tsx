@@ -45,10 +45,14 @@ const PROJECT: Project = {
 
 const NEW_SESSION_ID = 'server-minted-live-voice-session';
 const DESKTOP_WIDTH = 1280;
+const PROFILE_ID = 'deepseek-v41flash';
 
 /** Mutable state the doubles read: one case flips the gateway's answer or the open session. */
 const state = vi.hoisted(() => ({
   openSessionId: null as string | null,
+  provider: 'claude' as 'claude' | 'agy',
+  model: 'claude-sonnet-4-5',
+  modelProviderId: null as string | null,
   createSessionMode: 'ok' as 'ok' | 'http500' | 'empty-id',
   /** Every `POST /api/providers/sessions` the page made, so "none was made" is checkable. */
   createSessionPayloads: [] as Array<Record<string, unknown>>,
@@ -221,13 +225,14 @@ vi.mock('@/modules/chat-voice/voice-realtime', async (importOriginal) => {
 
 vi.mock('@/modules/chat-session/hooks/useChatProviderState', () => ({
   useChatProviderState: () => ({
-    provider: 'claude',
+    provider: state.provider,
     setProvider: () => undefined,
     providerModels: { claude: 'claude-sonnet-4-5' },
     setStoredProviderModel: () => undefined,
     currentProviderEffort: 'medium',
     currentProviderEffortOptions: [{ value: 'medium' }],
-    currentProviderModel: 'claude-sonnet-4-5',
+    currentProviderModel: state.model,
+    currentProviderModelProviderId: state.modelProviderId,
     currentProviderModelOptions: [{ value: 'claude-sonnet-4-5', label: 'claude-sonnet-4-5' }],
     permissionMode: 'default',
     pendingPermissionRequests: [],
@@ -377,6 +382,9 @@ beforeEach(() => {
   Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: DESKTOP_WIDTH });
   Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 900 });
   state.openSessionId = null;
+  state.provider = 'claude';
+  state.model = 'claude-sonnet-4-5';
+  state.modelProviderId = null;
   state.createSessionMode = 'ok';
   state.createSessionPayloads = [];
   state.requestLog = [];
@@ -403,6 +411,20 @@ const tapLiveVoice = async (view: ReturnType<typeof renderInterface>) => {
     fireEvent.click(view.getByTestId('live-voice-button'));
   });
 };
+
+test('the Live Voice entry carries an agy gateway profile binding on allocation', async () => {
+  state.provider = 'agy';
+  state.model = 'v4.1flash';
+  state.modelProviderId = PROFILE_ID;
+  const view = renderInterface(null);
+
+  await tapLiveVoice(view);
+
+  assert.equal(state.createSessionPayloads.length, 1);
+  assert.equal(state.createSessionPayloads[0].provider, 'agy');
+  assert.equal(state.createSessionPayloads[0].model, 'v4.1flash');
+  assert.equal(state.createSessionPayloads[0].modelProviderId, PROFILE_ID);
+});
 
 test('the Live Voice entry states the new session\'s selection on the gateway call', async () => {
   const view = renderInterface(null);

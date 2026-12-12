@@ -6,10 +6,29 @@
 import type { VoiceEditLabel } from '@/shared/voice/labels/voiceEditLabels';
 import type { VoiceConfig } from '@/shared/api/voiceConfigType';
 import type {
+  DiagnosticsFailure,
+  DiagnosticsFailuresResponse,
+  DiagnosticsFeature,
+  DiagnosticsFeaturesResponse,
+  LogLine,
+  LogLineLevel,
+  LogSource,
+  LogSourcesResponse,
+  LogsResponse,
+} from '@/shared/types';
+import type {
+  DraftRewriteErrorCode,
+  DraftRewriteFailure,
+  DraftRewriteFailureCategory,
+  DraftRewriteRequest,
+  DraftRewriteResponse,
+  DraftRewriteResult,
+} from '@/shared/replySuggestionsType';
+import type {
   ReplySuggestionsEventInput,
   ReplySuggestionsRequest,
-  ReplySuggestionsResult,
   ReplySuggestionsStatus,
+  ReplySuggestionsSuggestResponse,
 } from '@/shared/types';
 import {
   DEFAULT_REPLY_SUGGESTIONS_MAX_CHIPS,
@@ -25,6 +44,222 @@ import {
   readReplySuggestionsStatus,
 } from '@/shared/api/requests';
 import type { ApiRequestOptions } from '@/shared/api/requests';
+// The failed-draw reader is feature vocabulary, not transport plumbing: it lives in its
+// own zero-transport leaf beside the reply-suggestions type leaf (see that file's header).
+import { readReplySuggestionsFailure } from '@/shared/replySuggestionsFailure';
+
+/** The failure states the health card knows; anything else reads as `unknown`-like `degraded`. */
+const DIAGNOSTICS_FEATURE_STATES: readonly string[] = ['off', 'misconfigured', 'ready', 'degraded', 'ok'];
+
+//---------------------------------------------------------------------------------------------
+// Draft rewrite wire readers (the composer's ✦ candidate).
+//
+// Declared here, beside the endpoint, rather than in `requests.ts`: the shared request helpers
+// are not this feature's leaf, and the draft surface is small enough to keep its parsing with
+// its one caller. Every field is validated; an unreadable body is a typed failure, never a
+// silent "no answer".
+//---------------------------------------------------------------------------------------------
+
+const DRAFT_REWRITE_ERROR_CODES: readonly DraftRewriteErrorCode[] = [
+  'DRAFT_REWRITE_INPUT_TOO_LONG',
+  'DRAFT_REWRITE_REJECTED',
+  'REPLY_SUGGESTIONS_DISABLED',
+  'REPLY_SUGGESTIONS_RATE_LIMITED',
+  'REPLY_SUGGESTIONS_UPSTREAM_FAILED',
+  'INVALID_REQUEST',
+];
+
+const DRAFT_REWRITE_FAILURE_CATEGORIES: readonly DraftRewriteFailureCategory[] = [
+  'timeout', 'http', 'network', 'parse', 'shape', 'circuit-open', 'rate-limit', 'misconfigured',
+  'truncated', 'empty-output', 'output-too-long', 'non-text', 'too-long', 'unknown',
+];
+
+function readDraftRewriteCode(value: unknown): DraftRewriteErrorCode | 'unknown' {
+  return typeof value === 'string' && (DRAFT_REWRITE_ERROR_CODES as readonly string[]).includes(value)
+    ? value as DraftRewriteErrorCode
+    : 'unknown';
+}
+
+function readDraftRewriteCategory(value: unknown): DraftRewriteFailureCategory | null {
+  return typeof value === 'string' && (DRAFT_REWRITE_FAILURE_CATEGORIES as readonly string[]).includes(value)
+    ? value as DraftRewriteFailureCategory
+    : null;
+}
+
+/** A coarse category for a body that carried none: its code and status are enough. */
+function inferDraftRewriteCategory(
+  code: DraftRewriteErrorCode | 'unknown',
+  httpStatus: number | null,
+): DraftRewriteFailureCategory {
+  if (code === 'DRAFT_REWRITE_INPUT_TOO_LONG') return 'too-long';
+  if (code === 'REPLY_SUGGESTIONS_RATE_LIMITED' || httpStatus === 429) return 'rate-limit';
+  if (code === 'REPLY_SUGGESTIONS_DISABLED') return 'misconfigured';
+  if (code === 'REPLY_SUGGESTIONS_UPSTREAM_FAILED') return httpStatus === null ? 'unknown' : 'http';
+  if (httpStatus !== null) return 'http';
+  return 'unknown';
+}
+
+/** Reads one failed draft rewrite into the typed failure the controller shows. */
+function readDraftRewriteFailure(
+  status: number,
+  body: unknown,
+  fallbackMessage = `HTTP ${status}`,
+): DraftRewriteFailure {
+  const envelope = body && typeof body === 'object' && !Array.isArray(body)
+    ? (body as Record<string, unknown>)
+    : {};
+  const error = envelope.error && typeof envelope.error === 'object' && !Array.isArray(envelope.error)
+    ? envelope.error as Record<string, unknown>
+    : {};
+  const details = error.details && typeof error.details === 'object' && !Array.isArray(error.details)
+    ? error.details as Record<string, unknown>
+    : {};
+  const code = readDraftRewriteCode(error.code);
+  const httpStatus = typeof details.httpStatus === 'number' && Number.isInteger(details.httpStatus)
+    ? details.httpStatus
+    : null;
+  return {
+    at: new Date().toISOString(),
+    code,
+    category: readDraftRewriteCategory(details.category) ?? inferDraftRewriteCategory(code, httpStatus),
+    httpStatus,
+    requestId: typeof details.requestId === 'string' && details.requestId !== '' ? details.requestId : null,
+    model: typeof details.model === 'string' && details.model !== '' ? details.model : null,
+    message: typeof error.message === 'string' && error.message !== '' ? error.message : fallbackMessage,
+  };
+}
+
+/** Reads the success body: exactly one non-empty string, or null when the shape is unusable. */
+function readDraftRewriteResult(body: unknown): DraftRewriteResult | null {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return null;
+  const record = body as Record<string, unknown>;
+  if (typeof record.rewrittenText !== 'string' || record.rewrittenText.trim() === '') return null;
+  return { rewrittenText: record.rewrittenText };
+}
+
+/** Reads one failure row, or null when the shape is unusable. */
+function readDiagnosticsFailure(value: unknown): DiagnosticsFailure | null {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  if (typeof record.at !== 'string' || typeof record.featureId !== 'string') return null;
+  return {
+    at: record.at,
+    featureId: record.featureId,
+    feature: typeof record.feature === 'string' ? record.feature : record.featureId,
+    requestId: typeof record.requestId === 'string' ? record.requestId : '',
+    category: typeof record.category === 'string' ? record.category : 'unknown',
+    httpStatus: typeof record.httpStatus === 'number' ? record.httpStatus : null,
+    durationMs: typeof record.durationMs === 'number' ? record.durationMs : 0,
+    model: typeof record.model === 'string' ? record.model : '',
+    protocol: typeof record.protocol === 'string' ? record.protocol : '',
+  };
+}
+
+/** Reads one feature row, or null when the shape is unusable. */
+function readDiagnosticsFeature(value: unknown): DiagnosticsFeature | null {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  if (typeof record.id !== 'string') return null;
+  const state = typeof record.state === 'string' && DIAGNOSTICS_FEATURE_STATES.includes(record.state)
+    ? record.state as DiagnosticsFeature['state']
+    : 'degraded';
+  return {
+    id: record.id,
+    label: typeof record.label === 'string' ? record.label : record.id,
+    state,
+    enabled: record.enabled === true,
+    problems: Array.isArray(record.problems)
+      ? record.problems.filter((problem): problem is string => typeof problem === 'string')
+      : [],
+    lastSuccessAt: typeof record.lastSuccessAt === 'string' ? record.lastSuccessAt : null,
+    lastFailure: readDiagnosticsFailure(record.lastFailure),
+    configSource: typeof record.configSource === 'string' ? record.configSource : null,
+  };
+}
+
+/** Reads the `/features` answer, dropping unusable rows rather than failing the whole read. */
+function readDiagnosticsFeatures(body: unknown): DiagnosticsFeaturesResponse {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return { features: [] };
+  const record = body as Record<string, unknown>;
+  const features = Array.isArray(record.features)
+    ? record.features.map(readDiagnosticsFeature).filter((feature): feature is DiagnosticsFeature => feature !== null)
+    : [];
+  return { features };
+}
+
+/** Reads the `/recent-failures` answer, dropping unusable rows. */
+function readDiagnosticsFailures(body: unknown): DiagnosticsFailuresResponse {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return { failures: [] };
+  const record = body as Record<string, unknown>;
+  const failures = Array.isArray(record.failures)
+    ? record.failures.map(readDiagnosticsFailure).filter((failure): failure is DiagnosticsFailure => failure !== null)
+    : [];
+  return { failures };
+}
+
+/** The three severities the window stores; anything else reads as `info`. */
+const LOG_LINE_LEVELS: readonly string[] = ['info', 'warn', 'error'];
+
+/** Reads one log line, or null when the shape is unusable. */
+function readLogLine(value: unknown): LogLine | null {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  if (typeof record.at !== 'string' || typeof record.text !== 'string') return null;
+  const level = typeof record.level === 'string' && LOG_LINE_LEVELS.includes(record.level)
+    ? record.level as LogLineLevel
+    : 'info';
+  return {
+    at: record.at,
+    level,
+    source: typeof record.source === 'string' ? record.source : 'other',
+    text: record.text,
+  };
+}
+
+/** Reads one source tab, or null when the shape is unusable. */
+function readLogSource(value: unknown): LogSource | null {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  if (typeof record.id !== 'string') return null;
+  return {
+    id: record.id,
+    label: typeof record.label === 'string' ? record.label : record.id,
+    count: typeof record.count === 'number' ? record.count : 0,
+    lastAt: typeof record.lastAt === 'string' ? record.lastAt : null,
+  };
+}
+
+/** Reads the `/logs/sources` answer, dropping unusable rows. */
+function readLogSources(body: unknown): LogSourcesResponse {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return { sources: [] };
+  const record = body as Record<string, unknown>;
+  const sources = Array.isArray(record.sources)
+    ? record.sources.map(readLogSource).filter((source): source is LogSource => source !== null)
+    : [];
+  return { sources };
+}
+
+/** Reads the `/logs` answer; a malformed body reads as an empty, untruncated window. */
+function readLogs(body: unknown): LogsResponse {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    return { lines: [], truncated: false, window: { maxLines: 0, maxBytes: 0 } };
+  }
+  const record = body as Record<string, unknown>;
+  const lines = Array.isArray(record.lines)
+    ? record.lines.map(readLogLine).filter((line): line is LogLine => line !== null)
+    : [];
+  const windowRecord = record.window !== null && typeof record.window === 'object'
+    ? record.window as Record<string, unknown>
+    : {};
+  return {
+    lines,
+    truncated: record.truncated === true,
+    window: {
+      maxLines: typeof windowRecord.maxLines === 'number' ? windowRecord.maxLines : 0,
+      maxBytes: typeof windowRecord.maxBytes === 'number' ? windowRecord.maxBytes : 0,
+    },
+  };
+}
 
 export const apiTail = {
   user: {
@@ -144,7 +379,8 @@ export const apiTail = {
   // Reply suggestions: the LLM tier of the composer's empty-box chips. The three endpoints are
   // declared here and nowhere else — the composer's hooks call these and never assemble a URL.
   // `suggest` and `status` parse and validate before returning, so callers never touch a
-  // `Response`: a refused or unreadable answer is `null` and the controller falls back silently.
+  // `Response`: a refused or unreadable answer is the typed `ok:false` failure (carrying
+  // its code/status/requestId), never a `null` that hides which of the two happened.
   // `event` is the ledger's write path and answers whether the server accepted the row.
   replySuggestions: {
     status: async (): Promise<ReplySuggestionsStatus | null> => {
@@ -153,21 +389,111 @@ export const apiTail = {
       const body = await response.json().catch(() => null) as unknown;
       return readReplySuggestionsStatus(body);
     },
+    /**
+     * The OPT-IN local debug ledger switch. `PUT { enabled }` -> `{ debugLog }`.
+     *
+     * Unlike `status` (which reads "off" on any refusal), a failed write THROWS: the Settings
+     * switch must be able to roll back to the previous value and show a visible error rather
+     * than silently pretending the write landed.
+     */
+    setDebugLog: async (enabled: boolean): Promise<boolean> => {
+      const response = await put('/api/reply-suggestions/debug-log', { enabled });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      const body = await response.json().catch(() => null) as unknown;
+      const record = body !== null && typeof body === 'object' && !Array.isArray(body)
+        ? body as Record<string, unknown>
+        : {};
+      return record.debugLog === true;
+    },
     suggest: async (
       request: ReplySuggestionsRequest,
       options: { maxChips?: number } = {},
-    ): Promise<ReplySuggestionsResult | null> => {
+    ): Promise<ReplySuggestionsSuggestResponse> => {
       const response = await post('/api/reply-suggestions', request);
-      if (!response.ok) return null;
       const body = await response.json().catch(() => null) as unknown;
-      return readReplySuggestionsResult(
+      if (!response.ok) {
+        return { ok: false, failure: readReplySuggestionsFailure(response.status, body) };
+      }
+      const result = readReplySuggestionsResult(
         body,
         options.maxChips ?? DEFAULT_REPLY_SUGGESTIONS_MAX_CHIPS,
       );
+      if (result === null) {
+        return {
+          ok: false,
+          failure: readReplySuggestionsFailure(response.status, body, 'unreadable reply-suggestions response'),
+        };
+      }
+      return { ok: true, result };
     },
     event: async (event: ReplySuggestionsEventInput): Promise<boolean> => {
       const response = await post('/api/reply-suggestions/events', event);
       return response.ok;
+    },
+    /**
+     * The draft rewrite endpoint: `{ text, retry? }` -> `{ rewrittenText }`.
+     *
+     * The composer sends only the draft snapshot; the server owns the model, provider, prompt and
+     * budget. A refusal is the typed discriminated failure, so the controller can keep the draft
+     * and offer a retry instead of conflating "refused" with "empty".
+     */
+    draftRewrite: async (request: DraftRewriteRequest): Promise<DraftRewriteResponse> => {
+      const response = await post('/api/reply-suggestions/draft-rewrite', request);
+      const body = await response.json().catch(() => null) as unknown;
+      if (!response.ok) {
+        return { ok: false, failure: readDraftRewriteFailure(response.status, body) };
+      }
+      const result = readDraftRewriteResult(body);
+      if (result === null) {
+        return {
+          ok: false,
+          failure: readDraftRewriteFailure(response.status, body, 'unreadable draft-rewrite response'),
+        };
+      }
+      return { ok: true, result };
+    },
+  },
+
+  // Diagnostics & logs: the Settings page's low-frequency operator entry. Three
+  // read-only GETs; every value is redacted on the server, so the client only
+  // validates and displays. A refusal throws, which the diagnostics controller
+  // turns into its visible error state rather than an empty "all healthy" page.
+  diagnostics: {
+    features: async (): Promise<DiagnosticsFeaturesResponse> => {
+      const response = await get('/api/diagnostics/features');
+      if (!response.ok) throw new Error(`diagnostics features request failed with HTTP ${response.status}`);
+      return readDiagnosticsFeatures(await response.json().catch(() => null) as unknown);
+    },
+    recentFailures: async (limit = 50): Promise<DiagnosticsFailuresResponse> => {
+      const response = await get(`/api/diagnostics/recent-failures${query({ limit })}`);
+      if (!response.ok) throw new Error(`diagnostics recent-failures request failed with HTTP ${response.status}`);
+      return readDiagnosticsFailures(await response.json().catch(() => null) as unknown);
+    },
+    bundle: async (): Promise<string> => {
+      const response = await get('/api/diagnostics/bundle');
+      if (!response.ok) throw new Error(`diagnostics bundle request failed with HTTP ${response.status}`);
+      return response.text();
+    },
+    // The process-local window. Both reads are already redacted on the server;
+    // the client only validates and displays. A refusal throws, which the drawer
+    // controller turns into its visible error state.
+    logSources: async (): Promise<LogSourcesResponse> => {
+      const response = await get('/api/diagnostics/logs/sources');
+      if (!response.ok) throw new Error(`diagnostics log sources request failed with HTTP ${response.status}`);
+      return readLogSources(await response.json().catch(() => null) as unknown);
+    },
+    logs: async (filter: {
+      source?: string;
+      level?: LogLineLevel;
+      since?: string;
+      limit?: number;
+    } = {}): Promise<LogsResponse> => {
+      const search = query({ source: filter.source, level: filter.level, since: filter.since, limit: filter.limit });
+      const response = await get(`/api/diagnostics/logs${search}`);
+      if (!response.ok) throw new Error(`diagnostics logs request failed with HTTP ${response.status}`);
+      return readLogs(await response.json().catch(() => null) as unknown);
     },
   },
 

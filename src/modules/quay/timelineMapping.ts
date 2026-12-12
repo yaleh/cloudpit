@@ -5,6 +5,7 @@ import type {
   QuayTimelineWindow,
 } from '@/shared/types';
 import type { TimelineBarRange } from '@/modules/quay/TimelineBar';
+import { epochMsFromIso } from '@/shared/utils';
 
 /**
  * The one mapping from a Quay reading to the time charts the Quay tab and the cockpit both draw.
@@ -23,16 +24,6 @@ const HOUR_MS = 3_600_000;
 /** Used when the reading carries neither a lane window nor a host-requested one. */
 const DEFAULT_TIMELINE_WINDOW_HOURS = 3;
 
-/** Parses an ISO timestamp to epoch milliseconds, or `null` when absent/unparseable. */
-function toEpochMs(value: string | null): number | null {
-  if (!value) {
-    return null;
-  }
-
-  const parsed = Date.parse(value);
-  return Number.isNaN(parsed) ? null : parsed;
-}
-
 /**
  * The one window the three charts share (see `QuayTimelineWindow`).
  *
@@ -49,7 +40,7 @@ export function resolveTimelineWindow(
 ): QuayTimelineWindow {
   // `generatedAt` is always present on a loaded reading; `Date.now()` is only a last resort so a
   // bar is never handed a windowless boundary.
-  const nowMs = gantt?.nowMs ?? toEpochMs(generatedAt) ?? Date.now();
+  const nowMs = gantt?.nowMs ?? epochMsFromIso(generatedAt) ?? Date.now();
   const windowHours = gantt?.windowHours ?? requestedWindowHours ?? DEFAULT_TIMELINE_WINDOW_HOURS;
   return { startMs: nowMs - windowHours * HOUR_MS, endMs: nowMs };
 }
@@ -63,7 +54,7 @@ export function testsTimelineRanges(tests: QuayTestsSummary): TimelineBarRange[]
   // Chronological: the reader returns the most recent N in file order, so the
   // timeline's x-axis runs oldest → newest left to right.
   return tests.recentRounds.flatMap((round) => {
-    const startMs = toEpochMs(round.startedAt);
+    const startMs = epochMsFromIso(round.startedAt);
     if (startMs === null) {
       return [];
     }

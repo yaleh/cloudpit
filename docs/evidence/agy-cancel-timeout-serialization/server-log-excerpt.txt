@@ -1,0 +1,19 @@
+# Isolated instance server log — real agy 1.5.28, gateway service profile tokyo-alpha (v4.1flash)
+# Instance: scripts/isolated-instance.sh start against this worktree's dist-server build.
+# Env: AGY_ACP_PROMPT_IDLE_TIMEOUT_MS=2000, AGY_ACP_PROMPT_CEILING_MS=600000.
+#
+# Leg 1 (timeout, then the next prompt): WS connect, idle-window timeout, next turn.
+2026-12-10T18:27:55.983Z WebSocket connection attempt to: /ws?token=REDACTED
+2026-12-10T18:27:55.984Z [OK] WebSocket authenticated for user: yale
+2026-12-10T18:27:55.984Z [INFO] Chat WebSocket connected
+2026-12-10T18:28:00.165Z [agy] ACP prompt failed code=AGY_ACP_REQUEST_TIMEOUT statusCode=504 details={"mode":"idle","elapsedMs":3853,"lastUpdateAgoMs":2001,"inFlightToolCalls":1,"progressCount":0,"lastProgressAgoMs":3853,"idleMs":2000} :: agy ACP did not answer session/prompt within the 2000ms idle window
+2026-12-10T18:28:02.307Z [INFO] Chat client disconnected
+#
+# Leg 2 (normal abort, then the next prompt): no timeout line — the user aborted the running tool.
+2026-12-10T18:29:42.537Z [OK] WebSocket authenticated for user: yale
+2026-12-10T18:29:42.537Z [INFO] Chat WebSocket connected
+#
+# Counts over the whole isolated server.log:
+#   grep -c 'AGY_ACP_REQUEST_TIMEOUT'              -> 1   (leg 1)
+#   grep -c 'running prompt is being cancelled'    -> 0   (the defect's second-turn failure never occurred)
+#   grep -c 'AGY_ACP_RPC_ERROR'                    -> 0

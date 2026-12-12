@@ -25,6 +25,7 @@ import { AppError } from '@/shared/utils.js';
 
 import { createSettingsRouter } from './settings.routes.js';
 import { createSettingsService } from './settings.service.js';
+import { createAgyCustomEndpointSource } from './agy-custom-endpoint.settings.js';
 import { RESERVED_CODEX_PROVIDER_IDS } from './codex-model-providers.schema.js';
 import {
   createCodexModelProvidersSource,
@@ -61,7 +62,10 @@ const codexModelProvidersSource = createCodexModelProvidersSource();
  */
 installCodexProviderRegistryPort({
   read: () => ({
-    providers: codexModelProvidersSource.read().providers.map((provider) => ({ id: provider.id })),
+    providers: codexModelProvidersSource.read().providers.map((provider) => ({
+      id: provider.id,
+      name: provider.name,
+    })),
     reservedIds: RESERVED_CODEX_PROVIDER_IDS,
   }),
   resolve: (id) => codexModelProvidersSource.resolve(id),
@@ -214,8 +218,7 @@ const settingsService = createSettingsService({
   },
   codexModelProviders: {
     read: () => codexModelProvidersSource.read(),
-    write: (input) => codexModelProvidersSource.write(input),
-    // The composition root decides WHOSE profile is imported: this process's operator. The read
+    write: (input) => codexModelProvidersSource.write(input),    // The composition root decides WHOSE profile is imported: this process's operator. The read
     // is one-way (the user's TOML files are never written); the bind goes to the project source.
     readUserImports: () => readCodexUserProviderImports({ homeDir: os.homedir(), env: process.env }),
     // The probe resolves the SAVED entry and its token-file secret here, so a browser request
@@ -232,6 +235,11 @@ const settingsService = createSettingsService({
       return probeCodexProviderConnection(resolved.provider);
     },
   },
+  // The agy Gemini-compatible custom endpoint. The source owns both files: the Cloudpit
+  // document written by this API and the projection into agy's own `settings.json`. The
+  // resident launch and the model catalog read the same files at spawn/picker time, so a
+  // save reaches the next turn without a restart.
+  agyCustomEndpoint: createAgyCustomEndpointSource(),
 });
 
 /** Settings router assembled for the authenticated server mount. */

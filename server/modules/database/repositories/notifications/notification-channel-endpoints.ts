@@ -1,4 +1,5 @@
 import { getConnection } from '@/modules/database/core/index.js';
+import { readNullableTrimmedString } from '@/shared/utils/serialization.js';
 
 type NotificationChannelEndpointRow = {
   id: number;
@@ -25,12 +26,6 @@ type UpsertNotificationChannelEndpointInput = {
 function normalizeRequiredText(value: unknown): string {
   if (typeof value !== 'string') return '';
   return value.trim();
-}
-
-function normalizeNullableText(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const normalized = value.trim();
-  return normalized || null;
 }
 
 function serializeMetadata(metadata: Record<string, unknown> | null | undefined): string | null {
@@ -79,7 +74,7 @@ export const notificationChannelEndpointsDb = {
       input.userId,
       channel,
       endpointId,
-      normalizeNullableText(input.label),
+      readNullableTrimmedString(input.label),
       serializeMetadata(input.metadata),
       enabled
     );

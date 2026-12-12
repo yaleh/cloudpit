@@ -30,6 +30,7 @@ import {
   createQuayFleetLivenessReader,
   type QuayFleetLivenessReading,
 } from '@/modules/quay/index.js';
+import { parseJsonObjectRecord } from '@/shared/utils.js';
 
 import {
   formatProjectUri,
@@ -113,7 +114,7 @@ export function createCheckDeployFreshnessReader(options: {
       };
     }
 
-    const document = parseDeployDocument(result.stdout);
+    const document = parseJsonObjectRecord(result.stdout);
     if (document === null) {
       const detail = result.stderr.trim() || result.error || `check-deploy-freshness 退出 ${result.code === null ? '异常' : result.code}`;
       return { kind: 'unknown', reason: `部署检查没有给出可读 JSON：${detail}`, checkedAt };
@@ -144,17 +145,6 @@ export function createCheckDeployFreshnessReader(options: {
         };
     }
   };
-}
-
-function parseDeployDocument(text: string): Record<string, unknown> | null {
-  try {
-    const parsed: unknown = JSON.parse(text);
-    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
 }
 
 const defaultDeployExec: ProjectTruthDeployExec = (file, args, options) =>

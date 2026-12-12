@@ -1,5 +1,7 @@
+import { existsSync } from 'node:fs';
+
 import type { HostResidentStartResult, LLMProvider } from '@/shared/types.js';
-import { errorMessage } from '@/shared/utils.js';
+import { errorMessage, isEphemeralProjectPath } from '@/shared/utils.js';
 
 import { RESIDENT_IDLE_TIMEOUT } from './session-host-manager.service.js';
 import type { HostDriverResolver, ResidentSessionStarter } from './session-hosts.routes.js';
@@ -59,23 +61,45 @@ export const RESIDENT_RESTORE_BUDGET_MS = 60_000;
 /**
  * One stored session the restore pass may bring back.
  *
- * Narrow on purpose — the four facts the pass decides on: which session, which
+ * Narrow on purpose — the facts the pass decides on: which session, which
  * provider would launch it, the provider's own id for the conversation (a
  * resident process must be launched against the provider session, and a row
- * without one cannot be adopted), and when the session last carried activity.
- * `lastActiveAt` is epoch milliseconds so the window comparison does not depend
- * on how the store formats timestamps. Consumed by this module's restore
- * criterion and by `server/index.ts`, which maps `sessionsDb` rows onto it.
+ * without one cannot be adopted), when the session last carried activity, and
+ * the project directory the launch would run in. `lastActiveAt` is epoch
+ * milliseconds so the window comparison does not depend on how the store formats
+ * timestamps. `projectPath` is the stored `sessions.project_path` (NULL when the
+ * row never set one); the pass checks that the directory still exists before it
+ * hands the candidate to the launch seam, because spawning a process in a
+ * deleted directory fails as `ENOENT` and would be misreported as a missing
+ * provider. Consumed by this module's restore criterion and by `server/index.ts`,
+ * which maps `sessionsDb` rows onto it.
  */
 export type RestorableResidentSession = {
   appSessionId: string;
   provider: LLMProvider;
   providerSessionId: string | null;
   lastActiveAt: number;
+  /**
+   * The project directory the launch would run in, or NULL/absent when the row
+   * has none (the CLI then runs where the server does, which is a valid launch).
+   */
+  projectPath?: string | null;
 };
 
-/** Why a candidate was left alone — reported, never thrown. */
-export type ResidentRestoreSkipReason = 'stale' | 'no-provider-session' | 'no-resident-driver';
+/**
+ * Why a candidate was left alone — reported, never thrown.
+ *
+ * `needs-rebind` is the disposition for a session whose stored `project_path`
+ * no longer exists: the row is still resident, so it is not deleted, but the
+ * pass refuses to spawn a process in a directory that is gone. The marker is
+ * stable and machine-readable; the skipped entry carries the missing directory
+ * as `projectPath`.
+ */
+export type ResidentRestoreSkipReason =
+  | 'stale'
+  | 'no-provider-session'
+  | 'no-resident-driver'
+  | 'needs-rebind';
 
 /**
  * What one restore pass did, in the form a log line and a criterion both read.
@@ -88,9 +112,23 @@ export type ResidentRestoreSkipReason = 'stale' | 'no-provider-session' | 'no-re
 export type ResidentRestoreOutcome = {
   /** Candidates the store handed over, before any of this pass's own filters. */
   considered: number;
+  /**
+   * How many considered candidates are rooted in a real project, and how many in
+   * an ephemeral location (`isEphemeralProjectPath`). Reported so the log can be
+   * read against the candidate set: a pass that restored only ephemeral sessions
+   * is visible as such rather than merely as a small `started` count.
+   */
+  consideredReal: number;
+  consideredEphemeral: number;
   started: Array<{ appSessionId: string; hostId: string; pid: number | null }>;
   failed: Array<{ appSessionId: string; reason: string }>;
-  skipped: Array<{ appSessionId: string; reason: ResidentRestoreSkipReason }>;
+  /**
+   * Candidates the pass declined and why. A `needs-rebind` entry also carries
+   * the missing directory in `projectPath`, so the disposition is readable
+   * without re-reading the session row — the field name and value are the
+   * machine-readable contract for a deleted project path.
+   */
+  skipped: Array<{ appSessionId: string; reason: ResidentRestoreSkipReason; projectPath?: string }>;
   budgetExhausted: boolean;
 };
 
@@ -122,6 +160,16 @@ export type ResidentRestoreDeps = {
    * launch seam instead, whose rejection is isolated like any other failure.
    */
   resolveHostDriver?: HostDriverResolver;
+  /**
+   * Whether a stored project directory still exists.
+   *
+   * A seam rather than a direct `fs` call so the criterion can drive the
+   * missing-directory disposition without depending on the filesystem's state,
+   * and so a future caller can substitute a cheaper check. Defaults to
+   * `existsSync`. Only consulted for candidates that name a project path: a row
+   * without one launches in the server's own directory, which is a valid launch.
+   */
+  pathExists?: (projectPath: string) => boolean;
   /** Sessions this pass may start; defaults to {@link DEFAULT_RESIDENT_RESTORE_MAX}. */
   max?: number;
   /** Activity window; defaults to {@link DEFAULT_RESIDENT_RESTORE_MAX_AGE_MS}. */
@@ -138,9 +186,11 @@ export type ResidentRestoreDeps = {
  * Builds the restore pass over the two injected seams.
  *
  * The pass is one method, {@link ResidentRestoreService.restore}, and its shape
- * is the whole decision: read the candidates, order them by last activity, drop
- * the ones this pass must not start (stale, no provider session, no resident
- * driver), take the first `max`, and launch them one at a time. Each launch is
+ * is the whole decision: read the candidates, order them by project kind first
+ * (a real project before an ephemeral `/tmp` or `.baseline-*` one) and by last
+ * activity second, drop the ones this pass must not start (stale, no provider
+ * session, a project directory that no longer exists, no resident driver), take
+ * the first `max`, and launch them one at a time. Each launch is
  * isolated — a rejection is recorded against its session and the pass carries on
  * — so one broken session never hides the ones behind it and never escapes as a
  * rejection of the pass. Sequential rather than concurrent by choice: the burst
@@ -160,6 +210,7 @@ export function createResidentRestoreService(deps: ResidentRestoreDeps): {
 } {
   const now = deps.now ?? Date.now;
   const log = deps.log ?? (() => {});
+  const pathExists = deps.pathExists ?? existsSync;
 
   return {
     async restore(): Promise<ResidentRestoreOutcome> {
@@ -169,19 +220,48 @@ export function createResidentRestoreService(deps: ResidentRestoreDeps): {
 
       const candidates = deps.listRestorableResidentSessions({ maxAgeMs, limit: max });
       const considered = candidates.length;
+      const consideredEphemeral = candidates.filter((candidate) =>
+        isEphemeralProjectPath(candidate.projectPath),
+      ).length;
+      const consideredReal = considered - consideredEphemeral;
       const skipped: ResidentRestoreOutcome['skipped'] = [];
 
       // Ordering is the reader's contract too, but the pass states it again: the
-      // ceiling takes the *most recently active* sessions, and a reader that
-      // answered out of order would silently restore the wrong ones.
-      const ordered = [...candidates].sort(compareByLastActivity);
+      // ceiling takes real projects before ephemeral ones, then the *most
+      // recently active* sessions of each kind, and a reader that answered out of
+      // order would silently restore the wrong ones. The store applies the same
+      // preference before its `LIMIT`, so the two sides cannot disagree about
+      // which rows fit inside the window.
+      const ordered = [...candidates].sort(compareByRestorePriority);
 
       const eligible: RestorableResidentSession[] = [];
       const startedAt = now();
       for (const candidate of ordered) {
-        const skipReason = skipReasonFor(candidate, maxAgeMs, startedAt, deps.resolveHostDriver);
+        const skipReason = skipReasonFor(
+          candidate,
+          maxAgeMs,
+          startedAt,
+          deps.resolveHostDriver,
+          pathExists,
+        );
         if (skipReason) {
-          skipped.push({ appSessionId: candidate.appSessionId, reason: skipReason });
+          // `needs-rebind` carries the missing directory: the stable code alone
+          // says what happened, but an operator (and the AC) needs to know which
+          // path to rebind, and re-reading the row from the log line is not a
+          // reasonable thing to ask of them.
+          if (skipReason === 'needs-rebind' && candidate.projectPath) {
+            skipped.push({
+              appSessionId: candidate.appSessionId,
+              reason: skipReason,
+              projectPath: candidate.projectPath,
+            });
+            log(
+              `[resident-restore] session "${candidate.appSessionId}" needs-rebind: ` +
+                `project directory "${candidate.projectPath}" is missing`,
+            );
+          } else {
+            skipped.push({ appSessionId: candidate.appSessionId, reason: skipReason });
+          }
           continue;
         }
         eligible.push(candidate);
@@ -221,13 +301,14 @@ export function createResidentRestoreService(deps: ResidentRestoreDeps): {
       }
 
       log(
-        `[resident-restore] considered=${considered} started=${started.length} ` +
+        `[resident-restore] considered=${considered} real=${consideredReal} ` +
+          `ephemeral=${consideredEphemeral} started=${started.length} ` +
           `failed=${failed.length} skipped=${skipped.length}` +
           `${budgetExhausted ? ' (budget exhausted)' : ''} ` +
           `window=${maxAgeMs}ms max=${max}`,
       );
 
-      return { considered, started, failed, skipped, budgetExhausted };
+      return { considered, consideredReal, consideredEphemeral, started, failed, skipped, budgetExhausted };
     },
   };
 }
@@ -235,25 +316,37 @@ export function createResidentRestoreService(deps: ResidentRestoreDeps): {
 /**
  * Why one candidate must not be started by this pass, or null when it may.
  *
- * The three refusals are the pass's own, in the order the start route checks the
- * same facts: a session outside the activity window was not really alive before
- * the restart; a row without a provider session id names no conversation the
- * provider could be asked to adopt; and a provider that mounts no host driver —
- * or a driver without the on-demand verb — has nothing the launch seam could
- * call. A driver check is skipped when no resolver was injected, because the
- * pass then cannot tell and the launch seam's rejection is isolated anyway.
+ * The refusals are the pass's own, in the order the start route checks the same
+ * facts: a session outside the activity window was not really alive before the
+ * restart; a row without a provider session id names no conversation the
+ * provider could be asked to adopt; a stored project directory that no longer
+ * exists cannot be a process's working directory (spawning in it would fail as
+ * `ENOENT` and be misreported as a missing provider — the session is marked
+ * `needs-rebind` instead); and a provider that mounts no host driver — or a
+ * driver without the on-demand verb — has nothing the launch seam could call. A
+ * driver check is skipped when no resolver was injected, because the pass then
+ * cannot tell and the launch seam's rejection is isolated anyway.
+ *
+ * The existence check is deliberately before the driver check: a deleted project
+ * directory is a fact about the session, not about whether its provider can be
+ * launched, and reporting it as `no-resident-driver` would repeat the
+ * misattribution this guard exists to fix.
  */
 function skipReasonFor(
   candidate: RestorableResidentSession,
   maxAgeMs: number,
   now: number,
   resolveHostDriver: HostDriverResolver | undefined,
+  pathExists: (projectPath: string) => boolean,
 ): ResidentRestoreSkipReason | null {
   if (!Number.isFinite(candidate.lastActiveAt) || now - candidate.lastActiveAt > maxAgeMs) {
     return 'stale';
   }
   if (!candidate.providerSessionId) {
     return 'no-provider-session';
+  }
+  if (candidate.projectPath && !pathExists(candidate.projectPath)) {
+    return 'needs-rebind';
   }
   if (resolveHostDriver) {
     const driver = resolveHostDriver(candidate.provider);
@@ -265,7 +358,28 @@ function skipReasonFor(
 }
 
 /**
- * Orders candidates the way the restore ceiling reads them: most recent first.
+ * Orders candidates the way the restore ceiling reads them: real project first,
+ * then most recent first.
+ *
+ * The project-kind key comes first and is why this is not simply
+ * {@link compareByLastActivity}: `/tmp` test sessions and `.baseline-*` worktree
+ * sessions are often the most recently written rows in the store, and a pure
+ * recency order lets them fill the ceiling and push a live project's session out
+ * of the start-up window. The predicate is `isEphemeralProjectPath`, the same one
+ * the candidate query pushes into its `ORDER BY`, so the two sides rank by one
+ * reading rather than two.
+ */
+function compareByRestorePriority(left: RestorableResidentSession, right: RestorableResidentSession): number {
+  const leftEphemeral = isEphemeralProjectPath(left.projectPath);
+  const rightEphemeral = isEphemeralProjectPath(right.projectPath);
+  if (leftEphemeral !== rightEphemeral) {
+    return leftEphemeral ? 1 : -1;
+  }
+  return compareByLastActivity(left, right);
+}
+
+/**
+ * Orders candidates by last activity: most recent first.
  *
  * Ties are broken by app session id descending, which is the store's own
  * `session_id DESC` tiebreak — so a pass and the query that fed it agree on the

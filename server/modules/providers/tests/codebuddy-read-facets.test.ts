@@ -1,0 +1,605 @@
+/**
+ * codebuddy provider M1 — read facets.
+ *
+ * Pins the read-only surface this milestone mounts: registration into the
+ * provider registry (and the union), the file-based auth reader (never starting
+ * the CLI), the runtime model catalog, user-scope MCP, the transcript/history
+ * reader with the measured slug rule, and the projects-directory synchronizer
+ * that excludes `memory/` and `tool-results/`.
+ *
+ * Everything runs against throwaway HOME / DATABASE_PATH directories, so the
+ * suite needs no real `codebuddy` install and never touches `~/.codebuddy`.
+ *
+ * Run directly:
+ *   npx tsx --tsconfig server/tsconfig.json --test \
+ *     server/modules/providers/tests/codebuddy-read-facets.test.ts
+ */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
+import {
+  CODEBUDDY_AUTH_FILE_NAME,
+  CodebuddyProviderAuth,
+  readCodebuddyExpiryMs,
+  resolveCodebuddyAuthDirectory,
+} from '@/modules/providers/list/codebuddy/codebuddy-auth.provider.js';
+import { CodebuddyMcpProvider } from '@/modules/providers/list/codebuddy/codebuddy-mcp.provider.js';
+import {
+  CODEBUDDY_DEFAULT_MODEL,
+  CodebuddyProviderModels,
+} from '@/modules/providers/list/codebuddy/codebuddy-models.provider.js';
+import { CodebuddyProvider } from '@/modules/providers/list/codebuddy/codebuddy.provider.js';
+import {
+  CodebuddySessionSynchronizer,
+  CodebuddySessionsProvider,
+  codebuddyProjectSlug,
+  listCodebuddyTranscripts,
+  normalizeCodebuddyProjectSlug,
+  normalizeCodebuddyTranscriptRow,
+  readCodebuddySessionTitle,
+  readCodebuddyTranscriptMessage,
+  readCodebuddyTranscriptRows,
+  resolveCodebuddyProjectsRoot,
+} from '@/modules/providers/list/codebuddy/sessions/codebuddy-sessions.js';
+import { providerRegistry } from '@/modules/providers/provider.registry.js';
+import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
+
+const TEST_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
+const FIXTURE_PATH = path.join(TEST_DIRECTORY, 'fixtures', 'codebuddy-transcript-rows.jsonl');
+const CODEBUDDY_DIRECTORY = path.join(TEST_DIRECTORY, '..', 'list', 'codebuddy');
+const FIXTURE_SESSION_ID = 'cb-fixture-session';
+const FIXTURE_PROJECT = '/tmp/cbperm';
+
+type Json = Record<string, unknown>;
+
+type Sandbox = {
+  dir: string;
+  home: string;
+  dispose: () => Promise<void>;
+};
+
+const createSandbox = async (): Promise<Sandbox> => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'codebuddy-read-facets-'));
+  const home = path.join(dir, 'home');
+  await mkdir(home, { recursive: true });
+  return { dir, home, dispose: () => rm(dir, { recursive: true, force: true }) };
+};
+
+const withDatabase = async <T>(run: (sandbox: Sandbox) => Promise<T> | T): Promise<T> => {
+  const previousDatabasePath = process.env.DATABASE_PATH;
+  const sandbox = await createSandbox();
+  closeConnection();
+  process.env.DATABASE_PATH = path.join(sandbox.dir, 'auth.db');
+  await writeFile(process.env.DATABASE_PATH, '');
+  await initializeDatabase();
+
+  try {
+    return await run(sandbox);
+  } finally {
+    closeConnection();
+    if (previousDatabasePath === undefined) {
+      delete process.env.DATABASE_PATH;
+    } else {
+      process.env.DATABASE_PATH = previousDatabasePath;
+    }
+    await sandbox.dispose();
+  }
+};
+
+const FIXED_NOW = new Date('2026-12-10T00:00:00.000Z');
+const FUTURE_MS = FIXED_NOW.getTime() + 60 * 60 * 1000;
+const PAST_MS = FIXED_NOW.getTime() - 60 * 60 * 1000;
+
+const writeCredential = async (
+  home: string,
+  payload: { accessToken?: string; expiresAt?: number; nickname?: string; raw?: unknown },
+): Promise<string> => {
+  const directory = resolveCodebuddyAuthDirectory(home);
+  await mkdir(directory, { recursive: true });
+  const filePath = path.join(directory, CODEBUDDY_AUTH_FILE_NAME);
+  const body = payload.raw ?? {
+    account: { nickname: payload.nickname ?? 'Fixture User' },
+    auth: {
+      accessToken: payload.accessToken ?? 'fixture-access-token',
+      expiresAt: payload.expiresAt ?? FUTURE_MS,
+      tokenType: 'Bearer',
+    },
+  };
+  await writeFile(filePath, `${JSON.stringify(body)}\n`, 'utf8');
+  return filePath;
+};
+
+type SpawnCall = { command: string; args?: readonly string[] };
+
+const createSpawnRecorder = (): { calls: SpawnCall[]; spawn: (command: string, args?: readonly string[]) => unknown } => {
+  const calls: SpawnCall[] = [];
+  return {
+    calls,
+    spawn: (command, args) => {
+      calls.push({ command, args });
+      return null;
+    },
+  };
+};
+
+const copyFixture = async (destination: string): Promise<void> => {
+  await mkdir(path.dirname(destination), { recursive: true });
+  await writeFile(destination, readFileSync(FIXTURE_PATH, 'utf8'));
+};
+
+const collectTypeScriptFiles = async (root: string): Promise<string[]> => {
+  const entries = await readdir(root, { withFileTypes: true });
+  const files: string[] = [];
+  for (const entry of entries) {
+    const fullPath = path.join(root, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...(await collectTypeScriptFiles(fullPath)));
+    } else if (entry.isFile() && entry.name.endsWith('.ts')) {
+      files.push(fullPath);
+    }
+  }
+  return files;
+};
+
+test('the registry mounts codebuddy with the read facets and no fork/rename', () => {
+  const provider = providerRegistry.resolveProvider('codebuddy');
+  assert.equal(provider.id, 'codebuddy');
+  assert.ok(provider.auth);
+  assert.ok(provider.models);
+  assert.ok(provider.mcp);
+  assert.ok(provider.skills);
+  assert.ok(provider.commands, 'the ACP-advertised command facet is mounted');
+  assert.ok(provider.sessions);
+  assert.ok(provider.sessionSynchronizer);
+  assert.ok(provider.shell);
+  assert.equal(provider.shell?.displayName, 'CodeBuddy');
+  // Deliberately absent: ACP session/fork answers -32601, and there is no
+  // title write-back reading.
+  assert.equal(provider.fork, undefined);
+  assert.equal(provider.rename, undefined);
+
+  // Registered and enumerable.
+  assert.ok(providerRegistry.listProviders().some((entry) => entry.id === 'codebuddy'));
+  assert.ok(
+    providerCapabilitiesService
+      .listAllProviderCapabilities()
+      .some((row) => row.provider === 'codebuddy'),
+    'the capabilities list must include codebuddy so it is enumerable',
+  );
+  assert.equal(providerCapabilitiesService.getProviderCapabilities('codebuddy').supportsCustomModels, false);
+});
+
+test('auth with no credential file: installed follows the executable, authenticated is false', async () => {
+  const sandbox = await createSandbox();
+  try {
+    const installed = new CodebuddyProviderAuth({
+      checkInstalled: (command) => command === 'codebuddy',
+      homeDir: () => sandbox.home,
+      now: () => FIXED_NOW,
+    });
+    const installedStatus = await installed.getStatus();
+    assert.equal(installedStatus.installed, true);
+    assert.equal(installedStatus.provider, 'codebuddy');
+    assert.equal(installedStatus.authenticated, false);
+    assert.ok(installedStatus.error);
+
+    const notInstalled = new CodebuddyProviderAuth({
+      checkInstalled: () => false,
+      homeDir: () => sandbox.home,
+      now: () => FIXED_NOW,
+    });
+    const notInstalledStatus = await notInstalled.getStatus();
+    assert.equal(notInstalledStatus.installed, false);
+    assert.equal(notInstalledStatus.authenticated, false);
+  } finally {
+    await sandbox.dispose();
+  }
+});
+
+test('an empty accessToken is judged unauthenticated even when the file exists', async () => {
+  const sandbox = await createSandbox();
+  try {
+    await writeCredential(sandbox.home, { accessToken: '' });
+    const auth = new CodebuddyProviderAuth({
+      checkInstalled: () => true,
+      homeDir: () => sandbox.home,
+      now: () => FIXED_NOW,
+    });
+    const status = await auth.getStatus();
+    assert.equal(status.authenticated, false);
+  } finally {
+    await sandbox.dispose();
+  }
+});
+
+test('a valid unexpired token reports oauth and account.nickname; an expired one is signed out', async () => {
+  const sandbox = await createSandbox();
+  try {
+    await writeCredential(sandbox.home, {
+      accessToken: 'fixture-access-token',
+      expiresAt: FUTURE_MS,
+      nickname: 'Fixture Nickname',
+    });
+    const valid = new CodebuddyProviderAuth({
+      checkInstalled: () => true,
+      homeDir: () => sandbox.home,
+      now: () => FIXED_NOW,
+    });
+    const validStatus = await valid.getStatus();
+    assert.equal(validStatus.authenticated, true);
+    assert.equal(validStatus.method, 'oauth');
+    assert.equal(validStatus.email, 'Fixture Nickname');
+
+    await writeCredential(sandbox.home, { expiresAt: PAST_MS });
+    const expired = new CodebuddyProviderAuth({
+      checkInstalled: () => true,
+      homeDir: () => sandbox.home,
+      now: () => FIXED_NOW,
+    });
+    assert.equal((await expired.getStatus()).authenticated, false);
+  } finally {
+    await sandbox.dispose();
+  }
+});
+
+test('the expiry reader accepts epoch milliseconds, epoch seconds and ISO strings', () => {
+  assert.equal(readCodebuddyExpiryMs(FUTURE_MS), FUTURE_MS);
+  assert.equal(readCodebuddyExpiryMs(Math.floor(FUTURE_MS / 1000)), FUTURE_MS);
+  assert.equal(readCodebuddyExpiryMs('2026-12-10T01:00:00.000Z'), FUTURE_MS);
+  assert.equal(readCodebuddyExpiryMs(undefined), null);
+  assert.equal(readCodebuddyExpiryMs('not a date'), null);
+});
+
+test('the read facets never spawn a process', async () => {
+  const sandbox = await createSandbox();
+  try {
+    const recorder = createSpawnRecorder();
+    const provider = new CodebuddyProvider({
+      spawn: recorder.spawn,
+      auth: {
+        checkInstalled: () => true,
+        homeDir: () => sandbox.home,
+        now: () => FIXED_NOW,
+      },
+    });
+
+    // Exercise every read facet the milestone mounts. None of them may reach
+    // the spawn seam: auth is file-based by measurement, the model catalog is
+    // runtime data, and history reads a file.
+    await provider.auth.getStatus();
+    await provider.models.getSupportedModels();
+    provider.sessions.normalizeMessage({ type: 'message', role: 'user', content: [{ type: 'input_text', text: 'hi' }] }, 's');
+
+    assert.equal(recorder.calls.length, 0, 'no codebuddy process may be started by the read facets');
+    assert.ok(
+      recorder.calls.every((call) => call.command !== 'codebuddy'),
+      'no recorded call may name codebuddy',
+    );
+
+    // The stronger reading: no READ-FACET module even imports a process API.
+    // M2's resident ACP driver (`acp/`, `host/`) is the one legitimate spawn
+    // path; this criterion owns the read-only facets, so it scans those and
+    // leaves the resident subtrees to the resident criterion.
+    //
+    // The edit path's rewind service (`sessions/codebuddy-rewind.service.ts`) is
+    // a second, deliberate process owner: the measured conversation rewind lives
+    // on the stream-json control plane, not on the resident ACP process, so the
+    // service that drives it is not a read facet. It is covered by
+    // `codebuddy-rewind-transport.test.ts` (protocol, refusal and process stop)
+    // rather than by this scan, which would otherwise prohibit the only transport
+    // the feature has.
+    const residentSubtrees = new Set(['acp', 'host']);
+    const processOwners = new Set([path.join('sessions', 'codebuddy-rewind.service.ts')]);
+    for (const file of await collectTypeScriptFiles(CODEBUDDY_DIRECTORY)) {
+      const relative = path.relative(CODEBUDDY_DIRECTORY, file);
+      if (residentSubtrees.has(relative.split(path.sep)[0]) || processOwners.has(relative)) {
+        continue;
+      }
+      const source = await readFile(file, 'utf8');
+      assert.ok(
+        !/node:child_process|child_process/.test(source),
+        `${relative} must not import a process-spawn API`,
+      );
+      assert.ok(
+        !/\.spawn\s*\(/.test(source),
+        `${relative} must not call spawn()`,
+      );
+    }
+  } finally {
+    await sandbox.dispose();
+  }
+});
+
+test('the slug rule strips the leading hyphen and directory discovery excludes memory and tool-results', async () => {
+  const sandbox = await createSandbox();
+  try {
+    assert.equal(codebuddyProjectSlug('/tmp/cbperm'), 'tmp-cbperm');
+    assert.equal(normalizeCodebuddyProjectSlug('-tmp-cbperm'), 'tmp-cbperm');
+    assert.equal(normalizeCodebuddyProjectSlug('tmp-cbperm'), 'tmp-cbperm');
+
+    const projectsRoot = resolveCodebuddyProjectsRoot(sandbox.home);
+    const slugDirectory = path.join(projectsRoot, codebuddyProjectSlug(FIXTURE_PROJECT));
+    const transcriptPath = path.join(slugDirectory, `${FIXTURE_SESSION_ID}.jsonl`);
+    await copyFixture(transcriptPath);
+
+    // Artifact directories that must never be indexed as sessions.
+    const memoryDirectory = path.join(slugDirectory, 'memory');
+    await mkdir(memoryDirectory, { recursive: true });
+    await writeFile(path.join(memoryDirectory, 'MEMORY.md'), '- [A](a.md) — memory\n');
+    await writeFile(path.join(memoryDirectory, 'leak.jsonl'), '{"type":"message","role":"user","content":[]}\n');
+    const toolResultsDirectory = path.join(slugDirectory, FIXTURE_SESSION_ID, 'tool-results');
+    await mkdir(toolResultsDirectory, { recursive: true });
+    await writeFile(path.join(toolResultsDirectory, 'leak.jsonl'), '{"type":"message","role":"user","content":[]}\n');
+
+    const transcripts = await listCodebuddyTranscripts(projectsRoot);
+    assert.equal(transcripts.length, 1);
+    assert.equal(transcripts[0].slug, 'tmp-cbperm');
+    assert.equal(transcripts[0].sessionId, FIXTURE_SESSION_ID);
+    assert.ok(
+      !transcripts.some((entry) => entry.filePath.includes(`${path.sep}memory${path.sep}`)
+        || entry.filePath.includes(`${path.sep}tool-results${path.sep}`)),
+      'memory and tool-results artifacts are not transcripts',
+    );
+  } finally {
+    await sandbox.dispose();
+  }
+});
+
+test('transcript rows parse to prose, and ai-title is the session title', async () => {
+  const rows = await readCodebuddyTranscriptRows(FIXTURE_PATH);
+  assert.ok(rows.length >= 11);
+
+  const userRow = rows.find((row) => row.type === 'message' && row.role === 'user');
+  assert.ok(userRow);
+  const userProse = readCodebuddyTranscriptMessage(userRow);
+  assert.equal(userProse?.role, 'user');
+  assert.equal(userProse?.text, 'Run the sleep command and reply');
+
+  const assistantRow = rows.find((row) => row.type === 'message' && row.role === 'assistant');
+  assert.ok(assistantRow);
+  assert.equal(readCodebuddyTranscriptMessage(assistantRow)?.text, 'done');
+
+  // Non-message rows are not prose.
+  assert.equal(readCodebuddyTranscriptMessage(rows.find((row) => row.type === 'reasoning')), null);
+  assert.equal(readCodebuddyTranscriptMessage(rows.find((row) => row.type === 'function_call')), null);
+
+  assert.equal(readCodebuddySessionTitle(rows as Json[]), 'Run sleep command and reply');
+  // The measured row vocabulary covers all eleven types.
+  const types = new Set(rows.map((row) => String(row.type)));
+  for (const type of [
+    'session-meta', 'message', 'file-history-snapshot', 'ai-title', 'reasoning',
+    'model-usage', 'summary', 'function_call', 'function_call_result', 'context-usage', 'turn-metrics',
+  ]) {
+    assert.ok(types.has(type), `fixture must carry the measured ${type} row`);
+  }
+});
+
+test('the synchronizer indexes a transcript with its ai-title and cwd, excluding artifacts', async () => {
+  await withDatabase(async (sandbox) => {
+    const projectsRoot = resolveCodebuddyProjectsRoot(sandbox.home);
+    const slugDirectory = path.join(projectsRoot, codebuddyProjectSlug(FIXTURE_PROJECT));
+    await copyFixture(path.join(slugDirectory, `${FIXTURE_SESSION_ID}.jsonl`));
+    const memoryDirectory = path.join(slugDirectory, 'memory');
+    await mkdir(memoryDirectory, { recursive: true });
+    await writeFile(path.join(memoryDirectory, 'MEMORY.md'), '- [A](a.md) — memory\n');
+
+    const synchronizer = new CodebuddySessionSynchronizer({ projectsRoot });
+    const processed = await synchronizer.synchronize();
+    assert.equal(processed, 1, 'only the transcript counts; memory/ is not a session');
+
+    const row = sessionsDb.getSessionByProviderSessionId(FIXTURE_SESSION_ID);
+    assert.ok(row);
+    assert.equal(row.provider, 'codebuddy');
+    assert.equal(row.custom_name, 'Run sleep command and reply');
+    assert.equal(row.project_path, FIXTURE_PROJECT);
+    assert.equal(
+      row.jsonl_path,
+      path.join(slugDirectory, `${FIXTURE_SESSION_ID}.jsonl`),
+    );
+  });
+});
+
+test('fetchHistory normalizes prose and attaches a tool result to its call', async () => {
+  await withDatabase(async (sandbox) => {
+    const projectsRoot = resolveCodebuddyProjectsRoot(sandbox.home);
+    const transcriptPath = path.join(
+      projectsRoot,
+      codebuddyProjectSlug(FIXTURE_PROJECT),
+      `${FIXTURE_SESSION_ID}.jsonl`,
+    );
+    await copyFixture(transcriptPath);
+    await new CodebuddySessionSynchronizer({ projectsRoot }).synchronize();
+
+    const history = await new CodebuddySessionsProvider().fetchHistory(FIXTURE_SESSION_ID);
+    assert.ok(history.messages.length > 0);
+    assert.ok(history.messages.some((message) => message.kind === 'text' && message.role === 'user'
+      && message.content === 'Run the sleep command and reply'));
+    assert.ok(history.messages.some((message) => message.kind === 'text' && message.role === 'assistant'
+      && message.content === 'done'));
+
+    const toolUse = history.messages.find((message) => message.kind === 'tool_use');
+    assert.ok(toolUse);
+    assert.equal(toolUse.toolName, 'Bash');
+    assert.deepEqual(toolUse.toolInput, { command: 'sleep 1 && echo done' });
+    assert.ok(toolUse.toolResult?.content?.includes('done'), 'the tool result attaches to its call');
+  });
+});
+
+/**
+ * The persisted tool rows share the live frame's identity.
+ *
+ * Measured on a real transcript (2026-12-11): every `function_call` /
+ * `function_call_result` pair carries one `callId` (`chatcmpl-tool-…`, unique
+ * per call), and `codebuddy-acp-normalize.ts` addresses the live frame with
+ * that same token (`id = toolCallId`). Before this criterion the history reader
+ * left `id` to `createNormalizedMessage`, i.e. a fresh `tool_use_<uuid>` per
+ * read — so a live row and its persisted row were never the same id and
+ * `computeMerged`'s exact-id dedupe could not recognise them.
+ */
+test('history tool rows are addressed by callId, stably, and use/result differ', () => {
+  const rows = readFileSync(FIXTURE_PATH, 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line) as Json);
+  const callRow = rows.find((row) => row.type === 'function_call');
+  const resultRow = rows.find((row) => row.type === 'function_call_result');
+  assert.ok(callRow && resultRow, 'the fixture carries a measured call/result pair');
+  const callId = String(callRow.callId);
+  assert.equal(resultRow.callId, callId, 'the measured pair shares one callId');
+
+  const [toolUse] = normalizeCodebuddyTranscriptRow(callRow, FIXTURE_SESSION_ID);
+  const [toolResult] = normalizeCodebuddyTranscriptRow(resultRow, FIXTURE_SESSION_ID);
+  assert.ok(toolUse && toolResult);
+
+  // The persisted id IS the live frame's id, so `serverIds.has(liveRow.id)`
+  // matches: `id === toolId === callId` on both surfaces.
+  assert.equal(toolUse.kind, 'tool_use');
+  assert.equal(toolUse.id, callId, 'the persisted tool_use id is the live id (toolCallId/callId)');
+  assert.equal(toolUse.toolId, callId);
+
+  assert.equal(toolResult.kind, 'tool_result');
+  assert.equal(toolResult.toolId, callId, 'the result still names its call by toolId');
+  // Distinct ids: sharing one folds the call and its terminal half into one row
+  // and loses `Output`. The suffix is still a stable function of callId.
+  assert.notEqual(toolResult.id, toolUse.id, 'tool_use and tool_result must not share an id');
+  assert.equal(toolResult.id, `${callId}:result`, 'the result id is a stable callId derivation');
+  assert.equal(toolUse.content, undefined, 'a call row carries no prose');
+  assert.equal(toolResult.content, 'Stdout: done', 'the measured result content is unchanged');
+
+  // Re-normalizing is deterministic (no uuid minted per call); this is what
+  // makes a row read in two different pages the same row.
+  assert.equal(normalizeCodebuddyTranscriptRow(callRow, FIXTURE_SESSION_ID)[0].id, toolUse.id);
+  assert.equal(normalizeCodebuddyTranscriptRow(resultRow, FIXTURE_SESSION_ID)[0].id, toolResult.id);
+});
+
+test('the same callId reads as one id across two different page windows', async () => {
+  await withDatabase(async (sandbox) => {
+    const projectsRoot = resolveCodebuddyProjectsRoot(sandbox.home);
+    const transcriptPath = path.join(
+      projectsRoot,
+      codebuddyProjectSlug(FIXTURE_PROJECT),
+      `${FIXTURE_SESSION_ID}.jsonl`,
+    );
+    await copyFixture(transcriptPath);
+    await new CodebuddySessionSynchronizer({ projectsRoot }).synchronize();
+
+    const provider = new CodebuddySessionsProvider();
+    // The fixture's transcript is [user, thinking, tool_use, assistant]: the
+    // tool call is the third row, and these two tail windows each include it
+    // from a different side (offset 0 starts after the thinking row; offset 1
+    // reaches back over it and the user row).
+    const headWindow = await provider.fetchHistory(FIXTURE_SESSION_ID, { limit: 2, offset: 0 });
+    const deepWindow = await provider.fetchHistory(FIXTURE_SESSION_ID, { limit: 3, offset: 1 });
+    assert.equal(headWindow.total, deepWindow.total);
+
+    const headToolUse = headWindow.messages.find((message) => message.kind === 'tool_use');
+    const deepToolUse = deepWindow.messages.find((message) => message.kind === 'tool_use');
+    assert.ok(headToolUse && deepToolUse, 'both windows read the tool call');
+    assert.equal(headToolUse.id, deepToolUse.id, 'one callId is one id across page windows');
+    assert.equal(headToolUse.id, 'chatcmpl-tool-fixture-1');
+    assert.equal(headToolUse.toolId, deepToolUse.toolId);
+
+    // The prose rows keep their own identity: the user row is the edit/fork
+    // address, so its id and anchor are the transcript's own `m-1` in any page
+    // window (and the change here did not touch that path).
+    for (const window of [headWindow, deepWindow]) {
+      const userRow = window.messages.find((message) => message.kind === 'text' && message.role === 'user');
+      if (!userRow) {
+        continue;
+      }
+      assert.equal(userRow.id, 'm-1');
+      assert.equal(userRow.transcriptAnchorId, 'm-1');
+    }
+    assert.ok(
+      headWindow.messages.concat(deepWindow.messages).some((message) => message.id === 'm-1'),
+      'at least one window carries the measured user row unchanged',
+    );
+  });
+});
+
+test('MCP mounts user, project and local scopes and writes the CLI-shaped config files', async () => {
+  const sandbox = await createSandbox();
+  try {
+    const mcp = new CodebuddyMcpProvider(() => sandbox.home);
+    // All three measured scopes are modeled; an empty workspace simply reads
+    // empty project/local maps instead of being refused.
+    assert.deepEqual(await mcp.listServersForScope('project', { workspacePath: sandbox.dir }), []);
+    assert.deepEqual(await mcp.listServersForScope('local', { workspacePath: sandbox.dir }), []);
+
+    const written = await mcp.upsertServer({
+      name: 'probe',
+      scope: 'user',
+      transport: 'stdio',
+      command: 'node',
+      args: ['/opt/probe.js'],
+    });
+    assert.equal(written.name, 'probe');
+
+    const configPath = path.join(sandbox.home, '.codebuddy', '.mcp.json');
+    const onDisk = JSON.parse(await readFile(configPath, 'utf8')) as Json;
+    const servers = onDisk.mcpServers as Record<string, Json>;
+    assert.equal(servers.probe.command, 'node');
+    assert.deepEqual(servers.probe.args, ['/opt/probe.js']);
+    // The measured CLI writes a non-standard `print:true` flag on every entry.
+    assert.equal(servers.probe.print, true);
+    assert.equal(servers.probe.type, 'stdio');
+
+    const userServers = await mcp.listServersForScope('user');
+    assert.equal(userServers.length, 1);
+    assert.equal(userServers[0].provider, 'codebuddy');
+    assert.equal(userServers[0].transport, 'stdio');
+  } finally {
+    await sandbox.dispose();
+  }
+});
+
+test('the model catalog is runtime data from session/new, with one default fallback row', async () => {
+  const models = new CodebuddyProviderModels();
+  const empty = await models.getSupportedModels();
+  // M6: an empty runtime catalog offers ONE selectable row — the measured
+  // default — so the session gateway can accept the model the composer already
+  // shows before the first turn has asked the runtime. It is not a static
+  // catalog: exactly one measured value, replaced whole by the first reply.
+  assert.equal(empty.OPTIONS.length, 1);
+  assert.equal(empty.OPTIONS[0].value, CODEBUDDY_DEFAULT_MODEL);
+  assert.equal(empty.DEFAULT, CODEBUDDY_DEFAULT_MODEL);
+  assert.equal(empty.DEFAULT, 'hy4std');
+
+  models.recordAvailableModels({
+    currentModelId: 'hy4std',
+    availableModels: [
+      { modelId: 'hy4std', name: 'Hy4', _meta: { supportsImages: true, maxInputTokens: 960000, effortOptions: ['high'] } },
+      { modelId: 'glm-5.4', name: 'GLM 5.4', _meta: { supportsImages: true, maxInputTokens: 1000000, effortOptions: ['low', 'high', 'max'] } },
+    ],
+  });
+
+  const live = await models.getSupportedModels();
+  assert.equal(live.OPTIONS.length, 2);
+  assert.equal(live.OPTIONS[0].value, 'hy4std');
+  assert.equal(live.OPTIONS[0].contextWindow, 960000);
+  assert.deepEqual(live.OPTIONS[1].effort?.values.map((value) => value.value), ['low', 'high', 'max']);
+  assert.deepEqual(await models.getCurrentActiveModel(), { model: 'hy4std' });
+
+  models.clear();
+  const cleared = await models.getSupportedModels();
+  assert.equal(cleared.OPTIONS.length, 1);
+  assert.equal(cleared.OPTIONS[0].value, CODEBUDDY_DEFAULT_MODEL);
+});
+
+test('no codebuddy module exposes a user-defined model write path', async () => {
+  const files = await collectTypeScriptFiles(CODEBUDDY_DIRECTORY);
+  assert.ok(files.length > 0);
+  for (const file of files) {
+    const source = await readFile(file, 'utf8');
+    assert.ok(
+      !/customModels|addCustomModel/.test(source),
+      `${path.relative(CODEBUDDY_DIRECTORY, file)} must not carry a user-defined model path`,
+    );
+  }
+});

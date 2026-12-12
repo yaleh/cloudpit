@@ -34,7 +34,7 @@ import type {
 } from './voice-realtime-contract.js';
 import type { VoiceRealtimeFrameRegistry } from './voice-realtime-frame-registry.js';
 import type { VoiceRealtimeSettings } from './voice-realtime-settings.js';
-import type { VoiceRealtimeTrunkStepRegistry } from './voice-realtime-trunk-steps.js';
+import type { VoiceRealtimeTrunkStepRegistry } from './trunk/voice-realtime-trunk-steps.js';
 
 //----------------- the injected seams ------------
 

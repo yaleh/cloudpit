@@ -156,6 +156,25 @@ test('there is one owner: a write from one consumer commits once for the reader'
   );
 });
 
+test('the device send key is not carried in the user uiPreferences blob', () => {
+  // An install upgrading from the old shape still has sendByCtrlEnter inside the
+  // stored blob. The next user-level write must drop it: it now belongs to the
+  // device store.
+  writeUserPreference('uiPreferences', { showThinking: false, sendByCtrlEnter: true });
+  const { result } = renderHook(
+    () => ({ preferences: useUiPreferences(), setPreference: useSetUiPreference() }),
+    { wrapper },
+  );
+
+  act(() => {
+    result.current.setPreference('showThinking', true);
+  });
+
+  const stored = readUserPreference<Record<string, unknown>>('uiPreferences', {});
+  assert.equal(stored.sendByCtrlEnter, undefined);
+  assert.equal(stored.showThinking, true);
+});
+
 test('no same-tab sync event is needed or emitted', () => {
   let syncEvents = 0;
   const countSync = () => {

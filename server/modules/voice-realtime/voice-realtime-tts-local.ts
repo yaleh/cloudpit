@@ -81,6 +81,34 @@ export const VOICE_REALTIME_TTS_LOCAL_SID_ENV = 'VOICE_REALTIME_TTS_LOCAL_SID';
 export const VOICE_REALTIME_TTS_LOCAL_DEFAULT_SID = 3;
 
 /**
+ * Resolve the bundled Kokoro model directory. An explicit `VOICE_REALTIME_TTS_LOCAL_DIR` wins;
+ * otherwise the Cloudpit cache location is primary and the pre-rename `~/.cache/claudecodeui`
+ * directory is a fallback for a host that kept its downloaded model where it was. Neither
+ * directory existing resolves to the Cloudpit path, so a fresh host downloads to the new place.
+ *
+ * Consumer: `server/index.ts` (the narrator assembly).
+ */
+export function resolveLocalTtsModelDir(options: {
+  /** `VOICE_REALTIME_TTS_LOCAL_DIR`, when set. */
+  envDir?: string;
+  homeDir: string;
+  /** Directory-existence probe; injected in tests. */
+  directoryExists?: (dir: string) => boolean;
+}): string {
+  const named = options.envDir?.trim();
+  if (named !== undefined && named !== '') {
+    return named;
+  }
+  const exists = options.directoryExists ?? directoryExists;
+  const cloudpitDir = join(options.homeDir, '.cache', 'cloudpit', 'tts', 'kokoro-multi-lang-v1_1');
+  if (exists(cloudpitDir)) {
+    return cloudpitDir;
+  }
+  const legacyDir = join(options.homeDir, '.cache', 'claudecodeui', 'tts', 'kokoro-multi-lang-v1_1');
+  return exists(legacyDir) ? legacyDir : cloudpitDir;
+}
+
+/**
  * The Kokoro lexicon files, comma-joined the way the sherpa Kokoro config spells them. The two
  * English lexicons plus the Chinese one are what give multi-lang v1.1 its CN/EN-as-one-unit reading.
  */
@@ -114,6 +142,15 @@ async function importOptional(specifier: string): Promise<unknown> {
 function fileExists(path: string): boolean {
   try {
     return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/** Whether a path exists AND is a directory — the model directory is a directory, not a file. */
+function directoryExists(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
   } catch {
     return false;
   }

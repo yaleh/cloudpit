@@ -1,6 +1,7 @@
 import { api } from '@/shared/api';
 import { CODE_EDITOR_STORAGE_KEYS } from '@/shared/constants';
 import type { UserPreferenceKey, UserPreferences } from '@/shared/constants';
+import { finalizeDeviceSettingsMigration } from '@/shared/settings/deviceSettings';
 import { createExternalStore } from '@/shared/utils';
 
 /**
@@ -43,7 +44,6 @@ const SERVER_WRITE_DEBOUNCE_MS = 400;
  * for every user who has not opened the app since the migration.
  */
 const LEGACY_STORAGE_KEYS: Record<UserPreferenceKey, string> = {
-  theme: 'theme',
   userLanguage: 'userLanguage',
   tasksEnabled: 'tasks-enabled',
   projectSortOrder: 'claude-settings',
@@ -51,6 +51,9 @@ const LEGACY_STORAGE_KEYS: Record<UserPreferenceKey, string> = {
   cursorPermissions: 'cursor-tools-settings',
   codexPermissions: 'codex-settings',
   opencodePermissions: 'opencode-settings',
+  agyPermissions: 'agy-settings',
+  codebuddyPermissions: 'codebuddy-settings',
+  dshPermissions: 'dsh-settings',
   // Unused: the four code-editor settings never shared one key, so they are
   // read by readLegacyCodeEditorSettings instead.
   codeEditorSettings: '',
@@ -65,6 +68,19 @@ type PreferenceRecord = Partial<Record<UserPreferenceKey, unknown>>;
 const isRecord = (value: unknown): value is Record<string, unknown> => (
   Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 );
+
+/**
+ * Drops the device-scoped send-key field from a `uiPreferences` blob.
+ *
+ * The remaining fields stay user-level; only `sendByCtrlEnter` moved to the
+ * device store, and it must not be pushed back to the account by a migration or
+ * a later UI-preferences write.
+ */
+const removeDeviceSendKey = (value: unknown): unknown => {
+  if (!isRecord(value)) return value;
+  const { sendByCtrlEnter: _deviceSendKey, ...accountFields } = value;
+  return accountFields;
+};
 
 /**
  * Owns the user-preferences store: the in-memory copy that reads run against,
@@ -258,6 +274,28 @@ class UserSettingsStore {
 
     const next = { ...serverPreferences, ...migrated };
     this.hasHydrated = true;
+
+    // THE DEVICE SETTINGS SPLIT. `theme`, `voiceShortcuts` and the
+    // `sendByCtrlEnter` field inside `uiPreferences` now belong to the device,
+    // not the account. They are handed to the device store as the LAST-RESORT
+    // seed (only for a device with no local copy), then dropped from the
+    // user-level record so a stale account value cannot leak back into the
+    // mirror on a later load.
+    const deviceSeed = { ...serverPreferences };
+    const nextRecord = next as Record<string, unknown>;
+    delete nextRecord.theme;
+    delete nextRecord.voiceShortcuts;
+    if (next.uiPreferences !== undefined) {
+      next.uiPreferences = removeDeviceSendKey(next.uiPreferences);
+    }
+    // A legacy `uiPreferences` blob that is itself being migrated must lose the
+    // send-key field before it is pushed up, or the device setting would be
+    // reintroduced to the account by the very migration that removes it.
+    if (migrated.uiPreferences !== undefined) {
+      migrated.uiPreferences = removeDeviceSendKey(migrated.uiPreferences);
+    }
+    finalizeDeviceSettingsMigration(deviceSeed);
+
     this.writeMirror(next);
     this.preferences.set(next);
 
@@ -345,7 +383,7 @@ function readLegacyPreference(key: UserPreferenceKey): unknown {
     return undefined;
   }
 
-  if (key === 'theme' || key === 'userLanguage' || key === 'selectedProvider') {
+  if (key === 'userLanguage' || key === 'selectedProvider') {
     return raw;
   }
 

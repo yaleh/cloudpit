@@ -30,7 +30,7 @@ class PointerEventShim extends MouseEvent {}
 
 vi.mock('@/modules/sidebar/SidebarHeader', () => ({ default: () => null }));
 vi.mock('@/modules/sidebar/SidebarFooter', () => ({ default: () => null }));
-vi.mock('@/modules/sidebar/SidebarProjectList', () => ({ default: () => null }));
+vi.mock('@/modules/sidebar/projects/SidebarProjectList', () => ({ default: () => null }));
 vi.mock('@/modules/sidebar/SidebarRecentConversations', () => ({ default: () => null }));
 
 const { default: SidebarContent } = await import('@/modules/sidebar/SidebarContent');

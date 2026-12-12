@@ -1,0 +1,497 @@
+{
+  "task": "codebuddy-live-mode-readback",
+  "startedAt": "2026-12-12T01:24:42.174Z",
+  "codebuddyVersion": "2.190.0",
+  "isolated": {
+    "stateRoot": "/data/home/yale/work/claudecodeui-worktrees/codebuddy-live-mode-readback/tmp/cb-live-mode/run-1797038682139",
+    "port": 3079,
+    "home": "/data/home/yale/work/claudecodeui-worktrees/codebuddy-live-mode-readback/tmp/cb-live-mode/run-1797038682139/home",
+    "databasePath": "/data/home/yale/work/claudecodeui-worktrees/codebuddy-live-mode-readback/tmp/cb-live-mode/run-1797038682139/cloudpit/auth.db",
+    "credentialCopiedNotMutated": true
+  },
+  "arms": {
+    "defaultBaseline": {
+      "marker": "MODE_DEFAULT_e2e14395",
+      "prompt": "Reply with exactly MODE_DEFAULT_e2e14395 and do not use any tools.",
+      "requestedMode": "default",
+      "viaSocket": false,
+      "selection": {
+        "triggerAria": "How should CodeBuddy actions be approved?",
+        "selectedBefore": "Bypass Permissions\nFull system access with no restrictions. All commands run automatically with full disk and network access. Use with caution."
+      },
+      "terminal": {
+        "kind": "complete",
+        "provider": "codebuddy",
+        "sessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "actualSessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "exitCode": 0,
+        "success": true,
+        "aborted": false,
+        "id": "complete_2f5a8222-4f2b-4164-bb50-cf0aabc65acb",
+        "timestamp": "2026-12-12T01:24:49.284Z",
+        "seq": 21,
+        "runId": "eb4d0a2b-6229-422e-b12d-21b9282d231a"
+      },
+      "appliedPermissionMode": "default",
+      "permissionModeFrames": [],
+      "errorFrames": [],
+      "complete": {
+        "kind": "complete",
+        "provider": "codebuddy",
+        "sessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "actualSessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "exitCode": 0,
+        "success": true,
+        "aborted": false,
+        "id": "complete_2f5a8222-4f2b-4164-bb50-cf0aabc65acb",
+        "timestamp": "2026-12-12T01:24:49.284Z",
+        "seq": 21,
+        "runId": "eb4d0a2b-6229-422e-b12d-21b9282d231a"
+      },
+      "toolResultFrames": [],
+      "permissionRequestFrames": [],
+      "markerVisible": true,
+      "acp": {
+        "setModeMatches": false,
+        "currentModeUpdateMatches": false,
+        "hasSetMode": true,
+        "hasCurrentModeUpdate": false,
+        "hasSessionPrompt": true
+      },
+      "cliSandboxLines": [
+        "[12/12/2026, 9:24:47 AM.552] [Info] [pid=2324048] [SandboxFinalState] sessionId=01a267da-429e-7a87-8cc3-2ad805795cf1 permissionMode=default configuredSandboxEnabled=false autoModeSandbox=false effectiveSandboxEnabled=false ruleProfile=sandbox-disabled platform=linux"
+      ],
+      "cliPermissionModeMatches": true,
+      "note": "baseline: ACP session/new already reads default, so the driver emits no change frame"
+    },
+    "bypassSwitch": {
+      "marker": "MODE_BYPASS_e2e14395",
+      "prompt": "Use the Bash tool to run exactly: echo MODE_BYPASS_e2e14395. Then reply with exactly MODE_BYPASS_e2e14395_DONE.",
+      "requestedMode": "bypassPermissions",
+      "viaSocket": false,
+      "selection": {
+        "triggerAria": "How should CodeBuddy actions be approved?",
+        "selectedBefore": "Default Mode\nOnly trusted commands (ls, cat, grep, git status, etc.) run automatically. Other commands are skipped. Can write to workspace."
+      },
+      "terminal": {
+        "kind": "complete",
+        "provider": "codebuddy",
+        "sessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "actualSessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "exitCode": 0,
+        "success": true,
+        "aborted": false,
+        "id": "complete_73d159f5-9d60-4d68-929b-ba5213ff389c",
+        "timestamp": "2026-12-12T01:24:54.667Z",
+        "seq": 34,
+        "runId": "16b2e5f7-86e4-49ef-a02a-765acf492a5a"
+      },
+      "appliedPermissionMode": "bypassPermissions",
+      "permissionModeFrames": [
+        {
+          "provider": "codebuddy",
+          "sessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+          "kind": "status",
+          "status": "permission_mode",
+          "modeId": "bypassPermissions",
+          "permissionMode": "bypassPermissions",
+          "id": "status_158b0449-c56a-4c51-8579-4a81c857bdcf",
+          "timestamp": "2026-12-12T01:24:52.002Z",
+          "seq": 1,
+          "runId": "16b2e5f7-86e4-49ef-a02a-765acf492a5a"
+        }
+      ],
+      "errorFrames": [],
+      "complete": {
+        "kind": "complete",
+        "provider": "codebuddy",
+        "sessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "actualSessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "exitCode": 0,
+        "success": true,
+        "aborted": false,
+        "id": "complete_73d159f5-9d60-4d68-929b-ba5213ff389c",
+        "timestamp": "2026-12-12T01:24:54.667Z",
+        "seq": 34,
+        "runId": "16b2e5f7-86e4-49ef-a02a-765acf492a5a"
+      },
+      "toolResultFrames": [
+        {
+          "provider": "codebuddy",
+          "sessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+          "id": "chatcmpl-tool-9a2fc3a292b0f025",
+          "kind": "tool_result",
+          "toolId": "chatcmpl-tool-9a2fc3a292b0f025",
+          "toolName": "Bash",
+          "content": "Stdout: MODE_BYPASS_e2e14395\r\n\nStderr: (empty)\nExit Code: 0\nSignal: (none)\nWall Time: 0.0s",
+          "isError": false,
+          "status": "completed",
+          "timestamp": "2026-12-12T01:24:53.502Z",
+          "seq": 24,
+          "runId": "16b2e5f7-86e4-49ef-a02a-765acf492a5a"
+        }
+      ],
+      "permissionRequestFrames": [],
+      "markerVisible": true,
+      "acp": {
+        "setModeMatches": true,
+        "currentModeUpdateMatches": true,
+        "hasSetMode": true,
+        "hasCurrentModeUpdate": true,
+        "hasSessionPrompt": true
+      },
+      "cliSandboxLines": [
+        "[12/12/2026, 9:24:52 AM.024] [Info] [pid=2324048] [SandboxFinalState] sessionId=01a267da-429e-7a87-8cc3-2ad805795cf1 permissionMode=bypassPermissions configuredSandboxEnabled=false autoModeSandbox=false effectiveSandboxEnabled=false ruleProfile=sandbox-disabled platform=linux"
+      ],
+      "cliPermissionModeMatches": true
+    },
+    "switchToDefault": {
+      "marker": "MODE_SWITCH_DEFAULT_e2e14395",
+      "prompt": "Reply with exactly MODE_SWITCH_DEFAULT_e2e14395 and do not use any tools.",
+      "requestedMode": "default",
+      "viaSocket": false,
+      "selection": {
+        "triggerAria": "How should CodeBuddy actions be approved?",
+        "selectedBefore": "Bypass Permissions\nFull system access with no restrictions. All commands run automatically with full disk and network access. Use with caution."
+      },
+      "terminal": {
+        "kind": "complete",
+        "provider": "codebuddy",
+        "sessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "actualSessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "exitCode": 0,
+        "success": true,
+        "aborted": false,
+        "id": "complete_effb3570-64f7-44f6-9ccc-38173553415b",
+        "timestamp": "2026-12-12T01:25:01.568Z",
+        "seq": 19,
+        "runId": "88e8e159-7bc4-4cd1-a3c4-73777180a2c6"
+      },
+      "appliedPermissionMode": "default",
+      "permissionModeFrames": [
+        {
+          "provider": "codebuddy",
+          "sessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+          "kind": "status",
+          "status": "permission_mode",
+          "modeId": "default",
+          "permissionMode": "default",
+          "id": "status_5511f7c0-2308-4140-ae30-e8e6c20432f5",
+          "timestamp": "2026-12-12T01:25:00.222Z",
+          "seq": 1,
+          "runId": "88e8e159-7bc4-4cd1-a3c4-73777180a2c6"
+        }
+      ],
+      "errorFrames": [],
+      "complete": {
+        "kind": "complete",
+        "provider": "codebuddy",
+        "sessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "actualSessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "exitCode": 0,
+        "success": true,
+        "aborted": false,
+        "id": "complete_effb3570-64f7-44f6-9ccc-38173553415b",
+        "timestamp": "2026-12-12T01:25:01.568Z",
+        "seq": 19,
+        "runId": "88e8e159-7bc4-4cd1-a3c4-73777180a2c6"
+      },
+      "toolResultFrames": [],
+      "permissionRequestFrames": [],
+      "markerVisible": true,
+      "acp": {
+        "setModeMatches": true,
+        "currentModeUpdateMatches": true,
+        "hasSetMode": true,
+        "hasCurrentModeUpdate": true,
+        "hasSessionPrompt": true
+      },
+      "cliSandboxLines": [
+        "[12/12/2026, 9:25:00 AM.251] [Info] [pid=2324048] [SandboxFinalState] sessionId=01a267da-429e-7a87-8cc3-2ad805795cf1 permissionMode=default configuredSandboxEnabled=false autoModeSandbox=false effectiveSandboxEnabled=false ruleProfile=sandbox-disabled platform=linux"
+      ],
+      "cliPermissionModeMatches": true
+    },
+    "mismatch": {
+      "marker": "MODE_MISMATCH_e2e14395",
+      "prompt": "Reply with exactly MODE_MISMATCH_e2e14395 and do not use any tools.",
+      "requestedMode": "bypassPermissions",
+      "viaSocket": true,
+      "selection": null,
+      "terminal": {
+        "kind": "complete",
+        "provider": "codebuddy",
+        "sessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "actualSessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "exitCode": 0,
+        "success": true,
+        "aborted": false,
+        "id": "complete_e4fff2c0-7f38-4837-9df2-3ebd63baae1d",
+        "timestamp": "2026-12-12T01:25:15.356Z",
+        "seq": 28,
+        "runId": "622228e7-e5ad-48a9-8c8c-38cef69d69c1"
+      },
+      "appliedPermissionMode": "bypassPermissions",
+      "permissionModeFrames": [
+        {
+          "provider": "codebuddy",
+          "sessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+          "kind": "status",
+          "status": "permission_mode",
+          "modeId": "bypassPermissions",
+          "permissionMode": "bypassPermissions",
+          "id": "status_f873921d-a842-46d2-a6f8-dc6b8a0ae212",
+          "timestamp": "2026-12-12T01:25:03.881Z",
+          "seq": 1,
+          "runId": "622228e7-e5ad-48a9-8c8c-38cef69d69c1"
+        }
+      ],
+      "errorFrames": [],
+      "complete": {
+        "kind": "complete",
+        "provider": "codebuddy",
+        "sessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "actualSessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "exitCode": 0,
+        "success": true,
+        "aborted": false,
+        "id": "complete_e4fff2c0-7f38-4837-9df2-3ebd63baae1d",
+        "timestamp": "2026-12-12T01:25:15.356Z",
+        "seq": 28,
+        "runId": "622228e7-e5ad-48a9-8c8c-38cef69d69c1"
+      },
+      "toolResultFrames": [],
+      "permissionRequestFrames": [],
+      "markerVisible": true,
+      "acp": {
+        "setModeMatches": true,
+        "currentModeUpdateMatches": true,
+        "hasSetMode": true,
+        "hasCurrentModeUpdate": true,
+        "hasSessionPrompt": true
+      },
+      "cliSandboxLines": [
+        "[12/12/2026, 9:25:03 AM.906] [Info] [pid=2324048] [SandboxFinalState] sessionId=01a267da-429e-7a87-8cc3-2ad805795cf1 permissionMode=bypassPermissions configuredSandboxEnabled=false autoModeSandbox=false effectiveSandboxEnabled=false ruleProfile=sandbox-disabled platform=linux"
+      ],
+      "cliPermissionModeMatches": true,
+      "displayedMode": "default",
+      "noticeVisible": true,
+      "notice": {
+        "displayedMode": "default",
+        "liveMode": "bypassPermissions",
+        "text": "This page shows \"default\" but the running session is in \"bypassPermissions\" mode. The runtime mode stays in effect until your next message applies the selection."
+      }
+    },
+    "noticeCleared": {
+      "marker": "MODE_CLEAR_e2e14395",
+      "prompt": "Reply with exactly MODE_CLEAR_e2e14395 and do not use any tools.",
+      "requestedMode": "default",
+      "viaSocket": false,
+      "selection": {
+        "triggerAria": "How should CodeBuddy actions be approved?",
+        "selectedBefore": "Default Mode\nOnly trusted commands (ls, cat, grep, git status, etc.) run automatically. Other commands are skipped. Can write to workspace."
+      },
+      "terminal": {
+        "kind": "complete",
+        "provider": "codebuddy",
+        "sessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "actualSessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "exitCode": 0,
+        "success": true,
+        "aborted": false,
+        "id": "complete_cf67f428-62ec-4e2e-81bb-67219ba92874",
+        "timestamp": "2026-12-12T01:25:21.955Z",
+        "seq": 13,
+        "runId": "f62dda6a-7806-4918-b182-0a38de2cbee5"
+      },
+      "appliedPermissionMode": "default",
+      "permissionModeFrames": [
+        {
+          "provider": "codebuddy",
+          "sessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+          "kind": "status",
+          "status": "permission_mode",
+          "modeId": "default",
+          "permissionMode": "default",
+          "id": "status_66685cac-a3a3-4571-909a-908817aabe35",
+          "timestamp": "2026-12-12T01:25:20.235Z",
+          "seq": 1,
+          "runId": "f62dda6a-7806-4918-b182-0a38de2cbee5"
+        }
+      ],
+      "errorFrames": [],
+      "complete": {
+        "kind": "complete",
+        "provider": "codebuddy",
+        "sessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "actualSessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "exitCode": 0,
+        "success": true,
+        "aborted": false,
+        "id": "complete_cf67f428-62ec-4e2e-81bb-67219ba92874",
+        "timestamp": "2026-12-12T01:25:21.955Z",
+        "seq": 13,
+        "runId": "f62dda6a-7806-4918-b182-0a38de2cbee5"
+      },
+      "toolResultFrames": [],
+      "permissionRequestFrames": [],
+      "markerVisible": true,
+      "acp": {
+        "setModeMatches": true,
+        "currentModeUpdateMatches": true,
+        "hasSetMode": true,
+        "hasCurrentModeUpdate": true,
+        "hasSessionPrompt": true
+      },
+      "cliSandboxLines": [
+        "[12/12/2026, 9:25:20 AM.256] [Info] [pid=2324048] [SandboxFinalState] sessionId=01a267da-429e-7a87-8cc3-2ad805795cf1 permissionMode=default configuredSandboxEnabled=false autoModeSandbox=false effectiveSandboxEnabled=false ruleProfile=sandbox-disabled platform=linux"
+      ],
+      "cliPermissionModeMatches": true,
+      "noticeVisible": false
+    },
+    "switchBackToBypass": {
+      "marker": "MODE_BACK_BYPASS_e2e14395",
+      "prompt": "Reply with exactly MODE_BACK_BYPASS_e2e14395 and do not use any tools.",
+      "requestedMode": "bypassPermissions",
+      "viaSocket": false,
+      "selection": {
+        "triggerAria": "How should CodeBuddy actions be approved?",
+        "selectedBefore": "Default Mode\nOnly trusted commands (ls, cat, grep, git status, etc.) run automatically. Other commands are skipped. Can write to workspace."
+      },
+      "terminal": {
+        "kind": "complete",
+        "provider": "codebuddy",
+        "sessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "actualSessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "exitCode": 0,
+        "success": true,
+        "aborted": false,
+        "id": "complete_9c75c843-6ed1-416d-8687-d0930a322961",
+        "timestamp": "2026-12-12T01:25:25.871Z",
+        "seq": 18,
+        "runId": "89f63450-364f-4750-97c9-08f0b3bc623b"
+      },
+      "appliedPermissionMode": "bypassPermissions",
+      "permissionModeFrames": [
+        {
+          "provider": "codebuddy",
+          "sessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+          "kind": "status",
+          "status": "permission_mode",
+          "modeId": "bypassPermissions",
+          "permissionMode": "bypassPermissions",
+          "id": "status_8dae018c-2620-4583-b6ac-3f3b1c2a0f18",
+          "timestamp": "2026-12-12T01:25:24.585Z",
+          "seq": 1,
+          "runId": "89f63450-364f-4750-97c9-08f0b3bc623b"
+        }
+      ],
+      "errorFrames": [],
+      "complete": {
+        "kind": "complete",
+        "provider": "codebuddy",
+        "sessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "actualSessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "exitCode": 0,
+        "success": true,
+        "aborted": false,
+        "id": "complete_9c75c843-6ed1-416d-8687-d0930a322961",
+        "timestamp": "2026-12-12T01:25:25.871Z",
+        "seq": 18,
+        "runId": "89f63450-364f-4750-97c9-08f0b3bc623b"
+      },
+      "toolResultFrames": [],
+      "permissionRequestFrames": [],
+      "markerVisible": true,
+      "acp": {
+        "setModeMatches": true,
+        "currentModeUpdateMatches": true,
+        "hasSetMode": true,
+        "hasCurrentModeUpdate": true,
+        "hasSessionPrompt": true
+      },
+      "cliSandboxLines": [
+        "[12/12/2026, 9:25:24 AM.611] [Info] [pid=2324048] [SandboxFinalState] sessionId=01a267da-429e-7a87-8cc3-2ad805795cf1 permissionMode=bypassPermissions configuredSandboxEnabled=false autoModeSandbox=false effectiveSandboxEnabled=false ruleProfile=sandbox-disabled platform=linux"
+      ],
+      "cliPermissionModeMatches": true
+    },
+    "invalidMode": {
+      "marker": "SHOULD_NOT_RUN_e2e14395",
+      "requestedMode": "not-a-mode",
+      "displayedMode": "bypassPermissions",
+      "terminal": {
+        "kind": "error",
+        "code": "CODEBUDDY_MODE_SET_FAILED",
+        "sessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "provider": "codebuddy",
+        "content": "CodeBuddy rejected permission mode \"not-a-mode\": codebuddy ACP session/set_mode failed: Internal error",
+        "timestamp": "2026-12-12T01:25:29.695Z",
+        "seq": 2,
+        "runId": "f168fb4e-b13c-4c95-838e-b938a66e44dd"
+      },
+      "permissionModeFrames": [],
+      "errorFrames": [
+        {
+          "kind": "error",
+          "code": "CODEBUDDY_MODE_SET_FAILED",
+          "sessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+          "provider": "codebuddy",
+          "content": "CodeBuddy rejected permission mode \"not-a-mode\": codebuddy ACP session/set_mode failed: Internal error",
+          "timestamp": "2026-12-12T01:25:29.695Z",
+          "seq": 2,
+          "runId": "f168fb4e-b13c-4c95-838e-b938a66e44dd"
+        }
+      ],
+      "complete": {
+        "kind": "complete",
+        "provider": "codebuddy",
+        "sessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "actualSessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+        "exitCode": 1,
+        "success": false,
+        "aborted": false,
+        "id": "complete_706f28b0-dae9-49c2-b05f-c5793a28a673",
+        "timestamp": "2026-12-12T01:25:29.695Z",
+        "seq": 3,
+        "runId": "f168fb4e-b13c-4c95-838e-b938a66e44dd"
+      },
+      "toolResultFrames": [],
+      "readableFailureVisible": true,
+      "bodyExcerpt": [
+        "CodeBuddy rejected permission mode \"not-a-mode\": codebuddy ACP session/set_mode failed: Internal error"
+      ],
+      "acp": {
+        "hasSetModeIllegal": true,
+        "hasSessionPrompt": false,
+        "agentRejected": true
+      },
+      "cliSandboxLines": []
+    }
+  },
+  "screenshots": [
+    "docs/evidence/codebuddy-live-mode-readback/01-default-mode-turn.png",
+    "docs/evidence/codebuddy-live-mode-readback/02-bypass-mode-tool-ran.png",
+    "docs/evidence/codebuddy-live-mode-readback/03-switch-to-default.png",
+    "docs/evidence/codebuddy-live-mode-readback/04-live-reading-mismatch-notice.png",
+    "docs/evidence/codebuddy-live-mode-readback/05-notice-cleared.png",
+    "docs/evidence/codebuddy-live-mode-readback/06-switch-back-to-bypass.png",
+    "docs/evidence/codebuddy-live-mode-readback/07-invalid-mode-visible-error.png"
+  ],
+  "health": {
+    "status": "ok",
+    "timestamp": "2026-12-12T01:24:43.215Z",
+    "installMode": "git",
+    "version": "3.1.0",
+    "buildSha": "009f052a48131d1cd5435b587ea0a7d8dcc3150b",
+    "builtAt": "2026-12-12T01:17:33.581Z"
+  },
+  "worktreeHead": "009f052a48131d1cd5435b587ea0a7d8dcc3150b",
+  "session": {
+    "appSessionId": "1354e66b-f1c0-4ed5-b0c3-9670f81262e3",
+    "projectPath": "/data/home/yale/work/claudecodeui-worktrees/codebuddy-live-mode-readback/tmp/cb-live-mode/run-1797038682139/home/work/cb-live-mode",
+    "lifecycleMode": "resident"
+  },
+  "browserComposerPlaceholder": "Type / for commands, @ for files, or ask CodeBuddy anything...",
+  "pageErrors": [],
+  "hostPid": 2324037,
+  "hostAlive": true
+}

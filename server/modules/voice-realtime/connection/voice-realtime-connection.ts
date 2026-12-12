@@ -59,7 +59,7 @@ import type {
   VoiceRealtimeTrunkPayloads,
   VoiceRealtimeTrunkStepRegistry,
   VoiceRealtimeTrunkTiming,
-} from './voice-realtime-trunk-steps.js';
+} from './trunk/voice-realtime-trunk-steps.js';
 
 export class VoiceRealtimeConnection {
   socket!: WebSocket;

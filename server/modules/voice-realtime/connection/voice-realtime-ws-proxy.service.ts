@@ -71,7 +71,7 @@ export {
   voiceRealtimeInstructionsFor,
   type ModelInterruptDecision,
 } from "./voice-realtime-instructions.js";
-export { createVoiceRealtimeNarratorQueue } from "./voice-realtime-narrator-queue.js";
+export { createVoiceRealtimeNarratorQueue } from "./narration/voice-realtime-narrator-queue.js";
 export {
   SEGMENT_TRANSCRIPT_GRACE_MS,
   VOICE_QUEUE_FULL_REASON,
@@ -141,7 +141,7 @@ export type {
 // The `before-frame` parse and the `interrupt-decision` fence moved into the trunk step file
 // beside this one (a step body runs them and a value import back would close a module cycle);
 // they are re-exported here so every existing caller's import path is unchanged.
-export { decideModelInterrupt, readVoiceRealtimeInboundFrame } from './voice-realtime-trunk-step-handlers.js';
+export { decideModelInterrupt, readVoiceRealtimeInboundFrame } from './trunk/voice-realtime-trunk-step-handlers.js';
 
 /** The WebSocket path this handler answers. Mounted by the websocket gateway. */
 export const VOICE_REALTIME_PATH = '/voice-realtime';

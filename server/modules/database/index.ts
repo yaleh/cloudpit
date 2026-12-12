@@ -73,7 +73,13 @@ export type {
   SessionNameHiddenByFilterJson,
   SessionNameSource,
   SessionNameVisibility,
+  DshDiscoveredSessionRecord,
 } from '@/modules/database/repositories/sessions/sessions.db.js';
+// sessionProfileBindingDb: the agy service-profile binding column's read/write
+// pair (model + profile). Split out for the same reason as the provider-session
+// binding below: `sessions.db.ts` is a size-ratcheted file that may only shrink.
+export { sessionProfileBindingDb } from '@/modules/database/repositories/sessions/session-profile-binding.db.js';
+export type { SessionProfileBindingRow } from '@/modules/database/repositories/sessions/session-profile-binding.db.js';
 // providerSessionBindingDb: the provider-session binding writes, split out of
 // sessions.db.ts. Consumed by the session-binding service below (the run
 // discovery guard and the Codex edit fork/restart); no other module writes the

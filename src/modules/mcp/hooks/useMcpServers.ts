@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '@/shared/api';
 import { getApiErrorMessage, toResponseJson } from '@/shared/apiResponse';
 import { MCP_GLOBAL_SUPPORTED_TRANSPORTS, MCP_PROVIDER_NAMES, MCP_SUPPORTED_SCOPES } from '@/shared/constants';
+import { useAutoClear } from '@/shared/hooks/useAutoClear';
 import type { McpFormState, McpProject, McpProvider, McpScope, McpTransport, ProviderMcpServer, UpsertProviderMcpServerPayload } from '@/shared/types';
 import {
   createMcpPayloadFromForm,
@@ -487,14 +488,7 @@ export function useMcpServers({ selectedProvider, currentProjects }: UseMcpServe
     setSaveStatus(null);
   }, [selectedProvider]);
 
-  useEffect(() => {
-    if (saveStatus === null) {
-      return;
-    }
-
-    const timer = window.setTimeout(() => setSaveStatus(null), 2000);
-    return () => window.clearTimeout(timer);
-  }, [saveStatus]);
+  useAutoClear(saveStatus, setSaveStatus, 2000);
 
   return {
     servers,

@@ -562,10 +562,35 @@ export const apiCore = {
   // Provider (coding agent) endpoints — models, capabilities, sessions, MCP, skills.
   providers: {
     capabilities: () => get('/api/providers/capabilities'),
+    /**
+     * The per-session approval digest: pending count, settled count and the
+     * `decidedBy` distribution, read from whichever provider bridge owns the
+     * session. `sessionId` narrows the answer to one session; a provider or
+     * session with no reading answers `{ sessions: [] }` rather than an error.
+     *
+     * The path lives here rather than in the approval card: the card renders
+     * the reading, and a second surface must not spell the route again.
+     */
+    approvals: (provider: string, options: { sessionId?: string | null } = {}) =>
+      get(
+        `/api/providers/${encodeURIComponent(provider)}/approvals${query({
+          sessionId: options.sessionId ?? undefined,
+        })}`,
+      ),
     authStatus: (provider: string) =>
       get(`/api/providers/${encodeURIComponent(provider)}/auth/status`),
 
-    models: (provider: string) => get(`/api/providers/${provider}/models`),
+    models: (
+      provider: string,
+      options?: { refresh?: boolean; profileId?: string; reason?: string },
+    ) => get(
+      `/api/providers/${provider}/models${query({
+        // `query` drops false/empty values, so a normal read sends no params.
+        refresh: options?.refresh === true ? 'true' : undefined,
+        profile: options?.profileId,
+        reason: options?.reason,
+      })}`,
+    ),
     createModel: (provider: string, input: unknown) =>
       post(`/api/providers/${provider}/models`, input),
     duplicateModel: (provider: string, recordId: string | number, input: unknown) =>
@@ -666,6 +691,28 @@ export const apiCore = {
       post(`/api/providers/${provider}/sessions/${encodeURIComponent(sessionId)}/active-effort`, {
         effort,
       }),
+    /**
+     * The explicit agy service-profile rebind: the same conversation moves to a
+     * model the SAME assistant advertises under a DIFFERENT profile.
+     *
+     * This is a separate operation rather than a model write because it changes
+     * the endpoint/account the conversation runs under. `closeHost: true` asks
+     * the server to end an idle resident host itself (a busy one is refused);
+     * the composer's confirm step closes first and then asks for the rebind.
+     */
+    setSessionServiceProfile: (
+      provider: string,
+      sessionId: string,
+      profile: { serviceProfileId: string; model: string; closeHost?: boolean },
+    ) =>
+      post(
+        `/api/providers/${encodeURIComponent(provider)}/sessions/${encodeURIComponent(sessionId)}/service-profile`,
+        {
+          serviceProfileId: profile.serviceProfileId,
+          model: profile.model,
+          ...(profile.closeHost === true ? { closeHost: true } : {}),
+        },
+      ),
 
     mcpServers: (
       provider: string,
@@ -685,6 +732,20 @@ export const apiCore = {
 
     skills: (provider: string, { workspacePath }: { workspacePath?: string } = {}) =>
       get(`/api/providers/${encodeURIComponent(provider)}/skills${query({ workspacePath })}`),
+    /**
+     * The provider's own runtime-advertised slash commands (agy's ACP
+     * `available_commands_update`). The answer is an empty list until a
+     * resident session has been opened, so callers merge it unconditionally.
+     * `sessionId` narrows the answer to one conversation; omitting it returns
+     * the de-duplicated union of every resident session.
+     */
+    commands: (
+      provider: string,
+      { workspacePath, sessionId }: { workspacePath?: string; sessionId?: string } = {},
+    ) =>
+      get(
+        `/api/providers/${encodeURIComponent(provider)}/commands${query({ workspacePath, sessionId })}`,
+      ),
     saveSkills: (provider: string, payload: unknown) =>
       post(`/api/providers/${provider}/skills`, payload),
   },

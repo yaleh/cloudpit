@@ -328,6 +328,8 @@ export type OpenHostInput = {
   mode: HostMode;
   appSessionId: string;
   driver: IProviderHostDriver;
+  /** Owner-derived process isolation scope; null/absent preserves legacy reuse semantics. */
+  scopeKey?: string | null;
   /** The child pid, when the driver knows it; the default wrapper never does. */
   pid?: number | null;
 };
@@ -351,6 +353,8 @@ export type BindSessionInput = {
   provider: LLMProvider;
   appSessionId: string;
   driver: IProviderHostDriver;
+  /** Owner-derived process isolation scope; null/absent preserves legacy reuse semantics. */
+  scopeKey?: string | null;
   mode?: HostMode;
   /** The child pid, when the driver knows it; the default wrapper never does. */
   pid?: number | null;
@@ -1049,6 +1053,7 @@ export function createSessionHostManager(options: SessionHostManagerOptions = {}
       state: 'starting',
       pid: input.pid ?? null,
       startedAt: now(),
+      scopeKey: input.scopeKey ?? null,
       bindings: new Map([[appSessionId, binding]]),
       closeReason: null,
       closeDetail: null,
@@ -1119,9 +1124,10 @@ export function createSessionHostManager(options: SessionHostManagerOptions = {}
       await closeHostAndWait(existingHostId, 'superseded');
     }
 
-    const reuse = findReusableHost(provider, mode);
+    const scopeKey = input.scopeKey ?? null;
+    const reuse = findReusableHost(provider, mode, scopeKey);
     if (!reuse) {
-      const host = await openHost({ provider, mode, appSessionId, driver, pid: input.pid });
+      const host = await openHost({ provider, mode, appSessionId, driver, scopeKey, pid: input.pid });
       return { ok: true, hostId: host.hostId };
     }
     if (driver.multiplexedHost !== true) {
@@ -1201,10 +1207,11 @@ export function createSessionHostManager(options: SessionHostManagerOptions = {}
    * — and because packing onto it leaves the older hosts on their own paths to
    * the quiet ceiling instead of making them immortal.
    */
-  function findReusableHost(provider: LLMProvider, mode: HostMode): ProcessHost | null {
+  function findReusableHost(provider: LLMProvider, mode: HostMode, scopeKey: string | null): ProcessHost | null {
     let reuse: ProcessHost | null = null;
     for (const host of hosts.values()) {
-      if (host.state === 'closed' || host.provider !== provider || host.mode !== mode) {
+      if (host.state === 'closed' || host.provider !== provider || host.mode !== mode
+        || (host.scopeKey ?? null) !== scopeKey) {
         continue;
       }
       reuse = host;

@@ -31,7 +31,7 @@
  */
 
 /** One provider id the project registry defines; the model entry binds by id only. */
-export type CodexProviderIdEntry = { id: string };
+export type CodexProviderIdEntry = { id: string; name?: string };
 
 /**
  * The registry reading a model-entry validation needs: the project providers and

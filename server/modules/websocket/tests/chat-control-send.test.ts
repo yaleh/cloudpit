@@ -16,7 +16,13 @@
  *   (d) an unknown session and a provider with no runtime each answer a stable
  *       code and leave the registry empty;
  *   (e) the file itself imports no `ws`, constructs no socket and builds no
- *       emitter — (a)–(d) are all read without one.
+ *       emitter — (a)–(d) are all read without one;
+ *   (f) an unauthenticated caller (`userId: null` and `''`) is refused with the
+ *       SAME `FORBIDDEN` for an unknown session and for an existing one, and no
+ *       run is registered either way — the enumeration guard, pinned so the
+ *       `!session` verdict can never be moved ahead of the shared access entry
+ *       to make an unknown session leak a `SESSION_NOT_FOUND` to a caller that
+ *       was never authenticated.
  *
  * No `WebSocket` is ever built: the transport-agnostic entry is exercised
  * directly. The fixture otherwise mirrors `chat-control-ownership.test.ts` — a
@@ -33,9 +39,9 @@ import { fileURLToPath } from 'node:url';
 import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
 // Same-module service import (this criterion lives in the websocket module); the
 // cross-module imports above go through their barrels.
-import { createChatControlService } from '@/modules/websocket/services/chat-control.service.js';
-import { chatRunRegistry } from '@/modules/websocket/services/chat-run-registry.service.js';
-import type { ProviderRuntimeGateway } from '@/modules/websocket/services/chat-websocket.service.js';
+import { createChatControlService } from '@/modules/websocket/services/dispatch/chat-control.service.js';
+import { chatRunRegistry } from '@/modules/websocket/services/dispatch/chat-run-registry.service.js';
+import type { ProviderRuntimeGateway } from '@/modules/websocket/services/dispatch/chat-websocket.service.js';
 import type { AnyRecord, LLMProvider } from '@/shared/types.js';
 
 const SESSION_ID = 'control-send-session';
@@ -275,6 +281,50 @@ test('an unknown session and a runtime-less provider are refused without registe
     }
     assert.equal(unsupportedRun, undefined, 'an unsupported provider must register no run');
     assert.equal(runtime.called, false, 'an unsupported provider must not reach the driver');
+  });
+});
+
+// ------------------------------------------------------------- AC3 -------------
+test('(f) an unauthenticated caller gets the same FORBIDDEN for unknown and existing sessions', async () => {
+  await withHarness(async ({ control, runtime }) => {
+    // Both shapes an unauthenticated caller can arrive as: `null` (an upgrade
+    // with no user attached) and the empty string.
+    const callers = [
+      { label: 'null', userId: null },
+      { label: 'empty-string', userId: '' },
+    ] as const;
+
+    for (const { label, userId } of callers) {
+      // Unknown session. The access entry must win the classification: an
+      // unauthenticated caller learns no `SESSION_NOT_FOUND`, exactly as it
+      // learns nothing for a session that exists.
+      const missing = await control.send(
+        { userId, via: 'websocket' },
+        { sessionId: 'no-such-session', content: 'hello' },
+      );
+      const missingRun = chatRunRegistry.getRun('no-such-session');
+      say(`(f) caller=${label} unknownSession=${JSON.stringify(missing)} getRun=${String(missingRun)}`);
+      assert.equal(missing.ok, false);
+      if (!missing.ok) {
+        assert.equal(missing.code, 'FORBIDDEN', 'an unauthenticated caller must not learn an unknown session exists');
+      }
+      assert.equal(missingRun, undefined, 'an unauthenticated caller must register no run for an unknown session');
+
+      // Existing session: the same refusal, and still no registration.
+      const existing = await control.send(
+        { userId, via: 'websocket' },
+        { sessionId: SESSION_ID, content: 'hello' },
+      );
+      const existingRun = chatRunRegistry.getRun(SESSION_ID);
+      say(`(f) caller=${label} existingSession=${JSON.stringify(existing)} getRun=${String(existingRun)}`);
+      assert.equal(existing.ok, false);
+      if (!existing.ok) {
+        assert.equal(existing.code, 'FORBIDDEN', 'an unauthenticated caller must be refused on an existing session');
+      }
+      assert.equal(existingRun, undefined, 'an unauthenticated caller must register no run');
+    }
+
+    assert.equal(runtime.called, false, 'an unauthenticated caller never reaches the driver');
   });
 });
 

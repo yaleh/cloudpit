@@ -18,7 +18,10 @@
     "claude": "Claude",
     "cursor": "Cursor",
     "codex": "Codex",
-    "debug": "Debug Agent"
+    "debug": "Debug Agent",
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy",
+    "dsh": "DeepSeek"
   },
   "tools": {
     "settings": "ツール設定",
@@ -85,7 +88,9 @@
       "auto": "Auto Mode",
       "acceptEdits": "編集を許可",
       "bypassPermissions": "権限をバイパス",
-      "plan": "プランモード"
+      "plan": "プランモード",
+      "dontAsk": "確認しない",
+      "fullAccess": "フルアクセス"
     },
     "descriptions": {
       "default": "信頼されたコマンド（ls、cat、grep、git statusなど）のみ自動実行。その他のコマンドはスキップ。ワークスペースへの書き込みは可能。",
@@ -142,9 +147,28 @@
     "suggestions": {
       "suggest": "提案",
       "suggesting": "提案中…",
+      "suggestFailed": "提案に失敗しました",
       "suggestHint": "これまでの会話から返信を提案",
       "suggestForSelection": "選択範囲から提案",
-      "quoteChip": "引用：{{text}}"
+      "quoteChip": "引用：{{text}}",
+      "failure": {
+        "title": "返信候補を利用できません",
+        "misconfigured": "返信候補は有効ですが、必須の設定が不足しています",
+        "upstream": "候補サービスがエラーを返しました（{{status}}）",
+        "rateLimited": "候補リクエストが多すぎます。1 分後にもう一度お試しください",
+        "circuitOpen": "度重なる失敗により返信候補は一時停止中です",
+        "network": "候補サービスに接続できませんでした",
+        "unknown": "返信候補を生成できませんでした",
+        "retry": "再試行",
+        "dismiss": "今回は無視",
+        "close": "閉じる",
+        "fieldCode": "コード",
+        "fieldStatus": "上流ステータス",
+        "fieldTime": "時刻",
+        "fieldModel": "モデル",
+        "fieldRequestId": "リクエスト ID",
+        "fieldAttempts": "連続失敗回数"
+      }
     },
     "placeholder": "/ でコマンド、@ でファイル指定、または {{provider}} に何でも聞いてください...",
     "placeholderDefault": "メッセージを入力...",
@@ -167,6 +191,14 @@
       "willSend": "この処理が完了すると送信されます",
       "edit": "送信待ちのメッセージを編集",
       "delete": "送信待ちのメッセージを削除"
+    },
+    "draftRewrite": {
+      "chip": "✦ 整える",
+      "panelLabel": "下書きの整文候補",
+      "apply": "下書きに適用",
+      "retry": "もう一度整える",
+      "loading": "整えています…",
+      "failed": "整文に失敗しました。下書きは変更されていません。"
     }
   },
   "providerSelection": {
@@ -182,7 +214,10 @@
       "claude": "{{model}}でClaudeを使用する準備ができました。下にメッセージを入力してください。",
       "cursor": "{{model}}でCursorを使用する準備ができました。下にメッセージを入力してください。",
       "codex": "{{model}}でCodexを使用する準備ができました。下にメッセージを入力してください。",
-      "default": "上からプロバイダーを選択して開始してください"
+      "default": "上からプロバイダーを選択して開始してください",
+      "agy": "{{model}} で {{provider}} を使用する準備ができました。下にメッセージを入力してください。",
+      "codebuddy": "{{model}} で CodeBuddy を使用する準備ができました。下にメッセージを入力してください。",
+      "dsh": "{{model}} で DeepSeek を使用する準備ができました。下にメッセージを入力してください。"
     },
     "pressToSearch": "<kbd>{{shortcut}}</kbd> を押してセッション、ファイル、コミットを検索"
   },
@@ -290,14 +325,27 @@
     "voiceUnrecognized": "認識できませんでした — この部分は文字起こしされませんでした。",
     "voiceSegmentRetrying": "接続が中断しました — この部分を再送しています。",
     "voiceSegmentLostUpstream": "この部分はモデルに届きませんでした — もう一度言ってください。",
-    "voiceSegmentLostConnection": "音声接続が切断されました — この部分は送信されませんでした。"
+    "voiceSegmentLostConnection": "音声接続が切断されました — この部分は送信されませんでした。",
+    "sendFailed": "送信に失敗しました",
+    "retrySend": "再試行"
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "サービスプロファイルを切り替えますか？",
+      "description": "このモデルは「{{profile}}」プロファイルで実行されています。切り替えると現在の Antigravity プロセスを終了し、同じ会話をそのプロファイルで再読み込みします。履歴は保持されます。",
+      "confirm": "プロファイルを切り替える",
+      "cancel": "キャンセル",
+      "busy": "現在のターンが実行中です。終了してからプロファイルを切り替えてください。"
+    },
     "editing": {
       "title": "以前のメッセージを置き換えています",
       "filesNotReverted": "変更済みのファイルは元に戻りません",
       "cancel": "キャンセル"
-    }
+    },
+    "modelSelectionPending": "モデル選択を適用しています…",
+    "modelSelectionFailed": "モデルの変更が反映されなかったため、メッセージは送信されませんでした。",
+    "modelFallbackNotice": "要求されたモデル「{{requested}}」はこのセッションでは利用できないため、「{{resolved}}」を使用します。",
+    "dismissNotice": "通知を閉じる"
   },
   "export": {
     "trigger": "会話をエクスポート",

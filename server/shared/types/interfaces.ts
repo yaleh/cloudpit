@@ -16,6 +16,8 @@ import type {
   McpScope,
   NormalizedMessage,
   ProcessHost,
+  ProviderCommand,
+  ProviderCommandListOptions,
   ProviderSkill,
   ProviderSkillListOptions,
   ProviderAuthStatus,
@@ -109,6 +111,16 @@ export interface IProvider {
    * runtime-registered id without a facet has always done.
    */
   readonly tokenUsage?: IProviderTokenUsage;
+  /**
+   * Commands the provider's runtime advertises for its own slash menu.
+   *
+   * Same shape of seam as `skills` and `tokenUsage`: the client fetches them
+   * through one route, and a provider that advertises no commands (or whose
+   * runtime has not answered yet) simply mounts no facet — the route then
+   * answers an empty list rather than an error. Absence is the normal case for
+   * every provider whose commands are discovered from disk instead.
+   */
+  readonly commands?: IProviderCommands;
 }
 
 // ---------------------------
@@ -526,7 +538,7 @@ export interface IProviderModels {
   /**
    * Returns the curated predefined catalog owned by this provider adapter.
    */
-  getSupportedModels(): Promise<ProviderModelsDefinition>;
+  getSupportedModels(ownerUserId?: number): Promise<ProviderModelsDefinition>;
 
   /**
    * Reads the model the provider itself believes one session is running with.
@@ -537,7 +549,7 @@ export interface IProviderModels {
    * are read-only and must fall back to the catalog default when the
    * provider-specific lookup finds nothing.
    */
-  getCurrentActiveModel(sessionId?: string): Promise<ProviderCurrentActiveModel>;
+  getCurrentActiveModel(sessionId?: string, ownerUserId?: number): Promise<ProviderCurrentActiveModel>;
 
   /**
    * Whether a model selection may name the upstream provider it runs under.
@@ -595,6 +607,21 @@ export interface IProviderSkills {
   removeSkill(
     input: ProviderSkillRemoveInput,
   ): Promise<{ removed: boolean; provider: LLMProvider; directoryName: string }>;
+}
+
+// ---------------------------
+//----------------- PROVIDER COMMANDS INTERFACE ------------
+/**
+ * Runtime-advertised command listing for one provider.
+ *
+ * A provider command is not executable by the app: it is the provider's own
+ * slash command, announced when its runtime opened a session. The facet is
+ * read-only and answers with an empty list when the runtime has advertised
+ * nothing yet, so the client can merge the answer unconditionally.
+ */
+export interface IProviderCommands {
+  /** Lists the provider's advertised commands, optionally for one app session. */
+  listCommands(options?: ProviderCommandListOptions): Promise<ProviderCommand[]>;
 }
 
 // ---------------------------

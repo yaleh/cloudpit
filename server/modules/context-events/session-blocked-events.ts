@@ -36,6 +36,7 @@ import path from 'node:path';
 import type { SessionBlockedEventRecord } from '@/shared/ports/session-blocked-events.port.js';
 
 import type { AppendContextEventResult, ContextEventDraft } from './context-event-writer.js';
+import { onceLogger } from './once-logger.js';
 
 /**
  * The append seam the adapter writes through. Production passes `contextEvents.record`; a
@@ -186,14 +187,9 @@ export function createSessionBlockedEventWriter(options: {
   let written = 0;
   let rejected = 0;
   const rejectedByReason: Record<string, number> = {};
-  const loggedReasons = new Set<string>();
   let tail: Promise<void> = Promise.resolve();
 
-  const logOnce = (reason: string, detail: string): void => {
-    if (loggedReasons.has(reason)) return;
-    loggedReasons.add(reason);
-    log(`[session-blocked-events] ${reason}: ${detail}`);
-  };
+  const logOnce = onceLogger('session-blocked-events', log);
 
   const append = async (event: SessionBlockedEventRecord): Promise<void> => {
     if (fixtureRefusal !== null && isFixtureSession(event.session)) {

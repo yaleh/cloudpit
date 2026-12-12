@@ -72,6 +72,60 @@ function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+// ── phase boundary readings (gap-suite-phase-boundary-timing) ─────────────────────────────────
+// The closed set of stderr lines added to make the server-teardown -> e2e-launch span readable.
+// Anchored, so a malformed line (an extra field, a non-numeric timestamp) reads as ABSENT here
+// instead of as a near-match that would keep the pin vacuously green.
+const PHASE_EVENTS = [
+  'server-wait-returned',
+  'server-collect-begin',
+  'server-collect-end',
+  'e2e-start',
+] as const;
+
+const PHASE_LINE_RE = /^suite-phase: run_id=(\S+) event=([a-z0-9-]+) ts_ms=(\d+)$/;
+
+function phaseLines(stderr: string): Array<{ runId: string; event: string; tsMs: number }> {
+  return stderr.split('\n').flatMap((line) => {
+    const m = PHASE_LINE_RE.exec(line);
+    return m ? [{ runId: m[1], event: m[2], tsMs: Number(m[3]) }] : [];
+  });
+}
+
+// Every stdout line a COMPLETE (non-dry-run) invocation may print: the anchored `__PERFILE__` /
+// `__PERFILE_KIND__` contract rows, the `not ok -` attribution line, the four summary counters,
+// and blank separators. quay's per-file parser matches `__PERFILE__` with an ANCHORED regex and
+// silently drops a row whose shape it does not recognise, so this is the pin that keeps the
+// diagnostic events on stderr.
+const PER_FILE_OK_RE = /^__PERFILE__ duration_ms=[0-9.]+ \S.* passed=(?:true|false)(?: end_ms=[0-9]+)?(?: cpu_ms=[0-9.]+)?(?: mem_peak_kb=[0-9.]+)?$/;
+const PER_FILE_KIND_RE = /^__PERFILE_KIND__ file=\S+ kind=(?:infra|assert|unclassified)$/;
+const NOT_OK_RE = /^not ok - \S.*$/;
+const COUNTER_RE = /^# (?:tests|pass|fail|cancelled) [0-9]+$/;
+// Pre-existing non-per-file stdout records a red/aborted run prints beside the report.
+const KEPT_LOGS_RE = /^# suite-logs: /;
+const WATCHDOG_TRACE_RE = /^suite-watchdog: trace /;
+
+function assertCompleteRunStdoutContract(stdout: string, label: string): number {
+  const rows: string[] = [];
+  for (const line of stdout.split('\n')) {
+    if (PER_FILE_OK_RE.test(line)) {
+      rows.push(line);
+    } else if (
+      PER_FILE_KIND_RE.test(line) || NOT_OK_RE.test(line) || COUNTER_RE.test(line) ||
+      KEPT_LOGS_RE.test(line) || WATCHDOG_TRACE_RE.test(line) || line === ''
+    ) {
+      continue;
+    } else {
+      assert.fail(`${label}: unexpected stdout line ${JSON.stringify(line)} — stdout is the anchored per-file contract face`);
+    }
+  }
+  return rows.length;
+}
+
+// A cheap, pure-function server test: it is a REAL positional file, so it drives the server
+// pool's wait/collect control flow without paying for the heavy collection of the full suite.
+const CHEAP_SERVER_TEST = 'server/shared/tests/strip-ansi-sequences.test.ts';
+
 // The Scenario Runner's browser arm — the label the e2e lane records under and the spec its
 // default command runs. Spelled the way test.sh spells it, because the pins below compare rows.
 const E2E_SPEC = 'e2e/session-lifecycle-scenario.spec.ts';
@@ -473,4 +527,255 @@ test('e2e-lane false form: the lane block, not the command, is what blocks — a
   });
   assert.equal(r.status, 0, `scoped out, the red arm must not reach the report; stdout:\n${r.stdout}`);
   assert.doesNotMatch(r.stdout, new RegExp(escapeRe(E2E_SPEC)), 'the lane must not run on the scoped path');
+});
+
+// ── phase boundary timing (gap-suite-phase-boundary-timing) ───────────────────────────────────
+// The server-teardown -> e2e-launch span is only joinable if the FOUR control-flow positions each
+// emit a reading carrying the SAME run id on stderr. These pins are structural (a deleted call
+// site reds them even on a path a seam skips) AND live (a cheap positional server run drives the
+// real pool/wait/collection code, the e2e seam drives the real lane launch).
+
+function summaryCounts(stdout: string, label: string): { tests: number; pass: number; fail: number } {
+  const grab = (name: string): number => {
+    const m = new RegExp(`^# ${name} (\\d+)$`, 'm').exec(stdout);
+    assert.ok(m, `${label}: missing '# ${name} N' summary line; stdout:\n${stdout}`);
+    return Number(m[1]);
+  };
+  return { tests: grab('tests'), pass: grab('pass'), fail: grab('fail') };
+}
+
+// The counters must keep describing exactly the rows that were printed — the phase events are
+// diagnostics and must not become (or hide) a unit.
+function assertCountsMatchRows(stdout: string, label: string): number {
+  const rows = stdout.split('\n').filter((line) => PER_FILE_OK_RE.test(line));
+  const counts = summaryCounts(stdout, label);
+  assert.equal(rows.length, counts.tests, `${label}: '# tests' must equal the __PERFILE__ row count`);
+  assert.equal(rows.filter((l) => l.includes(' passed=true')).length, counts.pass, `${label}: '# pass' must equal the passed rows`);
+  assert.equal(rows.filter((l) => l.includes(' passed=false')).length, counts.fail, `${label}: '# fail' must equal the failed rows`);
+  return rows.length;
+}
+
+test('phase-boundary AC1: the four boundary readings sit at their control-flow positions and carry the run id plus a millisecond timestamp', () => {
+  const sh = readFileSync(path.join(REPO_ROOT, 'scripts/test.sh'), 'utf8');
+  // Position pins: the event belongs AT the boundary, not merely somewhere in the file.
+  assert.match(
+    sh,
+    /  wait\n  phase_event server-wait-returned\n  phase_event server-collect-begin\n  i=0\n/,
+    'wait -> server-wait-returned -> server-collect-begin -> the collection loop, in that order',
+  );
+  assert.match(sh, /  done\n  phase_event server-collect-end\nfi\n/, 'server-collect-end must follow the per-file collection loop');
+  assert.match(
+    sh,
+    /    phase_event e2e-start\n    s=\$\(now_ms\); bash -c "\$E2E_CMD"/,
+    'e2e-start must precede the lane command at the point it actually starts',
+  );
+  // The emitter is the only producer of the `suite-phase:` face, and it must write to stderr:
+  // stdout is the anchored `__PERFILE__` / dry-run contract face.
+  assert.match(
+    sh,
+    /^phase_event\(\) \{\n  printf 'suite-phase: run_id=%s event=%s ts_ms=%s\\n' "\$SUITE_RUN_ID" "\$1" "\$\(now_ms\)" >&2\n\}$/m,
+    'phase_event must print run_id/event/ts_ms to stderr',
+  );
+
+  // Live server half on a real (cheap) positional file: prelude, pool, bare `wait`, collection.
+  const r = runSuite(['--run-id', 'phase-boundary-ac1', CHEAP_SERVER_TEST]);
+  assert.equal(r.status, 0, `a green positional file must stay green; stdout:\n${r.stdout}\nstderr:\n${r.stderr}`);
+  const phases = phaseLines(r.stderr);
+  const serverEvents = phases.filter((p) => p.event !== 'e2e-start').map((p) => p.event);
+  assert.deepEqual(
+    serverEvents,
+    PHASE_EVENTS.filter((e) => e !== 'e2e-start'),
+    'the server half must emit its three boundaries, in order, on one run',
+  );
+  for (const p of phases) {
+    assert.equal(p.runId, 'phase-boundary-ac1', `every reading must carry this run's id: ${p.event}`);
+    assert.ok(Number.isSafeInteger(p.tsMs) && p.tsMs > 0, `ts_ms must be a positive millisecond timestamp: ${p.tsMs}`);
+  }
+  const ts = phases.map((p) => p.tsMs);
+  assert.deepEqual([...ts].sort((a, b) => a - b), ts, 'the readings must be monotonically non-decreasing');
+  assert.doesNotMatch(r.stdout, /suite-phase:/, 'phase readings must never reach stdout');
+});
+
+test('phase-boundary AC2: the e2e seam emits e2e-start on stderr with a legal run id and millisecond timestamp, stays green, and keeps the existing e2e __PERFILE__ row', () => {
+  const r = runSuite(['--run-id', 'phase-boundary-ac2'], {
+    QUAY_TEST_STOP_AFTER: 'e2e',
+    QUAY_TEST_E2E_CMD: 'true',
+  });
+  assert.equal(r.status, 0, `a green arm must stay a green run; stdout:\n${r.stdout}\nstderr:\n${r.stderr}`);
+  const starts = phaseLines(r.stderr).filter((p) => p.event === 'e2e-start');
+  assert.equal(starts.length, 1, `exactly one e2e-start reading must be emitted; stderr:\n${r.stderr}`);
+  assert.equal(starts[0].runId, 'phase-boundary-ac2', 'the reading must carry this run id');
+  assert.ok(Number.isSafeInteger(starts[0].tsMs) && starts[0].tsMs > 0, `ts_ms must be a positive millisecond timestamp: ${starts[0].tsMs}`);
+  // The lane's pre-existing reading is untouched.
+  assert.match(r.stdout, new RegExp(`^__PERFILE__ duration_ms=\\d+ ${escapeRe(E2E_SPEC)} passed=true end_ms=\\d+$`, 'm'));
+  assert.match(r.stdout, /# tests 1\n# pass 1\n# fail 0/);
+  assert.doesNotMatch(r.stdout, /suite-phase:/);
+});
+
+test("phase-boundary AC3: a complete run's stdout still matches the anchored per-file contract, phase events stay off stdout, and the pass/fail counts are unchanged", () => {
+  // Green complete invocation: a real positional server file, so stdout is the face a downstream
+  // parser reads (`__PERFILE__` row + summary), with the new readings present on stderr only.
+  const green = runSuite(['--run-id', 'phase-boundary-ac3', CHEAP_SERVER_TEST]);
+  assert.equal(green.status, 0, `stdout:\n${green.stdout}\nstderr:\n${green.stderr}`);
+  assert.equal(assertCompleteRunStdoutContract(green.stdout, 'green server run'), 1, 'one unit, one row');
+  assert.equal(assertCountsMatchRows(green.stdout, 'green server run'), 1);
+  assert.equal(summaryCounts(green.stdout, 'green server run').fail, 0, 'the green run must stay green');
+  assert.doesNotMatch(green.stdout, /suite-phase:/, 'phase readings must never reach stdout');
+
+  // Red complete invocation: the SAME anchored row shapes and counting, with the e2e unit red.
+  // The added diagnostics must not move the verdict one way or the other.
+  const red = runSuite(['--run-id', 'phase-boundary-ac3-red'], {
+    QUAY_TEST_STOP_AFTER: 'e2e',
+    QUAY_TEST_E2E_CMD: 'exit 1',
+  });
+  assert.notEqual(red.status, 0, `a red arm must still red the run; stdout:\n${red.stdout}`);
+  assert.equal(assertCompleteRunStdoutContract(red.stdout, 'red e2e run'), 1, 'one unit, one row');
+  assert.equal(assertCountsMatchRows(red.stdout, 'red e2e run'), 1);
+  assert.match(red.stdout, /# tests 1\n# pass 0\n# fail 1/, 'the red count is unchanged by the diagnostics');
+  assert.match(red.stdout, new RegExp(`^__PERFILE_KIND__ file=${escapeRe(E2E_SPEC)} kind=assert$`, 'm'));
+  assert.doesNotMatch(red.stdout, /suite-phase:/, 'phase readings must never reach stdout');
+});
+
+// ── phase timing regression (gap-suite-phase-timing-regression-tests) ─────────────────────────
+// The phase-boundary pins above read the emitter at its call sites; these are the DETERMINISTIC
+// regression harness for that contract. One full-collection invocation with every heavy child
+// stubbed (static stages, collection, client, e2e) reaches all four control-flow positions in ONE
+// run, so the readings are asserted together — one run id, exactly once each, in order, stderr
+// only — on a green lane and on an e2e-failed lane. AC4 is the non-vacuity control: the same
+// checker must reject a removed, duplicated, or corrupted event and NAME it.
+
+type PhaseReading = { runId: string; event: string; tsMs: number };
+
+// `expected` is a closed set: an event the script adds later is reported as unexpected rather than
+// silently tolerated, and a malformed line is reported BY EVENT NAME (skipping it would make a
+// corrupted event read as a clean removal, hiding which one broke).
+function assertPhaseContract(stderr: string, runId: string, expected: readonly string[]): PhaseReading[] {
+  const readings: PhaseReading[] = [];
+  const malformed: string[] = [];
+  for (const line of stderr.split('\n')) {
+    if (!line.startsWith('suite-phase:')) continue;
+    const m = PHASE_LINE_RE.exec(line);
+    if (!m) {
+      const named = /(?:^|\s)event=([a-z0-9-]+)/.exec(line)?.[1] ?? '(no event field)';
+      malformed.push(`event=${named} ${JSON.stringify(line)}`);
+    } else {
+      readings.push({ runId: m[1], event: m[2], tsMs: Number(m[3]) });
+    }
+  }
+  assert.deepEqual(malformed, [], `malformed/partial suite-phase line(s): ${malformed.join('; ')}`);
+  const byEvent = new Map<string, PhaseReading>();
+  for (const ev of expected) {
+    const hits = readings.filter((r) => r.event === ev);
+    assert.equal(hits.length, 1, `required phase event=${ev} must appear exactly once; got ${hits.length}`);
+    byEvent.set(ev, hits[0]);
+  }
+  const extra = readings.filter((r) => !byEvent.has(r.event)).map((r) => r.event);
+  assert.deepEqual(extra, [], `unexpected phase event(s) on stderr: ${extra.join(', ')}`);
+  const ordered = expected.map((ev) => byEvent.get(ev)!);
+  for (const r of ordered) {
+    assert.equal(r.runId, runId, `phase event=${r.event} must carry run_id=${runId}; got ${r.runId}`);
+    assert.ok(
+      Number.isSafeInteger(r.tsMs) && r.tsMs > 0,
+      `phase event=${r.event} ts_ms must be a positive millisecond integer; got ${r.tsMs}`,
+    );
+  }
+  for (let i = 1; i < ordered.length; i += 1) {
+    assert.ok(
+      ordered[i].tsMs >= ordered[i - 1].tsMs,
+      `phase timestamps must not decrease in event order: ${ordered[i - 1].event}=${ordered[i - 1].tsMs} -> ${ordered[i].event}=${ordered[i].tsMs}`,
+    );
+  }
+  return ordered;
+}
+
+// `find` is stubbed only for test.sh's server collection (`find server -name …`); anything else the
+// prelude asks for runs the host's real find, so the stub cannot quietly empty another scan.
+const REAL_FIND = spawnSync('bash', ['-c', 'command -v find'], { encoding: 'utf8' }).stdout.trim() || '/usr/bin/find';
+
+// Every heavy child on the full-collection path replaced: npm -> the two static stages, find -> one
+// cheap server file, npx -> an empty vitest report, QUAY_TEST_E2E_CMD -> the lane command. The REAL
+// wait/collect/launch code still runs — which is exactly what emits the four readings.
+function writeFullPathStubs(dir: string): string {
+  const bin = writeNpmStub(dir, '#!/usr/bin/env bash\n[ "$1" = "run" ] || exit 0\nexit 0\n');
+  writeFileSync(
+    path.join(bin, 'find'),
+    `#!/usr/bin/env bash
+if [ "\${1:-}" = "server" ] && [ "\${2:-}" = "-name" ]; then
+  printf '%s\\n' "\${QUAY_TEST_FIND_FILE}"
+  exit 0
+fi
+exec ${REAL_FIND} "$@"
+`,
+    { mode: 0o755 },
+  );
+  writeFileSync(
+    path.join(bin, 'npx'),
+    `#!/usr/bin/env bash
+for a in "$@"; do
+  case "$a" in --outputFile=*) printf '{"testResults":[]}' > "\${a#--outputFile=}" ;; esac
+done
+exit 0
+`,
+    { mode: 0o755 },
+  );
+  return bin;
+}
+
+function runFullPathOnce(runId: string, extraEnv: Record<string, string>) {
+  const dir = tempDir('quay-phase-regression-');
+  try {
+    const bin = writeFullPathStubs(dir);
+    return runSuite(['--run-id', runId], {
+      PATH: `${bin}:${process.env.PATH ?? ''}`,
+      QUAY_TEST_FIND_FILE: CHEAP_SERVER_TEST,
+      QUAY_MEMORY_MAX: '0', // the client phase's cgroup scope would add nothing to the reading
+      ...extraEnv,
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('phase-regression AC2 (normal lane): one full-path run emits all four readings once, under one run id, in order on stderr, and stdout keeps the anchored per-file face', () => {
+  const r = runFullPathOnce('phase-regression-green', { QUAY_TEST_E2E_CMD: 'true' });
+  assert.equal(r.status, 0, `a green full path must exit 0; stdout:\n${r.stdout}\nstderr:\n${r.stderr}`);
+  const readings = assertPhaseContract(r.stderr, 'phase-regression-green', PHASE_EVENTS);
+  assert.deepEqual(readings.map((p) => p.event), [...PHASE_EVENTS], 'the four boundaries, in control-flow order');
+  assert.equal(assertCompleteRunStdoutContract(r.stdout, 'green full path'), 4, 'typecheck, lint, one server file, the e2e arm');
+  assertCountsMatchRows(r.stdout, 'green full path');
+  assert.match(r.stdout, new RegExp(`^__PERFILE__ duration_ms=\\d+ ${escapeRe(E2E_SPEC)} passed=true end_ms=\\d+$`, 'm'));
+  assert.doesNotMatch(r.stdout, /suite-phase:/, 'phase readings must never reach stdout');
+});
+
+test('phase-regression AC3 (e2e failure lane): the failed arm stays a red assert unit, and the phase diagnostics neither hide it nor relabel it infra', () => {
+  const r = runFullPathOnce('phase-regression-red', { QUAY_TEST_E2E_CMD: 'exit 1' });
+  assert.notEqual(r.status, 0, `a red arm must red the run; stdout:\n${r.stdout}`);
+  assertPhaseContract(r.stderr, 'phase-regression-red', PHASE_EVENTS); // the readings survive the failing lane
+  assert.match(r.stdout, new RegExp(`^__PERFILE__ duration_ms=\\d+ ${escapeRe(E2E_SPEC)} passed=false end_ms=\\d+$`, 'm'));
+  assert.match(r.stdout, new RegExp(`^__PERFILE_KIND__ file=${escapeRe(E2E_SPEC)} kind=assert$`, 'm'), 'the original failure classification is preserved');
+  assert.match(r.stdout, new RegExp(`^not ok - ${escapeRe(E2E_SPEC)}: `, 'm'));
+  assert.doesNotMatch(r.stdout, new RegExp(`__PERFILE_KIND__ file=${escapeRe(E2E_SPEC)} kind=(?:infra|unclassified)`), 'a real defect may not be relabelled infra');
+  assert.equal(assertCompleteRunStdoutContract(r.stdout, 'red full path'), 4, 'the anchored stdout face is unchanged by the diagnostics');
+  assertCountsMatchRows(r.stdout, 'red full path');
+  assert.deepEqual(summaryCounts(r.stdout, 'red full path'), { tests: 4, pass: 3, fail: 1 });
+  assert.doesNotMatch(r.stdout, /suite-phase:/);
+});
+
+test('phase-regression AC4 (negative control): the checker is not vacuous — removing, duplicating, or corrupting ANY required event is caught, and the message names the event', () => {
+  const r = runFullPathOnce('phase-regression-negctl', { QUAY_TEST_E2E_CMD: 'true' });
+  assert.equal(r.status, 0, `stderr:\n${r.stderr}`);
+  const lines = r.stderr.split('\n');
+  for (const ev of PHASE_EVENTS) {
+    const at = lines.findIndex((l) => l.includes(` event=${ev} `) && PHASE_LINE_RE.test(l));
+    assert.ok(at >= 0, `sanity: the real run must emit event=${ev}`);
+    const without = [...lines.slice(0, at), ...lines.slice(at + 1)].join('\n');
+    assert.throws(() => assertPhaseContract(without, 'phase-regression-negctl', PHASE_EVENTS), new RegExp(`event=${ev}`), `removing event=${ev} must fail, naming it`);
+    const duplicated = [...lines.slice(0, at), lines[at], ...lines.slice(at)].join('\n');
+    assert.throws(() => assertPhaseContract(duplicated, 'phase-regression-negctl', PHASE_EVENTS), new RegExp(`event=${ev}`), `duplicating event=${ev} must fail, naming it`);
+    const corrupted = lines.map((l, i) => (i === at ? l.replace(/ ts_ms=\d+$/, ' ts_ms=nan') : l)).join('\n');
+    assert.throws(() => assertPhaseContract(corrupted, 'phase-regression-negctl', PHASE_EVENTS), new RegExp(`event=${ev}`), `corrupting event=${ev}'s ts_ms must fail, naming it`);
+  }
+  // A run-id mismatch is caught too, so "same run id" is a reading rather than a coincidence.
+  const wrongId = lines.map((l) => (l.startsWith('suite-phase: ') ? l.replace(/run_id=\S+/, 'run_id=another-run') : l)).join('\n');
+  assert.throws(() => assertPhaseContract(wrongId, 'phase-regression-negctl', PHASE_EVENTS), /run_id/);
 });

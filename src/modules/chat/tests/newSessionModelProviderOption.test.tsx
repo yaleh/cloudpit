@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 
 import { fireEvent, render, within } from '@testing-library/react';
 import i18next from 'i18next';
@@ -15,21 +17,20 @@ import type {
 } from '@/shared/types';
 
 /**
- * The new-session Model Selector offers one choice per MODEL × PROVIDER.
+ * The new-session Model Selector's taxonomy is ASSISTANT → ROUTE → MODEL.
  *
- * A Codex catalog now answers a built-in model once bare (inherit the Codex
- * default) and once per project-registered upstream provider, with the rows
- * sharing `value` and differing only by `modelProviderId`; a custom entry stays
- * one row, bound to its own provider. The picker therefore has to group by
- * model, spell the provider id beside the model name, and hand BOTH halves back
- * to the host — the value alone cannot say which row was clicked.
+ * The screen asks "Choose Your AI Assistant", so the assistant (the runtime) is
+ * the top-level section. A route (the default one, or a project-registered
+ * upstream provider) is a view inside it; a model is always a row. A catalog row
+ * whose own data names a provider must not turn the leaf into a section.
  *
- * The last two cases are the falsifying ones: a picker that kept the old
- * one-branch-per-provider layout, or that opened a second provider dropdown,
- * fails them.
+ * These cases keep every row-level identity reading from AC-470 (bare row vs
+ * variant, custom entry stays one row, the clicked triple round-trips, only the
+ * selected variant is ticked) and replace the old "one branch per model" arm
+ * with the property the design actually requires: one Codex section regardless
+ * of how many routes or models it holds, and no `codex:model:*` group.
  */
 
-// jsdom ships neither API that cmdk's list subscribes to on mount.
 class NoopResizeObserver {
   observe() {}
   unobserve() {}
@@ -52,41 +53,51 @@ await i18next.use(initReactI18next).init({
 
 const definition = (
   options: ProviderModelsDefinition['OPTIONS'],
-  fallback: string,
-): ProviderModelsDefinition => ({ OPTIONS: options, DEFAULT: fallback });
+  extra: Partial<ProviderModelsDefinition> = {},
+): ProviderModelsDefinition => ({ OPTIONS: options, DEFAULT: options[0]?.value ?? '', ...extra });
 
 /**
- * The Codex catalog as the provider-bound composition answers it: each built-in
- * model has a bare row plus one ` · provider` row per registered provider, and
- * a custom entry is a single row already bound to its own provider.
+ * The Codex catalog as the server answers it: bare built-ins, a variant whose
+ * normalized `binding` names the registry's display label, and a legacy
+ * `modelProviderId` row that must adapt to label=id.
  */
 const CODEX_CATALOG = definition([
   { value: 'gpt-5.6-terra', label: 'GPT-5.6-Terra', description: 'balanced workhorse' },
-  { value: 'gpt-5.6-terra', label: 'GPT-5.6-Terra · fjdac', modelProviderId: 'fjdac' },
+  {
+    value: 'gpt-5.6-terra',
+    label: 'GPT-5.6-Terra · fjdac',
+    modelProviderId: 'fjdac',
+    binding: { id: 'fjdac', label: 'FJDAC Local' },
+  },
   { value: 'gpt-5.6-terra', label: 'GPT-5.6-Terra · bob', modelProviderId: 'bob' },
   { value: 'gpt-6.1-sol', label: 'GPT-6.1-Sol' },
   {
     value: 'house-model',
     label: 'House Model · fjdac',
     modelProviderId: 'fjdac',
+    binding: { id: 'fjdac', label: 'FJDAC Local' },
     isCustom: true,
     config: { env: [], codexProviderId: 'fjdac' },
   },
-], 'gpt-5.6-terra');
+], {
+  ASSISTANT: { id: 'codex', productLabel: 'Codex', vendorLabel: 'OpenAI' },
+});
 
-/** A provider that binds no upstream provider: its branch stays one per provider. */
 const CLAUDE_CATALOG = definition([
   { value: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5' },
   { value: 'claude-haiku-4-5', label: 'Claude Haiku 4.5' },
-], 'claude-sonnet-4-5');
+], {
+  ASSISTANT: { id: 'claude', productLabel: 'Claude', vendorLabel: 'Anthropic' },
+});
 
-const EMPTY_CATALOG = definition([], '');
+const EMPTY_CATALOG = definition([]);
 
 const CATALOG: Partial<Record<LLMProvider, ProviderModelsDefinition>> = {
   claude: CLAUDE_CATALOG,
   cursor: EMPTY_CATALOG,
   codex: CODEX_CATALOG,
   opencode: EMPTY_CATALOG,
+  agy: EMPTY_CATALOG,
 };
 
 const PROVIDER_MODELS: Record<LLMProvider, string> = {
@@ -94,6 +105,9 @@ const PROVIDER_MODELS: Record<LLMProvider, string> = {
   cursor: '',
   codex: 'gpt-5.6-terra',
   opencode: '',
+  agy: '',
+  codebuddy: '',
+  dsh: '',
 };
 
 type EmptyStateProps = React.ComponentProps<typeof ProviderSelectionEmptyState>;
@@ -125,7 +139,6 @@ function renderEmptyState(overrides: Partial<EmptyStateProps> = {}) {
   return { view, setProvider, setProviderModel };
 }
 
-/** Opens the picker the way a person does: press the collapsed model card. */
 function openPicker(view: ReturnType<typeof renderEmptyState>['view']) {
   fireEvent.click(view.getByRole('button', { name: /Click to change model/i }));
 }
@@ -137,6 +150,22 @@ const groupHeadings = () => Array.from(
 const groupKeysFor = (provider: LLMProvider) => groupHeadings()
   .filter((heading) => heading.getAttribute('data-model-group-provider') === provider)
   .map((heading) => heading.getAttribute('data-model-group-key'));
+
+const codexGroup = (): Element => {
+  const heading = document.querySelector('[data-model-group-key="codex"]');
+  assert.ok(heading, 'the picker must render one Codex section');
+  const group = heading.closest('[cmdk-group]');
+  assert.ok(group, 'the Codex section must be a rendered group');
+  return group;
+};
+
+const routeLabelsFor = (provider: LLMProvider): string[] => Array.from(
+  document.querySelectorAll<HTMLElement>(`[data-model-route-provider="${provider}"]`),
+).map((route) => route.getAttribute('data-model-route-label') ?? '');
+
+const rowsIn = (container: Element): HTMLElement[] => Array.from(
+  container.querySelectorAll<HTMLElement>('[data-model-value]'),
+);
 
 /** One rendered row, addressed by its full identity — two rows may share the model id. */
 const row = (model: string, providerId: string | null = null): HTMLElement => {
@@ -152,181 +181,208 @@ beforeEach(() => {
   vi.restoreAllMocks();
 });
 
-test('(a) a provider-bound catalog is grouped by model, one branch per model instead of one per provider', () => {
+test('(a) the top-level sections are assistants; Codex is one section with route subheads, not model heads', () => {
   const { view } = renderEmptyState();
   openPicker(view);
 
-  assert.deepEqual(
-    groupKeysFor('codex'),
-    [
-      'codex:model:gpt-5.6-terra',
-      'codex:model:gpt-6.1-sol',
-      'codex:model:house-model',
-    ],
-    'the Codex catalog must be grouped by model, in catalog order',
-  );
+  assert.deepEqual(groupKeysFor('codex'), ['codex'], 'Codex is exactly one top-level section');
   assert.equal(
-    groupKeysFor('codex').includes('codex'),
+    groupKeysFor('codex').some((key) => key?.startsWith('codex:model:')),
     false,
-    'a provider-keyed Codex branch is the pre-change layout and must not render',
+    'a model-keyed Codex branch is the regression this design removes',
+  );
+  assert.match(
+    groupHeadings().find((heading) => heading.getAttribute('data-model-group-key') === 'codex')
+      ?.textContent ?? '',
+    /Codex/,
+  );
+  assert.match(
+    groupHeadings().find((heading) => heading.getAttribute('data-model-group-key') === 'codex')
+      ?.textContent ?? '',
+    /OpenAI/,
+    'the vendor is secondary text, not the section identity',
   );
 
-  // The variant rows all live under the model they run, not under a provider heading.
-  const terraGroup = row('gpt-5.6-terra').closest('[cmdk-group]');
-  assert.equal(
-    terraGroup?.querySelector('[data-model-group-key]')?.getAttribute('data-model-group-key'),
-    'codex:model:gpt-5.6-terra',
-    'the bare row and its variants must sit in the branch named after their model',
+  assert.deepEqual(
+    routeLabelsFor('codex'),
+    ['Default route', 'FJDAC Local', 'bob'],
+    'routes are the default identity plus each binding, with the registry label where published',
   );
   assert.deepEqual(
-    groupHeadings()
-      .filter((heading) => heading.getAttribute('data-model-group-provider') === 'codex')
-      .map((heading) => heading.textContent?.replace(/\d+$/, '').trim()),
-    ['GPT-5.6-Terra', 'GPT-6.1-Sol', 'House Model'],
-    'a model branch is named after the model, with the server’s ` · provider` suffix read off',
+    rowsIn(codexGroup()).map((element) => element.getAttribute('data-model-provider-id')),
+    [null, null, 'fjdac', 'fjdac', 'bob'],
+    'every catalog identity renders exactly once, in catalog order inside its route',
   );
+
+  view.unmount();
 });
 
-test('(b) built-in rows spell the provider id and the custom entry stays a single row', () => {
-  const { view } = renderEmptyState();
-  openPicker(view);
-
-  const terraRows = Array.from(
-    document.querySelectorAll<HTMLElement>('[data-model-value="gpt-5.6-terra"]'),
-  );
-  assert.deepEqual(
-    terraRows.map((element) => element.getAttribute('data-model-provider-id')),
-    [null, 'fjdac', 'bob'],
-    'the built-in model must be offered bare, then once per registered provider',
-  );
-
-  for (const providerId of ['fjdac', 'bob']) {
-    assert.match(
-      row('gpt-5.6-terra', providerId).textContent ?? '',
-      new RegExp(`\\(${providerId}\\)`),
-      `the ${providerId} variant must show its provider id beside the model name`,
-    );
-  }
-  assert.doesNotMatch(
-    row('gpt-5.6-terra').textContent ?? '',
-    /\(/,
-    'the bare row inherits the default provider and must not print one',
-  );
-
-  const customRows = document.querySelectorAll<HTMLElement>('[data-model-value="house-model"]');
-  assert.equal(customRows.length, 1, 'a custom entry is one row, never expanded into variants');
-  assert.match(customRows[0].textContent ?? '', /\(fjdac\)/);
-});
-
-test('(c) selecting a variant hands back provider + model + modelProviderId', () => {
+test('(b) rows keep their full identity; selecting a variant hands back provider + model + binding', () => {
   const { view, setProvider, setProviderModel } = renderEmptyState();
   openPicker(view);
 
-  fireEvent.click(row('gpt-5.6-terra', 'fjdac'));
+  assert.equal(rowsIn(codexGroup()).length, 5, 'the catalog carries five identities');
+  assert.match(row('gpt-5.6-terra', 'fjdac').textContent ?? '', /GPT-5\.6-Terra/);
+  assert.doesNotMatch(
+    row('gpt-5.6-terra', 'fjdac').textContent ?? '',
+    /\(FJDAC Local\)/,
+    'inside a visible route section the heading names the route; the row need not repeat it',
+  );
+  assert.doesNotMatch(row('gpt-5.6-terra').textContent ?? '', /\(/, 'the bare row prints no route');
 
-  assert.equal(setProvider.mock.calls.length, 1);
+  fireEvent.click(row('gpt-5.6-terra', 'fjdac'));
   assert.deepEqual(setProvider.mock.calls[0], ['codex']);
   assert.deepEqual(
     setProviderModel.mock.calls[0],
     ['codex', 'gpt-5.6-terra', 'fjdac'],
-    'the clicked row’s provider id must travel with the model it belongs to',
+    'the clicked row identity travels with the model',
   );
-
-  // The collapsed card names the row that was clicked, not just its model.
   assert.match(
     within(view.container).getByRole('button', { name: /Click to change model/i }).textContent ?? '',
-    /GPT-5\.6-Terra \(fjdac\)/,
-    'after a pick the card must show the composite label for the picked variant',
+    /GPT-5\.6-Terra \(FJDAC Local\)/,
+    'the collapsed card shows the human route label, not the raw slug',
   );
 
-  // A fresh render: the bare row is a different identity from its variants.
   view.unmount();
   const bare = renderEmptyState();
   openPicker(bare.view);
   fireEvent.click(row('gpt-5.6-terra'));
-
   assert.deepEqual(
     bare.setProviderModel.mock.calls[0],
     ['codex', 'gpt-5.6-terra', null],
-    'the bare row inherits the default provider and must send no provider id',
-  );
-  assert.doesNotMatch(
-    within(bare.view.container).getByRole('button', { name: /Click to change model/i }).textContent ?? '',
-    /\(/,
-    'a bare pick must leave the card without a provider suffix',
+    'the bare row inherits the default route and sends no binding',
   );
 });
 
-test('(d) the collapsed card composes the label from the selected identity', () => {
-  const explicit = renderEmptyState({ currentModelProviderId: 'fjdac' });
-  const card = within(explicit.view.container)
-    .getByRole('button', { name: /Click to change model/i });
-  assert.match(card.textContent ?? '', /GPT-5\.6-Terra \(fjdac\)/);
-  assert.match(card.textContent ?? '', /Codex/);
-  explicit.view.unmount();
+test('(c) a custom model stays one row, under the route it is bound to', () => {
+  const { view, setProviderModel } = renderEmptyState();
+  openPicker(view);
 
-  // No host-supplied id: a catalog with exactly one row for the active model is
-  // unambiguous, so the binding still shows rather than one being guessed.
-  const derived = renderEmptyState({ providerModels: { ...PROVIDER_MODELS, codex: 'house-model' } });
-  const derivedCard = within(derived.view.container)
-    .getByRole('button', { name: /Click to change model/i });
-  assert.match(
-    derivedCard.textContent ?? '',
-    /House Model \(fjdac\)/,
-    'a custom entry bound to a provider is the only row for its model, so its id is readable',
-  );
+  const customRows = document.querySelectorAll<HTMLElement>('[data-model-value="house-model"]');
+  assert.equal(customRows.length, 1, 'a custom entry is one row, never expanded into variants');
+  assert.equal(customRows[0].getAttribute('data-model-provider-id'), 'fjdac');
+  assert.match(customRows[0].textContent ?? '', /House Model/);
+
+  fireEvent.click(customRows[0]);
+  assert.deepEqual(setProviderModel.mock.calls[0], ['codex', 'house-model', 'fjdac']);
+  view.unmount();
 });
 
-test('(e) only the selected variant is ticked; its same-model siblings are not', () => {
+test('(d) only the selected route variant is ticked; its same-model siblings are not', () => {
   const { view } = renderEmptyState({ currentModelProviderId: 'bob' });
   openPicker(view);
 
-  const ticked = Array.from(
-    document.querySelectorAll<HTMLElement>('[data-model-selected="true"]'),
-  );
+  const ticked = Array.from(document.querySelectorAll<HTMLElement>('[data-model-selected="true"]'));
   assert.deepEqual(
     ticked.map((element) => element.getAttribute('data-model-provider-id')),
     ['bob'],
-    'the model id alone is shared by three rows; the tick must follow the provider too',
+    'the model id alone is shared by three rows; the tick must follow the route too',
   );
+  view.unmount();
 });
 
-test('(f) providers that bind no upstream provider keep their one branch per provider', () => {
+test('(e) a catalog with no binding rows keeps one route and no route subhead', () => {
   const { view } = renderEmptyState();
   openPicker(view);
 
-  assert.deepEqual(groupKeysFor('claude'), ['claude']);
   const claudeHeading = groupHeadings().find(
     (heading) => heading.getAttribute('data-model-group-key') === 'claude',
   );
-  assert.match(claudeHeading?.textContent ?? '', /Anthropic/);
-  assert.equal(
-    claudeHeading?.closest('[cmdk-group]')?.querySelectorAll('[data-model-provider-id]').length,
-    0,
-    'a catalog with no provider binding must not grow provider rows of its own',
+  assert.ok(claudeHeading, 'Claude is one top-level section');
+  assert.match(claudeHeading.textContent ?? '', /Claude/, 'the section is the assistant product name');
+  assert.deepEqual(routeLabelsFor('claude'), [], 'a single route needs no second level');
+  assert.deepEqual(
+    rowsIn(claudeHeading.closest('[cmdk-group]') as Element)
+      .map((element) => element.getAttribute('data-model-provider-id')),
+    [null, null],
+    'both models render under the section itself',
   );
 
-  // A variant of a provider the catalog does not offer is not invented here.
-  assert.equal(document.body.textContent?.includes('(ghost)'), false);
-  assert.equal(document.querySelector('[data-model-provider-id="ghost"]'), null);
+  view.unmount();
 });
 
-test('(g) the false forms fail: provider-grouped Codex, or a second (provider) dropdown', () => {
-  const { view } = renderEmptyState();
+test('(f) the layout does not change when the binding rows disappear (a failed provider read)', () => {
+  const bound = renderEmptyState();
+  openPicker(bound.view);
+  const withRoutes = {
+    sections: groupKeysFor('codex'),
+    routes: routeLabelsFor('codex'),
+    rows: rowsIn(codexGroup()).length,
+  };
+  bound.view.unmount();
+
+  const bareOnly = renderEmptyState({
+    providerModelCatalog: {
+      ...CATALOG,
+      codex: definition([
+        { value: 'gpt-5.6-terra', label: 'GPT-5.6-Terra' },
+        { value: 'gpt-6.1-sol', label: 'GPT-6.1-Sol' },
+      ], { ASSISTANT: { id: 'codex', productLabel: 'Codex', vendorLabel: 'OpenAI' } }),
+    },
+  });
+  openPicker(bareOnly.view);
+
+  assert.deepEqual(groupKeysFor('codex'), ['codex'], 'the assistant section is unchanged');
+  assert.deepEqual(
+    groupKeysFor('codex'),
+    withRoutes.sections,
+    'a failed route read never re-taxonomizes the provider',
+  );
+  assert.deepEqual(routeLabelsFor('codex'), [], 'no route subhead when only the default route has offers');
+  assert.equal(rowsIn(codexGroup()).length, 2, 'only the rows the catalog still carries render');
+  assert.equal(
+    document.querySelectorAll('[data-model-group-key^="codex:model:"]').length,
+    0,
+    'the fallback is not a model-keyed taxonomy',
+  );
+});
+
+test('(g) a 29-offer catalog renders one Codex section, two routes, and all offers', () => {
+  const many = definition([
+    ...Array.from({ length: 10 }, (_, index) => ({
+      value: `builtin-${index}`,
+      label: `Builtin ${index}`,
+    })),
+    ...Array.from({ length: 19 }, (_, index) => ({
+      value: `route-${index}`,
+      label: `Route ${index} · fjdac`,
+      modelProviderId: 'fjdac',
+      binding: { id: 'fjdac', label: 'FJDAC Local' },
+    })),
+  ], { ASSISTANT: { id: 'codex', productLabel: 'Codex', vendorLabel: 'OpenAI' } });
+
+  const { view } = renderEmptyState({
+    providerModelCatalog: { ...CATALOG, codex: many },
+  });
   openPicker(view);
 
-  assert.ok(
-    groupKeysFor('codex').length > 1,
-    'grouping Codex under its provider would leave a single branch and fail this count',
-  );
+  assert.deepEqual(groupKeysFor('codex'), ['codex']);
+  assert.deepEqual(routeLabelsFor('codex'), ['Default route', 'FJDAC Local']);
+  assert.equal(rowsIn(codexGroup()).length, 29, 'every offer is reachable exactly once');
   assert.equal(
-    document.querySelector('[data-model-group-key="codex"]'),
-    null,
-    'there must be no provider-keyed Codex branch',
+    document.querySelectorAll('[data-model-group-key^="codex:model:"]').length,
+    0,
+    'the offer count never becomes the section count',
   );
 
-  // One picker, and the provider is part of each row rather than a control of its own.
-  assert.equal(document.querySelectorAll('[cmdk-root]').length, 1, 'the picker is one list');
-  assert.equal(document.querySelectorAll('select').length, 0, 'there is no separate provider dropdown');
-  assert.equal(document.querySelectorAll('[role="dialog"]').length, 1, 'one dialog, not two');
+  view.unmount();
+});
+
+test('(h) the source carries no provider-name table or data-sparsity grouping heuristic', () => {
+  const picker = readFileSync(
+    path.join(process.cwd(), 'src/modules/chat/transcript/ProviderSelectionEmptyState.tsx'),
+    'utf8',
+  );
+  const normalizer = readFileSync(
+    path.join(process.cwd(), 'src/shared/modelCatalog/index.ts'),
+    'utf8',
+  );
+
+  assert.doesNotMatch(picker, /bindsUpstreamProvider|PROVIDER_META/, 'the old taxonomy switch is gone');
+  assert.match(picker, /buildAssistantCatalogs/, 'the picker consumes the shared normalizer');
+  assert.doesNotMatch(
+    `${picker}\n${normalizer}`,
+    /(?:provider|state\.provider)\s*===\s*['"]codex['"]/,
+    'no provider-name branch replaced the data-driven design',
+  );
 });

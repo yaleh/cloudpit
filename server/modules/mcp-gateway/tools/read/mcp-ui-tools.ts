@@ -105,7 +105,7 @@ export type McpUiToolRegistration = {
  * Consumers: {@link registerMcpUiTools}, and the criterion, which calls it
  * through a real `/mcp` mount.
  */
-export function buildUiLastOpened(deps: McpUiLastOpenedDeps): unknown {
+export function buildUiLastOpened(deps: McpUiLastOpenedDeps, dshOwnerUserId?: number): unknown {
   const last = deps.uiLastOpened.read();
   if (last === null) {
     throw new McpToolError(
@@ -114,7 +114,7 @@ export function buildUiLastOpened(deps: McpUiLastOpenedDeps): unknown {
     );
   }
 
-  const detail = buildSessionDetail(deps, last.sessionId);
+  const detail = buildSessionDetail(deps, last.sessionId, dshOwnerUserId);
   return { ...detail, openedAt: formatMcpTime(last.openedAt, deps.now) };
 }
 
@@ -141,6 +141,6 @@ export function registerMcpUiTools(
     requiredScope: registration.requiredScope,
     inputSchema: registration.inputSchema,
     outputSchema: registration.outputSchema,
-    handler: () => buildUiLastOpened(deps),
+    handler: (_args, ctx) => buildUiLastOpened(deps, ctx?.principal?.userId),
   });
 }

@@ -1,4 +1,5 @@
 import { createDebugAgentProvider, DEBUG_AGENT_PROVIDER_ID, isDebugAgentEnabled } from '@/modules/debug-agent/index.js';
+import { AgyProvider } from '@/modules/providers/list/agy/agy.provider.js';
 import { ClaudeProvider } from '@/modules/providers/list/claude/claude.provider.js';
 import { publishSessionDeliveries } from '@/modules/providers/list/claude/claude-host-driver.provider.js';
 import {
@@ -7,9 +8,12 @@ import {
   forwardNormalizedFrames,
 } from '@/modules/providers/list/claude/claude-runtime.provider.js';
 import { ClaudeSessionSynchronizer } from '@/modules/providers/list/claude/claude-session-synchronizer.provider.js';
+import { CodebuddyProvider } from '@/modules/providers/list/codebuddy/codebuddy.provider.js';
 import { CodexProvider } from '@/modules/providers/list/codex/codex.provider.js';
 import { CursorProvider } from '@/modules/providers/list/cursor/cursor.provider.js';
+import { DshProvider } from '@/modules/providers/list/dsh/provider.js';
 import { OpenCodeProvider } from '@/modules/providers/list/opencode/opencode.provider.js';
+import { agyModelRepairService } from '@/modules/providers/services/agy-model-repair.service.js';
 import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
 import { installProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
 import type { IProvider } from '@/shared/interfaces.js';
@@ -26,6 +30,20 @@ const providers: Record<string, IProvider> = {
   codex: new CodexProvider(),
   cursor: new CursorProvider(),
   opencode: new OpenCodeProvider(),
+  // M1 registers the read-only CodeBuddy surface (auth/models/MCP/skills/
+  // history). It mounts no live runtime: the resident ACP host driver is M2, so
+  // a turn reaching the runtime facet fails closed with a readable error.
+  codebuddy: new CodebuddyProvider(),
+  // M1 registers the read-only DSH surface (DSH_HOME profile/auth, models,
+  // MCP declarations, skills, compression:none journal reads). The multiplexed
+  // ACP transport is M2, so the runtime facet fails closed with a readable
+  // error and the capability row stays `per-run` until that driver exists.
+  dsh: new DshProvider(),
+  agy: new AgyProvider({
+    // Post-drift repair: a fallback turn records the model it actually ran on
+    // under the row's own profile. The row store and catalog live in services.
+    recordResolvedModel: (fallback) => agyModelRepairService.recordResolvedModel(fallback),
+  }),
 };
 
 /**

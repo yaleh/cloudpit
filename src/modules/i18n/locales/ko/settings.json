@@ -129,7 +129,8 @@
     "notifications": "알림",
     "plugins": "플러그인",
     "about": "정보",
-    "cockpit": "콕핏"
+    "cockpit": "콕핏",
+    "diagnostics": "진단"
   },
   "notifications": {
     "title": "알림",
@@ -368,6 +369,12 @@
       },
       "opencode": {
         "description": "OpenCode CLI 어시스턴트"
+      },
+      "agy": {
+        "description": "Google Antigravity AI 코딩 어시스턴트"
+      },
+      "dsh": {
+        "description": "DeepSeek AI 어시스턴트"
       }
     },
     "connectionStatus": "연결 상태",
@@ -463,7 +470,9 @@
       "claude": "Model Context Protocol 서버는 Claude에 추가 도구와 데이터 소스를 제공합니다",
       "cursor": "Model Context Protocol 서버는 Cursor에 추가 도구와 데이터 소스를 제공합니다",
       "codex": "Model Context Protocol 서버는 Codex에 추가 도구와 데이터 소스를 제공합니다",
-      "opencode": "Model Context Protocol 서버는 OpenCode에 추가 도구와 데이터 소스를 제공합니다"
+      "opencode": "Model Context Protocol 서버는 OpenCode에 추가 도구와 데이터 소스를 제공합니다",
+      "agy": "Model Context Protocol 서버는 Antigravity에 추가 도구와 데이터 소스를 제공합니다",
+      "dsh": "Model Context Protocol 서버는 DeepSeek에 추가 도구와 데이터 소스를 제공합니다"
     },
     "addButton": "MCP 서버 추가",
     "empty": "설정된 MCP 서버 없음",
@@ -772,5 +781,98 @@
     "saveFailed": "콕핏 설정을 저장하지 못했습니다",
     "save": "저장",
     "reload": "새로 고침"
+  },
+  "diagnostics": {
+    "title": "진단 및 로그",
+    "description": "기능 상태, 최근 실패, 복사할 수 있는 민감정보가 제거된 진단 패키지입니다.",
+    "refresh": "새로 고침",
+    "loading": "진단을 불러오는 중…",
+    "error": "진단을 불러올 수 없습니다.",
+    "retry": "다시 시도",
+    "featuresTitle": "기능 상태",
+    "featuresEmpty": "등록된 진단 공급자가 없습니다.",
+    "features": {
+      "replySuggestions": "답장 제안"
+    },
+    "state": {
+      "off": "꺼짐",
+      "misconfigured": "구성 미비",
+      "ready": "준비됨",
+      "degraded": "저하됨",
+      "ok": "정상"
+    },
+    "enabled": "사용함",
+    "disabled": "사용 안 함",
+    "configLabel": "구성",
+    "defaultSource": "기본값",
+    "lastSuccessLabel": "마지막 성공",
+    "lastFailureLabel": "마지막 실패",
+    "never": "없음",
+    "none": "없음",
+    "problemsLabel": "문제",
+    "failuresTitle": "최근 실패",
+    "failuresEmpty": "최근 실패가 없습니다.",
+    "viewRecentFailures": "최근 실패 보기",
+    "table": {
+      "time": "시간",
+      "feature": "기능",
+      "category": "오류 코드",
+      "httpStatus": "업스트림 상태",
+      "duration": "소요 시간",
+      "requestId": "요청 ID"
+    },
+    "copy": {
+      "button": "진단 패키지 복사",
+      "copying": "복사 중…",
+      "copied": "진단이 클립보드에 복사되었습니다",
+      "failed": "복사 실패 — 텍스트를 직접 선택하세요",
+      "hint": "패키지는 서버에서 민감정보가 제거됩니다: 키나 메시지 본문은 없습니다."
+    },
+    "debugLog": {
+      "title": "초안 다듬기 디버그 로그",
+      "description": "이 옵션을 켜면 현재 초안, 최근 대화 컨텍스트, 후보 텍스트가 로컬 로그에 기록됩니다. 파일은 이 기기에만 저장되며 업로드되거나 텔레메트리에 포함되지 않습니다. 기본값은 꺼짐이며, 보존 정책은 로테이션뿐입니다.",
+      "label": "초안 다듬기 시도를 로컬 디버그 로그에 기록",
+      "saveFailed": "저장하지 못했습니다 — 설정이 변경되지 않았습니다."
+    }
+  },
+  "agyCustomEndpoint": {
+    "title": "Gemini 호환 엔드포인트",
+    "description": "agy는 사용자 지정 Gemini 호환 게이트웨이를 사용할 수 있습니다. 저장하면 공급자와 사용자 지정 모델이 agy 설정 파일에 기록되며, API 키는 쓰기 전용으로 저장되고 실행 시 GEMINI_API_KEY로 주입됩니다.",
+    "loading": "엔드포인트 불러오는 중…",
+    "retry": "다시 시도",
+    "loadError": "agy 엔드포인트 설정을 읽을 수 없습니다: {{message}}",
+    "enabled": "사용자 지정 엔드포인트 사용",
+    "endpointId": "엔드포인트 ID",
+    "modelProvider": "모델 공급자",
+    "baseUrl": "기본 URL",
+    "baseUrlHint": "agy에 GOOGLE_GEMINI_BASE_URL로 전달됩니다. agy가 /v1beta/models/…를 덧붙입니다.",
+    "modelName": "선택한 모델",
+    "modelNameHint": "아래의 사용자 지정 모델 ID 또는 전체 gemini-api:// URL.",
+    "secretFile": "시크릿 파일",
+    "secretFilePlaceholder": "기본 경로를 쓰려면 비워 두세요",
+    "secret": "API 키",
+    "secretStoredPlaceholder": "•••••• 저장됨 — 유지하려면 비워 두세요",
+    "secretMissingPlaceholder": "설정되지 않음",
+    "secretStored": "•••••• 시크릿이 0600 파일에 저장되어 있습니다",
+    "secretMissing": "아직 시크릿이 저장되지 않았습니다",
+    "customModels": "사용자 지정 모델",
+    "customModelsHint": "customModelsConfig.customModels에 기록되는 객체 항목.",
+    "addModel": "모델 추가",
+    "noModels": "구성된 사용자 지정 모델이 없습니다.",
+    "modelId": "ID",
+    "modelLabel": "레이블",
+    "modelUrl": "모델 URL",
+    "thinkingLevel": "사고 수준",
+    "removeModel": "사용자 지정 모델 {{index}} 삭제",
+    "save": "엔드포인트 저장",
+    "reload": "다시 불러오기",
+    "testConnection": "연결 테스트",
+    "conflict": "다른 편집자가 먼저 엔드포인트를 변경했습니다. 다시 불러온 뒤 저장하세요.",
+    "saveError": "엔드포인트를 저장할 수 없습니다: {{message}}",
+    "connectionError": "연결 테스트를 실행할 수 없습니다: {{message}}",
+    "probeOk": "엔드포인트가 응답했습니다",
+    "probeFailed": "엔드포인트 테스트 실패",
+    "probeModel": "모델={{model}}",
+    "probeResponse": "응답={{text}}"
   }
 }

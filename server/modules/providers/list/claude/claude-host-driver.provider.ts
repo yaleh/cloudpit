@@ -100,11 +100,11 @@ import {
 } from '@/modules/providers/list/claude/claude-resident-lifecycle-outcome-registry.js';
 import { createDefaultClaudeResidentLifecycleOutcomeRegistry } from '@/modules/providers/list/claude/claude-resident-lifecycle-outcome-handlers.js';
 import {
+  createDefaultClaudeResidentOutcomeRegistry,
   type ClaudeResidentOutcomeContext,
   type ClaudeResidentOutcomeName,
   type ClaudeResidentOutcomeRegistry,
 } from '@/modules/providers/list/claude/claude-resident-outcome-registry.js';
-import { createDefaultClaudeResidentOutcomeRegistry } from '@/modules/providers/list/claude/claude-resident-outcome-handlers.js';
 import { createNotificationEvent, notifyUserIfEnabled } from '@/modules/notifications/index.js';
 import {
   TOOLS_REQUIRING_INTERACTION,

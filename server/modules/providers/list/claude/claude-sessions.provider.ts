@@ -16,6 +16,7 @@ import type {
   ProviderTranscriptMessage,
   SubagentActivity,
   SubagentInfo,
+  TurnInterruptedReading,
 } from '@/shared/types.js';
 import { COMMAND_LIFECYCLE_ROW_TYPE } from '@/shared/types.js';
 import { parseFilesInputTag } from '@/shared/image-attachments.js';
@@ -1117,6 +1118,47 @@ function collectClaudeForkAnchorUuids(rawMessages: AnyRecord[], running: boolean
   return anchors;
 }
 
+/**
+ * Reads the durable marker a crash-interrupted turn leaves in its transcript.
+ *
+ * The only evidence that survives the server process is the file: the final
+ * assistant row carries a `tool_use` whose `tool_result` was never written, and
+ * nothing follows it. That is exactly the shape a *live* turn has while its tool
+ * is running, so the session's own running state decides — a live turn is not
+ * interrupted, and reporting it as such would replace one wrong spinner with
+ * another. Once the process is gone and the session is idle, a trailing
+ * unresolved tool call can only mean the turn stopped there.
+ *
+ * Returns the provider's `tool_use.id` so a client can point at the exact row.
+ */
+function readInterruptedTurn(
+  messages: NormalizedMessage[],
+  running: boolean,
+): TurnInterruptedReading | null {
+  if (running) {
+    return null;
+  }
+
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    // Non-rendered bookkeeping (thinking) can trail a turn; it says nothing
+    // about whether the tool resolved, so keep walking past it.
+    if (message.kind === 'thinking') {
+      continue;
+    }
+
+    if (message.kind !== 'tool_use' || !message.toolId) {
+      return null;
+    }
+
+    return message.toolResult
+      ? null
+      : { toolUseId: message.toolId, reason: 'transcript-ended-mid-tool-call' };
+  }
+
+  return null;
+}
+
 export class ClaudeSessionsProvider implements IProviderSessions {
   /** Claude's history reader parses the session row's JSONL transcript itself. */
   readonly transcriptFileBacked = true;
@@ -1787,6 +1829,10 @@ export class ClaudeSessionsProvider implements IProviderSessions {
       // composer's counter tracks the conversation instead of being frozen at
       // whatever it was when the session was opened.
       tokenUsage: summarizeClaudeHistoryTokenUsage(rawMessages, sessionsDb.getSessionById(sessionId)?.model),
+      // A crash-interrupted turn's only surviving trace. Derived from the full
+      // transcript (not the page) and gated on the run being over, so a live
+      // tool call is never reported as interrupted.
+      turnInterrupted: readInterruptedTurn(transcript, options.running === true),
     };
   }
 }

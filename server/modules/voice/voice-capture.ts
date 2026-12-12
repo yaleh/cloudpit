@@ -5,7 +5,7 @@ import path from 'node:path';
 // The output port the attempt line already goes through. The capture row is written with the same
 // one, so a deployment that pipes the process's structured lines somewhere sees both kinds without a
 // second seam, and a test that counts them counts what the shipping process writes.
-import { defaultAuthDatabasePath } from '@/shared/data-root.js';
+import { resolveDirectoryBesideDatabase } from '@/shared/data-root.js';
 import type { VoiceLogPort } from '@/shared/types.js';
 
 /**
@@ -545,30 +545,19 @@ export function announceVoiceCaptureRaw(
  * The directory a recording goes into: the explicit setting when there is one, otherwise a directory
  * beside the database.
  *
+ * THE RULE ITSELF lives in `@/shared/data-root.js`'s {@link resolveDirectoryBesideDatabase}: the
+ * capture, realtime-capture, realtime-log and voice-data resolvers all implement it, so the one
+ * implementation is shared and this wrapper only supplies this module's directory name. "Beside the
+ * database" is what makes the default follow a deployment that moved its data, and the fallback when
+ * `databasePath` names nothing is the same Cloudpit database path `server/load-env.ts` uses.
+ *
  * THE INPUTS ARE ARGUMENTS, NOT `process.env`, for the same reason the mode's are: the composition
  * root is the one reader of the environment, and a resolver that read it itself could not be asked
- * what a given pair of values means without mutating the process first.
- *
- * "Beside the database" rather than "in the home directory" is what makes the default follow a
- * deployment that moved its data: a directory resolved from a literal home path would put recordings
- * somewhere other than the state they belong to, and would do it the moment `DATABASE_PATH` was set.
- * The fallback when `databasePath` names nothing is `server/load-env.ts`'s own default, so a
- * deployment that never set it gets the same answer here as there.
- *
- * This function only COMPUTES the path. Nothing creates the directory — the writer does, on the
- * first recording it actually writes — which is why a mode that writes no audio leaves no directory
- * behind even when one is configured.
+ * what a given pair of values means without mutating the process first. This function only COMPUTES
+ * the path — the writer creates the directory on the first recording it actually writes.
  */
 export function resolveVoiceCaptureDir(raw: string | undefined, databasePath: string | undefined): string {
-  const explicit = raw === undefined ? '' : raw.trim();
-  if (explicit !== '') {
-    return explicit;
-  }
-
-  const database = databasePath === undefined || databasePath.trim() === ''
-    ? defaultAuthDatabasePath()
-    : databasePath;
-  return path.join(path.dirname(database), CAPTURE_DIRECTORY_NAME);
+  return resolveDirectoryBesideDatabase(raw, databasePath, CAPTURE_DIRECTORY_NAME);
 }
 
 /**

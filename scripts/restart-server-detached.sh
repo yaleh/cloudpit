@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# restart-server-detached.sh — restart the :3001 claudecodeui server (the fixed systemd user unit
-# claudecodeui-server.service, via scripts/serve-scoped.sh) from OUTSIDE that unit's cgroup.
+# restart-server-detached.sh — restart the :3001 Cloudpit server (the fixed systemd user unit
+# cloudpit-server.service, via scripts/serve-scoped.sh) from OUTSIDE that unit's cgroup.
 #
 # Successor to ~/.ccui-restart/restart-3001-unit.sh. The differences that matter:
 #   * it NO LONGER reads PATH/HOST/SERVER_PORT out of the live server's /proc/<pid>/environ and hands
@@ -12,7 +12,7 @@
 #     serve-scoped.sh restart stops the transient (collected on stop), reloads, starts the fixed unit.
 #
 # WHY IT MUST RUN DETACHED: a Claude session opened from the web UI is a descendant of the server, i.e.
-# inside claudecodeui-server.service's cgroup, so `systemctl stop` kills the session that asked.
+# inside cloudpit-server.service's cgroup, so `systemctl stop` kills the session that asked.
 # `setsid` does not leave a cgroup. So the launcher re-runs itself as its own transient unit
 # (cui-restart-<id>.service) with a cgroup of its own, which survives the stop.
 #
@@ -40,7 +40,7 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-UNIT="${QUAY_SERVER_UNIT:-claudecodeui-server}"
+UNIT="${QUAY_SERVER_UNIT:-cloudpit-server}"
 BUILD_INFO_ROOT="${QUAY_BUILD_INFO_ROOT:-$ROOT}"
 PORT="${QUAY_RESTART_PORT:-3001}"
 HEALTH_PATH="${QUAY_RESTART_HEALTH_PATH:-/health}"

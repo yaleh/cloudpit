@@ -73,6 +73,33 @@ function summarizeToolInput(input: unknown): string {
 }
 
 /**
+ * A one-line summary of an agent command's input.
+ *
+ * agy's ACP `run_command` names the shell line `CommandLine` and carries the
+ * execution bookkeeping (`WaitMsBeforeAsync`, `toolSummary`) alongside it. The
+ * line is the product-visible summary; none of that bookkeeping belongs in the
+ * header. A bare string is itself the command. Empty or non-object input falls
+ * back to a stable `Command` label instead of dumping keys or `undefined`.
+ */
+function summarizeCommandLine(input: unknown): string {
+  const command =
+    typeof input === 'string'
+      ? input
+      : input && typeof input === 'object'
+        ? (input as Record<string, unknown>).CommandLine
+        : undefined;
+
+  if (typeof command !== 'string') {
+    return 'Command';
+  }
+  const single = command.replace(/\s+/g, ' ').trim();
+  if (!single) {
+    return 'Command';
+  }
+  return single.length > 120 ? `${single.slice(0, 120)}…` : single;
+}
+
+/**
  * Turns a namespaced MCP tool id into something readable.
  *
  * Providers name MCP tools `mcp__<server>__<tool>`, which is accurate and
@@ -157,6 +184,38 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
     result: {
       hideOnSuccess: true,
       type: 'special'
+    }
+  },
+
+  // agy runs shell commands through ACP's `run_command`, whose input names the
+  // line `CommandLine` and carries execution bookkeeping (`WaitMsBeforeAsync`,
+  // `toolSummary`). Without an entry here the row fell through to Default, so
+  // the header summarized the parameter keys and the body was an opaque JSON
+  // dump. The command belongs on the header line; the bookkeeping stays in the
+  // body and is only rendered once the user expands the row.
+  run_command: {
+    input: {
+      type: 'collapsible',
+      title: (input) => summarizeCommandLine(input),
+      defaultOpen: false,
+      contentType: 'text',
+      getContentProps: (input) => ({
+        content: typeof input === 'string' ? input : JSON.stringify(input ?? {}, null, 2),
+        format: 'code'
+      })
+    },
+    result: {
+      type: 'collapsible',
+      title: 'Output',
+      defaultOpen: false,
+      contentType: 'text',
+      getContentProps: (result) => {
+        const content = result?.content;
+        return {
+          content: typeof content === 'string' ? content : content == null ? '' : JSON.stringify(content, null, 2),
+          format: 'plain'
+        };
+      }
     }
   },
 

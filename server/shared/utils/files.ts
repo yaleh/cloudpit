@@ -1,9 +1,9 @@
-import { readdir, stat } from 'node:fs/promises';
+import { access, readdir, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { readLastTranscriptRecord } from '../transcript/transcript-activity.js';
 import type { AnyRecord } from '../types/index.js';
-import { readObjectRecord } from './providers.js';
+import { readObjectRecord } from './providers/index.js';
 
 // ---------------------------
 //----------------- SESSION SYNCHRONIZER TITLE HELPERS ------------
@@ -132,6 +132,30 @@ export function sanitizeLeafDirectoryName(inputName: string, label = 'directory 
   }
 
   return normalized;
+}
+
+// ---------------------------
+//----------------- SHARED PATH EXISTENCE ------------
+/**
+ * Whether `target` exists (file, directory, or symlink that resolves).
+ *
+ * `access()` in a try/catch, kept in one place: the OpenCode MCP provider asks
+ * which of `opencode.json` / `opencode.jsonc` to read, and the session
+ * synchronizer asks whether a transcript — and its containing directory — are
+ * still on disk before pruning the row. Both want a plain boolean, never a
+ * thrown `ENOENT`, so every failure reads as "absent": a path this process
+ * cannot stat (permissions, a broken parent) is not a path it can use.
+ *
+ * Callers that need the ENOENT-only distinction (rethrow every other error)
+ * must keep their own helper; this one deliberately swallows all errors.
+ */
+export async function pathExists(target: string): Promise<boolean> {
+  try {
+    await access(target);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // ---------------------------

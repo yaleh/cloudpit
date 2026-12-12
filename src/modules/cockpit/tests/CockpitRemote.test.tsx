@@ -9,7 +9,7 @@ import type {
 } from '@/shared/types';
 import type { VadEvent } from '@/shared/voice/voiceEndpoint';
 import { i18n } from '@/modules/i18n';
-import CockpitRemote from '@/modules/cockpit/CockpitRemote';
+import CockpitRemote from '@/modules/cockpit/workspace/CockpitRemote';
 import type { VoiceCaptureEngine, VoiceCaptureSink } from '@/modules/chat';
 import type * as ChatModule from '@/modules/chat';
 import type * as SharedApi from '@/shared/api';

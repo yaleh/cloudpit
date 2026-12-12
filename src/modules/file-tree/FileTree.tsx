@@ -7,6 +7,7 @@ import { cn } from '@/shared/utils';
 import { ICON_SIZE_CLASS, getFileIconData } from '@/modules/file-tree/utils/fileIcons';
 import { useExpandedDirectories } from '@/modules/file-tree/hooks/useExpandedDirectories';
 import { useFileTreeData } from '@/modules/file-tree/hooks/useFileTreeData';
+import { invalidateProjectFileIndex } from '@/modules/file-tree/hooks/useProjectFileIndex';
 import { useFileTreeOperations } from '@/modules/file-tree/hooks/useFileTreeOperations';
 import { useFileTreeSearch } from '@/modules/file-tree/hooks/useFileTreeSearch';
 import { useFileTreeViewMode } from '@/modules/file-tree/hooks/useFileTreeViewMode';
@@ -100,17 +101,29 @@ export default function FileTree({ selectedProject, onFileOpen, revealDirectory 
   }, [revealDirectory, selectedProject?.path, selectedProject?.fullPath, expandDirectories, revealAncestors]);
 
   // A mutation invalidates the directory it happened in, not the whole tree:
-  // the rest of the cached listings are still accurate.
+  // the rest of the cached listings are still accurate. The shared flat index
+  // is session-wide, so it is only marked stale (the mention dropdown keeps its
+  // old list until the next activation revalidates it).
+  const projectId = selectedProject?.projectId;
   const refreshDirectory = useCallback(
     (affectedPath?: string) => {
+      if (projectId) {
+        invalidateProjectFileIndex(projectId);
+      }
       if (affectedPath === undefined) {
         refreshFiles();
         return;
       }
       invalidateDirectory(affectedPath);
     },
-    [invalidateDirectory, refreshFiles],
+    [invalidateDirectory, projectId, refreshFiles],
   );
+
+  // The header/body refresh buttons reload the visible tree and the reference
+  // index together, so a file added outside the tree is offered by @-mentions.
+  const refreshAll = useCallback(() => {
+    refreshDirectory(undefined);
+  }, [refreshDirectory]);
 
   // File operations
   const operations = useFileTreeOperations({
@@ -252,7 +265,7 @@ export default function FileTree({ selectedProject, onFileOpen, revealDirectory 
         onUploadFiles={upload.handleFileSelect}
         onNewFile={() => operations.handleStartCreate('', 'file')}
         onNewFolder={() => operations.handleStartCreate('', 'directory')}
-        onRefresh={refreshFiles}
+        onRefresh={refreshAll}
         onCollapseAll={collapseAll}
         loading={loading}
         operationLoading={operationLoading}
@@ -316,7 +329,7 @@ export default function FileTree({ selectedProject, onFileOpen, revealDirectory 
           onCopyPath={operations.handleCopyPath}
           onDownload={operations.handleDownload}
           onUpload={handleUploadToFolder}
-          onRefresh={refreshFiles}
+          onRefresh={refreshAll}
           dropTarget={upload.dropTarget}
           onItemDragOver={upload.handleItemDragOver}
           // Pass rename state and handlers for inline editing

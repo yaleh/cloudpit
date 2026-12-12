@@ -24,34 +24,49 @@ type McpServerFormModalProps = {
 };
 
 type TranslateFn = (key: string) => string;
+type ScopeCopyKey = `${McpScope}:${McpFormMode}`;
+type ScopeCopy = { label: string; description: string };
 
-const getScopeLabel = (scope: McpScope, mode: McpFormMode, t: TranslateFn): string => {
-  if (scope === 'user') {
-    return mode === 'global' ? t('mcpForm.scopes.userAllProviders') : t('mcpForm.scopes.userGlobal');
-  }
-
-  if (scope === 'local') {
-    return t('mcpForm.scopes.local');
-  }
-
-  return mode === 'global' ? t('mcpForm.scopes.projectAllProviders') : t('mcpForm.scopes.project');
+/**
+ * The only scope×mode branch tree: one row per (scope, mode) pair, holding the two
+ * translation keys that pair renders. Both helpers below are plain lookups, so a new scope
+ * or mode is added in exactly one place and the label/description can never drift apart.
+ */
+const SCOPE_COPY: Record<ScopeCopyKey, ScopeCopy> = {
+  'user:provider': {
+    label: 'mcpForm.scopes.userGlobal',
+    description: 'mcpForm.scopes.userGlobalDesc',
+  },
+  'user:global': {
+    label: 'mcpForm.scopes.userAllProviders',
+    description: 'mcpForm.scopes.userAllProvidersDesc',
+  },
+  'local:provider': {
+    label: 'mcpForm.scopes.local',
+    description: 'mcpForm.scopes.localDesc',
+  },
+  'local:global': {
+    label: 'mcpForm.scopes.local',
+    description: 'mcpForm.scopes.localDesc',
+  },
+  'project:provider': {
+    label: 'mcpForm.scopes.project',
+    description: 'mcpForm.scopes.projectDesc',
+  },
+  'project:global': {
+    label: 'mcpForm.scopes.projectAllProviders',
+    description: 'mcpForm.scopes.projectAllProvidersDesc',
+  },
 };
 
-const getScopeDescription = (scope: McpScope, mode: McpFormMode, t: TranslateFn): string => {
-  if (scope === 'user') {
-    return mode === 'global'
-      ? t('mcpForm.scopes.userAllProvidersDesc')
-      : t('mcpForm.scopes.userGlobalDesc');
-  }
+const getScopeCopy = (scope: McpScope, mode: McpFormMode): ScopeCopy =>
+  SCOPE_COPY[`${scope}:${mode}`];
 
-  if (scope === 'local') {
-    return t('mcpForm.scopes.localDesc');
-  }
+const getScopeLabel = (scope: McpScope, mode: McpFormMode, t: TranslateFn): string =>
+  t(getScopeCopy(scope, mode).label);
 
-  return mode === 'global'
-    ? t('mcpForm.scopes.projectAllProvidersDesc')
-    : t('mcpForm.scopes.projectDesc');
-};
+const getScopeDescription = (scope: McpScope, mode: McpFormMode, t: TranslateFn): string =>
+  t(getScopeCopy(scope, mode).description);
 
 /** Rendered by McpServers to add or edit an MCP server, in both provider and global (all providers) mode. */
 export default function McpServerFormModal({

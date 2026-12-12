@@ -20,6 +20,10 @@ import { useTranslation } from 'react-i18next';
 import { useSetUiPreference, useUiPreferences } from '@/shared/context/UiPreferencesContext';
 import { useTranscriptExport } from '@/shared/context/TranscriptExportContext';
 import { SETTING_ROW_CLASS } from '@/shared/constants';
+import {
+  useDeviceSettings,
+  writeStoredDeviceSendByCtrlEnter,
+} from '@/shared/settings/deviceSettings';
 import type { UiPreferenceKey } from '@/shared/settings/uiPreferences';
 import { DarkModeToggle } from '@/shared/ui';
 import { cn } from '@/shared/utils';
@@ -44,7 +48,6 @@ const TOOL_DISPLAY_TOGGLES: Array<{ key: UiPreferenceKey; labelKey: string; icon
 type InputToggle = { key: UiPreferenceKey; labelKey: string; icon: LucideIcon; titleKey?: string };
 
 const INPUT_TOGGLES: InputToggle[] = [
-  { key: 'sendByCtrlEnter', labelKey: 'quickSettings.sendByCtrlEnter', icon: CornerDownLeft },
   { key: 'voiceEnabled', labelKey: 'quickSettings.voiceEnabled', icon: Mic },
   // The user's own VAD switch. It sits below the voice-enable row and is drawn only when voice is
   // on, because it is meaningless with dictation unavailable; the Settings page carries the same
@@ -95,6 +98,10 @@ function WorkspaceMenuPanel({ position, menuRef, onClose }: WorkspaceMenuPanelPr
   const { t } = useTranslation(['common', 'chat', 'settings']);
   const preferences = useUiPreferences();
   const setPreference = useSetUiPreference();
+  // The send-key row is a DEVICE setting: it is read and written through the
+  // device store, not the account's UI preferences, so the workspace menu, the
+  // Appearance/Send-key entry and Settings → This device all share one value.
+  const deviceSettings = useDeviceSettings();
   const { available, getAction } = useTranscriptExport();
   // Which export is building, so its row can show a spinner.
   const [busyFormat, setBusyFormat] = useState<ExportFormatId | null>(null);
@@ -191,6 +198,28 @@ function WorkspaceMenuPanel({ position, menuRef, onClose }: WorkspaceMenuPanelPr
       {TOOL_DISPLAY_TOGGLES.map(renderToggleRow)}
 
       <p role="presentation" className={SECTION_TITLE_CLASS}>{t('quickSettings.sections.inputSettings', { ns: 'settings' })}</p>
+      <button
+        type="button"
+        role="menuitemcheckbox"
+        aria-checked={deviceSettings.sendByCtrlEnter}
+        data-workspace-menu-item="sendByCtrlEnter"
+        onClick={() => writeStoredDeviceSendByCtrlEnter(!deviceSettings.sendByCtrlEnter)}
+        className={cn(ITEM_CLASS, 'items-center justify-between')}
+      >
+        <span className="flex items-center gap-2 text-sm text-foreground">
+          <CornerDownLeft className="h-4 w-4 text-muted-foreground" />
+          {t('quickSettings.sendByCtrlEnter', { ns: 'settings' })}
+        </span>
+        <span
+          aria-hidden
+          className={cn(
+            'flex h-4 w-4 flex-shrink-0 items-center justify-center rounded border',
+            deviceSettings.sendByCtrlEnter ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/40',
+          )}
+        >
+          {deviceSettings.sendByCtrlEnter && <Check className="h-3 w-3" />}
+        </span>
+      </button>
       {visibleInputToggles(preferences.voiceEnabled).map(renderToggleRow)}
 
       <p role="presentation" className={SECTION_TITLE_CLASS}>{t('quickSettings.sections.appearance', { ns: 'settings' })}</p>

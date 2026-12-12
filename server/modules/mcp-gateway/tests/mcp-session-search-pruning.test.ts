@@ -28,6 +28,17 @@
  * The cap leg's falsification is deliberate and manual: deleting the `slice(0,
  * maxScannedFiles)` guard in `sessionConversationsSearchService` makes (b) red,
  * because the first page then exhausts the corpus and reports `hasMore: false`.
+ *
+ * ENVIRONMENT PREREQUISITE — if this file goes red with the signature
+ * `spawn .../@vscode/ripgrep/bin/rg ENOENT` while (a) and (e) still pass, the
+ * code is fine and the SHARED `@vscode/ripgrep` binary is missing: `bin/rg` is
+ * produced by the package's postinstall (`node ./lib/postinstall.js`) and a
+ * reinstall that skipped it leaves `node_modules/@vscode/ripgrep/bin/` absent.
+ * Check `ls node_modules/@vscode/ripgrep/bin/rg`; if missing, run
+ * `npm rebuild @vscode/ripgrep` (the 2026-11-27 incident, tracked under
+ * `gap-ac207-search-ripgrep-binary-missing`). Only (b)(c)(d) actually spawn rg —
+ * they run the real scanner with an empty `scanFiles` seam — so a missing binary
+ * surfaces exactly there and never in the injected-scanner leg (a).
  */
 
 import assert from 'node:assert/strict';
