@@ -1,3 +1,6 @@
+import os from 'node:os';
+import path from 'node:path';
+
 import { AgyAcpConnection, type AgyAcpLaunch } from '@/modules/providers/list/agy/acp/agy-acp-connection.js';
 import { AgyAcpClient } from '@/modules/providers/list/agy/acp/agy-acp-client.js';
 import {
@@ -5,10 +8,6 @@ import {
   agyResidentProfileLaunch,
   type AgyResidentProfileResolution,
 } from '@/modules/providers/list/agy/host/agy-resident-launch.js';
-import {
-  resolveAgyDataRoots,
-  resolveAgyTranscriptPath,
-} from '@/modules/providers/list/agy/sessions/agy-summaries-db.js';
 import { AppError, readObjectRecord } from '@/shared/utils.js';
 
 /**
@@ -95,6 +94,30 @@ export type AgyEditForkServiceDeps = {
 const DEFAULT_FORK_REQUEST_TIMEOUT_MS = 30_000;
 
 /**
+ * Where a provider session's transcript lives.
+ *
+ * The measured layout is
+ * `$HOME/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript_full.jsonl`.
+ * The literal is RESTATED here rather than imported from
+ * `sessions/agy-summaries-db.ts`: `sessions` already imports this host service
+ * for its edit facet, and importing `sessions` back would close the
+ * `host <-> sessions` directory SCC AC-394 pins as empty. Precedent:
+ * `agy-profile-catalog.ts` restates the settings path for the same reason.
+ */
+function defaultAgyTranscriptPath(providerSessionId: string): string {
+  return path.join(
+    os.homedir(),
+    '.gemini',
+    'antigravity-cli',
+    'brain',
+    providerSessionId,
+    '.system_generated',
+    'logs',
+    'transcript_full.jsonl',
+  );
+}
+
+/**
  * Whether `initialize` advertised the fork capability.
  *
  * The advertised shape is `{agentCapabilities:{sessionCapabilities:{fork:{}}}}`
@@ -130,11 +153,7 @@ export function createAgyEditForkService(
   const createConnection = deps.createConnection
     ?? ((launch: AgyAcpLaunch) => new AgyAcpConnection({ launch, requestTimeoutMs }));
   const resolveProfileLaunch = deps.resolveProfileLaunch ?? agyResidentProfileLaunch;
-  const resolveTranscriptPath = deps.resolveTranscriptPath
-    ?? ((providerSessionId: string) => resolveAgyTranscriptPath(
-      resolveAgyDataRoots().brainRoot,
-      providerSessionId,
-    ));
+  const resolveTranscriptPath = deps.resolveTranscriptPath ?? defaultAgyTranscriptPath;
 
   /** The last successful capability reading; null until one is taken. */
   let advertised: boolean | null = null;
