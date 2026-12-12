@@ -17,6 +17,10 @@ import {
 } from '@/modules/providers/list/agy/host/agy-resident-launch.js';
 import type { AgyResidentSession } from '@/modules/providers/list/agy/host/agy-resident-state.js';
 import {
+  AGY_DEFAULT_PERMISSION_MODE,
+  AGY_PERMISSION_MODES,
+} from '@/modules/providers/list/agy/host/agy-permission-modes.js';
+import {
   AGY_MODEL_NOT_ADVERTISED,
   AGY_MODEL_SET_FAILED,
   type AgyResolvedModelFallback,
@@ -31,17 +35,36 @@ import { createCompleteMessage } from '@/shared/utils.js';
 import { agyFailureFrameExtras, agyTurnFailure } from './agy-turn-failure.js';
 
 /**
+ * The app permission mode one turn runs under.
+ *
+ * The turn's own request wins when it names a mode the capability matrix
+ * advertises (the composer always sends the picker's value). Anything else —
+ * an omitted value on a restored/null row, or a mode this provider does not
+ * have — resolves to the matrix's `defaultPermissionMode`. For agy that is
+ * `bypassPermissions`: a resident process has nobody guaranteed to answer a
+ * card, so it opens in the posture the other resident providers pin.
+ */
+export function agyEffectivePermissionMode(requestedMode: string | null): string {
+  if (requestedMode && (AGY_PERMISSION_MODES as readonly string[]).includes(requestedMode)) {
+    return requestedMode;
+  }
+  return AGY_DEFAULT_PERMISSION_MODE;
+}
+
+/**
  * Applies one turn's permission mode to the live ACP session.
  *
- * `session/set_mode` is sent only when the requested mode differs from the mode
- * the session reports: the server is the authority (it seeds the field in
- * `session/new`/`session/load` and corrects it with `current_mode_update`), so
- * an unchanged turn sends nothing. A mode this build does not know maps to
- * `default`, matching the app's capability matrix.
+ * `session/set_mode` is sent only when the ACP id the app mode maps to differs
+ * from the mode the session reports: the server is the authority (it seeds the
+ * field in `session/new`/`session/load` and corrects it with
+ * `current_mode_update`), so an unchanged turn sends nothing. `bypassPermissions`
+ * has no ACP id of its own — it maps to `default`, where the agent still asks
+ * and the broker auto-answers — and is never sent as an unknown mode id.
  *
- * The live reading is forwarded afterwards (`permission_mode` status frame) so
- * the page can tell the person when the runtime is not in the mode the page
- * shows, rather than silently displaying the recorded one.
+ * The effective app mode is recorded on the session (the broker's auto-allow
+ * and the status frame read it), and the live reading is forwarded afterwards
+ * (`permission_mode` status frame) so the page can tell the person when the
+ * runtime is not in the mode the page shows.
  */
 export async function applyAgyTurnMode(
   client: AgyAcpClient,
@@ -50,27 +73,29 @@ export async function applyAgyTurnMode(
   requestedMode: string | null,
   writer: ProviderRuntimeWriter | null,
 ): Promise<void> {
-  if (requestedMode) {
-    const modeId = agyResidentModeId(requestedMode);
-    if (session.modeId !== modeId) {
-      await client.setMode(acpSessionId, modeId);
-      session.modeId = modeId;
-    }
+  const effectiveMode = agyEffectivePermissionMode(requestedMode);
+  session.permissionMode = effectiveMode;
+  const modeId = agyResidentModeId(effectiveMode);
+  if (session.modeId !== modeId) {
+    await client.setMode(acpSessionId, modeId);
+    session.modeId = modeId;
   }
   emitAgyPermissionModeFrame(session, writer);
 }
 
-/** Forwards the live mode to this turn's writer, when both are known. */
+/** Forwards the effective mode to this turn's writer, when both are known. */
 export function emitAgyPermissionModeFrame(  session: AgyResidentSession,
   writer: ProviderRuntimeWriter | null,
 ): void {
-  if (!writer || !session.modeId) {
+  const permissionMode = session.permissionMode
+    ?? (session.modeId ? agyPermissionModeFromId(session.modeId) : null);
+  if (!writer || !permissionMode) {
     return;
   }
   writer.send(createAgyPermissionModeFrame({
     sessionId: session.appSessionId,
-    modeId: session.modeId,
-    permissionMode: agyPermissionModeFromId(session.modeId),
+    modeId: session.modeId ?? agyResidentModeId(permissionMode),
+    permissionMode,
   }));
 }
 

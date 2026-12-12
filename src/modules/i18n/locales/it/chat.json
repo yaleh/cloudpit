@@ -101,6 +101,20 @@
     },
     "technicalDetails": "Dettagli tecnici"
   },
+  "agy": {
+    "modes": {
+      "default": "Modalità predefinita",
+      "acceptEdits": "Accetta modifiche",
+      "bypassPermissions": "Ignora permessi",
+      "plan": "Modalità piano"
+    },
+    "descriptions": {
+      "default": "Nulla viene eseguito automaticamente: ogni chiamata al tool chiede. Senza una pagina connessa, la richiesta viene rifiutata.",
+      "acceptEdits": "Solo le modifiche ai file vengono approvate automaticamente; i comandi shell chiedono ancora.",
+      "bypassPermissions": "Ogni tool, compresi i comandi shell, viene eseguito senza chiedere, anche senza una pagina aperta.",
+      "plan": "Modalità pianificazione - nessun comando viene eseguito"
+    }
+  },
   "voice": {
     "realtime": {
       "exit": "Esci da Live Voice",

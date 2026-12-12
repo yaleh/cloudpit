@@ -335,8 +335,13 @@ describe('locale key sets', () => {
   // Re-measured again on 2026-12-12 when the no-rewind fallback added
   // `message.editAsNew` and the `composer.editAsNew` block to English and both
   // Chinese locales (task chat-edit-as-new-fallback).
-  const EN_KEY_SET_DIGEST = 'b65b7ead8d1fe9022d8cbbffecad22d2ecc707bf5150f7ad4fe7c4fbcac0aa6d';
-  const ZH_KEY_SET_DIGEST = '9c5d99219fdf20d483f6596fe04fb4a0221329e7dd091f99e156766a1921b5c1';
+  // Re-measured again on 2026-12-12 when the agy permission-bypass task added
+  // the provider-specific `agy.modes.*` / `agy.descriptions.*` block to all 12
+  // locales (task agy-permission-bypass-session-grant): the composer's
+  // permission menu now prefers the provider's own copy, and the exact key set
+  // is still pinned here so a later accidental add reds this criterion.
+  const EN_KEY_SET_DIGEST = '275d3cd035753166ff0336efd11fdeb5c1f0534534a13bb42b729c9db32121a9';
+  const ZH_KEY_SET_DIGEST = '0f09717f2605e2c00b728f8f07cf4ced0f8bb1602fef19d2b89e863e1bd4e414';
   it('keeps the en and zh-CN key sets unchanged', () => {
     assert.equal(digestOf(enChat), EN_KEY_SET_DIGEST, 'en key set unchanged');
     assert.equal(digestOf(zhChat), ZH_KEY_SET_DIGEST, 'zh-CN key set unchanged');

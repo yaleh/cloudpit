@@ -280,7 +280,19 @@ async function createFakeRig(): Promise<{
   };
 }
 
-const turn = (text: string) => ({ command: text, options: { cwd: '/workspace/agy-m2' } });
+/**
+ * One turn on the resident fake.
+ *
+ * The mode is stated explicitly as `default`: this file's arms drive process,
+ * session and normalization behaviour, and the permission outcome it reads in
+ * arm (c) is the unattended refusal. Leaving the mode to the capability default
+ * would put the session in `bypassPermissions`, whose broker answer is an
+ * allow — a different arm, covered by `agy-permission-mode.test.ts`.
+ */
+const turn = (text: string) => ({
+  command: text,
+  options: { cwd: '/workspace/agy-m2', permissionMode: 'default' },
+});
 
 // ---------------------------
 //--------------- (a) TWO TURNS, ONE PROCESS, ONE ACP SESSION ------------

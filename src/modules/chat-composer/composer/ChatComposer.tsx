@@ -1596,6 +1596,7 @@ export default function ChatComposer({
               permissionModes={availablePermissionModes}
               onSelectPermissionMode={onSelectPermissionMode}
               providerLabel={providerLabel}
+              provider={provider}
             />
 
             {onVoiceTranscript && voiceAvailable && (

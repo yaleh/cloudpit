@@ -5,6 +5,11 @@ import type {
   RuntimeProviderCapabilities,
 } from '@/shared/types.js';
 
+import {
+  AGY_DEFAULT_PERMISSION_MODE,
+  AGY_PERMISSION_MODES,
+} from '@/modules/providers/list/agy/host/agy-permission-modes.js';
+
 /**
  * The resident-feature matrix, extended with the control-plane verbs this
  * module is the single source of truth for.
@@ -548,27 +553,25 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // and M3 measured unattended turns (AC-484): with no client attached the
     // permission request is refused and the turn ends.
     //
-    // The three permission modes are the ones `session/new` advertises
-    // (`default`, `accept-edits`, `plan`), named in the app's own vocabulary:
-    // `agyResidentModeId` maps them onto those ids and the resident host driver
-    // sends the mapping through `session/set_mode` after session creation and
-    // before each turn's prompt. The list is ordered with the resident default
-    // first, matching the frontend's fallback mirror (whose first entry is the
-    // first-paint default) and the codebuddy row's convention.
+    // The three ACP modes are the ones `session/new` advertises (`default`,
+    // `accept-edits`, `plan`); `bypassPermissions` is the app-level policy the
+    // broker implements (auto-answer every request). It is listed FIRST because
+    // it is the resident default, and `agyResidentModeId` maps it onto the ACP
+    // `default` id — there is no bypass mode id to send.
     //
-    // The RESIDENT DEFAULT is `acceptEdits`, not `default`: the process no
-    // longer launches with `--dangerously-skip-permissions` (that flag suppressed
-    // `session/request_permission` entirely, making Default cosmetic), so a
-    // session that states nothing opens in the permissive-but-visible mode. An
-    // explicit `default` selection really asks — that is the M3 bridge — and
-    // `plan` really plans.
+    // The RESIDENT DEFAULT is `bypassPermissions`. A resident process outlives
+    // the page and "nobody is guaranteed to be watching"; Claude and Codex pin
+    // the same posture, and agy had been the one resident provider whose
+    // unattended command turns were all denied. `acceptEdits` is still offered
+    // and still asks for shell commands (measured 1.5.29); `default` asks for
+    // everything; `plan` really plans.
     //
     // `supportsPermissionRequests` describes the provider's bridge: the
     // resident driver places an ACP `session/request_permission` card on the
     // shared approval ledger Claude and Codex use.
     provider: 'agy',
-    permissionModes: ['acceptEdits', 'default', 'plan'],
-    defaultPermissionMode: 'acceptEdits',
+    permissionModes: [...AGY_PERMISSION_MODES],
+    defaultPermissionMode: AGY_DEFAULT_PERMISSION_MODE,
     supportsImages: false,
     supportsFiles: false,
     supportsAbort: true,

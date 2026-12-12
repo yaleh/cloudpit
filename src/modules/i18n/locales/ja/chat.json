@@ -101,6 +101,20 @@
     },
     "technicalDetails": "技術的な詳細"
   },
+  "agy": {
+    "modes": {
+      "default": "デフォルトモード",
+      "acceptEdits": "編集を許可",
+      "bypassPermissions": "権限をバイパス",
+      "plan": "プランモード"
+    },
+    "descriptions": {
+      "default": "自動では何も実行されません。ツール呼び出しごとに確認します。接続中のページがない場合は拒否されます。",
+      "acceptEdits": "ファイル編集のみ自動承認されます。シェルコマンドは引き続き確認します。",
+      "bypassPermissions": "シェルコマンドを含むすべてのツールが確認なしで実行されます（ページを開いていなくても）。",
+      "plan": "計画モード - コマンドは実行されません"
+    }
+  },
   "voice": {
     "realtime": {
       "exit": "Live Voice を終了",

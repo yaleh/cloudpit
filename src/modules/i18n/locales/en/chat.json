@@ -109,6 +109,20 @@
     },
     "technicalDetails": "Technical details"
   },
+  "agy": {
+    "modes": {
+      "default": "Default Mode",
+      "acceptEdits": "Accept Edits",
+      "bypassPermissions": "Bypass Permissions",
+      "plan": "Plan Mode"
+    },
+    "descriptions": {
+      "default": "Nothing runs automatically: every tool call asks. With no page connected, the request is refused.",
+      "acceptEdits": "Only file edits are approved automatically; shell commands still ask.",
+      "bypassPermissions": "Every tool, including shell commands, runs without asking, even when no page is watching.",
+      "plan": "Planning mode - no commands are executed"
+    }
+  },
   "voice": {
     "realtime": {
       "exit": "Exit Live Voice",

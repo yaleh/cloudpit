@@ -226,8 +226,8 @@ const permissionModeFrames = (writer: { frames: Frame[] }): Frame[] =>
   writer.frames.filter((frame) => frame.kind === 'status' && frame.status === 'permission_mode');
 
 // ---------------------------
-//--------------- (AC1/AC2) LAUNCH POSTURE AND THE CAPABILITY DEFAULT ------------
-test('(AC1/AC2) the resident launch carries no bypass flag and the default mode is acceptEdits', () => {
+//--------------- (AC1) LAUNCH POSTURE AND THE BYPASS CAPABILITY DEFAULT ------------
+test('(AC1) the resident launch carries no bypass flag and the default mode is bypassPermissions', () => {
   const facts = agyResidentLaunchFacts({ cwd: '/tmp' });
   assert.deepEqual(facts.args, ['acp'], 'the measured launch is a plain `agy acp`');
   assert.equal(
@@ -237,8 +237,11 @@ test('(AC1/AC2) the resident launch carries no bypass flag and the default mode 
   );
 
   const capabilities = providerCapabilitiesService.getProviderCapabilities('agy');
-  assert.equal(capabilities.defaultPermissionMode, 'acceptEdits');
-  assert.deepEqual(capabilities.permissionModes, ['acceptEdits', 'default', 'plan']);
+  assert.equal(capabilities.defaultPermissionMode, 'bypassPermissions');
+  assert.deepEqual(
+    capabilities.permissionModes,
+    ['bypassPermissions', 'acceptEdits', 'default', 'plan'],
+  );
   assert.equal(capabilities.supportsPermissionRequests, true);
 
   // The two control frames that carry the live mode are both readable.
@@ -269,7 +272,12 @@ test('(AC3) the mode is applied after session/new and before session/prompt', as
   const rig = await createRig();
   try {
     const writer = createWriter();
-    await rig.driver.run(APP_SESSION_ID, turn('Say exactly: AGY_MODE_ORDER', 'acceptEdits'), writer, createContext());
+    const run = rig.driver.run(APP_SESSION_ID, turn('FAKE_AGY_PERMISSION_MODE_ORDER accept arm', 'acceptEdits'), writer, createContext());
+    // accept-edits still asks for a run_command (measured 1.5.29); answer it so
+    // the turn can finish.
+    await waitFor(() => permissionFrame(writer) !== null, 'the acceptEdits card');
+    rig.services.resolveToolApproval(permissionFrame(writer)!.requestId as string, { allow: true });
+    await run;
 
     const log = readLog(rig.logPath);
     const methodIndex = (method: string): number =>
@@ -285,7 +293,7 @@ test('(AC3) the mode is applied after session/new and before session/prompt', as
     assert.equal(rig.driver.readSession(APP_SESSION_ID).modeId, 'accept-edits');
     assert.equal(rig.driver.readSession(APP_SESSION_ID).permissionMode, 'acceptEdits');
 
-    // The driver forwards the live reading so the page can compare it.
+    // The driver forwards the effective reading so the page can compare it.
     const live = permissionModeFrames(writer);
     assert.ok(live.length >= 1, 'a live permission_mode frame is forwarded');
     assert.equal(live[live.length - 1].permissionMode, 'acceptEdits');
@@ -303,8 +311,13 @@ test('(AC3) the mode is applied after session/new and before session/prompt', as
 test('(AC3) an unchanged mode is not sent again', async () => {
   const rig = await createRig();
   try {
-    await rig.driver.run(APP_SESSION_ID, turn('Say exactly: AGY_MODE_DEDUPE_ONE', 'acceptEdits'), createWriter(), createContext());
-    await rig.driver.run(APP_SESSION_ID, turn('Say exactly: AGY_MODE_DEDUPE_TWO', 'acceptEdits'), createWriter(), createContext());
+    for (const text of ['FAKE_AGY_PERMISSION_DEDUPE_ONE accept arm', 'FAKE_AGY_PERMISSION_DEDUPE_TWO accept arm']) {
+      const writer = createWriter();
+      const run = rig.driver.run(APP_SESSION_ID, turn(text, 'acceptEdits'), writer, createContext());
+      await waitFor(() => permissionFrame(writer) !== null, 'the acceptEdits card');
+      rig.services.resolveToolApproval(permissionFrame(writer)!.requestId as string, { allow: true });
+      await run;
+    }
 
     assert.deepEqual(
       setModes(rig.logPath),
@@ -318,13 +331,59 @@ test('(AC3) an unchanged mode is not sent again', async () => {
 });
 
 // ---------------------------
-//--------------- (AC4) DEFAULT REALLY ASKS ------------
+//--------------- (AC3) BYPASS: NO UNKNOWN SET_MODE, AUTO-ALLOW, ZERO CARDS ------------
+test('(AC3) bypassPermissions is stored, sends only known ACP ids, and auto-allows with no card', async () => {
+  const rig = await createRig();
+  try {
+    const writer = createWriter();
+    // No permissionMode: the resident default resolves from the capability
+    // matrix, which is exactly the restored/null-row path.
+    const run = rig.driver.run(APP_SESSION_ID, turn('FAKE_AGY_PERMISSION_BYPASS default arm'), writer, createContext());
+    await run;
+
+    const reading = rig.driver.readSession(APP_SESSION_ID);
+    assert.equal(reading.permissionMode, 'bypassPermissions', 'the effective app mode is recorded');
+    const sent = setModes(rig.logPath);
+    assert.ok(
+      sent.every((modeId) => ['default', 'accept-edits', 'plan'].includes(modeId)),
+      `bypassPermissions must never be sent as an ACP mode id (sent=${sent.join(',')})`,
+    );
+
+    assert.equal(permissionFrame(writer), null, 'bypass draws no card');
+    assert.equal(markerLines(rig.markerPath).length, 1, 'the command really executed');
+    assert.ok(
+      writer.frames.some((frame) => frame.kind === 'stream_delta' && frame.content === 'ALLOWED'),
+      'the agent took the executed branch',
+    );
+
+    const resolutions = rig.driver.permissions.resolvedFor(APP_SESSION_ID);
+    assert.equal(resolutions.length, 1);
+    assert.equal(resolutions[0].action, 'allow');
+    assert.equal(resolutions[0].decidedBy, 'bypass_mode');
+    const notifications = rig.driver.permissions.notificationsFor(APP_SESSION_ID);
+    assert.ok(
+      notifications.some((event) => event.code === 'permission.bypass_auto_allowed'),
+      'the auto-allow leaves an audit notification',
+    );
+    assert.equal(rig.driver.readSession(APP_SESSION_ID).lastStopReason, 'end_turn');
+
+    console.log(
+      `[agy-mode] bypass set_mode=${sent.join(',') || '(none)'} cards=0 executed=1 decidedBy=bypass_mode`,
+    );
+  } finally {
+    await rig.dispose();
+  }
+});
+
+// ---------------------------
+//--------------- (AC4) DEFAULT AND ACCEPT EDITS STILL ASK ------------
 test('(AC4) explicit default asks, allow executes, deny does not', async () => {
   for (const decision of ['allow', 'deny'] as const) {
     // The conversation starts in accept-edits, so this arm really exercises the
     // switch back to default rather than inheriting the mode `session/new`
     // reports. Removing the turn's set_mode step leaves the runtime in
-    // accept-edits and the approval card never appears.
+    // accept-edits — which also asks now, so the `set_mode` assertion below is
+    // what proves the switch really happened.
     const rig = await createRig({ initialMode: 'accept-edits' });
     try {
       const writer = createWriter();
@@ -358,33 +417,38 @@ test('(AC4) explicit default asks, allow executes, deny does not', async () => {
   }
 });
 
-// ---------------------------
-//--------------- (AC5) ACCEPT EDITS EXECUTES WITHOUT ASKING; PLAN DOES NOT EXECUTE ------------
-test('(AC5) acceptEdits executes without a card; plan executes nothing and still ends', async () => {
-  const acceptRig = await createRig();
+test('(AC4) acceptEdits still asks for a run_command and executes on allow', async () => {
+  // The measured 1.5.29 semantic this task pins: `accept-edits` only
+  // auto-approves FILE EDITS. Making it behave like bypass here would be the
+  // exact defect the task is about, so this arm is the guard against it.
+  const rig = await createRig();
   try {
     const writer = createWriter();
-    await acceptRig.driver.run(
+    const run = rig.driver.run(
       APP_SESSION_ID,
       turn('FAKE_AGY_PERMISSION_ACCEPT accept arm', 'acceptEdits'),
       writer,
       createContext(),
     );
-    assert.equal(permissionFrame(writer), null, 'Accept Edits must not ask');
-    assert.deepEqual(setModes(acceptRig.logPath), ['accept-edits']);
-    assert.equal(markerLines(acceptRig.markerPath).length, 1, 'the command really executed');
-    assert.ok(
-      writer.frames.some((frame) => frame.kind === 'stream_delta' && frame.content === 'ALLOWED'),
-      'the agent took the executed branch',
-    );
-    assert.equal(acceptRig.driver.readSession(APP_SESSION_ID).lastStopReason, 'end_turn');
+    await waitFor(() => permissionFrame(writer) !== null, 'the acceptEdits card');
+    rig.services.resolveToolApproval(permissionFrame(writer)!.requestId as string, { allow: true });
+    await run;
+
+    assert.deepEqual(setModes(rig.logPath), ['accept-edits']);
+    assert.equal(framesOfKind(writer, 'permission_request').length, 1, 'exactly one card');
+    assert.equal(markerLines(rig.markerPath).length, 1, 'the command really executed');
+    assert.equal(rig.driver.readSession(APP_SESSION_ID).lastStopReason, 'end_turn');
     console.log(
-      `[agy-mode] acceptEdits cards=0 executed=${markerLines(acceptRig.markerPath).length} stop=end_turn`,
+      `[agy-mode] acceptEdits cards=1 executed=${markerLines(rig.markerPath).length} stop=end_turn`,
     );
   } finally {
-    await acceptRig.dispose();
+    await rig.dispose();
   }
+});
 
+// ---------------------------
+//--------------- (AC5) PLAN DOES NOT EXECUTE ------------
+test('(AC5) plan executes nothing and still ends', async () => {
   const planRig = await createRig();
   try {
     const writer = createWriter();
@@ -415,12 +479,16 @@ test('(AC5) acceptEdits executes without a card; plan executes nothing and still
 test('(AC6) switching modes mid-session applies each mode before that turn prompts', async () => {
   const rig = await createRig();
   try {
-    await rig.driver.run(
+    const acceptWriter = createWriter();
+    const acceptRun = rig.driver.run(
       APP_SESSION_ID,
       turn('FAKE_AGY_PERMISSION_SWITCH_ONE accept arm', 'acceptEdits'),
-      createWriter(),
+      acceptWriter,
       createContext(),
     );
+    await waitFor(() => permissionFrame(acceptWriter) !== null, 'the acceptEdits card');
+    rig.services.resolveToolApproval(permissionFrame(acceptWriter)!.requestId as string, { allow: true });
+    await acceptRun;
     await rig.driver.run(
       APP_SESSION_ID,
       turn('FAKE_AGY_PERMISSION_SWITCH_TWO plan arm', 'plan'),
@@ -464,11 +532,12 @@ test('(AC7) a current_mode_update moves the live reading and is forwarded to the
   const rig = await createRig();
   try {
     const writer = createWriter();
-    // No permissionMode: the driver applies nothing, and the agent changes the
-    // mode itself — the frame is the only source of the new live reading.
+    // An explicitly non-bypass mode: under `bypassPermissions` the ACP mode is
+    // `default` and a live update must NOT rewrite the app-level mode, so this
+    // arm states acceptEdits to exercise the server-authority path.
     await rig.driver.run(
       APP_SESSION_ID,
-      turn('FAKE_AGY_MODE_SWITCH:plan agent switch'),
+      turn('FAKE_AGY_MODE_SWITCH:plan agent switch', 'acceptEdits'),
       writer,
       createContext(),
     );
@@ -485,6 +554,67 @@ test('(AC7) a current_mode_update moves the live reading and is forwarded to the
     assert.equal(permissionFrame(writer), null, 'a mode switch is not a permission request');
 
     console.log(`[agy-mode] current_mode_update live=${last.modeId}/${last.permissionMode}`);
+  } finally {
+    await rig.dispose();
+  }
+});
+
+// ---------------------------
+//--------------- (AC7) LIVE SWITCH BYPASS -> DEFAULT -> BYPASS, SAME PID ------------
+test('(AC7) switching bypass -> default re-asks, back to bypass stops asking, same process', async () => {
+  const rig = await createRig();
+  try {
+    const pidBefore = rig.driver.readSession(APP_SESSION_ID).pid;
+
+    // 1. bypass (the default): no card.
+    const bypassWriter = createWriter();
+    await rig.driver.run(
+      APP_SESSION_ID,
+      turn('FAKE_AGY_PERMISSION_SWITCH_BYPASS_ONE bypass arm'),
+      bypassWriter,
+      createContext(),
+    );
+    assert.equal(permissionFrame(bypassWriter), null, 'bypass draws no card');
+    const bypassFrames = permissionModeFrames(bypassWriter);
+    assert.equal(
+      bypassFrames[bypassFrames.length - 1].permissionMode,
+      'bypassPermissions',
+      'the status frame must report bypassPermissions, not the ACP `default` it maps to',
+    );
+
+    // 2. live switch to default through the next turn: the card is back.
+    const defaultWriter = createWriter();
+    const defaultRun = rig.driver.run(
+      APP_SESSION_ID,
+      turn('FAKE_AGY_PERMISSION_SWITCH_DEFAULT_TWO default arm', 'default'),
+      defaultWriter,
+      createContext(),
+    );
+    await waitFor(() => permissionFrame(defaultWriter) !== null, 'the default card after switching');
+    rig.services.resolveToolApproval(permissionFrame(defaultWriter)!.requestId as string, { allow: true });
+    await defaultRun;
+    assert.equal(framesOfKind(defaultWriter, 'permission_request').length, 1, 'default asks exactly once');
+
+    // 3. switch back to bypass: no card again.
+    const backWriter = createWriter();
+    await rig.driver.run(
+      APP_SESSION_ID,
+      turn('FAKE_AGY_PERMISSION_SWITCH_BYPASS_THREE bypass arm', 'bypassPermissions'),
+      backWriter,
+      createContext(),
+    );
+    assert.equal(permissionFrame(backWriter), null, 'switching back to bypass stops asking');
+    assert.equal(rig.driver.readSession(APP_SESSION_ID).permissionMode, 'bypassPermissions');
+
+    assert.equal(
+      rig.driver.readSession(APP_SESSION_ID).pid,
+      pidBefore,
+      'the switch must not restart the host',
+    );
+    assert.equal(markerLines(rig.markerPath).length, 3, 'every turn executed its command');
+    console.log(
+      `[agy-mode] live-switch pid=${String(pidBefore)} bypassCards=0 defaultCards=1 backCards=0`,
+    );
   } finally {
     await rig.dispose();
   }

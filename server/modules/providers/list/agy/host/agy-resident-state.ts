@@ -106,6 +106,15 @@ export type AgyResidentSession = {
    */
   modeId: string | null;
   /**
+   * The app permission mode this session's turns run under, as the dispatcher
+   * resolved it (`bypassPermissions` / `acceptEdits` / `default` / `plan`).
+   *
+   * `modeId` is the ACP conversation's own mode and has no id for
+   * `bypassPermissions`; this field is what the broker's auto-allow and the
+   * `permission_mode` status frame read. Null until the first turn resolves it.
+   */
+  permissionMode: string | null;
+  /**
    * The model ids the live ACP session advertised, captured from
    * `session/new`/`session/load`, or `null` when the reply omitted the field.
    *
@@ -200,6 +209,7 @@ export function createAgyResidentSession(input: {
     cwd: input.cwd,
     modelId: null,
     modeId: null,
+    permissionMode: null,
     availableModels: null,
     pending: null,
     cancelling: null,
@@ -241,7 +251,10 @@ export type AgyResidentSessionReading = {
   modelId: string | null;
   /** The ACP mode id the live session reports, or null when the server stated none. */
   modeId: string | null;
-  /** The live mode in the app's own vocabulary, projected from `modeId`. */
+  /**
+   * The effective app permission mode (the dispatcher's resolution), or the
+   * projected ACP mode when no turn has resolved one yet.
+   */
   permissionMode: string | null;
   lastStopReason: string | null;
   /** The commands the ACP server advertised for this conversation, or null. */
@@ -264,7 +277,8 @@ export function readAgyResidentSessionSnapshot(
     sessionId: session.sessionId,
     modelId: session.modelId,
     modeId: session.modeId,
-    permissionMode: session.modeId ? agyPermissionModeFromId(session.modeId) : null,
+    permissionMode:
+      session.permissionMode ?? (session.modeId ? agyPermissionModeFromId(session.modeId) : null),
     lastStopReason: session.lastStopReason,
     availableCommands: session.availableCommands,
     availableModels: session.availableModels,
@@ -294,6 +308,14 @@ export function setAgyLiveMode(session: AgyResidentSession, modeId: string): boo
     return false;
   }
   session.modeId = modeId;
+  // `bypassPermissions` is app-level policy with no ACP id; the conversation it
+  // drives stays in `default`, so a live `default` reading must not overwrite
+  // the mode the page shows (that would be the false-mismatch warning the
+  // criterion forbids). In every other mode the runtime's report IS the app
+  // mode, which is what the mismatch warning is for.
+  if (session.permissionMode !== 'bypassPermissions') {
+    session.permissionMode = agyPermissionModeFromId(modeId);
+  }
   return true;
 }
 

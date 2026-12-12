@@ -101,6 +101,20 @@
     },
     "technicalDetails": "技術細節"
   },
+  "agy": {
+    "modes": {
+      "default": "預設模式",
+      "acceptEdits": "編輯模式",
+      "bypassPermissions": "無限制模式",
+      "plan": "計畫模式"
+    },
+    "descriptions": {
+      "default": "不會自動執行任何內容：每次工具呼叫都會詢問。沒有頁面連線時，請求會被拒絕。",
+      "acceptEdits": "僅會自動核准檔案編輯；shell 指令仍會詢問。",
+      "bypassPermissions": "所有工具（包括 shell 指令）都會在未詢問的情況下執行，即使沒有頁面在觀看。",
+      "plan": "計畫模式 - 不執行任何指令"
+    }
+  },
   "voice": {
     "realtime": {
       "exit": "退出即時語音",

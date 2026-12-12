@@ -102,6 +102,20 @@
     },
     "technicalDetails": "기술 상세"
   },
+  "agy": {
+    "modes": {
+      "default": "기본 모드",
+      "acceptEdits": "편집 허용",
+      "bypassPermissions": "권한 우회",
+      "plan": "Plan 모드"
+    },
+    "descriptions": {
+      "default": "자동으로 실행되는 것은 없습니다. 모든 도구 호출이 확인을 요청합니다. 연결된 페이지가 없으면 요청이 거부됩니다.",
+      "acceptEdits": "파일 편집만 자동으로 승인됩니다. 셸 명령은 계속 확인합니다.",
+      "bypassPermissions": "셸 명령을 포함한 모든 도구가 확인 없이 실행됩니다. 페이지가 연결되어 있지 않아도 마찬가지입니다.",
+      "plan": "계획 모드 - 어떤 명령도 실행되지 않습니다"
+    }
+  },
   "voice": {
     "realtime": {
       "exit": "Live Voice 종료",

@@ -87,8 +87,12 @@ export function agyDefaultBuiltinModel(
 /**
  * Maps the app's permission-mode vocabulary onto agy's measured mode ids.
  *
- * Only the three modes `session/new` advertises are mapped; an unknown app
+ * Only the three modes `session/new` advertises have an ACP id; an unknown app
  * value keeps the agent's current mode rather than inventing an id.
+ * `bypassPermissions` is app-level only: agy has no bypass ACP mode, so the
+ * conversation stays in `default` (where the agent asks) and the broker answers
+ * those requests without a card. Sending `bypassPermissions` as a mode id would
+ * be answered `-32602 Unknown mode ID`.
  */
 export function agyResidentModeId(permissionMode: string): string {
   switch (permissionMode) {

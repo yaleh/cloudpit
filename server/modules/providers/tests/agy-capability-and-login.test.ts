@@ -7,19 +7,19 @@
  * `agy install` — a PATH/shell setup subcommand, not a login. This file pins the
  * declarations the implementation actually honours:
  *
- *   1. the row advertises exactly the three modes `session/new` advertises
- *      (`default`, `accept-edits`, `plan`, in app vocabulary), with `default`
- *      still the default mode;
+ *   1. the row advertises the app-level `bypassPermissions` resident default
+ *      plus the three modes `session/new` advertises (`acceptEdits`, `default`,
+ *      `plan`, in app vocabulary);
  *   2. `supportsPermissionRequests` is true: the resident ACP driver places the
  *      measured `session/request_permission` on the shared approval ledger;
  *   3. the frontend descriptor's login command is the ACP terminal auth
  *      (`agy acp --login`) — `agy install` only configures environment paths;
- *   4. the composer's first-paint fallback mirror carries the same three modes,
+ *   4. the composer's first-paint fallback mirror carries the same four modes,
  *      so the picker does not shrink until the capability request lands.
  *
- * The behavioural half — allow/deny/unattended in resident mode and "no request,
- * normal turn end" in per-run headless — lives in
- * `agy-permission-bridge.test.ts`, which this row's `true` depends on.
+ * The behavioural half — allow/deny/unattended in resident mode, the bypass
+ * auto-allow and the session grant — lives in `agy-permission-bridge.test.ts`
+ * and `agy-permission-mode.test.ts`, which this row's values depend on.
  *
  * Run directly:
  *   npx tsx --tsconfig server/tsconfig.json --test \
@@ -44,18 +44,18 @@ function descriptorBlock(source: string, table: string): string {
   return /agy:\s*\{([\s\S]*?)\n  \},/.exec(rest)?.[1] ?? '';
 }
 
-test('(a) agy advertises exactly the three ACP permission modes', () => {
+test('(a) agy advertises the bypass resident default plus the three ACP modes', () => {
   const row = providerCapabilitiesService.getProviderCapabilities('agy');
 
   assert.deepEqual(
     row.permissionModes,
-    ['acceptEdits', 'default', 'plan'],
-    'the row must advertise the three modes session/new advertises, with the resident default first',
+    ['bypassPermissions', 'acceptEdits', 'default', 'plan'],
+    'the row must advertise the resident default first, then the three ACP modes',
   );
   assert.equal(
     row.defaultPermissionMode,
-    'acceptEdits',
-    'the resident process no longer bypasses permissions, so its default is the permissive-but-visible mode',
+    'bypassPermissions',
+    'a resident process has nobody guaranteed to answer a card; the broker auto-allows it',
   );
   assert.ok(
     row.permissionModes.includes(row.defaultPermissionMode),
@@ -88,6 +88,10 @@ test('(c) the frontend descriptor logs in through agy acp --login', () => {
     'the login action must open the ACP terminal auth, not the PATH installer',
   );
   assert.ok(agy.includes("loginTitle: 'Antigravity CLI Login'"));
+  assert.ok(
+    agy.includes("alwaysAllowMode: 'scope'"),
+    'the card offers the app session grant and the bypass quick exit, never a provider-side always option',
+  );
 });
 
 test('(d) the composer fallback mirror matches the backend mode list', () => {

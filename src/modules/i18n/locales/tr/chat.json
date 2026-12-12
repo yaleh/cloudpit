@@ -101,6 +101,20 @@
     },
     "technicalDetails": "Teknik ayrıntılar"
   },
+  "agy": {
+    "modes": {
+      "default": "Varsayılan Mod",
+      "acceptEdits": "Düzenlemeleri Kabul Et",
+      "bypassPermissions": "İzinleri Atla",
+      "plan": "Plan Modu"
+    },
+    "descriptions": {
+      "default": "Hiçbir şey otomatik çalışmaz: her araç çağrısı sorar. Bağlı bir sayfa yoksa istek reddedilir.",
+      "acceptEdits": "Yalnızca dosya düzenlemeleri otomatik onaylanır; kabuk komutları yine sorar.",
+      "bypassPermissions": "Kabuk komutları dahil tüm araçlar sormadan çalışır — hiçbir sayfa izlemese bile.",
+      "plan": "Planlama modu - hiçbir komut çalıştırılmaz"
+    }
+  },
   "voice": {
     "realtime": {
       "exit": "Live Voice'tan çık",

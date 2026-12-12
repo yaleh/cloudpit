@@ -9,6 +9,7 @@ import { afterEach, test, vi } from 'vitest';
 import { PermissionRequestsBanner } from '@/modules/chat-composer';
 import { PermissionContext, useChatRealtimeHandlers, type SessionStore } from '@/modules/chat-session';
 import { api } from '@/shared/api';
+import { PROVIDER_DESCRIPTORS } from '@/shared/constants';
 import enChat from '@/modules/i18n/locales/en/chat.json';
 import type {
   LLMProvider,
@@ -307,6 +308,58 @@ test('a scope provider offers the running-turn quick exit and settles every matc
     'the composer switches to the capability default mode',
   );
   assert.ok(read.mock.calls.length >= 0);
+});
+
+test('the agy descriptor draws the session grant and the bypass exit without a provider branch', () => {
+  // The component reads the descriptor row, not a provider id. This arm renders
+  // the agy context and pins the two actions the descriptor now states.
+  assert.equal(
+    PROVIDER_DESCRIPTORS.agy.alwaysAllowMode,
+    'scope',
+    'agy offers the app session grant and the bypass quick exit',
+  );
+  vi.spyOn(api.providers, 'approvals').mockResolvedValue(jsonResponse({ sessions: [] }));
+  const { view, decisions, modeSelections } = renderBanner(PROVIDER_DESCRIPTORS.agy.alwaysAllowMode, {
+    // What `resolvePermissionModeForProvider('agy','bypassPermissions')` answers
+    // once the capability matrix has loaded (pinned in sessionPermissionMode).
+    quickExitPermissionMode: 'bypassPermissions',
+    provider: 'agy',
+    requests: [bashRequest('req-agy')],
+  });
+
+  assert.ok(view.getByText('Always allow'), 'the session grant action is drawn');
+  assert.ok(view.getByText('Switch to Bypass Permissions and continue'), 'the quick exit is drawn');
+
+  fireEvent.click(view.getByText('Always allow'));
+  assert.deepEqual(decisions.at(-1), {
+    ids: ['req-agy'],
+    decision: { allow: true, scope: 'always' },
+  });
+
+  fireEvent.click(view.getByText('Switch to Bypass Permissions and continue'));
+  assert.deepEqual(modeSelections, ['bypassPermissions'], 'the quick exit targets bypass');
+});
+
+test('provider descriptors with none/remember-entry draw neither bypass action', () => {
+  vi.spyOn(api.providers, 'approvals').mockResolvedValue(jsonResponse({ sessions: [] }));
+  for (const provider of ['codex', 'claude', 'cursor', 'dsh'] as const) {
+    const { view, unmount } = (() => {
+      const rendered = renderBanner(PROVIDER_DESCRIPTORS[provider].alwaysAllowMode, {
+        quickExitPermissionMode: 'bypassPermissions',
+        provider,
+      });
+      return { view: rendered.view, unmount: rendered.view.unmount };
+    })();
+    assert.equal(
+      view.queryByText('Switch to Bypass Permissions and continue'),
+      null,
+      `${provider} must not offer the agy quick exit`,
+    );
+    if (PROVIDER_DESCRIPTORS[provider].alwaysAllowMode !== 'scope') {
+      assert.equal(view.queryByText('Always allow'), null, `${provider} must not offer the session grant`);
+    }
+    unmount();
+  }
 });
 
 test('the card renders the per-session approval digest from the provider readout', async () => {

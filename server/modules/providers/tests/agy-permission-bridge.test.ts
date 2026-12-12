@@ -209,7 +209,10 @@ const lastToolResult = (writer: { frames: Frame[] }): Frame | null => {
   return results[results.length - 1] ?? null;
 };
 
-const turn = (text: string) => ({ command: text, options: { cwd: '/workspace/agy-m3' } });
+const turn = (text: string, permissionMode = 'default') => ({
+  command: text,
+  options: { cwd: '/workspace/agy-m3', permissionMode },
+});
 
 // ---------------------------
 //--------------- (a) WIRE MAPPING: THE MEASURED FRAME ------------
@@ -461,4 +464,166 @@ test('(g) a turn with no writer denies instead of parking the agent', async () =
   } finally {
     await rig.dispose();
   }
+});
+
+// ---------------------------
+//--------------- (h) BYPASS: ATTENDED, NO CARD, AUDITED ------------
+test('(h) a bypassPermissions session answers its own request without drawing a card', async () => {
+  const rig = await createRig();
+  try {
+    rig.state.connected = 1;
+    await rig.driver.run(appSessionId, turn('FAKE_AGY_PERMISSION bypass attended', 'bypassPermissions'), rig.writer, createContext());
+
+    assert.equal(permissionFrame(rig.writer), null, 'bypass must not draw a card');
+    assert.ok(
+      rig.writer.frames.some(
+        (candidate) => candidate.kind === 'stream_delta' && candidate.content === 'ALLOWED',
+      ),
+      'the command executed through the broker answer',
+    );
+    const resolutions = rig.driver.permissions.resolvedFor(appSessionId);
+    assert.equal(resolutions.length, 1);
+    assert.equal(resolutions[0].action, 'allow');
+    assert.equal(resolutions[0].decidedBy, 'bypass_mode');
+    assert.equal(rig.driver.permissions.pendingFor(appSessionId).length, 0);
+    const notifications = rig.driver.permissions.notificationsFor(appSessionId);
+    assert.ok(
+      notifications.some((event) => event.code === 'permission.bypass_auto_allowed'),
+      'the silent allow must be auditable',
+    );
+    assert.equal(rig.driver.readSession(appSessionId).lastStopReason, 'end_turn');
+    console.log(
+      `[agy-permission] bypass cards=0 decidedBy=${resolutions[0].decidedBy} executions=1`,
+    );
+  } finally {
+    await rig.dispose();
+  }
+});
+
+// ---------------------------
+//--------------- (i) BYPASS UNATTENDED: STILL RUNS ------------
+test('(i) a bypassPermissions session runs with no browser attached', async () => {
+  const rig = await createRig();
+  try {
+    rig.state.connected = 0;
+    await rig.driver.run(appSessionId, turn('FAKE_AGY_PERMISSION bypass unattended', 'bypassPermissions'), rig.writer, createContext());
+
+    assert.equal(permissionFrame(rig.writer), null);
+    assert.equal(
+      rig.writer.frames.some(
+        (candidate) => candidate.kind === 'stream_delta' && candidate.content === 'DENIED',
+      ),
+      false,
+      'the bypass policy is checked before the unattended refusal',
+    );
+    assert.ok(
+      rig.writer.frames.some(
+        (candidate) => candidate.kind === 'stream_delta' && candidate.content === 'ALLOWED',
+      ),
+      'the command executed even though nobody was connected',
+    );
+    const resolutions = rig.driver.permissions.resolvedFor(appSessionId);
+    assert.equal(resolutions.length, 1);
+    assert.equal(resolutions[0].decidedBy, 'bypass_mode');
+    assert.equal(lastToolResult(rig.writer)?.isError, false);
+    assert.equal(rig.driver.readSession(appSessionId).lastStopReason, 'end_turn');
+    console.log(
+      `[agy-permission] bypass-unattended connected=0 decidedBy=${resolutions[0].decidedBy} executed=true`,
+    );
+  } finally {
+    await rig.dispose();
+  }
+});
+
+// ---------------------------
+//--------------- (j) SCOPE GRANT: SECOND REQUEST IN THE SESSION IS SILENT ------------
+test('(j) scope:always grants this app session and dies with the host', async () => {
+  const rig = await createRig();
+  try {
+    // First turn in default: one card, answered with the scope.
+    const first = createWriter();
+    const firstRun = rig.driver.run(appSessionId, turn('FAKE_AGY_PERMISSION grant one', 'default'), first, createContext());
+    await waitFor(() => permissionFrame(first) !== null, 'the first grant card');
+    rig.services.resolveToolApproval(permissionFrame(first)!.requestId as string, {
+      allow: true,
+      scope: 'always',
+    });
+    await firstRun;
+    assert.equal(rig.driver.permissions.hasSessionGrant(appSessionId), true, 'the grant is recorded');
+    assert.equal(
+      rig.driver.readSession(appSessionId).permissionMode,
+      'default',
+      'the turn recorded the mode the grant applies to',
+    );
+
+    // Second turn in the same session: no card, and the command still runs.
+    const second = createWriter();
+    await rig.driver.run(appSessionId, turn('FAKE_AGY_PERMISSION grant two', 'default'), second, createContext());
+    assert.equal(permissionFrame(second), null, 'a granted session asks nothing on the second turn');
+    assert.ok(
+      second.frames.some(
+        (candidate) => candidate.kind === 'stream_delta' && candidate.content === 'ALLOWED',
+      ),
+      'the granted command executed',
+    );
+    const resolutions = rig.driver.permissions.resolvedFor(appSessionId);
+    assert.equal(resolutions.length, 2);
+    assert.equal(resolutions[1].action, 'allow');
+    assert.equal(resolutions[1].decidedBy, 'session_grant');
+    assert.ok(
+      rig.driver.permissions.notificationsFor(appSessionId)
+        .some((event) => event.code === 'permission.session_grant_allowed'),
+      'the grant answer is auditable',
+    );
+
+    // Closing the host drops it: a grant belongs to this process's conversation.
+    await rig.driver.closeHost(rig.host, 'user');
+    assert.equal(rig.driver.permissions.hasSessionGrant(appSessionId), false, 'the close clears the grant');
+    console.log('[agy-permission] grant cards=1 then 0; cleared on close');
+  } finally {
+    await rig.dispose();
+  }
+});
+
+test('(k) a scope grant never leaks to another app session', async () => {
+  const services = createApprovalRequestsService();
+  const writer = createWriter();
+  const cards: string[] = [];
+  const broker = createAgyPermissionBroker({
+    resolveAppSession: (providerSessionId) => providerSessionId ?? null,
+    writerFor: () => writer,
+    connectedClientCount: () => 1,
+    sessionPermissionMode: () => 'default',
+    approvalRequests: services,
+    approvalTimeoutMs: 5_000,
+  });
+
+  const requestFor = (sessionId: string) => ({ ...measuredPermissionRequest, sessionId });
+  const respond = (): void => undefined;
+
+  broker.handlePermissionRequest('agy-host-grant', 21, requestFor('session-a'), respond);
+  await waitFor(() => permissionFrame(writer) !== null, 'the card for session A');
+  const firstCard = permissionFrame(writer)!;
+  cards.push(String(firstCard.requestId));
+  services.resolveToolApproval(String(firstCard.requestId), { allow: true, scope: 'always' });
+  await waitFor(() => broker.hasSessionGrant('session-a'), 'the grant to land');
+
+  broker.handlePermissionRequest('agy-host-grant', 22, requestFor('session-a'), respond);
+  await waitFor(() => broker.resolvedFor('session-a').length === 2, 'the granted answer');
+  assert.equal(
+    framesOfKind(writer, 'permission_request').length,
+    1,
+    'the same session draws no second card',
+  );
+
+  broker.handlePermissionRequest('agy-host-grant', 23, requestFor('session-b'), respond);
+  await waitFor(() => broker.pendingFor('session-b').length === 1, 'session B must still be asked');
+  assert.equal(broker.hasSessionGrant('session-b'), false, 'the grant is keyed by app session');
+
+  broker.clearSessionGrant('session-a');
+  broker.handlePermissionRequest('agy-host-grant', 24, requestFor('session-a'), respond);
+  await waitFor(() => broker.pendingFor('session-a').length === 1, 'a cleared grant asks again');
+
+  await broker.settleAll();
+  console.log(`[agy-permission] grant isolation cards=${framesOfKind(writer, 'permission_request').length}`);
 });

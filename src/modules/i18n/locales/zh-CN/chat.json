@@ -102,6 +102,20 @@
     },
     "technicalDetails": "技术细节"
   },
+  "agy": {
+    "modes": {
+      "default": "默认模式",
+      "acceptEdits": "编辑模式",
+      "bypassPermissions": "无限制模式",
+      "plan": "计划模式"
+    },
+    "descriptions": {
+      "default": "不会自动执行任何内容：每次工具调用都会询问。没有页面连接时，请求会被拒绝。",
+      "acceptEdits": "仅自动批准文件编辑；shell 命令仍然会询问。",
+      "bypassPermissions": "所有工具（包括 shell 命令）都无需询问直接执行，即使没有页面在观看。",
+      "plan": "计划模式 - 不执行任何命令"
+    }
+  },
   "voice": {
     "realtime": {
       "exit": "退出实时语音",

@@ -705,11 +705,13 @@ const runAcp = () => {
         });
         update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'PLANNED' } });
         persistedBody = 'PLANNED';
-      } else if (currentModeId === 'accept-edits') {
-        // Accept Edits executes workspace commands without asking, which is
-        // what makes it the permissive resident default without a launch flag.
-        completeCommand();
       } else {
+        // Measured on 1.5.29: `accept-edits` only auto-approves FILE EDITS.
+        // A `run_command` still sends `session/request_permission` in every
+        // non-bypass mode, so the branch that asks is the honest stand-in for
+        // both `default` and `accept-edits`. `bypassPermissions` is an app-level
+        // policy: the ACP session stays in `default` and the broker answers the
+        // request without a card.
         const permissionId = nextServerRequestId++;
         const decision = await new Promise((resolve) => {
           pendingPermissions.set(permissionId, resolve);

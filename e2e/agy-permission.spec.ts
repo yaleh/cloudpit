@@ -14,6 +14,11 @@ import type { APIRequestContext, BrowserContext, Page } from '@playwright/test';
  * response` settles it, and the fake agent applies the decision to a
  * `run_command` tool call.
  *
+ * The resident default is `bypassPermissions`: the ACP stand-in still asks for
+ * every `run_command` (measured 1.5.29), and the broker answers without drawing
+ * a card. `default` and `acceptEdits` still ask — accept-edits only exempts file
+ * edits — so the attended legs state those modes through the composer.
+ *
  * Three readings make the arms non-circular:
  *   · the DOM draws Allow/Deny and then withdraws the card;
  *   · the stand-in's own readings file says whether the command executed;
@@ -314,9 +319,9 @@ async function runAttendedLeg(
   }
   const beforeRequests = readReadings()?.permissionRequests.length ?? 0;
 
-  // The resident default is Accept Edits (the launch no longer bypasses
-  // permissions), so an arm about asking has to state Default through the
-  // composer — which is exactly the path this criterion exercises.
+  // The resident default is Bypass Permissions, so an arm about asking has to
+  // state Default through the composer — which is exactly the path this
+  // criterion exercises.
   await selectPermissionMode(page, 'Default Mode');
   await composer(page).fill(`Run exactly this command: ${command}`);
   await page.locator(SEND_BUTTON).click();
@@ -375,7 +380,7 @@ test('Deny refuses the command and the turn still ends', async ({ page }) => {
   expect(outcome.executed, 'denying must not execute the command').toBe(false);
 });
 
-test('Accept Edits executes the command with no approval card', async ({ page }) => {
+test('Accept Edits still asks for a command and runs it on allow', async ({ page }) => {
   await openComposer(page);
   const beforeRequests = readReadings()?.permissionRequests.length ?? 0;
   const beforeModes = readReadings()?.modeChanges.length ?? 0;
@@ -386,6 +391,13 @@ test('Accept Edits executes the command with no approval card', async ({ page })
   const sessionId = await waitForSessionUrl(page);
   console.log(`acceptEdits.sessionId=${sessionId}`);
 
+  // Measured 1.5.29: accept-edits auto-approves FILE EDITS only. A shell
+  // command still draws a card; treating this as a zero-card mode would be the
+  // exact defect the bypass task fixes.
+  await expect(permissionCard(page), 'accept-edits must still ask for a shell command').toBeVisible({
+    timeout: 20_000,
+  });
+  await allowButton(page).click();
   await expect(
     page.getByText('COMMAND_EXECUTED', { exact: false }).first(),
     'the transcript must show the executed branch',
@@ -397,12 +409,76 @@ test('Accept Edits executes the command with no approval card', async ({ page })
   );
   const toolCall = settled!.toolCalls.at(-1)!;
   console.log(`acceptEdits.mode=${String(toolCall.mode)} executed=${String(toolCall.executed)}`);
-  expect(toolCall.executed, 'Accept Edits must run workspace commands').toBe(true);
-  expect(settled!.permissionRequests.length, 'Accept Edits must not ask').toBe(beforeRequests);
-  expect(settled!.permissionRequests.length, 'no card may be pending either').toBe(beforeRequests);
+  expect(toolCall.executed, 'allowing in Accept Edits runs the command').toBe(true);
+  expect(settled!.permissionRequests.length, 'Accept Edits must ask exactly once').toBe(beforeRequests + 1);
   expect(settled!.modeChanges.length, 'the mode must reach the live session').toBeGreaterThan(beforeModes);
   expect(settled!.modeChanges.at(-1)!.modeId).toBe('accept-edits');
-  await expect(permissionCard(page)).toHaveCount(0);
+});
+
+test('the bypass resident default runs a command with no approval card', async ({ page }) => {
+  await openComposer(page);
+  // A new session opens in the capability default (bypassPermissions). The
+  // stand-in still sends the ACP request; the broker answers it, so the card
+  // never reaches the DOM.
+  await page.getByRole('button', { name: 'New Session' }).first().click();
+  await expect(composer(page)).toBeVisible({ timeout: 15_000 });
+
+  await composer(page).fill('Run exactly this command: echo AGY_E2E_BYPASS_DEFAULT');
+  await page.locator(SEND_BUTTON).click();
+  const sessionId = await waitForSessionUrl(page);
+  console.log(`bypass.sessionId=${sessionId}`);
+
+  await expect(
+    page.getByText('COMMAND_EXECUTED', { exact: false }).first(),
+    'the bypass turn must execute',
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(permissionCard(page), 'bypass must draw no approval card').toHaveCount(0);
+  // A new agy host is a new stand-in process, and its readings file is that
+  // process's own — so the count is this leg's, not the previous legs'.
+  const settled = await waitForReadings(
+    (readings) => readings.prompts.at(-1)?.text.includes('AGY_E2E_BYPASS_DEFAULT') === true
+      && readings.toolCalls.at(-1)?.status === 'completed',
+    20_000,
+  );
+  expect(settled!.permissionRequests.length, 'the ACP request still happens despite no card').toBe(1);
+  expect(settled!.permissionReplies.at(-1)!.optionId, 'the broker answers allow').toBe('allow');
+  expect(settled!.toolCalls.at(-1)!.executed).toBe(true);
+});
+
+test('Always allow grants the session and the next command draws no card', async ({ page }) => {
+  await openComposer(page);
+  await page.getByRole('button', { name: 'New Session' }).first().click();
+  await expect(composer(page)).toBeVisible({ timeout: 15_000 });
+  await selectPermissionMode(page, 'Default Mode');
+
+  await composer(page).fill('Run exactly this command: echo AGY_E2E_GRANT_ONE');
+  await page.locator(SEND_BUTTON).click();
+  const sessionId = await waitForSessionUrl(page);
+  console.log(`grant.sessionId=${sessionId}`);
+  await expect(permissionCard(page)).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Always allow', exact: true }).click();
+  await expect(
+    page.getByText('COMMAND_EXECUTED', { exact: false }).first(),
+  ).toBeVisible({ timeout: 20_000 });
+
+  const beforeRequests = readReadings()?.permissionRequests.length ?? 0;
+  await composer(page).fill('Run exactly this command: echo AGY_E2E_GRANT_TWO');
+  await page.locator(SEND_BUTTON).click();
+  await expect
+    .poll(
+      () => {
+        const readings = readReadings();
+        if (readings?.prompts.at(-1)?.text.includes('AGY_E2E_GRANT_TWO') !== true) return 'pending';
+        return readings.toolCalls.at(-1)?.status ?? 'pending';
+      },
+      { timeout: 20_000 },
+    )
+    .toBe('completed');
+  await expect(permissionCard(page), 'the grant answers the second request').toHaveCount(0);
+  const settled = readReadings()!;
+  expect(settled.permissionRequests.length, 'the second ACP request still happens').toBeGreaterThan(beforeRequests);
+  expect(settled.permissionReplies.at(-1)!.optionId).toBe('allow');
+  expect(settled.toolCalls.at(-1)!.executed).toBe(true);
 });
 
 test('Plan Mode does not execute the command and the turn still ends', async ({ page }) => {
@@ -439,6 +515,10 @@ test('with the browser closed the request is refused and the turn does not hang'
   // The message carries the stand-in's delay marker: the fake waits before asking, so the browser
   // can really be gone (0 connected clients) when the bridge decides.
   await openComposer(page);
+  // A fresh session: the grant leg above left a session-level allow on the
+  // previously open conversation, and this arm is about a session that has none.
+  await page.getByRole('button', { name: 'New Session' }).first().click();
+  await expect(composer(page)).toBeVisible({ timeout: 15_000 });
   await selectPermissionMode(page, 'Default Mode');
   const before = readReadings()?.permissionRequests.length ?? 0;
   await composer(page).fill('Run exactly this command: echo AGY_E2E_UNATTENDED (AGY_E2E_DELAY)');

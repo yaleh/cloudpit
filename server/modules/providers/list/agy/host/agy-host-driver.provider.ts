@@ -71,9 +71,8 @@ import { AppError, createCompleteMessage } from '@/shared/utils.js';
 /**
  * The manager face this driver needs to open a session's own process.
  *
- * Narrowed to the two verbs it uses, so a driver cannot reach into the
- * manager's state machine instead of reporting through the sink. Type-only, so
- * evaluating this module does not pull the session-host service in.
+ * Narrowed to the two verbs it uses, so a driver cannot reach into the manager's
+ * state machine. Type-only, so evaluating this module does not pull the service in.
  */
 export type AgyAcpResidentHostPort = Pick<SessionHostManager, 'openHost' | 'snapshot'>;
 
@@ -257,6 +256,7 @@ export class AgyHostDriver implements IProviderHostDriver {
         return onHost.length === 1 ? onHost[0].appSessionId : null;
       },
       writerFor: (appSessionId) => this.activeTurns.get(appSessionId)?.writer ?? null,
+      sessionPermissionMode: (appSessionId) => this.sessions.get(appSessionId)?.permissionMode ?? null,
       // 0 connected clients (the default) makes every permission unattended.
       connectedClientCount: options.connectedClientCount ?? (() => 0),
       approvalTimeoutMs: options.approvalTimeoutMs,
@@ -434,7 +434,7 @@ export class AgyHostDriver implements IProviderHostDriver {
     void reason;
     const session = this.sessions.get(appSessionId);
     if (session) {
-      await this.permissions.settleSession(appSessionId);
+      await this.permissions.settleSession(appSessionId, true);
       settleAgyTurn(session, { stopReason: null, error: { message: 'Session unbound.' } });
       await this.closeProviderSession(host.hostId, session);
       this.sessions.delete(appSessionId);
@@ -454,7 +454,7 @@ export class AgyHostDriver implements IProviderHostDriver {
     }
     this.closedHostIds.add(host.hostId);
     for (const session of sessions) {
-      await this.permissions.settleSession(session.appSessionId);
+      await this.permissions.settleSession(session.appSessionId, true);
       settleAgyTurn(session, { stopReason: null, error: { message: 'Host closed.' } });
       await this.closeProviderSession(host.hostId, session);
       this.sessions.delete(session.appSessionId);
@@ -897,7 +897,7 @@ export class AgyHostDriver implements IProviderHostDriver {
   private handleExit(hostId: string, reason: string): void {
     for (const session of this.sessions.values()) {
       if (session.hostId !== hostId) continue;
-      void this.permissions.settleSession(session.appSessionId);
+      void this.permissions.settleSession(session.appSessionId, true);
       settleAgyTurn(session, { stopReason: null, error: { message: `agy acp exited (${reason}).` } });
       this.removeTurnLease(session);
       this.activeTurns.delete(session.appSessionId);

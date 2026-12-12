@@ -545,8 +545,13 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     runtimeModelCatalog: true,
     refreshCatalogOnSessionReady: false,
     showsUpstreamProviderRegistry: false,
-    // agy's ACP permissions are allow/deny only — no persistent grant is offered.
-    alwaysAllowMode: 'none',
+    // agy's ACP approval card has no provider-side "always" option (measured
+    // 1.5.29: `allow_once`/`deny` only), so the persistent allow is the app's
+    // own session grant: the decision carries `scope:'always'`, the broker
+    // records it for that app session, and later requests in it are answered
+    // without a card. `alwaysAllowMode: 'scope'` is also what draws the
+    // "Switch to Bypass Permissions and continue" exit.
+    alwaysAllowMode: 'scope',
   },
   codebuddy: {
     displayName: 'CodeBuddy',

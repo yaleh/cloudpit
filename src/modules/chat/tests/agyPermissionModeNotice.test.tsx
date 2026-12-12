@@ -179,3 +179,51 @@ test('current_mode_update becomes a page warning when it disagrees with the pick
     assert.equal(readings.length, 2);
   });
 });
+
+test('a bypassPermissions frame matches a bypass picker and draws no mismatch', async () => {
+  // The server's bypass mode maps onto the ACP `default` id, so a frame that
+  // reported `default` here would false-mismatch a picker showing bypass. The
+  // driver reports the app mode; this arm pins the page-side comparison.
+  let listener: ((event: ServerEvent) => void) | null = null;
+  const readings: Array<{ permissionMode: string; modeId: string | null }> = [];
+  const notices: Array<{ displayedMode: string; liveMode: string }> = [];
+  const DISPLAYED_BYPASS = 'bypassPermissions';
+
+  renderHook(() => useChatRealtimeHandlers({
+    isActive: true,
+    subscribe: (fn) => {
+      listener = fn;
+      return () => { listener = null; };
+    },
+    provider: 'agy' as LLMProvider,
+    selectedSession: SESSION,
+    currentSessionId: SESSION_ID,
+    setLiveFrame: () => undefined,
+    pendingPermissionRequests: [],
+    setPendingPermissionRequests: () => undefined,
+    streamTimerRef: { current: null },
+    accumulatedStreamRef: { current: '' },
+    lastSeqRef: { current: new Map() },
+    statusCheckSentAtRef: { current: new Map() },
+    requestLatestMessages: async () => undefined,
+    sessionStore: {} as SessionStore,
+    onPermissionModeLive: (reading) => {
+      readings.push({ permissionMode: reading.permissionMode, modeId: reading.modeId });
+      if (reading.sessionId === SESSION_ID && reading.permissionMode !== DISPLAYED_BYPASS) {
+        notices.push({ displayedMode: DISPLAYED_BYPASS, liveMode: reading.permissionMode });
+      }
+    },
+  }));
+
+  assert.ok(listener, 'premise: the handler subscribed to the socket');
+  act(() => {
+    listener?.(liveModeFrame(DISPLAYED_BYPASS, 'default'));
+  });
+
+  assert.deepEqual(
+    readings,
+    [{ permissionMode: DISPLAYED_BYPASS, modeId: 'default' }],
+    'the ACP id is default but the app mode is what the page compares',
+  );
+  assert.deepEqual(notices, [], 'a matching bypass mode must not produce a false mismatch');
+});

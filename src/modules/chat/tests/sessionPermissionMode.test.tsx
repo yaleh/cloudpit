@@ -297,11 +297,12 @@ test('全新聊天：模式只留在内存，并随首条消息发出', async ()
   );
 });
 
-test('agy 新聊天默认 acceptEdits（resident 姿态；能力矩阵未加载时同）', async () => {
+test('agy 新聊天默认 bypassPermissions（resident 姿态；能力矩阵未加载时同）', async () => {
   // The capability mock above carries only claude, so agy resolves from
-  // FALLBACK_PERMISSION_MODES: its first entry is the default. The resident agy
-  // process no longer launches with `--dangerously-skip-permissions`, so the
-  // default must be the permissive-but-visible mode rather than `default`.
+  // FALLBACK_PERMISSION_MODES: its first entry is the default. A resident agy
+  // process has nobody guaranteed to answer a permission card, so it opens in
+  // the same posture the other resident providers pin; the broker auto-answers
+  // pending requests under it.
   writeUserPreference('selectedProvider', 'agy');
 
   const { result } = await renderProviderState(null);
@@ -310,10 +311,18 @@ test('agy 新聊天默认 acceptEdits（resident 姿态；能力矩阵未加载�
     assert.equal(result.current.provider, 'agy');
   });
   await waitFor(() => {
-    assert.equal(result.current.permissionMode, 'acceptEdits');
+    assert.equal(result.current.permissionMode, 'bypassPermissions');
   });
-  // The asking mode is still available: the default is a default, not a removal.
+  // The asking modes are still available: the default is a default, not a removal.
   assert.ok(result.current.availablePermissionModes.includes('default'));
+  assert.ok(result.current.availablePermissionModes.includes('acceptEdits'));
+  // The quick-exit resolver must keep `bypassPermissions`, not fall back to
+  // acceptEdits — otherwise the banner's button would lie about where it goes.
+  assert.equal(
+    result.current.resolvePermissionModeForProvider('agy', 'bypassPermissions'),
+    'bypassPermissions',
+    'the capability-matrix resolver must accept bypass for agy',
+  );
 
   // And the same fallback decides the first message's payload.
   const { result: wired } = await renderWiredChat(null);
@@ -321,7 +330,7 @@ test('agy 新聊天默认 acceptEdits（resident 姿态；能力矩阵未加载�
     assert.equal(wired.current.providerState.provider, 'agy');
   });
   await waitFor(() => {
-    assert.equal(wired.current.providerState.permissionMode, 'acceptEdits');
+    assert.equal(wired.current.providerState.permissionMode, 'bypassPermissions');
   });
 });
 

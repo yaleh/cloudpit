@@ -109,6 +109,20 @@
     },
     "technicalDetails": "Detail teknis"
   },
+  "agy": {
+    "modes": {
+      "default": "Mode Default",
+      "acceptEdits": "Terima Edit",
+      "bypassPermissions": "Lewati Izin",
+      "plan": "Mode Rencana"
+    },
+    "descriptions": {
+      "default": "Tidak ada yang berjalan otomatis: setiap panggilan alat bertanya. Tanpa halaman yang terhubung, permintaan ditolak.",
+      "acceptEdits": "Hanya edit file yang disetujui otomatis; perintah shell tetap bertanya.",
+      "bypassPermissions": "Semua alat, termasuk perintah shell, berjalan tanpa bertanya — bahkan tanpa halaman yang mengawasi.",
+      "plan": "Mode perencanaan - tidak ada perintah yang dijalankan"
+    }
+  },
   "voice": {
     "realtime": {
       "exit": "Keluar dari Live Voice",

@@ -101,6 +101,20 @@
     },
     "technicalDetails": "Technische Details"
   },
+  "agy": {
+    "modes": {
+      "default": "Standardmodus",
+      "acceptEdits": "Bearbeitungen akzeptieren",
+      "bypassPermissions": "Berechtigungen umgehen",
+      "plan": "Planungsmodus"
+    },
+    "descriptions": {
+      "default": "Nichts läuft automatisch: Jeder Tool-Aufruf fragt nach. Ohne verbundene Seite wird die Anfrage abgelehnt.",
+      "acceptEdits": "Nur Dateibearbeitungen werden automatisch genehmigt; Shell-Befehle fragen weiterhin nach.",
+      "bypassPermissions": "Jedes Tool, auch Shell-Befehle, läuft ohne Nachfrage – auch wenn keine Seite zusieht.",
+      "plan": "Planungsmodus – es werden keine Befehle ausgeführt"
+    }
+  },
   "voice": {
     "realtime": {
       "exit": "Live Voice verlassen",

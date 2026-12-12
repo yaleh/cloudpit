@@ -312,21 +312,12 @@ const runAcp = () => {
         content: [{ type: 'content', content: { type: 'text', text: 'Plan mode: command not executed' } }],
       });
       update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'PLAN_ONLY' } });
-    } else if (currentModeId === 'accept-edits') {
-      // Accept Edits runs workspace commands without asking, which is what
-      // makes it a real permissive resident default without the removed flag.
-      const output = `Command exited with code 0.\n\nCommand output:\n${commandLine}\r\n`;
-      READINGS.toolCalls.push({ toolCallId, status: 'completed', executed: true, output, mode: currentModeId });
-      flush();
-      update({
-        ...toolCall,
-        sessionUpdate: 'tool_call_update',
-        status: 'completed',
-        rawOutput: { output, exit_code: 0 },
-        content: [{ type: 'content', content: { type: 'text', text: output } }],
-      });
-      update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'COMMAND_EXECUTED' } });
     } else {
+      // Measured on agy 1.5.29: `accept-edits` auto-approves file edits only.
+      // A `run_command` still asks in `default` and `accept-edits`; the app's
+      // `bypassPermissions` keeps the ACP session in `default` and its broker
+      // answers the request without drawing a card, so this branch serves all
+      // three non-plan postures.
       decision = await askPermission(toolCall);
 
       if (decision === 'allow') {
