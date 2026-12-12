@@ -1,7 +1,7 @@
 ---
 id: gap-unified-session-address-surface
 title: 统一会话地址：顶部与侧栏复制同一地址、诊断保留完整 ID、Codex 真投递
-status: todo
+status: ready
 labels:
   - gap
   - feature
