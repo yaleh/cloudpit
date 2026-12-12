@@ -47,8 +47,10 @@ import {
   DSH_ACP_PROFILE,
   DSH_COMPRESSION_PATCH_TEXT,
   DSH_VERIFIED_ACP_METHODS,
+  DshAcpHost,
   prepareDshAcpLaunch,
 } from '@/modules/providers/list/dsh/acp/host.js';
+import { AcpConnectionBase } from '@/modules/providers/shared/base/acp-connection.js';
 import { DSH_ACP_CWD_MISMATCH_CODE } from '@/modules/providers/list/dsh/acp/driver.js';
 import { DSH_ACP_BUSY_CODE } from '@/modules/providers/list/dsh/acp/session-state.js';
 import { createDshSettingsSource } from '@/modules/providers/list/dsh/dsh-settings-service.js';
@@ -202,6 +204,29 @@ const createProvider = (created: SandboxWithLog): DshProvider => new DshProvider
     command: created.sandbox.executable,
     env: created.sandbox.env,
   },
+});
+
+test('the shared ACP envelope owns the DSH host (negative control)', async () => {
+  const created = await createSandbox();
+  try {
+    const facts = await prepareDshAcpLaunch({ dshHome: created.sandbox.dshHome });
+    const host = new DshAcpHost({ launch: facts });
+
+    // Spawn, process group, NDJSON framing, request correlation, server-request
+    // dispatch and one idempotent close are the shared base's contract. A
+    // hand-written host (the pre-migration shape) is none of these: the
+    // prototype and the registration seams are exactly what it lacks, so this
+    // assertion goes red the moment the envelope is copied back into DSH.
+    assert.equal(host instanceof AcpConnectionBase, true);
+    assert.equal(Object.getPrototypeOf(DshAcpHost.prototype), AcpConnectionBase.prototype);
+    assert.equal(typeof host.onNotification, 'function');
+    assert.equal(typeof host.onServerRequest, 'function');
+    assert.equal(typeof host.close, 'function');
+    assert.equal(host.pid, null);
+    assert.equal(host.isAlive(), false);
+  } finally {
+    await disposeSandbox(created);
+  }
 });
 
 test('launch facts pin the package, profile, per-user DSH_HOME and compression:none', async () => {

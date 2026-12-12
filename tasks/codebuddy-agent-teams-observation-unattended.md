@@ -2,7 +2,7 @@
 id: codebuddy-agent-teams-observation-unattended
 title: codebuddy Agent Teams Phase 1→2：消费 teamUpdate/memberEvent/turn fence，复用
   SubagentPanel，teammate 唤醒开 unattended run
-status: todo
+status: ready
 labels:
   - gap
   - feature

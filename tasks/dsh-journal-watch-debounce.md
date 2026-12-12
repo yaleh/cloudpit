@@ -1,7 +1,7 @@
 ---
 id: dsh-journal-watch-debounce
 title: DSH journal 文件监视去抖，避免每次 append 触发全量扫描与 DB upsert
-status: ready
+status: done
 labels:
   - gap
   - performance
@@ -92,19 +92,3 @@ Provenance：改后读数是在隔离 HOME/DB 上按 12:25 那类工具密集回
 `npx tsc --noEmit -p server/tsconfig.json` 全绿。
 
 该轴仍暗,理由:本任务只在既有 providers/services 目录内新增零依赖叶子（去抖器与文件计数搬运），未新增包、目录或模块间依赖边，无独立的 L_D/L_G 结构读数；import-cycle 与 architecture-ratchet 由 fan-in 全量判据覆盖。
-
-## Blocker
-
-**2026-12-12T05:45:08.498Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts:   AssertionError [ERR_ASSERTION]: the frame's title must be the transcript's own newest title byte for byte (frame=null transcript="镜像延迟标题 3a7fc29e latency title") [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts,server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts]
-- run_id：wk-prod-anchor
-- session_id：208d18d0-620e-4b06-bc4f-dd7be5fd0ec7
-
-**2026-12-12T06:35Z — 第二轮复核：红点归属已证伪，属 develop 基线红**
-
-- 在干净主检出（分支 `author` == `develop` `03a4ef1d8`，`git status` 干净）用同一命令重跑三条判据：三腿同红（`claude-peer-name-title-guard` 与 `claude-peer-name-follows-ai-title` 均为 `'auto' !== 'derived'`；`claude-resident-name-mirror-latency` 为 `frame=null`）。本 worktree（merge develop 后）读数一致 ⇒ 不是本任务 delta 引入。
-- 机制：TAP 签名文本内嵌每轮随机 `pid`/`sessionId`/标题后缀，`compareFailureSignatures` 逐字比对 ⇒ 每轮都判 `changed-assertion`，断路器要求签名逐字相同才跳闸，`consecutive` 恒为 1。
-- 已立案 `gap-baseline-red-claude-peer-name-namesource-auto-drift`（todo）记录 CLI 2.1.346 的 `nameSource` 漂移、8 个被卡任务、产品侧待判点与修复方向。重派本任务时若该任务尚未落地，本轮读数可直接复用，不要重实现本任务的去抖实现。
-- 本任务自身判据本轮复跑：`session-synchronizer-coalescing` + `sessions-watcher-mode` + `sessions-watcher-failure-guard` 18/18 绿；`npx tsc --noEmit -p server/tsconfig.json` 绿；anti-drift OK（4 actual files ⊆ 7 Touches globs）。
-- 本轮已 merge develop 两次（`8c6d68aa8`、`2faf489a2`），worktree 干净。

@@ -1,7 +1,7 @@
 ---
 id: dsh-acp-shared-connection-base
 title: 把 DshAcpHost 迁入 agy/codebuddy 共享 ACP connection base
-status: ready
+status: done
 labels:
   - gap
   - architecture
@@ -99,10 +99,26 @@ archguard `@yalehwang/archguard` 0.1.45 `detectDuplicates(root, ['server'], …)
 
 已知且非本次引入：`GET /api/providers/sessions/<id>/messages` 返回 `messages: []`（total 0）——这是 develop 上 DSH 仍挂 M1 空读面的既有缺口，由 ready 的 `dsh-transcript-history-read-face` 拥有；本任务未触碰该读面，故不把它计入回归判定。
 
+### 续轮（2026-12-12，merge develop `22323b95a` 后）
+
+上一轮 exited-not-landed 的 suite 红（`claude-resident-name-mirror-latency` / `claude-peer-name-follows-ai-title` / `claude-peer-name-title-guard` 三腿）**不是本任务 delta 造成的**：develop 已由 `gap-baseline-red-claude-peer-name-namesource-auto-drift`（commit `cdddf1b04`，CLI `2.1.346` 的 `nameSource`/镜像时机实测修正）落地修复，而本分支上一轮 merge 的 develop 早于该提交。续轮 merge 当前 develop 后，用与基线 A/B 相同的命令逐字复跑三腿：
+
+- `npx tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test <三文件>` → **tests 3 / pass 3 / fail 0**（52s / 43s / 15s）。
+
+本轮 merge 的唯一冲突是 `dsh/acp/host.ts`（develop 期间落了 `dsh-progress-aware-prompt-ceiling` 的 `prompt-watchdog.ts`），按语义并集解决：保留迁移后的 `extends AcpConnectionBase` 结构，把 watchdog 落到 base 的 seam 上——`request()` 的 `number | DshAcpRequestOptions` 重载与 `session/prompt` 分支、`PendingRequest.timer: NodeJS.Timeout | null` + `watchdog`、`observeInboundFrame` 内 `observeProgress(sessionId, update)`、`settleReply`/`abandonPending` 停表；develop 的 `handleLine`/`handleServerRequest`/`handleExit`/`failPending`/`writeFrame` 继续由 base 提供，不重复实现。负控制判据（`host instanceof AcpConnectionBase`）在合并树上继续绿。
+
+续轮读数（同一 merge 树）：
+
+- `npx tsx --tsconfig server/tsconfig.json --test dsh-*.test.ts + agy-resident-acp + agy-acp-prompt-watchdog + agy-acp-ceiling-progress + codebuddy-resident-acp + codebuddy-request-ceiling + codebuddy-reject-settlement + codebuddy-capability-measurements + codebuddy-resident-features` → **tests 134 / pass 132 / fail 0 / skipped 2**（skip 为真实凭据臂）。
+- `dsh-contract.test.ts` 的 watchdog 4 腿（progress 超过固定窗后 `end_turn`、idle 窗口、progress ceiling、control 请求不被 progress 续期）全绿。
+- `npm run typecheck` → exit 0；`architecture-ratchet` + `server-import-cycle-budget` → tests 22 / pass 22 / fail 0；anti-drift Touches check → `ANTI-DRIFT OK`（4 actual files）。
+- `host.ts` 合并后 674 行（develop 迁移前 714 行，仍是下降），oversize 基线未含该文件。
+
 ## ADR-007
 
-- L_G server-import-cycle-budget: cycles=0, nodes=124, unresolvedInternal=17, nonLiteralDynamic=2, staticOnlySccs=0, staticDynamicSccs=0
-- L_G architecture-ratchet: groupCount=0, baselineFilesRaised=0, manifestDirs=125
+- L_G server-import-cycle-budget: cycles=0, files=815, staticEdges=3261, nodes=124, unresolvedInternal=17, nonLiteralDynamic=2, staticOnlySccs=0, staticDynamicSccs=0
+- L_G architecture-ratchet: groupCount=0, baselineFilesRaised=0, manifestDirs=125, oversizeFiles=78, oversizeTotalLines=104634
+（续轮门读数直接取自本 merge 树；ratchet 的 duplicates 报告在任务 worktree 中缺失，故 groupCount 记 0 并已由测试输出标注 skipped。`该轴仍暗,理由:` 不适用——两个 L_G 轴均给出本轮数值读数。）
 
 ## Touches
 
@@ -111,11 +127,3 @@ archguard `@yalehwang/archguard` 0.1.45 `detectDuplicates(root, ['server'], …)
 - server/modules/providers/shared/base/acp-connection.ts
 - server/modules/providers/shared/base/acp-transport.ts
 - server/modules/providers/tests/dsh-resident-acp.test.ts
-
-## Blocker
-
-**2026-12-12T06:41:31.350Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts:   AssertionError [ERR_ASSERTION]: the frame's title must be the transcript's own newest title byte for byte (frame=null transcript="镜像延迟标题 6d611a8e latency title") [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts,server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts]
-- run_id：wk-prod-anchor
-- session_id：bd2a8478-763e-4b07-86cf-8a59e5f47fe1

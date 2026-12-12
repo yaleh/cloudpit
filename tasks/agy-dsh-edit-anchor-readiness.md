@@ -1,7 +1,7 @@
 ---
 id: agy-dsh-edit-anchor-readiness
 title: 核实 agy/dsh 编辑锚点与 rewind 可行性，具备条件才翻 supportsMessageEditing
-status: ready
+status: done
 labels:
   - gap
   - investigation
@@ -91,11 +91,3 @@ codebuddy 的编辑重发有隐藏 CLI 控制面（`--resume-session-at` / `--re
 - `chat-edit-as-new-fallback`（status: `ready`）承接用户可达性：显式「编辑为新消息」+ 标注旧上下文仍保留，不调用 `chat.edit-send`、不声称截断。本任务不修改该 UI。
 
 该轴仍暗,理由:本任务只做 agy/dsh 编辑锚点可行性实测与 capability 守卫，未声明 archguard L_D/L_G 判据面，因此没有深轴读数。
-
-## Blocker
-
-**2026-12-12T06:13:51.051Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts:   AssertionError [ERR_ASSERTION]: the frame's title must be the transcript's own newest title byte for byte (frame=null transcript="镜像延迟标题 16927713 latency title") [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts,server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts]
-- run_id：wk-prod-anchor
-- session_id：6c92f2a4-d8a6-478a-b13c-8cbc33f00f07

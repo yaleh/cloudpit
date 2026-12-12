@@ -1,7 +1,7 @@
 ---
 id: dsh-profile-endpoint-verify
 title: DSH profile 端点/模型写前校验与写后读回，避免 litellm 配置错误难定位
-status: ready
+status: done
 labels:
   - gap
   - usability
@@ -53,11 +53,3 @@ Worktree `task/dsh-profile-endpoint-verify`；实现提交后 `npm run typecheck
 - docs/evidence/dsh-profile-endpoint-verify/01-chat-after-login.png
 - docs/evidence/dsh-profile-endpoint-verify/02-settings.png
 - docs/evidence/dsh-profile-endpoint-verify/03-dsh-profile-settings.png
-
-## Blocker
-
-**2026-12-12T06:20:30.030Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts:   AssertionError [ERR_ASSERTION]: the frame's title must be the transcript's own newest title byte for byte (frame=null transcript="镜像延迟标题 775d1114 latency title") [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts,server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts]
-- run_id：wk-prod-anchor
-- session_id：bf74ee4c-7189-4ca5-a03e-13819cfb9b5a

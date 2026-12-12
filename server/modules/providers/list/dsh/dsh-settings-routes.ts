@@ -1,7 +1,11 @@
 import express from 'express';
 
 import { createDshSettingsOperations } from './dsh-settings-operations.js';
-import { createDshSettingsSource } from './dsh-settings-service.js';
+import {
+  createDshSettingsSource,
+  verifyDshLiteLlmEndpoint,
+  type DshEndpointVerifier,
+} from './dsh-settings-service.js';
 
 function authenticatedUserId(req: express.Request): number {
   const userId = (req as express.Request & { user?: { id?: unknown } }).user?.id;
@@ -41,10 +45,22 @@ export function createDshSettingsRouter(
 export function createDshUserSettingsRouter(options: {
   homeDir?: string;
   onProfileSaved?: (userId: number) => void | Promise<void>;
+  /**
+   * Pre-save endpoint probe. Defaults to the real LiteLLM check; `null`
+   * disables it (isolated fixtures), and tests may inject a stand-in.
+   */
+  verifyEndpoint?: DshEndpointVerifier | null;
 } = {}): express.Router {
   const router = express.Router();
+  const verifyEndpoint = options.verifyEndpoint === undefined
+    ? verifyDshLiteLlmEndpoint
+    : options.verifyEndpoint;
   const operationsFor = (req: express.Request) => createDshSettingsOperations(
-    createDshSettingsSource({ userId: authenticatedUserId(req), homeDir: options.homeDir }),
+    createDshSettingsSource({
+      userId: authenticatedUserId(req),
+      homeDir: options.homeDir,
+      ...(verifyEndpoint === null ? {} : { verifyEndpoint }),
+    }),
   );
 
   router.get('/profile', (req, res, next) => {

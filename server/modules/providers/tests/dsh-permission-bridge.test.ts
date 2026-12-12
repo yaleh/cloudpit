@@ -37,6 +37,13 @@ import type {
 import { createApprovalRequestsService } from '@/modules/providers/shared/base/approval-requests.service.js';
 import { DshHostDriver } from '@/modules/providers/list/dsh/acp/driver.js';
 import { createDshPermissionBridge } from '@/modules/providers/list/dsh/acp/approval-bridge.js';
+import {
+  DSH_ACP_TIMEOUT_CODE,
+  DshAcpHost,
+  prepareDshAcpLaunch,
+  type DshPermissionDecision,
+} from '@/modules/providers/list/dsh/acp/host.js';
+import { dshLateBlockKey } from '@/modules/providers/list/dsh/acp/normalizer.js';
 import { createDshSettingsSource } from '@/modules/providers/list/dsh/dsh-settings-service.js';
 import {
   DSH_ACP_CLIENT_CAPABILITY_DECLARATION,
@@ -131,9 +138,11 @@ type Sandbox = {
   frameLog: string;
 };
 
-const createSandbox = async (): Promise<Sandbox> => {
+const createSandbox = async (extraEnv: NodeJS.ProcessEnv = {}): Promise<Sandbox> => {
   const frameLog = path.join(os.tmpdir(), `fake-dsh-perm-frames-${process.pid}-${Date.now()}.jsonl`);
-  const sandbox = await createFakeDshSandbox({ env: { FAKE_DSH_FRAME_LOG: frameLog } });
+  const sandbox = await createFakeDshSandbox({
+    env: { FAKE_DSH_FRAME_LOG: frameLog, ...extraEnv },
+  });
   return { sandbox, frameLog };
 };
 
@@ -151,7 +160,12 @@ type Rig = {
 
 const createRig = async (
   created: Sandbox,
-  options: { connected?: number; approvalTimeoutMs?: number } = {},
+  options: {
+    connected?: number;
+    approvalTimeoutMs?: number;
+    requestTimeoutMs?: number;
+    permissionDecision?: DshPermissionDecision;
+  } = {},
 ): Promise<Rig> => {
   const approvalRequests = createApprovalRequestsService();
   const connected = { count: options.connected ?? 1 };
@@ -180,6 +194,8 @@ const createRig = async (
     hostPort: null,
     connectedClientCount: () => connected.count,
     approvalTimeoutMs: options.approvalTimeoutMs,
+    requestTimeoutMs: options.requestTimeoutMs,
+    permissionDecision: options.permissionDecision,
     approvalRequests,
   });
   const host = createHostRecord('dsh-perm-host');
@@ -567,6 +583,172 @@ test('allow_always and permanent whitelist are absent and explicitly not-evaluat
   assert.deepEqual(buildDshPermissionResult(permanentOnly, 'allow'), { outcome: { outcome: 'cancelled' } });
   assert.equal(DSH_PERMANENT_PERMISSION_SEMANTICS, 'not-evaluated');
   assert.equal(DSH_PERMANENT_PERMISSION_SEMANTICS, DSH_ACP_CLIENT_CAPABILITY_DECLARATION.allowAlways);
+});
+
+test('a prompt timeout cancels on the wire first and streams the late answer into a late block', async () => {
+  const created = await createSandbox({ FAKE_DSH_LATE_ANSWER_MS: '1200' });
+  const cwd = await createWorkspace(created, 'workspace-late-answer');
+  let rig: Rig | null = null;
+  try {
+    const createdRig = await createRig(created, {
+      connected: 1,
+      requestTimeoutMs: 500,
+      // The timeout arm must not park on a card the test never answers.
+      permissionDecision: 'allow-once',
+    });
+    rig = createdRig;
+    await createdRig.driver.bind(createdRig.host, createBinding('app-late'));
+
+    const captured = createWriter();
+    const done = startPrompt(
+      createdRig.driver,
+      'app-late',
+      '[late-answer] finish despite the client window',
+      captured.writer,
+      cwd,
+    );
+
+    // The client-side timeout settles the turn and reports a visible failure.
+    // After the merge the prompt deadline is the progress-aware watchdog: a
+    // `requestTimeoutMs` used only as the host's fallback is the prompt's idle
+    // window, so the row states the window that fired. The machine code is the
+    // same one the driver branches on.
+    await waitFor(
+      () => captured.frames.some((frame) => frame.kind === 'complete'),
+      'the timeout complete',
+      8_000,
+    );
+    assert.equal((await done).error, null, 'a timeout settles the dispatch, it does not throw');
+    const timeoutError = firstFrame(captured.frames, (frame) => frame.kind === 'error');
+    assert.ok(timeoutError, 'the timeout is a visible row');
+    assert.match(String(timeoutError.content ?? ''), /made no progress for 500ms \(idle window\)/);
+    assert.equal(timeoutError.code, 'DSH_ACP_REQUEST_TIMEOUT');
+
+    const complete = firstFrame(captured.frames, (frame) => frame.kind === 'complete')!;
+    assert.equal(complete.exitCode, 1, 'the timed-out turn still ends as a failed run');
+    assert.equal(complete.aborted, false, 'a timeout is not a user abort; complete semantics are unchanged');
+
+    const conversationId = createdRig.driver.readSession('app-late').providerSessionId;
+    assert.ok(conversationId);
+    await waitFor(
+      async () => (await readInboundFrames(created.frameLog)).some((frame) => frame.method === 'session/cancel'),
+      'the timeout cancel notification',
+      5_000,
+    );
+    const inbound = await readInboundFrames(created.frameLog);
+    const cancel = inbound.find((frame) => frame.method === 'session/cancel')!;
+    assert.ok(cancel, 'the timeout must put a cancel on the wire');
+    assert.equal(Object.prototype.hasOwnProperty.call(cancel, 'id'), false, 'cancel is id-less');
+    assert.deepEqual(cancel.params, { sessionId: conversationId }, 'cancel names the ACP conversation');
+    assert.ok(
+      inbound.findIndex((frame) => frame.method === 'session/prompt')
+        < inbound.findIndex((frame) => frame.method === 'session/cancel'),
+      'the cancel is written after the prompt it cancels',
+    );
+
+    // The agent keeps going: its terminal answer is a second, late block the
+    // transcript can draw, not an unknown id.
+    const lateBlock = dshLateBlockKey(`dsh-app-late-1-1`);
+    await waitFor(
+      () => captured.frames.some((frame) => (
+        frame.kind === 'stream_delta'
+        && frame.blockKey === lateBlock
+        && String(frame.content ?? '').includes('late answer')
+      )),
+      'the late answer text',
+      8_000,
+    );
+    await waitFor(
+      () => captured.frames.some((frame) => frame.kind === 'stream_end' && frame.blockKey === lateBlock),
+      'the late block to settle',
+      8_000,
+    );
+    const completeIndex = captured.frames.findIndex((frame) => frame.kind === 'complete');
+    const lateIndex = captured.frames.findIndex((frame) => (
+      frame.kind === 'stream_delta' && frame.blockKey === lateBlock
+    ));
+    assert.ok(lateIndex > completeIndex, 'the late answer arrives after the timeout report');
+    assert.equal(
+      captured.frames.filter((frame) => frame.kind === 'complete').length,
+      1,
+      'the late reply does not mint a second terminal frame',
+    );
+
+    // AC-4: the process and the conversation are untouched.
+    const pidBefore = createdRig.host.pid;
+    const next = createWriter();
+    const nextDone = startPrompt(createdRig.driver, 'app-late', 'ordinary follow-up', next.writer, cwd);
+    await waitFor(() => next.frames.some((frame) => frame.kind === 'complete'), 'the follow-up complete', 8_000);
+    assert.equal((await nextDone).error, null);
+    assert.equal(createdRig.host.pid, pidBefore, 'the next prompt reuses the SAME ACP process');
+  } finally {
+    if (rig) await rig.driver.closeHost(rig.host, 'user');
+    await disposeSandbox(created);
+  }
+});
+
+test('the ACP connection retains a timed-out prompt id for its late reply (and drops it without a hook)', async () => {
+  const created = await createSandbox({ FAKE_DSH_LATE_ANSWER_MS: '700' });
+  const cwd = path.join(created.sandbox.dir, 'workspace-host-late');
+  await mkdir(cwd, { recursive: true });
+  const protocolErrors: string[] = [];
+  const launch = await prepareDshAcpLaunch({
+    dshHome: created.sandbox.dshHome,
+    command: created.sandbox.executable,
+    env: created.sandbox.env,
+  });
+  const host = new DshAcpHost({
+    launch,
+    requestTimeoutMs: 250,
+    permissionDecision: 'allow-once',
+    onProtocolError: (message) => protocolErrors.push(message),
+  });
+  try {
+    host.start();
+    await host.initialize();
+    const session = await host.request('session/new', { cwd, mcpServers: [] }) as { sessionId: string };
+    assert.ok(session.sessionId);
+
+    const settlements: Array<{ result?: unknown; error?: Error }> = [];
+    await assert.rejects(
+      host.request('session/prompt', {
+        sessionId: session.sessionId,
+        prompt: [{ type: 'text', text: '[late-answer] keep working' }],
+      }, 250, { onLateReply: (settlement) => settlements.push(settlement) }),
+      (error: unknown) => (error as { code?: string }).code === DSH_ACP_TIMEOUT_CODE,
+    );
+    assert.equal(settlements.length, 0, 'the hook fires only when the reply actually lands');
+    await waitFor(() => settlements.length === 1, 'the retained late reply', 5_000);
+    assert.equal(settlements[0].error, undefined);
+    assert.deepEqual(settlements[0].result, { stopReason: 'end_turn' });
+    assert.equal(
+      protocolErrors.some((message) => /reply for unknown id/.test(message)),
+      false,
+      'a retained id is not reported as unknown',
+    );
+    assert.equal(host.isAlive(), true);
+
+    // Negative arm — the pre-fix shape. With no `onLateReply` hook the id is
+    // forgotten at the window, so the same terminal reply is dropped as an
+    // unknown id and nothing can observe the answer. Delete the retention and
+    // the positive arm above goes red exactly here.
+    await assert.rejects(
+      host.request('session/prompt', {
+        sessionId: session.sessionId,
+        prompt: [{ type: 'text', text: '[late-answer] dropped without retention' }],
+      }, 250),
+      (error: unknown) => (error as { code?: string }).code === DSH_ACP_TIMEOUT_CODE,
+    );
+    await waitFor(
+      () => protocolErrors.some((message) => /reply for unknown id/.test(message)),
+      'the dropped late reply to be reported unknown',
+      5_000,
+    );
+    assert.equal(host.isAlive(), true, 'the process survives both arms');
+  } finally {
+    await host.stop();
+    await disposeSandbox(created);
+  }
 });
 
 test('captured events, notifications and logs carry no fixture secret sentinel', async () => {

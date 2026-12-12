@@ -1,0 +1,164 @@
+{
+  "task": "dsh-profile-endpoint-verify",
+  "ranAt": "2026-12-12T06:06:16.783Z",
+  "server": {
+    "base": "http://127.0.0.1:15201",
+    "pid": 1050841,
+    "logPath": "/data/home/yale/work/claudecodeui-worktrees/dsh-profile-endpoint-verify/tmp/dsh-profile-verify-state/server.log",
+    "mode": "tsx server/index.ts (shipped entry)"
+  },
+  "gateway": {
+    "baseURL": "http://127.0.0.1:15493/v1",
+    "model": "v4.1flash"
+  },
+  "secretLeakCheck": {
+    "sentinelInServerLog": false,
+    "sentinelInReadings": false
+  },
+  "register": {
+    "status": 200,
+    "tokenPresent": true
+  },
+  "onboarding": 200,
+  "project": 200,
+  "preWrite": {
+    "profile": {
+      "endpoint": {
+        "kind": "official",
+        "baseURL": "https://api.deepseek.com/anthropic",
+        "model": "deepseek-v4-flash"
+      },
+      "credentialRef": null
+    },
+    "revision": "797cbf6929b2bec312f88c20f62366977334b9c8833d58aefc3c5bceaa71fb73",
+    "credential": {
+      "set": false,
+      "masked": "••••••"
+    },
+    "path": "/data/home/yale/work/claudecodeui-worktrees/dsh-profile-endpoint-verify/tmp/dsh-profile-verify-state/home/.config/cloudpit/dsh/users/1/profile.json",
+    "warnings": [],
+    "appliedPatch": {
+      "llmDeepseek": {
+        "baseURL": "https://api.deepseek.com/anthropic",
+        "apiKeyEnv": "DEEPSEEK_API_KEY",
+        "models": [
+          {
+            "id": "deepseek-v4-flash",
+            "name": "deepseek-v4-flash"
+          }
+        ]
+      },
+      "acp": {
+        "provider": "deepseek-official",
+        "model": "deepseek-v4-flash"
+      }
+    }
+  },
+  "correctEndpoint": {
+    "status": 200,
+    "profile": {
+      "endpoint": {
+        "kind": "litellm",
+        "baseURL": "http://127.0.0.1:15493/v1",
+        "model": "v4.1flash"
+      },
+      "credentialRef": "secret-913d5347-592d-486e-931e-dda57b131e6f.key"
+    },
+    "revision": "4b63374c180c65152044c986755e9071ee1cb1e1d79d85e11c1810144fba3e3c",
+    "appliedPatch": {
+      "llmDeepseek": {
+        "baseURL": "http://127.0.0.1:15493/v1",
+        "apiKeyEnv": "DEEPSEEK_API_KEY",
+        "models": [
+          {
+            "id": "v4.1flash",
+            "name": "v4.1flash"
+          }
+        ]
+      },
+      "acp": {
+        "provider": "deepseek-official",
+        "model": "v4.1flash"
+      }
+    },
+    "credential": {
+      "set": true,
+      "masked": "••••••"
+    },
+    "responseContainsKey": false
+  },
+  "profilePath": "/data/home/yale/work/claudecodeui-worktrees/dsh-profile-endpoint-verify/tmp/dsh-profile-verify-state/home/.config/cloudpit/dsh/users/1/profile.json",
+  "profileOnDisk": {
+    "version": 1,
+    "endpoint": {
+      "kind": "litellm",
+      "baseURL": "http://127.0.0.1:15493/v1",
+      "model": "v4.1flash"
+    },
+    "credentialRef": "secret-913d5347-592d-486e-931e-dda57b131e6f.key"
+  },
+  "diskMatchesReading": true,
+  "gatewaySaw": [
+    {
+      "url": "/v1/models",
+      "authorization": "Bearer sk-real-app-sentinel"
+    }
+  ],
+  "unreachableEndpoint": {
+    "status": 502,
+    "code": "DSH_ENDPOINT_UNREACHABLE",
+    "message": "The LiteLLM endpoint http://127.0.0.1:1/v1/models could not be reached. Check the base URL and that the gateway is running.",
+    "details": {
+      "modelsUrl": "http://127.0.0.1:1/v1/models",
+      "timedOut": false
+    },
+    "revisionUnchanged": true,
+    "endpointAfterRefusal": {
+      "kind": "litellm",
+      "baseURL": "http://127.0.0.1:15493/v1",
+      "model": "v4.1flash"
+    }
+  },
+  "modelCatalog": {
+    "status": 200,
+    "default": "v4.1flash",
+    "options": [
+      {
+        "value": "v4.1flash",
+        "label": "v4.1flash",
+        "description": "Configured in this user’s DSH profile.",
+        "effort": {
+          "values": [
+            {
+              "value": "off"
+            },
+            {
+              "value": "low"
+            },
+            {
+              "value": "high"
+            },
+            {
+              "value": "max"
+            }
+          ]
+        },
+        "isCustom": false
+      }
+    ]
+  },
+  "browser": {
+    "openedSettings": "aria-label",
+    "selectedDeepSeekTab": true,
+    "selectedModelsCategory": true,
+    "profileSectionVisible": true,
+    "modelFieldValue": "v4.1flash",
+    "endpointStatus": "ready",
+    "credential": "API key is stored",
+    "screenshots": [
+      "01-chat-after-login.png",
+      "02-settings.png",
+      "03-dsh-profile-settings.png"
+    ]
+  }
+}
