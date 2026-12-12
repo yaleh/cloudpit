@@ -89,8 +89,8 @@ extra:
 
 ## Blocker
 
-**2026-12-12T12:37:31.255Z — worker 未落地（exited-not-landed）**
+**2026-12-12T12:48:29.866Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: # fail 1
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/ui-scenario/scenarioSurface.ts 基线外→802 — 基线外的文件不得超过 800 行 [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/shared/tests/architecture-ratchet.test.ts,src/modules/chat/tests/inlineQuoteChip.test.tsx]
 - run_id：wk-prod-anchor
-- session_id：699f13a1-f923-46f8-b06c-0adffd9fd110
+- session_id：8f576309-b57e-4c72-b68f-78361efa88fd
