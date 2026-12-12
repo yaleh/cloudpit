@@ -78,8 +78,9 @@ extra: {}
 
 ## Blocker
 
-**2026-12-12T06:07:04.688Z — worker 未落地（exited-not-landed）**
+无 — 上一轮的 develop 既存红已解除，本任务可落地。
 
-- 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts:   AssertionError [ERR_ASSERTION]: the frame's title must be the transcript's own newest title byte for byte (frame=null transcript="镜像延迟标题 a64b05b9 latency title") [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts,server/modules/providers/tests/claude-resident-name-mirror-latency.test.ts,server/modules/providers/tests/claude-peer-name-follows-ai-title.test.ts,server/modules/providers/tests/claude-peer-name-title-guard.test.ts]
-- run_id：wk-prod-anchor
-- session_id：fa2a157a-5a28-423a-81e8-fc9e0430040f
+- 上一轮（attempt 2 早期）记录的三条 develop 既存红（`claude-peer-name-follows-ai-title` / `claude-peer-name-title-guard` / `claude-resident-name-mirror-latency`，根因 Claude CLI 2.1.346 把首轮自生名写成 `nameSource:auto`）由前置任务 `gap-baseline-red-claude-peer-name-namesource-auto-drift` 修复并已机械 fan-in 落地（develop `66570c7ff` 翻 done，实现 merge `af88bf8d3`）。
+- 本轮在 worktree merge develop（`af88bf8d3`）后单文件复跑三条判据：各 `1/1 pass`（follows-ai-title 24.6s、title-guard 25.7s、mirror-latency 14.7s），不再出现 `'auto' !== 'derived'` 与 `frame=null`。
+- 本任务侧：`dsh-contract.test.ts` 14/14 pass；anti-drift OK（12 files ⊂ Touches）；`task_check` 6/6 AC。
+- 前一轮 06:07:04Z `exited-not-landed` 的 `changed-assertion` 是 A/B 用 `file\0text` 精确比对的假阳性（断言消息内嵌随机 pid/sessionId/RUN_TAG），随 develop 红转绿而消失。
