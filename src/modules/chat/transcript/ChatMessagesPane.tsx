@@ -248,6 +248,12 @@ type ChatMessagesPaneProps = {
   /** Loads an already-sent message back into the composer; absent when the provider cannot re-run from a point. */
   onEditMessage?: (message: ChatMessage) => void;
   /**
+   * Loads an already-sent message into the composer as a NEW message. The
+   * fallback for a provider with no rewind verb: the send is `chat.send`, and
+   * the original turn stays in the transcript. Absent when true editing exists.
+   */
+  onEditAsNewMessage?: (message: ChatMessage) => void;
+  /**
    * Re-sends a message whose optimistic row was marked failed (the turn ended
    * before the provider answered). Absent in renders with no send path.
    */
@@ -315,6 +321,7 @@ function ChatMessagesPane({
   createDiff,
   onWithdrawResidentCommand,
   onEditMessage,
+  onEditAsNewMessage,
   onRetryMessage,
   onForkFromMessage,
   highlightedReplyOrdinals,
@@ -762,6 +769,7 @@ function ChatMessagesPane({
                             selectedProject={selectedProject}
                             provider={provider}
                             onEditMessage={onEditMessage}
+                            onEditAsNewMessage={onEditAsNewMessage}
                             onRetryMessage={onRetryMessage}
                             onForkFromMessage={onForkFromMessage}
                             isInFlightTurn={inFlightTurnMessages?.has(message) ?? false}
@@ -815,6 +823,7 @@ function ChatMessagesPane({
                     selectedProject={selectedProject}
                     provider={provider}
                     onEditMessage={onEditMessage}
+                    onEditAsNewMessage={onEditAsNewMessage}
                     onRetryMessage={onRetryMessage}
                     onForkFromMessage={onForkFromMessage}
                     isInFlightTurn={inFlightTurnMessages?.has(item) ?? false}

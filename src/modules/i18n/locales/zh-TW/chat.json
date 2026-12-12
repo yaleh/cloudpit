@@ -370,6 +370,7 @@
   },
   "message": {
     "editAndResend": "編輯並重新傳送",
+    "editAsNew": "編輯為新訊息",
     "forkFromHere": "從此處分支",
     "fromVoiceTranscript": "來自語音轉寫",
     "heardAs": "辨識為：",
@@ -391,6 +392,12 @@
     "editing": {
       "title": "正在取代先前的訊息",
       "filesNotReverted": "已修改的檔案不會還原",
+      "cancel": "取消"
+    },
+    "editAsNew": {
+      "title": "將作為新訊息傳送",
+      "kept": "原訊息及其後的對話仍保留在歷史記錄中，不會回溯或截斷。",
+      "confirm": "作為新訊息傳送",
       "cancel": "取消"
     },
     "modelSelectionPending": "正在套用模型選擇…",
