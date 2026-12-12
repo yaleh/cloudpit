@@ -27,7 +27,7 @@ depends_on:
 
 ### 实现边界
 
-1. 新增精确判据（建议 `src/modules/chat/tests/codebuddyShownExceedsTotal.test.tsx`）：从一段**真实 codebuddy 回合**录制的 WS 帧切片建夹具（放 `src/modules/chat/tests/fixtures/`，具名、可复跑，记录采集时间/会话/帧数；不得手写凭空编的「19 帧」），经真实 `useChatRealtimeHandlers`/`useSessionStore` 回放，同时喂入同一回合的 REST 历史页。
+1. 新增精确判据（建议 `src/modules/chat/tests/codebuddyShownExceedsTotal.test.tsx`）：从一段**真实 codebuddy 回合**录制的 WS 帧切片建夹具（放 `src/modules/chat/tests/fixtures/codebuddyShownExceedsTotal.ws-frames.json`，具名、可复跑，记录采集时间/会话/帧数；不得手写凭空编的「19 帧」），经真实 `useChatRealtimeHandlers`/`useSessionStore` 回放，同时喂入同一回合的 REST 历史页。
 2. 断言 `merged.length <= slot.total`（即 `shown` 不反超 `total`）、每个 `toolCallId` 只画一组 `tool_use`+`tool_result`、`toolName` 相同但 `toolId` 不同的调用各自成行、`text`/`thinking` 行不被误折；按 `rowsOf` 的形状给逐行读数，失败时输出行 id 与数量而非仅布尔。
 3. 回放时间线要覆盖「无 history 抓取」窗口（重复最容易残留的地方）与「一次 fetch/bridge-latest 之后」两个时刻，复现修复前 `355 of 314 → 245 of 348` 的跳变并证明修复后不再出现。
 4. 负控制：临时屏蔽 `codebuddy-tool-row-upsert` / `codebuddy-tool-identity-parity` / `codebuddy-replay-tool-frame-collapse` 任一产物，判据必须红于「shown > total」或「同一 toolCallId 多行」。
@@ -57,7 +57,7 @@ depends_on:
 
 - tasks/codebuddy-shown-exceeds-total-criterion.md (self)
 - src/modules/chat/tests/codebuddyShownExceedsTotal.test.tsx (new)
-- src/modules/chat/tests/fixtures/ (真实 codebuddy 回合 WS 帧切片，具名)
+- src/modules/chat/tests/fixtures/codebuddyShownExceedsTotal.ws-frames.json (new)
 - src/shared/tests/wireContractTypeSync.test.ts (仅当夹具形状镜像 wire)
-- scripts/ui-scenarios/ (仅当挂场景臂)
+- scripts/ui-scenarios/codebuddy-shown-exceeds-total.json (new)
 - scripts/suite-duration-baseline.tsv (若新增测试文件)
