@@ -116,6 +116,8 @@ export class DshHostDriver implements IProviderHostDriver {
   private readonly explicitPermissionDecision: boolean;
   private readonly recordConfigOptions: ((configOptions: unknown[], ownerUserId: number) => void) | null;
   private readonly requestTimeoutMs: number;
+  private readonly promptIdleTimeoutMs: number | undefined;
+  private readonly promptCeilingMs: number | undefined;
   private readonly interruptGraceMs: number;
   private readonly cancelGraceMs: number;
   private readonly cancelledPromptRetryDelayMs: number;
@@ -177,6 +179,10 @@ export class DshHostDriver implements IProviderHostDriver {
     });
     this.recordConfigOptions = options.recordConfigOptions ?? null;
     this.requestTimeoutMs = options.requestTimeoutMs ?? 120_000;
+    // The prompt watchdog windows are resolved inside the host from these
+    // explicit values, then the env overrides, then the shipped defaults.
+    this.promptIdleTimeoutMs = options.promptIdleTimeoutMs;
+    this.promptCeilingMs = options.promptCeilingMs;
     this.interruptGraceMs = options.interruptGraceMs ?? DEFAULT_INTERRUPT_GRACE_MS;
     this.cancelGraceMs = dshCancelGraceMs();
     this.cancelledPromptRetryDelayMs = dshCancelledPromptRetryDelayMs();
@@ -223,6 +229,8 @@ export class DshHostDriver implements IProviderHostDriver {
     const process = new DshAcpHost({
       launch: facts,
       requestTimeoutMs: this.requestTimeoutMs,
+      promptIdleTimeoutMs: this.promptIdleTimeoutMs,
+      promptCeilingMs: this.promptCeilingMs,
       permissionDecision: this.permissionDecision,
       // An explicit construction-time decision means "do not ask" (the M2 test
       // seam); otherwise every request goes through the approval bridge.

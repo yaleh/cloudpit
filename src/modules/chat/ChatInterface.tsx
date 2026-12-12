@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowDownIcon } from 'lucide-react';
+import { ArrowDownIcon, PencilIcon } from 'lucide-react';
 
 import { NextTaskBanner, useTasksSettings } from '@/modules/task-master';
 import { useWebSocket } from '@/shared/context/WebSocketContext';
@@ -295,6 +295,7 @@ function ChatInterface({
     selectProviderEffort,
     resolvePermissionModeForProvider,
     supportsMessageEditing,
+    providerCapabilitiesLoaded,
     supportsSessionForking,
     attachmentMode,
     modelSelectionPending,
@@ -836,6 +837,10 @@ function ChatInterface({
     editingAnchorId,
     beginEditMessage,
     cancelEditMessage,
+    editAsNewSource,
+    beginEditAsNewMessage,
+    cancelEditAsNewMessage,
+    submitComposerMessage,
     draftScope,
     sendFailed,
     sendNotice,
@@ -1507,6 +1512,15 @@ function ChatInterface({
             // a live stream writing into it is not recoverable.
             onWithdrawResidentCommand={handleWithdrawResidentCommand}
             onEditMessage={supportsMessageEditing && !isProcessing ? beginEditMessage : undefined}
+            // No rewind verb for this provider: the honest alternative is the
+            // explicit "edit as new message" fallback, which the matrix must
+            // have actually answered for (a false before the fetch lands means
+            // "unknown", not "cannot").
+            onEditAsNewMessage={
+              providerCapabilitiesLoaded && !supportsMessageEditing && !isProcessing
+                ? beginEditAsNewMessage
+                : undefined
+            }
             onForkFromMessage={supportsSessionForking ? handleForkFromMessage : undefined}
             onRetryMessage={handleRetryFailedSend}
             highlightedReplyOrdinals={highlightedReplyOrdinals}
@@ -1647,6 +1661,44 @@ function ChatInterface({
                   className="px-4 pb-2 text-[11px] leading-snug text-muted-foreground"
                 >
                   {voiceEntryNotice}
+                </div>
+              )}
+              {/* The no-rewind fallback's own state, stated before the send:
+                  the text is back in the box, but the conversation is not being
+                  replaced. The confirm button runs the ordinary submit path —
+                  there is no second send implementation for this affordance. */}
+              {editAsNewSource && (
+                <div
+                  role="status"
+                  data-testid="edit-as-new-notice"
+                  className="mx-3 mb-2 flex max-w-[54.25rem] items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-foreground sm:mx-auto"
+                >
+                  <PencilIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    {t('composer.editAsNew.title', { defaultValue: 'Sending as a new message' })}
+                    {' — '}
+                    <span className="text-muted-foreground">
+                      {t('composer.editAsNew.kept', {
+                        defaultValue:
+                          'The original message and the rest of this conversation stay in the history; nothing is rewound.',
+                      })}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="edit-as-new-confirm"
+                    onClick={submitComposerMessage}
+                    className="shrink-0 rounded-md bg-amber-600 px-2 py-1 font-medium text-white transition-opacity hover:opacity-90"
+                  >
+                    {t('composer.editAsNew.confirm', { defaultValue: 'Send as new message' })}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={cancelEditAsNewMessage}
+                    className="shrink-0 rounded-md px-2 py-1 font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  >
+                    {t('composer.editAsNew.cancel', { defaultValue: 'Cancel' })}
+                  </button>
                 </div>
               )}
               <ChatComposer

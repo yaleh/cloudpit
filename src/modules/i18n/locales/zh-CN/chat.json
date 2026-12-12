@@ -352,6 +352,7 @@
   },
   "message": {
     "editAndResend": "编辑并重新发送",
+    "editAsNew": "编辑为新消息",
     "forkFromHere": "从此处派生",
     "fromVoiceTranscript": "来自语音转写",
     "heardAs": "识别为：",
@@ -373,6 +374,12 @@
     "editing": {
       "title": "正在替换先前的消息",
       "filesNotReverted": "已修改的文件不会被还原",
+      "cancel": "取消"
+    },
+    "editAsNew": {
+      "title": "将作为新消息发送",
+      "kept": "原消息及其后的对话仍保留在历史记录中，不会回退或截断。",
+      "confirm": "作为新消息发送",
       "cancel": "取消"
     },
     "modelSelectionPending": "正在应用模型选择…",

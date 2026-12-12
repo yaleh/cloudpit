@@ -8,7 +8,7 @@ import type { DshPermissionDecision } from '@/modules/providers/list/dsh/acp/hos
 import { resolveDshHome } from '@/modules/providers/list/dsh/config.js';
 import { DshMcpProvider } from '@/modules/providers/list/dsh/mcp.js';
 import { DshProviderModels } from '@/modules/providers/list/dsh/models.js';
-import { DshSessionsProvider, DshSessionSynchronizer } from '@/modules/providers/list/dsh/sessions.js';
+import { DshOwnerSessionsProvider, DshSessionSynchronizer } from '@/modules/providers/list/dsh/sessions.js';
 import { DshSkillsProvider } from '@/modules/providers/list/dsh/skills.js';
 import { AbstractProvider } from '@/modules/providers/shared/base/abstract.provider.js';
 import {
@@ -168,7 +168,14 @@ export class DshProvider extends AbstractProvider {
   readonly mcp = new DshMcpProvider();
   readonly auth = new DshProviderAuth();
   readonly skills = new DshSkillsProvider();
-  readonly sessions = new DshSessionsProvider();
+  /**
+   * The per-owner transcript reader. A DSH journal lives under the owning
+   * user's own DSH_HOME, so this facet resolves the session row's `user_id` to
+   * that owner's `sessions` root and reads through a
+   * `DshTranscriptHistoryProvider` rooted there; it never falls back to a
+   * global root for an owned row, and never crosses into another owner's root.
+   */
+  readonly sessions = new DshOwnerSessionsProvider();
   readonly sessionSynchronizer = new DshSessionSynchronizer();
   readonly shell: IProviderShell = new DshShellProvider();
   readonly tokenUsage: IProviderTokenUsage = dshTokenUsage;
