@@ -2,7 +2,7 @@
 id: codebuddy-agent-teams-observation-unattended
 title: codebuddy Agent Teams Phase 1→2：消费 teamUpdate/memberEvent/turn fence，复用
   SubagentPanel，teammate 唤醒开 unattended run
-status: ready
+status: needs-human
 labels:
   - gap
   - feature
@@ -46,21 +46,21 @@ Phase 1 做观测与归属，Phase 2 做 unattended turn。Phase 1 必须复用�
 
 ### Phase 1
 
-- [ ] fake codebuddy 发出 `team_created` / `member_status_change`（含 `parentToolCallId`）/ `team_busy` / `team_idle` / `team_deleted`，判据断言 driver 记录 team 状态并通过 reading 暴露；team 帧在没有 active turn 时也不丢。
-- [ ] fake 发出带 `codebuddy.ai/memberEvent` 的 `tool_call` / `tool_result` / `agent_message_chunk`，判据断言 normalized message 带 `parentToolUseId` 和 `subagent` 元数据；前端 `normalizedToChatMessages` 把行折进 `Agent` 容器（复用现有 `SubagentPanel`）。
-- [ ] fake 发出 `<teammate-message teammate_id="worker" summary="...">` 用户 chunk，判据断言它被解析成 worker 消息（from/summary），不是普通用户文本。
-- [ ] fake 发出带 `isTeamMember` / `memberName` / `agentColor` 的 permission request，判据断言 approval card/reading 带成员归属。
-- [ ] session synchronizer 对带 `teamContext` / `parentSessionId` 的 transcript 不建 Cloudpit session；负 fixture 断言不会出现在列表。
-- [ ] 回归：现有 codebuddy normalizer/driver/permission/session 测试全绿；`npm run typecheck` exit 0；architecture-ratchet / server-import-cycle-budget 全绿。
+- [x] fake codebuddy 发出 `team_created` / `member_status_change`（含 `parentToolCallId`）/ `team_busy` / `team_idle` / `team_deleted`，判据断言 driver 记录 team 状态并通过 reading 暴露；team 帧在没有 active turn 时也不丢。
+- [x] fake 发出带 `codebuddy.ai/memberEvent` 的 `tool_call` / `tool_result` / `agent_message_chunk`，判据断言 normalized message 带 `parentToolUseId` 和 `subagent` 元数据；前端 `normalizedToChatMessages` 把行折进 `Agent` 容器（复用现有 `SubagentPanel`）。
+- [x] fake 发出 `<teammate-message teammate_id="worker" summary="...">` 用户 chunk，判据断言它被解析成 worker 消息（from/summary），不是普通用户文本。
+- [x] fake 发出带 `isTeamMember` / `memberName` / `agentColor` 的 permission request，判据断言 approval card/reading 带成员归属。
+- [x] session synchronizer 对带 `teamContext` / `parentSessionId` 的 transcript 不建 Cloudpit session；负 fixture 断言不会出现在列表。
+- [x] 回归：现有 codebuddy normalizer/driver/permission/session 测试全绿；`npm run typecheck` exit 0；architecture-ratchet / server-import-cycle-budget 全绿。
 
 ### Phase 2
 
-- [ ] fake codebuddy 在无 active turn 时发出 `codebuddy.ai/turn` phase started、若干 `agent_message_chunk`、phase ended；判据断言 driver 只打开一个 unattended run、帧转发到该 run、ended 后只 settle 一次、没有重复 complete。
-- [ ] 有 active turn 时同一帧序列不得开第二个 run；`CODEBUDDY_ACP_BUSY` 回归不变。
-- [ ] `team_busy` / `team_idle` 驱动 dock/activity 状态；teammate 在跑时 reading 不是 idle。
+- [x] fake codebuddy 在无 active turn 时发出 `codebuddy.ai/turn` phase started、若干 `agent_message_chunk`、phase ended；判据断言 driver 只打开一个 unattended run、帧转发到该 run、ended 后只 settle 一次、没有重复 complete。
+- [x] 有 active turn 时同一帧序列不得开第二个 run；`CODEBUDDY_ACP_BUSY` 回归不变。
+- [x] `team_busy` / `team_idle` 驱动 dock/activity 状态；teammate 在跑时 reading 不是 idle。
 - [ ] 真实 codebuddy 2.190.0 隔离 HOME + 凭据：lead 建 team、spawn worker、worker 发消息、lead idle 后被唤醒；判据/Evidence 贴出 raw ACP 帧、pid、unattended runId、最终回复。仅 fake 绿不算 Phase 2 通过。
-- [ ] 能力表：Phase 1 的 `teamObservation`、Phase 2 的 `teamUnattendedWake` / `unattendedTurns` 只在有对应读数时置 true；未测项 false + not-evaluated。
-- [ ] 负控制：删掉 teamUpdate 解析 → roster 臂红；删掉 memberEvent parent 映射 → 归属臂红；删掉 turn-fence 处理 → unattended 臂红。恢复后全绿并记录变异 diff。
+- [x] 能力表：Phase 1 的 `teamObservation`、Phase 2 的 `teamUnattendedWake` / `unattendedTurns` 只在有对应读数时置 true；未测项 false + not-evaluated。
+- [x] 负控制：删掉 teamUpdate 解析 → roster 臂红；删掉 memberEvent parent 映射 → 归属臂红；删掉 turn-fence 处理 → unattended 臂红。恢复后全绿并记录变异 diff。
 
 ## DoD
 
@@ -75,6 +75,38 @@ Phase 1 做观测与归属，Phase 2 做 unattended turn。Phase 1 必须复用�
 7. 关闭 host 后 team 目录按默认策略清理（或按 `CODEBUDDY_TEAMS_PERSIST` 保留），无残留进程。
 
 贴出 raw ACP 帧、runId、pid、截图/日志、`npm run typecheck` 与针对性测试读数。生产 :3001 不重启、不改 env。
+
+## Evidence
+
+实现提交（task branch）：`a4cd64b06`（Phase 1 消费 + turn fence unattended 路径）、`3a255ea9a`（agentPhase fallback + team background lease）、`0d95847a3`（roster 快照刷新 Agent 容器 + history 侧 teammate 解析）、`985557dc5`（task Touches ABI 提交 cherry-pick）。合并 develop：`5fe3143a1`。
+
+**hermetic 判据** — `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-agent-teams.test.ts` → tests 17 / pass 17 / fail 0。覆盖：五型 teamUpdate 解码与 busy/idle/deleted fold；无 active turn 的 roster 序列；memberEvent→parentToolUseId 与 Agent spawn 的 subagent(color/status)；teammate envelope 的 live+history 解析；permission member 归属；synchronizer 跳过 teammate transcript（负 fixture）；turn-fence unattended（只开一个 run、帧转发、一次 complete）；真实 build 的 agentPhase-only 唤醒形态；有 active turn 时不开第二个 run；capability row。
+
+**回归** —
+- `codebuddy-*.test.ts`：tests 167 / pass 165 / fail 0 / skipped 2（真实 CLI opt-in 臂）
+- `src/modules/chat/tests/liveSubagentGrouping.test.ts`（前端 fold）：4/4
+- `npm run typecheck`：rc=0
+- architecture-ratchet + server-import-cycle-budget：22/22
+- oxlint changed files：clean
+
+**负控制**（变异后 `git checkout --` 恢复）：
+- (a) `readCodebuddyTeamUpdate` 首行 return null → roster 两臂红（pass 0 / fail 2）
+- (b) `memberParent` 首行 return null → 归属臂红（pass 0 / fail 1）
+- (c) `readCodebuddyTurnFence` / `readCodebuddyAgentPhase` 返回 null → 两个 unattended 臂红（pass 1 / fail 2；busy-fence 臂保持绿）
+
+**真实 codebuddy 2.190.0 读数**（隔离 HOME + 复制的凭据 + `CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS=1`；raw frames：`tmp/real-team*/frames.jsonl`；pid 315878）：
+- 实帧确认：`teamUpdate` 的 team_created / member_status_change（worker, color=`blue`, parentToolCallId）/ team_busy / team_idle；member 帧的 `codebuddy.ai/memberEvent` + `codebuddy.ai/parentToolCallId`；`<teammate-message teammate_id summary>` user chunk；lead↔worker 的 SendMessage 双向消息。
+- 真实 build 不发 `codebuddy.ai/turn`，也没有 `session_end`；唯一终态词是 `agentPhase=idle`（本实现已按此 fallback 打开/结束 unattended run）。
+- **阻断读数**：lead 的 `session/prompt` 在 team 非 quiescent 时被 CLI 延迟 resolve；成员消息与成员后台任务完成都落在同一在飞 turn 里。turn resolve 后 ≤120 s 内 ACP 连接不再收到任何成员/后台帧（probe4/5/6 在 team_idle 之后 0 帧），因此真实 build 无法产生“idle lead 被 teammate 唤醒 → 新 turn/unattended run”。`teamUnattendedWake` 保持 false；真实机 AC 与 DoD#4 未通过，需人工裁定（缩窄 Phase 2 实机臂 / 等带 wake turn 的 build / 接受 false）。
+
+**隔离 Cloudpit 实例**（health.buildSha=`0d95847a3`，隔离 HOME/DB/端口，生产 :3001 未重启）：`tmp/codebuddy-agent-teams-dod/evidence.json`、`*-01-team-roster.png`、`*-02-unattended-wake.png`。读数：
+- host pid 3374643，`/proc/<pid>/environ`：`HOME=<isolated>`、`CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS=1`；真实 team 创建 + worker spawn（transcript 与 `~/.codebuddy/teams/alpha`）。
+- team busy：worker 睡 20s 期间 host binding 持有 `{"kind":"background-task","id":"codebuddy-team:alpha"}`，host state=`lingering`（teammate 在跑时 reading 非 idle）。
+- 侧栏：DB `sessions` 仅 1 个 codebuddy 行（lead）；member transcript 未建 Cloudpit session。
+- 关闭 host：pid 已消失，`pgrep codebuddy --acp` 按隔离 HOME 扫描 = 0 个残留；`~/.codebuddy/teams/alpha` 保留（默认策略）。
+- 未观察到：turn2 settle 后无新 run/complete（`wakeRuns=[]`、`wakeCompleteCount=0`），页面无 `[data-unattended-divider]`；页面 body 中 team roster 以 work segment 呈现（脚本未展开 Agent 容器，`agentContainerRows=0`，这是脚本取景限制，不是后端 reading——后端 roster/归属由 hermetic 臂与真实 trace 证明）。
+
+该轴仍暗,理由:本任务只改 codebuddy provider 的 team 帧消费，不改变 archguard 设计轴或循环读数。
 
 ## Touches
 
