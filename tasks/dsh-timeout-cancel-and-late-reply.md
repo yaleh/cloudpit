@@ -70,12 +70,3 @@ extra: {}
 ## 架构轴 (ADR-007)
 
 该轴仍暗,理由:本任务只在既有 dsh provider acp 包内新增 late-reply 注册表与一条请求钩子，未改架构分层或跨模块依赖边，无可比的 L_D/L_G 新读数。
-
-## Blocker
-
-**2026-12-12T08:04:59.824Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/modules/providers/list/dsh/acp/driver.ts 841→845 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
-- run_id：wk-prod-anchor
-- session_id：b9c8a527-ad51-46f7-a606-7ae90d0191ec
-- 2026-12-12 已修复：`driver.ts` 回到 828 行（结算逻辑抽到 `late-reply.ts`），本地 `architecture-ratchet.test.ts` 已绿。
