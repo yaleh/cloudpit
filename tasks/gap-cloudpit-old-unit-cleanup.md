@@ -1,7 +1,7 @@
 ---
 id: gap-cloudpit-old-unit-cleanup
 title: Cloudpit 旧服务身份清理（观察一轮后）：旧 unit / local-TTS unit / 空 slice，数据根不删
-status: needs-human
+status: done
 labels:
   - gap
 parent: null
