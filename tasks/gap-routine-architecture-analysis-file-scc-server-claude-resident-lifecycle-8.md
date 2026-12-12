@@ -98,20 +98,6 @@ Split the handler TABLE (data) from the registry (behaviour) into a leaf module 
 - `server/shared/tests/server-import-cycle-budget.test.ts`
 - `tasks/gap-routine-architecture-analysis-file-scc-server-claude-resident-lifecycle-8.md`
 
-## Blocker
-
-**2026-11-18T10:28:32.809Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - src/modules/chat/utils/tests/voiceLiveSegmenter.test.ts: AssertionError [ERR_ASSERTION]: the long-corpus sample is missing at /data/home/yale/work/tc-verify/corpus/long/L4-nonstop.wav — the criterion cannot run without it [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=src/modules/chat/utils/tests/voiceLiveSegmenter.test.ts]
-- run_id：wk-prod-anchor
-- session_id：c536de82-94cd-4879-b0d3-13609819c5a9
-
-**2026-11-18 retry 复核 — 归因结论：非本任务引入，属 develop 基线红**
-
-- `src/modules/chat/utils/tests/voiceLiveSegmenter.test.ts` 不在本任务 Touches 内，worktree 与 develop 对该文件内容零差异（`git diff 03d7034fd develop -- <file>` 为空）。
-- 该红是环境资源缺失：`/data/home/yale/work/tc-verify` 整个目录在本机不存在，测试在 `existsSync(L4_PATH)` 处硬断言失败。
-- `.quay/develop-red-set.json`（evaluatedAt 2026-11-18T10:57:04Z）已把同一文件登记为 develop 红，且 lastSignature 正是同一条 missing-corpus 文本；上轮被判 `changed-assertion` 是基线快照文本与任务侧文本前缀（`AssertionError [ERR_ASSERTION]: `）不一致所致，不是测试行为变化。
-- 本轮任务侧全部判据实跑通过（见上「重跑证据」），未新增任何红文件。
 ## Needs-Human
 
 **执行 2026-11-18T11:08:02.147Z — 停派终止（失败无法归因，⛔ 不再重派）**
