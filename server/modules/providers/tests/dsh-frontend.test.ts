@@ -61,7 +61,7 @@ const EXPECTED_CAPABILITIES = {
   supportsImages: false,
   supportsFiles: false,
   supportsAbort: true,
-  supportsPermissionRequests: false,
+  supportsPermissionRequests: true,
   supportsTokenUsage: false,
   supportsEffort: true,
   supportsMessageEditing: false,
@@ -73,7 +73,7 @@ const EXPECTED_CAPABILITIES = {
   residentFeatures: {
     interruptKeepsProcess: true,
     liveReconfigure: ['model', 'effort'],
-    unattendedTurns: false,
+    unattendedTurns: true,
     addressable: false,
     inputWhileBusy: false,
     cancelQueuedInput: false,
@@ -113,9 +113,9 @@ test('(a) the capability row is the DSH matrix, field by field', () => {
   assert.equal(capabilities.supportsSessionForking, false, 'ACP session/load was not registered');
   assert.equal(capabilities.supportsMessageEditing, false, 'no truncate-and-rerun path was measured');
   assert.equal(capabilities.supportsTokenUsage, false, 'no usage row was measured');
-  assert.equal(capabilities.supportsPermissionRequests, false, 'the frontend contract keeps permission requests not-evaluated');
   // The measured positives.
   assert.equal(capabilities.supportsAbort, true, 'session/cancel is measured');
+  assert.equal(capabilities.supportsPermissionRequests, true, 'M2b bridged permission requests (AC-496)');
   assert.equal(capabilities.supportsEffort, true, 'reasoning_effort is a measured select (proposal §3.1)');
   assert.equal(capabilities.multiplexedHost, true, 'one ACP process serves every conversation');
 });
