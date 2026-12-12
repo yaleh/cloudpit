@@ -462,9 +462,10 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // runtime facet refuses, so `resident` is the only advertised mode and a
     // turn is either routed to the driver or fails closed without a process.
     provider: 'dsh',
-    // M0 measured no permission-mode vocabulary; ACP permission requests are
-    // inferred but the approval bridge is M2b. The app's neutral default is the
-    // only one.
+    // M0 measured no permission-mode vocabulary beyond the neutral default, and
+    // M2b added no mode: it bridged `session/request_permission` onto the
+    // shared approval ledger (AC-496), so the default is still the only mode
+    // while a request can really be asked.
     permissionModes: ['default'],
     defaultPermissionMode: 'default',
     // Measured `initialize` promptCapabilities: image:false, audio:false,
@@ -474,8 +475,10 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // `session/cancel` is measured as an id-less notification with no response
     // frame; M2 proves the process survives and accepts the next turn.
     supportsAbort: true,
-    // `session/request_permission` is inferred and its bridge is M2b.
-    supportsPermissionRequests: false,
+    // M2b measured the bridge (AC-496): `session/request_permission` reaches the
+    // shared approval ledger with the request's allow-once/reject-once option
+    // ids sent back verbatim, and an allowance really executes the tool.
+    supportsPermissionRequests: true,
     // No usage row was measured (a prompt turn is not-evaluated in M0).
     supportsTokenUsage: false,
     // `reasoning_effort` is a measured select in `configOptions`; M2 applies it
@@ -494,15 +497,18 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // M0 measured one ACP process serving two sessions; M2's driver declares
     // `multiplexedHost = true` and the manager reuses that process.
     multiplexedHost: true,
-    // Only what M2's fake-and-real-path criteria established. A permission
-    // bridge (`unattendedTurns`) is M2b and stays false until it exists.
+    // M2's fake-and-real-path criteria plus M2b's approval bridge. An
+    // unattended turn is measured to fail closed (reject) within 5 s with no
+    // client attached, and the process then serves the next prompt (AC-496).
     residentFeatures: {
       // `session/cancel` is a notification; the in-flight prompt settles and
       // the same process accepts the next turn.
       interruptKeepsProcess: true,
       // Both verbs are measured `session/set_config_option` calls.
       liveReconfigure: ['model', 'effort'],
-      unattendedTurns: false, // no approval bridge until M2b
+      // M2b: with no connected client (and no turn writer) the request is
+      // refused within 5 s and the next prompt runs on the same process.
+      unattendedTurns: true, // M2b (AC-496)
       addressable: false, // no measured peer address
       inputWhileBusy: false, // a second prompt is refused with DSH_ACP_SESSION_BUSY
       cancelQueuedInput: false, // no queue exists
@@ -526,12 +532,13 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // persist a row the runtime cannot select. `supportsAbort` stays true
     // because the resident turn's `session/cancel` is the measured cancel.
     //
-    // Everything the M2 arms did NOT measure is stated false: busy input,
-    // unattended turns, addressability, queued-input withdrawal, background
-    // tasks, authoritative leases and Remote Control. A cancel keeps the
-    // process alive and the next prompt is accepted, which is the one measured
-    // resident feature; model and mode changes were measured on a live ACP
-    // session by the M0 contract (`session/set_model` / `session/set_mode`).
+    // Everything the M2/M3 arms did NOT measure is stated false: busy input,
+    // addressability, queued-input withdrawal, background tasks, authoritative
+    // leases and Remote Control. A cancel keeps the process alive and the next
+    // prompt is accepted; model and mode changes were measured on a live ACP
+    // session by the M0 contract (`session/set_model` / `session/set_mode`);
+    // and M3 measured unattended turns (AC-484): with no client attached the
+    // permission request is refused and the turn ends.
     //
     // The three permission modes are the ones `session/new` advertises
     // (`default`, `accept-edits`, `plan`), named in the app's own vocabulary:
@@ -578,7 +585,9 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     residentFeatures: {
       interruptKeepsProcess: true, // 2026-12-08: session/cancel -> stopReason=cancelled, same pid, next prompt accepted
       liveReconfigure: ['model', 'permissionMode'], // M0 measured session/set_model / session/set_mode
-      unattendedTurns: false, // unmeasured ⇒ false
+      // M3 (AC-484): with no browser attached the permission request is
+      // auto-denied (`permission.unattended_refused`) and the turn ends.
+      unattendedTurns: true, // M3 (AC-484)
       addressable: false, // unmeasured ⇒ false
       inputWhileBusy: false, // one prompt at a time; unmeasured ⇒ false
       cancelQueuedInput: false, // unmeasured ⇒ false

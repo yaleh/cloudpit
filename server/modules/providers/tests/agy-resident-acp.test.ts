@@ -116,11 +116,11 @@ test('agy prompt timeout defaults to ten minutes, is configurable, and cancels a
   }]);
 });
 
-/** What the fake arm expects the matrix to say; the real arm supplied the two `true`s. */
+/** What the fake arm expects the matrix to say; the real arm supplied the measured `true`s. */
 const EXPECTED_AGY_RESIDENT_FEATURES = {
   interruptKeepsProcess: true,
   liveReconfigure: ['model', 'permissionMode'],
-  unattendedTurns: false,
+  unattendedTurns: true,
   addressable: false,
   inputWhileBusy: false,
   cancelQueuedInput: false,
@@ -702,7 +702,7 @@ test('(e) agy declares resident only with measured features and mounts the drive
   assert.deepEqual(
     row.residentFeatures,
     EXPECTED_AGY_RESIDENT_FEATURES,
-    'every unmeasured feature must stay false',
+    'every feature states its measurement; nothing is inferred',
   );
 
   const provider = new AgyProvider();

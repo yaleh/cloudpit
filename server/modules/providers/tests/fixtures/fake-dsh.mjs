@@ -42,16 +42,33 @@ const argv = process.argv.slice(2);
  *
  * `FAKE_DSH_FRAME_LOG` appends every inbound raw line, so a criterion can read
  * the exact wire shape the production client sent (for example that
- * `session/cancel` carries no id). `FAKE_DSH_DESCENDANT_PID_FILE` starts one
+ * `session/cancel` carries no id). `FAKE_DSH_EVENT_LOG` appends the fake's own
+ * ordering markers (`cancel-complete`, `prompt-rejected-cancelling`) so a
+ * criterion can ask whether the next prompt was written BEFORE or AFTER the
+ * agent finished cancelling. `FAKE_DSH_DESCENDANT_PID_FILE` starts one
  * long-lived worker in the same process group and records its pid, so a
  * criterion can prove the group stop reached a descendant.
  */
 const frameLogPath = process.env.FAKE_DSH_FRAME_LOG;
+const eventLogPath = process.env.FAKE_DSH_EVENT_LOG;
 
 const logInboundFrame = (line) => {
   if (!frameLogPath) return;
   appendFileSync(frameLogPath, `${line}\n`);
 };
+
+/** Appends one ordering marker. The payload is JSON so a reader can filter by `event`. */
+const logEvent = (event, fields = {}) => {
+  if (!eventLogPath) return;
+  appendFileSync(eventLogPath, `${JSON.stringify({ event, at: Date.now(), ...fields })}\n`);
+};
+
+/**
+ * How long the fake's held prompt takes to finish after `session/cancel`
+ * arrives. The real agent does not stop at the same instant; a criterion drives
+ * this window to prove the next prompt waited.
+ */
+const cancelDelayMs = Number(process.env.FAKE_DSH_CANCEL_DELAY_MS ?? '0') || 0;
 
 const delay = (milliseconds) => new Promise((resolveDelay) => {
   setTimeout(resolveDelay, milliseconds);
@@ -299,6 +316,11 @@ const createSession = ({ cwd, mcpServers }) => {
     reasoningEffort: 'high',
     active: true,
     cancelled: false,
+    // ACP is one prompt at a time. Until the held prompt finishes cancelling,
+    // a second `session/prompt` draws the measured refusal, exactly like DSH.
+    promptInFlight: false,
+    // `FAKE_DSH_REJECT_ONCE` in a prompt refuses only its first attempt.
+    rejectOnceUsed: false,
     createdAt: Date.now(),
     file: join(dir, sessionFileName()),
   };
@@ -376,72 +398,104 @@ const runPrompt = async (session, params) => {
   if (!Array.isArray(params.prompt) || params.prompt.length === 0) {
     throw rpcError(-32602, 'Invalid params: prompt must contain at least one content block');
   }
-  session.cancelled = false;
   const promptText = params.prompt
     .map((block) => (block?.type === 'text' && typeof block.text === 'string' ? block.text : ''))
     .join(' ');
-  const holdsForCancel = promptText.includes('[wait-for-cancel]');
-  const toolCallId = `tool-${session.id.slice(-4)}`;
-  emitUpdate(session, {
-    sessionUpdate: 'tool_call',
-    toolCallId,
-    title: 'workspace_read',
-    kind: 'other',
-    status: 'in_progress',
-    rawInput: { path: 'README.md' },
-  });
 
-  const reply = await requestClient('session/request_permission', {
-    sessionId: session.id,
-    toolCall: { toolCallId },
-    options: [
-      { optionId: 'allow-once', name: 'Allow once', kind: 'allow_once' },
-      { optionId: 'reject-once', name: 'Reject', kind: 'reject_once' },
-    ],
-  });
-  const outcome = reply.result?.outcome;
-  const allowed = outcome?.outcome === 'selected' && outcome?.optionId === 'allow-once';
+  // Ordering marker for "was this prompt written before or after the agent
+  // finished cancelling?" — the criterion compares indices in this one log.
+  logEvent('prompt-arrived', { sessionId: session.id });
 
-  // A prompt marked for cancellation stays in flight until the id-less
-  // `session/cancel` notification arrives. This is a test double for a long
-  // tool call, not a claim about real turn timing.
-  if (holdsForCancel) {
-    const deadline = Date.now() + 30_000;
-    while (!session.cancelled && Date.now() < deadline) {
-      await delay(10);
-    }
+  // ACP is one prompt at a time. A prompt that arrives while the previous turn
+  // has not finished cancelling draws the measured refusal; the production gate
+  // is what keeps this fake branch from ever firing.
+  if (session.promptInFlight) {
+    logEvent('prompt-rejected-cancelling', { sessionId: session.id, once: false });
+    throw rpcError(-32602, `Invalid params: session is already active: ${session.id}`);
+  }
+  // The deterministic one-shot refusal arm: the FIRST attempt of a prompt that
+  // carries this marker is refused, the (single) retry runs normally.
+  if (promptText.includes('FAKE_DSH_REJECT_ONCE') && !session.rejectOnceUsed) {
+    session.rejectOnceUsed = true;
+    logEvent('prompt-rejected-cancelling', { sessionId: session.id, once: true });
+    throw rpcError(-32602, `Invalid params: session is already active: ${session.id}`);
   }
 
-  if (session.cancelled) {
+  session.promptInFlight = true;
+  try {
+    session.cancelled = false;
+    const holdsForCancel = promptText.includes('[wait-for-cancel]');
+    const toolCallId = `tool-${session.id.slice(-4)}`;
+    emitUpdate(session, {
+      sessionUpdate: 'tool_call',
+      toolCallId,
+      title: 'workspace_read',
+      kind: 'other',
+      status: 'in_progress',
+      rawInput: { path: 'README.md' },
+    });
+
+    const reply = await requestClient('session/request_permission', {
+      sessionId: session.id,
+      toolCall: { toolCallId },
+      options: [
+        { optionId: 'allow-once', name: 'Allow once', kind: 'allow_once' },
+        { optionId: 'reject-once', name: 'Reject', kind: 'reject_once' },
+      ],
+    });
+    const outcome = reply.result?.outcome;
+    const allowed = outcome?.outcome === 'selected' && outcome?.optionId === 'allow-once';
+
+    // A prompt marked for cancellation stays in flight until the id-less
+    // `session/cancel` notification arrives. This is a test double for a long
+    // tool call, not a claim about real turn timing.
+    if (holdsForCancel) {
+      const deadline = Date.now() + 30_000;
+      while (!session.cancelled && Date.now() < deadline) {
+        await delay(10);
+      }
+    }
+
+    if (session.cancelled) {
+      // The real agent does not stop at the instant it receives the notification.
+      if (holdsForCancel && cancelDelayMs > 0) {
+        await delay(cancelDelayMs);
+      }
+      emitUpdate(session, {
+        sessionUpdate: 'tool_call_update',
+        toolCallId,
+        status: 'failed',
+        content: [{ type: 'content', content: { type: 'text', text: 'cancelled' } }],
+      });
+      appendSessionEvents(session, [
+        { type: 'user/message', seq: 3, time: Date.now(), data: { content: promptText } },
+      ]);
+      // Recorded BEFORE the reply frame: a criterion compares the next prompt's
+      // inbound index against this marker.
+      logEvent('cancel-complete', { sessionId: session.id });
+      return { stopReason: 'cancelled' };
+    }
+
     emitUpdate(session, {
       sessionUpdate: 'tool_call_update',
       toolCallId,
-      status: 'failed',
-      content: [{ type: 'content', content: { type: 'text', text: 'cancelled' } }],
+      status: allowed ? 'completed' : 'failed',
+      content: [{ type: 'content', content: { type: 'text', text: allowed ? 'fixture tool ok' : 'rejected' } }],
+    });
+
+    emitUpdate(session, {
+      sessionUpdate: 'agent_message_chunk',
+      messageId: `msg-${session.id.slice(-4)}`,
+      content: { type: 'text', text: `fake dsh reply: ${promptText}` },
     });
     appendSessionEvents(session, [
       { type: 'user/message', seq: 3, time: Date.now(), data: { content: promptText } },
+      { type: 'assistant/message', seq: 4, time: Date.now(), data: { content: `fake dsh reply: ${promptText}` } },
     ]);
-    return { stopReason: 'cancelled' };
+    return { stopReason: 'end_turn' };
+  } finally {
+    session.promptInFlight = false;
   }
-
-  emitUpdate(session, {
-    sessionUpdate: 'tool_call_update',
-    toolCallId,
-    status: allowed ? 'completed' : 'failed',
-    content: [{ type: 'content', content: { type: 'text', text: allowed ? 'fixture tool ok' : 'rejected' } }],
-  });
-
-  emitUpdate(session, {
-    sessionUpdate: 'agent_message_chunk',
-    messageId: `msg-${session.id.slice(-4)}`,
-    content: { type: 'text', text: `fake dsh reply: ${promptText}` },
-  });
-  appendSessionEvents(session, [
-    { type: 'user/message', seq: 3, time: Date.now(), data: { content: promptText } },
-    { type: 'assistant/message', seq: 4, time: Date.now(), data: { content: `fake dsh reply: ${promptText}` } },
-  ]);
-  return { stopReason: 'end_turn' };
 };
 
 const handleRequest = async (message) => {

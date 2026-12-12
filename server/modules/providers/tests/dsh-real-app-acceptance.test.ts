@@ -243,11 +243,15 @@ test('(a) DSH advertises only measured capabilities; unmeasured ones stay false'
   // NOT-EVALUATED: image capability was measured false.
   assert.equal(capabilities.supportsImages, false, 'measured: promptCapabilities.image === false');
   assert.equal(capabilities.supportsMessageEditing, false, 'not-evaluated ⇒ false');
-  assert.equal(capabilities.supportsPermissionRequests, false, 'the UI exposes no DSH-specific permission claim');
 
   // Live controls: the claims that DID get readings stay true, so this arm
   // cannot pass by reading an empty/degraded capability row.
   assert.equal(capabilities.supportsAbort, true, 'measured: id-less session/cancel');
+  assert.equal(
+    capabilities.supportsPermissionRequests,
+    true,
+    'measured: M2b bridged session/request_permission onto the approval ledger (AC-496)',
+  );
   assert.equal(capabilities.supportsEffort, true, 'measured: reasoning_effort select');
   assert.deepEqual(capabilities.lifecycleModes, ['resident']);
   assert.equal(capabilities.defaultLifecycleMode, 'resident');

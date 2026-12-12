@@ -24,6 +24,7 @@ import {
   type DshPermissionBridge,
 } from './approval-bridge.js';
 import {
+  DSH_ACP_TIMEOUT_CODE,
   DshAcpHost,
   isDshAcpCwdMismatch,
   prepareDshAcpLaunch,
@@ -69,6 +70,9 @@ export {
 export type { DshHostDriverLaunchOptions, DshHostPort } from './driver-contracts.js';
 import {
   DshSessionState,
+  dshCancelGraceMs,
+  dshCancelledPromptRetryDelayMs,
+  isDshSessionActiveError,
   type DshResidentSession,
   type DshResidentSessionReading,
   type DshTurnOutcome,
@@ -115,6 +119,8 @@ export class DshHostDriver implements IProviderHostDriver {
   private readonly promptIdleTimeoutMs: number | undefined;
   private readonly promptCeilingMs: number | undefined;
   private readonly interruptGraceMs: number;
+  private readonly cancelGraceMs: number;
+  private readonly cancelledPromptRetryDelayMs: number;
   private readonly closeRequestMs: number;
   private readonly closeGraceMs: number | undefined;
   private readonly closeKillMs: number | undefined;
@@ -178,6 +184,8 @@ export class DshHostDriver implements IProviderHostDriver {
     this.promptIdleTimeoutMs = options.promptIdleTimeoutMs;
     this.promptCeilingMs = options.promptCeilingMs;
     this.interruptGraceMs = options.interruptGraceMs ?? DEFAULT_INTERRUPT_GRACE_MS;
+    this.cancelGraceMs = dshCancelGraceMs();
+    this.cancelledPromptRetryDelayMs = dshCancelledPromptRetryDelayMs();
     this.closeRequestMs = options.closeRequestMs ?? DEFAULT_CLOSE_REQUEST_MS;
     this.closeGraceMs = options.closeGraceMs;
     this.closeKillMs = options.closeKillMs;
@@ -322,6 +330,10 @@ export class DshHostDriver implements IProviderHostDriver {
     }
     entry.process.notify('session/cancel', { sessionId: session.providerSessionId });
     turn.cancelled = true;
+    // The cancel is a notification, so the agent's acceptance of it is only
+    // observable through the in-flight prompt's reply. Track it as a gate the
+    // next dispatch must wait behind, exactly like a timeout's cancellation.
+    const cancellation = this.sessions.beginCancellation(session, this.cancelGraceMs);
     // A prompt parked on an approval must not wait out the approval timeout: the
     // person's cancel is the answer, and it is a cancellation, not a rejection.
     void this.permissions.settleSession(appSessionId);
@@ -331,7 +343,13 @@ export class DshHostDriver implements IProviderHostDriver {
     ]);
     if (!settled) {
       this.sessions.settleTurn(appSessionId, { stopReason: 'cancelled', error: null });
+    } else {
+      // The agent's own reply is the terminal signal that the cancel completed.
+      cancellation.settle();
     }
+    // The turn is settled for this caller; the conversation is not free until
+    // the agent has actually stopped, which the next prompt's gate waits for.
+    await this.sessions.waitForCancellation(session);
     return true;
   }
 
@@ -500,6 +518,7 @@ export class DshHostDriver implements IProviderHostDriver {
       cwd: session.cwd,
       configOptions: session.configOptions.map((option) => ({ ...option })),
       active: session.activeTurn !== null,
+      cancelling: session.cancelling !== null,
       turnSerial: session.turnSerial,
     };
   }
@@ -542,15 +561,27 @@ export class DshHostDriver implements IProviderHostDriver {
     try {
       const providerSessionId = await this.ensureProviderSession(entry.process, session, requestedCwd, writer);
       turnState.providerSessionId = providerSessionId;
-      entry.process.request('session/prompt', {
-        sessionId: providerSessionId,
-        prompt: [{ type: 'text', text: turn.command }],
-      }).then((result) => {
-        const stopReason = isRecord(result) ? readOptionalString(result.stopReason) ?? null : null;
-        this.sessions.settleTurn(appSessionId, { stopReason, error: null });
-      }).catch((error: unknown) => {
-        this.sessions.settleTurn(appSessionId, { stopReason: null, error: turnFailure(error) });
-      });
+      this.requestPrompt(entry.process, session, providerSessionId, turn.command)
+        .then((result) => {
+          const stopReason = isRecord(result) ? readOptionalString(result.stopReason) ?? null : null;
+          this.sessions.settleTurn(appSessionId, { stopReason, error: null });
+        }).catch((error: unknown) => {
+          // A timed-out prompt is cancelled, not finished: keep the conversation
+          // closed until the agent's own cancellation completes (its late reply
+          // settles the gate early; otherwise the bounded grace does). Arm the
+          // gate BEFORE settling this turn so a dispatch already waiting on the
+          // gate cannot slip its prompt into the cancelling window.
+          if (error instanceof AppError && error.code === DSH_ACP_TIMEOUT_CODE) {
+            this.sessions.beginCancellation(session, this.cancelGraceMs);
+            void this.permissions.settleSession(appSessionId);
+            try {
+              entry.process.notify('session/cancel', { sessionId: providerSessionId });
+            } catch {
+              // The process may have gone; the exit path settles the turn.
+            }
+          }
+          this.sessions.settleTurn(appSessionId, { stopReason: null, error: turnFailure(error) });
+        });
     } catch (error) {
       failure = error;
       this.sessions.settleTurn(appSessionId, { stopReason: null, error: turnFailure(error) });
@@ -587,6 +618,39 @@ export class DshHostDriver implements IProviderHostDriver {
     }
 
     if (failure) throw failure;
+  }
+
+  /**
+   * Writes one `session/prompt`, serialized behind any cancellation in flight.
+   *
+   * ACP is one prompt at a time. After a timeout/abort the previous prompt is
+   * settled locally but the agent may still be unwinding it; writing here would
+   * draw `-32602 session is already active`. The gate is awaited first. If the
+   * agent still refuses (its cancellation outlived the bounded grace), the
+   * refused prompt was never accepted, so exactly one bounded re-send is safe:
+   * it cannot duplicate the user's row or this turn's terminal frame.
+   */
+  private async requestPrompt(
+    process: DshAcpHost,
+    session: DshResidentSession,
+    providerSessionId: string,
+    command: string,
+  ): Promise<unknown> {
+    await this.sessions.waitForCancellation(session);
+    try {
+      return await process.request('session/prompt', {
+        sessionId: providerSessionId,
+        prompt: [{ type: 'text', text: command }],
+      });
+    } catch (error) {
+      if (!isDshSessionActiveError(error)) throw error;
+      await this.sessions.waitForCancellation(session);
+      await delay(this.cancelledPromptRetryDelayMs);
+      return process.request('session/prompt', {
+        sessionId: providerSessionId,
+        prompt: [{ type: 'text', text: command }],
+      });
+    }
   }
 
   /** Creates or resumes the ACP conversation on first use. */

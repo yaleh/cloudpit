@@ -23,6 +23,53 @@ export const DSH_ACP_BUSY_CODE = 'DSH_ACP_SESSION_BUSY';
 /** No resident session is bound for the requested application session. */
 export const DSH_SESSION_NOT_BOUND_CODE = 'DSH_SESSION_NOT_BOUND';
 
+/**
+ * How long a cancelled turn may keep the conversation closed before the agent
+ * is presumed to have finished cancelling.
+ *
+ * `session/cancel` is a notification; the agent's acceptance of it is the
+ * in-flight `session/prompt` reply (`stopReason: "cancelled"`). When that reply
+ * is observable it ends the gate early; this value is the fallback for an agent
+ * that never answers the abandoned request. If the agent is still cancelling
+ * when the fallback opens, the bounded retry in the driver absorbs the refusal.
+ */
+export const DEFAULT_DSH_CANCEL_GRACE_MS = 1_500;
+export const DSH_CANCEL_GRACE_ENV = 'DSH_ACP_CANCEL_GRACE_MS';
+
+/** How long to wait before the single retry of a prompt refused mid-cancel. */
+export const DEFAULT_DSH_CANCELLED_PROMPT_RETRY_DELAY_MS = 250;
+export const DSH_CANCELLED_PROMPT_RETRY_DELAY_ENV = 'DSH_ACP_CANCELLED_PROMPT_RETRY_DELAY_MS';
+
+const positiveInteger = (value: string | undefined, fallback: number): number => {
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
+};
+
+/** Reads the fallback cancellation window for a timed-out/cancelled turn. */
+export const dshCancelGraceMs = (env: NodeJS.ProcessEnv = process.env): number => (
+  positiveInteger(env[DSH_CANCEL_GRACE_ENV], DEFAULT_DSH_CANCEL_GRACE_MS)
+);
+
+/** Reads the retry delay for a prompt the agent refused while cancelling. */
+export const dshCancelledPromptRetryDelayMs = (env: NodeJS.ProcessEnv = process.env): number => (
+  positiveInteger(env[DSH_CANCELLED_PROMPT_RETRY_DELAY_ENV], DEFAULT_DSH_CANCELLED_PROMPT_RETRY_DELAY_MS)
+);
+
+/**
+ * The agent's refusal when `session/prompt` arrives while the previous turn is
+ * still being cancelled (`-32602 session is already active`).
+ *
+ * It is a transient serialization fact, not a turn failure: the prompt was
+ * never accepted, so it can be re-sent once the cancellation completes without
+ * creating a second user row or a second terminal frame.
+ */
+const DSH_SESSION_ACTIVE = /session is already active/i;
+
+/** Whether this failure is the agent's "previous turn is still cancelling" refusal. */
+export const isDshSessionActiveError = (error: unknown): boolean => (
+  error instanceof Error && DSH_SESSION_ACTIVE.test(error.message)
+);
+
 /** One `configOptions` entry as `session/new`, `session/resume` and `session/set_config_option` return it. */
 export type DshAcpConfigOption = AnyRecord;
 
@@ -30,6 +77,20 @@ export type DshAcpConfigOption = AnyRecord;
 export type DshTurnOutcome = {
   stopReason: string | null;
   error: { message: string; code?: string } | null;
+};
+
+/**
+ * The cancellation a timed-out or aborted turn left the agent to complete.
+ *
+ * The gate opens when the agent has actually stopped — observed through its own
+ * `stopReason: "cancelled"` reply ({@link DshCancellation.settle}) or, failing
+ * that, after the bounded grace. A next `session/prompt` waits behind it.
+ */
+export type DshCancellation = {
+  /** Settles when the agent finished cancelling or the bounded grace expired. */
+  promise: Promise<void>;
+  /** Ends the gate early (the agent's terminal reply); idempotent. */
+  settle: () => void;
 };
 
 /**
@@ -63,6 +124,16 @@ export type DshResidentSession = {
   /** The latest complete `configOptions` array the server returned. */
   configOptions: DshAcpConfigOption[];
   activeTurn: DshActiveTurn | null;
+  /**
+   * The cancellation the agent is still completing, or null when the
+   * conversation is free to accept a new prompt.
+   *
+   * A turn that timed out or was aborted is settled locally at once (the driver
+   * must report the failure), but the agent may still be unwinding it. ACP
+   * refuses a prompt sent in that window (`-32602 session is already active`),
+   * so the next dispatch waits for this gate before it writes anything.
+   */
+  cancelling: DshCancellation | null;
   turnSerial: number;
 };
 
@@ -125,6 +196,7 @@ export class DshSessionState {
       cwd: input.cwd ?? null,
       configOptions: [],
       activeTurn: null,
+      cancelling: null,
       turnSerial: 0,
     };
     this.sessions.set(session.appSessionId, session);
@@ -204,6 +276,57 @@ export class DshSessionState {
     turn.settle(outcome);
   }
 
+  /**
+   * Arms the gate the next dispatch must wait behind after a timeout/abort.
+   *
+   * Idempotent: an outstanding cancellation is returned as-is, so a cancel and
+   * a timeout racing on the same turn share one gate. The returned `settle` is
+   * how an observed late reply (the agent's own `cancelled` terminal) opens the
+   * gate early; otherwise it opens after `graceMs`.
+   */
+  beginCancellation(session: DshResidentSession, graceMs: number): DshCancellation {
+    if (session.cancelling) return session.cancelling;
+    let resolveGate: () => void = () => {};
+    const promise = new Promise<void>((resolve) => {
+      resolveGate = resolve;
+    });
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const gate: DshCancellation = {
+      promise,
+      settle() {
+        if (settled) return;
+        settled = true;
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        if (session.cancelling === gate) session.cancelling = null;
+        resolveGate();
+      },
+    };
+    session.cancelling = gate;
+    if (Number.isFinite(graceMs) && graceMs > 0) {
+      timer = setTimeout(() => gate.settle(), graceMs);
+    } else {
+      gate.settle();
+    }
+    return gate;
+  }
+
+  /**
+   * Waits out an outstanding cancellation before the next prompt is written.
+   *
+   * ACP is one prompt at a time and the agent keeps refusing prompts until its
+   * cancellation finishes; this is the serialization point between a locally
+   * settled timed-out/aborted turn and the next one.
+   */
+  async waitForCancellation(session: DshResidentSession): Promise<void> {
+    while (session.cancelling) {
+      await session.cancelling.promise;
+    }
+  }
+
   /** Detaches the application session; the ACP process is untouched. */
   remove(appSessionId: string): void {
     const session = this.sessions.get(appSessionId);
@@ -234,5 +357,7 @@ export type DshResidentSessionReading = {
   cwd: string | null;
   configOptions: DshAcpConfigOption[];
   active: boolean;
+  /** Whether a timed-out/cancelled turn is still being unwound by the agent. */
+  cancelling: boolean;
   turnSerial: number;
 };
