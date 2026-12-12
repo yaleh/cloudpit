@@ -96,7 +96,8 @@ Phase 1 做观测与归属，Phase 2 做 unattended turn。Phase 1 必须复用�
 - src/modules/chat/tools/SubagentPanel.tsx
 - src/modules/chat/transcript/MessageComponent.tsx
 - src/modules/chat-session/hooks/useChatMessages.ts
-- server/modules/providers/tests/codebuddy-agent-teams.test.ts (new) 或既有 codebuddy-resident-features.test.ts
+- server/modules/providers/tests/codebuddy-agent-teams.test.ts
+- server/modules/providers/tests/codebuddy-resident-features.test.ts
 - server/modules/providers/tests/codebuddy-frontend.test.ts
 - server/modules/providers/tests/fixtures/fake-codebuddy.mjs
 - server/modules/providers/tests/helpers/fake-codebuddy-executable.ts (if needed)
