@@ -12,8 +12,6 @@ extra:
   schema: execution
 depends_on: []
 ---
-> **RETREATED / 搁置（DoD 真实 app 审批验收证据缺失（当前 Evidence 只有单测/静态门，DoD 原文写明「仅单测绿不算完成」），按 done 语义重开：done→ready，交 worker 补跑真实 codebuddy + agy 的 allow/reject、无人值守与超时臂，并把 ACP 帧/CLI 日志/截图提交到 docs/evidence/codebuddy-shared-approval-broker/。剩余工作已追加到正文 ## DoD 剩余（真实 app 审批验收）。）**
-
 ## Proposal
 
 本任务只改 `server/` 下后端代码与后端判据，遵循 `.agents/skills/backend-module-standards`（`server/modules/providers/shared/base/` 作共享能力归处、跨模块只经 `index.ts`、共享类型/接口落 `server/shared/`、约 260 行棘轮按关注点拆 sibling 并由 factory + 注入 seam 组合、状态必须归有显式生命周期方法的 class/factory owner、不得在 `providers/list/` 外新增 provider-id 分支、第二份结构相同的实现出现时就抽公共部分而不是等第三份）。无前端改动。
