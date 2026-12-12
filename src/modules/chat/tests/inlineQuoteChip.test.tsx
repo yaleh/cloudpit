@@ -349,8 +349,17 @@ describe('locale key sets', () => {
   // legacy last-N / scroll-to-load copy with `showEarlier` / `showAll` in every
   // locale (task gap-older-history-bar-unification); the pin still catches any
   // later accidental add.
-  const EN_KEY_SET_DIGEST = '2713f264418e8ff718149b0949065abd731523553dfa8a47f9463c527cee7e4c';
-  const ZH_KEY_SET_DIGEST = '43f66db8341a7cf29299f2a362c17b47d44c046aaf0e2f9c6f1104c92dab3ad0';
+  // Re-measured again on 2026-12-12 for develop commit 21dfd2e31 (fix(i18n):
+  // stop the ready sentence leaking {{provider}}), which collapsed the
+  // `providerSelection.readyPrompt` provider map into one leaf template in all
+  // 12 locales; that commit pinned the token contract but did not re-measure
+  // this key-set digest, so develop itself redded here. The value changes only
+  // because the map's eight sub-keys became one leaf — no new block was added.
+  // These two changes were merged on the older-history branch, so the digests
+  // below are re-measured against the merged locale files (the union of both
+  // key-set changes), not either side's pre-merge reading.
+  const EN_KEY_SET_DIGEST = '4887a54c1ffebc121632cd3e21b3269707124d12aec1e82d9b47b16139118934';
+  const ZH_KEY_SET_DIGEST = 'd61e59f2d6dd83c8e9196ff80ac86135ef8697b1f9f825a566691e9a9bb17b66';
   it('keeps the en and zh-CN key sets unchanged', () => {
     assert.equal(digestOf(enChat), EN_KEY_SET_DIGEST, 'en key set unchanged');
     assert.equal(digestOf(zhChat), ZH_KEY_SET_DIGEST, 'zh-CN key set unchanged');

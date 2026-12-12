@@ -9,6 +9,7 @@ import {
 const dshSettingsRoutes = createDshSettingsRoutes({ onProfileSaved: registerDshOwnerSessionRoot });
 
 import type { createSettingsService } from './settings.service.js';
+import { createCodebuddyModelsRouter } from './codebuddy-models.routes.js';
 
 type AuthenticatedRequest = express.Request & { user?: { id?: number | string } };
 
@@ -176,6 +177,13 @@ export function createSettingsRouter(
       res.status(200).set('ETag', `"${reading.version}"`).json(reading);
     } catch (error) { next(error); }
   });
+
+  // The user-level CodeBuddy `models.json` (Settings → Agents → CodeBuddy → Models). GET reports
+  // the effective path, mode, content version and every model with its key MASKED; PUT is a
+  // version-guarded full replacement of `models`; POST /test sends one real Chat Completions
+  // probe of a SAVED model. The file is OS-user-global: see
+  // `docs/operations/codebuddy-models-json.md`.
+  router.use('/codebuddy', createCodebuddyModelsRouter(service));
 
   // The named agy service profiles (the replacement for the single endpoint above). The
   // router is composed in `modules/providers/agy.module.ts` because the profiles are agy

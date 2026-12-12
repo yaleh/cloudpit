@@ -359,3 +359,37 @@ test('provider picker: the surface reads the drawn groups and presses the real c
   picker.remove();
   container.remove();
 });
+
+/**
+ * The new-session card's ready sentence.
+ *
+ * The reading is the sentence the component renders into `data-provider-ready-prompt`, and the
+ * arms below are the two states that matter: a page in the new-session state (rendered, no
+ * placeholder) and any other page (absent). A `present: true` on a plain page would be a
+ * fabricated reading, which is why the fixture removes the marker rather than emptying its text.
+ */
+test('ready-prompt reading reports the rendered sentence, and absence on every other page', () => {
+  assert.equal(attachScenarioSurface(), true);
+  const surface = scenarioWindow().__cloudpitScenario!;
+
+  // Nothing mounted: the reading is honestly absent rather than an empty sentence.
+  assert.deepEqual(surface.read().readyPrompt, { present: false, text: '' });
+
+  const paragraph = document.createElement('p');
+  paragraph.setAttribute('data-provider-ready-prompt', 'true');
+  paragraph.textContent = 'Ready to use CodeBuddy with hy4std. Start typing your message below.';
+  document.body.appendChild(paragraph);
+
+  assert.equal(surface.read().readyPrompt.present, true);
+  assert.equal(
+    surface.read().readyPrompt.text,
+    'Ready to use CodeBuddy with hy4std. Start typing your message below.',
+  );
+
+  // The defect's own output: the template reached the reader because a variable was unsupplied.
+  paragraph.textContent = 'Ready to use {{provider}} with v4.1flash. Start typing your message below.';
+  assert.match(surface.read().readyPrompt.text, /\{\{provider\}\}/);
+
+  paragraph.remove();
+  assert.deepEqual(surface.read().readyPrompt, { present: false, text: '' });
+});

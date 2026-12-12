@@ -377,11 +377,11 @@ export type ProviderDescriptor = {
   /**
    * How the model editor configures a custom model's upstream.
    *
-   * `env` renders the env-row editor, `codex-provider` renders the project provider picker
-   * (the registry `GET /api/settings/codex/model-providers` reports), and `none` renders
-   * neither. This is the data half of the rule that no view branches on a provider id.
+   * `env` renders the env-row editor, `codex-provider` the project provider picker, and
+   * `codebuddy-models` the panel managing CodeBuddy's own user-level `models.json`; `none`
+   * renders neither. This is the data half of the rule that no view branches on a provider id.
    */
-  modelConfigKind: 'env' | 'codex-provider' | 'none';
+  modelConfigKind: 'env' | 'codex-provider' | 'codebuddy-models' | 'none';
   /** Whether the env editor offers the LLM gateway template for this provider's models. */
   modelEnvGatewayTemplate: boolean;
   /**
@@ -571,9 +571,9 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     // Resident-only in M2/M4: the ACP process owns the conversation, so a Shell
     // resuming it would be a second process against the same session.
     residentShellClosed: true,
-    // `set_model` echoes arbitrary ids and the catalog is CodeBuddy's own; the
-    // library must not offer a custom-model form (server answers 409).
-    modelConfigKind: 'none',
+    // `set_model` echoes arbitrary ids and the catalog is CodeBuddy's own, so the GENERIC
+    // library must not offer a custom-model form (409); a dedicated panel edits models.json.
+    modelConfigKind: 'codebuddy-models',
     modelEnvGatewayTemplate: false,
     supportsCustomModels: false,
     // CodeBuddy's 17-row catalog is only ever the runtime's own advertised list

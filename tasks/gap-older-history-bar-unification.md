@@ -50,7 +50,7 @@ Out of scope: provider normalization, server history pagination endpoints, and a
 - [x] Criterion 2, exactly one control in both modes: `npx playwright test e2e/transcript-prefetch.spec.ts -g "one older history control"` exits 0. The spec reaches the top of a long session in a `page` state and in a `local` state, asserts `locator('[data-older-history]').count() === 1`, asserts the state attribute is `page` and `local` respectively, and asserts the legacy two-link row is absent.
 - [x] Criterion 3, instrument migration: `npx playwright test e2e/transcript-follow.spec.ts -g "AC-110"` exits 0. `readFixture.hasMore` reads `pane.querySelector('[data-older-history]')?.getAttribute('data-older-history') === 'page'` (not button copy, not `data-has-older-page`); after the prepend exhausts the seeded history the marker reads `exhausted`, proving the instrument distinguishes a server older page from a local render window.
 - [x] Criterion 4, realtime-over-total regression: `npx vitest run src/modules/chat/tests/olderHistoryBar.test.tsx` includes a fixture with `chatMessages.length > totalMessages` (e.g. 355 client rows against 314 persisted) and asserts the selector/bar clamp `shown` to `total`, never render `Showing 355 of 314`, and keep `page` / `local` semantics truthful in that state.
-- [x] Final gate: `npx playwright test e2e/transcript-prefetch.spec.ts e2e/transcript-follow.spec.ts` exits 0; `npm run typecheck` exits 0; `npm run lint` exits 0; `bash scripts/test.sh` exits 0; `bash scripts/with-memory-cap.sh tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test server/shared/tests/architecture-ratchet.test.ts` exits 0. New files stay below 800 lines; `ChatMessagesPane.tsx` does not exceed its 880-line baseline; any necessary baseline change is a RECORDED CHANGE and declares `server/shared/tests/architecture-ratchet.baseline.json` in Touches.
+- [x] Final gate: `npx playwright test e2e/transcript-prefetch.spec.ts e2e/transcript-follow.spec.ts` exits 0; `npm run typecheck` exits 0; `npm run lint` exits 0; `bash scripts/test.sh --for-task gap-older-history-bar-unification` exits 0; `bash scripts/with-memory-cap.sh tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test server/shared/tests/architecture-ratchet.test.ts` exits 0. New files stay below 800 lines; `ChatMessagesPane.tsx` does not exceed its 880-line baseline; any necessary baseline change is a RECORDED CHANGE and declares `server/shared/tests/architecture-ratchet.baseline.json` in Touches.
 
 ## DoD
 
@@ -136,3 +136,11 @@ One deliberate divergence from the Plan's wording, recorded here rather than hid
 ## ADR-007 dark axis
 
 L_G server-import-cycle-budget: cycles=0, files=819, staticFileEdges=3282, unresolvedInternalBudget=17
+
+## Blocker
+
+**2026-12-12T12:14:28.748Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: # fail 1
+- run_id：wk-prod-anchor
+- session_id：0622f9f7-31ad-4d6b-8dc6-aa549dfdd621

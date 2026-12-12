@@ -23,6 +23,7 @@ import {
   readChatReading,
   readComposerReading,
   readProviderPickerReading,
+  readReadyPromptReading,
   settleProviderPickerStep,
   startEditingMessage,
 } from '@/modules/ui-scenario/chatSurface';
@@ -31,6 +32,7 @@ import type {
   ProviderPickerPending,
   ScenarioChatReading,
   ScenarioComposerReading,
+  ScenarioReadyPromptReading,
 } from '@/modules/ui-scenario/chatSurface';
 import {
   dispatchCodexProviderStep,
@@ -252,6 +254,12 @@ export type ScenarioReading = ScenarioComposerReading & {
   selectedProvider: string | null;
   /** The selected row's model id, or `null`. */
   selectedModel: string | null;
+  /**
+   * The new-session card's "ready to use" sentence as rendered, for asserting that BOTH the
+   * provider's name and its model were interpolated (i18next keeps an unsupplied variable
+   * verbatim, so a template reaches the reader rather than an empty word).
+   */
+  readyPrompt: ScenarioReadyPromptReading;
   /**
    * The `/cost` modal's cache accounting, or an absent reading when the panel is not mounted.
    * Read from the `data-cost-*` declarations the panel draws.
@@ -578,6 +586,7 @@ function createScenarioSurface(): ScenarioSurface {
       chat: readChatReading(),
       ...readComposerReading(),
       ...readProviderPickerReading(),
+      readyPrompt: readReadyPromptReading(),
       costPanel: readCostPanelReading(),
       activeView: activeViewUri,
       views: [...registeredViews.keys()],

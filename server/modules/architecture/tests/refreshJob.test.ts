@@ -13,13 +13,15 @@
  */
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import type { ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 
 import { createArchguardRefreshJob, type RefreshDuplicates, type RefreshSpawn } from '../refreshJob.js';
+import { createRefreshPublisher } from '../refresh-publish.js';
+import { createRefreshSpawner } from '../refresh-spawn.js';
 
 const SCOPE_KEY = 'aaaaaaaa';
 const LEGACY_SCOPE_KEY = 'bbbbbbbb';
@@ -138,6 +140,30 @@ function makeSpawn(handler: (call: SpawnCall, child: FakeChild) => void): {
   return { spawn, calls, children };
 }
 
+/** The absolute `--work-dir` one spawn call carries. */
+function workDirOf(call: SpawnCall): string {
+  const index = call.args.indexOf('--work-dir');
+  assert.ok(index >= 0, `the child must be told a --work-dir (args: ${JSON.stringify(call.args)})`);
+  const workDir = call.args[index + 1];
+  assert.ok(workDir !== undefined && path.isAbsolute(workDir), '--work-dir must be absolute');
+  return workDir;
+}
+
+/**
+ * The structural invariant the whole fix turns on: the CLI's work-dir's parent IS the
+ * project root, so ArchGuard (which derives its project root from that parent) never
+ * marks a real source `outsideProjectRoot`. Independent of the CLI's own behaviour.
+ */
+function assertStagingParents(calls: readonly SpawnCall[], projectPath: string): void {
+  assert.ok(calls.length > 0, 'the job must have spawned at least once');
+  for (const call of calls) {
+    assert.equal(
+      path.dirname(workDirOf(call)),
+      projectPath,
+      `every --work-dir must have the project root as its parent (args: ${JSON.stringify(call.args)})`,
+    );
+  }
+}
 function waitFor(predicate: () => boolean, timeoutMs = 3_000): Promise<void> {
   const startedAt = Date.now();
   return new Promise((resolve, reject) => {
@@ -223,20 +249,49 @@ test('a successful run swaps the staged query in, drops the retired scope and ke
     '{"kept":true}\n',
     'auxiliary query products must be carried into the new directory',
   );
-  const stagingRoot = path.join(projectPath, '.archguard', 'refresh');
+  const call = fake.calls[0];
+  assert.ok(call !== undefined);
+  const workDir = workDirOf(call);
+  const jobId = job.status('project-1').jobId;
+  assert.ok(jobId !== null);
+  assert.equal(
+    path.dirname(workDir),
+    projectPath,
+    'the staging directory must be a first-level directory under the project root',
+  );
+  assert.equal(workDir, path.join(projectPath, `.archguard-staging-${jobId}`));
+  assertStagingParents(fake.calls, projectPath);
+  // `finish` resolves the status before the close handler's `await discardStaging()`
+  // completes, so poll briefly instead of racing the rm.
+  await waitFor(() => !existsSync(workDir), 2_000).catch(() => undefined);
   assert.ok(
-    !existsSync(stagingRoot) || readdirSafe(stagingRoot).length === 0,
+    !existsSync(workDir),
     'the staging directory must be cleaned up after the swap',
   );
 });
 
-function readdirSafe(dir: string): string[] {
-  try {
-    return readdirSync(dir);
-  } catch {
-    return [];
+test('the staging parent is structurally the project root for every job id', (t) => {
+  const { projectPath } = createProject(t);
+  const publisher = createRefreshPublisher();
+  for (const jobId of ['archguard-1', 'archguard-2', 'job-abc123']) {
+    const stagingDir = publisher.stagingDir(projectPath, jobId, '');
+    assert.equal(
+      path.dirname(stagingDir),
+      projectPath,
+      `defect='' must stage directly under the project root (got ${stagingDir})`,
+    );
+    assert.equal(
+      stagingDir,
+      path.join(projectPath, `.archguard-staging-${jobId}`),
+      'the staging path must be exactly <project>/.archguard-staging-<jobId>',
+    );
   }
-}
+  assert.equal(
+    publisher.stagingDir(projectPath, 'probe', 'no-preserve'),
+    path.join(projectPath, '.archguard'),
+    'no-preserve still writes the live .archguard directory',
+  );
+});
 
 test('a non-zero exit leaves the live analysis byte-for-byte untouched and reports the stderr tail', async (t) => {
   const { projectPath, settingsPath, liveManifestPath } = createProject(t);
@@ -368,6 +423,7 @@ test('the spawn is an argv array with no shell, and the project root is the cwd'
   assert.equal(call.options.shell, undefined, 'the child must not be started through a shell');
   assert.equal(call.options.cwd, projectPath);
   assert.equal(call.options.detached, true, 'the child needs its own group so a kill reaches its workers');
+  assertStagingParents(fake.calls, projectPath);
   const sourceIndex = call.args.indexOf('-s');
   const sources = call.args.slice(sourceIndex + 1, call.args.indexOf('--lang'));
   assert.deepEqual(
@@ -423,5 +479,116 @@ test('an unknown project id is a PROJECT_NOT_FOUND error, not an idle reading', 
       assert.equal((failure as Error & { code?: string }).code, 'PROJECT_NOT_FOUND');
       return true;
     });
+  }
+});
+
+/**
+ * The real-CLI arm (AC2/AC3). The defect this task fixes lives in ArchGuard's own
+ * project-root derivation (`path.dirname(path.resolve(workDir))`), which an injected
+ * spawn can never exercise. So this leg runs the resolved ArchGuard CLI twice: once
+ * into the OLD nested work-dir as a negative control, then once through the
+ * production job (real spawn, duplicates stub), and reads the manifest the swap
+ * published.
+ */
+test('the real CLI marks no scope outsideProjectRoot when staging is one level under the project root', async (t) => {
+  const projectPath = mkdtempSync(path.join(tmpdir(), 'archguard-refresh-real-'));
+  t.after(() => rmSync(projectPath, { recursive: true, force: true }));
+  const srcDir = path.join(projectPath, 'src');
+  mkdirSync(srcDir, { recursive: true });
+  writeFileSync(
+    path.join(srcDir, 'adder.ts'),
+    'export function add(a: number, b: number): number {\n  return a + b;\n}\n',
+    'utf8',
+  );
+  writeFileSync(path.join(projectPath, 'package.json'), '{"name":"refresh-probe","private":true}\n', 'utf8');
+
+  const resolved = createRefreshSpawner().resolveCli(projectPath, '');
+  if ('error' in resolved) {
+    console.error(`[AC2] could not resolve the ArchGuard CLI: ${resolved.error}`);
+    t.skip('the ArchGuard CLI is not resolvable in this environment');
+    return;
+  }
+  console.log(`[AC2] resolved ArchGuard CLI: ${resolved.cliPath}`);
+
+  type ManifestScope = { key?: string; sources?: string[]; outsideProjectRoot?: boolean };
+  const readScopes = (manifestPath: string): ManifestScope[] => {
+    const parsed = JSON.parse(readFileSync(manifestPath, 'utf8')) as { scopes?: ManifestScope[] };
+    return parsed.scopes ?? [];
+  };
+
+  // Negative control: the OLD nested work-dir reproduces the defect.
+  const oldWorkDir = path.join(projectPath, '.archguard', 'refresh', 'probe-job');
+  mkdirSync(path.dirname(oldWorkDir), { recursive: true });
+  const oldRun = spawnSync(
+    process.execPath,
+    [resolved.cliPath, 'analyze', '-s', srcDir, '--lang', 'typescript', '-f', 'json', '--work-dir', oldWorkDir],
+    { cwd: projectPath, encoding: 'utf8', timeout: 180_000 },
+  );
+  assert.equal(oldRun.status, 0, `the negative-control CLI run must exit 0 (stderr: ${oldRun.stderr ?? ''})`);
+  const oldScopes = readScopes(path.join(oldWorkDir, 'query', 'manifest.json'));
+  const oldOutside = oldScopes.filter((scope) => scope.outsideProjectRoot === true);
+  console.log(`[AC2] old work-dir scopes (${oldScopes.length}): ${JSON.stringify(oldScopes)}`);
+  console.log(`[AC2] old work-dir outsideProjectRoot count: ${oldOutside.length}`);
+  assert.ok(
+    oldOutside.length >= 1,
+    'the old nested work-dir must reproduce the outsideProjectRoot defect (negative control)',
+  );
+
+  // Positive arm: the production job with the real spawn (injected only to record argv).
+  const settingsPath = path.join(projectPath, 'server.settings.json');
+  writeJson(settingsPath, {
+    architecture: { refresh: { cliPath: resolved.cliPath, timeoutMs: 180_000, memoryLimitMb: 0 } },
+  });
+  const spawnCalls: SpawnCall[] = [];
+  const recordingSpawn = ((command: string, args: readonly string[], options: Record<string, unknown>) => {
+    spawnCalls.push({ command, args: [...args], options });
+    return spawn(command, args, options);
+  }) as unknown as RefreshSpawn;
+  const job = createArchguardRefreshJob({
+    resolveProjectPath: () => projectPath,
+    settingsPath,
+    spawnImpl: recordingSpawn,
+    hasSystemdRun: () => false,
+    duplicatesRefresh: STUB_DUPLICATES,
+  });
+
+  job.start('project-1');
+  await waitFor(() => job.status('project-1').state !== 'running', 180_000);
+
+  const status = job.status('project-1');
+  console.log(`[AC2/AC3] job state=${status.state} exitCode=${status.exitCode} error=${status.error ?? 'null'}`);
+  assert.equal(
+    status.state,
+    'succeeded',
+    `the real refresh must succeed (stderr tail: ${status.stderrTail.join(' | ')})`,
+  );
+
+  const call = spawnCalls[0];
+  assert.ok(call !== undefined, 'the production job must spawn the real CLI');
+  const workDir = workDirOf(call);
+  console.log(`[AC3] spawn argv: ${process.execPath} ${call.args.join(' ')}`);
+  console.log(`[AC3] --work-dir parent: ${path.dirname(workDir)} (project root: ${projectPath})`);
+  assert.equal(path.dirname(workDir), projectPath, 'the real spawn must stage directly under the project root');
+  assert.ok(
+    workDir.startsWith(path.join(projectPath, '.archguard-staging-')),
+    'the real spawn must use <project>/.archguard-staging-<jobId>',
+  );
+
+  const liveManifestPath = path.join(projectPath, '.archguard', 'query', 'manifest.json');
+  const liveScopes = readScopes(liveManifestPath);
+  const liveOutside = liveScopes.filter((scope) => scope.outsideProjectRoot === true);
+  console.log(`[AC2] published live scopes (${liveScopes.length}): ${JSON.stringify(liveScopes)}`);
+  console.log(`[AC2] published live outsideProjectRoot count: ${liveOutside.length}`);
+  assert.ok(liveScopes.length >= 1, 'the published manifest must carry the analysed scope');
+  assert.equal(liveOutside.length, 0, 'no published scope may be flagged outsideProjectRoot');
+  const root = path.resolve(projectPath);
+  for (const scope of liveScopes) {
+    for (const source of scope.sources ?? []) {
+      const absolute = path.resolve(root, source);
+      assert.ok(
+        absolute === root || absolute.startsWith(`${root}${path.sep}`),
+        `scope source ${source} must be inside the project root`,
+      );
+    }
   }
 });

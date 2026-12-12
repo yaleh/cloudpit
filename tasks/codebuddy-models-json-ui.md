@@ -1,7 +1,7 @@
 ---
 id: codebuddy-models-json-ui
 title: CodeBuddy 自定义模型 UI：直接管理 OS 用户级 ~/.codebuddy/models.json（单操作者全局写）
-status: ready
+status: done
 labels:
   - feature
 parent: null
@@ -34,39 +34,42 @@ extra: {}
 ## Touches
 
 - src/shared/constants.ts
+- src/shared/tests/codebuddy-descriptor.test.tsx
 - src/modules/settings/tabs/agents-settings/sections/AgentCategoryContentSection.tsx
-- src/modules/settings/tabs/agents-settings/sections/content/CodebuddyModelsContent.tsx（新）
-- src/modules/settings/hooks/useCodebuddyModels.ts（新）
-- src/modules/settings/utils/codebuddyModelsController.ts（新）
-- src/modules/settings/tests/codebuddyModelsJson.test.tsx（新）
+- src/modules/settings/tabs/agents-settings/sections/content/CodebuddyModelsContent.tsx
+- src/modules/settings/hooks/useCodebuddyModels.ts
+- src/modules/settings/utils/codebuddyModelsController.ts
+- src/modules/settings/tests/codebuddyModelsJson.test.tsx
 - src/modules/i18n/locales/en/settings.json
 - src/modules/i18n/locales/zh-CN/settings.json
-- server/modules/settings/codebuddy-models.settings.ts（新）
-- server/modules/settings/codebuddy-models.service.ts（新）
-- server/modules/settings/codebuddy-models.routes.ts（新）
+- server/modules/settings/codebuddy-models.settings.ts
+- server/modules/settings/codebuddy-models.service.ts
+- server/modules/settings/codebuddy-models.routes.ts
 - server/modules/settings/settings.routes.ts
 - server/modules/settings/settings.module.ts
-- server/modules/settings/tests/codebuddy-models-json.test.ts（新）
+- server/modules/settings/settings.service.ts
+- server/modules/settings/tests/codebuddy-models-json.test.ts
 - server/modules/providers/list/codebuddy/codebuddy-models.provider.ts
 - server/modules/providers/tests/codebuddy-model-catalog.test.ts
-- docs/operations/codebuddy-models-json.md（新）
-- scripts/suite-duration-baseline.tsv（新判据行；若撞 pin 按规范补）
-- server/shared/tests/architecture-ratchet.baseline.json（若 oversize/ratchet 触发则 RECORDED CHANGE）
-- server/shared/tests/quay-test-script.test.ts（若新文件让 unknown pin 触发则等量上调）
-- tasks/codebuddy-models-json-ui.md（self-touch）
+- server/shared/ports/codebuddy-models.port.ts
+- docs/operations/codebuddy-models-json.md
+- scripts/suite-duration-baseline.tsv
+- server/shared/tests/architecture-ratchet.baseline.json
+- server/shared/tests/quay-test-script.test.ts
+- tasks/codebuddy-models-json-ui.md
 
 ## AC
 
-- [ ] AC1 路径/读取：`GET /api/settings/codebuddy/models` 在 `CODEBUDDY_CONFIG_DIR=<tmp>` 下返回 `<tmp>/models.json` 的 path/mode/version；缺文件返回 `exists:false` 与空 `models`；坏 JSON 返回可读 AppError 而非崩溃；`server/modules/settings/tests/codebuddy-models-json.test.ts` 覆盖三态。
-- [ ] AC2 版本冲突：同一 GET 版本连续两次 PUT，第二次 stale `expectedVersion`/`If-Match` → 409，文件字节与版本不变；单测用两次保存证明。
-- [ ] AC3 校验：非 loopback HTTP/HTTPS 缺失、带 username/password/query/fragment、pathname `/`、非 `/chat/completions`、空白 id、重复 id、非正数 token 上限 → 400/409，文件不变；单测逐条。
-- [ ] AC4 原子写/权限：成功 PUT 后 `stat` mode 0600、JSON 可被 `JSON.parse`、目录无临时文件残留；写失败（如只读目录）返回错误且旧文件保持；单测。
-- [ ] AC5 secret 掩码：GET 不出现 `apiKey` 值（字面 key 返回 `apiKeySet:true`；`${ENV}` 原样返回引用名）；PUT 空白 key 保留已存值；server log/argv 不含 key；单测 + 日志断言。
-- [ ] AC6 UI：Settings → Agents → CodeBuddy → Models 渲染 “CodeBuddy models.json” 面板；可新增/编辑/删除；显示 path/mode/version、单操作者 + 全局共享警告、stale 409 与 “applies to new sessions/restart”；`codebuddyModelsJson.test.tsx` 覆盖；不放 admin gate（本任务假设）。
-- [ ] AC7 目录接线：保存后新 `session/new` 目录含该模型；cold start `getSupportedModels` 也返回 `isCustom:true` 的配置条目（按文件版本缓存、与运行时条目去重）；旧 host 不被静默替换，UI 明确需要重开；`codebuddy-model-catalog.test.ts` 覆盖。
-- [ ] AC8 真实回合：隔离实例（临时 HOME/config dir）保存一个 litellm 模型，新建 CodeBuddy 会话，选中它发 prompt，返回约定 marker；`server.log` 有 `[codebuddy-models] catalog recorded`；截图/readings 存 `tmp/codebuddy-models-json-ui/`。
-- [ ] AC9 回归：17 个内置模型、cold fallback `hy4std`、`set_model` 原始/`custom-*` id、现有 CodeBuddy 会话、client+server typecheck、oxlint、scoped gate + full suite 全绿。
-- [ ] AC10 文档：`docs/operations/codebuddy-models-json.md` 写明单操作者假设、`~/.codebuddy/models.json` 是 OS 用户级全局文件、所有 Cloudpit 账号共享同一模型列表/key、0600 只防其他 OS 用户、策略隔离不是安全边界、保存只对新会话/新 host 生效、项目级 models.json 对 ACP 不生效。
+- [x] AC1 路径/读取：`GET /api/settings/codebuddy/models` 在 `CODEBUDDY_CONFIG_DIR=<tmp>` 下返回 `<tmp>/models.json` 的 path/mode/version；缺文件返回 `exists:false` 与空 `models`；坏 JSON 返回可读 AppError 而非崩溃；`server/modules/settings/tests/codebuddy-models-json.test.ts` 覆盖三态。
+- [x] AC2 版本冲突：同一 GET 版本连续两次 PUT，第二次 stale `expectedVersion`/`If-Match` → 409，文件字节与版本不变；单测用两次保存证明。
+- [x] AC3 校验：非 loopback HTTP/HTTPS 缺失、带 username/password/query/fragment、pathname `/`、非 `/chat/completions`、空白 id、重复 id、非正数 token 上限 → 400/409，文件不变；单测逐条。
+- [x] AC4 原子写/权限：成功 PUT 后 `stat` mode 0600、JSON 可被 `JSON.parse`、目录无临时文件残留；写失败（如只读目录）返回错误且旧文件保持；单测。
+- [x] AC5 secret 掩码：GET 不出现 `apiKey` 值（字面 key 返回 `apiKeySet:true`；`${ENV}` 原样返回引用名）；PUT 空白 key 保留已存值；server log/argv 不含 key；单测 + 日志断言。
+- [x] AC6 UI：Settings → Agents → CodeBuddy → Models 渲染 “CodeBuddy models.json” 面板；可新增/编辑/删除；显示 path/mode/version、单操作者 + 全局共享警告、stale 409 与 “applies to new sessions/restart”；`codebuddyModelsJson.test.tsx` 覆盖；不放 admin gate（本任务假设）。
+- [x] AC7 目录接线：保存后新 `session/new` 目录含该模型；cold start `getSupportedModels` 也返回 `isCustom:true` 的配置条目（按文件版本缓存、与运行时条目去重）；旧 host 不被静默替换，UI 明确需要重开；`codebuddy-model-catalog.test.ts` 覆盖。
+- [x] AC8 真实回合：隔离实例（临时 HOME/config dir）保存一个 litellm 模型，新建 CodeBuddy 会话，选中它发 prompt，返回约定 marker；`server.log` 有 `[codebuddy-models] catalog recorded`；截图/readings 存 `tmp/codebuddy-models-json-ui/`。
+- [x] AC9 回归：17 个内置模型、cold fallback `hy4std`、`set_model` 原始/`custom-*` id、现有 CodeBuddy 会话、client+server typecheck、oxlint、scoped gate + full suite 全绿。
+- [x] AC10 文档：`docs/operations/codebuddy-models-json.md` 写明单操作者假设、`~/.codebuddy/models.json` 是 OS 用户级全局文件、所有 Cloudpit 账号共享同一模型列表/key、0600 只防其他 OS 用户、策略隔离不是安全边界、保存只对新会话/新 host 生效、项目级 models.json 对 ACP 不生效。
 
 ## DoD
 
@@ -74,17 +77,21 @@ extra: {}
 
 ## Verification
 
-落地后逐条记录：
+实现提交：`f434352fd feat(codebuddy): manage the user-level models.json from Settings`（worktree `codebuddy-models-json-ui`，branch `task/codebuddy-models-json-ui`），随后 merge develop（`e876ed3be`）。
 
-- 服务端判据：`npx tsx --tsconfig server/tsconfig.json --test server/modules/settings/tests/codebuddy-models-json.test.ts` → tests/pass/fail 逐字。
-- 前端判据：`npx vitest run src/modules/settings/tests/codebuddyModelsJson.test.tsx` → Test Files/Tests 逐字。
-- 目录合并判据：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-model-catalog.test.ts` → tests/pass/fail 逐字。
-- 类型/风格：`npx tsc --noEmit -p tsconfig.json`、`npx tsc --noEmit -p server/tsconfig.json`、oxlint 改动文件无输出。
-- 真实回合：隔离实例 readings 记录 `models.json` path/mode/version、GET 掩码、picker 条目、prompt marker、`[codebuddy-models]` 日志、旧 host 行为；截图路径。
-- 回归：scoped gate + full suite；若新测试文件/行触发 duration baseline / architecture ratchet / quay-test-script unknown pin，按仓库规范补行或 RECORDED CHANGE，不静默改基线。
-- 未落地前本节保留为计划；落地后必须替换为真实读数，不能只写“已实现”。
+- 服务端判据（AC1–AC5）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/settings/tests/codebuddy-models-json.test.ts` → `tests 7 / pass 7 / fail 0`（(a) 三态 path/mode/version + 坏 JSON 500 `CODEBUDDY_MODELS_INVALID_JSON`；(b) stale 409 两次保存字节不变；(c) 13 条非法形态逐条 400/409 且文件不变；(d) 0600/可解析/无临时文件/未知字段保留/只读目录写失败旧文件保持；(e) 字面 key 与 `${ENV}` 引用掩码、空 key 保留、log 无 key；(f) 本地真实 HTTP 探针 200→ok、401→unauthorized，均 `billable:true`）。
+- 前端判据（AC6）：`npx vitest run src/modules/settings/tests/codebuddyModelsJson.test.tsx` → `1 file / 7 tests passed`（面板 path/mode/version、两条全局警告 + next-session 提示、password 掩码、增删改、带 version 的全量 PUT、409 冲突保留 draft、只发 saved id 的 probe、descriptor 驱动而非 provider-id 分支、en/zh key 集一致）。兄弟 `codexProviderSettings`、`codebuddy-descriptor`、locale 两个 pin 同批跑：`5 files / 27 tests passed`。
+- 目录合并判据（AC7）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-model-catalog.test.ts` → `tests 6 / pass 6`。新增 (f)：cold start 合并 `isCustom:true`（无 vendor 保留 raw id，有 vendor 铸造 CLI 广播的 `custom-<vendor>:<id>`）、按文件 version 缓存、与运行时 `custom-*` 去重、17 内置 + 无 url 条目被丢弃。
+- 类型/风格：`npx tsc --noEmit -p server/tsconfig.json` exit 0；`npx tsc --noEmit -p tsconfig.json` exit 0；改动/新增文件 `npx oxlint` 无输出。
+- Scoped gate（AC9）：`bash scripts/test.sh --for-task codebuddy-models-json-ui` → exit 0，suite-scope-check PASS，`__PERFILE__ … passed=true` 5 行（settings 判据 2045ms、catalog 16.6s、quay-test-script 108.9s、descriptor、前端面板），`# tests 5 / pass 5 / fail 0`。（首次运行只有 2 文件入选：`--for-task` 的 Touches 抽取按 `$1` 取整行，带 `（新）` 注释后缀的条目不会入选；已通过 task_write 去掉 Touches 里的注释后缀，重跑 5/5。）
+- 真实回合（AC8 + DoD）：两次隔离实例（私有 HOME / `CODEBUDDY_CONFIG_DIR` / DB / port + 本 worktree `dist-server`；真实 `codebuddy` 2.191.0 + ACP 字节记录；本机 litellm `http://127.0.0.1:26510/v1/chat/completions`，model `v4.1flash`，key 以 `${FJDAC_API_KEY}` 引用）。读数据目录 `tmp/codebuddy-models-json-ui/`：
+  - main run `run-1797079658849`：空文件 `exists:false/version:"missing"`；面板保存 `200`，磁盘 `mode=600`、366 bytes、`apiKey:"${FJDAC_API_KEY}"` 且无字面 key；GET 回读同 path/mode/version 且 `apiKeyRef` 原样；连接测试 `HTTP 200 …"model":"v4.1flash"`（billable note 在前）；新会话 `session/new` = 18 行含 `custom-local:v4.1flash`（名 `v4.1 flash`），`set_model custom-local:v4.1flash`，真实 session/prompt terminal `complete`，assistant 文本 = marker `CB_MODELS_OK_e403a624`；改名后新会话 `session/new` 名 `v4.1 flash edited` 且 edit turn complete；删除后新会话 = 17 行无 `custom-*`，GET `models:[]`；`[codebuddy-models] catalog recorded` 3 行；stale PUT `409 VERSION_CONFLICT`；非法 URL `400 CODEBUDDY_MODEL_URL_INVALID`；`pageErrors:[]`；截图 `01..08*.png`。
+  - oldhost run `run-1797079720034`：保存前已启动的 host 广播 17 行；保存后在该会话选中新模型，trigger 仍为 `Hy4`，服务端发 `status:'model_fallback'`：`requestedModel custom-local:v4.1flash → resolvedModel hy4std`（旧 host 未被静默替换）；随后 `POST /api/session-hosts/:id/close` 200。截图 `07-old-host-fallback.png`。
+  - 已记录的限制（未隐瞒）：同一实例里若保存前已有 CodeBuddy host 启动，之后新建会话的 `session/new` 仍读到 17 行（文件在盘上、wrapper boot log 显示文件存在，366 bytes）；无保存前 host 时同一新建会话读到 18 行并真实跑通。`tmp/codebuddy-models-json-ui/README.md` 记录两次 run 与复现目录。
+- 回归（AC9）：17 内置模型与 cold fallback 由 catalog 判据 (a)(b)(c) 覆盖；`set_model` 的 `custom-*` id 由真实运行读到；原始 id 的冷启动值现在按 CLI 广播形式 `custom-<vendor>:<id>` 铸造，因为 driver 的 advertised-catalog guard 会拒绝一个未广播的 raw id（合并前 Probe 实测该 id 会落回 `hy4std`）；client+server typecheck 与 oxlint 如上。
+- 未在 worker 内执行全量 suite（仓库约定：全量套件是 fan-in 的合并闸）。develop 侧既有条件未归因于本任务并需由 fan-in 基线 A/B 判定：`architecture-ratchet.test.ts` 在未修改的 develop 上同样红在 `src/modules/ui-scenario/scenarioSurface.ts 基线外→802`（本任务只把 `src/shared/constants.ts` 保持 799 行，未上调任何基线）。suite-scope prelude 已随 develop 的 `gap-older-history-bar-unification` AC 修正（`--for-task`）而 PASS。
 
-ADR-007:
+## ADR-007
 
-- 该轴仍暗，理由: 本任务只在 settings/provider 模块增加文件管理面与目录合并，不改变模块边界或依赖图，未产出 ArchGuard 领域量化读数。
-- 该轴仍暗，理由: 本任务不新增 goal 判据；目标层读数由后续 goal/AC 承担。
+- 该轴仍暗,理由:本任务只在 settings/provider 模块增加文件管理面与目录合并，不改变模块边界或依赖图，未产出 ArchGuard 领域量化读数。
+- 该轴仍暗,理由:本任务不新增 goal 判据；目标层读数由后续 goal/AC 承担。

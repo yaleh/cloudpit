@@ -4,10 +4,19 @@
  * ArchGuard writes each artifact file atomically, but the run as a whole is NOT
  * atomic across scopes: a later scope can fail after earlier ones were written, and
  * the manifest is written last. So the child always runs into
- * `.archguard/refresh/<jobId>`; only on exit 0 is the staged `query` directory
- * renamed over the live one (old `query` moved aside first, restored if the second
- * rename fails). A failed or timed-out run therefore leaves the live
+ * `<projectRoot>/.archguard-staging-<jobId>`; only on exit 0 is the staged `query`
+ * directory renamed over the live one (old `query` moved aside first, restored if
+ * the second rename fails). A failed or timed-out run therefore leaves the live
  * `.archguard/query` byte-for-byte untouched.
+ *
+ * WHY THE STAGING DIRECTORY IS A FIRST-LEVEL DIRECTORY. ArchGuard derives the
+ * project root it stamps on each manifest scope from the PARENT of `--work-dir`
+ * (`path.dirname(path.resolve(workDir))`). A nested `<project>/.archguard/refresh/
+ * <jobId>` therefore makes the project root `<project>/.archguard/refresh`, so every
+ * real source (`<project>/src`, `<project>/server`, …) is flagged
+ * `outsideProjectRoot: true`, and the server's hygiene rule 4 discards all scopes.
+ * Keeping the staging directory beside `.archguard` makes `dirname(workDir)` the
+ * project root again.
  *
  * Auxiliary query products (`git-history`, `shape-smells`, …) are carried from the
  * old directory into the new one so the swap does not delete artifacts this refresh
@@ -38,7 +47,12 @@ export type RefreshPublishFs = Pick<
  * Consumers: `refreshJob.ts` only (the exit-0 arm of the child's `close` handler).
  */
 export type RefreshPublisher = {
-  /** The directory the CLI writes into; `no-preserve` deliberately points at the live `.archguard`. */
+  /**
+   * The directory the CLI writes into; `no-preserve` deliberately points at the live
+   * `.archguard`. Otherwise it is `<projectPath>/.archguard-staging-<jobId>`, whose
+   * parent is the project root — the invariant ArchGuard's project-root derivation
+   * depends on.
+   */
   stagingDir(projectPath: string, jobId: string, defect: ArchitectureRefreshDefect): string;
   /** Recreate the staging directory before a run (no-op for `no-preserve`). */
   prepareStaging(workDir: string, defect: ArchitectureRefreshDefect): Promise<void>;
@@ -206,9 +220,12 @@ export function createRefreshPublisher(options: { fsImpl?: RefreshPublishFs } = 
     stagingDir(projectPath: string, jobId: string, defect: ArchitectureRefreshDefect): string {
       // `no-preserve` deliberately removes the staging directory: the CLI writes the
       // live analysis, which is the defect the control arm measures.
+      // Otherwise the staging directory is a FIRST-LEVEL directory beside `.archguard`,
+      // never a nested one: ArchGuard derives the project root from its parent (see
+      // the module header), and a nested path would mark every real source outside it.
       return defect === 'no-preserve'
         ? path.join(projectPath, '.archguard')
-        : path.join(projectPath, '.archguard', 'refresh', jobId);
+        : path.join(projectPath, `.archguard-staging-${jobId}`);
     },
 
     async prepareStaging(workDir: string, defect: ArchitectureRefreshDefect): Promise<void> {

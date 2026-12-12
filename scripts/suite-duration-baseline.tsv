@@ -623,3 +623,7 @@
 # (acp-capability-truth-drift, added 2026-12-12: a new mechanical guard; the file is new,
 # so no green ledger round contains it yet). 1 ms keeps it out of the top-8 slowest probe.
 1	server/modules/providers/tests/provider-capability-truth-drift.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/settings/tests/codebuddy-models-json.test.ts
+# (codebuddy-models-json-ui, added 2026-12-12: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/settings/tests/codebuddy-models-json.test.ts

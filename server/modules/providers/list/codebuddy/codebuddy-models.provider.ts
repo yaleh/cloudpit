@@ -1,4 +1,8 @@
 import type { IProviderModels } from '@/shared/interfaces.js';
+import {
+  readCodebuddyModelsPort,
+  type CodebuddyModelsCatalogReading,
+} from '@/shared/ports/codebuddy-models.port.js';
 import type {
   AnyRecord,
   ProviderCurrentActiveModel,
@@ -56,9 +60,15 @@ const readContextWindow = (meta: AnyRecord | undefined): number | undefined => {
  * merely not asked yet). The recorded runtime list replaces that row as soon as
  * it exists.
  *
- * There is intentionally no user-defined model write path: §6 measured
- * `supportsCustomModels:false` because the catalog is CodeBuddy's own and
- * `session/set_model` echoes an arbitrary id without accepting it.
+ * There is intentionally no user-defined model write path THROUGH THIS FACET: §6
+ * measured `supportsCustomModels:false` because the generic model library's rows
+ * are Cloudpit's own, and `session/set_model` echoes an arbitrary id without
+ * accepting it. CodeBuddy's OWN user-level `models.json` is a different mechanism
+ * (managed by the Settings panel, `server/modules/settings/codebuddy-models.*`):
+ * the CLI reads that file itself and advertises the entries as `custom-*` rows on
+ * the next `session/new`. This facet DOES offer those configured entries at cold
+ * start (through the installed port) so the picker is not empty before the first
+ * reply; a configured entry is merged with the runtime list and marked `isCustom`.
  */
 export class CodebuddyProviderModels implements IProviderModels {
   private availableModels: CodebuddyAvailableModel[] = [];
@@ -67,6 +77,9 @@ export class CodebuddyProviderModels implements IProviderModels {
 
   /** How many times the runtime has reported a catalog to this facet. */
   private recordCalls = 0;
+
+  /** The last configured-model reading, cached by the file's content version. */
+  private configuredReading: CodebuddyModelsCatalogReading | null = null;
 
   /**
    * Records the `session/new` `models` object (or the `availableModels` array
@@ -116,6 +129,31 @@ export class CodebuddyProviderModels implements IProviderModels {
   clear(): void {
     this.availableModels = [];
     this.currentModelId = CODEBUDDY_DEFAULT_MODEL;
+    this.configuredReading = null;
+  }
+
+  /**
+   * Reads the installed configured-model port. The port is resolved at CALL time
+   * (never at module load, where the composition root may not have installed it
+   * yet) and its answer is cached by the file's content version, so the picker
+   * re-reads the file only when a save changed it.
+   */
+  private readConfiguredModels(): CodebuddyModelsCatalogReading {
+    const port = readCodebuddyModelsPort();
+    if (port === null) {
+      return { version: 'none', models: [] };
+    }
+    let reading: CodebuddyModelsCatalogReading;
+    try {
+      reading = port.read();
+    } catch {
+      return { version: 'unreadable', models: [] };
+    }
+    if (this.configuredReading !== null && this.configuredReading.version === reading.version) {
+      return this.configuredReading;
+    }
+    this.configuredReading = reading;
+    return reading;
   }
 
   /** The runtime catalog as recorded; exposed for tests and the M2 driver. */
@@ -128,26 +166,49 @@ export class CodebuddyProviderModels implements IProviderModels {
     // ONE measured default row. The fallback is not a second catalog: it names
     // exactly the model the composer already shows before the first turn, so
     // the gateway can select it. A recorded list replaces it whole.
+    const runtimeOptions: ProviderModelOption[] = this.availableModels.map((model) => {
+      const effortValues = readEffortOptions(model.meta);
+      return {
+        value: model.modelId,
+        label: model.name,
+        ...(model.description ? { description: model.description } : {}),
+        ...(readContextWindow(model.meta) !== undefined
+          ? { contextWindow: readContextWindow(model.meta) }
+          : {}),
+        ...(effortValues.length > 0
+          ? { effort: { values: effortValues.map((value) => ({ value })) } }
+          : {}),
+      };
+    });
+
+    // The user-level `models.json` entries, offered at cold start and deduped
+    // against the runtime list. The runtime advertises a configured entry as
+    // `custom-<vendor>:<id>`; the facet MINTS that same form, because the resident
+    // driver only forwards a `session/set_model` whose id is on the live advertised
+    // catalog. A raw id would be refused and the turn would fall back silently.
+    const configuredId = (model: { id: string; vendor?: string | null }): string =>
+      model.vendor ? `custom-${model.vendor}:${model.id}` : model.id;
+    const runtimeIds = new Set(this.availableModels.map((model) => model.modelId));
+    const configuredOptions: ProviderModelOption[] = this.readConfiguredModels().models
+      .filter((model) => !runtimeIds.has(configuredId(model)))
+      .filter((model) => !runtimeIds.has(model.id))
+      .filter((model) => ![...runtimeIds].some((runtimeId) => runtimeId.endsWith(`:${model.id}`)))
+      .filter((model) => model.url.trim() !== '')
+      .map((model) => ({
+        value: configuredId(model),
+        label: model.name.trim() === '' ? model.id : model.name,
+        description: `Custom model from CodeBuddy models.json (${model.id} → ${model.url})`,
+        isCustom: true,
+        ...(model.maxInputTokens !== undefined ? { contextWindow: model.maxInputTokens } : {}),
+      }));
+
     const options: ProviderModelOption[] = this.availableModels.length > 0
-      ? this.availableModels.map((model) => {
-          const effortValues = readEffortOptions(model.meta);
-          return {
-            value: model.modelId,
-            label: model.name,
-            ...(model.description ? { description: model.description } : {}),
-            ...(readContextWindow(model.meta) !== undefined
-              ? { contextWindow: readContextWindow(model.meta) }
-              : {}),
-            ...(effortValues.length > 0
-              ? { effort: { values: effortValues.map((value) => ({ value })) } }
-              : {}),
-          };
-        })
+      ? [...runtimeOptions, ...configuredOptions]
       : [{
           value: CODEBUDDY_DEFAULT_MODEL,
           label: 'Hy4',
           description: 'Static fallback: the measured default model until a live session/new reports the catalog.',
-        }];
+        }, ...configuredOptions];
 
     return {
       OPTIONS: options,

@@ -53,6 +53,50 @@ test('an unknown resident-address expectation fails closed', () => {
 });
 
 /**
+ * The new-session ready sentence's expectations.
+ *
+ * The negative arm is the load-bearing one: the defect these keys exist for is a template that
+ * declared `{{provider}}` while no call site supplied it, which i18next (`escapeValue: false`)
+ * renders verbatim. The `{{provider}}` fixture below is that exact sentence, so the run cannot
+ * pass on a page that merely drew a paragraph in the right place.
+ */
+test('ready-prompt expectations read the rendered sentence and demand no placeholder', () => {
+  const interpolated = {
+    readyPrompt: {
+      present: true,
+      text: 'Ready to use Antigravity with v4.1flash. Start typing your message below.',
+    },
+  };
+  assert.deepEqual(expectationFailures({
+    readyPromptPresent: true,
+    readyPromptIncludes: ['Antigravity', 'v4.1flash'],
+    readyPromptLeavesNoPlaceholder: true,
+  }, interpolated), []);
+});
+
+test('ready-prompt expectations fail a sentence that kept its placeholder or named nothing', () => {
+  // The shipped defect, verbatim: the provider variable was never supplied.
+  const broken = {
+    readyPrompt: { present: true, text: 'Ready to use {{provider}} with v4.1flash. Start typing your message below.' },
+  };
+  assert.deepEqual(expectationFailures({
+    readyPromptPresent: true,
+    readyPromptIncludes: ['Antigravity', 'v4.1flash'],
+    readyPromptLeavesNoPlaceholder: true,
+  }, broken), [
+    'readyPromptIncludes: expected ["Antigravity","v4.1flash"], read "Ready to use {{provider}} with v4.1flash. Start typing your message below."',
+    'readyPromptLeavesNoPlaceholder: expected true, read "Ready to use {{provider}} with v4.1flash. Start typing your message below."',
+  ]);
+});
+
+test('ready-prompt expectations treat an absent card as absent, never as a passing sentence', () => {
+  // A session or cockpit page draws no card; `present: false` must fail a scenario that expects it.
+  assert.deepEqual(expectationFailures({ readyPromptPresent: true }, { readyPrompt: { present: false, text: '' } }), [
+    'readyPromptPresent: expected true, read false',
+  ]);
+});
+
+/**
  * The new-session provider-picker expectations.
  *
  * They read the picker's own `providerGroups` / `providerGroupModels` / `selected*` fields. The
