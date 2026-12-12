@@ -9,7 +9,8 @@ labels:
   - codebuddy
 parent: null
 children: []
-extra: {}
+extra:
+  schema: execution
 ---
 ## Proposal
 
