@@ -2,7 +2,7 @@
 id: gap-agy-edit-fork-projection
 title: "agy edit-and-resend Phase 2: fork at the previous turn with atomic
   rebind and read-side transcript projection"
-status: todo
+status: ready
 labels:
   - gap
   - agy
