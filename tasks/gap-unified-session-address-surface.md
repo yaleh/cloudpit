@@ -51,7 +51,8 @@ extra:
 - AC8：`npx vitest run src/modules/i18n/tests/localeDuplicateKeys.test.ts src/modules/diagnostics/tests/i18nLogDrawerCompleteness.test.ts` → 6 pass / 0 fail；12 个 locale 均补齐 address/copy/copied/unavailable/diagnostics 文案，en 与 zh-CN 的 agy 专用主按钮键已删除。
 - AC9：`node scripts/ui-scenario.mjs scripts/scenarios/session-address-copy.json --base-url http://127.0.0.1:5199 --auth-token <isolated-token> --project claudecodeui --session "<agy resident session>" --skip-project-sync 1 --out tmp/ui-scenarios/session-address-copy` → exit 0，`ok:true`，5/5 步，5 张 checkpoint PNG。隔离实例（`scripts/isolated-instance.sh`）运行本 worktree 的 `dist-server`，dev-only semantic surface 由 Vite dev server（`SERVER_PORT` 指向隔离端口）提供；`--skip-project-sync` 是 report 里声明的本地注入（`projectSync.used=true`），只跳过 providers 全量同步，项目/会话行仍是服务端读数。agy 的顶部 popup、复制、诊断展开、侧栏复制同值均在真实页面完成。
 - DoD 限制：隔离实例里只为 agy 启动了真实 resident host（brain 目录 + live ACP 进程）；Claude/Codex 的 live resident seat 需要真实 provider 回合，本环境未启动，因此三 Provider 的页面级真实投递只完成 agy，Claude/Codex 由上述组件判据与 Codex 协议级 bridge 判据覆盖。
-- 该轴仍暗,理由:本任务交付会话地址投影与前端统一，未产生可比较的 L_D/L_G 架构分层读数。
+
+该轴仍暗,理由:本任务交付会话地址投影与前端统一，未产生可比较的 L_D/L_G 架构分层读数。
 
 ## Touches
 
