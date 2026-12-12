@@ -31,17 +31,30 @@ goal_ac: AC-177
 ## Touches
 - server/modules/providers/provider.registry.ts
 - e2e/resident-ui-layout.spec.ts
+- e2e/resident-status-bar.spec.ts
 - tasks/gap-debug-agent-session-address-facet.md
 
 ## AC
-- [ ] 判据命令在交付树上 exit 0：`npx playwright test e2e/resident-ui-layout.spec.ts -g "close is reachable"`。日志须同时给出 `popover.address="peer-resident-ui-layout"`、`snapshot.peerName="peer-resident-ui-layout"`、780x493 下 `hit.isClose=true`、假形态 `falsifier.hit.isClose=false` 且 hit 名含 `data-e2e-falsifier="cover"`、移除后 `uncovered.isClose=true`、1440x900 下 `wide.isClose=true`、关闭后 `host.state.after=closed` 与 `liveHost.after=absent`。
-- [ ] 同树跑同一机制的兄弟判据 exit 0：`npx playwright test e2e/resident-status-bar.spec.ts -g "reports the address"`（证明修的是 provider facet，不是给单条测试换锚）。
-- [ ] 负控制（因果性）：把注册处的 `sessionAddress` 临时去掉后重跑 AC1 的命令，必须以非 0 退出，且红在 `the popover must show the address the listing publishes`、Received `"—"`；恢复后 AC1 重新 exit 0。
-- [ ] `npm run typecheck` exit 0。
-- [ ] `jq '.oversizeFiles["server/modules/debug-agent/debug-agent.provider.ts"]' server/shared/tests/architecture-ratchet.baseline.json` 仍为 `912`，且 `git diff --numstat -- server/modules/debug-agent/debug-agent.provider.ts` 为空（该文件零增行）。
+- [x] 判据命令在交付树上 exit 0：`npx playwright test e2e/resident-ui-layout.spec.ts -g "close is reachable"`。日志须同时给出 `popover.address="peer-resident-ui-layout"`、`snapshot.peerName="peer-resident-ui-layout"`、780x493 下 `hit.isClose=true`、假形态 `falsifier.hit.isClose=false` 且 hit 名含 `data-e2e-falsifier="cover"`、移除后 `uncovered.isClose=true`、1440x900 下 `wide.isClose=true`、关闭后 `host.state.after=closed` 与 `liveHost.after=absent`。
+- [x] 同树跑同一机制的兄弟判据 exit 0：`npx playwright test e2e/resident-status-bar.spec.ts -g "reports the address"`（证明修的是 provider facet，不是给单条测试换锚）。
+- [x] 负控制（因果性）：把注册处的 `sessionAddress` 临时去掉后重跑 AC1 的命令，必须以非 0 退出，且红在 `the popover must show the address the listing publishes`、Received `"—"`；恢复后 AC1 重新 exit 0。
+- [x] `npm run typecheck` exit 0。
+- [x] `jq '.oversizeFiles["server/modules/debug-agent/debug-agent.provider.ts"]' server/shared/tests/architecture-ratchet.baseline.json` 仍为 `912`，且 `git diff --numstat -- server/modules/debug-agent/debug-agent.provider.ts` 为空（该文件零增行）。
 
 ## DoD
 - 统一地址面在出厂组合根上真的覆盖运行时注册的 `debug` 替身：交付树上 `GET /api/session-hosts` 的 debug binding 返回 `address.available=true`、`address.value` 等于场景 identity 的 peer name，常驻弹层显示同一个值而不是「—」。
 - AC-177 判据命令在交付树整条绿（含窄视口命中、假形态翻红、移除恢复、宽视口正控制、真实点击后宿主读回 `closed`/`user` 且不再是 live host），兄弟 `resident-status-bar` 地址判据同时绿。
 - 负控制（移除 facet → 同一读数红在地址断言）已实跑并记录；typecheck 绿；`debug-agent.provider.ts` 仍为 912 行、基线未动。
 - 任务以顶层 `goal_ac: AC-177` 落库，Touches 与 `tasks/<id>.md` 自触达齐全，提交只含本条任务文件与实现改动。
+
+## 验证记录（2026-12-13，worktree `task/gap-debug-agent-session-address-facet`）
+
+- AC1：`npx playwright test e2e/resident-ui-layout.spec.ts -g "close is reachable"` exit 0；日志 `popover.address="peer-resident-ui-layout"`、`snapshot.peerName="peer-resident-ui-layout"`、`viewport=780x493 … hit.isClose=true`、`falsifier.hit.element=div data-e2e-falsifier="cover" falsifier.hit.isClose=false`、`uncovered.isClose=true`、`viewport=1440x900 … hit.isClose=true`、`host.state.after=closed`、`closeReason.after=user`、`liveHost.after=absent`、`elapsed=13106ms`。
+- AC2：`npx playwright test e2e/resident-status-bar.spec.ts -g "reports the address"` exit 0；`panel.address="peer-resident-status-bar" snapshot.peerName="peer-resident-status-bar" equal=true`。
+- AC3：临时移除注册处 `sessionAddress` 后 AC1 exit 1，红在 `the popover must show the address the listing publishes`（Expected `"peer-resident-ui-layout"`，Received `"—"`）；恢复后 AC1 重新 exit 0。
+- AC4：`npm run typecheck` exit 0。
+- AC5：`jq '.oversizeFiles["server/modules/debug-agent/debug-agent.provider.ts"]' server/shared/tests/architecture-ratchet.baseline.json` = 912；`git diff --numstat -- server/modules/debug-agent/debug-agent.provider.ts` 为空。
+- 偏差说明：统一地址面之后，不可用地址在弹层渲染为非空的 `—`，原兄弟判据的 `not.toBeEmpty` 会在该占位符上立即通过，从而在 identity 步的 `hosts_changed` 帧落地前读到 `—`（实测连续两次 exit 1）。交付树把该等待改为「弹层文本与 listing 的 peerName 一致」的有界轮询（`expect.poll`，10s）；锚点 `[data-resident-address]` 与期望值 `peerName` 均未改动，且无 facet 时该等待会超时转红，故它仍能证伪本缺陷。因此 Touches 增补 `e2e/resident-status-bar.spec.ts`。
+
+## ADR-007 轴记录
+该轴仍暗,理由:本轮只在既有组合根注入 claude 的地址 facet 并修正 e2e 等待，未新增模块、依赖边或分层
