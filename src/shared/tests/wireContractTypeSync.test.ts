@@ -92,6 +92,45 @@ const readObjectKeysFromSource = (source: string, typeName: string): string[] =>
   return [...new Set(keys)].sort();
 };
 
+/** Reads the top-level keys of the object literal `createNormalizedMessage` is handed inside a named function. */
+const readNormalizedFrameKeys = (source: string, functionName: string): string[] => {
+  const declaration = new RegExp(`export function ${functionName}\\(`).exec(source);
+  assert.ok(declaration, `${functionName} must be an exported function`);
+  const call = source.indexOf('createNormalizedMessage(', declaration.index);
+  assert.ok(call >= 0, `${functionName} must build a normalized frame`);
+  const open = source.indexOf('{', call);
+  assert.ok(open >= 0, `${functionName} must pass an object literal to createNormalizedMessage`);
+  const body = readBalancedBraces(source, open);
+  const keys: string[] = [];
+  let depth = 0;
+  for (const line of body.split('\n')) {
+    if (depth === 0) {
+      const member = /^\s*([A-Za-z_$][\w$]*)\s*:/.exec(line);
+      if (member) keys.push(member[1]);
+    }
+    for (const char of line) {
+      if (char === '{') depth += 1;
+      else if (char === '}') depth -= 1;
+    }
+  }
+  assert.ok(keys.length > 0, `${functionName} must name at least one frame field`);
+  return [...new Set(keys)].sort();
+};
+
+/**
+ * Reads the `msg.<field>` names a client handler consumes between two source
+ * markers, plus facts the branch reads through a derived local (e.g.
+ * `sessionId`, captured once into `sid` at the top of the handler).
+ */
+const readClientFrameFields = (source: string, startMarker: string, endMarker: string, derived: string[] = []): string[] => {
+  const start = source.indexOf(startMarker);
+  assert.ok(start >= 0, `the client handler must contain ${startMarker}`);
+  const end = source.indexOf(endMarker, start);
+  assert.ok(end > start, `the client handler must contain ${endMarker} after ${startMarker}`);
+  const fields = [...source.slice(start, end).matchAll(/\bmsg\.([A-Za-z_$][\w$]*)/g)].map((match) => match[1]);
+  return [...new Set([...fields, ...derived])].sort();
+};
+
 // A directory path means "the whole split types vocabulary": `server/shared/types.ts` is a
 // re-export barrel since gap-routine-architecture-analysis-server-shared-god-package, and the
 // hand-copied wire shapes are authored under `server/shared/types/`. Concatenating every
@@ -423,6 +462,77 @@ describe('wire contract type sync', () => {
     const mutated = clientSource.replace('modeSource?: string | null;', 'modeOrigin?: string | null;');
     assert.notEqual(mutated, clientSource, 'the field rename must apply to the copy');
     assert.equal(field.test(mutated), false, 'a renamed field on one end must fail the check');
+  });
+
+  it('(c4) the codebuddy permission_mode frame and the client handler name the same fields', () => {
+    // The `permission_mode` status frame is hand-mirrored: the CodeBuddy host
+    // builds it with `createCodebuddyPermissionModeFrame`, and the browser reads
+    // it in `useChatRealtimeHandlers`. A field renamed on either end leaves the
+    // other reading an absent property and the mismatch notice silently stops
+    // firing, so both sides are read here and compared. (New row, not a reuse:
+    // the frame has no named object type for the generic readers above.)
+    const serverSource = readFile(
+      path.join(repoRoot, 'server', 'modules', 'providers', 'list', 'codebuddy', 'acp', 'codebuddy-acp-normalize.ts'),
+    );
+    const serverFields = readNormalizedFrameKeys(serverSource, 'createCodebuddyPermissionModeFrame');
+    assert.deepEqual(
+      serverFields,
+      ['kind', 'modeId', 'permissionMode', 'provider', 'sessionId', 'status'],
+      'the producer must emit the shared status-frame shape',
+    );
+
+    const clientSource = readFile(
+      path.join(repoRoot, 'src', 'modules', 'chat-session', 'hooks', 'useChatRealtimeHandlers.ts'),
+    );
+    const clientFields = readClientFrameFields(
+      clientSource,
+      "msg.status === 'permission_mode'",
+      "if (msg.text === 'token_budget'",
+      // `msg.sessionId` is read once into `sid` above the switch, then compared here.
+      ['sessionId'],
+    );
+    assert.deepEqual(
+      clientFields,
+      ['modeId', 'permissionMode', 'sessionId', 'status'],
+      'the handler must consume exactly these four frame facts',
+    );
+
+    // Either end renaming a consumed field is the drift this row catches.
+    for (const field of clientFields) {
+      assert.ok(
+        serverFields.includes(field),
+        `the frame must still carry the field the client reads: ${field}`,
+      );
+    }
+
+    // False-form: a rename on the server end is detected.
+    const serverMutated = serverSource.replace(
+      'permissionMode: options.permissionMode,',
+      'appMode: options.permissionMode,',
+    );
+    assert.notEqual(serverMutated, serverSource, 'the server rename must apply to the copy');
+    assert.notDeepEqual(
+      readNormalizedFrameKeys(serverMutated, 'createCodebuddyPermissionModeFrame'),
+      serverFields,
+      'a field renamed on the server end must fail the comparison',
+    );
+
+    // False-form: a rename on the client end is detected.
+    const clientMutated = clientSource.replace(
+      'permissionMode: msg.permissionMode,',
+      'permissionMode: msg.appMode,',
+    );
+    assert.notEqual(clientMutated, clientSource, 'the client rename must apply to the copy');
+    assert.notDeepEqual(
+      readClientFrameFields(
+        clientMutated,
+        "msg.status === 'permission_mode'",
+        "if (msg.text === 'token_budget'",
+        ['sessionId'],
+      ),
+      clientFields,
+      'a field renamed on the client end must fail the comparison',
+    );
   });
 
   it('false-form: a mutated in-memory copy is detected for a union member and an object field', () => {
