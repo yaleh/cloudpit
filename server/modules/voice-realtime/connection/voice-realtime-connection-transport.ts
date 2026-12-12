@@ -15,7 +15,7 @@ import { describeUplinkVadBackend, readUplinkVadBackend } from '../transport/voi
 import type { UplinkVadClassifier } from '../transport/voice-realtime-uplink-vad.js';
 import { SPEAKER_WINDOW_MS, SPEAKER_WINDOW_SAMPLE_RATE, describeSpeakerShadowSummary } from '../core/voice-realtime-speaker-seam.js';
 import { createUpstreamPool } from '../core/voice-realtime-upstream-pool.js';
-import type { VoiceRealtimeConnection } from './voice-realtime-ws-proxy.service.js';
+import type { VoiceRealtimeConnection } from './voice-realtime-connection.js';
 
 
 

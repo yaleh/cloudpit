@@ -30,7 +30,7 @@ import { createSpeakerWindowAccumulator } from '../core/voice-realtime-speaker-s
 import type { SpeakerWindowAccumulator } from '../core/voice-realtime-speaker-seam.js';
 import { createDefaultVoiceRealtimeTrunkSteps } from './trunk/voice-realtime-trunk-step-handlers.js';
 import type { VoiceRealtimeTrunkPayloads, VoiceRealtimeTrunkTiming } from './trunk/voice-realtime-trunk-steps.js';
-import type { VoiceRealtimeConnection } from './voice-realtime-ws-proxy.service.js';
+import type { VoiceRealtimeConnection } from './voice-realtime-connection.js';
 
 
 
