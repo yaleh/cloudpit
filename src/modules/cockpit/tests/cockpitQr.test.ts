@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { encodeQr, QR_BLOCK_LAYOUT, reedSolomonRemainder } from '@/modules/cockpit/cockpitQr';
-import type { QrMatrix } from '@/modules/cockpit/cockpitQr';
+import { encodeQr, QR_BLOCK_LAYOUT, reedSolomonRemainder } from '@/modules/cockpit/contract/cockpitQr';
+import type { QrMatrix } from '@/modules/cockpit/contract/cockpitQr';
 
 /**
  * The QR encoder's verification. The symbol this file checks is the one the desktop cockpit

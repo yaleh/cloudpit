@@ -35,6 +35,18 @@
  * Missing real store => hard failure, never `skip`: the criterion is worthless if it silently
  * passes where the data it claims to measure does not exist.
  */
+/*
+ * Failure signature → root cause (gap-ac102-criterion-green-after-ripgrep-binary-repair):
+ * a first stderr line of `__REALDATA_FAIL__ spawn .../node_modules/@vscode/ripgrep/bin/rg
+ * ENOENT` is NOT a filter regression. The title-search read path shells out to the shared
+ * `@vscode/ripgrep` binary, which is produced by that package's postinstall download; a
+ * reinstall that skipped scripts leaves `bin/rg` missing and every search spawn fails with
+ * ENOENT. Check `test -x node_modules/@vscode/ripgrep/bin/rg`, then restore it with
+ * `npm rebuild @vscode/ripgrep` (offline fallback: copy a usable `rg` into
+ * `node_modules/@vscode/ripgrep/bin/rg` and `chmod 755`). The binary restore / e2e self-heal
+ * and the named spawn error are owned by gap-ac207-search-ripgrep-binary-missing; this
+ * criterion only consumes the repaired binary and its assertion contract is unchanged.
+ */
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import fs from 'node:fs';

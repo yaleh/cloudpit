@@ -18,7 +18,10 @@
     "claude": "Claude",
     "cursor": "Cursor",
     "codex": "Codex",
-    "debug": "Debug Agent"
+    "debug": "Debug Agent",
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy",
+    "dsh": "DeepSeek"
   },
   "tools": {
     "settings": "Araç Ayarları",
@@ -85,7 +88,9 @@
       "auto": "Auto Mode",
       "acceptEdits": "Düzenlemeleri Kabul Et",
       "bypassPermissions": "İzinleri Atla",
-      "plan": "Plan Modu"
+      "plan": "Plan Modu",
+      "dontAsk": "Sorma",
+      "fullAccess": "Tam erişim"
     },
     "descriptions": {
       "default": "Sadece güvenilir komutlar (ls, cat, grep, git status, vb.) otomatik çalışır. Diğer komutlar atlanır. Çalışma alanına yazabilir.",
@@ -142,9 +147,28 @@
     "suggestions": {
       "suggest": "Öner",
       "suggesting": "Öneriliyor…",
+      "suggestFailed": "Öneri başarısız",
       "suggestHint": "Konuşmaya göre yanıt öner",
       "suggestForSelection": "Seçimden öner",
-      "quoteChip": "Alıntı: {{text}}"
+      "quoteChip": "Alıntı: {{text}}",
+      "failure": {
+        "title": "Yanıt önerileri kullanılamıyor",
+        "misconfigured": "Yanıt önerileri açık ancak zorunlu bir ayar eksik",
+        "upstream": "Öneri hizmeti bir hata döndürdü ({{status}})",
+        "rateLimited": "Çok fazla öneri isteği — bir dakika içinde tekrar deneyin",
+        "circuitOpen": "Yanıt önerileri tekrarlanan hatalardan sonra duraklatıldı",
+        "network": "Öneri hizmetine ulaşılamadı",
+        "unknown": "Yanıt önerileri oluşturulamadı",
+        "retry": "Tekrar dene",
+        "dismiss": "Şimdilik yoksay",
+        "close": "Kapat",
+        "fieldCode": "Kod",
+        "fieldStatus": "Üst kaynak durumu",
+        "fieldTime": "Saat",
+        "fieldModel": "Model",
+        "fieldRequestId": "İstek kimliği",
+        "fieldAttempts": "Ardışık hatalar"
+      }
     },
     "placeholder": "Komutlar için /, dosyalar için @ yaz ya da {{provider}}'a her şeyi sor...",
     "placeholderDefault": "Mesajını yaz...",
@@ -169,6 +193,14 @@
       "willSend": "Bu işlem bittiğinde gönderilecek",
       "edit": "Kuyruktaki mesajı düzenle",
       "delete": "Kuyruktaki mesajı sil"
+    },
+    "draftRewrite": {
+      "chip": "✦ Parlat",
+      "panelLabel": "Taslak parlatma adayı",
+      "apply": "Taslağa uygula",
+      "retry": "Yeniden parlat",
+      "loading": "Parlatılıyor…",
+      "failed": "Parlatma başarısız; taslak değişmedi."
     }
   },
   "providerSelection": {
@@ -185,7 +217,10 @@
       "claude": "Claude'u {{model}} ile kullanmaya hazır. Mesajını aşağıya yazmaya başla.",
       "cursor": "Cursor'ı {{model}} ile kullanmaya hazır. Mesajını aşağıya yazmaya başla.",
       "codex": "Codex'i {{model}} ile kullanmaya hazır. Mesajını aşağıya yazmaya başla.",
-      "default": "Başlamak için yukarıdan bir sağlayıcı seç"
+      "default": "Başlamak için yukarıdan bir sağlayıcı seç",
+      "agy": "{{model}} ile {{provider}} kullanıma hazır. Mesajınızı aşağıya yazmaya başlayın.",
+      "codebuddy": "CodeBuddy'yi {{model}} ile kullanmaya hazır. Mesajını aşağıya yazmaya başla.",
+      "dsh": "DeepSeek'i {{model}} ile kullanmaya hazır. Mesajını aşağıya yazmaya başla."
     },
     "pressToSearch": "Oturumlarda, dosyalarda ve commit'lerde arama yapmak için <kbd>{{shortcut}}</kbd> tuşlarına bas"
   },
@@ -303,14 +338,27 @@
     "voiceUnrecognized": "Tanınmadı — konuşmanızın bu bölümü yazıya dökülmedi.",
     "voiceSegmentRetrying": "Bağlantı kesildi — bu bölüm yeniden gönderiliyor.",
     "voiceSegmentLostUpstream": "Bu bölüm modele hiç ulaşmadı — lütfen tekrar söyleyin.",
-    "voiceSegmentLostConnection": "Ses bağlantısı kapandı — bu bölüm gönderilmedi."
+    "voiceSegmentLostConnection": "Ses bağlantısı kapandı — bu bölüm gönderilmedi.",
+    "sendFailed": "Gönderim başarısız",
+    "retrySend": "Yeniden dene"
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "Hizmet profili değiştirilsin mi?",
+      "description": "Bu model «{{profile}}» profili altında çalışıyor. Değiştirmek mevcut Antigravity sürecini kapatır ve aynı sohbeti bu profilde yeniden yükler; geçmiş korunur.",
+      "confirm": "Profili değiştir",
+      "cancel": "İptal",
+      "busy": "Geçerli tur hâlâ çalışıyor — bitince profili değiştirin."
+    },
     "editing": {
       "title": "Önceki bir mesaj değiştiriliyor",
       "filesNotReverted": "zaten değiştirilen dosyalar geri alınmaz",
       "cancel": "İptal"
-    }
+    },
+    "modelSelectionPending": "Model seçimi uygulanıyor…",
+    "modelSelectionFailed": "Model değişikliği uygulanmadığı için mesaj gönderilmedi.",
+    "modelFallbackNotice": "İstenen model \"{{requested}}\" bu oturumda kullanılamıyor; \"{{resolved}}\" kullanılıyor.",
+    "dismissNotice": "Bildirimi kapat"
   },
   "export": {
     "trigger": "Sohbeti dışa aktar",

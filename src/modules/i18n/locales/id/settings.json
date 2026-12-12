@@ -129,7 +129,8 @@
     "notifications": "Notifikasi",
     "plugins": "Plugin",
     "about": "Tentang",
-    "cockpit": "Cockpit"
+    "cockpit": "Cockpit",
+    "diagnostics": "Diagnostik"
   },
   "notifications": {
     "title": "Notifikasi",
@@ -385,6 +386,12 @@
       },
       "opencode": {
         "description": "Asisten CLI OpenCode"
+      },
+      "agy": {
+        "description": "Asisten pemrograman AI Antigravity dari Google"
+      },
+      "dsh": {
+        "description": "Asisten AI DeepSeek"
       }
     },
     "connectionStatus": "Status Koneksi",
@@ -480,7 +487,9 @@
       "claude": "Server Model Context Protocol menyediakan tool dan sumber data tambahan untuk Claude",
       "cursor": "Server Model Context Protocol menyediakan tool dan sumber data tambahan untuk Cursor",
       "codex": "Server Model Context Protocol menyediakan tool dan sumber data tambahan untuk Codex",
-      "opencode": "Server Model Context Protocol menyediakan tool dan sumber data tambahan untuk OpenCode"
+      "opencode": "Server Model Context Protocol menyediakan tool dan sumber data tambahan untuk OpenCode",
+      "agy": "Server Model Context Protocol menyediakan alat dan sumber data tambahan untuk Antigravity",
+      "dsh": "Server Model Context Protocol menyediakan tool dan sumber data tambahan untuk DeepSeek"
     },
     "addButton": "Tambah Server MCP",
     "empty": "Belum ada server MCP yang dikonfigurasi",
@@ -985,5 +994,98 @@
     "saveFailed": "Tidak dapat menyimpan pengaturan cockpit",
     "save": "Simpan",
     "reload": "Muat ulang"
+  },
+  "diagnostics": {
+    "title": "Diagnostik & Log",
+    "description": "Kesehatan fitur, kegagalan terbaru, dan paket diagnostik tersunting yang bisa disalin.",
+    "refresh": "Muat ulang",
+    "loading": "Memuat diagnostik…",
+    "error": "Tidak dapat memuat diagnostik.",
+    "retry": "Coba lagi",
+    "featuresTitle": "Kesehatan fitur",
+    "featuresEmpty": "Tidak ada penyedia diagnostik yang terdaftar.",
+    "features": {
+      "replySuggestions": "Saran balasan"
+    },
+    "state": {
+      "off": "Mati",
+      "misconfigured": "Salah konfigurasi",
+      "ready": "Siap",
+      "degraded": "Menurun",
+      "ok": "OK"
+    },
+    "enabled": "Diaktifkan",
+    "disabled": "Dinonaktifkan",
+    "configLabel": "Konfigurasi",
+    "defaultSource": "Bawaan",
+    "lastSuccessLabel": "Keberhasilan terakhir",
+    "lastFailureLabel": "Kegagalan terakhir",
+    "never": "Tidak pernah",
+    "none": "Tidak ada",
+    "problemsLabel": "Masalah",
+    "failuresTitle": "Kegagalan terbaru",
+    "failuresEmpty": "Tidak ada kegagalan terbaru.",
+    "viewRecentFailures": "Lihat kegagalan terbaru",
+    "table": {
+      "time": "Waktu",
+      "feature": "Fitur",
+      "category": "Kode kesalahan",
+      "httpStatus": "Status upstream",
+      "duration": "Durasi",
+      "requestId": "ID permintaan"
+    },
+    "copy": {
+      "button": "Salin paket diagnostik",
+      "copying": "Menyalin…",
+      "copied": "Diagnostik disalin ke papan klip",
+      "failed": "Gagal menyalin — pilih teks secara manual",
+      "hint": "Paket disunting di server: tanpa kunci atau isi pesan."
+    },
+    "debugLog": {
+      "title": "Log debug pemolesan draf",
+      "description": "Mengaktifkan ini akan menulis draf saat ini, konteks percakapan terbaru, dan teks kandidat ke log lokal; berkas hanya ada di mesin ini, tidak diunggah, dan bukan bagian dari telemetri. Nonaktif secara bawaan; rotasi adalah satu-satunya kebijakan penyimpanan.",
+      "label": "Tulis percobaan pemolesan ke log debug lokal",
+      "saveFailed": "Gagal menyimpan — pengaturan tidak diubah."
+    }
+  },
+  "agyCustomEndpoint": {
+    "title": "Endpoint kompatibel Gemini",
+    "description": "agy dapat memakai gateway kustom yang kompatibel dengan Gemini. Saat disimpan, provider dan model kustom ditulis ke file pengaturan agy; kunci API disimpan hanya-tulis dan disuntikkan sebagai GEMINI_API_KEY saat peluncuran.",
+    "loading": "Memuat endpoint…",
+    "retry": "Coba lagi",
+    "loadError": "Tidak dapat membaca pengaturan endpoint agy: {{message}}",
+    "enabled": "Aktifkan endpoint kustom",
+    "endpointId": "ID endpoint",
+    "modelProvider": "Penyedia model",
+    "baseUrl": "URL dasar",
+    "baseUrlHint": "Dikirim ke agy sebagai GOOGLE_GEMINI_BASE_URL. agy menambahkan /v1beta/models/….",
+    "modelName": "Model terpilih",
+    "modelNameHint": "Id model kustom di bawah, atau URL gemini-api:// lengkap.",
+    "secretFile": "File rahasia",
+    "secretFilePlaceholder": "biarkan kosong untuk jalur bawaan",
+    "secret": "Kunci API",
+    "secretStoredPlaceholder": "•••••• tersimpan — biarkan kosong untuk mempertahankan",
+    "secretMissingPlaceholder": "belum diatur",
+    "secretStored": "•••••• rahasia tersimpan di file 0600-nya",
+    "secretMissing": "belum ada rahasia tersimpan",
+    "customModels": "Model kustom",
+    "customModelsHint": "Entri objek yang ditulis ke customModelsConfig.customModels.",
+    "addModel": "Tambah model",
+    "noModels": "Belum ada model kustom yang dikonfigurasi.",
+    "modelId": "ID",
+    "modelLabel": "Label",
+    "modelUrl": "URL model",
+    "thinkingLevel": "Penalaran",
+    "removeModel": "Hapus model kustom {{index}}",
+    "save": "Simpan endpoint",
+    "reload": "Muat ulang",
+    "testConnection": "Uji koneksi",
+    "conflict": "Editor lain mengubah endpoint lebih dulu. Muat ulang lalu simpan lagi.",
+    "saveError": "Tidak dapat menyimpan endpoint: {{message}}",
+    "connectionError": "Tidak dapat menjalankan uji koneksi: {{message}}",
+    "probeOk": "Endpoint menjawab",
+    "probeFailed": "Uji endpoint gagal",
+    "probeModel": "model={{model}}",
+    "probeResponse": "respons={{text}}"
   }
 }

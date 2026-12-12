@@ -19,7 +19,10 @@
     "cursor": "Cursor",
     "codex": "Codex",
     "debug": "Debug Agent",
-    "opencode": "OpenCode"
+    "opencode": "OpenCode",
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy",
+    "dsh": "DeepSeek"
   },
   "tools": {
     "settings": "도구 설정",
@@ -86,7 +89,9 @@
       "auto": "Auto Mode",
       "acceptEdits": "편집 허용",
       "bypassPermissions": "권한 우회",
-      "plan": "Plan 모드"
+      "plan": "Plan 모드",
+      "dontAsk": "묻지 않음",
+      "fullAccess": "전체 액세스"
     },
     "descriptions": {
       "default": "신뢰할 수 있는 명령어(ls, cat, grep, git status 등)만 자동 실행됩니다. 다른 명령어는 건너뜁니다. 워크스페이스에 쓰기 가능.",
@@ -153,9 +158,28 @@
     "suggestions": {
       "suggest": "제안",
       "suggesting": "제안 중…",
+      "suggestFailed": "추천 실패",
       "suggestHint": "지금까지의 대화에서 답장을 제안",
       "suggestForSelection": "선택 영역에서 제안",
-      "quoteChip": "인용: {{text}}"
+      "quoteChip": "인용: {{text}}",
+      "failure": {
+        "title": "답장 제안을 사용할 수 없습니다",
+        "misconfigured": "답장 제안이 켜져 있지만 필수 설정이 없습니다",
+        "upstream": "제안 서비스가 오류를 반환했습니다({{status}})",
+        "rateLimited": "제안 요청이 너무 많습니다. 1분 후에 다시 시도하세요",
+        "circuitOpen": "반복된 실패로 답장 제안이 일시 중지되었습니다",
+        "network": "제안 서비스에 연결할 수 없습니다",
+        "unknown": "답장 제안을 생성할 수 없습니다",
+        "retry": "다시 시도",
+        "dismiss": "이번에는 무시",
+        "close": "닫기",
+        "fieldCode": "코드",
+        "fieldStatus": "업스트림 상태",
+        "fieldTime": "시간",
+        "fieldModel": "모델",
+        "fieldRequestId": "요청 ID",
+        "fieldAttempts": "연속 실패 횟수"
+      }
     },
     "placeholder": "/를 입력하여 명령어, @를 입력하여 파일, 또는 {{provider}}에게 무엇이든 물어보세요...",
     "placeholderDefault": "메시지를 입력하세요...",
@@ -182,6 +206,14 @@
       "willSend": "완료되면 전송됩니다",
       "edit": "대기 중인 메시지 편집",
       "delete": "대기 중인 메시지 삭제"
+    },
+    "draftRewrite": {
+      "chip": "✦ 다듬기",
+      "panelLabel": "초안 다듬기 후보",
+      "apply": "초안에 적용",
+      "retry": "다시 다듬기",
+      "loading": "다듬는 중…",
+      "failed": "다듬기에 실패했습니다. 초안은 그대로입니다."
     }
   },
   "providerSelection": {
@@ -199,7 +231,10 @@
       "cursor": "{{model}} 모델로 Cursor를 사용할 준비가 되었습니다. 아래에 메시지를 입력하세요.",
       "codex": "{{model}} 모델로 Codex를 사용할 준비가 되었습니다. 아래에 메시지를 입력하세요.",
       "opencode": "{{model}} 모델로 OpenCode를 사용할 준비가 되었습니다. 아래에 메시지를 입력하세요.",
-      "default": "시작하려면 위에서 제공자를 선택하세요"
+      "default": "시작하려면 위에서 제공자를 선택하세요",
+      "agy": "{{model}}과(와) 함께 {{provider}}를 사용할 준비가 되었습니다. 아래에 메시지를 입력하세요.",
+      "codebuddy": "{{model}} 모델로 CodeBuddy를 사용할 준비가 되었습니다. 아래에 메시지를 입력하세요.",
+      "dsh": "{{model}} 모델로 DeepSeek를 사용할 준비가 되었습니다. 아래에 메시지를 입력하세요."
     },
     "pressToSearch": "<kbd>{{shortcut}}</kbd>를 눌러 세션, 파일 및 커밋을 검색하세요"
   },
@@ -318,14 +353,27 @@
     "voiceUnrecognized": "인식되지 않음 — 이 부분은 전사되지 않았습니다.",
     "voiceSegmentRetrying": "연결이 끊겼습니다 — 이 부분을 다시 보내는 중입니다.",
     "voiceSegmentLostUpstream": "이 부분은 모델에 전달되지 않았습니다 — 다시 말씀해 주세요.",
-    "voiceSegmentLostConnection": "음성 연결이 닫혔습니다 — 이 부분은 전송되지 않았습니다."
+    "voiceSegmentLostConnection": "음성 연결이 닫혔습니다 — 이 부분은 전송되지 않았습니다.",
+    "sendFailed": "전송 실패",
+    "retrySend": "다시 시도"
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "서비스 프로필을 전환할까요?",
+      "description": "이 모델은 '{{profile}}' 프로필에서 실행됩니다. 전환하면 현재 Antigravity 프로세스가 종료되고 같은 대화가 해당 프로필에서 다시 로드됩니다. 기록은 유지됩니다.",
+      "confirm": "프로필 전환",
+      "cancel": "취소",
+      "busy": "현재 턴이 아직 실행 중입니다. 이 턴이 끝난 후 프로필을 전환하세요."
+    },
     "editing": {
       "title": "이전 메시지를 교체하는 중",
       "filesNotReverted": "이미 변경된 파일은 되돌리지 않습니다",
       "cancel": "취소"
-    }
+    },
+    "modelSelectionPending": "모델 선택을 적용하는 중…",
+    "modelSelectionFailed": "모델 변경이 적용되지 않아 메시지가 전송되지 않았습니다.",
+    "modelFallbackNotice": "요청한 모델 \"{{requested}}\"을(를) 이 세션에서 사용할 수 없어 \"{{resolved}}\"(으)로 실행합니다.",
+    "dismissNotice": "알림 닫기"
   },
   "export": {
     "trigger": "대화 내보내기",

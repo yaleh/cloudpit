@@ -20,6 +20,21 @@ export type ApiSuccessShape<TData = unknown> = {
  */
 export type AnyRecord = Record<string, any>;
 
+/**
+ * Narrows an unknown value to a plain object record; `null`, arrays and non-objects are not
+ * records.
+ *
+ * The runtime companion of `AnyRecord`, kept beside it so the guard and the type it narrows
+ * live in the same leaf. It lives in this directory rather than in `shared/utils` because the
+ * `shared/utils` subpackages that parse provider configs and JSONL payloads need it, and a
+ * subpackage importing its parent directory would close a directory cycle (AC-394). Consumers
+ * that reached it through `@/shared/utils.js` are unaffected: `shared/utils/core.ts` re-exports
+ * this one definition, so there is still exactly one `isRecord` declaration in the tree.
+ */
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
 // ---------------------------
 //----------------- WEBSOCKET TRANSPORT TYPES ------------
 /**

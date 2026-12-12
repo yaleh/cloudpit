@@ -53,12 +53,13 @@ export function useFileOpenResolver(
 
   // The resolver loads on demand rather than at mount: it is only one consumer
   // of the shared index, and the cache makes this the same request the other
-  // surfaces already joined.
+  // surfaces already joined. It waits for a fresh answer: the file it is asked
+  // to resolve may have been written since this tab last read the index.
   const loadFiles = useCallback((): Promise<FlatFile[]> => {
     if (!projectId) {
       return Promise.resolve([]);
     }
-    return loadProjectFileIndex(projectId);
+    return loadProjectFileIndex(projectId, { fresh: true });
   }, [projectId]);
 
   return useCallback(

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# install-server-unit.sh [--check] — install scripts/systemd/claudecodeui-server.service as a fixed
+# install-server-unit.sh [--check] — install scripts/systemd/cloudpit-server.service as a fixed
 # systemd user unit, plus the per-host drop-in with this checkout's WorkingDirectory and log path.
 #
 # It never writes ~/.config/environment.d: node/claude are USER-scope settings that the user owns
@@ -9,17 +9,17 @@
 #
 #   --check   preflight only; writes nothing
 #
-# Test seams: QUAY_SERVER_UNIT (default claudecodeui-server), QUAY_SERVER_LOG,
+# Test seams: QUAY_SERVER_UNIT (default cloudpit-server), QUAY_SERVER_LOG,
 #             QUAY_UNIT_DIR (default ~/.config/systemd/user).
 # Re-run after a node upgrade? No — node is not in the unit. Update 995-nvm-node.conf and
 # `systemctl --user daemon-reload`, then restart the server.
 set -eu
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-UNIT="${QUAY_SERVER_UNIT:-claudecodeui-server}"
+UNIT="${QUAY_SERVER_UNIT:-cloudpit-server}"
 LOG_FILE="${QUAY_SERVER_LOG:-$ROOT_DIR/server.log}"
 UNIT_DIR="${QUAY_UNIT_DIR:-$HOME/.config/systemd/user}"
-TEMPLATE="$ROOT_DIR/scripts/systemd/claudecodeui-server.service"
+TEMPLATE="$ROOT_DIR/scripts/systemd/cloudpit-server.service"
 CHECK=no
 case "${1:-}" in
   --check) CHECK=yes ;;
@@ -57,6 +57,35 @@ fi
 [ -f "$ROOT_DIR/dist-server/server/index.js" ] || die "dist-server/server/index.js is missing — run the build first (npm run server does not build)"
 
 echo "preflight OK: node=$NODE claude=${CLAUDE_ENV:-<on PATH>} manager PATH=$MGR_PATH"
+
+# The pre-rename unit is a ONE-TIME MIGRATION SOURCE, never something this installer disables.
+# A host that still runs it keeps serving :3001 until the operator switches over in a window, so
+# the only safe action here is to name the steps and stop. `systemctl disable/stop <legacy>` is
+# deliberately NOT run: it would drop the live server mid-flight.
+LEGACY_UNIT="claudecodeui-${UNIT#cloudpit-}"
+if [ "$UNIT" != "$LEGACY_UNIT" ] && [ -f "$UNIT_DIR/$LEGACY_UNIT.service" ]; then
+  cat >&2 <<MIGRATION
+NOTE: legacy unit $UNIT_DIR/$LEGACY_UNIT.service is still installed. This installer does NOT
+disable or stop it. To migrate in a maintenance window (run from outside the unit's cgroup):
+  1. install the new unit + 10-paths drop-in (this command): bash scripts/install-server-unit.sh
+  2. copy the per-host drop-ins from the old unit (20/30/40/50/60; do NOT copy 10-paths.conf):
+       cp -a $UNIT_DIR/$LEGACY_UNIT.service.d/20-sensevoice.conf \
+             $UNIT_DIR/$LEGACY_UNIT.service.d/30-uplink-vad.conf \
+             $UNIT_DIR/$LEGACY_UNIT.service.d/40-resident-run-is-turn.conf \
+             $UNIT_DIR/$LEGACY_UNIT.service.d/50-tts-local.conf \
+             $UNIT_DIR/$LEGACY_UNIT.service.d/60-voice-realtime-settings.conf \
+             $UNIT_DIR/$UNIT.service.d/
+  3. stop and disable the old unit (it still owns :3001, so this must precede the new start):
+       systemctl --user disable --now $LEGACY_UNIT.service
+  4. systemctl --user daemon-reload
+  5. start and enable the new unit:
+       systemctl --user enable --now $UNIT.service
+  6. verify:
+       curl -fsS http://127.0.0.1:3001/health
+       systemctl --user show $UNIT.service -p Id,Description,FragmentPath,ActiveState,MainPID,NRestarts
+  7. keep the old unit and its drop-ins for rollback; remove them only after the observation window
+MIGRATION
+fi
 [ "$CHECK" = yes ] && exit 0
 
 mkdir -p "$UNIT_DIR/$UNIT.service.d"

@@ -7,7 +7,7 @@ import spawn from 'cross-spawn';
 import { githubTokensDb } from '@/modules/database/index.js';
 import { createProject } from '@/modules/projects/services/project-management.service.js';
 import type { WorkspacePathValidationResult } from '@/shared/types.js';
-import { AppError, validateWorkspacePath } from '@/shared/utils.js';
+import { AppError, errorMessage, validateWorkspacePath } from '@/shared/utils.js';
 
 type CloneProjectInput = {
   workspacePath: string;
@@ -94,18 +94,6 @@ function resolveCloneFailureMessage(lastError: string, sanitizedError: string): 
   }
 
   return 'Git clone failed';
-}
-
-function resolveErrorMessage(error: unknown): string {
-  if (error instanceof AppError) {
-    return error.message;
-  }
-
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
-
-  return 'Unexpected error';
 }
 
 const defaultDependencies: CloneProjectDependencies = {
@@ -268,7 +256,7 @@ export async function startCloneProject(
           resolve();
         } catch (error) {
           reject(
-            new AppError(`Clone succeeded but failed to add project: ${resolveErrorMessage(error)}`, {
+            new AppError(`Clone succeeded but failed to add project: ${errorMessage(error, 'Unexpected error')}`, {
               code: 'CLONE_PROJECT_REGISTRATION_FAILED',
               statusCode: 500,
             }),
@@ -278,7 +266,7 @@ export async function startCloneProject(
       }
 
       const sanitizedError = sanitizeGitError(lastError, githubToken);
-      const errorMessage = resolveCloneFailureMessage(lastError, sanitizedError);
+      const cloneFailureMessage = resolveCloneFailureMessage(lastError, sanitizedError);
 
       try {
         await dependencies.removePath(clonePath);
@@ -287,7 +275,7 @@ export async function startCloneProject(
       }
 
       reject(
-        new AppError(errorMessage, {
+        new AppError(cloneFailureMessage, {
           code: 'GIT_CLONE_FAILED',
           statusCode: 500,
         }),

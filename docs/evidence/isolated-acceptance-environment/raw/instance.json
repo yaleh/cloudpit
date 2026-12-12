@@ -1,0 +1,69 @@
+{
+  "unit": "cloudpit-acceptance-66cef373ca274a71",
+  "url": "http://127.0.0.1:16409",
+  "port": 16409,
+  "candidateSha": "a71f1c1da9cdb37839b1ccac911cd4fbfdc4c329",
+  "treeSha": "2b828c5c79f637fffcf23508dffa2c986825c544",
+  "snapshotId": "a71f1c1da9cd-2b828c5c79f6",
+  "snapshotDir": "/data/home/yale/work/claudecodeui-worktrees/gap-isolated-acceptance-environment/tmp/isolated-acceptance-environment/state/snapshots/a71f1c1da9cd-2b828c5c79f6",
+  "stateRoot": "/data/home/yale/work/claudecodeui-worktrees/gap-isolated-acceptance-environment/tmp/isolated-acceptance-environment/state",
+  "invocationId": "4c3e2962656f483a961d07fc8d417aa3",
+  "mainPid": 2544065,
+  "procStart": "80504587",
+  "startIdentity": "4c3e2962656f483a961d07fc8d417aa3@805045899091",
+  "cgroup": "/user.slice/user-1004.slice/user@1004.service/app.slice/cloudpit-acceptance-66cef373ca274a71.service",
+  "callerCgroup": "/user.slice/user-1004.slice/user@1004.service/app.slice/run-r1b26d744fdae4133b62d832c237b85f9.scope",
+  "resources": {
+    "memoryMaxBytes": 2147483648,
+    "memorySwapMaxBytes": 0,
+    "cpuQuotaPerSecUSec": 2000000,
+    "tasksMax": 512
+  },
+  "buildSha": "a71f1c1da9cdb37839b1ccac911cd4fbfdc4c329",
+  "health": {
+    "status": "ok",
+    "buildSha": "a71f1c1da9cdb37839b1ccac911cd4fbfdc4c329",
+    "checkedAt": "2026-11-29T11:50:29.971Z"
+  },
+  "environment": {
+    "HOME": "/data/home/yale/work/claudecodeui-worktrees/gap-isolated-acceptance-environment/tmp/isolated-acceptance-environment/state/home",
+    "CLOUDPIT_HOME": "/data/home/yale/work/claudecodeui-worktrees/gap-isolated-acceptance-environment/tmp/isolated-acceptance-environment/state/cloudpit",
+    "DATABASE_PATH": "/data/home/yale/work/claudecodeui-worktrees/gap-isolated-acceptance-environment/tmp/isolated-acceptance-environment/state/cloudpit/auth.db",
+    "SERVER_SETTINGS_PATH": "/data/home/yale/work/claudecodeui-worktrees/gap-isolated-acceptance-environment/tmp/isolated-acceptance-environment/state/home/.config/cloudpit/server.settings.json",
+    "CLAUDE_CONFIG_DIR": "/data/home/yale/work/claudecodeui-worktrees/gap-isolated-acceptance-environment/tmp/isolated-acceptance-environment/state/home/.claude",
+    "QUAY_FLEET_HOME": "/data/home/yale/work/claudecodeui-worktrees/gap-isolated-acceptance-environment/tmp/isolated-acceptance-environment/state/quay-fleet",
+    "CODEX_HOME": "/data/home/yale/work/claudecodeui-worktrees/gap-isolated-acceptance-environment/tmp/isolated-acceptance-environment/state/home/.codex",
+    "XDG_CONFIG_HOME": "/data/home/yale/work/claudecodeui-worktrees/gap-isolated-acceptance-environment/tmp/isolated-acceptance-environment/state/home/.config",
+    "XDG_DATA_HOME": "/data/home/yale/work/claudecodeui-worktrees/gap-isolated-acceptance-environment/tmp/isolated-acceptance-environment/state/home/.local/share",
+    "XDG_CACHE_HOME": "/data/home/yale/work/claudecodeui-worktrees/gap-isolated-acceptance-environment/tmp/isolated-acceptance-environment/state/home/.cache",
+    "XDG_STATE_HOME": "/data/home/yale/work/claudecodeui-worktrees/gap-isolated-acceptance-environment/tmp/isolated-acceptance-environment/state/home/.local/state",
+    "TMPDIR": "/data/home/yale/work/claudecodeui-worktrees/gap-isolated-acceptance-environment/tmp/isolated-acceptance-environment/state/tmp",
+    "VOICE_DATA_DIR": "/data/home/yale/work/claudecodeui-worktrees/gap-isolated-acceptance-environment/tmp/isolated-acceptance-environment/state/cloudpit/voice-data",
+    "VOICE_CAPTURE_DIR": "/data/home/yale/work/claudecodeui-worktrees/gap-isolated-acceptance-environment/tmp/isolated-acceptance-environment/state/cloudpit/voice-capture",
+    "VOICE_REALTIME_SETTINGS_PATH": "/data/home/yale/work/claudecodeui-worktrees/gap-isolated-acceptance-environment/tmp/isolated-acceptance-environment/state/home/.config/cloudpit/voice-realtime.settings.json",
+    "CLAUDE_CODE_PLUGIN_CACHE_DIR": "/data/home/yale/work/claudecodeui-worktrees/gap-isolated-acceptance-environment/tmp/isolated-acceptance-environment/state/home/.claude/plugins",
+    "DEBUG_AGENT_HOME": "/data/home/yale/work/claudecodeui-worktrees/gap-isolated-acceptance-environment/tmp/isolated-acceptance-environment/state/debug-agent",
+    "QUAY_DEPLOY_STATE_FILE": "/data/home/yale/work/claudecodeui-worktrees/gap-isolated-acceptance-environment/tmp/isolated-acceptance-environment/state/quay-deploy-state.json",
+    "CLAUDE_SESSION_SCOPE_SWEEP": "off",
+    "NODE_ENV": "production",
+    "HOST": "127.0.0.1",
+    "SERVER_PORT": "16409"
+  },
+  "processes": {
+    "pids": [
+      2544065
+    ],
+    "cmdlines": [
+      {
+        "pid": 2544065,
+        "argv": [
+          "/data/home/yale/.nvm/versions/node/v24.21.0/bin/node",
+          "/data/home/yale/work/claudecodeui-worktrees/gap-isolated-acceptance-environment/tmp/isolated-acceptance-environment/state/snapshots/a71f1c1da9cd-2b828c5c79f6/dist-server/server/index.js"
+        ]
+      }
+    ]
+  },
+  "settingsPath": "/data/home/yale/work/claudecodeui-worktrees/gap-isolated-acceptance-environment/tmp/isolated-acceptance-environment/state/home/.config/cloudpit/server.settings.json",
+  "credentialsPath": "/data/home/yale/work/claudecodeui-worktrees/gap-isolated-acceptance-environment/tmp/isolated-acceptance-environment/state/credentials.json",
+  "secretsPath": "/data/home/yale/work/claudecodeui-worktrees/gap-isolated-acceptance-environment/tmp/isolated-acceptance-environment/state/secrets.json"
+}

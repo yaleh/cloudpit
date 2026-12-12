@@ -1,0 +1,21 @@
+{
+  "performed": true,
+  "fromSha": "a71f1c1da9cdb37839b1ccac911cd4fbfdc4c329",
+  "toSha": "9722fba73ad105cd4ca06c481a8623569634c0d9",
+  "treeSha": "2b828c5c79f637fffcf23508dffa2c986825c544",
+  "snapshotId": "9722fba73ad1-2b828c5c79f6-r1795953035408",
+  "healthBuildSha": "9722fba73ad105cd4ca06c481a8623569634c0d9",
+  "statusBuildSha": "9722fba73ad105cd4ca06c481a8623569634c0d9",
+  "liveHealthBuildSha": "9722fba73ad105cd4ca06c481a8623569634c0d9",
+  "statePreserved": true,
+  "browserAfterRebuild": true,
+  "stopResiduals": {
+    "unitActive": false,
+    "unitPresent": false,
+    "pids": [],
+    "ownedResidualProcesses": 0,
+    "ownedResidualScopes": 0,
+    "ownedResidualListeners": 0,
+    "listenerPort": null
+  }
+}

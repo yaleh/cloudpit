@@ -49,14 +49,14 @@ import type { SpawnOptions as SdkSpawnOptions, SpawnedProcess } from '@anthropic
 
 /**
  * Prefix of every scope this module creates. It namespaces the unit so stop/sweep can address
- * exactly the sessions a claudecodeui server owns, and so an operator can find them by hand.
+ * exactly the sessions a Cloudpit server owns, and so an operator can find them by hand.
  *
  * The *value* is a compatibility contract, not a style choice: it is the glob an operator types at
  * `systemctl --user list-units`, the pattern `scripts/soak.sh` greps, and the literal the previous
  * criterion asserts. A provider that wants its own namespace changes this constant, not a config
  * knob: nothing sets one today, and an exported knob with no consumer is surface without a reader.
  */
-const RESIDENT_SCOPE_PREFIX = 'claudecodeui-session-';
+const RESIDENT_SCOPE_PREFIX = 'cloudpit-session-';
 
 /**
  * Name of the slice every resident scope is placed in unless configured otherwise.
@@ -67,7 +67,7 @@ const RESIDENT_SCOPE_PREFIX = 'claudecodeui-session-';
  * what lets the kernel pick a victim among the residents instead of among whatever else shares the
  * machine.
  */
-export const DEFAULT_RESIDENT_SLICE_NAME = 'cloudcli-resident.slice';
+export const DEFAULT_RESIDENT_SLICE_NAME = 'cloudpit-resident.slice';
 
 /**
  * Default cap on the whole resident slice, or `null` for "no limit imposed".

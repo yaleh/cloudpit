@@ -315,7 +315,9 @@ describe('cockpit card type sync', () => {
   });
 
   it('false-form: deleting `expired` on the src side names the src file and the literal', () => {
-    const srcTypes = readFile(path.join(srcRoot, 'shared', 'types.ts'));
+    // The declaration moved with the shared-types domain split, so locate it by name rather
+    // than pinning `src/shared/types.ts` (now a re-export barrel).
+    const srcTypes = readFile(findClientDeclaration('CockpitCardState'));
     const mutated = srcTypes.replace(
       "export type CockpitCardState = 'open' | 'resolved' | 'expired';",
       "export type CockpitCardState = 'open' | 'resolved';",
@@ -334,7 +336,8 @@ describe('cockpit card type sync', () => {
   });
 
   it('false-form: deleting `fallback` from the brief status union names the src file and the literal', () => {
-    const srcTypes = readFile(path.join(srcRoot, 'shared', 'types.ts'));
+    // Same reason as the card-state false form: locate the declaration by name.
+    const srcTypes = readFile(findClientDeclaration('CockpitBriefStatus'));
     const mutated = srcTypes.replace(
       "export type CockpitBriefStatus = 'generated' | 'fallback';",
       "export type CockpitBriefStatus = 'generated';",

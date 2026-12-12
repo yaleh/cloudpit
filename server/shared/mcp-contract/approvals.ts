@@ -184,6 +184,12 @@ export type McpApprovalsListInput = { session?: string };
 export type McpApprovalAnswerInput = {
   requestId: string;
   allow: boolean;
+  /**
+   * How long an allow lasts. `'always'` asks the provider for a session-level
+   * grant (CodeBuddy's `allow_always`); `'once'` is this request only. Absent on
+   * every legacy caller and equivalent to `'once'`.
+   */
+  scope?: 'once' | 'always';
   answers?: unknown;
   message?: string;
 };

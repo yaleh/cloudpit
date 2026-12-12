@@ -494,6 +494,155 @@ export async function buildClaudeUserContent(
   return blocks;
 }
 
+/* -------------------------------------------------------------------------- */
+/* ACP prompt blocks (CodeBuddy and every ACP runtime)                         */
+/* -------------------------------------------------------------------------- */
+
+/** Media types the measured ACP `image` content block accepts. */
+const ACP_IMAGE_MEDIA_TYPES: readonly string[] = [
+  'image/jpeg',
+  'image/png',
+  'image/gif',
+  'image/webp',
+];
+
+/**
+ * Default ceiling for one ACP image block.
+ *
+ * The HTTP upload route caps image uploads at 5 MiB and files at 10 MiB; a
+ * prompt block carries the bytes inline (base64 inflates them by a third), so
+ * 10 MiB of source is the largest a normal upload can be. The limit is a
+ * parameter on {@link buildAcpPromptBlocks} so a criterion can drive the
+ * over-limit arm without writing ten megabytes.
+ */
+export const MAX_ACP_PROMPT_IMAGE_BYTES = 10 * 1024 * 1024;
+
+/** One ACP `text` content block. */
+export type AcpTextContentBlock = { type: 'text'; text: string };
+
+/** One ACP `image` content block: media type plus the file bytes as base64. */
+export type AcpImageContentBlock = { type: 'image'; mimeType: string; data: string };
+
+export type AcpPromptContentBlock = AcpTextContentBlock | AcpImageContentBlock;
+
+/** Why one attachment could not become a prompt block. */
+export type AcpPromptImageErrorCode =
+  | 'IMAGE_PATH_DENIED'
+  | 'IMAGE_UNSUPPORTED_TYPE'
+  | 'IMAGE_TOO_LARGE'
+  | 'IMAGE_READ_FAILED';
+
+export type AcpPromptImageError = {
+  code: AcpPromptImageErrorCode;
+  message: string;
+  /** The descriptor path as the caller supplied it (never the resolved path). */
+  path: string;
+};
+
+export type AcpPromptBuild =
+  | { ok: true; blocks: AcpPromptContentBlock[] }
+  | { ok: false; error: AcpPromptImageError };
+
+export type AcpPromptBuildOptions = {
+  /** Per-image byte ceiling; defaults to {@link MAX_ACP_PROMPT_IMAGE_BYTES}. */
+  maxImageBytes?: number;
+};
+
+/**
+ * Builds the ACP `session/prompt` content list: the prompt text followed by one
+ * base64 `image` block per attachment (proposal §2.1/§2.6, measured on
+ * CodeBuddy 2.190.0).
+ *
+ * Unlike the Claude builder, a refused attachment is NOT skipped: an image the
+ * user attached must never be silently dropped, so any unreadable, disallowed,
+ * unsupported or oversized attachment fails the whole build and the driver
+ * reports it as a visible error BEFORE the prompt is written.
+ *
+ * An empty command with an attachment produces no empty `text` block — only the
+ * image block — because the measured image-only turn carries no text part.
+ */
+export async function buildAcpPromptBlocks(
+  prompt: string,
+  images: unknown,
+  cwd?: string,
+  options: AcpPromptBuildOptions = {},
+): Promise<AcpPromptBuild> {
+  const descriptors = normalizeImageDescriptors(images);
+  if (descriptors.length === 0) {
+    return { ok: true, blocks: [{ type: 'text', text: prompt }] };
+  }
+
+  const maxImageBytes = options.maxImageBytes ?? MAX_ACP_PROMPT_IMAGE_BYTES;
+  const blocks: AcpPromptContentBlock[] = [];
+  if (prompt !== '') {
+    blocks.push({ type: 'text', text: prompt });
+  }
+
+  for (const descriptor of descriptors) {
+    const mediaType = resolveImageMediaType(descriptor);
+    if (!mediaType || !ACP_IMAGE_MEDIA_TYPES.includes(mediaType)) {
+      return {
+        ok: false,
+        error: {
+          code: 'IMAGE_UNSUPPORTED_TYPE',
+          message: `Unsupported image type "${mediaType ?? 'unknown'}" for ${descriptor.path}.`,
+          path: descriptor.path,
+        },
+      };
+    }
+
+    const resolvedPath = resolveImageAbsolutePath(cwd, descriptor.path);
+    if (!isAllowedImageSourcePath(resolvedPath, cwd)) {
+      return {
+        ok: false,
+        error: {
+          code: 'IMAGE_PATH_DENIED',
+          message: `Refusing to read image outside the allowed roots: ${descriptor.path}.`,
+          path: descriptor.path,
+        },
+      };
+    }
+
+    try {
+      const canonicalPath = await fs.realpath(resolvedPath);
+      if (!isAllowedImageSourcePath(canonicalPath, cwd)) {
+        return {
+          ok: false,
+          error: {
+            code: 'IMAGE_PATH_DENIED',
+            message: `Refusing to read symlinked image outside the allowed roots: ${descriptor.path}.`,
+            path: descriptor.path,
+          },
+        };
+      }
+      const stats = await fs.stat(canonicalPath);
+      if (stats.size > maxImageBytes) {
+        return {
+          ok: false,
+          error: {
+            code: 'IMAGE_TOO_LARGE',
+            message: `Image ${descriptor.path} is ${stats.size} bytes, over the ${maxImageBytes}-byte limit.`,
+            path: descriptor.path,
+          },
+        };
+      }
+      const bytes = await fs.readFile(canonicalPath);
+      blocks.push({ type: 'image', mimeType: mediaType, data: bytes.toString('base64') });
+    } catch (error) {
+      return {
+        ok: false,
+        error: {
+          code: 'IMAGE_READ_FAILED',
+          message: error instanceof Error ? error.message : String(error),
+          path: descriptor.path,
+        },
+      };
+    }
+  }
+
+  return { ok: true, blocks };
+}
+
 type CodexInputItem =
   | { type: 'text'; text: string }
   | { type: 'local_image'; path: string };

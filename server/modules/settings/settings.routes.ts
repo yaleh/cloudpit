@@ -1,5 +1,13 @@
 import express from 'express';
 
+import {
+  agySettingsRoutes,
+  createDshSettingsRoutes,
+  registerDshOwnerSessionRoot,
+} from '@/modules/providers/index.js';
+
+const dshSettingsRoutes = createDshSettingsRoutes({ onProfileSaved: registerDshOwnerSessionRoot });
+
 import type { createSettingsService } from './settings.service.js';
 
 type AuthenticatedRequest = express.Request & { user?: { id?: number | string } };
@@ -144,5 +152,38 @@ export function createSettingsRouter(
       res.status(200).set('ETag', `"${reading.version}"`).json(reading);
     } catch (error) { next(error); }
   });
+
+  // The agy Gemini-compatible custom endpoint (Settings → Agents → agy). GET reports the
+  // saved endpoint fields and only whether a `GEMINI_API_KEY` is stored (`secret.set`) — never
+  // the value. PUT is guarded by the content hash it was based on (`expectedVersion` in the
+  // body, or `If-Match`), so a stale save is a 409 rather than a silent overwrite. `secret`, when
+  // present, is write-only: it lands in its own mode-600 file and never in the JSON document.
+  router.get('/agy/custom-endpoint', respond(() => service.getAgyCustomEndpoint()));
+  router.post(
+    '/agy/custom-endpoint/test',
+    respond((req) => service.testAgyCustomEndpointConnection({ body: req.body })),
+  );
+  router.put('/agy/custom-endpoint', async (req, res, next) => {
+    try {
+      const header = req.get('if-match');
+      const headerVersion = header === undefined
+        ? undefined
+        : header.replace(/^W\//, '').replace(/^"|"$/g, '');
+      const reading = await service.updateAgyCustomEndpoint({
+        body: req.body,
+        headerVersion,
+      });
+      res.status(200).set('ETag', `"${reading.version}"`).json(reading);
+    } catch (error) { next(error); }
+  });
+
+  // The named agy service profiles (the replacement for the single endpoint above). The
+  // router is composed in `modules/providers/agy.module.ts` because the profiles are agy
+  // provider state and the provider module must stay out of the settings barrel's cycle.
+  // Google Official is implicit; the legacy endpoint above remains readable and is reported
+  // by the profiles GET as a distinguishable `gemini-compatible` profile.
+  router.use('/agy/service-profiles', agySettingsRoutes);
+  // DSH profile settings are service-instance-wide and share the route group's existing auth.
+  router.use('/dsh', dshSettingsRoutes);
   return router;
 }

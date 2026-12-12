@@ -88,6 +88,29 @@ export type ProviderSkill = {
   pluginId?: string;
 };
 
+//----------------- PROVIDER COMMAND TYPES ------------
+/**
+ * One command a provider advertises for its own slash menu.
+ *
+ * Unlike a {@link ProviderSkill}, a provider command is not read from a
+ * `SKILL.md`. It is whatever the provider's runtime announced at session
+ * creation (agy's ACP `available_commands_update`), so the app can show a
+ * command it cannot execute itself: picking one inserts the command text into
+ * the composer, exactly like a skill.
+ */
+export type ProviderCommand = {
+  /** The provider's own command name, without a leading slash (`goal`, `swarm`). */
+  name: string;
+  /** The provider's sentence describing what the command does. */
+  description?: string;
+};
+
+/** Shared input accepted by provider command listings. */
+export type ProviderCommandListOptions = {
+  /** Restrict the answer to one app session's resident commands. */
+  sessionId?: string;
+};
+
 /**
  * Internal source descriptor consumed by shared provider skill discovery logic.
  *

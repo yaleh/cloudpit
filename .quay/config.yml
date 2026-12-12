@@ -66,6 +66,35 @@ loop:
     - goals/
     - .quay/
 
+  # ── TOUCHES_RELAX (human-authorized 2026-12-11) ─────────────────────────────────────────────────
+  # Board reading at authorization: 9 ready, only 1 in flight. All 9 declared
+  # scripts/suite-duration-baseline.tsv in ## Touches (every new test file appends a duration row),
+  # so the strict touchesDisjoint predicate serialized the whole queue against the single
+  # in-flight task. Flipped to live 2026-12-11 after the shadow window (rounds 718–720) showed
+  # consistent, correctly-scoped wouldRelax annotations across two different in-flight blockers.
+  # ROLLED BACK to shadow 2026-12-11: relaxed dispatch #7 (codebuddy-skills-plugin-roots-and-mcp-
+  # scopes @ 2026-12-10T19:23:22Z, waited 241m) failed its round with
+  # "merge-develop: CONFLICT (content): Merge conflict in scripts/suite-duration-baseline.tsv"
+  # (fan-in-codebuddy-skills-plugin-roots-and-mcp-scopes-wk-prod-anchor.log @ 19:30:19Z) — the
+  # standing rollback trigger. Observation window covered only the first 5 ledger records; #6/#7
+  # were appended afterwards. Keep after_minutes/quota as-is for a future re-enable decision.
+  # NB: mode lives HERE; worker-control.json has no `mode` key (it only carries
+  # halted / preference / forced / relax_halted).
+  # after_minutes: 30 — ready-pool tasks were waiting 15–43 min on this file; 30 lets the
+  # annotation exercise the path without treating a 1–2 min overlap as "aged".
+  # max_relaxed_inflight: 2 — at most 2 of the driver's default cap of 5 may be relaxed inflight,
+  # leaving ≥3 slots for genuinely disjoint work.
+  # shared_files is deliberately ONE file: only the suite duration baseline is a repo-wide
+  # append-only surface. never_relax stays empty; any future entry here must be justified as
+  # append-only and non-semantic.
+  touches_relax:
+    mode: shadow
+    after_minutes: 30
+    max_relaxed_inflight: 2
+    shared_files:
+      - scripts/suite-duration-baseline.tsv
+    never_relax: []
+
   # ── OPEN-SEMANTIC-DISCOVERY trial (coordinator, 2026-10-13) ──────────────────────────────────────
   # Report-only, enabled for the first time on this host (quay's own repo has run it since 2026-10-12;
   # this project had NO discovery section at all before this change — confirmed by a read-only audit).
@@ -117,6 +146,17 @@ loop:
     reflection_tools: Read,Grep,Glob
     reflection_max_turns: 8
     max_wall_ms: 900000
+
+  # ── ARCHITECTURE_REVIEW (explicit cadence, human-tracked 2026-12-10) ────────────────────────────
+  # Quay's quality-gate driver already treats this routine as enabled at 60m when the section is
+  # ABSENT (built-in default). Declaring it here persists the host's expected cadence in the
+  # TRACKED config instead of leaving the reading to Quay's implicit fallback. enabled:true ⇒ every
+  # round evaluates the routine; kill switch enabled:false ⇒ not-evaluated:disabled, zero spawn.
+  # `interval` is required while enabled and must not be below the 60m floor. This block carries
+  # ONLY the schedule — do not describe detector coverage here as if it were the cadence.
+  architecture_review:
+    enabled: true
+    interval: interval:60m
 
 # Active GOAL cap (goal-store readGoalConfig; default 3). Raised to 5 by human yale 2026-10-12.
 goals:

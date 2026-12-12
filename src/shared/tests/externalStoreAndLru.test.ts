@@ -2,16 +2,17 @@ import assert from 'node:assert/strict';
 
 import { describe, test } from 'vitest';
 
-import { createBoundedLru, createExternalStore } from '@/shared/utils';
+import { createBoundedLru, createExternalStore, createSnapshotStore } from '@/shared/utils';
 
 /**
- * The two shared primitives the frontend stores and caches are built on.
+ * The shared primitives the frontend stores and caches are built on.
  *
  * These are the rules every consumer relies on: a store notifies only on an
- * identity change, its lifecycle hooks fire on the 0↔1 subscriber edges, and an
+ * identity change, its lifecycle hooks fire on the 0↔1 subscriber edges, an
  * LRU treats a read as a use so the least recently *used* key is the one that
- * leaves. Nothing here reaches into a feature module, which is why one file can
- * pin the behaviour for all of them.
+ * leaves, and a snapshot store drops writes and listeners once disposed.
+ * Nothing here reaches into a feature module, which is why one file can pin the
+ * behaviour for all of them.
  */
 
 describe('createExternalStore', () => {
@@ -88,6 +89,65 @@ describe('createExternalStore', () => {
     // Running an unsubscribe twice must not report the last reader leaving twice.
     second();
     assert.deepEqual([starts, stops], [1, 1]);
+  });
+});
+
+describe('createSnapshotStore', () => {
+  test('publish updates the snapshot and notifies every subscriber until they leave', () => {
+    const store = createSnapshotStore('idle');
+    const seen: string[] = [];
+    const unsubscribe = store.subscribe(() => seen.push(store.getSnapshot()));
+
+    store.publish('loading');
+    assert.deepEqual(seen, ['loading']);
+    assert.equal(store.getSnapshot(), 'loading');
+
+    unsubscribe();
+    store.publish('ready');
+    assert.deepEqual(seen, ['loading'], 'an unsubscribed listener is never called again');
+    assert.equal(store.getSnapshot(), 'ready');
+  });
+
+  test('a write after dispose is dropped, and dispose drops the listeners it held', () => {
+    const store = createSnapshotStore('idle');
+    let calls = 0;
+    store.subscribe(() => {
+      calls += 1;
+    });
+    assert.equal(store.isDisposed(), false);
+
+    store.dispose();
+    assert.equal(store.isDisposed(), true);
+    store.publish('ready');
+    assert.equal(store.getSnapshot(), 'idle', 'a disposed store ignores writes');
+    assert.equal(calls, 0, 'dispose dropped the listener, so nothing was notified');
+
+    store.activate();
+    assert.equal(store.isDisposed(), false);
+    store.publish('ready');
+    assert.equal(store.getSnapshot(), 'ready', 'activate re-arms the same store');
+    assert.equal(calls, 0, 'a listener dropped by dispose must re-subscribe to be called again');
+  });
+
+  test('the StrictMode cycle (dispose then activate) keeps the value and serves new subscribers', () => {
+    const store = createSnapshotStore({ count: 0 });
+    store.publish({ count: 1 });
+    store.dispose();
+    store.activate();
+    assert.deepEqual(store.getSnapshot(), { count: 1 }, 'the value survives the lifecycle');
+
+    const seen: number[] = [];
+    store.subscribe(() => seen.push(store.getSnapshot().count));
+    store.publish({ count: 2 });
+    assert.deepEqual(seen, [2]);
+  });
+
+  test('running an unsubscribe after dispose is harmless', () => {
+    const store = createSnapshotStore(0);
+    const unsubscribe = store.subscribe(() => {});
+    store.dispose();
+    unsubscribe();
+    assert.equal(store.isDisposed(), true);
   });
 });
 

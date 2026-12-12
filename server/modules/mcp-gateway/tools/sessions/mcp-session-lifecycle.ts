@@ -64,7 +64,9 @@ import { AppError } from '@/shared/utils.js';
 import { MCP_ERROR_CODES, McpToolError, type McpErrorDetails } from '../shared/mcp-error-envelope.js';
 import type { McpPrincipal } from '../shared/mcp-gateway.auth.js';
 import { MCP_CORRELATION_ID_INPUT_FIELD, readCorrelationId } from '../shared/mcp-correlation-id.js';
+
 import type { McpControlCaller, McpControlRefusalCode, McpControlSeam, McpRunReader } from './mcp-session-send.js';
+import { readRequiredSession } from './mcp-session-send.js';
 
 // --------------------------- injected services ---------------------------
 
@@ -121,6 +123,7 @@ export type McpSessionCreateDeps = {
       projectPath: string,
       initialMessage: string,
       selection?: SessionLaunchSelection,
+      ownerUserId?: number | null,
     ): { sessionId: string; lifecycleMode?: HostMode };
     /**
      * Retired from the creation path: the mode is now written by `create` in
@@ -335,14 +338,7 @@ export function readSessionCreateInput(args: Record<string, unknown>): McpSessio
 
 /** Reads and validates `session_interrupt`'s arguments. */
 export function readSessionInterruptInput(args: Record<string, unknown>): McpSessionInterruptInput {
-  const session = args.session;
-  if (typeof session !== 'string' || session.trim().length === 0) {
-    throw new McpToolError(
-      MCP_ERROR_CODES.INVALID_ARGUMENT,
-      '"session" is required and must be a non-empty string.',
-    );
-  }
-  return { session };
+  return { session: readRequiredSession(args) };
 }
 
 // --------------------------- buildSessionCreate ---------------------------
@@ -409,7 +405,7 @@ export async function buildSessionCreate(
   let model = typeof input.model === 'string' ? input.model.trim() : '';
   if (model && deps.models?.assertSelectableModel) {
     try {
-      model = await deps.models.assertSelectableModel(provider, model);
+      model = await deps.models.assertSelectableModel(provider, model, ctx.principal.userId);
     } catch (error) {
       // The catalog reader answers an HTTP-shaped `AppError`; this transport
       // speaks its own envelope, and an untranslated throw would reach the caller
@@ -463,6 +459,7 @@ export async function buildSessionCreate(
       // the same `createAppSession` the HTTP gateway uses.
       ...(input.lifecycleMode === undefined ? {} : { lifecycleMode: input.lifecycleMode }),
     },
+    ctx.principal.userId,
   );
 
   // Record the mode on the row right after creation, so it is readable even when

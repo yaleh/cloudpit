@@ -114,7 +114,13 @@ export default function ResidentPanel({
 
   const host = findSessionHost(snapshot, sessionId);
   const binding = findBinding(snapshot, sessionId);
-  const address = binding?.peerName ?? '';
+  // The provider's own send address wins when it has one, because it is the id
+  // that provider's send verb actually accepts; `peerName` remains the fallback
+  // and the whole story for Claude, whose address is a name it registered
+  // inside the process. Neither field is rewritten here: the panel only chooses
+  // which one to show.
+  const sendAddress = binding?.sendAddress ?? null;
+  const address = sendAddress ?? binding?.peerName ?? '';
 
   // A background job holds this session, so the resident process is not ours to
   // start: the launch is refused server-side, and a control that can only fail
@@ -167,7 +173,9 @@ export default function ResidentPanel({
           className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs transition-colors hover:bg-accent disabled:opacity-40"
         >
           {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-          {copied ? t('resident.statusBar.copied') : t('resident.statusBar.copyAddress')}
+          {copied
+            ? t(sendAddress ? 'resident.statusBar.sendMessageCopied' : 'resident.statusBar.copied')
+            : t(sendAddress ? 'resident.statusBar.copySendMessageAddress' : 'resident.statusBar.copyAddress')}
         </button>
 
         {!occupied && (!hostAlive || lastReadFailed) ? (

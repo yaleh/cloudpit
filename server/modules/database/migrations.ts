@@ -589,6 +589,75 @@ const addSupersededTranscriptPathColumn = (db: Database): void => {
   ensureColumns(db, 'superseded_provider_sessions', [['jsonl_path', 'TEXT']]);
 };
 
+/** Adds nullable DSH ownership after the last sessions table rebuild. */
+const addDshSessionOwnerColumn = (db: Database): void => {
+  ensureColumns(db, 'sessions', [['user_id', 'INTEGER REFERENCES users(id) ON DELETE CASCADE']]);
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_sessions_provider_owner ON sessions(provider, user_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_dsh_sessions_owner_native
+      ON sessions(user_id, provider_session_id)
+      WHERE provider = 'dsh' AND user_id IS NOT NULL AND provider_session_id IS NOT NULL;
+  `);
+};
+
+/**
+ * Rebuilds retired provider bindings so DSH can retire an identical native id
+ * independently for two owners while legacy/non-DSH rows keep ownerless identity.
+ */
+const migrateSupersededProviderSessionOwnership = (db: Database): void => {
+  const columns = db.prepare('PRAGMA table_info(superseded_provider_sessions)').all() as Array<{
+    name: string;
+    pk: number;
+  }>;
+  const hasOwner = columns.some((column) => column.name === 'owner_user_id');
+  const hasLegacyPrimaryKey = columns.some((column) => column.name === 'provider_session_id' && column.pk === 1)
+    && columns.some((column) => column.name === 'provider' && column.pk === 2);
+  if (hasOwner && !hasLegacyPrimaryKey) {
+    db.exec(`
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_superseded_provider_ownerless
+        ON superseded_provider_sessions(provider_session_id, provider)
+        WHERE owner_user_id IS NULL;
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_superseded_provider_owned
+        ON superseded_provider_sessions(provider_session_id, provider, owner_user_id)
+        WHERE owner_user_id IS NOT NULL;
+    `);
+    return;
+  }
+
+  db.exec('PRAGMA foreign_keys = OFF');
+  try {
+    db.exec('BEGIN IMMEDIATE');
+    db.exec(`
+      CREATE TABLE superseded_provider_sessions__owner_new (
+        provider_session_id TEXT NOT NULL,
+        provider TEXT NOT NULL,
+        session_id TEXT NOT NULL,
+        jsonl_path TEXT,
+        owner_user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+      INSERT INTO superseded_provider_sessions__owner_new
+        (provider_session_id, provider, session_id, jsonl_path, created_at)
+      SELECT provider_session_id, provider, session_id, jsonl_path, created_at
+      FROM superseded_provider_sessions;
+      DROP TABLE superseded_provider_sessions;
+      ALTER TABLE superseded_provider_sessions__owner_new RENAME TO superseded_provider_sessions;
+      CREATE UNIQUE INDEX idx_superseded_provider_ownerless
+        ON superseded_provider_sessions(provider_session_id, provider)
+        WHERE owner_user_id IS NULL;
+      CREATE UNIQUE INDEX idx_superseded_provider_owned
+        ON superseded_provider_sessions(provider_session_id, provider, owner_user_id)
+        WHERE owner_user_id IS NOT NULL;
+      COMMIT;
+    `);
+  } catch (failure) {
+    db.exec('ROLLBACK');
+    throw failure;
+  } finally {
+    db.exec('PRAGMA foreign_keys = ON');
+  }
+};
+
 /** Adds `session_filter`, the per-project JSON `{"hide": string[]}` of hidden session-name regexes (NULL = none). */
 const addProjectSessionFilterColumn = (db: Database): void => {
   ensureColumns(db, 'projects', [['session_filter', 'TEXT DEFAULT NULL']]);
@@ -865,6 +934,81 @@ const addSessionLifecycleModeColumn = (db: Database): void => {
 };
 
 /**
+ * Adds the `mode_source` column: where a session's `permission_mode` came from
+ * ('explicit', 'inherited' or 'legacy').
+ *
+ * The column exists so a reader can tell "the user chose Always Ask" from
+ * "this row happened to carry a mode before provenance was tracked" — the
+ * distinction that keeps reopening a legacy session from replaying its recorded
+ * mode as an explicit choice and turning every tool call into an approval.
+ *
+ * Existing rows keep their `permission_mode`; the one-time backfill only states
+ * the provenance it can honestly know. A non-NULL mode recorded before this
+ * column existed has an unknown origin, so it becomes `legacy`; a row with no
+ * mode stays NULL (there is no mode whose origin it could describe). The
+ * backfill runs only on the upgrade that introduced the column, so a second
+ * startup neither re-labels values an operator repaired nor resurrects a
+ * `legacy` mark a writer deliberately replaced.
+ *
+ * Called after every sessions-table rebuild: `dropLaunchProfileStructures` and
+ * the name-split copies name their columns explicitly, so a `mode_source`
+ * added before them would be dropped with the old table.
+ */
+const addSessionPermissionModeSourceColumn = (db: Database): void => {
+  const added = ensureColumns(db, 'sessions', [['mode_source', 'TEXT']]);
+  if (!added.includes('mode_source')) {
+    return;
+  }
+
+  const result = db
+    .prepare(
+      `UPDATE sessions SET mode_source = 'legacy'
+       WHERE permission_mode IS NOT NULL AND mode_source IS NULL`,
+    )
+    .run();
+  if (result.changes > 0) {
+    console.log(
+      `Running migration: marked ${result.changes} recorded permission mode(s) as legacy`,
+    );
+  }
+};
+
+/**
+ * Moves every stored `per-run` agy session onto the one mode agy now implements.
+ *
+ * The A decision (2026-12-08) removed agy's per-run headless runtime: its
+ * resident ACP server is the only lifecycle path, and the per-run path was the
+ * only one that accepted a custom model id. A row created before the decision
+ * still carries `lifecycle_mode = 'per-run'`, and dispatching it would either
+ * reach the deleted runtime or open a second `agy` process beside the ACP
+ * conversation holder. Rewriting it to `resident` is what lets the session
+ * restore its existing conversation with `session/load` on the next turn.
+ *
+ * This migration is also registration, so it must be observable: an install
+ * that has not yet added the column is handled by running after
+ * {@link addSessionLifecycleModeColumn}, and the UPDATE is idempotent (`WHERE
+ * ... = 'per-run'` matches nothing on a second start). It logs only when it
+ * changed a row, like the other backfill-style migrations.
+ */
+const migrateAgySessionsToResident = (db: Database): void => {
+  if (!tableExists(db, 'sessions')) {
+    return;
+  }
+  const columns = getTableColumnNames(db, 'sessions');
+  if (!columns.includes('provider') || !columns.includes('lifecycle_mode')) {
+    return;
+  }
+  const result = db
+    .prepare("UPDATE sessions SET lifecycle_mode = 'resident' WHERE provider = 'agy' AND lifecycle_mode = 'per-run'")
+    .run();
+  if (result.changes > 0) {
+    console.log(
+      `Running migration: moved ${result.changes} agy session(s) from per-run to resident`,
+    );
+  }
+};
+
+/**
  * Drops the two structures the removed launch-profile feature left in the
  * database: the `launch_profiles` table and the `sessions.launch_profile_id`
  * column.
@@ -972,6 +1116,81 @@ const addProviderModelConfigColumn = (db: Database): void => {
   ensureColumns(db, 'provider_models', [['config_json', 'TEXT']]);
 };
 
+/**
+ * Widens the `provider_models.provider` CHECK to admit `'agy'`.
+ *
+ * `CREATE TABLE IF NOT EXISTS` is a no-op against an existing table, so a
+ * database created before Antigravity support keeps the old four-provider CHECK
+ * and rejects an agy-shaped custom model. SQLite cannot alter a CHECK in place,
+ * so this is the documented table-rebuild: create the widened table, copy every
+ * row verbatim (ids and `config_json` included) and swap it in. The index is
+ * recreated by the caller after the swap; running this on a database that
+ * already admits `agy` is a no-op.
+ */
+const ensureProviderModelsSupportsAgy = (db: Database): void => {
+  if (!tableExists(db, 'provider_models')) {
+    return;
+  }
+
+  const row = db
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'provider_models'")
+    .get() as { sql?: string } | undefined;
+  if (!row?.sql || row.sql.includes("'agy'")) {
+    return;
+  }
+
+  console.log('Running migration: rebuilding provider_models to accept the agy provider');
+
+  db.exec('PRAGMA foreign_keys = OFF');
+  try {
+    db.exec('BEGIN TRANSACTION');
+    db.exec('DROP TABLE IF EXISTS provider_models__agy');
+    db.exec(`
+      CREATE TABLE provider_models__agy (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        provider TEXT NOT NULL CHECK (provider IN ('claude', 'cursor', 'codex', 'opencode', 'agy')),
+        model_id TEXT NOT NULL,
+        model_name TEXT NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        config_json TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(provider, model_id)
+      )
+    `);
+    db.exec(`
+      INSERT INTO provider_models__agy (
+        id,
+        provider,
+        model_id,
+        model_name,
+        sort_order,
+        config_json,
+        created_at,
+        updated_at
+      )
+      SELECT
+        id,
+        COALESCE(provider, 'claude'),
+        model_id,
+        model_name,
+        COALESCE(sort_order, 0),
+        config_json,
+        COALESCE(created_at, CURRENT_TIMESTAMP),
+        COALESCE(updated_at, CURRENT_TIMESTAMP)
+      FROM provider_models
+    `);
+    db.exec('DROP TABLE provider_models');
+    db.exec('ALTER TABLE provider_models__agy RENAME TO provider_models');
+    db.exec('COMMIT');
+  } catch (migrationError) {
+    db.exec('ROLLBACK');
+    throw migrationError;
+  } finally {
+    db.exec('PRAGMA foreign_keys = ON');
+  }
+};
+
 const ensureProjectsForSessionPaths = (db: Database): void => {
   if (!tableExists(db, 'sessions')) {
     return;
@@ -1049,6 +1268,9 @@ export const runMigrations = (db: Database) => {
     db.exec('CREATE INDEX IF NOT EXISTS idx_notification_channel_endpoints_enabled ON notification_channel_endpoints(enabled)');
     db.exec(PROVIDER_MODELS_TABLE_SCHEMA_SQL);
     addProviderModelConfigColumn(db);
+    // SQLite cannot widen a CHECK in place, so an existing table is rebuilt
+    // before the index below is (re)created.
+    ensureProviderModelsSupportsAgy(db);
     db.exec(`
       CREATE INDEX IF NOT EXISTS idx_provider_models_provider_order
       ON provider_models(provider, sort_order, id)
@@ -1103,9 +1325,20 @@ export const runMigrations = (db: Database) => {
     // lifecycle_mode added before it would be dropped along with the old table
     // and every existing session would come back with the column missing.
     addSessionLifecycleModeColumn(db);
-    // After every rebuild for the same reason: this column is appended, so a
-    // rebuild that copies an explicit column list would drop it.
+    // After every rebuild, for the same reason: the copy names columns explicitly.
     addSessionModelProviderIdColumn(db);
+    // Likewise after every rebuild; also after `permission_mode` exists, because
+    // its one-time backfill reads that column.
+    addSessionPermissionModeSourceColumn(db);
+    ensureColumns(db, 'sessions', [['service_profile_id', 'TEXT']]); // agy profile binding, never Codex's provider column
+    // After the lifecycle column exists and after every rebuild that copies it:
+    // legacy agy per-run rows must become resident before any reader dispatches
+    // a turn (the per-run runtime no longer exists).
+    migrateAgySessionsToResident(db);
+    // Ownership is added after every explicit-column sessions rebuild so legacy rows
+    // stay ownerless and later migrations cannot silently discard the new column.
+    addDshSessionOwnerColumn(db);
+    migrateSupersededProviderSessionOwnership(db);
     ensureProjectsForSessionPaths(db);
     db.exec(SCHEDULED_MESSAGES_TABLE_SCHEMA_SQL);
     // OAuth storage (mcp-gateway-SPEC stage 5, AC-258). Order matters: the

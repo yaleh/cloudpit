@@ -19,7 +19,10 @@
     "cursor": "Cursor",
     "codex": "Codex",
     "debug": "Debug Agent",
-    "opencode": "OpenCode"
+    "opencode": "OpenCode",
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy",
+    "dsh": "DeepSeek"
   },
   "tools": {
     "settings": "Paramètres de l'outil",
@@ -86,7 +89,9 @@
       "auto": "Mode automatique",
       "acceptEdits": "Accepter les modifications",
       "bypassPermissions": "Contourner les permissions",
-      "plan": "Mode planification"
+      "plan": "Mode planification",
+      "dontAsk": "Ne pas demander",
+      "fullAccess": "Accès complet"
     },
     "descriptions": {
       "default": "Seules les commandes de confiance (ls, cat, grep, git status, etc.) s'exécutent automatiquement. Les autres commandes sont ignorées. Peut écrire dans l'espace de travail.",
@@ -143,9 +148,28 @@
     "suggestions": {
       "suggest": "Suggérer",
       "suggesting": "Suggestion…",
+      "suggestFailed": "Échec de la suggestion",
       "suggestHint": "Suggérer des réponses d'après la conversation",
       "suggestForSelection": "Suggérer à partir de la sélection",
-      "quoteChip": "Citation : {{text}}"
+      "quoteChip": "Citation : {{text}}",
+      "failure": {
+        "title": "Suggestions de réponse indisponibles",
+        "misconfigured": "Les suggestions sont activées mais un réglage requis manque",
+        "upstream": "Le service de suggestions a renvoyé une erreur ({{status}})",
+        "rateLimited": "Trop de demandes de suggestions — réessayez dans une minute",
+        "circuitOpen": "Les suggestions sont en pause après des échecs répétés",
+        "network": "Impossible de joindre le service de suggestions",
+        "unknown": "Impossible de générer des suggestions de réponse",
+        "retry": "Réessayer",
+        "dismiss": "Ignorer pour l'instant",
+        "close": "Fermer",
+        "fieldCode": "Code",
+        "fieldStatus": "Statut amont",
+        "fieldTime": "Heure",
+        "fieldModel": "Modèle",
+        "fieldRequestId": "ID de requête",
+        "fieldAttempts": "Échecs consécutifs"
+      }
     },
     "placeholder": "Tapez / pour les commandes, @ pour les fichiers, ou posez une question à {{provider}}...",
     "placeholderDefault": "Tapez votre message...",
@@ -170,6 +194,14 @@
       "willSend": "Sera envoyé une fois terminé",
       "edit": "Modifier le message en file d’attente",
       "delete": "Supprimer le message en file d’attente"
+    },
+    "draftRewrite": {
+      "chip": "✦ Polir",
+      "panelLabel": "Candidat de reformulation du brouillon",
+      "apply": "Appliquer au brouillon",
+      "retry": "Polir à nouveau",
+      "loading": "Polissage…",
+      "failed": "Le polissage a échoué ; le brouillon reste inchangé."
     }
   },
   "providerSelection": {
@@ -187,7 +219,10 @@
       "cursor": "Prêt à utiliser Cursor avec {{model}}. Commencez à taper votre message ci-dessous.",
       "codex": "Prêt à utiliser Codex avec {{model}}. Commencez à taper votre message ci-dessous.",
       "opencode": "Prêt à utiliser OpenCode avec {{model}}. Commencez à taper votre message ci-dessous.",
-      "default": "Sélectionnez un fournisseur ci-dessus pour commencer"
+      "default": "Sélectionnez un fournisseur ci-dessus pour commencer",
+      "agy": "Prêt à utiliser {{provider}} avec {{model}}. Commencez à saisir votre message ci-dessous.",
+      "codebuddy": "Prêt à utiliser CodeBuddy avec {{model}}. Commencez à taper votre message ci-dessous.",
+      "dsh": "Prêt à utiliser DeepSeek avec {{model}}. Commencez à taper votre message ci-dessous."
     },
     "pressToSearch": "Appuyez sur <kbd>{{shortcut}}</kbd> pour rechercher sessions, fichiers et commits"
   },
@@ -305,14 +340,27 @@
     "voiceUnrecognized": "Non reconnu — cette partie de votre parole n’a pas été transcrite.",
     "voiceSegmentRetrying": "Connexion interrompue — nouvelle tentative pour cette partie.",
     "voiceSegmentLostUpstream": "Cette partie n’a jamais atteint le modèle — veuillez la répéter.",
-    "voiceSegmentLostConnection": "La connexion vocale s’est fermée — cette partie n’a pas été envoyée."
+    "voiceSegmentLostConnection": "La connexion vocale s’est fermée — cette partie n’a pas été envoyée.",
+    "sendFailed": "Échec de l’envoi",
+    "retrySend": "Réessayer"
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "Changer de profil de service ?",
+      "description": "Ce modèle s’exécute sous le profil « {{profile}} ». Le changement ferme le processus Antigravity actuel et recharge cette même conversation sous ce profil ; l’historique est conservé.",
+      "confirm": "Changer de profil",
+      "cancel": "Annuler",
+      "busy": "Le tour en cours est toujours en exécution — changez de profil une fois qu’il est terminé."
+    },
     "editing": {
       "title": "Remplacement d’un message précédent",
       "filesNotReverted": "les fichiers déjà modifiés ne sont pas restaurés",
       "cancel": "Annuler"
-    }
+    },
+    "modelSelectionPending": "Application de la sélection du modèle…",
+    "modelSelectionFailed": "Le changement de modèle n’a pas abouti, le message n’a donc pas été envoyé.",
+    "modelFallbackNotice": "Le modèle demandé « {{requested}} » n’est pas disponible dans cette session ; utilisation de « {{resolved}} ».",
+    "dismissNotice": "Fermer l’avertissement"
   },
   "export": {
     "trigger": "Exporter la conversation",

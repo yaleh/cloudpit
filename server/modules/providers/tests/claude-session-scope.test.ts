@@ -90,7 +90,7 @@ async function waitUntil(
 /**
  * The unit names from {@link listClaudeSessionScopeUnits} that belong to this file.
  *
- * The product function answers the operator's question — every `claudecodeui-session-*` unit on
+ * The product function answers the operator's question — every `cloudpit-session-*` unit on
  * this host — and that is deliberately the right answer for stop and sweep, whose whole job is to
  * find *other* servers' orphans. It is the wrong answer for an assertion: a real server on this
  * machine (a dev `:3001`, a concurrent lane, a DoD harness) keeps its own live sessions in the same
@@ -100,7 +100,7 @@ async function waitUntil(
  *
  * So every read below goes through this filter, and a unit counts as ours two ways, because this
  * file fixtures both kinds:
- *  - hook-created scopes are named `claudecodeui-session-<owner>-<suffix>` with *our* pid, so the
+ *  - hook-created scopes are named `cloudpit-session-<owner>-<suffix>` with *our* pid, so the
  *    prefix {@link buildClaudeSessionScopeUnitName} of `process.pid` selects them;
  *  - `startScope` fixtures are named by hand, and the orphan ones carry a deliberately dead owner
  *    pid, so the caller passes the names it started via `startedHere`.
@@ -191,7 +191,7 @@ test('the default cap is the documented one, and `off` disables scoping', () => 
   // The unit name is the only place an owner is recorded, so building and parsing it is one
   // contract: sweep depends on reading back exactly what the hook wrote.
   const unitName = buildClaudeSessionScopeUnitName(4242, 'a1b2');
-  assert.equal(unitName, 'claudecodeui-session-4242-a1b2');
+  assert.equal(unitName, 'cloudpit-session-4242-a1b2');
   assert.equal(parseClaudeSessionScopeOwnerPid(`${unitName}.scope`), 4242);
   assert.equal(parseClaudeSessionScopeOwnerPid('some-other.scope'), null);
 });
@@ -235,7 +235,7 @@ test('the hook generates a capped scope argv and passes cwd, env and signal thro
   assert.ok(commandLine.includes('--scope'));
   assert.ok(commandLine.includes(`-p MemoryMax=${ISOLATION_CAP}`));
   assert.ok(commandLine.includes('-p MemorySwapMax=0'));
-  assert.match(commandLine, /--unit=claudecodeui-session-\d+-[0-9a-f]{8}\b/);
+  assert.match(commandLine, /--unit=cloudpit-session-\d+-[0-9a-f]{8}\b/);
   // The wrapped command keeps its own argv, after the `--` that stops systemd parsing options.
   const separator = calls[0].args.indexOf('--');
   assert.ok(separator > 0);

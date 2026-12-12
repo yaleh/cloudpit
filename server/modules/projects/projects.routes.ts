@@ -3,7 +3,7 @@ import express from 'express';
 import { createProject, updateProjectDisplayName } from '@/modules/projects/services/project-management.service.js';
 import { startCloneProject } from '@/modules/projects/services/project-clone.service.js';
 import { getProjectTaskMaster } from '@/modules/projects/services/projects-has-taskmaster.service.js';
-import { AppError, asyncHandler, createApiSuccessResponse } from '@/shared/utils.js';
+import { AppError, asyncHandler, createApiSuccessResponse, errorMessage } from '@/shared/utils.js';
 import { getArchivedProjectsWithSessions, getProjectSessionsPage, getProjectsWithSessions, previewProjectSessionFilter, saveProjectSessionFilter } from '@/modules/projects/services/projects-with-sessions-fetch.service.js';
 import { deleteOrArchiveProject, restoreArchivedProject } from '@/modules/projects/services/project-delete.service.js';
 import { applyLegacyStarredProjectIds, toggleProjectStar } from '@/modules/projects/services/project-star.service.js';
@@ -13,6 +13,16 @@ const router = express.Router();
 type AuthenticatedUser = {
   id?: number | string;
 };
+
+function dshOwnerUserId(req: express.Request): number | undefined {
+  const userId = (req as typeof req & { user?: AuthenticatedUser }).user?.id;
+  if (typeof userId === 'number' && Number.isSafeInteger(userId) && userId > 0) return userId;
+  if (typeof userId === 'string' && /^[1-9][0-9]*$/.test(userId)) {
+    const parsed = Number(userId);
+    return Number.isSafeInteger(parsed) ? parsed : undefined;
+  }
+  return undefined;
+}
 
 function readQueryStringValue(value: unknown): string {
   if (typeof value === 'string') {
@@ -66,18 +76,6 @@ function readIncludeHidden(value: unknown): boolean {
   return readQueryStringValue(value).trim() === 'true';
 }
 
-function resolveRouteErrorMessage(error: unknown): string {
-  if (error instanceof AppError) {
-    return error.message;
-  }
-
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
-
-  return 'Failed to clone repository';
-}
-
 router.get(
   '/',
   asyncHandler(async (req, res) => {
@@ -92,6 +90,7 @@ router.get(
       sessionsOffset,
       includeHidden: readIncludeHidden(req.query.includeHidden),
       keepSessionIds: readKeepSessionIds(req.query.keepSessionIds),
+      dshOwnerUserId: dshOwnerUserId(req),
     });
     res.json(projects);
   }),
@@ -99,8 +98,8 @@ router.get(
 
 router.get(
   '/archived',
-  asyncHandler(async (_req, res) => {
-    const projects = await getArchivedProjectsWithSessions();
+  asyncHandler(async (req, res) => {
+    const projects = await getArchivedProjectsWithSessions({ dshOwnerUserId: dshOwnerUserId(req) });
     res.json(createApiSuccessResponse({ projects }));
   }),
 );
@@ -136,7 +135,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const projectId = typeof req.params.projectId === 'string' ? req.params.projectId : '';
     const requestBody = (req.body ?? {}) as Record<string, unknown>;
-    const preview = previewProjectSessionFilter(projectId, requestBody.hide);
+    const preview = previewProjectSessionFilter(projectId, requestBody.hide, dshOwnerUserId(req));
     res.json(createApiSuccessResponse({ preview }));
   }),
 );
@@ -249,7 +248,7 @@ router.get('/clone-progress', async (req, res) => {
 
     await cloneOperation.waitForCompletion;
   } catch (error) {
-    sendEvent('error', { message: resolveRouteErrorMessage(error) });
+    sendEvent('error', { message: errorMessage(error, 'Failed to clone repository') });
   } finally {
     req.off('close', closeListener);
     if (!res.writableEnded) {

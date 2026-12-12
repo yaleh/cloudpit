@@ -62,6 +62,30 @@ function broadcastTaskMasterTasksUpdate(projectId, tasksData) {
     broadcastTaskMasterUpdate('taskmaster-tasks-updated', projectId, 'tasksData', tasksData);
 }
 
+/** Shared success/failure response shaper for TaskMaster CLI mutations. */
+function respondTaskmasterResult(res, { projectId, projectPath, taskId, label }, { code, error, stdout, stderr }) {
+    if (code === 0) {
+        // Broadcast task update via WebSocket
+        broadcastTaskMasterTasksUpdate(projectId);
+
+        res.json({
+            projectId,
+            projectPath,
+            taskId,
+            message: label.successMessage,
+            output: stdout,
+            timestamp: new Date().toISOString()
+        });
+    } else {
+        console.error(`${label.logPrefix} failed:`, stderr);
+        res.status(500).json({
+            error: label.error,
+            message: error?.message || stderr || stdout,
+            code
+        });
+    }
+}
+
 /**
  * Resolve the absolute project directory from a DB-assigned `projectId`.
  *
@@ -744,28 +768,16 @@ export function createTaskmasterRouter(dependencies: TaskmasterRouterDependencie
                 const setStatusProcess = runTaskmasterProcess('npx', ['task-master-ai', 'set-status', `--id=${taskId}`, `--status=${status}`], {
                     cwd: projectPath,
                     stdio: ['pipe', 'pipe', 'pipe']
-                }, ({ code, error, stdout, stderr }) => {
-                    if (code === 0) {
-                        // Broadcast task update via WebSocket
-                        broadcastTaskMasterTasksUpdate(projectId);
-
-                        res.json({
-                            projectId,
-                            projectPath,
-                            taskId,
-                            message: 'Task status updated successfully',
-                            output: stdout,
-                            timestamp: new Date().toISOString()
-                        });
-                    } else {
-                        console.error('Set task status failed:', stderr);
-                        res.status(500).json({
-                            error: 'Failed to update task status',
-                            message: error?.message || stderr || stdout,
-                            code
-                        });
+                }, (result) => respondTaskmasterResult(res, {
+                    projectId,
+                    projectPath,
+                    taskId,
+                    label: {
+                        logPrefix: 'Set task status',
+                        successMessage: 'Task status updated successfully',
+                        error: 'Failed to update task status'
                     }
-                });
+                }, result));
 
                 setStatusProcess.stdin.end();
             } else {
@@ -781,28 +793,16 @@ export function createTaskmasterRouter(dependencies: TaskmasterRouterDependencie
                 const updateProcess = runTaskmasterProcess('npx', ['task-master-ai', 'update-task', `--id=${taskId}`, `--prompt=${prompt}`], {
                     cwd: projectPath,
                     stdio: ['pipe', 'pipe', 'pipe']
-                }, ({ code, error, stdout, stderr }) => {
-                    if (code === 0) {
-                        // Broadcast task update via WebSocket
-                        broadcastTaskMasterTasksUpdate(projectId);
-
-                        res.json({
-                            projectId,
-                            projectPath,
-                            taskId,
-                            message: 'Task updated successfully',
-                            output: stdout,
-                            timestamp: new Date().toISOString()
-                        });
-                    } else {
-                        console.error('Update task failed:', stderr);
-                        res.status(500).json({
-                            error: 'Failed to update task',
-                            message: error?.message || stderr || stdout,
-                            code
-                        });
+                }, (result) => respondTaskmasterResult(res, {
+                    projectId,
+                    projectPath,
+                    taskId,
+                    label: {
+                        logPrefix: 'Update task',
+                        successMessage: 'Task updated successfully',
+                        error: 'Failed to update task'
                     }
-                });
+                }, result));
 
                 updateProcess.stdin.end();
             }

@@ -92,7 +92,8 @@
     "notifications": "Notifications",
     "plugins": "Plugins",
     "about": "À propos",
-    "cockpit": "Cockpit"
+    "cockpit": "Cockpit",
+    "diagnostics": "Diagnostic"
   },
   "notifications": {
     "title": "Notifications",
@@ -324,6 +325,12 @@
       },
       "opencode": {
         "description": "Assistant CLI OpenCode"
+      },
+      "agy": {
+        "description": "Assistant de programmation IA Antigravity de Google"
+      },
+      "dsh": {
+        "description": "Assistant IA DeepSeek"
       }
     },
     "connectionStatus": "Statut de la connexion",
@@ -419,7 +426,9 @@
       "claude": "Les serveurs Model Context Protocol fournissent des outils et sources de données supplémentaires à Claude",
       "cursor": "Les serveurs Model Context Protocol fournissent des outils et sources de données supplémentaires à Cursor",
       "codex": "Les serveurs Model Context Protocol fournissent des outils et sources de données supplémentaires à Codex",
-      "opencode": "Les serveurs Model Context Protocol fournissent des outils et sources de données supplémentaires à OpenCode"
+      "opencode": "Les serveurs Model Context Protocol fournissent des outils et sources de données supplémentaires à OpenCode",
+      "agy": "Les serveurs Model Context Protocol fournissent des outils et des sources de données supplémentaires à Antigravity",
+      "dsh": "Les serveurs Model Context Protocol fournissent des outils et sources de données supplémentaires à DeepSeek"
     },
     "addButton": "Ajouter un serveur MCP",
     "empty": "Aucun serveur MCP configuré",
@@ -743,5 +752,98 @@
     "saveFailed": "Impossible d'enregistrer les paramètres du cockpit",
     "save": "Enregistrer",
     "reload": "Recharger"
+  },
+  "diagnostics": {
+    "title": "Diagnostic et journaux",
+    "description": "État des fonctionnalités, échecs récents et un paquet de diagnostic expurgé à copier.",
+    "refresh": "Actualiser",
+    "loading": "Chargement du diagnostic…",
+    "error": "Impossible de charger le diagnostic.",
+    "retry": "Réessayer",
+    "featuresTitle": "État des fonctionnalités",
+    "featuresEmpty": "Aucun fournisseur de diagnostic enregistré.",
+    "features": {
+      "replySuggestions": "Suggestions de réponse"
+    },
+    "state": {
+      "off": "Désactivé",
+      "misconfigured": "Mal configuré",
+      "ready": "Prêt",
+      "degraded": "Dégradé",
+      "ok": "OK"
+    },
+    "enabled": "Activé",
+    "disabled": "Désactivé",
+    "configLabel": "Configuration",
+    "defaultSource": "Par défaut",
+    "lastSuccessLabel": "Dernier succès",
+    "lastFailureLabel": "Dernier échec",
+    "never": "Jamais",
+    "none": "Aucun",
+    "problemsLabel": "Problèmes",
+    "failuresTitle": "Échecs récents",
+    "failuresEmpty": "Aucun échec récent.",
+    "viewRecentFailures": "Voir les échecs récents",
+    "table": {
+      "time": "Heure",
+      "feature": "Fonctionnalité",
+      "category": "Code d’erreur",
+      "httpStatus": "Statut amont",
+      "duration": "Durée",
+      "requestId": "ID de requête"
+    },
+    "copy": {
+      "button": "Copier le paquet de diagnostic",
+      "copying": "Copie…",
+      "copied": "Diagnostic copié dans le presse-papiers",
+      "failed": "Échec de la copie — sélectionnez le texte manuellement",
+      "hint": "Le paquet est expurgé sur le serveur : aucune clé ni corps de message."
+    },
+    "debugLog": {
+      "title": "Journal de débogage du polissage de brouillon",
+      "description": "L’activation écrit le brouillon actuel, le contexte récent de la conversation et le texte du candidat dans un journal local ; le fichier reste sur cette machine, n’est pas téléversé et ne fait pas partie de la télémétrie. Désactivé par défaut ; la rotation est la seule politique de conservation.",
+      "label": "Écrire les tentatives de polissage dans le journal de débogage local",
+      "saveFailed": "Échec de l’enregistrement — le réglage n’a pas été modifié."
+    }
+  },
+  "agyCustomEndpoint": {
+    "title": "Point de terminaison compatible Gemini",
+    "description": "agy peut utiliser une passerelle personnalisée compatible Gemini. L'enregistrement écrit le fournisseur et les modèles personnalisés dans le fichier de configuration d'agy ; la clé API est stockée en écriture seule et injectée comme GEMINI_API_KEY au lancement.",
+    "loading": "Chargement du point de terminaison…",
+    "retry": "Réessayer",
+    "loadError": "Impossible de lire les paramètres du point de terminaison agy : {{message}}",
+    "enabled": "Activer le point de terminaison personnalisé",
+    "endpointId": "ID du point de terminaison",
+    "modelProvider": "Fournisseur de modèles",
+    "baseUrl": "URL de base",
+    "baseUrlHint": "Transmise à agy comme GOOGLE_GEMINI_BASE_URL. agy ajoute /v1beta/models/….",
+    "modelName": "Modèle sélectionné",
+    "modelNameHint": "Un id de modèle personnalisé ci-dessous, ou une URL gemini-api:// complète.",
+    "secretFile": "Fichier du secret",
+    "secretFilePlaceholder": "laisser vide pour le chemin par défaut",
+    "secret": "Clé API",
+    "secretStoredPlaceholder": "•••••• stockée — laisser vide pour la conserver",
+    "secretMissingPlaceholder": "non définie",
+    "secretStored": "•••••• secret stocké dans son fichier 0600",
+    "secretMissing": "aucun secret stocké pour le moment",
+    "customModels": "Modèles personnalisés",
+    "customModelsHint": "Entrées objet écrites dans customModelsConfig.customModels.",
+    "addModel": "Ajouter un modèle",
+    "noModels": "Aucun modèle personnalisé configuré.",
+    "modelId": "ID",
+    "modelLabel": "Libellé",
+    "modelUrl": "URL du modèle",
+    "thinkingLevel": "Réflexion",
+    "removeModel": "Supprimer le modèle personnalisé {{index}}",
+    "save": "Enregistrer le point de terminaison",
+    "reload": "Recharger",
+    "testConnection": "Tester la connexion",
+    "conflict": "Un autre éditeur a modifié le point de terminaison en premier. Rechargez puis enregistrez à nouveau.",
+    "saveError": "Impossible d'enregistrer le point de terminaison : {{message}}",
+    "connectionError": "Impossible d'exécuter le test de connexion : {{message}}",
+    "probeOk": "Le point de terminaison a répondu",
+    "probeFailed": "Le test du point de terminaison a échoué",
+    "probeModel": "modèle={{model}}",
+    "probeResponse": "réponse={{text}}"
   }
 }

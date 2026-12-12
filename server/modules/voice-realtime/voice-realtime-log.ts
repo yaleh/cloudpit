@@ -43,7 +43,7 @@
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-import { defaultAuthDatabasePath } from "../../shared/data-root.js";
+import { resolveDirectoryBesideDatabase } from "../../shared/data-root.js";
 import { directoryBytes } from "../../shared/fs-bytes.js";
 
 import type { RealtimeSegmentForensics } from "./frames/voice-realtime-bridge.service.js";
@@ -314,24 +314,16 @@ export type VoiceRealtimeLogStoreOptions = {
 /**
  * Where the relay journal goes, from the two values the composition root read.
  *
- * The inputs are ARGUMENTS for the same reason `resolveVoiceDataDir`'s are: the environment belongs
- * to the composition root, and a resolver that read a variable itself could not be asked what a
- * given pair of values means without mutating the process first. An explicit directory wins;
- * otherwise the default sits BESIDE THE DATABASE.
- *
- * This only computes a path — the writer creates the directory on the first entry it actually writes.
+ * The rule lives in `shared/data-root.js`'s {@link resolveDirectoryBesideDatabase}, shared with the
+ * capture, realtime-capture and voice-data resolvers; this wrapper supplies only this module's
+ * directory name. The inputs are ARGUMENTS for the same reason `resolveVoiceDataDir`'s are: the
+ * environment belongs to the composition root, and a resolver that read a variable itself could not
+ * be asked what a given pair of values means without mutating the process first. An explicit
+ * directory wins; otherwise the default sits BESIDE THE DATABASE. This only computes a path — the
+ * writer creates the directory on the first entry it actually writes.
  */
 export function resolveVoiceRealtimeLogDir(raw: string | undefined, databasePath: string | undefined): string {
-  const explicit = raw === undefined ? '' : raw.trim();
-  if (explicit !== '') {
-    return explicit;
-  }
-
-  const database =
-    databasePath === undefined || databasePath.trim() === ''
-      ? defaultAuthDatabasePath()
-      : databasePath;
-  return path.join(path.dirname(database), RELAY_LOG_DIRECTORY_NAME);
+  return resolveDirectoryBesideDatabase(raw, databasePath, RELAY_LOG_DIRECTORY_NAME);
 }
 
 /**

@@ -6,25 +6,24 @@
  *
  * Two halves, both here because either alone is unreadable: the pure wire
  * mapping (method table and the exact JSON-RPC result each decision produces)
- * and the broker that owns every piece of per-session approval state — the run
- * writer the frames go to, the outstanding requests, the emitted notifications
- * and the last `thread/status/changed` reading.
- *
- * The client protocol itself is the shared `approval-requests.service.ts`; this
- * module supplies only Codex's method table, attention decision and response
- * shapes. A server request is never left unanswered: unattended requests and
- * auxiliary questions are answered synchronously.
+ * and the Codex strategy the shared `approval-broker.ts` owner drives. The owner
+ * holds the pending/resolved/notification state machine; this module supplies
+ * Codex's method table, attention decision and response shapes, and the
+ * blocked-session rows an armed request writes. A server request is never left
+ * unanswered: unattended requests and auxiliary questions are answered
+ * synchronously.
  *
  * Consumed by `codex-host-driver.provider.ts`.
  */
-import crypto from 'node:crypto';
-
 import {
-  approvalRequests as sharedApprovalRequests,
-  TOOL_APPROVAL_TIMEOUT_MS,
-  type ApprovalRequestsService,
-} from '@/modules/providers/shared/base/approval-requests.service.js';
-import { createNotificationEvent, notifyUserIfEnabled } from '@/modules/notifications/index.js';
+  createApprovalBroker,
+  type ApprovalBroker,
+  type ApprovalHandleInput,
+  type ApprovalStrategy,
+  type PendingApproval,
+} from '@/modules/providers/shared/base/approval-broker.js';
+import type { ApprovalRequestsService } from '@/modules/providers/shared/base/approval-requests.service.js';
+import { createNotificationEvent } from '@/modules/notifications/index.js';
 import { isRecord } from '@/shared/utils.js';
 import type { AnyRecord, ProviderRuntimeWriter } from '@/shared/types.js';
 import {
@@ -50,6 +49,9 @@ export const CODEX_APPROVAL_METHODS = {
 } as const;
 
 export type CodexApprovalToolName = keyof typeof CODEX_APPROVAL_METHODS;
+
+/** The action vocabulary this protocol's decision table speaks. */
+export type CodexApprovalAction = 'accept' | 'decline' | 'cancel';
 
 /** The `permission_request` frame's `toolName` for one server-request method. */
 export function approvalToolForMethod(method: string): CodexApprovalToolName | null {
@@ -158,6 +160,83 @@ function approvalQuestion(toolName: CodexApprovalToolName, params: AnyRecord): s
   return null;
 }
 
+/** States the approval a person has to answer, so the fleet projects a "needs a person" card. */
+function recordApprovalBlocked(
+  appSessionId: string,
+  requestId: string,
+  toolName: CodexApprovalToolName,
+  params: AnyRecord,
+): void {
+  const port = readSessionBlockedEventWriterPort();
+  if (!port) return;
+  const question = approvalQuestion(toolName, params);
+  port.write({
+    kind: 'session.blocked',
+    session: appSessionId,
+    reason: 'approval',
+    blockId: approvalBlockId(appSessionId, requestId),
+    requestId,
+    toolName,
+    ...(question === null ? {} : { question }),
+  });
+}
+
+/** Withdraws the card a settled approval left, in either direction (allow and deny). */
+function recordApprovalResolved(appSessionId: string, requestId: string): void {
+  readSessionBlockedEventWriterPort()?.write({
+    kind: 'session.blocked.resolved',
+    session: appSessionId,
+    blockId: approvalBlockId(appSessionId, requestId),
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Strategy                                                                   */
+/* -------------------------------------------------------------------------- */
+
+/** One server request narrowed to what the broker and wire mapping read. */
+type CodexApprovalRequest = {
+  toolName: CodexApprovalToolName;
+  method: string;
+  params: AnyRecord;
+};
+
+/**
+ * Codex's half of the shared approval broker.
+ *
+ * Stateless: the owner holds all per-session state, so one strategy instance
+ * serves every session and host. The blocked-session rows are written only for
+ * PARKED requests — an unattended refusal never had a card to withdraw.
+ */
+const CODEX_APPROVAL_STRATEGY: ApprovalStrategy<CodexApprovalRequest, CodexApprovalAction> = {
+  provider: 'codex',
+  toolName: (request) => request.toolName,
+  toolCallId: () => null,
+  input: (request) => ({ method: request.method, params: request.params }),
+  label: (request) => request.method,
+  unattendedAction: 'decline',
+  timeoutAction: 'decline',
+  cancelledAction: 'cancel',
+  clientAction: (decision) => (decision.allow === true ? 'accept' : 'decline'),
+  buildResult: (request, settlement) =>
+    buildApprovalResponse(request.toolName, settlement.decision, request.params),
+  unattendedNotification: ({ request, requestId, appSessionId }) =>
+    createNotificationEvent({
+      provider: 'codex',
+      sessionId: appSessionId,
+      kind: 'action_required',
+      code: 'permission.unattended_refused',
+      meta: { method: request.method, reason: 'unattended' },
+      severity: 'warning',
+      requiresUserAction: true,
+      dedupeKey: `codex:permission:unattended:${appSessionId}:${requestId}`,
+    } as unknown as Parameters<typeof createNotificationEvent>[0]),
+  onArmed: ({ request, pending }) =>
+    recordApprovalBlocked(pending.appSessionId, pending.requestId, request.toolName, request.params),
+  onParkedSettled: ({ resolved }) =>
+    recordApprovalResolved(resolved.appSessionId, resolved.requestId),
+};
+
 /* -------------------------------------------------------------------------- */
 /* Broker                                                                     */
 /* -------------------------------------------------------------------------- */
@@ -200,20 +279,16 @@ export type CodexApprovalBrokerDeps = {
   approvalRequests?: ApprovalRequestsService;
 };
 
-/** One outstanding approval request, as the cleanup paths see it. */
+/** One outstanding approval request, as the cleanup/read paths see it. */
 export type PendingCodexApproval = {
   requestId: string;
   method: string;
   toolName: string;
-  /** Settles once the JSON-RPC answer has been written (or dropped). */
-  done: Promise<void>;
 };
 
 export class CodexApprovalBroker {
   private readonly deps: CodexApprovalBrokerDeps;
-  private readonly approvalRequests: ApprovalRequestsService;
-  private readonly approvalTimeoutMs: number;
-  private readonly pendingBySession = new Map<string, Map<string, PendingCodexApproval>>();
+  private readonly broker: ApprovalBroker<CodexApprovalRequest, CodexApprovalAction>;
   /**
    * The writer each session's last run used. Retained after the run ends: an
    * approval request can land while a turn winds down, and answering on the
@@ -221,8 +296,6 @@ export class CodexApprovalBroker {
    * person who is right there.
    */
   private readonly sessionWriters = new Map<string, ProviderRuntimeWriter>();
-  /** `action_required` events emitted per session, in order. */
-  private readonly notifications = new Map<string, AnyRecord[]>();
   /** `thread/status/changed`'s last report per session. */
   private readonly threadStatuses = new Map<
     string,
@@ -231,8 +304,12 @@ export class CodexApprovalBroker {
 
   constructor(deps: CodexApprovalBrokerDeps) {
     this.deps = deps;
-    this.approvalRequests = deps.approvalRequests ?? sharedApprovalRequests;
-    this.approvalTimeoutMs = deps.approvalTimeoutMs ?? TOOL_APPROVAL_TIMEOUT_MS;
+    this.broker = createApprovalBroker(CODEX_APPROVAL_STRATEGY, {
+      writerFor: (appSessionId) => this.sessionWriters.get(appSessionId) ?? null,
+      connectedClientCount: () => this.deps.connectedClientCount(),
+      approvalTimeoutMs: this.deps.approvalTimeoutMs,
+      approvalRequests: this.deps.approvalRequests,
+    });
   }
 
   /** Remembers the writer the session's current run sends frames on. */
@@ -242,12 +319,16 @@ export class CodexApprovalBroker {
 
   /** The session's outstanding requests, in arrival order. */
   pendingFor(appSessionId: string): PendingCodexApproval[] {
-    return [...(this.pendingBySession.get(appSessionId)?.values() ?? [])];
+    return this.broker.pendingFor(appSessionId).map((pending) => ({
+      requestId: pending.requestId,
+      method: pending.label ?? pending.toolName,
+      toolName: pending.toolName,
+    }));
   }
 
   /** The `action_required` events emitted for the session, in order. */
   notificationsFor(appSessionId: string): AnyRecord[] {
-    return [...(this.notifications.get(appSessionId) ?? [])];
+    return this.broker.notificationsFor(appSessionId);
   }
 
   /** Stores one `thread/status/changed` frame's status and flags. */
@@ -274,11 +355,7 @@ export class CodexApprovalBroker {
   readingFor(session: ResidentSession, appSessionId: string): CodexResidentSessionReading {
     const threadStatus = this.threadStatuses.get(appSessionId);
     const activeFlags = threadStatus?.activeFlags ?? [];
-    const pendingApprovals = this.pendingFor(appSessionId).map((record) => ({
-      requestId: record.requestId,
-      method: record.method,
-      toolName: record.toolName,
-    }));
+    const pendingApprovals = this.pendingFor(appSessionId);
     return {
       threadId: session.threadId,
       activeTurnId: session.activeTurnId,
@@ -306,8 +383,8 @@ export class CodexApprovalBroker {
    *
    * Synchronous from the connection's point of view: the answer is either
    * written here (unattended, non-approval) or scheduled after the client
-   * answers. A subscriber throw must not stop the read loop, so the async half
-   * catches and answers with the refusal shape instead.
+   * answers. A subscriber throw must not stop the read loop, so the broker's
+   * answer path catches and answers with the refusal shape instead.
    */
   handleServerRequest(
     connection: CodexAppServerConnection,
@@ -326,59 +403,27 @@ export class CodexApprovalBroker {
       connection.respond(id, buildApprovalResponse(toolName, null, params));
       return;
     }
-
-    const requestId = crypto.randomUUID();
-    const writer = this.sessionWriters.get(appSessionId);
-    if (!writer || this.deps.connectedClientCount() <= 0) {
-      this.recordUnattended(appSessionId, requestId, method);
-      connection.respond(id, buildApprovalResponse(toolName, null, params));
-      return;
-    }
-
-    const record: PendingCodexApproval = {
-      requestId,
-      method,
-      toolName,
-      done: Promise.resolve(),
+    const input: ApprovalHandleInput<CodexApprovalRequest> = {
+      appSessionId,
+      rpcId: id,
+      rpcKey: `${params.threadId}:${String(id)}`,
+      request: { toolName, method, params },
+      respond: (result) => connection.respond(id, result),
     };
-    const sessionPending = this.pendingBySession.get(appSessionId) ?? new Map<string, PendingCodexApproval>();
-    this.pendingBySession.set(appSessionId, sessionPending);
-    sessionPending.set(requestId, record);
-    this.recordApprovalBlocked(appSessionId, requestId, toolName, params);
-
-    record.done = this.awaitDecision(connection, id, method, toolName, params, appSessionId, requestId, writer)
-      .finally(() => {
-        sessionPending.delete(requestId);
-        if (sessionPending.size === 0) {
-          this.pendingBySession.delete(appSessionId);
-        }
-      });
+    this.broker.handle(input);
   }
 
   /**
    * Answers every request the session still has with the abort/refusal shape and
    * waits for the frames to be written.
-   *
-   * `requestClientToolDecision` resolves on this settle, and the frame is
-   * written in its continuation, so the returned promise is what makes
-   * "drained" observable to the caller instead of a race with a microtask.
    */
   async settleSession(appSessionId: string): Promise<void> {
-    const pending = this.pendingBySession.get(appSessionId);
-    if (!pending || pending.size === 0) {
-      return;
-    }
-    const records = [...pending.values()];
-    for (const record of records) {
-      this.approvalRequests.resolveToolApproval(record.requestId, { cancelled: true });
-    }
-    await Promise.allSettled(records.map((record) => record.done));
-    this.pendingBySession.delete(appSessionId);
+    await this.broker.settleSession(appSessionId);
   }
 
   /** Settles every session's requests; the connection is going away. */
   async settleAll(): Promise<void> {
-    await Promise.allSettled([...this.pendingBySession.keys()].map((sessionId) => this.settleSession(sessionId)));
+    await this.broker.settleAll();
   }
 
   /** Settles and forgets one session; its binding is going away. */
@@ -411,102 +456,6 @@ export class CodexApprovalBroker {
   forgetAll(): void {
     this.sessionWriters.clear();
     this.threadStatuses.clear();
-  }
-
-  /** Asks the client and maps its answer back onto the protocol. */
-  private async awaitDecision(
-    connection: CodexAppServerConnection,
-    id: number | string,
-    method: string,
-    toolName: CodexApprovalToolName,
-    params: unknown,
-    appSessionId: string,
-    requestId: string,
-    writer: ProviderRuntimeWriter,
-  ): Promise<void> {
-    let decision: AnyRecord | null = null;
-    try {
-      decision = await this.approvalRequests.requestClientToolDecision({
-        provider: 'codex',
-        toolName,
-        input: { method, params },
-        // Every one of the five is a human decision; the explicit deadline below
-        // is what keeps "connected but silent" bounded rather than unbounded.
-        requiresInteraction: true,
-        requestId,
-        ws: writer,
-        emitNotification: (event) => this.recordNotification(appSessionId, event),
-        sessionId: appSessionId,
-        sessionSummary: null,
-        timeoutMs: this.approvalTimeoutMs,
-      });
-    } catch {
-      // A write that failed (the client went away) is a refusal, not a hang.
-      decision = null;
-    }
-    // Allow and deny both withdraw the card: a denied approval that left the row standing would
-    // keep the fleet's "needs a person" project alive forever. A timeout and a `settleSession`
-    // cancel arrive here as the refusal shape too.
-    this.recordApprovalResolved(appSessionId, requestId);
-    connection.respond(id, buildApprovalResponse(toolName, decision, params));
-  }
-
-  /** States the approval a person has to answer, so the fleet projects a "needs a person" card. */
-  private recordApprovalBlocked(
-    appSessionId: string,
-    requestId: string,
-    toolName: CodexApprovalToolName,
-    params: AnyRecord,
-  ): void {
-    const port = readSessionBlockedEventWriterPort();
-    if (!port) return;
-    const question = approvalQuestion(toolName, params);
-    port.write({
-      kind: 'session.blocked',
-      session: appSessionId,
-      reason: 'approval',
-      blockId: approvalBlockId(appSessionId, requestId),
-      requestId,
-      toolName,
-      ...(question === null ? {} : { question }),
-    });
-  }
-
-  /** Withdraws the card a settled approval left; see {@link awaitDecision} for both directions. */
-  private recordApprovalResolved(appSessionId: string, requestId: string): void {
-    readSessionBlockedEventWriterPort()?.write({
-      kind: 'session.blocked.resolved',
-      session: appSessionId,
-      blockId: approvalBlockId(appSessionId, requestId),
-    });
-  }
-
-  /** Records the refusal a request gets when nobody is connected to answer it. */
-  private recordUnattended(appSessionId: string, requestId: string, method: string): void {
-    this.recordNotification(appSessionId, createNotificationEvent({
-      provider: 'codex',
-      sessionId: appSessionId,
-      kind: 'action_required',
-      code: 'permission.unattended_refused',
-      meta: { method, reason: 'unattended' },
-      severity: 'warning',
-      requiresUserAction: true,
-      dedupeKey: `codex:permission:unattended:${appSessionId}:${requestId}`,
-    } as unknown as Parameters<typeof createNotificationEvent>[0]));
-  }
-
-  /**
-   * Records one notification and hands it to the user-notification channels.
-   *
-   * `notifyUserIfEnabled` no-ops without a userId (the criterion's writer has
-   * none), so the recorded list is what makes the event observable in a
-   * hermetic test while production still delivers it.
-   */
-  private recordNotification(appSessionId: string, event: AnyRecord): void {
-    const recorded = this.notifications.get(appSessionId) ?? [];
-    recorded.push(event);
-    this.notifications.set(appSessionId, recorded);
-    notifyUserIfEnabled({ userId: this.sessionWriters.get(appSessionId)?.userId ?? null, event });
   }
 }
 

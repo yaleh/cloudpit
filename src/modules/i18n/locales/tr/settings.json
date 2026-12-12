@@ -93,7 +93,8 @@
     "notifications": "Bildirimler",
     "plugins": "Eklentiler",
     "about": "Hakkında",
-    "cockpit": "Kokpit"
+    "cockpit": "Kokpit",
+    "diagnostics": "Tanılama"
   },
   "notifications": {
     "title": "Bildirimler",
@@ -322,6 +323,12 @@
       },
       "codex": {
         "description": "OpenAI Codex AI asistanı"
+      },
+      "agy": {
+        "description": "Google Antigravity yapay zeka kodlama asistanı"
+      },
+      "dsh": {
+        "description": "DeepSeek AI asistanı"
       }
     },
     "connectionStatus": "Bağlantı Durumu",
@@ -416,7 +423,9 @@
     "description": {
       "claude": "Model Context Protocol sunucuları Claude'a ek araçlar ve veri kaynakları sağlar",
       "cursor": "Model Context Protocol sunucuları Cursor'a ek araçlar ve veri kaynakları sağlar",
-      "codex": "Model Context Protocol sunucuları Codex'e ek araçlar ve veri kaynakları sağlar"
+      "codex": "Model Context Protocol sunucuları Codex'e ek araçlar ve veri kaynakları sağlar",
+      "agy": "Model Context Protocol sunucuları Antigravity'ye ek araçlar ve veri kaynakları sağlar",
+      "dsh": "Model Context Protocol sunucuları DeepSeek'e ek araçlar ve veri kaynakları sağlar"
     },
     "addButton": "MCP Sunucusu Ekle",
     "empty": "Yapılandırılmış MCP sunucusu yok",
@@ -692,5 +701,98 @@
     "saveFailed": "Kokpit ayarları kaydedilemedi",
     "save": "Kaydet",
     "reload": "Yeniden yükle"
+  },
+  "diagnostics": {
+    "title": "Tanılama ve Günlükler",
+    "description": "Özellik durumu, son hatalar ve kopyalanabilir, gizlenmiş bir tanılama paketi.",
+    "refresh": "Yenile",
+    "loading": "Tanılama yükleniyor…",
+    "error": "Tanılama yüklenemedi.",
+    "retry": "Yeniden dene",
+    "featuresTitle": "Özellik durumu",
+    "featuresEmpty": "Kayıtlı tanılama sağlayıcısı yok.",
+    "features": {
+      "replySuggestions": "Yanıt önerileri"
+    },
+    "state": {
+      "off": "Kapalı",
+      "misconfigured": "Yanlış yapılandırılmış",
+      "ready": "Hazır",
+      "degraded": "Bozuk",
+      "ok": "Tamam"
+    },
+    "enabled": "Etkin",
+    "disabled": "Devre dışı",
+    "configLabel": "Yapılandırma",
+    "defaultSource": "Varsayılan",
+    "lastSuccessLabel": "Son başarı",
+    "lastFailureLabel": "Son hata",
+    "never": "Hiç",
+    "none": "Yok",
+    "problemsLabel": "Sorunlar",
+    "failuresTitle": "Son hatalar",
+    "failuresEmpty": "Son hata yok.",
+    "viewRecentFailures": "Son hataları görüntüle",
+    "table": {
+      "time": "Zaman",
+      "feature": "Özellik",
+      "category": "Hata kodu",
+      "httpStatus": "Kaynak durumu",
+      "duration": "Süre",
+      "requestId": "İstek kimliği"
+    },
+    "copy": {
+      "button": "Tanılama paketini kopyala",
+      "copying": "Kopyalanıyor…",
+      "copied": "Tanılama panoya kopyalandı",
+      "failed": "Kopyalama başarısız — metni elle seçin",
+      "hint": "Paket sunucuda gizlenir: anahtar veya mesaj gövdesi yok."
+    },
+    "debugLog": {
+      "title": "Taslak düzenleme hata ayıklama günlüğü",
+      "description": "Bu açıldığında geçerli taslak, son konuşma bağlamı ve aday metin yerel bir günlüğe yazılır; dosya yalnızca bu makinede kalır, yüklenmez ve telemetriye dahil edilmez. Varsayılan olarak kapalıdır; tek saklama politikası rotasyondur.",
+      "label": "Düzenleme denemelerini yerel hata ayıklama günlüğüne yaz",
+      "saveFailed": "Kaydedilemedi — ayar değiştirilmedi."
+    }
+  },
+  "agyCustomEndpoint": {
+    "title": "Gemini uyumlu uç nokta",
+    "description": "agy özel bir Gemini uyumlu ağ geçidine bağlanabilir. Kaydedildiğinde sağlayıcı ve özel modeller agy'nin ayar dosyasına yazılır; API anahtarı yalnızca yazılabilir olarak saklanır ve başlatmada GEMINI_API_KEY olarak enjekte edilir.",
+    "loading": "Uç nokta yükleniyor…",
+    "retry": "Yeniden dene",
+    "loadError": "agy uç nokta ayarları okunamadı: {{message}}",
+    "enabled": "Özel uç noktayı etkinleştir",
+    "endpointId": "Uç nokta kimliği",
+    "modelProvider": "Model sağlayıcı",
+    "baseUrl": "Temel URL",
+    "baseUrlHint": "agy'ye GOOGLE_GEMINI_BASE_URL olarak gönderilir. agy /v1beta/models/… ekler.",
+    "modelName": "Seçili model",
+    "modelNameHint": "Aşağıdaki özel model kimliği veya tam gemini-api:// URL.",
+    "secretFile": "Gizli dosya",
+    "secretFilePlaceholder": "varsayılan yol için boş bırakın",
+    "secret": "API anahtarı",
+    "secretStoredPlaceholder": "•••••• kayıtlı — korumak için boş bırakın",
+    "secretMissingPlaceholder": "ayarlanmadı",
+    "secretStored": "•••••• gizli değer 0600 dosyasında saklı",
+    "secretMissing": "henüz gizli değer saklanmadı",
+    "customModels": "Özel modeller",
+    "customModelsHint": "customModelsConfig.customModels içine yazılan nesne girdileri.",
+    "addModel": "Model ekle",
+    "noModels": "Yapılandırılmış özel model yok.",
+    "modelId": "Kimlik",
+    "modelLabel": "Etiket",
+    "modelUrl": "Model URL",
+    "thinkingLevel": "Düşünme düzeyi",
+    "removeModel": "Özel modeli sil {{index}}",
+    "save": "Uç noktayı kaydet",
+    "reload": "Yeniden yükle",
+    "testConnection": "Bağlantıyı test et",
+    "conflict": "Başka bir düzenleyici uç noktayı önce değiştirdi. Yeniden yükleyip tekrar kaydedin.",
+    "saveError": "Uç nokta kaydedilemedi: {{message}}",
+    "connectionError": "Bağlantı testi çalıştırılamadı: {{message}}",
+    "probeOk": "Uç nokta yanıt verdi",
+    "probeFailed": "Uç nokta testi başarısız",
+    "probeModel": "model={{model}}",
+    "probeResponse": "yanıt={{text}}"
   }
 }

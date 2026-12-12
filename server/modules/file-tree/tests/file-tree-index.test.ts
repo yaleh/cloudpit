@@ -71,6 +71,7 @@ function createFakeFileSystem(
 function createDependencies(
   fileSystem: FileTreeFileSystem,
   projectRoot: string,
+  overrides: Partial<FileTreeServiceDependencies> = {},
 ): FileTreeServiceDependencies {
   return {
     fileSystem,
@@ -84,6 +85,7 @@ function createDependencies(
     resolveMimeType: () => 'text/plain',
     fileSystemConcurrency: 4,
     logger: { error: () => undefined },
+    ...overrides,
   };
 }
 
@@ -281,6 +283,121 @@ test('the git index is cached per project across repeated readers', async () => 
     secondIndex.files.map((file) => file.name).sort(),
     ['nested.ts', 'root.ts'],
   );
+});
+
+test('the git index is rebuilt after its TTL, so a write outside the app becomes visible', async () => {
+  const projectRoot = path.resolve('file-tree-index-ttl-project');
+  let clock = 1_000;
+  let gitFiles = ['first.ts'];
+  let listGitFilesCalls = 0;
+  const fileSystem = createFakeFileSystem({
+    access: async () => undefined,
+    isGitRepository: async () => true,
+    listGitFiles: async () => {
+      listGitFilesCalls += 1;
+      return [...gitFiles];
+    },
+  });
+  const service = createFileTreeService(createDependencies(fileSystem, projectRoot, {
+    indexCacheMaxAgeMs: 5_000,
+    now: () => clock,
+  }));
+
+  const firstIndex = await service.listProjectFileIndex('project-1');
+  // Still inside the TTL: no second git listing, same cached object.
+  const withinTtl = await service.listProjectFileIndex('project-1');
+  assert.equal(listGitFilesCalls, 1, 'a read inside the TTL must not re-list git');
+  assert.equal(withinTtl, firstIndex);
+
+  // An external writer (an outside `git commit`, an agent) changes the tree
+  // without touching any in-app mutation route. Advancing the clock past the
+  // TTL is what makes the next read see it.
+  gitFiles = ['first.ts', 'external.ts'];
+  clock += 5_000;
+  const refreshed = await service.listProjectFileIndex('project-1');
+
+  assert.equal(listGitFilesCalls, 2, 'a read past the TTL must rebuild');
+  assert.deepEqual(
+    refreshed.files.map((file) => file.name).sort(),
+    ['external.ts', 'first.ts'],
+  );
+});
+
+test('an in-app file mutation invalidates the settled index immediately', async () => {
+  const projectRoot = path.resolve('file-tree-index-mutation-project');
+  let gitFiles = ['first.ts', 'deleted.ts'];
+  let listGitFilesCalls = 0;
+  const fileSystem = createFakeFileSystem({
+    access: async () => undefined,
+    isGitRepository: async () => true,
+    listGitFiles: async () => {
+      listGitFilesCalls += 1;
+      return [...gitFiles];
+    },
+    stat: async () => ({
+      size: 1,
+      mtime: new Date(0),
+      mode: 0o644,
+      isDirectory: () => false,
+      isSymbolicLink: () => false,
+    }),
+    unlink: async () => undefined,
+  });
+  // A clock that never advances: only the in-app invalidation can cause a
+  // rebuild inside the TTL.
+  const service = createFileTreeService(createDependencies(fileSystem, projectRoot, {
+    indexCacheMaxAgeMs: 60_000,
+    now: () => 1_000,
+  }));
+
+  await service.listProjectFileIndex('project-1');
+  assert.equal(listGitFilesCalls, 1);
+
+  await service.deleteEntry({
+    projectId: 'project-1',
+    targetPath: path.join(projectRoot, 'deleted.ts'),
+  });
+  gitFiles = ['first.ts'];
+
+  const afterMutation = await service.listProjectFileIndex('project-1');
+  assert.equal(listGitFilesCalls, 2, 'an in-app mutation must invalidate the settled index');
+  assert.deepEqual(afterMutation.files.map((file) => file.name), ['first.ts']);
+});
+
+test('a failed rebuild keeps serving the last successful index', async () => {
+  const projectRoot = path.resolve('file-tree-index-rebuild-failure-project');
+  let failAccess = false;
+  let accessCalls = 0;
+  const loggedErrors: unknown[] = [];
+  const fileSystem = createFakeFileSystem({
+    access: async () => {
+      accessCalls += 1;
+      if (failAccess) {
+        // The project path stopped being readable: the rebuild rejects rather
+        // than degrading to the walk (which is a valid empty index).
+        throw Object.assign(new Error('project path gone'), { code: 'ENOENT' });
+      }
+    },
+    isGitRepository: async () => true,
+    listGitFiles: async () => ['kept.ts'],
+  });
+  let clock = 1_000;
+  const service = createFileTreeService(createDependencies(fileSystem, projectRoot, {
+    indexCacheMaxAgeMs: 5_000,
+    now: () => clock,
+    logger: { error: (_message, error) => loggedErrors.push(error) },
+  }));
+
+  const firstIndex = await service.listProjectFileIndex('project-1');
+  assert.equal(accessCalls, 1);
+
+  failAccess = true;
+  clock += 5_000;
+
+  const afterFailure = await service.listProjectFileIndex('project-1');
+  assert.equal(accessCalls, 2, 'the expired entry must have attempted a rebuild');
+  assert.equal(afterFailure, firstIndex, 'the last successful index is kept');
+  assert.equal(loggedErrors.length, 1, 'the failed refresh is logged');
 });
 
 test('a real project index contains no .venv paths', async () => {

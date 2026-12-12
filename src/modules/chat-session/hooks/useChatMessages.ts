@@ -235,6 +235,86 @@ function appendCompactionRow(
   return true;
 }
 
+/**
+ * The user turn a run ended without answering, if the transcript's tail is one.
+ *
+ * Walks back over the rows a failed turn leaves behind — its own `error` row,
+ * and any control/system row — to the last user turn. That turn is "unanswered"
+ * exactly when no assistant work row follows it, so a mid-run stderr error on a
+ * turn that did produce a reply does not mark its prompt failed.
+ *
+ * It deliberately does NOT require the row to still be the locally minted
+ * `local_…` echo. The failure event is a run of the ACTIVE session, and the
+ * provider can persist the prompt before the run fails; by then the store row
+ * carries the server id and the optimistic echo has been retired, but the
+ * message the person sent is still the unanswered turn. Anchoring on position
+ * (last user row, nothing answering after it) is what keeps the failed state on
+ * the message a reload will still show.
+ */
+export function findUnansweredUserTurn(messages: ChatMessage[]): ChatMessage | null {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message.type === 'user') {
+      return message;
+    }
+    if (message.type === 'error') {
+      continue;
+    }
+    if (message.type === 'assistant' || message.type === 'tool' || message.type === 'thinking') {
+      return null;
+    }
+    if (message.isToolUse || message.isThinking) {
+      return null;
+    }
+  }
+  return null;
+}
+
+/**
+ * Marks a user turn failed when the only thing that answered it is an error.
+ *
+ * Derived from the transcript rather than remembered in React state on purpose:
+ * the persisted user row loses the client id the optimistic echo carried, and a
+ * reload rebuilds the whole list. The row sequence is the one fact that survives
+ * both — a user turn followed (before any next user turn) by an `error` row and
+ * no assistant/tool/thinking row is a turn the provider never answered. A
+ * mid-run stderr error on a turn that DID answer is not matched, because the
+ * assistant row appears first.
+ */
+export function applyDerivedSendFailure(messages: ChatMessage[]): ChatMessage[] {
+  let changed = false;
+  const next = messages.map((message, index) => {
+    if (message.type !== 'user' || message.sendFailed) {
+      return message;
+    }
+    let sawError = false;
+    for (let cursor = index + 1; cursor < messages.length; cursor += 1) {
+      const row = messages[cursor];
+      if (row.type === 'user') {
+        break;
+      }
+      if (
+        row.type === 'assistant'
+        || row.type === 'tool'
+        || row.type === 'thinking'
+        || row.isToolUse
+        || row.isThinking
+      ) {
+        return message;
+      }
+      if (row.type === 'error') {
+        sawError = true;
+      }
+    }
+    if (!sawError) {
+      return message;
+    }
+    changed = true;
+    return { ...message, sendFailed: true };
+  });
+  return changed ? next : messages;
+}
+
 export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMessage[] {
   const converted: ChatMessage[] = [];
 
@@ -587,6 +667,12 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
           type: 'error',
           content: msg.content || 'Unknown error',
           timestamp: msg.timestamp,
+          // The frame's machine-readable half travels beside the sentence when
+          // it has one: a provider that sent no code/details adds no key here,
+          // so an ordinary error stays exactly the one-line row it was.
+          ...(msg.code !== undefined ? { errorCode: msg.code } : {}),
+          ...(msg.statusCode !== undefined ? { errorStatusCode: msg.statusCode } : {}),
+          ...(msg.details !== undefined ? { errorDetails: msg.details } : {}),
           ...sharedMetadata,
         });
         break;

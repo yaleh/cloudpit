@@ -1,10 +1,9 @@
 import { CheckCircle2, Copy, Server, XCircle } from 'lucide-react';
-import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useCopyFeedback } from '@/modules/settings/hooks/useCopyFeedback';
 import { Button } from '@/shared/ui';
 import type { McpGatewayStatus } from '@/shared/types';
-import { copyTextToClipboard } from '@/shared/utils';
 
 type McpGatewaySectionProps = {
   /** The gateway's status from the server, or null until the first read answers. */
@@ -20,18 +19,7 @@ type McpGatewaySectionProps = {
  */
 export default function McpGatewaySection({ status }: McpGatewaySectionProps) {
   const { t } = useTranslation('settings');
-  // Whether the endpoint's copy button currently shows its "copied" tick; reset by a timer.
-  const [copied, setCopied] = useState(false);
-
-  const copyEndpoint = useCallback(async (endpoint: string) => {
-    try {
-      await copyTextToClipboard(endpoint);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch (error) {
-      console.error('Failed to copy MCP endpoint:', error);
-    }
-  }, []);
+  const { copied, copy } = useCopyFeedback('MCP endpoint');
 
   if (!status) {
     return <div className="text-muted-foreground">{t('apiKeys.loading')}</div>;
@@ -77,7 +65,7 @@ export default function McpGatewaySection({ status }: McpGatewaySectionProps) {
               size="sm"
               variant="outline"
               data-testid="mcp-gateway-copy"
-              onClick={() => copyEndpoint(endpoint)}
+              onClick={() => copy(endpoint)}
             >
               <Copy className="mr-1 h-4 w-4" />
               {copied ? t('mcpGateway.copied') : t('mcpGateway.copy')}

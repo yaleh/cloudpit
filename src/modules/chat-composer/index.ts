@@ -16,7 +16,18 @@ export { SUGGESTION_CHIP_PASS_THROUGH_PX } from '@/modules/chat-composer/compose
 export { VoiceFailureNotice } from '@/modules/chat-composer/composer/VoiceInputButton';
 export { default as ActivityIndicator } from '@/modules/chat-composer/composer/ActivityIndicator';
 export { default as ChatComposer } from '@/modules/chat-composer/composer/ChatComposer';
-export { default as ComposerModelMenu } from '@/modules/chat-composer/composer/ComposerModelMenu';
+export {
+  ComposerModelFallbackNotice,
+  ComposerPermissionModeNotice,
+  ComposerRecoveryPermissionModeNotice,
+  ComposerSendNotice,
+} from '@/modules/chat-composer/composer/ComposerNotices';
+export type {
+  ComposerModelFallbackNoticeData,
+  ComposerPermissionModeNoticeData,
+  ComposerRecoveryPermissionModeNoticeData,
+} from '@/modules/chat-composer/composer/ComposerNotices';
+export { default as ComposerModelMenu } from '@/modules/chat-composer/composer/menus/ComposerModelMenu';
 export { default as PermissionRequestsBanner } from '@/modules/chat-composer/composer/PermissionRequestsBanner';
 export { default as TokenUsageSummary } from '@/modules/chat-composer/composer/TokenUsageSummary';
 export { default as VoiceClipButton } from '@/modules/chat-composer/composer/VoiceClipButton';
@@ -24,10 +35,10 @@ export { default as VoiceInputButton } from '@/modules/chat-composer/composer/Vo
 export { readAllInputHistory } from '@/modules/chat-composer/hooks/useInputHistory';
 export { readInputHistory } from '@/modules/chat-composer/hooks/useInputHistory';
 export { useChatComposerState } from '@/modules/chat-composer/hooks/useChatComposerState';
-export { useComposerMenuAnchor } from '@/modules/chat-composer/hooks/useComposerMenuAnchor';
+export { useComposerMenuAnchor } from '@/modules/chat-composer/hooks/menus';
 export { useInputHistory } from '@/modules/chat-composer/hooks/useInputHistory';
 export { useInputSuggestions } from '@/modules/chat-composer/hooks/useInputSuggestions';
 export { useReplySuggestions } from '@/modules/chat-composer/hooks/useReplySuggestions';
 export { useScheduledMessages } from '@/modules/chat-composer/composer/useScheduledMessages';
-export { useSendOnEnter } from '@/modules/chat-composer/hooks/useSendOnEnter';
+export { useSendOnEnter } from '@/modules/chat-composer/hooks/send';
 export { useSuggestionChips } from '@/modules/chat-composer/hooks/useSuggestionChips';
