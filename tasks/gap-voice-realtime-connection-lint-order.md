@@ -68,12 +68,3 @@ depends_on: []
 
 ## ADR-007 dark axis
 该轴仍暗,理由:本任务只做 import 分组/空行、本地恒等 shim 改名与测试 import 改走既有 providers barrel——模块依赖方向不变（barrel 是 boundaries lint 已规定的跨模块入口，codebuddy 切片原本就经 codebuddy.provider.ts 可达），import 图不新增方向性边，不产生架构读数。
-
-## Blocker
-
-**2026-12-13T08:42:20.312Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/modules/voice-realtime/connection/voice-realtime-connection-transport.ts 998→999 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=lint,server/shared/tests/architecture-ratchet.test.ts,lint,server/shared/tests/architecture-ratchet.test.ts changed=-]
-- run_id：wk-prod-anchor
-- session_id：087af014-2f6e-47d0-87ac-9066f2dcb77f
-- 第二轮处置：merge develop 后 998→999 的相对基线已变化（develop 该文件 997 行），删一个多余空行后实测 lineCount=998，与基线相等；lint 的两个 error 源（develop 14:37/15:56 两次落地）已按 AC5 清掉。
