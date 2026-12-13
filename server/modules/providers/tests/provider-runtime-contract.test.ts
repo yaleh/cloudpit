@@ -54,14 +54,14 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * Lowering the budget is the expected direction; raising it needs the same
  * review a new provider row gets.
  *
- * Baseline at introduction: 98,382 lines excluding this ratchet file itself
- * (97,937 before this suite's ~890 lines were added and the 164 duplicated
- * envelope lines were removed from agy-contract / codebuddy-contract /
- * dsh-contract / *-read-facets). The remaining gap to the task's 65,000 target
- * is listed in the task body as unimplemented; it cannot be closed by deleting
- * assertions (the task's AC3 forbids that trade).
+ * Baseline at introduction: 98,443 lines excluding this ratchet file itself,
+ * measured after merging develop so the reading is not stale. The shared suite
+ * replaced 164 duplicated envelope lines in the per-provider files; the
+ * remaining gap to the task's 65,000 target is listed in the task body as
+ * unimplemented, because it cannot be closed by deleting assertions (AC3
+ * forbids that trade).
  */
-const PROVIDER_TEST_LOC_BUDGET = 98_382;
+const PROVIDER_TEST_LOC_BUDGET = 98_443;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
