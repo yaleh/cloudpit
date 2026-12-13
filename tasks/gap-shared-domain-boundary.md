@@ -1,7 +1,7 @@
 ---
 id: gap-shared-domain-boundary
 title: P2 shared 分域：shared fan-in 130/97 下建立 api/settings/types/utils 域边界与依赖方向检查
-status: ready
+status: done
 labels:
   - gap
   - P2
