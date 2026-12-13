@@ -87,8 +87,19 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * The final 91 lines are the merged develop codebuddy model-catalog probe
  * tests (`codebuddy-model-catalog.test.ts`), measured after the pre-exit
  * `git merge develop`, so the reading is the merged corpus, not a stale one.
+ *
+ * RECORDED CHANGE (2026-12-13, gap-codebuddy-read-side-supersession-explicit-intent):
+ * re-pinned 98,973 → 99,124. The task added the read-side projection arms to
+ * `codebuddy-read-facets.test.ts` (152 lines added, one replaced): explicit
+ * `chat.edit-send` intent writes exactly one ledger row, the read projection
+ * hides U1/M only when the anchor has a later user row, plain `chat.send`
+ * writes nothing, and the projection does not infer from text similarity. Those
+ * are new behaviour asserts for this provider, not a copied provider file, so
+ * the merged corpus grew by a net 151 lines. The only-shrinks rule still binds
+ * the corpus going forward. Measured after the pre-exit `git merge develop`,
+ * so the reading is the merged corpus, not a stale one.
  */
-const PROVIDER_TEST_LOC_BUDGET = 98_973;
+const PROVIDER_TEST_LOC_BUDGET = 99_124;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',

@@ -22,7 +22,13 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
+import {
+  closeConnection,
+  getConnection,
+  initializeDatabase,
+  sessionTurnSupersessionsDb,
+  sessionsDb,
+} from '@/modules/database/index.js';
 import {
   CODEBUDDY_AUTH_FILE_NAME,
   CodebuddyProviderAuth,
@@ -428,6 +434,151 @@ test('fetchHistory normalizes prose and attaches a tool result to its call', asy
     assert.equal(toolUse.toolName, 'Bash');
     assert.deepEqual(toolUse.toolInput, { command: 'sleep 1 && echo done' });
     assert.ok(toolUse.toolResult?.content?.includes('done'), 'the tool result attaches to its call');
+  });
+});
+
+/**
+ * A two-turn transcript with an unfinished middle, shaped for the CodeBuddy
+ * reader. `replacement` is the next user turn an explicit edit produced.
+ */
+const SUPERSESSION_SESSION_ID = 'cb-supersession-session';
+
+const supersessionTranscript = (replacement: string | null): Json[] => {
+  const rows: Json[] = [
+    {
+      type: 'message', id: 's-u1', role: 'user', timestamp: '2026-12-10T00:00:00.000Z',
+      content: [{ type: 'input_text', text: 'the prompt that will be replaced' }],
+    },
+    {
+      type: 'message', id: 's-m1', role: 'assistant', timestamp: '2026-12-10T00:00:01.000Z',
+      content: [{ type: 'text', text: 'a half-finished answer' }],
+    },
+  ];
+  if (replacement !== null) {
+    rows.push({
+      type: 'message', id: 's-u2', role: 'user', timestamp: '2026-12-10T00:00:02.000Z',
+      content: [{ type: 'input_text', text: replacement }],
+    });
+  }
+  return rows;
+};
+
+const writeSupersessionTranscript = async (sandbox: Sandbox, rows: Json[]): Promise<void> => {
+  const projectsRoot = resolveCodebuddyProjectsRoot(sandbox.home);
+  const transcriptPath = path.join(
+    projectsRoot,
+    codebuddyProjectSlug(FIXTURE_PROJECT),
+    `${SUPERSESSION_SESSION_ID}.jsonl`,
+  );
+  await mkdir(path.dirname(transcriptPath), { recursive: true });
+  await writeFile(transcriptPath, `${rows.map((row) => JSON.stringify(row)).join('\n')}\n`, 'utf8');
+  await new CodebuddySessionSynchronizer({ projectsRoot }).synchronize();
+};
+
+const textMessages = (messages: readonly { kind: string; content?: unknown }[]): unknown[] =>
+  messages.filter((message) => message.kind === 'text').map((message) => message.content);
+
+test('the supersession repository is exported, idempotent, and a second initialize is a no-op', async () => {
+  await withDatabase(async () => {
+    // Every startup runs initializeDatabase(); a second run over an existing
+    // table must not throw.
+    await initializeDatabase();
+
+    sessionTurnSupersessionsDb.record({ sessionId: 'sess-a', supersededUserRowId: 'row-1' });
+    sessionTurnSupersessionsDb.record({ sessionId: 'sess-a', supersededUserRowId: 'row-1' });
+    const rows = sessionTurnSupersessionsDb.listBySession('sess-a');
+    assert.equal(rows.length, 1, 'one prompt replaced once is one row');
+    assert.equal(rows[0].session_id, 'sess-a');
+    assert.equal(rows[0].superseded_user_row_id, 'row-1');
+    assert.ok(rows[0].created_at);
+    assert.deepEqual(sessionTurnSupersessionsDb.listBySession('sess-b'), []);
+
+    sessionTurnSupersessionsDb.deleteBySession('sess-a');
+    assert.deepEqual(sessionTurnSupersessionsDb.listBySession('sess-a'), []);
+  });
+});
+
+test('an explicit supersession hides the replaced prompt and its interrupted turn; the replacement stays', async () => {
+  await withDatabase(async (sandbox) => {
+    await writeSupersessionTranscript(sandbox, supersessionTranscript('the replacement prompt'));
+    sessionTurnSupersessionsDb.record({
+      sessionId: SUPERSESSION_SESSION_ID,
+      supersededUserRowId: 's-u1',
+    });
+
+    const history = await new CodebuddySessionsProvider().fetchHistory(SUPERSESSION_SESSION_ID);
+    assert.deepEqual(textMessages(history.messages), ['the replacement prompt']);
+    assert.equal(history.total, 1);
+  });
+});
+
+test('without an explicit record the same transcript keeps both turns', async () => {
+  await withDatabase(async (sandbox) => {
+    await writeSupersessionTranscript(sandbox, supersessionTranscript('the replacement prompt'));
+
+    const history = await new CodebuddySessionsProvider().fetchHistory(SUPERSESSION_SESSION_ID);
+    assert.deepEqual(textMessages(history.messages), [
+      'the prompt that will be replaced',
+      'a half-finished answer',
+      'the replacement prompt',
+    ]);
+    assert.equal(history.total, 3);
+  });
+});
+
+test('a record without a following user turn hides nothing (the replacement never started)', async () => {
+  await withDatabase(async (sandbox) => {
+    await writeSupersessionTranscript(sandbox, supersessionTranscript(null));
+    sessionTurnSupersessionsDb.record({
+      sessionId: SUPERSESSION_SESSION_ID,
+      supersededUserRowId: 's-u1',
+    });
+
+    const history = await new CodebuddySessionsProvider().fetchHistory(SUPERSESSION_SESSION_ID);
+    assert.deepEqual(textMessages(history.messages), [
+      'the prompt that will be replaced',
+      'a half-finished answer',
+    ]);
+  });
+});
+
+test('the projection is record-driven, not text-driven: different replacement text still hides', async () => {
+  await withDatabase(async (sandbox) => {
+    await writeSupersessionTranscript(
+      sandbox,
+      supersessionTranscript('completely unrelated wording, nothing in common'),
+    );
+    sessionTurnSupersessionsDb.record({
+      sessionId: SUPERSESSION_SESSION_ID,
+      supersededUserRowId: 's-u1',
+    });
+
+    const history = await new CodebuddySessionsProvider().fetchHistory(SUPERSESSION_SESSION_ID);
+    assert.deepEqual(textMessages(history.messages), [
+      'completely unrelated wording, nothing in common',
+    ]);
+  });
+});
+
+test('a missing table, a stale record or an unknown session never fails the history fetch', async () => {
+  await withDatabase(async (sandbox) => {
+    await writeSupersessionTranscript(sandbox, supersessionTranscript('the replacement prompt'));
+    sessionTurnSupersessionsDb.record({
+      sessionId: SUPERSESSION_SESSION_ID,
+      supersededUserRowId: 'no-such-row',
+    });
+
+    const provider = new CodebuddySessionsProvider();
+    const stale = await provider.fetchHistory(SUPERSESSION_SESSION_ID);
+    assert.equal(textMessages(stale.messages).length, 3, 'a stale record hides nothing');
+
+    const unknown = await provider.fetchHistory('cb-unknown-session');
+    assert.deepEqual(unknown.messages, []);
+    assert.equal(unknown.total, 0);
+
+    getConnection().exec('DROP TABLE session_turn_supersessions');
+    const noTable = await provider.fetchHistory(SUPERSESSION_SESSION_ID);
+    assert.equal(textMessages(noTable.messages).length, 3, 'no table means no projection');
   });
 });
 
