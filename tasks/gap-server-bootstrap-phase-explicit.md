@@ -49,9 +49,10 @@ depends_on:
 
 - 静态边界：`server/index.ts` = 15 行，静态 import 恰为 `["import './load-env.js';"]`；`database/core/index.ts` 的 `process.env.DATABASE_PATH` 计数 0；`server/main.ts` 的 `process.env` 计数 0；生产 `DATABASE_PATH` 赋值者 = `['load-env.ts']`（经 `collectServerSources` 扫描 880 个非测试源文件）。
 - emit：正臂首条静态 import = `import './load-env.js';`；删除该 import 与改回 named import 两个内存变异后首条静态 import = `""`（tsc elision 生效），动态 import 仍在产物中。
-- 运行时（临时 HOME，未设 `DATABASE_PATH`）：`BOOTSTRAP_DATABASE_PATH=<tmp>/.cloudpit/auth.db`（逐字打印，`<tmp>` 为 `mkdtemp` 的 `cloudpit-main-boot-*`，用后删除）、`NEEDS_SETUP=true`、种一个用户后 `NEEDS_SETUP_AFTER_SEED=false`。组建根求值不调用 `main()`，不监听端口。
+- 运行时（临时 HOME，未设 `DATABASE_PATH`）：`BOOTSTRAP_DATABASE_PATH=<tmp>/.cloudpit/auth.db`（逐字打印，`<tmp>` 为 `mkdtemp` 的 `cloudpit-main-boot-*`，用后删除）、`NEEDS_SETUP=true`、种一个用户后 `NEEDS_SETUP_AFTER_SEED=false`。组合根求值不调用 `main()`，不监听端口。
 - 变异运行时：bootstrap 被 elide / 组合根先于 bootstrap 求值两种变异均 exit 3 并打印 `server bootstrap has not run: the entry must evaluate ./load-env.js before ./main.js`；恢复 bootstrap-first 顺序后 `RESTORED_DATABASE_PATH=<tmp>/.cloudpit/auth.db`，exit 0。
-- 回归：`cloudpit-runtime-flip` 16/16；`architecture-ratchet` + `server-import-cycle-budget` + `composition-root-module-registration` + `server-composition-startup` 29/29；数据库/auth/mcp/cli 抽样 30/30；`npm run typecheck` exit 0；`npm run lint` exit 0（仅既有 warning）。
+- 回归：`cloudpit-runtime-flip` 16/16；`architecture-ratchet` + `server-import-cycle-budget` + `composition-root-module-registration` + `server-composition-startup` 29/29；`composition-root-wiring` 6/6；`claude-resident-addressable` + `claude-resident-unattended-turn` 2/2；数据库/auth/mcp/cli 抽样 30/30；`npm run typecheck` exit 0；`npm run lint` exit 0（仅既有 warning）。
+- 源文本读者随迁：`composition-root-wiring`、`claude-resident-addressable`、`claude-resident-unattended-turn` 三个判据改为读 `server/main.ts`；`composition-root-wiring` 的 module-load 腿改为断言入口在 bootstrap 之后调用导出的 `main()`。
 - 棘轮：lineBudget pinned total 311609 保持不变（`server/index.ts` 758 → `server/main.ts` 758），`main.ts` 758 < 800 oversize 阈值。
 
 ## ADR-007 暗轴记录
@@ -70,7 +71,10 @@ depends_on:
 - server/shared/ports/server-bootstrap.port.ts (new)
 - server/shared/tests/cloudpit-runtime-flip.test.ts
 - server/shared/tests/composition-root-module-registration.test.ts
+- server/shared/tests/composition-root-wiring.test.ts
 - server/shared/tests/server-composition-startup.test.ts
 - server/shared/tests/architecture-ratchet.baseline.json
 - server/shared/tests/server-import-cycle-budget.baseline.json
+- server/modules/providers/tests/claude-resident-addressable.test.ts
+- server/modules/providers/tests/claude-resident-unattended-turn.test.ts
 - tasks/gap-server-bootstrap-phase-explicit.md
