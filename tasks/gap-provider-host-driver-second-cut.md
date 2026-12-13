@@ -2,7 +2,7 @@
 id: gap-provider-host-driver-second-cut
 title: P1 Provider host driver 第二刀：按 Codex 模板把 agy/codebuddy/dsh 的协议词汇拆出
   driver，最大文件 ≤700（agy/dsh ≤500）
-status: todo
+status: ready
 labels:
   - gap
   - P1
