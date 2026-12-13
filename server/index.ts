@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Load environment variables before other imports execute.
-import { DATA_ROOTS } from './load-env.js';
+// Load .env first as a BARE side-effect import; a named binding here is unused and tsc elides it.
+import './load-env.js';
 import fs, { promises as fsPromises } from 'fs';
 import path from 'path';
 import os from 'os';
