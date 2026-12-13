@@ -5,6 +5,7 @@ import {
   readAcpContentText,
   readAcpToolContent,
 } from '@/modules/providers/shared/base/acp-update.js';
+import { readAcpCurrentMode } from '@/modules/providers/shared/acp-mode-normalization.js';
 import { parseCodebuddyTeammateMessage } from '@/modules/providers/list/codebuddy/acp/codebuddy-team-protocol.js';
 
 /**
@@ -191,12 +192,10 @@ export function readCodebuddyAvailableCommands(
 /**
  * Reads the live permission mode a control-plane update reports.
  *
- * Two measured 2.190.0 frames can carry it (§2.4): `current_mode_update` names
- * the new mode directly (`{currentModeId}`), and `config_option_update` repeats
- * the `session/new` `configOptions` array whose mode option carries the current
- * value. `session/set_mode` itself is answered with `{}`, so these frames — not
- * the verb's reply — are the authority on which mode the ACP session really
- * holds; the same reading is what a mismatch warning is derived from.
+ * The frame-reading logic is the shared ACP reading
+ * (`shared/acp-mode-normalization.ts`); CodeBuddy keeps this named entry point
+ * because its host driver and model-recording layers address the reading by
+ * provider.
  *
  * `null` means "this is not a mode frame" (or it carried no usable value), so
  * the driver can call it for every update. Consumed by
@@ -204,22 +203,7 @@ export function readCodebuddyAvailableCommands(
  * `codebuddy-model-recording.ts` (confirming a turn's `set_mode`).
  */
 export function readCodebuddyAcpCurrentMode(update: CodebuddyAcpUpdate): string | null {
-  if (update.sessionUpdate === 'current_mode_update') {
-    return readString(update, 'currentModeId');
-  }
-  if (update.sessionUpdate !== 'config_option_update') {
-    return null;
-  }
-  const options = Array.isArray(update.configOptions) ? update.configOptions : [];
-  for (const entry of options) {
-    if (!isRecord(entry)) continue;
-    if (entry.id !== 'mode' && entry.category !== 'mode') continue;
-    const current = readString(entry, 'currentValue');
-    if (current) {
-      return current;
-    }
-  }
-  return null;
+  return readAcpCurrentMode(update);
 }
 
 /**

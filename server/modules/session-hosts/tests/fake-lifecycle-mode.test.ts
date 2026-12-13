@@ -24,11 +24,12 @@
  * are deliberately outside `LLMProvider` (the debug agent) — so the production
  * capability table does not gain a row and a fresh process cannot see it.
  *
- * The Shell policy arm reads a *descriptor-shaped fixture row*: the production
- * view decides the closed tab from `residentShellClosed` data
- * (`src/modules/project-workspace/WorkspaceMain.tsx`), so the fake variant is
- * one more value of that field, not a new branch. A source-parity assertion
- * below pins that the view really reads the field and names no provider.
+ * The Shell/badge policy arm reads a *descriptor-shaped fixture row*: the
+ * production view decides the closed tab and its notice from the
+ * `residentUiPolicy` data (`src/modules/project-workspace/WorkspaceMain.tsx`),
+ * so the fake variant is one more value of that field, not a new branch. A
+ * source-parity assertion below pins that the view really reads the field and
+ * names no provider.
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -39,7 +40,7 @@ import test from 'node:test';
 
 import { createSessionHostManager } from '@/modules/session-hosts/index.js';
 import type { SessionHostManager } from '@/modules/session-hosts/index.js';
-import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
+import { providerCapabilitiesService } from '@/modules/providers/index.js';
 import type { IProviderHostDriver, IProviderHostDriverSink } from '@/shared/interfaces.js';
 import type {
   HostCloseReason,
@@ -110,35 +111,49 @@ const FAKE_PER_RUN_POLICY: LifecyclePolicy = {
 };
 
 /**
- * The fake resident-UI row, shaped like the production descriptor's policy
- * half.
+ * The fake resident-UI row, shaped like the production descriptor's policy half.
  *
- * `residentShellClosed` is the field the workspace reads to decide the Shell
- * tab; this row is the *test variant* of that data, not a new field and not a
- * provider-name branch.
+ * `residentUiPolicy` is the typed data the workspace reads to decide the Shell
+ * tab and its notice; this row is the *test variant* of that data, not a new
+ * field and not a provider-name branch.
  */
+type FakeResidentUiPolicy = { shell: 'closed' | 'open'; notice: 'shown' | 'hidden' };
+
 type FakeDescriptorPolicyRow = {
   provider: string;
-  residentShellClosed: boolean;
+  residentUiPolicy: FakeResidentUiPolicy;
 };
 
 const FAKE_RESIDENT_UI_ROW: FakeDescriptorPolicyRow = {
   provider: FAKE_PROVIDER_ID,
-  residentShellClosed: true,
+  residentUiPolicy: { shell: 'closed', notice: 'shown' },
 };
 
 const FAKE_PER_RUN_UI_ROW: FakeDescriptorPolicyRow = {
   provider: `${FAKE_PROVIDER_ID}-per-run`,
-  residentShellClosed: false,
+  residentUiPolicy: { shell: 'open', notice: 'hidden' },
 };
 
+/** The row a session with no descriptor (or another session) reads: keep the tab. */
+const NO_RESIDENT_UI_POLICY: FakeResidentUiPolicy = { shell: 'open', notice: 'hidden' };
+
 /**
- * The Shell policy, read from the descriptor-shaped row exactly the way the
- * production view reads it:
- * `mode === 'resident' && descriptor?.residentShellClosed === true`.
+ * The resident-UI policy, read from the descriptor-shaped row exactly the way
+ * the production view reads it: `mode === 'resident' ? row?.residentUiPolicy :
+ * 'keep the tab'`.
  */
+function resolveUiPolicy(row: FakeDescriptorPolicyRow | undefined, mode: string): FakeResidentUiPolicy {
+  return mode === 'resident' && row ? row.residentUiPolicy : NO_RESIDENT_UI_POLICY;
+}
+
+/** The Shell decision half of the policy (disabled tab). */
 function shellClosedFor(row: FakeDescriptorPolicyRow | undefined, mode: string): boolean {
-  return mode === 'resident' && row?.residentShellClosed === true;
+  return resolveUiPolicy(row, mode).shell === 'closed';
+}
+
+/** The badge/notice decision half of the policy (the sr-only resident notice). */
+function noticeShownFor(row: FakeDescriptorPolicyRow | undefined, mode: string): boolean {
+  return resolveUiPolicy(row, mode).notice === 'shown';
 }
 
 // ---------------------------
@@ -421,11 +436,15 @@ test('(AC1) no real provider is spawned and no network is touched: the fake driv
 // ---------------------------
 //----------------- SHELL POLICY (DATA, NO PROVIDER BRANCH) ------------
 test('(AC2) the fake Shell policy is a descriptor-data variant, and the production view reads that field without naming a provider', () => {
-  // The fake rows are two values of the ONE field the workspace consumes.
+  // The fake rows are two values of the ONE policy object the workspace consumes.
   assert.equal(shellClosedFor(FAKE_RESIDENT_UI_ROW, 'resident'), true, 'a resident fake row closes the Shell');
+  assert.equal(noticeShownFor(FAKE_RESIDENT_UI_ROW, 'resident'), true, 'a closed Shell draws the resident notice');
   assert.equal(shellClosedFor(FAKE_RESIDENT_UI_ROW, 'per-run'), false, 'a per-run fake session keeps the Shell');
+  assert.equal(noticeShownFor(FAKE_RESIDENT_UI_ROW, 'per-run'), false, 'an open Shell draws no notice');
   assert.equal(shellClosedFor(FAKE_PER_RUN_UI_ROW, 'resident'), false, 'the field decides, not the id');
+  assert.equal(noticeShownFor(FAKE_PER_RUN_UI_ROW, 'resident'), false, 'the field decides, not the id');
   assert.equal(shellClosedFor(undefined, 'resident'), false, 'an unknown provider closes nothing');
+  assert.equal(noticeShownFor(undefined, 'resident'), false, 'an unknown provider draws no notice');
 
   // Parity with the production view, read from source so the server criterion
   // needs no `src/` import (the server tsconfig excludes `../src`).
@@ -435,8 +454,18 @@ test('(AC2) the fake Shell policy is a descriptor-data variant, and the producti
   );
   assert.match(
     viewSource,
-    /resolveProviderDescriptor\(reading\.provider\)\?\.residentShellClosed === true/,
-    'the view must read the descriptor field, which is the seam the fake row substitutes into',
+    /resolveProviderDescriptor\(reading\.provider\)\?\.residentUiPolicy \?\? OPEN_RESIDENT_UI_POLICY/,
+    'the view must read the descriptor policy, which is the seam the fake row substitutes into',
+  );
+  assert.match(
+    viewSource,
+    /residentUiPolicy\.shell === 'closed'/,
+    'the Shell tab decision must come from the policy data',
+  );
+  assert.match(
+    viewSource,
+    /residentUiPolicy\.notice === 'shown'/,
+    'the badge/notice decision must come from the policy data',
   );
   assert.doesNotMatch(
     viewSource,
@@ -444,9 +473,11 @@ test('(AC2) the fake Shell policy is a descriptor-data variant, and the producti
     'the Shell decision must not branch on a provider id',
   );
 
-  // And the field is declared on the descriptor shape, once.
+  // And the policy is declared on the descriptor shape, once.
   const constantsSource = readFileSync(path.join(REPO_ROOT, 'src/shared/constants.ts'), 'utf8');
-  assert.match(constantsSource, /residentShellClosed: boolean;/, 'the policy field is typed descriptor data');
+  assert.match(constantsSource, /residentUiPolicy: ResidentUiPolicy;/, 'the policy field is typed descriptor data');
+  assert.match(constantsSource, /shell: 'closed' \| 'open';/, 'the Shell decision is a typed union');
+  assert.match(constantsSource, /notice: 'shown' \| 'hidden';/, 'the badge/notice decision is a typed union');
 });
 
 // ---------------------------
