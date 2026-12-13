@@ -30,15 +30,26 @@ depends_on:
 5. 用 fixture 证明「加一个模块 = 一个模块文件 + 一行注册」，不改 index.ts 的其他部分。
 
 ## AC
-- [ ] AC1 **组合根缩小**：`server/index.ts` ≤800 行；贴 before/after `wc -l` 与模块 composition 函数清单。
-- [ ] AC2 **装配搬家**：原 index.ts 中的 route/port/service 构造出现在模块 composition 文件中；index.ts 只保留声明式模块表；贴 `git diff` 结构摘要。
-- [ ] AC3 **AC-397 保持**：`server/shared/tests/composition-root-wiring.test.ts` 全绿；两个 turn opener 的 AST/顺序读数不变。
-- [ ] AC4 **新模块边际成本**：fixture 演示新增一个模块只需一个模块文件 + 一行注册；判据红/绿读数。
-- [ ] AC5 **回归**：server 相关测试全绿；`npm run typecheck` exit 0；`architecture-ratchet`、`server-import-cycle-budget` 全绿；无新目录环。
-- [ ] AC6 **anti-drift**：`git diff --name-only` 只含本任务 Touches；`anti-drift-touches-check.js --task gap-server-composition-root-declarative --merge-target develop` → `ANTI-DRIFT OK`。
+- [x] AC1 **组合根缩小**：`server/index.ts` ≤800 行；贴 before/after `wc -l` 与模块 composition 函数清单。
+- [x] AC2 **装配搬家**：原 index.ts 中的 route/port/service 构造出现在模块 composition 文件中；index.ts 只保留声明式模块表；贴 `git diff` 结构摘要。
+- [x] AC3 **AC-397 保持**：`server/shared/tests/composition-root-wiring.test.ts` 全绿；两个 turn opener 的 AST/顺序读数不变。
+- [x] AC4 **新模块边际成本**：fixture 演示新增一个模块只需一个模块文件 + 一行注册；判据红/绿读数。
+- [x] AC5 **回归**：server 相关测试全绿；`npm run typecheck` exit 0；`architecture-ratchet`、`server-import-cycle-budget` 全绿；无新目录环。
+- [x] AC6 **anti-drift**：`git diff --name-only` 只含本任务 Touches；`anti-drift-touches-check.js --task gap-server-composition-root-declarative --merge-target develop` → `ANTI-DRIFT OK`。
 
 ## DoD
 贴出：(a) index.ts 3,004→≤800 的读数；(b) 模块 composition 函数清单与一行注册示例；(c) AC-397 判据 tests/pass/fail；(d) 新模块 fixture 的红/绿读数；(e) server 测试、typecheck、cycle、ratchet；(f) anti-drift。若某个 wiring 无法搬出 index.ts，记录原因并保持 AC 未勾选，不得用注释假装搬家。
+
+## 验证记录
+- (a) `wc -l server/index.ts` before（develop 基线）= 3004，after = 755。ratchet 基线已同批移除 `server/index.ts` 的 oversize 3004 与 moduleMutableState 1（读数只降）。
+- (b) 模块 composition 清单：`server/modules/{settings,quay,providers,observation,session-hosts}/index.ts` 的 `createSettingsModule` / `createQuayModule` / `createProvidersModule` / `createObservationComposition` / `createSessionHostsModule`；`server/modules/{websocket,database}/index.ts` 的 `mountWebsocketModule` / `createDatabaseModule`；跨模块装配文件 `server/{cockpit-liaison-wiring,mcp-control-deps,voice-realtime-seams-wiring,voice-realtime-handler-wiring,websocket-wiring,session-hosts-wiring,http-routes-wiring,mcp-gateway-oauth-wiring}.ts`。index 的有序表：`createCompositionTable([...])`，简单模块是一行注册，例如 `createSettingsModule({ app, authenticateToken, serverSettings }),`。
+- (b) 结构摘要：`git diff --stat develop...HEAD` = 19 files, +3157/-2400；`server/index.ts` 2545 行 diff（拆到 8 个 wiring 文件 + 7 个模块 barrel），模块 barrel 各 +19~31 行；无新目录。
+- (c) AC-397：`composition-root-wiring.test.ts` tests 6 / pass 6 / fail 0；两处 setter 仍为 module top-level、结构 `structure=true`、`beforeListen=true`、`ordering=true`，false forms 全部按预期红。
+- (d) `composition-root-module-registration.test.ts`：3/3 pass。绿读数 `composed=existing-module,fixture-module`；红读数去掉注册行后 `composed=existing-module` 且 table 不含 fixture-module；真实表读数 `indexLines=755`。
+- (e) `npm run typecheck` exit 0（root + server + scripts 三份 tsconfig，merge develop 后复跑）；`architecture-ratchet.test.ts` tests 6 / pass 6；`server-import-cycle-budget.test.ts` tests 23 / pass 23（sccs 不变、directoryManifest 未增、shared→modules=0）；`server-composition-startup.test.ts` pass。全量 server suite 由 fan-in 机械执行。
+- (f) `anti-drift-touches-check.js --task gap-server-composition-root-declarative --merge-target develop` → `ANTI-DRIFT OK: 19 actual file(s), all within declared Touches (22 glob(s))`（merge develop 后复跑）。
+- 启动顺序保持：port 安装清单仍在 env/settings 之后原地；两个 turn opener 与 `broadcastHostsChanged` / debug-agent / activity notifier 装配仍在 index 顶层且在任何 `.listen(` 之前；`mountHttpRoutes`（全局 `/api` 守卫 + 跨模块路由）在模块表之前运行，`mountGatewayAndOAuth`（/mcp、OAuth、静态层、错误中间件）最后运行。
+- 该轴仍暗,理由:本任务是 server 组合根装配重构，不触碰 L_D/L_G 的模型或数据语义，无该轴读数。
 
 ## Touches
 - server/index.ts
