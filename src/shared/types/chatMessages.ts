@@ -154,6 +154,23 @@ export type ChatMessage = {
    */
   replacesAnchorId?: string;
   /**
+   * Set on an assistant row a provider persisted as a *terminal interruption*
+   * rather than as an answer (CodeBuddy's `status:"incomplete"` abort row).
+   * The transcript draws it as a "turn was interrupted" marker, not as prose,
+   * and offers "edit the previous message and resend" from it.
+   */
+  interrupted?: boolean;
+  /** Who ended the interrupted turn; today only a person aborting. */
+  interruptedBy?: 'user';
+  /**
+   * The user prompt the interruption marker's edit action replaces. Carried on
+   * the row so the action never depends on that prompt being in the client
+   * store's current page.
+   */
+  editAnchorId?: string;
+  /** The text of the prompt named by {@link editAnchorId}, loaded into the composer. */
+  editAnchorContent?: string;
+  /**
    * Set (client-side only) on a user message that was SPOKEN: Live Voice relayed the person's words as
    * this message. `heard` holds what the speech recogniser transcribed, which can differ from the
    * message (the relay fixes recognition slips).
@@ -493,6 +510,23 @@ export type NormalizedMessage = {
   // kind-specific fields (flat for simplicity)
   role?: 'user' | 'assistant';
   content?: string;
+  /**
+   * Set on the assistant row a provider persisted as a *terminal interruption*
+   * (CodeBuddy: `status:"incomplete"` with `providerData.skipRun:true`), rather
+   * than as an ordinary reply. The transcript draws such a row as an
+   * interruption marker, never as an answer the model produced.
+   */
+  interrupted?: boolean;
+  /** Who ended the interrupted turn; today only a person aborting. */
+  interruptedBy?: 'user';
+  /**
+   * The user prompt an "edit this turn" action should replace, resolved from
+   * the interrupted row's `parentId` chain so the affordance never has to find
+   * the anchor in the client store.
+   */
+  editAnchorId?: string;
+  /** The text of the prompt named by {@link editAnchorId}, for the composer. */
+  editAnchorContent?: string;
   /**
    * The machine-readable half a provider attaches to a `kind: 'error'` frame,
    * beside the human sentence in `content`. `agyFailureFrameExtras` spreads the

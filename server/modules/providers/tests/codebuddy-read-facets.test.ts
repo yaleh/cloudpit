@@ -583,6 +583,102 @@ test('a missing table, a stale record or an unknown session never fails the hist
 });
 
 /**
+ * A turn aborted as a plain-text `status:"incomplete"` assistant row.
+ *
+ * Measured on a real transcript (2026-12-13): the aborted reply has no tool
+ * call at all — it is one assistant `message` with `status:"incomplete"`,
+ * `providerData.skipRun:true` and `providerData.error.message:"Interrupted by
+ * user"`. Its `parentId` names the row before it, so the user prompt it
+ * belongs to is reachable by walking the chain (here, one hop).
+ */
+const INCOMPLETE_SESSION_ID = 'cb-incomplete-session';
+
+const incompleteTranscript = (): Json[] => [
+  {
+    type: 'message', id: 'inc-u1', role: 'user', timestamp: '2026-12-10T00:00:00.000Z',
+    content: [{ type: 'input_text', text: 'the prompt that was interrupted' }],
+  },
+  {
+    type: 'message', id: 'inc-m1', parentId: 'inc-u1', role: 'assistant', status: 'incomplete',
+    timestamp: '2026-12-10T00:00:01.000Z',
+    content: [{ type: 'output_text', text: 'Interrupted by user' }],
+    providerData: { skipRun: true, error: { message: 'Interrupted by user' } },
+  },
+  {
+    type: 'message', id: 'inc-u2', role: 'user', timestamp: '2026-12-10T00:00:02.000Z',
+    content: [{ type: 'input_text', text: 'the replacement prompt' }],
+  },
+];
+
+const writeIncompleteTranscript = async (sandbox: Sandbox): Promise<void> => {
+  const projectsRoot = resolveCodebuddyProjectsRoot(sandbox.home);
+  const transcriptPath = path.join(
+    projectsRoot,
+    codebuddyProjectSlug(FIXTURE_PROJECT),
+    `${INCOMPLETE_SESSION_ID}.jsonl`,
+  );
+  await mkdir(path.dirname(transcriptPath), { recursive: true });
+  await writeFile(
+    transcriptPath,
+    `${incompleteTranscript().map((row) => JSON.stringify(row)).join('\n')}\n`,
+    'utf8',
+  );
+  await new CodebuddySessionSynchronizer({ projectsRoot }).synchronize();
+};
+
+test('an aborted turn normalizes to an interruption marker addressed from the previous user prompt', () => {
+  const rows = incompleteTranscript();
+  const interruptedRow = rows.find((row) => row.id === 'inc-m1');
+  assert.ok(interruptedRow);
+
+  const [marker] = normalizeCodebuddyTranscriptRow(interruptedRow, INCOMPLETE_SESSION_ID, { rows });
+  assert.ok(marker);
+  assert.equal(marker.kind, 'text');
+  assert.equal(marker.role, 'assistant');
+  assert.equal(marker.interrupted, true, 'the row is a terminal marker, not an answer');
+  assert.equal(marker.interruptedBy, 'user');
+  assert.equal(marker.editAnchorId, 'inc-u1', 'the parentId chain names the user prompt');
+  assert.equal(marker.editAnchorContent, 'the prompt that was interrupted');
+
+  // The fallback: a hand-written row without `parentId` still resolves the
+  // nearest preceding user row in file order.
+  const withoutParent = { ...interruptedRow, parentId: undefined };
+  const [fallback] = normalizeCodebuddyTranscriptRow(withoutParent, INCOMPLETE_SESSION_ID, {
+    rows: [rows[0], withoutParent, rows[2]],
+  });
+  assert.equal(fallback.interrupted, true);
+  assert.equal(fallback.editAnchorId, 'inc-u1');
+
+  // An ordinary assistant row is never a marker.
+  const ordinary = {
+    type: 'message', id: 'inc-a', role: 'assistant',
+    content: [{ type: 'output_text', text: 'done' }],
+  };
+  const [plain] = normalizeCodebuddyTranscriptRow(ordinary, INCOMPLETE_SESSION_ID, { rows });
+  assert.equal(plain.interrupted, undefined);
+  assert.equal(plain.editAnchorId, undefined);
+});
+
+test('fetchHistory surfaces the incomplete-turn reading and withholds it while running', async () => {
+  await withDatabase(async (sandbox) => {
+    await writeIncompleteTranscript(sandbox);
+    const provider = new CodebuddySessionsProvider();
+
+    const history = await provider.fetchHistory(INCOMPLETE_SESSION_ID);
+    assert.equal(history.turnInterrupted?.reason, 'turn-ended-incomplete');
+    assert.equal(history.turnInterrupted?.editAnchorId, 'inc-u1');
+    const marker = history.messages.find((message) => message.interrupted);
+    assert.ok(marker, 'the marker row is the durable trace the read returns');
+    assert.equal(marker.editAnchorId, 'inc-u1');
+
+    // A live run withholds the reading: the turn is still being written, so it
+    // is not an interruption yet.
+    const running = await provider.fetchHistory(INCOMPLETE_SESSION_ID, { running: true });
+    assert.equal(running.turnInterrupted, null);
+  });
+});
+
+/**
  * The persisted tool rows share the live frame's identity.
  *
  * Measured on a real transcript (2026-12-11): every `function_call` /

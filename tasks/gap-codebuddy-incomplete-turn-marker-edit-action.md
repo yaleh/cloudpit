@@ -2,7 +2,7 @@
 id: gap-codebuddy-incomplete-turn-marker-edit-action
 title: CodeBuddy 的 status:incomplete 中断行映射为 interrupted 标记；UI
   渲染中断行并提供“编辑上一条并重发”（chat.edit-send）
-status: ready
+status: done
 labels:
   - gap
   - defect
