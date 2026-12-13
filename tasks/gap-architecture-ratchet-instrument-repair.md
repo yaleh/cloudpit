@@ -2,7 +2,7 @@
 id: gap-architecture-ratchet-instrument-repair
 title: P0 架构棘轮仪器修复：provider 分支认识新 provider、可变状态只计写、260 行新文件上限与总
   burn-down、god-package 防搬迁
-status: ready
+status: done
 labels:
   - gap
   - P0
