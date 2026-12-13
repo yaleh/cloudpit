@@ -137,3 +137,11 @@ extra:
 - scripts/isolated-instance.sh
 - scripts/provider-env-isolation-preflight.mjs
 - playwright.config.ts
+
+## Blocker
+
+**2026-12-13T13:03:46.342Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/sessions.service.test.ts:   AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal: [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=lint,server/modules/providers/tests/sessions.service.test.ts,server/modules/database/tests/migrations-ensure-columns.test.ts,lint,server/modules/providers/tests/sessions.service.test.ts,server/modules/database/tests/migrations-ensure-columns.test.ts changed=server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts]
+- run_id：wk-prod-anchor
+- session_id：6d61e86e-c7c5-452b-919f-fd308c17066b
