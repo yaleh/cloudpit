@@ -47,6 +47,7 @@ depends_on:
 - (c) AC-397：`composition-root-wiring.test.ts` tests 6 / pass 6 / fail 0；两处 setter 仍为 module top-level、结构 `structure=true`、`beforeListen=true`、`ordering=true`，false forms 全部按预期红。
 - (d) `composition-root-module-registration.test.ts`：3/3 pass。绿读数 `composed=existing-module,fixture-module`；红读数去掉注册行后 `composed=existing-module` 且 table 不含 fixture-module；真实表读数 `indexLines=755`。
 - (e) `npm run typecheck` exit 0（root + server + scripts 三份 tsconfig，merge develop 后复跑）；`architecture-ratchet.test.ts` tests 6 / pass 6；`server-import-cycle-budget.test.ts` tests 23 / pass 23（sccs 不变、directoryManifest 未增、shared→modules=0）；`server-composition-startup.test.ts` pass。全量 server suite 由 fan-in 机械执行。
+- (e) 新测试文件已补进 `scripts/suite-duration-baseline.tsv`（`693 server/shared/tests/composition-root-module-registration.test.ts`），否则 AC7 的 ≥90% 覆盖会因新增收集文件掉到 544/605=89.9%；补后 545/605=90.1%。
 - (f) `anti-drift-touches-check.js --task gap-server-composition-root-declarative --merge-target develop` → `ANTI-DRIFT OK: 19 actual file(s), all within declared Touches (22 glob(s))`（merge develop 后复跑）。
 - 启动顺序保持：port 安装清单仍在 env/settings 之后原地；两个 turn opener 与 `broadcastHostsChanged` / debug-agent / activity notifier 装配仍在 index 顶层且在任何 `.listen(` 之前；`mountHttpRoutes`（全局 `/api` 守卫 + 跨模块路由）在模块表之前运行，`mountGatewayAndOAuth`（/mcp、OAuth、静态层、错误中间件）最后运行。
 - 该轴仍暗,理由:本任务是 server 组合根装配重构，不触碰 L_D/L_G 的模型或数据语义，无该轴读数。
@@ -65,6 +66,7 @@ depends_on:
 - server/shared/tests/composition-root-module-registration.test.ts (new)
 - server/shared/tests/architecture-ratchet.baseline.json
 - server/shared/tests/server-import-cycle-budget.baseline.json
+- scripts/suite-duration-baseline.tsv
 - server/cockpit-liaison-wiring.ts (new)
 - server/mcp-control-deps.ts (new)
 - server/voice-realtime-seams-wiring.ts (new)
