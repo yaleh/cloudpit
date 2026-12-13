@@ -27,6 +27,7 @@ depends_on: []
 2026-12-13 优先级调整：原依赖的 `gap-archguard-duplication-and-file-size-ratchet` 已折叠进本条；`duplicateGroups` 维度与仪器修复同批落地，不再等待一个未开工的 P2。折叠后的重复维度仍只降不升，且不改变默认 6/50 的检测实现。
 
 ## Plan
+本轮第一阶段，与组合根收口并行。以新增 provider、只读集合、真实写入和超限文件迁移四类正反例核对仪器，再发布可复测基线。
 1. provider 分支：从 `LLMProvider` / `PROVIDER_DESCRIPTORS` 派生 id 集；把 `providers/list/**` 与 provider 自有目录的豁免规则写成一条明确规则；当前 85 条作为一次性 RECORDED CHANGE 写入基线，之后只降不升。
 2. 可变状态：只计声明之外的 `.set/.add/.delete/.clear` 与重新赋值；`new Set([...])`/`new Map([...])` 只读常量表不计；重算基线并记录 112→N。
 3. 文件规模：新增文件 260 行硬上限（或 300，需在任务里写明）；legacy 800 行条目保留；增加确定性的总 burn-down 字段（每轮落地 pinned 总行数必须下降一个 human 指定的额度），只降不升。
