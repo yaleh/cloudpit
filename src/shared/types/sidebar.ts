@@ -78,6 +78,8 @@ export type SidebarProjectListProps = SessionRowActions & {
   onToggleShowHidden?: (projectId: string) => void;
   /** With a session name, the editor opens seeded with a rule derived from it ("hide similar"). */
   onEditSessionFilter?: (project: Project, seedSessionName?: string) => void;
+  /** Opens the cleanup center from the Temporary group's Review action. */
+  onReviewTemporaryProjects?: () => void;
   t: TFunction;
 };
 
@@ -127,7 +129,10 @@ export type ArchivedSessionListItem = {
 export type RecentConversationListItem = Pick<
   ArchivedSessionListItem,
   'sessionId' | 'provider' | 'projectId' | 'projectDisplayName' | 'sessionTitle' | 'lastActivity' | 'forkedFromSessionId'
->;
+> & {
+  /** Which throw-away location the owning project names, for the Temporary facet. */
+  ephemeralKind?: 'tmp' | 'var-tmp' | 'baseline-worktree' | null;
+};
 
 /**
  * The rename the sidebar currently has open, if any.

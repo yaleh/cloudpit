@@ -1,7 +1,8 @@
 import { Loader2, MessageSquare } from 'lucide-react';
-import type { MouseEvent } from 'react';
+import { useState, type MouseEvent } from 'react';
 import type { TFunction } from 'i18next';
 
+import { api, readApiJson } from '@/shared/api';
 import { Button, LLMProviderLogo, Tooltip } from '@/shared/ui';
 import { cn } from '@/shared/utils';
 import type { ProjectSession, RecentConversationListItem, SessionRowActions } from '@/shared/types';
@@ -67,6 +68,17 @@ export default function SidebarRecentConversations({
   onRetry,
   t,
 }: SidebarRecentConversationsProps) {
+  // Facets narrow the visible rows; "select all matching" is resolved by the
+  // SERVER into a token, so the action covers the whole facet rather than the
+  // rows this page happened to load.
+  const [untitledFacet, setUntitledFacet] = useState(false);
+  const [temporaryFacet, setTemporaryFacet] = useState(false);
+  const [olderFacet, setOlderFacet] = useState(false);
+  const [providerFacet, setProviderFacet] = useState('');
+  const [projectFacet, setProjectFacet] = useState('');
+  const [selection, setSelection] = useState<{ token: string; count: number } | null>(null);
+  const [bulkMessage, setBulkMessage] = useState<string | null>(null);
+
   if (isLoading && conversations.length === 0) {
     return <RecentConversationSkeleton />;
   }
@@ -99,14 +111,147 @@ export default function SidebarRecentConversations({
     );
   }
 
+  const facetActive = untitledFacet || temporaryFacet || olderFacet
+    || providerFacet !== '' || projectFacet !== '';
+  const cutoff = currentTime.getTime() - 30 * 86_400_000;
+  const isUntitled = (conversation: RecentConversationListItem): boolean =>
+    conversation.sessionTitle.trim() === '' || /^untitled/i.test(conversation.sessionTitle);
+  const visibleConversations = conversations.filter((conversation) => {
+    if (untitledFacet && !isUntitled(conversation)) return false;
+    if (temporaryFacet && conversation.ephemeralKind == null) return false;
+    if (olderFacet) {
+      const instant = Date.parse(conversation.lastActivity ?? '');
+      if (Number.isFinite(instant) && instant >= cutoff) return false;
+    }
+    if (providerFacet !== '' && conversation.provider !== providerFacet) return false;
+    if (projectFacet !== '' && conversation.projectId !== projectFacet) return false;
+    return true;
+  });
+  const providers = [...new Set(conversations.map((conversation) => conversation.provider))].sort();
+  const projects = [...new Map(conversations.map((conversation) =>
+    [conversation.projectId ?? '', conversation.projectDisplayName] as const)).entries()]
+    .filter(([projectId]) => projectId !== '');
+
+  const createSelection = async () => {
+    setBulkMessage(null);
+    try {
+      const body = await readApiJson<{ data: { selectionToken: string; count: number } }>(
+        await api.createSessionSelection({
+          untitled: untitledFacet || undefined,
+          ephemeralProjects: temporaryFacet || undefined,
+          olderThanDays: olderFacet ? 30 : undefined,
+          provider: providerFacet || null,
+          projectId: projectFacet || null,
+        }),
+      );
+      setSelection({ token: body.data.selectionToken, count: body.data.count });
+    } catch (failure) {
+      setBulkMessage(failure instanceof Error ? failure.message : String(failure));
+    }
+  };
+
+  const runBulk = async (action: 'archive' | 'delete') => {
+    if (!selection) return;
+    try {
+      const body = await readApiJson<{ data: { completed: number; skipped: number } }>(
+        await api.bulkSessions({ selectionToken: selection.token, action }),
+      );
+      setBulkMessage(`${action}: ${body.data.completed} done, ${body.data.skipped} skipped`);
+      setSelection(null);
+    } catch (failure) {
+      setBulkMessage(failure instanceof Error ? failure.message : String(failure));
+    }
+  };
+
   // A branch is pulled under its source when the source is on this page. This
   // list spans every project, so most of the time it is not, and the util's
   // "source not loaded" path leaves the row exactly where recency put it — which
   // is why the branch marker below is keyed off the fork origin, not the depth.
-  const groupedConversations = groupSessionsByLineage(conversations, (conversation) => conversation.sessionId);
+  const groupedConversations = groupSessionsByLineage(visibleConversations, (conversation) => conversation.sessionId);
 
   return (
     <div className="px-1" data-testid="recent-conversations-list">
+      <div className="flex flex-wrap items-center gap-1 px-2 pb-1" data-testid="conversation-facets">
+        {([
+          ['untitled', untitledFacet, () => { setUntitledFacet((value) => !value); setSelection(null); }],
+          ['temporary', temporaryFacet, () => { setTemporaryFacet((value) => !value); setSelection(null); }],
+          ['older-30d', olderFacet, () => { setOlderFacet((value) => !value); setSelection(null); }],
+        ] as const).map(([key, active, toggle]) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={active}
+            data-testid={`conversation-facet-${key}`}
+            onClick={toggle}
+            className={cn(
+              'rounded-full border px-2 py-0.5 text-[10px]',
+              active ? 'border-primary/40 bg-primary/10 text-foreground' : 'border-border/60 text-muted-foreground',
+            )}
+          >
+            {t(`recent.facets.${key}`, key === 'untitled' ? 'Untitled' : key === 'temporary' ? 'Temporary' : 'Older than 30d')}
+          </button>
+        ))}
+        <select
+          aria-label={t('recent.facets.provider', 'Provider')}
+          data-testid="conversation-facet-provider"
+          value={providerFacet}
+          onChange={(event) => { setProviderFacet(event.target.value); setSelection(null); }}
+          className="rounded border border-border/60 bg-background px-1 py-0.5 text-[10px]"
+        >
+          <option value="">{t('recent.facets.allProviders', 'All providers')}</option>
+          {providers.map((provider) => <option key={provider} value={provider}>{provider}</option>)}
+        </select>
+        <select
+          aria-label={t('recent.facets.project', 'Project')}
+          data-testid="conversation-facet-project"
+          value={projectFacet}
+          onChange={(event) => { setProjectFacet(event.target.value); setSelection(null); }}
+          className="max-w-28 rounded border border-border/60 bg-background px-1 py-0.5 text-[10px]"
+        >
+          <option value="">{t('recent.facets.allProjects', 'All projects')}</option>
+          {projects.map(([projectId, name]) => <option key={projectId} value={projectId}>{name}</option>)}
+        </select>
+      </div>
+
+      {facetActive ? (
+        <div className="mb-1 flex flex-wrap items-center gap-1 px-2" data-testid="conversation-bulk-bar">
+          <button
+            type="button"
+            onClick={() => void createSelection()}
+            data-testid="select-all-matching"
+            className="rounded border border-border/60 px-2 py-0.5 text-[10px] text-muted-foreground hover:bg-accent/50"
+          >
+            {t('recent.bulk.selectAll', 'Select all matching')}
+          </button>
+          {selection ? (
+            <>
+              <span className="text-[10px] tabular-nums text-muted-foreground" data-testid="selection-count">
+                {selection.count}
+              </span>
+              <button
+                type="button"
+                onClick={() => void runBulk('archive')}
+                data-testid="bulk-archive"
+                className="rounded border border-border/60 px-2 py-0.5 text-[10px] text-muted-foreground hover:bg-accent/50"
+              >
+                {t('recent.bulk.archive', 'Archive')}
+              </button>
+              <button
+                type="button"
+                onClick={() => void runBulk('delete')}
+                data-testid="bulk-delete"
+                className="rounded border border-destructive/40 px-2 py-0.5 text-[10px] text-destructive hover:bg-destructive/10"
+              >
+                {t('recent.bulk.delete', 'Delete')}
+              </button>
+            </>
+          ) : null}
+          {bulkMessage ? (
+            <span className="text-[10px] text-muted-foreground" data-testid="bulk-result">{bulkMessage}</span>
+          ) : null}
+        </div>
+      ) : null}
+
       <div className="flex items-center justify-between px-2 pb-1.5 pt-0.5">
         <span className="text-[11px] font-medium text-muted-foreground">
           {t('recent.title', 'Recent conversations')}
@@ -115,6 +260,11 @@ export default function SidebarRecentConversations({
       </div>
 
       <div className="space-y-0.5">
+        {visibleConversations.length === 0 ? (
+          <p className="px-2 py-3 text-[11px] text-muted-foreground" data-testid="conversation-facet-empty">
+            {t('recent.facets.empty', 'No conversations match these filters.')}
+          </p>
+        ) : null}
         {groupedConversations.map((conversation) => {
           const isSelected = String(selectedSession?.id ?? '') === conversation.sessionId;
           const age = formatCompactAge(conversation.lastActivity, currentTime);

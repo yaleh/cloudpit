@@ -4233,7 +4233,16 @@ export default defineConfig({
         SERVER_PORT: String(serverPort),
         HOST: '127.0.0.1',
         DATABASE_PATH: path.join(dataDir, 'auth.db'),
+        // HOME already isolates the derived provider roots; naming them
+        // explicitly keeps the preflight reading (HOME / CODEX_HOME /
+        // CLAUDE_CONFIG_DIR) true even if a future default changes.
         HOME: dataDir,
+        CODEX_HOME: path.join(dataDir, '.codex'),
+        CLAUDE_CONFIG_DIR: path.join(dataDir, '.claude'),
+        XDG_CONFIG_HOME: path.join(dataDir, '.config'),
+        XDG_DATA_HOME: path.join(dataDir, '.local', 'share'),
+        XDG_CACHE_HOME: path.join(dataDir, '.cache'),
+        XDG_STATE_HOME: path.join(dataDir, '.local', 'state'),
         // The start-up sweep stops every orphaned session scope on the host, not only this run's; a
         // throwaway e2e server has no business reaping the operator's.
         CLAUDE_SESSION_SCOPE_SWEEP: 'off',

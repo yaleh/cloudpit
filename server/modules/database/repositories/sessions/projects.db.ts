@@ -61,7 +61,8 @@ export const projectsDb = {
             ON CONFLICT(project_path) DO UPDATE SET
             isArchived = 0
             WHERE projects.isArchived = 1
-            RETURNING project_id, project_path, custom_project_name, isStarred, isArchived, session_filter
+            RETURNING project_id, project_path, custom_project_name, isStarred, isArchived,
+                      hidden_by_user, hidden_at, session_filter
         `).get(attemptedId, normalizedProjectPath, normalizedProjectName) as ProjectRepositoryRow | undefined;
 
         if (row) {
@@ -82,7 +83,8 @@ export const projectsDb = {
         const db = getConnection();
         const normalizedProjectPath = normalizeProjectPath(projectPath);
         const row = db.prepare(`
-            SELECT project_id, project_path, custom_project_name, isStarred, isArchived, session_filter
+            SELECT project_id, project_path, custom_project_name, isStarred, isArchived,
+                   hidden_by_user, hidden_at, session_filter
             FROM projects
             WHERE project_path = ?
         `).get(normalizedProjectPath) as ProjectRepositoryRow | undefined;
@@ -93,7 +95,8 @@ export const projectsDb = {
     getProjectById(projectId: string): ProjectRepositoryRow | null {
         const db = getConnection();
         const row = db.prepare(`
-            SELECT project_id, project_path, custom_project_name, isStarred, isArchived, session_filter
+            SELECT project_id, project_path, custom_project_name, isStarred, isArchived,
+                   hidden_by_user, hidden_at, session_filter
             FROM projects
             WHERE project_id = ?
         `).get(projectId) as ProjectRepositoryRow | undefined;
@@ -123,22 +126,39 @@ export const projectsDb = {
     getProjectPaths(): ProjectRepositoryRow[] {
         const db = getConnection();
         return db.prepare(`
-            SELECT project_id, project_path, custom_project_name, isStarred, isArchived, session_filter
+            SELECT project_id, project_path, custom_project_name, isStarred, isArchived,
+                   hidden_by_user, hidden_at, session_filter
             FROM projects
-            WHERE isArchived = 0
+            WHERE isArchived = 0 AND COALESCE(hidden_by_user, 0) = 0
+        `).all() as ProjectRepositoryRow[];
+    },
+
+    /**
+     * Every row, including archived and user-hidden ones. The cleanup center
+     * works from the full census: excluded rows are exactly what it manages.
+     */
+    getAllProjectPathsIncludingHidden(): ProjectRepositoryRow[] {
+        const db = getConnection();
+        return db.prepare(`
+            SELECT project_id, project_path, custom_project_name, isStarred, isArchived,
+                   hidden_by_user, hidden_at, session_filter
+            FROM projects
+            ORDER BY project_path ASC
         `).all() as ProjectRepositoryRow[];
     },
 
     /**
      * Archived rows are queried separately so archive-focused UIs can present
      * hidden workspaces without reintroducing them into the active sidebar list.
+     * A user-hidden row is not an archived one and stays out of both lists.
      */
     getArchivedProjectPaths(): ProjectRepositoryRow[] {
         const db = getConnection();
         return db.prepare(`
-            SELECT project_id, project_path, custom_project_name, isStarred, isArchived, session_filter
+            SELECT project_id, project_path, custom_project_name, isStarred, isArchived,
+                   hidden_by_user, hidden_at, session_filter
             FROM projects
-            WHERE isArchived = 1
+            WHERE isArchived = 1 AND COALESCE(hidden_by_user, 0) = 0
         `).all() as ProjectRepositoryRow[];
     },
 
@@ -208,6 +228,32 @@ export const projectsDb = {
             SET session_filter = ?
             WHERE project_id = ?
         `).run(sessionFilterJson, projectId);
+    },
+
+    /**
+     * Hides or unhides a project without touching archive state.
+     *
+     * `hidden_by_user` is the one project flag a synchronizer never rewrites
+     * (see `createProjectPath`'s UPSERT), which is what makes "hide" stick
+     * across a rescan that re-discovers the same temporary transcript.
+     */
+    updateProjectHiddenById(projectId: string, hidden: boolean): void {
+        const db = getConnection();
+        db.prepare(`
+            UPDATE projects
+            SET hidden_by_user = ?, hidden_at = CASE WHEN ? = 1 THEN CURRENT_TIMESTAMP ELSE NULL END
+            WHERE project_id = ?
+        `).run(hidden ? 1 : 0, hidden ? 1 : 0, projectId);
+    },
+
+    updateProjectHiddenByPath(projectPath: string, hidden: boolean): void {
+        const db = getConnection();
+        const normalizedProjectPath = normalizeProjectPath(projectPath);
+        db.prepare(`
+            UPDATE projects
+            SET hidden_by_user = ?, hidden_at = CASE WHEN ? = 1 THEN CURRENT_TIMESTAMP ELSE NULL END
+            WHERE project_path = ?
+        `).run(hidden ? 1 : 0, hidden ? 1 : 0, normalizedProjectPath);
     },
 
     deleteProjectPath(projectPath: string): void {

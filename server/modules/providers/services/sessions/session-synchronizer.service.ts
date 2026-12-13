@@ -183,7 +183,7 @@ export const sessionSynchronizerService = {
       return inFlightSynchronization;
     }
 
-    inFlightSynchronization = runSessionSynchronization().finally(() => {
+    inFlightSynchronization = sessionsDb.runSessionIndexExclusion(runSessionSynchronization).finally(() => {
       inFlightSynchronization = null;
     });
 
@@ -220,10 +220,12 @@ export const sessionSynchronizerService = {
           'sessions',
         ),
       });
-      sessionId = await synchronizer.synchronizeFile(filePath);
+      sessionId = await sessionsDb.runSessionIndexExclusion(() => synchronizer.synchronizeFile(filePath));
     } else {
       const resolvedProvider = readProviderRegistryPort().resolveProvider(provider);
-      sessionId = await resolvedProvider.sessionSynchronizer.synchronizeFile(filePath);
+      sessionId = await sessionsDb.runSessionIndexExclusion(
+        () => resolvedProvider.sessionSynchronizer.synchronizeFile(filePath),
+      );
     }
     return {
       provider,

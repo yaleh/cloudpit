@@ -5,6 +5,7 @@ import { authRoutes, authenticateToken, createAuthRequestLogger, validateApiKey 
 import { taskmasterRoutes } from './modules/taskmaster/index.js';
 import { commandsRoutes } from './modules/commands/index.js';
 import projectModuleRoutes from './modules/projects/projects.routes.js';
+import projectMaintenanceRoutes from './modules/projects/project-maintenance.routes.js';
 import notificationRoutes from './modules/notifications/notifications.routes.js';
 import { userRoutes } from './modules/user/index.js';
 import { pluginsRoutes } from './modules/plugins/index.js';
@@ -149,6 +150,9 @@ app.use('/api/file-tree', authenticateToken, fileTreeRoutes);
 
 // Projects API Routes (protected)
 app.use('/api/projects', authenticateToken, projectModuleRoutes);
+
+// Cleanup center: census, rule-driven preview and the hide/delete jobs (protected).
+app.use('/api/maintenance/projects', authenticateToken, projectMaintenanceRoutes);
 
 // Chat attachment upload/serving (global ~/.cloudcli/assets store, protected)
 app.use('/api/assets', authenticateToken, assetsRoutes);

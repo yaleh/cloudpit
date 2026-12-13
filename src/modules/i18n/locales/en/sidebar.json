@@ -48,6 +48,7 @@
     "viewEnvironments": "View Environments",
     "hideSidebar": "Hide sidebar",
     "createProject": "Create new project",
+    "cleanupCenter": "Cleanup center",
     "refresh": "Refresh projects and sessions (Ctrl+R)",
     "renameProject": "Rename project (F2)",
     "deleteProject": "Remove project (Delete)",
@@ -165,7 +166,41 @@
     "emptyDescription": "Your most recently updated conversations will appear here.",
     "loadFailed": "Could not load recent conversations",
     "loadMore": "Load older conversations",
-    "loadingMore": "Loading more..."
+    "loadingMore": "Loading more...",
+    "facets": {
+      "untitled": "Untitled",
+      "temporary": "Temporary",
+      "older-30d": "Older than 30d",
+      "provider": "Provider",
+      "project": "Project",
+      "allProviders": "All providers",
+      "allProjects": "All projects",
+      "empty": "No conversations match these filters."
+    },
+    "bulk": {
+      "selectAll": "Select all matching",
+      "archive": "Archive",
+      "delete": "Delete"
+    }
+  },
+  "temporary": {
+    "title": "Temporary",
+    "counts": "{{n}} · {{missing}} missing on disk",
+    "review": "Review",
+    "missing": "missing"
+  },
+  "cleanup": {
+    "title": "Cleanup center",
+    "summary": "{{n}} projects · {{temporary}} temporary · {{missing}} missing on disk",
+    "rules": "What to find",
+    "preview": "Preview",
+    "previewTotals": "{{projects}} projects · {{sessions}} sessions · {{files}} transcripts ({{bytes}})",
+    "skipped": "{{n}} skipped (starred or running)",
+    "hide": "Hide (keep transcripts)",
+    "delete": "Delete permanently…",
+    "deleteConfirm": "Yes, delete permanently",
+    "requiresPreview": "Preview first; permanent delete is never offered without one.",
+    "jobStatus": "{{status}} {{done}}/{{total}}"
   },
   "deleteConfirmation": {
     "deleteProject": "Remove Project",

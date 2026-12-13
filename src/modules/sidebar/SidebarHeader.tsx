@@ -1,4 +1,4 @@
-import { Activity, Archive, Folder, FolderPlus, LayoutGrid, MessageSquare, Plus, RefreshCw, Search, Settings, X, PanelLeftClose } from 'lucide-react';
+import { Activity, Archive, Folder, FolderPlus, LayoutGrid, MessageSquare, Paintbrush, Plus, RefreshCw, Search, Settings, X, PanelLeftClose } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
 import { Button, Input, Tooltip } from '@/shared/ui';
@@ -34,6 +34,8 @@ type SidebarHeaderProps = {
   selectedProjectId?: string | null;
   /** Clears the selected project and session and returns to the landing overview. */
   onGoHome: () => void;
+  /** Opens the cleanup center: the header's broom. */
+  onOpenCleanupCenter?: () => void;
   t: TFunction;
 };
 
@@ -73,6 +75,7 @@ export default function SidebarHeader({
   onShowSettings,
   selectedProjectId,
   onGoHome,
+  onOpenCleanupCenter,
   t,
 }: SidebarHeaderProps) {
   const showSearchTools = (projectsCount > 0 || runningSessionsCount > 0 || archivedSessionsCount > 0 || isArchivedSessionsLoading) && !isLoading;
@@ -130,6 +133,19 @@ export default function SidebarHeader({
             {/* The mode switch sits immediately before settings: the two ways out of the
                 session list and into the app's controls are the header's right-hand cluster. */}
             <SidebarModeSwitch mode="sessions" selectedProjectId={selectedProjectId} t={t} />
+            {onOpenCleanupCenter ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 w-7 rounded-lg p-0 text-muted-foreground hover:bg-accent/80 hover:text-foreground"
+                onClick={onOpenCleanupCenter}
+                title={t('tooltips.cleanupCenter', 'Cleanup center')}
+                aria-label={t('tooltips.cleanupCenter', 'Cleanup center')}
+                data-testid="open-cleanup-center"
+              >
+                <Paintbrush className="h-3.5 w-3.5" />
+              </Button>
+            ) : null}
             <Button
               variant="ghost"
               size="sm"

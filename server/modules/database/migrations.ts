@@ -665,6 +665,21 @@ const addProjectSessionFilterColumn = (db: Database): void => {
   ensureColumns(db, 'projects', [['session_filter', 'TEXT DEFAULT NULL']]);
 };
 
+/**
+ * Adds the cleanup center's manual-hide flag.
+ *
+ * `hidden_by_user` is deliberately separate from `isArchived`: archiving is a
+ * reversible view the synchronizer may reactivate when a transcript reappears,
+ * while a user's "hide this temporary project" decision must survive every
+ * rescan. Idempotent through `ensureColumns`, so a second startup is a no-op.
+ */
+const addProjectHiddenColumns = (db: Database): void => {
+  ensureColumns(db, 'projects', [
+    ['hidden_by_user', 'BOOLEAN DEFAULT 0'],
+    ['hidden_at', 'DATETIME DEFAULT NULL'],
+  ]);
+};
+
 const addForkedFromSessionIdColumn = (db: Database): void => {
   ensureColumns(db, 'sessions', [['forked_from_session_id', 'TEXT']]);
 };
@@ -1308,6 +1323,7 @@ export const runMigrations = (db: Database) => {
     db.exec(PROJECTS_TABLE_SCHEMA_SQL);
     rebuildProjectsTableWithPrimaryKeySchema(db);
     addProjectSessionFilterColumn(db);
+    addProjectHiddenColumns(db);
 
     migrateLegacyWorkspaceTableIntoProjects(db);
     rebuildSessionsTableWithProjectSchema(db);

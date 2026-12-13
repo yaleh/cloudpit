@@ -106,6 +106,20 @@ export const apiCore = {
     put(`/api/projects/${encodeURIComponent(projectId)}/session-filter`, { hide }),
   projectTaskmaster: (projectId: string) =>
     get(`/api/projects/${encodeURIComponent(projectId)}/taskmaster`),
+  // Cleanup center: census, rule-driven preview, and the hide/delete jobs it acts on.
+  projectMaintenanceSummary: () => get('/api/maintenance/projects/summary'),
+  previewProjectMaintenance: (rules: string[]) =>
+    post('/api/maintenance/projects/preview', { rules }),
+  startProjectMaintenanceJob: (body: {
+    selectionToken?: string;
+    projectIds?: string[];
+    sessionIds?: string[];
+    mode: 'hide' | 'delete';
+  }) => post('/api/maintenance/projects/jobs', body),
+  projectMaintenanceJob: (jobId: string) =>
+    get(`/api/maintenance/projects/jobs/${encodeURIComponent(jobId)}`),
+  cancelProjectMaintenanceJob: (jobId: string) =>
+    post(`/api/maintenance/projects/jobs/${encodeURIComponent(jobId)}/cancel`),
   // Quay display endpoints (read-only). `refresh` bypasses the backend's TTL cache.
   quayStatus: (projectId: string) =>
     get(`/api/quay/${encodeURIComponent(projectId)}/status`),
@@ -389,6 +403,20 @@ export const apiCore = {
   recentConversations: ({ limit = 40, offset = 0 }: { limit?: number; offset?: number } = {}) =>
     get(`/api/providers/sessions/recent${query({ limit, offset })}`),
   restoreSession: (sessionId: string) => post(`/api/providers/sessions/${sessionId}/restore`),
+  // Bulk Conversations actions: the token freezes "everything matching this facet".
+  createSessionSelection: (filters: {
+    untitled?: boolean;
+    ephemeralProjects?: boolean;
+    olderThanDays?: number;
+    provider?: string | null;
+    projectId?: string | null;
+  }) => post('/api/providers/sessions/selection', filters),
+  bulkSessions: (body: {
+    selectionToken?: string;
+    sessionIds?: string[];
+    action: 'archive' | 'delete';
+    deletedFromDisk?: boolean;
+  }) => post('/api/providers/sessions/bulk', body),
   // Creates an independent session holding this one's conversation up to
   // `upToAnchorId` (all of it when omitted). The source is left untouched.
   forkSession: (sessionId: string, body: { upToAnchorId?: string; title?: string } = {}) =>

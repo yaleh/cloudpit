@@ -93,6 +93,12 @@ CREATE TABLE IF NOT EXISTS projects (
     custom_project_name TEXT DEFAULT NULL,
     isStarred BOOLEAN DEFAULT 0,
     isArchived BOOLEAN DEFAULT 0,
+    -- User said "hide this project" in the cleanup center. Sync NEVER flips
+    -- this back (unlike isArchived, which a re-index reactivates), so a
+    -- temporary row it hides stays hidden across rescans.
+    hidden_by_user BOOLEAN DEFAULT 0,
+    -- UTC instant the user hid it; NULL for a never-hidden row.
+    hidden_at DATETIME DEFAULT NULL,
     -- JSON {"hide": string[]} of session-name regexes hidden from the sidebar; NULL = no rules.
     session_filter TEXT DEFAULT NULL
 );

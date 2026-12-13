@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Archive, Folder, MessageSquare, RotateCcw, Search, Trash2 } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
@@ -12,6 +12,7 @@ import SidebarResizeHandle from '@/modules/sidebar/SidebarResizeHandle';
 import RunningView from '@/modules/sidebar/RunningView';
 import SidebarProjectList from '@/modules/sidebar/projects/SidebarProjectList';
 import SidebarRecentConversations from '@/modules/sidebar/SidebarRecentConversations';
+import CleanupCenter from '@/modules/sidebar/cleanup/CleanupCenter';
 
 function HighlightedSnippet({ snippet, highlights }: { snippet: string; highlights: { start: number; end: number }[] }) {
   const parts: ReactNode[] = [];
@@ -206,6 +207,8 @@ export default function SidebarContent({
   const groupedArchivedSessions = groupArchivedSessionsByProject(archivedSessions);
   const visibleArchivedItemsCount = archivedProjects.length + archivedSessions.length;
   const isRenamingOnMobile = isMobile && projectListProps.activeRename !== null;
+  // One panel for both entries: the header broom and the Temporary group's Review.
+  const [cleanupOpen, setCleanupOpen] = useState(false);
 
   return (
     <div
@@ -253,6 +256,7 @@ export default function SidebarContent({
         onShowSettings={onShowSettings}
         selectedProjectId={projectListProps.selectedProject?.projectId ?? null}
         onGoHome={onGoHome}
+        onOpenCleanupCenter={() => setCleanupOpen(true)}
         t={t}
       />
 
@@ -721,7 +725,7 @@ export default function SidebarContent({
             </div>
           )
         ) : (
-          <SidebarProjectList {...projectListProps} />
+          <SidebarProjectList {...projectListProps} onReviewTemporaryProjects={() => setCleanupOpen(true)} />
         )}
       </ScrollArea>
 
@@ -748,6 +752,8 @@ export default function SidebarContent({
           t={t}
         />
       )}
+
+      {cleanupOpen ? <CleanupCenter onClose={() => setCleanupOpen(false)} t={t} /> : null}
     </div>
   );
 }
