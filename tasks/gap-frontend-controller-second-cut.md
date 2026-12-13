@@ -39,7 +39,7 @@ depends_on:
 - [x] AC3 **归属不回退**：`hookStateHeavy` 保持 0；五个 controller 仍是唯一 owner；每个命令一条写路径；controller 测试不 import React；贴读数。
 - [x] AC4 **行为不变**：现有 chat-session/chat-voice/project-workspace/git-panel 测试全绿；`npm run test:client` exit 0；贴 tests/pass/fail。
 - [x] AC5 **棘轮下降**：五个 controller 的 oversize 基线已下调；`architecture-ratchet.test.ts` 全绿；贴 baseline diff。
-- [ ] AC6 **anti-drift**：`git diff --name-only` 只含本任务 Touches；`anti-drift-touches-check.js --task gap-frontend-controller-second-cut --merge-target develop` → `ANTI-DRIFT OK`。
+- [x] AC6 **anti-drift**：`git diff --name-only` 只含本任务 Touches；`anti-drift-touches-check.js --task gap-frontend-controller-second-cut --merge-target develop` → `ANTI-DRIFT OK`。
 
 ## DoD
 贴出：(a) 五个 controller 的 before/after 行数与新子 owner 清单；(b) 每个 controller 的命令 → 写路径表；(c) hookStateHeavy 0 与 controller 测试读数；(d) client 测试/typecheck/ratchet 的 tests/pass/fail；(e) baseline diff 与 anti-drift。若某个 controller 无法达到目标，记录剩余责任并保持 AC 未勾选，不得放宽阈值。
@@ -131,6 +131,6 @@ depends_on:
 ### (e) baseline diff 与 anti-drift
 - `oversizeFiles`：voiceRealtimeController 2738→removed（724≤800）、projectsController 1495→removed（770≤800）、chatSessionController 1338→removed（660≤800）、gitPanelController 882→removed（432≤800）、sessionStore 2341→1186（仍 >800，保留下调）。
 - `lineBudget.grandfathered`：2738→724、2341→1186、1495→770、1338→660、882→432；`totalLines` 316631→311609。
-- anti-drift 结果见 AC6（本记录写入时尚未提交，故先留空，提交后补）。
+- anti-drift（提交 74aefe529 后跑）：`ANTI-DRIFT OK: task gap-frontend-controller-second-cut — 36 actual file(s), all within declared Touches (40 glob(s))`；`git diff --name-only develop...HEAD` = 36 个文件，全部落在本任务 Touches 内。
 
 该轴仍暗,理由:本任务只做前端 controller 结构拆分，不涉及训练/评测轴，不产生 L_D/L_G 读数。
