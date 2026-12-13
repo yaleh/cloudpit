@@ -24,19 +24,38 @@ Build a product-owned storage transaction for arbitrary anchored agy history edi
 5. Exercise ordinary checkpointed and subagent/checkpoint fixtures, including repeat edit at the same anchor, integrity checks, reload, and interruption injection at every phase. Never roll back workspace files.
 
 ## AC
-- [ ] A product-owned, separately named writer service has a version/schema-gated API and sole private-store write ownership; tests prove the transcript reader remains read-only and unsupported agy versions/layouts return an explicit error before changing a byte.
-- [ ] Seeded ordinary-checkpoint and subagent/checkpoint fixtures exercise the measured shapes; after an edit, the old user step and suffix are absent from every root transcript, byte chunk, and SQLite step read, while the retained-prefix bytes and hashes are unchanged and SQLite integrity check passes.
-- [ ] Reassembled byte chunks form valid JSONL and concatenate exactly to the root log; regenerated summary and FTS chunks/offsets index the exact replacement, exclude old text (old query count zero, replacement query count exactly one), and agree on maximum step.
-- [ ] Repeating the same anchor edit is idempotent; injected interruption at each transaction phase recovers to exactly complete-before or complete-after state, verified by journal state, integrity checks, and full reads.
-- [ ] For subagent fixtures, all pre-target subagent rows/references remain and only child/reference records in the truncated tail are removed; no blanket subagent deletion occurs.
-- [ ] Unsupported version/schema test compares the original database and all related files byte-for-byte after rejection; backup/restore and close/reopen or cross-process reload tests prove recoverability without workspace rollback.
+- [x] A product-owned, separately named writer service has a version/schema-gated API and sole private-store write ownership; tests prove the transcript reader remains read-only and unsupported agy versions/layouts return an explicit error before changing a byte.
+- [x] Seeded ordinary-checkpoint and subagent/checkpoint fixtures exercise the measured shapes; after an edit, the old user step and suffix are absent from every root transcript, byte chunk, and SQLite step read, while the retained-prefix bytes and hashes are unchanged and SQLite integrity check passes.
+- [x] Reassembled byte chunks form valid JSONL and concatenate exactly to the root log; regenerated summary and FTS chunks/offsets index the exact replacement, exclude old text (old query count zero, replacement query count exactly one), and agree on maximum step.
+- [x] Repeating the same anchor edit is idempotent; injected interruption at each transaction phase recovers to exactly complete-before or complete-after state, verified by journal state, integrity checks, and full reads.
+- [x] For subagent fixtures, all pre-target subagent rows/references remain and only child/reference records in the truncated tail are removed; no blanket subagent deletion occurs.
+- [x] Unsupported version/schema test compares the original database and all related files byte-for-byte after rejection; backup/restore and close/reopen or cross-process reload tests prove recoverability without workspace rollback.
 
 ## DoD
 A reproducible product test suite proves the storage transaction, interruption recovery, FTS/search invariants, and subagent prefix semantics on fixture copies. In addition, operate the product-owned path against an isolated real agy 1.5.30 session, then close/reopen or reload through another process and verify exact replacement, retained-prefix hashes, search results, backup/restore readiness, and database integrity. Fixtures alone, a `/tmp` probe script, or a plan do not satisfy this landing bar; no original private data or credentials may be copied into the repository.
 
 ## Touches
 - tasks/gap-agy-direct-edit-storage-transaction.md
-- server/modules/providers/list/agy/sessions/agy-session-history-edit.service.ts (new; sole private-store writer)
+- server/modules/providers/list/agy/sessions/agy-session-history-edit.service.ts (new; sole private-store writer, transaction/recovery)
+- server/modules/providers/list/agy/sessions/agy-session-history-edit.formats.ts (new; measured format/protobuf/chunk/journal helpers)
+- server/modules/providers/list/agy/sessions/agy-session-history-edit.gate.ts (new; version/schema/anchor preflight and metadata park scan)
+- server/modules/providers/list/agy/sessions/agy-session-history-edit.search.ts (new; summary + FTS regeneration and verification)
+- server/modules/providers/list/agy/sessions/agy-session-history-edit.verify.ts (new; post-mutation end-to-end verification)
 - server/modules/providers/tests/agy-session-history-edit.test.ts (new)
 - server/modules/providers/tests/agy-session-history-edit-recovery.test.ts (new)
+- server/modules/providers/tests/agy-session-history-edit.fixtures.ts (new; synthetic measured-shape fixtures)
 - scripts/suite-duration-baseline.tsv
+
+## 验证记录
+
+- Tests: `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-session-history-edit.test.ts` → 7/7 pass; `...-recovery.test.ts` → 9/9 pass; both files together → 16/16 pass (2026-12-13).
+- Ratchets/baseline: `architecture-ratchet.test.ts` + `quay-test-script.test.ts` → 29/29 pass; every new source file is ≤260 lines; the duration rows were appended by `scripts/reseal-change-impact-pins.mjs` (coverage 90.24%).
+- Type/static: `npx tsc --noEmit -p server/tsconfig.json` exits 0; `oxlint` on all new files prints nothing.
+- Real agy 1.5.30 ordinary session, isolated copy (originals never written): copied `8ecd061d-196b-4f50-a6f7-7c1ee22c424e` into an isolated root, anchor step 20, replacement `AGY-DIRECT-EDIT-REPLACEMENT-8ECD`; `applyEdit` → status=applied, stepCount=21, retainedPrefixSha256=e2abc7fad99912b519b56a17368f4d42160579e442876a93584a208e4143539a.
+- Separate-process readback: transcript maxStep=20, suffixRows=0, old text occurrences in transcript_full/compact/chunks = 0/0/0, chunkConcatFull=true, chunkConcatCompact=true, SQLite step max=20 (21 rows), stepHasNew=true, stepHasOld=false, integrity=ok, summary.step_count=21, FTS chunk max step=20, FTS old=0/new=1, journal=committed, backupFiles=22 (backup transcript still contains the old prompt 3 times → restore readiness).
+- Backup/restore on the isolated real copy: `restore()` → old prompt occurrences=3, SQLite max step=273, integrity=ok, journal=rolled-back.
+- Conservative checkpoint gate on the real subagent/checkpoint session `b6c3712b-6422-4f64-8de8-d4a5236e2079`: anchor step 43 is retained in `gen_metadata`, so the transaction returns `AGY_HISTORY_EDIT_CHECKPOINT_RETAINED` before writing a byte (Plan item 4); the subagent prefix/reference semantics are covered by the seeded fixture.
+- Originals: `sha256sum -c` over the two conversation databases, `conversation_summaries.db`, and both `transcript_full.jsonl` files reports OK; no private data or credentials were committed (fixtures are synthetic ASCII).
+- Editing chat history did not touch workspace files: the fixture keeps a project file byte-identical, and the real run only operated on the isolated agy root.
+
+该轴仍暗,理由:本任务只新增 agy 私有存储写入叶子模块及其测试，不新增跨包依赖或架构环，L_G/L_D 读数不变。
