@@ -49,21 +49,17 @@ extra:
 - src/modules/chat-transcript/utils/transcript/grouping/thinkingBursts.ts（新，纯函数）
 - src/modules/chat-transcript/utils/transcript/grouping/index.ts（内部 barrel 导出纯函数）
 - src/modules/chat-transcript/index.ts（模块 barrel 导出纯函数）
-- src/modules/chat-transcript/utils/transcript/grouping/workSegments.ts（接入连续 burst 分组，如需要）
-- src/modules/chat/transcript/WorkSegmentRecord.tsx（渲染 Thinking 组标题/update 列表，如需要）
-- src/modules/chat/transcript/MessageComponent.tsx（thinking 行携带 `data-thinking-update-count`）
 - src/modules/chat-session/hooks/useSessionStore.ts（`computeMerged` 合并投影应用 burst 折叠）
-- src/modules/chat-session/hooks/useChatMessages.ts（把 `thinkingUpdateCount` 投到渲染行）
 - src/modules/chat/tests/thinkingBurstGrouping.test.ts（新）
 - src/modules/chat/tests/agyThinkingBeforeBody.test.tsx（追加 live 不同 blockKey 用例与 history/live parity）
-- src/shared/types/chatMessages.ts（新增 `thinkingUpdateCount`）
+- src/shared/types/chatMessages.ts（`NormalizedMessage.thinkingUpdateCount`）
 - docs/evidence/thinking-update-bursts/readings.json（新）
 - docs/evidence/thinking-update-bursts/last-segment.png（新）
 - tasks/gap-claude-thinking-update-bursts-one-group.md（本任务）
 
 ## Evidence
 
-**实现。** 新增纯函数 `groupThinkingBursts(rows: NormalizedMessage[])`（`src/modules/chat-transcript/utils/transcript/grouping/thinkingBursts.ts`）：连续 `kind === 'thinking'` 行合并成一行，边界是 `tool_use` / `tool_result` / 可见 `text` / `stream_delta` 以及 `parentToolUseId` 变化；文本从不参与比较。合并行保留首条 `id` / `timestamp` / `blockKey`，`content` 为各 update 按到达顺序逐字拼接，`thinkingUpdateCount` 记录 update 数。store 的合并投影 `computeMerged` 在 `dedupeAdjacentAssistantEchoes` 之后调用它（四条返回路径全部接入），因此 live 帧与 history 行走同一规则；`useChatMessages` 把 `thinkingUpdateCount` 投到渲染行，`MessageComponent` 的 thinking 分支以 `data-thinking-update-count` 暴露。
+**实现。** 新增纯函数 `groupThinkingBursts(rows: NormalizedMessage[])`（`src/modules/chat-transcript/utils/transcript/grouping/thinkingBursts.ts`）：连续 `kind === 'thinking'` 行合并成一行，边界是 `tool_use` / `tool_result` / 可见 `text` / `stream_delta` 以及 `parentToolUseId` 变化；文本从不参与比较。合并行保留首条 `id` / `timestamp` / `blockKey`，`content` 为各 update 按到达顺序逐字拼接，`thinkingUpdateCount` 记录 update 数（`NormalizedMessage` 上的字段）。store 的合并投影 `computeMerged` 在 `dedupeAdjacentAssistantEchoes` 之后调用它（四条返回路径全部接入），因此 live 帧与 history 行走同一规则；单条 reasoning 行原样透传，不重铸。
 
 **AC1** `npx vitest run src/modules/chat/tests/thinkingBurstGrouping.test.ts` → exit 0，5 tests pass；读数：`[14+20 adjacent] groups=1 updates=[34] chars=364`；`[tool boundary] groups=2 updates=[2, 2]`；`[user-turn boundary] groups=2 updates=[1, 1]`；`[subagent boundary] groups=2 updates=[2, 1]`。
 
@@ -71,9 +67,9 @@ extra:
 
 **AC3** 同文件新增 `draws the same 34-update burst from history and from live frames, and doubles nothing after a reload`：history 组数 = live 组数 = 1，每组 update 数均为 34，content 逐字相等；`fetchFromServer` 后 thinking 组数仍 = 1，content 为整段（无「碎片 + 整段」双份）。
 
-**AC4** 三份回归文件 exit 0（17 tests）；`npm run typecheck` exit 0；`npm run lint` exit 0（warning 为仓库既有 importx 顺序告警，error 数 = 0）。另跑 `npx vitest run src/modules/chat/tests src/modules/chat-session/tests` → 1313 tests / 162 files 全绿。
+**AC4** 三份回归文件 exit 0（17 tests）；`npm run typecheck` exit 0；`npm run lint` exit 0（warning 为仓库既有 importx 顺序告警，error 数 = 0）。另跑 `npx vitest run src/modules/chat/tests src/modules/chat-session/tests` → 1313 tests / 162 files 全绿；architecture-ratchet 6 tests pass（新增类型/纯函数未上调任何基线）。
 
-**AC5** `git diff develop --name-only` 全部落在 `## Touches`（含新增 barrel 与类型文件）。
+**AC5** `git diff develop --name-only` 全部落在 `## Touches`；`anti-drift-touches-check` → `ANTI-DRIFT OK`（10 actual files，14 globs）。
 
 **DoD 产物说明。** `docs/evidence/thinking-update-bursts/readings.json` 已写入真实 store/view-model 读数（修前 raw 34 行 / 修后 1 组 34 updates、边界读数、parity、reload）。真实浏览器截图 `last-segment.png` 在本 worktree 会话中未采集，故缺失而非伪造。
 
