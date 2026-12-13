@@ -412,9 +412,13 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                     </button>
                   )}
                   {/* One control per row: an anchored row can really be replaced,
-                      so it shows only "edit and resend"; without an anchor the
-                      same text comes back as a NEW message. agy offers both
-                      callbacks but each row draws exactly one pencil. */}
+                      so it shows only "edit and resend". An unanchored row shows
+                      this fallback only when the caller passes the callback —
+                      i.e. only for a provider the capability matrix says cannot
+                      edit at all. On an editable provider an unanchored row is an
+                      unreconciled row, and drawing this pencil on it would present
+                      "append a second turn" in the same place as "replace the
+                      turn". */}
                   {onEditAsNewMessage && !message.transcriptAnchorId && (
                     <button
                       type="button"

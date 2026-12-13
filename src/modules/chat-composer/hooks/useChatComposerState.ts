@@ -295,6 +295,22 @@ export function useChatComposerState({
   const [editAsNewSource, setEditAsNewSource] = useState<{ content: string } | null>(null);
 
   /**
+   * The banner describes a row of ONE conversation. Moving to another scope —
+   * another session, or a new chat's project draft — retires it, so a send in
+   * the new scope is never held behind a confirmation about text that came from
+   * somewhere else. The draft text itself is swapped by the scope machine; only
+   * this posture has to be dropped here.
+   */
+  const editAsNewScopeRef = useRef(draftScope);
+  useEffect(() => {
+    if (editAsNewScopeRef.current === draftScope) {
+      return;
+    }
+    editAsNewScopeRef.current = draftScope;
+    setEditAsNewSource(null);
+  }, [draftScope]);
+
+  /**
    * A send that did not go out, stated above the composer rather than silently
    * discarded. Today's one cause is a model write the send had to wait for and
    * that failed: sending anyway would use the model the page showed before the
@@ -324,6 +340,13 @@ export function useChatComposerState({
   const submitComposer = useCallback(() => {
     void handleSubmitRef.current?.(createFakeSubmitEvent());
   }, []);
+
+  /**
+   * Set only by the as-new banner's confirm, read and cleared by the one send
+   * path. It distinguishes the single submit a person confirmed from every
+   * other way the same function is reached.
+   */
+  const editAsNewConfirmedRef = useRef(false);
 
   const { voiceRange, handleVoiceListeningStart, handleVoiceTranscript, remapVoiceRangeOnEdit } =
     useVoiceInsertionState({ setInput, inputValueRef, submit: submitComposer });
@@ -515,6 +538,19 @@ export function useChatComposerState({
       queuedSubmission?: QueuedDraft,
     ) => {
       event.preventDefault();
+      // The as-new fallback loads a sent message back into the box, and the only
+      // thing that may send it is the banner's own "Send as new message" confirm.
+      // Every other route into this function — Enter, the composer form, the dock
+      // send, a dictation commit, a queued draft — is an ordinary submit, and an
+      // ordinary submit while the banner is up is exactly the accident this gate
+      // closes: the person pressed send intending a replacement and the frame
+      // appended a second turn. The confirmation is one-shot, so a confirm that
+      // does not send (empty box, busy session) leaves the banner up for a retry.
+      const confirmedEditAsNew = editAsNewConfirmedRef.current;
+      editAsNewConfirmedRef.current = false;
+      if (editAsNewSource && !confirmedEditAsNew) {
+        return;
+      }
       // Trailing spaces and line breaks are composer padding, not message text: a
       // quotation accepted at the end of an empty line leaves two of them behind,
       // and a message should never go out with them. Every send path — an
@@ -1016,6 +1052,7 @@ export function useChatComposerState({
       clearExpansion,
       currentSessionId,
       editingAnchorId,
+      editAsNewSource,
       executeCommand,
       hostsSnapshot,
       isConnected,
@@ -1394,11 +1431,18 @@ export function useChatComposerState({
   /**
    * Sends whatever the composer currently holds, without an event source.
    *
-   * The fallback banner's own "Send as new message" button is an explicit
-   * confirmation; it must run the ordinary submit path (drafts, model waits and
-   * delivery all included), not a second send implementation.
+   * This is the as-new banner's "Send as new message" confirmation and nothing
+   * else: while `editAsNewSource` is set, the ordinary submit path refuses every
+   * send that did not come through here, so the banner is the one gate the
+   * pending copy has to pass. It still runs the ordinary send path (drafts,
+   * model waits and delivery all included), not a second implementation.
    */
-  const submitComposerMessage = submitComposer;
+  const submitComposerMessage = useCallback(() => {
+    if (editAsNewSource) {
+      editAsNewConfirmedRef.current = true;
+    }
+    submitComposer();
+  }, [editAsNewSource, submitComposer]);
 
   return {
     input,

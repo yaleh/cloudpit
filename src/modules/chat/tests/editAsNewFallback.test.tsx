@@ -1,13 +1,14 @@
 /**
  * The no-rewind fallback, the affordance.
  *
- * THE CLAIM. A user bubble with no server-stamped `transcriptAnchorId` gets an
- * explicit "Edit as new message" control. The control carries the same text
- * back to the composer; it never claims a rewind. A row that DOES carry an
- * anchor keeps the existing "Edit and resend" control and never grows the
- * fallback — the two are mutually exclusive per row, which is what lets agy
- * (only its first prompt is addressable) draw the rewind pencil on row one and
- * the as-new pencil on every later row.
+ * THE CLAIM. A user bubble with no server-stamped `transcriptAnchorId` gets the
+ * explicit "Edit as new message" control only on a provider the capability
+ * matrix says cannot edit at all. On an editable provider that same row is
+ * unreconciled — an aborted run's optimistic row, say — and draws NO pencil: the
+ * as-new control would put "append a second turn" behind the same icon as the
+ * real "replace this turn". A row that DOES carry an anchor keeps the existing
+ * "Edit and resend" control and never grows the fallback — the two are mutually
+ * exclusive per row.
  *
  * WHAT IS REAL. The shipped `ChatInterface`, `ChatMessagesPane` and
  * `MessageComponent` are rendered; only their data sources are doubled, the
@@ -53,6 +54,9 @@ const state = vi.hoisted(() => ({
   provider: 'agy',
   editAsNew: [] as Array<{ content: string }>,
   rewindEdits: [] as Array<{ content: string; anchor: string | undefined }>,
+  editAsNewSource: null as { content: string } | null,
+  confirmCalls: [] as string[],
+  cancelCalls: [] as string[],
 }));
 
 /** A historical user row from a provider that never stamped transcript anchors. */
@@ -240,12 +244,16 @@ vi.mock('@/modules/chat-composer/hooks/useChatComposerState', () => ({
       state.rewindEdits.push({ content: message.content ?? '', anchor: message.transcriptAnchorId });
     },
     cancelEditMessage: () => undefined,
-    editAsNewSource: null,
+    editAsNewSource: state.editAsNewSource,
     beginEditAsNewMessage: (message: ChatMessage) => {
       state.editAsNew.push({ content: message.content ?? '' });
     },
-    cancelEditAsNewMessage: () => undefined,
-    submitComposerMessage: () => undefined,
+    cancelEditAsNewMessage: () => {
+      state.cancelCalls.push('cancel');
+    },
+    submitComposerMessage: () => {
+      state.confirmCalls.push('confirm');
+    },
     draftScope: SESSION_ID,
     sendFailed: false,
   }),
@@ -283,6 +291,9 @@ beforeEach(() => {
   state.provider = 'agy';
   state.editAsNew = [];
   state.rewindEdits = [];
+  state.editAsNewSource = null;
+  state.confirmCalls = [];
+  state.cancelCalls = [];
 });
 
 const renderInterface = () =>
@@ -349,16 +360,40 @@ test('a provider that can edit per row draws exactly one control on each row', (
   assert.ok(rewindButton(anchoredRow), 'the true rewind control still works');
   assert.equal(editAsNewButton(anchoredRow), null, 'an editable row must not also show the fallback');
 
-  // The row has no anchor, so this provider cannot replace it — but the same
-  // text can still come back as a new message. That is agy's shape too: first
-  // prompt editable, later prompts fall back.
+  // On an editable provider an unanchored row is a row this client has not
+  // reconciled (an aborted run's optimistic row), not one that can only be
+  // copied. It must draw no pencil at all: the as-new pencil here would put
+  // "append a second turn" where the person expects "replace this turn" — the
+  // incident this file's gate exists for.
   const unanchoredRow = rowFor(container, 'first question');
-  assert.ok(
-    editAsNewButton(unanchoredRow),
-    'a row with no anchor keeps the explicit as-new fallback',
+  assert.equal(
+    editAsNewButton(unanchoredRow) === null,
+    true,
+    'an editable provider must not offer the as-new fallback on an unanchored row',
   );
   assert.equal(rewindButton(unanchoredRow), null, 'the true edit control needs an anchor');
 
   const assistantRow = rowFor(container, 'first answer');
   assert.equal(editAsNewButton(assistantRow), null, 'an edit is addressed from the prompt, never the answer');
+});
+
+test('the banner confirm is the only send control; Cancel retires without sending', () => {
+  state.editAsNewSource = { content: 'first question' };
+  const { container } = renderInterface();
+
+  const notice = container.querySelector('[data-testid="edit-as-new-notice"]');
+  assert.ok(notice, 'the banner states that the text will be sent as a new message');
+
+  const confirm = container.querySelector<HTMLButtonElement>('[data-testid="edit-as-new-confirm"]');
+  assert.ok(confirm, 'the confirmation button is the explicit send');
+  fireEvent.click(confirm);
+  assert.deepEqual(state.confirmCalls, ['confirm'], 'the confirm runs the composer send exactly once');
+
+  const cancel = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
+    (button) => (button.textContent ?? '').trim() === 'Cancel',
+  );
+  assert.ok(cancel);
+  fireEvent.click(cancel);
+  assert.deepEqual(state.cancelCalls, ['cancel'], 'Cancel retires the banner');
+  assert.deepEqual(state.confirmCalls, ['confirm'], 'Cancel sends nothing');
 });

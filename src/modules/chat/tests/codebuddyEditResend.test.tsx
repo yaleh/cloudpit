@@ -511,30 +511,36 @@ async function mountAbortProbe(options: {
 }
 
 /** The shipped composer, so the frame is the one production really emits. */
-async function mountRealComposer(sendMessage: (frame: Record<string, unknown>) => void) {
+async function mountRealComposer(
+  sendMessage: (frame: Record<string, unknown>) => void,
+  initialSession: ProjectSession = SESSION,
+) {
   const { useChatComposerState } = await vi.importActual<
     typeof ChatComposerModule
   >('@/modules/chat-composer/hooks/useChatComposerState');
 
-  return renderHook(() => useChatComposerState({
-    selectedProject: PROJECT,
-    selectedSession: SESSION,
-    currentSessionId: SESSION_ID,
-    provider: 'codebuddy',
-    permissionMode: 'bypassPermissions',
-    cyclePermissionMode: () => undefined,
-    resolvePermissionModeForProvider: () => 'bypassPermissions',
-    currentProviderModel: 'hy4std',
-    currentProviderEffort: '',
-    isLoading: false,
-    canAbortSession: false,
-    sendMessage: (message) => sendMessage(message as Record<string, unknown>),
-    scrollToBottom: () => undefined,
-    addMessage: () => undefined,
-    setIsUserScrolledUp: () => undefined,
-    setPendingPermissionRequests: () => undefined,
-    subscribe: () => () => undefined,
-  }));
+  return renderHook(
+    ({ selectedSession }: { selectedSession: ProjectSession }) => useChatComposerState({
+      selectedProject: PROJECT,
+      selectedSession,
+      currentSessionId: selectedSession.id,
+      provider: 'codebuddy',
+      permissionMode: 'bypassPermissions',
+      cyclePermissionMode: () => undefined,
+      resolvePermissionModeForProvider: () => 'bypassPermissions',
+      currentProviderModel: 'hy4std',
+      currentProviderEffort: '',
+      isLoading: false,
+      canAbortSession: false,
+      sendMessage: (message) => sendMessage(message as Record<string, unknown>),
+      scrollToBottom: () => undefined,
+      addMessage: () => undefined,
+      setIsUserScrolledUp: () => undefined,
+      setPendingPermissionRequests: () => undefined,
+      subscribe: () => () => undefined,
+    }),
+    { initialProps: { selectedSession: initialSession } },
+  );
 }
 
 test('an aborted complete refreshes the viewed transcript exactly once and restores the anchor', async () => {
@@ -694,4 +700,122 @@ test('an aborted complete for a session that is not on screen does not refresh',
   dispatch(completeEvent({ aborted: true, success: false }));
 
   assert.deepEqual(requests, [], 'only the viewed conversation is reconciled on abort');
+});
+
+/* ------------------------------------------------------------------ */
+/* The as-new fallback's send gate                                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * THE CLAIM. When the fallback has loaded a sent message back into the box,
+ * `editAsNewSource` is set and only the banner's own confirm may send. Every
+ * other route into the send path — Enter, the composer form, the dock send, a
+ * dictation commit — must not emit a frame while the banner is up; otherwise a
+ * person pressing send in the belief that the turn will be replaced gets an
+ * append, which is the second half of the 2026-12-13 incident.
+ */
+
+/** A sent prompt as the fallback sees it: text only, no anchor required. */
+const AS_NEW_SOURCE_MESSAGE = {
+  type: 'user',
+  content: 'first question',
+  timestamp: '2026-08-23T10:00:00.000Z',
+} as unknown as ChatMessage;
+
+test('with editAsNewSource set, an ordinary submit sends nothing and keeps the banner', async () => {
+  const frames: Array<Record<string, unknown>> = [];
+  const composer = await mountRealComposer((frame) => frames.push(frame));
+
+  await act(async () => {
+    composer.result.current.beginEditAsNewMessage(AS_NEW_SOURCE_MESSAGE);
+  });
+  assert.deepEqual(composer.result.current.editAsNewSource, { content: 'first question' });
+
+  // `handleSubmit` is the one funnel for Enter, the composer form and the dock
+  // send; the realtime/`submitComposer` path reaches the same function.
+  await act(async () => {
+    await composer.result.current.handleSubmit({ preventDefault: () => undefined } as never);
+  });
+
+  assert.equal(frames.length, 0, 'an unconfirmed submit must not append a new turn');
+  assert.deepEqual(
+    composer.result.current.editAsNewSource,
+    { content: 'first question' },
+    'the banner stays up, so the explicit confirmation is still available',
+  );
+  assert.equal(
+    composer.result.current.input,
+    'first question',
+    'the box keeps the text the banner describes',
+  );
+});
+
+test('the banner confirm sends exactly one chat.send and retires the banner', async () => {
+  const frames: Array<Record<string, unknown>> = [];
+  const composer = await mountRealComposer((frame) => frames.push(frame));
+
+  await act(async () => {
+    composer.result.current.beginEditAsNewMessage(AS_NEW_SOURCE_MESSAGE);
+  });
+
+  await act(async () => {
+    composer.result.current.submitComposerMessage();
+  });
+  await waitFor(() => assert.equal(frames.length, 1, 'the confirmed copy went out exactly once'));
+
+  assert.equal(frames[0].type, 'chat.send');
+  assert.equal(frames[0].anchorId, undefined, 'the as-new path never declares a replacement');
+  assert.equal(composer.result.current.editAsNewSource, null, 'the banner retires with the send');
+});
+
+test('cancelling the fallback retires the banner and sends nothing', async () => {
+  const frames: Array<Record<string, unknown>> = [];
+  const composer = await mountRealComposer((frame) => frames.push(frame));
+
+  await act(async () => {
+    composer.result.current.beginEditAsNewMessage(AS_NEW_SOURCE_MESSAGE);
+  });
+  await act(async () => {
+    composer.result.current.cancelEditAsNewMessage();
+  });
+
+  assert.equal(composer.result.current.editAsNewSource, null);
+  assert.equal(composer.result.current.input, '');
+  assert.equal(frames.length, 0);
+});
+
+test('starting a true edit retires the as-new posture', async () => {
+  const composer = await mountRealComposer(() => undefined);
+
+  await act(async () => {
+    composer.result.current.beginEditAsNewMessage(AS_NEW_SOURCE_MESSAGE);
+  });
+  assert.ok(composer.result.current.editAsNewSource);
+
+  await act(async () => {
+    composer.result.current.beginEditMessage({
+      ...AS_NEW_SOURCE_MESSAGE,
+      transcriptAnchorId: 'cb-row-u1',
+    } as ChatMessage);
+  });
+
+  assert.equal(composer.result.current.editAsNewSource, null, 'the two postures are mutually exclusive');
+  assert.equal(composer.result.current.editingAnchorId, 'cb-row-u1');
+});
+
+test('switching sessions retires the as-new posture instead of carrying it along', async () => {
+  const composer = await mountRealComposer(() => undefined, SESSION);
+
+  await act(async () => {
+    composer.result.current.beginEditAsNewMessage(AS_NEW_SOURCE_MESSAGE);
+  });
+  assert.ok(composer.result.current.editAsNewSource);
+
+  composer.rerender({ selectedSession: { id: 'session-other' } as ProjectSession });
+
+  assert.equal(
+    composer.result.current.editAsNewSource,
+    null,
+    'the banner describes one conversation and must not follow the person to another',
+  );
 });
