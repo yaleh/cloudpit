@@ -3,7 +3,7 @@ id: gap-claude-thinking-update-bursts-one-group
 title: claude/customEndpoint 一轮 thinking 被拆成 N 个「Thought for a few seconds」：同一
   assistant response 的连续 thinking update 已落盘为多个 block，history 丢 message.id、live
   fold 只认同 blockKey，须按连续 burst 折成一组并保留 tool 边界
-status: todo
+status: ready
 labels:
   - gap
   - defect
