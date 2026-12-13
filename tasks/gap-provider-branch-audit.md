@@ -2,7 +2,7 @@
 id: gap-provider-branch-audit
 title: P1 Provider 分支审计：给 85 处非测试 provider 相等分支分类，先清 UI/路由切片并让
   providerNameBranches 判据看见新 provider
-status: todo
+status: ready
 labels:
   - gap
   - P1
