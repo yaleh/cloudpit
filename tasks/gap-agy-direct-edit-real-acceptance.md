@@ -2,7 +2,7 @@
 id: gap-agy-direct-edit-real-acceptance
 title: Prove agy direct edit transaction on isolated 1.5.30 sessions and browser
   reload
-status: ready
+status: done
 labels:
   - gap
 parent: null
