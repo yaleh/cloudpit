@@ -95,3 +95,11 @@ node scripts/verify-discussion-lane-acceptance.mjs --check-human-record docs/evi
 退出码 0 后，经正常 fan-in 把记录提交到 `goal/GOAL-057`，并在 goal 判据 worktree 以 AC-478 criterion 原命令复核。
 
 停车理由不指向任何可机械复判的判据：AC5 需要真实用户使用与人工结论，执行者不得代写，无法由自动化判据代判。运行中的实例由 transient systemd user unit `cloudpit-acceptance-0ec951985a4bc855.service` 承载，执行者退出后仍在运行。
+
+## Blocker
+
+**2026-12-13T13:08:11.124Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/provider-runtime-contract.test.ts:   AssertionError [ERR_ASSERTION]: provider test LOC 98734 exceeds the 98643-line budget; move shared behaviour into providerRuntimeContract.ts instead of copying a provider file [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the goal/GOAL-057 baseline red set: added=server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：55e73143-1937-419e-8e18-90d5a3028e33
