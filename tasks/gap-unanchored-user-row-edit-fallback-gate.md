@@ -1,7 +1,7 @@
 ---
 id: gap-unanchored-user-row-edit-fallback-gate
 title: 未带 anchor 的 user 行不得渲染 fallback 铅笔；edit-as-new 必须经 banner 显式确认才允许发送
-status: todo
+status: ready
 labels:
   - gap
   - defect
