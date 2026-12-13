@@ -1,4 +1,5 @@
 import type { AnyRecord, LLMProvider } from '@/shared/types.js';
+import { applySavedTurnOptions } from '@/modules/websocket/services/dispatch/chat-edit-run-options.service.js';
 
 /**
  * How an edited conversation recovers the context its replacement turn continues
@@ -16,10 +17,9 @@ import type { AnyRecord, LLMProvider } from '@/shared/types.js';
  *   along to its runtime as a resume option. `keepThroughId` is the last row to
  *   keep, or `null` when the edited turn was the first prompt and the
  *   conversation starts over.
- * - `binding-replaced`: the provider cannot resume partway and replaces the
- *   session's provider transcript binding on disk (Codex's `thread/fork`). The
- *   run that follows carries no anchor at all — the provider runtime resumes
- *   from whatever binding the session now points at.
+ * - `binding-replaced`: the provider cannot resume partway and rewrites its
+ *   own storage before the run (Codex's `thread/fork`; agy's private-store
+ *   truncation). The run that follows carries no anchor at all.
  */
 export type ChatEditRecovery = {
   readonly kind: 'resume-at-anchor' | 'binding-replaced';
@@ -39,6 +39,8 @@ export type ChatEditPlan = {
   readonly sessionId: string;
   readonly provider: LLMProvider;
   readonly anchorId: string;
+  /** The prompt the replacement run will send; staged by a rewriting provider. */
+  readonly replacementText: string | null;
   readonly recovery: ChatEditRecovery;
   /** Whether a resident process holds the old conversation and must close first. */
   readonly closesResidentHost: boolean;
@@ -100,8 +102,8 @@ export type ChatEditPreparationDeps = {
   providerRewindsForEdit(sessionId: string): boolean;
   /** The stored lifecycle mode: a resident session holds a process across turns. */
   isResidentSession(sessionId: string): boolean;
-  /** Replaces the session's provider transcript binding; used by branch providers. */
-  rewindSessionForEdit(sessionId: string, keepThroughId: string | null): Promise<void>;
+  /** Rewrites provider storage; `replacementText` is the run's prompt. */
+  rewindSessionForEdit(sessionId: string, keepThroughId: string | null, replacementText?: string): Promise<void>;
   /**
    * Closes the resident host and reports the driver's own outcome. Rejects when
    * the driver refuses; `{ found: false }` means there was nothing to close.
@@ -158,6 +160,7 @@ export function createChatEditPreparationService(deps: ChatEditPreparationDeps) 
       sessionId: string;
       provider: LLMProvider;
       anchorId: string;
+      replacementText?: string | null;
     }): Promise<ChatEditPreparationOutcome> {
       const { sessionId, provider, anchorId } = input;
 
@@ -189,6 +192,7 @@ export function createChatEditPreparationService(deps: ChatEditPreparationDeps) 
           sessionId,
           provider,
           anchorId,
+          replacementText: typeof input.replacementText === 'string' ? input.replacementText : null,
           recovery,
           closesResidentHost: resident,
           mutatesBeforeRun: resident || providerRewinds,
@@ -196,11 +200,12 @@ export function createChatEditPreparationService(deps: ChatEditPreparationDeps) 
       };
     },
 
-    /**
-     * The provider-run options the plan's recovery implies.
-     */
+    /** The run options; a rewriting provider re-applies the saved model/mode. */
     runtimeOptions(plan: ChatEditPlan): AnyRecord {
-      return chatEditRuntimeOptions(plan.recovery);
+      const options = chatEditRuntimeOptions(plan.recovery);
+      return plan.recovery.kind === 'binding-replaced'
+        ? applySavedTurnOptions(plan.sessionId, options)
+        : options;
     },
 
     /**
@@ -234,7 +239,7 @@ export function createChatEditPreparationService(deps: ChatEditPreparationDeps) 
 
       if (plan.recovery.kind === 'binding-replaced') {
         try {
-          await deps.rewindSessionForEdit(plan.sessionId, plan.recovery.keepThroughId);
+          await deps.rewindSessionForEdit(plan.sessionId, plan.recovery.keepThroughId, plan.replacementText ?? undefined);
         } catch (error) {
           return {
             kind: 'failed',
