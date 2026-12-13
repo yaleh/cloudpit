@@ -2,7 +2,7 @@
 id: gap-frontend-controller-second-cut
 title: P1 前端 controller 第二刀：把 2,738/2,341/1,495/1,338/882 行的五个 React-free owner
   按关注点再拆，最大文件 ≤1,200（两个 ≤800）
-status: todo
+status: ready
 labels:
   - gap
   - P1
