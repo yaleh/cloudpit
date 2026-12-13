@@ -4,7 +4,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { sessionsDb } from '@/modules/database/index.js';
+import { projectSupersededTranscriptRows, sessionTurnSupersessionsDb, sessionsDb } from '@/modules/database/index.js';
 import {
   isCodebuddyTeammateTranscript,
   parseCodebuddyTeammateMessage,
@@ -34,7 +34,6 @@ import {
   readOptionalString,
   sliceTailPage,
 } from '@/shared/utils.js';
-
 /**
  * CodeBuddy transcript + history, measured in proposal §4.
  *
@@ -521,6 +520,7 @@ export class CodebuddySessionsProvider implements IProviderSessions {
       console.warn(`[CodebuddyProvider] Failed to load session ${sessionId}:`, message);
       return { messages: [], total: 0, hasMore: false, offset: 0, limit: null };
     }
+    rows = projectSupersededTranscriptRows(rows, sessionTurnSupersessionsDb.listSupersededUserRowIds(sessionId));
 
     const messages: NormalizedMessage[] = [];
     for (const row of rows) {

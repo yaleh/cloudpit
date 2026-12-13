@@ -6,7 +6,12 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
+import {
+  closeConnection,
+  initializeDatabase,
+  sessionTurnSupersessionsDb,
+  sessionsDb,
+} from '@/modules/database/index.js';
 import { sessionsService } from '@/modules/providers/index.js';
 import { handleChatConnection } from '@/modules/websocket/services/dispatch/chat-websocket.service.js';
 import { chatRunRegistry } from '@/modules/websocket/services/dispatch/chat-run-registry.service.js';
@@ -1005,4 +1010,135 @@ test('dsh refuses an edit and leaves the old transcript in place', async () => {
       );
     });
   }
+});
+
+/**
+ * CodeBuddy and the explicit-intent ledger.
+ *
+ * CodeBuddy keeps every superseded row in its JSONL, so its read side needs the
+ * record a finished `chat.edit-send` leaves behind. These cases pin the write
+ * half: only a replacement that actually finished records, and only an edit
+ * records at all.
+ */
+const CODEBUDDY_TRANSCRIPT_ROWS = [
+  {
+    type: 'message', id: 'cb-u1', role: 'user', timestamp: '2026-08-23T10:00:00.000Z',
+    content: [{ type: 'input_text', text: 'first' }],
+  },
+  {
+    type: 'message', id: 'cb-a1', role: 'assistant', timestamp: '2026-08-23T10:00:01.000Z',
+    content: [{ type: 'text', text: 'reply' }],
+  },
+  {
+    type: 'message', id: 'cb-u2', role: 'user', timestamp: '2026-08-23T10:00:02.000Z',
+    content: [{ type: 'input_text', text: 'second' }],
+  },
+];
+
+async function withStubbedRewind<T>(run: () => Promise<T>): Promise<T> {
+  const realRewind = sessionsService.rewindSessionForEdit;
+  sessionsService.rewindSessionForEdit = async () => {};
+  try {
+    return await run();
+  } finally {
+    sessionsService.rewindSessionForEdit = realRewind;
+  }
+}
+
+test('codebuddy: a successful edit-send records exactly one explicit supersession', async () => {
+  await withGateway('codebuddy', async ({ sendFrame }) => {
+    await withStubbedRewind(async () => {
+      await sendFrame({
+        type: 'chat.edit-send',
+        sessionId: SESSION_ID,
+        anchorId: 'cb-u1',
+        content: 'a better first prompt',
+      });
+      // Repeating the same replacement is the same explicit intent, not a
+      // second one.
+      await sendFrame({
+        type: 'chat.edit-send',
+        sessionId: SESSION_ID,
+        anchorId: 'cb-u1',
+        content: 'a better first prompt',
+      });
+    });
+
+    const rows = sessionTurnSupersessionsDb.listBySession(SESSION_ID);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].superseded_user_row_id, 'cb-u1');
+  }, CODEBUDDY_TRANSCRIPT_ROWS);
+});
+
+test('codebuddy: a plain chat.send is not an explicit replacement and records nothing', async () => {
+  await withGateway('codebuddy', async ({ sendFrame }) => {
+    await sendFrame({ type: 'chat.send', sessionId: SESSION_ID, content: 'an ordinary turn' });
+    assert.deepEqual(sessionTurnSupersessionsDb.listBySession(SESSION_ID), []);
+  }, CODEBUDDY_TRANSCRIPT_ROWS);
+});
+
+test('codebuddy: a refused edit records nothing', async () => {
+  await withGateway('codebuddy', async ({ socket, runs, sendFrame }) => {
+    // Unknown anchor: refused before any run is admitted.
+    await sendFrame({
+      type: 'chat.edit-send',
+      sessionId: SESSION_ID,
+      anchorId: 'cb-missing',
+      content: 'an edit of a prompt that is gone',
+    });
+    assert.equal(socket.frames.at(-1)?.code, 'ANCHOR_NOT_FOUND');
+
+    // Busy session: the replacement is refused with RUN_IN_PROGRESS.
+    holdTheNextRun();
+    socket.emit('message', JSON.stringify({
+      type: 'chat.send',
+      sessionId: SESSION_ID,
+      content: 'a turn that is already running',
+    }));
+    await waitFor(() => runs.length === 1, 'the in-flight run to be registered');
+    await sendFrame({
+      type: 'chat.edit-send',
+      sessionId: SESSION_ID,
+      anchorId: 'cb-u1',
+      content: 'an edit that arrives too late',
+    });
+    assert.equal(socket.frames.at(-1)?.code, 'RUN_IN_PROGRESS');
+
+    assert.deepEqual(sessionTurnSupersessionsDb.listBySession(SESSION_ID), []);
+  }, CODEBUDDY_TRANSCRIPT_ROWS);
+});
+
+test('codebuddy: a failed rewind or failed replacement run records nothing', async () => {
+  await withGateway('codebuddy', async ({ socket, sendFrame }) => {
+    const realRewind = sessionsService.rewindSessionForEdit;
+    sessionsService.rewindSessionForEdit = async () => {
+      throw new Error('rewind broke');
+    };
+    try {
+      await sendFrame({
+        type: 'chat.edit-send',
+        sessionId: SESSION_ID,
+        anchorId: 'cb-u1',
+        content: 'a replacement that never starts',
+      });
+    } finally {
+      sessionsService.rewindSessionForEdit = realRewind;
+    }
+    assert.equal(socket.frames.at(-1)?.code, 'EDIT_REWIND_FAILED');
+    assert.deepEqual(sessionTurnSupersessionsDb.listBySession(SESSION_ID), []);
+  }, CODEBUDDY_TRANSCRIPT_ROWS);
+});
+
+test('codebuddy: a replacement run that ends in an error records nothing', async () => {
+  await withGateway('codebuddy', async ({ sendFrame }) => {
+    await withStubbedRewind(async () => {
+      await sendFrame({
+        type: 'chat.edit-send',
+        sessionId: SESSION_ID,
+        anchorId: 'cb-u1',
+        content: 'a replacement whose run dies',
+      });
+    });
+    assert.deepEqual(sessionTurnSupersessionsDb.listBySession(SESSION_ID), []);
+  }, CODEBUDDY_TRANSCRIPT_ROWS, { failRun: new Error('provider died') });
 });
