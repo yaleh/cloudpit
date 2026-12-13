@@ -14,11 +14,11 @@ import {
   residentPendingRow,
   createSessionStore,
   type SessionStore,
-} from '@/modules/chat-session/hooks/sessionStore';
+} from '@/modules/chat-session/store/sessionStore';
 
 export { applyCommandLifecycleToRows, mergeSessionRows, residentPendingRow };
 export type { SessionStore };
-export type { SessionSlot, SessionStatus, ScrubWindowPage } from '@/modules/chat-session/hooks/sessionStore';
+export type { SessionSlot, SessionStatus, ScrubWindowPage } from '@/modules/chat-session/store/sessionStore';
 
 export function useSessionStore(): SessionStore {
   const [store] = useState(createSessionStore);

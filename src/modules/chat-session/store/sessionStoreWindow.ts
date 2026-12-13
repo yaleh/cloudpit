@@ -5,9 +5,9 @@ import { api } from '@/shared/api';
 import type { NormalizedMessage, SessionMessagesQuery } from '@/shared/types';
 import { messageAnchorId } from '@/modules/chat-transcript';
 import { messagesRepresentSamePersistedRow } from '@/modules/chat-session/utils/session/sessionMessagePagination';
-import type { SessionHistoryPage } from '@/modules/chat-session/hooks/sessionHistoryPage';
-import { computeMerged } from '@/modules/chat-session/hooks/sessionStoreRows';
-import { EMPTY, readMessageTime, type SessionSlot } from '@/modules/chat-session/hooks/sessionStoreSlot';
+import type { SessionHistoryPage } from '@/modules/chat-session/store/sessionHistoryPage';
+import { computeMerged } from '@/modules/chat-session/store/sessionStoreRows';
+import { EMPTY, readMessageTime, type SessionSlot } from '@/modules/chat-session/store/sessionStoreSlot';
 
 export const SESSION_HISTORY_REQUEST_TIMEOUT_MS = 30_000;
 

@@ -9,7 +9,7 @@ import {
   createTranscriptScrollController,
   type TranscriptScrollController,
   type TranscriptScrollControllerArgs,
-} from '@/modules/chat-session/hooks/transcriptScrollController';
+} from '@/modules/chat-session/scroll/transcriptScrollController';
 import { useController } from '@/shared/hooks/useController';
 
 export type { TranscriptScrollController, TranscriptScrollControllerArgs };

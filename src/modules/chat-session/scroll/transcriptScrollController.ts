@@ -5,18 +5,18 @@ import {
   type ReactFreeHooks,
 } from '@/shared/hooks/hookRuntime';
 
-import { findRenderedMessageElementById } from '@/modules/chat-session/hooks/transcriptSearchAnchor';
+import { findRenderedMessageElementById } from '@/modules/chat-session/scroll/transcriptSearchAnchor';
 import { createJumpAnchorLock } from '@/modules/chat-transcript';
 import type { JumpAnchorLock } from '@/modules/chat-transcript';
 import {
   SEARCH_SCROLL_BUDGET_MS,
   TRANSCRIPT_FOLLOW_TOLERANCE_PX,
   captureScrollRestoreState,
-} from '@/modules/chat-session/hooks/transcriptScrollGeometry';
-import { transcriptScrollIntentListenersBody } from '@/modules/chat-session/hooks/useTranscriptScrollIntentListeners';
-import type { ScrollRestoreState } from '@/modules/chat-session/hooks/transcriptScrollGeometry';
-import { placeRestoreAndHold } from '@/modules/chat-session/hooks/transcriptRestoreAnchor';
-import { startInitialBottomSettle } from '@/modules/chat-session/hooks/transcriptFirstOpenSettle';
+} from '@/modules/chat-session/scroll/transcriptScrollGeometry';
+import { transcriptScrollIntentListenersBody } from '@/modules/chat-session/scroll/useTranscriptScrollIntentListeners';
+import type { ScrollRestoreState } from '@/modules/chat-session/scroll/transcriptScrollGeometry';
+import { placeRestoreAndHold } from '@/modules/chat-session/scroll/transcriptRestoreAnchor';
+import { startInitialBottomSettle } from '@/modules/chat-session/scroll/transcriptFirstOpenSettle';
 
 /**
  * The transcript viewport's single owner: intent judgement, the DOM listeners

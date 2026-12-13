@@ -25,7 +25,7 @@
 
 import { api } from '@/shared/api';
 import type { MarkSessionIdle, SessionActivityMap, Project, ProjectSession, NormalizedMessage, DiffCalculator, ChatReplayCursorMap } from '@/shared/types';
-import { transcriptScrollBody } from '@/modules/chat-session/hooks/transcriptScrollController';
+import { transcriptScrollBody } from '@/modules/chat-session/scroll/transcriptScrollController';
 import {
   createControllerRuntime,
   type ControllerRuntime,

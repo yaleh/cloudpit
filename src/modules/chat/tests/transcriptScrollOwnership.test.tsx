@@ -2387,7 +2387,7 @@ describe('viewport ownership boundary', () => {
     readFileSync(new URL(relative, import.meta.url), 'utf8');
 
   it('keeps the store out of the controller and every scrollTop write in it', () => {
-    const controller = readModule('../../chat-session/hooks/transcriptScrollController.ts');
+    const controller = readModule('../../chat-session/scroll/transcriptScrollController.ts');
     const session = readModule('../../chat-session/hooks/chatSessionController.ts');
 
     expect(controller).not.toMatch(/useSessionStore|sessionStore|loadWindowAround|fetchMore/);

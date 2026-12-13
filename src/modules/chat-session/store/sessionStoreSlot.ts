@@ -7,7 +7,7 @@
 
 import type { NormalizedMessage } from '@/shared/types';
 import { isLiveRowId } from '@/modules/chat-transcript';
-import { createOutlineState, type OutlineState } from '@/modules/chat-session/hooks/sessionOutline';
+import { createOutlineState, type OutlineState } from '@/modules/chat-session/store/sessionOutline';
 import type { TurnInterruptedReading } from '@/modules/chat-session/utils/session/turnInterruptedRows';
 
 export type SessionStatus = 'idle' | 'loading' | 'streaming' | 'error';

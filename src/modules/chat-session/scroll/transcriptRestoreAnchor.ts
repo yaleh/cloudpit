@@ -14,7 +14,7 @@
  * pins the controller's own length.
  */
 import type { MutableRef } from '@/shared/hooks/hookRuntime';
-import type { ScrollRestoreState } from '@/modules/chat-session/hooks/transcriptScrollGeometry';
+import type { ScrollRestoreState } from '@/modules/chat-session/scroll/transcriptScrollGeometry';
 
 export type RestorePlacementArgs = {
   pending: ScrollRestoreState;

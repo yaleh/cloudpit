@@ -4,7 +4,7 @@ import {
   NEAR_BOTTOM_PX,
   TRANSCRIPT_FOLLOW_TOLERANCE_PX,
   USER_SCROLL_GESTURE_QUIET_MS,
-} from '@/modules/chat-session/hooks/transcriptScrollGeometry';
+} from '@/modules/chat-session/scroll/transcriptScrollGeometry';
 import {
   TRANSCRIPT_SCROLL_KEYS,
   planOlderPagePrefetch,

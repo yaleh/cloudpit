@@ -25,7 +25,7 @@ vi.mock('@/shared/api', () => ({
   },
 }));
 
-const { createSessionStore } = await import('@/modules/chat-session/hooks/sessionStore');
+const { createSessionStore } = await import('@/modules/chat-session/store/sessionStore');
 
 const row = (
   id: string,

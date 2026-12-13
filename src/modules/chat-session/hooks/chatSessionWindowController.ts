@@ -14,7 +14,7 @@
  */
 import { applyTurnInterruptedToTranscript } from '@/modules/chat-session/utils/session/turnInterruptedRows';
 import { normalizedToChatMessages } from '@/modules/chat-session/hooks/useChatMessages';
-import type { ScrollRestoreState } from '@/modules/chat-session/hooks/transcriptScrollGeometry';
+import type { ScrollRestoreState } from '@/modules/chat-session/scroll/transcriptScrollGeometry';
 import type { SessionStore } from '@/modules/chat-session/hooks/useSessionStore';
 import type { MutableRef, ReactFreeHooks } from '@/shared/hooks/hookRuntime';
 import type { ChatMessage, Project, ProjectSession } from '@/shared/types';
