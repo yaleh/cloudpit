@@ -1,7 +1,7 @@
 ---
 id: gap-discussion-lane-human-acceptance-record
 title: 讨论 lane 人工验收：交付可用候选，用户实际使用并通过后写入 approved 记录与候选 SHA
-status: todo
+status: ready
 labels:
   - gap
 parent: null
