@@ -58,6 +58,7 @@
     "test:client": "bash scripts/with-memory-cap.sh vitest run",
     "test:e2e": "playwright test",
     "generate:architecture-locales": "node scripts/generate-architecture-locales.mjs",
+    "check:architecture-i18n": "node scripts/generate-architecture-locales.mjs --check",
     "generate:provider-locales": "node scripts/generate-provider-locales.mjs",
     "e2e:reclaim": "node scripts/e2e-data-dir-retention.mjs",
     "soak": "bash scripts/soak.sh",
