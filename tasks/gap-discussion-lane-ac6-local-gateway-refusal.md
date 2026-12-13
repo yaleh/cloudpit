@@ -1,7 +1,7 @@
 ---
 id: gap-discussion-lane-ac6-local-gateway-refusal
 title: 讨论 lane AC6 复测：本地 gateway 真实 provider 发起写/执行工具调用，服务端拒绝且无工作区变更
-status: todo
+status: ready
 labels:
   - gap
 parent: null
