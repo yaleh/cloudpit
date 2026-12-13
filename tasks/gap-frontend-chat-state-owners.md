@@ -3,7 +3,7 @@ id: gap-frontend-chat-state-owners
 title: P1
   前端聊天/语音状态归属：useSessionStore、useVoiceRealtimeSession、useChatSessionState、useProjectsState/useGitPanelController
   收进 React-free owner，hookStateHeavy 4→0
-status: ready
+status: done
 labels:
   - gap
   - P1
