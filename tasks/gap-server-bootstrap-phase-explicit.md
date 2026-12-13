@@ -78,3 +78,11 @@ depends_on:
 - server/modules/providers/tests/claude-resident-addressable.test.ts
 - server/modules/providers/tests/claude-resident-unattended-turn.test.ts
 - tasks/gap-server-bootstrap-phase-explicit.md
+
+## Blocker
+
+**2026-12-13T11:57:01.986Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: __PERFILE__ duration_ms=8142 server/modules/mcp-gateway/tests/mcp-gateway-wiring.test.ts passed=false end_ms=1797162728040 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/mcp-gateway/tests/mcp-gateway-wiring.test.ts,server/modules/mcp-gateway/tests/mcp-production-session-wiring.test.ts,server/modules/cli/tests/cli-environment-bootstrap.test.ts,server/modules/mcp-gateway/tests/mcp-gateway-wiring.test.ts,server/modules/mcp-gateway/tests/mcp-production-session-wiring.test.ts,server/modules/cli/tests/cli-environment-bootstrap.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：3d0e8d64-4c58-4231-afce-d4b141d0cbb0
