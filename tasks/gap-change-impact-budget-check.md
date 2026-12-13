@@ -2,7 +2,7 @@
 id: gap-change-impact-budget-check
 title: 变更影响预算检查器：从任务 Touches + first-parent 提交复算 owner
   in/out、测试钉/i18n/closed-set，支持阈值判定
-status: ready
+status: done
 labels:
   - gap
 parent: null
