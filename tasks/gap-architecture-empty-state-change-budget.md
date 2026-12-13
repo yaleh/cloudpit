@@ -2,7 +2,7 @@
 id: gap-architecture-empty-state-change-budget
 title: Architecture 空状态变化影响预算：以 architecture-empty-state-scope-causes 为样本，验证
   owner-out 非 i18n ≤ 2、i18n 人工编辑 0、完整性判据仍绿
-status: needs-human
+status: done
 labels:
   - gap
 parent: null
