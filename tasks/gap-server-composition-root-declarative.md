@@ -54,4 +54,12 @@ depends_on:
 - server/shared/tests/composition-root-module-registration.test.ts (new)
 - server/shared/tests/architecture-ratchet.baseline.json
 - server/shared/tests/server-import-cycle-budget.baseline.json
+- server/cockpit-liaison-wiring.ts (new)
+- server/mcp-control-deps.ts (new)
+- server/voice-realtime-seams-wiring.ts (new)
+- server/voice-realtime-handler-wiring.ts (new)
+- server/websocket-wiring.ts (new)
+- server/session-hosts-wiring.ts (new)
+- server/http-routes-wiring.ts (new)
+- server/mcp-gateway-oauth-wiring.ts (new)
 - tasks/gap-server-composition-root-declarative.md

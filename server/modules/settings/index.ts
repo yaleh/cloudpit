@@ -88,3 +88,34 @@ export {
   defaultAgySettingsPath,
   resolveAgyCustomEndpointTargets,
 } from './agy-custom-endpoint.store.js';
+
+import type { Express, RequestHandler } from 'express';
+import { settingsRoutes as settingsRoutesForComposition } from './settings.module.js';
+import { createServerFeaturesRouter as createServerFeaturesRouterForComposition } from './server-features.routes.js';
+import type { ServerSettings as ServerSettingsForComposition } from './server-settings.js';
+
+/**
+ * The settings module's composition entry.
+ *
+ * `/features` is mounted FIRST and carries the boot-time server-level switches
+ * a client needs before it renders an entry point; both routers live under the
+ * same authenticated `/api/settings` prefix. The app and the auth middleware
+ * are injected so this module keeps no edge into the auth module.
+ */
+export function createSettingsModule(input: {
+  app: Express;
+  authenticateToken: RequestHandler;
+  serverSettings: ServerSettingsForComposition;
+}): { readonly name: 'settings'; compose(): void } {
+  return {
+    name: 'settings',
+    compose(): void {
+      input.app.use(
+        '/api/settings/features',
+        input.authenticateToken,
+        createServerFeaturesRouterForComposition({ cockpit: { enabled: input.serverSettings.cockpit.enabled } }),
+      );
+      input.app.use('/api/settings', input.authenticateToken, settingsRoutesForComposition);
+    },
+  };
+}

@@ -159,3 +159,31 @@ export type {
   ResidentRestoreSkipReason,
   RestorableResidentSession,
 } from './resident-restore.service.js';
+
+import type { Express, RequestHandler } from 'express';
+import { createSessionHostsRouter as createSessionHostsRouterForComposition } from './session-hosts.routes.js';
+
+/**
+ * The session-hosts module's composition entry.
+ *
+ * The module cannot import the providers or database modules (the providers
+ * module imports this one, so the edge back would close a cycle), so the root
+ * assembles the router's reader/launch seams and injects them here. The mount
+ * itself belongs to this module.
+ */
+export function createSessionHostsModule(input: {
+  app: Express;
+  authenticateToken: RequestHandler;
+  routerDeps: Parameters<typeof createSessionHostsRouterForComposition>[0];
+}): { readonly name: 'session-hosts'; compose(): void } {
+  return {
+    name: 'session-hosts',
+    compose(): void {
+      input.app.use(
+        '/api/session-hosts',
+        input.authenticateToken,
+        createSessionHostsRouterForComposition(input.routerDeps),
+      );
+    },
+  };
+}
