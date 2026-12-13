@@ -61,10 +61,10 @@ extra:
 
 ## Touches
 
-- experiments/thinking-display-updates-probe.mjs（新，只读探针）
-- docs/evidence/thinking-display-updates-gateway-probe/readings.json（新）
-- docs/evidence/thinking-display-updates-gateway-probe/decision.md（新）
-- docs/evidence/thinking-display-updates-gateway-probe/updates.sse.txt（新，A 臂原始片段）
-- docs/evidence/thinking-display-updates-gateway-probe/summarized.sse.txt（新，B 臂原始片段）
-- docs/evidence/thinking-display-updates-gateway-probe/omitted.sse.txt（新，C 臂原始片段）
+- experiments/thinking-display-updates-probe.mjs (new)（新，只读探针）
+- docs/evidence/thinking-display-updates-gateway-probe/readings.json (new)（新）
+- docs/evidence/thinking-display-updates-gateway-probe/decision.md (new)（新）
+- docs/evidence/thinking-display-updates-gateway-probe/updates.sse.txt (new)（新，A 臂原始片段）
+- docs/evidence/thinking-display-updates-gateway-probe/summarized.sse.txt (new)（新，B 臂原始片段）
+- docs/evidence/thinking-display-updates-gateway-probe/omitted.sse.txt (new)（新，C 臂原始片段）
 - tasks/gap-claude-thinking-display-updates-gateway-probe.md（本任务）
