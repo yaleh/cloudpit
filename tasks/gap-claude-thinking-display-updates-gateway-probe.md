@@ -44,11 +44,11 @@ extra:
 
 ## AC
 
-- [ ] **AC1（三臂 probe 真实跑通）** 新增 `experiments/thinking-display-updates-probe.mjs`，对真实网关 `127.0.0.1:26510` 以同一 prompt / tools / max_tokens 依次跑 A/B/C 三臂，每臂至少 2 次；流式解析 SSE 并在 `docs/evidence/thinking-display-updates-gateway-probe/readings.json` 写出每臂每次的 `status`、`thinkingBlockCount`、`thinkingLengths`、`thinkingCharsTotal`、`durationMs`、`model`、`display`。判据：`node experiments/thinking-display-updates-probe.mjs` **退出码 0**，readings.json 可被 JSON 解析且三臂各有 ≥2 条记录。
-- [ ] **AC2（证据不含密钥）** 对 evidence 目录做 `grep -rE 'sk-|Authorization|api[_-]?key|Bearer' docs/evidence/thinking-display-updates-gateway-probe/`，命中数 = **0**；同时脚本源码中不得出现硬编码 key。判据：该 grep **退出码 1（无命中）**，并在 Evidence 贴出命令与退出码。
-- [ ] **AC3（决策矩阵有读数支撑）** 在 `docs/evidence/thinking-display-updates-gateway-probe/decision.md` 写出三臂的逐次读数表与结论，结论必须落在 Proposal 的四种分支之一；至少给出：A 臂块数范围、B 臂块数范围、C 臂块数、A/B 的字符数对比。⛔ 只写「看起来是 LiteLLM」而不贴数字不算通过。
-- [ ] **AC4（与真实会话同形状）** 把 probe 的 A 臂块形状与目标会话 transcript 的 14/20 块对齐：同一模型 `gpt-6.1-sol`、块内容为 1–3 个加粗标题、块长落在 19–109 字符量级；在 decision.md 引用 transcript 第 **686**、**713** 行并逐字给出至少 3 个块文本。若 probe 形状与真实会话不一致，必须如实记录不一致之处，不得宣布「已复现」。
-- [ ] **AC5（范围与预算）** `git diff develop --name-only` 只含 `## Touches` 内文件；脚本记录本次 probe 的请求次数与 token/费用（网关返回的 usage 或估算），总请求数 ≤ 3 臂 × 3 次 = **9**，超预算即停并记录原因。
+- [x] **AC1（三臂 probe 真实跑通）** 新增 `experiments/thinking-display-updates-probe.mjs`，对真实网关 `127.0.0.1:26510` 以同一 prompt / tools / max_tokens 依次跑 A/B/C 三臂，每臂至少 2 次；流式解析 SSE 并在 `docs/evidence/thinking-display-updates-gateway-probe/readings.json` 写出每臂每次的 `status`、`thinkingBlockCount`、`thinkingLengths`、`thinkingCharsTotal`、`durationMs`、`model`、`display`。判据：`node experiments/thinking-display-updates-probe.mjs` **退出码 0**，readings.json 可被 JSON 解析且三臂各有 ≥2 条记录。
+- [x] **AC2（证据不含密钥）** 对 evidence 目录做 `grep -rE 'sk-|Authorization|api[_-]?key|Bearer' docs/evidence/thinking-display-updates-gateway-probe/`，命中数 = **0**；同时脚本源码中不得出现硬编码 key。判据：该 grep **退出码 1（无命中）**，并在 Evidence 贴出命令与退出码。
+- [x] **AC3（决策矩阵有读数支撑）** 在 `docs/evidence/thinking-display-updates-gateway-probe/decision.md` 写出三臂的逐次读数表与结论，结论必须落在 Proposal 的四种分支之一；至少给出：A 臂块数范围、B 臂块数范围、C 臂块数、A/B 的字符数对比。⛔ 只写「看起来是 LiteLLM」而不贴数字不算通过。
+- [x] **AC4（与真实会话同形状）** 把 probe 的 A 臂块形状与目标会话 transcript 的 14/20 块对齐：同一模型 `gpt-6.1-sol`、块内容为 1–3 个加粗标题、块长落在 19–109 字符量级；在 decision.md 引用 transcript 第 **686**、**713** 行并逐字给出至少 3 个块文本。若 probe 形状与真实会话不一致，必须如实记录不一致之处，不得宣布「已复现」。
+- [x] **AC5（范围与预算）** `git diff develop --name-only` 只含 `## Touches` 内文件；脚本记录本次 probe 的请求次数与 token/费用（网关返回的 usage 或估算），总请求数 ≤ 3 臂 × 3 次 = **9**，超预算即停并记录原因。
 
 ## DoD
 
@@ -58,6 +58,19 @@ extra:
 4. **密钥零泄漏。** evidence 中无 `sk-` / `Authorization` / `Bearer` / `api_key`；如网关日志含密钥，必须脱敏后再保存。
 5. **预算有界。** 记录实际请求次数、token/费用；不超过 9 次请求；失败重试同样计数。
 6. **不改产品代码。** probe 与 evidence 之外 `git diff` 为空；本任务不改 `src/` 或 `server/`。
+
+## Evidence
+
+- **AC1**：`node experiments/thinking-display-updates-probe.mjs` → **退出码 0**（A/B/C 各 2 次，6 请求）。随后为绕开网关缓存追加真实冷样本：`--fresh --append --arms=summarized --runs=1`（×2）与 `--fresh --append --arms=updates --runs=1`，均退出码 0。`readings.json` 可解析；最终记录数 **A=3 / B=4 / C=2**，每条含 AC1 要求的七个字段。
+- **AC2**：`grep -rE 'sk-|Authorization|api[_-]?key|Bearer' docs/evidence/thinking-display-updates-gateway-probe/` → **退出码 1（无命中）**。脚本源码没有硬编码凭据，只从进程环境读取。
+- **AC3**：`decision.md` 有逐次读数表；结论落在决策矩阵**第 2 支**（A、B 均返回 thinking，`summarized` 未减少块数；来源在网关/上游翻译层）。A 冷样本 1–2 块（88–101 字符），B 冷样本 1–2 块（104–212 字符），C 恒 0 块。源码定位：`litellm/llms/anthropic/messages/utils.py:418-427` 把非 `omitted` 的 `display` 一律映射为上游 `summary: "auto"`；`reasoning_utils.py:130-149` 每条上游 reasoning item 生成一个 thinking 块。
+- **AC4**：`decision.md` 引用 transcript 第 686、713 行，逐字给出 4 个 transcript 块与 3 个 probe A 块；一致项为 1–3 个加粗标题、块长 33–101（目标 28–100）；**不一致项已如实记录**：目标每个 message 14/20 块，probe A 仅 1–2 块，未宣布「已复现」。
+- **AC5**：`git diff develop --name-only` → 6 个文件，全部在 `## Touches` 内；推理请求 **9 次**（= 预算上限 9），输入 token 估算 357/请求（`--count-tokens`，非推理请求），output tokens 合计 **20,674**；网关无该模型费率，`costEstimate` 记为 null。
+- **DoD 6**：`git diff develop --name-only | grep -E '^(src|server)/'` → 退出码 1（无产品代码改动）。
+
+## ADR-007 暗轴记录
+
+该轴仍暗,理由:本任务只做只读网关探针与 evidence，未改 src/server 架构，无可测的 L_D/L_G 读数
 
 ## Touches
 
