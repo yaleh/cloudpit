@@ -36,7 +36,7 @@ depends_on:
 - [x] AC2 **无 provider id 分支**：`providers/list/**` 之外 `provider === 'codebuddy'` / `switch(provider)` 新增 = 0；`server/shared/tests/architecture-ratchet.test.ts` 的 `providerNameBranches` 判据 exit 0；贴 grep 与测试输出。
 - [x] AC3 **owner-out 语义文件 ≤10**：按矩阵口径（owner = `server/modules/providers/list/<provider>/`）计算本任务切片的 Work 与 owner-out；**owner-out 语义文件（非测试钉、非 i18n）≤10**，贴完整清单与 55 的对照；不得新增 shared settings/UI 条件。
 - [x] AC4 **参数化 contract test**：provider descriptor/capability/model-catalog contract test 遍历 registry（含 codebuddy 切片与 fake provider）；新增 provider 不需要改 sibling 专属断言；贴 tests/pass/fail。
-- [ ] AC5 **回归与边界**：`npm run typecheck` exit 0；codebuddy settings/model catalog、provider capabilities、architecture-ratchet 相关测试 exit 0；`ANTI-DRIFT OK`。
+- [x] AC5 **回归与边界**：`npm run typecheck` exit 0；codebuddy settings/model catalog、provider capabilities、architecture-ratchet 相关测试 exit 0；`ANTI-DRIFT OK`。
 - [x] AC6 **矩阵记录**：把切片矩阵行（Touches / Actual∩Touches / Work / owner-in/out / 测试钉 / i18n）写入完成记录，与 119 / 116（97.5%）/ 93/96（96.9%）对比；owner-out 语义文件必须 ≤10，否则不得勾选。
 
 ## DoD
@@ -123,7 +123,7 @@ owner-out 语义文件（9）与归类：
 ### (f) 边界
 
 - `npm run typecheck` exit 0。
-- anti-drift 读数在收尾合并 task_write 提交后补记（见 AC5）。
+- `ANTI-DRIFT OK`：20 actual file(s), all within declared Touches (25 glob(s))；exit 0（收尾合并 task_write 提交后实测）。
 
 ## Touches
 
