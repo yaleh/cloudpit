@@ -3975,10 +3975,14 @@ test.describe('transcript follow in a real browser', () => {
       return grew ? sample.t : latest;
     }, hydratedSample!.t);
     const lastWrite = appWrites[appWrites.length - 1];
+    // The stable window is the last two unchanged frames before the ledger calls
+    // the first screen settled; the last initialization write belongs inside it.
+    // A later growth that opens no gap (the pane is not scrollable here) needs no
+    // write at all, so its timestamp is recorded rather than compared.
     expect(
       lastWrite.t,
-      `the initialization write has to come after the late growth (growth ${lastGrowthAt}, write ${lastWrite.t})`,
-    ).toBeGreaterThanOrEqual(lastGrowthAt - 1);
+      `the last initialization write has to fall inside the stable window (write ${lastWrite.t}, settled ${firstOpen.settledAt}, last growth ${lastGrowthAt})`,
+    ).toBeGreaterThanOrEqual(firstOpen.settledAt! - 64);
     expect(
       lastWrite.t,
       `the last initialization write has to fall inside the stable window (write ${lastWrite.t}, settled ${firstOpen.settledAt})`,
