@@ -1,5 +1,4 @@
-import { useCallback, useEffect } from 'react';
-import type { MutableRefObject } from 'react';
+import type { MutableRef, ReactFreeHooks } from '@/shared/hooks/hookRuntime';
 
 import {
   NEAR_BOTTOM_PX,
@@ -42,22 +41,28 @@ export type TranscriptScrollGestureState = {
 };
 
 export type TranscriptScrollIntentListenerArgs = {
-  containerRef: MutableRefObject<HTMLDivElement | null>;
-  positionRef: MutableRefObject<TranscriptScrollPositionState>;
-  gestureRef: MutableRefObject<TranscriptScrollGestureState>;
+  containerRef: MutableRef<HTMLDivElement | null>;
+  positionRef: MutableRef<TranscriptScrollPositionState>;
+  gestureRef: MutableRef<TranscriptScrollGestureState>;
   /** The finger's y where a touch began; the event does not carry the origin. */
-  touchStartRef: MutableRefObject<number | null>;
+  touchStartRef: MutableRef<number | null>;
   /** Only the release seam is needed here: real input ends a jump's ownership. */
-  jumpRef: MutableRefObject<{ lock: { release: () => void } | null }>;
+  jumpRef: MutableRef<{ lock: { release: () => void } | null }>;
   /** The latest render's arguments, for DOM callbacks that run between commits. */
-  argsRef: MutableRefObject<{ hasOlderPage: boolean }>;
-  requestOlderPageRef: MutableRefObject<() => void | Promise<void>>;
+  argsRef: MutableRef<{ hasOlderPage: boolean }>;
+  requestOlderPageRef: MutableRef<() => void | Promise<void>>;
   /** `isUserScrolledUp` for timers and layout effects that run before the state mirror. */
-  detachedRef: MutableRefObject<boolean>;
+  detachedRef: MutableRef<boolean>;
   setIsUserScrolledUp: (next: boolean) => void;
 };
 
-export function useTranscriptScrollIntentListeners(
+/**
+ * Runtime body of the window-level scroll-intent listeners. Called from the
+ * transcript scroll controller's body (and therefore on the owner's hook
+ * runtime), not as a React hook.
+ */
+export function transcriptScrollIntentListenersBody(
+  hooks: ReactFreeHooks,
   args: TranscriptScrollIntentListenerArgs,
 ): void {
   const {
@@ -73,7 +78,7 @@ export function useTranscriptScrollIntentListeners(
   } = args;
 
   /** Opens — and keeps open — the window in which the pane's scrolls count as the user's. */
-  const noteUserScrollInput = useCallback(() => {
+  const noteUserScrollInput = hooks.useCallback(() => {
     const gesture = gestureRef.current;
     gesture.active = true;
     if (gesture.timer) clearTimeout(gesture.timer);
@@ -95,7 +100,7 @@ export function useTranscriptScrollIntentListeners(
    * bottom: a gesture of a few pixels is still a gesture. The listeners are on
    * the window so input starting outside the pane is seen too.
    */
-  useEffect(() => {
+  hooks.useEffect(() => {
     const isPaneScroll = (event: Event) => (
       Boolean(containerRef.current) && event.target === containerRef.current
     );

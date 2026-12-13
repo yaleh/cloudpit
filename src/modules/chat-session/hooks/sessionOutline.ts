@@ -23,6 +23,13 @@
  */
 
 import type { NormalizedMessage, SessionTurnOutline } from '@/shared/types';
+import {
+  createOutlineState,
+  type OutlineState,
+  type SessionOutlineStatus,
+} from '@/modules/chat-session/utils/session/sessionOutlineState';
+export { createOutlineState } from '@/modules/chat-session/utils/session/sessionOutlineState';
+export type { OutlineState, SessionOutlineStatus } from '@/modules/chat-session/utils/session/sessionOutlineState';
 import { api } from '@/shared/api';
 import { isLiveRowId } from '@/modules/chat-transcript';
 
@@ -45,7 +52,6 @@ const SESSION_HISTORY_REQUEST_TIMEOUT_MS = 30_000;
  * to index yet, so the answer is not authoritative and must not be cached as a terminal
  * empty result.
  */
-export type SessionOutlineStatus = 'idle' | 'loading' | 'ready' | 'not-indexed' | 'error';
 
 /** One entry the drawer lists: a server turn, or a queued input the server has not indexed. */
 export type InputOutlineEntry = {
@@ -62,19 +68,6 @@ export type InputOutlineEntry = {
   pending?: boolean;
 };
 
-/** The mutable per-session outline state the store keeps on its session slot. */
-export type OutlineState = {
-  status: SessionOutlineStatus;
-  /** The last successful server answer; kept across a failed refresh. */
-  outline: SessionTurnOutline | null;
-  /** When `outline` was read, in `now()` milliseconds; `0` means never. */
-  fetchedAt: number;
-  /** The last refresh's failure message, while `status === 'error'`. */
-  error: string | null;
-  /** The read currently in flight, for single-flight. */
-  inFlight: Promise<SessionTurnOutline | null> | null;
-};
-
 export type EnsureOutlineOptions = {
   /** Skip the TTL check and read now (the drawer's retry affordance). */
   force?: boolean;
@@ -85,10 +78,6 @@ export type EnsureOutlineOptions = {
 /** The network read, injectable so the state machine is testable without a store. */
 export type OutlineReadRequest = (sessionId: string) => Promise<SessionTurnOutline>;
 
-/** A fresh, unread state. */
-export function createOutlineState(): OutlineState {
-  return { status: 'idle', outline: null, fetchedAt: 0, error: null, inFlight: null };
-}
 
 /**
  * Reads one session's outline from the server.

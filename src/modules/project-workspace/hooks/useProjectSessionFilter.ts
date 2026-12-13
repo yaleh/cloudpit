@@ -1,5 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Dispatch, SetStateAction } from 'react';
+import {
+  createControllerRuntime,
+  type ControllerRuntime,
+  type MutableRef,
+  type ReactFreeHooks,
+} from '@/shared/hooks/hookRuntime';
+import { useController } from '@/shared/hooks/useController';
 
 import { api } from '@/shared/api';
 import type { Project, ProjectSession, SessionHiddenByProjectFilter } from '@/shared/types';
@@ -48,9 +53,9 @@ export const isSessionHiddenByProjectFilter: SessionHiddenByProjectFilter = (
   return getSessionNameMatcher(rules)(session.summary ?? '');
 };
 
-type UseProjectSessionFilterArgs = {
+export type UseProjectSessionFilterArgs = {
   projects: Project[];
-  setProjects: Dispatch<SetStateAction<Project[]>>;
+  setProjects: (action: Project[] | ((previous: Project[]) => Project[])) => void;
   /** Session ids that must stay visible despite the filter, read at request time. */
   getKeepSessionIds: () => string[];
 };
@@ -60,25 +65,43 @@ type UseProjectSessionFilterArgs = {
  * "show hidden" set, keepSessionIds for every session request and page reloads.
  * Consumed by useProjectsState.
  */
-export function useProjectSessionFilter({ projects, setProjects, getKeepSessionIds }: UseProjectSessionFilterArgs) {
+export type ProjectSessionFilterApi = {
+  showHiddenProjectIds: ReadonlySet<string>;
+  showHiddenRef: MutableRef<ReadonlySet<string>>;
+  getSessionRequestOptions: (projectId: string) => { includeHidden: boolean; keepSessionIds: string[] };
+  toggleShowHidden: (projectId: string) => void;
+  handleSessionFilterSaved: (projectId: string, hide: string[]) => Promise<void>;
+  reloadShownHiddenProjects: (loadedProjects: Project[]) => void;
+};
+
+/**
+ * The runtime body of the sidebar session-name filter. Called either through
+ * {@link useProjectSessionFilter} (its own React binding) or inline from the
+ * projects controller's body, so both share the owner's hook runtime.
+ */
+export function projectSessionFilterBody(
+  hooks: ReactFreeHooks,
+  inputs: UseProjectSessionFilterArgs,
+): ProjectSessionFilterApi {
+  const { projects, setProjects, getKeepSessionIds } = inputs;
   // Projects whose filtered sessions this browser temporarily shows; mirrored to localStorage so it survives a reload.
-  const [showHiddenProjectIds, setShowHiddenProjectIds] = useState<ReadonlySet<string>>(
+  const [showHiddenProjectIds, setShowHiddenProjectIds] = hooks.useState<ReadonlySet<string>>(
     () => new Set(readShownHiddenProjectIds()),
   );
-  const showHiddenRef = useRef(showHiddenProjectIds);
+  const showHiddenRef = hooks.useRef(showHiddenProjectIds);
   showHiddenRef.current = showHiddenProjectIds;
-  const projectsRef = useRef(projects);
+  const projectsRef = hooks.useRef(projects);
   projectsRef.current = projects;
-  const keepIdsRef = useRef(getKeepSessionIds);
+  const keepIdsRef = hooks.useRef(getKeepSessionIds);
   keepIdsRef.current = getKeepSessionIds;
 
   /** includeHidden + keepSessionIds for a project's next session request. */
-  const getSessionRequestOptions = useCallback((projectId: string) => ({
+  const getSessionRequestOptions = hooks.useCallback((projectId: string) => ({
     includeHidden: showHiddenRef.current.has(projectId),
     keepSessionIds: keepIdsRef.current(),
   }), []);
 
-  const fetchPage = useCallback(async (projectId: string, limit: number, showHidden: boolean) => {
+  const fetchPage = hooks.useCallback(async (projectId: string, limit: number, showHidden: boolean) => {
     const keepSessionIds = keepIdsRef.current();
     const readPage = async (includeHidden: boolean): Promise<ProjectSessionsPage> => {
       const response = await api.projectSessions(projectId, { limit, offset: 0, includeHidden, keepSessionIds });
@@ -104,7 +127,7 @@ export function useProjectSessionFilter({ projects, setProjects, getKeepSessionI
    * Re-requests a project's first page(s). `replace` swaps the loaded list (rules
    * changed / toggled off); otherwise the page is unioned into what is already loaded.
    */
-  const reloadProjectSessions = useCallback(async (
+  const reloadProjectSessions = hooks.useCallback(async (
     projectId: string,
     { showHidden, replace }: { showHidden: boolean; replace: boolean },
   ) => {
@@ -137,7 +160,7 @@ export function useProjectSessionFilter({ projects, setProjects, getKeepSessionI
   }, [fetchPage, setProjects]);
 
   /** Flips the browser-local "show hidden" flag for a project and reloads it accordingly. */
-  const toggleShowHidden = useCallback((projectId: string) => {
+  const toggleShowHidden = hooks.useCallback((projectId: string) => {
     const next = new Set(showHiddenRef.current);
     const showHidden = !next.has(projectId);
     if (showHidden) {
@@ -154,7 +177,7 @@ export function useProjectSessionFilter({ projects, setProjects, getKeepSessionI
   }, [reloadProjectSessions]);
 
   /** After a rules save: adopt the saved rules locally (drives incremental matching) and reload the list. */
-  const handleSessionFilterSaved = useCallback(async (projectId: string, hide: string[]) => {
+  const handleSessionFilterSaved = hooks.useCallback(async (projectId: string, hide: string[]) => {
     setProjects((previousProjects) => previousProjects.map((candidate) => (
       candidate.projectId === projectId
         ? { ...candidate, sessionFilter: hide.length > 0 ? { hide } : null }
@@ -164,7 +187,7 @@ export function useProjectSessionFilter({ projects, setProjects, getKeepSessionI
   }, [reloadProjectSessions, setProjects]);
 
   /** After a full project fetch, re-expands the projects this browser shows unfiltered. */
-  const reloadShownHiddenProjects = useCallback((loadedProjects: Project[]) => {
+  const reloadShownHiddenProjects = hooks.useCallback((loadedProjects: Project[]) => {
     for (const project of loadedProjects) {
       if (showHiddenRef.current.has(project.projectId) && (project.sessionMeta?.hiddenCount ?? 0) > 0) {
         void reloadProjectSessions(project.projectId, { showHidden: true, replace: false }).catch((error) => {
@@ -175,7 +198,7 @@ export function useProjectSessionFilter({ projects, setProjects, getKeepSessionI
   }, [reloadProjectSessions]);
 
   // Drop ids of projects that no longer exist so the persisted set does not grow forever.
-  useEffect(() => {
+  hooks.useEffect(() => {
     if (projects.length === 0) {
       return;
     }
@@ -198,4 +221,20 @@ export function useProjectSessionFilter({ projects, setProjects, getKeepSessionI
     handleSessionFilterSaved,
     reloadShownHiddenProjects,
   };
+}
+
+export type ProjectSessionFilterRuntime = ControllerRuntime<
+  UseProjectSessionFilterArgs,
+  ProjectSessionFilterApi
+>;
+
+export function createProjectSessionFilterController(
+  inputs: UseProjectSessionFilterArgs,
+): ProjectSessionFilterRuntime {
+  return createControllerRuntime(projectSessionFilterBody, inputs);
+}
+
+/** React binding: subscribe one component to the filter owner's snapshot. */
+export function useProjectSessionFilter(inputs: UseProjectSessionFilterArgs): ProjectSessionFilterApi {
+  return useController(createProjectSessionFilterController, inputs);
 }

@@ -8,7 +8,7 @@
  * its effects. The `seq` reading these share is the client's own spoken key; see
  * {@link sortCaptionsInSpokenOrder} and {@link unclaimedSegment} for why arrival order is not it.
  */
-import type { VoiceRealtimeCaption } from '@/modules/chat-voice/voice-realtime/useVoiceRealtimeSession';
+import type { VoiceRealtimeCaption } from '@/modules/chat-voice/voice-realtime/voiceRealtimeCaptionTypes';
 
 /** A caption's spoken-order key: its own segment, and `Infinity` for one that belongs to no segment. */
 function captionOrderKey(caption: VoiceRealtimeCaption): number {
