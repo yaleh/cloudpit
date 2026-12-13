@@ -14,7 +14,7 @@ extra:
 depends_on: []
 ---
 ## Proposal
-<!-- dedup-ref --> 2026-12-13 只读核对：`gap-archguard-duplication-and-file-size-ratchet`（ready）该任务已 superseded；其 duplicateGroups 维度已折叠进本条（Plan 7 / AC7），不再单独依赖。（同一对 ratchet 文件）；`gap-architecture-ratchet-census`（done）建立了五个维度，本条修复它们的仪器；`gap-service-line-ratchet-module-standard`（done）只把 260 行规则写进标准，本条把它变成可执行判据；`gap-service-line-ratchet-module-standard` 与 `gap-architecture-ratchet-census` 都不是重复。无 open 任务认领本机制。
+<!-- dedup-ref --> 2026-12-13 只读核对：`gap-archguard-duplication-and-file-size-ratchet`该任务已 superseded；其 duplicateGroups 维度已折叠进本条（Plan 7 / AC7），不再单独依赖。（同一对 ratchet 文件）；`gap-architecture-ratchet-census`（done）建立了五个维度，本条修复它们的仪器；`gap-service-line-ratchet-module-standard`（done）只把 260 行规则写进标准，本条把它变成可执行判据；`gap-service-line-ratchet-module-standard` 与 `gap-architecture-ratchet-census` 都不是重复。无 open 任务认领本机制。
 
 四个已实测的投影塌缩：
 1. `server/shared/tests/architecture-ratchet.test.ts:179-180` 的 provider 正则只认 `claude|codex|cursor|opencode`，`:72` 只豁免 `providers/list/`；当前非测试代码在 `providers/list/` 之外有 **85** 处 provider 相等分支，其中 **67** 处是 agy/codebuddy/dsh，判据完全看不见（只报 46）。
