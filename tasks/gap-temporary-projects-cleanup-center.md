@@ -1,7 +1,7 @@
 ---
 id: gap-temporary-projects-cleanup-center
 title: 清理中心：Temporary 项目分组 + 手动 Hide/Ignore + 批量会话清理（同批 sync 排除与测试 HOME 隔离）
-status: todo
+status: ready
 labels:
   - gap
 parent: null
