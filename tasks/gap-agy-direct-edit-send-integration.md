@@ -1,7 +1,7 @@
 ---
 id: gap-agy-direct-edit-send-integration
 title: Wire agy direct history edits into chat.edit-send without fork or fallback
-status: todo
+status: ready
 labels:
   - gap
 parent: null
