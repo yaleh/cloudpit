@@ -1,7 +1,7 @@
 ---
 id: gap-transcript-row-measurement-state
 title: 分离 transcript 行的挂载状态与真实几何测量状态
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -29,13 +29,13 @@ MCP 真实 Chromium 观测确认：row anchor `a63bbeea-edae-4f81-a352-d710f8577
 
 ## AC
 
-- [ ] `npx playwright test e2e/transcript-follow.spec.ts -g "row geometry measurement provenance"` 在真实应用路由及真实 Chromium 上退出码为 0。使用稳定 seeded fixture 的长 assistant row（不是用户私有 session id），采集该 row anchor ID 的 observer enter/leave、mounted 状态、placeholder height、子树/wrapper `getBoundingClientRect()`、scrollHeight、scrollTop、真实 wheel/touch 输入、每次应用 scrollTop setter 及调用栈、messages 请求与 restore 事件；日志能按时间区分 browser anchoring/clamp、应用写入、用户输入和 row 几何变化，截图不能单独承担归因。
-- [ ] 同一真实浏览器用例断言：一行先有可信真实高度 H（H 显著大于该 row 的 CSS intrinsic fallback），再离开 observer 成为 H 占位；重新 enter 且 mounted child 仍是 CSS skipped/intrinsic 状态时，wrapper 在过渡帧始终 `height >= H - 1px`，不出现 `H -> intrinsicFallback -> H` 塌陷。只有真实布局确认后才可用新真实高度更新 H。
-- [ ] `npx vitest run src/modules/chat/tests/lazyMessageRow.test.tsx src/modules/chat/tests/contentHeightModel.test.ts` 退出码为 0；新增断言证明 `mounted-pending-layout` / skipped intrinsic height 不会置真 `data-row-measured` 的真实测量语义、不更新 row height cache，也不会作为 measured sample 进入 `nextPxPerMessage`；已有真实测量占位仍参与 estimator，未测估算占位仍不参与。
-- [ ] 同一 e2e 通过真实 wheel-up 让 reader 离开底部，再触发目标行 enter/leave 与后续真实行内容增长；断言既有可见阅读锚点 viewport-relative top 漂移不超过 2 CSS px，且没有自动 scrollTop write 把 reader 拉回底部。正控须证明用户明确滚回底部后 follow 仍可工作。
-- [ ] 同一真实 Chromium run 包含临时 `overflow-anchor:auto` / `none` 两臂，目标 row 与操作序列相同；两臂均记录目标行 height、scrollHeight、scrollTop、gap 及 setter。`none` 臂只作诊断日志，不参与产品行为通过判定；无论测试通过或失败，finally 必须恢复 computed `overflow-anchor:auto`，并断言恢复成功。产品源码不得新增/保留针对 transcript pane 的 `overflow-anchor:none` 修复。
-- [ ] 同一 e2e 包含负控与正控：负控对真实高度稳定的短 row 重复离开/进入，wrapper 高度变化不超过 1px 且 measured cache 不变；正控在 row 已真实布局后使其内容实际长高至少 200px，新的真实高度最终被接纳，且 reader detached 时不触发回底写入。
-- [ ] `src/modules/chat/tests/transcriptScrollOwnership.test.tsx`、上述三个 Vitest 文件、上述真实 Chromium e2e、`npm run typecheck` 均退出码为 0；`docs/architecture/04-message-store-and-lazy-loading.md` 描述挂载与测量 provenance 分离、CSS skipped intrinsic 不是实测值、以及 scroll controller 不负责修补 row geometry 的最终边界。
+- [x] `npx playwright test e2e/transcript-follow.spec.ts -g "row geometry measurement provenance"` 在真实应用路由及真实 Chromium 上退出码为 0。使用稳定 seeded fixture 的长 assistant row（不是用户私有 session id），采集该 row anchor ID 的 observer enter/leave、mounted 状态、placeholder height、子树/wrapper `getBoundingClientRect()`、scrollHeight、scrollTop、真实 wheel/touch 输入、每次应用 scrollTop setter 及调用栈、messages 请求与 restore 事件；日志能按时间区分 browser anchoring/clamp、应用写入、用户输入和 row 几何变化，截图不能单独承担归因。
+- [x] 同一真实浏览器用例断言：一行先有可信真实高度 H（H 显著大于该 row 的 CSS intrinsic fallback），再离开 observer 成为 H 占位；重新 enter 且 mounted child 仍是 CSS skipped/intrinsic 状态时，wrapper 在过渡帧始终 `height >= H - 1px`，不出现 `H -> intrinsicFallback -> H` 塌陷。只有真实布局确认后才可用新真实高度更新 H。
+- [x] `npx vitest run src/modules/chat/tests/lazyMessageRow.test.tsx src/modules/chat/tests/contentHeightModel.test.ts` 退出码为 0；新增断言证明 `mounted-pending-layout` / skipped intrinsic height 不会置真 `data-row-measured` 的真实测量语义、不更新 row height cache，也不会作为 measured sample 进入 `nextPxPerMessage`；已有真实测量占位仍参与 estimator，未测估算占位仍不参与。
+- [x] 同一 e2e 通过真实 wheel-up 让 reader 离开底部，再触发目标行 enter/leave 与后续真实行内容增长；断言既有可见阅读锚点 viewport-relative top 漂移不超过 2 CSS px，且没有自动 scrollTop write 把 reader 拉回底部。正控须证明用户明确滚回底部后 follow 仍可工作。
+- [x] 同一真实 Chromium run 包含临时 `overflow-anchor:auto` / `none` 两臂，目标 row 与操作序列相同；两臂均记录目标行 height、scrollHeight、scrollTop、gap 及 setter。`none` 臂只作诊断日志，不参与产品行为通过判定；无论测试通过或失败，finally 必须恢复 computed `overflow-anchor:auto`，并断言恢复成功。产品源码不得新增/保留针对 transcript pane 的 `overflow-anchor:none` 修复。
+- [x] 同一 e2e 包含负控与正控：负控对真实高度稳定的短 row 重复离开/进入，wrapper 高度变化不超过 1px 且 measured cache 不变；正控在 row 已真实布局后使其内容实际长高至少 200px，新的真实高度最终被接纳，且 reader detached 时不触发回底写入。
+- [x] `src/modules/chat/tests/transcriptScrollOwnership.test.tsx`、上述三个 Vitest 文件、上述真实 Chromium e2e、`npm run typecheck` 均退出码为 0；`docs/architecture/04-message-store-and-lazy-loading.md` 描述挂载与测量 provenance 分离、CSS skipped intrinsic 不是实测值、以及 scroll controller 不负责修补 row geometry 的最终边界。
 
 ## DoD
 
@@ -52,3 +52,7 @@ MCP 真实 Chromium 观测确认：row anchor `a63bbeea-edae-4f81-a352-d710f8577
 - e2e/transcript-follow.spec.ts
 - docs/architecture/04-message-store-and-lazy-loading.md
 - tasks/gap-transcript-row-measurement-state.md
+
+## ADR-007 架构暗轴
+
+该轴仍暗,理由:本任务只改 transcript 行的挂载/测量几何契约与真实 Chromium 回归,不改变模块依赖图、包边界或架构棘轮读数,故无 L_D/L_G 数值可记录.
