@@ -54,6 +54,8 @@ import type {
   AgyProfileDriveStep,
   ScenarioAgyProfilesReading,
 } from '@/modules/ui-scenario/agyProfilesSurface';
+import { pressStartDiscussion, readDiscussionReading } from '@/modules/ui-scenario/discussionSurface';
+import type { ScenarioDiscussionReading } from '@/modules/ui-scenario/discussionSurface';
 import { readCostPanelReading } from '@/modules/ui-scenario/costPanelSurface';
 import type { ScenarioCostPanelReading } from '@/modules/ui-scenario/costPanelSurface';
 import { readQuayPulseReading } from '@/modules/ui-scenario/quayPulseSurface';
@@ -132,6 +134,7 @@ export type ScenarioDriveStep =
   | CodexProviderDriveStep
   | AgyProfileDriveStep
   | { 'chat.edit': string }
+  | { 'discussion.start': true }
   | { 'providerPicker.open': true }
   | { 'providerPicker.select': { provider: string; model: string } }
   | ComposerDriveStep;
@@ -242,6 +245,8 @@ export type ScenarioReading = ScenarioComposerReading & {
    * workspace, which is what lets a scenario assert the conversation after switching back.
    */
   chat: ScenarioChatReading;
+  /** The discussion page's read-only reading (banner + edit controls). */
+  discussion: ScenarioDiscussionReading;
   /**
    * The new-session provider picker's groups and the ticked row, read from the `data-model-*`
    * attributes the picker itself draws. Empty when the picker is not open (or the page is not the
@@ -584,6 +589,7 @@ function createScenarioSurface(): ScenarioSurface {
       codexProviders: readCodexProvidersReading(),
       agyProfiles: readAgyProfilesReading(),
       chat: readChatReading(),
+      discussion: readDiscussionReading(),
       ...readComposerReading(),
       ...readProviderPickerReading(),
       readyPrompt: readReadyPromptReading(),
@@ -728,6 +734,11 @@ function createScenarioSurface(): ScenarioSurface {
       // The press itself is the product's `onEditMessage`; the composer value the step's
       // expectation reads is the state that handler wrote, once `settle` crosses its commit.
       startEditingMessage(step['chat.edit']);
+    } else if ('discussion.start' in step) {
+      action = 'discussion.start';
+      // The press is the product's own entry; the route change and the page's read-only banner
+      // are committed after this synchronous call, so the scenario waits for the banner next.
+      pressStartDiscussion();
     } else if ('providerPicker.open' in step) {
       action = 'providerPicker.open';
       // The press opens the picker; the dialog mounts in a portal a commit later, so `settle`

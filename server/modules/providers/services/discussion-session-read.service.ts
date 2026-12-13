@@ -63,6 +63,7 @@ export async function readDiscussionMessages(
     offset,
     projectPath: identity.projectPath,
     providerSessionId: identity.providerSessionId,
+    jsonlPath: identity.jsonlPath,
   });
   const startIndex = Math.max(0, page.total - Math.max(0, offset) - page.messages.length);
   return { ...page, startIndex, messages: page.messages.map((message) => ({ ...message, sessionId })) };
@@ -78,6 +79,7 @@ export async function readDiscussionOutline(
     offset: 0,
     projectPath: identity.projectPath,
     providerSessionId: identity.providerSessionId,
+    jsonlPath: identity.jsonlPath,
   });
   const turns = full.messages.flatMap((message, index) => (
     message.kind === 'text' && message.role === 'user' && !message.origin

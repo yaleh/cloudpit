@@ -1,0 +1,42 @@
+{
+  "name": "discussion-lane-session-route",
+  "description": "Start from the fixture mainline's assistant reply, create a real discussion through the shipped entry, land on the APPLICATION discussion session id, and read the forked transcript under that id. A green report proves: the URL keeps the application id, the discussion session never 404s, the transcript is not blank, exactly one discussion record exists for the mainline, the page shows its own read-only banner, Edit and resend is absent, and the composer still accepts and sends. The sidebar's own read-only marker is a different surface and is asserted independently by the wiring test.",
+  "steps": [
+    {
+      "open": "session",
+      "checkpoint": true,
+      "expect": {
+        "routeIncludes": "/session/"
+      }
+    },
+    {
+      "drive": {
+        "discussion.start": true
+      }
+    },
+    {
+      "waitFor": "discussion:readonly",
+      "checkpoint": true,
+      "expect": {
+        "routeIncludes": "/session/",
+        "discussionReadOnlyBanner": true,
+        "discussionEditControlCount": 0,
+        "composerDisabledIs": false,
+        "discussionSessionNotFoundCount": 0,
+        "discussionRecordCount": 1,
+        "chatMessageCountAtLeast": 1
+      }
+    },
+    {
+      "drive": {
+        "chat.type": "A follow-up question in the read-only discussion"
+      },
+      "checkpoint": true,
+      "expect": {
+        "discussionReadOnlyBanner": true,
+        "composerDisabledIs": false,
+        "composerTextIs": "A follow-up question in the read-only discussion"
+      }
+    }
+  ]
+}

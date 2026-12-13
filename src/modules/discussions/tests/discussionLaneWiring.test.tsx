@@ -288,7 +288,7 @@ vi.mock('@/modules/plugins', () => ({
 /* The sidebar's own children: the collection is the subject, the rest is chrome. */
 vi.mock('@/modules/sidebar/SidebarHeader', () => ({ default: () => null }));
 vi.mock('@/modules/sidebar/SidebarFooter', () => ({ default: () => null }));
-vi.mock('@/modules/sidebar/SidebarProjectList', () => ({ default: () => null }));
+vi.mock('@/modules/sidebar/projects/SidebarProjectList', () => ({ default: () => null }));
 vi.mock('@/modules/sidebar/SidebarRecentConversations', () => ({ default: () => null }));
 
 /* ─── ChatInterface's session/provider/composer plumbing ──────────────────── */

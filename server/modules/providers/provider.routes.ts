@@ -1079,6 +1079,18 @@ router.get(
   asyncHandler(async (req: Request, res: Response) => {
     const sessionId = parseSessionId(req.params.sessionId);
     assertDshSessionOwner(req, sessionId);
+    // A discussion's app id has no sessions row; its spend is not a `/cost` target. Answer the
+    // first-class zero reading instead of a 404, so opening the page never reports a missing session.
+    if ((await discussionSessionFor(sessionId)) !== null) {
+      res.json(createApiSuccessResponse({
+        used: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        sessionSpend: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+        breakdown: { input: 0, output: 0 },
+      }));
+      return;
+    }
     const result = await providerTokenUsageService.getSessionTokenUsage(sessionId);
     res.json(createApiSuccessResponse(result));
   }),
