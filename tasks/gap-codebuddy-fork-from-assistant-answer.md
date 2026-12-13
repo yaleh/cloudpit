@@ -2,7 +2,7 @@
 id: gap-codebuddy-fork-from-assistant-answer
 title: CodeBuddy 会话从 assistant 答复分叉：no-p CLI fork + 锚点截断 + sidecar，能力表在
   IProvider.fork 与真实 app 验收后翻 true
-status: todo
+status: ready
 labels:
   - gap
   - feature
