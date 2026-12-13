@@ -1,3 +1,4 @@
+import { ArrowUp, Check, History } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { OlderHistoryReading } from '@/modules/chat-session';
@@ -21,11 +22,10 @@ import type { OlderHistoryReading } from '@/modules/chat-session';
  *   element) because "no older page" is a reading too, and readers of the
  *   instrument (the AC-110 e2e case) assert it directly.
  *
- * The old surface had three shapes for this: an inline paginated row, a legacy
- * two-link row with literal `|` separators, and a blue `Load all` pill that
- * appeared only while the pane sat at the top and auto-faded after 2.5 s. The
- * completion notice below is the only survivor of that timer, and it now lives
- * in the same state machine that owns the rest of the bar.
+ * Visually it is a quiet History capsule: a count chip with a History icon, a
+ * tabular `{shown} / {total}` reading and a thin progress track, then an
+ * outlined primary pill with an up-arrow and a ghost secondary action. Every
+ * colour is a design token, so light and dark read from the same classes.
  */
 type OlderHistoryBarProps = {
   olderHistory: OlderHistoryReading;
@@ -40,8 +40,25 @@ type OlderHistoryBarProps = {
   onShowAll: () => void;
 };
 
-const linkClass = 'text-blue-600 underline hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300';
-const disabledLinkClass = `${linkClass} disabled:cursor-wait disabled:opacity-60`;
+const rootClass = 'flex justify-center px-4 py-2.5';
+const capsuleClass =
+  'inline-flex max-w-full flex-wrap items-center gap-1 rounded-full border border-border/60 bg-card/80 p-1 shadow-sm max-[480px]:w-full max-[480px]:flex-col max-[480px]:items-stretch max-[480px]:rounded-2xl';
+// Desktop: the wrapper vanishes with `contents`, so the chips and the actions
+// stay direct children of the capsule's one flex line. Phone: it becomes the
+// first of the card's two rows (check/count), and the actions wrapper the second.
+const metaRowClass =
+  'contents max-[480px]:flex max-[480px]:w-full max-[480px]:items-center max-[480px]:justify-center max-[480px]:gap-1';
+const actionsRowClass =
+  'contents max-[480px]:flex max-[480px]:w-full max-[480px]:flex-wrap max-[480px]:items-center max-[480px]:justify-center max-[480px]:gap-1';
+const countChipClass =
+  'inline-flex h-7 items-center gap-1.5 rounded-full bg-muted px-2.5 text-xs text-muted-foreground max-[480px]:flex-1 max-[480px]:justify-center';
+const doneChipClass =
+  'inline-flex h-7 items-center gap-1.5 rounded-full bg-green-500/10 px-2.5 text-xs font-medium text-green-700 dark:text-green-400 max-[480px]:shrink-0 max-[480px]:justify-center';
+const primaryButtonClass =
+  'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-card px-2.5 text-xs font-semibold text-foreground shadow-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-[480px]:justify-center';
+const secondaryButtonClass =
+  'inline-flex h-7 items-center whitespace-nowrap rounded-full px-2.5 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-[480px]:justify-center';
+const dividerClass = 'h-4 w-px bg-border max-[480px]:hidden';
 
 export default function OlderHistoryBar({
   olderHistory,
@@ -55,65 +72,93 @@ export default function OlderHistoryBar({
   const { t } = useTranslation('chat');
   const { state, shown, total } = olderHistory;
 
+  const showing = t('session.messages.showingOf', { shown, total });
+  const progressPercent = total > 0 ? Math.min(100, (shown / total) * 100) : 0;
+  // `exhausted` is a zero-height marker unless the completed-read notice needs
+  // to be drawn; nothing about the marker itself is visible.
+  const markerOnly = state === 'exhausted' && !loadAllJustFinished;
+
+  const countChip = total > 0 ? (
+    <span data-older-history-count className={countChipClass}>
+      <History className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <span className="sr-only">{showing}</span>
+      <span className="tabular-nums">
+        <span className="font-semibold text-foreground">{shown}</span> / {total}
+      </span>
+      <span
+        data-older-history-progress
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={shown}
+        aria-label={showing}
+        className="h-[3px] w-[34px] shrink-0 overflow-hidden rounded-full bg-border/70"
+      >
+        <span
+          className="block h-full rounded-full bg-primary/85"
+          style={{ width: `${progressPercent}%` }}
+        />
+      </span>
+    </span>
+  ) : null;
+
+  const primary =
+    state === 'page'
+      ? { label: t('session.messages.loadEarlier'), onClick: onLoadOlderPage }
+      : { label: t('session.messages.showEarlier'), onClick: onShowEarlier };
+  const secondary =
+    state === 'page'
+      ? { label: `${t('session.messages.loadAll')} (${total})`, onClick: onLoadAllMessages }
+      : { label: t('session.messages.showAll'), onClick: onShowAll };
+
   return (
     <div
       data-older-history={state}
       data-older-history-shown={shown}
       data-older-history-total={total}
-      className={state === 'exhausted' && !loadAllJustFinished
-        ? undefined
-        : 'border-b border-gray-200 py-2 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400'}
+      className={markerOnly ? undefined : rootClass}
     >
-      {loadAllJustFinished && (
-        <div className="mb-1 flex items-center justify-center space-x-2 text-green-600 dark:text-green-400">
-          <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-          </svg>
-          <span>{t('session.messages.allLoaded')}</span>
-        </div>
-      )}
+      {!markerOnly && (
+        <div className={capsuleClass}>
+          <div className={metaRowClass}>
+            {loadAllJustFinished && (
+              <span className={doneChipClass}>
+                <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {t('session.messages.allLoaded')}
+              </span>
+            )}
 
-      {state === 'loading' && (
-        <div className="flex items-center justify-center space-x-2">
-          <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-gray-400" />
-          <p className="text-sm">
-            {isLoadingAllMessages ? t('session.messages.loadingAll') : t('session.loading.olderMessages')}
-          </p>
-        </div>
-      )}
+            {countChip}
 
-      {state === 'page' && (
-        <>
-          {total > 0 && (
-            <span>{t('session.messages.showingOf', { shown, total })}{' '}</span>
+            {countChip && (state === 'loading' || state === 'page' || state === 'local') && (
+              <span aria-hidden="true" className={dividerClass} />
+            )}
+          </div>
+
+          {state === 'loading' && (
+            <span className="inline-flex h-7 items-center gap-1.5 px-1 text-xs text-muted-foreground max-[480px]:justify-center">
+              <span
+                aria-hidden="true"
+                className="h-[13px] w-[13px] shrink-0 animate-spin rounded-full border-2 border-border border-t-foreground/70"
+              />
+              <span>
+                {isLoadingAllMessages ? t('session.messages.loadingAll') : t('session.loading.olderMessages')}
+              </span>
+            </span>
           )}
-          <button type="button" onClick={onLoadOlderPage} className={disabledLinkClass}>
-            {t('session.messages.loadEarlier')}
-          </button>
-          {total > 0 && (
-            <>
-              <span aria-hidden="true" className="px-2 text-gray-400 dark:text-gray-500">·</span>
-              <button type="button" onClick={onLoadAllMessages} className={disabledLinkClass}>
-                {t('session.messages.loadAll')} ({total})
+
+          {(state === 'page' || state === 'local') && (
+            <div className={actionsRowClass}>
+              <button type="button" onClick={primary.onClick} className={primaryButtonClass}>
+                <ArrowUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {primary.label}
               </button>
-            </>
+              <button type="button" onClick={secondary.onClick} className={secondaryButtonClass}>
+                {secondary.label}
+              </button>
+            </div>
           )}
-        </>
-      )}
-
-      {state === 'local' && (
-        <>
-          {total > 0 && (
-            <span>{t('session.messages.showingOf', { shown, total })}{' '}</span>
-          )}
-          <button type="button" onClick={onShowEarlier} className={linkClass}>
-            {t('session.messages.showEarlier')}
-          </button>
-          <span aria-hidden="true" className="px-2 text-gray-400 dark:text-gray-500">·</span>
-          <button type="button" onClick={onShowAll} className={linkClass}>
-            {t('session.messages.showAll')}
-          </button>
-        </>
+        </div>
       )}
     </div>
   );

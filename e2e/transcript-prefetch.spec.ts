@@ -656,4 +656,83 @@ test.describe('transcript prefetch before the edge', () => {
       'the exhausted bar must offer no older-history action',
     ).toBe(0);
   });
+
+  // The visual refinement's own criterion: the capsule keeps its structure and
+  // its two actions when the colour scheme is dark and when the viewport is a
+  // phone. The dark capture is the settled `page` state; the phone capture is
+  // taken after `Load all messages`, so no server-side older page remains and
+  // the short pane cannot arm a prefetch mid-shot. The mobile one also proves
+  // the two-row card does not truncate either label.
+  test('capsule dark and mobile: the History controls survive both', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.setViewportSize(VIEWPORT_SHORT);
+    await ensureSignedIn(page);
+    await openSeededSession(page);
+
+    const marker = page.locator('[data-older-history]');
+    const loadEarlier = page.getByRole('button', { name: LOAD_EARLIER });
+    const loadAll = page.getByRole('button', { name: /Load all messages/ });
+
+    await expect(marker, 'the transcript must publish exactly one older-history marker').toHaveCount(1);
+    await expect(marker, 'a first page with a server-side older page is `page`').toHaveAttribute(
+      'data-older-history',
+      'page',
+    );
+    await expect(loadEarlier, 'the primary outlined pill must be visible in dark mode').toBeVisible({ timeout: 15_000 });
+    await expect(loadAll, 'the ghost secondary action must be visible in dark mode').toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.classList.contains('dark')),
+      'the dark colour scheme must actually apply the dark token set',
+    ).toBe(true);
+    await marker.screenshot({ path: 'docs/evidence/older-history-bar/capsule-page-dark.png' });
+
+    // Read every row in, so only the drawn window is narrower: `local` has no
+    // network page left and cannot be caught as `loading` by a resize.
+    await loadAll.click();
+    await expect(marker, 'with every row held the bar is `local`').toHaveAttribute('data-older-history', 'local', {
+      timeout: 90_000,
+    });
+    const showEarlier = page.getByRole('button', { name: 'Show earlier messages' });
+    const showAll = page.getByRole('button', { name: 'Show all messages' });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(marker, 'the phone pane must still read `local`').toHaveAttribute('data-older-history', 'local');
+    await expect(showEarlier, 'the primary action is still visible on a phone').toBeVisible();
+    await expect(showAll, 'the secondary action is still visible on a phone').toBeVisible();
+    expect(await page.locator('[data-older-history] button').count()).toBe(2);
+
+    // Two rows: the capsule stacks the check/count row above the two actions.
+    const capsule = page.locator('[data-older-history] > div');
+    expect(
+      await capsule.evaluate((element) => getComputedStyle(element).flexDirection),
+      'the phone capsule must stack into a two-row card',
+    ).toBe('column');
+    const chip = page.locator('[data-older-history-count]');
+    const chipBox = await chip.boundingBox();
+    const capsuleBox = await capsule.boundingBox();
+    const earlierBox = await showEarlier.boundingBox();
+    const allBox = await showAll.boundingBox();
+    expect(chipBox, 'the count chip must be drawn on a phone').not.toBeNull();
+    expect(capsuleBox, 'the capsule must be drawn on a phone').not.toBeNull();
+    await expect(page.getByText('All messages loaded'), 'the completed-read chip shares the first row').toBeVisible();
+    const metaRow = await capsule.locator('> div').first().boundingBox();
+    expect(metaRow, 'the check/count row must be drawn').not.toBeNull();
+    expect(
+      (metaRow as { width: number }).width,
+      'the check/count row must span the card rather than hug its content',
+    ).toBeGreaterThan((capsuleBox as { width: number }).width - 16);
+    expect(earlierBox, 'the primary action must be laid out').not.toBeNull();
+    expect(allBox, 'the secondary action must be laid out').not.toBeNull();
+    expect(
+      Math.abs((earlierBox as { y: number }).y - (allBox as { y: number }).y),
+      'the two actions must share the card\'s second row',
+    ).toBeLessThanOrEqual(2);
+    for (const button of [showEarlier, showAll]) {
+      expect(
+        await button.evaluate((element) => element.scrollWidth - element.clientWidth),
+        `the phone card must not truncate ${await button.textContent()}`,
+      ).toBeLessThanOrEqual(1);
+    }
+    await marker.screenshot({ path: 'docs/evidence/older-history-bar/capsule-mobile.png' });
+  });
 });
