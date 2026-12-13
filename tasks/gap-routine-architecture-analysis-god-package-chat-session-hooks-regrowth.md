@@ -40,16 +40,54 @@ Extract the transcript-scroll controllers and the session-store rows/window/outb
 - recorded_at: 2026-12-13T16:23:08.721Z
 
 ## AC
-- [ ] `.quay/routine-findings.jsonl` 中 finding `god-package-chat-session-hooks-regrowth`（routine `architecture-analysis`，runId `architecture-analysis-1797178988721`）所描述的问题被复核并处置
-- [ ] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
+- [x] `.quay/routine-findings.jsonl` 中 finding `god-package-chat-session-hooks-regrowth`（routine `architecture-analysis`，runId `architecture-analysis-1797178988721`）所描述的问题被复核并处置
+- [x] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
 
 ## DoD
-- [ ] 上面的判据实跑通过
-- [ ] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+- [x] 上面的判据实跑通过
+- [x] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+
+## Evidence
+复核结论：**修掉（split）**，不是「已注意到」。finding 指出的两个自包含集群已提取为 `chat-session/` 的兄弟叶子，各自带 barrel：
+
+- `src/modules/chat-session/scroll/` — transcript-scroll controller、geometry、first-open settle、restore/search anchor 与两个 React 绑定（7 文件 + `index.ts`）。
+- `src/modules/chat-session/store/` — session store 及其 rows / window / delivery / slot / token-usage 组合模块，连同 store 依赖的 history-page fetch 与 outline model（8 文件 + `index.ts`）。
+
+实测（worktree `task/gap-routine-architecture-analysis-god-package-chat-session-hooks-regrowth`，split 提交后）：
+
+- `chat-session/hooks` fileCount=17（< 20），LOC=6117（< 10,000）—— 从 32 文件 / 10,296 LOC 降下来。
+- 两个叶子在导入图上都是叶子：只导入 `@/modules/chat-transcript`、`@/shared/*` 与彼此，不反向导入 `hooks/`；`frontend-import-cycle-budget.test.ts` 读 `src` 目录图 0 个非平凡 SCC（directory+module+file 三档），无新目录 SCC。
+- fanOut 复测（architecture-ratchet `godPackages src/modules/chat-session`）：fanOut=90 / fanIn=47（移动前 pin 88/47；差值来自 develop 漂移，split 只搬包内文件、barrel 的 `export *` 也是包内边，不新增跨包边，故 fanOut 不因 split 改变）。
+- 验证实跑：`tsc --noEmit -p tsconfig.json` 通过；`architecture-ratchet.test.ts` 9/9；`frontend-import-cycle-budget.test.ts` 15/15；`sessionStore.test.ts` + `chatSessionController.test.ts` + `transcriptScrollOwnership.test.tsx` 50/50。
+
+- L_G frontend-import-cycle-budget: cycles=0 (directory+module+file；archguard-runner 在本 worktree 无 `.archguard` 产物、六个 scope 全 not-evaluated，故 L_G 读数取自提交的 `frontend-import-cycle-budget.test.ts` —— 与 AC-394 同一 Tarjan 核，扫描 `src` 目录图)
 
 ## Touches
-- `src/modules/chat-session/hooks/sessionStore.ts`
+- `src/modules/chat-session/scroll/index.ts`
+- `src/modules/chat-session/scroll/transcriptFirstOpenSettle.ts`
+- `src/modules/chat-session/scroll/transcriptRestoreAnchor.ts`
+- `src/modules/chat-session/scroll/transcriptScrollController.ts`
+- `src/modules/chat-session/scroll/transcriptScrollGeometry.ts`
+- `src/modules/chat-session/scroll/transcriptSearchAnchor.ts`
+- `src/modules/chat-session/scroll/useTranscriptScrollController.ts`
+- `src/modules/chat-session/scroll/useTranscriptScrollIntentListeners.ts`
+- `src/modules/chat-session/store/index.ts`
+- `src/modules/chat-session/store/sessionHistoryPage.ts`
+- `src/modules/chat-session/store/sessionOutline.ts`
+- `src/modules/chat-session/store/sessionStore.ts`
+- `src/modules/chat-session/store/sessionStoreDelivery.ts`
+- `src/modules/chat-session/store/sessionStoreRows.ts`
+- `src/modules/chat-session/store/sessionStoreSlot.ts`
+- `src/modules/chat-session/store/sessionStoreTokenUsage.ts`
+- `src/modules/chat-session/store/sessionStoreWindow.ts`
+- `src/modules/chat-session/hooks/chatSessionController.ts`
+- `src/modules/chat-session/hooks/chatSessionJumpController.ts`
+- `src/modules/chat-session/hooks/chatSessionWindowController.ts`
 - `src/modules/chat-session/hooks/useSessionStore.ts`
-- `src/modules/chat-session/hooks/useChatSessionState.ts`
-- `src/modules/chat-session/hooks/transcriptScrollController.ts`
+- `src/modules/chat-session/index.ts`
+- `src/modules/chat-session/tests/chatSessionController.test.ts`
+- `src/modules/chat-session/tests/sessionStore.test.ts`
+- `src/modules/chat/tests/transcriptScrollOwnership.test.tsx`
+- `server/shared/tests/architecture-ratchet.baseline.json`
+- `scripts/contraction-candidates/dead-exports-baseline.json`
 - `tasks/gap-routine-architecture-analysis-god-package-chat-session-hooks-regrowth.md`
