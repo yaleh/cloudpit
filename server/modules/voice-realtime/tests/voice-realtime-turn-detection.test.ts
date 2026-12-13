@@ -29,7 +29,8 @@
  * that accepts "off" as a null detector — and assert the AC5 / AC6 assertions above go red on them.
  * A criterion nobody has watched fail is a criterion that might be green for the wrong reason.
  *
- * THE COMPOSITION IS THE ASSEMBLY POINT'S. `server/index.ts` cannot be imported by a test (it calls
+ * THE COMPOSITION IS THE ASSEMBLY POINT'S. `server/voice-realtime-seams-wiring.ts` (extracted from
+ * `server/index.ts`) cannot be imported by a test (it calls
  * `startServer()` at module scope), so the wiring that composes these defaults is pinned as SOURCE TEXT
  * of the seams builder, and the body these tests compose by hand is the same shape that wiring builds.
  *
@@ -67,8 +68,8 @@ import { waitFor } from './realtime-bridge-harness.js';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /** The shipping resolver module — the file the false forms mutate. */
 const SHIPPING_MODULE = path.resolve(HERE, '../transport/voice-realtime-turn-detection.ts');
-/** The composition root whose wiring is pinned as source text. */
-const SERVER_INDEX = path.resolve(HERE, '../../../index.ts');
+/** The composition root's voice seams owner whose wiring is pinned as source text. */
+const SEAMS_WIRING = path.resolve(HERE, '../../../voice-realtime-seams-wiring.ts');
 
 /** The prefix every falsify copy carries, so this process's own copies are identifiable. */
 const TEMP_PREFIX = '__criterion-falsify-';
@@ -303,8 +304,8 @@ test('the false forms leave none of this process`s copies behind', () => {
 // ── wiring: the seams builder resolves per connection and lands it on sessionDefaults ───────────
 
 test('wiring: the seams builder resolves the detector from env + override + the connection\'s settings and splices it in', () => {
-  const source = readFileSync(SERVER_INDEX, 'utf8');
-  assert.match(source, /from '\.\/modules\/voice-realtime\/index\.js'/, 'index.ts must reach the module through its barrel');
+  const source = readFileSync(SEAMS_WIRING, 'utf8');
+  assert.match(source, /from '\.\/modules\/voice-realtime\/index\.js'/, 'the wiring must reach the module through its barrel');
   // THREE SOURCES, not two: the proxy hands THIS connection's settings-file reading through the
   // seam. A two-argument call is the 2026-10-20 defect — the file's window reached the gate/log but
   // never the `session.update` (1500 ms in the log, 800 ms on the wire).
@@ -324,7 +325,7 @@ test('wiring: the seams builder resolves the detector from env + override + the 
   // per connection because only the proxy reads that connection's settings file.
   const fnStart = source.indexOf('const buildVoiceRealtimeSeams');
   const fnEnd = source.indexOf('function resolveIdleRotateMs');
-  assert.ok(fnStart >= 0 && fnEnd > fnStart, 'the seams builder must be findable in index.ts');
+  assert.ok(fnStart >= 0 && fnEnd > fnStart, 'the seams builder must be findable in the voice seams wiring');
   const body = source.slice(fnStart, fnEnd);
   assert.match(
     body,

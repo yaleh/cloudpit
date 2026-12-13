@@ -56,8 +56,9 @@ import { handleVoiceRealtimeConnection } from '../voice-realtime-ws-proxy.servic
 import { createFakeTransport, waitFor, type FakeTransport } from './realtime-bridge-harness.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-/** The composition root whose per-connection wiring this file pins as source text. */
-const SERVER_INDEX = path.resolve(HERE, '../../../index.ts');
+/** The composition root's handler (URL reading) and voice seams owner (per-connection resolution). */
+const HANDLER_WIRING = path.resolve(HERE, '../../../voice-realtime-handler-wiring.ts');
+const SEAMS_WIRING = path.resolve(HERE, '../../../voice-realtime-seams-wiring.ts');
 
 /** One macrotask tick: lets a `void`-started async step settle before a synchronous reading. */
 const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
@@ -289,8 +290,10 @@ test('AC1 false form: the same check REJECTS a session whose turn_detection is o
 
 // ── wiring: the composition root resolves the choice per connection ──────────────────────────────
 
-test('AC1 wiring: server/index.ts reads the transport off the connection URL and resolves it per connection', () => {
-  const source = readFileSync(SERVER_INDEX, 'utf8');
+test('AC1 wiring: the composition root reads the transport off the connection URL and resolves it per connection', () => {
+  // Two owners since the composition root went declarative: the handler reads THIS connection's URL,
+  // the seams wiring resolves and hands the choice on. The pin reads the pair as one assembly.
+  const source = `${readFileSync(HANDLER_WIRING, 'utf8')}\n${readFileSync(SEAMS_WIRING, 'utf8')}`;
 
   // The parameter is read from the URL of the SAME connection the seams are built for.
   assert.match(
