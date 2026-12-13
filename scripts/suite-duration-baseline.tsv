@@ -696,3 +696,7 @@
 # (gap-agy-direct-edit-storage-transaction, added 2026-12-13: a new criterion file; no green ledger round
 # contains it yet). 1 ms keeps it out of the top-8 slowest probe.
 1	server/modules/providers/tests/agy-session-history-edit-recovery.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-direct-edit-send.test.ts
+# (gap-agy-direct-edit-send-integration, added 2026-12-14): the file's own isolated
+# run measured 3653 ms (6/6 pass), so the probe keeps a real reading rather than a placeholder.
+3653	server/modules/providers/tests/agy-direct-edit-send.test.ts

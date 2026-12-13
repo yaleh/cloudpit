@@ -462,8 +462,8 @@ function resolveEditPreparation(
     resolveEditAnchor: (sessionId, anchorId) => sessionsService.resolveEditAnchor(sessionId, anchorId),
     providerRewindsForEdit: (sessionId) => sessionsService.providerRewindsForEdit(sessionId),
     isResidentSession: (sessionId) => sessionsDb.getSessionLifecycleMode(sessionId) === 'resident',
-    rewindSessionForEdit: (sessionId, keepThroughId) =>
-      sessionsService.rewindSessionForEdit(sessionId, keepThroughId),
+    rewindSessionForEdit: (sessionId, keepThroughId, replacementText) =>
+      sessionsService.rewindSessionForEdit(sessionId, keepThroughId, replacementText),
     closeHostForEditAndWait,
   });
 }
@@ -632,11 +632,10 @@ async function handleChatEditSend(
     sendProtocolError(ws, 'ANCHOR_REQUIRED', 'chat.edit-send requires the anchorId of the message being replaced.', sessionId);
     return;
   }
-
-  // Read-only: the anchor lookup, the provider's recovery shape and the
-  // session's lifecycle mode decide the whole plan before anything is touched.
+  // Read-only: the lookup and recovery shape decide the plan before any touch.
   const preparation = dependencies.editPreparation;
-  const outcome = await preparation.prepare({ sessionId, provider, anchorId });
+  const replacementText = typeof data.content === 'string' ? data.content : '';
+  const outcome = await preparation.prepare({ sessionId, provider, anchorId, replacementText });
   if (outcome.kind === 'unsupported-provider') {
     sendProtocolError(
       ws,

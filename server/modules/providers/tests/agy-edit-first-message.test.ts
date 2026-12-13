@@ -3,22 +3,22 @@
  *
  * WHY THIS FILE EXISTS. Phase 1 of edit-and-resend replaced the first prompt by
  * detaching the session and letting the next run open a fresh `session/new`.
- * Phase 2 generalises editing to any typed prompt by forking at the previous
- * turn (see `agy-edit-fork.test.ts`); the FIRST prompt keeps the empty-binding
- * path because forking at `step-0` would keep turn 1, not empty the
- * conversation. This file pins that first-prompt contract AND the Phase 2 anchor
- * stamping:
+ * Later prompts are replaced by the in-place private-store transaction (see
+ * `agy-direct-edit-send.test.ts`); the FIRST prompt keeps the empty-binding path
+ * because nothing precedes it. This file pins that first-prompt contract AND the
+ * anchor stamping:
  *
  *  1. `fetchHistory` stamps `transcriptAnchorId` on every typed `USER_INPUT`
  *     row; an inbound `SYSTEM_MESSAGE` row (the other thing that draws a user
  *     bubble) is never an anchor.
  *  2. `resolveEditAnchor` answers `{found:true, resumeThroughId:null}` for the
- *     first prompt (start over) and `step-<previousUserStep>` for a later one.
+ *     first prompt (start over) and the anchor id itself for a later one, which
+ *     the storage transaction consumes.
  *  3. `rewindSession(sessionId, null)` detaches the session from its old
  *     conversation in one transaction: `provider_session_id` and `jsonl_path`
  *     are cleared and the old provider id is recorded as superseded, so the
  *     next run opens a fresh `session/new` and the indexer cannot re-index the
- *     edited-away transcript. A non-step cut point is refused before any write.
+ *     edited-away transcript. A malformed anchor is refused before any write.
  *
  * Run directly:
  *   npx tsx --tsconfig server/tsconfig.json --test \
@@ -32,27 +32,31 @@ import test from 'node:test';
 
 import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
 import { AgySessionsProvider } from '@/modules/providers/list/agy/sessions/agy-sessions.provider.js';
-import type { AgyEditForkService } from '@/modules/providers/list/agy/host/agy-edit-fork.service.js';
+import type { AgyHistoryEditService } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.service.js';
 import type { NormalizedMessage } from '@/shared/types.js';
 
 const SESSION_ID = 'conv-edit-first';
 const OTHER_SESSION = '11111111-1111-1111-1111-111111111111';
 
 /**
- * The capability answer this file's criteria need. Phase 2 makes every typed
- * prompt an anchor, and the non-first path asks the fork service whether the
- * build advertises `session/fork`; the first-prompt path never forks. A single
- * `true` reading keeps the non-first anchor assertions deterministic without a
- * process (the fork itself is covered by agy-edit-fork.test.ts).
+ * The writer these criteria never call: the first prompt takes the detach path,
+ * and the later-anchor assertions only resolve. A call would be a regression,
+ * so the fake fails loudly.
  */
-const fakeEditFork: AgyEditForkService = {
-  advertisesFork: async () => true,
-  fork: async () => {
-    throw new Error('the first-message criteria never fork');
+const neverWrites: AgyHistoryEditService = {
+  applyEdit: () => {
+    throw new Error('the first-message criteria never write storage');
+  },
+  recover: () => 'no-journal',
+  restore: () => {
+    throw new Error('the first-message criteria never restore storage');
   },
 };
 
-const newProvider = (): AgySessionsProvider => new AgySessionsProvider({ editFork: fakeEditFork });
+const newProvider = (): AgySessionsProvider => new AgySessionsProvider({
+  historyEdit: neverWrites,
+  agyVersion: () => '1.5.30',
+});
 
 /**
  * A transcript with an inbound message before the first typed prompt, then three
@@ -203,14 +207,15 @@ test('(2) resolveEditAnchor keeps the first prompt on the restart path and maps 
       resumeThroughId: null,
     });
 
-    // A later prompt forks at the PREVIOUS turn's user step.
+    // A later prompt names itself: the storage transaction replaces that turn
+    // in place (no fork, no provider-step cut point).
     assert.deepEqual(await provider.resolveEditAnchor(SESSION_ID, 'agy-user-3'), {
       found: true,
-      resumeThroughId: 'step-1',
+      resumeThroughId: 'agy-user-3',
     });
     assert.deepEqual(await provider.resolveEditAnchor(SESSION_ID, 'agy-user-5'), {
       found: true,
-      resumeThroughId: 'step-3',
+      resumeThroughId: 'agy-user-5',
     });
 
     // The inbound message's row id is not a prompt anchor.
@@ -225,18 +230,17 @@ test('(2) resolveEditAnchor keeps the first prompt on the restart path and maps 
   });
 });
 
-test('(3) rewindSession(null) detaches; a non-step fork point is refused before any write', async () => {
+test('(3) rewindSession(null) detaches; a malformed anchor is refused before any write', async () => {
   await withDatabase(async (sandbox) => {
     const before = sessionsDb.getSessionById(SESSION_ID);
     assert.equal(before?.provider_session_id, SESSION_ID);
     assert.equal(before?.jsonl_path, sandbox.transcriptPath);
     assert.equal(sessionsDb.isProviderSessionSuperseded(SESSION_ID, 'agy'), false);
 
-    // A row id is not a provider fork point; the rewind refuses it rather than
-    // sending `session/fork` a messageId agy would reject.
+    // A non-anchor id never reaches the storage writer; the thread is intact.
     await assert.rejects(
-      () => newProvider().rewindSession(SESSION_ID, 'agy-user-3'),
-      /provider step id/,
+      () => newProvider().rewindSession(SESSION_ID, 'not-an-anchor', 'replacement'),
+      /typed prompt anchor/,
     );
     assert.deepEqual(sessionsDb.getSessionById(SESSION_ID), before);
 
