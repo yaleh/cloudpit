@@ -16,7 +16,7 @@ import { OpenCodeProvider } from '@/modules/providers/list/opencode/opencode.pro
 import { agyModelRepairService } from '@/modules/providers/services/agy-model-repair.service.js';
 import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
 import { installProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
-import type { IProvider } from '@/shared/interfaces.js';
+import type { IProvider, IProviderSettingsSurface } from '@/shared/interfaces.js';
 import type { LLMProvider } from '@/shared/types.js';
 import { AppError } from '@/shared/utils.js';
 
@@ -56,6 +56,20 @@ const providers: Record<string, IProvider> = {
 export const providerRegistry = {
   listProviders(): IProvider[] {
     return Object.values(providers);
+  },
+
+  /**
+   * The settings surfaces the registered providers mount.
+   *
+   * The settings module iterates this list and mounts each surface at its own
+   * declared `mountPath`; no settings file names a provider. A runtime-registered
+   * fixture that declares a surface is included by construction, which is what
+   * makes the mount path a property of the provider rather than of the build.
+   */
+  listProviderSettingsSurfaces(): IProviderSettingsSurface[] {
+    return Object.values(providers).flatMap((provider) =>
+      provider.settings === undefined ? [] : [provider.settings],
+    );
   },
 
   resolveProvider(provider: string): IProvider {

@@ -224,6 +224,15 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'modules/providers/list/codebuddy/acp',
   'modules/providers/list/codebuddy/host',
   'modules/providers/list/codebuddy/sessions',
+  // THIRTY-SECOND RECORDED CHANGE (2026-12-13,
+  // gap-provider-integration-descriptor-seam): the CodeBuddy models panel's
+  // provider-owned `settings/` subpackage (file layer, operations, surface
+  // adapter + catalog-port install). Added here and to
+  // cloudpit-goal-exit-gate.baseline.json together, exactly as the
+  // recorded-change contract requires. The direction is one-way (the codebuddy
+  // package root imports `settings/`, which points only at `server/shared/**`),
+  // so the AC-394 cycle groups are unchanged (`sccs=[]`).
+  'modules/providers/list/codebuddy/settings',
   // THIRTIETH RECORDED CHANGE (2026-12-10, dsh-provider-m3-transcript-history):
   // the DSH transcript-history leaf. It imports the modules/database barrel,
   // server/shared/** and node builtins only and does not import its parent

@@ -12,6 +12,11 @@ import {
   CodebuddySessionSynchronizer,
   CodebuddySessionsProvider,
 } from '@/modules/providers/list/codebuddy/sessions/codebuddy-sessions.js';
+import {
+  createCodebuddyModelsSurface,
+  installCodebuddyModelsCatalogPort,
+} from '@/modules/providers/list/codebuddy/settings/codebuddy-models.routes.js';
+import { createCodebuddyModelsSource } from '@/modules/providers/list/codebuddy/settings/codebuddy-models.settings.js';
 import { AbstractProvider } from '@/modules/providers/shared/base/abstract.provider.js';
 import { sessionHostManager } from '@/modules/session-hosts/index.js';
 import { readConnectedClientCount } from '@/shared/ports/connected-clients.port.js';
@@ -103,6 +108,21 @@ export class CodebuddyRuntimeProvider implements IProviderRuntime {
   }
 }
 
+/**
+ * The user-level CodeBuddy `models.json` (`~/.codebuddy/models.json`, or the
+ * file under `CODEBUDDY_CONFIG_DIR`). One instance owns the path; the settings
+ * surface below edits it, and the model picker reads it through the catalog
+ * port installed here so BOTH faces see the same file, at COLD START, before a
+ * live `session/new`.
+ *
+ * The install is at module evaluation, not in the constructor: a criterion that
+ * drives the catalog with its own fake installs the fake AFTER importing this
+ * module, and a per-construction re-install would silently clobber it.
+ */
+const codebuddyModelsSource = createCodebuddyModelsSource();
+
+installCodebuddyModelsCatalogPort(codebuddyModelsSource);
+
 export type CodebuddyProviderDependencies = {
   auth?: ConstructorParameters<typeof CodebuddyProviderAuth>[0];
   /** The single process-spawn seam; the read-only facets never invoke it. */
@@ -136,6 +156,12 @@ export class CodebuddyProvider extends AbstractProvider {
   readonly sessionSynchronizer: IProviderSessionSynchronizer = new CodebuddySessionSynchronizer();
   readonly shell: IProviderShell = new CodebuddyShellProvider();
   readonly tokenUsage: IProviderTokenUsage = createCodebuddyTokenUsage(this.models);
+
+  /**
+   * The provider-owned models panel. Its mount path and its file rules travel
+   * with the provider; the settings router mounts the surface generically.
+   */
+  readonly settings = createCodebuddyModelsSurface(codebuddyModelsSource);
 
   /**
    * The slash commands the live ACP server advertised for its resident

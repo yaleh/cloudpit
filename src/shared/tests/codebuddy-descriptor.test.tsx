@@ -236,6 +236,36 @@ test('(a) PROVIDER_ORDER and the descriptor table carry codebuddy', () => {
   assert.equal(resolveProviderDescriptor('__unknown__'), undefined);
 });
 
+test('(a2) every ordered provider resolves to one descriptor row, and the models-panel seam is data', () => {
+  // Parameterized over the table the app actually renders: a provider added later
+  // is covered by this loop, not by a bespoke sibling assertion. The models panel
+  // is chosen from `modelConfigKind`, so this pins the field's closed vocabulary
+  // and that exactly ONE provider claims the CodeBuddy-owned models panel.
+  const KINDS: ReadonlyArray<string> = ['env', 'codex-provider', 'codebuddy-models', 'none'];
+  for (const id of PROVIDER_ORDER) {
+    const descriptor = PROVIDER_DESCRIPTORS[id];
+    assert.ok(descriptor, `${id}: a descriptor row exists`);
+    assert.equal(resolveProviderDescriptor(id), descriptor, `${id}: resolved by id to the same row`);
+    assert.equal(typeof descriptor.displayName, 'string');
+    assert.ok(descriptor.displayName.length > 0, `${id}: has a display name`);
+    assert.ok(
+      KINDS.includes(descriptor.modelConfigKind),
+      `${id}: modelConfigKind "${descriptor.modelConfigKind}" is one of the declared kinds`,
+    );
+    assert.equal(typeof descriptor.supportsCustomModels, 'boolean', `${id}: custom-model support is stated`);
+  }
+
+  const dedicated = PROVIDER_ORDER.filter(
+    (id) => PROVIDER_DESCRIPTORS[id].modelConfigKind === 'codebuddy-models',
+  );
+  assert.deepEqual(dedicated, ['codebuddy'], 'the provider-owned models.json panel is one descriptor row');
+  assert.equal(
+    PROVIDER_DESCRIPTORS.codebuddy.supportsCustomModels,
+    false,
+    'the generic library does not also draw a custom-model form for that provider',
+  );
+});
+
 test('(b) the shared logo table resolves codebuddy to the official mark', () => {
   assert.ok(resolveProviderLogo('codebuddy'), 'codebuddy must have a logo row');
 

@@ -21,13 +21,11 @@ import {
 } from '@/modules/notifications/index.js';
 import { createAccessTokensService } from '@/modules/oauth/index.js';
 import { installCodexProviderRegistryPort } from '@/shared/ports/codex-provider-registry.port.js';
-import { installCodebuddyModelsPort } from '@/shared/ports/codebuddy-models.port.js';
 import { AppError } from '@/shared/utils.js';
 
 import { createSettingsRouter } from './settings.routes.js';
 import { createSettingsService } from './settings.service.js';
 import { createAgyCustomEndpointSource } from './agy-custom-endpoint.settings.js';
-import { createCodebuddyModelsSource } from './codebuddy-models.settings.js';
 import { RESERVED_CODEX_PROVIDER_IDS } from './codex-model-providers.schema.js';
 import {
   createCodexModelProvidersSource,
@@ -50,42 +48,6 @@ const accessTokensService = createAccessTokensService({ now: () => new Date() })
  * source over the same file (reads are uncached, so both see the latest edit).
  */
 const codexModelProvidersSource = createCodexModelProvidersSource();
-
-/**
- * The user-level CodeBuddy `models.json` (`~/.codebuddy/models.json`, or the file
- * under `CODEBUDDY_CONFIG_DIR`). One instance owns the path; the settings API writes
- * through it, and the CodeBuddy model facet reads it through the port below so the
- * picker can offer configured models at COLD START (before a live `session/new`).
- *
- * The installed reading swallows a read failure on purpose: a malformed file is a
- * visible 500 on the settings route, but it must never break the model picker of a
- * provider that otherwise works. The facet falls back to its runtime catalog.
- */
-const codebuddyModelsSource = createCodebuddyModelsSource();
-
-installCodebuddyModelsPort({
-  read: () => {
-    try {
-      const reading = codebuddyModelsSource.read();
-      return {
-        version: reading.version,
-        models: reading.models.map((model) => ({
-          id: model.id,
-          name: model.name,
-          url: model.url,
-          vendor: model.vendor,
-          ...(model.maxInputTokens === undefined ? {} : { maxInputTokens: model.maxInputTokens }),
-          ...(model.maxOutputTokens === undefined ? {} : { maxOutputTokens: model.maxOutputTokens }),
-          ...(model.supportsToolCall === undefined ? {} : { supportsToolCall: model.supportsToolCall }),
-          ...(model.supportsImages === undefined ? {} : { supportsImages: model.supportsImages }),
-          ...(model.supportsReasoning === undefined ? {} : { supportsReasoning: model.supportsReasoning }),
-        })),
-      };
-    } catch {
-      return { version: 'unreadable', models: [] };
-    }
-  },
-});
 
 /**
  * The providers module refuses a model entry's `codexProviderId` unless it names a provider this
@@ -273,9 +235,9 @@ const settingsService = createSettingsService({
       return probeCodexProviderConnection(resolved.provider);
     },
   },
-  // The user-level CodeBuddy `models.json` panel's file source. The same instance backs the
-  // installed catalog port above, so a save through this API is what the next picker read sees.
-  codebuddyModels: codebuddyModelsSource,
+  // The user-level CodeBuddy `models.json` panel is provider-owned now: the
+  // provider's `settings` surface is mounted by the generic settings router
+  // (`providerRegistry.listProviderSettingsSurfaces()`), not composed here.
   // The agy Gemini-compatible custom endpoint. The source owns both files: the Cloudpit
   // document written by this API and the projection into agy's own `settings.json`. The
   // resident launch and the model catalog read the same files at spawn/picker time, so a
