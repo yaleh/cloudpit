@@ -1297,14 +1297,14 @@ test('a resident session publishes the address it answers to, and a peer reaches
     // process is spawned: a missing seam is a fact about the source, not
     // something a 15s turn timeout should have to report.
     // ---------------------------------------------------------------------
-    const rootLines = readFileSync(path.join(REPO_ROOT, 'server/index.ts'), 'utf8').split('\n');
+    const rootLines = readFileSync(path.join(REPO_ROOT, 'server/main.ts'), 'utf8').split('\n');
     const rootUnattendedWiring = rootLines.find((line) => line.includes('setUnattendedRunOpener'));
     const rootTurnWiring = rootLines.find((line) => line.includes('setTurnOpener'));
     console.log(
-      `[readings] compositionRootWire server/index.ts: ${rootUnattendedWiring?.trim() ?? 'the composition root does not install it'}`,
+      `[readings] compositionRootWire server/main.ts: ${rootUnattendedWiring?.trim() ?? 'the composition root does not install it'}`,
     );
     console.log(
-      `[readings] compositionRootTurnWire server/index.ts: ${rootTurnWiring?.trim() ?? 'the composition root does not install it'}`,
+      `[readings] compositionRootTurnWire server/main.ts: ${rootTurnWiring?.trim() ?? 'the composition root does not install it'}`,
     );
     // The listing seams are the third composition-root dependency this fixture
     // reproduces, and the one whose absence used to go unread: a session-hosts
@@ -1333,12 +1333,12 @@ test('a resident session publishes the address it answers to, and a peer reaches
     assert.ok(
       rootUnattendedWiring?.includes('chatRunRegistry.openUnattendedRun'),
       `the composition root must install the unattended-run seam this fixture mirrors ` +
-        `(server/index.ts: ${rootUnattendedWiring?.trim() ?? 'setUnattendedRunOpener not found'})`,
+        `(server/main.ts: ${rootUnattendedWiring?.trim() ?? 'setUnattendedRunOpener not found'})`,
     );
     assert.ok(
       rootTurnWiring?.includes('chatRunRegistry.openTurn'),
       `the composition root must install the turn-run seam the driver uses under run=turn ` +
-        `(server/index.ts: ${rootTurnWiring?.trim() ?? 'setTurnOpener not found'})`,
+        `(server/main.ts: ${rootTurnWiring?.trim() ?? 'setTurnOpener not found'})`,
     );
     assert.ok(
       rootListingWiring,
