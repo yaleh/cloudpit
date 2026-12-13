@@ -6,13 +6,17 @@
  * from a plain test (see `gitPanelController.test.ts`). The React binding is
  * only `useGitPanelController`, which subscribes to this controller's snapshot.
  *
+ * The read slots (status/diff/branch/remote listings) are owned by
+ * `gitPanelStatusController.ts`, and the branch/remote commands by
+ * `gitPanelWorktreeController.ts`; this body composes them and owns the
+ * changes/history/commit commands.
+ *
  * Command -> write path (one entry per state slot it writes):
- *   fetchGitStatus/fetchFileDiff -> gitStatus, gitDiff, isLoading, operationError
- *   fetchBranches/fetchRemoteStatus -> branches, localBranches, remoteBranches, remoteStatus
+ *   fetchGitStatus/fetchFileDiff -> gitStatus, gitDiff, isLoading, currentBranch (status controller)
+ *   fetchBranches/fetchRemoteStatus -> branches, localBranches, remoteBranches, remoteStatus (status controller)
+ *   switchBranch/createBranch/deleteBranch/handleFetch/handlePull/handlePush/handlePublish -> worktree controller
  *   fetchRecentCommits -> recentCommits, isLoadingCommits, hasLoadedCommits
  *   fetchCommitDiff -> commitDiffs
- *   switchBranch/createBranch/deleteBranch -> currentBranch, branches, localBranches, isCreatingBranch
- *   handleFetch/handlePull/handlePush/handlePublish -> the matching `is*` flag, remoteStatus
  *   stageFiles/unstageFiles/discardChanges/deleteUntrackedFile -> gitStatus, gitDiff
  *   generateCommitMessage -> (reads only)
  *   commitChanges/createInitialCommit/initRepository -> recentCommits, gitStatus, operationError
@@ -21,15 +25,21 @@
 import { readSelectedProvider } from '@/shared/settings/selectedProvider';
 import { subscribeToUserPreferences } from '@/shared/settings/userSettings';
 import { api } from '@/shared/api';
-import type { FileOpenHandler, GitApiErrorResponse, GitCommitSummary, GitDiffMap, GitOperationResponse, GitPanelView, GitRemoteStatus, GitStatusResponse, LLMProvider, Project } from '@/shared/types';
-import { getAllChangedFiles } from '@/modules/git-panel/utils/gitPanelUtils';
+import type { FileOpenHandler, GitApiErrorResponse, GitCommitSummary, GitDiffMap, GitOperationResponse, GitPanelView, GitRemoteStatus, LLMProvider, Project } from '@/shared/types';
 import {
   createControllerRuntime,
   type ControllerRuntime,
   type ReactFreeHooks,
 } from '@/shared/hooks/hookRuntime';
+import {
+  createGitPanelStatus,
+  readJson,
+  type GitDiffResponse,
+} from '@/modules/git-panel/utils/gitPanelStatusController';
+import { createGitPanelWorktree } from '@/modules/git-panel/utils/gitPanelWorktreeController';
+import { createGitPanelChanges } from '@/modules/git-panel/utils/gitPanelChangesController';
+import type { GitStatusResponse } from '@/shared/types';
 
-const DEFAULT_BRANCH = 'main';
 // High enough for the commit graph to show meaningful branch structure.
 const RECENT_COMMITS_LIMIT = 50;
 
@@ -80,18 +90,7 @@ export type GitPanelController = {
   openFile: (filePath: string) => Promise<void>;
 };
 
-type GitDiffResponse = GitApiErrorResponse & {
-  diff?: string;
-};
-
-type GitBranchesResponse = GitApiErrorResponse & {
-  branches?: string[];
-  localBranches?: string[];
-  remoteBranches?: string[];
-};
-
-type GitCommitsResponse = GitApiErrorResponse & {
-  commits?: GitCommitSummary[];
+type GitCommitsResponse = GitApiErrorResponse & {  commits?: GitCommitSummary[];
 };
 
 type GitGenerateMessageResponse = GitApiErrorResponse & {
@@ -105,60 +104,40 @@ type GitFileWithDiffResponse = GitApiErrorResponse & {
   isUntracked?: boolean;
 };
 
-function isAbortError(error: unknown): boolean {
-  return error instanceof DOMException && error.name === 'AbortError';
-}
-
-async function readJson<T>(response: Response, signal?: AbortSignal): Promise<T> {
-  if (signal?.aborted) {
-    throw new DOMException('Request aborted', 'AbortError');
-  }
-
-  const data = (await response.json()) as T;
-
-  if (signal?.aborted) {
-    throw new DOMException('Request aborted', 'AbortError');
-  }
-
-  return data;
-}
-
 function gitPanelBody(
   hooks: ReactFreeHooks,
   inputs: UseGitPanelControllerOptions,
 ): GitPanelController {
   const { selectedProject, activeView, onFileOpen, } = inputs;
-  const [gitStatus, setGitStatus] = hooks.useState<GitStatusResponse | null>(null);
-  const [gitDiff, setGitDiff] = hooks.useState<GitDiffMap>({});
-  const [isLoading, setIsLoading] = hooks.useState(false);
-  const [currentBranch, setCurrentBranch] = hooks.useState('');
-  const [branches, setBranches] = hooks.useState<string[]>([]);
+  const status = createGitPanelStatus({ hooks, selectedProject });
+  const {
+    gitStatus,
+    gitDiff,
+    isLoading,
+    currentBranch,
+    branches,
+    localBranches,
+    remoteBranches,
+    remoteStatus,
+    selectedProjectIdRef,
+    setCurrentBranch,
+    resetStatus,
+    fetchGitStatus,
+    fetchBranches,
+    fetchRemoteStatus,
+  } = status;
+
   const [recentCommits, setRecentCommits] = hooks.useState<GitCommitSummary[]>([]);
   // Separate from `isLoading` (status) so History never flashes "No commits
   // found" while the commits request is still in flight.
   const [isLoadingCommits, setIsLoadingCommits] = hooks.useState(false);
   const [hasLoadedCommits, setHasLoadedCommits] = hooks.useState(false);
   const [commitDiffs, setCommitDiffs] = hooks.useState<GitDiffMap>({});
-  const [remoteStatus, setRemoteStatus] = hooks.useState<GitRemoteStatus | null>(null);
-  const [localBranches, setLocalBranches] = hooks.useState<string[]>([]);
-  const [remoteBranches, setRemoteBranches] = hooks.useState<string[]>([]);
-  const [isCreatingBranch, setIsCreatingBranch] = hooks.useState(false);
-  const [isFetching, setIsFetching] = hooks.useState(false);
-  const [isPulling, setIsPulling] = hooks.useState(false);
-  const [isPushing, setIsPushing] = hooks.useState(false);
-  const [isPublishing, setIsPublishing] = hooks.useState(false);
   const [isCreatingInitialCommit, setIsCreatingInitialCommit] = hooks.useState(false);
   const [isInitializingRepository, setIsInitializingRepository] = hooks.useState(false);
   const [operationError, setOperationError] = hooks.useState<string | null>(null);
 
   const clearOperationError = hooks.useCallback(() => setOperationError(null), []);
-  // Tracks the DB projectId so async requests can detect stale responses when
-  // the user switches projects mid-flight.
-  const selectedProjectIdRef = hooks.useRef<string | null>(selectedProject?.projectId ?? null);
-
-  hooks.useEffect(() => {
-    selectedProjectIdRef.current = selectedProject?.projectId ?? null;
-  }, [selectedProject]);
 
   // Mirror the stored selection (and follow changes made in any tab/device) so a
   // generated commit message is attributed to the provider the person chose.
@@ -167,424 +146,23 @@ function gitPanelBody(
     setProvider(readSelectedProvider());
   }), []);
 
-  const fetchFileDiff = hooks.useCallback(
-    async (filePath: string, signal?: AbortSignal) => {
-      if (!selectedProject) {
-        return;
-      }
-
-      // Git endpoints receive the DB projectId via the `project` query param.
-      const projectId = selectedProject.projectId;
-
-      try {
-        const response = await api.git.diff(projectId, filePath, { signal });
-        const data = await readJson<GitDiffResponse>(response, signal);
-
-        if (
-          signal?.aborted ||
-          selectedProjectIdRef.current !== projectId
-        ) {
-          return;
-        }
-
-        if (!data.error && data.diff) {
-          setGitDiff((previous) => ({
-            ...previous,
-            [filePath]: data.diff as string,
-          }));
-        }
-      } catch (error) {
-        if (signal?.aborted || isAbortError(error)) {
-          return;
-        }
-
-        console.error('Error fetching file diff:', error);
-      }
-    },
-    [selectedProject],
-  );
-
-  const fetchGitStatus = hooks.useCallback(async (signal?: AbortSignal) => {
-    if (!selectedProject) {
-      return;
-    }
-
-    // `project` query param carries the DB projectId everywhere now.
-    const projectId = selectedProject.projectId;
-
-    setIsLoading(true);
-    try {
-      const response = await api.git.status(projectId, { signal });
-      const data = await readJson<GitStatusResponse>(response, signal);
-
-      if (
-        signal?.aborted ||
-        selectedProjectIdRef.current !== projectId
-      ) {
-        return;
-      }
-
-      if (data.error) {
-        // A missing repository is an expected state, not an error.
-        if (!data.notGitRepository) {
-          console.error('Git status error:', data.error);
-        }
-        setGitStatus({
-          error: data.error,
-          details: data.details,
-          notGitRepository: data.notGitRepository,
-        });
-        setCurrentBranch('');
-        return;
-      }
-
-      setGitStatus(data);
-      setCurrentBranch(data.branch || DEFAULT_BRANCH);
-
-      const changedFiles = getAllChangedFiles(data);
-      changedFiles.forEach((filePath) => {
-        void fetchFileDiff(filePath, signal);
-      });
-    } catch (error) {
-      if (signal?.aborted || isAbortError(error)) {
-        return;
-      }
-
-      if (
-        selectedProjectIdRef.current !== projectId
-      ) {
-        return;
-      }
-
-      console.error('Error fetching git status:', error);
-      setGitStatus({ error: 'Git operation failed', details: String(error) });
-      setCurrentBranch('');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [fetchFileDiff, selectedProject]);
-
-  const fetchBranches = hooks.useCallback(async () => {
-    if (!selectedProject) {
-      return;
-    }
-
-    try {
-      const response = await api.git.branches(selectedProject.projectId);
-      const data = await readJson<GitBranchesResponse>(response);
-
-      if (!data.error && data.branches) {
-        setBranches(data.branches);
-        setLocalBranches(data.localBranches ?? data.branches);
-        setRemoteBranches(data.remoteBranches ?? []);
-        return;
-      }
-
-      setBranches([]);
-      setLocalBranches([]);
-      setRemoteBranches([]);
-    } catch (error) {
-      console.error('Error fetching branches:', error);
-      setBranches([]);
-      setLocalBranches([]);
-      setRemoteBranches([]);
-    }
-  }, [selectedProject]);
-
-  const fetchRemoteStatus = hooks.useCallback(async () => {
-    if (!selectedProject) {
-      return;
-    }
-
-    try {
-      const response = await api.git.remoteStatus(selectedProject.projectId);
-      const data = await readJson<GitRemoteStatus | GitApiErrorResponse>(response);
-
-      if (!data.error) {
-        setRemoteStatus(data as GitRemoteStatus);
-        return;
-      }
-
-      setRemoteStatus(null);
-    } catch (error) {
-      console.error('Error fetching remote status:', error);
-      setRemoteStatus(null);
-    }
-  }, [selectedProject]);
-
-  const switchBranch = hooks.useCallback(
-    async (branchName: string) => {
-      if (!selectedProject) {
-        return false;
-      }
-
-      try {
-        const response = await api.git.checkout(selectedProject.projectId, branchName);
-
-        const data = await readJson<GitOperationResponse>(response);
-        if (!data.success) {
-          console.error('Failed to switch branch:', data.error);
-          return false;
-        }
-
-        setCurrentBranch(branchName);
-        void fetchGitStatus();
-        return true;
-      } catch (error) {
-        console.error('Error switching branch:', error);
-        return false;
-      }
-    },
-    [fetchGitStatus, selectedProject],
-  );
-
-  const createBranch = hooks.useCallback(
-    async (branchName: string) => {
-      const trimmedBranchName = branchName.trim();
-      if (!selectedProject || !trimmedBranchName) {
-        return false;
-      }
-
-      setIsCreatingBranch(true);
-      try {
-        const response = await api.git.createBranch(selectedProject.projectId, trimmedBranchName);
-
-        const data = await readJson<GitOperationResponse>(response);
-        if (!data.success) {
-          console.error('Failed to create branch:', data.error);
-          return false;
-        }
-
-        setCurrentBranch(trimmedBranchName);
-        void fetchBranches();
-        void fetchGitStatus();
-        return true;
-      } catch (error) {
-        console.error('Error creating branch:', error);
-        return false;
-      } finally {
-        setIsCreatingBranch(false);
-      }
-    },
-    [fetchBranches, fetchGitStatus, selectedProject],
-  );
-
-  const deleteBranch = hooks.useCallback(
-    async (branchName: string, force = false) => {
-      if (!selectedProject) return false;
-
-      try {
-        const response = await api.git.deleteBranch(selectedProject.projectId, branchName, force);
-
-        const data = await readJson<GitOperationResponse>(response);
-        if (!data.success) {
-          setOperationError(data.error ?? 'Delete branch failed');
-          return false;
-        }
-
-        void fetchBranches();
-        return true;
-      } catch (error) {
-        setOperationError(error instanceof Error ? error.message : 'Delete branch failed');
-        return false;
-      }
-    },
-    [fetchBranches, selectedProject],
-  );
-
-  const handleFetch = hooks.useCallback(async () => {
-    if (!selectedProject) {
-      return;
-    }
-
-    setIsFetching(true);
-    try {
-      const response = await api.git.fetch(selectedProject.projectId);
-
-      const data = await readJson<GitOperationResponse>(response);
-      if (data.success) {
-        void fetchGitStatus();
-        void fetchRemoteStatus();
-        void fetchBranches();
-        return;
-      }
-
-      setOperationError(data.error ?? 'Fetch failed');
-    } catch (error) {
-      setOperationError(error instanceof Error ? error.message : 'Fetch failed');
-    } finally {
-      setIsFetching(false);
-    }
-  }, [fetchBranches, fetchGitStatus, fetchRemoteStatus, selectedProject]);
-
-  const handlePull = hooks.useCallback(async () => {
-    if (!selectedProject) {
-      return;
-    }
-
-    setIsPulling(true);
-    try {
-      const response = await api.git.pull(selectedProject.projectId);
-
-      const data = await readJson<GitOperationResponse>(response);
-      if (data.success) {
-        void fetchGitStatus();
-        void fetchRemoteStatus();
-        return;
-      }
-
-      setOperationError(data.error ?? 'Pull failed');
-    } catch (error) {
-      setOperationError(error instanceof Error ? error.message : 'Pull failed');
-    } finally {
-      setIsPulling(false);
-    }
-  }, [fetchGitStatus, fetchRemoteStatus, selectedProject]);
-
-  const handlePush = hooks.useCallback(async () => {
-    if (!selectedProject) {
-      return;
-    }
-
-    setIsPushing(true);
-    try {
-      const response = await api.git.push(selectedProject.projectId);
-
-      const data = await readJson<GitOperationResponse>(response);
-      if (data.success) {
-        void fetchGitStatus();
-        void fetchRemoteStatus();
-        return;
-      }
-
-      setOperationError(data.error ?? 'Push failed');
-    } catch (error) {
-      setOperationError(error instanceof Error ? error.message : 'Push failed');
-    } finally {
-      setIsPushing(false);
-    }
-  }, [fetchGitStatus, fetchRemoteStatus, selectedProject]);
-
-  const handlePublish = hooks.useCallback(async () => {
-    if (!selectedProject) {
-      return;
-    }
-
-    setIsPublishing(true);
-    try {
-      const response = await api.git.publish(selectedProject.projectId, currentBranch);
-
-      const data = await readJson<GitOperationResponse>(response);
-      if (data.success) {
-        void fetchGitStatus();
-        void fetchRemoteStatus();
-        return;
-      }
-
-      console.error('Publish failed:', data.error);
-    } catch (error) {
-      console.error('Error publishing branch:', error);
-    } finally {
-      setIsPublishing(false);
-    }
-  }, [currentBranch, fetchGitStatus, fetchRemoteStatus, selectedProject]);
-
-  const discardChanges = hooks.useCallback(
-    async (filePath: string) => {
-      if (!selectedProject) {
-        return;
-      }
-
-      try {
-        const response = await api.git.discard(selectedProject.projectId, filePath);
-
-        const data = await readJson<GitOperationResponse>(response);
-        if (data.success) {
-          void fetchGitStatus();
-          return;
-        }
-
-        console.error('Discard failed:', data.error);
-      } catch (error) {
-        console.error('Error discarding changes:', error);
-      }
-    },
-    [fetchGitStatus, selectedProject],
-  );
-
-  const deleteUntrackedFile = hooks.useCallback(
-    async (filePath: string) => {
-      if (!selectedProject) {
-        return;
-      }
-
-      try {
-        const response = await api.git.deleteUntracked(selectedProject.projectId, filePath);
-
-        const data = await readJson<GitOperationResponse>(response);
-        if (data.success) {
-          void fetchGitStatus();
-          return;
-        }
-
-        console.error('Delete failed:', data.error);
-      } catch (error) {
-        console.error('Error deleting untracked file:', error);
-      }
-    },
-    [fetchGitStatus, selectedProject],
-  );
-
-  const stageFiles = hooks.useCallback(
-    async (files: string[]) => {
-      if (!selectedProject || files.length === 0) {
-        return false;
-      }
-
-      try {
-        const response = await api.git.stage(selectedProject.projectId, files);
-
-        const data = await readJson<GitOperationResponse>(response);
-        if (!data.success) {
-          setOperationError(data.error ?? 'Stage failed');
-          return false;
-        }
-
-        // Refresh so the Staged section re-syncs from the real index.
-        await fetchGitStatus();
-        return true;
-      } catch (error) {
-        setOperationError(error instanceof Error ? error.message : 'Stage failed');
-        return false;
-      }
-    },
-    [fetchGitStatus, selectedProject],
-  );
-
-  const unstageFiles = hooks.useCallback(
-    async (files: string[]) => {
-      if (!selectedProject || files.length === 0) {
-        return false;
-      }
-
-      try {
-        const response = await api.git.unstage(selectedProject.projectId, files);
-
-        const data = await readJson<GitOperationResponse>(response);
-        if (!data.success) {
-          setOperationError(data.error ?? 'Unstage failed');
-          return false;
-        }
-
-        await fetchGitStatus();
-        return true;
-      } catch (error) {
-        setOperationError(error instanceof Error ? error.message : 'Unstage failed');
-        return false;
-      }
-    },
-    [fetchGitStatus, selectedProject],
-  );
+  const worktree = createGitPanelWorktree({
+    hooks,
+    selectedProject,
+    currentBranch,
+    setCurrentBranch,
+    setOperationError,
+    fetchGitStatus,
+    fetchBranches,
+    fetchRemoteStatus,
+  });
+
+  const changes = createGitPanelChanges({
+    hooks,
+    selectedProject,
+    setOperationError,
+    fetchGitStatus,
+  });
 
   const fetchRecentCommits = hooks.useCallback(async () => {
     if (!selectedProject) {
@@ -793,16 +371,9 @@ function gitPanelBody(
     const controller = new AbortController();
 
     // Reset repository-scoped state when project changes to avoid stale UI.
-    setCurrentBranch('');
-    setBranches([]);
-    setLocalBranches([]);
-    setRemoteBranches([]);
-    setGitStatus(null);
-    setRemoteStatus(null);
-    setGitDiff({});
+    resetStatus();
     setRecentCommits([]);
     setCommitDiffs({});
-    setIsLoading(false);
     setIsLoadingCommits(false);
     setHasLoadedCommits(false);
     setOperationError(null);
@@ -820,14 +391,7 @@ function gitPanelBody(
     return () => {
       controller.abort();
     };
-  }, [fetchBranches, fetchGitStatus, fetchRemoteStatus, selectedProject]);
-
-  hooks.useEffect(() => {
-    if (!selectedProject || activeView !== 'history') {
-      return;
-    }
-    void fetchRecentCommits();
-  }, [activeView, fetchRecentCommits, selectedProject]);
+  }, [fetchBranches, fetchGitStatus, fetchRemoteStatus, resetStatus, selectedProject]);
 
   return {
     gitStatus,
@@ -843,27 +407,13 @@ function gitPanelBody(
     recentCommits,
     commitDiffs,
     remoteStatus,
-    isCreatingBranch,
-    isFetching,
-    isPulling,
-    isPushing,
-    isPublishing,
+    ...worktree,
+    ...changes,
     isCreatingInitialCommit,
     isInitializingRepository,
     operationError,
     clearOperationError,
     refreshAll,
-    switchBranch,
-    createBranch,
-    deleteBranch,
-    handleFetch,
-    handlePull,
-    handlePush,
-    handlePublish,
-    discardChanges,
-    deleteUntrackedFile,
-    stageFiles,
-    unstageFiles,
     fetchCommitDiff,
     generateCommitMessage,
     commitChanges,

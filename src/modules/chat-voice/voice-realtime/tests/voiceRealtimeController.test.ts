@@ -93,3 +93,77 @@ test('a start without a token fails the precondition instead of opening a socket
   assert.ok(controller.getSnapshot().error);
   controller.dispose();
 });
+
+/**
+ * The reconnect bookkeeping on a controlled clock: one timer per drop, none
+ * after a deliberate end, and none after the owner is unmounted.
+ */
+function openedConnection(controller: ReturnType<typeof createVoiceRealtimeController>): FakeWebSocket {
+  controller.mount();
+  controller.getSnapshot().start();
+  const socket = FakeWebSocket.instances.at(-1)!;
+  socket.onopen?.();
+  socket.onmessage?.({ data: JSON.stringify({ type: 'state', state: 'open' }) });
+  return socket;
+}
+
+function drop(socket: FakeWebSocket): void {
+  socket.readyState = 3;
+  socket.onclose?.();
+}
+
+test('repeated onclose for one dropped socket schedules exactly one reconnect', () => {
+  vi.useFakeTimers();
+  try {
+    const controller = createVoiceRealtimeController({ sessionId: 'session-1', token: 'jwt' });
+    const socket = openedConnection(controller);
+    drop(socket);
+    // The handler already cleared socketRef; a repeat close is not a second drop.
+    socket.onclose?.();
+    assert.deepEqual(controller.getSnapshot().reconnecting, { attempt: 1, of: 5 });
+
+    vi.advanceTimersByTime(500);
+    assert.equal(FakeWebSocket.instances.length, 2);
+    controller.dispose();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('a deliberate end clears the pending reconnect and opens no new socket', () => {
+  vi.useFakeTimers();
+  try {
+    const controller = createVoiceRealtimeController({ sessionId: 'session-1', token: 'jwt' });
+    const socket = openedConnection(controller);
+    drop(socket);
+    assert.deepEqual(controller.getSnapshot().reconnecting, { attempt: 1, of: 5 });
+
+    controller.getSnapshot().end();
+    vi.advanceTimersByTime(60_000);
+    assert.equal(FakeWebSocket.instances.length, 1);
+    assert.equal(controller.getSnapshot().reconnecting, null);
+    assert.equal(controller.getSnapshot().phase, 'idle');
+    controller.dispose();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('a callback that lands after unmount writes no state and opens no socket', () => {
+  vi.useFakeTimers();
+  try {
+    const controller = createVoiceRealtimeController({ sessionId: 'session-1', token: 'jwt' });
+    const socket = openedConnection(controller);
+    drop(socket);
+    // The unmount cleanup ends the session, cancelling the armed reconnect.
+    controller.unmount();
+    const afterUnmount = controller.getSnapshot();
+
+    vi.advanceTimersByTime(60_000);
+    assert.equal(FakeWebSocket.instances.length, 1);
+    assert.equal(controller.getSnapshot(), afterUnmount);
+    controller.dispose();
+  } finally {
+    vi.useRealTimers();
+  }
+});
