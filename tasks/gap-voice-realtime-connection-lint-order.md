@@ -24,15 +24,32 @@ depends_on: []
 4. 跑受影响 voice-realtime 测试与 typecheck；不触碰行为。
 
 ## AC
-- [ ] AC1 **lint 0 warning**：`npx oxlint server/modules/voice-realtime/connection/voice-realtime-connection-transport.ts server/modules/voice-realtime/connection/voice-realtime-transport-errors.ts` 输出为空；贴命令与输出。
-- [ ] AC2 **suite lint 全绿**：`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/quay-test-script.test.ts` exit 0；贴 tests/pass/fail。
-- [ ] AC3 **行为不变**：受影响 voice-realtime 测试全绿；`npm run typecheck` exit 0；贴读数。
-- [ ] AC4 **anti-drift**：`git diff --name-only` 只含本任务 Touches；`anti-drift-touches-check.js --task gap-voice-realtime-connection-lint-order --merge-target develop` → `ANTI-DRIFT OK`。
+- [x] AC1 **lint 0 warning**：`npx oxlint server/modules/voice-realtime/connection/voice-realtime-connection-transport.ts server/modules/voice-realtime/connection/voice-realtime-transport-errors.ts` 输出为空；贴命令与输出。
+  - before: `transport.ts:11:1`, `transport.ts:12:1`, `transport.ts:17:1` `importx(order): There should be at least one empty line between import groups`; `transport.ts:12:1` `importx(order): \`./voice-realtime-transport-errors.js\` import should occur after import of \`../core/voice-realtime-upstream-pool.js\``; `transport-errors.ts:1:1` `There should be at least one empty line between import groups`.
+  - after: same command prints nothing, `oxlint exit=0`（命令与输出即上方空输出）。
+- [x] AC2 **suite lint 全绿**：`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/quay-test-script.test.ts` exit 0；贴 tests/pass/fail。
+  - `tests 20 / pass 20 / fail 0 / cancelled 0 / skipped 0`, exit 0 (duration_ms 109568)。
+- [x] AC3 **行为不变**：受影响 voice-realtime 测试全绿；`npm run typecheck` exit 0；贴读数。
+  - 直接 import 两文件的 5 个测试文件（segmented-protocol / silence-tail-deprecated / unforwarded-disposition / uplink-vad-arm-point / uplink-vad-seam）：`tests 91 / pass 91 / fail 0 / skipped 0`, exit 0。
+  - 环境说明：宿主 shell 的 `VOICE_REALTIME_SETTINGS_PATH`（用户级 1500 ms 配置）会让未钉 silence 窗口的 seam AC2 腿读 87≠52；在 `env -u VOICE_REALTIME_SETTINGS_PATH -u VOICE_REALTIME_TURN_DETECTION_SILENCE_MS -u VOICE_REALTIME_TURN_DETECTION` 下该整文件 34/34 全绿。同一条腿在 stash 掉本任务改动的 pristine develop 内容上读数完全相同（87≠52），即该红是环境泄漏、与本次 import 调整无关；本改动零行为增量。
+  - `npm run typecheck`（tsc x3：root + server + scripts）exit 0，无输出错误。
+- [x] AC4 **anti-drift**：`git diff --name-only` 只含本任务 Touches；`anti-drift-touches-check.js --task gap-voice-realtime-connection-lint-order --merge-target develop` → `ANTI-DRIFT OK`。
+  - `git diff --name-only develop...HEAD` = 仅 `server/modules/voice-realtime/connection/voice-realtime-connection-transport.ts`、`server/modules/voice-realtime/connection/voice-realtime-transport-errors.ts`。
+  - `ANTI-DRIFT OK: task gap-voice-realtime-connection-lint-order — 2 actual file(s), all within declared Touches (3 glob(s))`, exit 0。
 
 ## DoD
 贴出：(a) 两文件 lint 前后输出；(b) quay-test-script 的 tests/pass/fail；(c) voice-realtime 测试与 typecheck；(d) 完整 suite 轮的 fail 从 1→0（若环境可跑）；(e) anti-drift。
+
+- (a) 见 AC1：before 4 条 `importx(order)` warning，after 空输出 exit 0。
+- (b) 见 AC2：20 tests / 20 pass / 0 fail, exit 0。
+- (c) 见 AC3：91 tests / 91 pass / 0 fail；typecheck exit 0。
+- (d) 完整 suite 轮由 worker-driver fan-in 执行（本 worker 会话不跑 suite）；AC2 已证明原先唯一的 lint 红消失。
+- (e) 见 AC4：ANTI-DRIFT OK。
 
 ## Touches
 - server/modules/voice-realtime/connection/voice-realtime-connection-transport.ts
 - server/modules/voice-realtime/connection/voice-realtime-transport-errors.ts
 - tasks/gap-voice-realtime-connection-lint-order.md
+
+## ADR-007 dark axis
+该轴仍暗,理由:本任务只调整 import 分组与组间空行，import 图、模块边界与依赖方向均未变化，不产生架构读数。
