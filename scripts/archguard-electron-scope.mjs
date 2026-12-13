@@ -78,10 +78,12 @@ export const REQUIRED_ENTRYPOINTS = [
  * @typedef {{ from: string, to: string, specifier: string }} ImportEdge
  */
 
+/** @param {string} value */
 function toPosix(value) {
   return value.split(path.sep).join('/');
 }
 
+/** @param {string} source */
 function countLoc(source) {
   if (source === '') {
     return 0;
@@ -261,10 +263,17 @@ export function readCycleMetrics(metrics) {
  * @returns {string | null}
  */
 export function resolveArchguardCli(root = DEFAULT_ROOT) {
-  const candidates = [
-    process.env.ARCHGUARD_CLI,
-    path.join(root, 'node_modules', '@yalehwang', 'archguard', 'dist', 'cli', 'index.js'),
-    path.resolve(root, '..', 'archguard', 'dist', 'cli', 'index.js'),
+  /** @type {string[]} */
+  const candidates = [];
+  const addCandidate = (/** @type {string | undefined} */ candidate) => {
+    if (candidate !== undefined && candidate !== '') {
+      candidates.push(candidate);
+    }
+  };
+  addCandidate(process.env.ARCHGUARD_CLI);
+  addCandidate(path.join(root, 'node_modules', '@yalehwang', 'archguard', 'dist', 'cli', 'index.js'));
+  addCandidate(path.resolve(root, '..', 'archguard', 'dist', 'cli', 'index.js'));
+  addCandidate(
     path.join(
       os.homedir(),
       '.claude',
@@ -277,7 +286,7 @@ export function resolveArchguardCli(root = DEFAULT_ROOT) {
       'cli',
       'index.js',
     ),
-  ].filter(Boolean);
+  );
 
   for (const candidate of candidates) {
     if (existsSync(candidate)) {
@@ -293,7 +302,7 @@ export function resolveArchguardCli(root = DEFAULT_ROOT) {
 }
 
 /**
- * @param {string} root
+ * @param {string} cli
  * @returns {string}
  */
 export function readArchguardVersion(cli) {
@@ -410,7 +419,7 @@ export function buildReport(input) {
   const packageCycles = readCycleMetrics(packageMetrics);
   const classCycles = readCycleMetrics(classMetrics);
 
-  const sourceFiles = (packageJson.sourceFiles ?? []).map((file) =>
+  const sourceFiles = /** @type {string[]} */ (packageJson.sourceFiles ?? []).map((file) =>
     toPosix(path.relative(root, file)),
   );
   const leakedTestSources = sourceFiles.filter((file) =>
@@ -422,7 +431,9 @@ export function buildReport(input) {
     .map((entry) => ({ ...entry }))
     .sort((a, b) => a.file.localeCompare(b.file));
 
-  const archguardFileStats = (classMetrics.fileStats ?? [])
+  /** @type {Array<any>} */
+  const rawFileStats = classMetrics.fileStats ?? [];
+  const archguardFileStats = rawFileStats
     .map((stat) => ({
       file: `${SCOPE_DIR}/${stat.file}`,
       loc: stat.loc,
@@ -527,6 +538,7 @@ export function buildReport(input) {
  */
 export function renderMarkdown(report) {
   const lines = [];
+  /** @param {Array<string | number>} cells */
   const row = (cells) => `| ${cells.join(' | ')} |`;
   lines.push('# Electron ArchGuard scope', '');
   lines.push(`- sources: \`${report.scope.sources.join(', ')}\``);
@@ -549,7 +561,7 @@ export function renderMarkdown(report) {
   lines.push(row(['file', 'LOC', 'fanIn', 'fanOut', 'archguard in/out']));
   lines.push(row(['---', '---', '---', '---', '---']));
   for (const entry of report.requiredEntrypoints) {
-    lines.push(row([entry.file, entry.loc, entry.fanIn, entry.fanOut, `${entry.archguardInDegree ?? '—'}/${entry.archguardOutDegree ?? '—'}`]));
+    lines.push(row([entry.file, entry.loc ?? '—', entry.fanIn ?? '—', entry.fanOut ?? '—', `${entry.archguardInDegree ?? '—'}/${entry.archguardOutDegree ?? '—'}`]));
   }
   lines.push('', '## Top by LOC (file-level internal import graph)', '');
   lines.push(row(['file', 'LOC', 'fanIn', 'fanOut']));
@@ -570,6 +582,7 @@ export function renderMarkdown(report) {
  * @returns {{ root: string, out: string | null, json: boolean }}
  */
 function parseArgs(argv) {
+  /** @type {{ root: string, out: string | null, json: boolean }} */
   const options = { root: DEFAULT_ROOT, out: null, json: false };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
@@ -648,20 +661,24 @@ export function main(options = {}) {
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const options = parseArgs(process.argv.slice(2));
-    const { exitCode, report, message } = main(options);
-    if (message !== undefined) {
-      process.stderr.write(`archguard-electron-scope: ${message}\n`);
-      process.exit(exitCode);
+    const result = main(options);
+    if (result.report === null) {
+      process.stderr.write(
+        `archguard-electron-scope: ${result.message ?? 'not evaluated'}\n`,
+      );
+      process.exit(result.exitCode);
     }
+    const report = result.report;
     if (options.json) {
       process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
     } else {
       process.stdout.write(`${renderMarkdown(report)}\n`);
       process.stdout.write(`archguard-electron-scope: ${report.ok ? 'OK' : 'CHECKS FAILED'}\n`);
     }
-    process.exit(exitCode);
+    process.exit(result.exitCode);
   } catch (error) {
-    process.stderr.write(`archguard-electron-scope: not evaluated: ${error.message}\n`);
+    const message = error instanceof Error ? error.message : String(error);
+    process.stderr.write(`archguard-electron-scope: not evaluated: ${message}\n`);
     process.exit(2);
   }
 }

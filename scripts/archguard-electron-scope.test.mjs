@@ -46,6 +46,17 @@ function fixture(t, files) {
   return root;
 }
 
+/**
+ * @param {Map<string, { fanIn: number, fanOut: number }>} byFile
+ * @param {string} file
+ * @returns {{ fanIn: number, fanOut: number }}
+ */
+function fanOf(byFile, file) {
+  const entry = byFile.get(file);
+  assert.ok(entry, `${file} missing from the fan graph`);
+  return entry;
+}
+
 describe('readProductionInventory', () => {
   it('inventories the shipping production runtime files and excludes tests', () => {
     const inventory = readProductionInventory(REPO_ROOT);
@@ -55,8 +66,11 @@ describe('readProductionInventory', () => {
       assert.ok(files.includes(entrypoint), `${entrypoint} missing from inventory`);
     }
     assert.ok(files.includes('preload.cjs'), 'preload.cjs is a production runtime file');
-    assert.ok(
-      inventory.find((entry) => entry.file === 'preload.cjs').parseable === false,
+    const preload = inventory.find((entry) => entry.file === 'preload.cjs');
+    assert.ok(preload, 'preload.cjs must be inventoried');
+    assert.equal(
+      preload.parseable,
+      false,
       'ArchGuard 0.1.45 skips .cjs, so preload.cjs must be recorded as unsupported',
     );
     assert.equal(files.some((file) => file.startsWith('tests/')), false);
@@ -68,6 +82,7 @@ describe('readProductionInventory', () => {
     const inventory = readProductionInventory(REPO_ROOT);
     for (const entrypoint of ['main.js', 'launcher/launcher.js', 'desktopWindow.js']) {
       const entry = inventory.find((candidate) => candidate.file === entrypoint);
+      assert.ok(entry, `${entrypoint} is missing from the inventory`);
       assert.ok(entry.loc > 0, `${entrypoint} has no LOC reading`);
     }
   });
@@ -119,12 +134,12 @@ describe('file-level internal import graph', () => {
     });
     const graph = buildFileGraph(root, readProductionInventory(root));
     const byFile = new Map(graph.files.map((entry) => [entry.file, entry]));
-    assert.equal(byFile.get('main.js').fanOut, 1);
-    assert.equal(byFile.get('main.js').fanIn, 0);
-    assert.equal(byFile.get('a.js').fanIn, 2);
-    assert.equal(byFile.get('a.js').fanOut, 1);
-    assert.equal(byFile.get('b.js').fanIn, 1);
-    assert.equal(byFile.get('preload.cjs').fanOut, 1);
+    assert.equal(fanOf(byFile, 'main.js').fanOut, 1);
+    assert.equal(fanOf(byFile, 'main.js').fanIn, 0);
+    assert.equal(fanOf(byFile, 'a.js').fanIn, 2);
+    assert.equal(fanOf(byFile, 'a.js').fanOut, 1);
+    assert.equal(fanOf(byFile, 'b.js').fanIn, 1);
+    assert.equal(fanOf(byFile, 'preload.cjs').fanOut, 1);
     assert.deepEqual(graph.edges, [
       { from: 'a.js', to: 'b.js', specifier: './b.js' },
       { from: 'main.js', to: 'a.js', specifier: './a.js' },
@@ -153,7 +168,12 @@ describe('readCycleMetrics', () => {
 });
 
 describe('buildReport invariants', () => {
-  /** @param {string} root */
+  /**
+   * @param {string} root
+   * @param {any} packageJson
+   * @param {any} classJson
+   * @returns {ReturnType<typeof buildReport>}
+   */
   function reportFor(root, packageJson, classJson) {
     const inventory = readProductionInventory(root);
     return buildReport({
@@ -167,6 +187,11 @@ describe('buildReport invariants', () => {
     });
   }
 
+  /**
+   * @param {string} root
+   * @returns {{ packageJson: { sourceFiles: string[], metrics: { entityCount: number, relationCount: number, cycles: any[] } },
+   *   classJson: { metrics: { entityCount: number, relationCount: number, cycles: any[], fileStats: any[] } } }}
+   */
   function passingInputs(root) {
     const inventory = readProductionInventory(root);
     const sourceFiles = inventory
