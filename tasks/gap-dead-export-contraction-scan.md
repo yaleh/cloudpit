@@ -1,7 +1,7 @@
 ---
 id: gap-dead-export-contraction-scan
 title: P2 死导出/未引用模块收缩扫描：把 Knip/ts-prune 类读数做成只读周期探针，候选交人裁定，不自动删除
-status: todo
+status: ready
 labels:
   - gap
   - P2
