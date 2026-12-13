@@ -443,6 +443,10 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
       // the live id above and the settled id a replaced row takes, so it — not
       // the row id — is what the transcript's key is derived from.
       blockKey: msg.blockKey,
+      // How many reasoning updates this row stands for, once the store has folded
+      // one turn's consecutive `thinking` blocks onto it. Read by the transcript
+      // as the group's update count; absent on every unfolded row.
+      thinkingUpdateCount: msg.thinkingUpdateCount,
       displayText: msg.displayText,
       commandName: msg.commandName,
       commandMessage: msg.commandMessage,

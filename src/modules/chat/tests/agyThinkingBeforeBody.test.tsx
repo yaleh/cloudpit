@@ -97,6 +97,21 @@ const liveThinkingRow = (id: string, content: string, offsetMs: number) => msg({
   timestamp: at(offsetMs),
 });
 
+/**
+ * One update of a Claude turn that returns its reasoning as many short blocks:
+ * each update is a different content index, so each carries its own block key.
+ * The reader must still draw them as ONE Thinking group while nothing but
+ * reasoning separates them (see `thinkingBurstGrouping.test.ts`).
+ */
+const burstThinkingRow = (id: string, content: string, offsetMs: number) => msg({
+  id,
+  kind: 'thinking',
+  role: 'assistant',
+  content,
+  blockKey: `claude-message:${id.split('-').pop()}`,
+  timestamp: at(offsetMs),
+});
+
 /** One frame of the turn's thought, carrying the shared thought key the normalize layer mints. */
 const thoughtFrameRow = (id: string, content: string, offsetMs: number) => msg({
   id,
@@ -323,5 +338,120 @@ describe('a turn whose thought is drawn from its own history', () => {
       ['first thought: inspect the fixture', 'second thought: the tool call is done'],
       `think → act → think must draw two blocks, got: ${describeOrder(store.getMessages(SID))}`,
     );
+  });
+
+  it('folds 34 consecutive updates with DIFFERENT block keys onto one row, and a tool ends the burst', async () => {
+    // THE DEFECT THIS TASK FIXES: a Claude turn through a custom endpoint returns its
+    // reasoning as many short blocks under one response, each with its own content index
+    // (and so its own block key). The same-key fold above cannot see them as one thought,
+    // and the reader got one "Thought for a few seconds" row per update.
+    const view = await freshStore([userRow('u1', -1000)]);
+    const store = view.result.current;
+
+    const updates = Array.from({ length: 34 }, (_, index) => `update-${index} `);
+    vi.setSystemTime(BASE + 100);
+    act(() => {
+      updates.forEach((content, index) => {
+        store.appendRealtime(SID, burstThinkingRow(`rt-burst-${index}`, content, 100 + index));
+      });
+    });
+
+    let thoughts = store.getMessages(SID).filter((row) => row.kind === 'thinking');
+    assert.equal(
+      thoughts.length,
+      1,
+      `34 consecutive updates are ONE Thinking group, got: ${describeOrder(store.getMessages(SID))}`,
+    );
+    assert.equal(
+      thoughts[0].content,
+      updates.join(''),
+      'the group carries every update verbatim, in arrival order',
+    );
+    assert.equal(thoughts[0].thinkingUpdateCount, 34, 'the group records how many updates it stands for');
+
+    // A tool call draws the boundary: think → act → think is two groups, not one.
+    act(() => {
+      store.appendRealtime(SID, msg({
+        id: 'call-burst-1',
+        kind: 'tool_use',
+        role: 'assistant',
+        toolId: 'call-burst-1',
+        toolName: 'run_command',
+        toolInput: { CommandLine: 'echo hi' },
+        timestamp: at(200),
+      }));
+    });
+    act(() => {
+      store.appendRealtime(SID, burstThinkingRow('rt-burst-after-tool', 'after the tool ', 201));
+    });
+
+    thoughts = store.getMessages(SID).filter((row) => row.kind === 'thinking');
+    assert.equal(
+      thoughts.length,
+      2,
+      `a tool call between two bursts draws two groups, got: ${describeOrder(store.getMessages(SID))}`,
+    );
+    assert.equal(thoughts[1].content, 'after the tool ');
+  });
+
+  it('draws the same 34-update burst from history and from live frames, and doubles nothing after a reload', async () => {
+    // THE PARITY CONTRACT: one turn's reasoning is one Thinking group whether it arrives
+    // as a live frame burst or as the persisted history read, and a reload must not leave
+    // the fragments behind beside the whole group.
+    const updates = Array.from({ length: 34 }, (_, index) => `update-${index} `);
+    const wholeThought = updates.join('');
+
+    // History path: the persisted transcript carries one row per update.
+    const historyRows = [
+      userRow('u1', -1000),
+      ...updates.map((content, index) =>
+        serverThinkingRow(`claude-think-${index}`, content, index),
+      ),
+    ];
+    const historyView = await freshStore(historyRows);
+    const historyGroups = historyView.result.current
+      .getMessages(SID)
+      .filter((row) => row.kind === 'thinking');
+
+    // Live path: the same updates arrive as frames, each with its own block key.
+    const liveView = await freshStore([userRow('u1', -1000)]);
+    vi.setSystemTime(BASE + 100);
+    act(() => {
+      updates.forEach((content, index) => {
+        liveView.result.current.appendRealtime(SID, burstThinkingRow(`rt-burst-${index}`, content, 100 + index));
+      });
+    });
+    const liveGroups = liveView.result.current
+      .getMessages(SID)
+      .filter((row) => row.kind === 'thinking');
+
+    assert.equal(historyGroups.length, liveGroups.length, 'history and live draw the same number of groups');
+    assert.deepEqual(
+      historyGroups.map((row) => row.thinkingUpdateCount),
+      liveGroups.map((row) => row.thinkingUpdateCount),
+      'each group stands for the same number of updates on both sides',
+    );
+    assert.deepEqual(
+      historyGroups.map((row) => row.content),
+      liveGroups.map((row) => row.content),
+      'the group content is character-identical on both sides',
+    );
+    assert.equal(historyGroups.length, 1);
+    assert.equal(historyGroups[0].thinkingUpdateCount, 34);
+    assert.equal(historyGroups[0].content, wholeThought);
+
+    // Reload: the history landing beside the live burst retires the live copy instead of
+    // drawing the fragments beside the whole group.
+    sessionMessages.mockResolvedValue(historyOf(historyRows));
+    await act(async () => {
+      await liveView.result.current.fetchFromServer(SID, { limit: 20, offset: 0 });
+    });
+    const reloaded = liveView.result.current.getMessages(SID).filter((row) => row.kind === 'thinking');
+    assert.equal(
+      reloaded.length,
+      1,
+      `a reload must draw the burst once, got: ${describeOrder(liveView.result.current.getMessages(SID))}`,
+    );
+    assert.equal(reloaded[0].content, wholeThought, 'the surviving group is the whole thought, not a fragment');
   });
 });

@@ -201,6 +201,8 @@ export type ChatMessage = {
   isThinking?: boolean;
   isStreaming?: boolean;
   isToolUse?: boolean;
+  /** How many consecutive `thinking` updates this row stands for, when they were folded into one. */
+  thinkingUpdateCount?: number;
   toolName?: string;
   toolInput?: unknown;
   toolResult?: ToolResult | null;
@@ -420,6 +422,16 @@ export type NormalizedMessage = {
    * that a row came off the wire rather than out of the transcript.
    */
   blockKey?: string;
+  /**
+   * How many `thinking` updates a merged reasoning row stands for.
+   *
+   * A provider can return one thought as many consecutive `thinking` blocks
+   * under a single response; the store folds that burst onto one row (see
+   * `groupThinkingBursts`) and records the update count here, because the
+   * concatenated `content` alone no longer says how many updates it was built
+   * from. Absent on every row that was not folded.
+   */
+  thinkingUpdateCount?: number;
   /**
    * The provider's own id for the transcript row behind this message, when the
    * provider has stable per-row identity (today: Claude). Sent back as the
