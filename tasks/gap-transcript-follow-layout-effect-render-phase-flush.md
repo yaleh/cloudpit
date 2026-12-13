@@ -2,7 +2,7 @@
 id: gap-transcript-follow-layout-effect-render-phase-flush
 title: 真实流式输出全程贴底回归：React-free 控制器运行时在 render 阶段提前 flush layout
   effect，跟随写入晚一帧（growth 帧 gap=72px，AC-108 判据红）
-status: todo
+status: ready
 labels:
   - gap
   - defect
