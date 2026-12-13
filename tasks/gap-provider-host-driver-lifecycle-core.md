@@ -2,7 +2,7 @@
 id: gap-provider-host-driver-lifecycle-core
 title: P0 Provider 宿主编排共同核：agy/codebuddy/dsh 的 IProviderHostDriver 生命周期收进
   template-method base，host driver ≤400 行
-status: ready
+status: done
 labels:
   - gap
   - P0
