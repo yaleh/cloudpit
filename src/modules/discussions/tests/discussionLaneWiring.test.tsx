@@ -153,6 +153,25 @@ function installDiscussionRoute(): void {
       });
     }
 
+    // The application-session-id lookup the page uses to learn it is viewing a
+    // discussion. An ordinary session id answers 404 (null on the client).
+    const bySession = url.pathname.match(/^\/api\/discussions\/by-session\/([^/]+)$/);
+    if (bySession && method === 'GET') {
+      const sessionId = decodeURIComponent(bySession[1] ?? '');
+      const record = wire.discussions.find((entry) => entry.sessionId === sessionId);
+      if (record === undefined) return jsonResponse({ error: 'DISCUSSION_SESSION_NOT_FOUND' }, 404);
+      return jsonResponse({
+        discussion: record,
+        session: {
+          discussionId: record.id,
+          sessionId: record.sessionId,
+          sourceSessionId: record.sourceSessionId,
+          anchorId: record.anchorId,
+          readOnly: true,
+        },
+      });
+    }
+
     if (url.pathname === '/api/discussions' && method === 'POST') {
       const body = JSON.parse(String(init?.body ?? '{}')) as { sourceSessionId: string; anchorId: string };
       wire.calls.push(`POST /api/discussions ${body.anchorId}`);
@@ -269,7 +288,7 @@ vi.mock('@/modules/plugins', () => ({
 /* The sidebar's own children: the collection is the subject, the rest is chrome. */
 vi.mock('@/modules/sidebar/SidebarHeader', () => ({ default: () => null }));
 vi.mock('@/modules/sidebar/SidebarFooter', () => ({ default: () => null }));
-vi.mock('@/modules/sidebar/SidebarProjectList', () => ({ default: () => null }));
+vi.mock('@/modules/sidebar/projects/SidebarProjectList', () => ({ default: () => null }));
 vi.mock('@/modules/sidebar/SidebarRecentConversations', () => ({ default: () => null }));
 
 /* ─── ChatInterface's session/provider/composer plumbing ──────────────────── */
@@ -529,7 +548,10 @@ const sidebarProps: React.ComponentProps<typeof SidebarContent> = {
   t,
 };
 
-function mountApp(onNavigateToSession: (sessionId: string) => void) {
+function mountApp(
+  onNavigateToSession: (sessionId: string) => void,
+  selectedSession: ProjectSession = SESSION,
+) {
   return render(
     <UiPreferencesProvider>
       <div>
@@ -539,7 +561,7 @@ function mountApp(onNavigateToSession: (sessionId: string) => void) {
         <WorkspaceMain
           projects={[PROJECT]}
           selectedProject={PROJECT}
-          selectedSession={SESSION}
+          selectedSession={selectedSession}
           activeTab={'chat' as AppTab}
           setActiveTab={noop}
           ws={null}
@@ -662,6 +684,41 @@ test('the sidebar collection starts folded, opens, and drives open/return throug
     assert.equal(itemRows(view.container)[0]?.getAttribute('data-discussion-opened'), 'false');
     assert.equal(itemRows(view.container).length, 1, 'returning hides the opened reading, never the history');
   });
+});
+
+test('a discussion page is read-only: banner, enabled composer, no edit/resend — the mainline stays editable', async () => {
+  const discussionSession = { id: 'discussion-session-existing' } as ProjectSession;
+  const discussionView = mountApp(noop, discussionSession);
+
+  await waitFor(() => {
+    assert.ok(
+      discussionView.container.querySelector('[data-discussion-readonly-banner]'),
+      'the discussion page must declare that the workspace is read-only',
+    );
+  });
+
+  const textarea = discussionView.container.querySelector<HTMLTextAreaElement>(
+    '[data-slot="prompt-input-textarea"]',
+  );
+  assert.ok(textarea, 'the composer input must stay mounted on a discussion page');
+  assert.equal(textarea.disabled, false, 'the reader may keep asking questions in a discussion');
+
+  assert.equal(
+    discussionView.container.querySelector('button[aria-label="Edit and resend"]'),
+    null,
+    'editing/rewriting an existing discussion message must not be offered',
+  );
+
+  // The mainline is a DIFFERENT page and keeps its editable behaviour: the
+  // read-only contract above is not allowed to leak into it.
+  const mainlineView = mountApp(noop);
+  await waitFor(() => {
+    assert.ok(
+      mainlineView.container.querySelector('button[aria-label="Edit and resend"]'),
+      'an ordinary session must keep offering Edit and resend',
+    );
+  });
+  assert.equal(mainlineView.container.querySelector('[data-discussion-readonly-banner]'), null);
 });
 
 test('a discussion created in the chat tree reaches the sidebar tree', async () => {

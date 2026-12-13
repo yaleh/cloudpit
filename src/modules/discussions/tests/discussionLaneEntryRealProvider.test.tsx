@@ -216,6 +216,8 @@ test('the real MessageComponent renders the discussion entry on that reply, anch
     sourceSessionId: SESSION_ID,
     discussions: [],
     busy: false,
+    currentDiscussion: null,
+    workspaceReadOnly: false,
     startDiscussion: async (input) => {
       anchors.push(input.anchorId);
       return {

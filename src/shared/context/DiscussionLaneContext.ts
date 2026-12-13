@@ -70,12 +70,32 @@ export type CreatedDiscussion = {
   readonly createdAt: string;
 };
 
+/**
+ * The discussion the page is CURRENTLY viewing, addressed by its application
+ * session id. It is distinct from {@link DiscussionLaneItem} (a row of the
+ * mainline's collection): when this is set, the workspace is showing a
+ * discussion, so the page is read-only at the tool layer while the composer
+ * stays usable.
+ */
+export type CurrentDiscussion = {
+  readonly discussionId: string;
+  /** The application session id the URL carries. */
+  readonly sessionId: string;
+  readonly sourceSessionId: string;
+  readonly anchorId: string;
+  readonly readOnly: true;
+};
+
 /** The actions and reading a host provides to every surface under it. */
 export type DiscussionLaneContextValue = {
   /** The mainline these discussions belong to, or null when nothing is selected. */
   readonly sourceSessionId: string;
   readonly discussions: readonly DiscussionLaneItem[];
   readonly busy: boolean;
+  /** The discussion being viewed, or null on the mainline. */
+  readonly currentDiscussion: CurrentDiscussion | null;
+  /** True while viewing a discussion: the workspace is read-only (tools denied). */
+  readonly workspaceReadOnly: boolean;
   /** Starts a discussion anchored at one message; resolves null when it could not be created. */
   startDiscussion(input: { anchorId: string; title?: string }): Promise<CreatedDiscussion | null>;
   /** Marks a discussion opened in the main view (visibility only). */
@@ -127,6 +147,22 @@ export async function fetchDiscussionList(sourceSessionId: string): Promise<Disc
     `/api/discussions?sourceSessionId=${encodeURIComponent(sourceSessionId)}`,
   );
   return readJson<DiscussionLaneListView>(response);
+}
+
+/**
+ * Resolves an application discussion session id to the discussion it names.
+ *
+ * Returns null for every ordinary session id, which is what keeps the mainline
+ * page's editable behaviour untouched: only an id the server recognises as a
+ * discussion turns the workspace read-only.
+ */
+export async function fetchDiscussionSession(sessionId: string): Promise<CurrentDiscussion | null> {
+  const response = await authenticatedFetch(
+    `/api/discussions/by-session/${encodeURIComponent(sessionId)}`,
+  );
+  const payload = await readJson<{ session?: CurrentDiscussion }>(response);
+  const session = payload?.session ?? null;
+  return session === null || session.readOnly !== true ? null : session;
 }
 
 /** Forks a read-only discussion at `anchorId`. Returns null on any refusal. */

@@ -349,7 +349,10 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
   const discussionAnchorId = message.type === 'assistant' && !message.isThinking
     ? message.forkAnchorId ?? null
     : null;
-  const shouldShowStartDiscussion = Boolean(discussionLane && discussionAnchorId && !isInFlightTurn);
+  // A discussion page cannot start another discussion, and its existing messages are not
+  // editable: both are write-shaped actions on a read-only workspace.
+  const workspaceReadOnly = discussionLane?.workspaceReadOnly === true;
+  const shouldShowStartDiscussion = Boolean(discussionLane && discussionAnchorId && !isInFlightTurn && !workspaceReadOnly);
 
   const formattedTime = useMemo(() => new Date(message.timestamp).toLocaleTimeString(), [message.timestamp]);
   const dividerLabel = useMemo(
@@ -426,7 +429,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                   </Markdown>
                 </div>
                 <div className="mt-1 flex items-center justify-end gap-1 text-xs text-muted-foreground">
-                  {onEditMessage && message.transcriptAnchorId && (
+                  {onEditMessage && !workspaceReadOnly && message.transcriptAnchorId && (
                     <button
                       type="button"
                       onClick={() => onEditMessage(message)}
