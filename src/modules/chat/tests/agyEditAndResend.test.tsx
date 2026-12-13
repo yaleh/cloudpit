@@ -5,10 +5,13 @@
  * `USER_INPUT` row, so agy's edit affordance must be the true rewind control on
  * EVERY typed prompt — not only the first one Phase 1 detached. A row that is
  * not addressable (an inbound SYSTEM_MESSAGE still draws a user bubble, and a
- * transcript read before the provider stamped ids carries no anchor) keeps the
- * explicit "Edit as new message" fallback instead. A row never borrows the
- * other control: an anchored row must not also offer as-new, and an unanchored
- * row must not be handed to the rewind path. Assistant rows are never editable.
+ * transcript read before the provider stamped ids carries no anchor) draws NO
+ * pencil on this provider: an editable provider's unanchored row is one the
+ * client has not reconciled, and the as-new fallback would present "append a
+ * second turn" where the person asks to replace this one. A row never borrows
+ * the other control: an anchored row must not also offer as-new, and an
+ * unanchored row must not be handed to the rewind path. Assistant rows are never
+ * editable.
  *
  * WHAT IS REAL. The shipped `ChatInterface`, `ChatMessagesPane` and
  * `MessageComponent` render; only their data sources are doubled the same way
@@ -350,12 +353,15 @@ test('every anchored agy prompt draws Edit and resend and never the as-new fallb
   assert.equal(asNewButton(second), null, 'an anchored row must not also offer as-new');
 });
 
-test('an unanchored user row keeps only Edit as new message', () => {
+test('an unanchored user row on an editable provider draws no pencil at all', () => {
   const { container } = renderInterface();
   const inbound = rowFor(container, 'inbound question');
   assert.ok(inbound);
 
-  assert.ok(asNewButton(inbound), 'a row with no anchor gets the explicit fallback');
+  // Not the rewind control (there is no anchor to address) and not the as-new
+  // fallback either: on a provider that CAN edit, drawing the fallback here is
+  // how "replace this turn" silently became "append a second turn".
+  assert.equal(asNewButton(inbound), null, 'an editable provider draws no as-new fallback');
   assert.equal(rewindButton(inbound), null, 'the rewind control needs a server-stamped anchor');
 });
 
@@ -377,16 +383,6 @@ test('pressing a later prompt hands its own anchor to the rewind path, not the f
 
   assert.deepEqual(state.rewindEdits, [{ content: 'second question', anchor: 'agy-user-2' }]);
   assert.deepEqual(state.editAsNew, [], 'the anchored path never falls through to as-new');
-});
-
-test('pressing an unanchored row hands it to the as-new path, not the rewind path', () => {
-  const { container } = renderInterface();
-  const button = asNewButton(rowFor(container, 'inbound question'));
-  assert.ok(button);
-  fireEvent.click(button);
-
-  assert.deepEqual(state.editAsNew, [{ content: 'inbound question' }]);
-  assert.deepEqual(state.rewindEdits, [], 'the fallback never enters the rewind state');
 });
 
 test('a refused replacement is drawn as a readable error row, not a successful truncation', () => {
