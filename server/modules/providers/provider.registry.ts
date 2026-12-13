@@ -99,6 +99,37 @@ export const providerRegistry = {
     providers[DEBUG_AGENT_PROVIDER_ID] = provider;
     return true;
   },
+
+  /**
+   * Registers a provider whose only purpose is to be a test fixture.
+   *
+   * The table above is the product's id space, so a fixture cannot be a literal
+   * row in it without also appearing in every production reader
+   * (`listProviderIds`, MCP/skills aggregation, the runtime dispatch). This
+   * seam exists so the fixture can be loaded by the SAME registry the product
+   * resolves against — which is what makes a contract test measure the real
+   * registration path — while nothing in the product ever calls it. There is no
+   * import from this file to the fixture package, so a production build carries
+   * no edge to it at all.
+   *
+   * Refuses an id that is already present rather than replacing it: a test that
+   * shadowed a real provider would silently change what later assertions in the
+   * same process resolve. The returned function removes the row again, so the
+   * registration is scoped to the fixture that installed it.
+   */
+  registerTestProvider(provider: IProvider): () => void {
+    if (providers[provider.id] !== undefined) {
+      throw new AppError(`Provider "${provider.id}" is already registered.`, {
+        code: 'PROVIDER_ALREADY_REGISTERED',
+        statusCode: 500,
+      });
+    }
+
+    providers[provider.id] = provider;
+    return () => {
+      delete providers[provider.id];
+    };
+  },
 };
 
 /**
