@@ -64,13 +64,3 @@ CodeBuddy 的中断不是“未配对的 tool_use”，而是一条持久的 ass
 
 - L_G server-import-cycle-budget: violations=0
 - L_D architecture-ratchet: violations=0
-
-## Blocker
-
-**2026-12-13T16:01:36.290Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=merge-develop: Auto-merging server/modules/providers/tests/provider-runtime-contract.test.ts
-CONFLICT (content): Merge conflict in server/modules/providers/tests/provider-runtime-contract.test.ts
-Automatic merge failed; fix conflicts and then commit the result.
-- run_id：wk-prod-anchor
-- session_id：c663cf73-1c49-4421-b73e-948803aa67fc
