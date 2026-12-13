@@ -36,7 +36,6 @@ export const DESKTOP_APP_ID = 'ai.cloudpit.desktop';
 /** The pre-3.0 app id, kept only so an upgrade can find the old installation. */
 export const LEGACY_DESKTOP_APP_ID = 'ai.cloudcli.desktop';
 export const DESKTOP_PRODUCT_NAME = 'Cloudpit';
-export const LEGACY_PRODUCT_NAME = 'CloudCLI';
 
 /** electron-builder derives the macOS CFBundleIdentifier from `build.appId`. */
 export const MACOS_BUNDLE_IDENTIFIER = DESKTOP_APP_ID;
@@ -49,16 +48,16 @@ export const WINDOWS_UNINSTALL_KEY =
   `Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${DESKTOP_APP_ID}`;
 export const LEGACY_WINDOWS_UNINSTALL_KEY =
   `Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${LEGACY_DESKTOP_APP_ID}`;
-export const WINDOWS_START_MENU_SHORTCUT = 'Cloudpit.lnk';
-export const LEGACY_WINDOWS_START_MENU_SHORTCUT = 'CloudCLI.lnk';
-export const WINDOWS_TASKBAR_SHORTCUT = 'Cloudpit.lnk';
-export const LEGACY_WINDOWS_TASKBAR_SHORTCUT = 'CloudCLI.lnk';
+const WINDOWS_START_MENU_SHORTCUT = 'Cloudpit.lnk';
+const LEGACY_WINDOWS_START_MENU_SHORTCUT = 'CloudCLI.lnk';
+const WINDOWS_TASKBAR_SHORTCUT = 'Cloudpit.lnk';
+const LEGACY_WINDOWS_TASKBAR_SHORTCUT = 'CloudCLI.lnk';
 
 /** Linux desktop-entry file names under `~/.local/share/applications`. */
 export const LINUX_DESKTOP_FILE_NAME = 'cloudpit.desktop';
 export const LEGACY_LINUX_DESKTOP_FILE_NAME = 'cloudcli.desktop';
 /** Electron's WM_CLASS for the packaged app is the product name, not the app id. */
-export const LINUX_DESKTOP_STARTUP_WM_CLASS = DESKTOP_PRODUCT_NAME;
+const LINUX_DESKTOP_STARTUP_WM_CLASS = DESKTOP_PRODUCT_NAME;
 
 const USER_DATA_ARTIFACT_PREFIX = 'user-data:';
 
@@ -396,7 +395,7 @@ function recordError(result, artifact, error) {
  * when the key is absent or the CLI is unavailable); writes throw so the
  * caller can record the fallback reading.
  */
-export function createWindowsRegistryAdapter({ execFileSync: exec = defaultExecFileSync, hive = 'HKCU' } = {}) {
+function createWindowsRegistryAdapter({ execFileSync: exec = defaultExecFileSync, hive = 'HKCU' } = {}) {
   return {
     read(key) {
       try {
@@ -440,7 +439,7 @@ export function parseWindowsRegistryQuery(output) {
  * read with `-w` and copied under the new service; the legacy item is never
  * deleted.
  */
-export function createMacKeychainAdapter({ execFileSync: exec = defaultExecFileSync } = {}) {
+function createMacKeychainAdapter({ execFileSync: exec = defaultExecFileSync } = {}) {
   function run(args) {
     return exec('security', args, {
       encoding: 'utf8',

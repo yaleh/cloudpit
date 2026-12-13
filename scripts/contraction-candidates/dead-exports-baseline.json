@@ -4,38 +4,6 @@
   "candidates": [
     {
       "kind": "dead-export",
-      "target": "export:electron/appIdMigration.js#createMacKeychainAdapter"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:electron/appIdMigration.js#createWindowsRegistryAdapter"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:electron/appIdMigration.js#LEGACY_PRODUCT_NAME"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:electron/appIdMigration.js#LEGACY_WINDOWS_START_MENU_SHORTCUT"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:electron/appIdMigration.js#LEGACY_WINDOWS_TASKBAR_SHORTCUT"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:electron/appIdMigration.js#LINUX_DESKTOP_STARTUP_WM_CLASS"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:electron/appIdMigration.js#WINDOWS_START_MENU_SHORTCUT"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:electron/appIdMigration.js#WINDOWS_TASKBAR_SHORTCUT"
-    },
-    {
-      "kind": "dead-export",
       "target": "export:electron/brandEnv.js#BRAND_ENV_PREFIX"
     },
     {
@@ -292,10 +260,6 @@
     },
     {
       "kind": "dead-export",
-      "target": "export:scripts/change-impact-budget.mjs#InputError"
-    },
-    {
-      "kind": "dead-export",
       "target": "export:scripts/change-impact-budget.mjs#parseArgs"
     },
     {
@@ -309,6 +273,30 @@
     {
       "kind": "dead-export",
       "target": "export:scripts/change-impact-budget.mjs#toJsonObject"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:scripts/check-change-impact-budget.mjs#BASELINE"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:scripts/check-change-impact-budget.mjs#buildReport"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:scripts/check-change-impact-budget.mjs#MAX_I18N_MANUAL"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:scripts/check-change-impact-budget.mjs#MAX_OWNER_OUT_NON_I18N"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:scripts/check-change-impact-budget.mjs#renderReport"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:scripts/check-change-impact-budget.mjs#toRow"
     },
     {
       "kind": "dead-export",
@@ -381,14 +369,6 @@
     {
       "kind": "dead-export",
       "target": "export:scripts/generate-architecture-locales.mjs#flatten"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:scripts/generate-architecture-locales.mjs#renderArchitecture"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:scripts/generate-architecture-locales.mjs#serializeBundle"
     },
     {
       "kind": "dead-export",
@@ -1160,10 +1140,6 @@
     },
     {
       "kind": "dead-export",
-      "target": "export:scripts/voice-phase0-report.mjs#parseArgs"
-    },
-    {
-      "kind": "dead-export",
       "target": "export:scripts/voice-phase0-report.mjs#tokenSpans"
     },
     {
@@ -1177,10 +1153,6 @@
     {
       "kind": "dead-export",
       "target": "export:server/cockpit-executors-wiring.ts#CockpitFleetProjectLookup"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/cockpit-fleet-wiring.ts#COCKPIT_FLEET_CARDS_MAX_OUTPUT_BYTES"
     },
     {
       "kind": "dead-export",
@@ -1512,10 +1484,6 @@
     },
     {
       "kind": "dead-export",
-      "target": "export:server/modules/architecture/service.ts#DEFAULT_MAX_MEMBERS"
-    },
-    {
-      "kind": "dead-export",
       "target": "export:server/modules/architecture/service.ts#normalizeMemberType"
     },
     {
@@ -1709,10 +1677,6 @@
     {
       "kind": "dead-export",
       "target": "export:server/modules/database/schema.ts#USER_CREDENTIALS_TABLE_SCHEMA_SQL"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/modules/database/schema.ts#USER_NOTICE_DISMISSALS_TABLE_SCHEMA_SQL"
     },
     {
       "kind": "dead-export",
@@ -1985,10 +1949,6 @@
     {
       "kind": "dead-export",
       "target": "export:server/modules/llm-gateway/llm-client.ts#LlmWireOptions"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/modules/llm-gateway/llm-protocols.ts#isTruncatingStopReason"
     },
     {
       "kind": "dead-export",
@@ -3268,6 +3228,86 @@
     },
     {
       "kind": "dead-export",
+      "target": "export:server/modules/providers/list/codebuddy/settings/codebuddy-models.routes.ts#CODEBUDDY_MODELS_MOUNT_PATH"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:server/modules/providers/list/codebuddy/settings/codebuddy-models.routes.ts#CodebuddyModelsOperations"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:server/modules/providers/list/codebuddy/settings/codebuddy-models.routes.ts#toCodebuddyConfiguredCatalog"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:server/modules/providers/list/codebuddy/settings/codebuddy-models.service.ts#CODEBUDDY_MODEL_BILLING_NOTE"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:server/modules/providers/list/codebuddy/settings/codebuddy-models.service.ts#CodebuddyModelProbe"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:server/modules/providers/list/codebuddy/settings/codebuddy-models.service.ts#CodebuddyModelProbeOutcome"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:server/modules/providers/list/codebuddy/settings/codebuddy-models.service.ts#probeCodebuddyModelConnection"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:server/modules/providers/list/codebuddy/settings/codebuddy-models.settings.ts#assertCodebuddyModelUrl"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:server/modules/providers/list/codebuddy/settings/codebuddy-models.settings.ts#CODEBUDDY_CONFIG_DIR_ENV"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:server/modules/providers/list/codebuddy/settings/codebuddy-models.settings.ts#CODEBUDDY_MODELS_FILE_NAME"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:server/modules/providers/list/codebuddy/settings/codebuddy-models.settings.ts#CodebuddyModelEntry"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:server/modules/providers/list/codebuddy/settings/codebuddy-models.settings.ts#CodebuddyModelProbeTarget"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:server/modules/providers/list/codebuddy/settings/codebuddy-models.settings.ts#CodebuddyModelWrite"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:server/modules/providers/list/codebuddy/settings/codebuddy-models.settings.ts#MISSING_CODEBUDDY_MODELS_VERSION"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:server/modules/providers/list/codebuddy/settings/codebuddy-models.settings.ts#readCodebuddyModels"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:server/modules/providers/list/codebuddy/settings/codebuddy-models.settings.ts#resolveCodebuddyConfigDir"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:server/modules/providers/list/codebuddy/settings/codebuddy-models.settings.ts#resolveCodebuddyModelForTest"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:server/modules/providers/list/codebuddy/settings/codebuddy-models.settings.ts#resolveCodebuddyModelsPath"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:server/modules/providers/list/codebuddy/settings/codebuddy-models.settings.ts#validateCodebuddyModelWrites"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:server/modules/providers/list/codebuddy/settings/codebuddy-models.settings.ts#writeCodebuddyModels"
+    },
+    {
+      "kind": "dead-export",
       "target": "export:server/modules/providers/list/codex/app-server/codex-app-server-process.ts#CodexAppServerChild"
     },
     {
@@ -3453,10 +3493,6 @@
     {
       "kind": "dead-export",
       "target": "export:server/modules/providers/list/codex/host/index.ts#CodexBackgroundProcessSpec"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/modules/providers/list/codex/host/index.ts#CodexHostConnectionRegistry"
     },
     {
       "kind": "dead-export",
@@ -4272,10 +4308,6 @@
     },
     {
       "kind": "dead-export",
-      "target": "export:server/modules/providers/services/sessions/sessions-watcher.service.ts#WatcherFileEventSink"
-    },
-    {
-      "kind": "dead-export",
       "target": "export:server/modules/providers/services/sessions/sessions-watcher.service.ts#WatcherModeLogSink"
     },
     {
@@ -4305,6 +4337,22 @@
     {
       "kind": "dead-export",
       "target": "export:server/modules/providers/shared/base/acp-connection.ts#AcpServerRequestHandler"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:server/modules/providers/shared/base/acp-resident-host-driver-core.ts#AcpCorePendingLaunch"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:server/modules/providers/shared/base/acp-resident-host-driver-core.ts#AcpCoreSessionRow"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:server/modules/providers/shared/base/acp-resident-host-driver-core.ts#AcpLeaseHoldingSession"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:server/modules/providers/shared/base/acp-resident-host-driver-core.ts#AcpResidentHostStartPort"
     },
     {
       "kind": "dead-export",
@@ -5176,10 +5224,6 @@
     },
     {
       "kind": "dead-export",
-      "target": "export:server/modules/quay/service/index.ts#createQuayTaskIndex"
-    },
-    {
-      "kind": "dead-export",
       "target": "export:server/modules/quay/service/index.ts#createSuiteFanInCache"
     },
     {
@@ -5577,74 +5621,6 @@
     {
       "kind": "dead-export",
       "target": "export:server/modules/settings/agy-custom-endpoint.store.ts#AgyEndpointDocumentReading"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/modules/settings/codebuddy-models.routes.ts#CodebuddyModelsOperations"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/modules/settings/codebuddy-models.service.ts#CODEBUDDY_MODEL_BILLING_NOTE"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/modules/settings/codebuddy-models.service.ts#CodebuddyModelProbeOutcome"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/modules/settings/codebuddy-models.service.ts#probeCodebuddyModelConnection"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/modules/settings/codebuddy-models.settings.ts#assertCodebuddyModelUrl"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/modules/settings/codebuddy-models.settings.ts#CODEBUDDY_CONFIG_DIR_ENV"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/modules/settings/codebuddy-models.settings.ts#CODEBUDDY_MODELS_FILE_NAME"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/modules/settings/codebuddy-models.settings.ts#CodebuddyModelEntry"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/modules/settings/codebuddy-models.settings.ts#CodebuddyModelProbeTarget"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/modules/settings/codebuddy-models.settings.ts#CodebuddyModelWrite"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/modules/settings/codebuddy-models.settings.ts#MISSING_CODEBUDDY_MODELS_VERSION"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/modules/settings/codebuddy-models.settings.ts#readCodebuddyModels"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/modules/settings/codebuddy-models.settings.ts#resolveCodebuddyConfigDir"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/modules/settings/codebuddy-models.settings.ts#resolveCodebuddyModelForTest"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/modules/settings/codebuddy-models.settings.ts#resolveCodebuddyModelsPath"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/modules/settings/codebuddy-models.settings.ts#validateCodebuddyModelWrites"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/modules/settings/codebuddy-models.settings.ts#writeCodebuddyModels"
     },
     {
       "kind": "dead-export",
@@ -6100,10 +6076,6 @@
     },
     {
       "kind": "dead-export",
-      "target": "export:server/modules/voice/voice-data.ts#VoiceDataClearResult"
-    },
-    {
-      "kind": "dead-export",
       "target": "export:server/modules/voice/voice-data.ts#VoiceDataLabelInput"
     },
     {
@@ -6181,10 +6153,6 @@
     {
       "kind": "dead-export",
       "target": "export:server/modules/websocket/services/session-upsert-broadcast.service.ts#buildSessionUpsertedEvent"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/modules/websocket/services/websocket-writer.service.ts#WebSocketWriter"
     },
     {
       "kind": "dead-export",
@@ -7140,7 +7108,15 @@
     },
     {
       "kind": "dead-export",
+      "target": "export:src/modules/chat-session/hooks/chatSessionController.ts#ChatSessionControllerRuntime"
+    },
+    {
+      "kind": "dead-export",
       "target": "export:src/modules/chat-session/hooks/sessionOutline.ts#OutlineReadRequest"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:src/modules/chat-session/hooks/transcriptScrollController.ts#TranscriptScrollControllerRuntime"
     },
     {
       "kind": "dead-export",
@@ -7157,6 +7133,14 @@
     {
       "kind": "dead-export",
       "target": "export:src/modules/chat-session/hooks/useActivityFreshness.ts#ActivityFreshnessReading"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:src/modules/chat-session/hooks/useChatSessionState.ts#ChatSessionState"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:src/modules/chat-session/hooks/useChatSessionState.ts#UseChatSessionStateArgs"
     },
     {
       "kind": "dead-export",
@@ -7213,6 +7197,14 @@
     {
       "kind": "dead-export",
       "target": "export:src/modules/chat-session/utils/session/runtimeCatalogRefreshController.ts#RuntimeCatalogRefreshDeps"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:src/modules/chat-session/utils/session/sessionStoreSelectors.ts#SessionSlotReads"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:src/modules/chat-session/utils/session/sessionStoreSelectors.ts#SessionStoreSelectors"
     },
     {
       "kind": "dead-export",
@@ -7381,6 +7373,10 @@
     {
       "kind": "dead-export",
       "target": "export:src/modules/chat-voice/voice-realtime/useVoiceRealtimeSession.ts#VoiceRealtimeStopped"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:src/modules/chat-voice/voice-realtime/voiceRealtimeController.ts#VoiceRealtimeControllerRuntime"
     },
     {
       "kind": "dead-export",
@@ -7557,22 +7553,6 @@
     {
       "kind": "dead-export",
       "target": "export:src/modules/cockpit/hooks/useCockpitCards.ts#createSessionCockpitCardMemory"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:src/modules/cockpit/hooks/useCockpitFocus.ts#CockpitFocusDirection"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:src/modules/cockpit/hooks/useCockpitFocus.ts#nextCockpitFocus"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:src/modules/cockpit/hooks/useCockpitFocus.ts#orderCockpitFocusables"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:src/modules/cockpit/hooks/useCockpitFocus.ts#resolveCockpitFocus"
     },
     {
       "kind": "dead-export",
@@ -7776,10 +7756,6 @@
     },
     {
       "kind": "dead-export",
-      "target": "export:src/modules/command-palette/hooks/useSessionMessageSearch.ts#SessionMessageMatch"
-    },
-    {
-      "kind": "dead-export",
       "target": "export:src/modules/diagnostics/LogDrawerHost.tsx#LogDrawerHostProps"
     },
     {
@@ -7825,6 +7801,14 @@
     {
       "kind": "dead-export",
       "target": "export:src/modules/file-tree/utils/fileTreeUtils.ts#filterFileTree"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:src/modules/git-panel/hooks/useGitPanelController.ts#GitPanelController"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:src/modules/git-panel/hooks/useGitPanelController.ts#UseGitPanelControllerOptions"
     },
     {
       "kind": "dead-export",
@@ -7953,6 +7937,22 @@
     {
       "kind": "dead-export",
       "target": "export:src/modules/project-workspace/hooks/useFleetSummary.ts#FleetTaskCounts"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:src/modules/project-workspace/hooks/useProjectSessionFilter.ts#createProjectSessionFilterController"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:src/modules/project-workspace/hooks/useProjectSessionFilter.ts#ProjectSessionFilterApi"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:src/modules/project-workspace/hooks/useProjectSessionFilter.ts#ProjectSessionFilterRuntime"
+    },
+    {
+      "kind": "dead-export",
+      "target": "export:src/modules/project-workspace/hooks/useProjectSessionFilter.ts#UseProjectSessionFilterArgs"
     },
     {
       "kind": "dead-export",
@@ -8396,6 +8396,10 @@
     },
     {
       "kind": "dead-export",
+      "target": "export:src/shared/hooks/hookRuntime.ts#HookDeps"
+    },
+    {
+      "kind": "dead-export",
       "target": "export:src/shared/hooks/usePageVisibility.ts#subscribeToPageVisibility"
     },
     {
@@ -8524,15 +8528,7 @@
     },
     {
       "kind": "unreferenced-module",
-      "target": "module:server/modules/websocket/services/websocket-writer.service.ts"
-    },
-    {
-      "kind": "unreferenced-module",
       "target": "module:server/shared/ports/session-turn.port.ts"
-    },
-    {
-      "kind": "unreferenced-module",
-      "target": "module:src/modules/cockpit/hooks/useCockpitFocus.ts"
     }
   ]
 }
