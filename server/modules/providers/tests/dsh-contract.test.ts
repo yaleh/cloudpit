@@ -54,7 +54,6 @@ import type {
 import {
   DSH_ACP_PROFILE,
   MEASURED_DSH_VERSION,
-  assertMeasuredDshVersion,
   createFakeDshSandbox,
   parseDshConfigDump,
   runFakeDsh,
@@ -219,33 +218,15 @@ const createSessionInEphemeralProcess = async (
   }
 };
 
-test('package pin and version guard agree with the sanitized fixture', async () => {
-  const sandbox = await createFakeDshSandbox();
-  try {
-    assert.equal(configFixture.package.name, '@deepseek-ai/dsh');
-    assert.equal(configFixture.package.version, '0.2.2-rc.5');
-    assert.equal(configFixture.package.versionOutput, '0.2.2-rc.5');
-    assert.equal(MEASURED_DSH_VERSION, configFixture.package.version);
-    assert.equal(configFixture.package.launchSpecifier, `${configFixture.package.name}@${configFixture.package.version}`);
-
-    const version = runFakeDsh(sandbox, ['--version']);
-    assert.equal(version.status, 0, version.stderr);
-    assert.equal(version.stdout.trim(), configFixture.package.versionOutput);
-    assertMeasuredDshVersion(version.stdout);
-
-    // Negative arm: a different CLI version must trip the guard rather than be
-    // assumed compatible.
-    const drifted = await createFakeDshSandbox({ version: '0.2.2-rc.4' });
-    try {
-      const driftedVersion = runFakeDsh(drifted, ['--version']);
-      assert.equal(driftedVersion.stdout.trim(), '0.2.2-rc.4');
-      assert.throws(() => assertMeasuredDshVersion(driftedVersion.stdout), /unexpected dsh version/);
-    } finally {
-      await drifted.dispose();
-    }
-  } finally {
-    await sandbox.dispose();
-  }
+// The version guard (measured accepted, drift refused) is asserted once for all
+// providers in `provider-runtime-contract.test.ts`; this test keeps only the dsh
+// package pin, which is provider-specific.
+test('package pin agrees with the sanitized fixture', () => {
+  assert.equal(configFixture.package.name, '@deepseek-ai/dsh');
+  assert.equal(configFixture.package.version, '0.2.2-rc.5');
+  assert.equal(configFixture.package.versionOutput, '0.2.2-rc.5');
+  assert.equal(MEASURED_DSH_VERSION, configFixture.package.version);
+  assert.equal(configFixture.package.launchSpecifier, `${configFixture.package.name}@${configFixture.package.version}`);
 });
 
 test('ACP dump-config contract reproduces the measured layers and rows', async () => {

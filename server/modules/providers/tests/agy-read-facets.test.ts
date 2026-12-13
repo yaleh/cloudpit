@@ -114,35 +114,8 @@ const realModelsOutput = [
   '',
 ].join('\n');
 
-test('the registry mounts agy with every read facet and the resident host driver', () => {
-  const provider = providerRegistry.resolveProvider('agy');
-  assert.equal(provider.id, 'agy');
-  assert.ok(provider.auth);
-  assert.ok(provider.models);
-  assert.ok(provider.mcp);
-  assert.ok(provider.skills);
-  assert.ok(provider.commands, 'the ACP-advertised command facet is mounted');
-  assert.ok(provider.sessions);
-  assert.ok(provider.sessionSynchronizer);
-  assert.ok(provider.shell);
-  assert.equal(provider.shell?.displayName, 'Antigravity');
-
-  // M2 (agy-provider-m2-resident-acp) mounted the resident ACP host driver. The
-  // A decision made agy resident-only: the per-run headless runtime is gone, so
-  // the capability row lists exactly that one mode.
-  assert.deepEqual(providerCapabilitiesService.resolveLifecycleModes('agy'), ['resident']);
-  assert.equal(providerCapabilitiesService.resolveDefaultLifecycleMode('agy'), 'resident');
-  assert.ok(provider.hostDriver, 'M2 mounts the resident ACP host driver');
-  const capabilities = providerCapabilitiesService.getProviderCapabilities('agy');
-  assert.equal(capabilities.supportsTokenUsage, true);
-  assert.equal(capabilities.supportsSessionForking, false);
-  assert.ok(
-    providerCapabilitiesService
-      .listAllProviderCapabilities()
-      .some((row) => row.provider === 'agy'),
-    'the capabilities list must include agy so it appears in the picker',
-  );
-});
+// Registry identity (facets, display name, lifecycle, capability flags) is
+// asserted once for all providers in `provider-runtime-contract.test.ts`.
 
 test('shell launches the bare agy and never resumes the resident conversation', () => {
   const shell = providerRegistry.resolveProvider('agy').shell;

@@ -196,56 +196,9 @@ const createAuth = (
   env: options.env ?? {},
 });
 
-test('the registry mounts dsh with every read facet and no host driver', async () => {
-  const provider = providerRegistry.resolveProvider('dsh');
-  assert.equal(provider.id, 'dsh');
-  assert.ok(provider.auth);
-  assert.ok(provider.models);
-  assert.ok(provider.mcp);
-  assert.ok(provider.skills);
-  assert.ok(provider.sessions);
-  assert.ok(provider.sessionSynchronizer);
-  assert.ok(provider.shell);
-  assert.equal(provider.shell?.displayName, 'DeepSeek');
-  // M2 mounts the resident multiplexed ACP host driver; the read facets stay.
-  assert.ok(provider.hostDriver, 'M2 mounts the resident ACP host driver');
-  assert.equal(provider.hostDriver?.multiplexedHost, true);
-  // Deliberately absent: no measured title write-back and no branch path.
-  assert.equal(provider.fork, undefined);
-  assert.equal(provider.rename, undefined);
-
-  assert.ok(providerRegistry.listProviders().some((entry) => entry.id === 'dsh'));
-  assert.ok(
-    providerCapabilitiesService
-      .listAllProviderCapabilities()
-      .some((row) => row.provider === 'dsh'),
-    'the capabilities list must include dsh so it is enumerable',
-  );
-
-  const row = providerCapabilitiesService.getProviderCapabilities('dsh');
-  assert.equal(row.provider, 'dsh');
-  assert.deepEqual([...row.lifecycleModes], ['resident']);
-  assert.equal(row.defaultLifecycleMode, 'resident', 'M2 mounts the resident ACP host driver');
-  assert.equal(row.multiplexedHost, true);
-  assert.equal(row.supportsAbort, true);
-  assert.equal(row.supportsEffort, true);
-  assert.ok(row.residentFeatures, 'a resident row states what its process can do');
-  assert.equal(row.residentFeatures?.interruptKeepsProcess, true);
-  assert.deepEqual([...row.residentFeatures?.liveReconfigure ?? []], ['model', 'effort']);
-  assert.equal(row.residentFeatures?.inputWhileBusy, false);
-  assert.equal(row.supportsCustomModels, false);
-  assert.equal(row.supportsImages, false);
-  assert.equal(row.supportsPermissionRequests, true);
-  assert.deepEqual(providerCapabilitiesService.resolveLifecycleModes('dsh'), ['resident']);
-  assert.equal(providerCapabilitiesService.resolveDefaultLifecycleMode('dsh'), 'resident');
-
-  // A turn that still reaches the runtime facet refuses without a process.
-  await assert.rejects(
-    provider.runtime.run('dsh', {}, {} as never, {} as never),
-    (error: unknown) => (error as { code?: string }).code === 'DSH_RESIDENT_ONLY',
-  );
-  assert.equal(provider.runtime.abort('any-session'), false);
-});
+// Registry identity (facets, display name, lifecycle, capability flags and
+// the deliberately absent fork/rename facets) is asserted once for all
+// providers in `provider-runtime-contract.test.ts`.
 
 test('DSH_HOME follows the measured precedence and treats a blank env as unset', () => {
   const marker = '/tmp/dsh-explicit-home';

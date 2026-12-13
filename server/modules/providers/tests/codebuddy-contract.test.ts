@@ -21,7 +21,6 @@ import { fileURLToPath } from 'node:url';
 
 import {
   MEASURED_CODEBUDDY_VERSION,
-  assertMeasuredCodebuddyVersion,
   createFakeCodebuddySandbox,
   runFakeCodebuddy,
   spawnFakeCodebuddy,
@@ -660,26 +659,9 @@ test('fake codebuddy spawns under a temp HOME/PATH where `command -v codebuddy` 
   }
 });
 
-test('the version guard is readable and rejects 2.189.9 and an empty version', async () => {
-  const current = await createFakeCodebuddySandbox();
-  const older = await createFakeCodebuddySandbox({ version: '2.189.9' });
-  const empty = await createFakeCodebuddySandbox({ version: '' });
-  try {
-    assertMeasuredCodebuddyVersion(runFakeCodebuddy(current, ['--version']).stdout);
-    assert.equal(runFakeCodebuddy(current, ['--version']).stdout.trim(), MEASURED_CODEBUDDY_VERSION);
-
-    assert.throws(
-      () => assertMeasuredCodebuddyVersion(runFakeCodebuddy(older, ['--version']).stdout),
-      /unexpected codebuddy version "2\.189\.9": the contract was measured against 2\.190\.0/,
-    );
-    assert.throws(
-      () => assertMeasuredCodebuddyVersion(runFakeCodebuddy(empty, ['--version']).stdout),
-      /unexpected codebuddy version <empty>/,
-    );
-  } finally {
-    await Promise.all([current.dispose(), older.dispose(), empty.dispose()]);
-  }
-});
+// The version guard (measured accepted, drift refused) is asserted once for all
+// providers in `provider-runtime-contract.test.ts`; codebuddy-specific
+// measured protocol assertions remain below.
 
 test('the logged-out handshake claims loadSession:true but session/new is -32000 auth', async () => {
   const sandbox = await createFakeCodebuddySandbox();
