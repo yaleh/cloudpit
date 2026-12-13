@@ -56,15 +56,15 @@ Archguard fresh package graph shows `shared/` is the dominant dependency gravity
 
 ## Touches
 
-- shared/api/index.ts
-- shared/api/voiceConfig.ts
-- shared/api/chatDrafts.ts
-- shared/settings/index.ts
-- shared/settings/userSettings.ts
-- shared/settings/deviceSettings.ts
-- shared/types.ts
-- shared/utils.ts
-- shared/utils/classNames.ts
-- shared/ports/index.ts
-- shared/hooks/useSessionHosts.ts
+- src/shared/api/index.ts
+- src/shared/api/voiceConfig.ts
+- src/shared/api/chatDrafts.ts
+- src/shared/settings/index.ts
+- src/shared/settings/userSettings.ts
+- src/shared/settings/deviceSettings.ts
+- src/shared/types.ts
+- src/shared/utils.ts
+- src/shared/utils/classNames.ts
+- src/shared/ports/index.ts (new)
+- src/shared/hooks/useSessionHosts.ts
 - tasks/gap-shared-domain-boundary.md
