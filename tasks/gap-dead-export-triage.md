@@ -10,7 +10,8 @@ parent: null
 children: []
 extra:
   schema: execution
-depends_on: []
+depends_on:
+  - gap-frontend-controller-second-cut
 ---
 ## Proposal
 <!-- dedup-ref --> 2026-12-13 只读核对：`gap-dead-export-contraction-scan`（done）已交付只读扫描器与 2,133 候选基线（2,130 dead-export + 3 unreferenced-module）；`contraction-candidates-signal-inventory-and-design`（done）覆盖状态文件/闸/文档，不覆盖代码死导出。当前没有 open 任务做候选分诊；无重复。
@@ -20,7 +21,7 @@ depends_on: []
 范围：只做分诊与第一批删除；不自动批量删除；不改扫描器阈值；不删除公共 API/测试夹具/动态加载边界，除非 counterCheck 证明无消费者。
 
 ## Plan
-1. 抽 20 条 high-confidence 候选（electron legacy、重复 cockpit hook、旧 websocket writer、session-turn port 等），逐条人工核对并记录误报率与 counterCheck。
+1. 锁定 2,133 个候选的基线版本，从全部候选固定种子等概率无放回抽 20 个；记录种子、样本键与逐项消费者反查。报告误报数/20、未判定数及小样本局限。再按真实维护收益与证据强度选择删除批次。
 2. 选 10 条证据充分的候选形成第一清批次；删除前跑相关测试，删除后跑 typecheck + 受影响测试。
 3. 每删一条，从 `dead-exports-baseline.json` 移除对应键并记录；基线保持只降不升。
 4. 把分诊结论写入 `docs/analysis/dead-export-triage-2026-12.md`（候选、判断、证据、残余）。
