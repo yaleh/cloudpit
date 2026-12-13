@@ -24,12 +24,12 @@ extra:
 
 ## AC
 
-- [ ] `server/index.ts` 的第一条 import 是不可消除的副作用 import：`grep -nE "^import './load-env.js';$" server/index.ts` 命中第 3 行；`grep -n "DATA_ROOTS" server/index.ts` 无残留的值使用（或按实现删除该绑定）。
-- [ ] 新增判据用项目 TypeScript（`ts.transpileModule` 或 `ts.createProgram`，与 `server/tsconfig.json` 相同的 module 设置）转译 `server/index.ts`，断言 emit 产物的第一条 import 是 `./load-env.js`；把源码改回 `import { DATA_ROOTS } from './load-env.js'` 的内存副本必须红，逐字打印 emit 读数。
-- [ ] 新增子进程运行时判据：`HOME=<tmp>`、未设 `DATABASE_PATH`、`SERVER_PORT=<free>` 启动 `server/index.ts`，断言 `<tmp>/.cloudpit/auth.db` 被创建/打开，且 `GET /api/auth/status` 的 `needsSetup` 反映该临时库（全新 HOME 为 `true`）；断言后关闭进程并释放端口，读数含实际打开的数据库绝对路径。
-- [ ] `cloudpit-runtime-flip.test.ts` 的 `firstImport` pin 改为副作用形式（`import './load-env.js';`），不再用只读源码文本的 named-import 正则；该文件单文件运行 exit 0。
-- [ ] 定向判据全绿：`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/cloudpit-runtime-flip.test.ts` exit 0；`npm run typecheck` exit 0；`npm run lint` exit 0。
-- [ ] anti-drift：`node /home/yale/.claude/plugins/cache/quay/quay/0.35.0/scripts/dist/anti-drift-touches-check.js --task gap-server-bootstrap-import-elision --worktree <wt> --merge-target develop` → `ANTI-DRIFT OK`，`git diff --name-only` 只含本任务 Touches。
+- [x] `server/index.ts` 的第一条 import 是不可消除的副作用 import：`grep -nE "^import './load-env.js';$" server/index.ts` 命中第 3 行；`grep -n "DATA_ROOTS" server/index.ts` 无残留的值使用（或按实现删除该绑定）。
+- [x] 新增判据用项目 TypeScript（`ts.transpileModule` 或 `ts.createProgram`，与 `server/tsconfig.json` 相同的 module 设置）转译 `server/index.ts`，断言 emit 产物的第一条 import 是 `./load-env.js`；把源码改回 `import { DATA_ROOTS } from './load-env.js'` 的内存副本必须红，逐字打印 emit 读数。
+- [x] 新增子进程运行时判据：`HOME=<tmp>`、未设 `DATABASE_PATH`、`SERVER_PORT=<free>` 启动 `server/index.ts`，断言 `<tmp>/.cloudpit/auth.db` 被创建/打开，且 `GET /api/auth/status` 的 `needsSetup` 反映该临时库（全新 HOME 为 `true`）；断言后关闭进程并释放端口，读数含实际打开的数据库绝对路径。
+- [x] `cloudpit-runtime-flip.test.ts` 的 `firstImport` pin 改为副作用形式（`import './load-env.js';`），不再用只读源码文本的 named-import 正则；该文件单文件运行 exit 0。
+- [x] 定向判据全绿：`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/cloudpit-runtime-flip.test.ts` exit 0；`npm run typecheck` exit 0；`npm run lint` exit 0。
+- [x] anti-drift：`node /home/yale/.claude/plugins/cache/quay/quay/0.35.0/scripts/dist/anti-drift-touches-check.js --task gap-server-bootstrap-import-elision --worktree <wt> --merge-target develop` → `ANTI-DRIFT OK`，`git diff --name-only` 只含本任务 Touches。
 
 ## DoD
 
