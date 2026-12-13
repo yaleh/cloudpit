@@ -1,7 +1,7 @@
 ---
 id: architecture-empty-state-scope-causes
 title: 架构空状态作用域修正：以 hidden 读数说明当前视图为何为空，把 session 级 unresolved 降为次级说明
-status: todo
+status: ready
 labels:
   - defect
 parent: null
