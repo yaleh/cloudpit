@@ -54,3 +54,11 @@ extra:
 - src/modules/chat-session/hooks/useChatRealtimeHandlers.ts
 - src/modules/chat/tests/codebuddyEditResend.test.tsx
 - src/modules/chat/tests/editAsNewFallback.test.tsx
+
+## Blocker
+
+**2026-12-13T14:28:50.576Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: lineBudget <total> 312534→312537 — pinned 总行数只降不升 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=lint,server/shared/tests/architecture-ratchet.test.ts,lint,server/shared/tests/architecture-ratchet.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：b77f8067-2d00-4d27-900c-77d8792a177e
