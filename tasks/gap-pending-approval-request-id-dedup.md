@@ -42,15 +42,20 @@ CodeBuddy 发送一条实时待答请求后，Claude、Codex 和 DSH 都可从�
 
 - 命令：`bash scripts/with-memory-cap.sh playwright test e2e/ask-user-question-other-input.spec.ts --workers=1 --grep pending-approval` → `2 passed`，退出 0。
 - `pending-approval: a duplicate-id subscribe snapshot renders one card and submits once`：注入含重复 ID 的旧版 `chat_subscribed` 回包（第二条字段不同）后卡片数 = 1（保留首条 `First copy`）；`page.reload()` 重连后再次注入仍 = 1；提交后卡片数 = 0；实际发送的 `chat.permission-response` requestId = `['e2e-pending-approval-dup-1']`。
-- 客户端兜底 A/B：仅还原 `useChatRealtimeHandlers.ts` 到 HEAD 后同一场景失败（`toHaveCount(1)` 解析到 2 个元素）；修复后通过。
+- 客户端兜底 A/B：仅还原 `useChatRealtimeHandlers.ts` 到 HEAD 后同一场景失败（`toHaveCount(1)` 解析到 2 个元素）；修复后通过。去重实现最终放在 `pendingApprovalDedupe.ts`，hook 仍由该入口调用。
 - `pending-approval: identical questions with distinct ids render two cards and settle each id`：同题同选项、ID 不同的两条回包 → 卡片数 = 2，且首条卡片 y 坐标小于次条（保持回包顺序）；提交第一张后 = 1 且第二张仍可操作；提交第二张后 = 0；发送的 requestId 依次 = `['e2e-pending-approval-first', 'e2e-pending-approval-second']`。
 - 截图（`tmp/`，gitignored）：`tmp/pending-approval-dup-reconnect-one-card.png`、`tmp/pending-approval-dup-after-submit-zero-cards.png`、`tmp/pending-approval-distinct-ids-two-cards.png`、`tmp/pending-approval-distinct-ids-after-first.png`、`tmp/pending-approval-distinct-ids-after-second.png`。
 - UI 场景：`scripts/ui-scenarios/` 下没有待答审批场景（`cockpit-knowledge-application.json` 的 `pending` 是知识卡片状态，不是 permission approval），故本路径以 Playwright 回归为准。
+
+**结构调整与棘轮**
+
+- 服务端的按 ID 去重使原来的函数引用 `readers` 守卫变为冗余，已合并为一次按 ID 去重；文件保持 1284 行（oversize 基线）。前端去重移入 `pendingApprovalDedupe.ts`（28 行，基线外、<260），hook 保持 766 行。`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → 9 pass，lineBudget / oversize 均绿。
 
 ## Touches
 
 - `server/modules/providers/services/provider-runtime.service.ts`
 - `src/modules/chat-session/hooks/useChatRealtimeHandlers.ts`
+- `src/modules/chat-session/utils/session/pendingApprovalDedupe.ts`
 - `server/modules/providers/tests/codebuddy-permission-bridge.test.ts`
 - `e2e/ask-user-question-other-input.spec.ts`
 - `tasks/gap-pending-approval-request-id-dedup.md`
