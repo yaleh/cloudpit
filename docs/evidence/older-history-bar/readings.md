@@ -1,88 +1,63 @@
-# older-history bar — readings
+# older-history bar — visual readings
 
-Task: `gap-older-history-bar-unification`. Tree: this worktree, branch
-`task/gap-older-history-bar-unification` (cut from `develop`).
+Task: `gap-older-history-bar-visual-refinement`. Tree: this worktree, branch
+`task/gap-older-history-bar-visual-refinement` (cut from `develop`). This is a
+visual-only refinement of the component `gap-older-history-bar-unification`
+landed (`de59d24b2`); its behaviour contract is unchanged.
 
 ## What changed, in one line
 
-The transcript's three older-history surfaces (paginated row, legacy two-link
-row, transient 2.5 s blue pill) are one `OlderHistoryBar` fed by one pure
-selector, `selectOlderHistory`, over the SessionStore's own readings: state
-`loading | page | local | exhausted` on `data-older-history`, one vocabulary
-split (`Load earlier` / `Load all` vs `Show earlier` / `Show all`), and
-`shown <= total` clamped on every render.
+The centered gray sentence with blue underlined links became a quiet **History
+capsule**: a count chip (History icon, tabular `{shown} / {total}`, 3px progress
+track with `role="progressbar"`), a divider, an outlined primary pill with an
+`ArrowUp`, and a ghost secondary action — all design-token classes, so light and
+dark read from the same markup.
 
 ## AC commands and readings
 
 | AC | command | result |
 | --- | --- | --- |
-| P0 selector state table | `npx vitest run src/modules/chat/tests/olderHistoryBar.test.tsx` | 10 tests passed |
-| P0 single control | `grep -rn "data-older-history" src/modules/chat src/modules/chat-session` | production render point is `OlderHistoryBar.tsx` only (the other hits are that component's own doc/test selectors); `grep -rn "data-has-older-page" src e2e` → 0 |
-| P0 overlay unification | `grep -rn "loadAllOverlayAutoFade\|showLoadAllOverlay" src` | 0; `LoadAllMessagesOverlay.tsx` deleted, the 2.5 s fade gone with it |
-| P1 vocabulary | all 12 `chat.json` declare `showEarlier` / `showAll`; `grep -rn "showingLast\|scrollToLoad" src/modules/chat src/modules/i18n/locales` → 0; `grep -rn "[|] [|]" src/modules/chat` → only the two pre-existing markdown table cells in `src/modules/chat/tools/README.md` (identical on `develop`, untouched here) |
-| P2 second window | `grep -rn "visibleMessageCount\|INITIAL_VISIBLE_MESSAGES\|loadEarlierMessages" src` → 0; `grep -rn "slice(-visibleMessageCount)" src` → 0 |
-| P2 jump/live/trim regression | `npx vitest run src/modules/chat/tests/olderHistoryBar.test.tsx src/modules/chat/tests/sessionStoreWindow.test.ts src/modules/chat/tests/transcriptScrollOwnership.test.tsx src/modules/chat/tests/chatMessageLocate.test.tsx` | 6 files, 79 tests passed |
-| Criterion 2 (page + local) | `npx playwright test e2e/transcript-prefetch.spec.ts -g "one older history control"` | 1 passed |
-| Criterion 3 (AC-110 instrument) | `npx playwright test e2e/transcript-follow.spec.ts -g "AC-110"` | 1 passed |
-| Criterion 4 (realtime over total) | included in `olderHistoryBar.test.tsx` (355 client rows / 314 persisted) | passed: `shown` clamps to 314, never renders `355 of 314` |
-| Final gate: typecheck | `npm run typecheck` | exit 0 (client, server, scripts) |
-| Final gate: lint | `npm run lint` | exit 0 (warnings only, none in the changed files) |
-| Final gate: ratchet | `bash scripts/with-memory-cap.sh tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test server/shared/tests/architecture-ratchet.test.ts` | 6/6 pass; `ChatMessagesPane.tsx` 880 → 853, no baseline change |
-| Final gate: cycle budget | `… --test server/shared/tests/server-import-cycle-budget.test.ts` | 16/16 pass |
-| Final gate: prefetch spec | `npx playwright test e2e/transcript-prefetch.spec.ts` | 3 passed |
-| Final gate: follow spec | `npx playwright test e2e/transcript-follow.spec.ts` | 6 passed, 1 failed — see below |
-
-### The one red in the final gate is a pre-existing `develop` failure
-
-`a whole row arriving while pinned keeps the pane at the bottom` fails when the
-whole `transcript-follow.spec.ts` runs as one file (its first sampled frame is
-the 240 px placeholder, so the test's own premise `firstHeight > pane` is not
-met), and passes when run alone:
-
-- this tree: `-g "a whole row arriving while pinned"` → 1 passed;
-- a throwaway worktree at unmodified `develop` (`48198e7d2`):
-  `transcript-follow.spec.ts` → 6 passed, 1 failed with the byte-identical
-  reading `firstHeight: 240, firstPlaceholder: null, settledHeight: 1175 vs pane 496`;
-  the same test alone → 1 passed.
-
-That test belongs to the already-landed `gap-transcript-follow-whole-row-append-drift`
-criterion and is not touched by this task's diff. This task's own criteria on
-that file (AC-110's instrument migration) are green, and the failure is
-ordering/load-dependent on `develop` too, so it is recorded rather than
-weakened.
+| Unit structure and states | `npx vitest run src/modules/chat/tests/olderHistoryBar.test.tsx` | 10 passed; red baseline first: 4 failed on the old bar (missing `[data-older-history-count]` / `[data-older-history-progress]`) |
+| Progress clamp (355 held / 314 persisted) | same file | `[data-older-history-progress]` `aria-valuenow=314`, `aria-valuemax=314`; root `textContent` never contains `355 of 314`; `data-older-history-shown=314` |
+| Visual contract: no underline | `grep -n "underline" src/modules/chat/transcript/OlderHistoryBar.tsx` | 0 hits (exit 1) |
+| Visual contract: no gray tokens | `grep -nE "text-gray-\|border-gray-\|bg-gray-" src/modules/chat/transcript/OlderHistoryBar.tsx` | 0 hits (exit 1) |
+| Visual contract: capsule structure | `grep -n "data-older-history-count\|data-older-history-progress\|tabular-nums\|History\|ArrowUp" src/modules/chat/transcript/OlderHistoryBar.tsx` | count chip (82), progress (89), tabular reading (85), `History` icon (83), `ArrowUp` (153) |
+| Contract preservation | `grep -rn "data-older-history" src/modules/chat src/modules/chat-session` | production render point only in `OlderHistoryBar.tsx`; other hits are that component's own doc/test selectors |
+| Contract preservation | `grep -rn "data-has-older-page" src e2e` | 0 hits |
+| Contract preservation | `grep -rn "visibleMessageCount\|INITIAL_VISIBLE_MESSAGES\|loadEarlierMessages" src` | 0 hits |
+| Contract preservation | `grep -rn "showingLast" src/modules/chat src/modules/i18n/locales` | 0 hits |
+| E2E page/local | `npx playwright test e2e/transcript-prefetch.spec.ts -g "one older history control"` | 1 passed; regenerates `page.png` / `local.png` |
+| E2E dark/mobile | `npx playwright test e2e/transcript-prefetch.spec.ts -g "capsule dark and mobile"` | 1 passed; writes `capsule-page-dark.png` / `capsule-mobile.png` |
+| Gate: typecheck | `npm run typecheck` | exit 0 (client, server, scripts) |
+| Gate: lint | `npm run lint` | exit 0 (warnings only, none in the changed files) |
+| Gate: ratchet | `bash scripts/with-memory-cap.sh tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test server/shared/tests/architecture-ratchet.test.ts` | 9/9 pass; baseline unchanged |
+| Size | `wc -l src/modules/chat/transcript/OlderHistoryBar.tsx` | 165 lines (< 800) |
 
 ## Browser evidence (real Chromium against the isolated instance)
 
-- `docs/evidence/older-history-bar/page.png` — `data-older-history="page"`:
-  `Showing 20 of 4800 messages · Load earlier messages · Load all messages (4800)`
+- `docs/evidence/older-history-bar/page.png` — `data-older-history="page"`, 837×58:
+  count chip `20 / 4800` with the `History` icon and a 3px track, divider,
+  `↑ Load earlier messages`, ghost `Load all messages (4800)`.
 - `docs/evidence/older-history-bar/local.png` — after `Load all messages`,
-  `data-older-history="local"`: `All messages loaded`
-  `Showing 100 of 4800 messages · Show earlier messages · Show all messages`
+  `data-older-history="local"`, 837×58: green `✓ All messages loaded` chip,
+  count chip `100 / 4800`, `↑ Show earlier messages`, ghost `Show all messages`.
+- `docs/evidence/older-history-bar/capsule-page-dark.png` — same `page` controls
+  under `prefers-color-scheme: dark` (the spec also asserts the `<html>` element
+  carries the `dark` class), 837×58, token colours invert.
+- `docs/evidence/older-history-bar/capsule-mobile.png` — 390×844, `local` state
+  (after `Load all`; no server-side page remains, so the short pane cannot arm a
+  prefetch mid-shot), 358×93, a two-row `rounded-2xl` card: row 1 = `All messages
+  loaded` + `100 / 4800`, row 2 = `Show earlier messages` + `Show all messages`,
+  both labels whole (the spec asserts `scrollWidth - clientWidth <= 1`).
 
-The spec also reads the behaviours the shots cannot:
+The dark/mobile spec also reads the behaviours the shots cannot:
 
-- `Show earlier messages` issues **zero** `/messages` history requests
-  (recorder installed immediately before the press), so `local` widening is
-  rows already held;
-- `Show all messages` moves the marker to `exhausted` and leaves exactly one
-  `[data-older-history]` element with no buttons in it;
-- the legacy `Showing last N messages (M total)` row is absent throughout.
-
-## AC-110 e2e reading (migrated instrument)
-
-```
-AC-110 readings {"viewport":{"width":1440,"height":6000},"rowsBeforePrepend":20,"rowsAfterPrepend":24,
-"scrollHeightBefore":5776,"scrollHeightAfterPrepend":6632,"paneClientHeight":5776,
-"restoreWrite":[699],"gapAfterRestorePx":182,"scrollTopAfterRestore":674,"offset0Px":458,
-"samples":11,"offsets":[458,…],"scrollTops":[674,…],"gaps":[302,…],"driftPx":0,
-"scrollTopRisePx":0,"smallestGapPx":302,"scrollWritesInWindow":[0],"downwardWritesInWindow":0}
-```
-
-`readFixture` now reads `[data-older-history]` (state string) instead of the
-retired `data-has-older-page` boolean, so the first page reads `page` and the
-post-prepend pane reads `exhausted` — a reading that no longer depends on
-button copy or locale.
+- exactly one `[data-older-history]` marker;
+- both button names visible in dark and in the 390px viewport;
+- the phone capsule's computed `flex-direction` is `column`, the check/count row
+  spans the card, and the two actions share the same baseline (one row);
+- the dark colour scheme actually applies (`document.documentElement` has `dark`).
 
 ## ADR-007 dark axis
 
-L_G server-import-cycle-budget: cycles=0, files=819, staticFileEdges=3282, unresolvedInternalBudget=17
+该轴仍暗,理由:本任务只重写 OlderHistoryBar 的视觉层并补测试/截图，不新增模块目录、不新增跨包导入边，目录级 SCC 读数不变。
