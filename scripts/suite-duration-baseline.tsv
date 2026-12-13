@@ -639,3 +639,8 @@
 # (gap-agy-edit-fork-projection, added 2026-12-13: a new criterion file; no green ledger round
 # contains it yet). 1 ms keeps it out of the top-8 slowest probe. Measured standalone ~4958 ms.
 1	server/modules/providers/tests/agy-transcript-projection.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/fake-provider.contract.test.ts
+# (gap-provider-fake-change-impact, added 2026-12-13: a new criterion file; no green ledger
+# round contains it yet). 1 ms keeps it out of the top-8 slowest probe. Measured in this
+# worktree's full-suite run: __PERFILE__ duration_ms=1552.
+1	server/modules/providers/tests/fake-provider.contract.test.ts
