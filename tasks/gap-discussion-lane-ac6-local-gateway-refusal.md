@@ -76,3 +76,11 @@ goal_ac: AC-474
 - docs/evidence/discussion-lane-candidate.json (new)
 - docs/evidence/discussion-lane-candidate.md (new)
 - tasks/gap-discussion-lane-ac6-local-gateway-refusal.md
+
+## Blocker
+
+**2026-12-13T16:11:36.511Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：AC 未全勾（checked 4/7，剩余未勾 3）——续做只需验证并勾选 AC
+- run_id：wk-prod-anchor
+- session_id：dd36671f-a33b-4e6b-ad5c-2082feb9342b
