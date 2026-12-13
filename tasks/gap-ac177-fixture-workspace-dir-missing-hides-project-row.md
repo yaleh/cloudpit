@@ -40,18 +40,18 @@ Error: the project row for resident-ui-layout-workspace never rendered, so this 
 **修法（把已成立的兄弟修法回灌，不发明新机制）**：
 
 1. 在 AC-177 describe 的 `beforeAll` 里、`workspace` 赋值之后且 `armScenario` 之前，加 `mkdirSync(workspace, { recursive: true })`，并加一行机械读数 `console.log('resident-ui-layout.workspace.exists=' + existsSync(workspace))`，注释逐字说明 `armScenario` 不建目录、`d5c2fae0c` 后 dirMissing 行只出现在默认折叠组。与 `:1512-1524` 的 AC-178 修法逐字对齐。
-2. 然后跑完整判据。若在项目行出现后还有后续读数红（例如 session-address 统一 `073b477e8`/`f7f081a0f` 之后的地址 / peerName 断言），在本任务内修到绿，**不得削弱任何一条读数**：窄视口 `hit.isClose=true`、`panel.inPane=false`、`notice.present=false`、`hitInComposer=false`；注入假形态后 `covered.isClose=false` 且 `covered.hit` 含 `data-e2e-falsifier="cover"`；移除后 `uncovered.isClose=true`；1440x900 正控制 `hit.isClose=true`；真实点击后 `host.state.after=closed`、`closeReason.after=user`、`liveHost.after=absent`。
+2. 然后跑完整判据。若在项目行出现后还有后续读数红（例如 session-address 统一 `073b477e8`/`f7f081a0f` 之后的地址 / peerName 断言），在本任务内修到绿，**不得削弱任何一条读数**：窄视口 `hit.isClose=true`、`panel.inPane=false`、`notice.present=false`、`hitInComposer=false`；注入假形态后 `covered.isClose=false` 且 `covered.hit` 含 `data-e2e-falsifier=\"cover\"`；移除后 `uncovered.isClose=true`；1440x900 正控制 `hit.isClose=true`；真实点击后 `host.state.after=closed`、`closeReason.after=user`、`liveHost.after=absent`。
 3. 若后续红确实需要改产品源码，先用 `task_write` 把该文件补进 `## Touches` 再动它，避免 anti-drift 判越界。
 
 ## AC
 
-- [ ] `grep -n 'mkdirSync(workspace, { recursive: true })' e2e/resident-ui-layout.spec.ts` 命中，且其行号小于同一 `beforeAll` 里 AC-177 的 `armScenario` 调用行号（机械比较，不是肉眼判断）。
-- [ ] `npx playwright test e2e/resident-ui-layout.spec.ts -g "close is reachable"` exit 0，且整次调用 wall clock 仍满足 spec 自己的 `< 55_000` 断言。
-- [ ] 该次运行 stdout 的窄视口读数逐字包含 `viewport=780x493`、`hit.isClose=true`、`panel.inPane=false`、`notice.present=false`、`hitInComposer=false`。
-- [ ] 同次运行 stdout 的假形态读数逐字包含 `falsifier.hit.isClose=false`，且 `falsifier.hit.element=` 的取值含 `data-e2e-falsifier="cover"`；移除后 `uncovered.isClose=true`。
-- [ ] 同次运行 stdout 的正控制读数逐字包含 `viewport=1440x900` 且 `hit.isClose=true`。
-- [ ] 同次运行 stdout 的关闭回读逐字包含 `host.state.after=closed`、`closeReason.after=user`、`liveHost.after=absent`，且 `close.request=` 为 2xx。
-- [ ] 机械读数 `resident-ui-layout.workspace.exists=true` 出现在 arm 之前的日志里。
+- [x] `grep -n 'mkdirSync(workspace, { recursive: true })' e2e/resident-ui-layout.spec.ts` 命中，且其行号小于同一 `beforeAll` 里 AC-177 的 `armScenario` 调用行号（机械比较，不是肉眼判断）。
+- [x] `npx playwright test e2e/resident-ui-layout.spec.ts -g "close is reachable"` exit 0，且整次调用 wall clock 仍满足 spec 自己的 `< 55_000` 断言。
+- [x] 该次运行 stdout 的窄视口读数逐字包含 `viewport=780x493`、`hit.isClose=true`、`panel.inPane=false`、`notice.present=false`、`hitInComposer=false`。
+- [x] 同次运行 stdout 的假形态读数逐字包含 `falsifier.hit.isClose=false`，且 `falsifier.hit.element=` 的取值含 `data-e2e-falsifier=\"cover\"`；移除后 `uncovered.isClose=true`。
+- [x] 同次运行 stdout 的正控制读数逐字包含 `viewport=1440x900` 且 `hit.isClose=true`。
+- [x] 同次运行 stdout 的关闭回读逐字包含 `host.state.after=closed`、`closeReason.after=user`、`liveHost.after=absent`，且 `close.request=` 为 2xx。
+- [x] 机械读数 `resident-ui-layout.workspace.exists=true` 出现在 arm 之前的日志里。
 
 ## DoD
 
@@ -64,3 +64,13 @@ Error: the project row for resident-ui-layout-workspace never rendered, so this 
 
 - e2e/resident-ui-layout.spec.ts
 - tasks/gap-ac177-fixture-workspace-dir-missing-hides-project-row.md
+
+## 验证记录
+
+判据（本任务工作树，2026-12-13）：`npx playwright test e2e/resident-ui-layout.spec.ts -g "close is reachable"` → exit 0，`1 passed (15.8s)`；spec 自读 `elapsed=16006ms`（< 55_000）。
+
+- 失败轮（修复前）：`quay-e2e-wVd5sh` 的 `test-results/resident-ui-layout-residen-2769e-port-and-closes-the-process/error-context.md` 逐字 `the project row for resident-ui-layout-workspace never rendered`；该 run 目录下不存在 `resident-ui-layout-workspace/`。
+- 通过轮（修复后）：`quay-e2e-DvFVeP`。arm 之前 stdout 逐字 `resident-ui-layout.workspace.exists=true`；窄视口 `viewport=780x493 hit.element=button data-resident-close="true" hit.isClose=true`、`notice.present=false panel.inPane=false`、`hit.inComposer=false`；假形态 `falsifier.hit.element=div data-e2e-falsifier="cover" falsifier.hit.isClose=false`、移除后 `uncovered.isClose=true`；正控制 `viewport=1440x900 hit.element=button data-resident-close="true" hit.isClose=true`；关闭回读 `close.request=200 host.state.after=closed closeReason.after=user liveHost.after=absent`。
+- 机械顺序：`mkdirSync(workspace, { recursive: true })` 在 `e2e/resident-ui-layout.spec.ts:1259`，AC-177 `beforeAll` 的 `armScenario(api, workspace, SCENARIO)` 在 `:1272`。
+
+该轴仍暗,理由:仅 e2e 夹具目录修复，无生产架构/循环依赖面变化，L_D/L_G 不适用。
