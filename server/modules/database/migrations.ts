@@ -4,6 +4,7 @@ import { Database } from 'better-sqlite3';
 
 import { isSelfAssignedSessionName, stripSelfAssignedSuffix } from '@/modules/database/repositories/sessions/sessions.db.js';
 import { cleanDshResidentOnlySessions } from '@/modules/database/repositories/sessions/dsh-session-hygiene.js';
+import { SESSION_TURN_SUPERSESSIONS_TABLE_SCHEMA_SQL } from '@/modules/database/repositories/sessions/session-turn-supersessions.db.js';
 import {
   ACCESS_TOKENS_TABLE_SCHEMA_SQL,
   APP_CONFIG_TABLE_SCHEMA_SQL,
@@ -33,7 +34,6 @@ import {
   UI_LAST_OPENED_TABLE_SCHEMA_SQL,
   VOICE_USER_IDENTIFIERS_TABLE_SCHEMA_SQL,
 } from '@/modules/database/schema.js';
-
 const SQLITE_UUID_SQL = `
 lower(hex(randomblob(4))) || '-' ||
 lower(hex(randomblob(2))) || '-' ||
@@ -665,6 +665,21 @@ const addProjectSessionFilterColumn = (db: Database): void => {
   ensureColumns(db, 'projects', [['session_filter', 'TEXT DEFAULT NULL']]);
 };
 
+/**
+ * Adds the cleanup center's manual-hide flag.
+ *
+ * `hidden_by_user` is deliberately separate from `isArchived`: archiving is a
+ * reversible view the synchronizer may reactivate when a transcript reappears,
+ * while a user's "hide this temporary project" decision must survive every
+ * rescan. Idempotent through `ensureColumns`, so a second startup is a no-op.
+ */
+const addProjectHiddenColumns = (db: Database): void => {
+  ensureColumns(db, 'projects', [
+    ['hidden_by_user', 'BOOLEAN DEFAULT 0'],
+    ['hidden_at', 'DATETIME DEFAULT NULL'],
+  ]);
+};
+
 const addForkedFromSessionIdColumn = (db: Database): void => {
   ensureColumns(db, 'sessions', [['forked_from_session_id', 'TEXT']]);
 };
@@ -1285,9 +1300,9 @@ export const runMigrations = (db: Database) => {
     // `session_edit_fork_sources` table holds one row per app session, written
     // in the same transaction that replaces the provider binding;
     // `CREATE TABLE IF NOT EXISTS` makes a second startup a no-op and an
-    // install that predates the fork gains the table in place.
-    db.exec(SESSION_EDIT_FORK_SOURCES_TABLE_SCHEMA_SQL);
-
+    // install that predates the fork gains the table in place. The explicit-intent
+    // supersession ledger is created beside it (a missing table reads as "no supersession").
+    db.exec(SESSION_EDIT_FORK_SOURCES_TABLE_SCHEMA_SQL); db.exec(SESSION_TURN_SUPERSESSIONS_TABLE_SCHEMA_SQL);
     // The U-source lexicon (gap-voice-user-identifier-index-import). Owned by no
     // other table — it keys off a project path, not a `projects` row — so it has
     // no place among the ordered rebuilds below and is created here beside the
@@ -1308,6 +1323,7 @@ export const runMigrations = (db: Database) => {
     db.exec(PROJECTS_TABLE_SCHEMA_SQL);
     rebuildProjectsTableWithPrimaryKeySchema(db);
     addProjectSessionFilterColumn(db);
+    addProjectHiddenColumns(db);
 
     migrateLegacyWorkspaceTableIntoProjects(db);
     rebuildSessionsTableWithProjectSchema(db);

@@ -1037,6 +1037,47 @@ router.post(
   }),
 );
 
+/**
+ * Freezes the Conversations facet into a server-side selection token. The
+ * browser sends the facet it is showing, never "the 40 rows I loaded".
+ */
+router.post(
+  '/sessions/selection',
+  asyncHandler(async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const result = sessionsService.createSessionSelection(
+      {
+        untitled: body.untitled === true,
+        ephemeralProjects: body.ephemeralProjects === true,
+        olderThanDays: typeof body.olderThanDays === 'number' ? body.olderThanDays : undefined,
+        provider: typeof body.provider === 'string' ? body.provider : null,
+        projectId: typeof body.projectId === 'string' ? body.projectId : null,
+      },
+      authenticatedUserId(req) ?? undefined,
+    );
+    res.json(createApiSuccessResponse(result));
+  }),
+);
+
+router.post(
+  '/sessions/bulk',
+  asyncHandler(async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const result = await sessionsService.bulkMaintainSessions(
+      {
+        selectionToken: typeof body.selectionToken === 'string' ? body.selectionToken : undefined,
+        sessionIds: Array.isArray(body.sessionIds)
+          ? body.sessionIds.filter((entry): entry is string => typeof entry === 'string')
+          : undefined,
+        action: body.action === 'delete' ? 'delete' : 'archive',
+        deletedFromDisk: body.deletedFromDisk !== false,
+      },
+      authenticatedUserId(req) ?? undefined,
+    );
+    res.json(createApiSuccessResponse(result));
+  }),
+);
+
 router.get(
   '/sessions/running',
   asyncHandler(async (req: Request, res: Response) => {

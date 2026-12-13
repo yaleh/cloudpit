@@ -1,12 +1,19 @@
 import type { IProviderModels } from '@/shared/interfaces.js';
 import {
+  buildConfiguredModelOptions,
+  buildRuntimeModelOptions,
+  type CodebuddyAvailableModel,
+} from '@/modules/providers/list/codebuddy/codebuddy-model-options.js';
+import {
+  CodebuddyCatalogProbePolicy,
+  type CodebuddyCatalogProbe,
+} from '@/modules/providers/list/codebuddy/codebuddy-catalog-probe-policy.js';
+import {
   readCodebuddyModelsPort,
   type CodebuddyModelsCatalogReading,
 } from '@/shared/ports/codebuddy-models.port.js';
 import type {
-  AnyRecord,
   ProviderCurrentActiveModel,
-  ProviderModelOption,
   ProviderModelsDefinition,
 } from '@/shared/types.js';
 import { readObjectRecord, readOptionalString } from '@/shared/utils.js';
@@ -22,29 +29,19 @@ import { readObjectRecord, readOptionalString } from '@/shared/utils.js';
  */
 export const CODEBUDDY_DEFAULT_MODEL = 'hy4std';
 
-export type CodebuddyAvailableModel = {
-  modelId: string;
-  name: string;
-  description?: string;
-  /** The per-model `_meta` block (`maxInputTokens`, `effortOptions`, `credits`, …). */
-  meta?: AnyRecord;
-};
-
-const readEffortOptions = (meta: AnyRecord | undefined): string[] => {
-  if (!meta) {
-    return [];
-  }
-  const effortOptions = meta.effortOptions;
-  return Array.isArray(effortOptions)
-    ? effortOptions.filter((value): value is string => typeof value === 'string' && value.trim() !== '')
-    : [];
-};
-
-const readContextWindow = (meta: AnyRecord | undefined): number | undefined => {
-  const maxInputTokens = meta?.maxInputTokens;
-  return typeof maxInputTokens === 'number' && Number.isFinite(maxInputTokens)
-    ? maxInputTokens
-    : undefined;
+/**
+ * The probe's timing policy (single-flight, TTL, backoff) lives in
+ * `codebuddy-catalog-probe-policy.ts`; these options are forwarded to it.
+ */
+export type CodebuddyProviderModelsOptions = {
+  /** Injectable clock, so the probe's TTL/backoff can be driven by a criterion. */
+  now?: () => number;
+  /** How long a successful probe is considered fresh. */
+  probeTtlMs?: number;
+  /** How long a failed probe suppresses the automatic cold-read retry. */
+  probeFailureBackoffMs?: number;
+  /** The floor between two probes, including an explicit user refresh. */
+  probeMinIntervalMs?: number;
 };
 
 /**
@@ -59,6 +56,12 @@ const readContextWindow = (meta: AnyRecord | undefined): number | undefined => {
  * values, so an empty list made `model:"hy4std"` a 400 while the runtime was
  * merely not asked yet). The recorded runtime list replaces that row as soon as
  * it exists.
+ *
+ * A cold process can now DISCOVER that list without waiting for a user turn:
+ * `refreshCatalog()` runs the injected one-shot ACP probe (single-flight, TTL,
+ * failure backoff), and the first cold `getSupportedModels` starts it in the
+ * background. The probe lives under `host/`; this facet only owns its policy,
+ * so a unit test that does not install a probe never spawns a CLI.
  *
  * There is intentionally no user-defined model write path THROUGH THIS FACET: §6
  * measured `supportsCustomModels:false` because the generic model library's rows
@@ -80,6 +83,43 @@ export class CodebuddyProviderModels implements IProviderModels {
 
   /** The last configured-model reading, cached by the file's content version. */
   private configuredReading: CodebuddyModelsCatalogReading | null = null;
+
+  /**
+   * The live discovery policy. It has no probe installed unless a server entry
+   * wired one, which is what keeps this facet side-effect free in unit tests.
+   */
+  private readonly catalogProbePolicy: CodebuddyCatalogProbePolicy;
+
+  constructor(options: CodebuddyProviderModelsOptions = {}) {
+    this.catalogProbePolicy = new CodebuddyCatalogProbePolicy({
+      ...options,
+      recordedCount: () => this.availableModels.length,
+      record: (models) => this.recordAvailableModels(models, 'catalog-probe'),
+    });
+  }
+
+  /**
+   * Installs the live discovery seam. Called by the process that knows the
+   * CodeBuddy launch environment (the server entry point), never by the facet
+   * itself: the facet must not spawn a CLI from a unit test.
+   */
+  setCatalogProbe(probe: CodebuddyCatalogProbe): void {
+    this.catalogProbePolicy.setProbe(probe);
+  }
+
+  /**
+   * A bounded, single-flight discovery read.
+   *
+   * Triggered by every existing refresh path (`?refresh=1` from picker open,
+   * provider switch, the manual button) and by the first cold catalog read.
+   * `reason === 'user-refresh'` bypasses the success TTL and the failure
+   * backoff, but never the minimum interval; a cold-read warm respects all
+   * three. A failed probe keeps the previously recorded catalog untouched —
+   * clearing it would turn a transient CLI failure into "only Hy4".
+   */
+  async refreshCatalog(_profileId?: string, reason: string = 'unknown'): Promise<void> {
+    await this.catalogProbePolicy.refresh(reason);
+  }
 
   /**
    * Records the `session/new` `models` object (or the `availableModels` array
@@ -130,6 +170,9 @@ export class CodebuddyProviderModels implements IProviderModels {
     this.availableModels = [];
     this.currentModelId = CODEBUDDY_DEFAULT_MODEL;
     this.configuredReading = null;
+    // A cleared catalog may be warmed again immediately; an in-flight probe is
+    // left alone (it will replace the empty list if it answers).
+    this.catalogProbePolicy.reset();
   }
 
   /**
@@ -162,47 +205,24 @@ export class CodebuddyProviderModels implements IProviderModels {
   }
 
   async getSupportedModels(): Promise<ProviderModelsDefinition> {
+    // The first read of a cold process starts the live discovery in the
+    // background; this response still carries the measured fallback so the page
+    // paints immediately. Opening the picker issues `?refresh=1`, which awaits
+    // the same single-flight probe and returns the full catalog.
+    this.catalogProbePolicy.warm();
     // The measured runtime catalog when one has been recorded; otherwise the
     // ONE measured default row. The fallback is not a second catalog: it names
     // exactly the model the composer already shows before the first turn, so
     // the gateway can select it. A recorded list replaces it whole.
-    const runtimeOptions: ProviderModelOption[] = this.availableModels.map((model) => {
-      const effortValues = readEffortOptions(model.meta);
-      return {
-        value: model.modelId,
-        label: model.name,
-        ...(model.description ? { description: model.description } : {}),
-        ...(readContextWindow(model.meta) !== undefined
-          ? { contextWindow: readContextWindow(model.meta) }
-          : {}),
-        ...(effortValues.length > 0
-          ? { effort: { values: effortValues.map((value) => ({ value })) } }
-          : {}),
-      };
-    });
-
+    const runtimeOptions = buildRuntimeModelOptions(this.availableModels);
     // The user-level `models.json` entries, offered at cold start and deduped
-    // against the runtime list. The runtime advertises a configured entry as
-    // `custom-<vendor>:<id>`; the facet MINTS that same form, because the resident
-    // driver only forwards a `session/set_model` whose id is on the live advertised
-    // catalog. A raw id would be refused and the turn would fall back silently.
-    const configuredId = (model: { id: string; vendor?: string | null }): string =>
-      model.vendor ? `custom-${model.vendor}:${model.id}` : model.id;
-    const runtimeIds = new Set(this.availableModels.map((model) => model.modelId));
-    const configuredOptions: ProviderModelOption[] = this.readConfiguredModels().models
-      .filter((model) => !runtimeIds.has(configuredId(model)))
-      .filter((model) => !runtimeIds.has(model.id))
-      .filter((model) => ![...runtimeIds].some((runtimeId) => runtimeId.endsWith(`:${model.id}`)))
-      .filter((model) => model.url.trim() !== '')
-      .map((model) => ({
-        value: configuredId(model),
-        label: model.name.trim() === '' ? model.id : model.name,
-        description: `Custom model from CodeBuddy models.json (${model.id} → ${model.url})`,
-        isCustom: true,
-        ...(model.maxInputTokens !== undefined ? { contextWindow: model.maxInputTokens } : {}),
-      }));
+    // against the runtime list (the builder mints `custom-<vendor>:<id>`).
+    const configuredOptions = buildConfiguredModelOptions(
+      this.readConfiguredModels(),
+      this.availableModels,
+    );
 
-    const options: ProviderModelOption[] = this.availableModels.length > 0
+    const options = this.availableModels.length > 0
       ? [...runtimeOptions, ...configuredOptions]
       : [{
           value: CODEBUDDY_DEFAULT_MODEL,

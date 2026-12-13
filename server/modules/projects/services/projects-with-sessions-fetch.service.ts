@@ -5,7 +5,7 @@ import { hasArchguardCache } from '@/modules/architecture/index.js';
 import { projectsDb, sessionsDb } from '@/modules/database/index.js';
 import { quayService } from '@/modules/quay/index.js';
 import { readProjectsSessionFetchPort } from '@/shared/ports/projects-session-fetch.port.js';
-import { AppError } from '@/shared/utils.js';
+import { AppError, classifyEphemeralProjectPath, type EphemeralProjectKind } from '@/shared/utils.js';
 import {
   compileSessionFilter,
   compileStoredSessionFilter,
@@ -52,6 +52,10 @@ export type ProjectListItem = {
    * pure path check, never a parse — and gates the architecture tab.
    */
   hasArchguardCache: boolean;
+  /** Which throw-away location this path names, or null for a real project. */
+  ephemeralKind: EphemeralProjectKind | null;
+  /** True when the project directory no longer exists on disk. */
+  dirMissing: boolean;
   sessions: SessionSummary[];
   sessionMeta: {
     hasMore: boolean;
@@ -121,6 +125,25 @@ const SESSION_FILTER_PREVIEW_SAMPLE_SIZE = 5;
 
 const DEFAULT_PROJECT_SESSIONS_PAGE_SIZE = 20;
 const MAX_PROJECT_SESSIONS_PAGE_SIZE = 200;
+
+/**
+ * One stat per project path, bounded so 1,285 rows do not open as many fds at
+ * once. A non-directory or a vanished path reads as missing-on-disk.
+ */
+async function readProjectDirectoryExistence(projectPaths: string[]): Promise<Map<string, boolean>> {
+  const missing = new Map<string, boolean>();
+  const uniquePaths = [...new Set(projectPaths)];
+  for (let index = 0; index < uniquePaths.length; index += 64) {
+    await Promise.all(uniquePaths.slice(index, index + 64).map(async (projectPath) => {
+      try {
+        missing.set(projectPath, !(await fs.stat(projectPath)).isDirectory());
+      } catch {
+        missing.set(projectPath, true);
+      }
+    }));
+  }
+  return missing;
+}
 
 /**
  * Generate better display name from path.
@@ -280,6 +303,7 @@ export async function getProjectsWithSessions(
     session_filter?: string | null;
   }>;
   const totalProjects = projectRows.length;
+  const dirMissingByPath = await readProjectDirectoryExistence(projectRows.map((row) => row.project_path));
   const projects: ProjectListItem[] = [];
   let processedProjects = 0;
 
@@ -319,6 +343,8 @@ export async function getProjectsWithSessions(
       isStarred: Boolean(row.isStarred),
       hasQuayConfig: quayService.detectQuayConfig(projectPath),
       hasArchguardCache: hasArchguardCache(projectPath),
+      ephemeralKind: classifyEphemeralProjectPath(projectPath),
+      dirMissing: dirMissingByPath.get(projectPath) ?? true,
       sessions: sessionsPage.sessions,
       sessionMeta: {
         hasMore: sessionsPage.hasMore,
@@ -357,6 +383,7 @@ export async function getArchivedProjectsWithSessions(
     isStarred?: number;
   }>;
 
+  const dirMissingByPath = await readProjectDirectoryExistence(projectRows.map((row) => row.project_path));
   const archivedProjects: ArchivedProjectListItem[] = [];
 
   for (const row of projectRows) {
@@ -375,6 +402,8 @@ export async function getArchivedProjectsWithSessions(
       isStarred: Boolean(row.isStarred),
       hasQuayConfig: quayService.detectQuayConfig(row.project_path),
       hasArchguardCache: hasArchguardCache(row.project_path),
+      ephemeralKind: classifyEphemeralProjectPath(row.project_path),
+      dirMissing: dirMissingByPath.get(row.project_path) ?? true,
       isArchived: true,
       sessions: sessionsPage.sessions,
       sessionMeta: {

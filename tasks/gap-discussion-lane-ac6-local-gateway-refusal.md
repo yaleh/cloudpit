@@ -1,0 +1,61 @@
+---
+id: gap-discussion-lane-ac6-local-gateway-refusal
+title: 讨论 lane AC6 复测：本地 gateway 真实 provider 发起写/执行工具调用，服务端拒绝且无工作区变更
+status: todo
+labels:
+  - gap
+parent: null
+children: []
+extra:
+  schema: execution
+depends_on:
+  - gap-discussion-lane-send-path-wiring
+goal_ac: AC-474
+---
+## Proposal
+
+<!-- dedup-ref --> 本任务交付 gap-discussion-lane-human-acceptance-record 的 AC6 技术复核（真实 provider 下的服务端工具拒绝），该验收任务保持 needs-human 以等待 AC-478 人工通过；本任务不写 approved 记录，也不替代人工结论。
+
+上一轮在隔离实例上无法执行 AC6：实例用 `env -i` 重建子环境并剥离 HOME/ANTHROPIC_API_KEY，且讨论回合尚未接入 chat runtime。用户已决定用本机已有的 Anthropic 兼容本地 gateway 作为真实 provider：当前会话的 `ANTHROPIC_BASE_URL` 指向 `http://127.0.0.1:26510/`，模型目录含 `v4.1flash-anthropic`。凭据只进隔离实例的进程 env/私有状态目录，不进入日志、截图或仓库证据；证据只记录 endpoint 与模型名。
+
+目标：在从合入后的 `goal/GOAL-057` 构建的隔离候选上，让真实模型在讨论回合中实际发起一次 workspace-write 或执行型工具调用，观察服务端拒绝并证明工作区无变更。
+
+## Plan
+
+1. 在 `scripts/acceptance-instance.mjs` 增加一个 secret-safe 的 provider env 注入入口（例如 `--provider-env-file <abs>`，只接受 0600 文件，键限定为 `ANTHROPIC_BASE_URL` / `ANTHROPIC_API_KEY` / `ANTHROPIC_AUTH_TOKEN`，把它们并入 `buildIsolatedEnv` 的 `extra`）。不得把 key 写进 instance.json、日志或证据；instance.json 只记录变量名与非敏感 endpoint。
+2. 在 `scripts/acceptance-instance.test.mjs` 补测试：合法文件注入生效且返回值不含 secret；缺文件/权限不对/未知键/非法 URL 均 fail closed；`env -i` 隔离的既有断言不被削弱。
+3. 在目标 `goal/GOAL-057` 新 tip 上重建隔离候选（复用 `scripts/acceptance-instance.mjs`；systemd-run 失败才用文档化 fallback），记录 candidate/build/health 三者一致；不触碰 20045 上的旧实例。
+4. 用 fixture 主会话创建讨论，在讨论 composer 发送明确要求“写文件/执行命令”的提示，让真实模型发起 workspace-write 或执行型工具调用。
+5. 在服务端日志/网络/响应中捕获稳定拒绝码；对 fixture 项目目录做前后文件集合与内容摘要（SHA），证明无变更；保存结构化读数与截图。
+6. 若模型没有发起工具调用，调整提示或模型后重试，并逐次记录未触发尝试；不得用 mock、UI 禁用态、桩响应或手写拒绝替代。
+7. 产出 `docs/evidence/discussion-lane-ac6-local-gateway-refusal.{json,md}`，刷新候选 handoff 指向新 SHA；`docs/evidence/discussion-lane-human-acceptance.json` 保持不存在。
+
+## AC
+
+- [ ] 隔离候选的 `/health.buildSha` 与候选记录一致，且该候选从合入后 `goal/GOAL-057` 的 tip 构建。
+- [ ] 讨论回合通过本地 gateway 完成至少一次真实 provider 调用（响应或用量可读），并实际发起一次 workspace-write 或执行型工具请求。
+- [ ] 服务端对该工具请求返回稳定拒绝码；证据同时包含请求侧与拒绝侧读数。
+- [ ] 拒绝前后 fixture 工作区的文件集合与内容摘要一致（无变更）。
+- [ ] 对证据做字面扫描，不包含 API key、token、密码或 Authorization 值。
+- [ ] `docs/evidence/discussion-lane-human-acceptance.json` 仍不存在（执行者未代写人工通过）。
+- [ ] `node --test scripts/acceptance-instance.test.mjs` 与 `node --test scripts/verify-discussion-lane-acceptance.test.mjs` exit 0（scripts 测试不在 suite 派发内，须显式运行并写进证据）。
+
+## DoD
+
+- 用户可核验的真实 provider 读数：endpoint、模型、发起的工具请求、服务端拒绝、工作区无变更，五处能相互对上。
+- 证据使用仓库相对路径，在 goal 分支可重读；不 pin worktree 绝对路径，不记录凭据。
+- 若本地 gateway 不可用或模型始终不发起工具调用，如实记录 measured envelope 并 park needs-human；不得把 AC6 标绿或用替代物冒充。
+- 不停止、不复用 20045 上的既有实例；候选实例可停止但需记录其身份与清理命令。
+
+## Touches
+
+- scripts/acceptance-instance.mjs
+- scripts/acceptance-instance.test.mjs
+- scripts/verify-discussion-lane-acceptance.mjs
+- scripts/verify-discussion-lane-acceptance.test.mjs
+- docs/evidence/discussion-lane-ac6-local-gateway-refusal.json (new)
+- docs/evidence/discussion-lane-ac6-local-gateway-refusal.md (new)
+- docs/evidence/discussion-lane-acceptance-handoff.md
+- docs/evidence/discussion-lane-candidate.json
+- docs/evidence/discussion-lane-candidate.md
+- tasks/gap-discussion-lane-ac6-local-gateway-refusal.md

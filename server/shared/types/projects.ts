@@ -13,6 +13,10 @@ export type ProjectRepositoryRow = {
   custom_project_name: string | null;
   isStarred: number;
   isArchived: number;
+  /** 0/1: the user hid this project in the cleanup center; sync must not flip it. */
+  hidden_by_user?: number;
+  /** UTC instant of the hide, or NULL when never hidden. */
+  hidden_at?: string | null;
   session_filter?: string | null;
 };
 

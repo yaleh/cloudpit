@@ -4,6 +4,7 @@ import type { SidebarProjectListProps } from '@/shared/types';
 import { getPageTitle } from '@/shared/utils';
 import SidebarProjectItem from '@/modules/sidebar/projects/SidebarProjectItem';
 import SidebarProjectsState from '@/modules/sidebar/projects/SidebarProjectsState';
+import TemporaryProjectsGroup, { type ProjectMaintenanceInfo } from '@/modules/sidebar/projects/TemporaryProjectsGroup';
 
 
 /** Last path segment, for the "display name is not the folder name" disambiguation test. */
@@ -60,8 +61,19 @@ export default function SidebarProjectList({
   showHiddenProjectIds,
   onToggleShowHidden,
   onEditSessionFilter,
+  onReviewTemporaryProjects,
   t,
 }: SidebarProjectListProps) {
+  // A row is "temporary" when the server classified its path or the directory is
+  // gone. Both readings come from /api/projects; the group is collapsed by default.
+  const isTemporaryProject = (project: (typeof filteredProjects)[number]): boolean => {
+    const info = project as typeof project & ProjectMaintenanceInfo;
+    return info.ephemeralKind !== null && info.ephemeralKind !== undefined
+      ? true
+      : info.dirMissing === true;
+  };
+  const regularProjects = filteredProjects.filter((project) => !isTemporaryProject(project));
+  const temporaryProjects = filteredProjects.filter(isTemporaryProject);
   const pageTitle = getPageTitle(selectedProject, selectedSession);
   const state = (
     <SidebarProjectsState
@@ -97,7 +109,7 @@ export default function SidebarProjectList({
   if (selectedProject) {
     pinnedProjectIds.add(selectedProject.projectId);
   }
-  for (const project of filteredProjects) {
+  for (const project of regularProjects) {
     if (isProjectExpanded(project.projectId)) {
       pinnedProjectIds.add(project.projectId);
     }
@@ -105,12 +117,12 @@ export default function SidebarProjectList({
 
   const hasRenderBudget = !showAllProjects
     && !isFilteringProjects
-    && filteredProjects.length > PROJECT_LIST_RENDER_BUDGET;
+    && regularProjects.length > PROJECT_LIST_RENDER_BUDGET;
 
-  let visibleProjects = filteredProjects;
+  let visibleProjects = regularProjects;
   if (hasRenderBudget) {
     const keep = new Set<string>();
-    for (const project of filteredProjects) {
+    for (const project of regularProjects) {
       if (keep.size >= PROJECT_LIST_RENDER_BUDGET) {
         break;
       }
@@ -118,13 +130,13 @@ export default function SidebarProjectList({
         keep.add(project.projectId);
       }
     }
-    for (const project of filteredProjects) {
+    for (const project of regularProjects) {
       if (keep.size >= PROJECT_LIST_RENDER_BUDGET) {
         break;
       }
       keep.add(project.projectId);
     }
-    visibleProjects = filteredProjects.filter((project) => keep.has(project.projectId));
+    visibleProjects = regularProjects.filter((project) => keep.has(project.projectId));
   }
 
   // The path is only worth a slot on the name line when it disambiguates: another rendered
@@ -203,6 +215,15 @@ export default function SidebarProjectList({
               />
             );
           })}
+        <TemporaryProjectsGroup
+          projects={temporaryProjects}
+          onSelectProject={(project) => {
+            const match = temporaryProjects.find((entry) => entry.projectId === project.projectId);
+            if (match) onProjectSelect(match);
+          }}
+          onReview={() => onReviewTemporaryProjects?.()}
+          t={t}
+        />
         {hasRenderBudget && (
           <button
             type="button"

@@ -692,3 +692,12 @@
 # contains them yet). 1 ms keeps them out of the top-8 slowest probe.
 1	server/modules/discussions/tests/discussions-send-path.test.ts
 1	server/modules/websocket/tests/chat-discussion-send.test.ts
+
+# APPENDED AFTER ROUND 1924: cleanup center criteria (gap-temporary-projects-cleanup-center, added 2026-12-13).
+# New criterion files; no green ledger round contains them yet. 1 ms keeps them out of the top-8 slowest probe.
+1	server/modules/database/tests/projects-ignore-flag.integration.test.ts
+1	server/modules/projects/tests/project-maintenance.routes.test.ts
+1	server/modules/projects/tests/project-maintenance.service.test.ts
+1	server/modules/providers/tests/bulk-session-maintenance.test.ts
+1	server/modules/providers/tests/provider-env-isolation.test.ts
+1	server/modules/providers/tests/session-synchronizer-exclusions.test.ts

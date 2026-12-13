@@ -1,6 +1,6 @@
 {
   "name": "codebuddy-new-session",
-  "description": "New session → provider/model picker: the picker draws a CodeBuddy group whose real catalog row hy4std is offered, the scenario switches to CodeBuddy by selecting that row, then reopens the picker and reads the ticked row back. The readings come from the picker's own data-model-* attributes, so a catalog that draws the group but supplies no model (the pre-M6 state) fails here instead of passing on 'the page opened'. The instance this runs against is isolated with an empty runtime catalog, so the CodeBuddy group carries the server's measured default row.",
+  "description": "New session → provider/model picker: the picker draws a CodeBuddy group whose REAL runtime catalog is discovered without a user turn (an empty cold process would otherwise serve only hy4std), the scenario switches to CodeBuddy by selecting that row, then reopens the picker and reads the ticked row back. The readings come from the picker's own data-model-* attributes, so a catalog that draws the group but supplies only the one-row fallback fails here instead of passing on 'the page opened'.",
   "steps": [
     {
       "open": "new-session",
@@ -14,11 +14,13 @@
       "drive": { "providerPicker.open": true }
     },
     {
+      "waitFor": "providerModels:codebuddy:17",
+      "timeoutMs": 20000,
       "checkpoint": true,
       "expect": {
         "providerGroupsIncludes": "codebuddy",
         "providerGroupModelIncludes": { "provider": "codebuddy", "model": "hy4std" },
-        "providerGroupModelCountAtLeast": { "provider": "codebuddy", "count": 1 }
+        "providerGroupModelCountAtLeast": { "provider": "codebuddy", "count": 17 }
       }
     },
     {
@@ -28,12 +30,14 @@
       "drive": { "providerPicker.open": true }
     },
     {
+      "waitFor": "providerModels:codebuddy:17",
+      "timeoutMs": 20000,
       "checkpoint": true,
       "expect": {
         "selectedProviderIs": "codebuddy",
         "selectedModelIs": "hy4std",
         "providerGroupModelIncludes": { "provider": "codebuddy", "model": "hy4std" },
-        "providerGroupModelCountAtLeast": { "provider": "codebuddy", "count": 1 }
+        "providerGroupModelCountAtLeast": { "provider": "codebuddy", "count": 17 }
       }
     }
   ]

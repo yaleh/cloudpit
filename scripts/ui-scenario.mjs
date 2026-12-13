@@ -2373,9 +2373,9 @@ async function runScenario(browser, scenario, options) {
               }
             }
           }
-        } else if (kind !== 'draftRewrite' || wanted === undefined) {
+        } else if (wanted === undefined) {
           waitFailure = `unsupported waitFor ${JSON.stringify(step.waitFor)}`;
-        } else {
+        } else if (kind === 'draftRewrite') {
           try {
             await page.waitForFunction(
               (state) => {
@@ -2389,6 +2389,31 @@ async function runScenario(browser, scenario, options) {
           } catch {
             waitFailure = `the draft-rewrite surface never reached state ${JSON.stringify(wanted)}`;
           }
+        } else if (kind === 'providerModels') {
+          // The picker's open action starts a server-side discovery; the fallback
+          // row is drawn immediately, so a checkpoint taken now would read one
+          // row. Wait until the provider group really carries `count` rows.
+          const [, provider, countText] = step.waitFor.split(':');
+          const count = Number(countText);
+          if (!Number.isInteger(count) || count < 1) {
+            waitFailure = `providerModels needs <provider>:<count>, got ${JSON.stringify(step.waitFor)}`;
+          } else {
+            try {
+              await page.waitForFunction(
+                (target) => {
+                  const surface = /** @type {any} */ (globalThis).__cloudpitScenario;
+                  const models = surface?.read?.().providerGroupModels?.[target.provider] ?? [];
+                  return Array.isArray(models) && models.length >= target.count;
+                },
+                { provider, count },
+                { timeout: typeof step.timeoutMs === 'number' ? step.timeoutMs : BOOT_TIMEOUT_MS },
+              );
+            } catch {
+              waitFailure = `the ${provider} picker never reached ${count} models`;
+            }
+          }
+        } else {
+          waitFailure = `unsupported waitFor ${JSON.stringify(step.waitFor)}`;
         }
         const reading = withGatewayReading(await readSurface(page));
         let screenshot = null;

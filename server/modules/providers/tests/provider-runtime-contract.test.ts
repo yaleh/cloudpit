@@ -76,8 +76,42 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * are new behaviour asserts for this provider, not a copied provider file, so
  * the merged corpus grew by a net 151 lines. The only-shrinks rule still binds
  * the corpus going forward.
+ *
+ * RECORDED CHANGE (2026-12-13, gap-temporary-projects-cleanup-center):
+ * re-pinned 98,643 → 98,973. The cleanup task added three real behaviour test
+ * files to this directory — `session-synchronizer-exclusions.test.ts`,
+ * `bulk-session-maintenance.test.ts` and `provider-env-isolation.test.ts` —
+ * plus the `ephemeralKind` shape arm in `sessions.service.test.ts`. Those are
+ * new asserts for this task's sync-exclusion / bulk-maintenance / env-isolation
+ * behaviour, not copied provider files; the only-shrinks rule still binds.
+ * The final 91 lines are the merged develop codebuddy model-catalog probe
+ * tests (`codebuddy-model-catalog.test.ts`), measured after the pre-exit
+ * `git merge develop`, so the reading is the merged corpus, not a stale one.
+ *
+ * RECORDED CHANGE (2026-12-13, gap-codebuddy-read-side-supersession-explicit-intent):
+ * re-pinned 98,973 → 99,124. The task added the read-side projection arms to
+ * `codebuddy-read-facets.test.ts` (152 lines added, one replaced): explicit
+ * `chat.edit-send` intent writes exactly one ledger row, the read projection
+ * hides U1/M only when the anchor has a later user row, plain `chat.send`
+ * writes nothing, and the projection does not infer from text similarity. Those
+ * are new behaviour asserts for this provider, not a copied provider file, so
+ * the merged corpus grew by a net 151 lines. The only-shrinks rule still binds
+ * the corpus going forward. Measured after the pre-exit `git merge develop`,
+ * so the reading is the merged corpus, not a stale one.
+ *
+ * RECORDED CHANGE (2026-12-13, gap-codebuddy-rewind-sidecar-backup):
+ * re-pinned 98,973 → 99,272. The sidecar-backup task extended two existing
+ * provider test files — `codebuddy-rewind-transport.test.ts` (sidecar bytes,
+ * the duplicate-edit arm and the failure-closed arm) and
+ * `codebuddy-edit-rewind.test.ts` (the `.jsonl.bak` index exclusion through
+ * `listCodebuddyTranscripts`, the synchronizer and the real rewind path) —
+ * with real behaviour asserts for this provider's edit path, not a copied
+ * provider file. This branch read 99,121 before the pre-exit merge; develop
+ * landed the read-side task in the meantime (99,124 on its own tree), and
+ * 99,272 is the measured corpus AFTER `git merge develop`, so the reading is
+ * the merged corpus, not a stale one. The only-shrinks rule still binds.
  */
-const PROVIDER_TEST_LOC_BUDGET = 98_643;
+const PROVIDER_TEST_LOC_BUDGET = 99_272;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',

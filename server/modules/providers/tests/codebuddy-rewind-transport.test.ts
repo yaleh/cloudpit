@@ -20,6 +20,7 @@
  *     server/modules/providers/tests/codebuddy-rewind-transport.test.ts
  */
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -252,16 +253,33 @@ test('a control process that never answers fails on its own deadline and is stop
   assert.equal(scripted.terminated(), true);
 });
 
-test('the transcript truncation removes the edited user message and every row after it', async () => {
+test('the transcript truncation removes the edited user message, backs up the tail, and leaves no temp file', async () => {
   const directory = await mkdirOutput();
   const filePath = path.join(directory, 'session.jsonl');
   const rows = transcriptRows();
   await writeFile(filePath, `${rows.map((row) => JSON.stringify(row)).join('\n')}\n`, 'utf8');
+  const before = await readFile(filePath, 'utf8');
+  const beforeLines = before.split('\n');
+  const anchorLine = beforeLines.findIndex((line) => line.includes('"id":"u2"'));
+  const expectedTail = beforeLines.slice(anchorLine).join('\n');
 
   const result = await truncateCodebuddyTranscriptAtUserMessage(filePath, 'u2');
   assert.equal(result.keptRows, 5, 'rows before the edited message are kept');
   assert.equal(result.removedRows, 3, 'the edited message and everything after it are gone');
   assert.equal(result.keptConversationRows, true);
+
+  // The sidecar is the old tail, byte-for-byte, in the same directory, under a
+  // name the transcript index will never read as a session.
+  assert.equal(path.dirname(result.backupPath), directory);
+  assert.ok(result.backupPath.endsWith('.jsonl.bak'), `backup must end .jsonl.bak: ${result.backupPath}`);
+  assert.ok(!result.backupPath.endsWith('.jsonl'), 'a .jsonl backup would be indexed as a ghost session');
+  const backup = await readFile(result.backupPath, 'utf8');
+  assert.equal(backup, expectedTail, 'the backup is the removed tail exactly as it was on disk');
+  assert.equal(
+    backup.split('\n').filter((line) => line.trim() !== '').length,
+    result.removedRows,
+    'the backup has one line per removed row',
+  );
 
   const kept = await readRows(filePath);
   assert.deepEqual(kept.map((row) => row.id).filter(Boolean), ['meta-1', 'u1', 'r1', 'a1']);
@@ -269,23 +287,83 @@ test('the transcript truncation removes the edited user message and every row af
   // The rewrite is a real file rewrite, not an in-memory reading.
   const onDisk = await readFile(filePath, 'utf8');
   assert.ok(!onDisk.includes('"id":"u2"'));
+  // The atomic rewrite's temporary sibling is gone; only the backup remains.
+  const leftovers = (await readdir(directory)).filter((name) => name.endsWith('.tmp'));
+  assert.deepEqual(leftovers, []);
+});
+
+test('truncating the same bytes twice keeps both backups instead of overwriting', async () => {
+  const directory = await mkdirOutput();
+  const filePath = path.join(directory, 'session.jsonl');
+  await writeFile(filePath, `${transcriptRows().map((row) => JSON.stringify(row)).join('\n')}\n`, 'utf8');
+  const original = await readFile(filePath, 'utf8');
+
+  const first = await truncateCodebuddyTranscriptAtUserMessage(filePath, 'u2');
+  const firstBytes = await readFile(first.backupPath, 'utf8');
+
+  // Restore the pre-edit bytes and redo the same edit. Even within the same
+  // millisecond, the exclusive write must not clobber the first backup.
+  await writeFile(filePath, original, 'utf8');
+  const second = await truncateCodebuddyTranscriptAtUserMessage(filePath, 'u2');
+
+  assert.notEqual(second.backupPath, first.backupPath, 'each edit gets its own sidecar name');
+  assert.equal(await readFile(first.backupPath, 'utf8'), firstBytes, 'the older backup survives');
+  assert.equal(await readFile(second.backupPath, 'utf8'), firstBytes);
+  const backups = (await readdir(directory)).filter((name) => name.endsWith('.jsonl.bak'));
+  assert.equal(backups.length, 2);
+});
+
+test('a failing sidecar write is EDIT_REWIND_FAILED and leaves the transcript byte-identical', async () => {
+  const directory = await mkdirOutput();
+  const filePath = path.join(directory, 'session.jsonl');
+  await writeFile(filePath, `${transcriptRows().map((row) => JSON.stringify(row)).join('\n')}\n`, 'utf8');
+  const before = await readFile(filePath, 'utf8');
+  const shaBefore = createHash('sha256').update(before).digest('hex');
+
+  await assert.rejects(
+    truncateCodebuddyTranscriptAtUserMessage(filePath, 'u2', {
+      writeBackup: async () => {
+        throw new Error('sidecar write refused');
+      },
+    }),
+    (error: unknown) => {
+      const failure = error as { code?: string; message?: string };
+      assert.equal(failure.code, 'EDIT_REWIND_FAILED');
+      assert.match(failure.message ?? '', /could not write its sidecar backup/);
+      return true;
+    },
+  );
+
+  const after = await readFile(filePath, 'utf8');
+  assert.equal(after, before, 'the transcript must not be rewritten when the backup fails');
+  assert.equal(createHash('sha256').update(after).digest('hex'), shaBefore);
+  const leftovers = (await readdir(directory)).filter((name) => name.endsWith('.tmp'));
+  assert.deepEqual(leftovers, [], 'no temp file may be created before the backup succeeded');
+  const backups = (await readdir(directory)).filter((name) => name.endsWith('.jsonl.bak'));
+  assert.deepEqual(backups, []);
 });
 
 test('editing the first prompt empties the transcript, and a missing anchor is EDIT_REWIND_FAILED', async () => {
   const directory = await mkdirOutput();
   const filePath = path.join(directory, 'session.jsonl');
   await writeFile(filePath, `${transcriptRows().map((row) => JSON.stringify(row)).join('\n')}\n`, 'utf8');
+  const allRows = transcriptRows();
+  const expectedTail = `${allRows.slice(1).map((row) => JSON.stringify(row)).join('\n')}\n`;
 
   const result = await truncateCodebuddyTranscriptAtUserMessage(filePath, 'u1');
   assert.equal(result.keptRows, 1);
   assert.equal(result.keptConversationRows, false, 'only the session-meta row survives');
   assert.equal(await readFile(filePath, 'utf8'), '{"type":"session-meta","id":"meta-1","sessionId":"cb-rewind-transport-session"}\n');
+  assert.equal(await readFile(result.backupPath, 'utf8'), expectedTail, 'the first-prompt edit backs up every dropped row');
 
   await assert.rejects(
     truncateCodebuddyTranscriptAtUserMessage(filePath, 'missing-anchor'),
     (error: unknown) => (error as { code?: string }).code === 'EDIT_REWIND_FAILED',
   );
-  // No temporary file is left behind by the failed or successful writes.
-  const leftovers = (await readdir(directory)).filter((name) => name.includes('.rewind-'));
-  assert.deepEqual(leftovers, []);
+  // A failed anchor lookup writes neither a temp file nor a second backup: the
+  // only backup in the directory is the one the successful edit just made.
+  const tempLeftovers = (await readdir(directory)).filter((name) => name.endsWith('.tmp'));
+  assert.deepEqual(tempLeftovers, []);
+  const backups = (await readdir(directory)).filter((name) => name.endsWith('.jsonl.bak'));
+  assert.deepEqual(backups, [path.basename(result.backupPath)], 'the missing-anchor edit wrote no backup');
 });

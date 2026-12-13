@@ -10,7 +10,11 @@ import {
   type ProviderSessionBindingOutcome,
 } from '@/modules/database/repositories/sessions/session-binding.db.js';
 import type { HostMode, SessionLaunchSelection, SessionPermissionModeSource } from '@/shared/types.js';
-import { isEphemeralProjectPath, normalizeProjectPath } from '@/shared/utils.js';
+import {
+  isEphemeralProjectPath,
+  normalizeProjectPath,
+  shouldIgnoreEphemeralSessionIndex,
+} from '@/shared/utils.js';
 
 /**
  * Every provenance a recorded `permission_mode` can have, as a runtime value.
@@ -26,6 +30,33 @@ const SESSION_PERMISSION_MODE_SOURCES: readonly string[] = [
 
 /** Every lifecycle mode as a runtime value; the `HostMode` union is the definition. */
 const SESSION_LIFECYCLE_MODES: readonly string[] = ['per-run', 'resident'] satisfies readonly HostMode[];
+
+/**
+ * The window in which a synchronization scan excludes ephemeral projects.
+ *
+ * The exclusion must apply to the scan and NOT to every `createSession` caller:
+ * a fixture (or a repair tool) that deliberately writes a session under `/tmp`
+ * is not the live index, and the scan is the only writer whose output the
+ * sidebar's project census reads. A class instance rather than a module-level
+ * `let` so the architecture ratchet does not see new mutable state.
+ */
+class EphemeralIndexExclusionWindow {
+  private depth = 0;
+
+  enter(): void {
+    this.depth += 1;
+  }
+
+  exit(): void {
+    this.depth = Math.max(0, this.depth - 1);
+  }
+
+  isActive(): boolean {
+    return this.depth > 0;
+  }
+}
+
+const ephemeralIndexWindow = new EphemeralIndexExclusionWindow();
 
 /**
  * Where a session's name came from, ordered lowest to highest.
@@ -462,6 +493,22 @@ function queryByProjectPath(projectPath: string, includeArchived: boolean, dshOw
 
 export const sessionsDb = {
   /**
+   * Runs one synchronization scan with ephemeral-project exclusion armed.
+   *
+   * Scoped to the scan (not to the process) so a fixture that writes a session
+   * under `/tmp` directly still gets a row; only the live index's writes are
+   * filtered. Nested calls share the window through a depth counter.
+   */
+  async runSessionIndexExclusion<T>(run: () => Promise<T> | T): Promise<T> {
+    ephemeralIndexWindow.enter();
+    try {
+      return await run();
+    } finally {
+      ephemeralIndexWindow.exit();
+    }
+  },
+
+  /**
    * Upserts one session row discovered on disk by a provider synchronizer.
    *
    * The given id is the provider-native session id. Rows are keyed by
@@ -496,6 +543,18 @@ export const sessionsDb = {
     // owner would key itself by the provider id, so it must at least carry its
     // journal (an ownerless, journalless row is the ghost the clean-up deletes).
     assertDshDiscoveryCreate({ provider, providerSessionId, ownerUserId, jsonlPath });
+
+    // A throw-away transcript (a test harness's `/tmp` or `/var/tmp` project,
+    // or a `.baseline-*` worktree) must not become a project row or a sidebar
+    // entry. This is the single choke point every provider's discovery scan
+    // funnels through, so the exclusion cannot drift per provider. The default
+    // is ON; an isolated/e2e instance opts out with
+    // SESSION_INDEX_IGNORE_EPHEMERAL_PATHS=false. Returning the empty id is the
+    // "nothing was indexed" answer `synchronizeFile` already types as null-ish.
+    if (ephemeralIndexWindow.isActive()
+      && shouldIgnoreEphemeralSessionIndex(normalizedProjectPath)) {
+      return '';
+    }
 
     // First, ensure the project path is recorded in the projects table,
     // since it's a foreign key in the sessions table.
@@ -1304,6 +1363,7 @@ export const sessionsDb = {
     const visibilityClause = `
       sessions.isArchived = 0
       AND (projects.isArchived IS NULL OR projects.isArchived = 0)
+      AND COALESCE(projects.hidden_by_user, 0) = 0
       ${isHiddenByProjectFilter
         ? "AND session_hidden_by_project_filter(COALESCE(sessions.custom_name, sessions.transcript_name, ''), projects.session_filter) = 0"
         : ''}
@@ -1333,6 +1393,86 @@ export const sessionsDb = {
       sessions: normalizeSessionRows(rows),
       total: Number(countRow?.count ?? 0),
     };
+  },
+
+  /**
+   * Session-row census per project path, including archived rows.
+   *
+   * The cleanup summary asks "how many sessions does each of 1,285 projects
+   * hold"; one GROUP BY answers it without a query per project.
+   */
+  countSessionsGroupedByProjectPath(): Record<string, number> {
+    const rows = getConnection()
+      .prepare('SELECT project_path, COUNT(*) AS count FROM sessions GROUP BY project_path')
+      .all() as Array<{ project_path: string | null; count: number }>;
+    const counts: Record<string, number> = {};
+    for (const row of rows) {
+      if (typeof row.project_path === 'string') counts[row.project_path] = Number(row.count);
+    }
+    return counts;
+  },
+
+  /**
+   * Every active session id matching the Conversations facets, in feed order.
+   *
+   * The cleanup center's "select all matching" must not mean "the 40 rows the
+   * browser already loaded": the selection token is built from this query, so
+   * the action covers the whole facet. The same hidden-project rule as the
+   * feed applies — a user-hidden project contributes no conversations.
+   */
+  listSessionIdsForFacets(
+    filters: {
+      untitled?: boolean;
+      ephemeralProjects?: boolean;
+      olderThanDays?: number;
+      provider?: string | null;
+      projectId?: string | null;
+    },
+    dshOwnerUserId?: number,
+  ): string[] {
+    const db = getConnection();
+    db.function('session_project_is_ephemeral', { deterministic: true }, (value: unknown) =>
+      typeof value === 'string' && isEphemeralProjectPath(value) ? 1 : 0,
+    );
+    const conditions = [
+      'sessions.isArchived = 0',
+      '(projects.isArchived IS NULL OR projects.isArchived = 0)',
+      'COALESCE(projects.hidden_by_user, 0) = 0',
+    ];
+    const params: Array<string | number> = [];
+    if (filters.untitled) {
+      conditions.push("TRIM(COALESCE(sessions.custom_name, sessions.transcript_name, '')) = ''");
+    }
+    if (filters.ephemeralProjects) {
+      conditions.push('session_project_is_ephemeral(sessions.project_path) = 1');
+    }
+    if (typeof filters.olderThanDays === 'number' && Number.isFinite(filters.olderThanDays)) {
+      conditions.push('julianday(COALESCE(sessions.updated_at, sessions.created_at)) < julianday(?)');
+      params.push(new Date(Date.now() - filters.olderThanDays * 86_400_000).toISOString());
+    }
+    if (typeof filters.provider === 'string' && filters.provider.trim() !== '') {
+      conditions.push('sessions.provider = ?');
+      params.push(filters.provider);
+    }
+    if (typeof filters.projectId === 'string' && filters.projectId.trim() !== '') {
+      conditions.push('projects.project_id = ?');
+      params.push(filters.projectId);
+    }
+    if (dshOwnerUserId !== undefined) {
+      conditions.push("(sessions.provider != 'dsh' OR sessions.user_id = ?)");
+      params.push(dshOwnerUserId);
+    }
+
+    const rows = db.prepare(
+      `SELECT sessions.session_id
+       FROM sessions
+       LEFT JOIN projects ON projects.project_path = sessions.project_path
+       WHERE ${conditions.join(' AND ')}
+       ORDER BY julianday(COALESCE(sessions.updated_at, sessions.created_at)) DESC,
+                sessions.session_id DESC`,
+    ).all(...params) as Array<{ session_id: string }>;
+
+    return rows.map((row) => row.session_id);
   },
 
   /**

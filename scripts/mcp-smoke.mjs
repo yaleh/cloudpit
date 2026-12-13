@@ -837,10 +837,16 @@ export async function bootServer({ tempRoot, label }) {
   for (const name of ['DATABASE_PATH', 'HOST', 'SERVER_PORT', 'JWT_SECRET', 'NODE_OPTIONS', MCP_ENABLE_VAR]) {
     delete env[name];
   }
+  const isolatedHome = path.join(tempRoot, 'home');
   Object.assign(env, {
     DATABASE_PATH: path.join(tempRoot, 'auth.db'),
-    HOME: path.join(tempRoot, 'home'),
+    HOME: isolatedHome,
+    CODEX_HOME: path.join(isolatedHome, '.codex'),
     CLAUDE_CONFIG_DIR: path.join(tempRoot, 'claude-config'),
+    XDG_CONFIG_HOME: path.join(isolatedHome, '.config'),
+    XDG_DATA_HOME: path.join(isolatedHome, '.local', 'share'),
+    XDG_CACHE_HOME: path.join(isolatedHome, '.cache'),
+    XDG_STATE_HOME: path.join(isolatedHome, '.local', 'state'),
     HOST: '127.0.0.1',
     SERVER_PORT: String(port),
     [MCP_ENABLE_VAR]: '1',
@@ -1024,7 +1030,18 @@ export function seedAccessToken({ tempRoot, databasePath, scopes, name }) {
 
   const env = { ...process.env };
   for (const key of ['DATABASE_PATH', 'HOST', 'SERVER_PORT', 'JWT_SECRET', MCP_ENABLE_VAR]) delete env[key];
-  Object.assign(env, { DATABASE_PATH: databasePath, HOME: path.join(tempRoot, 'home'), FORCE_COLOR: '0' });
+  const seedingHome = path.join(tempRoot, 'home');
+  Object.assign(env, {
+    DATABASE_PATH: databasePath,
+    HOME: seedingHome,
+    CODEX_HOME: path.join(seedingHome, '.codex'),
+    CLAUDE_CONFIG_DIR: path.join(seedingHome, '.claude'),
+    XDG_CONFIG_HOME: path.join(seedingHome, '.config'),
+    XDG_DATA_HOME: path.join(seedingHome, '.local', 'share'),
+    XDG_CACHE_HOME: path.join(seedingHome, '.cache'),
+    XDG_STATE_HOME: path.join(seedingHome, '.local', 'state'),
+    FORCE_COLOR: '0',
+  });
   const result = spawnSync('npx', ['tsx', '--tsconfig', 'server/tsconfig.json', scriptPath], {
     cwd: ROOT,
     env,
@@ -1166,7 +1183,16 @@ function claudeEnv(smoke) {
   for (const name of ['DATABASE_PATH', 'HOST', 'SERVER_PORT', 'JWT_SECRET', 'NODE_OPTIONS', MCP_ENABLE_VAR]) {
     delete env[name];
   }
-  Object.assign(env, { HOME: path.join(smoke.tempRoot, 'home'), CLAUDE_CONFIG_DIR: path.join(smoke.tempRoot, 'claude-config') });
+  const cliHome = path.join(smoke.tempRoot, 'home');
+  Object.assign(env, {
+    HOME: cliHome,
+    CLAUDE_CONFIG_DIR: path.join(smoke.tempRoot, 'claude-config'),
+    CODEX_HOME: path.join(cliHome, '.codex'),
+    XDG_CONFIG_HOME: path.join(cliHome, '.config'),
+    XDG_DATA_HOME: path.join(cliHome, '.local', 'share'),
+    XDG_CACHE_HOME: path.join(cliHome, '.cache'),
+    XDG_STATE_HOME: path.join(cliHome, '.local', 'state'),
+  });
   return env;
 }
 

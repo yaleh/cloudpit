@@ -903,6 +903,17 @@ test.describe('voice realtime segmented replay of the 2026-10-12 session', () =>
     publishVoiceUpstreamEndpoint(upstream.port());
     const workspacePath = path.join(fixtureHome, 'voice-realtime-workspace');
     const workspaceName = path.basename(workspacePath);
+    // The fixture project must EXIST ON DISK before the control plane is armed and before the page
+    // first navigates: `/api/projects` reports `dirMissing` for a project whose path is absent, and
+    // the sidebar folds such rows into the DEFAULT-COLLAPSED Temporary group, so `revealSession`
+    // would never see a visible project row. `armScenario()` writes only the transcript under
+    // `<fixtureHome>/.claude/projects/<encoded>/`, never the workspace directory itself, so create
+    // it here rather than relying on a side effect of arming (AC-356).
+    mkdirSync(workspacePath, { recursive: true });
+    // Mechanical reading of the ordering, printed instead of asserted: an `expect` that failed here
+    // would replace the `revealSession` timeout this fixture regression is pinned to with a different
+    // failure line. This line runs BEFORE `armScenario()` below and reports what is actually on disk.
+    console.log(`[replay] fixture workspace exists before arming: ${existsSync(workspacePath)}`);
     const bootstrap = await request.newContext({ baseURL: clientUrl });
     const token = await createAccount(bootstrap);
     await bootstrap.dispose();

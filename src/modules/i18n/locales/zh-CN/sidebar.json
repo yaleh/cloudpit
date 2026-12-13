@@ -47,6 +47,7 @@
     "viewEnvironments": "查看环境",
     "hideSidebar": "隐藏侧边栏",
     "createProject": "创建新项目",
+    "cleanupCenter": "清理中心",
     "refresh": "刷新项目和会话 (Ctrl+R)",
     "renameProject": "重命名项目 (F2)",
     "deleteProject": "移除项目 (Delete)",
@@ -206,5 +207,41 @@
       "busy": "常驻会话，运行中",
       "exited": "常驻进程已退出"
     }
+  },
+  "recent": {
+    "facets": {
+      "untitled": "未命名",
+      "temporary": "临时",
+      "older-30d": "超过 30 天",
+      "provider": "提供方",
+      "project": "项目",
+      "allProviders": "全部提供方",
+      "allProjects": "全部项目",
+      "empty": "没有符合这些筛选条件的会话。"
+    },
+    "bulk": {
+      "selectAll": "全选当前筛选结果",
+      "archive": "归档",
+      "delete": "删除"
+    }
+  },
+  "temporary": {
+    "title": "临时项目",
+    "counts": "{{n}} · {{missing}} 个目录已不存在",
+    "review": "查看",
+    "missing": "已丢失"
+  },
+  "cleanup": {
+    "title": "清理中心",
+    "summary": "{{n}} 个项目 · {{temporary}} 个临时 · {{missing}} 个目录已不存在",
+    "rules": "查找条件",
+    "preview": "预览",
+    "previewTotals": "{{projects}} 个项目 · {{sessions}} 条会话 · {{files}} 个转写文件（{{bytes}}）",
+    "skipped": "{{n}} 项已跳过（星标或运行中）",
+    "hide": "隐藏（保留转写）",
+    "delete": "永久删除…",
+    "deleteConfirm": "确认永久删除",
+    "requiresPreview": "请先预览；未预览时不会提供永久删除。",
+    "jobStatus": "{{status}} {{done}}/{{total}}"
   }
 }

@@ -187,6 +187,11 @@ test('recent sessions map project metadata and preserve database pagination', { 
         projectDisplayName: 'Recent Project',
         sessionTitle: 'Newer conversation',
         lastActivity: '2026-08-01T11:00:00.000Z',
+        // Both rows live under /tmp, so the recents payload classifies the
+        // project as an ephemeral `tmp` project (the sidebar's Temporary facet
+        // reads this). Asserted inside the exact-shape comparison so a payload
+        // that quietly dropped the classifier fails rather than passes.
+        ephemeralKind: 'tmp',
         // Neither row here was branched, so the recents payload still carries
         // the field — as null. Asserted inside the exact-shape comparison so a
         // payload that quietly dropped it fails rather than passes.

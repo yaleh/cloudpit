@@ -23,7 +23,7 @@ import type {
   NormalizedMessage,
   SessionLaunchSelection,
 } from '@/shared/types.js';
-import { AppError, sliceAroundIndex, sliceTailPage } from '@/shared/utils.js';
+import { AppError, classifyEphemeralProjectPath, sliceAroundIndex, sliceTailPage } from '@/shared/utils.js';
 
 type CreateAppSessionResult = {
   sessionId: string;
@@ -57,7 +57,10 @@ type ArchivedSessionListItem = {
 type RecentSessionListItem = Pick<
   ArchivedSessionListItem,
   'sessionId' | 'provider' | 'projectId' | 'projectDisplayName' | 'sessionTitle' | 'lastActivity' | 'forkedFromSessionId'
->;
+> & {
+  /** Feeds the sidebar's Temporary facet without a second per-row lookup. */
+  ephemeralKind: ReturnType<typeof classifyEphemeralProjectPath>;
+};
 
 type RecentSessionsPage = {
   conversations: RecentSessionListItem[];
@@ -389,6 +392,39 @@ function resolveCreateLifecycleMode(
  * class, keeping normalization/history call sites decoupled from implementation
  * file layout.
  */
+/** Facets the Conversations bulk bar can freeze into a selection token. */
+export type SessionSelectionFilters = {
+  untitled?: boolean;
+  ephemeralProjects?: boolean;
+  olderThanDays?: number;
+  provider?: string | null;
+  projectId?: string | null;
+};
+
+export type BulkSessionActionResult = {
+  action: 'archive' | 'delete';
+  results: Array<{ sessionId: string; action: 'archived' | 'deleted' | 'skipped'; reason?: string }>;
+  completed: number;
+  skipped: number;
+};
+
+/** Selection tokens are process-local: they name a frozen, server-computed id list. */
+class SessionSelectionStore {
+  private readonly selections = new Map<string, string[]>();
+
+  register(sessionIds: string[]): string {
+    const token = randomUUID();
+    this.selections.set(token, sessionIds);
+    return token;
+  }
+
+  read(token: string): string[] | null {
+    return this.selections.get(token) ?? null;
+  }
+}
+
+const sessionSelectionStore = new SessionSelectionStore();
+
 export const sessionsService = {
   /**
    * Lists provider ids that can load session history and normalize live messages.
@@ -442,6 +478,7 @@ export const sessionsService = {
         // Carried so the recents list can mark a branch even though the source
         // it was forked from is usually on another project's page.
         forkedFromSessionId: session.forked_from_session_id ?? null,
+        ephemeralKind: classifyEphemeralProjectPath(projectPath),
       };
     });
 
@@ -449,6 +486,112 @@ export const sessionsService = {
       conversations,
       total: page.total,
       hasMore: offset + conversations.length < page.total,
+    };
+  },
+
+  /**
+   * Freezes "every session matching this facet" into an opaque token.
+   *
+   * The browser has usually loaded only the first page. Expanding the facet
+   * here, server-side, is what makes "select all matching" mean the whole set
+   * rather than the 40 rows in the DOM.
+   */
+  createSessionSelection(
+    filters: SessionSelectionFilters,
+    dshOwnerUserId?: number,
+  ): { selectionToken: string; count: number } {
+    const sessionIds = sessionsDb.listSessionIdsForFacets(filters, dshOwnerUserId);
+    return { selectionToken: sessionSelectionStore.register(sessionIds), count: sessionIds.length };
+  },
+
+  /**
+   * Archives or deletes many sessions at once.
+   *
+   * A selection token is the whole-facet form; an explicit id list is the
+   * "these rows" form. Sessions with a run in flight and resident sessions are
+   * skipped by default — a bulk action must not kill a live conversation nor
+   * take away a process the user asked to keep between turns.
+   */
+  async bulkMaintainSessions(
+    input: {
+      selectionToken?: string;
+      sessionIds?: string[];
+      action: 'archive' | 'delete';
+      deletedFromDisk?: boolean;
+      skipRunning?: boolean;
+      skipResident?: boolean;
+    },
+    dshOwnerUserId?: number,
+  ): Promise<BulkSessionActionResult> {
+    if (input.action !== 'archive' && input.action !== 'delete') {
+      throw new AppError('action must be "archive" or "delete"', { code: 'INVALID_ACTION', statusCode: 400 });
+    }
+
+    let sessionIds: string[] | null = null;
+    if (typeof input.selectionToken === 'string' && input.selectionToken.trim() !== '') {
+      sessionIds = sessionSelectionStore.read(input.selectionToken);
+      if (!sessionIds) {
+        throw new AppError('Unknown or expired selection token', {
+          code: 'UNKNOWN_SELECTION_TOKEN',
+          statusCode: 400,
+        });
+      }
+    } else if (Array.isArray(input.sessionIds)) {
+      sessionIds = input.sessionIds;
+    }
+    if (!sessionIds || sessionIds.length === 0) {
+      throw new AppError('No sessions are selected', { code: 'EMPTY_SELECTION', statusCode: 400 });
+    }
+
+    const results: BulkSessionActionResult['results'] = [];
+    for (const sessionId of sessionIds) {
+      const session = sessionsDb.getSessionById(sessionId);
+      if (!session) {
+        results.push({ sessionId, action: 'skipped', reason: 'session-not-found' });
+        continue;
+      }
+      // Owner scope without a provider-name branch: a row that records a user is
+      // only actionable by that user; ownerless rows belong to the single-user UI.
+      if (dshOwnerUserId !== undefined && session.user_id !== null && session.user_id !== undefined
+        && session.user_id !== dshOwnerUserId) {
+        results.push({ sessionId, action: 'skipped', reason: 'not-owner' });
+        continue;
+      }
+      if (input.skipRunning !== false && isSessionProcessing(sessionId)) {
+        results.push({ sessionId, action: 'skipped', reason: 'running' });
+        continue;
+      }
+      if (input.skipResident !== false && session.lifecycle_mode === 'resident') {
+        results.push({ sessionId, action: 'skipped', reason: 'resident' });
+        continue;
+      }
+
+      if (input.action === 'archive') {
+        sessionsDb.updateSessionIsArchived(sessionId, true);
+        readSessionRunEventWriterPort()?.write({ kind: 'session.closed', session: sessionId, reason: 'archived' });
+        results.push({ sessionId, action: 'archived' });
+        continue;
+      }
+
+      if (input.deletedFromDisk !== false) {
+        const transcripts = [
+          ...(session.jsonl_path ? [session.jsonl_path] : []),
+          ...sessionsDb.getSupersededTranscriptPaths(sessionId),
+        ];
+        for (const transcript of transcripts) await removeFileIfExists(transcript);
+      }
+      sessionsDb.clearSupersededProviderSessions(sessionId);
+      sessionsDb.deleteSessionById(sessionId);
+      readSessionRunEventWriterPort()?.write({ kind: 'session.closed', session: sessionId, reason: 'deleted' });
+      results.push({ sessionId, action: 'deleted' });
+    }
+
+    const skipped = results.filter((result) => result.action === 'skipped').length;
+    return {
+      action: input.action,
+      results,
+      completed: results.length - skipped,
+      skipped,
     };
   },
 

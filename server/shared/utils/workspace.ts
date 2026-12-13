@@ -132,34 +132,101 @@ export function normalizeProjectPath(inputPath: string): string {
  * the ordering happens before `LIMIT`) and by the restore pass's own comparator,
  * so both sides rank by one predicate rather than two spellings.
  */
-export function isEphemeralProjectPath(projectPath: string | null | undefined): boolean {
+export type EphemeralProjectKind = 'tmp' | 'var-tmp' | 'baseline-worktree';
+
+/**
+ * Classifies a project path as a throw-away location, or `null` for a project.
+ *
+ * The cleanup center needs the KIND (`tmp` vs `var-tmp` vs `.baseline-*`) to
+ * show why a row is in the Temporary group; the restore pass only needs the
+ * boolean, which is `classifyEphemeralProjectPath(...) !== null`. Keeping one
+ * classifier means the two readers cannot disagree about what "ephemeral"
+ * means — in particular `/data/.../*-worktrees` stays a real project: no
+ * temporary root nor `.baseline-` segment makes it one.
+ */
+export function classifyEphemeralProjectPath(
+  projectPath: string | null | undefined,
+): EphemeralProjectKind | null {
   if (typeof projectPath !== 'string') {
-    return false;
+    return null;
   }
 
   const normalizedPath = normalizeProjectPath(projectPath);
   if (!normalizedPath) {
-    return false;
+    return null;
   }
 
   const segments = normalizedPath.split(/[\\/]+/);
   if (segments.some((segment) => segment.startsWith('.baseline-'))) {
-    return true;
+    return 'baseline-worktree';
   }
 
   const separator = normalizedPath.includes('\\') ? '\\' : '/';
-  const temporaryRoots = [os.tmpdir(), '/tmp', '/private/tmp'];
-  for (const temporaryRoot of temporaryRoots) {
-    const normalizedRoot = normalizeProjectPath(temporaryRoot);
+  const isUnder = (root: string): boolean => {
+    const normalizedRoot = normalizeProjectPath(root);
     if (!normalizedRoot) {
-      continue;
+      return false;
     }
-    if (normalizedPath === normalizedRoot || normalizedPath.startsWith(`${normalizedRoot}${separator}`)) {
-      return true;
-    }
+    return normalizedPath === normalizedRoot || normalizedPath.startsWith(`${normalizedRoot}${separator}`);
+  };
+
+  // `/var/tmp` is a separate conventional temporary root (`os.tmpdir()` does
+  // not cover it on Linux); the quay suite writes there too.
+  if (isUnder('/var/tmp')) {
+    return 'var-tmp';
   }
 
-  return false;
+  if ([os.tmpdir(), '/tmp', '/private/tmp'].some((root) => isUnder(root))) {
+    return 'tmp';
+  }
+
+  return null;
+}
+
+export function isEphemeralProjectPath(projectPath: string | null | undefined): boolean {
+  return classifyEphemeralProjectPath(projectPath) !== null;
+}
+
+/**
+ * Whether the session indexer must skip a transcript whose project path is
+ * ephemeral.
+ *
+ * Defaults to ON: the index is a product view, and a temporary directory that
+ * a test harness created (and often already deleted) is not a project a user
+ * opens. An isolated/e2e instance can set
+ * `SESSION_INDEX_IGNORE_EPHEMERAL_PATHS=false` to index them deliberately.
+ */
+export function readSessionIndexIgnoreEphemeralPaths(
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  const raw = env.SESSION_INDEX_IGNORE_EPHEMERAL_PATHS;
+  if (raw === undefined || raw.trim() === '') {
+    return true;
+  }
+  return !['0', 'false', 'off', 'no'].includes(raw.trim().toLowerCase());
+}
+
+/**
+ * True when a scan must not turn an ephemeral path into a project/session row.
+ *
+ * The HOME reading is part of the rule rather than a separate switch: when the
+ * process itself runs with a temporary HOME, the temp project paths it sees are
+ * the fixture's subject matter (the suite and a throw-away isolated instance),
+ * not throw-away projects of a real user. Only a real-home process excludes
+ * them, and an explicit `SESSION_INDEX_IGNORE_EPHEMERAL_PATHS=true` still wins.
+ */
+export function shouldIgnoreEphemeralSessionIndex(
+  projectPath: string | null | undefined,
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  if (!readSessionIndexIgnoreEphemeralPaths(env)) {
+    return false;
+  }
+  const home = env.HOME ?? os.homedir();
+  if (isEphemeralProjectPath(home)) {
+    return false;
+  }
+  return isEphemeralProjectPath(projectPath);
 }
 
 /**

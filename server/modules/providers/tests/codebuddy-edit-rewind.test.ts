@@ -23,7 +23,7 @@
  *     server/modules/providers/tests/codebuddy-edit-rewind.test.ts
  */
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -33,6 +33,7 @@ import {
   CodebuddySessionSynchronizer,
   CodebuddySessionsProvider,
   codebuddyProjectSlug,
+  listCodebuddyTranscripts,
   resolveCodebuddyProjectsRoot,
 } from '@/modules/providers/list/codebuddy/sessions/codebuddy-sessions.js';
 import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
@@ -196,13 +197,14 @@ test('(anchor) every user row carries its own id as transcriptAnchorId; assistan
   });
 });
 
-test('(rewind) rewindSession asks the control plane and truncates the on-disk transcript', async () => {
+test('(rewind) rewindSession asks the control plane, truncates on disk, and keeps the removed tail beside it', async () => {
   await withDatabase(async (sandbox) => {
     await seed(sandbox);
     const provider = providerFor(sandbox);
     const session = sessionsDb.getSessionById(SESSION_ID);
     assert.ok(session?.jsonl_path);
     const transcriptPath = session.jsonl_path!;
+    const before = await readFile(transcriptPath, 'utf8');
 
     await provider.rewindSession(SESSION_ID, `${SESSION_ID}-u2`);
 
@@ -214,9 +216,77 @@ test('(rewind) rewindSession asks the control plane and truncates the on-disk tr
       'the edited user message and every later row are gone from disk',
     );
 
+    // The name the production code chose is what the index reads: two real
+    // transcripts and nothing else. A `.jsonl`-suffixed sidecar would appear
+    // here as a third, ghost transcript.
+    const listedAfter = await listCodebuddyTranscripts(
+      resolveCodebuddyProjectsRoot(sandbox.fake.homeDir),
+    );
+    assert.deepEqual(
+      listedAfter.map((transcript) => transcript.sessionId).sort(),
+      [NO_CHECKPOINT_SESSION_ID, SESSION_ID].sort(),
+      'the sidecar must not be discovered as a third transcript',
+    );
+
+    // The edit is recoverable: exactly one `.jsonl.bak` sits next to the
+    // transcript and holds the dropped rows byte-for-byte. It is not a
+    // transcript itself, so the session list cannot grow a ghost session.
+    const directory = path.dirname(transcriptPath);
+    const backups = (await readdir(directory)).filter((name) => name.endsWith('.jsonl.bak'));
+    assert.equal(backups.length, 1, 'one successful edit writes one sidecar');
+    const beforeLines = before.split('\n');
+    const anchorLine = beforeLines.findIndex((line) => line.includes(`"id":"${SESSION_ID}-u2"`));
+    const preEditTail = beforeLines.slice(anchorLine).filter((line) => line.trim() !== '');
+    const backupLines = (await readFile(path.join(directory, backups[0]), 'utf8'))
+      .split('\n')
+      .filter((line) => line.trim() !== '');
+    assert.deepEqual(
+      backupLines.slice(0, preEditTail.length),
+      preEditTail,
+      'the sidecar starts with the pre-edit tail exactly as written',
+    );
+    // The measured control plane appends a `resend-fork-notice` tombstone
+    // before the truncation; it was on disk, so it is part of the removed tail.
+    const extraLines = backupLines.slice(preEditTail.length);
+    assert.ok(
+      extraLines.every((line) => (JSON.parse(line) as { type?: string }).type === 'resend-fork-notice'),
+      'the only rows beyond the pre-edit tail are the control plane tombstone',
+    );
+
     const history = await provider.fetchHistory(SESSION_ID);
     const texts = history.messages.filter((message) => message.kind === 'text').map((message) => message.content);
     assert.deepEqual(texts, ['first question', 'first answer']);
+  });
+});
+
+test('(sidecar index) a .jsonl.bak backup is not listed as a transcript and never becomes a session', async () => {
+  await withDatabase(async (sandbox) => {
+    await seed(sandbox);
+    const projectsRoot = resolveCodebuddyProjectsRoot(sandbox.fake.homeDir);
+    const transcriptPath = sessionsDb.getSessionById(SESSION_ID)?.jsonl_path;
+    assert.ok(transcriptPath);
+
+    // The exact name shape a successful truncation leaves behind.
+    const backupPath = `${transcriptPath}.rewind-20260101-4242.jsonl.bak`;
+    await writeFile(backupPath, `${JSON.stringify({ type: 'message', id: 'ghost-u', role: 'user' })}\n`, 'utf8');
+
+    const listed = await listCodebuddyTranscripts(projectsRoot);
+    assert.equal(listed.length, 2, 'only the two real transcripts are indexed');
+    assert.ok(
+      listed.every((transcript) => !transcript.filePath.endsWith('.jsonl.bak')),
+      'the backup must never be handed back as a discovered transcript',
+    );
+    assert.ok(listed.every((transcript) => !transcript.sessionId.includes('.rewind-')));
+
+    const beforeIds = sessionsDb.getAllSessions().map((row) => row.session_id).sort();
+    const processed = await new CodebuddySessionSynchronizer({ projectsRoot }).synchronize();
+    const afterIds = sessionsDb.getAllSessions().map((row) => row.session_id).sort();
+    assert.deepEqual(afterIds, beforeIds, 'synchronize must not add a ghost session for the backup');
+    assert.ok(processed >= 0);
+    assert.ok(
+      sessionsDb.getAllSessions().every((row) => !(row.jsonl_path ?? '').endsWith('.jsonl.bak')),
+      'no indexed session may point at a sidecar',
+    );
   });
 });
 

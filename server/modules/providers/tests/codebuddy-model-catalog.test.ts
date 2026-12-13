@@ -69,7 +69,7 @@ const { closeConnection, initializeDatabase } = await import(
 const { CodebuddyAcpConnection } = await import(
   '@/modules/providers/list/codebuddy/acp/codebuddy-acp-transport.js'
 );
-const { CODEBUDDY_DEFAULT_MODEL } = await import(
+const { CODEBUDDY_DEFAULT_MODEL, CodebuddyProviderModels } = await import(
   '@/modules/providers/list/codebuddy/codebuddy-models.provider.js'
 );
 const { CodebuddyProvider } = await import(
@@ -627,4 +627,95 @@ test('(g) the models panel is a provider-owned settings surface the registry lis
   assert.ok(surfaces.includes(surface), 'the registry lists the surface it resolved');
   const mounts = surfaces.map((entry) => entry.mountPath);
   assert.equal(new Set(mounts).size, mounts.length, 'two providers may not claim one settings mount path');
+});
+
+// ---------------------------
+//--------------- (h) A COLD PROCESS DISCOVERS THE CATALOG WITHOUT A TURN ------
+test('(h) refreshCatalog probes once, coalesces callers, respects the TTL, and keeps the last catalog on failure', async () => {
+  // Arm (f) installed a configured-models port and left it in place; this arm
+  // asserts the RUNTIME list alone, so it pins an empty configured reading.
+  const { installCodebuddyModelsPort } = await import('@/shared/ports/codebuddy-models.port.js');
+  installCodebuddyModelsPort({ read: () => ({ version: 'probe-arm-empty', models: [] }) });
+
+  let now = 1_000_000;
+  let probeCalls = 0;
+  const models = new CodebuddyProviderModels({
+    now: () => now,
+    probeTtlMs: 60_000,
+    probeFailureBackoffMs: 15_000,
+    probeMinIntervalMs: 5_000,
+  });
+  models.setCatalogProbe(async () => {
+    probeCalls += 1;
+    return CATALOG_B;
+  });
+
+  // Two concurrent callers share one CLI probe.
+  await Promise.all([
+    models.refreshCatalog(undefined, 'cold-read'),
+    models.refreshCatalog(undefined, 'cold-read'),
+  ]);
+  assert.equal(probeCalls, 1, 'concurrent refresh calls must share one CLI probe');
+  const afterProbe = await models.getSupportedModels();
+  assert.deepEqual(
+    afterProbe.OPTIONS.map((option) => option.value),
+    ['glm-5.4', 'hy4flash', 'kimi-k2'],
+    'the probe result is recorded exactly like a session reply',
+  );
+
+  // A fresh catalog suppresses the event-driven reads (picker open/switch).
+  now += 30_000;
+  await models.refreshCatalog(undefined, 'picker-open');
+  assert.equal(probeCalls, 1, 'a fresh catalog suppresses event-driven probes');
+
+  // The manual refresh bypasses the TTL, but never the minimum interval.
+  now += 5_001;
+  await models.refreshCatalog(undefined, 'user-refresh');
+  assert.equal(probeCalls, 2, 'the manual refresh forces a new reading');
+
+  // A failed probe keeps the previous catalog: clearing it would turn a
+  // transient CLI failure into "only Hy4".
+  models.setCatalogProbe(async () => {
+    probeCalls += 1;
+    throw new Error('probe unavailable');
+  });
+  now += 5_001;
+  await models.refreshCatalog(undefined, 'user-refresh');
+  const afterFailure = await models.getSupportedModels();
+  assert.deepEqual(
+    afterFailure.OPTIONS.map((option) => option.value),
+    ['glm-5.4', 'hy4flash', 'kimi-k2'],
+    'a failed discovery must not erase the last recorded catalog',
+  );
+  assert.equal(probeCalls, 3, 'the failed attempt is the third probe');
+});
+
+test('(h2) the first cold read starts discovery in the background without blocking the fallback', async () => {
+  const { installCodebuddyModelsPort } = await import('@/shared/ports/codebuddy-models.port.js');
+  installCodebuddyModelsPort({ read: () => ({ version: 'probe-cold-arm-empty', models: [] }) });
+
+  let resolveProbe!: (models: unknown) => void;
+  let probeCalls = 0;
+  const models = new CodebuddyProviderModels({ probeMinIntervalMs: 0 });
+  models.setCatalogProbe(() => {
+    probeCalls += 1;
+    return new Promise<unknown>((resolve) => { resolveProbe = resolve; });
+  });
+
+  const cold = await models.getSupportedModels();
+  assert.deepEqual(
+    cold.OPTIONS.map((option) => option.value),
+    ['hy4std'],
+    'the cold response is still the one measured default row',
+  );
+  assert.equal(probeCalls, 1, 'the cold read starts one background probe');
+
+  resolveProbe(CATALOG_A);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  const warm = await models.getSupportedModels();
+  assert.deepEqual(
+    warm.OPTIONS.map((option) => option.value),
+    ['hy4std', 'glm-5.4'],
+    'the completed background probe replaces the fallback',
+  );
 });

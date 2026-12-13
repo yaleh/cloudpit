@@ -20,15 +20,20 @@
 
 import assert from 'node:assert/strict';
 
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, waitFor } from '@testing-library/react';
 import i18next from 'i18next';
 import React from 'react';
 import { initReactI18next } from 'react-i18next';
 import { beforeEach, test, vi } from 'vitest';
 
 import ChatInterface from '@/modules/chat/ChatInterface';
+import { resetChatDrafts } from '@/shared/api/chatDrafts';
 import enChat from '@/modules/i18n/locales/en/chat.json';
-import type { ChatMessage, Project, ProjectSession } from '@/shared/types';
+import { resetUserPreferences } from '@/shared/settings/userSettings';
+import type * as ChatComposerModule from '@/modules/chat-composer';
+import type * as ChatSessionModule from '@/modules/chat-session';
+import type * as SharedApiModule from '@/shared/api';
+import type { ChatMessage, Project, ProjectSession, ServerEvent } from '@/shared/types';
 
 const SESSION_ID = 'session-codebuddy-edit';
 
@@ -72,6 +77,49 @@ const ASSISTANT_ROW = {
 const VISIBLE_MESSAGES = [USER_ROW, ASSISTANT_ROW, UNANCHORED_USER_ROW];
 
 vi.mock('@/modules/auth', () => ({ useAuth: () => ({ token: null }) }));
+
+/**
+ * The HTTP surface the REAL composer reads while it is mounted. The affordance
+ * cases above never touch it (their composer is doubled), but the abort/refresh
+ * cases below drive `useChatComposerState` itself, so the endpoint doubles stay
+ * empty and local-only.
+ */
+const okJson = (data: unknown) => Promise.resolve({ ok: true, json: async () => data });
+
+vi.mock('@/shared/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof SharedApiModule>();
+  return {
+    ...actual,
+    api: {
+      ...actual.api,
+      user: {
+        preferences: () => okJson({ success: true, preferences: {} }),
+        savePreferences: () => okJson({ success: true, preferences: {} }),
+        drafts: () => okJson({ success: true, drafts: [] }),
+        saveDraft: () => okJson({ success: true }),
+        deleteDraft: () => okJson({ success: true }),
+      },
+      commands: {
+        list: () => okJson({ success: true, builtIn: [], custom: [], commands: [] }),
+      },
+      files: { search: () => okJson({ success: true, files: [] }) },
+      getFileIndex: () => okJson({ files: [], truncated: false }),
+      assets: { uploadFiles: () => okJson({ success: true, attachments: [] }) },
+      providers: {
+        skills: () => okJson({ success: true, data: { skills: [] } }),
+        models: () => okJson({ success: true, data: null }),
+        capabilities: () => okJson({ success: true, data: { providers: [] } }),
+        sessionActiveModel: () => okJson({ success: true, data: null }),
+        setSessionActiveModel: () => okJson({ success: true, data: null }),
+        setSessionActiveEffort: () => okJson({ success: true, data: null }),
+        createSession: () => okJson({ success: true, data: null }),
+        createModel: () => okJson({ success: true, data: null }),
+        updateModel: () => okJson({ success: true, data: null }),
+        removeModel: () => okJson({ success: true, data: null }),
+      },
+    },
+  };
+});
 
 vi.mock('@/modules/task-master', () => ({
   useTasksSettings: () => ({ tasksEnabled: false, isTaskMasterInstalled: null }),
@@ -265,6 +313,9 @@ beforeEach(() => {
   installMatchMedia();
   Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1280 });
   Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 900 });
+  localStorage.clear();
+  resetUserPreferences();
+  resetChatDrafts();
   state.supportsMessageEditing = true;
   state.edits = [];
   state.messages = null;
@@ -318,4 +369,329 @@ test('supportsMessageEditing:false hides the control even on an anchored user ro
   state.supportsMessageEditing = false;
   const { container } = renderInterface();
   assert.equal(editButton(rowFor(container, 'first question')), null);
+});
+
+/* ------------------------------------------------------------------ */
+/* Abort reconciliation: the refresh that restores the anchor         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * THE CLAIM. An aborted run ends with `complete` like any other, but only a
+ * successful/failed run used to reconcile the transcript. After an abort the
+ * prompt the user sent was still this client's optimistic `local_…` row — no
+ * `transcriptAnchorId` — so the next pencil press on it silently degraded to
+ * `chat.send` and appended a second turn instead of replacing the interrupted
+ * one. The abort's `complete` must request the latest history exactly once,
+ * which replaces the optimistic row with the persisted one (and its anchor).
+ *
+ * A plain send after the abort is NOT a replacement and must stay one: both the
+ * interrupted prompt and the interrupted assistant row are retained.
+ */
+
+/** The still-optimistic prompt: the shape on screen between send and abort. */
+const OPTIMISTIC_USER_ROW = {
+  type: 'user',
+  content: 'first question',
+  timestamp: '2026-08-23T10:00:00.000Z',
+  id: 'local_cb_1',
+} as unknown as ChatMessage;
+
+/** The interrupted answer the server keeps after the abort. */
+const INTERRUPTED_ASSISTANT_ROW = {
+  type: 'assistant',
+  content: 'Interrupted by user',
+  timestamp: '2026-08-23T10:00:01.000Z',
+  id: 'cb-row-a1',
+} as unknown as ChatMessage;
+
+/** What the refresh brings back: the same prompt, now stamped by the server. */
+const PERSISTED_USER_ROW = {
+  type: 'user',
+  content: 'first question',
+  timestamp: '2026-08-23T10:00:00.000Z',
+  id: 'cb-row-u1',
+  transcriptAnchorId: 'cb-row-u1',
+} as unknown as ChatMessage;
+
+const completeEvent = (overrides: Record<string, unknown>): ServerEvent => ({
+  kind: 'complete',
+  sessionId: SESSION_ID,
+  timestamp: '2026-08-23T10:00:05.000Z',
+  ...overrides,
+} as unknown as ServerEvent);
+
+type RefreshRequest = { sessionId: string; allowNetwork: boolean | undefined };
+
+/**
+ * Mounts the REAL realtime handler beside the shipped ChatInterface, with the
+ * transcript served by the same doubled session state the affordance cases use.
+ * `requestLatestMessages` is the seam: the double records the call and then
+ * hands back the persisted transcript, so the reading is "after the refresh
+ * the row is anchored" against the production handler, not a copy of it.
+ */
+async function mountAbortProbe(options: {
+  messages: ChatMessage[];
+  refreshedMessages: ChatMessage[];
+  selectedSession?: ProjectSession;
+  isActive?: boolean;
+  onRunFailure?: (failure: { terminal: boolean }) => void;
+}) {
+  const actualHandlers = await vi.importActual<
+    typeof ChatSessionModule
+  >('@/modules/chat-session/hooks/useChatRealtimeHandlers');
+
+  const requests: RefreshRequest[] = [];
+  let listener: ((event: ServerEvent) => void) | null = null;
+  let rerenderProbe: (() => void) | null = null;
+
+  // The complete event settles the stream row; nothing else is appended.
+  const store = {
+    appendRealtime: () => undefined,
+    finalizeStreaming: () => undefined,
+  } as unknown as ChatSessionModule.SessionStore;
+
+  state.messages = options.messages;
+
+  const Probe = () => {
+    const [, force] = React.useReducer((value: number) => value + 1, 0);
+    // The probe is a test seam: it hands the test a way to re-render after the
+    // persisted transcript replaces the optimistic rows. Publishing it from an
+    // effect keeps the assignment out of render (reassigning a binding owned by
+    // the enclosing scope during render is a side effect the lint rule refuses).
+    // `requestLatestMessages` runs after mount, so the seam is always set first.
+    React.useEffect(() => {
+      rerenderProbe = () => force();
+      return () => { rerenderProbe = null; };
+    }, []);
+
+    actualHandlers.useChatRealtimeHandlers({
+      isActive: options.isActive ?? true,
+      subscribe: (fn) => {
+        listener = fn;
+        return () => { listener = null; };
+      },
+      provider: 'codebuddy',
+      selectedSession: options.selectedSession ?? SESSION,
+      currentSessionId: SESSION_ID,
+      setLiveFrame: () => undefined,
+      pendingPermissionRequests: [],
+      setPendingPermissionRequests: () => undefined,
+      streamTimerRef: { current: null },
+      accumulatedStreamRef: { current: '' },
+      lastSeqRef: { current: new Map() },
+      statusCheckSentAtRef: { current: new Map() },
+      onRunFailure: options.onRunFailure,
+      requestLatestMessages: async (sessionId, allowNetwork) => {
+        requests.push({ sessionId, allowNetwork });
+        // What the real refresh does: the persisted transcript replaces the
+        // optimistic rows, bringing the server-stamped anchor with it.
+        state.messages = options.refreshedMessages;
+        rerenderProbe?.();
+      },
+      sessionStore: store,
+    });
+
+    return (
+      <ChatInterface
+        isActive
+        selectedProject={PROJECT}
+        selectedSession={SESSION}
+        ws={null}
+        sendMessage={() => undefined}
+      />
+    );
+  };
+
+  const view = render(<Probe />);
+  const dispatch = (event: ServerEvent) => {
+    act(() => { listener?.(event); });
+  };
+
+  return { ...view, requests, dispatch };
+}
+
+/** The shipped composer, so the frame is the one production really emits. */
+async function mountRealComposer(sendMessage: (frame: Record<string, unknown>) => void) {
+  const { useChatComposerState } = await vi.importActual<
+    typeof ChatComposerModule
+  >('@/modules/chat-composer/hooks/useChatComposerState');
+
+  return renderHook(() => useChatComposerState({
+    selectedProject: PROJECT,
+    selectedSession: SESSION,
+    currentSessionId: SESSION_ID,
+    provider: 'codebuddy',
+    permissionMode: 'bypassPermissions',
+    cyclePermissionMode: () => undefined,
+    resolvePermissionModeForProvider: () => 'bypassPermissions',
+    currentProviderModel: 'hy4std',
+    currentProviderEffort: '',
+    isLoading: false,
+    canAbortSession: false,
+    sendMessage: (message) => sendMessage(message as Record<string, unknown>),
+    scrollToBottom: () => undefined,
+    addMessage: () => undefined,
+    setIsUserScrolledUp: () => undefined,
+    setPendingPermissionRequests: () => undefined,
+    subscribe: () => () => undefined,
+  }));
+}
+
+test('an aborted complete refreshes the viewed transcript exactly once and restores the anchor', async () => {
+  const { container, requests, dispatch } = await mountAbortProbe({
+    messages: [OPTIMISTIC_USER_ROW, INTERRUPTED_ASSISTANT_ROW],
+    refreshedMessages: [PERSISTED_USER_ROW, INTERRUPTED_ASSISTANT_ROW],
+  });
+
+  assert.equal(
+    editButton(rowFor(container, 'first question')),
+    null,
+    'an optimistic row carries no server anchor, so there is nothing to edit yet',
+  );
+
+  dispatch(completeEvent({
+    aborted: true,
+    success: false,
+    content: 'Interrupted by user',
+  }));
+
+  assert.deepEqual(
+    requests,
+    [{ sessionId: SESSION_ID, allowNetwork: true }],
+    'the aborted complete refreshes the viewed transcript exactly once',
+  );
+
+  const persistedRow = rowFor(container, 'first question');
+  assert.ok(persistedRow);
+  assert.ok(editButton(persistedRow), 'after the refresh the persisted row must be editable');
+  assert.equal(
+    state.messages?.[0]?.transcriptAnchorId,
+    'cb-row-u1',
+    'the refreshed row is the server-stamped one',
+  );
+  assert.ok(
+    rowFor(container, 'Interrupted by user'),
+    'the interrupted assistant row is not dropped by the refresh',
+  );
+
+  fireEvent.click(editButton(persistedRow)!);
+  assert.deepEqual(state.edits, [{ content: 'first question', anchor: 'cb-row-u1' }]);
+});
+
+test('the refreshed anchor sends chat.edit-send with the persisted row id', async () => {
+  const { requests, dispatch } = await mountAbortProbe({
+    messages: [OPTIMISTIC_USER_ROW, INTERRUPTED_ASSISTANT_ROW],
+    refreshedMessages: [PERSISTED_USER_ROW, INTERRUPTED_ASSISTANT_ROW],
+  });
+  dispatch(completeEvent({ aborted: true, success: false, content: 'Interrupted by user' }));
+  assert.equal(requests.length, 1);
+
+  const frames: Array<Record<string, unknown>> = [];
+  const composer = await mountRealComposer((frame) => frames.push(frame));
+
+  await act(async () => {
+    composer.result.current.beginEditMessage(PERSISTED_USER_ROW);
+  });
+  assert.equal(
+    composer.result.current.editingAnchorId,
+    'cb-row-u1',
+    'the anchor read off the refreshed row is the address an edit is sent to',
+  );
+
+  await act(async () => {
+    await composer.result.current.handleSubmit({ preventDefault: () => undefined } as never);
+  });
+  await waitFor(() => assert.equal(frames.length, 1));
+
+  assert.equal(frames[0].type, 'chat.edit-send', 'an addressed edit is never a plain send');
+  assert.equal(frames[0].anchorId, 'cb-row-u1', 'the persisted user row is what gets replaced');
+});
+
+test('an abort followed by an ordinary send stays chat.send and keeps both turns', async () => {
+  const { container, requests, dispatch } = await mountAbortProbe({
+    messages: [OPTIMISTIC_USER_ROW, INTERRUPTED_ASSISTANT_ROW],
+    refreshedMessages: [PERSISTED_USER_ROW, INTERRUPTED_ASSISTANT_ROW],
+  });
+  dispatch(completeEvent({ aborted: true, success: false, content: 'Interrupted by user' }));
+  assert.equal(requests.length, 1);
+
+  const frames: Array<Record<string, unknown>> = [];
+  const composer = await mountRealComposer((frame) => frames.push(frame));
+
+  await act(async () => {
+    composer.result.current.setInput('second question');
+  });
+  assert.equal(
+    composer.result.current.editingAnchorId,
+    null,
+    'typing a new message does not enter the replacement state',
+  );
+
+  await act(async () => {
+    await composer.result.current.handleSubmit({ preventDefault: () => undefined } as never);
+  });
+  await waitFor(() => assert.equal(frames.length, 1));
+
+  assert.equal(frames[0].type, 'chat.send', 'a fresh prompt after an abort appends, never replaces');
+  assert.equal(frames[0].anchorId, undefined, 'a plain send carries no replacement anchor');
+  const options = (frames[0].options ?? {}) as Record<string, unknown>;
+  assert.equal(
+    'replacesAnchorId' in options,
+    false,
+    'the optimistic row must not be tagged as a replacement',
+  );
+  assert.equal(
+    frames.some((frame) => frame.type === 'chat.edit-send'),
+    false,
+    'the abort must not turn a plain send into a truncated transcript',
+  );
+
+  assert.ok(rowFor(container, 'first question'), 'the interrupted user turn is retained');
+  assert.ok(rowFor(container, 'Interrupted by user'), 'the interrupted assistant turn is retained');
+});
+
+test('a non-aborted successful complete still refreshes once', async () => {
+  const { requests, dispatch } = await mountAbortProbe({
+    messages: VISIBLE_MESSAGES,
+    refreshedMessages: VISIBLE_MESSAGES,
+  });
+
+  dispatch(completeEvent({ success: true }));
+
+  assert.deepEqual(
+    requests,
+    [{ sessionId: SESSION_ID, allowNetwork: true }],
+    'the successful run refreshes the viewed transcript once — no duplicate request',
+  );
+});
+
+test('a non-aborted failed complete still refreshes once and reports the failure', async () => {
+  const failures: Array<{ terminal: boolean }> = [];
+  const { requests, dispatch } = await mountAbortProbe({
+    messages: VISIBLE_MESSAGES,
+    refreshedMessages: VISIBLE_MESSAGES,
+    onRunFailure: (failure) => failures.push(failure),
+  });
+
+  dispatch(completeEvent({ success: false, content: 'provider exited 1' }));
+
+  assert.deepEqual(
+    requests,
+    [{ sessionId: SESSION_ID, allowNetwork: true }],
+    'the failed run refreshes the viewed transcript once — no duplicate request',
+  );
+  assert.equal(failures.length, 1, 'and still states the failure on the optimistic row');
+  assert.equal(failures[0].terminal, true);
+});
+
+test('an aborted complete for a session that is not on screen does not refresh', async () => {
+  const { requests, dispatch } = await mountAbortProbe({
+    messages: VISIBLE_MESSAGES,
+    refreshedMessages: VISIBLE_MESSAGES,
+    selectedSession: { id: 'session-other' } as ProjectSession,
+  });
+
+  dispatch(completeEvent({ aborted: true, success: false }));
+
+  assert.deepEqual(requests, [], 'only the viewed conversation is reconciled on abort');
 });

@@ -11,7 +11,7 @@
  *   (b) the focus re-read whitelist is the descriptor table's runtime-catalog
  *       set (agy and codebuddy), not a `provider === 'agy'` chain, and still
  *       throttles a focus burst to one read;
- *   (c) the menu says the list is waiting for the session and its refresh entry
+ *   (c) the menu says the list is not loaded yet and its refresh entry
  *       runs the refresh; the entry disappears once the catalog is merged;
  *   (d) two rows the runtime names identically ("Hy4 flash") stay tellable
  *       apart, while `option.value` is still the advertised id.
@@ -298,7 +298,7 @@ const openModelRows = (): HTMLElement[] => {
   return within(menu).queryAllByRole('menuitemradio');
 };
 
-test('(c) the cold-start entry says the list is waiting and its refresh runs the refresh', async () => {
+test('(c) the cold-start entry says the list is not loaded and its refresh runs the refresh', async () => {
   const onRefreshCatalog = vi.fn();
   const view = render(
     <ComposerModelMenu
@@ -320,7 +320,7 @@ test('(c) the cold-start entry says the list is waiting and its refresh runs the
   // Visible without expanding the model section: the one row must not read as
   // "these are all the models".
   const entry = within(menu).getByTestId('model-catalog-awaiting-session');
-  assert.match(entry.textContent ?? '', /waiting for the session/i);
+  assert.match(entry.textContent ?? '', /not loaded yet/i);
   assert.match(entry.textContent ?? '', /refresh/i);
   fireEvent.click(entry);
   assert.equal(onRefreshCatalog.mock.calls.length, 1, 'the entry runs the catalog refresh');

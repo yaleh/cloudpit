@@ -310,9 +310,27 @@ JSON
   fi
 
   log "starting $SERVER_ENTRY on 127.0.0.1:$port (residentRestore disabled, scope sweep off)"
+  # The throwaway instance must also be isolated from the operator's provider
+  # stores: a temporary project spawned by this server would otherwise write
+  # transcripts into the real ~/.claude / ~/.codex and be re-indexed by the live
+  # watcher as a permanent project. HOME plus the two explicit provider roots
+  # and the four XDG roots, all inside the state directory, keep the child's
+  # writes inside the instance.
+  local isolated_home="$STATE_DIR/home"
+  mkdir -p "$isolated_home/.claude" "$isolated_home/.codex" \
+    "$isolated_home/.config" "$isolated_home/.cache" \
+    "$isolated_home/.local/share" "$isolated_home/.local/state" "$STATE_DIR/tmp"
   env \
     SERVER_PORT="$port" \
     HOST=127.0.0.1 \
+    HOME="$isolated_home" \
+    CODEX_HOME="$isolated_home/.codex" \
+    CLAUDE_CONFIG_DIR="$isolated_home/.claude" \
+    XDG_CONFIG_HOME="$isolated_home/.config" \
+    XDG_DATA_HOME="$isolated_home/.local/share" \
+    XDG_CACHE_HOME="$isolated_home/.cache" \
+    XDG_STATE_HOME="$isolated_home/.local/state" \
+    TMPDIR="$STATE_DIR/tmp" \
     DATABASE_PATH="$DB_FILE" \
     SERVER_SETTINGS_PATH="$SETTINGS_FILE" \
     CLAUDE_SESSION_SCOPE_SWEEP=off \

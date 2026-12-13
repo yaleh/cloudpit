@@ -46,6 +46,8 @@ const EXPECTED_SHAPE: Record<string, ColumnShape[]> = {
     ['custom_project_name', 'TEXT', 0, 'NULL', 0],
     ['isStarred', 'BOOLEAN', 0, '0', 0],
     ['isArchived', 'BOOLEAN', 0, '0', 0],
+    ['hidden_by_user', 'BOOLEAN', 0, '0', 0],
+    ['hidden_at', 'DATETIME', 0, 'NULL', 0],
     ['session_filter', 'TEXT', 0, 'NULL', 0],
   ],
   sessions: [
