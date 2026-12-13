@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
 
-import { sessionsDb } from '@/modules/database/index.js';
+import { sessionTurnSupersessionsDb, sessionsDb } from '@/modules/database/index.js';
 import {
   providerCapabilitiesService,
   readSessionForegroundToolUseId,
@@ -608,17 +608,12 @@ export { dispatchRun };
  * Handles `chat.edit-send`: replaces an already-sent message and everything
  * after it with a new turn.
  *
- * Nothing is deleted. The provider resumes the conversation partway and
- * appends the replacement, so the abandoned attempt stays in the transcript
- * file and is simply no longer part of the live conversation — the same shape
- * Claude Code's rewind and Codex's fork-with-cut-point produce.
- *
- * The shared preparation — resolving the anchor, deciding whether the provider
- * branches or resumes, and closing/replacing the old context in order — lives in
- * `chat-edit-preparation.service.ts`. This handler is the transport half: it
- * resolves who is sending, asks the preparation for a plan, and dispatches the
- * run. The plan is applied only inside `dispatchRun`'s admitted-turn hook, so a
- * refused edit closes nothing and replaces no binding.
+ * Nothing is deleted from the transcript file: the abandoned attempt stays
+ * there and is no longer part of the live conversation (Claude Code's rewind
+ * and Codex's fork-with-cut-point produce the same shape). The shared
+ * preparation lives in `chat-edit-preparation.service.ts`; this handler only
+ * dispatches. A replacement run that finishes records the explicit intent,
+ * which is the only thing the read side projects superseded rows from.
  */
 async function handleChatEditSend(
   ws: WebSocket,
@@ -661,6 +656,7 @@ async function handleChatEditSend(
   }
 
   const { plan } = outcome;
+  let replacementRun: { status: string; writer: { hasEmittedErrorFrame: boolean } } | undefined;
   const { started, error: runError } = await dispatchRun(
     ws,
     userId,
@@ -674,6 +670,7 @@ async function handleChatEditSend(
     // where to continue.
     preparation.runtimeOptions(plan),
     async (run) => {
+      replacementRun = run;
       // Admitted. Announce the truncation first (a second tab watching this
       // session has to drop the superseded turns too), then let the preparation
       // close the resident host and replace the provider binding in order.
@@ -700,7 +697,6 @@ async function handleChatEditSend(
       }
     },
   );
-
   // One report for the whole edit preparation. It covers the old host that would
   // not close, the provider binding that would not be replaced, and the process
   // that would not come back up — each means the same thing to the person who
@@ -709,6 +705,10 @@ async function handleChatEditSend(
   // keeps its own `RUN_IN_PROGRESS` and is not relabelled.
   if (started && runError && plan.mutatesBeforeRun) {
     sendProtocolError(ws, 'EDIT_REWIND_FAILED', `Could not restart the conversation: ${runError}`, sessionId);
+  } else if (started && !runError && replacementRun?.status === 'completed'
+      && !replacementRun.writer.hasEmittedErrorFrame) {
+    // Explicit intent, recorded only after the replacement finished; nothing else writes it.
+    sessionTurnSupersessionsDb.record({ sessionId, supersededUserRowId: plan.anchorId });
   }
 }
 

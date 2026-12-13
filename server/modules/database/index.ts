@@ -88,6 +88,18 @@ export type {
   SessionEditForkSourceRow,
   WriteSessionEditForkSourceInput,
 } from '@/modules/database/repositories/sessions/session-edit-fork-sources.db.js';
+// sessionTurnSupersessionsDb: the explicit-intent ledger a `chat.edit-send`
+// writes when its replacement run finishes. The CodeBuddy history reader
+// projects the named user row (and the rows up to the next user turn) away, so
+// a superseded prompt stays hidden even though the transcript still holds it.
+export {
+  projectSupersededTranscriptRows,
+  sessionTurnSupersessionsDb,
+} from '@/modules/database/repositories/sessions/session-turn-supersessions.db.js';
+export type {
+  RecordSessionTurnSupersessionInput,
+  SessionTurnSupersessionRow,
+} from '@/modules/database/repositories/sessions/session-turn-supersessions.db.js';
 // providerSessionBindingDb: the provider-session binding writes, split out of
 // sessions.db.ts. Consumed by the session-binding service below (the run
 // discovery guard and the Codex edit fork/restart); no other module writes the
