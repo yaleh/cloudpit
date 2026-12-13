@@ -39,6 +39,10 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { provisionSharedClosure } from './__fixtures__/shared-closure.mjs';
+// The fixture closure applies the probe's OWN resolution rule rather than a second copy of it:
+// `7bc4980a3`'s `@/shared/utils/index.js` edge was resolvable by neither copy when the alias and
+// relative branches implemented the extension rule separately.
+import { resolveSourceSpecifier } from './asr-trim-capability-check.mjs';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(SCRIPT_DIR, '..');
@@ -54,6 +58,14 @@ const DECLARING_MODULE = 'src/shared/voice/voiceTrim.ts';
  * what proves that membership is load-bearing.
  */
 const ALIASED_DEPENDENCY = 'src/shared/voice/voiceEndpoint.ts';
+/**
+ * The alias + explicit compiled extension + directory-package edge `7bc4980a3` introduced: the
+ * shared barrel re-exports `@/shared/utils/index.js`, whose source file is the directory package's
+ * `src/shared/utils/index.ts`. Both paths are in the switch module's closure, so a fixture built
+ * from the probe's own resolver carries the target — and the pin below proves it is load-bearing.
+ */
+const ALIASED_DIRECTORY_BARREL = 'src/shared/utils.ts';
+const ALIASED_DIRECTORY_TARGET = 'src/shared/utils/index.ts';
 const CONSUMER = 'src/modules/chat-voice/hooks/useVoiceInput.ts';
 const SWITCH = 'src/shared/voice/voiceDebug.ts';
 const EVIDENCE = 'docs/experiments/2026-09-22-voice-provider-paired-quality.md';
@@ -200,49 +212,22 @@ const REGISTRATION_ROWS = [
  * that no longer loaded. Following the specifiers means a provider registered tomorrow, or a
  * module split tomorrow, arrives in the fixture without this file being edited.
  */
-const ALIAS_ROOTS = [
-  ['@/', 'src'],
-  ['@shared/', 'shared'],
-];
-
-/**
- * The source file a module path names in `repoRoot`: `<path>.ts`, `<path>.tsx`, then the
- * directory package's `index.ts` / `index.tsx`. File before directory, as the resolver orders it.
- * @param {string} repoRoot
- * @param {string} relativePath repository-relative, POSIX-separated, no extension
- * @returns {string | null}
- */
-function sourceFileFor(repoRoot, relativePath) {
-  for (const candidate of [`${relativePath}.ts`, `${relativePath}.tsx`, `${relativePath}/index.ts`, `${relativePath}/index.tsx`]) {
-    if (existsSync(path.join(repoRoot, candidate))) return candidate;
-  }
-  return null;
-}
-
 /**
  * The repository-relative source file `specifier` names from `fromRel`, or null when it is a bare
  * specifier (a package, provisioned by the fixture's `node_modules` symlink) or resolves to
  * nothing (reported by the closure rather than guessed at).
+ *
+ * THE RULE IS THE PROBE'S (`resolveSourceSpecifier`), imported above rather than re-implemented.
+ * The previous copy here only rewrote an explicit `.js`/`.jsx` on the relative branch, which is
+ * why `@/shared/utils/index.js` was unresolvable in the fixture even after the probe's relative
+ * branch had learned the rule: one convention, two implementations, one of them missed.
  * @param {string} repoRoot
  * @param {string} fromRel
  * @param {string} specifier
  * @returns {string | null}
  */
 function resolveSpecifier(repoRoot, fromRel, specifier) {
-  for (const [prefix, base] of ALIAS_ROOTS) {
-    if (specifier.startsWith(prefix)) return sourceFileFor(repoRoot, path.posix.join(base, specifier.slice(prefix.length)));
-  }
-  if (!specifier.startsWith('.')) return null;
-  const joined = path.posix.normalize(path.posix.join(path.posix.dirname(fromRel), specifier));
-  if (existsSync(path.join(repoRoot, joined))) return joined;
-  if (/\.jsx?$/.test(joined)) {
-    const stem = joined.replace(/\.jsx?$/, '');
-    for (const extension of ['.ts', '.tsx']) {
-      if (existsSync(path.join(repoRoot, stem + extension))) return stem + extension;
-    }
-  }
-  if (/\.tsx?$/.test(joined) || joined.endsWith('.json')) return null;
-  return sourceFileFor(repoRoot, joined);
+  return resolveSourceSpecifier(repoRoot, fromRel, specifier);
 }
 
 /**
@@ -572,4 +557,42 @@ test('removing the declaring module\'s aliased dependency reds check probe namin
   assert.equal(result.status, 1, `the probe must red a fixture missing the aliased dependency:\n${result.stdout}`);
   assert.match(result.stdout, /^check probe: FAIL Cannot find package '@\/shared' imported from /m, result.stdout);
   assert.match(result.stdout, /voiceTrim\.ts/, result.stdout);
+});
+
+/**
+ * AC-135's regression pin for the ALIAS branch: an alias specifier that spells a COMPILED
+ * extension on a DIRECTORY PACKAGE's index (`@/shared/utils/index.js`).
+ *
+ * Two halves, the same shape every case here uses. First a direct assertion that the alias and the
+ * relative spelling of the same edge resolve to the same shipping file — the rule is ONE
+ * implementation, so the answer cannot differ by the prefix that was used. Then the falsification:
+ * on an otherwise green fixture, delete the alias target and the probe must red at `check probe`,
+ * naming the specifier's package and the importer (`src/shared/utils.ts`). Silently passing would
+ * mean the fixture never carried the edge; a red that named a path the hook invented would mean the
+ * hook answered an alias it could not resolve instead of handing it to the loader.
+ *
+ * This is the edge the previous fix missed: `e23ead48c` added the `.js` -> `.ts` stem rewrite to the
+ * RELATIVE branch only, and `7bc4980a3` introduced this alias edge three weeks later.
+ */
+test('an aliased explicit .js on a directory package index resolves like the relative spelling, and deleting its target reds check probe (AC3/AC4)', (t) => {
+  assert.equal(
+    resolveSourceSpecifier(REPO_ROOT, ALIASED_DIRECTORY_BARREL, '@/shared/utils/index.js'),
+    ALIASED_DIRECTORY_TARGET,
+    'the alias spelling must resolve to the directory package index',
+  );
+  assert.equal(
+    resolveSourceSpecifier(REPO_ROOT, ALIASED_DIRECTORY_BARREL, './utils/index.js'),
+    ALIASED_DIRECTORY_TARGET,
+    'the relative spelling must resolve to the same file — the rule is shared',
+  );
+  const root = greenFixture(t);
+  assert.ok(
+    existsSync(path.join(root, ALIASED_DIRECTORY_TARGET)),
+    'the fixture must carry the alias target, or the deletion below proves nothing',
+  );
+  rmSync(path.join(root, ALIASED_DIRECTORY_TARGET));
+  const result = runProbe(root);
+  assert.equal(result.status, 1, `the probe must red a fixture missing the alias target:\n${result.stdout}`);
+  assert.match(result.stdout, /^check probe: FAIL Cannot find package '@\/shared' imported from /m, result.stdout);
+  assert.match(result.stdout, /src\/shared\/utils\.ts/, result.stdout);
 });
