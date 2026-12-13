@@ -71,6 +71,7 @@ export type {
 // (`server/modules/debug-agent/tests/debug-agent-control-queue.test.ts`), which
 // drives a resident busy send and its withdrawal through it with no socket.
 export { createChatControlService } from './services/dispatch/chat-control.service.js';
+export { DISCUSSION_TOOL_DENIED } from './services/dispatch/chat-discussion-send.service.js';
 // Consumed by the providers module's sessions watcher, which announces the
 // sessions it (re)indexed from disk through the same builder the chat gateway
 // uses, so both paths put the identical delta on the wire.

@@ -38,9 +38,47 @@ export type DiscussionSessionTarget = {
   readonly createdAt: number;
 };
 
-/** The single verb the providers module needs. */
+/**
+ * One discussion turn's launch, rebuilt from the record by the discussion lane.
+ *
+ * Only the fields the dispatch path consumes are stated; the lane returns its
+ * full option bag and it is structurally assignable to this. `toolsSettings`
+ * is the SERVER-OWNED read-only policy — the dispatcher forwards it as-is and
+ * never substitutes a caller's.
+ */
+export type DiscussionTurnLaunch = {
+  readonly sessionId: string;
+  /** The forked provider-native session every discussion turn resumes. */
+  readonly providerSessionId?: string;
+  readonly cwd?: string;
+  readonly projectPath?: string;
+  readonly model?: string;
+  readonly effort?: string;
+  readonly modelProviderId?: string | null;
+  readonly permissionMode: 'default';
+  readonly toolsSettings: {
+    readonly allowedTools: readonly string[];
+    readonly disallowedTools: readonly string[];
+    readonly skipPermissions: boolean;
+  };
+  readonly discussionReadOnly: true;
+  readonly readOnlyPolicyVersion: number;
+};
+
+/** What one `startOrResume` answers: the rebuilt launch (the record is not exposed). */
+export type DiscussionTurnStart = { readonly launch: DiscussionTurnLaunch };
+
+/**
+ * The two verbs the server-side send path needs.
+ *
+ * `resolve` maps the application session id to its discussion (the same lookup
+ * the read route uses); `startOrResume` rebuilds that discussion's launch from
+ * its persisted record on EVERY call, so the read-only policy is applied once
+ * per turn rather than cached from the first one.
+ */
 export type DiscussionSessionResolver = {
   resolve(sessionId: string): Promise<DiscussionSessionTarget | null>;
+  startOrResume(discussionId: string): Promise<DiscussionTurnStart>;
 };
 
 const cell: { resolver: DiscussionSessionResolver | null } = { resolver: null };

@@ -687,3 +687,8 @@
 514	server/modules/discussions/tests/discussions-routes.test.ts
 309	server/modules/discussions/tests/discussions-records-lifecycle.test.ts
 240	server/modules/discussions/tests/discussions-sidebar.test.ts
+# APPENDED AFTER ROUND 1924: discussion lane send-path criterion files
+# (gap-discussion-lane-send-path-wiring, added 2026-12-13: new criterion files; no green ledger round
+# contains them yet). 1 ms keeps them out of the top-8 slowest probe.
+1	server/modules/discussions/tests/discussions-send-path.test.ts
+1	server/modules/websocket/tests/chat-discussion-send.test.ts

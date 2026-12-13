@@ -227,7 +227,10 @@ const discussionsModule = createDiscussionsModule({
     forkFor: (provider) => readProviderRegistryPort().resolveProvider(provider).fork ?? null,
     databasePath: process.env.DATABASE_PATH,
 });
-installDiscussionSessionPort({ resolve: discussionsModule.resolveSession });
+installDiscussionSessionPort({
+    resolve: discussionsModule.resolveSession,
+    startOrResume: discussionsModule.startOrResume,
+});
 app.use('/api/discussions', authenticateToken, discussionsModule.router);
 
 // Notices API Routes (protected): the user's active/dismissed 「need to know」 entries and the

@@ -12,4 +12,10 @@ export {
   resolveDiscussionSessionIdentity,
   type DiscussionSessionIdentity,
 } from './discussion.routes.js';
-export { authorizeDiscussionTool } from './discussion-lane.service.js';
+export {
+  authorizeDiscussionTool,
+  createDiscussionLaneService,
+  createFileDiscussionStore,
+  type DiscussionSourceSession,
+} from './discussion-lane.service.js';
+export { createFileDiscussionRecordStore } from './discussion-records.js';

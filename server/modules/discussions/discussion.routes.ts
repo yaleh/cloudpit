@@ -391,6 +391,8 @@ export type DiscussionsModuleConfig = {
 export function createDiscussionsModule(config: DiscussionsModuleConfig): {
   router: Router;
   resolveSession: (sessionId: string) => Promise<DiscussionSessionIdentity | null>;
+  /** Rebuilds one turn's launch from the record — the send path's read-only source. */
+  startOrResume: (discussionId: string) => ReturnType<DiscussionLaneService['startOrResume']>;
 } {
   const directory = config.directory
     ?? resolveDirectoryBesideDatabase(undefined, config.databasePath, DISCUSSION_STATE_DIRECTORY_NAME);
@@ -432,5 +434,9 @@ export function createDiscussionsModule(config: DiscussionsModuleConfig): {
     store: createFileDiscussionStore(path.join(directory, 'lane.json')),
   });
 
-  return { router: createDiscussionsRouter({ lane, records, resolveSession }), resolveSession };
+  return {
+    router: createDiscussionsRouter({ lane, records, resolveSession }),
+    resolveSession,
+    startOrResume: lane.startOrResume,
+  };
 }
