@@ -85,3 +85,11 @@ Provider-specific protocol tests kept (not deleted): the measured frame/headless
 
 ### AC2 — NOT met (honest reading)
 Provider test LOC = 98,443 (excluding the ratchet file) against the ≤65,000 target. Remaining duplicate groups are enumerated in (c): the `*-contract`, `*-resident-*`, `*-permission-bridge` and `*-read-facets` files still carry provider-specific measured protocol coverage that has no shared equivalent. The 65,000 target assumed the agy/codebuddy/dsh runtime corpus is ~90% duplicated; measured, only 250 lines in the four named families were duplicated envelope assertions, and the rest is distinct protocol coverage. Closing the remaining ~33k gap by deleting it would violate AC3, so AC2 stays unchecked and the only-down ratchet is pinned at the measured level (98,443) to block future growth.
+
+## Blocker
+
+**2026-12-13T07:51:49.125Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：AC 未全勾（checked 0/6，剩余未勾 6）——续做只需验证并勾选 AC
+- run_id：wk-prod-anchor
+- session_id：56ce4c94-1005-40c2-80a3-776cdfbae96c
