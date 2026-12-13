@@ -57,6 +57,9 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 // server/modules/mcp-gateway/tests -> repo root is four directories up.
 const REPO_ROOT = path.resolve(HERE, '..', '..', '..', '..');
 const SERVER_ENTRY = 'server/index.ts';
+// The OAuth mounts and the static layer live in the root's gateway/OAuth
+// composition step after the composition-root split.
+const GATEWAY_COMPOSITION_ENTRY = 'server/mcp-gateway-oauth-wiring.ts';
 /** The exact line the product prints once it is accepting connections. */
 const READY_LINE = 'Cloudpit Server - Ready';
 
@@ -411,25 +414,25 @@ test('AC-268: the OAuth flow completes end to end on a real server process', { c
     console.log(`[AC9] /proc environ proof: DATABASE_PATH=${ctx.dbPath} HOME=${ctx.homeDir} SERVER_PORT=${ctx.port}`);
 
     // ---- (AC8) it is the production assembly --------------------------------
-    const indexSource = fs.readFileSync(path.join(REPO_ROOT, SERVER_ENTRY), 'utf8');
+    const indexSource = fs.readFileSync(path.join(REPO_ROOT, GATEWAY_COMPOSITION_ENTRY), 'utf8');
     // Match the CALL sites, not the import statements (the import list sits at the
     // top of the file and would make the comparison vacuous).
     const mountAt = indexSource.indexOf('mountOAuthServer(app');
     const staticAt = indexSource.indexOf('createStaticAssetsMiddleware({');
     const docHeadersAt = indexSource.indexOf('createOAuthConsentDocumentHeadersMiddleware()');
-    assert.ok(mountAt >= 0, 'server/index.ts must call mountOAuthServer');
-    assert.ok(staticAt >= 0, 'server/index.ts must mount createStaticAssetsMiddleware');
+    assert.ok(mountAt >= 0, 'the composition root must call mountOAuthServer');
+    assert.ok(staticAt >= 0, 'the composition root must mount createStaticAssetsMiddleware');
     assert.ok(
       mountAt < staticAt,
       `mountOAuthServer (offset ${mountAt}) must precede createStaticAssetsMiddleware (offset ${staticAt})`
     );
-    assert.ok(docHeadersAt >= 0, 'server/index.ts must mount createOAuthConsentDocumentHeadersMiddleware()');
+    assert.ok(docHeadersAt >= 0, 'the composition root must mount createOAuthConsentDocumentHeadersMiddleware()');
     assert.ok(
       docHeadersAt < staticAt,
       `the SPA document-header middleware (offset ${docHeadersAt}) must precede createStaticAssetsMiddleware (offset ${staticAt})`
     );
     const cmdline = fs.readFileSync(`/proc/${ctx.leaderPid}/cmdline`, 'utf8').split('\0').filter(Boolean);
-    console.log(`[AC8] server/index.ts: mountOAuthServer@${mountAt} < consentDocHeaders@${docHeadersAt} < createStaticAssetsMiddleware@${staticAt}`);
+    console.log(`[AC8] mcp-gateway-oauth-wiring.ts: mountOAuthServer@${mountAt} < consentDocHeaders@${docHeadersAt} < createStaticAssetsMiddleware@${staticAt}`);
     console.log(`[AC8] process cmdline: ${cmdline.join(' ')}`);
     assert.ok(cmdline.some((part) => part.includes(SERVER_ENTRY)), 'the live process must be server/index.ts');
     assert.ok(ctx.logText().includes('oauth server mounted'), `the mount must be logged, got:\n${ctx.logText().slice(-3000)}`);

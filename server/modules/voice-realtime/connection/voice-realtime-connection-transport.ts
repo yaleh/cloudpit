@@ -9,14 +9,14 @@ import { markUplinkVadFailed, readUplinkVadState } from '../frames/voice-realtim
 import { UPLINK_VAD_HOLD_OPEN_MAX_MS, createUplinkVadGate } from '../frames/voice-realtime-uplink-vad-gate.js';
 import type { UplinkVadGate, UplinkVadGateStats } from '../frames/voice-realtime-uplink-vad-gate.js';
 import { UPLINK_VAD_EXIT_WAIT_MS } from '../transport/connection-tuning.js';
-import { RECOVERABLE_ERROR_CODES, UPSTREAM_CANCELLED_BY_NEW_INPUT, describeBridgeError, describeTransportError, errorFrame, formatSegmentForensics } from "./voice-realtime-transport-errors.js";
 import { describeTurnDetection } from '../transport/voice-realtime-turn-detection.js';
 import { describeUplinkVadBackend, readUplinkVadBackend } from '../transport/voice-realtime-uplink-vad.js';
 import type { UplinkVadClassifier } from '../transport/voice-realtime-uplink-vad.js';
 import { SPEAKER_WINDOW_MS, SPEAKER_WINDOW_SAMPLE_RATE, describeSpeakerShadowSummary } from '../core/voice-realtime-speaker-seam.js';
 import { createUpstreamPool } from '../core/voice-realtime-upstream-pool.js';
-import type { VoiceRealtimeConnection } from './voice-realtime-connection.js';
 
+import { RECOVERABLE_ERROR_CODES, UPSTREAM_CANCELLED_BY_NEW_INPUT, describeBridgeError, describeTransportError, errorFrame, formatSegmentForensics } from "./voice-realtime-transport-errors.js";
+import type { VoiceRealtimeConnection } from './voice-realtime-connection.js';
 
 
 export function installUplinkVadWiring(this: VoiceRealtimeConnection): void {

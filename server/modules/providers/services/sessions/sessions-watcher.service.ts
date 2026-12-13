@@ -392,7 +392,7 @@ async function probeNativeWatcher(rootPath: string): Promise<WatcherModeProbe> {
  * the watcher-mode criterion supplies its own, so it can read a degradation
  * without standing up a database.
  */
-export type WatcherFileEventSink = (
+type WatcherFileEventSink = (
   eventType: WatcherEventType,
   filePath: string,
   provider: LLMProvider,

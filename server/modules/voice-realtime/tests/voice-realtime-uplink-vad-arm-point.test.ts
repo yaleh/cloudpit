@@ -278,7 +278,9 @@ const settle = (ms = 40): Promise<void> => new Promise((resolve) => setTimeout(r
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MODULE_DIR = path.resolve(HERE, '..');
 const PROXY_SOURCE = readFileSync(path.join(MODULE_DIR, 'connection/voice-realtime-ws-proxy.service.ts'), 'utf8');
-const INDEX_SOURCE = readFileSync(path.join(MODULE_DIR, '..', '..', 'index.ts'), 'utf8');
+// The voice seam assembly moved out of `server/index.ts` into the root's voice
+// composition step; the invariant is unchanged, only the owning file.
+const INDEX_SOURCE = readFileSync(path.join(MODULE_DIR, '..', '..', 'voice-realtime-seams-wiring.ts'), 'utf8');
 
 type FalseForm = { file: string; label: string; anchor: string; replacement: string; why: string };
 

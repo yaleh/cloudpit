@@ -1,0 +1,104 @@
+{
+  "measuredAt": "2026-12-13",
+  "note": "False-form fixtures for the architecture-ratchet instrument repair (task gap-architecture-ratchet-instrument-repair). Every case is driven through the SAME scanner functions the real criterion uses (server/shared/tests/architecture-ratchet.test.ts) from server/shared/tests/architecture-ratchet-instrument-repair.test.ts. The fixture records the parameters, not a second measurement implementation.",
+  "providerBranches": {
+    "sourcePath": "server/modules/providers/example-branches.ts",
+    "sourceText": "export function pick(p: string): string {\n  if (p === 'agy') return 'a';\n  if (p !== 'codebuddy') return 'b';\n  if ('dsh' === p) return 'c';\n  if (p === 'claude') return 'd';\n  return 'e';\n}\n",
+    "legacyIds": ["claude", "codex", "cursor", "opencode"],
+    "derivedIds": ["agy", "claude", "codebuddy", "codex", "cursor", "dsh", "opencode"],
+    "expectedLegacy": 1,
+    "expectedDerived": 4,
+    "providerOwned": [
+      {
+        "path": "server/modules/providers/agy/owned.ts",
+        "text": "export function f(p: string): boolean {\n  return p === 'agy';\n}\n"
+      },
+      {
+        "path": "server/modules/providers/list/agy/owned.ts",
+        "text": "export function f(p: string): boolean {\n  return p === 'agy';\n}\n"
+      }
+    ]
+  },
+  "mutableState": {
+    "cases": [
+      {
+        "name": "readOnlySet",
+        "path": "server/modules/example/read-only-set.ts",
+        "text": "export const ALLOWED_ENV_KEYS = new Set(['A', 'B']);\n",
+        "expected": 0
+      },
+      {
+        "name": "readOnlyMap",
+        "path": "server/modules/example/read-only-map.ts",
+        "text": "export const LOOKUP = new Map<string, number>([['a', 1]]);\n",
+        "expected": 0
+      },
+      {
+        "name": "mutatedMap",
+        "path": "server/modules/example/mutated-map.ts",
+        "text": "const registry = new Map<string, number>();\nexport function add(key: string, value: number): void {\n  registry.set(key, value);\n}\n",
+        "expected": 1
+      },
+      {
+        "name": "mutatedSet",
+        "path": "server/modules/example/mutated-set.ts",
+        "text": "const seen = new Set(['seed']);\nexport function remember(value: string): void {\n  seen.add(value);\n}\n",
+        "expected": 1
+      },
+      {
+        "name": "letMutable",
+        "path": "server/modules/example/let-mutable.ts",
+        "text": "export let counter = 0;\ncounter += 1;\n",
+        "expected": 1
+      }
+    ]
+  },
+  "lineBudget": {
+    "newFile": {
+      "path": "server/modules/example/new-261.ts",
+      "lines": 261
+    },
+    "grandfathered": {
+      "path": "server/modules/example/legacy-300.ts",
+      "lines": 300
+    },
+    "newFileLimit": 260,
+    "burnDownPerRound": 100
+  },
+  "godPackage": {
+    "prefix": "server/modules/example-god",
+    "files": [
+      {
+        "path": "server/modules/example-god/one.ts",
+        "lines": 100,
+        "import": "../example-peer/out"
+      },
+      {
+        "path": "server/modules/example-god/two.ts",
+        "lines": 120
+      },
+      {
+        "path": "server/modules/example-god/sub/three.ts",
+        "lines": 80
+      },
+      {
+        "path": "server/modules/example-peer/out.ts",
+        "lines": 50,
+        "import": "../example-god/sub/three"
+      }
+    ],
+    "onlyMove": {
+      "from": "server/modules/example-god/two.ts",
+      "to": "server/modules/example-god/sub/two.ts"
+    },
+    "realSplit": {
+      "drop": "server/modules/example-god/two.ts",
+      "to": "server/modules/example-peer/two.ts"
+    }
+  },
+  "duplicateSnapshot": {
+    "evaluatedPath": "architecture-ratchet-duplicates.json",
+    "growthScopes": { "server": 2, "src": 0, "shared": 0 },
+    "fallenBaselineScopes": { "server": 0, "src": 3, "shared": 0 }
+  }
+}

@@ -152,3 +152,25 @@ export type {
 // handleShellConnection: driven by the passthrough-parity test to prove the pty
 // env stays byte-identical when no configured model is selected.
 export { handleShellConnection } from './services/ui/shell-websocket.service.js';
+
+import type { Server as HttpServer } from 'http';
+import { createWebSocketServer as createWebSocketServerForComposition } from './services/transport/websocket-server.service.js';
+
+/**
+ * The websocket module's composition entry.
+ *
+ * The root owns the HTTP server and the chat/navigation/cockpit collaborators
+ * (they reach across modules), so it hands the whole dependency bag in; the
+ * module owns the one socket server every transport path shares.
+ */
+export function mountWebsocketModule(input: {
+  server: HttpServer;
+  dependencies: Parameters<typeof createWebSocketServerForComposition>[1];
+}): { readonly name: 'websocket'; compose(): void } {
+  return {
+    name: 'websocket',
+    compose(): void {
+      createWebSocketServerForComposition(input.server, input.dependencies);
+    },
+  };
+}

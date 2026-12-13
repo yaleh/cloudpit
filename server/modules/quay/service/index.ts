@@ -25,5 +25,4 @@ export type {
   RunQuayCommand,
   SuiteFanInReader,
 } from './quay-snapshot-read.service.js';
-export { createQuayTaskIndex } from './quay-task-index.service.js';
 export type { QuayTaskIndex, QuayTaskIndexDependencies } from './quay-task-index.service.js';

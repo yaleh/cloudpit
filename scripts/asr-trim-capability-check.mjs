@@ -56,7 +56,7 @@
  * on its own line, prefixed `check <name>: FAIL`).
  */
 
-import { existsSync, globSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, readFileSync, statSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -166,8 +166,29 @@ function productionSources(root) {
 }
 
 /**
- * The source file a module path names inside a fixture: `<base>.ts`, `<base>.tsx`, then the
- * directory package's `<base>/index.ts` / `<base>/index.tsx`.
+ * The tree's alias roots: specifier prefix -> repository-relative base directory.
+ * @type {[string, string][]}
+ */
+const ALIAS_ROOTS = [
+  ['@/', 'src'],
+  ['@shared/', 'shared'],
+];
+
+/**
+ * @param {string} absolute
+ * @returns {boolean} whether `absolute` is an existing regular file (a directory is not a module)
+ */
+function isFile(absolute) {
+  try {
+    return statSync(absolute).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The repository-relative source file a module path names: the exact path when it is a file,
+ * `<base>.ts`, `<base>.tsx`, then the directory package's `<base>/index.ts` / `<base>/index.tsx`.
  *
  * FILE BEFORE DIRECTORY, and both spellings tried, because that is the order the type-checker and
  * the bundler resolve in. A resolved list of one extension (`<base>.ts`) is only correct while
@@ -176,14 +197,63 @@ function productionSources(root) {
  * longer exists. The directory form is not a fallback bolted on for one module: it is half of the
  * resolution rule the shipping tree has always used.
  *
- * @param {string} base absolute path with no extension
- * @returns {string | null}
+ * A path that ALREADY spells a compiled extension (`.js`/`.jsx`) is the ESM style this TypeScript
+ * tree is written in, so the same stem with the source extension is tried FIRST — before the
+ * literal path, which normally is not on disk. That rule used to live only in the relative branch;
+ * `7bc4980a3` then split the shared god package into the barrel
+ * `src/shared/utils.ts` with `export * from '@/shared/utils/index.js'`, and the alias branch, which
+ * only appended source extensions, could not resolve it at all. One rule, one implementation, for
+ * both spellings: the two branches cannot drift apart again.
+ *
+ * @param {string} root the tree under test
+ * @param {string} relative repository-relative, POSIX-separated
+ * @returns {string | null} the repository-relative file, or null when nothing exists
  */
-function resolveSourceFile(base) {
-  for (const candidate of [`${base}.ts`, `${base}.tsx`, path.join(base, 'index.ts'), path.join(base, 'index.tsx')]) {
-    if (existsSync(candidate)) return candidate;
+function sourceFileFor(root, relative) {
+  if (/\.jsx?$/.test(relative)) {
+    const stem = relative.replace(/\.jsx?$/, '');
+    for (const extension of ['.ts', '.tsx']) {
+      if (isFile(path.join(root, stem + extension))) return stem + extension;
+    }
+    return isFile(path.join(root, relative)) ? relative : null;
+  }
+  if (isFile(path.join(root, relative))) return relative;
+  if (/\.tsx?$/.test(relative) || relative.endsWith('.json')) return null;
+  for (const candidate of [`${relative}.ts`, `${relative}.tsx`, `${relative}/index.ts`, `${relative}/index.tsx`]) {
+    if (isFile(path.join(root, candidate))) return candidate;
   }
   return null;
+}
+
+/**
+ * The repository-relative source file `specifier` names when imported from `fromRelative`.
+ *
+ * THE ONE RULE BOTH SPELLINGS USE. The alias roots are the frontend source root (`@/X` ->
+ * `src/X`) and the repo-root shared tree (`@shared/X` -> `shared/X`); a relative specifier is
+ * joined to the importer's directory. Both then go through the same `sourceFileFor`, so an
+ * explicit `.js`/`.jsx` on a directory package's index resolves identically whether it is spelled
+ * `@/shared/utils/index.js` or `./utils/index.js`. A bare package resolves to null: it is not this
+ * tree's file to name.
+ *
+ * Exported because the falsification suite builds its fixture closure with the SAME rule instead of
+ * a second copy of it (see scripts/asr-trim-capability-check.test.mjs).
+ *
+ * @param {string} root the tree under test
+ * @param {string} fromRelative the importer, repository-relative POSIX (unused for alias specifiers)
+ * @param {string} specifier the import specifier as written
+ * @returns {string | null} repository-relative source file, or null
+ */
+export function resolveSourceSpecifier(root, fromRelative, specifier) {
+  for (const [prefix, base] of ALIAS_ROOTS) {
+    if (specifier.startsWith(prefix)) {
+      return sourceFileFor(root, path.posix.join(base, specifier.slice(prefix.length)));
+    }
+  }
+  if (!specifier.startsWith('.')) return null;
+  return sourceFileFor(
+    root,
+    path.posix.normalize(path.posix.join(path.posix.dirname(fromRelative), specifier)),
+  );
 }
 
 /**
@@ -205,9 +275,9 @@ function isInsideRoot(root, file) {
  *
  *   · `@/X`    -> `<root>/src/X`       — the frontend source root;
  *   · `@shared/X` -> `<root>/shared/X` — the repo-root shared tree, reachable from `src/`;
- *   · a relative import ending `.js`/`.jsx` whose file is not on disk -> the same stem as
- *     `.ts`/`.tsx` — the ESM style this TypeScript tree is written in (the compiled extension is
- *     spelled, the source extension is what exists).
+ *   · a relative import whose literal file is not on disk -> the source file it names: the same
+ *     stem as `.ts`/`.tsx` (the ESM style this TypeScript tree is written in spells the compiled
+ *     extension while the source extension is what exists), or the directory package's `index.ts`.
  *
  * All three are rooted at the `--root` under test, never at this script's repository: the probe is
  * designed to read a fixture tree that is not this one (see the file header), so the mapping has
@@ -222,36 +292,37 @@ function isInsideRoot(root, file) {
  */
 function registerSourceRootAlias(root) {
   const resolvedRoot = path.resolve(root);
-  /** @type {[string, string][]} specifier prefix -> absolute base directory */
-  const aliasRoots = [
-    ['@/', path.join(resolvedRoot, 'src')],
-    ['@shared/', path.join(resolvedRoot, 'shared')],
-  ];
+  /**
+   * @param {string} relative repository-relative source file
+   * @returns {{ url: string, shortCircuit: true }}
+   */
+  const resolved = (relative) => ({
+    url: pathToFileURL(path.join(resolvedRoot, relative)).href,
+    shortCircuit: true,
+  });
   registerHooks({
     resolve(specifier, context, nextResolve) {
-      for (const [prefix, base] of aliasRoots) {
-        if (!specifier.startsWith(prefix)) continue;
-        const target = resolveSourceFile(path.join(base, specifier.slice(prefix.length)));
-        if (target !== null) return { url: pathToFileURL(target).href, shortCircuit: true };
-        break;
+      if (ALIAS_ROOTS.some(([prefix]) => specifier.startsWith(prefix))) {
+        const target = resolveSourceSpecifier(resolvedRoot, '', specifier);
+        if (target !== null) return resolved(target);
+        // An alias that resolves to nothing is handed to `nextResolve` rather than answered here,
+        // so the failure names the specifier and its importer instead of a path this hook invented.
+        return nextResolve(specifier, context);
       }
       // Only inside the tree under test: rewriting a `.js` specifier of a package in `node_modules`
       // would be this hook editing somebody else's resolution.
       if (
         specifier.startsWith('.')
-        && /\.jsx?$/.test(specifier)
         && typeof context.parentURL === 'string'
         && context.parentURL.startsWith('file:')
         && isInsideRoot(resolvedRoot, fileURLToPath(context.parentURL))
       ) {
+        const parent = fileURLToPath(context.parentURL);
         const literal = fileURLToPath(new URL(specifier, context.parentURL));
         if (!existsSync(literal)) {
-          const stem = literal.replace(/\.jsx?$/, '');
-          for (const extension of ['.ts', '.tsx']) {
-            if (existsSync(stem + extension)) {
-              return { url: pathToFileURL(stem + extension).href, shortCircuit: true };
-            }
-          }
+          const fromRelative = path.relative(resolvedRoot, parent).split(path.sep).join('/');
+          const target = resolveSourceSpecifier(resolvedRoot, fromRelative, specifier);
+          if (target !== null) return resolved(target);
         }
       }
       return nextResolve(specifier, context);
@@ -573,15 +644,20 @@ async function run(root, explainScan) {
   return { checks, lines };
 }
 
-const argv = process.argv.slice(2);
-try {
-  const { root, explainScan } = parseArgs(DEFAULT_ROOT, argv);
-  const { checks, lines } = await run(root, explainScan);
-  for (const line of lines) console.log(line);
-  const failed = checks.filter((entry) => !entry.ok);
-  for (const entry of failed) console.log(`reason ${entry.name}: ${entry.reason}`);
-  process.exit(failed.length === 0 ? 0 : 1);
-} catch (error) {
-  console.log(`check probe: FAIL ${error instanceof Error ? error.message : String(error)}`);
-  process.exit(1);
+// The CLI and the imported helper are the same module. The falsification suite imports
+// `resolveSourceSpecifier` so its fixture closure applies THIS rule rather than a second copy of
+// it; the run below is therefore guarded, so importing the module has no side effects.
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(SCRIPT_PATH)) {
+  const argv = process.argv.slice(2);
+  try {
+    const { root, explainScan } = parseArgs(DEFAULT_ROOT, argv);
+    const { checks, lines } = await run(root, explainScan);
+    for (const line of lines) console.log(line);
+    const failed = checks.filter((entry) => !entry.ok);
+    for (const entry of failed) console.log(`reason ${entry.name}: ${entry.reason}`);
+    process.exit(failed.length === 0 ? 0 : 1);
+  } catch (error) {
+    console.log(`check probe: FAIL ${error instanceof Error ? error.message : String(error)}`);
+    process.exit(1);
+  }
 }

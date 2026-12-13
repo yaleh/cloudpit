@@ -122,7 +122,10 @@ const WRITE_TOOLS_MEMBER = 'writeTools';
 const REQUIRED_MEMBERS = ['sessionCreate', 'sessionInterrupt', 'sessionHostControl'] as const;
 /** The singletons the WebSocket / scheduled paths already share, per AC-253. */
 const SHARED_SINGLETONS = ['chatControl', 'sessionsService', 'sessionHostManager'] as const;
-const SHARED_CONSUMERS = ['createWebSocketServer', 'initializeScheduledMessageDispatcher'] as const;
+const SHARED_CONSUMERS = {
+  websocket: ['createWebSocketServer', 'mountWebsocketModule'],
+  scheduled: ['initializeScheduledMessageDispatcher'],
+} as const;
 
 /** One `writeTools` member: its name and every identifier its value subtree mentions. */
 export type MemberReading = { name: string; identifiers: string[] };
@@ -224,14 +227,14 @@ export function scanWriteToolsWiring(source: string): WriteToolsReading {
     }
   }
 
-  const sharedConsumerHit = (name: string): boolean => {
+  const sharedConsumerHit = (names: readonly string[]): boolean => {
     let hit = false;
     const visit = (node: ts.Node): void => {
       if (
         !hit &&
         ts.isCallExpression(node) &&
         ts.isIdentifier(node.expression) &&
-        node.expression.text === name &&
+        (names as readonly string[]).includes(node.expression.text) &&
         node.arguments.some((argument) => subtreeHasIdentifier(argument, 'chatControl'))
       ) {
         hit = true;
@@ -251,8 +254,8 @@ export function scanWriteToolsWiring(source: string): WriteToolsReading {
     writeToolsFound: writeTools !== undefined,
     members,
     consumers: {
-      websocket: sharedConsumerHit(SHARED_CONSUMERS[0]),
-      scheduled: sharedConsumerHit(SHARED_CONSUMERS[1]),
+      websocket: sharedConsumerHit(SHARED_CONSUMERS.websocket),
+      scheduled: sharedConsumerHit(SHARED_CONSUMERS.scheduled),
     },
   };
 }
@@ -293,7 +296,7 @@ function memberIdentifiers(reading: WriteToolsReading, name: string): string[] {
 }
 
 // =====================================================================
-// (d) the resolveDeps wiring scanner over server/index.ts
+// (d) the resolveDeps wiring scanner over the gateway/OAuth composition step
 // =====================================================================
 
 const RESOLVE_DEPS_MEMBER = 'resolveDeps';
@@ -360,8 +363,17 @@ export function withoutModuleMember(source: string, memberName: string): string 
   return source;
 }
 
-test('(a) server/index.ts hands sessionCreate / sessionInterrupt / sessionHostControl to createMcpGatewayModule', () => {
-  const indexSource = readFileSync(fileURLToPath(new URL('../../../index.ts', import.meta.url)), 'utf8');
+test('(a) the composition root hands sessionCreate / sessionInterrupt / sessionHostControl to createMcpGatewayModule', () => {
+  // The gateway assembly and the two sibling shared consumers live in three
+  // composition steps after the split; read them together so the invariant is
+  // taken over the same surface the process runs.
+  const indexSource = [
+    'index.ts',
+    'mcp-gateway-oauth-wiring.ts',
+    'websocket-wiring.ts',
+  ]
+    .map((file) => readFileSync(fileURLToPath(new URL(`../../../${file}`, import.meta.url)), 'utf8'))
+    .join('\n');
   const real = scanWriteToolsWiring(indexSource);
 
   const removedSource = withoutWriteToolsMember(indexSource, 'sessionInterrupt');
@@ -372,7 +384,7 @@ test('(a) server/index.ts hands sessionCreate / sessionInterrupt / sessionHostCo
   say(`(a) real.consumers=${JSON.stringify(real.consumers)}`);
   say(`(a) removed.members=${JSON.stringify(removed.members.map((member) => member.name))}`);
 
-  assert.equal(real.moduleCallFound, true, 'server/index.ts must call createMcpGatewayModule with an object argument');
+  assert.equal(real.moduleCallFound, true, 'the composition root must call createMcpGatewayModule with an object argument');
   assert.equal(real.writeToolsFound, true, 'that argument must carry a writeTools object');
 
   const names = real.members.map((member) => member.name);
@@ -397,7 +409,7 @@ test('(a) server/index.ts hands sessionCreate / sessionInterrupt / sessionHostCo
   assert.ok(sessionInterrupt.includes('chatControl'), 'sessionInterrupt must bind the one shared chatControl');
   assert.ok(sessionHostControl.includes('sessionHostManager'), 'sessionHostControl must bind the process sessionHostManager');
 
-  assert.equal(real.consumers.websocket, true, 'chatControl must also reach createWebSocketServer');
+  assert.equal(real.consumers.websocket, true, 'chatControl must also reach the websocket server mount');
   assert.equal(real.consumers.scheduled, true, 'chatControl must also reach initializeScheduledMessageDispatcher');
 
   // Positive control: deleting one member from the REAL source is reported.
@@ -726,11 +738,11 @@ test('(c) a mount without the three deps gets MCP_TOOL_NOT_IMPLEMENTED with the 
 });
 
 // =====================================================================
-// (d) the resolveDeps wiring scanner over server/index.ts
+// (d) the resolveDeps wiring scanner over the gateway/OAuth composition step
 // =====================================================================
 
-test('(d) server/index.ts hands createMcpGatewayModule a resolveDeps reading the project and session stores', () => {
-  const indexSource = readFileSync(fileURLToPath(new URL('../../../index.ts', import.meta.url)), 'utf8');
+test('(d) the composition root hands createMcpGatewayModule a resolveDeps reading the project and session stores', () => {
+  const indexSource = readFileSync(fileURLToPath(new URL('../../../mcp-gateway-oauth-wiring.ts', import.meta.url)), 'utf8');
   const real = scanResolveDepsWiring(indexSource);
   const removed = scanResolveDepsWiring(withoutModuleMember(indexSource, RESOLVE_DEPS_MEMBER));
 
@@ -738,7 +750,7 @@ test('(d) server/index.ts hands createMcpGatewayModule a resolveDeps reading the
   say(`(d) real.identifiers=${JSON.stringify(real.identifiers)}`);
   say(`(d) removed.resolveDepsFound=${removed.resolveDepsFound}`);
 
-  assert.equal(real.moduleCallFound, true, 'server/index.ts must call createMcpGatewayModule with an object argument');
+  assert.equal(real.moduleCallFound, true, 'the composition root must call createMcpGatewayModule with an object argument');
   assert.equal(real.resolveDepsFound, true, 'that argument must declare a resolveDeps member');
   for (const store of RESOLVE_DEPS_SOURCES) {
     assert.ok(
