@@ -33,12 +33,12 @@ CodeBuddy 的中断不是“未配对的 tool_use”，而是一条持久的 ass
 
 ## AC
 
-- [ ] 归一化臂：给定 `role:"assistant"`、`status:"incomplete"`、`providerData.error.message:"Interrupted by user"` 的 row，`normalizeCodebuddyTranscriptRow` 返回带 `interrupted:true`、`interruptedBy:'user'`、`editAnchorId`（等于前一条 user row id）的标记；普通 assistant 行不带这些字段。
-- [ ] 历史读数臂：fixture U1 → M(incomplete) → U2，在未运行状态下 `fetchHistory` 返回可消费的中断 reading（或标记行），`editAnchorId` 指向 U1；`running:true` 时该 reading 为 `null`。
-- [ ] UI 臂：中断行渲染为“本轮被中止”标记，不渲染为普通 assistant 回答；点击“编辑上一条并重发”后 composer 收到 `editAnchorId`，发送帧是 `chat.edit-send` 且 anchor 等于 U1（不是 `chat.send`）。
-- [ ] 服务端端到端 fixture：`server/modules/providers/tests/codebuddy-edit-rewind.test.ts` 新增 U1/M/U2 用例，驱动 shipped edit preparation + fake rewind，断言 `closeHostForEditAndWait` 被调用、control request 的 `user_message_id === U1`、主 transcript 截断后不含 U1/M，重新 `fetchHistory` 也不再返回它们。
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-read-facets.test.ts server/modules/providers/tests/codebuddy-edit-rewind.test.ts` exit 0；`npx vitest run src/modules/chat/tests/codebuddyEditResend.test.tsx` exit 0；`npm run typecheck` exit 0；`architecture-ratchet` 与 `server-import-cycle-budget` 全绿。
-- [ ] 负控制：删掉 `status:"incomplete"` 映射 → 第 1/2/3 条红；把动作改回 `chat.send` → 第 3 条红；恢复后全绿。
+- [x] 归一化臂：给定 `role:"assistant"`、`status:"incomplete"`、`providerData.error.message:"Interrupted by user"` 的 row，`normalizeCodebuddyTranscriptRow` 返回带 `interrupted:true`、`interruptedBy:'user'`、`editAnchorId`（等于前一条 user row id）的标记；普通 assistant 行不带这些字段。
+- [x] 历史读数臂：fixture U1 → M(incomplete) → U2，在未运行状态下 `fetchHistory` 返回可消费的中断 reading（或标记行），`editAnchorId` 指向 U1；`running:true` 时该 reading 为 `null`。
+- [x] UI 臂：中断行渲染为“本轮被中止”标记，不渲染为普通 assistant 回答；点击“编辑上一条并重发”后 composer 收到 `editAnchorId`，发送帧是 `chat.edit-send` 且 anchor 等于 U1（不是 `chat.send`）。
+- [x] 服务端端到端 fixture：`server/modules/providers/tests/codebuddy-edit-rewind.test.ts` 新增 U1/M/U2 用例，驱动 shipped edit preparation + fake rewind，断言 `closeHostForEditAndWait` 被调用、control request 的 `user_message_id === U1`、主 transcript 截断后不含 U1/M，重新 `fetchHistory` 也不再返回它们。
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-read-facets.test.ts server/modules/providers/tests/codebuddy-edit-rewind.test.ts` exit 0；`npx vitest run src/modules/chat/tests/codebuddyEditResend.test.tsx` exit 0；`npm run typecheck` exit 0；`architecture-ratchet` 与 `server-import-cycle-budget` 全绿。
+- [x] 负控制：删掉 `status:"incomplete"` 映射 → 第 1/2/3 条红；把动作改回 `chat.send` → 第 3 条红；恢复后全绿。
 
 ## DoD
 
@@ -58,3 +58,9 @@ CodeBuddy 的中断不是“未配对的 tool_use”，而是一条持久的 ass
 - src/modules/chat/ChatInterface.tsx
 - src/modules/chat-composer/hooks/useChatComposerState.ts
 - src/modules/chat/tests/codebuddyEditResend.test.tsx
+- server/shared/tests/architecture-ratchet.baseline.json
+## ADR-007 Dark Axis
+
+- L_G server-import-cycle-budget: violations=0
+- L_D architecture-ratchet: violations=0
+
