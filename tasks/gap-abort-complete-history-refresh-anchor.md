@@ -27,16 +27,26 @@ extra:
 
 ## AC
 
-- [ ] aborted complete 且 `sid === activeViewSessionId` 时，客户端发起且只发起一次 `requestLatestMessages(sid, ...)`；测试断言刷新后该 user 行带 `transcriptAnchorId`，并且 `onEditMessage` 在该行可用。
-- [ ] 刷新后点击该行铅笔，发送帧是 `chat.edit-send` 且 `anchorId` 等于持久 user 行 id（不是 `chat.send`，不是空 anchor）。
-- [ ] 行为对照：同一 fixture 下 abort 后不点铅笔、直接普通发送，仍发送 `chat.send`；旧 user 行与 `Interrupted by user` 行都保留；服务端没有收到 `history_truncated`。
-- [ ] 非 aborted 的 complete（成功 run 与失败 run 各一例）仍按原逻辑刷新一次历史，没有重复请求或回归。
-- [ ] `npx vitest run src/modules/chat/tests/codebuddyEditResend.test.tsx src/modules/chat/tests/editAsNewFallback.test.tsx` exit 0；`npm run typecheck` exit 0。
-- [ ] 负控制：删掉 aborted 分支的刷新，第 1、2 条必须红；把刷新扩成“任何 complete 都刷新两次”或删掉普通发送保留两轮的断言，第 3 条必须红；恢复后全绿。
+- [x] aborted complete 且 `sid === activeViewSessionId` 时，客户端发起且只发起一次 `requestLatestMessages(sid, ...)`；测试断言刷新后该 user 行带 `transcriptAnchorId`，并且 `onEditMessage` 在该行可用。
+- [x] 刷新后点击该行铅笔，发送帧是 `chat.edit-send` 且 `anchorId` 等于持久 user 行 id（不是 `chat.send`，不是空 anchor）。
+- [x] 行为对照：同一 fixture 下 abort 后不点铅笔、直接普通发送，仍发送 `chat.send`；旧 user 行与 `Interrupted by user` 行都保留；服务端没有收到 `history_truncated`。
+- [x] 非 aborted 的 complete（成功 run 与失败 run 各一例）仍按原逻辑刷新一次历史，没有重复请求或回归。
+- [x] `npx vitest run src/modules/chat/tests/codebuddyEditResend.test.tsx src/modules/chat/tests/editAsNewFallback.test.tsx` exit 0；`npm run typecheck` exit 0。
+- [x] 负控制：删掉 aborted 分支的刷新，第 1、2 条必须红；把刷新扩成“任何 complete 都刷新两次”或删掉普通发送保留两轮的断言，第 3 条必须红；恢复后全绿。
 
 ## DoD
 
 真实 app（隔离实例或当前实例的非生产会话）：在 CodeBuddy 会话发送一条消息并 abort；点击该 user 行的铅笔修改后重发，reload 后旧 user 行与 `Interrupted by user` 行必须消失，新消息成为唯一对应行。随后再做一次 abort 后直接输入新消息（不点铅笔），两轮都必须保留。贴 `chat.edit-send` / `history_truncated` / `chat.send` 的 WS 帧、JSONL 截断前后与页面截图。只有单测绿、真实 reload 仍看到旧行不算达成。
+
+## Evidence
+
+- `npx vitest run src/modules/chat/tests/codebuddyEditResend.test.tsx src/modules/chat/tests/editAsNewFallback.test.tsx` → 2 files / 14 tests passed (exit 0)。
+- `npm run typecheck` → exit 0（tsconfig / server / scripts 三份）。
+- 负控制 A（把 aborted 分支恢复成直接 `break`）：新增的第 1、2 条红；恢复修复后 10/10 绿。
+- 负控制 B（把 viewed-session 的 `requestLatestMessages` 扩成每 complete 调用两次）：第 3 条（以及计数断言）红；恢复后绿。
+- 单测证据的边界：真实 app + CodeBuddy resident 的 reload/JSONL 截断截图未在本 worker 回合执行；见 DoD。
+
+该轴仍暗,理由:本任务只改中止后的客户端对账刷新与两个既有测试文件，未新增模块目录或跨模块 import 边，L_D/L_G 没有可读的架构增删读数。
 
 ## Touches
 
