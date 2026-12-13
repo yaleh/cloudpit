@@ -203,8 +203,10 @@
     "noSeeds": "This session has not referenced any file or identifier that the analysis can place.",
     "emptyView": {
       "title": "No nodes to draw in this view.",
-      "unresolvedFiles": "Files mentioned in this session were not found in the analysis cache: {{names}}",
+      "unresolvedFiles": "Files and names mentioned in this session are not part of the analyzed source graph: {{names}}",
       "more": "…and {{count}} more",
+      "detailCut": "{{count}} hidden by the detail level",
+      "seedsUnresolved": "The files and names this session mentioned are not part of the analyzed source graph.",
       "viewFileGraph": "View the file graph ({{count}} files)",
       "viewEntityGraph": "View the class diagram ({{count}} entities)"
     },
@@ -276,7 +278,7 @@
       "serverLayer": "The node budget left {{value}} out — reduce the scope to see them."
     },
     "source": {
-      "unresolved": "{{count}} names mentioned in this session were not found in the analysis cache",
+      "unresolved": "{{count}} names mentioned in this session were not found in the analyzed source graph",
       "unresolvedShort": "{{count}} unmatched",
       "listLabel": "Unresolved names"
     },

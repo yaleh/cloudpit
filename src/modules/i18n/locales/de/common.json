@@ -195,8 +195,10 @@
     "noSeeds": "Diese Sitzung hat keine Datei und keinen Bezeichner referenziert, den die Analyse einordnen kann.",
     "emptyView": {
       "title": "In dieser Ansicht gibt es keine Knoten zum Zeichnen.",
-      "unresolvedFiles": "In dieser Sitzung erwähnte Dateien wurden nicht im Analyse-Cache gefunden: {{names}}",
+      "unresolvedFiles": "In dieser Sitzung erwähnte Dateien und Namen sind nicht Teil des analysierten Quellgraphen: {{names}}",
       "more": "…und {{count}} weitere",
+      "detailCut": "{{count}} durch die Detailstufe ausgeblendet",
+      "seedsUnresolved": "Die in dieser Sitzung erwähnten Dateien und Namen sind nicht Teil des analysierten Quellgraphen.",
       "viewFileGraph": "Dateidiagramm anzeigen ({{count}} Dateien)",
       "viewEntityGraph": "Klassendiagramm anzeigen ({{count}} Entitäten)"
     },
@@ -268,7 +270,7 @@
       "serverLayer": "Das Knotenbudget hat {{value}} ausgelassen – verkleinern Sie den Bereich, um sie zu sehen."
     },
     "source": {
-      "unresolved": "{{count}} in dieser Sitzung genannte Namen wurden nicht im Analyse-Cache gefunden",
+      "unresolved": "{{count}} in dieser Sitzung genannte Namen wurden im analysierten Quellgraphen nicht gefunden",
       "unresolvedShort": "{{count}} ohne Treffer",
       "listLabel": "Ungelöste Namen"
     },

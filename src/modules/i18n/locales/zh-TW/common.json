@@ -195,8 +195,10 @@
     "noSeeds": "此工作階段未參照分析可定位的任何檔案或識別碼。",
     "emptyView": {
       "title": "此檢視沒有可繪製的節點。",
-      "unresolvedFiles": "本工作階段提到的下列檔案未在分析快取中找到：{{names}}",
+      "unresolvedFiles": "本工作階段提到的檔案與名稱不在已分析的原始碼圖中：{{names}}",
       "more": "…等 {{count}} 個",
+      "detailCut": "{{count}} 個被細節層級隱藏",
+      "seedsUnresolved": "本工作階段提到的檔案與名稱不在已分析的原始碼圖中。",
       "viewFileGraph": "檢視檔案圖（{{count}} 個檔案）",
       "viewEntityGraph": "檢視類別圖（{{count}} 個實體）"
     },
@@ -268,7 +270,7 @@
       "serverLayer": "伺服器預算另有 {{value}} 個未取回；縮小範圍可看全。"
     },
     "source": {
-      "unresolved": "本次工作階段中提到的 {{count}} 個名稱未在分析快取中找到",
+      "unresolved": "本次工作階段中提到的 {{count}} 個名稱未在已分析的原始碼圖中找到",
       "unresolvedShort": "{{count}} 未匹配",
       "listLabel": "未解析的名稱"
     },

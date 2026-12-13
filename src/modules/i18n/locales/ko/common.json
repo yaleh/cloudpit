@@ -195,8 +195,10 @@
     "noSeeds": "이 세션은 분석이 배치할 수 있는 파일이나 식별자를 참조하지 않았습니다.",
     "emptyView": {
       "title": "이 보기에 그릴 노드가 없습니다.",
-      "unresolvedFiles": "이 세션에서 언급된 다음 파일을 분석 캐시에서 찾지 못했습니다: {{names}}",
+      "unresolvedFiles": "이 세션에서 언급된 파일과 이름은 분석된 소스 그래프에 포함되어 있지 않습니다: {{names}}",
       "more": "…외 {{count}}개",
+      "detailCut": "세부 수준으로 인해 {{count}}개 숨겨짐",
+      "seedsUnresolved": "이 세션에서 언급된 파일과 이름은 분석된 소스 그래프에 포함되어 있지 않습니다.",
       "viewFileGraph": "파일 그래프 보기({{count}}개 파일)",
       "viewEntityGraph": "클래스 다이어그램 보기({{count}}개 엔티티)"
     },
@@ -268,7 +270,7 @@
       "serverLayer": "노드 예산으로 {{value}}개를 가져오지 못했습니다. 범위를 줄이면 볼 수 있습니다."
     },
     "source": {
-      "unresolved": "이 세션에서 언급된 이름 {{count}}개를 분석 캐시에서 찾지 못했습니다",
+      "unresolved": "이 세션에서 언급된 이름 {{count}}개를 분석된 소스 그래프에서 찾지 못했습니다",
       "unresolvedShort": "{{count}}개 미매칭",
       "listLabel": "미해결 이름"
     },

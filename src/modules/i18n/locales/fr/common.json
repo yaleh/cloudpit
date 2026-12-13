@@ -195,8 +195,10 @@
     "noSeeds": "Cette session n'a référencé aucun fichier ni identifiant que l'analyse puisse placer.",
     "emptyView": {
       "title": "Aucun nœud à dessiner dans cette vue.",
-      "unresolvedFiles": "Les fichiers mentionnés dans cette session sont introuvables dans le cache d'analyse : {{names}}",
+      "unresolvedFiles": "Les fichiers et noms mentionnés dans cette session ne font pas partie du graphe de code analysé : {{names}}",
       "more": "…et {{count}} de plus",
+      "detailCut": "{{count}} masqués par le niveau de détail",
+      "seedsUnresolved": "Les fichiers et noms mentionnés dans cette session ne font pas partie du graphe de code analysé.",
       "viewFileGraph": "Voir le graphe de fichiers ({{count}} fichiers)",
       "viewEntityGraph": "Voir le diagramme de classes ({{count}} entités)"
     },
@@ -268,7 +270,7 @@
       "serverLayer": "Le budget de nœuds a omis {{value}} ; réduisez la portée pour les voir."
     },
     "source": {
-      "unresolved": "{{count}} noms mentionnés dans cette session n’ont pas été trouvés dans le cache d’analyse",
+      "unresolved": "{{count}} noms mentionnés dans cette session n’ont pas été trouvés dans le graphe de code analysé",
       "unresolvedShort": "{{count}} non trouvés",
       "listLabel": "Noms non résolus"
     },

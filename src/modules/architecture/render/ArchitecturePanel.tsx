@@ -22,6 +22,7 @@ import { nodeFileOf } from '@/modules/architecture/layout/plantuml/archguardToPl
 import { rankArchitectureDetail, type ArchitectureDetailTier } from '@/modules/architecture/dom/readout/detailRanking';
 
 import { applyFilter, ARCHITECTURE_ELEMENT_KINDS, hiddenTotal, relationsForPreset, type ArchitectureElementRelationFilter, type ArchitectureRelationPreset } from '@/modules/architecture/dom/readout/elementRelationFilter';
+import { classifyEmptyStateCause } from '@/modules/architecture/dom/readout/emptyStateCause';
 
 import { BOTTOM_SLOT_INFO_INSET_PX, overlayLayoutDefect } from '@/modules/architecture/dom/readout/bottomSlotLayout';
 import { shortTouchDockForm, TOUCH_TARGET_STYLE, useTouchLayout } from '@/modules/architecture/hooks/useTouchLayout';
@@ -46,7 +47,7 @@ import { useDismissiblePopover } from '@/modules/architecture/render/useDismissi
 import { addHidden, EMPTY_HIDDEN, truncationReading, type ArchitectureGranularity } from '@/modules/architecture/layout/panel/panelFilters';
 import { BROWSER_CURATION_STORAGE, BROWSER_PANEL_STORAGE, readStoredTouchHintDismissed, writeStoredTouchHintDismissed } from '@/modules/architecture/layout/panel/panelPersistence';
 import { ArchitecturePanelShell } from '@/modules/architecture/render/architecturePanelShell';
-import { EMPTY_VIEW_UNRESOLVED_LIMIT, nodeIdShapeOf, parseDeepLinkDiffHighlight, readReadoutExpandedInSession, READOUT_EXPANDED_SESSION_KEY } from '@/modules/architecture/render/architecturePanelShared';
+import { nodeIdShapeOf, parseDeepLinkDiffHighlight, readReadoutExpandedInSession, READOUT_EXPANDED_SESSION_KEY } from '@/modules/architecture/render/architecturePanelShared';
 import type { ArchitecturePanelProps, ArchitecturePanelRenderer } from '@/modules/architecture/render/architecturePanelModel';
 
 /**
@@ -1246,25 +1247,57 @@ function useArchitecturePanelModel({
   const alternateTotal = alternateGranularity === 'file'
     ? stats.fileTotal ?? result.graph.file.nodes.length
     : stats.entityTotal ?? result.graph.entity.nodes.length;
-  // Why nothing was drawn: the session's unresolved file seeds, capped so a
-  // long list cannot turn the empty state into a wall of paths.
-  const emptyViewMessage = (() => {
-    const base = t('architecture.emptyView.title', { defaultValue: 'No nodes to draw in this view.' });
-    const files = stats.unresolved.files;
-    if (files.length === 0) return base;
-    const shown = files.slice(0, EMPTY_VIEW_UNRESOLVED_LIMIT);
-    const rest = files.length - shown.length;
-    const names = rest === 0
-      ? shown.join(', ')
-      : `${shown.join(', ')} ${t('architecture.emptyView.more', {
+  // Why nothing was drawn. The empty canvas speaks from the VIEW, not from the
+  // session: the base title is unchanged, the classifier adds the view-level
+  // reading (what the element/relation/isolated/detail cut removed), and the
+  // session's unresolved names stay a SECONDARY note. Naming a session-level
+  // "cache miss" as the reason a filtered view is blank made a healthy analysis
+  // read as broken.
+  const emptyViewMessage = t('architecture.emptyView.title', {
+    defaultValue: 'No nodes to draw in this view.',
+  });
+  const emptyStateCause = classifyEmptyStateCause({
+    drawnEmpty,
+    hasSeeds,
+    granularity,
+    hidden: hiddenReading,
+    detailReading,
+    alternateTotal,
+    unresolved: stats.unresolved,
+    filter,
+    labels: {
+      kindLabel,
+      mentionedInKind: (count) => t('architecture.filter.mentionedInKind', {
+        defaultValue: '{{count}} mentioned in this session',
+        count,
+      }),
+      relationTypeLabel,
+      relationPart: (count, kind) => t('architecture.filter.relationPart', {
+        defaultValue: '{{count}} {{kind}} relations',
+        count,
+        kind,
+      }),
+      isolatedPart: (count) => t('architecture.filter.isolatedPart', {
+        defaultValue: '{{count}} isolated nodes',
+        count,
+      }),
+      detailCut: (count) => t('architecture.emptyView.detailCut', {
+        defaultValue: '{{count}} hidden by the detail level',
+        count,
+      }),
+      seedsUnresolved: t('architecture.emptyView.seedsUnresolved', {
+        defaultValue: 'The files and names this session mentioned are not part of the analyzed source graph.',
+      }),
+      sessionNote: (names) => t('architecture.emptyView.unresolvedFiles', {
+        defaultValue: 'Files and names mentioned in this session are not part of the analyzed source graph: {{names}}',
+        names,
+      }),
+      more: (count) => t('architecture.emptyView.more', {
         defaultValue: '…and {{count}} more',
-        count: rest,
-      })}`;
-    return `${base} ${t('architecture.emptyView.unresolvedFiles', {
-      defaultValue: 'Files mentioned in this session were not found in the analysis cache: {{names}}',
-      names,
-    })}`;
-  })();
+        count,
+      }),
+    },
+  });
 
   // The hover reading, stated from the payload instead of the internal id: the
   // id carries the opaque scope key (`93e0a992/…`), which means nothing to the
@@ -1552,6 +1585,7 @@ const textFilterSummary = t('architecture.text.filterSummary', {
     drawnKindParts,
     drawnPlantUml,
     emptyViewMessage,
+    emptyStateCause,
     escapeSelection,
     fillsViewport,
     filterButtonRef,

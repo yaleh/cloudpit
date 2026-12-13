@@ -8,6 +8,7 @@
  * the panel model.
  */
 import { HOVER_HINT_MARGIN_PX } from '@/modules/architecture/dom/readout/hoverHintPlacement';
+import { resetFilter, showAllFilter } from '@/modules/architecture/dom/readout/elementRelationFilter';
 import { CanvasHeaderSlotContext, CompactToolbarSlotContext } from '@/modules/architecture/hooks/useTouchLayout';
 import { ArchitectureEmptyState } from '@/modules/architecture/render/ArchitectureEmptyState';
 import { ArchitectureSelectionTray } from '@/modules/architecture/render/inspector';
@@ -30,12 +31,11 @@ export function ArchitecturePanelCanvas({
 }) {
   const {
     addBoxSelection,
-    alternateGranularity,
-    alternateTotal,
     canComposeSelection,
     canCurateEntities,
     canvasHeaderHost,
     changeGranularity,
+    changeFilter,
     chrome,
     clearSelectionOnCanvas,
     coarsePointer,
@@ -54,8 +54,10 @@ export function ArchitecturePanelCanvas({
     drawnGraph,
     drawnPlantUml,
     emptyViewMessage,
+    emptyStateCause,
     escapeSelection,
     fillsViewport,
+    filter,
     fitExport,
     fitRequest,
     focusTarget,
@@ -97,6 +99,8 @@ export function ArchitecturePanelCanvas({
     sheetControlsHost,
     shortTouch,
     startMultiSelect,
+    showHiddenMentioned,
+    stats,
     t,
     toggleNodeOnCanvas,
     Renderer,
@@ -115,32 +119,89 @@ export function ArchitecturePanelCanvas({
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
       {hasSeeds ? (
         drawnEmpty ? (
-          // Seeds resolved, but this granularity has nothing to draw. The
-          // toolbar above keeps the granularity radios, so the switch here is
-          // a shortcut, not the only way out of the blank canvas.
+          // Seeds resolved, but this granularity has nothing to draw. The empty
+          // state names the VIEW-level cause (what the filter/relation/isolated/
+          // detail cut removed) and offers one-click recoveries. The session's
+          // unresolved names travel as a secondary note, never as the primary
+          // reason: a filtered view is not a cache miss.
           <ArchitectureEmptyState
             message={emptyViewMessage}
-            action={
-              alternateTotal > 0 ? (
-                <button
-                  type="button"
-                  data-architecture-empty-switch={alternateGranularity}
-                  onClick={() => changeGranularity(alternateGranularity)}
-                  style={compactTargetStyle}
-                  className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-primary/60"
-                >
-                  {alternateGranularity === 'file'
-                    ? t('architecture.emptyView.viewFileGraph', {
-                      defaultValue: 'View the file graph ({{count}} files)',
-                      count: alternateTotal,
-                    })
-                    : t('architecture.emptyView.viewEntityGraph', {
-                      defaultValue: 'View the class diagram ({{count}} entities)',
-                      count: alternateTotal,
-                    })}
-                </button>
-              ) : undefined
-            }
+            cause={emptyStateCause.kind}
+            primary={emptyStateCause.primary}
+            unresolvedCount={stats.unresolved.files.length + stats.unresolved.identifiers.length}
+            sessionNote={emptyStateCause.sessionNote}
+            actions={emptyStateCause.actions.length === 0 ? undefined : (
+              <>
+                {emptyStateCause.actions.map((action) => {
+                  const actionClass = 'rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-primary/60';
+                  if (action.kind === 'show-mentioned') {
+                    return (
+                      <button
+                        key="show-mentioned"
+                        type="button"
+                        data-architecture-empty-show-mentioned="true"
+                        onClick={showHiddenMentioned}
+                        style={compactTargetStyle}
+                        className={actionClass}
+                      >
+                        {t('architecture.filter.showMentionedCount', {
+                          defaultValue: '▸ Show mentioned ({{count}})',
+                          count: action.count,
+                        })}
+                      </button>
+                    );
+                  }
+                  if (action.kind === 'show-all') {
+                    return (
+                      <button
+                        key="show-all"
+                        type="button"
+                        data-architecture-empty-show-all="true"
+                        onClick={() => changeFilter(showAllFilter(filter))}
+                        style={compactTargetStyle}
+                        className={actionClass}
+                      >
+                        {t('architecture.filter.showAll', { defaultValue: '▸ Show all' })}
+                      </button>
+                    );
+                  }
+                  if (action.kind === 'reset-filters') {
+                    return (
+                      <button
+                        key="reset-filters"
+                        type="button"
+                        data-architecture-empty-reset="true"
+                        onClick={() => changeFilter(resetFilter())}
+                        style={compactTargetStyle}
+                        className={actionClass}
+                      >
+                        {t('architecture.filter.reset', { defaultValue: '↺ Reset filters' })}
+                      </button>
+                    );
+                  }
+                  return (
+                    <button
+                      key="switch-granularity"
+                      type="button"
+                      data-architecture-empty-switch={action.to}
+                      onClick={() => changeGranularity(action.to)}
+                      style={compactTargetStyle}
+                      className={actionClass}
+                    >
+                      {action.to === 'file'
+                        ? t('architecture.emptyView.viewFileGraph', {
+                          defaultValue: 'View the file graph ({{count}} files)',
+                          count: action.count,
+                        })
+                        : t('architecture.emptyView.viewEntityGraph', {
+                          defaultValue: 'View the class diagram ({{count}} entities)',
+                          count: action.count,
+                        })}
+                    </button>
+                  );
+                })}
+              </>
+            )}
           />
         ) : (
         <>

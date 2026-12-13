@@ -48,6 +48,7 @@ import type {
   ArchitectureFilterHidden,
   ArchitectureRelationPreset,
 } from '@/modules/architecture/dom/readout/elementRelationFilter';
+import type { EmptyStateCauseResult } from '@/modules/architecture/dom/readout/emptyStateCause';
 import type { ArchitectureReadout } from '@/modules/architecture/dom/readout/readoutNumbers';
 import type {
   ArchitectureDetailReading,
@@ -301,6 +302,7 @@ export type ArchitecturePanelReadyScope = {
   readonly drawnKindParts: string[];
   readonly drawnPlantUml: ArchitectureDrawnPlantUml | null;
   readonly emptyViewMessage: string;
+  readonly emptyStateCause: EmptyStateCauseResult;
   readonly escapeSelection: () => void;
   readonly fillsViewport: boolean;
   readonly filterButtonRef: MutableRefObject<HTMLButtonElement | null>;

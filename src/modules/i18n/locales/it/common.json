@@ -195,8 +195,10 @@
     "noSeeds": "Questa sessione non ha referenziato alcun file o identificatore che l'analisi possa collocare.",
     "emptyView": {
       "title": "Nessun nodo da disegnare in questa vista.",
-      "unresolvedFiles": "I file menzionati in questa sessione non sono stati trovati nella cache di analisi: {{names}}",
+      "unresolvedFiles": "I file e i nomi menzionati in questa sessione non fanno parte del grafo sorgente analizzato: {{names}}",
       "more": "…e altri {{count}}",
+      "detailCut": "{{count}} nascosti dal livello di dettaglio",
+      "seedsUnresolved": "I file e i nomi menzionati in questa sessione non fanno parte del grafo sorgente analizzato.",
       "viewFileGraph": "Mostra il grafo dei file ({{count}} file)",
       "viewEntityGraph": "Mostra il diagramma delle classi ({{count}} entità)"
     },
@@ -268,7 +270,7 @@
       "serverLayer": "Il budget dei nodi ha escluso {{value}}; riduci l'ambito per vederli."
     },
     "source": {
-      "unresolved": "{{count}} nomi menzionati in questa sessione non sono stati trovati nella cache di analisi",
+      "unresolved": "{{count}} nomi menzionati in questa sessione non sono stati trovati nel grafo sorgente analizzato",
       "unresolvedShort": "{{count}} non trovati",
       "listLabel": "Nomi non risolti"
     },
