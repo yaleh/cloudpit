@@ -1,7 +1,7 @@
 ---
 id: gap-transcript-first-open-geometry-settle
 title: 首次打开 transcript 时，等待首屏几何稳定后再完成底部定位
-status: todo
+status: ready
 labels:
   - gap
   - defect
