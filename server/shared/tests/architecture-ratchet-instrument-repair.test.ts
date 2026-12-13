@@ -6,7 +6,9 @@
  * exported scanner functions over the committed fixture parameters so the repaired instruments
  * have a red arm and a green arm for every behaviour the task changed:
  *
- *   AC1  a new provider (agy/codebuddy/dsh) is SEEN, and per-provider homes stay exempt.
+ *   AC1  a new provider (agy/codebuddy/dsh) is SEEN, and per-provider homes stay exempt; a
+ *        baseline re-record carries forward a legacy `oversizeFiles` pin whose file shrank below
+ *        the 800-line fence (a consumer freezes that ceiling).
  *   AC2  a read-only `new Set([...])` is NOT state; a `.set()`/`.add()` container IS.
  *   AC3  a 261-line file outside the census reds; a grandfathered entry stays green; the
  *        per-round burn-down quota is enforced by the re-record seam.
@@ -23,6 +25,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
+  baselineFrom,
   compareDuplicateGroups,
   compareGodPackages,
   compareLineBudget,
@@ -133,6 +136,25 @@ test('(AC1) provider-name branches see agy/codebuddy/dsh and per-provider homes 
   const ids = providerIds();
   console.log(`(AC1) derived provider ids=${ids.join(',')}`);
   for (const id of ['agy', 'codebuddy', 'dsh']) assert.ok(ids.includes(id), `the LLMProvider union must carry ${id}`);
+});
+
+test('(AC1) a baseline re-record keeps legacy oversize pins so a consumer never loses its ceiling', () => {
+  // `cloudpit-goal-exit-gate.test.ts` freezes `oversizeFiles['server/shared/utils.ts']` as a
+  // committed ceiling. A census run measures only files still OVER 800 lines, so a file that
+  // shrank below the fence is absent from the reading — the pin must survive the re-record.
+  const legacyPin = { 'server/shared/utils.ts': 116, 'src/modules/example/legacy.ts': 1900 };
+  const next = baselineFrom([], '2026-12-13', { note: 'fixture', previousOversizeFiles: legacyPin });
+  console.log(`(AC1) re-record oversizeFiles=${JSON.stringify(next.oversizeFiles)}`);
+  assert.deepEqual(next.oversizeFiles, legacyPin, 'a legacy pin whose file is no longer oversize must be carried forward');
+
+  // A measured entry wins (lowering is allowed) while the untouched legacy pin stays.
+  const measured = baselineFrom([{ path: 'src/modules/example/regrown.ts', text: textOfLines(900) }], '2026-12-13', {
+    note: 'fixture',
+    previousOversizeFiles: legacyPin,
+  });
+  console.log(`(AC1) re-record with measured=${JSON.stringify(measured.oversizeFiles)}`);
+  assert.equal(measured.oversizeFiles['src/modules/example/regrown.ts'], 900, 'a measured oversize file is recorded');
+  assert.equal(measured.oversizeFiles['server/shared/utils.ts'], 116, 'the untouched legacy pin stays');
 });
 
 test('(AC2) module mutable state counts mutations, not read-only lookup tables', () => {

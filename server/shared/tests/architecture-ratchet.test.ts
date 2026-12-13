@@ -131,7 +131,10 @@ const INSTRUMENT_RECORDED_CHANGE =
   'are pinned at the measured value. New dimensions: `lineBudget` (260-line new-file ceiling plus a ' +
   'total burn-down), `godPackages` (top-10 fanOut/fanIn/entity/line pins with an anti-relocation ' +
   'rule) and `duplicateGroups` (fail-closed committed snapshot). The legacy 800-line fence is ' +
-  'UNCHANGED and no 800-line entry is raised.';
+  'UNCHANGED and no 800-line entry is raised. Re-recording now CARRIES FORWARD an existing ' +
+  '`oversizeFiles` entry whose file has since shrunk below 800 (a legacy pin is a ceiling another ' +
+  'criterion reads, e.g. `cloudpit-goal-exit-gate.test.ts` freezes `oversizeFiles[server/shared/utils.ts]`); ' +
+  'the entry may still be lowered, but a census run no longer silently drops it.';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -199,6 +202,15 @@ export type LineBudgetComparison = Comparison & { totalLines: number };
 export type BaselineOptions = {
   note?: string;
   previousHookStateHeavy?: Record<string, number>;
+  /**
+   * The committed `oversizeFiles` map before this re-record. Its entries are LEGACY PINS and are
+   * carried forward even when the file has since shrunk below 800: a pin is a ceiling another
+   * criterion may read (`cloudpit-goal-exit-gate.test.ts` freezes
+   * `oversizeFiles['server/shared/utils.ts']`), and lowering a pin is optional. Dropping such an
+   * entry during a re-record would silently widen that consumer's contract, so the census keeps
+   * them and the comparison reports the fall as a `可下调基线` hint.
+   */
+  previousOversizeFiles?: Record<string, number>;
 };
 
 // ---------------------------------------------------------------------------
@@ -678,10 +690,14 @@ export function baselineFrom(sources: readonly SourceFile[], measuredAt: string,
   const counts = lineCounts(sources);
   const hookStateHeavy =
     Object.keys(readings.hookStateHeavy).length > 0 ? readings.hookStateHeavy : (options.previousHookStateHeavy ?? {});
+  // Legacy pins survive a re-record: a file that fell below 800 keeps its committed ceiling so a
+  // consumer reading the pin is never silently stripped of it (see BaselineOptions). Measured
+  // entries win where they exist — lowering is allowed; only an ABSENT measured entry keeps the pin.
+  const oversizeFiles = { ...(options.previousOversizeFiles ?? {}), ...readings.oversizeFiles };
   return {
     measuredAt,
     note: options.note ?? BASELINE_NOTE,
-    oversizeFiles: { ...readings.oversizeFiles },
+    oversizeFiles,
     moduleMutableState: { ...readings.moduleMutableState },
     hookStateHeavy,
     providerNameBranches: { ...readings.providerNameBranches },
@@ -857,7 +873,10 @@ if (process.env.ARCHITECTURE_RATCHET_WRITE_BASELINE === '1') {
   const previousHookStateHeavy = typeof previous.hookStateHeavy === 'object' && previous.hookStateHeavy !== null
     ? (previous.hookStateHeavy as Record<string, number>)
     : undefined;
-  const next = baselineFrom(sources, measuredAt, { note: composeBaselineNote(previousNote), previousHookStateHeavy });
+  const previousOversizeFiles = typeof previous.oversizeFiles === 'object' && previous.oversizeFiles !== null
+    ? (previous.oversizeFiles as Record<string, number>)
+    : undefined;
+  const next = baselineFrom(sources, measuredAt, { note: composeBaselineNote(previousNote), previousHookStateHeavy, previousOversizeFiles });
   const previousBudget = previous.lineBudget as LineBudgetBaseline | undefined;
   const burnDown = previousBudget === undefined
     ? { violations: [] as string[] }
