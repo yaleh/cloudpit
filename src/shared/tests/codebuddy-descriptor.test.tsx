@@ -225,7 +225,8 @@ test('(a) PROVIDER_ORDER and the descriptor table carry codebuddy', () => {
   const descriptor = PROVIDER_DESCRIPTORS.codebuddy;
   assert.equal(descriptor.displayName, 'CodeBuddy');
   assert.equal(descriptor.messageLabelKey, 'messageTypes.codebuddy');
-  assert.equal(descriptor.residentShellClosed, true);
+  assert.equal(descriptor.residentUiPolicy.shell, 'closed');
+  assert.equal(descriptor.residentUiPolicy.notice, 'shown');
   assert.equal(descriptor.supportsCustomModels, false);
   // The dedicated panel manages CodeBuddy's own user-level models.json; the generic
   // library still draws no custom-model form (`supportsCustomModels` above).

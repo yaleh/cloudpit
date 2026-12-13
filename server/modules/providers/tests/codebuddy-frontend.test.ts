@@ -170,7 +170,7 @@ test('(d) PROVIDER_ORDER, the descriptor and the logo table carry codebuddy', ()
   assert.ok(descriptor, 'PROVIDER_DESCRIPTORS must declare a codebuddy row');
   assert.match(descriptor, /displayName: 'CodeBuddy'/);
   assert.match(descriptor, /messageLabelKey: 'messageTypes\.codebuddy'/);
-  assert.match(descriptor, /residentShellClosed: true/);
+  assert.match(descriptor, /residentUiPolicy: \{ shell: 'closed', notice: 'shown' \}/);
   // Mirrors the server matrix: no form whose submit could only 409.
   assert.match(descriptor, /supportsCustomModels: false/);
 
