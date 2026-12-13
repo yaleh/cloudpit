@@ -2,7 +2,7 @@
 id: gap-ac178-positive-control-temporary-group-hides-workspace
 title: AC-178 正控制红：Temporary 项目分组（d5c2fae0c）把缺失目录的 fixture workspace 藏进折叠组，New
   Session 按钮不渲染——fixture 创建 workspace 目录并让正控制以命名原因失败
-status: ready
+status: done
 labels:
   - gap
   - defect

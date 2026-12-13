@@ -22,6 +22,7 @@ import { useFileMentions } from '@/modules/chat-composer/hooks/attachments';
 import { useInputHistory } from '@/modules/chat-composer/hooks/useInputHistory';
 import { useSuggestionChips } from '@/modules/chat-composer/hooks/useSuggestionChips';
 import { useComposerDraftRewrite } from '@/modules/chat-composer/hooks/draft';
+import { useEditAsNewSubmitGate } from '@/modules/chat-composer/hooks/useEditAsNewSubmitGate';
 import {
   createFakeSubmitEvent,
   getNotificationSessionSummary,
@@ -282,17 +283,10 @@ export function useChatComposerState({
    */
   const [editingAnchorId, setEditingAnchorId] = useState<string | null>(null);
 
-  /**
-   * The already-sent message whose text the composer is holding as a NEW
-   * message, or null.
-   *
-   * This is the fallback for a provider with no rewind verb (agy, dsh, cursor,
-   * opencode): the words come back, but the conversation is not touched. It is
-   * deliberately separate from `editingAnchorId` — that state is what puts
-   * `chat.edit-send` and an `anchorId` on the wire, and this path must never do
-   * either. The banner states the difference before the person sends.
-   */
+  /** The as-new fallback's pending copy; the gate lives in `useEditAsNewSubmitGate`. */
   const [editAsNewSource, setEditAsNewSource] = useState<{ content: string } | null>(null);
+  const { beginSubmit: beginEditAsNewSubmit, confirmSend: confirmEditAsNewSend } =
+    useEditAsNewSubmitGate(editAsNewSource, setEditAsNewSource, draftScope);
 
   /**
    * A send that did not go out, stated above the composer rather than silently
@@ -515,6 +509,8 @@ export function useChatComposerState({
       queuedSubmission?: QueuedDraft,
     ) => {
       event.preventDefault();
+      // Only the banner's own confirm may send a pending as-new copy.
+      if (!beginEditAsNewSubmit()) return;
       // Trailing spaces and line breaks are composer padding, not message text: a
       // quotation accepted at the end of an empty line leaves two of them behind,
       // and a message should never go out with them. Every send path — an
@@ -1016,6 +1012,7 @@ export function useChatComposerState({
       clearExpansion,
       currentSessionId,
       editingAnchorId,
+      beginEditAsNewSubmit,
       executeCommand,
       hostsSnapshot,
       isConnected,
@@ -1391,14 +1388,11 @@ export function useChatComposerState({
     inputValueRef.current = '';
   }, [clearExpansion, inputValueRef, setInput]);
 
-  /**
-   * Sends whatever the composer currently holds, without an event source.
-   *
-   * The fallback banner's own "Send as new message" button is an explicit
-   * confirmation; it must run the ordinary submit path (drafts, model waits and
-   * delivery all included), not a second send implementation.
-   */
-  const submitComposerMessage = submitComposer;
+  /** The banner's confirm: the one send an as-new copy may make. */
+  const submitComposerMessage = useCallback(() => {
+    confirmEditAsNewSend();
+    submitComposer();
+  }, [confirmEditAsNewSend, submitComposer]);
 
   return {
     input,

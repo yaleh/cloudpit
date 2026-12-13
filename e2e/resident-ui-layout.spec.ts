@@ -1,3 +1,4 @@
+import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 
 import { expect, request, test } from '@playwright/test';
@@ -1510,6 +1511,18 @@ test('composer has no resident switch', async ({ browser }) => {
   // `.claude/projects`, which no other provider's scan reads.
   const workspace = path.join(fixtureHome, WORKSPACE_DIR);
 
+  // The fixture workspace must exist ON DISK before it is armed. `armScenario()` writes only the
+  // transcript under `<fixtureHome>/.claude/projects/<encoded>/`, never the workspace directory, and
+  // `/api/projects` marks a project `dirMissing: true` when its stat fails. Since the temporary project
+  // group landed (`d5c2fae0c`) such a row renders only inside a DEFAULT-COLLAPSED group, so the sidebar's
+  // New Session button — drawn only under an expanded project row — never mounts and the positive
+  // control below would wait out the whole watchdog. Creating the directory keeps the row in the
+  // ordinary project list.
+  mkdirSync(workspace, { recursive: true });
+  // Mechanical reading of the ordering, printed rather than asserted: this runs BEFORE `armScenario()`
+  // and the first navigation, so it reports what is actually on disk at the moment the project is armed.
+  console.log(`empty.positive-control.workspace.exists=${existsSync(workspace)}`);
+
   const bootstrap = await request.newContext({ baseURL });
   const token = await createAccount(bootstrap);
   await bootstrap.dispose();
@@ -1591,7 +1604,21 @@ test('composer has no resident switch', async ({ browser }) => {
     // clears the open session and lands on the empty state, under whose model card the switch now sits.
     // The switch itself is what is awaited: it appears once the capability matrix has answered, and the
     // `1` here is what proves every `0` above is a reading rather than a dead selector.
-    await page.getByRole('button', { name: 'New Session' }).first().click();
+    // The precondition is named BEFORE the click, so a future sidebar grouping change fails HERE with the
+    // reason instead of hanging inside `.click()` until the 55 s watchdog: a dirMissing project row
+    // renders only inside the default-collapsed Temporary group, and the New Session button exists only
+    // under an expanded project row. The fixture creates the workspace directory before arming (see the
+    // `mkdirSync` above), so this row must be an ordinary, expanded project row.
+    await expect(
+      projectRow(page, WORKSPACE_DIR),
+      `the fixture project ${WORKSPACE_DIR} must be an ordinary project row, not a missing-on-disk one hidden in the collapsed Temporary group`,
+    ).toBeVisible({ timeout: 30_000 });
+    const newSessionButton = page.getByRole('button', { name: 'New Session' }).first();
+    await expect(
+      newSessionButton,
+      `the sidebar's New Session button must render under the ${WORKSPACE_DIR} project row before the positive-control click`,
+    ).toBeVisible({ timeout: 30_000 });
+    await newSessionButton.click();
     await expect(
       page.locator(COMPOSER_ENABLE),
       'the new-session empty state must carry the switch — the control that makes the zeroes above a reading',
