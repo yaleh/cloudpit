@@ -60,7 +60,7 @@ extra:
 
 - server/modules/session-hosts/tests/fake-lifecycle-mode.test.ts (new)
 - server/modules/session-hosts/tests/lifecycle-mode.test.ts
-- server/modules/providers/list/<provider>/host/ (existing host fixture/policy, if needed)
+- server/modules/providers/list/codex/host/codex-host-driver.contract.ts (existing host lifecycle contract/policy, if needed)
 - src/shared/constants.ts (only if a typed residentUiPolicy data field is required; no provider-name branch)
 - scripts/reseal-change-impact-pins.mjs (new, only if no existing reseal path; otherwise list the existing script)
 - scripts/suite-duration-baseline.tsv (generated)
