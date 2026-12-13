@@ -2,7 +2,7 @@
 id: gap-provider-fake-change-impact
 title: Provider 变化影响预算：新增 fake provider（descriptor 行 + 最小 adapter + fixture），验证
   providers/list 外无 provider id 分支、owner-out ≤ 10
-status: todo
+status: ready
 labels:
   - gap
 parent: null
