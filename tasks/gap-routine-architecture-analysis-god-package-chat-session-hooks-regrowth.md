@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-chat-session-hooks-regrowth
 title: "architecture-analysis: Fresh scope 93e0a992: hooks is now 30 files / 82
   entities / 10,067 LOC with fanOut 276, up from the 17 files / 42 entities /
   9,355 LOC recorded by the routin"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
