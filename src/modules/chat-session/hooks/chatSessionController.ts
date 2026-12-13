@@ -33,9 +33,9 @@ import {
   type ReactFreeHooks,
 } from '@/shared/hooks/hookRuntime';
 import type { SessionStore } from '@/modules/chat-session/hooks/useSessionStore';
-import { OLDER_MESSAGES_PAGE_SIZE } from '@/modules/chat-session/utils/session/sessionMessagePagination';
-import { applyTurnInterruptedToTranscript } from '@/modules/chat-session/utils/session/turnInterruptedRows';
-import { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/tokenUsageFreshness';
+import { OLDER_MESSAGES_PAGE_SIZE } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
+import { applyTurnInterruptedToTranscript } from '@/modules/chat-session/utils/session/history/turnInterruptedRows';
+import { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/freshness/tokenUsageFreshness';
 
 import { createCachedDiffCalculator } from '@/modules/chat-transcript';
 import {

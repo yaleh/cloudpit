@@ -9,7 +9,7 @@ import {
   TRANSCRIPT_SCROLL_KEYS,
   planOlderPagePrefetch,
   resolveTranscriptScrollDirection,
-} from '@/modules/chat-session/utils/session/sessionMessagePagination';
+} from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
 
 /**
  * The window-level listeners that attribute scroll intent to the user.

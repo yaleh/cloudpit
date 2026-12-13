@@ -6,7 +6,7 @@
 
 import type { NormalizedMessage } from '@/shared/types';
 import { groupThinkingBursts, isLiveRowId } from '@/modules/chat-transcript';
-import { removeOptimisticUserEchoes } from '@/modules/chat-session/utils/session/sessionMessageReconciliation';
+import { removeOptimisticUserEchoes } from '@/modules/chat-session/utils/session/history/sessionMessageReconciliation';
 import { serverHasLiveToolRow } from '@/modules/chat-session/utils/session/liveToolRowUpsert';
 import { readMessageTime, retireDeliveredResidentPending } from '@/modules/chat-session/hooks/sessionStoreSlot';
 import { withoutDeliveryRowsRepresentedByOptimisticTurn } from '@/modules/chat-session/hooks/sessionStoreDelivery';

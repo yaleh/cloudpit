@@ -27,9 +27,9 @@ import {
   createOutlineState,
   type OutlineState,
   type SessionOutlineStatus,
-} from '@/modules/chat-session/utils/session/sessionOutlineState';
-export { createOutlineState } from '@/modules/chat-session/utils/session/sessionOutlineState';
-export type { OutlineState, SessionOutlineStatus } from '@/modules/chat-session/utils/session/sessionOutlineState';
+} from '@/modules/chat-session/utils/session/history/sessionOutlineState';
+export { createOutlineState } from '@/modules/chat-session/utils/session/history/sessionOutlineState';
+export type { OutlineState, SessionOutlineStatus } from '@/modules/chat-session/utils/session/history/sessionOutlineState';
 import { api } from '@/shared/api';
 import { isLiveRowId } from '@/modules/chat-transcript';
 

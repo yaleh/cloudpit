@@ -7192,19 +7192,19 @@
     },
     {
       "kind": "dead-export",
-      "target": "export:src/modules/chat-session/utils/session/runtimeCatalogRefreshController.ts#RuntimeCatalogRefreshController"
+      "target": "export:src/modules/chat-session/utils/session/freshness/runtimeCatalogRefreshController.ts#RuntimeCatalogRefreshController"
     },
     {
       "kind": "dead-export",
-      "target": "export:src/modules/chat-session/utils/session/runtimeCatalogRefreshController.ts#RuntimeCatalogRefreshDeps"
+      "target": "export:src/modules/chat-session/utils/session/freshness/runtimeCatalogRefreshController.ts#RuntimeCatalogRefreshDeps"
     },
     {
       "kind": "dead-export",
-      "target": "export:src/modules/chat-session/utils/session/sessionStoreSelectors.ts#SessionSlotReads"
+      "target": "export:src/modules/chat-session/utils/session/history/sessionStoreSelectors.ts#SessionSlotReads"
     },
     {
       "kind": "dead-export",
-      "target": "export:src/modules/chat-session/utils/session/sessionStoreSelectors.ts#SessionStoreSelectors"
+      "target": "export:src/modules/chat-session/utils/session/history/sessionStoreSelectors.ts#SessionStoreSelectors"
     },
     {
       "kind": "dead-export",

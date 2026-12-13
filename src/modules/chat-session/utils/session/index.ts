@@ -1,17 +1,14 @@
 /**
- * Session sub-package of `chat/utils`: session creation and history/pagination, delivery
- * acknowledgement, replay cursors, permissions/storage and the freshness machine behind the
- * activity reading. Consumers reach session utilities through this barrel.
+ * Session sub-package of `chat/utils`. The implementation is grouped into four domain leaves —
+ * `delivery` (send acknowledgement, replay cursors, approvals, title notification),
+ * `history` (pagination/reconciliation, older-history selection, turn echo, outline),
+ * `permissions` (tool-permission grants and storage) and `freshness` (activity/token/catalog
+ * freshness). This root barrel stays a thin re-export: consumers reach session utilities through
+ * the domain barrels, and `sessionCreation` (the only root implementation file) is re-exported
+ * here for its existing consumers.
  */
-export * from '@/modules/chat-session/utils/session/activityFreshness';
-export * from '@/modules/chat-session/utils/session/chatPermissions';
-export * from '@/modules/chat-session/utils/session/chatStorage';
-export * from '@/modules/chat-session/utils/session/messageHistoryRefreshCoordinator';
-export * from '@/modules/chat-session/utils/session/pageTitleNotification';
-export * from '@/modules/chat-session/utils/session/replayCursor';
-export * from '@/modules/chat-session/utils/session/sendDelivery';
+export * from '@/modules/chat-session/utils/session/delivery';
+export * from '@/modules/chat-session/utils/session/freshness';
+export * from '@/modules/chat-session/utils/session/history';
+export * from '@/modules/chat-session/utils/session/permissions';
 export * from '@/modules/chat-session/utils/session/sessionCreation';
-export * from '@/modules/chat-session/utils/session/sessionMessagePagination';
-export * from '@/modules/chat-session/utils/session/sessionMessageReconciliation';
-export * from '@/modules/chat-session/utils/session/tokenUsageFreshness';
-export * from '@/modules/chat-session/utils/session/turnEchoMembership';

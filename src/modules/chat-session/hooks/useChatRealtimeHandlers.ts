@@ -2,9 +2,9 @@ import { useEffect, useRef } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 
 import type { ServerEvent,ChatReplayCursorMap,MarkSessionIdle,MarkSessionProcessing,PendingPermissionRequest,ProjectSession,LLMProvider,NormalizedMessage,CommandLifecycleState } from '@/shared/types';
-import { reconcileReplayCursorOnAck, recordReplayCursor } from '@/modules/chat-session/utils/session/replayCursor';
-import { dedupePendingPermissionRequests } from '@/modules/chat-session/utils/session/pendingApprovalDedupe';
-import { showCompletionTitleIndicator } from '@/modules/chat-session/utils/session/pageTitleNotification';
+import { reconcileReplayCursorOnAck, recordReplayCursor } from '@/modules/chat-session/utils/session/delivery/replayCursor';
+import { dedupePendingPermissionRequests } from '@/modules/chat-session/utils/session/delivery/pendingApprovalDedupe';
+import { showCompletionTitleIndicator } from '@/modules/chat-session/utils/session/delivery/pageTitleNotification';
 
 import { applyActivityFrame, readSessionDeliveries } from '@/modules/chat-session/hooks/useSessionActivity';
 import { playChatCompletionSound, playNotificationSound } from '@/shared/utils';
