@@ -135,3 +135,11 @@ follow-up 建议（二选一，另立任务）：
 ## Touches
 
 - tasks/gap-architecture-empty-state-change-budget.md
+
+## Blocker
+
+**2026-12-13T04:07:35.638Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：AC 未全勾（checked 4/6，剩余未勾 2）——续做只需验证并勾选 AC
+- run_id：wk-prod-anchor
+- session_id：15c5dbd9-8137-442e-b3d2-f1b4aa06eb8d
