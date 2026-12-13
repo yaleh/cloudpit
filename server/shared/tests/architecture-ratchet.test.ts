@@ -1,40 +1,60 @@
 /**
- * Architecture ratchet — five STRUCTURAL dimensions may only ever shrink.
+ * Architecture ratchet — the STRUCTURAL dimensions may only ever shrink.
  *
  * The repo already had a ratchet for import cycles (AC-394,
  * `server/shared/tests/server-import-cycle-budget.test.ts`). That one dimension is not enough:
  * after a refactor makes a 5000-line panel or a module-level mutable singleton smaller, nothing
- * stopped the next feature from growing it back. This criterion serialises the five readings the
+ * stopped the next feature from growing it back. This criterion serialises the readings the
  * architecture review kept finding by hand into one committed baseline and reds on the FIRST
  * commit that widens one of them.
  *
- * THE FIVE DIMENSIONS (each baseline entry is a file → reading):
+ * THE ORIGINAL FIVE DIMENSIONS (each baseline entry is a file → reading):
  *
  *   1. `oversizeFiles`        non-test `.ts`/`.tsx` files over 800 lines → line count.
  *   2. `moduleMutableState`   module-level mutable state per file → count. A line that starts
  *                             `let ` (optionally `export let `), or a module-level
- *                             `const <id> = new Map|Set|WeakMap`, is one reading.
+ *                             `const <id> = new Map|Set|WeakMap` that the file ACTUALLY MUTATES
+ *                             (`.set(`/`.add(`/`.delete(`/`.clear(`) is one reading. A read-only
+ *                             lookup table (`ALLOWED_ENV_KEYS = new Set([...])`) is NOT state.
  *   3. `hookStateHeavy`       `src/` only: files with ≥ 20 `useState`/`useRef` CALLS → count.
  *                             A file not in the baseline must stay below 20.
  *   4. `providerNameBranches`  provider-name branches (`=== 'claude'` / `!== 'codex'` / …) per
- *                             file → count. `server/modules/providers/list/**` is exempt: that
- *                             directory is where per-provider code legitimately lives, and the
- *                             sibling task `gap-provider-capability-facets-replace-name-branches`
- *                             is what removes the branches elsewhere.
+ *                             file → count. The provider id set is DERIVED from the server
+ *                             `LLMProvider` union, so a newly added provider (agy/codebuddy/dsh)
+ *                             is seen by the criterion the moment it is added. Per-provider code
+ *                             homes are exempt by one explicit rule: `server/modules/providers/list/**`
+ *                             plus `server/modules/providers/<providerId>/**`.
  *   5. `smallHelperCopies`    total declarations of `isRecord` / `errorMessage` / `messageOf` /
- *                             `describeError` / `expandHome` — a single integer. Function
- *                             DECLARATIONS only (`function <name>(…)`), not arrow aliases: that is
- *                             the shape the proposal counted (30 at立案 time).
+ *                             `describeError` / `expandHome` — a single integer.
+ *
+ * THE INSTRUMENT-REPAIR DIMENSIONS (task gap-architecture-ratchet-instrument-repair):
+ *
+ *   6. `lineBudget`           a 260-line hard ceiling for files NOT in the committed
+ *                             `grandfathered` census, plus a deterministic total burn-down: the
+ *                             pinned total of the grandfathered files may only fall, and a census
+ *                             re-record must fall by at least `burnDownPerRound` lines. The legacy
+ *                             800-line fence above is UNCHANGED.
+ *   7. `godPackages`          the top-10 god packages by recursive line count, each pinned with
+ *                             directFiles / recursive files / lines / entities / fanOut / fanIn.
+ *                             The anti-relocation rule: if `directFiles` falls but neither
+ *                             recursive `lines` nor `fanOut` falls, the split only shoved files
+ *                             into a subdirectory — RED.
+ *   8. `duplicateGroups`      the archguard duplicate-group count per scope (`server`/`src`/
+ *                             `shared`) read from a COMMITTED snapshot (`.archguard/` is excluded
+ *                             from task worktrees). `measured > baseline` reds; `measured <
+ *                             baseline` is a lowering hint; a missing/unreadable snapshot is
+ *                             `not-evaluated` — fail-closed, never silently counted as 0.
  *
  * THE RATCHET: a reading may FALL freely (the criterion prints
  * `ratchet: <dimension> <file> <baseline>→<measured>，可下调基线`), but it may never RISE. A
  * baseline outside the committed entries is not grandfathered in: for `oversizeFiles` it may not
- * exceed 800 lines, and for the other three per-file dimensions it must be zero (or, for hooks,
+ * exceed 800 lines, and for the other per-file dimensions it must be zero (or, for hooks,
  * below 20). Lowering the committed baseline is encouraged but NOT required — that is deliberate,
  * so a parallel refactor task that shrinks a reading never reds this criterion.
  *
- * THE BASELINE IS GENERATED BY THE SAME READING. `measure()` below is the only scanner;
- * `ARCHITECTURE_RATCHET_WRITE_BASELINE=1 npx tsx --tsconfig server/tsconfig.json --test
+ * THE BASELINE IS GENERATED BY THE SAME READING. `measure()` below is the only scanner for the
+ * five original dimensions and `baselineFrom()` composes all eight from the same source set;
+ * `ARCHITECTURE_RATCHET_WRITE_BASELINE=1 npx tsx --tsconfig server/tsconfig.json
  * server/shared/tests/architecture-ratchet.test.ts` rewrites the committed JSON from it. There is
  * no second measurement implementation that could drift from the criterion.
  *
@@ -42,12 +62,6 @@
  * `node_modules/`, `dist/` and `tests/` DIRECTORIES are pruned; `*.test.*`, `*.spec.*`, `*.d.ts`
  * and `__criterion-falsify-*` files are dropped by name (`__criterion-falsify-*` copies are
  * transient probes other criteria write and delete while this scan could be running).
- *
- * NOT INCLUDED: duplicate-code removable lines. `.archguard/` is excluded by
- * `.git/info/exclude`, so a task worktree cannot read it. When
- * `gap-architecture-refresh-duplicates-per-scope` makes `.archguard/query/duplicates/index.json`
- * trustworthy, that dimension can be added here — until then this criterion only PRINTS each
- * scope's `totalGroups` when the file happens to exist, and asserts nothing about it.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -61,15 +75,41 @@ import ts from 'typescript';
 const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(TEST_DIR, '../../..');
 const BASELINE_PATH = path.join(TEST_DIR, 'architecture-ratchet.baseline.json');
+const FIXTURES_DIR = path.join(TEST_DIR, 'fixtures');
+/** The committed duplicate-group snapshot. `.archguard/` is excluded from task worktrees. */
+export const DUPLICATE_SNAPSHOT_PATH = path.join(FIXTURES_DIR, 'architecture-ratchet-duplicates.json');
+/** The server union is the runtime source of truth for the provider ids the criterion must see. */
+const PROVIDER_UNION_SOURCE = 'server/shared/types/provider-message.ts';
 
 /** Repo-relative roots the criterion scans. `shared/` is the REPO-ROOT tree, not `server/shared/`. */
 const SCAN_ROOTS = ['server', 'src', 'shared'] as const;
 const PRUNED_DIRS = new Set(['node_modules', 'dist', 'tests']);
 const OVERSIZE_LIMIT = 800;
 const HOOK_HEAVY_THRESHOLD = 20;
+/** New files (not in the committed census) may not exceed this many lines. */
+const NEW_FILE_LINE_LIMIT = 260;
+/** A census re-record must burn the pinned total down by at least this many lines. */
+const BURN_DOWN_PER_ROUND = 1000;
 const HELPER_NAMES = new Set(['isRecord', 'errorMessage', 'messageOf', 'describeError', 'expandHome']);
 /** The provider directory that is ALLOWED to branch by provider name. */
 const PROVIDER_LIST_DIR = 'server/modules/providers/list/';
+
+/**
+ * The top-10 god packages, pinned by recursive line count. Each is a package root, not a whole
+ * tree (`server/modules` / `src/modules` are deliberately absent), and they are disjoint.
+ */
+export const GOD_PACKAGE_PREFIXES = [
+  'server/modules/mcp-gateway',
+  'server/modules/providers/list/claude',
+  'server/modules/providers/services',
+  'server/modules/quay',
+  'server/modules/voice-realtime',
+  'server/shared',
+  'src/modules/architecture/render',
+  'src/modules/chat-session',
+  'src/modules/cockpit',
+  'src/shared',
+] as const;
 
 const BASELINE_NOTE =
   'RATCHET: every reading in this file may only FALL. Lower a value (or remove an entry) when a ' +
@@ -79,6 +119,19 @@ const BASELINE_NOTE =
   '`ratchet: <dimension> <file> <baseline>→<measured>，可下调基线` whenever a reading falls; ' +
   'lowering the baseline is encouraged but not required, so a parallel refactor that shrinks a ' +
   'reading never reds this criterion.';
+
+const INSTRUMENT_RECORDED_CHANGE =
+  ' A RECORDED CHANGE (2026-12-13, gap-architecture-ratchet-instrument-repair): this is an ' +
+  'INSTRUMENT repair, not product growth. `providerNameBranches` now derives its literal set from ' +
+  'the server `LLMProvider` union (claude|codex|cursor|opencode|agy|codebuddy|dsh) instead of four ' +
+  'hard-coded ids, so it sees the agy/codebuddy/dsh branches it used to miss; the one-time reading ' +
+  'is pinned at its measured value and may only fall from here. `moduleMutableState` now counts a ' +
+  'module-level `const X = new Map|Set|WeakMap` only when the file actually mutates it, so read-only ' +
+  'lookup tables (e.g. ALLOWED_ENV_KEYS) are no longer counted as state; the entries and their sum ' +
+  'are pinned at the measured value. New dimensions: `lineBudget` (260-line new-file ceiling plus a ' +
+  'total burn-down), `godPackages` (top-10 fanOut/fanIn/entity/line pins with an anti-relocation ' +
+  'rule) and `duplicateGroups` (fail-closed committed snapshot). The legacy 800-line fence is ' +
+  'UNCHANGED and no 800-line entry is raised.';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -95,6 +148,37 @@ export type Readings = {
   smallHelperCopies: Record<string, number>;
 };
 
+export type GodPackageReading = {
+  directFiles: number;
+  files: number;
+  lines: number;
+  entities: number;
+  fanOut: number;
+  fanIn: number;
+};
+
+export type GodPackages = Record<string, GodPackageReading>;
+
+export type LineBudgetBaseline = {
+  newFileLimit: number;
+  burnDownPerRound: number;
+  totalLines: number;
+  grandfathered: Record<string, number>;
+};
+
+export type DuplicateScope = 'server' | 'src' | 'shared';
+export type DuplicateScopes = Record<DuplicateScope, number>;
+
+export type DuplicateSnapshot =
+  | { status: 'evaluated'; measuredAt: string; source: string; scopes: DuplicateScopes }
+  | { status: 'not-evaluated'; reason: string };
+
+export type DuplicateBaseline = {
+  measuredAt: string;
+  source: string;
+  scopes: DuplicateScopes;
+};
+
 export type Baseline = {
   measuredAt: string;
   note: string;
@@ -103,9 +187,19 @@ export type Baseline = {
   hookStateHeavy: Record<string, number>;
   providerNameBranches: Record<string, number>;
   smallHelperCopies: number;
+  lineBudget: LineBudgetBaseline;
+  godPackages: GodPackages;
+  duplicateGroups: DuplicateBaseline;
 };
 
 export type Comparison = { violations: string[]; notes: string[] };
+
+export type LineBudgetComparison = Comparison & { totalLines: number };
+
+export type BaselineOptions = {
+  note?: string;
+  previousHookStateHeavy?: Record<string, number>;
+};
 
 // ---------------------------------------------------------------------------
 // The scan set
@@ -150,46 +244,105 @@ function scriptKindFor(filePath: string): ts.ScriptKind {
   return filePath.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
 }
 
+function sourceFileFor(file: SourceFile): ts.SourceFile {
+  return ts.createSourceFile(file.path, file.text, ts.ScriptTarget.Latest, true, scriptKindFor(file.path));
+}
+
 /** `wc -l` semantics: a trailing newline terminates the last line, it does not add one. */
-function lineCount(text: string): number {
+export function lineCount(text: string): number {
   return text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
 }
 
+/** Per-file line counts keyed by repo-relative path — the input to the line budget. */
+export function lineCounts(sources: readonly SourceFile[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const file of [...sources].sort((a, b) => a.path.localeCompare(b.path))) counts[file.path] = lineCount(file.text);
+  return counts;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// ---------------------------------------------------------------------------
+// Dimension 1 — oversize files (legacy 800-line fence, UNCHANGED)
+// ---------------------------------------------------------------------------
+
 const MODULE_LET = /^(?:export\s+)?let\s/;
-const MODULE_NEW_CONTAINER = /^(?:export\s+)?const\s+[A-Za-z_$][\w$]*.*=\s*new\s+(?:Map|Set|WeakMap)\b/;
+const MODULE_NEW_CONTAINER = /^(?:export\s+)?const\s+([A-Za-z_$][\w$]*)[^=]*=\s*new\s+(?:Map|Set|WeakMap)\b/;
 
 /**
- * Module-level mutable state by the proposal's line-wise shape: a line that starts (column 0)
- * with `let `/`export let `, or a module-level `const <id> … = new Map|Set|WeakMap`.
+ * Module-level mutable state. A `let` is reassignable and always counts. A module-level
+ * `const <id> = new Map|Set|WeakMap` counts ONLY when the file actually mutates that binding
+ * (`.set(`, `.add(`, `.delete(`, `.clear(`) — a read-only lookup table is data, not state.
  */
-function moduleMutableState(text: string): number {
+export function moduleMutableState(text: string): number {
   let count = 0;
   for (const line of text.split('\n')) {
-    if (MODULE_LET.test(line) || MODULE_NEW_CONTAINER.test(line)) count += 1;
+    if (MODULE_LET.test(line)) {
+      count += 1;
+      continue;
+    }
+    const container = MODULE_NEW_CONTAINER.exec(line);
+    if (container === null) continue;
+    const mutation = new RegExp(`(?<![\\w$])${escapeRegExp(container[1])}\\s*\\.\\s*(?:set|add|delete|clear)\\s*\\(`);
+    if (mutation.test(text)) count += 1;
   }
   return count;
 }
 
+// ---------------------------------------------------------------------------
+// Dimension 4 — provider-name branches, id set DERIVED from the LLMProvider union
+// ---------------------------------------------------------------------------
+
 /**
- * Provider-name branches: strict equality/inequality against one of the four provider literals.
- * The literal may be on the right (`provider === 'claude'`) or the left (`'claude' === provider`).
+ * The provider ids the criterion must see, derived from `export type LLMProvider = 'a' | 'b' …;`
+ * in the server's `provider-message.ts`. Fail-closed: an unparsable union throws (red), because a
+ * silent empty set would make every provider branch invisible again.
  */
-function providerNameBranches(file: SourceFile): number {
-  if (file.path.startsWith(PROVIDER_LIST_DIR)) return 0;
-  const right = /(?:===|!==)\s*(['"])(?:claude|codex|cursor|opencode)\1/g;
-  const left = /(['"])(?:claude|codex|cursor|opencode)\1\s*(?:===|!==)/g;
+export function providerIds(repoRoot: string = REPO_ROOT): string[] {
+  const unionPath = path.join(repoRoot, PROVIDER_UNION_SOURCE);
+  const text = fs.readFileSync(unionPath, 'utf8');
+  const match = /export\s+type\s+LLMProvider\s*=([^;]+);/.exec(text);
+  assert.ok(match, `cannot derive the provider id set: no \`export type LLMProvider\` in ${PROVIDER_UNION_SOURCE}`);
+  const ids = [...match[1].matchAll(/'([^']+)'/g)].map((id) => id[1]);
+  assert.ok(ids.length > 0, `the LLMProvider union in ${PROVIDER_UNION_SOURCE} declares no string literal`);
+  return [...new Set(ids)].sort();
+}
+
+/**
+ * The ONE explicit exemption rule: `server/modules/providers/list/**` holds every per-provider
+ * implementation, and `server/modules/providers/<providerId>/**` is a provider's own package
+ * (e.g. the agy profile package). The provider id set is derived, so a new provider's package is
+ * exempt automatically.
+ */
+export function isProviderOwnedPath(filePath: string, ids: readonly string[]): boolean {
+  if (filePath.startsWith(PROVIDER_LIST_DIR)) return true;
+  const providerDir = /^server\/modules\/providers\/([^/]+)\//.exec(filePath);
+  return providerDir !== null && ids.includes(providerDir[1]);
+}
+
+/**
+ * Provider-name branches: strict equality/inequality against one of the derived provider literal
+ * ids. The literal may be on the right (`provider === 'claude'`) or the left (`'claude' === provider`).
+ */
+export function providerNameBranches(file: SourceFile, ids: readonly string[] = providerIds()): number {
+  if (isProviderOwnedPath(file.path, ids)) return 0;
+  const alternation = ids.map(escapeRegExp).join('|');
+  const right = new RegExp(`(?:===|!==)\\s*(['"])(?:${alternation})\\1`, 'g');
+  const left = new RegExp(`(['"])(?:${alternation})\\1\\s*(?:===|!==)`, 'g');
   return (file.text.match(right) ?? []).length + (file.text.match(left) ?? []).length;
 }
 
 type SyntaxCounts = { hookCalls: number; helperDeclarations: number };
 
 /**
- * One syntax-tree pass per file, for the two readings that must not be fooled by text shape:
+ * One syntax-tree pass per file, for the readings that must not be fooled by text shape:
  * `useRef<HTMLDivElement>(null)` is a call whose callee is still `useRef`, and a generic
  * `function isRecord<T>(…)` is still a helper declaration.
  */
 function countThroughSyntaxTree(file: SourceFile): SyntaxCounts {
-  const sourceFile = ts.createSourceFile(file.path, file.text, ts.ScriptTarget.Latest, true, scriptKindFor(file.path));
+  const sourceFile = sourceFileFor(file);
   let hookCalls = 0;
   let helperDeclarations = 0;
   const visit = (node: ts.Node): void => {
@@ -205,8 +358,8 @@ function countThroughSyntaxTree(file: SourceFile): SyntaxCounts {
   return { hookCalls, helperDeclarations };
 }
 
-/** The five dimensions over one source set. Deterministic: keys are inserted in sorted order. */
-export function measure(sources: readonly SourceFile[]): Readings {
+/** The original five dimensions over one source set. Deterministic: keys are inserted in sorted order. */
+export function measure(sources: readonly SourceFile[], ids: readonly string[] = providerIds()): Readings {
   const readings: Readings = {
     oversizeFiles: {},
     moduleMutableState: {},
@@ -222,7 +375,7 @@ export function measure(sources: readonly SourceFile[]): Readings {
     const mutable = moduleMutableState(file.text);
     if (mutable > 0) readings.moduleMutableState[file.path] = mutable;
 
-    const branches = providerNameBranches(file);
+    const branches = providerNameBranches(file, ids);
     if (branches > 0) readings.providerNameBranches[file.path] = branches;
 
     const syntax = countThroughSyntaxTree(file);
@@ -241,36 +394,380 @@ export function totalHelperCopies(readings: Readings): number {
 }
 
 // ---------------------------------------------------------------------------
+// Dimension 6 — the 260-line new-file ceiling and the total burn-down
+// ---------------------------------------------------------------------------
+
+/**
+ * The line budget comparison. `linesByPath` is every scanned file's line count.
+ *   - a file NOT in `budget.grandfathered` must be ≤ `budget.newFileLimit` lines;
+ *   - the pinned total of the grandfathered files may only fall;
+ *   - when `enforceBurnDown` is set (the census re-record seam) the fall must be at least
+ *     `budget.burnDownPerRound`, the human-specified per-round quota.
+ */
+export function compareLineBudget(
+  linesByPath: Record<string, number>,
+  budget: LineBudgetBaseline,
+  options: { enforceBurnDown?: boolean } = {},
+): LineBudgetComparison {
+  const violations: string[] = [];
+  const notes: string[] = [];
+
+  for (const file of Object.keys(linesByPath).sort()) {
+    if (Object.prototype.hasOwnProperty.call(budget.grandfathered, file)) continue;
+    const lines = linesByPath[file];
+    if (lines > budget.newFileLimit) {
+      violations.push(`ratchet: lineBudget ${file} 基线外→${lines} — 新文件不得超过 ${budget.newFileLimit} 行`);
+    }
+  }
+
+  let totalLines = 0;
+  for (const file of Object.keys(budget.grandfathered)) totalLines += linesByPath[file] ?? 0;
+
+  if (totalLines > budget.totalLines) {
+    violations.push(`ratchet: lineBudget <total> ${budget.totalLines}→${totalLines} — pinned 总行数只降不升`);
+  } else if (totalLines < budget.totalLines) {
+    notes.push(`ratchet: lineBudget <total> ${budget.totalLines}→${totalLines}，可下调基线`);
+  }
+
+  if (options.enforceBurnDown === true) {
+    const drop = budget.totalLines - totalLines;
+    if (drop < budget.burnDownPerRound) {
+      violations.push(
+        `ratchet: lineBudget burn-down 本轮仅下降 ${drop} 行，低于必须下降的 ${budget.burnDownPerRound} 行`,
+      );
+    }
+  }
+
+  return { violations, notes, totalLines };
+}
+
+/** Compose the grandfathered census (every scanned file over the new-file ceiling) and its total. */
+export function composeLineBudget(linesByPath: Record<string, number>): LineBudgetBaseline {
+  const grandfathered: Record<string, number> = {};
+  for (const file of Object.keys(linesByPath).sort()) {
+    const lines = linesByPath[file];
+    if (lines > NEW_FILE_LINE_LIMIT) grandfathered[file] = lines;
+  }
+  const totalLines = Object.values(grandfathered).reduce((sum, lines) => sum + lines, 0);
+  return { newFileLimit: NEW_FILE_LINE_LIMIT, burnDownPerRound: BURN_DOWN_PER_ROUND, totalLines, grandfathered };
+}
+
+// ---------------------------------------------------------------------------
+// Dimension 7 — god packages, their fan-out/fan-in and the anti-relocation rule
+// ---------------------------------------------------------------------------
+
+/** Every static `import`/`export … from` specifier plus literal `import()`, never text-grepped. */
+function importSpecifiers(sourceFile: ts.SourceFile): string[] {
+  const specifiers: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+      specifiers.push(node.moduleSpecifier.text);
+    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier !== undefined && ts.isStringLiteral(node.moduleSpecifier)) {
+      specifiers.push(node.moduleSpecifier.text);
+    } else if (
+      ts.isCallExpression(node)
+      && node.expression.kind === ts.SyntaxKind.ImportKeyword
+      && node.arguments.length > 0
+      && ts.isStringLiteral(node.arguments[0])
+    ) {
+      specifiers.push(node.arguments[0].text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return specifiers;
+}
+
+function expandCandidates(base: string): string[] {
+  const candidates = [base];
+  if (base.endsWith('.js')) candidates.push(`${base.slice(0, -3)}.ts`, `${base.slice(0, -3)}.tsx`);
+  candidates.push(`${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`);
+  return candidates;
+}
+
+/**
+ * Resolve an internal specifier to a scanned file path. Relative specifiers resolve against the
+ * importing file; `@/` uses the importing tree's root (`server/` for server files, `src/` for src
+ * files); `@shared/` is the repo-root `shared/` tree. External packages return null.
+ */
+function resolveInternalImport(fromPath: string, specifier: string, known: ReadonlySet<string>): string | null {
+  const bases: string[] = [];
+  if (specifier.startsWith('.')) {
+    bases.push(path.posix.normalize(path.posix.join(path.posix.dirname(fromPath), specifier)));
+  } else if (specifier.startsWith('@shared/')) {
+    bases.push(path.posix.normalize(`shared/${specifier.slice('@shared/'.length)}`));
+  } else if (specifier.startsWith('@/')) {
+    const root = fromPath.startsWith('server/') ? 'server' : fromPath.startsWith('src/') ? 'src' : null;
+    if (root === null) return null;
+    bases.push(path.posix.normalize(`${root}/${specifier.slice(2)}`));
+  } else {
+    return null;
+  }
+  for (const base of bases) {
+    for (const candidate of expandCandidates(base)) {
+      if (known.has(candidate)) return candidate;
+    }
+  }
+  return null;
+}
+
+/** Exported declarations (`class`/`function`/`interface`/`type`/`enum`/`const`) — the entity count. */
+export function countEntities(sourceFile: ts.SourceFile): number {
+  let count = 0;
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isClassDeclaration(node)
+      || ts.isFunctionDeclaration(node)
+      || ts.isInterfaceDeclaration(node)
+      || ts.isTypeAliasDeclaration(node)
+      || ts.isEnumDeclaration(node)
+      || ts.isVariableStatement(node)
+    ) {
+      const modifiers = ts.canHaveModifiers(node) ? ts.getModifiers(node) : undefined;
+      if (modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) {
+        count += ts.isVariableStatement(node) ? node.declarationList.declarations.length : 1;
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return count;
+}
+
+/**
+ * The pinned packages' readings. `directFiles` is the non-recursive count (the metric a
+ * `git mv` into a subdirectory can cheaply lower); `files`/`lines`/`entities`/`fanOut`/`fanIn`
+ * are recursive over the package subtree. `fanOut`/`fanIn` count import edges crossing the
+ * package boundary.
+ */
+export function measureGodPackages(
+  sources: readonly SourceFile[],
+  prefixes: readonly string[] = GOD_PACKAGE_PREFIXES,
+): GodPackages {
+  const known = new Set(sources.map((file) => file.path));
+  const parsed = sources.map((file) => ({ file, sourceFile: sourceFileFor(file), lines: lineCount(file.text) }));
+  const edges: Array<{ from: string; to: string }> = [];
+  for (const entry of parsed) {
+    for (const specifier of importSpecifiers(entry.sourceFile)) {
+      const to = resolveInternalImport(entry.file.path, specifier, known);
+      if (to !== null && to !== entry.file.path) edges.push({ from: entry.file.path, to });
+    }
+  }
+
+  const result: GodPackages = {};
+  for (const prefix of [...prefixes].sort()) {
+    const base = prefix.endsWith('/') ? prefix : `${prefix}/`;
+    const isUnder = (filePath: string): boolean => filePath.startsWith(base);
+    const under = parsed.filter((entry) => isUnder(entry.file.path));
+    result[prefix] = {
+      directFiles: sources.filter((file) => path.posix.dirname(file.path) === prefix).length,
+      files: under.length,
+      lines: under.reduce((sum, entry) => sum + entry.lines, 0),
+      entities: under.reduce((sum, entry) => sum + countEntities(entry.sourceFile), 0),
+      fanOut: edges.filter((edge) => isUnder(edge.from) && !isUnder(edge.to)).length,
+      fanIn: edges.filter((edge) => !isUnder(edge.from) && isUnder(edge.to)).length,
+    };
+  }
+  return result;
+}
+
+/**
+ * The god-package ratchet. A relocation that lowers `directFiles` but leaves BOTH recursive
+ * `lines` and `fanOut` at or above their pinned values is not a split — RED. A real split lowers
+ * recursive lines (the files left the package) and is green. Metric falls print a lowering hint.
+ */
+export function compareGodPackages(measured: GodPackages, pinned: GodPackages): Comparison {
+  const violations: string[] = [];
+  const notes: string[] = [];
+  for (const prefix of [...new Set([...Object.keys(pinned), ...Object.keys(measured)])].sort()) {
+    const was = pinned[prefix];
+    const now = measured[prefix];
+    if (was === undefined) {
+      if (now !== undefined && now.files > 0) {
+        violations.push(`ratchet: godPackages ${prefix} 基线外 files=${now.files} lines=${now.lines} — 新的 god-package 必须登记`);
+      }
+      continue;
+    }
+    if (now === undefined || now.files === 0) {
+      notes.push(`ratchet: godPackages ${prefix} ${was.files}→消失，可下调基线`);
+      continue;
+    }
+    if (now.directFiles < was.directFiles && now.lines >= was.lines && now.fanOut >= was.fanOut) {
+      violations.push(
+        `ratchet: godPackages ${prefix} directFiles ${was.directFiles}→${now.directFiles} 但 lines(${was.lines}→${now.lines})/fanOut(${was.fanOut}→${now.fanOut}) 未下降 — 只搬迁不算拆分`,
+      );
+    }
+    if (now.lines < was.lines) notes.push(`ratchet: godPackages ${prefix} lines ${was.lines}→${now.lines}，可下调基线`);
+  }
+  return { violations, notes };
+}
+
+// ---------------------------------------------------------------------------
+// Dimension 8 — duplicate groups from a COMMITTED snapshot (fail-closed)
+// ---------------------------------------------------------------------------
+
+function parseScopes(value: unknown): DuplicateScopes | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const scopes: DuplicateScopes = { server: 0, src: 0, shared: 0 };
+  for (const scope of ['server', 'src', 'shared'] as const) {
+    const count = (value as Record<string, unknown>)[scope];
+    if (typeof count !== 'number' || !Number.isInteger(count) || count < 0) return null;
+    scopes[scope] = count;
+  }
+  return scopes;
+}
+
+/**
+ * Read the committed duplicate snapshot. A missing/unreadable/malformed file is `not-evaluated`
+ * with a reason — NEVER silently zero, so an absent reading cannot masquerade as a clean one.
+ */
+export function readDuplicateSnapshot(snapshotPath: string = DUPLICATE_SNAPSHOT_PATH): DuplicateSnapshot {
+  if (!fs.existsSync(snapshotPath)) {
+    return { status: 'not-evaluated', reason: `snapshot missing: ${path.relative(REPO_ROOT, snapshotPath)}` };
+  }
+  try {
+    const raw: unknown = JSON.parse(fs.readFileSync(snapshotPath, 'utf8'));
+    if (typeof raw !== 'object' || raw === null) return { status: 'not-evaluated', reason: 'snapshot is not a JSON object' };
+    const record = raw as Record<string, unknown>;
+    const scopes = parseScopes(record.scopes);
+    if (scopes === null) return { status: 'not-evaluated', reason: 'snapshot.scopes must carry server/src/shared non-negative integers' };
+    const measuredAt = typeof record.measuredAt === 'string' ? record.measuredAt : 'unknown';
+    const source = typeof record.source === 'string' ? record.source : 'unspecified';
+    return { status: 'evaluated', measuredAt, source, scopes };
+  } catch (error) {
+    return { status: 'not-evaluated', reason: `snapshot unreadable: ${(error as Error).message}` };
+  }
+}
+
+/**
+ * The duplicate-group ratchet: `measured > baseline` reds, `measured < baseline` prints a
+ * lowering hint, and a `not-evaluated` snapshot is a VIOLATION (fail-closed) rather than a pass.
+ */
+export function compareDuplicateGroups(snapshot: DuplicateSnapshot, baseline: DuplicateBaseline): Comparison {
+  const violations: string[] = [];
+  const notes: string[] = [];
+  if (snapshot.status === 'not-evaluated') {
+    violations.push(`ratchet: duplicateGroups not-evaluated — ${snapshot.reason}（fail-closed，不得当作 0）`);
+    return { violations, notes };
+  }
+  for (const scope of ['server', 'src', 'shared'] as const) {
+    const was = baseline.scopes[scope];
+    const now = snapshot.scopes[scope];
+    if (now > was) violations.push(`ratchet: duplicateGroups ${scope} ${was}→${now} — 重复组数不得上升`);
+    else if (now < was) notes.push(`ratchet: duplicateGroups ${scope} ${was}→${now}，可下调基线`);
+  }
+  return { violations, notes };
+}
+
+// ---------------------------------------------------------------------------
 // The baseline and the comparison
 // ---------------------------------------------------------------------------
 
-/** A baseline document derived from a reading — this is what the write-baseline seam commits. */
-export function baselineFrom(readings: Readings, measuredAt: string): Baseline {
+/** Derive a duplicate baseline from a snapshot; an absent snapshot keeps the previous pin. */
+function duplicateBaselineFrom(snapshot: DuplicateSnapshot, measuredAt: string, previous?: DuplicateBaseline): DuplicateBaseline {
+  if (snapshot.status === 'evaluated') {
+    return { measuredAt: snapshot.measuredAt, source: snapshot.source, scopes: { ...snapshot.scopes } };
+  }
+  if (previous !== undefined) return { ...previous, measuredAt, source: `not-evaluated: ${snapshot.reason}` };
+  return { measuredAt, source: `not-evaluated: ${snapshot.reason}`, scopes: { server: 0, src: 0, shared: 0 } };
+}
+
+/** A baseline document derived from a source set — this is what the census seam commits. */
+export function baselineFrom(sources: readonly SourceFile[], measuredAt: string, options: BaselineOptions = {}): Baseline {
+  const readings = measure(sources);
+  const counts = lineCounts(sources);
+  const hookStateHeavy =
+    Object.keys(readings.hookStateHeavy).length > 0 ? readings.hookStateHeavy : (options.previousHookStateHeavy ?? {});
   return {
     measuredAt,
-    note: BASELINE_NOTE,
+    note: options.note ?? BASELINE_NOTE,
     oversizeFiles: { ...readings.oversizeFiles },
     moduleMutableState: { ...readings.moduleMutableState },
-    hookStateHeavy: { ...readings.hookStateHeavy },
+    hookStateHeavy,
     providerNameBranches: { ...readings.providerNameBranches },
     smallHelperCopies: totalHelperCopies(readings),
+    lineBudget: composeLineBudget(counts),
+    godPackages: measureGodPackages(sources),
+    duplicateGroups: duplicateBaselineFrom(readDuplicateSnapshot(), measuredAt),
   };
 }
 
-function readBaseline(): Baseline {
+function readNumberMap(record: Record<string, unknown>, key: string): Record<string, number> {
+  const value = record[key];
+  assert.ok(typeof value === 'object' && value !== null && !Array.isArray(value), `baseline.${key} must be an object`);
+  const out: Record<string, number> = {};
+  for (const [file, count] of Object.entries(value as Record<string, unknown>)) {
+    assert.ok(typeof count === 'number' && Number.isInteger(count) && count >= 0, `baseline.${key}.${file} must be a non-negative integer`);
+    out[file] = count;
+  }
+  return out;
+}
+
+function readGodPackages(record: Record<string, unknown>): GodPackages {
+  const value = record.godPackages;
+  assert.ok(typeof value === 'object' && value !== null && !Array.isArray(value), 'baseline.godPackages must be an object');
+  const out: GodPackages = {};
+  for (const [prefix, entry] of Object.entries(value as Record<string, unknown>)) {
+    assert.ok(typeof entry === 'object' && entry !== null, `baseline.godPackages.${prefix} must be an object`);
+    const reading = entry as Record<string, unknown>;
+    const number = (key: keyof GodPackageReading): number => {
+      const count = reading[key];
+      assert.ok(typeof count === 'number' && Number.isInteger(count) && count >= 0, `baseline.godPackages.${prefix}.${key} must be a non-negative integer`);
+      return count;
+    };
+    out[prefix] = {
+      directFiles: number('directFiles'),
+      files: number('files'),
+      lines: number('lines'),
+      entities: number('entities'),
+      fanOut: number('fanOut'),
+      fanIn: number('fanIn'),
+    };
+  }
+  return out;
+}
+
+function readLineBudget(record: Record<string, unknown>): LineBudgetBaseline {
+  const value = record.lineBudget;
+  assert.ok(typeof value === 'object' && value !== null && !Array.isArray(value), 'baseline.lineBudget must be an object');
+  const budget = value as Record<string, unknown>;
+  const integer = (key: string): number => {
+    const count = budget[key];
+    assert.ok(typeof count === 'number' && Number.isInteger(count) && count >= 0, `baseline.lineBudget.${key} must be a non-negative integer`);
+    return count;
+  };
+  const grandfathered = readNumberMap(budget, 'grandfathered');
+  const totalLines = integer('totalLines');
+  assert.equal(
+    totalLines,
+    Object.values(grandfathered).reduce((sum, lines) => sum + lines, 0),
+    'baseline.lineBudget.totalLines must equal the grandfathered sum',
+  );
+  return {
+    newFileLimit: integer('newFileLimit'),
+    burnDownPerRound: integer('burnDownPerRound'),
+    totalLines,
+    grandfathered,
+  };
+}
+
+function readDuplicateBaseline(record: Record<string, unknown>): DuplicateBaseline {
+  const value = record.duplicateGroups;
+  assert.ok(typeof value === 'object' && value !== null && !Array.isArray(value), 'baseline.duplicateGroups must be an object');
+  const duplicate = value as Record<string, unknown>;
+  const measuredAt = duplicate.measuredAt;
+  assert.ok(typeof measuredAt === 'string' && measuredAt.length > 0, 'baseline.duplicateGroups.measuredAt must be a string');
+  const source = duplicate.source;
+  assert.ok(typeof source === 'string' && source.length > 0, 'baseline.duplicateGroups.source must name where the snapshot came from');
+  const scopes = parseScopes(duplicate.scopes);
+  assert.ok(scopes !== null, 'baseline.duplicateGroups.scopes must carry server/src/shared non-negative integers');
+  return { measuredAt, source, scopes };
+}
+
+export function readBaseline(): Baseline {
   const raw: unknown = JSON.parse(fs.readFileSync(BASELINE_PATH, 'utf8'));
   assert.ok(typeof raw === 'object' && raw !== null, 'the baseline must be a JSON object');
   const record = raw as Record<string, unknown>;
-  const map = (key: string): Record<string, number> => {
-    const value = record[key];
-    assert.ok(typeof value === 'object' && value !== null && !Array.isArray(value), `baseline.${key} must be an object`);
-    const out: Record<string, number> = {};
-    for (const [file, count] of Object.entries(value as Record<string, unknown>)) {
-      assert.ok(typeof count === 'number' && Number.isInteger(count) && count >= 0, `baseline.${key}.${file} must be a non-negative integer`);
-      out[file] = count;
-    }
-    return out;
-  };
   const measuredAt = record.measuredAt;
   assert.ok(typeof measuredAt === 'string' && /^\d{4}-\d{2}-\d{2}/.test(measuredAt), 'baseline.measuredAt must carry a date');
   const note = record.note;
@@ -280,11 +777,14 @@ function readBaseline(): Baseline {
   return {
     measuredAt,
     note,
-    oversizeFiles: map('oversizeFiles'),
-    moduleMutableState: map('moduleMutableState'),
-    hookStateHeavy: map('hookStateHeavy'),
-    providerNameBranches: map('providerNameBranches'),
+    oversizeFiles: readNumberMap(record, 'oversizeFiles'),
+    moduleMutableState: readNumberMap(record, 'moduleMutableState'),
+    hookStateHeavy: readNumberMap(record, 'hookStateHeavy'),
+    providerNameBranches: readNumberMap(record, 'providerNameBranches'),
     smallHelperCopies: helperCopies,
+    lineBudget: readLineBudget(record),
+    godPackages: readGodPackages(record),
+    duplicateGroups: readDuplicateBaseline(record),
   };
 }
 
@@ -338,216 +838,306 @@ export function compare(readings: Readings, baseline: Baseline): Comparison {
   return { violations, notes };
 }
 
+/** Preserve every accumulated RECORDED CHANGE paragraph and append this instrument's paragraph once. */
+export function composeBaselineNote(previousNote?: string): string {
+  const base = previousNote !== undefined && previousNote.trim() !== '' ? previousNote : BASELINE_NOTE;
+  if (base.includes('gap-architecture-ratchet-instrument-repair')) return base;
+  return `${base}${INSTRUMENT_RECORDED_CHANGE}`;
+}
+
 // ---------------------------------------------------------------------------
 // Baseline regeneration seam (the SAME reading, never a second scanner)
 // ---------------------------------------------------------------------------
 
 if (process.env.ARCHITECTURE_RATCHET_WRITE_BASELINE === '1') {
-  const readings = measure(collectSources());
+  const sources = collectSources();
   const measuredAt = new Date().toISOString().slice(0, 10);
-  fs.writeFileSync(BASELINE_PATH, `${JSON.stringify(baselineFrom(readings, measuredAt), null, 2)}\n`);
-  console.log(
-    `[architecture-ratchet] wrote ${path.relative(REPO_ROOT, BASELINE_PATH)} from the committed reading ` +
-      `(oversize=${Object.keys(readings.oversizeFiles).length} mutable=${Object.keys(readings.moduleMutableState).length} ` +
-      `hooks=${Object.keys(readings.hookStateHeavy).length} providers=${Object.keys(readings.providerNameBranches).length} ` +
-      `helpers=${totalHelperCopies(readings)})`,
-  );
+  const previous = fs.existsSync(BASELINE_PATH) ? (JSON.parse(fs.readFileSync(BASELINE_PATH, 'utf8')) as Record<string, unknown>) : {};
+  const previousNote = typeof previous.note === 'string' ? previous.note : undefined;
+  const previousHookStateHeavy = typeof previous.hookStateHeavy === 'object' && previous.hookStateHeavy !== null
+    ? (previous.hookStateHeavy as Record<string, number>)
+    : undefined;
+  const next = baselineFrom(sources, measuredAt, { note: composeBaselineNote(previousNote), previousHookStateHeavy });
+  const previousBudget = previous.lineBudget as LineBudgetBaseline | undefined;
+  const burnDown = previousBudget === undefined
+    ? { violations: [] as string[] }
+    : compareLineBudget(lineCounts(sources), previousBudget, { enforceBurnDown: true });
+  if (burnDown.violations.length > 0) {
+    console.error(`[architecture-ratchet] refusing to re-record: ${burnDown.violations.join(' | ')}`);
+    process.exitCode = 1;
+  } else {
+    fs.writeFileSync(BASELINE_PATH, `${JSON.stringify(next, null, 2)}\n`);
+    console.log(
+      `[architecture-ratchet] wrote ${path.relative(REPO_ROOT, BASELINE_PATH)} from the committed reading ` +
+        `(oversize=${Object.keys(next.oversizeFiles).length} mutable=${Object.keys(next.moduleMutableState).length} ` +
+        `hooks=${Object.keys(next.hookStateHeavy).length} providers=${Object.keys(next.providerNameBranches).length} ` +
+        `helpers=${next.smallHelperCopies} lineBudget=${next.lineBudget.totalLines} godPackages=${Object.keys(next.godPackages).length} ` +
+        `duplicates=${next.duplicateGroups.scopes.server}/${next.duplicateGroups.scopes.src}/${next.duplicateGroups.scopes.shared})`,
+    );
+  }
 }
+
+// ---------------------------------------------------------------------------
+// The test registrations only run when THIS file is the runner entry. The
+// instrument-repair criterion imports the scanner functions from here; without
+// this guard every import would register these tests a second time.
+// ---------------------------------------------------------------------------
+
+const IS_TEST_ENTRY = (() => {
+  const entry = process.argv[1];
+  if (entry === undefined) return true;
+  try {
+    return path.resolve(entry) === path.resolve(fileURLToPath(import.meta.url));
+  } catch {
+    return true;
+  }
+})();
 
 // ---------------------------------------------------------------------------
 // AC1 — the five dimension totals, then the ratchet
 // ---------------------------------------------------------------------------
 
-test('(AC1) the five dimensions are measured on the real tree and the committed ratchet holds', () => {
-  const readings = measure(collectSources());
-  console.log(`[architecture-ratchet] oversizeFiles files=${Object.keys(readings.oversizeFiles).length} totalLines=${Object.values(readings.oversizeFiles).reduce((a, b) => a + b, 0)}`);
-  console.log(`[architecture-ratchet] moduleMutableState files=${Object.keys(readings.moduleMutableState).length} total=${Object.values(readings.moduleMutableState).reduce((a, b) => a + b, 0)}`);
-  console.log(`[architecture-ratchet] hookStateHeavy files=${Object.keys(readings.hookStateHeavy).length} totalCalls=${Object.values(readings.hookStateHeavy).reduce((a, b) => a + b, 0)}`);
-  console.log(`[architecture-ratchet] providerNameBranches files=${Object.keys(readings.providerNameBranches).length} total=${Object.values(readings.providerNameBranches).reduce((a, b) => a + b, 0)}`);
-  console.log(`[architecture-ratchet] smallHelperCopies total=${totalHelperCopies(readings)}`);
+if (IS_TEST_ENTRY) {
+  test('(AC1) the five dimensions are measured on the real tree and the committed ratchet holds', () => {
+    const ids = providerIds();
+    const readings = measure(collectSources(), ids);
+    console.log(`[architecture-ratchet] providerIds=${ids.join(',')}`);
+    console.log(`[architecture-ratchet] oversizeFiles files=${Object.keys(readings.oversizeFiles).length} totalLines=${Object.values(readings.oversizeFiles).reduce((a, b) => a + b, 0)}`);
+    console.log(`[architecture-ratchet] moduleMutableState files=${Object.keys(readings.moduleMutableState).length} total=${Object.values(readings.moduleMutableState).reduce((a, b) => a + b, 0)}`);
+    console.log(`[architecture-ratchet] hookStateHeavy files=${Object.keys(readings.hookStateHeavy).length} totalCalls=${Object.values(readings.hookStateHeavy).reduce((a, b) => a + b, 0)}`);
+    console.log(`[architecture-ratchet] providerNameBranches files=${Object.keys(readings.providerNameBranches).length} total=${Object.values(readings.providerNameBranches).reduce((a, b) => a + b, 0)}`);
+    console.log(`[architecture-ratchet] smallHelperCopies total=${totalHelperCopies(readings)}`);
 
-  const baseline = readBaseline();
-  const { violations, notes } = compare(readings, baseline);
-  for (const note of notes) console.log(note);
-  for (const violation of violations) console.log(violation);
-  assert.deepEqual(violations, [], violations.join('\n'));
-});
+    const baseline = readBaseline();
+    const { violations, notes } = compare(readings, baseline);
+    for (const note of notes) console.log(note);
+    for (const violation of violations) console.log(violation);
+    assert.deepEqual(violations, [], violations.join('\n'));
+  });
 
-// ---------------------------------------------------------------------------
-// AC2 — the committed baseline has the shape the criterion (and the AC's node -e) reads
-// ---------------------------------------------------------------------------
+  // -------------------------------------------------------------------------
+  // AC2 — the committed baseline has the shape the criterion (and the AC's node -e) reads
+  // -------------------------------------------------------------------------
 
-test('(AC2) the baseline holds all four per-file maps non-empty and an integer helper total', () => {
-  const baseline = readBaseline();
-  for (const key of ['oversizeFiles', 'moduleMutableState', 'hookStateHeavy', 'providerNameBranches'] as const) {
-    const size = Object.keys(baseline[key]).length;
-    console.log(`[architecture-ratchet] baseline.${key}=${size}`);
-    assert.ok(size > 0, `baseline.${key} must be a non-empty object`);
-  }
-  console.log(`[architecture-ratchet] baseline.smallHelperCopies=${baseline.smallHelperCopies}`);
-  assert.ok(Number.isInteger(baseline.smallHelperCopies), 'baseline.smallHelperCopies must be an integer');
-  assert.equal(baseline.measuredAt.length >= 10, true, 'baseline.measuredAt must carry a date');
-  assert.match(baseline.note, /RECORDED CHANGE/, 'baseline.note must document the raise procedure in the AC-394 RECORDED CHANGE format');
-  assert.match(baseline.note, /只允许下降|only FALL/i, 'baseline.note must say the ratchet only falls');
-});
+  test('(AC2) the baseline holds all four per-file maps non-empty and an integer helper total', () => {
+    const baseline = readBaseline();
+    for (const key of ['oversizeFiles', 'moduleMutableState', 'hookStateHeavy', 'providerNameBranches'] as const) {
+      const size = Object.keys(baseline[key]).length;
+      console.log(`[architecture-ratchet] baseline.${key}=${size}`);
+      assert.ok(size > 0, `baseline.${key} must be a non-empty object`);
+    }
+    console.log(`[architecture-ratchet] baseline.smallHelperCopies=${baseline.smallHelperCopies}`);
+    assert.ok(Number.isInteger(baseline.smallHelperCopies), 'baseline.smallHelperCopies must be an integer');
+    assert.equal(baseline.measuredAt.length >= 10, true, 'baseline.measuredAt must carry a date');
+    assert.match(baseline.note, /RECORDED CHANGE/, 'baseline.note must document the raise procedure in the AC-394 RECORDED CHANGE format');
+    assert.match(baseline.note, /只允许下降|only FALL/i, 'baseline.note must say the ratchet only falls');
+  });
 
-// ---------------------------------------------------------------------------
-// AC3 — each of the five dimensions reds on a one-unit in-memory mutation
-// ---------------------------------------------------------------------------
+  // -------------------------------------------------------------------------
+  // AC3 — each of the five dimensions reds on a one-unit in-memory mutation
+  // -------------------------------------------------------------------------
 
-function cloneReadings(readings: Readings): Readings {
-  return {
-    oversizeFiles: { ...readings.oversizeFiles },
-    moduleMutableState: { ...readings.moduleMutableState },
-    hookStateHeavy: { ...readings.hookStateHeavy },
-    providerNameBranches: { ...readings.providerNameBranches },
-    smallHelperCopies: { ...readings.smallHelperCopies },
-  };
-}
-
-function firstKey(map: Record<string, number>): string {
-  const [key] = Object.keys(map).sort();
-  assert.ok(key, 'the baseline dimension must not be empty');
-  return key;
-}
-
-function assertRed(baseline: Baseline, mutated: Readings, dimensionName: string, file: string): void {
-  const { violations } = compare(mutated, baseline);
-  console.log(`(AC3) ${dimensionName} red: ${violations.join(' | ')}`);
-  assert.ok(violations.length > 0, `${dimensionName}: the mutated reading must red`);
-  assert.ok(
-    violations.some((violation) => violation.includes(dimensionName) && violation.includes(file)),
-    `${dimensionName}: the red message must name the dimension and ${file} — got ${violations.join(' | ')}`,
-  );
-}
-
-test('(AC3) each of the five dimensions reds on a +1 in-memory mutation, naming the dimension and file', () => {
-  const baseline = readBaseline();
-  const readings = measure(collectSources());
-  const probe = 'server/modules/quay/__ratchet-probe.ts';
-
-  // 1. one module-level `let` in a file outside the baseline
-  const mutable = cloneReadings(readings);
-  mutable.moduleMutableState[probe] = 1;
-  assertRed(baseline, mutable, 'moduleMutableState', probe);
-
-  // 2. one extra line on a file already in the oversize baseline
-  const oversizeFile = firstKey(baseline.oversizeFiles);
-  const bigger = cloneReadings(readings);
-  bigger.oversizeFiles[oversizeFile] = baseline.oversizeFiles[oversizeFile] + 1;
-  assertRed(baseline, bigger, 'oversizeFiles', oversizeFile);
-
-  // 3. one provider-name branch in a file outside the baseline
-  const providers = cloneReadings(readings);
-  providers.providerNameBranches[probe] = 1;
-  assertRed(baseline, providers, 'providerNameBranches', probe);
-
-  // 4. a src file outside the baseline reaching the hook threshold
-  const heavyFile = 'src/modules/quay/__ratchet-probe.tsx';
-  const hooks = cloneReadings(readings);
-  hooks.hookStateHeavy[heavyFile] = HOOK_HEAVY_THRESHOLD;
-  assertRed(baseline, hooks, 'hookStateHeavy', heavyFile);
-
-  // 5. one more `isRecord` declaration than the committed total
-  const helpers = cloneReadings(readings);
-  const shortfall = baseline.smallHelperCopies - totalHelperCopies(readings);
-  helpers.smallHelperCopies[probe] = Math.max(1, shortfall + 1);
-  assertRed(baseline, helpers, 'smallHelperCopies', probe);
-});
-
-// ---------------------------------------------------------------------------
-// AC4 — a reading below the baseline stays green and prints the lowering hint
-// ---------------------------------------------------------------------------
-
-test('(AC4) a reading below the baseline is green and prints 可下调基线', () => {
-  const readings = measure(collectSources());
-  const baseline = readBaseline();
-  const lowered: Baseline = {
-    ...baseline,
-    oversizeFiles: { ...baseline.oversizeFiles },
-    moduleMutableState: { ...baseline.moduleMutableState },
-    hookStateHeavy: { ...baseline.hookStateHeavy },
-    providerNameBranches: { ...baseline.providerNameBranches },
-    smallHelperCopies: baseline.smallHelperCopies + 1,
-  };
-  const oversizeFile = firstKey(lowered.oversizeFiles);
-  lowered.oversizeFiles[oversizeFile] = lowered.oversizeFiles[oversizeFile] + 5;
-  const mutableFile = firstKey(lowered.moduleMutableState);
-  lowered.moduleMutableState[mutableFile] = lowered.moduleMutableState[mutableFile] + 1;
-
-  const { violations, notes } = compare(readings, lowered);
-  for (const note of notes) console.log(note);
-  assert.deepEqual(violations, [], 'a reading below the baseline must stay green');
-  assert.ok(notes.some((note) => note.includes('可下调基线')), 'a fallen reading must print the lowering hint');
-  assert.ok(notes.some((note) => note.includes('oversizeFiles') && note.includes(oversizeFile)), 'the hint must name the fallen dimension and file');
-});
-
-// ---------------------------------------------------------------------------
-// AC5 — the scan set includes root `shared/` and excludes tests/probes/deps
-// ---------------------------------------------------------------------------
-
-test('(AC5) the scan set prunes tests/node_modules/dist/declarations/falsify probes and includes root shared/', () => {
-  const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-ratchet-scan-'));
-  try {
-    const write = (relative: string, text = ''): void => {
-      const absolute = path.join(fixtureRoot, relative);
-      fs.mkdirSync(path.dirname(absolute), { recursive: true });
-      fs.writeFileSync(absolute, text);
+  function cloneReadings(readings: Readings): Readings {
+    return {
+      oversizeFiles: { ...readings.oversizeFiles },
+      moduleMutableState: { ...readings.moduleMutableState },
+      hookStateHeavy: { ...readings.hookStateHeavy },
+      providerNameBranches: { ...readings.providerNameBranches },
+      smallHelperCopies: { ...readings.smallHelperCopies },
     };
-    write('server/keep/a.ts', 'let x = 0;\n');
-    write('server/tests/b.ts');
-    write('server/keep/b.test.ts');
-    write('server/keep/b.spec.tsx');
-    write('server/keep/c.d.ts');
-    write('server/keep/__criterion-falsify-x.ts');
-    write('server/node_modules/dep/index.ts');
-    write('server/dist/out.ts');
-    write('src/keep/e.tsx');
-    write('shared/keep/f.ts');
-    write('other/ignored.ts');
-
-    const collected = collectSources(fixtureRoot).map((file) => file.path);
-    console.log(`(AC5) synthetic scan=${JSON.stringify(collected)}`);
-    assert.deepEqual(collected, ['server/keep/a.ts', 'shared/keep/f.ts', 'src/keep/e.tsx']);
-  } finally {
-    fs.rmSync(fixtureRoot, { recursive: true, force: true });
   }
 
-  const real = collectSources().map((file) => file.path);
-  assert.ok(real.includes('shared/asr/asrRegistry.ts'), 'the repo-root shared/ tree must be in the scan set');
-  assert.ok(real.some((file) => file.startsWith('server/')), 'server/ must be in the scan set');
-  assert.ok(real.some((file) => file.startsWith('src/')), 'src/ must be in the scan set');
-  for (const file of real) {
-    const segments = file.split('/');
-    assert.ok(!segments.includes('tests'), `a tests/ directory leaked into the scan set: ${file}`);
-    assert.ok(!segments.includes('node_modules'), `node_modules leaked into the scan set: ${file}`);
-    assert.ok(!segments.includes('dist'), `dist/ leaked into the scan set: ${file}`);
-    assert.ok(!file.includes('.test.') && !file.includes('.spec.') && !file.endsWith('.d.ts'), `a test/declaration file leaked into the scan set: ${file}`);
-    assert.ok(!segments[segments.length - 1].startsWith('__criterion-falsify-'), `a falsify probe leaked into the scan set: ${file}`);
+  function firstKey(map: Record<string, number>): string {
+    const [key] = Object.keys(map).sort();
+    assert.ok(key, 'the baseline dimension must not be empty');
+    return key;
   }
-  console.log(`(AC5) real scan files=${real.length}`);
-});
 
-// ---------------------------------------------------------------------------
-// Duplicates — printed only, never asserted (see the file header)
-// ---------------------------------------------------------------------------
+  function assertRed(baseline: Baseline, mutated: Readings, dimensionName: string, file: string): void {
+    const { violations } = compare(mutated, baseline);
+    console.log(`(AC3) ${dimensionName} red: ${violations.join(' | ')}`);
+    assert.ok(violations.length > 0, `${dimensionName}: the mutated reading must red`);
+    assert.ok(
+      violations.some((violation) => violation.includes(dimensionName) && violation.includes(file)),
+      `${dimensionName}: the red message must name the dimension and ${file} — got ${violations.join(' | ')}`,
+    );
+  }
 
-test('(duplicates) the archguard duplicate report, when readable, is printed but not asserted', () => {
-  const duplicates = path.join(REPO_ROOT, '.archguard/query/duplicates/index.json');
-  if (!fs.existsSync(duplicates)) {
-    console.log('[architecture-ratchet] duplicates report absent (.archguard is excluded from task worktrees) — skipped');
-    return;
-  }
-  const raw: unknown = JSON.parse(fs.readFileSync(duplicates, 'utf8'));
-  assert.ok(typeof raw === 'object' && raw !== null, 'the duplicates index must be a JSON object');
-  const record = raw as Record<string, unknown>;
-  const scopes = record.scopes;
-  if (typeof scopes !== 'object' || scopes === null) {
-    console.log('[architecture-ratchet] duplicates report has no scopes object — nothing to print');
-    return;
-  }
-  for (const [scope, value] of Object.entries(scopes as Record<string, unknown>)) {
-    const totalGroups = typeof value === 'object' && value !== null ? (value as Record<string, unknown>).totalGroups : undefined;
-    console.log(`[architecture-ratchet] duplicates scope=${scope} totalGroups=${String(totalGroups)}`);
-  }
-});
+  test('(AC3) each of the five dimensions reds on a +1 in-memory mutation, naming the dimension and file', () => {
+    const baseline = readBaseline();
+    const readings = measure(collectSources());
+    const probe = 'server/modules/quay/__ratchet-probe.ts';
+
+    // 1. one module-level `let` in a file outside the baseline
+    const mutable = cloneReadings(readings);
+    mutable.moduleMutableState[probe] = 1;
+    assertRed(baseline, mutable, 'moduleMutableState', probe);
+
+    // 2. one extra line on a file already in the oversize baseline
+    const oversizeFile = firstKey(baseline.oversizeFiles);
+    const bigger = cloneReadings(readings);
+    bigger.oversizeFiles[oversizeFile] = baseline.oversizeFiles[oversizeFile] + 1;
+    assertRed(baseline, bigger, 'oversizeFiles', oversizeFile);
+
+    // 3. one provider-name branch in a file outside the baseline
+    const providers = cloneReadings(readings);
+    providers.providerNameBranches[probe] = 1;
+    assertRed(baseline, providers, 'providerNameBranches', probe);
+
+    // 4. a src file outside the baseline reaching the hook threshold
+    const heavyFile = 'src/modules/quay/__ratchet-probe.tsx';
+    const hooks = cloneReadings(readings);
+    hooks.hookStateHeavy[heavyFile] = HOOK_HEAVY_THRESHOLD;
+    assertRed(baseline, hooks, 'hookStateHeavy', heavyFile);
+
+    // 5. one more `isRecord` declaration than the committed total
+    const helpers = cloneReadings(readings);
+    const shortfall = baseline.smallHelperCopies - totalHelperCopies(readings);
+    helpers.smallHelperCopies[probe] = Math.max(1, shortfall + 1);
+    assertRed(baseline, helpers, 'smallHelperCopies', probe);
+  });
+
+  // -------------------------------------------------------------------------
+  // AC4 — a reading below the baseline stays green and prints the lowering hint
+  // -------------------------------------------------------------------------
+
+  test('(AC4) a reading below the baseline is green and prints 可下调基线', () => {
+    const readings = measure(collectSources());
+    const baseline = readBaseline();
+    const lowered: Baseline = {
+      ...baseline,
+      oversizeFiles: { ...baseline.oversizeFiles },
+      moduleMutableState: { ...baseline.moduleMutableState },
+      hookStateHeavy: { ...baseline.hookStateHeavy },
+      providerNameBranches: { ...baseline.providerNameBranches },
+      smallHelperCopies: baseline.smallHelperCopies + 1,
+    };
+    const oversizeFile = firstKey(lowered.oversizeFiles);
+    lowered.oversizeFiles[oversizeFile] = lowered.oversizeFiles[oversizeFile] + 5;
+    const mutableFile = firstKey(lowered.moduleMutableState);
+    lowered.moduleMutableState[mutableFile] = lowered.moduleMutableState[mutableFile] + 1;
+
+    const { violations, notes } = compare(readings, lowered);
+    for (const note of notes) console.log(note);
+    assert.deepEqual(violations, [], 'a reading below the baseline must stay green');
+    assert.ok(notes.some((note) => note.includes('可下调基线')), 'a fallen reading must print the lowering hint');
+    assert.ok(notes.some((note) => note.includes('oversizeFiles') && note.includes(oversizeFile)), 'the hint must name the fallen dimension and file');
+  });
+
+  // -------------------------------------------------------------------------
+  // AC5 — the scan set includes root `shared/` and excludes tests/probes/deps
+  // -------------------------------------------------------------------------
+
+  test('(AC5) the scan set prunes tests/node_modules/dist/declarations/falsify probes and includes root shared/', () => {
+    const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-ratchet-scan-'));
+    try {
+      const write = (relative: string, text = ''): void => {
+        const absolute = path.join(fixtureRoot, relative);
+        fs.mkdirSync(path.dirname(absolute), { recursive: true });
+        fs.writeFileSync(absolute, text);
+      };
+      write('server/keep/a.ts', 'let x = 0;\n');
+      write('server/tests/b.ts');
+      write('server/keep/b.test.ts');
+      write('server/keep/b.spec.tsx');
+      write('server/keep/c.d.ts');
+      write('server/keep/__criterion-falsify-x.ts');
+      write('server/node_modules/dep/index.ts');
+      write('server/dist/out.ts');
+      write('src/keep/e.tsx');
+      write('shared/keep/f.ts');
+      write('other/ignored.ts');
+
+      const collected = collectSources(fixtureRoot).map((file) => file.path);
+      console.log(`(AC5) synthetic scan=${JSON.stringify(collected)}`);
+      assert.deepEqual(collected, ['server/keep/a.ts', 'shared/keep/f.ts', 'src/keep/e.tsx']);
+    } finally {
+      fs.rmSync(fixtureRoot, { recursive: true, force: true });
+    }
+
+    const real = collectSources().map((file) => file.path);
+    assert.ok(real.includes('shared/asr/asrRegistry.ts'), 'the repo-root shared/ tree must be in the scan set');
+    assert.ok(real.some((file) => file.startsWith('server/')), 'server/ must be in the scan set');
+    assert.ok(real.some((file) => file.startsWith('src/')), 'src/ must be in the scan set');
+    for (const file of real) {
+      const segments = file.split('/');
+      assert.ok(!segments.includes('tests'), `a tests/ directory leaked into the scan set: ${file}`);
+      assert.ok(!segments.includes('node_modules'), `node_modules leaked into the scan set: ${file}`);
+      assert.ok(!segments.includes('dist'), `dist/ leaked into the scan set: ${file}`);
+      assert.ok(!file.includes('.test.') && !file.includes('.spec.') && !file.endsWith('.d.ts'), `a test/declaration file leaked into the scan set: ${file}`);
+      assert.ok(!segments[segments.length - 1].startsWith('__criterion-falsify-'), `a falsify probe leaked into the scan set: ${file}`);
+    }
+    console.log(`(AC5) real scan files=${real.length}`);
+  });
+
+  // -------------------------------------------------------------------------
+  // Instrument dimensions on the REAL tree
+  // -------------------------------------------------------------------------
+
+  test('(instrument-lineBudget) the 260-line new-file ceiling and the total burn-down hold on the real tree', () => {
+    const baseline = readBaseline();
+    const counts = lineCounts(collectSources());
+    const result = compareLineBudget(counts, baseline.lineBudget);
+    for (const note of result.notes) console.log(note);
+    for (const violation of result.violations) console.log(violation);
+    console.log(
+      `[architecture-ratchet] lineBudget total=${result.totalLines} pinned=${baseline.lineBudget.totalLines} ` +
+        `newFileLimit=${baseline.lineBudget.newFileLimit} burnDownPerRound=${baseline.lineBudget.burnDownPerRound} ` +
+        `grandfathered=${Object.keys(baseline.lineBudget.grandfathered).length}`,
+    );
+    assert.deepEqual(result.violations, [], result.violations.join('\n'));
+  });
+
+  test('(instrument-godPackages) the top-10 god-package pins hold on the real tree', () => {
+    const baseline = readBaseline();
+    const measured = measureGodPackages(collectSources());
+    const { violations, notes } = compareGodPackages(measured, baseline.godPackages);
+    for (const prefix of Object.keys(baseline.godPackages).sort()) {
+      const reading = measured[prefix] ?? { directFiles: 0, files: 0, lines: 0, entities: 0, fanOut: 0, fanIn: 0 };
+      console.log(
+        `[architecture-ratchet] godPackages ${prefix} direct=${reading.directFiles} files=${reading.files} ` +
+          `lines=${reading.lines} entities=${reading.entities} fanOut=${reading.fanOut} fanIn=${reading.fanIn}`,
+      );
+    }
+    for (const note of notes) console.log(note);
+    for (const violation of violations) console.log(violation);
+    assert.deepEqual(violations, [], violations.join('\n'));
+  });
+
+  test('(instrument-duplicates) the committed duplicate snapshot is evaluated and the scopes hold', () => {
+    const baseline = readBaseline();
+    const snapshot = readDuplicateSnapshot();
+    console.log(
+      `[architecture-ratchet] duplicates status=${snapshot.status} ` +
+        `${snapshot.status === 'evaluated' ? `server=${snapshot.scopes.server} src=${snapshot.scopes.src} shared=${snapshot.scopes.shared}` : `reason=${snapshot.reason}`}`,
+    );
+    const { violations, notes } = compareDuplicateGroups(snapshot, baseline.duplicateGroups);
+    for (const note of notes) console.log(note);
+    for (const violation of violations) console.log(violation);
+    assert.deepEqual(violations, [], violations.join('\n'));
+  });
+
+  // -------------------------------------------------------------------------
+  // Legacy duplicate report — printed only (kept for the graph by hand)
+  // -------------------------------------------------------------------------
+
+  test('(duplicates) the archguard duplicate report, when readable, is printed but not asserted', () => {
+    const duplicates = path.join(REPO_ROOT, '.archguard/query/duplicates/index.json');
+    if (!fs.existsSync(duplicates)) {
+      console.log('[architecture-ratchet] duplicates report absent (.archguard is excluded from task worktrees) — skipped');
+      return;
+    }
+    const raw: unknown = JSON.parse(fs.readFileSync(duplicates, 'utf8'));
+    assert.ok(typeof raw === 'object' && raw !== null, 'the duplicates index must be a JSON object');
+    const record = raw as Record<string, unknown>;
+    const scopes = record.scopes;
+    if (typeof scopes !== 'object' || scopes === null) {
+      console.log('[architecture-ratchet] duplicates report has no scopes object — nothing to print');
+      return;
+    }
+    for (const [scope, value] of Object.entries(scopes as Record<string, unknown>)) {
+      const totalGroups = typeof value === 'object' && value !== null ? (value as Record<string, unknown>).totalGroups : undefined;
+      console.log(`[architecture-ratchet] duplicates scope=${scope} totalGroups=${String(totalGroups)}`);
+    }
+  });
+}
