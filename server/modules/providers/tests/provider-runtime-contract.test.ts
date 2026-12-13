@@ -76,8 +76,16 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * are new behaviour asserts for this provider, not a copied provider file, so
  * the merged corpus grew by a net 151 lines. The only-shrinks rule still binds
  * the corpus going forward.
+ *
+ * RECORDED CHANGE (2026-12-13, gap-temporary-projects-cleanup-center):
+ * re-pinned 98,643 → 98,882. The cleanup task added three real behaviour test
+ * files to this directory — `session-synchronizer-exclusions.test.ts`,
+ * `bulk-session-maintenance.test.ts` and `provider-env-isolation.test.ts` —
+ * plus the `ephemeralKind` shape arm in `sessions.service.test.ts`. Those are
+ * new asserts for this task's sync-exclusion / bulk-maintenance / env-isolation
+ * behaviour, not copied provider files; the only-shrinks rule still binds.
  */
-const PROVIDER_TEST_LOC_BUDGET = 98_643;
+const PROVIDER_TEST_LOC_BUDGET = 98_882;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',

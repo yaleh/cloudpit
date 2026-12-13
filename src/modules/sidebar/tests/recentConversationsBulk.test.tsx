@@ -5,13 +5,14 @@ import type { TFunction } from 'i18next';
 import React from 'react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
+import type * as SharedApiModule from '@/shared/api';
 import type { RecentConversationListItem, SessionRowActions } from '@/shared/types';
 
 const createSessionSelection = vi.fn();
 const bulkSessions = vi.fn();
 
 vi.mock('@/shared/api', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/shared/api')>();
+  const actual = await importOriginal<typeof SharedApiModule>();
   return {
     ...actual,
     api: { ...actual.api, createSessionSelection, bulkSessions },
