@@ -108,7 +108,7 @@ owner-out 非 i18n 清单：**空**（无文件，接缝类型不适用）⇒ �
 
 ### AC5（通过）— 只读边界
 
-本任务在 worktree 内未改任何代码 / i18n；`git diff --name-only` 只含 `tasks/gap-architecture-empty-state-change-budget.md`（任务文件经 `task_write` 落盘，无代码改动）。anti-drift Touches 检查：`ANTI-DRIFT OK`（读数见下方「退出前检查（worktree）」）。
+本任务在 worktree 内未改任何代码 / i18n；唯一内容变化是任务文件本身（经 `task_write` 落盘），最终内容与 develop 的 ABI 版本逐字相同。anti-drift Touches 检查：`ANTI-DRIFT OK`（读数见下方「退出前检查（worktree）」）。
 
 ### AC6（通过）— 失败路径记录
 
@@ -122,10 +122,11 @@ follow-up 建议（二选一，另立任务）：
 
 ### 退出前检查（worktree）
 
-- `task_write` 提交 `ece1590aa` 落在 root 检出的 `author` 分支（develop 已前进到 `cfed88cb1`，无法 ff 传播）；worktree 用同内容提交 `f368f31be` 同步，任务体以 `task_get` 读回为准。
-- `git -C <wt> merge --no-edit develop` → clean（merge commit `98f1f4859`）。
-- `git diff --name-only develop...HEAD` → `tasks/gap-architecture-empty-state-change-budget.md`（1 文件，无代码 / i18n）。
-- `anti-drift-touches-check.js --task gap-architecture-empty-state-change-budget --worktree <wt> --merge-target develop` → `ANTI-DRIFT OK: task gap-architecture-empty-state-change-budget — 1 actual file(s), all within declared Touches (1 glob(s))`，exit 0。
+- `task_write` 是 branch-aware 的 store 写入：root 检出的 `author` 分支随后与 `develop` 同步（最终 develop tip = `d2f8bfa10`），任务体以 `task_get` 读回为准。
+- `git -C <wt> merge --no-edit develop` → 任务文件冲突（worktree 的同步提交 `f368f31be` vs develop 的 ABI 版本）；按 ABI 版本解决（`git checkout --theirs`，与 `git show develop:tasks/gap-architecture-empty-state-change-budget.md` 逐字相同），merge commit `9361917de`。
+- 最终 `git diff --name-only develop...HEAD` → **0 文件**（worktree 内容已与 develop 的 ABI 任务体一致；本任务无代码 / i18n 改动）。
+- `anti-drift-touches-check.js --task gap-architecture-empty-state-change-budget --worktree <wt> --merge-target develop` → `ANTI-DRIFT OK: task gap-architecture-empty-state-change-budget — 0 actual file(s), all within declared Touches (1 glob(s))`，exit 0。
+- 中间读数（如实记录）：第一次 `task_write` 后、develop 尚未带上任务体时，`git diff develop...HEAD` = 1 文件、anti-drift = `1 actual file(s)`；与最终 0 文件的差异只来自 ABI 任务体已在 develop 落地，不是代码改动。
 
 **ADR-007**：
 
