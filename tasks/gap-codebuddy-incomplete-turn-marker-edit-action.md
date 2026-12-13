@@ -50,6 +50,7 @@ CodeBuddy 的中断不是“未配对的 tool_use”，而是一条持久的 ass
 - server/modules/providers/list/codebuddy/sessions/codebuddy-sessions.ts
 - server/modules/providers/tests/codebuddy-read-facets.test.ts
 - server/modules/providers/tests/codebuddy-edit-rewind.test.ts
+- server/modules/providers/tests/provider-runtime-contract.test.ts
 - server/shared/types/provider-launch.ts
 - src/shared/types/chatMessages.ts
 - src/modules/chat-session/utils/session/turnInterruptedRows.ts
