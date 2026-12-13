@@ -1,7 +1,7 @@
 ---
 id: gap-test-architecture-measurement-scope
 title: P2 测试架构单独度量：1050 个单测 + 108 个 e2e spec 独立 archguard scope，不与生产图混合
-status: ready
+status: done
 labels:
   - gap
   - P2
