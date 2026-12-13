@@ -1,7 +1,7 @@
 ---
 id: gap-server-bootstrap-import-elision
 title: Restore the server bootstrap evaluation order elided by tsc
-status: todo
+status: ready
 labels:
   - gap
   - defect
