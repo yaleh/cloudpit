@@ -2,7 +2,7 @@
 id: gap-ac135-alias-compiled-extension-single-rule
 title: AC-135 判据回归：纯 node 探针/夹具的别名解析不重写显式 .js 扩展，@/shared/utils/index.js
   解析失败，探针与 falsification 套件同时红
-status: ready
+status: done
 labels:
   - gap
   - defect
