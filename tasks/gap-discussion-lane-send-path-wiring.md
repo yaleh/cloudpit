@@ -1,7 +1,7 @@
 ---
 id: gap-discussion-lane-send-path-wiring
 title: 讨论 lane 发送接线：讨论 app id 经 startOrResume 每轮过只读策略后 dispatch，发送成功且写工具被服务端拒绝
-status: todo
+status: ready
 labels:
   - gap
 parent: null
