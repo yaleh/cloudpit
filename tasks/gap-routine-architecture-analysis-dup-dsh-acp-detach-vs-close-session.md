@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-dsh-acp-detach-vs-close-session
 title: "architecture-analysis: archguard_detect_duplicates(scope=bcc56acf) group
   1f2cdf82e01068e9: two 21-line / 9-statement / 181-token methods in the same
   DSH driver class are byte-ident"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
