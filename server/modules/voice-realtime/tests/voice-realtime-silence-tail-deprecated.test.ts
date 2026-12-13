@@ -66,8 +66,8 @@ import type {
 import { createFakeTransport, waitFor, type FakeTransport } from './realtime-bridge-harness.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-/** The composition root whose per-connection wiring this file pins as source text. */
-const SERVER_INDEX = path.resolve(HERE, '../../../index.ts');
+/** The root's voice composition step, whose per-connection wiring this file pins as source text. */
+const SERVER_INDEX = path.resolve(HERE, '../../../voice-realtime-seams-wiring.ts');
 /** The relay whose uplink-gate exclusion branch AC4 reads. */
 const WS_PROXY = path.resolve(HERE, '../connection/voice-realtime-connection-transport.ts');
 
@@ -78,7 +78,7 @@ const WS_PROXY = path.resolve(HERE, '../connection/voice-realtime-connection-tra
  */
 function seamsBuilderRegion(source: string): string {
   const start = source.indexOf('const buildVoiceRealtimeSeams');
-  assert.ok(start >= 0, '`const buildVoiceRealtimeSeams` must be locatable in server/index.ts');
+  assert.ok(start >= 0, '`const buildVoiceRealtimeSeams` must be locatable in voice-realtime-seams-wiring.ts');
   const end = source.indexOf('function resolveIdleRotateMs', start);
   assert.ok(end > start, '`function resolveIdleRotateMs` must follow the assembly point, or the slice is hollow');
   const region = source.slice(start, end);

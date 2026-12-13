@@ -32,7 +32,8 @@
  * / AC-350). The four cases above — and the fence / revision-order criteria beside this file — drive
  * the proxy over a HAND-ROLLED executor whose `session_interrupt` simply answers `{aborted:true}`. They
  * prove the proxy's logic, never that a spoken stop reaches a host. The second half of this file
- * swaps that stub for the production chain, built exactly as `server/index.ts` builds it:
+ * swaps that stub for the production chain, built exactly as `server/voice-realtime-seams-wiring.ts`
+ * (extracted from `server/index.ts`) builds it:
  *
  *     fake upstream function_call → handleVoiceRealtimeConnection (real proxy, fence, G1 enqueue)
  *       → createVoiceRealtimeLiveExecutor (real)  → buildSessionInterrupt / buildSessionSend (real gateway)
@@ -42,7 +43,8 @@
  *       → hostDriver.interrupt(host, sessionId)                    ← the ONE fake: the resident host
  *
  * and reads the host's own state (pid, interrupt calls, rounds aborted, per-turn input) before and
- * after. It ends by reading `server/index.ts` itself: the composition root wires
+ * after. It ends by reading `server/voice-realtime-seams-wiring.ts` itself: the voice seams wiring
+ * (owned by the declarative composition root) builds
  * `hostCommandLifecycle` in `buildVoiceRealtimeSeams`, so the fence's covered half is live in
  * production — the wiring `gap-live-voice-interrupt-fence-wire-host-command-lifecycle` landed.
  *
@@ -1193,15 +1195,15 @@ test('real assembly (d) false form: with NO lifecycle reading the same stop abor
 
 // ── (e) the composition root wires the fence's covered half ────────────────────────────────────
 
-test('server/index.ts wires hostCommandLifecycle in buildVoiceRealtimeSeams', () => {
-  const indexPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../index.ts');
+test('the voice seams wiring wires hostCommandLifecycle in buildVoiceRealtimeSeams', () => {
+  const indexPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../voice-realtime-seams-wiring.ts');
   const source = readFileSync(indexPath, 'utf8');
 
   // Scope the reading to the ONE construction both voice entry points share, and prove the scope is
   // the right one (it carries the two sibling host seams) so the hit below is not some other wiring
   // of the same name somewhere in the file.
   const start = source.indexOf('const buildVoiceRealtimeSeams');
-  assert.ok(start >= 0, 'server/index.ts builds the voice seams in `buildVoiceRealtimeSeams`');
+  assert.ok(start >= 0, 'server/voice-realtime-seams-wiring.ts builds the voice seams in `buildVoiceRealtimeSeams`');
   const end = source.indexOf('function resolveIdleRotateMs', start);
   assert.ok(end > start, 'the seam builder is followed by `resolveIdleRotateMs`');
   const seamBuilder = source.slice(start, end);
@@ -1213,7 +1215,7 @@ test('server/index.ts wires hostCommandLifecycle in buildVoiceRealtimeSeams', ()
   // gateway's own reading of the resident process rather than a stand-in built here.
   assert.ok(
     seamBuilder.includes('hostCommandLifecycle:'),
-    'server/index.ts wires the interrupt fence`s `hostCommandLifecycle` seam in `buildVoiceRealtimeSeams`',
+    'the voice seams wiring wires the interrupt fence`s `hostCommandLifecycle` seam in `buildVoiceRealtimeSeams`',
   );
   assert.ok(
     seamBuilder.includes('startedQueuedCommands('),

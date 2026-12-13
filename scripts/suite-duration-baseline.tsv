@@ -670,6 +670,7 @@
 # contains it yet). Measured standalone ~3252 ms in this worktree; 1500 ms keeps it out of the
 # top-8 slowest probe while still ordering it with the lighter shared criteria.
 1500	server/shared/tests/shared-domain-boundary.test.ts
+693	server/shared/tests/composition-root-module-registration.test.ts
 # APPENDED AFTER ROUND 1924: server/shared/tests/architecture-ratchet-instrument-repair.test.ts
 # (gap-architecture-ratchet-instrument-repair, added 2026-12-13: a new criterion file; no green ledger round
 # contains it yet). 1 ms keeps it out of the top-8 slowest probe.

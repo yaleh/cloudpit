@@ -162,3 +162,22 @@ export type {
   QuayFleetLivenessState,
   QuayFleetProjectLiveness,
 } from './fleet/index.js';
+
+import type { Express, RequestHandler } from 'express';
+import { quayRoutes as quayRoutesForComposition } from './quay.module.js';
+
+/**
+ * The quay module's composition entry: its read-only display API, mounted
+ * behind the application's auth middleware, which the root injects.
+ */
+export function createQuayModule(input: {
+  app: Express;
+  authenticateToken: RequestHandler;
+}): { readonly name: 'quay'; compose(): void } {
+  return {
+    name: 'quay',
+    compose(): void {
+      input.app.use('/api/quay', input.authenticateToken, quayRoutesForComposition);
+    },
+  };
+}

@@ -420,3 +420,22 @@ export { createAgySessionAddressStrategy } from './list/agy/agy.provider.js';
 export { createCodebuddyModelsSource } from './list/codebuddy/settings/codebuddy-models.settings.js';
 export type { CodebuddyModelsSource } from './list/codebuddy/settings/codebuddy-models.settings.js';
 export { createCodebuddyModelsSurface } from './list/codebuddy/settings/codebuddy-models.routes.js';
+
+import type { Express, RequestHandler } from 'express';
+import providerRoutesForComposition from './provider.routes.js';
+
+/**
+ * The providers module's composition entry: its unified MCP-facing HTTP routes,
+ * mounted behind the auth middleware the root injects.
+ */
+export function createProvidersModule(input: {
+  app: Express;
+  authenticateToken: RequestHandler;
+}): { readonly name: 'providers'; compose(): void } {
+  return {
+    name: 'providers',
+    compose(): void {
+      input.app.use('/api/providers', input.authenticateToken, providerRoutesForComposition);
+    },
+  };
+}

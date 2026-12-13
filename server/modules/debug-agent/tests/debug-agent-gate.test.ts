@@ -559,7 +559,9 @@ function registerCriteria(): void {
   });
 
   test('the server entrypoint is wired to the mount seam rather than left to remember it', () => {
-    const entrypoint = fs.readFileSync(path.join(SERVER_SRC, 'index.ts'), 'utf8');
+    // The mount decision moved with the composition-root split: it now lives in the
+    // root's gateway/OAuth composition step, which `server/index.ts` runs last.
+    const entrypoint = fs.readFileSync(path.join(SERVER_SRC, 'mcp-gateway-oauth-wiring.ts'), 'utf8');
     const call = entrypoint
       .split('\n')
       .map((line, index) => ({ line: line.trim(), number: index + 1 }))

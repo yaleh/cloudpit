@@ -125,3 +125,22 @@ export { voiceSettingsDb } from '@/modules/database/repositories/providers/voice
 export { voiceUserIdentifiersDb } from '@/modules/database/repositories/providers/voice-user-identifiers.db.js';
 export { scheduledMessagesDb } from './repositories/sessions/scheduled-messages.db.js';
 export type { ScheduledMessageRow, ScheduledMessageStatus } from './repositories/sessions/scheduled-messages.db.js';
+
+import { initializeDatabase as initializeDatabaseForComposition } from '@/modules/database/init-db.js';
+
+/**
+ * The database module's composition entry.
+ *
+ * Unlike a route module the database contributes to the LIFECYCLE, not the
+ * mount table: it initializes after the crash guard is installed and before the
+ * server listens. The composition root therefore holds this object and calls
+ * `initialize()` from `startServer`, instead of composing it at module load.
+ */
+export interface DatabaseComposition {
+  readonly name: 'database';
+  initialize(): Promise<void>;
+}
+
+export function createDatabaseModule(): DatabaseComposition {
+  return { name: 'database', initialize: () => initializeDatabaseForComposition() };
+}

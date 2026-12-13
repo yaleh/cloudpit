@@ -1307,23 +1307,25 @@ test('a resident session publishes the address it answers to, and a peer reaches
       `[readings] compositionRootTurnWire server/index.ts: ${rootTurnWiring?.trim() ?? 'the composition root does not install it'}`,
     );
     // The listing seams are the third composition-root dependency this fixture
-    // reproduces, and the one whose absence used to go unread: a `createSessionHostsRouter`
-    // mount without `listSessions` keeps only hosts whose bindings name a listed
-    // session, so the fixture would lose every host and the address legs would
-    // report `null` while the processes were alive. Scanned inside the router's
-    // own call block rather than anywhere in the file, so a same-named symbol in
-    // another router cannot satisfy the guard.
-    const rootRouterStart = rootLines.findIndex((line) => line.includes('createSessionHostsRouter({'));
+    // reproduces, and the one whose absence used to go unread: a session-hosts
+    // router mount without `listSessions` keeps only hosts whose bindings name a
+    // listed session, so the fixture would lose every host and the address legs
+    // would report `null` while the processes were alive. Scanned inside the
+    // router's deps block rather than anywhere in the file, so a same-named
+    // symbol in another router cannot satisfy the guard. The router deps moved
+    // to the root's session-hosts composition step; the invariant is unchanged.
+    const routerLines = readFileSync(path.join(REPO_ROOT, 'server/session-hosts-wiring.ts'), 'utf8').split('\n');
+    const rootRouterStart = routerLines.findIndex((line) => line.includes('const routerDeps'));
     const rootRouterEnd = rootRouterStart === -1
       ? -1
-      : rootLines.findIndex((line, index) => index > rootRouterStart && line.trim() === '}));');
+      : routerLines.findIndex((line, index) => index > rootRouterStart && line.trim() === '};');
     const rootRouterBlockLines = rootRouterStart !== -1 && rootRouterEnd !== -1
-      ? rootLines.slice(rootRouterStart, rootRouterEnd + 1)
+      ? routerLines.slice(rootRouterStart, rootRouterEnd + 1)
       : [];
     const rootListingWiring = rootRouterBlockLines.find((line) => line.trim().startsWith('listSessions:'));
     const rootSessionStateWiring = rootRouterBlockLines.find((line) => line.trim().startsWith('readSessionState:'));
     console.log(
-      `[readings] compositionRootListingWire server/index.ts: ` +
+      `[readings] compositionRootListingWire server/session-hosts-wiring.ts: ` +
         `${rootListingWiring?.trim() ?? 'the composition root does not install it'} / ` +
         `${rootSessionStateWiring?.trim() ?? 'the composition root does not install it'} ` +
         `(found=${rootRouterBlockLines.length > 0} block=${rootRouterStart + 1}-${rootRouterEnd + 1})`,
@@ -1341,12 +1343,12 @@ test('a resident session publishes the address it answers to, and a peer reaches
     assert.ok(
       rootListingWiring,
       `the composition root must install the listing reader this fixture mirrors ` +
-        `(server/index.ts createSessionHostsRouter block: listSessions: not found)`,
+        `(server/session-hosts-wiring.ts routerDeps block: listSessions: not found)`,
     );
     assert.ok(
       rootSessionStateWiring,
       `the composition root must install the single-row listing reader this fixture mirrors ` +
-        `(server/index.ts createSessionHostsRouter block: readSessionState: not found)`,
+        `(server/session-hosts-wiring.ts routerDeps block: readSessionState: not found)`,
     );
 
     // ---------------------------------------------------------------------
