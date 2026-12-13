@@ -2,7 +2,7 @@
 id: gap-provider-integration-descriptor-seam
 title: Provider 集成面接缝重构：把 provider 专属 settings/model catalog/auth/UI 行为收进
   descriptor/port，目标 owner-out 语义文件 55 → ≤10
-status: todo
+status: ready
 labels:
   - gap
 parent: null
