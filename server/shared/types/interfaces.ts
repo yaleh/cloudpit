@@ -12,6 +12,7 @@ import type {
   HostResidentLaunch,
   HostResidentStartResult,
   HostTurnInput,
+  IProviderSettingsSurface,
   LLMProvider,
   McpScope,
   NormalizedMessage,
@@ -38,6 +39,8 @@ import type {
 } from './index.js';
 
 //----------------- PROVIDER CONTRACT INTERFACES ------------
+
+export type { IProviderSettingsSurface } from './provider-contract.js';
 
 /**
  * Live execution contract implemented by each provider SDK/CLI adapter.
@@ -87,10 +90,8 @@ export interface IProvider {
   /**
    * Process-lifetime ownership. Present only for providers that can hold a
    * process across turns (Claude `resident`) or multiplex several conversations
-   * onto one already-running process. Its absence is the normal case: every
-   * provider without it is driven by the session-host manager's default per-run
-   * wrapper, which keeps the existing `IProviderRuntime.run`/`abort` contract as
-   * the whole of the provider's lifecycle.
+   * onto one already-running process. Absent is the normal case: the session-host
+   * manager's default per-run wrapper keeps `run`/`abort` as the whole lifecycle.
    */
   readonly hostDriver?: IProviderHostDriver;
   /**
@@ -104,13 +105,10 @@ export interface IProvider {
    */
   readonly shell?: IProviderShell;
   /**
-   * Token/context-usage reader.
-   *
-   * Same shape of seam as `shell`: the usage service dispatches through this
-   * facet, so a provider that reports usage differently (or not at all) states
-   * that in its own directory instead of adding a name branch to the service.
-   * Absent means the Claude transcript reader is used, which is what a
-   * runtime-registered id without a facet has always done.
+   * Token/context-usage reader. Same shape of seam as `shell`: the usage service
+   * dispatches through this facet, so a provider that reports usage differently
+   * (or not at all) states that in its own directory instead of adding a name
+   * branch to the service. Absent means the Claude transcript reader is used.
    */
   readonly tokenUsage?: IProviderTokenUsage;
   /**
@@ -134,6 +132,8 @@ export interface IProvider {
    * runtime-registered id with no such channel.
    */
   readonly sessionAddress?: IProviderSessionAddress;
+  /** Provider-owned models panel (e.g. its own models.json); absent mounts no such route. */
+  readonly settings?: IProviderSettingsSurface;
 }
 
 // ---------------------------

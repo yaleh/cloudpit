@@ -198,6 +198,25 @@ test('(AC4) parameterized facet contract covers every registered provider, fixtu
       `${provider.id}: transcriptFileBacked is a stated fact`,
     );
 
+    // The provider settings seam: a provider that owns a models panel states its
+    // mount path and operations as data, so the settings router mounts it without
+    // a `provider === '…'` branch. A provider with no such panel simply omits the
+    // facet — that absence is a valid case in this loop, not a skip.
+    if (provider.settings !== undefined) {
+      const surface = provider.settings;
+      assert.equal(typeof surface.mountPath, 'string', `${provider.id}: settings.mountPath is data`);
+      assert.match(
+        surface.mountPath,
+        /^[a-z0-9][a-z0-9-]*$/,
+        `${provider.id}: the mount path must be one lowercase URL segment`,
+      );
+      assert.equal(typeof surface.read, 'function', `${provider.id}: settings.read()`);
+      assert.equal(typeof surface.write, 'function', `${provider.id}: settings.write()`);
+      if (surface.test !== undefined) {
+        assert.equal(typeof surface.test, 'function', `${provider.id}: settings.test()`);
+      }
+    }
+
     // Lifecycle facts are read through the ONE resolver (union matrix first,
     // runtime declaration second), so the loop covers both kinds of provider
     // without a name branch.
@@ -208,6 +227,22 @@ test('(AC4) parameterized facet contract covers every registered provider, fixtu
       `${provider.id}: the default lifecycle mode must be one the provider lists`,
     );
   }
+
+  // The settings surfaces found by the loop are also checked as a set: the
+  // registry is the ONE source of mount paths, so a duplicate would make the
+  // generic settings router shadow a panel. The fixture deliberately declares
+  // none — it is a provider with the optional facet absent, which the loop above
+  // accepts rather than skipping.
+  const mounts = providers.flatMap((provider) =>
+    provider.settings === undefined ? [] : [provider.settings.mountPath],
+  );
+  assert.equal(new Set(mounts).size, mounts.length, `mount paths must be unique: ${mounts.join(',')}`);
+  assert.ok(mounts.includes('codebuddy'), `the real provider's settings panel is in the registry loop: ${mounts.join(',')}`);
+  assert.equal(
+    providers.find((provider) => String(provider.id) === FAKE_PROVIDER_ID)?.settings,
+    undefined,
+    'the fixture mounts no settings panel; the loop covers that absence',
+  );
 });
 
 test('(AC5) a fresh non-test process does not list the fixture', () => {

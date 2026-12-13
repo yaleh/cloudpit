@@ -64,7 +64,7 @@ const readContextWindow = (meta: AnyRecord | undefined): number | undefined => {
  * measured `supportsCustomModels:false` because the generic model library's rows
  * are Cloudpit's own, and `session/set_model` echoes an arbitrary id without
  * accepting it. CodeBuddy's OWN user-level `models.json` is a different mechanism
- * (managed by the Settings panel, `server/modules/settings/codebuddy-models.*`):
+ * (managed by the Settings panel, `server/modules/providers/list/codebuddy/settings/`):
  * the CLI reads that file itself and advertises the entries as `custom-*` rows on
  * the next `session/new`. This facet DOES offer those configured entries at cold
  * start (through the installed port) so the picker is not empty before the first

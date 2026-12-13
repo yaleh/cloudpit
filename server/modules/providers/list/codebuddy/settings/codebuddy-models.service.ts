@@ -1,12 +1,11 @@
 /**
  * The Settings → Agents → CodeBuddy → Models transport operations.
  *
- * WHY A SIBLING FILE. `settings.service.ts` is the assembled application service;
- * this file-management surface has its own contract (a version-guarded full
- * replacement, a write-only secret rule and ONE billable connection probe), so it
- * lives here and is composed into the assembled service exactly like the Codex
- * provider registry. The file stays behind {@link CodebuddyModelsSource}, so the
- * service never imports the filesystem itself.
+ * WHY A SIBLING FILE. This file-management surface has its own contract (a
+ * version-guarded full replacement, a write-only secret rule and ONE billable
+ * connection probe), so it lives beside the file layer rather than inside it.
+ * The file stays behind {@link CodebuddyModelsSource}, so the service never
+ * imports the filesystem itself.
  *
  * WHAT THE SERVICE OWNS. Transport validation only: the body must be an object,
  * `models` must be an array, the version proof must be present, and the probe
@@ -149,7 +148,8 @@ export async function probeCodebuddyModelConnection(
  * Creates the CodeBuddy models operations over one file source. A missing source
  * is a visible 500, never an empty panel that would read as "no custom models".
  *
- * Consumers: `settings.service.ts`, which spreads these methods in.
+ * Consumers: `codebuddy-models.routes.ts`, which adapts these operations to the
+ * provider settings surface the settings router mounts.
  */
 export function createCodebuddyModelsOperations(port: CodebuddyModelsPort | undefined) {
   const requirePort = (): CodebuddyModelsPort => {

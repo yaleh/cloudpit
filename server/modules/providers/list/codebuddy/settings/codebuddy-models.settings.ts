@@ -26,8 +26,9 @@
  * `availableModels`, …). A save replaces only the fields this build models, so
  * a hand-added field (and every top-level key) survives a panel save.
  *
- * Consumers: `codebuddy-models.service.ts`, `settings.module.ts` (the installed
- * catalog port) and the settings criterion.
+ * Consumers: `codebuddy-models.service.ts`, `codebuddy-models.routes.ts` (the
+ * provider settings surface and the installed catalog port) and the settings
+ * criterion.
  */
 import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';

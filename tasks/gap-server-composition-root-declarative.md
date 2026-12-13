@@ -2,7 +2,7 @@
 id: gap-server-composition-root-declarative
 title: P1 server 组合根声明式化：server/index.ts 3,004 行 → ≤800，模块导出
   createXModule(deps)，新模块边际成本一行注册
-status: todo
+status: ready
 labels:
   - gap
   - P1
