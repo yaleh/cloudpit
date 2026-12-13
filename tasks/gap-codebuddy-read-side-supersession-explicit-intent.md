@@ -1,7 +1,7 @@
 ---
 id: gap-codebuddy-read-side-supersession-explicit-intent
 title: CodeBuddy 读时 supersession：仅在显式 chat.edit-send 成功后记录，读取时隐藏被替代的 user 行与中断行，不做文本推断
-status: todo
+status: ready
 labels:
   - gap
   - feature
