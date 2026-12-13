@@ -2212,6 +2212,326 @@ const settleServiceWorker = async (page: Page): Promise<string> => {
     : `did not claim the first document within ${SERVICE_WORKER_SETTLE_MS}ms`;
 };
 
+/* ──────────────── first open geometry settle (GOAL-004 lifecycle) ──────────────── */
+
+/**
+ * One frame's reading of the transcript pane, as the first-open ledger records it.
+ *
+ * Everything the criterion needs to explain a bottom placement is here together:
+ * the pane's own two heights (content and viewport — the pair that decides
+ * whether anything is scrollable at all), the offset, the rows actually in the
+ * DOM, and the older-history bar's published state and height.
+ */
+type FirstOpenSample = {
+  t: number;
+  scrollHeight: number;
+  clientHeight: number;
+  scrollTop: number;
+  gap: number;
+  rows: number;
+  contentHeight: number;
+  olderHistory: string | null;
+  olderHistoryHeight: number;
+};
+
+/** One thing that happened in the first-open interval, in the page's own order. */
+type FirstOpenEvent = {
+  t: number;
+  kind: 'app-write' | 'scroll' | 'input' | 'history' | 'hydrated' | 'settled';
+  value?: number;
+  caller?: string;
+  detail?: string;
+  method?: string;
+  limit?: string | null;
+  offset?: string | null;
+  /** The row an older-page restore would anchor on, read in the request's own step. */
+  anchorStamp?: string | null;
+  anchorOffset?: number | null;
+  rows?: number;
+  scrollHeight?: number;
+  clientHeight?: number;
+  scrollTop?: number;
+  gap?: number;
+};
+
+type FirstOpenLedger = {
+  events: FirstOpenEvent[];
+  samples: FirstOpenSample[];
+  settledAt: number | null;
+};
+
+/**
+ * Records the first-open interval without changing what the app does: every
+ * pane `scrollTop` assignment (with its call site, which is how an app write is
+ * told from a browser one), every scroll report, every real input, every
+ * history request, and one geometry sample per frame.
+ *
+ * The settle is defined from the geometry itself, not from a clock: once the
+ * pane holds rows, the first pair of consecutive frames whose `scrollHeight`,
+ * `clientHeight` and `scrollTop` are all unchanged is the criterion's stable
+ * window. Samples before that show the late growth the settle has to wait out.
+ *
+ * Installed before the document's first script runs, so nothing that decides
+ * the placement is missed. It is re-installed by every navigation with a fresh
+ * ledger.
+ */
+const installFirstOpenLedger = () => {
+  type State = {
+    events: FirstOpenEvent[];
+    samples: FirstOpenSample[];
+    settledAt: number | null;
+    sawRows: boolean;
+    stopped: boolean;
+  };
+  const state: State = {
+    events: [],
+    samples: [],
+    settledAt: null,
+    sawRows: false,
+    stopped: false,
+  };
+  (window as unknown as { __firstOpenLedger?: State }).__firstOpenLedger = state;
+  const now = () => Math.round(performance.now() * 100) / 100;
+  const record = (event: Omit<FirstOpenEvent, 't'>) => state.events.push({ t: now(), ...event });
+
+  const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop');
+  if (descriptor?.get && descriptor?.set) {
+    Object.defineProperty(Element.prototype, 'scrollTop', {
+      configurable: true,
+      enumerable: descriptor.enumerable,
+      get(this: Element) {
+        return descriptor.get!.call(this);
+      },
+      set(this: Element, value: number) {
+        if (this.classList?.contains('chat-messages-pane')) {
+          const stack = new Error().stack ?? '';
+          // The first app frame in the stack is the call site: the single writer
+          // for an app placement, an event handler for anything else. It is what
+          // makes "the app moved it" a readable fact rather than a guess.
+          const caller = stack
+            .split('\n')
+            .map((line) => line.trim())
+            .find((line) => line.startsWith('at ')
+              && !line.includes('installFirstOpenLedger')
+              && !line.includes('set scrollTop'))
+            ?? '';
+          record({ kind: 'app-write', value, caller: caller.slice(0, 180) });
+        }
+        descriptor.set!.call(this, value);
+      },
+    });
+  }
+
+  window.addEventListener('scroll', (event) => {
+    const target = event.target;
+    if (target instanceof Element && target.classList.contains('chat-messages-pane')) {
+      record({ kind: 'scroll', scrollTop: (target as HTMLElement).scrollTop });
+    }
+  }, true);
+
+  // Only inputs that land on the transcript are the reader's — the sidebar
+  // click that opens the session is not a hand on the pane.
+  for (const type of ['wheel', 'touchstart', 'touchmove', 'keydown', 'mousedown']) {
+    window.addEventListener(type, (event) => {
+      const pane = document.querySelector('.chat-messages-pane');
+      const target = event.target;
+      if (!pane || !(target instanceof Node) || !pane.contains(target)) return;
+      record({ kind: 'input', detail: type, value: (event as WheelEvent).deltaY });
+    }, true);
+  }
+
+  const nativeFetch = window.fetch.bind(window);
+  window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    try {
+      const raw = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+      const url = new URL(raw, window.location.origin);
+      const limit = url.searchParams.get('limit');
+      if (limit !== null && /\/api\/providers\/sessions\/[^/]+\/messages$/.test(url.pathname)) {
+        // The same row `captureScrollRestoreState` picks, read synchronously in
+        // the fetch step the restore state is captured in.
+        const pane = document.querySelector('.chat-messages-pane') as HTMLElement | null;
+        const paneTop = pane?.getBoundingClientRect().top ?? 0;
+        const anchor = pane
+          ? (Array.from(pane.querySelectorAll('.chat-message[data-message-timestamp]')) as HTMLElement[])
+            .find((element) => element.getBoundingClientRect().bottom >= paneTop)
+          : undefined;
+        record({
+          kind: 'history',
+          method: init?.method ?? 'GET',
+          limit,
+          offset: url.searchParams.get('offset') ?? '0',
+          anchorStamp: anchor?.getAttribute('data-message-timestamp') ?? null,
+          anchorOffset: anchor ? anchor.getBoundingClientRect().top - paneTop : null,
+        });
+      }
+    } catch {
+      // Not a URL-shaped fetch; the real one below still runs.
+    }
+    return nativeFetch(input as RequestInfo, init);
+  }) as typeof window.fetch;
+
+  let previous: { scrollHeight: number; clientHeight: number; scrollTop: number } | null = null;
+  let stableFrames = 0;
+  const sample = () => {
+    if (state.stopped) return;
+    const pane = document.querySelector('.chat-messages-pane') as HTMLElement | null;
+    if (pane) {
+      const content = pane.querySelector('[data-transcript-content]') as HTMLElement | null;
+      const bar = pane.querySelector('[data-older-history]') as HTMLElement | null;
+      const rows = (Array.from(pane.querySelectorAll('[data-message-timestamp]')) as HTMLElement[])
+        .filter((row) => !row.parentElement?.closest('[data-message-timestamp]'));
+      const geometry = {
+        scrollHeight: pane.scrollHeight,
+        clientHeight: pane.clientHeight,
+        scrollTop: pane.scrollTop,
+      };
+      state.samples.push({
+        t: now(),
+        ...geometry,
+        gap: geometry.scrollHeight - geometry.scrollTop - geometry.clientHeight,
+        rows: rows.length,
+        contentHeight: content?.scrollHeight ?? 0,
+        olderHistory: bar?.getAttribute('data-older-history') ?? null,
+        olderHistoryHeight: bar ? Math.round(bar.getBoundingClientRect().height) : 0,
+      });
+      // Only a pane that holds rows can be "settled": the empty/loading shape is
+      // stable for as long as the first page has not arrived, which is exactly
+      // the state this criterion must see past.
+      if (rows.length > 0) {
+        if (!state.sawRows) {
+          state.sawRows = true;
+          record({ kind: 'hydrated', rows: rows.length, ...geometry });
+        }
+        const unchanged = previous !== null
+          && geometry.scrollHeight === previous.scrollHeight
+          && geometry.clientHeight === previous.clientHeight
+          && geometry.scrollTop === previous.scrollTop;
+        stableFrames = unchanged ? stableFrames + 1 : 0;
+        if (stableFrames >= 2 && state.settledAt === null) {
+          state.settledAt = now();
+          record({
+            kind: 'settled',
+            rows: rows.length,
+            ...geometry,
+            gap: geometry.scrollHeight - geometry.scrollTop - geometry.clientHeight,
+          });
+        }
+      }
+      previous = geometry;
+    }
+    requestAnimationFrame(sample);
+  };
+  requestAnimationFrame(sample);
+  (window as unknown as { __firstOpenStop?: () => void }).__firstOpenStop = () => {
+    state.stopped = true;
+  };
+};
+
+/** Waits, bounded, for the first-open ledger to name its stable window. */
+const waitForFirstOpenSettle = (page: Page, timeoutMs = 30_000) =>
+  page.waitForFunction(
+    () => (window as unknown as { __firstOpenLedger?: { settledAt: number | null } }).__firstOpenLedger?.settledAt != null,
+    undefined,
+    { timeout: timeoutMs, polling: 50 },
+  );
+
+/** The ledger as it stands, ordered and JSON-clean. */
+const readFirstOpenLedger = (page: Page): Promise<FirstOpenLedger> =>
+  page.evaluate(() => {
+    const state = (window as unknown as { __firstOpenLedger?: FirstOpenLedger }).__firstOpenLedger;
+    return JSON.parse(JSON.stringify({
+      events: state?.events ?? [],
+      samples: state?.samples ?? [],
+      settledAt: state?.settledAt ?? null,
+    })) as FirstOpenLedger;
+  });
+
+/** Stops the page-side sampler (an open interval keeps a worker's frame loop busy). */
+const stopFirstOpenLedger = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __firstOpenStop?: () => void }).__firstOpenStop?.());
+
+/** The history requests in one ledger, with the numbers the criterion compares. */
+const readHistoryLedger = (ledger: FirstOpenLedger) => ledger.events
+  .filter((event) => event.kind === 'history')
+  .map((event) => ({ limit: Number(event.limit), offset: Number(event.offset), method: event.method ?? 'GET', t: event.t }));
+
+/** The older-page requests among them — the dispatcher's own page floor. */
+const readOlderPageLedger = (ledger: FirstOpenLedger) => readHistoryLedger(ledger)
+  .filter((request) => Number.isFinite(request.limit) && request.limit >= 50);
+
+/**
+ * The first visible message row and its offset from the pane's top: the anchor a
+ * prepend restore has to hold still. `.chat-message` is MessageComponent's own
+ * element, so it carries the row's timestamp attribute.
+ */
+const readVisibleAnchor = (page: Page) =>
+  page.evaluate(() => {
+    const pane = document.querySelector('.chat-messages-pane') as HTMLElement;
+    const paneTop = pane.getBoundingClientRect().top;
+    const row = (Array.from(pane.querySelectorAll('.chat-message[data-message-timestamp]')) as HTMLElement[])
+      .find((node) => node.getBoundingClientRect().bottom >= paneTop);
+    return row
+      ? { stamp: row.getAttribute('data-message-timestamp'), offset: row.getBoundingClientRect().top - paneTop }
+      : null;
+  });
+
+/** Opens a seeded session at the app's own route, with the mount guard the spec uses. */
+const openSessionAtRoute = async (page: Page, sessionId: string) => {
+  await page.goto(`/session/${sessionId}`);
+  await expect(page).toHaveURL(new RegExp(`/session/${sessionId}$`));
+  await waitForAppMount(page, pageEvidence);
+  await expect(page.locator(PANE)).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(`${PANE} .chat-message`).first()).toBeVisible({ timeout: 30_000 });
+};
+
+/**
+ * Grows the transcript's content column *below* everything already rendered.
+ *
+ * A growth below the reader's viewport is the shape the criterion asks for: no
+ * row is added, no store write happens, and the content the reader is looking at
+ * does not move. Appending to the content column rather than to "the last
+ * assistant row in the DOM" keeps the growth below the viewport even when the
+ * real tail row is lazily unmounted.
+ */
+const growContentBelowViewport = (page: Page, height: number) =>
+  page.evaluate((growth) => {
+    const pane = document.querySelector('.chat-messages-pane') as HTMLElement;
+    const content = pane.querySelector('[data-transcript-content]') as HTMLElement | null;
+    if (!content) return null;
+    const spacer = document.createElement('div');
+    spacer.dataset.firstOpenLateGrowth = 'below';
+    spacer.style.height = `${growth}px`;
+    content.appendChild(spacer);
+    return pane.scrollHeight;
+  }, height);
+
+/** The long seeded session the prefetch positive control runs against. */
+const PREFETCH_SESSION_ID = 'e2e-transcript-jump';
+
+/**
+ * Viewports the first-open criterion measures at.
+ *
+ * `FIRST_OPEN_NON_SCROLLABLE`: taller than the whole first page, so the pane is
+ * too short to scroll both before the rows arrive (the loading shape) and after
+ * (the first page) — the "initially not scrollable, content grows late" fixture.
+ * `FIRST_OPEN_BAND`: the first page *is* scrollable and its bottom lies inside
+ * the older-page prefetch band, so an initialization or restore write that is
+ * allowed to start a read would do so — the negative control for that path.
+ * `FIRST_OPEN_GESTURE`: an ordinary desktop pane, for the real wheel/growth
+ * ownership case. `PREFETCH_CONTROL`: the transcript-prefetch criterion's own
+ * short pane, where a real wheel up is the only thing that can ask for history.
+ */
+const FIRST_OPEN_NON_SCROLLABLE = { width: 1440, height: 6000 };
+const FIRST_OPEN_BAND = { width: 1440, height: 3600 };
+const FIRST_OPEN_GESTURE = { width: 1440, height: 900 };
+const PREFETCH_CONTROL = { width: 1200, height: 460 };
+/** The first page's row count, from SESSION_MESSAGES_PAGE_SIZE. */
+const FIRST_PAGE_ROWS = 20;
+/** How far the gesture case wheels away from the bottom in one small step. */
+const FIRST_OPEN_WHEEL_PX = 240;
+/** Diagnostics exit inside this ceiling instead of the suite's own. */
+const FIRST_OPEN_ACTION_MS = 20_000;
+
 test.describe.configure({ mode: 'serial', timeout: 180_000 });
 
 test.describe('transcript follow in a real browser', () => {
@@ -2590,6 +2910,243 @@ test.describe('transcript follow in a real browser', () => {
       gapAfterGrowthPx: afterGrowth.gap,
       gapAfterShrinkPx: afterShrink.gap,
     })}`);
+  });
+
+  test('a whole row arriving while pinned keeps the pane at the bottom', async () => {
+    await page.setViewportSize(WHOLE_ROW_VIEWPORT);
+
+    // A conversation the app creates and opens, exactly as AC-108 and AC-109 do. Every row this
+    // case appends is delivered on the app's own socket, so no provider run, no CLI and no model
+    // is involved at any point here: what is doubled is the frame source, never the consumer.
+    const sessionId = await openAppSession(page, workspace);
+
+    // An empty conversation, asserted rather than assumed: every reading below treats "the last
+    // row" and "the row that just arrived" as the same thing, which is only true while there is
+    // nothing else in the transcript.
+    expect(
+      await page.locator(`${PANE} .chat-message`).count(),
+      'the whole-row case has to start from an empty conversation',
+    ).toBe(0);
+
+    // The case measures a follow, so the pane has to be pinned before the first row arrives: the
+    // follow holds a viewport that is already there and deliberately leaves one that is not.
+    const start = await waitForSettledPane(page);
+    expect(
+      start.gap,
+      `the whole-row case must begin at the bottom; the pane settled ${start.gap}px above it`,
+    ).toBeLessThanOrEqual(AT_BOTTOM_PX);
+
+    await startFollowSampler(page);
+    await waitForFirstSample(page);
+
+    /** What one appended row did to the pane, read once it had stopped moving. */
+    type Arrival = {
+      index: number;
+      /** Rows the transcript held once this one had arrived. */
+      rows: number;
+      /** The delivery count for its frame: 0 would be a row the app was never handed. */
+      delivered: number;
+      /** The last row's own opening words, which is how "the row that arrived is this one" is read. */
+      tail: string;
+      /** The gap the pane settled at after this row, in CSS pixels. */
+      settledGap: number;
+      /** Whether the scroll-to-bottom control was on screen once it had settled. */
+      button: boolean;
+    };
+    const arrivals: Arrival[] = [];
+    const settledGaps: number[] = [];
+
+    for (let index = 0; index < WHOLE_ROW_COUNT; index += 1) {
+      const delivered = await injectWholeRow(page, sessionId, index);
+      // Liveness of the fixture, and what makes the geometry below mean anything: a row that was
+      // never handed over looks exactly like a row the app ignored.
+      expect(delivered, `row ${index} never reached the app (${delivered} deliveries)`).toBeGreaterThan(0);
+
+      // Long enough that this row's arrival and the one after it are separate events rather than
+      // one long growth, which is what the per-row first-frame height is read against.
+      await page.waitForTimeout(WHOLE_ROW_SETTLE_MS);
+
+      const tail = await readTailRow(page);
+      const geometry = await readGeometry(page);
+      const button = await page.locator(SCROLL_BUTTON).count() > 0;
+      arrivals.push({ index, rows: tail.rows, delivered, tail: tail.text, settledGap: geometry.gap, button });
+      settledGaps.push(geometry.gap);
+    }
+
+    // A last moment of quiet, so the samples cover the pane after the final row as well as while
+    // the rows were arriving.
+    await page.waitForTimeout(400);
+    const { samples, contentHeightTrace, rowMutations } = await stopFollowSampler(page);
+
+    /* ---------------------------------------------------------------- */
+    /*  Content, before geometry                                          */
+    /* ---------------------------------------------------------------- */
+
+    // The rows are counted and named by their own text, not by the geometry: a pane that produced
+    // a box without producing a row has satisfied every geometric reading below and still shown
+    // the reader nothing.
+    expect(
+      arrivals.map((arrival) => arrival.rows),
+      'the transcript has to grow by exactly one row per injection',
+    ).toEqual(arrivals.map((_, index) => index + 1));
+    for (const arrival of arrivals) {
+      expect(
+        arrival.tail,
+        `the last row of ${arrival.rows} has to be the row that just arrived (row ${arrival.index})`,
+      ).toContain(wholeRowMarker(arrival.index));
+    }
+    expect(
+      arrivals[arrivals.length - 1].tail,
+      'the last row has to be the last one injected, or the readings below are of some earlier row',
+    ).toContain(wholeRowMarker(WHOLE_ROW_COUNT - 1));
+
+    /* ---------------------------------------------------------------- */
+    /*  Per-arrival readings                                              */
+    /* ---------------------------------------------------------------- */
+
+    /**
+     * The frames each row's arrival occupies, and the height its box went through while they ran.
+     *
+     * The first frame is the placeholder the pane lays a row it has not drawn yet out at: the box
+     * is the row's intrinsic size until the row's own content is rendered, and that box is what
+     * the pane's geometry was computed against before the row's real height existed. The settled
+     * value is the last one the row had while it was the tail, which is its real height.
+     */
+    const layout = samples.map((sample, index) => ({ sample, index }));
+    const perRow = arrivals.map((arrival) => {
+      const window = layout.filter(({ sample }) => sample.rows === arrival.rows);
+      const first = window.find(({ sample }) => sample.lastRowHeight > 0) ?? null;
+      const last = window[window.length - 1] ?? null;
+      return {
+        index: arrival.index,
+        firstHeight: first ? first.sample.lastRowHeight : null,
+        firstGap: first ? first.sample.gap : null,
+        firstPlaceholder: first ? first.sample.lastRowPlaceholder : null,
+        settledHeight: last ? last.sample.lastRowHeight : null,
+        frames: window.length,
+      };
+    });
+
+    // Every frame the sampler saw, as one line each: the criterion is about what the pane did
+    // frame by frame, so the run's output has to carry the frames rather than a summary of them.
+    console.log(`whole-row frames (${samples.length}):`);
+    for (let index = 0; index < samples.length; index += 1) {
+      console.log(`  ${describeSample(samples[index], index)}`);
+    }
+    console.log(`whole-row arrivals: ${JSON.stringify(arrivals.map((arrival) => ({
+      row: arrival.index,
+      rows: arrival.rows,
+      delivered: arrival.delivered,
+      gap: Math.round(arrival.settledGap),
+      button: arrival.button,
+      firstHeight: perRow[arrival.index].firstHeight,
+      firstGap: perRow[arrival.index].firstGap === null ? null : Math.round(perRow[arrival.index].firstGap),
+      firstPlaceholder: perRow[arrival.index].firstPlaceholder,
+      settledHeight: perRow[arrival.index].settledHeight,
+      frames: perRow[arrival.index].frames,
+    })))}`);
+    console.log(`whole-row settled gaps: ${settledGaps.map((gap) => Math.round(gap)).join(' → ')}`);
+    console.log(`whole-row content heights: ${contentHeightTrace.map((entry) => entry.height).join(' → ')}`);
+    console.log(`whole-row row mutations: ${rowMutations.length} `
+      + `${rowMutations.map((entry) => `${entry.kind}@${entry.t}:${entry.stamp === null ? '-' : entry.stamp.slice(11, 23)}`).join(' ')}`);
+    console.log(`whole-row pane height: ${start.clientHeight}`);
+    console.log(`whole-row drift: worst settled gap ${Math.max(...settledGaps.map((gap) => Math.abs(gap)))}px; `
+      + `arrival-frame shortfall off the intrinsic box `
+      + `${perRow.slice(1).map((row) => `${Math.round((row.firstGap ?? 0) - ((row.firstHeight ?? 0) - WHOLE_ROW_INTRINSIC_PX))}`).join(',')}px`);
+
+    /* ---------------------------------------------------------------- */
+    /*  The placeholder box took part                                     */
+    /* ---------------------------------------------------------------- */
+
+    // The red this case exists for is a layout mechanism, not a slow frame: while a row the pane has
+    // never drawn is being laid out, its box is the intrinsic size the stylesheet gives it, and the
+    // pane's geometry — including the scroll position the follow writes — is computed against that
+    // box. A run in which the box never entered the geometry cannot say anything about a follow that
+    // misread it, so its participation is asserted here rather than assumed.
+    //
+    // What the participation looks like from the sampler's chair is a *shortfall*, not a row height:
+    // the commit-time pin answers the placeholder's growth inside the same frame, which drags the
+    // row into view and lets the browser render it for real before the frame is sampled. So by the
+    // time a frame can be read, the row is already at its own height — and the placeholder is
+    // visible only as the distance the pane was left behind by: the row's real height minus the
+    // intrinsic box it was standing in for. (Drop `contain-intrinsic-size` and the same frame reads
+    // the row's whole height as the shortfall instead; 1135 - 240 = 895 is the box's fingerprint.)
+    //
+    // The first row of the run is exempt and read separately: an empty conversation has no bottom
+    // to have been pinned to, so its arrival frame measures the content against the pane rather
+    // than one bottom against the next.
+    for (const row of perRow.slice(1)) {
+      expect(
+        row.firstGap === null || row.firstHeight === null
+          ? Number.NaN
+          : Math.abs(row.firstGap - (row.firstHeight - WHOLE_ROW_INTRINSIC_PX)),
+        `row ${row.index} has to leave the pane behind by exactly its own height minus the intrinsic `
+        + `box the pane laid it out at (${WHOLE_ROW_INTRINSIC_PX}px), or the box was not in the `
+        + `geometry the pane's scroll was placed against (${JSON.stringify(row)})`,
+      ).toBeLessThanOrEqual(2);
+    }
+    for (const row of perRow) {
+      expect(
+        row.firstHeight ?? 0,
+        `row ${row.index} has to arrive taller than the pane it arrives in, or it lands at the fold, `
+        + `the intrinsic box is never what stands in for it, and the family cannot separate `
+        + `(${JSON.stringify(row)} vs pane ${start.clientHeight})`,
+      ).toBeGreaterThan(start.clientHeight);
+      expect(
+        Math.abs((row.settledHeight ?? 0) - (row.firstHeight ?? 0)),
+        `row ${row.index} may not change height between its first sampled frame and the last — that `
+        + `spread is what a re-laid-out row looks like, and it would make the shortfall above a `
+        + `moving target (${JSON.stringify(row)})`,
+      ).toBeLessThanOrEqual(2);
+    }
+
+    /* ---------------------------------------------------------------- */
+    /*  The pane stayed pinned                                            */
+    /* ---------------------------------------------------------------- */
+
+    // The criterion's bound, read once per row after it had stopped moving. This is the reading a
+    // reader would make: the row arrived, the pane is showing its last line.
+    const aboveBottom = arrivals
+      .filter((arrival) => Math.abs(arrival.settledGap) > AT_BOTTOM_PX)
+      .map((arrival) => ({ row: arrival.index, gap: Math.round(arrival.settledGap), button: arrival.button }));
+    expect(
+      aboveBottom,
+      `the pane has to be at the bottom after each whole row arrives (gaps: `
+      + `${settledGaps.map((gap) => Math.round(gap)).join(' → ')})`,
+    ).toEqual([]);
+
+    // And the same bound frame by frame, with the one exception a follow cannot avoid: the frame a
+    // growth lands on may be painted before the write that answers it. That frame is allowed, and
+    // only that frame — the next one has to be pinned, which is what separates a growth being
+    // followed from a gap being kept.
+    const grew = (index: number) => index > 0
+      && samples[index].scrollHeight > samples[index - 1].scrollHeight + AT_BOTTOM_PX;
+    const unpinnedFrames = samples
+      .map((sample, index) => ({ sample, index }))
+      .filter(({ sample }) => Math.abs(sample.gap) > AT_BOTTOM_PX)
+      .filter(({ index }) => (
+        !grew(index)
+        || index + 1 >= samples.length
+        || Math.abs(samples[index + 1].gap) > AT_BOTTOM_PX
+      ))
+      .map(({ sample, index }) => `${describeSample(sample, index, grew(index))}`
+        + `,next${index + 1 < samples.length ? Math.round(samples[index + 1].gap) : 'n/a'}`);
+    expect(
+      unpinnedFrames,
+      `the pane has to stay pinned while whole rows arrive, allowing one frame per growth`,
+    ).toEqual([]);
+
+    // Non-vacuity: the run has to have contained growths to follow and frames to read, or every
+    // bound above is a statement about an empty window.
+    expect(samples.length, 'the run has to have been sampled').toBeGreaterThan(WHOLE_ROW_COUNT);
+    expect(
+      samples.filter((_, index) => grew(index)).length,
+      'rows have to have kept arriving while the sampler watched',
+    ).toBeGreaterThanOrEqual(WHOLE_ROW_COUNT);
+
+    // The conversation the pane is showing is the one the rows were addressed to, or the readings
+    // above are of some other session's transcript.
+    expect(new URL(page.url()).pathname).toBe(`/session/${sessionId}`);
   });
 
   // AC-110: a prepend the user's wheel asked for must not be handed back to the follow by the restore
@@ -3302,240 +3859,444 @@ test.describe('transcript follow in a real browser', () => {
     console.log(`AC-109 readings: ${JSON.stringify(readings)}`);
   });
 
-  test('a whole row arriving while pinned keeps the pane at the bottom', async () => {
-    await page.setViewportSize(WHOLE_ROW_VIEWPORT);
 
-    // A conversation the app creates and opens, exactly as AC-108 and AC-109 do. Every row this
-    // case appends is delivered on the app's own socket, so no provider run, no CLI and no model
-    // is involved at any point here: what is doubled is the frame source, never the consumer.
-    const sessionId = await openAppSession(page, workspace);
+  /**
+   * The first-open lifecycle: an un-hydrated transcript, its late first-screen
+   * geometry, and the ownership boundaries around the bottom placement.
+   *
+   * A cold open is not a hydrated re-entry. The client has no rows, asks for its
+   * first page over the network, and the pane is too short to scroll until those
+   * rows (and their real heights) commit. A bottom placement that finishes on the
+   * empty/loading shape leaves the arriving page unplaced — the cold-open gap.
+   * This case holds the first page's own response back a moment so the interval
+   * is observable, then reads the whole thing from one page-side ledger: every
+   * pane `scrollTop` assignment with its call site, every scroll report, every
+   * real input, every history request, and one geometry sample per frame.
+   *
+   * The same ledger is then used for the ownership arms: a real wheel up and a
+   * late growth must not be pulled back; the explicit `Load earlier messages`
+   * control must load exactly one older page and restore the anchored row; a
+   * fresh scrollable first screen whose bottom sits inside the prefetch band must
+   * issue no older-page request from the initialization writes (the negative
+   * control), while a real wheel up over it must (the positive control); and a
+   * hydrated session re-entered through the workspace tabs must keep the reading
+   * anchor rather than being re-seated at the bottom.
+   */
+  test('first open geometry settle: the cold bottom waits out late geometry, and gesture, Load Earlier, prefetch and re-entry keep their own claims', async () => {
+    test.setTimeout(200_000);
 
-    // An empty conversation, asserted rather than assumed: every reading below treats "the last
-    // row" and "the row that just arrived" as the same thing, which is only true while there is
-    // nothing else in the transcript.
-    expect(
-      await page.locator(`${PANE} .chat-message`).count(),
-      'the whole-row case has to start from an empty conversation',
-    ).toBe(0);
-
-    // The case measures a follow, so the pane has to be pinned before the first row arrives: the
-    // follow holds a viewport that is already there and deliberately leaves one that is not.
-    const start = await waitForSettledPane(page);
-    expect(
-      start.gap,
-      `the whole-row case must begin at the bottom; the pane settled ${start.gap}px above it`,
-    ).toBeLessThanOrEqual(AT_BOTTOM_PX);
-
-    await startFollowSampler(page);
-    await waitForFirstSample(page);
-
-    /** What one appended row did to the pane, read once it had stopped moving. */
-    type Arrival = {
-      index: number;
-      /** Rows the transcript held once this one had arrived. */
-      rows: number;
-      /** The delivery count for its frame: 0 would be a row the app was never handed. */
-      delivered: number;
-      /** The last row's own opening words, which is how "the row that arrived is this one" is read. */
-      tail: string;
-      /** The gap the pane settled at after this row, in CSS pixels. */
-      settledGap: number;
-      /** Whether the scroll-to-bottom control was on screen once it had settled. */
-      button: boolean;
-    };
-    const arrivals: Arrival[] = [];
-    const settledGaps: number[] = [];
-
-    for (let index = 0; index < WHOLE_ROW_COUNT; index += 1) {
-      const delivered = await injectWholeRow(page, sessionId, index);
-      // Liveness of the fixture, and what makes the geometry below mean anything: a row that was
-      // never handed over looks exactly like a row the app ignored.
-      expect(delivered, `row ${index} never reached the app (${delivered} deliveries)`).toBeGreaterThan(0);
-
-      // Long enough that this row's arrival and the one after it are separate events rather than
-      // one long growth, which is what the per-row first-frame height is read against.
-      await page.waitForTimeout(WHOLE_ROW_SETTLE_MS);
-
-      const tail = await readTailRow(page);
-      const geometry = await readGeometry(page);
-      const button = await page.locator(SCROLL_BUTTON).count() > 0;
-      arrivals.push({ index, rows: tail.rows, delivered, tail: tail.text, settledGap: geometry.gap, button });
-      settledGaps.push(geometry.gap);
-    }
-
-    // A last moment of quiet, so the samples cover the pane after the final row as well as while
-    // the rows were arriving.
-    await page.waitForTimeout(400);
-    const { samples, contentHeightTrace, rowMutations } = await stopFollowSampler(page);
-
-    /* ---------------------------------------------------------------- */
-    /*  Content, before geometry                                          */
-    /* ---------------------------------------------------------------- */
-
-    // The rows are counted and named by their own text, not by the geometry: a pane that produced
-    // a box without producing a row has satisfied every geometric reading below and still shown
-    // the reader nothing.
-    expect(
-      arrivals.map((arrival) => arrival.rows),
-      'the transcript has to grow by exactly one row per injection',
-    ).toEqual(arrivals.map((_, index) => index + 1));
-    for (const arrival of arrivals) {
-      expect(
-        arrival.tail,
-        `the last row of ${arrival.rows} has to be the row that just arrived (row ${arrival.index})`,
-      ).toContain(wholeRowMarker(arrival.index));
-    }
-    expect(
-      arrivals[arrivals.length - 1].tail,
-      'the last row has to be the last one injected, or the readings below are of some earlier row',
-    ).toContain(wholeRowMarker(WHOLE_ROW_COUNT - 1));
-
-    /* ---------------------------------------------------------------- */
-    /*  Per-arrival readings                                              */
-    /* ---------------------------------------------------------------- */
-
-    /**
-     * The frames each row's arrival occupies, and the height its box went through while they ran.
-     *
-     * The first frame is the placeholder the pane lays a row it has not drawn yet out at: the box
-     * is the row's intrinsic size until the row's own content is rendered, and that box is what
-     * the pane's geometry was computed against before the row's real height existed. The settled
-     * value is the last one the row had while it was the tail, which is its real height.
-     */
-    const layout = samples.map((sample, index) => ({ sample, index }));
-    const perRow = arrivals.map((arrival) => {
-      const window = layout.filter(({ sample }) => sample.rows === arrival.rows);
-      const first = window.find(({ sample }) => sample.lastRowHeight > 0) ?? null;
-      const last = window[window.length - 1] ?? null;
-      return {
-        index: arrival.index,
-        firstHeight: first ? first.sample.lastRowHeight : null,
-        firstGap: first ? first.sample.gap : null,
-        firstPlaceholder: first ? first.sample.lastRowPlaceholder : null,
-        settledHeight: last ? last.sample.lastRowHeight : null,
-        frames: window.length,
-      };
+    // ── Leg A: a cold open at a viewport taller than the whole first page ──────
+    // The real first-page response is delayed, not replaced: the route continues
+    // to the same server, so the transcript, its rows and its timings are still
+    // the app's — only the loading shape stays on screen long enough to be read.
+    await page.setViewportSize(FIRST_OPEN_NON_SCROLLABLE);
+    await page.addInitScript(installFirstOpenLedger);
+    await page.route('**/api/providers/sessions/*/messages*', async (route) => {
+      await page.waitForTimeout(350).catch(() => undefined);
+      await route.continue().catch(() => undefined);
     });
-
-    // Every frame the sampler saw, as one line each: the criterion is about what the pane did
-    // frame by frame, so the run's output has to carry the frames rather than a summary of them.
-    console.log(`whole-row frames (${samples.length}):`);
-    for (let index = 0; index < samples.length; index += 1) {
-      console.log(`  ${describeSample(samples[index], index)}`);
+    await page.goto('/');
+    await settleSecondDocument(page, pageEvidence);
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      if (await sessionLink().isVisible().catch(() => false)) break;
+      await projectRow().click();
+      try {
+        await expect(sessionLink()).toBeVisible({ timeout: 10_000 });
+        break;
+      } catch {
+        // Collapsed again (or the click missed); the loop clicks once more.
+      }
     }
-    console.log(`whole-row arrivals: ${JSON.stringify(arrivals.map((arrival) => ({
-      row: arrival.index,
-      rows: arrival.rows,
-      delivered: arrival.delivered,
-      gap: Math.round(arrival.settledGap),
-      button: arrival.button,
-      firstHeight: perRow[arrival.index].firstHeight,
-      firstGap: perRow[arrival.index].firstGap === null ? null : Math.round(perRow[arrival.index].firstGap),
-      firstPlaceholder: perRow[arrival.index].firstPlaceholder,
-      settledHeight: perRow[arrival.index].settledHeight,
-      frames: perRow[arrival.index].frames,
-    })))}`);
-    console.log(`whole-row settled gaps: ${settledGaps.map((gap) => Math.round(gap)).join(' → ')}`);
-    console.log(`whole-row content heights: ${contentHeightTrace.map((entry) => entry.height).join(' → ')}`);
-    console.log(`whole-row row mutations: ${rowMutations.length} `
-      + `${rowMutations.map((entry) => `${entry.kind}@${entry.t}:${entry.stamp === null ? '-' : entry.stamp.slice(11, 23)}`).join(' ')}`);
-    console.log(`whole-row pane height: ${start.clientHeight}`);
-    console.log(`whole-row drift: worst settled gap ${Math.max(...settledGaps.map((gap) => Math.abs(gap)))}px; `
-      + `arrival-frame shortfall off the intrinsic box `
-      + `${perRow.slice(1).map((row) => `${Math.round((row.firstGap ?? 0) - ((row.firstHeight ?? 0) - WHOLE_ROW_INTRINSIC_PX))}`).join(',')}px`);
+    await clickSessionLink(page, sessionLink(), pageEvidence);
+    await expect(page).toHaveURL(new RegExp(`/session/${SESSION_ID}$`));
+    await waitForFirstOpenSettle(page);
+    const firstOpen = await readFirstOpenLedger(page);
+    await stopFirstOpenLedger(page);
+    await page.unroute('**/api/providers/sessions/*/messages*');
 
-    /* ---------------------------------------------------------------- */
-    /*  The placeholder box took part                                     */
-    /* ---------------------------------------------------------------- */
+    const appWrites = firstOpen.events.filter((event) => event.kind === 'app-write');
+    const inputs = firstOpen.events.filter((event) => event.kind === 'input');
+    const history = readHistoryLedger(firstOpen);
+    const hydrated = firstOpen.events.find((event) => event.kind === 'hydrated');
+    const settledEvent = firstOpen.events.find((event) => event.kind === 'settled');
+    const hydratedSample = firstOpen.samples.find((sample) => sample.rows > 0);
+    expect(hydrated, 'the first page has to hydrate during the observed interval').toBeTruthy();
+    expect(hydratedSample, 'a sampled frame has to hold the first page').toBeTruthy();
+    expect(settledEvent, 'the first screen has to reach a stable window').toBeTruthy();
+    expect(firstOpen.settledAt).not.toBeNull();
 
-    // The red this case exists for is a layout mechanism, not a slow frame: while a row the pane has
-    // never drawn is being laid out, its box is the intrinsic size the stylesheet gives it, and the
-    // pane's geometry — including the scroll position the follow writes — is computed against that
-    // box. A run in which the box never entered the geometry cannot say anything about a follow that
-    // misread it, so its participation is asserted here rather than assumed.
-    //
-    // What the participation looks like from the sampler's chair is a *shortfall*, not a row height:
-    // the commit-time pin answers the placeholder's growth inside the same frame, which drags the
-    // row into view and lets the browser render it for real before the frame is sampled. So by the
-    // time a frame can be read, the row is already at its own height — and the placeholder is
-    // visible only as the distance the pane was left behind by: the row's real height minus the
-    // intrinsic box it was standing in for. (Drop `contain-intrinsic-size` and the same frame reads
-    // the row's whole height as the shortfall instead; 1135 - 240 = 895 is the box's fingerprint.)
-    //
-    // The first row of the run is exempt and read separately: an empty conversation has no bottom
-    // to have been pinned to, so its arrival frame measures the content against the pane rather
-    // than one bottom against the next.
-    for (const row of perRow.slice(1)) {
-      expect(
-        row.firstGap === null || row.firstHeight === null
-          ? Number.NaN
-          : Math.abs(row.firstGap - (row.firstHeight - WHOLE_ROW_INTRINSIC_PX)),
-        `row ${row.index} has to leave the pane behind by exactly its own height minus the intrinsic `
-        + `box the pane laid it out at (${WHOLE_ROW_INTRINSIC_PX}px), or the box was not in the `
-        + `geometry the pane's scroll was placed against (${JSON.stringify(row)})`,
-      ).toBeLessThanOrEqual(2);
-    }
-    for (const row of perRow) {
-      expect(
-        row.firstHeight ?? 0,
-        `row ${row.index} has to arrive taller than the pane it arrives in, or it lands at the fold, `
-        + `the intrinsic box is never what stands in for it, and the family cannot separate `
-        + `(${JSON.stringify(row)} vs pane ${start.clientHeight})`,
-      ).toBeGreaterThan(start.clientHeight);
-      expect(
-        Math.abs((row.settledHeight ?? 0) - (row.firstHeight ?? 0)),
-        `row ${row.index} may not change height between its first sampled frame and the last — that `
-        + `spread is what a re-laid-out row looks like, and it would make the shortfall above a `
-        + `moving target (${JSON.stringify(row)})`,
-      ).toBeLessThanOrEqual(2);
-    }
-
-    /* ---------------------------------------------------------------- */
-    /*  The pane stayed pinned                                            */
-    /* ---------------------------------------------------------------- */
-
-    // The criterion's bound, read once per row after it had stopped moving. This is the reading a
-    // reader would make: the row arrived, the pane is showing its last line.
-    const aboveBottom = arrivals
-      .filter((arrival) => Math.abs(arrival.settledGap) > AT_BOTTOM_PX)
-      .map((arrival) => ({ row: arrival.index, gap: Math.round(arrival.settledGap), button: arrival.button }));
+    // The fixture: the pane was not scrollable before the rows arrived, and the
+    // rows were the late growth the settle had to wait for.
+    const early = firstOpen.samples.find(
+      (sample) => sample.rows === 0 && sample.scrollHeight <= sample.clientHeight,
+    );
     expect(
-      aboveBottom,
-      `the pane has to be at the bottom after each whole row arrives (gaps: `
-      + `${settledGaps.map((gap) => Math.round(gap)).join(' → ')})`,
+      early,
+      'the cold open has to show a non-scrollable pane before its first page lands',
+    ).toBeTruthy();
+    // `scrollHeight` is clamped to the viewport at this height, so the growth is
+    // read off the content column itself rather than the scroll container.
+    expect(
+      hydratedSample!.scrollHeight,
+      'the first page reports the pane at its own height',
+    ).toBeLessThanOrEqual(hydratedSample!.clientHeight);
+    expect(
+      early!.contentHeight,
+      'the loading pane has to be too short to hold the page',
+    ).toBeLessThan(hydratedSample!.contentHeight);
+    expect(hydratedSample!.rows, 'the first page is one page of rows').toBe(FIRST_PAGE_ROWS);
+
+    // The settle's own reading: two unchanged frames later, the pane is at the
+    // bottom. No user input has happened, so nothing but the app can have moved it.
+    const finalSample = firstOpen.samples[firstOpen.samples.length - 1];
+    expect(
+      finalSample.gap,
+      `the settled first screen must be at the bottom (gap ${finalSample.gap}px)`,
+    ).toBeLessThanOrEqual(AT_BOTTOM_PX);
+    expect(finalSample.scrollHeight, 'the first screen is not scrollable at this viewport').toBeLessThanOrEqual(
+      finalSample.clientHeight,
+    );
+    expect(inputs, 'no hand may have moved the pane before the settle is measured').toEqual([]);
+
+    // The placement writes are the app's, and their call sites identify them.
+    expect(appWrites.length, 'the settle has to have placed the pane').toBeGreaterThan(0);
+    expect(
+      appWrites.every((write) => (write.caller ?? '').length > 0),
+      `every app write has to carry its call site: ${JSON.stringify(appWrites.slice(0, 3))}`,
+    ).toBe(true);
+    const hydratedIndex = firstOpen.samples.indexOf(hydratedSample!);
+    const settleWindow = firstOpen.samples.slice(Math.max(0, hydratedIndex - 1));
+    const lastGrowthAt = settleWindow.reduce((latest, sample, index) => {
+      const previousSample = index > 0 ? settleWindow[index - 1] : null;
+      const grew = previousSample
+        && (sample.contentHeight !== previousSample.contentHeight
+          || sample.scrollHeight !== previousSample.scrollHeight
+          || sample.clientHeight !== previousSample.clientHeight);
+      return grew ? sample.t : latest;
+    }, hydratedSample!.t);
+    const lastWrite = appWrites[appWrites.length - 1];
+    // The stable window is the last two unchanged frames before the ledger calls
+    // the first screen settled; the last initialization write belongs inside it.
+    // A later growth that opens no gap (the pane is not scrollable here) needs no
+    // write at all, so its timestamp is recorded rather than compared.
+    expect(
+      lastWrite.t,
+      `the last initialization write has to fall inside the stable window (write ${lastWrite.t}, settled ${firstOpen.settledAt}, last growth ${lastGrowthAt})`,
+    ).toBeGreaterThanOrEqual(firstOpen.settledAt! - 64);
+    expect(
+      lastWrite.t,
+      `the last initialization write has to fall inside the stable window (write ${lastWrite.t}, settled ${firstOpen.settledAt})`,
+    ).toBeLessThanOrEqual(firstOpen.settledAt! + 50);
+    expect(
+      appWrites.filter((write) => write.t > firstOpen.settledAt! + 120),
+      'no initialization write may continue past the settled first screen',
     ).toEqual([]);
 
-    // And the same bound frame by frame, with the one exception a follow cannot avoid: the frame a
-    // growth lands on may be painted before the write that answers it. That frame is allowed, and
-    // only that frame — the next one has to be pinned, which is what separates a growth being
-    // followed from a gap being kept.
-    const grew = (index: number) => index > 0
-      && samples[index].scrollHeight > samples[index - 1].scrollHeight + AT_BOTTOM_PX;
-    const unpinnedFrames = samples
-      .map((sample, index) => ({ sample, index }))
-      .filter(({ sample }) => Math.abs(sample.gap) > AT_BOTTOM_PX)
-      .filter(({ index }) => (
-        !grew(index)
-        || index + 1 >= samples.length
-        || Math.abs(samples[index + 1].gap) > AT_BOTTOM_PX
-      ))
-      .map(({ sample, index }) => `${describeSample(sample, index, grew(index))}`
-        + `,next${index + 1 < samples.length ? Math.round(samples[index + 1].gap) : 'n/a'}`);
+    // Requests: one first page (`limit=20&offset=0`) and no older page at all.
+    // The background fact this case keeps is that the earlier cold-open field
+    // observation was exactly this first-page request with a multi-thousand-pixel
+    // gap; a `limit=50` older-page request was never synchronously captured, and
+    // nothing here is allowed to present one as the confirmed cause.
+    const firstPage = history.filter((request) => request.limit === FIRST_PAGE_ROWS);
     expect(
-      unpinnedFrames,
-      `the pane has to stay pinned while whole rows arrive, allowing one frame per growth`,
+      firstPage.length,
+      `the cold open must issue exactly one first-page request (${JSON.stringify(history)})`,
+    ).toBe(1);
+    expect(firstPage[0].offset, 'the first page is offset 0').toBe(0);
+    expect(readOlderPageLedger(firstOpen), 'no older page may be requested during the first open').toEqual([]);
+
+    console.log(`first open readings ${JSON.stringify({
+      viewport: FIRST_OPEN_NON_SCROLLABLE,
+      priorFieldObservation: 'cold open: limit=20&offset=0 with a ~2.3-3.0k px gap; no limit=50 captured synchronously; causality not claimed',
+      earlyPane: early && {
+        scrollHeight: Math.round(early.scrollHeight),
+        clientHeight: Math.round(early.clientHeight),
+        rows: early.rows,
+      },
+      hydrated: { t: hydrated!.t, rows: hydrated!.rows, scrollHeight: Math.round(hydrated!.scrollHeight) },
+      settled: { t: firstOpen.settledAt, gap: Math.round(finalSample.gap), scrollTop: Math.round(finalSample.scrollTop) },
+      history,
+      appWrites: appWrites.map((write) => ({ t: write.t, value: Math.round(write.value ?? 0), caller: write.caller })),
+      lastGrowthAt,
+      inputs: inputs.length,
+      samples: firstOpen.samples.length,
+    })}`);
+
+    // ── Leg B: a real wheel up, then a late growth, must not be followed ──────
+    await page.setViewportSize(FIRST_OPEN_GESTURE);
+    const resized = await waitForSettledPane(page);
+    expect(
+      resized.scrollHeight,
+      'the shorter pane has to make the same first page scrollable for the gesture to move it',
+    ).toBeGreaterThan(resized.clientHeight);
+    await pointAtPane(page);
+    // At least one real wheel: a pane that merely *settled* above the bottom has
+    // not detached the reader, and the growth below would be followed. The wheel
+    // is what makes the reading the reader's own claim.
+    let away = resized;
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      await page.mouse.wheel(0, -FIRST_OPEN_WHEEL_PX);
+      away = await waitForSettledPane(page);
+      if (away.gap > AT_BOTTOM_PX && away.scrollTop > away.clientHeight * 2 + 100) break;
+    }
+    expect(away.gap, `a real wheel up has to leave the bottom (gap ${away.gap}px)`).toBeGreaterThan(AT_BOTTOM_PX);
+    // Outside the prefetch band, so this gesture is not a request — the older-page
+    // arm below is the explicit control.
+    expect(
+      away.scrollTop,
+      'the gesture has to land outside the prefetch band, or the read below is measuring the prefetch',
+    ).toBeGreaterThan(away.clientHeight * 2 + 100);
+
+    const anchorBefore = await readVisibleAnchor(page);
+    expect(anchorBefore, 'a visible row has to anchor the reading position').not.toBeNull();
+    expect(anchorBefore!.stamp, 'the anchored row needs a timestamp to be found again by').not.toBeNull();
+    const scrollTopBefore = away.scrollTop;
+    await clearInstruments(page);
+    const growth = await growContentBelowViewport(page, GROWTH_PX);
+    expect(growth, 'the late growth has to land in the content column').not.toBeNull();
+    expect(growth!, 'the growth has to be observable in the content height').toBeGreaterThan(away.scrollHeight);
+    const afterGrowth = await waitForSettledPane(page);
+    const anchorAfterOffset = await readRowOffset(page, anchorBefore!.stamp!);
+    expect(
+      anchorAfterOffset,
+      'the row the reading was anchored on has to stay in the transcript',
+    ).not.toBeNull();
+    // The reading is the row the reader was on: a follow that pulled the pane down
+    // would move it. Browser scroll anchoring, if it answers re-estimated content
+    // above, moves the *offset* while keeping this row exactly where it was, so
+    // the row is the invariant and the writes are the mechanism.
+    expect(
+      Math.abs(anchorAfterOffset! - anchorBefore!.offset),
+      `the anchored row must stay where the reader left it (${anchorBefore!.offset} → ${anchorAfterOffset})`,
+    ).toBeLessThanOrEqual(1);
+    const growthReadings = await readInstruments(page);
+    const downwardWrites = growthReadings.__scrollWrites.filter((write) => write.value > scrollTopBefore + 1);
+    expect(
+      downwardWrites,
+      `the initialization follow must not write the reading back towards the bottom (${JSON.stringify(downwardWrites)})`,
     ).toEqual([]);
-
-    // Non-vacuity: the run has to have contained growths to follow and frames to read, or every
-    // bound above is a statement about an empty window.
-    expect(samples.length, 'the run has to have been sampled').toBeGreaterThan(WHOLE_ROW_COUNT);
     expect(
-      samples.filter((_, index) => grew(index)).length,
-      'rows have to have kept arriving while the sampler watched',
-    ).toBeGreaterThanOrEqual(WHOLE_ROW_COUNT);
+      afterGrowth.gap,
+      `the reader has to still be away from the bottom (gap ${afterGrowth.gap}px)`,
+    ).toBeGreaterThan(AT_BOTTOM_PX);
+    console.log(`first open gesture readings ${JSON.stringify({
+      viewport: FIRST_OPEN_GESTURE,
+      before: { scrollTop: Math.round(scrollTopBefore), gap: Math.round(away.gap), anchor: Math.round(anchorBefore!.offset) },
+      after: { scrollTop: Math.round(afterGrowth.scrollTop), gap: Math.round(afterGrowth.gap), anchor: Math.round(anchorAfterOffset!) },
+      grownBy: Math.round(afterGrowth.scrollHeight - away.scrollHeight),
+      appWritesInGrowthWindow: growthReadings.__scrollWrites.length,
+      downwardWrites: downwardWrites.length,
+    })}`);
 
-    // The conversation the pane is showing is the one the rows were addressed to, or the readings
-    // above are of some other session's transcript.
-    expect(new URL(page.url()).pathname).toBe(`/session/${sessionId}`);
+    // ── Leg C: the explicit Load Earlier control, on a scrollable long
+    // transcript. This is the fixture where an anchored row can physically be
+    // kept: there is more than a viewport of content below it, so the restore is
+    // not forced to clamp at the bottom. The control sits above the loaded rows,
+    // so the browser's own scroll into view is what brings it under the press —
+    // the app's proximity prefetch answers that scroll, and the press itself is
+    // then a real control activation against the one page already in flight.
+    await page.setViewportSize(PREFETCH_CONTROL);
+    await openSessionAtRoute(page, PREFETCH_SESSION_ID);
+    await waitForFirstOpenSettle(page);
+    const beforeClickLedger = await readFirstOpenLedger(page);
+    const clickFixture = await readFixture(page);
+    expect(clickFixture.rows, 'the long first page has to hold rows').toBeGreaterThan(0);
+    expect(
+      clickFixture.scrollHeight,
+      'the click fixture has to be scrollable, or no reading anchor can be preserved',
+    ).toBeGreaterThan(clickFixture.clientHeight);
+    expect(
+      readOlderPageLedger(beforeClickLedger),
+      'the programmatic settle writes must not have requested any older page',
+    ).toEqual([]);
+    const loadEarlier = page.getByRole('button', { name: 'Load earlier messages' });
+
+    await loadEarlier.click({ timeout: FIRST_OPEN_ACTION_MS });
+    let afterPrepend = await readFixture(page);
+    for (let attempt = 0; attempt < 80 && afterPrepend.rows <= clickFixture.rows; attempt += 1) {
+      await page.waitForTimeout(100);
+      afterPrepend = await readFixture(page);
+    }
+    expect(
+      afterPrepend.rows,
+      `the press has to prepend the older rows (${clickFixture.rows} → ${afterPrepend.rows})`,
+    ).toBeGreaterThan(clickFixture.rows);
+    const afterClickLedger = await readFirstOpenLedger(page);
+    const olderAfterClick = readOlderPageLedger(afterClickLedger);
+    expect(
+      olderAfterClick.length,
+      `the press has to load exactly one older page (${JSON.stringify(olderAfterClick)})`,
+    ).toBe(1);
+    expect(
+      afterClickLedger.events.some((event) => event.kind === 'input' && event.detail === 'mousedown'),
+      'the older page has to arrive from a real press on the control',
+    ).toBe(true);
+    // The anchor the restore replays, read in the request's own step (the same
+    // row `captureScrollRestoreState` picks).
+    const olderRequestEvent = afterClickLedger.events.find(
+      (event) => event.kind === 'history' && Number(event.limit) >= 50,
+    );
+    expect(olderRequestEvent, 'the older-page request has to be in the ledger').toBeTruthy();
+    expect(olderRequestEvent!.anchorStamp, 'the request has to carry its restore anchor').toBeTruthy();
+    expect(olderRequestEvent!.anchorOffset, 'the anchor has to have a measured offset').not.toBeNull();
+
+    await waitForSettledPane(page);
+    const restoredOffset = await readRowOffset(page, olderRequestEvent!.anchorStamp!);
+    expect(restoredOffset, 'the row the restore anchored on has to stay in the transcript').not.toBeNull();
+    expect(
+      Math.abs(restoredOffset! - olderRequestEvent!.anchorOffset!),
+      `the prepend restore has to keep the anchored row within 1px (${olderRequestEvent!.anchorOffset} → ${restoredOffset})`,
+    ).toBeLessThanOrEqual(1);
+    const restoredGeometry = await readGeometry(page);
+    expect(
+      restoredGeometry.gap,
+      `the restore must not re-pin the pane to the bottom under the reader (gap ${restoredGeometry.gap}px)`,
+    ).toBeGreaterThan(AT_BOTTOM_PX);
+    const postPrependFixture = await readFixture(page);
+    const barReadings = afterClickLedger.samples
+      .filter((sample) => sample.rows > 0)
+      .map((sample) => ({ t: sample.t, state: sample.olderHistory, height: sample.olderHistoryHeight }));
+    expect(
+      barReadings.some((reading) => reading.state === postPrependFixture.olderHistory && reading.height > 0),
+      `the older-history bar's state and height have to be in the ledger (${JSON.stringify(barReadings.slice(0, 6))})`,
+    ).toBe(true);
+    await stopFirstOpenLedger(page);
+    console.log(`first open load-earlier readings ${JSON.stringify({
+      viewport: PREFETCH_CONTROL,
+      before: {
+        rows: clickFixture.rows,
+        olderHistory: clickFixture.olderHistory,
+        scrollHeight: Math.round(clickFixture.scrollHeight),
+        clientHeight: Math.round(clickFixture.clientHeight),
+      },
+      after: {
+        rows: afterPrepend.rows,
+        olderHistory: postPrependFixture.olderHistory,
+        anchor: Math.round(restoredOffset!),
+      },
+      requestAnchor: {
+        stamp: olderRequestEvent!.anchorStamp,
+        offset: Math.round(olderRequestEvent!.anchorOffset!),
+      },
+      olderPageRequests: olderAfterClick,
+      restoredGapPx: Math.round(restoredGeometry.gap),
+      barStates: Array.from(new Set(barReadings.map((reading) => reading.state))),
+      barHeights: barReadings.slice(0, 8).map((reading) => reading.height),
+    })}`);
+
+    // ── Leg D: a scrollable first screen whose bottom is inside the prefetch
+    // band. The initialization write must ask for nothing; a real wheel up must
+    // still ask through the shipped path (the positive control).
+    await page.setViewportSize(FIRST_OPEN_BAND);
+    await openSessionAtRoute(page, SESSION_ID);
+    await waitForFirstOpenSettle(page);
+    // The ledger's stable window is the *pane's*; the app's own settle may still
+    // be placing the rows' real heights. Read the steady state the criterion
+    // measures, then let any report its placement raised arrive.
+    const bandSettled = await waitForSettledPane(page);
+    await page.waitForTimeout(400);
+    const bandLedger = await readFirstOpenLedger(page);
+    expect(
+      bandSettled.scrollHeight,
+      'the band fixture has to be scrollable',
+    ).toBeGreaterThan(bandSettled.clientHeight);
+    expect(
+      bandSettled.gap,
+      `the band fixture has to settle at the bottom (gap ${bandSettled.gap}px)`,
+    ).toBeLessThanOrEqual(AT_BOTTOM_PX);
+    expect(
+      bandSettled.scrollTop,
+      'the fixture is only a negative control if its bottom lies inside the prefetch band',
+    ).toBeLessThanOrEqual(bandSettled.clientHeight * 2);
+    // Give any delayed scroll report from the settle time to arrive, then assert
+    // the programmatic writes requested nothing.
+    await page.waitForTimeout(400);
+    const afterSettleDelay = await readFirstOpenLedger(page);
+    expect(
+      readOlderPageLedger(afterSettleDelay),
+      'the initialization writes must not start an older-page read, even at the band',
+    ).toEqual([]);
+    expect(
+      afterSettleDelay.events.some((event) => event.kind === 'input'),
+      'no input may have been delivered before the negative control is read',
+    ).toBe(false);
+
+    await pointAtPane(page);
+    await clearInstruments(page);
+    await page.mouse.wheel(0, -FIRST_OPEN_WHEEL_PX);
+    let positiveRequests = readOlderPageLedger(await readFirstOpenLedger(page));
+    for (let attempt = 0; attempt < 60 && positiveRequests.length === 0; attempt += 1) {
+      await page.waitForTimeout(100);
+      positiveRequests = readOlderPageLedger(await readFirstOpenLedger(page));
+    }
+    expect(
+      positiveRequests.length,
+      'a real wheel up inside the band must still ask for exactly one older page',
+    ).toBe(1);
+    expect(
+      positiveRequests[0].limit,
+      'the positive control asks for a real older page',
+    ).toBeGreaterThanOrEqual(50);
+    const positiveLedger = await readFirstOpenLedger(page);
+    expect(
+      positiveLedger.events.some((event) => event.kind === 'input' && event.detail === 'wheel'),
+      'the positive control has to have been a real wheel',
+    ).toBe(true);
+    await stopFirstOpenLedger(page);
+    console.log(`first open prefetch control readings ${JSON.stringify({
+      viewport: FIRST_OPEN_BAND,
+      settled: {
+        scrollTop: Math.round(bandSettled.scrollTop),
+        clientHeight: Math.round(bandSettled.clientHeight),
+        scrollHeight: Math.round(bandSettled.scrollHeight),
+        gap: Math.round(bandSettled.gap),
+      },
+      programmaticOlderRequests: readOlderPageLedger(afterSettleDelay).length,
+      realWheelOlderRequests: positiveRequests,
+    })}`);
+
+    // ── Leg E: re-entering a hydrated session keeps the reading anchor ────────
+    await page.setViewportSize(FIRST_OPEN_GESTURE);
+    await openSessionAtRoute(page, SESSION_ID);
+    await waitForSettledPane(page);
+    await pointAtPane(page);
+    // One real wheel, for the same reason as the growth arm: only the input makes
+    // the reading the reader's claim that a re-entry has to restore.
+    let reading = await readGeometry(page);
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      await page.mouse.wheel(0, -FIRST_OPEN_WHEEL_PX);
+      reading = await waitForSettledPane(page);
+      if (reading.gap > AT_BOTTOM_PX) break;
+    }
+    expect(reading.gap, 'the re-entry fixture has to start away from the bottom').toBeGreaterThan(AT_BOTTOM_PX);
+    const reentryAnchor = await readVisibleAnchor(page);
+    expect(reentryAnchor, 'a visible row has to anchor the reading position').not.toBeNull();
+    expect(reentryAnchor!.stamp, 'the anchored row needs a timestamp to be found again by').not.toBeNull();
+
+    // Leave the chat view and come back to the same, already-hydrated session.
+    // The session route does not change and the store is not refetched; only the
+    // transcript view loses and regains activity — the re-entry lifecycle.
+    await page.getByRole('tab', { name: 'Files' }).click({ timeout: FIRST_OPEN_ACTION_MS });
+    await page.waitForTimeout(300);
+    await page.getByRole('tab', { name: 'Chat' }).click({ timeout: FIRST_OPEN_ACTION_MS });
+    await waitForSettledPane(page);
+    const reentryAfterOffset = await readRowOffset(page, reentryAnchor!.stamp!);
+    expect(reentryAfterOffset, 'the anchored row has to survive the re-entry').not.toBeNull();
+    const reentryGeometry = await readGeometry(page);
+    expect(
+      Math.abs(reentryAfterOffset! - reentryAnchor!.offset),
+      `re-entry must restore the reading anchor within 1px (${reentryAnchor!.offset} → ${reentryAfterOffset})`,
+    ).toBeLessThanOrEqual(1);
+    expect(
+      reentryGeometry.gap,
+      `the first-open settle must not re-seat a re-entered session at the bottom (gap ${reentryGeometry.gap}px)`,
+    ).toBeGreaterThan(AT_BOTTOM_PX);
+    console.log(`first open re-entry readings ${JSON.stringify({
+      viewport: FIRST_OPEN_GESTURE,
+      anchorBefore: Math.round(reentryAnchor!.offset),
+      anchorAfter: Math.round(reentryAfterOffset!),
+      gapBefore: Math.round(reading.gap),
+      gapAfter: Math.round(reentryGeometry.gap),
+    })}`);
   });
 });
