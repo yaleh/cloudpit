@@ -30,7 +30,9 @@ import ChatInterface from '@/modules/chat/ChatInterface';
 import { resetChatDrafts } from '@/shared/api/chatDrafts';
 import enChat from '@/modules/i18n/locales/en/chat.json';
 import { resetUserPreferences } from '@/shared/settings/userSettings';
-import type { SessionStore } from '@/modules/chat-session';
+import type * as ChatComposerModule from '@/modules/chat-composer';
+import type * as ChatSessionModule from '@/modules/chat-session';
+import type * as SharedApiModule from '@/shared/api';
 import type { ChatMessage, Project, ProjectSession, ServerEvent } from '@/shared/types';
 
 const SESSION_ID = 'session-codebuddy-edit';
@@ -85,7 +87,7 @@ vi.mock('@/modules/auth', () => ({ useAuth: () => ({ token: null }) }));
 const okJson = (data: unknown) => Promise.resolve({ ok: true, json: async () => data });
 
 vi.mock('@/shared/api', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/shared/api')>();
+  const actual = await importOriginal<typeof SharedApiModule>();
   return {
     ...actual,
     api: {
@@ -435,7 +437,7 @@ async function mountAbortProbe(options: {
   onRunFailure?: (failure: { terminal: boolean }) => void;
 }) {
   const actualHandlers = await vi.importActual<
-    typeof import('@/modules/chat-session/hooks/useChatRealtimeHandlers')
+    typeof ChatSessionModule
   >('@/modules/chat-session/hooks/useChatRealtimeHandlers');
 
   const requests: RefreshRequest[] = [];
@@ -446,13 +448,21 @@ async function mountAbortProbe(options: {
   const store = {
     appendRealtime: () => undefined,
     finalizeStreaming: () => undefined,
-  } as unknown as SessionStore;
+  } as unknown as ChatSessionModule.SessionStore;
 
   state.messages = options.messages;
 
   const Probe = () => {
     const [, force] = React.useReducer((value: number) => value + 1, 0);
-    rerenderProbe = () => force();
+    // The probe is a test seam: it hands the test a way to re-render after the
+    // persisted transcript replaces the optimistic rows. Publishing it from an
+    // effect keeps the assignment out of render (reassigning a binding owned by
+    // the enclosing scope during render is a side effect the lint rule refuses).
+    // `requestLatestMessages` runs after mount, so the seam is always set first.
+    React.useEffect(() => {
+      rerenderProbe = () => force();
+      return () => { rerenderProbe = null; };
+    }, []);
 
     actualHandlers.useChatRealtimeHandlers({
       isActive: options.isActive ?? true,
@@ -503,7 +513,7 @@ async function mountAbortProbe(options: {
 /** The shipped composer, so the frame is the one production really emits. */
 async function mountRealComposer(sendMessage: (frame: Record<string, unknown>) => void) {
   const { useChatComposerState } = await vi.importActual<
-    typeof import('@/modules/chat-composer/hooks/useChatComposerState')
+    typeof ChatComposerModule
   >('@/modules/chat-composer/hooks/useChatComposerState');
 
   return renderHook(() => useChatComposerState({
