@@ -33,7 +33,7 @@ depends_on:
 - [x] AC3 **基线下降**：`dead-exports-baseline.json` 从 2,133 降到更低；`--baseline` 判据 exit 0；贴 before/after。
 - [x] AC4 **无回归**：受影响测试、`npm run typecheck`、相关 lint 全绿；贴 tests/pass/fail。
 - [x] AC5 **残余清单**：未处理的候选按模块/置信度列出，记录后续分诊；不得把「候选」全部当「已裁」。
-- [ ] AC6 **anti-drift**：`git diff --name-only` 只含本任务 Touches；`anti-drift-touches-check.js --task gap-dead-export-triage --merge-target develop` → `ANTI-DRIFT OK`。
+- [x] AC6 **anti-drift**：`git diff --name-only` 只含本任务 Touches；`anti-drift-touches-check.js --task gap-dead-export-triage --merge-target develop` → `ANTI-DRIFT OK`。
 
 ## DoD
 贴出：(a) 20 条抽样与误报率；(b) 10 条删除的 diff 与消费者检查；(c) 基线 2,133→N 的读数；(d) 测试/typecheck/lint；(e) 残余清单与后续分诊；(f) anti-drift。若某条候选既有外部消费者或动态引用，保留并记入残余，不得为凑 10 条强删。
@@ -64,9 +64,10 @@ depends_on:
 
 - **AC1 误报率**：锁定 `adcb9170b:scripts/contraction-candidates/dead-exports-baseline.json` 的 2,133 条；样本算法 = 对第 i 条计算 `sha256(SEED:i:kind:target)` 升序取前 20，`SEED=gap-dead-export-triage-2026-12`（可复现、等概率无放回）。20 条逐条 counterCheck（grep 定义文件外提及 + 测试读者/动态 import/barrel/公共面）：**误报 0/20 = 0%**，未判定 0/20；0/20 的 95% 上界 ≈ 16.8%（rule of three）。形态：死 barrel re-export 9/20、内部自用型 export 11/20。清单见 docs §2。
 - **AC2 第一清批次**：主批次 10 条删除项（15 个候选条目）：`electron/appIdMigration.js` 8 条死导出、删 `src/modules/cockpit/hooks/useCockpitFocus.ts`（旧路径重复，5 条目）、删 `server/modules/websocket/services/websocket-writer.service.ts`（旧 writer，2 条目）；每条消费者检查见 docs §2b/§3。补充批次 10 条（10 条目）全部来自固定种子样本：内部自用型 export 8 条 + 源导出另有直接读者的死 barrel re-export 2 条；见 docs §3b。合计 20 条删除项 / 25 个候选条目；重扫 `removed=25, added=0`。`server/shared/ports/session-turn.port.ts` 按 Plan 5 保留（4 条目记入残余）。
-- **AC3 基线下降**：`--emit-baseline` 刷新后条目 **2,133 → 2,132**；`--baseline` → `{"status":"ok","baselineCandidates":2132,"newCandidates":[]}`，**exit 0**。披露：同一棵 develop 树开工时实时读数是 2,157（44 个 current-only 键、20 个 stale 键，来自兄弟任务并发落地与 CodeBuddy settings 搬路径）；归因 **2,133 − 25（本任务）− 20（stale 键）+ 44（新键）= 2,132**；同树读数 2,157 → 2,132。
+- **AC3 基线下降**：`--emit-baseline` 刷新后条目 **2,133 → 2,132**；`--baseline` → `{"status":"ok","baselineCandidates":2132,"newCandidates":[]}`，**exit 0**（merge develop 后复跑同读数）。披露：同一棵 develop 树开工时实时读数是 2,157（44 个 current-only 键、20 个 stale 键，来自兄弟任务并发落地与 CodeBuddy settings 搬路径）；归因 **2,133 − 25（本任务）− 20（stale 键）+ 44（新键）= 2,132**；同树读数 2,157 → 2,132。
 - **AC4 无回归**：electron appid 16/16；websocket 模块 168/168；dead-exports 判据 4/4；补充批次受影响 server 测试（llm-client / voice-data / sessions-watcher ×2 / migrations / codex-host multihost / goal-exit-gate）40/40；`npm run typecheck` 绿（root+server+scripts）；改动面 `npx oxlint` exit 0。全量 lint 为 develop 既有 baseline-red（23 错误：`src/modules/chat-session/hooks/sessionStore.ts` 21、`server/modules/settings/tests/codebuddy-models-json.test.ts` 2），均未触碰。
 - **AC5 残余清单**：2,132 条 = dead-export 2,131 + unreferenced-module 1（session-turn.port）；confidence high 1,154 / medium 978；barrel `index.ts` 死 re-export 651（648 medium）；top 模块 providers 430 / quay 245 / observation 101 / architecture 79；策略保留 session-turn port 4 条与 `src/shared`/`shared` 面候选。详见 docs §6。
+- **AC6 anti-drift**：`anti-drift-touches-check.js --task gap-dead-export-triage --worktree <wt> --merge-target develop` → `ANTI-DRIFT OK: task gap-dead-export-triage — 17 actual file(s), all within declared Touches (18 glob(s))`，exit 0（merge develop 后结论不变）。实际变更面 17 文件：2 个删除、1 个新 docs、1 个基线、1 个 README、12 个源码（electron + 11 个样本/legacy 文件）。
 - **ADR-007 暗轴**：该轴仍暗,理由:本任务只删除无入边模块与无读者导出，不新增/不重构架构依赖，未产出 archguard L_D/L_G 读数。
 
 ## Touches note
