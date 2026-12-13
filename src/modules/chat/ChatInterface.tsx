@@ -1506,15 +1506,11 @@ function ChatInterface({
             // a live stream writing into it is not recoverable.
             onWithdrawResidentCommand={handleWithdrawResidentCommand}
             onEditMessage={supportsMessageEditing && !isProcessing ? beginEditMessage : undefined}
-            // The fallback belongs to the providers that cannot rewind at all.
-            // On an editable provider an unanchored row is a row the client has
-            // not reconciled yet (an aborted run's optimistic `local_…` row, say),
-            // not a row that can only be copied: drawing the as-new pencil there
-            // put "append a second turn" behind the same pencil as the real
-            // "replace this turn", and a person asking to re-send got an append.
-            // Such a row now draws nothing until its refresh restores the anchor;
-            // only a provider the matrix says cannot edit keeps the explicit
-            // as-new entry. Both arms still wait for the matrix answer.
+            // The fallback belongs to providers the matrix says cannot rewind at
+            // all. On an editable provider an unanchored row is an unreconciled
+            // row (an aborted run's optimistic `local_…` row, say): drawing the
+            // as-new pencil there put "append a second turn" behind the same
+            // pencil as the real "replace this turn". Both arms wait for the matrix.
             onEditAsNewMessage={
               providerCapabilitiesLoaded && !isProcessing && !supportsMessageEditing
                 ? beginEditAsNewMessage
