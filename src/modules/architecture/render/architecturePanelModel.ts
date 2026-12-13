@@ -46,6 +46,7 @@ import type { ArchitectureDetailRanking, ArchitectureDetailTier } from '@/module
 import type {
   ArchitectureElementRelationFilter,
   ArchitectureFilterHidden,
+  ArchitectureFilterResult,
   ArchitectureRelationPreset,
 } from '@/modules/architecture/dom/readout/elementRelationFilter';
 import type { EmptyStateCauseResult } from '@/modules/architecture/dom/readout/emptyStateCause';
@@ -288,10 +289,7 @@ export type ArchitecturePanelReadyScope = {
   readonly detailReading: ArchitectureDetailReading | undefined;
   readonly diagramView: ArchitectureDiagramView;
   readonly dismissTouchHint: () => void;
-  readonly displayNeighbourhood: {
-    readonly nodes: readonly ArchitectureRendererNode[];
-    readonly edges: ArchitectureRendererEdge[];
-  } | null;
+  readonly displayNeighbourhood: ArchitectureRendererGraph | null;
   readonly dockLayoutLocked: boolean;
   readonly dockOpen: boolean;
   readonly dockSummary: string | null;
@@ -428,6 +426,61 @@ export type ArchitecturePanelReadyScope = {
   readonly unpinNode: (node: ArchitectureRendererNode) => void;
   readonly unresolvedOpen: boolean;
   readonly visibleHover: ArchitectureRendererHover | null;
+};
+
+/**
+ * The PURE view-model seam's input (`architecturePanelView.ts`): the facts a
+ * render needs, with no React object among them. The owner hook reads each from
+ * its controllers/state and makes one call; the engine has no hooks, effects or
+ * DOM, so the draw derivation is testable without a renderer.
+ */
+export type ArchitecturePanelViewInput = {
+  /** The payload as it arrived for the current subgraph; null before it loads. */
+  readonly rawNeighbourhood: ArchitectureRendererGraph | null;
+  /** Which subgraph is on screen — decides whether the element axis applies. */
+  readonly granularity: ArchitectureGranularity;
+  /** The reader's remembered element/relation selection. */
+  readonly filter: ArchitectureElementRelationFilter;
+  /** The manually hidden relations, as `from\0to\0relationType` content keys. */
+  readonly hiddenEdgeKeys: ReadonlySet<string>;
+  /** The one-node "only show it" slice, or null for the whole graph. */
+  readonly soloNodeId: string | null;
+  /** The detail tier (the zoom-shaped cut) the ranking applies. */
+  readonly detail: ArchitectureDetailTier;
+  /** What the server reported hiding for the request; absent before it loads. */
+  readonly serverHidden: ArchitectureFilterHidden | undefined;
+  /** The node a search asked to centre; it survives the layout budget. */
+  readonly focusNodeId: string | null;
+  /** The curation store's manual pins; they survive the layout budget too. */
+  readonly pinnedIds: readonly string[];
+};
+
+/**
+ * What the pure engine returns: the drawable graph at each stage of the cut,
+ * plus the hidden-count, detail and layout readings built from it. Every field
+ * is a value the ready tree renders; none is React state.
+ */
+export type ArchitecturePanelView = {
+  /** Direct seeds and pins the local filter may not remove. */
+  readonly filterExemptIds: ReadonlySet<string>;
+  /** The element/relation filter the current granularity actually applies. */
+  readonly displayFilter: ArchitectureElementRelationFilter;
+  /** The arrived payload after `applyFilter`, with its own hidden reading. */
+  readonly filteredGraph: ArchitectureFilterResult | null;
+  /** `filteredGraph` with the manually hidden relations removed. */
+  readonly activeNeighbourhood: ArchitectureRendererGraph | null;
+  /** `activeNeighbourhood` after the one-node solo slice. */
+  readonly displayNeighbourhood: ArchitectureRendererGraph | null;
+  /** What the server's request filter plus the local filter removed. */
+  readonly hiddenReading: ArchitectureFilterHidden;
+  /** The detail tier's ranking over `displayNeighbourhood`. */
+  readonly detailRanking: ArchitectureDetailRanking | null;
+  /** Retained vs. in-scope counts for the detail knob. */
+  readonly detailReading: ArchitectureDetailReading | undefined;
+  /** The focused node plus the manual pins, unioned for the layout budget. */
+  readonly layoutPinnedIds: readonly string[];
+  /** The graph the renderer is handed, after the layout budget's cut. */
+  readonly layoutFit: ArchitectureLayoutBudgetFit | null;
 };
 
 /** The panel model: one branch screen at a time, ending in the ready tree's full scope. */
