@@ -1,0 +1,111 @@
+{
+  "task": "gap-codebuddy-fork-from-assistant-answer",
+  "runId": "fork-1797205671961",
+  "startedAt": "2026-12-13T23:47:51.966Z",
+  "isolated": {
+    "stateRoot": "/data/home/yale/work/claudecodeui-worktrees/gap-codebuddy-fork-from-assistant-answer/tmp/codebuddy-real-app-acceptance/fork-1797205671961",
+    "port": 17537,
+    "home": "/data/home/yale/work/claudecodeui-worktrees/gap-codebuddy-fork-from-assistant-answer/tmp/codebuddy-real-app-acceptance/fork-1797205671961/home",
+    "nonProductionPort": true,
+    "credentialCopiedNotMutated": true
+  },
+  "external": {
+    "binary": "/home/yale/.nvm/versions/node/v24.21.0/bin/codebuddy",
+    "reason": "codebuddy 2.191.0; credential unexpired"
+  },
+  "tokens": {
+    "firstToken": "FORKSEED_b19db571",
+    "secondToken": "LATEWORD_b19db571",
+    "firstAck": "ACK_b19db571",
+    "secondAck": "LATE_b19db571"
+  },
+  "screenshots": [
+    "/data/home/yale/work/claudecodeui-worktrees/gap-codebuddy-fork-from-assistant-answer/tmp/codebuddy-real-app-acceptance/screenshots/fork-1797205671961-e1-two-rounds-with-fork-buttons.png",
+    "/data/home/yale/work/claudecodeui-worktrees/gap-codebuddy-fork-from-assistant-answer/tmp/codebuddy-real-app-acceptance/screenshots/fork-1797205671961-e2-forked-session-first-round-only.png",
+    "/data/home/yale/work/claudecodeui-worktrees/gap-codebuddy-fork-from-assistant-answer/tmp/codebuddy-real-app-acceptance/screenshots/fork-1797205671961-e3-fork-followup-answers-first-round.png"
+  ],
+  "preRunAcpPids": [
+    264409,
+    1162330,
+    2543591,
+    2883107,
+    3081827,
+    3137867,
+    3418320,
+    3478454
+  ],
+  "worktreeHead": "f9d3f5548ce1a93877c9912f2c4d128f6831caa4",
+  "sourceAppSessionId": "12f5748f-a4dc-4743-95e6-2e1d5af4e7c3",
+  "model": {
+    "selected": "hy4flash-free"
+  },
+  "source": {
+    "nativeId": "01a271ce-5278-7c1e-a004-a5a1ecfe5232",
+    "path": "/data/home/yale/work/claudecodeui-worktrees/gap-codebuddy-fork-from-assistant-answer/tmp/codebuddy-real-app-acceptance/fork-1797205671961/home/.codebuddy/projects/data-home-yale-work-claudecodeui-worktrees-gap-codebuddy-fork-from-assistant-answer-tmp-codebuddy-real-app-acceptance-fork-1797205671961-home-work-cb-fork-acceptance/01a271ce-5278-7c1e-a004-a5a1ecfe5232.jsonl",
+    "sha256Before": "4f6c3af6b9dd8ceddbc5ce3e42e6ad9a24cd904282c1441b9f2b32e9794d568a",
+    "rows": 15,
+    "sha256After": "4f6c3af6b9dd8ceddbc5ce3e42e6ad9a24cd904282c1441b9f2b32e9794d568a"
+  },
+  "forkRequestBody": {
+    "upToAnchorId": "01a271ce-552a-79c4-8da9-e2d227794d65"
+  },
+  "forkResponse": null,
+  "forkedAppSessionId": "8bbfcb4a-0d81-4adf-8f4a-3b2a02bc56cd",
+  "forked": {
+    "nativeId": "be41a6d7-a8f3-41cb-b52a-c8aa96444187",
+    "path": "/data/home/yale/work/claudecodeui-worktrees/gap-codebuddy-fork-from-assistant-answer/tmp/codebuddy-real-app-acceptance/fork-1797205671961/home/.codebuddy/projects/data-home-yale-work-claudecodeui-worktrees-gap-codebuddy-fork-from-assistant-answer-tmp-codebuddy-real-app-acceptance-fork-1797205671961-home-work-cb-fork-acceptance/be41a6d7-a8f3-41cb-b52a-c8aa96444187.jsonl",
+    "sha256": "180589df18cde7fcaf0adc8ddd0556ee5f9eac3199ae260e3ddea9f9d6e5fd4d",
+    "rows": 14,
+    "cutAtFirstAnswer": true,
+    "secondTurnAbsent": true
+  },
+  "acpReplay": {
+    "frameCount": 12,
+    "historyBracket": [
+      {
+        "sessionUpdate": "session_info_update",
+        "_meta": {
+          "codebuddy.ai/historyReplay": "start",
+          "codebuddy.ai/historyReplayTotalItems": 6
+        }
+      },
+      {
+        "sessionUpdate": "session_info_update",
+        "_meta": {
+          "codebuddy.ai/historyReplay": "end"
+        }
+      }
+    ],
+    "replayedTexts": [
+      "Please keep this session phrase in mind: FORKSEED_b19db571. Reply with exactly: ACK_b19db571",
+      "ACK_b19db571",
+      "What was the first session phrase I gave you? Reply with only that phrase.",
+      "FORKSEED_b19db571"
+    ],
+    "containsFirstAnswer": true,
+    "containsSecondAnswer": false
+  },
+  "forkArgv": [
+    "-r",
+    "01a271ce-5278-7c1e-a004-a5a1ecfe5232",
+    "--fork-session",
+    "--session-id",
+    "be41a6d7-a8f3-41cb-b52a-c8aa96444187"
+  ],
+  "forkArgvSourceArgs": [
+    "--fork-session"
+  ],
+  "postRunAcpPids": [
+    264409,
+    1162330,
+    2543591,
+    2883107,
+    3081827,
+    3137867,
+    3418320,
+    3478454
+  ],
+  "survivorsAfterStop": [],
+  "finishedAt": "2026-12-13T23:48:18.722Z",
+  "ok": true
+}

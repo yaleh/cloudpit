@@ -118,6 +118,70 @@ const isConversationRow = (row: AnyRecord): boolean =>
  * the same reason: the control plane reported success, and a "success" whose
  * disk state does not match is exactly the shape the criterion refuses.
  */
+/** What a fork's anchor truncation kept. */
+export type CodebuddyTranscriptForkTruncation = {
+  /** Rows kept: every row up to and including the anchor. */
+  keptRows: number;
+  /** Rows dropped after the anchor (the next turn and everything later). */
+  removedRows: number;
+};
+
+/**
+ * Truncates a FORKED transcript so it ends at `anchorRowId` (inclusive).
+ *
+ * This is the fork half of the on-disk story, and it is deliberately separate
+ * from the rewind truncation above: a fork is a fresh copy that has just been
+ * written, so nothing is being destroyed and no sidecar is needed (the source
+ * transcript is still the complete original). The copy is what makes the branch
+ * a real conversation under the provider's own id; cutting it at the anchor is
+ * what makes the branch start where the person pressed the button.
+ *
+ * The anchor is a ROW ID (the assistant answer's own `id`), not a user message:
+ * the measured `--fork-session` verb copies the whole source file, so the cut
+ * has to be expressed here, after the copy. Missing the anchor is a failure, not
+ * a silent full-history fork — the caller would otherwise store a row claiming a
+ * branch that contains turns the person did not choose.
+ */
+export async function truncateCodebuddyTranscriptAfterRow(
+  filePath: string,
+  anchorRowId: string,
+): Promise<CodebuddyTranscriptForkTruncation> {
+  const raw = await readFile(filePath, 'utf8').catch((error: NodeJS.ErrnoException) => {
+    throw new AppError(
+      `CodeBuddy fork could not read the copied transcript at ${filePath}: ${error.message}`,
+      { code: 'FORK_FAILED', statusCode: 502 },
+    );
+  });
+
+  const lines = raw.split('\n');
+  const anchorLineIndex = lines.findIndex((line) => {
+    if (!line.trim()) {
+      return false;
+    }
+    try {
+      const row = JSON.parse(line) as unknown;
+      return isRecord(row) && row.id === anchorRowId;
+    } catch {
+      return false;
+    }
+  });
+  if (anchorLineIndex < 0) {
+    throw new AppError(
+      `CodeBuddy's fork copy does not contain the anchor row ${anchorRowId}`,
+      { code: 'FORK_FAILED', statusCode: 502 },
+    );
+  }
+
+  const keptRows = anchorLineIndex + 1;
+  const removedRows = lines.filter((line, index) => index > anchorLineIndex && line.trim() !== '').length;
+  const kept = lines.slice(0, keptRows).join('\n');
+  const temporaryPath = `${filePath}.fork-${process.pid}-${Date.now()}.tmp`;
+  await writeFile(temporaryPath, `${kept}\n`, 'utf8');
+  await rename(temporaryPath, filePath);
+
+  return { keptRows, removedRows };
+}
+
 export async function truncateCodebuddyTranscriptAtUserMessage(
   filePath: string,
   userMessageId: string,

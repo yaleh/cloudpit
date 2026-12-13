@@ -397,11 +397,15 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // rows. It stayed false while that disk rewrite had no reading; the edit
     // criterion now proves it end to end.
     supportsMessageEditing: true,
-    // EVALUATED, NOT SUPPORTED (2026-12-11, real 2.190.0): ACP
-    // `session/fork` answers -32601 Method not found. `session/resume` exists
-    // but resumes the SAME conversation id; it is not a fork. The CLI's
-    // `--fork-session` is a per-run verb, not this resident path.
-    supportsSessionForking: false,
+    // MEASURED, SUPPORTED (2026-12-13, real 2.190.0, isolated HOME): the
+    // resident ACP `session/fork` verb answers -32601, but the CLI's per-run
+    // `codebuddy -r <source> --fork-session --session-id <new>` (NO `-p`) really
+    // writes a new transcript that ACP `session/load` accepts, calls no model
+    // and needs no credential. `CodebuddyProvider.fork` implements that path,
+    // cuts the copy at the assistant anchor and carries the tool-results
+    // sidecar. It is a per-run branch behind the SAME app action, not a change
+    // to the resident host.
+    supportsSessionForking: true,
     // EVALUATED, NOT SUPPORTED: the catalog is CodeBuddy's own. `set_model`
     // echoes an arbitrary id (and `set_config_option model` adopts it into the
     // session view), but there is no endpoint that registers a model/provider,

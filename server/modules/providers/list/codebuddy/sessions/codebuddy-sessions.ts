@@ -223,6 +223,63 @@ const isCodebuddyIncompleteAssistantTurn = (row: AnyRecord): boolean => {
 const isCodebuddyUserMessageRow = (row: AnyRecord | undefined): boolean =>
   Boolean(row && row.type === 'message' && row.role === 'user');
 
+/**
+ * The assistant row each turn may be forked from: its LAST text answer.
+ *
+ * A turn is the rows between two user messages. A turn can hold several
+ * assistant text rows — mid-turn narration before a tool call, then the final
+ * reply — so only the last one is the branch point; anchoring narration would
+ * offer "fork from here" beside a sentence the turn continued past. A turn that
+ * ends in the measured `status:"incomplete"` abort marker produced no answer at
+ * all, so it yields no anchor (the marker itself is a terminal reading, not
+ * prose to branch from).
+ *
+ * While the session is `running` the final turn's answer is still arriving, so
+ * its anchor is withheld — only that window; once idle it is written again.
+ * Completed turns keep their anchors in both readings.
+ */
+export function collectCodebuddyForkAnchorIds(rows: AnyRecord[], running: boolean): Set<string> {
+  const turnAnchors: Array<string | null> = [];
+  let openTurn = false;
+  let current: { id: string | null; incomplete: boolean } = { id: null, incomplete: false };
+
+  const closeTurn = (): void => {
+    if (openTurn) {
+      turnAnchors.push(current.id && !current.incomplete ? current.id : null);
+    }
+  };
+
+  for (const row of rows) {
+    if (isCodebuddyUserMessageRow(row)) {
+      closeTurn();
+      openTurn = true;
+      current = { id: null, incomplete: false };
+      continue;
+    }
+    if (!openTurn || row.type !== 'message' || row.role !== 'assistant') {
+      continue;
+    }
+    if (!readCodebuddyTranscriptMessage(row)) {
+      continue;
+    }
+    current = {
+      id: readOptionalString(row.id) ?? null,
+      incomplete: isCodebuddyIncompleteAssistantTurn(row),
+    };
+  }
+  closeTurn();
+
+  const anchors = new Set<string>();
+  const lastTurnIndex = turnAnchors.length - 1;
+  turnAnchors.forEach((id, index) => {
+    if (!id || (running && index === lastTurnIndex)) {
+      return;
+    }
+    anchors.add(id);
+  });
+  return anchors;
+}
+
 type CodebuddyEditAnchor = { id: string; content: string };
 
 /**
@@ -642,9 +699,24 @@ export class CodebuddySessionsProvider implements IProviderSessions {
     }
     rows = projectSupersededTranscriptRows(rows, sessionTurnSupersessionsDb.listSupersededUserRowIds(sessionId));
 
+    // The row the client's "fork from here" hands back. Only the turn's final
+    // assistant text row carries it; user rows keep only their edit anchor.
+    const forkAnchorIds = collectCodebuddyForkAnchorIds(rows, options.running === true);
+
     const messages: NormalizedMessage[] = [];
     for (const row of rows) {
-      messages.push(...normalizeCodebuddyTranscriptRow(row, sessionId, { rows }));
+      const rowMessages = normalizeCodebuddyTranscriptRow(row, sessionId, { rows });
+      const anchorId = readOptionalString(row.id);
+      if (anchorId && forkAnchorIds.has(anchorId)) {
+        for (let index = rowMessages.length - 1; index >= 0; index -= 1) {
+          const message = rowMessages[index];
+          if (message.kind === 'text' && message.role === 'assistant') {
+            message.forkAnchorId = anchorId;
+            break;
+          }
+        }
+      }
+      messages.push(...rowMessages);
     }
 
     // Attach each result to its call by callId, so the shared transcript pass

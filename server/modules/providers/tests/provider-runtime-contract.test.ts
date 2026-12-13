@@ -134,8 +134,20 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * pre-exit `git merge develop` (agy's write-path task had landed 99,918), so
  * the reading is the merged corpus, not a stale one. The only-shrinks rule
  * still binds the corpus going forward.
+ *
+ * RECORDED CHANGE (2026-12-13, gap-codebuddy-fork-from-assistant-answer):
+ * re-pinned 100,121 → 100,982. The fork task added the real behaviour criterion
+ * `codebuddy-fork.test.ts` (argv/file evidence, anchor cut + ACP replay, the two
+ * exit-0 negative arms, timeout kill, sidecar copy/rewrite, and the
+ * sessionsService row), the per-turn anchor arms in `codebuddy-read-facets.test.ts`,
+ * and the real-app fork arm in `codebuddy-real-app-acceptance.test.ts` (two
+ * rounds, the fork button, a branch-only follow-up, raw ACP replay, argv and
+ * source-sha readings). These are new fork-path asserts for this provider, not
+ * a copied provider file; the only-shrinks rule still binds going forward.
+ * Measured after the pre-exit `git merge develop`, so the reading is the merged
+ * corpus, not a stale one.
  */
-const PROVIDER_TEST_LOC_BUDGET = 100_121;
+const PROVIDER_TEST_LOC_BUDGET = 100_982;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
@@ -206,9 +218,11 @@ const codebuddyFixture: ProviderRuntimeContractFixture = {
       ['sessions', ['normalizeMessage', 'fetchHistory']],
       ['sessionSynchronizer', ['synchronize', 'synchronizeFile']],
       ['shell', ['launchCommand']],
+      ['fork', ['forkSession']],
     ],
     capabilities: {
       supportsCustomModels: false,
+      supportsSessionForking: true,
     },
   },
   expected: {

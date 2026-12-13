@@ -98,6 +98,7 @@
 7320	server/modules/mcp-gateway/tests/mcp-audit-route.test.ts
 7288	server/modules/providers/tests/session-fork.test.ts
 7262	server/modules/voice-realtime/tests/voice-realtime-streaming-stages.test.ts
+7217	server/modules/providers/tests/codebuddy-fork.test.ts
 7165	server/modules/voice-realtime/tests/voice-realtime-connection-resilience.test.ts
 6908	server/modules/oauth/tests/access-tokens.routes.test.ts
 6903	server/modules/providers/tests/claude-resident-remote-control-isolation.test.ts

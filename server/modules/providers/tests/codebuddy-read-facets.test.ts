@@ -153,7 +153,7 @@ const collectTypeScriptFiles = async (root: string): Promise<string[]> => {
   return files;
 };
 
-test('the registry mounts codebuddy with the read facets and no fork/rename', () => {
+test('the registry mounts codebuddy with the read facets and the measured fork, no rename', () => {
   const provider = providerRegistry.resolveProvider('codebuddy');
   assert.equal(provider.id, 'codebuddy');
   assert.ok(provider.auth);
@@ -165,9 +165,10 @@ test('the registry mounts codebuddy with the read facets and no fork/rename', ()
   assert.ok(provider.sessionSynchronizer);
   assert.ok(provider.shell);
   assert.equal(provider.shell?.displayName, 'CodeBuddy');
-  // Deliberately absent: ACP session/fork answers -32601, and there is no
-  // title write-back reading.
-  assert.equal(provider.fork, undefined);
+  // Fork is the measured per-run CLI branch, not ACP `session/fork` (-32601);
+  // rename stays absent because there is no title write-back reading.
+  assert.ok(provider.fork, 'the no-p CLI fork facet is mounted');
+  assert.equal(typeof provider.fork?.forkSession, 'function');
   assert.equal(provider.rename, undefined);
 
   // Registered and enumerable.
@@ -301,7 +302,14 @@ test('the read facets never spawn a process', async () => {
     // rather than by this scan, which would otherwise prohibit the only transport
     // the feature has.
     const residentSubtrees = new Set(['acp', 'host']);
-    const processOwners = new Set([path.join('sessions', 'codebuddy-rewind.service.ts')]);
+    const processOwners = new Set([
+      path.join('sessions', 'codebuddy-rewind.service.ts'),
+      // The fork's measured verb is a short-lived PER-RUN CLI process
+      // (`-r … --fork-session --session-id …`, no `-p`), not the resident ACP
+      // surface. It is covered by `codebuddy-fork.test.ts` (argv, file
+      // evidence, timeout kill), so this read-facet scan leaves it alone.
+      path.join('sessions', 'codebuddy-fork.provider.ts'),
+    ]);
     for (const file of await collectTypeScriptFiles(CODEBUDDY_DIRECTORY)) {
       const relative = path.relative(CODEBUDDY_DIRECTORY, file);
       if (residentSubtrees.has(relative.split(path.sep)[0]) || processOwners.has(relative)) {
@@ -408,6 +416,105 @@ test('the synchronizer indexes a transcript with its ai-title and cwd, excluding
       row.jsonl_path,
       path.join(slugDirectory, `${FIXTURE_SESSION_ID}.jsonl`),
     );
+  });
+});
+
+/**
+ * Two complete turns (each with reasoning, a tool call and mid-turn narration)
+ * plus, optionally, a third turn that aborts with the measured incomplete marker.
+ * The narration rows are deliberately text so the anchor rule has to pick the
+ * LAST text row of each turn rather than the first assistant prose it sees.
+ */
+const forkAnchorTranscript = (withAbortedTurn: boolean): Json[] => {
+  const rows: Json[] = [
+    { type: 'message', id: 'm-u1', role: 'user', timestamp: '2026-12-10T01:00:00.000Z', content: [{ type: 'input_text', text: 'first question' }] },
+    { type: 'reasoning', timestamp: '2026-12-10T01:00:01.000Z', rawContent: [{ type: 'reasoning_text', text: 'thinking one' }] },
+    { type: 'message', id: 'm-n1', role: 'assistant', timestamp: '2026-12-10T01:00:02.000Z', content: [{ type: 'text', text: 'Let me check.' }] },
+    { type: 'function_call', callId: 'm-c1', name: 'Bash', arguments: '{"command":"ls"}', timestamp: '2026-12-10T01:00:03.000Z' },
+    { type: 'function_call_result', callId: 'm-c1', name: 'Bash', status: 'completed', output: { type: 'text', text: 'ok' }, providerData: { toolResult: { content: 'ok' } }, timestamp: '2026-12-10T01:00:04.000Z' },
+    { type: 'message', id: 'm-a1', role: 'assistant', timestamp: '2026-12-10T01:00:05.000Z', content: [{ type: 'text', text: 'first answer' }] },
+    { type: 'message', id: 'm-u2', role: 'user', timestamp: '2026-12-10T01:00:06.000Z', content: [{ type: 'input_text', text: 'second question' }] },
+    { type: 'message', id: 'm-n2', role: 'assistant', timestamp: '2026-12-10T01:00:07.000Z', content: [{ type: 'text', text: 'Working on it.' }] },
+    { type: 'message', id: 'm-a2', role: 'assistant', timestamp: '2026-12-10T01:00:08.000Z', content: [{ type: 'text', text: 'second answer' }] },
+  ];
+  if (withAbortedTurn) {
+    rows.push(
+      { type: 'message', id: 'm-u3', role: 'user', timestamp: '2026-12-10T01:00:09.000Z', content: [{ type: 'input_text', text: 'third question' }] },
+      { type: 'message', id: 'm-n3', role: 'assistant', timestamp: '2026-12-10T01:00:10.000Z', content: [{ type: 'text', text: 'Starting.' }] },
+      {
+        type: 'message', id: 'm-inc', role: 'assistant', status: 'incomplete', timestamp: '2026-12-10T01:00:11.000Z',
+        content: [{ type: 'text', text: 'Interrupted by user' }],
+        providerData: { skipRun: true, error: { message: 'Interrupted by user' } },
+      },
+    );
+  }
+  return rows;
+};
+
+const writeForkAnchorTranscript = async (
+  sandbox: Sandbox,
+  sessionId: string,
+  rows: Json[],
+): Promise<void> => {
+  const projectsRoot = resolveCodebuddyProjectsRoot(sandbox.home);
+  const transcriptPath = path.join(projectsRoot, codebuddyProjectSlug(FIXTURE_PROJECT), `${sessionId}.jsonl`);
+  await mkdir(path.dirname(transcriptPath), { recursive: true });
+  await writeFile(transcriptPath, `${rows.map((row) => JSON.stringify(row)).join('\n')}\n`, 'utf8');
+  await new CodebuddySessionSynchronizer({ projectsRoot }).synchronize();
+};
+
+test('fork anchors are each turn’s final assistant text row — never narration, user, reasoning or tools', async () => {
+  await withDatabase(async (sandbox) => {
+    const sessionId = 'cb-fork-anchor-session';
+    await writeForkAnchorTranscript(sandbox, sessionId, forkAnchorTranscript(false));
+    const provider = new CodebuddySessionsProvider();
+
+    const idle = await provider.fetchHistory(sessionId);
+    const anchored = idle.messages.filter((message) => message.forkAnchorId);
+    assert.deepEqual(
+      anchored.map((message) => [message.role, message.content, message.forkAnchorId]),
+      [['assistant', 'first answer', 'm-a1'], ['assistant', 'second answer', 'm-a2']],
+      'one anchor per turn, on its final answer',
+    );
+    for (const content of ['Let me check.', 'Working on it.']) {
+      const narration = idle.messages.find((message) => message.content === content);
+      assert.ok(narration, `narration ${content} is present`);
+      assert.equal(narration.forkAnchorId, undefined, 'mid-turn narration is not a branch point');
+    }
+    assert.equal(
+      idle.messages.some((message) => message.role === 'user' && message.forkAnchorId),
+      false,
+      'user rows keep only their edit anchor',
+    );
+
+    // While the session is running the final turn has no anchor yet; the
+    // completed turn's anchor is untouched.
+    const running = await provider.fetchHistory(sessionId, { running: true });
+    assert.deepEqual(
+      running.messages.filter((message) => message.forkAnchorId).map((message) => message.forkAnchorId),
+      ['m-a1'],
+    );
+  });
+});
+
+test('an incomplete abort marker is not an answer and does not earn a fork anchor', async () => {
+  await withDatabase(async (sandbox) => {
+    const sessionId = 'cb-fork-anchor-incomplete-session';
+    await writeForkAnchorTranscript(sandbox, sessionId, forkAnchorTranscript(true));
+
+    const history = await new CodebuddySessionsProvider().fetchHistory(sessionId);
+    assert.deepEqual(
+      history.messages.filter((message) => message.forkAnchorId).map((message) => message.forkAnchorId),
+      ['m-a1', 'm-a2'],
+      'the completed turns keep their anchors; the aborted turn contributes none',
+    );
+    const marker = history.messages.find((message) => message.content === 'Interrupted by user');
+    assert.ok(marker, 'the incomplete marker still renders as the interruption reading');
+    assert.equal(marker.interrupted, true);
+    assert.equal(marker.forkAnchorId, undefined, 'a terminal marker is not an answer to branch from');
+    const narration = history.messages.find((message) => message.content === 'Starting.');
+    assert.ok(narration);
+    assert.equal(narration.forkAnchorId, undefined, 'narration before an abort is not promoted to an anchor');
   });
 });
 
