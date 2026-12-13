@@ -588,31 +588,34 @@ export function useChatRealtimeHandlers({
             setPendingPermissionRequests([]);
           }
 
-          if (msg.aborted) {
-            // Abort was requested — the complete event confirms it. No
-            // further UI action is needed beyond clearing the entry above.
-            break;
-          }
-
-          // Celebrate only successful runs (failed runs end with success: false).
-          if (msg.success !== false) {
-            showCompletionTitleIndicator();
-            void playChatCompletionSound();
-          } else if (sid && !msg.aborted) {
-            // The run ended without a successful answer. A failure before the
-            // first prompt never produces an assistant row, so the optimistic
-            // user row is the only place the failure can be stated.
-            onRunFailure?.({
-              sessionId: sid,
-              code: typeof msg.code === 'string' ? msg.code : undefined,
-              message: typeof msg.content === 'string' ? msg.content : undefined,
-              terminal: true,
-            });
+          if (!msg.aborted) {
+            // Celebrate only successful runs (failed runs end with success: false).
+            if (msg.success !== false) {
+              showCompletionTitleIndicator();
+              void playChatCompletionSound();
+            } else if (sid) {
+              // The run ended without a successful answer. A failure before the
+              // first prompt never produces an assistant row, so the optimistic
+              // user row is the only place the failure can be stated.
+              onRunFailure?.({
+                sessionId: sid,
+                code: typeof msg.code === 'string' ? msg.code : undefined,
+                message: typeof msg.content === 'string' ? msg.content : undefined,
+                terminal: true,
+              });
+            }
           }
 
           // The session id is stable for the whole conversation (allocated
           // before the first send), so the only follow-up is syncing the
           // viewed conversation with the now-persisted transcript.
+          //
+          // An aborted run needs this sync as much as a successful one. The
+          // prompt that was interrupted is still this client's optimistic
+          // `local_…` row until the persisted copy replaces it — and only the
+          // persisted row carries the `transcriptAnchorId` an edit is addressed
+          // by. Skipping the refresh left the row unanchored, so the next
+          // pencil press on it silently degraded to a plain `chat.send`.
           if (sid && sid === activeViewSessionId) {
             void requestLatestMessages(sid, isActiveRef.current);
           }
