@@ -106,6 +106,6 @@ extra:
 
 ## Evidence
 
-- 配套 quay 任务：`gap-suite-child-provider-home-isolation`（workspace `/data/home/yale/work/quay`，status `todo`，shape `proposal`，8 AC；2026-12-13 20:36 立案，commit `c9d252c33`）。职责：full-suite-runner 在 per-run `/tmp/quay-run-<id>/home` 下设置 `HOME` / `CODEX_HOME` / `CLAUDE_CONFIG_DIR` / `XDG_*`，只读播种 provider 凭据，默认 `QUAY_SUITE_HOME_MODE=isolated`，`inherit` 为逃生舱。本条是它的 claudecodeui 侧消费者（清理交互 + sync 排除 + 目标仓测试 env 审计）。
+- 配套 quay 任务：`gap-suite-child-provider-home-isolation`（workspace `/data/home/yale/work/quay`，status `ready`（promotion-driver 机械晋升；立案时 `todo`），shape `proposal`，8 AC；2026-12-13 20:36 立案，commit `c9d252c33`）。职责：full-suite-runner 在 per-run `/tmp/quay-run-<id>/home` 下设置 `HOME` / `CODEX_HOME` / `CLAUDE_CONFIG_DIR` / `XDG_*`，只读播种 provider 凭据，默认 `QUAY_SUITE_HOME_MODE=isolated`，`inherit` 为逃生舱。本条是它的 claudecodeui 侧消费者（清理交互 + sync 排除 + 目标仓测试 env 审计）。
 - 同批关系：两任务均为 `todo` 立案，quay 侧任务已由 promotion 流程读取；本条 DoD 要求该 id 与状态留在 Evidence，落地时逐项复核。
 
