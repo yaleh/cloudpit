@@ -11,6 +11,7 @@ extra:
   schema: execution
 depends_on:
   - architecture-empty-state-scope-causes
+  - gap-architecture-i18n-single-source-generation
 ---
 ## Proposal
 
