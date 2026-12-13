@@ -1,7 +1,7 @@
 ---
 id: gap-dead-export-triage
 title: P2 死导出分诊：对 2,133 个候选抽 20 条测误报率，先清 10 条高置信 legacy/重复模块并下调基线，不自动删除
-status: todo
+status: ready
 labels:
   - gap
   - P2
