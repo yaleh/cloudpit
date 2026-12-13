@@ -80,16 +80,18 @@ settings 模块只保留通用接缝：`settings.module.ts` 删除 source+port �
 
 ### (c) 测试读数（AC4/AC5/DoD c、e）
 
+以下读数均在**合并 develop 并解决 `server-import-cycle-budget.baseline.json` 冲突之后**重测（2026-12-13）：
+
 - `server/modules/settings/tests/codebuddy-models-json.test.ts`：7 pass / 0 fail（GET/PUT/probe 全经新的 registry 分发路由器）。
 - `server/modules/providers/tests/codebuddy-model-catalog.test.ts`：7 pass / 0 fail；新增臂 (g) 经 `providerRegistry` 读回 `settings.mountPath === 'codebuddy'` 与 `read/write/test`。
 - `server/modules/providers/tests/fake-provider.contract.test.ts`：6 pass / 0 fail；AC4 参数化循环覆盖 registry 全部 provider（claude/codex/cursor/opencode/codebuddy/dsh/agy/fake）：
   - 有 `settings` 的 provider 断言 `mountPath` 为单段小写路径 + `read`/`write`/（可选）`test` 为函数；fake 无 `settings` 是循环里合法的“缺省”用例，未被跳过；
   - 所有 mountPath 唯一；`codebuddy` 在集合中。
 - `src/shared/tests/codebuddy-descriptor.test.tsx`：8 pass / 0 fail；新增 (a2) 遍历 `PROVIDER_ORDER` 断言每行 descriptor 可解析、`modelConfigKind` ∈ 闭集，且只有 codebuddy 行声明 `codebuddy-models` 面板。
-- `server/modules/settings/tests/*.test.ts`：50 pass / 0 fail。
+- settings / provider-capability / codebuddy 合并跑（6 个 settings 测试文件 + `provider-capabilit*.test.ts` + `codebuddy-*.test.ts`）：tests 229 / pass 227 / fail 0 / skipped 2。
 - `server/shared/tests/architecture-ratchet.test.ts`：6 pass / 0 fail。
-- `server/shared/tests/server-import-cycle-budget.test.ts`：16 pass / 0 fail；读数 `files=851 staticEdges=3396 dynamicEdges=6 sccs=[] nodes=129 unresolvedInternal=17`。
-- `server/shared/tests/cloudpit-goal-exit-gate.test.ts`：3 pass / 0 fail（measured=129 ⊆ frozen=130 ⊆ pin=130）。
+- `server/shared/tests/server-import-cycle-budget.test.ts`：16 pass / 0 fail；合并后读数 `files=854 staticEdges=3406 dynamicEdges=6 sccs=[] nodes=130 unresolvedInternal=17`；baseline `nodeCount=130 == directoryManifest.length=130`（两侧各加一个目录的并集：`modules/providers/list/codebuddy/settings` + `modules/providers/shared`）。
+- `server/shared/tests/cloudpit-goal-exit-gate.test.ts`：3 pass / 0 fail（合并后 measured=130 ⊆ frozen=131 ⊆ pin=131；`missing=["modules/database/repositories"]` 是按设计允许的缺失读数）。
 - `npm run typecheck`：exit 0（root + server + scripts 三个 project 全通过）。
 
 ### (d) 切片矩阵（AC3/AC6，DoD d）
@@ -116,14 +118,13 @@ owner-out 语义文件（9）与归类：
 
 ### (e) ADR-007 暗轴读数
 
-- L_G server-import-cycle-budget: files=851 staticEdges=3396 dynamicEdges=6 sccs=0
-
-（同一判据另行打印 `nodes=129 unresolvedInternal=17`，均在本任务合并 develop 后实测。）
+- L_G server-import-cycle-budget: files=854 staticEdges=3406 dynamicEdges=6 sccs=0
+- L_G 同判据旁读: nodes=130 unresolvedInternal=17（合并 develop 后实测）
 
 ### (f) 边界
 
 - `npm run typecheck` exit 0。
-- `ANTI-DRIFT OK`：20 actual file(s), all within declared Touches (25 glob(s))；exit 0（收尾合并 task_write 提交后实测）。
+- `ANTI-DRIFT OK`：20 actual file(s), all within declared Touches (25 glob(s))；exit 0（合并 develop、解决 baseline 冲突并完成 merge commit 后实测）。
 
 ## Touches
 
@@ -152,16 +153,3 @@ owner-out 语义文件（9）与归类：
 - server/modules/settings/tests/codebuddy-models-json.test.ts
 - server/modules/providers/tests/codebuddy-model-catalog.test.ts
 - tasks/gap-provider-integration-descriptor-seam.md
-
-## Blocker
-
-**2026-12-13T06:41:24.103Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=merge-develop: Auto-merging server/shared/tests/cloudpit-goal-exit-gate.baseline.json
-Auto-merging server/shared/tests/cloudpit-goal-exit-gate.test.ts
-Auto-merging server/shared/tests/server-import-cycle-budget.baseline.json
-CONFLICT (content): Merge conflict in server/shared/tests/server-import-cycle-budget.baseline.json
-Auto-merging server/shared/tests/server-import-cycle-budget.test.ts
-Automatic merge failed; fix conflicts and then commit the result.
-- run_id：wk-prod-anchor
-- session_id：40ac61a8-3a48-400f-8035-9dacaf6b1c49
