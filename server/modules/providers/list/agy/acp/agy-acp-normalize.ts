@@ -2,6 +2,7 @@ import type { NormalizedMessage, ProviderCommand } from '@/shared/types.js';
 import { createNormalizedMessage, isRecord } from '@/shared/utils.js';
 
 import { resolveContextWindow } from '@/modules/providers/services/runtime/launch-spec.service.js';
+import { readAcpCurrentMode } from '@/modules/providers/shared/acp-mode-normalization.js';
 import {
   readAcpAvailableCommands,
   readAcpContentText,
@@ -113,29 +114,12 @@ export function readAgyAcpAvailableCommands(
 /**
  * Reads the live mode a control-plane update reports.
  *
- * Two measured frames can carry it: `current_mode_update` names the new mode
- * directly (`{currentModeId}`), and `config_option_update` repeats the
- * `session/new` `configOptions` array, whose mode option carries the current
- * value. `null` means "this is not a mode frame" (or it carried no usable
- * value), which is why the driver can call this for every update.
+ * The two frame shapes are the shared ACP reading
+ * (`shared/acp-mode-normalization.ts`); agy keeps this named entry point because
+ * its host driver and tests address the mode reading by provider.
  */
 export function readAgyAcpCurrentMode(update: AgyAcpUpdate): string | null {
-  if (update.sessionUpdate === 'current_mode_update') {
-    return readString(update, 'currentModeId');
-  }
-  if (update.sessionUpdate !== 'config_option_update') {
-    return null;
-  }
-  const options = Array.isArray(update.configOptions) ? update.configOptions : [];
-  for (const entry of options) {
-    if (!isRecord(entry)) continue;
-    if (entry.id !== 'mode' && entry.category !== 'mode') continue;
-    const current = readString(entry, 'currentValue');
-    if (current) {
-      return current;
-    }
-  }
-  return null;
+  return readAcpCurrentMode(update);
 }
 
 /**

@@ -265,6 +265,16 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'modules/providers/services/claude-activity',
   'modules/providers/services/runtime',
   'modules/providers/services/sessions',
+  // THIRTY-SECOND RECORDED CHANGE (2026-12-13,
+  // gap-provider-shared-normalization-seam): the four exact provider-normalization
+  // clones (MCP server-config normalization + JSON config reading, ACP current-mode
+  // parsing, permission tool naming) became three files at the shared-package root,
+  // which previously held only subpackages. It imports node builtins and
+  // server/shared/** only; its inbound edges are the provider adapters whose copies
+  // it replaced, which is the mandated shape of the extraction, and it sits in no
+  // SCC. Added here and to cloudpit-goal-exit-gate.baseline.json together, exactly
+  // as the recorded-change contract requires; the AC-394 G1 cycle is unchanged.
+  'modules/providers/shared',
   'modules/providers/shared/base',
   'modules/providers/shared/mcp',
   'modules/providers/shared/skills',

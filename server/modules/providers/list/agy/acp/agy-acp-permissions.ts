@@ -22,6 +22,7 @@ import {
   type PendingApproval,
 } from '@/modules/providers/shared/base/approval-broker.js';
 import type { ApprovalRequestsService } from '@/modules/providers/shared/base/approval-requests.service.js';
+import { readPermissionToolName } from '@/modules/providers/shared/permission-tool-names.js';
 import { isRecord } from '@/shared/utils.js';
 import type { AnyRecord, ProviderRuntimeWriter } from '@/shared/types.js';
 
@@ -50,17 +51,12 @@ function readToolCall(request: AgyAcpPermissionRequest): AnyRecord {
  * The `permission_request` frame's `toolName` for one request.
  *
  * The measured tool call names its tool (`run_command`); `title` and `kind` are
- * the honest fallbacks the frame carries when a future build omits `name`.
+ * the honest fallbacks the frame carries when a future build omits `name`. The
+ * name → title → kind reading is shared (`shared/permission-tool-names.ts`);
+ * agy's only difference is the placeholder used when nothing is named.
  */
 export function agyPermissionToolName(request: AgyAcpPermissionRequest): string {
-  const toolCall = readToolCall(request);
-  for (const key of ['name', 'title', 'kind'] as const) {
-    const value = toolCall[key];
-    if (typeof value === 'string' && value.trim()) {
-      return value.trim();
-    }
-  }
-  return 'agy_tool';
+  return readPermissionToolName(request, 'agy_tool');
 }
 
 /** The input shown in the approval card: what the agent would actually run. */
