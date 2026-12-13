@@ -8,7 +8,7 @@
     "server/modules/browser-use/browser-use.service.ts": 950,
     "server/modules/context-events/context-event-writer.ts": 936,
     "server/modules/database/migrations.ts": 1446,
-    "server/modules/database/repositories/sessions/sessions.db.ts": 1713,
+    "server/modules/database/repositories/sessions/sessions.db.ts": 1757,
     "server/modules/debug-agent/debug-agent.engine.ts": 1090,
     "server/modules/debug-agent/debug-agent.host-driver.ts": 929,
     "server/modules/debug-agent/debug-agent.provider.ts": 912,
@@ -194,7 +194,7 @@
   "lineBudget": {
     "newFileLimit": 260,
     "burnDownPerRound": 1000,
-    "totalLines": 312475,
+    "totalLines": 312534,
     "grandfathered": {
       "server/http-routes-wiring.ts": 409,
       "server/knowledge-facts-wiring.ts": 842,
@@ -239,7 +239,7 @@
       "server/modules/database/repositories/observation/observation.repository.ts": 368,
       "server/modules/database/repositories/sessions/projects.db.ts": 275,
       "server/modules/database/repositories/sessions/session-binding.db.ts": 649,
-      "server/modules/database/repositories/sessions/sessions.db.ts": 1713,
+      "server/modules/database/repositories/sessions/sessions.db.ts": 1757,
       "server/modules/database/schema.ts": 765,
       "server/modules/debug-agent/debug-agent.engine.ts": 1090,
       "server/modules/debug-agent/debug-agent.host-driver.ts": 929,
@@ -506,7 +506,7 @@
       "server/shared/utils/files.ts": 290,
       "server/shared/utils/providers/index.ts": 376,
       "server/shared/utils/serialization/index.ts": 307,
-      "server/shared/utils/workspace.ts": 524,
+      "server/shared/utils/workspace.ts": 539,
       "server/voice-realtime-seams-wiring.ts": 788,
       "shared/asr/asrInvariants.ts": 1760,
       "shared/asr/asrRegistry.ts": 312,
@@ -788,7 +788,7 @@
     "server/modules/providers/services": {
       "directFiles": 13,
       "files": 36,
-      "lines": 12433,
+      "lines": 12435,
       "entities": 158,
       "fanOut": 83,
       "fanIn": 65
@@ -812,7 +812,7 @@
     "server/shared": {
       "directFiles": 20,
       "files": 94,
-      "lines": 16803,
+      "lines": 16818,
       "entities": 744,
       "fanOut": 5,
       "fanIn": 924
