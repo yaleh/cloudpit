@@ -14,7 +14,7 @@ extra:
 depends_on: []
 ---
 ## Proposal
-<!-- dedup-ref --> 2026-12-13 只读核对：`gap-archguard-duplication-and-file-size-ratchet`（ready）只负责把 duplicateGroups 纳入棘轮，本条不碰 duplicateGroups，并依赖它先落地（同一对 ratchet 文件）；`gap-architecture-ratchet-census`（done）建立了五个维度，本条修复它们的仪器；`gap-service-line-ratchet-module-standard`（done）只把 260 行规则写进标准，本条把它变成可执行判据；`gap-service-line-ratchet-module-standard` 与 `gap-architecture-ratchet-census` 都不是重复。无 open 任务认领本机制。
+<!-- dedup-ref --> 2026-12-13 只读核对：`gap-archguard-duplication-and-file-size-ratchet`（ready）该任务已 superseded；其 duplicateGroups 维度已折叠进本条（Plan 7 / AC7），不再单独依赖。（同一对 ratchet 文件）；`gap-architecture-ratchet-census`（done）建立了五个维度，本条修复它们的仪器；`gap-service-line-ratchet-module-standard`（done）只把 260 行规则写进标准，本条把它变成可执行判据；`gap-service-line-ratchet-module-standard` 与 `gap-architecture-ratchet-census` 都不是重复。无 open 任务认领本机制。
 
 四个已实测的投影塌缩：
 1. `server/shared/tests/architecture-ratchet.test.ts:179-180` 的 provider 正则只认 `claude|codex|cursor|opencode`，`:72` 只豁免 `providers/list/`；当前非测试代码在 `providers/list/` 之外有 **85** 处 provider 相等分支，其中 **67** 处是 agy/codebuddy/dsh，判据完全看不见（只报 46）。
@@ -22,7 +22,7 @@ depends_on: []
 3. `:68` 的 `OVERSIZE_LIMIT = 800` 与标准「约 260 行」差 3 倍；当前 560 个非测试文件 >260 行，占 313,453 行（约 71%），而 >800 行只有 74 个。`PlantUmlGraph.tsx` 拆到 794 行就刚好通过。
 4. god-package 的 fileCount/entityCount 可以靠 `git mv` 满足；`claude` 的 `size-retrigg` 已经复发一次，`PlantUmlGraph` 1,820→794 后 viewport 仍有 27 文件、fanOut 338。
 
-范围：只修测量逻辑与基线，不重构产品代码；不改变既有 legacy 800 行围栏；不触碰 duplicateGroups；不做全仓 re-key。
+范围：只修测量逻辑与基线，不重构产品代码；不改变既有 legacy 800 行围栏；duplicateGroups 维度由本条同批承接（见 Plan 7 / AC7）；不做全仓 re-key。
 
 2026-12-13 优先级调整：原依赖的 `gap-archguard-duplication-and-file-size-ratchet` 已折叠进本条；`duplicateGroups` 维度与仪器修复同批落地，不再等待一个未开工的 P2。折叠后的重复维度仍只降不升，且不改变默认 6/50 的检测实现。
 
@@ -40,7 +40,7 @@ depends_on: []
 - [ ] AC2 **可变状态语义修正**：只读 `new Set([...])` fixture 不计；`.set()` fixture 计；基线重算并贴 112→N。
 - [ ] AC3 **260 行新文件上限 + burn-down**：261 行新文件 fixture 红；既有 pinned 条目不变；burn-down 字段由确定性测试强制执行。
 - [ ] AC4 **god-package 防搬迁**：只降 fileCount、不降 fanOut/行数的 fixture 红；top 10 fanOut/fanIn 基线已记录。
-- [ ] AC5 **既有门全绿**：`architecture-ratchet.test.ts`、`server-import-cycle-budget.test.ts`、`frontend-import-cycle-budget.test.ts` 全绿；duplicateGroups 未改；贴 tests/pass/fail。
+- [ ] AC5 **既有门全绿**：`architecture-ratchet.test.ts`、`server-import-cycle-budget.test.ts`、`frontend-import-cycle-budget.test.ts` 全绿；既有五维阈值未改；duplicateGroups 的变化只按 AC7 记账；贴 tests/pass/fail。
 - [ ] AC6 **anti-drift**：`git diff --name-only` 只含本任务 Touches；`anti-drift-touches-check.js --task gap-architecture-ratchet-instrument-repair --merge-target develop` → `ANTI-DRIFT OK`；未改 800 行 legacy 围栏。
 - [ ] AC7 **duplicateGroups 接入且 fail-closed**：baseline 增加 `duplicateGroups`（server=0、src=0、shared=0，附来源与日期）；measured > baseline 红、measured < baseline 绿；缺失快照 = `not-evaluated` 而非 0；贴 baseline JSON、正臂/负臂/false-form 读数。
 
