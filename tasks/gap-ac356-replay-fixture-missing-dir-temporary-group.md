@@ -2,7 +2,7 @@
 id: gap-ac356-replay-fixture-missing-dir-temporary-group
 title: 回放 spec 的 fixture workspace 未落盘、被侧栏 Temporary 组折叠：beforeAll 等不到项目行导致整份
   exit 1（AC-356 收口）
-status: ready
+status: done
 labels:
   - gap
   - defect
