@@ -1,7 +1,7 @@
 ---
 id: gap-unanchored-user-row-edit-fallback-gate
 title: 未带 anchor 的 user 行不得渲染 fallback 铅笔；edit-as-new 必须经 banner 显式确认才允许发送
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -88,11 +88,3 @@ CodeBuddy 现场（会话 `0b1e5dc3-…`，2026-12-13T13:48Z）显示：中止�
 - src/modules/chat/tests/editAsNewFallback.test.tsx
 - src/modules/chat/tests/codebuddyEditResend.test.tsx
 - src/modules/chat/tests/agyEditAndResend.test.tsx
-
-## Blocker
-
-**2026-12-13T15:16:46.308Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat-composer/hooks/useChatComposerState.ts 1482→1526 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
-- run_id：wk-prod-anchor
-- session_id：a44edc4d-517b-4cf2-b1f8-17cb0e4dbb13

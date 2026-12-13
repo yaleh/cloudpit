@@ -1506,15 +1506,15 @@ function ChatInterface({
             // a live stream writing into it is not recoverable.
             onWithdrawResidentCommand={handleWithdrawResidentCommand}
             onEditMessage={supportsMessageEditing && !isProcessing ? beginEditMessage : undefined}
-            // The two controls are decided per row, not per provider: a row the
-            // server stamped with an anchor can be replaced, and any other row
-            // still offers the explicit "edit as new message" fallback. Both
-            // callbacks are supplied whenever the matrix has answered, so a
-            // provider whose editing is real (agy: every typed prompt is an
-            // anchor after the Phase 2 fork/projection) does not lose the
-            // fallback on the inbound rows it cannot rewind.
+            // The fallback belongs to providers the matrix says cannot rewind at
+            // all. On an editable provider an unanchored row is an unreconciled
+            // row (an aborted run's optimistic `local_…` row, say): drawing the
+            // as-new pencil there put "append a second turn" behind the same
+            // pencil as the real "replace this turn". Both arms wait for the matrix.
             onEditAsNewMessage={
-              providerCapabilitiesLoaded && !isProcessing ? beginEditAsNewMessage : undefined
+              providerCapabilitiesLoaded && !isProcessing && !supportsMessageEditing
+                ? beginEditAsNewMessage
+                : undefined
             }
             onForkFromMessage={supportsSessionForking ? handleForkFromMessage : undefined}
             onRetryMessage={handleRetryFailedSend}
