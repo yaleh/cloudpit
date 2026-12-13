@@ -64,3 +64,10 @@ CodeBuddy 的中断不是“未配对的 tool_use”，而是一条持久的 ass
 - L_G server-import-cycle-budget: violations=0
 - L_D architecture-ratchet: violations=0
 
+## Blocker
+
+**2026-12-13T15:56:20.277Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/provider-runtime-contract.test.ts:   AssertionError [ERR_ASSERTION]: provider test LOC 99475 exceeds the 99272-line budget; move shared behaviour into providerRuntimeContract.ts instead of copying a provider file [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：4818a245-0288-41b6-a00e-80902decb9c1
