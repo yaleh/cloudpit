@@ -63,7 +63,9 @@ depends_on:
 - server/modules/settings/settings.module.ts
 - server/modules/settings/settings.routes.ts
 - server/modules/settings/settings.service.ts
-- server/modules/providers/list/codebuddy/settings/ (new; provider-owned settings adapter)
+- server/modules/providers/list/codebuddy/settings/codebuddy-models.settings.ts (new)
+- server/modules/providers/list/codebuddy/settings/codebuddy-models.service.ts (new)
+- server/modules/providers/list/codebuddy/settings/codebuddy-models.routes.ts (new)
 - src/shared/tests/codebuddy-descriptor.test.tsx
 - server/modules/settings/tests/codebuddy-models-json.test.ts
 - server/modules/providers/tests/codebuddy-model-catalog.test.ts
