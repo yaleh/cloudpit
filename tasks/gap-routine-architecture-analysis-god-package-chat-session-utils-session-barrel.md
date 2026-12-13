@@ -39,17 +39,30 @@ Split into utils/session/{delivery,history,permissions,freshness} subdirectories
 - statement: 修复后 `architecture-analysis|god-package-chat-session-utils-session-barrel` 不再以同一 concept_key 复发（同 routine + concept_key 的后续记录数应为 0）
 - recorded_at: 2026-12-13T16:23:08.721Z
 
+## 验证记录
+- L_G archguard: cycles=0（scope=src，analyze --no-cache 全新 work-dir `/tmp/ag-session-barrel`；`query --scope src --package-stats` 读到 `modules/chat-session/utils/session` files=4 entities=7，四个叶子各自 files≤8）
+- 拆分后 `modules/chat-session/utils/session` 直接文件数 = 4（index.ts + sessionCreation.ts + sessionSelectionReading.ts + liveToolRowUpsert.ts）≤ 15；搬出的 18 个实现文件分别落在 delivery(5)/history(7)/permissions(2)/freshness(4)，每个子目录各有一个窄 barrel `index.ts`。
+- 根 barrel `session/index.ts` re-export 模块数 = 5（delivery / freshness / history / permissions / sessionCreation）≤ 6。
+- 目录 SCC：`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/frontend-import-cycle-budget.test.ts` → 24/24 pass（directory/module/file/entity 四臂全绿，新子目录无环）。
+- 架构棘轮：`server/shared/tests/architecture-ratchet.test.ts` 全绿（per-file pin `moduleMutableState`/`providerNameBranches`/`lineBudget.grandfathered` 已按新路径 re-key，读数不变）。
+- 消费方回归：`npx vitest run src/modules/chat src/modules/chat-session` → 205 files / 1764 tests pass；cockpit session 卡片 3 files / 19 tests pass；`scripts/brand-allowlist-check.test.mjs` 11/11 pass。
+- `npx tsc --noEmit -p tsconfig.json` 与 `-p server/tsconfig.json` 均通过。
+
 ## AC
-- [ ] `.quay/routine-findings.jsonl` 中 finding `god-package-chat-session-utils-session-barrel`（routine `architecture-analysis`，runId `architecture-analysis-1797178988721`）所描述的问题被复核并处置
-- [ ] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
+- [x] `.quay/routine-findings.jsonl` 中 finding `god-package-chat-session-utils-session-barrel`（routine `architecture-analysis`，runId `architecture-analysis-1797178988721`）所描述的问题被复核并处置
+- [x] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
 
 ## DoD
-- [ ] 上面的判据实跑通过
-- [ ] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+- [x] 上面的判据实跑通过
+- [x] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
 
 ## Touches
-- `src/modules/chat-session/utils/session/index.ts`
-- `src/modules/chat-session/utils/session/sessionMessagePagination.ts`
-- `src/modules/chat-session/utils/session/sessionMessageReconciliation.ts`
-- `src/modules/chat-session/utils/session/sendDelivery.ts`
+- `src/modules/chat-session/utils/session/**`
+- `src/modules/chat-session/hooks/**`
+- `src/modules/chat-session/index.ts`
+- `src/modules/chat-session/tests/runtimeCatalogRefreshController.test.ts`
+- `server/shared/tests/architecture-ratchet.baseline.json`
+- `scripts/brand-allowlist-check.mjs`
+- `scripts/brand-allowlist-check.test.mjs`
+- `scripts/contraction-candidates/dead-exports-baseline.json`
 - `tasks/gap-routine-architecture-analysis-god-package-chat-session-utils-session-barrel.md`
