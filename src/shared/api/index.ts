@@ -23,7 +23,17 @@ export type { ApiRequestOptions } from '@/shared/api/requests';
 // would close an api → voice → settings → api directory cycle (voiceDebug/voiceShortcuts read
 // settings, userSettings reads this barrel). A zero-import leaf subpackage keeps the real file
 // graph acyclic and the frontend directory-cycle ratchet pinned.
-export * from '@/shared/voice/labels/voiceEditLabels';
+//
+// EXPLICIT NAMED RE-EXPORT, NOT `export *`. This is the one cross-domain surface the api barrel
+// carried; a wildcard across domains lets `shared/api` become a dumping ground that silently grows
+// `shared/voice`'s public surface, and it hides which symbols the api domain actually publishes.
+// The names are spelled out below so the boundary check
+// (`server/shared/tests/shared-domain-boundary.test.ts`) can assert "no domain barrel wildcard
+// re-exports another domain" without having to special-case this file. Consumers that already
+// import the leaf directly (`@/shared/voice/labels/voiceEditLabels`) are unaffected; the barrel
+// path stays source-compatible for any caller that still reaches it through `@/shared/api`.
+export { isIdentifierShaped, labelsFor } from '@/shared/voice/labels/voiceEditLabels';
+export type { VoiceEditLabel, VoiceEditOp, VoiceSourceSegment } from '@/shared/voice/labels/voiceEditLabels';
 // The direct path's request construction lives in the repository-root shared tree, the same
 // module the server and the CLI compile — see shared/asr/contract/transcriptionWire.ts.
 import {
