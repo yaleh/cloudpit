@@ -2,10 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { act, renderHook } from '@testing-library/react';
+import { useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { NormalizedMessage, Project, ProjectSession } from '@/shared/types';
 import { OLDER_MESSAGES_PAGE_SIZE, useTranscriptScrollController } from '@/modules/chat-session';
+import { createControllerRuntime } from '@/shared/hooks/hookRuntime';
+import { useController } from '@/shared/hooks/useController';
 
 /**
  * The transcript's scroll position used to be written from five places
@@ -2076,5 +2079,58 @@ describe('viewport ownership boundary', () => {
     expect(controller).toMatch(/container\.scrollTop = next;/);
     expect(session).toMatch(/sessionStore\.fetchMore/);
     expect(session).not.toMatch(/\.scrollTop\s*=/);
+  });
+});
+
+/**
+ * The phase the React-free runtime owes its owners: a layout effect runs after
+ * React has mutated the DOM and before the browser paints.
+ *
+ * `useController` hands the owner its inputs during React's *render*
+ * (`setInputs`), where the DOM is still the previous commit's. An owner layout
+ * effect flushed there reads the layout it rendered against rather than the one
+ * its commit produced — which is exactly how the transcript's growth follow lost
+ * a frame: it read the old `scrollHeight`, judged the pane already pinned, and
+ * the ResizeObserver's next-frame fallback was the only writer left.
+ */
+describe('react-free owner effect phase', () => {
+  it('runs a layout effect against the DOM its commit mutated, not the pre-commit layout', () => {
+    const readings: string[] = [];
+    // A value that only changes at commit, the way React writes the DOM: if the
+    // runtime flushes during render, it can only ever read the previous commit.
+    const committed = { current: 'pre-commit' };
+    const create = (inputs: { step: number }) =>
+      createControllerRuntime(
+        (hooks, args) => {
+          hooks.useLayoutEffect(() => {
+            readings.push(committed.current);
+          }, [args.step]);
+          return args.step;
+        },
+        inputs,
+      );
+
+    const view = renderHook(
+      ({ step }: { step: number }) => {
+        // The commit's own mutation: after React wrote the tree, before paint.
+        useLayoutEffect(() => {
+          committed.current = `commit-${step}`;
+        });
+        return useController(create, { step });
+      },
+      { initialProps: { step: 0 } },
+    );
+
+    expect(readings, 'the mount pass must see its own commit').toEqual(['commit-0']);
+
+    readings.length = 0;
+    act(() => {
+      view.rerender({ step: 1 });
+    });
+
+    expect(
+      readings,
+      'a layout effect flushed during render reads the previous commit; it must read the DOM its own commit produced',
+    ).toEqual(['commit-1']);
   });
 });

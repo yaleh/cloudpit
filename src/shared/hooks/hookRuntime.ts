@@ -22,6 +22,19 @@
  * The React binding is then only a `useSyncExternalStore` subscription to
  * `getSnapshot()`, and every rule can be driven from a plain test.
  *
+ * Effect phase (why the binding flushes, rather than the render pass)
+ * -------------------------------------------------------------------
+ * A React-bound owner renders inside React's render phase: `setInputs` runs the
+ * body while the DOM still holds the previous commit. Flushing effects there
+ * would run a layout effect against the layout it rendered against, not the one
+ * its commit produces — for the transcript's growth follow that reads the old
+ * `scrollHeight`, judges the pane already pinned, and leaves the write to the
+ * one-frame-late ResizeObserver fallback. So `setInputs` never flushes while a
+ * subscriber is present; the binding flushes layout effects from React's
+ * `useLayoutEffect` (after the DOM mutation, before paint) and passive effects
+ * from `useEffect` (after paint). A controller with no subscriber — the plain
+ * controller tests — keeps the synchronous render-and-flush pass.
+ *
  * Deliberate simplifications (documented, not hidden)
  * ---------------------------------------------------
  * - No context, transitions or Suspense; none of the owners use them.
@@ -81,6 +94,11 @@ export type ControllerRuntime<Inputs, Snapshot> = {
   subscribe(listener: () => void): () => void;
   /** Hands changed inputs to the body and re-renders silently (no notify). */
   setInputs(inputs: Inputs): void;
+  /** Runs the deferred layout effects; the binding calls it after React's DOM
+   *  mutation and before paint. */
+  flushLayoutEffects(): void;
+  /** Runs the deferred passive effects; the binding calls it after paint. */
+  flushPassiveEffects(): void;
   /** Runs the deferred effects; called from the wrapper's mount effect. */
   mount(): void;
   /** Runs every cleanup; the owner can be mounted again afterwards. */
@@ -308,6 +326,11 @@ export function createControllerRuntime<Inputs extends object, Snapshot>(
      * former hook bodies re-read the session store and other module-level
      * sources during render, so a parent render is itself an input. Dependency
      * arrays still decide which effects re-run, exactly as in React.
+     *
+     * With a subscriber the body pass is React's render phase — the DOM is
+     * still the previous commit's — so effects are left pending for the
+     * binding's commit-phase flushes. Without one (a plain controller test)
+     * render and effects stay one synchronous pass.
      */
     setInputs(next: Inputs): void {
       if (disposed) return;
@@ -316,7 +339,15 @@ export function createControllerRuntime<Inputs extends object, Snapshot>(
         dirty = true;
         return;
       }
-      renderNow();
+      renderNow(listeners.size === 0);
+    },
+    flushLayoutEffects(): void {
+      if (disposed || !mounted) return;
+      flushEffects(true);
+    },
+    flushPassiveEffects(): void {
+      if (disposed || !mounted) return;
+      flushEffects(false);
     },
     mount(): void {
       if (disposed || mounted) return;
