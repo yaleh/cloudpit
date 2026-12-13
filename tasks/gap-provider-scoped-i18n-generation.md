@@ -2,7 +2,7 @@
 id: gap-provider-scoped-i18n-generation
 title: Provider i18n 单一源 + 生成：provider 专属文案由 catalog/生成脚本产出，12 locale 不再手工编辑，复用
   architecture 生成器
-status: ready
+status: done
 labels:
   - gap
 parent: null
