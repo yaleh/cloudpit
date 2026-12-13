@@ -1,7 +1,7 @@
 ---
 id: gap-server-bootstrap-phase-explicit
 title: Make the server bootstrap an explicit pre-evaluation phase
-status: todo
+status: ready
 labels:
   - gap
   - architecture
