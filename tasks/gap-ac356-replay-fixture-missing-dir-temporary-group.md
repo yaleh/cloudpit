@@ -45,11 +45,11 @@ Playwright 的页面快照（`error-context.md`）里，侧栏普通项目行都
 
 ## AC
 
-- [ ] AC1（取假形态，证明修复真的承重）：在修复版上临时删掉新建目录的那行 `mkdirSync(workspacePath, …)`（或把它指向一个不存在的子目录），用 criterion 原命令整份运行必须以同一 `revealSession` 30s 超时 exit 非 0；恢复后复绿。记录两次读数（exit code + 失败行）。
-- [ ] AC2：`f=e2e/voice-realtime-segmented-replay-20261012.spec.ts; [ -f "$f" ] && ! grep -qE "test\.(fail|fixme|skip)\(|expectKnownDefect\(" "$f"` 退出 0（期望失败/跳过腿计数为 0）。
-- [ ] AC3：spec 的 `beforeAll` 在 `armScenario()` 之前对 fixture workspace 执行 `mkdirSync(..., { recursive: true })`，且有一条机械读数证明该目录在页面首次导航前存在（例如 `expect(existsSync(workspacePath)).toBe(true)` 的断言，或运行日志/`ls` 读数）；目录创建不得晚于 arming。
-- [ ] AC4：`DASHSCOPE_API_KEY= npx playwright test e2e/voice-realtime-segmented-replay-20261012.spec.ts --workers=1` 在当前代码上退出 0，`19 passed`；连续跑两次，逐用例 pass 列表一致。
-- [ ] AC5：本任务对 develop 的 diff（`git diff --stat develop...HEAD`）只含 `e2e/voice-realtime-segmented-replay-20261012.spec.ts` 与本任务文件；不改 `src/`、`server/`、`playwright.config.ts`，也不改兄弟 spec。
+- [x] AC1（取假形态，证明修复真的承重）：在修复版上临时删掉新建目录的那行 `mkdirSync(workspacePath, …)`（或把它指向一个不存在的子目录），用 criterion 原命令整份运行必须以同一 `revealSession` 30s 超时 exit 非 0；恢复后复绿。记录两次读数（exit code + 失败行）。
+- [x] AC2：`f=e2e/voice-realtime-segmented-replay-20261012.spec.ts; [ -f "$f" ] && ! grep -qE "test\.(fail|fixme|skip)\(|expectKnownDefect\(" "$f"` 退出 0（期望失败/跳过腿计数为 0）。
+- [x] AC3：spec 的 `beforeAll` 在 `armScenario()` 之前对 fixture workspace 执行 `mkdirSync(..., { recursive: true })`，且有一条机械读数证明该目录在页面首次导航前存在（例如 `expect(existsSync(workspacePath)).toBe(true)` 的断言，或运行日志/`ls` 读数）；目录创建不得晚于 arming。
+- [x] AC4：`DASHSCOPE_API_KEY= npx playwright test e2e/voice-realtime-segmented-replay-20261012.spec.ts --workers=1` 在当前代码上退出 0，`19 passed`；连续跑两次，逐用例 pass 列表一致。
+- [x] AC5：本任务对 develop 的 diff（`git diff --stat develop...HEAD`）只含 `e2e/voice-realtime-segmented-replay-20261012.spec.ts` 与本任务文件；不改 `src/`、`server/`、`playwright.config.ts`，也不改兄弟 spec。
 
 ## DoD
 
@@ -69,3 +69,17 @@ Playwright 的页面快照（`error-context.md`）里，侧栏普通项目行都
 - 本会话复跑：`DASHSCOPE_API_KEY= npx playwright test e2e/voice-realtime-segmented-replay-20261012.spec.ts --workers=1` → exit 1；`revealSession` :224 的 `projectRow(...).waitFor` 30s 超时；快照含 `Temporary 1 · 1 missing on disk`。
 - 失败 run 的 fixture：`<dataDir>/debug-agent-home/` 下只有 `.claude/projects/<encoded voice-realtime-workspace>/` 的 jsonl，没有 `voice-realtime-workspace/` 目录。
 - 引入机制：`d5c2fae0c`（2026-12-13 20:50:53 +0800）。
+
+### 落地读数（2026-12-13，implementation session）
+
+修复：`beforeAll` 中在 `armScenario()` 之前 `mkdirSync(workspacePath, { recursive: true })`，并打印 `[replay] fixture workspace exists before arming: <existsSync>` 作为排序读数。
+
+- AC1 假形态（临时注释掉 mkdirSync，其余不变）：criterion 原命令整份运行 → **exit 1**；`TimeoutError: locator.waitFor: Timeout 30000ms exceeded`，`waiting for getByRole('button', { name: /^voice-realtime-workspace/ }).first() to be visible`；失败行 `at revealSession (...spec.ts:224:41)` ← `at ...spec.ts:976:11`；`1 failed / 18 did not run`；该 run 的 `error-context.md` 含 `button "Temporary 1 · 1 missing on disk"`，且 `<dataDir>/debug-agent-home/` 下无 `voice-realtime-workspace/`。恢复 mkdirSync 后复绿（下）。
+- AC2：`[ -f "$f" ] && ! grep -qE "test\.(fail|fixme|skip)\(|expectKnownDefect\(" "$f"` → exit **0**（期望失败/跳过腿 0 条）。
+- AC3：整份运行输出含 `[replay] fixture workspace exists before arming: true`；代码位置在 `armScenario()` 之前、首次 `page.goto('/')` 之前，故目录创建早于 arming 与首次导航。
+- AC4：修复后连续两次运行 criterion → run2 exit **0**、run3 exit **0**，均 `19 passed (1.0m)`；逐用例 pass 列表（去耗时）diff 无差异，19 条一致。
+- AC5：`git diff --stat develop...HEAD` → `e2e/voice-realtime-segmented-replay-20261012.spec.ts | 11 +++++++++++`；本任务文件经 task_write 落地；未改 `src/`、`server/`、`playwright.config.ts`、兄弟 spec。
+- worker-driver `--verify-run`：`reason=no-scoped-command-declared`；`--verify-rerun`：`verify-state-missing`（均为声明的空门，非失败）。
+- ADR-007 dark axis：
+
+该轴仍暗,理由:纯 e2e fixture 目录创建修复，未改 src/server 分层依赖，L_D/L_G 无变化。
