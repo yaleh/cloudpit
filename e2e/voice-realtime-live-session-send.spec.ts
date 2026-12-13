@@ -38,6 +38,7 @@
  * upstream on a fresh connection and gets its own proposal.
  */
 
+import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 
 import { expect, request, test, type APIRequestContext, type Page } from '@playwright/test';
@@ -561,6 +562,17 @@ test.describe('voice realtime live session send', () => {
 
     const workspace = path.join(fixtureHome, 'voice-realtime-workspace');
     workspaceName = path.basename(workspace);
+
+    // The fixture workspace must exist ON DISK before it is armed. `armScenario()` writes only the
+    // transcript under `<fixtureHome>/.claude/projects/<encoded>/`, never the workspace directory, and
+    // `/api/projects` marks a project `dirMissing: true` when its stat fails. Since the temporary
+    // project group landed (`d5c2fae0c`) such rows render only inside a DEFAULT-COLLAPSED group, so
+    // `revealSession`'s `projectRow(...).waitFor({ state: 'visible' })` never sees them. Creating the
+    // directory keeps the row in the ordinary project list (AC-323).
+    mkdirSync(workspace, { recursive: true });
+    // Mechanical reading of the ordering, printed rather than asserted: this line runs BEFORE
+    // `armScenario()` and the first `page.goto('/')` below and reports what is actually on disk.
+    console.log(`[voice-live-session] fixture workspace exists before arming: ${existsSync(workspace)}`);
 
     const bootstrap = await request.newContext({ baseURL: clientUrl });
     const token = await createAccount(bootstrap);
