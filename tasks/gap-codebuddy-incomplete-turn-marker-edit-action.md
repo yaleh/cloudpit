@@ -67,8 +67,10 @@ CodeBuddy 的中断不是“未配对的 tool_use”，而是一条持久的 ass
 
 ## Blocker
 
-**2026-12-13T15:56:20.277Z — worker 未落地（exited-not-landed）**
+**2026-12-13T16:01:36.290Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/modules/providers/tests/provider-runtime-contract.test.ts:   AssertionError [ERR_ASSERTION]: provider test LOC 99475 exceeds the 99272-line budget; move shared behaviour into providerRuntimeContract.ts instead of copying a provider file [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts changed=-]
+- 未落地原因：step=merge-develop: Auto-merging server/modules/providers/tests/provider-runtime-contract.test.ts
+CONFLICT (content): Merge conflict in server/modules/providers/tests/provider-runtime-contract.test.ts
+Automatic merge failed; fix conflicts and then commit the result.
 - run_id：wk-prod-anchor
-- session_id：4818a245-0288-41b6-a00e-80902decb9c1
+- session_id：c663cf73-1c49-4421-b73e-948803aa67fc
