@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { globSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -217,6 +218,19 @@ describe('every locale carries the architecture tab label and panel text', () =>
       }
     }
     expect(offenders).toEqual([]);
+  });
+
+  it('matches the bundles generated from the architecture catalog (no hand-edited bundle)', () => {
+    // The catalog is the single source; the 12 `architecture` subtrees are its output. Running
+    // the generator in check mode makes "somebody edited a bundle directly" and "a stale bundle
+    // was committed" a red test here instead of a divergence nobody notices until a locale is
+    // re-translated. The truth is the catalog, never a hand-maintained copy.
+    const generator = resolve(REPO_ROOT, 'scripts', 'generate-architecture-locales.mjs');
+    const result = spawnSync(process.execPath, [generator, '--check'], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+    });
+    expect(result.status, `${result.stdout}${result.stderr}`).toBe(0);
   });
 
   // Positive controls: the same checkers must reject the three ways a bundle can fail — a

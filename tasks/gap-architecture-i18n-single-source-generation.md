@@ -32,10 +32,10 @@ depends_on:
 ## Plan
 
 1. 盘点当前 12 个 `src/modules/i18n/locales/<l>/common.json` 的 `architecture.*` 键与值；记录 `emptyView.unresolvedFiles`、`source.unresolved` 以及样本新增的 `emptyView.detailCut`、`emptyView.seedsUnresolved` 的当前各语言值。
-2. 新增单一源 `src/modules/i18n/architectureMessages.ts`（或等价 catalog/JSON）：以键为索引，保存 12 语言值；旧译文原样迁入，不重译、不丢值。
+2. 新增单一源 `src/modules/i18n/architectureMessages.json`（等价 catalog/JSON；JSON 不落入 `.ts` oversize 棘轮）：以键为索引，保存 12 语言值；旧译文原样迁入，不重译、不丢值。
 3. 新增 `scripts/generate-architecture-locales.mjs`：从 catalog 生成 12 个 `common.json` 的 architecture 段；保持现有键序/缩进/换行，输出确定性；幂等（第二次运行无 diff）。
-4. 如需要，在 `package.json` 增加 `generate:architecture-locales` 脚本；不要引入运行时依赖。
-5. 在 `i18nArchitectureTabCompleteness.test.ts` 旁增加/扩展断言：生成结果与 committed bundles 逐字一致；或者保留原测试，另加一个生成器一致性用例。测试不得读取手工维护的副本作为“真相”。
+4. 在 `package.json` 增加 `generate:architecture-locales` 脚本；不引入运行时依赖。
+5. 在 `i18nArchitectureTabCompleteness.test.ts` 增加生成器一致性用例：以 catalog 为真相，`--check` 与 committed bundles 逐字一致；不读取手工维护的副本作为“真相”。
 6. 产出自包含 evidence：catalog 覆盖、旧译文 before/after、生成脚本两次空 diff、完整性判据、改一个 key 的生成链路。**不重跑 budget 审计**；budget 任务在 follow-up 落地后自行复验。
 7. 不改 `src/modules/architecture/**` 的运行代码；样本任务保持 done，不回退。
 
@@ -65,9 +65,9 @@ depends_on:
 
 ## Touches
 
-- src/modules/i18n/architectureMessages.ts (new; or equivalent catalog path)
+- src/modules/i18n/architectureMessages.json (new catalog; the chosen equivalent catalog path)
 - scripts/generate-architecture-locales.mjs (new)
-- package.json (only if an npm script is added)
+- package.json (npm script added)
 - src/modules/i18n/locales/en/common.json
 - src/modules/i18n/locales/de/common.json
 - src/modules/i18n/locales/es/common.json
@@ -80,5 +80,5 @@ depends_on:
 - src/modules/i18n/locales/tr/common.json
 - src/modules/i18n/locales/zh-CN/common.json
 - src/modules/i18n/locales/zh-TW/common.json
-- src/modules/architecture/tests/i18nArchitectureTabCompleteness.test.ts (only if a generator-consistency case is added; otherwise no change)
+- src/modules/architecture/tests/i18nArchitectureTabCompleteness.test.ts (generator-consistency case added)
 - tasks/gap-architecture-i18n-single-source-generation.md

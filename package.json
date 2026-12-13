@@ -57,6 +57,7 @@
     "test:scripts": "node scripts/list-script-tests.mjs && bash scripts/with-memory-cap.sh node --test --test-concurrency=16 \"scripts/**/*.test.mjs\"",
     "test:client": "bash scripts/with-memory-cap.sh vitest run",
     "test:e2e": "playwright test",
+    "generate:architecture-locales": "node scripts/generate-architecture-locales.mjs",
     "e2e:reclaim": "node scripts/e2e-data-dir-retention.mjs",
     "soak": "bash scripts/soak.sh",
     "lint": "oxlint src/ server/ scripts/ shared/",
