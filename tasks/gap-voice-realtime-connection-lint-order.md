@@ -2,7 +2,7 @@
 id: gap-voice-realtime-connection-lint-order
 title: P1 修掉 suite 常驻 lint 红：voice-realtime connection transport 的 import
   顺序/分组，让 quay-test-script 回到全绿
-status: ready
+status: done
 labels:
   - gap
   - P1
