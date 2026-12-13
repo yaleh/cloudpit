@@ -26,7 +26,7 @@ import {
   requestSessionOutline,
   type EnsureOutlineOptions,
 } from '@/modules/chat-session/store/sessionOutline';
-import { createSessionStoreSelectors } from '@/modules/chat-session/utils/session/sessionStoreSelectors';
+import { createSessionStoreSelectors } from '@/modules/chat-session/utils/session/history/sessionStoreSelectors';
 import { upsertLiveToolRow } from '@/modules/chat-session/utils/session/liveToolRowUpsert';
 import {
   hasReachedCachedTailTimeBoundary,
@@ -35,8 +35,8 @@ import {
   planLatestPageBridge,
   resolveLatestPagePagination,
   SESSION_MESSAGES_PAGE_SIZE,
-} from '@/modules/chat-session/utils/session/sessionMessagePagination';
-import { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/tokenUsageFreshness';
+} from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
+import { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/freshness/tokenUsageFreshness';
 import { requestSessionHistoryPage } from '@/modules/chat-session/store/sessionHistoryPage';
 import {
   EMPTY,

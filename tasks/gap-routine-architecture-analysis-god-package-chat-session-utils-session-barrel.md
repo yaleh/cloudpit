@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-chat-session-utils-session-bar
 title: "architecture-analysis: Fresh scope 93e0a992:
   modules/chat-session/utils/session is 22 files / 46 entities / 2,810 LOC with
   fanIn 80 / fanOut 90 and cycleCount 0 (not cycle-constrai"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed

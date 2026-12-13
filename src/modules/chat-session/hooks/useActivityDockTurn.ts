@@ -29,7 +29,7 @@
  */
 
 import { useActivityFreshness } from '@/modules/chat-session/hooks/useActivityFreshness';
-import { deriveActivityDockView } from '@/modules/chat-session/utils/session/activityDockView';
+import { deriveActivityDockView } from '@/modules/chat-session/utils/session/freshness/activityDockView';
 import type { SessionActivity } from '@/shared/types';
 
 export type UseActivityDockTurnInput = {

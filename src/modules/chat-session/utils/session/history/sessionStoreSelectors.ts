@@ -6,9 +6,9 @@
  * mutates, notifies or caches; `createSessionStore` hands the factory its slot
  * getter, and `useSessionStore`'s binding re-renders when the store bumps.
  */
-import { createOutlineState, type OutlineState } from '@/modules/chat-session/utils/session/sessionOutlineState';
+import { createOutlineState, type OutlineState } from '@/modules/chat-session/utils/session/history/sessionOutlineState';
 import type { NormalizedMessage } from '@/shared/types';
-import type { TurnInterruptedReading } from '@/modules/chat-session/utils/session/turnInterruptedRows';
+import type { TurnInterruptedReading } from '@/modules/chat-session/utils/session/history/turnInterruptedRows';
 
 /** The slot fields a selector may read. Structural, so the store's `SessionSlot` fits. */
 export type SessionSlotReads = {

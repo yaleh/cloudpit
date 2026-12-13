@@ -15,7 +15,7 @@
  *   handleSessionScroll -> newer-page offer + proximity prefetch
  *   loadOlderPage -> dispatchOlderPage('control')
  */
-import { OLDER_MESSAGES_PAGE_SIZE, planOlderPagePrefetch } from '@/modules/chat-session/utils/session/sessionMessagePagination';
+import { OLDER_MESSAGES_PAGE_SIZE, planOlderPagePrefetch } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
 import { INITIAL_DRAWN_MESSAGES } from '@/modules/chat-session/hooks/chatSessionWindowController';
 import type { SessionStore } from '@/modules/chat-session/hooks/useSessionStore';
 import type { MutableRef, ReactFreeHooks } from '@/shared/hooks/hookRuntime';

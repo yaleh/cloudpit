@@ -74,7 +74,7 @@ const REQUIRED_SURFACES = [
   'docs/architecture/knowledge-application/FACT-CONTRACT.md',
   'src/modules/i18n/locales/**/*.json',
   'src/shared/utils.ts',
-  'src/modules/chat-session/utils/session/pageTitleNotification.ts',
+  'src/modules/chat-session/utils/session/delivery/pageTitleNotification.ts',
   'src/modules/auth/AuthLoadingScreen.tsx',
   'src/modules/auth/AuthScreenLayout.tsx',
   'src/modules/oauth-consent/OAuthConsentRoute.tsx',

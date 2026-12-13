@@ -1,8 +1,8 @@
 import { api } from '@/shared/api';
 import type { NormalizedMessage } from '@/shared/types';
 
-import type { SessionMessagesRequestOptions } from '@/modules/chat-session/utils/session/sessionMessagePagination';
-import type { TurnInterruptedReading } from '@/modules/chat-session/utils/session/turnInterruptedRows';
+import type { SessionMessagesRequestOptions } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
+import type { TurnInterruptedReading } from '@/modules/chat-session/utils/session/history/turnInterruptedRows';
 
 /**
  * One page of a session's persisted history, as the client reads it.

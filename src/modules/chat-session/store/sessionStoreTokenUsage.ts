@@ -11,8 +11,8 @@ import {
   findAssistantTextEchoInSameTurnOnServer,
   isAssistantTextEchoedInSameTurnOnServer,
   isThinkingEchoedInSameTurnOnServer,
-} from '@/modules/chat-session/utils/session/turnEchoMembership';
-import { removeOptimisticUserEchoes } from '@/modules/chat-session/utils/session/sessionMessageReconciliation';
+} from '@/modules/chat-session/utils/session/history/turnEchoMembership';
+import { removeOptimisticUserEchoes } from '@/modules/chat-session/utils/session/history/sessionMessageReconciliation';
 import { retireDeliveredResidentPending } from '@/modules/chat-session/store/sessionStoreSlot';
 import { withBlockKeysCarriedOntoServer } from '@/modules/chat-session/store/sessionStoreWindow';
 
