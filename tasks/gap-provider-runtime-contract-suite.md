@@ -40,6 +40,18 @@ depends_on:
 ## DoD
 贴出：(a) contract suite 的结构与三个 fixture；(b) before/after 测试文件数、LOC、suite 时长；(c) 每个删除的重复测试 → contract leg 映射；(d) 负控制读数；(e) provider 测试/typecheck/cycle/ratchet 的 tests/pass/fail；(f) anti-drift。若 LOC 未降到目标，列出剩余重复组并保持 AC 未勾选，不得用删覆盖换数字。
 
+## Touches
+
+- tasks/gap-provider-runtime-contract-suite.md
+- scripts/suite-duration-baseline.tsv
+- server/modules/providers/tests/agy-contract.test.ts
+- server/modules/providers/tests/agy-read-facets.test.ts
+- server/modules/providers/tests/codebuddy-contract.test.ts
+- server/modules/providers/tests/dsh-contract.test.ts
+- server/modules/providers/tests/dsh-read-facets.test.ts
+- server/modules/providers/tests/helpers/providerRuntimeContract.ts (new)
+- server/modules/providers/tests/provider-runtime-contract.test.ts (new)
+
 ## Evidence (2026-12-13, after merging develop)
 
 ### (a) Contract suite and the three fixtures
