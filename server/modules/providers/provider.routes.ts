@@ -298,15 +298,14 @@ const parseProviderSkillCreatePayload = (payload: unknown): ProviderSkillCreateI
 
 const parseProvider = (value: unknown): LLMProvider => {
   const normalized = normalizeProviderParam(value);
-  if (
-    normalized === 'claude'
-    || normalized === 'codex'
-    || normalized === 'cursor'
-    || normalized === 'opencode'
-    || normalized === 'agy' || normalized === 'codebuddy' || normalized === 'dsh' // M5/M3: ACP host + capability rows already serve these ids
-  ) {
-    return normalized;
-  }
+  // Derive the id space from the union-keyed capability matrix. A new provider is
+  // accepted here the moment its (compile-enforced) matrix row exists, so this file
+  // keeps no second hard-coded provider list; a runtime id registered outside the
+  // union (the debug agent) has no matrix row and stays rejected by these routes.
+  const known = providerCapabilitiesService
+    .listAllProviderCapabilities()
+    .some((capabilities) => capabilities.provider === normalized);
+  if (known) return normalized as LLMProvider;
 
   throw new AppError(`Unsupported provider "${normalized}".`, {
     code: 'UNSUPPORTED_PROVIDER',
