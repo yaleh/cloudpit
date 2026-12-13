@@ -38,7 +38,7 @@ depends_on: []
 
 ## AC
 - [x] AC1 **provider 分支能看见新 provider**：fixture 中 `agy/codebuddy/dsh` 相等分支使判据红；真实树以一次性基线转绿；贴 baseline 与读数。
-  - 证据：`architecture-ratchet-instrument-repair.test.ts` (AC1) fixture legacy ids=1、derived ids=4；对 legacy pin(`1`) 红 `providerNameBranches <fixture> 1→4`。provider id 集由 `server/shared/types/provider-message.ts` 的 `LLMProvider` 派生（agy,claude,codebuddy,codex,cursor,dsh,opencode）。豁免规则一条：`server/modules/providers/list/**` + `server/modules/providers/<providerId>/**`。真实树 baseline `providerNameBranches` total=82（35 files）；任务立案读数是 85，develop 漂移 + agy 自有包(`providers/agy/**`, 7 条)按规则豁免，实测 82，一次性 RECORDED CHANGE 已写入 baseline note。
+  - 证据：`architecture-ratchet-instrument-repair.test.ts` (AC1) fixture legacy ids=1、derived ids=4；对 legacy pin(`1`) 红 `providerNameBranches <fixture> 1→4`。provider id 集由 `server/shared/types/provider-message.ts` 的 `LLMProvider` 派生（agy,claude,codebuddy,codex,cursor,dsh,opencode）。豁免规则一条：`server/modules/providers/list/**` + `server/modules/providers/<providerId>/**`。真实树 baseline `providerNameBranches` total=82（35 files）；任务立案读数是 85，develop 漂移 + agy 自有包(`providers/agy/**`, 7 条)按规则豁免，实测 82，一次性 RECORDED CHANGE 已写入 baseline note。第二轮补：重录 seam 不再丢掉跌破 800 行的 legacy pin（`previousOversizeFiles` 前向保留），false-form `(AC1) a baseline re-record keeps legacy oversize pins…` 覆盖（instrument test 5→6 条，本次 6/6 绿）。
 - [x] AC2 **可变状态语义修正**：只读 `new Set([...])` fixture 不计；`.set()` fixture 计；基线重算并贴 112→N。
   - 证据：fixture readOnlySet=0、readOnlyMap=0、mutatedMap=1、mutatedSet=1、letMutable=1。基线重算：moduleMutableState entries **109→68**，per-file sum **141→83**（任务原文 112 为立案近似值）。
 - [x] AC3 **260 行新文件上限 + burn-down**：261 行新文件 fixture 红；既有 pinned 条目不变；burn-down 字段由确定性测试强制执行。
@@ -46,17 +46,17 @@ depends_on: []
 - [x] AC4 **god-package 防搬迁**：只降 fileCount、不降 fanOut/行数的 fixture 红；top 10 fanOut/fanIn 基线已记录。
   - 证据：fixture only-move `directFiles 2→1 但 lines(300→300)/fanOut(1→1) 未下降 — 只搬迁不算拆分`；real-split directFiles 2→1、lines 300→180 → violations=0。真实树 baseline `godPackages` 10 包已记录 (direct/files/lines/entities/fanOut/fanIn)，例如 voice-realtime lines=27225 fanOut=17 fanIn=2；claude fanOut=207 fanIn=30；src/shared fanIn=963。
 - [x] AC5 **既有门全绿**：`architecture-ratchet.test.ts`、`server-import-cycle-budget.test.ts`、`frontend-import-cycle-budget.test.ts` 全绿；既有五维阈值未改；duplicateGroups 的变化只按 AC7 记账；贴 tests/pass/fail。
-  - 证据：architecture-ratchet.test.ts tests=9 pass=9 fail=0；server-import-cycle-budget.test.ts tests=16 pass=16 fail=0；frontend-import-cycle-budget.test.ts tests=15 pass=15 fail=0；`npm run typecheck` 全绿。OVERSIZE_LIMIT=800 与 HOOK_HEAVY_THRESHOLD=20 未改。
+  - 证据（第二轮修复后复跑）：architecture-ratchet.test.ts tests=9 pass=9 fail=0；server-import-cycle-budget 16/16 + frontend-import-cycle-budget 15/15（同跑 31/31）；`cloudpit-goal-exit-gate.test.ts` 3/3（`utils arm: measured=116 frozen=116 ratchet=116`）；`npm run typecheck` 全绿。OVERSIZE_LIMIT=800 与 HOOK_HEAVY_THRESHOLD=20 未改。
 - [x] AC6 **anti-drift**：`git diff --name-only` 只含本任务 Touches；`anti-drift-touches-check.js --task gap-architecture-ratchet-instrument-repair --merge-target develop` → `ANTI-DRIFT OK`；未改 800 行 legacy 围栏。
-  - 证据：实现 commit `384cac69c` 只改 Touches 内文件（新增 `scripts/suite-duration-baseline.tsv` 一条 duration row，因为新 criterion file 被 suite 收集，已同步声明在 Touches）；`OVERSIZE_LIMIT = 800` 保持不变。
+  - 证据：实现 commit `384cac69c` + 第二轮修复 commit `0215ab0cf`，只改 Touches 内文件（含 `scripts/suite-duration-baseline.tsv` 一条 duration row，因为新 criterion file 被 suite 收集，已同步声明在 Touches）；`anti-drift-touches-check.js` 读回 `ANTI-DRIFT OK … 6 actual file(s), all within declared Touches (9 glob(s))`；`OVERSIZE_LIMIT = 800` 保持不变。
 - [x] AC7 **duplicateGroups 接入且 fail-closed**：baseline 增加 `duplicateGroups`（server=0、src=0、shared=0，附来源与日期）；measured > baseline 红、measured < baseline 绿；缺失快照 = `not-evaluated` 而非 0；贴 baseline JSON、正臂/负臂/false-form 读数。
   - 证据：baseline `duplicateGroups={"measuredAt":"2026-12-13","source":"archguard default 6/50 …","scopes":{"server":0,"src":0,"shared":0}}`，源快照提交为 `fixtures/architecture-ratchet-duplicates.json`（`.archguard/` 在任务 worktree 被 exclude，故用 committed snapshot）。growth 0→2 → 红 `duplicateGroups server 0→2`；fall 3→0 → 绿 + `可下调基线`；missing → `not-evaluated` + fail-closed violation `duplicateGroups not-evaluated — snapshot missing …（fail-closed，不得当作 0）`；malformed → `not-evaluated`。
 
 ## DoD
 - (a) 四个新读数与旧读数 before/after：providerNameBranches 46→82（35 files）；moduleMutableState entries 109→68 / sum 141→83；oversize（800）files 仍 75（未改阈值）；lineBudget 新增 total=317858、grandfathered=565、newFileLimit=260、burnDownPerRound=1000；godPackages 10 包已 pin；duplicateGroups server=0/src=0/shared=0。
-- (b) 每个 false-form fixture 的红/绿读数：AC1 legacy=1→repaired=4（红）；AC2 readOnly=0 / mutated=1（绿）；AC3 261-line 红、300-line grandfathered 绿、99<100 burn-down 红、100 绿；AC4 only-move 红、real-split 绿；AC7 growth 红、fall 绿、missing/malformed not-evaluated。
-- (c) baseline diff 的 RECORDED CHANGE 说明：已追加到 baseline.note（`gap-architecture-ratchet-instrument-repair` 段），说明 provider id 派生、可变状态语义修正、三个新维度，800 围栏未改、无 800-line 条目上调。
-- (d) 既有 ratchet/cycle 的 tests/pass/fail：architecture-ratchet 9/9、server-cycle 16/16、frontend-cycle 15/15、typecheck 绿。
+- (b) 每个 false-form fixture 的红/绿读数：AC1 legacy=1→repaired=4（红）；AC2 readOnly=0 / mutated=1（绿）；AC3 261-line 红、300-line grandfathered 绿、99<100 burn-down 红、100 绿；AC4 only-move 红、real-split 绿；AC7 growth 红、fall 绿、missing/malformed not-evaluated；AC1 legacy-pin 重录保留（84/83 条读数见 AC1/AC6）。
+- (c) baseline diff 的 RECORDED CHANGE 说明：已追加到 baseline.note（`gap-architecture-ratchet-instrument-repair` 段），说明 provider id 派生、可变状态语义修正、三个新维度，800 围栏未改、无 800-line 条目上调；并补一句：重录时前向保留已跌破 800 行的 legacy `oversizeFiles` pin（另一个 criterion 读该 ceiling），可下调但不再被静默丢弃。
+- (d) 既有 ratchet/cycle 的 tests/pass/fail：architecture-ratchet 9/9、server-cycle 16/16、frontend-cycle 15/15、goal-exit-gate 3/3、typecheck 绿。
 - (e) anti-drift 与未改阈值的证据：实现树仅 Touches 文件；`OVERSIZE_LIMIT=800`、`HOOK_HEAVY_THRESHOLD=20` 未改；`anti-drift-touches-check.js` 见 AC6。
 
 ## Touches
@@ -73,3 +73,13 @@ depends_on: []
 ## Axes (ADR-007 dark-axis record)
 - L_G archguard: cycles=0 (server SCCs=[]; frontend pinned cycles unchanged; both cycle criteria green)
 - L_D duplicates: server=0 src=0 shared=0 (committed snapshot, fail-closed)
+
+## Blocker
+
+**2026-12-13T08:57:23.659Z — worker 未落地（exited-not-landed，已在本轮修复）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/cloudpit-goal-exit-gate.test.ts:   AssertionError [ERR_ASSERTION]: architecture-ratchet.baseline.json.oversizeFiles['server/shared/utils.ts'] must be a positive integer [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=lint,server/shared/tests/cloudpit-goal-exit-gate.test.ts,lint,server/shared/tests/cloudpit-goal-exit-gate.test.ts changed=-]
+- 真因与修复：本任务的重录 seam 只从实测值重建 `oversizeFiles`，把 8 条已跌破 800 行的 legacy pin（含 `server/shared/utils.ts`:116）静默丢掉，而 `cloudpit-goal-exit-gate.test.ts` 把该条目当 committed ceiling 读。commit `0215ab0cf` 让 `baselineFrom()` 前向保留 `previousOversizeFiles`，重录仍以实测覆盖（允许下调），并加 false-form；本轮复跑 goal-exit-gate 3/3、ratchet 9/9、cycle 31/31、instrument 6/6、typecheck 绿。
+- 同一 suite 的 `lint` 红（`server/modules/voice-realtime/connection/voice-realtime-transport-errors.ts:1:1 warning importx(order)`）在 develop 与任务 worktree 上完全相同（`npm run lint` 两树均 exit 1、719 warnings / 23 errors），不是本任务 delta 引入；该文件不在本任务 Touches，且已由活跃任务 `gap-voice-realtime-connection-lint-order` 承接，本任务不改它。
+- run_id：wk-prod-anchor
+- session_id：53489a15-ffe4-47df-8f02-45d33e5714ed
