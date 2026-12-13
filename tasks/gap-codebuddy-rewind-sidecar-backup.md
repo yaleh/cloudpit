@@ -68,3 +68,11 @@ extra:
   - 幽灵 session：对同一 slug 目录跑 app 自己的 `listCodebuddyTranscripts` → 只有该 session，`.jsonl.bak` 命中 0；`CodebuddySessionSynchronizer.synchronize()` 处理 1 个 transcript，DB `getAllSessions()` 1 行、`jsonl_path` 指向主 transcript，backup 行 0。app-UI 截图未产出：真实 app e2e（`e2e/codebuddy-edit-resend.spec.ts`）在首轮回答即被租户默认 ACP 模型配额挡住（server log：`codebuddy ACP session/prompt failed: Quota exceeded: 429 额度已用尽`），故用同一真实 CLI 的可用免费模型完成编辑重发并以 app 同源的索引/DB 读数替代截图。
   - 失败臂（同一真实 transcript 的新副本）：注入 `writeBackup` 必失败 → `EDIT_REWIND_FAILED`，消息 `could not write its sidecar backup … injected sidecar failure`；`shaBefore=shaAfter=7594fc066af7a8803b91c9be2c4e3588b682e7d705c116182a4e8cfe499bc518`，`unchanged=true`。
 - 该轴仍暗,理由:本任务判据面为 typecheck + 两个 provider 测试文件与真实 CLI 读数，未声明 archguard L_D/L_G 深轴判据，未运行 archguard 探针。
+
+## Blocker
+
+**2026-12-13T14:49:27.998Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/provider-runtime-contract.test.ts:   AssertionError [ERR_ASSERTION]: provider test LOC 99121 exceeds the 98973-line budget; move shared behaviour into providerRuntimeContract.ts instead of copying a provider file [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=lint,server/modules/providers/tests/provider-runtime-contract.test.ts,server/shared/tests/architecture-ratchet.test.ts,lint,server/modules/providers/tests/provider-runtime-contract.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：3ae99fae-7278-48e2-816e-7376695961b8
