@@ -323,6 +323,12 @@
       },
       "codex": {
         "description": "OpenAI Codex AI 助手"
+      },
+      "agy": {
+        "description": "Google Antigravity AI 程式設計助理"
+      },
+      "dsh": {
+        "description": "DeepSeek AI 助手"
       }
     },
     "connectionStatus": "連線狀態",
@@ -417,7 +423,9 @@
     "description": {
       "claude": "Model Context Protocol 伺服器為 Claude 提供額外的工具和資料來源",
       "cursor": "Model Context Protocol 伺服器為 Cursor 提供額外的工具和資料來源",
-      "codex": "Model Context Protocol 伺服器為 Codex 提供額外的工具和資料來源"
+      "codex": "Model Context Protocol 伺服器為 Codex 提供額外的工具和資料來源",
+      "agy": "Model Context Protocol 伺服器為 Antigravity 提供額外的工具與資料來源",
+      "dsh": "Model Context Protocol 伺服器為 DeepSeek 提供額外的工具和資料來源"
     },
     "addButton": "新增 MCP 伺服器",
     "empty": "未設定 MCP 伺服器",
@@ -740,5 +748,45 @@
       "label": "把草稿潤色記錄寫入本機偵錯日誌",
       "saveFailed": "儲存失敗，設定未變更。"
     }
+  },
+  "agyCustomEndpoint": {
+    "title": "Gemini 相容端點",
+    "description": "agy 可以連線自訂的 Gemini 相容閘道。儲存後，provider 與自訂模型會寫入 agy 的 settings.json；API key 以唯寫方式儲存，並在啟動時注入為 GEMINI_API_KEY。",
+    "loading": "正在載入端點…",
+    "retry": "重試",
+    "loadError": "讀取 agy 端點設定失敗：{{message}}",
+    "enabled": "啟用自訂端點",
+    "endpointId": "端點 ID",
+    "modelProvider": "模型提供者",
+    "baseUrl": "Base URL",
+    "baseUrlHint": "作為 GOOGLE_GEMINI_BASE_URL 傳給 agy；agy 會附加 /v1beta/models/…。",
+    "modelName": "選取模型",
+    "modelNameHint": "下方某個自訂模型 ID，或完整的 gemini-api:// URL。",
+    "secretFile": "密鑰檔案",
+    "secretFilePlaceholder": "留空使用預設路徑",
+    "secret": "API key",
+    "secretStoredPlaceholder": "•••••• 已儲存 — 留空則保留",
+    "secretMissingPlaceholder": "未設定",
+    "secretStored": "•••••• 密鑰已儲存在其 0600 檔案中",
+    "secretMissing": "尚未儲存密鑰",
+    "customModels": "自訂模型",
+    "customModelsHint": "以物件形式寫入 customModelsConfig.customModels。",
+    "addModel": "新增模型",
+    "noModels": "尚未設定自訂模型。",
+    "modelId": "ID",
+    "modelLabel": "標籤",
+    "modelUrl": "模型 URL",
+    "thinkingLevel": "思考等級",
+    "removeModel": "刪除自訂模型 {{index}}",
+    "save": "儲存端點",
+    "reload": "重新載入",
+    "testConnection": "測試連線",
+    "conflict": "另一位編輯者已先修改端點。請重新載入後再儲存。",
+    "saveError": "儲存端點失敗：{{message}}",
+    "connectionError": "無法執行連線測試：{{message}}",
+    "probeOk": "端點已回應",
+    "probeFailed": "端點測試失敗",
+    "probeModel": "模型={{model}}",
+    "probeResponse": "回應={{text}}"
   }
 }

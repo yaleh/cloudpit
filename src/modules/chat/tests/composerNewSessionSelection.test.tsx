@@ -34,11 +34,20 @@ const PROJECT: Project = {
 const CREATED_SESSION_ID = 'server-minted-selection-session';
 const MODEL = 'v4.1flash';
 const EFFORT = 'high';
+const PROFILE_ID = 'deepseek-v41flash';
 
 const state = vi.hoisted(() => ({
   createSessionPayloads: [] as Array<Record<string, unknown>>,
   lifecycleCalls: [] as Array<{ provider: string; sessionId: string; mode: string }>,
   failNextCreate: false,
+  /** The frames the composer handed to `sendMessage`; the first one writes the row's model. */
+  sendFrames: [] as Array<{ options?: Record<string, unknown> }>,
+  /**
+   * The catalog the gateway would answer `GET /api/providers/:provider/models`
+   * with. `null` stands for a catalog this client cannot read (not hydrated yet,
+   * or the read failed) — the creation then states no model at all.
+   */
+  modelCatalog: null as { OPTIONS: Array<{ value: string }>; DEFAULT: string } | null,
 }));
 
 vi.mock('@/shared/api', () => {
@@ -55,6 +64,7 @@ vi.mock('@/shared/api', () => {
       commands: { list: () => okJson({ success: true, commands: [] }) },
       files: { search: () => okJson({ success: true, files: [] }) },
       providers: {
+        models: () => okJson({ success: true, data: { models: state.modelCatalog } }),
         createSession: (payload: Record<string, unknown>) => {
           state.createSessionPayloads.push(payload);
           if (state.failNextCreate) {
@@ -82,19 +92,26 @@ vi.mock('@/shared/api', () => {
 const renderComposer = (overrides: {
   newSessionLifecycleMode?: 'per-run' | 'resident';
   onNewSessionLifecycleSpent?: () => void;
+  /** The model the picker currently shows — what the send/creation is about to state. */
+  currentProviderModel?: string;
+  provider?: 'claude' | 'agy';
+  modelProviderId?: string | null;
 } = {}) => renderHook(() => useChatComposerState({
   selectedProject: PROJECT,
   selectedSession: null,
   currentSessionId: null,
-  provider: 'claude',
+  provider: overrides.provider ?? 'claude',
   permissionMode: 'acceptEdits',
   cyclePermissionMode: () => undefined,
   resolvePermissionModeForProvider: () => 'acceptEdits' as PermissionMode,
   currentProviderModel: MODEL,
+  currentProviderModelProviderId: overrides.modelProviderId,
   currentProviderEffort: EFFORT,
   isLoading: false,
   canAbortSession: false,
-  sendMessage: () => undefined,
+  sendMessage: (message: unknown) => {
+    state.sendFrames.push(message as { options?: Record<string, unknown> });
+  },
   isConnected: true,
   scrollToBottom: () => undefined,
   addMessage: () => undefined,
@@ -108,6 +125,10 @@ beforeEach(() => {
   state.createSessionPayloads = [];
   state.lifecycleCalls = [];
   state.failNextCreate = false;
+  state.sendFrames = [];
+  // The provider's catalog carries the composer's own model, so the pre-existing
+  // arms state it verbatim; the arms below narrow it to prove the guard.
+  state.modelCatalog = { OPTIONS: [{ value: MODEL }], DEFAULT: MODEL };
 });
 
 test('the first send of a brand-new conversation states its selection on the gateway call', async () => {
@@ -137,6 +158,27 @@ test('the first send of a brand-new conversation states its selection on the gat
   );
   assert.equal(state.createSessionPayloads[0].effort, EFFORT);
   assert.equal(state.createSessionPayloads[0].permissionMode, 'acceptEdits');
+  // Control leg: a model the catalog carries rides the first send unchanged.
+  assert.equal(
+    state.sendFrames[0]?.options?.model,
+    MODEL,
+    'a verified model must not be rewritten on the first send',
+  );
+});
+
+test('the first send of an agy gateway session carries its profile binding', async () => {
+  const view = renderComposer({ provider: 'agy', modelProviderId: PROFILE_ID });
+  await act(async () => {
+    view.result.current.setInput('first message');
+  });
+  await act(async () => {
+    await view.result.current.handleSubmit({ preventDefault: () => undefined } as never);
+  });
+
+  await waitFor(() => assert.equal(state.createSessionPayloads.length, 1));
+  assert.equal(state.createSessionPayloads[0].provider, 'agy');
+  assert.equal(state.createSessionPayloads[0].model, MODEL);
+  assert.equal(state.createSessionPayloads[0].modelProviderId, PROFILE_ID);
 });
 
 test('an explicit new-session lifecycle mode rides the creation and is spent after success', async () => {
@@ -237,4 +279,106 @@ test('with no override the creation omits the mode and the override is still spe
   );
   assert.equal(state.lifecycleCalls.length, 0);
   assert.equal(spent.length, 1, 'a successful creation spends the selection even when it was the default');
+});
+
+/**
+ * The server answers `POST /api/providers/sessions` carrying a model its catalog
+ * does not list with `400 MODEL_UNKNOWN` BEFORE the row exists. The picker's
+ * pre-hydration default is a client-side constant, so the two can disagree: the
+ * codex fallback is the account's measured default, while the catalog the server
+ * resolves against in an isolated HOME is the packaged CLI's own list. A creation
+ * that ships the picker's constant as-is therefore cannot mint the first session
+ * at all — the failure AC-443 measured as `Failed to create session (400)`.
+ *
+ * The gateway now asks the same catalog (`GET /api/providers/:provider/models`,
+ * the service `assertSelectableModel` itself reads) before stating a model.
+ */
+test('a client default the server catalog does not carry is replaced by a catalog member', async () => {
+  const serverCatalog = {
+    OPTIONS: [{ value: 'catalog-default-model' }, { value: 'catalog-alt-model' }],
+    DEFAULT: 'catalog-default-model',
+  };
+  state.modelCatalog = serverCatalog;
+
+  const view = renderComposer({ currentProviderModel: 'gpt-6.2-sol-from-another-catalog' });
+
+  await act(async () => {
+    view.result.current.setInput('first message');
+  });
+  await act(async () => {
+    await view.result.current.handleSubmit({ preventDefault: () => undefined } as never);
+  });
+
+  await waitFor(() => {
+    assert.equal(state.createSessionPayloads.length, 1);
+  });
+
+  const payload = state.createSessionPayloads[0];
+  assert.notEqual(
+    payload.model,
+    'gpt-6.2-sol-from-another-catalog',
+    'the creation must never state a model the server catalog does not accept — that is a 400 before the row exists',
+  );
+  assert.equal(
+    payload.model,
+    serverCatalog.DEFAULT,
+    `a substituted model must be the catalog's own DEFAULT (the value the picker reconciles to); payload=${JSON.stringify(payload)}`,
+  );
+  assert.ok(
+    serverCatalog.OPTIONS.some((option) => option.value === payload.model),
+    'the model the row is created with must be a member of the server catalog OPTIONS',
+  );
+
+  // `chat.send` records the frame's model on the row, so the first turn of the
+  // new session must carry the same member — otherwise it would immediately
+  // overwrite the row with the value the catalog refused.
+  const firstFrameOptions = state.sendFrames[0]?.options ?? {};
+  assert.equal(
+    firstFrameOptions.model,
+    serverCatalog.DEFAULT,
+    `the first send must state the same catalog member the creation did; options=${JSON.stringify(firstFrameOptions)}`,
+  );
+  assert.ok(
+    serverCatalog.OPTIONS.some((option) => option.value === firstFrameOptions.model),
+    'the model the first send writes to the row must also be a server catalog member',
+  );
+});
+
+test('with no readable catalog the creation states no model and lets the server apply its default', async () => {
+  // `null` is the "catalog not hydrated / read failed" arm: no membership can be
+  // proven, so a model must not be stated at all.
+  state.modelCatalog = null;
+
+  const view = renderComposer({ currentProviderModel: 'a-model-we-cannot-verify' });
+
+  await act(async () => {
+    view.result.current.setInput('first message');
+  });
+  await act(async () => {
+    await view.result.current.handleSubmit({ preventDefault: () => undefined } as never);
+  });
+
+  await waitFor(() => {
+    assert.equal(state.createSessionPayloads.length, 1);
+  });
+
+  assert.equal(
+    'model' in state.createSessionPayloads[0],
+    false,
+    `an unverifiable model must be omitted, not guessed; payload=${JSON.stringify(state.createSessionPayloads[0])}`,
+  );
+  assert.equal(
+    'modelProviderId' in state.createSessionPayloads[0],
+    false,
+    'a provider id qualifies a model that is no longer stated; it must be omitted with it',
+  );
+
+  // The first send follows the same rule: with nothing verified, it states no
+  // model either, so the row keeps the server's own default.
+  const firstFrameOptions = state.sendFrames[0]?.options ?? {};
+  assert.equal(
+    'model' in firstFrameOptions,
+    false,
+    `an unverifiable model must not ride the first send either; options=${JSON.stringify(firstFrameOptions)}`,
+  );
 });

@@ -76,6 +76,13 @@ vi.mock('@/shared/hooks/useSessionHosts', async (importOriginal) => {
             leases: harness.leases,
             lastActivityAt: 0,
             peerName: 'resident@host',
+            address: {
+              value: 'resident@host',
+              available: true,
+              reason: null,
+              kind: 'process-peer-name',
+              lifetime: 'process',
+            },
           },
         ],
       },

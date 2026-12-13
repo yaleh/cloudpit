@@ -19,7 +19,10 @@
     "cursor": "Cursor",
     "codex": "Codex",
     "debug": "Debug Agent",
-    "opencode": "OpenCode"
+    "opencode": "OpenCode",
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy",
+    "dsh": "DeepSeek"
   },
   "tools": {
     "settings": "Ajustes de herramientas",
@@ -86,7 +89,9 @@
       "auto": "Modo automático",
       "acceptEdits": "Aceptar ediciones",
       "bypassPermissions": "Omitir permisos",
-      "plan": "Modo de planificación"
+      "plan": "Modo de planificación",
+      "dontAsk": "No preguntar",
+      "fullAccess": "Acceso total"
     },
     "descriptions": {
       "default": "Solo los comandos de confianza (ls, cat, grep, git status, etc.) se ejecutan automáticamente. Los demás comandos se omiten. Puede escribir en el espacio de trabajo.",
@@ -96,6 +101,20 @@
       "plan": "Modo de planificación: no se ejecutan comandos"
     },
     "technicalDetails": "Detalles técnicos"
+  },
+  "agy": {
+    "modes": {
+      "default": "Modo por defecto",
+      "acceptEdits": "Aceptar ediciones",
+      "bypassPermissions": "Omitir permisos",
+      "plan": "Modo de planificación"
+    },
+    "descriptions": {
+      "default": "Nada se ejecuta automáticamente: cada llamada a herramienta pregunta. Sin una página conectada, la solicitud se rechaza.",
+      "acceptEdits": "Solo las ediciones de archivos se aprueban automáticamente; los comandos de shell siguen preguntando.",
+      "bypassPermissions": "Todas las herramientas, incluidos los comandos de shell, se ejecutan sin preguntar, incluso sin ninguna página abierta.",
+      "plan": "Modo planificación: no se ejecuta ningún comando"
+    }
   },
   "voice": {
     "realtime": {
@@ -212,6 +231,13 @@
     }
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "¿Cambiar el perfil de servicio?",
+      "description": "Este modelo se ejecuta con el perfil «{{profile}}». El cambio cierra el proceso actual de Antigravity y vuelve a cargar esta misma conversación con ese perfil; el historial se conserva.",
+      "confirm": "Cambiar perfil",
+      "cancel": "Cancelar",
+      "busy": "El turno actual sigue en ejecución; cambia de perfil cuando termine."
+    },
     "reasoning": "Razonamiento",
     "model": "Modelo",
     "effortDefault": "Por defecto",
@@ -222,7 +248,11 @@
       "title": "Reemplazando un mensaje anterior",
       "filesNotReverted": "los archivos ya modificados no se revierten",
       "cancel": "Cancelar"
-    }
+    },
+    "modelSelectionPending": "Aplicando la selección de modelo…",
+    "modelSelectionFailed": "El cambio de modelo no se aplicó, así que el mensaje no se envió.",
+    "modelFallbackNotice": "El modelo solicitado «{{requested}}» no está disponible en esta sesión; se usará «{{resolved}}».",
+    "dismissNotice": "Descartar aviso"
   },
   "providerSelection": {
     "title": "Elige tu asistente de IA",
@@ -234,13 +264,7 @@
       "cursorEditor": "Editor de código con IA",
       "google": "de Google"
     },
-    "readyPrompt": {
-      "claude": "Listo para usar Claude con {{model}}. Escribe tu mensaje abajo.",
-      "cursor": "Listo para usar Cursor con {{model}}. Escribe tu mensaje abajo.",
-      "codex": "Listo para usar Codex con {{model}}. Escribe tu mensaje abajo.",
-      "opencode": "Listo para usar OpenCode con {{model}}. Escribe tu mensaje abajo.",
-      "default": "Selecciona un proveedor arriba para empezar"
-    },
+    "readyPrompt": "Listo para usar {{provider}} con {{model}}. Escribe tu mensaje abajo.",
     "pressToSearch": "Pulsa <kbd>{{shortcut}}</kbd> para buscar sesiones, archivos y commits"
   },
   "session": {
@@ -254,13 +278,13 @@
     },
     "messages": {
       "showingOf": "Mostrando {{shown}} de {{total}} mensajes",
-      "scrollToLoad": "Desplázate hacia arriba para cargar más",
-      "showingLast": "Mostrando los últimos {{count}} mensajes ({{total}} en total)",
       "loadEarlier": "Cargar mensajes anteriores",
       "loadAll": "Cargar todos los mensajes",
       "loadingAll": "Cargando todos los mensajes...",
       "allLoaded": "Todos los mensajes cargados",
-      "perfWarning": "Todos los mensajes cargados — el desplazamiento puede ser más lento. Haz clic en \"Ir al final\" para recuperar el rendimiento."
+      "perfWarning": "Todos los mensajes cargados — el desplazamiento puede ser más lento. Haz clic en \"Ir al final\" para recuperar el rendimiento.",
+      "showEarlier": "Mostrar mensajes anteriores",
+      "showAll": "Mostrar todos los mensajes"
     }
   },
   "shell": {
@@ -358,7 +382,9 @@
     "voiceUnrecognized": "No reconocido — esta parte de lo que dijiste no se transcribió.",
     "voiceSegmentRetrying": "Conexión interrumpida — reintentando esta parte.",
     "voiceSegmentLostUpstream": "Esta parte nunca llegó al modelo — vuelve a decirlo, por favor.",
-    "voiceSegmentLostConnection": "La conexión de voz se cerró — esta parte no se envió."
+    "voiceSegmentLostConnection": "La conexión de voz se cerró — esta parte no se envió.",
+    "sendFailed": "Error al enviar",
+    "retrySend": "Reintentar"
   },
   "export": {
     "trigger": "Exportar conversación",
@@ -427,7 +453,20 @@
       "copyAddress": "Copiar dirección",
       "copied": "Copiado",
       "address": "Dirección",
-      "activeCount": "{{count}} activos"
+      "activeCount": "{{count}} activos",
+      "addressLoading": "Loading address…",
+      "addressCopied": "Address copied",
+      "addressUnavailable": "Address unavailable",
+      "addressCopyFailed": "Couldn't copy address",
+      "addressReason": {
+        "hostNotRunning": "No live process is running for this session.",
+        "noProviderSession": "The provider has not named this conversation yet.",
+        "processPeerNameMissing": "The live process has not registered an address.",
+        "conversationNotFound": "The provider no longer owns this conversation.",
+        "threadNotHosted": "No hosted thread answers to this address.",
+        "threadNotDeliverable": "The hosted thread cannot accept a queued turn right now.",
+        "providerHasNoAddress": "This provider publishes no session address."
+      }
     },
     "divider": {
       "cron": "⏰ Tarea programada · {{time}}",
@@ -438,6 +477,17 @@
     "stopResident": "Detener esta respuesta (el proceso y las tareas programadas continúan)",
     "backgroundTasks": {
       "count": "{{n}} tareas"
+    },
+    "diagnostics": {
+      "title": "Diagnostic identifiers",
+      "appSessionId": "App session ID",
+      "providerSessionId": "Provider session ID",
+      "addressValue": "Address value",
+      "addressKind": "Address kind",
+      "addressLifetime": "Address lifetime",
+      "hostId": "Host ID",
+      "pid": "Host PID",
+      "unavailable": "Unavailable"
     }
   },
   "workspaceMenu": {

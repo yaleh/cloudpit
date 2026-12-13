@@ -190,3 +190,30 @@ export {
   defaultViewEventsPath,
 } from './view-events.service.js';
 export type { ViewEventsSettings } from './view-events.service.js';
+
+import type { Express, RequestHandler } from 'express';
+import { createObservationModule as createObservationModuleForComposition } from './observation.module.js';
+
+/**
+ * The observation module's composition entry.
+ *
+ * The module is a leaf; the root binds its push seam to the cockpit hub and
+ * passes the boot-time `observation.wallLimit` / `observation.viewEvents`
+ * settings, so the module imports no sibling feature module.
+ */
+export function createObservationComposition(input: {
+  app: Express;
+  authenticateToken: RequestHandler;
+  deps: Parameters<typeof createObservationModuleForComposition>[0];
+}): { readonly name: 'observation'; compose(): void } {
+  return {
+    name: 'observation',
+    compose(): void {
+      input.app.use(
+        '/api/observation',
+        input.authenticateToken,
+        createObservationModuleForComposition(input.deps),
+      );
+    },
+  };
+}

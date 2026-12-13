@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cockpitAssistantQuote } from '@/modules/cockpit/contract/cockpitCardDescriptors';
+import { cockpitAssistantQuote } from '@/modules/cockpit/derive/cockpitCardDescriptors';
 import type { CockpitCard } from '@/shared/types';
 
 /**

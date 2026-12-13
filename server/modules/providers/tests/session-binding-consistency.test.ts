@@ -17,7 +17,7 @@ import {
   recoverCodexSessionBinding,
 } from '@/modules/providers/list/codex/sessions/codex-session-binding.js';
 import { CodexSessionSynchronizer } from '@/modules/providers/list/codex/sessions/codex-session-synchronizer.provider.js';
-import { createSessionHistoryCache } from '@/modules/providers/services/sessions/session-history-cache.service.js';
+import { createSessionHistoryCache } from '@/modules/providers/services/runtime/session-history-cache.service.js';
 import { createNormalizedMessage } from '@/shared/utils.js';
 import type { FetchHistoryResult } from '@/shared/types.js';
 
@@ -648,6 +648,29 @@ test('scene 2: recovery refuses a rollout whose session_meta names another threa
   } finally {
     await rm(tempRoot, { recursive: true, force: true });
   }
+});
+
+test('identical DSH native retirements remain owner-scoped through supersession lookup', { concurrency: false }, async () => {
+  await withIsolatedDatabase(() => {
+    const db = getConnection();
+    db.prepare('INSERT INTO users (id, username, password_hash) VALUES (?, ?, ?), (?, ?, ?)')
+      .run(17, 'retired-owner-a', 'hash', 29, 'retired-owner-b', 'hash');
+    sessionsDb.createAppSession('dsh-app-a', 'dsh', '/workspace/a', undefined, undefined, 17);
+    sessionsDb.createAppSession('dsh-app-b', 'dsh', '/workspace/b', undefined, undefined, 29);
+    sessionsDb.assignProviderSessionId('dsh-app-a', 'same-native');
+    sessionsDb.assignProviderSessionId('dsh-app-b', 'same-native');
+    sessionsDb.markProviderSessionSuperseded({
+      providerSessionId: 'retired-native', provider: 'dsh', sessionId: 'dsh-app-a', jsonlPath: '/a/old.jsonl',
+    });
+    sessionsDb.markProviderSessionSuperseded({
+      providerSessionId: 'retired-native', provider: 'dsh', sessionId: 'dsh-app-b', jsonlPath: '/b/old.jsonl',
+    });
+    assert.equal(sessionsDb.isProviderSessionSuperseded('retired-native', 'dsh', 17), true);
+    assert.equal(sessionsDb.isProviderSessionSuperseded('retired-native', 'dsh', 29), true);
+    assert.equal(sessionsDb.isProviderSessionSuperseded('retired-native', 'dsh', 31), false);
+    assert.equal(sessionsDb.getSessionByProviderSessionId('same-native', 'dsh', 17)?.session_id, 'dsh-app-a');
+    assert.equal(sessionsDb.getSessionByProviderSessionId('same-native', 'dsh', 29)?.session_id, 'dsh-app-b');
+  });
 });
 
 test('the indexer diagnoses the damaged shape without clearing the mark itself', { concurrency: false }, async () => {

@@ -206,8 +206,8 @@ function createRestartFixture(root) {
     symlinkSync(path.join(REPO_ROOT, 'scripts', script), path.join(scriptsDir, script));
   }
   symlinkSync(
-    path.join(REPO_ROOT, 'scripts', 'systemd', 'claudecodeui-server.service'),
-    path.join(scriptsDir, 'systemd', 'claudecodeui-server.service'),
+    path.join(REPO_ROOT, 'scripts', 'systemd', 'cloudpit-server.service'),
+    path.join(scriptsDir, 'systemd', 'cloudpit-server.service'),
   );
 
   const unitDir = path.join(root, 'units');
@@ -244,7 +244,7 @@ function createRestartFixture(root) {
       + '       MainPID) echo 1234 ;;\n'
       + '       ActiveState) echo active ;;\n'
       + '       ActiveEnterTimestamp) echo "Mon 2026-10-27 00:00:00 UTC" ;;\n'
-      + '       FragmentPath) echo "/tmp/fixture/claudecodeui-server.service" ;;\n'
+      + '       FragmentPath) echo "/tmp/fixture/cloudpit-server.service" ;;\n'
       + '       SubState) echo running ;;\n'
       + '       Restart) echo on-failure ;;\n'
       + '       NRestarts) echo 0 ;;\n'

@@ -17,7 +17,7 @@ import {
 } from '@/modules/database/index.js';
 import providerRouter from '@/modules/providers/provider.routes.js';
 import { providerModelsService } from '@/modules/providers/index.js';
-import { sessionsService } from '@/modules/providers/services/sessions.service.js';
+import { sessionsService } from '@/modules/providers/services/sessions/sessions.service.js';
 import { providerRegistry } from '@/modules/providers/provider.registry.js';
 import {
   installCodexProviderRegistryPort,

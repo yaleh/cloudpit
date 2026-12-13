@@ -2,7 +2,7 @@
 id: gap-ac309-real-runner-probe-stale-transport-path
 title: AC-309 判据 runner 的 probe 路径被 voice-realtime god-package 分裂搬空（transport →
   core/）致判据恒红；重指现存出货模块 + 命名 server tsconfig 注册 + 守用例
-status: needs-human
+status: done
 labels:
   - gap
   - defect
@@ -192,19 +192,6 @@ $ npx tsx --tsconfig server/tsconfig.json --test server/modules/voice-realtime/t
 - AC7：`npm run typecheck` exit 0；`npm run lint` exit 0（仅仓库既有 warning）。
 - 预合并门：`git merge --no-edit develop` 无冲突；`anti-drift-touches-check` → `ANTI-DRIFT OK … 2 actual file(s), all within declared Touches (5 glob(s))`，exit 0。
 
-## Blocker
-
-**2026-11-18T10:06:42.504Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - src/modules/chat/utils/tests/voiceLiveSegmenter.test.ts: AssertionError [ERR_ASSERTION]: the long-corpus sample is missing at /data/home/yale/work/tc-verify/corpus/long/L4-nonstop.wav — the criterion cannot run without it [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=src/modules/chat/utils/tests/voiceLiveSegmenter.test.ts]
-- run_id：wk-prod-anchor
-- session_id：bbcba56e-6346-4f1e-9b18-a4e47884ea90
-
-**2026-11-18（第二轮 worker）— 真因：环境缺料 + fan-in A/B 空签名工件；不在本任务 delta**
-
-1. `src/modules/chat/utils/tests/voiceLiveSegmenter.test.ts` 是 **develop 上的既存红**，与本分支逐字节相同（`git diff --stat develop...HEAD -- <file>` 为空）。本轮直接单跑该文件：`5 failed | 24 passed`，五条失败全部是**外部语料缺失**——`/data/home/yale/work/tc-verify/` 整个目录在本机已不存在（`corpus/long/L4-nonstop.wav`、`corpus/public/LibriSpeech/dev-clean`、long manifest 皆无；`find /data /home -name L4-nonstop.wav` 无命中）。该语料在仓库外、由已不在任何 commit 里的 `tc-verify/tools/long-corpus.mjs` 用 TTS 片段拼成（`git log --all -- tools/long-corpus.mjs` 为空），本机无法重建；自制音频会让文件内的实质读数（ceiling cut 位置、quiet frame、0.4s overlap）失真，故**不伪造**。
-2. 同一轮 suite 的基线复跑（`.quay/fan-in-suite-gap-ac309-real-runner-probe-stale-transport-path~wk-prod-anchor~baseline-1794996362412-63764c.log`）在同一文件上给出**逐字相同**的 `not ok` 行，机械 A/B 却判 `changed-assertion`。根因是签名解析的日志形状差：`__PERFILE__` 标记行向后 **8 行**窗口内找 `AssertionError:`——全量日志里该窗口只有 `__PERFILE_KIND__`/其他 per-file 行 ⇒ 任务侧记下 `file\0`（空文本）；基线单文件复跑里 `not ok` 行就在标记行下第 3 行 ⇒ 基线侧记下 `file\0<assertion-text>`。任务侧因此多出一条 `{file, text:""}`，`compareFailureSignatures` 判 changed。**确定性**，重退一轮必然原样复现（同族已记入 `~/.claude/shared-lessons/baseline-a-b-changed-assertion-can-be-empty-marker-artifact.md`）。
-3. 因此本任务在当前 host 上**无法**靠再实现变绿；该红不属本任务 delta，且无在飞任务认领语料（`tasks/*.md` 的 todo/ready/needs-human 中，除本任务与同阻塞姊妹 `gap-server-watcher-db-open-failure-exits-1-kills-resident-turns` 外无 Touches 命中）。⛔ 未改 `voiceLiveSegmenter.test.ts`、未放宽其断言、未把缺料改成 skip：那会越过本任务交付面（DoD 只允许三处）并无授权地放宽仓库证据面。恢复 `/data/home/yale/work/tc-verify/corpus/`（或由项目决定外部语料缺失时该文件的降级形态）需要人类/管理层的决定。
 ## Needs-Human
 
 **执行 2026-11-18T10:22:19.442Z — 停派终止（失败无法归因，⛔ 不再重派）**
@@ -215,3 +202,24 @@ $ npx tsx --tsconfig server/tsconfig.json --test server/modules/voice-realtime/t
 - session_id：2698e4bf-289d-44ca-b03b-4aa740e77376
 - suite 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-suite-gap-ac309-real-runner-probe-stale-transport-path~wk-prod-anchor~1794997027060-aa8810.log
 - fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-ac309-real-runner-probe-stale-transport-path-wk-prod-anchor.log
+
+## 解阻复核（2026-12-12）
+
+- 旧停派真因已消失：`voiceLiveSegmenter.test.ts` 的缺料红来自仓库外语料 `/data/home/yale/work/tc-verify`（当时整目录不存在）；现该目录已恢复（`corpus/long/L4-nonstop.wav`、`manifest.json` 均在，manifest sha256 `5c1fc562…`），最近全量 suite round 2312–2316 连续 `green / complete`（最新一轮 1031 pass / 0 fail / complete）。
+
+- 判据仍红（任务仍必要）：AC-309 goal gate `2026-12-12T03:09:29.206Z` fail，`[probe] transport: …/server/modules/voice-realtime/voice-realtime-dashscope-transport.ts`；该文件已移至 `core/`。
+- 分支 `task/gap-ac309-real-runner-probe-stale-transport-path`：**5 ahead / 2739 behind**；2 文件（`run-real.mjs` 探针重指 + 守用例）；`git merge-tree HEAD develop` **无冲突**。
+- 重发裁决：人类授权 `needs-human → todo`；worker 合并 develop 后复跑 AC-309 判据与守用例，再走 fan-in。
+
+## 第三轮复查（2026-12-12，解阻后 worker，合并 develop 后）
+
+- 预合并：`git merge --no-edit develop` 无冲突（develop 前移 2751 提交），HEAD = `0868497b3 Merge branch 'develop' into task/gap-ac309-real-runner-probe-stale-transport-path`；工作树净，`git diff --name-only develop...HEAD` 仍只有 2 文件（`experiments/voice-realtime-ambiguity/run-real.mjs`、`server/modules/voice-realtime/tests/voice-realtime-live-executor.test.ts`）。
+- 旧停派真因复测：仓库外语料稳定（两次采样 L1-dense sha `fe2ea573…`、L4-nonstop.wav 存在，与 canonical 一致）；单跑 `npx vitest run src/modules/chat/utils/tests/voiceLiveSegmenter.test.ts` → **29/29 passed**（EXIT 0）。该文件与 develop 逐字节相同，不在本任务 delta。
+- AC1：`env -u TSX_TSCONFIG_PATH -u TSX_TS_CONFIG_PATH node experiments/voice-realtime-ambiguity/run-real.mjs` → **EXIT 0**，末行逐字 `voice-realtime-ambiguity REAL paired reading: OK — n=24 × 2 arm(s) × 3 rep(s); quality numbers are a reading and are NOT a criterion`。
+- AC2：读数逐字不变 — `homophone-entity-ambiguity arm A 9/18 arm B 10/18`、`self-correction arm A 6/15 arm B 4/15`、`coreference arm A 0/15 arm B 7/15`、`world-model arm A 6/24 arm B 11/24`、`TOTAL arm A 21/72 arm B 32/72`，含 `7/7 control(s) moved in the predicted direction` 与 `real=7/7 moved  control=inverted=against  runs=straddle=red`；冻结物 `git diff develop...HEAD -- experiments/voice-realtime-ambiguity/fixtures/ experiments/voice-realtime-ambiguity/PREREG.md experiments/voice-realtime-ambiguity/run.mjs | wc -l` → **0**。
+- AC3：`ls -l server/modules/voice-realtime/core/voice-realtime-dashscope-transport.ts` 存在（79504 字节）；`grep -n "export function createDashscopeTransport"` → `859:export function createDashscopeTransport(options: DashscopeTransportOptions = {}): DashscopeTransport {`；`git show --name-status --find-renames 3cee05605` → `R099 server/modules/voice-realtime/voice-realtime-dashscope-transport.ts → server/modules/voice-realtime/core/voice-realtime-dashscope-transport.ts`。
+- AC4：`experiments/voice-realtime-ambiguity/run-real.mjs:57` 逐字 `register({ tsconfig: fileURLToPath(new URL('../../server/tsconfig.json', import.meta.url)) });`；AC1 清洗 env 命令在该注册下 exit 0。
+- AC5：绿 `npx tsx --tsconfig server/tsconfig.json --test server/modules/voice-realtime/tests/voice-realtime-live-executor.test.ts` → tests 6 / pass 6 / fail 0（含 `✔ AC-309 guard … (6094.77ms)`，EXIT 0）；红证明：临时把 `MODULE_PATHS.transport` 改回旧路径 → `✖ AC-309 guard …`、fail 1、stderr 逐字 `[probe] transport: …/server/modules/voice-realtime/voice-realtime-dashscope-transport.ts does not exist`，EXIT 1；恢复后复跑 6/6 pass、EXIT 0，`git status` 净。
+- AC6：`--corpus=empty` EXIT 1（`[n] the corpus is EMPTY`）、`--control=inverted` EXIT 1（`朝预测的**反方向**移动`）、`--runs=straddle` EXIT 1（`[pairing] the readings come from 2 different runs`）。
+- AC7：`npm run typecheck` EXIT 0（`tsc --noEmit -p tsconfig.json && … server/tsconfig.json && … scripts/tsconfig.json`）；`npm run lint` EXIT 0（仅既有 warning；本任务追加的测试用例在文件尾段，`:35` 的 `importx(order)` warning 为 develop 既存、非本任务引入）。
+- 预合并门：`anti-drift-touches-check --task gap-ac309-real-runner-probe-stale-transport-path --worktree … --merge-target develop`（见本轮退出前读数）。

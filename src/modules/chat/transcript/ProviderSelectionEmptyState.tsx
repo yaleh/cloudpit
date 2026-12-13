@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from "react";
-import { ChevronDown, Plus } from "lucide-react";
+import { ChevronDown, Plus, RefreshCw } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import type {
@@ -81,6 +81,8 @@ type ProviderSelectionEmptyStateProps = {
   providerModelCatalog: Partial<Record<LLMProvider, ProviderModelsDefinition>>;
   providerModelActions: ProviderModelActions;
   providerModelsLoading: boolean;
+  /** Bounded runtime-catalog re-read; also the cold-state refresh entry's action. */
+  onRefreshCatalog?: () => void;
   tasksEnabled: boolean;
   isTaskMasterInstalled: boolean | null;
   onShowAllTasks?: (() => void) | null;
@@ -122,6 +124,7 @@ export default function ProviderSelectionEmptyState({
   providerModelCatalog,
   providerModelActions,
   providerModelsLoading,
+  onRefreshCatalog,
   tasksEnabled,
   isTaskMasterInstalled,
   onShowAllTasks,
@@ -146,10 +149,14 @@ export default function ProviderSelectionEmptyState({
    */
   const setPickerOpen = useCallback((open: boolean) => {
     setDialogOpen(open);
-    if (!open) {
+    if (open) {
+      // Opening the picker is a catalog re-read trigger, not only a UI toggle:
+      // the runtime list may have arrived while the page sat on another surface.
+      onRefreshCatalog?.();
+    } else {
       setModelSearch("");
     }
-  }, []);
+  }, [onRefreshCatalog]);
 
   /**
    * One section per assistant (the runtime), with its routes inside. The
@@ -166,6 +173,21 @@ export default function ProviderSelectionEmptyState({
   });
 
   const currentModel = providerModels[provider];
+
+  /**
+   * The provider's own name, translated. The ready prompt interpolates it, so it must come from the
+   * descriptor's `chat`-namespace leaf rather than `displayName` — otherwise the sentence names the
+   * provider in English inside every other language.
+   */
+  const providerLabel = t(PROVIDER_DESCRIPTORS[provider].messageLabelKey, {
+    defaultValue:
+      PROVIDER_DESCRIPTORS[provider].messageLabelDefault ?? PROVIDER_DESCRIPTORS[provider].displayName,
+  });
+
+  /** The picker's honest catalog reading: a cold fallback row vs the live runtime list. */
+  const activeOptions = providerModelCatalog[provider]?.OPTIONS ?? [];
+  const catalogAwaitsSession = PROVIDER_DESCRIPTORS[provider]?.refreshCatalogOnSessionReady === true;
+  const catalogIsFallback = catalogAwaitsSession && !providerModelsLoading && activeOptions.length <= 1;
 
   /**
    * The row this picker itself just chose, as `(model, provider id)`.
@@ -278,6 +300,7 @@ export default function ProviderSelectionEmptyState({
           <Dialog open={dialogOpen} onOpenChange={setPickerOpen}>
             <DialogTrigger asChild>
               <Card
+                data-testid="provider-selection-card"
                 className="group mx-auto max-w-xs cursor-pointer border-border/60 transition-all duration-150 hover:border-border hover:shadow-md active:scale-[0.99]"
                 role="button"
                 tabIndex={0}
@@ -341,6 +364,13 @@ export default function ProviderSelectionEmptyState({
                       defaultValue: "Built-in and custom models in one list",
                     })}
                   </p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground" data-testid="provider-selection-catalog-source">
+                    {providerModelsLoading
+                      ? t("providerSelection.catalogLoading", { defaultValue: "Loading catalog…" })
+                      : catalogIsFallback
+                        ? t("providerSelection.catalogFallback", { count: activeOptions.length, defaultValue: "Fallback · {{count}} model" })
+                        : t("providerSelection.catalogLive", { count: activeOptions.length, defaultValue: "Live catalog · {{count}} models" })}
+                  </p>
                 </div>
                 <Button
                   type="button"
@@ -353,6 +383,25 @@ export default function ProviderSelectionEmptyState({
                   {t("providerSelection.addModel", { defaultValue: "Add model" })}
                 </Button>
               </div>
+              {catalogIsFallback && onRefreshCatalog && (
+                <button
+                  type="button"
+                  data-testid="model-catalog-awaiting-session"
+                  onClick={onRefreshCatalog}
+                  className="mx-4 my-2 flex items-start gap-2 rounded-md px-2 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-muted"
+                >
+                  <RefreshCw className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {t("composer.catalogAwaitingSession", {
+                      defaultValue: "Model list waiting for the session",
+                    })}
+                    {" · "}
+                    <span className="font-medium text-foreground">
+                      {t("composer.catalogAwaitingSessionRefresh", { defaultValue: "Refresh" })}
+                    </span>
+                  </span>
+                </button>
+              )}
               <Command filter={modelSearchFilter}>
                 <CommandInput
                   value={modelSearch}
@@ -412,25 +461,29 @@ export default function ProviderSelectionEmptyState({
             </DialogContent>
           </Dialog>
 
-          <p className="mt-4 text-center text-sm text-muted-foreground/70">
-            {
-              {
-                claude: t("providerSelection.readyPrompt.claude", {
-                  model: providerModels.claude,
-                }),
-                cursor: t("providerSelection.readyPrompt.cursor", {
-                  model: providerModels.cursor,
-                }),
-                codex: t("providerSelection.readyPrompt.codex", {
-                  model: providerModels.codex,
-                }),
-                opencode: t("providerSelection.readyPrompt.opencode", {
-                  model: providerModels.opencode,
-                  defaultValue: "Ready with OpenCode {{model}}",
-                }),
-              }[provider]
-            }
-          </p>
+          {/*
+            Withheld until the model is known. i18next interpolates an EMPTY value without
+            complaint (`escapeValue: false` only governs the escaping, and `skipOnVariables`
+            only reacts to a variable that is absent), so an unknown model used to render the
+            sentence as `Ready to use Antigravity with .` on a cold page. A token-contract test
+            cannot see that: every declared token WAS supplied, with an empty string.
+          */}
+          {currentModel !== "" && (
+            <p
+              // The scenario surface reads this sentence through the marker below, so a run can
+              // assert the RENDERED copy (both names present, no `{{` left behind) instead of
+              // trusting that the template's variables were supplied.
+              data-provider-ready-prompt="true"
+              className="mt-4 text-center text-sm text-muted-foreground/70"
+            >
+              {/*
+                One template for every provider: both the provider's name and its model are
+                variables. The per-provider map this replaced is how `agy` came to declare
+                `{{provider}}` with no call site passing it, which rendered the raw placeholder.
+              */}
+              {t("providerSelection.readyPrompt", { provider: providerLabel, model: currentModel })}
+            </p>
+          )}
 
           <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground/60">
             <Trans

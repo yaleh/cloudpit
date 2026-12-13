@@ -21,7 +21,10 @@
  *       `abort` / `cancelQueuedInput` on anything but the injected control seam;
  *   (d) the **same scanner** run over `chat-control.service.ts` finds all three
  *       (`dispatchRun` ≥ 1, `abort` ≥ 1, `cancelQueuedInput` ≥ 1) — so (c)'s zero
- *       is a real absence, not a scanner that never matches.
+ *       is a real absence, not a scanner that never matches;
+ *   (e) `chat.permission-response` carries a valid `scope:'always'` through to
+ *       the runtime's `resolveToolApproval` decision verbatim (and drops an
+ *       out-of-vocabulary value rather than forwarding it as a grant).
  *
  * The scan is receiver-aware on purpose: the control seam's own method is named
  * `abort`, and the whole point of this AC is that the handler *calls it*. What
@@ -136,10 +139,16 @@ const ZERO_TALLY: DriverTally = { run: 0, abort: 0, cancelQueuedInput: 0, hasRun
  * should ever reach it: the handlers must go through the injected control
  * service, so a non-zero count here is exactly the leak (c) is about.
  */
-function createFakeRuntime(): { tally: DriverTally; runtime: AnyRecord } {
+function createFakeRuntime(): {
+  tally: DriverTally;
+  runtime: AnyRecord;
+  approvalCalls: Array<{ requestId: string; decision: AnyRecord }>;
+} {
   const tally: DriverTally = { ...ZERO_TALLY };
+  const approvalCalls: Array<{ requestId: string; decision: AnyRecord }> = [];
   return {
     tally,
+    approvalCalls,
     runtime: {
       hasRuntime: () => {
         tally.hasRuntime += 1;
@@ -156,7 +165,10 @@ function createFakeRuntime(): { tally: DriverTally; runtime: AnyRecord } {
         tally.cancelQueuedInput += 1;
         return 'unknown';
       },
-      resolveToolApproval: () => undefined,
+      // The permission gateway's resolve seam: records what the WS handler forwarded.
+      resolveToolApproval: (requestId: string, decision: AnyRecord) => {
+        approvalCalls.push({ requestId, decision });
+      },
       getPendingApprovalsForSession: () => [],
     },
   };
@@ -167,6 +179,7 @@ type Harness = {
   socket: FakeSocket;
   spy: SpyControl;
   tally: DriverTally;
+  approvalCalls: Array<{ requestId: string; decision: AnyRecord }>;
   userId: number;
   sendFrame: (frame: AnyRecord) => Promise<void>;
 };
@@ -213,6 +226,7 @@ async function withHarness(run: (harness: Harness) => Promise<void>): Promise<vo
       socket,
       spy,
       tally: fakeRuntime.tally,
+      approvalCalls: fakeRuntime.approvalCalls,
       userId,
       sendFrame: (frame) => handleMessage(JSON.stringify(frame)),
     });
@@ -309,6 +323,40 @@ test('(a)/(b) the WebSocket three frames and a scheduled due send reach the same
         scheduledReading.scheduledCaller,
       )}`,
     );
+  });
+});
+
+// ------------------------------------------------- (e) decision scope passthrough ---
+test('(e) chat.permission-response forwards a valid decision scope verbatim to resolveToolApproval', async () => {
+  await withHarness(async ({ approvalCalls, sendFrame }) => {
+    await sendFrame({
+      type: 'chat.permission-response',
+      requestId: 'req-scope',
+      allow: true,
+      scope: 'always',
+    });
+
+    say(`(e) approvalCalls=${JSON.stringify(approvalCalls)}`);
+    assert.equal(approvalCalls.length, 1, 'one decision reaches the runtime gateway');
+    assert.equal(approvalCalls[0].requestId, 'req-scope', 'the request id is forwarded');
+    assert.equal(approvalCalls[0].decision.allow, true, 'the allow boolean is forwarded');
+    assert.equal(
+      approvalCalls[0].decision.scope,
+      'always',
+      'the scope is preserved verbatim on the decision, not reduced to allow',
+    );
+
+    // An out-of-vocabulary value is dropped rather than forwarded as a grant.
+    await sendFrame({
+      type: 'chat.permission-response',
+      requestId: 'req-bogus',
+      allow: true,
+      scope: 'sometimes',
+    });
+    const bogus = approvalCalls.at(-1)!;
+    say(`(e) bogusDecision=${JSON.stringify(bogus.decision)}`);
+    assert.equal(bogus.decision.scope, undefined, 'an unknown scope must not be forwarded as a grant');
+    assert.equal(bogus.decision.allow, true, 'the allow boolean still travels');
   });
 });
 

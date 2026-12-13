@@ -97,6 +97,7 @@ const CATALOG: Partial<Record<LLMProvider, ProviderModelsDefinition>> = {
   cursor: EMPTY_CATALOG,
   codex: CODEX_CATALOG,
   opencode: EMPTY_CATALOG,
+  agy: EMPTY_CATALOG,
 };
 
 const PROVIDER_MODELS: Record<LLMProvider, string> = {
@@ -104,6 +105,9 @@ const PROVIDER_MODELS: Record<LLMProvider, string> = {
   cursor: '',
   codex: 'gpt-5.6-terra',
   opencode: '',
+  agy: '',
+  codebuddy: '',
+  dsh: '',
 };
 
 type EmptyStateProps = React.ComponentProps<typeof ProviderSelectionEmptyState>;
@@ -370,7 +374,7 @@ test('(h) the source carries no provider-name table or data-sparsity grouping he
     'utf8',
   );
   const normalizer = readFileSync(
-    path.join(process.cwd(), 'src/shared/modelCatalog.ts'),
+    path.join(process.cwd(), 'src/shared/modelCatalog/index.ts'),
     'utf8',
   );
 
@@ -380,5 +384,100 @@ test('(h) the source carries no provider-name table or data-sparsity grouping he
     `${picker}\n${normalizer}`,
     /(?:provider|state\.provider)\s*===\s*['"]codex['"]/,
     'no provider-name branch replaced the data-driven design',
+  );
+});
+
+/** The cold-start row the server serves before a live codebuddy session reports. */
+const CODEBUDDY_COLD_CATALOG = definition([
+  { value: 'hy4std', label: 'Hy4', description: 'Static fallback: the measured default model.' },
+]);
+const CODEBUDDY_LIVE_CATALOG = definition([
+  { value: 'hy4std', label: 'Hy4' },
+  { value: 'hy4flash-free', label: 'Hy4 flash' },
+  { value: 'glm-5.4', label: 'GLM-5.4' },
+]);
+
+test('the new-session picker names the fallback source/count and refreshes on open and on click', () => {
+  const onRefreshCatalog = vi.fn();
+  const { view } = renderEmptyState({
+    provider: 'codebuddy',
+    providerModelCatalog: { ...CATALOG, codebuddy: CODEBUDDY_COLD_CATALOG },
+    onRefreshCatalog,
+  });
+
+  openPicker(view);
+  assert.equal(onRefreshCatalog.mock.calls.length, 1, 'opening the picker is a bounded re-read trigger');
+  assert.match(
+    view.getByTestId('provider-selection-catalog-source').textContent ?? '',
+    /Fallback · 1 model/i,
+    'the cold row is named as a fallback with its row count',
+  );
+  const entry = view.getByTestId('model-catalog-awaiting-session');
+  assert.match(entry.textContent ?? '', /waiting for the session/i);
+  assert.match(entry.textContent ?? '', /refresh/i);
+  fireEvent.click(entry);
+  assert.equal(onRefreshCatalog.mock.calls.length, 2, 'the entry runs the same refresh');
+});
+
+test('the new-session picker names a live catalog and draws no waiting entry', () => {
+  const { view } = renderEmptyState({
+    provider: 'codebuddy',
+    providerModelCatalog: { ...CATALOG, codebuddy: CODEBUDDY_LIVE_CATALOG },
+    onRefreshCatalog: vi.fn(),
+  });
+
+  openPicker(view);
+  assert.match(
+    view.getByTestId('provider-selection-catalog-source').textContent ?? '',
+    /Live catalog · 3 models/i,
+    'the runtime list reports its live source and row count',
+  );
+  assert.equal(view.queryByTestId('model-catalog-awaiting-session'), null, 'no cold entry when live');
+});
+
+test('a loading catalog is not labelled live or fallback', () => {
+  const { view } = renderEmptyState({
+    provider: 'codebuddy',
+    providerModelCatalog: { ...CATALOG, codebuddy: CODEBUDDY_COLD_CATALOG },
+    providerModelsLoading: true,
+    onRefreshCatalog: vi.fn(),
+  });
+
+  openPicker(view);
+  assert.match(view.getByTestId('provider-selection-catalog-source').textContent ?? '', /Loading catalog/i);
+  assert.equal(view.queryByTestId('model-catalog-awaiting-session'), null, 'no refresh entry while loading');
+});
+
+/**
+ * The ready sentence interpolates BOTH names, and it is withheld until the model is known.
+ *
+ * TWO DEFECTS, ONE FAMILY. `escapeValue: false` makes i18next substitute whatever it is given:
+ * · a declared token with NO value renders `{{provider}}` verbatim (the shipped defect);
+ * · a declared token with an EMPTY value renders `with .` — a sentence that names nothing, and
+ *   which no token-contract test can reject because every token was supplied.
+ * The second is why the paragraph is conditional rather than trusting the interpolation.
+ */
+test('the ready sentence names both the provider and the model', () => {
+  const { view } = renderEmptyState();
+  const sentence = view.container.querySelector('[data-provider-ready-prompt="true"]');
+
+  assert.ok(sentence, 'the sentence is drawn when the model is known');
+  assert.equal(
+    sentence.textContent,
+    'Ready to use Codex with gpt-5.6-terra. Start typing your message below.',
+  );
+  assert.doesNotMatch(sentence.textContent ?? '', /\{\{/, 'no template placeholder reaches the reader');
+});
+
+test('the ready sentence is withheld while the model is unknown, rather than naming nothing', () => {
+  // A cold page: the host has not resolved a model for the assistant yet.
+  const { view } = renderEmptyState({
+    providerModels: { ...PROVIDER_MODELS, codex: '' },
+  });
+
+  assert.equal(
+    view.container.querySelector('[data-provider-ready-prompt="true"]'),
+    null,
+    'an empty model must not render "Ready to use Codex with ."',
   );
 });

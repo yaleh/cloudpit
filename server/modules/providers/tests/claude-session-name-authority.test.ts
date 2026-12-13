@@ -22,7 +22,7 @@ import type { SessionNameSource } from '@/modules/database/index.js';
 import '@/modules/providers/provider.registry.js';
 import { readCliSessionRegistration } from '@/modules/providers/list/claude/claude-host-driver.provider.js';
 import { ClaudeSessionSynchronizer } from '@/modules/providers/list/claude/claude-session-synchronizer.provider.js';
-import { sessionsService } from '@/modules/providers/services/sessions.service.js';
+import { sessionsService } from '@/modules/providers/services/sessions/sessions.service.js';
 
 /**
  * Who owns a session's name: a human, Claude Code, or Cloudpit.

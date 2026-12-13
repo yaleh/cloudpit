@@ -1,0 +1,235 @@
+{
+  "task": "gap-claude-thinking-display-updates-gateway-probe",
+  "generatedAt": "2026-12-13T02:12:42.517Z",
+  "gateway": "http://127.0.0.1:26510/",
+  "model": "gpt-6.1-sol",
+  "maxTokens": 4096,
+  "runsPerArm": 1,
+  "requestBudget": 9,
+  "requestCount": 9,
+  "stopReason": null,
+  "usageTotals": {
+    "inputTokens": 0,
+    "outputTokens": 20674
+  },
+  "costEstimate": null,
+  "arms": {
+    "updates": [
+      {
+        "arm": "updates",
+        "run": 1,
+        "status": "ok",
+        "httpStatus": 200,
+        "model": "gpt-6.1-sol",
+        "display": "updates",
+        "thinkingSent": true,
+        "thinkingBlockCount": 2,
+        "thinkingLengths": [
+          55,
+          33
+        ],
+        "thinkingCharsTotal": 88,
+        "thinkingTexts": [
+          "**我先梳理迁移步骤与回滚依赖**\n\n**我正逐步核对迁移失败信号**\n\n**我先核对 CI 架构差异门禁**",
+          "**Ranking index-migration risks**"
+        ],
+        "durationMs": 46156,
+        "inputTokens": 0,
+        "outputTokens": 2504,
+        "stopReason": "end_turn",
+        "error": null,
+        "cacheControl": "default"
+      },
+      {
+        "arm": "updates",
+        "run": 2,
+        "status": "ok",
+        "httpStatus": 200,
+        "model": "gpt-6.1-sol",
+        "display": "updates",
+        "thinkingSent": true,
+        "thinkingBlockCount": 2,
+        "thinkingLengths": [
+          55,
+          33
+        ],
+        "thinkingCharsTotal": 88,
+        "thinkingTexts": [
+          "**我先梳理迁移步骤与回滚依赖**\n\n**我正逐步核对迁移失败信号**\n\n**我先核对 CI 架构差异门禁**",
+          "**Ranking index-migration risks**"
+        ],
+        "durationMs": 89,
+        "inputTokens": 0,
+        "outputTokens": 2504,
+        "stopReason": "end_turn",
+        "error": null,
+        "cacheControl": "default"
+      },
+      {
+        "arm": "updates",
+        "run": 3,
+        "status": "ok",
+        "httpStatus": 200,
+        "model": "gpt-6.1-sol",
+        "display": "updates",
+        "thinkingSent": true,
+        "cacheControl": "no-cache,no-store",
+        "thinkingBlockCount": 1,
+        "thinkingLengths": [
+          101
+        ],
+        "thinkingCharsTotal": 101,
+        "thinkingTexts": [
+          "**Reviewing migration risks**\n\n**Mapping migration dependencies**\n\n**Preparing migration risk table**"
+        ],
+        "durationMs": 36797,
+        "inputTokens": 0,
+        "outputTokens": 1980,
+        "stopReason": "end_turn",
+        "error": null
+      }
+    ],
+    "summarized": [
+      {
+        "arm": "summarized",
+        "run": 1,
+        "status": "ok",
+        "httpStatus": 200,
+        "model": "gpt-6.1-sol",
+        "display": "summarized",
+        "thinkingSent": true,
+        "thinkingBlockCount": 2,
+        "thinkingLengths": [
+          55,
+          33
+        ],
+        "thinkingCharsTotal": 88,
+        "thinkingTexts": [
+          "**我先梳理迁移步骤与回滚依赖**\n\n**我正逐步核对迁移失败信号**\n\n**我先核对 CI 架构差异门禁**",
+          "**Ranking index-migration risks**"
+        ],
+        "durationMs": 77,
+        "inputTokens": 0,
+        "outputTokens": 2504,
+        "stopReason": "end_turn",
+        "error": null,
+        "cacheControl": "default"
+      },
+      {
+        "arm": "summarized",
+        "run": 2,
+        "status": "ok",
+        "httpStatus": 200,
+        "model": "gpt-6.1-sol",
+        "display": "summarized",
+        "thinkingSent": true,
+        "thinkingBlockCount": 2,
+        "thinkingLengths": [
+          55,
+          33
+        ],
+        "thinkingCharsTotal": 88,
+        "thinkingTexts": [
+          "**我先梳理迁移步骤与回滚依赖**\n\n**我正逐步核对迁移失败信号**\n\n**我先核对 CI 架构差异门禁**",
+          "**Ranking index-migration risks**"
+        ],
+        "durationMs": 58,
+        "inputTokens": 0,
+        "outputTokens": 2504,
+        "stopReason": "end_turn",
+        "error": null,
+        "cacheControl": "default"
+      },
+      {
+        "arm": "summarized",
+        "run": 3,
+        "status": "ok",
+        "httpStatus": 200,
+        "model": "gpt-6.1-sol",
+        "display": "summarized",
+        "thinkingSent": true,
+        "cacheControl": "no-cache,no-store",
+        "thinkingBlockCount": 2,
+        "thinkingLengths": [
+          114,
+          98
+        ],
+        "thinkingCharsTotal": 212,
+        "thinkingTexts": [
+          "**Reviewing dependencies and signals**\n\n**Reviewing migration dependencies**\n\n**Reviewing migration dependencies**",
+          "**Defining migration checks**\n\n**Validating index build plan**\n\n**Mapping migration dependencies**"
+        ],
+        "durationMs": 48460,
+        "inputTokens": 0,
+        "outputTokens": 2610,
+        "stopReason": "end_turn",
+        "error": null
+      },
+      {
+        "arm": "summarized",
+        "run": 4,
+        "status": "ok",
+        "httpStatus": 200,
+        "model": "gpt-6.1-sol",
+        "display": "summarized",
+        "thinkingSent": true,
+        "cacheControl": "no-cache,no-store",
+        "thinkingBlockCount": 1,
+        "thinkingLengths": [
+          104
+        ],
+        "thinkingCharsTotal": 104,
+        "thinkingTexts": [
+          "**Reviewing schema migration risks**\n\n**Reviewing migration failure modes**\n\n**Ranking migration risks**"
+        ],
+        "durationMs": 42659,
+        "inputTokens": 0,
+        "outputTokens": 2306,
+        "stopReason": "end_turn",
+        "error": null
+      }
+    ],
+    "omitted": [
+      {
+        "arm": "omitted",
+        "run": 1,
+        "status": "ok",
+        "httpStatus": 200,
+        "model": "gpt-6.1-sol",
+        "display": "omitted",
+        "thinkingSent": false,
+        "thinkingBlockCount": 0,
+        "thinkingLengths": [],
+        "thinkingCharsTotal": 0,
+        "thinkingTexts": [],
+        "durationMs": 35481,
+        "inputTokens": 0,
+        "outputTokens": 1881,
+        "stopReason": "end_turn",
+        "error": null,
+        "cacheControl": "default"
+      },
+      {
+        "arm": "omitted",
+        "run": 2,
+        "status": "ok",
+        "httpStatus": 200,
+        "model": "gpt-6.1-sol",
+        "display": "omitted",
+        "thinkingSent": false,
+        "thinkingBlockCount": 0,
+        "thinkingLengths": [],
+        "thinkingCharsTotal": 0,
+        "thinkingTexts": [],
+        "durationMs": 71,
+        "inputTokens": 0,
+        "outputTokens": 1881,
+        "stopReason": "end_turn",
+        "error": null,
+        "cacheControl": "default"
+      }
+    ]
+  },
+  "inputTokensEstimated": 357,
+  "inputTokensEstimateSource": "gateway /v1/messages/count_tokens (same system/messages/tools)"
+}

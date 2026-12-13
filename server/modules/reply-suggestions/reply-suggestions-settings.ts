@@ -211,7 +211,25 @@ const EXPANSIONS: readonly ReplySuggestionsExpansion[] = ['off', 'vary'];
  * installed deployment uses without any environment at all.
  */
 function defaultSettingsPath(homeDir: string): string {
+  return path.join(homeDir, '.config', 'cloudpit', 'reply-suggestions.settings.json');
+}
+
+/**
+ * The pre-rename location. READ-ONLY fallback: an existing deployment that has not
+ * moved its file keeps working, but every write still targets the Cloudpit path
+ * above, so the new location becomes authoritative the first time the file is edited.
+ */
+function legacySettingsPath(homeDir: string): string {
   return path.join(homeDir, '.config', 'claudecodeui', 'reply-suggestions.settings.json');
+}
+
+/** New path first; the legacy file is read only when the new one is absent. */
+function resolveReadPath(filePath: string | null, explicit: boolean, homeDir: string): string | null {
+  if (filePath === null || explicit || existsSync(filePath)) {
+    return filePath;
+  }
+  const legacy = legacySettingsPath(homeDir);
+  return existsSync(legacy) ? legacy : filePath;
 }
 
 /**
@@ -350,16 +368,19 @@ export function createReplySuggestionsSettingsSource(
 ): ReplySuggestionsSettingsSource {
   const env = options.env ?? process.env;
   const homeDir = options.homeDir ?? os.homedir();
-  const { filePath, explicit } = resolveSettingsPath({
+  const { filePath: primaryPath, explicit } = resolveSettingsPath({
     settingsPath: options.settingsPath,
     env,
     envVar: REPLY_SUGGESTIONS_SETTINGS_PATH_ENV,
     homeDir,
     defaultPath: defaultSettingsPath,
   });
+  // Reads may fall back to the legacy location; writes (writeDebugLog) always target the primary
+  // path, so a read-only migration never recreates the old file.
+  const readPath = resolveReadPath(primaryPath, explicit, homeDir);
 
   const source = createSettingsBlockSource({
-    settingsPath: filePath,
+    settingsPath: readPath,
     homeDir,
     explicit,
     parse: (block, context) => parseSettings(block, context, homeDir),
@@ -368,6 +389,7 @@ export function createReplySuggestionsSettingsSource(
   return {
     read: () => source.read(),
     writeDebugLog(enabled: boolean): boolean {
+      const filePath = primaryPath;
       if (filePath === null) {
         throw settingsUnwritableError('no settings file is configured');
       }

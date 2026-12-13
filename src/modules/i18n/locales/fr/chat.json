@@ -19,7 +19,10 @@
     "cursor": "Cursor",
     "codex": "Codex",
     "debug": "Debug Agent",
-    "opencode": "OpenCode"
+    "opencode": "OpenCode",
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy",
+    "dsh": "DeepSeek"
   },
   "tools": {
     "settings": "Paramètres de l'outil",
@@ -86,7 +89,9 @@
       "auto": "Mode automatique",
       "acceptEdits": "Accepter les modifications",
       "bypassPermissions": "Contourner les permissions",
-      "plan": "Mode planification"
+      "plan": "Mode planification",
+      "dontAsk": "Ne pas demander",
+      "fullAccess": "Accès complet"
     },
     "descriptions": {
       "default": "Seules les commandes de confiance (ls, cat, grep, git status, etc.) s'exécutent automatiquement. Les autres commandes sont ignorées. Peut écrire dans l'espace de travail.",
@@ -96,6 +101,20 @@
       "plan": "Mode planification - aucune commande n'est exécutée"
     },
     "technicalDetails": "Détails techniques"
+  },
+  "agy": {
+    "modes": {
+      "default": "Mode par défaut",
+      "acceptEdits": "Accepter les modifications",
+      "bypassPermissions": "Contourner les permissions",
+      "plan": "Mode planification"
+    },
+    "descriptions": {
+      "default": "Rien ne s'exécute automatiquement : chaque appel d'outil demande. Sans page connectée, la demande est refusée.",
+      "acceptEdits": "Seules les modifications de fichiers sont approuvées automatiquement ; les commandes shell demandent encore.",
+      "bypassPermissions": "Tous les outils, y compris les commandes shell, s'exécutent sans demander, même sans page ouverte.",
+      "plan": "Mode planification - aucune commande n'est exécutée"
+    }
   },
   "voice": {
     "realtime": {
@@ -209,13 +228,7 @@
       "cursorEditor": "Éditeur de code IA",
       "google": "par Google"
     },
-    "readyPrompt": {
-      "claude": "Prêt à utiliser Claude avec {{model}}. Commencez à taper votre message ci-dessous.",
-      "cursor": "Prêt à utiliser Cursor avec {{model}}. Commencez à taper votre message ci-dessous.",
-      "codex": "Prêt à utiliser Codex avec {{model}}. Commencez à taper votre message ci-dessous.",
-      "opencode": "Prêt à utiliser OpenCode avec {{model}}. Commencez à taper votre message ci-dessous.",
-      "default": "Sélectionnez un fournisseur ci-dessus pour commencer"
-    },
+    "readyPrompt": "Prêt à utiliser {{provider}} avec {{model}}. Commencez à taper votre message ci-dessous.",
     "pressToSearch": "Appuyez sur <kbd>{{shortcut}}</kbd> pour rechercher sessions, fichiers et commits"
   },
   "session": {
@@ -229,13 +242,13 @@
     },
     "messages": {
       "showingOf": "Affichage de {{shown}} sur {{total}} messages",
-      "scrollToLoad": "Faites défiler vers le haut pour charger plus",
-      "showingLast": "Affichage des {{count}} derniers messages ({{total}} au total)",
       "loadEarlier": "Charger les messages précédents",
       "loadAll": "Charger tous les messages",
       "loadingAll": "Chargement de tous les messages...",
       "allLoaded": "Tous les messages chargés",
-      "perfWarning": "Tous les messages chargés — le défilement peut être plus lent. Cliquez sur « Défiler vers le bas » pour rétablir les performances."
+      "perfWarning": "Tous les messages chargés — le défilement peut être plus lent. Cliquez sur « Défiler vers le bas » pour rétablir les performances.",
+      "showEarlier": "Afficher les messages précédents",
+      "showAll": "Afficher tous les messages"
     }
   },
   "shell": {
@@ -332,14 +345,27 @@
     "voiceUnrecognized": "Non reconnu — cette partie de votre parole n’a pas été transcrite.",
     "voiceSegmentRetrying": "Connexion interrompue — nouvelle tentative pour cette partie.",
     "voiceSegmentLostUpstream": "Cette partie n’a jamais atteint le modèle — veuillez la répéter.",
-    "voiceSegmentLostConnection": "La connexion vocale s’est fermée — cette partie n’a pas été envoyée."
+    "voiceSegmentLostConnection": "La connexion vocale s’est fermée — cette partie n’a pas été envoyée.",
+    "sendFailed": "Échec de l’envoi",
+    "retrySend": "Réessayer"
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "Changer de profil de service ?",
+      "description": "Ce modèle s’exécute sous le profil « {{profile}} ». Le changement ferme le processus Antigravity actuel et recharge cette même conversation sous ce profil ; l’historique est conservé.",
+      "confirm": "Changer de profil",
+      "cancel": "Annuler",
+      "busy": "Le tour en cours est toujours en exécution — changez de profil une fois qu’il est terminé."
+    },
     "editing": {
       "title": "Remplacement d’un message précédent",
       "filesNotReverted": "les fichiers déjà modifiés ne sont pas restaurés",
       "cancel": "Annuler"
-    }
+    },
+    "modelSelectionPending": "Application de la sélection du modèle…",
+    "modelSelectionFailed": "Le changement de modèle n’a pas abouti, le message n’a donc pas été envoyé.",
+    "modelFallbackNotice": "Le modèle demandé « {{requested}} » n’est pas disponible dans cette session ; utilisation de « {{resolved}} ».",
+    "dismissNotice": "Fermer l’avertissement"
   },
   "export": {
     "trigger": "Exporter la conversation",
@@ -408,7 +434,20 @@
       "copyAddress": "Copier l’adresse",
       "copied": "Copié",
       "address": "Adresse",
-      "activeCount": "{{count}} actifs"
+      "activeCount": "{{count}} actifs",
+      "addressLoading": "Loading address…",
+      "addressCopied": "Address copied",
+      "addressUnavailable": "Address unavailable",
+      "addressCopyFailed": "Couldn't copy address",
+      "addressReason": {
+        "hostNotRunning": "No live process is running for this session.",
+        "noProviderSession": "The provider has not named this conversation yet.",
+        "processPeerNameMissing": "The live process has not registered an address.",
+        "conversationNotFound": "The provider no longer owns this conversation.",
+        "threadNotHosted": "No hosted thread answers to this address.",
+        "threadNotDeliverable": "The hosted thread cannot accept a queued turn right now.",
+        "providerHasNoAddress": "This provider publishes no session address."
+      }
     },
     "divider": {
       "cron": "⏰ Tâche planifiée · {{time}}",
@@ -419,6 +458,17 @@
     "stopResident": "Arrêter cette réponse (le processus et les tâches planifiées continuent)",
     "backgroundTasks": {
       "count": "{{n}} tâches"
+    },
+    "diagnostics": {
+      "title": "Diagnostic identifiers",
+      "appSessionId": "App session ID",
+      "providerSessionId": "Provider session ID",
+      "addressValue": "Address value",
+      "addressKind": "Address kind",
+      "addressLifetime": "Address lifetime",
+      "hostId": "Host ID",
+      "pid": "Host PID",
+      "unavailable": "Unavailable"
     }
   },
   "workspaceMenu": {

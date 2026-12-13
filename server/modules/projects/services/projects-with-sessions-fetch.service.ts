@@ -78,11 +78,14 @@ type GetProjectsWithSessionsOptions = {
   sessionsOffset?: number;
   includeHidden?: boolean;
   keepSessionIds?: string[];
+  /** Authenticated account used to filter owner-scoped DSH sessions only. */
+  dshOwnerUserId?: number;
 };
 
 type SessionPaginationOptions = {
   limit?: number;
   offset?: number;
+  dshOwnerUserId?: number;
   /** Skip the project's name filter and return every session. */
   includeHidden?: boolean;
   /** Sessions that stay visible even when they match the filter (running / attention / selected). */
@@ -171,8 +174,8 @@ function mapSessionRowToSummary(row: SessionRepositoryRow): SessionSummary {
   };
 }
 
-function readProjectSessionsIncludingArchived(projectPath: string): ProjectSessionsPageResult {
-  const rows = sessionsDb.getSessionsByProjectPathIncludingArchived(projectPath) as SessionRepositoryRow[];
+function readProjectSessionsIncludingArchived(projectPath: string, dshOwnerUserId?: number): ProjectSessionsPageResult {
+  const rows = sessionsDb.getSessionsByProjectPathIncludingArchived(projectPath, dshOwnerUserId) as SessionRepositoryRow[];
 
   return {
     sessions: rows.map(mapSessionRowToSummary),
@@ -211,9 +214,12 @@ function readProjectSessionsPageByPath(
     pagination.limit,
     pagination.offset,
     visibility,
+    options.dshOwnerUserId,
   ) as SessionRepositoryRow[];
-  const total = sessionsDb.countSessionsByProjectPath(projectPath, visibility);
-  const hiddenCount = visibility ? sessionsDb.countHiddenSessionsByProjectPath(projectPath, visibility) : 0;
+  const total = sessionsDb.countSessionsByProjectPath(projectPath, visibility, options.dshOwnerUserId);
+  const hiddenCount = visibility
+    ? sessionsDb.countHiddenSessionsByProjectPath(projectPath, visibility, options.dshOwnerUserId)
+    : 0;
 
   return {
     sessions: rows.map(mapSessionRowToSummary),
@@ -302,6 +308,7 @@ export async function getProjectsWithSessions(
       offset: options.sessionsOffset,
       includeHidden: options.includeHidden,
       keepSessionIds: options.keepSessionIds,
+      dshOwnerUserId: options.dshOwnerUserId,
     });
 
     projects.push({
@@ -337,7 +344,7 @@ export async function getProjectsWithSessions(
  * conversation history in the archive view regardless of each session's flag.
  */
 export async function getArchivedProjectsWithSessions(
-  options: Pick<GetProjectsWithSessionsOptions, 'skipSynchronization'> = {},
+  options: Pick<GetProjectsWithSessionsOptions, 'skipSynchronization' | 'dshOwnerUserId'> = {},
 ): Promise<ArchivedProjectListItem[]> {
   if (!options.skipSynchronization) {
     await synchronizeSessionsThroughPort();
@@ -358,7 +365,7 @@ export async function getArchivedProjectsWithSessions(
         ? row.custom_project_name
         : await generateDisplayName(path.basename(row.project_path) || row.project_path, row.project_path);
 
-    const sessionsPage = readProjectSessionsIncludingArchived(row.project_path);
+    const sessionsPage = readProjectSessionsIncludingArchived(row.project_path, options.dshOwnerUserId);
 
     archivedProjects.push({
       projectId: row.project_id,
@@ -442,11 +449,21 @@ export function saveProjectSessionFilter(projectId: string, hide: unknown): { hi
 }
 
 /** Evaluates draft rules against a project's sessions without touching the database row. */
-export function previewProjectSessionFilter(projectId: string, hide: unknown): SessionFilterPreview {
+export function previewProjectSessionFilter(
+  projectId: string,
+  hide: unknown,
+  dshOwnerUserId?: number,
+): SessionFilterPreview {
   const projectRow = requireProjectRow(projectId);
   const matcher = compileSessionFilter(requireValidSessionFilter(hide));
-  const allCount = sessionsDb.countSessionsByProjectPath(projectRow.project_path);
-  const rows = sessionsDb.getSessionsByProjectPathPage(projectRow.project_path, Math.max(allCount, 1), 0) as SessionRepositoryRow[];
+  const allCount = sessionsDb.countSessionsByProjectPath(projectRow.project_path, undefined, dshOwnerUserId);
+  const rows = sessionsDb.getSessionsByProjectPathPage(
+    projectRow.project_path,
+    Math.max(allCount, 1),
+    0,
+    undefined,
+    dshOwnerUserId,
+  ) as SessionRepositoryRow[];
 
   const matched: string[] = [];
   const unmatched: string[] = [];

@@ -113,7 +113,7 @@ import type {
   ClaudeResidentHostDriver,
   ClaudeUnattendedReading,
 } from '@/modules/providers/list/claude/claude-host-driver.provider.js';
-import type { ProviderModelEnvRow } from '@/shared/types.js';
+import type { HostMode, LLMProvider, ProviderModelEnvRow } from '@/shared/types.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /** The checkout this criterion measures: its own repository root. */
@@ -1016,7 +1016,41 @@ async function withAddressableHarness(run: (context: Harness) => Promise<void>):
   const app = express();
   app.use(express.json());
   app.use('/api/providers', providerRoutes);
-  app.use('/api/session-hosts', createSessionHostsRouter({ sessionHostManager }));
+  // The listing routes mounted the way the composition root mounts them
+  // (`server/index.ts:2096-2143`), not with the manager alone.
+  //
+  // A listing router built without `listSessions` reports `hosts: []` — the route
+  // keeps only hosts whose bindings name a session the listing knows — so a bare
+  // mount silently makes every address below unreadable while the real processes
+  // are alive and registered. That is not the app's behaviour, it is this
+  // fixture's, so the two readers are supplied here in the same shape the root
+  // supplies them and a guard before the case fails if the root ever drops
+  // either seam.
+  app.use('/api/session-hosts', createSessionHostsRouter({
+    sessionHostManager,
+    // `server/index.ts:2109-2120`: every stored session, mode off its own row.
+    listSessions: () => sessionsDb.getAllSessions().map((session) => ({
+      appSessionId: session.session_id,
+      provider: session.provider as LLMProvider,
+      mode: (session.lifecycle_mode ?? 'per-run') as HostMode,
+      ownerUserId: session.user_id ?? null,
+      providerSessionId: session.provider_session_id ?? null,
+    })),
+    // `server/index.ts:2121-2137`: the single-row twin, archived rows absent.
+    readSessionState: (sessionId) => {
+      const session = sessionsDb.getSessionById(sessionId);
+      if (!session || session.isArchived) {
+        return null;
+      }
+      return {
+        appSessionId: session.session_id,
+        provider: session.provider as LLMProvider,
+        mode: (session.lifecycle_mode ?? 'per-run') as HostMode,
+        ownerUserId: session.user_id ?? null,
+        providerSessionId: session.provider_session_id ?? null,
+      };
+    },
+  }));
   const server = app.listen(0, '127.0.0.1');
   await new Promise<void>((resolve) => { server.once('listening', resolve); });
   const apiBaseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -1272,6 +1306,30 @@ test('a resident session publishes the address it answers to, and a peer reaches
     console.log(
       `[readings] compositionRootTurnWire server/index.ts: ${rootTurnWiring?.trim() ?? 'the composition root does not install it'}`,
     );
+    // The listing seams are the third composition-root dependency this fixture
+    // reproduces, and the one whose absence used to go unread: a session-hosts
+    // router mount without `listSessions` keeps only hosts whose bindings name a
+    // listed session, so the fixture would lose every host and the address legs
+    // would report `null` while the processes were alive. Scanned inside the
+    // router's deps block rather than anywhere in the file, so a same-named
+    // symbol in another router cannot satisfy the guard. The router deps moved
+    // to the root's session-hosts composition step; the invariant is unchanged.
+    const routerLines = readFileSync(path.join(REPO_ROOT, 'server/session-hosts-wiring.ts'), 'utf8').split('\n');
+    const rootRouterStart = routerLines.findIndex((line) => line.includes('const routerDeps'));
+    const rootRouterEnd = rootRouterStart === -1
+      ? -1
+      : routerLines.findIndex((line, index) => index > rootRouterStart && line.trim() === '};');
+    const rootRouterBlockLines = rootRouterStart !== -1 && rootRouterEnd !== -1
+      ? routerLines.slice(rootRouterStart, rootRouterEnd + 1)
+      : [];
+    const rootListingWiring = rootRouterBlockLines.find((line) => line.trim().startsWith('listSessions:'));
+    const rootSessionStateWiring = rootRouterBlockLines.find((line) => line.trim().startsWith('readSessionState:'));
+    console.log(
+      `[readings] compositionRootListingWire server/session-hosts-wiring.ts: ` +
+        `${rootListingWiring?.trim() ?? 'the composition root does not install it'} / ` +
+        `${rootSessionStateWiring?.trim() ?? 'the composition root does not install it'} ` +
+        `(found=${rootRouterBlockLines.length > 0} block=${rootRouterStart + 1}-${rootRouterEnd + 1})`,
+    );
     assert.ok(
       rootUnattendedWiring?.includes('chatRunRegistry.openUnattendedRun'),
       `the composition root must install the unattended-run seam this fixture mirrors ` +
@@ -1281,6 +1339,16 @@ test('a resident session publishes the address it answers to, and a peer reaches
       rootTurnWiring?.includes('chatRunRegistry.openTurn'),
       `the composition root must install the turn-run seam the driver uses under run=turn ` +
         `(server/index.ts: ${rootTurnWiring?.trim() ?? 'setTurnOpener not found'})`,
+    );
+    assert.ok(
+      rootListingWiring,
+      `the composition root must install the listing reader this fixture mirrors ` +
+        `(server/session-hosts-wiring.ts routerDeps block: listSessions: not found)`,
+    );
+    assert.ok(
+      rootSessionStateWiring,
+      `the composition root must install the single-row listing reader this fixture mirrors ` +
+        `(server/session-hosts-wiring.ts routerDeps block: readSessionState: not found)`,
     );
 
     // ---------------------------------------------------------------------
@@ -1319,6 +1387,32 @@ test('a resident session publishes the address it answers to, and a peer reaches
       `all three resident processes must come up before the address readings mean anything ` +
         `(exits=${boots.flatMap((boot) => boot.exits).join(',')} attempts=${boots.map((boot) => String(boot.attempts)).join(',')})`,
       { bootExits: boots.flatMap((boot) => boot.exits), bootAttempts: boots.map((boot) => boot.attempts) },
+    );
+
+    // ---------------------------------------------------------------------
+    // Leg 1b — the listing itself, read before any address.
+    //
+    // This is the regression this task exists for, asserted where it lands
+    // rather than inferred from the downstream address arms: a listing router
+    // mounted without its session readers keeps only hosts bound to a listed
+    // session, so every live host disappears and `A.equalToSnapshot=false` is
+    // all a reader sees. Read once, the way a client polls it, and require all
+    // three booted sessions to be named by some host's bindings.
+    // ---------------------------------------------------------------------
+    const listingHosts = await readHosts(apiBaseUrl);
+    const listedSessionIds = new Set(
+      listingHosts.flatMap((host) => (host.bindings ?? []).map((binding) => binding.appSessionId)),
+    );
+    const listed = [SESSION_A, SESSION_B, SESSION_C].filter((sessionId) => listedSessionIds.has(sessionId)).length;
+    console.log(
+      `[readings] listingHosts=${listed} hosts=${listingHosts.length} listed=${listed} ` +
+        `sessions=${[...listedSessionIds].join(',') || '(none)'}`,
+    );
+    assertLeg('listingHosts', listed === 3,
+      `the listing must report a host for every booted resident session ` +
+        `(hosts=${listingHosts.length} listed=${listed} of 3; a listing router mounted without ` +
+        `listSessions/readSessionState drops every host)`,
+      { hosts: listingHosts.length, listed },
     );
 
     // ---------------------------------------------------------------------

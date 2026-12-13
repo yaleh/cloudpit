@@ -51,6 +51,7 @@ import path from 'node:path';
 
 import { expect, request, test, type APIRequestContext, type ConsoleMessage, type Page } from '@playwright/test';
 
+import { publishVoiceUpstreamEndpoint } from './support/voice-upstream-endpoint';
 import {
   captionCompleted,
   functionCall,
@@ -876,12 +877,9 @@ test.describe('voice realtime intent control', () => {
     if (!clientUrl) throw new Error('playwright.config.ts must give this project a baseURL');
     const fixtureHome = process.env.QUAY_E2E_DEBUG_AGENT_HOME;
     if (!fixtureHome) throw new Error('playwright.config.ts must publish QUAY_E2E_DEBUG_AGENT_HOME');
-    const upstreamPort = Number(process.env.QUAY_E2E_VOICE_REALTIME_PORT);
-    if (!Number.isInteger(upstreamPort) || upstreamPort <= 0) {
-      throw new Error('playwright.config.ts must publish QUAY_E2E_VOICE_REALTIME_PORT for this selection');
-    }
 
-    upstream = await startScriptedUpstream(upstreamPort);
+    upstream = await startScriptedUpstream(0);
+    publishVoiceUpstreamEndpoint(upstream.port());
 
     // The workspace has to sit inside the fixture home: the control plane writes only under
     // `DEBUG_AGENT_HOME` and refuses a `projectPath` outside it.

@@ -18,7 +18,10 @@
     "claude": "Claude",
     "cursor": "Cursor",
     "codex": "Codex",
-    "debug": "Debug Agent"
+    "debug": "Debug Agent",
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy",
+    "dsh": "DeepSeek"
   },
   "tools": {
     "settings": "工具設定",
@@ -85,7 +88,9 @@
       "auto": "自動模式",
       "acceptEdits": "編輯模式",
       "bypassPermissions": "無限制模式",
-      "plan": "計畫模式"
+      "plan": "計畫模式",
+      "dontAsk": "不再詢問",
+      "fullAccess": "完全存取"
     },
     "descriptions": {
       "default": "只有受信任的指令（ls、cat、grep、git status 等）自動執行。其他指令將被略過。可以寫入工作區。",
@@ -95,6 +100,20 @@
       "plan": "計畫模式 - 不執行任何指令"
     },
     "technicalDetails": "技術細節"
+  },
+  "agy": {
+    "modes": {
+      "default": "預設模式",
+      "acceptEdits": "編輯模式",
+      "bypassPermissions": "無限制模式",
+      "plan": "計畫模式"
+    },
+    "descriptions": {
+      "default": "不會自動執行任何內容：每次工具呼叫都會詢問。沒有頁面連線時，請求會被拒絕。",
+      "acceptEdits": "僅會自動核准檔案編輯；shell 指令仍會詢問。",
+      "bypassPermissions": "所有工具（包括 shell 指令）都會在未詢問的情況下執行，即使沒有頁面在觀看。",
+      "plan": "計畫模式 - 不執行任何指令"
+    }
   },
   "voice": {
     "realtime": {
@@ -244,12 +263,7 @@
       "cursorEditor": "AI 程式碼編輯器",
       "google": "由 Google 提供"
     },
-    "readyPrompt": {
-      "claude": "準備好使用 {{model}} 的 Claude。請在下方開始輸入您的訊息。",
-      "cursor": "準備好使用 {{model}} 的 Cursor。請在下方開始輸入您的訊息。",
-      "codex": "準備好使用 {{model}} 的 Codex。請在下方開始輸入您的訊息。",
-      "default": "請在上方選擇一個提供者以開始"
-    },
+    "readyPrompt": "已準備好使用 {{model}} 的 {{provider}}。在下方輸入你的訊息。",
     "pressToSearch": "按 <kbd>{{shortcut}}</kbd> 搜尋工作階段、檔案和提交"
   },
   "session": {
@@ -263,13 +277,13 @@
     },
     "messages": {
       "showingOf": "顯示 {{shown}} / {{total}} 則訊息",
-      "scrollToLoad": "向上捲動以載入更多",
-      "showingLast": "顯示最近 {{count}} 則訊息（共 {{total}} 則）",
       "loadEarlier": "載入較早的訊息",
       "loadAll": "載入全部訊息",
       "loadingAll": "正在載入全部訊息...",
       "allLoaded": "全部訊息已載入",
-      "perfWarning": "已載入全部訊息 - 捲動可能變慢。點擊「捲動到底部」恢復效能。"
+      "perfWarning": "已載入全部訊息 - 捲動可能變慢。點擊「捲動到底部」恢復效能。",
+      "showEarlier": "顯示更早的訊息",
+      "showAll": "顯示所有訊息"
     }
   },
   "shell": {
@@ -362,20 +376,40 @@
   },
   "message": {
     "editAndResend": "編輯並重新傳送",
+    "editAsNew": "編輯為新訊息",
     "forkFromHere": "從此處分支",
     "fromVoiceTranscript": "來自語音轉寫",
     "heardAs": "辨識為：",
     "voiceUnrecognized": "未辨識 — 這一段話沒有被轉寫。",
     "voiceSegmentRetrying": "連線中斷，正在重試這段話。",
     "voiceSegmentLostUpstream": "這段話沒有送達模型，請重說一次。",
-    "voiceSegmentLostConnection": "語音連線已中斷，這段話沒有送出。"
+    "voiceSegmentLostConnection": "語音連線已中斷，這段話沒有送出。",
+    "sendFailed": "傳送失敗",
+    "retrySend": "重試"
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "切換服務設定？",
+      "description": "此模型執行於「{{profile}}」設定下。切換會關閉目前的 Antigravity 程序，並在該設定上重新載入同一段對話；歷史記錄會保留。",
+      "confirm": "切換設定",
+      "cancel": "取消",
+      "busy": "目前輪次仍在執行，請在本輪結束後再切換設定。"
+    },
     "editing": {
       "title": "正在取代先前的訊息",
       "filesNotReverted": "已修改的檔案不會還原",
       "cancel": "取消"
-    }
+    },
+    "editAsNew": {
+      "title": "將作為新訊息傳送",
+      "kept": "原訊息及其後的對話仍保留在歷史記錄中，不會回溯或截斷。",
+      "confirm": "作為新訊息傳送",
+      "cancel": "取消"
+    },
+    "modelSelectionPending": "正在套用模型選擇…",
+    "modelSelectionFailed": "模型變更未生效，訊息未送出。",
+    "modelFallbackNotice": "要求的模型「{{requested}}」在此工作階段無法使用，改用「{{resolved}}」。",
+    "dismissNotice": "關閉提示"
   },
   "export": {
     "trigger": "匯出對話",
@@ -444,7 +478,20 @@
       "copyAddress": "複製位址",
       "copied": "已複製",
       "address": "位址",
-      "activeCount": "{{count}} 個活動"
+      "activeCount": "{{count}} 個活動",
+      "addressLoading": "正在載入位址…",
+      "addressCopied": "位址已複製",
+      "addressUnavailable": "位址不可用",
+      "addressCopyFailed": "無法複製位址",
+      "addressReason": {
+        "hostNotRunning": "此工作階段目前沒有執行中的程序。",
+        "noProviderSession": "Provider 尚未命名此工作階段。",
+        "processPeerNameMissing": "執行中的程序尚未註冊位址。",
+        "conversationNotFound": "Provider 已不再擁有此工作階段。",
+        "threadNotHosted": "沒有託管執行緒回應此位址。",
+        "threadNotDeliverable": "託管執行緒目前無法接受排隊的回合。",
+        "providerHasNoAddress": "此 Provider 不發佈工作階段位址。"
+      }
     },
     "divider": {
       "cron": "⏰ 排程工作 · {{time}}",
@@ -455,6 +502,17 @@
     "stopResident": "停止本次回覆（行程與排程工作繼續）",
     "backgroundTasks": {
       "count": "{{n}} 個任務"
+    },
+    "diagnostics": {
+      "title": "診斷識別碼",
+      "appSessionId": "應用程式工作階段 ID",
+      "providerSessionId": "Provider 工作階段 ID",
+      "addressValue": "位址值",
+      "addressKind": "位址類型",
+      "addressLifetime": "位址生命週期",
+      "hostId": "宿主 ID",
+      "pid": "宿主 PID",
+      "unavailable": "不可用"
     }
   },
   "workspaceMenu": {
@@ -466,7 +524,12 @@
     "close": "關閉輸入目錄",
     "handleTitle": "點擊開關，拖動移動",
     "empty": "暫無輸入",
-    "untitled": "（無文字）"
+    "untitled": "（無文字）",
+    "loading": "正在載入輸入…",
+    "error": "無法載入輸入。",
+    "retry": "重試",
+    "indexing": "仍在索引此工作階段的輸入…",
+    "pending": "待處理"
   },
   "uiNavigate": {
     "title": "外部用戶端要求開啟工作階段",

@@ -7,7 +7,7 @@ import { initReactI18next } from 'react-i18next';
 import { afterEach, beforeEach, describe, it, vi } from 'vitest';
 
 import DraftRewriteCandidate from '@/modules/chat-composer/composer/DraftRewriteCandidate';
-import type { UseDraftRewriteResult } from '@/modules/chat-composer/hooks/useDraftRewrite';
+import type { UseDraftRewriteResult } from '@/modules/chat-composer/hooks/draft';
 import enChat from '@/modules/i18n/locales/en/chat.json';
 import type { DraftRewriteFailure } from '@/shared/replySuggestionsType';
 

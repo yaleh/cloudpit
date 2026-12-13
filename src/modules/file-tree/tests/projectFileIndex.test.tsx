@@ -53,6 +53,19 @@ const FILES_B: IndexEntry[] = [{ name: 'other.tsx', path: '/repo-b/src/other.tsx
 const okJson = (body: unknown) =>
   Promise.resolve({ ok: true, status: 200, json: async () => body });
 
+const okResponse = (files: IndexEntry[], etag?: string) => ({
+  ok: true,
+  status: 200,
+  headers: { get: (name: string) => (name === 'ETag' ? etag ?? null : null) },
+  json: async () => ({
+    files: files.map((entry) => ({ ...entry, type: 'file' })),
+    truncated: false,
+  }),
+});
+
+// The barrel is what the consumers import; tests read the same names.
+const loadIndexModule = async () => import('@/modules/file-tree');
+
 beforeEach(() => {
   // The index cache is module scope, so each case gets a fresh module graph;
   // an ambient copy would carry a previous case's project ids and make "one
@@ -76,7 +89,7 @@ const loadIndexHook = async () => {
 };
 
 type Consumer = {
-  result: { current: { files: IndexEntry[] } };
+  result: { current: { files: IndexEntry[]; loading: boolean } };
   rerender: (props: { projectId: string }) => void;
 };
 
@@ -179,9 +192,130 @@ test('an unreadable index degrades to an empty list and is not re-asked', async 
   assert.equal(state.getFileIndex.mock.calls.length, 1);
 });
 
+test('invalidation fans out one shared revalidation and keeps the old list while it settles', async () => {
+  const { invalidateProjectFileIndex, loadProjectFileIndex, useProjectFileIndex } = await loadIndexModule();
+  const consumers = mountConsumers(useProjectFileIndex, 3);
+  await settleOn(consumers, FILES_A);
+  assert.equal(state.getFileIndex.mock.calls.length, 1);
+  const oldList = consumers[0].result.current.files;
+
+  // The revalidation stays in flight so "the old list survives until it lands"
+  // is read before the new answer can arrive.
+  let resolveRevalidation!: (value: unknown) => void;
+  const revalidation = new Promise((resolve) => {
+    resolveRevalidation = resolve;
+  });
+  state.getFileIndex.mockImplementationOnce(() => revalidation);
+
+  invalidateProjectFileIndex(PROJECT_A);
+  assert.deepEqual(consumers[0].result.current.files, FILES_A, 'invalidation keeps the old list');
+  assert.equal(state.getFileIndex.mock.calls.length, 1, 'invalidation itself does not pull');
+
+  const reads = [
+    loadProjectFileIndex(PROJECT_A),
+    loadProjectFileIndex(PROJECT_A),
+    loadProjectFileIndex(PROJECT_A),
+  ];
+  assert.equal(state.getFileIndex.mock.calls.length, 2, 'three consumers, one revalidation');
+  for (const read of reads) {
+    assert.equal(await read, oldList, 'a stale read answers with the old array at once');
+  }
+  assert.equal(consumers[0].result.current.files, oldList, 'the dropdown is not emptied mid-refresh');
+
+  const refreshedFiles: IndexEntry[] = [{ name: 'new.ts', path: '/repo-a/src/new.ts' }];
+  resolveRevalidation(okResponse(refreshedFiles));
+  await settleOn(consumers, refreshedFiles);
+  assert.equal(state.getFileIndex.mock.calls.length, 2);
+});
+
+test('a revalidation sends the last ETag and a 304 keeps the same array', async () => {
+  state.getFileIndex.mockImplementation(() => Promise.resolve(okResponse(FILES_A, '"etag-1"')));
+  const { invalidateProjectFileIndex, loadProjectFileIndex, useProjectFileIndex } = await loadIndexModule();
+  const consumers = mountConsumers(useProjectFileIndex, 3);
+  await settleOn(consumers, FILES_A);
+  const before = consumers[0].result.current.files;
+
+  state.getFileIndex.mockImplementationOnce(() =>
+    Promise.resolve({ ok: false, status: 304, headers: { get: () => null } }));
+
+  invalidateProjectFileIndex(PROJECT_A);
+  const files = await loadProjectFileIndex(PROJECT_A, { fresh: true });
+
+  assert.equal(state.getFileIndex.mock.calls.length, 2);
+  assert.deepEqual(
+    state.getFileIndex.mock.calls[1],
+    [PROJECT_A, { headers: { 'If-None-Match': '"etag-1"' } }],
+    'the revalidation is conditional on the last ETag',
+  );
+  assert.equal(files, before, 'a 304 keeps the array reference every consumer holds');
+  await waitFor(() => assert.equal(consumers[0].result.current.loading, false));
+  assert.equal(consumers[0].result.current.files, before);
+});
+
+test('a failed revalidation keeps the old list instead of emptying the dropdown', async () => {
+  const { invalidateProjectFileIndex, loadProjectFileIndex, useProjectFileIndex } = await loadIndexModule();
+  const consumers = mountConsumers(useProjectFileIndex, 3);
+  await settleOn(consumers, FILES_A);
+  const before = consumers[0].result.current.files;
+
+  state.getFileIndex.mockImplementationOnce(() => Promise.reject(new Error('offline')));
+  invalidateProjectFileIndex(PROJECT_A);
+  const files = await loadProjectFileIndex(PROJECT_A, { fresh: true });
+
+  assert.equal(files, before, 'the failure settles to the list the project already had');
+  await waitFor(() => assert.equal(consumers[0].result.current.loading, false));
+  assert.equal(consumers[0].result.current.files, before);
+  assert.equal(state.getFileIndex.mock.calls.length, 2);
+});
+
+test('turn end and Files-tab refresh invalidate the shared index; project id resolves session-first', async () => {
+  const root = process.cwd();
+
+  // Turn completion: the shared idle callback is wrapped so the session's
+  // project index is marked stale (not refetched) when the turn ends.
+  const chatSource = readFileSync(resolve(root, 'src/modules/chat/ChatInterface.tsx'), 'utf8');
+  assert.match(chatSource, /selectedSession\?\.__projectId/);
+  assert.match(chatSource, /selectedProject\?\.projectId/);
+  assert.match(
+    chatSource,
+    /resolveFileIndexProjectId\(\s*\{ __projectId: sessionFileIndexProjectId \},\s*\{ projectId: selectedFileIndexProjectId \}/,
+    'the idle wrapper resolves the session project first, then the selected project',
+  );
+  assert.match(chatSource, /invalidateProjectFileIndex\(projectId\)/);
+  assert.match(chatSource, /onSessionIdle\(sessionId\);\s*invalidateFileIndexForSession\(\);/);
+
+  // Files tab: a directory refresh and the header/body refresh buttons all
+  // invalidate the reference index too.
+  const fileTreeSource = readFileSync(resolve(root, 'src/modules/file-tree/FileTree.tsx'), 'utf8');
+  assert.match(fileTreeSource, /invalidateProjectFileIndex\(projectId\)/);
+  assert.match(fileTreeSource, /const refreshAll = useCallback/);
+  assert.equal(
+    (fileTreeSource.match(/onRefresh=\{refreshAll\}/g) ?? []).length,
+    2,
+    'both the header and the body refresh buttons revalidate the shared index',
+  );
+
+  const { resolveFileIndexProjectId } = await loadIndexModule();
+  assert.equal(
+    resolveFileIndexProjectId({ __projectId: 'session-project' }, { projectId: 'selected-project' }),
+    'session-project',
+    'the session project id wins when present',
+  );
+  assert.equal(
+    resolveFileIndexProjectId({}, { projectId: 'selected-project' }),
+    'selected-project',
+    'the selected project is the fallback',
+  );
+  assert.equal(
+    resolveFileIndexProjectId({ __projectId: null }, { projectId: 'selected-project' }),
+    'selected-project',
+  );
+  assert.equal(resolveFileIndexProjectId(undefined, null), null);
+});
+
 test('the three reference consumers read the shared index and keep no full-tree fetch', async () => {
   const consumers = [
-    ['@-mentions', 'src/modules/chat-composer/hooks/useFileMentions.tsx'],
+    ['@-mentions', 'src/modules/chat-composer/hooks/attachments/useFileMentions.tsx'],
     ['command palette', 'src/modules/command-palette/hooks/useFilesSource.ts'],
     ['bare-name resolution', 'src/modules/project-workspace/hooks/useFileOpenResolver.ts'],
   ] as const;

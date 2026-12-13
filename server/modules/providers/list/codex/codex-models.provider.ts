@@ -33,22 +33,73 @@ import {
  * `CodexProviderModels` reads the packaged CLI's own `model/list` and only
  * answers this constant when that read fails, times out, or comes back empty.
  * The entries are the `hidden === false` half of the `model/list` reply measured
- * on `@openai/codex 0.166.0` (2026-10-30) against the signed-in account. That
- * reading is 8 models; the bundled catalog of the same version also lists
- * `gpt-5.5`, which the account refresh drops, so it is deliberately absent here
- * — the picker offers what the runtime will accept, not what the offline bundle
- * happens to ship. Value, label, description, each model's default effort and
- * its supported effort values are copied from the reply, and `DEFAULT` is the
- * one entry the CLI marks `isDefault`. The membership claim is what
+ * on `@openai/codex 0.166.0` (2026-12-08) against the signed-in account. That
+ * reading is 8 models; the bundled catalog of the same version still lists the
+ * retired slugs `gpt-5.5`, `gpt-5.6-sol` and `gpt-5.6-terra`, which the account
+ * refresh drops, so they are deliberately absent here — the picker offers what
+ * the runtime will accept, not what the offline bundle happens to ship. The
+ * account catalog drifts independently of the CLI version: the previous reading
+ * (2026-10-30) predated `gpt-6.2-sol`/`gpt-6.2-astra`. Value, label,
+ * description, each model's default effort and its supported effort values are
+ * copied from the reply, and `DEFAULT` is the one entry the CLI marks
+ * `isDefault`. The membership claim is what
  * `provider-models.service.test.ts` re-reads against the packaged CLI, so a
  * refresh is only ever a re-measurement — never a hand-curated guess.
  */
 export const CODEX_PREDEFINED_MODELS: ProviderModelsDefinition = {
   OPTIONS: [
     {
+      value: 'gpt-6.2-sol',
+      label: 'GPT-6.2-Sol',
+      description: 'Fast, go-to model for coding and everyday work.',
+      effort: {
+        default: 'medium',
+        values: [
+          { value: 'low' },
+          { value: 'medium' },
+          { value: 'high' },
+          { value: 'xhigh' },
+          { value: 'max' },
+          { value: 'ultra' },
+        ],
+      },
+    },
+    {
+      value: 'gpt-6.2-astra',
+      label: 'GPT-6.2-Astra',
+      description: 'Our most capable model for complex coding and professional work.',
+      effort: {
+        default: 'low',
+        values: [
+          { value: 'low' },
+          { value: 'medium' },
+          { value: 'high' },
+          { value: 'xhigh' },
+          { value: 'max' },
+          { value: 'ultra' },
+        ],
+      },
+    },
+    {
       value: 'gpt-6.1-sol',
       label: 'GPT-6.1-Sol',
-      description: 'Latest workhorse model for coding and everyday work.',
+      description: 'Previous generation model for coding and everyday work.',
+      effort: {
+        default: 'medium',
+        values: [
+          { value: 'low' },
+          { value: 'medium' },
+          { value: 'high' },
+          { value: 'xhigh' },
+          { value: 'max' },
+          { value: 'ultra' },
+        ],
+      },
+    },
+    {
+      value: 'gpt-6.1-terra',
+      label: 'GPT-6.1 Terra',
+      description: 'Efficient model that excels at visual understanding and computer use.',
       effort: {
         default: 'low',
         values: [
@@ -64,7 +115,7 @@ export const CODEX_PREDEFINED_MODELS: ProviderModelsDefinition = {
     {
       value: 'gpt-6-astra',
       label: 'GPT-6-Astra',
-      description: 'Frontier intelligence for the most demanding work.',
+      description: 'Previous generation model for complex coding and professional work.',
       effort: {
         default: 'low',
         values: [
@@ -80,7 +131,7 @@ export const CODEX_PREDEFINED_MODELS: ProviderModelsDefinition = {
     {
       value: 'gpt-6-sol',
       label: 'GPT-6-Sol',
-      description: 'Previous generation workhorse model.',
+      description: 'Legacy model for coding and everyday work.',
       effort: {
         default: 'medium',
         values: [
@@ -109,57 +160,9 @@ export const CODEX_PREDEFINED_MODELS: ProviderModelsDefinition = {
       },
     },
     {
-      value: 'gpt-5.6-sol',
-      label: 'GPT-5.6-Sol',
-      description: 'Older generation workhorse model.',
-      effort: {
-        default: 'low',
-        values: [
-          { value: 'low' },
-          { value: 'medium' },
-          { value: 'high' },
-          { value: 'xhigh' },
-          { value: 'max' },
-          { value: 'ultra' },
-        ],
-      },
-    },
-    {
-      value: 'gpt-6.1-terra',
-      label: 'GPT-6.1 Terra',
-      description: 'GPT-6.1 Terra Codex model.',
-      effort: {
-        default: 'low',
-        values: [
-          { value: 'low' },
-          { value: 'medium' },
-          { value: 'high' },
-          { value: 'xhigh' },
-          { value: 'max' },
-          { value: 'ultra' },
-        ],
-      },
-    },
-    {
-      value: 'gpt-5.6-terra',
-      label: 'GPT-5.6-Terra',
-      description: 'Older balanced model for straightforward work.',
-      effort: {
-        default: 'medium',
-        values: [
-          { value: 'low' },
-          { value: 'medium' },
-          { value: 'high' },
-          { value: 'xhigh' },
-          { value: 'max' },
-          { value: 'ultra' },
-        ],
-      },
-    },
-    {
       value: 'gpt-5.6-luna',
       label: 'GPT-5.6-Luna',
-      description: 'Older fast and efficient model.',
+      description: 'Legacy fast model for simpler tasks.',
       effort: {
         default: 'medium',
         values: [
@@ -172,7 +175,7 @@ export const CODEX_PREDEFINED_MODELS: ProviderModelsDefinition = {
       },
     },
   ],
-  DEFAULT: 'gpt-6.1-sol',
+  DEFAULT: 'gpt-6.2-sol',
 };
 
 const CODEX_CONFIG_PATH = path.join(os.homedir(), '.codex', 'config.toml');

@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS user_notification_preferences (
 );
 `;
 
-export const USER_NOTICE_DISMISSALS_TABLE_SCHEMA_SQL = `
+const USER_NOTICE_DISMISSALS_TABLE_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS user_notice_dismissals (
     user_id INTEGER NOT NULL,
     notice_id TEXT NOT NULL,
@@ -132,6 +132,8 @@ CREATE TABLE IF NOT EXISTS sessions (
     -- \`provider_session_id\` is filled in once the provider announces its own
     -- id mid-run, or equals \`session_id\` for sessions discovered on disk.
     provider_session_id TEXT,
+    -- DSH ownership only; NULL preserves shared/legacy sessions discovered from provider artifacts.
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
     -- The name the user explicitly chose for this session: a rename through
     -- the app. NULL means the user has not named it and the session's name is
     -- whatever \`transcript_name\` holds; readers that show a session's name
@@ -197,6 +199,15 @@ CREATE TABLE IF NOT EXISTS sessions (
     -- sent with one) is what makes every client fall back to the provider
     -- default instead of inventing a choice the user never made.
     permission_mode TEXT,
+    -- Where permission_mode came from: 'explicit' (the user picked it and a
+    -- send recorded it), 'inherited' (a resident launch/restore recorded the
+    -- posture for a session that never stated a mode), or 'legacy' (the row
+    -- predates this column, so its mode's origin is unknown). NULL exactly when
+    -- permission_mode is NULL — there is no origin to state for a mode that was
+    -- never recorded. A reader that would otherwise replay every recorded mode
+    -- as a user choice (and so re-open an Always Ask conversation into per-tool
+    -- approvals) reads this instead of guessing.
+    mode_source TEXT,
     -- How long this session's process is meant to live: 'per-run' (the
     -- default for every provider, and the only value a provider without the
     -- capability can hold) or 'resident' (one process serving many turns).
@@ -242,7 +253,7 @@ export { APP_CONFIG_TABLE_SCHEMA_SQL };
 export const PROVIDER_MODELS_TABLE_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS provider_models (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    provider TEXT NOT NULL CHECK (provider IN ('claude', 'cursor', 'codex', 'opencode')),
+    provider TEXT NOT NULL CHECK (provider IN ('claude', 'cursor', 'codex', 'opencode', 'agy')),
     model_id TEXT NOT NULL,
     model_name TEXT NOT NULL,
     sort_order INTEGER NOT NULL DEFAULT 0,
@@ -370,8 +381,38 @@ CREATE TABLE IF NOT EXISTS superseded_provider_sessions (
     -- stops pointing at it, and "delete this conversation from disk" has to
     -- reach every file the conversation ever lived in.
     jsonl_path TEXT,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (provider_session_id, provider)
+    owner_user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+`;
+
+/**
+ * The transcript a turn-boundary edit fork inherited its prefix from.
+ *
+ * Editing a message partway through an agy conversation is a provider-side
+ * `session/fork`: the child provider session keeps the retained turns in its own
+ * per-conversation store, but its `transcript_full.jsonl` starts at the first
+ * step AFTER the retained prefix. The app therefore cannot render the forked
+ * conversation from the child transcript alone. This row names the parent
+ * transcript and the fork point so the history reader can replay the retained
+ * prefix from the parent file and the new suffix from the child file in one
+ * pass — read-only, never writing agy's private structures.
+ *
+ * One row per app session, and the row travels with the binding: a fork writes
+ * it in the same transaction that retires the old provider session, and a
+ * detach/recovery removes it so a later conversation cannot be projected through
+ * a stale parent.
+ *
+ * `fork_message_id` is the provider step id the fork cut at (`step-<n>`); the
+ * reader derives the retained prefix boundary from it.
+ */
+export const SESSION_EDIT_FORK_SOURCES_TABLE_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS session_edit_fork_sources (
+    session_id TEXT PRIMARY KEY,
+    parent_provider_session_id TEXT NOT NULL,
+    parent_jsonl_path TEXT NOT NULL,
+    fork_message_id TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 `;
 
@@ -699,6 +740,8 @@ ${USER_PREFERENCES_TABLE_SCHEMA_SQL}
 ${SESSION_DRAFTS_TABLE_SCHEMA_SQL}
 
 ${SUPERSEDED_PROVIDER_SESSIONS_TABLE_SCHEMA_SQL}
+
+${SESSION_EDIT_FORK_SOURCES_TABLE_SCHEMA_SQL}
 
 ${USER_VOICE_SETTINGS_TABLE_SCHEMA_SQL}
 

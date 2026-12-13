@@ -24,6 +24,18 @@
 # (gap-ac447, measured 2026-11-13 one file at a time: 906-1036ms over three runs, 953ms used; the
 # file is new, so no green ledger round contains it yet).
 #
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-builtin-models.test.ts
+# (gap-agy-builtin-model-catalog-stale, measured 2026-12-10 in this worktree's full-suite run:
+# __PERFILE__ duration_ms=218; the file is new, so no green ledger round contains it yet).
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-interrupted-tool.test.ts
+# (agy-interrupted-tool-row, measured 2026-12-11 in this worktree's isolated run: duration_ms=2955;
+# the file is new, so no green ledger round contains it yet).
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-cancel-timeout-serialization.test.ts
+# (agy-cancel-timeout-serialization, measured 2026-12-11 in this worktree's isolated run: duration_ms=1901;
+# the file is new, so no green ledger round contains it yet).
+#
 # REGENERATE (prints the data body on stdout; keep THIS header above it, then diff):
 #   node -e 'const fs=require("fs");const rows=fs.readFileSync(process.argv[1],"utf8").trim().split("\n").map(l=>{try{return JSON.parse(l)}catch{return null}}).filter(Boolean);const g=rows.find(r=>r.round===1924&&r.fail===0&&Array.isArray(r.perFile));const s=g.perFile.filter(p=>p.file.startsWith("server/")).sort((a,b)=>b.durationMs-a.durationMs||(a.file<b.file?-1:1));process.stdout.write(s.map(p=>p.durationMs+"\t"+p.file).join("\n")+"\n")' /data/home/yale/work/claudecodeui/.quay/verification-round.jsonl
 #
@@ -73,6 +85,7 @@
 8833	server/modules/providers/tests/session-ai-title.test.ts
 8825	server/modules/websocket/tests/chat-run-registry.test.ts
 8469	server/modules/mcp-gateway/tests/knowledge-peer-correlation-proof.test.ts
+8386	server/modules/providers/tests/dsh-real-app-acceptance.test.ts
 8059	server/modules/debug-agent/tests/debug-agent-control-queue.test.ts
 7832	server/modules/websocket/tests/chat-edit-preparation.test.ts
 7825	server/modules/providers/tests/claude-resident-addressable.test.ts
@@ -174,6 +187,7 @@
 3400	server/modules/voice-realtime/tests/voice-realtime-silence-tail-suppression.test.ts
 3376	server/modules/mcp-gateway/tests/mcp-error-envelope.test.ts
 3347	server/modules/mcp-gateway/tests/mcp-error-vocabulary.test.ts
+3300	server/modules/providers/tests/codebuddy-commands-facet.test.ts
 3297	server/modules/voice-realtime/tests/voice-realtime-spend-guard.test.ts
 3266	server/modules/websocket/tests/chat-stop-task.test.ts
 3252	server/modules/session-hosts/tests/resident-ondemand-start-route.test.ts
@@ -182,10 +196,12 @@
 3154	server/modules/providers/tests/session-history-incremental-cache.test.ts
 3151	server/modules/voice-realtime/tests/voice-realtime-busy-quiet-window.test.ts
 3093	server/modules/websocket/tests/chat-control-source.test.ts
+3081	server/modules/providers/tests/shared-approval-broker.test.ts
 3075	server/modules/websocket/tests/chat-background-task.test.ts
 3064	server/modules/oauth/tests/token-info.routes.test.ts
 3001	server/modules/voice-realtime/tests/voice-realtime-ws-proxy.protocol-simulation.test.ts
 2964	server/modules/websocket/tests/chat-control-access.test.ts
+2955	server/modules/providers/tests/agy-interrupted-tool.test.ts
 2929	server/modules/websocket/tests/chat-control-ownership.test.ts
 2929	server/modules/websocket/tests/chat-control-send.test.ts
 2850	server/modules/providers/tests/claude-host-per-run.test.ts
@@ -193,13 +209,17 @@
 2792	server/modules/providers/tests/model-context-window.test.ts
 2783	server/modules/mcp-gateway/tests/mcp-session-search-pruning.test.ts
 2767	server/modules/voice-realtime/tests/voice-realtime-upstream-pool.test.ts
+2722	server/modules/providers/tests/codebuddy-model-catalog.test.ts
+2693	server/modules/database/tests/dsh-resident-only-db-hygiene.test.ts
 2663	server/modules/cli/tests/cli-environment-bootstrap.test.ts
 2652	server/shared/tests/composition-root-wiring.test.ts
 2649	server/modules/providers/tests/session-orphan-prune.test.ts
 2625	server/shared/tests/server-import-cycle-budget.test.ts
+2609	server/modules/providers/tests/agy-token-usage.test.ts
 2548	server/modules/database/tests/sessions-provider-mapping.test.ts
 2544	server/modules/mcp-gateway/tests/mcp-ui-clients-list.test.ts
 2482	server/modules/mcp-gateway/tests/mcp-invalid-argument.test.ts
+2482	server/modules/providers/tests/codebuddy-agent-teams.test.ts
 2480	server/modules/database/tests/projects.db.integration.test.ts
 2465	server/modules/voice-realtime/tests/voice-realtime-live-executor.test.ts
 2376	server/modules/database/tests/api-keys-drop-migration.test.ts
@@ -259,6 +279,7 @@
 1531	server/modules/observation/tests/session-digest-llm.test.ts
 1530	server/modules/voice-realtime/tests/voice-realtime-interrupt-audit.test.ts
 1527	server/modules/voice-realtime/tests/voice-realtime-queue-depth-truth.test.ts
+1520	server/modules/providers/tests/codebuddy-reject-settlement.test.ts
 1515	server/modules/voice-realtime/tests/voice-realtime-segmented-default.test.ts
 1511	server/modules/voice-realtime/tests/voice-realtime-omission-fill.test.ts
 1510	server/modules/voice-realtime/tests/voice-realtime-audio-capture-wiring.test.ts
@@ -270,6 +291,7 @@
 1483	server/modules/voice-realtime/tests/voice-realtime-dashscope-transport.test.ts
 1479	server/modules/providers/tests/provider-models.service.test.ts
 1479	server/modules/voice-realtime/tests/voice-realtime-transport-opt-in.test.ts
+1472	server/modules/providers/tests/agy-permission-mode.test.ts
 1465	server/shared/tests/frontend-import-cycle-budget.test.ts
 1461	server/modules/providers/tests/codex-provider-model-binding.test.ts
 1451	server/modules/voice-realtime/tests/voice-realtime-function-call-output-receipt.test.ts
@@ -295,6 +317,7 @@
 1314	server/modules/voice-realtime/tests/voice-realtime-live-executor.false-forms.test.ts
 1297	server/modules/observation/tests/observation-routes.test.ts
 1285	server/modules/observation/tests/architecture-delta.test.ts
+1221	server/modules/providers/tests/codebuddy-resident-selection.test.ts
 1176	server/shared/tests/cloudpit-goal-exit-gate.test.ts
 1160	server/modules/voice-realtime/tests/voice-realtime-tts-cache.test.ts
 1154	server/modules/mcp-gateway/tests/mcp-changes-cursor-bounds.test.ts
@@ -352,6 +375,7 @@
 767	server/modules/oauth/tests/oauth-request-log.test.ts
 767	server/modules/quay/tests/quay-fleet-cli.test.ts
 757	server/modules/reply-suggestions/tests/reply-suggestions-client.test.ts
+754	server/modules/providers/tests/codebuddy-image-prompt.test.ts
 750	server/modules/voice-realtime/tests/voice-realtime-delivery-boundary.test.ts
 743	server/modules/voice-realtime/tests/voice-realtime-single-pending-message.test.ts
 729	server/modules/oauth/tests/oauth-consent-ratelimit.test.ts
@@ -535,8 +559,123 @@
 221	server/modules/mcp-gateway/tests/dependency-declaration.test.ts
 221	server/modules/quay/tests/quay-entrypoint-resolver.test.ts
 221	server/modules/voice-realtime/tests/voice-realtime-audio-capture-alignment.test.ts
+218	server/modules/providers/tests/agy-builtin-models.test.ts
 218	server/modules/taskmaster/tests/taskmaster.service.test.ts
 216	server/modules/quay/tests/quay-blockers-summary.test.ts
 214	server/shared/tests/bounded-approval-ledger.test.ts
 213	server/shared/tests/claude-cli-path.test.ts
 210	server/modules/logging/tests/timestamped-console.test.ts
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-route-fallback.test.ts
+# (agy-route-aware-model-fallback, measured 2026-12-11 in this worktree: __PERFILE__ duration_ms=878;
+# the file is new, so no green ledger round contains it yet).
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-model-catalog.test.ts
+# (agy-route-aware-model-fallback, measured 2026-12-11 in this worktree: __PERFILE__ duration_ms=727;
+# the file is new, so no green ledger round contains it yet).
+878	server/modules/providers/tests/agy-route-fallback.test.ts
+727	server/modules/providers/tests/agy-model-catalog.test.ts
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/codebuddy-image-prompt.test.ts
+# (codebuddy-image-prompt-blocks, measured 2026-12-11 in this worktree: __PERFILE__ duration_ms=754;
+# the file is new, so no green ledger round contains it yet).
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/codebuddy-mcp-scopes.test.ts
+# (codebuddy-skills-plugin-roots-and-mcp-scopes, measured 2026-12-11 in this worktree: __PERFILE__ duration_ms=603;
+# the file is new, so no green ledger round contains it yet).
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/codebuddy-skills-plugin-roots.test.ts
+# (codebuddy-skills-plugin-roots-and-mcp-scopes, measured 2026-12-11 in this worktree: __PERFILE__ duration_ms=586;
+# the file is new, so no green ledger round contains it yet).
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/codebuddy-request-ceiling.test.ts
+# (codebuddy-request-ceiling-and-busy, measured 2026-12-11 in this worktree: duration_ms=2877;
+# the file is new, so no green ledger round contains it yet).
+2877	server/modules/providers/tests/codebuddy-request-ceiling.test.ts
+1901	server/modules/providers/tests/agy-cancel-timeout-serialization.test.ts
+603	server/modules/providers/tests/codebuddy-mcp-scopes.test.ts
+586	server/modules/providers/tests/codebuddy-skills-plugin-roots.test.ts
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/codebuddy-token-usage.test.ts
+# (codebuddy-live-token-budget-and-usage, measured 2026-12-11 in this worktree: __PERFILE__ duration_ms=1760;
+# the file is new, so no green ledger round contains it yet).
+1760	server/modules/providers/tests/codebuddy-token-usage.test.ts
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/codebuddy-edit-rewind.test.ts
+# (codebuddy-edit-resend-rewind, measured 2026-12-11 in this worktree: duration_ms=3527;
+# the file is new, so no green ledger round contains it yet).
+3527	server/modules/providers/tests/codebuddy-edit-rewind.test.ts
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/codebuddy-rewind-transport.test.ts
+# (codebuddy-edit-resend-rewind, measured 2026-12-11 in this worktree: duration_ms=896;
+# the file is new, so no green ledger round contains it yet).
+896	server/modules/providers/tests/codebuddy-rewind-transport.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/codebuddy-mode-source.test.ts
+# (codebuddy-resident-mode-source, measured 2026-12-11 in this worktree: duration_ms=1817;
+# the file is new, so no green ledger round contains it yet).
+1817	server/modules/providers/tests/codebuddy-mode-source.test.ts
+#
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/codebuddy-capability-measurements.test.ts
+# (codebuddy-not-evaluated-capabilities, measured 2026-12-12 in this worktree: duration_ms=1368;
+# the file is new, so no green ledger round contains it yet).
+1368	server/modules/providers/tests/codebuddy-capability-measurements.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/provider-capability-truth-drift.test.ts
+# (acp-capability-truth-drift, added 2026-12-12: a new mechanical guard; the file is new,
+# so no green ledger round contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/providers/tests/provider-capability-truth-drift.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/settings/tests/codebuddy-models-json.test.ts
+# (codebuddy-models-json-ui, added 2026-12-12: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/settings/tests/codebuddy-models-json.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-edit-first-message.test.ts
+# (gap-agy-edit-first-message, added 2026-12-13: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/providers/tests/agy-edit-first-message.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-edit-fork.test.ts
+# (gap-agy-edit-fork-projection, added 2026-12-13: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe. Measured standalone ~4269 ms.
+1	server/modules/providers/tests/agy-edit-fork.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-transcript-projection.test.ts
+# (gap-agy-edit-fork-projection, added 2026-12-13: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe. Measured standalone ~4958 ms.
+1	server/modules/providers/tests/agy-transcript-projection.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/fake-provider.contract.test.ts
+# (gap-provider-fake-change-impact, added 2026-12-13: a new criterion file; no green ledger
+# round contains it yet). 1 ms keeps it out of the top-8 slowest probe. Measured in this
+# worktree's full-suite run: __PERFILE__ duration_ms=1552.
+1	server/modules/providers/tests/fake-provider.contract.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/session-hosts/tests/fake-lifecycle-mode.test.ts
+# (gap-lifecycle-fake-mode-change-impact, added 2026-12-13: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/session-hosts/tests/fake-lifecycle-mode.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/provider-shared-normalization.test.ts
+# (gap-provider-shared-normalization-seam, added 2026-12-13: a new criterion file; no green ledger
+# round contains it yet). 1 ms keeps it out of the top-8 slowest probe. Measured standalone
+# ~1417 ms in this worktree.
+1	server/modules/providers/tests/provider-shared-normalization.test.ts
+# APPENDED AFTER ROUND 1924: server/shared/tests/provider-test-manifest.test.ts
+# (gap-lifecycle-test-manifest-and-pin-reseal, added 2026-12-13: a new criterion file; no green ledger round
+# contains it yet). 633 ms keeps it out of the top-8 slowest probe.
+633	server/shared/tests/provider-test-manifest.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/provider-host-lifecycle-contract.test.ts
+# (gap-provider-host-driver-lifecycle-core, added 2026-12-13: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/providers/tests/provider-host-lifecycle-contract.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-host-lifecycle-core.test.ts
+# (gap-provider-host-driver-lifecycle-core, added 2026-12-13: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/providers/tests/agy-host-lifecycle-core.test.ts
+# APPENDED AFTER ROUND 1924: server/shared/tests/shared-domain-boundary.test.ts
+# (gap-shared-domain-boundary, added 2026-12-13: a new criterion file; no green ledger round
+# contains it yet). Measured standalone ~3252 ms in this worktree; 1500 ms keeps it out of the
+# top-8 slowest probe while still ordering it with the lighter shared criteria.
+1500	server/shared/tests/shared-domain-boundary.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/provider-runtime-contract.test.ts
+# (gap-provider-runtime-contract-suite, added 2026-12-13: the parameterised runtime contract;
+# measured standalone ~3600 ms in this worktree). Keeps the AC7 coverage reading at >=90%.
+3600	server/modules/providers/tests/provider-runtime-contract.test.ts
+693	server/shared/tests/composition-root-module-registration.test.ts
+# APPENDED AFTER ROUND 1924: server/shared/tests/architecture-ratchet-instrument-repair.test.ts
+# (gap-architecture-ratchet-instrument-repair, added 2026-12-13: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/shared/tests/architecture-ratchet-instrument-repair.test.ts

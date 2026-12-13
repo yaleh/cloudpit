@@ -33,7 +33,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
+import { closeConnection, getConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
 // Same-module service imports (this criterion lives in the websocket module);
 // `assertSessionAccess` is the shared entry and lives on the chat gateway service.
 import { createChatControlService } from '@/modules/websocket/services/dispatch/chat-control.service.js';
@@ -347,6 +347,23 @@ test('(c) the production default entry refuses the same five calls with no injec
 
     assert.deepEqual(verdicts, FORBIDDEN_FIVE, 'the production entry must refuse all five');
     assert.deepEqual(drivers, ZERO_TALLY, 'the production entry refusal must reach no driver');
+  });
+});
+
+test('production session access isolates DSH rows by owner and refuses ownerless legacy DSH rows', async () => {
+  await withHarness({}, async () => {
+    const db = getConnection();
+    db.prepare('INSERT INTO users (id, username, password_hash) VALUES (?, ?, ?), (?, ?, ?)')
+      .run(1, 'dsh-owner-one', 'hash', 2, 'dsh-owner-two', 'hash');
+    db.prepare('UPDATE sessions SET provider = ?, user_id = ? WHERE session_id = ?')
+      .run('dsh', 1, SESSION_ID);
+    const owned = sessionsDb.getSessionById(SESSION_ID);
+    assert.equal(assertSessionAccess(1, owned), true);
+    assert.equal(assertSessionAccess(2, owned), false);
+    db.prepare('UPDATE sessions SET user_id = NULL WHERE session_id = ?').run(SESSION_ID);
+    assert.equal(assertSessionAccess(1, sessionsDb.getSessionById(SESSION_ID)), false);
+    db.prepare('UPDATE sessions SET provider = ?, user_id = NULL WHERE session_id = ?').run('claude', SESSION_ID);
+    assert.equal(assertSessionAccess(2, sessionsDb.getSessionById(SESSION_ID)), true);
   });
 });
 

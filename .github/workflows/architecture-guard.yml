@@ -1,0 +1,44 @@
+# Architecture guard: the `architecture` subtree of all 12 locale bundles is GENERATED output.
+#
+# `src/modules/i18n/architectureMessages.json` is the single source; the 12
+# `src/modules/i18n/locales/<locale>/common.json` files carry its rendered `architecture.*`
+# subtree. Before the generator existed those strings were hand-edited per bundle, which is
+# exactly how the 12 locales drifted apart. The generator's `--check` mode is deterministic and
+# dependency-free (node: builtins only), so it runs here on every pull request and on main: a
+# hand edit to any bundle, or a stale bundle committed without re-running the generator, turns
+# this job red instead of silently reintroducing the drift.
+name: Architecture Guard
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: architecture-guard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  architecture-i18n:
+    name: architecture i18n catalog check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      # No `npm ci`: the generator imports only `node:fs`, `node:path` and `node:url`, so this
+      # guard stays a fast, dependency-free check. If the generator ever grows a dependency on a
+      # package, install it here before running the script.
+      - name: Every architecture locale bundle matches the catalog
+        run: npm run check:architecture-i18n

@@ -78,6 +78,9 @@ const ASSISTANT_LABELS: Record<LLMProvider, { productLabel: string; vendorLabel:
   codex: { productLabel: 'Codex', vendorLabel: 'OpenAI' },
   cursor: { productLabel: 'Cursor', vendorLabel: 'Cursor' },
   opencode: { productLabel: 'OpenCode', vendorLabel: 'OpenCode' },
+  codebuddy: { productLabel: 'CodeBuddy', vendorLabel: 'Tencent' },
+  dsh: { productLabel: 'DeepSeek', vendorLabel: 'DeepSeek' },
+  agy: { productLabel: 'Antigravity', vendorLabel: 'Google' },
 };
 
 /** Merges the provider's predefined catalog with the user's custom rows, adding the assistant labels. */

@@ -141,13 +141,23 @@ function formatCachedAge(ageMs: number): string {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
-function formatTimestamp(value: string | null): string {
+/**
+ * Formats an ISO timestamp for display, falling back to `fallback` when the value
+ * is absent. Unparseable values are rendered verbatim, never as `Invalid Date`;
+ * the placeholder is the caller's choice (a missing heartbeat reads `never`, a
+ * row with no last-updated reading shows the em-dash `formatDuration` uses).
+ */
+function formatNullableTimestamp(value: string | null, fallback: string): string {
   if (!value) {
-    return 'never';
+    return fallback;
   }
 
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+}
+
+function formatTimestamp(value: string | null): string {
+  return formatNullableTimestamp(value, 'never');
 }
 
 /**
@@ -158,12 +168,7 @@ function formatTimestamp(value: string | null): string {
  * readable copy of the same value lives in the row's `data-updated-at` attribute.
  */
 function formatUpdatedAt(value: string | null): string {
-  if (!value) {
-    return '—';
-  }
-
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+  return formatNullableTimestamp(value, '—');
 }
 
 /** Formats a millisecond duration for the Tests card, tolerating a missing value. */

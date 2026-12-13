@@ -2,7 +2,7 @@ import { providerModelsDb, sessionsDb } from '@/modules/database/index.js';
 import { isAllowedLaunchEnvKey } from '@/modules/providers/services/runtime/launch-spec.service.js';
 import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
 import { readProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
-import type { IProvider } from '@/shared/interfaces.js';
+import type { IProvider, IProviderModels } from '@/shared/interfaces.js';
 import type {
   CustomProviderModelInput,
   CustomProviderModelRecord,
@@ -12,6 +12,7 @@ import type {
   ProviderModelOption,
   ProviderModelsDefinition,
   ProviderSessionModel,
+  SessionPermissionModeSource,
 } from '@/shared/types.js';
 import {
   readCodexProviderRegistryPort,
@@ -35,6 +36,45 @@ import {
   resolveRequestedProviderId,
 } from './runtime/session-provider-binding.js';
 
+/**
+ * The provenance values a recorded permission mode may carry, as a runtime
+ * list. A value outside it reads as `null` ("unknown") rather than being cast
+ * into the union: a database written by an older or newer build must not make
+ * this reader claim a provenance it does not understand.
+ */
+const PERMISSION_MODE_SOURCES: readonly SessionPermissionModeSource[] = [
+  'explicit',
+  'inherited',
+  'legacy',
+];
+
+const readPermissionModeSource = (
+  value: string | null | undefined,
+): SessionPermissionModeSource | null => {
+  const normalized = value?.trim();
+  return PERMISSION_MODE_SOURCES.find((source) => source === normalized) ?? null;
+};
+
+/**
+ * The permission mode a resident process is pinned to, or null when the
+ * provider's driver does not pin one.
+ *
+ * The posture is a capability (each provider's row states it) rather than a
+ * branch on the provider id: a driver that holds an unattended process on a
+ * trusted mode says so, and a provider whose resident runtime keeps the stored
+ * mode (agy) states nothing — so a launch never invents a mode for it. This is
+ * the value an `inherited` row records, and the posture the legacy `default`
+ * repair moves a resident row to.
+ */
+const residentPermissionMode = (provider: LLMProvider): string | null => {
+  const capabilities = providerCapabilitiesService.getProviderCapabilities(provider);
+  const pinned = capabilities?.residentPermissionMode?.trim();
+  if (!pinned || !capabilities?.permissionModes.includes(pinned)) {
+    return null;
+  }
+  return pinned;
+};
+
 /** Session-row access the service needs, narrowed so tests can stub it. */
 type ProviderModelsSessionStore = {
   getSessionById(
@@ -43,14 +83,29 @@ type ProviderModelsSessionStore = {
     model: string | null;
     effort: string | null;
     permission_mode: string | null;
+    mode_source?: SessionPermissionModeSource | null;
+    lifecycle_mode?: string | null;
     model_provider_id?: string | null;
+    user_id?: number | null;
   } | null;
   setSessionModel(sessionId: string, model: string): void;
   /** Returns false when the row already carries a binding (the column is write-once). */
   setSessionModelProviderId(sessionId: string, modelProviderId: string): boolean;
   setSessionEffort(sessionId: string, effort: string): void;
   /** Returns false when no session row matched. */
-  setSessionPermissionMode(sessionId: string, permissionMode: string): boolean;
+  setSessionPermissionMode(
+    sessionId: string,
+    permissionMode: string,
+    source?: SessionPermissionModeSource,
+  ): boolean;
+  /**
+   * Returns false when the row already recorded a mode (never overwrites a
+   * choice). Optional so a unit fake written before the provenance write stays
+   * a valid store; production (`sessionsDb`) always implements it.
+   */
+  inheritSessionPermissionMode?(sessionId: string, permissionMode: string): boolean;
+  /** Returns false unless the row is a legacy resident `default` row. */
+  promoteLegacyResidentPermissionMode?(sessionId: string, permissionMode: string): boolean;
 };
 
 /** SQLite catalog operations used by the Providers service and its unit fakes. */
@@ -79,6 +134,31 @@ type ProviderModelsServiceDependencies = {
   catalog?: ProviderModelsCatalogStore;
   sessions?: ProviderModelsSessionStore;
   codexProviders?: ProviderModelsCodexProviders;
+};
+
+/**
+ * The optional refresh capability an adapter may carry.
+ *
+ * Memory caching belongs to the adapter (contract item 2), so forcing a
+ * rediscovery is an adapter concern too. The models route reaches it through
+ * this optional method rather than a provider-id branch: an adapter with no
+ * cache (or no profile concept) simply omits it. agy implements it per service
+ * profile, so `?refresh=1&profile=<id>` rediscovers only that profile.
+ */
+type RefreshableProviderModels = IProviderModels & {
+  refreshCatalog?(profileId?: string, reason?: string): Promise<void>;
+};
+
+/** Options the models route may state for one catalog read. */
+export type ProviderModelsReadOptions = {
+  /** Authenticated owner for provider catalogs that are scoped per account (DSH). */
+  ownerUserId?: number;
+  /** Force a rediscovery instead of serving the adapter's cached list. */
+  refresh?: boolean;
+  /** The service profile to refresh, when the adapter caches per profile. */
+  profileId?: string;
+  /** Log-only reason (`user-refresh`, `focus`, `unknown-model`); never a secret. */
+  reason?: string;
 };
 
 /**
@@ -287,20 +367,67 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
     ]),
   );
 
-  const getProviderModels = async (provider: LLMProvider): Promise<ProviderModelsDefinition> => {
-    const predefined = await resolveProvider(provider).models.getSupportedModels();
+  /**
+   * Refuses a custom-model write for a provider whose runtime cannot select one.
+   *
+   * The matrix's `supportsCustomModels` is the one statement of this rule; a
+   * provider id branch here would be a second one. agy answers `false` because
+   * its resident-only ACP server advertises built-ins and refuses every custom
+   * id with `Unknown model ID` — persisting such a row would create a picker
+   * entry that fails the turn it is chosen for. Operators can still DELETE a
+   * legacy row, which is the cleanup path and changes no selection.
+   */
+  const assertCustomModelsSupported = (provider: LLMProvider): void => {
+    if (providerCapabilitiesService.getProviderCapabilities(provider)?.supportsCustomModels === false) {
+      throw new AppError(
+        `Custom models are not supported for ${provider}; its runtime selects only the models the provider's own catalog advertises.`,
+        { code: 'MODEL_CUSTOM_UNSUPPORTED', statusCode: 409 },
+      );
+    }
+  };
+
+  /** The custom rows this provider's picker may merge; empty when the matrix says no. */
+  const mergeableCustomRows = (provider: LLMProvider): CustomProviderModelRecord[] => (
+    providerCapabilitiesService.getProviderCapabilities(provider)?.supportsCustomModels === false
+      ? []
+      : catalog.listCustomProviderModels(provider)
+  );
+
+  const getProviderModels = async (
+    provider: LLMProvider,
+    options: ProviderModelsReadOptions = {},
+  ): Promise<ProviderModelsDefinition> => {
+    const models = resolveProvider(provider).models as RefreshableProviderModels;
+    // A refresh is forced discovery; a normal read keeps the adapter's TTL and
+    // single-flight behaviour. A provider without the capability ignores it.
+    if (options.refresh) {
+      await models.refreshCatalog?.(options.profileId, options.reason);
+    }
+    const predefined = await models.getSupportedModels(options.ownerUserId);
     return mergeProviderModels(
       provider,
       predefined,
-      catalog.listCustomProviderModels(provider),
+      mergeableCustomRows(provider),
       readProviderLabels(),
     );
   };
 
+  const ownerIdForSession = (sessionId?: string): number | undefined => {
+    if (!sessionId) return undefined;
+    const userId = sessions.getSessionById(sessionId)?.user_id;
+    return typeof userId === 'number' ? userId : undefined;
+  };
+
+  const getProviderModelsForSession = (provider: LLMProvider, sessionId?: string) =>
+    getProviderModels(provider, { ownerUserId: ownerIdForSession(sessionId) });
+
   const getCurrentActiveModel = async (
     provider: LLMProvider,
     sessionId?: string,
-  ): Promise<ProviderCurrentActiveModel> => resolveProvider(provider).models.getCurrentActiveModel(sessionId);
+  ): Promise<ProviderCurrentActiveModel> => resolveProvider(provider).models.getCurrentActiveModel(
+    sessionId,
+    ownerIdForSession(sessionId),
+  );
 
   /**
    * Refuses a model the app cannot select, and answers the normalized id.
@@ -320,7 +447,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
    * handed (see `sessionsService.createAppSession`), the same contract
    * `setSessionModel` has for a model chosen after the fact.
    */
-  const assertSelectableModel = async (provider: LLMProvider, model: string): Promise<string> => {
+  const assertSelectableModel = async (provider: LLMProvider, model: string, ownerUserId?: number): Promise<string> => {
     const normalizedModel = model.trim();
     if (!normalizedModel) {
       throw new AppError('model is required.', {
@@ -329,7 +456,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
       });
     }
 
-    const catalog = await getProviderModels(provider);
+    const catalog = await getProviderModels(provider, { ownerUserId });
     const known = catalog.OPTIONS.some((option) => option.value === normalizedModel);
     if (!known) {
       const supported = catalog.OPTIONS.map((option) => option.value);
@@ -396,6 +523,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
     input: CustomProviderModelInput,
     stored: ProviderModelConfig | null = null,
   ): Promise<{ model: ProviderModelOption; models: ProviderModelsDefinition }> => {
+    assertCustomModelsSupported(provider);
     const predefined = await resolveProvider(provider).models.getSupportedModels();
     const providerLabels = readProviderLabels();
     const normalized = normalizeCustomModelInput(input, stored, readCodexRegistry);
@@ -408,7 +536,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
         models: mergeProviderModels(
           provider,
           predefined,
-          catalog.listCustomProviderModels(provider),
+          mergeableCustomRows(provider),
           providerLabels,
         ),
       };
@@ -442,6 +570,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
     recordId: number,
     input: CustomProviderModelInput,
   ): Promise<{ model: ProviderModelOption; models: ProviderModelsDefinition }> => {
+    assertCustomModelsSupported(provider);
     const source = readCustomModel(provider, recordId);
     return createCustomModel(provider, withSourceConfig(input, source.config), source.config);
   };
@@ -451,6 +580,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
     recordId: number,
     input: CustomProviderModelInput,
   ): Promise<{ model: ProviderModelOption; models: ProviderModelsDefinition }> => {
+    assertCustomModelsSupported(provider);
     const predefined = await resolveProvider(provider).models.getSupportedModels();
     const providerLabels = readProviderLabels();
     const existing = readCustomModel(provider, recordId);
@@ -471,7 +601,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
         models: mergeProviderModels(
           provider,
           predefined,
-          catalog.listCustomProviderModels(provider),
+          mergeableCustomRows(provider),
           providerLabels,
         ),
       };
@@ -506,7 +636,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
       models: mergeProviderModels(
         provider,
         predefined,
-        catalog.listCustomProviderModels(provider),
+        mergeableCustomRows(provider),
         providerLabels,
       ),
     };
@@ -522,6 +652,9 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
       model: session.model?.trim() || null,
       effort: session.effort?.trim() || null,
       permissionMode: session.permission_mode?.trim() || null,
+      // NULL when no mode is recorded. Never inferred: a row that states no
+      // provenance must read as "unknown", not as an explicit choice.
+      modeSource: readPermissionModeSource(session.mode_source),
       modelProviderId: session.model_provider_id?.trim() || null,
     };
   };
@@ -532,7 +665,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
   const { resolveSessionModel, resolveResumeModel } = createSessionModelResolver({
     readRecordedSelection: readRecordedSessionSelection,
     readCodexRegistry,
-    getProviderModels,
+    getProviderModels: getProviderModelsForSession,
     getCurrentActiveModel,
   });
 
@@ -689,6 +822,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
     provider: LLMProvider,
     sessionId: string,
     permissionMode: string,
+    source: SessionPermissionModeSource = 'explicit',
   ): { provider: LLMProvider; sessionId: string; permissionMode: string; source: 'session' } | null => {
     const normalizedSessionId = sessionId.trim();
     const normalizedMode = permissionMode.trim();
@@ -701,7 +835,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
       return null;
     }
 
-    if (!sessions.setSessionPermissionMode(normalizedSessionId, normalizedMode)) {
+    if (!sessions.setSessionPermissionMode(normalizedSessionId, normalizedMode, source)) {
       return null;
     }
 
@@ -710,6 +844,109 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
       sessionId: normalizedSessionId,
       permissionMode: normalizedMode,
       source: 'session',
+    };
+  };
+
+  /**
+   * Records the posture a resident session inherits when it has stated no mode.
+   *
+   * Called from the resident launch/restore assembly, not from a send: the
+   * process is about to run under the resident posture, so the row should say
+   * so — with the `inherited` provenance, because the user never picked it.
+   *
+   * Only writes when the row records no mode yet. A session that already holds
+   * a mode (explicit or legacy) is left exactly as it is: the launch must never
+   * turn a recorded `default` into something else, because that would break the
+   * contract that an explicit Always Ask is obeyed.
+   *
+   * The posture is validated against the provider's capability matrix like any
+   * other mode. A provider that does not list it records nothing, which keeps
+   * this from inventing a mode the runtime would reject.
+   */
+  const recordInheritedPermissionMode = (
+    provider: LLMProvider,
+    sessionId: string,
+  ): string | null => {
+    const normalizedSessionId = sessionId.trim();
+    const posture = residentPermissionMode(provider);
+    if (!normalizedSessionId || !posture) {
+      return null;
+    }
+
+    return sessions.inheritSessionPermissionMode?.(normalizedSessionId, posture)
+      ? posture
+      : null;
+  };
+
+  /**
+   * The auditable repair for a resident session left in the pre-provenance
+   * `default` posture.
+   *
+   * The row must match all three facts — resident lifecycle, `legacy` source,
+   * `default` mode — before anything is written. That predicate is the whole
+   * safety property: a per-run session, or one whose mode the user really did
+   * choose, is not the row that reopens into per-tool approvals, and rewriting
+   * it would silently change a behaviour the contract says to keep.
+   *
+   * Returns the before/after readings so the caller (an operator command or a
+   * route) can report exactly what changed; `repaired: false` means the row did
+   * not match and nothing was written. Reading is never a repair: this function
+   * is the only writer, and the active-model route does not call it.
+   */
+  const repairLegacyResidentPermissionMode = (
+    provider: LLMProvider,
+    sessionId: string,
+  ): {
+    provider: LLMProvider;
+    sessionId: string;
+    repaired: boolean;
+    posture: string;
+    before: {
+      permissionMode: string | null;
+      modeSource: SessionPermissionModeSource | null;
+      lifecycleMode: string | null;
+    };
+    after: {
+      permissionMode: string | null;
+      modeSource: SessionPermissionModeSource | null;
+      lifecycleMode: string | null;
+    };
+  } | null => {
+    const normalizedSessionId = sessionId.trim();
+    if (!normalizedSessionId) {
+      return null;
+    }
+
+    const recorded = sessions.getSessionById(normalizedSessionId);
+    if (!recorded) {
+      return null;
+    }
+
+    const before = {
+      permissionMode: recorded.permission_mode?.trim() || null,
+      modeSource: readPermissionModeSource(recorded.mode_source),
+      lifecycleMode: recorded.lifecycle_mode?.trim() || null,
+    };
+
+    // The resident posture is a capability, not the composer default: the
+    // composer default is what a person would pick, and this row was never
+    // picked. A provider that pins no posture repairs nothing.
+    const posture = residentPermissionMode(provider) ?? '';
+    const repaired = Boolean(posture)
+      && (sessions.promoteLegacyResidentPermissionMode?.(normalizedSessionId, posture) ?? false);
+
+    const afterRow = repaired ? sessions.getSessionById(normalizedSessionId) : recorded;
+    return {
+      provider,
+      sessionId: normalizedSessionId,
+      repaired,
+      posture,
+      before,
+      after: {
+        permissionMode: afterRow?.permission_mode?.trim() || null,
+        modeSource: readPermissionModeSource(afterRow?.mode_source),
+        lifecycleMode: afterRow?.lifecycle_mode?.trim() || null,
+      },
     };
   };
 
@@ -745,6 +982,8 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
     assertSessionProviderSwitch,
     setSessionEffort,
     setSessionPermissionMode,
+    recordInheritedPermissionMode,
+    repairLegacyResidentPermissionMode,
     resolveSessionModel,
     resolveResumeModel,
     assertSelectableModel,

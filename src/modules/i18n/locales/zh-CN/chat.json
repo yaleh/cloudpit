@@ -19,7 +19,10 @@
     "cursor": "Cursor",
     "codex": "Codex",
     "debug": "Debug Agent",
-    "opencode": "OpenCode"
+    "opencode": "OpenCode",
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy",
+    "dsh": "DeepSeek"
   },
   "tools": {
     "settings": "工具设置",
@@ -86,7 +89,9 @@
       "auto": "Auto Mode",
       "acceptEdits": "编辑模式",
       "bypassPermissions": "无限制模式",
-      "plan": "计划模式"
+      "plan": "计划模式",
+      "dontAsk": "不再询问",
+      "fullAccess": "完全访问"
     },
     "descriptions": {
       "default": "只有受信任的命令（ls、cat、grep、git status 等）自动运行。其他命令将被跳过。可以写入工作区。",
@@ -96,6 +101,20 @@
       "plan": "计划模式 - 不执行任何命令"
     },
     "technicalDetails": "技术细节"
+  },
+  "agy": {
+    "modes": {
+      "default": "默认模式",
+      "acceptEdits": "编辑模式",
+      "bypassPermissions": "无限制模式",
+      "plan": "计划模式"
+    },
+    "descriptions": {
+      "default": "不会自动执行任何内容：每次工具调用都会询问。没有页面连接时，请求会被拒绝。",
+      "acceptEdits": "仅自动批准文件编辑；shell 命令仍然会询问。",
+      "bypassPermissions": "所有工具（包括 shell 命令）都无需询问直接执行，即使没有页面在观看。",
+      "plan": "计划模式 - 不执行任何命令"
+    }
   },
   "voice": {
     "realtime": {
@@ -224,13 +243,7 @@
       "cursorEditor": "AI 代码编辑器",
       "google": "由 Google 提供"
     },
-    "readyPrompt": {
-      "claude": "准备好使用带有 {{model}} 的 Claude。请在下方开始输入您的消息。",
-      "cursor": "准备好使用带有 {{model}} 的 Cursor。请在下方开始输入您的消息。",
-      "codex": "准备好使用带有 {{model}} 的 Codex。请在下方开始输入您的消息。",
-      "opencode": "准备好使用带有 {{model}} 的 OpenCode。请在下方开始输入您的消息。",
-      "default": "请在上方选择一个提供者以开始"
-    },
+    "readyPrompt": "已准备好使用 {{model}} 的 {{provider}}。在下方输入你的消息。",
     "pressToSearch": "按 <kbd>{{shortcut}}</kbd> 搜索会话、文件和提交"
   },
   "session": {
@@ -244,13 +257,13 @@
     },
     "messages": {
       "showingOf": "显示 {{shown}} / {{total}} 条消息",
-      "scrollToLoad": "向上滚动以加载更多",
-      "showingLast": "显示最近 {{count}} 条消息（共 {{total}} 条）",
       "loadEarlier": "加载更早的消息",
       "loadAll": "加载全部消息",
       "loadingAll": "正在加载全部消息...",
       "allLoaded": "全部消息已加载",
-      "perfWarning": "已加载全部消息 - 滚动可能变慢。点击「滚动到底部」恢复性能。"
+      "perfWarning": "已加载全部消息 - 滚动可能变慢。点击「滚动到底部」恢复性能。",
+      "showEarlier": "显示更早的消息",
+      "showAll": "显示所有消息"
     }
   },
   "shell": {
@@ -344,20 +357,40 @@
   },
   "message": {
     "editAndResend": "编辑并重新发送",
+    "editAsNew": "编辑为新消息",
     "forkFromHere": "从此处派生",
     "fromVoiceTranscript": "来自语音转写",
     "heardAs": "识别为：",
     "voiceUnrecognized": "未识别 — 这一段话没有被转写。",
     "voiceSegmentRetrying": "连接中断，正在重试这段话。",
     "voiceSegmentLostUpstream": "这段话没有送达模型，请重说。",
-    "voiceSegmentLostConnection": "语音连接已关闭，这段话没有发送。"
+    "voiceSegmentLostConnection": "语音连接已关闭，这段话没有发送。",
+    "sendFailed": "发送失败",
+    "retrySend": "重试"
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "切换服务配置？",
+      "description": "该模型运行在「{{profile}}」配置下。切换会关闭当前 Antigravity 进程，并在该配置上重新加载同一段会话；历史记录会保留。",
+      "confirm": "切换配置",
+      "cancel": "取消",
+      "busy": "当前轮次仍在运行，请在本轮结束后再切换配置。"
+    },
     "editing": {
       "title": "正在替换先前的消息",
       "filesNotReverted": "已修改的文件不会被还原",
       "cancel": "取消"
-    }
+    },
+    "editAsNew": {
+      "title": "将作为新消息发送",
+      "kept": "原消息及其后的对话仍保留在历史记录中，不会回退或截断。",
+      "confirm": "作为新消息发送",
+      "cancel": "取消"
+    },
+    "modelSelectionPending": "正在应用模型选择…",
+    "modelSelectionFailed": "模型更改未生效，消息未发送。",
+    "modelFallbackNotice": "请求的模型“{{requested}}”在本会话中不可用，正在使用“{{resolved}}”。",
+    "dismissNotice": "关闭提示"
   },
   "export": {
     "trigger": "导出对话",
@@ -432,7 +465,20 @@
       "copyAddress": "复制地址",
       "copied": "已复制",
       "address": "地址",
-      "activeCount": "{{count}} 个活动"
+      "activeCount": "{{count}} 个活动",
+      "addressLoading": "正在加载地址…",
+      "addressCopied": "地址已复制",
+      "addressUnavailable": "地址不可用",
+      "addressCopyFailed": "无法复制地址",
+      "addressReason": {
+        "hostNotRunning": "此会话当前没有运行中的进程。",
+        "noProviderSession": "Provider 尚未命名此会话。",
+        "processPeerNameMissing": "运行中的进程尚未注册地址。",
+        "conversationNotFound": "Provider 已不再拥有此会话。",
+        "threadNotHosted": "没有托管线程响应该地址。",
+        "threadNotDeliverable": "托管线程当前无法接受排队的回合。",
+        "providerHasNoAddress": "此 Provider 不发布会话地址。"
+      }
     },
     "divider": {
       "cron": "⏰ 定时任务 · {{time}}",
@@ -443,6 +489,17 @@
     "stopResident": "停止本次回答（进程与定时任务继续）",
     "backgroundTasks": {
       "count": "{{n}} 个任务"
+    },
+    "diagnostics": {
+      "title": "诊断标识",
+      "appSessionId": "应用会话 ID",
+      "providerSessionId": "Provider 会话 ID",
+      "addressValue": "地址值",
+      "addressKind": "地址类型",
+      "addressLifetime": "地址生命周期",
+      "hostId": "宿主 ID",
+      "pid": "宿主 PID",
+      "unavailable": "不可用"
     }
   },
   "workspaceMenu": {
@@ -454,7 +511,12 @@
     "close": "关闭输入目录",
     "handleTitle": "点击开关，拖动移动",
     "empty": "暂无输入",
-    "untitled": "（无文本）"
+    "untitled": "（无文本）",
+    "loading": "正在加载输入…",
+    "error": "无法加载输入。",
+    "retry": "重试",
+    "indexing": "仍在索引本会话的输入…",
+    "pending": "待处理"
   },
   "uiNavigate": {
     "title": "外部客户端请求打开会话",

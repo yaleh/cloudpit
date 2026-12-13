@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
 import type { CockpitBriefResponse } from '@/shared/types';
-import type { CockpitBriefState } from '@/modules/cockpit/contract/cockpitCardController';
+import type { CockpitBriefState } from '@/modules/cockpit/derive/cockpitCardController';
 import { CockpitBriefBlockView } from '@/modules/cockpit/cards/cockpitBriefBlocks';
 
 /**

@@ -195,8 +195,10 @@
     "noSeeds": "该会话未引用分析可定位的任何文件或标识符。",
     "emptyView": {
       "title": "此视图没有可绘制的节点。",
-      "unresolvedFiles": "本会话提到的以下文件未在分析缓存中找到：{{names}}",
+      "unresolvedFiles": "本会话提到的文件与名称不在已分析的源码图中：{{names}}",
       "more": "…等 {{count}} 个",
+      "detailCut": "{{count}} 个被明细级别隐藏",
+      "seedsUnresolved": "本会话提到的文件与名称不在已分析的源码图中。",
       "viewFileGraph": "查看文件图（{{count}} 个文件）",
       "viewEntityGraph": "查看类图（{{count}} 个实体）"
     },
@@ -268,7 +270,7 @@
       "serverLayer": "服务端预算另有 {{value}} 个没取回；减小范围可看全。"
     },
     "source": {
-      "unresolved": "本次会话中提到的 {{count}} 个名字未在分析缓存中找到",
+      "unresolved": "本次会话中提到的 {{count}} 个名称未在已分析的源码图中找到",
       "unresolvedShort": "{{count}} 未匹配",
       "listLabel": "未解析的名字"
     },

@@ -1,0 +1,48 @@
+{
+  "name": "session-address-copy",
+  "description": "Open a real resident session, read the unified server address from the Resident popup, copy it, expand the diagnostic identifiers, and copy the SAME value from the sidebar menu. The scenario asserts the rendered label names the address (not a provider id or native verb) and that both surfaces put the identical address.value on the clipboard.",
+  "steps": [
+    {
+      "open": "session",
+      "waitForChat": false,
+      "timeoutMs": 120000,
+      "expect": {
+        "routeIncludes": "/session/",
+        "sidebarMounted": true
+      },
+      "checkpoint": true
+    },
+    {
+      "residentAddress": "read",
+      "expect": {
+        "residentAddressPresent": true,
+        "residentAddressMatchesBinding": true
+      },
+      "checkpoint": true
+    },
+    {
+      "residentAddress": "copy",
+      "expect": {
+        "residentClipboardMatchesAddress": true,
+        "residentCopyLabelIsUnified": true
+      },
+      "checkpoint": true
+    },
+    {
+      "residentAddress": "diagnostics",
+      "expect": {
+        "residentDiagnosticKeysPresent": true,
+        "residentDiagnosticsMatchBinding": true
+      },
+      "checkpoint": true
+    },
+    {
+      "residentAddress": "sidebar-copy",
+      "expect": {
+        "sidebarClipboardMatchesAddress": true,
+        "sidebarCopyLabelIsUnified": true
+      },
+      "checkpoint": true
+    }
+  ]
+}

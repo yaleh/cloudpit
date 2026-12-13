@@ -4,11 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { closeConnection, initializeDatabase, projectsDb, sessionsDb } from '@/modules/database/index.js';
+import { closeConnection, getConnection, initializeDatabase, projectsDb, sessionsDb } from '@/modules/database/index.js';
 // The service reads the registry through the shared port; evaluating the registry
 // module is what installs that port (it is no longer a static dependency of the service).
 import '@/modules/providers/provider.registry.js';
-import { sessionsService } from '@/modules/providers/services/sessions.service.js';
+import { sessionsService } from '@/modules/providers/services/sessions/sessions.service.js';
 
 async function withIsolatedDatabase(runTest: () => void | Promise<void>): Promise<void> {
   const previousDatabasePath = process.env.DATABASE_PATH;
@@ -37,6 +37,22 @@ test('provider session id returns the mapped native id', { concurrency: false },
     sessionsDb.assignProviderSessionId('app-session-id', 'codex-native-session-id');
 
     assert.equal(sessionsService.getProviderSessionId('app-session-id'), 'codex-native-session-id');
+  });
+});
+
+test('DSH app sessions require and persist the authenticated owner without changing shared providers', { concurrency: false }, async () => {
+  await withIsolatedDatabase(() => {
+    const db = getConnection();
+    db.prepare('INSERT INTO users (id, username, password_hash) VALUES (?, ?, ?)').run(42, 'dsh-owner', 'test-hash');
+    assert.throws(
+      () => sessionsService.createAppSession('dsh', '/tmp/dsh-owner-required', ''),
+      (error: unknown) => (error as { code?: string; statusCode?: number }).code === 'DSH_SESSION_OWNER_REQUIRED'
+        && (error as { statusCode?: number }).statusCode === 401,
+    );
+    const owned = sessionsService.createAppSession('dsh', '/tmp/dsh-owned', '', undefined, 42);
+    assert.equal(sessionsDb.getSessionById(owned.sessionId)?.user_id, 42);
+    const shared = sessionsService.createAppSession('codex', '/tmp/non-dsh-shared', '');
+    assert.equal(sessionsDb.getSessionById(shared.sessionId)?.user_id ?? null, null);
   });
 });
 

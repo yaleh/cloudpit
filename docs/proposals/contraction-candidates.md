@@ -2,8 +2,9 @@
 
 **日期**：2026-10-24
 **状态**：提案（只读原型已随本任务落地；裁定动词与落地路径待用户审阅）
-**原型**：`scripts/contraction-candidates/scan.mjs`
-**判据**：`scripts/contraction-candidates/scan.test.mjs`
+**原型**：`scripts/contraction-candidates/scan.mjs`（账本/文档/闸信号）、`scripts/contraction-candidates/dead-exports.mjs`（代码侧死导出/未引用模块）
+**判据**：`scripts/contraction-candidates/scan.test.mjs`、`scripts/contraction-candidates/dead-exports.test.mjs`
+**基线**：`scripts/contraction-candidates/dead-exports-baseline.json`（候选键集合，只降不升）
 
 ## 1. 背景：膨胀相是自动的，收缩相没有机制
 
@@ -28,6 +29,7 @@ ADR-021 要求元机制比被治理对象小一个量级；现实是 3.7 倍倒�
 | D | 从未被触发的规则 / 机制 | ✅ `silent-ledger`（覆盖机制落盘通道）；◻ 人工转向通道 | 机制自己的事件账本（如 meta-driver 的人工转向记录） | 声明了账本、代码仍引用、窗口内 0 条记录 → 「规则存在但没被触发」；计数需要机制注册表（原型未接） | 30 天 |
 | E | 文档与代码比例、长期无人引用的文档 | ✅ `unreferenced-doc`；◻ 文档/代码比 | `docs/**/*.md`、`adr/**/*.md`；全仓库文本引用；`git log -1` 最近改动 | basename 在其它任意文件中的引用数 = 0 且最近改动早于窗口 → 候选。文档/代码比沿用 `two-phase-state.json` 的 L_D 规则（`docLines/codeLines`，>3.0 且 docLines>20 才报） | 30 天 |
 | F | 元机制体积 | ✅ `meta-mechanism-ratio` | 治理目录（`scripts`、`plugin/scripts`、`orchestration`…）与被治理目录（`src`、`server`、`packages/*/src`） | 非空行数比；治理/被治理 ≥ 1.0 时报警（ADR-021 期望小一个量级，即 ~0.1） | 当前树 |
+| G | 代码死导出 / 未引用模块 | ✅ `dead-export` `unreferenced-module`（`dead-exports.mjs`） | `src`、`server`、`shared`、`scripts`… 的源码文件 | 行首 `export` 声明 + 全仓库 import/require/动态 import/re-export 解析：导出的名字若在定义文件之外无人导入 → `dead-export`；产品树（`src`/`server`/`shared`）内一个有导出、零入边、且不是入口/test/`.d.ts` 的文件 → `unreferenced-module` | 当前树（无窗口） |
 
 **为什么是这六类**：它们都满足三个条件——(1) 读数已经存在于项目自己写的文件里，不需要新增仪表；
 (2) 计算是一次 grep/一行聚合，不是语义判断；(3) 每个读数都有一个具体的「它可能仍然必要」的反例。
@@ -73,6 +75,37 @@ node scripts/contraction-candidates/scan.mjs --root /data/home/yale/work/quay-fl
 - **不读 fleet 内部状态文件**：本原型只扫描各项目自己的仓库。fleet 的 `.quay/gate-events.jsonl` 与
   `~/.quay-fleet/decisions.jsonl` 不在扫描面内；需要时由 quay-fleet 暴露只读动词（见 §7）。
 
+### 3.1 代码侧读数：死导出 / 未引用模块（`dead-exports.mjs`）
+
+A–F 类都读「项目自己写的文件」。代码侧补的是同一语法的另一半：一个 `export` 或一个模块还有没有读者。
+判据在 `dead-exports.test.mjs`，基线在 `dead-exports-baseline.json`。
+
+```bash
+node scripts/contraction-candidates/dead-exports.mjs --root <repo> --json
+node scripts/contraction-candidates/dead-exports.mjs --root <repo> --baseline scripts/contraction-candidates/dead-exports-baseline.json
+node scripts/contraction-candidates/dead-exports.mjs --root <repo> --emit-baseline > scripts/contraction-candidates/dead-exports-baseline.json
+# 与 A–F 类并列输出（追加到同一份 report，仍按 --max-per-kind 截断）：
+node scripts/contraction-candidates/scan.mjs --root <repo> --with-dead-exports
+```
+
+两类候选：
+
+| kind | 判据 | 置信度 | counterCheck |
+| --- | --- | --- | --- |
+| `dead-export` | 文件里行首 `export` 声明（含 `export { … }`、`export * from`）的名字，在**定义文件之外没有任何 import/require/re-export/dynamic import 引用** | 名字在全仓库其它文件里 0 次出现 → `high`；出现过（可能是同名符号）→ `medium` | 动态 `await import()` 解构、计算出的 `require` 路径、未解析的 barrel、包公开 API 都看不见 |
+| `unreferenced-module` | `src`/`server`/`shared` 产品树内、有导出、**零入边**、且不是入口（`main`/`index`/`cli`/shebang/`*.config.*`）、不是 test、不是 `.d.ts` | `medium` | 打包器/HTML 入口、变量拼出的动态 specifier、test loader、未解析的路径别名 |
+
+解析口径（决定误报方向）：
+
+- **只用相对路径 + `@/` + `@shared/` 别名解析**。TypeScript 的 `./x.js` 写法会映射回 `x.ts`（`moduleResolution: NodeNext` 的发散扩展名）；漏掉这条会把活模块判成死的，判据里有专门的 `.js` 导入臂。
+- **解析失败的内部 specifier 按名字保守抑制**，外部裸包名忽略：宁可漏报，不误报。
+- **barrel 与 star re-export 保守处理**：`export * from './x'`、`export * as ns from './x'`、`import * as ns`、动态 import 都把目标模块的全部导出视作已读。这会让「经 barrel 传递的死导出」漏报，但不会把活导出报死。
+- **测试文件仍算读者**（产物源码被 test 导入 → 不报）；但 test/spec/e2e 与 `.d.ts` 自身的导出不进候选清单。
+- **三态**：读不到源码 = `evaluated:false` + `reason`（退出码 0）；带 `--baseline` 时 `not-evaluated` 记退出码 3（fail closed），**绝不**把缺失输入当 0 候选。读到 0 → `evaluated:true, candidates:[]`。
+- **只读**：进程只读文件；`--emit-baseline` 也只写 stdout，由人重定向。判据在夹具仓库上比较 `git status --porcelain` 运行前后逐字节一致。
+- **确定性**：输出不含墙钟时间，候选按 `(kind, target)` 排序，同一输入两次运行逐字节一致。
+- **基线只降不升**：`--baseline` 把当前候选键（`kind` + `target`）与已提交基线比较；出现基线没有的候选 → 退出码 1 并在 `baseline.newCandidates` 列名；候选减少（当前 ⊆ 基线）仍绿。`--emit-baseline` 拒绝在 `not-evaluated` 时落盘，避免把「没读到」固化成「零是绿」。
+
 ## 4. 误报与反例检查
 
 | 读数 | 误报形态 | 反例检查（人工） |
@@ -84,6 +117,8 @@ node scripts/contraction-candidates/scan.mjs --root /data/home/yale/work/quay-fl
 | 恒定读数 | 常量可能正确（空集合就是 0 cycles；配置的 mode 本来就不变） | 找一个独立生产者交叉核对；读 `reason` 字段区分「测出来是常数」与「输入不可用」 |
 | 零引用文档 | 文档只是靠会话/外部引用，或索引文件本身不在扫描面；JSON 转义的 `\n` 会截断 basename | 在全仓库（含 `experiments/`）grep basename；检查文档角色（入口/日期记录/活契约） |
 | 元机制比值 | 治理代码本身是可信度的来源，不是浪费 | 把比值当成「去读最大的治理文件」的指针，逐文件用 A 类读数裁定 |
+| 死导出 | 名字经 `await import()` 解构、计算路径的 `require`、未解析 barrel 或包公开 API 使用；或仅供 test 导入而该 test 不在扫描面 | grep 名字于全仓与消费者仓；区分「内部自用型 export」（`high`）与「同名符号存在」（`medium`）；读模块边界 | 
+| 未引用模块 | 打包器/HTML 入口、变量拼出的动态 specifier、test loader、未解析的路径别名加载 | 追运行时入口（`index.html`、server bootstrap、插件注册表）；确认不是入口文件名 |
 
 在这份原型的第一次真实运行中，上述检查抓到了三个**自己的**误报：`anchor-kind-stops.json` 的读端经
 `ANCHOR_KIND_STOPS_REL` 常量间接访问（已把「仅测试写入」降为 `low`）、两份提案文档实际被
@@ -183,6 +218,32 @@ fleet attention 是**打断式**通道：它回答「现在有什么需要你处
 已知的**假阳性**（如实记录，不隐藏）：`anchor-kind-stops.json` 的读端经路径常量间接访问，行级启发式
 看不到，扫描器把它标成零读者；在加入「仅测试写入 → low」规则后已降级但仍会出现在列表里。这类候选
 必须过 `counterCheck`，不能直接进退役队列。
+
+### 8.1 代码侧读数（2026-12-13，claudecodeui，当前树）
+
+命令：`node scripts/contraction-candidates/dead-exports.mjs --root <repo> --json`（越界夹具与基数见
+`dead-exports.test.mjs` 与 `dead-exports-baseline.json`）。
+
+| 读数 | 值 |
+| --- | --- |
+| 扫描源码文件 | 3,129 |
+| 导出名 | 13,284 |
+| 候选总数 | 2,127（`dead-export` 2,124 · `unreferenced-module` 3） |
+| 基线 | `dead-exports-baseline.json`（2,127 个 `kind` + `target` 键），`--baseline` 退出码 0 |
+
+三条可裁定的真实候选（`high`，名字在定义文件之外 0 次出现，仅内部自用）：
+
+1. `export:electron/appIdMigration.js#createMacKeychainAdapter` — `function`，无任何导入者；
+   移除 `export`（或整个内部未用函数）前查 electron 打包入口是否间接使用。
+2. `export:electron/appIdMigration.js#LEGACY_PRODUCT_NAME` — `const`，仅本文件引用。
+3. `module:src/modules/cockpit/hooks/useCockpitFocus.ts` — 与 `src/modules/cockpit/workspace/hooks/`
+   下的同名 hook 并存；全仓没有指向 `cockpit/hooks/useCockpitFocus` 的导入，是旧路径残留。
+   另两个 `unreferenced-module` 为 `server/modules/websocket/services/websocket-writer.service.ts`
+   与 `server/shared/ports/session-turn.port.ts`。
+
+2,124 条 `dead-export` 大多是「内部自用型 export」（`high`）或同名符号存在的 `medium`；它们不是删除
+指令，而是逐条过 `counterCheck` 的裁定输入。`electron/appIdMigration.js` 是 ESM（仓库
+`type: module`），行首 `export` 就是真导出；候选属实，是否退役仍由人按 counterCheck 裁定。
 
 ## Adjudication
 

@@ -322,6 +322,12 @@
       },
       "codex": {
         "description": "Assistente AI OpenAI Codex"
+      },
+      "agy": {
+        "description": "Assistente di programmazione AI Antigravity di Google"
+      },
+      "dsh": {
+        "description": "Assistente AI DeepSeek"
       }
     },
     "connectionStatus": "Stato connessione",
@@ -416,7 +422,9 @@
     "description": {
       "claude": "I server Model Context Protocol forniscono strumenti e fonti dati aggiuntive a Claude",
       "cursor": "I server Model Context Protocol forniscono strumenti e fonti dati aggiuntive a Cursor",
-      "codex": "I server Model Context Protocol forniscono strumenti e fonti dati aggiuntive a Codex"
+      "codex": "I server Model Context Protocol forniscono strumenti e fonti dati aggiuntive a Codex",
+      "agy": "I server Model Context Protocol forniscono strumenti e origini dati aggiuntivi ad Antigravity",
+      "dsh": "I server Model Context Protocol forniscono strumenti e fonti dati aggiuntive a DeepSeek"
     },
     "addButton": "Aggiungi server MCP",
     "empty": "Nessun server MCP configurato",
@@ -745,5 +753,45 @@
       "label": "Scrivi i tentativi di rifinitura nel registro di debug locale",
       "saveFailed": "Salvataggio non riuscito — l’impostazione non è stata modificata."
     }
+  },
+  "agyCustomEndpoint": {
+    "title": "Endpoint compatibile con Gemini",
+    "description": "agy può usare un gateway personalizzato compatibile con Gemini. Al salvataggio il provider e i modelli personalizzati vengono scritti nel file di impostazioni di agy; la chiave API è memorizzata in sola scrittura e iniettata come GEMINI_API_KEY all'avvio.",
+    "loading": "Caricamento dell'endpoint…",
+    "retry": "Riprova",
+    "loadError": "Impossibile leggere le impostazioni dell'endpoint agy: {{message}}",
+    "enabled": "Abilita l'endpoint personalizzato",
+    "endpointId": "ID dell'endpoint",
+    "modelProvider": "Provider dei modelli",
+    "baseUrl": "URL di base",
+    "baseUrlHint": "Inviata ad agy come GOOGLE_GEMINI_BASE_URL. agy aggiunge /v1beta/models/….",
+    "modelName": "Modello selezionato",
+    "modelNameHint": "Un id di modello personalizzato sotto, o un URL gemini-api:// completo.",
+    "secretFile": "File del segreto",
+    "secretFilePlaceholder": "lasciare vuoto per il percorso predefinito",
+    "secret": "Chiave API",
+    "secretStoredPlaceholder": "•••••• memorizzata — lasciare vuoto per conservarla",
+    "secretMissingPlaceholder": "non impostata",
+    "secretStored": "•••••• segreto memorizzato nel suo file 0600",
+    "secretMissing": "nessun segreto memorizzato",
+    "customModels": "Modelli personalizzati",
+    "customModelsHint": "Voci oggetto scritte in customModelsConfig.customModels.",
+    "addModel": "Aggiungi modello",
+    "noModels": "Nessun modello personalizzato configurato.",
+    "modelId": "ID",
+    "modelLabel": "Etichetta",
+    "modelUrl": "URL del modello",
+    "thinkingLevel": "Ragionamento",
+    "removeModel": "Elimina modello personalizzato {{index}}",
+    "save": "Salva l'endpoint",
+    "reload": "Ricarica",
+    "testConnection": "Prova connessione",
+    "conflict": "Un altro editor ha modificato l'endpoint. Ricarica e salva di nuovo.",
+    "saveError": "Impossibile salvare l'endpoint: {{message}}",
+    "connectionError": "Impossibile eseguire il test di connessione: {{message}}",
+    "probeOk": "L'endpoint ha risposto",
+    "probeFailed": "Test dell'endpoint fallito",
+    "probeModel": "modello={{model}}",
+    "probeResponse": "risposta={{text}}"
   }
 }

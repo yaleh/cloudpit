@@ -37,6 +37,12 @@ export type SessionBindingServiceDeps = {
     providerSessionId: string;
     jsonlPath: string | null;
     clearSupersededForNewBinding?: boolean;
+    forkSource?: {
+      sessionId: string;
+      parentProviderSessionId: string;
+      parentJsonlPath: string;
+      forkMessageId: string;
+    };
   }) => { previousProviderSessionId: string | null; previousJsonlPath: string | null };
   detachProviderSessionForEdit: (sessionId: string) => {
     previousProviderSessionId: string | null;
@@ -103,6 +109,17 @@ export function createSessionBindingService(deps: SessionBindingServiceDeps) {
       providerSessionId: string;
       jsonlPath: string | null;
       clearSupersededForNewBinding?: boolean;
+      /**
+       * Set for an edit fork: the parent transcript and fork point whose
+       * retained prefix the history reader must replay. Written by the
+       * repository in the same transaction as the retirement and the move.
+       */
+      forkSource?: {
+        sessionId: string;
+        parentProviderSessionId: string;
+        parentJsonlPath: string;
+        forkMessageId: string;
+      };
     }) {
       return deps.replaceProviderSessionBinding(input);
     },

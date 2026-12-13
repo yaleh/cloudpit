@@ -11,8 +11,8 @@ import CockpitCardList from '@/modules/cockpit/cards/CockpitCardList';
 import type { CockpitCardListProps } from '@/modules/cockpit/cards/CockpitCardList';
 import {
   createCockpitCardController,
-} from '@/modules/cockpit/contract/cockpitCardController';
-import type { CockpitCardController } from '@/modules/cockpit/contract/cockpitCardController';
+} from '@/modules/cockpit/derive/cockpitCardController';
+import type { CockpitCardController } from '@/modules/cockpit/derive/cockpitCardController';
 import type { CockpitStartConversationCreated } from '@/modules/cockpit/contract/cockpitCardStartConversation';
 
 /**

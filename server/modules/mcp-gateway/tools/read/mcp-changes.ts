@@ -269,11 +269,14 @@ export type McpChangesDeps = {
      * `limit` rows, plus whether the reader held a further row back. `after`
      * names the last session already emitted (`sessionId: null` = nothing yet).
      * `projectIds` narrows the page in the reader; `null` means every project.
+     * `dshOwnerUserId` narrows owner-scoped DSH rows; shared providers are
+     * unaffected and an absent owner keeps the historical global reading.
      */
     listChangedSince(
       after: { atMs: number; sessionId: string | null },
       projectIds: string[] | null,
       limit: number,
+      dshOwnerUserId?: number,
     ): { rows: McpChangesSessionRow[]; hasMore: boolean };
     /** The project a session belongs to, or `null` when it cannot be resolved. */
     projectForSession(sessionId: string): string | null;
@@ -829,8 +832,9 @@ export async function buildChanges(
   ctx: McpReadToolContext | undefined,
   deps: McpChangesDeps,
 ): Promise<McpChangesPayload> {
-  // The scope gate is the audited wrapper's; the caller identity is not read here.
-  void ctx;
+  // The scope gate is the audited wrapper's; the caller identity narrows only
+  // owner-scoped provider rows (DSH), so shared provider history is unchanged.
+  const dshOwnerUserId = ctx?.principal?.userId;
 
   const observedAt = deps.now();
   const bootId = deps.bootId();
@@ -883,7 +887,7 @@ export async function buildChanges(
   const sessionKeyOf = new Map<CandidateEvent, McpChangesSessionKey>();
   if (kinds.has('session')) {
     const after = cursor?.sessionKey ?? { atMs: lowerBound, sessionId: null };
-    const page = deps.sessions.listChangedSince(after, input.projects ?? null, input.limit);
+    const page = deps.sessions.listChangedSince(after, input.projects ?? null, input.limit, dshOwnerUserId);
     sessionsHaveMore = page.hasMore;
     for (const row of page.rows) {
       const { at, ageMs } = timeAndAge(row.updatedAtMs, observedAt);

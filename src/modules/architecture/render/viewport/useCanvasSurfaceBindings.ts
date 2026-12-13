@@ -22,7 +22,7 @@ import {
 } from '@/modules/architecture/layout/engine/svgViewport';
 import { measureLayoutAspect, drawStickyLabels, positionOverviewHint } from '@/modules/architecture/layout/drawing/graphDom';
 import { SEMANTIC_MIN_FONT_MOBILE_PX, SEMANTIC_MIN_FONT_PX } from '@/modules/architecture/dom/planning/semanticZoomPlan';
-import { forcedDefaultFocus } from '@/modules/architecture/render/viewport/plantUmlControlArm';
+import { forcedDefaultFocus } from '@/modules/architecture/render/viewport/drawing/plantUmlControlArm';
 
 /** Every reading the surface bindings close over. */
 export type CanvasSurfaceBindingArgs = {

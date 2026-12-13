@@ -1,0 +1,80 @@
+/**
+ * The transcript's older-history reading: one state, derived from the four
+ * inputs that actually decide whether older rows exist and how they can be
+ * reached.
+ *
+ * The transcript used to answer this question three times — a paginated store
+ * row, a legacy non-paginated row that widened a second render window, and a
+ * transient overlay pill on a 2.5 s timer. They disagreed whenever the store
+ * and that second window moved independently, which is how a long session could
+ * show a blue button in one moment and two link texts in the next. Every
+ * caller now reads this one selector, so "what does the top of the transcript
+ * offer" has a single answer:
+ *
+ * - `loading`   — an older page or the full transcript is in flight.
+ * - `page`      — a network older page remains; the controls say "Load earlier
+ *                 messages" / "Load all messages".
+ * - `local`     — every row is already held; only the drawn window must widen,
+ *                 so the controls say "Show earlier messages" / "Show all
+ *                 messages" and perform no I/O.
+ * - `exhausted` — nothing older is left to reveal.
+ *
+ * `shown` is the count the bar renders and is clamped to `total`: a session
+ * whose live rows outnumber the persisted total (the observed `Showing 355 of
+ * 314`) must never be drawn as a count larger than the total it claims to
+ * describe.
+ */
+
+export type OlderHistoryState = 'loading' | 'page' | 'local' | 'exhausted';
+
+export type OlderHistoryInput = {
+  /** A network older page is in flight (the guarded dispatcher's own flag). */
+  isLoadingMoreMessages: boolean;
+  /** The full-transcript read is in flight. */
+  isLoadingAllMessages?: boolean;
+  /** The SessionStore says an older page exists. */
+  hasMoreMessages: boolean;
+  /** The store has been read in full; no older page remains to fetch. */
+  allMessagesLoaded: boolean;
+  /** Rows the client holds for the session — the SessionStore window's merged rows. */
+  heldMessageCount: number;
+  /** Rows the transcript draws out of that held window. */
+  drawnMessageCount: number;
+  /** The server's persisted total; `0` (or absent) falls back to the held count. */
+  totalMessages: number;
+};
+
+export type OlderHistoryReading = {
+  state: OlderHistoryState;
+  /** Rows the bar reports as shown, never larger than `total`. */
+  shown: number;
+  /** The conversation's total: the server's reading, or the held rows without one. */
+  total: number;
+  /** Rows a press would reveal (held rows or an older page), never negative. */
+  remaining: number;
+};
+
+const countOf = (value: number | undefined): number => {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
+  return Math.max(0, Math.floor(value));
+};
+
+export function selectOlderHistory(input: OlderHistoryInput): OlderHistoryReading {
+  const held = countOf(input.heldMessageCount);
+  const drawn = Math.min(held, countOf(input.drawnMessageCount));
+  const total = input.totalMessages > 0 ? countOf(input.totalMessages) : held;
+  const reachable = Math.min(held, total);
+  const shown = Math.min(drawn, total);
+
+  // Loading wins over every settled state: a press must not be offered twice
+  // while its page is on the way, and the bar says why nothing is happening.
+  const state: OlderHistoryState = input.isLoadingMoreMessages || input.isLoadingAllMessages
+    ? 'loading'
+    : input.hasMoreMessages && !input.allMessagesLoaded
+      ? 'page'
+      : held > drawn
+        ? 'local'
+        : 'exhausted';
+
+  return { state, shown, total, remaining: Math.max(0, reachable - shown) };
+}

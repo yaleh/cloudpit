@@ -1456,9 +1456,14 @@ test('mobile folds every layer-3 card into a collapsed, keyboard-operable Collap
   assert.equal(collapsedView.getByTestId('quay-detail-count-stage-goals').textContent, String(SNAPSHOT.goals?.total));
   assert.equal(collapsedView.getByTestId('quay-detail-count-adrs').textContent, String(SNAPSHOT.adrs?.total));
 
-  // Expanding reveals the same card: its testid and content did not change.
-  const taskLedger = collapsedView.getByTestId('quay-panel-task-ledger');
-  const contentBefore = taskLedger.textContent;
+  // A collapsed card must not keep its body mounted: the shared Collapsible
+  // unmounts a closed body so it leaves textContent / the accessibility tree
+  // (a mounted-at-zero-height body stayed copyable and screen-readable).
+  assert.equal(collapsedView.queryByTestId('quay-panel-task-ledger'), null);
+
+  // Expanding mounts the card for the first time; collapsing removes it again and
+  // a second expand restores the same content from the same snapshot, so the fold
+  // still loses nothing.
   fireEvent.click(collapsedView.getByTestId('quay-detail-toggle-task-ledger'));
   const expandedWrapper = collapsedView.getByTestId('quay-detail-task-ledger');
   assert.equal(expandedWrapper.getAttribute('data-state'), 'open');
@@ -1466,8 +1471,11 @@ test('mobile folds every layer-3 card into a collapsed, keyboard-operable Collap
     collapsedView.getByTestId('quay-detail-toggle-task-ledger').getAttribute('aria-expanded'),
     'true',
   );
-  assert.equal(collapsedView.getByTestId('quay-panel-task-ledger'), taskLedger);
-  assert.equal(taskLedger.textContent, contentBefore);
+  const contentWhenExpanded = collapsedView.getByTestId('quay-panel-task-ledger').textContent;
+  fireEvent.click(collapsedView.getByTestId('quay-detail-toggle-task-ledger'));
+  assert.equal(collapsedView.queryByTestId('quay-panel-task-ledger'), null);
+  fireEvent.click(collapsedView.getByTestId('quay-detail-toggle-task-ledger'));
+  assert.equal(collapsedView.getByTestId('quay-panel-task-ledger').textContent, contentWhenExpanded);
 
   // Without the switch (desktop), nothing is wrapped and every card is simply present.
   const expanded = renderLoadedWithSession(SNAPSHOT, false);

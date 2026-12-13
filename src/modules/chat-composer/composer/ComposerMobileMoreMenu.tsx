@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ActivityIcon, MessageSquareIcon, MoreHorizontalIcon } from 'lucide-react';
 
-import { useComposerMenuAnchor } from '@/modules/chat-composer/hooks/useComposerMenuAnchor';
+import { useComposerMenuAnchor } from '@/modules/chat-composer/hooks/menus';
 import {
   ComposerMenuHeading,
   ComposerMenuItem,

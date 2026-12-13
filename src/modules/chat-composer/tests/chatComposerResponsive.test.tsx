@@ -10,7 +10,7 @@ import { ChatComposer, useChatComposerState } from '@/modules/chat-composer';
 import { resetChatDrafts } from '@/shared/api/chatDrafts';
 import enChat from '@/modules/i18n/locales/en/chat.json';
 import type { PermissionMode, Project, ProjectSession } from '@/shared/types';
-import type { UseDraftRewriteResult } from '@/modules/chat-composer/hooks/useDraftRewrite';
+import type { UseDraftRewriteResult } from '@/modules/chat-composer/hooks/draft';
 import type { DraftRewriteRequest, DraftRewriteResponse } from '@/shared/replySuggestionsType';
 
 /**

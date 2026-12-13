@@ -5,6 +5,7 @@ import { nodeFileOf } from '@/modules/architecture/layout/plantuml/archguardToPl
 import { useMentions } from '@/modules/architecture/hooks/useMentions';
 import type { ArchitectureSelection } from '@/modules/architecture/dom/interaction/selectionModel';
 import type {
+  ArchitectureEntityKind,
   ArchitectureNodeIdShape,
   ArchitectureRendererEdge,
   ArchitectureRendererGraph,
@@ -89,40 +90,35 @@ function nodeName(node: ArchitectureRendererNode): string {
   return node.id.slice(Math.max(dot, slash) + 1);
 }
 
+/**
+ * The two readings of an entity kind: the glyph beside the header and the
+ * localized word in the overview. One table, so the vocabulary is edited once
+ * and the two readings can never disagree.
+ */
+const KIND_TABLE: Readonly<
+  Record<ArchitectureEntityKind, { readonly glyph: string; readonly labelKey: string }>
+> = {
+  interface: { glyph: 'I', labelKey: 'architecture.filter.kindInterface' },
+  enum: { glyph: 'E', labelKey: 'architecture.filter.kindEnum' },
+  abstract: { glyph: 'A', labelKey: 'architecture.filter.kindAbstract' },
+  function: { glyph: 'ƒ', labelKey: 'architecture.filter.kindFunction' },
+  class: { glyph: 'C', labelKey: 'architecture.filter.kindClass' },
+  other: { glyph: '•', labelKey: 'architecture.filter.kindOther' },
+};
+
+/** The kind's entry in the table; a missing kind is the `other` bucket. */
+function kindEntry(node: ArchitectureRendererNode): { readonly glyph: string; readonly labelKey: string } {
+  return KIND_TABLE[node.kind ?? 'other'];
+}
+
 /** The glyph the header draws beside the kind word (never the only signal: the kind is written). */
 function kindGlyph(node: ArchitectureRendererNode): string {
-  switch (node.kind) {
-    case 'interface':
-      return 'I';
-    case 'enum':
-      return 'E';
-    case 'abstract':
-      return 'A';
-    case 'function':
-      return 'ƒ';
-    case 'class':
-      return 'C';
-    default:
-      return '•';
-  }
+  return kindEntry(node).glyph;
 }
 
 /** The localized kind word, reusing the filter's vocabulary so the two readings agree. */
 function kindLabelKey(node: ArchitectureRendererNode): string {
-  switch (node.kind) {
-    case 'interface':
-      return 'architecture.filter.kindInterface';
-    case 'enum':
-      return 'architecture.filter.kindEnum';
-    case 'abstract':
-      return 'architecture.filter.kindAbstract';
-    case 'function':
-      return 'architecture.filter.kindFunction';
-    case 'class':
-      return 'architecture.filter.kindClass';
-    default:
-      return 'architecture.filter.kindOther';
-  }
+  return kindEntry(node).labelKey;
 }
 
 

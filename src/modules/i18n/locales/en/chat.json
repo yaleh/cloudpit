@@ -19,7 +19,10 @@
     "cursor": "Cursor",
     "codex": "Codex",
     "debug": "Debug Agent",
-    "opencode": "OpenCode"
+    "opencode": "OpenCode",
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy",
+    "dsh": "DeepSeek"
   },
   "tools": {
     "settings": "Tool Settings",
@@ -93,7 +96,9 @@
       "auto": "Auto Mode",
       "acceptEdits": "Accept Edits",
       "bypassPermissions": "Bypass Permissions",
-      "plan": "Plan Mode"
+      "plan": "Plan Mode",
+      "dontAsk": "Don't Ask",
+      "fullAccess": "Full Access"
     },
     "descriptions": {
       "default": "Only trusted commands (ls, cat, grep, git status, etc.) run automatically. Other commands are skipped. Can write to workspace.",
@@ -103,6 +108,20 @@
       "plan": "Planning mode - no commands are executed"
     },
     "technicalDetails": "Technical details"
+  },
+  "agy": {
+    "modes": {
+      "default": "Default Mode",
+      "acceptEdits": "Accept Edits",
+      "bypassPermissions": "Bypass Permissions",
+      "plan": "Plan Mode"
+    },
+    "descriptions": {
+      "default": "Nothing runs automatically: every tool call asks. With no page connected, the request is refused.",
+      "acceptEdits": "Only file edits are approved automatically; shell commands still ask.",
+      "bypassPermissions": "Every tool, including shell commands, runs without asking, even when no page is watching.",
+      "plan": "Planning mode - no commands are executed"
+    }
   },
   "voice": {
     "realtime": {
@@ -222,6 +241,13 @@
     }
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "Switch service profile?",
+      "description": "This model runs under the {{profile}} profile. Switching closes the current Antigravity process and reloads this same conversation on that profile; the history is kept.",
+      "confirm": "Switch profile",
+      "cancel": "Cancel",
+      "busy": "The current turn is still running — switch profiles after it finishes."
+    },
     "reasoning": "Reasoning",
     "model": "Model",
     "effortDefault": "Default",
@@ -232,7 +258,17 @@
       "title": "Replacing an earlier message",
       "filesNotReverted": "files the agent already changed are not reverted",
       "cancel": "Cancel"
-    }
+    },
+    "editAsNew": {
+      "title": "Sending as a new message",
+      "kept": "The original message and the rest of this conversation stay in the history; nothing is rewound.",
+      "confirm": "Send as new message",
+      "cancel": "Cancel"
+    },
+    "modelSelectionPending": "Applying model selection…",
+    "modelSelectionFailed": "The model change did not go through, so the message was not sent.",
+    "modelFallbackNotice": "The requested model \"{{requested}}\" is not available in this session; using \"{{resolved}}\".",
+    "dismissNotice": "Dismiss notice"
   },
   "providerSelection": {
     "title": "Choose Your AI Assistant",
@@ -244,13 +280,7 @@
       "cursorEditor": "AI Code Editor",
       "google": "by Google"
     },
-    "readyPrompt": {
-      "claude": "Ready to use Claude with {{model}}. Start typing your message below.",
-      "cursor": "Ready to use Cursor with {{model}}. Start typing your message below.",
-      "codex": "Ready to use Codex with {{model}}. Start typing your message below.",
-      "opencode": "Ready to use OpenCode with {{model}}. Start typing your message below.",
-      "default": "Select a provider above to begin"
-    },
+    "readyPrompt": "Ready to use {{provider}} with {{model}}. Start typing your message below.",
     "pressToSearch": "Press <kbd>{{shortcut}}</kbd> to search sessions, files, and commits",
     "chooseModel": "Choose a model",
     "chooseModelDescription": "Built-in and custom models in one list",
@@ -272,13 +302,13 @@
     },
     "messages": {
       "showingOf": "Showing {{shown}} of {{total}} messages",
-      "scrollToLoad": "Scroll up to load more",
-      "showingLast": "Showing last {{count}} messages ({{total}} total)",
       "loadEarlier": "Load earlier messages",
       "loadAll": "Load all messages",
       "loadingAll": "Loading all messages...",
       "allLoaded": "All messages loaded",
-      "perfWarning": "All messages loaded — scrolling may be slower. Click \"Scroll to bottom\" to restore performance."
+      "perfWarning": "All messages loaded — scrolling may be slower. Click \"Scroll to bottom\" to restore performance.",
+      "showEarlier": "Show earlier messages",
+      "showAll": "Show all messages"
     }
   },
   "shell": {
@@ -372,13 +402,16 @@
   },
   "message": {
     "editAndResend": "Edit and resend",
+    "editAsNew": "Edit as new message",
     "forkFromHere": "Fork from here",
     "fromVoiceTranscript": "From voice transcript",
     "heardAs": "Heard as: ",
     "voiceUnrecognized": "Not recognized — this part of your speech was never transcribed.",
     "voiceSegmentRetrying": "Connection interrupted — retrying this part.",
     "voiceSegmentLostUpstream": "This part never reached the model — please say it again.",
-    "voiceSegmentLostConnection": "The voice connection closed — this part was not sent."
+    "voiceSegmentLostConnection": "The voice connection closed — this part was not sent.",
+    "sendFailed": "Send failed",
+    "retrySend": "Retry"
   },
   "export": {
     "trigger": "Export conversation",
@@ -515,7 +548,20 @@
       "copyAddress": "Copy address",
       "copied": "Copied",
       "address": "Address",
-      "activeCount": "{{count}} active"
+      "activeCount": "{{count}} active",
+      "addressLoading": "Loading address…",
+      "addressCopied": "Address copied",
+      "addressUnavailable": "Address unavailable",
+      "addressCopyFailed": "Couldn't copy address",
+      "addressReason": {
+        "hostNotRunning": "No live process is running for this session.",
+        "noProviderSession": "The provider has not named this conversation yet.",
+        "processPeerNameMissing": "The live process has not registered an address.",
+        "conversationNotFound": "The provider no longer owns this conversation.",
+        "threadNotHosted": "No hosted thread answers to this address.",
+        "threadNotDeliverable": "The hosted thread cannot accept a queued turn right now.",
+        "providerHasNoAddress": "This provider publishes no session address."
+      }
     },
     "divider": {
       "cron": "⏰ Scheduled task · {{time}}",
@@ -526,6 +572,17 @@
     "stopResident": "Stop this answer (process and scheduled tasks stay)",
     "backgroundTasks": {
       "count": "{{n}} tasks"
+    },
+    "diagnostics": {
+      "title": "Diagnostic identifiers",
+      "appSessionId": "App session ID",
+      "providerSessionId": "Provider session ID",
+      "addressValue": "Address value",
+      "addressKind": "Address kind",
+      "addressLifetime": "Address lifetime",
+      "hostId": "Host ID",
+      "pid": "Host PID",
+      "unavailable": "Unavailable"
     }
   },
   "workspaceMenu": {
@@ -537,7 +594,12 @@
     "close": "Close input outline",
     "handleTitle": "Click to toggle, drag to move",
     "empty": "No inputs yet",
-    "untitled": "(no text)"
+    "untitled": "(no text)",
+    "loading": "Loading inputs…",
+    "error": "Could not load inputs.",
+    "retry": "Retry",
+    "indexing": "Still indexing this session's inputs…",
+    "pending": "pending"
   },
   "uiNavigate": {
     "title": "An external client wants to open a session",

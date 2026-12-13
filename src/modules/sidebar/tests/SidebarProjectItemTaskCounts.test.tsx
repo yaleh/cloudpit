@@ -6,7 +6,7 @@ import React from 'react';
 import { beforeEach, test, vi } from 'vitest';
 
 import type { Project, QuayFleetTaskCounts } from '@/shared/types';
-import type { SidebarProjectItemProps } from '@/modules/sidebar/SidebarProjectItem';
+import type { SidebarProjectItemProps } from '@/modules/sidebar/projects/SidebarProjectItem';
 
 /**
  * The project-row task badge: both sidebar layouts (desktop button and compact card)
@@ -151,7 +151,7 @@ const rowProps = (project: Project) => ({
 
 /** Mounts the real row in one layout; each call imports a cold module graph (fresh fleet store). */
 const renderRowIn = async (compact: boolean, project = makeProject('quay-a', true)) => {
-  const { default: SidebarProjectItem } = await import('@/modules/sidebar/SidebarProjectItem');
+  const { default: SidebarProjectItem } = await import('@/modules/sidebar/projects/SidebarProjectItem');
   compactState.compact = compact;
   return render(
     <SidebarProjectItem {...(rowProps(project) as unknown as SidebarProjectItemProps)} />,

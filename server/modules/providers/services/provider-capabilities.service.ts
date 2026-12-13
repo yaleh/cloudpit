@@ -5,6 +5,11 @@ import type {
   RuntimeProviderCapabilities,
 } from '@/shared/types.js';
 
+import {
+  AGY_DEFAULT_PERMISSION_MODE,
+  AGY_PERMISSION_MODES,
+} from '@/modules/providers/list/agy/host/agy-permission-modes.js';
+
 /**
  * The resident-feature matrix, extended with the control-plane verbs this
  * module is the single source of truth for.
@@ -43,6 +48,17 @@ type ProviderCapabilities = {
   /** Permission modes the provider runtime understands, in cycle order. */
   permissionModes: string[];
   defaultPermissionMode: string;
+  /**
+   * The mode a resident process is pinned to, when the driver pins one.
+   *
+   * A resident process may outlive the page, so a driver that runs unattended
+   * must state the trusted mode it holds the process on. Absent means the
+   * resident runtime keeps the stored mode (or its own default), so a launch
+   * must not invent one. Expressed as a capability rather than a provider-id
+   * branch: every consumer (launch assembly, the legacy `default` repair) reads
+   * this one fact.
+   */
+  residentPermissionMode?: string;
   /** Whether image attachments can be included in a chat.send. */
   supportsImages: boolean;
   /** Whether general file attachments can be included in a chat.send. */
@@ -64,6 +80,16 @@ type ProviderCapabilities = {
    * Whether a session's transcript can be branched into an independent one.
    */
   supportsSessionForking: boolean;
+  /**
+   * Whether the model library may persist custom model rows for this provider.
+   *
+   * Custom rows are merged over the provider's own catalog and become picker
+   * options. A provider whose runtime can only select the models its own
+   * catalog advertises must answer `false`: a persisted row it cannot select
+   * would be a picker entry that fails the turn it is chosen for. The model
+   * service reads this instead of branching on a provider id.
+   */
+  supportsCustomModels: boolean;
   /**
    * Host lifecycle modes the provider's driver implements.
    *
@@ -125,6 +151,9 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     provider: 'claude',
     permissionModes: ['default', 'auto', 'acceptEdits', 'bypassPermissions', 'plan'],
     defaultPermissionMode: 'default',
+    // The Claude resident host pins `RESIDENT_PERMISSION_MODE`
+    // (`bypassPermissions`) for an unattended process.
+    residentPermissionMode: 'bypassPermissions',
     supportsImages: true,
     supportsFiles: true,
     supportsAbort: true,
@@ -135,6 +164,8 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // `forkSession` copies a transcript prefix into a new session file.
     supportsMessageEditing: true,
     supportsSessionForking: true,
+    // The model library may add prompt-only rows beside the SDK catalog.
+    supportsCustomModels: true,
     // `per-run` is the default wrapper's mode. `resident` is the SDK's held-input
     // protocol: a never-ending prompt stream keeps one CLI alive across turns,
     // and `claude-host-driver.provider.ts` is the driver that owns it. A new
@@ -217,6 +248,7 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     supportsEffort: false,
     supportsMessageEditing: false,
     supportsSessionForking: false,
+    supportsCustomModels: true,
     lifecycleModes: ['per-run'],
     defaultLifecycleMode: 'per-run',
     multiplexedHost: false,
@@ -225,6 +257,9 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     provider: 'codex',
     permissionModes: ['default', 'acceptEdits', 'bypassPermissions'],
     defaultPermissionMode: 'default',
+    // The Codex resident driver pins `CODEX_RESIDENT_PERMISSION_MODE`
+    // (`bypassPermissions`) through `residentThreadDefaults`.
+    residentPermissionMode: 'bypassPermissions',
     supportsImages: true,
     supportsFiles: true,
     supportsAbort: true,
@@ -237,6 +272,8 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // which is how Codex's own IDE clients do it.
     supportsMessageEditing: true,
     supportsSessionForking: true,
+    // Codex custom rows bind to a project-owned upstream provider.
+    supportsCustomModels: true,
     // `resident` is the app-server protocol: one process per session held
     // across turns, driven by `codex-host-driver.provider.ts` (AC-441). It is
     // stated here only because that driver really serves the mode. Like Claude,
@@ -307,9 +344,299 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     supportsEffort: true,
     supportsMessageEditing: false,
     supportsSessionForking: false,
+    supportsCustomModels: true,
     lifecycleModes: ['per-run'],
     defaultLifecycleMode: 'per-run',
     multiplexedHost: false,
+  },
+  codebuddy: {
+    // M1 mounted the read facets; M2 mounted the resident ACP host driver (one
+    // `codebuddy --acp` process per app session, held across turns). M4 flips
+    // this row's lifecycle: the driver really serves `resident`, and the
+    // per-run runtime facet refuses (there is no measured per-run path whose
+    // exit code can be trusted — unauthenticated `-p` exits 0).
+    provider: 'codebuddy',
+    permissionModes: ['default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions', 'fullAccess'],
+    // The resident posture every other resident driver pins (Claude/Codex/agy):
+    // a `codebuddy --acp` process may outlive the page, and nobody would be
+    // there to answer an approval. The composer resolves its first mode from
+    // this value, so a resident turn carries `bypassPermissions` explicitly
+    // while a user who picks "Always Ask" still sends `default` and is obeyed.
+    defaultPermissionMode: 'bypassPermissions',
+    // The resident driver pins `CODEBUDDY_RESIDENT_PERMISSION_MODE`
+    // (`bypassPermissions`) when a turn states no mode of its own, so a
+    // restored session's row records that posture as `inherited`.
+    residentPermissionMode: 'bypassPermissions',
+    // Measured three ways (proposal §6): initialize promptCapabilities.image,
+    // 17/17 model _meta.supportsImages, and a real image turn.
+    supportsImages: true,
+    // Measured 2026-12-11 on real CodeBuddy 2.190.0: a `session/prompt`
+    // `resource` block carrying a local text file reached the model (it replied
+    // with a nonce present only inside the block), and a `resource_link` was
+    // delivered as well. The driver now builds those blocks from `files`
+    // (`codebuddy-turn-attachments.ts`); images stay the separate measured path.
+    supportsFiles: true,
+    supportsAbort: true,
+    supportsPermissionRequests: true,
+    // The transcript carries model-usage/context-usage rows; the usage facet is
+    // a later milestone, so this is the protocol fact, not a mounted reader.
+    supportsTokenUsage: true,
+    // EVALUATED, NOT SUPPORTED (2026-12-11, real 2.190.0). `session/new`
+    // advertises `thought_level` (high/enabled) and `set_config_option`
+    // round-trips it, but an A/B over identical prompts found no reproducible
+    // reasoning-token delta: deepseek-v4.1-flash high 429/459/400 vs enabled
+    // 488/545/449/403; minimax-m4 high 21/37 vs enabled 24/38. The setting is
+    // accepted, the spend it is supposed to change is not. Stay false until a
+    // reading shows the effect.
+    supportsEffort: false,
+    // Edit-and-resend is real: `CodebuddySessionsProvider.resolveEditAnchor`
+    // addresses the user row, and `rewindSession` asks the measured stream-json
+    // control plane for `{ subtype:"rewind", scope:"Conversation" }
+    // (canRewind:true && historyRewound:true) and then truncates the transcript
+    // on disk — a control-plane success alone does not remove the superseded
+    // rows. It stayed false while that disk rewrite had no reading; the edit
+    // criterion now proves it end to end.
+    supportsMessageEditing: true,
+    // EVALUATED, NOT SUPPORTED (2026-12-11, real 2.190.0): ACP
+    // `session/fork` answers -32601 Method not found. `session/resume` exists
+    // but resumes the SAME conversation id; it is not a fork. The CLI's
+    // `--fork-session` is a per-run verb, not this resident path.
+    supportsSessionForking: false,
+    // EVALUATED, NOT SUPPORTED: the catalog is CodeBuddy's own. `set_model`
+    // echoes an arbitrary id (and `set_config_option model` adopts it into the
+    // session view), but there is no endpoint that registers a model/provider,
+    // so an echo is not acceptance.
+    supportsCustomModels: false,
+    // Resident-only for the same reason as the driver's single owner: the ACP
+    // process holds the conversation. Proposal §6 permits adding `per-run`
+    // later, but that would be a contract extension, not a measured mode.
+    lifecycleModes: ['resident'],
+    defaultLifecycleMode: 'resident',
+    multiplexedHost: false,
+    // CB-E1..E7 (2026-12-12, real codebuddy 2.190.0 with an isolated HOME and a
+    // copy of the operator's credential). Each entry states what the experiment
+    // read; only `addressable` was measured positive. The rest keep the
+    // conservative `false` because the `--acp` endpoint either answered
+    // method-not-found or produced no reading — never because the author
+    // expected it. The criterion that pins this equality is
+    // `codebuddy-resident-features.test.ts` arm (a), and its arm (e) flips a
+    // `false` to `true` in a copy of this module to prove the reading reds.
+    residentFeatures: {
+      // M2 §2.8: cancel is a notification → stopReason:cancelled, same pid,
+      // next turn accepted.
+      interruptKeepsProcess: true,
+      // M2/M3: `set_config_option` readbacks for mode/model; `session/set_mode`
+      // also rejects invalid values, so both entries are measured live.
+      liveReconfigure: ['model', 'permissionMode'],
+      // CB-E1: a 6 s idle window after `end_turn` emitted 0 frames and the ACP
+      // surface advertises no cron/wakeup trigger, so no self-initiated turn
+      // was observed. Not evaluated, not claimed.
+      unattendedTurns: false, // CB-E1: no unattended turn observed ⇒ not evaluated
+      // CB-E2: a second process, same HOME, `session/load` of the first
+      // process's ACP session id replayed the conversation (9–10 history frames
+      // across runs) carrying turn 1's nonce, and `session/resume` kept the
+      // same conversation. The id really addresses the conversation across
+      // processes.
+      addressable: true, // CB-E2
+      // CB-E3: a second `session/prompt` while one is in flight answers
+      // `end_turn` with no userMessageId and no assistant turn; the driver
+      // refuses the send up front with CODEBUDDY_ACP_BUSY. (`session/steer`
+      // injects into a running turn, but it is a different verb this app does
+      // not carry.)
+      inputWhileBusy: false, // CB-E3: the second prompt is refused, not served
+      // CB-E4: no queue exists on `--acp` — get_message_queue,
+      // enqueue_message and remove_queue_item all answer -32601.
+      cancelQueuedInput: false, // CB-E4: no queue exists
+      // CB-E5: no promote-to-background verb — session/background_task and
+      // session/tasks/background answer -32601. `set_multitask` toggles a
+      // config option; it promotes no running tool.
+      backgroundTasks: false, // CB-E5: no promote verb
+      // No CLI liveness/lease event was measured.
+      authoritativeLeases: false, // not evaluated: no CLI liveness event
+      // CB-E6: session/stop_task and session/task/cancel answer -32601.
+      stopTask: false, // CB-E6: no resident task ledger
+      // CB-E7: session/remote_control and session/attach answer -32601; ACP is
+      // a stdio loopback with no remote bridge.
+      remoteControl: false, // CB-E7: no remote bridge
+      // Agent Teams Phase 1 (2026-12-12): the 2.190.0 team protocol was
+      // measured from the shipped runtime (`AcpTeamBridge`/`DetachedSseBridge`
+      // in @tencent-ai/codebuddy-code 2.190.0) and reproduced by the committed
+      // fake: teamUpdate roster frames, memberEvent/parentToolCallId
+      // attribution, teammate-message envelopes and member permission meta all
+      // reach the driver readings and the transcript projection.
+      teamObservation: true,
+      // Phase 2: the turn fence is consumed and opens an unattended run, but
+      // the real-agent reading (lead woken by a teammate) is still pending;
+      // keep the conservative false until that run is measured.
+      teamUnattendedWake: false,
+    },
+  },
+  dsh: {
+    // M2 mounts the resident multiplexed ACP host driver: one
+    // `dsh --profile acp` process serves every conversation, which is the M0
+    // measured shape (two `session/new` calls on one child pid). The per-run
+    // runtime facet refuses, so `resident` is the only advertised mode and a
+    // turn is either routed to the driver or fails closed without a process.
+    provider: 'dsh',
+    // M0 measured no permission-mode vocabulary beyond the neutral default, and
+    // M2b added no mode: it bridged `session/request_permission` onto the
+    // shared approval ledger (AC-496), so the default is still the only mode
+    // while a request can really be asked.
+    permissionModes: ['default'],
+    defaultPermissionMode: 'default',
+    // Measured `initialize` promptCapabilities: image:false, audio:false,
+    // embeddedContext:false.
+    supportsImages: false,
+    supportsFiles: false,
+    // `session/cancel` is measured as an id-less notification with no response
+    // frame; M2 proves the process survives and accepts the next turn.
+    supportsAbort: true,
+    // M2b measured the bridge (AC-496): `session/request_permission` reaches the
+    // shared approval ledger with the request's allow-once/reject-once option
+    // ids sent back verbatim, and an allowance really executes the tool.
+    supportsPermissionRequests: true,
+    // No usage row was measured (a prompt turn is not-evaluated in M0).
+    supportsTokenUsage: false,
+    // `reasoning_effort` is a measured select in `configOptions`; M2 applies it
+    // through `session/set_config_option`.
+    supportsEffort: true,
+    // EVALUATED, NOT SUPPORTED (2026-12-12, real @deepseek-ai/dsh@0.2.2-rc.5).
+    // `initialize` advertises sessionCapabilities {close,list,resume} only;
+    // `session/load` and `session/fork` both answer -32601 Method not found.
+    // `session/resume` resumes the SAME id after close — it is not a cut. The
+    // journal (`session.v4.jsonl`) is append-only with no rewind/checkpoint
+    // event, and the package's `buildForkSeed`/`session/end-seed` is a library
+    // API no ACP client can send. An edit control has nothing to call.
+    supportsMessageEditing: false,
+    // The same reading: no fork verb over ACP (-32601). The internal
+    // `buildForkSeed` is not a client-facing fork.
+    supportsSessionForking: false,
+    // The runtime's `set_config_option` accepts only its own advertised values,
+    // so a persisted row this adapter cannot select is refused (the model
+    // service reads this, never a provider id).
+    supportsCustomModels: false,
+    // Resident priority is a fixed decision; there is no per-run path.
+    lifecycleModes: ['resident'],
+    defaultLifecycleMode: 'resident',
+    // M0 measured one ACP process serving two sessions; M2's driver declares
+    // `multiplexedHost = true` and the manager reuses that process.
+    multiplexedHost: true,
+    // M2's fake-and-real-path criteria plus M2b's approval bridge. An
+    // unattended turn is measured to fail closed (reject) within 5 s with no
+    // client attached, and the process then serves the next prompt (AC-496).
+    residentFeatures: {
+      // `session/cancel` is a notification; the in-flight prompt settles and
+      // the same process accepts the next turn.
+      interruptKeepsProcess: true,
+      // Both verbs are measured `session/set_config_option` calls.
+      liveReconfigure: ['model', 'effort'],
+      // M2b: with no connected client (and no turn writer) the request is
+      // refused within 5 s and the next prompt runs on the same process.
+      unattendedTurns: true, // M2b (AC-496)
+      addressable: false, // no measured peer address
+      inputWhileBusy: false, // a second prompt is refused with DSH_ACP_SESSION_BUSY
+      cancelQueuedInput: false, // no queue exists
+      backgroundTasks: false, // unmeasured ⇒ false
+      authoritativeLeases: false, // leases are manager-derived, not CLI events
+      remoteControl: false, // no measured remote-control bridge
+    },
+  },
+  agy: {
+    // M1 mounted the read facets; M2 mounts the resident ACP host driver and
+    // measured two turns on one `agy acp` process (fake executable arm and a
+    // real 1.5.25 arm, both against the same pid and ACP session id).
+    //
+    // The A decision (2026-12-08) made agy RESIDENT-ONLY. The per-run headless
+    // fallback (`agy --print --output-format stream-json`) was measured to be
+    // the ONLY path that accepts a custom model id, and agy 1.5.25's ACP
+    // `session/set_model` answers `-32602 Unknown model ID` for every custom id
+    // while `agy acp` rejects `--model`/`--settings` and ignores the top-level
+    // `settings.json` model. With per-run gone there is no path that selects a
+    // custom model, so `supportsCustomModels` is false: the library refuses to
+    // persist a row the runtime cannot select. `supportsAbort` stays true
+    // because the resident turn's `session/cancel` is the measured cancel.
+    //
+    // Everything the M2/M3 arms did NOT measure is stated false: busy input,
+    // addressability, queued-input withdrawal, background tasks, authoritative
+    // leases and Remote Control. A cancel keeps the process alive and the next
+    // prompt is accepted; model and mode changes were measured on a live ACP
+    // session by the M0 contract (`session/set_model` / `session/set_mode`);
+    // and M3 measured unattended turns (AC-484): with no client attached the
+    // permission request is refused and the turn ends.
+    //
+    // The three ACP modes are the ones `session/new` advertises (`default`,
+    // `accept-edits`, `plan`); `bypassPermissions` is the app-level policy the
+    // broker implements (auto-answer every request). It is listed FIRST because
+    // it is the resident default, and `agyResidentModeId` maps it onto the ACP
+    // `default` id — there is no bypass mode id to send.
+    //
+    // The RESIDENT DEFAULT is `bypassPermissions`. A resident process outlives
+    // the page and "nobody is guaranteed to be watching"; Claude and Codex pin
+    // the same posture, and agy had been the one resident provider whose
+    // unattended command turns were all denied. `acceptEdits` is still offered
+    // and still asks for shell commands (measured 1.5.29); `default` asks for
+    // everything; `plan` really plans.
+    //
+    // `supportsPermissionRequests` describes the provider's bridge: the
+    // resident driver places an ACP `session/request_permission` card on the
+    // shared approval ledger Claude and Codex use.
+    provider: 'agy',
+    permissionModes: [...AGY_PERMISSION_MODES],
+    defaultPermissionMode: AGY_DEFAULT_PERMISSION_MODE,
+    supportsImages: false,
+    supportsFiles: false,
+    supportsAbort: true,
+    supportsPermissionRequests: true,
+    // The transcript records input/cache/output on every planner step, and
+    // `AgyTokenUsageProvider` aggregates them into the historical reading the
+    // `/token-usage` route and the history page both consume.
+    supportsTokenUsage: true,
+    supportsEffort: false,
+    // ANY PROMPT IS EDITABLE (Phase 2, 2026-12-13). agy's `session/fork` is a
+    // turn-boundary branch: `AgySessionsProvider.resolveEditAnchor` maps an app
+    // anchor (`agy-user-<stepIndex>`) to the PREVIOUS turn's user step
+    // (`step-<prevStep>`), and `rewindSession` forks there through a short-lived
+    // ACP process, then moves the binding (old id retired) in one transaction.
+    // The forked `transcript_full.jsonl` omits the retained prefix, so the
+    // history reader replays the parent prefix (`session_edit_fork_sources`)
+    // and the child suffix in ONE pass — ids/anchors, turn/block keys, tool
+    // pairing and usage all see a single conversation. The FIRST prompt still
+    // takes the empty-binding path: forking at `step-0` keeps turn 1, it does
+    // not empty the conversation.
+    //
+    // VERSION GATE. A build that does not advertise
+    // `initialize.agentCapabilities.sessionCapabilities.fork` answers a non-first
+    // edit `EDIT_NOT_SUPPORTED` before any binding change. A second fork of an
+    // already-forked session is likewise unsupported (one-level projection).
+    // `supportsSessionForking` stays false: that flag is the user-visible branch
+    // control, a separate face from this internal edit path.
+    supportsMessageEditing: true,
+    // The ACP verb exists (above), but the app mounts no user-facing `fork`
+    // facet; the edit path is internal and single-level.
+    supportsSessionForking: false,
+    // ACP session/new advertises built-in models only; session/set_model
+    // refuses every custom id. The library must not offer what the runtime
+    // cannot select (the model service reads this, never a provider id).
+    supportsCustomModels: false,
+    // Resident-only: per-run was removed with the A decision. The default is
+    // the only mode, so a creation that states `per-run` is refused rather than
+    // silently corrected.
+    lifecycleModes: ['resident'],
+    defaultLifecycleMode: 'resident',
+    multiplexedHost: false,
+    residentFeatures: {
+      interruptKeepsProcess: true, // 2026-12-08: session/cancel -> stopReason=cancelled, same pid, next prompt accepted
+      liveReconfigure: ['model', 'permissionMode'], // M0 measured session/set_model / session/set_mode
+      // M3 (AC-484): with no browser attached the permission request is
+      // auto-denied (`permission.unattended_refused`) and the turn ends.
+      unattendedTurns: true, // M3 (AC-484)
+      addressable: false, // unmeasured ⇒ false
+      inputWhileBusy: false, // one prompt at a time; unmeasured ⇒ false
+      cancelQueuedInput: false, // unmeasured ⇒ false
+      backgroundTasks: false, // unmeasured ⇒ false
+      authoritativeLeases: false, // unmeasured ⇒ false
+      remoteControl: false, // unmeasured ⇒ false
+    },
   },
 };
 

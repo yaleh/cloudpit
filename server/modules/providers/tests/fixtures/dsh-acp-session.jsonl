@@ -1,0 +1,4 @@
+{"type":"session","version":4,"id":"39ddccf1-b0c0-4348-aae6-9470d5f80715","createdAt":1796892450805,"cwd":"<workspace-a>","isSeeded":false,"delegationDepth":0}
+{"type":"permission/preset","seq":0,"time":1796892450812,"data":{"preset":"workspace-write"}}
+{"type":"sandbox/mode","seq":1,"time":1796892450814,"data":{"mode":"workspace-write"}}
+{"type":"approval/policy","seq":2,"time":1796892450814,"data":{"policy":"ask"}}

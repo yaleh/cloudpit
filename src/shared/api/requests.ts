@@ -3,7 +3,7 @@
  * the envelope reader, the URL builders a non-`fetch` consumer needs, and the
  * reply-suggestions draw/status readers.
  *
- * The failed-draw reader is NOT here: it lives in `src/shared/replySuggestionsFailure.ts`
+ * The failed-draw reader is NOT here: it lives in `src/shared/replySuggestionsFailure/`
  * beside its type leaf. It is feature vocabulary rather than transport, and keeping it
  * here put this package at 50 entities — the god-package `tooManyEntities` threshold.
  * `clientTail.ts` (its only consumer) imports it from that leaf directly.

@@ -11,6 +11,13 @@ export { sessionHostManager, createSessionHostManager } from './session-host-man
 // /:sessionId/start`, `POST /:sessionId/close`), which is why its two reader
 // seams travel with it.
 export { createSessionHostsRouter } from './session-hosts.routes.js';
+// createProviderSessionAddressResolver: builds the ONE dispatch the listing uses
+// to publish a provider-neutral session-address object. Its input is the map of
+// provider strategies the registry mounts (each provider owns its own id space),
+// so the shared route never branches on a provider id. A criterion can pass its
+// own map over a temporary tree or a fake driver.
+export { createProviderSessionAddressResolver } from './session-hosts.routes.js';
+export type { SessionAddressResolver } from './session-hosts.routes.js';
 // startResidentHost / closeResidentHost: the resident start/close decision,
 // lifted out of the route so a SECOND transport can reach the same code instead
 // of writing its own. Consumers: the MCP gateway's `session_start` /
@@ -152,3 +159,31 @@ export type {
   ResidentRestoreSkipReason,
   RestorableResidentSession,
 } from './resident-restore.service.js';
+
+import type { Express, RequestHandler } from 'express';
+import { createSessionHostsRouter as createSessionHostsRouterForComposition } from './session-hosts.routes.js';
+
+/**
+ * The session-hosts module's composition entry.
+ *
+ * The module cannot import the providers or database modules (the providers
+ * module imports this one, so the edge back would close a cycle), so the root
+ * assembles the router's reader/launch seams and injects them here. The mount
+ * itself belongs to this module.
+ */
+export function createSessionHostsModule(input: {
+  app: Express;
+  authenticateToken: RequestHandler;
+  routerDeps: Parameters<typeof createSessionHostsRouterForComposition>[0];
+}): { readonly name: 'session-hosts'; compose(): void } {
+  return {
+    name: 'session-hosts',
+    compose(): void {
+      input.app.use(
+        '/api/session-hosts',
+        input.authenticateToken,
+        createSessionHostsRouterForComposition(input.routerDeps),
+      );
+    },
+  };
+}

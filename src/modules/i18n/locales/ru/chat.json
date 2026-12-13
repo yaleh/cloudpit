@@ -18,7 +18,10 @@
     "claude": "Claude",
     "cursor": "Cursor",
     "codex": "Codex",
-    "debug": "Debug Agent"
+    "debug": "Debug Agent",
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy",
+    "dsh": "DeepSeek"
   },
   "tools": {
     "settings": "Настройки инструмента",
@@ -85,7 +88,9 @@
       "auto": "Auto Mode",
       "acceptEdits": "Принимать правки",
       "bypassPermissions": "Обход разрешений",
-      "plan": "Режим планирования"
+      "plan": "Режим планирования",
+      "dontAsk": "Не спрашивать",
+      "fullAccess": "Полный доступ"
     },
     "descriptions": {
       "default": "Только доверенные команды (ls, cat, grep, git status и т.д.) выполняются автоматически. Другие команды пропускаются. Может записывать в рабочее пространство.",
@@ -95,6 +100,20 @@
       "plan": "Режим планирования - команды не выполняются"
     },
     "technicalDetails": "Технические детали"
+  },
+  "agy": {
+    "modes": {
+      "default": "Режим по умолчанию",
+      "acceptEdits": "Принимать правки",
+      "bypassPermissions": "Обход разрешений",
+      "plan": "Режим планирования"
+    },
+    "descriptions": {
+      "default": "Ничего не выполняется автоматически: каждый вызов инструмента запрашивает разрешение. Без подключённой страницы запрос отклоняется.",
+      "acceptEdits": "Автоматически одобряются только правки файлов; команды оболочки по-прежнему запрашивают разрешение.",
+      "bypassPermissions": "Все инструменты, включая команды оболочки, выполняются без запроса — даже если страница не открыта.",
+      "plan": "Режим планирования — команды не выполняются"
+    }
   },
   "voice": {
     "realtime": {
@@ -208,12 +227,7 @@
       "cursorEditor": "AI редактор кода",
       "google": "от Google"
     },
-    "readyPrompt": {
-      "claude": "Готов использовать Claude с {{model}}. Начните вводить сообщение ниже.",
-      "cursor": "Готов использовать Cursor с {{model}}. Начните вводить сообщение ниже.",
-      "codex": "Готов использовать Codex с {{model}}. Начните вводить сообщение ниже.",
-      "default": "Выберите провайдера выше для начала"
-    },
+    "readyPrompt": "Готово к использованию {{provider}} с {{model}}. Начните вводить сообщение ниже.",
     "pressToSearch": "Нажмите <kbd>{{shortcut}}</kbd>, чтобы искать сессии, файлы и коммиты"
   },
   "session": {
@@ -227,13 +241,13 @@
     },
     "messages": {
       "showingOf": "Показано {{shown}} из {{total}} сообщений",
-      "scrollToLoad": "Прокрутите вверх для загрузки еще",
-      "showingLast": "Показаны последние {{count}} сообщений (всего {{total}})",
       "loadEarlier": "Загрузить более ранние сообщения",
       "loadAll": "Загрузить все сообщения",
       "loadingAll": "Загрузка всех сообщений...",
       "allLoaded": "Все сообщения загружены",
-      "perfWarning": "Все сообщения загружены — прокрутка может быть медленнее. Нажмите \"Прокрутить вниз\" для восстановления производительности."
+      "perfWarning": "Все сообщения загружены — прокрутка может быть медленнее. Нажмите \"Прокрутить вниз\" для восстановления производительности.",
+      "showEarlier": "Показать предыдущие сообщения",
+      "showAll": "Показать все сообщения"
     }
   },
   "shell": {
@@ -330,14 +344,27 @@
     "voiceUnrecognized": "Не распознано — эта часть речи не была расшифрована.",
     "voiceSegmentRetrying": "Соединение прервано — повторная отправка этой части.",
     "voiceSegmentLostUpstream": "Эта часть не дошла до модели — пожалуйста, повторите.",
-    "voiceSegmentLostConnection": "Голосовое соединение закрыто — эта часть не была отправлена."
+    "voiceSegmentLostConnection": "Голосовое соединение закрыто — эта часть не была отправлена.",
+    "sendFailed": "Не удалось отправить",
+    "retrySend": "Повторить"
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "Сменить профиль сервиса?",
+      "description": "Эта модель работает в профиле «{{profile}}». Переключение закроет текущий процесс Antigravity и заново загрузит тот же диалог в этом профиле; история сохранится.",
+      "confirm": "Сменить профиль",
+      "cancel": "Отмена",
+      "busy": "Текущий ход ещё выполняется — смените профиль после его завершения."
+    },
     "editing": {
       "title": "Замена предыдущего сообщения",
       "filesNotReverted": "уже изменённые файлы не возвращаются",
       "cancel": "Отмена"
-    }
+    },
+    "modelSelectionPending": "Применение выбора модели…",
+    "modelSelectionFailed": "Изменение модели не применилось, поэтому сообщение не отправлено.",
+    "modelFallbackNotice": "Запрошенная модель «{{requested}}» недоступна в этом сеансе; используется «{{resolved}}».",
+    "dismissNotice": "Закрыть уведомление"
   },
   "export": {
     "trigger": "Экспорт диалога",
@@ -406,7 +433,20 @@
       "copyAddress": "Копировать адрес",
       "copied": "Скопировано",
       "address": "Адрес",
-      "activeCount": "{{count}} активных"
+      "activeCount": "{{count}} активных",
+      "addressLoading": "Loading address…",
+      "addressCopied": "Address copied",
+      "addressUnavailable": "Address unavailable",
+      "addressCopyFailed": "Couldn't copy address",
+      "addressReason": {
+        "hostNotRunning": "No live process is running for this session.",
+        "noProviderSession": "The provider has not named this conversation yet.",
+        "processPeerNameMissing": "The live process has not registered an address.",
+        "conversationNotFound": "The provider no longer owns this conversation.",
+        "threadNotHosted": "No hosted thread answers to this address.",
+        "threadNotDeliverable": "The hosted thread cannot accept a queued turn right now.",
+        "providerHasNoAddress": "This provider publishes no session address."
+      }
     },
     "divider": {
       "cron": "⏰ Запланированная задача · {{time}}",
@@ -417,6 +457,17 @@
     "stopResident": "Остановить этот ответ (процесс и запланированные задачи продолжатся)",
     "backgroundTasks": {
       "count": "Задач: {{n}}"
+    },
+    "diagnostics": {
+      "title": "Diagnostic identifiers",
+      "appSessionId": "App session ID",
+      "providerSessionId": "Provider session ID",
+      "addressValue": "Address value",
+      "addressKind": "Address kind",
+      "addressLifetime": "Address lifetime",
+      "hostId": "Host ID",
+      "pid": "Host PID",
+      "unavailable": "Unavailable"
     }
   },
   "workspaceMenu": {

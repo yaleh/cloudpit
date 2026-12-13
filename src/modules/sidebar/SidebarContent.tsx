@@ -10,7 +10,7 @@ import SidebarFooter from '@/modules/sidebar/SidebarFooter';
 import SidebarHeader from '@/modules/sidebar/SidebarHeader';
 import SidebarResizeHandle from '@/modules/sidebar/SidebarResizeHandle';
 import RunningView from '@/modules/sidebar/RunningView';
-import SidebarProjectList from '@/modules/sidebar/SidebarProjectList';
+import SidebarProjectList from '@/modules/sidebar/projects/SidebarProjectList';
 import SidebarRecentConversations from '@/modules/sidebar/SidebarRecentConversations';
 import SidebarDiscussionCollection from '@/modules/sidebar/SidebarDiscussionCollection';
 
@@ -455,7 +455,16 @@ export default function SidebarContent({
             t={t}
           />
         ) : searchMode === 'running' ? (
-          <RunningView projects={projects} searchQuery={searchFilter} t={t} />
+          <RunningView
+            projects={projects}
+            searchQuery={searchFilter}
+            // Rows open through the Conversations list's own handler: it already
+            // resolves the DB project (or tolerates `null` for a session the
+            // server could not resolve) and routes in-app. A bare href here is
+            // what used to reload the document.
+            onSessionSelect={onConversationResultClick}
+            t={t}
+          />
         ) : searchMode === 'archived' ? (
           isArchivedSessionsLoading ? (
             <div className="space-y-2 px-2 py-1" aria-live="polite" aria-busy="true">

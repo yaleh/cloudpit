@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { readLastTranscriptRecord } from '../transcript/transcript-activity.js';
 import type { AnyRecord } from '../types/index.js';
-import { readObjectRecord } from './providers.js';
+import { readObjectRecord } from './providers/index.js';
 
 // ---------------------------
 //----------------- SESSION SYNCHRONIZER TITLE HELPERS ------------

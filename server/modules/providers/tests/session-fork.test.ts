@@ -7,7 +7,7 @@ import test from 'node:test';
 import { closeConnection, getConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
 import { ClaudeSessionsProvider } from '@/modules/providers/list/claude/claude-sessions.provider.js';
 import { providerRegistry } from '@/modules/providers/provider.registry.js';
-import { sessionsService } from '@/modules/providers/services/sessions.service.js';
+import { sessionsService } from '@/modules/providers/services/sessions/sessions.service.js';
 import { sessionHostManager } from '@/modules/session-hosts/index.js';
 import type { IProviderFork } from '@/shared/interfaces.js';
 

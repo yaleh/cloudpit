@@ -9,7 +9,7 @@ type CollapsibleContextValue = {
 
 const CollapsibleContext = React.createContext<CollapsibleContextValue | null>(null);
 
-export function useCollapsible() {
+function useCollapsible() {
   const ctx = React.useContext(CollapsibleContext);
   if (!ctx) throw new Error('Collapsible components must be used within <Collapsible>');
   return ctx;
@@ -78,7 +78,17 @@ export const CollapsibleTrigger = React.forwardRef<HTMLButtonElement, React.Butt
 );
 CollapsibleTrigger.displayName = 'CollapsibleTrigger';
 
-/** Body slot of Collapsible, used by the chat module and the shared Reasoning primitive. */
+/**
+ * Body slot of Collapsible, used by the chat module and the shared Reasoning primitive.
+ *
+ * Closed means the body is *not mounted*, not merely mounted at zero height.
+ * `grid-rows-[0fr]` + `overflow-hidden` paints nothing, but it leaves the text in
+ * `textContent` / `innerText` and in the accessibility tree, so a collapsed body
+ * stayed copyable, screen-readable and snapshot-extractable. Both states are still
+ * decided by the same render — no effect, no delayed mount — so the open/close
+ * animation contract is unchanged: opening mounts the body under the expanding
+ * grid row, closing removes it from the shrinking one.
+ */
 export const CollapsibleContent = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, children, ...props }, ref) => {
     const { open } = useCollapsible();
@@ -95,7 +105,7 @@ export const CollapsibleContent = React.forwardRef<HTMLDivElement, React.HTMLAtt
         {...props}
       >
         <div className="overflow-hidden">
-          {children}
+          {open ? children : null}
         </div>
       </div>
     );

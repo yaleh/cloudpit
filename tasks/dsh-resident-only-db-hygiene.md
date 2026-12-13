@@ -1,0 +1,79 @@
+---
+id: dsh-resident-only-db-hygiene
+title: 清理 DSH per-run 残留会话行并加 resident-only 守卫
+status: done
+labels:
+  - gap
+  - defect
+  - dsh
+parent: null
+children: []
+extra: {}
+---
+## Proposal
+
+`auth.db` 当前 17 条 dsh 行中，有 `provider_session_id = app session id` 且 `jsonl_path = NULL` 的残留行（如 `6b4ba3a2…`、`b1699457…`，created 12-10/12-12），还有 `lifecycle_mode='per-run'` 的行（`95291542…`）。这与 DSH 的 `lifecycleModes:['resident']`、`DshRuntimeProvider.run` 以 409 `DSH_RESIDENT_ONLY` 拒绝的声明矛盾，可能是早期里程碑或失败启动留下的。
+
+## AC
+
+- [x] 迁移脚本或一次性清理：把 DSH 行中 `provider_session_id = session_id` 且无 `jsonl_path`、或 `lifecycle_mode='per-run'` 的残留标记/清理，不误伤有真实 journal 的行。
+- [x] 加守卫：创建 DSH session 行时若 lifecycle_mode 非 resident 或缺失 provider_session_id 绑定，必须显式拒绝或纠正并有读数。
+- [x] 清理后 `fetchHistory` / 侧栏列表不再出现幽灵会话；Claude/codebuddy/agy 行不受影响。
+- [x] 负控制：恢复一条残留行后守卫断言必须红。
+
+## DoD
+
+贴清理前后 `select provider, lifecycle_mode, jsonl_path is null from sessions where provider='dsh'` 读数与页面截图。
+
+## Touches
+
+- tasks/dsh-resident-only-db-hygiene.md
+- server/modules/database/repositories/sessions/dsh-session-hygiene.ts (new)
+- server/modules/database/repositories/sessions/sessions.db.ts
+- server/modules/database/migrations.ts
+- server/modules/database/tests/dsh-resident-only-db-hygiene.test.ts (new)
+- server/modules/providers/services/sessions.service.ts
+- scripts/suite-duration-baseline.tsv
+
+## 验证记录
+
+实现（分支 `task/dsh-resident-only-db-hygiene`）：
+
+- 新叶模块 `dsh-session-hygiene.ts` 拥有三件事：`auditDshSessionHygiene`（守卫断言：无残留行才 ok）、`cleanDshResidentOnlySessions`（一个事务里删除无 journal 的 `provider_session_id = session_id` 壳、把有 journal 的 per-run 行改为 resident）、以及创建守卫（discovery 行必须有 ACP provider id，且 **owner 或 journal 至少其一**；app/fork 写入一律 resident，per-run 请求被纠正并打 `[DSH hygiene]` 读数；fork 不得把 app id 当作 provider id）。
+- `migrations.ts` 在 lifecycle 列之后注册清理；`sessions.db.ts` 的三条插入路径接上守卫。
+- 非 DSH 的 discovery INSERT 现在显式写 `lifecycle_mode` 列，故用 `COALESCE(@lifecycleMode, 'per-run')` 保留列默认值（否则会把 NULL 写进去，`chat-edit-preparation` 的 per-run 读数变 null）。
+
+机械验证（全部实跑，worktree 内）：
+
+- `server/modules/database/tests/dsh-resident-only-db-hygiene.test.ts`：3/3 pass。覆盖迁移清理、sidebar 读取、fetchHistory 404、负控制（恢复残留行后 `audit.ok=false`）、创建守卫正负臂、Claude/codebuddy/agy 行不受影响。
+- 相邻套件 `sessions.db.integration`、`sessions-provider-mapping`、`migrations-ensure-columns`、`sessions.service`、`launch-profiles-drop-migration`、`session-binding-consistency`：50/50 pass。
+- `architecture-ratchet` 22/22 pass（sessions.db.ts 1617 ≤ 基线 1617，其余两文件未增行）。
+- `server-import-cycle-budget` 16/16 pass（新模块零出边，未新增文件级环）。
+- `tsc --noEmit -p server/tsconfig.json` 与 `oxlint`（改动文件）均无输出。
+
+DoD 读数（对 live `~/.cloudpit/auth.db` 的**副本**跑真实 `initializeDatabase`，未改动生产库）：
+
+- BEFORE `provider='dsh'`：17 行 —— 13 行 `provider_session_id = session_id` 且 `jsonl_path IS NULL`；2 行 `per-run`（`0b21d99b…`、`95291542…`，均有真实 journal）；2 行已是 resident 且有 journal。
+- 迁移输出：`Running migration: DSH resident-only hygiene removed 13 journalless residual session(s) and corrected 2 lifecycle mode(s)`。
+- AFTER `provider='dsh'`：4 行，全部 `lifecycle_mode='resident'`、全部 `jsonl_path` 非空；`auditDshSessionHygiene={"ok":true,"residual":[]}`；`GHOSTS_LEFT count=0`。
+- 兄弟 provider 计数不变（agy 129 resident + 2 null、claude 7803 per-run + 552 resident、codebuddy 12 per-run + 135 resident、codex 595 per-run + 59 resident）。
+- sidebar 证明走机械判据：清理后 `getSessionsByProjectPath` 与 `fetchHistory('dsh-ghost-a')`（SESSION_NOT_FOUND）在测试中断言；未另起隔离 UI 实例，故本记录不含页面截图（DoD 的查询读数已给出）。
+
+修复轮（2026-12-12，suite 红后重验证）：
+
+- 全量 suite 曾额外红两条与 delta 相邻的既有测试：`dsh-transcript-history.test.ts`（新 owner 守卫拒绝了合法的无 owner 但有 journal 的 discovery 行）与 `chat-edit-preparation.test.ts`（discovery INSERT 显式写 `lifecycle_mode=NULL` 覆盖了列默认 `per-run`）。
+- 修正：守卫改为「owner 或 journal 至少其一」（无 owner 且无 journal 才拒绝，错误码 `DSH_GHOST_ROW_REFUSED`），discovery INSERT 用 `COALESCE(@lifecycleMode, 'per-run')`。
+- 复跑：`dsh-transcript-history.test.ts` 8/8、`chat-edit-preparation.test.ts` 26/26、本任务测试 3/3 全绿；`tsc` 与 `oxlint` 无输出。
+
+落地轮（2026-12-12，合并 develop 后）：
+
+- 上一轮三条 claude peer-name 红点属 develop 基线红点（Claude Code CLI 2.1.346 行为漂移）；兄弟任务 `gap-baseline-red-claude-peer-name-namesource-auto-drift` 已以 `cdddf1b04 fix(providers): follow CLI 2.1.346's self-adopted peer name and mirror timing` 落地。
+- 本 worktree 合并 develop（`90debbb58`）后，三条基线红点全部转绿：`claude-peer-name-follows-ai-title.test.ts` 1/1、`claude-peer-name-title-guard.test.ts` 1/1、`claude-resident-name-mirror-latency.test.ts` 1/1（各自 isolated re-run，RC=0）。
+- 本任务判据与相邻判据复跑：`dsh-resident-only-db-hygiene.test.ts` 3/3、`dsh-transcript-history.test.ts` 8/8、`chat-edit-preparation.test.ts` 26/26。
+- `tsc --noEmit -p server/tsconfig.json` exit 0；anti-drift Touches 检查 5 个实际文件全部在声明内。
+- 未落地原因已消除：三条 claude peer-name 测试为既有基线红点，非本任务 delta 引入。
+
+ADR-007 暗轴读数：
+
+- L_G server-import-cycle-budget: newFileCycles=0 (16/16 pass; 新模块零 import 出边)
+- L_D server-import-cycle-budget: dirEdges=0 (同上，未新增目录边)

@@ -1,0 +1,20 @@
+{
+  "status": 200,
+  "body": {
+    "success": true,
+    "data": {
+      "used": 26332,
+      "total": 960000,
+      "contextOccupancy": {
+        "used": 26332,
+        "total": 960000
+      },
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "breakdown": {
+        "input": 0,
+        "output": 0
+      }
+    }
+  }
+}

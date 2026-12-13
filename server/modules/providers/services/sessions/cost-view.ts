@@ -1,4 +1,5 @@
 import type { ProviderTokenUsageCounts } from '@/shared/interfaces.js';
+import { readNumericQuantity } from '@shared/readNumericQuantity.js';
 
 //----------------- COST VIEW ------------
 
@@ -25,6 +26,10 @@ const COST_ACCOUNTING_NOTES: Record<string, string> = {
   opencode:
     'Input already includes cache reads and cache writes. The cache rows are a breakdown of input, '
     + 'never additional tokens.',
+  agy:
+    'The Antigravity transcript reports input_tokens and cache_read_tokens separately. This reader '
+    + 'folds cache reads into input, so the input shown here is the whole prompt, not just its '
+    + 'uncached remainder; the cache row is a breakdown of input, never additional tokens.',
 };
 
 /**
@@ -154,15 +159,6 @@ export type CostViewReading = {
   usageScope?: 'context' | 'session-cumulative';
 };
 
-/** Reads one numeric quantity while preserving "unknown" as `undefined`. */
-const readQuantity = (value: unknown): number | undefined => {
-  if (value === null || value === undefined) {
-    return undefined;
-  }
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : undefined;
-};
-
 /**
  * Copies only the quantities a usage block actually reported.
  *
@@ -177,7 +173,7 @@ const readCounts = (value: unknown): ProviderTokenUsageCounts | undefined => {
   const counts: ProviderTokenUsageCounts = {};
   const add = (field: keyof ProviderTokenUsageCounts, ...keys: string[]) => {
     for (const key of keys) {
-      const quantity = readQuantity(record[key]);
+      const quantity = readNumericQuantity(record[key]);
       if (quantity !== undefined) {
         counts[field] = quantity;
         return;
@@ -218,8 +214,8 @@ export function buildCostView(
 ): CostView {
   const spend = readCounts(reading.sessionSpend);
   const occupancy = isRecordLike(reading.contextOccupancy) ? reading.contextOccupancy : undefined;
-  const occupancyUsed = readQuantity(occupancy?.used);
-  const window = readQuantity(occupancy?.total);
+  const occupancyUsed = readNumericQuantity(occupancy?.used);
+  const window = readNumericQuantity(occupancy?.total);
   const lastRequest = readCounts(reading.lastRequest);
 
   const input = spend?.inputTokens;

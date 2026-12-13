@@ -1,0 +1,96 @@
+{
+  "task": "codebuddy-permission-always-allow",
+  "startedAt": "2026-12-10T22:55:26.691Z",
+  "codebuddyVersion": "2.190.0",
+  "isolated": {
+    "stateRoot": "/data/home/yale/work/claudecodeui-worktrees/codebuddy-permission-always-allow/tmp/cb-permission-always/run-1796943326657",
+    "port": 6025,
+    "home": "/data/home/yale/work/claudecodeui-worktrees/codebuddy-permission-always-allow/tmp/cb-permission-always/run-1796943326657/home",
+    "databasePath": "/data/home/yale/work/claudecodeui-worktrees/codebuddy-permission-always-allow/tmp/cb-permission-always/run-1796943326657/cloudpit/auth.db",
+    "credentialCopiedNotMutated": true
+  },
+  "uiArm": {
+    "modeSelection": {
+      "triggerAria": "How should CodeBuddy actions be approved?"
+    },
+    "firstRequestId": "fc2e572d-a9ea-43e3-8a6d-26041ea00d74",
+    "cardVisible": true,
+    "alwaysButtonVisible": true,
+    "first": {
+      "prompt": "Use the Bash tool to run exactly: echo CB_ALWAYS_4c0858e9_ONE. Then reply TURN_ONE_DONE.",
+      "marker": "CB_ALWAYS_4c0858e9_ONE",
+      "toolResultFrames": 1,
+      "markerVisibleInTranscript": true,
+      "permissionResolvedFrames": 1
+    },
+    "second": {
+      "prompt": "Use the Bash tool to run exactly: echo CB_ALWAYS_4c0858e9_TWO. Then reply TURN_TWO_DONE.",
+      "marker": "CB_ALWAYS_4c0858e9_TWO",
+      "outcome": "settled",
+      "promptedAgain": false,
+      "toolResultFrames": 1,
+      "markerVisibleInTranscript": true,
+      "permissionRequestFrames": 0
+    },
+    "pass": true
+  },
+  "mcpArm": {
+    "modeSelection": {
+      "triggerAria": "How should CodeBuddy actions be approved?"
+    },
+    "answer": {
+      "requestId": "541d1e2d-29f2-45d3-aed6-1d26e5280e11",
+      "isError": false,
+      "text": "{\"ok\":true,\"requestId\":\"541d1e2d-29f2-45d3-aed6-1d26e5280e11\",\"decision\":\"allow\"}",
+      "structuredContent": {
+        "ok": true,
+        "requestId": "541d1e2d-29f2-45d3-aed6-1d26e5280e11",
+        "decision": "allow"
+      }
+    },
+    "first": {
+      "marker": "CB_MCP_4c0858e9_ONE",
+      "markerVisibleInTranscript": true,
+      "toolResultFrames": 1
+    },
+    "second": {
+      "marker": "CB_MCP_4c0858e9_TWO",
+      "outcome": "settled",
+      "promptedAgain": false,
+      "markerVisibleInTranscript": true,
+      "toolResultFrames": 1,
+      "permissionRequestFrames": 0
+    },
+    "pass": true
+  },
+  "screenshots": [
+    "docs/evidence/codebuddy-permission-always-allow/01-ui-first-approval-card.png",
+    "docs/evidence/codebuddy-permission-always-allow/02-ui-first-tool-ran.png",
+    "docs/evidence/codebuddy-permission-always-allow/03-ui-second-same-tool-no-card.png",
+    "docs/evidence/codebuddy-permission-always-allow/04-mcp-first-approval-card.png",
+    "docs/evidence/codebuddy-permission-always-allow/05-mcp-first-tool-ran.png",
+    "docs/evidence/codebuddy-permission-always-allow/06-mcp-second-same-tool-no-card.png"
+  ],
+  "health": {
+    "status": "ok",
+    "timestamp": "2026-12-10T22:55:27.477Z",
+    "installMode": "git",
+    "version": "3.1.0",
+    "buildSha": "6059577bfb1e13d0dc73f4670dfe534eec2d299e",
+    "builtAt": "2026-12-10T22:48:02.800Z"
+  },
+  "worktreeHead": "6059577bfb1e13d0dc73f4670dfe534eec2d299e",
+  "sessions": {
+    "ui": "673d0c5e-69e6-4844-878c-ded69ece31a3",
+    "mcp": "476e9f19-1d38-4711-ba35-b9916e7cf7e3"
+  },
+  "acp": {
+    "logPath": "tmp/cb-permission-always/run-1796943326657/acp-frames.log",
+    "requestPermissionFrames": 2,
+    "allowAlwaysOptionOffered": 2,
+    "allowAlwaysOptionSelected": 2,
+    "allowOnceOptionSelected": 0
+  },
+  "pageErrors": [],
+  "pass": true
+}

@@ -19,11 +19,21 @@ import type { ScenarioSettingsReading } from '@/modules/ui-scenario/settingsSurf
 import {
   driveComposerStep,
   isComposerStep,
+  openProviderPicker,
   readChatReading,
   readComposerReading,
+  readProviderPickerReading,
+  readReadyPromptReading,
+  settleProviderPickerStep,
   startEditingMessage,
 } from '@/modules/ui-scenario/chatSurface';
-import type { ComposerDriveStep, ScenarioChatReading, ScenarioComposerReading } from '@/modules/ui-scenario/chatSurface';
+import type {
+  ComposerDriveStep,
+  ProviderPickerPending,
+  ScenarioChatReading,
+  ScenarioComposerReading,
+  ScenarioReadyPromptReading,
+} from '@/modules/ui-scenario/chatSurface';
 import {
   dispatchCodexProviderStep,
   isCodexProviderStep,
@@ -34,8 +44,20 @@ import type {
   CodexProviderDriveStep,
   ScenarioCodexProvidersReading,
 } from '@/modules/ui-scenario/codexProvidersSurface';
+import {
+  dispatchAgyProfileStep,
+  isAgyProfileStep,
+  readAgyProfilesReading,
+  settleAgyProfilesStep,
+} from '@/modules/ui-scenario/agyProfilesSurface';
+import type {
+  AgyProfileDriveStep,
+  ScenarioAgyProfilesReading,
+} from '@/modules/ui-scenario/agyProfilesSurface';
 import { readCostPanelReading } from '@/modules/ui-scenario/costPanelSurface';
 import type { ScenarioCostPanelReading } from '@/modules/ui-scenario/costPanelSurface';
+import { readQuayPulseReading } from '@/modules/ui-scenario/quayPulseSurface';
+import type { ScenarioQuayPulseReading } from '@/modules/ui-scenario/quayPulseSurface';
 import { readSidebarReading } from '@/modules/ui-scenario/sidebarSurface';
 import type { ScenarioSidebarReading } from '@/modules/ui-scenario/sidebarSurface';
 import type {
@@ -108,7 +130,10 @@ export type ScenarioDriveStep =
   | { 'settings.selectEffort': string }
   | { 'settings.save': true }
   | CodexProviderDriveStep
+  | AgyProfileDriveStep
   | { 'chat.edit': string }
+  | { 'providerPicker.open': true }
+  | { 'providerPicker.select': { provider: string; model: string } }
   | ComposerDriveStep;
 
 /** True when the step carries one of the cards view's commands (dispatched in its own slice). */
@@ -186,30 +211,6 @@ export type ScenarioCockpitReading = {
   cards: ScenarioCockpitCardsReading | null;
 };
 
-/**
- * The title-bar Loop pulse popover's session-mention reading.
- *
- * The popover does not import this dev-only module (a production bundle must not carry it), so the
- * reading is the DOM it already draws: every task row carries `data-task-id`, every goal row
- * `data-goal-id`, and the three failure states are their own test ids. Reading those three facts
- * lets a scenario assert WHICH mentions reached the popover without depending on the page's
- * language or on row order derived from translated text.
- */
-export type ScenarioQuayPulseReading = {
-  /** Whether the popover is mounted right now. */
-  open: boolean;
-  /**
-   * The mention list's settled condition: `ok` (loaded or legitimately empty), `unreadable`
-   * (the explicit "could not read the transcript" line), `error` (the request failed) or
-   * `loading` while a read is in flight. `null` when the popover is closed.
-   */
-  transcript: 'ok' | 'unreadable' | 'error' | 'loading' | null;
-  /** Task ids the popover lists, in the order it draws them. */
-  taskIds: string[];
-  /** Goal ids the popover lists, in the order it draws them. */
-  goalIds: string[];
-};
-
 /** The structured state a scenario reads. Everything here is a READING, never a screenshot. */
 export type ScenarioReading = ScenarioComposerReading & {
   /** `location.pathname` + `location.search` at read time. */
@@ -232,10 +233,33 @@ export type ScenarioReading = ScenarioComposerReading & {
    */
   codexProviders: ScenarioCodexProvidersReading;
   /**
+   * Settings → Agents → agy → Models' named service-profile panel, or an absent reading when that
+   * panel is not mounted. Taken from the `data-agy-profile-*` attributes the panel itself draws.
+   */
+  agyProfiles: ScenarioAgyProfilesReading;
+  /**
    * The rendered transcript and composer. An empty reading when the page is not a session
    * workspace, which is what lets a scenario assert the conversation after switching back.
    */
   chat: ScenarioChatReading;
+  /**
+   * The new-session provider picker's groups and the ticked row, read from the `data-model-*`
+   * attributes the picker itself draws. Empty when the picker is not open (or the page is not the
+   * new-session state), never a fabricated group or model.
+   */
+  providerGroups: string[];
+  /** Each provider group's model ids, in draw order, keyed by provider. */
+  providerGroupModels: Record<string, string[]>;
+  /** The selected row's group provider, or `null` when nothing is ticked. */
+  selectedProvider: string | null;
+  /** The selected row's model id, or `null`. */
+  selectedModel: string | null;
+  /**
+   * The new-session card's "ready to use" sentence as rendered, for asserting that BOTH the
+   * provider's name and its model were interpolated (i18next keeps an unsupplied variable
+   * verbatim, so a template reaches the reader rather than an empty word).
+   */
+  readyPrompt: ScenarioReadyPromptReading;
   /**
    * The `/cost` modal's cache accounting, or an absent reading when the panel is not mounted.
    * Read from the `data-cost-*` declarations the panel draws.
@@ -528,49 +552,6 @@ function readCockpitReading(): ScenarioCockpitReading {
   };
 }
 
-/** The reading returned when the pulse popover is closed: every field is honestly absent. */
-const EMPTY_QUAY_PULSE_READING: ScenarioQuayPulseReading = {
-  open: false,
-  transcript: null,
-  taskIds: [],
-  goalIds: [],
-};
-
-/**
- * Reads the title-bar Loop pulse popover's mention list from the DOM it draws.
- *
- * A closed popover answers the empty reading rather than throwing — that is what lets one
- * scenario step assert it closed after a session switch, the same way the cockpit reading does.
- */
-function readQuayPulseReading(): ScenarioQuayPulseReading {
-  if (typeof document === 'undefined') {
-    return { ...EMPTY_QUAY_PULSE_READING, taskIds: [], goalIds: [] };
-  }
-  const popover = document.querySelector('[data-testid="quay-pulse-popover"]');
-  if (!(popover instanceof HTMLElement)) {
-    return { ...EMPTY_QUAY_PULSE_READING, taskIds: [], goalIds: [] };
-  }
-  const has = (testId: string): boolean =>
-    popover.querySelector(`[data-testid="${testId}"]`) !== null;
-  const transcript = has('quay-pulse-transcript-error')
-    ? 'unreadable'
-    : has('quay-pulse-list-error')
-      ? 'error'
-      : has('quay-pulse-loading')
-        ? 'loading'
-        : 'ok';
-  const ids = (attribute: string, testId: string): string[] =>
-    [...popover.querySelectorAll(`[data-testid="${testId}"]`)]
-      .map((node) => node.getAttribute(attribute))
-      .filter((value): value is string => typeof value === 'string' && value !== '');
-  return {
-    open: true,
-    transcript,
-    taskIds: ids('data-task-id', 'quay-pulse-task-row'),
-    goalIds: ids('data-goal-id', 'quay-pulse-goal-row'),
-  };
-}
-
 /** Builds one page-bound surface with its own focus/tray/zoom state. */
 function createScenarioSurface(): ScenarioSurface {
   let focus: QuayObjectUri | null = null;
@@ -601,8 +582,11 @@ function createScenarioSurface(): ScenarioSurface {
       cockpit: readCockpitReading(),
       settings: readSettingsReading(),
       codexProviders: readCodexProvidersReading(),
+      agyProfiles: readAgyProfilesReading(),
       chat: readChatReading(),
       ...readComposerReading(),
+      ...readProviderPickerReading(),
+      readyPrompt: readReadyPromptReading(),
       costPanel: readCostPanelReading(),
       activeView: activeViewUri,
       views: [...registeredViews.keys()],
@@ -657,6 +641,8 @@ function createScenarioSurface(): ScenarioSurface {
 
   /** The presses a drive step left for `settle` — at most the one card step just driven. */
   let pendingCardAction: CardContinuation | null = null;
+  /** The provider-picker step a drive left for `settle` — the dialog and row press are async. */
+  let pendingProviderPicker: ProviderPickerPending | null = null;
 
   /**
    * Completes the step a drive just started.
@@ -669,9 +655,13 @@ function createScenarioSurface(): ScenarioSurface {
   const settle = async (): Promise<void> => {
     const continuation = pendingCardAction;
     pendingCardAction = null;
+    const picker = pendingProviderPicker;
+    pendingProviderPicker = null;
     await settleCardStep(continuation);
+    await settleProviderPickerStep(picker);
     await settleSettingsStep();
     await settleCodexProvidersStep();
+    await settleAgyProfilesStep();
   };
 
   const drive = (step: ScenarioDriveStep): ScenarioReading => {
@@ -730,11 +720,29 @@ function createScenarioSurface(): ScenarioSurface {
     } else if (isCodexProviderStep(step)) {
       // The Codex provider registry and its model editor own their own verbs (sibling slice).
       action = dispatchCodexProviderStep(step);
+    } else if (isAgyProfileStep(step)) {
+      // agy's named service profiles own their own verbs (sibling slice).
+      action = dispatchAgyProfileStep(step);
     } else if ('chat.edit' in step) {
       action = 'chat.edit';
       // The press itself is the product's `onEditMessage`; the composer value the step's
       // expectation reads is the state that handler wrote, once `settle` crosses its commit.
       startEditingMessage(step['chat.edit']);
+    } else if ('providerPicker.open' in step) {
+      action = 'providerPicker.open';
+      // The press opens the picker; the dialog mounts in a portal a commit later, so `settle`
+      // waits for the group headings rather than reading a dialog that is not drawn yet.
+      openProviderPicker();
+      pendingProviderPicker = { action: 'open' };
+    } else if ('providerPicker.select' in step) {
+      action = 'providerPicker.select';
+      // The press is performed in `settle`, where the target row can be awaited (the catalog may
+      // still be arriving and a collapsed group has to be opened first).
+      pendingProviderPicker = {
+        action: 'select',
+        provider: step['providerPicker.select'].provider,
+        model: step['providerPicker.select'].model,
+      };
     } else if (isComposerStep(step)) {
       action = driveComposerStep(step);
     }

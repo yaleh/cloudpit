@@ -311,9 +311,55 @@ describe('locale key sets', () => {
   // `input.suggestions.suggestFailed` key (task
   // gap-reply-suggestions-composer-failure-silent-degrade): the pin still catches
   // any later accidental add.
-  const EN_KEY_SET_DIGEST = 'e3c05644ce275a49bc9e6dec9581b2c8f0ce4e60d45ff7d57f814db0dc3ab358';
-  const ZH_KEY_SET_DIGEST = 'ee123de7cdc00094ef8aa56f2dd692038a9d3f7d216ece19fea7cc3c324192e4';
-
+  // Re-measured again on 2026-12-08 when the agy (Antigravity) provider
+  // registered its `messageTypes.agy` label in every locale (task
+  // agy-provider-m1-read-facets); the pin still catches any later accidental add.
+  // Re-measured again on 2026-12-09 when the agy composer cross-profile rebind
+  // added the `composer.serviceProfileRebind` block to every locale (task
+  // gap-agy-composer-service-profile-rebind); the pin still catches any later
+  // accidental add.
+  // Re-measured again on 2026-12-09 when the composer model-selection gate and
+  // failed-send row added their keys to every locale (task
+  // gap-composer-model-selection-send-race-and-error-visibility).
+  // Re-measured again on 2026-12-09 when the resident send-address copy strings
+  // were added to English and Simplified Chinese (task gap-agy-resident-address-copy).
+  // Re-measured again on 2026-12-10 when the input-outline readiness lifecycle
+  // added the `inputOutline.loading/error/retry/indexing/pending` block to every
+  // locale (task gap-input-outline-readiness-address-lifecycle).
+  // Re-measured again on 2026-12-10 when the codebuddy provider registered its
+  // `messageTypes.codebuddy`, permission-mode labels and ready prompt in every
+  // locale (task codebuddy-provider-m4-frontend-capabilities).
+  // Re-measured again on 2026-12-10 when the dsh provider registered its
+  // `messageTypes.dsh` and ready prompt in every locale (task
+  // dsh-provider-m3-frontend-capabilities).
+  // Re-measured again on 2026-12-12 when the no-rewind fallback added
+  // `message.editAsNew` and the `composer.editAsNew` block to English and both
+  // Chinese locales (task chat-edit-as-new-fallback).
+  // Re-measured again on 2026-12-12 when the agy permission-bypass task added
+  // the provider-specific `agy.modes.*` / `agy.descriptions.*` block to all 12
+  // locales (task agy-permission-bypass-session-grant): the composer's
+  // permission menu now prefers the provider's own copy, and the exact key set
+  // is still pinned here so a later accidental add reds this criterion.
+  // Re-measured again on 2026-12-12 when the unified session-address surface added
+  // the shared `resident.statusBar.address*` copy/unavailable strings and the
+  // `resident.diagnostics.*` identifiers block to every locale (task
+  // gap-unified-session-address-surface); the pin still catches any later
+  // accidental add.
+  // Re-measured again on 2026-12-12 when the older-history bar replaced the
+  // legacy last-N / scroll-to-load copy with `showEarlier` / `showAll` in every
+  // locale (task gap-older-history-bar-unification); the pin still catches any
+  // later accidental add.
+  // Re-measured again on 2026-12-12 for develop commit 21dfd2e31 (fix(i18n):
+  // stop the ready sentence leaking {{provider}}), which collapsed the
+  // `providerSelection.readyPrompt` provider map into one leaf template in all
+  // 12 locales; that commit pinned the token contract but did not re-measure
+  // this key-set digest, so develop itself redded here. The value changes only
+  // because the map's eight sub-keys became one leaf — no new block was added.
+  // These two changes were merged on the older-history branch, so the digests
+  // below are re-measured against the merged locale files (the union of both
+  // key-set changes), not either side's pre-merge reading.
+  const EN_KEY_SET_DIGEST = '4887a54c1ffebc121632cd3e21b3269707124d12aec1e82d9b47b16139118934';
+  const ZH_KEY_SET_DIGEST = 'd61e59f2d6dd83c8e9196ff80ac86135ef8697b1f9f825a566691e9a9bb17b66';
   it('keeps the en and zh-CN key sets unchanged', () => {
     assert.equal(digestOf(enChat), EN_KEY_SET_DIGEST, 'en key set unchanged');
     assert.equal(digestOf(zhChat), ZH_KEY_SET_DIGEST, 'zh-CN key set unchanged');

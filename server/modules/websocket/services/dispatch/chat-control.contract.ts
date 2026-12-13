@@ -166,16 +166,15 @@ export type SessionAccessCheck = (
  * without a check while its sibling has one, which is exactly what happened to
  * `chat.cancel-queued`.
  *
- * A session row carries no owner column, so "belongs to this user" cannot be
- * read off the row. The app authenticates at the websocket upgrade, so access is
- * granted to an authenticated request (a user id was read off the upgrade) and
- * refused otherwise; an unauthenticated socket gets `forbidden` and no driver is
- * called. `session` is taken as a parameter so the shape of the check does not
- * change when the row grows an owner: only this function has to move.
+ * Non-DSH shared-artifact sessions retain the historical authenticated-user access
+ * rule. DSH rows carry an owner id and are visible only to that owner; a legacy DSH
+ * row without attribution is deliberately inaccessible through this user-scoped path.
  */
 export function assertSessionAccess(
   userId: string | number | null,
-  _session: ReturnType<typeof sessionsDb.getSessionById>,
+  session: ReturnType<typeof sessionsDb.getSessionById>,
 ): boolean {
-  return userId !== null && userId !== undefined && `${userId}`.trim().length > 0;
+  if (userId === null || userId === undefined || `${userId}`.trim().length === 0 || !session) return false;
+  if (session.provider !== 'dsh') return true;
+  return typeof session.user_id === 'number' && String(session.user_id) === String(userId);
 }

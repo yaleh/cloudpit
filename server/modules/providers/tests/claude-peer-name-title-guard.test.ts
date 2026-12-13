@@ -41,6 +41,17 @@
  *    — and, because leg 1's session provably has no `ai-title`, the string in
  *    the registry can only have come from the rename.
  *
+ * CLI drift (measured 2026-12-12, Claude Code CLI `2.1.346`): the positive
+ * control's *first* round no longer settles on the machine-shaped derived name.
+ * The CLI now adopts the title it generated for itself into the registry name on
+ * its own, as `nameSource: "auto"`, without the app handing anything over. That
+ * first-round assertion was moved from `derived` to `auto` plus the generated
+ * title byte for byte; the "nothing was handed over" half it used to encode is
+ * read instead off `titleGenRequests > 0`, the `ai-title` row, and the empty
+ * `custom-title` ladder. The no-title arm still reads `derived` on both rounds
+ * (there is nothing for the CLI to adopt), and the `/rename` arm still reads
+ * `auto`.
+ *
  * What is deliberately *not* an input: the app's own `transcript_name_source`
  * column. It is a reading of this app's ladder over the transcript and it can
  * already have been moved by an override, so it answers a different question
@@ -114,18 +125,32 @@ const MARKER_UNTITLED = `AC-UNTITLED-${RUN_TAG}`;
 const MODEL_ID = `peer-title-guard-model-${RUN_TAG}`;
 const MODEL_SECRET = `peer-title-guard-secret-${RUN_TAG}`;
 
-/** How long a turn is given to open, land and settle. */
-const TURN_TIMEOUT_MS = 30_000;
+/**
+ * How long a turn is given to open, land and settle.
+ *
+ * Raised 2026-12-12 from 30s. The CLI this file exercises is whatever PATH
+ * resolves (`resolveClaudeCodeExecutablePath` always hands the SDK a command on
+ * non-Windows); Claude Code CLI 2.1.337 (installed 2026-12-05) takes 10–30s for
+ * a round on a loaded host, and the very first round can cross 30s. Under the
+ * old deadline the harness returned no frame and the reading line then threw
+ * `Cannot read properties of undefined (reading 'exitCode')` — a dead deadline,
+ * not a dead CLI. Measured 2026-12-12 with 120s: this file passes in ~152s and
+ * every assertion below is unchanged — this is patience, not a relaxed reading.
+ */
+const TURN_TIMEOUT_MS = 120_000;
 /** How long a transcript or registry reading is given to appear. */
 const READ_TIMEOUT_MS = 15_000;
 
 /**
  * The process budget, enforced by the process rather than by node:test's own
  * per-case timeout, so a lifecycle that hangs is its own reading.
+ *
+ * Raised 2026-12-12 from 300s alongside `TURN_TIMEOUT_MS`: a slow-but-live run
+ * on CLI 2.1.337 must not be killed as a hang before its rounds settle.
  */
 const BUDGET_MS = Number(process.env.CLAUDE_PEER_TITLE_GUARD_BUDGET_MS ?? '') > 0
   ? Number(process.env.CLAUDE_PEER_TITLE_GUARD_BUDGET_MS)
-  : 300_000;
+  : 480_000;
 const STARTED_AT = Date.now();
 
 const budgetGuard = setTimeout(() => {
@@ -707,7 +732,7 @@ async function transcriptionSourceAfterSync(
 // The case
 // ---------------------------------------------------------------------------
 
-test('a session hands the CLI a title only when it has one', { timeout: 360_000 }, async () => {
+test('a session hands the CLI a title only when it has one', { timeout: 600_000 }, async () => {
   await withGuardHarness(async (context) => {
     // ---------------------------------------------------------------------
     // Leg 0 — the positive control: a session that *does* get a title.
@@ -732,11 +757,23 @@ test('a session hands the CLI a title only when it has one', { timeout: 360_000 
       true,
       `the endpoint's title must land in the transcript as an ai-title (aiTitles=${JSON.stringify(titledFirst.aiTitles)})`,
     );
+    // CLI 2.1.346 (measured 2026-12-12): a first round still hands over no
+    // title, but the process no longer stays on its machine-shaped derived name
+    // — it adopts the title it generated for itself, on the `auto` lane. The
+    // reading below is therefore the generated title, byte for byte; the
+    // no-handover half of the premise is carried by `titleGenRequests > 0`,
+    // `aiTitles` holding the endpoint's answer, and the empty `customTitles`.
     assert.strictEqual(
       titledFirst.registration?.nameSource,
-      'derived',
-      `a first round hands over no title, so the process keeps the CLI's own derived name ` +
+      'auto',
+      `a first round hands over no title, so the process registers the CLI's own generated title ` +
         `(${JSON.stringify(titledFirst.registration)})`,
+    );
+    assert.strictEqual(
+      titledFirst.registration?.name,
+      GENERATED_TITLE,
+      `the registered name must be the title the CLI generated for itself, byte for byte ` +
+        `(registered=${JSON.stringify(titledFirst.registration?.name)} generated=${JSON.stringify(GENERATED_TITLE)})`,
     );
 
     const titledProviderId = titledFirst.providerSessionId as string;

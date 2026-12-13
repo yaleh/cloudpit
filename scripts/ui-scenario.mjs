@@ -16,6 +16,9 @@
  *     how one scenario switches between two sessions. The vocabulary is explicit and closed:
  *       `quay-panel` — a project's Quay view (sidebar project → session → Quay tab);
  *       `session`    — one session's workspace (the sidebar project → session rows);
+ *       `new-session` — the new-session state: a project selected but no session open, so the
+ *                      transcript draws `ProviderSelectionEmptyState` (the provider/model card
+ *                      and its picker). Reached by the project row a person clicks;
  *       `cockpit`    — the cockpit stage, entered through the same mode switch a person uses, so
  *                      the return path a later `session` step lands on is the product's own;
  *       `cockpit-cards` — the cockpit's cards view: the same mode-switch entry, then the stage's
@@ -27,6 +30,9 @@
  *                      registry with the bound model library and the user-profile import
  *                      panel; waits until BOTH the registry's and the import panel's own
  *                      statuses settle (`ready`/`failed`).
+ *       `settings-agents-agy` — Settings → Agents → Antigravity → Models: the named service
+ *                      profile panel; waits until the panel's own status has left `loading`, so
+ *                      the first step reads a drawn list rather than a spinner.
  *       `quay-pulse` — the title-bar Loop pulse popover of the session the page is already on;
  *                      the opener presses the trigger and waits for the mention list to settle,
  *                      because that list arrives over the network after the popover mounts.
@@ -38,8 +44,12 @@
  *     continuity scenario is a real browser reload, not a re-navigation through the sidebar.
  *     With `waitForChat: true` it also waits until the reloaded page has drawn non-empty
  *     transcript rows, because a session route fetches its history after the surface mounts.
- *     `waitForCards: true` does the same for the cockpit cards view's visible set.
+ *     `waitForCards: true` does the same for the cockpit cards view's visible set. The same
+ *     `waitForChat: true` on an `open: 'session'` step waits for that route's first history
+ *     fetch, so the first reading is a drawn conversation rather than a mounted empty one.
  *   · `drive`: one {@link ScenarioDriveStep} for `window.__cloudpitScenario.drive`.
+ *   · `residentAddress`: `read` or `copy`, a browser step that reads the resident address from the
+ *     real panel and host binding; `copy` clicks the product control and reads the clipboard.
  *   · `waitFor`: a page-state wait, readable when the state is produced by an async answer that
  *     a synchronous `drive` cannot observe. Currently `draftRewrite:<chip|loading|candidate|error>`.
  *     `timeoutMs` bounds it (default the boot budget).
@@ -60,7 +70,7 @@
  *
  * USAGE.
  *   node scripts/ui-scenario.mjs <scenario.json> --base-url http://127.0.0.1:5173 \
- *     --auth-token <token> --project <workspace-name> --session <session-name> [--out <dir>]
+ *     --auth-token <token> --project <workspace-name> [--session <session-name>] [--out <dir>]
  *     [--viewport 1280x800] [--mock-gateway <responses.json>] [--debug-log-file <path>]
  *
  * `--mock-gateway` installs a LOCAL route for `POST /api/reply-suggestions/draft-rewrite` and
@@ -74,6 +84,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { chromium } from 'playwright';
 
@@ -95,6 +106,7 @@ const PANEL_TIMEOUT_MS = 30_000;
  *   waitForChat?: boolean,
  *   waitForCards?: boolean,
  *   drive?: Record<string, unknown>,
+ *   residentAddress?: 'read' | 'copy' | 'diagnostics' | 'sidebar-copy',
  *   waitFor?: string,
  *   timeoutMs?: number,
  *   debugLog?: { set?: boolean, rewrite?: string, sessionId?: string },
@@ -131,7 +143,7 @@ function usage(message) {
   process.stderr.write(`ui-scenario: ${message}\n`);
   process.stderr.write(
     'usage: node scripts/ui-scenario.mjs <scenario.json> --base-url <url> --auth-token <token>'
-    + ' --project <name> --session <name> [--out <dir>]\n',
+    + ' --project <name> [--session <name>] [--out <dir>] [--skip-project-sync 1]\n',
   );
   return EXIT_UNUSABLE;
 }
@@ -178,6 +190,7 @@ function readScenario(file) {
 function stepAction(step) {
   if (typeof step.open === 'string') return `open:${step.open}`;
   if (step.reload === true) return 'reload';
+  if (step.residentAddress !== undefined) return `resident-address:${step.residentAddress}`;
   if (step.debugLog !== undefined) {
     if (step.debugLog.set !== undefined) return `debugLog:set:${String(step.debugLog.set)}`;
     return 'debugLog:rewrite';
@@ -249,7 +262,7 @@ function sameJson(a, b) {
  * @param {{ debugLogLines?: number | null, chatMessageCount?: number | null }} [previous]
  * @returns {string[]} one sentence per failed assertion (empty when every one held)
  */
-function expectationFailures(expect, reading, previous = {}) {
+export function expectationFailures(expect, reading, previous = {}) {
   const previousDebugLogLines = typeof previous.debugLogLines === 'number' ? previous.debugLogLines : null;
   const previousChatMessageCount = typeof previous.chatMessageCount === 'number' ? previous.chatMessageCount : null;
   /** @type {string[]} */
@@ -747,6 +760,146 @@ function expectationFailures(expect, reading, previous = {}) {
         if (actual !== expected) fail(key, expected, actual);
         break;
       }
+      case 'agyProfilesOpen': {
+        const actual = reading.agyProfiles?.open === true;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'agyProfilesStatus': {
+        const actual = reading.agyProfiles?.status ?? null;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'agyProfilesError': {
+        const actual = reading.agyProfiles?.error ?? null;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'agyProfilesEmpty': {
+        const actual = reading.agyProfiles?.empty ?? null;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'agyProfileIds': {
+        // The editable cards' ids IN DRAW ORDER: a row that silently disappears is observable.
+        const actual = Array.isArray(reading.agyProfiles?.rows)
+          ? reading.agyProfiles.rows.map((/** @type {any} */ row) => row.id)
+          : null;
+        if (!Array.isArray(expected) || !sameJson(actual, expected)) fail(key, expected, actual);
+        break;
+      }
+      case 'agyProfileAuth': {
+        // Per row, the auth badge: a gateway route and the migrated legacy one are never conflated.
+        const actual = Array.isArray(reading.agyProfiles?.rows)
+          ? reading.agyProfiles.rows.map((/** @type {any} */ row) => row.auth)
+          : null;
+        if (!Array.isArray(expected) || !sameJson(actual, expected)) fail(key, expected, actual);
+        break;
+      }
+      case 'agyProfileStates': {
+        const actual = Array.isArray(reading.agyProfiles?.rows)
+          ? reading.agyProfiles.rows.map((/** @type {any} */ row) => row.state)
+          : null;
+        if (!Array.isArray(expected) || !sameJson(actual, expected)) fail(key, expected, actual);
+        break;
+      }
+      case 'agyProfileSecretSet': {
+        // Per row, whether a secret is stored — never the secret itself.
+        const actual = Array.isArray(reading.agyProfiles?.rows)
+          ? reading.agyProfiles.rows.map((/** @type {any} */ row) => row.secretSet)
+          : null;
+        if (!Array.isArray(expected) || !sameJson(actual, expected)) fail(key, expected, actual);
+        break;
+      }
+      case 'agyProfilesOfficialAuth': {
+        const actual = reading.agyProfiles?.official?.auth ?? null;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'agyProfilesPathIncludes': {
+        const actual = reading.agyProfiles?.path ?? null;
+        if (actual === null || !actual.includes(String(expected))) fail(key, expected, actual);
+        break;
+      }
+      case 'providerGroupsIncludes': {
+        // The new-session picker's group list must contain the named assistant. A page whose
+        // picker never opened answers `[]`, so "the group is visible" cannot pass on absence.
+        const groups = Array.isArray(reading.providerGroups) ? reading.providerGroups : null;
+        const actual = groups === null ? null : groups.includes(String(expected));
+        if (actual !== true) fail(key, expected, groups);
+        break;
+      }
+      case 'providerGroupModelIncludes': {
+        // `{ provider, model }`: the named group's drawn model ids must contain the model. The
+        // reading is the picker's own rows, so an empty catalog cannot satisfy it.
+        const wanted = /** @type {any} */ (expected);
+        const provider = wanted?.provider;
+        const model = wanted?.model;
+        if (typeof provider !== 'string' || typeof model !== 'string') {
+          failures.push(`${key}: expected { provider, model }`);
+          break;
+        }
+        const models = reading.providerGroupModels?.[provider];
+        const actual = Array.isArray(models) ? models : null;
+        if (actual === null || !actual.includes(model)) fail(key, expected, actual);
+        break;
+      }
+      case 'providerGroupModelCountAtLeast': {
+        // `{ provider, count }`: the group's offers.length reading, asserted as a lower bound so
+        // the scenario proves the catalog supplied REAL rows without pinning a runtime catalog
+        // size (a recorded catalog may carry more than the measured default).
+        const wanted = /** @type {any} */ (expected);
+        const provider = wanted?.provider;
+        const count = wanted?.count;
+        if (typeof provider !== 'string' || typeof count !== 'number') {
+          failures.push(`${key}: expected { provider, count }`);
+          break;
+        }
+        const models = reading.providerGroupModels?.[provider];
+        const actual = Array.isArray(models) ? models.length : null;
+        if (actual === null || actual < count) fail(key, expected, actual);
+        break;
+      }
+      case 'selectedProviderIs': {
+        // The ticked row's group provider; `null` (nothing ticked / picker closed) is a real
+        // reading, not "skip".
+        const actual = reading.selectedProvider ?? null;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'selectedModelIs': {
+        const actual = reading.selectedModel ?? null;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'readyPromptPresent': {
+        // `false` is a real assertion (the card is not drawn); the reading never fabricates it.
+        const actual = reading.readyPrompt?.present ?? null;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'readyPromptIncludes': {
+        // Phrases the rendered sentence must contain. The reading is the sentence a person reads,
+        // so "the provider's name is in it" fails when the template's variable went unsupplied —
+        // which is the defect this key exists for.
+        const rendered = reading.readyPrompt?.text;
+        const phrases = Array.isArray(expected) ? expected.map(String) : null;
+        const actual = typeof rendered === 'string' ? rendered : null;
+        if (phrases === null) {
+          failures.push(`${key}: expected a list of phrases`);
+        } else if (actual === null || !phrases.every((phrase) => actual.includes(phrase))) {
+          fail(key, expected, actual);
+        }
+        break;
+      }
+      case 'readyPromptLeavesNoPlaceholder': {
+        // i18next is configured with `escapeValue: false`, so an unsupplied `{{variable}}` reaches
+        // the reader verbatim. `true` asserts the rendered sentence carries none.
+        const rendered = reading.readyPrompt?.text;
+        const actual = typeof rendered === 'string' ? !/\{\{/.test(rendered) : null;
+        if (actual !== expected) fail(key, expected, rendered ?? null);
+        break;
+      }
       case 'cockpitCardDismissNoticeOk': {
         // The last dismiss answer's outcome, read from the list-level line that outlives the card.
         // `null` (no dismiss attempted yet) is a real reading, not "skip".
@@ -828,6 +981,83 @@ function expectationFailures(expect, reading, previous = {}) {
       case 'sidebarMounted': {
         const actual = reading.sidebar?.mounted === true;
         if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'residentAddressPresent': {
+        const actual = typeof reading.residentAddress?.displayed === 'string'
+          && reading.residentAddress.displayed.trim() !== '';
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'residentAddressMatchesBinding': {
+        const actual = reading.residentAddress?.matchesBinding === true;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'residentClipboardMatchesAddress': {
+        const address = reading.residentAddress?.displayed;
+        const clipboard = reading.residentAddress?.clipboard;
+        const actual = typeof address === 'string' && typeof clipboard === 'string'
+          && clipboard === address;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'residentCopyLabelIncludes': {
+        const actual = typeof reading.residentAddress?.copyLabel === 'string'
+          ? reading.residentAddress.copyLabel
+          : null;
+        if (actual === null || !actual.includes(String(expected))) fail(key, expected, actual);
+        break;
+      }
+      case 'residentCopyLabelIsUnified': {
+        // The main action names the ADDRESS, not a provider or a native verb. Read the
+        // rendered label so a reintroduced "Copy Codex session ID" reds.
+        const label = reading.residentAddress?.copyLabel;
+        const actual = typeof label === 'string'
+          && !/session\s*id|send_message|\b(agy|claude|codex|antigravity)\b/i.test(label);
+        if (actual !== expected) fail(key, expected, label ?? null);
+        break;
+      }
+      case 'residentDiagnosticKeysPresent': {
+        const diagnostics = reading.residentAddress?.diagnostics;
+        const required = [
+          'app-session-id',
+          'provider-session-id',
+          'address-value',
+          'address-kind',
+          'address-lifetime',
+          'host-id',
+          'host-pid',
+        ];
+        const actual = diagnostics !== null
+          && typeof diagnostics === 'object'
+          && required.every((name) => typeof diagnostics[name] === 'string' && diagnostics[name] !== '');
+        if (actual !== expected) fail(key, expected, { expectedKeys: required, diagnostics: diagnostics ?? null });
+        break;
+      }
+      case 'residentDiagnosticsMatchBinding': {
+        const diagnostics = reading.residentAddress?.diagnostics;
+        const binding = reading.residentAddress?.bindingAddress;
+        const expectedValue = binding ?? reading.residentAddress?.displayed ?? null;
+        const actual = diagnostics !== null
+          && typeof diagnostics === 'object'
+          && diagnostics['app-session-id'] === reading.residentAddress?.appSessionId
+          && diagnostics['provider-session-id'] === reading.residentAddress?.providerSessionId
+          && diagnostics['address-value'] === expectedValue;
+        if (actual !== expected) fail(key, expected, diagnostics ?? null);
+        break;
+      }
+      case 'sidebarClipboardMatchesAddress': {
+        const displayed = reading.residentAddress?.displayed;
+        const clipboard = reading.residentAddress?.sidebarClipboard;
+        const actual = typeof displayed === 'string' && typeof clipboard === 'string' && displayed === clipboard;
+        if (actual !== expected) fail(key, expected, { displayed, sidebarClipboard: clipboard ?? null });
+        break;
+      }
+      case 'sidebarCopyLabelIsUnified': {
+        const label = reading.residentAddress?.sidebarCopyLabel;
+        const actual = typeof label === 'string' && !/session\s*id|send_message/i.test(label);
+        if (actual !== expected) fail(key, expected, label ?? null);
         break;
       }
       case 'sidebarRowCount': {
@@ -1223,6 +1453,35 @@ async function openSession(page, target, authToken) {
 }
 
 /**
+ * Opens the new-session state: a project selected, no session open, so the transcript area draws
+ * `ProviderSelectionEmptyState` (the provider/model card and its picker).
+ *
+ * WHY THE PROJECT ROW AND NOT A DEEP LINK. Selecting a project (and not one of its sessions) is
+ * the product's own path to this state: `handleProjectSelect` sets the project, clears the
+ * selected session and navigates to `/`, exactly as a person's click does. The empty state is not
+ * a separate route a `page.goto` could reach without also clearing the remembered session.
+ *
+ * The card the empty state draws is the stable landmark the opener waits for, so the first
+ * scenario step never reads a page that is still the project list or a restored session.
+ *
+ * @param {import('playwright').Page} page
+ * @param {{ project: string, session: string }} target
+ */
+async function openNewSession(page, target) {
+  await page.goto('/');
+  await waitForSurface(page);
+  const projectRow = await waitForClickTarget(page, target.project, 10_000);
+  if (projectRow !== null) {
+    await projectRow.click();
+  }
+  await page.locator('[data-testid="provider-selection-card"]').first().waitFor({
+    state: 'visible',
+    timeout: BOOT_TIMEOUT_MS,
+  });
+  await waitForSurface(page);
+}
+
+/**
  * Opens the cockpit stage through the same mode switch a person uses.
  *
  * WHY THE SWITCH AND NOT A DIRECT NAVIGATION: the switch is what records the pre-cockpit route in
@@ -1401,6 +1660,54 @@ async function openSettingsAgentsCodex(page) {
 }
 
 /**
+ * Opens Settings → Agents → Antigravity → Models: agy's named service profiles.
+ *
+ * The dialog has no route of its own, so the opener presses the same four controls a person does:
+ * the sidebar's Settings button, the Agents tab, the Antigravity agent pill, and the Models
+ * category tab. It then waits for the panel's own published status to leave `loading`, because
+ * the reading arrives over the network and a scenario's first `expect` must not catch it in
+ * `loading`.
+ *
+ * WHY IT WAITS ON THE PATH, NOT ON THE STATUS. The panel's initial status is `idle` — the load
+ * effect sets `loading` a moment later — so a status-only wait passes on the frame BEFORE the
+ * request even starts, and the first `expect` reads an empty panel. The settings path is written
+ * only once a reading has arrived (or an error kind once it failed), so waiting for one of those
+ * is waiting for the answer rather than for the absence of a spinner.
+ *
+ * @param {import('playwright').Page} page
+ */
+async function openSettingsAgentsAgy(page) {
+  if (!page.url().startsWith('http')) {
+    await page.goto('/');
+  }
+  await waitForSurface(page);
+  const opener = page.locator('[data-testid="open-settings"]:visible').first();
+  await opener.waitFor({ state: 'visible', timeout: BOOT_TIMEOUT_MS });
+  await opener.click();
+  const tab = page.locator('[data-settings-tab="agents"]:visible').first();
+  await tab.waitFor({ state: 'visible', timeout: BOOT_TIMEOUT_MS });
+  await tab.click();
+  const agent = page.locator('[data-settings-agent="agy"]:visible').first();
+  await agent.waitFor({ state: 'visible', timeout: BOOT_TIMEOUT_MS });
+  await agent.click();
+  const category = page.locator('[data-settings-category="models"]:visible').first();
+  await category.waitFor({ state: 'visible', timeout: BOOT_TIMEOUT_MS });
+  await category.click();
+  await page.waitForFunction(
+    () => {
+      const root = /** @type {any} */ (globalThis).document.querySelector('[data-agy-profiles]');
+      if (root === null) return false;
+      const path = root.getAttribute('data-agy-profiles-path');
+      const error = root.getAttribute('data-agy-profiles-error');
+      return (typeof path === 'string' && path !== '')
+        || (typeof error === 'string' && error !== '');
+    },
+    undefined,
+    { timeout: PANEL_TIMEOUT_MS },
+  );
+}
+
+/**
  * Opens the title-bar Loop pulse popover for the session already on screen.
  *
  * The popover is the product's own dashboard entry (the header trigger), and its mention list is
@@ -1501,6 +1808,7 @@ async function openCostPanel(page, target, authToken) {
  *   scenarioFile: string,
  *   viewport?: { width: number, height: number },
  *   mock?: { responses: unknown[] } | null,
+ *   skipProjectSync?: boolean,
  *   debugLogFile?: string,
  * }} options
  * @returns {Promise<{ report: any, ok: boolean }>}
@@ -1511,6 +1819,7 @@ async function runScenario(browser, scenario, options) {
     baseURL: options.baseUrl,
     viewport: options.viewport ?? { width: 1280, height: 800 },
   });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: options.baseUrl });
   await context.addInitScript(
     ({ token }) => {
       // The runtime lock: `localStorage['ui-scenario']='on'` is the operator-visible half of the
@@ -1526,6 +1835,19 @@ async function runScenario(browser, scenario, options) {
   );
 
   const page = await context.newPage();
+  if (options.skipProjectSync === true) {
+    // A locally-injected reading, like `--mock-gateway`: the projects listing is asked to skip its
+    // provider-session synchronization, which on a large copied database scans every provider store
+    // before answering. The project/session rows themselves are still the server's; only the
+    // pre-read sync is skipped, so an address scenario does not wait minutes for an unrelated scan.
+    await page.route('**/api/projects**', async (route) => {
+      const url = new URL(route.request().url());
+      if (!url.searchParams.has('skipSynchronization')) {
+        url.searchParams.set('skipSynchronization', '1');
+      }
+      await route.continue({ url: url.toString() });
+    });
+  }
   /** How many draft-rewrite POSTs the local mock gateway has answered for this run. */
   const gatewayCounter = { count: 0 };
   if (options.mock !== null && options.mock !== undefined) {
@@ -1627,6 +1949,30 @@ async function runScenario(browser, scenario, options) {
     batch = [];
   };
 
+  /**
+   * Waits until the session route has drawn at least one transcript row.
+   *
+   * A session route (and a reload of one) fetches its history after the surface mounts, so a
+   * reading taken immediately after the route changes catches the empty conversation. Waiting
+   * for one drawn row is what separates "the history has not arrived yet" from "the history is
+   * empty" — the two outcomes a continuity scenario exists to tell apart. Used by both the
+   * `reload` leg and an `open: 'session'` opener that sets `waitForChat: true`.
+   *
+   * @param {import('playwright').Page} page
+   */
+  const waitForChatRows = async (page) => {
+    await page.waitForFunction(
+      () => {
+        const surface = /** @type {any} */ (globalThis).__cloudpitScenario;
+        return surface !== undefined
+          && Array.isArray(surface.read().chat?.messages)
+          && surface.read().chat.messages.length > 0;
+      },
+      undefined,
+      { timeout: BOOT_TIMEOUT_MS },
+    );
+  };
+
   /** True once a document of the app is loaded with the surface installed. */
   let appReady = false;
 
@@ -1661,19 +2007,7 @@ async function runScenario(browser, scenario, options) {
             );
           }
           if (step.waitForChat === true) {
-            // A session route loads its history after the surface mounts. Waiting for one drawn
-            // row is what separates "the reload has not fetched yet" from "the reload lost the
-            // conversation" — the two outcomes this leg exists to tell apart.
-            await page.waitForFunction(
-              () => {
-                const surface = /** @type {any} */ (globalThis).__cloudpitScenario;
-                return surface !== undefined
-                  && Array.isArray(surface.read().chat?.messages)
-                  && surface.read().chat.messages.length > 0;
-              },
-              undefined,
-              { timeout: BOOT_TIMEOUT_MS },
-            );
+            await waitForChatRows(page);
           }
           appReady = true;
         } else {
@@ -1686,10 +2020,12 @@ async function runScenario(browser, scenario, options) {
           const openers = {
             'quay-panel': () => openQuayPanel(page, target),
             session: () => openSession(page, target, options.authToken),
+            'new-session': () => openNewSession(page, target),
             cockpit: () => openCockpit(page),
             'cockpit-cards': () => openCockpitCards(page),
             settings: () => openSettingsCockpit(page),
             'settings-agents-codex': () => openSettingsAgentsCodex(page),
+            'settings-agents-agy': () => openSettingsAgentsAgy(page),
             'quay-pulse': () => openQuayPulse(page),
             'cost-panel': () => openCostPanel(page, target, options.authToken),
           };
@@ -1708,6 +2044,12 @@ async function runScenario(browser, scenario, options) {
             continue;
           }
           await execute();
+          // An opener that also sets `waitForChat` waits for the route's own history fetch, the
+          // same way the reload leg does. Without this the first reading of a session step can
+          // land between the mount and the history response.
+          if (step.open !== undefined && step.waitForChat === true) {
+            await waitForChatRows(page);
+          }
           appReady = true;
         }
         const reading = withGatewayReading(await readSurface(page));
@@ -1729,6 +2071,140 @@ async function runScenario(browser, scenario, options) {
         });
         if (typeof reading.debugLogLines === 'number') previousReading.debugLogLines = reading.debugLogLines;
       if (Array.isArray(reading.chat?.messages)) previousReading.chatMessageCount = reading.chat.messages.length;
+        continue;
+      }
+
+      if (step.residentAddress !== undefined) {
+        await flushBatch();
+        let failure = null;
+        let residentAddress = null;
+        try {
+          if (!['read', 'copy', 'diagnostics', 'sidebar-copy'].includes(step.residentAddress)) {
+            throw new Error(`unsupported residentAddress action ${JSON.stringify(step.residentAddress)}`);
+          }
+          const badge = page.locator('[data-resident-badge]').first();
+          await badge.waitFor({ state: 'visible', timeout: BOOT_TIMEOUT_MS });
+          const panel = page.locator('[data-resident-panel]').first();
+          if (!(await panel.isVisible().catch(() => false))) await badge.click();
+          await panel.waitFor({ state: 'visible', timeout: PANEL_TIMEOUT_MS });
+          const address = page.locator('[data-resident-address]').first();
+          await address.waitFor({ state: 'visible', timeout: PANEL_TIMEOUT_MS });
+          const displayed = (await address.innerText()).trim();
+          const token = await page.evaluate(() => localStorage.getItem('auth-token'));
+          const response = await page.request.get('/api/session-hosts', {
+            headers: token ? { authorization: `Bearer ${token}` } : {},
+          });
+          if (!response.ok()) throw new Error(`GET /api/session-hosts answered ${response.status()}`);
+          /** @type {any} */
+          const listing = await response.json();
+          const routeSessionId = new URL(page.url()).pathname.split('/').filter(Boolean).at(-1);
+          const binding = (listing?.data?.hosts ?? [])
+            .flatMap((/** @type {any} */ host) => host.bindings ?? [])
+            .find((/** @type {any} */ candidate) => candidate.appSessionId === routeSessionId);
+          const sessionRow = (listing?.data?.sessions ?? [])
+            .find((/** @type {any} */ candidate) => candidate.appSessionId === routeSessionId);
+          const bindingAddress = binding?.address ?? null;
+          if (step.residentAddress === 'copy') {
+            await page.locator('[data-resident-copy]').click();
+            await page.waitForFunction(
+              () => /** @type {any} */ (globalThis).document
+                .querySelector('[data-resident-copy]')?.textContent?.toLowerCase().includes('copied') === true,
+              undefined,
+              { timeout: PANEL_TIMEOUT_MS },
+            );
+          }
+          let diagnostics = null;
+          if (step.residentAddress === 'diagnostics') {
+            const disclosure = page.locator('[data-resident-diagnostics]').first();
+            await disclosure.waitFor({ state: 'attached', timeout: PANEL_TIMEOUT_MS });
+            if (!(await disclosure.evaluate((node) => /** @type {any} */ (node).open === true))) {
+              await disclosure.locator('summary').first().click();
+            }
+            diagnostics = await page.evaluate(() => {
+              /** @type {Record<string, string>} */
+              const values = {};
+              const doc = /** @type {any} */ (globalThis).document;
+              for (const node of doc.querySelectorAll('[data-diagnostic-value]')) {
+                const key = node.getAttribute('data-diagnostic-value');
+                if (key) values[key] = (node.textContent ?? '').trim();
+              }
+              return values;
+            });
+          }
+          let sidebarClipboard = null;
+          let sidebarCopyLabel = null;
+          if (step.residentAddress === 'sidebar-copy') {
+            // The top popover would overlay the sidebar; close it the way a person would
+            // (the badge is its toggle) before reaching for the row's menu.
+            await badge.click();
+            await panel.waitFor({ state: 'hidden', timeout: PANEL_TIMEOUT_MS });
+            // Scope to THIS session's row: a long project list has many options triggers.
+            const row = page.locator(`[data-session-id="${routeSessionId ?? ''}"]`).first();
+            await row.waitFor({ state: 'attached', timeout: PANEL_TIMEOUT_MS });
+            const options = row.locator('button[aria-label^="Session options for"]').first();
+            await options.scrollIntoViewIfNeeded();
+            await options.click();
+            // Desktop renders an ActionMenu item; the phone sheet renders the same controller
+            // behind this data attribute. Either is the product control, not a second path.
+            const mobile = page.locator('[data-session-address-copy]').first();
+            if (await mobile.isVisible().catch(() => false)) {
+              sidebarCopyLabel = (await mobile.innerText()).trim();
+              await mobile.click();
+            } else {
+              const item = page.getByText(/^(copy address|复制地址)$/i).last();
+              await item.waitFor({ state: 'visible', timeout: PANEL_TIMEOUT_MS });
+              sidebarCopyLabel = (await item.innerText()).trim();
+              await item.click();
+            }
+            await page.waitForTimeout(150);
+            sidebarClipboard = await page.evaluate(
+              () => /** @type {any} */ (globalThis).navigator.clipboard.readText(),
+            );
+          }
+          const clipboard = step.residentAddress === 'copy'
+            ? await page.evaluate(() => /** @type {any} */ (globalThis).navigator.clipboard.readText())
+            : sidebarClipboard;
+          residentAddress = {
+            appSessionId: routeSessionId ?? null,
+            providerSessionId: binding?.providerSessionId ?? sessionRow?.providerSessionId ?? null,
+            bindingAddress: bindingAddress?.value ?? binding?.sendAddress ?? null,
+            displayed,
+            matchesBinding: typeof (bindingAddress?.value ?? binding?.sendAddress) === 'string'
+              && (bindingAddress?.value ?? binding?.sendAddress) === displayed,
+            clipboard,
+            sidebarClipboard,
+            sidebarCopyLabel,
+            copyLabel: step.residentAddress === 'copy' || step.residentAddress === 'sidebar-copy'
+              ? (await page.locator('[data-resident-copy]').innerText().catch(() => '')).trim()
+              : null,
+            diagnostics,
+          };
+        } catch (error) {
+          failure = error instanceof Error ? error.message : String(error);
+        }
+        const reading = {
+          ...withGatewayReading(await readSurface(page)),
+          residentAddress,
+        };
+        let screenshot = null;
+        if (step.checkpoint === true) {
+          const file = path.join(options.outDir, `step-${index + 1}-${stepAction(step).replace(/[:/]/g, '-')}.png`);
+          await page.screenshot({ path: file, fullPage: true });
+          screenshot = file;
+        }
+        const failures = failure === null
+          ? expectationFailures(step.expect ?? {}, reading, previousReading)
+          : [failure, ...expectationFailures(step.expect ?? {}, reading, previousReading)];
+        results.push({
+          index: index + 1,
+          action: stepAction(step),
+          ok: failures.length === 0,
+          failures,
+          checkpoint: step.checkpoint === true,
+          screenshot,
+          reading,
+        });
+        if (Array.isArray(reading.chat?.messages)) previousReading.chatMessageCount = reading.chat.messages.length;
         continue;
       }
 
@@ -1844,6 +2320,9 @@ async function runScenario(browser, scenario, options) {
     description: scenario.description ?? null,
     baseUrl: options.baseUrl,
     viewport: options.viewport ?? { width: 1280, height: 800 },
+    projectSync: options.skipProjectSync === true
+      ? { used: true, note: 'local injection: /api/projects asks skipSynchronization=1; rows are still the server\'s' }
+      : { used: false },
     mockGateway: options.mock === null || options.mock === undefined
       ? { used: false, requests: gatewayCounter.count }
       : {
@@ -1891,8 +2370,12 @@ async function main() {
   const baseUrl = flags['base-url'];
   const authToken = flags['auth-token'];
   const project = flags.project;
-  const session = flags.session;
-  for (const [name, value] of Object.entries({ 'base-url': baseUrl, 'auth-token': authToken, project, session })) {
+  // A scenario that opens the new-session state (or another project-level view) never names a
+  // session, so `--session` is optional. The openers that DO address a session still fail loudly
+  // when it is absent, because an empty target matches no sidebar row.
+  const session = flags.session ?? '';
+  const skipProjectSync = flags['skip-project-sync'] === 'true' || flags['skip-project-sync'] === '1';
+  for (const [name, value] of Object.entries({ 'base-url': baseUrl, 'auth-token': authToken, project })) {
     if (value === undefined || value === '') {
       return usage(`--${name} is required`);
     }
@@ -1946,6 +2429,7 @@ async function main() {
       scenarioFile,
       viewport,
       mock,
+      skipProjectSync,
       ...(flags['debug-log-file'] === undefined
         ? {}
         : { debugLogFile: path.resolve(flags['debug-log-file']) }),
@@ -1965,4 +2449,6 @@ async function main() {
   }
 }
 
-process.exitCode = await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  process.exitCode = await main();
+}

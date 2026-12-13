@@ -12,7 +12,8 @@
  * continuous) on a misconfigured value.
  *
  * WHY THE SEAMS ARE PASSED NOTHING. The rollout switch has one production reader — the pure
- * `resolveVoiceRealtimeMode` — and one production caller, `buildVoiceRealtimeSeams` in `server/index.ts`.
+ * `resolveVoiceRealtimeMode` — and one production caller, `buildVoiceRealtimeSeams` in
+ * `server/voice-realtime-seams-wiring.ts` (extracted from `server/index.ts`).
  * `server/index.ts` cannot be imported by a test (it calls `startServer()` at module scope and would
  * dial the database and the listening socket), so the repo's established reading of it is SOURCE TEXT
  * (`mcp-gateway-wiring.test.ts` does exactly this). This file does both halves, and neither re-declares
@@ -21,8 +22,8 @@
  *   · BEHAVIOUR — `wire()` passes NO `segmentedRelay` seam, so the connection resolves the mode itself
  *     from the environment, exactly as a deployment that set nothing would. The default under test is
  *     therefore the shipped one, not a value the test typed in.
- *   · WIRING — a source-text pin asserts `server/index.ts` calls the same resolver at the assembly
- *     point and hands the answer to the seams, so "the composition root decides" is a checked fact and
+ *   · WIRING — a source-text pin asserts `server/voice-realtime-seams-wiring.ts` calls the same resolver at
+ *     the assembly point and hands the answer to the seams, so "the composition root decides" is a checked fact and
  *     not a convention.
  *
  * WHAT THE FALSE FORM PINS. The last block writes a mutated copy of the shipping proxy BESIDE it
@@ -82,8 +83,8 @@ const SHIPPING_HANDLERS_MODULE = path.resolve(HERE, '../connection/voice-realtim
 const HANDLERS_IMPORT_SPECIFIER = "'./voice-realtime-frame-handlers.js'";
 /** The browser's protocol module: the AC2 client half, loaded as a real module. */
 const BROWSER_PROTOCOL_MODULE = path.resolve(HERE, '../../../../src/modules/chat-voice/voice-realtime/voiceRealtimeProtocol.ts');
-/** The composition root whose wiring AC1 pins as source text. */
-const SERVER_INDEX = path.resolve(HERE, '../../../index.ts');
+/** The composition root's voice seams owner whose wiring AC1 pins as source text. */
+const SEAMS_WIRING = path.resolve(HERE, '../../../voice-realtime-seams-wiring.ts');
 
 /** The prefix every falsify copy carries, so this process's own copies are identifiable. */
 const TEMP_PREFIX = '__criterion-falsify-';
@@ -306,10 +307,10 @@ test('AC1 token: a protocol this proxy does not speak is answered with silence e
   });
 });
 
-test('AC1 wiring: server/index.ts resolves the mode at the assembly point and passes the seam', () => {
-  const source = readFileSync(SERVER_INDEX, 'utf8');
-  // The resolver is imported from the module barrel — not re-implemented in index.ts.
-  assert.match(source, /from '\.\/modules\/voice-realtime\/index\.js'/, 'index.ts must reach the module through its barrel');
+test('AC1 wiring: the voice seams wiring resolves the mode at the assembly point and passes the seam', () => {
+  const source = readFileSync(SEAMS_WIRING, 'utf8');
+  // The resolver is imported from the module barrel — not re-implemented in the wiring file.
+  assert.match(source, /from '\.\/modules\/voice-realtime\/index\.js'/, 'the wiring must reach the module through its barrel');
   assert.match(source, /resolveVoiceRealtimeMode\(process\.env\)/, 'the mode must be resolved from the environment');
   assert.match(
     source,
@@ -320,7 +321,7 @@ test('AC1 wiring: server/index.ts resolves the mode at the assembly point and pa
   // where it would be read once at boot instead of at each connection's assembly.
   const fnStart = source.indexOf('const buildVoiceRealtimeSeams');
   const fnEnd = source.indexOf('function resolveIdleRotateMs');
-  assert.ok(fnStart >= 0 && fnEnd > fnStart, 'the assembly function must be findable in index.ts');
+  assert.ok(fnStart >= 0 && fnEnd > fnStart, 'the assembly function must be findable in the voice seams wiring');
   const body = source.slice(fnStart, fnEnd);
   assert.match(body, /resolveVoiceRealtimeMode\(process\.env\)/, 'the resolution must sit in the seams builder');
   assert.match(body, /segmentedRelay: relayMode\.mode === 'segmented'/, 'the seam must be set in the seams builder');

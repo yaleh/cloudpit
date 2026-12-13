@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Dispatch, Ref, RefObject, SetStateAction } from 'react';
+import type { Dispatch, Ref, RefObject, SetStateAction, TouchEvent as ReactTouchEvent, WheelEvent as ReactWheelEvent } from 'react';
 
 import type { ChatMessage,
   Project,
@@ -9,7 +9,7 @@ import type { ChatMessage,
   ProviderModelActions,
   ProviderModelsDefinition,
   SessionActivity } from '@/shared/types';
-import { RESIDENT_PENDING_MESSAGE_TYPE, UNATTENDED_TURN_MESSAGE_TYPE } from '@/modules/chat-session';
+import { RESIDENT_PENDING_MESSAGE_TYPE, UNATTENDED_TURN_MESSAGE_TYPE, resolveTranscriptScrollDirection, selectOlderHistory } from '@/modules/chat-session';
 import { getIntrinsicMessageKey, messageAnchorId } from '@/modules/chat-transcript';
 import { groupWorkSegments, isWorkSegment } from '@/modules/chat-transcript';
 import { findSearchTargetIndex } from '@/modules/chat-transcript';
@@ -26,7 +26,7 @@ import PendingResidentMessage from '@/modules/chat/transcript/PendingResidentMes
 import ProviderSelectionEmptyState from '@/modules/chat/transcript/ProviderSelectionEmptyState';
 import type { NextTaskBannerComponent } from '@/modules/chat/transcript/ProviderSelectionEmptyState';
 import WorkSegmentRecord from '@/modules/chat/transcript/WorkSegmentRecord';
-import LoadAllMessagesOverlay from '@/modules/chat/transcript/LoadAllMessagesOverlay';
+import OlderHistoryBar from '@/modules/chat/transcript/OlderHistoryBar';
 import { TranscriptSelectionAction } from '@/modules/chat/transcript/TranscriptSelectionAction';
 import { ActivityIndicator } from '@/modules/chat-support';
 
@@ -141,6 +141,13 @@ function useTranscriptPxPerMessage(scrollContainerRef: RefObject<HTMLDivElement>
  */
 const noopResidentToggle = () => {};
 
+/**
+ * The default for the bar's local widening controls, for a render that supplies
+ * no session wiring (a standalone render, or a props fixture). Stable so the bar
+ * is not handed a fresh function on every commit; the controls draw either way.
+ */
+const noopShowEarlier = () => {};
+
 type ChatMessagesPaneProps = {
   scrollContainerRef: RefObject<HTMLDivElement>;
   /**
@@ -148,6 +155,12 @@ type ChatMessagesPaneProps = {
    * taller without a new row arriving — to chat's content-growth follow.
    */
   scrollContentRef: Ref<HTMLDivElement>;
+  /**
+   * The pane's pager entry, fired only for an older-direction gesture. The
+   * direction gate lives in the pane (through the shared contract) because this
+   * prop used to run the older-page check for any wheel: a downward wheel over
+   * a first page sitting near the top then fetched history it never asked for.
+   */
   onWheel: () => void;
   onTouchMove: () => void;
   isLoadingSessionMessages: boolean;
@@ -188,6 +201,8 @@ type ChatMessagesPaneProps = {
   providerModelCatalog: Partial<Record<LLMProvider, ProviderModelsDefinition>>;
   providerModelActions: ProviderModelActions;
   providerModelsLoading: boolean;
+  /** Bounded runtime-catalog re-read when the new-session model picker opens. */
+  onModelPickerOpen?: () => void;
   tasksEnabled: boolean;
   isTaskMasterInstalled: boolean | null;
   onShowAllTasks?: (() => void) | null;
@@ -212,14 +227,20 @@ type ChatMessagesPaneProps = {
   hasMoreMessages: boolean;
   totalMessages: number;
   sessionMessagesCount: number;
-  visibleMessageCount: number;
   visibleMessages: ChatMessage[];
-  loadEarlierMessages: () => void;
+  /**
+   * Loads one older page through the session layer's guarded dispatcher — the
+   * same entry the direction gestures use. The bar's explicit control calls it.
+   */
+  onLoadOlderPage?: () => void;
+  /** Widens the drawn window over rows the client already holds; no I/O. */
+  onShowEarlierMessages?: () => void;
+  /** Draws every client-held row; no I/O. */
+  onShowAllMessages?: () => void;
   loadAllMessages: () => void;
   allMessagesLoaded: boolean;
   isLoadingAllMessages: boolean;
   loadAllJustFinished: boolean;
-  showLoadAllOverlay: boolean;
   createDiff: any;
   onFileOpen?: (filePath: string, diffInfo?: unknown) => void;
   onShowSettings?: () => void;
@@ -234,6 +255,13 @@ type ChatMessagesPaneProps = {
   onWithdrawResidentCommand?: (message: ChatMessage) => void;
   /** Loads an already-sent message back into the composer; absent when the provider cannot re-run from a point. */
   onEditMessage?: (message: ChatMessage) => void;
+  /** Re-sends a past message as a new one when no rewind verb exists. */
+  onEditAsNewMessage?: (message: ChatMessage) => void;
+  /**
+   * Re-sends a message whose optimistic row was marked failed (the turn ended
+   * before the provider answered). Absent in renders with no send path.
+   */
+  onRetryMessage?: (message: ChatMessage) => void;
   /** Branches the conversation into a new session ending at a message. */
   onForkFromMessage?: (message: ChatMessage) => void;
   /**
@@ -273,6 +301,7 @@ function ChatMessagesPane({
   providerModelCatalog,
   providerModelActions,
   providerModelsLoading,
+  onModelPickerOpen,
   tasksEnabled,
   isTaskMasterInstalled,
   onShowAllTasks,
@@ -285,17 +314,19 @@ function ChatMessagesPane({
   hasMoreMessages,
   totalMessages,
   sessionMessagesCount,
-  visibleMessageCount,
   visibleMessages,
-  loadEarlierMessages,
+  onLoadOlderPage,
+  onShowEarlierMessages,
+  onShowAllMessages,
   loadAllMessages,
   allMessagesLoaded,
   isLoadingAllMessages,
   loadAllJustFinished,
-  showLoadAllOverlay,
   createDiff,
   onWithdrawResidentCommand,
   onEditMessage,
+  onEditAsNewMessage,
+  onRetryMessage,
   onForkFromMessage,
   highlightedReplyOrdinals,
   onAcceptQuotedSelection,
@@ -429,6 +460,56 @@ function ChatMessagesPane({
     });
   }, []);
 
+  /**
+   * The older-history reading for this render: one selector over the store's
+   * pagination flags and the two counts (held rows, drawn rows). The bar is the
+   * only surface that renders it, and it renders it once.
+   */
+  const olderHistory = useMemo(
+    () => selectOlderHistory({
+      isLoadingMoreMessages,
+      isLoadingAllMessages,
+      hasMoreMessages,
+      allMessagesLoaded,
+      heldMessageCount: sessionMessagesCount,
+      drawnMessageCount: visibleMessages.length,
+      totalMessages,
+    }),
+    [
+      allMessagesLoaded,
+      hasMoreMessages,
+      isLoadingAllMessages,
+      isLoadingMoreMessages,
+      sessionMessagesCount,
+      totalMessages,
+      visibleMessages.length,
+    ],
+  );
+
+  /**
+   * The pane's own gesture gate for the pager entry. A first page too short to
+   * scroll never raises a `scroll`, so this prop is the only way the older-page
+   * check hears a wheel/touch there; it must therefore hear only the direction
+   * that is reaching for older rows. Downward input is not the pager's.
+   */
+  const touchStartYRef = useRef<number | null>(null);
+  const handlePaneWheel = useCallback((event: ReactWheelEvent<HTMLDivElement>) => {
+    if (resolveTranscriptScrollDirection({ source: 'wheel', deltaY: event.deltaY }) === 'older') {
+      onWheel();
+    }
+  }, [onWheel]);
+  const handlePaneTouchStart = useCallback((event: ReactTouchEvent<HTMLDivElement>) => {
+    touchStartYRef.current = event.touches[0]?.clientY ?? null;
+  }, []);
+  const handlePaneTouchMove = useCallback((event: ReactTouchEvent<HTMLDivElement>) => {
+    const y = event.touches[0]?.clientY ?? null;
+    const startY = touchStartYRef.current;
+    if (y === null || startY === null) return;
+    if (resolveTranscriptScrollDirection({ source: 'touch', deltaY: y - startY }) === 'older') {
+      onTouchMove();
+    }
+  }, [onTouchMove]);
+
   // Stable, deterministic keys for the messages rendered this pass.
   //
   // A server refresh can replace source records with equivalent new objects, so
@@ -554,8 +635,9 @@ function ChatMessagesPane({
         // machinery that keeps a transcript the user took over where they put it.
         // -1 rather than 0: the pane joins no tab order, it is only focusable.
         tabIndex={-1}
-        onWheel={onWheel}
-        onTouchMove={onTouchMove}
+        onWheel={handlePaneWheel}
+        onTouchStart={handlePaneTouchStart}
+        onTouchMove={handlePaneTouchMove}
         className="chat-messages-pane relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-3 pt-3 sm:pb-4 sm:pt-4"
         // The gutter the drawn chrome needs, measured rather than fixed — see the
         // CSS block for why the number moved out of `index.css`.
@@ -586,6 +668,7 @@ function ChatMessagesPane({
             providerModelCatalog={providerModelCatalog}
             providerModelActions={providerModelActions}
             providerModelsLoading={providerModelsLoading}
+            onRefreshCatalog={onModelPickerOpen}
             tasksEnabled={tasksEnabled}
             isTaskMasterInstalled={isTaskMasterInstalled}
             onShowAllTasks={onShowAllTasks}
@@ -597,52 +680,19 @@ function ChatMessagesPane({
           />
         ) : (
           <>
-            {/* Loading indicator for older messages (hide when load-all is active) */}
-            {isLoadingMoreMessages && !isLoadingAllMessages && !allMessagesLoaded && (
-              <div className="py-3 text-center text-gray-500 dark:text-gray-400">
-                <div className="flex items-center justify-center space-x-2">
-                  <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-gray-400" />
-                  <p className="text-sm">{t('session.loading.olderMessages')}</p>
-                </div>
-              </div>
-            )}
-
-            {/* Indicator showing there are more messages to load (hide when all loaded) */}
-            {hasMoreMessages && !isLoadingMoreMessages && !allMessagesLoaded && (
-              <div className="border-b border-gray-200 py-2 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
-                {totalMessages > 0 && (
-                  <span>
-                    {t('session.messages.showingOf', { shown: sessionMessagesCount, total: totalMessages })}{' '}
-                    <span className="text-xs">{t('session.messages.scrollToLoad')}</span>
-                  </span>
-                )}
-              </div>
-            )}
-
-            <LoadAllMessagesOverlay
-              showLoadAllOverlay={showLoadAllOverlay}
+            {/* The single older-history surface. Its state (loading / page /
+                local / exhausted) comes from the one selector, and it is the
+                only thing at the top of the transcript that offers older
+                rows — there is no second row, pill or overlay. */}
+            <OlderHistoryBar
+              olderHistory={olderHistory}
               isLoadingAllMessages={isLoadingAllMessages}
               loadAllJustFinished={loadAllJustFinished}
-              totalMessages={totalMessages}
+              onLoadOlderPage={onLoadOlderPage}
               onLoadAllMessages={loadAllMessages}
+              onShowEarlier={onShowEarlierMessages ?? noopShowEarlier}
+              onShowAll={onShowAllMessages ?? noopShowEarlier}
             />
-
-            {/* Legacy message count indicator (for non-paginated view) */}
-            {!hasMoreMessages && chatMessages.length > visibleMessageCount && (
-              <div className="border-b border-gray-200 py-2 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
-                {t('session.messages.showingLast', { count: visibleMessageCount, total: chatMessages.length })} |
-                <button className="ml-1 text-blue-600 underline hover:text-blue-700" onClick={loadEarlierMessages}>
-                  {t('session.messages.loadEarlier')}
-                </button>
-                {' | '}
-                <button
-                  className="text-blue-600 underline hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
-                  onClick={loadAllMessages}
-                >
-                  {t('session.messages.loadAll')}
-                </button>
-              </div>
-            )}
 
             {groupedVisibleMessages.map((item, index) => {
               // Rows near the tail mount their content on first commit so the
@@ -692,6 +742,8 @@ function ChatMessagesPane({
                             selectedProject={selectedProject}
                             provider={provider}
                             onEditMessage={onEditMessage}
+                            onEditAsNewMessage={onEditAsNewMessage}
+                            onRetryMessage={onRetryMessage}
                             onForkFromMessage={onForkFromMessage}
                             isInFlightTurn={inFlightTurnMessages?.has(message) ?? false}
                             replyItems={replyItemsContextFor(message)}
@@ -744,6 +796,8 @@ function ChatMessagesPane({
                     selectedProject={selectedProject}
                     provider={provider}
                     onEditMessage={onEditMessage}
+                    onEditAsNewMessage={onEditAsNewMessage}
+                    onRetryMessage={onRetryMessage}
                     onForkFromMessage={onForkFromMessage}
                     isInFlightTurn={inFlightTurnMessages?.has(item) ?? false}
                     replyItems={replyItemsContextFor(item)}

@@ -12,6 +12,7 @@ import {
 } from '@/modules/observation/index.js';
 import { listProcessingSessions, readSessionProcessing } from '@/modules/providers/index.js';
 import { BOOT_ID } from '@/modules/websocket/services/activity-heartbeat.service.js';
+import { collapseReplayedToolUseFrames } from '@/modules/websocket/services/dispatch/chat-run-replay-fold.js';
 import { ChatSessionWriter } from '@/modules/websocket/services/dispatch/chat-session-writer.service.js';
 import { broadcastSessionUpserted } from '@/modules/websocket/services/session-upsert-broadcast.service.js';
 import { WS_OPEN_STATE } from '@/modules/websocket/services/websocket-state.service.js';
@@ -1333,7 +1334,7 @@ export function createChatRunRegistry(options?: {
     },
 
     /**
-     * Returns buffered events with `seq` greater than `afterSeq` for replay.
+     * Returns buffered events with `seq` greater than `afterSeq` for replay, folded by tool-call identity ({@link collapseReplayedToolUseFrames}).
      *
      * `runId` is the run the caller's `afterSeq` was recorded against. `seq` is
      * numbered per run, so a cursor recorded against a *different* run than the
@@ -1342,8 +1343,7 @@ export function createChatRunRegistry(options?: {
      * client that predates run ids, or an internal caller), keeps the plain
      * `seq > afterSeq` rule.
      *
-     * An empty array with `run.lastSeq > afterSeq` not covered by the buffer
-     * means the buffer was truncated; the client should refresh over REST.
+     * An empty array with `run.lastSeq > afterSeq` not covered by the buffer means the buffer was truncated; the client should refresh over REST.
      */
     replayEvents(appSessionId: string, afterSeq: number, runId?: string): NormalizedMessage[] {
       const run = runs.get(appSessionId);
@@ -1352,7 +1352,7 @@ export function createChatRunRegistry(options?: {
       }
 
       const effectiveAfterSeq = runId !== undefined && runId !== run.runId ? 0 : afterSeq;
-      return run.events.filter((event) => typeof event.seq === 'number' && event.seq > effectiveAfterSeq);
+      return collapseReplayedToolUseFrames(run.events.filter((event) => typeof event.seq === 'number' && event.seq > effectiveAfterSeq));
     },
 
     /**

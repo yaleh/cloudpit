@@ -1,7 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import net from 'node:net';
-import { createHash } from 'node:crypto';
+import os from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
@@ -34,6 +34,10 @@ import {
   planAssembly,
 } from './scripts/e2e-assembly-budget.mjs';
 import { ensurePlaywrightBrowsers } from './scripts/e2e-browser-preflight.mjs';
+// The provider/lifecycle e2e assets are declared ONCE, in the manifest, and every
+// selection consequence below is derived from the entries this run selected. A new
+// provider/lifecycle criterion is a manifest entry plus its spec — never an edit here.
+import { selectedProviderEntries } from './e2e/support/provider-test-manifest.mjs';
 
 /**
  * This config's own directory.
@@ -353,61 +357,21 @@ const probe = (port) => new Promise((resolve) => {
 };
 
 /**
- * The range the stand-in Realtime upstream's port is drawn from, and how many neighbours are tried.
+ * Where a voice criterion's spec publishes its stand-in upstream address.
  *
- * `20_000..29_999` sits below the kernel's ephemeral range on this host (32768 and up), so a derived port can
- * never be one the kernel hands this run's own server/client pair; the pair is excluded from the candidates
- * anyway, because "below the ephemeral range" is a property of this host, not a guarantee.
+ * THE DEFECT THIS REPLACES (AC-323, 2026-12-09). The upstream port used to be chosen HERE: a
+ * candidate derived from the data directory, probed by binding and immediately releasing it. The
+ * spec bound the number seconds later, and in that window it belonged to nobody — a busy host
+ * could hand it to an unrelated listener, and the spec's `beforeAll` died with
+ * `listen EADDRINUSE: address already in use 127.0.0.1:26522`.
+ *
+ * The spec now binds FIRST (`listen(0)`, so the kernel assigns a port to a socket the spec keeps)
+ * and only then writes `ws://127.0.0.1:<that port>` here. The server reads this file per
+ * connection, so a serial run can publish a different address for each spec file. Nothing is
+ * "chosen then released": the number never belongs to nobody.
  */
-const VOICE_UPSTREAM_PORT_BASE = 20_000;
-const VOICE_UPSTREAM_PORT_SPAN = 10_000;
-const VOICE_UPSTREAM_PORT_PROBES = 64;
+const VOICE_UPSTREAM_ENDPOINT_FILE = path.join(dataDir, 'voice-upstream-endpoint.txt');
 
-/**
- * The candidate ports for THIS run, in the order they are tried.
- *
- * Derived from the run's data directory, which is unique per run by construction (`mkdtemp` under the selected
- * parent) — so two concurrent runs start from different candidates, and the probe below is a collision guard
- * rather than the allocator. SHA-256 rather than a sum: data-directory names differ in one random suffix, and a
- * weak mix would cluster neighbours onto adjacent ports.
- */
-const voiceUpstreamPortCandidates = (dataDirPath: string): number[] => {
-  const digest = createHash('sha256').update(path.resolve(dataDirPath)).digest();
-  const offset = digest.readUInt32BE(0) % VOICE_UPSTREAM_PORT_SPAN;
-  return Array.from(
-    { length: VOICE_UPSTREAM_PORT_PROBES },
-    (_, step) => VOICE_UPSTREAM_PORT_BASE + ((offset + step) % VOICE_UPSTREAM_PORT_SPAN),
-  );
-};
-
-/**
- * This run's stand-in Realtime upstream port: derived from the data directory, then the first candidate that can
- * be bound right now.
- *
- * THE DEFECT THIS REPLACES. The port used to be kernel-assigned: a short-lived child bound port 0, printed the
- * number and CLOSED the socket before returning. Between that close and the spec's own `startFakeUpstream(port)`
- * the number belonged to nobody, so the kernel could hand the same just-released port to a second, overlapping
- * run — and when it did, the loser died in `startFakeUpstream` with
- * `listen EADDRINUSE: address already in use 127.0.0.1:19451` (the 2026-11-02 red recorded in
- * `tasks/gap-ac323-warmup-fetch-retry-and-voice-port-collision-stabilize.md`). Two runs can no longer choose the
- * same number by luck, because the number is a function of which run is asking.
- *
- * The probe is still a bind-and-release, but it now only answers "is my derived port already held by something
- * else on this host?" — an exclusion, not an allocation; the uniqueness comes from the derivation. `neverPorts`
- * are the ports this run has already reserved for its own servers.
- */
-const deriveVoiceUpstreamPort = (dataDirPath: string, neverPorts: number[]): number => {
-  const candidates = voiceUpstreamPortCandidates(dataDirPath).filter((port) => !neverPorts.includes(port));
-  const taken = new Set(findTakenPorts(candidates));
-  const free = candidates.find((port) => !taken.has(port));
-  if (free === undefined) {
-    throw new Error(
-      `none of the ${candidates.length} voice-upstream candidate ports (derived from ${dataDirPath}) can be bound, `
-      + 'so this run cannot host its stand-in upstream. Failing now rather than dying later with EADDRINUSE.',
-    );
-  }
-  return free;
-};
 
 /**
  * Refuses to hand Playwright ports this run cannot bind, before it is given them.
@@ -997,6 +961,33 @@ const SPEC_BUDGET_MS: Record<string, number> = {
   // and AC-120's gate deadline (`timeoutMs: 260000`) outlasts it by 20 s so a crossing is written down before
   // the gate kills it — the same shape as the AC-109 / AC-172 / AC-254 entries above.
   'voice-trim.spec.ts': 240_000,
+  // The agy permission criterion: onboarding + project creation, a resident send, the Allow/Deny
+  // round trips through the real approval bridge, and the close-the-browser unattended leg.
+  // MEASURED 2026-12-08 on this worktree: `3 passed (21.2s)` for the whole invocation (boot, both
+  // servers and the browser launch included). 120_000 keeps ~5.7x headroom over that reading.
+  'agy-permission.spec.ts': 120_000,
+  // The agy per-run / provider-selection criterion: onboarding + project creation, selecting
+  // Antigravity, one real per-run turn through the shipped headless runtime, and the assistant
+  // text + tool row that turn draws. Sibling shape (`agy-permission.spec.ts`): 120_000 keeps
+  // the same ~5x headroom over a quiet whole-invocation reading.
+  'agy-provider-select.spec.ts': 120_000,
+  // The agy edit-and-resend criterion: onboarding + project creation, THREE real agy 1.5.30 turns
+  // through the shipped resident ACP driver, then two edits — the second prompt forks at the previous
+  // turn, the first detaches to a fresh conversation — plus reload readings before and after. It is a
+  // real-model timeline (the gateway route measured ~1-2 s per turn on this host), so it does not fit
+  // the 55 s single-file default. 300_000 leaves room for three turns, two forks, three reloads and the
+  // browser boot; the sibling real-model CodeBuddy criterion is the 240_000 precedent.
+  'agy-edit-and-resend.spec.ts': 300_000,
+  // The CodeBuddy edit-and-resend criterion: onboarding + project creation, THREE real resident
+  // turns against the operator's signed-in CLI, then two edits — each closes the resident host, runs
+  // a short-lived stream-json control process (one prime model turn), rewinds, truncates the
+  // transcript on disk and reopens the conversation — plus two `page.reload()` readings and one
+  // post-edit send. It is a real-model timeline, not a fixture one, so it does not fit the 55 s
+  // single-file default. MEASURED 2026-12-11 on this worktree over two consecutive runs:
+  // `1 passed (57.7s)` and `1 passed (44.4s)` for the whole invocation (boot, both servers, browser
+  // launch, three real turns, two edits and three reloads). 240_000 is the sibling heavy-spec value
+  // and clears the slower reading ~4x.
+  'codebuddy-edit-resend.spec.ts': 240_000,
 };
 
 /**
@@ -2550,122 +2541,185 @@ const seedMobileSendKeyWorkspace = () => {
   );
 };
 
-/**
- * The Codex resident UI criterion, and the fixtures ONLY its selection's server sees.
- *
- * The criterion drives the real driver against the real app-server protocol, so the
- * process the server spawns has to be a deterministic stand-in rather than the pinned
- * CLI: a real `codex app-server` needs credentials the isolated HOME deliberately does
- * not carry, and its turns settle on a model's schedule. Three things are switched on
- * for this selection and for no other:
- *
- *   * `CODEX_APP_SERVER_LAUNCHER` — the checked-in stand-in in `e2e/support/`, which is
- *     the seam the connection reads instead of resolving `@openai/codex/bin/codex.js`;
- *   * `CODEX_FAKE_READINGS` — the file that stand-in appends every frame and its queue
- *     depth to, so the spec's readings are the process's own account;
- *   * a `codex` shim first on the server's PATH (`npm_config_prefix` points at its
- *     directory, which is the entry the shell service moves to the front). The Shell
- *     leg reads what the terminal actually launched from the shim's argv log — the one
- *     place a `resume` argument would show up.
- */
-const CODEX_RESIDENT_SPEC = 'codex-resident-ui.spec.ts';
-const codexResidentSelection = selectedSpecFiles().includes(CODEX_RESIDENT_SPEC);
-
-/** The workspace this criterion's seeded project and its sessions share; its own, like every spec above. */
-const CODEX_RESIDENT_WORKSPACE = path.join(dataDir, 'codex-resident-workspace');
-/**
- * The seeded Codex session's rollout id.
- *
- * A disk-discovered Codex session is keyed by its provider id in BOTH columns, so this
- * id is also the `provider_session_id` the Shell launch would resume under the old
- * facet. That is what makes the Shell leg discriminate: a session without a provider
- * id would read `codex` from either implementation.
- */
-const CODEX_RESIDENT_SEEDED_SESSION_ID = 'e2e-codex-resident-shell';
-/** The stand-in app-server the connection spawns instead of the pinned CLI. */
-const CODEX_FAKE_APP_SERVER = path.join(CONFIG_DIR, 'e2e', 'support', 'codex-fake-app-server.mjs');
-/** Where the stand-in writes its frame log, handshake and queue depth. */
-const CODEX_FAKE_READINGS = path.join(dataDir, 'codex-fake-readings.json');
-/** Where the PATH shim records the argv the terminal launched it with. */
-const CODEX_FAKE_SHELL_LOG = path.join(dataDir, 'codex-fake-shell.log');
-/** The directory that holds the `codex` shim; `npm_config_prefix` points at it. */
-const CODEX_FAKE_SHELL_DIR = path.join(dataDir, 'codex-fake-bin');
-/**
- * How long the stand-in holds a turn whose command carries the marker.
- *
- * The held turn is the FIRST command of the file: the withdraw leg needs it still in
- * flight while it queues and withdraws a second command, so the hold has to outlast
- * onboarding, the switch press and the pill leg that run before it. 20s covers those
- * and stays well inside the file's 55s ceiling, because nothing waits on the turn's
- * completion — the withdrawal removes the queue's own row.
- */
-const CODEX_FAKE_HOLD_MS = 20_000;
-const CODEX_FAKE_HOLD_MARKER = 'hold-the-turn';
-/** The shim's own sleep: long enough for the terminal to draw its line, short enough not to leak a process. */
-const CODEX_FAKE_SHELL_SLEEP_SECONDS = 3;
+// ── Provider/lifecycle e2e: the selection seam ───────────────────────────────────────
+// The Codex resident criterion is the first entry of
+// `e2e/support/provider-test-manifest.mjs`; its seeding, server environment, spec
+// environment and PATH shim are ALL derived from the entries this invocation selected.
+// Nothing criterion-specific lives here — a new provider/lifecycle e2e is a manifest
+// entry plus its spec, and `server/shared/tests/provider-test-manifest.test.ts` pins that property
+// (no provider spec name appears literally in this file). The `agy` criteria further down
+// are the next migration samples; they still carry their wiring inline.
+const providerEntries = selectedProviderEntries(selectedSpecFiles());
 
 /**
- * The `codex` the Shell terminal resolves for this selection.
+ * The agy permission criterion, and the fixtures ONLY its selection's server sees.
  *
- * It records the argv it was launched with and prints a distinctive first line, so the
- * spec reads the launch command from the terminal's own command rather than from a
- * copy of the facet's return value. `$0` ends in `/codex` and `$*` is empty for the
- * shipped facet; the reverted facet hands it `resume <thread id>`.
+ * The criterion drives the shipped `AgyHostDriver` through the real permission
+ * bridge, so the process the driver spawns has to be deterministic rather than
+ * the operator's authenticated CLI: a real `agy acp` needs a Google login the
+ * isolated HOME deliberately does not carry, and its turn timing is a model's.
+ * The stand-in `e2e/support/agy-fake-acp.mjs` speaks the measured 1.5.25 ACP
+ * dialect and records every permission decision it applies, so the spec's
+ * readings are the process's own account of whether the command executed.
+ *
+ * Three things are switched on for this selection and no other:
+ *
+ *   * `AGY_BIN` — the seam `agyResidentLaunchFacts` already reads instead of
+ *     resolving `agy` from PATH, so the driver spawns the stand-in;
+ *   * a `agy` shim first on the server's PATH, because the auth/model read
+ *     facets probe `agy --version` / `agy models` before the picker draws;
+ *   * a seeded OAuth token file under the isolated HOME, so the provider is
+ *     authenticated and selectable without a real credential.
  */
-const CODEX_FAKE_SHELL_SOURCE = [
-  '#!/usr/bin/env bash',
-  "log=\"${CODEX_FAKE_SHELL_LOG:-}\"",
-  "if [ -n \"$log\" ]; then printf 'argv0=%s args=[%s] cwd=%s\\n' \"$0\" \"$*\" \"$PWD\" >> \"$log\"; fi",
-  'printf \'codex-fake-shim launched argv=[%s]\\n\' "$*"',
-  `sleep ${CODEX_FAKE_SHELL_SLEEP_SECONDS}`,
-  '',
-].join('\n');
+const AGY_PERMISSION_SPEC = 'agy-permission.spec.ts';
+const agyPermissionSelection = selectedSpecFiles().includes(AGY_PERMISSION_SPEC);
+/**
+ * The agy provider-selection criterion.
+ *
+ * It needs the SAME fixtures as the permission criterion — a deterministic
+ * `agy acp` on PATH/`AGY_BIN` and a signed-in isolated home — because it proves
+ * a real browser-created agy session is RESIDENT-ONLY: the new-session screen
+ * draws no per-run switch, and the send runs through the resident ACP path
+ * (never the removed headless runtime).
+ */
+const AGY_PROVIDER_SELECT_SPEC = 'agy-provider-select.spec.ts';
+const agyProviderSelectSelection = selectedSpecFiles().includes(AGY_PROVIDER_SELECT_SPEC);
+/** Either agy browser criterion needs the stand-in CLI and the seeded credential. */
+const agySelection = agyPermissionSelection || agyProviderSelectSelection;
 
 /**
- * Seeds the Codex session the Shell leg opens, and the project it belongs to.
+ * The agy edit-and-resend criterion (Phase 2 frontend).
  *
- * Written before the server boots because the Codex synchronizer scans
- * `~/.codex/sessions` once at start-up and then watches with `ignoreInitial`: a
- * rollout written while the test runs would be broadcast as a `session_upserted`
- * and read as "needs attention". The rollout's first record is the session_meta the
- * synchronizer parses, and it names the workspace as `cwd` so the sidebar files the
- * session under this criterion's own project.
+ * It is a REAL-CLI criterion: the measured promise is that the operator's
+ * installed `agy 1.5.30` forks the conversation at the previous turn and that
+ * the reloaded transcript is the projected prefix. Faking that would prove the
+ * fixture, not the product. One server cannot be both the unmodified stand-in
+ * (the sibling agy criteria) and the real CLI, so when a full-tree run also
+ * selects a stand-in criterion this file is skipped rather than fed the fake:
+ * the criterion's own named invocation is the one that measures the product.
  */
-const seedCodexResidentWorkspace = () => {
-  fs.mkdirSync(CODEX_RESIDENT_WORKSPACE, { recursive: true });
-  const sessionsDir = path.join(dataDir, '.codex', 'sessions', '2026', '10', '30');
-  fs.mkdirSync(sessionsDir, { recursive: true });
-  const timestamp = new Date().toISOString();
-  const meta = {
-    timestamp,
-    type: 'session_meta',
-    payload: {
-      id: CODEX_RESIDENT_SEEDED_SESSION_ID,
-      cwd: CODEX_RESIDENT_WORKSPACE,
-      source: 'cli',
-      thread_source: 'user',
-    },
+const AGY_EDIT_SPEC = 'agy-edit-and-resend.spec.ts';
+const agyEditNamed = selectedSpecFiles().includes(AGY_EDIT_SPEC);
+const agyEditSelection = agyEditNamed && !agySelection;
+
+/** The project the edit criterion creates; its own, like every spec's. */
+const AGY_EDIT_WORKSPACE = path.join(dataDir, 'agy-edit-and-resend-workspace');
+/** The measured credential + settings tree the real CLI reads under the isolated HOME. */
+const AGY_EDIT_CLI_ROOT = path.join(dataDir, '.gemini', 'antigravity-cli');
+/** The configured gateway profile (and its write-only secret) the live host routes through. */
+const AGY_EDIT_CLOUD_CONFIG = path.join(dataDir, '.config', 'cloudpit');
+/** The checked-in stand-in, spawned DIRECTLY by the spec for the no-fork negative control. */
+const AGY_EDIT_FAKE_SOURCE = path.join(CONFIG_DIR, 'e2e', 'support', 'agy-fake-acp.mjs');
+
+/**
+ * Copies the operator's signed-in agy surface into the isolated HOME.
+ *
+ * `HOME` is the run's data directory, so the real `agy` child resolves its
+ * OAuth token and its profiles document from here. Both are COPIES: nothing is
+ * ever written back to the operator's tree. The gateway profile's secret is
+ * what makes the measured turn reachable — the official OAuth route's quota is
+ * an external resource, so the criterion prefers the configured local gateway
+ * route (the live host's own).
+ *
+ * The profile document is copied verbatim; the workspace is not added to
+ * `trustedWorkspaces` because the resident launch runs in the composer's
+ * `acceptEdits`-mapped mode and the benchmark prompts call no tools.
+ */
+const seedAgyEditSelection = () => {
+  fs.mkdirSync(AGY_EDIT_WORKSPACE, { recursive: true });
+
+  const copyTreeFile = (from: string, to: string) => {
+    if (!fs.existsSync(from)) return;
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.copyFileSync(from, to);
   };
-  fs.writeFileSync(
-    path.join(sessionsDir, `rollout-2026-10-30T00-00-00-${CODEX_RESIDENT_SEEDED_SESSION_ID}.jsonl`),
-    `${JSON.stringify(meta)}\n`,
-    'utf8',
+
+  // The signed-in token and the CLI's own settings (model / trusted workspaces).
+  const sourceCliRoot = path.join(os.homedir(), '.gemini', 'antigravity-cli');
+  copyTreeFile(
+    path.join(sourceCliRoot, 'antigravity-oauth-token'),
+    path.join(AGY_EDIT_CLI_ROOT, 'antigravity-oauth-token'),
   );
-  fs.writeFileSync(
-    path.join(dataDir, '.codex', 'session_index.jsonl'),
-    `${JSON.stringify({ id: CODEX_RESIDENT_SEEDED_SESSION_ID, thread_name: 'codex-resident-shell' })}\n`,
-    'utf8',
+  copyTreeFile(
+    path.join(sourceCliRoot, 'installation_id'),
+    path.join(AGY_EDIT_CLI_ROOT, 'installation_id'),
   );
+  const settingsPath = path.join(AGY_EDIT_CLI_ROOT, 'settings.json');
+  if (!fs.existsSync(settingsPath)) {
+    fs.writeFileSync(
+      settingsPath,
+      `${JSON.stringify({
+        model: 'Gemini 4 Hydrogen (High)',
+        trustedWorkspaces: [AGY_EDIT_WORKSPACE],
+      })}\n`,
+      'utf8',
+    );
+  }
+
+  // The gateway profile document and every secret it names. The reader resolves
+  // `<settings-dir>/agy.secrets/<id>.key` when `secretFile` is blank.
+  const sourceCloudConfig = path.join(os.homedir(), '.config', 'cloudpit');
+  copyTreeFile(
+    path.join(sourceCloudConfig, 'agy.settings.json'),
+    path.join(AGY_EDIT_CLOUD_CONFIG, 'agy.settings.json'),
+  );
+  const sourceSecrets = path.join(sourceCloudConfig, 'agy.secrets');
+  if (fs.existsSync(sourceSecrets)) {
+    fs.mkdirSync(path.join(AGY_EDIT_CLOUD_CONFIG, 'agy.secrets'), { recursive: true });
+    for (const entry of fs.readdirSync(sourceSecrets)) {
+      copyTreeFile(
+        path.join(sourceSecrets, entry),
+        path.join(AGY_EDIT_CLOUD_CONFIG, 'agy.secrets', entry),
+      );
+    }
+  }
 };
 
-/** Writes the PATH shim and clears the two files a previous run of this selection left behind. */
-const seedCodexFakeShell = () => {
-  fs.mkdirSync(CODEX_FAKE_SHELL_DIR, { recursive: true });
-  const shim = path.join(CODEX_FAKE_SHELL_DIR, 'codex');
-  fs.writeFileSync(shim, CODEX_FAKE_SHELL_SOURCE, { encoding: 'utf8', mode: 0o755 });
-  fs.rmSync(CODEX_FAKE_SHELL_LOG, { force: true });
-  fs.rmSync(CODEX_FAKE_READINGS, { force: true });
+/** The project the criterion's new session is created under; its own, like every spec's. */
+const AGY_PERMISSION_WORKSPACE = path.join(dataDir, 'agy-permission-workspace');
+/** The per-run criterion's own workspace (see the permission one's note). */
+const AGY_PROVIDER_SELECT_WORKSPACE = path.join(dataDir, 'agy-provider-select-workspace');
+/** The checked-in stand-in the driver spawns instead of the real CLI. */
+const AGY_FAKE_SOURCE = path.join(CONFIG_DIR, 'e2e', 'support', 'agy-fake-acp.mjs');
+/** The executing copy, named `agy` so the provider's PATH probes resolve it too. */
+const AGY_FAKE_BIN_DIR = path.join(dataDir, 'agy-fake-bin');
+const AGY_FAKE_BIN = path.join(AGY_FAKE_BIN_DIR, 'agy');
+/** Where the stand-in records every request, decision and executed tool call. */
+const AGY_FAKE_READINGS = path.join(dataDir, 'agy-fake-readings.json');
+/** The measured credential surface the auth facet reads (presence of a non-empty token = signed in). */
+const AGY_OAUTH_TOKEN_PATH = path.join(dataDir, '.gemini', 'antigravity-cli', 'antigravity-oauth-token');
+
+/** Provisions the fake CLI, the signed-in home and the selected criterion's workspace. */
+const seedAgySelection = () => {
+  fs.mkdirSync(AGY_PERMISSION_WORKSPACE, { recursive: true });
+  fs.mkdirSync(AGY_PROVIDER_SELECT_WORKSPACE, { recursive: true });
+  fs.mkdirSync(AGY_FAKE_BIN_DIR, { recursive: true });
+  fs.copyFileSync(AGY_FAKE_SOURCE, AGY_FAKE_BIN);
+  fs.chmodSync(AGY_FAKE_BIN, 0o755);
+  fs.mkdirSync(path.dirname(AGY_OAUTH_TOKEN_PATH), { recursive: true });
+  fs.writeFileSync(
+    AGY_OAUTH_TOKEN_PATH,
+    `${JSON.stringify({
+      token: 'e2e-agy-token',
+      auth_method: 'oauth',
+      id_token_email: 'agy-e2e@example.com',
+    })}\n`,
+    { encoding: 'utf8', mode: 0o600 },
+  );
+  fs.rmSync(AGY_FAKE_READINGS, { force: true });
 };
+
+/**
+ * The PATH prefixes the selected criteria need in front of the operator's PATH.
+ *
+ * Built from BOTH selections rather than one entry per spread: a full-tree run
+ * names every spec, and a later `PATH:` key would replace the earlier one
+ * wholesale — silently taking the Codex shim away from its own criterion.
+ */
+const e2ePathPrefixes = [
+  ...providerEntries.flatMap((entry) => entry.pathPrefixes(dataDir)),
+  ...(agySelection ? [AGY_FAKE_BIN_DIR] : []),
+];
 
 /** Workspace e2e/mobile-workspace-composer-layout.spec.ts reads its mobile cells in. */
 const MOBILE_LAYOUT_WORKSPACE = path.join(dataDir, 'mobile-layout-workspace');
@@ -2955,12 +3009,14 @@ const VITE_CACHE_ROOT_MARKER = '.quay-e2e-root';
 /**
  * The dependency cache this run should seed from, or undefined when nothing on this host can be valid for it.
  *
- * Vite keys the on-disk pre-bundle it finds by a `configHash` that includes `root`, and `root` defaults to
- * the process cwd — so a cache is only usable when it was written by the working directory now reading it,
- * and a cache from any other root is one Vite silently discards and re-optimizes. Nothing here has to
- * recompute that hash to know which is which: a run drops `VITE_CACHE_ROOT_MARKER` beside the cache it is
- * about to write, naming its own working directory, and a marker that matches is the proof the cache beside
- * it was written by this root.
+ * Vite keys the on-disk pre-bundle it finds by a `configHash` that includes `root`, and `root` is the
+ * client `webServer`'s `cwd` — the content-addressed snapshot `scripts/e2e-client-root.mjs` serves.
+ * Because that path depends only on the source tree, every run of one checkout at one source state
+ * computes the same `configHash`; a donor from a different checkout (where the root path, and so the
+ * hash, differ) is the one this must keep out. Nothing here has to recompute that hash to know which
+ * is which: a run drops `VITE_CACHE_ROOT_MARKER` beside the cache it is about to write, naming its own
+ * working directory, and a marker that matches is the proof the cache beside it was written by this
+ * same checkout.
  *
  * The sibling scan is what makes this work in a worktree. `dispatch-worktree-setup.sh` links every task
  * worktree's `node_modules` to the main checkout's, so the shared `node_modules/.vite` is written by the
@@ -3215,11 +3271,16 @@ if (isDataDirOwner) {
   seedMobileSendKeyWorkspace();
   // Owner-only AND selection-only: this rollout adds a Codex session to the sidebar every
   // selection that contains it would list, so the runs that never name the criterion's spec
-  // keep the tree they had. The shim dir and the two reading files are cleared here for the
-  // same reason — a stale queue depth from an earlier run is not this run's truth.
-  if (codexResidentSelection) {
-    seedCodexResidentWorkspace();
-    seedCodexFakeShell();
+  // keep the tree they had. The manifest entry also clears the shim dir and the two reading
+  // files for the same reason — a stale queue depth from an earlier run is not this run's truth.
+  for (const entry of providerEntries) {
+    entry.seed(dataDir);
+  }
+  if (agySelection) {
+    seedAgySelection();
+  }
+  if (agyEditSelection) {
+    seedAgyEditSelection();
   }
   seedMobileLayoutWorkspace();
   seedWorkSegmentTranscript();
@@ -3667,15 +3728,31 @@ process.env.QUAY_E2E_ARCHITECTURE_REFRESH_SETTINGS = ARCHITECTURE_REFRESH_SETTIN
 process.env.QUAY_E2E_ARCHITECTURE_REFRESH_COUNTER = ARCHITECTURE_REFRESH_COUNTER;
 process.env.QUAY_E2E_ARCHITECTURE_REFRESH_CONTROL = ARCHITECTURE_REFRESH_CONTROL;
 process.env.QUAY_E2E_ARCHITECTURE_REFRESH_CLI = ARCHITECTURE_REFRESH_FAKE_CLI;
-// Published for the Codex resident criterion: the stand-in's readings file, the shim's argv log and
-// the seeded session's own ids. Assigned unconditionally (like the four above) so a spec reading them
-// gets the run's paths rather than a stale shell export; only this selection's SERVER is given them.
-process.env.QUAY_E2E_CODEX_READINGS = CODEX_FAKE_READINGS;
-process.env.QUAY_E2E_CODEX_SHELL_LOG = CODEX_FAKE_SHELL_LOG;
-process.env.QUAY_E2E_CODEX_WORKSPACE = CODEX_RESIDENT_WORKSPACE;
-process.env.QUAY_E2E_CODEX_SEEDED_SESSION_ID = CODEX_RESIDENT_SEEDED_SESSION_ID;
-process.env.QUAY_E2E_CODEX_HOLD_MS = String(CODEX_FAKE_HOLD_MS);
-process.env.QUAY_E2E_CODEX_HOLD_MARKER = CODEX_FAKE_HOLD_MARKER;
+// Published for every selected provider/lifecycle criterion: the manifest entry's spec
+// environment is assigned UNCONDITIONALLY (like the four above) so a spec reading it gets
+// this run's paths rather than a stale shell export; only a selected entry's SERVER is
+// given the entry's server environment (below).
+for (const entry of providerEntries) {
+  Object.assign(process.env, entry.specEnv(dataDir));
+}
+// Published for the agy permission criterion from the same run-owned paths its server is given. Assigned
+// unconditionally so a spec never reads a stale shell export; only this selection's SERVER gets them.
+process.env.QUAY_E2E_AGY_READINGS = AGY_FAKE_READINGS;
+process.env.QUAY_E2E_AGY_WORKSPACE = AGY_PERMISSION_WORKSPACE;
+process.env.QUAY_E2E_AGY_SELECT_WORKSPACE = AGY_PROVIDER_SELECT_WORKSPACE;
+// Published for the agy edit-and-resend criterion. `MODE` tells the spec whether this run may measure
+// the real CLI (`real`), must skip because the shared server carries the stand-in (`skip`), or is not
+// this criterion's invocation at all (`off`). The fake source path is what its no-fork negative-control
+// leg spawns directly — never on the server's PATH.
+process.env.QUAY_E2E_AGY_EDIT_WORKSPACE = AGY_EDIT_WORKSPACE;
+// `MODE` is selection-derived, and a Playwright WORKER re-evaluates this file with a different argv
+// (the worker's own), where the named-spec reading falls back to the whole tree. Publishing the main
+// process's answer only keeps that fallback from relabelling a named real-CLI run as a skip.
+if (process.env.TEST_WORKER_INDEX === undefined) {
+  process.env.QUAY_E2E_AGY_EDIT_MODE = agyEditSelection ? 'real' : (agyEditNamed ? 'skip' : 'off');
+}
+process.env.QUAY_E2E_AGY_EDIT_FAKE_SOURCE = AGY_EDIT_FAKE_SOURCE;
+process.env.QUAY_E2E_AGY_EDIT_CLI_ROOT = AGY_EDIT_CLI_ROOT;
 // The criterion that watches the dock degrade needs to see the server's beat and its silence budget
 // inside one gate. Only this selection shortens them, and only on the *server*: the client reads the
 // numbers the server announces in its hello, so the spec itself carries no threshold literal.
@@ -3830,16 +3907,15 @@ const voiceRealtimeSelection =
   // narrower flag: a second flag would be one more thing to keep in step, and the endpoint/key
   // blanks it also applies are inert for a spec that never opens a voice session.
   selectedSpecFiles().includes('session-lifecycle-scenario.spec.ts');
-if (voiceRealtimeSelection && process.env.QUAY_E2E_VOICE_REALTIME_PORT === undefined) {
-  // Derived from THIS run's data directory (see `deriveVoiceUpstreamPort`), so a second run that overlaps this
-  // one starts from different candidates instead of racing this one for a just-released kernel port. The probe
-  // excludes this run's own server/client pair, which are already chosen above.
-  const voiceUpstreamPort = deriveVoiceUpstreamPort(dataDir, [serverPort, clientPort]);
-  process.env.QUAY_E2E_VOICE_REALTIME_PORT = String(voiceUpstreamPort);
-  // On stdout, like the server/client pair: an overlapping run's red is read back by asking which port each
-  // run held, and a spec's own `playwright.config.ts must publish QUAY_E2E_VOICE_REALTIME_PORT` guard can only
-  // say that it is missing, never what it was.
-  console.log(`[e2e] QUAY_E2E_VOICE_REALTIME_PORT=${voiceUpstreamPort} (derived from ${dataDir})`);
+if (voiceRealtimeSelection) {
+  // The spec binds its stand-in FIRST and publishes the address it was actually given (see
+  // `VOICE_UPSTREAM_ENDPOINT_FILE` above). Nothing is allocated here: a port chosen in this
+  // synchronous config evaluation would have to be released before a spec could bind it, and that
+  // release window is exactly the AC-323 `EADDRINUSE`. The path rides the environment channel the
+  // workers already inherit, and it is the same file the server's `VOICE_REALTIME_ENDPOINT_FILE`
+  // names below.
+  process.env.QUAY_E2E_VOICE_ENDPOINT_FILE = VOICE_UPSTREAM_ENDPOINT_FILE;
+  console.log(`[e2e] QUAY_E2E_VOICE_ENDPOINT_FILE=${VOICE_UPSTREAM_ENDPOINT_FILE}`);
 }
 
 /**
@@ -3997,8 +4073,10 @@ const envFreeServerRoot = ((): string => {
  * The copy is REAL, not `cp -al`: a hardlink shares the inode, so fan-in's in-place write would
  * change the bytes Vite reads exactly as before. `node_modules` is the one symlink. The module
  * (`scripts/e2e-client-root.mjs`) owns the tree declaration, the first-writer-wins publication to
- * workers, and the cleanup on every exit path; `QUAY_E2E_CLIENT_ROOT=off` is the control arm that
- * degrades the root back to the checkout.
+ * workers, and the content-addressed cache: the snapshot's path is derived from the source tree, so
+ * Vite's `configHash` (which folds in `root`) is stable across runs and the pre-bundle `seedViteCache`
+ * copies is one Vite accepts. The cache outlives each run and is pruned by age/count.
+ * `QUAY_E2E_CLIENT_ROOT=off` is the control arm that degrades the root back to the checkout.
  *
  * SKIPPED WHERE THERE IS NO CLIENT SERVER. The one-file MCP-settings selection starts no webServer
  * pair (`mcpSettingsOnlySelection`) — its spec boots its own Vite — so a snapshot here would be
@@ -4079,7 +4157,7 @@ if (voiceRealtimeSelection) {
  * A VALUE, NOT AN OMISSION, and the difference is load-bearing. `webServer.env` is MERGED onto
  * `process.env`, so a selection that left the key out would hand the server whatever the invoking
  * shell exported. The deployment anchor exports `RESIDENT_RUN_IS_TURN=1` (it starts the live server
- * under `~/.config/systemd/user/claudecodeui-server.service.d/40-resident-run-is-turn.conf`), and in
+ * under `~/.config/systemd/user/cloudpit-server.service.d/40-resident-run-is-turn.conf`), and in
  * that environment the continuous-experience criterion (AC-361) went red at X-7 on code it was
  * supposed to pass: `residentRunIsTurn()` reads the flag, a busy-time delivery waits out
  * `BUSY_RETRY_INTERVAL_MS` (2000 ms) instead of superseding the run, and the per-utterance latency
@@ -4176,22 +4254,31 @@ export default defineConfig({
               ARCHGUARD_FAKE_CONTROL: ARCHITECTURE_REFRESH_CONTROL,
             }
           : {}),
-        // The Codex resident criterion's three fixtures, and nothing else about the server changes. The
-        // launcher override replaces the pinned `@openai/codex/bin/codex.js` the connection would spawn;
-        // the two reading paths are the stand-in's own channel back to the spec; the PATH shim is what the
-        // terminal will actually run, put first by `npm_config_prefix` (the entry the shell service moves to
-        // the head of PATH). Absent from every selection that does not name this file, so other servers
-        // keep the pinned CLI and the operator's PATH.
-        ...(codexResidentSelection
+        // Every selected provider/lifecycle criterion's server environment. The launcher
+        // override replaces the pinned CLI the connection would spawn; the reading paths are
+        // the stand-in's own channel back to the spec; the PATH shim is what the terminal will
+        // actually run, put first by `npm_config_prefix` (the entry the shell service moves to
+        // the head of PATH). Absent from every selection that names no such spec, so other
+        // servers keep the pinned CLI and the operator's PATH.
+        ...providerEntries.reduce(
+          (env, entry) => ({ ...env, ...entry.serverEnv(dataDir) }),
+          {} as Record<string, string>,
+        ),
+        // The agy permission criterion's three fixtures, and nothing else about the server changes. `AGY_BIN`
+        // is the launch seam the driver already reads; the PATH prefix is what makes the auth facet's
+        // `agy --version` probe and the model facet's `agy models` read resolve the stand-in; the readings
+        // path is the stand-in's own channel back to the spec. Absent from every selection that does not name
+        // this file, so other servers keep the real CLI (or no agy at all) on their PATH.
+        ...(agySelection
           ? {
-              CODEX_APP_SERVER_LAUNCHER: CODEX_FAKE_APP_SERVER,
-              CODEX_FAKE_READINGS,
-              CODEX_FAKE_HOLD_MS: String(CODEX_FAKE_HOLD_MS),
-              CODEX_FAKE_HOLD_MARKER,
-              CODEX_FAKE_SHELL_LOG,
-              npm_config_prefix: CODEX_FAKE_SHELL_DIR,
-              PATH: `${CODEX_FAKE_SHELL_DIR}${path.delimiter}${process.env.PATH ?? ''}`,
+              AGY_BIN: AGY_FAKE_BIN,
+              QUAY_E2E_AGY_READINGS: AGY_FAKE_READINGS,
             }
+          : {}),
+        // One PATH key for every fake CLI a selected criterion needs; two spread keys would let the
+        // later one replace the earlier one in a full-tree run.
+        ...(e2ePathPrefixes.length > 0
+          ? { PATH: [...e2ePathPrefixes, process.env.PATH ?? ''].join(path.delimiter) }
           : {}),
         // The turn-run path (SPEC §6) is what stamps a delivery's ORIGIN onto the run's options
         // (`DELIVERY_SOURCE_OPTION`) — and the stream-representation criterion reads exactly that
@@ -4237,12 +4324,16 @@ export default defineConfig({
             }
           : {}),
         // The stand-in Realtime upstream's address, for the voice criterion's
-        // selection only: the spec binds that port itself and speaks DashScope's
+        // selection only: the spec binds a port itself and speaks DashScope's
         // frames on it, so this run's `/voice-realtime` proxy dials the spec
-        // rather than the network. See `voiceRealtimeSelection`.
+        // rather than the network. The address is read from the file the spec
+        // writes AFTER binding (AC-323), not chosen by a probe-then-release
+        // here; the fixed variable is set to the empty string so an ambient
+        // value cannot point the stand-in run at a real endpoint.
         ...(voiceRealtimeSelection
           ? {
-              VOICE_REALTIME_ENDPOINT: `ws://127.0.0.1:${process.env.QUAY_E2E_VOICE_REALTIME_PORT}`,
+              VOICE_REALTIME_ENDPOINT: '',
+              VOICE_REALTIME_ENDPOINT_FILE: VOICE_UPSTREAM_ENDPOINT_FILE,
               // CLOUD API FORBIDDEN BY CONSTRUCTION. The spread above (`...process.env`) lets an
               // ambient `DASHSCOPE_API_KEY` reach this throwaway server; that would make a
               // mis-pointed endpoint dial the real DashScope instead of failing closed. Setting the

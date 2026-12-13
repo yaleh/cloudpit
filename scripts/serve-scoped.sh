@@ -2,7 +2,7 @@
 # serve-scoped.sh start|stop|restart|status — run the :3001 server as its own systemd user service.
 #
 # Two modes, chosen by QUAY_SERVER_CMD:
-#   unset (production)  drive the FIXED unit claudecodeui-server.service that
+#   unset (production)  drive the FIXED unit cloudpit-server.service that
 #                       scripts/install-server-unit.sh installs from scripts/systemd/. Restart policy,
 #                       heap ceiling and log path live in that unit file, not here. This script no
 #                       longer passes any PATH: node/claude come from the user manager's environment
@@ -21,7 +21,7 @@
 # Restart and the heap ceiling (2026-09-25, the other half of that incident): isolation alone
 # leaves the server DOWN and unnoticed when it does die — server.log simply ended, and the only
 # detector was a person happening to look. So the unit now carries
-#   Restart=on-failure  RestartSec=5  StartLimitBurst=5  StartLimitIntervalSec=60
+#   Restart=always  RestartSec=5  StartLimitBurst=5  StartLimitIntervalSec=60
 # and the server runs with a V8 heap ceiling, `NODE_OPTIONS=--max-old-space-size=<MB>`
 # (default 2048, `QUAY_SERVER_HEAP_MB` overrides, `off` omits it). A leak then ends as a
 # non-zero exit at a predictable point and Restart= picks the server up, instead of growing until
@@ -29,9 +29,11 @@
 # uncapped server on a leak path is a host-wide problem, not a server problem. A caller's own
 # `NODE_OPTIONS` is APPENDED to, never replaced.
 #
-# A clean `stop` is not a failure and must never trigger a restart; the five-restarts-in-60s burst
-# limit is what keeps a genuinely crash-looping server from spinning forever — it is left visibly
-# failed instead.
+# `always`, not `on-failure` (2026-12-12): the server's SIGTERM handler exits 0, so an external
+# SIGTERM is a success to systemd and `on-failure` left it down for 6m15s / 10m07s (two events).
+# A clean `stop` is still a stop job and must never trigger a restart; the five-restarts-in-60s
+# burst limit is what keeps a genuinely crash-looping server from spinning forever — it is left
+# visibly failed instead.
 #
 # Still NO MemoryMax on this unit: a cgroup cap would make the server the OOM victim again rather
 # than a bystander, which is the opposite of what the incident needed. The heap ceiling is a
@@ -45,7 +47,7 @@
 #
 # Test seams — the defaults ARE the production behaviour; these exist so the script can be driven
 # without touching :3001 or the real unit (see scripts/serve-scoped-check.sh):
-#   QUAY_SERVER_UNIT      unit name (default claudecodeui-server)
+#   QUAY_SERVER_UNIT      unit name (default cloudpit-server)
 #   QUAY_SERVER_CMD       managed command LINE, word-split; setting it selects the transient mode
 #   QUAY_SERVER_LOG       log file (transient mode; the fixed unit's is in its drop-in)
 #   QUAY_SERVER_HEAP_MB   heap ceiling in MB (transient mode; default 2048; `off` or `0` omits it —
@@ -56,7 +58,7 @@
 set -eu
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-UNIT="${QUAY_SERVER_UNIT:-claudecodeui-server}"
+UNIT="${QUAY_SERVER_UNIT:-cloudpit-server}"
 HOST="${HOST:-0.0.0.0}"
 SERVER_PORT="${SERVER_PORT:-3001}"
 SERVER_CMD="${QUAY_SERVER_CMD:-}"   # empty = the fixed unit (production)
@@ -128,7 +130,7 @@ case "${1:-}" in
       "${SETENV[@]}" \
       --property=StandardOutput=append:"$LOG_FILE" \
       --property=StandardError=append:"$LOG_FILE" \
-      --property=Restart=on-failure \
+      --property=Restart=always \
       --property=RestartSec=5 \
       --property=StartLimitBurst=5 \
       --property=StartLimitIntervalSec=60 \

@@ -1,5 +1,9 @@
 export { default as Sidebar } from '@/modules/sidebar/Sidebar';
-export { default as ResidentMark } from '@/modules/sidebar/ResidentMark';
+// The session row's options menu, exported so the capability-disclosure criterion
+// renders the exact menu a person opens (tests import cross-module symbols through
+// barrels; see AGENTS.md).
+export { default as SessionOptions } from '@/modules/sidebar/projects/SessionOptions';
+export { default as ResidentMark } from '@/modules/sidebar/projects/ResidentMark';
 // The expanded panel body, exported for a criterion that mounts the shipped sidebar
 // beside the workspace (the discussion lane's two surfaces).
 export { default as SidebarContent } from '@/modules/sidebar/SidebarContent';

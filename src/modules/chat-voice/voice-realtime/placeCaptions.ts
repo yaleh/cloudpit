@@ -36,7 +36,7 @@
  * scenario lane drives `voiceTranscriptRows` on both the browser and the node side and compares the
  * two — so what a delivery accounts for is still asked in exactly one place.
  */
-import type { VoiceRealtimeCaption, VoiceRealtimeDelivery } from '@/modules/chat-voice/voice-realtime/useVoiceRealtimeSession';
+import type { VoiceRealtimeCaption, VoiceRealtimeDelivery } from '@/modules/chat-voice/voice-realtime/voiceRealtimeCaptionTypes';
 import type { ChatMessage, VoiceRealtimeSegmentOutcome } from '@/shared/types';
 
 function toEpochMs(value: unknown): number | null {
