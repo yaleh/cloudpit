@@ -13,8 +13,9 @@
  *                table reports it by name;
  *   (b) red    — the same module WITHOUT its registration line never composes,
  *                so the registration line is what makes it boot;
- *   (c) real   — `server/index.ts` is ≤ 800 lines, its table is built through
- *                the shared contract, and each simple module is one line of it.
+ *   (c) real   — the composition root (`server/main.ts`, moved out of the entry stub
+ *                by `gap-server-bootstrap-phase-explicit`) is ≤ 800 lines, its table is
+ *                built through the shared contract, and each simple module is one line of it.
  *
  * The fixture is in-process and imports only the contract leaf, so it neither
  * binds a port nor starts the server. The real-tree leg reads the composition
@@ -35,7 +36,7 @@ import {
 
 const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(TEST_DIR, '../../..');
-const INDEX_PATH = path.join(REPO_ROOT, 'server/index.ts');
+const INDEX_PATH = path.join(REPO_ROOT, 'server/main.ts');
 const INDEX_SOURCE = readFileSync(INDEX_PATH, 'utf8');
 
 /** The simple modules whose registration the root spells on ONE line. */
@@ -90,13 +91,13 @@ test('AC4(b): without the registration line the module never composes (red readi
 test('AC4(c): the real root is ≤800 lines, uses the contract, and one-lines a simple module', () => {
   const lines = INDEX_SOURCE.split('\n').length - (INDEX_SOURCE.endsWith('\n') ? 1 : 0);
   const tableStart = INDEX_SOURCE.indexOf('createCompositionTable([');
-  assert.ok(tableStart >= 0, 'server/index.ts must build its ordered table through the shared contract');
+  assert.ok(tableStart >= 0, 'server/main.ts must build its ordered table through the shared contract');
   const tableEnd = INDEX_SOURCE.indexOf(']);', tableStart);
   assert.ok(tableEnd > tableStart, 'the composition table literal must be closed');
   const tableSource = INDEX_SOURCE.slice(tableStart, tableEnd);
 
   console.log(`[module-registration] indexLines=${lines} tableChars=${tableSource.length}`);
-  assert.ok(lines <= 800, `server/index.ts is ${lines} lines; the composition root must stay ≤800`);
+  assert.ok(lines <= 800, `server/main.ts is ${lines} lines; the composition root must stay ≤800`);
 
   for (const moduleName of TABLE_MODULES) {
     assert.ok(tableSource.includes(moduleName), `${moduleName} must be a table entry`);

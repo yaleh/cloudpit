@@ -16,6 +16,13 @@ import { fileURLToPath } from 'url';
 
 import Database from 'better-sqlite3';
 
+import { readAmbientDatabasePath, readInstalledDatabasePath } from './database-path.js';
+
+// The entry installs the bootstrap's resolved path before this module's composition root
+// evaluates; callers that hold the path themselves pass it explicitly. Re-exported from
+// the connection module so the database barrel keeps its one import surface.
+export { installDatabasePath } from './database-path.js';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -43,16 +50,23 @@ CREATE TABLE IF NOT EXISTS app_config (
 // ---------------------------------------------------------------------------
 
 /**
- * Resolves the database file path from environment or falls back
- * to the legacy location inside the server/database/ folder.
+ * Resolves the database file path from EXPLICIT inputs only — never from an
+ * evaluation-time environment read.
  *
  * Priority:
- *   1. DATABASE_PATH environment variable (set by cli.js or load-env-vars.js)
- *   2. Legacy path: server/database/auth.db
+ *   1. A path the caller passes (the composition entry's `databasePath`);
+ *   2. the path the server entry installed before the module graph evaluated
+ *      (`installDatabasePath`, fed by `server/load-env.ts`'s one resolution);
+ *   3. the call-time `DATABASE_PATH` override a test or CLI probe set for a process
+ *      that did not run the server bootstrap;
+ *   4. the legacy path: server/database/auth.db.
+ *
+ * This module holds no `process.env` read of its own: the ambient override lives in
+ * `./database-path.ts` and is consulted at CALL time, which is what keeps a module
+ * that evaluates early from freezing a half-initialized path.
  */
-function resolveDatabasePath(): string {
-    // process.env.DATABASE_PATH is set by load-env-vars.js to either the .env value or a default(~/.cloudcli/auth.db) in the user's home directory. 
-    return process.env.DATABASE_PATH || resolveLegacyDatabasePath();
+function resolveDatabasePath(databasePath?: string): string {
+    return databasePath || readInstalledDatabasePath() || readAmbientDatabasePath() || resolveLegacyDatabasePath();
 }
 
 /**
@@ -146,10 +160,10 @@ let instance: Database.Database | null = null;
  *   5. Eagerly creates the app_config table (auth reads JWT secret at import time)
  *   6. Logs the database location
  */
-export function getConnection(): Database.Database {
+export function getConnection(databasePath?: string): Database.Database {
   if (instance) return instance;
 
-  const dbPath = resolveDatabasePath();
+  const dbPath = resolveDatabasePath(databasePath);
 
   ensureDatabaseDirectory(dbPath);
   migrateLegacyDatabase(dbPath);
@@ -171,10 +185,13 @@ export function getConnection(): Database.Database {
 
 /**
  * Returns the resolved database file path without opening a connection.
- * Useful for diagnostics and CLI status commands.
+ * Useful for diagnostics, CLI status commands and the bootstrap criterion.
+ *
+ * `databasePath` is the explicit input when the caller already holds one; omitting it
+ * reads the entry-installed path, then the call-time test/CLI override.
  */
-export function getDatabasePath(): string {
-  return resolveDatabasePath();
+export function getDatabasePath(databasePath?: string): string {
+  return resolveDatabasePath(databasePath);
 }
 
 /**

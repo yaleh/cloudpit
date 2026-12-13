@@ -7,7 +7,6 @@ import { sessionsDb } from '@/modules/database/index.js';
 import { sessionHostManager } from '@/modules/session-hosts/index.js';
 import { terminalTextStyles } from '@/shared/utils.js';
 
-import { DATA_ROOTS } from './load-env.js';
 import { createGitModule } from './modules/git/index.js';
 import { locateQuayFleetCli, quayFleetRegistry } from './modules/quay/index.js';
 import { createCockpitCardsModule, createCockpitModule } from './modules/cockpit/index.js';
@@ -24,11 +23,16 @@ import type { ServerSettings } from './modules/settings/index.js';
  *
  * One factory builds the process's single chat control service and the two
  * feature modules that send through it (the cockpit cards/hub and the M3
- * liaison inbox). Its only root-local input is the boot-time server settings
- * reading; everything else is reached through the owning module's barrel.
+ * liaison inbox). Its root-local inputs are the boot-time server settings
+ * reading and the bootstrap-resolved cockpit feedback file; everything else is
+ * reached through the owning module's barrel.
  */
-export function createCockpitLiaisonWiring(input: { serverSettings: ServerSettings }) {
-    const { serverSettings } = input;
+export function createCockpitLiaisonWiring(input: {
+    serverSettings: ServerSettings;
+    /** The bootstrap's ONE data-root resolution, handed down as an explicit input. */
+    cockpitCardFeedbackPath: string;
+}) {
+    const { serverSettings, cockpitCardFeedbackPath } = input;
 // The cockpit's CARD module is built BELOW, after the one chat control service it sends
 // through exists: its two content executors are bound to that service in
 // `cockpit-executors-wiring.ts`. The module is a leaf, so the boot-time `cockpit.fixtureCards`
@@ -78,7 +82,7 @@ const cockpitCards = createCockpitCardsModule({
     fixtureFeedback: serverSettings.cockpit.fixtureFeedback,
     // The feedback overlay is Cloudpit's own lifecycle state: it survives a refresh and a
     // restart, so a sent-but-unconfirmed action is still readable on the next boot.
-    feedbackFilePath: DATA_ROOTS.cockpitCardFeedbackPath,
+    feedbackFilePath: cockpitCardFeedbackPath,
     providers: [
         createCockpitFleetProvider({
             enabled: serverSettings.cockpit.fleetCards.enabled,

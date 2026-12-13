@@ -197,8 +197,8 @@
     "burnDownPerRound": 1000,
     "totalLines": 311609,
     "grandfathered": {
-      "server/index.ts": 758,
       "server/knowledge-facts-wiring.ts": 842,
+      "server/main.ts": 758,
       "server/modules/architecture/cache.ts": 301,
       "server/modules/architecture/generator.ts": 1591,
       "server/modules/architecture/mentions.ts": 377,
