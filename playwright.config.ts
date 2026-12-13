@@ -2546,7 +2546,7 @@ const seedMobileSendKeyWorkspace = () => {
 // `e2e/support/provider-test-manifest.mjs`; its seeding, server environment, spec
 // environment and PATH shim are ALL derived from the entries this invocation selected.
 // Nothing criterion-specific lives here — a new provider/lifecycle e2e is a manifest
-// entry plus its spec, and `scripts/provider-test-manifest.test.mjs` pins that property
+// entry plus its spec, and `server/shared/tests/provider-test-manifest.test.ts` pins that property
 // (no provider spec name appears literally in this file). The `agy` criteria further down
 // are the next migration samples; they still carry their wiring inline.
 const providerEntries = selectedProviderEntries(selectedSpecFiles());

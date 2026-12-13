@@ -22,7 +22,7 @@
  *   1. write `e2e/<name>.spec.ts`;
  *   2. add one entry below.
  *
- * No `playwright.config.ts` edit. `scripts/provider-test-manifest.test.mjs` pins that
+ * No `playwright.config.ts` edit. `server/shared/tests/provider-test-manifest.test.ts` pins that
  * property (it asserts the config carries no provider spec literal and that the fake
  * transport's `process.env` reads are all injected here).
  *
