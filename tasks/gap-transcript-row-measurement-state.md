@@ -1,7 +1,7 @@
 ---
 id: gap-transcript-row-measurement-state
 title: 分离 transcript 行的挂载状态与真实几何测量状态
-status: todo
+status: ready
 labels:
   - gap
   - defect
