@@ -2,7 +2,7 @@
 id: gap-lifecycle-test-manifest-and-pin-reseal
 title: Lifecycle 测试基础设施：provider e2e 走 test manifest、playwright.config 零改动、pin 由
   reseal 生成且手工编辑 0
-status: ready
+status: done
 labels:
   - gap
 parent: null
