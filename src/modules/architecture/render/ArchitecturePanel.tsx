@@ -19,17 +19,16 @@ import { resolveCurationItems, useProjectSearch } from '@/modules/architecture/h
 
 
 import { nodeFileOf } from '@/modules/architecture/layout/plantuml/archguardToPlantUml';
-import { rankArchitectureDetail, type ArchitectureDetailTier } from '@/modules/architecture/dom/readout/detailRanking';
+import { type ArchitectureDetailTier } from '@/modules/architecture/dom/readout/detailRanking';
 
-import { applyFilter, ARCHITECTURE_ELEMENT_KINDS, hiddenTotal, relationsForPreset, type ArchitectureElementRelationFilter, type ArchitectureRelationPreset } from '@/modules/architecture/dom/readout/elementRelationFilter';
+import { ARCHITECTURE_ELEMENT_KINDS, hiddenTotal, relationsForPreset, type ArchitectureElementRelationFilter, type ArchitectureRelationPreset } from '@/modules/architecture/dom/readout/elementRelationFilter';
 import { classifyEmptyStateCause } from '@/modules/architecture/dom/readout/emptyStateCause';
 
 import { BOTTOM_SLOT_INFO_INSET_PX, overlayLayoutDefect } from '@/modules/architecture/dom/readout/bottomSlotLayout';
 import { shortTouchDockForm, TOUCH_TARGET_STYLE, useTouchLayout } from '@/modules/architecture/hooks/useTouchLayout';
-import { fitToLayoutBudget, LAYOUT_NODE_BUDGET } from '@/modules/architecture/dom/planning/layoutBudget';
 import { buildReadout, drawnKindCounts } from '@/modules/architecture/dom/readout/readoutNumbers';
 import { type ArchitectureHintRect } from '@/modules/architecture/dom/readout/hoverHintPlacement';
-import type { ArchitectureDetailReading, ArchitectureRendererEdge, ArchitectureRendererGraph, ArchitectureRendererHover, ArchitectureRendererNode } from '@/modules/architecture/dom/rendererContract';
+import type { ArchitectureRendererEdge, ArchitectureRendererGraph, ArchitectureRendererHover, ArchitectureRendererNode } from '@/modules/architecture/dom/rendererContract';
 
 import { createSelectionState, reduceSelection, selectionInScope, selectionsInScope, type ArchitectureSelection, type ArchitectureSelectionScope } from '@/modules/architecture/dom/interaction/selectionModel';
 import { useArchitectureGraph } from '@/modules/architecture/dom/planning/useArchitectureGraph';
@@ -44,11 +43,12 @@ import { parseArchitectureDeepLink, type ArchitectureDeepLinkState } from '@/mod
 
 
 import { useDismissiblePopover } from '@/modules/architecture/render/useDismissiblePopover';
-import { addHidden, EMPTY_HIDDEN, truncationReading, type ArchitectureGranularity } from '@/modules/architecture/layout/panel/panelFilters';
+import { truncationReading, type ArchitectureGranularity } from '@/modules/architecture/layout/panel/panelFilters';
 import { BROWSER_CURATION_STORAGE, BROWSER_PANEL_STORAGE, readStoredTouchHintDismissed, writeStoredTouchHintDismissed } from '@/modules/architecture/layout/panel/panelPersistence';
 import { ArchitecturePanelShell } from '@/modules/architecture/render/architecturePanelShell';
 import { nodeIdShapeOf, parseDeepLinkDiffHighlight, readReadoutExpandedInSession, READOUT_EXPANDED_SESSION_KEY } from '@/modules/architecture/render/architecturePanelShared';
 import type { ArchitecturePanelProps, ArchitecturePanelRenderer } from '@/modules/architecture/render/architecturePanelModel';
+import { buildArchitecturePanelView } from '@/modules/architecture/render/architecturePanelView';
 
 /**
  * Rendered by WorkspaceMain when the architecture tab is active. It requests the
@@ -340,8 +340,6 @@ function useArchitecturePanelModel({
   const pinnedIdSet = useMemo(() => new Set(pinnedIds), [pinnedIds]);
   // Hidden relations are keyed by (from, to, type): the same pair can be linked
   // by more than one relation kind, and only the chosen kind disappears.
-  const hiddenEdgeKey = (edge: { from: string; to: string; relationType: string }): string =>
-    `${edge.from}\u0000${edge.to}\u0000${edge.relationType}`;
   const hiddenEdgeKeys = useMemo(
     () => new Set(curationState.hiddenEdges.map((edge) => `${edge.from}\u0000${edge.to}\u0000${edge.type}`)),
     [curationState.hiddenEdges],
@@ -471,84 +469,36 @@ function useArchitecturePanelModel({
   const { view, refreshing, reload } = useArchitectureGraph(projectId, sessionId, scope, graphQuery);
   // The payload as it arrived for the current subgraph.
   const rawNeighbourhood = view.status === 'loaded' ? view.result.graph[granularity] : null;
-  // The exemptions the filter honours: a direct session seed (stated from the
-  // same rule the pure function applies) AND a manual pin. A pin is exempt from
-  // the element axis and from the isolated-node cut, exactly like a direct seed
-  // — but it stays its own tier in the drawing.
-  const filterExemptIds = useMemo(
-    () => new Set(
-      (rawNeighbourhood?.nodes ?? [])
-        .filter((node) => (
-          node.mentionTier === 'pinned'
-          || (node.distance === 0 && (node.mentionTier === undefined || node.mentionTier === 'direct'))
-        ))
-        .map((node) => node.id),
-    ),
-    [rawNeighbourhood],
-  );
-  // The element axis is the class view's alone; the file view keeps every kind
-  // (file nodes carry none) while still honouring the relation/isolated axes.
-  const effectiveKinds = granularity === 'entity' ? filter.kinds : ARCHITECTURE_ELEMENT_KINDS;
-  const displayFilter = useMemo(
-    () => ({
-      kinds: effectiveKinds,
-      relations: filter.relations,
-      hideIsolated: filter.hideIsolated,
-      // Also on the file view: a file node carries no kind, so the list is
-      // inert there without needing a second filter shape.
-      keepMentionedKinds: filter.keepMentionedKinds,
+  // The local DRAW derivation — the element/relation filter (exempting seeds and
+  // pins), the hidden-relation cut, the one-node solo slice, the detail tier's
+  // ranking, and the layout budget's final cut — is ONE pure call. The hook
+  // supplies the current facts and renders the returned values; the engine has
+  // no React or DOM dependency, so `architecturePanelView` is testable without a
+  // renderer. `hiddenEdgeKeys` is the content digest of the hidden list, so it
+  // is the only dependency that list needs.
+  const {
+    filteredGraph,
+    activeNeighbourhood,
+    displayNeighbourhood,
+    hiddenReading,
+    detailRanking,
+    detailReading,
+    layoutFit,
+  } = useMemo(
+    () => buildArchitecturePanelView({
+      rawNeighbourhood,
+      granularity,
+      filter,
+      hiddenEdgeKeys,
+      soloNodeId,
+      detail,
+      // The server counted the request's filter against the UNFILTERED scope; a
+      // narrower local selection adds its own extra cut on top (see the engine).
+      serverHidden: view.status === 'loaded' ? view.result.stats.hidden : undefined,
+      focusNodeId: focusTarget?.id ?? null,
+      pinnedIds,
     }),
-    [effectiveKinds, filter.relations, filter.hideIsolated, filter.keepMentionedKinds],
-  );
-  // The filter over the arrived payload. Narrowing is answered here (no
-  // round-trip); widening has already been requested by `changeFilter`, which
-  // keeps this old drawing on screen until the new reading lands.
-  const filteredGraph = useMemo(
-    () => (rawNeighbourhood === null ? null : applyFilter(rawNeighbourhood, displayFilter, filterExemptIds)),
-    [rawNeighbourhood, displayFilter, filterExemptIds],
-  );
-  // The filtered subgraph, with a stable identity so the detail ranking (and the
-  // renderer below it) only redo work when the graph itself changes — a hover
-  // must never re-lay the diagram. Hidden relations are a DISPLAY cut only: the
-  // nodes stay, the chosen (from, to, type) edges disappear.
-  const activeNeighbourhood = useMemo(
-    () => (filteredGraph === null
-      ? null
-      : {
-          nodes: filteredGraph.nodes,
-          edges: filteredGraph.edges.filter((edge) => !hiddenEdgeKeys.has(hiddenEdgeKey(edge))),
-        }),
-    // `hiddenEdgeKeys` is the content digest of the hidden list; the helper is
-    // pure, so it needs no dependency of its own.
-    [filteredGraph, hiddenEdgeKeys],
-  );
-  // The drawing's slice: the one-node "只显示它自己" filter (a pinned item's
-  // menu action), applied on top of the readings above. Search and the manager
-  // still read `activeNeighbourhood` so they can find what is folded away.
-  const displayNeighbourhood = useMemo(() => {
-    if (activeNeighbourhood === null || soloNodeId === null) return activeNeighbourhood;
-    const node = activeNeighbourhood.nodes.find((candidate) => candidate.id === soloNodeId);
-    return node === undefined ? activeNeighbourhood : { nodes: [node], edges: [] };
-  }, [activeNeighbourhood, soloNodeId]);
-  // What to say was hidden: the server counted the request's filter against the
-  // UNFILTERED scope; a narrower local selection adds its own extra cut on top.
-  const serverHidden = view.status === 'loaded' ? view.result.stats.hidden : undefined;
-  const hiddenReading = useMemo(
-    () => addHidden(serverHidden ?? EMPTY_HIDDEN, filteredGraph?.hidden ?? EMPTY_HIDDEN),
-    [serverHidden, filteredGraph],
-  );
-  const detailRanking = useMemo(
-    () => (displayNeighbourhood === null
-      ? null
-      : rankArchitectureDetail(displayNeighbourhood.nodes, displayNeighbourhood.edges, detail)),
-    [displayNeighbourhood, detail],
-  );
-  // The two numbers the detail knob reports: retained vs. in-scope (pre-cut).
-  const detailReading = useMemo<ArchitectureDetailReading | undefined>(
-    () => (detailRanking === null || displayNeighbourhood === null
-      ? undefined
-      : { shown: detailRanking.retainedNodeIds.size, totalInScope: displayNeighbourhood.nodes.length }),
-    [detailRanking, displayNeighbourhood],
+    [rawNeighbourhood, granularity, filter, hiddenEdgeKeys, soloNodeId, detail, view, focusTarget, pinnedIds],
   );
   // The control that opened the sheet. Closing the dialog returns focus here.
   const sheetTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -556,13 +506,6 @@ function useArchitecturePanelModel({
   // in-flow row above the canvas. Both are renderer portal targets reported to
   // the chrome owner; the owner publishes them with the rest of the surface
   // state (see `sheetControlsHost` / `canvasHeaderHost`).
-  // The node the reader asked for is PINNED: the layout budget may cut a large
-  // graph down to its most important nodes, and a searched-for node must
-  // survive that cut even when its own importance would put it outside it.
-  const pinnedNodeIds = useMemo(
-    () => (focusTarget === null ? [] : [focusTarget.id]),
-    [focusTarget],
-  );
   // The ONE selection (an entity, a relation, or nothing) plus the scope it was
   // made in. The scope is part of the state so switching the file/class view or
   // the session clears it in the same transition — no effect can race a render
@@ -596,28 +539,6 @@ function useArchitecturePanelModel({
   // snapshot destructured at the top of the component is the render side. Its
   // rules — the dock's explicit-vs-selection open, the layout-lock window, the
   // drawer height clamp — live in `architectureChromeController`.
-  // The graph the renderer actually receives: the detail tier's cut, then the
-  // layout budget's cut. PlantUML/ELK runs on the main thread and its layout
-  // cost grows super-linearly with the node count, so an over-budget drawing
-  // would freeze the tab; the budget is a local view bound, never a refetch.
-  // A pin (and the search's focus target) must survive the layout budget's cut:
-  // the reader asked for that node explicitly.
-  const layoutPinnedIds = useMemo(
-    () => [...new Set([...pinnedNodeIds, ...pinnedIds])],
-    [pinnedNodeIds, pinnedIds],
-  );
-  const layoutFit = useMemo(
-    () => (displayNeighbourhood === null
-      ? null
-      : fitToLayoutBudget(
-        displayNeighbourhood.nodes,
-        displayNeighbourhood.edges,
-        detail,
-        LAYOUT_NODE_BUDGET,
-        layoutPinnedIds,
-      )),
-    [displayNeighbourhood, detail, layoutPinnedIds],
-  );
   // The one-line readout, legend, unresolved-list and scope-hygiene disclosures
   // are chrome-owner readings (see the snapshot above); the legend's own focus
   // return stays here because it is a DOM gesture, not open/close state.

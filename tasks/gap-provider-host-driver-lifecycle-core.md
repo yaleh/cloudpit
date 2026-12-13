@@ -102,3 +102,13 @@ L_G server-import-cycle-budget: uncommitted-cycles=0 provider-package-cycles=0 p
 - server/shared/tests/server-import-cycle-budget.baseline.json
 - scripts/suite-duration-baseline.tsv
 - tasks/gap-provider-host-driver-lifecycle-core.md
+
+## Blocker
+
+**2026-12-13T07:11:57.862Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=merge-develop: Auto-merging scripts/suite-duration-baseline.tsv
+CONFLICT (content): Merge conflict in scripts/suite-duration-baseline.tsv
+Automatic merge failed; fix conflicts and then commit the result.
+- run_id：wk-prod-anchor
+- session_id：4c95350c-37f7-4347-8e53-46bda09d6a5d
