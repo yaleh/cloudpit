@@ -1,7 +1,7 @@
 ---
 id: gap-discussion-lane-real-entry-anchor
 title: 讨论 lane 真实入口锚交付与依赖后候选自动复验
-status: todo
+status: ready
 labels:
   - gap
 parent: null
