@@ -2,7 +2,7 @@
 id: gap-ac135-alias-compiled-extension-single-rule
 title: AC-135 判据回归：纯 node 探针/夹具的别名解析不重写显式 .js 扩展，@/shared/utils/index.js
   解析失败，探针与 falsification 套件同时红
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -48,17 +48,50 @@ src/shared/utils.ts -> @/shared/utils/index.js
 
 ## AC
 
-- [ ] `node scripts/asr-trim-capability-check.mjs` 在仓库根退出 0，stdout 六项 `check <name>: ok` 均存在（declaration、read-point、single-source、decision、default、discipline）
-- [ ] `node --test scripts/asr-trim-capability-check.test.mjs` 退出 0，`buildFixture` 不再报 `src/shared/utils.ts -> @/shared/utils/index.js`，通过用例数不少于修复前的 12
-- [ ] 别名分支对「别名 + 显式 `.js`/`.jsx` + 目录包 index」与相对分支给出同一解析答案（`@/shared/utils/index.js` → `src/shared/utils/index.ts`），且测试中有直接断言该答案（或两处 import 同一 helper，只有一份实现）
-- [ ] 新增 falsification case：删除夹具中该别名目标的 `.ts` 后，探针红在具名检查或 `check probe` 并命名该 specifier 与 importer；不得因修复而静默通过
-- [ ] 探针在别名目标不存在时仍回落到 `nextResolve`，负控制保留 `Cannot find package '@/shared' imported from …` 形态的错误
-- [ ] `git diff --stat` 只触及 `## Touches` 声明的文件
+- [x] `node scripts/asr-trim-capability-check.mjs` 在仓库根退出 0，stdout 六项 `check <name>: ok` 均存在（declaration、read-point、single-source、decision、default、discipline）
+- [x] `node --test scripts/asr-trim-capability-check.test.mjs` 退出 0，`buildFixture` 不再报 `src/shared/utils.ts -> @/shared/utils/index.js`，通过用例数不少于修复前的 12
+- [x] 别名分支对「别名 + 显式 `.js`/`.jsx` + 目录包 index」与相对分支给出同一解析答案（`@/shared/utils/index.js` → `src/shared/utils/index.ts`），且测试中有直接断言该答案（或两处 import 同一 helper，只有一份实现）
+- [x] 新增 falsification case：删除夹具中该别名目标的 `.ts` 后，探针红在具名检查或 `check probe` 并命名该 specifier 与 importer；不得因修复而静默通过
+- [x] 探针在别名目标不存在时仍回落到 `nextResolve`，负控制保留 `Cannot find package '@/shared' imported from …` 形态的错误
+- [x] `git diff --stat` 只触及 `## Touches` 声明的文件
 
 ## DoD
 
-- [ ] 在交付树上直接复跑 `node scripts/asr-trim-capability-check.mjs` 退出 0，并把六行 `ok` 原文粘进任务（不是引用台账）
-- [ ] `node --test scripts/asr-trim-capability-check.test.mjs` 全绿，贴出 pass/fail 计数，含新增的 `.js` 目录包别名 case
-- [ ] 反证：临时把 `src/shared/utils.ts` 的 `@/shared/utils/index.js` 改成一个不存在的目标，探针必须红在 `check probe` 并命名该 specifier 与 importer（证明解析器真的在解析这条边），随后还原
-- [ ] scoped 门绿（`bash scripts/test.sh --for-task gap-ac135-alias-compiled-extension-single-rule` 或 driver 口径），typecheck 绿
-- [ ] 恢复工作树后 `git status` 只剩声明的 Touches 改动
+- [x] 在交付树上直接复跑 `node scripts/asr-trim-capability-check.mjs` 退出 0，并把六行 `ok` 原文粘进任务（不是引用台账）
+- [x] `node --test scripts/asr-trim-capability-check.test.mjs` 全绿，贴出 pass/fail 计数，含新增的 `.js` 目录包别名 case
+- [x] 反证：临时把 `src/shared/utils.ts` 的 `@/shared/utils/index.js` 改成一个不存在的目标，探针必须红在 `check probe` 并命名该 specifier 与 importer（证明解析器真的在解析这条边），随后还原
+- [x] scoped 门绿（`bash scripts/test.sh --for-task gap-ac135-alias-compiled-extension-single-rule` 或 driver 口径），typecheck 绿
+- [x] 恢复工作树后 `git status` 只剩声明的 Touches 改动
+
+## 验证记录
+
+**实现（worktree `gap-ac135-alias-compiled-extension-single-rule`，commit `3fb9feecc`）。** 探针导出唯一实现 `resolveSourceSpecifier(root, fromRelative, specifier)`：别名 `@/X` / `@shared/X` 与相对说明符都汇入同一个 `sourceFileFor`；带 `.js`/`.jsx` 的路径先试同词干 `.ts`/`.tsx`，再试精确文件，最后才做无扩展追加与目录包 `index`。`registerSourceRootAlias` 的别名分支与相对分支都调用它；别名解析不到时仍 `return nextResolve(...)`。测试的 `resolveSpecifier` 改为 `return resolveSourceSpecifier(...)`（探针模块的运行体已用 `process.argv[1]` 守卫，import 无副作用），不再有第二份扩展规则。
+
+**DoD-1 探针输出原文（交付树，退出 0）。**
+
+```
+scan: 1779 production sources under /data/home/yale/work/claudecodeui-worktrees/gap-ac135-alias-compiled-extension-single-rule across 5 globs
+declaration module: src/shared/voice/voiceTrim.ts
+check declaration: ok the registration table (shared/asr/asrRegistry.ts) declares 6 row(s), read off the adapter modules
+check read-point: ok src/shared/voice/voiceTrim.ts reads the capability at trimDecisionFor
+check single-source: ok 1 production file(s) reach trimDecisionFor: src/modules/chat-voice/hooks/useVoiceInput.ts; no file answers 裁不裁 by hand
+check decision: ok trimDecisionFor takes the trim path for openai-compatible, sensevoice-local, sensevoice-wasm and declines it for useful
+check default: ok a deployment that names no provider resolves to openai-compatible (first registered), which declares destructive and is trimmed; src/shared/voice/voiceDebug.ts's own default is true — the shipped chain still trims
+check discipline: ok every declaration outside destructive names its own paired experiment, and every named record exists
+```
+
+**DoD-2 falsification 套件（`node --test scripts/asr-trim-capability-check.test.mjs`，退出 0）。** `tests 13 / pass 13 / fail 0 / cancelled 0 / skipped 0`；修复前为 12。新增用例：`an aliased explicit .js on a directory package index resolves like the relative spelling, and deleting its target reds check probe (AC3/AC4)`。该用例先直接断言 `resolveSourceSpecifier(REPO_ROOT, 'src/shared/utils.ts', '@/shared/utils/index.js') === 'src/shared/utils/index.ts'` 且相对拼写 `./utils/index.js` 得到同一答案，再在绿夹具上删除 `src/shared/utils/index.ts`，要求探针红在 `check probe` 并命名 `@/shared` 与 `src/shared/utils.ts`。
+
+**DoD-3 反证（交付树临时改 `src/shared/utils.ts:256`，随后 `git checkout --` 还原）。**
+
+```
+check probe: FAIL Cannot find package '@/shared' imported from /data/home/yale/work/claudecodeui-worktrees/gap-ac135-alias-compiled-extension-single-rule/src/shared/utils.ts
+```
+
+退出 1，错误形态与 AC5 的负控制一致；还原后该行重新为 `export * from '@/shared/utils/index.js';`。
+
+**DoD-4 门。** `bash scripts/test.sh --for-task gap-ac135-alias-compiled-extension-single-rule` 退出 0（`scripts/*.test.mjs` 不在 `--for-task` 的选择面，输出 `no scoped test files … (thin)`，本条证据由上面的直接 `node --test` 运行承担）；`npm run typecheck`（tsconfig + server + scripts 三份）退出 0；`npx oxlint` 两个脚本无告警。完整测试套件与机械 fan-in 由 worker-driver 执行。
+
+**DoD-5 工作树。** `git status --short` 仅 `M scripts/asr-trim-capability-check.mjs`、`M scripts/asr-trim-capability-check.test.mjs`（临时负控制改动已还原）；`git diff --stat` 仅这两个 Touches 文件。
+
+该轴仍暗,理由:本任务只改 scripts/ 下纯 node 探针与反证夹具，未触及 src/、server/、shared/ 的模块依赖图，archguard 的循环/叶读数不随本次改动变化。
