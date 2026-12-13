@@ -3,7 +3,7 @@ id: gap-ac177-fixture-workspace-dir-missing-hides-project-row
 title: AC-177 判据红在夹具项目行永不渲染：AC-177 describe 的 beforeAll 未在 armScenario 前创建
   resident-ui-layout-workspace 目录，d5c2fae0c 起 dirMissing 项目只落在默认折叠的 Temporary
   组（AC-178 已在 8e05bc806 修过同一个坑，未回灌）
-status: todo
+status: ready
 labels:
   - gap
   - defect
