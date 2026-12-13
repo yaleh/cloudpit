@@ -74,6 +74,22 @@ const ASSISTANT_ROW = {
   timestamp: '2026-08-23T10:00:03.000Z',
 } as unknown as ChatMessage;
 
+/**
+ * The durable trace of a turn CodeBuddy aborted as a plain-text
+ * `status:"incomplete"` assistant row. It carries the marker and the user
+ * prompt an edit replaces, so the client never has to find that prompt in its
+ * current page.
+ */
+const INTERRUPTED_MARKER_ROW = {
+  type: 'assistant',
+  content: 'Interrupted by user',
+  timestamp: '2026-08-23T10:00:04.000Z',
+  interrupted: true,
+  interruptedBy: 'user',
+  editAnchorId: 'cb-row-u1',
+  editAnchorContent: 'first question',
+} as unknown as ChatMessage;
+
 const VISIBLE_MESSAGES = [USER_ROW, ASSISTANT_ROW, UNANCHORED_USER_ROW];
 
 vi.mock('@/modules/auth', () => ({ useAuth: () => ({ token: null }) }));
@@ -363,6 +379,68 @@ test('pressing the control hands the server-stamped anchor to the composer', () 
 test('a user row without an anchor draws no control', () => {
   const { container } = renderInterface();
   assert.equal(editButton(rowFor(container, 'legacy question')), null);
+});
+
+/* ------------------------------------------------------------------ */
+/* The interrupted-turn marker and its edit action                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * THE CLAIM. A turn CodeBuddy aborted (a persisted `status:"incomplete"`
+ * assistant row) must not render as an ordinary answer — its text is
+ * "Interrupted by user", which claims the turn finished. It renders as an
+ * interruption marker, and its "Edit and resend" action hands the composer the
+ * user prompt the server resolved from the row's `parentId` chain, so the send
+ * is a replacement (`chat.edit-send`) rather than a plain append.
+ */
+test('an interrupted assistant row is a marker, not an answer, and edits the prior prompt', () => {
+  state.messages = [INTERRUPTED_MARKER_ROW];
+  const { container } = renderInterface();
+
+  const marker = container.querySelector<HTMLElement>('[data-interrupted-turn="true"]');
+  assert.ok(marker, 'the row is drawn as an interruption marker');
+  assert.match(
+    marker.textContent ?? '',
+    /This turn was interrupted/,
+    'the marker says what happened',
+  );
+  assert.ok(
+    !(marker.textContent ?? '').includes('Interrupted by user'),
+    'the abort sentence is not painted as the assistant answer',
+  );
+
+  const button = marker.querySelector<HTMLButtonElement>('button[aria-label="Edit and resend"]');
+  assert.ok(button, 'the marker offers "edit the previous message and resend"');
+
+  fireEvent.click(button);
+  assert.deepEqual(
+    state.edits,
+    [{ content: 'first question', anchor: 'cb-row-u1' }],
+    'the composer receives the server-resolved prompt and its anchor',
+  );
+});
+
+test('the interrupted marker sends chat.edit-send with the resolved anchor', async () => {
+  const frames: Array<Record<string, unknown>> = [];
+  const composer = await mountRealComposer((frame) => frames.push(frame));
+
+  await act(async () => {
+    composer.result.current.beginEditMessage({
+      type: 'user',
+      content: 'first question',
+      timestamp: '2026-08-23T10:00:04.000Z',
+      transcriptAnchorId: 'cb-row-u1',
+    } as unknown as ChatMessage);
+  });
+  assert.equal(composer.result.current.editingAnchorId, 'cb-row-u1');
+
+  await act(async () => {
+    await composer.result.current.handleSubmit({ preventDefault: () => undefined } as never);
+  });
+  await waitFor(() => assert.equal(frames.length, 1));
+
+  assert.equal(frames[0].type, 'chat.edit-send', 'an interrupted turn is replaced, never appended');
+  assert.equal(frames[0].anchorId, 'cb-row-u1', 'the user prompt the marker resolved is what gets replaced');
 });
 
 test('supportsMessageEditing:false hides the control even on an anchored user row', () => {

@@ -336,6 +336,55 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
     return null;
   }
 
+  /*
+   * A turn the provider persisted as an interruption, not as an answer.
+   *
+   * CodeBuddy aborts a turn by writing an assistant row with
+   * `status:"incomplete"`; its text ("Interrupted by user") is not something
+   * the model produced. Drawing it as ordinary prose claims the turn finished,
+   * which is exactly the reading the user reported as wrong. The marker says
+   * what happened, and — because the server resolved the user prompt this
+   * interrupted reply belongs to — offers "edit the previous message and
+   * resend" without the client having to find that prompt in its page.
+   */
+  if (message.interrupted) {
+    const editAnchorId = message.editAnchorId;
+    return (
+      <div
+        data-interrupted-turn="true"
+        data-message-style="assistant"
+        className={`chat-message assistant ${isGrouped ? 'grouped' : ''} px-3 sm:px-0`}
+      >
+        <div className="flex w-full items-center gap-2 py-0.5">
+          <span className="inline-block h-1.5 w-1.5 flex-shrink-0 rounded-full bg-amber-400 dark:bg-amber-500" />
+          <span className="text-xs text-amber-600 dark:text-amber-400">
+            {t('message.turnInterrupted', {
+              defaultValue: 'This turn was interrupted before it finished.',
+            })}
+          </span>
+          {onEditMessage && editAnchorId && (
+            <button
+              type="button"
+              onClick={() => onEditMessage({
+                ...message,
+                // The composer's edit state is keyed on `transcriptAnchorId`,
+                // so the row hands it the user prompt the server resolved.
+                type: 'user',
+                content: message.editAnchorContent ?? '',
+                transcriptAnchorId: editAnchorId,
+              })}
+              title={t('message.editAndResend')}
+              aria-label={t('message.editAndResend')}
+              className="rounded p-1 transition-colors hover:bg-muted"
+            >
+              <PencilIcon className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   if (message.type === UNATTENDED_DIVIDER_MESSAGE_TYPE) {
     /*
      * The line that says what started the turn below it. It is drawn as a

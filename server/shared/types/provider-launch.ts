@@ -467,6 +467,41 @@ export type NormalizedMessage = {
   role?: 'user' | 'assistant';
   content?: string;
   /**
+   * Set on the assistant row a provider persisted as a *terminal interruption*
+   * — CodeBuddy writes `status:"incomplete"` with `providerData.skipRun:true`
+   * and `providerData.error.message:"Interrupted by user"` — rather than as an
+   * ordinary reply. The row's text is the interruption sentence, but it is not
+   * an answer the model produced: rendering it as prose would claim the turn
+   * completed.
+   *
+   * Absent on every ordinary assistant row, which is what keeps a clean reply
+   * rendering exactly as it always has. This is the normalized sibling of the
+   * `turnInterrupted` read-level marker: the read carries the address, the row
+   * carries the fact that it is not an answer.
+   */
+  interrupted?: boolean;
+  /**
+   * Who ended the interrupted turn. Today only `'user'` (the person aborted),
+   * stated so a client can name the interruption without inferring it from the
+   * row's text.
+   */
+  interruptedBy?: 'user';
+  /**
+   * The user row an "edit this turn" action should replace, resolved from the
+   * interrupted row's `parentId` chain to the nearest user prompt.
+   *
+   * Carried on the interrupted row so the affordance never has to find the
+   * anchor in the client store — the store may hold a page that does not
+   * include that prompt.
+   */
+  editAnchorId?: string;
+  /**
+   * The text of the user prompt named by {@link editAnchorId}, so the composer
+   * can load the turn being replaced rather than open empty. Absent when the
+   * anchor row could not be read.
+   */
+  editAnchorContent?: string;
+  /**
    * Who started this turn, when it was not a person at a browser.
    *
    * Present only on turns the host layer opened on its own behalf — a
@@ -800,12 +835,23 @@ export type FetchHistoryOptions = {
  * so a client can render it instead of leaving a spinner on a tool call that
  * will never return. The field is the user-visible signal entry point.
  */
-export type TurnInterruptedReading = {
-  /** The `tool_use.id` whose result never arrived. */
-  readonly toolUseId: string;
-  /** Why the turn reads as interrupted. A closed vocabulary, so clients can switch on it. */
-  readonly reason: 'transcript-ended-mid-tool-call';
-};
+export type TurnInterruptedReading =
+  | {
+      /** The `tool_use.id` whose result never arrived. */
+      readonly toolUseId: string;
+      /** Why the turn reads as interrupted. A closed vocabulary, so clients can switch on it. */
+      readonly reason: 'transcript-ended-mid-tool-call';
+    }
+  | {
+      /**
+       * The user prompt an explicit edit should replace. Set for a turn that
+       * ended as a persisted `status:"incomplete"` assistant row with no tool
+       * call at all — the shape a plain-text abort leaves behind.
+       */
+      readonly editAnchorId: string | null;
+      /** Why the turn reads as interrupted. */
+      readonly reason: 'turn-ended-incomplete';
+    };
 
 /**
  * Standardized response payload returned from provider history readers.
