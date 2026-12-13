@@ -3,13 +3,14 @@ import express from 'express';
 import {
   agySettingsRoutes,
   createDshSettingsRoutes,
+  providerRegistry,
   registerDshOwnerSessionRoot,
 } from '@/modules/providers/index.js';
+import type { IProviderSettingsSurface } from '@/shared/interfaces.js';
 
 const dshSettingsRoutes = createDshSettingsRoutes({ onProfileSaved: registerDshOwnerSessionRoot });
 
 import type { createSettingsService } from './settings.service.js';
-import { createCodebuddyModelsRouter } from './codebuddy-models.routes.js';
 
 type AuthenticatedRequest = express.Request & { user?: { id?: number | string } };
 
@@ -31,9 +32,76 @@ function requestOrigin(req: express.Request): string {
   return `${req.protocol}://${req.get('host') ?? ''}`;
 }
 
+/** `If-Match: "abc"` / `W/"abc"` → `abc`; an absent header stays undefined. */
+function ifMatchVersion(req: express.Request): string | undefined {
+  const header = req.get('if-match');
+  return header === undefined ? undefined : header.replace(/^W\//, '').replace(/^"|"$/g, '');
+}
+
+/** The mount segment must be one URL path segment; a provider cannot claim a nested path. */
+const SETTINGS_MOUNT_PATH_RE = /^[a-z0-9][a-z0-9-]*$/;
+
+/** Sends one provider reading with its content version as the ETag. */
+function sendProviderReading(
+  res: express.Response,
+  reading: { version: string },
+): void {
+  res.status(200).set('ETag', `"${reading.version}"`).json(reading);
+}
+
+/**
+ * Mounts every provider-declared settings surface under its own `mountPath`.
+ *
+ * The loop is the whole provider-difference mechanism: the settings module never
+ * names a provider. A surface states where its panel lives and the three
+ * operations (`read`, `write`, optional `test`); adding a provider is one
+ * registry row, not an edit here.
+ */
+function mountProviderSettingsSurfaces(
+  router: express.Router,
+  surfaces: readonly IProviderSettingsSurface[],
+): void {
+  for (const surface of surfaces) {
+    if (!SETTINGS_MOUNT_PATH_RE.test(surface.mountPath)) {
+      throw new Error(
+        `provider settings surface mountPath "${surface.mountPath}" must be one lowercase URL path segment`,
+      );
+    }
+    const surfaceRouter = express.Router();
+    surfaceRouter.get('/models', (req, res, next) => {
+      try {
+        sendProviderReading(res, surface.read());
+      } catch (error) { next(error); }
+    });
+    surfaceRouter.put('/models', (req, res, next) => {
+      void (async () => {
+        try {
+          sendProviderReading(res, await surface.write({
+            body: req.body ?? {},
+            headerVersion: ifMatchVersion(req),
+          }));
+        } catch (error) { next(error); }
+      })();
+    });
+    const test = surface.test;
+    if (test !== undefined) {
+      surfaceRouter.post('/models/test', (req, res, next) => {
+        void (async () => {
+          try {
+            res.status(200).json(await test({ body: req.body ?? {} }));
+          } catch (error) { next(error); }
+        })();
+      });
+    }
+    router.use(`/${surface.mountPath}`, surfaceRouter);
+  }
+}
+
 /** Creates thin Settings transport handlers around the application service. */
 export function createSettingsRouter(
   service: ReturnType<typeof createSettingsService>,
+  providerSettingsSurfaces: readonly IProviderSettingsSurface[] =
+    providerRegistry.listProviderSettingsSurfaces(),
 ): express.Router {
   const router = express.Router();
   const respond = (operation: (req: express.Request) => unknown | Promise<unknown>, status = 200) =>
@@ -178,12 +246,10 @@ export function createSettingsRouter(
     } catch (error) { next(error); }
   });
 
-  // The user-level CodeBuddy `models.json` (Settings → Agents → CodeBuddy → Models). GET reports
-  // the effective path, mode, content version and every model with its key MASKED; PUT is a
-  // version-guarded full replacement of `models`; POST /test sends one real Chat Completions
-  // probe of a SAVED model. The file is OS-user-global: see
-  // `docs/operations/codebuddy-models-json.md`.
-  router.use('/codebuddy', createCodebuddyModelsRouter(service));
+  // Provider-owned models panels (today: CodeBuddy's user-level `models.json`). Each
+  // registered provider states its own mount path and file rules as a settings surface;
+  // this loop mounts them generically, so no provider id appears in the settings module.
+  mountProviderSettingsSurfaces(router, providerSettingsSurfaces);
 
   // The named agy service profiles (the replacement for the single endpoint above). The
   // router is composed in `modules/providers/agy.module.ts` because the profiles are agy

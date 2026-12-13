@@ -436,6 +436,17 @@ const MANIFEST_PIN: readonly string[] = [
   // `directoryManifest`/`nodeCount` rise 120 -> 122.
   'modules/providers/list/codebuddy/acp',
   'modules/providers/list/codebuddy/host',
+  // THIRTY-SECOND RECORDED CHANGE (2026-12-13,
+  // gap-provider-integration-descriptor-seam): the CodeBuddy models panel moved
+  // out of `modules/settings` into the provider package as its own `settings/`
+  // subpackage (file layer, transport operations, and the surface adapter that
+  // installs the picker catalog port). Registered under AC-394 (c)'s escape
+  // hatch: the edge is one-way (`modules/providers/list/codebuddy` imports
+  // `settings/`, which points only at `server/shared/**` and node builtins; the
+  // settings module mounts it through the registry, never by importing the
+  // directory), so no SCC member is added and every cycle group is untouched.
+  // `directoryManifest`/`nodeCount` rise 128 -> 129.
+  'modules/providers/list/codebuddy/settings',
   // TWENTY-NINTH RECORDED CHANGE (2026-12-10, dsh-provider-m1-read-facets):
   // the new `dsh` (DeepSeek Harness) read-facet provider is registered under
   // AC-394 (c)'s escape hatch. Its files import only the shared provider leaves

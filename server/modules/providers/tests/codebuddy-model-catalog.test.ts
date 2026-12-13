@@ -602,3 +602,29 @@ test('(f) configured models.json entries are offered at cold start, version-cach
     'the runtime row wins; the configured row for the same endpoint is not offered a second time',
   );
 });
+
+// ---------------------------
+//--------------- (g) THE PROVIDER SETTINGS SURFACE SEAM ----------------
+test('(g) the models panel is a provider-owned settings surface the registry lists', async () => {
+  // The settings module mounts provider panels by iterating the registry; no
+  // settings file names CodeBuddy. This arm reads the surface through that same
+  // registry path, so a slice that only existed in the settings module would
+  // leave `settings` undefined here.
+  const { providerRegistry } = await import('@/modules/providers/provider.registry.js');
+  const provider = providerRegistry.resolveProvider('codebuddy');
+  const surface = provider.settings;
+  assert.ok(surface !== undefined, 'the codebuddy provider declares its own settings surface');
+  assert.equal(
+    surface.mountPath,
+    'codebuddy',
+    'the mount path is the provider data the generic settings router consumes',
+  );
+  for (const member of ['read', 'write', 'test'] as const) {
+    assert.equal(typeof surface[member], 'function', `the surface exposes ${member}()`);
+  }
+
+  const surfaces = providerRegistry.listProviderSettingsSurfaces();
+  assert.ok(surfaces.includes(surface), 'the registry lists the surface it resolved');
+  const mounts = surfaces.map((entry) => entry.mountPath);
+  assert.equal(new Set(mounts).size, mounts.length, 'two providers may not claim one settings mount path');
+});
