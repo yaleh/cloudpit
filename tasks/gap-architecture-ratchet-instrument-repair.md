@@ -2,7 +2,7 @@
 id: gap-architecture-ratchet-instrument-repair
 title: P0 架构棘轮仪器修复：provider 分支认识新 provider、可变状态只计写、260 行新文件上限与总
   burn-down、god-package 防搬迁
-status: todo
+status: ready
 labels:
   - gap
   - P0
@@ -11,8 +11,7 @@ parent: null
 children: []
 extra:
   schema: execution
-depends_on:
-  - gap-archguard-duplication-and-file-size-ratchet
+depends_on: []
 ---
 ## Proposal
 <!-- dedup-ref --> 2026-12-13 只读核对：`gap-archguard-duplication-and-file-size-ratchet`（ready）只负责把 duplicateGroups 纳入棘轮，本条不碰 duplicateGroups，并依赖它先落地（同一对 ratchet 文件）；`gap-architecture-ratchet-census`（done）建立了五个维度，本条修复它们的仪器；`gap-service-line-ratchet-module-standard`（done）只把 260 行规则写进标准，本条把它变成可执行判据；`gap-service-line-ratchet-module-standard` 与 `gap-architecture-ratchet-census` 都不是重复。无 open 任务认领本机制。
@@ -25,6 +24,8 @@ depends_on:
 
 范围：只修测量逻辑与基线，不重构产品代码；不改变既有 legacy 800 行围栏；不触碰 duplicateGroups；不做全仓 re-key。
 
+2026-12-13 优先级调整：原依赖的 `gap-archguard-duplication-and-file-size-ratchet` 已折叠进本条；`duplicateGroups` 维度与仪器修复同批落地，不再等待一个未开工的 P2。折叠后的重复维度仍只降不升，且不改变默认 6/50 的检测实现。
+
 ## Plan
 1. provider 分支：从 `LLMProvider` / `PROVIDER_DESCRIPTORS` 派生 id 集；把 `providers/list/**` 与 provider 自有目录的豁免规则写成一条明确规则；当前 85 条作为一次性 RECORDED CHANGE 写入基线，之后只降不升。
 2. 可变状态：只计声明之外的 `.set/.add/.delete/.clear` 与重新赋值；`new Set([...])`/`new Map([...])` 只读常量表不计；重算基线并记录 112→N。
@@ -32,6 +33,7 @@ depends_on:
 4. god-package：给 top 10 包加 fanOut/fanIn 读数与基线；增加「只搬迁」假形态：fileCount 下降但 fanOut/行数不降 → 红。
 5. shape smell：不新增棘轮；把同概念平行 union（`ArchitectureEntityKind` / `ArchitectureReadoutKindBucket` / `SemanticEntityKind`）列为只读 triage 项。
 6. 为每条新读数加 false-form fixture：新 provider 分支、只读 Set vs `.set()`、261 行新文件、只搬迁拆分。
+7. duplicateGroups：从 committed deterministic snapshot 读取 server/src/shared 的 duplicate group 计数（当前默认 6/50 口径为 server=0、src=0、shared=0）；baseline 记录该读数；measured > baseline 红，measured < baseline 绿并提示可下调；快照缺失 = `not-evaluated` + reason，不得静默当 0。
 
 ## AC
 - [ ] AC1 **provider 分支能看见新 provider**：fixture 中 `agy/codebuddy/dsh` 相等分支使判据红；真实树以 85 条一次性基线转绿；贴 baseline 与读数。
@@ -40,6 +42,7 @@ depends_on:
 - [ ] AC4 **god-package 防搬迁**：只降 fileCount、不降 fanOut/行数的 fixture 红；top 10 fanOut/fanIn 基线已记录。
 - [ ] AC5 **既有门全绿**：`architecture-ratchet.test.ts`、`server-import-cycle-budget.test.ts`、`frontend-import-cycle-budget.test.ts` 全绿；duplicateGroups 未改；贴 tests/pass/fail。
 - [ ] AC6 **anti-drift**：`git diff --name-only` 只含本任务 Touches；`anti-drift-touches-check.js --task gap-architecture-ratchet-instrument-repair --merge-target develop` → `ANTI-DRIFT OK`；未改 800 行 legacy 围栏。
+- [ ] AC7 **duplicateGroups 接入且 fail-closed**：baseline 增加 `duplicateGroups`（server=0、src=0、shared=0，附来源与日期）；measured > baseline 红、measured < baseline 绿；缺失快照 = `not-evaluated` 而非 0；贴 baseline JSON、正臂/负臂/false-form 读数。
 
 ## DoD
 贴出：(a) 四个新读数与旧读数的 before/after；(b) 每个 false-form fixture 的红/绿读数；(c) baseline diff 的 RECORDED CHANGE 说明；(d) 既有 ratchet/cycle 的 tests/pass/fail；(e) anti-drift 与未改阈值的证据。
@@ -52,3 +55,4 @@ depends_on:
 - server/shared/tests/server-import-cycle-budget.test.ts
 - server/shared/tests/frontend-import-cycle-budget.test.ts
 - tasks/gap-architecture-ratchet-instrument-repair.md
+- server/shared/tests/fixtures/architecture-ratchet-duplicates.json (new)
