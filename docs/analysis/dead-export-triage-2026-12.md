@@ -214,5 +214,6 @@ confidence：high 1,154 / medium 978。
 
 ## 7. anti-drift
 
-见任务 `## Evidence` 中 `anti-drift-touches-check.js --task gap-dead-export-triage --merge-target develop`
-的 `ANTI-DRIFT OK` 读数。
+`node --no-warnings .../anti-drift-touches-check.js --task gap-dead-export-triage --worktree <wt> --merge-target develop`
+→ `ANTI-DRIFT OK: task gap-dead-export-triage — 17 actual file(s), all within declared Touches (18 glob(s))`，
+exit 0。实际变更面 17 个文件（含 2 个删除、1 个新 docs、1 个基线、1 个 README、10 个补充批次源码）。
