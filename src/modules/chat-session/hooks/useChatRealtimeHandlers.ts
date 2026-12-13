@@ -610,12 +610,9 @@ export function useChatRealtimeHandlers({
           // before the first send), so the only follow-up is syncing the
           // viewed conversation with the now-persisted transcript.
           //
-          // An aborted run needs this sync as much as a successful one. The
-          // prompt that was interrupted is still this client's optimistic
-          // `local_…` row until the persisted copy replaces it — and only the
-          // persisted row carries the `transcriptAnchorId` an edit is addressed
-          // by. Skipping the refresh left the row unanchored, so the next
-          // pencil press on it silently degraded to a plain `chat.send`.
+          // An aborted run needs the same sync: until the persisted copy
+          // replaces the optimistic `local_…` row it has no `transcriptAnchorId`,
+          // so the next pencil press would degrade to a plain `chat.send`.
           if (sid && sid === activeViewSessionId) {
             void requestLatestMessages(sid, isActiveRef.current);
           }
