@@ -26,6 +26,8 @@ import {
 export type TranscriptScrollPositionState = {
   observedTop: number;
   lastPlacedTop: number;
+  /** When the app last placed the pane, for the reports its placement raises. */
+  lastPlacementAt: number;
   scroll: { height: number; top: number };
   geometry: { scrollHeight: number; clientHeight: number } | null;
   arrivedActive: boolean;
@@ -38,6 +40,8 @@ export type TranscriptScrollGestureState = {
   echoes: number;
   followFrame: number | null;
   requestedOlderPage: boolean;
+  /** When the last real input was seen; a restore armed before it yields. */
+  lastInputAt: number;
 };
 
 export type TranscriptScrollIntentListenerArgs = {
@@ -164,6 +168,9 @@ export function transcriptScrollIntentListenersBody(
      */
     const noteInput = () => {
       gestureRef.current.echoes = 0;
+      // Stamped so a claim armed before this input (an older-page anchor restore
+      // that is still holding its row) can tell the reader has taken over.
+      gestureRef.current.lastInputAt = performance.now();
       jumpRef.current.lock?.release();
       noteUserScrollInput();
     };

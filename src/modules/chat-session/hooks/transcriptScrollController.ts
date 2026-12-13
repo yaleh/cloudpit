@@ -15,6 +15,8 @@ import {
 } from '@/modules/chat-session/hooks/transcriptScrollGeometry';
 import { transcriptScrollIntentListenersBody } from '@/modules/chat-session/hooks/useTranscriptScrollIntentListeners';
 import type { ScrollRestoreState } from '@/modules/chat-session/hooks/transcriptScrollGeometry';
+import { placeRestoreAndHold } from '@/modules/chat-session/hooks/transcriptRestoreAnchor';
+import { startInitialBottomSettle } from '@/modules/chat-session/hooks/transcriptFirstOpenSettle';
 
 /**
  * The transcript viewport's single owner: intent judgement, the DOM listeners
@@ -26,6 +28,9 @@ import type { ScrollRestoreState } from '@/modules/chat-session/hooks/transcript
  * the one write keeps is how the intent listener tells the app's moves from the
  * user's.
  */
+
+/** How long after a placement its reports still read as that placement settling, not as input. */
+const PROGRAMMATIC_PLACEMENT_SETTLE_MS = 200;
 
 /** The scroll container's laid-out geometry, as of one resize. */
 type TranscriptGeometry = {
@@ -52,10 +57,14 @@ export type TranscriptScrollControllerArgs = {
   sessionKey: string | null;
   /** The session hook's pagination handler. The second argument says the
    *  gesture driving this report already asked for an older page, so the
-   *  proximity path must not start another for the same movement. */
+   *  proximity path must not start another for the same movement. The third
+   *  says the report is the app's own placement (its single writer just moved
+   *  the pane and no gesture is behind it): it may release a held older-page
+   *  arrival, but it must never start a read. */
   scrollHandlerRef: MutableRef<(
     container: HTMLDivElement,
     gestureRequestedOlderPage?: boolean,
+    programmatic?: boolean,
   ) => void | Promise<void>>;
   /**
    * The one guarded older-page dispatcher. Every direction-bearing input that
@@ -123,6 +132,7 @@ export function transcriptScrollBody(
   const positionRef = hooks.useRef({
     observedTop: 0,
     lastPlacedTop: 0,
+    lastPlacementAt: 0,
     scroll: { height: 0, top: 0 },
     geometry: null as TranscriptGeometry | null,
     /** Once per activation: the settle restores the last position instead of the bottom. */
@@ -154,6 +164,8 @@ export function transcriptScrollBody(
     timer: null as ReturnType<typeof setTimeout> | null,
     echoes: 0,
     followFrame: null as number | null,
+    /** When a real input was last seen, for claims that started before it. */
+    lastInputAt: 0,
     /**
      * One older-page request per gesture. A real wheel keeps moving the pane
      * for a moment after the page lands — the gesture is still the same one —
@@ -208,6 +220,7 @@ export function transcriptScrollBody(
     container.scrollTop = next;
     const applied = container.scrollTop;
     positionRef.current.lastPlacedTop = applied;
+    positionRef.current.lastPlacementAt = performance.now();
     if (applied !== previous) gestureRef.current.echoes += 1;
   }, []);
 
@@ -434,9 +447,10 @@ export function transcriptScrollBody(
 
   /**
    * Applies a captured reading position once the widened window commits, and
-   * restores the last position on re-activation. The restore is the app placing
-   * the viewport (its clamp may land on the bottom, where a scrolled user sits);
-   * `writeScrollTop` keeps the echo from being read as that user.
+   * restores the last position on re-activation. Runs every commit: the older
+   * page's store write can reach the pane before the read that arms the restore
+   * resolves, so the commit that must apply it need not change `transcript`.
+   * See `transcriptRestoreAnchor` for the placement and its late-geometry hold.
    */
   hooks.useLayoutEffect(() => {
     const becameActive = isActive && !positionRef.current.arrivedActive;
@@ -446,17 +460,22 @@ export function transcriptScrollBody(
     const container = containerRef.current;
     const pending = restoreRef.current.pending;
     if (pending) {
-      const { height, top, anchor, anchorOffset } = pending;
-      if (anchor?.isConnected && anchorOffset !== null) {
-        const nextAnchorOffset = (
-          anchor.getBoundingClientRect().top
-          - container.getBoundingClientRect().top
-        );
-        writeScrollTop(container, container.scrollTop + (nextAnchorOffset - anchorOffset));
-      } else {
-        writeScrollTop(container, top + Math.max(container.scrollHeight - height, 0));
-      }
+      placeRestoreAndHold({
+        pending,
+        container,
+        containerRef,
+        writeScrollTop,
+        lastInputAt: () => gestureRef.current.lastInputAt,
+      });
       restoreRef.current.pending = null;
+      // A prepend restore leaves the reader in older history. The follow must
+      // not re-seat the bottom underneath it afterwards: an explicit Load
+      // Earlier press carries no wheel to have detached already, and the
+      // deferred placement armed by the landing page would otherwise undo the
+      // restore one timer later. Returning to the bottom re-attaches through
+      // the ordinary scroll report, exactly like any other detach.
+      setIsUserScrolledUp(true);
+      detachedRef.current = true;
       return;
     }
 
@@ -466,7 +485,7 @@ export function transcriptScrollBody(
         isUserScrolledUp ? positionRef.current.scroll.top : container.scrollHeight,
       );
     }
-  }, [transcript.length, isActive, isUserScrolledUp, writeScrollTop]);
+  });
 
   /**
    * Drops every viewport claim and baseline for a session change. A jump belongs
@@ -493,50 +512,50 @@ export function transcriptScrollBody(
   }, [resetViewport, sessionKey]);
 
   /**
-   * Initial scroll to bottom, robust to lazy reflow: re-scroll every frame while
-   * scrollHeight grows, capped at ~1s (60 frames) or 3 stable frames.
+   * Initial scroll to bottom for a freshly opened transcript, robust to lazy
+   * reflow: re-scroll every frame while the first screen's geometry is still
+   * changing, and finish only once it has been unchanged for two consecutive
+   * frames.
+   *
+   * The lifecycle distinction this exists for: a first open of a transcript the
+   * client has not hydrated yet commits an *empty* transcript for a moment before
+   * the session hook asks for its first page, and the pane may be too short to
+   * scroll (`scrollHeight <= clientHeight`) even after that page lands, until the
+   * rows' real heights or the older-history bar finish reporting. Consuming the
+   * owed settle on that empty first commit — as this effect used to — left no
+   * bottom placement after the content arrived, which is the cold-open gap. So an
+   * empty transcript keeps the settle *owed*; it is cleared only when there is a
+   * row to place, and then only after both `scrollHeight` and `clientHeight` have
+   * held still (a growing pane or content column resets the window). A re-entry
+   * of an already-hydrated session is unaffected: its settle was cleared by the
+   * first open and the re-activation path restores the reading position instead.
+   *
+   * Ownership is never overridden: a reader who takes the pane, an armed restore
+   * or an active jump ends the settle (and its writes) rather than being written
+   * back over. Capped at ~1s (60 frames) so content that never stops reflowing
+   * cannot keep the app writing forever.
    */
   hooks.useEffect(() => {
     if (!isActive) return;
     const restore = restoreRef.current;
     if (!restore.initialPending || !containerRef.current || isLoadingSessionMessages) return;
-    if (transcript.length === 0) { restore.initialPending = false; return; }
-    if (jumpRef.current.active) { restore.initialPending = false; return; }
+    // Nothing to settle on yet. This stays owed on purpose: an un-hydrated first
+    // open commits an empty transcript before its first page lands, and clearing
+    // it here would leave the arriving page without any bottom placement.
+    if (transcript.length === 0) return;
+    if (jumpRef.current.active || restore.pending) return;
 
-    const container = containerRef.current;
-    let frame = 0;
-    let lastHeight = 0;
-    let stableCount = 0;
-    let rafId = 0;
-
-    const tick = () => {
-      if (!restoreRef.current.initialPending || !containerRef.current) return;
-      // A reader who takes the pane while lazy content is still reflowing has
-      // made the newer claim; every further frame would write the bottom back
-      // over it. The ref is read because the input wrote it synchronously, while
-      // the state a commit in this gap would see can still read "following".
-      if (detachedRef.current) {
+    return startInitialBottomSettle({
+      containerRef,
+      isOwed: () => restoreRef.current.initialPending,
+      clear: () => {
         restoreRef.current.initialPending = false;
-        return;
-      }
-      writeScrollTop(container, container.scrollHeight);
-      if (container.scrollHeight === lastHeight) {
-        stableCount++;
-      } else {
-        stableCount = 0;
-        lastHeight = container.scrollHeight;
-      }
-      frame++;
-      if (stableCount < 3 && frame < 60) {
-        rafId = requestAnimationFrame(tick);
-      } else {
-        restoreRef.current.initialPending = false;
-      }
-    };
-    rafId = requestAnimationFrame(tick);
-    return () => {
-      if (rafId) cancelAnimationFrame(rafId);
-    };
+      },
+      shouldYield: () => (
+        detachedRef.current || restoreRef.current.pending !== null || jumpRef.current.active
+      ),
+      writeScrollTop,
+    });
   }, [transcript.length, isActive, isLoadingSessionMessages, writeScrollTop]);
 
   // Keeps the position a re-activated tab restores at current. Every render, so
@@ -568,6 +587,13 @@ export function transcriptScrollBody(
    * The pane's scroll entry: viewport bookkeeping first, then the session
    * layer's pagination checks. Intent is not read here — this runs for every
    * scroll, including the browser's own.
+   *
+   * The one thing it does judge is whether the report belongs to the app's own
+   * placement: no gesture is driving it and the offset is exactly where the
+   * single writer last put the pane. An initial settle (or a prepend restore)
+   * that lands inside the older-page prefetch band must not ask for history the
+   * reader never requested — the session layer only lets such a report release
+   * an arrival that is already owed.
    */
   const handleScroll = hooks.useCallback(() => {
     if (!argsRef.current.isActive) return;
@@ -588,9 +614,17 @@ export function transcriptScrollBody(
     };
 
     const gesture = gestureRef.current;
+    // A report within a moment of the app's own placement is that placement
+    // settling: the browser's anchoring moves the offset a frame or two after
+    // the write, at a value the write itself did not choose. No gesture behind
+    // it means it is still the app's move, and it must not start a page read.
+    const programmatic = !gesture.active
+      && (Math.abs(container.scrollTop - position.lastPlacedTop) < 0.5
+        || performance.now() - position.lastPlacementAt < PROGRAMMATIC_PLACEMENT_SETTLE_MS);
     return argsRef.current.scrollHandlerRef.current(
       container,
       gesture.active && gesture.requestedOlderPage,
+      programmatic,
     );
   }, []);
 
