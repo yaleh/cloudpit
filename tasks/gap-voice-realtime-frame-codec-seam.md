@@ -2,7 +2,7 @@
 id: gap-voice-realtime-frame-codec-seam
 title: P1 voice-realtime 帧编解码接缝：2456 LOC / fan-out 139 的 frames 抽出纯
   codec，连接对象不再拥有 wire 细节
-status: todo
+status: ready
 labels:
   - gap
   - P1
