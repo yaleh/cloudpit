@@ -56,11 +56,3 @@ MCP 真实 Chromium 观测确认：row anchor `a63bbeea-edae-4f81-a352-d710f8577
 ## ADR-007 架构暗轴
 
 该轴仍暗,理由:本任务只改 transcript 行的挂载/测量几何契约与真实 Chromium 回归,不改变模块依赖图、包边界或架构棘轮读数,故无 L_D/L_G 数值可记录.
-
-## Blocker
-
-**2026-12-13T18:04:02.067Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat/transcript/ChatMessagesPane.tsx 853→857 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,src/modules/chat/tests/workSegmentExpansionPersistence.test.tsx,server/shared/tests/architecture-ratchet.test.ts,src/modules/chat/tests/workSegmentExpansionPersistence.test.tsx changed=-]
-- run_id：wk-prod-anchor
-- session_id：de5fa038-7078-4943-9ef7-cae80aa29168
