@@ -1,7 +1,7 @@
 ---
 id: gap-architecture-i18n-check-ci
 title: P3 i18n --check 接入 CI：12 locale 由 catalog 生成，stale bundle 必须红
-status: ready
+status: done
 labels:
   - gap
   - P3

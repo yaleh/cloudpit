@@ -8,10 +8,6 @@ import {
 } from './agy-custom-endpoint.service.js';
 import type { AgyCustomEndpointSource } from './agy-custom-endpoint.settings.js';
 import {
-  createCodebuddyModelsOperations,
-  type CodebuddyModelsPort,
-} from './codebuddy-models.service.js';
-import {
   createCodexModelProvidersOperations,
   type CodexModelProvidersPort,
 } from './codex-model-providers.service.js';
@@ -190,14 +186,6 @@ type SettingsDependencies = {
    */
   codexModelProviders?: CodexModelProvidersPort;
   /**
-   * The user-level CodeBuddy `models.json` (Settings → Agents → CodeBuddy → Models).
-   *
-   * Optional for the same reason as the Codex registry: existing service criteria
-   * keep the dependency object they always have, while `settings.module.ts` always
-   * supplies it.
-   */
-  codebuddyModels?: CodebuddyModelsPort;
-  /**
    * The agy Gemini-compatible custom endpoint (Settings → Agents → agy).
    *
    * Optional for the same reason as the Codex registry: existing service criteria keep the
@@ -341,7 +329,6 @@ export function createSettingsService(dependencies: SettingsDependencies) {
     // The Codex provider registry's two endpoints are a distinct file-backed concern; they are
     // composed here so `settings.module.ts` still builds one service.
     ...createCodexModelProvidersOperations(dependencies.codexModelProviders),
-    ...createCodebuddyModelsOperations(dependencies.codebuddyModels),
     ...createAgyCustomEndpointOperations(dependencies.agyCustomEndpoint),
     listCredentials(userId: number, credentialType: string | null) {
       return { credentials: dependencies.credentials.list(userId, credentialType) };

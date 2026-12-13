@@ -53,7 +53,8 @@ import { AppError } from '@/shared/utils.js';
 import {
   createCodebuddyModelsSource,
   type CodebuddyModelsSource,
-} from '../codebuddy-models.settings.js';
+} from '@/modules/providers/list/codebuddy/settings/codebuddy-models.settings.js';
+import { createCodebuddyModelsSurface } from '@/modules/providers/list/codebuddy/settings/codebuddy-models.routes.js';
 import { createSettingsRouter } from '../settings.routes.js';
 import { createSettingsService } from '../settings.service.js';
 
@@ -107,12 +108,14 @@ async function withHarness(run: (harness: Harness) => Promise<void>): Promise<vo
       issue: () => ({ ok: false, reason: 'unused' }),
       revoke: () => false,
     },
-    codebuddyModels: source,
   });
 
   const app = express();
   app.use(express.json());
-  app.use('/api/settings', createSettingsRouter(service));
+  // The provider-owned surface is supplied explicitly, exactly as the provider
+  // registry supplies it in production; the settings service no longer carries
+  // a CodeBuddy dependency.
+  app.use('/api/settings', createSettingsRouter(service, [createCodebuddyModelsSurface(source)]));
   app.use((error: unknown, _req: ExpressRequest, res: ExpressResponse, _next: NextFunction) => {
     if (error instanceof AppError) {
       res.status(error.statusCode).json({

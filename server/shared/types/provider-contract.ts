@@ -250,3 +250,34 @@ export type CreateCredentialResult = {
 };
 
 // ---------------------------
+
+//----------------- PROVIDER SETTINGS SURFACE ------------
+/**
+ * One reading of a provider-owned settings surface. `version` is the content
+ * proof a save must echo (the settings API renders it as the ETag); everything
+ * else is the provider's own panel data, forwarded verbatim.
+ */
+export type ProviderSettingsReading = { version: string } & Record<string, unknown>;
+
+/**
+ * A provider-owned settings surface: the model file its own CLI reads.
+ *
+ * Same seam shape as `shell`/`tokenUsage`/`sessionAddress`: the provider states
+ * WHERE its panel lives (`mountPath`) and HOW to read/write it, so the settings
+ * module mounts the data without branching on a provider id. `write` receives
+ * the raw request body and the optional `If-Match` version; validation and the
+ * 409 conflict belong to the provider's own file layer.
+ */
+export interface IProviderSettingsSurface {
+  /** The path segment the settings API mounts this surface under (e.g. `codebuddy`). */
+  readonly mountPath: string;
+  /** GET reading; `version` becomes the response ETag. */
+  read(): ProviderSettingsReading;
+  /** PUT: a version-guarded replacement of the surface's model list. */
+  write(input: {
+    body: unknown;
+    headerVersion?: string | undefined;
+  }): ProviderSettingsReading | Promise<ProviderSettingsReading>;
+  /** POST `<mountPath>/models/test`; absent when the surface has no probe. */
+  test?(input: { body: unknown }): Promise<Record<string, unknown>>;
+}
