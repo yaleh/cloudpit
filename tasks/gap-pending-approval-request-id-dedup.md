@@ -1,7 +1,7 @@
 ---
 id: gap-pending-approval-request-id-dedup
 title: 修复订阅回包中同一待答审批请求的重复显示
-status: ready
+status: done
 labels:
   - gap
   - defect
