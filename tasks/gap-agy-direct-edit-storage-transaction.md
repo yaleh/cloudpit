@@ -59,3 +59,11 @@ A reproducible product test suite proves the storage transaction, interruption r
 - Editing chat history did not touch workspace files: the fixture keeps a project file byte-identical, and the real run only operated on the isolated agy root.
 
 该轴仍暗,理由:本任务只新增 agy 私有存储写入叶子模块及其测试，不新增跨包依赖或架构环，L_G/L_D 读数不变。
+
+## Blocker
+
+**2026-12-13T15:39:04.621Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/provider-runtime-contract.test.ts:   AssertionError [ERR_ASSERTION]: provider test LOC 99912 exceeds the 99272-line budget; move shared behaviour into providerRuntimeContract.ts instead of copying a provider file [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/agy-read-facets.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/agy-read-facets.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：e29b3c53-fa20-42e4-9dc8-ad6e3c29270f
