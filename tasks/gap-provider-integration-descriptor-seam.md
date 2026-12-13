@@ -32,12 +32,12 @@ depends_on:
 
 ## AC
 
-- [ ] AC1 **codebuddy settings/model-catalog 切片搬进 provider 包**：`server/modules/settings/codebuddy-models.*` 的 provider 专属逻辑由 provider 包实现，settings 路由经 registry 分发；相关 settings/model-catalog 测试 exit 0；贴出迁移前后文件清单。
-- [ ] AC2 **无 provider id 分支**：`providers/list/**` 之外 `provider === 'codebuddy'` / `switch(provider)` 新增 = 0；`server/shared/tests/architecture-ratchet.test.ts` 的 `providerNameBranches` 判据 exit 0；贴 grep 与测试输出。
-- [ ] AC3 **owner-out 语义文件 ≤10**：按矩阵口径（owner = `server/modules/providers/list/<provider>/`）计算本任务切片的 Work 与 owner-out；**owner-out 语义文件（非测试钉、非 i18n）≤10**，贴完整清单与 55 的对照；不得新增 shared settings/UI 条件。
-- [ ] AC4 **参数化 contract test**：provider descriptor/capability/model-catalog contract test 遍历 registry（含 codebuddy 切片与 fake provider）；新增 provider 不需要改 sibling 专属断言；贴 tests/pass/fail。
-- [ ] AC5 **回归与边界**：`npm run typecheck` exit 0；codebuddy settings/model catalog、provider capabilities、architecture-ratchet 相关测试 exit 0；`ANTI-DRIFT OK`。
-- [ ] AC6 **矩阵记录**：把切片矩阵行（Touches / Actual∩Touches / Work / owner-in/out / 测试钉 / i18n）写入完成记录，与 119 / 116（97.5%）/ 93/96（96.9%）对比；owner-out 语义文件必须 ≤10，否则不得勾选。
+- [x] AC1 **codebuddy settings/model-catalog 切片搬进 provider 包**：`server/modules/settings/codebuddy-models.*` 的 provider 专属逻辑由 provider 包实现，settings 路由经 registry 分发；相关 settings/model-catalog 测试 exit 0；贴出迁移前后文件清单。
+- [x] AC2 **无 provider id 分支**：`providers/list/**` 之外 `provider === 'codebuddy'` / `switch(provider)` 新增 = 0；`server/shared/tests/architecture-ratchet.test.ts` 的 `providerNameBranches` 判据 exit 0；贴 grep 与测试输出。
+- [x] AC3 **owner-out 语义文件 ≤10**：按矩阵口径（owner = `server/modules/providers/list/<provider>/`）计算本任务切片的 Work 与 owner-out；**owner-out 语义文件（非测试钉、非 i18n）≤10**，贴完整清单与 55 的对照；不得新增 shared settings/UI 条件。
+- [x] AC4 **参数化 contract test**：provider descriptor/capability/model-catalog contract test 遍历 registry（含 codebuddy 切片与 fake provider）；新增 provider 不需要改 sibling 专属断言；贴 tests/pass/fail。
+- [x] AC5 **回归与边界**：`npm run typecheck` exit 0；codebuddy settings/model catalog、provider capabilities、architecture-ratchet 相关测试 exit 0；`ANTI-DRIFT OK`。
+- [x] AC6 **矩阵记录**：把切片矩阵行（Touches / Actual∩Touches / Work / owner-in/out / 测试钉 / i18n）写入完成记录，与 119 / 116（97.5%）/ 93/96（96.9%）对比；owner-out 语义文件必须 ≤10，否则不得勾选。
 
 ## DoD
 
@@ -51,6 +51,79 @@ depends_on:
 (f) typecheck 与 anti-drift 退出码。
 
 若 owner-out 语义文件 >10，任务保持未完成并记录每个超出的文件属于哪类接缝与下一步；不得放宽阈值。
+
+## 完成记录
+
+### (a) 迁移前后文件清单（AC1）
+
+迁移前（settings 模块内的 codebuddy 专属三件套，941 行）：
+
+- `server/modules/settings/codebuddy-models.settings.ts`（630）→ `server/modules/providers/list/codebuddy/settings/codebuddy-models.settings.ts`
+- `server/modules/settings/codebuddy-models.service.ts`（241）→ `server/modules/providers/list/codebuddy/settings/codebuddy-models.service.ts`
+- `server/modules/settings/codebuddy-models.routes.ts`（70）→ `server/modules/providers/list/codebuddy/settings/codebuddy-models.routes.ts`（不再是 express router，而是 `IProviderSettingsSurface` 适配器 + catalog port 安装）
+
+新增的通用接缝（不含 provider 名）：
+
+- `server/shared/types/provider-contract.ts`：`ProviderSettingsReading` + `IProviderSettingsSurface`（`mountPath`、`read`、`write`、可选 `test`）。
+- `server/shared/types/interfaces.ts`：`IProvider.settings?: IProviderSettingsSurface`（与 `shell`/`tokenUsage`/`sessionAddress` 同形）。
+- `server/modules/providers/provider.registry.ts`：`listProviderSettingsSurfaces()`。
+- `server/modules/settings/settings.routes.ts`：`mountProviderSettingsSurfaces()` 循环，按 surface 自带 `mountPath` 挂载 `/models`、`/models` PUT、`/models/test`。
+- `server/modules/providers/list/codebuddy/codebuddy.provider.ts`：`settings = createCodebuddyModelsSurface(source)`；catalog port 由 provider 包从同一 source 安装（settings.module 不再映射/安装）。
+
+settings 模块只保留通用接缝：`settings.module.ts` 删除 source+port 安装，`settings.service.ts` 删除 `codebuddyModels` 依赖与 operations spread，`settings.routes.ts` 删除 `router.use('/codebuddy', …)` 的 provider 专属挂载。
+
+### (b) 无 provider 名分支（AC2）
+
+- 本任务 diff 新增的 `===`/`!==` provider 字面量或 `switch(provider|selectedAgent)`：`ADDED_PROVIDER_BRANCHES=0`（`git diff develop...HEAD -- '*.ts' '*.tsx'` 仅看 `+` 行）。
+- 全仓现存的两处 codebuddy 字面量均在本次 diff 之外（develop 既有：`provider.routes.ts:306`、`provider-approvals.service.ts:14` 的注释），本任务未新增。
+- `architecture-ratchet.test.ts`：tests 6 / pass 6 / fail 0；`providerNameBranches` 无新增（AC1 断言 real tree 全绿）。
+
+### (c) 测试读数（AC4/AC5/DoD c、e）
+
+- `server/modules/settings/tests/codebuddy-models-json.test.ts`：7 pass / 0 fail（GET/PUT/probe 全经新的 registry 分发路由器）。
+- `server/modules/providers/tests/codebuddy-model-catalog.test.ts`：7 pass / 0 fail；新增臂 (g) 经 `providerRegistry` 读回 `settings.mountPath === 'codebuddy'` 与 `read/write/test`。
+- `server/modules/providers/tests/fake-provider.contract.test.ts`：6 pass / 0 fail；AC4 参数化循环覆盖 registry 全部 provider（claude/codex/cursor/opencode/codebuddy/dsh/agy/fake）：
+  - 有 `settings` 的 provider 断言 `mountPath` 为单段小写路径 + `read`/`write`/（可选）`test` 为函数；fake 无 `settings` 是循环里合法的“缺省”用例，未被跳过；
+  - 所有 mountPath 唯一；`codebuddy` 在集合中。
+- `src/shared/tests/codebuddy-descriptor.test.tsx`：8 pass / 0 fail；新增 (a2) 遍历 `PROVIDER_ORDER` 断言每行 descriptor 可解析、`modelConfigKind` ∈ 闭集，且只有 codebuddy 行声明 `codebuddy-models` 面板。
+- `server/modules/settings/tests/*.test.ts`：50 pass / 0 fail。
+- `server/shared/tests/architecture-ratchet.test.ts`：6 pass / 0 fail。
+- `server/shared/tests/server-import-cycle-budget.test.ts`：16 pass / 0 fail；读数 `files=851 staticEdges=3396 dynamicEdges=6 sccs=[] nodes=129 unresolvedInternal=17`。
+- `server/shared/tests/cloudpit-goal-exit-gate.test.ts`：3 pass / 0 fail（measured=129 ⊆ frozen=130 ⊆ pin=130）。
+- `npm run typecheck`：exit 0（root + server + scripts 三个 project 全通过）。
+
+### (d) 切片矩阵（AC3/AC6，DoD d）
+
+工具：`node scripts/change-impact-budget.mjs --task-file <touches> --base 5952d10b7 --owner server/modules/providers/list/codebuddy/`（base = 本任务 fork 点，tip = 实现提交 9b3805999）。
+
+- Touches 25 · Actual∩Touches 22 · Work 22
+- owner-in 5 · owner-out 17 · **测试钉 8** · i18n 0
+- **owner-out 语义文件 = 17 − 8（测试钉）− 0（i18n） = 9 ≤ 10** ✅
+
+owner-out 语义文件（9）与归类：
+
+1. `server/modules/providers/provider.registry.ts` — 通用 registry 分发（`listProviderSettingsSurfaces`）
+2. `server/modules/settings/codebuddy-models.routes.ts` — 移出（语义已进 provider 包）
+3. `server/modules/settings/codebuddy-models.service.ts` — 移出（语义已进 provider 包）
+4. `server/modules/settings/codebuddy-models.settings.ts` — 移出（语义已进 provider 包）
+5. `server/modules/settings/settings.module.ts` — 删除 provider 专属 source/port 接线
+6. `server/modules/settings/settings.routes.ts` — 通用 surface 挂载循环
+7. `server/modules/settings/settings.service.ts` — 删除 codebuddy 依赖
+8. `server/shared/types/interfaces.ts` — `IProvider.settings` 一行 facet
+9. `server/shared/types/provider-contract.ts` — 中立 surface 类型
+
+即：6 个剩余通用接缝 + 3 个被移动的旧源文件（删除；provider 专属语义已 owner-in）。对照上游矩阵：Work 119 → 22；owner-out 116（97.5%）→ 17（77.3%），其中语义 owner-out 55 → 9（−83.6%）；测试钉 23 → 8；i18n 38 → 0。未新增 shared settings/UI 条件。
+
+### (e) ADR-007 暗轴读数
+
+- L_G server-import-cycle-budget: files=851 staticEdges=3396 dynamicEdges=6 sccs=0
+
+（同一判据另行打印 `nodes=129 unresolvedInternal=17`，均在本任务合并 develop 后实测。）
+
+### (f) 边界
+
+- `npm run typecheck` exit 0。
+- `ANTI-DRIFT OK`：20 actual file(s), all within declared Touches (25 glob(s))；exit 0（收尾合并 task_write 提交后实测）。
 
 ## Touches
 
@@ -66,6 +139,15 @@ depends_on:
 - server/modules/providers/list/codebuddy/settings/codebuddy-models.settings.ts (new)
 - server/modules/providers/list/codebuddy/settings/codebuddy-models.service.ts (new)
 - server/modules/providers/list/codebuddy/settings/codebuddy-models.routes.ts (new)
+- server/modules/providers/list/codebuddy/codebuddy.provider.ts
+- server/modules/providers/list/codebuddy/codebuddy-models.provider.ts
+- server/shared/types/interfaces.ts
+- server/shared/types/provider-contract.ts
+- server/modules/providers/tests/fake-provider.contract.test.ts
+- server/shared/tests/server-import-cycle-budget.test.ts
+- server/shared/tests/server-import-cycle-budget.baseline.json
+- server/shared/tests/cloudpit-goal-exit-gate.test.ts
+- server/shared/tests/cloudpit-goal-exit-gate.baseline.json
 - src/shared/tests/codebuddy-descriptor.test.tsx
 - server/modules/settings/tests/codebuddy-models-json.test.ts
 - server/modules/providers/tests/codebuddy-model-catalog.test.ts
