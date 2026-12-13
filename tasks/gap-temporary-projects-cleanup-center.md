@@ -84,6 +84,8 @@ extra:
 - 跳过项：对 resident 会话显式 delete job 返回 `completed 1/1`，`items:[{kind:session, action:skipped, reason:"resident"}]`，行未被删除。页面 `pageerror` 为空。
 - 以上 DOM 读数来自 Chromium `textContent`（`temporary-projects-counts`、`cleanup-summary`、`cleanup-preview-result`、`cleanup-job`）与页面内 fetch；截图仅用于本地复核，未提交。
 
+**A/B 修复轮（2026-12-13 21:07，fan-in suite 红 → 全绿）**：上一轮 suite 的 4 个红全部定位并修复：(1) lint 的真实错误是 `src/modules/sidebar/tests/recentConversationsBulk.test.tsx` 的 `import()` 类型注解触发 `consistent-type-imports`（改为 `import type * as SharedApiModule`）；(2) `sessions.service.test.ts` 的 exact-shape 期望补 `ephemeralKind: 'tmp'`（recent feed 现在携带分类器输出，既有行为变更）；(3) `migrations-ensure-columns.test.ts` 的迁移后形状 pin 补 `hidden_by_user` / `hidden_at` 两列；(4) `provider-runtime-contract.test.ts` 的 provider-test LOC 预算按 RECORDED CHANGE 98,643→98,882（本任务新增 3 个行为测试文件）。上述 4 个测试文件已补入 Touches。定向复验：3 个 server 测试 23/23 通过；`npx vitest run src/modules/sidebar/tests/recentConversationsBulk.test.tsx` 1/1 通过；`npm run typecheck` exit 0。
+
 **复验命令**：`npx tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test <targeted files>`；`npm run typecheck`；`npx vitest run src/modules/sidebar/tests/temporaryProjectsGroup.test.tsx src/modules/sidebar/tests/cleanupCenter.test.tsx src/modules/sidebar/tests/recentConversationsBulk.test.tsx`（4/4 通过）。
 
 ## ADR-007 暗轴
@@ -107,11 +109,14 @@ extra:
 - server/modules/providers/tests/session-synchronizer-exclusions.test.ts
 - server/modules/providers/tests/bulk-session-maintenance.test.ts
 - server/modules/providers/tests/provider-env-isolation.test.ts
+- server/modules/providers/tests/sessions.service.test.ts
+- server/modules/providers/tests/provider-runtime-contract.test.ts
 - server/modules/database/repositories/sessions/projects.db.ts
 - server/modules/database/repositories/sessions/sessions.db.ts
 - server/modules/database/schema.ts
 - server/modules/database/migrations.ts
 - server/modules/database/tests/projects-ignore-flag.integration.test.ts
+- server/modules/database/tests/migrations-ensure-columns.test.ts
 - server/shared/utils/workspace.ts
 - server/shared/types/projects.ts
 - server/shared/tests/architecture-ratchet.baseline.json
