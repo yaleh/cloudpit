@@ -90,3 +90,11 @@ depends_on:
 - server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts
 - server/shared/tests/cloudpit-runtime-flip.test.ts
 - tasks/gap-server-composition-root-declarative.md
+
+## Blocker
+
+**2026-12-13T08:35:12.040Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/voice-realtime/tests/voice-realtime-interrupt.test.ts:   AssertionError [ERR_ASSERTION]: server/index.ts builds the voice seams in `buildVoiceRealtimeSeams` [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=lint,server/modules/voice-realtime/tests/voice-realtime-interrupt.test.ts,server/modules/voice-realtime/tests/voice-realtime-segmented-default.test.ts,server/modules/voice-realtime/tests/voice-realtime-transport-opt-in.test.ts,server/modules/voice-realtime/tests/voice-realtime-turn-detection.test.ts,lint,server/modules/voice-realtime/tests/voice-realtime-interrupt.test.ts,server/modules/voice-realtime/tests/voice-realtime-segmented-default.test.ts,server/modules/voice-realtime/tests/voice-realtime-transport-opt-in.test.ts,server/modules/voice-realtime/tests/voice-realtime-turn-detection.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：893ffcd5-8171-44d8-acd4-b176e64dd42c
