@@ -60,39 +60,40 @@ That exclusion is correct for production architecture, but it leaves test/fixtur
 
 ## Verification (2026-12-13)
 
-Worktree `claudecodeui-worktrees/gap-test-architecture-measurement-scope`, branch `task/gap-test-architecture-measurement-scope`, ArchGuard `@yalehwang/archguard` 0.1.45 (plugin npm cache), Node 24. The production cross-check reads the main checkout's ignored `.archguard/query` artifact; only counts are reported (no timestamps), so the report stays byte-identical across runs.
+Worktree `claudecodeui-worktrees/gap-test-architecture-measurement-scope`, branch `task/gap-test-architecture-measurement-scope`, ArchGuard `@yalehwang/archguard` 0.1.45 (plugin npm cache), Node 24. Per the global-pin rule the readings below were re-measured **after merging develop** (41 commits landed while this branch was in flight): the delivered tree has 2 more server unit tests than the filing-time base `8c8b916e2`. The numbers marked "filing-time" are the task premise; "delivered tree" is what fan-in will land. The production cross-check reads the main checkout's ignored `.archguard/query` artifact; only counts are reported (no timestamps), so the report stays byte-identical across runs.
 
-Runner commands (both exit 0):
+Runner commands (both exit 0) on the merged tree:
 
 ```
 node scripts/archguard-test-architecture.mjs --root "$PWD" \
   --archguard-root /home/yale/.claude/plugins/npm-cache/node_modules/@yalehwang/archguard \
   --archguard-dir /data/home/yale/work/claudecodeui/.archguard \
-  --out tmp/archguard-test-architecture/final-a.json --json
-# identical second run -> final-b.json
+  --out tmp/archguard-test-architecture/final-c.json --json
+# identical second run -> final-d.json
 ```
 
 ### AC1 — independent test scopes
 
-- unit globs: `src/**/*.test.ts`, `src/**/*.test.tsx`, `server/**/*.test.ts`; **sourceFiles=1050** (src **453** + server **597**), entities=**189**, relations=**7678**.
+- unit globs: `src/**/*.test.ts`, `src/**/*.test.tsx`, `server/**/*.test.ts`; **delivered tree sourceFiles=1052** (src **453** + server **599**), entities=**189**, relations=**7681**.
+- Filing-time base was **1050** (src 453 + server 597); the develop merge added `server/modules/providers/tests/provider-shared-normalization.test.ts` and `server/shared/tests/provider-test-manifest.test.ts`, which the scope discovers automatically. The AC's 1050 is the filing snapshot; the scope covers every unit test file on the delivered tree.
 - e2e globs: `e2e/**/*.ts`; **sourceFiles=108**, entities=**21**, relations=**571**.
 - tooling globs (optional, `--include-tooling`): `scripts/**/*.mjs`, 141 files — see AC6 (ArchGuard parse limitation recorded, not skipped).
 - entity/relation digests are in the artifact; entity ids and relation ids are also the stability signal re-checked by the second run.
 
 ### AC2 — isolation from the production graph
 
-- production filesystem scope (`shared/`, `src/`, `server/`; ts/tsx/js/jsx, declarations and test/spec names excluded): **sourceFiles=1777** (1769 TS/TSX + 8 JS/JSX), **testOrSpecFiles=0**.
+- production filesystem scope (`shared/`, `src/`, `server/`; ts/tsx/js/jsx, declarations and test/spec names excluded): **sourceFiles=1780** (delivered tree; filing-time base 1777), **testOrSpecFiles=0**.
 - ArchGuard production manifest (`shared 7911e2cb`, `src 93e0a992`, `server bcc56acf`): sourceFiles **21 + 876 + 838 = 1735**, **testOrSpecFiles=0**.
-- guard positive arm: `ok=true`, checkedScopes `{unit:1050, e2e:108}`, checkedProduction=1777, violations=0.
+- guard positive arm: `ok=true`, checkedScopes `{unit:1052, e2e:108}`, checkedProduction=1780, violations=0.
 - guard negative arms (`node --test scripts/archguard-test-architecture.test.mjs`, 14 pass):
   - a production file injected into the unit list → violation with `scope:unit`;
   - a unit test injected into the production list → violation with `scope:production`;
   - a production ArchGuard manifest carrying `src/App.test.ts` → CLI exit 1 `production-scope-contaminated`.
-- The filing-time premise said 1775 non-test TS/TSX; the measured filesystem count is 1769 TS/TSX (1777 including 8 JS/JSX). The isolation reading is unaffected: zero test/spec/e2e files on the production side.
+- The filing-time premise said 1775 non-test TS/TSX; the measured filesystem count at filing time was 1769 TS/TSX (1777 including 8 JS/JSX), now 1780 all-ext on the delivered tree. The isolation reading is unaffected: zero test/spec/e2e files on the production side.
 
 ### AC3 — duplicate / harness readings
 
-Duplicate thresholds `minStatements=6`, `minTokens=50`, `includeTests=true`.
+Duplicate thresholds `minStatements=6`, `minTokens=50`, `includeTests=true`. The duplicate groups and top lists are unchanged between the filing-time base and the delivered tree (the 2 added tests introduce no duplicate group and no top-20/top-15 entry).
 
 - unit duplicate groups: **146**. Largest: `nodeFetch` ×32 copies (savable 1271 lines; debug-agent + mcp-gateway tests), `withAuditDb`/`withIsolatedDatabase` ×21 (400), `parseToolResult` ×17 (320), `createFakeProcess` ×5 (168).
 - e2e duplicate groups: **89**. Largest: `warmClientStartup` ×15 (700), `ensureSignedIn` ×12 (429), `createAccount` ×19 (360), `fetchWithin` ×19 (252).
@@ -105,19 +106,19 @@ Duplicate thresholds `minStatements=6`, `minTokens=50`, `includeTests=true`.
 
 ### AC4 — reproducible artifact
 
-- Artifacts: `tmp/archguard-test-architecture/final-a.json` and `final-b.json` (`tmp/` is gitignored; not committed). Both sha256 `d9f2a9b1cdd02b7f73805da37abad13e06c04a33e809c6dd8f8c8525fdb22b8e`; `cmp` reports both the reports and the `--json` stdout **byte-identical**.
+- Artifacts on the merged tree: `tmp/archguard-test-architecture/final-c.json` and `final-d.json` (`tmp/` is gitignored; not committed). Both sha256 `e52213c385449d519086fdd499350392e648fc97da4465da82601970554540d7`; `cmp` reports both the reports and the `--json` stdout **byte-identical**. (The pre-merge pair final-a/final-b, sha `d9f2a9b1…`, was identical too; final-c/d supersede it after the develop merge.)
 - The report contains no timestamps and no absolute paths; scope globs are embedded under `scopes.*.globs`.
 - The runner never writes into `.archguard/` (read-only manifest cross-check only); no `.archguard` temp artifact is committed.
 
 ### AC5 — anti-drift
 
-- `git diff --name-only` over the task branch: only `scripts/archguard-test-architecture.mjs`, `scripts/archguard-test-architecture.test.mjs` (plus the ABI-written `tasks/gap-test-architecture-measurement-scope.md`), all within Touches.
-- `anti-drift-touches-check.js --task gap-test-architecture-measurement-scope --worktree <wt> --merge-target develop` → `ANTI-DRIFT OK: task gap-test-architecture-measurement-scope — 2 actual file(s), all within declared Touches (3 glob(s))` (pre-task-file commit); re-run after the task-file merge.
+- `git diff --name-only develop...HEAD` on the delivered branch: only `scripts/archguard-test-architecture.mjs` and `scripts/archguard-test-architecture.test.mjs` (the task file itself is in develop via the ABI write), all within Touches.
+- `anti-drift-touches-check.js --task gap-test-architecture-measurement-scope --worktree <wt> --merge-target develop` → `ANTI-DRIFT OK: task gap-test-architecture-measurement-scope — 2 actual file(s), all within declared Touches (3 glob(s))` (run before and again after merging develop).
 - No production threshold changed: the diff touches no ratchet baseline, `.archguard` config, or production source.
 
 ### AC6 — failure paths
 
-- Syntax: the runner parses every unit/e2e file with the `typescript` compiler first (1158 files, 0 diagnostics). Any diagnostic → exit 1 `syntax-parse-failed` with file/line/message written to `--out`.
+- Syntax: the runner parses every unit/e2e file with the `typescript` compiler first (1160 files on the delivered tree, 0 diagnostics). Any diagnostic → exit 1 `syntax-parse-failed` with file/line/message written to `--out`.
 - Scope mixing: guard negative arms (AC2) and CLI exit 1 `scope-isolation-violated` / `production-scope-contaminated`.
 - ArchGuard parse failure: the optional tooling scope (141 `scripts/**/*.mjs`) fails closed on ArchGuard 0.1.45 — **130 files** rejected with `Cannot read properties of undefined (reading 'escapedName')`, first `scripts/__fixtures__/no-network-fetch.mjs`; the runner names every failing file in `tmp/archguard-test-architecture/tooling-failed.json` and exits 1. It was NOT skipped or reclassified. Follow-up: ArchGuard's JS/`.mjs` extraction needs a fix before the tooling scope can produce entities/relations; unit/e2e readings are unaffected.
 - Missing package: exit 2 `archguard-unavailable` listing `--archguard-root`, `ARCHGUARD_PACKAGE_DIR`, and `node_modules/@yalehwang/archguard`.
@@ -130,6 +131,6 @@ Duplicate thresholds `minStatements=6`, `minTokens=50`, `includeTests=true`.
 
 ## Architecture axis (ADR-007)
 
-- L_G archguard test-architecture: unit_source_files=1050 e2e_source_files=108 unit_relations=7678 e2e_relations=571 production_manifest_source_files=1735 test_scope_cycles=0
+- L_G archguard test-architecture: unit_source_files=1052 e2e_source_files=108 unit_relations=7681 e2e_relations=571 production_manifest_source_files=1735 test_scope_cycles=0
 
 The production `shared/src/server` graph is unchanged; the numeric L_G reading above is the new test-graph measurement this task produces.
