@@ -1,0 +1,9 @@
+{
+  "measuredAt": "2026-12-13",
+  "source": "archguard default 6/50 duplicate detection: .archguard/query/duplicates/index.json scopes[].totalGroups. Committed here as a fixture because .archguard/ is excluded from task worktrees; regenerate the real report and copy the three scope totals when a census re-records.",
+  "scopes": {
+    "server": 0,
+    "src": 0,
+    "shared": 0
+  }
+}
