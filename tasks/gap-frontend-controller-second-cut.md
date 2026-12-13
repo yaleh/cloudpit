@@ -134,3 +134,11 @@ depends_on:
 - anti-drift（提交 74aefe529 后跑）：`ANTI-DRIFT OK: task gap-frontend-controller-second-cut — 36 actual file(s), all within declared Touches (40 glob(s))`；`git diff --name-only develop...HEAD` = 36 个文件，全部落在本任务 Touches 内。
 
 该轴仍暗,理由:本任务只做前端 controller 结构拆分，不涉及训练/评测轴，不产生 L_D/L_G 读数。
+
+## Blocker
+
+**2026-12-13T11:14:33.910Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts:   AssertionError [ERR_ASSERTION]: status: $.interfaceSessions.sessions[0].reason: $.interfaceSessions.sessions[0].reason is number (expected string | null) [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=lint,lint changed=server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts]
+- run_id：wk-prod-anchor
+- session_id：a1aeabb3-bd1d-4f46-9bb4-b75b02c77dd0
