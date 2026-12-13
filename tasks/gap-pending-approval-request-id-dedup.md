@@ -50,6 +50,7 @@ CodeBuddy 发送一条实时待答请求后，Claude、Codex 和 DSH 都可从�
 **结构调整与棘轮**
 
 - 服务端的按 ID 去重使原来的函数引用 `readers` 守卫变为冗余，已合并为一次按 ID 去重；文件保持 1284 行（oversize 基线）。前端去重移入 `pendingApprovalDedupe.ts`（28 行，基线外、<260），hook 保持 766 行。`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → 9 pass，lineBudget / oversize 均绿。
+- provider 测试 LOC 棘轮按“预算跟随合并后语料”重钉：develop 语料 = 98,492（原预算），本任务的 `(o)`/`(p)` 两条真实回归臂使 `codebuddy-permission-bridge.test.ts` 净增 151 行，实测 98,643，故 `PROVIDER_TEST_LOC_BUDGET` 重钉为 98,643。这不是复制 provider 文件，而是本 provider 的新行为断言；只降不升规则此后继续生效。`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-runtime-contract.test.ts` → `tests 10 / pass 10 / fail 0`。
 
 ## Touches
 
@@ -57,6 +58,7 @@ CodeBuddy 发送一条实时待答请求后，Claude、Codex 和 DSH 都可从�
 - `src/modules/chat-session/hooks/useChatRealtimeHandlers.ts`
 - `src/modules/chat-session/utils/session/pendingApprovalDedupe.ts`
 - `server/modules/providers/tests/codebuddy-permission-bridge.test.ts`
+- `server/modules/providers/tests/provider-runtime-contract.test.ts`
 - `e2e/ask-user-question-other-input.spec.ts`
 - `tasks/gap-pending-approval-request-id-dedup.md`
 
