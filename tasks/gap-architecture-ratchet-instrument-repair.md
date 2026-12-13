@@ -73,3 +73,11 @@ depends_on: []
 ## Axes (ADR-007 dark-axis record)
 - L_G archguard: cycles=0 (server SCCs=[]; frontend pinned cycles unchanged; both cycle criteria green)
 - L_D duplicates: server=0 src=0 shared=0 (committed snapshot, fail-closed)
+
+## Blocker
+
+**2026-12-13T08:57:23.659Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/cloudpit-goal-exit-gate.test.ts:   AssertionError [ERR_ASSERTION]: architecture-ratchet.baseline.json.oversizeFiles['server/shared/utils.ts'] must be a positive integer [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=lint,server/shared/tests/cloudpit-goal-exit-gate.test.ts,lint,server/shared/tests/cloudpit-goal-exit-gate.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：53489a15-ffe4-47df-8f02-45d33e5714ed
