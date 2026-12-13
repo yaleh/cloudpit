@@ -116,8 +116,9 @@ export class AgySessionsProvider implements IProviderSessions {
    * VERSION GATE. The in-place transaction is measured against agy 1.5.30's
    * private layout only. A different installed build, or a session whose history
    * already lives in a forked parent projection (a two-file rewrite this build
-   * does not claim), answers the whole request `null` — the gateway reports
-   * `EDIT_NOT_SUPPORTED` and starts no run.
+   * does not claim), answers a LATER anchor `null` — the gateway reports
+   * `EDIT_NOT_SUPPORTED` and starts no run. The first-prompt restart path touches
+   * no private storage and is not gated on the layout.
    */
   async resolveEditAnchor(
     sessionId: string,
@@ -133,26 +134,10 @@ export class AgySessionsProvider implements IProviderSessions {
       return { found: false, resumeThroughId: null };
     }
 
-    let installed: string;
-    try {
-      installed = this.agyVersion();
-    } catch {
-      // A build we cannot even probe cannot be trusted with a private-store
-      // rewrite; fail closed as unsupported rather than starting a run.
-      return null;
-    }
-    if (installed !== SUPPORTED_AGY_VERSION) {
-      return null;
-    }
-
-    // A previously forked session keeps its prefix in the parent transcript.
-    // An in-place edit would have to rewrite two files; this build refuses.
-    if (readAgyTranscriptPrefixSource(sessionId)) {
-      return null;
-    }
-
+    // Read the live projection: a forked session's prefix lives in the parent,
+    // and the first-prompt restart path below is valid for it too.
     const { messages } = await readAgySessionTranscript(sessionId, jsonlPath, {
-      prefixSource: null,
+      prefixSource: readAgyTranscriptPrefixSource(sessionId),
     });
     // The anchor `fetchHistory` stamps names a typed prompt. An inbound
     // SYSTEM_MESSAGE draws a user row too, so `origin` is what separates a
@@ -168,8 +153,27 @@ export class AgySessionsProvider implements IProviderSessions {
       return { found: false, resumeThroughId: null };
     }
     if (typed[0].id === anchorId) {
-      // Nothing is kept: the replacement starts the conversation over.
+      // Nothing is kept and no private storage is touched: the replacement
+      // starts the conversation over. This path is not storage-gated.
       return { found: true, resumeThroughId: null };
+    }
+
+    // A previously forked session keeps its prefix in the parent transcript.
+    // An in-place edit would have to rewrite two files; this build refuses.
+    if (readAgyTranscriptPrefixSource(sessionId)) {
+      return null;
+    }
+
+    let installed: string;
+    try {
+      installed = this.agyVersion();
+    } catch {
+      // A build we cannot even probe cannot be trusted with a private-store
+      // rewrite; fail closed as unsupported rather than starting a run.
+      return null;
+    }
+    if (installed !== SUPPORTED_AGY_VERSION) {
+      return null;
     }
     return { found: true, resumeThroughId: anchorId };
   }
