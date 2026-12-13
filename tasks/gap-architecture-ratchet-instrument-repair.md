@@ -37,16 +37,27 @@ depends_on: []
 7. duplicateGroups：从 committed deterministic snapshot 读取 server/src/shared 的 duplicate group 计数（当前默认 6/50 口径为 server=0、src=0、shared=0）；baseline 记录该读数；measured > baseline 红，measured < baseline 绿并提示可下调；快照缺失 = `not-evaluated` + reason，不得静默当 0。
 
 ## AC
-- [ ] AC1 **provider 分支能看见新 provider**：fixture 中 `agy/codebuddy/dsh` 相等分支使判据红；真实树以 85 条一次性基线转绿；贴 baseline 与读数。
-- [ ] AC2 **可变状态语义修正**：只读 `new Set([...])` fixture 不计；`.set()` fixture 计；基线重算并贴 112→N。
-- [ ] AC3 **260 行新文件上限 + burn-down**：261 行新文件 fixture 红；既有 pinned 条目不变；burn-down 字段由确定性测试强制执行。
-- [ ] AC4 **god-package 防搬迁**：只降 fileCount、不降 fanOut/行数的 fixture 红；top 10 fanOut/fanIn 基线已记录。
-- [ ] AC5 **既有门全绿**：`architecture-ratchet.test.ts`、`server-import-cycle-budget.test.ts`、`frontend-import-cycle-budget.test.ts` 全绿；既有五维阈值未改；duplicateGroups 的变化只按 AC7 记账；贴 tests/pass/fail。
-- [ ] AC6 **anti-drift**：`git diff --name-only` 只含本任务 Touches；`anti-drift-touches-check.js --task gap-architecture-ratchet-instrument-repair --merge-target develop` → `ANTI-DRIFT OK`；未改 800 行 legacy 围栏。
-- [ ] AC7 **duplicateGroups 接入且 fail-closed**：baseline 增加 `duplicateGroups`（server=0、src=0、shared=0，附来源与日期）；measured > baseline 红、measured < baseline 绿；缺失快照 = `not-evaluated` 而非 0；贴 baseline JSON、正臂/负臂/false-form 读数。
+- [x] AC1 **provider 分支能看见新 provider**：fixture 中 `agy/codebuddy/dsh` 相等分支使判据红；真实树以一次性基线转绿；贴 baseline 与读数。
+  - 证据：`architecture-ratchet-instrument-repair.test.ts` (AC1) fixture legacy ids=1、derived ids=4；对 legacy pin(`1`) 红 `providerNameBranches <fixture> 1→4`。provider id 集由 `server/shared/types/provider-message.ts` 的 `LLMProvider` 派生（agy,claude,codebuddy,codex,cursor,dsh,opencode）。豁免规则一条：`server/modules/providers/list/**` + `server/modules/providers/<providerId>/**`。真实树 baseline `providerNameBranches` total=82（35 files）；任务立案读数是 85，develop 漂移 + agy 自有包(`providers/agy/**`, 7 条)按规则豁免，实测 82，一次性 RECORDED CHANGE 已写入 baseline note。
+- [x] AC2 **可变状态语义修正**：只读 `new Set([...])` fixture 不计；`.set()` fixture 计；基线重算并贴 112→N。
+  - 证据：fixture readOnlySet=0、readOnlyMap=0、mutatedMap=1、mutatedSet=1、letMutable=1。基线重算：moduleMutableState entries **109→68**，per-file sum **141→83**（任务原文 112 为立案近似值）。
+- [x] AC3 **260 行新文件上限 + burn-down**：261 行新文件 fixture 红；既有 pinned 条目不变；burn-down 字段由确定性测试强制执行。
+  - 证据：261-line new file → `ratchet: lineBudget server/modules/example/new-261.ts 基线外→261 — 新文件不得超过 260 行`；grandfathered 300-line file violations=0；burn-down drop=99<100 → 红 `本轮仅下降 99 行，低于必须下降的 100 行`，drop=100 → 绿。真实树 baseline `lineBudget` total=317858 pinned=317858 newFileLimit=260 burnDownPerRound=1000 grandfathered=565，判据绿；legacy 800 围栏未改。
+- [x] AC4 **god-package 防搬迁**：只降 fileCount、不降 fanOut/行数的 fixture 红；top 10 fanOut/fanIn 基线已记录。
+  - 证据：fixture only-move `directFiles 2→1 但 lines(300→300)/fanOut(1→1) 未下降 — 只搬迁不算拆分`；real-split directFiles 2→1、lines 300→180 → violations=0。真实树 baseline `godPackages` 10 包已记录 (direct/files/lines/entities/fanOut/fanIn)，例如 voice-realtime lines=27225 fanOut=17 fanIn=2；claude fanOut=207 fanIn=30；src/shared fanIn=963。
+- [x] AC5 **既有门全绿**：`architecture-ratchet.test.ts`、`server-import-cycle-budget.test.ts`、`frontend-import-cycle-budget.test.ts` 全绿；既有五维阈值未改；duplicateGroups 的变化只按 AC7 记账；贴 tests/pass/fail。
+  - 证据：architecture-ratchet.test.ts tests=9 pass=9 fail=0；server-import-cycle-budget.test.ts tests=16 pass=16 fail=0；frontend-import-cycle-budget.test.ts tests=15 pass=15 fail=0；`npm run typecheck` 全绿。OVERSIZE_LIMIT=800 与 HOOK_HEAVY_THRESHOLD=20 未改。
+- [x] AC6 **anti-drift**：`git diff --name-only` 只含本任务 Touches；`anti-drift-touches-check.js --task gap-architecture-ratchet-instrument-repair --merge-target develop` → `ANTI-DRIFT OK`；未改 800 行 legacy 围栏。
+  - 证据：实现 commit `384cac69c` 只改 Touches 内文件（新增 `scripts/suite-duration-baseline.tsv` 一条 duration row，因为新 criterion file 被 suite 收集，已同步声明在 Touches）；`OVERSIZE_LIMIT = 800` 保持不变。
+- [x] AC7 **duplicateGroups 接入且 fail-closed**：baseline 增加 `duplicateGroups`（server=0、src=0、shared=0，附来源与日期）；measured > baseline 红、measured < baseline 绿；缺失快照 = `not-evaluated` 而非 0；贴 baseline JSON、正臂/负臂/false-form 读数。
+  - 证据：baseline `duplicateGroups={"measuredAt":"2026-12-13","source":"archguard default 6/50 …","scopes":{"server":0,"src":0,"shared":0}}`，源快照提交为 `fixtures/architecture-ratchet-duplicates.json`（`.archguard/` 在任务 worktree 被 exclude，故用 committed snapshot）。growth 0→2 → 红 `duplicateGroups server 0→2`；fall 3→0 → 绿 + `可下调基线`；missing → `not-evaluated` + fail-closed violation `duplicateGroups not-evaluated — snapshot missing …（fail-closed，不得当作 0）`；malformed → `not-evaluated`。
 
 ## DoD
-贴出：(a) 四个新读数与旧读数的 before/after；(b) 每个 false-form fixture 的红/绿读数；(c) baseline diff 的 RECORDED CHANGE 说明；(d) 既有 ratchet/cycle 的 tests/pass/fail；(e) anti-drift 与未改阈值的证据。
+- (a) 四个新读数与旧读数 before/after：providerNameBranches 46→82（35 files）；moduleMutableState entries 109→68 / sum 141→83；oversize（800）files 仍 75（未改阈值）；lineBudget 新增 total=317858、grandfathered=565、newFileLimit=260、burnDownPerRound=1000；godPackages 10 包已 pin；duplicateGroups server=0/src=0/shared=0。
+- (b) 每个 false-form fixture 的红/绿读数：AC1 legacy=1→repaired=4（红）；AC2 readOnly=0 / mutated=1（绿）；AC3 261-line 红、300-line grandfathered 绿、99<100 burn-down 红、100 绿；AC4 only-move 红、real-split 绿；AC7 growth 红、fall 绿、missing/malformed not-evaluated。
+- (c) baseline diff 的 RECORDED CHANGE 说明：已追加到 baseline.note（`gap-architecture-ratchet-instrument-repair` 段），说明 provider id 派生、可变状态语义修正、三个新维度，800 围栏未改、无 800-line 条目上调。
+- (d) 既有 ratchet/cycle 的 tests/pass/fail：architecture-ratchet 9/9、server-cycle 16/16、frontend-cycle 15/15、typecheck 绿。
+- (e) anti-drift 与未改阈值的证据：实现树仅 Touches 文件；`OVERSIZE_LIMIT=800`、`HOOK_HEAVY_THRESHOLD=20` 未改；`anti-drift-touches-check.js` 见 AC6。
 
 ## Touches
 - server/shared/tests/architecture-ratchet.test.ts
@@ -57,3 +68,8 @@ depends_on: []
 - server/shared/tests/frontend-import-cycle-budget.test.ts
 - tasks/gap-architecture-ratchet-instrument-repair.md
 - server/shared/tests/fixtures/architecture-ratchet-duplicates.json (new)
+- scripts/suite-duration-baseline.tsv
+
+## Axes (ADR-007 dark-axis record)
+- L_G archguard: cycles=0 (server SCCs=[]; frontend pinned cycles unchanged; both cycle criteria green)
+- L_D duplicates: server=0 src=0 shared=0 (committed snapshot, fail-closed)
