@@ -3,7 +3,7 @@ id: gap-claude-thinking-display-updates-gateway-probe
 title: 确认 gpt-6.1-sol 的 thinking 多块来自 display=updates 还是 LiteLLM 翻译：对
   127.0.0.1:26510 同 prompt 跑 updates/summarized/omitted 三臂，数 thinking block
   数与字符数并留证
-status: ready
+status: done
 labels:
   - gap
   - experiment
