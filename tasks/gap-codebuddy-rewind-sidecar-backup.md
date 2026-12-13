@@ -72,7 +72,7 @@ extra:
   - 失败臂（同一真实 transcript 的新副本）：注入 `writeBackup` 必失败 → `EDIT_REWIND_FAILED`，消息 `could not write its sidecar backup … injected sidecar failure`；`shaBefore=shaAfter=7594fc066af7a8803b91c9be2c4e3588b682e7d705c116182a4e8cfe499bc518`，`unchanged=true`。
 - 2026-12-13 收尾轮（fan-in suite 红修复，三条红全部处理）：
   - `architecture-ratchet` 的 `lineBudget <total>` 312534→312624：把截断 + sidecar 从 grandfathered 的 `codebuddy-rewind.service.ts` 拆到新文件 `codebuddy-transcript-truncation.ts`（service 500→341 行，回到 410 基线内；新文件 190 行，低于 260 新文件上限；service 原路径 re-export 函数与类型，测试/调用方零改动）。`architecture-ratchet` 9/9 pass，`lineBudget total` 回落，不再触碰基线。
-  - `provider-runtime-contract.test.ts` 的 `PROVIDER_TEST_LOC_BUDGET`：按 merge develop 后实测 corpus 98,973→99,121（`measureProviderTestLoc` 复算 99,121：本任务两个 codebuddy 测试新增 sidecar 行为断言，不是复制 provider 文件），沿用 RECORDED CHANGE 约定；该文件 10/10 pass。
+  - `provider-runtime-contract.test.ts` 的 `PROVIDER_TEST_LOC_BUDGET`：按最终 merge develop 后实测 corpus 98,973→99,272（`measureProviderTestLoc` 复算 99,272；本分支拆分解前读数 99,121，develop 随后落地 read-side 任务的 99,124，最终以合并后 corpus 为准：本任务两个 codebuddy 测试新增 sidecar 行为断言，不是复制 provider 文件），两条 RECORDED CHANGE 段落并存；该文件 10/10 pass。
   - `npm run lint` 在 develop 树上本就 exit 1：`src/modules/chat/tests/codebuddyEditResend.test.tsx` 的 4 条 error 级读数（3 条 `typescript(consistent-type-imports)` 的 `import()` 类型注解 + 1 条 `react(globals)` 渲染期改写外部绑定），该文件与 develop 逐字节相同、非本任务引入；按语义不变修复（`import type * as` 命名空间引用 + 在 `useEffect` 里发布 rerender 探针）并作为 collateral 加入 Touches。`npm run lint` → exit 0（0 条 error）。
-  - 复验读数：两个 provider 测试 `15/15`、`codebuddyEditResend.test.tsx` vitest `10/10`、`npm run typecheck` exit 0。
+  - 最终合并后复验读数：四个 server 测试（两个 codebuddy + provider-runtime-contract + architecture-ratchet）`34/34` pass、`codebuddyEditResend.test.tsx` vitest `10/10`、`npm run lint` exit 0、`npm run typecheck` exit 0。
 - 该轴仍暗,理由:本任务判据面为 typecheck + 两个 provider 测试文件与真实 CLI 读数，未声明 archguard L_D/L_G 深轴判据，未运行 archguard 探针。
