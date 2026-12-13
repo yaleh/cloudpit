@@ -73,13 +73,3 @@ depends_on: []
 ## Axes (ADR-007 dark-axis record)
 - L_G archguard: cycles=0 (server SCCs=[]; frontend pinned cycles unchanged; both cycle criteria green)
 - L_D duplicates: server=0 src=0 shared=0 (committed snapshot, fail-closed)
-
-## Blocker
-
-**2026-12-13T08:57:23.659Z — worker 未落地（exited-not-landed，已在本轮修复）**
-
-- 未落地原因：step=suite: not ok - server/shared/tests/cloudpit-goal-exit-gate.test.ts:   AssertionError [ERR_ASSERTION]: architecture-ratchet.baseline.json.oversizeFiles['server/shared/utils.ts'] must be a positive integer [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=lint,server/shared/tests/cloudpit-goal-exit-gate.test.ts,lint,server/shared/tests/cloudpit-goal-exit-gate.test.ts changed=-]
-- 真因与修复：本任务的重录 seam 只从实测值重建 `oversizeFiles`，把 8 条已跌破 800 行的 legacy pin（含 `server/shared/utils.ts`:116）静默丢掉，而 `cloudpit-goal-exit-gate.test.ts` 把该条目当 committed ceiling 读。commit `0215ab0cf` 让 `baselineFrom()` 前向保留 `previousOversizeFiles`，重录仍以实测覆盖（允许下调），并加 false-form；本轮复跑 goal-exit-gate 3/3、ratchet 9/9、cycle 31/31、instrument 6/6、lint exit 0、typecheck 绿。
-- 同一 suite 的 `lint` 红（`server/modules/voice-realtime/connection/voice-realtime-transport-errors.ts:1:1 warning importx(order)`）在 develop 与任务 worktree 上完全相同（`npm run lint` 两树均 exit 1、719 warnings / 23 errors），不是本任务 delta 引入；该文件不在本任务 Touches，且由活跃任务 `gap-voice-realtime-connection-lint-order` 承接。本轮 merge develop 已吸收该任务的 lint 修复（`36ba99e4e`），`npm run lint` 现 exit 0。
-- run_id：wk-prod-anchor
-- session_id：53489a15-ffe4-47df-8f02-45d33e5714ed
