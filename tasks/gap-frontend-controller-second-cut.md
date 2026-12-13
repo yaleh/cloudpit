@@ -131,11 +131,22 @@ depends_on:
 ### (e) baseline diff 与 anti-drift
 - `oversizeFiles`：voiceRealtimeController 2738→removed（724≤800）、projectsController 1495→removed（770≤800）、chatSessionController 1338→removed（660≤800）、gitPanelController 882→removed（432≤800）、sessionStore 2341→1186（仍 >800，保留下调）。
 - `lineBudget.grandfathered`：2738→724、2341→1186、1495→770、1338→660、882→432；`totalLines` 316631→311609。
-- anti-drift（提交 74aefe529 后跑）：`ANTI-DRIFT OK: task gap-frontend-controller-second-cut — 36 actual file(s), all within declared Touches (40 glob(s))`；`git diff --name-only develop...HEAD` = 36 个文件，全部落在本任务 Touches 内。
+- anti-drift（合并 develop + lint 修复后，HEAD e6462afe1 再跑）：`ANTI-DRIFT OK: task gap-frontend-controller-second-cut — 35 actual file(s), all within declared Touches (40 glob(s))`。
+
+### (f) lint 修复（本轮续做，2026-12-13）
+- 上轮唯一的 task-attributable 红是 `npm run lint` 的 16 条 error：拆分把 chat-session 同目录子模块用相对路径 import（`no-restricted-imports` 要求 `@/` 源根别名）共 15 条，另有 `voiceRealtimeController.ts:58` 的 type-only `StreamingVad` 值 import（`consistent-type-imports`）1 条。全部改为 `@/modules/chat-session/hooks/...` 与 `import type`。
+- 读回：`npm run lint` → **exit 0**（余 714 条 pre-existing warning，oxlint 对 warning 不失败）；`npm run typecheck` → **exit 0**；定向 controller 测试 `sessionStore` 2/2 + `chatSessionController` 2/2 + `voiceRealtimeController` 5/5 → **9/9 pass**。提交 3eeec61c2。
 
 该轴仍暗,理由:本任务只做前端 controller 结构拆分，不涉及训练/评测轴，不产生 L_D/L_G 读数。
 
 ## Blocker
+
+**2026-12-13T19:2x — worker 未落地（exited-not-landed）续做：本任务代码已全绿，剩余 suite 红为外部 live-server 症状**
+
+- 本轮把上轮唯一的 task-attributable 红（`npm run lint` 的 16 条 error，见 (f)）修掉并提交 3eeec61c2；`npm run lint` exit 0、`npm run typecheck` exit 0、controller 测试 9/9 绿、anti-drift OK（35 files ⊆ Touches）、develop 已并入（e6462afe1，仅 tasks/*.md 变化、无冲突）。
+- 仍红的判据（非本任务代码）：`server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts` → `contract: status`：`$.interfaceSessions.sessions[0].reason is number (expected string | null)`，隔离重跑 rc=1（确定性）。根因读数：运行中的 claudecodeui server（:3001）`GET /api/auth/status` → `{"needsSetup":true,"isAuthenticated":false}`（即 `gap-server-bootstrap-import-elision` 的 import-elision 回归），fleet 的 `session_get` 探测对声明接口会话 `1d38c52e-…` 拿到 401，fleet 把数字 code 写进 `reason`。develop baseline worktree 上同一测试同样红。
+- 为什么不在此任务修：放宽 `shapes.ts` 的 `reason` 声明会掩盖 broken-server 症状（测试正是在报「运行中的 server 401」）；清空 operator fleet home 的 interface session 越出本任务范围且污染现场。该红随 `gap-server-bootstrap-import-elision` 落地并重建/重启 server 后自然转绿。
+- 附：full-suite 日志里 red 文件的 `__PERFILE__` marker 若距 TAP `not ok` 行 >8 行，`parseFailureSignatures` 会产出空签名，使 baseline A/B 判 `changed` 而非 `exempt`——这是 driver 侧 A/B 的日志解析形状，不是本任务新增红。
 
 **2026-12-13T11:14:33.910Z — worker 未落地（exited-not-landed）**
 
