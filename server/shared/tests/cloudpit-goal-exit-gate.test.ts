@@ -230,6 +230,16 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   // modules/providers/list/dsh, so no SCC is added; registered here and in the
   // JSON together.
   'modules/providers/list/dsh/sessions',
+  // THIRTY-FIRST RECORDED CHANGE (2026-12-13, gap-provider-fake-change-impact):
+  // the test-only `fake` provider fixture package. It is never registered by
+  // production code (the registry row is a generic `registerTestProvider`
+  // seam; `PROVIDER_DESCRIPTORS` and the session list do not carry it), and it
+  // imports only its own files and `server/shared/**`, so the edge is one-way
+  // (nothing points back) and no SCC member is added: `sccs=[]` and every
+  // AC-394 cycle group are untouched. Added here and to
+  // cloudpit-goal-exit-gate.baseline.json together, exactly as the
+  // recorded-change contract requires.
+  'modules/providers/list/fake',
   'modules/providers/list/cursor',
   'modules/providers/list/opencode',
   // TWENTY-THIRD RECORDED CHANGE (2026-12-08, agy-provider-m1-read-facets):
