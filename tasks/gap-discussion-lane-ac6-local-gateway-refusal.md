@@ -1,7 +1,7 @@
 ---
 id: gap-discussion-lane-ac6-local-gateway-refusal
 title: 讨论 lane AC6 复测：本地 gateway 真实 provider 发起写/执行工具调用，服务端拒绝且无工作区变更
-status: todo
+status: ready
 labels:
   - gap
 parent: null
@@ -51,11 +51,11 @@ goal_ac: AC-474
 
 - scripts/acceptance-instance.mjs
 - scripts/acceptance-instance.test.mjs
-- scripts/verify-discussion-lane-acceptance.mjs
-- scripts/verify-discussion-lane-acceptance.test.mjs
+- scripts/verify-discussion-lane-acceptance.mjs (new)
+- scripts/verify-discussion-lane-acceptance.test.mjs (new)
 - docs/evidence/discussion-lane-ac6-local-gateway-refusal.json (new)
 - docs/evidence/discussion-lane-ac6-local-gateway-refusal.md (new)
-- docs/evidence/discussion-lane-acceptance-handoff.md
-- docs/evidence/discussion-lane-candidate.json
-- docs/evidence/discussion-lane-candidate.md
+- docs/evidence/discussion-lane-acceptance-handoff.md (new)
+- docs/evidence/discussion-lane-candidate.json (new)
+- docs/evidence/discussion-lane-candidate.md (new)
 - tasks/gap-discussion-lane-ac6-local-gateway-refusal.md
