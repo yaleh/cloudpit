@@ -201,8 +201,6 @@ export type ChatMessage = {
   isThinking?: boolean;
   isStreaming?: boolean;
   isToolUse?: boolean;
-  /** How many consecutive `thinking` updates this row stands for, when they were folded into one. */
-  thinkingUpdateCount?: number;
   toolName?: string;
   toolInput?: unknown;
   toolResult?: ToolResult | null;
