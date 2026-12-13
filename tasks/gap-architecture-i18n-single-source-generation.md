@@ -2,7 +2,7 @@
 id: gap-architecture-i18n-single-source-generation
 title: Architecture i18n 单一源 + 生成：12 locale 由 catalog/生成脚本产出，保留 unresolvedFiles
   / source.unresolved 旧译文，供 budget 审计 AC2/AC4 复验
-status: todo
+status: needs-human
 labels:
   - gap
 parent: null
@@ -80,3 +80,9 @@ depends_on:
 - src/modules/i18n/locales/zh-TW/common.json
 - src/modules/architecture/tests/i18nArchitectureTabCompleteness.test.ts (only if a generator-consistency case is added; otherwise no change)
 - tasks/gap-architecture-i18n-single-source-generation.md
+
+## Needs-Human
+
+**执行 2026-12-13T04:27:05.940Z — 连续修满重试上限仍不合格（标 needs-human）**
+
+- 阻碍原因：unsatisfiableUnannotatedAc=[AC7 **budget 复验证据**：落地后按 budget 任务口径重跑只读审计，记录 `i18n 人工编辑 = 0`、owner-out 非 i18n ≤2、完整性绿；**本任务不勾选 budget 的 AC2/AC4**；把复验读数写入完成记录，供 budget 任务执行者使用。]（连续 3 轮被结构上不可派的拦截挡住 ⇒ 作者/人改写；⛔ 不派 fix worker）
