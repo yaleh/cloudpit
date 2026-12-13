@@ -153,3 +153,11 @@ IDS=agy,claude,codebuddy,codex,cursor,dsh,opencode
 ## ADR-007 dark axis
 
 该轴仍暗,理由:本仓库 archguard scope 在任务 worktree 中为 NOT EVALUATED（.archguard 不随 worktree 提供），架构判据由 server-import-cycle-budget 承担并 exit 0（16/16）
+
+## Blocker
+
+**2026-12-13T04:16:27.674Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/cloudpit-goal-exit-gate.test.ts:   AssertionError [ERR_ASSERTION]: a directory outside the frozen baseline is a NEW module directory: modules/providers/list/fake. This is a recorded-change ratchet: add it to cloudpit-goal-exit-gate.baseline.json.moduleDirectories AND to GATE_DIRECTORY_PIN in the same reviewed change. [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/quay-test-script.test.ts,server/shared/tests/cloudpit-goal-exit-gate.test.ts,server/shared/tests/quay-test-script.test.ts,server/shared/tests/cloudpit-goal-exit-gate.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：fe850425-abcc-4407-b488-8f26513e9e06
