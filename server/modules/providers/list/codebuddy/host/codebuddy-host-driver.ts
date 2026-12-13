@@ -59,8 +59,8 @@ import {
   awaitCodebuddyLiveMode,
   recordCodebuddyLiveMode,
 } from '@/modules/providers/list/codebuddy/host/codebuddy-live-mode.js';
-import { resolveLiveHostFor } from '@/modules/providers/shared/base/live-host-resolution.js';
-import { runResidentTurn } from '@/modules/providers/shared/base/resident-turn-run.js';
+import { AcpResidentHostDriverCore } from '@/modules/providers/shared/base/acp-resident-host-driver-core.js';
+import type { AcpInFlightTurn, AcpLiveHostSnapshotPort } from '@/modules/providers/shared/base/acp-resident-host-driver-core.js';
 import type { SessionHostManager } from '@/modules/session-hosts/index.js';
 import { buildCodebuddyPromptBlocks } from '@/modules/providers/list/codebuddy/host/codebuddy-turn-attachments.js';
 import type { IProviderHostDriver, IProviderHostDriverSink } from '@/shared/interfaces.js';
@@ -167,13 +167,17 @@ const DEFAULT_LOAD_IDENTITY_WINDOW_MS = 250;
  */
 const DEFAULT_CODEBUDDY_MODE_READBACK_TIMEOUT_MS = 2_000;
 
-export class CodebuddyHostDriver implements IProviderHostDriver {
+export class CodebuddyHostDriver
+  extends AcpResidentHostDriverCore<ResidentSession, PendingLaunch, CodebuddyAcpLaunch, CodebuddyResidentSessionReading>
+  implements IProviderHostDriver {
   readonly multiplexedHost = false;
 
+  protected readonly providerLabel = 'Codebuddy';
+  protected readonly notStartedErrorCode = 'CODEBUDDY_HOST_NOT_STARTED';
+  protected readonly interruptGraceMs: number;
+
   private readonly createConnection: (launch: CodebuddyAcpLaunch) => CodebuddyAcpConnection;
-  private readonly driverLaunch: CodebuddyAcpLaunch;
   private readonly hostPort: CodebuddyResidentHostPort | null;
-  private readonly interruptGraceMs: number;
   private readonly turnIdleTimeoutMs: number;
   private readonly modeReadbackTimeoutMs: number;
   private readonly maxImageBytes: number | undefined;
@@ -181,21 +185,15 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
   private readonly recordAvailableModels: CodebuddyModelRecorder | null;
   /** The ACP permission bridge: shared approval protocol + unattended policy. */
   readonly permissions: CodebuddyPermissionBridge;
-  private readonly sessions = new Map<string, ResidentSession>();
   private readonly connections = new Map<string, CodebuddyAcpConnection>();
   private readonly activeTurns = new Map<string, ActiveTurn>();
-  private readonly pendingLaunches = new Map<string, PendingLaunch>();
-  private readonly hostLaunches = new Map<string, CodebuddyAcpLaunch>();
-  private readonly closedHostIds = new Set<string>();
-  private host: ProcessHost | null = null;
-  private sink: IProviderHostDriverSink | null = null;
 
   constructor(options: CodebuddyHostDriverOptions = {}) {
+    super(options.launch ?? {});
     this.createConnection = options.createConnection ?? ((launch) => new CodebuddyAcpConnection({
       launch,
       ...(options.requestTimeoutMs !== undefined ? { requestTimeoutMs: options.requestTimeoutMs } : {}),
     }));
-    this.driverLaunch = options.launch ?? {};
     this.hostPort = options.host ?? null;
     this.interruptGraceMs = options.interruptGraceMs ?? DEFAULT_INTERRUPT_GRACE_MS;
     this.turnIdleTimeoutMs = resolveCodebuddyTurnIdleTimeoutMs(options.turnIdleTimeoutMs);
@@ -216,12 +214,11 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
     });
   }
 
-  /** Starts the process and reports its pid on the host record. */
-  async startHost(host: ProcessHost, sink: IProviderHostDriverSink): Promise<ProcessHost> {
-    this.closedHostIds.delete(host.hostId);
-    this.host = host;
-    this.sink = sink;
-    const pending = this.pendingLaunchForHost(host);
+  /** Wires the host launch facts `startHost` recorded before the process starts. */
+  protected onHostStart(
+    host: ProcessHost,
+    pending: PendingLaunch | null,
+  ): void {
     if (pending) {
       // The session's project directory is the process's cwd, not only the
       // `session/new` parameter: CodeBuddy writes its transcript under
@@ -235,18 +232,22 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
         pending.cwd ? { ...pending.launch, cwd: pending.cwd } : pending.launch,
       );
     }
-    const connection = this.connectionFor(host.hostId);
-    await connection.initialize();
-    host.pid = connection.pid;
-    return host;
   }
 
-  /** Records the ACP session this binding will adopt, when the caller knows one. */
-  async bind(host: ProcessHost, binding: SessionBinding): Promise<void> {
-    const pending = this.pendingLaunches.get(binding.appSessionId);
-    this.pendingLaunches.delete(binding.appSessionId);
+  protected async openHostProcess(host: ProcessHost): Promise<number | null> {
+    const connection = this.connectionFor(host.hostId);
+    await connection.initialize();
+    return connection.pid;
+  }
+
+  /** Records the ACP session this binding will adopt; false when it was already known. */
+  protected adoptBinding(
+    host: ProcessHost,
+    binding: SessionBinding,
+    pending: PendingLaunch | null,
+  ): boolean {
     if (this.sessions.has(binding.appSessionId)) {
-      return;
+      return false;
     }
     this.sessions.set(binding.appSessionId, createResidentSession({
       appSessionId: binding.appSessionId,
@@ -254,82 +255,52 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
       sessionId: binding.providerSessionId ?? pending?.providerSessionId ?? null,
       cwd: pending?.cwd ?? '',
     }));
-    // Answer permission requests while no turn is in flight too.
-    this.connectionFor(host.hostId);
-  }
-
-  /** Delivers one turn with no writer (the `IProviderHostDriver` surface). */
-  async submit(host: ProcessHost, appSessionId: string, turn: HostTurnInput): Promise<void> {
-    await this.dispatchTurn(host, appSessionId, turn, null);
-  }
-
-  /** The resident turn entry `provider-runtime.service` dispatches to. */
-  async run(
-    appSessionId: string,
-    turn: HostTurnInput,
-    writer: ProviderRuntimeWriter,
-    context: ProviderRuntimeContext,
-  ): Promise<unknown> {
-    return runResidentTurn({
-      providerLabel: 'Codebuddy',
-      notStartedErrorCode: 'CODEBUDDY_HOST_NOT_STARTED',
-      appSessionId,
-      turn,
-      writer,
-      context,
-      liveHostFor: (id) => this.liveHostFor(id),
-      startResidentSession: (id, launch) => this.startResidentSession(id, launch),
-      dispatchTurn: (host, id, input, turnWriter) => this.dispatchTurn(host, id, input, turnWriter),
-      readSession: (id) => this.readSession(id),
-    });
-  }
-
-  /**
-   * Stops the turn in flight with `session/cancel` (a notification).
-   *
-   * The server sends no reply to a cancel, so the in-flight prompt is the
-   * terminal signal; after the grace the cancel itself is terminal. The process
-   * survives either way — that is the difference from `closeHost`.
-   */
-  async interrupt(host: ProcessHost, appSessionId: string): Promise<boolean> {
-    void host;
-    const session = this.sessions.get(appSessionId);
-    const active = this.activeTurns.get(appSessionId);
-    if (!session || !active || !session.sessionId) {
-      return false;
-    }
-    const connection = this.connections.get(session.hostId);
-    if (!connection?.isAlive()) {
-      return false;
-    }
-    active.cancelIssued = true;
-    connection.notify('session/cancel', { sessionId: session.sessionId });
-    const timer = setTimeout(() => {
-      settleTurn(active, {
-        stopReason: 'cancelled',
-        outcome: null,
-        error: null,
-        cancelledByUser: true,
-      });
-    }, this.interruptGraceMs);
-    try {
-      await active.outcome;
-    } finally {
-      clearTimeout(timer);
-    }
     return true;
   }
 
-  /** Applies a model/mode change to the live ACP session; effort defers. */
-  async reconfigure(
+  /** Answers permission requests while no turn is in flight too. */
+  protected ensureClient(hostId: string): void {
+    this.connectionFor(hostId);
+  }
+
+  protected inFlightTurnFor(appSessionId: string): AcpInFlightTurn | null {
+    const session = this.sessions.get(appSessionId);
+    const active = this.activeTurns.get(appSessionId);
+    if (!session || !active || !session.sessionId) {
+      return null;
+    }
+    const connection = this.connections.get(session.hostId);
+    if (!connection?.isAlive()) {
+      return null;
+    }
+    const acpSessionId = session.sessionId;
+    return {
+      requestCancel: () => {
+        active.cancelIssued = true;
+        connection.notify('session/cancel', { sessionId: acpSessionId });
+      },
+      settleCancelled: () => {
+        settleTurn(active, {
+          stopReason: 'cancelled',
+          outcome: null,
+          error: null,
+          cancelledByUser: true,
+        });
+      },
+      awaitTerminal: () => active.outcome.then(() => undefined),
+      waitForCancellationGate: async () => undefined,
+    };
+  }
+
+  protected async applyReconfigurePatch(
     host: ProcessHost,
     appSessionId: string,
     patch: HostReconfigurePatch,
-  ): Promise<'live' | 'next-turn'> {
+  ): Promise<boolean> {
     const session = this.sessions.get(appSessionId);
     const connection = this.connections.get(host.hostId);
-    if (host.mode !== 'resident' || !session?.sessionId || !connection?.isAlive()) {
-      return 'next-turn';
+    if (!session?.sessionId || !connection?.isAlive()) {
+      return false;
     }
     let applied = false;
     if (patch.model) {
@@ -346,91 +317,106 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
       });
       applied = true;
     }
-    return applied ? 'live' : 'next-turn';
+    return applied;
   }
 
-  /** Detaches one session without stopping the process. */
-  async unbind(host: ProcessHost, appSessionId: string, reason: HostCloseReason): Promise<void> {
-    void host;
-    void reason;
-    if (this.sessions.has(appSessionId)) {
-      this.settleSessionTurn(appSessionId, {
-        stopReason: null,
-        outcome: null,
-        error: { message: 'Session unbound.' },
-        cancelledByUser: false,
-      });
-      await this.permissions.settleSession(appSessionId);
-      this.sessions.delete(appSessionId);
-    }
+  protected async detachSession(
+    _host: ProcessHost,
+    session: ResidentSession,
+    message: string,
+  ): Promise<void> {
+    this.settleSessionTurn(session.appSessionId, {
+      stopReason: null,
+      outcome: null,
+      error: { message },
+      cancelledByUser: false,
+    });
+    await this.permissions.settleSession(session.appSessionId);
+    this.sessions.delete(session.appSessionId);
   }
 
-  /** Ends the process group; only after that does the host count as closed. */
-  async closeHost(host: ProcessHost, reason: HostCloseReason): Promise<void> {
-    void reason;
-    const sessions = [...this.sessions.values()].filter((session) => session.hostId === host.hostId);
-    const connection = this.connections.get(host.hostId);
-    if (this.closedHostIds.has(host.hostId) && sessions.length === 0 && !connection) {
-      return;
-    }
-    this.closedHostIds.add(host.hostId);
-    for (const session of sessions) {
-      this.settleSessionTurn(session.appSessionId, {
-        stopReason: null,
-        outcome: null,
-        error: { message: 'Host closed.' },
-        cancelledByUser: false,
-      });
-      this.sessions.delete(session.appSessionId);
-    }
+  protected async closeOneSession(
+    _host: ProcessHost,
+    session: ResidentSession,
+    message: string,
+  ): Promise<void> {
+    this.settleSessionTurn(session.appSessionId, {
+      stopReason: null,
+      outcome: null,
+      error: { message },
+      cancelledByUser: false,
+    });
+    this.sessions.delete(session.appSessionId);
+  }
+
+  protected hasHostResources(hostId: string): boolean {
+    return this.connections.has(hostId);
+  }
+
+  protected async closeHostResources(hostId: string): Promise<void> {
     await this.permissions.settleAll();
-    this.connections.delete(host.hostId);
-    this.hostLaunches.delete(host.hostId);
+    const connection = this.connections.get(hostId);
+    this.connections.delete(hostId);
+    this.hostLaunches.delete(hostId);
     await connection?.close();
   }
 
-  /** Opens this session's own resident process, with no turn behind it. */
-  async startResidentSession(
+  protected sessionNotBoundError(appSessionId: string): AppError {
+    return new AppError(`No codebuddy resident session is bound for "${appSessionId}".`, {
+      code: 'CODEBUDDY_SESSION_NOT_BOUND',
+      statusCode: 409,
+    });
+  }
+
+  protected hostClosedError(): AppError {
+    return new AppError('codebuddy resident host is closed.', {
+      code: 'CODEBUDDY_ACP_UNAVAILABLE',
+      statusCode: 409,
+    });
+  }
+
+  protected snapshotPort(): AcpLiveHostSnapshotPort | null {
+    return this.hostPort;
+  }
+
+  protected residentHostPort(): unknown | null {
+    return this.hostPort;
+  }
+
+  protected hostPortMissingError(): AppError {
+    return new AppError(
+      'CodebuddyHostDriver.startResidentSession needs the session-host manager (the `host` option).',
+      { code: 'CODEBUDDY_HOST_PORT_MISSING', statusCode: 500 },
+    );
+  }
+
+  protected prepareResidentLaunch(
     appSessionId: string,
     launch: HostResidentLaunch,
-  ): Promise<HostResidentStartResult> {
-    const existing = this.liveHostFor(appSessionId);
-    if (existing) {
-      return { hostId: existing.hostId, pid: existing.pid };
-    }
-    const hostPort = this.hostPort;
-    if (!hostPort) {
-      throw new AppError(
-        'CodebuddyHostDriver.startResidentSession needs the session-host manager (the `host` option).',
-        { code: 'CODEBUDDY_HOST_PORT_MISSING', statusCode: 500 },
-      );
-    }
+  ): PendingLaunch {
     const options = launch.options ?? {};
     const cwd = typeof options.cwd === 'string'
       ? options.cwd
       : (typeof options.projectPath === 'string' ? options.projectPath : '');
-    this.pendingLaunches.set(appSessionId, {
+    return {
       providerSessionId: launch.context.resolveProviderSessionId(appSessionId),
       launch: this.driverLaunch,
       cwd,
+    };
+  }
+
+  protected async openResidentHost(appSessionId: string): Promise<ProcessHost> {
+    return this.hostPort!.openHost({
+      provider: 'codebuddy',
+      mode: 'resident',
+      appSessionId,
+      driver: this,
     });
-    try {
-      const host = await hostPort.openHost({
-        provider: 'codebuddy',
-        mode: 'resident',
-        appSessionId,
-        driver: this,
-      });
-      return { hostId: host.hostId, pid: host.pid };
-    } catch (error) {
-      this.pendingLaunches.delete(appSessionId);
-      throw error;
-    }
   }
 
   /** The reading a criterion prints: identity, pid and last stop reason. */
   readSession(appSessionId: string): CodebuddyResidentSessionReading {
-    const session = this.requireSession(appSessionId);
+    const session = this.requireBoundSession(appSessionId);
     return {
       appSessionId,
       hostId: session.hostId,
@@ -452,7 +438,7 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
 
   /** The history the last `session/load` replay carried. */
   readReplay(appSessionId: string): CodebuddyReplayReading {
-    const replay = this.requireSession(appSessionId).lastReplay;
+    const replay = this.requireBoundSession(appSessionId).lastReplay;
     return { totalItems: replay.totalItems, messages: [...replay.messages] };
   }
 
@@ -482,7 +468,7 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
     if (existing) {
       return existing;
     }
-    const connection = this.createConnection(this.hostLaunches.get(hostId) ?? this.driverLaunch);
+    const connection = this.createConnection(this.hostLaunchFor(hostId));
     this.connections.set(hostId, connection);
     connection.onExit((reason) => this.handleExit(hostId, reason));
     connection.onNotification((method, params) => {
@@ -870,13 +856,13 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
   }
 
   /** Runs one turn to its terminal signal and forwards its frames to `writer`. */
-  private async dispatchTurn(
+  protected async dispatchTurn(
     host: ProcessHost,
     appSessionId: string,
     turn: HostTurnInput,
     writer: ProviderRuntimeWriter | null,
   ): Promise<void> {
-    const session = this.requireSession(appSessionId);
+    const session = this.requireBoundSession(appSessionId);
     // The check and the map write are synchronous, so two concurrent callers
     // cannot both pass. Do NOT queue: ACP drops concurrent prompts silently.
     if (this.activeTurns.has(appSessionId)) {
@@ -1175,43 +1161,4 @@ export class CodebuddyHostDriver implements IProviderHostDriver {
     }
   }
 
-  private pendingLaunchForHost(host: ProcessHost): PendingLaunch | null {
-    for (const appSessionId of host.bindings.keys()) {
-      const pending = this.pendingLaunches.get(appSessionId);
-      if (pending) {
-        return pending;
-      }
-    }
-    return null;
-  }
-
-  private liveHostFor(appSessionId: string): ProcessHost | null {
-    return resolveLiveHostFor({
-      appSessionId,
-      own: this.host,
-      closedHostIds: this.closedHostIds,
-      sessions: this.sessions,
-      hostPort: this.hostPort,
-    });
-  }
-
-  private requireSession(appSessionId: string): ResidentSession {
-    const session = this.sessions.get(appSessionId);
-    if (!session) {
-      throw new AppError(`No codebuddy resident session is bound for "${appSessionId}".`, {
-        code: 'CODEBUDDY_SESSION_NOT_BOUND',
-        statusCode: 409,
-      });
-    }
-    return session;
-  }
-
-  private requireOpenHost(hostId: string): void {
-    if (this.closedHostIds.has(hostId)) {
-      throw new AppError('codebuddy resident host is closed.', {
-        code: 'CODEBUDDY_ACP_UNAVAILABLE',
-        statusCode: 409,
-      });
-    }
-  }
 }

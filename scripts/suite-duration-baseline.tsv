@@ -657,6 +657,14 @@
 # (gap-lifecycle-test-manifest-and-pin-reseal, added 2026-12-13: a new criterion file; no green ledger round
 # contains it yet). 633 ms keeps it out of the top-8 slowest probe.
 633	server/shared/tests/provider-test-manifest.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/provider-host-lifecycle-contract.test.ts
+# (gap-provider-host-driver-lifecycle-core, added 2026-12-13: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/providers/tests/provider-host-lifecycle-contract.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-host-lifecycle-core.test.ts
+# (gap-provider-host-driver-lifecycle-core, added 2026-12-13: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/providers/tests/agy-host-lifecycle-core.test.ts
 # APPENDED AFTER ROUND 1924: server/shared/tests/shared-domain-boundary.test.ts
 # (gap-shared-domain-boundary, added 2026-12-13: a new criterion file; no green ledger round
 # contains it yet). Measured standalone ~3252 ms in this worktree; 1500 ms keeps it out of the
