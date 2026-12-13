@@ -98,8 +98,20 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * the merged corpus grew by a net 151 lines. The only-shrinks rule still binds
  * the corpus going forward. Measured after the pre-exit `git merge develop`,
  * so the reading is the merged corpus, not a stale one.
+ *
+ * RECORDED CHANGE (2026-12-13, gap-codebuddy-rewind-sidecar-backup):
+ * re-pinned 98,973 → 99,272. The sidecar-backup task extended two existing
+ * provider test files — `codebuddy-rewind-transport.test.ts` (sidecar bytes,
+ * the duplicate-edit arm and the failure-closed arm) and
+ * `codebuddy-edit-rewind.test.ts` (the `.jsonl.bak` index exclusion through
+ * `listCodebuddyTranscripts`, the synchronizer and the real rewind path) —
+ * with real behaviour asserts for this provider's edit path, not a copied
+ * provider file. This branch read 99,121 before the pre-exit merge; develop
+ * landed the read-side task in the meantime (99,124 on its own tree), and
+ * 99,272 is the measured corpus AFTER `git merge develop`, so the reading is
+ * the merged corpus, not a stale one. The only-shrinks rule still binds.
  */
-const PROVIDER_TEST_LOC_BUDGET = 99_124;
+const PROVIDER_TEST_LOC_BUDGET = 99_272;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',

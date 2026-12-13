@@ -1,5 +1,4 @@
 import { spawn, type ChildProcessByStdio } from 'node:child_process';
-import { readFile, rename, writeFile } from 'node:fs/promises';
 import readline from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
 
@@ -327,84 +326,16 @@ export async function requestCodebuddyConversationRewind(
   }
 }
 
-/** What one on-disk truncation did. */
-export type CodebuddyTranscriptTruncation = {
-  /** Rows before the edited user message that were kept. */
-  keptRows: number;
-  /** The edited user message and every row after it. */
-  removedRows: number;
-  /**
-   * Whether the kept prefix still holds conversation material. `false` means
-   * the edited message was the first prompt and the file is now empty.
-   */
-  keptConversationRows: boolean;
-};
-
-const CONVERSATION_ROW_TYPES: readonly string[] = [
-  'message',
-  'reasoning',
-  'function_call',
-  'function_call_result',
-];
-
-const isConversationRow = (row: AnyRecord): boolean =>
-  typeof row.type === 'string' && CONVERSATION_ROW_TYPES.includes(row.type);
-
 /**
- * Truncates one CodeBuddy transcript so `userMessageId` and everything after it
- * are gone.
- *
- * The rewrite is atomic (a sibling temp file then `rename`), so a crash cannot
- * leave a half-written transcript. A file that does not contain the edited user
- * message is an explicit failure: the control plane reported success, and a
- * "success" whose disk state does not match is exactly the shape the criterion
- * refuses.
+ * The on-disk half of the edit path lives in its own module: this file owns the
+ * control-plane transport, the sibling owns the transcript rewrite and its
+ * sidecar. Re-exported here so every existing import path keeps resolving.
  */
-export async function truncateCodebuddyTranscriptAtUserMessage(
-  filePath: string,
-  userMessageId: string,
-): Promise<CodebuddyTranscriptTruncation> {
-  const raw = await readFile(filePath, 'utf8').catch((error: NodeJS.ErrnoException) => {
-    throw new AppError(
-      `CodeBuddy rewind could not read the transcript at ${filePath}: ${error.message}`,
-      { code: 'EDIT_REWIND_FAILED', statusCode: 409 },
-    );
-  });
-
-  const lines = raw.split('\n').filter((line) => line.trim() !== '');
-  const parsed = lines.map((line) => {
-    try {
-      return JSON.parse(line) as unknown;
-    } catch {
-      return null;
-    }
-  });
-
-  const anchorIndex = parsed.findIndex((row) => {
-    if (!isRecord(row)) {
-      return false;
-    }
-    return row.type === 'message' && row.role === 'user' && row.id === userMessageId;
-  });
-  if (anchorIndex < 0) {
-    throw new AppError(
-      `CodeBuddy reported a conversation rewind but its transcript does not contain user message ${userMessageId}`,
-      { code: 'EDIT_REWIND_FAILED', statusCode: 409 },
-    );
-  }
-
-  const kept = lines.slice(0, anchorIndex);
-  const keptRecords = parsed.slice(0, anchorIndex).filter(isRecord);
-  const temporaryPath = `${filePath}.rewind-${process.pid}-${Date.now()}.tmp`;
-  await writeFile(temporaryPath, kept.length > 0 ? `${kept.join('\n')}\n` : '', 'utf8');
-  await rename(temporaryPath, filePath);
-
-  return {
-    keptRows: kept.length,
-    removedRows: lines.length - kept.length,
-    keptConversationRows: keptRecords.some(isConversationRow),
-  };
-}
+export {
+  truncateCodebuddyTranscriptAtUserMessage,
+  type CodebuddyTranscriptTruncation,
+  type CodebuddyTranscriptTruncationOptions,
+} from './codebuddy-transcript-truncation.js';
 
 /** Re-exported for criteria that assert the exact scope the request carries. */
 export { CONTROL_REQUEST_ID as CODEBUDDY_REWIND_REQUEST_ID };
