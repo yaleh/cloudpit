@@ -3,6 +3,10 @@ import {
 } from '@/modules/providers/list/codebuddy/codebuddy-agent-teams.js';
 import { CodebuddyProviderAuth, type CodebuddyProcessSpawn } from '@/modules/providers/list/codebuddy/codebuddy-auth.provider.js';
 import { CodebuddyHostDriver, type CodebuddyHostDriverOptions } from '@/modules/providers/list/codebuddy/host/codebuddy-host-driver.js';
+import {
+  isCodebuddyProbeEntry,
+  probeCodebuddyCatalog,
+} from '@/modules/providers/list/codebuddy/host/codebuddy-catalog-probe.js';
 import { readCodebuddyAvailableCommandsUnion } from '@/modules/providers/list/codebuddy/host/codebuddy-host-session-state.js';
 import { CodebuddyMcpProvider } from '@/modules/providers/list/codebuddy/codebuddy-mcp.provider.js';
 import { CodebuddyProviderModels } from '@/modules/providers/list/codebuddy/codebuddy-models.provider.js';
@@ -230,5 +234,16 @@ export class CodebuddyProvider extends AbstractProvider {
       },
     });
     this.hostDriver = this.residentHostDriver;
+
+    // Discover the runtime catalog without waiting for the first turn. Wired
+    // only when this module was loaded by a server entry point: a unit test
+    // (whose argv[1] is the test file) must never spawn a CodeBuddy CLI merely
+    // by constructing the provider or reading its models.
+    if (isCodebuddyProbeEntry()) {
+      this.models.setCatalogProbe(() => probeCodebuddyCatalog({
+        launch: { env: resolveCodebuddyAgentTeamsEnv(baseLaunch.env ?? process.env) },
+        timeoutMs: 15_000,
+      }));
+    }
   }
 }

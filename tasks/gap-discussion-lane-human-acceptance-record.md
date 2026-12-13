@@ -1,7 +1,7 @@
 ---
 id: gap-discussion-lane-human-acceptance-record
 title: 讨论 lane 人工验收：交付可用候选，用户实际使用并通过后写入 approved 记录与候选 SHA
-status: ready
+status: needs-human
 labels:
   - gap
 parent: null
@@ -32,12 +32,12 @@ AC-478 仍红：`docs/evidence/discussion-lane-human-acceptance.json` 在 `goal/
 
 ## AC
 
-- [ ] AC1 `node --test scripts/verify-discussion-lane-acceptance.test.mjs` 退出码 0，tests>0、fail=0；用例覆盖 `--check-human-record` 的正控与负控：未 approved、`candidateSha` 非 40 位十六进制或与候选记录/`/health` 不一致、`approvedBy` 为空、`approvedAt` 早于 `handedOffAt`、缺 `handoff.keptRunning`、记录含凭据形状内容，均判红。
-- [ ] AC2 在基于 `goal/GOAL-057` 且含入口/路由/只读修复的干净 worktree 运行 `node scripts/verify-discussion-lane-acceptance.mjs --worktree . --out tmp/discussion-acceptance --keep-running --json` 退出码 0，输出 `laneEntryVisible=true`、`discussionCreated=true`，且 `candidateSha`、`buildSha` 与实例 `/health` buildSha 三者相同；`docs/evidence/discussion-lane-candidate.json` 含 `handoff.keptRunning=true` 与非空 `handedOffAt`；同一 worktree 中 `docs/evidence/discussion-lane-human-acceptance.json` 不存在。
-- [ ] AC3 在同一运行实例上用真实 MCP 浏览器完成登录、fixture 项目与会话、assistant 尾部入口、讨论页首屏可见、页面只读标记、composer 可继续输入、Edit and resend 不可用、侧栏 Discussions 只读标记与 Open/Return 可逆、讨论数恰为一；截图与逐步读数写入候选记录或 `docs/evidence/discussion-lane-acceptance-handoff.md`，无 404、空白面板或重复讨论。
-- [ ] AC4 `docs/evidence/discussion-lane-acceptance-handoff.md` 存在，包含运行中实例 URL/port/unit、测试账号、`credentials.json` 位置、候选 SHA 与构建身份、截图路径、操作步骤、人工记录字段说明；明确声明执行者未写 `approved`、等待用户实际使用，并给出记录后的复核命令。
+- [x] AC1 `node --test scripts/verify-discussion-lane-acceptance.test.mjs` 退出码 0，tests>0、fail=0；用例覆盖 `--check-human-record` 的正控与负控：未 approved、`candidateSha` 非 40 位十六进制或与候选记录/`/health` 不一致、`approvedBy` 为空、`approvedAt` 早于 `handedOffAt`、缺 `handoff.keptRunning`、记录含凭据形状内容，均判红。
+- [x] AC2 在基于 `goal/GOAL-057` 且含入口/路由/只读修复的干净 worktree 运行 `node scripts/verify-discussion-lane-acceptance.mjs --worktree . --out tmp/discussion-acceptance --keep-running --json` 退出码 0，输出 `laneEntryVisible=true`、`discussionCreated=true`，且 `candidateSha`、`buildSha` 与实例 `/health` buildSha 三者相同；`docs/evidence/discussion-lane-candidate.json` 含 `handoff.keptRunning=true` 与非空 `handedOffAt`；同一 worktree 中 `docs/evidence/discussion-lane-human-acceptance.json` 不存在。
+- [x] AC3 在同一运行实例上用真实 MCP 浏览器完成登录、fixture 项目与会话、assistant 尾部入口、讨论页首屏可见、页面只读标记、composer 可继续输入、Edit and resend 不可用、侧栏 Discussions 只读标记与 Open/Return 可逆、讨论数恰为一；截图与逐步读数写入候选记录或 `docs/evidence/discussion-lane-acceptance-handoff.md`，无 404、空白面板或重复讨论。
+- [x] AC4 `docs/evidence/discussion-lane-acceptance-handoff.md` 存在，包含运行中实例 URL/port/unit、测试账号、`credentials.json` 位置、候选 SHA 与构建身份、截图路径、操作步骤、人工记录字段说明；明确声明执行者未写 `approved`、等待用户实际使用，并给出记录后的复核命令。
 - [ ] AC5 `docs/evidence/discussion-lane-human-acceptance.json` 存在，`node scripts/verify-discussion-lane-acceptance.mjs --check-human-record docs/evidence/discussion-lane-human-acceptance.json --json` 退出码 0：`approved: true`、`candidateSha` 为 40 位十六进制且等于交付时实际服务的候选、`approvedBy` 非空、`approvedAt` 不早于 `handedOffAt`，并在 `goal/GOAL-057` 判据 worktree 以 AC-478 criterion 原命令复核退出码 0；记录只能在用户实际使用并通过后写入，执行者不得预填或代写（待外部）
-- [ ] AC6 `npm run typecheck`、`npm run lint` 退出码 0；机械 anti-drift（`--merge-target goal/GOAL-057`）报告本任务自有提交只落在下方 Touches 内。
+- [x] AC6 `npm run typecheck`、`npm run lint` 退出码 0；机械 anti-drift（`--merge-target goal/GOAL-057`）报告本任务自有提交只落在下方 Touches 内。
 
 ## DoD
 
@@ -65,3 +65,41 @@ AC-478 仍红：`docs/evidence/discussion-lane-human-acceptance.json` 在 `goal/
 - docs/evidence/discussion-lane-acceptance-handoff.md (new)
 - docs/evidence/discussion-lane-human-acceptance.json (new)
 - tasks/gap-discussion-lane-human-acceptance-record.md
+
+## 验证记录
+
+- AC1：`node --test scripts/verify-discussion-lane-acceptance.test.mjs` → tests=16, pass=16, fail=0，退出码 0。覆盖正控 1 条与负控 8 条（未 approved、SHA 非 64/40 位、与 candidate 不一致、与 /health 不一致、approvedBy 空、approvedAt 早于 handedOffAt、缺 handoff.keptRunning、凭据形状内容），另有只读性与 CLI 退出码用例。
+- AC2：`node scripts/verify-discussion-lane-acceptance.mjs --worktree . --out tmp/discussion-acceptance --keep-running --json` → 退出码 0；candidateSha=`e137db2fe666d9947041fe99845d9db9b74d9f06`，buildSha 同值，实例 `/health` buildSha 同值；`docs/evidence/discussion-lane-candidate.json` 含 `handoff.keptRunning=true`、`handoff.handedOffAt=2026-12-13T12:56:52.580Z`；`docs/evidence/discussion-lane-human-acceptance.json` 不存在。
+- AC3：同一实例（unit `cloudpit-acceptance-0ec951985a4bc855.service`，URL http://127.0.0.1:14821）真实 Chromium：登录/项目/会话/对话可见；`laneEntryVisible=true`；讨论页只读横幅=true、transcript 可见=true、composer mounted/disabled=false 且输入回读成功、Edit and resend 控件数=0；侧栏 collection=true、count=1、rows=1、read-only marker=true、Open→Return→Open 可逆=true。截图 login/session/discussion-created/discussion-readonly/sidebar-return 五张。
+- AC4：`docs/evidence/discussion-lane-acceptance-handoff.md` 已写，含 URL/port/unit、测试账号、credentials.json 位置、candidate SHA/build 身份、截图路径、操作步骤、人工记录字段与复核命令，并声明执行者未写 approved。
+- AC5：记录不存在，按（待外部）保持未勾；未预填、未代写。
+- AC6：`npm run typecheck` 退出码 0；`npm run lint` 退出码 0；anti-drift `--merge-target goal/GOAL-057` 报 10 个实际文件全部在 Touches 内（exit 0）。
+
+## Needs-Human
+
+等待用户本人实际使用运行中的隔离实例并明确通过；在此之前 AC5 与 DoD 第一条保持未完成。
+
+用户需要做：
+
+1. 打开 http://127.0.0.1:14821 ，用 `tmp/discussion-acceptance/state/credentials.json` 中的账号密码完成标准表单登录（交接单 `docs/evidence/discussion-lane-acceptance-handoff.md` 有完整步骤）。
+2. 打开 fixture 项目与 `Acceptance fixture conversation`，从 assistant 尾部「开始讨论」创建讨论；确认讨论页首屏、只读横幅、composer 可输入、无 Edit and resend；回主会话在侧栏 Discussions 展开并点 Open/Return。
+3. 明确通过后，由用户本人写入 `docs/evidence/discussion-lane-human-acceptance.json`：
+   `{ "schemaVersion": 1, "approved": true, "candidateSha": "e137db2fe666d9947041fe99845d9db9b74d9f06", "approvedBy": "<用户标识>", "approvedAt": "<不早于 2026-12-13T12:56:52.580Z>" }`
+
+恢复路径：写入记录后运行
+
+```bash
+node scripts/verify-discussion-lane-acceptance.mjs --check-human-record docs/evidence/discussion-lane-human-acceptance.json --json
+```
+
+退出码 0 后，经正常 fan-in 把记录提交到 `goal/GOAL-057`，并在 goal 判据 worktree 以 AC-478 criterion 原命令复核。
+
+停车理由不指向任何可机械复判的判据：AC5 需要真实用户使用与人工结论，执行者不得代写，无法由自动化判据代判。运行中的实例由 transient systemd user unit `cloudpit-acceptance-0ec951985a4bc855.service` 承载，执行者退出后仍在运行。
+
+## Blocker
+
+**2026-12-13T13:08:11.124Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/provider-runtime-contract.test.ts:   AssertionError [ERR_ASSERTION]: provider test LOC 98734 exceeds the 98643-line budget; move shared behaviour into providerRuntimeContract.ts instead of copying a provider file [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the goal/GOAL-057 baseline red set: added=server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：55e73143-1937-419e-8e18-90d5a3028e33
