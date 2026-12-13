@@ -90,10 +90,6 @@ function useTranscriptPxPerMessage(scrollContainerRef: RefObject<HTMLDivElement>
         const height = row.offsetHeight;
         return {
           messages: rowMessageCount(row),
-          // The row's own published provenance, not "it has children": a
-          // just-remounted row whose `content-visibility` subtree is still
-          // reporting its intrinsic fallback does not carry the measurement
-          // attribute, so its box never becomes a sample.
           measured: rowMeasurementIsTrusted(row) && height > 0,
           height,
         };
