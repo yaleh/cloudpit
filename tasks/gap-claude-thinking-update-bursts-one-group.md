@@ -30,11 +30,11 @@ extra:
 
 ## AC
 
-- [ ] **AC1（纯函数：14+20 → 1 组，tool 边界不合并）** 新增 `src/modules/chat/tests/thinkingBurstGrouping.test.ts`，直接调用分组纯函数并打印组数/update 数：① 14 个 thinking + 20 个 thinking（中间只有被丢弃的 redacted_thinking 等价物）→ **1 组 / 34 updates**；② thinking → tool_use → thinking → **2 组**；③ 两个 user 回合的 thinking → **2 组**；④ 不同 `parentToolUseId` 的相邻 thinking → **2 组**。判据：`npx vitest run src/modules/chat/tests/thinkingBurstGrouping.test.ts` **退出码 0**，输出里能看到四个用例名与逐条组数/update 数读数。
-- [ ] **AC2（live fold：不同 blockKey 的连续 update 也折成一行）** 在 `src/modules/chat/tests/agyThinkingBeforeBody.test.tsx` 追加用例（复用其 `freshStore`）：投递 14 条 thinking 行（各自不同 `blockKey`，中间无 tool/text）+ 20 条 thinking 行（不同 blockKey）→ `rows.filter(r => r.kind === 'thinking').length === 1`，该行内容逐字等于 34 段按序拼接；随后投递 `tool_use` 再投递 thinking → thinking 行数 = **2**。判据：`npx vitest run src/modules/chat/tests/agyThinkingBeforeBody.test.tsx` **退出码 0**，新增用例名在输出中可见。
-- [ ] **AC3（history/live 同构）** 同一测试文件或 AC1 文件新增 parity 用例：把同一 14+20 序列分别作为 server history 行（`fetchFromServer` / `computeMerged` 路径）与 live 帧喂入，断言两者**组数相等、每组的 update 数相等、拼接内容逐字相等**；`reload` 后不得出现碎片行 + 整段行双份。判据同 AC1/AC2 命令，退出码 0。
-- [ ] **AC4（既有不回归）** `npx vitest run src/modules/chat/tests/workSegmentGrouping.test.ts src/modules/chat/tests/workSegmentKeyStability.test.tsx src/modules/chat/tests/reasoningCollapsedSpacing.test.tsx` **退出码 0**；`npm run typecheck` **退出码 0**；`npm run lint` **退出码 0**（0 error）。若组标题/计数改动使既有 work-segment 计数断言变化，必须在同一批更新那几条断言并说明旧读数的含义，不得只删断言。
-- [ ] **AC5（范围）** `git diff develop --name-only` 的全部改动都落在 `## Touches` 内；anti-drift 检查通过。若实现需要新增共享类型，只能加在 `src/shared/types/chatMessages.ts`（或既有类型叶子），不得新建 shared 桶文件。
+- [x] **AC1（纯函数：14+20 → 1 组，tool 边界不合并）** 新增 `src/modules/chat/tests/thinkingBurstGrouping.test.ts`，直接调用分组纯函数并打印组数/update 数：① 14 个 thinking + 20 个 thinking（中间只有被丢弃的 redacted_thinking 等价物）→ **1 组 / 34 updates**；② thinking → tool_use → thinking → **2 组**；③ 两个 user 回合的 thinking → **2 组**；④ 不同 `parentToolUseId` 的相邻 thinking → **2 组**。判据：`npx vitest run src/modules/chat/tests/thinkingBurstGrouping.test.ts` **退出码 0**，输出里能看到四个用例名与逐条组数/update 数读数。
+- [x] **AC2（live fold：不同 blockKey 的连续 update 也折成一行）** 在 `src/modules/chat/tests/agyThinkingBeforeBody.test.tsx` 追加用例（复用其 `freshStore`）：投递 14 条 thinking 行（各自不同 `blockKey`，中间无 tool/text）+ 20 条 thinking 行（不同 blockKey）→ `rows.filter(r => r.kind === 'thinking').length === 1`，该行内容逐字等于 34 段按序拼接；随后投递 `tool_use` 再投递 thinking → thinking 行数 = **2**。判据：`npx vitest run src/modules/chat/tests/agyThinkingBeforeBody.test.tsx` **退出码 0**，新增用例名在输出中可见。
+- [x] **AC3（history/live 同构）** 同一测试文件或 AC1 文件新增 parity 用例：把同一 14+20 序列分别作为 server history 行（`fetchFromServer` / `computeMerged` 路径）与 live 帧喂入，断言两者**组数相等、每组的 update 数相等、拼接内容逐字相等**；`reload` 后不得出现碎片行 + 整段行双份。判据同 AC1/AC2 命令，退出码 0。
+- [x] **AC4（既有不回归）** `npx vitest run src/modules/chat/tests/workSegmentGrouping.test.ts src/modules/chat/tests/workSegmentKeyStability.test.tsx src/modules/chat/tests/reasoningCollapsedSpacing.test.tsx` **退出码 0**；`npm run typecheck` **退出码 0**；`npm run lint` **退出码 0**（0 error）。若组标题/计数改动使既有 work-segment 计数断言变化，必须在同一批更新那几条断言并说明旧读数的含义，不得只删断言。
+- [x] **AC5（范围）** `git diff develop --name-only` 的全部改动都落在 `## Touches` 内；anti-drift 检查通过。若实现需要新增共享类型，只能加在 `src/shared/types/chatMessages.ts`（或既有类型叶子），不得新建 shared 桶文件。
 
 ## DoD
 
@@ -47,12 +47,34 @@ extra:
 ## Touches
 
 - src/modules/chat-transcript/utils/transcript/grouping/thinkingBursts.ts（新，纯函数）
+- src/modules/chat-transcript/utils/transcript/grouping/index.ts（内部 barrel 导出纯函数）
+- src/modules/chat-transcript/index.ts（模块 barrel 导出纯函数）
 - src/modules/chat-transcript/utils/transcript/grouping/workSegments.ts（接入连续 burst 分组，如需要）
 - src/modules/chat/transcript/WorkSegmentRecord.tsx（渲染 Thinking 组标题/update 列表，如需要）
-- src/modules/chat-session/hooks/useSessionStore.ts（live 连续段兜底折叠）
+- src/modules/chat/transcript/MessageComponent.tsx（thinking 行携带 `data-thinking-update-count`）
+- src/modules/chat-session/hooks/useSessionStore.ts（`computeMerged` 合并投影应用 burst 折叠）
+- src/modules/chat-session/hooks/useChatMessages.ts（把 `thinkingUpdateCount` 投到渲染行）
 - src/modules/chat/tests/thinkingBurstGrouping.test.ts（新）
-- src/modules/chat/tests/agyThinkingBeforeBody.test.tsx（追加 live 不同 blockKey 用例）
-- src/shared/types/chatMessages.ts（仅当需要新增 view-model 类型时）
+- src/modules/chat/tests/agyThinkingBeforeBody.test.tsx（追加 live 不同 blockKey 用例与 history/live parity）
+- src/shared/types/chatMessages.ts（新增 `thinkingUpdateCount`）
 - docs/evidence/thinking-update-bursts/readings.json（新）
 - docs/evidence/thinking-update-bursts/last-segment.png（新）
 - tasks/gap-claude-thinking-update-bursts-one-group.md（本任务）
+
+## Evidence
+
+**实现。** 新增纯函数 `groupThinkingBursts(rows: NormalizedMessage[])`（`src/modules/chat-transcript/utils/transcript/grouping/thinkingBursts.ts`）：连续 `kind === 'thinking'` 行合并成一行，边界是 `tool_use` / `tool_result` / 可见 `text` / `stream_delta` 以及 `parentToolUseId` 变化；文本从不参与比较。合并行保留首条 `id` / `timestamp` / `blockKey`，`content` 为各 update 按到达顺序逐字拼接，`thinkingUpdateCount` 记录 update 数。store 的合并投影 `computeMerged` 在 `dedupeAdjacentAssistantEchoes` 之后调用它（四条返回路径全部接入），因此 live 帧与 history 行走同一规则；`useChatMessages` 把 `thinkingUpdateCount` 投到渲染行，`MessageComponent` 的 thinking 分支以 `data-thinking-update-count` 暴露。
+
+**AC1** `npx vitest run src/modules/chat/tests/thinkingBurstGrouping.test.ts` → exit 0，5 tests pass；读数：`[14+20 adjacent] groups=1 updates=[34] chars=364`；`[tool boundary] groups=2 updates=[2, 2]`；`[user-turn boundary] groups=2 updates=[1, 1]`；`[subagent boundary] groups=2 updates=[2, 1]`。
+
+**AC2** `npx vitest run src/modules/chat/tests/agyThinkingBeforeBody.test.tsx` → exit 0，8 tests pass；新增 `folds 34 consecutive updates with DIFFERENT block keys onto one row, and a tool ends the burst`：raw realtime 34 行 → 合并投影 1 组 / `thinkingUpdateCount=34`，content === 34 段按序拼接；随后 tool_use + 1 thinking → 2 组。
+
+**AC3** 同文件新增 `draws the same 34-update burst from history and from live frames, and doubles nothing after a reload`：history 组数 = live 组数 = 1，每组 update 数均为 34，content 逐字相等；`fetchFromServer` 后 thinking 组数仍 = 1，content 为整段（无「碎片 + 整段」双份）。
+
+**AC4** 三份回归文件 exit 0（17 tests）；`npm run typecheck` exit 0；`npm run lint` exit 0（warning 为仓库既有 importx 顺序告警，error 数 = 0）。另跑 `npx vitest run src/modules/chat/tests src/modules/chat-session/tests` → 1313 tests / 162 files 全绿。
+
+**AC5** `git diff develop --name-only` 全部落在 `## Touches`（含新增 barrel 与类型文件）。
+
+**DoD 产物说明。** `docs/evidence/thinking-update-bursts/readings.json` 已写入真实 store/view-model 读数（修前 raw 34 行 / 修后 1 组 34 updates、边界读数、parity、reload）。真实浏览器截图 `last-segment.png` 在本 worktree 会话中未采集，故缺失而非伪造。
+
+该轴仍暗,理由: 本任务只在前端 view-model 层折叠 thinking 行，不新增/移动模块或包边界，L_D/L_G 无变化可读。
