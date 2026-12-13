@@ -16,6 +16,7 @@ import type { AuthenticatedWebSocketRequest, HostMode, LLMProvider, ProviderRunt
 import { installChatRunRegistryPort } from '@/shared/ports/chat-run-registry.port.js';
 import { installCockpitEnabledPort } from '@/shared/ports/cockpit-enabled.port.js';
 import { installConnectedClientsPort } from '@/shared/ports/connected-clients.port.js';
+import { installDiscussionSessionPort } from '@/shared/ports/discussion-session.port.js';
 import { installInitiativeAuditRatioPort } from '@/shared/ports/initiative-audit-ratio.port.js';
 import { installProjectsSessionFetchPort } from '@/shared/ports/projects-session-fetch.port.js';
 import { installProviderRegistryPort, readProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
@@ -60,14 +61,11 @@ import {
     validateApiKey,
 } from './modules/auth/index.js';
 import { taskmasterRoutes } from './modules/taskmaster/index.js';
-// The ONE quay-fleet binary locator (QUAY_FLEET_BIN → PATH → ~/.quay-fleet/bin). The liaison
-// module must not grow a second lookup order, so the composition root injects this one.
-// Reached through the module's barrel, never one of its internal files — that deep path is
-// how the module's own consumers reach it, and it is not part of the public API.
+// The ONE quay-fleet binary locator (QUAY_FLEET_BIN → PATH → ~/.quay-fleet/bin): the liaison module
+// must not grow a second lookup order. Reached through the module's barrel, not an internal file.
 import { locateQuayFleetCli, quayFleetRegistry, quayRoutes, quayService } from './modules/quay/index.js';
-// The cockpit hub's composition entry. Built below, after the chat control service it sends
-// through exists, and handed to the websocket gateway. The module itself is a leaf (it imports
-// no sibling module), which is why the two seams it needs are bound here.
+// The cockpit hub's composition entry. Built below, after the chat control service it sends through
+// exists, and handed to the websocket gateway; the module is a leaf, so both seams are bound here.
 import { createCockpitCardsModule, createCockpitModule } from './modules/cockpit/index.js';
 import { createCockpitBriefDeps } from './cockpit-brief-wiring.js';
 import { createCockpitCardExecutors } from './cockpit-executors-wiring.js';
@@ -1931,14 +1929,16 @@ app.use('/api/system', authenticateToken, systemModule.router);
 // the dismissal's user id.
 app.use('/api/notices', authenticateToken, createNoticesRouter(noticeRegistry));
 
-// Discussion lanes (protected): a read-only branch forked at a message. The module owns the
-// slices and its stores; this root supplies the row lookups and the registry fork seam.
+// Discussion lanes (protected): a read-only branch forked at a message. The module owns the slices and
+// stores; this root supplies the row lookups and the registry fork seam, and installs the app-id
+// resolver into the shared port the providers module reads a discussion's transcript through.
 const discussionsModule = createDiscussionsModule({
     getSessionById: sessionsDb.getSessionById,
     getSessionByProviderSessionId: sessionsDb.getSessionByProviderSessionId,
     forkFor: (provider) => readProviderRegistryPort().resolveProvider(provider).fork ?? null,
     databasePath: process.env.DATABASE_PATH,
 });
+installDiscussionSessionPort({ resolve: discussionsModule.resolveSession });
 app.use('/api/discussions', authenticateToken, discussionsModule.router);
 
 app.use('/api/notifications', authenticateToken, notificationRoutes);

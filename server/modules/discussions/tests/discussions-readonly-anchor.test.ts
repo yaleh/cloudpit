@@ -38,6 +38,7 @@ import {
   type DiscussionReadOnlyTurnOptions,
 } from '@/modules/discussions/discussion-read-only-policy.js';
 import {
+  authorizeDiscussionTool,
   createDiscussionLaneService,
   createFileDiscussionStore,
   createMemoryDiscussionStore,
@@ -338,6 +339,81 @@ test('an unknown source session or anchor message is refused before anything is 
       service.createDiscussion({ sourceSessionId: fixture.sourceId, anchorId: 'ffffffff-ffff-4fff-8fff-ffffffffffff' }),
       (error: unknown) => isRecord(error) && error.code === 'DISCUSSION_ANCHOR_NOT_FOUND',
     );
+  } finally {
+    cleanup(fixture);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// (e) controlled runtime: a write/exec tool request is refused BEFORE the executor
+// ---------------------------------------------------------------------------
+
+/**
+ * A controlled provider/runtime standing in for the real turn loop.
+ *
+ * It feeds the discussion a user message and then the model's tool requests.
+ * Every request passes through {@link authorizeDiscussionTool} FIRST; only an
+ * `allow` reaches the executor. The executor is the workspace write/exec port
+ * reduced to a counter, which is what makes "zero calls" a reading rather than
+ * an absence of evidence.
+ */
+test('a user message enters the discussion; write/exec tools are refused before the executor, read tools run', async () => {
+  const fixture = makeFixture();
+  try {
+    const service = makeService({ fixture, store: createMemoryDiscussionStore(), idPrefix: 'tools' });
+    const created = await service.createDiscussion({
+      sourceSessionId: fixture.sourceId,
+      anchorId: ROW_B,
+      mountedToolNames: [
+        'Read',
+        'Glob',
+        'Grep',
+        'Write',
+        'Edit',
+        'Bash',
+        'mcp__plugin_quay_quay__task_get',
+        'mcp__plugin_quay_quay__task_write',
+      ],
+    });
+    const launch = created.launch;
+
+    // The user's own turn is NOT a tool call: it enters the forked transcript
+    // even though the workspace is read-only. The discussion keeps working.
+    fs.appendFileSync(
+      created.discussion.forkedJsonlPath,
+      transcriptRow(ROW_C, ROW_B, 'user', 'a follow-up question typed in the discussion') + '\n',
+      'utf8',
+    );
+    const discussionRows = readJsonLines(created.discussion.forkedJsonlPath);
+    assert.equal(discussionRows.at(-1)?.type, 'user');
+    assert.equal(discussionRows.at(-1)?.message !== undefined, true, 'the user message is in the discussion transcript');
+
+    /** What the workspace write/exec port would have executed. */
+    const executed: string[] = [];
+    /** One controlled runtime turn: the model asks for a tool, the policy answers first. */
+    const requestTool = (toolName: string) => {
+      const verdict = authorizeDiscussionTool(launch, toolName);
+      if (verdict === 'deny') return verdict;
+      executed.push(toolName);
+      return verdict;
+    };
+
+    // The model requests real workspace mutations and execution. All are refused
+    // by the server-owned policy, so the executor is never reached.
+    assert.equal(requestTool('Write'), 'deny');
+    assert.equal(requestTool('Edit'), 'deny');
+    assert.equal(requestTool('Bash'), 'deny');
+    assert.equal(requestTool('mcp__plugin_quay_quay__task_write'), 'deny');
+    assert.deepEqual(executed, [], 'no write/exec port call may follow a denied tool request');
+
+    // An allowed READ-ONLY tool still runs.
+    assert.equal(requestTool('Read'), 'allow');
+    assert.equal(requestTool('mcp__plugin_quay_quay__task_get'), 'allow');
+    assert.deepEqual(executed, ['Read', 'mcp__plugin_quay_quay__task_get']);
+
+    // Fail-closed: a launch that lost the marker denies even a read-only tool.
+    const stripped = { ...launch, discussionReadOnly: false } as unknown as typeof launch;
+    assert.equal(authorizeDiscussionTool(stripped, 'Read'), 'deny');
   } finally {
     cleanup(fixture);
   }

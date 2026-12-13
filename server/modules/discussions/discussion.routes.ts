@@ -35,6 +35,7 @@ import {
   createDiscussionLaneService,
   createFileDiscussionStore,
   type DiscussionLaneService,
+  type DiscussionRecord as LaneRecord,
 } from './discussion-lane.service.js';
 import {
   createFileDiscussionRecordStore,
@@ -76,12 +77,82 @@ export type DiscussionListView = {
   readonly counts: { readonly discussions: number; readonly opened: number };
 };
 
+/**
+ * One discussion addressed by its APPLICATION session id.
+ *
+ * The app id and `providerSessionId` are deliberately two fields: the first
+ * navigation keeps the app id in the URL, while the transcript lives under the
+ * provider-native fork id. Nothing here merges them, and the fork id is never a
+ * route identity a caller may substitute for the app id.
+ */
+export type DiscussionSessionIdentity = {
+  readonly discussionId: string;
+  readonly sessionId: string;
+  readonly sourceSessionId: string;
+  readonly anchorId: string;
+  readonly provider: string;
+  readonly providerSessionId: string;
+  readonly jsonlPath: string;
+  readonly projectPath: string;
+  readonly model: string | null;
+  readonly effort: string | null;
+  readonly modelProviderId: string | null;
+  readonly readOnly: true;
+  readonly lifecycle: 'active' | 'ended';
+  readonly createdAt: number;
+};
+
+/**
+ * Resolves an app discussion session id to the persisted discussion, WITHOUT a
+ * provider session-list rescan or a sessions-table row.
+ *
+ * The records store is what every lifecycle/sidebar route addresses; the lane
+ * store is what carries the provider-native fork id and project path. A record
+ * whose lane row is missing is not resolvable — answering a fabricated identity
+ * would make the first navigation read the wrong transcript.
+ */
+export async function resolveDiscussionSessionIdentity(
+  sessionId: string,
+  options: { databasePath?: string; directory?: string } = {},
+): Promise<DiscussionSessionIdentity | null> {
+  const wanted = sessionId.trim();
+  if (wanted === '') return null;
+  const directory = options.directory
+    ?? resolveDirectoryBesideDatabase(undefined, options.databasePath, DISCUSSION_STATE_DIRECTORY_NAME);
+  const records = createFileDiscussionRecordStore({ directory });
+  const record = records.listAll().find((row) => row.forkSessionId === wanted);
+  if (record === undefined) return null;
+
+  const laneRecord: LaneRecord | null = await createFileDiscussionStore(path.join(directory, 'lane.json')).get(record.id);
+  if (laneRecord === null || laneRecord.discussionSessionId !== record.forkSessionId) return null;
+
+  const createdAt = Date.parse(record.createdAt);
+  return {
+    discussionId: record.id,
+    sessionId: record.forkSessionId,
+    sourceSessionId: record.sourceSessionId,
+    anchorId: record.anchorId,
+    provider: laneRecord.provider,
+    providerSessionId: laneRecord.forkedProviderSessionId,
+    jsonlPath: laneRecord.forkedJsonlPath,
+    projectPath: laneRecord.projectPath,
+    model: laneRecord.model,
+    effort: laneRecord.effort,
+    modelProviderId: laneRecord.modelProviderId,
+    readOnly: true,
+    lifecycle: record.lifecycle,
+    createdAt: Number.isNaN(createdAt) ? 0 : createdAt,
+  };
+}
+
 /** The seams the router needs; both are the shipped modules' own interfaces. */
 export type DiscussionsRouterDependencies = {
   /** AC-474's service — only its creation entry point is reachable over HTTP. */
   lane: Pick<DiscussionLaneService, 'createDiscussion'>;
   /** AC-475's durable record store — lifecycle and sidebar writes fold into it. */
   records: DiscussionRecordStore;
+  /** The app-id → discussion lookup the by-session route exposes. */
+  resolveSession?: (sessionId: string) => Promise<DiscussionSessionIdentity | null>;
 };
 
 /** Converts the persisted record into the wire shape. */
@@ -167,7 +238,7 @@ function requireRecord(records: DiscussionRecordStore, id: string): PersistedDis
  * does not derive from the user. The router therefore stays testable without the
  * auth module, exactly like the notices module.
  */
-export function createDiscussionsRouter({ lane, records }: DiscussionsRouterDependencies): Router {
+export function createDiscussionsRouter({ lane, records, resolveSession }: DiscussionsRouterDependencies): Router {
   const router = express.Router();
 
   router.post(
@@ -223,6 +294,24 @@ export function createDiscussionsRouter({ lane, records }: DiscussionsRouterDepe
         },
       };
       response.json(payload);
+    }),
+  );
+
+  // The APPLICATION session id's first-navigation read. A missing record is a
+  // 404 that names the app id; the route never falls back to the fork id or to
+  // the provider's session list, both of which may not name this discussion.
+  router.get(
+    '/by-session/:sessionId',
+    asyncHandler(async (request: Request, response: Response) => {
+      const sessionId = String(request.params.sessionId ?? '').trim();
+      const resolved = resolveSession === undefined ? null : await resolveSession(sessionId);
+      if (resolved === null) {
+        throw new AppError(`Discussion session "${sessionId}" was not found.`, {
+          code: 'DISCUSSION_SESSION_NOT_FOUND',
+          statusCode: 404,
+        });
+      }
+      response.json({ discussion: toView(requireRecord(records, resolved.discussionId)), session: resolved });
     }),
   );
 
@@ -299,9 +388,13 @@ export type DiscussionsModuleConfig = {
 };
 
 /** Builds the discussion module's router with its stores bound to the data root. */
-export function createDiscussionsModule(config: DiscussionsModuleConfig): { router: Router } {
+export function createDiscussionsModule(config: DiscussionsModuleConfig): {
+  router: Router;
+  resolveSession: (sessionId: string) => Promise<DiscussionSessionIdentity | null>;
+} {
   const directory = config.directory
     ?? resolveDirectoryBesideDatabase(undefined, config.databasePath, DISCUSSION_STATE_DIRECTORY_NAME);
+  const resolveSession = (sessionId: string) => resolveDiscussionSessionIdentity(sessionId, { directory });
 
   const records = createFileDiscussionRecordStore({ directory });
 
@@ -339,5 +432,5 @@ export function createDiscussionsModule(config: DiscussionsModuleConfig): { rout
     store: createFileDiscussionStore(path.join(directory, 'lane.json')),
   });
 
-  return { router: createDiscussionsRouter({ lane, records }) };
+  return { router: createDiscussionsRouter({ lane, records, resolveSession }), resolveSession };
 }

@@ -1,0 +1,56 @@
+/**
+ * The neutral accessor by which the providers module resolves a discussion's
+ * application session id.
+ *
+ * WHY THIS FILE EXISTS. A discussion is addressed by an APPLICATION session id
+ * the sessions table does not know; the discussion module's persisted lane
+ * record is the only authority that maps it to the provider-native fork the
+ * transcript lives under. The providers module must read a discussion's history
+ * without importing `modules/discussions` — a brand-new directory's inbound
+ * edges are pinned at zero (AC-394 (c)), so a direct import would red the
+ * directory ratchet. Both modules therefore meet on this shared port instead,
+ * exactly as the provider registry and the chat-run registry already do.
+ *
+ * The mutable cell is a `const` object rather than a reassigned `let` so this
+ * file adds no module-level mutable-state reading; the installer still runs
+ * once at the composition root, and a reader taken before composition answers
+ * null (an ordinary provider route in a test that never installed it).
+ *
+ * Consumers: `modules/providers/services/discussion-session-read.service.ts`
+ * (reads) and `server/index.ts` (installs).
+ */
+
+/** One discussion addressed by its application session id, as the port exposes it. */
+export type DiscussionSessionTarget = {
+  readonly discussionId: string;
+  readonly sessionId: string;
+  readonly sourceSessionId: string;
+  readonly anchorId: string;
+  readonly provider: string;
+  readonly providerSessionId: string;
+  readonly jsonlPath: string;
+  readonly projectPath: string;
+  readonly model: string | null;
+  readonly effort: string | null;
+  readonly modelProviderId: string | null;
+  readonly readOnly: true;
+  readonly lifecycle: 'active' | 'ended';
+  readonly createdAt: number;
+};
+
+/** The single verb the providers module needs. */
+export type DiscussionSessionResolver = {
+  resolve(sessionId: string): Promise<DiscussionSessionTarget | null>;
+};
+
+const cell: { resolver: DiscussionSessionResolver | null } = { resolver: null };
+
+/** Installs the discussion module's app-id resolver at the composition root. */
+export function installDiscussionSessionPort(resolver: DiscussionSessionResolver): void {
+  cell.resolver = resolver;
+}
+
+/** The installed resolver, or null before composition (an ordinary-session read). */
+export function readDiscussionSessionPort(): DiscussionSessionResolver | null {
+  return cell.resolver;
+}

@@ -19,8 +19,10 @@ import {
   DiscussionLaneContext,
   createDiscussion,
   fetchDiscussionList,
+  fetchDiscussionSession,
   notifyDiscussionsChanged,
   setDiscussionVisibility,
+  type CurrentDiscussion,
   type DiscussionLaneContextValue,
   type DiscussionLaneItem,
 } from '@/shared/context/DiscussionLaneContext';
@@ -39,9 +41,31 @@ export function DiscussionLaneHost({
   onNavigateToSession,
   children,
 }: DiscussionLaneHostProps) {
-  const sourceSessionId = selectedSession?.id ?? null;
+  const selectedSessionId = selectedSession?.id ?? null;
   const [discussions, setDiscussions] = useState<readonly DiscussionLaneItem[]>([]);
   const [busy, setBusy] = useState(false);
+  const [currentDiscussion, setCurrentDiscussion] = useState<CurrentDiscussion | null>(null);
+
+  // The selected session may BE a discussion, addressed by its application id.
+  // Resolving it here is what turns the workspace read-only without a second
+  // session route: an ordinary session answers null and stays editable.
+  useEffect(() => {
+    if (!selectedSessionId) {
+      setCurrentDiscussion(null);
+      return undefined;
+    }
+    let cancelled = false;
+    void fetchDiscussionSession(selectedSessionId).then((discussion) => {
+      if (!cancelled) setCurrentDiscussion(discussion);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedSessionId]);
+
+  // While viewing a discussion, the sidebar still lists the SOURCE mainline's
+  // collection (a discussion is a branch of it, not a new mainline).
+  const sourceSessionId = currentDiscussion?.sourceSessionId ?? selectedSessionId;
 
   const refresh = useCallback(async () => {
     if (!sourceSessionId) {
@@ -108,14 +132,32 @@ export function DiscussionLaneHost({
       sourceSessionId,
       discussions,
       busy,
-      startDiscussion: async (input) => startDiscussion(input),
+      currentDiscussion,
+      workspaceReadOnly: currentDiscussion !== null,
+      // A discussion is a leaf of the lane tree: starting one FROM a discussion
+      // would fork a fork, so the entry is absent there (the view hides it too).
+      startDiscussion: async (input) => (currentDiscussion === null ? startDiscussion(input) : null),
       openDiscussion,
       returnDiscussion,
       refresh,
     };
-  }, [busy, discussions, openDiscussion, refresh, returnDiscussion, sourceSessionId, startDiscussion]);
+  }, [busy, currentDiscussion, discussions, openDiscussion, refresh, returnDiscussion, sourceSessionId, startDiscussion]);
 
-  return <DiscussionLaneContext.Provider value={value}>{children}</DiscussionLaneContext.Provider>;
+  return (
+    <DiscussionLaneContext.Provider value={value}>
+      {currentDiscussion !== null && (
+        <div
+          role="status"
+          data-discussion-readonly-banner="true"
+          className="flex-shrink-0 border-b border-amber-300/60 bg-amber-50 px-4 py-1.5 text-[11px] text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          Workspace read-only — this discussion may read the workspace, but write and execution tools are refused.
+        </div>
+      )}
+      {children}
+    </DiscussionLaneContext.Provider>
+  );
 }
 
 export default DiscussionLaneHost;
+

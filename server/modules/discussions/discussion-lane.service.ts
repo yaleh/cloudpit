@@ -40,6 +40,7 @@ import { AppError, isRecord } from '@/shared/utils.js';
 import {
   applyDiscussionReadOnlyPolicy,
   DISCUSSION_READ_ONLY_POLICY_VERSION,
+  discussionToolVerdict,
   type DiscussionReadOnlyTurnOptions,
 } from './discussion-read-only-policy.js';
 
@@ -92,10 +93,17 @@ export type DiscussionStart = DiscussionCreation & {
   resumed: boolean;
 };
 
-/** Persistence seam: the lane only needs get/put; a restart is a fresh instance reading the same rows. */
+/**
+ * Persistence seam: the lane needs get/put, plus a listing so an app-level
+ * discussion session id can be resolved back to the record that owns it. The
+ * app id and the provider fork id are different identities; only this reverse
+ * lookup keeps a first navigation by the app id from needing a provider list
+ * rescan (or a database row) that may not exist yet.
+ */
 export interface DiscussionStore {
   get(discussionId: string): Promise<DiscussionRecord | null>;
   put(record: DiscussionRecord): Promise<void>;
+  list(): Promise<DiscussionRecord[]>;
 }
 
 export type DiscussionLaneDeps = {
@@ -118,6 +126,8 @@ export type DiscussionLaneService = {
   }): Promise<DiscussionCreation>;
   startOrResume(discussionId: string): Promise<DiscussionStart>;
   getDiscussion(discussionId: string): Promise<DiscussionRecord | null>;
+  /** Resolves the app-level discussion session id to the record (never the fork id). */
+  getDiscussionBySessionId(discussionSessionId: string): Promise<DiscussionRecord | null>;
 };
 
 /** In-memory store — enough for one process and for the criterion's restart arm. */
@@ -129,6 +139,9 @@ export function createMemoryDiscussionStore(): DiscussionStore {
     },
     async put(record) {
       records.set(record.discussionId, record);
+    },
+    async list() {
+      return [...records.values()];
     },
   };
 }
@@ -190,6 +203,9 @@ export function createFileDiscussionStore(filePath: string): DiscussionStore {
       const state = await readAll();
       state.discussions[record.discussionId] = record;
       await writeAll(state);
+    },
+    async list() {
+      return Object.values((await readAll()).discussions);
     },
   };
 }
@@ -376,5 +392,33 @@ export function createDiscussionLaneService(deps: DiscussionLaneDeps): Discussio
     return store.get(discussionId);
   }
 
-  return { createDiscussion, startOrResume, getDiscussion };
+  async function getDiscussionBySessionId(discussionSessionId: string): Promise<DiscussionRecord | null> {
+    const wanted = discussionSessionId.trim();
+    if (wanted === '') return null;
+    for (const record of await store.list()) {
+      if (record.discussionSessionId === wanted) return record;
+    }
+    return null;
+  }
+
+  return { createDiscussion, startOrResume, getDiscussion, getDiscussionBySessionId };
+}
+
+/**
+ * The single before-the-executor authorization a discussion turn applies to one
+ * tool request.
+ *
+ * This is the runtime half of the server-owned policy: the caller (a provider
+ * turn's permission callback) asks here BEFORE the workspace executor runs, so a
+ * denial is a refusal rather than a write that is later reported as forbidden.
+ * A launch that lost its read-only marker denies everything — fail-closed — and
+ * the closed-world verdict decides the rest.
+ */
+export function authorizeDiscussionTool(
+  launch: DiscussionReadOnlyTurnOptions,
+  toolName: string,
+): 'allow' | 'deny' {
+  if (launch.discussionReadOnly !== true) return 'deny';
+  if (launch.toolsSettings.disallowedTools.includes(toolName)) return 'deny';
+  return discussionToolVerdict(toolName);
 }

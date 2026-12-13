@@ -38,10 +38,11 @@ import type { IProviderFork } from '@/shared/interfaces.js';
 
 import {
   createDiscussionLaneService,
+  createFileDiscussionStore,
   type DiscussionSourceSession,
 } from '../discussion-lane.service.js';
 import { createFileDiscussionRecordStore } from '../discussion-records.js';
-import { createDiscussionsRouter } from '../discussion.routes.js';
+import { createDiscussionsRouter, resolveDiscussionSessionIdentity } from '../discussion.routes.js';
 
 /** The anchor row the lane validates against, and the answer row after it. */
 const USER_ANCHOR = 'u-anchor';
@@ -97,6 +98,9 @@ function laneService() {
       async put() {
         // no-op
       },
+      async list() {
+        return [];
+      },
     },
   });
 }
@@ -115,6 +119,37 @@ function createApp(records: ReturnType<typeof recordsStore>): Express {
   app.use('/api/discussions', createDiscussionsRouter({ lane: laneService(), records }));
   app.use(errorHandler);
   return app;
+}
+
+/**
+ * One app whose lane store, record store and app-id resolver all point at the
+ * SAME directory — the only shape in which "first navigation by the application
+ * id" can be read end to end.
+ */
+function createResolvableApp(name: string): {
+  app: Express;
+  directory: string;
+  records: ReturnType<typeof recordsStore>;
+  lane: ReturnType<typeof createDiscussionLaneService>;
+} {
+  const directory = path.join(temporaryDirectory, name);
+  const records = createFileDiscussionRecordStore({ directory });
+  let counter = 0;
+  const lane = createDiscussionLaneService({
+    fork: fakeFork,
+    resolveSourceSession: async (sessionId) => (sessionId === SOURCE_SESSION_ID ? source : null),
+    store: createFileDiscussionStore(path.join(directory, 'lane.json')),
+    newId: () => `app-session-${++counter}`,
+  });
+  const app = express();
+  app.use(express.json());
+  app.use('/api/discussions', createDiscussionsRouter({
+    lane,
+    records,
+    resolveSession: (sessionId) => resolveDiscussionSessionIdentity(sessionId, { directory }),
+  }));
+  app.use(errorHandler);
+  return { app, directory, records, lane };
 }
 
 async function listen(app: Express): Promise<{ baseUrl: string; stop: () => Promise<void> }> {
@@ -322,6 +357,69 @@ test('end / continue move the lifecycle on the same record, leaving visibility a
     assert.equal(stored?.endedAt, null);
   } finally {
     await app.stop();
+  }
+});
+
+test('first navigation by the application session id resolves the record and the provider fork', async () => {
+  const { app, records, lane } = createResolvableApp('by-session');
+  const server = await listen(app);
+  try {
+    const created = await postJson(server.baseUrl, '/api/discussions', {
+      sourceSessionId: SOURCE_SESSION_ID,
+      anchorId: ASSISTANT_ANCHOR,
+    });
+    assert.equal(created.status, 201);
+    const { discussion } = (await created.json()) as { discussion: { id: string; sessionId: string; sourceSessionId: string; anchorId: string } };
+
+    // The application discussion session id and the provider fork id are two
+    // different identities, and the first navigation keeps the application one.
+    const laneRecord = await lane.getDiscussionBySessionId(discussion.sessionId);
+    assert.ok(laneRecord, 'the app session id must resolve to the persisted lane record');
+    assert.notEqual(laneRecord.forkedProviderSessionId, discussion.sessionId);
+    assert.equal(laneRecord.forkedProviderSessionId, FORK_PROVIDER_SESSION_ID);
+    assert.notEqual(laneRecord.discussionSessionId, laneRecord.forkedProviderSessionId);
+
+    // GET by application id: the same record, the correct fork, read-only.
+    const bySession = await fetch(
+      `${server.baseUrl}/api/discussions/by-session/${encodeURIComponent(discussion.sessionId)}`,
+    );
+    assert.equal(bySession.status, 200);
+    const resolved = (await bySession.json()) as {
+      discussion: { id: string; anchorId: string; sourceSessionId: string; sessionId: string; readOnly: boolean };
+      session: { discussionId: string; sessionId: string; providerSessionId: string; readOnly: boolean };
+    };
+    assert.equal(resolved.discussion.id, discussion.id);
+    assert.equal(resolved.discussion.anchorId, ASSISTANT_ANCHOR);
+    assert.equal(resolved.discussion.sourceSessionId, SOURCE_SESSION_ID);
+    assert.equal(resolved.discussion.readOnly, true);
+    assert.equal(resolved.session.discussionId, discussion.id);
+    assert.equal(resolved.session.sessionId, discussion.sessionId);
+    assert.equal(resolved.session.providerSessionId, FORK_PROVIDER_SESSION_ID);
+    assert.equal(resolved.session.readOnly, true);
+    assert.notEqual(resolved.session.sessionId, resolved.session.providerSessionId);
+
+    // Start / resume under the app id launches the provider fork, and the first
+    // call is not a resume while the second is. The app id itself never changes.
+    const first = await lane.startOrResume(discussion.id);
+    assert.equal(first.resumed, false);
+    assert.equal(first.launch.sessionId, discussion.sessionId);
+    assert.equal(first.launch.providerSessionId, FORK_PROVIDER_SESSION_ID);
+    const second = await lane.startOrResume(discussion.id);
+    assert.equal(second.resumed, true);
+    assert.equal(second.launch.sessionId, discussion.sessionId);
+    assert.equal(second.launch.providerSessionId, FORK_PROVIDER_SESSION_ID);
+
+    // Exactly ONE discussion record exists for this creation.
+    assert.equal(records.listAll().length, 1);
+
+    // A provider fork id is not an application session id: it resolves to nothing.
+    const notAnAppId = await fetch(
+      `${server.baseUrl}/api/discussions/by-session/${encodeURIComponent(FORK_PROVIDER_SESSION_ID)}`,
+    );
+    assert.equal(notAnAppId.status, 404);
+    assert.equal(((await notAnAppId.json()) as { code: string }).code, 'DISCUSSION_SESSION_NOT_FOUND');
+  } finally {
+    await server.stop();
   }
 });
 
