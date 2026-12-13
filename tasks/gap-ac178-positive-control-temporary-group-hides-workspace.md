@@ -44,16 +44,30 @@ per-run.page.switch.count=0
 
 ## AC
 
-- [ ] `npx playwright test e2e/resident-ui-layout.spec.ts -g "composer has no resident switch"` 退出 0，日志含 `resident.composer.switch.count=0`、`per-run.composer.switch.count=0`、`empty.page.switch.count=1`，且 `elapsed=` < 55000。
-- [ ] spec 在 arming 前创建 workspace 目录：`grep -nE "mkdirSync\(.*(workspace|WORKSPACE_DIR)" e2e/resident-ui-layout.spec.ts` 有创建调用，且运行期 `<QUAY_E2E_DEBUG_AGENT_HOME>/resident-ui-layout-workspace` 存在（项目不再是 missing-on-disk）。
-- [ ] 正控制以命名断言等待导航前置：`grep -n "New Session" e2e/resident-ui-layout.spec.ts` 可见点击前对项目行/按钮的可见性断言（未来分组变化时红在该断言，而不是 watchdog）。
+- [x] `npx playwright test e2e/resident-ui-layout.spec.ts -g "composer has no resident switch"` 退出 0，日志含 `resident.composer.switch.count=0`、`per-run.composer.switch.count=0`、`empty.page.switch.count=1`，且 `elapsed=` < 55000。
+- [x] spec 在 arming 前创建 workspace 目录：`grep -nE "mkdirSync\(.*(workspace|WORKSPACE_DIR)" e2e/resident-ui-layout.spec.ts` 有创建调用，且运行期 `<QUAY_E2E_DEBUG_AGENT_HOME>/resident-ui-layout-workspace` 存在（项目不再是 missing-on-disk）。
+- [x] 正控制以命名断言等待导航前置：`grep -n "New Session" e2e/resident-ui-layout.spec.ts` 可见点击前对项目行/按钮的可见性断言（未来分组变化时红在该断言，而不是 watchdog）。
 
 ## DoD
 
-- [ ] 判据命令在干净检出上退出 0，并记录 treeSha 与三条计数读数。
-- [ ] 两条既有会话零读数仍通过（resident 与 per-run composer 内 count=0），正控制仍为 count=1。
-- [ ] 回归自检：临时去掉 workspace 目录创建后重跑，红必须落在命名前置断言上并记录该红消息，证明正控制不是空转。
-- [ ] 只改 e2e fixture 与任务文件；提交后与 develop 合入再复跑一次判据。
+- [x] 判据命令在干净检出上退出 0，并记录 treeSha 与三条计数读数。
+- [x] 两条既有会话零读数仍通过（resident 与 per-run composer 内 count=0），正控制仍为 count=1。
+- [x] 回归自检：临时去掉 workspace 目录创建后重跑，红必须落在命名前置断言上并记录该红消息，证明正控制不是空转。
+- [x] 只改 e2e fixture 与任务文件；提交后与 develop 合入再复跑一次判据。
+
+## Evidence
+
+- 合并 develop（`89268a024`）后的 worktree treeSha：`40fbd703689d47caf96d977de6e63f41a95b3bdd`。
+- 判据命令（合并后复跑）：`npx playwright test e2e/resident-ui-layout.spec.ts -g "composer has no resident switch"` → EXIT=0，`1 passed (13.7s)`，`elapsed=13971ms`。
+- 该次运行的读数：`empty.positive-control.workspace.exists=true`、`resident.composer.switch.count=0`、`resident.page.switch.count=0`、`per-run.composer.switch.count=0`、`per-run.page.switch.count=0`、`empty.page.switch.count=1`。
+- 修复前同命令红形：EXIT=1，watchdog 在 ~55005ms 于 `New Session` 的 `.click()` 内杀进程，`elapsed=` 从未打印。
+- 回归自检（临时注释掉 `mkdirSync`）：`empty.positive-control.workspace.exists=false`，红落在命名前置断言：
+  `Error: the fixture project resident-ui-layout-workspace must be an ordinary project row, not a missing-on-disk one hidden in the collapsed Temporary group`
+  （`expect(locator).toBeVisible() failed`，timeout 30000ms）——不是 55s watchdog。
+
+## ADR-007
+
+该轴仍暗,理由:本任务只改 e2e fixture 与任务文件，不承载架构暗轴读数。
 
 ## Touches
 

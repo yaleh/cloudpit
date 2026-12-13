@@ -9,7 +9,7 @@ children: []
 extra:
   schema: execution
 depends_on:
-  - gap-agy-direct-edit-storage-transaction
+  - gap-agy-direct-edit-send-integration
 ---
 ## Proposal
 Wire the approved storage transaction into agy's existing `chat.edit-send` path. This edits agy's local private storage through the separately named write owner/service from T1; do not put writes in the read-only transcript reader. Close the resident host before storage mutation, then load a fresh session after edit. Explicitly set and read back the saved session model and mode after load (agy load defaults to qwen; restore the saved model such as `v4.1flash`). Resolve only the exact typed `USER_INPUT` anchor. Preserve existing first-message detach behavior or justify using the same safe storage path. Do not call `session/fork`, and never fall back to ordinary `chat.send`. Any failure leaves draft and anchor intact with old state recoverable. Editing chat history is not a workspace/file rewind: default behavior must not roll back workspace files. FTS/search consistency is a hard success gate before any success response or prompt. Preserve subagent history before the edited user step and remove only child/reference records in the truncated tail, never all subagents as a blanket fork bypass. Require storage-format/version gating (initial support only measured agy 1.5.30), backup/restore, and close/reopen or cross-process reload. Never use `/tmp` probe scripts as product implementation.
