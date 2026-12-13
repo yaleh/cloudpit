@@ -357,23 +357,8 @@ export type ProviderDescriptor = {
   messageLabelDefault?: string;
   /** Whether the transcript view strips a proposed-plan envelope from assistant text. */
   stripsProposedPlanEnvelope: boolean;
-  /**
-   * Whether a *resident* session of this provider keeps the workspace's Shell tab
-   * closed.
-   *
-   * Residency alone is not the rule. A resident process owns its conversation,
-   * but only some providers leave the terminal a safe entry onto it: Claude's
-   * resident host has none, so handing the user a Shell onto that process is the
-   * opposite of the mode; Codex's Shell launches the bare CLI and never resumes
-   * the held thread, so it stays an ordinary terminal (see
-   * `server/modules/providers/list/codex/codex-shell.provider.ts`).
-   *
-   * This field is why the workspace can decide the tab without naming a
-   * provider: the policy is stated once per row here, not as a branch in the
-   * view. A provider whose `lifecycleModes` never include `resident` never
-   * consults it — `false` is that provider's honest answer ("keep the tab").
-   */
-  residentShellClosed: boolean;
+  /** Shell-tab and notice policy for a *resident* session; the view reads it without naming a provider. */
+  residentUiPolicy: ResidentUiPolicy;
   /**
    * How the model editor configures a custom model's upstream.
    *
@@ -452,7 +437,7 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     messageLabelKey: 'messageTypes.claude',
     stripsProposedPlanEnvelope: false,
     // The resident host holds the conversation and its Shell would resume it.
-    residentShellClosed: true,
+    residentUiPolicy: { shell: 'closed', notice: 'shown' },
     modelConfigKind: 'env',
     modelEnvGatewayTemplate: true,
     supportsCustomModels: true,
@@ -470,7 +455,7 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     messageLabelKey: 'messageTypes.cursor',
     stripsProposedPlanEnvelope: false,
     // Not resident-capable (`lifecycleModes`), so this is never consulted.
-    residentShellClosed: false,
+    residentUiPolicy: { shell: 'open', notice: 'hidden' },
     modelConfigKind: 'env',
     modelEnvGatewayTemplate: false,
     supportsCustomModels: true,
@@ -490,7 +475,7 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     stripsProposedPlanEnvelope: true,
     // A Codex resident session keeps an ordinary terminal: the Shell launches
     // the bare CLI and never resumes the app-server's held thread.
-    residentShellClosed: false,
+    residentUiPolicy: { shell: 'open', notice: 'hidden' },
     // Codex models bind to a project-owned upstream provider instead of env rows.
     modelConfigKind: 'codex-provider',
     modelEnvGatewayTemplate: false,
@@ -510,7 +495,7 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     messageLabelDefault: 'OpenCode',
     stripsProposedPlanEnvelope: false,
     // Not resident-capable (`lifecycleModes`), so this is never consulted.
-    residentShellClosed: false,
+    residentUiPolicy: { shell: 'open', notice: 'hidden' },
     modelConfigKind: 'none',
     modelEnvGatewayTemplate: false,
     supportsCustomModels: true,
@@ -534,7 +519,7 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     // conversation, and a Shell resuming the same conversation would be a
     // second process against it. The launch is the bare `agy` for the same
     // reason, but this row is what closes the tab.
-    residentShellClosed: true,
+    residentUiPolicy: { shell: 'closed', notice: 'shown' },
     // M1 mounts the read facets only; no custom-model config editor is offered.
     modelConfigKind: 'none',
     modelEnvGatewayTemplate: false,
@@ -570,7 +555,7 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     stripsProposedPlanEnvelope: false,
     // Resident-only in M2/M4: the ACP process owns the conversation, so a Shell
     // resuming it would be a second process against the same session.
-    residentShellClosed: true,
+    residentUiPolicy: { shell: 'closed', notice: 'shown' },
     // `set_model` echoes arbitrary ids and the catalog is CodeBuddy's own, so the GENERIC
     // library must not offer a custom-model form (409); a dedicated panel edits models.json.
     modelConfigKind: 'codebuddy-models',
@@ -609,7 +594,7 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     stripsProposedPlanEnvelope: false,
     // Resident-only: the multiplexed ACP process owns the conversation, so a
     // Shell resuming it would be a second process against the same journal.
-    residentShellClosed: true,
+    residentUiPolicy: { shell: 'closed', notice: 'shown' },
     // `set_config_option` accepts only the runtime's own advertised values, so
     // the library must not persist a row this adapter cannot select.
     modelConfigKind: 'none',
@@ -623,6 +608,20 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     // DSH's ACP permissions are allow/deny only — no persistent grant.
     alwaysAllowMode: 'none',
   },
+};
+
+/**
+ * What a *resident* session of this provider means for the workspace UI, stated
+ * once per provider as typed data. Residency alone is not the rule: Claude's
+ * resident host has no terminal-safe entry (closed), while Codex's Shell launches
+ * the bare CLI and stays an ordinary terminal (open). Keeping both decisions in
+ * one typed row is what lets the view decide without a `provider === '…'` branch.
+ */
+export type ResidentUiPolicy = {
+  /** `'closed'` disables the Shell tab (and attaches the notice); `'open'` keeps a terminal. */
+  shell: 'closed' | 'open';
+  /** Whether the resident notice is drawn for the closed tab (only read when `shell === 'closed'`). */
+  notice: 'shown' | 'hidden';
 };
 
 /**

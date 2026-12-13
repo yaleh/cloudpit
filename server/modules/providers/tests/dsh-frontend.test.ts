@@ -160,7 +160,7 @@ test('(c) the union, order, descriptor, logo and permission-preference tables ca
   assert.match(descriptor, /displayName: 'DeepSeek'/);
   assert.match(descriptor, /vendorLabel: 'DeepSeek'/);
   assert.match(descriptor, /messageLabelKey: 'messageTypes\.dsh'/);
-  assert.match(descriptor, /residentShellClosed: true/, 'the ACP process owns the conversation');
+  assert.match(descriptor, /residentUiPolicy: \{ shell: 'closed', notice: 'shown' \}/, 'the ACP process owns the conversation');
   assert.match(descriptor, /supportsCustomModels: false/);
   assert.match(descriptor, /modelConfigKind: 'none'/);
 

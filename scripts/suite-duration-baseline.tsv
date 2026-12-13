@@ -653,3 +653,7 @@
 # round contains it yet). 1 ms keeps it out of the top-8 slowest probe. Measured standalone
 # ~1417 ms in this worktree.
 1	server/modules/providers/tests/provider-shared-normalization.test.ts
+# APPENDED AFTER ROUND 1924: server/shared/tests/provider-test-manifest.test.ts
+# (gap-lifecycle-test-manifest-and-pin-reseal, added 2026-12-13: a new criterion file; no green ledger round
+# contains it yet). 633 ms keeps it out of the top-8 slowest probe.
+633	server/shared/tests/provider-test-manifest.test.ts

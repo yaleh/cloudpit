@@ -10,7 +10,7 @@ import type {
  * own command. It never carries `--conversation "<id>"`: agy is resident-only,
  * so the resident ACP process owns the conversation and a second `agy` resuming
  * the same id would compete with it. A resident agy session's Shell tab is
- * closed by the descriptor (`residentShellClosed: true`), and this method's
+ * closed by the descriptor (`residentUiPolicy.shell: 'closed'`), and this method's
  * answer is the safe one even if a Shell were opened another way.
  */
 export class AgyShellProvider implements IProviderShell {
