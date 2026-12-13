@@ -63,3 +63,11 @@ Claude Code 的读面有 `dropSupersededPromptBranches`：旧分支即使留在 
 - server/modules/websocket/services/dispatch/chat-websocket.service.ts
 - server/modules/providers/tests/codebuddy-read-facets.test.ts
 - server/modules/websocket/tests/chat-edit-send.test.ts
+
+## Blocker
+
+**2026-12-13T14:43:15.367Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/provider-runtime-contract.test.ts:   AssertionError [ERR_ASSERTION]: provider test LOC 99124 exceeds the 98973-line budget; move shared behaviour into providerRuntimeContract.ts instead of copying a provider file [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=lint,server/modules/providers/tests/provider-runtime-contract.test.ts,lint,server/modules/providers/tests/provider-runtime-contract.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：2b4a13dd-d835-4244-a03f-426c6b2af666
