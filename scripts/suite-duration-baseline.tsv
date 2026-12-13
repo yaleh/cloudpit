@@ -700,3 +700,12 @@
 # (gap-agy-direct-edit-send-integration, added 2026-12-14): the file's own isolated
 # run measured 3653 ms (6/6 pass), so the probe keeps a real reading rather than a placeholder.
 3653	server/modules/providers/tests/agy-direct-edit-send.test.ts
+# APPENDED AFTER ROUND 1924: e2e/agy-direct-edit-resend.spec.ts
+# (gap-agy-direct-edit-real-acceptance, added 2026-12-14): the criterion is an e2e
+# real-model timeline, not a collected server test file. The AC7 validator for this
+# ledger accepts only `server/**/*.test.ts` rows, so the spec's registered duration
+# is kept as this comment (and as the `SPEC_BUDGET_MS` entry in playwright.config.ts:
+# 1_800_000 ms) rather than as a data row that would red the coverage criterion.
+# Measured whole-invocation wall (config evaluation + both webServers + onboarding +
+# two samples x two real replacement turns + both controls) is recorded in
+# docs/evidence/agy-direct-edit-real-acceptance/readings.json (`invocationMs`).

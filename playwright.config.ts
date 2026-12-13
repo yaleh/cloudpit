@@ -38,6 +38,9 @@ import { ensurePlaywrightBrowsers } from './scripts/e2e-browser-preflight.mjs';
 // selection consequence below is derived from the entries this run selected. A new
 // provider/lifecycle criterion is a manifest entry plus its spec — never an edit here.
 import { selectedProviderEntries } from './e2e/support/provider-test-manifest.mjs';
+// The agy direct-edit real-acceptance criterion's isolated samples + ACP frame shim.
+// Declared in one module so the config only wires paths and selection.
+import { seedAgyDirectEditSamples } from './e2e/support/agy-direct-edit-samples.mjs';
 
 /**
  * This config's own directory.
@@ -978,6 +981,14 @@ const SPEC_BUDGET_MS: Record<string, number> = {
   // the 55 s single-file default. 300_000 leaves room for three turns, two forks, three reloads and the
   // browser boot; the sibling real-model CodeBuddy criterion is the 240_000 precedent.
   'agy-edit-and-resend.spec.ts': 300_000,
+  // The agy DIRECT-EDIT real-acceptance criterion: two isolated agy 1.5.30
+  // samples, TWO sequential product-path edits each (four real replacement
+  // turns), a reload after each, and the unsupported-version / backup-restore
+  // controls. It is a real-model timeline whose per-turn latency on this host
+  // has measured from ~1s to several minutes under load, so the single-file
+  // default does not fit it. 1_800_000 keeps the whole invocation bounded while
+  // leaving room for four turns, two ACP reconnects and the controls.
+  'agy-direct-edit-resend.spec.ts': 1_800_000,
   // The CodeBuddy edit-and-resend criterion: onboarding + project creation, THREE real resident
   // turns against the operator's signed-in CLI, then two edits — each closes the resident host, runs
   // a short-lived stream-json control process (one prime model turn), rewinds, truncates the
@@ -2608,6 +2619,61 @@ const AGY_EDIT_WORKSPACE = path.join(dataDir, 'agy-edit-and-resend-workspace');
 const AGY_EDIT_CLI_ROOT = path.join(dataDir, '.gemini', 'antigravity-cli');
 /** The configured gateway profile (and its write-only secret) the live host routes through. */
 const AGY_EDIT_CLOUD_CONFIG = path.join(dataDir, '.config', 'cloudpit');
+
+/**
+ * The agy DIRECT-EDIT real-acceptance criterion.
+ *
+ * It is a REAL-CLI criterion: two isolated copies of the measured agy 1.5.30
+ * storage shapes are edited twice each through the shipped `chat.edit-send`
+ * path, and a transparent PATH shim records the product's own ACP frames. Like
+ * the sibling real-CLI criterion it cannot share a server with the stand-in
+ * (the sibling agy criteria), so a full-tree run that also selects a stand-in
+ * skips this file rather than feeding it the fake.
+ */
+const AGY_DIRECT_EDIT_SPEC = 'agy-direct-edit-resend.spec.ts';
+const agyDirectEditNamed = selectedSpecFiles().includes(AGY_DIRECT_EDIT_SPEC);
+const agyDirectEditSelection = agyDirectEditNamed && !agySelection;
+/** The project the criterion creates; its own workspace, like every spec's. */
+const AGY_DIRECT_EDIT_WORKSPACE = path.join(dataDir, 'agy-direct-edit-workspace');
+/** The seed's runtime metadata: the samples, anchors, markers and control trees. */
+const AGY_DIRECT_EDIT_SAMPLES = path.join(dataDir, 'agy-direct-edit-samples.json');
+/** The operator's measured agy storage tree; READ ONLY (the seed copies out of it). */
+const AGY_DIRECT_EDIT_SOURCE_CLI_ROOT = path.join(os.homedir(), '.gemini', 'antigravity-cli');
+
+/**
+ * The real `agy` the shim execs.
+ *
+ * Resolved from the invoking PATH, skipping anything under the run's data dir
+ * (a previous selection's shim must never become this one's payload). A
+ * missing binary is only an error when this criterion is actually selected.
+ */
+const agyDirectEditRealBin = ((): string | null => {
+  for (const entry of (process.env.PATH ?? '').split(path.delimiter)) {
+    if (!entry || path.resolve(entry).startsWith(path.resolve(dataDir))) continue;
+    const candidate = path.join(entry, 'agy');
+    try {
+      fs.accessSync(candidate, fs.constants.X_OK);
+      return candidate;
+    } catch {
+      /* not this entry */
+    }
+  }
+  return null;
+})();
+
+/** Seeds the two isolated agy samples, the ACP shim and the control trees before boot. */
+const seedAgyDirectEditSelection = (): void => {
+  if (!agyDirectEditRealBin) {
+    throw new Error('agy direct-edit selection needs the measured `agy` binary on PATH (1.5.30)');
+  }
+  seedAgyDirectEditSamples({
+    dataDir,
+    workspace: AGY_DIRECT_EDIT_WORKSPACE,
+    sourceCliRoot: AGY_DIRECT_EDIT_SOURCE_CLI_ROOT,
+    realAgyPath: agyDirectEditRealBin,
+    repoRoot: CONFIG_DIR,
+  });
+};
 /** The checked-in stand-in, spawned DIRECTLY by the spec for the no-fork negative control. */
 const AGY_EDIT_FAKE_SOURCE = path.join(CONFIG_DIR, 'e2e', 'support', 'agy-fake-acp.mjs');
 
@@ -2719,6 +2785,9 @@ const seedAgySelection = () => {
 const e2ePathPrefixes = [
   ...providerEntries.flatMap((entry) => entry.pathPrefixes(dataDir)),
   ...(agySelection ? [AGY_FAKE_BIN_DIR] : []),
+  // The direct-edit criterion's transparent ACP shim. It only records frames and
+  // execs the real binary, so it is the product's own transport either way.
+  ...(agyDirectEditSelection ? [path.join(dataDir, 'agy-direct-edit-bin')] : []),
 ];
 
 /** Workspace e2e/mobile-workspace-composer-layout.spec.ts reads its mobile cells in. */
@@ -3282,6 +3351,9 @@ if (isDataDirOwner) {
   if (agyEditSelection) {
     seedAgyEditSelection();
   }
+  if (agyDirectEditSelection) {
+    seedAgyDirectEditSelection();
+  }
   seedMobileLayoutWorkspace();
   seedWorkSegmentTranscript();
   seedForkAnchorTranscript();
@@ -3753,6 +3825,15 @@ if (process.env.TEST_WORKER_INDEX === undefined) {
 }
 process.env.QUAY_E2E_AGY_EDIT_FAKE_SOURCE = AGY_EDIT_FAKE_SOURCE;
 process.env.QUAY_E2E_AGY_EDIT_CLI_ROOT = AGY_EDIT_CLI_ROOT;
+// Published for the agy DIRECT-EDIT real-acceptance criterion. `MODE` follows the
+// same named-vs-full-tree rule as the sibling: a full-tree run must not try to
+// drive the real CLI against a server that carries the stand-in.
+process.env.QUAY_E2E_AGY_DIRECT_EDIT_WORKSPACE = AGY_DIRECT_EDIT_WORKSPACE;
+process.env.QUAY_E2E_AGY_DIRECT_EDIT_SAMPLES = AGY_DIRECT_EDIT_SAMPLES;
+process.env.QUAY_E2E_AGY_DIRECT_EDIT_CLI_ROOT = path.join(dataDir, '.gemini', 'antigravity-cli');
+if (process.env.TEST_WORKER_INDEX === undefined) {
+  process.env.QUAY_E2E_AGY_DIRECT_EDIT_MODE = agyDirectEditSelection ? 'real' : (agyDirectEditNamed ? 'skip' : 'off');
+}
 // The criterion that watches the dock degrade needs to see the server's beat and its silence budget
 // inside one gate. Only this selection shortens them, and only on the *server*: the client reads the
 // numbers the server announces in its hello, so the spec itself carries no threshold literal.
