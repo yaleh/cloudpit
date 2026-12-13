@@ -79,7 +79,7 @@ test('the agy descriptor closes the resident Shell tab and refuses custom model 
   assert.notEqual(agy, '', 'PROVIDER_DESCRIPTORS must carry an agy row');
   assert.match(
     agy,
-    /residentShellClosed: true/,
+    /residentUiPolicy: \{ shell: 'closed', notice: 'shown' \}/,
     'the resident ACP process owns the conversation, so Shell must be closed',
   );
   assert.match(
