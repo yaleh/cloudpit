@@ -152,3 +152,16 @@ owner-out 语义文件（9）与归类：
 - server/modules/settings/tests/codebuddy-models-json.test.ts
 - server/modules/providers/tests/codebuddy-model-catalog.test.ts
 - tasks/gap-provider-integration-descriptor-seam.md
+
+## Blocker
+
+**2026-12-13T06:41:24.103Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=merge-develop: Auto-merging server/shared/tests/cloudpit-goal-exit-gate.baseline.json
+Auto-merging server/shared/tests/cloudpit-goal-exit-gate.test.ts
+Auto-merging server/shared/tests/server-import-cycle-budget.baseline.json
+CONFLICT (content): Merge conflict in server/shared/tests/server-import-cycle-budget.baseline.json
+Auto-merging server/shared/tests/server-import-cycle-budget.test.ts
+Automatic merge failed; fix conflicts and then commit the result.
+- run_id：wk-prod-anchor
+- session_id：40ac61a8-3a48-400f-8035-9dacaf6b1c49
