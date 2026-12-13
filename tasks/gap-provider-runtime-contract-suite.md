@@ -42,15 +42,23 @@ depends_on:
 
 ## Touches
 
-- tasks/gap-provider-runtime-contract-suite.md
-- scripts/suite-duration-baseline.tsv
-- server/modules/providers/tests/agy-contract.test.ts
-- server/modules/providers/tests/agy-read-facets.test.ts
-- server/modules/providers/tests/codebuddy-contract.test.ts
-- server/modules/providers/tests/dsh-contract.test.ts
-- server/modules/providers/tests/dsh-read-facets.test.ts
 - server/modules/providers/tests/helpers/providerRuntimeContract.ts (new)
 - server/modules/providers/tests/provider-runtime-contract.test.ts (new)
+- server/modules/providers/tests/fixtures/fake-agy.mjs
+- server/modules/providers/tests/fixtures/fake-codebuddy.mjs
+- server/modules/providers/tests/fixtures/fake-dsh.mjs (new)
+- server/modules/providers/tests/agy-contract.test.ts
+- server/modules/providers/tests/codebuddy-contract.test.ts
+- server/modules/providers/tests/dsh-contract.test.ts
+- server/modules/providers/tests/agy-resident-acp.test.ts
+- server/modules/providers/tests/codebuddy-resident-features.test.ts
+- server/modules/providers/tests/dsh-resident-acp.test.ts
+- server/modules/providers/tests/agy-read-facets.test.ts
+- server/modules/providers/tests/dsh-read-facets.test.ts
+- server/modules/providers/tests/codebuddy-permission-bridge.test.ts
+- server/modules/providers/tests/dsh-permission-bridge.test.ts
+- scripts/suite-duration-baseline.tsv
+- tasks/gap-provider-runtime-contract-suite.md
 
 ## Evidence (2026-12-13, after merging develop)
 
