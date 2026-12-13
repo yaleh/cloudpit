@@ -23,6 +23,7 @@ depends_on:
 范围：只移动装配，不移动业务逻辑；不改任何模块行为；不改变启动顺序；不新增模块；不重写 session-hosts/websocket。
 
 ## Plan
+本轮第一阶段，与架构棘轮并行。从已有实现分支核对当前 develop，复验启动顺序、port 安装及两个 turn opener 的装配，再走已有合入流程。
 1. 在 `server/shared/composition.ts`（或等价）定义 `create<Feature>Module(deps)` 的类型契约：返回 routes/services/ports 的声明式装配。
 2. 把 `server/index.ts` 里的路由挂载、port 安装、服务构造按模块搬进各自的 `create<Feature>Module`；index.ts 只保留 env、startServer、进程生命周期、跨模块 wiring 和一张有序模块表。
 3. 保留 AC-397 的两个 turn opener 装配语句与顺序；`composition-root-wiring.test.ts` 必须继续绿。
@@ -89,3 +90,11 @@ depends_on:
 - server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts
 - server/shared/tests/cloudpit-runtime-flip.test.ts
 - tasks/gap-server-composition-root-declarative.md
+
+## Blocker
+
+**2026-12-13T08:35:12.040Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/voice-realtime/tests/voice-realtime-interrupt.test.ts:   AssertionError [ERR_ASSERTION]: server/index.ts builds the voice seams in `buildVoiceRealtimeSeams` [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=lint,server/modules/voice-realtime/tests/voice-realtime-interrupt.test.ts,server/modules/voice-realtime/tests/voice-realtime-segmented-default.test.ts,server/modules/voice-realtime/tests/voice-realtime-transport-opt-in.test.ts,server/modules/voice-realtime/tests/voice-realtime-turn-detection.test.ts,lint,server/modules/voice-realtime/tests/voice-realtime-interrupt.test.ts,server/modules/voice-realtime/tests/voice-realtime-segmented-default.test.ts,server/modules/voice-realtime/tests/voice-realtime-transport-opt-in.test.ts,server/modules/voice-realtime/tests/voice-realtime-turn-detection.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：893ffcd5-8171-44d8-acd4-b176e64dd42c

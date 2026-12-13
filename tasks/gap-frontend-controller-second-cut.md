@@ -13,6 +13,7 @@ extra:
   schema: execution
 depends_on:
   - gap-architecture-ratchet-instrument-repair
+  - gap-provider-host-driver-second-cut
 ---
 ## Proposal
 <!-- dedup-ref --> 2026-12-13 只读核对：`gap-frontend-chat-state-owners`（done）已完成第一刀——hooks 2,833/1,304/1,457/845 → 32/19/18/18 行、hookStateHeavy 62/32/23/21 → 0；本条认领它留下的第二刀：五个 controller 成了新的 800+ god file（voiceRealtimeController 2,738、sessionStore 2,341、projectsController 1,495、chatSessionController 1,338、gitPanelController 882），已按 RECORDED CHANGE 写入 `architecture-ratchet.baseline.json`。`gap-transcript-viewport-controller-single-owner`（done）是 controller 单一 owner 的先例；无 open 任务认领这五个 controller 的再分解。
@@ -22,6 +23,7 @@ depends_on:
 范围：只拆这五个 controller 与它们的 selectors/sub-owner；不改聊天协议、不改视觉行为、不改后端；不重写已经正确的 hook 绑定。
 
 ## Plan
+先完成语音重连这一片并单独留证，再推进下列其余职责。由连接子控制器集中持有 timer、重试次数、主动结束与卸载状态，注入时钟，通过既有 snapshot 和命令接回页面。
 1. `voiceRealtimeController.ts` 2,738 → 连接生命周期 / segmenter+caption 排序 / reconnect-backoff / TTS 播放 / interrupt，各自 ≤600。
 2. `sessionStore.ts` 2,341 → rows+merge、history window/pagination、delivery snapshot、token usage 四个纯模块 + selectors。
 3. `chatSessionController.ts` 1,338 → draw window、history paging、scroll intent。
@@ -31,6 +33,7 @@ depends_on:
 7. 降低 `architecture-ratchet.baseline.json` 中这五个文件的行数；跑 ratchet、client 测试、typecheck、anti-drift。
 
 ## AC
+- [ ] 用可控时钟验证重复断线只安排一次重连、主动结束后零次重连、卸载后迟到回调不再写状态；在运行页面通过 MCP 浏览器走断开与恢复，截图存 tmp/ 并贴入任务。有适用场景时同时运行 node scripts/ui-scenario.mjs 并附 JSON 报告和检查点截图。
 - [ ] AC1 **最大文件下降**：`voiceRealtimeController.ts` ≤1,200、`sessionStore.ts` ≤1,200、`projectsController.ts` ≤800、`chatSessionController.ts` ≤800、`gitPanelController.ts` ≤500；贴 before/after `wc -l`。
 - [ ] AC2 **新文件不成为新 god**：本任务新增的每个文件 ≤400 行；贴文件清单与行数。
 - [ ] AC3 **归属不回退**：`hookStateHeavy` 保持 0；五个 controller 仍是唯一 owner；每个命令一条写路径；controller 测试不 import React；贴读数。

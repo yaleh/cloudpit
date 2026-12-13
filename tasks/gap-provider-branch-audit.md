@@ -13,6 +13,7 @@ extra:
   schema: execution
 depends_on:
   - gap-architecture-ratchet-instrument-repair
+  - gap-frontend-controller-second-cut
 ---
 ## Proposal
 <!-- dedup-ref --> 2026-12-13 只读核对：`gap-provider-integration-descriptor-seam`（done）把 owner-out 语义文件 55→9，但它衡量的是「provider 变更碰到的文件数」，不是 `provider === '<id>'` 分支数；当前非测试、`providers/list/` 之外仍有 **85 处** provider 相等分支（dsh 33、agy 32、claude 16、codex 11、cursor 10、opencode 7、codebuddy 2），其中 67 处属于新 provider。`gap-architecture-ratchet-instrument-repair`（ready）会把新 provider 纳入判据；本条消费该读数做分类与第一切片。无 open 任务认领。
@@ -35,6 +36,7 @@ depends_on:
 - [ ] AC6 **anti-drift**：`git diff --name-only` 只含本任务 Touches；`anti-drift-touches-check.js --task gap-provider-branch-audit --merge-target develop` → `ANTI-DRIFT OK`。
 
 ## DoD
+按真实 provider 能力改动对清理项排序。对首个 UI/路由切片记录真实提交、模块内外语义文件清单与变更前后计数，区分测试及生成文件；用该读数说明下一项清理的优先级。
 贴出：(a) 85 处分类清单与合法/违规判断；(b) 第一切片 diff 与 grep；(c) 85→N 的读数与 ratchet 输出；(d) 测试/typecheck/cycle；(e) anti-drift。DB/session 残余必须单列，不得用「合法」一笔带过。
 
 ## Touches

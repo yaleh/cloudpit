@@ -49,12 +49,12 @@ import express, {
 } from 'express';
 
 import { AppError } from '@/shared/utils.js';
-
 import {
   createCodebuddyModelsSource,
+  createCodebuddyModelsSurface,
   type CodebuddyModelsSource,
-} from '@/modules/providers/list/codebuddy/settings/codebuddy-models.settings.js';
-import { createCodebuddyModelsSurface } from '@/modules/providers/list/codebuddy/settings/codebuddy-models.routes.js';
+} from '@/modules/providers/index.js';
+
 import { createSettingsRouter } from '../settings.routes.js';
 import { createSettingsService } from '../settings.service.js';
 

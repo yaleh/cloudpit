@@ -1375,10 +1375,10 @@ export function createSessionStore() {
   let version = 0;
   const listeners = new Set<() => void>();
   // Outside React, memoisation is identity: the store is created once and its
-  // commands are stable by construction, so the former `useCallback` wrappers
-  // only had to disappear.
-  const useCallback = <T>(callback: T, _deps?: readonly unknown[]): T => callback;
-  const useMemo = <T>(factory: () => T, _deps?: readonly unknown[]): T => factory();
+  // commands are stable by construction. Named without a `use` prefix — a
+  // non-hook function calling a `use*` name is an oxlint rules-of-hooks error.
+  const stable = <T>(callback: T, _deps?: readonly unknown[]): T => callback;
+  const memo = <T>(factory: () => T, _deps?: readonly unknown[]): T => factory();
   // Bump once per change to the ACTIVE session — the binding subscribes to it.
   // Session ids are stable for the whole conversation lifetime (the backend
   // allocates them before the first send), so slots are keyed directly with
@@ -1397,7 +1397,7 @@ export function createSessionStore() {
     activeSessionId = sessionId;
   };
 
-  const getSlot = useCallback((sessionId: string): SessionSlot => {
+  const getSlot = stable((sessionId: string): SessionSlot => {
     const store = slotMap;
     if (!store.has(sessionId)) {
       store.set(sessionId, createEmptySlot());
@@ -1411,7 +1411,7 @@ export function createSessionStore() {
    * Provider and project metadata are resolved server-side from `sessionId`.
    * The endpoint returns the standard `{ success, data }` envelope.
    */
-  const fetchFromServer = useCallback(async (
+  const fetchFromServer = stable(async (
     sessionId: string,
     opts: {
       limit?: number | null;
@@ -1478,7 +1478,7 @@ export function createSessionStore() {
   /**
    * Load older (paginated) messages and prepend to serverMessages.
    */
-  const fetchMore = useCallback(async (
+  const fetchMore = stable(async (
     sessionId: string,
     opts: {
       limit?: number;
@@ -1563,7 +1563,7 @@ export function createSessionStore() {
    * transcript shows the question twice. Runs on every subscribed client, not
    * just the one that made the edit.
    */
-  const truncateAt = useCallback((sessionId: string, anchorId: string) => {
+  const truncateAt = stable((sessionId: string, anchorId: string) => {
     const slot = slotMap.get(sessionId);
     if (!slot) return;
 
@@ -1677,7 +1677,7 @@ function liveThoughtRowToExtend(
    * timestamp), which is the same join the persisted row makes on the next
    * refresh, so the block is one row in all three states.
    */
-  const appendRealtime = useCallback((sessionId: string, msg: NormalizedMessage) => {
+  const appendRealtime = stable((sessionId: string, msg: NormalizedMessage) => {
     const slot = getSlot(sessionId);
     const normalizedMessage =
       msg.sessionId === sessionId
@@ -1748,7 +1748,7 @@ function liveThoughtRowToExtend(
    * cached suffix. Large turns request a small offset bridge rather than the
    * whole transcript, and the final state is applied atomically.
    */
-  const refreshLatestFromServer = useCallback(async (
+  const refreshLatestFromServer = stable(async (
     sessionId: string,
     opts: {
       limit?: number;
@@ -1777,7 +1777,7 @@ function liveThoughtRowToExtend(
   /**
    * Check if a session's data is stale (>30s old).
    */
-  const isStale = useCallback((sessionId: string) => {
+  const isStale = stable((sessionId: string) => {
     const slot = slotMap.get(sessionId);
     if (!slot) return true;
     return Date.now() - slot.fetchedAt > STALE_THRESHOLD_MS;
@@ -1793,7 +1793,7 @@ function liveThoughtRowToExtend(
    * re-minting it, so a second turn must not find the first one's row here and
    * write over the reply it just finished.
    */
-  const updateStreaming = useCallback((
+  const updateStreaming = stable((
     sessionId: string,
     accumulatedText: string,
     msgProvider: LLMProvider,
@@ -1869,7 +1869,7 @@ function liveThoughtRowToExtend(
    * the top — a jump the user sees and nothing reports. Settling the row in
    * place is what keeps the node it is drawn into.
    */
-  const finalizeStreaming = useCallback((sessionId: string, opts: { blockKey?: string } = {}) => {
+  const finalizeStreaming = stable((sessionId: string, opts: { blockKey?: string } = {}) => {
     const slot = slotMap.get(sessionId);
     if (!slot) return;
     const { blockKey } = opts;
@@ -1905,7 +1905,7 @@ function liveThoughtRowToExtend(
    * ({@link applyCommandLifecycle}), which is also the only thing that makes the
    * withdrawal button addressable.
    */
-  const addResidentPending = useCallback((sessionId: string, text: string) => {
+  const addResidentPending = stable((sessionId: string, text: string) => {
     const slot = getSlot(sessionId);
     // The row's shape lives in `residentPendingRow`, the same builder the pure
     // scenario surface mints it with. The absent uuid is what
@@ -1950,7 +1950,7 @@ function liveThoughtRowToExtend(
    *  - `completed` removes the row outright: the command ran, so the turn's own
    *    rows are the record and this one has nothing left to say.
    */
-  const applyCommandLifecycle = useCallback((
+  const applyCommandLifecycle = stable((
     sessionId: string,
     event: { commandUuid: string; state: 'queued' | 'started' | 'cancelled' | 'completed' },
   ) => {
@@ -2004,7 +2004,7 @@ function liveThoughtRowToExtend(
    * frames ride every revision of the session, including ones about its task
    * table, and re-notifying the transcript for those would redraw it for free.
    */
-  const applyDeliveries = useCallback((sessionId: string, deliveries: readonly DeliveryView[]) => {
+  const applyDeliveries = stable((sessionId: string, deliveries: readonly DeliveryView[]) => {
     if (!sessionId) return;
     const slot = getSlot(sessionId);
 
@@ -2031,7 +2031,7 @@ function liveThoughtRowToExtend(
    * jump into the middle of a running session without losing the turns arriving
    * behind them.
    */
-  const loadWindowAround = useCallback(async (
+  const loadWindowAround = stable(async (
     sessionId: string,
     id: string,
     opts: { before?: number; after?: number } = {},
@@ -2069,7 +2069,7 @@ function liveThoughtRowToExtend(
    * back-and-forth drag. The navigation jump keeps using {@link loadWindowAround};
    * this exists only so a drag's window can be cached and re-applied.
    */
-  const fetchScrubWindow = useCallback(async (
+  const fetchScrubWindow = stable(async (
     sessionId: string,
     id: string,
     opts: { before?: number; after?: number } = {},
@@ -2114,7 +2114,7 @@ function liveThoughtRowToExtend(
    * the cache hit a drag back into a previously visited stretch of the
    * conversation resolves to.
    */
-  const applyScrubWindow = useCallback((sessionId: string, cached: ScrubWindowPage): void => {
+  const applyScrubWindow = stable((sessionId: string, cached: ScrubWindowPage): void => {
     const slot = getSlot(sessionId);
     void enqueueHistoryMutation(slot, async () => {
       const anchor = cached.messages.findIndex((message) => windowIdOf(message) === cached.id);
@@ -2131,7 +2131,7 @@ function liveThoughtRowToExtend(
    * `after: 0`. The anchor id — not an offset — is what keeps the extension
    * flush with the existing window when `total` moved underneath it.
    */
-  const loadBefore = useCallback(async (
+  const loadBefore = stable(async (
     sessionId: string,
     opts: { limit?: number } = {},
   ) => {
@@ -2171,7 +2171,7 @@ function liveThoughtRowToExtend(
    * re-attaches and the buffered realtime rows fold back into the rendered list,
    * deduped against the window by id.
    */
-  const loadAfter = useCallback(async (
+  const loadAfter = stable(async (
     sessionId: string,
     opts: { limit?: number } = {},
   ) => {
@@ -2209,7 +2209,7 @@ function liveThoughtRowToExtend(
    * buffer back into the rendered list. The explicit "take me to the end" move,
    * as opposed to {@link loadAfter}, which walks there one page at a time.
    */
-  const jumpToLatest = useCallback(async (sessionId: string) => {
+  const jumpToLatest = stable(async (sessionId: string) => {
     const slot = getSlot(sessionId);
     return enqueueHistoryMutation(slot, async () => {
       try {
@@ -2273,7 +2273,7 @@ function liveThoughtRowToExtend(
    * drawer's retry; `fetchOutline` is the compatibility alias the on-demand search
    * resolution calls (it reads unless a fresh ready answer is already held).
    */
-  const ensureOutline = useCallback((sessionId: string, options?: EnsureOutlineOptions): Promise<SessionTurnOutline | null> => {
+  const ensureOutline = stable((sessionId: string, options?: EnsureOutlineOptions): Promise<SessionTurnOutline | null> => {
     const slot = getSlot(sessionId);
     return ensureSessionOutline({
       state: slot.outlineState,
@@ -2287,12 +2287,12 @@ function liveThoughtRowToExtend(
   }, [getSlot, notify]);
 
   /** Compatibility alias: read on demand, honouring the freshness window. */
-  const fetchOutline = useCallback((sessionId: string): Promise<SessionTurnOutline | null> => {
+  const fetchOutline = stable((sessionId: string): Promise<SessionTurnOutline | null> => {
     return ensureOutline(sessionId);
   }, [ensureOutline]);
 
 
-  return useMemo(() => ({
+  return memo(() => ({
     fetchFromServer,
     fetchMore,
     appendRealtime,

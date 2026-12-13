@@ -62,7 +62,6 @@ export type {
 
 export { CodexHostDriver } from './codex-host-driver.provider.js';
 
-export { CodexHostConnectionRegistry } from './codex-host-connection-registry.js';
 export type { CodexHostConnectionRegistryDeps } from './codex-host-connection-registry.js';
 
 export { CodexHostSessionRegistry } from './codex-host-session-registry.js';
