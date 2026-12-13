@@ -2,7 +2,7 @@
 id: gap-architecture-i18n-single-source-generation
 title: Architecture i18n 单一源 + 生成：12 locale 由 catalog/生成脚本产出，保留 unresolvedFiles
   / source.unresolved 旧译文，供 budget 审计 AC2/AC4 复验
-status: ready
+status: done
 labels:
   - gap
 parent: null
