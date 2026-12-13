@@ -32,11 +32,11 @@ goal_ac: AC-474
 
 ## AC
 
-- [ ] `chat.send` 对讨论 app id 返回已接受而非 `SESSION_NOT_FOUND`，且 dispatch 使用 `startOrResume` 返回的 launch；`npx tsx --tsconfig server/tsconfig.json --test server/modules/discussions/tests/discussions-send-path.test.ts` exit 0。
-- [ ] 同一讨论连续两轮都调用 `startOrResume`，且每轮 launch 都由记录重建并含 `applyDiscussionReadOnlyPolicy` 的允许/拒绝表（断言第二次不是复用第一次结果）。
-- [ ] 拒绝臂：执行器尝试 workspace-write 或执行型工具时被服务端以稳定错误码拒绝，且测试目录前后 SHA/字节一致；UI 禁用态或 mock 拒绝不计。
-- [ ] 负控：未知 id ⇒ `SESSION_NOT_FOUND`；非来源会话所有者 ⇒ `FORBIDDEN`；移除只读策略注入时拒绝臂测试必须红。
-- [ ] `npm run typecheck` exit 0；讨论 app id 与 fork provider id 的边界仍有测试覆盖，fork 不出现在普通会话列表。
+- [x] `chat.send` 对讨论 app id 返回已接受而非 `SESSION_NOT_FOUND`，且 dispatch 使用 `startOrResume` 返回的 launch；`npx tsx --tsconfig server/tsconfig.json --test server/modules/discussions/tests/discussions-send-path.test.ts` exit 0。
+- [x] 同一讨论连续两轮都调用 `startOrResume`，且每轮 launch 都由记录重建并含 `applyDiscussionReadOnlyPolicy` 的允许/拒绝表（断言第二次不是复用第一次结果）。
+- [x] 拒绝臂：执行器尝试 workspace-write 或执行型工具时被服务端以稳定错误码拒绝，且测试目录前后 SHA/字节一致；UI 禁用态或 mock 拒绝不计。
+- [x] 负控：未知 id ⇒ `SESSION_NOT_FOUND`；非来源会话所有者 ⇒ `FORBIDDEN`；移除只读策略注入时拒绝臂测试必须红。
+- [x] `npm run typecheck` exit 0；讨论 app id 与 fork provider id 的边界仍有测试覆盖，fork 不出现在普通会话列表。
 
 ## DoD
 
@@ -45,12 +45,31 @@ goal_ac: AC-474
 - 路由身份仍是讨论 app id；fork provider id 不出现在普通会话列表或导航目标里。
 - 新测试文件被 scoped gate 选中，`npm run typecheck` 绿，任务自身 Touches 包含测试与任务文件。
 
+## Evidence
+
+- AC1/AC2：`npx tsx --tsconfig server/tsconfig.json --test server/modules/discussions/tests/discussions-send-path.test.ts` → tests 3 / pass 3 / fail 0。正臂读数为 `accepted=true`，dispatch 的 `options.sessionId` 是 fork provider id、`permissionMode='default'`、`discussionReadOnly=true`，`toolsSettings.allowedTools=['Read','Glob','Grep']`；`chatRunRegistry.getRun(appId)` 存在而 `getRun(forkId)` 为 undefined；`sessionsDb.getAllSessions()` 不含 fork id。第二轮 `startOrResumeCalls=2`，两轮 `toolsSettings` 深度相等但对象不同（不是复用第一次结果）。
+- AC3：受控执行器在真实 dispatch 注入的 `discussionToolGate` 上请求 `Write/Edit/Bash/task_write`，全部得到 `{behavior:'deny', code:'DISCUSSION_TOOL_DENIED'}`，`Read/Glob/Grep` allow；`executed=[]`，fixture 工作区摘要前后同为 `e3b0c442…b855`（空目录 SHA256）。
+- AC4：未知 id → `SESSION_NOT_FOUND`；注入的访问项对非来源会话所有者返回 false 时 → `FORBIDDEN` 且 `startOrResume` 增量 0、无 run 注册。负控实测：临时移除 `toolsSettings/discussionReadOnly/discussionToolGate` 注入后，同一测试文件 3 例中 2 例转红（`policy injection removed -> executed=["Write","Edit","Bash","mcp__plugin_quay_quay__task_write"]`，摘要由空目录变为 `c97ce940…`）；恢复注入后 3/3 绿。另有 ws 传输层判据 `server/modules/websocket/tests/chat-discussion-send.test.ts` → tests 1 / pass 1，`chat.send` 帧未被回 `protocol_error`，帧内 sessionId 恒为 app id。
+- 相关既有判据复跑：`discussions-routes` / `discussions-readonly-anchor` / `chat-control-send` / `chat-control-wiring` / `chat-control-access` 共 28 例全绿；`architecture-ratchet` 9/9、`server-import-cycle-budget` 16/16、`cloudpit-goal-exit-gate` 3/3、`quay-test-script` AC7 覆盖 553/613 全绿。
+- AC5：`npm run typecheck`（三份 tsconfig）exit 0；`oxlint` 对本轮改动文件无 error（仅既有 importx warning）。
+
+## ADR-007 暗轴记录
+
+该轴仍暗,理由:本轮只在既有 `services/dispatch/` 目录内新增一个发送适配文件，并复用既有 `shared/ports/discussion-session.port.ts` 缝，未新增/拆分包或目录；新增行以 chat-control 与 chat-run-dispatch 的注释等量删行抵消（lineBudget total 未上升），L_D/L_G 无新读数。
+
 ## Touches
 
 - server/modules/websocket/services/dispatch/chat-control.service.ts
 - server/modules/websocket/services/dispatch/chat-run-dispatch.service.ts
+- server/modules/websocket/services/dispatch/chat-discussion-send.service.ts (new)
 - server/modules/websocket/services/dispatch/chat-websocket.service.ts
 - server/modules/discussions/discussion-lane.service.ts
+- server/modules/discussions/discussion.routes.ts
+- server/modules/discussions/index.ts
 - server/modules/discussions/tests/discussions-send-path.test.ts (new)
 - server/modules/websocket/tests/chat-discussion-send.test.ts (new)
+- server/modules/websocket/index.ts
+- server/shared/ports/discussion-session.port.ts
+- server/http-routes-wiring.ts
+- scripts/suite-duration-baseline.tsv
 - tasks/gap-discussion-lane-send-path-wiring.md
