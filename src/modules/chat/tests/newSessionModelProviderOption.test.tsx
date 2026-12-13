@@ -413,7 +413,7 @@ test('the new-session picker names the fallback source/count and refreshes on op
     'the cold row is named as a fallback with its row count',
   );
   const entry = view.getByTestId('model-catalog-awaiting-session');
-  assert.match(entry.textContent ?? '', /waiting for the session/i);
+  assert.match(entry.textContent ?? '', /not loaded yet/i);
   assert.match(entry.textContent ?? '', /refresh/i);
   fireEvent.click(entry);
   assert.equal(onRefreshCatalog.mock.calls.length, 2, 'the entry runs the same refresh');

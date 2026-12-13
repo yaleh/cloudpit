@@ -274,7 +274,7 @@ function ComposerModelMenu({
                   <RefreshCw className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>
                     {t('composer.catalogAwaitingSession', {
-                      defaultValue: 'Model list waiting for the session',
+                      defaultValue: 'Model list not loaded yet',
                     })}
                     {' · '}
                     <span className="font-medium text-foreground">
