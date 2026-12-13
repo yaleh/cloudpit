@@ -63,24 +63,29 @@ The code must preserve the distinction between application discussion IDs and pr
 
 ## Touches
 
-- src/modules/discussions/DiscussionLaneHost.tsx
-- src/modules/discussions/hooks/useDiscussionLanes.ts
-- src/modules/sidebar/SidebarDiscussionCollection.tsx
+- src/modules/discussions/DiscussionLaneHost.tsx (new)
+- src/modules/discussions/hooks/useDiscussionLanes.ts (new)
+- src/modules/sidebar/SidebarDiscussionCollection.tsx (new)
 - src/modules/chat/transcript/MessageComponent.tsx
-- server/modules/discussions/discussion.routes.ts
-- server/modules/discussions/discussion-lane.service.ts
-- server/modules/discussions/discussion-sidebar.ts
-- server/modules/discussions/tests/discussions-routes.test.ts
-- server/modules/discussions/tests/discussions-readonly-anchor.test.ts
-- server/modules/discussions/tests/discussions-sidebar.test.ts
-- scripts/verify-discussion-lane-acceptance.mjs
-- scripts/verify-discussion-lane-acceptance.test.mjs
-- scripts/ui-scenarios/discussion-lane-session-route.json
-- docs/evidence/discussion-lane-candidate.md
-- docs/evidence/discussion-lane-candidate.json
-- docs/evidence/discussion-lane-acceptance-handoff.md
-- tmp/discussion-lane-mcp-acceptance/ (MCP screenshots and structured readings)
+- server/modules/discussions/discussion.routes.ts (new)
+- server/modules/discussions/discussion-lane.service.ts (new)
+- server/modules/discussions/discussion-sidebar.ts (new)
+- server/modules/discussions/tests/discussions-routes.test.ts (new)
+- server/modules/discussions/tests/discussions-readonly-anchor.test.ts (new)
+- server/modules/discussions/tests/discussions-sidebar.test.ts (new)
+- scripts/verify-discussion-lane-acceptance.mjs (new)
+- scripts/verify-discussion-lane-acceptance.test.mjs (new)
+- scripts/ui-scenarios/discussion-lane-session-route.json (new)
+- docs/evidence/discussion-lane-candidate.md (new)
+- docs/evidence/discussion-lane-candidate.json (new)
+- docs/evidence/discussion-lane-acceptance-handoff.md (new)
+- tmp/discussion-lane-mcp-acceptance/fixture-mainline.png
+- tmp/discussion-lane-mcp-acceptance/discussion-entry.png
+- tmp/discussion-lane-mcp-acceptance/sidebar-provider-route.png
+- tmp/discussion-lane-mcp-acceptance/direct-app-id-load.png
 - tasks/gap-discussion-lane-human-acceptance-record.md
+
+Touches note: the `(new)` entries are present on goal/GOAL-057 and the task worktree but absent from this task-store checkout, so they are tagged `(new)` for the promotion resolve check; this task does not create them.
 
 ## Evidence
 
