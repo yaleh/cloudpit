@@ -650,7 +650,13 @@ test('agy never reads a conversations/<id>.db; every .db path names the summarie
   const files = await collectTypeScriptFiles(agyRoot);
   assert.ok(files.length > 0);
 
+  // The history-edit storage transaction is the separately owned private-store
+  // writer (gap-agy-direct-edit-storage-transaction): it must open the
+  // conversation database to truncate it, so it sits explicitly outside this
+  // read-facet invariant. Every read-path module still must not name it.
+  const writeOwnerFile = /^agy-session-history-edit\./;
   for (const file of files) {
+    if (writeOwnerFile.test(path.basename(file))) continue;
     const source = await readFile(file, 'utf8');
     assert.ok(
       !/conversations\/[^'"]*\.db/.test(source),
