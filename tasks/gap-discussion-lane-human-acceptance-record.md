@@ -130,3 +130,11 @@ Screenshots/readings: tmp/discussion-lane-mcp-acceptance/{fixture-mainline,discu
 3. AC-478 人工通过：用户本人实际使用 http://127.0.0.1:30723 上的候选（0357a7484…）并明确通过后，才能写 docs/evidence/discussion-lane-human-acceptance.json；执行者未预填、未代写。
 
 技术上三条路由身份失败已修复并有 Playwright 真实 Chromium 读数，但需 MCP 通道复验与 AC6 的真实 provider 复测；未通过前任务保持未完成。
+
+## Blocker
+
+**2026-12-13T14:54:58.384Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：AC 未全勾（checked 6/8，剩余未勾 2）——续做只需验证并勾选 AC
+- run_id：wk-prod-anchor
+- session_id：0d3f1fd5-5a0a-413a-a1ef-7dd0241b0eda
