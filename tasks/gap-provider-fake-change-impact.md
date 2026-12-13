@@ -64,6 +64,9 @@ extra:
 - src/shared/constants.ts (only if a descriptor row is required; keep one row)
 - server/modules/providers/provider.registry.ts (only if a registry row is required)
 - server/shared/tests/architecture-ratchet.baseline.json (only if the ratchet baseline must move; prefer zero)
+- server/shared/tests/cloudpit-goal-exit-gate.test.ts (recorded-change: add modules/providers/list/fake to GATE_DIRECTORY_PIN)
+- server/shared/tests/cloudpit-goal-exit-gate.baseline.json (recorded-change: add modules/providers/list/fake to moduleDirectories in the same reviewed change)
+- scripts/suite-duration-baseline.tsv (append the new server test file's dispatch row; baseline coverage must stay >= 90%)
 - tasks/gap-provider-fake-change-impact.md
 
 ## Completion Record
@@ -108,30 +111,34 @@ $ echo ${PIPESTATUS[0]}
 
 ### (d) 矩阵行与 owner-out 完整清单
 
-矩阵口径：**Work** = 本任务实际改动的源码文件（排除 `tasks/<id>.md` 记账文件，单列）；**owner** = `server/modules/providers/list/fake/`；与 Touches 之外的交集不计入归属（本任务该交集为 0）。
+矩阵口径：**Work** = 本任务实际改动的源码/数据文件（排除 `tasks/<id>.md` 记账文件，单列）；**owner** = `server/modules/providers/list/fake/`；与 Touches 之外的交集不计入归属（本任务该交集为 0）。
 
 | 矩阵项 | 读数 |
 | --- | --- |
-| Touches 声明 | 7 行（3 个 new 包/文件 + registry + 2 个条件行 + task 文件） |
-| Actual∩Touches | 6/6 个源码文件 |
-| Work | 6 个源码文件 |
+| Touches 声明 | 10 行（3 个 new 包/文件 + registry + 2 个条件行 + 3 个 recorded-change/数据文件 + task 文件） |
+| Actual∩Touches | 9/9 个源码/数据文件 |
+| Work | 9 |
 | owner-in | 3（`fake.fixtures.ts` / `fake.provider.ts` / `index.ts`） |
-| owner-out | **3** |
+| owner-out | **6** |
 | 测试钉 | 2 |
+| 架构/派发数据引脚 | 2 |
 | i18n | 0 |
 | 新增 shared settings/UI 条件 | 0 |
-| owner-out / Work | 3/6 = 50.0% |
-| 剔除测试钉（4 / 1） | 25.0% |
+| owner-out / Work | 6/9 = 66.7% |
+| 剔除测试钉（7 / 4） | 57.1% |
 
-owner-out 完整清单（3，≤ 10，逐项标注接缝）：
+owner-out 完整清单（6，≤ 10，逐项标注接缝）：
 
 1. `server/modules/providers/tests/fake-provider.contract.test.ts` —— **测试钉**（参数化 contract test，AC4 的 fixture 覆盖入口）。
 2. `server/modules/providers/tests/fixtures/fake-provider/index.ts` —— **test fixture / 唯一注册点**（`installFakeProviderFixture`）。
 3. `server/modules/providers/provider.registry.ts` —— **registry 接缝**（generic `registerTestProvider`；非 provider-id 分支）。
+4. `server/shared/tests/cloudpit-goal-exit-gate.test.ts` —— **架构记录变更引脚**（`GATE_DIRECTORY_PIN` 增加 `modules/providers/list/fake`，与 JSON 同批）。
+5. `server/shared/tests/cloudpit-goal-exit-gate.baseline.json` —— **架构记录变更基线**（`moduleDirectories` 增加同一目录，与 source pin 同批）。
+6. `scripts/suite-duration-baseline.tsv` —— **suite 派发数据引脚**（新 server 测试文件的 dispatch row，保持 AC7 覆盖率 ≥ 90%）。
 
-记账文件 `tasks/gap-provider-fake-change-impact.md` 单独列出；若把它也计入 Work，则 Work=7、owner-out=4，仍远低于 10。
+记账文件 `tasks/gap-provider-fake-change-impact.md` 单独列出；若把它也计入 Work，则 Work=10、owner-out=7，仍远低于 10。
 
-历史对比：119 Work / 116 owner-out（97.5%）、剔除测试钉 93/96（96.9%）；本任务 6 / 3（50.0%）、剔除测试钉 4 / 1（25.0%）。**owner-out=3 ≤ 10，AC6 可勾选。**
+历史对比：119 Work / 116 owner-out（97.5%）、剔除测试钉 93/96（96.9%）；本任务 9 / 6（66.7%）、剔除测试钉 7 / 4（57.1%）。**owner-out=6 ≤ 10，AC6 可勾选。**
 
 ### (e) 非 test 环境 fake 不可见
 
@@ -145,10 +152,13 @@ IDS=agy,claude,codebuddy,codex,cursor,dsh,opencode
 ### (f) 退出码与相关回归
 
 - `npm run typecheck`（frontend + server + scripts 三配置）→ **exit 0**（merge develop 后复跑仍 0）。
-- `anti-drift-touches-check.js --task gap-provider-fake-change-impact --worktree <wt> --merge-target develop` → `ANTI-DRIFT OK: ... 6 actual file(s), all within declared Touches (7 glob(s))`，**exit 0**。
+- `anti-drift-touches-check.js --task gap-provider-fake-change-impact --worktree <wt> --merge-target develop` → `ANTI-DRIFT OK: ... all within declared Touches`，**exit 0**（新增 3 个 recorded-change/数据文件已写入 `## Touches`）。
 - `worker-driver --verify-run` → `classification="not-evaluated"`, `reason="no-scoped-command-declared"`（任务未声明 scoped 命令；fan-in 直接全量 suite）。
+- **recorded-change 修复（2026-12-13，前一轮 exited-not-landed 的两个 suite 红）**：
+  - `server/shared/tests/cloudpit-goal-exit-gate.test.ts` → **3 pass / 0 fail，exit 0**。`GATE_DIRECTORY_PIN` 与 `cloudpit-goal-exit-gate.baseline.json.moduleDirectories` 同批加入 `modules/providers/list/fake`；读数 `directory arm: measured=128 frozen=129 ... missing=["modules/database/repositories"]`、`directory pin: pin=129 baselineOutsidePin=[]`、`utils arm: measured=116 frozen=116`。
+  - `server/shared/tests/quay-test-script.test.ts` → **20 pass / 0 fail，exit 0**。新 server 测试文件补进 `scripts/suite-duration-baseline.tsv`（追加 row，注释记录 `__PERFILE__ duration_ms=1552`），AC7 覆盖率恢复 ≥ 90%（537/597 → 538/597，阈值 537.3）。
 - 相关回归（均 exit 0）：`provider-capability-truth-drift` + `provider-shell-facet` + `provider-capabilities-cancel-queued` = 15 pass / 0 fail；`provider-models.service` = 34 / 0；`architecture-ratchet` = 6 / 0；`server-import-cycle-budget` = 16 / 0（含新目录 leaf 规则：`server/modules/providers/list/fake` 只向 `shared/**` 出边）；`providers-websocket-cycle` = 1 / 0。
-- `git merge --no-edit develop` → 无冲突（仅带入两条 task 文件改动），merge 后复跑 contract / typecheck / ratchet / cycle-budget 全绿。
+- `git merge --no-edit develop` → 无冲突（仅带入 task 文件改动），merge 后复跑 contract / typecheck / ratchet / cycle-budget / 两个 suite 引脚测试全绿。
 
 ## ADR-007 dark axis
 
@@ -161,3 +171,4 @@ IDS=agy,claude,codebuddy,codex,cursor,dsh,opencode
 - 未落地原因：step=suite: not ok - server/shared/tests/cloudpit-goal-exit-gate.test.ts:   AssertionError [ERR_ASSERTION]: a directory outside the frozen baseline is a NEW module directory: modules/providers/list/fake. This is a recorded-change ratchet: add it to cloudpit-goal-exit-gate.baseline.json.moduleDirectories AND to GATE_DIRECTORY_PIN in the same reviewed change. [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/quay-test-script.test.ts,server/shared/tests/cloudpit-goal-exit-gate.test.ts,server/shared/tests/quay-test-script.test.ts,server/shared/tests/cloudpit-goal-exit-gate.test.ts changed=-]
 - run_id：wk-prod-anchor
 - session_id：fe850425-abcc-4407-b488-8f26513e9e06
+- **已解决（2026-12-13 续做轮）**：两红均按 recorded-change 契约修复并单文件复跑绿：gate pin+baseline 同批登记 `modules/providers/list/fake`；新测试文件补进 duration baseline。详见完成记录 (f)。
