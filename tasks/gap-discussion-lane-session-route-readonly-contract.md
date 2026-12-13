@@ -1,7 +1,7 @@
 ---
 id: gap-discussion-lane-session-route-readonly-contract
 title: 讨论 lane 应用会话解析与工作区只读契约
-status: todo
+status: ready
 labels:
   - gap
 parent: null
