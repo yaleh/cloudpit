@@ -57,3 +57,5 @@ Archguard fresh server scope currently reports **4 duplicate groups**, all in pr
 
 ## Superseded
 2026-12-13：为解除 P0 `gap-architecture-ratchet-instrument-repair` 被未开工 P2 阻塞的问题，本任务的 `duplicateGroups` 维度已折叠进 `gap-architecture-ratchet-instrument-repair` 同批落地。本任务不再执行；其 AC 不勾选，基线字段与快照要求由 instrument repair 的 AC7 承接。
+
+口径更新：折叠后的 duplicateGroups 以 instrument repair AC7 为准；默认 6/50 口径当前为 server=0、src=0、shared=0（旧文中的 server=4 是拆分前读数）。
