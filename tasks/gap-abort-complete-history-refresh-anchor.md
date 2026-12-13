@@ -1,7 +1,7 @@
 ---
 id: gap-abort-complete-history-refresh-anchor
 title: abort 后的 complete 不刷新历史，乐观 user 行没有 transcriptAnchorId，编辑重发静默降级成 chat.send
-status: todo
+status: ready
 labels:
   - gap
   - defect
