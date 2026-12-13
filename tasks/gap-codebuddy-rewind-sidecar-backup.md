@@ -1,7 +1,7 @@
 ---
 id: gap-codebuddy-rewind-sidecar-backup
 title: CodeBuddy 截断前写侧车备份：被删尾部落到 .jsonl.bak（不被索引），sidecar 失败则不截断
-status: ready
+status: done
 labels:
   - gap
   - defect
