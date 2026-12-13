@@ -56,13 +56,22 @@ const {
   codebuddyPermissionToolCallId,
   codebuddyPermissionToolName,
 } = await import('@/modules/providers/list/codebuddy/acp/codebuddy-permission-bridge.js');
-const { createApprovalRequestsService } = await import(
-  '@/modules/providers/shared/base/approval-requests.service.js'
+const {
+  approvalRequests: sharedApprovalRequests,
+  createApprovalRequestsService,
+} = await import('@/modules/providers/shared/base/approval-requests.service.js');
+// The provider fan-out the shipped `chat.subscribe` handler reads through. It is
+// the REAL registry: Claude and Codex hand back the shared registry's own
+// `listPending`, while DSH reaches the same registry through a wrapper — the
+// shape that used to make one pending id appear twice in the subscribe ack.
+const { createProviderRuntimeService } = await import(
+  '@/modules/providers/services/provider-runtime.service.js'
 );
+const { providerRegistry } = await import('@/modules/providers/provider.registry.js');
 // The browser's own path: `chat.permission-response` through the real WebSocket
 // gateway. The always-allow arm decides through it rather than calling the
 // registry directly, so a scope dropped in that adapter reds the arm.
-const { handleChatConnection, connectedClients } = await import(
+const { handleChatConnection, connectedClients, chatRunRegistry } = await import(
   '@/modules/websocket/index.js'
 );
 
@@ -217,9 +226,20 @@ async function createRig(options: {
   approvalTimeoutMs?: number;
   autoAllowViewImage?: boolean;
   maxRecordedResolutions?: number;
+  /**
+   * Point the bridge at the process-wide approval registry instead of an
+   * isolated one. This is the production composition: the real provider facets
+   * the `chat.subscribe` fan-out reads (`claude`, `codex`, `dsh`) all reach
+   * THIS registry, which is what makes the duplicate-request regression
+   * reproducible end to end. Isolated arms leave it false so one arm cannot
+   * settle another.
+   */
+  useSharedApprovalRegistry?: boolean;
 } = {}): Promise<Rig> {
   const sandbox = await createFakeCodebuddySandbox({ authenticated: true });
-  const services = createApprovalRequestsService();
+  const services = options.useSharedApprovalRegistry
+    ? sharedApprovalRequests
+    : createApprovalRequestsService();
   const state = { connected: 1 };
   const written: string[] = [];
   const inbound: string[] = [];
@@ -961,4 +981,135 @@ test('(n) the retained decision window stops growing at its configured capacity'
   } finally {
     await rig.dispose();
   }
+});
+
+// ---------------------------
+//--------------- (o) SUBSCRIBE: ONE LIVE REQUEST, ONE ACK RECORD ------------
+/**
+ * A socket the real chat gateway can drive and whose outbound frames can be
+ * read. Structured like the gateway's own run-registry harness: an
+ * `EventEmitter` with the `ws` surface plus a recording `send`.
+ */
+function createGatewaySocket(): EventEmitter & {
+  readyState: number;
+  frames: Frame[];
+  send: (data: string) => void;
+} {
+  const socket = new EventEmitter() as EventEmitter & {
+    readyState: number;
+    frames: Frame[];
+    send: (data: string) => void;
+  };
+  socket.readyState = 1;
+  socket.frames = [];
+  socket.send = (data: string) => socket.frames.push(JSON.parse(data) as Frame);
+  return socket;
+}
+
+test('(o) chat.subscribe reports one live CodeBuddy request once across the shared registry fan-out', async () => {
+  // Premise: the registries the shipped fan-out reads really do share one
+  // reader for Claude and Codex, while DSH reaches the same registry through a
+  // wrapper (a different function object). Without this shape the regression
+  // this arm guards cannot occur.
+  const facets = providerRegistry.listProviders()
+    .map((provider) => provider.runtime.permissions?.listPending)
+    .filter((reader): reader is NonNullable<typeof reader> => typeof reader === 'function');
+  const claudeFacet = providerRegistry.resolveProvider('claude').runtime.permissions?.listPending;
+  const codexFacet = providerRegistry.resolveProvider('codex').runtime.permissions?.listPending;
+  const dshFacet = providerRegistry.resolveProvider('dsh').runtime.permissions?.listPending;
+  assert.equal(claudeFacet, codexFacet, 'Claude and Codex must read the same shared registry function');
+  assert.notEqual(dshFacet, claudeFacet, 'DSH must reach the registry through a wrapper');
+  assert.ok(facets.length >= 2);
+
+  // The shared registry IS the production composition: the CodeBuddy bridge
+  // arms it and the real provider facets read it. That is exactly what makes
+  // the same id arrive from two readers.
+  const rig = await createRig({ useSharedApprovalRegistry: true });
+  const socket = createGatewaySocket();
+  let run: Promise<unknown> | null = null;
+  let requestId: string | null = null;
+  try {
+    run = rig.driver.run(
+      appSessionId,
+      turn('Run exactly this bash command: echo FAKE_CODEBUDDY_TOOL_MARKER', rig.sandbox.dir),
+      rig.writer,
+      createContext(),
+    );
+    await waitFor(() => permissionFrame(rig.writer) !== null, 'the permission card');
+    requestId = permissionFrame(rig.writer)!.requestId as string;
+    assert.ok(requestId, 'the live request must carry an id');
+
+    handleChatConnection(
+      socket as never,
+      { user: { id: 7 } } as never,
+      {
+        // The real dispatcher: its fan-out is the code under test.
+        runtime: createProviderRuntimeService(),
+        sessionHostManager: { attachViewer: () => {} } as never,
+      },
+    );
+    const handleMessage = socket.listeners('message')[0] as (raw: string) => Promise<void>;
+    await handleMessage(JSON.stringify({ type: 'chat.subscribe', sessions: [{ sessionId: appSessionId }] }));
+
+    const ack = socket.frames.find((frame) => frame.kind === 'chat_subscribed');
+    assert.ok(ack, 'chat.subscribe must be acknowledged');
+    const pending = (ack.pendingPermissions ?? []) as Array<{ requestId?: string }>;
+    assert.deepEqual(
+      pending.map((request) => request.requestId),
+      [requestId],
+      'one pending id must be reported once, not once per provider that read the shared registry',
+    );
+
+    // A duplicated card is what submitted the same id twice. The server must
+    // settle the id once and leave nothing pending.
+    await handleMessage(JSON.stringify({ type: 'chat.permission-response', requestId, allow: true }));
+    await handleMessage(JSON.stringify({ type: 'chat.permission-response', requestId, allow: true }));
+    await run;
+
+    assert.deepEqual(rig.services.getPendingApprovalsForSession(appSessionId), [], 'no pending request may survive the submit');
+    assert.equal(
+      rig.driver.permissions.resolvedFor(appSessionId).filter((entry) => entry.requestId === requestId).length,
+      1,
+      'the request must be settled exactly once',
+    );
+    assert.equal(
+      rig.driver.permissions.approvalDigestFor(appSessionId).decided,
+      1,
+      'a duplicate submission must not be counted as a second decision',
+    );
+  } finally {
+    // A failed assertion must not leave the turn parked: settle it, then wait
+    // for the run so `dispose` cannot race an in-flight host read.
+    if (requestId) {
+      rig.services.resolveToolApproval(requestId, { allow: false });
+    }
+    await run?.catch(() => undefined);
+    connectedClients.delete(socket as never);
+    chatRunRegistry.clearAll();
+    socket.emit('close');
+    await rig.dispose();
+  }
+});
+
+test('(p) the subscribe fan-out keeps the first record of a repeated id and preserves order', () => {
+  const first = { requestId: 'shared-request', toolName: 'FirstTool', input: { question: 'Which?' } };
+  const second = { requestId: 'second-request', toolName: 'SecondTool', input: { command: 'pwd' } };
+  // Same id, different fields: a wrapper reader's copy must not replace the
+  // record the direct reader already contributed, nor move it.
+  const repeated = { requestId: 'shared-request', toolName: 'WrapperTool', input: { command: 'echo' } };
+  const directReader = () => [first, second];
+  const wrapperReader = () => [repeated];
+  const service = createProviderRuntimeService({
+    listProviders: () => [
+      { id: 'claude', runtime: { permissions: { resolve() {}, listPending: directReader } } },
+      { id: 'codex', runtime: { permissions: { resolve() {}, listPending: directReader } } },
+      { id: 'dsh', runtime: { permissions: { resolve() {}, listPending: wrapperReader } } },
+    ],
+  } as never);
+
+  assert.deepEqual(
+    service.getPendingApprovalsForSession('session-1'),
+    [first, second],
+    'the first record of a repeated id wins and the distinct ids keep their original positions',
+  );
 });

@@ -1207,12 +1207,28 @@ export function createProviderRuntimeService(
       // Claude and Codex expose the same shared approval registry. Read each
       // source once so subscribe acknowledgements cannot duplicate its prompts.
       const readers = new Set<NonNullable<IProvider['runtime']['permissions']>['listPending']>();
-      return dependencies.listProviders().flatMap(({ runtime }) => {
+      // A provider may reach the same registry through a WRAPPER rather than the
+      // registry's own function object (DSH does), so the function-reference
+      // guard above cannot see that second read. Deduplicate by the request id
+      // the client settles on, keeping the FIRST record and its position: two
+      // subscriptions must not render two cards for one question, while two
+      // requests that merely share a question/options still each have an id.
+      const seenRequestIds = new Set<string>();
+      const pending: unknown[] = [];
+      for (const { runtime } of dependencies.listProviders()) {
         const permissions = runtime.permissions;
-        if (!permissions || readers.has(permissions.listPending)) return [];
+        if (!permissions || readers.has(permissions.listPending)) continue;
         readers.add(permissions.listPending);
-        return permissions.listPending(sessionId);
-      });
+        for (const request of permissions.listPending(sessionId)) {
+          const requestId = (request as { requestId?: unknown } | null)?.requestId;
+          if (typeof requestId === 'string') {
+            if (seenRequestIds.has(requestId)) continue;
+            seenRequestIds.add(requestId);
+          }
+          pending.push(request);
+        }
+      }
+      return pending;
     },
 
     /**
