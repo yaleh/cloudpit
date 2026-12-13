@@ -1,5 +1,6 @@
 import type { AnyRecord } from '@/shared/types.js';
 import { isRecord } from '@/shared/utils.js';
+import { readPermissionToolName } from '@/modules/providers/shared/permission-tool-names.js';
 
 /**
  * The DSH ACP permission wire mapping (M2b).
@@ -139,17 +140,12 @@ function readToolCall(request: DshAcpPermissionRequest): AnyRecord {
  * The `permission_request` frame's `toolName` for one request.
  *
  * The measured request names only `toolCallId`; `name`/`title`/`kind` are the
- * honest fallbacks a future build may add.
+ * honest fallbacks a future build may add. The reading is shared
+ * (`shared/permission-tool-names.ts`); DSH's only difference is the placeholder
+ * used when nothing is named.
  */
 export function dshPermissionToolName(request: DshAcpPermissionRequest): string {
-  const toolCall = readToolCall(request);
-  for (const key of ['name', 'title', 'kind'] as const) {
-    const value = toolCall[key];
-    if (typeof value === 'string' && value.trim()) {
-      return value.trim();
-    }
-  }
-  return 'dsh_tool';
+  return readPermissionToolName(request, 'dsh_tool');
 }
 
 /** The tool call id a criterion pairs the permission with the transcript rows. */

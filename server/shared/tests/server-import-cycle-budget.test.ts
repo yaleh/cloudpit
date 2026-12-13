@@ -490,6 +490,16 @@ const MANIFEST_PIN: readonly string[] = [
   'modules/providers/services/claude-activity',
   'modules/providers/services/runtime',
   'modules/providers/services/sessions',
+  // THIRTY-SECOND RECORDED CHANGE (2026-12-13, gap-provider-shared-normalization-seam):
+  // the 4-clone provider normalization seam was extracted into three files at the
+  // shared-package root (MCP config reading/normalization, ACP current-mode
+  // parsing, permission tool naming). The directory previously held only
+  // subpackages, so registering it adds one node. It imports node builtins and
+  // server/shared/** only, and its inbound edges are the five provider adapters
+  // that previously copied the bodies — the mandated shape of the extraction,
+  // not a stray. It sits in no SCC: `sccs=[]` and every cycle group are
+  // untouched. `directoryManifest`/`nodeCount` rise 128 -> 129.
+  'modules/providers/shared',
   'modules/providers/shared/base',
   'modules/providers/shared/mcp',
   'modules/providers/shared/skills',
