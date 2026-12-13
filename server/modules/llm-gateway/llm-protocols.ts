@@ -199,7 +199,7 @@ const TRUNCATING_STOP_REASONS: readonly string[] = ['max_tokens', 'length'];
  * `length` for OpenAI), so the table is shared and the strategies call it rather than each
  * carrying its own comparison. Any other reason — including null — is a finished answer.
  */
-export function isTruncatingStopReason(stopReason: string | null): boolean {
+function isTruncatingStopReason(stopReason: string | null): boolean {
   return stopReason !== null && TRUNCATING_STOP_REASONS.includes(stopReason);
 }
 

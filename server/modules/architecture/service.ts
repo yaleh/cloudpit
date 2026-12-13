@@ -97,7 +97,7 @@ const ARCHIVE_FILENAME = 'arch.json';
  * generation knob (part of the content-addressed key), so a caller can raise it
  * without touching the cache by accident.
  */
-export const DEFAULT_MAX_MEMBERS = 20;
+const DEFAULT_MAX_MEMBERS = 20;
 
 /**
  * Default node budget for the ENTITY graph. It is deliberately LOOSE: the

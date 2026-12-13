@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS user_notification_preferences (
 );
 `;
 
-export const USER_NOTICE_DISMISSALS_TABLE_SCHEMA_SQL = `
+const USER_NOTICE_DISMISSALS_TABLE_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS user_notice_dismissals (
     user_id INTEGER NOT NULL,
     notice_id TEXT NOT NULL,

@@ -183,7 +183,7 @@ export type VoiceDataLabelInput = {
 };
 
 /** The answer to a clear: how many record documents were removed. */
-export type VoiceDataClearResult = { deleted: number };
+type VoiceDataClearResult = { deleted: number };
 
 /**
  * The store the service holds.
