@@ -45,18 +45,18 @@ extra:
 
 ## AC
 
-- [ ] `/api/projects` 返回 `ephemeralKind` 与 `dirMissing`；`server/modules/projects/tests/project-maintenance.service.test.ts` 通过，断言 `/tmp`、`/var/tmp`、`.baseline-*`、`/data/.../worktrees`、真实项目的分类结果。
-- [ ] `hidden_by_user` 不被 `projectsDb.createProjectPath` 重置；`server/modules/database/tests/projects-ignore-flag.integration.test.ts` 通过：先 hide，再模拟一次会话 upsert/sync，项目仍不出现在 active 列表。
-- [ ] preview 接口按 project_path 去重并返回项目/会话/文件/字节数与 skipped；`server/modules/projects/tests/project-maintenance.routes.test.ts` 通过。
-- [ ] Hide job 只写隐藏标志、不删转写；Delete job 删除 `jsonl_path` 与 superseded 转写；同一 route test 覆盖隐藏与删除两条臂，且 starred/running 默认跳过。
-- [ ] 会话批量动作支持 selection token（当前 facet 全量）与显式 id 列表；running/resident 会话默认跳过；`server/modules/providers/tests/bulk-session-maintenance.test.ts` 通过。
-- [ ] Sidebar Projects 渲染默认折叠的 Temporary 分组并显示 `N · M missing on disk`；`src/modules/sidebar/tests/temporaryProjectsGroup.test.tsx` 通过。
-- [ ] 扫帚入口打开 Cleanup Center，未 preview 不出现可执行的永久删除；`src/modules/sidebar/tests/cleanupCenter.test.tsx` 通过。
-- [ ] Conversations facet（Untitled / Temporary / Older than 30d / provider / project）与“全选当前筛选结果”可用；`src/modules/sidebar/tests/recentConversationsBulk.test.tsx` 通过。
-- [ ] sync 排除臂：构造 `/tmp` 与 `/var/tmp` 转写，默认配置下 `synchronizeSessions()` 不创建 session/project 行；关闭配置后可以索引；`server/modules/providers/tests/session-synchronizer-exclusions.test.ts` 通过。
-- [ ] 本仓库 provider-spawning 入口的隔离 env preflight 判据通过：临时项目运行时 `HOME`、`CODEX_HOME`、`CLAUDE_CONFIG_DIR` 不指向真实用户主目录。
-- [ ] `npm run typecheck` exit 0；上述定向测试全绿；`server/shared/tests/architecture-ratchet.test.ts` 与 `server/shared/tests/server-import-cycle-budget.test.ts` 全绿；新增测试文件已登记 `scripts/suite-duration-baseline.tsv`；基线文件若有增长必须在同一提交以 RECORDED CHANGE 记录。
-- [ ] 浏览器验收到位：隔离实例中执行 Hide 后刷新页面并触发一次 sync，Temporary 计数不回升；执行 Delete 的小样本转写文件确实从磁盘消失。
+- [x] `/api/projects` 返回 `ephemeralKind` 与 `dirMissing`；`server/modules/projects/tests/project-maintenance.service.test.ts` 通过，断言 `/tmp`、`/var/tmp`、`.baseline-*`、`/data/.../worktrees`、真实项目的分类结果。
+- [x] `hidden_by_user` 不被 `projectsDb.createProjectPath` 重置；`server/modules/database/tests/projects-ignore-flag.integration.test.ts` 通过：先 hide，再模拟一次会话 upsert/sync，项目仍不出现在 active 列表。
+- [x] preview 接口按 project_path 去重并返回项目/会话/文件/字节数与 skipped；`server/modules/projects/tests/project-maintenance.routes.test.ts` 通过。
+- [x] Hide job 只写隐藏标志、不删转写；Delete job 删除 `jsonl_path` 与 superseded 转写；同一 route test 覆盖隐藏与删除两条臂，且 starred/running 默认跳过。
+- [x] 会话批量动作支持 selection token（当前 facet 全量）与显式 id 列表；running/resident 会话默认跳过；`server/modules/providers/tests/bulk-session-maintenance.test.ts` 通过。
+- [x] Sidebar Projects 渲染默认折叠的 Temporary 分组并显示 `N · M missing on disk`；`src/modules/sidebar/tests/temporaryProjectsGroup.test.tsx` 通过。
+- [x] 扫帚入口打开 Cleanup Center，未 preview 不出现可执行的永久删除；`src/modules/sidebar/tests/cleanupCenter.test.tsx` 通过。
+- [x] Conversations facet（Untitled / Temporary / Older than 30d / provider / project）与“全选当前筛选结果”可用；`src/modules/sidebar/tests/recentConversationsBulk.test.tsx` 通过。
+- [x] sync 排除臂：构造 `/tmp` 与 `/var/tmp` 转写，默认配置下 `synchronizeSessions()` 不创建 session/project 行；关闭配置后可以索引；`server/modules/providers/tests/session-synchronizer-exclusions.test.ts` 通过。
+- [x] 本仓库 provider-spawning 入口的隔离 env preflight 判据通过：临时项目运行时 `HOME`、`CODEX_HOME`、`CLAUDE_CONFIG_DIR` 不指向真实用户主目录。
+- [x] `npm run typecheck` exit 0；上述定向测试全绿；`server/shared/tests/architecture-ratchet.test.ts` 与 `server/shared/tests/server-import-cycle-budget.test.ts` 全绿；新增测试文件已登记 `scripts/suite-duration-baseline.tsv`；基线文件若有增长必须在同一提交以 RECORDED CHANGE 记录。
+- [x] 浏览器验收到位：隔离实例中执行 Hide 后刷新页面并触发一次 sync，Temporary 计数不回升；执行 Delete 的小样本转写文件确实从磁盘消失。
 
 ## DoD
 
@@ -64,10 +64,38 @@ extra:
 
 配套 quay 任务的 id 与状态必须记录在 Evidence；同一批次未启动或未记录则本任务不算完成。若配套任务尚未落地，后来者必须能从 Evidence 直接看到剩余工作，而不是靠会话记忆。
 
+## Evidence
+
+**实现提交**：`d5c2fae0c`（功能）与 `c96dc5f9b`（sync 排除的作用域收窄 + ratchet 基线重录），worktree `/data/home/yale/work/claudecodeui-worktrees/gap-temporary-projects-cleanup-center`，分支 `task/gap-temporary-projects-cleanup-center`。
+
+**配套 quay 任务**：`gap-suite-child-provider-home-isolation`（workspace `/data/home/yale/work/quay`，status `ready`（promotion-driver 机械晋升；立案时 `todo`），shape `execution`；2026-12-13 20:36 立案，commit `c9d252c33`）。职责：full-suite-runner 在 per-run `/tmp/quay-run-<id>/home` 下设置 `HOME` / `CODEX_HOME` / `CLAUDE_CONFIG_DIR` / `XDG_*`，只读播种 provider 凭据，默认 `QUAY_SUITE_HOME_MODE=isolated`，`inherit` 为逃生舱。本条是它的 claudecodeui 侧消费者（清理交互 + sync 排除 + 目标仓测试 env 审计）。剩余工作以该任务 body 为准，不依赖会话记忆；本次误建的重复任务 `gap-quay-suite-provider-home-isolation` 已置 `superseded`。本条完成不代表配套任务完成（它仍为 `ready`，未落地）。
+
+**定向测试（2026-12-13，worktree 内 `npx tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test <files>`）**：9/9 通过 —— `project-maintenance.service.test.ts`（AC1/AC3 分类 + preview：`/tmp`→tmp、`/var/tmp`→var-tmp、`.baseline-*`→baseline-worktree、`/data/.../*-worktrees`→null、真实项目 null；preview 去重后 1 个项目、2 个转写、150 B、starred 记 skipped）、`projects-ignore-flag.integration.test.ts`（hide 后 upsert 仍 hidden；active 列表 0；recent feed 0 条；archived 复活不重置 hidden）、`project-maintenance.routes.test.ts`（preview 去重 + skipped；hide job 不改转写；delete job 删行 + `jsonl_path` + superseded；starred/running 跳过）、`bulk-session-maintenance.test.ts`（selection token 命中 3 条；archive 完成 1、跳过 2，原因 running/resident；显式 id delete 删行与两份转写）、`session-synchronizer-exclusions.test.ts`（默认不索引 `/tmp` 与 `/var/tmp`；`SESSION_INDEX_IGNORE_EPHEMERAL_PATHS=false` 后可索引）、`provider-env-isolation.test.ts`（preflight PASS + 反向控制红）。回归批次 126/126（claude/cursor/opencode/dsh 同步、orphan prune、watcher、upsert broadcast、coalescing）。
+
+**门读数**：`npm run typecheck` exit 0（root + server + scripts）。`architecture-ratchet.test.ts` 9/9 通过；baseline 以 RECORDED CHANGE（2026-12-13, gap-temporary-projects-cleanup-center）记录本次真实增长（migrations.ts 1430→1446、sessions.db.ts 1617→1757、provider.routes.ts 1296→1336、sessions.service.ts 1400→1540、`src/shared/api/clientCore.ts` 进入 census 818；lineBudget total 311609→312534，projects.db.ts 275 行进入 census）。`server-import-cycle-budget.test.ts` 16/16。`scripts/suite-duration-baseline.tsv` 追加 6 个新 server 测试行；`reseal-change-impact-pins.mjs --check` 报 rows=553 collected=613 covered=553 coverage=90.21%（floor 90%）。
+
+**浏览器 / DoD 读数（真实 Chromium headless，1400×900，隔离实例）**：实例由 `scripts/isolated-instance.sh start` 用独立 state 目录启动（`SERVER_ENTRY=dist-server/server/index.js`，`DATABASE_PATH`/`HOME`/`CODEX_HOME`/`CLAUDE_CONFIG_DIR`/`XDG_*` 全部指向 `/tmp/cleanup-verify-IERcxy/state`，residentRestore=off，端口 12397），Vite dev 5199 代理到它。seed（better-sqlite3 新建 DB + `initializeDatabase` + `sessionsDb.createSession`）：3 个临时项目（`project-existing` 目录存在、`project-missing` 目录不存在、`project-resident` 目录存在），3 条会话（1 条 Untitled `verify-temp-1`、1 条具名 `verify-temp-2`、1 条 resident `verify-resident-1`），`temp-session.jsonl` + superseded `temp-session-old.jsonl` 落盘。
+
+- before：`/api/projects` projects=3，temporary=3，missing=1；侧栏分组读数 `3 · 1 missing on disk`。
+- Cleanup Center summary：`3 projects · 3 temporary · 1 missing on disk`；preview（默认勾选 missing-dir / ephemeral-path / empty-project）：`3 projects · 0 sessions · 3 transcripts (112 B)`，按 project_path 去重为 3（无重复项）。
+- Hide job：`completed 3/3`，逐项 `project hidden` ×3；返回后 `temp-session.jsonl` 与 superseded 文件仍在（hide 不删转写）。
+- 刷新页面：Temporary 分组 `absent`；触发一次真实 sync（页面内 `fetch /api/projects`，HTTP 200）再刷新：仍 `absent`，Temporary 计数未回升。
+- Delete 小样本（显式 projectId，`mode:delete`）：job `completed 1/1`，`items:[{kind:project, action:deleted, deletedFromDisk:true}]`；随后 `liveExists=false`、`supersededExists=false`，`/api/projects` 该项目不再出现（projects=0）。
+- 跳过项：对 resident 会话显式 delete job 返回 `completed 1/1`，`items:[{kind:session, action:skipped, reason:"resident"}]`，行未被删除。页面 `pageerror` 为空。
+- 以上 DOM 读数来自 Chromium `textContent`（`temporary-projects-counts`、`cleanup-summary`、`cleanup-preview-result`、`cleanup-job`）与页面内 fetch；截图仅用于本地复核，未提交。
+
+**复验命令**：`npx tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test <targeted files>`；`npm run typecheck`；`npx vitest run src/modules/sidebar/tests/temporaryProjectsGroup.test.tsx src/modules/sidebar/tests/cleanupCenter.test.tsx src/modules/sidebar/tests/recentConversationsBulk.test.tsx`（4/4 通过）。
+
+## ADR-007 暗轴
+
+该轴仍暗,理由:本次为新增项目清理与批量会话功能，未改变模块分层/依赖方向；L_D/L_G 未单独测量，架构退出闸由 architecture-ratchet 与 server-import-cycle-budget 全绿覆盖。
+
 ## Touches
 
 - tasks/gap-temporary-projects-cleanup-center.md
 - server/modules/projects/services/project-maintenance.service.ts
+- server/modules/projects/services/project-maintenance-job.service.ts
+- server/modules/projects/project-maintenance.routes.ts
 - server/modules/projects/tests/project-maintenance.service.test.ts
 - server/modules/projects/tests/project-maintenance.routes.test.ts
 - server/modules/projects/projects.routes.ts
@@ -78,16 +106,21 @@ extra:
 - server/modules/providers/services/sessions/session-synchronizer.service.ts
 - server/modules/providers/tests/session-synchronizer-exclusions.test.ts
 - server/modules/providers/tests/bulk-session-maintenance.test.ts
+- server/modules/providers/tests/provider-env-isolation.test.ts
 - server/modules/database/repositories/sessions/projects.db.ts
 - server/modules/database/repositories/sessions/sessions.db.ts
 - server/modules/database/schema.ts
 - server/modules/database/migrations.ts
 - server/modules/database/tests/projects-ignore-flag.integration.test.ts
 - server/shared/utils/workspace.ts
+- server/shared/types/projects.ts
 - server/shared/tests/architecture-ratchet.baseline.json
 - server/index.ts
+- server/http-routes-wiring.ts
 - src/shared/api/clientCore.ts
+- src/shared/types/sidebar.ts
 - src/modules/sidebar/SidebarHeader.tsx
+- src/modules/sidebar/SidebarContent.tsx
 - src/modules/sidebar/projects/SidebarProjectList.tsx
 - src/modules/sidebar/projects/TemporaryProjectsGroup.tsx
 - src/modules/sidebar/SidebarRecentConversations.tsx
@@ -102,4 +135,5 @@ extra:
 - scripts/acceptance-instance.mjs
 - scripts/mcp-smoke.mjs
 - scripts/isolated-instance.sh
+- scripts/provider-env-isolation-preflight.mjs
 - playwright.config.ts
