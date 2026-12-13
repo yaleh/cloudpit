@@ -1,7 +1,7 @@
 ---
 id: gap-shared-domain-boundary
 title: P2 shared 分域：shared fan-in 130/97 下建立 api/settings/types/utils 域边界与依赖方向检查
-status: ready
+status: done
 labels:
   - gap
   - P2
@@ -40,7 +40,7 @@ Archguard fresh package graph shows `shared/` is the dominant dependency gravity
 - [x] AC3 **依赖方向可验证**：新增边界检查，禁止 `shared/*` 反向 import `src/`/`server/`，禁止域间 wildcard 循环；贴命令与 exit 0。
 - [x] AC4 **行为不变**：typecheck exit 0；受影响 shared/api/settings 消费者测试全绿；贴命令与 tests/pass/fail。
 - [x] AC5 **无新增环**：src/server/shared 三 scope package/file cycle 检测 `cycles=[]`、`maxScc=1`；与基线对比不能新增环。
-- [ ] AC6 **anti-drift**：`git diff --name-only` 只含本任务 Touches；`anti-drift-touches-check.js --task gap-shared-domain-boundary --merge-target develop` → `ANTI-DRIFT OK`；未改阈值。
+- [x] AC6 **anti-drift**：`git diff --name-only` 只含本任务 Touches；`anti-drift-touches-check.js --task gap-shared-domain-boundary --merge-target develop` → `ANTI-DRIFT OK`；未改阈值。
 
 ## DoD
 
@@ -73,7 +73,7 @@ Archguard fresh package graph shows `shared/` is the dominant dependency gravity
 
 ## 验证记录 (2026-12-13)
 
-实现提交 `74a054408`（worktree `task/gap-shared-domain-boundary`）。
+实现提交 `74a054408`（worktree `task/gap-shared-domain-boundary`；其后 `git merge develop` 无冲突落地）。
 
 **AC1 域清单** —— `src/` scope 文件级读数，由新判据的 AC1 用例打印（files = shipping `.ts`/`.tsx`；entities = 导出顶层声明；fanIn/fanOut = 跨域边界文件边）：
 
@@ -96,5 +96,7 @@ Archguard fresh package graph shows `shared/` is the dominant dependency gravity
 **AC4 行为不变**：`npm run typecheck` exit 0（client + server + scripts 三 project）。受影响消费者测试：`npx vitest run src/shared/tests/{replySuggestionsApi,readApiJson,voiceUpload16k,themeContext,voiceConfigHydration,voiceSharedBackendPriority,voiceProviderFailClosed,voiceErrorClassification,voiceEditLabels,logDrawerPort}` → **Test Files 10 passed / Tests 79 passed / fail 0**。
 
 **AC5 无新增环**：三 scope 目录图（shipped scanner `scanImportGraph`，含 literal dynamic）：`scope=src files=886 edges=3174 cycles=0 maxScc=1`、`scope=server files=858 edges=3443 cycles=0 maxScc=1`、`scope=shared files=20 edges=30 cycles=0 maxScc=1`。基线比较判据 `frontend-import-cycle-budget`、`server-import-cycle-budget`、`architecture-ratchet`、`quay-test-script` 共 **57 tests 全绿**（文件级 SCC 仅收缩、无新增成员/组）；阈值与基线 JSON 未改。
+
+**AC6 anti-drift**：`git diff --name-only develop...HEAD` = `scripts/suite-duration-baseline.tsv`、`server/shared/tests/shared-domain-boundary.test.ts`、`src/shared/api/index.ts`、`src/shared/ports/index.ts`（4 个，全部在 Touches 内，其中两个为 `(new)`；其余 Touches 条目为本任务允许但未改动的文件）。`node .../anti-drift-touches-check.js --task gap-shared-domain-boundary --worktree <wt> --merge-target develop` → **`ANTI-DRIFT OK: task gap-shared-domain-boundary — 4 actual file(s), all within declared Touches (14 glob(s))`, exit 0**；阈值/基线 JSON 未改。
 
 - L_G server-import-cycle-budget: cycles=0 maxScc=1 scopes=src,server,shared
