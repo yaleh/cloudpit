@@ -5,6 +5,7 @@
  */
 export * from '@/modules/chat-transcript/utils/transcript/grouping/liveRowIdentity';
 export * from '@/modules/chat-transcript/utils/transcript/grouping/messageKeys';
+export * from '@/modules/chat-transcript/utils/transcript/grouping/thinkingBursts';
 export * from '@/modules/chat-transcript/utils/transcript/grouping/toolGrouping';
 export * from '@/modules/chat-transcript/utils/transcript/grouping/workSegments';
 export * from '@/modules/chat-transcript/utils/transcript/grouping/workSegmentTitle';

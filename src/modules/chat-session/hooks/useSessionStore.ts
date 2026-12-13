@@ -11,7 +11,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { api } from '@/shared/api';
 import type { CommandLifecycleState, DeliveryView, LLMProvider, NormalizedMessage, SessionMessagesQuery, SessionTurnOutline } from '@/shared/types';
-import { createLiveRowId, isLiveRowId, messageAnchorId } from '@/modules/chat-transcript';
+import { createLiveRowId, groupThinkingBursts, isLiveRowId, messageAnchorId } from '@/modules/chat-transcript';
 import {
   createOutlineState,
   ensureSessionOutline,
@@ -833,10 +833,10 @@ function computeMerged(
     withoutDeliveryRowsRepresentedByOptimisticTurn(withoutServedLifecycleRows(realtimeSource)),
   );
   if (realtime.length === 0) {
-    return dedupeAdjacentAssistantEchoes(server);
+    return groupThinkingBursts(dedupeAdjacentAssistantEchoes(server));
   }
   if (server.length === 0) {
-    return dedupeAdjacentAssistantEchoes(realtime);
+    return groupThinkingBursts(dedupeAdjacentAssistantEchoes(realtime));
   }
 
   const serverIds = new Set(server.map((message) => message.id));
@@ -853,7 +853,7 @@ function computeMerged(
   });
 
   if (extra.length === 0) {
-    return dedupeAdjacentAssistantEchoes(server);
+    return groupThinkingBursts(dedupeAdjacentAssistantEchoes(server));
   }
 
   // Interleave by timestamp so live rows stay with their turn instead of
@@ -864,9 +864,11 @@ function computeMerged(
     (newest, message) => Math.max(newest, readMessageTime(message) ?? 0),
     0,
   );
-  return dedupeAdjacentAssistantEchoes(
-    [...server, ...extra].sort(
-      (a, b) => readSortTime(a, newestServerTime) - readSortTime(b, newestServerTime),
+  return groupThinkingBursts(
+    dedupeAdjacentAssistantEchoes(
+      [...server, ...extra].sort(
+        (a, b) => readSortTime(a, newestServerTime) - readSortTime(b, newestServerTime),
+      ),
     ),
   );
 }

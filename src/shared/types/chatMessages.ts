@@ -421,6 +421,16 @@ export type NormalizedMessage = {
    */
   blockKey?: string;
   /**
+   * How many `thinking` updates a merged reasoning row stands for.
+   *
+   * A provider can return one thought as many consecutive `thinking` blocks
+   * under a single response; the store folds that burst onto one row (see
+   * `groupThinkingBursts`) and records the update count here, because the
+   * concatenated `content` alone no longer says how many updates it was built
+   * from. Absent on every row that was not folded.
+   */
+  thinkingUpdateCount?: number;
+  /**
    * The provider's own id for the transcript row behind this message, when the
    * provider has stable per-row identity (today: Claude). Sent back as the
    * anchor for "edit this message" and "fork from here".
