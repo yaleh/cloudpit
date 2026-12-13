@@ -1,27 +1,27 @@
 {
   "schemaVersion": 1,
   "task": "gap-discussion-lane-acceptance-package",
-  "generatedAt": "2026-11-29T18:21:24.097Z",
+  "generatedAt": "2026-12-13T12:36:37.482Z",
   "ok": true,
   "real": true,
   "candidate": {
-    "sha": "c356131d81178cb8e2868c6295f6e4b4705ea91e",
-    "tree": "9fd3dc5d2a1f464b1a3ba7ef8937e994204646e1",
+    "sha": "945df4832e45487c12004cc8d6f2d784c93dc82e",
+    "tree": "d0dbaf6fbb28bd66255212de227335cace351fd1",
     "worktree": "/data/home/yale/work/claudecodeui-wt-gap-discussion-lane-real-entry-anchor",
     "clean": true,
     "goalRef": "goal/GOAL-057",
-    "goalSha": "414dc8ff48d841c4b195d106d29faeb4577a6e06"
+    "goalSha": "7a1c42d0f3ea719e0021b257cf05e11dc536c1bc"
   },
   "instance": {
-    "unit": "cloudpit-acceptance-cf7ad7ec784187b5",
-    "url": "http://127.0.0.1:19419",
-    "port": 19419,
-    "buildSha": "c356131d81178cb8e2868c6295f6e4b4705ea91e",
-    "candidateSha": "c356131d81178cb8e2868c6295f6e4b4705ea91e",
-    "treeSha": "9fd3dc5d2a1f464b1a3ba7ef8937e994204646e1",
-    "mainPid": 1629697,
-    "invocationId": "578c03d5e9d8449d93437d748ef1b8f1",
-    "controlGroup": "/user.slice/user-1004.slice/user@1004.service/app.slice/cloudpit-acceptance-cf7ad7ec784187b5.service",
+    "unit": "cloudpit-acceptance-6cf62f203a53d292",
+    "url": "http://127.0.0.1:20045",
+    "port": 20045,
+    "buildSha": "945df4832e45487c12004cc8d6f2d784c93dc82e",
+    "candidateSha": "945df4832e45487c12004cc8d6f2d784c93dc82e",
+    "treeSha": "d0dbaf6fbb28bd66255212de227335cace351fd1",
+    "mainPid": 3640861,
+    "invocationId": "a75880428a8d4c8db1170f21f68791e8",
+    "controlGroup": "/user.slice/user-1004.slice/user@1004.service/app.slice/cloudpit-acceptance-6cf62f203a53d292.service",
     "resources": {
       "memoryMaxBytes": 2147483648,
       "memorySwapMaxBytes": 0,
@@ -30,14 +30,14 @@
     },
     "health": {
       "status": "ok",
-      "buildSha": "c356131d81178cb8e2868c6295f6e4b4705ea91e",
-      "checkedAt": "2026-11-29T18:21:22.148Z"
+      "buildSha": "945df4832e45487c12004cc8d6f2d784c93dc82e",
+      "checkedAt": "2026-12-13T12:36:35.590Z"
     },
     "fixture": {
-      "username": "acceptance_5cca0f5e73fa",
-      "projectId": "7c388f85-a8f0-47da-b681-abdbb6e5f206",
+      "username": "acceptance_64033fd9198b",
+      "projectId": "797834db-94b5-4e29-b397-0e6e7b376a37",
       "projectDir": "/data/home/yale/work/claudecodeui-wt-gap-discussion-lane-real-entry-anchor/tmp/discussion-acceptance/state/projects/acceptance-fixture-project",
-      "sessionId": "2decacfe-83f8-415b-be44-4916717e59df"
+      "sessionId": "c2ce5117-b6d3-4a46-91f2-11ae2c3a1bc0"
     }
   },
   "browser": {
@@ -48,14 +48,14 @@
     "conversationVisible": true,
     "laneEntryVisible": true,
     "discussionCreated": true,
-    "discussionUrl": "http://127.0.0.1:19419/session/94e6c286-e273-4a2c-820a-179b43dffeee",
+    "discussionUrl": "http://127.0.0.1:20045/session/fe2c675e-fbc1-46d0-bd91-982afd374eb2",
     "collectionVisible": false,
-    "origin": "http://127.0.0.1:19419",
-    "finalUrl": "http://127.0.0.1:19419/session/94e6c286-e273-4a2c-820a-179b43dffeee",
+    "origin": "http://127.0.0.1:20045",
+    "finalUrl": "http://127.0.0.1:20045/session/fe2c675e-fbc1-46d0-bd91-982afd374eb2",
     "routeMocksUsed": false,
     "injectedToken": false,
     "networkOrigins": [
-      "http://127.0.0.1:19419",
+      "http://127.0.0.1:20045",
       "https://fonts.googleapis.com",
       "https://fonts.gstatic.com",
       "https://api.github.com"
@@ -65,20 +65,20 @@
       {
         "label": "login.png",
         "path": "docs/evidence/discussion-lane-candidate/login.png",
-        "sha256": "91d8f09ca2621a6f57ee58ed9d75434c682bf82d013ffeaf893dee0fc9b77a8c",
-        "bytes": 69677
+        "sha256": "06b7a0f6171a9b1cb50f8e44b7cb408d76000fe0a615d7423d979829d28556f2",
+        "bytes": 69676
       },
       {
         "label": "session.png",
         "path": "docs/evidence/discussion-lane-candidate/session.png",
-        "sha256": "bc8f94c6dd6316b2f341ee5f394dbc9fbb7236375ace94593e31095bcf1dc97b",
-        "bytes": 64213
+        "sha256": "51cf880f598c590e4b71cd36d44e5f884280b6173f51c68af4205f4a8ad7d40f",
+        "bytes": 64046
       },
       {
         "label": "discussion-created.png",
         "path": "docs/evidence/discussion-lane-candidate/discussion-created.png",
-        "sha256": "2af4e51e64afd1efbe34cd86512303812863667ebe33536ae27b076935d1562d",
-        "bytes": 57941
+        "sha256": "42d9997ba5d21fd66c188aba3a6a58bc3b993de5ded47e103c2396b704272641",
+        "bytes": 65742
       }
     ]
   },
@@ -92,7 +92,54 @@
     "ownedResidualProcesses": 0,
     "ownedResidualScopes": 0,
     "ownedResidualListeners": 0,
-    "stopped": true
+    "stopped": false,
+    "keptRunning": true
   },
-  "contentSha256": "50a73973b589060e4f90320c60e27a97ba9370fbe85148f3724cff6c903c70cf"
+  "contentSha256": "f3271aa8bc48003e0787cb7bf4ab696a7b836f00315fd317cbbbfcb8855ce4aa",
+  "scenario": {
+    "name": "discussion-lane-session-route",
+    "ok": true,
+    "stepCount": 4,
+    "failedStep": null,
+    "runner": "scripts/ui-scenario.mjs",
+    "devClientUrl": "http://127.0.0.1:5199",
+    "backendInstanceUrl": "http://127.0.0.1:10495",
+    "backendUnit": "cloudpit-acceptance-eddf3231b1d70c7b",
+    "buildSha": "945df4832e45487c12004cc8d6f2d784c93dc82e",
+    "mainlineSessionId": "df1c9023-4f94-48fa-8ace-1aaf12d6ff15",
+    "discussionSessionId": "efe41ecb-577e-4d80-b93d-756c0638b93b",
+    "appDiscussionIdKept": true,
+    "readings": {
+      "discussionReadOnlyBanner": true,
+      "discussionEditControlCount": 0,
+      "discussionSessionNotFoundCount": 0,
+      "discussionRecordCount": 1,
+      "chatMessageCount": 2,
+      "composerDisabled": false,
+      "composerText": "A follow-up question in the read-only discussion"
+    },
+    "checkpoints": [
+      {
+        "step": 1,
+        "label": "scenario-step-1-open-session",
+        "path": "docs/evidence/discussion-lane-candidate/scenario-step-1-open-session.png",
+        "sha256": "35191550ebc0c1f41acb0395b8eb5a31aab0b8e49d87509828303167867807d8",
+        "size": 62331
+      },
+      {
+        "step": 3,
+        "label": "scenario-step-3-readonly",
+        "path": "docs/evidence/discussion-lane-candidate/scenario-step-3-waitFor-discussion-readonly.png",
+        "sha256": "69c859f6c5990329d29586c61d9b86811d2e2d434b7e06888eb4bcb046f7d8fd",
+        "size": 63762
+      },
+      {
+        "step": 4,
+        "label": "scenario-step-4-composer",
+        "path": "docs/evidence/discussion-lane-candidate/scenario-step-4-drive-chat.type.png",
+        "sha256": "32a19154697cb4896874bccebaa46a768b77b8fdae7d40e489abd1bb7d98112c",
+        "size": 63402
+      }
+    ]
+  }
 }

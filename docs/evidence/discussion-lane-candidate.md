@@ -5,30 +5,30 @@
 > `docs/evidence/discussion-lane-human-acceptance.json`，执行者不得预填或代写。
 
 - 任务: `gap-discussion-lane-acceptance-package`
-- 生成时间: 2026-11-29T18:21:24.097Z
+- 生成时间: 2026-12-13T12:36:37.482Z
 
 ## 候选身份
 
-- candidate SHA: `c356131d81178cb8e2868c6295f6e4b4705ea91e`
-- tree SHA: `9fd3dc5d2a1f464b1a3ba7ef8937e994204646e1`
-- goal 分支: `goal/GOAL-057` @ `414dc8ff48d841c4b195d106d29faeb4577a6e06`
-- /health buildSha: `c356131d81178cb8e2868c6295f6e4b4705ea91e`（与 candidate 一致: true）
+- candidate SHA: `945df4832e45487c12004cc8d6f2d784c93dc82e`
+- tree SHA: `d0dbaf6fbb28bd66255212de227335cace351fd1`
+- goal 分支: `goal/GOAL-057` @ `7a1c42d0f3ea719e0021b257cf05e11dc536c1bc`
+- /health buildSha: `945df4832e45487c12004cc8d6f2d784c93dc82e`（与 candidate 一致: true）
 
 ## 隔离实例（已启动后停止，可重跑）
 
-- unit: `cloudpit-acceptance-cf7ad7ec784187b5.service`
-- URL: http://127.0.0.1:19419（port 19419）
-- pid: 1629697 / InvocationID: `578c03d5e9d8449d93437d748ef1b8f1`
-- cgroup: `/user.slice/user-1004.slice/user@1004.service/app.slice/cloudpit-acceptance-cf7ad7ec784187b5.service`
+- unit: `cloudpit-acceptance-6cf62f203a53d292.service`
+- URL: http://127.0.0.1:20045（port 20045）
+- pid: 3640861 / InvocationID: `a75880428a8d4c8db1170f21f68791e8`
+- cgroup: `/user.slice/user-1004.slice/user@1004.service/app.slice/cloudpit-acceptance-6cf62f203a53d292.service`
 - resources: MemoryMax=2147483648, CPUQuotaPerSecUSec=2000000, TasksMax=512
-- 测试账号: `acceptance_5cca0f5e73fa`（密码在实例状态目录的 `credentials.json`，不写入本记录）
+- 测试账号: `acceptance_64033fd9198b`（密码在实例状态目录的 `credentials.json`，不写入本记录）
 
 ## 浏览器证据
 
 - 真实 Chromium 登录（标准表单）: true
 - 打开 fixture 项目: true；打开 fixture 会话: true；对话可见: true
 - 讨论入口（assistant 尾部「开始讨论」按钮）在真实浏览器中可见
-- 点击入口后成功创建讨论并跳转到只读讨论会话（`http://127.0.0.1:19419/session/94e6c286-e273-4a2c-820a-179b43dffeee`）
+- 点击入口后成功创建讨论并跳转到只读讨论会话（`http://127.0.0.1:20045/session/fe2c675e-fbc1-46d0-bd91-982afd374eb2`）
 - 截图: `docs/evidence/discussion-lane-candidate/login.png`, `docs/evidence/discussion-lane-candidate/session.png`, `docs/evidence/discussion-lane-candidate/discussion-created.png`
 
 ## 人工验收步骤
@@ -57,5 +57,17 @@ node scripts/verify-discussion-lane-acceptance.mjs --worktree . --out tmp/discus
 node scripts/verify-discussion-lane-acceptance.mjs --check-record docs/evidence/discussion-lane-candidate.json --json
 ```
 
-Content digest: `50a73973b589060e4f90320c60e27a97ba9370fbe85148f3724cff6c903c70cf`
+Content digest: `f3271aa8bc48003e0787cb7bf4ab696a7b836f00315fd317cbbbfcb8855ce4aa`
 
+
+## 场景运行器（真实浏览器）读数
+
+同一候选 SHA 上另起一个隔离实例（后端 `http://127.0.0.1:10495`），用 Vite dev client（`http://127.0.0.1:5199`）真实驱动 `scripts/ui-scenario.mjs` 场景 `discussion-lane-session-route`：
+
+- 报告：`ok: true`，steps: 4，failedStep: null；JSON 在 `docs/evidence/discussion-lane-candidate/scenario-report.json`。
+- 主线会话：`df1c9023-4f94-48fa-8ace-1aaf12d6ff15`；讨论会话（应用 discussion id）：`efe41ecb-577e-4d80-b93d-756c0638b93b`，继续输入后 URL 保持不变：true。
+- step 3 读数：discussionReadOnlyBanner=true，discussionEditControlCount=0，discussionSessionNotFoundCount=0，discussionRecordCount=1，chat.messages=2。
+- step 4 读数：composerDisabled=false，composerText="A follow-up question in the read-only discussion"（讨论只读但输入可用）；侧栏 Discussions 的折叠/打开/收回与只读标签由 `discussionLaneWiring.test.tsx` 独立断言并通过。
+- 检查点截图：`docs/evidence/discussion-lane-candidate/scenario-step-1-open-session.png`、`docs/evidence/discussion-lane-candidate/scenario-step-3-waitFor-discussion-readonly.png`、`docs/evidence/discussion-lane-candidate/scenario-step-4-drive-chat.type.png`。
+
+> 场景运行器只证明自动技术验收；AC-478 的人工通过记录仍未创建，执行者不得代写 `approved:true`。
