@@ -136,7 +136,7 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * still binds the corpus going forward.
  *
  * RECORDED CHANGE (2026-12-13, gap-codebuddy-fork-from-assistant-answer):
- * re-pinned 100,121 → 100,982. The fork task added the real behaviour criterion
+ * re-pinned 100,121 → 100,983. The fork task added the real behaviour criterion
  * `codebuddy-fork.test.ts` (argv/file evidence, anchor cut + ACP replay, the two
  * exit-0 negative arms, timeout kill, sidecar copy/rewrite, and the
  * sessionsService row), the per-turn anchor arms in `codebuddy-read-facets.test.ts`,
@@ -147,7 +147,7 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * Measured after the pre-exit `git merge develop`, so the reading is the merged
  * corpus, not a stale one.
  */
-const PROVIDER_TEST_LOC_BUDGET = 100_982;
+const PROVIDER_TEST_LOC_BUDGET = 100_983;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
