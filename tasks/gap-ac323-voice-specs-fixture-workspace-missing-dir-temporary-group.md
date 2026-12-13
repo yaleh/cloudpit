@@ -2,7 +2,7 @@
 id: gap-ac323-voice-specs-fixture-workspace-missing-dir-temporary-group
 title: AC-323 判据红：三个 voice spec 的 fixture workspace 未落盘、被侧栏 Temporary 组折叠（3
   failed / 16 did not run）
-status: ready
+status: done
 labels:
   - gap
   - defect
