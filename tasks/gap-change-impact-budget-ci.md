@@ -1,7 +1,7 @@
 ---
 id: gap-change-impact-budget-ci
 title: P3 change-impact 预算接入 CI：owner-out 非 i18n ≤2、i18n 手工 0，正/负臂都可验证
-status: todo
+status: ready
 labels:
   - gap
   - P3
