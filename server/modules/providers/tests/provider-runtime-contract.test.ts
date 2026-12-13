@@ -87,8 +87,18 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * The final 91 lines are the merged develop codebuddy model-catalog probe
  * tests (`codebuddy-model-catalog.test.ts`), measured after the pre-exit
  * `git merge develop`, so the reading is the merged corpus, not a stale one.
+ *
+ * RECORDED CHANGE (2026-12-13, gap-codebuddy-rewind-sidecar-backup):
+ * re-pinned 98,973 → 99,121. The sidecar-backup task extended two existing
+ * provider test files — `codebuddy-rewind-transport.test.ts` (sidecar bytes,
+ * the duplicate-edit arm and the failure-closed arm) and
+ * `codebuddy-edit-rewind.test.ts` (the `.jsonl.bak` index exclusion through
+ * `listCodebuddyTranscripts`, the synchronizer and the real rewind path) —
+ * with real behaviour asserts for this provider's edit path, not a copied
+ * provider file. The reading is the merged corpus after the pre-exit
+ * `git merge develop`; the only-shrinks rule still binds.
  */
-const PROVIDER_TEST_LOC_BUDGET = 98_973;
+const PROVIDER_TEST_LOC_BUDGET = 99_121;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
