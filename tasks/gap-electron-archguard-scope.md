@@ -1,7 +1,7 @@
 ---
 id: gap-electron-archguard-scope
 title: P0 Electron 独立 archguard scope：覆盖 20 个生产运行时 JS，产出 fan-in/out 与环报告
-status: ready
+status: done
 labels:
   - gap
   - P0
