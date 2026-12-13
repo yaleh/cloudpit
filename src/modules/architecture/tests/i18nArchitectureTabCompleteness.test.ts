@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { globSync, readFileSync, readdirSync } from 'node:fs';
+import { globSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -231,6 +231,45 @@ describe('every locale carries the architecture tab label and panel text', () =>
       encoding: 'utf8',
     });
     expect(result.status, `${result.stdout}${result.stderr}`).toBe(0);
+  });
+
+  // Failure path: `--check` is only a guard if drift actually turns it red AND names the
+  // drifted bundle. CI runs the same mode (`npm run check:architecture-i18n`), so a green
+  // that cannot go red would mean a hand-edited locale could land unnoticed — the exact
+  // drift this catalog/generator pair exists to prevent. Mutate one value in the `de`
+  // bundle, assert exit 1 + the bundle path, then restore the exact bytes in a `finally`
+  // so a failed assertion cannot poison the tree (or the check above) for later runs.
+  it('turns red on a hand-edited bundle and green again once restored (failure path)', () => {
+    const generator = resolve(REPO_ROOT, 'scripts', 'generate-architecture-locales.mjs');
+    const bundlePath = join(LOCALES_DIR, 'de', 'common.json');
+    const original = readFileSync(bundlePath, 'utf8');
+    const runCheck = () =>
+      spawnSync(process.execPath, [generator, '--check'], {
+        cwd: REPO_ROOT,
+        encoding: 'utf8',
+      });
+
+    const clean = runCheck();
+    expect(clean.status, `${clean.stdout}${clean.stderr}`).toBe(0);
+    expect(clean.stdout).toContain('architecture locales match the catalog (12 locales)');
+
+    try {
+      const bundle = JSON.parse(original) as CommonBundle;
+      const architecture = bundle.architecture as Record<string, unknown>;
+      architecture.title = `${String(architecture.title)} (hand edited)`;
+      writeFileSync(bundlePath, `${JSON.stringify(bundle, null, 2)}\n`);
+
+      const stale = runCheck();
+      expect(stale.status, `${stale.stdout}${stale.stderr}`).toBe(1);
+      expect(stale.stderr).toContain('architecture locales are stale');
+      expect(stale.stderr).toContain('de/common.json');
+    } finally {
+      writeFileSync(bundlePath, original);
+    }
+
+    const restored = runCheck();
+    expect(restored.status, `${restored.stdout}${restored.stderr}`).toBe(0);
+    expect(restored.stdout).toContain('architecture locales match the catalog (12 locales)');
   });
 
   // Positive controls: the same checkers must reject the three ways a bundle can fail — a

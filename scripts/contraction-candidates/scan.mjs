@@ -25,7 +25,12 @@
  *
  * Usage:
  *   node scripts/contraction-candidates/scan.mjs --root /path/to/repo [--json] [--pretty]
- *        [--window-days 30] [--max-per-kind 25]
+ *        [--window-days 30] [--max-per-kind 25] [--with-dead-exports]
+ *
+ *   --with-dead-exports  also append the code-side reading from `dead-exports.mjs` (exports with no
+ *                        reader, product modules with no importer) to the same report. Default off
+ *                        so the ledger/prose scan stays unchanged; the two scanners also run
+ *                        standalone when a caller wants only one face of the signal.
  *
  * Exit codes: 0 = scan completed (missing sources are reported under `skipped`, not fatal);
  * 2 = bad invocation (root missing/not a directory).
@@ -88,7 +93,7 @@ function nowMs() {
 }
 
 function parseArgs(argv) {
-  const opts = { root: null, json: false, pretty: false, windowDays: DEFAULT_WINDOW_DAYS, maxPerKind: 25 };
+  const opts = { root: null, json: false, pretty: false, windowDays: DEFAULT_WINDOW_DAYS, maxPerKind: 25, withDeadExports: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--root') opts.root = argv[++i];
@@ -96,8 +101,9 @@ function parseArgs(argv) {
     else if (arg === '--pretty') opts.pretty = true;
     else if (arg === '--window-days') opts.windowDays = Number(argv[++i]);
     else if (arg === '--max-per-kind') opts.maxPerKind = Number(argv[++i]);
+    else if (arg === '--with-dead-exports') opts.withDeadExports = true;
     else if (arg === '--help' || arg === '-h') {
-      console.log('usage: node scripts/contraction-candidates/scan.mjs --root <repo> [--json] [--pretty] [--window-days N] [--max-per-kind N]');
+      console.log('usage: node scripts/contraction-candidates/scan.mjs --root <repo> [--json] [--pretty] [--window-days N] [--max-per-kind N] [--with-dead-exports]');
       process.exit(0);
     } else {
       fail(`unknown argument: ${arg}`);
@@ -723,6 +729,34 @@ async function main() {
   candidates.push(...scanStateFiles(opts.root, refs, skipped, opts.maxPerKind));
   candidates.push(...scanDocs(opts.root, sinceMs, opts.windowDays, skipped, opts.maxPerKind));
   candidates.push(...scanMetaMechanismRatio(opts.root, opts.windowDays, skipped, opts.maxPerKind));
+
+  if (opts.withDeadExports) {
+    // Imported lazily so the default ledger/prose scan never pays for the code walk, and so a
+    // caller can run `dead-exports.mjs` on its own (it is also a standalone CLI).
+    const { scanDeadExports } = await import('./dead-exports.mjs');
+    const dead = scanDeadExports({ root: opts.root });
+    for (const entry of dead.skipped) skipped.push({ source: `dead-exports:${entry.source}`, reason: entry.reason });
+    if (!dead.evaluated) {
+      // Absence of a readable input is not "zero candidates"; surface it as a skipped source.
+      skipped.push({ source: 'dead-exports', reason: `not evaluated: ${dead.reason}` });
+    } else {
+      const perKind = {};
+      const capped = [];
+      for (const candidate of dead.candidates) {
+        const seen = perKind[candidate.kind] || 0;
+        if (seen >= opts.maxPerKind) continue;
+        perKind[candidate.kind] = seen + 1;
+        capped.push(candidate);
+      }
+      candidates.push(...capped);
+      if (capped.length < dead.candidates.length) {
+        skipped.push({
+          source: 'dead-exports',
+          reason: `reported ${capped.length}/${dead.candidates.length} candidate(s) (capped at ${opts.maxPerKind}/kind)`,
+        });
+      }
+    }
+  }
 
   for (const candidate of candidates) {
     if (!Array.isArray(candidate.evidence) || candidate.evidence.length === 0) {

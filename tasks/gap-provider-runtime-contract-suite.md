@@ -2,7 +2,7 @@
 id: gap-provider-runtime-contract-suite
 title: P1 Provider 运行时契约测试矩阵：一套参数化 lifecycle/ACP/session contract suite 覆盖
   agy/codebuddy/dsh（后续 codex/claude），provider 测试 LOC −30%
-status: todo
+status: ready
 labels:
   - gap
   - P1

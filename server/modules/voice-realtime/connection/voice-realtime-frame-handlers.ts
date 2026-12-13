@@ -14,14 +14,25 @@
  * every handler below, so the shipped set is assembled by a file beside the proxy. The
  * proxy imports only the factory — it never names a frame body.
  *
+ * THE INBOUND FRAME ROUTING LIVES HERE TOO (moved by
+ * `gap-voice-realtime-frame-codec-seam`). `installInboundFrameRouting` used to sit at the bottom of
+ * `voice-realtime-connection-frames.ts`, 195 lines away from the handler set it dispatches. It is
+ * now beside that set, and the decode half it calls is the pure codec
+ * (`./contracts/voice-realtime-frame-codec.ts`). The connection chunk re-exports this installer, so
+ * the proxy's import block and the shipping-source criteria keep their existing anchor.
+ *
  * Consumers: `voice-realtime-ws-proxy.service.ts` (its per-connection registry defaults
  * to {@link createDefaultVoiceRealtimeFrameRegistry}) and the criterion above (which
  * drives both the shipped handlers and a probe registered from the test file).
  */
 import { fileURLToPath } from 'node:url';
 
+import { truncateRenderedVoiceContext } from '@shared/voice/voiceContextTruncation.js';
+import { VOICE_REALTIME_CONTEXT_MAX_CHARS } from '../frames/relay-text.js';
+import { clearVoiceSessionActive } from '../frames/voice-realtime-active.js';
 import { SEGMENTED_RELAY_PROTOCOL, VOICE_REALTIME_MODE_ENV } from "../frames/voice-realtime-mode.js";
 import { describeSpeakerShadowObservation } from '../core/voice-realtime-speaker-seam.js';
+import type { VoiceRealtimeConnection } from './voice-realtime-connection.js';
 import {
   VoiceRealtimeFrameRegistry,
   type VoiceRealtimeFrameConnectionState,
@@ -29,6 +40,7 @@ import {
   type VoiceRealtimeFrameHandler,
   type VoiceRealtimeFramePayload,
 } from './voice-realtime-frame-registry.js';
+import type { VoiceRealtimeTrunkPayloads } from './trunk/voice-realtime-trunk-steps.js';
 
 /**
  * The file this handler set was defined in.
@@ -388,4 +400,216 @@ export function createDefaultVoiceRealtimeFrameRegistry(): VoiceRealtimeFrameReg
     registry.register(handler);
   }
   return registry;
+}
+
+// ---------------------------------------------------------------------------
+// The inbound-frame routing seam
+// ---------------------------------------------------------------------------
+
+/**
+ * Assembles the connection's inbound-frame seam: the registry it dispatches through, the
+ * accessor-backed state view a handler writes, the socket's `message`/`pong`/`close` wiring and the
+ * browser keepalive.
+ *
+ * MOVED HERE FROM `voice-realtime-connection-frames.ts` BY `gap-voice-realtime-frame-codec-seam`.
+ * The move is a pure displacement: every expression, field read and early return is the original.
+ * It sits beside the handler set because that is what it dispatches; the wire parse it feeds is the
+ * pure codec. The connection chunk re-exports it so the proxy's installer block is unchanged.
+ */
+export function installInboundFrameRouting(this: VoiceRealtimeConnection): void {
+
+
+  // ---- the inbound-frame dispatch seam --------------------------------------------------------
+  //
+  // Every parsed frame is routed through a registry instead of an inline `if (frame.type === …)`
+  // chain. The shipped handlers live in `voice-realtime-frame-handlers.ts`, a sibling file, and are
+  // registered there; this connection only assembles the two arguments a handler may see and
+  // dispatches. The state view below is accessor-backed on purpose: the rest of this function keeps
+  // reading and writing the same locals (`contextText` also feeds `advertiseInstructions`; the
+  // audio-frame counter also feeds the teardown/keepalive log lines), so the split changes no
+  // variable's lifetime or meaning. `dispatch` returning `null` means "no handler for this kind" —
+  // the same silent drop the reader gives an unknown frame.
+  this.frameRegistry = this.seams.frameRegistry ?? createDefaultVoiceRealtimeFrameRegistry();
+
+  // The accessor object reads and writes the CONNECTION's fields, not its own properties: inside an
+  // object-literal accessor `this` is the object itself, so each accessor delegates to an arrow
+  // closure over the connection (no `this` aliasing).
+  const readContextText = (): string => this.contextText;
+  const writeContextText = (value: string): void => {
+    this.contextText = value;
+  };
+  const readContextChars = (): number => this.contextChars;
+  const writeContextChars = (value: number): void => {
+    this.contextChars = value;
+  };
+  const readContextRows = (): number => this.contextRows;
+  const writeContextRows = (value: number): void => {
+    this.contextRows = value;
+  };
+  const readAudioFramesFromBrowser = (): number => this.audioFramesFromBrowser;
+  const writeAudioFramesFromBrowser = (value: number): void => {
+    this.audioFramesFromBrowser = value;
+  };
+  const readSpeakerObserveFailureLogged = (): boolean => this.speakerObserveFailureLogged;
+  const writeSpeakerObserveFailureLogged = (value: boolean): void => {
+    this.speakerObserveFailureLogged = value;
+  };
+  const readRunOutputPending = (): VoiceRealtimeConnection['runOutputPending'] => this.runOutputPending;
+  const writeRunOutputPending = (value: VoiceRealtimeConnection['runOutputPending']): void => {
+    this.runOutputPending = value;
+  };
+  this.frameState = {
+    get contextText() {
+      return readContextText();
+    },
+    set contextText(value: string) {
+      writeContextText(value);
+    },
+    get contextChars() {
+      return readContextChars();
+    },
+    set contextChars(value: number) {
+      writeContextChars(value);
+    },
+    get contextRows() {
+      return readContextRows();
+    },
+    set contextRows(value: number) {
+      writeContextRows(value);
+    },
+    get audioFramesFromBrowser() {
+      return readAudioFramesFromBrowser();
+    },
+    set audioFramesFromBrowser(value: number) {
+      writeAudioFramesFromBrowser(value);
+    },
+    get speakerObserveFailureLogged() {
+      return readSpeakerObserveFailureLogged();
+    },
+    set speakerObserveFailureLogged(value: boolean) {
+      writeSpeakerObserveFailureLogged(value);
+    },
+    get runOutputPending() {
+      return readRunOutputPending();
+    },
+    set runOutputPending(value) {
+      writeRunOutputPending(value);
+    },
+  };
+
+  this.frameContext = {
+    seams: this.seams,
+    send: this.send,
+    segmentedRelay: this.segmentedRelay,
+    contextMaxChars: VOICE_REALTIME_CONTEXT_MAX_CHARS,
+    bridge: this.bridge,
+    narratorQueue: this.narratorQueue,
+    advertiseInstructions: this.advertiseInstructions,
+    clearRunOutputRequest: this.clearRunOutputRequest,
+    summarizeRunOutput: this.summarizeRunOutput,
+    segmentFrameCounts: this.segmentFrameCounts,
+    endedSegmentSeqs: this.endedSegmentSeqs,
+    noteUserSpokeForNarrator: this.noteUserSpokeForNarrator,
+    speakerWindows: this.speakerWindows,
+    localSpeechGate: this.localSpeechGate,
+    reportLocalSpeechBoundary: this.reportLocalSpeechBoundary,
+    silenceTail: this.silenceTail,
+    silenceTailOptions: this.silenceTailOptions,
+    uplinkVad: this.uplinkVad,
+    enqueueUplinkVad: this.enqueueUplinkVad,
+    teardown: this.teardown,
+    exitUplinkVad: this.exitUplinkVad,
+  };
+
+
+  this.socket.on('message', (raw: unknown) => {
+    // THE FRAME'S TWO TRUNK TIMINGS: `before-frame` parses (the shipped step writes the frame into
+    // the payload, `null` for anything the reader refuses), `after-frame` runs once the frame
+    // registry has taken it. The parse is no longer inline here — it is the table's first step, so
+    // a per-frame concern has a registration slot on either side of the routing.
+    const inbound: VoiceRealtimeTrunkPayloads['before-frame'] = { raw, frame: null };
+    this.runTrunk('before-frame', inbound);
+    const parsed = inbound.frame;
+    if (!parsed) {
+      return;
+    }
+    // THE SERVER-SIDE SIZE CHECK, applied to the frame BEFORE the registry sees it. The reading is
+    // this connection's (`environment > settings file > default`, resolved once above); a pack the
+    // browser built at a larger size — an older page, a hand-written frame, an edit racing the
+    // connect — is trimmed to the newest rows instead of being refused whole or forwarded at the
+    // old size. The browser builder remains the first line of defence; this is the one that cannot
+    // be skipped by a client.
+    const frame =
+      parsed.type === 'context'
+        ? (() => {
+            const truncated = truncateRenderedVoiceContext(parsed.text, this.contextPackRuntime.values);
+            if (truncated.truncated) {
+              this.seams.log?.(
+                `context truncated from=${truncated.sourceRows} rows/${truncated.sourceChars} chars to=${truncated.rows} rows/${truncated.chars} chars`,
+              );
+            }
+            return {
+              ...parsed,
+              text: truncated.text,
+              chars: truncated.chars,
+              rows: truncated.rows,
+            };
+          })()
+        : parsed;
+    this.frameRegistry.dispatch(frame.type, this.frameContext, this.frameState, frame);
+    this.runTrunk('after-frame', { frame });
+  });
+
+
+  // THE BROWSER LEG'S KEEPALIVE (live 2026-10-15 86559798). Mute stops every browser→server frame,
+  // and an idle relay sends nothing back, so an intermediate proxy dropped the socket after ~2.5 min
+  // of silence — and the server only noticed 28 s after the replacement had opened. A protocol ping
+  // is answered by the browser without page code; a socket that missed a whole interval's pong is
+  // ended so the server stops holding a half-open connection.
+  this.browserKeepaliveMs = this.seams.browserKeepaliveMs ?? 25_000;
+
+  this.browserAnsweredPing = true;
+
+  this.socket.on('pong', () => {
+    this.browserAnsweredPing = true;
+  });
+
+  this.browserKeepaliveTimer = this.browserKeepaliveMs > 0 && typeof this.socket.ping === 'function'
+      ? setInterval(() => {
+          if (this.socket.readyState !== this.socket.OPEN) {
+            return;
+          }
+          if (!this.browserAnsweredPing) {
+            this.seams.log?.(`teardown: the browser missed a keepalive pong within ${this.browserKeepaliveMs} ms`);
+            this.socket.terminate();
+            return;
+          }
+          this.browserAnsweredPing = false;
+          this.socket.ping();
+        }, this.browserKeepaliveMs)
+      : null;
+
+  this.browserKeepaliveTimer?.unref?.();
+
+
+  this.socket.on('close', () => {
+    if (this.browserKeepaliveTimer !== null) {
+      clearInterval(this.browserKeepaliveTimer);
+    }
+    this.seams.log?.(`teardown: the browser socket closed (audio frames received=${this.audioFramesFromBrowser})`);
+    // THE RAW-DROP EXIT CLEARS THE REGISTRY ITSELF, before any early return can skip it. This handler
+    // is reached on EVERY way the connection ends — a browser close frame, a keepalive-terminated
+    // half-open socket, a network drop — while the teardown below is not: the `uplinkVadExiting`
+    // branch returns and leaves the teardown to a bounded wait that a process killed in the meantime
+    // never finishes. The registry entry is the one thing that has to be gone the moment the
+    // connection is, so it is cleared here rather than relying on the path that a crash can cut short.
+    clearVoiceSessionActive(this.boundSessionId);
+    if (this.uplinkVadExiting) {
+      // The user-explicit exit is mid-flight on its bounded wait; `exitUplinkVad()` will call
+      // `teardown()` when the wait resolves. Tearing down here would close the socket the exit still
+      // needs for its commit's answer (§6.3). A raw drop never sets this flag, so it still tears down.
+      return;
+    }
+    this.teardown();
+  });
 }

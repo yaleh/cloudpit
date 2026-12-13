@@ -19,6 +19,8 @@ import {
   readOptionalString,
 } from '@/shared/utils.js';
 
+import { AcpResidentHostDriverCore } from '@/modules/providers/shared/base/acp-resident-host-driver-core.js';
+import type { AcpInFlightTurn } from '@/modules/providers/shared/base/acp-resident-host-driver-core.js';
 import {
   createDshPermissionBridge,
   type DshPermissionBridge,
@@ -95,12 +97,18 @@ import {
  * closed without parking the turn.
  */
 
-export class DshHostDriver implements IProviderHostDriver {
+export class DshHostDriver
+  extends AcpResidentHostDriverCore<DshResidentSession, PendingLaunch, DshHostDriverLaunchOptions, DshResidentSessionReading>
+  implements IProviderHostDriver {
   /**
    * Load-bearing: the manager may place a second conversation on this host
    * instead of opening a second process, which is the M0-measured shape.
    */
   readonly multiplexedHost = true;
+
+  protected readonly providerLabel = 'Dsh';
+  protected readonly notStartedErrorCode = DSH_HOST_NOT_STARTED_CODE;
+  protected readonly interruptGraceMs: number;
 
   /**
    * The ACP permission bridge: the shared Cloudpit approval protocol plus the
@@ -112,7 +120,6 @@ export class DshHostDriver implements IProviderHostDriver {
 
   private readonly dshHome: string;
   private readonly readProfile: ((ownerUserId: number) => DshAcpProfileSnapshot) | null;
-  private readonly launch: DshHostDriverLaunchOptions;
   private readonly hostPort: DshHostPort | null;
   private readonly permissionDecision: DshPermissionDecision;
   private readonly explicitPermissionDecision: boolean;
@@ -120,7 +127,6 @@ export class DshHostDriver implements IProviderHostDriver {
   private readonly requestTimeoutMs: number;
   private readonly promptIdleTimeoutMs: number | undefined;
   private readonly promptCeilingMs: number | undefined;
-  private readonly interruptGraceMs: number;
   private readonly cancelGraceMs: number;
   private readonly cancelledPromptRetryDelayMs: number;
   private readonly closeRequestMs: number;
@@ -128,34 +134,32 @@ export class DshHostDriver implements IProviderHostDriver {
   private readonly closeKillMs: number | undefined;
   private readonly defaultModelProviderId: string;
 
-  private readonly sessions = new DshSessionState();
+  private readonly state = new DshSessionState();
   private readonly hosts = new Map<string, HostEntry>();
-  private readonly pendingLaunches = new Map<string, PendingLaunch>();
   private readonly hostIdByAppSession = new Map<string, string>();
   private readonly createdSessionIds = new Set<string>();
-  private readonly closedHostIds = new Set<string>();
   /** Timed-out turns whose agent has not yet sent its terminal reply. */
   private readonly lateTurns = new DshLateTurnRegistry();
 
   constructor(options: DshHostDriverOptions) {
+    super(options.launch ?? {});
     this.dshHome = options.dshHome;
     this.readProfile = options.readProfile ?? null;
-    this.launch = options.launch ?? {};
     this.hostPort = options.hostPort ?? null;
     this.permissionDecision = options.permissionDecision ?? 'reject-once';
     this.explicitPermissionDecision = options.permissionDecision !== undefined;
     this.permissions = createDshPermissionBridge({
       resolveAppSession: (providerSessionId, hostId) => {
-        const session = this.sessions.forProviderSessionId(providerSessionId);
+        const session = this.state.forProviderSessionId(providerSessionId);
         if (session) {
           return session.appSessionId;
         }
         // ACP names the session on every measured request, but a request that
         // omits it still has an unambiguous owner when this host serves one.
-        const onHost = this.sessions.forHost(hostId);
+        const onHost = this.state.forHost(hostId);
         return onHost.length === 1 ? onHost[0].appSessionId : null;
       },
-      writerFor: (appSessionId) => this.sessions.get(appSessionId)?.activeTurn?.writer ?? null,
+      writerFor: (appSessionId) => this.state.get(appSessionId)?.activeTurn?.writer ?? null,
       // 0 connected clients (the default) makes every request unattended.
       connectedClientCount: options.connectedClientCount ?? (() => 0),
       approvalTimeoutMs: options.approvalTimeoutMs,
@@ -198,7 +202,7 @@ export class DshHostDriver implements IProviderHostDriver {
 
   /** Starts the one process behind `host`, or returns the process already started for it. */
   async startHost(host: ProcessHost, sink: IProviderHostDriverSink): Promise<ProcessHost> {
-    this.closedHostIds.delete(host.hostId);
+    this.clearClosedHost(host.hostId);
     for (const appSessionId of host.bindings.keys()) {
       this.hostIdByAppSession.set(appSessionId, host.hostId);
     }
@@ -225,10 +229,10 @@ export class DshHostDriver implements IProviderHostDriver {
     const facts = await prepareDshAcpLaunch({
       dshHome: profile.dshHome || this.dshHome,
       profile,
-      command: this.launch.command,
-      commandArgs: this.launch.commandArgs,
-      env: this.launch.env,
-      patchPath: this.launch.patchPath,
+      command: this.driverLaunch.command,
+      commandArgs: this.driverLaunch.commandArgs,
+      env: this.driverLaunch.env,
+      patchPath: this.driverLaunch.patchPath,
     });
     const process = new DshAcpHost({
       launch: facts,
@@ -264,15 +268,17 @@ export class DshHostDriver implements IProviderHostDriver {
     return host;
   }
 
-  /** Records the application session on this host; the ACP conversation opens on its first turn. */
-  async bind(host: ProcessHost, binding: SessionBinding): Promise<void> {
+  /** Records the binding on the driver's owner-scoped session state. */
+  protected adoptBinding(
+    host: ProcessHost,
+    binding: SessionBinding,
+    pending: PendingLaunch | null,
+  ): boolean {
     this.requireHost(host.hostId);
-    const pending = this.pendingLaunches.get(binding.appSessionId);
-    this.pendingLaunches.delete(binding.appSessionId);
     // A restarted host resumes the conversation the session row already owns;
     // only a session with no stored native id opens a new one.
     const providerSessionId = binding.providerSessionId ?? pending?.providerSessionId ?? null;
-    this.sessions.bind({
+    this.state.bind({
       appSessionId: binding.appSessionId,
       hostId: host.hostId,
       providerSessionId,
@@ -283,99 +289,65 @@ export class DshHostDriver implements IProviderHostDriver {
       cwd: pending?.cwd ?? null,
     });
     this.hostIdByAppSession.set(binding.appSessionId, host.hostId);
-  }
-
-  /** Delivers one turn with no writer (the `IProviderHostDriver` surface). */
-  async submit(host: ProcessHost, appSessionId: string, turn: HostTurnInput): Promise<void> {
-    await this.dispatchTurn(host, appSessionId, turn, null);
-  }
-
-  /**
-   * The resident turn entry `provider-runtime.service` dispatches to.
-   *
-   * A cold dispatch opens the session's own host first; a warm one writes into
-   * the process already holding the conversation.
-   */
-  async run(
-    appSessionId: string,
-    turn: HostTurnInput,
-    writer: ProviderRuntimeWriter,
-    context: ProviderRuntimeContext,
-  ): Promise<DshResidentSessionReading> {
-    let host = this.liveHostFor(appSessionId);
-    if (!host) {
-      await this.startResidentSession(appSessionId, { options: turn.options ?? {}, context });
-      host = this.liveHostFor(appSessionId);
-    }
-    if (!host) {
-      throw new AppError('DSH host driver was asked to run a turn before a host was started.', {
-        code: DSH_HOST_NOT_STARTED_CODE,
-        statusCode: 409,
-      });
-    }
-    await this.dispatchTurn(host, appSessionId, turn, writer);
-    return this.readSession(appSessionId);
-  }
-
-  /**
-   * Stops the turn in flight with the measured id-less `session/cancel`.
-   *
-   * ACP sends no reply to the notification, so the in-flight `session/prompt`
-   * is the terminal signal. If it does not settle inside the grace, the driver
-   * treats its own cancel as terminal; the process and conversation are
-   * untouched either way.
-   */
-  async interrupt(host: ProcessHost, appSessionId: string): Promise<boolean> {
-    const session = this.sessions.get(appSessionId);
-    const turn = session?.activeTurn;
-    const entry = this.hosts.get(host.hostId);
-    if (!session || !turn || !session.providerSessionId || !entry?.process.isAlive()) {
-      return false;
-    }
-    entry.process.notify('session/cancel', { sessionId: session.providerSessionId });
-    turn.cancelled = true;
-    // The cancel is a notification, so the agent's acceptance of it is only
-    // observable through the in-flight prompt's reply. Track it as a gate the
-    // next dispatch must wait behind, exactly like a timeout's cancellation.
-    const cancellation = this.sessions.beginCancellation(session, this.cancelGraceMs);
-    // A prompt parked on an approval must not wait out the approval timeout: the
-    // person's cancel is the answer, and it is a cancellation, not a rejection.
-    void this.permissions.settleSession(appSessionId);
-    const settled = await Promise.race([
-      turn.prompt.then(() => true),
-      delay(this.interruptGraceMs).then(() => false),
-    ]);
-    if (!settled) {
-      this.sessions.settleTurn(appSessionId, { stopReason: 'cancelled', error: null });
-    } else {
-      // The agent's own reply is the terminal signal that the cancel completed.
-      cancellation.settle();
-    }
-    // The turn is settled for this caller; the conversation is not free until
-    // the agent has actually stopped, which the next prompt's gate waits for.
-    await this.sessions.waitForCancellation(session);
     return true;
   }
 
-  /**
-   * Applies a model/effort change through the measured `session/set_config_option`.
-   *
-   * Both are live verbs: the measured result is the complete `configOptions`
-   * array, which replaces the session's cache. `permissionMode` has no measured
-   * ACP verb in this milestone, so a patch naming only that is `next-turn`.
-   */
-  async reconfigure(
+  /** The DSH process exists from `startHost`; `bind` opens no second client. */
+  protected ensureClient(): void {}
+
+  /** DSH's session rows live in `DshSessionState`, not the base map. */
+  protected sessionByAppId(appSessionId: string): DshResidentSession | null {
+    return this.state.get(appSessionId) ?? null;
+  }
+
+  protected sessionsOnHost(hostId: string): DshResidentSession[] {
+    return this.state.forHost(hostId);
+  }
+
+  protected inFlightTurnFor(appSessionId: string): AcpInFlightTurn | null {
+    const session = this.state.get(appSessionId);
+    const turn = session?.activeTurn;
+    const entry = session ? this.hosts.get(session.hostId) : undefined;
+    if (!session || !turn || !session.providerSessionId || !entry?.process.isAlive()) {
+      return null;
+    }
+    const providerSessionId = session.providerSessionId;
+    let cancellation: { settle(): void } | null = null;
+    return {
+      requestCancel: () => {
+        entry.process.notify('session/cancel', { sessionId: providerSessionId });
+        turn.cancelled = true;
+        // The cancel is a notification, so the agent's acceptance of it is only
+        // observable through the in-flight prompt's reply. Track it as a gate the
+        // next dispatch must wait behind, exactly like a timeout's cancellation.
+        cancellation = this.state.beginCancellation(session, this.cancelGraceMs);
+        // A prompt parked on an approval must not wait out the approval timeout:
+        // the person's cancel is the answer, and it is a cancellation, not a rejection.
+        void this.permissions.settleSession(appSessionId);
+      },
+      // The grace elapsed with no reply: settle the turn for this caller.
+      settleCancelled: () => {
+        this.state.settleTurn(appSessionId, { stopReason: 'cancelled', error: null });
+      },
+      awaitTerminal: () => turn.prompt.then(() => undefined),
+      // The agent's own reply is the terminal signal that the cancel completed.
+      onTerminal: () => {
+        cancellation?.settle();
+      },
+      waitForCancellationGate: () => this.state.waitForCancellation(session),
+    };
+  }
+
+  protected async applyReconfigurePatch(
     host: ProcessHost,
     appSessionId: string,
     patch: HostReconfigurePatch,
-  ): Promise<'live' | 'next-turn'> {
-    if (host.mode !== 'resident') return 'next-turn';
-    const session = this.sessions.get(appSessionId);
+  ): Promise<boolean> {
+    const session = this.state.get(appSessionId);
     const entry = this.hosts.get(host.hostId);
     if (!session?.providerSessionId || !session.providerSessionLoaded || !entry?.process.isAlive()) {
-      return 'next-turn';
+      return false;
     }
-
     let applied = false;
     if (patch.model) {
       const providerId = readModelProviderId(session) ?? this.defaultModelProviderId;
@@ -386,78 +358,91 @@ export class DshHostDriver implements IProviderHostDriver {
       await this.applyConfigOption(entry.process, session, 'reasoning_effort', patch.effort);
       applied = true;
     }
-    return applied ? 'live' : 'next-turn';
+    return applied;
   }
 
   /** Detaches one conversation without stopping the process. */
-  async unbind(host: ProcessHost, appSessionId: string, reason: HostCloseReason): Promise<void> {
-    void reason;
-    const session = this.sessions.get(appSessionId);
-    if (!session) return;
-    const entry = this.hosts.get(host.hostId);
-    this.sessions.settleTurn(appSessionId, {
+  protected async detachSession(
+    _host: ProcessHost,
+    session: DshResidentSession,
+    message: string,
+  ): Promise<void> {
+    const entry = this.hosts.get(session.hostId);
+    this.state.settleTurn(session.appSessionId, {
       stopReason: null,
-      error: { message: 'Session unbound.' },
+      error: { message },
     });
     // A request nobody can answer any more is settled as a cancellation rather
     // than left to time out against a writer that is going away.
-    await this.permissions.settleSession(appSessionId);
+    await this.permissions.settleSession(session.appSessionId);
     if (entry && session.providerSessionId) {
       await this.closeProviderSession(entry.process, session.providerSessionId);
       this.createdSessionIds.delete(session.providerSessionId);
     }
-    this.sessions.remove(appSessionId);
-    this.hostIdByAppSession.delete(appSessionId);
-    this.lateTurns.clear(appSessionId);
+    this.state.remove(session.appSessionId);
+    this.hostIdByAppSession.delete(session.appSessionId);
+    this.lateTurns.clear(session.appSessionId);
   }
 
-  /** Ends the conversation(s) and the process group; bound is the configured grace. */
-  async closeHost(host: ProcessHost, reason: HostCloseReason): Promise<void> {
-    void reason;
-    const entry = this.hosts.get(host.hostId);
-    if (!entry) {
-      this.closedHostIds.add(host.hostId);
-      return;
+  /** Closes one conversation of a host that is going away. */
+  protected async closeOneSession(
+    _host: ProcessHost,
+    session: DshResidentSession,
+    message: string,
+  ): Promise<void> {
+    const entry = this.hosts.get(session.hostId);
+    this.state.settleTurn(session.appSessionId, {
+      stopReason: null,
+      error: { message },
+    });
+    await this.permissions.settleSession(session.appSessionId);
+    if (entry && session.providerSessionId) {
+      await this.closeProviderSession(entry.process, session.providerSessionId);
+      this.createdSessionIds.delete(session.providerSessionId);
     }
-    this.closedHostIds.add(host.hostId);
-    this.hosts.delete(host.hostId);
-
-    for (const session of this.sessions.forHost(host.hostId)) {
-      this.sessions.settleTurn(session.appSessionId, {
-        stopReason: null,
-        error: { message: 'Host closed.' },
-      });
-      await this.permissions.settleSession(session.appSessionId);
-      if (session.providerSessionId) {
-        await this.closeProviderSession(entry.process, session.providerSessionId);
-        this.createdSessionIds.delete(session.providerSessionId);
-      }
-      this.sessions.remove(session.appSessionId);
-      this.hostIdByAppSession.delete(session.appSessionId);
-      this.lateTurns.clear(session.appSessionId);
-    }
-    await entry.process.stop();
+    this.state.remove(session.appSessionId);
+    this.hostIdByAppSession.delete(session.appSessionId);
+    this.lateTurns.clear(session.appSessionId);
   }
 
-  /**
-   * Opens this conversation's own process on demand. Idempotent: a live host is
-   * answered rather than duplicated.
-   */
-  async startResidentSession(
+  protected hasHostResources(hostId: string): boolean {
+    return this.hosts.has(hostId);
+  }
+
+  /** Ends the process group; only after every conversation is closed. */
+  protected async closeHostResources(hostId: string): Promise<void> {
+    const entry = this.hosts.get(hostId);
+    this.hosts.delete(hostId);
+    await entry?.process.stop();
+  }
+
+  protected sessionNotBoundError(appSessionId: string): AppError {
+    return new AppError(`No DSH resident session is bound for "${appSessionId}".`, {
+      code: DSH_HOST_NOT_STARTED_CODE, statusCode: 409,
+    });
+  }
+
+  protected hostClosedError(): AppError {
+    return new AppError('DSH resident host is closed.', {
+      code: DSH_HOST_NOT_FOUND_CODE, statusCode: 409,
+    });
+  }
+
+  protected residentHostPort(): unknown | null {
+    return this.hostPort;
+  }
+
+  protected hostPortMissingError(): AppError {
+    return new AppError(
+      'DshHostDriver.startResidentSession needs the session-host manager (the `hostPort` option).',
+      { code: DSH_HOST_PORT_MISSING_CODE, statusCode: 500 },
+    );
+  }
+
+  protected prepareResidentLaunch(
     appSessionId: string,
     launch: HostResidentLaunch,
-  ): Promise<HostResidentStartResult> {
-    const existing = this.liveHostFor(appSessionId);
-    if (existing) {
-      return { hostId: existing.hostId, pid: existing.pid };
-    }
-    const hostPort = this.hostPort;
-    if (!hostPort) {
-      throw new AppError(
-        'DshHostDriver.startResidentSession needs the session-host manager (the `hostPort` option).',
-        { code: DSH_HOST_PORT_MISSING_CODE, statusCode: 500 },
-      );
-    }
+  ): PendingLaunch {
     const ownerId = launch.context.resolveSessionOwnerId?.(appSessionId);
     const scopeKey = launch.scopeKey ?? (ownerId === null || ownerId === undefined ? null : `dsh-user:${ownerId}`);
     if (scopeKey === null || !/^dsh-user:[1-9][0-9]*$/.test(scopeKey)) {
@@ -466,36 +451,40 @@ export class DshHostDriver implements IProviderHostDriver {
       });
     }
     const options = launch.options ?? {};
-    this.pendingLaunches.set(appSessionId, {
+    return {
       cwd: resolveTurnCwd(options, null),
       // The app session row is the source of truth for the ACP conversation id;
       // a host restart must resume it rather than mint a new one.
       providerSessionId: launch.context.resolveProviderSessionId(appSessionId),
+    };
+  }
+
+  protected async openResidentHost(
+    appSessionId: string,
+    launch: HostResidentLaunch,
+  ): Promise<ProcessHost> {
+    const ownerId = launch.context.resolveSessionOwnerId?.(appSessionId);
+    const scopeKey = launch.scopeKey ?? (ownerId === null || ownerId === undefined ? null : `dsh-user:${ownerId}`);
+    const bound = await this.hostPort!.bindSession({
+      provider: 'dsh',
+      mode: 'resident',
+      appSessionId,
+      driver: this,
+      // `prepareResidentLaunch` validated this same scope immediately before.
+      scopeKey: scopeKey as string,
     });
-    try {
-      const bound = await hostPort.bindSession({
-        provider: 'dsh',
-        mode: 'resident',
-        appSessionId,
-        driver: this,
-        scopeKey,
+    if (!bound.ok) {
+      throw new AppError(`DSH session could not bind to its owner-scoped host (${bound.code}).`, {
+        code: 'DSH_HOST_BIND_REFUSED', statusCode: 409,
       });
-      if (!bound.ok) {
-        throw new AppError(`DSH session could not bind to its owner-scoped host (${bound.code}).`, {
-          code: 'DSH_HOST_BIND_REFUSED', statusCode: 409,
-        });
-      }
-      const host = hostPort.liveHostForSession(appSessionId);
-      if (!host || host.hostId !== bound.hostId) {
-        throw new AppError('DSH host manager did not return the newly bound owner-scoped host.', {
-          code: DSH_HOST_NOT_STARTED_CODE, statusCode: 409,
-        });
-      }
-      return { hostId: host.hostId, pid: host.pid };
-    } catch (error) {
-      this.pendingLaunches.delete(appSessionId);
-      throw error;
     }
+    const host = this.hostPort!.liveHostForSession(appSessionId);
+    if (!host || host.hostId !== bound.hostId) {
+      throw new AppError('DSH host manager did not return the newly bound owner-scoped host.', {
+        code: DSH_HOST_NOT_STARTED_CODE, statusCode: 409,
+      });
+    }
+    return host;
   }
 
   /**
@@ -516,7 +505,7 @@ export class DshHostDriver implements IProviderHostDriver {
 
   /** The reading the M2 criterion prints: identity, cwd, config options and turn state. */
   readSession(appSessionId: string): DshResidentSessionReading {
-    const session = this.sessions.require(appSessionId);
+    const session = this.state.require(appSessionId);
     return {
       appSessionId: session.appSessionId,
       hostId: session.hostId,
@@ -538,13 +527,13 @@ export class DshHostDriver implements IProviderHostDriver {
   }
 
   /** Runs one turn to its terminal `session/prompt` reply. */
-  private async dispatchTurn(
+  protected async dispatchTurn(
     host: ProcessHost,
     appSessionId: string,
     turn: HostTurnInput,
     writer: ProviderRuntimeWriter | null,
   ): Promise<void> {
-    const session = this.sessions.require(appSessionId);
+    const session = this.state.require(appSessionId);
     const entry = this.requireHost(host.hostId);
     const requestedCwd = resolveTurnCwd(turn.options ?? {}, session.cwd);
 
@@ -557,7 +546,7 @@ export class DshHostDriver implements IProviderHostDriver {
 
     session.turnSerial += 1;
     const blockKey = `dsh-${appSessionId}-${session.turnSerial}-1`;
-    const turnState = this.sessions.beginTurn(appSessionId, writer, blockKey);
+    const turnState = this.state.beginTurn(appSessionId, writer, blockKey);
     const runId = `dsh-turn-${appSessionId}-${session.turnSerial}`;
 
     entry.sink?.leaseAdded(appSessionId, { kind: 'turn', runId });
@@ -573,11 +562,11 @@ export class DshHostDriver implements IProviderHostDriver {
         // being reported as an unknown id.
         onLateReply: (settlement) =>
           settleLateReplyForTurn(this.lateTurns, appSessionId, turnState, settlement,
-            () => this.sessions.get(appSessionId)?.cancelling?.settle()),
+            () => this.state.get(appSessionId)?.cancelling?.settle()),
       })
         .then((result) => {
           const stopReason = isRecord(result) ? readOptionalString(result.stopReason) ?? null : null;
-          this.sessions.settleTurn(appSessionId, { stopReason, error: null });
+          this.state.settleTurn(appSessionId, { stopReason, error: null });
         }).catch((error: unknown) => {
           // A timed-out prompt is cancelled, not finished: keep the conversation
           // closed until the agent's own cancellation completes (its late reply
@@ -587,22 +576,22 @@ export class DshHostDriver implements IProviderHostDriver {
           if (error instanceof AppError && error.code === DSH_ACP_TIMEOUT_CODE) {
             // The late segment must exist before the local settle.
             this.lateTurns.begin(appSessionId, turnState);
-            this.sessions.beginCancellation(session, this.cancelGraceMs);
+            this.state.beginCancellation(session, this.cancelGraceMs);
             void this.permissions.settleSession(appSessionId);
             cancelTimedOutPrompt(entry.process, providerSessionId);
           }
-          this.sessions.settleTurn(appSessionId, { stopReason: null, error: turnFailure(error) });
+          this.state.settleTurn(appSessionId, { stopReason: null, error: turnFailure(error) });
         });
     } catch (error) {
       failure = error;
-      this.sessions.settleTurn(appSessionId, { stopReason: null, error: turnFailure(error) });
+      this.state.settleTurn(appSessionId, { stopReason: null, error: turnFailure(error) });
     }
 
     const outcome = await turnState.prompt;
     entry.sink?.leaseRemoved(appSessionId, 'turn');
-    const stillCurrent = this.sessions.get(appSessionId)?.activeTurn === turnState;
+    const stillCurrent = this.state.get(appSessionId)?.activeTurn === turnState;
     if (stillCurrent) {
-      this.sessions.settleTurn(appSessionId, outcome);
+      this.state.settleTurn(appSessionId, outcome);
     }
 
     if (writer && turnState.providerSessionId) {
@@ -648,7 +637,7 @@ export class DshHostDriver implements IProviderHostDriver {
     command: string,
     hooks?: DshAcpRequestHooks,
   ): Promise<unknown> {
-    await this.sessions.waitForCancellation(session);
+    await this.state.waitForCancellation(session);
     try {
       return await process.request('session/prompt', {
         sessionId: providerSessionId,
@@ -656,7 +645,7 @@ export class DshHostDriver implements IProviderHostDriver {
       }, undefined, hooks);
     } catch (error) {
       if (!isDshSessionActiveError(error)) throw error;
-      await this.sessions.waitForCancellation(session);
+      await this.state.waitForCancellation(session);
       await delay(this.cancelledPromptRetryDelayMs);
       return process.request('session/prompt', {
         sessionId: providerSessionId,
@@ -706,7 +695,7 @@ export class DshHostDriver implements IProviderHostDriver {
     }
     session.providerSessionLoaded = true;
     session.cwd = cwd;
-    this.sessions.attachProviderSession(session, sessionId);
+    this.state.attachProviderSession(session, sessionId);
     this.createdSessionIds.add(sessionId);
     this.adoptConfigOptions(session, result);
     writer?.send({
@@ -774,7 +763,7 @@ export class DshHostDriver implements IProviderHostDriver {
     params: { sessionId?: string; update?: AnyRecord },
   ): void {
     if (!params.update) return;
-    const session = this.sessions.forProviderSessionId(params.sessionId);
+    const session = this.state.forProviderSessionId(params.sessionId);
     if (!session || session.hostId !== hostId) return;
     const turn = session.activeTurn;
     // A timed-out turn's agent may keep working: its updates go to the late block.
@@ -800,8 +789,8 @@ export class DshHostDriver implements IProviderHostDriver {
   }
 
   private handleExit(hostId: string, reason: string): void {
-    for (const session of this.sessions.forHost(hostId)) {
-      this.sessions.settleTurn(session.appSessionId, {
+    for (const session of this.state.forHost(hostId)) {
+      this.state.settleTurn(session.appSessionId, {
         stopReason: null,
         error: { message: `DSH ACP process exited (${reason}).` },
       });
