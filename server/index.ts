@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Load environment variables before other imports execute.
+import { DATA_ROOTS } from './load-env.js';
 import fs, { promises as fsPromises } from 'fs';
 import path from 'path';
 import os from 'os';
@@ -289,13 +290,15 @@ const SESSION_HOST_SHUTDOWN_TIMEOUT_MS = 5_000;
 
 // Cross-module wiring, built once and handed to the modules that need it.
 const core = createCockpitLiaisonWiring({ serverSettings });
+// The ONE control service, named once so every consumer (socket, timer, gateway) uses it.
+const chatControl = core.chatControl;
 const mcpDeps = createMcpControlDeps({
-    chatControl: core.chatControl,
+    chatControl: chatControl,
     buildInfo: BUILD_INFO,
     runningVersion: RUNNING_VERSION,
 });
 const voiceSeams = createVoiceRealtimeSeamsWiring({
-    chatControl: core.chatControl,
+    chatControl: chatControl,
     mcp: {
         approvals: mcpDeps.mcpApprovalsDeps,
         readTools: mcpDeps.mcpReadToolDeps,
@@ -317,7 +320,7 @@ const compositionTable = createCompositionTable([
     createWebsocketComposition({
         server,
         serverSettings,
-        chatControl: core.chatControl,
+        chatControl: chatControl,
         uiNavigations: mcpDeps.uiNavigations,
         cockpitHub: core.cockpitHub,
         voiceRealtime: voiceHandler.voiceRealtime,
@@ -435,7 +438,7 @@ mountGatewayAndOAuth({
     authenticateToken,
     accessTokensService: httpRoutes.accessTokensService,
     oauthStore: httpRoutes.oauthStore,
-    chatControl: core.chatControl,
+    chatControl: chatControl,
     cockpitCards: core.cockpitCards,
     mcp: {
         approvals: mcpDeps.mcpApprovalsDeps,
@@ -602,7 +605,7 @@ async function startServer() {
             // Sends anything that came due while the server was not running,
             // then keeps polling. Handed the same control service the WebSocket
             // gateway uses, so a scheduled turn is a run the UI can watch.
-            initializeScheduledMessageDispatcher(core.chatControl);
+            initializeScheduledMessageDispatcher(chatControl);
 
             // Start server-side plugin processes for enabled plugins
             startEnabledPluginServers().catch(err => {

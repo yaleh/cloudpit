@@ -58,7 +58,9 @@ import { MCP_GATEWAY_PATH, mountMcpGateway } from '../index.js';
 
 const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(TEST_DIR, '../../../..');
-const INDEX_PATH = path.join(REPO_ROOT, 'server', 'index.ts');
+// The `/mcp` mount and the static layer are both in the root's gateway/OAuth
+// composition step after the composition-root split.
+const INDEX_PATH = path.join(REPO_ROOT, 'server', 'mcp-gateway-oauth-wiring.ts');
 
 /** The transport measured alone: AC-241 owns real token auth and replaces this. */
 const passthrough: RequestHandler = (_req, _res, next) => next();
@@ -441,7 +443,7 @@ test('(c) the gate decides at mount time: off attaches nothing (404), on attache
   assert.equal(onTrue.exchange.reading.status, 200, `with the gate open the transport must serve the request: ${describeHttp(onTrue.exchange.reading)}`);
 });
 
-test('(d) server/index.ts mounts /mcp before the static-assets middleware, and the scanner is order-sensitive', () => {
+test('(d) the composition root mounts /mcp before the static-assets middleware, and the scanner is order-sensitive', () => {
   const realSource = readFileSync(INDEX_PATH, 'utf8');
   const real = checkMountOrder(realSource);
   const reversed = checkMountOrder(REVERSED_MOUNT_SOURCE);
@@ -454,12 +456,12 @@ test('(d) server/index.ts mounts /mcp before the static-assets middleware, and t
     ].join('\n'),
   );
 
-  assert.equal(real.mountFound, true, 'server/index.ts must call mountMcpGateway');
-  assert.equal(real.staticMountFound, true, 'server/index.ts must call app.use(createStaticAssetsMiddleware(...))');
+  assert.equal(real.mountFound, true, 'the composition root must call mountMcpGateway');
+  assert.equal(real.staticMountFound, true, 'the composition root must call app.use(createStaticAssetsMiddleware(...))');
   assert.equal(
     real.mountBeforeStatic,
     true,
-    `server/index.ts must mount /mcp BEFORE the static layer (mount line ${real.mountLine}, static line ${real.staticLine})`,
+    `the composition root must mount /mcp BEFORE the static layer (mount line ${real.mountLine}, static line ${real.staticLine})`,
   );
 
   // The negative control: the same scanner on a source with the order reversed

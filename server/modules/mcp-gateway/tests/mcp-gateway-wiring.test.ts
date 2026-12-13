@@ -108,7 +108,11 @@ function say(line: string): void {
 // =====================================================================
 
 const CONSTRUCTOR = 'createChatControlService';
-const CONSUMERS = ['createWebSocketServer', 'initializeScheduledMessageDispatcher', 'createMcpGatewayModule'] as const;
+const CONSUMERS = {
+  websocket: ['createWebSocketServer', 'mountWebsocketModule'],
+  scheduled: ['initializeScheduledMessageDispatcher'],
+  gateway: ['createMcpGatewayModule'],
+} as const;
 
 export type ConsumerHits = { websocket: boolean; scheduled: boolean; gateway: boolean };
 
@@ -181,7 +185,7 @@ export function scanSingleControlServiceWiring(source: string): WiringReading {
   };
 
   /** Whether a consumer call exists AND takes the single identifier as an argument. */
-  const consumerHit = (name: string): boolean => {
+  const consumerHit = (names: readonly string[]): boolean => {
     if (identifier === null) {
       return false;
     }
@@ -191,7 +195,7 @@ export function scanSingleControlServiceWiring(source: string): WiringReading {
         !hit &&
         ts.isCallExpression(node) &&
         ts.isIdentifier(node.expression) &&
-        node.expression.text === name &&
+        (names as readonly string[]).includes(node.expression.text) &&
         node.arguments.some((argument) => subtreeHasIdentifier(argument, identifier))
       ) {
         hit = true;
@@ -209,9 +213,9 @@ export function scanSingleControlServiceWiring(source: string): WiringReading {
     constructBindings: constructors.map((entry) => entry.binding),
     identifier,
     consumers: {
-      websocket: consumerHit(CONSUMERS[0]),
-      scheduled: consumerHit(CONSUMERS[1]),
-      gateway: consumerHit(CONSUMERS[2]),
+      websocket: consumerHit(CONSUMERS.websocket),
+      scheduled: consumerHit(CONSUMERS.scheduled),
+      gateway: consumerHit(CONSUMERS.gateway),
     },
   };
 }
@@ -244,8 +248,19 @@ const MOVED_IDENTIFIER_SOURCE = [
   'mountMcpGateway(app, createMcpGatewayModule({ control: someOtherControl }));',
 ].join('\n');
 
-test('(a) server/index.ts constructs one control service and hands the same identifier to all three consumers', () => {
-  const indexSource = readFileSync(fileURLToPath(new URL('../../../index.ts', import.meta.url)), 'utf8');
+test('(a) the composition root constructs one control service and hands the same identifier to all three consumers', () => {
+  // The constructor and its consumers live in the root's composition steps after
+  // the split; read them wholesale so the "one instance, three consumers" invariant
+  // is taken over the same surface the process runs.
+  const rootFiles = [
+    'index.ts',
+    'cockpit-liaison-wiring.ts',
+    'websocket-wiring.ts',
+    'mcp-gateway-oauth-wiring.ts',
+  ];
+  const indexSource = rootFiles
+    .map((file) => readFileSync(fileURLToPath(new URL(`../../../${file}`, import.meta.url)), 'utf8'))
+    .join('\n');
   const real = scanSingleControlServiceWiring(indexSource);
 
   const twice = scanSingleControlServiceWiring(TWO_CONSTRUCTORS_SOURCE);
@@ -257,7 +272,7 @@ test('(a) server/index.ts constructs one control service and hands the same iden
   say(`(a) moved.consumers=${JSON.stringify(moved.consumers)} identifier=${JSON.stringify(moved.identifier)}`);
 
   // The real reading: exactly one constructor, one identifier, three consumers.
-  assert.equal(real.constructCount, 1, 'server/index.ts must construct the chat control service exactly once');
+  assert.equal(real.constructCount, 1, 'the composition root must construct the chat control service exactly once');
   assert.equal(real.identifier, 'chatControl', 'the constructor must be bound to `chatControl`');
   assert.equal(real.consumers.websocket, true, '`chatControl` must be an argument of createWebSocketServer');
   assert.equal(real.consumers.scheduled, true, '`chatControl` must be an argument of initializeScheduledMessageDispatcher');
@@ -559,11 +574,25 @@ test('(b) the three barrels export the GOAL-020 symbols and the gateway consumes
   };
   const sources: { path: string; source: string; kind: 'gateway' | 'root' }[] = collectGatewaySources(gatewayDir)
     .sort((a, b) => a.path.localeCompare(b.path));
-  sources.push({
-    path: 'server/index.ts',
-    source: readFileSync(path.resolve(testsDir, '../../../index.ts'), 'utf8'),
-    kind: 'root',
-  });
+  // The root's composition steps are the files that reach the barrels after the
+  // composition-root split; each is scanned as a root consumer.
+  for (const file of [
+    'index.ts',
+    'cockpit-liaison-wiring.ts',
+    'mcp-control-deps.ts',
+    'voice-realtime-seams-wiring.ts',
+    'voice-realtime-handler-wiring.ts',
+    'websocket-wiring.ts',
+    'session-hosts-wiring.ts',
+    'http-routes-wiring.ts',
+    'mcp-gateway-oauth-wiring.ts',
+  ]) {
+    sources.push({
+      path: `server/${file}`,
+      source: readFileSync(path.resolve(testsDir, `../../../${file}`), 'utf8'),
+      kind: 'root',
+    });
+  }
 
   const unionSources = [readFileSync(path.resolve(testsDir, '../../websocket/services/dispatch/chat-run-registry.service.ts'), 'utf8')];
 

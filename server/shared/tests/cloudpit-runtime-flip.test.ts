@@ -154,6 +154,9 @@ test('AC3: the bootstrap and the CLI derive the default database from the resolv
   const loadEnvSource = readApplicationFile('server/load-env.ts');
   const cliModuleSource = readApplicationFile('server/modules/cli/cli.module.ts');
   const indexSource = readApplicationFile('server/index.ts');
+  // The cockpit feedback file is assembled in the root's cockpit/liaison
+  // composition step after the composition-root split.
+  const cockpitSource = readApplicationFile('server/cockpit-liaison-wiring.ts');
 
   assert.ok(
     loadEnvSource.includes('resolveDataRoots()'),
@@ -184,12 +187,12 @@ test('AC3: the bootstrap and the CLI derive the default database from the resolv
     `server/index.ts must evaluate the bootstrap first: ${firstImport}`,
   );
   assert.ok(
-    indexSource.includes('DATA_ROOTS.cockpitCardFeedbackPath'),
-    'server/index.ts must reuse the boot resolution for the cockpit feedback file',
+    cockpitSource.includes('DATA_ROOTS.cockpitCardFeedbackPath'),
+    'the composition root must reuse the boot resolution for the cockpit feedback file',
   );
   assert.ok(
-    !indexSource.includes("path.join(os.homedir(), '.cloudcli', 'cockpit-card-feedback.json')"),
-    'server/index.ts must not carry the legacy cockpit feedback default',
+    !cockpitSource.includes("path.join(os.homedir(), '.cloudcli', 'cockpit-card-feedback.json')"),
+    'the composition root must not carry the legacy cockpit feedback default',
   );
 });
 
