@@ -1,0 +1,53 @@
+# Architecture change-impact budget: the sample row plus the generated-i18n rule.
+#
+# `scripts/check-change-impact-budget.mjs` recomputes the audited matrix from git and
+# the task's own `## Touches`:
+#
+#   Work              = non-merge commits ∩ Touches minus bookkeeping
+#   owner             = src/modules/architecture/** + server/modules/architecture/**
+#   owner-out non-i18n ≤ 2
+#   i18n manual       = 0  (the 12 locale bundles are rendered from the catalog)
+#
+# The committed baseline pins the sample task `architecture-empty-state-scope-causes`
+# by landing SHA, so a future architecture change cannot quietly re-scatter files
+# outside the owner boundary or hand-edit locale bundles without this job turning red.
+# The i18n arm reads the checked-out tree (a stale or hand-edited bundle reds even when
+# the pinned range is historical); it imports the generator's own rendering functions
+# and needs no dependencies.
+name: Change Impact Budget
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: change-impact-budget-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  architecture-budget:
+    name: architecture change-impact budget
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          # The baseline pins the sample task's landing commit (510271d91) by SHA, so
+          # the job needs the full history rather than the default single commit.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      # No `npm ci`: the budget check imports only `change-impact-budget.mjs` and
+      # `generate-architecture-locales.mjs`, both of which use node builtins only.
+      - name: Architecture change-impact budget (sample row + generated i18n)
+        run: npm run check:change-impact-budget
