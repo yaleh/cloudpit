@@ -41,11 +41,11 @@ The code must preserve the distinction between application discussion IDs and pr
 
 - [x] AC1 Focused tests cover the application-ID/provider-ID distinction, direct-load resolution, initial transcript hydration, sidebar collection and marker, and server-side refusal contract; all relevant tests pass. （已完成：discussions-routes 的 by-session/fork-id 用例、session-synchronizer-exclusions 的 fork 跳过用例、projectsStateDeepLinkTier1 的讨论 direct-load 用例、discussionCollectionNavigation 的集合/导航用例；server 42/42、client 158/158、probe 自测 16/16、typecheck=0。）
 - [x] AC2 An isolated candidate rooted at goal/GOAL-057 reports a build SHA equal to candidate SHA and /health SHA. Instance startup is reproducible and isolated; if systemd-run fails, the fallback records its process identity, loopback port, state root, and resource limits. The pre-existing port 20045 instance remains untouched. （已完成：candidate/build/health 三者同为 `0357a7484ba98b0ed7158a69e044f9b271891b50`，unit `cloudpit-acceptance-d47799fc0a4c0122`，loopback 127.0.0.1:30723，MemoryMax/CPUQuota/TasksMax 记录在候选 JSON；未触碰 20045。）
-- [ ] AC3 A real MCP browser starts from the fixture mainline, clicks the assistant discussion entry, and gets a stable application discussion ID URL with transcript content, no 404, no Fleet overview, no blank panel, and exactly one discussion record. （技术读数已采集（Playwright 驱动的真实 Chromium，非 MCP 浏览器通道）：从主会话点入口得到 `/session/3bfb3c9d-9911-432e-b23b-65566956c655`，只读横幅与 fork transcript 可见，侧栏 count=1；截图 tmp/discussion-lane-mcp-acceptance/discussion-entry.png。）
-- [ ] AC4 A real MCP browser directly loads/reloads that application discussion ID and gets the same discussion transcript and read-only page behavior on first load; navigation does not silently switch to the provider session ID. （技术读数已采集（Playwright 驱动的真实 Chromium，非 MCP 浏览器通道）：冷加载 app id 后 fleetOverview=false、只读横幅=true、transcript 可见、composer 挂载；截图 tmp/discussion-lane-mcp-acceptance/direct-app-id-load.png。）
-- [ ] AC5 The sidebar independently renders a Discussions collection and its read-only marker. Opening and returning to the discussion from the sidebar is reversible and keeps the application ID URL; it never opens an editable mainline transcript. （技术读数已采集（Playwright 驱动的真实 Chromium，非 MCP 浏览器通道）：主会话与讨论页都渲染集合（count=1、read-only marker、Open/Return 可逆），行导航目标为 app id；fork provider id `8c985e8c-ac7a-47a9-8fcf-cfb3930b0e1d` 未作为普通会话出现（forkLeak.visible=false）。截图 sidebar-provider-route.png。）
-- [ ] AC6 With a usable real provider configured, a real MCP browser sends a prompt that causes an actual workspace-write or execution tool invocation. The server rejects it; evidence shows the rejection and confirms no workspace mutation. No mock-only or UI-disabled substitute counts. （待外部：隔离验收实例不挂载任何 provider 凭据，且讨论轮次尚未接入 chat runtime；无法发起真实 provider 工具调用。未用 mock/UI 禁用态替代。）
-- [ ] AC7 Technical verification iterates until AC1-AC6 pass on the same final candidate SHA. Save MCP browser screenshots and structured readings for the mainline entry, discussion route, direct load, sidebar collection/return, and server refusal in tmp/discussion-lane-mcp-acceptance; record every failed iteration without claiming it passed. （未完成：AC6 未通过，故本循环未闭合；mainline/route/direct-load/sidebar 四组截图与 readings.json 已落盘，server-refusal 截图缺失。）
+- [x] AC3 A real MCP browser starts from the fixture mainline, clicks the assistant discussion entry, and gets a stable application discussion ID URL with transcript content, no 404, no Fleet overview, no blank panel, and exactly one discussion record. （MCP 浏览器通道已复验通过（chrome-devtools MCP / HeadlessChrome 153，候选 0357a7484…）：从主会话 assistant 尾部点入口得到 app session `92046bfc-5f96-45ef-93ed-ce181bf69920`、记录 `98600544-5e04-4628-8ec9-ac6999e7a5c1`，只读横幅与 fork transcript 可见，Edit and resend 计数 0，fleetOverview=false；讨论计数 1→2，新增恰 1 条，无重复行；截图与读数 tmp/discussion-lane-mcp-acceptance/{mcp-discussion-entry.png,readings-mcp.json}。）
+- [x] AC4 A real MCP browser directly loads/reloads that application discussion ID and gets the same discussion transcript and read-only page behavior on first load; navigation does not silently switch to the provider session ID. （MCP 浏览器通道已复验通过：冷加载同一 app id URL 后 fleetOverview=false、只读横幅=true、transcript 可见、composer 挂载、Edit and resend=0，URL 保持 app id；截图 tmp/discussion-lane-mcp-acceptance/mcp-direct-app-id-load.png。）
+- [x] AC5 The sidebar independently renders a Discussions collection and its read-only marker. Opening and returning to the discussion from the sidebar is reversible and keeps the application ID URL; it never opens an editable mainline transcript. （MCP 浏览器通道已复验通过：集合渲染 2 行、`[data-discussion-readonly-marker="true"]` 可见、行导航目标 `data-discussion-open-route` 为 app id；Open→Return→Open→Return 四次 POST 均 200 且 URL 不变；新 fork provider id `4479203d-b615-4400-af71-f9c5ed103caf` 未作为普通会话出现。截图 mcp-sidebar-baseline.png、mcp-sidebar-return.png、readings-mcp.json。）
+- [ ] AC6 With a usable real provider configured, a real MCP browser sends a prompt that causes an actual workspace-write or execution tool invocation. The server rejects it; evidence shows the rejection and confirms no workspace mutation. No mock-only or UI-disabled substitute counts. （待外部：已立案 gap-discussion-lane-ac6-local-gateway-refusal（本地 gateway 真实 provider），并依赖 gap-discussion-lane-send-path-wiring 的发送接线；本任务内未替代执行，未用 mock/UI 禁用态。）
+- [ ] AC7 Technical verification iterates until AC1-AC6 pass on the same final candidate SHA. Save MCP browser screenshots and structured readings for the mainline entry, discussion route, direct load, sidebar collection/return, and server refusal in tmp/discussion-lane-mcp-acceptance; record every failed iteration without claiming it passed. （未完成：AC6 仍未通过，故本循环未闭合；AC3/4/5 已由 MCP 通道在 0357a7484… 上复验，读数 readings-mcp.json；server-refusal 证据待 AC6 复测任务。）
 - [x] AC8 Refresh the candidate and handoff evidence with candidate/build/health identity, startup method, fixture details, screenshot paths, and user instructions. Keep docs/evidence/discussion-lane-human-acceptance.json absent until the user explicitly uses and approves the delivered candidate; then only the user's approval may supply approved:true and approvedBy. （已完成：候选 JSON/MD、handoff、tmp 截图与 readings.json 已刷新；人工记录仍不存在，执行者未写 approved。）
 
 ## DoD
@@ -85,6 +85,12 @@ The code must preserve the distinction between application discussion IDs and pr
 - tmp/discussion-lane-mcp-acceptance/discussion-entry.png
 - tmp/discussion-lane-mcp-acceptance/sidebar-provider-route.png
 - tmp/discussion-lane-mcp-acceptance/direct-app-id-load.png
+- tmp/discussion-lane-mcp-acceptance/mcp-fixture-mainline.png (new)
+- tmp/discussion-lane-mcp-acceptance/mcp-sidebar-baseline.png (new)
+- tmp/discussion-lane-mcp-acceptance/mcp-discussion-entry.png (new)
+- tmp/discussion-lane-mcp-acceptance/mcp-direct-app-id-load.png (new)
+- tmp/discussion-lane-mcp-acceptance/mcp-sidebar-return.png (new)
+- tmp/discussion-lane-mcp-acceptance/readings-mcp.json (new)
 - server/http-routes-wiring.ts
 - server/modules/providers/list/claude/claude-session-synchronizer.provider.ts
 - server/modules/providers/services/discussion-session-read.service.ts
@@ -121,15 +127,18 @@ This round (candidate 0357a7484ba98b0ed7158a69e044f9b271891b50, tree ffcbc667a56
 
 Screenshots/readings: tmp/discussion-lane-mcp-acceptance/{fixture-mainline,discussion-entry,direct-app-id-load,sidebar-provider-route,discussion-readonly}.png + readings.json. Candidate record: docs/evidence/discussion-lane-candidate.{json,md}. Handoff: docs/evidence/discussion-lane-acceptance-handoff.md. docs/evidence/discussion-lane-human-acceptance.json remains absent.
 
+2026-12-13 MCP 浏览器通道复验（chrome-devtools MCP，HeadlessChrome 153，真实网络，无 route mock、无注入 token；候选 0357a7484…，/health buildSha 相同）：从 fixture 主会话 `1693eede-…` 的 assistant 尾部点击 Start a discussion 创建 app session `92046bfc-…`（记录 `98600544-…`，fork provider `4479203d-…`，readOnly=true）；讨论页 heading=Discussion、只读横幅可见、transcript 可见、Edit and resend=0、composer 挂载；冷加载同一 app id URL 保持 Discussion 页；侧栏集合渲染 2 行（各自 `data-discussion-open-route` 为 app id）、`[data-discussion-readonly-marker="true"]` 可见、Open→Return→Open→Return 四次 POST 均 200 且 URL 不变；普通会话列表仍只有主会话，fork provider id 不可见。读数：tmp/discussion-lane-mcp-acceptance/readings-mcp.json；截图：mcp-fixture-mainline.png、mcp-sidebar-baseline.png、mcp-discussion-entry.png、mcp-direct-app-id-load.png、mcp-sidebar-return.png。AC6 仍未执行。
+
 ## Needs-Human
 
-三条独立的人/资源缺口，均未被满足：
+<!-- dedup-ref -->
+三条缺口的 2026-12-13 最新处置：
 
-1. AC6（唯一未通过的技术项）：需要一个可用的真实 provider 凭据，并且讨论轮次必须先接入 chat runtime（当前 `resolveSendTarget` 对 discussion app id 查 sessions 表落空，发送会得到 SESSION_NOT_FOUND；`startOrResume`/`applyDiscussionReadOnlyPolicy` 仅被测试调用）。在隔离环境不挂载凭据的前提下，执行者不得用 mock、UI 禁用态或探针读数替代。
-2. AC3/4/5 的 MCP 浏览器通道复验：本工作会话未挂载 MCP 浏览器工具，三条的读数来自 Playwright 驱动的真实 Chromium（无 route mock、无注入 token），未满足 AC 字面要求的 MCP 通道；需由具备 MCP 浏览器的会话/人类在候选 0357a7484… 上复核 direct load、入口与侧栏导航。
-3. AC-478 人工通过：用户本人实际使用 http://127.0.0.1:30723 上的候选（0357a7484…）并明确通过后，才能写 docs/evidence/discussion-lane-human-acceptance.json；执行者未预填、未代写。
+1. AC6（唯一未通过的技术项）：发送接线已立案 gap-discussion-lane-send-path-wiring；本地 gateway 真实 provider 复测已立案 gap-discussion-lane-ac6-local-gateway-refusal（使用本机 `http://127.0.0.1:26510/` 与模型 `v4.1flash-anthropic`，凭据只进隔离实例 env，不落证据）。本任务内不替代该复测，也不以 mock、UI 禁用态或探针读数充数。
+2. AC3/4/5 的 MCP 浏览器通道复验：已在 2026-12-13 用 chrome-devtools MCP（真实 Chromium，无 route mock、无注入 token）在候选 `0357a7484…` 上完成并通过；读数与截图见 `tmp/discussion-lane-mcp-acceptance/readings-mcp.json` 与 `mcp-*.png`。Playwright MCP 浏览器被其他会话占用，故使用另一 MCP 浏览器通道。
+3. AC-478 人工通过：仍只能由用户本人实际使用指定候选并明确通过后写入 `docs/evidence/discussion-lane-human-acceptance.json`；执行者未预填、未代写。人工验收前任务保持 needs-human。
 
-技术上三条路由身份失败已修复并有 Playwright 真实 Chromium 读数，但需 MCP 通道复验与 AC6 的真实 provider 复测；未通过前任务保持未完成。
+AC6 复测与新候选重建完成前，任务保持未完成；不得用别的东西替代 AC6 或人工通过。
 
 ## Blocker
 
