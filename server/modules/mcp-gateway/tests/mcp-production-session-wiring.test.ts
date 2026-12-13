@@ -368,7 +368,7 @@ test('(a) the composition root hands sessionCreate / sessionInterrupt / sessionH
   // composition steps after the split; read them together so the invariant is
   // taken over the same surface the process runs.
   const indexSource = [
-    'index.ts',
+    'main.ts',
     'mcp-gateway-oauth-wiring.ts',
     'websocket-wiring.ts',
   ]

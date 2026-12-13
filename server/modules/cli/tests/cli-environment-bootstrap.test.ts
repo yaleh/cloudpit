@@ -31,6 +31,7 @@ async function runCliBootstrapFixture(isPlatform: boolean): Promise<BootstrapRes
   const fixtureLoggingDirectory = path.join(fixtureServerDirectory, 'modules', 'logging');
   const fixtureSharedDirectory = path.join(fixtureServerDirectory, 'shared');
   const fixtureSharedDataDirectory = path.join(fixtureSharedDirectory, 'data');
+  const fixtureSharedPortsDirectory = path.join(fixtureSharedDirectory, 'ports');
   const fixtureDatabasePath = path.join(fixtureRoot, 'auth.db');
 
   try {
@@ -42,11 +43,14 @@ async function runCliBootstrapFixture(isPlatform: boolean): Promise<BootstrapRes
     // resolves the Cloudpit data root from `./shared/data-root.js`. After the `server/shared`
     // split `shared/data-root.ts` is a barrel for `shared/data/data-root.js`, whose own
     // `./data-root-migration.js` resolves inside `shared/data/`, so both implementation modules
-    // are copied under that directory. A missing entry surfaces as `Cannot find module
-    // './data/data-root.js'` from the child.
+    // are copied under that directory. It also installs the resolved bootstrap through
+    // `./shared/ports/server-bootstrap.port.js` (a leaf module) so the composition root can
+    // read it instead of touching `process.env`; that file must be copied under `shared/ports/`
+    // or the child fails with `Cannot find module './shared/ports/server-bootstrap.port.js'`.
     await mkdir(fixtureLoggingDirectory, { recursive: true });
     await mkdir(fixtureSharedDirectory, { recursive: true });
     await mkdir(fixtureSharedDataDirectory, { recursive: true });
+    await mkdir(fixtureSharedPortsDirectory, { recursive: true });
     await Promise.all([
       copyFile(
         path.join(applicationRoot, 'server', 'load-env.ts'),
@@ -79,6 +83,10 @@ async function runCliBootstrapFixture(isPlatform: boolean): Promise<BootstrapRes
       copyFile(
         path.join(applicationRoot, 'server', 'shared', 'data', 'data-root-migration.ts'),
         path.join(fixtureSharedDataDirectory, 'data-root-migration.ts'),
+      ),
+      copyFile(
+        path.join(applicationRoot, 'server', 'shared', 'ports', 'server-bootstrap.port.ts'),
+        path.join(fixtureSharedPortsDirectory, 'server-bootstrap.port.ts'),
       ),
     ]);
     await writeFile(

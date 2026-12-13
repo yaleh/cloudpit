@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 
 import { installTimestampedConsole } from './modules/logging/index.js';
 import { resolveDataRoots } from './shared/data-root.js';
+import { installServerBootstrap } from './shared/ports/server-bootstrap.port.js';
 
 // Date every line the process writes from here on. It is installed HERE, and not in
 // `server/index.ts`, because module bodies run before the entry point's own statements: an
@@ -65,6 +66,20 @@ if (DATA_ROOTS.migrationError !== null) {
   );
 }
 
+// The ONE environment read: everything below is the composition input the entry hands to
+// `server/main.ts` through the bootstrap port. Keeping the readings here (and nowhere in
+// the composition root) is what makes "the bootstrap ran first" observable instead of a
+// convention: `main.ts` throws if nothing installed this record.
+export const SERVER_BOOTSTRAP = {
+  databasePath: process.env.DATABASE_PATH || DATA_ROOTS.authDatabasePath,
+  serverPort: Number.parseInt(process.env.SERVER_PORT || '3001', 10),
+  host: process.env.HOST || '0.0.0.0',
+  vitePort: process.env.VITE_PORT || '5173',
+  cockpitCardFeedbackPath: DATA_ROOTS.cockpitCardFeedbackPath,
+} as const;
+
 if (!process.env.DATABASE_PATH) {
   process.env.DATABASE_PATH = DATA_ROOTS.authDatabasePath;
 }
+
+installServerBootstrap(SERVER_BOOTSTRAP);

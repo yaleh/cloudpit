@@ -1,7 +1,7 @@
 ---
 id: gap-server-bootstrap-phase-explicit
 title: Make the server bootstrap an explicit pre-evaluation phase
-status: ready
+status: done
 labels:
   - gap
   - architecture
@@ -53,6 +53,7 @@ depends_on:
 - 变异运行时：bootstrap 被 elide / 组合根先于 bootstrap 求值两种变异均 exit 3 并打印 `server bootstrap has not run: the entry must evaluate ./load-env.js before ./main.js`；恢复 bootstrap-first 顺序后 `RESTORED_DATABASE_PATH=<tmp>/.cloudpit/auth.db`，exit 0。
 - 回归：`cloudpit-runtime-flip` 16/16；`architecture-ratchet` + `server-import-cycle-budget` + `composition-root-module-registration` + `server-composition-startup` 29/29；`composition-root-wiring` 6/6；`claude-resident-addressable` + `claude-resident-unattended-turn` 2/2；数据库/auth/mcp/cli 抽样 30/30；`npm run typecheck` exit 0；`npm run lint` exit 0（仅既有 warning）。
 - 源文本读者随迁：`composition-root-wiring`、`claude-resident-addressable`、`claude-resident-unattended-turn` 三个判据改为读 `server/main.ts`；`composition-root-wiring` 的 module-load 腿改为断言入口在 bootstrap 之后调用导出的 `main()`。
+- 组合根读者补迁（fan-in 红后修正）：`mcp-gateway-wiring` 与 `mcp-production-session-wiring` 的 (a) 腿原本拼接 `server/index.ts` 读组合根，入口拆分后该文件只剩 stub、`initializeScheduledMessageDispatcher(chatControl)` 已随组合根移到 `server/main.ts`；两处 root file 列表改为 `main.ts` 后分别 3/3、5/5 绿。`cli-environment-bootstrap` 逐文件复制 `load-env.ts` 的模块图，新增的 `./shared/ports/server-bootstrap.port.js` 未入复制表导致 `MODULE_NOT_FOUND`；补 `shared/ports/server-bootstrap.port.ts` 后 2/2 绿。
 - 棘轮：lineBudget pinned total 311609 保持不变（`server/index.ts` 758 → `server/main.ts` 758），`main.ts` 758 < 800 oversize 阈值。
 
 ## ADR-007 暗轴记录
@@ -77,12 +78,7 @@ depends_on:
 - server/shared/tests/server-import-cycle-budget.baseline.json
 - server/modules/providers/tests/claude-resident-addressable.test.ts
 - server/modules/providers/tests/claude-resident-unattended-turn.test.ts
+- server/modules/cli/tests/cli-environment-bootstrap.test.ts
+- server/modules/mcp-gateway/tests/mcp-gateway-wiring.test.ts
+- server/modules/mcp-gateway/tests/mcp-production-session-wiring.test.ts
 - tasks/gap-server-bootstrap-phase-explicit.md
-
-## Blocker
-
-**2026-12-13T11:57:01.986Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: __PERFILE__ duration_ms=8142 server/modules/mcp-gateway/tests/mcp-gateway-wiring.test.ts passed=false end_ms=1797162728040 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/mcp-gateway/tests/mcp-gateway-wiring.test.ts,server/modules/mcp-gateway/tests/mcp-production-session-wiring.test.ts,server/modules/cli/tests/cli-environment-bootstrap.test.ts,server/modules/mcp-gateway/tests/mcp-gateway-wiring.test.ts,server/modules/mcp-gateway/tests/mcp-production-session-wiring.test.ts,server/modules/cli/tests/cli-environment-bootstrap.test.ts changed=-]
-- run_id：wk-prod-anchor
-- session_id：3d0e8d64-4c58-4231-afce-d4b141d0cbb0

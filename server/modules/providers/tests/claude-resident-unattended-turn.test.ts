@@ -1045,13 +1045,13 @@ test('a resident process that opens its own turn gets a run, a replay, a notific
     // one the driver takes is decided by the run=turn flag, so a root that kept
     // only the older one would still answer the harness `null` on a default
     // process.
-    const rootLines = readFileSync(path.join(REPO_ROOT, 'server/index.ts'), 'utf8').split('\n');
+    const rootLines = readFileSync(path.join(REPO_ROOT, 'server/main.ts'), 'utf8').split('\n');
     const rootWiring = rootLines
       .find((line) => line.includes('setUnattendedRunOpener')) ?? 'composition root does not install the seam';
     const rootTurnWiring = rootLines
       .find((line) => line.includes('setTurnOpener')) ?? 'composition root does not install the turn seam';
-    console.log(`[readings] compositionRootWire server/index.ts: ${rootWiring.trim()}`);
-    console.log(`[readings] compositionRootTurnWire server/index.ts: ${rootTurnWiring.trim()}`);
+    console.log(`[readings] compositionRootWire server/main.ts: ${rootWiring.trim()}`);
+    console.log(`[readings] compositionRootTurnWire server/main.ts: ${rootTurnWiring.trim()}`);
 
     // The criterion's own text, read for the word it is not allowed to read out
     // of a message. Hits are counted per line and split by whether the line is a

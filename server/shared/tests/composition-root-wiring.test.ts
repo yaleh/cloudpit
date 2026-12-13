@@ -94,7 +94,7 @@ budgetGuard.unref();
 // ------------------------------------------------------------- the locations --
 const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(TEST_DIR, '../../..');
-const INDEX_PATH = path.join(REPO_ROOT, 'server/index.ts');
+const INDEX_PATH = path.join(REPO_ROOT, 'server/main.ts');
 const SELF_PATH = fileURLToPath(import.meta.url);
 
 /** The composition root, read as TEXT. Nothing here imports it (see leg (e)). */
@@ -763,16 +763,23 @@ test('(b) both wirings precede every .listen( and sit outside startServer', () =
   assert.equal(ordering.beforeListen, true, 'both wirings must precede every .listen(');
   assert.equal(ordering.satisfied, true, 'the before-listen leg must be satisfied on the real source');
 
-  // The wirings run at module load, and startServer() is only invoked at the end.
+  // The wirings run when the composition root module evaluates; `startServer` is exported
+  // as `main` and invoked by the ENTRY after the root has evaluated, so every seam is
+  // installed before the first `.listen(`. (`gap-server-bootstrap-phase-explicit` moved the
+  // module-load call out of the root: the entry owns the start so the bootstrap is explicit.)
   const wiringLines = TARGET_ORDER.map((target) => analyzeWiring(sf, target).line);
   for (const line of wiringLines) {
     assert.ok(line > 0 && line < Math.min(...ordering.listenLines), `wiring at ${line} must precede .listen(`);
   }
-  assert.ok(ordering.moduleLoadCall !== null, 'startServer() must be invoked at module load');
-  assert.ok(
-    ordering.moduleLoadCall > Math.max(...wiringLines),
-    'startServer() is invoked after the wirings, so they run when the module loads',
+  assert.equal(ordering.moduleLoadCall, null, 'the composition root must not self-start; the entry calls main()');
+  const entrySource = readFileSync(path.join(REPO_ROOT, 'server/index.ts'), 'utf8');
+  assert.match(entrySource, /^import '\.\/load-env\.js';$/m, 'the entry must statically evaluate the bootstrap first');
+  assert.match(
+    entrySource,
+    /const \{ main \} = await import\('\.\/main\.js'\);/,
+    'the entry must lazily evaluate the composition root',
   );
+  assert.match(entrySource, /await main\(\);/, 'the entry must start the server after the root evaluated');
 });
 
 test('(c) the wired arrows really open runs; an unwired manager answers null', async () => {
@@ -921,7 +928,7 @@ test('(e) the criterion reads the composition root as text, never importing it',
   };
   ts.forEachChild(sf, visit);
 
-  const indexBase = path.join(REPO_ROOT, 'server', 'index');
+  const indexBase = path.join(REPO_ROOT, 'server', 'main');
   const resolve = (specifier: string): string => {
     const base = specifier.startsWith('@/')
       ? path.join(REPO_ROOT, 'server', specifier.slice(2))
@@ -931,7 +938,7 @@ test('(e) the criterion reads the composition root as text, never importing it',
 
   // Positive control: the resolver really can see a specifier that reaches the
   // entry, so the zero below is a reading rather than a resolver that never fires.
-  assert.equal(resolve('../../../server/index.js'), indexBase, 'the resolver must detect a specifier reaching server/index.ts');
+  assert.equal(resolve('../../../server/main.js'), indexBase, 'the resolver must detect a specifier reaching server/main.ts');
   assert.notEqual(resolve('@/modules/websocket/index.js'), indexBase, 'a module barrel must not resolve to the entry');
 
   const hits = specifiers.filter((specifier) => resolve(specifier) === indexBase);

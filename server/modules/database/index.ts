@@ -127,6 +127,7 @@ export { scheduledMessagesDb } from './repositories/sessions/scheduled-messages.
 export type { ScheduledMessageRow, ScheduledMessageStatus } from './repositories/sessions/scheduled-messages.db.js';
 
 import { initializeDatabase as initializeDatabaseForComposition } from '@/modules/database/init-db.js';
+import { installDatabasePath } from '@/modules/database/core/index.js';
 
 /**
  * The database module's composition entry.
@@ -135,12 +136,31 @@ import { initializeDatabase as initializeDatabaseForComposition } from '@/module
  * mount table: it initializes after the crash guard is installed and before the
  * server listens. The composition root therefore holds this object and calls
  * `initialize()` from `startServer`, instead of composing it at module load.
+ *
+ * `databasePath` is EXPLICIT: the bootstrap resolves the one file (`server/load-env.ts`)
+ * and hands the result down as a composition input. The module never derives it from
+ * the environment, so importing this barrel cannot freeze a half-initialized path.
  */
+export interface DatabaseModuleOptions {
+  /** The one database file for this process, resolved by the server bootstrap. */
+  readonly databasePath: string;
+}
+
 export interface DatabaseComposition {
   readonly name: 'database';
   initialize(): Promise<void>;
 }
 
-export function createDatabaseModule(): DatabaseComposition {
-  return { name: 'database', initialize: () => initializeDatabaseForComposition() };
+export function createDatabaseModule(options: DatabaseModuleOptions): DatabaseComposition {
+  const { databasePath } = options;
+  return {
+    name: 'database',
+    initialize: () => {
+      // The entry already installed this path before the module graph evaluated (so
+      // evaluation-time readers such as the auth module open the right file); installing
+      // it again here keeps the explicit input visible at the module boundary.
+      installDatabasePath(databasePath);
+      return initializeDatabaseForComposition();
+    },
+  };
 }

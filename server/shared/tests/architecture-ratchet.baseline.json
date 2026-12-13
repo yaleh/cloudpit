@@ -196,8 +196,8 @@
     "totalLines": 313589,
     "grandfathered": {
       "server/http-routes-wiring.ts": 420,
-      "server/index.ts": 758,
       "server/knowledge-facts-wiring.ts": 842,
+      "server/main.ts": 758,
       "server/mcp-control-deps.ts": 382,
       "server/mcp-gateway-oauth-wiring.ts": 587,
       "server/modules/architecture/cache.ts": 301,

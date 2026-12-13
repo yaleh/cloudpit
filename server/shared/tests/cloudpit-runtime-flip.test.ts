@@ -37,7 +37,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { createContext, runInContext } from 'node:vm';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import ts from 'typescript';
 
@@ -67,6 +67,7 @@ import {
 } from '@/modules/settings/index.js';
 import { createBrandEnvReader } from '@/shared/brand.js';
 import { resolveDataRoots } from '@/shared/data-root.js';
+import { collectServerSources } from '@/shared/import-graph.js';
 import { getImageAssetsReadDirs, getImageAssetsWriteDir } from '@/shared/image-attachments.js';
 import {
   ACCEPTED_ACCESS_TOKEN_SCOPES,
@@ -352,8 +353,18 @@ test('AC3: the bootstrap and the CLI derive the default database from the resolv
     `server/index.ts must evaluate the bootstrap first as a non-elidable side-effect import: ${firstImport}`,
   );
   assert.ok(
-    cockpitSource.includes('DATA_ROOTS.cockpitCardFeedbackPath'),
-    'the composition root must reuse the boot resolution for the cockpit feedback file',
+    cockpitSource.includes('cockpitCardFeedbackPath'),
+    'the cockpit wiring must receive the bootstrap-resolved feedback path as an explicit input',
+  );
+  assert.ok(
+    !cockpitSource.includes('load-env'),
+    'the cockpit wiring must not import the bootstrap module (that would evaluate it transitively)',
+  );
+  assert.ok(
+    readApplicationFile('server/main.ts').includes(
+      'cockpitCardFeedbackPath: bootstrap.cockpitCardFeedbackPath',
+    ),
+    'the composition root must hand the boot resolution down to the cockpit wiring',
   );
   assert.ok(
     !cockpitSource.includes("path.join(os.homedir(), '.cloudcli', 'cockpit-card-feedback.json')"),
@@ -374,7 +385,9 @@ test('AC (bootstrap import elision): the emitted entry preserves the load-env si
   );
 
   // False form: the exact pre-fix named import whose binding is unused. Import elision must
-  // drop it — if it does not, the positive arm above is not measuring the mechanism at all.
+  // drop the STATIC bootstrap import — if it does not, the positive arm above is not
+  // measuring the mechanism at all. The dynamic imports in the body stay in the emit (the
+  // mutation is about the static side effect, which is the entry's ordering guarantee).
   const falseFormSource = source.replace(
     "import './load-env.js';",
     "import { DATA_ROOTS } from './load-env.js';",
@@ -382,12 +395,18 @@ test('AC (bootstrap import elision): the emitted entry preserves the load-env si
   assert.notEqual(falseFormSource, source, 'the false-form rewrite must change the entry source');
   const falseFormEmit = emitServerEntry(falseFormSource);
   const falseFormFirstImport = firstEmittedImportLine(falseFormEmit);
-  console.log('[emit] elidable named import, first import:', falseFormFirstImport);
+  console.log('[emit] elidable named import, first import:', JSON.stringify(falseFormFirstImport));
   console.log('[emit] elidable named import, bytes:', JSON.stringify(falseFormEmit.slice(0, 160)));
   assert.equal(
-    falseFormEmit.includes('./load-env.js'),
-    false,
-    `an unused named import must be elided from the emit: ${falseFormFirstImport}`,
+    falseFormFirstImport,
+    '',
+    `an unused named import must be elided from the emit's static imports: ${falseFormFirstImport}`,
+  );
+  // The body's dynamic imports are still emitted, so the "no first import" reading is the
+  // elided static side effect rather than an empty program.
+  assert.ok(
+    falseFormEmit.includes("./shared/ports/server-bootstrap.port.js"),
+    'the dynamic imports must survive the emit, so the reading isolates the static bootstrap',
   );
 });
 
@@ -932,6 +951,205 @@ test('AC (runtime): a fresh HOME boots the entry against <HOME>/.cloudpit/auth.d
         // Already gone.
       }
     }
+    rmSync(homeDir, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// The explicit bootstrap phase (gap-server-bootstrap-phase-explicit)
+// ---------------------------------------------------------------------------
+
+/**
+ * Runs one ESM probe in a fresh process that resolves the repository's `@/` aliases.
+ *
+ * `TSX_TSCONFIG_PATH` is used rather than tsx's `--tsconfig` flag: the CLI silently exits 0
+ * without evaluating when `--tsconfig` is combined with `--eval` (measured on tsx 4.21).
+ * The probe's HOME is the caller's temp directory and every ambient database selector is
+ * removed, so the only path a probe can observe is the one the bootstrap resolves.
+ */
+async function runBootstrapProbe(
+  homeDir: string,
+  script: string,
+): Promise<{ code: number; stdout: string; stderr: string }> {
+  const tsxPath = path.join(APPLICATION_ROOT, 'node_modules', '.bin', 'tsx');
+  assert.equal(existsSync(tsxPath), true, `the project tsx runner must be present at ${tsxPath}`);
+
+  const childEnv: NodeJS.ProcessEnv = {
+    ...process.env,
+    HOME: homeDir,
+    TSX_TSCONFIG_PATH: 'server/tsconfig.json',
+    CLAUDE_SESSION_SCOPE_SWEEP: 'off',
+  };
+  delete childEnv.DATABASE_PATH;
+  delete childEnv.CLOUDPIT_HOME;
+  delete childEnv.CLOUDCLI_HOME;
+  delete childEnv.SERVER_SETTINGS_PATH;
+
+  const child = spawn(tsxPath, ['--input-type=module', '--eval', script], {
+    cwd: APPLICATION_ROOT,
+    env: childEnv,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let stdout = '';
+  let stderr = '';
+  child.stdout?.on('data', (chunk: Buffer) => {
+    stdout += chunk.toString();
+  });
+  child.stderr?.on('data', (chunk: Buffer) => {
+    stderr += chunk.toString();
+  });
+  const code = await new Promise<number>((resolve) => {
+    const deadline = setTimeout(() => child.kill('SIGKILL'), 120_000);
+    child.on('exit', (exitCode) => {
+      clearTimeout(deadline);
+      resolve(exitCode ?? 1);
+    });
+  });
+  return { code, stdout, stderr };
+}
+
+const BOOTSTRAP_PORT_SPECIFIER = '@/shared/ports/server-bootstrap.port.js';
+const LOAD_ENV_URL = pathToFileURL(path.join(APPLICATION_ROOT, 'server', 'load-env.ts')).href;
+const MAIN_URL = pathToFileURL(path.join(APPLICATION_ROOT, 'server', 'main.ts')).href;
+
+test('AC (explicit bootstrap): no ambient database path in the connection module; load-env is the only setter', () => {
+  const coreSource = readApplicationFile('server/modules/database/core/index.ts');
+  const coreHits = (coreSource.match(/process\.env\.DATABASE_PATH/g) ?? []).length;
+  console.log('[static] database/core process.env.DATABASE_PATH count:', coreHits);
+  assert.equal(coreHits, 0, 'the connection module must not read process.env.DATABASE_PATH');
+
+  const mainSource = readApplicationFile('server/main.ts');
+  const mainEnvHits = (mainSource.match(/process\.env/g) ?? []).length;
+  console.log('[static] server/main.ts process.env count:', mainEnvHits);
+  assert.equal(mainEnvHits, 0, 'the composition root must receive boot values through the bootstrap port');
+
+  const setters = collectServerSources(path.join(APPLICATION_ROOT, 'server'))
+    .filter((file) => /process\.env\.DATABASE_PATH\s*=/.test(file.text))
+    .map((file) => file.path)
+    .sort();
+  console.log('[static] production DATABASE_PATH setters:', setters);
+  assert.deepEqual(setters, ['load-env.ts'], 'load-env.ts must stay the only production file that sets DATABASE_PATH');
+
+  const indexSource = readApplicationFile('server/index.ts');
+  const indexLines = indexSource.split('\n').length - (indexSource.endsWith('\n') ? 1 : 0);
+  const staticImports = indexSource.split('\n').filter((line) => line.startsWith('import '));
+  console.log('[static] server/index.ts lines:', indexLines, 'static imports:', JSON.stringify(staticImports));
+  assert.ok(indexLines <= 20, `server/index.ts is ${indexLines} lines; the stub must stay ≤20`);
+  assert.deepEqual(staticImports, ["import './load-env.js';"], 'the stub must have exactly one static import: the bootstrap');
+});
+
+test('AC (runtime): evaluating the composition root against a fresh HOME resolves <HOME>/.cloudpit/auth.db', async () => {
+  const homeDir = temporaryHome('cloudpit-main-boot-');
+  const expectedDatabase = path.join(homeDir, '.cloudpit', 'auth.db');
+  try {
+    const script = `
+const { readServerBootstrap } = await import(${JSON.stringify(BOOTSTRAP_PORT_SPECIFIER)});
+const { installDatabasePath, getDatabasePath } = await import('@/modules/database/core/index.js');
+const { initializeDatabase, userDb } = await import('@/modules/database/index.js');
+await import(${JSON.stringify(LOAD_ENV_URL)}); // the entry's first import: the bootstrap
+installDatabasePath(readServerBootstrap().databasePath);
+await import(${JSON.stringify(MAIN_URL)}); // evaluate the composition root; do NOT call main()
+await initializeDatabase();
+console.log('BOOTSTRAP_DATABASE_PATH=' + getDatabasePath());
+console.log('NEEDS_SETUP=' + String(!userDb.hasUsers()));
+userDb.createUser('criterion-user', 'not-a-real-password-hash');
+console.log('NEEDS_SETUP_AFTER_SEED=' + String(!userDb.hasUsers()));
+process.exit(0);
+`;
+    const result = await runBootstrapProbe(homeDir, script);
+    console.log('[runtime-main] exit=' + result.code + '\n' + result.stdout.trim());
+    assert.equal(result.code, 0, `the probe must evaluate the composition root: ${result.stderr.slice(-2_000)}`);
+    assert.match(
+      result.stdout,
+      new RegExp(`BOOTSTRAP_DATABASE_PATH=${expectedDatabase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`),
+      `getDatabasePath() must read the temp HOME root, saw:\n${result.stdout}`,
+    );
+    assert.match(result.stdout, /NEEDS_SETUP=true/, 'a fresh HOME holds no user');
+    assert.match(result.stdout, /NEEDS_SETUP_AFTER_SEED=false/, 'seeding one user makes needsSetup false');
+    assert.equal(existsSync(expectedDatabase), true, `the composition root must open ${expectedDatabase}`);
+  } finally {
+    rmSync(homeDir, { recursive: true, force: true });
+  }
+});
+
+test('AC (mutations): deleting/naming the bootstrap import reds the emit; reordering reds at runtime', async () => {
+  const source = readApplicationFile('server/index.ts');
+
+  // Arm 1 — delete the bootstrap import: no static import survives. The reading is the emit.
+  const deletedSource = source.replace("import './load-env.js';\n", '');
+  assert.notEqual(deletedSource, source, 'the delete mutation must change the entry source');
+  const deletedFirstImport = firstEmittedImportLine(emitServerEntry(deletedSource));
+  console.log('[mutation/emit] delete bootstrap, first import:', JSON.stringify(deletedFirstImport));
+  assert.equal(deletedFirstImport, '', 'deleting the bootstrap must leave no static import (red)');
+
+  // Arm 2 — change the side-effect import to an unused named import: tsc elides it. The
+  // runtime consequence is measured below (the elided bootstrap leaves the port empty).
+  const namedSource = source.replace(
+    "import './load-env.js';",
+    "import { DATA_ROOTS } from './load-env.js';",
+  );
+  assert.notEqual(namedSource, source, 'the named-import mutation must change the entry source');
+  const namedFirstImport = firstEmittedImportLine(emitServerEntry(namedSource));
+  console.log('[mutation/emit] named import, first import:', JSON.stringify(namedFirstImport));
+  assert.equal(namedFirstImport, '', 'the unused named import must be elided (red)');
+
+  const homeDir = temporaryHome('cloudpit-mutations-');
+  try {
+    // Arm 2 runtime reading: with the bootstrap elided the port is empty, so the composition
+    // root refuses to evaluate instead of silently opening the legacy database.
+    const elided = await runBootstrapProbe(
+      homeDir,
+      `
+const { readServerBootstrap } = await import(${JSON.stringify(BOOTSTRAP_PORT_SPECIFIER)});
+try {
+  console.log('BOOTSTRAP=' + JSON.stringify(readServerBootstrap()));
+} catch (error) {
+  console.log('BOOTSTRAP_ERROR=' + (error instanceof Error ? error.message : String(error)));
+  process.exit(3);
+}
+`,
+    );
+    console.log('[mutation/runtime] elided bootstrap exit=' + elided.code + ' out=' + elided.stdout.trim());
+    assert.equal(elided.code, 3, 'the elided bootstrap must fail closed at runtime');
+    assert.match(elided.stdout, /BOOTSTRAP_ERROR=server bootstrap has not run/);
+
+    // Arm 3 — evaluate the composition root BEFORE the bootstrap evaluates (the ordering
+    // mutation). A temp DATABASE_PATH keeps the eager connection from touching the repository.
+    const orderScript = `
+process.env.DATABASE_PATH = ${JSON.stringify(path.join(homeDir, 'order-probe.db'))};
+try {
+  await import(${JSON.stringify(MAIN_URL)});
+  console.log('ORDER_OK');
+} catch (error) {
+  console.log('ORDER_ERROR=' + (error instanceof Error ? error.message : String(error)));
+  process.exit(3);
+}
+`;
+    const reordered = await runBootstrapProbe(homeDir, orderScript);
+    console.log('[mutation/runtime] reordered exit=' + reordered.code + ' out=' + reordered.stdout.trim());
+    assert.equal(reordered.code, 3, 'evaluating the composition root before the bootstrap must red');
+    assert.match(reordered.stdout, /ORDER_ERROR=server bootstrap has not run/);
+
+    // Restore: the same order as the entry — bootstrap first — is green.
+    const restored = await runBootstrapProbe(
+      homeDir,
+      `
+const { readServerBootstrap } = await import(${JSON.stringify(BOOTSTRAP_PORT_SPECIFIER)});
+await import(${JSON.stringify(LOAD_ENV_URL)});
+const { installDatabasePath, getDatabasePath } = await import('@/modules/database/core/index.js');
+installDatabasePath(readServerBootstrap().databasePath);
+console.log('RESTORED_DATABASE_PATH=' + getDatabasePath());
+process.exit(0);
+`,
+    );
+    const expectedDatabase = path.join(homeDir, '.cloudpit', 'auth.db');
+    console.log('[mutation/runtime] restored exit=' + restored.code + ' out=' + restored.stdout.trim());
+    assert.equal(restored.code, 0, `the restored order must be green: ${restored.stderr.slice(-2_000)}`);
+    assert.match(
+      restored.stdout,
+      new RegExp(`RESTORED_DATABASE_PATH=${expectedDatabase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`),
+    );
+  } finally {
     rmSync(homeDir, { recursive: true, force: true });
   }
 });

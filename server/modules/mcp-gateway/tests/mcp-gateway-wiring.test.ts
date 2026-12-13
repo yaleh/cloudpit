@@ -253,7 +253,7 @@ test('(a) the composition root constructs one control service and hands the same
   // the split; read them wholesale so the "one instance, three consumers" invariant
   // is taken over the same surface the process runs.
   const rootFiles = [
-    'index.ts',
+    'main.ts',
     'cockpit-liaison-wiring.ts',
     'websocket-wiring.ts',
     'mcp-gateway-oauth-wiring.ts',
