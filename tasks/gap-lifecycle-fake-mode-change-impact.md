@@ -2,7 +2,7 @@
 id: gap-lifecycle-fake-mode-change-impact
 title: Lifecycle 变化影响预算：新增 fake lifecycle mode / residentUiPolicy 变体，验证
   playwright.config 零改动、owner-out 其它 ≤ 2、pins 由 reseal 生成
-status: ready
+status: done
 labels:
   - gap
 parent: null
