@@ -2,7 +2,7 @@
 id: gap-architecture-i18n-single-source-generation
 title: Architecture i18n 单一源 + 生成：12 locale 由 catalog/生成脚本产出，保留 unresolvedFiles
   / source.unresolved 旧译文，供 budget 审计 AC2/AC4 复验
-status: needs-human
+status: ready
 labels:
   - gap
 parent: null
@@ -14,7 +14,7 @@ depends_on:
 ---
 ## Proposal
 
-<!-- dedup-ref --> 2026-12-13 只读检查：`task_get gap-architecture-i18n-single-source-generation` → no such task；磁盘无同名文件。上游事实：`architecture-empty-state-scope-causes`（done，实现 `510271d91`）的 20 个文件里有 **12 个 locale `common.json` 手工编辑**；`gap-architecture-empty-state-change-budget`（needs-human）的 AC2/AC4 因此未通过。本任务按选项 1 的**单一源 + 生成**路线修这个缺口：把 architecture 文案收进一个 source catalog，由生成脚本写 12 个 locale bundle，使后续 locale diff 可由命令复现；**不勾选 budget 的 AC2/AC4**，也不改预算阈值、不回退已 done 的样本。
+<!-- dedup-ref --> 2026-12-13 只读检查：`task_get gap-architecture-i18n-single-source-generation` → no such task；磁盘无同名文件。上游事实：`architecture-empty-state-scope-causes`（done，实现 `510271d91`）的 20 个文件里有 **12 个 locale `common.json` 手工编辑**；`gap-architecture-empty-state-change-budget`（needs-human）的 AC2/AC4 因此未通过。本任务按选项 1 的**单一源 + 生成**路线修这个缺口：把 architecture 文案收进一个 source catalog，由生成脚本写 12 个 locale bundle，使后续 locale diff 可由命令复现。
 
 **为什么选生成而不是 fallback-aware**：fallback 只补缺失键，不会刷新已有键的旧译文；样本改写了两个既有键 `architecture.emptyView.unresolvedFiles` 和 `architecture.source.unresolved`。若走 fallback，旧译文会继续显示（或需要一次手工刷新），无法得到“i18n 人工编辑 0”的可复现证据。生成路线可以把这两个键的当前各语言值原样收进 catalog，再由脚本输出，旧译文既保留又可复现。fallback-aware 作为备选另立任务时需要显式处理这两个旧键（接受旧译文或纳入生成），本条不采用。
 
@@ -23,9 +23,11 @@ depends_on:
 - 新增确定性生成脚本，写 12 个 `common.json`；重复运行不产生 diff；
 - `unresolvedFiles` / `source.unresolved` 的旧译文逐字节保留；
 - 生成后 `i18nArchitectureTabCompleteness` 仍绿；
-- 供 budget 审计重跑时证明 i18n 人工编辑 = 0、owner-out 非 i18n ≤2。
+- 产出**自包含** evidence，供 budget 任务在**本任务落地后**自行复验。
 
-**非目标**：不改 architecture 运行行为；不勾选 budget AC2/AC4；不改阈值；不回退样本；不新增 fallback 策略（若要 fallback，另立任务并显式处理旧译文）。
+**跨任务边界（修复上次 needs-human 的循环）**：本任务**不**在 AC/DoD 中重跑 `gap-architecture-empty-state-change-budget` 的审计，也不依赖该任务；budget 的 AC2/AC4 由 budget 任务在 follow-up 落地后自行复验。本任务只交付 catalog + generator + 生成 bundle + 本轮 evidence，避免“follow-up 等 budget、budget 等 follow-up”的循环。
+
+**非目标**：不改 architecture 运行行为；不勾选 budget 的 AC2/AC4；不改阈值；不回退已 done 的样本；不新增 fallback 策略（若要 fallback，另立任务并显式处理旧译文）。
 
 ## Plan
 
@@ -34,7 +36,7 @@ depends_on:
 3. 新增 `scripts/generate-architecture-locales.mjs`：从 catalog 生成 12 个 `common.json` 的 architecture 段；保持现有键序/缩进/换行，输出确定性；幂等（第二次运行无 diff）。
 4. 如需要，在 `package.json` 增加 `generate:architecture-locales` 脚本；不要引入运行时依赖。
 5. 在 `i18nArchitectureTabCompleteness.test.ts` 旁增加/扩展断言：生成结果与 committed bundles 逐字一致；或者保留原测试，另加一个生成器一致性用例。测试不得读取手工维护的副本作为“真相”。
-6. 落地后重跑 `gap-architecture-empty-state-change-budget` 的审计步骤（只读）：`i18n 人工编辑 = 0`、owner-out 非 i18n ≤2、完整性绿；由 budget 任务的执行者在满足条件后勾 AC2/AC4，本任务不代勾。
+6. 产出自包含 evidence：catalog 覆盖、旧译文 before/after、生成脚本两次空 diff、完整性判据、改一个 key 的生成链路。**不重跑 budget 审计**；budget 任务在 follow-up 落地后自行复验。
 7. 不改 `src/modules/architecture/**` 的运行代码；样本任务保持 done，不回退。
 
 ## AC
@@ -45,7 +47,7 @@ depends_on:
 - [ ] AC4 **完整性判据仍绿**：`npx vitest run src/modules/architecture/tests/i18nArchitectureTabCompleteness.test.ts` exit 0；若新增生成器一致性用例，同命令 exit 0。
 - [ ] AC5 **改一个 key 的生成链路**：在 catalog 中临时新增/修改一个 architecture 键（或测试 fixture），只改 catalog 后运行生成脚本，12 bundle 自动更新；确认没有手工编辑 bundle；还原测试 key 后再次生成无 diff。贴改前/改后读数。
 - [ ] AC6 **不碰运行代码**：`git diff --name-only` 不含 `src/modules/architecture/**` 运行代码（测试/i18n 除外）；样本 `architecture-empty-state-scope-causes` 不回退；`ANTI-DRIFT OK`；owner-out 非 i18n ≤2（生成脚本 + catalog，若 catalog 不在 architecture owner 内）。
-- [ ] AC7 **budget 复验证据**：落地后按 budget 任务口径重跑只读审计，记录 `i18n 人工编辑 = 0`、owner-out 非 i18n ≤2、完整性绿；**本任务不勾选 budget 的 AC2/AC4**；把复验读数写入完成记录，供 budget 任务执行者使用。
+- [ ] AC7 **自包含产物验收**：本任务只交付 catalog + generator + 12 个生成 bundle 与 AC1–AC6 的 evidence；**不重跑 budget 审计、不依赖 budget 任务、不勾选 budget 的 AC2/AC4**。在完成记录中明确写“budget 复验由 budget 任务在本任务落地后单独执行”，并将本任务的 catalog/generator/bundle SHA 或 diff 摘要列出，供其引用。
 
 ## DoD
 
@@ -57,7 +59,7 @@ depends_on:
 (d) `i18nArchitectureTabCompleteness` 的 tests/pass/fail；
 (e) 改一个 key 的生成链路读数（AC5）；
 (f) 不回退样本、不改阈值、不碰 architecture 运行代码的 diff/anti-drift 证据；
-(g) budget 复验读数（i18n 人工 0、owner-out 非 i18n ≤2、完整性绿）。
+(g) 自包含产物摘要（catalog/generator/12 bundle 的路径与 diff 摘要）。**不在本任务重跑 budget 审计**；budget 任务在本任务落地后自行复验 AC2/AC4。
 
 若生成器无法逐字复现当前 bundle（格式/键序差异），修生成器，不得手工改 bundle；若旧译文无法保留，任务保持未完成并记录具体键与语言。
 
@@ -80,9 +82,3 @@ depends_on:
 - src/modules/i18n/locales/zh-TW/common.json
 - src/modules/architecture/tests/i18nArchitectureTabCompleteness.test.ts (only if a generator-consistency case is added; otherwise no change)
 - tasks/gap-architecture-i18n-single-source-generation.md
-
-## Needs-Human
-
-**执行 2026-12-13T04:27:05.940Z — 连续修满重试上限仍不合格（标 needs-human）**
-
-- 阻碍原因：unsatisfiableUnannotatedAc=[AC7 **budget 复验证据**：落地后按 budget 任务口径重跑只读审计，记录 `i18n 人工编辑 = 0`、owner-out 非 i18n ≤2、完整性绿；**本任务不勾选 budget 的 AC2/AC4**；把复验读数写入完成记录，供 budget 任务执行者使用。]（连续 3 轮被结构上不可派的拦截挡住 ⇒ 作者/人改写；⛔ 不派 fix worker）
