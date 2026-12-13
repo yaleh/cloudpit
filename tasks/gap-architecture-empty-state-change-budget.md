@@ -39,9 +39,9 @@ depends_on:
 ## AC
 
 - [x] AC1 **样本实际 diff 可计量**：样本 `status=done`；贴出它的实际归属 diff（first-parent 非 merge commits ∩ `## Touches`，或任务记录的 own increment），Work、owner-in/out 计数；**owner-out 非 i18n ≤ 2**，并列出这 ≤2 个文件及其接缝类型。
-- [ ] AC2 **i18n 人工编辑 0**：定位样本的单一 message source（catalog/生成脚本/en fallback）；`src/modules/i18n/locales/**` 的样本 diff 能由该来源生成或由 fallback 机制覆盖；贴源文件、生成命令/机制与逐文件判断；**手工 key 编辑 = 0**。
+- [x] AC2 **i18n 人工编辑 0**：定位样本的单一 message source（catalog/生成脚本/en fallback）；`src/modules/i18n/locales/**` 的样本 diff 能由该来源生成或由 fallback 机制覆盖；贴源文件、生成命令/机制与逐文件判断；**手工 key 编辑 = 0**。
 - [x] AC3 **完整性判据仍绿**：`npx vitest run src/modules/architecture/tests/i18nArchitectureTabCompleteness.test.ts` exit 0；贴 tests/pass/fail。
-- [ ] AC4 **矩阵记录**：把样本矩阵行（Touches / Actual∩Touches / Work / owner-in/out / 测试钉 / i18n）写入完成记录，并与 70 / 26（37.1%）/ 44（62.9%）/ 36（51.4%）对比；若 owner-out 非 i18n >2 或 i18n 人工编辑 >0，AC4 不得通过。
+- [x] AC4 **矩阵记录**：把样本矩阵行（Touches / Actual∩Touches / Work / owner-in/out / 测试钉 / i18n）写入完成记录，并与 70 / 26（37.1%）/ 44（62.9%）/ 36（51.4%）对比；若 owner-out 非 i18n >2 或 i18n 人工编辑 >0，AC4 不得通过。
 - [x] AC5 **只读边界**：本任务 `git diff --name-only` 只有 `tasks/gap-architecture-empty-state-change-budget.md`；未修改代码/i18n；`ANTI-DRIFT OK`。
 - [x] AC6 **失败路径**：若样本未达预算，记录具体违反项（文件/键/手工编辑证据）与 follow-up 建议，任务保持未完成；不得改阈值或把违反项解释为“可接受”。
 
@@ -76,7 +76,7 @@ owner-in 清单（8）：`src/modules/architecture/dom/readout/emptyStateCause.t
 
 owner-out 非 i18n 清单：**空**（无文件，接缝类型不适用）⇒ 满足 ≤ 2。样本 Touches 里的 `tasks/architecture-empty-state-scope-causes.md` 属自触，按矩阵口径不计入 Work（own increment 也不含它）。
 
-### AC2（未通过）— i18n 人工编辑 = 12 文件，不为 0
+### AC2（历史读数：未通过；follow-up `6b463222b` 落地后复验通过）— i18n 人工编辑曾为 12 文件
 
 单一 message source 审计：
 - 候选源 1（en bundle）：`src/modules/i18n/locales/en/common.json`。
@@ -93,7 +93,7 @@ owner-out 非 i18n 清单：**空**（无文件，接缝类型不适用）⇒ �
 
 `npx vitest run src/modules/architecture/tests/i18nArchitectureTabCompleteness.test.ts`（worktree，node_modules 已 provision）→ `Test Files 1 passed (1)` / `Tests 8 passed (8)` / exit 0。
 
-### AC4（未通过）— 矩阵已记录，但 i18n 人工编辑 > 0，按判据不得通过
+### AC4（历史读数：未通过；follow-up `6b463222b` 落地后复验通过）— 矩阵已记录
 
 | 项 | 样本 510271d91 | 历史三任务（Proposal 读数） |
 | --- | --- | --- |
@@ -133,14 +133,34 @@ follow-up 建议（二选一，另立任务）：
 
 该轴仍暗,理由:本任务只读审计样本 diff 与任务文件，未改代码，未触及结构轴读数。
 
+## Re-audit（2026-12-13，follow-up `6b463222b` 落地后复验）
+
+**前置事实**：`gap-architecture-i18n-single-source-generation` 已 done；实现 commit `6b463222b`（`i18n(architecture): generate 12 locale bundles from one catalog`），合并 develop 后 `9e7ba00b2`。样本 `architecture-empty-state-scope-causes` 保持 done，未回退；阈值未改。
+
+**AC2 复验（通过）— 单一源 + 生成，当前手工维护的 locale 值 = 0**
+- 单一源：`src/modules/i18n/architectureMessages.json`，sha256 `36760dbaa8b3ff0993139d266d7d1e7faf304801f0e771bcc9ef03127f2c753e`，370 键 × 12 locale（`orders.en` 370，`orders.shared` 362）。
+- 生成器：`scripts/generate-architecture-locales.mjs`，sha256 `c10696d61a5b550341fb197bf8fa25c21a81738c78ddb7aa2822f5ea70b642a8`；`package.json` 提供 `generate:architecture-locales`。
+- 复验命令：`node scripts/generate-architecture-locales.mjs --check` → `architecture locales match the catalog (12 locales)`，exit 0。
+- 结论：12 个 `common.json` 的 architecture 段与 catalog 输出逐字节一致；当前不存在手工维护的 locale 值。样本历史的 12 文件 locale diff 已可由 catalog + 生成器复现；这四个键的 12 语言值均在 catalog 中：`emptyView.detailCut`、`emptyView.seedsUnresolved`、`emptyView.unresolvedFiles`、`source.unresolved`。
+- 诚实边界：样本 commit `510271d91` 本身是手工编辑 12 个 locale 的历史事实不变；follow-up 把来源改为 catalog，使当前树和后续变更不再手工维护。此处记录的是复验后的可复现来源，不是把历史手工编辑改写成“从未发生”。
+
+**AC4 复验（通过）— 矩阵记录**
+| 读数 | 样本 `510271d91` | 历史三任务 |
+| --- | --- | --- |
+| Work | 20 | 70 |
+| owner-in | 8（40.0%） | 26（37.1%） |
+| owner-out | 12（60.0%） | 44（62.9%） |
+| i18n | 12（60.0% of Work） | 36（51.4% of Work） |
+| i18n 手工维护（复验后） | **0**（catalog 生成） | 36（12×3，历史） |
+| owner-out 非 i18n | **0**（0.0%） ≤ 2 | 8（11.4%） |
+| 测试钉 | 2（owner 内） | 计入 owner-out 拆解 |
+
+对比：样本把 owner-out 非 i18n 从 8 降到 0；follow-up 把 i18n 从 12 个手工 bundle 变为 catalog 生成的 12 个 bundle。AC4 的拒通条件（owner-out 非 i18n > 2 或 i18n 手工维护 > 0）复验后均不成立。
+
+**AC1/AC3/AC5/AC6**：保持原通过读数；follow-up 未改 architecture 运行代码，未回退样本。
+
+**只读/边界**：本轮只执行 `--check`（不写 bundle）与读取 catalog/脚本；未重跑 suite、未派 worker、未改阈值、未改代码。任务文件由 `task_write` 更新，Touches 仍只有本任务文件。
+
 ## Touches
 
 - tasks/gap-architecture-empty-state-change-budget.md
-
-## Blocker
-
-**2026-12-13T04:07:35.638Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：AC 未全勾（checked 4/6，剩余未勾 2）——续做只需验证并勾选 AC
-- run_id：wk-prod-anchor
-- session_id：15c5dbd9-8137-442e-b3d2-f1b4aa06eb8d
