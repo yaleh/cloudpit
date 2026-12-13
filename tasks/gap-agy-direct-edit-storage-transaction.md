@@ -2,7 +2,7 @@
 id: gap-agy-direct-edit-storage-transaction
 title: "agy direct edit storage transaction: atomically truncate SQLite,
   transcript chunks, summary, and FTS"
-status: todo
+status: ready
 labels:
   - gap
 parent: null
