@@ -2,7 +2,7 @@
 id: gap-architecture-ui-pure-render-seam
 title: P1 Architecture UI 纯化：ArchitecturePanel 1708 LOC / usePlantUmlDrawing
   fan-out 66 抽出无 React 的布局视图模型
-status: ready
+status: done
 labels:
   - gap
   - P1
