@@ -14,6 +14,13 @@
  * {@link decideModelInterrupt} (the `interrupt-decision` fence). Both are still exported
  * from `voice-realtime-ws-proxy.service.ts` by re-export, so no caller changed.
  *
+ * THE INBOUND PARSE NOW LIVES IN THE PURE CODEC. `readVoiceRealtimeInboundFrame` moved again,
+ * by `gap-voice-realtime-frame-codec-seam`, into
+ * `../contracts/voice-realtime-frame-codec.ts` (`decodeVoiceRealtimeFrame`) so the outbound encode
+ * and the inbound decode share ONE typed, connection-free module. This file keeps the historical
+ * name as an alias, and the `before-frame` step still calls it here; no external import path
+ * changed.
+ *
  * Registration lives here rather than in the proxy: {@link createDefaultVoiceRealtimeTrunkSteps}
  * builds a fresh table and registers every step below IN LIFECYCLE ORDER, so the shipped
  * trunk is assembled by a file beside the proxy. The proxy imports only the factory — it
@@ -25,7 +32,7 @@
 import { fileURLToPath } from 'node:url';
 
 import type { ModelInterruptDecision } from '../contracts/voice-realtime-interrupt.js';
-import type { VoiceRealtimeInboundFrame } from '../contracts/voice-realtime-wire-frames.js';
+import { decodeVoiceRealtimeFrame } from '../contracts/voice-realtime-frame-codec.js';
 
 import {
   VoiceRealtimeTrunkStepRegistry,
@@ -44,111 +51,20 @@ import {
 const STEPS_SOURCE = fileURLToPath(import.meta.url);
 
 // ---------------------------------------------------------------------------
-// The two pure rules the trunk's steps run in place
+// The inbound reader (now owned by the pure codec) and the interrupt fence
 // ---------------------------------------------------------------------------
 
 /**
  * Parses one raw browser frame.
  *
- * Returns `null` for anything this handler does not understand. A malformed or
- * unknown frame is dropped rather than answered: the browser speaks a protocol
- * this server owns, so an unknown frame is a version mismatch, and replying to
- * every one of them would turn a mismatch into a frame storm.
+ * THE IMPLEMENTATION LIVES IN THE PURE CODEC now
+ * (`../voice-realtime-frame-codec.ts`, `decodeVoiceRealtimeFrame`). The `before-frame` step below
+ * is its only caller inside this module, and the historical name stays exported here because
+ * `voice-realtime-ws-proxy.service.ts` re-exports it and `index.ts` carries it to the module
+ * barrel. Keeping the name as an alias rather than a second body is what leaves exactly ONE reader
+ * of the inbound wire shape.
  */
-export function readVoiceRealtimeInboundFrame(raw: unknown): VoiceRealtimeInboundFrame | null {
-  if (typeof raw !== 'string') {
-    return null;
-  }
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-
-  if (typeof parsed !== 'object' || parsed === null) {
-    return null;
-  }
-
-  const frame = parsed as Record<string, unknown>;
-  // The segmented-relay offer. `protocol` is read as a string and nothing more: whether it is a
-  // token this proxy speaks is the HANDLER's decision, because that depends on the connection's mode
-  // — the reader stays a pure shape-check so both answers are observable from one parsed frame.
-  if (frame.type === 'hello' && typeof frame.protocol === 'string') {
-    return { type: 'hello', protocol: frame.protocol };
-  }
-
-  // A `seq` makes an audio frame a segment's; its absence keeps the continuous path.
-  // A non-integer `seq` is dropped rather than coerced: guessing an idempotency key is
-  // worse than refusing the frame, which the browser already treats as unacknowledged.
-  if (frame.type === 'audio' && typeof frame.audio === 'string') {
-    // The rate the client declared, when it declared a usable one. Absent stays ABSENT (not defaulted
-    // here): only the first audio frame's rate reaches the capture's header, and it is the capture, not
-    // this reader, that knows what "no rate declared" means. Adding the key only when present is also
-    // what keeps this reader's output identical for every existing caller that deep-compares it.
-    const rate: { sourceRate?: number } =
-      typeof frame.sourceRate === 'number' && Number.isFinite(frame.sourceRate) && frame.sourceRate > 0
-        ? { sourceRate: frame.sourceRate }
-        : {};
-    if (frame.seq === undefined) {
-      return { type: 'audio', audio: frame.audio, ...rate };
-    }
-    return Number.isInteger(frame.seq)
-      ? { type: 'audio', audio: frame.audio, seq: frame.seq as number, ...rate }
-      : null;
-  }
-
-  if (frame.type === 'segment_start' && Number.isInteger(frame.seq)) {
-    return {
-      type: 'segment_start',
-      seq: frame.seq as number,
-      ...(typeof frame.startedAtMs === 'number' ? { startedAtMs: frame.startedAtMs } : {}),
-    };
-  }
-
-  if (frame.type === 'segment_end' && Number.isInteger(frame.seq)) {
-    const reason = frame.reason;
-    return {
-      type: 'segment_end',
-      seq: frame.seq as number,
-      ...(typeof frame.durationMs === 'number' ? { durationMs: frame.durationMs } : {}),
-      ...(reason === 'gap' || reason === 'max' || reason === 'end' ? { reason } : {}),
-    };
-  }
-
-  if (frame.type === 'context' && typeof frame.text === 'string') {
-    // `chars`/`rows` are the browser's own accounting and are logged, so they are read as given and
-    // defaulted rather than validated: a frame with the text is usable, and refusing it over a
-    // mis-counted integer would drop the context the text carries.
-    return {
-      type: 'context',
-      text: frame.text,
-      chars: typeof frame.chars === 'number' && Number.isFinite(frame.chars) ? frame.chars : frame.text.length,
-      rows: typeof frame.rows === 'number' && Number.isFinite(frame.rows) ? frame.rows : 0,
-    };
-  }
-
-  // The narrator queue's pacing ack. Like `hello`'s protocol, the id is read as a string and nothing
-  // more: whether it names the utterance standing NOW is the QUEUE's decision (a stale ack must not
-  // advance it), not this shape-check's.
-  if (frame.type === 'narrator_done' && typeof frame.utteranceId === 'string') {
-    return { type: 'narrator_done', utteranceId: frame.utteranceId };
-  }
-
-  // The answer to one `run_output_request`. The id and the text are both required: a reply that
-  // cannot name its request cannot be matched to a run, and an empty text is the page saying this
-  // turn produced nothing visible (a real reading, not a malformed frame).
-  if (frame.type === 'run_output' && typeof frame.requestId === 'string' && typeof frame.text === 'string') {
-    return { type: 'run_output', requestId: frame.requestId, text: frame.text };
-  }
-
-  if (frame.type === 'close') {
-    return { type: 'close' };
-  }
-
-  return null;
-}
+export const readVoiceRealtimeInboundFrame = decodeVoiceRealtimeFrame;
 
 /**
  * The interrupt FENCE (SPEC §0.3 D-7 / §18.4 G2, GOAL-041 AC-343): does this model-initiated stop
