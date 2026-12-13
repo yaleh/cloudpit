@@ -81,6 +81,7 @@
     "modules/providers/services/claude-activity",
     "modules/providers/services/runtime",
     "modules/providers/services/sessions",
+    "modules/providers/shared",
     "modules/providers/shared/base",
     "modules/providers/shared/mcp",
     "modules/providers/shared/skills",

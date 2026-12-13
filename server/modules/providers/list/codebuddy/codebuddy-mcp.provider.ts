@@ -1,15 +1,14 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { McpProvider } from '@/modules/providers/shared/mcp/mcp.provider.js';
-import type { McpScope, McpTransport, ProviderMcpServer, UpsertProviderMcpServerInput } from '@/shared/types.js';
 import {
-  readObjectRecord,
-  readOptionalString,
-  readStringArray,
-  readStringRecord,
-} from '@/shared/utils.js';
+  normalizeMcpServerConfig,
+  readJsonConfig,
+  writeJsonConfig,
+} from '@/modules/providers/shared/mcp-config-normalization.js';
+import { McpProvider } from '@/modules/providers/shared/mcp/mcp.provider.js';
+import type { McpScope, ProviderMcpServer, UpsertProviderMcpServerInput } from '@/shared/types.js';
+import { readObjectRecord } from '@/shared/utils.js';
 
 /**
  * The MCP config files CodeBuddy reads (measured, proposal §5).
@@ -35,37 +34,6 @@ const CODEBUDDY_LOCAL_CONFIG = (homeDir: string): string =>
 
 const CODEBUDDY_PROJECT_MCP_CONFIG = (workspacePath: string): string =>
   path.join(workspacePath, '.mcp.json');
-
-const readJsonConfig = async (filePath: string): Promise<Record<string, unknown>> => {
-  try {
-    const content = await readFile(filePath, 'utf8');
-    return readObjectRecord(JSON.parse(content)) ?? {};
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return {};
-    }
-    throw error;
-  }
-};
-
-const writeJsonConfig = async (filePath: string, data: Record<string, unknown>): Promise<void> => {
-  await mkdir(path.dirname(filePath), { recursive: true });
-  await writeFile(filePath, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
-};
-
-const readTransport = (config: Record<string, unknown>): McpTransport | null => {
-  const declared = readOptionalString(config.type);
-  if (declared === 'stdio' || declared === 'http' || declared === 'sse') {
-    return declared;
-  }
-  if (readOptionalString(config.command)) {
-    return 'stdio';
-  }
-  if (readOptionalString(config.url)) {
-    return 'http';
-  }
-  return null;
-};
 
 export class CodebuddyMcpProvider extends McpProvider {
   private readonly homeDir: () => string;
@@ -163,27 +131,6 @@ export class CodebuddyMcpProvider extends McpProvider {
     name: string,
     rawConfig: unknown,
   ): ProviderMcpServer | null {
-    const config = readObjectRecord(rawConfig);
-    if (!config) {
-      return null;
-    }
-    const transport = readTransport(config);
-    if (!transport) {
-      return null;
-    }
-
-    return {
-      provider: 'codebuddy',
-      name,
-      scope,
-      transport,
-      command: readOptionalString(config.command),
-      args: readStringArray(config.args),
-      env: readStringRecord(config.env),
-      envVars: readStringArray(config.envVars),
-      cwd: readOptionalString(config.cwd),
-      url: readOptionalString(config.url),
-      headers: readStringRecord(config.headers),
-    };
+    return normalizeMcpServerConfig('codebuddy', scope, name, rawConfig, this.supportedTransports);
   }
 }

@@ -1,7 +1,7 @@
 ---
 id: gap-provider-shared-normalization-seam
 title: P0 Provider 共享归一化接缝：消除 4 组 MCP/ACP 重复，duplicate detector 4 → 0
-status: ready
+status: done
 labels:
   - gap
   - P0
