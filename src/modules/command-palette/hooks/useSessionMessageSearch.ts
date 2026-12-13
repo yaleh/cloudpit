@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '@/shared/api';
 import type { LLMProvider } from '@/shared/types';
 
-export type SessionMessageMatch = {
+type SessionMessageMatch = {
   sessionId: string;
   label: string;
   snippet: string;

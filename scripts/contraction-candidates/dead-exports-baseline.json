@@ -1140,10 +1140,6 @@
     },
     {
       "kind": "dead-export",
-      "target": "export:scripts/voice-phase0-report.mjs#parseArgs"
-    },
-    {
-      "kind": "dead-export",
       "target": "export:scripts/voice-phase0-report.mjs#tokenSpans"
     },
     {
@@ -1157,10 +1153,6 @@
     {
       "kind": "dead-export",
       "target": "export:server/cockpit-executors-wiring.ts#CockpitFleetProjectLookup"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/cockpit-fleet-wiring.ts#COCKPIT_FLEET_CARDS_MAX_OUTPUT_BYTES"
     },
     {
       "kind": "dead-export",
@@ -1492,10 +1484,6 @@
     },
     {
       "kind": "dead-export",
-      "target": "export:server/modules/architecture/service.ts#DEFAULT_MAX_MEMBERS"
-    },
-    {
-      "kind": "dead-export",
       "target": "export:server/modules/architecture/service.ts#normalizeMemberType"
     },
     {
@@ -1689,10 +1677,6 @@
     {
       "kind": "dead-export",
       "target": "export:server/modules/database/schema.ts#USER_CREDENTIALS_TABLE_SCHEMA_SQL"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/modules/database/schema.ts#USER_NOTICE_DISMISSALS_TABLE_SCHEMA_SQL"
     },
     {
       "kind": "dead-export",
@@ -1965,10 +1949,6 @@
     {
       "kind": "dead-export",
       "target": "export:server/modules/llm-gateway/llm-client.ts#LlmWireOptions"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/modules/llm-gateway/llm-protocols.ts#isTruncatingStopReason"
     },
     {
       "kind": "dead-export",
@@ -3516,10 +3496,6 @@
     },
     {
       "kind": "dead-export",
-      "target": "export:server/modules/providers/list/codex/host/index.ts#CodexHostConnectionRegistry"
-    },
-    {
-      "kind": "dead-export",
       "target": "export:server/modules/providers/list/codex/host/index.ts#CodexHostConnectionRegistryDeps"
     },
     {
@@ -4329,10 +4305,6 @@
     {
       "kind": "dead-export",
       "target": "export:server/modules/providers/services/sessions/sessions-watcher.service.ts#SessionsWatcherStartOptions"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/modules/providers/services/sessions/sessions-watcher.service.ts#WatcherFileEventSink"
     },
     {
       "kind": "dead-export",
@@ -5252,10 +5224,6 @@
     },
     {
       "kind": "dead-export",
-      "target": "export:server/modules/quay/service/index.ts#createQuayTaskIndex"
-    },
-    {
-      "kind": "dead-export",
       "target": "export:server/modules/quay/service/index.ts#createSuiteFanInCache"
     },
     {
@@ -6105,10 +6073,6 @@
     {
       "kind": "dead-export",
       "target": "export:server/modules/voice/voice-data.ts#MIN_VOICE_DATA_MAX_BYTES"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:server/modules/voice/voice-data.ts#VoiceDataClearResult"
     },
     {
       "kind": "dead-export",
@@ -7789,10 +7753,6 @@
     {
       "kind": "dead-export",
       "target": "export:src/modules/command-palette/hooks/useFilesSource.ts#FileResult"
-    },
-    {
-      "kind": "dead-export",
-      "target": "export:src/modules/command-palette/hooks/useSessionMessageSearch.ts#SessionMessageMatch"
     },
     {
       "kind": "dead-export",

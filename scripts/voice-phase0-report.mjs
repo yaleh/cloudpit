@@ -674,7 +674,7 @@ function rate(value) {
  * @param {string[]} argv
  * @returns {{ directory: string, json: boolean }}
  */
-export function parseArgs(argv) {
+function parseArgs(argv) {
   let directory;
   let json = false;
   for (let index = 0; index < argv.length; index += 1) {
