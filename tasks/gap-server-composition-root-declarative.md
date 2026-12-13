@@ -41,14 +41,16 @@ depends_on:
 贴出：(a) index.ts 3,004→≤800 的读数；(b) 模块 composition 函数清单与一行注册示例；(c) AC-397 判据 tests/pass/fail；(d) 新模块 fixture 的红/绿读数；(e) server 测试、typecheck、cycle、ratchet；(f) anti-drift。若某个 wiring 无法搬出 index.ts，记录原因并保持 AC 未勾选，不得用注释假装搬家。
 
 ## 验证记录
-- (a) `wc -l server/index.ts` before（develop 基线）= 3004，after = 755。ratchet 基线已同批移除 `server/index.ts` 的 oversize 3004 与 moduleMutableState 1（读数只降）。
+- (a) `wc -l server/index.ts` before（develop 基线）= 3004，after = 756。ratchet 基线已同批移除 `server/index.ts` 的 oversize 3004 与 moduleMutableState 1（读数只降）。
 - (b) 模块 composition 清单：`server/modules/{settings,quay,providers,observation,session-hosts}/index.ts` 的 `createSettingsModule` / `createQuayModule` / `createProvidersModule` / `createObservationComposition` / `createSessionHostsModule`；`server/modules/{websocket,database}/index.ts` 的 `mountWebsocketModule` / `createDatabaseModule`；跨模块装配文件 `server/{cockpit-liaison-wiring,mcp-control-deps,voice-realtime-seams-wiring,voice-realtime-handler-wiring,websocket-wiring,session-hosts-wiring,http-routes-wiring,mcp-gateway-oauth-wiring}.ts`。index 的有序表：`createCompositionTable([...])`，简单模块是一行注册，例如 `createSettingsModule({ app, authenticateToken, serverSettings }),`。
-- (b) 结构摘要：`git diff --stat develop...HEAD` = 19 files, +3157/-2400；`server/index.ts` 2545 行 diff（拆到 8 个 wiring 文件 + 7 个模块 barrel），模块 barrel 各 +19~31 行；无新目录。
+- (b) 结构摘要：`git diff --stat develop...HEAD` 的主提交 = 19 files, +3157/-2400；`server/index.ts` 2545 行 diff（拆到 8 个 wiring 文件 + 7 个模块 barrel），模块 barrel 各 +19~31 行；无新目录（`.` 与各模块目录均已在 cycle manifest 内）。
 - (c) AC-397：`composition-root-wiring.test.ts` tests 6 / pass 6 / fail 0；两处 setter 仍为 module top-level、结构 `structure=true`、`beforeListen=true`、`ordering=true`，false forms 全部按预期红。
-- (d) `composition-root-module-registration.test.ts`：3/3 pass。绿读数 `composed=existing-module,fixture-module`；红读数去掉注册行后 `composed=existing-module` 且 table 不含 fixture-module；真实表读数 `indexLines=755`。
-- (e) `npm run typecheck` exit 0（root + server + scripts 三份 tsconfig，merge develop 后复跑）；`architecture-ratchet.test.ts` tests 6 / pass 6；`server-import-cycle-budget.test.ts` tests 23 / pass 23（sccs 不变、directoryManifest 未增、shared→modules=0）；`server-composition-startup.test.ts` pass。全量 server suite 由 fan-in 机械执行。
-- (e) 新测试文件已补进 `scripts/suite-duration-baseline.tsv`（`693 server/shared/tests/composition-root-module-registration.test.ts`），否则 AC7 的 ≥90% 覆盖会因新增收集文件掉到 544/605=89.9%；补后 545/605=90.1%。
-- (f) `anti-drift-touches-check.js --task gap-server-composition-root-declarative --merge-target develop` → `ANTI-DRIFT OK: 19 actual file(s), all within declared Touches (22 glob(s))`（merge develop 后复跑）。
+- (d) `composition-root-module-registration.test.ts`：3/3 pass。绿读数 `composed=existing-module,fixture-module`；红读数去掉注册行后 `composed=existing-module` 且 table 不含 fixture-module；真实表读数 `indexLines=756`。
+- (e) `npm run typecheck` exit 0（root + server + scripts 三份 tsconfig，merge develop 与 collateral 修改后复跑）；`architecture-ratchet.test.ts` tests 6 / pass 6；`server-import-cycle-budget.test.ts` tests 23 / pass 23（sccs 不变、directoryManifest 未增、shared→modules=0）；`server-composition-startup.test.ts` pass。全量 server suite 由 fan-in 机械执行。
+- (e) 判据路径 sweep：原读 `server/index.ts` 文本的判据按「不变式留在原处、文件指向新所有者」更新——`debug-agent-gate` / `mcp-transport` / `oauth-metadata-mount` / `mcp-production-session-wiring` / `oauth-flow.e2e` → `server/mcp-gateway-oauth-wiring.ts`（含 websocket/scheduled 两消费者拼接读）；`mcp-gateway-wiring` 单控制面读 `index + cockpit-liaison + websocket-wiring + gateway wiring`；`voice-realtime-spend-guard` 读 seams + http-routes；`voice-realtime-uplink-vad-arm-point` / `voice-realtime-silence-tail-deprecated` → seams 文件；`claude-resident-addressable` 的 session-hosts router block → `server/session-hosts-wiring.ts` 的 `routerDeps` 块；`cloudpit-runtime-flip` 的 cockpit feedback 读 → `cockpit-liaison-wiring.ts`。逐文件实跑全绿（mcp/oauth/debug 7 文件 46 pass；addressable 1 pass；unattended-turn 1 pass；voice VAD 28 pass）。
+- (e) 新测试文件已补进 `scripts/suite-duration-baseline.tsv`（`693 server/shared/tests/composition-root-module-registration.test.ts`），否则 AC7 的 ≥90% 覆盖会因新增收集文件掉到 544/605=89.9%；补后 545/605=90.1%，`quay-test-script` AC7 pass。
+- 注：本机 shell 残留 `VOICE_REALTIME_*` 环境变量会让 voice VAD 的 3 个运行臂假红；清除后 28/28 绿（属 ambient-env 泄漏，与本改动无关）。
+- (f) `anti-drift-touches-check.js --task gap-server-composition-root-declarative --merge-target develop` → `ANTI-DRIFT OK`（merge develop 后复跑）。
 - 启动顺序保持：port 安装清单仍在 env/settings 之后原地；两个 turn opener 与 `broadcastHostsChanged` / debug-agent / activity notifier 装配仍在 index 顶层且在任何 `.listen(` 之前；`mountHttpRoutes`（全局 `/api` 守卫 + 跨模块路由）在模块表之前运行，`mountGatewayAndOAuth`（/mcp、OAuth、静态层、错误中间件）最后运行。
 - 该轴仍暗,理由:本任务是 server 组合根装配重构，不触碰 L_D/L_G 的模型或数据语义，无该轴读数。
 
@@ -75,4 +77,15 @@ depends_on:
 - server/session-hosts-wiring.ts (new)
 - server/http-routes-wiring.ts (new)
 - server/mcp-gateway-oauth-wiring.ts (new)
+- server/modules/debug-agent/tests/debug-agent-gate.test.ts
+- server/modules/mcp-gateway/tests/mcp-gateway-wiring.test.ts
+- server/modules/mcp-gateway/tests/mcp-production-session-wiring.test.ts
+- server/modules/mcp-gateway/tests/mcp-transport.test.ts
+- server/modules/mcp-gateway/tests/oauth-flow.e2e.test.ts
+- server/modules/mcp-gateway/tests/oauth-metadata-mount.test.ts
+- server/modules/providers/tests/claude-resident-addressable.test.ts
+- server/modules/voice-realtime/tests/voice-realtime-silence-tail-deprecated.test.ts
+- server/modules/voice-realtime/tests/voice-realtime-spend-guard.test.ts
+- server/modules/voice-realtime/tests/voice-realtime-uplink-vad-arm-point.test.ts
+- server/shared/tests/cloudpit-runtime-flip.test.ts
 - tasks/gap-server-composition-root-declarative.md
