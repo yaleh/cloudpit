@@ -1,7 +1,7 @@
 ---
 id: gap-older-history-bar-visual-refinement
 title: OlderHistoryBar 视觉重构为 History capsule（方案 A：计数 chip + 进度轨 + 描边主操作）
-status: ready
+status: done
 labels:
   - gap
   - ui
