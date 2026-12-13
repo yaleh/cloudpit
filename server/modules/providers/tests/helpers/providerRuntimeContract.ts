@@ -114,6 +114,12 @@ export interface RuntimeContractIdentity {
   readonly capabilities: Readonly<Record<string, boolean>>;
   /** Facets the provider deliberately does NOT mount (e.g. no fork/rename). */
   readonly absentFacets?: readonly string[];
+  /**
+   * A provider config directory that must NOT leak into the throwaway home
+   * (agy `~/.gemini`, dsh `~/.dsh`). codebuddy omits it because its sandbox
+   * home deliberately holds the fixture credential file.
+   */
+  readonly forbiddenHomeEntry?: string;
 }
 
 /** One provider's runtime contract facts and fake-CLI drivers. */
@@ -333,6 +339,19 @@ export const assessVersionGuard = async (
   } finally {
     await drifted.dispose();
   }
+
+  // An empty version is its own refusal arm (a broken install prints nothing).
+  // The fake CLIs treat an empty env override as unset, so probe the guard
+  // directly rather than through a sandbox run.
+  let refusedEmpty = false;
+  try {
+    fixture.assertMeasuredVersion('');
+  } catch {
+    refusedEmpty = true;
+  }
+  if (!refusedEmpty) {
+    out.push(violation(fixture, 'version-guard', 'an empty version was accepted'));
+  }
   return out;
 };
 
@@ -348,6 +367,23 @@ export const assessSandboxIsolation = async (
     }
     if (!sandbox.env.PATH) {
       out.push(violation(fixture, 'sandbox-isolation', 'the sandbox has no PATH'));
+    }
+
+    // The throwaway home must never carry the provider's real config directory:
+    // a test that reads `~/.gemini`/`~/.dsh` is not isolated from the host.
+    if (fixture.identity.forbiddenHomeEntry) {
+      try {
+        statSync(path.join(sandbox.homeDir, fixture.identity.forbiddenHomeEntry));
+        out.push(
+          violation(
+            fixture,
+            'sandbox-isolation',
+            `the sandbox home contains ${fixture.identity.forbiddenHomeEntry}`,
+          ),
+        );
+      } catch {
+        // Absent — exactly the isolation the contract requires.
+      }
     }
 
     // A bare PATH (the sandbox home, which holds no executables) must NOT

@@ -15,8 +15,9 @@
  * and the other provider files; this suite pins only what the three share.
  *
  * Negative control: `createBrokenFixture` drops the version guard, and the
- * evaluator must report exactly that leg red. Restoring the fixture makes it
- * green again, which proves the leg is load-bearing rather than vacuous.
+ * evaluator must report both refusal arms (drift and empty) red. Restoring the
+ * fixture makes them green again, which proves the leg is load-bearing rather
+ * than vacuous.
  */
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -60,8 +61,15 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * remaining gap to the task's 65,000 target is listed in the task body as
  * unimplemented, because it cannot be closed by deleting assertions (AC3
  * forbids that trade).
+ *
+ * Re-pinned to 98,492 after the next develop merge and the coverage
+ * restoration: develop's `claude-resident-addressable.test.ts` edit added a
+ * net 2 lines, and the deleted `~/.gemini`/`~/.dsh` isolation, empty-version
+ * and dsh resident-only refusal assertions moved into the shared contract leg
+ * (plus one dsh-specific test) instead of staying as per-provider copies.
+ * The budget follows the merged corpus.
  */
-const PROVIDER_TEST_LOC_BUDGET = 98_443;
+const PROVIDER_TEST_LOC_BUDGET = 98_492;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
@@ -86,6 +94,8 @@ const agyFixture: ProviderRuntimeContractFixture = {
       supportsTokenUsage: true,
       supportsSessionForking: false,
     },
+    // agy reads `~/.gemini/antigravity-cli`; the throwaway home must not hold it.
+    forbiddenHomeEntry: '.gemini',
   },
   expected: {
     promptText: 'Say exactly FAKE_ACP_OK',
@@ -180,6 +190,8 @@ const dshFixture: ProviderRuntimeContractFixture = {
     },
     // No measured title write-back and no branch path.
     absentFacets: ['fork', 'rename'],
+    // dsh reads `~/.dsh`; the throwaway home must not hold it either.
+    forbiddenHomeEntry: '.dsh',
   },
   expected: {
     promptText: 'hello from the M0 contract',
@@ -215,13 +227,16 @@ test('negative control: dropping the version guard is reported as a version-guar
   };
 
   const violations = await evaluateProviderRuntimeContract(broken, ['version-guard']);
+  // Both refusal arms fire: the drift version and the empty version.
   assert.equal(
     violations.length,
-    1,
-    `expected exactly one violation, got ${JSON.stringify(violations)}`,
+    2,
+    `expected exactly two violations, got ${JSON.stringify(violations)}`,
   );
-  assert.equal(violations[0]?.leg, 'version-guard');
-  assert.match(violations[0]?.detail ?? '', /drifted version/);
+  assert.ok(violations.every((entry) => entry.leg === 'version-guard'));
+  const details = violations.map((entry) => entry.detail).join(' | ');
+  assert.match(details, /drifted version/);
+  assert.match(details, /empty version/);
 
   // Restored: the real fixture is green on the same leg.
   const restored = await evaluateProviderRuntimeContract(agyFixture, ['version-guard']);

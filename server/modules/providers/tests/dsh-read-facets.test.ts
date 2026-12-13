@@ -200,6 +200,17 @@ const createAuth = (
 // the deliberately absent fork/rename facets) is asserted once for all
 // providers in `provider-runtime-contract.test.ts`.
 
+test('dsh is resident-only: the per-run runtime refuses and abort is a no-op', async () => {
+  // Kept here (not in the shared contract) because the refusal code is
+  // dsh-specific; the shared suite owns the facet/lifecycle identity.
+  const provider = providerRegistry.resolveProvider('dsh');
+  await assert.rejects(
+    provider.runtime.run('dsh', {}, {} as never, {} as never),
+    (error: unknown) => (error as { code?: string }).code === 'DSH_RESIDENT_ONLY',
+  );
+  assert.equal(provider.runtime.abort('any-session'), false);
+});
+
 test('DSH_HOME follows the measured precedence and treats a blank env as unset', () => {
   const marker = '/tmp/dsh-explicit-home';
   assert.deepEqual(
