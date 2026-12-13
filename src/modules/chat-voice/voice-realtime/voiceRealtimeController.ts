@@ -55,7 +55,7 @@ import type {
   VoiceRealtimeCaption,
   VoiceRealtimeDelivery,
 } from '@/modules/chat-voice/voice-realtime/voiceRealtimeCaptionTypes';
-import { StreamingVad } from '@/shared/voice/voiceEndpoint';
+import type { StreamingVad } from '@/shared/voice/voiceEndpoint';
 
 import {
   VOICE_CONTEXT_RESEND_DEBOUNCE_MS,

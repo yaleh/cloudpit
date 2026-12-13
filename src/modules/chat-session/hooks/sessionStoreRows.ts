@@ -8,8 +8,8 @@ import type { NormalizedMessage } from '@/shared/types';
 import { groupThinkingBursts, isLiveRowId } from '@/modules/chat-transcript';
 import { removeOptimisticUserEchoes } from '@/modules/chat-session/utils/session/sessionMessageReconciliation';
 import { serverHasLiveToolRow } from '@/modules/chat-session/utils/session/liveToolRowUpsert';
-import { readMessageTime, retireDeliveredResidentPending } from './sessionStoreSlot';
-import { withoutDeliveryRowsRepresentedByOptimisticTurn } from './sessionStoreDelivery';
+import { readMessageTime, retireDeliveredResidentPending } from '@/modules/chat-session/hooks/sessionStoreSlot';
+import { withoutDeliveryRowsRepresentedByOptimisticTurn } from '@/modules/chat-session/hooks/sessionStoreDelivery';
 
 /**
  * The time a row sorts by, which is its own except for one case.

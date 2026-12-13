@@ -13,8 +13,8 @@ import {
   isThinkingEchoedInSameTurnOnServer,
 } from '@/modules/chat-session/utils/session/turnEchoMembership';
 import { removeOptimisticUserEchoes } from '@/modules/chat-session/utils/session/sessionMessageReconciliation';
-import { retireDeliveredResidentPending } from './sessionStoreSlot';
-import { withBlockKeysCarriedOntoServer } from './sessionStoreWindow';
+import { retireDeliveredResidentPending } from '@/modules/chat-session/hooks/sessionStoreSlot';
+import { withBlockKeysCarriedOntoServer } from '@/modules/chat-session/hooks/sessionStoreWindow';
 
 // Token usage is JSON response data, so compare its serialized value instead
 // of treating each freshly parsed response object as a state change.

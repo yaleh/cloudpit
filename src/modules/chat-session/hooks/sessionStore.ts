@@ -42,19 +42,19 @@ import {
   EMPTY,
   createEmptySlot,
   type SessionSlot,
-} from './sessionStoreSlot';
+} from '@/modules/chat-session/hooks/sessionStoreSlot';
 import {
   applyCommandLifecycleToRows,
   hasEquivalentTokenUsage,
   pruneRealtimeSupersededByServer,
   residentPendingRow,
   sameDeliveryRows,
-} from './sessionStoreTokenUsage';
+} from '@/modules/chat-session/hooks/sessionStoreTokenUsage';
 import {
   deliveryRowsFromSnapshot,
   withoutRowsSupersededBySnapshot,
-} from './sessionStoreDelivery';
-import { computeMerged, liveThoughtRowToExtend } from './sessionStoreRows';
+} from '@/modules/chat-session/hooks/sessionStoreDelivery';
+import { computeMerged, liveThoughtRowToExtend } from '@/modules/chat-session/hooks/sessionStoreRows';
 import {
   applyTurnInterrupted,
   applyWindowPage,
@@ -67,11 +67,11 @@ import {
   unionWindowFront,
   windowIdOf,
   type ScrubWindowPage,
-} from './sessionStoreWindow';
+} from '@/modules/chat-session/hooks/sessionStoreWindow';
 
-export type { SessionStatus, SessionSlot } from './sessionStoreSlot';
-export type { ScrubWindowPage } from './sessionStoreWindow';
-export { applyCommandLifecycleToRows, residentPendingRow } from './sessionStoreTokenUsage';
+export type { SessionStatus, SessionSlot } from '@/modules/chat-session/hooks/sessionStoreSlot';
+export type { ScrubWindowPage } from '@/modules/chat-session/hooks/sessionStoreWindow';
+export { applyCommandLifecycleToRows, residentPendingRow } from '@/modules/chat-session/hooks/sessionStoreTokenUsage';
 
 function enqueueHistoryMutation<T>(
   slot: SessionSlot,
