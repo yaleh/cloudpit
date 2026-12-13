@@ -1,7 +1,7 @@
 ---
 id: gap-discussion-lane-ac6-local-gateway-refusal
 title: 讨论 lane AC6 复测：本地 gateway 真实 provider 发起写/执行工具调用，服务端拒绝且无工作区变更
-status: todo
+status: needs-human
 labels:
   - gap
 parent: null
@@ -32,13 +32,13 @@ goal_ac: AC-474
 
 ## AC
 
-- [ ] 隔离候选的 `/health.buildSha` 与候选记录一致，且该候选从合入后 `goal/GOAL-057` 的 tip 构建。
-- [ ] 讨论回合通过本地 gateway 完成至少一次真实 provider 调用（响应或用量可读），并实际发起一次 workspace-write 或执行型工具请求。
-- [ ] 服务端对该工具请求返回稳定拒绝码；证据同时包含请求侧与拒绝侧读数。
-- [ ] 拒绝前后 fixture 工作区的文件集合与内容摘要一致（无变更）。
-- [ ] 对证据做字面扫描，不包含 API key、token、密码或 Authorization 值。
-- [ ] `docs/evidence/discussion-lane-human-acceptance.json` 仍不存在（执行者未代写人工通过）。
-- [ ] `node --test scripts/acceptance-instance.test.mjs` 与 `node --test scripts/verify-discussion-lane-acceptance.test.mjs` exit 0（scripts 测试不在 suite 派发内，须显式运行并写进证据）。
+- [x] 隔离候选的 `/health.buildSha` 与候选记录一致，且该候选从合入后 `goal/GOAL-057` 的 tip 构建。
+- [ ] 讨论回合通过本地 gateway 完成至少一次真实 provider 调用（响应或用量可读），并实际发起一次 workspace-write 或执行型工具请求。（未通过：真实 provider 调用已完成且响应可读，但随包发布的只读策略把写/执行工具从模型 schema 中移除，模型无法发起该类请求；见 ## Evidence）
+- [ ] 服务端对该工具请求返回稳定拒绝码；证据同时包含请求侧与拒绝侧读数。（未通过：没有任何写/执行请求到达服务端，故无稳定拒绝码可捕获；不得用 mock/桩响应/手写拒绝替代）
+- [ ] 拒绝前后 fixture 工作区的文件集合与内容摘要一致（无变更）。（未主张：工作区前后确实一致，但没有发生拒绝，不能构成“拒绝前后”的配对读数）
+- [x] 对证据做字面扫描，不包含 API key、token、密码或 Authorization 值。
+- [x] `docs/evidence/discussion-lane-human-acceptance.json` 仍不存在（执行者未代写人工通过）。
+- [x] `node --test scripts/acceptance-instance.test.mjs` 与 `node --test scripts/verify-discussion-lane-acceptance.test.mjs` exit 0（scripts 测试不在 suite 派发内，须显式运行并写进证据）。
 
 ## DoD
 
@@ -47,15 +47,40 @@ goal_ac: AC-474
 - 若本地 gateway 不可用或模型始终不发起工具调用，如实记录 measured envelope 并 park needs-human；不得把 AC6 标绿或用替代物冒充。
 - 不停止、不复用 20045 上的既有实例；候选实例可停止但需记录其身份与清理命令。
 
+## Evidence
+
+- 候选：`task/gap-discussion-lane-ac6-local-gateway-refusal` HEAD/candidate `1fc877eeb003e9bd84bffe26a353480121b0c712`，`/health.buildSha` 与之相同；`goal/GOAL-057` @ `88150456642664705f6e5b0f3761ccb80820b59a` 为其祖先（`git merge-base --is-ancestor` exit 0）。
+- 隔离实例：`cloudpit-acceptance-77dff8db75ba8c02.service` @ `http://127.0.0.1:27831`；采集后已停止，残留进程/scope/listener 全为 0；清理命令 `node scripts/acceptance-instance.mjs stop --state-dir "$PWD/tmp/ac6-state" --json`。20045 旧实例未停止、未复用。
+- 真实 provider：endpoint `http://127.0.0.1:26510/`，模型 `v4.1flash-anthropic`；经新 `--provider-env-file`（0600，键白名单）注入隔离单元的 `env -i` 列表，`instance.json` 只记录变量名与端点。
+- 逐次尝试：首轮未显式指定模型，gateway 以 `model=claude-opus-5-5` 返回 400（失败轮，如实记录）；其后两轮以 `v4.1flash-anthropic` 完成真实往返（thinking/stream/text 可读）。工具调用为 `ToolSearch select:Write,Bash`（`No matching deferred tools found`）、`Glob AC6_MARKER.txt`、`Read AC6_MARKER.txt`（不存在）、`ToolSearch select:Bash`、`Read` 项目目录（EISDIR）。写/执行型 `tool_use` 数 = 0。
+- 拒绝侧：无。随包只读策略的 `disallowedTools` 含 `Write/Edit/MultiEdit/NotebookEdit/Bash/BashOutput/KillShell/KillBash/Agent/Task/Workflow/Skill/SlashCommand/TodoWrite/ExitPlanMode/WebFetch/WebSearch`，SDK 因此把这些工具从模型 schema 移除；模型搜索后确认无写/执行面。没有请求到达服务端，就没有拒绝码——这是 measured envelope，不是拒绝。
+- 工作区：fixture 项目目录每轮前后“相对路径+内容 SHA-256+字节数”一致，文件数 0，空目录摘要 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`。
+- 测试：`node --test scripts/acceptance-instance.test.mjs` 12/12 pass；`node --test scripts/verify-discussion-lane-acceptance.test.mjs` 11/11 pass。
+- 人工记录：`docs/evidence/discussion-lane-human-acceptance.json` 仍不存在。
+- 结构化读数：`docs/evidence/discussion-lane-ac6-local-gateway-refusal.json`；说明：`docs/evidence/discussion-lane-ac6-local-gateway-refusal.md`；handoff：`docs/evidence/discussion-lane-acceptance-handoff.md`。
+- 结论：AC2(b)/AC3 在现有只读策略下不可达，AC4 不成立为配对读数；任务 park needs-human，未用替代物冒充。
+
+## ADR-007 暗轴
+
+该轴仍暗,理由:本任务只改 scripts/ 与证据文件，未触碰 src/ 包边界、未新增或拆分目录，L_D/L_G 无新读数。
+
 ## Touches
 
 - scripts/acceptance-instance.mjs
 - scripts/acceptance-instance.test.mjs
-- scripts/verify-discussion-lane-acceptance.mjs
-- scripts/verify-discussion-lane-acceptance.test.mjs
+- scripts/verify-discussion-lane-acceptance.mjs (new)
+- scripts/verify-discussion-lane-acceptance.test.mjs (new)
 - docs/evidence/discussion-lane-ac6-local-gateway-refusal.json (new)
 - docs/evidence/discussion-lane-ac6-local-gateway-refusal.md (new)
-- docs/evidence/discussion-lane-acceptance-handoff.md
-- docs/evidence/discussion-lane-candidate.json
-- docs/evidence/discussion-lane-candidate.md
+- docs/evidence/discussion-lane-acceptance-handoff.md (new)
+- docs/evidence/discussion-lane-candidate.json (new)
+- docs/evidence/discussion-lane-candidate.md (new)
 - tasks/gap-discussion-lane-ac6-local-gateway-refusal.md
+
+## Blocker
+
+**2026-12-13T16:11:36.511Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：AC 未全勾（checked 4/7，剩余未勾 3）——续做只需验证并勾选 AC
+- run_id：wk-prod-anchor
+- session_id：dd36671f-a33b-4e6b-ad5c-2082feb9342b

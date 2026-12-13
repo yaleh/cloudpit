@@ -1249,6 +1249,18 @@ test.describe('resident ui layout', () => {
     workspace = `${fixtureHome}/resident-ui-layout-workspace`;
     workspaceName = workspace.split('/').pop() as string;
 
+    // The fixture workspace must exist ON DISK before it is armed. `armScenario()` writes only the
+    // transcript under `<fixtureHome>/.claude/projects/<encoded>/`, never the workspace directory, and
+    // `/api/projects` marks a project `dirMissing: true` when its stat fails. Since the temporary project
+    // group landed (`d5c2fae0c`) such a row renders only inside a DEFAULT-COLLAPSED group, so the project
+    // row — this describe's landing target below — never mounts and `navigateBounded` spends its whole
+    // deadline on a row that cannot appear. Creating the directory keeps the row in the ordinary project
+    // list. Same fixture fix as the AC-178 composer arm below (`8e05bc806`).
+    mkdirSync(workspace, { recursive: true });
+    // Mechanical reading of the ordering, printed rather than asserted: this runs BEFORE `armScenario()`
+    // and the first navigation, so it reports what is actually on disk at the moment the project is armed.
+    console.log(`resident-ui-layout.workspace.exists=${existsSync(workspace)}`);
+
     const bootstrap = await request.newContext({ baseURL: clientUrl });
     const token = await createAccount(bootstrap);
     await bootstrap.dispose();

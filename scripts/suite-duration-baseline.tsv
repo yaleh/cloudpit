@@ -688,3 +688,11 @@
 1	server/modules/providers/tests/bulk-session-maintenance.test.ts
 1	server/modules/providers/tests/provider-env-isolation.test.ts
 1	server/modules/providers/tests/session-synchronizer-exclusions.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-session-history-edit.test.ts
+# (gap-agy-direct-edit-storage-transaction, added 2026-12-13: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/providers/tests/agy-session-history-edit.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-session-history-edit-recovery.test.ts
+# (gap-agy-direct-edit-storage-transaction, added 2026-12-13: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/providers/tests/agy-session-history-edit-recovery.test.ts

@@ -46,6 +46,7 @@ await import('@/modules/providers/provider.registry.js');
 
 const SESSION_ID = 'cb-edit-rewind-session';
 const NO_CHECKPOINT_SESSION_ID = 'cb-edit-rewind-no-checkpoint';
+const INCOMPLETE_SESSION_ID = 'cb-edit-rewind-incomplete';
 
 type Json = Record<string, unknown>;
 
@@ -65,6 +66,29 @@ const transcriptRows = (
     ? []
     : [{ type: 'file-history-snapshot', messageId: `${sessionId}-u2`, snapshot: { messageId: `${sessionId}-u2` } }]),
   { type: 'message', id: `${sessionId}-a2`, role: 'assistant', content: [{ type: 'output_text', text: 'second answer' }] },
+];
+
+/**
+ * A turn aborted as a plain-text `status:"incomplete"` assistant row.
+ *
+ * The measured shape (2026-12-13) is one assistant `message` with no tool call,
+ * `providerData.skipRun:true`, `providerData.error.message:"Interrupted by
+ * user"`, and a `parentId` chain that reaches the user prompt that produced it.
+ * The next user turn is included so the rewind has a later row to drop.
+ */
+const incompleteTranscriptRows = (sessionId: string, cwd: string): Json[] => [
+  { type: 'session-meta', id: `${sessionId}-meta`, sessionId },
+  { type: 'ai-title', id: `${sessionId}-title`, aiTitle: 'Interrupted turn fixture' },
+  { type: 'message', id: `${sessionId}-u1`, role: 'user', content: [{ type: 'input_text', text: 'the prompt that was interrupted' }], cwd, sessionId },
+  { type: 'file-history-snapshot', messageId: `${sessionId}-u1`, snapshot: { messageId: `${sessionId}-u1` } },
+  {
+    type: 'message', id: `${sessionId}-m`, parentId: `${sessionId}-u1`, role: 'assistant', status: 'incomplete',
+    content: [{ type: 'output_text', text: 'Interrupted by user' }],
+    providerData: { skipRun: true, error: { message: 'Interrupted by user' } },
+    cwd, sessionId,
+  },
+  { type: 'message', id: `${sessionId}-u2`, role: 'user', content: [{ type: 'input_text', text: 'the replacement prompt' }], cwd, sessionId },
+  { type: 'file-history-snapshot', messageId: `${sessionId}-u2`, snapshot: { messageId: `${sessionId}-u2` } },
 ];
 
 type Sandbox = {
@@ -140,6 +164,16 @@ const seed = async (sandbox: Sandbox): Promise<void> => {
   }).synchronize();
 };
 
+/** Seeds the two baseline sessions plus the aborted-turn transcript. */
+const seedIncomplete = async (sandbox: Sandbox): Promise<void> => {
+  await seed(sandbox);
+  const cwd = workDirFor(sandbox);
+  await writeTranscript(sandbox, INCOMPLETE_SESSION_ID, incompleteTranscriptRows(INCOMPLETE_SESSION_ID, cwd));
+  await new CodebuddySessionSynchronizer({
+    projectsRoot: resolveCodebuddyProjectsRoot(sandbox.fake.homeDir),
+  }).synchronize();
+};
+
 const providerFor = (sandbox: Sandbox): CodebuddySessionsProvider =>
   new CodebuddySessionsProvider({
     rewind: {
@@ -153,6 +187,12 @@ const readRows = async (filePath: string): Promise<Json[]> =>
     .split('\n')
     .filter((line) => line.trim())
     .map((line) => JSON.parse(line) as Json);
+
+const readReadings = async (filePath: string | undefined): Promise<Json[]> => {
+  if (!filePath) return [];
+  const raw = await readFile(filePath, 'utf8').catch(() => '');
+  return raw.split('\n').filter((line) => line.trim()).map((line) => JSON.parse(line) as Json);
+};
 
 test('(anchor) every user row carries its own id as transcriptAnchorId; assistant rows do not', async () => {
   await withDatabase(async (sandbox) => {
@@ -380,6 +420,73 @@ test('(edit plan failure) a refused rewind is reported at the rewind stage, so n
     if (applied.kind !== 'failed') return;
     assert.equal(applied.stage, 'rewind');
     assert.match(applied.message, /No checkpoint associated with user message/);
+  });
+});
+
+test('(incomplete turn) an edit prepared from the interruption marker rewinds at U1 and leaves no trace', async () => {
+  await withDatabase(async (sandbox) => {
+    await seedIncomplete(sandbox);
+    const provider = providerFor(sandbox);
+    const session = sessionsDb.getSessionById(INCOMPLETE_SESSION_ID);
+    assert.ok(session?.jsonl_path);
+    const transcriptPath = session.jsonl_path!;
+
+    // The marker itself names the prompt an edit replaces.
+    const before = await provider.fetchHistory(INCOMPLETE_SESSION_ID);
+    assert.equal(before.turnInterrupted?.reason, 'turn-ended-incomplete');
+    assert.equal(before.turnInterrupted?.editAnchorId, `${INCOMPLETE_SESSION_ID}-u1`);
+    const markerRow = before.messages.find((message) => message.interrupted);
+    assert.ok(markerRow, 'the incomplete assistant row is an interruption marker');
+
+    const order: string[] = [];
+    const preparation = createChatEditPreparationService({
+      resolveEditAnchor: (sessionId, anchorId) => provider.resolveEditAnchor(sessionId, anchorId),
+      providerRewindsForEdit: () => true,
+      isResidentSession: () => true,
+      rewindSessionForEdit: async (sessionId, keepThroughId) => {
+        order.push('rewind');
+        await provider.rewindSession(sessionId, keepThroughId);
+      },
+      closeHostForEditAndWait: async () => {
+        order.push('close');
+        return { found: true };
+      },
+    });
+
+    const outcome = await preparation.prepare({
+      sessionId: INCOMPLETE_SESSION_ID,
+      provider: 'codebuddy',
+      anchorId: `${INCOMPLETE_SESSION_ID}-u1`,
+    });
+    assert.equal(outcome.kind, 'ready');
+    if (outcome.kind !== 'ready') return;
+
+    const applied = await preparation.apply(outcome.plan, { onTruncate: () => order.push('truncate') });
+    assert.equal(applied.kind, 'applied');
+    assert.deepEqual(order, ['truncate', 'close', 'rewind'], 'the host closes before the provider rewinds');
+
+    // The control process names the user prompt the marker resolved — never a
+    // guess and never the interrupted assistant row.
+    const readings = await readReadings(sandbox.fake.env.FAKE_CODEBUDDY_READINGS);
+    const control = readings.find((entry) => entry.kind === 'control_request');
+    assert.ok(control, 'the rewind reached the control plane');
+    const request = control.request as Json;
+    assert.equal(request.user_message_id, `${INCOMPLETE_SESSION_ID}-u1`);
+    assert.equal(request.scope, 'Conversation');
+
+    // Disk truncation: the edited prompt and the interruption marker are gone.
+    const rows = await readRows(transcriptPath);
+    assert.ok(
+      !rows.some((row) => row.id === `${INCOMPLETE_SESSION_ID}-u1` || row.id === `${INCOMPLETE_SESSION_ID}-m`),
+      'the edited prompt and the interrupted turn are gone from disk',
+    );
+
+    // A reload reads the same cut.
+    const after = await provider.fetchHistory(INCOMPLETE_SESSION_ID);
+    const texts = after.messages.filter((message) => message.kind === 'text').map((message) => message.content);
+    assert.ok(!texts.includes('the prompt that was interrupted'));
+    assert.ok(!texts.includes('Interrupted by user'));
+    assert.equal(after.turnInterrupted, null, 'the surviving transcript carries no interruption reading');
   });
 });
 
