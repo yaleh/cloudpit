@@ -61,3 +61,11 @@ CodeBuddy 发送一条实时待答请求后，Claude、Codex 和 DSH 都可从�
 - `tasks/gap-pending-approval-request-id-dedup.md`
 
 该轴仍暗,理由:缺陷修复仅加按 ID 去重与断言，不新增模块/依赖/分层，无 L_D/L_G 读数可记。
+
+## Blocker
+
+**2026-12-13T10:33:24.818Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/provider-runtime-contract.test.ts:   AssertionError [ERR_ASSERTION]: provider test LOC 98643 exceeds the 98492-line budget; move shared behaviour into providerRuntimeContract.ts instead of copying a provider file [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：6dd2e834-6665-4524-81a1-19dc174f1eb6
