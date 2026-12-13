@@ -1,8 +1,9 @@
 /**
  * Host subpackage barrel — the resident Codex host driver and its collaborators
- * (approvals, background leases/processes, the resident queue, live settings and
- * resident frame normalization). `runtime.provider.ts` is the per-run gateway and
- * lives here because it composes the same host-facing pieces.
+ * (transport/session registries, the turn lifecycle and runner, approvals,
+ * background leases/processes, the resident queue, live settings and resident
+ * frame normalization). `runtime.provider.ts` is the per-run gateway and lives
+ * here because it composes the same host-facing pieces.
  *
  * Dependency direction: `host/` may import `app-server/` and the one
  * `sessions/token-usage-files` reader; nothing here imports the package root or
@@ -60,6 +61,21 @@ export type {
 } from './codex-host-driver.contract.js';
 
 export { CodexHostDriver } from './codex-host-driver.provider.js';
+
+export { CodexHostConnectionRegistry } from './codex-host-connection-registry.js';
+export type { CodexHostConnectionRegistryDeps } from './codex-host-connection-registry.js';
+
+export { CodexHostSessionRegistry } from './codex-host-session-registry.js';
+export type {
+  CodexHostSessionRegistryDeps,
+  CodexResidentSessionBinding,
+} from './codex-host-session-registry.js';
+
+export { CodexHostTurnLifecycle } from './codex-host-turn-lifecycle.js';
+export type { CodexHostTurnLifecycleDeps } from './codex-host-turn-lifecycle.js';
+
+export { CodexHostTurnRunner } from './codex-host-turn-runner.js';
+export type { CodexHostTurnRunnerDeps } from './codex-host-turn-runner.js';
 
 export { createCodexLiveSettings } from './codex-live-settings.js';
 export type {

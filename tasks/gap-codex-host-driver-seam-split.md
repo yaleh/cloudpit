@@ -2,7 +2,7 @@
 id: gap-codex-host-driver-seam-split
 title: P1 CodexHostDriver 接缝拆分：fan-out 146 / 23 方法 → 明确
   transport/session/approval/queue 协作者
-status: ready
+status: done
 labels:
   - gap
   - P1
