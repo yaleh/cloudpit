@@ -19,7 +19,6 @@ import { RECOVERABLE_ERROR_CODES, UPSTREAM_CANCELLED_BY_NEW_INPUT, describeBridg
 import type { VoiceRealtimeConnection } from './voice-realtime-connection.js';
 
 
-
 export function installUplinkVadWiring(this: VoiceRealtimeConnection): void {
 
   // ---- Uplink VAD (scheme §5): the continuous wire's per-frame speech / non-speech gate ----

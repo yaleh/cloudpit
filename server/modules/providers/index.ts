@@ -414,3 +414,9 @@ export { resolveAgyDataRoots } from './list/agy/sessions/agy-summaries-db.js';
 export { createClaudeSessionAddressStrategy } from './list/claude/claude.provider.js';
 export { createCodexSessionAddressStrategy } from './list/codex/codex.provider.js';
 export { createAgySessionAddressStrategy } from './list/agy/agy.provider.js';
+// The CodeBuddy user-level `models.json` settings slice, exported for the same reason as the
+// agy/dsh settings surfaces above: the Settings module's criterion drives the real router and
+// file layer across a module boundary, which the boundaries lint requires to enter here.
+export { createCodebuddyModelsSource } from './list/codebuddy/settings/codebuddy-models.settings.js';
+export type { CodebuddyModelsSource } from './list/codebuddy/settings/codebuddy-models.settings.js';
+export { createCodebuddyModelsSurface } from './list/codebuddy/settings/codebuddy-models.routes.js';
