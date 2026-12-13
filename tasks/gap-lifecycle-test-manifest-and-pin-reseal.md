@@ -61,6 +61,7 @@ extra:
 - scripts/reseal-change-impact-pins.mjs (new)
 - package.json (only if an npm script is added)
 - scripts/suite-duration-baseline.tsv (generated)
+- server/shared/tests/provider-test-manifest.test.ts (new)
 - server/shared/tests/quay-test-script.test.ts (generated pin)
 - server/shared/tests/architecture-ratchet.baseline.json (generated)
 - server/shared/tests/cloudpit-goal-exit-gate.baseline.json (generated)
