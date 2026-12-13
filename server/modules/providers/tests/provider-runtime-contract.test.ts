@@ -110,8 +110,20 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * landed the read-side task in the meantime (99,124 on its own tree), and
  * 99,272 is the measured corpus AFTER `git merge develop`, so the reading is
  * the merged corpus, not a stale one. The only-shrinks rule still binds.
+ *
+ * RECORDED CHANGE (2026-12-13, gap-agy-direct-edit-storage-transaction):
+ * re-pinned 99,272 → 99,918. The agy direct-edit storage transaction added
+ * three real behaviour test files — the transaction test, the interruption /
+ * recovery test and their synthetic measured-shape fixtures — for private-store
+ * truncation, FTS/search consistency, interruption recovery and subagent prefix
+ * semantics. Those 640 lines are this provider's new write-path asserts, not
+ * copies of another provider file. A further 6 lines extend
+ * `agy-read-facets.test.ts` so its no-per-conversation-DB read invariant is
+ * scoped to the read path (the separately owned writer must open that
+ * database). Measured after the pre-exit `git merge develop`, so the reading is
+ * the merged corpus, not a stale one. The only-shrinks rule still binds.
  */
-const PROVIDER_TEST_LOC_BUDGET = 99_272;
+const PROVIDER_TEST_LOC_BUDGET = 99_918;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
