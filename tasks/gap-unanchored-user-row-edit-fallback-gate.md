@@ -74,6 +74,7 @@ CodeBuddy 现场（会话 `0b1e5dc3-…`，2026-12-13T13:48Z）显示：中止�
 - 负控制 2（恢复 Enter 直接发送）：`handleSubmit` 去掉 `editAsNewSource && !confirmedEditAsNew → return` → `codebuddyEditResend.test.tsx > with editAsNewSource set, an ordinary submit sends nothing...` 红，AssertionError “an unconfirmed submit must not append a new turn”；恢复后两文件 20/20 绿。
 - 兼容臂：`agyEditAndResend.test.tsx` 原先断言 editable provider 的未锚定行保留 as-new 入口，与本任务新契约冲突，已按“editable → 不画铅笔”更新（agy 的真实 capability 是 `supportsMessageEditing:true`，见 `provider-capability-truth-drift.test.ts`），并加入 Touches。
 - `oxlint` 仅既有 warning（import 重复、exhaustive-deps 等），无新增 error。
+- 续做轮（2026-12-13）：as-new 发送闸门抽到 `src/modules/chat-composer/hooks/useEditAsNewSubmitGate.ts`（行为不变），三个触到上限的文件压回 pin（`useChatComposerState` 1526→1476≤1482、`ChatInterface` 1838→1834≤1834、`MessageComponent` 869→865≤865）；`architecture-ratchet.test.ts` 9/9 绿、`npm run typecheck` exit 0、三个 chat 测试 25/25 绿。
 
 该轴仍暗,理由:本任务只改前端 chat/composer 的入口语义与发送闸门，未新增模块依赖或架构层边；L_G/L_D 读数无变化，任务不含架构层判据。
 
@@ -83,6 +84,7 @@ CodeBuddy 现场（会话 `0b1e5dc3-…`，2026-12-13T13:48Z）显示：中止�
 - src/modules/chat/ChatInterface.tsx
 - src/modules/chat/transcript/MessageComponent.tsx
 - src/modules/chat-composer/hooks/useChatComposerState.ts
+- src/modules/chat-composer/hooks/useEditAsNewSubmitGate.ts
 - src/modules/chat/tests/editAsNewFallback.test.tsx
 - src/modules/chat/tests/codebuddyEditResend.test.tsx
 - src/modules/chat/tests/agyEditAndResend.test.tsx
