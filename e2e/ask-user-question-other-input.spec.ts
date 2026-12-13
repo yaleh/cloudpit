@@ -32,10 +32,24 @@
  * the box, and the text really landed. A cell that skipped that would pass against a panel that never appeared.
  */
 
+import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+
+/**
+ * Saves a checkpoint screenshot under the ignored `tmp/` directory so the
+ * pending-approval evidence carries what the card count looked like at each
+ * step, not just the numeric assertion.
+ */
+const captureEvidence = async (page: Page, name: string) => {
+  const dir = path.resolve(process.cwd(), 'tmp');
+  mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `pending-approval-${name}.png`);
+  await page.screenshot({ path: file, fullPage: true });
+  console.log(`[e2e] evidence screenshot: ${file}`);
+};
 
 /** The workspace the session is created under. Seeded (with a transcript) by playwright.config.ts before boot. */
 const WORKSPACE_DIR = 'transcript-follow-workspace';
@@ -64,7 +78,7 @@ test.describe.configure({ timeout: 120_000 });
  */
 const installWireDouble = () => {
   const page = window as unknown as {
-    __wireSockets: { url: string; socket: WebSocket }[];
+    __wireSockets: { url: string; socket: WebSocket; sent: string[] }[];
     __injectFrame: (frame: unknown) => number;
   };
   page.__wireSockets = [];
@@ -72,7 +86,15 @@ const installWireDouble = () => {
   window.WebSocket = class extends Native {
     constructor(...args: ConstructorParameters<typeof WebSocket>) {
       super(...args);
-      page.__wireSockets.push({ url: String(args[0]), socket: this as WebSocket });
+      // Record what the app SENDS as well as where to inject: the pending-approval
+      // scenarios read the `chat.permission-response` ids back off this log.
+      const entry = { url: String(args[0]), socket: this as WebSocket, sent: [] as string[] };
+      page.__wireSockets.push(entry);
+      const nativeSend = this.send.bind(this);
+      this.send = ((data: string | ArrayBufferLike | Blob | ArrayBufferView) => {
+        if (typeof data === 'string') entry.sent.push(data);
+        return nativeSend(data as never);
+      }) as WebSocket['send'];
     }
   } as unknown as typeof WebSocket;
   page.__injectFrame = (frame: unknown) => {
@@ -87,6 +109,74 @@ const installWireDouble = () => {
     return delivered;
   };
 };
+
+/** One pending tool-approval record as the `chat_subscribed` ack carries it. */
+type WirePendingPermission = {
+  requestId: string;
+  toolName: string;
+  input?: unknown;
+  context?: unknown;
+};
+
+/** Hands the app one `chat_subscribed` ack carrying the given pending requests. */
+const injectChatSubscribed = (
+  page: Page,
+  sessionId: string,
+  pendingPermissions: WirePendingPermission[],
+) =>
+  page.evaluate(
+    ({ sid, pending }: { sid: string; pending: WirePendingPermission[] }) =>
+      (window as unknown as { __injectFrame: (frame: unknown) => number }).__injectFrame({
+        kind: 'chat_subscribed',
+        sessionId: sid,
+        isProcessing: false,
+        lastSeq: 0,
+        pendingPermissions: pending.map((request) => ({
+          ...request,
+          sessionId: sid,
+          receivedAt: new Date().toISOString(),
+        })),
+        timestamp: new Date().toISOString(),
+      }),
+    { sid: sessionId, pending: pendingPermissions },
+  );
+
+/** The `chat.permission-response` frames the app sent, in send order. */
+const readSentPermissionResponses = (page: Page) =>
+  page.evaluate(() => {
+    const sockets = (window as unknown as { __wireSockets?: { url: string; sent: string[] }[] }).__wireSockets ?? [];
+    return sockets
+      .filter((entry) => entry.url.includes('/ws'))
+      .flatMap((entry) => entry.sent)
+      .map((raw) => JSON.parse(raw) as Record<string, unknown>)
+      .filter((frame) => frame.type === 'chat.permission-response')
+      .map((frame) => frame.requestId as string);
+  });
+
+/**
+ * An AskUserQuestion input whose QUESTION and OPTIONS are identical across
+ * cards; only the header badge differs, so the badge can carry the record's
+ * identity without weakening "same question, distinct ids".
+ */
+const askUserQuestionInput = (header: string) => ({
+  questions: [
+    {
+      question: 'Which approach should this change take?',
+      header,
+      multiSelect: false,
+      options: [
+        { label: 'Narrow the change', description: 'Touch only the panel that misbehaves.' },
+        { label: 'Widen the change', description: 'Also rework the surrounding composer rows.' },
+      ],
+    },
+  ],
+});
+
+/** The card whose header badge reads `header`, addressed from the badge upward. */
+const permissionCard = (page: Page, header: string) =>
+  page
+    .getByText(header, { exact: true })
+    .locator('xpath=ancestor::div[contains(@class, "rounded-2xl")][1]');
 
 /**
  * Hands the app one `permission_request` for an AskUserQuestion prompt, shaped the way the server shapes one.
@@ -357,6 +447,131 @@ test.describe('AskUserQuestion "Other" answer box', () => {
     } else {
       console.log('[e2e] no Enter hint is rendered beside the answer box, so there is nothing that could cover it');
     }
+
+    await page.close();
+  });
+});
+
+/**
+ * The pending-approval cards, driven through the SAME frame the server sends on
+ * `chat.subscribe` (`chat_subscribed.pendingPermissions`) rather than through a
+ * live `permission_request`. That is the path where a shared approval registry
+ * can hand the client one record per provider that read it, and where a
+ * reconnect replays the snapshot.
+ *
+ * Both scenarios are named `pending-approval …` so they can be run alone with
+ * `--grep pending-approval`.
+ */
+test.describe('pending approvals', () => {
+  test('pending-approval: a duplicate-id subscribe snapshot renders one card and submits once', async ({ browser }) => {
+    const dataDir = process.env.QUAY_E2E_DATA_DIR;
+    if (!dataDir) throw new Error('playwright.config.ts must publish QUAY_E2E_DATA_DIR for this spec');
+
+    const page = await browser.newPage();
+    await page.addInitScript(installWireDouble);
+    await page.setViewportSize({ width: 1100, height: 900 });
+
+    await ensureSignedIn(page);
+    const sessionId = await openAppSession(page, path.join(dataDir, WORKSPACE_DIR));
+    await waitForChatSocket(page);
+
+    const requestId = 'e2e-pending-approval-dup-1';
+    // The legacy ack shape this task fixes: the SAME id twice, the second copy
+    // carrying different fields. Keeping the first is what makes it one card.
+    const legacyPending: WirePendingPermission[] = [
+      { requestId, toolName: 'AskUserQuestion', input: askUserQuestionInput('First copy') },
+      { requestId, toolName: 'AskUserQuestion', input: askUserQuestionInput('Second copy') },
+    ];
+
+    // Re-inject on a bounded retry: the app's own subscribe ack can land after
+    // the first injection and replace the pending set with its empty snapshot.
+    const expectSingleCard = async () => {
+      await expect(async () => {
+        const delivered = await injectChatSubscribed(page, sessionId, legacyPending);
+        expect(delivered, 'the ack reached no open chat socket').toBeGreaterThan(0);
+        await expect(page.getByText('Claude needs your input')).toHaveCount(1, { timeout: 1_000 });
+      }).toPass({ timeout: 30_000 });
+    };
+
+    await expectSingleCard();
+    // The FIRST record is drawn, not whichever copy arrived last.
+    await expect(page.getByText('First copy', { exact: true })).toBeVisible();
+    await expect(page.getByText('Second copy', { exact: true })).toHaveCount(0);
+
+    // Reconnect: a reload discards client state. The ack a reconnect receives
+    // is the same duplicate list, and the client-side dedupe must still leave
+    // exactly one card standing.
+    await page.reload();
+    await waitForChatSocket(page);
+    await expectSingleCard();
+    await expect(page.getByText('Claude needs your input')).toHaveCount(1);
+    await captureEvidence(page, 'dup-reconnect-one-card');
+
+    const card = permissionCard(page, 'First copy');
+    await card.getByRole('button', { name: /Narrow the change/ }).click();
+    await card.getByRole('button', { name: /Submit/ }).click();
+    await expect(page.getByText('Claude needs your input')).toHaveCount(0);
+    await captureEvidence(page, 'dup-after-submit-zero-cards');
+
+    // One card, one submission, one id — never two frames for the duplicate.
+    expect(await readSentPermissionResponses(page)).toEqual([requestId]);
+
+    await page.close();
+  });
+
+  test('pending-approval: identical questions with distinct ids render two cards and settle each id', async ({ browser }) => {
+    const dataDir = process.env.QUAY_E2E_DATA_DIR;
+    if (!dataDir) throw new Error('playwright.config.ts must publish QUAY_E2E_DATA_DIR for this spec');
+
+    const page = await browser.newPage();
+    await page.addInitScript(installWireDouble);
+    await page.setViewportSize({ width: 1100, height: 900 });
+
+    await ensureSignedIn(page);
+    const sessionId = await openAppSession(page, path.join(dataDir, WORKSPACE_DIR));
+    await waitForChatSocket(page);
+
+    const firstId = 'e2e-pending-approval-first';
+    const secondId = 'e2e-pending-approval-second';
+    const pending: WirePendingPermission[] = [
+      { requestId: firstId, toolName: 'AskUserQuestion', input: askUserQuestionInput('First copy') },
+      { requestId: secondId, toolName: 'AskUserQuestion', input: askUserQuestionInput('Second copy') },
+    ];
+
+    await expect(async () => {
+      const delivered = await injectChatSubscribed(page, sessionId, pending);
+      expect(delivered, 'the ack reached no open chat socket').toBeGreaterThan(0);
+      await expect(page.getByText('Claude needs your input')).toHaveCount(2, { timeout: 1_000 });
+    }).toPass({ timeout: 30_000 });
+
+    const firstCard = permissionCard(page, 'First copy');
+    const secondCard = permissionCard(page, 'Second copy');
+    await expect(firstCard).toBeVisible();
+    await expect(secondCard).toBeVisible();
+
+    // Order follows the ack: the first record's card sits above the second's.
+    const firstBox = await firstCard.boundingBox();
+    const secondBox = await secondCard.boundingBox();
+    expect(firstBox, 'the first card has a layout box').not.toBeNull();
+    expect(secondBox, 'the second card has a layout box').not.toBeNull();
+    expect(firstBox!.y).toBeLessThan(secondBox!.y);
+    await captureEvidence(page, 'distinct-ids-two-cards');
+
+    // Settle the first card with its own id.
+    await firstCard.getByRole('button', { name: /Narrow the change/ }).click();
+    await firstCard.getByRole('button', { name: /Submit/ }).click();
+    await expect(page.getByText('Claude needs your input')).toHaveCount(1);
+    await expect(secondCard).toBeVisible();
+    await captureEvidence(page, 'distinct-ids-after-first');
+
+    // The second card is still answerable, and settles with ITS id.
+    await secondCard.getByRole('button', { name: /Widen the change/ }).click();
+    await secondCard.getByRole('button', { name: /Submit/ }).click();
+    await expect(page.getByText('Claude needs your input')).toHaveCount(0);
+    await captureEvidence(page, 'distinct-ids-after-second');
+
+    // Two submissions, each naming its own request id, in order.
+    expect(await readSentPermissionResponses(page)).toEqual([firstId, secondId]);
 
     await page.close();
   });

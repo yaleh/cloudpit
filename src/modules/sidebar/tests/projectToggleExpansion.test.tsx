@@ -8,7 +8,7 @@ import { beforeEach, test, vi } from 'vitest';
 import WebSocketContext from '@/shared/context/WebSocketContext';
 import { SessionProtectionProvider } from '@/shared/context/SessionProtectionContext';
 import type { Project, SidebarProjectListProps } from '@/shared/types';
-import type { SidebarProjectItemProps } from '@/modules/sidebar/SidebarProjectItem';
+import type { SidebarProjectItemProps } from '@/modules/sidebar/projects/SidebarProjectItem';
 
 /**
  * A project row click is ONE gesture that changes two pieces of state: the selected project
@@ -61,7 +61,7 @@ vi.mock('@/modules/sidebar/hooks/useCompactSidebar', () => ({ useCompactSidebar:
 vi.mock('@/shared/hooks/useServerFeatures', () => ({ useServerFeatures: () => ({ cockpitEnabled: false }) }));
 
 const { useSidebarController } = await import('@/modules/sidebar/hooks/useSidebarController');
-const { default: SidebarProjectItem } = await import('@/modules/sidebar/SidebarProjectItem');
+const { default: SidebarProjectItem } = await import('@/modules/sidebar/projects/SidebarProjectItem');
 
 const makeProject = (projectId: string): Project => ({
   projectId,

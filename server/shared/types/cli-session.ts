@@ -436,6 +436,8 @@ export type ProcessHost = {
   state: HostState;
   pid: number | null;
   startedAt: number;
+  /** Optional isolation scope used by multiplexing providers such as per-user DSH. */
+  scopeKey?: string | null;
   /** Keyed by application session id; see `SessionBinding`. */
   bindings: Map<string, SessionBinding>;
   closeReason: HostCloseReason | null;
@@ -507,6 +509,8 @@ export type HostTurnInput = {
  * other would write a turn nobody sent.
  */
 export type HostResidentLaunch = {
+  /** Persisted account scope; absent for providers without owner-scoped hosts. */
+  scopeKey?: string | null;
   /** The options the session's next turn would launch under; assembled by the caller. */
   options: AnyRecord;
   /** The provider-scoped lookups (session-id mapping, model catalogue) the launch needs. */
@@ -610,6 +614,19 @@ export type ResidentFeatures = {
   authoritativeLeases: boolean;
   /** Reserved: reachability through the provider's own remote-control bridge. */
   remoteControl: boolean;
+  /**
+   * The provider's Agent-Teams frames are consumed: team roster, member
+   * attribution and teammate messages reach the transcript/dock readings.
+   *
+   * Optional, and `true` only where it was measured — a row written before this
+   * field existed simply does not claim it.
+   */
+  teamObservation?: boolean;
+  /**
+   * A teammate waking the lead opens an unattended run whose frames are
+   * forwarded and whose terminal fence settles it exactly once.
+   */
+  teamUnattendedWake?: boolean;
 };
 
 /**
@@ -652,5 +669,79 @@ export type RuntimeProviderCapabilities = {
    * of these capabilities.
    */
   residentFeatures?: ResidentFeatures;
+};
+
+// ---------------------------
+//----------------- SESSION ADDRESS ------------
+/**
+ * What kind of id a session address carries.
+ *
+ * The wire vocabulary is deliberately about the CHANNEL, not the provider: a
+ * reader that shows "Copy address" must not have to know whether the value is a
+ * Claude registry name, an agy conversation id or a Codex thread id. Each kind
+ * names how the value is delivered (`process-peer-name` through the provider's
+ * live process registry, `conversation-id` through the provider's own
+ * conversation ledger, `queue-thread` through the app-server's busy-input
+ * queue), and `none` is the one kind that is never available.
+ */
+export type SessionAddressKind =
+  | 'process-peer-name'
+  | 'conversation-id'
+  | 'queue-thread'
+  | 'none';
+
+/**
+ * How long an available address stays usable.
+ *
+ * `process` ends with the live process, `conversation` with the provider-owned
+ * conversation on disk, and `thread` with the hosted app-server thread. `none`
+ * accompanies {@link SessionAddressKind}'s `none`.
+ */
+export type SessionAddressLifetime = 'process' | 'conversation' | 'thread' | 'none';
+
+/**
+ * Why an address is unavailable. A stable code, never prose: the client maps it
+ * to one localized sentence, so the same cause reads the same on every surface.
+ */
+export type SessionAddressReason =
+  | 'host-not-running'
+  | 'no-provider-session'
+  | 'process-peer-name-missing'
+  | 'conversation-not-found'
+  | 'thread-not-hosted'
+  | 'thread-not-deliverable'
+  | 'provider-has-no-address';
+
+/**
+ * One conversation's address, as the session-host listing publishes it.
+ *
+ * The one shape every provider answers with. `available: false` always carries
+ * `value: null` and a non-null `reason`; an address is never published merely
+ * because an id exists — it is published only when the delivery channel this
+ * server would actually use can accept it *now*. That distinction is what keeps
+ * a copied value from being a string no send verb takes.
+ */
+export type SessionAddress = {
+  value: string | null;
+  available: boolean;
+  reason: SessionAddressReason | null;
+  kind: SessionAddressKind;
+  lifetime: SessionAddressLifetime;
+};
+
+/**
+ * The facts a provider strategy is handed when resolving one binding's address.
+ *
+ * The host module owns these (`hostLive` is read off the manager's own snapshot)
+ * and the provider owns the interpretation; neither side branches on the other's
+ * provider id in a shared file.
+ */
+export type SessionAddressContext = {
+  appSessionId: string;
+  providerSessionId: string | null;
+  /** The name a live process registered inside itself (Claude), or null. */
+  peerName: string | null;
+  /** True only while a not-closed host process is holding this session. */
+  hostLive: boolean;
 };
 

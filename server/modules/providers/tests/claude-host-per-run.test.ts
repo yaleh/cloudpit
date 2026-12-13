@@ -58,7 +58,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 /** The checkout this criterion measures: its own repository root. */
 const REPO_ROOT = path.resolve(HERE, '..', '..', '..', '..');
 const CRITERION_PATH = 'server/modules/providers/tests/claude-host-per-run.test.ts';
-const DRIVER_PATH = 'server/modules/providers/list/claude/claude-per-run-host-driver.provider.ts';
+const DRIVER_PATH = 'server/modules/providers/list/claude/host-driver/claude-per-run-host-driver.provider.ts';
 /** The runtime criterion that pins the classifier this driver delegates to. */
 const NEIGHBOUR_PATH = 'server/modules/providers/tests/claude-background-work.test.ts';
 /** The runtime criterion that pins the environment assembly the driver must not disturb. */

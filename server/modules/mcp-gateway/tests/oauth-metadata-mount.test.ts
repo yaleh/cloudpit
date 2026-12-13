@@ -33,7 +33,9 @@ import { mountOAuthMetadata, readMcpDcrMode, readOAuthMetadataGate } from '../in
 const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(TEST_DIR, '../../../..');
 const SERVER_DIR = path.join(REPO_ROOT, 'server');
-const INDEX_PATH = path.join(SERVER_DIR, 'index.ts');
+// The metadata mount and the static layer both live in the root's gateway/OAuth
+// composition step after the composition-root split.
+const INDEX_PATH = path.join(SERVER_DIR, 'mcp-gateway-oauth-wiring.ts');
 
 const WELL_KNOWN_AS = '/.well-known/oauth-authorization-server';
 const WELL_KNOWN_PRM = '/.well-known/oauth-protected-resource/mcp';
@@ -381,12 +383,12 @@ test('(b) both documents are mounted before the static layer, and the scanner is
     ].join('\n'),
   );
 
-  assert.equal(real.firstFound, true, 'server/index.ts must call mountOAuthMetadata');
-  assert.equal(real.secondFound, true, 'server/index.ts must call createStaticAssetsMiddleware');
+  assert.equal(real.firstFound, true, 'the composition root must call mountOAuthMetadata');
+  assert.equal(real.secondFound, true, 'the composition root must call createStaticAssetsMiddleware');
   assert.equal(
     real.firstBeforeSecond,
     true,
-    `server/index.ts must mount the metadata BEFORE the static layer (mount line ${real.firstLine}, static line ${real.secondLine})`,
+    `the composition root must mount the metadata BEFORE the static layer (mount line ${real.firstLine}, static line ${real.secondLine})`,
   );
 
   // The negative control: the same scanner on a source with the order reversed

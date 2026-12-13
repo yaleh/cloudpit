@@ -1,12 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowDownIcon } from 'lucide-react';
+import { ArrowDownIcon, PencilIcon } from 'lucide-react';
 
 import { NextTaskBanner, useTasksSettings } from '@/modules/task-master';
 import { useWebSocket } from '@/shared/context/WebSocketContext';
+import { invalidateProjectFileIndex, resolveFileIndexProjectId } from '@/modules/file-tree';
 import { PermissionContext } from '@/modules/chat-session';
 import { MarkdownWorkspaceContext } from '@/modules/chat-session';
 import { api } from '@/shared/api';
+import { PROVIDER_DESCRIPTORS } from '@/shared/constants';
+import { readModelOptionProviderId } from '@/shared/utils';
 import type {
   ChatMessage,
   ChatReplayCursorMap,
@@ -20,6 +23,7 @@ import type {
 import { useChatProviderState } from '@/modules/chat-session';
 import { useScheduledMessages } from '@/modules/chat-composer';
 import { useChatSessionState } from '@/modules/chat-session';
+import { findUnansweredUserTurn } from '@/modules/chat-session';
 import { useInputOutline } from '@/modules/chat-support';
 import { InputOutlineDrawer } from '@/modules/chat-support';
 import { useChatRealtimeHandlers } from '@/modules/chat-session';
@@ -40,6 +44,7 @@ import {
 } from '@/shared/context/SessionProtectionContext';
 import { useProviderLifecycleDefaults } from '@/shared/hooks/useProviderCapabilities';
 import { useNewSessionLifecycle } from '@/modules/chat/hooks/useNewSessionLifecycle';
+import { skipsVoiceAutoStart } from '@/modules/chat/utils/voiceAutoStartSeam';
 import { useDeviceSettings } from '@/shared/hooks/useDeviceSettings';
 import {
   consumePendingLocateRequest,
@@ -47,6 +52,8 @@ import {
 } from '@/shared/chatMessageLocator';
 import ChatMessagesPane from '@/modules/chat/transcript/ChatMessagesPane';
 import { ChatComposer } from '@/modules/chat-composer';
+import { useModelFallbackNotice, usePermissionModeNotice } from '@/modules/chat/hooks/useComposerControlNotices';
+import { readRecoveryPermissionModeNotice } from '@/modules/chat/utils/recoveryPermissionModeNotice';
 import { ComposerModelMenu } from '@/modules/chat-composer';
 import { PermissionRequestsBanner } from '@/modules/chat-composer';
 import {
@@ -83,19 +90,6 @@ function newControlRequestId(): string {
     return crypto.randomUUID();
   }
   return `req_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-}
-
-/**
- * True when a spec has declared that this page drives capture itself (the file-injection
- * seam). It means "this page never touches the microphone", so it has to hold for EVERY
- * microphone call site — the capture-start effect below AND the tap's warm-up — or entering
- * the mode still opens `getUserMedia` once.
- */
-function skipsVoiceAutoStart(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    Boolean((window as unknown as Record<string, unknown>).__voiceRealtimeSkipAutoStart)
-  );
 }
 
 type ChatInterfaceProps = {
@@ -162,6 +156,31 @@ function ChatInterface({
     markSessionIdle: onSessionIdle,
   } = useSessionProtectionActions();
 
+  // A turn just ended, so an agent may have written files since this tab read
+  // the project's flat file index. Mark it stale rather than fetching here: the
+  // next @-mention / palette activation pays one shared revalidation, and the
+  // currently open dropdown keeps its old list in the meantime. The project id
+  // is held as primitives so the idle callback stays stable across renders.
+  const sessionFileIndexProjectId = selectedSession?.__projectId ?? null;
+  const selectedFileIndexProjectId = selectedProject?.projectId ?? null;
+  const invalidateFileIndexForSession = useCallback(() => {
+    const projectId = resolveFileIndexProjectId(
+      { __projectId: sessionFileIndexProjectId },
+      { projectId: selectedFileIndexProjectId },
+    );
+    if (projectId) {
+      invalidateProjectFileIndex(projectId);
+    }
+  }, [sessionFileIndexProjectId, selectedFileIndexProjectId]);
+
+  const markSessionIdle = useCallback(
+    (sessionId: string | null | undefined) => {
+      onSessionIdle(sessionId);
+      invalidateFileIndexForSession();
+    },
+    [invalidateFileIndexForSession, onSessionIdle],
+  );
+
   const sessionStore = useSessionStore();
   const streamTimerRef = useRef<number | null>(null);
   const accumulatedStreamRef = useRef('');
@@ -191,56 +210,13 @@ function ChatInterface({
     accumulatedStreamRef.current = '';
   }, []);
 
-  const {
-    provider,
-    setProvider,
-    providerModels,
-    setStoredProviderModel,
-    currentProviderEffort,
-    currentProviderEffortOptions,
-    currentProviderModel,
-    currentProviderModelProviderId,
-    currentProviderModelOptions,
-    permissionMode,
-    pendingPermissionRequests,
-    setPendingPermissionRequests,
-    availablePermissionModes,
-    selectPermissionMode,
-    cyclePermissionMode,
-    providerModelCatalog,
-    providerModelsLoading,
-    providerModelActions,
-    selectProviderModel,
-    selectProviderEffort,
-    resolvePermissionModeForProvider,
-    supportsMessageEditing,
-    supportsSessionForking,
-  } = useChatProviderState({
-    selectedSession,
-    selectedProject,
-  });
-
-  /*
-   * The next-new-session lifecycle choice.
-   *
-   * The capability matrix is the only source of a provider's default; until it
-   * arrives the switch is hidden (`canToggle` is false). The controller owns the
-   * one-selectable override and spends it after a successful creation, so the
-   * switch's position and the created row's mode cannot disagree.
-   */
-  const providerLifecycleDefaults = useProviderLifecycleDefaults();
-  const {
-    mode: newSessionLifecycleMode,
-    canToggle: canToggleNewSessionLifecycle,
-    toggle: toggleNewSessionLifecycle,
-    spend: spendNewSessionLifecycle,
-    lifecycleModeForCreate,
-  } = useNewSessionLifecycle(provider, providerLifecycleDefaults[provider] ?? null);
 
   const {
     chatMessages,
     addMessage,
     markUserTurnUndelivered,
+    markUserTurnFailed,
+    clearUserTurnFailure,
     restoreUserTurn,
     sessionActivity,
     isProcessing,
@@ -256,15 +232,15 @@ function ChatInterface({
     liveFrame,
     setLiveFrame,
     authoritativeReading,
-    visibleMessageCount,
     visibleMessages,
-    loadEarlierMessages,
+    showEarlierMessages,
+    showAllMessages,
+    loadOlderPage,
     loadAllMessages,
     loadFullTranscript,
     allMessagesLoaded,
     isLoadingAllMessages,
     loadAllJustFinished,
-    showLoadAllOverlay,
     createDiff,
     scrollContainerRef,
     scrollContentRef,
@@ -273,6 +249,7 @@ function ChatInterface({
     handleScroll,
     requestLatestMessages,
     jumpToMessage,
+    jumpToLoadedMessage,
   } = useChatSessionState({
     isActive,
     selectedProject,
@@ -282,7 +259,7 @@ function ChatInterface({
     externalMessageUpdate,
     newSessionTrigger,
     processingSessions,
-    onSessionIdle,
+    onSessionIdle: markSessionIdle,
     resetStreamingState,
     statusCheckSentAtRef,
     lastSeqRef,
@@ -291,11 +268,69 @@ function ChatInterface({
 
   // The input outline drawer's entries: the session's user inputs, each a jump
   // destination for the shared `jumpToMessage`.
+  const {
+    provider,
+    setProvider,
+    providerModels,
+    setStoredProviderModel,
+    currentProviderEffort,
+    currentProviderEffortOptions,
+    currentProviderModel,
+    currentProviderModelProviderId,
+    currentProviderModelOptions,
+    permissionMode,
+    recordedPermissionModeSource,
+    defaultPermissionMode,
+    pendingPermissionRequests,
+    setPendingPermissionRequests,
+    availablePermissionModes,
+    selectPermissionMode,
+    cyclePermissionMode,
+    providerModelCatalog,
+    providerModelsLoading,
+    providerModelActions,
+    selectProviderModel,
+    rebindProviderServiceProfile,
+    selectProviderEffort,
+    resolvePermissionModeForProvider,
+    supportsMessageEditing,
+    providerCapabilitiesLoaded,
+    supportsSessionForking,
+    attachmentMode,
+    modelSelectionPending,
+    awaitPendingModelSelection,
+    applyResolvedSessionModel,
+    requestRuntimeCatalogRefresh,
+  } = useChatProviderState({ selectedSession, selectedProject, currentSessionId });
+
+  /*
+   * The next-new-session lifecycle choice.
+   *
+   * The capability matrix is the only source of a provider's default; until it
+   * arrives the switch is hidden (`canToggle` is false). The controller owns the
+   * one-selectable override and spends it after a successful creation, so the
+   * switch's position and the created row's lifecycle mode cannot disagree.
+   */
+  const providerLifecycleDefaults = useProviderLifecycleDefaults();
+  /**
+   * Whether the provider's resident process takes a prompt while a turn is in
+   * flight. Read off the same capability record the lifecycle switch uses; an
+   * absent value keeps the historical "resident takes it" behaviour rather than
+   * inventing an answer before the matrix loads.
+   */
+  const acceptsBusyInput = providerLifecycleDefaults[provider]?.acceptsBusyInput ?? true;
+  const {
+    mode: newSessionLifecycleMode,
+    canToggle: canToggleNewSessionLifecycle,
+    toggle: toggleNewSessionLifecycle,
+    spend: spendNewSessionLifecycle,
+    lifecycleModeForCreate,
+  } = useNewSessionLifecycle(provider, providerLifecycleDefaults[provider] ?? null);
+
   const inputOutline = useInputOutline({
     isActive,
     sessionId: currentSessionId ?? selectedSession?.id ?? null,
     sessionStore,
-    chatMessages,
   });
   const { isMobile } = useDeviceSettings({ trackPWA: false });
 
@@ -466,6 +501,61 @@ function ChatInterface({
    */
   const [voiceEntryNotice, setVoiceEntryNotice] = useState<string | null>(null);
 
+  /**
+   * The cross-profile model pick waiting for an explicit confirmation.
+   *
+   * Choosing a model another service profile advertises does not change the
+   * session silently: the process has to be re-opened under that profile, so
+   * the pick is held here until the person confirms in the dialog below.
+   */
+  const [pendingServiceProfileRebind, setPendingServiceProfileRebind] = useState<{
+    model: string;
+    serviceProfileId: string;
+    profileLabel: string;
+  } | null>(null);
+  /** A failed or refused model change, shown above the composer (`role="alert"`). */
+  const [modelSelectionNotice, setModelSelectionNotice] = useState<string | null>(null);
+
+  /**
+   * A model substitution and a live permission-mode mismatch, both persistent
+   * until dismissed and both reset when the viewed session changes. The hooks
+   * own their state so this page stays inside the size baseline.
+   */
+  const viewSessionId = selectedSession?.id || currentSessionId || null;
+  const {
+    notice: modelFallbackNotice,
+    onFallback: handleModelFallback,
+    dismiss: dismissModelFallbackNotice,
+  } = useModelFallbackNotice({ viewSessionId, applyResolvedSessionModel });
+  const {
+    notice: permissionModeNotice,
+    onLive: handlePermissionModeLive,
+    dismiss: dismissPermissionModeNotice,
+  } = usePermissionModeNotice({
+    displayedMode: permissionMode,
+    viewSessionId,
+  });
+  // Derived, not stored: switching mode or sending (which records it) resolves it.
+  const recoveryPermissionModeNotice = readRecoveryPermissionModeNotice({
+    displayedMode: permissionMode,
+    modeSource: recordedPermissionModeSource,
+    defaultMode: defaultPermissionMode,
+  });
+
+  /**
+   * The latest run failure, used to mark the optimistic user row it left
+   * unanswered. A counter makes two identical failures two events (a retry that
+   * fails the same way must mark the row again).
+   */
+  const [runFailure, setRunFailure] = useState<{
+    sessionId: string;
+    code?: string;
+    message?: string;
+    token: number;
+  } | null>(null);
+  const runFailureTokenRef = useRef(0);
+  const handledRunFailureTokenRef = useRef(0);
+
   // A brand-new conversation (New Session, no row allocated yet) has no id to
   // bind a voice connection to. The server keys `session_send` on the id, so
   // the entry allocates one FIRST — through the same session gateway the
@@ -516,6 +606,7 @@ function ChatInterface({
         // env rows applied (measured 2026-10-15: `--model default`, no
         // ANTHROPIC_BASE_URL, host account spent instead of the entry's gateway).
         model: currentProviderModel,
+        modelProviderId: currentProviderModelProviderId,
         effort: currentProviderEffort,
         permissionMode,
         ...(lifecycleMode === undefined ? {} : { lifecycleMode }),
@@ -745,8 +836,15 @@ function ChatInterface({
     editingAnchorId,
     beginEditMessage,
     cancelEditMessage,
+    editAsNewSource,
+    beginEditAsNewMessage,
+    cancelEditAsNewMessage,
+    submitComposerMessage,
     draftScope,
     sendFailed,
+    sendNotice,
+    dismissSendNotice,
+    handleRetryFailedSend,
     chipStrip,
     draftRewrite,
   } = useChatComposerState({
@@ -754,11 +852,15 @@ function ChatInterface({
     selectedSession,
     currentSessionId,
     provider,
+    acceptsBusyInput,
+    attachmentMode,
     permissionMode,
     cyclePermissionMode,
     currentProviderModel,
     currentProviderModelProviderId,
     currentProviderEffort,
+    modelSelectionPending,
+    awaitPendingModelSelection,
     isLoading: isProcessing,
     // The chips' idle-only reading comes from the dock, not from the local
     // processing mark alone: a server-confirmed turn outlives that mark.
@@ -778,7 +880,7 @@ function ChatInterface({
     // The send path marks a turn before the frame leaves the socket, so it needs
     // the other half of that pair: a send the server never took takes the mark
     // back, or the dock keeps claiming a turn that was never started.
-    onSessionIdle,
+    onSessionIdle: markSessionIdle,
     // The answer to the send that is in flight arrives as a socket frame; the
     // composer listens for the first one the server addresses to the session.
     subscribe,
@@ -953,6 +1055,55 @@ function ChatInterface({
     });
   }, [isActive, requestLatestMessages, selectedProject, selectedSession, sendMessage]);
 
+  /** Clears the stale notice and re-reads the runtime catalog on a manual click. */
+  const handleRefreshModelList = useCallback(() => {
+    setModelSelectionNotice(null);
+    requestRuntimeCatalogRefresh(provider, 'user-refresh');
+  }, [provider, requestRuntimeCatalogRefresh]);
+  /** A new-session picker opening is another bounded catalog re-read. */
+  const handleModelPickerOpen = useCallback(() => requestRuntimeCatalogRefresh(provider, 'picker-open'), [provider, requestRuntimeCatalogRefresh]);
+
+  const handleRunFailure = useCallback((failure: {
+    sessionId: string;
+    code?: string;
+    message?: string;
+  }) => {
+    runFailureTokenRef.current += 1;
+    setRunFailure({
+      sessionId: failure.sessionId,
+      code: failure.code,
+      message: failure.message,
+      token: runFailureTokenRef.current,
+    });
+  }, []);
+
+  /**
+   * Marks the optimistic user row of a turn that ended without an answer.
+   *
+   * The row must stay visible: a failure that only lives in the composer's
+   * draft state disappears on reload, leaving the send looking successful. The
+   * assistant-row check is what keeps a mid-run error on a turn that did answer
+   * from marking its prompt failed.
+   */
+  useEffect(() => {
+    if (!runFailure || runFailure.token === handledRunFailureTokenRef.current) {
+      return;
+    }
+    const viewedSessionId = selectedSession?.id || currentSessionId || null;
+    if (!viewedSessionId || runFailure.sessionId !== viewedSessionId) {
+      return;
+    }
+    const unanswered = findUnansweredUserTurn(chatMessages);
+    if (!unanswered?.id) {
+      return;
+    }
+    handledRunFailureTokenRef.current = runFailure.token;
+    markUserTurnFailed(unanswered.id, {
+      code: runFailure.code,
+      message: runFailure.message,
+    });
+  }, [chatMessages, currentSessionId, markUserTurnFailed, runFailure, selectedSession?.id]);
+
   useChatRealtimeHandlers({
     isActive,
     subscribe,
@@ -967,10 +1118,13 @@ function ChatInterface({
     lastSeqRef,
     statusCheckSentAtRef,
     onSessionProcessing,
-    onSessionIdle,
+    onSessionIdle: markSessionIdle,
     onWebSocketReconnect: handleWebSocketReconnect,
     requestLatestMessages,
     sessionStore,
+    onModelFallback: handleModelFallback,
+    onPermissionModeLive: handlePermissionModeLive,
+    onRunFailure: handleRunFailure,
   });
 
   useEffect(() => {
@@ -1102,32 +1256,109 @@ function ChatInterface({
   }, [currentProviderEffort, currentProviderModel, input, permissionMode, scheduleMessage, setInput]);
 
   const permissionContextValue = useMemo(() => ({
-    pendingPermissionRequests,
-    handlePermissionDecision,
-  }), [pendingPermissionRequests, handlePermissionDecision]);
+    pendingPermissionRequests, handlePermissionDecision, alwaysAllowMode: PROVIDER_DESCRIPTORS[provider].alwaysAllowMode,
+    // The card reads its digest from this provider and hides the action until the matrix names a mode; `bypassPermissions` resolves to the capability default.
+    provider, sessionId: viewSessionId, quickExitPermissionMode: resolvePermissionModeForProvider(provider, 'bypassPermissions'), selectPermissionMode,
+  }), [pendingPermissionRequests, handlePermissionDecision, provider, viewSessionId, resolvePermissionModeForProvider, selectPermissionMode]);
 
   // Lets markdown image paths in the transcript resolve against this project.
   const markdownWorkspaceValue = useMemo(() => ({
     projectId: selectedProject?.projectId ?? null,
   }), [selectedProject?.projectId]);
 
+  /** The visible sentence for a refused model change, including the server's code. */
+  const describeModelSelectionFailure = useCallback((error: unknown) => {
+    const code = (error as { code?: string }).code;
+    const message = error instanceof Error ? error.message : String(error);
+    return code
+      ? t('composer.serviceProfileRebind.failedWithCode', {
+        code,
+        message,
+        defaultValue: '{{code}}: {{message}}',
+      })
+      : t('composer.serviceProfileRebind.failed', {
+        message,
+        defaultValue: '{{message}}',
+      });
+  }, [t]);
+
   // A composer pick becomes the default for new chats and, when a session is
   // open, is recorded against that session so reopening it restores this model.
+  // A cross-profile agy pick is NOT a model switch: it opens the confirm dialog
+  // instead, and only the confirmation closes the host and rebinds the profile.
   const handleSelectComposerModel = useCallback(async (
     model: string,
     modelProviderId?: string | null,
   ) => {
+    setModelSelectionNotice(null);
     try {
-      await selectProviderModel(
+      const result = await selectProviderModel(
         provider,
         model,
         currentSessionId || selectedSession?.id || null,
         modelProviderId ?? null,
       );
+      if (result.scope !== 'rebind-required') {
+        return;
+      }
+      if (isProcessing) {
+        setModelSelectionNotice(t('composer.serviceProfileRebind.busy', {
+          defaultValue: 'The current turn is still running — switch profiles after it finishes.',
+        }));
+        return;
+      }
+      const target = modelProviderId ?? null;
+      const offer = currentProviderModelOptions.find((option) => (
+        option.value === model && readModelOptionProviderId(option) === target
+      ));
+      setPendingServiceProfileRebind({
+        model,
+        serviceProfileId: result.serviceProfileId,
+        profileLabel: offer?.binding?.label ?? result.serviceProfileId,
+      });
     } catch (error) {
-      console.error('Error changing the active session model:', error);
+      setModelSelectionNotice(describeModelSelectionFailure(error));
     }
-  }, [currentSessionId, provider, selectProviderModel, selectedSession?.id]);
+  }, [
+    currentProviderModelOptions,
+    currentSessionId,
+    describeModelSelectionFailure,
+    isProcessing,
+    provider,
+    selectProviderModel,
+    selectedSession?.id,
+    t,
+  ]);
+
+  // The confirmed half of a cross-profile pick: close, atomic rebind, move the
+  // composer. A failure stays visible instead of collapsing to console.error.
+  const confirmServiceProfileRebind = useCallback(async () => {
+    const pending = pendingServiceProfileRebind;
+    setPendingServiceProfileRebind(null);
+    if (!pending) {
+      return;
+    }
+    const sessionId = currentSessionId || selectedSession?.id || null;
+    if (!sessionId) {
+      return;
+    }
+    setModelSelectionNotice(null);
+    try {
+      await rebindProviderServiceProfile(provider, sessionId, {
+        model: pending.model,
+        serviceProfileId: pending.serviceProfileId,
+      });
+    } catch (error) {
+      setModelSelectionNotice(describeModelSelectionFailure(error));
+    }
+  }, [
+    currentSessionId,
+    describeModelSelectionFailure,
+    pendingServiceProfileRebind,
+    provider,
+    rebindProviderServiceProfile,
+    selectedSession?.id,
+  ]);
 
   const handleSelectComposerEffort = useCallback(async (effort: string) => {
     try {
@@ -1152,14 +1383,13 @@ function ChatInterface({
   const canRunResident = canToggleNewSessionLifecycle;
   const residentEnabled = newSessionLifecycleMode === 'resident';
 
-  const selectedProviderLabel =
-    provider === 'cursor'
-      ? t('messageTypes.cursor')
-      : provider === 'codex'
-        ? t('messageTypes.codex')
-        : provider === 'opencode'
-            ? t('messageTypes.opencode', { defaultValue: 'OpenCode' })
-          : t('messageTypes.claude');
+  // The composer names the session's assistant from the descriptor table, so a
+  // provider this view never heard of still reads its own name instead of Claude.
+  const selectedProviderDescriptor = PROVIDER_DESCRIPTORS[provider];
+  const selectedProviderLabel = t(selectedProviderDescriptor.messageLabelKey, {
+    defaultValue:
+      selectedProviderDescriptor.messageLabelDefault ?? selectedProviderDescriptor.displayName,
+  });
 
   if (!selectedProject) {
     return (
@@ -1214,10 +1444,11 @@ function ChatInterface({
             scrollContainerRef={scrollContainerRef}
             scrollContentRef={scrollContentRef}
             // Not redundant with the `scroll` listener. A first page is 20 rows,
-            // tool results fold into their calls, and the "load earlier" link is
-            // hidden while more pages exist — so a short transcript is often not
-            // scrollable at all and never emits `scroll`. Wheel and touch are
-            // then the only way to reach the top pager or the "load all" overlay.
+            // tool results fold into their calls, and a short transcript is often
+            // not scrollable at all and never emits `scroll` — so the pane forwards
+            // an older-direction wheel/touch here to reach the pager. The pane gates
+            // it on the shared direction contract: a downward wheel must not fetch
+            // history merely because the viewport sits near the top.
             onWheel={handleScroll}
             onTouchMove={handleScroll}
             isLoadingSessionMessages={isLoadingSessionMessages}
@@ -1240,6 +1471,7 @@ function ChatInterface({
             providerModelCatalog={providerModelCatalog}
             providerModelActions={providerModelActions}
             providerModelsLoading={providerModelsLoading}
+            onModelPickerOpen={handleModelPickerOpen}
             tasksEnabled={tasksEnabled}
             isTaskMasterInstalled={isTaskMasterInstalled}
             onShowAllTasks={onShowAllTasks}
@@ -1254,14 +1486,14 @@ function ChatInterface({
             hasMoreMessages={hasMoreMessages}
             totalMessages={totalMessages}
             sessionMessagesCount={chatMessages.length}
-            visibleMessageCount={visibleMessageCount}
             visibleMessages={visibleMessages}
-            loadEarlierMessages={loadEarlierMessages}
+            onLoadOlderPage={loadOlderPage}
+            onShowEarlierMessages={showEarlierMessages}
+            onShowAllMessages={showAllMessages}
             loadAllMessages={loadAllMessages}
             allMessagesLoaded={allMessagesLoaded}
             isLoadingAllMessages={isLoadingAllMessages}
             loadAllJustFinished={loadAllJustFinished}
-            showLoadAllOverlay={showLoadAllOverlay}
             createDiff={createDiff}
             onFileOpen={onFileOpen}
             onShowSettings={onShowSettings}
@@ -1274,13 +1506,24 @@ function ChatInterface({
             // a live stream writing into it is not recoverable.
             onWithdrawResidentCommand={handleWithdrawResidentCommand}
             onEditMessage={supportsMessageEditing && !isProcessing ? beginEditMessage : undefined}
+            // The two controls are decided per row, not per provider: a row the
+            // server stamped with an anchor can be replaced, and any other row
+            // still offers the explicit "edit as new message" fallback. Both
+            // callbacks are supplied whenever the matrix has answered, so a
+            // provider whose editing is real (agy: every typed prompt is an
+            // anchor after the Phase 2 fork/projection) does not lose the
+            // fallback on the inbound rows it cannot rewind.
+            onEditAsNewMessage={
+              providerCapabilitiesLoaded && !isProcessing ? beginEditAsNewMessage : undefined
+            }
             onForkFromMessage={supportsSessionForking ? handleForkFromMessage : undefined}
+            onRetryMessage={handleRetryFailedSend}
             highlightedReplyOrdinals={highlightedReplyOrdinals}
             onAcceptQuotedSelection={acceptQuotedSelection}
           />
         </MarkdownWorkspaceContext.Provider>
 
-        {isActive && <InputOutlineDrawer entries={inputOutline} isMobile={isMobile} onJump={jumpToMessage} />}
+        {isActive && <InputOutlineDrawer outline={inputOutline} isMobile={isMobile} onJump={jumpToMessage} onLocalJump={jumpToLoadedMessage} />}
 
         {/* data-chat-composer lets the outline handle measure where the input starts.
             Live Voice and the ordinary text composer are mutually exclusive
@@ -1300,6 +1543,59 @@ function ChatInterface({
               >
                 <ArrowDownIcon className="h-4 w-4" aria-hidden />
               </button>
+            </div>
+          )}
+
+          {/* A refused model change or profile switch is stated above the composer,
+              with the server's own code, rather than swallowed by console.error. */}
+          {modelSelectionNotice && (
+            <div
+              role="alert"
+              data-testid="model-selection-notice"
+              className="mx-3 mb-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs leading-snug text-amber-900 dark:text-amber-200"
+            >
+              {modelSelectionNotice}
+            </div>
+          )}
+
+          {/* Cross-profile agy pick: the explicit confirmation that closes the
+              current Antigravity process and re-opens the same conversation on
+              the chosen profile. Nothing is closed until this is accepted. */}
+          {pendingServiceProfileRebind && (
+            <div
+              role="dialog"
+              aria-label={t('composer.serviceProfileRebind.title', {
+                defaultValue: 'Switch service profile?',
+              })}
+              data-testid="service-profile-rebind-dialog"
+              className="mx-3 mb-2 rounded-lg border border-border bg-card px-3 py-2.5 text-xs leading-snug text-foreground shadow-sm"
+            >
+              <p className="font-medium">
+                {t('composer.serviceProfileRebind.title', { defaultValue: 'Switch service profile?' })}
+              </p>
+              <p className="mt-1 text-muted-foreground">
+                {t('composer.serviceProfileRebind.description', {
+                  profile: pendingServiceProfileRebind.profileLabel,
+                  defaultValue:
+                    'This model runs under the {{profile}} profile. Switching closes the current Antigravity process and reloads this same conversation on that profile; the history is kept.',
+                })}
+              </p>
+              <div className="mt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPendingServiceProfileRebind(null)}
+                  className="rounded-md px-2 py-1 text-muted-foreground transition-colors hover:bg-muted"
+                >
+                  {t('composer.serviceProfileRebind.cancel', { defaultValue: 'Cancel' })}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { void confirmServiceProfileRebind(); }}
+                  className="rounded-md bg-primary px-2 py-1 font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                >
+                  {t('composer.serviceProfileRebind.confirm', { defaultValue: 'Switch profile' })}
+                </button>
+              </div>
             </div>
           )}
 
@@ -1362,6 +1658,44 @@ function ChatInterface({
                   {voiceEntryNotice}
                 </div>
               )}
+              {/* The no-rewind fallback's own state, stated before the send:
+                  the text is back in the box, but the conversation is not being
+                  replaced. The confirm button runs the ordinary submit path —
+                  there is no second send implementation for this affordance. */}
+              {editAsNewSource && (
+                <div
+                  role="status"
+                  data-testid="edit-as-new-notice"
+                  className="mx-3 mb-2 flex max-w-[54.25rem] items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-foreground sm:mx-auto"
+                >
+                  <PencilIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    {t('composer.editAsNew.title', { defaultValue: 'Sending as a new message' })}
+                    {' — '}
+                    <span className="text-muted-foreground">
+                      {t('composer.editAsNew.kept', {
+                        defaultValue:
+                          'The original message and the rest of this conversation stay in the history; nothing is rewound.',
+                      })}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="edit-as-new-confirm"
+                    onClick={submitComposerMessage}
+                    className="shrink-0 rounded-md bg-amber-600 px-2 py-1 font-medium text-white transition-opacity hover:opacity-90"
+                  >
+                    {t('composer.editAsNew.confirm', { defaultValue: 'Send as new message' })}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={cancelEditAsNewMessage}
+                    className="shrink-0 rounded-md px-2 py-1 font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  >
+                    {t('composer.editAsNew.cancel', { defaultValue: 'Cancel' })}
+                  </button>
+                </div>
+              )}
               <ChatComposer
           onLiveVoice={enterVoiceMode}
           liveVoiceDisabled={voiceEntryAllocating}
@@ -1377,10 +1711,23 @@ function ChatInterface({
           handleGrantToolPermission={handleGrantToolPermission}
           activity={sessionActivity}
           sendFailed={sendFailed}
+          acceptsBusyInput={acceptsBusyInput}
+          modelSelectionPending={modelSelectionPending}
+          sendNotice={sendNotice}
+          onDismissSendNotice={dismissSendNotice}
+          modelFallbackNotice={modelFallbackNotice}
+          onDismissModelFallback={dismissModelFallbackNotice}
+          onRefreshModelList={handleRefreshModelList}
+          onModelPickerOpen={handleModelPickerOpen}
+          permissionModeNotice={permissionModeNotice}
+          onDismissPermissionModeNotice={dismissPermissionModeNotice}
+          recoveryPermissionModeNotice={recoveryPermissionModeNotice}
+          onSwitchRecoveryPermissionMode={() => selectPermissionMode(defaultPermissionMode)}
           isLoading={isProcessing}
           onAbortSession={handleAbortSession}
           permissionMode={permissionMode}
           availablePermissionModes={availablePermissionModes}
+          attachmentMode={attachmentMode}
           onSelectPermissionMode={selectPermissionMode} provider={provider}
           providerLabel={selectedProviderLabel}
           effort={currentProviderEffort}
@@ -1468,7 +1815,17 @@ function ChatInterface({
         activeProvider={provider}
         activeProviderModel={currentProviderModel}
         currentSessionId={currentSessionId || selectedSession?.id || null}
-        onSelectProviderModel={selectProviderModel}
+        onSelectProviderModel={async (targetProvider, model, sessionId) => {
+          const result = await selectProviderModel(targetProvider, model, sessionId);
+          if (result.scope === 'rebind-required') {
+            // This panel has no confirmation surface; the composer's model menu
+            // is where a profile change is confirmed. Say so instead of writing.
+            throw new Error(
+              'This model runs under another service profile; switch it from the composer model menu.',
+            );
+          }
+          return result;
+        }}
       />
     </PermissionContext.Provider>
   );

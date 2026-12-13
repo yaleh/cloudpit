@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 
+import { useEnsureTabVisible } from '@/shared/hooks/useEnsureTabVisible';
 import type { AppTab, Project } from '@/shared/types';
 
 /**
@@ -26,9 +26,5 @@ export function useEnsureArchitectureTabVisible(
   activeTab: AppTab,
   setActiveTab: Dispatch<SetStateAction<AppTab>>,
 ): void {
-  useEffect(() => {
-    if (!shouldShowArchitectureTab && activeTab === 'architecture') {
-      setActiveTab('chat');
-    }
-  }, [shouldShowArchitectureTab, activeTab, setActiveTab]);
+  useEnsureTabVisible(shouldShowArchitectureTab, 'architecture', activeTab, setActiveTab);
 }

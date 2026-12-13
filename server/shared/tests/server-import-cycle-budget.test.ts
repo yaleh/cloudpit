@@ -361,6 +361,20 @@ const MANIFEST_PIN: readonly string[] = [
   'modules/projects',
   'modules/projects/services',
   'modules/providers',
+  // TWENTY-SIXTH RECORDED CHANGE (2026-12-09,
+  // gap-routine-architecture-analysis-god-package-server-providers-coupling-hub):
+  // the package root carried two responsibilities — the provider registry
+  // (`provider.registry.ts` + `provider.routes.ts`) and the 13-file agy
+  // settings/model-profile/session-binding layer. The finding's fix moved that
+  // layer into the KNOWN subpackage `modules/providers/agy/` with its own barrel
+  // (`agy/index.ts`), leaving 3 direct files / 0 entities at the root (was
+  // 16 files / 38 entities). Registered under AC-394 (c)'s escape hatch: the
+  // package root imports the subpackage one-way and the subpackage points at
+  // `modules/database`, `modules/session-hosts`, `modules/providers/services`,
+  // `modules/providers/list/agy/host` and `server/shared/**`, none of which
+  // points back — the directory graph stays acyclic, `sccs=[]` and every cycle
+  // group are untouched. `directoryManifest`/`nodeCount` rise 114 -> 115.
+  'modules/providers/agy',
   'modules/providers/list/claude',
   'modules/providers/list/claude/lifecycle',
   // TWENTY-THIRD RECORDED CHANGE (2026-11-22,
@@ -375,6 +389,18 @@ const MANIFEST_PIN: readonly string[] = [
   // 106 -> 107; the fileCount reading it lowers is
   // `modules/providers/list/claude` 20 -> 19 (entityCount 53 -> 49).
   'modules/providers/list/claude/transcript',
+  // THIRTY-FIRST RECORDED CHANGE (2026-12-13,
+  // gap-routine-architecture-analysis-god-package-provider-claude-50-entities):
+  // the god-package finding's fix regrouped the Claude runtime, sessions and
+  // host-driver facets into these three subpackages. Registered under AC-394
+  // (c)'s escape hatch: the package root keeps compatibility barrels that import
+  // each subpackage one-way; `host-driver/` imports `runtime/`, `lifecycle/` and
+  // `transcript/`, and `sessions/` imports `lifecycle/` — no subpackage imports
+  // the root back, so the directory graph stays acyclic (`sccs=[]`, every cycle
+  // group untouched). `directoryManifest`/`nodeCount` rise 125 -> 128.
+  'modules/providers/list/claude/runtime',
+  'modules/providers/list/claude/sessions',
+  'modules/providers/list/claude/host-driver',
   // SIXTEENTH RECORDED CHANGE (2026-11-06,
   // gap-routine-architecture-analysis-god-package-server-codex): the god-package
   // finding's fix split `modules/providers/list/codex` into three subpackages.
@@ -387,8 +413,80 @@ const MANIFEST_PIN: readonly string[] = [
   'modules/providers/list/codex/app-server',
   'modules/providers/list/codex/host',
   'modules/providers/list/codex/sessions',
+  // TWENTY-SEVENTH RECORDED CHANGE (2026-12-10, codebuddy-provider-m1-read-facets):
+  // the new `codebuddy` (CodeBuddy CLI) read-facet provider and its `sessions/`
+  // subpackage are registered under AC-394 (c)'s escape hatch. The package root
+  // imports both one-way, `providers/shared/{base,mcp,skills}` are the same
+  // shared leaves every other provider imports, `sessions/` points at the
+  // `modules/database` barrel (which never points back at providers), and no
+  // directory imports the root back, so the direction is one-way and no SCC
+  // member is added — `sccs=[]` and every cycle group are untouched.
+  // `directoryManifest` and `nodeCount` rise by two (118 -> 120).
+  'modules/providers/list/codebuddy',
+  'modules/providers/list/codebuddy/sessions',
+  // TWENTY-EIGHTH RECORDED CHANGE (2026-12-10, codebuddy-provider-m2-resident-acp):
+  // the resident ACP path adds two subpackages. `acp/` is the wire vocabulary
+  // (process owner, JSON-RPC connection, update normalization) and `host/` is
+  // the one-process-per-session driver plus its session-state leaf. Both are
+  // registered under AC-394 (c)'s escape hatch: `acp/` points at
+  // `providers/shared/base` and `server/shared/**`; `host/` imports `acp/`,
+  // `providers/shared/base`, `modules/session-hosts` and `server/shared/**`
+  // one-way; the package root imports `host/` — nothing points back at the
+  // root, so no SCC member is added and every cycle group is untouched.
+  // `directoryManifest`/`nodeCount` rise 120 -> 122.
+  'modules/providers/list/codebuddy/acp',
+  'modules/providers/list/codebuddy/host',
+  // THIRTY-SECOND RECORDED CHANGE (2026-12-13,
+  // gap-provider-integration-descriptor-seam): the CodeBuddy models panel moved
+  // out of `modules/settings` into the provider package as its own `settings/`
+  // subpackage (file layer, transport operations, and the surface adapter that
+  // installs the picker catalog port). Registered under AC-394 (c)'s escape
+  // hatch: the edge is one-way (`modules/providers/list/codebuddy` imports
+  // `settings/`, which points only at `server/shared/**` and node builtins; the
+  // settings module mounts it through the registry, never by importing the
+  // directory), so no SCC member is added and every cycle group is untouched.
+  // `directoryManifest`/`nodeCount` rise 128 -> 129.
+  'modules/providers/list/codebuddy/settings',
+  // TWENTY-NINTH RECORDED CHANGE (2026-12-10, dsh-provider-m1-read-facets):
+  // the new `dsh` (DeepSeek Harness) read-facet provider is registered under
+  // AC-394 (c)'s escape hatch. Its files import only the shared provider leaves
+  // (`providers/shared/{base,mcp,skills}`), the `modules/database` barrel and
+  // node builtins; nothing imports the directory back, so no SCC member is
+  // added and every cycle group is untouched. `directoryManifest` and
+  // `nodeCount` rise 122 -> 123.
+  'modules/providers/list/dsh',
+  // THIRTIETH RECORDED CHANGE (2026-12-10, dsh-provider-m2-resident-acp):
+  // the resident ACP wire/driver/session-state subpackage. Registered under
+  // AC-394 (c)'s escape hatch: it imports only `server/shared/**`,
+  // `providers/shared/base` and its own files one-way, while the `dsh` package
+  // root imports it — nothing points back at the root, so no SCC member is
+  // added and every cycle group is untouched. `directoryManifest`/`nodeCount`
+  // rise 123 -> 124.
+  'modules/providers/list/dsh/acp',
   'modules/providers/list/cursor',
   'modules/providers/list/opencode',
+  // TWENTY-FOURTH RECORDED CHANGE (2026-12-08, agy-provider-m1-read-facets):
+  // the new `agy` (Antigravity) read-facet provider and its `sessions/`
+  // subpackage are registered under AC-394 (c)'s escape hatch. The package
+  // root imports both one-way, `providers/shared/{base,mcp,skills}` are the
+  // same shared leaves every other provider imports, `sessions/` points at the
+  // `modules/database` barrel (which never points back at providers), and no
+  // directory imports the root back, so the direction is one-way and no SCC
+  // member is added — `sccs=[]` and every cycle group are untouched.
+  // `directoryManifest` and `nodeCount` rise 110 -> 112.
+  'modules/providers/list/agy',
+  // TWENTY-FIFTH RECORDED CHANGE (2026-12-08, agy-provider-m2-resident-acp):
+  // the resident ACP path adds two subpackages. `acp/` is the wire vocabulary
+  // (process owner, JSON-RPC connection, typed verbs, update normalization) and
+  // `host/` is the one process-per-session driver plus its state/launch leaves.
+  // Both are registered under AC-394 (c)'s escape hatch: `acp/` points only at
+  // `shared/` and node builtins, `host/` imports `acp/` and `shared/` one-way,
+  // and the package root imports `host/` — nothing points back at the root, so
+  // no SCC member is added and every cycle group is untouched.
+  // `directoryManifest` and `nodeCount` rise 112 -> 114.
+  'modules/providers/list/agy/acp',
+  'modules/providers/list/agy/host',
+  'modules/providers/list/agy/sessions',
   'modules/providers/services',
   // SEVENTEENTH RECORDED CHANGE (2026-11-08,
   // gap-routine-architecture-analysis-server-providers-services-god-package):
@@ -403,6 +501,16 @@ const MANIFEST_PIN: readonly string[] = [
   'modules/providers/services/claude-activity',
   'modules/providers/services/runtime',
   'modules/providers/services/sessions',
+  // THIRTY-SECOND RECORDED CHANGE (2026-12-13, gap-provider-shared-normalization-seam):
+  // the 4-clone provider normalization seam was extracted into three files at the
+  // shared-package root (MCP config reading/normalization, ACP current-mode
+  // parsing, permission tool naming). The directory previously held only
+  // subpackages, so registering it adds one node. It imports node builtins and
+  // server/shared/** only, and its inbound edges are the five provider adapters
+  // that previously copied the bodies — the mandated shape of the extraction,
+  // not a stray. It sits in no SCC: `sccs=[]` and every cycle group are
+  // untouched. `directoryManifest`/`nodeCount` rise 128 -> 129.
+  'modules/providers/shared',
   'modules/providers/shared/base',
   'modules/providers/shared/mcp',
   'modules/providers/shared/skills',
@@ -440,6 +548,18 @@ const MANIFEST_PIN: readonly string[] = [
   // core, connection -> frames/transport), so no SCC is added and `directoryManifest`/`nodeCount`
   // rise by two. No cycle group changes.
   'modules/voice-realtime/connection',
+  // TWENTY-SIXTH RECORDED CHANGE (2026-12-09,
+  // gap-routine-architecture-analysis-god-package-server-voice-realtime-connection):
+  // the connection god-package finding's fix moved the narrator family and the trunk family
+  // into their own subpackages and put the shared type declarations they name in a leaf below
+  // both. Registered under AC-394 (c)'s escape hatch: the package root imports each subpackage
+  // one-way, `narration/` and `trunk/` import only `contracts/` + `frames/`/`transport/`/`core/`,
+  // `contracts/` imports only `frames/`/`core/`, and no subpackage imports `connection/` back —
+  // every edge is one-way (DAG), so no SCC is added and no cycle group changes. The package
+  // root's direct fileCount falls 16 -> 12. `directoryManifest` and `nodeCount` rise 114 -> 117.
+  'modules/voice-realtime/connection/contracts',
+  'modules/voice-realtime/connection/narration',
+  'modules/voice-realtime/connection/trunk',
   'modules/voice-realtime/core',
   'modules/voice-realtime/frames',
   'modules/voice-realtime/transport',
@@ -482,7 +602,41 @@ const MANIFEST_PIN: readonly string[] = [
   'shared/transcript',
   'shared/types',
   'shared/utils',
+  // TWENTY-FOURTH RECORDED CHANGE (2026-12-02,
+  // gap-routine-architecture-analysis-god-package-server-shared-utils-sizeregress): the
+  // shared/utils entity-count finding's fix moved `providers.ts` and `serialization.ts`
+  // into these two subpackages (shared/utils direct files 8 -> 6, entities 51 -> 25).
+  // They are registered rather than left to the new-directory leaf rule because the
+  // `shared/utils` barrel legitimately imports each of them while neither imports the
+  // root package back: both point only at `shared/types` and `shared/transcript` (the
+  // guard they share, `isRecord`, moved from `shared/utils/core.ts` to the leaf
+  // `shared/types/ui.ts`, re-exported by `core.ts`). Every edge is one-way, so no SCC
+  // is added and no cycle group changes. `directoryManifest`/`nodeCount` rise
+  // 107 -> 109.
+  'shared/utils/providers',
+  'shared/utils/serialization',
   'shared/utils/sessions',
+  // TWENTY-FIFTH RECORDED CHANGE (2026-12-04,
+  // gap-routine-architecture-analysis-server-shared-god-package-e6356e07): the
+  // server/shared file-count finding's fix moved `log-ring.ts` and `redaction.ts`
+  // into `shared/logging` (direct .ts files at the shared root 20 -> 18, below the
+  // archguard tooManyFiles floor of 20). The directory is a leaf — `log-ring.ts`
+  // imports only `redaction.ts` beside it and the barrel re-exports both, so there
+  // is no edge to any other directory and no other `server/modules/**` directory
+  // gains an inbound edge shape it did not already have (consumers import the
+  // barrel where they imported the old flat file). `directoryManifest`/`nodeCount`
+  // rise 109 -> 110 and no cycle group changes.
+  'shared/logging',
+  // THIRTIETH RECORDED CHANGE (2026-12-10, dsh-provider-m3-transcript-history):
+  // the DSH transcript-history leaf (`transcript-reader.ts`,
+  // `transcript-normalizer.ts`, `session-synchronizer.ts`) is registered under
+  // AC-394 (c)'s escape hatch. It imports the `modules/database` barrel,
+  // `server/shared/**` and node builtins only; it deliberately does NOT import
+  // its parent `modules/providers/list/dsh` (the measured DSH_HOME precedence
+  // is mirrored in four lines instead), so there is no edge back, no SCC
+  // member is added and every cycle group is untouched.
+  // `directoryManifest` and `nodeCount` rise 123 -> 124.
+  'modules/providers/list/dsh/sessions',
 ];
 
 /**
@@ -995,6 +1149,52 @@ test('(g) pulling a real out-of-cycle directory into a real cycle reds (b); the 
 });
 
 // ---------------------------------------------------------------------------
+// (k) the connection package's file-level reading: no cycle after the seam extraction
+// ---------------------------------------------------------------------------
+
+/**
+ * `file-scc-server-voice-realtime-connection-15` (routine `architecture-analysis`): all 15 files
+ * of `server/modules/voice-realtime/connection` formed ONE file-level SCC. The directory-level
+ * ratchet above could not see it (a single directory is one node), which is exactly the blind spot
+ * `scanFileImportGraph` exists for.
+ *
+ * The cycle was a knot of three shapes, not one: the chunk installers type-imported the
+ * `VoiceRealtimeConnection` class from the composition root that imports them; the injected seam
+ * bag (`VoiceRealtimeProxySeams`) lived in the wire contract while naming the frame registry, the
+ * settings reader and the trunk step table; and the trunk files imported the wire/common types
+ * back out of `ws-proxy.service.ts` instead of their declaring module. The fix keeps every file
+ * inside one package and makes the declarations flow DOWN: the state object and the seam bag live
+ * one level below their consumers, and each context types `seams` with the narrow structural view
+ * it actually reads.
+ *
+ * The synthetic pair first proves the scanner DISCRIMINATES, then the real package must report no
+ * component larger than one file, with a non-vacuity floor on the edges it actually resolved.
+ */
+test('(k) server/modules/voice-realtime/connection has no file-level import cycle', () => {
+  const cyclicFixture = scanFileImportGraph([
+    { path: 'pkg/a.ts', text: "import { b } from './b.js';\nexport const a = 1;\n" },
+    { path: 'pkg/b.ts', text: "import { a } from './a.js';\nexport const b = 2;\n" },
+  ]);
+  assert.deepEqual(cyclicFixture.nonTrivialSccs, [['pkg/a.ts', 'pkg/b.ts']], 'the file-level scanner must report a two-file cycle');
+
+  const acyclicFixture = scanFileImportGraph([
+    { path: 'pkg/a.ts', text: "import { b } from './b.js';\nexport const a = 1;\n" },
+    { path: 'pkg/b.ts', text: 'export const b = 2;\n' },
+  ]);
+  assert.deepEqual(acyclicFixture.nonTrivialSccs, [], 'a one-way import is not a cycle');
+
+  const PACKAGE_PREFIX = 'modules/voice-realtime/connection/';
+  const packageSources = sourcesOnce().filter((source) => source.path.startsWith(PACKAGE_PREFIX));
+  assert.ok(packageSources.length >= 15, `the scan must read the package's sources, found ${packageSources.length}`);
+  const fileGraph = scanFileImportGraph(packageSources, { includeDynamic: true });
+  const intraPackageEdges = fileGraph.fileEdges.filter((edge) => edge.from.startsWith(PACKAGE_PREFIX) && edge.to.startsWith(PACKAGE_PREFIX));
+  console.log(`[file-scc] files=${fileGraph.files} intraPackageEdges=${intraPackageEdges.length} sccs=${JSON.stringify(fileGraph.nonTrivialSccs)}`);
+  assert.ok(intraPackageEdges.length >= 15, `non-vacuity: the package must really import its own files, saw ${intraPackageEdges.length}`);
+  assert.deepEqual(fileGraph.nonTrivialSccs, [], 'no file in server/modules/voice-realtime/connection may sit in an intra-package import cycle');
+});
+
+// ---------------------------------------------------------------------------
+// (j) the file-level companion reading: no cycle inside one package
 // (j) the file-level companion reading over the WHOLE server tree
 // ---------------------------------------------------------------------------
 
@@ -1239,6 +1439,93 @@ test('(k) server/shared/types has no file-level import cycle — including one c
   console.log(`[file-scc] ${PACKAGE_PREFIX} files=${fileGraph.files} intraPackageEdges=${intraPackageEdges.length} sccs=${JSON.stringify(fileGraph.nonTrivialSccs)}`);
   assert.ok(intraPackageEdges.length >= 10, `non-vacuity: the package must really import its own files, saw ${intraPackageEdges.length}`);
   assert.deepEqual(fileGraph.nonTrivialSccs, [], 'no file in server/shared/types may sit in an intra-package import cycle — type-only edges included');
+});
+
+// ---------------------------------------------------------------------------
+// (k) the Claude resident lifecycle package's file graph
+// ---------------------------------------------------------------------------
+
+/**
+ * `file-scc-server-claude-resident-lifecycle-8` (routine `architecture-analysis`):
+ * 8 of the 18 files in `server/modules/providers/list/claude/lifecycle` sat in
+ * one SCC. The named pair was
+ * `claude-resident-outcome-registry.ts:49` → handlers and
+ * `claude-resident-outcome-handlers.ts:56` → registry, and
+ * `resident-host.types.ts` carried an import of the registry module that closed
+ * the rest of the component through the ledger/settings/process type tangle.
+ *
+ * The fix split the extension point into its two natural halves: the reading API
+ * types and the shipped handler TABLE are now the leaf data module
+ * (`claude-resident-outcome-handlers.ts`), the registry class and the factory
+ * that assembles the table are the behaviour module
+ * (`claude-resident-outcome-registry.ts`), and `resident-host.types.ts`'s dead
+ * registry import is gone. The dependency runs one way (registry → handlers) and
+ * both outcome files left the package's SCC — the residual 6-file component is
+ * the ledger/settings/process type tangle, which this task did not open.
+ *
+ * That residual is pinned, not blessed: the member set may only SHRINK. A file
+ * outside it joining a component — including either outcome file returning to
+ * one — reds here. The one-way edge is asserted directly, so the exact
+ * regression that produced the finding cannot pass as a "different" cycle.
+ */
+test('(k) the claude resident lifecycle package: registry -> handlers is one-way and neither sits in a file cycle', () => {
+  const cyclicFixture = scanFileImportGraph([
+    { path: 'pkg/a.ts', text: "import { b } from './b.js';\nexport const a = 1;\n" },
+    { path: 'pkg/b.ts', text: "import { a } from './a.js';\nexport const b = 2;\n" },
+  ]);
+  assert.deepEqual(cyclicFixture.nonTrivialSccs, [['pkg/a.ts', 'pkg/b.ts']], 'the file-level scanner must report a two-file cycle');
+
+  const acyclicFixture = scanFileImportGraph([
+    { path: 'pkg/a.ts', text: "import { b } from './b.js';\nexport const a = 1;\n" },
+    { path: 'pkg/b.ts', text: 'export const b = 2;\n' },
+  ]);
+  assert.deepEqual(acyclicFixture.nonTrivialSccs, [], 'a one-way import is not a cycle');
+
+  const PACKAGE_PREFIX = 'modules/providers/list/claude/lifecycle/';
+  const packageSources = sourcesOnce().filter((source) => source.path.startsWith(PACKAGE_PREFIX));
+  assert.ok(packageSources.length >= 15, `the scan must read the package's sources, found ${packageSources.length}`);
+
+  const fileGraph = scanFileImportGraph(packageSources, { includeDynamic: true });
+  const intraPackageEdges = fileGraph.fileEdges.filter(
+    (edge) => edge.from.startsWith(PACKAGE_PREFIX) && edge.to.startsWith(PACKAGE_PREFIX),
+  );
+  console.log(
+    `[file-scc] ${PACKAGE_PREFIX} files=${fileGraph.files} intraPackageEdges=${intraPackageEdges.length} ` +
+      `sccs=${JSON.stringify(fileGraph.nonTrivialSccs.map((component) => component.map((path) => path.startsWith(PACKAGE_PREFIX) ? path.slice(PACKAGE_PREFIX.length) : path)))}`,
+  );
+  assert.ok(intraPackageEdges.length >= 30, `non-vacuity: the package must really import its own files, saw ${intraPackageEdges.length}`);
+
+  const DATA_FILE = `${PACKAGE_PREFIX}claude-resident-outcome-handlers.ts`;
+  const REGISTRY_FILE = `${PACKAGE_PREFIX}claude-resident-outcome-registry.ts`;
+
+  // The finding's closing edge: the data half must never import the behaviour
+  // half again. This is the direction assertion, independent of today's SCC shape.
+  const reversed = fileGraph.fileEdges.find((edge) => edge.from === DATA_FILE && edge.to === REGISTRY_FILE);
+  assert.equal(reversed, undefined, 'the handler table must not import the registry module — registry → handlers is the only direction');
+
+  const cyclicMembers = new Set(fileGraph.nonTrivialSccs.flat());
+  assert.ok(!cyclicMembers.has(DATA_FILE), 'the handler table must not sit in a package file cycle');
+  assert.ok(!cyclicMembers.has(REGISTRY_FILE), 'the registry must not sit in a package file cycle');
+
+  // The measured residual component (after `file-scc-server-claude-resident-lifecycle-8`).
+  // A ratchet: this set may only shrink. Lowering it is an explicit edit here, exactly
+  // as AC-394's directory groups are lowered — never by re-pinning to accommodate a reading.
+  const PINNED_RESIDUAL = new Set([
+    `${PACKAGE_PREFIX}resident-host.types.ts`,
+    `${PACKAGE_PREFIX}resident-launch.ts`,
+    `${PACKAGE_PREFIX}resident-ledger-runtime.ts`,
+    `${PACKAGE_PREFIX}resident-process.types.ts`,
+    `${PACKAGE_PREFIX}resident-settings.ts`,
+    `${PACKAGE_PREFIX}resident-turn.types.ts`,
+  ]);
+  for (const component of fileGraph.nonTrivialSccs) {
+    for (const member of component) {
+      assert.ok(
+        PINNED_RESIDUAL.has(member),
+        `${member} joined a package file cycle; the pinned residual set may only shrink — if this file is part of a real fix, lower PINNED_RESIDUAL explicitly`,
+      );
+    }
+  }
 });
 
 // ---------------------------------------------------------------------------

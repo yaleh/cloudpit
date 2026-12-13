@@ -14,7 +14,7 @@ import {
   type ResolvedWatcherMode,
   type WatcherMode,
   type WatcherModeProbe,
-} from '@/modules/providers/services/sessions-watcher.service.js';
+} from '@/modules/providers/services/sessions/sessions-watcher.service.js';
 import type { LLMProvider } from '@/shared/types.js';
 
 /**

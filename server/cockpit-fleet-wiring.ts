@@ -71,7 +71,7 @@ function readAskDecision(
  * a failure with no output — dropped the whole batch and answered an empty list. The bound is
  * sized for a few hundred open cards; every OTHER fleet reader keeps the 1 MiB default.
  */
-export const COCKPIT_FLEET_CARDS_MAX_OUTPUT_BYTES = 8 * 1024 * 1024;
+const COCKPIT_FLEET_CARDS_MAX_OUTPUT_BYTES = 8 * 1024 * 1024;
 
 /** The seams the cockpit card-read runner accepts; production supplies neither. */
 export type CockpitFleetRunnerFactoryOptions = {

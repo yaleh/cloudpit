@@ -22,7 +22,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { createLocalVoiceRealtimeTtsSeam } from '../voice-realtime-tts-local.js';
+import { createLocalVoiceRealtimeTtsSeam, resolveLocalTtsModelDir } from '../voice-realtime-tts-local.js';
 import type { VoiceRealtimeTtsFrame } from '../voice-realtime-tts.js';
 
 /** A sherpa stand-in that answers every request with the same samples, and records the request. */
@@ -125,4 +125,38 @@ test('a missing model directory is TTS_NOT_CONFIGURED, not a throw', async () =>
     assert.match(result.message, /model\.onnx not found/);
   }
   assert.equal(frames.length, 0);
+});
+
+test('AC3: the model directory defaults to the Cloudpit cache, with the legacy cache as a fallback', () => {
+  const home = '/tmp/tts-home';
+  const cloudpitDir = join(home, '.cache', 'cloudpit', 'tts', 'kokoro-multi-lang-v1_1');
+  const legacyDir = join(home, '.cache', 'claudecodeui', 'tts', 'kokoro-multi-lang-v1_1');
+
+  // An explicit environment directory wins over both defaults.
+  assert.equal(
+    resolveLocalTtsModelDir({ envDir: '/opt/models/kokoro', homeDir: home, directoryExists: () => true }),
+    '/opt/models/kokoro',
+  );
+
+  // Arm 1 — the Cloudpit directory exists: it is chosen even though the legacy one exists too.
+  assert.equal(
+    resolveLocalTtsModelDir({
+      envDir: '  ',
+      homeDir: home,
+      directoryExists: (dir) => dir === cloudpitDir || dir === legacyDir,
+    }),
+    cloudpitDir,
+  );
+
+  // Arm 2 — only the legacy cache has the downloaded model: it is the fallback.
+  assert.equal(
+    resolveLocalTtsModelDir({ homeDir: home, directoryExists: (dir) => dir === legacyDir }),
+    legacyDir,
+  );
+
+  // Neither exists: a fresh host downloads to the Cloudpit path.
+  assert.equal(
+    resolveLocalTtsModelDir({ homeDir: home, directoryExists: () => false }),
+    cloudpitDir,
+  );
 });

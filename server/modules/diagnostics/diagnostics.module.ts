@@ -16,7 +16,7 @@
  */
 import type { Router } from 'express';
 
-import { createLogRing, type LogRing } from '@/shared/log-ring.js';
+import { createLogRing, type LogRing } from '@/shared/logging/index.js';
 
 import { createDiagnosticsLogsReader } from './diagnostics-logs.js';
 import { renderDiagnosticsBundle } from './diagnostics-bundle.js';

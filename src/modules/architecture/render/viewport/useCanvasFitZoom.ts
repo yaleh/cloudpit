@@ -17,7 +17,7 @@ import { solveFitArea, type FitOverlayRect } from '@/modules/architecture/layout
 import type { SvgFitPlacement, SvgViewportSize } from '@/modules/architecture/layout/engine/svgViewport';
 import { clampZoomScale, fitAreaInsets, measureHostSize, measureViewportSize } from '@/modules/architecture/layout/engine/svgViewport';
 import { measureLayoutAspect } from '@/modules/architecture/layout/drawing/graphDom';
-import { forcedFullscreenReservedMargins } from '@/modules/architecture/render/viewport/plantUmlControlArm';
+import { forcedFullscreenReservedMargins } from '@/modules/architecture/render/viewport/drawing/plantUmlControlArm';
 
 /** Every reading the fit/zoom half closes over. */
 export type CanvasFitZoomArgs = {

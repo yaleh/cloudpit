@@ -187,7 +187,7 @@ type McpSessionSearchEngineInput = {
  */
 export type McpSessionSearchDeps = {
   /** Runs one conversation search, streaming its two channels to the callbacks the caller supplies, and reports where its capped scan stopped. */
-  search(input: McpSessionSearchEngineInput): Promise<McpSessionSearchEngineSummary | void>;
+  search(input: McpSessionSearchEngineInput & { dshOwnerUserId?: number }): Promise<McpSessionSearchEngineSummary | void>;
   /** Clock seam, so the recency tier of the sort key is reproducible. */
   now: () => number;
   /** One session's user-turn outline (id → index), for aligning a hit's `turnIndex`. */
@@ -638,6 +638,7 @@ async function attachTurnIndexes(
 export async function buildSessionSearch(
   input: McpSessionSearchInput,
   deps: McpSessionSearchDeps,
+  dshOwnerUserId?: number,
 ): Promise<McpSessionSearchPayload> {
   const cursor = decodeSessionCursor(input.cursor);
   const collected = new Map<string, CollectedSession>();
@@ -646,6 +647,7 @@ export async function buildSessionSearch(
   const engineResult = await deps.search({
     query: input.query,
     limit: ENGINE_MATCH_LIMIT,
+    dshOwnerUserId,
     since: input.since,
     until: input.until,
     resumeFrom: cursor.kind === 'keyset' ? cursor.ss : null,
@@ -818,6 +820,6 @@ export function registerMcpSessionSearchTool(
     requiredScope: registration.requiredScope,
     inputSchema: registration.inputSchema,
     outputSchema: registration.outputSchema,
-    handler: (args) => buildSessionSearch(readSessionSearchInput(args), deps),
+    handler: (args, ctx) => buildSessionSearch(readSessionSearchInput(args), deps, ctx?.principal?.userId),
   });
 }

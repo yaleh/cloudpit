@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { runRipgrepFilesWithMatches } from '@/modules/providers/services/session-conversations-search-ripgrep.js';
+import { runRipgrepFilesWithMatches } from '@/modules/providers/services/sessions/session-conversations-search-ripgrep.js';
 
 /**
  * The named error that turns "the toolchain lost its binary" into an attributable failure.

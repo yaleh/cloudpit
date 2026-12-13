@@ -19,8 +19,8 @@ import {
   cockpitCardsReading,
   confirmTargetOf,
   createCockpitCardController,
-} from '@/modules/cockpit/contract/cockpitCardController';
-import type { CockpitCardController, CockpitCardShown } from '@/modules/cockpit/contract/cockpitCardController';
+} from '@/modules/cockpit/derive/cockpitCardController';
+import type { CockpitCardController, CockpitCardShown } from '@/modules/cockpit/derive/cockpitCardController';
 
 /**
  * The card feedback lifecycle's client reading, proven with an injected clock and no React.

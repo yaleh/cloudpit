@@ -1,0 +1,49 @@
+{
+  "name": "provider-ready-prompt",
+  "description": "The new-session card's ready sentence interpolates BOTH the provider's name and its model. i18next is configured with escapeValue:false, so a template whose {{provider}} no call site supplies is rendered VERBATIM — the shipped defect read `Ready to use {{provider}} with v4.1flash.`. The step that selects a non-default provider is what makes this a real assertion: the default provider's own copy happened to be supplied, so a scenario that never switched could not see the defect.",
+  "steps": [
+    {
+      "description": "Enter the new-session state. On a cold page the model is not resolved yet, and the card withholds the sentence rather than naming an empty model, so this step asserts only that the card drew.",
+      "open": "new-session",
+      "project": "claudecodeui",
+      "checkpoint": true
+    },
+    {
+      "description": "Select CodeBuddy/hy4std: a provider whose label differs from the default, so the sentence must change.",
+      "drive": {
+        "providerPicker.open": true
+      },
+      "expect": {
+        "providerGroupsIncludes": "codebuddy"
+      }
+    },
+    {
+      "description": "Select CodeBuddy/hy4std, then assert the SENTENCE — this is the step the defect would fail.",
+      "drive": {
+        "providerPicker.select": {
+          "provider": "codebuddy",
+          "model": "hy4std"
+        }
+      },
+      "expect": {
+        "readyPromptPresent": true,
+        "readyPromptIncludes": [
+          "CodeBuddy",
+          "hy4std"
+        ],
+        "readyPromptLeavesNoPlaceholder": true
+      },
+      "checkpoint": true
+    },
+    {
+      "description": "Reopen the picker so the TICKED ROW is readable: selecting closes the dialog, so the selection is asserted on the reopening, as a person would check it.",
+      "drive": {
+        "providerPicker.open": true
+      },
+      "expect": {
+        "selectedProviderIs": "codebuddy",
+        "selectedModelIs": "hy4std"
+      }
+    }
+  ]
+}

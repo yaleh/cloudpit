@@ -10,7 +10,7 @@ import {
   cockpitCardDescriptor,
   cockpitCardFactsBeyondSituation,
   cockpitCardTitle,
-} from '@/modules/cockpit/contract/cockpitCardDescriptors';
+} from '@/modules/cockpit/derive/cockpitCardDescriptors';
 import CockpitBriefView from '@/modules/cockpit/cards/CockpitBriefView';
 import { OwnReplyEditor } from '@/modules/cockpit/cards/CockpitCard';
 import { CockpitCardConfirmBar } from '@/modules/cockpit/cards/CockpitCardConfirmBar';
@@ -25,8 +25,8 @@ import type {
   CockpitCardDismissTarget,
   CockpitCardSendCountdown,
   CockpitCardShown,
-} from '@/modules/cockpit/contract/cockpitCardController';
-import { defaultShownOption } from '@/modules/cockpit/contract/cockpitCardController';
+} from '@/modules/cockpit/derive/cockpitCardController';
+import { defaultShownOption } from '@/modules/cockpit/derive/cockpitCardController';
 import { COCKPIT_PATH, cockpitViewPath } from '@/modules/cockpit-contract';
 
 /**

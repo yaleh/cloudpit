@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import {
   chmodSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
@@ -488,4 +489,35 @@ test('(write-f) a missing file is created as a valid document with debugLog:true
   const document = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
   assert.equal(document.debugLog, true);
   assert.equal(source.read().debugLog, true);
+});
+
+test('AC3: the default path is the Cloudpit file, with the legacy file as a READ-ONLY fallback', (t) => {
+  const home = temporaryDirectory(t, 'reply-settings-home-');
+  const cloudpitDir = path.join(home, '.config', 'cloudpit');
+  const legacyDir = path.join(home, '.config', 'claudecodeui');
+  mkdirSync(cloudpitDir, { recursive: true });
+  mkdirSync(legacyDir, { recursive: true });
+  const cloudpitFile = path.join(cloudpitDir, 'reply-suggestions.settings.json');
+  const legacyFile = path.join(legacyDir, 'reply-suggestions.settings.json');
+
+  // Arm 1 — no Cloudpit file yet: the legacy file is read, and reports its own path.
+  writeJson(legacyFile, { version: 'legacy-arm' });
+  const source = createReplySuggestionsSettingsSource({ homeDir: home, env: {} });
+  const fallback = source.read();
+  assert.equal(fallback.diagnostics.source, 'file');
+  assert.equal(fallback.diagnostics.path, legacyFile);
+  assert.equal(fallback.version, 'legacy-arm');
+
+  // A write targets the Cloudpit path, never the legacy file: the old location stays read-only.
+  assert.equal(source.writeDebugLog(false), false);
+  assert.equal(existsSync(cloudpitFile), true);
+  assert.equal(existsSync(legacyFile), true);
+  const legacyDocument = JSON.parse(readFileSync(legacyFile, 'utf8')) as Record<string, unknown>;
+  assert.equal(legacyDocument.debugLog, undefined, 'the legacy file must not be rewritten');
+
+  // Arm 2 — once the Cloudpit file exists it wins over the legacy one.
+  writeJson(cloudpitFile, { version: 'cloudpit-arm' });
+  const primary = createReplySuggestionsSettingsSource({ homeDir: home, env: {} }).read();
+  assert.equal(primary.diagnostics.path, cloudpitFile);
+  assert.equal(primary.version, 'cloudpit-arm');
 });

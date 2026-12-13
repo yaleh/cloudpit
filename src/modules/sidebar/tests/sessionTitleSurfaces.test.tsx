@@ -42,7 +42,7 @@ vi.mock('@/shared/api', () => ({ api: apiMock }));
 // The row's name is rendered by the list itself; the per-row control beside it
 // reaches for provider capabilities and a canvas, neither of which this case is
 // about. Stubbed so the assertion reads only the part under test.
-vi.mock('@/modules/sidebar/SessionOptions', () => ({ default: () => null }));
+vi.mock('@/modules/sidebar/projects/SessionOptions', () => ({ default: () => null }));
 
 // The controller reaches the command palette through its barrel, which drags
 // the palette's whole component graph in behind it. Only the one operation the

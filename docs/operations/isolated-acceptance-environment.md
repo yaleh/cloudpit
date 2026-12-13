@@ -13,7 +13,7 @@ a private instance you are expected to delete.
 ```bash
 # from the candidate worktree (clean tracked tree)
 ACCEPTANCE_PRODUCTION_URL=http://127.0.0.1:3001 \
-ACCEPTANCE_PRODUCTION_UNIT=claudecodeui-server.service \
+ACCEPTANCE_PRODUCTION_UNIT=cloudpit-server.service \
 bash scripts/with-memory-cap.sh node scripts/verify-acceptance-instance.mjs \
   --worktree . --out tmp/isolated-acceptance-environment --json
 
@@ -121,9 +121,13 @@ systemd identity. It never logs in to production, never seeds or writes it, and 
 
 ```bash
 ACCEPTANCE_PRODUCTION_URL=http://127.0.0.1:3001
-ACCEPTANCE_PRODUCTION_UNIT=claudecodeui-server.service
+ACCEPTANCE_PRODUCTION_UNIT=cloudpit-server.service
 # optional: ACCEPTANCE_SENTINEL_UNIT (defaults to the production unit)
 ```
+
+A host whose live unit has not yet been migrated in its maintenance window still runs the legacy
+`claudecodeui-server.service`; pass that name for the duration of the migration. The value is
+explicit on purpose, so a wrong name fails loudly instead of silently sampling nothing.
 
 Missing either value is a named non-zero failure. The evidence records before/during/after health
 plus the identity tuple `(unit, MainPID, procStart, InvocationID, start identity)`; the three

@@ -6,7 +6,7 @@ import { DEFAULT_RUN_END_SUMMARY_POLL_MS, DEFAULT_RUN_END_SUMMARY_SETTLE_MS, DEF
 import { VOICE_BUSY_QUIET_CAP_MS, VOICE_BUSY_QUIET_SINCE_PIECE_MS, VOICE_BUSY_QUIET_WINDOW_MS, VOICE_BUSY_RELEASE_PRIORITY, VOICE_REALTIME_BUSY_POLL_MS, VoiceBusyRelease } from '../transport/connection-tuning.js';
 import { errorFrame } from "./voice-realtime-transport-errors.js";
 import type { HostCommandLifecycleReading, HostQueueReading, VoiceRealtimeRunDigestPatch } from './voice-realtime-contract.js';
-import type { VoiceRealtimeConnection } from './voice-realtime-ws-proxy.service.js';
+import type { VoiceRealtimeConnection } from './voice-realtime-connection.js';
 
 
 

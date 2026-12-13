@@ -205,6 +205,13 @@ function newRequestId(): string {
  * `toolResult`, so this reads that rather than re-scanning for results. When
  * more than one is unpaired the last one is the pending one, matching the
  * server's tracker (each `tool_use` overwrites the id it holds).
+ *
+ * A subagent container (`Task` / `Agent`) is never a foreground tool. It is not
+ * a command the runtime can move to the background — it spawns work of its own —
+ * so the dock must not draw a "move to background" control for it. Skipping it
+ * is also what keeps a stale transcript honest: when the loaded rows end at a
+ * task launcher whose result has not yet arrived, the reading is "no foreground
+ * tool" rather than the launcher standing in for the command that followed it.
  */
 export function findPendingForegroundTool(
   messages: ChatMessage[] | null | undefined,
@@ -215,6 +222,11 @@ export function findPendingForegroundTool(
   let pending: ForegroundTool | null = null;
   for (const message of messages) {
     if (message?.isToolUse === true && !message.toolResult) {
+      // The same names `useChatMessages` marks as subagent containers; a live
+      // spawn whose metadata has not been indexed yet is still skipped by name.
+      if (message.toolName === 'Task' || message.toolName === 'Agent') {
+        continue;
+      }
       const toolUseId = typeof message.toolId === 'string' ? message.toolId : '';
       if (toolUseId) {
         pending = { toolUseId, toolName: message.toolName ?? '' };

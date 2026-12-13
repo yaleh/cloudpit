@@ -322,6 +322,12 @@
       },
       "codex": {
         "description": "OpenAI Codex KI-Assistent"
+      },
+      "agy": {
+        "description": "Googles Antigravity KI-Programmierassistent"
+      },
+      "dsh": {
+        "description": "DeepSeek KI-Assistent"
       }
     },
     "connectionStatus": "Verbindungsstatus",
@@ -416,7 +422,9 @@
     "description": {
       "claude": "Model Context Protocol-Server stellen Claude zusätzliche Werkzeuge und Datenquellen zur Verfügung",
       "cursor": "Model Context Protocol-Server stellen Cursor zusätzliche Werkzeuge und Datenquellen zur Verfügung",
-      "codex": "Model Context Protocol-Server stellen Codex zusätzliche Werkzeuge und Datenquellen zur Verfügung"
+      "codex": "Model Context Protocol-Server stellen Codex zusätzliche Werkzeuge und Datenquellen zur Verfügung",
+      "agy": "Model Context Protocol-Server stellen Antigravity zusätzliche Tools und Datenquellen bereit",
+      "dsh": "Model Context Protocol-Server stellen DeepSeek zusätzliche Werkzeuge und Datenquellen zur Verfügung"
     },
     "addButton": "MCP-Server hinzufügen",
     "empty": "Keine MCP-Server konfiguriert",
@@ -739,5 +747,45 @@
       "label": "Entwurfsüberarbeitungen im lokalen Debug-Protokoll speichern",
       "saveFailed": "Speichern fehlgeschlagen — die Einstellung wurde nicht geändert."
     }
+  },
+  "agyCustomEndpoint": {
+    "title": "Gemini-kompatibler Endpunkt",
+    "description": "agy kann ein eigenes Gemini-kompatibles Gateway ansprechen. Beim Speichern werden Provider und benutzerdefinierte Modelle in die agy-Konfigurationsdatei geschrieben; der API-Schlüssel wird nur schreibbar gespeichert und beim Start als GEMINI_API_KEY injiziert.",
+    "loading": "Endpunkt wird geladen…",
+    "retry": "Erneut versuchen",
+    "loadError": "Die agy-Endpunkteinstellungen konnten nicht gelesen werden: {{message}}",
+    "enabled": "Benutzerdefinierten Endpunkt aktivieren",
+    "endpointId": "Endpunkt-ID",
+    "modelProvider": "Modellanbieter",
+    "baseUrl": "Basis-URL",
+    "baseUrlHint": "Wird agy als GOOGLE_GEMINI_BASE_URL übergeben. agy hängt /v1beta/models/… an.",
+    "modelName": "Ausgewähltes Modell",
+    "modelNameHint": "Eine benutzerdefinierte Modell-ID unten oder eine vollständige gemini-api://-URL.",
+    "secretFile": "Geheimnisdatei",
+    "secretFilePlaceholder": "leer lassen für den Standardpfad",
+    "secret": "API-Schlüssel",
+    "secretStoredPlaceholder": "•••••• gespeichert — leer lassen zum Behalten",
+    "secretMissingPlaceholder": "nicht gesetzt",
+    "secretStored": "•••••• Geheimnis in seiner 0600-Datei gespeichert",
+    "secretMissing": "noch kein Geheimnis gespeichert",
+    "customModels": "Benutzerdefinierte Modelle",
+    "customModelsHint": "Objekteinträge in customModelsConfig.customModels.",
+    "addModel": "Modell hinzufügen",
+    "noModels": "Keine benutzerdefinierten Modelle konfiguriert.",
+    "modelId": "ID",
+    "modelLabel": "Bezeichnung",
+    "modelUrl": "Modell-URL",
+    "thinkingLevel": "Denkstufe",
+    "removeModel": "Benutzerdefiniertes Modell {{index}} löschen",
+    "save": "Endpunkt speichern",
+    "reload": "Neu laden",
+    "testConnection": "Verbindung testen",
+    "conflict": "Ein anderer Editor hat den Endpunkt zuerst geändert. Neu laden, dann erneut speichern.",
+    "saveError": "Der Endpunkt konnte nicht gespeichert werden: {{message}}",
+    "connectionError": "Der Verbindungstest konnte nicht ausgeführt werden: {{message}}",
+    "probeOk": "Endpunkt hat geantwortet",
+    "probeFailed": "Endpunkttest fehlgeschlagen",
+    "probeModel": "modell={{model}}",
+    "probeResponse": "antwort={{text}}"
   }
 }

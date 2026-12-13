@@ -1,0 +1,75 @@
+{
+  "source": "acp-frames.log (real codebuddy 2.190.0 through the resident ACP driver; a PATH wrapper recorded both directions)",
+  "requestPermissionFrames": 2,
+  "requests": [
+    {
+      "sessionId": "01a2622b-3deb-7bf9-ad3d-3158bccdf8ba",
+      "options": [
+        {
+          "kind": "allow_always",
+          "name": "Always Allow",
+          "optionId": "allow_always"
+        },
+        {
+          "kind": "allow_once",
+          "name": "Allow",
+          "optionId": "allow"
+        },
+        {
+          "kind": "reject_once",
+          "name": "Reject",
+          "optionId": "reject"
+        }
+      ],
+      "toolName": "Bash",
+      "command": "echo CB_ALWAYS_4c0858e9_ONE"
+    },
+    {
+      "sessionId": "01a2622b-c39d-7c8b-bcee-5b7747314e30",
+      "options": [
+        {
+          "kind": "allow_always",
+          "name": "Always Allow",
+          "optionId": "allow_always"
+        },
+        {
+          "kind": "allow_once",
+          "name": "Allow",
+          "optionId": "allow"
+        },
+        {
+          "kind": "reject_once",
+          "name": "Reject",
+          "optionId": "reject"
+        }
+      ],
+      "toolName": "Bash",
+      "command": "echo CB_MCP_4c0858e9_ONE"
+    }
+  ],
+  "replies": [
+    {
+      "jsonrpc": "2.0",
+      "id": 0,
+      "result": {
+        "outcome": {
+          "outcome": "selected",
+          "optionId": "allow_always"
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": 0,
+      "result": {
+        "outcome": {
+          "outcome": "selected",
+          "optionId": "allow_always"
+        }
+      }
+    }
+  ],
+  "allowAlwaysOffered": 2,
+  "allowAlwaysSelected": 2,
+  "allowOnceSelected": 0
+}

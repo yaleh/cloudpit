@@ -1,7 +1,7 @@
 ---
 id: gap-server-watcher-db-open-failure-exits-1-kills-resident-turns
 title: Cloudpit server crashes twice with exit code 1, killing resident session turns
-status: needs-human
+status: done
 labels:
   - gap
   - defect
@@ -252,6 +252,21 @@ $ bash scripts/with-memory-cap.sh npx tsx --tsconfig server/tsconfig.json --test
 
 自修不成立：重建语料＝伪造证据；provider 模型列表取决于本机 codex 账号/CLI 目录。fan-in 的 `changed-assertion` 判词是已记录的**签名解析工件**（全量日志里 `__PERFILE__` 标记行的 8 行窗口取不到 `AssertionError:` ⇒ 空签名；基线单文件复跑取到 ⇒ 非空），确定性出现、重退无用。同机同日已有 4 个无关任务因同一对红被判 needs-human。
 
+### 2026-12-09 恢复轮 — 合并 develop 与阻断红点复核
+
+- **合并**：`git merge develop` → merge commit `8944cae9e`。合并时 develop 已由 `2644cd832` 前进到 `9edfe54db`；新增两点都只改 `tasks/*.md`，不影响代码读数。
+- **冲突**：仅 `server/shared/tests/architecture-ratchet.baseline.json`（3 个 hunk）。解法：`note` 取 develop 全量 + 追加本任务 2026-11-18 段；三条 oversize 按**合并后实测**写回：`server/index.ts` 2980→**2993**、`.../sessions-watcher.service.ts` 873→**942**、`.../claude-sessions.provider.ts` 1792→**1838**（该条 develop 未动，自动取本分支值）。其余文件自动合并。
+- **合并后复跑（本任务 worktree，单文件/单门）**：
+  - 任务判据 `sessions-watcher-failure-guard.test.ts` → **4/4 pass**
+  - `architecture-ratchet.test.ts` → **6/6 pass**（无 violation；日志中的「可下调基线」是 develop 基线相对当前树偏高，非红）
+  - `npm run typecheck` → **exit 0**
+  - `npm run lint` → **exit 0**（仅既有 warning）
+- **阻断红点复核（当前 develop 树）**：
+  - `src/modules/chat/utils/tests/voiceLiveSegmenter.test.ts` → **29/29 pass**（语料 `/data/home/yale/work/tc-verify/corpus/long/` 的 L1–L4 + manifest 已存在，mtime 2026-11-19 00:09）
+  - `server/modules/providers/tests/provider-models.service.test.ts` → **34/34 pass**
+  - `.quay/develop-red-set.json` → `reds=[]`（develop `7e3ec537`，evaluated 2026-12-09T00:15:35Z）
+- **结论**：2026-11-18 的 `changed-assertion` 阻断**不再复现**，属基线比较/语料缺失的时序工件，不是真实产品红；任务恢复为 READY-ELIGIBLE。全量 suite 仍由 driver 的机械 fan-in 执行（本会话按 memory-cap 规则只跑单文件/单门）。
+
 ## Touches
 
 - server/modules/providers/services/sessions-watcher.service.ts
@@ -265,11 +280,3 @@ $ bash scripts/with-memory-cap.sh npx tsx --tsconfig server/tsconfig.json --test
 - server/shared/tests/quay-test-script.test.ts
 - server/shared/tests/architecture-ratchet.baseline.json
 - tasks/gap-server-watcher-db-open-failure-exits-1-kills-resident-turns.md
-
-## Blocker
-
-**2026-11-18T11:18:56.142Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - src/modules/chat/utils/tests/voiceLiveSegmenter.test.ts: AssertionError [ERR_ASSERTION]: the long-corpus sample is missing at /data/home/yale/work/tc-verify/corpus/long/L4-nonstop.wav — the criterion cannot run without it [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=src/modules/chat/utils/tests/voiceLiveSegmenter.test.ts]
-- run_id：wk-prod-anchor
-- session_id：ae3a4eb1-4a0f-4306-b01c-176d59bcbe01

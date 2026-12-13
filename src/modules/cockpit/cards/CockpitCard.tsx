@@ -22,7 +22,7 @@ import {
   cockpitCardFactsBeyondSituation,
   cockpitCardSubjectName,
   cockpitCardTitle,
-} from '@/modules/cockpit/contract/cockpitCardDescriptors';
+} from '@/modules/cockpit/derive/cockpitCardDescriptors';
 import CockpitCardSituation from '@/modules/cockpit/cards/CockpitCardSituation';
 import type {
   CockpitCardConfirmOutcome,
@@ -32,8 +32,8 @@ import type {
   CockpitCardDuplicatesState,
   CockpitCardSendCountdown,
   CockpitCardShown,
-} from '@/modules/cockpit/contract/cockpitCardController';
-import { shownOptionOf } from '@/modules/cockpit/contract/cockpitCardController';
+} from '@/modules/cockpit/derive/cockpitCardController';
+import { shownOptionOf } from '@/modules/cockpit/derive/cockpitCardController';
 
 /**
  * The short cockpit copy for one knowledge case state. REPORTED is split by the provider's

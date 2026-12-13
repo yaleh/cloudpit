@@ -280,3 +280,116 @@ test('draft rewrite: the surface reads the declaration and presses the real cont
   assert.equal(surface.read().draftRewrite.state, 'absent');
   container.remove();
 });
+
+/**
+ * The new-session provider picker slice.
+ *
+ * The reading is the picker's OWN declaration (`data-model-group-provider` on each group heading,
+ * `data-model-value` / `data-model-selected` on each row) and the verbs are real DOM presses on
+ * the card that opens the picker and the row that selects it. The fixture below is the shape
+ * `ProviderSelectionEmptyState` + `ModelGroupList` render: a DialogTrigger card, and cmdk groups
+ * whose headings and rows carry the catalog's declaration.
+ */
+test('provider picker: the surface reads the drawn groups and presses the real card/row', async () => {
+  assert.equal(attachScenarioSurface(), true);
+  const surface = scenarioWindow().__cloudpitScenario!;
+
+  // The card the product draws; pressing it mounts the picker (a portal in the app, a node here).
+  const container = document.createElement('div');
+  container.innerHTML = `
+    <button type="button" data-testid="provider-selection-card">Claude · default</button>`;
+  document.body.appendChild(container);
+  const card = container.querySelector('[data-testid="provider-selection-card"]') as HTMLButtonElement;
+
+  // The picker is absent until the card is pressed — the reading must not fabricate a group.
+  assert.deepEqual(surface.read().providerGroups, []);
+  assert.deepEqual(surface.read().providerGroupModels, {});
+  assert.equal(surface.read().selectedProvider, null);
+  assert.equal(surface.read().selectedModel, null);
+
+  const picker = document.createElement('div');
+  picker.innerHTML = `
+    <div cmdk-group>
+      <button type="button" data-model-group-provider="claude" aria-expanded="true">Claude</button>
+      <div cmdk-group-items>
+        <div data-model-value="default" data-model-selected="true">Default</div>
+      </div>
+    </div>
+    <div cmdk-group>
+      <button type="button" data-model-group-provider="codebuddy" aria-expanded="true">CodeBuddy</button>
+      <div cmdk-group-items>
+        <div data-model-value="hy4std" data-model-selected="false">Hy4</div>
+        <div data-model-value="glm-5.4" data-model-selected="false">GLM-5.4</div>
+      </div>
+    </div>`;
+  card.addEventListener('click', () => {
+    document.body.appendChild(picker);
+  });
+
+  // ── opening presses the product's card, and `settle` waits for the drawn groups ─────────
+  surface.drive({ 'providerPicker.open': true });
+  await surface.settle();
+  assert.deepEqual(surface.read().providerGroups, ['claude', 'codebuddy']);
+  assert.deepEqual(surface.read().providerGroupModels.codebuddy, ['hy4std', 'glm-5.4']);
+  assert.equal(surface.read().selectedProvider, 'claude');
+  assert.equal(surface.read().selectedModel, 'default');
+
+  // Selecting a row is the product's own close: the app unmounts the dialog on selection.
+  const hy4std = picker.querySelector('[data-model-value="hy4std"]') as HTMLElement;
+  hy4std.addEventListener('click', () => {
+    for (const row of Array.from(picker.querySelectorAll('[data-model-selected]'))) {
+      row.setAttribute('data-model-selected', row === hy4std ? 'true' : 'false');
+    }
+    picker.remove();
+  });
+
+  surface.drive({ 'providerPicker.select': { provider: 'codebuddy', model: 'hy4std' } });
+  await surface.settle();
+  // The dialog closed, so no groups are drawn; the read must say so rather than keep the old set.
+  assert.deepEqual(surface.read().providerGroups, []);
+  assert.equal(surface.read().selectedModel, null);
+
+  // ── reopening reads the ticked row back from the picker's own marker ────────────────────
+  surface.drive({ 'providerPicker.open': true });
+  await surface.settle();
+  assert.deepEqual(surface.read().providerGroups, ['claude', 'codebuddy']);
+  assert.equal(surface.read().selectedProvider, 'codebuddy');
+  assert.equal(surface.read().selectedModel, 'hy4std');
+
+  picker.remove();
+  container.remove();
+});
+
+/**
+ * The new-session card's ready sentence.
+ *
+ * The reading is the sentence the component renders into `data-provider-ready-prompt`, and the
+ * arms below are the two states that matter: a page in the new-session state (rendered, no
+ * placeholder) and any other page (absent). A `present: true` on a plain page would be a
+ * fabricated reading, which is why the fixture removes the marker rather than emptying its text.
+ */
+test('ready-prompt reading reports the rendered sentence, and absence on every other page', () => {
+  assert.equal(attachScenarioSurface(), true);
+  const surface = scenarioWindow().__cloudpitScenario!;
+
+  // Nothing mounted: the reading is honestly absent rather than an empty sentence.
+  assert.deepEqual(surface.read().readyPrompt, { present: false, text: '' });
+
+  const paragraph = document.createElement('p');
+  paragraph.setAttribute('data-provider-ready-prompt', 'true');
+  paragraph.textContent = 'Ready to use CodeBuddy with hy4std. Start typing your message below.';
+  document.body.appendChild(paragraph);
+
+  assert.equal(surface.read().readyPrompt.present, true);
+  assert.equal(
+    surface.read().readyPrompt.text,
+    'Ready to use CodeBuddy with hy4std. Start typing your message below.',
+  );
+
+  // The defect's own output: the template reached the reader because a variable was unsupplied.
+  paragraph.textContent = 'Ready to use {{provider}} with v4.1flash. Start typing your message below.';
+  assert.match(surface.read().readyPrompt.text, /\{\{provider\}\}/);
+
+  paragraph.remove();
+  assert.deepEqual(surface.read().readyPrompt, { present: false, text: '' });
+});

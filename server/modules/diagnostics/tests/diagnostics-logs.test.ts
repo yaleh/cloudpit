@@ -20,7 +20,7 @@ import test from 'node:test';
 import express from 'express';
 
 import { authenticateToken } from '@/modules/auth/index.js';
-import { createLogRing, type LogRing } from '@/shared/log-ring.js';
+import { createLogRing, type LogRing } from '@/shared/logging/index.js';
 import { AppError } from '@/shared/utils.js';
 
 import { createDiagnosticsModule } from '../diagnostics.module.js';

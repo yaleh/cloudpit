@@ -1,18 +1,21 @@
 import { memo, useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import {
   AlertTriangle,
   Bot,
   ClipboardList,
   Hand,
+  ShieldOff,
   ShieldQuestion,
   Smile,
+  Unlock,
   type LucideIcon,
 } from 'lucide-react';
 
-import type { PermissionMode } from '@/shared/types';
-import { useComposerMenuAnchor } from '@/modules/chat-composer/hooks/useComposerMenuAnchor';
+import type { LLMProvider, PermissionMode } from '@/shared/types';
+import { useComposerMenuAnchor } from '@/modules/chat-composer/hooks/menus';
 import {
   ComposerMenuHeading,
   ComposerMenuItem,
@@ -58,6 +61,23 @@ const MODE_APPEARANCE: Record<PermissionMode, ModeAppearance> = {
     trigger: 'border-primary/20 bg-primary/5 text-primary hover:bg-primary/10',
     item: 'text-primary',
   },
+  // CodeBuddy's two extra advertised modes. They are visually distinct from
+  // `bypassPermissions` because they are different runtime modes: `dontAsk`
+  // names the measured "don't ask again" posture, `fullAccess` the unattended
+  // full-access one. Only the backend matrix decides which providers offer
+  // them; here they are only appearance.
+  dontAsk: {
+    icon: ShieldOff,
+    trigger:
+      'border-slate-300/60 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-600/40 dark:bg-slate-900/15 dark:text-slate-300 dark:hover:bg-slate-900/25',
+    item: 'text-slate-700 dark:text-slate-300',
+  },
+  fullAccess: {
+    icon: Unlock,
+    trigger:
+      'border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/15 dark:border-destructive/40 dark:bg-destructive/15 dark:text-destructive-foreground',
+    item: 'text-destructive',
+  },
 };
 
 const UNKNOWN_MODE: ModeAppearance = {
@@ -75,7 +95,37 @@ type ComposerPermissionMenuProps = {
   permissionModes: PermissionMode[];
   onSelectPermissionMode: (mode: PermissionMode) => void;
   providerLabel: string;
+  /**
+   * The active provider, used only to choose the locale block. A provider
+   * without its own block falls back to the shared `codex.*` copy, which is the
+   * wording every other provider already showed.
+   */
+  provider?: LLMProvider;
 };
+
+/**
+ * One mode's copy, preferring the provider's own locale block.
+ *
+ * agy's `acceptEdits` means something different from the `codex.*` string it
+ * used to inherit: agy only auto-approves file edits, so shell commands still
+ * ask. The block lives in the locale file (not in this component) so the
+ * distinction is translated, and no component branches on a provider id — the
+ * provider id selects the namespace.
+ */
+function modeCopy(
+  t: TFunction,
+  provider: LLMProvider | undefined,
+  mode: PermissionMode,
+): { label: string; description: string | undefined } {
+  const namespace = provider ?? 'codex';
+  const label = t(`${namespace}.modes.${mode}`, {
+    defaultValue: t(`codex.modes.${mode}`, { defaultValue: mode }),
+  });
+  const description = t(`${namespace}.descriptions.${mode}`, {
+    defaultValue: t(`codex.descriptions.${mode}`, { defaultValue: '' }),
+  });
+  return { label, description: description || undefined };
+}
 
 /**
  * Rendered by chat's ChatComposer as the popover for choosing the permission
@@ -86,6 +136,7 @@ function ComposerPermissionMenu({
   permissionModes,
   onSelectPermissionMode,
   providerLabel,
+  provider,
 }: ComposerPermissionMenuProps) {
   const { t } = useTranslation('chat');
   const [isOpen, setIsOpen] = useState(false);
@@ -127,12 +178,13 @@ function ComposerPermissionMenu({
           {permissionModes.map((mode) => {
             const appearance = getAppearance(mode);
             const ModeIcon = appearance.icon;
+            const copy = modeCopy(t, provider, mode);
             return (
               <ComposerMenuItem
                 key={mode}
                 icon={<ModeIcon className="h-4 w-4" />}
-                label={t(`codex.modes.${mode}`, { defaultValue: mode })}
-                description={t(`codex.descriptions.${mode}`, { defaultValue: '' }) || undefined}
+                label={copy.label}
+                description={copy.description}
                 isSelected={mode === permissionMode}
                 onSelect={() => {
                   onSelectPermissionMode(mode);

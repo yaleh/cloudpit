@@ -10,7 +10,7 @@ import type { StreamingMarkdownUtils } from '@/modules/chat-transcript';
 
 /** Records what the component asks the splitter for, without changing it. */
 const splitCalls: string[] = [];
-vi.mock('@/modules/chat-transcript/utils/transcript/streamingMarkdown', async (importOriginal) => {
+vi.mock('@/modules/chat-transcript/utils/transcript/formatting/streamingMarkdown', async (importOriginal) => {
   const actual = await importOriginal<typeof StreamingMarkdownUtils>();
   return {
     ...actual,

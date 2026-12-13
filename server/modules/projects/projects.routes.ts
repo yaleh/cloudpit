@@ -14,6 +14,16 @@ type AuthenticatedUser = {
   id?: number | string;
 };
 
+function dshOwnerUserId(req: express.Request): number | undefined {
+  const userId = (req as typeof req & { user?: AuthenticatedUser }).user?.id;
+  if (typeof userId === 'number' && Number.isSafeInteger(userId) && userId > 0) return userId;
+  if (typeof userId === 'string' && /^[1-9][0-9]*$/.test(userId)) {
+    const parsed = Number(userId);
+    return Number.isSafeInteger(parsed) ? parsed : undefined;
+  }
+  return undefined;
+}
+
 function readQueryStringValue(value: unknown): string {
   if (typeof value === 'string') {
     return value;
@@ -80,6 +90,7 @@ router.get(
       sessionsOffset,
       includeHidden: readIncludeHidden(req.query.includeHidden),
       keepSessionIds: readKeepSessionIds(req.query.keepSessionIds),
+      dshOwnerUserId: dshOwnerUserId(req),
     });
     res.json(projects);
   }),
@@ -87,8 +98,8 @@ router.get(
 
 router.get(
   '/archived',
-  asyncHandler(async (_req, res) => {
-    const projects = await getArchivedProjectsWithSessions();
+  asyncHandler(async (req, res) => {
+    const projects = await getArchivedProjectsWithSessions({ dshOwnerUserId: dshOwnerUserId(req) });
     res.json(createApiSuccessResponse({ projects }));
   }),
 );
@@ -124,7 +135,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const projectId = typeof req.params.projectId === 'string' ? req.params.projectId : '';
     const requestBody = (req.body ?? {}) as Record<string, unknown>;
-    const preview = previewProjectSessionFilter(projectId, requestBody.hide);
+    const preview = previewProjectSessionFilter(projectId, requestBody.hide, dshOwnerUserId(req));
     res.json(createApiSuccessResponse({ preview }));
   }),
 );

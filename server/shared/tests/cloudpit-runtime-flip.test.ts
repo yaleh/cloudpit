@@ -19,12 +19,27 @@
  *   npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/cloudpit-runtime-flip.test.ts
  */
 import assert from 'node:assert/strict';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { createContext, runInContext } from 'node:vm';
 import { fileURLToPath } from 'node:url';
+
+import ts from 'typescript';
 
 import {
   type AccessTokensService,
@@ -70,6 +85,153 @@ function readApplicationFile(relativePath: string): string {
 /** A fresh HOME under the OS temp directory, so no arm can touch the real `~`. */
 function temporaryHome(prefix: string): string {
   return mkdtempSync(path.join(os.tmpdir(), prefix));
+}
+
+/**
+ * Emits `server/index.ts` the way the project's own `tsc` does.
+ *
+ * The options come from `server/tsconfig.json` itself (module/moduleResolution NodeNext,
+ * target ES2022), so the module format and the import-elision rule are the production ones.
+ * `noResolve` narrows the program to this one file: the criterion is about the transform
+ * `tsc` applies to the entry, and resolving the whole server graph would duplicate the
+ * suite's separate typecheck stage for no further evidence.
+ *
+ * `sourceText` is a parameter rather than read from disk so the false form can be emitted
+ * from an in-memory rewrite of the same file.
+ */
+function emitServerEntry(sourceText: string): string {
+  const tsconfigPath = path.join(APPLICATION_ROOT, 'server', 'tsconfig.json');
+  const entryPath = path.join(APPLICATION_ROOT, 'server', 'index.ts');
+  const configFile = ts.readConfigFile(tsconfigPath, ts.sys.readFile);
+  assert.equal(configFile.error, undefined, 'server/tsconfig.json must be readable');
+  const converted = ts.convertCompilerOptionsFromJson(
+    configFile.config.compilerOptions as Record<string, unknown>,
+    path.dirname(tsconfigPath),
+  );
+  assert.equal(converted.errors.length, 0, 'server/tsconfig.json compilerOptions must convert');
+
+  const options: ts.CompilerOptions = {
+    ...converted.options,
+    noResolve: true,
+    noEmit: false,
+    noEmitOnError: false,
+    declaration: false,
+    sourceMap: false,
+  };
+  const host = ts.createCompilerHost(options);
+  const defaultGetSourceFile = host.getSourceFile.bind(host);
+  host.getSourceFile = (fileName, languageVersionOrOptions, onError, shouldCreateNewSourceFile) =>
+    path.resolve(fileName) === entryPath
+      ? ts.createSourceFile(entryPath, sourceText, languageVersionOrOptions, true, ts.ScriptKind.TS)
+      : defaultGetSourceFile(fileName, languageVersionOrOptions, onError, shouldCreateNewSourceFile);
+
+  const program = ts.createProgram([entryPath], options, host);
+  const entrySourceFile = program.getSourceFile(entryPath);
+  assert.ok(entrySourceFile, 'the entry must be part of the emit program');
+  let outputText = '';
+  const emitResult = program.emit(entrySourceFile, (_fileName, text) => {
+    outputText += text;
+  });
+  assert.equal(emitResult.emitSkipped, false, 'the entry emit must not be skipped');
+  return outputText;
+}
+
+/** The first import/require line of emitted output, keeping the reading verbatim. */
+function firstEmittedImportLine(outputText: string): string {
+  return (
+    outputText
+      .split('\n')
+      .map((line) => line.trim())
+      .find((line) => line.startsWith('import ') || line.startsWith('require(')) ?? ''
+  );
+}
+
+/** Reserves then releases an ephemeral port and returns the number to hand to the child. */
+async function reserveFreePort(): Promise<number> {
+  return await new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      const port = typeof address === 'object' && address !== null ? address.port : 0;
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+/** Every live PID in a spawned process's subtree — `tsx` runs the entry in a child process. */
+function processSubtree(rootPid: number): number[] {
+  const seen = new Set<number>();
+  const pending = [rootPid];
+  while (pending.length > 0) {
+    const pid = pending.pop();
+    if (pid === undefined || seen.has(pid)) continue;
+    seen.add(pid);
+    try {
+      for (const thread of readdirSync(`/proc/${pid}/task`)) {
+        const children = readFileSync(`/proc/${pid}/task/${thread}/children`, 'utf8').trim();
+        for (const child of children.split(/\s+/)) {
+          const childPid = Number(child);
+          if (childPid > 0) pending.push(childPid);
+        }
+      }
+    } catch {
+      // The process or its /proc entry is already gone; its subtree is too.
+    }
+  }
+  return [...seen];
+}
+
+/** Absolute `auth.db` paths held open by any descriptor in the subtree (the real reading). */
+function openDatabasePaths(rootPid: number): string[] {
+  const paths = new Set<string>();
+  for (const pid of processSubtree(rootPid)) {
+    let descriptors: string[] = [];
+    try {
+      descriptors = readdirSync(`/proc/${pid}/fd`);
+    } catch {
+      continue;
+    }
+    for (const descriptor of descriptors) {
+      try {
+        const target = readlinkSync(`/proc/${pid}/fd/${descriptor}`);
+        if (target.endsWith('/auth.db')) paths.add(target);
+      } catch {
+        // The descriptor closed between readdir and readlink.
+      }
+    }
+  }
+  return [...paths];
+}
+
+/** One `GET /api/auth/status`; `null` while the listener is not answering yet. */
+function fetchAuthStatus(
+  port: number,
+): Promise<{ needsSetup: boolean; isAuthenticated: boolean } | null> {
+  return new Promise((resolve) => {
+    const request = http.get(
+      { host: '127.0.0.1', port, path: '/api/auth/status', timeout: 2_000 },
+      (response) => {
+        let body = '';
+        response.setEncoding('utf8');
+        response.on('data', (chunk: string) => {
+          body += chunk;
+        });
+        response.on('end', () => {
+          try {
+            resolve(JSON.parse(body) as { needsSetup: boolean; isAuthenticated: boolean });
+          } catch {
+            resolve(null);
+          }
+        });
+      },
+    );
+    request.on('error', () => resolve(null));
+    request.on('timeout', () => {
+      request.destroy();
+      resolve(null);
+    });
+  });
 }
 
 test('AC2/AC11 (v3.0): the Cloudpit default root migrates a legacy layout; no legacy mode is selectable', () => {
@@ -154,6 +316,9 @@ test('AC3: the bootstrap and the CLI derive the default database from the resolv
   const loadEnvSource = readApplicationFile('server/load-env.ts');
   const cliModuleSource = readApplicationFile('server/modules/cli/cli.module.ts');
   const indexSource = readApplicationFile('server/index.ts');
+  // The cockpit feedback file is assembled in the root's cockpit/liaison
+  // composition step after the composition-root split.
+  const cockpitSource = readApplicationFile('server/cockpit-liaison-wiring.ts');
 
   assert.ok(
     loadEnvSource.includes('resolveDataRoots()'),
@@ -178,18 +343,51 @@ test('AC3: the bootstrap and the CLI derive the default database from the resolv
   );
 
   const firstImport = indexSource.split('\n').find((line) => line.startsWith('import ')) ?? '';
-  assert.match(
-    firstImport,
-    /from '\.\/load-env\.js';$/,
-    `server/index.ts must evaluate the bootstrap first: ${firstImport}`,
+  // The bootstrap must be a BARE side-effect import. A named import whose binding is unused is
+  // removed by tsc's import elision, and the database path is then resolved before `.env` /
+  // the data-root resolver runs (the 2026-12-13 boot opened the legacy `dist-server` database).
+  assert.equal(
+    firstImport.trim(),
+    "import './load-env.js';",
+    `server/index.ts must evaluate the bootstrap first as a non-elidable side-effect import: ${firstImport}`,
   );
   assert.ok(
-    indexSource.includes('DATA_ROOTS.cockpitCardFeedbackPath'),
-    'server/index.ts must reuse the boot resolution for the cockpit feedback file',
+    cockpitSource.includes('DATA_ROOTS.cockpitCardFeedbackPath'),
+    'the composition root must reuse the boot resolution for the cockpit feedback file',
   );
   assert.ok(
-    !indexSource.includes("path.join(os.homedir(), '.cloudcli', 'cockpit-card-feedback.json')"),
-    'server/index.ts must not carry the legacy cockpit feedback default',
+    !cockpitSource.includes("path.join(os.homedir(), '.cloudcli', 'cockpit-card-feedback.json')"),
+    'the composition root must not carry the legacy cockpit feedback default',
+  );
+});
+
+test('AC (bootstrap import elision): the emitted entry preserves the load-env side effect first', () => {
+  const source = readApplicationFile('server/index.ts');
+
+  const fixedEmit = emitServerEntry(source);
+  const fixedFirstImport = firstEmittedImportLine(fixedEmit);
+  console.log('[emit] server/index.ts first import:', fixedFirstImport);
+  assert.equal(
+    fixedFirstImport,
+    "import './load-env.js';",
+    `the emit must evaluate ./load-env.js before every other import: ${fixedFirstImport}`,
+  );
+
+  // False form: the exact pre-fix named import whose binding is unused. Import elision must
+  // drop it — if it does not, the positive arm above is not measuring the mechanism at all.
+  const falseFormSource = source.replace(
+    "import './load-env.js';",
+    "import { DATA_ROOTS } from './load-env.js';",
+  );
+  assert.notEqual(falseFormSource, source, 'the false-form rewrite must change the entry source');
+  const falseFormEmit = emitServerEntry(falseFormSource);
+  const falseFormFirstImport = firstEmittedImportLine(falseFormEmit);
+  console.log('[emit] elidable named import, first import:', falseFormFirstImport);
+  console.log('[emit] elidable named import, bytes:', JSON.stringify(falseFormEmit.slice(0, 160)));
+  assert.equal(
+    falseFormEmit.includes('./load-env.js'),
+    false,
+    `an unused named import must be elided from the emit: ${falseFormFirstImport}`,
   );
 });
 
@@ -371,7 +569,7 @@ test('AC6b (v3.0): the R14 itemRef formatters keep the legacy spelling, outside 
     'the brief itemRef formatter must keep writing cloudcli://session/<id>',
   );
   const replyFormatter = readApplicationFile(
-    'src/modules/chat-transcript/utils/transcript/replyItems.ts',
+    'src/modules/chat-transcript/utils/transcript/selection/replyItems.ts',
   );
   assert.ok(
     replyFormatter.includes('`cloudcli://session/${address.sessionId}/msg/${address.messageId}#item-${address.ordinal}`'),
@@ -644,5 +842,96 @@ test('AC10/AC11: IPC, contextBridge, BroadcastChannel and the semantic surface c
     const source = readApplicationFile(file);
     assert.ok(source.includes('__cloudpitScenario'), `${file} must reference the new semantic surface`);
     assert.equal(source.includes('__cloudcliScenario'), false, `${file} must not reference the legacy surface`);
+  }
+});
+
+test('AC (runtime): a fresh HOME boots the entry against <HOME>/.cloudpit/auth.db', async () => {
+  const homeDir = temporaryHome('cloudpit-entry-boot-');
+  const port = await reserveFreePort();
+  const tsxPath = path.join(APPLICATION_ROOT, 'node_modules', '.bin', 'tsx');
+  assert.equal(existsSync(tsxPath), true, `the project tsx runner must be present at ${tsxPath}`);
+
+  const childEnv: NodeJS.ProcessEnv = {
+    ...process.env,
+    HOME: homeDir,
+    HOST: '127.0.0.1',
+    SERVER_PORT: String(port),
+    CLAUDE_SESSION_SCOPE_SWEEP: 'off',
+  };
+  // The criterion is the order the entry resolves the database in, so none of these may be
+  // pre-set by the shell the suite was launched from.
+  delete childEnv.DATABASE_PATH;
+  delete childEnv.CLOUDPIT_HOME;
+  delete childEnv.CLOUDCLI_HOME;
+  delete childEnv.SERVER_SETTINGS_PATH;
+
+  const child = spawn(tsxPath, ['--tsconfig', 'server/tsconfig.json', 'server/index.ts'], {
+    cwd: APPLICATION_ROOT,
+    env: childEnv,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let output = '';
+  child.stdout?.on('data', (chunk: Buffer) => {
+    output += chunk.toString();
+  });
+  child.stderr?.on('data', (chunk: Buffer) => {
+    output += chunk.toString();
+  });
+  assert.ok(child.pid, 'the entry process must have started');
+
+  try {
+    // Boot measured at ~8 s on an idle host; a generous ceiling keeps a loaded suite from
+    // turning the criterion into a flake. `null` means "listener not answering yet".
+    const bootDeadline = Date.now() + 120_000;
+    let status: { needsSetup: boolean; isAuthenticated: boolean } | null = null;
+    while (Date.now() < bootDeadline) {
+      if (child.exitCode !== null) break;
+      status = await fetchAuthStatus(port);
+      if (status !== null) break;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    assert.ok(
+      status,
+      `the entry must answer /api/auth/status; child exit=${child.exitCode}\n${output.slice(-4_000)}`,
+    );
+    assert.equal(
+      status.needsSetup,
+      true,
+      'a fresh HOME holds no user, so the server must report needsSetup:true',
+    );
+
+    const expectedDatabase = path.join(homeDir, '.cloudpit', 'auth.db');
+    assert.equal(existsSync(expectedDatabase), true, `the bootstrap must create ${expectedDatabase}`);
+
+    // The reading that matters: the file the process ACTUALLY has open, not a path we assumed.
+    const openedDatabases = openDatabasePaths(child.pid);
+    console.log('[runtime] open auth.db descriptors:', openedDatabases);
+    assert.ok(
+      openedDatabases.includes(expectedDatabase),
+      `the running server must hold ${expectedDatabase} open; saw ${JSON.stringify(openedDatabases)}`,
+    );
+    assert.ok(
+      openedDatabases.every((databasePath) => databasePath === expectedDatabase),
+      `the legacy dist-server database must not be open: ${JSON.stringify(openedDatabases)}`,
+    );
+  } finally {
+    try {
+      child.kill('SIGTERM');
+    } catch {
+      // Already gone.
+    }
+    // The entry's SIGTERM path waits for session hosts; give it a moment before the hard kill.
+    const exitDeadline = Date.now() + 10_000;
+    while (child.exitCode === null && Date.now() < exitDeadline) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    if (child.exitCode === null) {
+      try {
+        child.kill('SIGKILL');
+      } catch {
+        // Already gone.
+      }
+    }
+    rmSync(homeDir, { recursive: true, force: true });
   }
 });

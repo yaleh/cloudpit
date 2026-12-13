@@ -22,7 +22,7 @@
 //          created/sent/aborted, websocket clients closed normally / left half-open / deliberately
 //          NOT read, transcript lines appended (one file grown toward the 100MB mark), conversation
 //          search fired, PTYs toggled — while RSS, VmHWM, V8 heap, fds, threads, children, the
-//          cgroup's memory.current and the `claudecodeui-session-*` scope count are sampled every
+//          cgroup's memory.current and the `cloudpit-session-*` scope count are sampled every
 //          5 seconds.
 //   mock-gateway — a local Anthropic-compatible endpoint, so the real `claude` binary can be driven
 //          without credentials and without touching the network. It streams a small reply, or a
@@ -94,7 +94,7 @@ const SESSION_INTERVAL_MS = 500;
 const SESSION_MAX_CONCURRENT = 8;
 
 /** Prefix of the transient session scopes the server spawns per claude run (claude-session-scope.service.ts). */
-const SESSION_SCOPE_PREFIX = 'claudecodeui-session-';
+const SESSION_SCOPE_PREFIX = 'cloudpit-session-';
 
 /**
  * @typedef {object} Sample
@@ -329,8 +329,8 @@ function readCgroupMemory(pid) {
 }
 
 /**
- * Count the `claudecodeui-session-*` scopes that are siblings of the server's own cgroup. Sessions
- * are spawned as transient units (`systemd-run --user --scope --unit=claudecodeui-session-…`), so
+ * Count the `cloudpit-session-*` scopes that are siblings of the server's own cgroup. Sessions
+ * are spawned as transient units (`systemd-run --user --scope --unit=cloudpit-session-…`), so
  * they land in the same slice as the server; scanning the server's parent cgroup therefore counts
  * exactly the scopes this server could have produced.
  *

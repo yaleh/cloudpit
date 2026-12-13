@@ -63,7 +63,59 @@ export { CODEX_SETTINGS_PATH_ENV } from './codex-model-providers.store.js';
 // readCockpitSessionStartBoot / resolveServerSettingsFileTarget: the dual read/write target the
 // cockpit session-start settings use when the legacy file is the source. Exported so the
 // Cloudpit runtime criterion can drive the legacy-read → Cloudpit-write contract over a temp home.
+export { readCockpitSessionStartBoot, resolveServerSettingsFileTarget } from './server-settings-file.js';
+// The agy Gemini-compatible custom endpoint (Settings → Agents → agy). The resident launch
+// reads the Cloudpit document directly at spawn time (it must not import the settings barrel:
+// `providers -> settings -> mcp-gateway -> providers` is the AC-394 cycle) and the model
+// catalog reads agy's projected settings file. This export exists for criteria and for a
+// sibling task that names the same path/field vocabulary.
 export {
-  readCockpitSessionStartBoot,
-  resolveServerSettingsFileTarget,
-} from './server-settings-file.js';
+  createAgyCustomEndpointSource,
+  resolveAgyEndpointModelUrl,
+  agyModelNameFromUrl,
+  projectAgyEndpointSettings,
+  type AgyCustomEndpointConfig,
+  type AgyCustomEndpointReading,
+  type AgyCustomEndpointSource,
+  type AgyCustomModelEntry,
+  type AgyEndpointConnectionProbe,
+} from './agy-custom-endpoint.settings.js';
+export { createAgyCustomEndpointOperations } from './agy-custom-endpoint.service.js';
+export {
+  AGY_CUSTOM_ENDPOINT_SETTINGS_PATH_ENV,
+  AGY_SETTINGS_PATH_ENV,
+  defaultAgyCustomEndpointSettingsPath,
+  defaultAgySettingsPath,
+  resolveAgyCustomEndpointTargets,
+} from './agy-custom-endpoint.store.js';
+
+import type { Express, RequestHandler } from 'express';
+import { settingsRoutes as settingsRoutesForComposition } from './settings.module.js';
+import { createServerFeaturesRouter as createServerFeaturesRouterForComposition } from './server-features.routes.js';
+import type { ServerSettings as ServerSettingsForComposition } from './server-settings.js';
+
+/**
+ * The settings module's composition entry.
+ *
+ * `/features` is mounted FIRST and carries the boot-time server-level switches
+ * a client needs before it renders an entry point; both routers live under the
+ * same authenticated `/api/settings` prefix. The app and the auth middleware
+ * are injected so this module keeps no edge into the auth module.
+ */
+export function createSettingsModule(input: {
+  app: Express;
+  authenticateToken: RequestHandler;
+  serverSettings: ServerSettingsForComposition;
+}): { readonly name: 'settings'; compose(): void } {
+  return {
+    name: 'settings',
+    compose(): void {
+      input.app.use(
+        '/api/settings/features',
+        input.authenticateToken,
+        createServerFeaturesRouterForComposition({ cockpit: { enabled: input.serverSettings.cockpit.enabled } }),
+      );
+      input.app.use('/api/settings', input.authenticateToken, settingsRoutesForComposition);
+    },
+  };
+}

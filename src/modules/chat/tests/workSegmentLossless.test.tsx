@@ -171,6 +171,7 @@ test('single-member segment renders that member itself', () => {
     _isWorkSegment: true,
     key: getIntrinsicMessageKey(lone),
     messages: [lone],
+    preview: '',
   };
 
   const { container } = render(

@@ -40,3 +40,7 @@ export { PillBar, Pill } from '@/shared/ui/PillBar';
 export { ScrollArea } from '@/shared/ui/ScrollArea';
 export { Shimmer } from '@/shared/ui/Shimmer';
 export { Tooltip } from '@/shared/ui/Tooltip';
+// The session menu and Settings → Agents render the same capability-disclosure
+// note; it is a primitive over PROVIDER_DESCRIPTORS, so it lives here rather
+// than in either feature module.
+export { UnsupportedCapabilityNote } from '@/shared/ui/UnsupportedCapabilityNote';

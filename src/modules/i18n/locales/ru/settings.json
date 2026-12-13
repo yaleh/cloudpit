@@ -322,6 +322,12 @@
       },
       "codex": {
         "description": "AI-ассистент OpenAI Codex"
+      },
+      "agy": {
+        "description": "ИИ-ассистент для программирования Antigravity от Google"
+      },
+      "dsh": {
+        "description": "AI-ассистент DeepSeek"
       }
     },
     "connectionStatus": "Статус подключения",
@@ -416,7 +422,9 @@
     "description": {
       "claude": "Серверы Model Context Protocol предоставляют дополнительные инструменты и источники данных для Claude",
       "cursor": "Серверы Model Context Protocol предоставляют дополнительные инструменты и источники данных для Cursor",
-      "codex": "Серверы Model Context Protocol предоставляют дополнительные инструменты и источники данных для Codex"
+      "codex": "Серверы Model Context Protocol предоставляют дополнительные инструменты и источники данных для Codex",
+      "agy": "Серверы Model Context Protocol предоставляют Antigravity дополнительные инструменты и источники данных",
+      "dsh": "Серверы Model Context Protocol предоставляют дополнительные инструменты и источники данных для DeepSeek"
     },
     "addButton": "Добавить MCP сервер",
     "empty": "MCP серверы не настроены",
@@ -739,5 +747,45 @@
       "label": "Записывать попытки шлифовки в локальный журнал отладки",
       "saveFailed": "Не удалось сохранить — настройка не изменена."
     }
+  },
+  "agyCustomEndpoint": {
+    "title": "Совместимая с Gemini конечная точка",
+    "description": "agy может обращаться к пользовательскому шлюзу, совместимому с Gemini. При сохранении провайдер и пользовательские модели записываются в файл настроек agy; ключ API хранится только для записи и внедряется как GEMINI_API_KEY при запуске.",
+    "loading": "Загрузка конечной точки…",
+    "retry": "Повторить",
+    "loadError": "Не удалось прочитать настройки конечной точки agy: {{message}}",
+    "enabled": "Включить пользовательскую конечную точку",
+    "endpointId": "ID конечной точки",
+    "modelProvider": "Провайдер моделей",
+    "baseUrl": "Базовый URL",
+    "baseUrlHint": "Передаётся в agy как GOOGLE_GEMINI_BASE_URL. agy добавляет /v1beta/models/….",
+    "modelName": "Выбранная модель",
+    "modelNameHint": "ID пользовательской модели ниже или полный URL gemini-api://.",
+    "secretFile": "Файл секрета",
+    "secretFilePlaceholder": "оставьте пустым для пути по умолчанию",
+    "secret": "Ключ API",
+    "secretStoredPlaceholder": "•••••• сохранён — оставьте пустым, чтобы сохранить",
+    "secretMissingPlaceholder": "не задан",
+    "secretStored": "•••••• секрет хранится в файле 0600",
+    "secretMissing": "секрет ещё не сохранён",
+    "customModels": "Пользовательские модели",
+    "customModelsHint": "Объектные записи в customModelsConfig.customModels.",
+    "addModel": "Добавить модель",
+    "noModels": "Пользовательские модели не настроены.",
+    "modelId": "ID",
+    "modelLabel": "Метка",
+    "modelUrl": "URL модели",
+    "thinkingLevel": "Уровень размышления",
+    "removeModel": "Удалить пользовательскую модель {{index}}",
+    "save": "Сохранить конечную точку",
+    "reload": "Перезагрузить",
+    "testConnection": "Проверить соединение",
+    "conflict": "Другой редактор изменил конечную точку раньше. Перезагрузите и сохраните снова.",
+    "saveError": "Не удалось сохранить конечную точку: {{message}}",
+    "connectionError": "Не удалось выполнить проверку соединения: {{message}}",
+    "probeOk": "Конечная точка ответила",
+    "probeFailed": "Проверка конечной точки не удалась",
+    "probeModel": "модель={{model}}",
+    "probeResponse": "ответ={{text}}"
   }
 }

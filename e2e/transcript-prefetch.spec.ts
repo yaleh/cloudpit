@@ -25,6 +25,29 @@ const PROJECT_NAME = 'transcript-jump-workspace';
  * open *outside* the prefetch band and makes the request below the wheel's doing.
  */
 const VIEWPORT = { width: 1200, height: 460 };
+/**
+ * A tall viewport: the seeded first page (20 messages, which draw ~10 rows)
+ * fits with no scrollbar at all, so no scroll report can arm the proximity
+ * prefetch and only direct intent can ask for the older page.
+ */
+const VIEWPORT_SHORT = { width: 1200, height: 4200 };
+/**
+ * Even taller, for the smaller seeded conversation whose assistant rows are
+ * long: its first page must fit too, or opening it would arm the proximity
+ * prefetch on its own and the control's absent state would arrive before the
+ * press under test.
+ */
+const VIEWPORT_NO_OLDER = { width: 1200, height: 8000 };
+/**
+ * The smaller seeded conversation the no-older phase opens. 48 messages load as
+ * a 20-row first page plus one older page, so a single press exhausts it — which
+ * is what makes the control's absent state reachable in the real UI.
+ */
+const FOLLOW_SESSION_ID = 'e2e-transcript-follow';
+const FOLLOW_SESSION_NAME = 'transcript-follow';
+const FOLLOW_PROJECT_NAME = 'transcript-follow-workspace';
+/** The control's accessible name, from `session.messages.loadEarlier`. */
+const LOAD_EARLIER = 'Load earlier messages';
 /** The criterion's own page floor, in rows. */
 const PAGE_FLOOR = 50;
 /** The edge the old trigger waited for; the prefetch must ask before the pane reaches it. */
@@ -140,29 +163,40 @@ const ensureSignedIn = async (page: Page) => {
   }
 };
 
-/** The sidebar row for the seeded session. */
-const sessionLink = (page: Page) =>
-  page.locator('a[href^="/session/"]').filter({ hasText: SESSION_NAME });
+/** The sidebar row for a seeded session. */
+const sessionLink = (page: Page, name = SESSION_NAME) =>
+  page.locator('a[href^="/session/"]').filter({ hasText: name });
 
-/** Opens the seeded session through the sidebar's own link — never by writing the store or the URL. */
-const openSeededSession = async (page: Page) => {
+/**
+ * Opens a seeded session through the sidebar's own link — never by writing the
+ * store or the URL. The jump session is the default; the no-older phase below
+ * opens a smaller seeded conversation by name.
+ */
+const openSeededSession = async (
+  page: Page,
+  seeded: { name: string; projectName: string; sessionId: string } = {
+    name: SESSION_NAME,
+    projectName: PROJECT_NAME,
+    sessionId: SESSION_ID,
+  },
+) => {
   const projectRow = () =>
-    page.getByRole('button', { name: new RegExp(`^${PROJECT_NAME}`) }).first();
+    page.getByRole('button', { name: new RegExp(`^${seeded.projectName}`) }).first();
   await expect(projectRow(), 'indexing the seeded transcript must register its project').toBeVisible({ timeout: 30_000 });
 
   for (let attempt = 0; attempt < 4; attempt += 1) {
-    if (await sessionLink(page).isVisible().catch(() => false)) break;
+    if (await sessionLink(page, seeded.name).isVisible().catch(() => false)) break;
     await projectRow().click();
     try {
-      await expect(sessionLink(page)).toBeVisible({ timeout: 10_000 });
+      await expect(sessionLink(page, seeded.name)).toBeVisible({ timeout: 10_000 });
       break;
     } catch {
       // Collapsed again (or the click missed); the loop clicks once more.
     }
   }
-  await expect(sessionLink(page)).toBeVisible({ timeout: 30_000 });
-  await sessionLink(page).click({ timeout: 15_000 });
-  await expect(page).toHaveURL(new RegExp(`/session/${SESSION_ID}$`));
+  await expect(sessionLink(page, seeded.name)).toBeVisible({ timeout: 30_000 });
+  await sessionLink(page, seeded.name).click({ timeout: 15_000 });
+  await expect(page).toHaveURL(new RegExp(`/session/${seeded.sessionId}$`));
   await expect(page.locator(`${PANE} .chat-message`).first()).toBeVisible({ timeout: 30_000 });
 };
 
@@ -206,6 +240,10 @@ const readHistoryRequests = (page: Page): Promise<HistoryRequest[]> =>
       (window as unknown as { __historyRequests?: { requests: HistoryRequest[] } }).__historyRequests?.requests ?? [],
     )) as HistoryRequest[],
   );
+
+/** The requests that asked for an older page — the criterion's own page floor. */
+const readOlderPageRequests = async (page: Page): Promise<HistoryRequest[]> =>
+  (await readHistoryRequests(page)).filter((request) => request.limit >= PAGE_FLOOR);
 
 /** The offset of a row's top from the pane's top, in CSS pixels — the row's place in the viewport. */
 const readRowOffset = (page: Page, stamp: string) =>
@@ -425,5 +463,276 @@ test.describe('transcript prefetch before the edge', () => {
       new Set(offsets).size,
       `no older page may be requested twice (offsets ${JSON.stringify(offsets)})`,
     ).toBe(offsets.length);
+  });
+
+  // AC: direction intent and the explicit control, on a first page that cannot
+  // scroll at all. The 20-message first page of the same seeded conversation fits
+  // a tall viewport, so the browser raises no `scroll` report for a gesture to
+  // trigger the proximity prefetch with; the wheel itself must ask. A downward
+  // wheel is the negative control: near the top, but the wrong direction.
+  test('short first page: an upward wheel asks for one older page and the Load Earlier control covers both states', async ({ page }) => {
+    await page.setViewportSize(VIEWPORT_SHORT);
+    await ensureSignedIn(page);
+    await openSeededSession(page);
+
+    const opened = await waitForSettledPane(page);
+    const loadEarlier = page.getByRole('button', { name: LOAD_EARLIER });
+
+    // The premise the wheel's reading rests on: no overflow, yet older history
+    // exists — so only direct intent can ask for the older page.
+    expect(
+      opened.scrollHeight,
+      `the first page must fit the pane with no scrollbar (scrollHeight ${opened.scrollHeight} > clientHeight ${opened.clientHeight})`,
+    ).toBeLessThanOrEqual(opened.clientHeight);
+    await expect(
+      loadEarlier,
+      'older history exists on the first page, so the control must be on screen',
+    ).toBeVisible({ timeout: 15_000 });
+
+    await page.evaluate(installHistoryRequestRecorder);
+    await page.evaluate(installPaneWriteRecorder);
+    await pointAtPane(page);
+
+    // Negative control: a wheel down at the same geometry is not older intent.
+    await page.mouse.wheel(0, Math.max(160, Math.round(opened.clientHeight / 4)));
+    await page.waitForTimeout(500);
+    expect(
+      (await readOlderPageRequests(page)).length,
+      'a downward wheel must not fetch older history merely because the pane is at the top',
+    ).toBe(0);
+
+    const openedRows = await readRows(page);
+    await page.mouse.wheel(0, -Math.max(160, Math.round(opened.clientHeight / 4)));
+
+    let older = await readOlderPageRequests(page);
+    for (let attempt = 0; attempt < 60 && older.length === 0; attempt += 1) {
+      await page.waitForTimeout(100);
+      older = await readOlderPageRequests(page);
+    }
+    console.log(`short first page readings ${JSON.stringify({
+      viewport: VIEWPORT_SHORT,
+      opened: { scrollTop: Math.round(opened.scrollTop), clientHeight: Math.round(opened.clientHeight), scrollHeight: Math.round(opened.scrollHeight), rows: openedRows },
+      olderRequests: older.map((request) => ({ offset: request.offset, limit: request.limit })),
+    })}`);
+    expect(older.length, 'the wheel up over a pane with no scrollbar must ask for one older page').toBe(1);
+    expect(older[0].limit, `the older page must ask for at least ${PAGE_FLOOR} rows`).toBeGreaterThanOrEqual(PAGE_FLOOR);
+
+    let rowsAfter = openedRows;
+    for (let attempt = 0; attempt < 60; attempt += 1) {
+      rowsAfter = await readRows(page);
+      if (rowsAfter > openedRows) break;
+      await page.waitForTimeout(100);
+    }
+    expect(rowsAfter, 'the older page must have been rendered').toBeGreaterThan(openedRows);
+
+    // The same pane is scrollable after the prepend, and the control is still there.
+    const afterWheel = await waitForSettledPane(page);
+    expect(afterWheel.scrollHeight).toBeGreaterThan(afterWheel.clientHeight);
+    await expect(loadEarlier).toBeVisible();
+
+    // One press, one page — through the same guarded dispatcher the gesture used.
+    await loadEarlier.click();
+    let afterClick = await readOlderPageRequests(page);
+    for (let attempt = 0; attempt < 60 && afterClick.length < 2; attempt += 1) {
+      await page.waitForTimeout(100);
+      afterClick = await readOlderPageRequests(page);
+    }
+    expect(afterClick.length, 'the control must load exactly one older page').toBe(2);
+    expect(afterClick[1].offset, 'the second page must be a different offset than the first').not.toBe(afterClick[0].offset);
+
+    // The control's other state: gone once no older page remains. The smaller
+    // seeded conversation loads as a first page plus one older page, so a single
+    // press exhausts it — and the taller viewport keeps its first page from
+    // arming the proximity prefetch before the press.
+    await page.setViewportSize(VIEWPORT_NO_OLDER);
+    await page.waitForTimeout(300);
+    await openSeededSession(page, {
+      name: FOLLOW_SESSION_NAME,
+      projectName: FOLLOW_PROJECT_NAME,
+      sessionId: FOLLOW_SESSION_ID,
+    });
+    // Clear only after the long session's pane is gone: resizing to the taller
+    // viewport puts its pane inside the prefetch band, and a throttled scroll
+    // report can still ask for one last page a few hundred milliseconds later.
+    // That request belongs to the previous conversation, not to the press under
+    // test, and the follow pane has no scrollbar to arm one of its own.
+    await page.evaluate(() => {
+      const state = (window as unknown as { __historyRequests?: { requests: unknown[] } }).__historyRequests;
+      if (state) state.requests.length = 0;
+    });
+
+    const followControl = page.getByRole('button', { name: LOAD_EARLIER });
+    await expect(
+      followControl,
+      'the smaller seeded conversation has an older page, so the control must be on screen',
+    ).toBeVisible({ timeout: 15_000 });
+    await followControl.click();
+    let followRequests = await readOlderPageRequests(page);
+    for (let attempt = 0; attempt < 60 && followRequests.length === 0; attempt += 1) {
+      await page.waitForTimeout(100);
+      followRequests = await readOlderPageRequests(page);
+    }
+    console.log(`follow older-page readings ${JSON.stringify(followRequests.map((request) => ({ offset: request.offset, limit: request.limit, scrollTop: Math.round(request.scrollTop), rows: request.rows })))}`);
+    expect(followRequests.length, 'the press must load the remaining older page').toBe(1);
+    await expect(
+      followControl,
+      'with no older page left, the control must be absent',
+    ).toHaveCount(0, { timeout: 20_000 });
+  });
+
+  // The unification's own criterion: whatever state the transcript is in, the
+  // top of the pane carries exactly one older-history surface, and its marker —
+  // not its button copy — says which state that is. The `page` arm is a first
+  // page with a network older page left; the `local` arm is the same session
+  // after `Load all messages` read the rest of the transcript into the store, so
+  // every row is held and only the drawn window is narrower. `Show earlier` must
+  // widen that window without a network read, and `Show all` must settle the
+  // marker at `exhausted` with no second control anywhere.
+  test('one older history control: page mode and local mode each draw exactly one', async ({ page }) => {
+    // The tall viewport keeps the first page from raising a scroll report, so
+    // the bar sits at a stable scrollTop 0 and the evidence shot is taken from
+    // the settled `page` controls rather than from a scroll-armed loading state.
+    await page.setViewportSize(VIEWPORT_SHORT);
+    await ensureSignedIn(page);
+    await openSeededSession(page);
+
+    const marker = page.locator('[data-older-history]');
+    await expect(marker, 'the transcript must publish exactly one older-history marker').toHaveCount(1);
+    await expect(marker, 'a first page with a server-side older page is `page`').toHaveAttribute(
+      'data-older-history',
+      'page',
+    );
+
+    const loadEarlier = page.getByRole('button', { name: LOAD_EARLIER });
+    const loadAll = page.getByRole('button', { name: /Load all messages/ });
+    await expect(loadEarlier, 'page mode must offer the network page control').toBeVisible({ timeout: 15_000 });
+    await expect(loadAll, 'page mode must offer the whole-transcript read').toBeVisible();
+    await expect(loadAll, 'there must be exactly one Load all surface').toHaveCount(1);
+    await expect(
+      page.getByText(/Showing last \d+ messages/),
+      'the legacy `Showing last N messages (M total)` row must be gone',
+    ).toHaveCount(0);
+    // The tall viewport leaves the first page un-scrollable, so the bar is on
+    // screen without a scroll report and no proximity read is armed.
+    await marker.screenshot({ path: 'docs/evidence/older-history-bar/page.png' });
+
+    await loadAll.click();
+    await expect(
+      marker,
+      'with every row held but only the drawn window narrower, the state is `local`',
+    ).toHaveAttribute('data-older-history', 'local', { timeout: 90_000 });
+    await expect(marker).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Show earlier messages' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Show all messages' })).toBeVisible();
+    await expect(page.getByRole('button', { name: LOAD_EARLIER }), 'local mode must not offer a network read').toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Load all messages/ }), 'local mode must not offer Load all again').toHaveCount(0);
+    // No older page remains, so bringing the bar into view cannot arm a read.
+    await page.locator('.chat-messages-pane').evaluate((pane) => {
+      (pane as HTMLElement).scrollTop = 0;
+    });
+    await expect(marker, 'the settled local bar is still the state after the scroll').toHaveAttribute(
+      'data-older-history',
+      'local',
+    );
+    await marker.screenshot({ path: 'docs/evidence/older-history-bar/local.png' });
+
+    await page.evaluate(installHistoryRequestRecorder);
+    await page.getByRole('button', { name: 'Show earlier messages' }).click();
+    await page.waitForTimeout(400);
+    expect(
+      (await readHistoryRequests(page)).length,
+      'Show earlier must widen the drawn window from rows already held — no history request',
+    ).toBe(0);
+    expect(await marker.getAttribute('data-older-history'), 'a widening press is still `local`').toBe('local');
+
+    await page.getByRole('button', { name: 'Show all messages' }).click();
+    await expect(
+      marker,
+      'with every held row drawn, nothing older is left — and the marker reads it',
+    ).toHaveAttribute('data-older-history', 'exhausted');
+    await expect(marker, 'there is still exactly one control surface').toHaveCount(1);
+    expect(
+      await page.locator('[data-older-history] button').count(),
+      'the exhausted bar must offer no older-history action',
+    ).toBe(0);
+  });
+
+  // The visual refinement's own criterion: the capsule keeps its structure and
+  // its two actions when the colour scheme is dark and when the viewport is a
+  // phone. The dark capture is the settled `page` state; the phone capture is
+  // taken after `Load all messages`, so no server-side older page remains and
+  // the short pane cannot arm a prefetch mid-shot. The mobile one also proves
+  // the two-row card does not truncate either label.
+  test('capsule dark and mobile: the History controls survive both', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.setViewportSize(VIEWPORT_SHORT);
+    await ensureSignedIn(page);
+    await openSeededSession(page);
+
+    const marker = page.locator('[data-older-history]');
+    const loadEarlier = page.getByRole('button', { name: LOAD_EARLIER });
+    const loadAll = page.getByRole('button', { name: /Load all messages/ });
+
+    await expect(marker, 'the transcript must publish exactly one older-history marker').toHaveCount(1);
+    await expect(marker, 'a first page with a server-side older page is `page`').toHaveAttribute(
+      'data-older-history',
+      'page',
+    );
+    await expect(loadEarlier, 'the primary outlined pill must be visible in dark mode').toBeVisible({ timeout: 15_000 });
+    await expect(loadAll, 'the ghost secondary action must be visible in dark mode').toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.classList.contains('dark')),
+      'the dark colour scheme must actually apply the dark token set',
+    ).toBe(true);
+    await marker.screenshot({ path: 'docs/evidence/older-history-bar/capsule-page-dark.png' });
+
+    // Read every row in, so only the drawn window is narrower: `local` has no
+    // network page left and cannot be caught as `loading` by a resize.
+    await loadAll.click();
+    await expect(marker, 'with every row held the bar is `local`').toHaveAttribute('data-older-history', 'local', {
+      timeout: 90_000,
+    });
+    const showEarlier = page.getByRole('button', { name: 'Show earlier messages' });
+    const showAll = page.getByRole('button', { name: 'Show all messages' });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(marker, 'the phone pane must still read `local`').toHaveAttribute('data-older-history', 'local');
+    await expect(showEarlier, 'the primary action is still visible on a phone').toBeVisible();
+    await expect(showAll, 'the secondary action is still visible on a phone').toBeVisible();
+    expect(await page.locator('[data-older-history] button').count()).toBe(2);
+
+    // Two rows: the capsule stacks the check/count row above the two actions.
+    const capsule = page.locator('[data-older-history] > div');
+    expect(
+      await capsule.evaluate((element) => getComputedStyle(element).flexDirection),
+      'the phone capsule must stack into a two-row card',
+    ).toBe('column');
+    const chip = page.locator('[data-older-history-count]');
+    const chipBox = await chip.boundingBox();
+    const capsuleBox = await capsule.boundingBox();
+    const earlierBox = await showEarlier.boundingBox();
+    const allBox = await showAll.boundingBox();
+    expect(chipBox, 'the count chip must be drawn on a phone').not.toBeNull();
+    expect(capsuleBox, 'the capsule must be drawn on a phone').not.toBeNull();
+    await expect(page.getByText('All messages loaded'), 'the completed-read chip shares the first row').toBeVisible();
+    const metaRow = await capsule.locator('> div').first().boundingBox();
+    expect(metaRow, 'the check/count row must be drawn').not.toBeNull();
+    expect(
+      (metaRow as { width: number }).width,
+      'the check/count row must span the card rather than hug its content',
+    ).toBeGreaterThan((capsuleBox as { width: number }).width - 16);
+    expect(earlierBox, 'the primary action must be laid out').not.toBeNull();
+    expect(allBox, 'the secondary action must be laid out').not.toBeNull();
+    expect(
+      Math.abs((earlierBox as { y: number }).y - (allBox as { y: number }).y),
+      'the two actions must share the card\'s second row',
+    ).toBeLessThanOrEqual(2);
+    for (const button of [showEarlier, showAll]) {
+      expect(
+        await button.evaluate((element) => element.scrollWidth - element.clientWidth),
+        `the phone card must not truncate ${await button.textContent()}`,
+      ).toBeLessThanOrEqual(1);
+    }
+    await marker.screenshot({ path: 'docs/evidence/older-history-bar/capsule-mobile.png' });
   });
 });

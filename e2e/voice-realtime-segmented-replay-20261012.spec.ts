@@ -48,7 +48,7 @@
  * WHAT IS REAL. The browser, the app server, `/voice-realtime`, the bridge, the transport, the
  * executor and the debug-agent provider standing in for Claude. Not real: the microphone (the shaped-
  * PCM fake from `voice-realtime-live-session-send.spec.ts`) and the endpoint (the shared scripted
- * upstream on `QUAY_E2E_VOICE_REALTIME_PORT`; `DASHSCOPE_API_KEY` is blanked by the config AND the
+ * upstream on the address it publishes after binding (`QUAY_E2E_VOICE_ENDPOINT_FILE`); `DASHSCOPE_API_KEY` is blanked by the config AND the
  * server runs from a root with no `.env` — see the config's `envFreeServerRoot` — so the blank
  * survives `server/load-env.ts`'s backfill and the run makes zero cloud calls). Account: the shared
  * `voice-realtime-e2e` fixture account — the server is single-seat, and a
@@ -59,6 +59,7 @@ import path from 'node:path';
 
 import { expect, request, test, type APIRequestContext, type Page } from '@playwright/test';
 
+import { publishVoiceUpstreamEndpoint, readVoiceUpstreamHost } from './support/voice-upstream-endpoint';
 import {
   audioCommitted,
   captionCompleted,
@@ -888,10 +889,6 @@ test.describe('voice realtime segmented replay of the 2026-10-12 session', () =>
     if (!clientUrl) throw new Error('playwright.config.ts must give this project a baseURL');
     const fixtureHome = process.env.QUAY_E2E_DEBUG_AGENT_HOME;
     if (!fixtureHome) throw new Error('playwright.config.ts must publish QUAY_E2E_DEBUG_AGENT_HOME');
-    const upstreamPort = Number(process.env.QUAY_E2E_VOICE_REALTIME_PORT);
-    if (!Number.isInteger(upstreamPort) || upstreamPort <= 0) {
-      throw new Error('playwright.config.ts must publish QUAY_E2E_VOICE_REALTIME_PORT for this selection');
-    }
     // This run's own throwaway data dir (the fixture home lives directly under it), so the cache
     // can never be read by a different run.
     const dataDir = path.dirname(fixtureHome);
@@ -902,7 +899,8 @@ test.describe('voice realtime segmented replay of the 2026-10-12 session', () =>
     }
     const journalDir = path.join(dataDir, 'voice-realtime-log');
 
-    const upstream = await startScriptedUpstream(upstreamPort);
+    const upstream = await startScriptedUpstream(0);
+    publishVoiceUpstreamEndpoint(upstream.port());
     const workspacePath = path.join(fixtureHome, 'voice-realtime-workspace');
     const workspaceName = path.basename(workspacePath);
     const bootstrap = await request.newContext({ baseURL: clientUrl });
@@ -992,7 +990,7 @@ test.describe('voice realtime segmented replay of the 2026-10-12 session', () =>
     // cannot backfill the key); the dial target is a property of this run — the endpoint is the
     // loopback stand-in the spec itself bound. A dial that left it would not reach the stand-in at
     // all: its `Host` would differ, and no frame would ever come back.
-    const standInHost = `127.0.0.1:${process.env.QUAY_E2E_VOICE_REALTIME_PORT}`;
+    const standInHost = readVoiceUpstreamHost();
     for (const key of ['A', 'B'] as const) {
       const rec = recording[key];
       expect(rec.commits, `branch ${key}: six segments must have been committed`).toBe(6);

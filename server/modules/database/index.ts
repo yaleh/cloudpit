@@ -73,7 +73,21 @@ export type {
   SessionNameHiddenByFilterJson,
   SessionNameSource,
   SessionNameVisibility,
+  DshDiscoveredSessionRecord,
 } from '@/modules/database/repositories/sessions/sessions.db.js';
+// sessionProfileBindingDb: the agy service-profile binding column's read/write
+// pair (model + profile). Split out for the same reason as the provider-session
+// binding below: `sessions.db.ts` is a size-ratcheted file that may only shrink.
+export { sessionProfileBindingDb } from '@/modules/database/repositories/sessions/session-profile-binding.db.js';
+export type { SessionProfileBindingRow } from '@/modules/database/repositories/sessions/session-profile-binding.db.js';
+// sessionEditForkSourcesDb: the agy edit-fork projection source. The binding
+// transaction writes/clears it; the agy history and token-usage readers use it
+// to replay the retained prefix from the parent transcript.
+export { sessionEditForkSourcesDb } from '@/modules/database/repositories/sessions/session-edit-fork-sources.db.js';
+export type {
+  SessionEditForkSourceRow,
+  WriteSessionEditForkSourceInput,
+} from '@/modules/database/repositories/sessions/session-edit-fork-sources.db.js';
 // providerSessionBindingDb: the provider-session binding writes, split out of
 // sessions.db.ts. Consumed by the session-binding service below (the run
 // discovery guard and the Codex edit fork/restart); no other module writes the
@@ -111,3 +125,22 @@ export { voiceSettingsDb } from '@/modules/database/repositories/providers/voice
 export { voiceUserIdentifiersDb } from '@/modules/database/repositories/providers/voice-user-identifiers.db.js';
 export { scheduledMessagesDb } from './repositories/sessions/scheduled-messages.db.js';
 export type { ScheduledMessageRow, ScheduledMessageStatus } from './repositories/sessions/scheduled-messages.db.js';
+
+import { initializeDatabase as initializeDatabaseForComposition } from '@/modules/database/init-db.js';
+
+/**
+ * The database module's composition entry.
+ *
+ * Unlike a route module the database contributes to the LIFECYCLE, not the
+ * mount table: it initializes after the crash guard is installed and before the
+ * server listens. The composition root therefore holds this object and calls
+ * `initialize()` from `startServer`, instead of composing it at module load.
+ */
+export interface DatabaseComposition {
+  readonly name: 'database';
+  initialize(): Promise<void>;
+}
+
+export function createDatabaseModule(): DatabaseComposition {
+  return { name: 'database', initialize: () => initializeDatabaseForComposition() };
+}

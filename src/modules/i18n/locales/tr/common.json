@@ -195,8 +195,10 @@
     "noSeeds": "Bu oturum, analizin yerleştirebileceği hiçbir dosya veya tanımlayıcıya başvurmadı.",
     "emptyView": {
       "title": "Bu görünümde çizilecek düğüm yok.",
-      "unresolvedFiles": "Bu oturumda bahsedilen dosyalar analiz önbelleğinde bulunamadı: {{names}}",
+      "unresolvedFiles": "Bu oturumda bahsedilen dosya ve adlar, analiz edilen kaynak grafiğinin parçası değil: {{names}}",
       "more": "…ve {{count}} tane daha",
+      "detailCut": "{{count}} ayrıntı düzeyi tarafından gizlendi",
+      "seedsUnresolved": "Bu oturumda bahsedilen dosya ve adlar, analiz edilen kaynak grafiğinin parçası değil.",
       "viewFileGraph": "Dosya grafiğini göster ({{count}} dosya)",
       "viewEntityGraph": "Sınıf diyagramını göster ({{count}} varlık)"
     },
@@ -268,7 +270,7 @@
       "serverLayer": "Düğüm bütçesi {{value}} tanesini dışarıda bıraktı; görmek için kapsamı azaltın."
     },
     "source": {
-      "unresolved": "Bu oturumda adı geçen {{count}} ad analiz önbelleğinde bulunamadı",
+      "unresolved": "Bu oturumda adı geçen {{count}} ad, analiz edilen kaynak grafiğinde bulunamadı",
       "unresolvedShort": "{{count}} eşleşmedi",
       "listLabel": "Çözülemeyen adlar"
     },

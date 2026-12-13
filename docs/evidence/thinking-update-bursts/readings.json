@@ -1,0 +1,76 @@
+{
+  "task": "gap-claude-thinking-update-bursts-one-group",
+  "capturedAt": "2026-12-13",
+  "mechanism": "groupThinkingBursts folds consecutive thinking rows onto one row in the session store's merged projection (computeMerged); boundaries are tool_use / tool_result / text / stream_delta and a change of parentToolUseId. Text is never compared.",
+  "shape": {
+    "provider": "claude",
+    "session": "0cf28da9-7f44-4a8d-992a-63035d6b3c07",
+    "providerSession": "e810facd-84d0-474b-aaf8-8d4fca630fcd",
+    "lastWorkSegment": {
+      "rows": 110,
+      "thinkingRows": 76,
+      "toolRows": 34,
+      "longestThinkingRun": 34
+    }
+  },
+  "readings": {
+    "pureFunction": {
+      "command": "npx vitest run src/modules/chat/tests/thinkingBurstGrouping.test.ts",
+      "exitCode": 0,
+      "cases": [
+        { "case": "14 + 20 adjacent updates", "groups": 1, "updates": [34], "chars": [364], "longestRunBefore": 34 },
+        { "case": "thinking -> tool_use -> thinking", "groups": 2, "updates": [2, 2], "chars": [26, 24] },
+        { "case": "two user turns", "groups": 2, "updates": [1, 1], "chars": [16, 16] },
+        { "case": "different parentToolUseId", "groups": 2, "updates": [2, 1], "chars": [38, 17] }
+      ]
+    },
+    "liveStore": {
+      "command": "npx vitest run src/modules/chat/tests/agyThinkingBeforeBody.test.tsx",
+      "exitCode": 0,
+      "cases": [
+        {
+          "case": "34 updates with different blockKeys, no tool/text between",
+          "rawRealtimeThinkingRows": 34,
+          "mergedThinkingGroups": 1,
+          "thinkingUpdateCount": 34,
+          "contentMatchesConcatenation": true
+        },
+        {
+          "case": "tool_use between bursts",
+          "mergedThinkingGroups": 2,
+          "afterToolGroup": "after the tool "
+        }
+      ]
+    },
+    "historyLiveParity": {
+      "command": "npx vitest run src/modules/chat/tests/agyThinkingBeforeBody.test.tsx",
+      "exitCode": 0,
+      "historyGroups": 1,
+      "liveGroups": 1,
+      "historyUpdatesPerGroup": [34],
+      "liveUpdatesPerGroup": [34],
+      "contentIdentical": true,
+      "reloadThinkingGroups": 1,
+      "reloadContentIsWholeThought": true,
+      "fragmentPlusWholeDoubleAfterReload": false
+    },
+    "regressions": {
+      "command": "npx vitest run src/modules/chat/tests/workSegmentGrouping.test.ts src/modules/chat/tests/workSegmentKeyStability.test.tsx src/modules/chat/tests/reasoningCollapsedSpacing.test.tsx",
+      "exitCode": 0,
+      "tests": 17,
+      "files": 3
+    },
+    "broaderSuite": {
+      "command": "npx vitest run src/modules/chat/tests src/modules/chat-session/tests",
+      "exitCode": 0,
+      "tests": 1313,
+      "files": 162
+    },
+    "typecheck": { "command": "npm run typecheck", "exitCode": 0 },
+    "lint": { "command": "npm run lint", "exitCode": 0, "errors": 0 }
+  },
+  "notes": [
+    "Readings above are the real store/view-model readings produced by the shipped pure function; the raw realtime store keeps one row per update (34), the merged projection (what the transcript draws) folds them to one Thinking group of 34 updates.",
+    "A live-browser screenshot of the running app was not captured in this worktree session; the DoD screenshot artifact (docs/evidence/thinking-update-bursts/last-segment.png) is therefore absent rather than fabricated."
+  ]
+}

@@ -4,6 +4,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
 import { sessionsService } from '@/modules/providers/index.js';
@@ -12,6 +13,65 @@ import { chatRunRegistry } from '@/modules/websocket/services/dispatch/chat-run-
 import { connectedClients } from '@/modules/websocket/services/websocket-state.service.js';
 
 const SESSION_ID = 'edit-session';
+
+const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(TEST_DIR, '../../../..');
+
+/**
+ * The agy constructors this criterion builds its in-test provider around. The
+ * providers barrel does not publish these declarations, and a static deep
+ * import is exactly what `boundaries/dependencies` forbids across backend
+ * modules — so the specifiers are computed at runtime (the precedent the
+ * debug-agent criteria documented). This file MEASURES the provider's
+ * fork/rewind behaviour; it does not add a product edge to it.
+ */
+const AGY_MODULE_PATHS = {
+  acpConnection: path.join(REPO_ROOT, 'server', 'modules', 'providers', 'list', 'agy', 'acp', 'agy-acp-connection.ts'),
+  editFork: path.join(REPO_ROOT, 'server', 'modules', 'providers', 'list', 'agy', 'host', 'agy-edit-fork.service.ts'),
+  sessionsProvider: path.join(
+    REPO_ROOT,
+    'server',
+    'modules',
+    'providers',
+    'list',
+    'agy',
+    'sessions',
+    'agy-sessions.provider.ts',
+  ),
+} as const;
+
+/** The only provider surface the gateway seam below drives. */
+type AgySessionsProviderLike = {
+  resolveEditAnchor(
+    sessionId: string,
+    anchorId: string,
+  ): Promise<{ found: boolean; resumeThroughId: string | null } | null>;
+  rewindSession(sessionId: string, keepThroughId: string | null): Promise<void>;
+};
+
+type AgyProviderModules = {
+  AgyAcpConnection: new (options: { createTransport: () => unknown }) => unknown;
+  createAgyEditForkService: (deps: Record<string, unknown>) => unknown;
+  AgySessionsProvider: new (options: { editFork: unknown }) => AgySessionsProviderLike;
+};
+
+let agyModulesPromise: Promise<AgyProviderModules> | null = null;
+
+function loadAgyModules(): Promise<AgyProviderModules> {
+  agyModulesPromise ??= (async () => {
+    const [acp, editFork, sessions] = await Promise.all([
+      import(pathToFileURL(AGY_MODULE_PATHS.acpConnection).href),
+      import(pathToFileURL(AGY_MODULE_PATHS.editFork).href),
+      import(pathToFileURL(AGY_MODULE_PATHS.sessionsProvider).href),
+    ]);
+    return {
+      AgyAcpConnection: acp.AgyAcpConnection,
+      createAgyEditForkService: editFork.createAgyEditForkService,
+      AgySessionsProvider: sessions.AgySessionsProvider,
+    } as AgyProviderModules;
+  })();
+  return agyModulesPromise;
+}
 
 function createFakeSocket() {
   const socket = new EventEmitter() as EventEmitter & {
@@ -58,7 +118,178 @@ const CODEX_TRANSCRIPT_ROWS = [
   { type: 'event_msg', payload: { type: 'task_complete', turn_id: 'turn-b' } },
 ];
 
+/**
+ * The same two turns as an agy transcript. agy's user rows already carry stable
+ * `agy-user-<step>` ids, and only the FIRST `USER_INPUT` is an edit anchor:
+ * replacing it starts the conversation over, which needs no fork or projection.
+ */
+const AGY_TRANSCRIPT_ROWS = [
+  {
+    type: 'USER_INPUT', step_index: 0, created_at: '2026-08-23T10:00:00.000Z',
+    content: '<USER_REQUEST>first</USER_REQUEST>',
+  },
+  {
+    type: 'PLANNER_RESPONSE', step_index: 1, created_at: '2026-08-23T10:00:01.000Z',
+    content: 'reply',
+  },
+  {
+    type: 'USER_INPUT', step_index: 2, created_at: '2026-08-23T10:00:02.000Z',
+    content: '<USER_REQUEST>second</USER_REQUEST>',
+  },
+  {
+    type: 'PLANNER_RESPONSE', step_index: 3, created_at: '2026-08-23T10:00:03.000Z',
+    content: 'second reply',
+  },
+];
+
 type RunCall = { provider: string; command: string; options: Record<string, unknown> };
+
+const NEW_AGY_PROVIDER_ID = 'forked-provider-1';
+const FORKED_TRANSCRIPT = '/tmp/agy-fork-child/transcript_full.jsonl';
+
+type AgyFrame = {
+  jsonrpc: string;
+  id?: number | string;
+  method?: string;
+  params?: Record<string, unknown>;
+  result?: unknown;
+  error?: { code: number; message: string };
+};
+
+/**
+ * A 1.5.30-shaped ACP stand-in for the two Phase 2 gateway arms.
+ *
+ * `forkAdvertised:false` models an older build (the version gate);
+ * `forkFails:true` models a provider that advertises fork but refuses the point
+ * (`-32602`). Both must leave the gateway with no replacement prompt.
+ */
+function createAgyFakeAgent(options: {
+  forkAdvertised: boolean;
+  forkFails?: boolean;
+  /** Reads the client state at the instant the fork request lands. */
+  onFork?: () => void;
+}): {
+  written: AgyFrame[];
+  transport: {
+    pid: number;
+    write(frame: string): void;
+    onMessage(handler: (line: string) => void): void;
+    onExit(handler: (reason: string) => void): void;
+    isAlive(): boolean;
+    terminate(): Promise<void>;
+  };
+} {
+  const written: AgyFrame[] = [];
+  let messageHandler: ((line: string) => void) | null = null;
+  let alive = true;
+  const emit = (frame: AgyFrame): void => {
+    queueMicrotask(() => messageHandler?.(JSON.stringify(frame)));
+  };
+  const reply = (id: AgyFrame['id'], result: unknown): void => emit({ jsonrpc: '2.0', id, result });
+  const fail = (id: AgyFrame['id'], code: number, message: string): void =>
+    emit({ jsonrpc: '2.0', id, error: { code, message } });
+
+  const sessionCapabilities = options.forkAdvertised
+    ? { resume: {}, close: {}, load: {}, list: {}, fork: {} }
+    : { resume: {}, close: {}, load: {}, list: {} };
+
+  return {
+    written,
+    transport: {
+      pid: 616_001,
+      write(raw: string): void {
+        const frame = JSON.parse(raw) as AgyFrame;
+        written.push(frame);
+        switch (frame.method) {
+          case 'initialize':
+            reply(frame.id, {
+              protocolVersion: 1,
+              agentInfo: { name: 'Antigravity ACP Server', version: '1.5.30' },
+              agentCapabilities: { sessionCapabilities },
+            });
+            return;
+          case 'authenticate':
+            reply(frame.id, {});
+            return;
+          case 'session/fork':
+            options.onFork?.();
+            if (options.forkFails) {
+              fail(frame.id, -32602, 'Failed to fork session: invalid_argument: conversation has no step to fork at');
+              return;
+            }
+            reply(frame.id, {
+              sessionId: NEW_AGY_PROVIDER_ID,
+              models: { currentModelId: 'v4.1flash', availableModels: [] },
+              modes: { currentModeId: 'default', availableModes: [] },
+              configOptions: [],
+            });
+            return;
+          case 'session/close':
+            reply(frame.id, {});
+            return;
+          default:
+            fail(frame.id, -32601, `Method not found: ${String(frame.method)}`);
+        }
+      },
+      onMessage(handler: (line: string) => void): void {
+        messageHandler = handler;
+      },
+      onExit(): void {},
+      isAlive(): boolean {
+        return alive;
+      },
+      async terminate(): Promise<void> {
+        alive = false;
+      },
+    },
+  };
+}
+
+/** An agy provider whose fork runs against the in-test ACP stand-in. */
+async function agyProviderWithFake(
+  agent: ReturnType<typeof createAgyFakeAgent>,
+): Promise<AgySessionsProviderLike> {
+  const { AgyAcpConnection, createAgyEditForkService, AgySessionsProvider } = await loadAgyModules();
+  const editFork = createAgyEditForkService({
+    createConnection: () => new AgyAcpConnection({
+      createTransport: () => agent.transport,
+    }),
+    resolveProfileLaunch: () => ({
+      serviceProfileId: 'test-profile',
+      authMethod: 'gateway' as const,
+      gateway: true,
+      environment: {},
+    }),
+    resolveTranscriptPath: () => FORKED_TRANSCRIPT,
+  });
+  return new AgySessionsProvider({ editFork });
+}
+
+/**
+ * Routes the gateway's edit lookup/rewind through `provider` for one test.
+ *
+ * `sessionsService` resolves the provider through the process-wide registry, and
+ * that provider's fork service would launch a real `agy`. The preparation is
+ * driven through this service seam (the same place the existing Codex tests
+ * substitute the rewind), so the gateway's own behaviour stays real while the
+ * provider's fork runs against the fake.
+ */
+async function withAgyProvider<T>(
+  provider: AgySessionsProviderLike,
+  run: () => Promise<T>,
+): Promise<T> {
+  const realResolve = sessionsService.resolveEditAnchor;
+  const realRewind = sessionsService.rewindSessionForEdit;
+  sessionsService.resolveEditAnchor = (sessionId, anchorId) => provider.resolveEditAnchor(sessionId, anchorId);
+  sessionsService.rewindSessionForEdit = (sessionId, keepThroughId) =>
+    provider.rewindSession(sessionId, keepThroughId);
+  try {
+    return await run();
+  } finally {
+    sessionsService.resolveEditAnchor = realResolve;
+    sessionsService.rewindSessionForEdit = realRewind;
+  }
+}
 
 /**
  * The host-manager seam the resident rebuild goes through, plus the ordering
@@ -548,4 +779,230 @@ test('a resident rebuild whose replacement will not start ends the run and repor
 
     assert.deepEqual(sessionsDb.getSessionById(SESSION_ID), before);
   }, TRANSCRIPT_ROWS, { resident: true, failRun: new Error('the CLI would not come back up') });
+});
+
+test('agy: editing the first prompt restarts the conversation and detaches the old one', async () => {
+  await withGateway('agy', async ({ socket, runs, events, sendFrame }) => {
+    await sendFrame({
+      type: 'chat.edit-send',
+      sessionId: SESSION_ID,
+      anchorId: 'agy-user-0',
+      content: 'a better first prompt',
+    });
+
+    // The replacement really ran, as an ordinary run: the provider replaced its
+    // own binding, so no resume anchor is handed to a runtime that never reads
+    // it (the next agy run opens a fresh `session/new`).
+    assert.equal(runs.length, 1, 'the replacement run must start');
+    assert.equal(events.includes('run'), true);
+    assert.equal(runs[0].command, 'a better first prompt');
+    assert.equal(runs[0].options.resumeAnchorId, undefined);
+    assert.equal(runs[0].options.resumeFromScratch, undefined);
+
+    // Clients are told to drop the superseded turns.
+    const truncation = socket.frames.find((frame) => frame.kind === 'history_truncated');
+    assert.ok(truncation, 'a history_truncated frame is emitted');
+    assert.equal(truncation?.anchorId, 'agy-user-0');
+
+    // The old conversation is retired and the session detached, in one step:
+    // the next run has no binding to resume, and the indexer will not hand the
+    // edited-away transcript back as a sidebar session.
+    const after = sessionsDb.getSessionById(SESSION_ID);
+    assert.equal(after?.provider_session_id, null);
+    assert.equal(after?.jsonl_path, null);
+    assert.equal(
+      sessionsDb.isProviderSessionSuperseded(SESSION_ID, 'agy'),
+      true,
+      'the old provider conversation is recorded as superseded',
+    );
+  }, AGY_TRANSCRIPT_ROWS);
+});
+
+test('agy: editing a later prompt truncates, forks once, and runs on the new provider id', async () => {
+  let socketRef: ReturnType<typeof createFakeSocket> | null = null;
+  let truncatedBeforeFork = false;
+  const agent = createAgyFakeAgent({
+    forkAdvertised: true,
+    onFork: () => {
+      // The clients must be told to drop the superseded turns BEFORE the slow
+      // fork process starts — the same ordering the Codex/codebuddy paths pin.
+      // Captured here, at the fork request itself, rather than inferred later.
+      truncatedBeforeFork = socketRef?.frames.some((frame) => frame.kind === 'history_truncated') ?? false;
+    },
+  });
+
+  await withGateway('agy', async ({ socket, runs, events, sendFrame }) => {
+    socketRef = socket;
+    const provider = await agyProviderWithFake(agent);
+    await withAgyProvider(provider, async () => {
+      await sendFrame({
+        type: 'chat.edit-send',
+        sessionId: SESSION_ID,
+        anchorId: 'agy-user-2',
+        content: 'a better second prompt',
+      });
+    });
+
+    assert.equal(truncatedBeforeFork, true, 'history_truncated is sent before the fork');
+    assert.equal(
+      socket.frames.some((frame) => frame.kind === 'history_truncated'),
+      true,
+      'the superseded turns are dropped',
+    );
+    assert.equal(
+      agent.written.filter((frame) => frame.method === 'session/fork').length,
+      1,
+      'exactly one fork',
+    );
+
+    // The replacement prompt ran, and it ran against the branch: `runtime.run`
+    // is called only after `beforeRun` (the fork/binding move) resolved.
+    assert.equal(runs.length, 1);
+    assert.equal(events.includes('run'), true);
+    assert.equal(runs[0].command, 'a better second prompt');
+    assert.equal(runs[0].options.resumeAnchorId, undefined);
+    assert.equal(runs[0].options.resumeFromScratch, undefined);
+    const after = sessionsDb.getSessionById(SESSION_ID);
+    assert.equal(after?.provider_session_id, NEW_AGY_PROVIDER_ID);
+    assert.equal(after?.jsonl_path, FORKED_TRANSCRIPT);
+    assert.equal(sessionsDb.isProviderSessionSuperseded(SESSION_ID, 'agy'), true);
+  }, AGY_TRANSCRIPT_ROWS);
+});
+
+test('agy: a failed fork sends no replacement prompt and keeps the old binding', async () => {
+  const agent = createAgyFakeAgent({ forkAdvertised: true, forkFails: true });
+
+  await withGateway('agy', async ({ socket, runs, events, sendFrame }) => {
+    const before = sessionsDb.getSessionById(SESSION_ID);
+    const provider = await agyProviderWithFake(agent);
+    await withAgyProvider(provider, async () => {
+      await sendFrame({
+        type: 'chat.edit-send',
+        sessionId: SESSION_ID,
+        anchorId: 'agy-user-2',
+        content: 'a better second prompt',
+      });
+    });
+
+    // The run was admitted and told the clients to truncate, but the provider
+    // was never asked to continue a conversation whose fork failed.
+    assert.equal(runs.length, 0, 'no replacement prompt may run');
+    assert.equal(events.includes('run'), false);
+    assert.equal(
+      socket.frames.filter((frame) => frame.code === 'EDIT_REWIND_FAILED').length,
+      1,
+      'the failure is reported once',
+    );
+    assert.equal(
+      socket.frames.some((frame) => frame.kind === 'history_truncated'),
+      true,
+      'the truncation was announced (and is repaired by the terminal re-read)',
+    );
+    // The negative control's other half: a failed fork touches nothing.
+    assert.deepEqual(sessionsDb.getSessionById(SESSION_ID), before);
+    assert.equal(sessionsDb.isProviderSessionSuperseded(SESSION_ID, 'agy'), false);
+    assert.equal(agent.written.filter((frame) => frame.method === 'session/fork').length, 1);
+  }, AGY_TRANSCRIPT_ROWS);
+});
+
+test('agy: repeating the same edit-send does not fork a second time', async () => {
+  const agent = createAgyFakeAgent({ forkAdvertised: true });
+
+  await withGateway('agy', async ({ socket, runs, sendFrame }) => {
+    const provider = await agyProviderWithFake(agent);
+    await withAgyProvider(provider, async () => {
+      await sendFrame({
+        type: 'chat.edit-send',
+        sessionId: SESSION_ID,
+        anchorId: 'agy-user-2',
+        content: 'a better second prompt',
+      });
+      assert.equal(
+        agent.written.filter((frame) => frame.method === 'session/fork').length,
+        1,
+        'the first edit forks once',
+      );
+
+      // The edited-away turn is not in the projected transcript any more, so a
+      // repeat is refused as a missing anchor instead of forking again.
+      const framesBeforeRepeat = socket.frames.length;
+      await sendFrame({
+        type: 'chat.edit-send',
+        sessionId: SESSION_ID,
+        anchorId: 'agy-user-2',
+        content: 'the same edit again',
+      });
+      assert.equal(socket.frames.at(-1)?.code, 'ANCHOR_NOT_FOUND');
+      assert.equal(
+        socket.frames.slice(framesBeforeRepeat).some((frame) => frame.kind === 'history_truncated'),
+        false,
+        'a refused repeat announces no truncation',
+      );
+    });
+
+    assert.equal(runs.length, 1, 'only the first edit ran');
+    assert.equal(
+      agent.written.filter((frame) => frame.method === 'session/fork').length,
+      1,
+      'no second fork',
+    );
+  }, AGY_TRANSCRIPT_ROWS);
+});
+
+test('agy: a build without the fork capability refuses before any run', async () => {
+  const agent = createAgyFakeAgent({ forkAdvertised: false });
+
+  await withGateway('agy', async ({ socket, runs, events, sendFrame }) => {
+    const before = sessionsDb.getSessionById(SESSION_ID);
+    const provider = await agyProviderWithFake(agent);
+    await withAgyProvider(provider, async () => {
+      await sendFrame({
+        type: 'chat.edit-send',
+        sessionId: SESSION_ID,
+        anchorId: 'agy-user-2',
+        content: 'a better second prompt',
+      });
+    });
+
+    assert.equal(runs.length, 0, 'no replacement run may start');
+    assert.equal(events.includes('run'), false);
+    assert.equal(socket.frames.at(-1)?.code, 'EDIT_NOT_SUPPORTED');
+    assert.equal(
+      socket.frames.some((frame) => frame.kind === 'history_truncated'),
+      false,
+      'nothing may announce a truncation that did not happen',
+    );
+    assert.equal(
+      agent.written.filter((frame) => frame.method === 'session/fork').length,
+      0,
+      'the version gate must not attempt a fork',
+    );
+    assert.deepEqual(sessionsDb.getSessionById(SESSION_ID), before);
+  }, AGY_TRANSCRIPT_ROWS);
+});
+
+test('dsh refuses an edit and leaves the old transcript in place', async () => {
+  for (const provider of ['dsh']) {
+    await withGateway(provider, async ({ socket, runs, events, sendFrame }) => {
+      await sendFrame({
+        type: 'chat.edit-send',
+        sessionId: SESSION_ID,
+        anchorId: 'e-u2',
+        content: 'replacement',
+      });
+
+      assert.equal(runs.length, 0, `${provider}: the replacement run must not start`);
+      assert.equal(events.includes('run'), false, `${provider}: the runtime was never asked to run`);
+      assert.equal(
+        socket.frames.at(-1)?.code,
+        'EDIT_NOT_SUPPORTED',
+        `${provider}: the refusal is visible, not a silent append`,
+      );
+      assert.equal(
+        socket.frames.some((frame) => frame.kind === 'history_truncated'),
+        false,
+        `${provider}: nothing may announce a truncation that did not happen`,
+      );
+    });
+  }
 });

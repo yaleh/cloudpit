@@ -43,8 +43,18 @@ const row = (id: string, timestamp: number, overrides: Partial<ChatMessage> = {}
 const thinkingRow = (id: string, timestamp: number): ChatMessage =>
   row(id, timestamp, { isThinking: true });
 
+/**
+ * A settled tool call: its result is present, so the header derives the run as
+ * no longer in flight and freezes the elapsed span at the members' own span.
+ * A tool row without a result is, by the same rule the tool row itself renders
+ * by, still running — and the header's elapsed then follows the clock.
+ */
 const toolRow = (id: string, timestamp: number, toolName: string): ChatMessage =>
-  row(id, timestamp, { isToolUse: true, toolName });
+  row(id, timestamp, {
+    isToolUse: true,
+    toolName,
+    toolResult: { content: '', isError: false },
+  });
 
 const subagentRow = (id: string, timestamp: number): ChatMessage =>
   row(id, timestamp, {
@@ -56,6 +66,7 @@ const segmentOf = (messages: ChatMessage[]): WorkSegment => ({
   _isWorkSegment: true,
   key: messages[0]?.id ?? null,
   messages,
+  preview: '',
 });
 
 /** Renders a member's id into the DOM so a mounted row can be collected by query. */

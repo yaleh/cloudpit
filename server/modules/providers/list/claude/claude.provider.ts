@@ -28,13 +28,56 @@ import type {
   IProviderModels,
   IProviderRuntime,
   IProviderSessionRename,
+  IProviderSessionAddress,
   IProviderSessionSynchronizer,
   IProviderShell,
   IProviderSkills,
   IProviderSessions,
   IProviderTokenUsage,
 } from '@/shared/interfaces.js';
-import type { BackgroundWorkTrigger, LLMProvider } from '@/shared/types.js';
+import type { BackgroundWorkTrigger, LLMProvider, SessionAddress, SessionAddressContext } from '@/shared/types.js';
+
+/**
+ * Claude's address: the name its live process registered in the CLI's own
+ * registry (`peerName`), valid exactly while that process is running.
+ *
+ * A pure strategy with no state of its own — the peer name and the host
+ * liveness are facts the session-host listing already holds. No fallback to the
+ * provider session id: that id resumes a transcript, and resuming is not a send
+ * channel, so publishing it would be the "copied address no verb accepts" the
+ * unified contract exists to stop.
+ */
+export function createClaudeSessionAddressStrategy(): IProviderSessionAddress {
+  return {
+    resolve(context: SessionAddressContext): SessionAddress {
+      if (!context.hostLive) {
+        return {
+          value: null,
+          available: false,
+          reason: 'host-not-running',
+          kind: 'process-peer-name',
+          lifetime: 'process',
+        };
+      }
+      if (!context.peerName) {
+        return {
+          value: null,
+          available: false,
+          reason: 'process-peer-name-missing',
+          kind: 'process-peer-name',
+          lifetime: 'process',
+        };
+      }
+      return {
+        value: context.peerName,
+        available: true,
+        reason: null,
+        kind: 'process-peer-name',
+        lifetime: 'process',
+      };
+    },
+  };
+}
 
 /**
  * The background-work notification, viewed with the argument shape its module
@@ -85,6 +128,11 @@ export class ClaudeProvider extends AbstractProvider {
   readonly tokenUsage: IProviderTokenUsage = new ClaudeTokenUsageProvider();
   readonly fork: IProviderFork = new ClaudeForkProvider();
   readonly rename: IProviderSessionRename = new ClaudeRenameProvider();
+  /**
+   * The address facet. Claude's channel is the live process's registered peer
+   * name, so the strategy reads only the facts the host listing holds.
+   */
+  readonly sessionAddress: IProviderSessionAddress = createClaudeSessionAddressStrategy();
   /**
    * Process ownership: the per-run host, and the resident one.
    *

@@ -17,7 +17,7 @@ import type { Project, SidebarProjectListProps } from '@/shared/types';
  * projectToggleExpansion.test.tsx. The stub keeps the real row testid so the readings
  * are the same DOM query a live audit uses.
  */
-vi.mock('@/modules/sidebar/SidebarProjectItem', () => ({
+vi.mock('@/modules/sidebar/projects/SidebarProjectItem', () => ({
   default: ({ project }: { project: Project }) =>
     React.createElement('div', {
       'data-testid': 'sidebar-project-row',
@@ -26,7 +26,7 @@ vi.mock('@/modules/sidebar/SidebarProjectItem', () => ({
 }));
 
 const { default: SidebarProjectList, PROJECT_LIST_RENDER_BUDGET } =
-  await import('@/modules/sidebar/SidebarProjectList');
+  await import('@/modules/sidebar/projects/SidebarProjectList');
 
 const makeProject = (index: number): Project => ({
   projectId: `project-${index}`,

@@ -286,7 +286,7 @@ test('the indexer does not hand back a thread a session was edited off', { concu
 
 test('deleting an edited session removes every transcript it lived in', { concurrency: false }, async () => {
   await withIndexedSession(THREE_TURNS, async ({ sessionId, homeDir, workspacePath }) => {
-    const { sessionsService } = await import('@/modules/providers/services/sessions.service.js');
+    const { sessionsService } = await import('@/modules/providers/services/sessions/sessions.service.js');
     const preEditPath = sessionsDb.getSessionById(sessionId)?.jsonl_path as string;
     const forkPath = path.join(homeDir, '.codex', 'sessions', '2026', '07', '08', 'rollout-thread-2.jsonl');
     await mkdir(path.dirname(forkPath), { recursive: true });

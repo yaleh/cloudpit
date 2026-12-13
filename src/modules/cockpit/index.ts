@@ -123,15 +123,15 @@ export { default as CockpitCardDetails } from '@/modules/cockpit/cards/CockpitCa
 export { default as CockpitBriefView } from '@/modules/cockpit/cards/CockpitBriefView';
 export { CockpitBriefBlockView } from '@/modules/cockpit/cards/cockpitBriefBlocks';
 export type { CockpitBriefBlockContext } from '@/modules/cockpit/cards/cockpitBriefBlocks';
-export type { CockpitBriefState } from '@/modules/cockpit/contract/cockpitCardController';
+export type { CockpitBriefState } from '@/modules/cockpit/derive/cockpitCardController';
 export {
   cockpitCardDescriptor,
   DEFAULT_COCKPIT_CARD_DESCRIPTOR,
-} from '@/modules/cockpit/contract/cockpitCardDescriptors';
+} from '@/modules/cockpit/derive/cockpitCardDescriptors';
 export type {
   CockpitCardDescriptor,
   CockpitCardVizKind,
-} from '@/modules/cockpit/contract/cockpitCardDescriptors';
+} from '@/modules/cockpit/derive/cockpitCardDescriptors';
 export {
   CARD_DISMISSED_NOTICE,
   cockpitCardsReading,
@@ -141,7 +141,7 @@ export {
   dismissTargetOf,
   isIrreversibleOption,
   shownOptionOf,
-} from '@/modules/cockpit/contract/cockpitCardController';
+} from '@/modules/cockpit/derive/cockpitCardController';
 export type {
   CockpitCardConfirmOutcome,
   CockpitCardConfirmRequest,
@@ -156,7 +156,7 @@ export type {
   CockpitCardReading,
   CockpitCardShown,
   CockpitCardTypeFilter,
-} from '@/modules/cockpit/contract/cockpitCardController';
+} from '@/modules/cockpit/derive/cockpitCardController';
 export { useCockpitCards } from '@/modules/cockpit/hooks/useCockpitCards';
 export type {
   CockpitCardsBinding,
@@ -175,7 +175,7 @@ export {
   COCKPIT_COLUMN_MIN_WIDTH,
   COCKPIT_COLUMN_OVERLAY_MIN_WIDTH,
   COCKPIT_COLUMN_STORAGE_KEY,
-} from '@/modules/cockpit/contract/cockpitColumnController';
+} from '@/modules/cockpit/derive/cockpitColumnController';
 export type {
   CockpitColumnController,
   CockpitColumnControllerDeps,
@@ -183,7 +183,7 @@ export type {
   CockpitColumnLayout,
   CockpitColumnSnapshot,
   CockpitColumnStorage,
-} from '@/modules/cockpit/contract/cockpitColumnController';
+} from '@/modules/cockpit/derive/cockpitColumnController';
 export {
   CockpitColumnContext,
   useCockpitColumn,

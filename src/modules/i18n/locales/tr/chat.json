@@ -18,7 +18,10 @@
     "claude": "Claude",
     "cursor": "Cursor",
     "codex": "Codex",
-    "debug": "Debug Agent"
+    "debug": "Debug Agent",
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy",
+    "dsh": "DeepSeek"
   },
   "tools": {
     "settings": "Araç Ayarları",
@@ -85,7 +88,9 @@
       "auto": "Auto Mode",
       "acceptEdits": "Düzenlemeleri Kabul Et",
       "bypassPermissions": "İzinleri Atla",
-      "plan": "Plan Modu"
+      "plan": "Plan Modu",
+      "dontAsk": "Sorma",
+      "fullAccess": "Tam erişim"
     },
     "descriptions": {
       "default": "Sadece güvenilir komutlar (ls, cat, grep, git status, vb.) otomatik çalışır. Diğer komutlar atlanır. Çalışma alanına yazabilir.",
@@ -95,6 +100,20 @@
       "plan": "Planlama modu — hiçbir komut çalıştırılmaz"
     },
     "technicalDetails": "Teknik ayrıntılar"
+  },
+  "agy": {
+    "modes": {
+      "default": "Varsayılan Mod",
+      "acceptEdits": "Düzenlemeleri Kabul Et",
+      "bypassPermissions": "İzinleri Atla",
+      "plan": "Plan Modu"
+    },
+    "descriptions": {
+      "default": "Hiçbir şey otomatik çalışmaz: her araç çağrısı sorar. Bağlı bir sayfa yoksa istek reddedilir.",
+      "acceptEdits": "Yalnızca dosya düzenlemeleri otomatik onaylanır; kabuk komutları yine sorar.",
+      "bypassPermissions": "Kabuk komutları dahil tüm araçlar sormadan çalışır — hiçbir sayfa izlemese bile.",
+      "plan": "Planlama modu - hiçbir komut çalıştırılmaz"
+    }
   },
   "voice": {
     "realtime": {
@@ -208,12 +227,7 @@
       "cursorEditor": "AI Kod Editörü",
       "google": "Google tarafından"
     },
-    "readyPrompt": {
-      "claude": "Claude'u {{model}} ile kullanmaya hazır. Mesajını aşağıya yazmaya başla.",
-      "cursor": "Cursor'ı {{model}} ile kullanmaya hazır. Mesajını aşağıya yazmaya başla.",
-      "codex": "Codex'i {{model}} ile kullanmaya hazır. Mesajını aşağıya yazmaya başla.",
-      "default": "Başlamak için yukarıdan bir sağlayıcı seç"
-    },
+    "readyPrompt": "{{model}} ile {{provider}} kullanıma hazır. Mesajınızı aşağıya yazmaya başlayın.",
     "pressToSearch": "Oturumlarda, dosyalarda ve commit'lerde arama yapmak için <kbd>{{shortcut}}</kbd> tuşlarına bas"
   },
   "session": {
@@ -227,13 +241,13 @@
     },
     "messages": {
       "showingOf": "{{total}} mesajdan {{shown}} tanesi gösteriliyor",
-      "scrollToLoad": "Daha fazlasını yüklemek için yukarı kaydır",
-      "showingLast": "Son {{count}} mesaj gösteriliyor ({{total}} toplam)",
       "loadEarlier": "Önceki mesajları yükle",
       "loadAll": "Tüm mesajları yükle",
       "loadingAll": "Tüm mesajlar yükleniyor...",
       "allLoaded": "Tüm mesajlar yüklendi",
-      "perfWarning": "Tüm mesajlar yüklendi — kaydırma yavaşlayabilir. Performansı geri getirmek için \"En alta git\"e tıkla."
+      "perfWarning": "Tüm mesajlar yüklendi — kaydırma yavaşlayabilir. Performansı geri getirmek için \"En alta git\"e tıkla.",
+      "showEarlier": "Önceki mesajları göster",
+      "showAll": "Tüm mesajları göster"
     }
   },
   "shell": {
@@ -330,14 +344,27 @@
     "voiceUnrecognized": "Tanınmadı — konuşmanızın bu bölümü yazıya dökülmedi.",
     "voiceSegmentRetrying": "Bağlantı kesildi — bu bölüm yeniden gönderiliyor.",
     "voiceSegmentLostUpstream": "Bu bölüm modele hiç ulaşmadı — lütfen tekrar söyleyin.",
-    "voiceSegmentLostConnection": "Ses bağlantısı kapandı — bu bölüm gönderilmedi."
+    "voiceSegmentLostConnection": "Ses bağlantısı kapandı — bu bölüm gönderilmedi.",
+    "sendFailed": "Gönderim başarısız",
+    "retrySend": "Yeniden dene"
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "Hizmet profili değiştirilsin mi?",
+      "description": "Bu model «{{profile}}» profili altında çalışıyor. Değiştirmek mevcut Antigravity sürecini kapatır ve aynı sohbeti bu profilde yeniden yükler; geçmiş korunur.",
+      "confirm": "Profili değiştir",
+      "cancel": "İptal",
+      "busy": "Geçerli tur hâlâ çalışıyor — bitince profili değiştirin."
+    },
     "editing": {
       "title": "Önceki bir mesaj değiştiriliyor",
       "filesNotReverted": "zaten değiştirilen dosyalar geri alınmaz",
       "cancel": "İptal"
-    }
+    },
+    "modelSelectionPending": "Model seçimi uygulanıyor…",
+    "modelSelectionFailed": "Model değişikliği uygulanmadığı için mesaj gönderilmedi.",
+    "modelFallbackNotice": "İstenen model \"{{requested}}\" bu oturumda kullanılamıyor; \"{{resolved}}\" kullanılıyor.",
+    "dismissNotice": "Bildirimi kapat"
   },
   "export": {
     "trigger": "Sohbeti dışa aktar",
@@ -406,7 +433,20 @@
       "copyAddress": "Adresi kopyala",
       "copied": "Kopyalandı",
       "address": "Adres",
-      "activeCount": "{{count}} etkin"
+      "activeCount": "{{count}} etkin",
+      "addressLoading": "Loading address…",
+      "addressCopied": "Address copied",
+      "addressUnavailable": "Address unavailable",
+      "addressCopyFailed": "Couldn't copy address",
+      "addressReason": {
+        "hostNotRunning": "No live process is running for this session.",
+        "noProviderSession": "The provider has not named this conversation yet.",
+        "processPeerNameMissing": "The live process has not registered an address.",
+        "conversationNotFound": "The provider no longer owns this conversation.",
+        "threadNotHosted": "No hosted thread answers to this address.",
+        "threadNotDeliverable": "The hosted thread cannot accept a queued turn right now.",
+        "providerHasNoAddress": "This provider publishes no session address."
+      }
     },
     "divider": {
       "cron": "⏰ Zamanlanmış görev · {{time}}",
@@ -417,6 +457,17 @@
     "stopResident": "Bu yanıtı durdur (süreç ve zamanlanmış görevler devam eder)",
     "backgroundTasks": {
       "count": "{{n}} görev"
+    },
+    "diagnostics": {
+      "title": "Diagnostic identifiers",
+      "appSessionId": "App session ID",
+      "providerSessionId": "Provider session ID",
+      "addressValue": "Address value",
+      "addressKind": "Address kind",
+      "addressLifetime": "Address lifetime",
+      "hostId": "Host ID",
+      "pid": "Host PID",
+      "unavailable": "Unavailable"
     }
   },
   "workspaceMenu": {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Restart the claudecodeui server once NO Cloudpit session is running a turn.
+# Restart the Cloudpit server once NO Cloudpit session is running a turn.
 #
 # Why this script exists: restarting the server unit kills every claude process under it, so doing
 # it while another session is mid-turn loses that turn. It runs as a systemd USER transient unit
@@ -31,7 +31,7 @@
 # Test / isolation seams (defaults are the production host):
 #   QUAY_REPO                     checkout to restart (default: this script's parent)
 #   QUAY_NODE                     node binary (default: node on PATH)
-#   QUAY_SERVER_UNIT              unit base name, without .service (default: claudecodeui-server)
+#   QUAY_SERVER_UNIT              unit base name, without .service (default: cloudpit-server)
 #   QUAY_RESTART_PORT             port the registry API answers on (default: 3001)
 #   QUAY_RUNNING_API              full registry URL (default: http://127.0.0.1:$PORT/api/providers/sessions/running)
 #   QUAY_AUTH_DB                  auth sqlite db holding the jwt_secret
@@ -48,7 +48,7 @@ PORT="${QUAY_RESTART_PORT:-3001}"
 AUTH_DB="${QUAY_AUTH_DB:-$HOME/.cloudcli/auth.db}"
 LOG="${QUAY_RESTART_WHEN_IDLE_LOG:-$HOME/.local/state/cloudcli-deferred-restart/restart.log}"
 RESULT="${QUAY_RESTART_WHEN_IDLE_RESULT:-$HOME/.local/state/cloudcli-deferred-restart/result.json}"
-UNIT="${QUAY_SERVER_UNIT:-claudecodeui-server}.service"
+UNIT="${QUAY_SERVER_UNIT:-cloudpit-server}.service"
 BUILD_INFO_ROOT="${QUAY_BUILD_INFO_ROOT:-$REPO}"
 API="${QUAY_RUNNING_API:-http://127.0.0.1:$PORT/api/providers/sessions/running}"
 

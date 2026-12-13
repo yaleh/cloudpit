@@ -8,12 +8,13 @@
 import { RefreshCw } from 'lucide-react';
 import { ARCHITECTURE_DETAIL_TIERS, ARCHITECTURE_SCOPE_MIN } from '@/modules/architecture/dom/readout/detailRanking';
 import { ARCHITECTURE_ELEMENT_KINDS, hiddenTotal, resetFilter, showAllFilter } from '@/modules/architecture/dom/readout/elementRelationFilter';
+import { formatHiddenKindParts, formatHiddenRelationParts } from '@/modules/architecture/dom/readout/emptyStateCause';
 
 import { diffHighlightCounts } from '@/modules/architecture/render/architecturePanelShared';
 import { formatRefreshElapsed } from '@/modules/architecture/render/viewport';
 import { formatAbsoluteTime, formatRelativeTime } from '@/shared/utils';
 import type { ArchitecturePanelActions } from '@/modules/architecture/render/useArchitecturePanelActions';
-import type { ArchitecturePanelScope } from '@/modules/architecture/render/ArchitecturePanel';
+import type { ArchitecturePanelScope } from '@/modules/architecture/render/architecturePanelModel';
 
 /** The ready arm of the panel model: every field these fragments read. */
 type ReadyScope = Extract<ArchitecturePanelScope, { branch: 'ready' }> & ArchitecturePanelActions;
@@ -112,17 +113,17 @@ const budgetLimitedLabel = t('architecture.readout.budgetLimitedAria', {
 // a separate part, because it is a subset of the number beside it, not a
 // second removal.
 const hiddenMentionedByKind = hiddenReading.mentionedByKind ?? {};
-const hiddenKindParts = Object.entries(hiddenReading.byKind)
-  .filter(([, count]) => (count ?? 0) > 0)
-  .map(([kind, count]) => {
-    const label = `${String(count)} ${kindLabel(kind as (typeof ARCHITECTURE_ELEMENT_KINDS)[number])}`;
-    const mentioned = hiddenMentionedByKind[kind as (typeof ARCHITECTURE_ELEMENT_KINDS)[number]] ?? 0;
-    if (mentioned <= 0) return label;
-    return `${label} (${t('architecture.filter.mentionedInKind', {
-      defaultValue: '{{count}} mentioned in this session',
-      count: mentioned,
-    })})`;
-  });
+// The kind/relation formatters are SHARED with the empty state
+// (`dom/readout/emptyStateCause.ts`), so the collapsed reading and the blank
+// canvas can never print a differently-worded hidden count. The labels are the
+// panel's localized ones; the formatter itself owns the parenthetical rule.
+const hiddenKindParts = formatHiddenKindParts(hiddenReading, {
+  kindLabel,
+  mentionedInKind: (count) => t('architecture.filter.mentionedInKind', {
+    defaultValue: '{{count}} mentioned in this session',
+    count,
+  }),
+});
 const hiddenMentionedKinds = ARCHITECTURE_ELEMENT_KINDS.filter(
   (kind) => (hiddenMentionedByKind[kind] ?? 0) > 0,
 );
@@ -133,13 +134,14 @@ const hiddenMentionedTotal = hiddenMentionedKinds.reduce(
   (total, kind) => total + (hiddenMentionedByKind[kind] ?? 0),
   0,
 );
-const hiddenRelationParts = Object.entries(hiddenReading.byRelation)
-  .filter(([, count]) => count > 0)
-  .map(([type, count]) => t('architecture.filter.relationPart', {
+const hiddenRelationParts = formatHiddenRelationParts(hiddenReading, {
+  relationTypeLabel,
+  relationPart: (count, label) => t('architecture.filter.relationPart', {
     defaultValue: '{{count}} {{kind}} relations',
     count,
-    kind: relationTypeLabel(type),
-  }));
+    kind: label,
+  }),
+});
 const hiddenParts = [
   ...hiddenKindParts,
   ...hiddenRelationParts,
@@ -249,7 +251,7 @@ const sourceFooter = (
             count: unresolvedCount,
           })
         : t('architecture.source.unresolved', {
-            defaultValue: '{{count}} names mentioned in this session were not found in the analysis cache',
+            defaultValue: '{{count}} names mentioned in this session were not found in the analyzed source graph',
             count: unresolvedCount,
           })}
       <span aria-hidden="true">{unresolvedOpen ? ' ▾' : ' ▸'}</span>
@@ -286,7 +288,7 @@ const sourceFooter = (
           {compactToolbar && (
             <li data-architecture-unresolved-summary="true" className="pb-1 text-muted-foreground">
               {t('architecture.source.unresolved', {
-                defaultValue: '{{count}} names mentioned in this session were not found in the analysis cache',
+                defaultValue: '{{count}} names mentioned in this session were not found in the analyzed source graph',
                 count: unresolvedCount,
               })}
             </li>

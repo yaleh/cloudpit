@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import { ClaudeShellProvider } from '@/modules/providers/list/claude/claude-shell.provider.js';
+import { AgyShellProvider } from '@/modules/providers/list/agy/agy-shell.provider.js';
 import { CodexShellProvider } from '@/modules/providers/list/codex/codex-shell.provider.js';
 import { CursorShellProvider } from '@/modules/providers/list/cursor/cursor-shell.provider.js';
 import { OpenCodeShellProvider } from '@/modules/providers/list/opencode/opencode-shell.provider.js';
@@ -143,8 +144,25 @@ test('opencode: the pre-migration launch literals', () => {
   );
 });
 
+test('agy: launches the bare CLI and never resumes the resident conversation', () => {
+  const shell = new AgyShellProvider();
+  assert.equal(shell.displayName, 'Antigravity');
+
+  assert.equal(shell.launchCommand({ platform: 'linux' }), 'agy');
+  assert.equal(shell.launchCommand({ platform: 'win32' }), 'agy');
+  // A fresh launch may open with the caller's command, as OpenCode does.
+  assert.equal(shell.launchCommand({ initialCommand: 'agy run "hi"' }), 'agy run "hi"');
+  // agy is resident-only: the ACP process owns the conversation, so the Shell
+  // must not name it with `--conversation` and compete with the holder.
+  assert.equal(
+    shell.launchCommand({ resumeSessionId: 'agy-conv-1', initialCommand: 'ignored' }),
+    'agy',
+    'a resident agy Shell never resumes the conversation held by the ACP process',
+  );
+});
+
 test('the registry mounts a shell facet for every selectable provider', () => {
-  for (const provider of ['claude', 'codex', 'cursor', 'opencode'] as const) {
+  for (const provider of ['claude', 'codex', 'cursor', 'opencode', 'agy', 'codebuddy', 'dsh'] as const) {
     const shell = providerRegistry.resolveProvider(provider).shell;
     assert.ok(shell, `${provider} mounts no shell facet`);
     assert.ok(shell.displayName.length > 0, `${provider} has no display name`);

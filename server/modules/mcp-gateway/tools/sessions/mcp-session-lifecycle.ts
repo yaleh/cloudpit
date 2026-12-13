@@ -123,6 +123,7 @@ export type McpSessionCreateDeps = {
       projectPath: string,
       initialMessage: string,
       selection?: SessionLaunchSelection,
+      ownerUserId?: number | null,
     ): { sessionId: string; lifecycleMode?: HostMode };
     /**
      * Retired from the creation path: the mode is now written by `create` in
@@ -404,7 +405,7 @@ export async function buildSessionCreate(
   let model = typeof input.model === 'string' ? input.model.trim() : '';
   if (model && deps.models?.assertSelectableModel) {
     try {
-      model = await deps.models.assertSelectableModel(provider, model);
+      model = await deps.models.assertSelectableModel(provider, model, ctx.principal.userId);
     } catch (error) {
       // The catalog reader answers an HTTP-shaped `AppError`; this transport
       // speaks its own envelope, and an untranslated throw would reach the caller
@@ -458,6 +459,7 @@ export async function buildSessionCreate(
       // the same `createAppSession` the HTTP gateway uses.
       ...(input.lifecycleMode === undefined ? {} : { lifecycleMode: input.lifecycleMode }),
     },
+    ctx.principal.userId,
   );
 
   // Record the mode on the row right after creation, so it is readable even when

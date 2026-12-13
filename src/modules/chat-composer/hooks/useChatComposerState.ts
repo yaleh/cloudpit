@@ -15,21 +15,20 @@ import type { ChatAttachment, ChatMessage, MarkSessionIdle, MarkSessionProcessin
 import { grantClaudeToolPermission } from '@/modules/chat-session';
 import { createChatSession } from '@/modules/chat-session';
 import { writeDraftText, writeQueuedMessage } from '@/shared/api/chatDrafts';
-import { useAttachmentState, isImageAttachment, uploadAttachmentFiles } from '@/modules/chat-composer/hooks/useAttachmentState';
-import { useCommandMenuState } from '@/modules/chat-composer/hooks/useCommandMenuState';
-import { useDraftState } from '@/modules/chat-composer/hooks/useDraftState';
-import { useFileMentions } from '@/modules/chat-composer/hooks/useFileMentions';
+import { useAttachmentState, isImageAttachment, uploadAttachmentFiles, type AttachmentMode } from '@/modules/chat-composer/hooks/attachments';
+import { useCommandMenuState } from '@/modules/chat-composer/hooks/menus';
+import { useDraftState } from '@/modules/chat-composer/hooks/draft';
+import { useFileMentions } from '@/modules/chat-composer/hooks/attachments';
 import { useInputHistory } from '@/modules/chat-composer/hooks/useInputHistory';
 import { useSuggestionChips } from '@/modules/chat-composer/hooks/useSuggestionChips';
-import { useComposerDraftRewrite } from '@/modules/chat-composer/hooks/useComposerDraftRewrite';
+import { useComposerDraftRewrite } from '@/modules/chat-composer/hooks/draft';
 import {
   createFakeSubmitEvent,
   getNotificationSessionSummary,
   stripTrailingWhitespace,
 } from '@/modules/chat-composer/utils/composerSendHelpers';
-import { useSendDeliveryState } from '@/modules/chat-composer/hooks/useSendDeliveryState';
-import { useSendOnEnter } from '@/modules/chat-composer/hooks/useSendOnEnter';
-import { useTextareaInteractionState } from '@/modules/chat-composer/hooks/useTextareaInteractionState';
+import { useSendDeliveryState, useSendOnEnter } from '@/modules/chat-composer/hooks/send';
+import { useTextareaInteractionState } from '@/modules/chat-composer/hooks/draft';
 import { useVoiceInsertionState } from '@/modules/chat-support';
 import { findSessionHostState, findSessionOccupancy, useSessionHosts } from '@/shared/hooks/useSessionHosts';
 
@@ -50,6 +49,15 @@ type UseChatComposerStateArgs = {
   selectedSession: ProjectSession | null;
   currentSessionId: string | null;
   provider: LLMProvider;
+  /**
+   * Whether this provider's resident process takes a prompt while a turn is in
+   * flight. Defaults to true (the historical resident behaviour). When false,
+   * a busy send is queued by this client instead of handed to the process, so
+   * the text is retained and the message is never marked sent for a provider
+   * that would refuse it.
+   */
+  acceptsBusyInput?: boolean;
+  attachmentMode?: AttachmentMode;
   permissionMode: PermissionMode | string;
   cyclePermissionMode: () => void;
   resolvePermissionModeForProvider: (provider: LLMProvider, requestedMode: PermissionMode | string) => PermissionMode;
@@ -64,6 +72,23 @@ type UseChatComposerStateArgs = {
    * creation so a built-in model's `(provider)` variant survives the first turn.
    */
   currentProviderModelProviderId?: string | null;
+  /**
+   * True while a model write is in flight. The composer reports it, because a
+   * send issued now waits for that write rather than carrying the model the
+   * page rendered a moment ago.
+   */
+  modelSelectionPending?: boolean;
+  /**
+   * Waits for the latest model write and reports the committed selection.
+   *
+   * `null` result means nothing was pending. `ok: false` means the write failed:
+   * the send aborts and the draft stays in the box instead of going out with the
+   * previous model.
+   */
+  awaitPendingModelSelection?: () => Promise<
+    | { ok: true; result: { model: string; modelProviderId: string | null } | null }
+    | { ok: false; error: unknown }
+  >;
   currentProviderEffort: string;
   isLoading: boolean;
   /**
@@ -186,11 +211,15 @@ export function useChatComposerState({
   selectedSession,
   currentSessionId,
   provider,
+  acceptsBusyInput = true,
+  attachmentMode,
   permissionMode,
   cyclePermissionMode,
   resolvePermissionModeForProvider,
   currentProviderModel,
   currentProviderModelProviderId = null,
+  modelSelectionPending = false,
+  awaitPendingModelSelection,
   currentProviderEffort,
   isLoading,
   isDockTurnShown = false,
@@ -253,6 +282,35 @@ export function useChatComposerState({
    */
   const [editingAnchorId, setEditingAnchorId] = useState<string | null>(null);
 
+  /**
+   * The already-sent message whose text the composer is holding as a NEW
+   * message, or null.
+   *
+   * This is the fallback for a provider with no rewind verb (agy, dsh, cursor,
+   * opencode): the words come back, but the conversation is not touched. It is
+   * deliberately separate from `editingAnchorId` — that state is what puts
+   * `chat.edit-send` and an `anchorId` on the wire, and this path must never do
+   * either. The banner states the difference before the person sends.
+   */
+  const [editAsNewSource, setEditAsNewSource] = useState<{ content: string } | null>(null);
+
+  /**
+   * A send that did not go out, stated above the composer rather than silently
+   * discarded. Today's one cause is a model write the send had to wait for and
+   * that failed: sending anyway would use the model the page showed before the
+   * pick, which is the incident this gate exists to stop.
+   */
+  const [sendNotice, setSendNotice] = useState<'modelSelectionFailed' | null>(null);
+  const dismissSendNotice = useCallback(() => setSendNotice(null), []);
+  /**
+   * The store row a retry of a failed turn must reuse.
+   *
+   * Read once at the top of the send path and cleared there: the retry sends the
+   * same message under the same client id, so the transcript keeps one user row
+   * for it instead of minting a second.
+   */
+  const retryRowIdRef = useRef<string | null>(null);
+
   // The send path is defined at the bottom of this hook — it reads every
   // concern above — so the hooks that can fire a send (a custom command, a
   // dictation sent on commit) reach it through this ref and callback rather
@@ -280,7 +338,7 @@ export function useChatComposerState({
     isDragActive,
     openAttachmentPicker,
     handlePaste,
-  } = useAttachmentState();
+  } = useAttachmentState(attachmentMode);
 
   const { sendFailed, setSendFailed, beginDelivery, pendingDeliveryRef, undeliveredTurnRef } =
     useSendDeliveryState({ subscribe });
@@ -410,7 +468,15 @@ export function useChatComposerState({
   // send time for immediate sends and at queue time for queued ones, so a
   // queued message keeps the provider settings it was composed under even if
   // it is later dispatched outside this composer (app-level auto-send).
-  const buildSendOptions = useCallback((currentInput: string): QueuedSendOptions => {
+  const buildSendOptions = useCallback((
+    currentInput: string,
+    /**
+     * The selection a pending model write committed. When present it wins over
+     * the render-time props: the submit awaited the write precisely because the
+     * props still describe the model from before the pick.
+     */
+    committedSelection?: { model: string; modelProviderId: string | null } | null,
+  ): QueuedSendOptions => {
     const getToolsSettings = () => readUserPreference(
       PROVIDER_PERMISSION_PREFERENCE_KEYS[provider],
       {
@@ -423,8 +489,10 @@ export function useChatComposerState({
     const toolsSettings = getToolsSettings();
 
     return {
-      model: currentProviderModel,
-      modelProviderId: currentProviderModelProviderId,
+      model: committedSelection?.model ?? currentProviderModel,
+      modelProviderId: committedSelection
+        ? committedSelection.modelProviderId
+        : currentProviderModelProviderId,
       effort: currentProviderEffort,
       permissionMode: resolvePermissionModeForProvider(provider, permissionMode),
       toolsSettings,
@@ -487,6 +555,33 @@ export function useChatComposerState({
         return;
       }
 
+      // A model pick is a POST; the props this handler closed over still name
+      // the model from before it. Wait for the committed answer and send THAT,
+      // or abort when the write failed — sending the previous model is the
+      // 2026-12-09 incident (a send at 13:39:31 overtook the write at 13:39:32).
+      //
+      // A queued submission that pinned its options at compose time does not
+      // wait: its model is the one it was composed under, by construction.
+      setSendNotice(null);
+      let committedSelection: { model: string; modelProviderId: string | null } | null = null;
+      if (awaitPendingModelSelection && !queuedSubmission?.options) {
+        const pendingSelection = await awaitPendingModelSelection();
+        if (!pendingSelection.ok) {
+          // The draft stays exactly where it is; the notice says why.
+          setSendNotice('modelSelectionFailed');
+          return;
+        }
+        committedSelection = pendingSelection.result;
+      }
+      const effectiveModel = committedSelection?.model ?? currentProviderModel;
+      const effectiveModelProviderId = committedSelection
+        ? committedSelection.modelProviderId
+        : currentProviderModelProviderId;
+      // The row a retry of a failed turn reuses. Read once: the send path below
+      // must not let a later submit claim the same row.
+      const retryRowId = retryRowIdRef.current;
+      retryRowIdRef.current = null;
+
       // Whether this send is going to a process that is already running.
       //
       // Read before anything is uploaded, because it decides whether the message
@@ -495,6 +590,7 @@ export function useChatComposerState({
       // and says nothing about the process that is running now.
       const busySendToResidentProcess = Boolean(
         isLoading
+        && acceptsBusyInput
         && sessionKey
         && findSessionHostState(hostsSnapshot, sessionKey)?.lifecycleMode === 'resident',
       );
@@ -520,7 +616,7 @@ export function useChatComposerState({
           return;
         }
 
-        const queuedOptions = buildSendOptions(currentInput);
+        const queuedOptions = buildSendOptions(currentInput, committedSelection);
         const queuedSessionKey = sessionKey;
         let uploadedAttachments: unknown[] = [];
         try {
@@ -652,6 +748,13 @@ export function useChatComposerState({
       // via the session gateway. There is no client-visible session-id
       // handoff later — this id stays valid for the conversation's lifetime.
       let targetSessionId = selectedSession?.id || currentSessionId || null;
+      // The selection a brand-new session was actually minted with, after the
+      // gateway checked it against the provider's live catalog. `chat.send`
+      // records the frame's model on the row, so the first turn of a NEW session
+      // must carry this rather than the picker's pre-hydration value — otherwise
+      // it would overwrite the row with the model the catalog refused. Null for
+      // a send addressed to an existing session (nothing was minted here).
+      let firstTurnSelection: { model?: string; modelProviderId?: string | null } | null = null;
       if (!targetSessionId) {
         let createdSessionName = sessionSummary;
         try {
@@ -664,8 +767,8 @@ export function useChatComposerState({
             // minted here, and a session's selection has to belong to the session
             // rather than to whichever message happened to open it: Live Voice and
             // MCP open first turns that carry none (see `createChatSession`).
-            model: currentProviderModel,
-            modelProviderId: currentProviderModelProviderId,
+            model: effectiveModel,
+            modelProviderId: effectiveModelProviderId,
             effort: currentProviderEffort,
             permissionMode: String(permissionMode),
             // The switch's position for THIS session. Absent means "follow the
@@ -676,6 +779,12 @@ export function useChatComposerState({
             ...(newSessionLifecycleMode === undefined ? {} : { lifecycleMode: newSessionLifecycleMode }),
           });
           targetSessionId = created.sessionId;
+          // The row was minted with the catalog-checked selection the gateway
+          // actually stated; the first turn below must carry the same one.
+          firstTurnSelection = {
+            ...(created.model === undefined ? {} : { model: created.model }),
+            ...(created.model === undefined ? {} : { modelProviderId: created.modelProviderId ?? null }),
+          };
           // A blank server name would leave the session unlabeled, so the local
           // summary stays the fallback unless a real name comes back.
           if (created.sessionName) {
@@ -750,6 +859,12 @@ export function useChatComposerState({
       // the host said something else about it.
       if (busySendToResidentProcess) {
         addResidentPending?.(targetSessionId, messageContent);
+      } else if (retryRowId) {
+        // A retry of a turn that failed before it was answered. The row is
+        // already in the transcript; re-show it under the same id instead of
+        // minting a second user row for one message.
+        restoreUserTurn?.(retryRowId);
+        optimisticRowId = retryRowId;
       } else if (undeliveredTurnRef.current && undeliveredTurnRef.current.text === currentInput) {
         // The retry of a send that was never delivered. The row is already in
         // the transcript, hidden; put it back rather than mint a second one —
@@ -816,6 +931,22 @@ export function useChatComposerState({
       // One message shape for every provider. The backend resolves the
       // provider, project path, and provider-native resume id from the
       // session row; `options` only carries composer-level preferences.
+      const sendOptions: Record<string, unknown> = {
+        ...(queuedSubmission?.options ?? buildSendOptions(messageContent, committedSelection)),
+      };
+      if (firstTurnSelection !== null) {
+        // The row was minted with the catalog-checked selection above; the turn
+        // that follows states the SAME model, so `chat.send` records the model
+        // the creation accepted rather than the picker's unverified default. No
+        // stated model means the server's declared default applies to both.
+        if (firstTurnSelection.model === undefined) {
+          delete sendOptions.model;
+          delete sendOptions.modelProviderId;
+        } else {
+          sendOptions.model = firstTurnSelection.model;
+          sendOptions.modelProviderId = firstTurnSelection.modelProviderId ?? null;
+        }
+      }
       const sendFrame = {
         // Replacing an already-sent message is its own frame: it changes the
         // shape of the conversation, so it gets validated separately and can
@@ -825,7 +956,7 @@ export function useChatComposerState({
         ...(editingAnchorId ? { anchorId: editingAnchorId } : {}),
         content: messageContent,
         options: {
-          ...(queuedSubmission?.options ?? buildSendOptions(messageContent)),
+          ...sendOptions,
           attachments: uploadedAttachments,
         },
       };
@@ -836,9 +967,16 @@ export function useChatComposerState({
         // it; there is no delivery to await.
         sendMessage(sendFrame);
         setEditingAnchorId(null);
+        setEditAsNewSource(null);
         commitSentComposerState();
         return;
       }
+
+      // The anchor this frame is replacing, captured before the successful
+      // send retires it. A refused replacement must come back to this state so
+      // a retry stays a replacement; clearing it would turn the next press into
+      // an ordinary `chat.send` that leaves the original turn in place.
+      const replacingAnchorId = editingAnchorId;
 
       // Watch this send to its answer. The first frame the server addresses to
       // the session settles it delivered — the composer clears and the marked
@@ -854,6 +992,13 @@ export function useChatComposerState({
         }
         setSendFailed(true);
         onSessionIdle?.(targetSessionId);
+        // A failed edit is still an edit. The server refused the replacement
+        // (`EDIT_NOT_SUPPORTED`, `EDIT_REWIND_FAILED`, `ANCHOR_NOT_FOUND`, …)
+        // and left the binding untouched, so the composer keeps the anchor and
+        // the retry emits `chat.edit-send` again — never a new `chat.send`.
+        if (replacingAnchorId) {
+          setEditingAnchorId(replacingAnchorId);
+        }
         if (optimisticRowId) {
           markUserTurnUndelivered?.(optimisticRowId);
           undeliveredTurnRef.current = { id: optimisticRowId, text: currentInput };
@@ -862,6 +1007,7 @@ export function useChatComposerState({
 
       sendMessage(sendFrame);
       setEditingAnchorId(null);
+      setEditAsNewSource(null);
     },
     [
       selectedSession,
@@ -902,12 +1048,42 @@ export function useChatComposerState({
       currentProviderModelProviderId,
       currentProviderEffort,
       permissionMode,
+      awaitPendingModelSelection,
     ],
   );
 
   useEffect(() => {
     handleSubmitRef.current = handleSubmit;
   }, [handleSubmit]);
+
+  /**
+   * Re-sends a message whose turn failed before the provider answered it.
+   *
+   * The failed row is the message — it is not re-typed into the box — so the text
+   * and the already-uploaded attachments are handed straight to the one send
+   * path, along with the row id it must reuse. The failure state is cleared by
+   * `restoreUserTurn` inside the send, so a second failure marks the same row
+   * again rather than leaving a stale one behind.
+   */
+  const handleRetryFailedSend = useCallback((message: ChatMessage) => {
+    if (typeof message.id !== 'string' || !message.id) {
+      return;
+    }
+    const content = typeof message.content === 'string' ? message.content : '';
+    const uploadedAttachments: unknown[] = [
+      ...(message.files ?? []),
+      ...(message.images ?? []),
+    ];
+    if (!content.trim() && uploadedAttachments.length === 0) {
+      return;
+    }
+    retryRowIdRef.current = message.id;
+    void handleSubmitRef.current?.(createFakeSubmitEvent(), {
+      content,
+      attachments: [],
+      uploadedAttachments,
+    });
+  }, []);
 
   const handleInputChange = useCallback(
     (event: ChangeEvent<HTMLTextAreaElement>) => {
@@ -976,6 +1152,9 @@ export function useChatComposerState({
     if (inputValueRef.current !== '') {
       reportCleared();
     }
+    // Clearing the box ends the "re-send as new" posture with it; the banner
+    // must not outlive the text it describes.
+    setEditAsNewSource(null);
     setInput('');
     inputValueRef.current = '';
     forgetChipState();
@@ -1141,7 +1320,7 @@ export function useChatComposerState({
   const handlePermissionDecision = useCallback(
     (
       requestIds: string | string[],
-      decision: { allow?: boolean; message?: string; rememberEntry?: string | null; updatedInput?: unknown },
+      decision: { allow?: boolean; message?: string; rememberEntry?: string | null; updatedInput?: unknown; scope?: 'once' | 'always' },
     ) => {
       const ids = Array.isArray(requestIds) ? requestIds : [requestIds];
       const validIds = ids.filter(Boolean);
@@ -1156,7 +1335,7 @@ export function useChatComposerState({
           allow: Boolean(decision?.allow),
           updatedInput: decision?.updatedInput,
           message: decision?.message,
-          rememberEntry: decision?.rememberEntry,
+          rememberEntry: decision?.rememberEntry, scope: decision?.scope,
         });
       });
 
@@ -1170,6 +1349,9 @@ export function useChatComposerState({
   /** Loads an already-sent message back into the composer to be replaced. */
   const beginEditMessage = useCallback((message: ChatMessage) => {
     if (!message.transcriptAnchorId) return;
+    // The two paths are mutually exclusive: a row cannot be both replaced and
+    // re-sent as a new message.
+    setEditAsNewSource(null);
     setEditingAnchorId(message.transcriptAnchorId);
     clearExpansion();
     setInput(message.content || '');
@@ -1184,6 +1366,40 @@ export function useChatComposerState({
     inputValueRef.current = '';
   }, [clearExpansion, inputValueRef, setInput]);
 
+  /**
+   * Loads an already-sent message into the composer as a NEW message.
+   *
+   * The fallback for a provider that has no rewind verb. It copies the text and
+   * nothing else: `editingAnchorId` stays null, so the send is an ordinary
+   * `chat.send` with no `anchorId`/`replacesAnchorId`, and the original turn —
+   * with everything after it — remains in the transcript. The composer's banner
+   * says that in words before the person sends.
+   */
+  const beginEditAsNewMessage = useCallback((message: ChatMessage) => {
+    setEditingAnchorId(null);
+    setEditAsNewSource({ content: message.content || '' });
+    clearExpansion();
+    setInput(message.content || '');
+    inputValueRef.current = message.content || '';
+    textareaRef.current?.focus();
+  }, [clearExpansion, inputValueRef, setInput, textareaRef]);
+
+  const cancelEditAsNewMessage = useCallback(() => {
+    setEditAsNewSource(null);
+    clearExpansion();
+    setInput('');
+    inputValueRef.current = '';
+  }, [clearExpansion, inputValueRef, setInput]);
+
+  /**
+   * Sends whatever the composer currently holds, without an event source.
+   *
+   * The fallback banner's own "Send as new message" button is an explicit
+   * confirmation; it must run the ordinary submit path (drafts, model waits and
+   * delivery all included), not a second send implementation.
+   */
+  const submitComposerMessage = submitComposer;
+
   return {
     input,
     setInput,
@@ -1193,9 +1409,23 @@ export function useChatComposerState({
      * it in place of a turn while the draft waits to be retried.
      */
     sendFailed,
+    /** A send notice drawn above the input; `null` when there is nothing to say. */
+    sendNotice,
+    dismissSendNotice,
+    /** Re-sends a turn whose optimistic row was marked failed. */
+    handleRetryFailedSend,
     editingAnchorId,
     beginEditMessage,
     cancelEditMessage,
+    /**
+     * The no-rewind fallback: text is copied back, the conversation is not
+     * touched. `editAsNewSource` is what the banner reads; the send it leads to
+     * is an ordinary `chat.send`.
+     */
+    editAsNewSource,
+    beginEditAsNewMessage,
+    cancelEditAsNewMessage,
+    submitComposerMessage,
     textareaRef,
     inputHighlightRef,
     isTextareaExpanded,

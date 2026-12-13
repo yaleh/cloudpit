@@ -164,6 +164,16 @@ export const SubagentPanel = memo(({
         className="flex w-full select-none items-center gap-1.5 py-0.5 text-left text-xs text-muted-foreground transition-colors hover:text-foreground"
       >
         <ChevronRight className={cn('h-3 w-3 flex-shrink-0 transition-transform duration-150', isOpen && 'rotate-90')} />
+        {/* The roster's own colour for this teammate, when the provider assigns
+            one (CodeBuddy Agent Teams). Omitted rows keep the provider icon. */}
+        {subagent?.color ? (
+          <span
+            data-subagent-color={subagent.color}
+            aria-hidden="true"
+            className="h-2 w-2 flex-shrink-0 rounded-full"
+            style={{ backgroundColor: subagent.color }}
+          />
+        ) : null}
         <Bot className="h-3.5 w-3.5 flex-shrink-0 text-purple-500 dark:text-purple-400" />
         <span className="flex-shrink-0 font-medium text-foreground">{label || 'Agent'}</span>
         {description && (

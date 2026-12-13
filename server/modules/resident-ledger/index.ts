@@ -19,25 +19,25 @@
  * `boundDeliveryIds`, `closeTurnRecord`, `reconcileOwed`) stay private, and so
  * does the mutable `ResidentLedgerTransition` shape the driver never names.
  */
-// consumer: server/modules/providers/list/claude/claude-host-driver.provider.ts
+// consumer: server/modules/providers/list/claude/host-driver/claude-host-driver.provider.ts
 export type { ResidentLedgerEvent } from './ledger.js';
-// consumer: server/modules/providers/list/claude/claude-host-driver.provider.ts
+// consumer: server/modules/providers/list/claude/host-driver/claude-host-driver.provider.ts
 export type { ResidentLedgerEffect } from './ledger.js';
-// consumer: server/modules/providers/list/claude/claude-host-driver.provider.ts
+// consumer: server/modules/providers/list/claude/host-driver/claude-host-driver.provider.ts
 export { createResidentLedger } from './ledger.js';
-// consumer: server/modules/providers/list/claude/claude-host-driver.provider.ts
+// consumer: server/modules/providers/list/claude/host-driver/claude-host-driver.provider.ts
 export { ledgerDeliveries } from './ledger.js';
-// consumer: server/modules/providers/list/claude/claude-host-driver.provider.ts
+// consumer: server/modules/providers/list/claude/host-driver/claude-host-driver.provider.ts
 export { ledgerDeliveryByUuid } from './ledger.js';
-// consumer: server/modules/providers/list/claude/claude-host-driver.provider.ts
+// consumer: server/modules/providers/list/claude/host-driver/claude-host-driver.provider.ts
 export { ledgerTurn } from './ledger.js';
-// consumer: server/modules/providers/list/claude/claude-host-driver.provider.ts
+// consumer: server/modules/providers/list/claude/host-driver/claude-host-driver.provider.ts
 export { ledgerPendingStart } from './ledger.js';
 // consumer: server/modules/providers/list/claude/lifecycle/claude-resident-outcome-handlers.ts
 export { ledgerForeign } from './ledger.js';
-// consumer: server/modules/providers/list/claude/claude-host-driver.provider.ts
+// consumer: server/modules/providers/list/claude/host-driver/claude-host-driver.provider.ts
 export { ledgerClosedTurns } from './ledger.js';
 // consumer: server/modules/providers/list/claude/lifecycle/claude-resident-outcome-handlers.ts
 export { ledgerAnomalies } from './ledger.js';
-// consumer: server/modules/providers/list/claude/claude-host-driver.provider.ts
+// consumer: server/modules/providers/list/claude/host-driver/claude-host-driver.provider.ts
 export { applyLedgerEvent } from './ledger.js';

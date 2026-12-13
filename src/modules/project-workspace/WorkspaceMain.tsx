@@ -2,8 +2,9 @@ import React, { lazy, Suspense, useCallback, useEffect, useRef, type Dispatch, t
 import { useTranslation } from 'react-i18next';
 
 import { api } from '@/shared/api';
-import { resolveProviderDescriptor } from '@/shared/constants';
+import { resolveProviderDescriptor, type ResidentUiPolicy } from '@/shared/constants';
 import { usePageVisible } from '@/shared/hooks/usePageVisibility';
+import { useEnsureTabVisible } from '@/shared/hooks/useEnsureTabVisible';
 import { ChatInterface } from '@/modules/chat';
 import { useBrowserUseEnabled } from '@/modules/browser-use';
 import { CockpitColumnRegion } from '@/modules/cockpit';
@@ -88,7 +89,15 @@ export type LifecycleModeReading = {
 };
 
 /**
- * Whether the Shell tab is closed to the selected session.
+ * The resident-UI policy for a reading that names no provider (no session, a
+ * reading taken for another session, an unknown id): keep the Shell tab and draw
+ * no notice. Guessing `resident` would close a tab nobody asked to close.
+ */
+const OPEN_RESIDENT_UI_POLICY: ResidentUiPolicy = { shell: 'open', notice: 'hidden' };
+
+/**
+ * The resident-UI policy the workspace applies to the selected session, read
+ * from its provider's descriptor row.
  *
  * Residency alone is not the rule: it is Claude's resident process that owns its
  * conversation with no terminal-safe entry, so its Shell tab is disabled. A Codex
@@ -96,8 +105,8 @@ export type LifecycleModeReading = {
  * CLI and never resumes the conversation the app is holding — which is why the
  * provider is part of this reading rather than an extra state of its own.
  *
- * What the provider's resident mode means for Shell is stated once, in its
- * descriptor row (`residentShellClosed` in `src/shared/constants.ts`, the
+ * What the provider's resident mode means for the workspace is stated once, in
+ * its descriptor row (`residentUiPolicy` in `src/shared/constants.ts`, the
  * frontend half of the capability seam), and read here through
  * {@link resolveProviderDescriptor}. This view names no provider and branches
  * on none: the architecture ratchet forbids new per-provider name branches
@@ -105,17 +114,31 @@ export type LifecycleModeReading = {
  * filling in its own descriptor row rather than by editing this function.
  *
  * A reading for another session, or one the host listing does not know, closes
- * nothing: guessing `resident` would close a tab nobody asked to close. Exported
- * for the workspace's unit criterion, which pins the two providers' answers.
+ * nothing. Exported for the workspace's unit criterion, which pins the
+ * providers' answers.
+ */
+export function resolveResidentUiPolicy(
+  reading: LifecycleModeReading | null,
+  selectedSessionId: string | null,
+): ResidentUiPolicy {
+  if (reading === null || reading.sessionId !== selectedSessionId || reading.mode !== 'resident') {
+    return OPEN_RESIDENT_UI_POLICY;
+  }
+  return resolveProviderDescriptor(reading.provider)?.residentUiPolicy ?? OPEN_RESIDENT_UI_POLICY;
+}
+
+/**
+ * Whether the Shell tab is closed to the selected session.
+ *
+ * Thin convenience over {@link resolveResidentUiPolicy} for the two call sites
+ * that only need the tab decision (the guard effect and the view gate); the
+ * notice gate reads the policy directly so both halves come from one row.
  */
 export function isShellClosedToSession(
   reading: LifecycleModeReading | null,
   selectedSessionId: string | null,
 ): boolean {
-  return reading !== null
-    && reading.sessionId === selectedSessionId
-    && reading.mode === 'resident'
-    && resolveProviderDescriptor(reading.provider)?.residentShellClosed === true;
+  return resolveResidentUiPolicy(reading, selectedSessionId).shell === 'closed';
 }
 
 type WorkspaceMainProps = {
@@ -240,17 +263,8 @@ function WorkspaceMain({
   // real project files before opening them in the in-app editor.
   const resolvedFileOpen = useFileOpenResolver(selectedProject, handleFileOpen);
 
-  useEffect(() => {
-    if (!shouldShowTasksTab && activeTab === 'tasks') {
-      setActiveTab('chat');
-    }
-  }, [shouldShowTasksTab, activeTab, setActiveTab]);
-
-  useEffect(() => {
-    if (!shouldShowBrowserTab && activeTab === 'browser') {
-      setActiveTab('chat');
-    }
-  }, [shouldShowBrowserTab, activeTab, setActiveTab]);
+  useEnsureTabVisible(shouldShowTasksTab, 'tasks', activeTab, setActiveTab);
+  useEnsureTabVisible(shouldShowBrowserTab, 'browser', activeTab, setActiveTab);
 
   useEnsureQuayTabVisible(shouldShowQuayTab, activeTab, setActiveTab);
   useEnsureArchitectureTabVisible(shouldShowArchitectureTab, activeTab, setActiveTab);
@@ -321,18 +335,15 @@ function WorkspaceMain({
   // decide this session's tabs. Residency alone is not the whole rule — a Codex
   // resident session keeps its ordinary terminal — so every Shell decision below
   // (the guard effect, the header's disabled tab, the notice, the view gate) reads
-  // the provider-aware answer rather than the raw mode.
-  const shellClosed = isShellClosedToSession(lifecycleMode, selectedSessionId);
+  // the provider-aware policy rather than the raw mode.
+  const residentUiPolicy = resolveResidentUiPolicy(lifecycleMode, selectedSessionId);
+  const shellClosed = residentUiPolicy.shell === 'closed';
 
   // A session whose Shell tab is closed (Claude's resident mode) has the process —
   // not the user — holding the conversation, so a tab left on Shell when the mode
   // changed must move back. The mode is what decides, so this is reactive rather
   // than a mount-time check.
-  useEffect(() => {
-    if (shellClosed && activeTab === 'shell') {
-      setActiveTab('chat');
-    }
-  }, [shellClosed, activeTab, setActiveTab]);
+  useEnsureTabVisible(!shellClosed, 'shell', activeTab, setActiveTab);
 
   // Stable so React.memo(ChatInterface) can bail out: an inline arrow here made
   // every WorkspaceMain render re-render the whole chat tree, including during
@@ -427,7 +438,7 @@ function WorkspaceMain({
           closure applies to, so a notice living in it would be a notice nobody's
           reader reaches. Only Claude's resident mode reaches this branch
           (`isShellClosedToSession`); a Codex resident session draws no notice. */}
-      {shellClosed && (
+      {shellClosed && residentUiPolicy.notice === 'shown' && (
         <p
           id={RESIDENT_SHELL_NOTICE_ID}
           data-resident-shell-notice="true"

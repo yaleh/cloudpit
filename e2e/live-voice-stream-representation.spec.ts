@@ -42,6 +42,7 @@ import path from 'node:path';
 
 import { expect, request, test, type APIRequestContext, type Page } from '@playwright/test';
 
+import { publishVoiceUpstreamEndpoint } from './support/voice-upstream-endpoint';
 import {
   captionCompleted,
   speechStopped,
@@ -338,17 +339,14 @@ test.describe('live voice settles and delivers without a command row', () => {
     if (!clientUrl) throw new Error('playwright.config.ts must give this project a baseURL');
     const fixtureHome = process.env.QUAY_E2E_DEBUG_AGENT_HOME;
     if (!fixtureHome) throw new Error('playwright.config.ts must publish QUAY_E2E_DEBUG_AGENT_HOME');
-    const upstreamPort = Number(process.env.QUAY_E2E_VOICE_REALTIME_PORT);
-    if (!Number.isInteger(upstreamPort) || upstreamPort <= 0) {
-      throw new Error('playwright.config.ts must publish QUAY_E2E_VOICE_REALTIME_PORT for this selection');
-    }
     // The producer under test lives on the CONTINUOUS wire; the config arms it for this selection.
     // A run that lost that arming would silently measure the segmented relay, so it fails loudly.
     if (process.env.QUAY_E2E_VOICE_REALTIME_MODE !== 'continuous') {
       throw new Error('this criterion must run with QUAY_E2E_VOICE_REALTIME_MODE=continuous');
     }
 
-    upstream = await startScriptedUpstream(upstreamPort);
+    upstream = await startScriptedUpstream(0);
+    publishVoiceUpstreamEndpoint(upstream.port());
 
     workspacePath = path.join(fixtureHome, 'live-voice-stream-workspace');
     workspaceName = path.basename(workspacePath);

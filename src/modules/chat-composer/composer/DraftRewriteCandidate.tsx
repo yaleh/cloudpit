@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/shared/utils';
 import { Button } from '@/shared/ui';
-import type { UseDraftRewriteResult } from '@/modules/chat-composer/hooks/useDraftRewrite';
+import type { UseDraftRewriteResult } from '@/modules/chat-composer/hooks/draft';
 
 /**
  * The composer's ✦ draft-rewrite surface: a text chip below the textarea (above the footer) and

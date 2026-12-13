@@ -369,6 +369,12 @@
       },
       "opencode": {
         "description": "OpenCode CLI 어시스턴트"
+      },
+      "agy": {
+        "description": "Google Antigravity AI 코딩 어시스턴트"
+      },
+      "dsh": {
+        "description": "DeepSeek AI 어시스턴트"
       }
     },
     "connectionStatus": "연결 상태",
@@ -464,7 +470,9 @@
       "claude": "Model Context Protocol 서버는 Claude에 추가 도구와 데이터 소스를 제공합니다",
       "cursor": "Model Context Protocol 서버는 Cursor에 추가 도구와 데이터 소스를 제공합니다",
       "codex": "Model Context Protocol 서버는 Codex에 추가 도구와 데이터 소스를 제공합니다",
-      "opencode": "Model Context Protocol 서버는 OpenCode에 추가 도구와 데이터 소스를 제공합니다"
+      "opencode": "Model Context Protocol 서버는 OpenCode에 추가 도구와 데이터 소스를 제공합니다",
+      "agy": "Model Context Protocol 서버는 Antigravity에 추가 도구와 데이터 소스를 제공합니다",
+      "dsh": "Model Context Protocol 서버는 DeepSeek에 추가 도구와 데이터 소스를 제공합니다"
     },
     "addButton": "MCP 서버 추가",
     "empty": "설정된 MCP 서버 없음",
@@ -826,5 +834,45 @@
       "label": "초안 다듬기 시도를 로컬 디버그 로그에 기록",
       "saveFailed": "저장하지 못했습니다 — 설정이 변경되지 않았습니다."
     }
+  },
+  "agyCustomEndpoint": {
+    "title": "Gemini 호환 엔드포인트",
+    "description": "agy는 사용자 지정 Gemini 호환 게이트웨이를 사용할 수 있습니다. 저장하면 공급자와 사용자 지정 모델이 agy 설정 파일에 기록되며, API 키는 쓰기 전용으로 저장되고 실행 시 GEMINI_API_KEY로 주입됩니다.",
+    "loading": "엔드포인트 불러오는 중…",
+    "retry": "다시 시도",
+    "loadError": "agy 엔드포인트 설정을 읽을 수 없습니다: {{message}}",
+    "enabled": "사용자 지정 엔드포인트 사용",
+    "endpointId": "엔드포인트 ID",
+    "modelProvider": "모델 공급자",
+    "baseUrl": "기본 URL",
+    "baseUrlHint": "agy에 GOOGLE_GEMINI_BASE_URL로 전달됩니다. agy가 /v1beta/models/…를 덧붙입니다.",
+    "modelName": "선택한 모델",
+    "modelNameHint": "아래의 사용자 지정 모델 ID 또는 전체 gemini-api:// URL.",
+    "secretFile": "시크릿 파일",
+    "secretFilePlaceholder": "기본 경로를 쓰려면 비워 두세요",
+    "secret": "API 키",
+    "secretStoredPlaceholder": "•••••• 저장됨 — 유지하려면 비워 두세요",
+    "secretMissingPlaceholder": "설정되지 않음",
+    "secretStored": "•••••• 시크릿이 0600 파일에 저장되어 있습니다",
+    "secretMissing": "아직 시크릿이 저장되지 않았습니다",
+    "customModels": "사용자 지정 모델",
+    "customModelsHint": "customModelsConfig.customModels에 기록되는 객체 항목.",
+    "addModel": "모델 추가",
+    "noModels": "구성된 사용자 지정 모델이 없습니다.",
+    "modelId": "ID",
+    "modelLabel": "레이블",
+    "modelUrl": "모델 URL",
+    "thinkingLevel": "사고 수준",
+    "removeModel": "사용자 지정 모델 {{index}} 삭제",
+    "save": "엔드포인트 저장",
+    "reload": "다시 불러오기",
+    "testConnection": "연결 테스트",
+    "conflict": "다른 편집자가 먼저 엔드포인트를 변경했습니다. 다시 불러온 뒤 저장하세요.",
+    "saveError": "엔드포인트를 저장할 수 없습니다: {{message}}",
+    "connectionError": "연결 테스트를 실행할 수 없습니다: {{message}}",
+    "probeOk": "엔드포인트가 응답했습니다",
+    "probeFailed": "엔드포인트 테스트 실패",
+    "probeModel": "모델={{model}}",
+    "probeResponse": "응답={{text}}"
   }
 }

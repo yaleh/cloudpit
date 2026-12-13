@@ -10,7 +10,7 @@ import type { ArchitectureDetailTier } from '@/modules/architecture/dom/readout/
 
 import { TOUCH_CONTROL_GAP_PX } from '@/modules/architecture/hooks/useTouchLayout';
 import type { ArchitecturePanelActions } from '@/modules/architecture/render/useArchitecturePanelActions';
-import type { ArchitecturePanelScope } from '@/modules/architecture/render/ArchitecturePanel';
+import type { ArchitecturePanelScope } from '@/modules/architecture/render/architecturePanelModel';
 
 /** The ready arm of the panel model: every field these fragments read. */
 type ReadyScope = Extract<ArchitecturePanelScope, { branch: 'ready' }> & ArchitecturePanelActions;

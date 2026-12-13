@@ -18,7 +18,10 @@
     "claude": "Claude",
     "cursor": "Cursor",
     "codex": "Codex",
-    "debug": "Debug Agent"
+    "debug": "Debug Agent",
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy",
+    "dsh": "DeepSeek"
   },
   "tools": {
     "settings": "ツール設定",
@@ -85,7 +88,9 @@
       "auto": "Auto Mode",
       "acceptEdits": "編集を許可",
       "bypassPermissions": "権限をバイパス",
-      "plan": "プランモード"
+      "plan": "プランモード",
+      "dontAsk": "確認しない",
+      "fullAccess": "フルアクセス"
     },
     "descriptions": {
       "default": "信頼されたコマンド（ls、cat、grep、git statusなど）のみ自動実行。その他のコマンドはスキップ。ワークスペースへの書き込みは可能。",
@@ -95,6 +100,20 @@
       "plan": "プランニングモード - コマンドは実行されません"
     },
     "technicalDetails": "技術的な詳細"
+  },
+  "agy": {
+    "modes": {
+      "default": "デフォルトモード",
+      "acceptEdits": "編集を許可",
+      "bypassPermissions": "権限をバイパス",
+      "plan": "プランモード"
+    },
+    "descriptions": {
+      "default": "自動では何も実行されません。ツール呼び出しごとに確認します。接続中のページがない場合は拒否されます。",
+      "acceptEdits": "ファイル編集のみ自動承認されます。シェルコマンドは引き続き確認します。",
+      "bypassPermissions": "シェルコマンドを含むすべてのツールが確認なしで実行されます（ページを開いていなくても）。",
+      "plan": "計画モード - コマンドは実行されません"
+    }
   },
   "voice": {
     "realtime": {
@@ -205,12 +224,7 @@
       "openai": "by OpenAI",
       "cursorEditor": "AIコードエディタ"
     },
-    "readyPrompt": {
-      "claude": "{{model}}でClaudeを使用する準備ができました。下にメッセージを入力してください。",
-      "cursor": "{{model}}でCursorを使用する準備ができました。下にメッセージを入力してください。",
-      "codex": "{{model}}でCodexを使用する準備ができました。下にメッセージを入力してください。",
-      "default": "上からプロバイダーを選択して開始してください"
-    },
+    "readyPrompt": "{{model}} で {{provider}} を使用する準備ができました。下にメッセージを入力してください。",
     "pressToSearch": "<kbd>{{shortcut}}</kbd> を押してセッション、ファイル、コミットを検索"
   },
   "session": {
@@ -224,9 +238,9 @@
     },
     "messages": {
       "showingOf": "{{total}}件中{{shown}}件を表示",
-      "scrollToLoad": "上にスクロールしてさらに読み込む",
-      "showingLast": "最新{{count}}件を表示（全{{total}}件）",
-      "loadEarlier": "過去のメッセージを読み込む"
+      "loadEarlier": "過去のメッセージを読み込む",
+      "showEarlier": "以前のメッセージを表示",
+      "showAll": "すべてのメッセージを表示"
     }
   },
   "shell": {
@@ -317,14 +331,27 @@
     "voiceUnrecognized": "認識できませんでした — この部分は文字起こしされませんでした。",
     "voiceSegmentRetrying": "接続が中断しました — この部分を再送しています。",
     "voiceSegmentLostUpstream": "この部分はモデルに届きませんでした — もう一度言ってください。",
-    "voiceSegmentLostConnection": "音声接続が切断されました — この部分は送信されませんでした。"
+    "voiceSegmentLostConnection": "音声接続が切断されました — この部分は送信されませんでした。",
+    "sendFailed": "送信に失敗しました",
+    "retrySend": "再試行"
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "サービスプロファイルを切り替えますか？",
+      "description": "このモデルは「{{profile}}」プロファイルで実行されています。切り替えると現在の Antigravity プロセスを終了し、同じ会話をそのプロファイルで再読み込みします。履歴は保持されます。",
+      "confirm": "プロファイルを切り替える",
+      "cancel": "キャンセル",
+      "busy": "現在のターンが実行中です。終了してからプロファイルを切り替えてください。"
+    },
     "editing": {
       "title": "以前のメッセージを置き換えています",
       "filesNotReverted": "変更済みのファイルは元に戻りません",
       "cancel": "キャンセル"
-    }
+    },
+    "modelSelectionPending": "モデル選択を適用しています…",
+    "modelSelectionFailed": "モデルの変更が反映されなかったため、メッセージは送信されませんでした。",
+    "modelFallbackNotice": "要求されたモデル「{{requested}}」はこのセッションでは利用できないため、「{{resolved}}」を使用します。",
+    "dismissNotice": "通知を閉じる"
   },
   "export": {
     "trigger": "会話をエクスポート",
@@ -393,7 +420,20 @@
       "copyAddress": "アドレスをコピー",
       "copied": "コピーしました",
       "address": "アドレス",
-      "activeCount": "{{count}} 件アクティブ"
+      "activeCount": "{{count}} 件アクティブ",
+      "addressLoading": "Loading address…",
+      "addressCopied": "Address copied",
+      "addressUnavailable": "Address unavailable",
+      "addressCopyFailed": "Couldn't copy address",
+      "addressReason": {
+        "hostNotRunning": "No live process is running for this session.",
+        "noProviderSession": "The provider has not named this conversation yet.",
+        "processPeerNameMissing": "The live process has not registered an address.",
+        "conversationNotFound": "The provider no longer owns this conversation.",
+        "threadNotHosted": "No hosted thread answers to this address.",
+        "threadNotDeliverable": "The hosted thread cannot accept a queued turn right now.",
+        "providerHasNoAddress": "This provider publishes no session address."
+      }
     },
     "divider": {
       "cron": "⏰ スケジュールタスク · {{time}}",
@@ -404,6 +444,17 @@
     "stopResident": "この回答を停止（プロセスとスケジュールタスクは継続）",
     "backgroundTasks": {
       "count": "{{n}} 件のタスク"
+    },
+    "diagnostics": {
+      "title": "Diagnostic identifiers",
+      "appSessionId": "App session ID",
+      "providerSessionId": "Provider session ID",
+      "addressValue": "Address value",
+      "addressKind": "Address kind",
+      "addressLifetime": "Address lifetime",
+      "hostId": "Host ID",
+      "pid": "Host PID",
+      "unavailable": "Unavailable"
     }
   },
   "workspaceMenu": {

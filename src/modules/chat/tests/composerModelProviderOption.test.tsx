@@ -181,6 +181,9 @@ vi.mock('@/modules/chat-session/hooks/useChatProviderState', () => ({
     providerModelCatalog: {},
     providerModelsLoading: false,
     providerModelActions: {},
+    // Opening the menu is a catalog re-read trigger; this criterion is about
+    // the row identity the selection carries, so the trigger is a no-op here.
+    requestRuntimeCatalogRefresh: () => false,
     selectProviderModel: async (
       provider: LLMProvider,
       model: string,
@@ -221,15 +224,12 @@ vi.mock('@/modules/chat-session/hooks/useChatSessionState', () => ({
     setIsUserScrolledUp: () => undefined,
     tokenBudget: null,
     setTokenBudget: () => undefined,
-    visibleMessageCount: 0,
     visibleMessages: [],
-    loadEarlierMessages: () => undefined,
     loadAllMessages: () => undefined,
     loadFullTranscript: async () => [],
     allMessagesLoaded: true,
     isLoadingAllMessages: false,
     loadAllJustFinished: false,
-    showLoadAllOverlay: false,
     createDiff: () => [],
     scrollContainerRef: { current: null },
     scrollContentRef: null,

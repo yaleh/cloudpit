@@ -71,6 +71,29 @@ export class ChatSessionWriter {
    */
   private providerSessionId: string | null;
 
+  /**
+   * Whether this run already wrote a `kind: 'error'` frame.
+   *
+   * The dispatch's pre-turn safety net must not duplicate an error the provider
+   * itself published: some runtimes report the failure as a normalized frame and
+   * THEN throw, and a second synthesized error would draw two rows for one
+   * failure. Set by {@link send}, read by the dispatcher in its catch.
+   */
+  hasEmittedErrorFrame = false;
+
+  /**
+   * Whether this run already wrote its terminal `complete` frame.
+   *
+   * A cancelled turn is terminal the moment the abort handler (or the runtime's
+   * own exit handler) writes `complete`; the killed process may still throw
+   * afterwards. That throw is not a pre-turn failure, so the dispatcher's
+   * synthetic-error safety net must stay silent once a terminal frame is out —
+   * otherwise every abort would draw a spurious error row after a clean
+   * `complete: aborted`. Set by {@link send} and {@link sendComplete}, read by
+   * the dispatcher in its catch.
+   */
+  hasEmittedCompleteFrame = false;
+
   constructor(options: ChatSessionWriterOptions) {
     this.options = options;
     // A run started by a timer has no audience yet. Everything still goes
@@ -94,6 +117,13 @@ export class ChatSessionWriter {
     }
 
     const message = record as NormalizedMessage;
+
+    if (message.kind === 'error') {
+      this.hasEmittedErrorFrame = true;
+    }
+    if (message.kind === 'complete') {
+      this.hasEmittedCompleteFrame = true;
+    }
 
     if (message.kind === 'session_created') {
       const announcedId =
@@ -119,6 +149,7 @@ export class ChatSessionWriter {
    * (runtime crash before completing, or user abort).
    */
   sendComplete(opts: { exitCode: number; aborted?: boolean }): void {
+    this.hasEmittedCompleteFrame = true;
     const message = createCompleteMessage({
       provider: this.options.provider,
       sessionId: this.providerSessionId,

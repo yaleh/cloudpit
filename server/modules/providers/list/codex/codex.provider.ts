@@ -24,12 +24,67 @@ import type {
   IProviderHostDriver,
   IProviderModels,
   IProviderRuntime,
+  IProviderSessionAddress,
   IProviderSessionSynchronizer,
   IProviderShell,
   IProviderSkills,
   IProviderSessions,
   IProviderTokenUsage,
 } from '@/shared/interfaces.js';
+import type { SessionAddress, SessionAddressContext } from '@/shared/types.js';
+
+/**
+ * What the Codex address strategy needs to know about the live driver.
+ *
+ * A named port rather than the concrete driver so the strategy is exercisable
+ * without a process: the criterion hands it a reader over the same ownership
+ * facts the driver exposes, and a mount that predates the driver stays valid.
+ */
+export type CodexAddressDeliverabilityReader = {
+  /** True exactly while this server hosts a live, queue-capable app-server thread. */
+  isThreadDeliverable(threadId: string): boolean;
+};
+
+/**
+ * Codex's address: the hosted app-server thread id, published only when this
+ * server can actually queue a turn into it.
+ *
+ * `thread/resume` succeeding is NOT enough — resume proves a rollout exists,
+ * not that anybody is listening. The reader is the driver's own ownership and
+ * liveness check, and a thread that fails it stays unavailable with a stable
+ * reason instead of a string another daemon would never receive.
+ */
+export function createCodexSessionAddressStrategy(
+  reader: CodexAddressDeliverabilityReader,
+): IProviderSessionAddress {
+  return {
+    resolve(context: SessionAddressContext): SessionAddress {
+      const unavailable = (reason: SessionAddress['reason']): SessionAddress => ({
+        value: null,
+        available: false,
+        reason,
+        kind: 'queue-thread',
+        lifetime: 'thread',
+      });
+      if (!context.hostLive) {
+        return unavailable('host-not-running');
+      }
+      if (!context.providerSessionId) {
+        return unavailable('no-provider-session');
+      }
+      if (!reader.isThreadDeliverable(context.providerSessionId)) {
+        return unavailable('thread-not-deliverable');
+      }
+      return {
+        value: context.providerSessionId,
+        available: true,
+        reason: null,
+        kind: 'queue-thread',
+        lifetime: 'thread',
+      };
+    },
+  };
+}
 
 export class CodexProvider extends AbstractProvider {
   readonly runtime: IProviderRuntime = codexRuntime;
@@ -75,7 +130,16 @@ export class CodexProvider extends AbstractProvider {
   /** The same instance under the facet every provider mounts; see the Claude mount. */
   readonly hostDriver: IProviderHostDriver = this.residentHostDriver;
 
+  /**
+   * The address facet: the hosted thread id, readable only while the driver
+   * owns a live queue-capable connection for it.
+   */
+  readonly sessionAddress: IProviderSessionAddress;
+
   constructor() {
     super('codex');
+    this.sessionAddress = createCodexSessionAddressStrategy({
+      isThreadDeliverable: (threadId) => this.residentHostDriver.isThreadDeliverable(threadId),
+    });
   }
 }

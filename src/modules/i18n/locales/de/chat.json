@@ -18,7 +18,10 @@
     "claude": "Claude",
     "cursor": "Cursor",
     "codex": "Codex",
-    "debug": "Debug Agent"
+    "debug": "Debug Agent",
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy",
+    "dsh": "DeepSeek"
   },
   "tools": {
     "settings": "Werkzeugeinstellungen",
@@ -85,7 +88,9 @@
       "auto": "Auto Mode",
       "acceptEdits": "Bearbeitungen akzeptieren",
       "bypassPermissions": "Berechtigungen umgehen",
-      "plan": "Planungsmodus"
+      "plan": "Planungsmodus",
+      "dontAsk": "Nicht fragen",
+      "fullAccess": "Voller Zugriff"
     },
     "descriptions": {
       "default": "Nur vertrauenswürdige Befehle (ls, cat, grep, git status usw.) werden automatisch ausgeführt. Andere Befehle werden übersprungen. Kann in den Arbeitsbereich schreiben.",
@@ -95,6 +100,20 @@
       "plan": "Planungsmodus – keine Befehle werden ausgeführt"
     },
     "technicalDetails": "Technische Details"
+  },
+  "agy": {
+    "modes": {
+      "default": "Standardmodus",
+      "acceptEdits": "Bearbeitungen akzeptieren",
+      "bypassPermissions": "Berechtigungen umgehen",
+      "plan": "Planungsmodus"
+    },
+    "descriptions": {
+      "default": "Nichts läuft automatisch: Jeder Tool-Aufruf fragt nach. Ohne verbundene Seite wird die Anfrage abgelehnt.",
+      "acceptEdits": "Nur Dateibearbeitungen werden automatisch genehmigt; Shell-Befehle fragen weiterhin nach.",
+      "bypassPermissions": "Jedes Tool, auch Shell-Befehle, läuft ohne Nachfrage – auch wenn keine Seite zusieht.",
+      "plan": "Planungsmodus – es werden keine Befehle ausgeführt"
+    }
   },
   "voice": {
     "realtime": {
@@ -208,12 +227,7 @@
       "cursorEditor": "KI-Code-Editor",
       "google": "von Google"
     },
-    "readyPrompt": {
-      "claude": "Bereit, Claude mit {{model}} zu verwenden. Gib unten deine Nachricht ein.",
-      "cursor": "Bereit, Cursor mit {{model}} zu verwenden. Gib unten deine Nachricht ein.",
-      "codex": "Bereit, Codex mit {{model}} zu verwenden. Gib unten deine Nachricht ein.",
-      "default": "Wähl oben einen Anbieter, um zu beginnen"
-    },
+    "readyPrompt": "Bereit, {{provider}} mit {{model}} zu verwenden. Gib unten deine Nachricht ein.",
     "pressToSearch": "Drücke <kbd>{{shortcut}}</kbd>, um Sitzungen, Dateien und Commits zu durchsuchen"
   },
   "session": {
@@ -227,13 +241,13 @@
     },
     "messages": {
       "showingOf": "{{shown}} von {{total}} Nachrichten werden angezeigt",
-      "scrollToLoad": "Nach oben scrollen, um mehr zu laden",
-      "showingLast": "Letzte {{count}} Nachrichten werden angezeigt ({{total}} gesamt)",
       "loadEarlier": "Frühere Nachrichten laden",
       "loadAll": "Alle Nachrichten laden",
       "loadingAll": "Alle Nachrichten werden geladen...",
       "allLoaded": "Alle Nachrichten geladen",
-      "perfWarning": "Alle Nachrichten geladen – Scrollen kann langsamer sein. Klick auf 'Nach unten scrollen', um die Leistung wiederherzustellen."
+      "perfWarning": "Alle Nachrichten geladen – Scrollen kann langsamer sein. Klick auf 'Nach unten scrollen', um die Leistung wiederherzustellen.",
+      "showEarlier": "Frühere Nachrichten anzeigen",
+      "showAll": "Alle Nachrichten anzeigen"
     }
   },
   "shell": {
@@ -330,14 +344,27 @@
     "voiceUnrecognized": "Nicht erkannt — dieser Teil des Gesprochenen wurde nicht transkribiert.",
     "voiceSegmentRetrying": "Verbindung unterbrochen — dieser Teil wird erneut gesendet.",
     "voiceSegmentLostUpstream": "Dieser Teil hat das Modell nie erreicht — bitte sag es noch einmal.",
-    "voiceSegmentLostConnection": "Die Sprachverbindung wurde getrennt — dieser Teil wurde nicht gesendet."
+    "voiceSegmentLostConnection": "Die Sprachverbindung wurde getrennt — dieser Teil wurde nicht gesendet.",
+    "sendFailed": "Senden fehlgeschlagen",
+    "retrySend": "Erneut senden"
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "Dienstprofil wechseln?",
+      "description": "Dieses Modell läuft unter dem Profil „{{profile}}“. Der Wechsel beendet den aktuellen Antigravity-Prozess und lädt dieselbe Unterhaltung unter diesem Profil neu; der Verlauf bleibt erhalten.",
+      "confirm": "Profil wechseln",
+      "cancel": "Abbrechen",
+      "busy": "Der aktuelle Durchlauf läuft noch — wechsle das Profil, wenn er beendet ist."
+    },
     "editing": {
       "title": "Ersetzt eine frühere Nachricht",
       "filesNotReverted": "bereits geänderte Dateien werden nicht zurückgesetzt",
       "cancel": "Abbrechen"
-    }
+    },
+    "modelSelectionPending": "Modellauswahl wird angewendet…",
+    "modelSelectionFailed": "Die Modelländerung wurde nicht übernommen, daher wurde die Nachricht nicht gesendet.",
+    "modelFallbackNotice": "Das angeforderte Modell „{{requested}}“ ist in dieser Sitzung nicht verfügbar; es wird „{{resolved}}“ verwendet.",
+    "dismissNotice": "Hinweis schließen"
   },
   "export": {
     "trigger": "Unterhaltung exportieren",
@@ -406,7 +433,20 @@
       "copyAddress": "Adresse kopieren",
       "copied": "Kopiert",
       "address": "Adresse",
-      "activeCount": "{{count}} aktiv"
+      "activeCount": "{{count}} aktiv",
+      "addressLoading": "Loading address…",
+      "addressCopied": "Address copied",
+      "addressUnavailable": "Address unavailable",
+      "addressCopyFailed": "Couldn't copy address",
+      "addressReason": {
+        "hostNotRunning": "No live process is running for this session.",
+        "noProviderSession": "The provider has not named this conversation yet.",
+        "processPeerNameMissing": "The live process has not registered an address.",
+        "conversationNotFound": "The provider no longer owns this conversation.",
+        "threadNotHosted": "No hosted thread answers to this address.",
+        "threadNotDeliverable": "The hosted thread cannot accept a queued turn right now.",
+        "providerHasNoAddress": "This provider publishes no session address."
+      }
     },
     "divider": {
       "cron": "⏰ Geplante Aufgabe · {{time}}",
@@ -417,6 +457,17 @@
     "stopResident": "Diese Antwort stoppen (Prozess und geplante Aufgaben bleiben erhalten)",
     "backgroundTasks": {
       "count": "{{n}} Aufgaben"
+    },
+    "diagnostics": {
+      "title": "Diagnostic identifiers",
+      "appSessionId": "App session ID",
+      "providerSessionId": "Provider session ID",
+      "addressValue": "Address value",
+      "addressKind": "Address kind",
+      "addressLifetime": "Address lifetime",
+      "hostId": "Host ID",
+      "pid": "Host PID",
+      "unavailable": "Unavailable"
     }
   },
   "workspaceMenu": {

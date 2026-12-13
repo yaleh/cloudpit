@@ -405,9 +405,9 @@ test('process/spawn records one lease with the caller handle and the injected si
       cwd: '/fake/workspace',
       streamStdoutStderr: true,
     };
-    const lease = await driver.spawnBackgroundProcess('session-1', spec);
+    const lease = await driver.background.spawn('session-1', spec);
     const spawn = transport.calls.find((call) => call.method === 'process/spawn');
-    const ledger = driver.readBackgroundLeases('session-1');
+    const ledger = driver.background.list('session-1');
     const added = events.filter((event) => event.type === 'added');
     console.log(
       `handle=${lease.processHandle} spawnParams=${JSON.stringify(spawn?.params)} ledger=${formatLeases(ledger)} leaseAdded=${added.length} payload=${JSON.stringify(added.map((event) => (event as { lease: HostLease }).lease))}`,
@@ -443,14 +443,14 @@ test('a rejected process/spawn leaves no lease and reports nothing (AC3)', async
     transport.spawnError = 'spawn refused: command not allowed';
     let spawnError = '';
     try {
-      await driver.spawnBackgroundProcess('session-1', {
+      await driver.background.spawn('session-1', {
         processHandle: 'bg-1',
         command: ['bash', '-lc', 'exit 1'],
       });
     } catch (error) {
       spawnError = error instanceof Error ? error.message : String(error);
     }
-    const ledger = driver.readBackgroundLeases('session-1');
+    const ledger = driver.background.list('session-1');
     console.log(`spawnError=${spawnError} ledger=${formatLeases(ledger)} leaseAdded=${addedCount('session-1')}`);
 
     assert.match(spawnError, /spawn refused/, 'a rejected spawn must reject the caller');
@@ -468,16 +468,16 @@ test('process/exited releases only its own handle and re-adds the survivor with 
   const host = createHost();
   try {
     await startResident(driver, host, sink);
-    await driver.spawnBackgroundProcess('session-1', { processHandle: 'bg-1', command: ['bash', '-lc', 'sleep 30'] });
+    await driver.background.spawn('session-1', { processHandle: 'bg-1', command: ['bash', '-lc', 'sleep 30'] });
     tick = 2000;
-    await driver.spawnBackgroundProcess('session-1', { processHandle: 'bg-2', command: ['bash', '-lc', 'sleep 60'] });
+    await driver.background.spawn('session-1', { processHandle: 'bg-2', command: ['bash', '-lc', 'sleep 60'] });
 
     // A later clock reading must never restamp the survivor: the re-add carries
     // the ledger's own `since`, not `now()`.
     tick = 9999;
     transport.emitProcessExited('bg-1', 0);
 
-    const ledger = driver.readBackgroundLeases('session-1');
+    const ledger = driver.background.list('session-1');
     const view = managerView('session-1');
     console.log(`ledger=${formatLeases(ledger)} managerView=${formatManagerView(view)}`);
 
@@ -498,10 +498,10 @@ test('the agent-owned terminal list is never read as the client ledger (AC5)', a
   try {
     await startResident(driver, host, sink);
     transport.backgroundTerminals = [];
-    await driver.spawnBackgroundProcess('session-1', { processHandle: 'bg-1', command: ['bash', '-lc', 'sleep 30'] });
+    await driver.background.spawn('session-1', { processHandle: 'bg-1', command: ['bash', '-lc', 'sleep 30'] });
     // Streamed output belongs to AC-440's frame normalization; it must not move the ledger.
     transport.emitOutputDelta('bg-1', 'still running\n');
-    const ledger = driver.readBackgroundLeases('session-1');
+    const ledger = driver.background.list('session-1');
     const listCalls = transport.callCount(PROCESS_LIST);
     console.log(`listCalls=${listCalls} listData=${JSON.stringify(transport.backgroundTerminals)} ledger=${formatLeases(ledger)}`);
 
@@ -517,16 +517,16 @@ test('process/kill does not release the lease; process/exited does (AC6)', async
   const host = createHost();
   try {
     await startResident(driver, host, sink);
-    await driver.spawnBackgroundProcess('session-1', { processHandle: 'bg-1', command: ['bash', '-lc', 'sleep 30'] });
+    await driver.background.spawn('session-1', { processHandle: 'bg-1', command: ['bash', '-lc', 'sleep 30'] });
 
-    await driver.killBackgroundProcess('session-1', 'bg-1');
-    const afterKill = driver.readBackgroundLeases('session-1');
+    await driver.background.kill('session-1', 'bg-1');
+    const afterKill = driver.background.list('session-1');
     console.log(`afterKill=${formatLeases(afterKill)}`);
     assert.deepEqual(afterKill, [{ processHandle: 'bg-1', since: 1000 }], 'a kill reply is not a process exit');
     assert.deepEqual(managerView('session-1'), [{ kind: 'background-task', id: 'bg-1', since: 1000 }]);
 
     transport.emitProcessExited('bg-1', 137);
-    const afterExited = driver.readBackgroundLeases('session-1');
+    const afterExited = driver.background.list('session-1');
     console.log(`afterExited=${formatLeases(afterExited)}`);
     assert.deepEqual(afterExited, []);
     assert.deepEqual(managerView('session-1'), []);
@@ -540,14 +540,14 @@ test('a process that exits on its own releases every handle exactly once and add
   const host = createHost();
   try {
     await startResident(driver, host, sink);
-    await driver.spawnBackgroundProcess('session-1', { processHandle: 'bg-1', command: ['bash', '-lc', 'sleep 30'] });
-    await driver.spawnBackgroundProcess('session-1', { processHandle: 'bg-2', command: ['bash', '-lc', 'sleep 60'] });
-    const released = driver.readBackgroundLeases('session-1').map((lease) => lease.processHandle);
+    await driver.background.spawn('session-1', { processHandle: 'bg-1', command: ['bash', '-lc', 'sleep 30'] });
+    await driver.background.spawn('session-1', { processHandle: 'bg-2', command: ['bash', '-lc', 'sleep 60'] });
+    const released = driver.background.list('session-1').map((lease) => lease.processHandle);
     const addedBeforeExit = addedCount('session-1');
 
     transport.die('signal');
 
-    const ledgerAfterExit = driver.readBackgroundLeases('session-1');
+    const ledgerAfterExit = driver.background.list('session-1');
     const leaseAddedAfterExit = addedCount('session-1') - addedBeforeExit;
     console.log(
       `released=[${released.join(',')}] ledgerAfterExit=${formatLeases(ledgerAfterExit)} leaseAddedAfterExit=${leaseAddedAfterExit}`,
@@ -574,9 +574,9 @@ test('the same lease assertion rejects a list-based reading (AC8)', async () => 
   try {
     await startResident(driver, host, sink);
     transport.backgroundTerminals = [];
-    await driver.spawnBackgroundProcess('session-1', { processHandle: 'bg-1', command: ['bash', '-lc', 'sleep 30'] });
+    await driver.background.spawn('session-1', { processHandle: 'bg-1', command: ['bash', '-lc', 'sleep 30'] });
 
-    const handleBased = driver.readBackgroundLeases('session-1').map((lease) => lease.processHandle);
+    const handleBased = driver.background.list('session-1').map((lease) => lease.processHandle);
     const emptyListReference = createListBasedReference(transport.backgroundTerminals);
     emptyListReference.feedProcessExited('bg-1');
     const listBased = emptyListReference.handles();
@@ -612,8 +612,8 @@ test('the driver conforms to IProviderHostDriver and the ledger keeps state insi
   for (const verb of ['startHost', 'bind', 'submit', 'interrupt', 'reconfigure', 'unbind', 'closeHost'] as const) {
     assert.equal(typeof conformance[verb], 'function', `${verb} must be implemented`);
   }
-  assert.equal(typeof driver.spawnBackgroundProcess, 'function');
-  assert.equal(typeof driver.readBackgroundLeases, 'function');
+  assert.equal(typeof driver.background.spawn, 'function');
+  assert.equal(typeof driver.background.list, 'function');
 
   const source = readFileSync(
     new URL('../list/codex/host/codex-background-lease-ledger.ts', import.meta.url),

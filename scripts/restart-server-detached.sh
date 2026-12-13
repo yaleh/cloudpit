@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# restart-server-detached.sh — restart the :3001 claudecodeui server (the fixed systemd user unit
-# claudecodeui-server.service, via scripts/serve-scoped.sh) from OUTSIDE that unit's cgroup.
+# restart-server-detached.sh — restart the :3001 Cloudpit server (the fixed systemd user unit
+# cloudpit-server.service, via scripts/serve-scoped.sh) from OUTSIDE that unit's cgroup.
 #
 # Successor to ~/.ccui-restart/restart-3001-unit.sh. The differences that matter:
 #   * it NO LONGER reads PATH/HOST/SERVER_PORT out of the live server's /proc/<pid>/environ and hands
@@ -12,7 +12,7 @@
 #     serve-scoped.sh restart stops the transient (collected on stop), reloads, starts the fixed unit.
 #
 # WHY IT MUST RUN DETACHED: a Claude session opened from the web UI is a descendant of the server, i.e.
-# inside claudecodeui-server.service's cgroup, so `systemctl stop` kills the session that asked.
+# inside cloudpit-server.service's cgroup, so `systemctl stop` kills the session that asked.
 # `setsid` does not leave a cgroup. So the launcher re-runs itself as its own transient unit
 # (cui-restart-<id>.service) with a cgroup of its own, which survives the stop.
 #
@@ -40,7 +40,7 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-UNIT="${QUAY_SERVER_UNIT:-claudecodeui-server}"
+UNIT="${QUAY_SERVER_UNIT:-cloudpit-server}"
 BUILD_INFO_ROOT="${QUAY_BUILD_INFO_ROOT:-$ROOT}"
 PORT="${QUAY_RESTART_PORT:-3001}"
 HEALTH_PATH="${QUAY_RESTART_HEALTH_PATH:-/health}"
@@ -164,7 +164,7 @@ systemd-run --user --scope --quiet true >/dev/null 2>&1 || die "no usable system
 [ -f "$ROOT/scripts/serve-scoped.sh" ] || die "$ROOT/scripts/serve-scoped.sh missing"
 UNIT_DIR="${QUAY_UNIT_DIR:-$HOME/.config/systemd/user}"
 [ -f "$UNIT_DIR/$UNIT.service" ] || die "$UNIT_DIR/$UNIT.service is not installed — run scripts/install-server-unit.sh first"
-grep -q 'Restart=on-failure' "$UNIT_DIR/$UNIT.service" || die "the installed unit has no Restart=on-failure; re-run scripts/install-server-unit.sh"
+grep -q 'Restart=always' "$UNIT_DIR/$UNIT.service" || die "the installed unit has no Restart=always; re-run scripts/install-server-unit.sh"
 bash "$ROOT/scripts/install-server-unit.sh" --check >/dev/null 2>&1 || die "install-server-unit.sh --check refuses (run it by hand for the reason): the user manager's node/claude/PATH is not what the server needs"
 [ -f "$ROOT/dist-server/server/index.js" ] || die "dist-server/server/index.js missing — nothing to run"
 [ "$(systemctl --user is-active $UNIT.service 2>/dev/null)" = active ] || die "$UNIT.service is not active — use serve-scoped.sh start instead (this script restarts a running unit)"

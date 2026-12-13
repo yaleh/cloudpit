@@ -25,14 +25,15 @@ vi.mock('@/shared/hooks/useProviderCapabilities', () => ({
   useSessionForkingProviders: () => new Set<string>(),
   useResidentProviders: () => new Set<string>(),
 }));
-vi.mock('@/modules/sidebar/hooks/useProviderSessionIdCopy', () => ({
-  useProviderSessionIdCopy: () => ({
+vi.mock('@/shared/hooks/useSessionAddressCopy', () => ({
+  useSessionAddressCopy: () => ({
     copyState: 'idle', copyLabel: 'Copy session ID', setOptionsOpen: () => {},
-    handleCopyAction: () => {}, isCopyPending: false, CopyStateIcon: () => null,
+    handleCopyAction: () => {}, isCopyPending: false,
+    isCopyDisabled: false, CopyStateIcon: () => null,
   }),
 }));
 
-const { default: SessionOptions } = await import('@/modules/sidebar/SessionOptions');
+const { default: SessionOptions } = await import('@/modules/sidebar/projects/SessionOptions');
 const { default: SessionFilterEditor } = await import('@/modules/sidebar/SessionFilterEditor');
 
 const i18n = i18next.createInstance();

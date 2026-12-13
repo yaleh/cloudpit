@@ -216,14 +216,11 @@ const paneProps = (overrides: Partial<React.ComponentProps<typeof ChatMessagesPa
   hasMoreMessages: false,
   totalMessages: messages.length,
   sessionMessagesCount: messages.length,
-  visibleMessageCount: messages.length,
   visibleMessages: messages,
-  loadEarlierMessages: () => undefined,
   loadAllMessages: () => undefined,
   allMessagesLoaded: true,
   isLoadingAllMessages: false,
   loadAllJustFinished: false,
-  showLoadAllOverlay: false,
   createDiff: () => undefined,
   selectedProject: project,
   showThinking: true,
@@ -763,6 +760,7 @@ function createSessionStore(messagesBySession: Map<string, NormalizedMessage[]>)
     finalizeStreaming: vi.fn(),
     getMessages: vi.fn((sessionId: string) => messagesBySession.get(sessionId) ?? []),
     getSessionSlot: vi.fn((sessionId: string) => slotFor(sessionId)),
+    getTurnInterrupted: vi.fn(() => null),
   };
 }
 

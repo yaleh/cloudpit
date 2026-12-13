@@ -760,6 +760,52 @@ const BOTH_EMPTY_RESULT: ArchitectureGraphResult = {
 };
 
 /**
+ * The real default-filter reading from session `410b3e6b-…`: the entity graph is
+ * empty because the element filter hid 107 functions (5 mentioned by the
+ * session) and `call` edges — NOT because the analysis missed the session's
+ * files. The four unresolved paths are session-level and unrelated to the kind
+ * filter; they belong in the secondary note, never in the primary cause.
+ */
+const FILTER_HIDDEN_RESULT: ArchitectureGraphResult = {
+  mmd: { file: FILE_MMD, entity: '@startuml\n@enduml' },
+  graph: {
+    file: { nodes: [], edges: [] },
+    entity: { nodes: [], edges: [] },
+  },
+  stats: {
+    entityNodes: 0,
+    fileNodes: 0,
+    entityEdges: 0,
+    fileEdges: 0,
+    truncated: false,
+    entityTotal: 0,
+    fileTotal: 0,
+    seedFiles: 1,
+    seedIdentifiers: 5,
+    nodeCount: 0,
+    edgeCount: 0,
+    kindCounts: { function: 107 },
+    mentionedByKind: { function: 5 },
+    hidden: {
+      byKind: { function: 107 },
+      mentionedByKind: { function: 5 },
+      byRelation: { call: 54 },
+      isolated: 0,
+    },
+    unresolved: {
+      files: [
+        'src/modules/i18n/locales/en/chat.json',
+        '.worktrees/gap-agy-resident-custom-model-experiment/src/modules/chat/transcript/ProviderSelectionEmptyState.tsx',
+        '.worktrees/gap-agy-resident-custom-model-experiment/src/modules/i18n/locales/en/chat.json',
+        '.worktrees/.gap-chat-turn-range-assumes-user-row-clientroot-cache/2409230eb3d26bef/src/modules/chat/transcript/ProviderSelectionEmptyState.tsx',
+      ],
+      identifiers: [],
+    },
+  },
+  provenance: EMPTY_RESULT.provenance,
+};
+
+/**
  * The reading from a manifest with the real archguard pathologies: nested
  * scopes over the same files, absolute-path ids, and scopes belonging to other
  * projects. The server reports what it cleaned in `provenance.scopeHygiene`.
@@ -3636,7 +3682,7 @@ test('the truncation reading follows the current granularity and appends the omi
   assert.equal(unresolved?.getAttribute('data-architecture-unresolved'), '2');
   assert.match(
     unresolved?.textContent ?? '',
-    /^2 names mentioned in this session were not found in the analysis cache/,
+    /^2 names mentioned in this session were not found in the analyzed source graph/,
     `both unresolved seeds (1 file + 1 identifier) must be counted; got ${unresolved?.textContent}`,
   );
 
@@ -4002,7 +4048,7 @@ test('an empty seed set renders the empty state, not a blank graph', async () =>
   assert.ok(document.querySelector('[data-architecture-generated-at]') instanceof HTMLElement);
   assert.match(
     document.querySelector('[data-architecture-unresolved]')?.textContent ?? '',
-    /^0 names mentioned in this session were not found in the analysis cache/,
+    /^0 names mentioned in this session were not found in the analyzed source graph/,
   );
 });
 
@@ -4080,6 +4126,109 @@ test('the empty view names at most five unresolved files and counts the rest', a
   assert.ok(text.includes('and 2 more'), `the two files past the cap must become a count, got: ${text}`);
   assert.ok(!text.includes('.agents/skills/epsilon/SKILL.md'), 'the sixth file is folded into the count');
   assert.ok(!text.includes('.agents/skills/zeta/SKILL.md'), 'the seventh file is folded into the count');
+});
+
+test('the empty state names the VIEW-level cause, not the session-level unresolved files', async () => {
+  apiMock.architectureGraph.mockResolvedValue(jsonResponse(FILTER_HIDDEN_RESULT));
+
+  render(<ArchitecturePanel projectId="project-1" sessionId="session-1" initialGranularity="entity" />);
+
+  const emptyState = await waitFor(() => {
+    const node = document.querySelector('[data-architecture-empty]');
+    assert.ok(node instanceof HTMLElement, 'the filtered-empty canvas must render its empty state');
+    return node;
+  });
+
+  assert.equal(
+    emptyState.getAttribute('data-architecture-empty-cause'),
+    'filter-hidden',
+    'the blank canvas is the element filter, not a cache miss',
+  );
+  assert.equal(
+    emptyState.getAttribute('data-architecture-empty-unresolved-count'),
+    '4',
+    'the session-level unresolved count is still stated, as a secondary reading',
+  );
+
+  const primary = emptyState.querySelector('[data-architecture-empty-primary]');
+  assert.ok(primary instanceof HTMLElement, 'the primary cause is rendered');
+  assert.match(primary.textContent ?? '', /107 functions/, 'the primary states the hidden functions');
+  assert.match(primary.textContent ?? '', /5 mentioned/, 'the primary carries the mentioned subset');
+  for (const file of FILTER_HIDDEN_RESULT.stats.unresolved.files) {
+    assert.ok(!(primary.textContent ?? '').includes(file), 'the primary cause never names an unresolved path');
+  }
+
+  const note = emptyState.querySelector('[data-architecture-empty-session-note]');
+  assert.ok(note instanceof HTMLElement, 'the unresolved names live in the secondary session note');
+  for (const file of FILTER_HIDDEN_RESULT.stats.unresolved.files) {
+    assert.ok((note.textContent ?? '').includes(file), `the session note names ${file}`);
+  }
+  assert.ok(
+    !(emptyState.textContent ?? '').includes('analysis cache'),
+    'neither the primary cause nor the session note claims a cache miss',
+  );
+
+  assert.ok(
+    within(emptyState).getByRole('button', { name: /show mentioned \(5\)/i }),
+    'the one-click mention recovery is offered',
+  );
+  assert.ok(
+    within(emptyState).getByRole('button', { name: /show all/i }),
+    'show-all is offered',
+  );
+  assert.equal(
+    emptyState.querySelector('[data-architecture-empty-reset]'),
+    null,
+    'reset is a no-op under the shipped default filter and must not be rendered',
+  );
+});
+
+test('the empty state\'s Show mentioned action turns on the hidden kind\'s switch', async () => {
+  apiMock.architectureGraph.mockResolvedValue(jsonResponse(FILTER_HIDDEN_RESULT));
+
+  render(<ArchitecturePanel projectId="project-1" sessionId="session-1" initialGranularity="entity" />);
+
+  const emptyState = await waitFor(() => {
+    const node = document.querySelector('[data-architecture-empty]');
+    assert.ok(node instanceof HTMLElement);
+    return node;
+  });
+  fireEvent.click(within(emptyState).getByRole('button', { name: /show mentioned \(5\)/i }));
+
+  await waitFor(() => {
+    assert.equal(apiMock.architectureGraph.mock.calls.length, 2, 'adding a mentioned kind is a widening: it re-requests');
+  });
+  const params = (apiMock.architectureGraph.mock.calls[1] as unknown[])[3] as Record<string, unknown>;
+  assert.deepEqual(
+    params.keepMentionedKinds,
+    ['function'],
+    'the click adds the hidden mentioned kind to keepMentionedKinds',
+  );
+});
+
+test('the empty state\'s Show all action yields the showAllFilter shape', async () => {
+  apiMock.architectureGraph.mockResolvedValue(jsonResponse(FILTER_HIDDEN_RESULT));
+
+  render(<ArchitecturePanel projectId="project-1" sessionId="session-1" initialGranularity="entity" />);
+
+  const emptyState = await waitFor(() => {
+    const node = document.querySelector('[data-architecture-empty]');
+    assert.ok(node instanceof HTMLElement);
+    return node;
+  });
+  fireEvent.click(within(emptyState).getByRole('button', { name: /show all/i }));
+
+  await waitFor(() => {
+    assert.equal(apiMock.architectureGraph.mock.calls.length, 2, 'showing every kind is a widening: it re-requests');
+  });
+  assert.deepEqual(
+    (apiMock.architectureGraph.mock.calls[1] as unknown[])[3],
+    {
+      kinds: ['class', 'interface', 'enum', 'abstract', 'function', 'other'],
+      relations: ['inheritance', 'implementation', 'composition', 'dependency'],
+    },
+    'Show all shows every kind, keeps the relation preset, and drops the by-kind switches',
+  );
 });
 
 test('the fetch effect tears down cleanly when the panel unmounts mid-request', async () => {

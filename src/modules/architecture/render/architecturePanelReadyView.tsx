@@ -26,7 +26,7 @@ import { panelFilterFragments } from '@/modules/architecture/render/architecture
 import { panelReadoutFragments } from '@/modules/architecture/render/architecturePanelReadout';
 import { panelMobileChromeFragments } from '@/modules/architecture/render/architecturePanelMobileChrome';
 import { nodeIdShapeOf } from '@/modules/architecture/render/architecturePanelShared';
-import type { ArchitecturePanelScope } from '@/modules/architecture/render/ArchitecturePanel';
+import type { ArchitecturePanelScope } from '@/modules/architecture/render/architecturePanelModel';
 
 /** The ready arm of the panel model. */
 type ReadyScope = Extract<ArchitecturePanelScope, { branch: 'ready' }>;

@@ -45,7 +45,7 @@ rather than the process growing until the *host* thrashes. See below for the num
 
 The two halves of that sentence are now doing different work, and it is worth being precise about
 which one protects the server. A systemd user service is not a cgroup boundary against the
-processes its own `ExecStart` goes on to spawn: `claudecodeui-server.service` owns everything the
+processes its own `ExecStart` goes on to spawn: `cloudpit-server.service` owns everything the
 server forks, so with the server's unit at `memory.max=max` the kernel would reap server *and*
 sessions together. Isolation only began to hold when the sessions stopped being in that unit's
 cgroup — which is what the session scopes below do. The server still has no cap, on purpose; it
@@ -157,8 +157,8 @@ practice). Its positive control is a benign fixture holding ~30 % of the ceiling
 ### `scripts/serve-scoped.sh start|stop|restart|status`
 
 > **Fixed unit (2026-10-05).** In production this script no longer creates a transient unit and no
-> longer passes any `PATH`. It drives the installed `claudecodeui-server.service`
-> (`scripts/systemd/claudecodeui-server.service`, installed by `scripts/install-server-unit.sh`,
+> longer passes any `PATH`. It drives the installed `cloudpit-server.service`
+> (`scripts/systemd/cloudpit-server.service`, installed by `scripts/install-server-unit.sh`,
 > which adds a per-host drop-in with `WorkingDirectory=` and the log path). `node` and `claude` come
 > from the *user manager's* environment, set by the user in
 > `~/.config/environment.d/995-nvm-node.conf` (the file name must sort after `99-environment.conf`,
@@ -171,19 +171,21 @@ practice). Its positive control is a benign fixture holding ~30 % of the ceiling
 > `~/.ccui-restart/restart-unit.log`, and checks that the new server's PATH carries no plugin bin
 > dirs and resolves the nvm node).
 
-Runs `npm run server` as the transient unit `claudecodeui-server.service` with the repo as working
+Runs `npm run server` as the transient unit `cloudpit-server.service` with the repo as working
 directory, `HOST` (default `0.0.0.0`) and `SERVER_PORT` (default `3001`), and stdout/stderr appended
 to `server.log`. Refuses to `start` when already active, and refuses to run at all — exit 3, with
 the reason on stderr — when there is no *usable* systemd user manager, rather than starting an
 unscoped server.
 
-**Restart policy.** The unit carries `Restart=on-failure`, `RestartSec=5`, `StartLimitBurst=5`,
+**Restart policy.** The unit carries `Restart=always`, `RestartSec=5`, `StartLimitBurst=5`,
 `StartLimitIntervalSec=60`. Isolation alone still left a dead server dead: on 2026-09-25
 `server.log` simply ended and the only detector was a person happening to look. A crash, a `kill -9`
-or an abort now brings the server back within ~5s. A *clean* `stop` is not a failure and is never
-restarted — the burst limit is the asymmetry that matters in the other direction: five restarts
-inside 60s means something is genuinely wrong, and the unit is left visibly failed instead of
-spinning forever.
+or an abort now brings the server back within ~5s. `always` (not `on-failure`) is load-bearing: the
+server's SIGTERM handler exits 0, so an **external** SIGTERM is a success to systemd — on
+2026-12-12 two of them left the unit down for 6m15s and 10m07s. A *clean* `systemctl stop` is a
+stop job and is still never restarted — the burst limit is the asymmetry that matters in the other
+direction: five restarts inside 60s means something is genuinely wrong, and the unit is left
+visibly failed instead of spinning forever.
 
 **Heap ceiling.** The server starts with `NODE_OPTIONS=--max-old-space-size=<MB>`, default **2048**,
 `QUAY_SERVER_HEAP_MB` overriding it and `off` (or `0`) omitting it. A caller's own `NODE_OPTIONS` is
@@ -217,7 +219,7 @@ A graceful stop or restart ends **every** session this server hosts (see `### Re
 for why), and nothing comes back afterwards except what a client re-`--resume`s. Three checks before
 you restart:
 
-- **Count what you are about to stop.** `systemctl --user list-units 'claudecodeui-session-*'` lists
+- **Count what you are about to stop.** `systemctl --user list-units 'cloudpit-session-*'` lists
   every live session scope; that count is how many sessions the restart will end. A number you cannot
   explain is a reason to look before stopping, not after.
 - **Batch the deploy.** Fold the changes of one deployment into a single restart instead of
@@ -234,7 +236,7 @@ you restart:
 A resident session is not one process. It is the provider CLI plus the MCP servers it starts (pdf,
 playwright, …), and when the CLI is launched through an npm shim, a wrapper process on top. On this
 host that is roughly 1 GB of RSS per idle session. All of it used to land in
-`claudecodeui-server.service`'s cgroup, where `memory.max` is `max` — so a single runaway session,
+`cloudpit-server.service`'s cgroup, where `memory.max` is `max` — so a single runaway session,
 or one MCP it launched, was enough for the kernel to reap the whole unit with the server in it. The
 2026-09-25 fix separated *tests* from the server; this separates *sessions* from the server.
 
@@ -243,8 +245,8 @@ the SDK's `spawnClaudeCodeProcess` hook. `mapCliOptionsToSDK` installs it, so ev
 as:
 
 ```
-systemd-run --user --scope --quiet --unit=claudecodeui-session-<serverPid>-<rand> \
-  --slice=cloudcli-resident.slice -p MemoryMax=<cap> -p MemorySwapMax=0 -- <command> <args…>
+systemd-run --user --scope --quiet --unit=cloudpit-session-<serverPid>-<rand> \
+  --slice=cloudpit-resident.slice -p MemoryMax=<cap> -p MemorySwapMax=0 -- <command> <args…>
 ```
 
 `--scope` registers a transient scope and then `exec`s the target on the same PID, so stdio, PID and
@@ -263,9 +265,9 @@ configurability and left the numbers to that reading.
 | Piece | Value |
 |---|---|
 | per-session cap | `CLAUDE_SESSION_MEMORY_MAX`, default `8G`; `off` (or `0`) disables wrapping |
-| slice | `CLAUDE_RESIDENT_SLICE`, default `cloudcli-resident.slice`; `off` (or `0`) places the scope in no slice (the pre-slice behaviour) |
+| slice | `CLAUDE_RESIDENT_SLICE`, default `cloudpit-resident.slice`; `off` (or `0`) places the scope in no slice (the pre-slice behaviour) |
 | slice total cap | `CLAUDE_RESIDENT_SLICE_MEMORY_MAX`, default unset — no cap is imposed and the slice keeps whatever the operator set; `off`, `0` and `infinity` all mean the same, because `infinity` is what `systemctl` reports for an uncapped unit |
-| unit name | `claudecodeui-session-<serverPid>-<8 hex>` — the owner PID is in the name so a later process can tell whether the server that made the scope still exists |
+| unit name | `cloudpit-session-<serverPid>-<8 hex>` — the owner PID is in the name so a later process can tell whether the server that made the scope still exists |
 | degradation | no usable systemd user manager (macOS, CI, containers) → the factory returns `undefined`, the option is **not set**, and the SDK spawns the CLI exactly as before; one log line says so |
 
 The slice cap is applied with `systemctl --user set-property <slice> MemoryMax=<value>` — the slice
@@ -298,7 +300,7 @@ what confines the kill — and also means nothing collects it when the server go
   those sessions — on the **next** start, not immediately.
 - **A graceful stop or restart ends every session this server hosts.** `server/index.ts` installs
   `SIGTERM` and `SIGINT` handlers, and both call `shutdownRuntimeServices`, which stops every
-  `claudecodeui-session-*` scope whose encoded owner PID is this server's. So `systemctl --user
+  `cloudpit-session-*` scope whose encoded owner PID is this server's. So `systemctl --user
   restart`, `serve-scoped.sh restart`, and `scripts/restart-server-detached.sh` all take **every**
   hosted session with them, at roughly one scope per second — measured on 2026-10-06, when five
   restarts between 08:30 and 10:21 each stopped 2–8 scopes (the largest, eight scopes, took about five
@@ -325,7 +327,7 @@ machine can branch on.
 
 Re-runnable proof of the containment claims, as readings rather than as source text:
 `server/modules/session-hosts/tests/process-containment.test.ts` (criterion AC-167) injects a 96M
-per-session cap and a slice cap, drives real scopes inside `cloudcli-resident.slice`, and reads four
+per-session cap and a slice cap, drives real scopes inside `cloudpit-resident.slice`, and reads four
 things — the argv and the two caps systemd actually holds on the created unit; a bounded 384 MiB hog
 being reaped with its host reading `closeReason: 'exited'`, `closeDetail: 'oom'`, alongside a third
 child that merely exits non-zero and must read `error`; the sibling under the same slice and the test
@@ -342,7 +344,7 @@ are their own problem, and the append target should be revisited once it is solv
 ### `scripts/serve-scoped-check.sh [all|fake|restart|stop|heap]`
 
 Re-runnable proof of the two promises above, as readings rather than as source text — grepping the
-script for `Restart=on-failure` would pass for a unit that never comes back.
+script for `Restart=always` would pass for a unit that never comes back.
 
 | Section | What it reads |
 |---|---|
@@ -453,7 +455,7 @@ minted under a different secret cannot be verified), and the driver adopts the s
 
 The sampler takes one tick every 5s and reads `/proc/<pid>` (RSS, `VmHWM`), the server's own
 `/status` command (V8 heap), `fd`/thread/child counts, the cgroup's `memory.current`, and the number
-of `claudecodeui-session-*` scopes. Then:
+of `cloudpit-session-*` scopes. Then:
 
 | Criterion | Shape | What it can and cannot see |
 |---|---|---|
@@ -512,7 +514,7 @@ Every exit path — green, red, harness error, `Ctrl-C` — runs the same trap: 
 **this** server's pid are stopped (they are transient units in the same slice, *not* children of the
 server's unit, so stopping the unit would leave them behind), the soak unit is stopped and reset, and
 the mock gateway is killed. Scopes are matched by the owner pid embedded in their name
-(`claudecodeui-session-<ownerPid>-<suffix>`), so a scope belonging to the operator's own session is
+(`cloudpit-session-<ownerPid>-<suffix>`), so a scope belonging to the operator's own session is
 never a candidate. The run's last line reports what it did:
 `cleanup: stopped N session scope(s); unit=gone; scopes-of-this-server-left=0`.
 
@@ -634,7 +636,9 @@ Two things this pair *does* establish, independently of the differential:
 ### The 30-minute reading, and what it says about the 2048MB heap default
 
 `gap-server-unit-restart-heap-limit` gave the server unit `Restart=on-failure` plus a provisional
-`--max-old-space-size=2048`, explicitly "待 soak 读数收紧". The reading has now arrived (one run,
+`--max-old-space-size=2048`, explicitly "待 soak 读数收紧". (The policy was later widened to
+`Restart=always` after the 2026-12-12 external-SIGTERM incident; the heap-ceiling reading below is
+unaffected.) The reading has now arrived (one run,
 `bash scripts/soak.sh --duration 1800`, real server, real CLI behind the mock gateway; log kept as
 `dod-1800.log`, report `dod-1800-report.json`):
 
@@ -673,6 +677,12 @@ instrument for choosing this value: a cap needs the high-water, and a trend cann
 uncollected garbage already sets. The series are reported here for completeness, not as the basis.
 
 ## Second incident (2026-09-25 10:38–10:53) and what was retired
+
+> **Legacy readings.** This section and the per-project-ceiling section below quote journals captured
+> before the Cloudpit service-identity rename. Their `claudecodeui-server.service` /
+> `claudecodeui-session-*` / `cloudcli-resident.slice` names are the names in force at the time and
+> are preserved verbatim; current names are `cloudpit-server.service`,
+> `cloudpit-session-*` and `cloudpit-resident.slice`.
 
 The machine thrashed for ~15 minutes (load average 4309) and the operator killed the node processes
 by hand. Reconstructed from the user journal, because the processes were gone:
@@ -918,7 +928,7 @@ Evaluated 2026-10-06 and deliberately not done; the reasoning is recorded so it 
    `gap-suite-server-dispatch-longest-first-and-parallel-static-stages`; this task does not touch it.
 
 **Re-evaluation trigger:** once (1) and (2) above have landed, if the journal shows another
-`claudecodeui-session-*.scope … oom-kill` whose killed session's last command contains
+`cloudpit-session-*.scope … oom-kill` whose killed session's last command contains
 `scripts/test.sh`, file a new task (direction: wrap once at the entry point only, thread
 `QUAY_MEMORY_SLICE` through, and skip when already inside a limited scope).
 

@@ -180,7 +180,15 @@ test('AC4: a real tarball exposes only the cloudpit bin, and a synthetic cloudcl
     const packOutput = execFileSync(
       'npm',
       ['pack', '--ignore-scripts', '--json', '--pack-destination', packDirectory],
-      { cwd: ROOT, encoding: 'utf8' },
+      {
+        cwd: ROOT,
+        encoding: 'utf8',
+        // `npm pack --json` prints the whole packed-file manifest, which grows with the
+        // packaging surface (dist/, dist-server/, scripts/, ...). The execFileSync default
+        // of 1 MiB is below the manifest size of a full tree and turns this identity check
+        // red with ENOBUFS, so the buffer is stated explicitly rather than inherited.
+        maxBuffer: 128 * 1024 * 1024,
+      },
     );
     /** @type {{ filename: string }[]} */
     const packed = JSON.parse(packOutput);

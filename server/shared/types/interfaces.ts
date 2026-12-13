@@ -12,10 +12,13 @@ import type {
   HostResidentLaunch,
   HostResidentStartResult,
   HostTurnInput,
+  IProviderSettingsSurface,
   LLMProvider,
   McpScope,
   NormalizedMessage,
   ProcessHost,
+  ProviderCommand,
+  ProviderCommandListOptions,
   ProviderSkill,
   ProviderSkillListOptions,
   ProviderAuthStatus,
@@ -28,12 +31,16 @@ import type {
   ProviderRuntimePermissionGateway,
   ProviderRuntimeWriter,
   ProviderTranscriptMessage,
+  SessionAddress,
+  SessionAddressContext,
   SessionAskEvent,
   SessionBinding,
   UpsertProviderMcpServerInput,
 } from './index.js';
 
 //----------------- PROVIDER CONTRACT INTERFACES ------------
+
+export type { IProviderSettingsSurface } from './provider-contract.js';
 
 /**
  * Live execution contract implemented by each provider SDK/CLI adapter.
@@ -83,10 +90,8 @@ export interface IProvider {
   /**
    * Process-lifetime ownership. Present only for providers that can hold a
    * process across turns (Claude `resident`) or multiplex several conversations
-   * onto one already-running process. Its absence is the normal case: every
-   * provider without it is driven by the session-host manager's default per-run
-   * wrapper, which keeps the existing `IProviderRuntime.run`/`abort` contract as
-   * the whole of the provider's lifecycle.
+   * onto one already-running process. Absent is the normal case: the session-host
+   * manager's default per-run wrapper keeps `run`/`abort` as the whole lifecycle.
    */
   readonly hostDriver?: IProviderHostDriver;
   /**
@@ -100,15 +105,50 @@ export interface IProvider {
    */
   readonly shell?: IProviderShell;
   /**
-   * Token/context-usage reader.
-   *
-   * Same shape of seam as `shell`: the usage service dispatches through this
-   * facet, so a provider that reports usage differently (or not at all) states
-   * that in its own directory instead of adding a name branch to the service.
-   * Absent means the Claude transcript reader is used, which is what a
-   * runtime-registered id without a facet has always done.
+   * Token/context-usage reader. Same shape of seam as `shell`: the usage service
+   * dispatches through this facet, so a provider that reports usage differently
+   * (or not at all) states that in its own directory instead of adding a name
+   * branch to the service. Absent means the Claude transcript reader is used.
    */
   readonly tokenUsage?: IProviderTokenUsage;
+  /**
+   * Commands the provider's runtime advertises for its own slash menu.
+   *
+   * Same shape of seam as `skills` and `tokenUsage`: the client fetches them
+   * through one route, and a provider that advertises no commands (or whose
+   * runtime has not answered yet) simply mounts no facet — the route then
+   * answers an empty list rather than an error. Absence is the normal case for
+   * every provider whose commands are discovered from disk instead.
+   */
+  readonly commands?: IProviderCommands;
+  /**
+   * The address facet: one provider-neutral projection of "where can another
+   * independent session send to this conversation".
+   *
+   * Same seam shape as `shell`/`tokenUsage`: the provider's id space and live
+   * delivery channel are its own business, so the shared session-host listing
+   * consults this facet instead of branching on the provider id. Absent means
+   * the provider publishes no address, which is the fail-closed answer for a
+   * runtime-registered id with no such channel.
+   */
+  readonly sessionAddress?: IProviderSessionAddress;
+  /** Provider-owned models panel (e.g. its own models.json); absent mounts no such route. */
+  readonly settings?: IProviderSettingsSurface;
+}
+
+// ---------------------------
+//----------------- SESSION ADDRESS INTERFACE ------------
+/**
+ * Resolves one binding's send address from facts the host listing already holds.
+ *
+ * MUST be a pure reading: it may inspect the provider's own live state (a
+ * driver's thread ownership, the conversation ledger on disk) but must not
+ * write, spawn or resume anything. `available` is the promise that the value
+ * can be delivered to *now*; a channel that would need a resume first is
+ * `thread-not-deliverable` / `conversation-not-found`, never a published id.
+ */
+export interface IProviderSessionAddress {
+  resolve(context: SessionAddressContext): SessionAddress;
 }
 
 // ---------------------------
@@ -526,7 +566,7 @@ export interface IProviderModels {
   /**
    * Returns the curated predefined catalog owned by this provider adapter.
    */
-  getSupportedModels(): Promise<ProviderModelsDefinition>;
+  getSupportedModels(ownerUserId?: number): Promise<ProviderModelsDefinition>;
 
   /**
    * Reads the model the provider itself believes one session is running with.
@@ -537,7 +577,7 @@ export interface IProviderModels {
    * are read-only and must fall back to the catalog default when the
    * provider-specific lookup finds nothing.
    */
-  getCurrentActiveModel(sessionId?: string): Promise<ProviderCurrentActiveModel>;
+  getCurrentActiveModel(sessionId?: string, ownerUserId?: number): Promise<ProviderCurrentActiveModel>;
 
   /**
    * Whether a model selection may name the upstream provider it runs under.
@@ -595,6 +635,21 @@ export interface IProviderSkills {
   removeSkill(
     input: ProviderSkillRemoveInput,
   ): Promise<{ removed: boolean; provider: LLMProvider; directoryName: string }>;
+}
+
+// ---------------------------
+//----------------- PROVIDER COMMANDS INTERFACE ------------
+/**
+ * Runtime-advertised command listing for one provider.
+ *
+ * A provider command is not executable by the app: it is the provider's own
+ * slash command, announced when its runtime opened a session. The facet is
+ * read-only and answers with an empty list when the runtime has advertised
+ * nothing yet, so the client can merge the answer unconditionally.
+ */
+export interface IProviderCommands {
+  /** Lists the provider's advertised commands, optionally for one app session. */
+  listCommands(options?: ProviderCommandListOptions): Promise<ProviderCommand[]>;
 }
 
 // ---------------------------
@@ -666,13 +721,19 @@ export interface IProviderSessions {
    * the conversation should start over. `found` is false when `anchorId` is not
    * in the transcript, which the caller must report rather than guess at.
    *
+   * `null` (the whole answer) says this provider build cannot replace THIS
+   * anchor at all — e.g. its runtime advertises no fork capability — even though
+   * the provider does implement the facet for other anchors. The caller reports
+   * that as "edit not supported" rather than as a missing row, and must not
+   * start a replacement run.
+   *
    * Implemented only by providers whose transcripts have stable per-row
    * identity; its absence is what makes "edit this message" unavailable.
    */
   resolveEditAnchor?(
     sessionId: string,
     anchorId: string,
-  ): Promise<{ found: boolean; resumeThroughId: string | null }>;
+  ): Promise<{ found: boolean; resumeThroughId: string | null } | null>;
 
   /**
    * Rewinds the session so `keepThroughId` is the last row of its

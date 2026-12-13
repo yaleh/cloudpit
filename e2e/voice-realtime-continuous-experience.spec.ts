@@ -86,6 +86,7 @@ import {
   type ScriptedUpstreamServer,
   type ScriptedVadRecord,
 } from './voiceRealtimeScriptedUpstream';
+import { publishVoiceUpstreamEndpoint } from './support/voice-upstream-endpoint';
 import {
   awaitClientMounted,
   warmClientStartup,
@@ -784,10 +785,6 @@ test.describe('live voice continuous experience (X-1..X-7)', () => {
 
     const fixtureHome = process.env.QUAY_E2E_DEBUG_AGENT_HOME;
     if (!fixtureHome) throw new Error('playwright.config.ts must publish QUAY_E2E_DEBUG_AGENT_HOME');
-    const upstreamPort = Number(process.env.QUAY_E2E_VOICE_REALTIME_PORT);
-    if (!Number.isInteger(upstreamPort) || upstreamPort <= 0) {
-      throw new Error('playwright.config.ts must publish QUAY_E2E_VOICE_REALTIME_PORT for this selection');
-    }
 
     const dataDir = path.dirname(fixtureHome);
     const journalDir = path.join(dataDir, 'voice-realtime-log');
@@ -797,7 +794,8 @@ test.describe('live voice continuous experience (X-1..X-7)', () => {
     // appends, so the reading cannot move with the CI scheduler. The wall-clock base is the open
     // question V-1 answers on the real endpoint, and it is covered by the in-process criterion
     // (`voice-realtime-fake-vad-upstream.test.ts`), which can step a clock deterministically.
-    const upstream = await startScriptedUpstream(upstreamPort);
+    const upstream = await startScriptedUpstream(0);
+    publishVoiceUpstreamEndpoint(upstream.port());
     upstream.armVad({
       timeBase: 'audio-time',
       threshold: 0.5,

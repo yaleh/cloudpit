@@ -379,6 +379,11 @@ test('the outline reports every user turn in absolute order, from the same cache
 
       const outline = await sessionsService.fetchOutline(SESSION_ID);
 
+      // A session bound to a provider transcript is indexed: `ready` is not a
+      // mere presence flag — it is true here and false for an unbound app
+      // session (the dedicated case below).
+      assert.equal(outline.ready, true);
+
       // `total` is the pagination total — the same full array, not a count of
       // raw JSONL rows.
       assert.equal(outline.total, full.total);
@@ -417,6 +422,27 @@ test('the outline reports every user turn in absolute order, from the same cache
         SAME_MS_TIMESTAMP,
       ]);
       assert.deepEqual(outline.turns.map((turn) => turn.preview), EXPECTED_PREVIEWS);
+    });
+  } finally {
+    await rm(projectDirectory, { recursive: true, force: true });
+  }
+});
+
+test('the outline reports an app session with no provider transcript as not ready', { concurrency: false }, async () => {
+  const projectDirectory = await mkdtemp(path.join(os.tmpdir(), 'session-turn-outline-unbound-'));
+
+  try {
+    await withIsolatedDatabase(async () => {
+      // `createAppSession` leaves `provider_session_id` NULL: the app session
+      // exists before any provider transcript does. That is the 4-second window
+      // the readiness flag exists for — the empty answer is NOT authoritative.
+      sessionsDb.createAppSession('outline-unbound-1', 'claude', projectDirectory, 'Unbound outline session');
+
+      const outline = await sessionsService.fetchOutline('outline-unbound-1');
+
+      assert.equal(outline.ready, false, 'an unbound session must report that it is not indexed');
+      assert.equal(outline.total, 0);
+      assert.deepEqual(outline.turns, []);
     });
   } finally {
     await rm(projectDirectory, { recursive: true, force: true });

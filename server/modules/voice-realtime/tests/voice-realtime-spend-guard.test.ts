@@ -243,7 +243,12 @@ test('AC3 the assembly point carries the default window cap, calls the resolver 
   // Source reading, the house's established way of pinning a composition-root decision: the seams
   // are assembled at boot inside a function no unit test can call (it needs the whole MCP surface),
   // so the assertion is on the source the process actually runs.
-  const source = readFileSync(path.join(HERE, '../../../index.ts'), 'utf8');
+  // The assembly point and the diagnosis route moved into the composition root's
+  // voice and HTTP composition steps, so the source reading covers both files.
+  const source = [
+    readFileSync(path.join(HERE, '../../../voice-realtime-seams-wiring.ts'), 'utf8'),
+    readFileSync(path.join(HERE, '../../../http-routes-wiring.ts'), 'utf8'),
+  ].join('\n');
   const spendGuard = objectLiteralAt(source, 'spendGuard: {');
 
   const literalGone = !/\b0\.015\b/.test(spendGuard);
@@ -277,7 +282,7 @@ test('AC3 the assembly point carries the default window cap, calls the resolver 
 
   // (a) the old ¥0.015 default cannot come back through the assembled guard.
   assert.ok(literalGone, 'the spendGuard literal must not carry the removed ¥0.015 default');
-  assert.ok(literalGoneFileWide, 'and nothing else in server/index.ts should carry it either');
+  assert.ok(literalGoneFileWide, 'and nothing else in the composition root\'s voice/HTTP wiring should carry it either');
   // (b) exactly ONE call site, and it is the assembly point's, reading the environment, the
   // route's override and THIS connection's settings reading — resolved once, not per knob.
   assert.equal(resolverCalls, 1);

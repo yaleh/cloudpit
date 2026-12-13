@@ -45,10 +45,14 @@ const PROJECT: Project = {
 
 const NEW_SESSION_ID = 'server-minted-live-voice-session';
 const DESKTOP_WIDTH = 1280;
+const PROFILE_ID = 'deepseek-v41flash';
 
 /** Mutable state the doubles read: one case flips the gateway's answer or the open session. */
 const state = vi.hoisted(() => ({
   openSessionId: null as string | null,
+  provider: 'claude' as 'claude' | 'agy',
+  model: 'claude-sonnet-4-5',
+  modelProviderId: null as string | null,
   createSessionMode: 'ok' as 'ok' | 'http500' | 'empty-id',
   /** Every `POST /api/providers/sessions` the page made, so "none was made" is checkable. */
   createSessionPayloads: [] as Array<Record<string, unknown>>,
@@ -136,6 +140,26 @@ vi.mock('@/shared/api', () => ({
     forkSession: async () => ({ ok: true, json: async () => ({ data: { sessionId: NEW_SESSION_ID } }) }),
     commands: { list: async () => ({ ok: true, json: async () => ({ commands: [] }) }) },
     providers: {
+      // The session gateway checks a stated model against the provider's own
+      // catalog before minting the row (the same definition the server's
+      // `assertSelectableModel` resolves against). This mocked world offers,
+      // per provider, the model the page shows — so the allocation states it
+      // verbatim. The catalog is provider-keyed because the two cases below
+      // carry different selections (`claude` shows `claude-sonnet-4-5`, the agy
+      // gateway profile case shows `v4.1flash`); a single shared catalog would
+      // make the agy case's model look like a non-member and get substituted.
+      models: async (provider: string) => ({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: {
+            models:
+              provider === 'agy'
+                ? { DEFAULT: 'v4.1flash', OPTIONS: [{ value: 'v4.1flash' }] }
+                : { DEFAULT: 'claude-sonnet-4-5', OPTIONS: [{ value: 'claude-sonnet-4-5' }] },
+          },
+        }),
+      }),
       // The session gateway call under test. Its answer is switched per case;
       // the payload is kept so a case can read what the entry actually asked for.
       createSession: (payload: Record<string, unknown>) => {
@@ -221,13 +245,14 @@ vi.mock('@/modules/chat-voice/voice-realtime', async (importOriginal) => {
 
 vi.mock('@/modules/chat-session/hooks/useChatProviderState', () => ({
   useChatProviderState: () => ({
-    provider: 'claude',
+    provider: state.provider,
     setProvider: () => undefined,
     providerModels: { claude: 'claude-sonnet-4-5' },
     setStoredProviderModel: () => undefined,
     currentProviderEffort: 'medium',
     currentProviderEffortOptions: [{ value: 'medium' }],
-    currentProviderModel: 'claude-sonnet-4-5',
+    currentProviderModel: state.model,
+    currentProviderModelProviderId: state.modelProviderId,
     currentProviderModelOptions: [{ value: 'claude-sonnet-4-5', label: 'claude-sonnet-4-5' }],
     permissionMode: 'default',
     pendingPermissionRequests: [],
@@ -273,15 +298,12 @@ vi.mock('@/modules/chat-session/hooks/useChatSessionState', () => ({
       setIsUserScrolledUp: () => undefined,
       tokenBudget: null,
       setTokenBudget: () => undefined,
-      visibleMessageCount: 0,
       visibleMessages: [],
-      loadEarlierMessages: () => undefined,
       loadAllMessages: () => undefined,
       loadFullTranscript: async () => [],
       allMessagesLoaded: true,
       isLoadingAllMessages: false,
       loadAllJustFinished: false,
-      showLoadAllOverlay: false,
       createDiff: () => [],
       scrollContainerRef: { current: null },
       scrollContentRef: null,
@@ -377,6 +399,9 @@ beforeEach(() => {
   Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: DESKTOP_WIDTH });
   Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 900 });
   state.openSessionId = null;
+  state.provider = 'claude';
+  state.model = 'claude-sonnet-4-5';
+  state.modelProviderId = null;
   state.createSessionMode = 'ok';
   state.createSessionPayloads = [];
   state.requestLog = [];
@@ -403,6 +428,20 @@ const tapLiveVoice = async (view: ReturnType<typeof renderInterface>) => {
     fireEvent.click(view.getByTestId('live-voice-button'));
   });
 };
+
+test('the Live Voice entry carries an agy gateway profile binding on allocation', async () => {
+  state.provider = 'agy';
+  state.model = 'v4.1flash';
+  state.modelProviderId = PROFILE_ID;
+  const view = renderInterface(null);
+
+  await tapLiveVoice(view);
+
+  assert.equal(state.createSessionPayloads.length, 1);
+  assert.equal(state.createSessionPayloads[0].provider, 'agy');
+  assert.equal(state.createSessionPayloads[0].model, 'v4.1flash');
+  assert.equal(state.createSessionPayloads[0].modelProviderId, PROFILE_ID);
+});
 
 test('the Live Voice entry states the new session\'s selection on the gateway call', async () => {
   const view = renderInterface(null);

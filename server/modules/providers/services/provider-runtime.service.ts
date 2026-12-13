@@ -2,7 +2,11 @@ import { sessionsDb } from '@/modules/database/index.js';
 import { readProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
 import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
 import { providerModelsService } from '@/modules/providers/services/provider-models.service.js';
-import { sessionsService } from '@/modules/providers/services/sessions.service.js';
+import {
+  defaultResidentLaunchOptions,
+  recordedServiceProfileId,
+} from '@/modules/providers/services/resident-launch-options.service.js';
+import { resolveProviderSessionId } from '@/modules/providers/services/runtime/provider-session-id.js';
 import { sessionHostManager as processWideSessionHostManager } from '@/modules/session-hosts/index.js';
 import type { SessionHostManager } from '@/modules/session-hosts/index.js';
 import type { IProvider } from '@/shared/interfaces.js';
@@ -236,7 +240,7 @@ const BACKGROUND_TASK_CALL_TIMEOUT_ENV = 'CLAUDE_BACKGROUND_TASK_CALL_TIMEOUT_MS
 const defaultDependencies: ProviderRuntimeServiceDependencies = {
   listProviders: () => readProviderRegistryPort().listProviders(),
   resolveProvider: (provider) => readProviderRegistryPort().resolveProvider(provider),
-  resolveProviderSessionId: (sessionId) => sessionsService.resolveProviderSessionId(sessionId),
+  resolveProviderSessionId: (sessionId) => resolveProviderSessionId(sessionId),
   resolveResumeModel: (provider, sessionId, requestedModel) =>
     providerModelsService.resolveResumeModel(provider, sessionId, requestedModel),
   getProviderModels: (provider) => providerModelsService.getProviderModels(provider),
@@ -292,45 +296,6 @@ function defaultResidentBackgroundTaskSupported(provider: string): boolean {
     .getProviderCapabilities(provider as LLMProvider)
     ?.residentFeatures;
   return features?.backgroundTasks === true;
-}
-
-/**
- * The options a resident session's next turn would launch under, with no turn.
- *
- * Assembled from the same two sources the websocket dispatch reads when a person
- * sends a message, so a process opened by the [Start] control comes up the way
- * the next turn would have brought it up: `cwd`/`projectPath` off the session row
- * (the CLI is spawned in one and file tools resolve against the other, and
- * neither has a client to supply it here), and `model`/`effort`/`permissionMode`
- * from the values `providerModelsService` recorded on the last send.
- *
- * The provider-native session id is deliberately absent. It is not a client
- * option in the first place — every launch resolves it through the runtime
- * context — and the resident driver injects it itself, so stating it here would
- * be a second spelling of one fact rather than a missing one.
- *
- * A session whose row cannot be read still gets a launch: the project path is
- * simply omitted and the CLI runs where the server does, which is the answer for
- * a session that was never given one. Refusing to start over a display detail
- * would be the worse trade.
- */
-async function defaultResidentLaunchOptions(
-  provider: LLMProvider,
-  sessionId: string,
-): Promise<AnyRecord> {
-  const projectPath = sessionsDb.getSessionById(sessionId)?.project_path ?? null;
-  const selection = await providerModelsService.resolveSessionModel(provider, { sessionId });
-
-  return {
-    sessionId,
-    ...(projectPath ? { cwd: projectPath, projectPath } : {}),
-    model: selection.model,
-    effort: selection.effort ?? undefined,
-    permissionMode: selection.permissionMode ?? undefined,
-    // The upstream provider the session's model was bound to (row
-    // `model_provider_id`); the resident driver compiles it into `-c` spawn args.
-    ...(selection.modelProviderId ? { modelProviderId: selection.modelProviderId } : {}),
-  };
 }
 
 /**
@@ -639,6 +604,11 @@ export function createProviderRuntimeService(
     provider: IProvider,
   ): ProviderRuntimeContext => ({
     resolveProviderSessionId: dependencies.resolveProviderSessionId,
+    resolveSessionOwnerId: (sessionId) => {
+      if (typeof sessionId !== 'string' || sessionId.trim() === '') return null;
+      const ownerId = sessionsDb.getSessionById(sessionId)?.user_id;
+      return typeof ownerId === 'number' && Number.isSafeInteger(ownerId) ? ownerId : null;
+    },
     resolveResumeModel: (sessionId, requestedModel) =>
       dependencies.resolveResumeModel(provider.id, sessionId, requestedModel),
     getProviderModels: async () => dependencies.getProviderModels(provider.id),
@@ -731,7 +701,15 @@ export function createProviderRuntimeService(
       const modelProviderId = typeof options.model === 'string'
         ? dependencies.resolveModelProviderId(providerName, options.model)
         : null;
-      const residentOptions = modelProviderId ? { ...options, modelProviderId } : options;
+      // A cold agy turn starts its resident host from THESE options, so the
+      // persisted profile must ride along here too — otherwise a gateway-bound
+      // session's first turn would be launched on the official route.
+      const serviceProfileId = recordedServiceProfileId(providerName, appSessionId);
+      const residentOptions: AnyRecord = {
+        ...options,
+        ...(modelProviderId ? { modelProviderId } : {}),
+        ...(serviceProfileId ? { serviceProfileId } : {}),
+      };
       return resident.run(appSessionId, { command, options: residentOptions }, writer, context);
     }
 
@@ -1174,7 +1152,12 @@ export function createProviderRuntimeService(
         );
       }
 
+      const ownerId = sessionsDb.getSessionById(sessionId)?.user_id;
+      const scopeKey = providerName === 'dsh' && typeof ownerId === 'number'
+        ? `dsh-user:${ownerId}`
+        : undefined;
       return start.call(driver, sessionId, {
+        ...(scopeKey === undefined ? {} : { scopeKey }),
         options: await dependencies.resolveResidentLaunchOptions(providerName, sessionId),
         context: createRuntimeContext(provider),
       });
@@ -1221,15 +1204,15 @@ export function createProviderRuntimeService(
     },
 
     getPendingApprovalsForSession(sessionId: string): unknown[] {
-      // Claude and Codex expose the same shared approval registry. Read each
-      // source once so subscribe acknowledgements cannot duplicate its prompts.
-      const readers = new Set<NonNullable<IProvider['runtime']['permissions']>['listPending']>();
-      return dependencies.listProviders().flatMap(({ runtime }) => {
-        const permissions = runtime.permissions;
-        if (!permissions || readers.has(permissions.listPending)) return [];
-        readers.add(permissions.listPending);
-        return permissions.listPending(sessionId);
-      });
+      // One shared registry is read through several facets (DSH reaches it via a wrapper, so a
+      // function-reference guard missed the second read). Dedupe by request id, first record wins.
+      const seen = new Set<string>();
+      return dependencies.listProviders().flatMap(({ runtime }) =>
+        (runtime.permissions?.listPending(sessionId) ?? []).filter((request) => {
+          const id = (request as { requestId?: string } | null)?.requestId;
+          return typeof id !== 'string' || (!seen.has(id) && Boolean(seen.add(id)));
+        }),
+      );
     },
 
     /**

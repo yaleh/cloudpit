@@ -186,11 +186,12 @@ function ForegroundToolRow({
   return (
     <li
       data-foreground-tool-row="true"
+      data-foreground-tool-name={tool.toolName}
       data-tool-use-id={tool.toolUseId}
       className="flex flex-col gap-0.5 py-1"
     >
       <div className="flex items-center gap-2">
-        <span data-foreground-tool-name="true" className="min-w-0 flex-1 truncate font-medium">
+        <span className="min-w-0 flex-1 truncate font-medium">
           {tool.toolName}
         </span>
         <button

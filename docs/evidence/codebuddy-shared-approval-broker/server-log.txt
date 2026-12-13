@@ -1,0 +1,142 @@
+2026-12-12T03:45:13.255Z No .env file found or error reading it: ENOENT: no such file or directory, open '/data/home/yale/work/claudecodeui-worktrees/codebuddy-shared-approval-broker/.env'
+2026-12-12T03:45:13.377Z voice.capture mode=off
+2026-12-12T03:45:13.377Z voice.capture.raw enabled=0
+2026-12-12T03:45:13.377Z voice.capture dir=/data/home/yale/work/claudecodeui-worktrees/codebuddy-shared-approval-broker/tmp/cb-shared-approval-broker/run-1797047112762/cloudpit/voice-capture
+2026-12-12T03:45:13.377Z voice.data dir=/data/home/yale/work/claudecodeui-worktrees/codebuddy-shared-approval-broker/tmp/cb-shared-approval-broker/run-1797047112762/cloudpit/voice-data
+2026-12-12T03:45:13.378Z sensevoice engine: unavailable (SENSEVOICE_MODEL_DIR is not set, so this deployment has no SenseVoice weights to load.)
+2026-12-12T03:45:13.378Z voice client assets: unavailable (no model directory configured)
+2026-12-12T03:45:13.507Z SERVER_PORT from env: 23313
+2026-12-12T03:45:13.511Z voice.realtime.log dir=/data/home/yale/work/claudecodeui-worktrees/codebuddy-shared-approval-broker/tmp/cb-shared-approval-broker/run-1797047112762/cloudpit/voice-realtime-log
+2026-12-12T03:45:13.511Z voice.realtime.capture dir=/data/home/yale/work/claudecodeui-worktrees/codebuddy-shared-approval-broker/tmp/cb-shared-approval-broker/run-1797047112762/cloudpit/voice-realtime-capture mode=off
+2026-12-12T03:45:13.515Z [MCP] gateway mounted at /mcp (MCP_ENABLED="true")
+2026-12-12T03:45:13.515Z [MCP] oauth metadata not mounted (MCP OAuth is disabled)
+2026-12-12T03:45:13.636Z Database schema applied
+2026-12-12T03:45:13.637Z Running migration: Adding service_profile_id column to sessions table
+2026-12-12T03:45:13.728Z Database migrations completed successfully
+2026-12-12T03:45:13.733Z Web Push notifications configured
+2026-12-12T03:45:13.733Z [36m[INFO][0m Using Claude Agents SDK for Claude integration
+2026-12-12T03:45:13.733Z 
+2026-12-12T03:45:13.733Z [36m[INFO][0m To run in production mode, go to http://localhost:23313
+2026-12-12T03:45:13.733Z [36m[INFO][0m To run in development mode with hot-module replacement, go to http://localhost:5173
+2026-12-12T03:45:13.738Z [observation.sessionDigest] 启动补扫: 从事件流补进 0 个旧 askId，检查 0 个有未结束提问的会话，补发 0 条 session.answered，撤回 0 条误发提问
+2026-12-12T03:45:13.739Z 
+2026-12-12T03:45:13.740Z [2m═══════════════════════════════════════════════════════════════[0m
+2026-12-12T03:45:13.740Z   [1mCloudpit Server - Ready[0m
+2026-12-12T03:45:13.740Z [2m═══════════════════════════════════════════════════════════════[0m
+2026-12-12T03:45:13.740Z 
+2026-12-12T03:45:13.740Z [36m[INFO][0m Server URL:  [1mhttp://localhost:23313[0m
+2026-12-12T03:45:13.740Z [36m[INFO][0m Installed at: [2m/data/home/yale/work/claudecodeui-worktrees/codebuddy-shared-approval-broker[0m
+2026-12-12T03:45:13.740Z [34m[TIP][0m  Run "cloudpit status" for full configuration details
+2026-12-12T03:45:13.740Z 
+2026-12-12T03:45:13.740Z Setting up session watchers
+2026-12-12T03:45:13.757Z Initial session synchronization complete {
+2026-12-12T03:45:13.757Z   processedByProvider: {
+2026-12-12T03:45:13.757Z     claude: 0,
+2026-12-12T03:45:13.757Z     codex: 0,
+2026-12-12T03:45:13.757Z     cursor: 0,
+2026-12-12T03:45:13.757Z     opencode: 0,
+2026-12-12T03:45:13.757Z     codebuddy: 0,
+2026-12-12T03:45:13.757Z     dsh: 0,
+2026-12-12T03:45:13.757Z     agy: 0
+2026-12-12T03:45:13.757Z   },
+2026-12-12T03:45:13.757Z   prunedOrphans: 0,
+2026-12-12T03:45:13.757Z   failures: []
+2026-12-12T03:45:13.757Z }
+2026-12-12T03:45:13.765Z session watcher using native filesystem events (native watcher established on the root)
+2026-12-12T03:45:13.766Z session watcher using native filesystem events (native watcher established on the root)
+2026-12-12T03:45:13.767Z session watcher using native filesystem events (native watcher established on the root)
+2026-12-12T03:45:13.767Z session watcher using native filesystem events (native watcher established on the root)
+2026-12-12T03:45:13.768Z session watcher using native filesystem events (native watcher established on the root)
+2026-12-12T03:45:14.171Z [AuthReq] POST /api/auth/register -> 200 reason=- 213ms ip=127.0.0.1 ua="node"
+2026-12-12T03:45:14.772Z [AuthReq] GET /api/auth/status -> 200 reason=- 1ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-12T03:45:15.088Z [AuthReq] POST /api/auth/login -> 200 reason=- 202ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l" lapse=storage-empty exp=- clientNow=1797047114883 skew=-205
+2026-12-12T03:45:15.121Z WebSocket connection attempt to: /ws?token=REDACTED
+2026-12-12T03:45:15.122Z [OK] WebSocket authenticated for user: broker_d43f534c
+2026-12-12T03:45:15.122Z [INFO] Chat WebSocket connected
+2026-12-12T03:45:15.137Z [INFO] Chat client disconnected
+2026-12-12T03:45:15.140Z [AuthReq] GET /api/auth/status -> 200 reason=- 1ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-12T03:45:15.142Z [AuthReq] GET /api/auth/user -> 200 reason=- 1ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-12T03:45:15.155Z WebSocket connection attempt to: /ws?token=REDACTED
+2026-12-12T03:45:15.155Z [OK] WebSocket authenticated for user: broker_d43f534c
+2026-12-12T03:45:15.155Z [INFO] Chat WebSocket connected
+2026-12-12T03:45:15.158Z [INFO] Chat client disconnected
+2026-12-12T03:45:15.285Z (node:1560749) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+2026-12-12T03:45:15.285Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-12T03:45:15.286Z [AuthReq] GET /api/auth/status -> 200 reason=- 0ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-12T03:45:15.288Z [AuthReq] GET /api/auth/user -> 200 reason=- 0ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-12T03:45:15.311Z WebSocket connection attempt to: /ws?token=REDACTED
+2026-12-12T03:45:15.311Z [OK] WebSocket authenticated for user: broker_d43f534c
+2026-12-12T03:45:15.311Z [INFO] Chat WebSocket connected
+2026-12-12T03:45:15.363Z [codex-models] model/list discovery started
+2026-12-12T03:45:16.148Z [codex-models] model/list discovery ok visible=9
+2026-12-12T03:45:22.784Z [session-run-events] schema-unavailable: no installed quay-fleet release carries config/context-event.schema.v0.json
+2026-12-12T03:46:30.457Z [INFO] Chat client disconnected
+2026-12-12T03:46:33.007Z [AuthReq] GET /api/auth/status -> 200 reason=- 0ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-12T03:46:33.015Z [AuthReq] GET /api/auth/user -> 200 reason=- 1ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-12T03:46:33.058Z WebSocket connection attempt to: /ws?token=REDACTED
+2026-12-12T03:46:33.059Z [OK] WebSocket authenticated for user: broker_d43f534c
+2026-12-12T03:46:33.059Z [INFO] Chat WebSocket connected
+2026-12-12T03:46:33.123Z [codex-models] catalog read source=cache models=9
+2026-12-12T03:46:38.330Z [INFO] Chat client disconnected
+2026-12-12T03:46:38.441Z [AuthReq] GET /api/auth/status -> 200 reason=- 0ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-12T03:46:38.452Z [AuthReq] GET /api/auth/user -> 200 reason=- 1ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-12T03:46:38.471Z WebSocket connection attempt to: /ws?token=REDACTED
+2026-12-12T03:46:38.472Z [OK] WebSocket authenticated for user: broker_d43f534c
+2026-12-12T03:46:38.472Z [INFO] Chat WebSocket connected
+2026-12-12T03:46:38.525Z [codex-models] catalog read source=cache models=9
+2026-12-12T03:46:53.732Z [INFO] Chat client disconnected
+2026-12-12T03:46:53.842Z [AuthReq] GET /api/auth/status -> 200 reason=- 0ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-12T03:46:53.852Z [AuthReq] GET /api/auth/user -> 200 reason=- 1ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-12T03:46:53.876Z WebSocket connection attempt to: /ws?token=REDACTED
+2026-12-12T03:46:53.876Z [OK] WebSocket authenticated for user: broker_d43f534c
+2026-12-12T03:46:53.876Z [INFO] Chat WebSocket connected
+2026-12-12T03:46:53.932Z [codex-models] catalog read source=cache models=9
+2026-12-12T03:46:56.277Z Session synchronization triggered by add event for provider "agy" {
+2026-12-12T03:46:56.277Z   filePath: '/data/home/yale/work/claudecodeui-worktrees/codebuddy-shared-approval-broker/tmp/cb-shared-approval-broker/run-1797047112762/home/.gemini/antigravity-cli/brain/cc0d7b43-d837-47ea-b5e5-6c283f0b81de/.system_generated/logs/transcript_full.jsonl',
+2026-12-12T03:46:56.277Z   sessionId: 'cc0d7b43-d837-47ea-b5e5-6c283f0b81de'
+2026-12-12T03:46:56.277Z }
+2026-12-12T03:46:56.521Z Session synchronization triggered by change event for provider "agy" {
+2026-12-12T03:46:56.521Z   filePath: '/data/home/yale/work/claudecodeui-worktrees/codebuddy-shared-approval-broker/tmp/cb-shared-approval-broker/run-1797047112762/home/.gemini/antigravity-cli/brain/cc0d7b43-d837-47ea-b5e5-6c283f0b81de/.system_generated/logs/transcript_full.jsonl',
+2026-12-12T03:46:56.521Z   sessionId: 'cc0d7b43-d837-47ea-b5e5-6c283f0b81de'
+2026-12-12T03:46:56.521Z }
+2026-12-12T03:46:57.734Z Session synchronization triggered by change event for provider "agy" {
+2026-12-12T03:46:57.734Z   filePath: '/data/home/yale/work/claudecodeui-worktrees/codebuddy-shared-approval-broker/tmp/cb-shared-approval-broker/run-1797047112762/home/.gemini/antigravity-cli/brain/cc0d7b43-d837-47ea-b5e5-6c283f0b81de/.system_generated/logs/transcript_full.jsonl',
+2026-12-12T03:46:57.734Z   sessionId: 'cc0d7b43-d837-47ea-b5e5-6c283f0b81de'
+2026-12-12T03:46:57.734Z }
+2026-12-12T03:46:58.579Z [INFO] Chat client disconnected
+2026-12-12T03:46:58.684Z [AuthReq] GET /api/auth/status -> 200 reason=- 0ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-12T03:46:58.695Z [AuthReq] GET /api/auth/user -> 200 reason=- 1ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-12T03:46:58.723Z WebSocket connection attempt to: /ws?token=REDACTED
+2026-12-12T03:46:58.723Z [OK] WebSocket authenticated for user: broker_d43f534c
+2026-12-12T03:46:58.724Z [INFO] Chat WebSocket connected
+2026-12-12T03:46:58.757Z [codex-models] catalog read source=cache models=9
+2026-12-12T03:47:00.959Z Session synchronization triggered by change event for provider "agy" {
+2026-12-12T03:47:00.959Z   filePath: '/data/home/yale/work/claudecodeui-worktrees/codebuddy-shared-approval-broker/tmp/cb-shared-approval-broker/run-1797047112762/home/.gemini/antigravity-cli/brain/cc0d7b43-d837-47ea-b5e5-6c283f0b81de/.system_generated/logs/transcript_full.jsonl',
+2026-12-12T03:47:00.959Z   sessionId: 'cc0d7b43-d837-47ea-b5e5-6c283f0b81de'
+2026-12-12T03:47:00.959Z }
+2026-12-12T03:47:04.122Z Session synchronization triggered by change event for provider "agy" {
+2026-12-12T03:47:04.122Z   filePath: '/data/home/yale/work/claudecodeui-worktrees/codebuddy-shared-approval-broker/tmp/cb-shared-approval-broker/run-1797047112762/home/.gemini/antigravity-cli/brain/cc0d7b43-d837-47ea-b5e5-6c283f0b81de/.system_generated/logs/transcript_full.jsonl',
+2026-12-12T03:47:04.122Z   sessionId: 'cc0d7b43-d837-47ea-b5e5-6c283f0b81de'
+2026-12-12T03:47:04.122Z }
+2026-12-12T03:47:04.342Z Session synchronization triggered by change event for provider "agy" {
+2026-12-12T03:47:04.342Z   filePath: '/data/home/yale/work/claudecodeui-worktrees/codebuddy-shared-approval-broker/tmp/cb-shared-approval-broker/run-1797047112762/home/.gemini/antigravity-cli/brain/cc0d7b43-d837-47ea-b5e5-6c283f0b81de/.system_generated/logs/transcript_full.jsonl',
+2026-12-12T03:47:04.342Z   sessionId: 'cc0d7b43-d837-47ea-b5e5-6c283f0b81de'
+2026-12-12T03:47:04.342Z }
+2026-12-12T03:47:09.212Z [INFO] Chat client disconnected
+2026-12-12T03:47:09.339Z [AuthReq] GET /api/auth/status -> 200 reason=- 1ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-12T03:47:09.354Z [AuthReq] GET /api/auth/user -> 200 reason=- 1ms ip=127.0.0.1 ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l"
+2026-12-12T03:47:09.398Z WebSocket connection attempt to: /ws?token=REDACTED
+2026-12-12T03:47:09.398Z [OK] WebSocket authenticated for user: broker_d43f534c
+2026-12-12T03:47:09.398Z [INFO] Chat WebSocket connected
+2026-12-12T03:47:09.435Z [codex-models] catalog read source=cache models=9
+2026-12-12T03:47:11.628Z Session synchronization triggered by change event for provider "agy" {
+2026-12-12T03:47:11.628Z   filePath: '/data/home/yale/work/claudecodeui-worktrees/codebuddy-shared-approval-broker/tmp/cb-shared-approval-broker/run-1797047112762/home/.gemini/antigravity-cli/brain/cc0d7b43-d837-47ea-b5e5-6c283f0b81de/.system_generated/logs/transcript_full.jsonl',
+2026-12-12T03:47:11.628Z   sessionId: 'cc0d7b43-d837-47ea-b5e5-6c283f0b81de'
+2026-12-12T03:47:11.628Z }
+2026-12-12T03:47:12.936Z Session synchronization triggered by change event for provider "agy" {
+2026-12-12T03:47:12.936Z   filePath: '/data/home/yale/work/claudecodeui-worktrees/codebuddy-shared-approval-broker/tmp/cb-shared-approval-broker/run-1797047112762/home/.gemini/antigravity-cli/brain/cc0d7b43-d837-47ea-b5e5-6c283f0b81de/.system_generated/logs/transcript_full.jsonl',
+2026-12-12T03:47:12.936Z   sessionId: 'cc0d7b43-d837-47ea-b5e5-6c283f0b81de'
+2026-12-12T03:47:12.936Z }
+2026-12-12T03:47:13.775Z [Sessions] Closed 2 session host(s)
+2026-12-12T03:47:13.776Z [Sessions] shutdown-close host=host-c85682cc-976c-4fb1-a866-0e0e4b992b4c provider=codebuddy mode=resident pid=1565683 closeReason=server-shutdown
+2026-12-12T03:47:13.776Z [Sessions] shutdown-close host=host-ef89bc9e-7528-4116-9156-d0933e56c1e9 provider=agy mode=resident pid=1625922 closeReason=server-shutdown

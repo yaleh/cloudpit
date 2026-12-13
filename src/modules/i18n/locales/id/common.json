@@ -195,8 +195,10 @@
     "noSeeds": "Sesi ini belum merujuk berkas atau pengenal yang dapat ditempatkan oleh analisis.",
     "emptyView": {
       "title": "Tidak ada simpul untuk digambar di tampilan ini.",
-      "unresolvedFiles": "Berkas yang disebut di sesi ini tidak ditemukan di cache analisis: {{names}}",
+      "unresolvedFiles": "Berkas dan nama yang disebut dalam sesi ini bukan bagian dari graf sumber yang dianalisis: {{names}}",
       "more": "…dan {{count}} lainnya",
+      "detailCut": "{{count}} disembunyikan oleh tingkat detail",
+      "seedsUnresolved": "Berkas dan nama yang disebut dalam sesi ini bukan bagian dari graf sumber yang dianalisis.",
       "viewFileGraph": "Lihat graf berkas ({{count}} berkas)",
       "viewEntityGraph": "Lihat diagram kelas ({{count}} entitas)"
     },
@@ -268,7 +270,7 @@
       "serverLayer": "Anggaran node meninggalkan {{value}}; kurangi cakupan untuk melihatnya."
     },
     "source": {
-      "unresolved": "{{count}} nama yang disebut dalam sesi ini tidak ditemukan di cache analisis",
+      "unresolved": "{{count}} nama yang disebut dalam sesi ini tidak ditemukan di graf sumber yang dianalisis",
       "unresolvedShort": "{{count}} tidak cocok",
       "listLabel": "Nama belum terselesaikan"
     },

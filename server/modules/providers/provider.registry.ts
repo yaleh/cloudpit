@@ -1,4 +1,5 @@
 import { createDebugAgentProvider, DEBUG_AGENT_PROVIDER_ID, isDebugAgentEnabled } from '@/modules/debug-agent/index.js';
+import { AgyProvider } from '@/modules/providers/list/agy/agy.provider.js';
 import { ClaudeProvider } from '@/modules/providers/list/claude/claude.provider.js';
 import { publishSessionDeliveries } from '@/modules/providers/list/claude/claude-host-driver.provider.js';
 import {
@@ -7,12 +8,15 @@ import {
   forwardNormalizedFrames,
 } from '@/modules/providers/list/claude/claude-runtime.provider.js';
 import { ClaudeSessionSynchronizer } from '@/modules/providers/list/claude/claude-session-synchronizer.provider.js';
+import { CodebuddyProvider } from '@/modules/providers/list/codebuddy/codebuddy.provider.js';
 import { CodexProvider } from '@/modules/providers/list/codex/codex.provider.js';
 import { CursorProvider } from '@/modules/providers/list/cursor/cursor.provider.js';
+import { DshProvider } from '@/modules/providers/list/dsh/provider.js';
 import { OpenCodeProvider } from '@/modules/providers/list/opencode/opencode.provider.js';
+import { agyModelRepairService } from '@/modules/providers/services/agy-model-repair.service.js';
 import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
 import { installProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
-import type { IProvider } from '@/shared/interfaces.js';
+import type { IProvider, IProviderSettingsSurface } from '@/shared/interfaces.js';
 import type { LLMProvider } from '@/shared/types.js';
 import { AppError } from '@/shared/utils.js';
 
@@ -26,6 +30,20 @@ const providers: Record<string, IProvider> = {
   codex: new CodexProvider(),
   cursor: new CursorProvider(),
   opencode: new OpenCodeProvider(),
+  // M1 registers the read-only CodeBuddy surface (auth/models/MCP/skills/
+  // history). It mounts no live runtime: the resident ACP host driver is M2, so
+  // a turn reaching the runtime facet fails closed with a readable error.
+  codebuddy: new CodebuddyProvider(),
+  // M1 registers the read-only DSH surface (DSH_HOME profile/auth, models,
+  // MCP declarations, skills, compression:none journal reads). The multiplexed
+  // ACP transport is M2, so the runtime facet fails closed with a readable
+  // error and the capability row stays `per-run` until that driver exists.
+  dsh: new DshProvider(),
+  agy: new AgyProvider({
+    // Post-drift repair: a fallback turn records the model it actually ran on
+    // under the row's own profile. The row store and catalog live in services.
+    recordResolvedModel: (fallback) => agyModelRepairService.recordResolvedModel(fallback),
+  }),
 };
 
 /**
@@ -38,6 +56,20 @@ const providers: Record<string, IProvider> = {
 export const providerRegistry = {
   listProviders(): IProvider[] {
     return Object.values(providers);
+  },
+
+  /**
+   * The settings surfaces the registered providers mount.
+   *
+   * The settings module iterates this list and mounts each surface at its own
+   * declared `mountPath`; no settings file names a provider. A runtime-registered
+   * fixture that declares a surface is included by construction, which is what
+   * makes the mount path a property of the provider rather than of the build.
+   */
+  listProviderSettingsSurfaces(): IProviderSettingsSurface[] {
+    return Object.values(providers).flatMap((provider) =>
+      provider.settings === undefined ? [] : [provider.settings],
+    );
   },
 
   resolveProvider(provider: string): IProvider {
@@ -80,6 +112,37 @@ export const providerRegistry = {
 
     providers[DEBUG_AGENT_PROVIDER_ID] = provider;
     return true;
+  },
+
+  /**
+   * Registers a provider whose only purpose is to be a test fixture.
+   *
+   * The table above is the product's id space, so a fixture cannot be a literal
+   * row in it without also appearing in every production reader
+   * (`listProviderIds`, MCP/skills aggregation, the runtime dispatch). This
+   * seam exists so the fixture can be loaded by the SAME registry the product
+   * resolves against — which is what makes a contract test measure the real
+   * registration path — while nothing in the product ever calls it. There is no
+   * import from this file to the fixture package, so a production build carries
+   * no edge to it at all.
+   *
+   * Refuses an id that is already present rather than replacing it: a test that
+   * shadowed a real provider would silently change what later assertions in the
+   * same process resolve. The returned function removes the row again, so the
+   * registration is scoped to the fixture that installed it.
+   */
+  registerTestProvider(provider: IProvider): () => void {
+    if (providers[provider.id] !== undefined) {
+      throw new AppError(`Provider "${provider.id}" is already registered.`, {
+        code: 'PROVIDER_ALREADY_REGISTERED',
+        statusCode: 500,
+      });
+    }
+
+    providers[provider.id] = provider;
+    return () => {
+      delete providers[provider.id];
+    };
   },
 };
 
@@ -136,7 +199,21 @@ const debugAgentProvider = createDebugAgentProvider({
 });
 
 if (debugAgentProvider) {
-  providerRegistry.registerDebugAgentProvider(debugAgentProvider);
+  // The substitute inherits its base provider's address facet here, at the one
+  // composition point that sees both. `createDebugAgentProvider` builds the
+  // debug provider from an explicit facet list and deliberately mounts no
+  // address of its own; the unified session-address surface (ADR / unified
+  // address contract) reads only `binding.address.value`, with no fallback to
+  // `peerName`. Without this facet the runtime-registered `debug` id resolves
+  // to `provider-has-no-address`, so a resident popover prints "—" while the
+  // listing still publishes a peer name. Claude's strategy is a pure reading
+  // (`hostLive && peerName` -> that peer name), which is the same identity the
+  // debug scenario's `identity` step registers, so the substitute answers the
+  // listing with the value the popover must show.
+  providerRegistry.registerDebugAgentProvider({
+    ...debugAgentProvider,
+    sessionAddress: providers.claude.sessionAddress,
+  });
 }
 
 // The registry's read face, installed as the shared port while this module

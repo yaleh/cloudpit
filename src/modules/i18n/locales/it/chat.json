@@ -18,7 +18,10 @@
     "claude": "Claude",
     "cursor": "Cursor",
     "codex": "Codex",
-    "debug": "Debug Agent"
+    "debug": "Debug Agent",
+    "agy": "Antigravity",
+    "codebuddy": "CodeBuddy",
+    "dsh": "DeepSeek"
   },
   "tools": {
     "settings": "Impostazioni strumento",
@@ -85,7 +88,9 @@
       "auto": "Auto Mode",
       "acceptEdits": "Accetta modifiche",
       "bypassPermissions": "Ignora permessi",
-      "plan": "Modalità piano"
+      "plan": "Modalità piano",
+      "dontAsk": "Non chiedere",
+      "fullAccess": "Accesso completo"
     },
     "descriptions": {
       "default": "Solo i comandi attendibili (ls, cat, grep, git status, ecc.) vengono eseguiti automaticamente. Gli altri comandi vengono saltati. Può scrivere nell'area di lavoro.",
@@ -95,6 +100,20 @@
       "plan": "Modalità pianificazione - nessun comando viene eseguito"
     },
     "technicalDetails": "Dettagli tecnici"
+  },
+  "agy": {
+    "modes": {
+      "default": "Modalità predefinita",
+      "acceptEdits": "Accetta modifiche",
+      "bypassPermissions": "Ignora permessi",
+      "plan": "Modalità piano"
+    },
+    "descriptions": {
+      "default": "Nulla viene eseguito automaticamente: ogni chiamata al tool chiede. Senza una pagina connessa, la richiesta viene rifiutata.",
+      "acceptEdits": "Solo le modifiche ai file vengono approvate automaticamente; i comandi shell chiedono ancora.",
+      "bypassPermissions": "Ogni tool, compresi i comandi shell, viene eseguito senza chiedere, anche senza una pagina aperta.",
+      "plan": "Modalità pianificazione - nessun comando viene eseguito"
+    }
   },
   "voice": {
     "realtime": {
@@ -208,12 +227,7 @@
       "cursorEditor": "Editor codice AI",
       "google": "di Google"
     },
-    "readyPrompt": {
-      "claude": "Pronto a usare Claude con {{model}}. Inizia a digitare il tuo messaggio qui sotto.",
-      "cursor": "Pronto a usare Cursor con {{model}}. Inizia a digitare il tuo messaggio qui sotto.",
-      "codex": "Pronto a usare Codex con {{model}}. Inizia a digitare il tuo messaggio qui sotto.",
-      "default": "Seleziona un provider sopra per iniziare"
-    },
+    "readyPrompt": "Pronto a usare {{provider}} con {{model}}. Inizia a digitare il tuo messaggio qui sotto.",
     "pressToSearch": "Premi <kbd>{{shortcut}}</kbd> per cercare sessioni, file e commit"
   },
   "session": {
@@ -227,13 +241,13 @@
     },
     "messages": {
       "showingOf": "Visualizzati {{shown}} di {{total}} messaggi",
-      "scrollToLoad": "Scorri in alto per caricare altri",
-      "showingLast": "Visualizzati ultimi {{count}} messaggi ({{total}} totali)",
       "loadEarlier": "Carica messaggi precedenti",
       "loadAll": "Carica tutti i messaggi",
       "loadingAll": "Caricamento di tutti i messaggi...",
       "allLoaded": "Tutti i messaggi caricati",
-      "perfWarning": "Tutti i messaggi caricati — lo scorrimento potrebbe essere più lento. Clicca \"Scorri in basso\" per ripristinare le prestazioni."
+      "perfWarning": "Tutti i messaggi caricati — lo scorrimento potrebbe essere più lento. Clicca \"Scorri in basso\" per ripristinare le prestazioni.",
+      "showEarlier": "Mostra messaggi precedenti",
+      "showAll": "Mostra tutti i messaggi"
     }
   },
   "shell": {
@@ -330,14 +344,27 @@
     "voiceUnrecognized": "Non riconosciuto — questa parte del parlato non è stata trascritta.",
     "voiceSegmentRetrying": "Connessione interrotta — nuovo tentativo per questa parte.",
     "voiceSegmentLostUpstream": "Questa parte non è mai arrivata al modello — ripetila, per favore.",
-    "voiceSegmentLostConnection": "La connessione vocale è stata chiusa — questa parte non è stata inviata."
+    "voiceSegmentLostConnection": "La connessione vocale è stata chiusa — questa parte non è stata inviata.",
+    "sendFailed": "Invio non riuscito",
+    "retrySend": "Riprova"
   },
   "composer": {
+    "serviceProfileRebind": {
+      "title": "Cambiare profilo di servizio?",
+      "description": "Questo modello viene eseguito con il profilo «{{profile}}». Il cambio chiude il processo Antigravity corrente e ricarica questa stessa conversazione con quel profilo; la cronologia viene conservata.",
+      "confirm": "Cambia profilo",
+      "cancel": "Annulla",
+      "busy": "Il turno corrente è ancora in esecuzione: cambia profilo al termine."
+    },
     "editing": {
       "title": "Sostituzione di un messaggio precedente",
       "filesNotReverted": "i file già modificati non vengono ripristinati",
       "cancel": "Annulla"
-    }
+    },
+    "modelSelectionPending": "Applicazione della selezione del modello…",
+    "modelSelectionFailed": "La modifica del modello non è andata a buon fine, quindi il messaggio non è stato inviato.",
+    "modelFallbackNotice": "Il modello richiesto «{{requested}}» non è disponibile in questa sessione; verrà usato «{{resolved}}».",
+    "dismissNotice": "Chiudi avviso"
   },
   "export": {
     "trigger": "Esporta conversazione",
@@ -406,7 +433,20 @@
       "copyAddress": "Copia indirizzo",
       "copied": "Copiato",
       "address": "Indirizzo",
-      "activeCount": "{{count}} attivi"
+      "activeCount": "{{count}} attivi",
+      "addressLoading": "Loading address…",
+      "addressCopied": "Address copied",
+      "addressUnavailable": "Address unavailable",
+      "addressCopyFailed": "Couldn't copy address",
+      "addressReason": {
+        "hostNotRunning": "No live process is running for this session.",
+        "noProviderSession": "The provider has not named this conversation yet.",
+        "processPeerNameMissing": "The live process has not registered an address.",
+        "conversationNotFound": "The provider no longer owns this conversation.",
+        "threadNotHosted": "No hosted thread answers to this address.",
+        "threadNotDeliverable": "The hosted thread cannot accept a queued turn right now.",
+        "providerHasNoAddress": "This provider publishes no session address."
+      }
     },
     "divider": {
       "cron": "⏰ Attività pianificata · {{time}}",
@@ -417,6 +457,17 @@
     "stopResident": "Ferma questa risposta (il processo e le attività pianificate restano)",
     "backgroundTasks": {
       "count": "{{n}} attività"
+    },
+    "diagnostics": {
+      "title": "Diagnostic identifiers",
+      "appSessionId": "App session ID",
+      "providerSessionId": "Provider session ID",
+      "addressValue": "Address value",
+      "addressKind": "Address kind",
+      "addressLifetime": "Address lifetime",
+      "hostId": "Host ID",
+      "pid": "Host PID",
+      "unavailable": "Unavailable"
     }
   },
   "workspaceMenu": {
