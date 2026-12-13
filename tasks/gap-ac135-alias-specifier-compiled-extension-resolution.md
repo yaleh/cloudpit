@@ -2,7 +2,7 @@
 id: gap-ac135-alias-specifier-compiled-extension-resolution
 title: AC-135 判据回归：纯 node 探针的别名解析不重写显式 .js 扩展，@/shared/utils/index.js
   目录包解析失败，shipped 探针与 falsification 套件同时红
-status: needs-human
+status: superseded
 labels:
   - gap
   - defect
