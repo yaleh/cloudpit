@@ -1204,31 +1204,15 @@ export function createProviderRuntimeService(
     },
 
     getPendingApprovalsForSession(sessionId: string): unknown[] {
-      // Claude and Codex expose the same shared approval registry. Read each
-      // source once so subscribe acknowledgements cannot duplicate its prompts.
-      const readers = new Set<NonNullable<IProvider['runtime']['permissions']>['listPending']>();
-      // A provider may reach the same registry through a WRAPPER rather than the
-      // registry's own function object (DSH does), so the function-reference
-      // guard above cannot see that second read. Deduplicate by the request id
-      // the client settles on, keeping the FIRST record and its position: two
-      // subscriptions must not render two cards for one question, while two
-      // requests that merely share a question/options still each have an id.
-      const seenRequestIds = new Set<string>();
-      const pending: unknown[] = [];
-      for (const { runtime } of dependencies.listProviders()) {
-        const permissions = runtime.permissions;
-        if (!permissions || readers.has(permissions.listPending)) continue;
-        readers.add(permissions.listPending);
-        for (const request of permissions.listPending(sessionId)) {
-          const requestId = (request as { requestId?: unknown } | null)?.requestId;
-          if (typeof requestId === 'string') {
-            if (seenRequestIds.has(requestId)) continue;
-            seenRequestIds.add(requestId);
-          }
-          pending.push(request);
-        }
-      }
-      return pending;
+      // One shared registry is read through several facets (DSH reaches it via a wrapper, so a
+      // function-reference guard missed the second read). Dedupe by request id, first record wins.
+      const seen = new Set<string>();
+      return dependencies.listProviders().flatMap(({ runtime }) =>
+        (runtime.permissions?.listPending(sessionId) ?? []).filter((request) => {
+          const id = (request as { requestId?: string } | null)?.requestId;
+          return typeof id !== 'string' || (!seen.has(id) && Boolean(seen.add(id)));
+        }),
+      );
     },
 
     /**

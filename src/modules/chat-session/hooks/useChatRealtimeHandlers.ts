@@ -3,6 +3,7 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 
 import type { ServerEvent,ChatReplayCursorMap,MarkSessionIdle,MarkSessionProcessing,PendingPermissionRequest,ProjectSession,LLMProvider,NormalizedMessage,CommandLifecycleState } from '@/shared/types';
 import { reconcileReplayCursorOnAck, recordReplayCursor } from '@/modules/chat-session/utils/session/replayCursor';
+import { dedupePendingPermissionRequests } from '@/modules/chat-session/utils/session/pendingApprovalDedupe';
 import { showCompletionTitleIndicator } from '@/modules/chat-session/utils/session/pageTitleNotification';
 
 import { applyActivityFrame, readSessionDeliveries } from '@/modules/chat-session/hooks/useSessionActivity';
@@ -13,36 +14,8 @@ const isActionablePermissionRequest = (request: { toolName?: unknown } | null | 
   return request?.toolName !== 'ExitPlanMode' && request?.toolName !== 'exit_plan_mode';
 };
 
-const hasActionablePermissionRequests = (requests: Array<{ toolName?: unknown }> | null | undefined): boolean => {
-  return Array.isArray(requests) && requests.some((request) => isActionablePermissionRequest(request));
-};
-
-/**
- * Collapses a `chat_subscribed` snapshot to one entry per permission request.
- *
- * The server already deduplicates the fan-out, but an older server (and the
- * frames a reconnect can still carry) sends one record per provider that read
- * the same shared registry — the same `requestId` twice. The id is what the
- * client settles on, so keeping the FIRST record in its original position is
- * what makes the snapshot render one card and one submission settle the request.
- * Two requests that merely share a question/options but have distinct ids are
- * kept, because each one is answered separately.
- */
-const dedupePendingPermissionRequests = (
-  requests: PendingPermissionRequest[],
-): PendingPermissionRequest[] => {
-  const seenRequestIds = new Set<string>();
-  const deduped: PendingPermissionRequest[] = [];
-  for (const request of requests) {
-    const requestId = request?.requestId;
-    if (typeof requestId === 'string') {
-      if (seenRequestIds.has(requestId)) continue;
-      seenRequestIds.add(requestId);
-    }
-    deduped.push(request);
-  }
-  return deduped;
-};
+const hasActionablePermissionRequests = (requests: Array<{ toolName?: unknown }> | null | undefined): boolean =>
+  Array.isArray(requests) && requests.some((request) => isActionablePermissionRequest(request));
 
 /**
  * How long a session's deltas are coalesced before its row is refreshed.
@@ -439,9 +412,7 @@ export function useChatRealtimeHandlers({
 
           const isViewedSession = sid === activeViewSessionId;
           if (isViewedSession && Array.isArray(msg.pendingPermissions)) {
-            const nextPendingPermissionRequests = dedupePendingPermissionRequests(
-              msg.pendingPermissions as PendingPermissionRequest[],
-            );
+            const nextPendingPermissionRequests = dedupePendingPermissionRequests(msg.pendingPermissions as PendingPermissionRequest[]);
             const hadActionablePermissionRequests = hasActionablePermissionRequests(pendingPermissionRequestsRef.current);
             const hasPendingActionablePermissionRequests = hasActionablePermissionRequests(nextPendingPermissionRequests);
 
