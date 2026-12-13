@@ -4299,4 +4299,585 @@ test.describe('transcript follow in a real browser', () => {
       gapAfter: Math.round(reentryGeometry.gap),
     })}`);
   });
+
+  // ── Row geometry measurement provenance ────────────────────────────────────
+  //
+  // The lazy row's two facts are separate, and this case is about the row
+  // publishing only the second as a measurement: whether the row is *mounted*
+  // (children in the DOM) and whether its real geometry has been *measured*
+  // (the wrapper and its content have been laid out, rather than one of them
+  // still reporting the stylesheet's `contain-intrinsic-size` fallback).
+  //
+  // The subject is the row anchor: it has a trusted height H, leaves the
+  // observer band into a placeholder of exactly H, and comes back while its
+  // `content-visibility: auto` subtree is initially laid out at the intrinsic
+  // fallback. The wrapper must hold H through that transition instead of
+  // collapsing to the fallback, and no measurement may be published until the
+  // real layout is observed. Nothing here changes scroll ownership: the scroll
+  // controller still owns the viewport, and `overflow-anchor: none` is only a
+  // diagnostic arm that is restored in `finally`.
+  test('row geometry measurement provenance: a re-mounted row keeps its trusted height and withholds the intrinsic fallback', async () => {
+    test.setTimeout(220_000);
+    /** The intrinsic fallback `.chat-message.assistant` carries in `src/index.css`. */
+    const ASSISTANT_INTRINSIC_PX = 240;
+    /** The row must be markedly taller than that fallback for the collapse to be readable. */
+    const MIN_TRUSTED_TRUSTED_PX = ASSISTANT_INTRINSIC_PX * 3;
+    /** How far a real wheel step moves the pane while the row is hunted in and out of band. */
+    const ROW_WHEEL_PX = 700;
+    /** Nearest-pixel tolerance for a placeholder that must reproduce a trusted height. */
+    const ROW_HEIGHT_TOLERANCE_PX = 1;
+
+    type RowReading = {
+      state: string | null;
+      anchorId?: string | null;
+      measured: boolean;
+      wrapperHeight: number;
+      declaredHeight: string | null;
+      childHeight: number;
+      childVisible?: boolean | null;
+      childCount: number;
+      scrollTop: number;
+      scrollHeight: number;
+      clientHeight: number;
+      gap: number;
+    };
+
+    type RowSample = RowReading & { t: number };
+
+    const readRow = (stamp: string) =>
+      page.evaluate((target) => {
+        const pane = document.querySelector('.chat-messages-pane') as HTMLElement;
+        const row = (Array.from(
+          pane.querySelectorAll('[data-message-timestamp]'),
+        ) as HTMLElement[]).find((node) => node.getAttribute('data-message-timestamp') === target);
+        if (!row) return null;
+        const child = row.firstElementChild as HTMLElement | null;
+        return {
+          state: row.getAttribute('data-row-layout-state'),
+          anchorId: row.getAttribute('data-message-anchor-id'),
+          measured: row.getAttribute('data-row-measured') === 'true',
+          wrapperHeight: row.getBoundingClientRect().height,
+          declaredHeight: row.style.height || null,
+          childHeight: child ? child.getBoundingClientRect().height : 0,
+          childCount: row.childElementCount,
+          scrollTop: pane.scrollTop,
+          scrollHeight: pane.scrollHeight,
+          clientHeight: pane.clientHeight,
+          gap: pane.scrollHeight - pane.scrollTop - pane.clientHeight,
+        };
+      }, stamp) as Promise<RowReading | null>;
+
+    /** Samples the target row's geometry once per frame from inside the page. */
+    const startRowSampler = (stamp: string) =>
+      page.evaluate((target) => {
+        const state = window as unknown as { __rowSamples: unknown[]; __rowSampleStop?: () => void };
+        state.__rowSamples = [];
+        const pane = document.querySelector('.chat-messages-pane') as HTMLElement;
+        let running = true;
+        const find = () => (Array.from(
+          pane.querySelectorAll('[data-message-timestamp]'),
+        ) as HTMLElement[]).find((node) => node.getAttribute('data-message-timestamp') === target);
+        const tick = () => {
+          if (!running) return;
+          const row = find();
+          if (row) {
+            const child = row.firstElementChild as HTMLElement | null;
+            state.__rowSamples.push({
+              t: Math.round(performance.now()),
+              state: row.getAttribute('data-row-layout-state'),
+              anchorId: row.getAttribute('data-message-anchor-id'),
+              measured: row.getAttribute('data-row-measured') === 'true',
+              wrapperHeight: Math.round(row.getBoundingClientRect().height * 100) / 100,
+              declaredHeight: row.style.height || null,
+              childHeight: child ? Math.round(child.getBoundingClientRect().height * 100) / 100 : 0,
+              childVisible: child && typeof (child as HTMLElement & {
+                checkVisibility?: (options?: { contentVisibilityAuto?: boolean }) => boolean;
+              }).checkVisibility === 'function'
+                ? (child as HTMLElement & {
+                  checkVisibility: (options?: { contentVisibilityAuto?: boolean }) => boolean;
+                }).checkVisibility({ contentVisibilityAuto: true })
+                : null,
+              childCount: row.childElementCount,
+              scrollTop: Math.round(pane.scrollTop * 100) / 100,
+              gap: Math.round((pane.scrollHeight - pane.scrollTop - pane.clientHeight) * 100) / 100,
+            });
+          }
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+        state.__rowSampleStop = () => { running = false; };
+      }, stamp);
+
+    const readRowSamples = () =>
+      page.evaluate(() => {
+        const state = window as unknown as { __rowSamples?: unknown[]; __rowSampleStop?: () => void };
+        state.__rowSampleStop?.();
+        return JSON.parse(JSON.stringify(state.__rowSamples ?? [])) as RowSample[];
+      });
+
+    /** The first message row wholly inside the pane, and its offset from the pane's top. */
+    const readFullyVisibleAnchor = () =>
+      page.evaluate(() => {
+        const pane = document.querySelector('.chat-messages-pane') as HTMLElement;
+        const paneRect = pane.getBoundingClientRect();
+        const row = (Array.from(
+          pane.querySelectorAll('.chat-message[data-message-timestamp]'),
+        ) as HTMLElement[]).find((node) => {
+          const rect = node.getBoundingClientRect();
+          return rect.top >= paneRect.top && rect.bottom <= paneRect.bottom;
+        });
+        return row
+          ? { stamp: row.getAttribute('data-message-timestamp'), offset: row.getBoundingClientRect().top - paneRect.top }
+          : null;
+      });
+
+    /** Real wheel gestures until the target row's lazy state satisfies `reached`. */
+    const wheelUntilRow = async (
+      stamp: string,
+      deltaY: number,
+      reached: (row: RowReading) => boolean,
+    ): Promise<RowReading> => {
+      await pointAtPane(page);
+      let last: RowReading | null = null;
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        await page.mouse.wheel(0, deltaY);
+        await waitForSettledPane(page);
+        last = await readRow(stamp);
+        if (last && reached(last)) return last;
+      }
+      throw new Error(`the target row never reached the requested state (deltaY=${deltaY}, last=${JSON.stringify(last)})`);
+    };
+
+    // Every offset write the app makes, with the stack that made it, so an
+    // attribution never rests on the value alone. Installed in addition to the
+    // instrument the run already has; both observe the same setter.
+    await page.evaluate(() => {
+      const state = window as unknown as { __rowSetterStacks: unknown[] };
+      state.__rowSetterStacks = [];
+      const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop');
+      if (!descriptor?.get || !descriptor?.set) return;
+      const originalSet = descriptor.set;
+      Object.defineProperty(Element.prototype, 'scrollTop', {
+        configurable: true,
+        enumerable: descriptor.enumerable,
+        get: descriptor.get,
+        set(this: Element, value: number) {
+          state.__rowSetterStacks.push({
+            value,
+            t: Math.round(performance.now() * 100) / 100,
+            stack: new Error().stack ?? '',
+          });
+          originalSet.call(this, value);
+        },
+      });
+    });
+    const readSetterStacks = () =>
+      page.evaluate(() => {
+        const state = window as unknown as { __rowSetterStacks?: { value: number; t: number; stack: string }[] };
+        return JSON.parse(JSON.stringify(state.__rowSetterStacks ?? [])) as { value: number; t: number; stack: string }[];
+      });
+    const clearSetterStacks = () =>
+      page.evaluate(() => {
+        (window as unknown as { __rowSetterStacks: unknown[] }).__rowSetterStacks.length = 0;
+      });
+
+    // The messages requests the app makes while the case runs. The criterion
+    // wants them recorded next to the geometry so a restore is not confused
+    // with a read.
+    const messageRequests: { url: string; t: number }[] = [];
+    const requestListener = (request: { url: () => string }) => {
+      if (/\/api\/providers\/sessions\/[^/]+\/messages/.test(request.url())) {
+        messageRequests.push({ url: request.url(), t: Date.now() });
+      }
+    };
+    page.on('request', requestListener);
+
+    try {
+      // A tall assistant row produced through the app's own transport: stable,
+      // repeatable, and never a private session's row. It is persisted as a
+      // message, so its content — unlike an injected style — survives the
+      // unmount/remount the case measures. Its timestamp sits after the seeded
+      // turns (which are stamped forward at boot) so it sorts to the tail.
+      await wheelUntil(page, ROW_WHEEL_PX, (geometry) => geometry.gap <= AT_BOTTOM_PX);
+      const targetStamp = new Date(seededTranscriptEndsAt() + 60_000).toISOString();
+      const deliveredTarget = await page.evaluate((payload) => {
+        return (window as unknown as { __injectStreamFrame: (frame: unknown) => number }).__injectStreamFrame({
+          kind: 'text',
+          sessionId: payload.sessionId,
+          content: payload.content,
+          id: `e2e-row-provenance-tall-${payload.timestamp}`,
+          timestamp: payload.timestamp,
+          provider: 'claude',
+          role: 'assistant',
+        });
+      }, { sessionId: SESSION_ID, timestamp: targetStamp, content: wholeRowText(0) });
+      expect(deliveredTarget, 'the tall target row has to reach the app').toBeGreaterThan(0);
+      await page.waitForFunction(
+        (stamp) => Boolean(document.querySelector(
+          `.chat-messages-pane [data-message-timestamp="${stamp}"]`,
+        )),
+        targetStamp,
+        { timeout: 15_000 },
+      );
+      await page.waitForFunction(
+        (stamp) => document.querySelector(
+          `.chat-messages-pane [data-message-timestamp="${stamp}"]`,
+        )?.getAttribute('data-row-layout-state') === 'mounted-confirmed-layout',
+        targetStamp,
+        { timeout: 15_000 },
+      );
+      await waitForSettledPane(page);
+      const trusted = await readRow(targetStamp);
+      expect(trusted, 'the target row must be addressable').not.toBeNull();
+      expect(trusted!.state, 'the tall row is mounted and its real layout is confirmed').toBe('mounted-confirmed-layout');
+      expect(trusted!.measured, 'a confirmed row publishes a real measurement').toBe(true);
+      const trustedHeight = Math.round(trusted!.wrapperHeight);
+      expect(
+        trustedHeight,
+        `the target row must be markedly taller than the ${ASSISTANT_INTRINSIC_PX}px intrinsic fallback (read ${trustedHeight}px)`,
+      ).toBeGreaterThan(MIN_TRUSTED_TRUSTED_PX);
+
+      // Leave the observer band: the row becomes a placeholder of exactly H.
+      const away = await wheelUntilRow(
+        targetStamp,
+        -ROW_WHEEL_PX,
+        (row) => row.state === 'measured-placeholder',
+      );
+      expect(away.measured, 'the measured placeholder keeps the real measurement').toBe(true);
+      expect(
+        Math.abs(away.wrapperHeight - trustedHeight),
+        `the placeholder must reproduce the trusted height (${trustedHeight} → ${away.wrapperHeight})`,
+      ).toBeLessThanOrEqual(ROW_HEIGHT_TOLERANCE_PX);
+      expect(
+        away.declaredHeight,
+        'the placeholder is an explicit height, so the browser has one box for the missing content',
+      ).toBe(`${trustedHeight}px`);
+
+      // ── Arm: computed `overflow-anchor: auto` (the product's own behaviour) ──
+      const runEnterArm = async (label: string) => {
+        await startRowSampler(targetStamp);
+        let reached: RowReading | null = null;
+        for (let attempt = 0; attempt < 30; attempt += 1) {
+          await page.mouse.wheel(0, 420);
+          await page.waitForTimeout(90);
+          const row = await readRow(targetStamp);
+          if (row && row.state === 'mounted-confirmed-layout') {
+            reached = row;
+            break;
+          }
+        }
+        const samples = await readRowSamples();
+        const writes = await readInstruments(page);
+        const stackSnapshot = await readSetterStacks();
+        console.log(`row provenance ${label} arm ${JSON.stringify({
+          samples: samples.length,
+          anchor: { stamp: targetStamp, anchorId: samples[0]?.anchorId ?? null },
+          transitions: samples.reduce<{ t: number; state: string | null }[]>((list, sample) => {
+            if (list.length === 0 || list[list.length - 1].state !== sample.state) {
+              list.push({ t: sample.t, state: sample.state });
+            }
+            return list;
+          }, []),
+          inputs: writes.__scrollInputs.map((input) => input.type),
+          scrollEvents: writes.__scrollEvents.length,
+          pending: samples.filter((sample) => sample.state === 'mounted-pending-layout').length,
+          pendingFrames: samples
+            .filter((sample) => sample.state === 'mounted-pending-layout')
+            .map((sample) => ({
+              t: sample.t,
+              wrapper: Math.round(sample.wrapperHeight),
+              child: Math.round(sample.childHeight),
+              measured: sample.measured,
+            })),
+          confirmed: samples.filter((sample) => sample.state === 'mounted-confirmed-layout').length,
+          placeholder: samples.filter((sample) => sample.state === 'measured-placeholder').length,
+          minMountedHeight: Math.min(
+            ...samples.filter((sample) => sample.childCount > 0).map((sample) => sample.wrapperHeight),
+          ),
+          trustedHeight,
+          reached: reached && { state: reached.state, measured: reached.measured, wrapperHeight: reached.wrapperHeight },
+          scrollWrites: writes.__scrollWrites.map((write) => Math.round(write.value)),
+          setterStacks: stackSnapshot.slice(-6).map((entry) => ({
+            value: Math.round(entry.value),
+            t: entry.t,
+            caller: entry.stack.split('\n').slice(1, 3).join(' | '),
+          })),
+          trace: samples
+            .filter((_, index) => index % 20 === 0 || index === samples.length - 1)
+            .map((sample) => ({
+              i: samples.indexOf(sample),
+              state: sample.state,
+              wrapper: Math.round(sample.wrapperHeight),
+              child: Math.round(sample.childHeight),
+              visible: sample.childVisible,
+              scrollTop: Math.round(sample.scrollTop),
+              gap: Math.round(sample.gap),
+            })),
+          messageRequests,
+        })}`);
+        expect(reached, `${label}: the target row must be mounted and confirmed after the wheel`);
+        return { samples, writes };
+      };
+
+      const autoArm = await runEnterArm('auto');
+
+      const pendingAuto = autoArm.samples.filter((sample) => sample.state === 'mounted-pending-layout');
+      expect(
+        pendingAuto.length,
+        'the re-entry must have passed through mounted-pending-layout; the fallback transient is the subject',
+      ).toBeGreaterThan(0);
+      // Non-vacuity: in at least one pending frame the mounted subtree really is
+      // at the stylesheet fallback rather than already at the trusted height —
+      // otherwise the case would not have observed the transient it fixes.
+      expect(
+        pendingAuto.filter(
+          (sample) => sample.childHeight > 0 && sample.childHeight < trustedHeight - ROW_HEIGHT_TOLERANCE_PX,
+        ).map((sample) => ({ wrapper: sample.wrapperHeight, child: sample.childHeight })),
+        'at least one pending frame must read the subtree at its intrinsic fallback while the wrapper holds H',
+      ).not.toEqual([]);
+      const mountedAuto = autoArm.samples.filter((sample) => sample.childCount > 0);
+      expect(mountedAuto.length, 'the sampler must have seen the row mounted').toBeGreaterThan(0);
+      const collapsedAuto = mountedAuto.filter(
+        (sample) => sample.wrapperHeight < trustedHeight - ROW_HEIGHT_TOLERANCE_PX,
+      );
+      expect(
+        collapsedAuto.map((sample) => ({ state: sample.state, height: sample.wrapperHeight })),
+        `no mounted frame may collapse below the trusted height (trusted ${trustedHeight}px)`,
+      ).toEqual([]);
+      expect(
+        pendingAuto.filter((sample) => sample.measured),
+        'a pending-layout frame must not publish a measurement',
+      ).toEqual([]);
+      const confirmedAuto = autoArm.samples.find((sample) => sample.state === 'mounted-confirmed-layout');
+      expect(confirmedAuto, 'the row must be confirmed after the real layout settles').toBeTruthy();
+      expect(
+        autoArm.samples.filter((sample) => sample.childCount > 0 && sample.childHeight > 0
+          && sample.childHeight < trustedHeight - ROW_HEIGHT_TOLERANCE_PX && sample.measured),
+        'a skipped intrinsic box may never be published as a measurement',
+      ).toEqual([]);
+
+      // ── Arm: temporary `overflow-anchor: none` (diagnostic only) ────────────
+      let noneArm: { samples: RowSample[]; writes: ScrollInstruments } | null = null;
+      try {
+        const pane = page.locator(PANE);
+        await pane.evaluate((element) => { (element as HTMLElement).style.overflowAnchor = 'none'; });
+        expect(
+          await pane.evaluate((element) => getComputedStyle(element).overflowAnchor),
+          'the diagnostic arm has to be in effect',
+        ).toBe('none');
+        // The same operation sequence: back to the bottom, trusted, away, and in.
+        await wheelUntil(page, ROW_WHEEL_PX, (geometry) => geometry.gap <= AT_BOTTOM_PX);
+        const reAway = await wheelUntilRow(
+          targetStamp,
+          -ROW_WHEEL_PX,
+          (row) => row.state === 'measured-placeholder',
+        );
+        expect(
+          Math.abs(reAway.wrapperHeight - trustedHeight),
+          `the diagnostic arm starts from the same placeholder height (${reAway.wrapperHeight})`,
+        ).toBeLessThanOrEqual(ROW_HEIGHT_TOLERANCE_PX);
+        noneArm = await runEnterArm('none');
+      } finally {
+        await page.locator(PANE).evaluate((element) => {
+          (element as HTMLElement).style.removeProperty('overflow-anchor');
+        });
+        const restored = await page.locator(PANE).evaluate(
+          (element) => getComputedStyle(element).overflowAnchor,
+        );
+        expect(restored, 'the diagnostic arm must restore the product computed overflow-anchor').toBe('auto');
+      }
+      expect(noneArm?.samples.length, 'the diagnostic arm must have been sampled').toBeGreaterThan(0);
+
+      // No product stylesheet may carry the workaround the diagnostic arm exists
+      // to distinguish from the fix.
+      const productCss = fs.readFileSync(path.join(process.cwd(), 'src/index.css'), 'utf8');
+      expect(
+        /overflow-anchor\s*:\s*none/.test(productCss),
+        'src/index.css must not carry an overflow-anchor:none workaround for the transcript pane',
+      ).toBe(false);
+
+      // ── A detached reader: enter/leave and growth must not be pulled back ──
+      await wheelUntil(page, ROW_WHEEL_PX, (geometry) => geometry.gap <= AT_BOTTOM_PX);
+      await page.mouse.wheel(0, -ROW_WHEEL_PX);
+      let detached = await waitForSettledPane(page);
+      expect(detached.gap, 'a real wheel up has to leave the bottom').toBeGreaterThan(AT_BOTTOM_PX);
+      // Trigger the target row's own enter/leave while the reader is away.
+      await wheelUntilRow(targetStamp, -ROW_WHEEL_PX, (row) => row.state === 'measured-placeholder');
+      await wheelUntilRow(targetStamp, ROW_WHEEL_PX, (row) => row.state !== 'measured-placeholder');
+      await waitForSettledPane(page);
+      detached = await readGeometry(page);
+      expect(detached.gap, 'the input sequence has to end away from the bottom').toBeGreaterThan(AT_BOTTOM_PX);
+      const anchor = await readFullyVisibleAnchor(page);
+      expect(anchor, 'a fully visible row has to anchor the reading position').not.toBeNull();
+
+      await clearInstruments(page);
+      await clearSetterStacks();
+      const growth = await growContentBelowViewport(page, GROWTH_PX);
+      expect(growth, 'the content column must accept growth below the reader').toBeGreaterThan(detached.scrollHeight);
+      await waitForSettledPane(page);
+      const afterGrowth = await readGeometry(page);
+      const anchorAfter = await readRowOffset(page, anchor!.stamp!);
+      const writesDuringGrowth = await readInstruments(page);
+      expect(
+        Math.abs((anchorAfter ?? Number.NaN) - anchor!.offset),
+        `the reading anchor must survive the growth (${anchor!.offset} → ${anchorAfter})`,
+      ).toBeLessThanOrEqual(ROW_HEIGHT_TOLERANCE_PX + 1);
+      const bottom = afterGrowth.scrollHeight - afterGrowth.clientHeight;
+      expect(
+        writesDuringGrowth.__scrollWrites.filter((write) => write.value >= bottom - AT_BOTTOM_PX),
+        'no automatic write may pull a detached reader back to the bottom',
+      ).toEqual([]);
+      console.log(`row provenance detached readings ${JSON.stringify({
+        detachedGap: Math.round(detached.gap),
+        afterGrowthGap: Math.round(afterGrowth.gap),
+        anchorBefore: Math.round(anchor!.offset),
+        anchorAfter: Math.round(anchorAfter!),
+        scrollWrites: writesDuringGrowth.__scrollWrites.map((write) => Math.round(write.value)),
+        setterStacks: (await readSetterStacks()).slice(0, 4),
+        messageRequests,
+      })}`);
+
+      // Positive control for the same read: a user who explicitly wheels back to
+      // the bottom is followed again.
+      await wheelUntil(page, ROW_WHEEL_PX, (geometry) => geometry.gap <= AT_BOTTOM_PX);
+      const pinnedBefore = await readGeometry(page);
+      const pinnedGrowth = await growContentBelowViewport(page, GROWTH_PX);
+      expect(pinnedGrowth).toBeGreaterThan(pinnedBefore.scrollHeight);
+      const pinnedAfter = await waitForSettledPane(page);
+      expect(
+        pinnedAfter.gap,
+        `a reader who returned to the bottom must be followed (gap ${pinnedAfter.gap}px)`,
+      ).toBeLessThanOrEqual(AT_BOTTOM_PX);
+
+      // ── Controls on the same row contract ───────────────────────────────────
+      // A different, genuinely short assistant row, produced through the app's
+      // own transport so its id, mount lifecycle and measurements are the app's.
+      const shortStamp = new Date(seededTranscriptEndsAt() + 120_000).toISOString();
+      const delivered = await page.evaluate((payload) => {
+        return (window as unknown as { __injectStreamFrame: (frame: unknown) => number }).__injectStreamFrame({
+          kind: 'text',
+          sessionId: payload.sessionId,
+          content: 'Stable short row.',
+          id: `e2e-row-provenance-short-${payload.timestamp}`,
+          timestamp: payload.timestamp,
+          provider: 'claude',
+          role: 'assistant',
+        });
+      }, { sessionId: SESSION_ID, timestamp: shortStamp });
+      expect(delivered, 'the short control row has to reach the app').toBeGreaterThan(0);
+      await page.waitForFunction(
+        (stamp) => Boolean(document.querySelector(
+          `.chat-messages-pane [data-message-timestamp="${stamp}"]`,
+        )),
+        shortStamp,
+        { timeout: 15_000 },
+      );
+      // The row mounts and then confirms its real layout on its own; wait for
+      // that state rather than reading the transient.
+      await page.waitForFunction(
+        (stamp) => document.querySelector(
+          `.chat-messages-pane [data-message-timestamp="${stamp}"]`,
+        )?.getAttribute('data-row-layout-state') === 'mounted-confirmed-layout',
+        shortStamp,
+        { timeout: 15_000 },
+      );
+      const shortRow = await readRow(shortStamp);
+      expect(shortRow, 'the short control row must render').not.toBeNull();
+      expect(shortRow!.state).toBe('mounted-confirmed-layout');
+      expect(shortRow!.measured).toBe(true);
+      const shortHeight = Math.round(shortRow!.wrapperHeight);
+      expect(
+        shortHeight,
+        `the negative control row must be short (read ${shortHeight}px)`,
+      ).toBeLessThan(ASSISTANT_INTRINSIC_PX);
+
+      // Negative control: a stable short row repeated out/in changes nothing.
+      const shortPlaceholders: number[] = [];
+      const shortMounted: number[] = [];
+      for (let cycle = 0; cycle < 3; cycle += 1) {
+        const out = await wheelUntilRow(shortStamp, -ROW_WHEEL_PX, (row) => row.state === 'measured-placeholder');
+        shortPlaceholders.push(out.wrapperHeight);
+        expect(out.measured, 'the short placeholder must still be a measurement').toBe(true);
+        const back = await wheelUntilRow(shortStamp, ROW_WHEEL_PX, (row) => row.state === 'mounted-confirmed-layout');
+        shortMounted.push(back.wrapperHeight);
+      }
+      expect(
+        shortPlaceholders.map((height) => Math.round(height)),
+        `a stable short row's placeholder may not move across leave/enter (${JSON.stringify(shortPlaceholders)})`,
+      ).toEqual(shortPlaceholders.map(() => shortHeight));
+      expect(
+        shortMounted.map((height) => Math.round(height)),
+        `a stable short row's mounted height may not move across leave/enter (${JSON.stringify(shortMounted)})`,
+      ).toEqual(shortMounted.map(() => shortHeight));
+
+      // Positive control: real content growth is accepted as a new measurement
+      // while the reader is detached, and does not write the viewport back.
+      // The short row is the tail row, so make sure it is mounted and the
+      // reader is a little away from the bottom before growing it.
+      let controlRow = await readRow(shortStamp);
+      for (let attempt = 0; attempt < 10 && controlRow?.state === 'measured-placeholder'; attempt += 1) {
+        await page.mouse.wheel(0, 300);
+        await waitForSettledPane(page);
+        controlRow = await readRow(shortStamp);
+      }
+      expect(controlRow, 'the short control row must still be addressable').not.toBeNull();
+      let controlGeometry = await readGeometry(page);
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        if (controlGeometry.gap > AT_BOTTOM_PX && controlRow?.state !== 'measured-placeholder') break;
+        await page.mouse.wheel(0, -200);
+        await waitForSettledPane(page);
+        controlGeometry = await readGeometry(page);
+        controlRow = await readRow(shortStamp);
+      }
+      expect(controlRow?.state, 'the positive control grows a mounted row').toBe('mounted-confirmed-layout');
+      const beforeGrow = controlGeometry;
+      expect(beforeGrow.gap, 'the positive control runs with the reader detached').toBeGreaterThan(AT_BOTTOM_PX);
+      await clearInstruments(page);
+      const grown = await page.evaluate((payload) => {
+        const row = (Array.from(
+          document.querySelectorAll('[data-message-timestamp]'),
+        ) as HTMLElement[]).find((node) => node.getAttribute('data-message-timestamp') === payload.stamp);
+        const body = row?.querySelector('.chat-message') as HTMLElement | null;
+        if (!body) return null;
+        const spacer = document.createElement('div');
+        spacer.dataset.rowProvenanceGrowth = 'positive-control';
+        spacer.style.height = `${payload.growth}px`;
+        body.appendChild(spacer);
+        return body.getBoundingClientRect().height;
+      }, { stamp: shortStamp, growth: GROWTH_PX });
+      expect(grown, 'the short row must accept the growth').not.toBeNull();
+      await waitForSettledPane(page);
+      const grownRow = await readRow(shortStamp);
+      expect(grownRow, 'the grown row must still be addressable').not.toBeNull();
+      expect(
+        grownRow!.wrapperHeight,
+        `the new real height must be accepted (${shortHeight} → ${grownRow!.wrapperHeight})`,
+      ).toBeGreaterThanOrEqual(shortHeight + GROWTH_PX - 2);
+      expect(grownRow!.measured, 'the grown row still publishes a real measurement').toBe(true);
+      const writesGrowth = await readInstruments(page);
+      const grownGeometry = await readGeometry(page);
+      expect(
+        writesGrowth.__scrollWrites.filter(
+          (write) => write.value >= grownGeometry.scrollHeight - grownGeometry.clientHeight - AT_BOTTOM_PX,
+        ),
+        'content growth may not pull a detached reader to the bottom',
+      ).toEqual([]);
+      const accepted = await wheelUntilRow(shortStamp, -ROW_WHEEL_PX, (row) => row.state === 'measured-placeholder');
+      expect(
+        accepted.wrapperHeight,
+        'the accepted growth must reach the measurement cache the placeholder is sized from',
+      ).toBeGreaterThanOrEqual(shortHeight + GROWTH_PX - 2);
+
+      console.log(`row provenance control readings ${JSON.stringify({
+        shortHeight,
+        shortPlaceholders,
+        shortMounted,
+        grownHeight: Math.round(grownRow!.wrapperHeight),
+        acceptedPlaceholder: Math.round(accepted.wrapperHeight),
+        messageRequests,
+      })}`);
+    } finally {
+      page.off('request', requestListener);
+    }
+  });
 });

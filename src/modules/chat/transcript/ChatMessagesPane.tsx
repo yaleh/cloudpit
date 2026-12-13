@@ -20,7 +20,7 @@ import { useLazyRowObserver } from '@/modules/chat-transcript';
 import { findPendingForegroundTool } from '@/modules/chat-session';
 import { findLatestReplyItems, formatReplyItemUri } from '@/modules/chat-transcript';
 import type { ReplyItemRenderContext } from '@/modules/chat-transcript';
-import LazyMessageRow from '@/modules/chat/transcript/LazyMessageRow';
+import LazyMessageRow, { rowMeasurementIsTrusted } from '@/modules/chat/transcript/LazyMessageRow';
 import MessageComponent from '@/modules/chat/transcript/MessageComponent';
 import PendingResidentMessage from '@/modules/chat/transcript/PendingResidentMessage';
 import ProviderSelectionEmptyState from '@/modules/chat/transcript/ProviderSelectionEmptyState';
@@ -90,7 +90,11 @@ function useTranscriptPxPerMessage(scrollContainerRef: RefObject<HTMLDivElement>
         const height = row.offsetHeight;
         return {
           messages: rowMessageCount(row),
-          measured: row.hasAttribute('data-row-measured') && height > 0,
+          // The row's own published provenance, not "it has children": a
+          // just-remounted row whose `content-visibility` subtree is still
+          // reporting its intrinsic fallback does not carry the measurement
+          // attribute, so its box never becomes a sample.
+          measured: rowMeasurementIsTrusted(row) && height > 0,
           height,
         };
       });
