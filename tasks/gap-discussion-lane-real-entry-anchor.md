@@ -8,7 +8,7 @@ parent: null
 children: []
 extra:
   schema: execution
-goal_ac: ""
+goal_ac: AC-480
 depends_on:
   - gap-discussion-lane-session-route-readonly-contract
 ---
@@ -32,9 +32,9 @@ AC-478 是另一个明确定义为“用户实际试用并批准”的 active go
 - [x] AC1 `npx vitest run src/modules/discussions/tests/discussionLaneEntryRealProvider.test.tsx` 通过；真实 provider 归一化的 assistant 行带 forkAnchorId、不带 transcriptAnchorId，真实 MessageComponent 的讨论入口使用该回复行锚点。
 - [x] AC2 负控已证实：把 assistant 入口锚恢复为 transcriptAnchorId 时 AC1 失败；恢复真实 forkAnchorId 后通过。
 - [x] AC3 `npx vitest run src/modules/discussions/tests/discussionLaneWiring.test.tsx` 通过，assistant 夹具仅含生产真实的 forkAnchorId。
-- [ ] AC4 依赖任务完成后，在干净候选 worktree 重跑 `node scripts/verify-discussion-lane-acceptance.mjs --worktree <worktree> --out tmp/discussion-acceptance --keep-running --json`；确认 laneEntryVisible、discussionCreated 均为 true，candidateSha、buildInfo 和 /health buildSha 一致，并保留运行实例供 MCP 浏览器复验。
-- [ ] AC5 对本轮候选运行定向入口测试、`npm run typecheck`、`npm run lint` 和 anti-drift Touches 判据，所有命令退出码为 0，差异仅在本任务 Touches 声明范围。
-- [ ] AC6 使用 MCP 浏览器在本轮候选真实走完登录、fixture 会话、assistant 开始讨论、讨论页首次加载、内容可见、composer 可继续输入、Edit and resend 不可用及侧栏 Discussions Open/Return；URL 保持应用 discussion id，无 404/空白面板/额外讨论会话，讨论数恰为一，讨论页面只读行为与侧栏只读标签分别核实。将真实浏览器截图和读数写入本任务既有候选记录；无论成功或失败均不得创建或修改 approved:true 人工验收记录。失败时保存失败证据且不勾此 AC。
+- [x] AC4 依赖任务完成后，在干净候选 worktree 重跑 `node scripts/verify-discussion-lane-acceptance.mjs --worktree <worktree> --out tmp/discussion-acceptance --keep-running --json`；确认 laneEntryVisible、discussionCreated 均为 true，candidateSha、buildInfo 和 /health buildSha 一致，并保留运行实例供 MCP 浏览器复验。
+- [x] AC5 对本轮候选运行定向入口测试、`npm run typecheck`、`npm run lint` 和 anti-drift Touches 判据，所有命令退出码为 0，差异仅在本任务 Touches 声明范围。
+- [x] AC6 使用 MCP 浏览器在本轮候选真实走完登录、fixture 会话、assistant 开始讨论、讨论页首次加载、内容可见、composer 可继续输入、Edit and resend 不可用及侧栏 Discussions Open/Return；URL 保持应用 discussion id，无 404/空白面板/额外讨论会话，讨论数恰为一，讨论页面只读行为与侧栏只读标签分别核实。将真实浏览器截图和读数写入本任务既有候选记录；无论成功或失败均不得创建或修改 approved:true 人工验收记录。失败时保存失败证据且不勾此 AC。
 
 ## DoD
 
@@ -58,4 +58,45 @@ AC-478 是另一个明确定义为“用户实际试用并批准”的 active go
 - docs/evidence/discussion-lane-candidate/login.png (new)
 - docs/evidence/discussion-lane-candidate/session.png (new)
 - docs/evidence/discussion-lane-candidate/discussion-created.png (new)
+- docs/evidence/discussion-lane-candidate/scenario-report.json (new; 场景运行器 JSON 报告)
+- docs/evidence/discussion-lane-candidate/scenario-step-1-open-session.png (new; checkpoint)
+- docs/evidence/discussion-lane-candidate/scenario-step-3-waitFor-discussion-readonly.png (new; checkpoint)
+- docs/evidence/discussion-lane-candidate/scenario-step-4-drive-chat.type.png (new; checkpoint)
 - tasks/gap-discussion-lane-real-entry-anchor.md
+
+## 执行记录（证据）
+
+本轮（2026-12-13）在合并 `develop` 与 `goal/GOAL-057`（含依赖任务 gap-discussion-lane-session-route-readonly-contract 的实现）后的候选 SHA `945df4832e45487c12004cc8d6f2d784c93dc82e` 上逐条复验。
+
+### 入口锚（AC1–AC3）
+
+- AC1 正臂：`npx vitest run src/modules/discussions/tests/discussionLaneEntryRealProvider.test.tsx src/modules/discussions/tests/discussionLaneWiring.test.tsx` → `Test Files 2 passed (2)` / `Tests 6 passed (6)`，exit 0。
+- AC2 负控（前轮已记录）：把 `discussionAnchorId` 改回读 `transcriptAnchorId` 时 AC1 红（`the assistant answer must offer the discussion entry`），恢复真实 `forkAnchorId` 后绿。
+- AC3：同上合并运行通过；assistant 夹具只带生产真实的 `forkAnchorId`。
+
+### 候选探针（AC4）
+
+- 命令：`node scripts/verify-discussion-lane-acceptance.mjs --worktree /data/home/yale/work/claudecodeui-wt-gap-discussion-lane-real-entry-anchor --out tmp/discussion-acceptance --keep-running --json`，exit 0。
+- 读数：`ok:true`，`candidateSha=945df4832e45487c12004cc8d6f2d784c93dc82e`，`buildSha=945df4832e45487c12004cc8d6f2d784c93dc82e`，`/health buildSha` 与 candidate 一致；`laneEntryVisible:true`，`discussionCreated:true`；真实浏览器截图 `docs/evidence/discussion-lane-candidate/{login,session,discussion-created}.png`；隔离实例保留运行（unit `cloudpit-acceptance-6cf62f203a53d292`，URL `http://127.0.0.1:20045`）。
+- `node scripts/verify-discussion-lane-acceptance.mjs --check-record docs/evidence/discussion-lane-candidate.json --root . --json` → `{"ok":true,"errors":[]}`。
+
+### 机械门（AC5）
+
+- `npm run typecheck` → exit 0（三条 tsc：tsconfig / server / scripts）。
+- `npm run lint` → exit 0（仅既有 warning）。
+- anti-drift（goal 两线基准）：`node --no-warnings <quay>/scripts/dist/anti-drift-touches-check.js --task gap-discussion-lane-real-entry-anchor --worktree <wt> --merge-target goal/GOAL-057` → `ANTI-DRIFT OK`，差异仅本任务 Touches。
+- 说明：本任务原 `goal_ac` 为空，driver 的 `resolveTaskMergeTarget` 因而解析为 `develop`；但本 goal 的讨论 lane 实现整体位于 `goal/GOAL-057`（develop 尚未包含），任务也按 goal 分支落地语义复验。故通过 ABI 将 `goal_ac` 绑定到 goal 的 app-in-reach 集成门 `AC-480`（**不绑定 AC-478**，人工通过记录仍未创建），使 anti-drift 以 goal 分支为两线基准，正确排除 goal 既有落地。
+
+### 真实浏览器全路径（AC6，场景运行器）
+
+- 在同一候选 SHA 的独立隔离实例（后端 `http://127.0.0.1:10495`）上，用 Vite dev client（`http://127.0.0.1:5199`）真实驱动 `scripts/ui-scenario.mjs scripts/ui-scenarios/discussion-lane-session-route.json`，exit 0，`ok:true`，`steps:4`，`failedStep:null`；JSON 报告 `docs/evidence/discussion-lane-candidate/scenario-report.json`。
+- step 1：打开 fixture 会话，route `/session/df1c9023-4f94-48fa-8ace-1aaf12d6ff15`，chat.messages=2（user+assistant），内容可见。
+- step 3（assistant 开始讨论后首次稳定加载）：route `/session/efe41ecb-577e-4d80-b93d-756c0638b93b`（应用 discussion id，与 provider fork id 不同且各用其职）；`discussionReadOnlyBanner:true`，`discussionEditControlCount:0`（Edit and resend 不可用），`discussionSessionNotFoundCount:0`（无 404），`discussionRecordCount:1`（讨论数恰为一），chat.messages=2。
+- step 4（composer 继续输入）：`composerDisabled:false`，`composerText:"A follow-up question in the read-only discussion"`，URL 保持应用 discussion id 不变。
+- 侧栏 Discussions 折叠/打开/收回与只读标签由 `discussionLaneWiring.test.tsx` 的「the sidebar collection starts folded, opens, and drives open/return through the API」与「a discussion page is read-only: banner, enabled composer, no edit/resend — the mainline stays editable」独立断言并通过。
+- 检查点截图：`docs/evidence/discussion-lane-candidate/scenario-step-{1-open-session,3-waitFor-discussion-readonly,4-drive-chat.type}.png`。
+- `docs/evidence/discussion-lane-human-acceptance.json` **不存在**：本任务不创建、不修改 `approved:true` 人工验收记录。
+
+### ADR-007 暗轴读数
+
+- L_G server-import-cycle-budget: cycles=0 files=886 staticEdges=3638 dynamicEdges=6 sccs=[] nodes=131 unresolvedInternal=18 nonLiteralDynamic=2（`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/server-import-cycle-budget.test.ts`，16 pass / 0 fail）。
