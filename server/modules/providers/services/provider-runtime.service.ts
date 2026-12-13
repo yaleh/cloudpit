@@ -1204,15 +1204,15 @@ export function createProviderRuntimeService(
     },
 
     getPendingApprovalsForSession(sessionId: string): unknown[] {
-      // Claude and Codex expose the same shared approval registry. Read each
-      // source once so subscribe acknowledgements cannot duplicate its prompts.
-      const readers = new Set<NonNullable<IProvider['runtime']['permissions']>['listPending']>();
-      return dependencies.listProviders().flatMap(({ runtime }) => {
-        const permissions = runtime.permissions;
-        if (!permissions || readers.has(permissions.listPending)) return [];
-        readers.add(permissions.listPending);
-        return permissions.listPending(sessionId);
-      });
+      // One shared registry is read through several facets (DSH reaches it via a wrapper, so a
+      // function-reference guard missed the second read). Dedupe by request id, first record wins.
+      const seen = new Set<string>();
+      return dependencies.listProviders().flatMap(({ runtime }) =>
+        (runtime.permissions?.listPending(sessionId) ?? []).filter((request) => {
+          const id = (request as { requestId?: string } | null)?.requestId;
+          return typeof id !== 'string' || (!seen.has(id) && Boolean(seen.add(id)));
+        }),
+      );
     },
 
     /**

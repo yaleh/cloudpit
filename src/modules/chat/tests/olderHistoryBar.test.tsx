@@ -77,6 +77,39 @@ const markersOf = (view: { container: HTMLElement }): string[] =>
 const textOf = (view: { container: HTMLElement }): string =>
   (view.container.textContent ?? '').replace(/\s+/g, ' ').trim();
 
+/** The single element matching `selector`, or a failure naming how many were found. */
+const oneIn = (view: { container: HTMLElement }, selector: string): HTMLElement => {
+  const nodes = view.container.querySelectorAll<HTMLElement>(selector);
+  assert.equal(nodes.length, 1, `expected exactly one ${selector}, found ${nodes.length}`);
+  return nodes[0] as HTMLElement;
+};
+
+/** The button labels the bar offers, in document order. */
+const buttonsOf = (view: { container: HTMLElement }): string[] =>
+  Array.from(view.container.querySelectorAll('button')).map((button) => button.textContent ?? '');
+
+/**
+ * The capsule structure both settled states must publish: one count chip, one
+ * progress track carrying the clamp, the visible `{shown} / {total}` reading
+ * and the same phrase for screen readers.
+ */
+const assertCapsule = (view: { container: HTMLElement }, shown: number, total: number) => {
+  const count = oneIn(view, '[data-older-history-count]');
+  const progress = oneIn(view, '[data-older-history-progress]');
+  assert.equal(progress.getAttribute('role'), 'progressbar');
+  assert.equal(progress.getAttribute('aria-valuemin'), '0');
+  assert.equal(progress.getAttribute('aria-valuemax'), String(total));
+  assert.equal(progress.getAttribute('aria-valuenow'), String(shown));
+  assert.equal(progress.getAttribute('aria-label'), `Showing ${shown} of ${total} messages`);
+  assert.ok(
+    (count.textContent ?? '').includes(`${shown} / ${total}`),
+    `the count chip must show the tabular ${shown} / ${total} reading: ${count.textContent}`,
+  );
+  const srOnly = count.querySelector('.sr-only');
+  assert.ok(srOnly, 'the count chip must carry an sr-only phrase');
+  assert.equal(srOnly?.textContent, `Showing ${shown} of ${total} messages`);
+};
+
 describe('the older-history selector is one four-state reading', () => {
   it('(a) loading wins over every settled state, including a pending older page', () => {
     assert.equal(stateOf({ isLoadingMoreMessages: true }), 'loading');
@@ -134,6 +167,11 @@ describe('the older-history selector is one four-state reading', () => {
     const text = textOf(view);
     assert.ok(!text.includes('355 of 314'), `the bar must never render a count above its total: ${text}`);
     assert.ok(text.includes('314 of 314'), `the clamped count must still be readable: ${text}`);
+    assert.equal(oneIn(view, '[data-older-history]').getAttribute('data-older-history-shown'), '314');
+    const progress = oneIn(view, '[data-older-history-progress]');
+    assert.equal(progress.getAttribute('aria-valuenow'), '314', 'the track clamps to the persisted total');
+    assert.equal(progress.getAttribute('aria-valuemax'), '314');
+    assert.ok((textOf(view).match(/355 of 314/g) ?? []).length === 0);
   });
 
   it('(e) no total reading falls back to the held count', () => {
@@ -147,8 +185,8 @@ describe('the older-history bar is the only surface that renders the reading', (
   it('(f) page mode offers Load earlier + Load all, never two of either', () => {
     const view = renderBar({ hasMoreMessages: true, heldMessageCount: 20, drawnMessageCount: 20 });
     assert.deepEqual(markersOf(view), ['page'], 'exactly one marker');
-    const buttons = Array.from(view.container.querySelectorAll('button')).map((button) => button.textContent ?? '');
-    assert.deepEqual(buttons, ['Load earlier messages', 'Load all messages (4800)']);
+    assert.deepEqual(buttonsOf(view), ['Load earlier messages', 'Load all messages (4800)']);
+    assertCapsule(view, 20, 4800);
     assert.ok(!textOf(view).includes('Showing last'), 'the legacy two-link row must be gone');
     // The legacy row's doubled separator is gone: the bar uses a laid-out gap,
     // never two pipe characters in the copy.
@@ -158,20 +196,27 @@ describe('the older-history bar is the only surface that renders the reading', (
   it('(g) local mode offers Show earlier + Show all and performs no network wording', () => {
     const view = renderBar({ hasMoreMessages: false, heldMessageCount: 4800, drawnMessageCount: 100 });
     assert.deepEqual(markersOf(view), ['local'], 'exactly one marker');
-    const buttons = Array.from(view.container.querySelectorAll('button')).map((button) => button.textContent ?? '');
-    assert.deepEqual(buttons, ['Show earlier messages', 'Show all messages']);
+    assert.deepEqual(buttonsOf(view), ['Show earlier messages', 'Show all messages']);
+    assertCapsule(view, 100, 4800);
     assert.ok(textOf(view).includes('Showing 100 of 4800 messages'), textOf(view));
   });
 
-  it('(h) loading draws no control to press twice', () => {
+  it('(h) loading keeps the last count and draws no control to press twice', () => {
     const view = renderBar({ isLoadingMoreMessages: true, hasMoreMessages: true });
     assert.deepEqual(markersOf(view), ['loading']);
+    const count = oneIn(view, '[data-older-history-count]');
+    assert.ok(count, 'the count chip must survive the loading state');
+    // The progress track may be absent, but if it is drawn it must carry the
+    // frozen last reading rather than a blank or a different count.
+    const progress = view.container.querySelector('[data-older-history-progress]');
+    if (progress) assert.equal(progress.getAttribute('aria-valuenow'), '20');
     assert.equal(view.container.querySelectorAll('button').length, 0);
   });
 
-  it('(i) exhausted keeps the marker but offers nothing', () => {
+  it('(i) exhausted is a bare marker: no chip and nothing to press', () => {
     const view = renderBar({ hasMoreMessages: false, heldMessageCount: 48, drawnMessageCount: 48 });
     assert.deepEqual(markersOf(view), ['exhausted'], 'the instrument still reads "nothing older"');
+    assert.equal(view.container.querySelectorAll('[data-older-history-count]').length, 0);
     assert.equal(view.container.querySelectorAll('button').length, 0);
   });
 

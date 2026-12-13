@@ -1,28 +1,11 @@
 import {
   createCodebuddyAcpStreamEnd,
-  createCodebuddyPermissionModeFrame,
   createCodebuddyUnsettledToolResult,
-  isCodebuddyHistoryFrame,
-  normalizeCodebuddyAcpUpdate,
-  readCodebuddyAcpCurrentMode,
-  readCodebuddyAvailableCommands,
-  readCodebuddyHistoryReplay,
 } from '@/modules/providers/list/codebuddy/acp/codebuddy-acp-normalize.js';
-import {
-  applyCodebuddyTeamUpdate,
-  readCodebuddyAgentPhase,
-  readCodebuddyAgentSpawn,
-  readCodebuddyMemberEvent,
-  readCodebuddyTeamUpdate,
-  readCodebuddyTurnFence,
-  type CodebuddyTeamState,
-  type CodebuddyTurnFence,
-} from '@/modules/providers/list/codebuddy/acp/codebuddy-team-protocol.js';
 import {
   createCodebuddyPermissionBridge,
   type CodebuddyPermissionBridge,
   type CodebuddyPermissionPolicyOptions,
-  type CodebuddyPermissionRequest,
 } from '@/modules/providers/list/codebuddy/acp/codebuddy-permission-bridge.js';
 import {
   CodebuddyAcpConnection,
@@ -43,11 +26,7 @@ import {
   findCodebuddySessionForPermission,
   readPromptOutcome,
   readSessionResultId,
-  readUpdateBody,
-  readUpdateSessionId,
-  resolveCodebuddyUpdateSession,
   settleTurn,
-  trackToolFrames,
   type ActiveTurn,
   type CodebuddyReplayReading,
   type CodebuddyResidentSessionReading,
@@ -55,14 +34,13 @@ import {
   type ResidentSession,
   type TurnOutcome,
 } from '@/modules/providers/list/codebuddy/host/codebuddy-host-session-state.js';
-import {
-  awaitCodebuddyLiveMode,
-  recordCodebuddyLiveMode,
-} from '@/modules/providers/list/codebuddy/host/codebuddy-live-mode.js';
+import { awaitCodebuddyLiveMode } from '@/modules/providers/list/codebuddy/host/codebuddy-live-mode.js';
 import { AcpResidentHostDriverCore } from '@/modules/providers/shared/base/acp-resident-host-driver-core.js';
 import type { AcpInFlightTurn, AcpLiveHostSnapshotPort } from '@/modules/providers/shared/base/acp-resident-host-driver-core.js';
 import type { SessionHostManager } from '@/modules/session-hosts/index.js';
 import { buildCodebuddyPromptBlocks } from '@/modules/providers/list/codebuddy/host/codebuddy-turn-attachments.js';
+import { CodebuddyHostUpdateRouter } from '@/modules/providers/list/codebuddy/host/codebuddy-host-update-router.js';
+import { settleCodebuddySessionTurn, type CodebuddyUnattendedTurnDeps } from '@/modules/providers/list/codebuddy/host/codebuddy-host-unattended-turn.js';
 import type { IProviderHostDriver, IProviderHostDriverSink } from '@/shared/interfaces.js';
 import type {
   HostCloseReason,
@@ -76,21 +54,14 @@ import type {
   ProviderRuntimeContext,
   ProviderRuntimeWriter,
   SessionBinding,
-  SubagentInfo,
 } from '@/shared/types.js';
-import {
-  AppError,
-  createCompleteMessage,
-  createNormalizedMessage,
-  errorMessage,
-  isRecord,
-} from '@/shared/utils.js';
+import { AppError, createCompleteMessage, errorMessage, isRecord } from '@/shared/utils.js';
 
 /**
  * CodeBuddy's resident ACP host driver: one `codebuddy --acp` process per app
- * session, conversation held across turns. Process lifetime, session identity,
- * turn settlement and the replay boundary live here; the wire vocabulary lives
- * in `acp/`.
+ * session, conversation held across turns. The wire vocabulary is split into
+ * `codebuddy-host-update-router.ts`, `codebuddy-host-team.ts` and
+ * `codebuddy-host-unattended-turn.ts`; this facade keeps the hooks.
  *
  * Three protocol facts: `multiplexedHost = false` because concurrent prompts on
  * one process silently drop one (§2.9); `session/cancel` is a notification with
@@ -98,14 +69,7 @@ import {
  * visible busy error rather than queued (§2.9).
  */
 
-/**
- * The manager face this driver needs to open a session's own process.
- *
- * `openTurn`/`openUnattendedRun` are optional so a rig (and a composition that
- * predates the run registry) can still bind a host; when neither is installed a
- * self-initiated turn keeps the old behaviour — its frames stay with the last
- * writer and no run is invented.
- */
+/** The manager face this driver needs to open a session's own process. */
 export type CodebuddyResidentHostPort = Pick<SessionHostManager, 'openHost' | 'snapshot'>
   & Partial<Pick<SessionHostManager, 'openTurn' | 'openUnattendedRun'>>;
 
@@ -187,6 +151,7 @@ export class CodebuddyHostDriver
   readonly permissions: CodebuddyPermissionBridge;
   private readonly connections = new Map<string, CodebuddyAcpConnection>();
   private readonly activeTurns = new Map<string, ActiveTurn>();
+  private readonly updateRouter: CodebuddyHostUpdateRouter;
 
   constructor(options: CodebuddyHostDriverOptions = {}) {
     super(options.launch ?? {});
@@ -212,6 +177,30 @@ export class CodebuddyHostDriver
         if (active) closeRejectedToolCall(active, rejected);
       },
     });
+    this.updateRouter = new CodebuddyHostUpdateRouter({
+      sessions: () => this.sessions.values(),
+      activeTurns: this.activeTurns,
+      connections: this.connections,
+      createConnection: this.createConnection,
+      hostLaunchFor: (hostId) => this.hostLaunchFor(hostId),
+      requireOpenHost: (hostId) => this.requireOpenHost(hostId),
+      handleExit: (hostId, reason) => this.handleExit(hostId, reason),
+      permissions: this.permissions,
+      sink: () => this.sink,
+      onReplay: this.onReplay,
+      team: { activeTurns: this.activeTurns, sink: () => this.sink },
+      unattended: this.unattendedDeps(),
+    });
+  }
+
+  /** The unattended-turn/abandon seam (`codebuddy-host-unattended-turn.ts`). */
+  private unattendedDeps(): CodebuddyUnattendedTurnDeps {
+    return {
+      sessions: this.sessions,
+      activeTurns: this.activeTurns,
+      hostPort: this.hostPort,
+      sink: () => this.sink,
+    };
   }
 
   /** Wires the host launch facts `startHost` recorded before the process starts. */
@@ -235,7 +224,7 @@ export class CodebuddyHostDriver
   }
 
   protected async openHostProcess(host: ProcessHost): Promise<number | null> {
-    const connection = this.connectionFor(host.hostId);
+    const connection = this.updateRouter.connectionFor(host.hostId);
     await connection.initialize();
     return connection.pid;
   }
@@ -260,36 +249,11 @@ export class CodebuddyHostDriver
 
   /** Answers permission requests while no turn is in flight too. */
   protected ensureClient(hostId: string): void {
-    this.connectionFor(hostId);
+    this.updateRouter.connectionFor(hostId);
   }
 
   protected inFlightTurnFor(appSessionId: string): AcpInFlightTurn | null {
-    const session = this.sessions.get(appSessionId);
-    const active = this.activeTurns.get(appSessionId);
-    if (!session || !active || !session.sessionId) {
-      return null;
-    }
-    const connection = this.connections.get(session.hostId);
-    if (!connection?.isAlive()) {
-      return null;
-    }
-    const acpSessionId = session.sessionId;
-    return {
-      requestCancel: () => {
-        active.cancelIssued = true;
-        connection.notify('session/cancel', { sessionId: acpSessionId });
-      },
-      settleCancelled: () => {
-        settleTurn(active, {
-          stopReason: 'cancelled',
-          outcome: null,
-          error: null,
-          cancelledByUser: true,
-        });
-      },
-      awaitTerminal: () => active.outcome.then(() => undefined),
-      waitForCancellationGate: async () => undefined,
-    };
+    return this.updateRouter.inFlightTurnFor(appSessionId);
   }
 
   protected async applyReconfigurePatch(
@@ -325,7 +289,7 @@ export class CodebuddyHostDriver
     session: ResidentSession,
     message: string,
   ): Promise<void> {
-    this.settleSessionTurn(session.appSessionId, {
+    settleCodebuddySessionTurn(this.unattendedDeps(), session.appSessionId, {
       stopReason: null,
       outcome: null,
       error: { message },
@@ -340,7 +304,7 @@ export class CodebuddyHostDriver
     session: ResidentSession,
     message: string,
   ): Promise<void> {
-    this.settleSessionTurn(session.appSessionId, {
+    settleCodebuddySessionTurn(this.unattendedDeps(), session.appSessionId, {
       stopReason: null,
       outcome: null,
       error: { message },
@@ -451,410 +415,6 @@ export class CodebuddyHostDriver
   }
 
   /** Closes the turn's current text segment and opens the next one. */
-  private advanceSegment(appSessionId: string, active: ActiveTurn): void {
-    active.writer?.send(createCodebuddyAcpStreamEnd({
-      sessionId: appSessionId,
-      providerSessionId: active.providerSessionId,
-      blockKey: active.blockKey,
-    }));
-    active.segmentSerial += 1;
-    active.blockKey = `${active.turnKey}-${active.segmentSerial}`;
-  }
-
-  /** Opens the connection (and so, lazily, the process) for one host, once. */
-  private connectionFor(hostId: string): CodebuddyAcpConnection {
-    this.requireOpenHost(hostId);
-    const existing = this.connections.get(hostId);
-    if (existing) {
-      return existing;
-    }
-    const connection = this.createConnection(this.hostLaunchFor(hostId));
-    this.connections.set(hostId, connection);
-    connection.onExit((reason) => this.handleExit(hostId, reason));
-    connection.onNotification((method, params) => {
-      if (method === 'session/update') {
-        this.handleUpdate(hostId, params);
-      }
-    });
-    connection.onServerRequest((id, method, params) => {
-      if (method !== 'session/request_permission') {
-        return false;
-      }
-      this.permissions.handlePermissionRequest(
-        hostId,
-        id,
-        (isRecord(params) ? params : {}) as CodebuddyPermissionRequest,
-        (result) => connection.respondToServerRequest(id, result),
-      );
-      return true;
-    });
-    return connection;
-  }
-
-  /**
-   * Routes one `session/update`.
-   *
-   * Writes are `params.update`; the replay bracket and history marker are
-   * checked BEFORE active-turn forwarding, because a replayed chunk and the
-   * live turn are concurrent on the wire.
-   */
-  private handleUpdate(hostId: string, params: unknown): void {
-    const providerSessionId = readUpdateSessionId(params);
-    const update = readUpdateBody(params);
-    const session = resolveCodebuddyUpdateSession(this.sessions.values(), hostId, providerSessionId);
-    if (!session || !update) {
-      return;
-    }
-    const kind = typeof update.sessionUpdate === 'string' ? update.sessionUpdate : '';
-
-    // Team frames are control, not transcript rows, and they arrive with no
-    // turn in flight (team_created/team_busy/team_idle). Reading them BEFORE
-    // the guards is what keeps a team roster visible while the lead is idle.
-    this.observeTeamUpdate(session, update);
-    const memberEvent = readCodebuddyMemberEvent(update);
-    const spawn = readCodebuddyAgentSpawn(update);
-    const spawnToolCallId = spawn && typeof update.toolCallId === 'string' ? update.toolCallId : null;
-    if (spawn?.memberName && spawnToolCallId) {
-      // The join key a member's own frames name (`memberEvent`) → the tool call
-      // that spawned it. Recorded before the frame is forwarded so the Agent
-      // container and the member's frames arrive in the same order they are
-      // drawn.
-      session.memberToolCalls.set(spawn.memberName, spawnToolCallId);
-      session.memberSpawns.set(spawn.memberName, {
-        toolCallId: spawnToolCallId,
-        subagentType: spawn.subagentType,
-        description: spawn.description,
-        toolInput: update.rawInput ?? update.input ?? update.args,
-      });
-    }
-
-    if (kind === 'available_commands_update') {
-      const advertised = readCodebuddyAvailableCommands(update);
-      if (advertised) {
-        session.availableCommands = advertised;
-      }
-      return;
-    }
-
-    // The ACP server is the authority on the session's live permission mode:
-    // `session/set_mode` answers `{}`, so the mode is read back from
-    // `current_mode_update` / `config_option_update`. Read BEFORE the replay and
-    // active-turn guards for the same reason the commands frame is: the
-    // confirmation can arrive between the set_mode reply and the prompt, and it
-    // must land in `readSession()` even when no turn is forwarding frames.
-    const reportedMode = readCodebuddyAcpCurrentMode(update);
-    if (
-      reportedMode
-      // Only `current_mode_update` is the measured `set_mode` announcement; a
-      // `config_option_update` can be a late echo of the PREVIOUS state.
-      && recordCodebuddyLiveMode(session, reportedMode, kind === 'current_mode_update')
-    ) {
-      this.emitPermissionMode(session, reportedMode);
-    }
-
-    const replayMarker = readCodebuddyHistoryReplay(update);
-    if (replayMarker?.kind === 'start') {
-      session.replay = { active: true, totalItems: replayMarker.totalItems, messages: [] };
-    }
-    const inReplay = session.replay?.active === true || isCodebuddyHistoryFrame(update);
-    if (inReplay) {
-      this.captureReplayFrame(session, update);
-    }
-    if (replayMarker?.kind === 'end') {
-      this.finishReplay(session);
-      return;
-    }
-    if (inReplay) {
-      return;
-    }
-
-    // A turn the process began by itself (a teammate woke the lead) has no
-    // prompt result of ours, so the host must open a run to carry its frames
-    // and settle it at the turn's terminal signal. The fence is the primary
-    // reading; the measured 2.190.0 build emits no fence, so the agent phase
-    // (`idle` terminal, any other word running) and a member-tagged frame are
-    // the fallbacks that make the real wake visible. With a prompt in flight
-    // every one of these belongs to that turn and nothing is opened.
-    const fence = readCodebuddyTurnFence(update);
-    const phase = readCodebuddyAgentPhase(update);
-    const memberActivity = Boolean(memberEvent) && (
-      kind === 'agent_message_chunk'
-      || kind === 'agent_thought_chunk'
-      || kind === 'tool_call'
-      || kind === 'tool_call_update'
-      || kind === 'user_message_chunk'
-    );
-    if (!this.activeTurns.has(session.appSessionId)) {
-      if (fence?.phase === 'started' || (phase !== null && phase !== 'idle') || memberActivity) {
-        this.openUnattendedTurn(session, fence ?? {
-          phase: 'started', turnId: null, promptId: null, sessionEnd: false,
-        });
-      }
-    }
-    const active = this.activeTurns.get(session.appSessionId);
-    if (fence?.phase === 'ended' || (phase === 'idle' && active?.unattended)) {
-      if (active?.unattended) {
-        this.finishUnattendedTurn(session.appSessionId, active);
-      }
-      return;
-    }
-    if (!active?.writer) {
-      return;
-    }
-    // A tool frame is the boundary between two text segments.
-    if (kind === 'tool_call' || kind === 'tool_call_update') {
-      this.advanceSegment(session.appSessionId, active);
-    }
-    const parentToolUseId = this.memberParent(session, memberEvent);
-    const messages = normalizeCodebuddyAcpUpdate(update, {
-      sessionId: session.appSessionId,
-      providerSessionId: session.sessionId,
-      blockKey: active.blockKey,
-      parentToolUseId,
-      subagent: spawn?.memberName
-        ? this.buildSubagent(session, spawn, spawnToolCallId)
-        : null,
-      onDropped: (dropped) => {
-        console.debug('[CodebuddyAcpNormalize] Dropping unmapped session/update', dropped);
-      },
-    });
-    for (const message of messages) {
-      active.writer.send(message);
-    }
-    trackToolFrames(active, messages);
-    if (messages.length > 0) {
-      this.sink?.activity(session.appSessionId);
-    }
-  }
-
-  /** Folds one team signal into the session's roster reading. */
-  private observeTeamUpdate(session: ResidentSession, update: Record<string, unknown>): void {
-    const teamUpdate = readCodebuddyTeamUpdate(update);
-    if (!teamUpdate) return;
-    session.team = applyCodebuddyTeamUpdate(session.team, teamUpdate);
-    // The measured order can be Agent-spawn → roster snapshot, so a container
-    // that was forwarded before its member's colour/status was known is
-    // refreshed in place (same toolId, client upsert).
-    if (teamUpdate.type === 'member_status_change') {
-      this.refreshTeamContainers(session);
-    }
-    // A busy/created/member frame is real work; an idle or delete signal is the
-    // end of it, so it must not move `lastActivityAt` (the dock would read the
-    // session as fresh forever).
-    if (teamUpdate.type !== 'team_idle' && teamUpdate.type !== 'team_deleted') {
-      this.sink?.activity(session.appSessionId);
-    }
-    // A live teammate is background work that outlives the lead's turn: hold a
-    // `background-task` lease so the quiet-close policy cannot reap the process
-    // while the worker is still running, and release it at team_idle/deleted.
-    const busy = session.team?.busy === true;
-    if (busy && !session.teamLeaseHeld) {
-      session.teamLeaseHeld = true;
-      this.sink?.leaseAdded(session.appSessionId, {
-        kind: 'background-task',
-        id: `codebuddy-team:${session.team?.teamName ?? 'team'}`,
-        since: Date.now(),
-      });
-    } else if (!busy && session.teamLeaseHeld) {
-      session.teamLeaseHeld = false;
-      this.sink?.leaseRemoved(session.appSessionId, 'background-task');
-    }
-  }
-
-  /** Re-emits each spawned member's container with the roster's colour/status. */
-  private refreshTeamContainers(session: ResidentSession): void {
-    const active = this.activeTurns.get(session.appSessionId);
-    if (!active?.writer || !session.team) return;
-    for (const member of session.team.members) {
-      const spawn = session.memberSpawns.get(member.name);
-      if (!spawn) continue;
-      active.writer.send(createNormalizedMessage({
-        provider: 'codebuddy',
-        sessionId: session.appSessionId,
-        id: spawn.toolCallId,
-        kind: 'tool_use',
-        toolId: spawn.toolCallId,
-        toolName: 'Agent',
-        toolInput: spawn.toolInput,
-        subagent: this.buildSubagent(session, {
-          memberName: member.name,
-          subagentType: spawn.subagentType,
-          description: spawn.description,
-        }, spawn.toolCallId),
-      }));
-    }
-  }
-
-  /** The tool call a member's own frame hangs under, when the frame is one. */
-  private memberParent(
-    session: ResidentSession,
-    memberEvent: ReturnType<typeof readCodebuddyMemberEvent>,
-  ): string | null {
-    if (!memberEvent) return null;
-    if (memberEvent.parentToolCallId) return memberEvent.parentToolCallId;
-    if (memberEvent.memberName) {
-      return session.memberToolCalls.get(memberEvent.memberName) ?? null;
-    }
-    return null;
-  }
-
-  /** The container identity an `Agent` spawn row carries. */
-  private buildSubagent(
-    session: ResidentSession,
-    spawn: NonNullable<ReturnType<typeof readCodebuddyAgentSpawn>>,
-    toolCallId: string | null,
-  ): SubagentInfo {
-    const member = spawn.memberName
-      ? session.team?.members.find((entry) => entry.name === spawn.memberName) ?? null
-      : null;
-    const terminal = member?.status === 'completed'
-      || member?.status === 'failed'
-      || member?.status === 'killed';
-    return {
-      id: spawn.memberName ?? toolCallId ?? 'teammate',
-      ...(spawn.memberName ? { name: spawn.memberName } : {}),
-      ...(spawn.subagentType ? { type: spawn.subagentType } : {}),
-      ...(spawn.description ? { description: spawn.description } : {}),
-      ...(member?.color ? { color: member.color } : {}),
-      status: terminal ? (member?.status === 'completed' ? 'completed' : 'failed') : 'running',
-    };
-  }
-
-  /**
-   * Opens a run for a turn the process began by itself, through the installed
-   * seam. `null` (no seam, or the registry already holds a run) keeps the old
-   * behaviour: the frames stay with the last writer and no run is fabricated.
-   */
-  private openUnattendedTurn(session: ResidentSession, fence: CodebuddyTurnFence): void {
-    if (this.activeTurns.has(session.appSessionId)) {
-      return;
-    }
-    const port = this.hostPort;
-    let handle: { writer: ProviderRuntimeWriter; runId?: string } | null = null;
-    if (port?.openTurn) {
-      handle = port.openTurn({
-        provider: 'codebuddy',
-        appSessionId: session.appSessionId,
-        providerSessionId: session.sessionId,
-        userId: session.lastUserId,
-        sessionName: session.lastSessionName,
-        kind: 'unattended',
-      });
-    } else if (port?.openUnattendedRun) {
-      // The older, writer-shaped seam names no run; the reading still records
-      // that this turn was the process's own.
-      handle = port.openUnattendedRun({
-        provider: 'codebuddy',
-        appSessionId: session.appSessionId,
-        providerSessionId: session.sessionId,
-        userId: session.lastUserId,
-        sessionName: session.lastSessionName,
-      });
-    }
-    if (!handle) {
-      return;
-    }
-    const deferred = createDeferred<TurnOutcome>();
-    const turnKey = `codebuddy-${session.appSessionId}-${++session.turnSerial}`;
-    const active = createActiveTurn({
-      writer: handle.writer,
-      turnKey,
-      blockKey: `${turnKey}-1`,
-      providerSessionId: session.sessionId,
-      outcome: deferred.promise,
-      settle: deferred.resolve,
-    });
-    active.unattended = { runId: handle.runId ?? '(unattended)', turnId: fence.turnId };
-    this.activeTurns.set(session.appSessionId, active);
-    handle.writer.setSessionId?.(session.sessionId ?? session.appSessionId);
-    this.sink?.activity(session.appSessionId);
-  }
-
-  /** Settles one unattended turn at its fence, sending its terminal frames once. */
-  private finishUnattendedTurn(appSessionId: string, active: ActiveTurn): void {
-    if (active.settled) return;
-    const writer = active.writer;
-    settleTurn(active, {
-      stopReason: 'end_turn',
-      outcome: null,
-      error: null,
-      cancelledByUser: false,
-    });
-    if (this.activeTurns.get(appSessionId) === active) {
-      this.activeTurns.delete(appSessionId);
-    }
-    const session = this.sessions.get(appSessionId);
-    if (session) {
-      session.lastStopReason = 'end_turn';
-      session.lastOutcome = null;
-    }
-    if (!writer) return;
-    writer.send(createCodebuddyAcpStreamEnd({
-      sessionId: appSessionId,
-      providerSessionId: active.providerSessionId,
-      blockKey: active.blockKey,
-    }));
-    for (const open of drainOpenToolCalls(active)) {
-      writer.send(createCodebuddyUnsettledToolResult({
-        sessionId: appSessionId,
-        toolId: open.toolId,
-        toolName: open.toolName,
-      }));
-    }
-    writer.send(createCompleteMessage({
-      provider: 'codebuddy',
-      sessionId: appSessionId,
-      actualSessionId: active.providerSessionId,
-      exitCode: 0,
-      aborted: false,
-    }));
-  }
-
-  /** Forwards a live mode to the turn in flight (no writer, no frame). */
-  private emitPermissionMode(session: ResidentSession, modeId: string): void {
-    this.activeTurns.get(session.appSessionId)?.writer?.send(createCodebuddyPermissionModeFrame({
-      sessionId: session.appSessionId,
-      modeId,
-      permissionMode: modeId,
-    }));
-  }
-
-  /** Adds one replayed frame to the history channel, never the live writer. */
-  private captureReplayFrame(session: ResidentSession, update: Record<string, unknown>): void {
-    session.replay ??= { active: true, totalItems: null, messages: [] };
-    const messages = normalizeCodebuddyAcpUpdate(update, {
-      sessionId: session.appSessionId,
-      providerSessionId: session.sessionId,
-      // Replay has no live stream to settle; the key is namespaced so it can
-      // never collide with a live block key.
-      blockKey: `codebuddy-replay-${session.appSessionId}`,
-    });
-    for (const message of messages) {
-      // Title/phase frames normalize to a status row; they are control, not
-      // history messages the app would render twice.
-      if (message.kind !== 'status') {
-        session.replay.messages.push(message);
-      }
-    }
-  }
-
-  /** Closes one replay bracket and publishes its reading. */
-  private finishReplay(session: ResidentSession): void {
-    const replay = session.replay;
-    if (!replay) {
-      session.replay = { active: false, totalItems: null, messages: [] };
-      session.lastReplay = { totalItems: null, messages: [] };
-      return;
-    }
-    replay.active = false;
-    session.lastReplay = { totalItems: replay.totalItems, messages: [...replay.messages] };
-    this.onReplay?.({
-      appSessionId: session.appSessionId,
-      totalItems: replay.totalItems,
-      messages: [...replay.messages],
-    });
-  }
-
   /** Runs one turn to its terminal signal and forwards its frames to `writer`. */
   protected async dispatchTurn(
     host: ProcessHost,
@@ -890,7 +450,7 @@ export class CodebuddyHostDriver
     let providerSessionId = session.sessionId;
 
     try {
-      const connection = this.connectionFor(host.hostId);
+      const connection = this.updateRouter.connectionFor(host.hostId);
       providerSessionId = await this.ensureProviderSession(connection, session, turn, writer);
       active.providerSessionId = providerSessionId;
       await applyCodebuddyTurnSelection(
@@ -1118,38 +678,10 @@ export class CodebuddyHostDriver
     return adoptCodebuddySessionResult(session, result, this.recordAvailableModels, source);
   }
 
-  /** Settles the in-flight turn of one session, if any. */
-  private settleSessionTurn(appSessionId: string, outcome: TurnOutcome): void {
-    const active = this.activeTurns.get(appSessionId);
-    if (!active) return;
-    // An unattended run has no dispatcher left to close its stream. The host is
-    // going away, so its terminal frame says `aborted` rather than claiming an
-    // exit the turn never had — otherwise the run would stay open forever.
-    const abandonedUnattended = Boolean(active.unattended) && !active.settled;
-    settleTurn(active, outcome);
-    if (abandonedUnattended && active.writer) {
-      active.writer.send(createCodebuddyAcpStreamEnd({
-        sessionId: appSessionId,
-        providerSessionId: active.providerSessionId,
-        blockKey: active.blockKey,
-      }));
-      active.writer.send(createCompleteMessage({
-        provider: 'codebuddy',
-        sessionId: appSessionId,
-        actualSessionId: active.providerSessionId,
-        exitCode: 1,
-        aborted: true,
-      }));
-      if (this.activeTurns.get(appSessionId) === active) {
-        this.activeTurns.delete(appSessionId);
-      }
-    }
-  }
-
   private handleExit(hostId: string, reason: string): void {
     for (const session of this.sessions.values()) {
       if (session.hostId !== hostId) continue;
-      this.settleSessionTurn(session.appSessionId, {
+      settleCodebuddySessionTurn(this.unattendedDeps(), session.appSessionId, {
         stopReason: null,
         outcome: null,
         error: { message: `codebuddy --acp exited (${reason}).` },

@@ -79,7 +79,6 @@ export const BRAND = {
 } as const;
 
 // ---------------------------
-
 //----------------- APPLICATION VERSION ------------
 
 /**
@@ -91,7 +90,6 @@ export const BRAND = {
 export const APP_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '';
 
 // ---------------------------
-
 //----------------- SETTINGS NAVIGATION ------------
 
 /** Shape of one entry in `SETTINGS_MAIN_TABS`; only that constant needs it. */
@@ -119,7 +117,6 @@ export const SETTINGS_MAIN_TABS: SettingsMainTabMeta[] = [
 ];
 
 // ---------------------------
-
 //----------------- CHAT REASONING EFFORT ------------
 
 /**
@@ -129,7 +126,6 @@ export const SETTINGS_MAIN_TABS: SettingsMainTabMeta[] = [
 export const DEFAULT_EFFORT_VALUE = 'default';
 
 // ---------------------------
-
 //----------------- FILE UPLOAD LIMITS ------------
 
 /** Largest single file the upload endpoint accepts, in megabytes. Source of truth for the two derived limits below. */
@@ -142,7 +138,6 @@ export const MAX_FILE_UPLOAD_SIZE_BYTES = MAX_FILE_UPLOAD_SIZE_MB * 1024 * 1024;
 export const MAX_FILE_UPLOAD_SIZE_LABEL = `${MAX_FILE_UPLOAD_SIZE_MB}MB`;
 
 // ---------------------------
-
 //----------------- GIT CHANGE GROUPS ------------
 
 /** Shape of one entry in `FILE_STATUS_GROUPS`; only that constant needs it. */
@@ -163,7 +158,6 @@ export const FILE_STATUS_GROUPS: GitStatusGroupEntry[] = [
 ];
 
 // ---------------------------
-
 //----------------- MCP SERVER CAPABILITIES ------------
 
 /** Display name for each provider that can host MCP servers, used in headings and buttons. */
@@ -231,7 +225,6 @@ export const MCP_SUPPORTS_WORKING_DIRECTORY: Record<McpProvider, boolean> = {
 };
 
 // ---------------------------
-
 //----------------- QUICK SETTINGS PANEL ROWS ------------
 
 /**
@@ -242,7 +235,6 @@ export const SETTING_ROW_CLASS =
   'flex items-center justify-between p-3 rounded-lg bg-muted/60 hover:bg-accent transition-colors border border-transparent hover:border-border';
 
 // ---------------------------
-
 //----------------- TERMINAL TIMING ------------
 
 /**
@@ -252,7 +244,6 @@ export const SETTING_ROW_CLASS =
 export const TERMINAL_INIT_DELAY_MS = 100;
 
 // ---------------------------
-
 //----------------- CODE EDITOR DISPLAY SETTINGS ------------
 
 /**
@@ -280,9 +271,7 @@ export const CODE_EDITOR_DEFAULTS = {
   fontSize: '12',
 } as const;
 
-
 // ---------------------------
-
 //----------------- PROVIDER TOOL SETTINGS STORAGE ------------
 
 /**
@@ -304,7 +293,6 @@ export const PROVIDER_PERMISSION_PREFERENCE_KEYS: Record<LLMProvider, UserPrefer
 };
 
 // ---------------------------
-
 //----------------- PROVIDER DESCRIPTORS ------------
 
 /**
@@ -400,6 +388,14 @@ export type ProviderDescriptor = {
    * the panel is chosen from this table rather than from a provider-id branch.
    */
   showsUpstreamProviderRegistry: boolean;
+  /** Which permissions panel this provider mounts — a capability token, never a provider id. */
+  permissionsPanel?: 'stored-allow-rule' | 'command-lists' | 'app-server-mode';
+  /** Extra panels rendered above the model library (service profiles, custom endpoint). */
+  modelPanels?: readonly ('service-profiles' | 'custom-endpoint')[];
+  /** Settings → Skills mounts the provider skills panel unless this is false. */
+  showsProviderSkills?: boolean;
+  /** Authenticated-marker dot class in the agent selector; omitted falls back to muted. */
+  selectorDotClass?: string;
   /** Provider-owned Settings panel rendered above the model library, when present. */
   settingsPanel?: 'dsh-profile';
   /** Whether the generic provider login modal represents a real login flow. */
@@ -446,6 +442,8 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     showsUpstreamProviderRegistry: false,
     // Claude's "always" is a stored allow rule, carried as `rememberEntry`.
     alwaysAllowMode: 'remember-entry',
+    permissionsPanel: 'stored-allow-rule',
+    selectorDotClass: 'bg-blue-500',
   },
   cursor: {
     displayName: 'Cursor',
@@ -464,6 +462,8 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     showsUpstreamProviderRegistry: false,
     // No persistent grant: the approval card offers once/deny only.
     alwaysAllowMode: 'none',
+    permissionsPanel: 'command-lists',
+    selectorDotClass: 'bg-purple-500',
   },
   codex: {
     displayName: 'Codex',
@@ -485,6 +485,7 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     showsUpstreamProviderRegistry: true,
     // Codex approvals are app-server decisions with no persistent scope.
     alwaysAllowMode: 'none',
+    permissionsPanel: 'app-server-mode',
   },
   opencode: {
     displayName: 'OpenCode',
@@ -504,6 +505,8 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     showsUpstreamProviderRegistry: false,
     // OpenCode has no persistent approval vocabulary in this build.
     alwaysAllowMode: 'none',
+    showsProviderSkills: false,
+    selectorDotClass: 'bg-zinc-500',
   },
   agy: {
     displayName: 'Antigravity',
@@ -537,6 +540,7 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     // without a card. `alwaysAllowMode: 'scope'` is also what draws the
     // "Switch to Bypass Permissions and continue" exit.
     alwaysAllowMode: 'scope',
+    modelPanels: ['service-profiles', 'custom-endpoint'],
   },
   codebuddy: {
     displayName: 'CodeBuddy',
@@ -636,7 +640,6 @@ export const resolveProviderDescriptor = (
     : undefined;
 
 // ---------------------------
-
 //----------------- APPROVAL DIGEST ------------
 
 /**
@@ -656,7 +659,6 @@ export const APPROVAL_DECISION_CHANNELS: readonly ApprovalDecisionChannel[] = [
 ];
 
 // ---------------------------
-
 //----------------- PERSONAL ACCESS TOKEN SCOPES ------------
 
 /**
@@ -693,7 +695,6 @@ export const ACCESS_TOKEN_SCOPE_OPTIONS: readonly {
 ];
 
 // ---------------------------
-
 //----------------- QUAY PULSE ------------
 
 /*

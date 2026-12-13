@@ -84,6 +84,7 @@ goal_ac: AC-480
 - scripts/ui-scenario.mjs
 - scripts/ui-scenario.test.mjs
 - scripts/ui-scenarios/discussion-lane-session-route.json
+- scripts/suite-duration-baseline.tsv
 - tasks/gap-discussion-lane-session-route-readonly-contract.md
 - tasks/gap-discussion-lane-real-entry-anchor.md
 - docs/evidence/discussion-lane-candidate.json
@@ -93,4 +94,13 @@ goal_ac: AC-480
 - scripts/verify-discussion-lane-acceptance.mjs
 - src/modules/chat/index.ts
 
-> Touches 说明: 后半段 7 个文件是本分支基线 `task/gap-discussion-lane-real-entry-anchor` 已包含、随本分支一起落到 goal/GOAL-057 的前置 lane 交付（非本任务改写）。它们在本任务 branch 的 goal-line diff 中出现，因此在 Touches 中登记以使 anti-drift 可核对；未修改他们的内容。
+> Touches 说明: 后半段 7 个文件是本分支基线 `task/gap-discussion-lane-real-entry-anchor` 已包含、随本分支一起落到 goal/GOAL-057 的前置 lane 交付（非本任务改写）。它们在本任务 branch 的 goal-line diff 中出现，因此在 Touches 中登记以使 anti-drift 可核对；未修改他们的内容。`scripts/suite-duration-baseline.tsv` 仅追加本任务新增的四个讨论测试的实测时长行，以维持 quay-test-script.test.ts 的 AC7 >=90% 覆盖读数。
+
+## Blocker
+
+**2026-12-13T10:31:44.998Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: __PERFILE__ duration_ms=118571 server/shared/tests/quay-test-script.test.ts passed=false end_ms=1797157344761 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the goal/GOAL-057 baseline red set: added=server/shared/tests/quay-test-script.test.ts,server/shared/tests/quay-test-script.test.ts changed=-]
+- 根因（本轮已修）：AC7 `baseline covers 547/611 collected files (< 90%)` —— 本分支新增的四个 discussions 测试文件未登记到 `scripts/suite-duration-baseline.tsv`；补录实测时长后为 551/611（90.2%），该测试单独复跑通过。
+- run_id：wk-prod-anchor
+- session_id：8b688dc9-4411-45af-a24e-ebdd66de4bd5

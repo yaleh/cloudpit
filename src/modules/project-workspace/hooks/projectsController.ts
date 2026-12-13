@@ -7,6 +7,11 @@
  * hook runtime, so the rules can be driven without React in
  * `projectsController.test.ts`; `useProjectsState` is only the binding.
  *
+ * The pure project-list algebra lives in `projectsScanController.ts`, the
+ * session-event algebra in `projectsSessionUpsertController.ts`, the tab and
+ * selection effects in `projectsSelectionController.ts`, and the websocket
+ * subscription in `projectsRealtimeController.ts`; this body composes them.
+ *
  * Command -> write path (one entry per slot a command writes):
  *   fetchProjects / refreshProjectsSilently -> projects, selectedProject, loading progress
  *   handleSelectProject / handleSelectSession -> selectedProject, selectedSession, activeTab
@@ -21,14 +26,11 @@ import type { NavigateFunction } from 'react-router-dom';
 
 import { api } from '@/shared/api';
 import type { ServerEvent,
-  AppTab,
   LLMProvider,
   LoadingProgress,
   Project,
   ProjectSession,IsSessionProcessing } from '@/shared/types';
 import { mergeProjectSelectionMetadata } from '@/modules/project-workspace/utils/projectSelectionMetadata';
-import { readSelectedProvider } from '@/shared/settings/selectedProvider';
-import { reportView } from '@/shared/api/viewEvents';
 import {
   isSessionHiddenByProjectFilter,
   projectSessionFilterBody,
@@ -38,6 +40,24 @@ import {
   type ControllerRuntime,
   type ReactFreeHooks,
 } from '@/shared/hooks/hookRuntime';
+import {
+  countLoadedProjectSessions,
+  getProjectSessions,
+  mergeExpandedSessionPages,
+  mergeProjectSessionPage,
+  mergeTaskMasterCache,
+  projectsHaveChanges,
+  removeSessionFromProject,
+  serialize,
+  type ProjectSessionPage,
+} from '@/modules/project-workspace/hooks/projectsScanController';
+import {
+  projectFromRegistration,
+  upsertSessionIntoProject,
+  type SessionUpsertedEvent,
+} from '@/modules/project-workspace/hooks/projectsSessionUpsertController';
+import { createProjectsSelection } from '@/modules/project-workspace/hooks/projectsSelectionController';
+import { createProjectsRealtime } from '@/modules/project-workspace/hooks/projectsRealtimeController';
 
 export type UseProjectsStateArgs = {
   sessionId?: string;
@@ -50,29 +70,6 @@ export type UseProjectsStateArgs = {
   runningSessionIds?: ReadonlySet<string>;
 };
 
-/**
- * Shape of the per-session sidebar delta (`kind: session_upserted`). It carries
- * everything needed to upsert one session row in place — no full project-list
- * snapshot is ever pushed.
- *
- * Produced on the wire by exactly one builder,
- * `server/modules/websocket/services/session-upsert-broadcast.service.ts`,
- * which both the on-disk sessions watcher and the chat run registry go through.
- */
-type SessionUpsertedEvent = ServerEvent & {
-  sessionId: string;
-  providerSessionId?: string | null;
-  provider: LLMProvider;
-  session: ProjectSession;
-  project: {
-    projectId: string;
-    path: string;
-    fullPath: string;
-    displayName: string;
-    isStarred: boolean;
-  } | null;
-};
-
 type FetchProjectsOptions = {
   showLoadingState?: boolean;
 };
@@ -82,326 +79,6 @@ type RegisterOptimisticSessionArgs = {
   provider: LLMProvider;
   project: Project;
   summary?: string | null;
-};
-
-/**
- * Shape of `GET /api/providers/sessions/:sessionId` — the authoritative
- * session → owning-project resolution used when a `/session/<id>` URL points
- * at a session that is not present in the paginated project payloads.
- */
-type SessionDetailsApiPayload = {
-  data?: {
-    sessionId?: string;
-    provider?: string;
-    summary?: string;
-    createdAt?: string | null;
-    lastActivity?: string | null;
-    project?: {
-      projectId?: string;
-      path?: string;
-      fullPath?: string;
-      displayName?: string;
-      isStarred?: boolean;
-      /** Tier-1 reading carried by the session-details contract (see the server-side `SessionDetails` type). */
-      hasQuayConfig?: boolean;
-      /** Tier-1 architecture reading (ADR-005): true when the project carries `.archguard/query/manifest.json`. */
-      hasArchguardCache?: boolean;
-    } | null;
-  };
-};
-
-type ProjectSessionPage = Pick<Project, 'sessions' | 'sessionMeta'>;
-
-const DEFAULT_PROVIDER: LLMProvider = 'claude';
-
-const serialize = (value: unknown) => JSON.stringify(value ?? null);
-
-const getSessionProvider = (session: ProjectSession): LLMProvider => {
-  const provider = session.__provider ?? session.provider;
-  return typeof provider === 'string' && provider.trim()
-    ? provider as LLMProvider
-    : DEFAULT_PROVIDER;
-};
-
-const normalizeSessionProvider = (session: ProjectSession): ProjectSession => ({
-  ...session,
-  __provider: getSessionProvider(session),
-});
-
-const projectsHaveChanges = (
-  prevProjects: Project[],
-  nextProjects: Project[],
-): boolean => {
-  if (prevProjects.length !== nextProjects.length) {
-    return true;
-  }
-
-  return nextProjects.some((nextProject, index) => {
-    const prevProject = prevProjects[index];
-    if (!prevProject) {
-      return true;
-    }
-
-    return (
-      nextProject.projectId !== prevProject.projectId ||
-      nextProject.displayName !== prevProject.displayName ||
-      nextProject.fullPath !== prevProject.fullPath ||
-      Boolean(nextProject.isStarred) !== Boolean(prevProject.isStarred) ||
-      Boolean(nextProject.hasQuayConfig) !== Boolean(prevProject.hasQuayConfig) ||
-      Boolean(nextProject.hasArchguardCache) !== Boolean(prevProject.hasArchguardCache) ||
-      serialize(nextProject.sessionMeta) !== serialize(prevProject.sessionMeta) ||
-      serialize(nextProject.sessions) !== serialize(prevProject.sessions) ||
-      serialize(nextProject.taskmaster) !== serialize(prevProject.taskmaster)
-    );
-  });
-};
-
-const mergeTaskMasterCache = (nextProjects: Project[], previousProjects: Project[]): Project[] => {
-  if (previousProjects.length === 0) {
-    return nextProjects;
-  }
-
-  // Keyed by `projectId` (the DB primary key) so caches stay correct across
-  // renames and other mutations that might have changed the display name.
-  const previousTaskMasterByProject = new Map(
-    previousProjects
-      .filter((project) => Boolean(project.taskmaster))
-      .map((project) => [project.projectId, project.taskmaster]),
-  );
-
-  return nextProjects.map((project) => {
-    const cachedTaskMasterInfo = previousTaskMasterByProject.get(project.projectId);
-    if (!cachedTaskMasterInfo) {
-      return project;
-    }
-
-    return {
-      ...project,
-      taskmaster: cachedTaskMasterInfo,
-    };
-  });
-};
-
-const getProjectSessions = (project: Project): ProjectSession[] => {
-  return project.sessions ?? [];
-};
-
-const countLoadedProjectSessions = (project: Project): number => getProjectSessions(project).length;
-
-const mergeSessionProviderLists = (baseSessions: ProjectSession[], additionalSessions: ProjectSession[]): ProjectSession[] => {
-  const merged = [...baseSessions];
-  const seenSessionIds = new Set(baseSessions.map((session) => String(session.id)));
-
-  for (const session of additionalSessions) {
-    const sessionId = String(session.id);
-    if (seenSessionIds.has(sessionId)) {
-      continue;
-    }
-
-    merged.push(session);
-    seenSessionIds.add(sessionId);
-  }
-
-  return merged;
-};
-
-const mergeExpandedSessionPages = (previousProjects: Project[], incomingProjects: Project[]): Project[] => {
-  if (previousProjects.length === 0) {
-    return incomingProjects;
-  }
-
-  const previousByProjectId = new Map(previousProjects.map((project) => [project.projectId, project]));
-
-  return incomingProjects.map((incomingProject) => {
-    const previousProject = previousByProjectId.get(incomingProject.projectId);
-    if (!previousProject) {
-      return incomingProject;
-    }
-
-    const previousLoadedCount = countLoadedProjectSessions(previousProject);
-    const incomingLoadedCount = countLoadedProjectSessions(incomingProject);
-    if (previousLoadedCount <= incomingLoadedCount) {
-      return incomingProject;
-    }
-
-    const mergedProject: Project = {
-      ...incomingProject,
-      sessions: mergeSessionProviderLists(incomingProject.sessions ?? [], previousProject.sessions ?? []),
-    };
-
-    const totalSessions = Number(incomingProject.sessionMeta?.total ?? previousLoadedCount);
-    mergedProject.sessionMeta = {
-      ...incomingProject.sessionMeta,
-      total: totalSessions,
-      hasMore: countLoadedProjectSessions(mergedProject) < totalSessions,
-    };
-
-    return mergedProject;
-  });
-};
-
-const mergeProjectSessionPage = (
-  existingProject: Project,
-  sessionsPage: ProjectSessionPage,
-): Project => {
-  const mergedProject: Project = {
-    ...existingProject,
-    sessions: mergeSessionProviderLists(existingProject.sessions ?? [], sessionsPage.sessions ?? []),
-  };
-
-  const totalSessions = Number(sessionsPage.sessionMeta?.total ?? existingProject.sessionMeta?.total ?? 0);
-  mergedProject.sessionMeta = {
-    ...existingProject.sessionMeta,
-    ...sessionsPage.sessionMeta,
-    total: totalSessions,
-    hasMore: countLoadedProjectSessions(mergedProject) < totalSessions,
-  };
-
-  return mergedProject;
-};
-
-const getSessionAliasIds = (event: SessionUpsertedEvent): Set<string> => {
-  const ids = new Set<string>();
-  const add = (value: unknown) => {
-    if (typeof value !== 'string') {
-      return;
-    }
-
-    const trimmed = value.trim();
-    if (trimmed) {
-      ids.add(trimmed);
-    }
-  };
-
-  add(event.sessionId);
-  add(event.providerSessionId);
-  add(event.session?.id);
-
-  return ids;
-};
-
-/**
- * Upserts one session into a project's normalized session list.
- *
- * Existing rows are updated in place (summary/lastActivity changes from the
- * watcher); new rows are prepended since the watcher only fires for sessions
- * with fresh activity. `sessionMeta.total` grows only on insert.
- */
-const upsertSessionIntoProject = (project: Project, event: SessionUpsertedEvent): Project => {
-  const sessions = project.sessions ?? [];
-  const aliasIds = getSessionAliasIds(event);
-  const normalizedSession: ProjectSession = {
-    ...event.session,
-    id: event.sessionId,
-    __provider: event.provider,
-  };
-  const existingIndex = sessions.findIndex((session) => aliasIds.has(String(session.id)));
-
-  let nextSessions: ProjectSession[];
-  let inserted = false;
-  if (existingIndex >= 0) {
-    let changed = false;
-    nextSessions = [];
-
-    for (const [index, session] of sessions.entries()) {
-      if (index === existingIndex) {
-        const updated = { ...session, ...normalizedSession };
-        // Never let a later upsert that carries an empty summary blank out a
-        // title we already have. Fresh sessions momentarily broadcast an empty
-        // custom_name before the disk indexer fills it in, which would
-        // otherwise flash the row back to the "New session" placeholder.
-        if (!normalizedSession.summary?.trim() && session.summary?.trim()) {
-          updated.summary = session.summary;
-        }
-        if (serialize(session) !== serialize(updated)) {
-          changed = true;
-        }
-        nextSessions.push(updated);
-        continue;
-      }
-
-      if (aliasIds.has(String(session.id))) {
-        changed = true;
-        continue;
-      }
-
-      nextSessions.push(session);
-    }
-
-    if (!changed) {
-      return project;
-    }
-  } else {
-    nextSessions = [normalizedSession, ...sessions];
-    inserted = true;
-  }
-
-  const next: Project = { ...project, sessions: nextSessions };
-  if (inserted) {
-    const total = Number(project.sessionMeta?.total ?? 0) + 1;
-    next.sessionMeta = {
-      ...project.sessionMeta,
-      total,
-      hasMore: countLoadedProjectSessions(next) < total,
-    };
-  }
-
-  return next;
-};
-
-const projectFromRegistration = (project: Project): Project => ({
-  projectId: project.projectId,
-  path: project.path || project.fullPath,
-  fullPath: project.fullPath || project.path || '',
-  displayName: project.displayName,
-  isStarred: project.isStarred,
-  hasQuayConfig: project.hasQuayConfig,
-  hasArchguardCache: project.hasArchguardCache,
-  sessions: project.sessions ?? [],
-  sessionMeta: project.sessionMeta ?? { hasMore: false, total: countLoadedProjectSessions(project) },
-  taskmaster: project.taskmaster,
-});
-
-const removeSessionFromProject = (project: Project, sessionIdToDelete: string): Project => {
-  const sessions = project.sessions ?? [];
-  const nextSessions = sessions.filter((session) => session.id !== sessionIdToDelete);
-  if (nextSessions.length === sessions.length) {
-    return project;
-  }
-
-  const updatedProject: Project = {
-    ...project,
-    sessions: nextSessions,
-  };
-
-  const totalSessions = Math.max(0, Number(project.sessionMeta?.total ?? 0) - 1);
-  updatedProject.sessionMeta = {
-    ...project.sessionMeta,
-    total: totalSessions,
-    hasMore: countLoadedProjectSessions(updatedProject) < totalSessions,
-  };
-
-  return updatedProject;
-};
-
-// A readonly list (not a module-level `Set`) so the architecture ratchet reads no
-// module-scope mutable state from the owner.
-const VALID_TABS: readonly string[] = ['chat', 'files', 'shell', 'git', 'tasks', 'quay', 'architecture', 'browser'];
-
-const isValidTab = (tab: string): tab is AppTab => {
-  return VALID_TABS.includes(tab) || tab.startsWith('plugin:');
-};
-
-const readPersistedTab = (): AppTab => {
-  try {
-    const stored = localStorage.getItem('activeTab');
-    if (stored && isValidTab(stored)) {
-      return stored as AppTab;
-    }
-  } catch {
-    // localStorage unavailable
-  }
-  return 'chat';
 };
 
 function projectsStateBody(
@@ -420,30 +97,6 @@ function projectsStateBody(
   const [selectedProject, setSelectedProject] = hooks.useState<Project | null>(null);
   const [selectedSession, setSelectedSession] = hooks.useState<ProjectSession | null>(null);
   const [attentionSessionIds, setAttentionSessionIds] = hooks.useState<Set<string>>(new Set());
-  const [activeTab, setActiveTab] = hooks.useState<AppTab>(readPersistedTab);
-
-  hooks.useEffect(() => {
-    try {
-      localStorage.setItem('activeTab', activeTab);
-    } catch {
-      // Silently ignore storage errors
-    }
-  }, [activeTab]);
-
-  /**
-   * Observation telemetry (`observation-p0-view-instrumentation`): report the reading the
-   * reader is looking at. A selected session is the target only while its chat pane is the
-   * active tab; every other tab is reported by name, so reading a session's output, the Quay
-   * board and the architecture drawing stay distinguishable in the weekly report. The tracker
-   * settles `dwellMs` and `fromTarget` itself, and is inert unless `App` installed it.
-   */
-  hooks.useEffect(() => {
-    if (activeTab === 'chat' && selectedSession?.id) {
-      reportView('session', selectedSession.id);
-      return;
-    }
-    reportView('tab', activeTab);
-  }, [activeTab, selectedSession?.id]);
 
   const [sidebarOpen, setSidebarOpen] = hooks.useState(false);
   const [isLoadingProjects, setIsLoadingProjects] = hooks.useState(true);
@@ -518,10 +171,6 @@ function projectsStateBody(
    */
   const projectsRequestIdRef = hooks.useRef(0);
 
-  hooks.useEffect(() => {
-    sessionLookupRef.current = null;
-  }, [sessionId]);
-
   const markSessionAttention = hooks.useCallback((targetSessionId?: string | null) => {
     if (!targetSessionId) {
       return;
@@ -571,6 +220,24 @@ function projectsStateBody(
     }
     return [...keep];
   }, []);
+
+  const { activeTab, setActiveTab } = createProjectsSelection({
+    hooks,
+    sessionId,
+    navigate,
+    projects,
+    selectedProject,
+    setSelectedProject,
+    selectedSession,
+    setSelectedSession,
+    isLoadingProjects,
+    clearSessionAttention,
+    projectsRef,
+    selectedProjectRef,
+    selectedSessionRef,
+    sessionIdRef,
+    sessionLookupRef,
+  });
 
   const {
     showHiddenProjectIds,
@@ -790,279 +457,27 @@ function projectsStateBody(
     void hydrateProjectTaskMaster(selectedProject.projectId);
   }, [hydrateProjectTaskMaster, selectedProject?.projectId]);
 
-  // Auto-select the project when there is only one, so the user lands on the new session page
-  hooks.useEffect(() => {
-    if (!isLoadingProjects && projects.length === 1 && !selectedProject && !sessionId) {
-      setSelectedProject(projects[0]);
-    }
-  }, [isLoadingProjects, projects, selectedProject, sessionId]);
-
-  // Realtime sidebar updates. The backend pushes per-session deltas
-  // (`session_upserted`) instead of full project snapshots, so each event is
-  // a keyed upsert that can never clobber unrelated client state — no
-  // "suppress updates while a run is active" protection is needed anymore.
-  hooks.useEffect(() => {
-    const handleEvent = (event: ServerEvent) => {
-      // The project list is maintained purely by incremental `session_upserted`
-      // deltas, so anything that happened while the socket was down is missing
-      // from it until something else forces a refresh. Chat re-syncs itself on
-      // this event; the sidebar has to as well.
-      if (event.kind === 'websocket_reconnected') {
-        void refreshProjectsSilently();
-        return;
-      }
-
-      if (event.kind === 'loading_progress') {
-        if (loadingProgressTimeoutRef.current) {
-          clearTimeout(loadingProgressTimeoutRef.current);
-          loadingProgressTimeoutRef.current = null;
-        }
-
-        setLoadingProgress(event as unknown as LoadingProgress);
-
-        if (event.phase === 'complete') {
-          loadingProgressTimeoutRef.current = setTimeout(() => {
-            setLoadingProgress(null);
-            loadingProgressTimeoutRef.current = null;
-          }, 500);
-        }
-
-        return;
-      }
-
-      const eventSessionId = typeof event.sessionId === 'string' && event.sessionId
-        ? event.sessionId
-        : null;
-      const viewedSessionId = selectedSessionRef.current?.id ?? sessionId ?? null;
-
-      if (
-        eventSessionId
-        && eventSessionId !== viewedSessionId
-        && event.kind !== 'chat_subscribed'
-        && event.kind !== 'loading_progress'
-        && event.kind !== 'session_upserted'
-        && event.kind !== 'status'
-        && event.kind !== 'stream_end'
-        && event.kind !== 'permission_resolved'
-        && event.kind !== 'permission_cancelled'
-        && event.kind !== 'websocket_reconnected'
-      ) {
-        markSessionAttention(eventSessionId);
-      }
-
-      if (event.kind !== 'session_upserted') {
-        return;
-      }
-
-      const upsert = event as SessionUpsertedEvent;
-      if (!upsert.sessionId || !upsert.session) {
-        return;
-      }
-
-      // A session whose name matches the project's filter stays out of the visible
-      // list; it only bumps hiddenCount (once per session id). This also covers a
-      // known session: fresh sessions are first broadcast with an empty name (which
-      // matches nothing and so is inserted), and the real name lands in a later upsert.
-      const upsertProject = projectsRef.current.find((project) => (
-        upsert.project?.projectId
-          ? project.projectId === upsert.project.projectId
-          : getProjectSessions(project).some((session) => session.id === upsert.sessionId)
-      ));
-      const aliasIds = getSessionAliasIds(upsert);
-      const knownSession = upsertProject
-        ? getProjectSessions(upsertProject).find((session) => aliasIds.has(String(session.id)))
-        : undefined;
-      const keepIds = new Set(getKeepSessionIds());
-      // Judge the session by its current name: a blank delta must not hide it by erasing the known title.
-      const judgedSession = {
-        ...(knownSession ?? {}),
-        ...upsert.session,
-        summary: upsert.session.summary?.trim() ? upsert.session.summary : (knownSession?.summary ?? ''),
-      } as ProjectSession;
-      const isHiddenSession = Boolean(
-        upsertProject
-        && isSessionHiddenByProjectFilter(
-          upsertProject,
-          judgedSession,
-          keepIds,
-          showHiddenRef.current.has(upsertProject.projectId),
-        ),
-      );
-      if (upsertProject && isHiddenSession) {
-        // The session may have been marked for attention by its earlier nameless upsert.
-        clearSessionAttention(upsert.sessionId);
-        const wasCounted = countedHiddenSessionIdsRef.current.has(upsert.sessionId);
-        countedHiddenSessionIdsRef.current.add(upsert.sessionId);
-        if (!wasCounted || knownSession) {
-          setProjects((previousProjects) => previousProjects.map((project) => {
-            if (project.projectId !== upsertProject.projectId) {
-              return project;
-            }
-            const sessions = getProjectSessions(project);
-            const remaining = sessions.filter((session) => !aliasIds.has(String(session.id)));
-            const removed = remaining.length !== sessions.length;
-            if (wasCounted && !removed) {
-              return project;
-            }
-            const total = Math.max(0, Number(project.sessionMeta?.total ?? 0) - (removed ? 1 : 0));
-            return {
-              ...project,
-              sessions: remaining,
-              sessionMeta: {
-                ...project.sessionMeta,
-                total,
-                hasMore: remaining.length < total,
-                hiddenCount: Number(project.sessionMeta?.hiddenCount ?? 0) + (wasCounted ? 0 : 1),
-              },
-            };
-          }));
-        }
-        return;
-      }
-      // A session that was counted as hidden but is now kept visible (it started running) leaves the hidden count.
-      const wasCountedHidden = countedHiddenSessionIdsRef.current.delete(upsert.sessionId);
-      if (wasCountedHidden && upsertProject) {
-        setProjects((previousProjects) => previousProjects.map((project) => (
-          project.projectId === upsertProject.projectId
-            ? {
-              ...project,
-              sessionMeta: {
-                ...project.sessionMeta,
-                hiddenCount: Math.max(0, Number(project.sessionMeta?.hiddenCount ?? 0) - 1),
-              },
-            }
-            : project
-        )));
-      }
-
-      // The transcript of the currently viewed session changed on disk while
-      // no run is active here (e.g. edited from another client or the CLI):
-      // signal the chat view to reload its messages.
-      const currentSelectedSession = selectedSessionRef.current;
-      if (
-        currentSelectedSession
-        && upsert.sessionId === currentSelectedSession.id
-        && !isSessionProcessing(upsert.sessionId)
-      ) {
-        setExternalMessageUpdate((prev) => prev + 1);
-      } else if (!(judgedSession.summary?.trim() === '' && (upsertProject?.sessionFilter?.hide.length ?? 0) > 0)) {
-        // A nameless session in a filtered project cannot be judged yet. Marking it for attention would
-        // keep it visible once its real (filter-matching) name arrives.
-        markSessionAttention(upsert.sessionId);
-      }
-
-      setProjects((previousProjects) => {
-        const targetProjectId = upsert.project?.projectId;
-        const existingProject = previousProjects.find((project) =>
-          targetProjectId ? project.projectId === targetProjectId : getProjectSessions(project).some((session) => session.id === upsert.sessionId),
-        );
-
-        if (!existingProject) {
-          // First session of a project this client has never seen: create the
-          // project entry from the event payload.
-          if (!upsert.project) {
-            return previousProjects;
-          }
-
-          const newProject: Project = {
-            projectId: upsert.project.projectId,
-            path: upsert.project.path,
-            fullPath: upsert.project.fullPath,
-            displayName: upsert.project.displayName,
-            isStarred: upsert.project.isStarred,
-            sessions: [],
-            sessionMeta: { hasMore: false, total: 0 },
-          } as Project;
-
-          return [...previousProjects, upsertSessionIntoProject(newProject, upsert)];
-        }
-
-        const updatedProject = upsertSessionIntoProject(existingProject, upsert);
-        if (updatedProject === existingProject) {
-          return previousProjects;
-        }
-
-        return previousProjects.map((project) =>
-          project.projectId === existingProject.projectId ? updatedProject : project,
-        );
-      });
-
-      // Session-list changes belong to the sidebar's `projects` collection.
-      // Only propagate workspace metadata changes to the selected project so
-      // a background session upsert does not wake the main content tree.
-      setSelectedProject((previousProject) => {
-        if (!previousProject || !upsert.project) {
-          return previousProject;
-        }
-        if (previousProject.projectId !== upsert.project.projectId) {
-          return previousProject;
-        }
-        return mergeProjectSelectionMetadata(previousProject, upsert.project);
-      });
-
-      // `selectedSession` is a denormalized copy of one sidebar row, so the
-      // `setProjects` upsert above only moves the sidebar: the workspace header
-      // (`WorkspaceTitle`), the document title (`getPageTitle`), the export
-      // filename and the composer's session label all read the copy and would
-      // keep showing the old name. That is exactly what an adopted provider
-      // title looks like — a session created here is selected under the id the
-      // event carries (so it never enters the alias branch below), and the
-      // `ai-title` line that names it arrives later as one more
-      // `session_upserted`.
-      //
-      // Only the summary is merged, and only when it really changed: every
-      // other field of the row on screen is already current (the alias branch
-      // owns the id rewrite), and returning the same object for a no-op keeps
-      // an unrelated background upsert from re-rendering the main content tree.
-      setSelectedSession((previousSession) => {
-        if (!previousSession || !aliasIds.has(String(previousSession.id))) {
-          return previousSession;
-        }
-
-        const nextSummary = upsert.session.summary;
-        // Same rule as `upsertSessionIntoProject`: a delta carrying a blank
-        // summary must never blank out a title we already have. Fresh sessions
-        // momentarily broadcast an empty `custom_name` before the title lands.
-        if (typeof nextSummary !== 'string' || !nextSummary.trim() || nextSummary === previousSession.summary) {
-          return previousSession;
-        }
-
-        return { ...previousSession, summary: nextSummary };
-      });
-
-      const aliasedSelectedSessionId =
-        typeof upsert.providerSessionId === 'string' && upsert.providerSessionId !== upsert.sessionId
-          ? upsert.providerSessionId
-          : null;
-      if (!aliasedSelectedSessionId) {
-        return;
-      }
-
-      const normalizedSelectedSession: ProjectSession = {
-        ...upsert.session,
-        id: upsert.sessionId,
-        __provider: upsert.provider,
-        __projectId: upsert.project?.projectId ?? currentSelectedSession?.__projectId,
-      };
-
-      setSelectedSession((previousSession) => {
-        if (previousSession?.id !== aliasedSelectedSessionId) {
-          return previousSession;
-        }
-
-        return {
-          ...previousSession,
-          ...normalizedSelectedSession,
-        };
-      });
-
-      if (sessionId === aliasedSelectedSessionId) {
-        navigate(`/session/${upsert.sessionId}`);
-      }
-    };
-
-    return subscribe(handleEvent);
-  }, [clearSessionAttention, getKeepSessionIds, isSessionProcessing, markSessionAttention, navigate, refreshProjectsSilently, sessionId, showHiddenRef, subscribe]);
+  createProjectsRealtime({
+    hooks,
+    subscribe,
+    sessionId,
+    navigate,
+    isSessionProcessing,
+    refreshProjectsSilently,
+    markSessionAttention,
+    clearSessionAttention,
+    getKeepSessionIds,
+    setProjects,
+    setSelectedProject,
+    setSelectedSession,
+    setExternalMessageUpdate,
+    setLoadingProgress,
+    loadingProgressTimeoutRef,
+    selectedSessionRef,
+    projectsRef,
+    countedHiddenSessionIdsRef,
+    showHiddenRef,
+  });
 
   hooks.useEffect(() => {
     return () => {
@@ -1072,146 +487,6 @@ function projectsStateBody(
       }
     };
   }, []);
-
-  hooks.useEffect(() => {
-    clearSessionAttention(selectedSession?.id ?? sessionId ?? null);
-  }, [clearSessionAttention, selectedSession?.id, sessionId]);
-
-  hooks.useEffect(() => {
-    if (!sessionId) {
-      return;
-    }
-
-    // Project membership is resolved through `projectId` after the migration.
-    for (const project of projects) {
-      const match = project.sessions?.find((session) => session.id === sessionId);
-      if (match) {
-        const normalizedSession = normalizeSessionProvider(match);
-        const shouldUpdateProject = selectedProject?.projectId !== project.projectId;
-        const shouldUpdateSession =
-          selectedSession?.id !== sessionId || selectedSession.__provider !== normalizedSession.__provider;
-
-        if (shouldUpdateProject) {
-          setSelectedProject(project);
-        }
-        if (shouldUpdateSession) {
-          setSelectedSession(normalizedSession);
-        }
-        return;
-      }
-    }
-
-    if (selectedSession?.id === sessionId) {
-      return;
-    }
-
-    // Session id is in the URL but not present on any loaded project payload.
-    // The payloads are paginated (only each project's first session page is
-    // loaded), so this is normal for deep links to older sessions. Never guess
-    // the owning project from local state — that used to bind the session to
-    // whatever project happened to be selected. Ask the backend instead; one
-    // lookup per URL id.
-    if (sessionLookupRef.current === sessionId) {
-      return;
-    }
-    sessionLookupRef.current = sessionId;
-
-    void (async () => {
-      let details: SessionDetailsApiPayload['data'] | null = null;
-      try {
-        const response = await api.sessionDetails(sessionId);
-        if (response.ok) {
-          const payload = (await response.json()) as SessionDetailsApiPayload;
-          details = payload.data ?? null;
-        }
-      } catch (error) {
-        console.error(`Error resolving session ${sessionId}:`, error);
-      }
-
-      // The user navigated elsewhere while the lookup was in flight.
-      if (sessionIdRef.current !== sessionId) {
-        return;
-      }
-
-      if (!details) {
-        // Unknown session id (or lookup failed). Fall back to the legacy
-        // behavior: host a placeholder under the currently selected project so
-        // chat state stays alive (without a `selectedSession`, chat clears
-        // `currentSessionId` and stops reading the session store).
-        const fallbackProject = selectedProjectRef.current;
-        if (!fallbackProject || selectedSessionRef.current?.id === sessionId) {
-          return;
-        }
-
-        setSelectedSession({
-          id: sessionId,
-          __provider: readSelectedProvider(),
-          __projectId: fallbackProject.projectId,
-          summary: '',
-        });
-        return;
-      }
-
-      // The URL carried a provider-native alias id: swap it for the canonical
-      // app-facing id and let this effect re-run against the new URL.
-      if (typeof details.sessionId === 'string' && details.sessionId && details.sessionId !== sessionId) {
-        navigate(`/session/${details.sessionId}`, { replace: true });
-        return;
-      }
-
-      const resolvedProjectId = details.project?.projectId;
-      if (resolvedProjectId) {
-        setSelectedProject((previousProject) => {
-          if (previousProject?.projectId === resolvedProjectId) {
-            return previousProject;
-          }
-
-          const loadedProject = projectsRef.current.find(
-            (candidate) => candidate.projectId === resolvedProjectId,
-          );
-          if (loadedProject) {
-            return loadedProject;
-          }
-
-          // Owning project is not in the active project list (e.g. archived, or
-          // a cold-start deep link that resolves before `/api/projects`): the
-          // list cannot supply the Tier-1 `hasQuayConfig` reading here, so carry
-          // it over from the session-details contract. Without it the Quay tab
-          // stays hidden until the list lands (or forever, for an archived
-          // project, which the list never carries).
-          return {
-            projectId: resolvedProjectId,
-            path: details.project?.path ?? details.project?.fullPath ?? '',
-            fullPath: details.project?.fullPath ?? details.project?.path ?? '',
-            displayName: details.project?.displayName ?? '',
-            isStarred: Boolean(details.project?.isStarred),
-            hasQuayConfig: Boolean(details.project?.hasQuayConfig),
-            hasArchguardCache: Boolean(details.project?.hasArchguardCache),
-            sessions: [],
-            sessionMeta: { hasMore: false, total: 0 },
-          };
-        });
-      }
-
-      const resolvedSession: ProjectSession = {
-        id: sessionId,
-        summary: details.summary ?? '',
-        createdAt: details.createdAt ?? undefined,
-        lastActivity: details.lastActivity ?? undefined,
-        __provider:
-          typeof details.provider === 'string' && details.provider.trim()
-            ? (details.provider as LLMProvider)
-            : readSelectedProvider(),
-        __projectId: resolvedProjectId,
-      };
-
-      setSelectedSession((previousSession) =>
-        previousSession?.id === sessionId
-          ? { ...previousSession, ...resolvedSession }
-          : resolvedSession,
-      );
-    })();
-  }, [navigate, sessionId, projects, selectedProject, selectedSession?.id, selectedSession?.__provider]);
 
   const handleProjectSelect = hooks.useCallback(
     (project: Project) => {

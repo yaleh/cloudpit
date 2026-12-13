@@ -68,8 +68,16 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * and dsh resident-only refusal assertions moved into the shared contract leg
  * (plus one dsh-specific test) instead of staying as per-provider copies.
  * The budget follows the merged corpus.
+ *
+ * Re-pinned to 98,643 after `codebuddy-permission-bridge.test.ts` gained the
+ * two subscribe-fan-out regression arms: (o) drives the real bridge, provider
+ * registry and WebSocket `chat.subscribe`/`chat.permission-response` handlers
+ * end to end, and (p) pins first-record-wins ordering on the aggregator. These
+ * are new behaviour asserts for this provider, not a copied provider file, so
+ * the merged corpus grew by a net 151 lines. The only-shrinks rule still binds
+ * the corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 98_492;
+const PROVIDER_TEST_LOC_BUDGET = 98_643;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
