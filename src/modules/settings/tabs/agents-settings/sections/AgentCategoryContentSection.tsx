@@ -37,6 +37,8 @@ export default function AgentCategoryContentSection({
   onCodexPermissionModeChange,
   projects,
 }: AgentCategoryContentSectionProps) {
+  const descriptor = PROVIDER_DESCRIPTORS[selectedAgent];
+
   return (
     <div className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-3 md:p-4">
       {selectedCategory === 'account' && (
@@ -47,7 +49,7 @@ export default function AgentCategoryContentSection({
         />
       )}
 
-      {selectedCategory === 'permissions' && selectedAgent === 'claude' && (
+      {selectedCategory === 'permissions' && descriptor.permissionsPanel === 'stored-allow-rule' && (
         <PermissionsContent
           agent="claude"
           skipPermissions={claudePermissions.skipPermissions}
@@ -65,7 +67,7 @@ export default function AgentCategoryContentSection({
         />
       )}
 
-      {selectedCategory === 'permissions' && selectedAgent === 'cursor' && (
+      {selectedCategory === 'permissions' && descriptor.permissionsPanel === 'command-lists' && (
         <PermissionsContent
           agent="cursor"
           skipPermissions={cursorPermissions.skipPermissions}
@@ -83,7 +85,7 @@ export default function AgentCategoryContentSection({
         />
       )}
 
-      {selectedCategory === 'permissions' && selectedAgent === 'codex' && (
+      {selectedCategory === 'permissions' && descriptor.permissionsPanel === 'app-server-mode' && (
         <PermissionsContent
           agent="codex"
           permissionMode={codexPermissionMode}
@@ -111,25 +113,25 @@ export default function AgentCategoryContentSection({
               configured gateway profiles (and the migrated legacy endpoint as a
               distinguishable `gemini-compatible` profile). It sits above the legacy route
               editor, which stays available for compatibility. */}
-          {selectedAgent === 'agy' && <AgyServiceProfilesContent />}
+          {descriptor.modelPanels?.includes('service-profiles') && <AgyServiceProfilesContent />}
           {/* agy's own transport surface: the Gemini-compatible custom endpoint. It sits
               above the catalog so an operator configures the route, then picks its models. */}
-          {selectedAgent === 'agy' && <AgyCustomEndpointContent />}
-          {PROVIDER_DESCRIPTORS[selectedAgent].settingsPanel === 'dsh-profile' && <DshProfileSettingsContent />}
+          {descriptor.modelPanels?.includes('custom-endpoint') && <AgyCustomEndpointContent />}
+          {descriptor.settingsPanel === 'dsh-profile' && <DshProfileSettingsContent />}
           {/* CodeBuddy's OWN user-level models.json. The row's `modelConfigKind` decides it,
               exactly like the Codex registry below: no provider-id branch here. */}
-          {PROVIDER_DESCRIPTORS[selectedAgent].modelConfigKind === 'codebuddy-models'
+          {descriptor.modelConfigKind === 'codebuddy-models'
             && <CodebuddyModelsContent />}
           {/* The panel is chosen from the provider table, not from a provider-id branch: a
               provider whose descriptor declares an upstream registry gets the registry +
               bound model library. */}
-          {PROVIDER_DESCRIPTORS[selectedAgent].showsUpstreamProviderRegistry
+          {descriptor.showsUpstreamProviderRegistry
             ? <CodexProvidersContent agent={selectedAgent} />
             : <ModelsContent agent={selectedAgent} />}
         </div>
       )}
 
-      {selectedCategory === 'skills' && selectedAgent !== 'opencode' && (
+      {selectedCategory === 'skills' && descriptor.showsProviderSkills !== false && (
         <ProviderSkills
           selectedProvider={selectedAgent}
           currentProjects={projects.map<SkillsProject>((project) => ({

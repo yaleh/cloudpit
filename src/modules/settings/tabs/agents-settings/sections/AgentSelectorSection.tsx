@@ -2,6 +2,7 @@ import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { LLMProviderLogo, PillBar, Pill } from '@/shared/ui';
+import { PROVIDER_DESCRIPTORS } from '@/shared/constants';
 import type { AgentContextByProvider, AgentProvider } from '@/shared/types';
 
 type AgentSelectorSectionProps = {
@@ -11,15 +12,8 @@ type AgentSelectorSectionProps = {
   agentContextById: AgentContextByProvider;
 };
 
-const AGENT_NAMES: Record<AgentProvider, string> = {
-  claude: 'Claude',
-  cursor: 'Cursor',
-  codex: 'Codex',
-  opencode: 'OpenCode',
-  agy: 'Antigravity',
-  codebuddy: 'CodeBuddy',
-  dsh: 'DeepSeek',
-};
+/** Dot colour for a provider whose descriptor does not declare `selectorDotClass`. */
+const AUTHENTICATED_DOT_FALLBACK = 'bg-foreground/60';
 
 /**
  * The keys the tab strip reacts to. A readonly literal rather than a module-level `Set`:
@@ -95,10 +89,8 @@ export default function AgentSelectorSection({
       >
         {agents.map((agent) => {
           const isSelected = selectedAgent === agent;
-          const dotColor =
-            agent === 'claude' ? 'bg-blue-500' :
-            agent === 'cursor' ? 'bg-purple-500' :
-            agent === 'opencode' ? 'bg-zinc-500' : 'bg-foreground/60';
+          const descriptor = PROVIDER_DESCRIPTORS[agent];
+          const dotColor = descriptor.selectorDotClass ?? AUTHENTICATED_DOT_FALLBACK;
 
           return (
             <Pill
@@ -112,7 +104,7 @@ export default function AgentSelectorSection({
               className="justify-center whitespace-nowrap"
             >
               <LLMProviderLogo provider={agent} className="h-4 w-4 flex-shrink-0" />
-              <span>{AGENT_NAMES[agent]}</span>
+              <span>{descriptor.displayName}</span>
               {agentContextById[agent].authStatus.authenticated && (
                 <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${dotColor}`} />
               )}
