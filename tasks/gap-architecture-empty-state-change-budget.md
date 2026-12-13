@@ -2,7 +2,7 @@
 id: gap-architecture-empty-state-change-budget
 title: Architecture 空状态变化影响预算：以 architecture-empty-state-scope-causes 为样本，验证
   owner-out 非 i18n ≤ 2、i18n 人工编辑 0、完整性判据仍绿
-status: ready
+status: needs-human
 labels:
   - gap
 parent: null
@@ -108,7 +108,7 @@ owner-out 非 i18n 清单：**空**（无文件，接缝类型不适用）⇒ �
 
 ### AC5（通过）— 只读边界
 
-本任务在 worktree 内未改任何代码 / i18n；`git diff --name-only` 只含 `tasks/gap-architecture-empty-state-change-budget.md`（任务文件经 `task_write` 落盘，无代码改动）。anti-drift Touches 检查：`ANTI-DRIFT OK`（读数见下方「退出前检查」）。
+本任务在 worktree 内未改任何代码 / i18n；`git diff --name-only` 只含 `tasks/gap-architecture-empty-state-change-budget.md`（任务文件经 `task_write` 落盘，无代码改动）。anti-drift Touches 检查：`ANTI-DRIFT OK`（读数见下方「退出前检查（worktree）」）。
 
 ### AC6（通过）— 失败路径记录
 
@@ -119,6 +119,13 @@ follow-up 建议（二选一，另立任务）：
 2. **诊断键走 en fallback**：把 `i18nArchitectureTabCompleteness.test.ts` 对「带 `defaultValue` 的诊断键」改成 fallback-aware（只要求 en 存在，其余语言允许经 `fallbackLng: 'en'` 解析）；这样样本只改 en（或 0 个 bundle），11 个非 en bundle 不动。注意 `unresolvedFiles` / `source.unresolved` 是改写既有值，fallback 只补缺键、不会刷新旧译文，需在方案里显式处理（接受旧译文或纳入生成）。
 
 后续验收：修正后重跑本审计，要求 i18n 人工编辑 = 0，且 `i18nArchitectureTabCompleteness` 仍绿。
+
+### 退出前检查（worktree）
+
+- `task_write` 提交 `ece1590aa` 落在 root 检出的 `author` 分支（develop 已前进到 `cfed88cb1`，无法 ff 传播）；worktree 用同内容提交 `f368f31be` 同步，任务体以 `task_get` 读回为准。
+- `git -C <wt> merge --no-edit develop` → clean（merge commit `98f1f4859`）。
+- `git diff --name-only develop...HEAD` → `tasks/gap-architecture-empty-state-change-budget.md`（1 文件，无代码 / i18n）。
+- `anti-drift-touches-check.js --task gap-architecture-empty-state-change-budget --worktree <wt> --merge-target develop` → `ANTI-DRIFT OK: task gap-architecture-empty-state-change-budget — 1 actual file(s), all within declared Touches (1 glob(s))`，exit 0。
 
 **ADR-007**：
 
