@@ -11,6 +11,8 @@ import {
   stepIndex,
   type AnyRecord,
   type Paths,
+  type RewriteCut,
+  type RewriteRetention,
 } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.formats.js';
 
 /**
@@ -24,7 +26,11 @@ import {
  * pairs into the joined body. Chunk rows carry zeroed counters, as measured.
  */
 
-type SearchInput = { full: Buffer; anchor: number; replacement: string };
+type SearchInput = {
+  full: Buffer; anchor: number; replacement: string;
+  /** Optional cut/retention seam; the legacy edit path leaves every field defaulted. */
+  cut?: RewriteCut; retention?: RewriteRetention; maxStep?: number; lastUserStepIndex?: number;
+};
 
 function buildRows(input: SearchInput): AnyRecord[] {
   const rows = splitRows(input.full);
@@ -73,6 +79,8 @@ export function writeSearchIndex(paths: Paths, input: SearchInput): void {
   const lastUser = [...rows].reverse().find((row) => row.row.type === USER_INPUT);
   const lastUserTime = lastUser && lastUser.row.created_at ? String(lastUser.row.created_at) : String(Date.now());
   const searchRows = buildRows(input);
+  const maxStep = input.maxStep ?? input.anchor;
+  const lastUserStepIndex = input.lastUserStepIndex ?? input.anchor;
 
   const summaries = new Database(paths.summariesDb);
   try {
@@ -80,10 +88,10 @@ export function writeSearchIndex(paths: Paths, input: SearchInput): void {
     const columns = ['conversation_id', 'chunk_index', 'chunk_first_step', 'chunk_last_step', 'last_modified_time', 'step_count', 'last_step_created_at', 'archived', 'user_step_byte_offsets', 'agent_step_byte_offsets', 'title', 'workspace', 'project', 'user_body', 'agent_body'];
     summaries.transaction(() => {
       summaries.prepare('update conversation_summaries set step_count = ?, preview = ?, last_modified_time = ?, last_user_input_time = ?, last_user_input_step_index = ? where conversation_id = ?')
-        .run(input.anchor + 1, preview, sqliteTimeOf(lastUserTime), sqliteTimeOf(lastUserTime), input.anchor, paths.conversationId);
+        .run(maxStep + 1, preview, sqliteTimeOf(lastUserTime), sqliteTimeOf(lastUserTime), lastUserStepIndex, paths.conversationId);
       summaries.prepare('delete from conversations_fts where conversation_id = ?').run(paths.conversationId);
       const insert = summaries.prepare(`insert into conversations_fts (${columns.join(',')}) values (${columns.map(() => '?').join(',')})`);
-      insert.run(paths.conversationId, -1, 0, 0, lastNanos, input.anchor + 1, lastNanos, 0, Buffer.alloc(0), Buffer.alloc(0), preview, String(prior?.workspace ?? ''), String(prior?.project ?? ''), '', '');
+      insert.run(paths.conversationId, -1, 0, 0, lastNanos, maxStep + 1, lastNanos, 0, Buffer.alloc(0), Buffer.alloc(0), preview, String(prior?.workspace ?? ''), String(prior?.project ?? ''), '', '');
       for (const row of searchRows) {
         insert.run(paths.conversationId, row.chunk_index, row.chunk_first_step, row.chunk_last_step, row.last_modified_time, row.step_count, row.last_step_created_at, row.archived, row.user_step_byte_offsets, row.agent_step_byte_offsets, row.title, row.workspace, row.project, row.user_body, row.agent_body);
       }
@@ -107,9 +115,10 @@ export function verifySearchIndex(paths: Paths, input: SearchInput & { oldText: 
   const summaries = new Database(paths.summariesDb, { readonly: true, fileMustExist: true });
   try {
     const summary = summaries.prepare('select step_count, last_user_input_step_index from conversation_summaries where conversation_id = ?').get(paths.conversationId) as { step_count: number; last_user_input_step_index: number };
-    if (summary.step_count !== input.anchor + 1 || summary.last_user_input_step_index !== input.anchor) fail('AGY_HISTORY_EDIT_VERIFY', 'the regenerated summary does not agree on the maximum step.', 500);
+    const maxStep = input.maxStep ?? input.anchor;
+    if (summary.step_count !== maxStep + 1 || summary.last_user_input_step_index !== (input.lastUserStepIndex ?? input.anchor)) fail('AGY_HISTORY_EDIT_VERIFY', 'the regenerated summary does not agree on the maximum step.', 500);
     const last = summaries.prepare('select max(chunk_last_step) m from conversations_fts where conversation_id = ? and chunk_index >= 0').get(paths.conversationId) as { m: number };
-    if (last.m !== input.anchor) fail('AGY_HISTORY_EDIT_VERIFY', 'the regenerated FTS chunks do not agree on the maximum step.', 500);
+    if (last.m !== maxStep) fail('AGY_HISTORY_EDIT_VERIFY', 'the regenerated FTS chunks do not agree on the maximum step.', 500);
     if (countMatches(summaries, input.oldText) !== 0) fail('AGY_HISTORY_EDIT_VERIFY', 'the edited-out text is still searchable.', 500);
     if (countMatches(summaries, input.replacement) !== 1) fail('AGY_HISTORY_EDIT_VERIFY', 'the replacement is not indexed exactly once.', 500);
   } finally { summaries.close(); }
