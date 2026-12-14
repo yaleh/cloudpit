@@ -1,7 +1,7 @@
 ---
 id: gap-input-outline-short-window-newer-extension
 title: InputOutline 跳转的短 transcript 窗口应可继续延伸并填补视口
-status: ready
+status: done
 labels:
   - gap
   - defect
