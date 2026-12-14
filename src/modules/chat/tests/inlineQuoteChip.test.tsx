@@ -358,8 +358,13 @@ describe('locale key sets', () => {
   // These two changes were merged on the older-history branch, so the digests
   // below are re-measured against the merged locale files (the union of both
   // key-set changes), not either side's pre-merge reading.
-  const EN_KEY_SET_DIGEST = '4887a54c1ffebc121632cd3e21b3269707124d12aec1e82d9b47b16139118934';
-  const ZH_KEY_SET_DIGEST = 'd61e59f2d6dd83c8e9196ff80ac86135ef8697b1f9f825a566691e9a9bb17b66';
+  // Re-measured again on 2026-12-15 when the Model Library effort-declaration UI
+  // added the `modelLibrary.effortLevels/effortLevelsHint/effortSummary/
+  // useClaudeLevels` block to every locale (task
+  // custom-claude-model-effort-phase2-model-library); the pin still catches any
+  // later accidental add.
+  const EN_KEY_SET_DIGEST = '8df39cf8818fbf25451078ad749e7b7c20b0f681a9b5980545fba1c78a680c9e';
+  const ZH_KEY_SET_DIGEST = 'd889bfe17335d34a1f2f19c495cded448047993175811fae6a42ffd1cf794d00';
   it('keeps the en and zh-CN key sets unchanged', () => {
     assert.equal(digestOf(enChat), EN_KEY_SET_DIGEST, 'en key set unchanged');
     assert.equal(digestOf(zhChat), ZH_KEY_SET_DIGEST, 'zh-CN key set unchanged');

@@ -489,5 +489,11 @@
     "alwaysAccept": "Immer akzeptieren",
     "alwaysReject": "Immer ablehnen"
   },
-  "messageNotFound": "Es wurde keine Nachricht mit dieser ID gefunden."
+  "messageNotFound": "Es wurde keine Nachricht mit dieser ID gefunden.",
+  "modelLibrary": {
+    "effortLevels": "Reasoning-Stufen",
+    "effortLevelsHint": "Cloudpit sendet diese Stufen; ob das Upstream sie berücksichtigt, ist nicht verifiziert.",
+    "effortSummary": "Reasoning: {{levels}}",
+    "useClaudeLevels": "Claude-Stufen verwenden"
+  }
 }

@@ -489,5 +489,11 @@
     "alwaysAccept": "Всегда принимать",
     "alwaysReject": "Всегда отклонять"
   },
-  "messageNotFound": "Сообщение с таким id не найдено."
+  "messageNotFound": "Сообщение с таким id не найдено.",
+  "modelLibrary": {
+    "effortLevels": "Уровни рассуждения",
+    "effortLevelsHint": "Cloudpit отправит эти уровни; соблюдение их вышестоящим провайдером не проверено.",
+    "effortSummary": "Рассуждение: {{levels}}",
+    "useClaudeLevels": "Использовать уровни Claude"
+  }
 }

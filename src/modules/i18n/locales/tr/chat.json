@@ -489,5 +489,11 @@
     "alwaysAccept": "Her zaman kabul et",
     "alwaysReject": "Her zaman reddet"
   },
-  "messageNotFound": "Bu kimliğe sahip bir mesaj bulunamadı."
+  "messageNotFound": "Bu kimliğe sahip bir mesaj bulunamadı.",
+  "modelLibrary": {
+    "effortLevels": "Akıl yürütme düzeyleri",
+    "effortLevelsHint": "Cloudpit bu düzeyleri gönderecek; üst akışın bunlara uyup uymadığı doğrulanmadı.",
+    "effortSummary": "Akıl yürütme: {{levels}}",
+    "useClaudeLevels": "Claude düzeylerini kullan"
+  }
 }
