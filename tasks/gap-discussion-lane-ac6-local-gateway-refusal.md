@@ -64,6 +64,10 @@ goal_ac: AC-474
 
 该轴仍暗,理由:本任务只改 scripts/ 与证据文件，未触碰 src/ 包边界、未新增或拆分目录，L_D/L_G 无新读数。
 
+## 人的裁定
+
+**2026-12-14 人 yale：接受 measured envelope。** 随包只读策略把写/执行工具从模型 schema 移除，真实回合中写/执行 `tool_use` 数为 0；这被视为比“请求被服务端拒绝”更强的只读终态。本任务保持 `needs-human` 作为该包络的证据所有者（其 DoD 本就规定此情形 park），不把未通过的 AC 标绿。发送接线已由 `gap-discussion-lane-send-path-wiring` 落地；后续人工验收由 `gap-discussion-lane-human-acceptance-record` 承载。
+
 ## Touches
 
 - scripts/acceptance-instance.mjs
