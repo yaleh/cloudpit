@@ -99,13 +99,3 @@ worktree `claudecodeui-worktrees/gap-ac172-fixture-workspace-missing-dir-hides-p
 ## ADR-007 暗轴
 
 该轴仍暗,理由:本任务只补 e2e fixture 的启动前置目录，不新增生产代码路径，架构 L_D/L_G 轴无读数。
-
-## Blocker
-
-**2026-12-14T15:37:41.532Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=merge-develop: Auto-merging server/shared/tests/architecture-ratchet.baseline.json
-CONFLICT (content): Merge conflict in server/shared/tests/architecture-ratchet.baseline.json
-Automatic merge failed; fix conflicts and then commit the result.
-- run_id：wk-prod-anchor
-- session_id：b51c3664-9927-46fd-bcda-04bdaf582492
