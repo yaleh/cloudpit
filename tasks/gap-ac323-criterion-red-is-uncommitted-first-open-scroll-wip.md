@@ -3,7 +3,7 @@ id: gap-ac323-criterion-red-is-uncommitted-first-open-scroll-wip
 title: AC-323 判据红在主检出的未提交 first-open scroll WIP（chatSessionController 状态接线未声明 ⇒
   ChatInterface ReferenceError，`.chat-messages-pane` 永不出现）；在 gate 的 treeSha
   上净树直跑证明被提交的树仍满足 AC-323，verification-only 归因入档并给出 WIP 归属 remedy
-status: todo
+status: ready
 labels:
   - gap
   - defect
