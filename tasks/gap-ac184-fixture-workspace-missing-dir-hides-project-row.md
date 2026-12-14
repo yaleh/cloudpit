@@ -2,7 +2,7 @@
 id: gap-ac184-fixture-workspace-missing-dir-hides-project-row
 title: AC-184 判据红在启动守卫：activity-dock-truthful.spec.ts 未在 armScenario 前 mkdir
   夹具工作区，dirMissing 行落进默认折叠的 TemporaryProjectsGroup ⇒ project row 永不挂载
-status: ready
+status: todo
 labels:
   - gap
   - defect
@@ -32,7 +32,7 @@ Call log:
 ): the page shows ""; console errors: Warning: validateDOMNesting(...)... at SidebarProjectItem ... at Sidebar ...
 ```
 
-抛出点是 `e2e/activity-dock-truthful.spec.ts` 的 `navigateBounded` 预算耗尽分支（当前文件 :827 一族的 throw）。坞的 (i)–(v) 五条读数一条都还没开始读。
+抛出点是 `e2e/activity-dock-truthful.spec.ts:816` 的 `navigateBounded` 预算耗尽分支。坞的 (i)–(v) 五条读数一条都还没开始读。
 
 ### （2）守卫的「重放」这一轮真的跑了 —— 所以不是预算算术缺口
 
@@ -74,7 +74,7 @@ Call log:
 
 - [ ] AC1 三处夹具工作区都在 `armScenario` 之前建目录，且顺序可机械检：`node -e 'const fs=require("fs");const s=fs.readFileSync("e2e/activity-dock-truthful.spec.ts","utf8");const mk=[...s.matchAll(/mkdirSync\(workspace, \{ recursive: true \}\)/g)].map(m=>m.index);const arm=[...s.matchAll(/armScenario\(api, workspace/g)].map(m=>m.index);if(mk.length!==3||arm.length!==3)process.exit(1);for(let i=0;i<3;i++)if(!(mk[i]<arm[i]))process.exit(1);console.log("mkdir-before-arm ok")'` 退出 0；并把 `grep -n "mkdirSync\|armScenario(api, workspace\|existsSync(workspace)" e2e/activity-dock-truthful.spec.ts` 的逐字行号入档。
 - [ ] AC2 判据物真跑且连续绿（承重）：`npx playwright test e2e/activity-dock-truthful.spec.ts -g "AC-184"` 连续 ≥3 次全部 `EXIT=0`；每次日志须含 `fixture workspace exists before arming: true` 与 `the project row for activity-dock-workspace landed after`，并登记 `dock.wall` / 整跑墙钟。验证：逐次 `echo $?` + 日志切片。
-- [ ] AC3 take-fake 必须红（承重）：只把本任务新增的 3 行 `mkdirSync` 注释掉（其余一字不动），同一判据命令以非零退出，且失败文本逐字含 `the project row for activity-dock-workspace never rendered`；登记变异 diff、逐字失败行、`echo $?`；`git checkout -- e2e/activity-dock-truthful.spec.ts` 之外须用反向补丁恢复本任务改动并复跑判据回到 `EXIT=0`。
+- [ ] AC3 take-fake 必须红（承重）：只把本任务新增的 3 行 `mkdirSync` 注释掉（其余一字不动），同一判据命令以非零退出，且失败文本逐字含 `the project row for activity-dock-workspace never rendered`；登记变异 diff、逐字失败行、`echo $?`；用反向补丁恢复本任务改动（不要用 `git checkout --` 抹掉任务改动）并复跑判据回到 `EXIT=0`。
 - [ ] AC4 坞的判定面与配置零改动：`git diff -- e2e/activity-dock-truthful.spec.ts | grep -c '^-.*expect('` 为 `0`；`git diff -- playwright.config.ts` 为空；判据命令逐字不变；(i)–(v) 五条读数与 `dock.wall ≤ 20_000` 断言原样；`git diff -- e2e/activity-dock-truthful.spec.ts | grep -cE '^\+.*(retries|\.skip|test\.fail|timeout:)'` 为 `0`。验证：上述命令的逐字输出。
 - [ ] AC5 同文件另两个 debug-agent describe 也补齐：`grep -c "mkdirSync(workspace, { recursive: true })" e2e/activity-dock-truthful.spec.ts` 为 `3`，且 AC1 的顺序检查覆盖到全部 3 对。验证：AC1 命令 + 行号清单。
 
