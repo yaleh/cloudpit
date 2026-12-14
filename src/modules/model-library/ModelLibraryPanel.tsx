@@ -135,10 +135,7 @@ export default function ModelLibraryPanel({
   // The provider descriptor's `modelConfigKind` decides which upstream editor this form draws
   // (`env` rows, a Codex provider picker, or nothing) — a view never branches on a provider id.
   const descriptor = PROVIDER_DESCRIPTORS[selectedProvider];
-  // The shortcut that selects all levels is Claude-only copy. The level list it
-  // selects still comes from the merged catalog's `EFFORT_LEVELS`; this flag
-  // only decides whether the shortcut is offered. `displayName` is the
-  // descriptor's data field, not a provider-id branch.
+  // The all-levels shortcut is Claude-only copy; the levels themselves come from `EFFORT_LEVELS`.
   const showsClaudeLevelShortcut = descriptor.displayName === 'Claude';
   // The project Codex provider this model binds to; '' keeps the Codex global default.
   const [codexProviderId, setCodexProviderId] = useState('');
@@ -159,9 +156,7 @@ export default function ModelLibraryPanel({
   const [envRows, setEnvRows] = useState<ModelEnvEditorRow[]>([]);
   const [envDirty, setEnvDirty] = useState(false);
   const [envStatus, setEnvStatus] = useState<ModelEnvStatus>({});
-  // The reasoning levels this form's model declares. Kept in the provider's own
-  // order when sent; an empty selection is a real value (it clears the stored
-  // declaration), so it is not the same as the provider offering no vocabulary.
+  // Declared levels, in provider order; `[]` clears the stored declaration and is not "unsupported".
   const [effortLevels, setEffortLevels] = useState<string[]>([]);
 
   const envrefNames = envRows
@@ -201,10 +196,7 @@ export default function ModelLibraryPanel({
     () => new Set(options.map((option) => option.value)),
     [options],
   );
-  // The provider's effort vocabulary from the merged catalog. Providers that
-  // cannot select effort publish an empty list, so the fieldset is not drawn
-  // and the payload never carries `effort` — the form learns the vocabulary
-  // from data, never from a provider id.
+  // The provider's vocabulary comes from the merged catalog, never from a provider id.
   const providerEffortLevels = providerModelCatalog[selectedProvider]?.EFFORT_LEVELS ?? [];
 
   const resetForm = () => {
@@ -255,7 +247,6 @@ export default function ModelLibraryPanel({
     setEnvRows(toEditorRows(option.config));
     setEnvDirty(false);
     setCodexProviderId(option.config?.codexProviderId ?? '');
-    // The copy inherits the source's declared levels; the person can still edit them.
     setEffortLevels(option.effort?.values.map((entry) => entry.value) ?? []);
     setConfirmDeleteRecordId(null);
     setNotice(null);
@@ -286,21 +277,12 @@ export default function ModelLibraryPanel({
   // before submitting, or a named variable silently never reaches the server.
   const unsavedEnvKeys = sendsEnvConfig ? getUnsavedEnvRows(envRows).map((row) => row.key.trim()) : [];
 
-  /**
-   * The `effort` field of the request, with Phase 1's three-way semantics:
-   * `undefined` (omitted) when the provider has no effort vocabulary, `null`
-   * when the provider has one but nothing is selected (clear the stored
-   * declaration), and an ordered `{ values }` when levels are selected. A
-   * stored default survives an edit only while it is still one of the values.
-   */
+  // Phase 1's three-way semantics: omitted when unsupported, `null` when cleared, ordered
+  // `{ values }` otherwise; a stored default survives only while still selected.
   const buildEffortInput = (): CustomProviderModelInput['effort'] => {
-    if (providerEffortLevels.length === 0) {
-      return undefined;
-    }
+    if (providerEffortLevels.length === 0) return undefined;
     const values = providerEffortLevels.filter((level) => effortLevels.includes(level));
-    if (values.length === 0) {
-      return null;
-    }
+    if (values.length === 0) return null;
     const storedDefault = editing?.effort?.default;
     return {
       values,
@@ -341,8 +323,7 @@ export default function ModelLibraryPanel({
         },
       }
       : {};
-    // `undefined` must leave the key out entirely: the server reads its absence
-    // as "keep the stored declaration" and `null` as "clear it".
+    // Omit the key (keep the stored declaration) vs `null` (clear it).
     const effortInput = buildEffortInput();
     const effortPayload = effortInput === undefined ? {} : { effort: effortInput };
     try {
@@ -571,9 +552,7 @@ export default function ModelLibraryPanel({
               className="mt-4 rounded-xl border border-border/70 bg-background/60 p-3"
               data-testid="model-effort-levels"
             >
-              <legend className="px-1 text-xs font-semibold text-foreground">
-                {t('chat:modelLibrary.effortLevels')}
-              </legend>
+              <legend className="px-1 text-xs font-semibold text-foreground">{t('chat:modelLibrary.effortLevels')}</legend>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {providerEffortLevels.map((level) => {
                   const selected = effortLevels.includes(level);
@@ -584,9 +563,7 @@ export default function ModelLibraryPanel({
                       aria-pressed={selected}
                       data-effort-level={level}
                       onClick={() => setEffortLevels((current) => (
-                        selected
-                          ? current.filter((entry) => entry !== level)
-                          : [...current, level]
+                        selected ? current.filter((entry) => entry !== level) : [...current, level]
                       ))}
                       className={`rounded-full border px-2.5 py-1 text-[11px] font-medium capitalize transition-colors ${
                         selected
