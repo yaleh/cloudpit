@@ -46,6 +46,7 @@ InputOutline 跳转通过 `loadWindowAround` 读取目标前后各 40 条并将�
 - overlay 无读取（run8）：开/关 InputOutline 前后 rowCount=40、contentHeight=1958、scrollTop=0、scrollHeight=2176 完全一致，期间 `/api/providers/.../messages` 请求数 0。
 - 独立控制（run9/run10）：AC-110 旧页 prepend restore 通过（driftPx=0、gapAfterRestorePx=0）；`mounted-pending-layout` row-geometry 用例单跑通过（26.9s；并行争用下曾假红，单文件复跑绿）。
 - 单测：`chatSessionController.test.ts` 5/5、`transcriptScrollOwnership.test.tsx` 46/46 通过；client `tsc --noEmit -p tsconfig.json` exit 0。
+- 行预算整改（本轮）：fill 机制抽到叶子模块 `chatSessionShortWindowFill.ts`（86 行），`chatSessionScrollController.ts` 回到 255 行（≤260 新文件上限），`chatSessionController.ts` 659 行（≤660 基线）；`architecture-ratchet.test.ts` 9/9 通过。
 
 未把 row geometry / first-open settle 当作加载机制：row-geometry 与 first-open settle 用例仍是独立控制，本任务只新增短 detached around-window 的 newer-content 读取入口。
 
@@ -58,6 +59,7 @@ InputOutline 跳转通过 `loadWindowAround` 读取目标前后各 40 条并将�
 - src/modules/chat-session/hooks/chatSessionController.ts
 - src/modules/chat-session/hooks/chatSessionJumpController.ts
 - src/modules/chat-session/hooks/chatSessionScrollController.ts
+- src/modules/chat-session/hooks/chatSessionShortWindowFill.ts
 - src/modules/chat-session/hooks/chatSessionWindowController.ts
 - src/modules/chat-support/outline/InputOutlineDrawer.tsx
 - src/modules/chat/ChatInterface.tsx
