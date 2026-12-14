@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 
-import { projectsDb, sessionsDb } from '@/modules/database/index.js';
+import { projectsDb, sessionProfileBindingDb, sessionsDb } from '@/modules/database/index.js';
 import { compileStoredSessionFilter } from '@/modules/projects/index.js';
 import { quayService } from '@/modules/quay/index.js';
 import { readProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
@@ -804,6 +804,11 @@ export const sessionsService = {
       || source.custom_name?.trim()
       || 'Session';
 
+    // The profile the source was selected under travels with the branch: a new
+    // provider id allocated on the process default would answer on a different
+    // gateway than the conversation it copied.
+    const profileBinding = sessionProfileBindingDb.read(sessionId);
+
     const forked = await fork.forkSession({
       providerSessionId: source.provider_session_id,
       jsonlPath: source.jsonl_path,
@@ -811,6 +816,7 @@ export const sessionsService = {
       upToAnchorId: options.upToAnchorId,
       title: sessionName,
       modelProviderId: source.model_provider_id ?? null,
+      serviceProfileId: profileBinding?.service_profile_id ?? null,
     });
 
     const forkSessionId = randomUUID();
@@ -836,6 +842,8 @@ export const sessionsService = {
       // Same reasoning for the permission mode: a fork inherits how the
       // conversation it branches from was actually being run.
       permissionMode: source.permission_mode,
+      // The gateway/profile binding is part of the same inherited selection.
+      serviceProfileId: profileBinding?.service_profile_id ?? null,
       // And the lifecycle mode: a resident conversation branches into a resident
       // fork (the human ruling of 2026-10-07 overturned AC-169's "a fork does
       // not inherit"). `getSessionLifecycleMode` gives the fallback for free —

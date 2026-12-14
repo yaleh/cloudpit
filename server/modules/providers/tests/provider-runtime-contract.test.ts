@@ -195,8 +195,20 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * file and logical fingerprints unchanged; a prefix-only reload; and a second
  * fork of the target. These are new real-behaviour asserts for this provider's
  * write path, not copies of another provider file; the only-shrinks rule binds.
+ *
+ * RECORDED CHANGE (2026-12-14, gap-agy-fork-provider): re-pinned
+ * 101,644 → 102,276. The user-facing branch facet added the new real criterion
+ * `agy-fork-provider.test.ts` (per-turn fork anchors, running/unfinished-tool
+ * withholding, the assistant-step→typed-prompt mapping, a private-store copy
+ * that sends zero ACP `session/fork` frames, the inherited app row with
+ * model/effort/permission/lifecycle/service_profile, the untouched source
+ * store/profile/transcript, the capability-gate negative control, and every
+ * refusal leaving no app row) plus the anchor extension in
+ * `agy-read-facets.test.ts` and the agy `fork` facet in this contract's own
+ * fixture table. These are new real-behaviour asserts for this provider, not
+ * copies of another provider file; the only-shrinks rule still binds.
  */
-const PROVIDER_TEST_LOC_BUDGET = 101_644;
+const PROVIDER_TEST_LOC_BUDGET = 102_276;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
@@ -216,6 +228,7 @@ const agyFixture: ProviderRuntimeContractFixture = {
       ['sessions', ['normalizeMessage', 'fetchHistory']],
       ['sessionSynchronizer', ['synchronize', 'synchronizeFile']],
       ['shell', ['launchCommand']],
+      ['fork', ['forkSession']],
     ],
     capabilities: {
       supportsTokenUsage: true,

@@ -554,6 +554,40 @@ test('fetchHistory normalizes the transcript into user/assistant/tool rows', asy
   });
 });
 
+test('fetchHistory stamps one fork anchor per settled turn and keeps user rows edit-only', async () => {
+  await withDatabase(async (sandbox) => {
+    const workspace = path.join(sandbox.dir, 'workspace');
+    await mkdir(workspace, { recursive: true });
+    // Two settled turns. The branch point is each turn's LAST assistant text
+    // row; the user prompts keep only their edit anchor.
+    const transcriptPath = path.join(sandbox.dir, 'fork-anchors.jsonl');
+    const rows = [
+      { step_index: 0, source: 'USER_EXPLICIT', type: 'USER_INPUT', status: 'DONE', created_at: '2026-12-14T10:00:00Z', content: '<USER_REQUEST>\nq1\n</USER_REQUEST>' },
+      { step_index: 1, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-12-14T10:00:01Z', content: 'a1' },
+      { step_index: 2, source: 'USER_EXPLICIT', type: 'USER_INPUT', status: 'DONE', created_at: '2026-12-14T10:00:02Z', content: '<USER_REQUEST>\nq2\n</USER_REQUEST>' },
+      { step_index: 3, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-12-14T10:00:03Z', content: 'a2' },
+    ];
+    await writeFile(transcriptPath, `${rows.map((row) => JSON.stringify(row)).join('\n')}\n`);
+    sessionsDb.createSession('conv-fork-anchors', 'agy', workspace, 'Anchors', undefined, undefined, transcriptPath);
+
+    const idle = await new AgySessionsProvider().fetchHistory('conv-fork-anchors');
+    assert.deepEqual(
+      idle.messages.filter((message) => message.forkAnchorId).map((message) => message.forkAnchorId),
+      ['agy-assistant-1', 'agy-assistant-3'],
+    );
+    assert.ok(idle.messages.filter((message) => message.role === 'user').every(
+      (message) => !message.forkAnchorId && Boolean(message.transcriptAnchorId),
+    ));
+
+    const running = await new AgySessionsProvider().fetchHistory('conv-fork-anchors', { running: true });
+    assert.deepEqual(
+      running.messages.filter((message) => message.forkAnchorId).map((message) => message.forkAnchorId),
+      ['agy-assistant-1'],
+      'the final turn is still running and must not be a branch point',
+    );
+  });
+});
+
 test('timestamps, workspace URIs and transcript path follow the measured shapes', () => {
   assert.equal(
     normalizeAgyTimestamp('2026-12-04 01:38:28.326116404+00:00'),
