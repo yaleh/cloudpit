@@ -51,6 +51,7 @@ const ASSISTANT_ANCHOR = 'a-anchor';
 const SOURCE_SESSION_ID = 'source-session-1';
 const SOURCE_PROVIDER_SESSION_ID = 'provider-session-1';
 const PROJECT_PATH = '/repo/project';
+const PROJECT_ID = 'project-row-1';
 
 const FORK_PROVIDER_SESSION_ID = 'forked-provider-session-1';
 
@@ -188,6 +189,7 @@ test.before(async () => {
     providerSessionId: SOURCE_PROVIDER_SESSION_ID,
     jsonlPath,
     projectPath: PROJECT_PATH,
+    projectId: PROJECT_ID,
     model: 'claude-sonnet-4-5',
     effort: 'medium',
     modelProviderId: null,
@@ -386,7 +388,7 @@ test('first navigation by the application session id resolves the record and the
     assert.equal(bySession.status, 200);
     const resolved = (await bySession.json()) as {
       discussion: { id: string; anchorId: string; sourceSessionId: string; sessionId: string; readOnly: boolean };
-      session: { discussionId: string; sessionId: string; providerSessionId: string; readOnly: boolean };
+      session: { discussionId: string; sessionId: string; providerSessionId: string; projectId: string | null; readOnly: boolean };
     };
     assert.equal(resolved.discussion.id, discussion.id);
     assert.equal(resolved.discussion.anchorId, ASSISTANT_ANCHOR);
@@ -395,6 +397,7 @@ test('first navigation by the application session id resolves the record and the
     assert.equal(resolved.session.discussionId, discussion.id);
     assert.equal(resolved.session.sessionId, discussion.sessionId);
     assert.equal(resolved.session.providerSessionId, FORK_PROVIDER_SESSION_ID);
+    assert.equal(resolved.session.projectId, PROJECT_ID, 'the direct-load answer carries the owning project id');
     assert.equal(resolved.session.readOnly, true);
     assert.notEqual(resolved.session.sessionId, resolved.session.providerSessionId);
 
@@ -471,6 +474,7 @@ test('module composition: fork rows are suppressed at creation and on every turn
       providerSessionId === SOURCE_PROVIDER_SESSION_ID ? sourceRow : null
     ),
     forkFor: () => fakeFork,
+    getProjectIdByPath: (projectPath) => (projectPath === PROJECT_PATH ? PROJECT_ID : null),
     suppressForkSession: (provider, providerSessionId) => {
       suppressed.push({ provider, providerSessionId });
     },
@@ -511,9 +515,12 @@ test('module composition: fork rows are suppressed at creation and on every turn
       `${server.baseUrl}/api/discussions/by-session/${encodeURIComponent(discussion.sessionId)}`,
     );
     assert.equal(direct.status, 200);
-    const payload = (await direct.json()) as { session: { sessionId: string; providerSessionId: string } };
+    const payload = (await direct.json()) as { session: { sessionId: string; providerSessionId: string; projectId: string | null } };
     assert.equal(payload.session.sessionId, discussion.sessionId);
     assert.equal(payload.session.providerSessionId, FORK_PROVIDER_SESSION_ID);
+    // The deep-link answer names the owning project, so the workspace can select
+    // it instead of falling back to the fleet overview.
+    assert.equal(payload.session.projectId, PROJECT_ID);
     const byFork = await fetch(
       `${server.baseUrl}/api/discussions/by-session/${encodeURIComponent(FORK_PROVIDER_SESSION_ID)}`,
     );

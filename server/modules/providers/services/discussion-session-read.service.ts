@@ -28,7 +28,7 @@ export async function discussionSessionFor(sessionId: string): Promise<Discussio
 /** A discussion's details under its APP id; the fork id stays internal. */
 export function discussionDetails(identity: DiscussionSessionTarget) {
   const createdAt = identity.createdAt === 0 ? null : new Date(identity.createdAt).toISOString();
-  const { discussionId, sessionId, sourceSessionId, anchorId, provider, projectPath } = identity;
+  const { discussionId, sessionId, sourceSessionId, anchorId, provider, projectPath, projectId } = identity;
   return {
     sessionId,
     provider,
@@ -39,7 +39,9 @@ export function discussionDetails(identity: DiscussionSessionTarget) {
     isArchived: false,
     discussion: { id: discussionId, sourceSessionId, anchorId, readOnly: true },
     project: {
-      projectId: null,
+      // Null only for a discussion created before the project id was recorded;
+      // the client then resolves the project by path instead.
+      projectId: projectId ?? null,
       path: projectPath,
       fullPath: projectPath,
       displayName: projectPath.split('/').filter(Boolean).pop() ?? '',

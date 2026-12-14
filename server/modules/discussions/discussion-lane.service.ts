@@ -53,6 +53,12 @@ export type DiscussionSourceSession = {
   /** Absolute path to the source transcript (`.../<providerSessionId>.jsonl`). */
   jsonlPath: string;
   projectPath: string;
+  /**
+   * The owning project's id, when the caller can resolve it. A discussion has no
+   * sessions row, so its deep-link answer would otherwise report a project the
+   * workspace cannot select — the page falls back to the fleet overview.
+   */
+  projectId?: string | null;
   model?: string | null;
   effort?: string | null;
   modelProviderId?: string | null;
@@ -72,6 +78,8 @@ export type DiscussionRecord = {
   forkedProviderSessionId: string;
   forkedJsonlPath: string;
   projectPath: string;
+  /** The owning project's app id, or null when the caller could not resolve it. */
+  projectId: string | null;
   model: string | null;
   effort: string | null;
   modelProviderId: string | null;
@@ -348,6 +356,7 @@ export function createDiscussionLaneService(deps: DiscussionLaneDeps): Discussio
       forkedProviderSessionId: forked.providerSessionId,
       forkedJsonlPath: forked.jsonlPath,
       projectPath,
+      projectId: source.projectId ?? null,
       model: source.model ?? null,
       effort: source.effort ?? null,
       modelProviderId: source.modelProviderId ?? null,

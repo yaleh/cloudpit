@@ -230,6 +230,10 @@ const discussionsModule = createDiscussionsModule({
     getSessionById: sessionsDb.getSessionById,
     getSessionByProviderSessionId: sessionsDb.getSessionByProviderSessionId,
     forkFor: (provider) => readProviderRegistryPort().resolveProvider(provider).fork ?? null,
+    // A discussion has no sessions row, so the deep-link answer can only name
+    // its project through this path→id lookup; without it the workspace cannot
+    // select the project and a cold load falls back to the fleet overview.
+    getProjectIdByPath: (projectPath) => projectsDb.getProjectPath(projectPath)?.project_id ?? null,
     suppressForkSession: (provider, providerSessionId) => {
         sessionsDb.deleteSessionByProviderSessionId(providerSessionId, provider);
     },

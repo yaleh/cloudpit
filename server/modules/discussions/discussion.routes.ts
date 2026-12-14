@@ -94,6 +94,8 @@ export type DiscussionSessionIdentity = {
   readonly providerSessionId: string;
   readonly jsonlPath: string;
   readonly projectPath: string;
+  /** The owning project's app id, so a direct load can select the project. */
+  readonly projectId: string | null;
   readonly model: string | null;
   readonly effort: string | null;
   readonly modelProviderId: string | null;
@@ -136,6 +138,7 @@ export async function resolveDiscussionSessionIdentity(
     providerSessionId: laneRecord.forkedProviderSessionId,
     jsonlPath: laneRecord.forkedJsonlPath,
     projectPath: laneRecord.projectPath,
+    projectId: laneRecord.projectId ?? null,
     model: laneRecord.model,
     effort: laneRecord.effort,
     modelProviderId: laneRecord.modelProviderId,
@@ -389,6 +392,8 @@ export type DiscussionsModuleConfig = {
   getSessionByProviderSessionId(providerSessionId: string): DiscussionSessionRow | null;
   /** The provider's fork capability, or null when the provider cannot fork. */
   forkFor(provider: string): IProviderFork | null;
+  /** The owning project id for a project path, or null when the path is not a project. */
+  getProjectIdByPath?(projectPath: string): string | null;
   /**
    * Removes any ORDINARY session row the scanner created for a discussion's fork.
    *
@@ -441,12 +446,17 @@ export function createDiscussionsModule(config: DiscussionsModuleConfig): {
     async resolveSourceSession(sourceSessionId) {
       const row = config.getSessionById(sourceSessionId);
       if (row === null) return null;
+      const projectPath = row.project_path ?? '';
       return {
         sessionId: row.session_id,
         provider: row.provider,
         providerSessionId: row.provider_session_id ?? '',
         jsonlPath: row.jsonl_path ?? '',
-        projectPath: row.project_path ?? '',
+        projectPath,
+        // The sessions row names the path, not the project id; the composition
+        // root supplies the path→id lookup so the deep-link answer can select
+        // the owning project instead of the fleet overview.
+        projectId: config.getProjectIdByPath?.(projectPath) ?? null,
         model: row.model,
         effort: row.effort,
         modelProviderId: row.model_provider_id ?? null,

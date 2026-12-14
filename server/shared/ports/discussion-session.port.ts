@@ -30,6 +30,8 @@ export type DiscussionSessionTarget = {
   readonly providerSessionId: string;
   readonly jsonlPath: string;
   readonly projectPath: string;
+  /** The owning project's app id, or null for a record created before it was stored. */
+  readonly projectId: string | null;
   readonly model: string | null;
   readonly effort: string | null;
   readonly modelProviderId: string | null;
