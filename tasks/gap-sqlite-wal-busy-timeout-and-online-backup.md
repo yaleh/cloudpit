@@ -37,12 +37,12 @@ extra:
 
 ## AC
 
-- [ ] `server/modules/database/core/index.ts` 的连接设置 `journal_mode=WAL`、`busy_timeout=5000`、`synchronous=NORMAL`，并在启动日志回读实际 journal mode；临时库上单元读数命中 `wal` 与 `5000`。
-- [ ] `server/modules/cli/asset-migration-store.ts` 的只读连接与写连接都设置 `busy_timeout`；`grep -n "new Database" server/modules/cli/asset-migration-store.ts` 的每处都有保护（或复用连接工厂）。
-- [ ] 并发判据：连接 A 开写事务并保持，连接 B 的写在同一 `busy_timeout` 内成功且不抛 `database is locked`；把 B 的 `busy_timeout` 设为 0 的临时副本必须红，逐字打印两侧读数。
-- [ ] 备份判据：WAL 模式下提交一行后调用 `backup()`，从备份库读回该行；把备份实现改回 `fs.copyFileSync` 的临时副本必须红（漏行/撕裂缝）。
-- [ ] `npm run typecheck` exit 0；新增/受影响的 database 与 asset-migration 测试全绿；`architecture-ratchet` / `server-import-cycle-budget` 不升（新文件不引入新目录/SCC）。
-- [ ] anti-drift：`node /home/yale/.claude/plugins/cache/quay/quay/0.35.0/scripts/dist/anti-drift-touches-check.js --task gap-sqlite-wal-busy-timeout-and-online-backup --worktree <wt> --merge-target develop` → `ANTI-DRIFT OK`。
+- [x] `server/modules/database/core/index.ts` 的连接设置 `journal_mode=WAL`、`busy_timeout=5000`、`synchronous=NORMAL`，并在启动日志回读实际 journal mode；临时库上单元读数命中 `wal` 与 `5000`。
+- [x] `server/modules/cli/asset-migration-store.ts` 的只读连接与写连接都设置 `busy_timeout`；`grep -n "new Database" server/modules/cli/asset-migration-store.ts` 的每处都有保护（或复用连接工厂）。
+- [x] 并发判据：连接 A 开写事务并保持，连接 B 的写在同一 `busy_timeout` 内成功且不抛 `database is locked`；把 B 的 `busy_timeout` 设为 0 的临时副本必须红，逐字打印两侧读数。
+- [x] 备份判据：WAL 模式下提交一行后调用 `backup()`，从备份库读回该行；把备份实现改回 `fs.copyFileSync` 的临时副本必须红（漏行/撕裂缝）。
+- [x] `npm run typecheck` exit 0；新增/受影响的 database 与 asset-migration 测试全绿；`architecture-ratchet` / `server-import-cycle-budget` 不升（新文件不引入新目录/SCC）。
+- [x] anti-drift：`node /home/yale/.claude/plugins/cache/quay/quay/0.35.0/scripts/dist/anti-drift-touches-check.js --task gap-sqlite-wal-busy-timeout-and-online-backup --worktree <wt> --merge-target develop` → `ANTI-DRIFT OK`。
 
 ## DoD
 
