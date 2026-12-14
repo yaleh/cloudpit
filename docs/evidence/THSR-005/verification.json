@@ -1,0 +1,69 @@
+{
+  "task": "THSR-005",
+  "date": "2026-12-14",
+  "worktree": "/data/home/yale/work/claudecodeui-worktrees/THSR-005",
+  "branch": "task/THSR-005",
+  "typecheck": {
+    "command": "npm run typecheck",
+    "covers": ["tsconfig.json", "server/tsconfig.json", "scripts/tsconfig.json"],
+    "exit": 0
+  },
+  "server_tests": {
+    "command": "npx tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test server/modules/quay/tests/task-history-report.test.ts server/modules/quay/tests/task-history-report.refresh.test.ts",
+    "files": [
+      "server/modules/quay/tests/task-history-report.test.ts",
+      "server/modules/quay/tests/task-history-report.refresh.test.ts"
+    ],
+    "pass": 13,
+    "fail": 0
+  },
+  "script_tests": {
+    "command": "node --test scripts/task-history-refresh.test.mjs",
+    "pass": 5,
+    "fail": 0
+  },
+  "frontend_tests": {
+    "command": "npx vitest run src/modules/quay/tests/taskHistoryReport.test.tsx",
+    "pass": 10,
+    "fail": 0
+  },
+  "e2e": {
+    "command": "npx playwright test e2e/cockpit-task-history-report.spec.ts --reporter=line",
+    "pass": 8,
+    "fail": 0,
+    "wall_time_s": 46.2,
+    "run_ceiling_ms": 55000,
+    "browser": "chromium (real browser, real server, real project workspaces on disk)"
+  },
+  "ratchets": {
+    "command": "npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts server/shared/tests/server-import-cycle-budget.test.ts server/shared/tests/frontend-import-cycle-budget.test.ts",
+    "server_import_cycle_budget": "pass",
+    "frontend_import_cycle_budget": "pass",
+    "architecture_line_budget_260": "pass",
+    "architecture_god_packages": "pass",
+    "architecture_duplicates": "pass",
+    "architecture_aggregate": "red on a PRE-EXISTING develop pin unrelated to this task: src/modules/chat/transcript/ChatMessagesPane.tsx 853→855 (the file is byte-identical to develop and is not in this task's Touches)"
+  },
+  "tasks_read_only": {
+    "how": "copy frozen-10 task store + events into a temp project, hash the tasks tree, run scripts/task-history-refresh.mjs with the recorded provider, hash again",
+    "before_sha256": "f3f57548fb0cc7b7360a0d10a3bd38f9b025eba0f3b9f8baea33adf95ab48e53",
+    "after_sha256": "f3f57548fb0cc7b7360a0d10a3bd38f9b025eba0f3b9f8baea33adf95ab48e53",
+    "equal": true
+  },
+  "generation": {
+    "runId": "run-20261214T151944Z-42af5b",
+    "status": "succeeded",
+    "provider": { "id": "e2e-recorded", "kind": "command", "model": "fixture:thsr-generation" },
+    "snapshotHash": "sha256:1cc45189f96eec2020510c6734ffe96c821ef84b82ca9205123e10668487d6fa",
+    "inputHash": "sha256:4f625c1b1ceec1581ca6bd8f55816cfe7421dda0daf18d4f505dac24f525db64",
+    "reportHash": "sha256:ff6768acdc8febfa8b963bf7492ed8a5ee09ff43fcfd9b385e736ef978f66708",
+    "rawResponseCount": 4
+  },
+  "failure": {
+    "runId": "run-20261214T151950Z-89e606",
+    "status": "failed",
+    "errorCode": "provider-failed",
+    "errorMessage": "task-history-report.mjs exited 1: task-history-report: provider e2e-recorded exited 9: e2e provider forced failure",
+    "preservedSuccess": "run-old-success"
+  }
+}

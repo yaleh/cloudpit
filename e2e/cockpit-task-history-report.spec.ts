@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 
 import { expect, request, test } from '@playwright/test';
@@ -55,6 +56,17 @@ const projects: Record<'fresh' | 'failed' | 'stale', ProjectFixture> = {
   failed: { workspace: '', name: 'thsr-failed', projectId: '' },
   stale: { workspace: '', name: 'thsr-stale', projectId: '' },
 };
+/** THSR-005 fixtures: a project with no report (generate) and one with an old success (failure). */
+const generation: Record<'generate' | 'fail', ProjectFixture> = {
+  generate: { workspace: '', name: 'thsr-generate', projectId: '' },
+  fail: { workspace: '', name: 'thsr-generate-fail', projectId: '' },
+};
+
+const FIXTURE = path.join(process.cwd(), 'scripts', '__fixtures__', 'task-history');
+const RECORDED_PROVIDER = path.join(FIXTURE, 'recorded-model', 'provider.mjs');
+const SEMANTICS = path.join(FIXTURE, 'recorded-model', 'semantics.json');
+const GENERATED_MODEL = 'fixture:thsr-generation';
+const FAILED_MODEL = 'fixture:thsr-generation-fail';
 
 const startupEvidence: ClientStartupEvidence = {
   pageErrors: [],
@@ -172,6 +184,79 @@ function seedRun(
   }
 }
 
+/**
+ * Turns a project workspace into one a real generation run can read: the frozen-10 fixture task
+ * store and its events (timestamps moved into the recent past so a rolling window selects them),
+ * a deterministic recorded-model provider, and the project-local settings document the server
+ * discovers. `mode` is `slow` (so a second trigger can be observed mid-run) or `fail`.
+ */
+function seedGenerationProject(workspace: string, mode: 'slow' | 'fail', model: string): void {
+  const quay = path.join(workspace, '.quay');
+  fs.mkdirSync(quay, { recursive: true });
+  fs.writeFileSync(path.join(quay, 'config.yml'), 'project: fixture\n');
+  fs.cpSync(path.join(FIXTURE, 'frozen-10', 'tasks'), path.join(workspace, 'tasks'), { recursive: true });
+
+  const start = Date.now() - 2 * 60 * 60 * 1000;
+  const events = fs.readFileSync(path.join(FIXTURE, 'frozen-10', 'events.jsonl'), 'utf8')
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((line, index) => {
+      const event = JSON.parse(line) as Record<string, unknown>;
+      const at = new Date(start + index * 1000).toISOString();
+      return JSON.stringify({ ...event, at, recordedAt: at });
+    });
+  fs.writeFileSync(path.join(quay, 'task-status-events.jsonl'), `${events.join('\n')}\n`);
+
+  const wrapper = path.join(quay, 'e2e-provider.mjs');
+  fs.writeFileSync(wrapper, [
+    "import { spawnSync } from 'node:child_process';",
+    "import fs from 'node:fs';",
+    'const [provider, semantics, mode] = process.argv.slice(2);',
+    'const input = fs.readFileSync(0, "utf8");',
+    'if (mode === "fail") { process.stderr.write("e2e provider forced failure\\n"); process.exit(9); }',
+    'await new Promise((resolve) => setTimeout(resolve, mode === "slow" ? 600 : 0));',
+    'const result = spawnSync(process.execPath, [provider, "--semantics", semantics], { input, encoding: "utf8" });',
+    'process.stdout.write(result.stdout ?? "");',
+    'if (result.status !== 0) process.exit(result.status ?? 1);',
+  ].join('\n'));
+  fs.writeFileSync(path.join(quay, 'task-history-report.settings.json'), `${JSON.stringify({
+    schema: 'task-history-report-settings/v1',
+    provider: {
+      kind: 'command',
+      id: 'e2e-recorded',
+      model,
+      command: ['node', wrapper, RECORDED_PROVIDER, SEMANTICS, mode],
+      timeoutMs: 120_000,
+    },
+    batchSize: 4,
+    maxSectionChars: 4000,
+  }, null, 2)}\n`);
+}
+
+function hashTree(root: string): string {
+  const hash = createHash('sha256');
+  const walk = (dir: string): void => {
+    for (const name of fs.readdirSync(dir).sort()) {
+      const full = path.join(dir, name);
+      if (fs.statSync(full).isDirectory()) {
+        hash.update(`d:${path.relative(root, full)}\n`);
+        walk(full);
+      } else {
+        hash.update(`f:${path.relative(root, full)}:${fs.readFileSync(full, 'utf8')}\n`);
+      }
+    }
+  };
+  walk(root);
+  return hash.digest('hex');
+}
+
+function runDirectories(workspace: string): string[] {
+  const root = path.join(workspace, '.quay', 'task-history-reports');
+  return fs.existsSync(root)
+    ? fs.readdirSync(root).filter((name) => !name.startsWith('.')).sort()
+    : [];
+}
+
 async function createAccount(api: APIRequestContext): Promise<string> {
   const register = await api.post('/api/auth/register', { data: { username: USERNAME, password: PASSWORD } });
   const registered = await register.json().catch(() => null);
@@ -244,6 +329,12 @@ test.beforeAll(async () => {
   });
   seedRun(projects.stale.workspace, 'run-old-success', { generatedAt: iso(10 * DAY_MS) });
 
+  generation.generate.workspace = path.join(FIXTURE_HOME, generation.generate.name);
+  generation.fail.workspace = path.join(FIXTURE_HOME, generation.fail.name);
+  seedGenerationProject(generation.generate.workspace, 'slow', GENERATED_MODEL);
+  seedGenerationProject(generation.fail.workspace, 'fail', FAILED_MODEL);
+  seedRun(generation.fail.workspace, 'run-old-success', { generatedAt: iso(10 * DAY_MS) });
+
   const bootstrap = await request.newContext({ baseURL });
   token = await createAccount(bootstrap);
   await bootstrap.dispose();
@@ -252,8 +343,14 @@ test.beforeAll(async () => {
   for (const key of ['fresh', 'failed', 'stale'] as const) {
     await armScenario(api, projects[key].workspace, projects[key].name);
   }
+  for (const key of ['generate', 'fail'] as const) {
+    await armScenario(api, generation[key].workspace, generation[key].name);
+  }
   for (const key of ['fresh', 'failed', 'stale'] as const) {
     projects[key].projectId = await waitForProject(api, projects[key].workspace);
+  }
+  for (const key of ['generate', 'fail'] as const) {
+    generation[key].projectId = await waitForProject(api, generation[key].workspace);
   }
   await api.dispose();
 
@@ -298,6 +395,18 @@ test.beforeAll(async () => {
         expect: {
           taskHistoryReportState: 'stale',
           taskHistoryReportStale: true,
+        },
+      },
+      {
+        // THSR-005: the generated project was run by the test above; the surface publishes the
+        // job's terminal state, so the scenario asserts the same declaration the panel draws.
+        open: 'cockpit-board',
+        project: generation.generate.projectId,
+        checkpoint: true,
+        expect: {
+          taskHistoryReportState: 'fresh',
+          taskHistoryReportGenerationStatus: 'succeeded',
+          taskHistoryReportProvenanceModel: GENERATED_MODEL,
         },
       },
     ],
@@ -398,6 +507,91 @@ test('a stale report is labelled stale while its content stays visible', async (
     await expect(page.locator('[data-testid="task-history-stale"]')).toContainText('Stale report');
     await expect(page.locator('[data-testid="task-history-semantic"]')).toContainText('thsr-stale interpretation');
     await page.screenshot({ path: path.join(SHOT_DIR, 'stale-report.png'), fullPage: true });
+  } finally {
+    await close();
+  }
+});
+
+test('Generate runs a real generation without a page reload, and a second trigger is refused', async ({ browser }) => {
+  const workspace = generation.generate.workspace;
+  const tasksBefore = hashTree(path.join(workspace, 'tasks'));
+  const { page, close } = await openBoard(browser, generation.generate.projectId);
+  try {
+    const surface = page.locator('[data-testid="cockpit-task-history-report"]');
+    await expect(surface).toHaveAttribute('data-report-state', 'none');
+    const button = page.locator('[data-testid="task-history-generate"]');
+    await expect(button).toHaveText('Generate report');
+    await expect(button).toBeEnabled();
+
+    await button.click();
+    await expect(button).toHaveText('Generating…');
+    await expect(button).toBeDisabled();
+    await expect(surface).toHaveAttribute('data-generation-state', 'running');
+    await page.screenshot({ path: path.join(SHOT_DIR, 'generation-running.png'), fullPage: true });
+
+    // A second trigger through the same HTTP route is refused while the first job is in flight.
+    const api = await request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${token}` } });
+    const refused = await api.post(`/api/quay/${encodeURIComponent(generation.generate.projectId)}/task-history-report/refresh`);
+    expect(refused.status(), 'a second trigger must be refused').toBe(409);
+    const refusedBody = (await refused.json()) as { ok?: boolean; reason?: string };
+    expect(refusedBody.reason).toBe('generation-in-flight');
+    await api.dispose();
+    await page.screenshot({ path: path.join(SHOT_DIR, 'generation-refusal.png'), fullPage: true });
+
+    // The panel polls, reloads by itself and shows the new fresh report — no page reload.
+    await expect(surface).toHaveAttribute('data-report-state', 'fresh', { timeout: 30_000 });
+    await expect(button).toHaveText('Regenerate');
+    await expect(button).toBeEnabled();
+    await expect(page.locator('[data-testid="task-history-provenance"]')).toContainText(GENERATED_MODEL);
+    await expect(page.locator('[data-testid="task-history-development"]').first()).toBeVisible();
+    await page.screenshot({ path: path.join(SHOT_DIR, 'generation-fresh.png'), fullPage: true });
+
+    const dirs = runDirectories(workspace);
+    expect(dirs.length, 'exactly the generated run is installed').toBe(1);
+    const runDir = path.join(workspace, '.quay', 'task-history-reports', dirs[0] ?? '');
+    const manifest = JSON.parse(fs.readFileSync(path.join(runDir, 'run.json'), 'utf8')) as {
+      status?: string; provider?: { model?: string };
+    };
+    expect(manifest.status).toBe('succeeded');
+    expect(manifest.provider?.model).toBe(GENERATED_MODEL);
+    for (const file of ['report.json', 'judgments.json', 'run-record.json']) {
+      expect(fs.existsSync(path.join(runDir, file)), `${file} is installed`).toBe(true);
+    }
+    expect(hashTree(path.join(workspace, 'tasks')), 'generation never writes the task store').toBe(tasksBefore);
+  } finally {
+    await close();
+  }
+});
+
+test('a forced provider failure keeps the last successful report and enables Regenerate again', async ({ browser }) => {
+  const workspace = generation.fail.workspace;
+  const { page, close } = await openBoard(browser, generation.fail.projectId);
+  try {
+    const surface = page.locator('[data-testid="cockpit-task-history-report"]');
+    await expect(surface).toHaveAttribute('data-report-state', 'stale');
+    const button = page.locator('[data-testid="task-history-generate"]');
+    await expect(button).toHaveText('Regenerate');
+    await expect(page.locator('[data-testid="task-history-semantic"]')).toContainText('thsr-generate-fail interpretation');
+
+    await button.click();
+    await expect(button).toHaveText('Generating…');
+    await expect(surface).toHaveAttribute('data-generation-state', 'failed', { timeout: 30_000 });
+
+    const failure = page.locator('[data-testid="task-history-failure"]');
+    await expect(failure).toBeVisible();
+    await expect(failure).toContainText('provider-failed');
+    await expect(page.locator('[data-testid="task-history-generation-failure"]')).toContainText('provider-failed');
+    // The preserved successful report is still drawn beside the failure.
+    await expect(page.locator('[data-testid="task-history-semantic"]')).toContainText('thsr-generate-fail interpretation');
+    await expect(button).toBeEnabled();
+    await expect(button).toHaveText('Regenerate');
+    await page.screenshot({ path: path.join(SHOT_DIR, 'generation-failed.png'), fullPage: true });
+
+    const manifests = runDirectories(workspace).map((name) => JSON.parse(
+      fs.readFileSync(path.join(workspace, '.quay', 'task-history-reports', name, 'run.json'), 'utf8'),
+    ) as { status?: string; errorCode?: string });
+    const failed = manifests.find((manifest) => manifest.status === 'failed');
+    expect(failed?.errorCode, 'the failed run manifest names the provider failure').toBe('provider-failed');
   } finally {
     await close();
   }

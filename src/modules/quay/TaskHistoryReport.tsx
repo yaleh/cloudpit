@@ -14,9 +14,10 @@ import { TaskHistoryReportReadingBody } from '@/modules/quay/TaskHistoryReportSe
  * human ruling) is the primary project view, while Quay remains the authority for live status.
  * The two are visually separate groups, not one blended list.
  *
- * READ-ONLY. The only interaction is focusing an evidence task that the board's own rail already
- * declares; an evidence ref that is not focusable is a link to the project board. Nothing here
- * writes a task, a report or a session association.
+ * READ-ONLY TOWARD QUAY. Evidence links only focus a task the board's own rail already declares,
+ * or open the project board; the Refresh button re-reads. The Generate/Regenerate button (THSR-005)
+ * starts a report-generation job, which reads the task store and writes only the report run store
+ * — it never writes a task, a goal or a session association.
  */
 
 function StateBadge({ state }: { state: TaskHistoryReportSummary['state'] }) {
@@ -69,20 +70,23 @@ export default function TaskHistoryReport({
   focusableUris,
   onFocusTask,
 }: TaskHistoryReportProps) {
-  const { status, reading, reason, reload } = useTaskHistoryReport(projectId);
+  const { status, reading, reason, reload, generate, generation } = useTaskHistoryReport(projectId);
   const link = { fleetProjectId, projectId, focusableUris, onFocusTask };
   const summary = reading === null
     ? unavailableTaskHistoryReportSummary(projectId, status === 'error' ? 'error' : status === 'loading' ? 'loading' : 'none', reason)
     : reading.ok
       ? summarizeTaskHistoryReport(reading)
       : { ...unavailableTaskHistoryReportSummary(projectId, reading.state, reading.reason), reason: reading.reason };
+  const hasReport = reading !== null && reading.ok;
+  const running = generation.status === 'running';
 
   return (
     <section
       className="border-b border-border/40 p-3"
       data-testid="cockpit-task-history-report"
       data-report-state={summary.state}
-      data-cockpit-task-history-report={JSON.stringify(summary)}
+      data-generation-state={generation.status}
+      data-cockpit-task-history-report={JSON.stringify({ ...summary, generation })}
     >
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground">Task history report</h3>
@@ -94,13 +98,30 @@ export default function TaskHistoryReport({
         )}
         <button
           type="button"
+          onClick={generate}
+          disabled={running}
+          className="ml-auto rounded border border-border/60 bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
+          data-testid="task-history-generate"
+          data-generation-state={generation.status}
+        >
+          {running ? 'Generating…' : hasReport ? 'Regenerate' : 'Generate report'}
+        </button>
+        <button
+          type="button"
           onClick={reload}
-          className="ml-auto rounded border border-border/60 px-2 py-0.5 text-[11px] text-foreground hover:bg-muted"
+          className="rounded border border-border/60 px-2 py-0.5 text-[11px] text-foreground hover:bg-muted"
           data-testid="task-history-reload"
         >
           Refresh
         </button>
       </div>
+
+      {generation.status === 'failed' && (
+        <p className="mt-2 rounded border border-destructive/40 bg-destructive/5 p-2 text-[11px] text-destructive" data-testid="task-history-generation-failure">
+          Generation failed: <span className="font-mono">{generation.code ?? 'generation-failed'}</span>
+          {generation.message === null ? '' : ` — ${generation.message}`}
+        </p>
+      )}
 
       {reading !== null && reading.ok && reading.failure !== null && (
         <div className="mt-2">

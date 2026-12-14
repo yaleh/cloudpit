@@ -1,0 +1,21 @@
+{
+  "_source": "run.json from the e2e data directory (the forced-provider-failure project), absolute temp paths sanitized to <e2e-data-dir>",
+  "schema": "task-history-report-run-store/v1",
+  "runId": "run-20261214T151950Z-89e606",
+  "projectId": "c20c2f26-a524-4b1e-b228-31d80ea26805",
+  "projectPath": "<e2e-data-dir>/debug-agent-home/thsr-generate-fail",
+  "status": "failed",
+  "startedAt": "2026-12-14T15:19:50.752Z",
+  "finishedAt": "2026-12-14T15:19:50.752Z",
+  "errorCode": "provider-failed",
+  "errorMessage": "task-history-report.mjs exited 1: task-history-report: provider e2e-recorded exited 9: e2e provider forced failure",
+  "error": {
+    "code": "provider-failed",
+    "message": "task-history-report.mjs exited 1: task-history-report: provider e2e-recorded exited 9: e2e provider forced failure"
+  },
+  "_preservedSuccess": {
+    "runId": "run-old-success",
+    "status": "success",
+    "finishedAt": "2026-12-04T15:19:19.028Z"
+  }
+}
