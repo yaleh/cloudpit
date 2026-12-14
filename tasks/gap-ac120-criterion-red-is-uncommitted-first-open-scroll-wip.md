@@ -241,19 +241,24 @@ $ grep -rl 'transcriptSemanticAnchor\|transcriptViewportOperationOwner' tasks go
 ⇒ 该 WIP 没有被任何提交认领，也没有除这三条同型 gap 任务之外的 in-flight 任务认领。
 
 ### AC7 —— 字节纪律（本轮实测）
-
-任务分支相对 develop 的差异只含任务文件：
+任务分支相对 develop 的差异，在 develop 尚未追平本轮 ABI 任务提交时（`18:16Z` 实测）只含任务文件：
 
 ```
 $ git -C /data/home/yale/work/claudecodeui-worktrees/gap-ac120-criterion-red-is-uncommitted-first-open-scroll-wip diff --name-only develop..HEAD
 tasks/gap-ac120-criterion-red-is-uncommitted-first-open-scroll-wip.md
 ```
 
-任务分支唯一的非 merge 提交是 `0640b9c23 docs(tasks): sync gap-ac120 ABI record (AC ticks + verification evidence)`（`1 file changed, 187 insertions(+), 6 deletions(-)`）；`08a4c5a74` 是 `Merge branch 'develop' into task/gap-ac120-…`，它带进的是 develop 侧的 `tasks/custom-claude-model-effort-phase3-tests.md`，不是本条写入。`anti-drift-touches-check`（与 driver fan-in 同一硬闸）读数：
+随后 develop 经 Provider 的 `task_write` 传播路径 ff 进了同一份任务文件提交（`git show develop:tasks/gap-ac120-criterion-red-is-uncommitted-first-open-scroll-wip.md` 与主检出 ABI 文件逐字相同），该 `develop..HEAD` 读数随之变为空——它比较的是两棵树的文件内容，任务文件一旦已被传播进 develop 就恒为空，不是「分支没有任务文件提交」。收窄到分支自有提交的机械读数（`--first-parent` 跳过 merge 进来的 develop 提交）：
 
 ```
-ANTI-DRIFT OK: task gap-ac120-criterion-red-is-uncommitted-first-open-scroll-wip — 1 actual file(s), all within declared Touches (3 glob(s))
+$ git -C <worktree> log --no-merges --first-parent --name-only 5c7c66d5b..HEAD
+7aa426f72 docs(tasks): sync gap-ac120 final ledger-tail record
+tasks/gap-ac120-criterion-red-is-uncommitted-first-open-scroll-wip.md
+0640b9c23 docs(tasks): sync gap-ac120 ABI record (AC ticks + verification evidence)
+tasks/gap-ac120-criterion-red-is-uncommitted-first-open-scroll-wip.md
 ```
+
+⇒ 本分支的每条自有提交都只触达任务文件；其余差异全部来自 `Merge branch 'develop' into task/…`。`anti-drift-touches-check`（与 driver fan-in 同一硬闸）读数：任务文件仍在 develop、`develop..HEAD` 为空时为 `ANTI-DRIFT OK: … — 0 actual file(s), all within declared Touches (3 glob(s))`；未追平时为 `1 actual file(s)`（即任务文件本身，已声明）。两次都 exit 0。
 
 主检出未提交 WIP 的 `git hash-object` **观察序列**（该 WIP 在归属方并发编辑中，哈希在本轮内持续漂移）：
 
@@ -266,21 +271,24 @@ chatSessionController.ts       da236febb24e3362254324c029896d2180b085d1  (18:12Z
 
 同一窗口 `git status --porcelain` 由 24 项变 25 项（新增 ` M src/modules/chat-session/hooks/chatSessionJumpController.ts`），`sha256sum` 由 `5bce0d35…`/`d745ec2c…` 变为 `680f97b7d91ead825b5499973068d0b8f5736d5add44680819463caf16751352`/`79db5eb5ab76dbbea693966ffba1b769da785726a90341bc3379345a2f06cfb7`。
 
-**字面「开始=结束相等」因 WIP 归属方的并发编辑不成立，在此如实登记偏差**；本条可复核的字节纪律是：本会话对 `src/**`、`e2e/**`、`playwright.config.ts` 的写入为零——任务分支唯一的非 merge 提交只含任务文件（见上 `1 file changed`）；判据只在 detached 净 worktree `/data/home/yale/work/claudecodeui-worktrees/gap-ac120-gate-5836322c9` 里跑（跑后 `git status --porcelain` 仍为空）；`tsc` 用 `--noEmit` 且 tsconfig 无 `incremental`/`composite`（只读）。漂移来自该 first-open scroll WIP 的归属方，不是本会话。
+**字面「开始=结束相等」因 WIP 归属方的并发编辑不成立，在此如实登记偏差**；本条可复核的字节纪律是：本会话对 `src/**`、`e2e/**`、`playwright.config.ts` 的写入为零——任务分支所有非 merge 提交只含任务文件（见上逐条清单）；判据只在 detached 净 worktree `/data/home/yale/work/claudecodeui-worktrees/gap-ac120-gate-5836322c9` 里跑（跑后 `git status --porcelain` 仍为空）；`tsc` 用 `--noEmit` 且 tsconfig 无 `incremental`/`composite`（只读）。漂移来自该 first-open scroll WIP 的归属方，不是本会话。
 
 ### AC8 —— 诚实登记（本轮之后台账尾巴）
-
-本轮之后（读取于 `2026-12-14T18:17:09Z`）`.quay/gate-events.jsonl` 中 AC-120 的最后一条事件逐字：
+本轮之后（读取于 `2026-12-14T18:18:49Z`）`.quay/gate-events.jsonl` 中 AC-120 的最后一条事件逐字：
 
 ```
-{"id":"c4a6fbea-e07b-403c-af6b-fd8b5e7f09ee","item_id":"AC-120","pipeline_id":"AC-120","gate":"goal","actor":"goal-cli","verdict":"fail","timestamp":"2026-12-14T18:07:20.511Z","payload":{"reason":"acceptance failed (exit 1) — … [truncated, 4213 chars of stdout omitted] n-chain/trace.zip Usage: npx playwright show-trace ../../../../../home/yale/.cache/quay-e2e-tmp/quay-e2e-sZRx3K/test-results/voice-trim-the-voice-path--607bd-he-same-transcription-chain/trace.zip ──────────────────────────────────────────────────────────────────────────────────────────────── 1 failed e2e/voice-trim.spec.ts:725:3 › the voice path end to end › AC-120 an uploaded audio file travels the same transcription chain","evaluationRoot":"/data/home/yale/work/claudecodeui","treeSha":"3f0bb6e6e74b112f4a539cd962b3d68b3441a6af"}}
+{"id":"5da7377a-948f-4737-910b-afba8fc92af9","item_id":"AC-120","pipeline_id":"AC-120","gate":"goal","actor":"goal-cli","verdict":"pass","timestamp":"2026-12-14T18:17:34.417Z","payload":{"reason":"acceptance passed (exit 0)","evaluationRoot":"/data/home/yale/work/claudecodeui","treeSha":"0191bbec2c46265cdd20b3b9fb3cd543b32890da"}}
 ```
 
-**被提交的 tree 满足 AC-120；台账红来自主检出未提交 transcript semantic anchor WIP。** 本条不是「AC-120 已通过」：台账尾巴仍是 `fail`（`18:07:20.511Z`，tree `3f0bb6e6…`，scratch `quay-e2e-sZRx3K`）；此前 `17:56:33.107Z`（tree `51b97c45…`）与 `17:59:07.707Z`（tree `9e61804c…`）同为 `fail`，三次的失败 `pageError` 都是 `maintainSemanticAnchor` 的 TDZ。净检出的绿只证明 `51b97c45…` 的 tree 本身合格，不替代台账读数。三次事件的 `criterionHash` 均为 `28ffc8cf3d10ac52`（判据本身未被改动）。
+本轮开始时的台账尾巴是三条 `fail`（`AC2` 已逐字抄录前两条；第三条为 `2026-12-14T18:07:20.511Z` goal-cli tree `3f0bb6e6…`），三条的失败 `pageError` 都是 `maintainSemanticAnchor` 的 TDZ，`criterionHash` 全程为 `28ffc8cf3d10ac52`。
+
+**本轮开始时台账红来自主检出的未提交 transcript semantic anchor WIP；被提交的 tree 独立满足 AC-120。** 时间线可以复核：`17:56:33.107Z` / `17:59:07.707Z` / `18:07:20.511Z` 三次 `fail`（tree `51b97c45…` / `9e61804c…` / `3f0bb6e6…`）→ 本轮在净检出上直跑 `18:11:41Z–18:11:59Z` 得 `1 passed`（AC1）→ 执行时 `tsc`（`18:12:16Z`）已不再出现 `(378,46)` 的 `TS2448`/`TS2454`（`maintainSemanticAnchor` 已声明在 `:261`，使用在 `:280/:354/:392/:401/:418`）→ `18:17:34.417Z` 的 goal gate 在主检出工作树上记 `pass`（`treeSha 0191bbec…` 即当时主检出 HEAD `5715d8bac` 的 `^{tree}`；e2e 客户端根按工作树快照，见 AC1 的运行器读数）。
+
+⇒ **台账尾巴现在是 `pass`**，但这不是本条把 AC-120 判成通过：本条没有改判据、没有改 WIP 一个字节；被提交 tree 的绿由 AC1 的净检出直跑独立证明，`pass` 事件是 WIP 归属方移除 TDZ 后主检出工作树上的读数。若该 WIP 之后再次回归，另立修复任务。
 
 #### Remedy（归 WIP 归属方，本条不代改）
 
-1. `src/modules/chat-session/scroll/transcriptScrollController.ts`：`maintainSemanticAnchor` 当前已声明在 `:261`（在 `:280/:354/:392/:401/:418` 的使用之前），保持该形态；清掉接口里 `beginOperation`/`isOperationDataCurrent`/`isOperationViewportCurrent` 的重复声明（`:119–132`）。
+1. `src/modules/chat-session/scroll/transcriptScrollController.ts`：`maintainSemanticAnchor` 声明在 `:261`（位于所有使用之前）的形态即是修复形态，保持它；清掉接口里 `beginOperation`/`isOperationDataCurrent`/`isOperationViewportCurrent` 的重复声明（`:119–132`）。
 2. 修到 `npx tsc --noEmit -p tsconfig.json` 在该 WIP 无 `TS2300`/`TS2345`（以及任何 TDZ 形态），并随 first-open scroll WIP 一起提交。
 3. 若 WIP 落地后 AC-120 出现真实回归，另立修复任务；本条只如实记录落地前后的读数，不代改判据、不改宿主配置。
 
