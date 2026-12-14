@@ -1,7 +1,7 @@
 ---
 id: gap-discussion-lane-final-candidate-mcp-recheck
 title: GOAL-057 最终候选技术复验（操作者执行）：同一 goal SHA 上跑 AC3/4/5 + 真实回复并刷新 handoff
-status: needs-human
+status: done
 labels:
   - gap
 parent: null
