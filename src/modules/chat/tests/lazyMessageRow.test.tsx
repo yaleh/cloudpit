@@ -235,6 +235,75 @@ describe('LazyMessageRow', () => {
     expect(wrapper.style.height).toBe('');
   });
 
+  it('confirms a visible subtree whose real height equals its intrinsic fallback', async () => {
+    vi.stubGlobal('IntersectionObserver', StubIntersectionObserver);
+    vi.stubGlobal('getComputedStyle', () => ({ containIntrinsicSize: '240px' }));
+
+    const { container, queryByTestId } = render(<Harness initiallyNearViewport />);
+    const wrapper = container.querySelector('[data-message-timestamp]') as HTMLElement;
+    const child = queryByTestId('row-content') as HTMLElement;
+    Object.defineProperty(child, 'offsetHeight', { value: 240, configurable: true });
+    Object.defineProperty(child, 'checkVisibility', { value: () => true, configurable: true });
+
+    await waitFor(() => {
+      expect(wrapper.getAttribute('data-row-layout-state')).toBe('mounted-confirmed-layout');
+    });
+    expect(rowMeasurementIsTrusted(wrapper)).toBe(true);
+    expect(wrapper.style.height).toBe('');
+  });
+
+  it('accepts a confirmed real layout that is shorter than the last known height', async () => {
+    vi.stubGlobal('IntersectionObserver', StubIntersectionObserver);
+
+    const { queryByTestId } = render(<Harness initiallyNearViewport />);
+    const observer = StubIntersectionObserver.instances[0];
+    const wrapper = observer.observed[0] as HTMLElement;
+
+    // Establish a tall layout first (the row was expanded), then leave.
+    Object.defineProperty(queryByTestId('row-content') as HTMLElement, 'offsetHeight', { value: 500, configurable: true });
+    Object.defineProperty(wrapper, 'offsetHeight', { value: 500, configurable: true });
+    await waitFor(() => {
+      expect(wrapper.getAttribute('data-row-layout-state')).toBe('mounted-confirmed-layout');
+    });
+    fireIntersection(observer, wrapper, false);
+    expect(wrapper.style.height).toBe('500px');
+
+    // The same row comes back collapsed to a 35px header. A visible subtree's
+    // height is real even when it is shorter; holding 500px would leave a blank
+    // block under the collapsed row.
+    fireIntersection(observer, wrapper, true);
+    const content = queryByTestId('row-content') as HTMLElement;
+    Object.defineProperty(content, 'offsetHeight', { value: 35, configurable: true });
+    Object.defineProperty(wrapper, 'offsetHeight', { value: 35, configurable: true });
+    await waitFor(() => {
+      expect(wrapper.getAttribute('data-row-layout-state')).toBe('mounted-confirmed-layout');
+    });
+    expect(wrapper.style.height).toBe('');
+    expect(rowMeasurementIsTrusted(wrapper)).toBe(true);
+  });
+
+  it('does not record the estimate as a measurement when the row leaves before layout is confirmed', () => {
+    vi.stubGlobal('IntersectionObserver', StubIntersectionObserver);
+
+    const { queryByTestId } = render(
+      <Harness initiallyNearViewport estimatedHeightPerMessage={250} messageCount={1} />,
+    );
+    const observer = StubIntersectionObserver.instances[0];
+    const wrapper = observer.observed[0] as HTMLElement;
+    // The mounted content has no real layout yet (offsetHeight 0), and the
+    // wrapper is still standing in at the 250px estimate.
+    Object.defineProperty(wrapper, 'offsetHeight', { value: 250, configurable: true });
+    expect(queryByTestId('row-content')).not.toBeNull();
+
+    fireIntersection(observer, wrapper, false);
+
+    // The estimate must stay an estimate: recording it as a trusted height is
+    // what made a later, genuinely shorter layout get rejected forever.
+    expect(wrapper.getAttribute('data-row-layout-state')).toBe('unmeasured-estimate');
+    expect(rowMeasurementIsTrusted(wrapper)).toBe(false);
+    expect(wrapper.style.height).toBe('250px');
+  });
+
   it('distinguishes an estimate placeholder from a measured placeholder for the height model', () => {
     vi.stubGlobal('IntersectionObserver', StubIntersectionObserver);
 

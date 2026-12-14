@@ -30,6 +30,7 @@
  * no navigation.
  */
 
+import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 
 import {
@@ -299,6 +300,17 @@ test.describe('activity dock background', () => {
 
     workspace = path.join(fixtureHome, 'activity-dock-background-workspace');
     const workspaceName = path.basename(workspace);
+
+    // The fixture workspace must exist ON DISK before it is armed. `armScenario()` writes only the
+    // transcript under `<fixtureHome>/.claude/projects/<encoded>/`, never the workspace directory, and
+    // `/api/projects` marks a project `dirMissing: true` when its stat fails. Since the temporary
+    // project group landed (`d5c2fae0c`) such rows render only inside a DEFAULT-COLLAPSED group, so
+    // `awaitWorkspaceInSidebar`'s `projectRow(...)` never mounts and every probe burns its whole budget.
+    // Creating the directory keeps the row in the ordinary project list (AC-194).
+    mkdirSync(workspace, { recursive: true });
+    // Mechanical reading of the ordering, printed rather than asserted: this line runs BEFORE
+    // `armScenario()` and the first `page.goto('/')` below and reports what is actually on disk.
+    console.log(`[e2e] fixture workspace exists before arming: ${existsSync(workspace)}`);
 
     const bootstrap = await request.newContext({ baseURL: clientUrl });
     const token = await createAccount(bootstrap);
@@ -789,6 +801,14 @@ test.describe('activity dock controls', () => {
 
     workspace = path.join(fixtureHome, 'activity-dock-controls-workspace');
     const workspaceName = path.basename(workspace);
+
+    // Same mechanism as AC-194 above: the armed workspace directory must exist on disk, or
+    // `/api/projects` answers `dirMissing: true` and the row is folded into the default-collapsed
+    // temporary group, where `awaitWorkspaceInSidebar` can never see it.
+    mkdirSync(workspace, { recursive: true });
+    // Mechanical reading of the ordering, printed rather than asserted: this line runs BEFORE
+    // `armScenario()` and the first `page.goto('/')` below and reports what is actually on disk.
+    console.log(`[e2e] control fixture workspace exists before arming: ${existsSync(workspace)}`);
 
     // The account this file already registered for AC-194; `createAccount` falls
     // through to a sign-in when the registration is already taken.

@@ -18,47 +18,55 @@ import {
   tableColumns,
   type AnyRecord,
   type Paths,
+  type RewriteCut,
+  type RewriteCutPlan,
   type Row,
 } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.formats.js';
 
 /**
- * The preflight gate: version/layout/anchor checks that run BEFORE any byte is
- * changed, plus the conservative metadata scan. An unsupported build or layout,
- * a non-typed anchor, or a prompt retained in protobuf metadata we cannot prove
- * is part of the edited suffix refuses with an explicit error and leaves every
- * related file untouched.
+ * The preflight gate: version/layout/anchor checks that run BEFORE any byte is changed, plus
+ * the conservative metadata scan. Unsupported builds/layouts, a non-typed anchor, or metadata
+ * we cannot prove belongs to the edited suffix refuse and leave every related file untouched.
  */
 
-export type Gate = { fullRows: Row[]; compactRows: Row[]; anchor: Row; compactAnchor: Row; typed: string };
+export type Gate = { fullRows: Row[]; compactRows: Row[]; anchor: Row; compactAnchor: Row; typed: string; plan: RewriteCutPlan };
 
 /**
- * The validated audit of one editable conversation's generation metadata.
+ * The cut plan shared by edit-and-resend and fork.
  *
- * `prune` are `gen_metadata.idx` values proven to belong to the edited suffix
- * (they reference a step at/after the anchor, or they are the checkpoint that
- * retains the typed prompt). `retained` are the proven pre-anchor records.
+ * `replace-user-step` cuts AT the anchor row and writes a replacement there; `keep-through-turn`
+ * cuts before the next turn's first USER_INPUT (or EOF), so the anchor's whole turn stays verbatim
+ * and there is no replacement row.
  */
+export function planRewriteCut(
+  fullRows: Row[], compactRows: Row[], anchor: Row, compactAnchor: Row,
+  cut: RewriteCut, replacement: string | null, fullLength: number, compactLength: number,
+): RewriteCutPlan {
+  const boundary = (rows: Row[], from: Row, length: number): number => {
+    if (cut === 'replace-user-step') return from.start;
+    const next = rows.find((row) => row.start > from.start && row.row.type === USER_INPUT && stepIndex(row.row) > stepIndex(from.row));
+    return next ? next.start : length;
+  };
+  const fullCutByte = boundary(fullRows, anchor, fullLength);
+  const compactCutByte = boundary(compactRows, compactAnchor, compactLength);
+  const retained = fullRows.filter((row) => row.start < fullCutByte);
+  const removed = fullRows.filter((row) => row.start >= fullCutByte);
+  const finite = (row: Row): boolean => Number.isFinite(stepIndex(row.row));
+  const retainedStepIndex = retained.filter(finite).reduce((max, row) => Math.max(max, stepIndex(row.row)), -1);
+  const tailStepIndex = removed.filter(finite).reduce((min, row) => Math.min(min, stepIndex(row.row)), retainedStepIndex + 1);
+  return { cut, anchorStepIndex: stepIndex(anchor.row), tailStepIndex, retainedStepIndex, fullCutByte, compactCutByte, retainedRows: retained.length, replacement };
+}
+
+/** `prune` = gen_metadata records proven to belong to the edited suffix; `retained` = proven prefix. */
 export type CheckpointPrunePlan = { prune: number[]; retained: number[] };
 
-/**
- * agy 1.5.30's response-id token.
- *
- * Measured on the operator's real checkpoints: every `gen_metadata` row is a
- * protobuf message whose string leaves carry one or more `resp_<hex>` ids, and
- * exactly one persisted `steps` payload carries the same id. That shared id is
- * the ONLY proven generation-to-step link; `gen_metadata.idx` is a generation
- * ordinal, NOT a transcript step (a row at idx 115 covers steps 280..298).
- */
+/** agy 1.5.30's response-id token. Each `gen_metadata` row's protobuf leaves carry `resp_<hex>`
+ * ids; exactly one `steps` payload carries the same id, the ONLY proven generation→step link
+ * (`gen_metadata.idx` is a generation ordinal, not a transcript step). */
 const AGY_RESPONSE_ID_PATTERN = /resp_[0-9a-z]{8,}/g;
 
-/**
- * Every ASCII string leaf of a protobuf message, in field order.
- *
- * The checkpoint records are opaque to the app, so this decoder never trusts a
- * byte offset: it walks the measured protobuf envelope and returns only string
- * leaves. A length-delimited payload that is not itself a message is returned
- * as one leaf (the measured shape embeds plain strings that way).
- */
+/** Every ASCII string leaf of a protobuf message, in field order. The checkpoint records are
+ * opaque, so this trusts no byte offset: it walks the measured envelope and returns string leaves. */
 function protobufStringLeaves(buffer: Buffer): string[] {
   const fields = parsePb(buffer);
   if (!fields) return [buffer.toString('latin1')];
@@ -72,7 +80,7 @@ function protobufStringLeaves(buffer: Buffer): string[] {
 }
 
 /** The distinct response ids a generation-metadata record carries (schema-aware). */
-function responseIds(buffer: Buffer): string[] {
+export function responseIds(buffer: Buffer): string[] {
   const ids = new Set<string>();
   for (const leaf of protobufStringLeaves(buffer)) {
     for (const match of leaf.matchAll(AGY_RESPONSE_ID_PATTERN)) ids.add(match[0]);
@@ -86,7 +94,9 @@ function uniqueUserRow(rows: Row[], anchorIndex: number, label: string): Row {
   return matches[0];
 }
 
-export function gateLayout(paths: Paths, anchorIndex: number, expected?: string): Gate {
+export function gateLayout(
+  paths: Paths, anchorIndex: number, expected?: string, cut: RewriteCut = 'replace-user-step', replacement: string | null = null,
+): Gate {
   const summaries = new Database(paths.summariesDb, { readonly: true, fileMustExist: true });
   try {
     const schema = summaries.prepare('select version from search_schema_version').all() as Array<{ version: number }>;
@@ -109,15 +119,23 @@ export function gateLayout(paths: Paths, anchorIndex: number, expected?: string)
   if (!anchorRow || anchorRow.step_type !== USER_STEP_TYPE) fail('AGY_HISTORY_EDIT_ANCHOR', 'the anchor is not a typed USER_INPUT step.');
   if (anchorRow.has_subtrajectory) fail('AGY_HISTORY_EDIT_CHECKPOINT_RETAINED', 'the target step carries a checkpoint subtrajectory; refusing to guess a protobuf mutation.', 422);
 
-  const fullRows = splitRows(fs.readFileSync(paths.full));
-  const compactRows = splitRows(fs.readFileSync(paths.compact));
+  const fullBuffer = fs.readFileSync(paths.full);
+  const compactBuffer = fs.readFileSync(paths.compact);
+  const fullRows = splitRows(fullBuffer);
+  const compactRows = splitRows(compactBuffer);
   const anchor = uniqueUserRow(fullRows, anchorIndex, 'transcript_full');
   const compactAnchor = uniqueUserRow(compactRows, anchorIndex, 'transcript');
-  if (fullRows.some((row) => row.start < anchor.start && stepIndex(row.row) > anchorIndex)) fail('AGY_HISTORY_EDIT_UNSUPPORTED_LAYOUT', 'a retained row sits after the anchor index.');
-  if (fullRows.some((row) => row.start > anchor.start && stepIndex(row.row) < anchorIndex)) fail('AGY_HISTORY_EDIT_UNSUPPORTED_LAYOUT', 'the transcript is not truncatable at a prefix boundary.');
+  const plan = planRewriteCut(fullRows, compactRows, anchor, compactAnchor, cut, replacement, fullBuffer.length, compactBuffer.length);
+  if (cut === 'replace-user-step') {
+    if (fullRows.some((row) => row.start < anchor.start && stepIndex(row.row) > anchorIndex)) fail('AGY_HISTORY_EDIT_UNSUPPORTED_LAYOUT', 'a retained row sits after the anchor index.');
+    if (fullRows.some((row) => row.start > anchor.start && stepIndex(row.row) < anchorIndex)) fail('AGY_HISTORY_EDIT_UNSUPPORTED_LAYOUT', 'the transcript is not truncatable at a prefix boundary.');
+  } else {
+    if (fullRows.some((row) => row.start < plan.fullCutByte && Number.isFinite(stepIndex(row.row)) && stepIndex(row.row) >= plan.tailStepIndex)) fail('AGY_HISTORY_EDIT_UNSUPPORTED_LAYOUT', 'a retained row sits at/after the cut boundary.');
+    if (fullRows.some((row) => row.start >= plan.fullCutByte && Number.isFinite(stepIndex(row.row)) && stepIndex(row.row) < plan.tailStepIndex)) fail('AGY_HISTORY_EDIT_UNSUPPORTED_LAYOUT', 'the turn boundary is not truncatable at a prefix boundary.');
+  }
   const typed = extractAgyUserRequest(String(anchor.row.content ?? ''));
   if (expected !== undefined && typed !== expected) fail('AGY_HISTORY_EDIT_ANCHOR', 'the anchor text no longer matches the expected prompt.');
-  return { fullRows, compactRows, anchor, compactAnchor, typed };
+  return { fullRows, compactRows, anchor, compactAnchor, typed, plan };
 }
 
 /**
@@ -151,19 +169,13 @@ function assertOtherMetadataClear(conversation: Database.Database, needle: Buffe
   }
 }
 
-/**
- * Plans the schema-aware suffix checkpoint prune, or refuses before any write.
- *
- * The measured 1.5.30 relationship: each `gen_metadata` row is a generation
- * record whose protobuf string leaves carry `resp_<id>` tokens; the same token
- * lives in exactly one `steps` row. A row belongs to the edited suffix when a
- * referenced step is at/after the anchor. A row that retains the typed prompt is
- * necessarily a target/suffix record too (the text did not exist before the
- * anchor was typed) and is pruned as the pending-generation checkpoint. A row
- * that retains the prompt but cannot be decoded/mapped refuses: the writer never
- * infers ownership from `gen_metadata.idx` and never rewrites the opaque bytes.
- */
-export function planCheckpointPrune(paths: Paths, typed: string, anchorIndex: number): CheckpointPrunePlan {
+/** Plans the schema-aware checkpoint prune, or refuses before any write. A record belongs to the
+ * removed suffix when it references a step at/after `boundary`; ambiguity always refuses (never guess). */
+export function planCheckpointPrune(
+  paths: Paths, typed: string, anchorIndex: number, options: { cut?: RewriteCut; boundaryStepIndex?: number } = {},
+): CheckpointPrunePlan {
+  const cut = options.cut ?? 'replace-user-step';
+  const boundary = options.boundaryStepIndex ?? anchorIndex;
   if (Buffer.byteLength(typed) === 0) return { prune: [], retained: [] };
   const needle = Buffer.from(typed);
   const summaries = new Database(paths.summariesDb, { readonly: true, fileMustExist: true });
@@ -182,6 +194,8 @@ export function planCheckpointPrune(paths: Paths, typed: string, anchorIndex: nu
       if (!isBuffer(row.data)) fail('AGY_HISTORY_EDIT_CHECKPOINT_UNSUPPORTED', `generation metadata row ${idx} is not a blob.`, 422);
       const ids = responseIds(row.data);
       const retains = row.data.includes(needle);
+      // A record retaining the typed prompt is a suffix record only when the cut replaces it.
+      const suffixProse = retains && cut === 'replace-user-step';
       const mapped: number[] = [];
       let unresolved = false;
       for (const id of ids) {
@@ -190,14 +204,14 @@ export function planCheckpointPrune(paths: Paths, typed: string, anchorIndex: nu
         if (step === null) { unresolved = true; continue; }
         mapped.push(step);
       }
-      if (retains && (ids.length === 0 || unresolved)) {
+      if (suffixProse && (ids.length === 0 || unresolved)) {
         fail('AGY_HISTORY_EDIT_CHECKPOINT_RETAINED', `the edited prompt is retained in generation metadata row ${idx}, which cannot be proven to be part of the edited suffix; refusing a guessed mutation.`, 422);
       }
       if (!retains && unresolved) {
         fail('AGY_HISTORY_EDIT_CHECKPOINT_UNSUPPORTED', `generation metadata row ${idx} references a response id with no unique persisted step; refusing an ambiguous prune.`, 422);
       }
       const maxStep = mapped.length ? Math.max(...mapped) : null;
-      if (retains || (maxStep !== null && maxStep >= anchorIndex)) prune.push(idx);
+      if (suffixProse || (maxStep !== null && maxStep >= boundary)) prune.push(idx);
       else retained.push(idx);
     }
     return { prune, retained };

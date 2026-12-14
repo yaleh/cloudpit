@@ -48,7 +48,7 @@ import {
   createChatSessionWindow,
   INITIAL_DRAWN_MESSAGES,
 } from '@/modules/chat-session/hooks/chatSessionWindowController';
-import { createChatSessionScroll } from '@/modules/chat-session/hooks/chatSessionScrollController';
+import { createChatSessionScroll, createAttachedLatestFill } from '@/modules/chat-session/hooks/chatSessionScrollController';
 import { createChatSessionLifecycle } from '@/modules/chat-session/hooks/chatSessionLifecycleController';
 import { createChatSessionJump } from '@/modules/chat-session/hooks/chatSessionJumpController';
 
@@ -98,6 +98,7 @@ function chatSessionBody(
   } = inputs;
   const [currentSessionId, setCurrentSessionId] = hooks.useState<string | null>(selectedSession?.id || null);
   const [isLoadingSessionMessages, setIsLoadingSessionMessages] = hooks.useState(false);
+  const [isFirstOpenFillActive, setFirstOpenFillActive] = hooks.useState(false);
   const [isLoadingMoreMessages, setIsLoadingMoreMessages] = hooks.useState(false);
   const [hasMoreMessages, setHasMoreMessages] = hooks.useState(false);
   const [totalMessages, setTotalMessages] = hooks.useState(0);
@@ -321,6 +322,7 @@ function chatSessionBody(
     isActive,
     transcript: chatMessages,
     isLoadingSessionMessages,
+    isFirstOpenFillActive,
     isPageLoadInFlight,
     hasOlderPage: hasMoreMessages && !allMessagesLoadedRef.current,
     paginationBusy: isLoadingMoreMessages,
@@ -512,6 +514,7 @@ function chatSessionBody(
     inFlightFirstPageKeyRef,
     allMessagesLoadedRef,
     loadAllFinishedTimerRef: windowController.loadAllFinishedTimerRef,
+    fillAttachedLatestWindow: createAttachedLatestFill({ sessionStore, activeSessionIdRef, scrollContainerRef, isActiveRef, isViewportClaimed: () => isReaderDetached() || isJumpActive(), isPageLoadInFlight: () => isLoadingMoreRef.current, setFirstOpenFillActive, setHasMoreMessages, setTotalMessages, messagesOffsetRef, setDrawnMessageCount: windowController.setDrawnMessageCount, pinToBottom: placeAtBottom }),
     setCurrentSessionId,
     setIsLoadingSessionMessages,
     setHasMoreMessages,

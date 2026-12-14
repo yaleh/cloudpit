@@ -6,19 +6,17 @@ fighting the user. Paging and row mounting are covered in
 
 ## In one paragraph
 
-The transcript is one scrolling `div`, and five separate pieces of code write its
-`scrollTop`. There is no scroll controller and no state machine: the writers are
-coordinated by a handful of refs that each one checks before acting. The shared truth is
-`isUserScrolledUp` — `false` means "the user is parked at the bottom, keep them there",
-`true` means "the user is reading, do not move them" — and it is recomputed only from
-`scroll`, `wheel` and `touchmove`, never from a height change. Every deferred automatic
-scroll re-reads that intent through `isUserScrolledUpRef` at the moment it fires, because
-the value it was armed with may be seconds stale. Everything else — the settle after
-opening a session, the position restore after older history is prepended, the jump to a
-search hit — stakes a temporary claim in a ref that tells the other writers to stand down
-until it is finished. The test file says it plainly: *"The transcript's scroll position is
-written from five places coordinated by refs and timers rather than by one owner"*
-(`src/modules/chat/tests/transcriptScrollOwnership.test.tsx`).
+The transcript has one scrolling `div` and one low-level JavaScript writer, `writeScrollTop`,
+in `src/modules/chat-session/scroll/transcriptScrollController.ts`. Higher-level policies
+(initial settle, append/geometry follow, prepend restore, search jump and first-open bounded
+fill) arbitrate through synchronous ownership refs before asking that writer to move the pane.
+`isUserScrolledUp` records reader intent from pane input and scroll events; a first-open fill
+holds a separate claim while it measures the short tail and fetches bounded older pages. Lazy
+rows own their own measurement provenance, while the browser's default scroll anchoring stays
+enabled to preserve the visible tail as skipped row geometry resolves. The tests pin both the
+JavaScript ownership rules and the row-measurement boundary in
+`src/modules/chat/tests/transcriptScrollOwnership.test.tsx` and
+`src/modules/chat/tests/lazyMessageRow.test.tsx`.
 
 ## Mental model
 
@@ -27,9 +25,10 @@ written from five places coordinated by refs and timers rather than by one owner
    scrollers (bash output, file lists, question panels) — those never move the transcript,
    and their native `scroll` events do not bubble, so they never reach `handleScroll`.
 2. **The pane component holds no scroll state.** It takes `scrollContainerRef`, `onWheel`
-   and `onTouchMove` as props. Every write to `scrollTop`, every threshold and every claim
-   ref lives in `src/modules/chat/hooks/useChatSessionState.ts`. If you are reading
-   `ChatMessagesPane.tsx` looking for scroll logic, you are in the wrong file.
+   and `onTouchMove` as props. The writer and ownership arbitration live in
+   `src/modules/chat-session/scroll/transcriptScrollController.ts`; page/fill policy lives in
+   `src/modules/chat-session/hooks/chatSessionShortWindowFill.ts` and the surrounding session
+   controllers.
 3. **`isUserScrolledUp` is the only shared decision, and it has exactly three readers.**
    The append-follow effect, the tab-reactivation branch of the `useLayoutEffect`, and the
    jump-to-bottom button in `ChatInterface.tsx`. Predict from it: if the flag is `true`,
@@ -82,7 +81,9 @@ written from five places coordinated by refs and timers rather than by one owner
 
 | File | Role |
 | --- | --- |
-| `src/modules/chat/hooks/useChatSessionState.ts` | Owns the scroll position. All five writers, `isNearBottom`, `handleScroll`, every claim ref, the search jump, and the `ResizeObserver` that follows a resize of either the content column or the pane. |
+| `src/modules/chat-session/scroll/transcriptScrollController.ts` | Owns viewport intent, claim refs, geometry follow, restore/jump placement and the shared `writeScrollTop` writer. |
+| `src/modules/chat-session/hooks/chatSessionShortWindowFill.ts` | Performs bounded detached-window newer fill and attached-latest first-open older fill under the scroll controller's ownership policy. |
+| `src/modules/chat-session/hooks/chatSessionLifecycleController.ts` | Starts first-open fill after the first page and before releasing initial loading ownership. |
 | `src/modules/chat/transcript/ChatMessagesPane.tsx` | Renders the one scrolling element, binds the ref and the wheel/touch handlers it is handed, mounts the newest `INITIAL_MOUNTED_TAIL_ROWS` rows eagerly. |
 | `src/modules/chat/ChatInterface.tsx` | Wires the hook to the pane, passes `handleScroll` as `onWheel`/`onTouchMove`, renders the jump-to-bottom button. |
 | `src/modules/chat/hooks/useChatComposerState.ts` | `handleSubmit` clears `isUserScrolledUp` and scrolls to the bottom at +100 ms. |
@@ -102,21 +103,18 @@ written from five places coordinated by refs and timers rather than by one owner
 
 ```mermaid
 flowchart TD
-  U["User wheel, touch or drag"] --> PANE["div.chat-messages-pane"]
-  W1["scrollToBottom"] --> PANE
-  W2["Prepend restore in useLayoutEffect"] --> PANE
-  W3["Tab reactivation restore"] --> PANE
-  W4["Initial settle rAF loop"] --> PANE
-  W5["Search jump scrollIntoView"] --> PANE
-  PANE -->|"scroll, wheel, touchmove"| HS["handleScroll"]
-  HS --> FLAG["isUserScrolledUp and isUserScrolledUpRef"]
-  FLAG --> W1
-  FLAG --> W3
+  U["User input"] --> PANE["div.chat-messages-pane"]
+  POLICY["follow / settle / restore / jump / first-open fill"] --> CLAIM["ownership refs"]
+  CLAIM --> WRITER["writeScrollTop"]
+  WRITER --> PANE
+  PANE -->|"scroll, wheel, touchmove"| INTENT["reader intent and pagination"]
+  INTENT --> CLAIM
+  ROW["LazyMessageRow geometry"] -->|"native anchoring remains enabled"| PANE
 ```
 
-All five are in `useChatSessionState.ts`. A repo-wide grep for `scrollTop =`, `scrollTop +=`,
-`scrollIntoView` and `scrollTo(` finds no other transcript writer — the remaining hits are
-the composer's textarea highlight overlay, the command menu and the workspace tab strip.
+Every JavaScript placement funnels through `writeScrollTop` in
+`transcriptScrollController.ts`; row geometry does not write the viewport. Browser-native
+scroll anchoring remains enabled for layout changes the policy does not explicitly place.
 
 ## The single scroll container
 
@@ -358,7 +356,7 @@ also beats the tab-reactivation restore in the same commit.
 
 | Trigger | Mechanism | Claim ref |
 | --- | --- | --- |
-| Opening a session | rAF settle loop | `pendingInitialScrollRef` |
+| Fresh attached tail shorter than the pane | bounded older-page fill owns initial placement; otherwise settle/follow | first-open fill claim |
 | Returning to the Chat tab | `useLayoutEffect` reactivation branch | — |
 | Older page prepended | `useLayoutEffect` restore branch | `pendingScrollRestoreRef` |
 | Sidebar search hit | `scrollIntoView` retry chain | `searchScrollActiveRef` |
@@ -366,22 +364,20 @@ also beats the tab-reactivation restore in the same commit.
 
 ### Opening a session
 
-A single `scrollToBottom()` at +200 ms used to be enough. It is not: markdown blocks, code
-highlighting and images finish rendering after that window, `scrollHeight` grows, and
-nothing re-anchors — the tab opens visually "scrolled way up" with the newest assistant
-message off screen. The current effect runs a `requestAnimationFrame` loop that sets
-`scrollTop = scrollHeight` **every frame**, counting frames and consecutive stable heights;
-it stops at **3 consecutive stable frames or 60 frames (~1 s)**, whichever comes first, and
-then clears `pendingInitialScrollRef`. The loop is cancelled by the effect's own cleanup
-calling `cancelAnimationFrame`; the session-change effect *re-arms*
-`pendingInitialScrollRef` to `true` rather than clearing it.
+The initial settle does not repeatedly write a clamped bottom while the pane has no scroll
+range. When a fresh attached tail page is shorter than the pane and older history exists,
+`chatSessionShortWindowFill.ts` takes a first-open placement claim before loading state is
+released. During that bounded read, append/geometry follow and the initial settle stand down;
+each page decision waits for stable pane/content geometry, and one bottom placement follows a
+committed prepend. A jump, restore, user viewport input, session switch, end of history, or the
+page cap ends this owner. If the first screen already overflows, the owner places it at the
+latest tail once and leaves older paging to gestures. If history has reached its real beginning,
+ordinary initial settle/follow policy applies. Search jumps retain priority over first-open
+placement.
 
-It is helped by `INITIAL_MOUNTED_TAIL_ROWS = 30` in `ChatMessagesPane.tsx`: the newest 30
-rows mount with real content on the first commit, so the loop measures real heights at the
-bottom rather than placeholder estimates.
-
-The loop declines entirely if `searchScrollActiveRef` is set — a session opened from a
-search hit is not supposed to land at the bottom.
+`INITIAL_MOUNTED_TAIL_ROWS = 30` in `ChatMessagesPane.tsx` still mounts the newest grouped rows
+eagerly. Rows separately confirm their layout before publishing a trusted measurement; the
+browser's native scroll anchoring remains enabled as `content-visibility` resolves geometry.
 
 ### Switching sessions
 

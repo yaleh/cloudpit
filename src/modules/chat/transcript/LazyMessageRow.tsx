@@ -3,6 +3,14 @@ import type { ReactNode } from 'react';
 
 import type { ChatMessage } from '@/shared/types';
 import type { LazyRowObserver } from '@/modules/chat-transcript';
+import {
+  PENDING_LAYOUT_MAX_FRAMES,
+  atSkippedIntrinsicFallback,
+  cancelScheduledFrame,
+  intrinsicFallbacksPx,
+  scheduleFrame,
+  subtreeLayoutIsReady,
+} from '@/modules/chat/transcript/lazyRowIntrinsicGeometry';
 
 /**
  * Mounts a transcript row's real content only while it is near the viewport,
@@ -34,41 +42,6 @@ export const ROW_MEASURED_ATTRIBUTE = 'data-row-measured';
 /** True when a row's published height is a real measurement, not an estimate or CSS fallback. */
 export function rowMeasurementIsTrusted(row: Element): boolean {
   return row.getAttribute(ROW_MEASURED_ATTRIBUTE) === 'true';
-}
-
-/** Frame budget before a pending row stops polling; a later resize re-arms it. */
-const PENDING_LAYOUT_MAX_FRAMES = 240;
-
-type VisibilityCheck = (options?: { contentVisibilityAuto?: boolean }) => boolean;
-
-/** Chromium's own report of whether a `content-visibility` subtree is still skipped. */
-function subtreeLayoutIsReady(child: HTMLElement): boolean {
-  const check = (child as HTMLElement & { checkVisibility?: VisibilityCheck }).checkVisibility;
-  if (typeof check !== 'function') return true;
-  try {
-    return check.call(child, { contentVisibilityAuto: true }) !== false;
-  } catch {
-    return true;
-  }
-}
-
-/** `requestAnimationFrame`, with a timer fallback for environments that lack it. */
-function scheduleFrame(callback: () => void): number {
-  if (typeof requestAnimationFrame === 'function') return requestAnimationFrame(callback);
-  return setTimeout(callback, 16) as unknown as number;
-}
-
-function cancelScheduledFrame(handle: number): void {
-  if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(handle);
-  else clearTimeout(handle);
-}
-
-/** The declared `contain-intrinsic-size` fallback in px, or `null` when none is declared. */
-function intrinsicFallbackPx(child: HTMLElement): number | null {
-  const computed = getComputedStyle(child).containIntrinsicSize;
-  if (!computed || computed === 'none') return null;
-  const match = /(\d+(?:\.\d+)?)px/.exec(computed);
-  return match ? Number(match[1]) : null;
 }
 
 type LazyMessageRowProps = {
@@ -118,17 +91,20 @@ export default function LazyMessageRow({
       return;
     }
 
-    // Capture while the content is still in the DOM; a never-mounted row's
-    // element is already the placeholder, which must not become a height.
+    // Capture while the content is still in the DOM. A confirmed layout is
+    // always real; an unconfirmed one is real only when its height differs from
+    // the estimate the wrapper is standing in at — otherwise it is that estimate
+    // being recorded as a measurement, and the taller bogus height would veto
+    // the real, shorter layout on re-entry.
     const element = elementRef.current;
-    const knownHeight = measuredHeightRef.current;
     if (element && element.firstElementChild) {
       const height = element.offsetHeight;
-      // Never let a skipped-intrinsic box replace the last trusted height.
-      if (height > 0 && (knownHeight === null || height >= knownHeight - 1)) {
+      const placeholder = placeholderHeightRef.current ?? ESTIMATED_ROW_HEIGHT_PX;
+      const realLayout = layoutConfirmedRef.current || Math.abs(height - placeholder) > 1;
+      if (height > 0 && realLayout) {
         measuredHeightRef.current = height;
         setMeasuredHeight(height);
-        setCapturedHeightIsConfirmed(layoutConfirmedRef.current);
+        setCapturedHeightIsConfirmed(true);
       }
     }
     layoutConfirmedRef.current = false;
@@ -178,14 +154,18 @@ export default function LazyMessageRow({
       const childHeight = child.offsetHeight;
       // The child, not the held wrapper, is read. A never-measured row has no
       // trusted height, so a box exactly at its own declared fallback is skipped.
-      const fallback = intrinsicFallbackPx(child);
-      const atSkippedFallback = fallback !== null
-        && Math.abs(childHeight - fallback) <= 1
-        && (known === null || Math.abs(known - fallback) > 1);
-      const ready = subtreeLayoutIsReady(child)
-        && childHeight > 0
+      // The fallback can belong to a descendant (a work segment's header), so the
+      // whole subtree is consulted.
+      const layoutReady = subtreeLayoutIsReady(child);
+      const atSkippedFallback = !layoutReady
+        && atSkippedIntrinsicFallback(intrinsicFallbacksPx(child), childHeight, known);
+      // A visible subtree's height is real even when it is shorter than the
+      // last known one: a collapsed work segment is genuinely one compact
+      // header, and holding its former expanded height leaves a blank block.
+      // The known-height floor only guards a subtree whose visibility is unknown.
+      const ready = childHeight > 0
         && !atSkippedFallback
-        && (known === null || childHeight >= known - 1);
+        && (layoutReady || known === null || childHeight >= known - 1);
       if (ready) {
         confirm(childHeight);
         return;

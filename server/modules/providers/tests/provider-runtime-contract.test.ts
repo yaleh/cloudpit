@@ -158,16 +158,6 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * provider file; the only-shrinks rule still binds going forward. Measured after
  * the pre-exit `git merge develop`, so the reading is the merged corpus.
  *
- * RECORDED CHANGE (2026-12-14, gap-discussion-lane-fork-row-after-send):
- * re-pinned 101,080 → 101,185. The task added the send-after-fork regression
- * arms to `session-synchronizer-exclusions.test.ts` (+105 net): a real send
- * writes the fork transcript before the scanner runs, and the ordinary session
- * list must still omit the provider fork id while the discussion app id stays
- * resolvable; the negative control removes the suppression injection. Those are
- * new behaviour asserts for this lane, not a copied provider file. Measured
- * AFTER the pre-exit `git merge develop` on this tree, so the reading is the
- * merged corpus, not a stale one. The only-shrinks rule still binds.
- *
  * RECORDED CHANGE (2026-12-14, gap-agy-checkpoint-metadata-rewind):
  * re-pinned 101,080 → 101,194 after the merge with the bulk-session change
  * measured both corpora together. The task makes agy's retained `gen_metadata`
@@ -182,13 +172,74 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * still binds going forward. Measured after the pre-exit `git merge develop`,
  * so the reading is the merged corpus, not a stale one.
  *
- * RECORDED CHANGE (2026-12-14, merge union of the two entries above):
- * re-pinned 101,194 → 101,299. The discussion-lane (+105) and agy-checkpoint
- * (+114) changes are independent new behaviour asserts, and both branches met
- * in this task's worktree, so the merged corpus is 101,080 + 105 + 114 = 101,299.
- * Measured on the resolved merge tree, so the reading is the merged corpus.
+ * RECORDED CHANGE (2026-12-14, gap-agy-private-store-rewrite-core): re-pinned
+ * 101,194 → 101,413. The extraction added one real criterion file,
+ * `agy-private-store-rewrite-core.test.ts`: byte-for-byte equality of
+ * `rewriteConversation(replace-user-step/in-place)` and `applyEdit` across both
+ * transcripts, both chunk streams, SQLite steps/parent_references/gen_metadata,
+ * summary/FTS and the journal; the `keep-through-turn` cut before the next
+ * turn's first USER_INPUT with the anchor turn retained and no replacement; the
+ * `replace-user-step` cut at the anchor; and the branch arm writing nothing.
+ * These are new real-behaviour asserts for this provider's shared write path,
+ * not copies of another provider file; the only-shrinks rule still binds.
+ * Measured in this worktree before the pre-exit `git merge develop`.
+ *
+ * RECORDED CHANGE (2026-12-14, gap-agy-private-store-fork): re-pinned
+ * 101,413 → 101,644 (measured AFTER the pre-exit `git merge develop`). The
+ * branch-fork materializer added one real criterion file,
+ * `agy-private-store-fork.test.ts`, plus generation/child-reference seams in
+ * `agy-session-history-edit.fixtures.ts`: a `session/new`-allocated target id, a
+ * consistent copy of the whole private store, the anchor turn (answer and tool
+ * result) retained while the next turn and tail vanish from both logs, both chunk
+ * streams, steps/parent_references/gen_metadata and summary/FTS; the source's
+ * file and logical fingerprints unchanged; a prefix-only reload; and a second
+ * fork of the target. These are new real-behaviour asserts for this provider's
+ * write path, not copies of another provider file; the only-shrinks rule binds.
+ *
+ * RECORDED CHANGE (2026-12-14, gap-agy-fork-provider): re-pinned
+ * 101,644 → 102,276. The user-facing branch facet added the new real criterion
+ * `agy-fork-provider.test.ts` (per-turn fork anchors, running/unfinished-tool
+ * withholding, the assistant-step→typed-prompt mapping, a private-store copy
+ * that sends zero ACP `session/fork` frames, the inherited app row with
+ * model/effort/permission/lifecycle/service_profile, the untouched source
+ * store/profile/transcript, the capability-gate negative control, and every
+ * refusal leaving no app row) plus the anchor extension in
+ * `agy-read-facets.test.ts` and the agy `fork` facet in this contract's own
+ * fixture table. These are new real-behaviour asserts for this provider, not
+ * copies of another provider file; the only-shrinks rule still binds.
+ * RECORDED CHANGE (2026-12-14, gap-agy-fork-real-acceptance): re-pinned
+ * 102,276 → 103,169. The AC-507 real acceptance added the new real-app
+ * criterion `agy-fork-real-app-acceptance.test.ts`: an isolated app boots the
+ * real agy 1.5.30 gateway profile, runs two turns, forks the first answer
+ * through the shipped control, asserts the branch replays only that turn and
+ * answers a follow-up from it, reloads/searches/reads token usage, forks the
+ * branch again, verifies the source store is byte-identical and the product
+ * emits no ACP `session/fork` frame. The branch materializer's generation
+ * prune and target-identity restore are covered there and in the existing
+ * `agy-private-store-fork.test.ts`. These are new real-behaviour asserts for
+ * this provider's fork path, not copies of another provider file; the
+ * only-shrinks rule still binds.
+ * RECORDED CHANGE (2026-12-14, gap-ac507-acceptance-build-freshness-rebuild-stale-dist):
+ * re-pinned 103,169 → 103,302. The AC-507 acceptance gained a gate-free
+ * `(build)` arm covering the dist freshness decision table (reuse only when
+ * both build-info fingerprints name HEAD; rebuild on a stale/missing/corrupt
+ * fingerprint, a missing artifact, or an empty HEAD) and the real arm's
+ * HEAD-aware evidence-write split. No provider behaviour is copied; the added
+ * lines are the freshness meter's own acceptance.
+ * RECORDED CHANGE (2026-12-14, gap-agy-edit-replacement-containment):
+ * re-pinned 103,302 → 103,391. `agy-session-history-edit.test.ts` gained the
+ * containment/equality transaction arms and the `rewriteProtobufText` unit
+ * cases (append / prepend / middle / equality / non-leaf refusal / inert empty
+ * or identical edit). These assert this provider's own edit store behaviour;
+ * no shared helper behaviour is duplicated.
+ * RECORDED CHANGE (2026-12-15, union of the two branch corpora at the goal merge):
+ * re-pinned 103,391 → 103,702, measured on the merged tree. `goal/GOAL-057` had
+ * pinned 101,299 (101,194 + the discussion-lane +105) and `develop` had reached
+ * 103,391 on its own agy-edit/fork criteria; the merged corpus is the union of
+ * both, and neither pin covered it. The reading is the merged corpus itself, so
+ * no provider behaviour is copied and the only-shrinks rule binds from here.
  */
-const PROVIDER_TEST_LOC_BUDGET = 101_299;
+const PROVIDER_TEST_LOC_BUDGET = 103_702;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
@@ -208,10 +259,14 @@ const agyFixture: ProviderRuntimeContractFixture = {
       ['sessions', ['normalizeMessage', 'fetchHistory']],
       ['sessionSynchronizer', ['synchronize', 'synchronizeFile']],
       ['shell', ['launchCommand']],
+      ['fork', ['forkSession']],
     ],
     capabilities: {
       supportsTokenUsage: true,
-      supportsSessionForking: false,
+      // AC-507's real 1.5.30 acceptance proved the app-owned private-store
+      // branch (copied store, no ACP `session/fork`), so the user-visible fork
+      // is advertised.
+      supportsSessionForking: true,
     },
     // agy reads `~/.gemini/antigravity-cli`; the throwaway home must not hold it.
     forbiddenHomeEntry: '.gemini',

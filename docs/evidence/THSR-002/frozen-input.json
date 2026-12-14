@@ -1,0 +1,952 @@
+{
+  "schema": "task-history-report-input/v1",
+  "snapshot": {
+    "schema": "task-history-snapshot/v1",
+    "query": {
+      "generatedAt": "2026-12-14T00:00:00Z",
+      "window": {
+        "from": "2026-12-12T04:00:00.000Z",
+        "to": "2026-12-12T14:00:00.000Z"
+      },
+      "selection": "status-events-window+explicit-dependency-closure",
+      "tasksDir": "scripts/__fixtures__/task-history/frozen-10/tasks",
+      "eventsFile": "scripts/__fixtures__/task-history/frozen-10/events.jsonl",
+      "includeTasksWithoutHistoryByMtime": false
+    },
+    "timeSource": {
+      "primary": "quay-task-status-event.at",
+      "fallback": "task-file-mtime",
+      "perTask": {
+        "agy-permission-bypass-session-grant": "status-event",
+        "architecture-refresh-staging-project-root": "status-event",
+        "codebuddy-agent-teams-default-off": "none",
+        "codebuddy-agent-teams-observation-unattended": "status-event",
+        "codebuddy-agent-teams-process-wake-unattended": "status-event",
+        "codebuddy-models-json-ui": "status-event",
+        "dsh-profile-endpoint-verify": "status-event",
+        "dsh-progress-aware-prompt-ceiling": "status-event",
+        "dsh-timeout-cancel-and-late-reply": "status-event",
+        "gap-older-history-bar-unification": "status-event",
+        "gap-unified-session-address-surface": "status-event"
+      },
+      "missingHistoryTimestamps": [
+        "codebuddy-agent-teams-default-off"
+      ]
+    },
+    "tasks": [
+      {
+        "id": "agy-permission-bypass-session-grant",
+        "title": "agy 常驻默认 bypassPermissions：broker 会话级 auto-allow + descriptor scope + provider-aware 文案",
+        "status": "done",
+        "labels": [
+          "defect",
+          "gap"
+        ],
+        "dependsOn": [],
+        "sourcePath": "agy-permission-bypass-session-grant.md",
+        "contentHash": "sha256:425e1e14e4f62576c06cb3669679b46b8875637c6f9896ad47de68ffcec438b7",
+        "bodyBytes": 21378,
+        "timeSource": "status-event",
+        "lastEventAt": "2026-12-12T08:27:25.697Z",
+        "selection": "status-event"
+      },
+      {
+        "id": "architecture-refresh-staging-project-root",
+        "title": "架构刷新 staging 父级修正：stagingDir 改为项目根下的一级目录，消除 archguard 误标 outsideProjectRoot 导致全部 scope 被丢弃",
+        "status": "done",
+        "labels": [
+          "defect"
+        ],
+        "dependsOn": [],
+        "sourcePath": "architecture-refresh-staging-project-root.md",
+        "contentHash": "sha256:5ff4e898e6ab0bbae0e796cfd561bcdf86375c8da299e863705d9b736344043a",
+        "bodyBytes": 16356,
+        "timeSource": "status-event",
+        "lastEventAt": "2026-12-12T12:57:57.764Z",
+        "selection": "status-event"
+      },
+      {
+        "id": "codebuddy-agent-teams-default-off",
+        "title": "codebuddy Agent Teams 默认关闭：launch env 钉 CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS=0，隔离实验显式 =1",
+        "status": "done",
+        "labels": [
+          "codebuddy",
+          "gap",
+          "safety"
+        ],
+        "dependsOn": [],
+        "sourcePath": "codebuddy-agent-teams-default-off.md",
+        "contentHash": "sha256:99b72f92882fed318c9f815f9440d00d56dcd60bd3306608cd66fd7208a52d8c",
+        "bodyBytes": 9662,
+        "timeSource": "none",
+        "lastEventAt": null,
+        "selection": "dependency-closure"
+      },
+      {
+        "id": "codebuddy-agent-teams-observation-unattended",
+        "title": "codebuddy Agent Teams Phase 1→2：消费 teamUpdate/memberEvent/turn fence，复用 SubagentPanel，实测 delivered-turn wake（进程自发 wake 拆独立任务）",
+        "status": "done",
+        "labels": [
+          "codebuddy",
+          "feature",
+          "gap"
+        ],
+        "dependsOn": [
+          "codebuddy-agent-teams-default-off"
+        ],
+        "sourcePath": "codebuddy-agent-teams-observation-unattended.md",
+        "contentHash": "sha256:bbc55be1cf49122846a31d8f1431eee647eea9844ec199a5e4a2dc3f404c2f94",
+        "bodyBytes": 16920,
+        "timeSource": "status-event",
+        "lastEventAt": "2026-12-12T10:19:13.118Z",
+        "selection": "status-event"
+      },
+      {
+        "id": "codebuddy-agent-teams-process-wake-unattended",
+        "title": "codebuddy Agent Teams：进程自发 wake → unattended run（依赖发出 codebuddy.ai/turn/wake 帧的 build）",
+        "status": "needs-human",
+        "labels": [
+          "codebuddy",
+          "feature",
+          "gap"
+        ],
+        "dependsOn": [
+          "codebuddy-agent-teams-observation-unattended"
+        ],
+        "sourcePath": "codebuddy-agent-teams-process-wake-unattended.md",
+        "contentHash": "sha256:2bf1d5e58cb1db1833a72250e19c08d3bce10999d266a418009988edb8712ab3",
+        "bodyBytes": 5464,
+        "timeSource": "status-event",
+        "lastEventAt": "2026-12-12T09:38:46.331Z",
+        "selection": "status-event"
+      },
+      {
+        "id": "codebuddy-models-json-ui",
+        "title": "CodeBuddy 自定义模型 UI：直接管理 OS 用户级 ~/.codebuddy/models.json（单操作者全局写）",
+        "status": "done",
+        "labels": [
+          "feature"
+        ],
+        "dependsOn": [],
+        "sourcePath": "codebuddy-models-json-ui.md",
+        "contentHash": "sha256:d4e2ee357360e12eba156143a3a82df75c16eb54b46d21de4da56a38e2e159a6",
+        "bodyBytes": 14112,
+        "timeSource": "status-event",
+        "lastEventAt": "2026-12-12T13:03:16.036Z",
+        "selection": "status-event"
+      },
+      {
+        "id": "dsh-profile-endpoint-verify",
+        "title": "DSH profile 端点/模型写前校验与写后读回，避免 litellm 配置错误难定位",
+        "status": "done",
+        "labels": [
+          "dsh",
+          "gap",
+          "usability"
+        ],
+        "dependsOn": [],
+        "sourcePath": "dsh-profile-endpoint-verify.md",
+        "contentHash": "sha256:1f5eaf9d63aff508f16aa3b627195dc6d3c0670bedf2ec828931b6ba70b949d6",
+        "bodyBytes": 4431,
+        "timeSource": "status-event",
+        "lastEventAt": "2026-12-12T07:37:38.612Z",
+        "selection": "status-event"
+      },
+      {
+        "id": "dsh-progress-aware-prompt-ceiling",
+        "title": "DSH ACP session/prompt 改为按进展计量，不再用 120s 墙钟误杀长回合",
+        "status": "done",
+        "labels": [
+          "defect",
+          "dsh",
+          "gap"
+        ],
+        "dependsOn": [],
+        "sourcePath": "dsh-progress-aware-prompt-ceiling.md",
+        "contentHash": "sha256:67afc0f3a7f487d50fdaac36b024baee12400be939cd9c7b52be6e249d895239",
+        "bodyBytes": 7409,
+        "timeSource": "status-event",
+        "lastEventAt": "2026-12-12T07:27:44.422Z",
+        "selection": "status-event"
+      },
+      {
+        "id": "dsh-timeout-cancel-and-late-reply",
+        "title": "DSH 超时先发 session/cancel 并保留迟到 reply，禁止答案静默丢弃",
+        "status": "done",
+        "labels": [
+          "defect",
+          "dsh",
+          "gap"
+        ],
+        "dependsOn": [],
+        "sourcePath": "dsh-timeout-cancel-and-late-reply.md",
+        "contentHash": "sha256:06c72f7adb8982f727ec22e32cb9f94ccf15e1e8d875495f37f9fe4c1697b928",
+        "bodyBytes": 6963,
+        "timeSource": "status-event",
+        "lastEventAt": "2026-12-12T08:13:24.627Z",
+        "selection": "status-event"
+      },
+      {
+        "id": "gap-older-history-bar-unification",
+        "title": "统一 transcript 更早历史为单一 OlderHistoryBar，并移除 visibleMessageCount 第二窗口（P0/P1/P2）",
+        "status": "done",
+        "labels": [
+          "feature",
+          "ui"
+        ],
+        "dependsOn": [],
+        "sourcePath": "gap-older-history-bar-unification.md",
+        "contentHash": "sha256:5898af6d7242889a17894e5eed131840223a7dfaf928ba8fb5073af895ad9bca",
+        "bodyBytes": 19686,
+        "timeSource": "status-event",
+        "lastEventAt": "2026-12-12T13:13:11.300Z",
+        "selection": "status-event"
+      },
+      {
+        "id": "gap-unified-session-address-surface",
+        "title": "统一会话地址：顶部与侧栏复制同一地址、诊断保留完整 ID、Codex 真投递",
+        "status": "done",
+        "labels": [
+          "feature",
+          "gap"
+        ],
+        "dependsOn": [],
+        "sourcePath": "gap-unified-session-address-surface.md",
+        "contentHash": "sha256:ea58f047d0e07713c03ddaa8ff05df3bfa68231aa622f3a18f0029e82cf82488",
+        "bodyBytes": 13999,
+        "timeSource": "status-event",
+        "lastEventAt": "2026-12-12T10:33:55.802Z",
+        "selection": "status-event"
+      }
+    ],
+    "dependencyClosure": {
+      "roots": [
+        "agy-permission-bypass-session-grant",
+        "architecture-refresh-staging-project-root",
+        "codebuddy-agent-teams-observation-unattended",
+        "codebuddy-agent-teams-process-wake-unattended",
+        "codebuddy-models-json-ui",
+        "dsh-profile-endpoint-verify",
+        "dsh-progress-aware-prompt-ceiling",
+        "dsh-timeout-cancel-and-late-reply",
+        "gap-older-history-bar-unification",
+        "gap-unified-session-address-surface"
+      ],
+      "addedByClosure": [
+        "codebuddy-agent-teams-default-off"
+      ],
+      "edges": [
+        {
+          "task": "codebuddy-agent-teams-observation-unattended",
+          "dependsOn": "codebuddy-agent-teams-default-off"
+        },
+        {
+          "task": "codebuddy-agent-teams-process-wake-unattended",
+          "dependsOn": "codebuddy-agent-teams-observation-unattended"
+        }
+      ]
+    },
+    "readErrors": [],
+    "truncation": {
+      "truncated": false,
+      "limit": 100,
+      "rootCandidates": 10,
+      "rootsKept": 10,
+      "rootsOmitted": []
+    },
+    "snapshotHash": "sha256:ee9e543cfb4a6ab478e4d8b82adc7853c053bb3538cb6930120d50c82cb743e0"
+  },
+  "baseline": {
+    "schema": "task-history-baseline/v1",
+    "snapshotHash": "sha256:ee9e543cfb4a6ab478e4d8b82adc7853c053bb3538cb6930120d50c82cb743e0",
+    "countScope": "root-tasks",
+    "rootTaskCount": 10,
+    "taskCount": 11,
+    "statusCounts": {
+      "done": 9,
+      "needs-human": 1
+    },
+    "labelCounts": {
+      "codebuddy": 2,
+      "defect": 4,
+      "dsh": 3,
+      "feature": 5,
+      "gap": 7,
+      "ui": 1,
+      "usability": 1
+    },
+    "explicitDependencies": [
+      {
+        "task": "codebuddy-agent-teams-observation-unattended",
+        "dependsOn": [
+          "codebuddy-agent-teams-default-off"
+        ]
+      },
+      {
+        "task": "codebuddy-agent-teams-process-wake-unattended",
+        "dependsOn": [
+          "codebuddy-agent-teams-observation-unattended"
+        ]
+      }
+    ],
+    "dependencyEdges": [
+      {
+        "from": "codebuddy-agent-teams-default-off",
+        "to": "codebuddy-agent-teams-observation-unattended"
+      },
+      {
+        "from": "codebuddy-agent-teams-observation-unattended",
+        "to": "codebuddy-agent-teams-process-wake-unattended"
+      }
+    ],
+    "closureTasks": [
+      {
+        "id": "codebuddy-agent-teams-default-off",
+        "status": "done",
+        "selection": "dependency-closure"
+      }
+    ],
+    "timestampSource": {
+      "primary": "quay-task-status-event.at",
+      "fallback": "task-file-mtime",
+      "counts": {
+        "none": 1,
+        "status-event": 10
+      },
+      "missingHistoryTimestamps": [
+        "codebuddy-agent-teams-default-off"
+      ]
+    },
+    "incompleteInput": {
+      "hasReadErrors": false,
+      "readErrorCount": 0,
+      "readErrors": [],
+      "truncated": false,
+      "rootsOmitted": 0,
+      "missingHistoryTimestamps": [
+        "codebuddy-agent-teams-default-off"
+      ]
+    }
+  },
+  "materials": {
+    "agy-permission-bypass-session-grant": {
+      "contentHash": "sha256:425e1e14e4f62576c06cb3669679b46b8875637c6f9896ad47de68ffcec438b7",
+      "bodyBytes": 21378,
+      "sections": [
+        {
+          "name": "proposal",
+          "heading": "Proposal",
+          "startLine": 15,
+          "endLine": 61,
+          "text": "\n现场读数（2026-12-12，会话 `e74b16f4-9bcf-4a8d-a11c-14fb12fc4ce5`）：provider `agy`、`permission_mode=acceptEdits`、`mode_source=explicit`、`lifecycle_mode=resident`、gateway profile `tokyo-alpha`、模型 `v4.1flash`。transcript 在 8m34s 内产生 **66 次 `run_command`**（65 执行成功，1 次在 step 87 被 deny）；命令是 fan-in 排查常见的 `ls`/`cat`/`grep`/`git log`/`node -e`。当前 AGY 的 `acceptEdits` 只自动批准**文件编辑**，`run_command` 仍然每条都发 `session/request_permission`；AGY 1.5.29 的选项只有 `allow_once`/`deny`，CloudPit 的 AGY descriptor 又是 `alwaysAllowMode:'none'`，卡片只有 Deny / Allow once，55s 超时即 deny。结果就是每条 shell 命令一张卡，几乎不可用。\n\n本机实测（agy 1.5.29 + gateway `tokyo-alpha` + `v4.1flash`，固定 prompt 用 `run_command` 执行 `echo`）：\n\n- 默认 `default`：1 次 permission request（`allow_once`/`deny`），allow 后命令执行。\n- `session/set_mode=accept-edits`：仍然 1 次 permission request（同一组选项）——`acceptEdits` 对命令无效。\n- `agy acp --dangerously-skip-permissions`：0 次 permission request。\n- `agy --mode auto acp --sandbox`：仍然 1 次 permission request；ACP `session/new` 只广告 `default`/`accept-edits`/`plan`，不广告 `auto`。\n- `agy --settings <file with toolPermission=always-proceed> acp`：仍然 1 次；per-process settings 路由在 ACP 下未生效。\n\n根因不是 AGY 单点故障，而是 CloudPit 把 AGY 的两个正交轴压成了一个：\n\n1. **Agent mode**（ACP 实时）：`default` / `accept-edits` / `plan`。\n2. **Tool permission**（进程启动期）：`request-review` / `proceed-in-sandbox` / `always-proceed` / `strict`。\n\n当前 `agyResidentModeId()`（`server/modules/providers/list/agy/host/agy-resident-launch.ts:293`）只映射 agent mode；`agyResidentLaunchFacts()` 是裸 `args:['acp']`（`:322`）；能力行 `permissionModes:['acceptEdits','default','plan']`、`defaultPermissionMode:'acceptEdits'`（`server/modules/providers/services/provider-capabilities.service.ts:562-563`）。AGY 是唯一没有 `residentPermissionMode:'bypassPermissions'` 的常驻 provider：Claude 是 `RESIDENT_PERMISSION_MODE='bypassPermissions'`（`server/modules/providers/list/claude/lifecycle/resident-process.types.ts:181`），Codex/CodeBuddy 的能力行也 pin 同一姿态（`provider-capabilities.service.ts:151,257,364`）。Claude 的注释写明常驻进程“nobody is guaranteed to be watching”，不能把一轮 park 在不在场的人身上；AGY 现在正是这个状态，并且无人值守时 broker 直接 deny（`server/modules/providers/list/agy/acp/agy-acp-permissions.ts:180-181`），后台 AGY 命令型任务会全部失败。\n\nUI 层还有两处放大了问题：\n\n- `src/shared/constants.ts:549` 的 AGY descriptor 是 `alwaysAllowMode:'none'`，卡片不渲染 “Always allow”，也没有 “Switch to Bypass Permissions and continue”。\n- `src/modules/chat-composer/composer/menus/ComposerPermissionMenu.tsx:157-158` 对所有 provider 使用 `codex.modes.*` / `codex.descriptions.*`；于是 AGY 的 `acceptEdits` 显示成 “All commands run automatically within the workspace…”（`src/modules/i18n/locales/en/chat.json:106`），与实际行为相反。\n\n采用的方向（owner 已确认选 A）：**不靠启动 flag，而在 broker 层做 session 级 auto-allow**。\n\n- AGY 能力矩阵加入 `bypassPermissions`，设为 `defaultPermissionMode`，前端 fallback 镜像同序。\n- AGY descriptor `alwaysAllowMode:'scope'`，复用 `codebuddy-permission-always-allow` 已打通的 `scope:'always'` 决策字段和 `codebuddy-approval-quick-exit` 已有的快捷出口 UI。\n- `AgyPermissionBroker` 增加 `decideWithoutAsking`：当 resident session 的有效 app mode 是 `bypassPermissions`，或该 session 已有 `scope:'always'` grant 时，直接回 allow 并记录 audit notification，不弹卡。\n- `onSettled`：客户端 `{allow:true,scope:'always'}` 时把 grant 记到该 app session；grant 是内存态、随 session/host 关闭清除，不写 DB、不跨 session。\n- `applyAgyTurnMode` 把 app 的 `permissionMode` 存到 resident session；`turn.options.permissionMode` 缺省时按能力矩阵的 `defaultPermissionMode`（bypass）解析，覆盖 restored/null row。`bypassPermissions` 没有对应 ACP mode id，不得发未知 `session/set_mode`；`permission_mode` 状态帧要如实报告 `bypassPermissions`，页面不得误报 runtime 仍在 `default`。\n- P0.5：`ComposerPermissionMenu` 改为 provider-aware（为 AGY 增加独立 locale key）；AGY 的 `acceptEdits` 文案必须明说“只自动批准文件编辑，shell 命令仍然询问”。\n\n边界：\n\n- 本任务**不改启动 args**，不引入 `--dangerously-skip-permissions`；启动 flag 是需要 host 重启且会让现有 bridge 不可达的备选路径，另案讨论。\n- 不新增 `residentPermissionMode` 或 legacy DB 修复；无 mode 的会话由 `applyAgyTurnMode` 的有效模式回落覆盖。\n- 不在组件里写 `provider === 'agy'` 分支；能力矩阵/descriptor 驱动。\n- 客户端 auto-allow 会放行 agent 主动升级上来的请求（包括 AGY 的 Ask 规则）；AGY 自己的 deny 规则仍在请求发出前生效。这个语义要写进 broker 的注释，不能把 A 说成等同于 AGY 的 `always-proceed`。\n- 共享 broker contract 不改；只用已有的 `decideWithoutAsking` / `onSettled` 钩子（`server/modules/providers/shared/base/approval-broker.contract.ts:96-112`，`approval-broker.ts:140`）。\n\n<!-- dedup-ref -->\n- 与 `agy-permission-mode-effective`（done）不同：那条完成 `session/set_mode` 的应用、`default` 真正 Ask、`acceptEdits` 默认；其 Evidence 已记录 1.5.28 上 `accept-edits`/`plan` 仍对 `run_command` 发权限请求，真实 2.1x DoD 为 not-evaluated。本条把默认姿态改为 `bypassPermissions` 并补 session 级 grant，不重复 set_mode 实现。\n- 与 `codebuddy-permission-always-allow`（done）不同：那条把 `scope:'always'` 做成 provider-neutral 决策字段并测 CodeBuddy 的 `allow_always`；AGY 只有两选项，本条不选 `allow_always`，而是在 broker 里把 scope 记成 session grant，并用 `decideWithoutAsking` 自动回答后续请求。\n- 与 `codebuddy-approval-quick-exit`（done）不同：那条做卡片上的运行中出口 UI；本条只让 AGY 的 descriptor 进入 `scope` 分支，并让 quick-exit 的 `bypassPermissions` 在 AGY 能力矩阵里真实存在（否则 `resolvePermissionModeForProvider('agy','bypassPermissions')` 会回落到 `acceptEdits`，按钮会撒谎）。\n- 与 `agy-provider-m3-permission-bridge`（done）不同：M3 建 allow/deny 映射与无人值守拒绝；本条在它之上加 bypass 与 session grant，保留 allow/deny 路径作为 Ask 模式。\n- 机制 grep：`tasks/*.md` 中按 `decideWithoutAsking`、`alwaysAllowMode`、`bypassPermissions` + `agy` 检索，无 todo/ready 任务认领本机制。",
+          "excerptHash": "sha256:d541b5eea1f6a36ad1a07b62be8f560a1cd064eefb7997319281fed09881450c"
+        },
+        {
+          "name": "ac",
+          "heading": "AC",
+          "startLine": 63,
+          "endLine": 73,
+          "text": "\n- [x] (AC1 能力矩阵与前端镜像) `getProviderCapabilities('agy').permissionModes` 以 `bypassPermissions` 开头并包含 `acceptEdits`/`default`/`plan`，`defaultPermissionMode === 'bypassPermissions'`；`src/modules/chat-session/hooks/useChatProviderState.ts` 的 `FALLBACK_PERMISSION_MODES.agy` 同序，`resolvePermissionModeForProvider('agy','bypassPermissions') === 'bypassPermissions'`（不得回落到 `acceptEdits`）。\n- [x] (AC2 descriptor 与卡片出口) `PROVIDER_DESCRIPTORS.agy.alwaysAllowMode === 'scope'`；前端测试用 AGY context 渲染 `PermissionRequestsBanner`，断言出现 “Always allow” 与 “Switch to Bypass Permissions and continue”，点击 Always allow 发送 `{allow:true,scope:'always'}`，quick exit 的 `selectPermissionMode` 收到 `bypassPermissions`；`none`/`remember-entry` 臂不出现这些动作。不得新增 `provider === 'agy'` 分支。\n- [x] (AC3 bypass 正臂) `applyAgyTurnMode` 把有效 app mode 存到 resident session（请求值，或 `turn.options.permissionMode` 缺省时按能力矩阵 `defaultPermissionMode`）；`bypassPermissions` 不发未知 `session/set_mode`。`AgyPermissionBroker.decideWithoutAsking` 对 bypass session 返回 allow（`decidedBy:'bypass_mode'` + audit notification），fake ACP 的 `run_command` **0 张卡**且命令真实执行（marker 落盘）。\n- [x] (AC4 default/acceptEdits 负臂) 同一 fake 会话：`default` 下 `run_command` 仍发 1 次 `session/request_permission`，卡片 1 张，Allow 后执行、Deny 后不执行；`acceptEdits` 下 `run_command` 仍然 1 张卡并执行（用这条把“acceptEdits 只自动批准编辑”的语义钉住，不能让它被误改成 0 卡）。\n- [x] (AC5 无人值守臂) `connectedClientCount() === 0` 时：bypass session 的请求由 `decideWithoutAsking` 自动 allow，命令执行；default session 的请求仍走 `unattendedAction:'deny'`，记录 `permission.unattended_refused`，turn 正常结束不挂起。证明 AGY 后台常驻命令型任务可用，且 Ask 模式仍安全拒绝。\n- [x] (AC6 session grant 臂) `default` 第一条请求弹卡；客户端发 `{allow:true,scope:'always'}`：当前请求按 allow 执行；`onSettled` 把 grant 记到该 app session；第二条同 session 请求 **0 张卡**并执行；另一个 app session 仍弹卡；session 关闭/ host 关闭后 grant 清除，不跨 session 泄漏。\n- [x] (AC7 实时切回 default 臂) 从 `bypassPermissions` 切到 `default`（composer/下一轮，不重启 host、不调 MCP `session_reconfigure`）：下一条命令重新弹 1 张卡；再切回 bypass：下一条 0 卡。断言 host pid 不变、没有 host restart，且 `permission_mode` 状态帧在 bypass 期间报告 `bypassPermissions`（不得报告 `default`），前端 `agyPermissionModeNotice` 不出现假 mismatch。\n- [x] (AC8 provider-aware 文案 + locale digest) `ComposerPermissionMenu` 改为 provider-aware：AGY 的 `default`/`acceptEdits`/`bypassPermissions`/`plan` 描述分别准确说明“命令也询问 / 只免编辑、命令仍询问 / 全免 / 不执行”；12 个 `src/modules/i18n/locales/*/chat.json` 都补齐 AGY 新 key，不删除既有 key；`src/modules/chat/tests/inlineQuoteChip.test.tsx:338-339` 的 en/zh-CN chat.json key-set sha256 按合并后的树重测并更新（不得放宽判据）。若最终选择 descriptor 内联文案而非新增 locale key，必须在 Evidence 说明并证明不触发 digest 变化；默认执行新增 key 路径。\n- [x] (AC9 门与负控制) `npm run typecheck` exit 0；目标 server 测试（`agy-permission-mode`、`agy-permission-bridge`、`agy-resident-acp`、`agy-capability-and-login`）与前端测试（`sessionPermissionMode`、`permissionPromptReplay`、`agyPermissionModeNotice`、`inlineQuoteChip`）全绿；`architecture-ratchet`、`server-import-cycle-budget` 全绿；e2e `e2e/agy-permission.spec.ts` 若扩展则 exit 0；scoped suite 通过。负控制：临时删掉 `decideWithoutAsking` → AC3/AC5 红；把 descriptor 改回 `none` → AC2 红；把 `applyAgyTurnMode` 的 session 存储去掉 → AC6/AC7 红；恢复后全绿，记录变异 diff。若新增 server 测试文件，必须补 `scripts/suite-duration-baseline.tsv` 并过 AC7 覆盖率闸；不得新增 oversize 基线外文件。",
+          "excerptHash": "sha256:5bd05d860aa8ad6f738b7c91cb5c59a70660396c3dcfcb90567b1a459030f292"
+        },
+        {
+          "name": "dod",
+          "heading": "DoD",
+          "startLine": 75,
+          "endLine": 86,
+          "text": "\n真实 agy 1.5.29+（或更新）+ 真实 app，走 gateway profile（`tokyo-alpha`，模型 `v4.1flash`；secret 只进 child env），在真实页面上按以下六条腿执行并留证：\n\n1. **bypass 正臂**：新建 AGY resident 会话（默认 `bypassPermissions`），发一条会触发 `run_command` 的 prompt；页面不出现审批卡，命令真实执行，transcript 有输出。\n2. **default 负臂**：同一会话切到 `default`，再发一条 `run_command`；出现 1 张卡，Allow 后执行，Deny 后不执行且该轮正常结束。\n3. **acceptEdits 负臂**：切到 `acceptEdits`，再发一条 `run_command`；仍然出现 1 张卡并执行——确认我们没有把“只免编辑”误实现成“全免”。\n4. **无人值守臂**：在 bypass 会话中关闭浏览器（或从未连接），发一条 `run_command`；命令仍执行，服务端记录 auto-allow；在 default 会话同样关闭浏览器，命令被 `permission.unattended_refused` 拒绝且不挂起。\n5. **session grant 臂**：在 default 会话第一张卡点 “Always allow”，再发一条同工具命令；第二张卡不出现并执行；另开一个 default 会话仍会弹卡。\n6. **实时切回 default**：从 bypass 切回 default，再发命令；卡重新出现；host pid 不变、无重启。\n\n另在真实页面读 AGY 权限菜单：`acceptEdits` 描述必须明说“命令仍会询问”，`bypassPermissions` 描述说明全免；截图存 `tmp/` 并在 Evidence 引用。若真实模型路由不可用（配额/凭据），必须如实记录 not-evaluated 并保持任务未完成，不得用 fake 绿代替。把 ACP 帧、server log、页面截图、locale digest 旧/新值贴进 Evidence。",
+          "excerptHash": "sha256:20259e44dfadf2227a6b23843a32c09e9017413c695800884a6d8adc7a7b84bb"
+        },
+        {
+          "name": "evidence",
+          "heading": "Evidence",
+          "startLine": 88,
+          "endLine": 124,
+          "text": "\n**环境**：真实 `agy --version = 1.5.29`；本 worktree `npm run build` 后用 `scripts/isolated-instance.sh start` 起隔离实例（worktree 的 `dist-server` + 真实页面，server log `tmp/iso-dod/server.log`，`resident_restore_started=0`）。真实 gateway service profile `tokyo-alpha`（`http://127.0.0.1:26510`，wire `openai`），模型 `v4.1flash`；secret 只在 child env（经 `AGY_LLM_GATEWAY_API_KEY`），未进 argv/请求体。会话由 `POST /api/providers/sessions` 以 `{model:'v4.1flash',serviceProfileId:'tokyo-alpha'}` 创建，页面显示 `v4.1flash (Tokyo Alpha)`。截图/读数在 worktree `tmp/agy-dod/`（gitignored，按要求放 tmp）。\n\n**ACP 帧读数**（`tmp/agy-dod/real-acp-readings.json`；用 shipped `AgyAcpClient` 直连真实 `agy acp`，每臂计数 `session/request_permission`）：\n- bypass（app 级；ACP 停在 `default`）：1 次 request，options `allow:allow_once,deny:reject_once`；auto-allow 后回复 `Command executed successfully (exit code 0) … AGY_ACP_BYPASS`，`stopReason=end_turn`。证明 ACP 仍然每条都问，0 张卡来自 broker 而不是 flag。\n- default：1 次 request，allow 后执行 `AGY_ACP_DEFAULT`，`end_turn`。\n- acceptEdits：`session/set_mode=accept-edits` 后仍 1 次 request，allow 后执行 `AGY_ACP_ACCEPT_EDITS`——accept-edits 只免文件编辑，命令仍询问。\n- plan：0 次 request，命令未执行，`end_turn`；模型回复 `Planning mode is active, so I have **not** run the command yet`。\n\n**真实页面六条腿**（`tmp/agy-dod/attended.mjs` + `unattended.mjs`；读数 `attended-log.json`、`L*.txt`、`L*.png`）：\n1. bypass 正臂：新 resident 会话（默认 bypass）发 `run_command` prompt，页面 **0 张审批卡**，transcript `Command executed successfully (exit code 0) … AGY_DOD_L1_BYPASS`，`cards=0 sawMarker=true executed=true`（`L1.png`）。\n2. default 负臂（同一会话）：菜单切 `Default Mode`，`run_command` 出现 **1 张卡**；Allow once 后执行 `AGY_DOD_L2_ALLOW`；再发一条并 Deny，该 `run_command` 行 error badge（截图 8），下一轮模型明确记录 `the earlier echo AGY_DOD_L2_DENY request was denied by the permission check, and I haven't retried or worked around it`（`L2a.png`/`L2b.png`）。\n3. acceptEdits 负臂：切 `Accept Edits`，`run_command` **仍然 1 张卡**，Allow once 后执行 `AGY_DOD_L3_ACCEPT`（`L3.png`）。\n4. 无人值守臂：关闭浏览器后用 ws `chat.send` 发送即断开（页面 0 connected clients）。bypass 会话：命令执行，transcript 出现 `AGY_DOD_L4_BYPASS_UNATTENDED`；default 会话：`toolResult.isError=true`、内容 `Step was canceled`、无输出，turn 正常结束、host 从 busy 回 idle。broker 的 `permission.unattended_refused` 记录由 server 单元臂 `agy-permission-bridge (d)` 钉住。\n5. session grant 臂：default 会话第一张卡点 **Always allow**（`{allow:true,scope:'always'}`），第一条执行 `AGY_DOD_L5_GRANT_ONE`；第二条同工具命令 **0 张卡**并执行 `AGY_DOD_L5_GRANT_TWO`；另开一个 default 会话仍弹 **1 张卡**（`L5.png`/`L5b.png`）。\n6. 实时切回 default：bypass → default 再发命令重新出现 **1 张卡**，再切回 bypass 下一轮 **0 张卡**；`GET /api/session-hosts` 的 host pid 前后同为 `282445`，无 host restart。`attended-log.json` 读数 `{samePid:true, bypass1Cards:0, defaultCards:1, bypass2Cards:0}`（`L6.txt`）。\n\n**菜单文案 + locale digest**：真实页面（`tmp/agy-dod/mode-menu.png`）读到\n- `Bypass Permissions Every tool, including shell commands, runs without asking, even when no page is watching.`\n- `Accept Edits Only file edits are approved automatically; shell commands still ask.`\n- `Default Mode Nothing runs automatically: every tool call asks. With no page connected, the request is refused.`\n- `Plan Mode Planning mode - no commands are executed`\ndefault 卡同时含 `Always allow` / `Switch to Bypass Permissions and continue` / `Allow once` / `Deny`（`card-default-actions.png`）。\n`inlineQuoteChip.test.tsx` key-set digest 旧→新：en `b65b7ead8d1fe9022d8cbbffecad22d2ecc707bf5150f7ad4fe7c4fbcac0aa6d` → `275d3cd035753166ff0336efd11fdeb5c1f0534534a13bb42b729c9db32121a9`；zh-CN `9c5d99219fdf20d483f6596fe04fb4a0221329e7dd091f99e156766a1921b5c1` → `0f09717f2605e2c00b728f8f07cf4ced0f8bb1602fef19d2b89e863e1bd4e414`（12 个 locale 均只新增 `agy.modes.*`/`agy.descriptions.*`，未删既有 key）。\n\n**机械读数**：\n- `npm run typecheck` exit 0（client + server + scripts）。\n- server 目标测试 `agy-permission-mode`、`agy-permission-bridge`、`agy-resident-acp`、`agy-capability-and-login`：`tests 36 / pass 36 / fail 0`。\n- 前端目标测试 `sessionPermissionMode`、`permissionPromptReplay`、`agyPermissionModeNotice`、`inlineQuoteChip`：`Test Files 4 passed / Tests 28 passed`。\n- `npx playwright test e2e/agy-permission.spec.ts`：`7 passed (43.4s)`（新增 bypass-default 与 Always-allow grant 两条腿；Accept Edits 腿改为“仍弹卡并执行”）。\n- `architecture-ratchet` + `server-import-cycle-budget`：`tests 22 / pass 22 / fail 0`（driver 958 行 ≤ 基线；新增 `agy-permission-modes.ts` 为零依赖 leaf，`agy/host ↔ services` 目录环未闭合）；`frontend-import-cycle-budget` `15/15`。\n\n**负控制（实跑后恢复）**：\n- 让 `decideWithoutAsking` 始终 `return null`：bridge (h)(i)(j)(k) + mode AC3-bypass + AC7-live-switch 红（`pass 15 / fail 6`）。\n- descriptor 改回 `alwaysAllowMode:'none'`：`permissionPromptReplay` 的 AGY 腿红（`1 failed / 11 passed`）。\n- 去掉 `applyAgyTurnMode` 的 `session.permissionMode` 写入：bridge (h)(i)(j) 与 mode AC3-bypass/AC7-live-switch 红；恢复后 36/36 全绿。",
+          "excerptHash": "sha256:a380a46e06315ed016603e28fc1c411f8d2399f7602476fe38ce8710b6b9e56e"
+        },
+        {
+          "name": "adr-007",
+          "heading": "ADR-007",
+          "startLine": 126,
+          "endLine": 128,
+          "text": "\n该轴仍暗,理由:本任务只改 agy 权限姿态与 broker 会话授权，未新增依赖环（architecture-ratchet 与 server-import-cycle-budget violations=0），不产生 L_D/L_G 结构读数。",
+          "excerptHash": "sha256:dbc0d45b395a3553b3492b6d608a27f70249006c6215f1a34074069d849f3fb4"
+        },
+        {
+          "name": "touches",
+          "heading": "Touches",
+          "startLine": 130,
+          "endLine": 168,
+          "text": "\n- tasks/agy-permission-bypass-session-grant.md (self)\n- server/modules/providers/services/provider-capabilities.service.ts\n- server/modules/providers/list/agy/acp/agy-acp-permissions.ts\n- server/modules/providers/list/agy/host/agy-host-driver.provider.ts\n- server/modules/providers/list/agy/host/agy-turn-settings.ts\n- server/modules/providers/list/agy/host/agy-resident-state.ts\n- server/modules/providers/list/agy/host/agy-resident-launch.ts\n- server/modules/providers/list/agy/host/agy-permission-modes.ts (new)\n- server/modules/providers/tests/agy-permission-mode.test.ts\n- server/modules/providers/tests/agy-permission-bridge.test.ts\n- server/modules/providers/tests/agy-resident-acp.test.ts\n- server/modules/providers/tests/agy-capability-and-login.test.ts\n- server/modules/providers/tests/helpers/fake-agy-executable.ts\n- server/modules/providers/tests/fixtures/fake-agy.mjs\n- src/shared/constants.ts\n- src/modules/chat-session/hooks/useChatProviderState.ts\n- src/modules/chat-composer/composer/menus/ComposerPermissionMenu.tsx\n- src/modules/chat-composer/composer/ChatComposer.tsx\n- src/modules/chat/tests/sessionPermissionMode.test.tsx\n- src/modules/chat/tests/permissionPromptReplay.test.tsx\n- src/modules/chat/tests/agyPermissionModeNotice.test.tsx\n- src/modules/chat/tests/inlineQuoteChip.test.tsx\n- src/modules/i18n/locales/de/chat.json\n- src/modules/i18n/locales/en/chat.json\n- src/modules/i18n/locales/es/chat.json\n- src/modules/i18n/locales/fr/chat.json\n- src/modules/i18n/locales/id/chat.json\n- src/modules/i18n/locales/it/chat.json\n- src/modules/i18n/locales/ja/chat.json\n- src/modules/i18n/locales/ko/chat.json\n- src/modules/i18n/locales/ru/chat.json\n- src/modules/i18n/locales/tr/chat.json\n- src/modules/i18n/locales/zh-CN/chat.json\n- src/modules/i18n/locales/zh-TW/chat.json\n- e2e/agy-permission.spec.ts\n- e2e/support/agy-fake-acp.mjs\n- scripts/suite-duration-baseline.tsv\n- docs/proposals/agy-provider-integration.md",
+          "excerptHash": "sha256:8bc5051ca3fbe3a530c74091b328f7bbdddf9871a84faeed8a59b8d4d095be55"
+        }
+      ]
+    },
+    "architecture-refresh-staging-project-root": {
+      "contentHash": "sha256:5ff4e898e6ab0bbae0e796cfd561bcdf86375c8da299e863705d9b736344043a",
+      "bodyBytes": 16356,
+      "sections": [
+        {
+          "name": "proposal",
+          "heading": "Proposal",
+          "startLine": 13,
+          "endLine": 23,
+          "text": "\n<!-- dedup-ref --> 2026-12-12 20:12 机制去重：`task_list` prefix=`architecture-refresh-staging` → 0；`task_list` search=`outsideProjectRoot` 只命中 `architecture-scope-hygiene`（done，拥有「上游字段优先」的消费契约，本任务明确不改它）；`architecture-archguard-refresh-trigger`（done）拥有刷新流程与旧 staging 路径 `<project>/.archguard/refresh/<jobId>`，但没有任何任务修正该路径造成的 manifest 误标。`grep -rn \"\\.archguard/refresh\"` 只命中 `server/modules/architecture/refresh-publish.ts:7,211` 与上述 done 任务正文。kept separate：本条只改 staging 目录选择、对应测试与 ignore 规则，不改 scope 合并/信任契约。\n\n**故障现场（2026-12-12 20:06，root=/data/home/yale/work/claudecodeui）**：那次真实刷新后 `.archguard/query/manifest.json` 的三个 scope（`7911e2cb` shared / `93e0a992` src / `bcc56acf` server）全部带 `outsideProjectRoot: true`。`server/modules/architecture/scope-hygiene.ts:424-429` 按规则 4 原样采信，三个 scope 全被丢弃，合并索引 0 文件 / 0 实体。会话的 Architecture 标签因空图显示 “No nodes to draw…”，并把所有文件 seed 报成未解析；其中 `src/modules/chat/transcript/ProviderSelectionEmptyState.tsx` 实际存在于 `93e0a992/arch-index.json` 的 `fileToIds`（键为 `modules/chat/transcript/ProviderSelectionEmptyState.tsx`）。用真实 manifest 复跑 `mergeScopesWithHygiene`：全部 dropped、0 文件；去掉三个 flag 后 1417 文件 / 3622 实体、目标文件可解析。\n\n**根因**：`refresh-publish.ts:206-211` 把 staging 放在 `<project>/.archguard/refresh/<jobId>`。archguard 0.1.45 的 `persistQueryScopes` 以 `projectRoot = path.dirname(path.resolve(workDir))` 推导项目根（`@yalehwang/archguard/dist/cli/query/query-artifacts.js` 约 181 行），于是项目根变成 `<project>/.archguard/refresh`，`<project>/src|server|shared` 全被判为项目外。`refresh-spawn.ts:202` 的注释默认「ArchGuard 从 work-dir 的父目录推导 project root」，但旧 staging 的父目录不是项目根，隐含契约被破坏。现有 `refreshJob.test.ts` 用假子进程直接写产物，永远碰不到 archguard 的真实推导。\n\n**修法**：staging 目录改为项目根下的一级目录 `<project>/.archguard-staging-<jobId>`，使 `dirname(workDir) === projectPath`；`installStagedQuery` 仍只取 `stagedWorkDir/query`，失败/超时清理逻辑不变。同步更新测试与 ignore。**不改** `server/modules/architecture/scope-hygiene.ts` 的「上游字段优先」契约，也不改 `server/modules/architecture/tests/architecture-routes.test.ts:2141` 的既有判据。\n\n**非目标**：archguard 的 `.archguard/project-semantics.json` sidecar 读取（旧 staging 同样读不到，不是本任务回归；若后续需要另立任务）；不改变「刷新失败时 live query 字节不变」的语义；不顺手修正已经写坏的 live manifest（由执行者在 DoD 的真实刷新中自然替换）。",
+          "excerptHash": "sha256:ca5b812f204316c23dde03bb9b2bc995c64bfc444a6c9fc10dfa79a7c25b2adf"
+        },
+        {
+          "name": "plan",
+          "heading": "Plan",
+          "startLine": 25,
+          "endLine": 32,
+          "text": "\n1. `server/modules/architecture/refresh-publish.ts`：`stagingDir()` 的保留分支改为 `path.join(projectPath, `.archguard-staging-${jobId}`)`；`no-preserve` 分支保持 `.archguard`；更新模块头注释中的路径说明。\n2. `.gitignore` 增加 `.archguard-staging-*/`，并附一行说明：一级临时 work-dir，刷新结束即删，崩溃残留也不得进 git。\n3. `server/modules/architecture/tests/refreshJob.test.ts`：把「staging 已清理」断言从 `.archguard/refresh` 改到新路径；在假子进程用例中断言每次 spawn 的 `--work-dir` 满足 `path.dirname(workDir) === projectPath`（结构不变量，不依赖 CLI 行为）。\n4. 在同一个 `refreshJob.test.ts` 新增真实 CLI 判据（不新建测试文件，避免 duration/collected 基线连带）：用生产的 `createRefreshSpawner().resolveCli()` 解析 archguard；在临时项目写入最小 `src/*.ts`；先用旧 work-dir `<project>/.archguard/refresh/<job>` 真跑一次 CLI 作为负对照，断言其 `query/manifest.json` 至少一个 scope `outsideProjectRoot === true`；再用 `createArchguardRefreshJob` 的真实 spawn 跑一次完整作业（duplicates 桩），断言经 `installStagedQuery` 换入的 live manifest 没有任何 scope 为 true、且 sources 全在项目根内。CLI 解析不到时 `t.skip` 并打印解析错误；交付记录必须显示该用例实际运行、没有 skip。\n5. 按顺序跑：本条测试 → 相邻刷新测试 → `npm run typecheck` → anti-drift（`--merge-target develop`）。\n6. 在真实项目上执行一次刷新（见 DoD），把 staging 路径与发布后的 manifest 作为落地证据；刷新前备份 `.archguard/query`，失败则还原。",
+          "excerptHash": "sha256:57a00ba02422225318ea4c711cf8cb7f5eb8425d6e03e908d371889132779b6b"
+        },
+        {
+          "name": "ac",
+          "heading": "AC",
+          "startLine": 34,
+          "endLine": 41,
+          "text": "\n- [x] AC1 **staging 的父目录是项目根**：`npx tsx --tsconfig server/tsconfig.json --test server/modules/architecture/tests/refreshJob.test.ts` exit 0；断言对 `defect=''` 的每个 jobId，`path.dirname(publisher.stagingDir(projectPath, jobId, '')) === projectPath` 且路径逐字形如 `<project>/.archguard-staging-<jobId>`；`installStagedQuery` 仍从 `workDir/query` 安装（既有 swap leg 继续绿）。完成记录贴 tests/pass/fail 与断言行。\n- [x] AC2 **真实 CLI 正/负对照**：同一测试文件里的真实 CLI 用例实际运行（非 skip），打印并断言：旧 work-dir `<project>/.archguard/refresh/<job>` 的 `query/manifest.json` 至少一个 scope `outsideProjectRoot === true`；新 work-dir `<project>/.archguard-staging-<job>` 的 manifest 中 `outsideProjectRoot === true` 的 scope 数为 0，且每个 scope 的 sources 都在 `path.resolve(projectPath)` 内。完成记录贴两份 manifest 的 scopes 片段与计数。\n- [x] AC3 **端到端作业不再发布坏 manifest**：用 `createArchguardRefreshJob`（真实 spawn、duplicates 桩）对临时项目跑一次 `start()` → `succeeded`，读取被 `installStagedQuery` 换入的 live `.archguard/query/manifest.json`，断言无 true flag；同时断言本次 spawn 的 `--work-dir` 父目录是 projectPath。完成记录贴 job 状态、argv 与发布 manifest 片段。\n- [x] AC4 **ignore 规则生效**：`git check-ignore -v .archguard-staging-probe` 命中 `.gitignore` 的新规则；`mkdir .archguard-staging-probe && git status --porcelain | grep -c '.archguard-staging-probe'` 为 0（随后删除该目录）。完成记录贴命令输出。\n- [x] AC5 **相邻判据与类型检查**：`npx tsx --tsconfig server/tsconfig.json --test server/modules/architecture/tests/refreshRoutes.test.ts server/modules/architecture/tests/refresh-duplicates.test.ts` exit 0；`npm run typecheck` exit 0。完成记录贴 tests/pass/fail 与 typecheck 退出码。\n- [x] AC6 **范围与契约不变**：`node --no-warnings <quay>/scripts/dist/anti-drift-touches-check.js --task architecture-refresh-staging-project-root --worktree <worktree> --merge-target develop` 打印 `ANTI-DRIFT OK`；`git diff --name-only develop...HEAD` 只含 Touches 内文件；`server/modules/architecture/scope-hygiene.ts` 与 `server/modules/architecture/tests/architecture-routes.test.ts` 不在 diff 中。完成记录贴命令输出与文件清单。",
+          "excerptHash": "sha256:10811a33fab7018fed8482aef942d108bf439eb85c4c31aa712dc365663ebc3c"
+        },
+        {
+          "name": "verification",
+          "heading": "验证记录",
+          "startLine": 43,
+          "endLine": 69,
+          "text": "\n**AC1（刷新作业测试）**：`npx tsx --tsconfig server/tsconfig.json --test server/modules/architecture/tests/refreshJob.test.ts` → `tests 11 / pass 11 / fail 0 / skipped 0`（duration ≈10.8s）。新增用例 `the staging parent is structurally the project root for every job id` 对 `archguard-1`、`archguard-2`、`job-abc123` 断言 `path.dirname(stagingDir) === projectPath` 且 `stagingDir === path.join(projectPath, \".archguard-staging-\" + jobId)`；`no-preserve` → `<project>/.archguard`。既有 swap leg `a successful run swaps the staged query in…` 继续绿，并新增断言 `path.dirname(workDir) === projectPath`、`workDir === <project>/.archguard-staging-<jobId>`、交换后 staging 已清理。假子进程用例 `the spawn is an argv array…` 也断言每次 spawn 的 `--work-dir` 父目录为 projectPath。\n\n**AC2（真实 CLI 正/负对照，实际运行非 skip）**：解析到 CLI `/home/yale/.claude/plugins/npm-cache/node_modules/@yalehwang/archguard/dist/cli/index.js`。负对照旧 work-dir `<tmp>/.archguard/refresh/probe-job` 的 manifest：`[{ key: \"8a0bc608\", sources: [\"<tmp>/src\"], outsideProjectRoot: true, entityCount: 1 }]`，`outsideProjectRoot` 计数 = 1。正例经真实作业发布后的 live manifest：`[{ key: \"8a0bc608\", sources: [\"<tmp>/src\"], entityCount: 1 }]`（无 `outsideProjectRoot` 字段），计数 = 0；每个 scope 的 sources 都在 `path.resolve(projectPath)` 内。\n\n**AC3（端到端作业）**：job `state=succeeded exitCode=0 error=null`；spawn argv = `node .../archguard/dist/cli/index.js analyze -s <tmp>/src --lang typescript -f json --work-dir <tmp>/.archguard-staging-archguard-mxkdz2f8-e89p1r`；`--work-dir` 的父目录 = `<tmp>`（project root）。发布 manifest 无 true flag。\n\n**AC4（ignore 规则）**：`git check-ignore -v .archguard-staging-probe` → `.gitignore:158:.archguard-staging-*\\t.archguard-staging-probe`（exit 0）；`mkdir .archguard-staging-probe && git status --porcelain | grep -c \".archguard-staging-probe\"` → `0`；随后删除目录。（模式不带尾部 `/`，否则 `check-ignore` 对尚不存在的路径名不命中。）\n\n**AC5（相邻判据 + typecheck）**：`refreshRoutes.test.ts refresh-duplicates.test.ts` → `tests 7 / pass 7 / fail 0`；`npm run typecheck` → 三条 tsc 全绿，`TYPECHECK_EXIT=0`。\n\n**AC6（范围与契约不变）**：anti-drift → `ANTI-DRIFT OK: task architecture-refresh-staging-project-root — 3 actual file(s), all within declared Touches (4 glob(s))`。`git diff --name-only develop...HEAD`（勾选提交前）= `.gitignore`、`server/modules/architecture/refresh-publish.ts`、`server/modules/architecture/tests/refreshJob.test.ts`；本任务的 `tasks/architecture-refresh-staging-project-root.md` 勾选提交也属已声明 Touches。`scope-hygiene.ts` 与 `architecture-routes.test.ts` 不在 diff 中（未改）。\n\n**DoD (a) 真实刷新**：先备份 `.archguard/query` → `.archguard/query.backup-2026-12-12T12-26-28-577Z`。用真实 spawn 的 `createArchguardRefreshJob`（duplicates 桩）对主检出 `/data/home/yale/work/claudecodeui` 跑一次：`state=succeeded exitCode=0 elapsedMs=9234`。发布后的 `.archguard/query/manifest.json` scopes：\n- `7911e2cb` sources=`[\"/data/home/yale/work/claudecodeui/shared\"]` `outsideProjectRoot=undefined` entityCount=115\n- `93e0a992` sources=`[\"/data/home/yale/work/claudecodeui/src\"]` `outsideProjectRoot=undefined` entityCount=1612\n- `bcc56acf` sources=`[\"/data/home/yale/work/claudecodeui/server\"]` `outsideProjectRoot=undefined` entityCount=1895\n`outsideProjectRoot === true` 计数 = 0；刷新后项目根无残留 `.archguard-staging-*` 目录。\n\n**DoD (b) 同一 mergeScopesWithHygiene 合并**：`merged files=1417 entities=3622`；`hygiene total=3 kept=3 droppedOutsideRoot=0 subsumed=0`。目标文件 `src/modules/chat/transcript/ProviderSelectionEmptyState.tsx` → ids=`[\"93e0a992/modules/chat/transcript/ProviderSelectionEmptyState.tsx.ProviderSelectionEmptyState\"]`，`idToName` = `ProviderSelectionEmptyState`（可解析）。\n\n**DoD (c) 浏览器 DOM 读数**：headless Chromium 打开真实会话 `082b9c0a-94d3-4067-a7c0-de496b0b104c`（标题「我注意到本项目在 agy 的会话中的每次 assistant」，transcript 提到 `ProviderSelectionEmptyState`）的独立 Architecture 页 `http://127.0.0.1:3001/session/082b9c0a-94d3-4067-a7c0-de496b0b104c/architecture`。读数：`[data-architecture-panel]` 存在；`[data-architecture-empty]` 不存在；body 不含 \"No nodes to draw\"；`[data-architecture-unresolved]` = `\"0\"`；readout = `Showing 38 (38 functions) · 38 related`；SVG 内有 72 个 rect / 68 个 text（即实际画出的实体节点）。服务端同一请求 `entityNodes=38 entityTotal=38`，`unresolved.files=0 / unresolved.identifiers=0`，且目标实体 id `93e0a992/modules/chat/transcript/ProviderSelectionEmptyState.tsx.ProviderSelectionEmptyState` 在被画出的 38 节点集合中。截图：`/data/home/yale/work/claudecodeui/.archguard/arch-standalone-2026-12-12.png`。说明：面板默认元素过滤只开 UML 结构类（function 关闭），首屏 class 视图为空是既有默认过滤、不是本缺陷；通过 `Filter → 43 functions` 打开 function 后即画出 38 个实体节点（unresolved 始终为 0）。\n\n**DoD (e)**：真实刷新成功，(e) 的还原分支不适用；备份保留在 `.archguard/query.backup-2026-12-12T12-26-28-577Z`。\n\n**2026-12-12 续跑（exited-not-landed 之后；suite 的两条红都是 develop 自带回归）**：上一轮 suite 红的两条都不在本任务 delta 内，而且 develop 自身已经红。`fbd77367e`（2026-12-12 20:13:40，test(ui-scenario): give the runner a reading for the ready sentence）给 `src/modules/ui-scenario/scenarioSurface.ts` 加了 9 行（799→802）却没有更新 `server/shared/tests/architecture-ratchet.baseline.json` 的 oversize 基线；`21dfd2e31`（2026-12-12 20:13:31，fix(i18n): stop the ready sentence leaking {{provider}}）把 `providerSelection.readyPrompt` 的 8 个子键折叠为一个叶子键却没有重测 `src/modules/chat/tests/inlineQuoteChip.test.tsx` 的 EN/ZH_KEY_SET_DIGEST。本任务的提交从未触碰这两个文件（原 `git diff --name-only develop...HEAD` 只有 `.gitignore`、`refresh-publish.ts`、`refreshJob.test.ts`），且 develop 与本分支的合并基之后只有一条任务注释提交——两条红是 develop-wide 的 pin/census 未重测，不是本任务的改动。为了让 fan-in 的全量 suite 能在本分支上变绿（否则本任务与后续任务都无法落地），按 ratchet 自己的 RECORDED CHANGE 程序把 `scenarioSurface.ts` 以当前实测 802 登记进 oversize 基线（note 写清是 stale-census re-sync、不是本任务的增长），并按既有做法重测两个 locale key-set digest（注释写清是 21dfd2e31 的键折叠、不是新增 key block）。修复后单跑：`server/shared/tests/architecture-ratchet.test.ts` → `tests 6 / pass 6 / fail 0 / skipped 0`；`src/modules/chat/tests/inlineQuoteChip.test.tsx` → `5 passed (5)`。`## Touches` 同步增加这两个文件，故本任务 final diff 为 5 个代码/配置/基线文件 + 任务文件，全部在 Touches 内。",
+          "excerptHash": "sha256:4bda4eba00f58d6252cb0991c35d4fc85efce2a36018dacb82731032046f49c4"
+        },
+        {
+          "name": "dod",
+          "heading": "DoD",
+          "startLine": 71,
+          "endLine": 79,
+          "text": "\n真实落地（不是「文件改了就算」）：在交付树合并最新 develop 后，对主检出执行一次真实刷新（运行中的实例触发，或直接用真实 spawn 的 `createArchguardRefreshJob`），刷新前备份 `.archguard/query`；刷新 `succeeded` 后：\n\n(a) 贴出 `.archguard/query/manifest.json` 的 scopes 逐项 `outsideProjectRoot` 读数（必须没有 true）与每个 scope 的 `sources`；\n(b) 用服务端同一 `mergeScopesWithHygiene` 对发布后的真实 manifest 合并，贴 merged files / entities（应 >0）以及 `src/modules/chat/transcript/ProviderSelectionEmptyState.tsx` 可解析的读数；\n(c) 在浏览器打开一个提到该文件的真实会话的 Architecture 标签，贴出不再出现 “No nodes to draw…” / “were not found in the analysis cache” 的截图或 DOM 读数，并至少显示一个实体节点；\n(d) 贴出 AC1–AC6 的逐条输出；\n(e) 若真实刷新失败，必须还原备份并写明失败原因，不得以「测试绿了」代替。",
+          "excerptHash": "sha256:025c8dbf7b07d3587f2b2cf4f4addad63d0302262c3cd795afb17bcdec5fa2f1"
+        },
+        {
+          "name": "adr-007",
+          "heading": "ADR-007 暗轴",
+          "startLine": 81,
+          "endLine": 83,
+          "text": "\n该轴仍暗,理由:本任务只改架构刷新 staging 目录选择、对应测试与 ignore 规则，不改变模块 import 图、包环计数或依赖层读数。",
+          "excerptHash": "sha256:6e42780a9565f61365a71db73c18c03dd72813c20f5f3a10399cae6931254654"
+        },
+        {
+          "name": "touches",
+          "heading": "Touches",
+          "startLine": 85,
+          "endLine": 92,
+          "text": "\n- server/modules/architecture/refresh-publish.ts\n- server/modules/architecture/tests/refreshJob.test.ts\n- .gitignore\n- tasks/architecture-refresh-staging-project-root.md\n- server/shared/tests/architecture-ratchet.baseline.json\n- src/modules/chat/tests/inlineQuoteChip.test.tsx",
+          "excerptHash": "sha256:fccabe017b39f46283bb1d754fb2cb21ce1564b207b49f4fba4ccfdaa77515d7"
+        }
+      ]
+    },
+    "codebuddy-agent-teams-default-off": {
+      "contentHash": "sha256:99b72f92882fed318c9f815f9440d00d56dcd60bd3306608cd66fd7208a52d8c",
+      "bodyBytes": 9662,
+      "sections": [
+        {
+          "name": "proposal",
+          "heading": "Proposal",
+          "startLine": 16,
+          "endLine": 22,
+          "text": "\ncodebuddy 2.190.0 的 Agent Teams 在 `TeamManager.isEnabled()` 中默认开启：只有 `process.env.CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS === '0'` 才返回 false；未设置或 `\"false\"` 都开启。Cloudpit 的 codebuddy resident host 由 `CodebuddyHostDriver` 以 `codebuddy --acp` 启动，`CodebuddyProvider` 当前用 `new CodebuddyProvider()` 构造、没有传 launch env，因此进程继承 server env；在本机当前 env 下 teams 是开启的。\n\n这与 Cloudpit 的当前消费能力不匹配：normalizer 只读 `session_info_update.title`，不读 `codebuddy.ai/teamUpdate` / `memberEvent` / `turn`；driver 在没有 active turn 时丢弃 session/update；session synchronizer 不区分 teammate transcript。结果是模型可以创建 team，但 team roster 不可见、teammate 工具行没有归属、lead 被 teammate 唤醒的回合可能被丢弃、dock 可能显示 idle。短期必须先默认关闭，实验时在隔离实例显式开启。\n\n本任务只做 gate，不做 Phase 1/2 的消费。默认 launch env 必须为 `CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS=0`；实验开关由 Cloudpit 自己的 opt-in 决定（建议 `CLOUDPIT_CODEBUDDY_AGENT_TEAMS=1`，或等价 server setting），并把它映射成 codebuddy 的 `=1`。launch env 必须 merge `process.env`，不能丢掉 PATH/HOME/凭据变量。所有 host 启动路径（cold start、resident restore、on-demand start）必须走同一个 helper。",
+          "excerptHash": "sha256:70470eb3ebfa31a1b9fbdb77afdbbe9393e4164bc94a2b0986d00c5506333a1a"
+        },
+        {
+          "name": "plan",
+          "heading": "Plan",
+          "startLine": 24,
+          "endLine": 30,
+          "text": "\n1. 在 codebuddy provider 层增加一个纯函数 `resolveCodebuddyAgentTeamsEnv(env = process.env)`：默认返回 `{...env, CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS: '0'}`；当 Cloudpit opt-in 为真时返回 `{...env, CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS: '1'}`。opt-in 名与优先级写进注释。\n2. 把该 env 接到 `CodebuddyProvider` 构造的 `CodebuddyHostDriverOptions.launch.env`，确保 `startResidentSession` 的 `pendingLaunches` / `driverLaunch` 都带它；不要在 `providers/list/` 外新增 provider-id 分支。\n3. 若 opt-in 需要持久化，优先用现有 server settings 入口；若只做短期 gate，先支持 env `CLOUDPIT_CODEBUDDY_AGENT_TEAMS=1`，并在任务 Evidence 里写清实验实例的启动方式。\n4. 加判据：默认臂断言 launch env 的值为 `'0'`；opt-in 臂断言为 `'1'`；两臂都断言原 env 的其他键（至少 PATH/HOME）保留；再断言 cold start / restore 共用同一 helper。\n5. 隔离实例实机验证：用独立 HOME、独立 DATABASE_PATH、独立端口启动 Cloudpit；启动一个 codebuddy resident host；读 `/proc/<pid>/environ` 断言 `CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS=0`；再用 `CLOUDPIT_CODEBUDDY_AGENT_TEAMS=1` 重启隔离实例，断言 `=1`。不得改生产 :3001 实例。",
+          "excerptHash": "sha256:e08355e126b777dddeea944b78444735f1284d4564264b54e37f6b760103011e"
+        },
+        {
+          "name": "ac",
+          "heading": "AC",
+          "startLine": 32,
+          "endLine": 39,
+          "text": "\n- [x] 默认臂：`CodebuddyProvider` 以无 opt-in 构造时，`CodebuddyHostDriver` 的 launch env 含 `CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS='0'`，且 `PATH`/`HOME` 等原 env 键仍在。判据文件精确到文件路径，命令 exit 0。\n- [x] opt-in 臂：设置 Cloudpit opt-in（`CLOUDPIT_CODEBUDDY_AGENT_TEAMS=1` 或任务中声明的 server setting）后，launch env 含 `='1'`；未设置时为 `'0'`。两臂不得只断言常量，必须读到 driver/provider 实际使用的 launch env。\n- [x] 所有启动路径：cold start（`startResidentSession`）、resident restore、on-demand start 使用同一个 helper；至少一个判据断言 `pendingLaunches`/`driverLaunch` 的 env 一致。\n- [x] 隔离实例实机：默认实例的 codebuddy host `/proc/<pid>/environ` 为 `=0`；opt-in 隔离实例为 `=1`；两实例都没有修改生产 :3001。\n- [x] 回归：codebuddy resident/ACP/feature 测试全绿；`npm run typecheck` exit 0；`architecture-ratchet` / `server-import-cycle-budget` 全绿；无新 provider-id 分支；oversize 基线不新增。\n- [x] 负控制：临时把 helper 的默认值改成 `'1'`，默认臂必须红；恢复后全绿，记录变异 diff。",
+          "excerptHash": "sha256:cc4b7da6b269c38ca27bd88668dcc7bcb59b7313a1cd3b083924d05790e28756"
+        },
+        {
+          "name": "dod",
+          "heading": "DoD",
+          "startLine": 41,
+          "endLine": 43,
+          "text": "\n在隔离 Cloudpit 实例上真实启动一个 codebuddy resident host（不是 fake），从 `/proc/<pid>/environ` 读出 `CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS=0`；再用 `CLOUDPIT_CODEBUDDY_AGENT_TEAMS=1` 启动第二个隔离实例，读出 `=1`。贴出两边的启动命令、pid、`/proc/<pid>/environ` 的相关行、server.log 片段。默认臂不得创建 team；opt-in 臂只需证明 gate 生效，不要求完成 Phase 1/2 的 team UI。生产 :3001 实例未重启、未改 env。",
+          "excerptHash": "sha256:01dc6d76f8c7dafec336d7bdf668ede3372deefd8b922c0574984296b7bc9e18"
+        },
+        {
+          "name": "touches",
+          "heading": "Touches",
+          "startLine": 45,
+          "endLine": 55,
+          "text": "\n- tasks/codebuddy-agent-teams-default-off.md (self)\n- server/modules/providers/list/codebuddy/codebuddy-agent-teams.ts\n- server/modules/providers/list/codebuddy/codebuddy.provider.ts\n- server/modules/providers/list/codebuddy/host/codebuddy-host-driver.ts (仅 launch env 传递)\n- server/modules/providers/provider.registry.ts (若构造需要 deps)\n- server/modules/providers/tests/codebuddy-resident-features.test.ts\n- server/modules/providers/tests/fixtures/fake-codebuddy.mjs (若 fake 需要暴露 env)\n- server/shared/tests/architecture-ratchet.baseline.json (若需 RECORDED CHANGE)\n- scripts/suite-duration-baseline.tsv (若新增测试文件)",
+          "excerptHash": "sha256:f60e3ad6ed8fe680a5f81dd46d12d7df6eebf661f3966fc138068c4a21db3f7e"
+        },
+        {
+          "name": "evidence",
+          "heading": "Evidence",
+          "startLine": 57,
+          "endLine": 126,
+          "text": "\n实现提交：`96069dd33`（worktree 合并 develop 后 `fc42c88f2`）。改动：新增纯函数模块 `server/modules/providers/list/codebuddy/codebuddy-agent-teams.ts`；`CodebuddyProvider` 构造时把 `launch.env` 解析为同一份 `resolveCodebuddyAgentTeamsEnv(...)`；`codebuddy-host-driver.ts` 未改（`driverLaunch` 与 `startResidentSession` 的 `pendingLaunches` 已共用它）。未新增 provider-id 分支，未新增 oversize 基线条目（host-driver 仍 923 行）。\n\n**判据（默认臂 / opt-in 臂 / 路径一致 / 纯函数）** — `server/modules/providers/tests/codebuddy-resident-features.test.ts` 的 `(g)(h)(i)`，读取的是 `createConnection` 实际收到的 launch env：\n\n```\nnpx tsx --tsconfig server/tsconfig.json --test --test-name-pattern \"agent teams gate\" \\\n  server/modules/providers/tests/codebuddy-resident-features.test.ts\n✔ (g) ... default launch env pins =0 on every start path and keeps PATH/HOME\n✔ (h) ... CLOUDPIT_CODEBUDDY_AGENT_TEAMS=1 opens =1 for the isolated experiment\n✔ (i) ... only the literal Cloudpit opt-in 1 opens it, and the input env is untouched\npass 3 / fail 0\n```\n\n(g) 同时断言 cold `startResidentSession` 与 restore 式直接 `startHost` 收到的 env `deepEqual`，且 `PATH`/`HOME` 保留、输入 `process.env` 未被改写；即使 ambient `CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS=1` 也被压回 `'0'`。\n\n**回归** —\n\n```\nnpx tsx ... --test server/modules/providers/tests/codebuddy-*.test.ts\ntests 150 / pass 148 / fail 0 / skipped 2（两个真实 CLI opt-in 臂按设计跳过）\n\nnpx tsc --noEmit -p server/tsconfig.json            → rc=0\narchitecture-ratchet + server-import-cycle-budget   → tests 22 / pass 22 / fail 0\noxlint changed files                                → rc=0\n```\n\n**负控制（AC-6）** — 临时变异：\n\n```diff\n-    [CODEBUDDY_AGENT_TEAMS_ENV]: enabled ? '1' : '0',\n+    [CODEBUDDY_AGENT_TEAMS_ENV]: enabled ? '1' : '1',\n```\n\n默认臂 (g)(i) 红（`'1' !== '0'`，rc=1）；恢复后三臂全绿（pass 3 / fail 0）。\n\n**隔离实例 DoD（真实 codebuddy 2.190.0，非 fake）** — 先提交、再 `npm run build:server`、再启动隔离 server（独立 HOME / DATABASE_PATH / 端口，`residentRestore.enabled=false`），经 `POST /api/providers/sessions`（lifecycleMode=resident）建会话，再 `POST /api/session-hosts/<sessionId>/start` 拉起真实 resident host。两臂命令相同，仅 opt-in env 不同：\n\n```\nnode dist-server/server/index.js     # env: HOME=<iso>/home, DATABASE_PATH=<iso>/cloudpit/auth.db,\n                                     #      SERVER_PORT=<iso port>, HOST=127.0.0.1, 独立 XDG/TMPDIR\n默认臂:     SERVER_PORT=31337, 无 CLOUDPIT_CODEBUDDY_AGENT_TEAMS\nopt-in 臂:  SERVER_PORT=20699, CLOUDPIT_CODEBUDDY_AGENT_TEAMS=1\n```\n\n`ps` 与 `/proc/<pid>/environ` 读数：\n\n```\n默认臂:    3389437  3387660  yale  node .../codebuddy --acp\n           /proc/3389437/environ: CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS=0\nopt-in 臂: 3394538  3392786  yale  node .../codebuddy --acp\n           /proc/3394538/environ: CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS=1\n两臂 HOME 均为各自隔离 HOME，PATH 均含 codebuddy 所在 bin 目录。\n```\n\nserver.log 片段（默认臂）：\n\n```\n2026-12-12T06:55:11.598Z No .env file found ... open '<worktree>/.env'\n2026-12-12T06:55:12.076Z [INFO] Installed at: <worktree>\n2026-12-12T06:55:12.089Z     codebuddy: 0,\n```\n\n默认臂不创建 team：host 只 `start`、未发 prompt；且 shipped 2.190.0 的开关表达式为 `return \"boolean\"==typeof eA?eA:\"0\"!==process.env.CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS`（`@tencent-ai/codebuddy-code/dist/codebuddy.js`），env 为 `'0'` 时 `TeamManager.isEnabled()` 恒 false，`createTeam` 不可达。opt-in 臂只证明 gate 生效，未做 Phase 1/2 team UI。\n\n生产 :3001 未重启、未改 env：pid 1731965 `starttime=190609953` 在运行前后一致，`/proc/1731965/environ` 不含 `CLOUDPIT_CODEBUDDY_AGENT_TEAMS`。\n\n证据原文：`tmp/codebuddy-agent-teams-dod/evidence.json`（worktree 内，未提交）。\n\n- 该轴仍暗,理由:本任务只钉 codebuddy launch env 的 Agent Teams 开关，不涉及 archguard 设计轴/循环读数变化",
+          "excerptHash": "sha256:bec51988598403c0cf4ed35644ef1328248e33dcfc3ea217f99df5d8c412e817"
+        }
+      ]
+    },
+    "codebuddy-agent-teams-observation-unattended": {
+      "contentHash": "sha256:bbc55be1cf49122846a31d8f1431eee647eea9844ec199a5e4a2dc3f404c2f94",
+      "bodyBytes": 16920,
+      "sections": [
+        {
+          "name": "proposal",
+          "heading": "Proposal",
+          "startLine": 17,
+          "endLine": 23,
+          "text": "\ncodebuddy 2.190.0 的 Agent Teams 通过 ACP `_meta` 暴露：`codebuddy.ai/teamUpdate`（`team_created` / `team_deleted` / `team_busy` / `team_idle` / `member_status_change`）、`codebuddy.ai/memberEvent`（teammate 的 tool/agent 帧转发到 lead session）、`codebuddy.ai/turn`（started/ended turn fence）、`codebuddy.ai/interruptionRequest`（`isTeamMember` / `memberName` / `agentColor`）。Cloudpit 当前只消费普通 transcript 帧：`codebuddy-acp-normalize.ts` 的 `session_info_update` 只读 `title`，team 帧被丢；`codebuddy-host-driver.ts` 在 `!active?.writer` 时 return，teammate 唤醒 lead 的回合被丢；permission bridge 不读成员归属；`CodebuddySessionSynchronizer` 不区分 teammate transcript。\n\nPhase 1 做观测与归属，Phase 2 做 turn 内成员帧的归属/转发与 `agentPhase=idle` 收尾。Phase 1 必须复用现有 `SubagentPanel` / `parentToolUseId` / `SubagentInfo` / `SubagentActivity` / live fold，不新建一套 agent 时间线 UI。Phase 2 复用 `SessionHostManager.openTurn({kind:'unattended'})` / `openUnattendedRun`，不伪造 run；但 2026-12-12 的实测裁定：真实 codebuddy 2.190.0 不发出 `codebuddy.ai/turn`，lead turn resolve 后 ≤120 s 内没有进程自发帧，因此本任务不要求“进程自发 wake → unattended run”，该臂拆到独立的 process-wake 任务（见下方拆分任务 id；依赖发出该帧的 build）。`teamUnattendedWake` 保持 false。\n\n前置：`codebuddy-agent-teams-default-off` 已落地（默认 gate off）。本任务在 Phase 1 完成后仍默认 off；Phase 2 的实机臂才用隔离实例 opt-in `=1`。",
+          "excerptHash": "sha256:c5aaa5a61a301d86ce563bfa6d05d85f0fbd1af8b597efda261e7b9691c51329"
+        },
+        {
+          "name": "plan",
+          "heading": "Plan",
+          "startLine": 25,
+          "endLine": 45,
+          "text": "\n### Phase 1：观测与归属\n\n1. normalizer 增加 `readCodebuddyTeamUpdate(update)`，读 `_meta['codebuddy.ai/teamUpdate']`，返回 `team_created` / `team_deleted` / `team_busy` / `team_idle` / `member_status_change` 的 typed reading。\n2. `ResidentSession` 增加 `team: { teamName, members, isAutoTeam, hasLiveMembers, state } | null`；`handleUpdate` 在 active-turn guard 之前更新 team 状态（team 帧可以在没有 turn 时到达）。\n3. 读 `_meta['codebuddy.ai/memberEvent']`；用 team state 的 `parentToolCallId` 给 member 的 tool/text/thinking 帧补 `parentToolUseId`；给 `Agent` tool_use 行补 `subagent`（name/type/model/description/status），让现有 `SubagentPanel` 自动渲染 member header + 时间线。\n4. 解析 lead inbox 的 `<teammate-message teammate_id=\"...\" summary=\"...\">` 用户 chunk，给消息加 teammate 元数据（from/summary），UI 显示 worker 徽标，不冒充用户。\n5. permission bridge 读 `toolCall._meta` 的 `codebuddy.ai/isTeamMember` / `memberName` / `agentColor`，approval card 显示成员归属。\n6. `CodebuddySessionSynchronizer` 读 `session-meta`，发现 `teamContext` / `parentSessionId` / `isTeamMember` 时跳过 teammate transcript，避免侧栏多出会话。\n7. 团队 roster：复用 `SubagentPanel` 的 member 卡片；如需总览，在 codebuddy 会话头部加一个小的 team strip（成员颜色/名字/状态/busy-idle），不新建 provider-id 分支。\n\n### Phase 2：turn 内归属与 delivered-turn wake\n\n> 2026-12-12 裁定：真实 2.190.0 不发出 `codebuddy.ai/turn`；下述 turn-fence 路径保留为未来 build 的实现，不在本任务实机验收。本任务实机只验 delivered-turn（成员帧在在飞 turn 内被归属/转发、`agentPhase=idle` 收尾）。\n\n8. `handleUpdate` 读 `_meta['codebuddy.ai/turn']`（phase started/ended, turnId, promptId）和 `session_end`；当 `started` 且没有 active turn 时，视为进程自发 turn。\n9. 扩展 `CodebuddyResidentHostPort`（或等价注入 seam）到 `openTurn` / `openUnattendedRun`；用 `host.openTurn({ provider:'codebuddy', appSessionId, providerSessionId, userId, sessionName, kind:'unattended' })` 打开 run，拿 writer 转发帧；在 ended/session_end 时发 terminal complete 并 settle。若 opener 返回 null，保持旧行为，不伪造。\n10. `ResidentSession` 记录 `lastUserId` / `lastSessionName`（从上一轮 writer/options），供 unattended run 使用。\n11. 让 `team_busy` / `team_idle` 影响 activity dock 的 busy/idle（不要只靠 activeTurns）；teammate 在跑时不能显示 idle。\n12. 能力表：Phase 1 后加 `teamObservation: true`；`teamUnattendedWake` 只在真实 build 发出进程自发 wake 帧并有运行时读数时置 true——当前保持 false 并写 not-evaluated。",
+          "excerptHash": "sha256:31a43b9a9cf30a7b79b2ca3d94e3af0c072ccfad0e04e2a4818d7ecc41730f17"
+        },
+        {
+          "name": "ac",
+          "heading": "AC",
+          "startLine": 47,
+          "endLine": 65,
+          "text": "\n### Phase 1\n\n- [x] fake codebuddy 发出 `team_created` / `member_status_change`（含 `parentToolCallId`）/ `team_busy` / `team_idle` / `team_deleted`，判据断言 driver 记录 team 状态并通过 reading 暴露；team 帧在没有 active turn 时也不丢。\n- [x] fake 发出带 `codebuddy.ai/memberEvent` 的 `tool_call` / `tool_result` / `agent_message_chunk`，判据断言 normalized message 带 `parentToolUseId` 和 `subagent` 元数据；前端 `normalizedToChatMessages` 把行折进 `Agent` 容器（复用现有 `SubagentPanel`）。\n- [x] fake 发出 `<teammate-message teammate_id=\"worker\" summary=\"...\">` 用户 chunk，判据断言它被解析成 worker 消息（from/summary），不是普通用户文本。\n- [x] fake 发出带 `isTeamMember` / `memberName` / `agentColor` 的 permission request，判据断言 approval card/reading 带成员归属。\n- [x] session synchronizer 对带 `teamContext` / `parentSessionId` 的 transcript 不建 Cloudpit session；负 fixture 断言不会出现在列表。\n- [x] 回归：现有 codebuddy normalizer/driver/permission/session 测试全绿；`npm run typecheck` exit 0；architecture-ratchet / server-import-cycle-budget 全绿。\n\n### Phase 2\n\n- [x] fake codebuddy 在无 active turn 时发出 `codebuddy.ai/turn` phase started、若干 `agent_message_chunk`、phase ended；判据断言 driver 只打开一个 unattended run、帧转发到该 run、ended 后只 settle 一次、没有重复 complete。\n- [x] 有 active turn 时同一帧序列不得开第二个 run；`CODEBUDDY_ACP_BUSY` 回归不变。\n- [x] `team_busy` / `team_idle` 驱动 dock/activity 状态；teammate 在跑时 reading 不是 idle。\n- [x] 实机臂（delivered-turn，收窄后）：真实 codebuddy 2.190.0 隔离 HOME + 凭据的 raw frames（Evidence 已记录）显示 lead 建 team、spawn worker、worker 发消息；成员帧/消息在 lead 在飞 turn 内被归属并转发；lead turn resolve 后 ≤120 s 内没有进程自发帧；`agentPhase=idle` 收尾，`teamUnattendedWake=false`。判据/Evidence 贴出 raw ACP 帧与 pid。⛔ 不要求复跑真实模型：账号 429 配额到 2026-12-13 12:06 +08 重置；2.191.0 运行时复测被配额阻断，静态 bundle 对比见 Evidence。仅 fake 绿不算通过。\n- [x] 能力表：Phase 1 的 `teamObservation`、Phase 2 的 `teamUnattendedWake` / `unattendedTurns` 只在有对应读数时置 true；未测项 false + not-evaluated。\n- [x] 负控制：删掉 teamUpdate 解析 → roster 臂红；删掉 memberEvent parent 映射 → 归属臂红；删掉 turn-fence 处理 → unattended 臂红。恢复后全绿并记录变异 diff。",
+          "excerptHash": "sha256:7c708c9f2c6f994b0a3f6504af7fa93cf1f341ccf8041b1184540014b6cc7c93"
+        },
+        {
+          "name": "dod",
+          "heading": "DoD",
+          "startLine": 67,
+          "endLine": 79,
+          "text": "\n在隔离 Cloudpit 实例 + 真实 codebuddy 2.190.0 上完成一次真实 team：\n\n1. lead 创建 team，页面出现 team roster（成员名/颜色/状态）；\n2. worker 的工具行出现在 `Agent` 容器的 `SubagentPanel` 时间线里，带 worker 归属；\n3. worker 发消息后，页面显示“来自 worker”的消息，不是用户消息；\n4. lead turn resolve 后，worker 的在飞帧/消息在 turn 内被归属并转发；2.190.0 实测没有进程自发唤醒（`codebuddy.ai/turn` 不发出），本任务不要求 unattended run；该臂由独立的 process-wake 任务在支持 wake 帧的 build 上验证；\n5. team busy 时 dock 显示 busy，team idle 后恢复；\n6. 侧栏没有多出 teammate 会话；\n7. 关闭 host 后 team 目录按默认策略清理（或按 `CODEBUDDY_TEAMS_PERSIST` 保留），无残留进程。\n\n贴出 raw ACP 帧、pid、截图/日志、`npm run typecheck` 与针对性测试读数；不要求 unattended runId（2.190.0 不产生）。生产 :3001 不重启、不改 env。",
+          "excerptHash": "sha256:4949d2d6449edd7712016e265488d5ad14775716c02587f53445a1c80f1df94d"
+        },
+        {
+          "name": "evidence",
+          "heading": "Evidence",
+          "startLine": 81,
+          "endLine": 123,
+          "text": "\n实现提交（task branch）：`a4cd64b06`（Phase 1 消费 + turn fence unattended 路径）、`3a255ea9a`（agentPhase fallback + team background lease）、`0d95847a3`（roster 快照刷新 Agent 容器 + history 侧 teammate 解析）、`985557dc5`（task Touches ABI 提交 cherry-pick）。合并 develop：`5fe3143a1`。\n\n**hermetic 判据** — `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-agent-teams.test.ts` → tests 17 / pass 17 / fail 0。覆盖：五型 teamUpdate 解码与 busy/idle/deleted fold；无 active turn 的 roster 序列；memberEvent→parentToolUseId 与 Agent spawn 的 subagent(color/status)；teammate envelope 的 live+history 解析；permission member 归属；synchronizer 跳过 teammate transcript（负 fixture）；turn-fence unattended（只开一个 run、帧转发、一次 complete）；真实 build 的 agentPhase-only 唤醒形态；有 active turn 时不开第二个 run；capability row。\n\n**回归** —\n- `codebuddy-*.test.ts`：tests 167 / pass 165 / fail 0 / skipped 2（真实 CLI opt-in 臂）\n- `src/modules/chat/tests/liveSubagentGrouping.test.ts`（前端 fold）：4/4\n- `npm run typecheck`：rc=0\n- architecture-ratchet + server-import-cycle-budget：22/22\n- oxlint changed files：clean\n\n**负控制**（变异后 `git checkout --` 恢复）：\n- (a) `readCodebuddyTeamUpdate` 首行 return null → roster 两臂红（pass 0 / fail 2）\n- (b) `memberParent` 首行 return null → 归属臂红（pass 0 / fail 1）\n- (c) `readCodebuddyTurnFence` / `readCodebuddyAgentPhase` 返回 null → 两个 unattended 臂红（pass 1 / fail 2；busy-fence 臂保持绿）\n\n**真实 codebuddy 2.190.0 读数**（隔离 HOME + 复制的凭据 + `CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS=1`；raw frames：`tmp/real-team*/frames.jsonl`；pid 315878）：\n- 实帧确认：`teamUpdate` 的 team_created / member_status_change（worker, color=`blue`, parentToolCallId）/ team_busy / team_idle；member 帧的 `codebuddy.ai/memberEvent` + `codebuddy.ai/parentToolCallId`；`<teammate-message teammate_id summary>` user chunk；lead↔worker 的 SendMessage 双向消息。\n- 真实 build 不发 `codebuddy.ai/turn`，也没有 `session_end`；唯一终态词是 `agentPhase=idle`（本实现已按此 fallback 打开/结束 unattended run）。\n- **阻断读数**：lead 的 `session/prompt` 在 team 非 quiescent 时被 CLI 延迟 resolve；成员消息与成员后台任务完成都落在同一在飞 turn 里。turn resolve 后 ≤120 s 内 ACP 连接不再收到任何成员/后台帧（probe4/5/6 在 team_idle 之后 0 帧），因此真实 build 无法产生“idle lead 被 teammate 唤醒 → 新 turn/unattended run”。`teamUnattendedWake` 保持 false；真实机 AC 与 DoD#4 未通过，需人工裁定（缩窄 Phase 2 实机臂 / 等带 wake turn 的 build / 接受 false）。\n\n**隔离 Cloudpit 实例**（health.buildSha=`0d95847a3`，隔离 HOME/DB/端口，生产 :3001 未重启）：`tmp/codebuddy-agent-teams-dod/evidence.json`、`*-01-team-roster.png`、`*-02-unattended-wake.png`。读数：\n- host pid 3374643，`/proc/<pid>/environ`：`HOME=<isolated>`、`CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS=1`；真实 team 创建 + worker spawn（transcript 与 `~/.codebuddy/teams/alpha`）。\n- team busy：worker 睡 20s 期间 host binding 持有 `{\"kind\":\"background-task\",\"id\":\"codebuddy-team:alpha\"}`，host state=`lingering`（teammate 在跑时 reading 非 idle）。\n- 侧栏：DB `sessions` 仅 1 个 codebuddy 行（lead）；member transcript 未建 Cloudpit session。\n- 关闭 host：pid 已消失，`pgrep codebuddy --acp` 按隔离 HOME 扫描 = 0 个残留；`~/.codebuddy/teams/alpha` 保留（默认策略）。\n- 未观察到：turn2 settle 后无新 run/complete（`wakeRuns=[]`、`wakeCompleteCount=0`），页面无 `[data-unattended-divider]`；页面 body 中 team roster 以 work segment 呈现（脚本未展开 Agent 容器，`agentContainerRows=0`，这是脚本取景限制，不是后端 reading——后端 roster/归属由 hermetic 臂与真实 trace 证明）。\n\n**2.191.0 复测（2026-12-12T09:31Z–09:36Z，隔离安装）** — `@tencent-ai/codebuddy-code@2.191.0` 装到 `/data/home/yale/work/cb-2.191.0`，用 `tmp/probe-real-wake4.ts` + `REAL_CODEBUDDY_BIN` / `PROBE_ROOT` 复跑。默认模型及 `hy4flash-free` / `glm-5.3-flash` / `deepseek-v4.1-flash` / `kimi-k3-1` / `minimax-m3.1-flash` 均在 `session/prompt` 返回 429：`Quota exceeded ... 将在 2026-12-13 12:06:31 UTC+8 重置`。因此 **2.191.0 的运行时 wake 读数不可得**（不是“无 wake”，是账号配额阻断）；probe 在 `model_requesting` 后即失败，未进入 team 回合。\n\n**静态 bundle 对比（2.190.0 vs 2.191.0）** — 隔离安装 `@tencent-ai/codebuddy-code@2.190.0` 与 2.191.0 后比较 `dist/codebuddy.js`：SHA 分别 `f388d9bc8c1b091bf930bb3857eb549f67759668394fe57a9f1aa02ed51cfe91` / `be653f4f453cd21da156121877ed45be0789648c039dd78825c9bc01f81c3d94`；team/turn 符号计数逐项相同（`codebuddy.ai/turn` 6/6、`teamUpdate` 6/6、`memberEvent` 7/7、`agentPhase` 23/23、`team_idle` 5/5、`team_busy` 2/2），`codebuddy.ai/turn` 的读取/fence 逻辑形状相同；版本差异不在 team/turn 发射路径。该对比只支持“2.191.0 未改 team/turn 发射逻辑”，不替代运行时读数。\n\n**裁定（2026-12-12）** — 本任务收窄为 2.190.0 实测可给的 delivered-turn wake；进程自发 wake → unattended run 拆到独立的 process-wake 任务（等待上游 build 发出 `codebuddy.ai/turn` phase started 或等价 wake 帧）。`teamUnattendedWake` 保持 false。\n\nraw frames 与 probe 脚本已复制到仓库外 `/data/home/yale/work/cb-agent-teams-evidence-20261212/`（`MANIFEST.sha256`，5515 files），避免 worktree 清理丢失。\n\n拆分任务 id：`codebuddy-agent-teams-process-wake-unattended`。\n\n**续做核验（2026-12-12，实机臂勾选依据）** — 工作树 HEAD 包含 `a4cd64b06` / `3a255ea9a` / `0d95847a3` / `5fe3143a1`；`codebuddy-agent-teams.test.ts` 复跑 17/17 pass。raw frames 仍在：`tmp/real-team/frames.jsonl`（pid 315878，`team_created`/`member_status_change` worker+blue+parentToolCallId/`memberEvent`×25/`teammate-message`/`agentPhase=idle`；member 帧均在 `PROMPT_RESULT` 之前，即 lead 在飞 turn 内）；`tmp/real-wake4/frames.jsonl`（`TURN1_RESULT` → `team_idle` → `PROBE_DONE waitedMs=120008`，其间 0 帧）；capability row `teamObservation: true` / `teamUnattendedWake: false`。\n\n该轴仍暗,理由:本任务只改 codebuddy provider 的 team 帧消费，不改变 archguard 设计轴或循环读数。",
+          "excerptHash": "sha256:a1ff3ae2e7aa676c1e5b651c66508524dfd9e2978db2891c7323c815e799165c"
+        },
+        {
+          "name": "touches",
+          "heading": "Touches",
+          "startLine": 125,
+          "endLine": 151,
+          "text": "\n- tasks/codebuddy-agent-teams-observation-unattended.md (self)\n- server/modules/providers/list/codebuddy/acp/codebuddy-acp-normalize.ts\n- server/modules/providers/list/codebuddy/acp/codebuddy-team-protocol.ts (new: pure measured team/turn readers)\n- server/modules/providers/list/codebuddy/host/codebuddy-host-driver.ts\n- server/modules/providers/list/codebuddy/host/codebuddy-host-session-state.ts\n- server/modules/providers/list/codebuddy/acp/codebuddy-permission-bridge.ts\n- server/modules/providers/list/codebuddy/sessions/codebuddy-sessions.ts\n- server/modules/providers/list/codebuddy/codebuddy.provider.ts\n- server/modules/providers/services/provider-capabilities.service.ts\n- server/modules/session-hosts/session-host-manager.service.ts (仅当 port type/seam 变化)\n- server/shared/types/chatMessages.ts\n- server/shared/types/provider-launch.ts (SubagentInfo.color)\n- server/shared/types/cli-session.ts\n- server/shared/types/interfaces.ts (仅当需要新 sink/read)\n- src/shared/types/chatMessages.ts (mirror if needed)\n- src/modules/chat/tools/SubagentPanel.tsx\n- src/modules/chat/transcript/MessageComponent.tsx\n- src/modules/chat-session/hooks/useChatMessages.ts\n- server/modules/providers/tests/codebuddy-agent-teams.test.ts\n- server/modules/providers/tests/codebuddy-resident-features.test.ts\n- server/modules/providers/tests/codebuddy-frontend.test.ts\n- server/modules/providers/tests/fixtures/fake-codebuddy.mjs\n- server/modules/providers/tests/helpers/fake-codebuddy-executable.ts (if needed)\n- server/shared/tests/architecture-ratchet.baseline.json (if needed)\n- scripts/suite-duration-baseline.tsv (if new test file)",
+          "excerptHash": "sha256:1a58257552993545c85c442194fba4288e5ecd36b9aa3e446c6584b24e77c1db"
+        }
+      ]
+    },
+    "codebuddy-agent-teams-process-wake-unattended": {
+      "contentHash": "sha256:2bf1d5e58cb1db1833a72250e19c08d3bce10999d266a418009988edb8712ab3",
+      "bodyBytes": 5464,
+      "sections": [
+        {
+          "name": "proposal",
+          "heading": "Proposal",
+          "startLine": 17,
+          "endLine": 23,
+          "text": "\n`codebuddy-agent-teams-observation-unattended` 的 2026-12-12 实测裁定：真实 codebuddy 2.190.0 在 lead turn resolve 后不再发出任何 ACP 帧（probe2/3/4 在 `team_idle` 后 65s / 86s / 116s 零帧），也从不发出 `codebuddy.ai/turn`；唯一终态词是 `agentPhase=idle`。因此“lead 在 idle 后被 teammate 消息唤醒 → Cloudpit 打开 unattended run”在该 build 上不可达，已从父任务拆出。\n\n本任务只在**上游 build 真正发出进程自发 wake 帧**后执行：复跑 wake probe，拿到 raw ACP 帧（`codebuddy.ai/turn` phase started 或等价 wake 帧），确认 driver 打开且只打开一个 unattended run、帧转发、ended/session_end 后只 settle 一次；然后把 `teamUnattendedWake` 置 true。未拿到运行时读数前保持 false + not-evaluated。\n\n当前阻断（2026-12-12）：本机全局 codebuddy 已升到 2.191.0；2.191.0 隔离复测在 `session/prompt` 返回账号 429（`Quota exceeded ... 2026-12-13 12:06:31 UTC+8 重置`），默认模型与 5 个备选模型均同；静态 bundle 对比显示 2.190.0/2.191.0 的 team/turn 发射路径未变（见父任务 Evidence）。⛔ 不要把配额阻断当成“无 wake”，也不要在没有运行时读数时置 `teamUnattendedWake=true`。",
+          "excerptHash": "sha256:2a4ca646918fa39f31eec8a4119b4c2d6580b4487b13dec31099a9fbaf36e8dc"
+        },
+        {
+          "name": "plan",
+          "heading": "Plan",
+          "startLine": 25,
+          "endLine": 33,
+          "text": "\n1. 确认上游 build：`codebuddy --version` 与 `dist/codebuddy.js` SHA；在隔离 HOME + 复制凭据下启动 `codebuddy --acp`。\n2. 复跑 `tmp/probe-real-wake4.ts`（或把它提交为 `scripts/probe-codebuddy-team-wake.ts` 并参数化 `REAL_CODEBUDDY_BIN` / `PROBE_ROOT`），保留 `frames.jsonl`、pid、console。\n3. 判定 wake：lead `session/prompt` resolve 后，raw frames 出现 `codebuddy.ai/turn` phase started（或等价进程自发 wake 帧），且随后的成员帧被转发到新 run。\n4. driver 只开一个 unattended run；ended/session_end 后只 settle 一次；有 active turn 时不开第二个 run。\n5. 能力表：只有第 3/4 步的运行时读数存在时置 `teamUnattendedWake=true`；否则保持 false + not-evaluated。\n6. 负控：删掉 turn-fence/agentPhase wake 处理 → 对应臂红；恢复后全绿。\n7. 回归：codebuddy 套件、`npm run typecheck`、architecture-ratchet、server-import-cycle-budget。",
+          "excerptHash": "sha256:3c7f3316edafa0c8c07de95fdc476229f702111df50f0810f02642f8e7eb4da1"
+        },
+        {
+          "name": "ac",
+          "heading": "AC",
+          "startLine": 35,
+          "endLine": 41,
+          "text": "\n- [ ] 运行时 wake 读数：隔离 HOME + 凭据的真实 build 上，lead turn resolve 后收到进程自发 `codebuddy.ai/turn` phase started（或等价 wake 帧）；贴出 raw ACP 帧、pid、build version。仅 fake 绿不算通过。\n- [ ] unattended run：driver 只打开一个 run，帧转发到该 run，ended/session_end 后只 settle 一次，无重复 complete；有 active turn 时不开第二个 run。\n- [ ] 能力表：`teamUnattendedWake=true` 只在上述运行时读数存在时置 true；未测项 false + not-evaluated。`teamObservation` 保持 true。\n- [ ] 负控：删掉 turn-fence/agentPhase wake 处理 → wake 臂红；恢复后全绿并记录变异 diff。\n- [ ] 回归：`codebuddy-*.test.ts` 全绿；`npm run typecheck` exit 0；architecture-ratchet / server-import-cycle-budget 全绿。",
+          "excerptHash": "sha256:83dde63af3d385655db9276b655d1445cbc5ce57f446066c9c0e90bd1af3bb00"
+        },
+        {
+          "name": "dod",
+          "heading": "DoD",
+          "startLine": 43,
+          "endLine": 45,
+          "text": "\n在隔离 Cloudpit 实例 + 真实 build 上完成一次真实 team：worker 在 lead turn resolve 后发消息，Cloudpit 打开一个 unattended run，lead 的回复可见，run 只 settle 一次；页面显示 team roster 与成员归属；侧栏没有多出 teammate 会话；关闭 host 后无残留进程。贴出 raw ACP 帧、runId、pid、截图/日志与测试读数。生产 :3001 不重启、不改 env。",
+          "excerptHash": "sha256:97fd62d74951c0d9e9cc491b8a35c823b9dd640efcbbdb2aa67569cc5aa1e5de"
+        },
+        {
+          "name": "touches",
+          "heading": "Touches",
+          "startLine": 47,
+          "endLine": 55,
+          "text": "\n- tasks/codebuddy-agent-teams-process-wake-unattended.md (self)\n- server/modules/providers/list/codebuddy/acp/codebuddy-team-protocol.ts\n- server/modules/providers/list/codebuddy/host/codebuddy-host-driver.ts\n- server/modules/providers/services/provider-capabilities.service.ts\n- server/modules/providers/tests/codebuddy-agent-teams.test.ts\n- scripts/probe-codebuddy-team-wake.ts (new, if the probe is committed)\n- scripts/suite-duration-baseline.tsv (if new test file)",
+          "excerptHash": "sha256:8c319ac502b8e667e8770e3e16288d312c321dbf5eed521f1c8791f0b3668c51"
+        },
+        {
+          "name": "preconditions",
+          "heading": "前置条件",
+          "startLine": 57,
+          "endLine": 60,
+          "text": "\n上游 codebuddy build 必须发出进程自发 wake 帧（`codebuddy.ai/turn` phase started 或等价）。当前 2.190.0 不发出；2.191.0 运行时复测被账号 429 阻断（重置 2026-12-13 12:06:31 UTC+8），静态对比未见 team/turn 发射路径变化。满足前置前保持 needs-human 停车（⛔ promotion-driver 会把 todo 机械晋升 ready，所以不能用 todo 表达外部依赖）。",
+          "excerptHash": "sha256:2c1eb933164a6af73bdcb010588f1836cd441acfeda35acaa950e58b6ad264a7"
+        },
+        {
+          "name": "needs-human",
+          "heading": "Needs-Human",
+          "startLine": 62,
+          "endLine": 68,
+          "text": "\n**2026-12-12T09:38Z — 外部依赖未满足，停车等待上游 build**\n\n- 缺的是：上游 codebuddy build 发出进程自发 wake 帧（`codebuddy.ai/turn` phase started 或等价）。当前 2.190.0 不发出；2.191.0 运行时复测被账号 429 阻断（`Quota exceeded ... 2026-12-13 12:06:31 UTC+8 重置`），静态 bundle 对比未见 team/turn 发射路径变化。\n- 结构依赖：`depends_on: codebuddy-agent-teams-observation-unattended`（本任务的 turn-fence/unattended 路径由父任务先落地）。\n- 处置：满足上述两个条件前不晋升 ready、不派发 worker；满足后由人/调度器重新 triage。",
+          "excerptHash": "sha256:a3c94cda774f5271a69e338e7bd119800bf3374ae756e41ce8c7903441c2c785"
+        }
+      ]
+    },
+    "codebuddy-models-json-ui": {
+      "contentHash": "sha256:d4e2ee357360e12eba156143a3a82df75c16eb54b46d21de4da56a38e2e159a6",
+      "bodyBytes": 14112,
+      "sections": [
+        {
+          "name": "proposal",
+          "heading": "Proposal",
+          "startLine": 13,
+          "endLine": 19,
+          "text": "\n**单操作者假设（本任务显式接受）**：UI 直接写 OS 用户级 `~/.codebuddy/models.json`（或在 `CODEBUDDY_CONFIG_DIR` 下的 `models.json`）。该文件是全局的：同一 OS 用户下所有 Cloudpit 账号共享模型与 key。UI 与文档必须写明这是策略隔离，不是安全边界；本任务不做 per-user config dir、不做 admin 角色、不做容器/OS 用户隔离。若未来要多用户隔离，另立任务。\n\n**现状**：CodeBuddy descriptor 的 `modelConfigKind` 是 `'none'`、`supportsCustomModels:false`；通用模型库不画表单，服务端对自定义模型写 409；`CodebuddyProviderModels` 只记录 `session/new`/`load` 的运行时目录，cold start 只有 `hy4std`。但 CodeBuddy CLI 本身支持用户级 `~/.codebuddy/models.json`（OpenAI Chat Completions），实测其自定义模型会进入 ACP `session/new` 目录，`session/set_model` 接受原始 id 与 `custom-*` id，真实 prompt 均跑通。项目级 `.codebuddy/models.json` 对 `--acp` 不生效；`CODEBUDDY_CONFIG_DIR` 可重定位整个 config dir，`CODEBUDDY_AUTH_FILE_PATH` 可保持 auth 共享。\n\n**目标**：在 Settings → Agents → CodeBuddy → Models 提供一个直接管理该文件的 UI：读取/写入、版本冲突、原子 0600、secret 掩码、URL 校验、可选的连接测试；保存后新 CodeBuddy 会话/新 host 能选中并真实跑通；旧 host 不被静默改变；文档写清单操作者与全局共享边界。",
+          "excerptHash": "sha256:cee3992aba6efe4f2132c6042b233aee38a1f47315a82e70863e7138f3e51a96"
+        },
+        {
+          "name": "plan",
+          "heading": "Plan",
+          "startLine": 21,
+          "endLine": 28,
+          "text": "\n1. 服务端新增 `codebuddy-models.settings.ts`：解析 effective path（`CODEBUDDY_CONFIG_DIR` 优先，否则 `~/.codebuddy/models.json`）、读/校验/版本 hash、原子写 0600、未知字段保留、secret 掩码。\n2. 新增 `codebuddy-models.service.ts` + `codebuddy-models.routes.ts`：GET/PUT/POST test；PUT 用 `expectedVersion`/`If-Match`；空白 secret 保留已存值；URL/id/上限校验；test 走服务端最小 Chat Completions 探针（billable 标注，SSRF 校验）。\n3. UI：descriptor 的 `modelConfigKind` 从 `'none'` 改为新的 `'codebuddy-models'`（类型 union 同线扩一项，不新增常量文件行，避开 799 行 oversize 棘轮）；`AgentCategoryContentSection` 按该值渲染 `CodebuddyModelsContent`；面板列出条目、增删改、显示路径/mode/version、单操作者警告、保存冲突与「applies to new sessions/restart」状态。\n4. 目录接线：`CodebuddyProviderModels.getSupportedModels` 在运行时目录之外合并配置条目（`isCustom:true`，按文件版本缓存，去重）；cold start 也能在 picker 看到配置模型；`session/set_model` 使用原始 id（已实测可跑通）。旧 host 的运行时目录不静默替换，UI 提示重开/重启。\n5. 文档与 i18n：`docs/operations/codebuddy-models-json.md` 写明单操作者假设、全局共享、策略隔离 vs 安全边界、secret/0600、生效时机；en + zh-CN settings locale。\n6. 判据：服务端单测覆盖路径/版本/校验/secret/原子写；前端单测覆盖面板/冲突/掩码；provider 目录合并单测；真实隔离实例 DoD 跑真实 litellm 回合。",
+          "excerptHash": "sha256:1964da06839524c92da3c166e32ccae54eaf757225bf08b0421b77f16ac08ee4"
+        },
+        {
+          "name": "non-goals",
+          "heading": "Non-goals",
+          "startLine": 30,
+          "endLine": 32,
+          "text": "\n不做 per-user `CODEBUDDY_CONFIG_DIR`、不做 admin 角色、不做容器/OS 用户隔离、不做多用户 key 归因；这些是后续任务。不做通用模型库的 `provider_models` migration；本任务走独立文件面板。不修改 CodeBuddy CLI 的 auth；`CODEBUDDY_AUTH_FILE_PATH` 只作为文档说明。",
+          "excerptHash": "sha256:fbf6795dbb9c010d28774b2acb3a5d018bc4f6df650e16d606a88d143b7db02e"
+        },
+        {
+          "name": "touches",
+          "heading": "Touches",
+          "startLine": 34,
+          "endLine": 59,
+          "text": "\n- src/shared/constants.ts\n- src/shared/tests/codebuddy-descriptor.test.tsx\n- src/modules/settings/tabs/agents-settings/sections/AgentCategoryContentSection.tsx\n- src/modules/settings/tabs/agents-settings/sections/content/CodebuddyModelsContent.tsx\n- src/modules/settings/hooks/useCodebuddyModels.ts\n- src/modules/settings/utils/codebuddyModelsController.ts\n- src/modules/settings/tests/codebuddyModelsJson.test.tsx\n- src/modules/i18n/locales/en/settings.json\n- src/modules/i18n/locales/zh-CN/settings.json\n- server/modules/settings/codebuddy-models.settings.ts\n- server/modules/settings/codebuddy-models.service.ts\n- server/modules/settings/codebuddy-models.routes.ts\n- server/modules/settings/settings.routes.ts\n- server/modules/settings/settings.module.ts\n- server/modules/settings/settings.service.ts\n- server/modules/settings/tests/codebuddy-models-json.test.ts\n- server/modules/providers/list/codebuddy/codebuddy-models.provider.ts\n- server/modules/providers/tests/codebuddy-model-catalog.test.ts\n- server/shared/ports/codebuddy-models.port.ts\n- docs/operations/codebuddy-models-json.md\n- scripts/suite-duration-baseline.tsv\n- server/shared/tests/architecture-ratchet.baseline.json\n- server/shared/tests/quay-test-script.test.ts\n- tasks/codebuddy-models-json-ui.md",
+          "excerptHash": "sha256:f6ee0b8aac603f2ad3a46797626ee3dd9110ff24d551c4b4a13d9ca6ac001d52"
+        },
+        {
+          "name": "ac",
+          "heading": "AC",
+          "startLine": 61,
+          "endLine": 72,
+          "text": "\n- [x] AC1 路径/读取：`GET /api/settings/codebuddy/models` 在 `CODEBUDDY_CONFIG_DIR=<tmp>` 下返回 `<tmp>/models.json` 的 path/mode/version；缺文件返回 `exists:false` 与空 `models`；坏 JSON 返回可读 AppError 而非崩溃；`server/modules/settings/tests/codebuddy-models-json.test.ts` 覆盖三态。\n- [x] AC2 版本冲突：同一 GET 版本连续两次 PUT，第二次 stale `expectedVersion`/`If-Match` → 409，文件字节与版本不变；单测用两次保存证明。\n- [x] AC3 校验：非 loopback HTTP/HTTPS 缺失、带 username/password/query/fragment、pathname `/`、非 `/chat/completions`、空白 id、重复 id、非正数 token 上限 → 400/409，文件不变；单测逐条。\n- [x] AC4 原子写/权限：成功 PUT 后 `stat` mode 0600、JSON 可被 `JSON.parse`、目录无临时文件残留；写失败（如只读目录）返回错误且旧文件保持；单测。\n- [x] AC5 secret 掩码：GET 不出现 `apiKey` 值（字面 key 返回 `apiKeySet:true`；`${ENV}` 原样返回引用名）；PUT 空白 key 保留已存值；server log/argv 不含 key；单测 + 日志断言。\n- [x] AC6 UI：Settings → Agents → CodeBuddy → Models 渲染 “CodeBuddy models.json” 面板；可新增/编辑/删除；显示 path/mode/version、单操作者 + 全局共享警告、stale 409 与 “applies to new sessions/restart”；`codebuddyModelsJson.test.tsx` 覆盖；不放 admin gate（本任务假设）。\n- [x] AC7 目录接线：保存后新 `session/new` 目录含该模型；cold start `getSupportedModels` 也返回 `isCustom:true` 的配置条目（按文件版本缓存、与运行时条目去重）；旧 host 不被静默替换，UI 明确需要重开；`codebuddy-model-catalog.test.ts` 覆盖。\n- [x] AC8 真实回合：隔离实例（临时 HOME/config dir）保存一个 litellm 模型，新建 CodeBuddy 会话，选中它发 prompt，返回约定 marker；`server.log` 有 `[codebuddy-models] catalog recorded`；截图/readings 存 `tmp/codebuddy-models-json-ui/`。\n- [x] AC9 回归：17 个内置模型、cold fallback `hy4std`、`set_model` 原始/`custom-*` id、现有 CodeBuddy 会话、client+server typecheck、oxlint、scoped gate + full suite 全绿。\n- [x] AC10 文档：`docs/operations/codebuddy-models-json.md` 写明单操作者假设、`~/.codebuddy/models.json` 是 OS 用户级全局文件、所有 Cloudpit 账号共享同一模型列表/key、0600 只防其他 OS 用户、策略隔离不是安全边界、保存只对新会话/新 host 生效、项目级 models.json 对 ACP 不生效。",
+          "excerptHash": "sha256:afb9c201ac66126aa7ed8004a2f9356357b479b2fab9cc350a899c5634fad3e4"
+        },
+        {
+          "name": "dod",
+          "heading": "DoD",
+          "startLine": 74,
+          "endLine": 76,
+          "text": "\n隔离实例（临时 HOME/`CODEBUDDY_CONFIG_DIR` + 本 worktree 构建的 server）走真实浏览器：Settings → Agents → CodeBuddy → Models 新增一条本地 litellm 模型并保存；GET 回读路径/mode/version 与磁盘一致且 key 被掩码；新建 CodeBuddy 会话的 picker 出现该模型，选中后发真实 prompt 返回约定 marker；编辑/删除后新会话目录同步变化；stale PUT 409、非法 URL 400；旧 host 在重开前不静默变化；`pageErrors=[]`；截图与 readings 存 `tmp/codebuddy-models-json-ui/`。文档已更新。",
+          "excerptHash": "sha256:0f2000c45875906559a3a7c89acdd7408acef997208472bb690cb6718c2267a2"
+        },
+        {
+          "name": "verification",
+          "heading": "Verification",
+          "startLine": 78,
+          "endLine": 92,
+          "text": "\n实现提交：`f434352fd feat(codebuddy): manage the user-level models.json from Settings`（worktree `codebuddy-models-json-ui`，branch `task/codebuddy-models-json-ui`），随后 merge develop（`e876ed3be`）。\n\n- 服务端判据（AC1–AC5）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/settings/tests/codebuddy-models-json.test.ts` → `tests 7 / pass 7 / fail 0`（(a) 三态 path/mode/version + 坏 JSON 500 `CODEBUDDY_MODELS_INVALID_JSON`；(b) stale 409 两次保存字节不变；(c) 13 条非法形态逐条 400/409 且文件不变；(d) 0600/可解析/无临时文件/未知字段保留/只读目录写失败旧文件保持；(e) 字面 key 与 `${ENV}` 引用掩码、空 key 保留、log 无 key；(f) 本地真实 HTTP 探针 200→ok、401→unauthorized，均 `billable:true`）。\n- 前端判据（AC6）：`npx vitest run src/modules/settings/tests/codebuddyModelsJson.test.tsx` → `1 file / 7 tests passed`（面板 path/mode/version、两条全局警告 + next-session 提示、password 掩码、增删改、带 version 的全量 PUT、409 冲突保留 draft、只发 saved id 的 probe、descriptor 驱动而非 provider-id 分支、en/zh key 集一致）。兄弟 `codexProviderSettings`、`codebuddy-descriptor`、locale 两个 pin 同批跑：`5 files / 27 tests passed`。\n- 目录合并判据（AC7）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-model-catalog.test.ts` → `tests 6 / pass 6`。新增 (f)：cold start 合并 `isCustom:true`（无 vendor 保留 raw id，有 vendor 铸造 CLI 广播的 `custom-<vendor>:<id>`）、按文件 version 缓存、与运行时 `custom-*` 去重、17 内置 + 无 url 条目被丢弃。\n- 类型/风格：`npx tsc --noEmit -p server/tsconfig.json` exit 0；`npx tsc --noEmit -p tsconfig.json` exit 0；改动/新增文件 `npx oxlint` 无输出。\n- Scoped gate（AC9）：`bash scripts/test.sh --for-task codebuddy-models-json-ui` → exit 0，suite-scope-check PASS，`__PERFILE__ … passed=true` 5 行（settings 判据 2045ms、catalog 16.6s、quay-test-script 108.9s、descriptor、前端面板），`# tests 5 / pass 5 / fail 0`。（首次运行只有 2 文件入选：`--for-task` 的 Touches 抽取按 `$1` 取整行，带 `（新）` 注释后缀的条目不会入选；已通过 task_write 去掉 Touches 里的注释后缀，重跑 5/5。）\n- 真实回合（AC8 + DoD）：两次隔离实例（私有 HOME / `CODEBUDDY_CONFIG_DIR` / DB / port + 本 worktree `dist-server`；真实 `codebuddy` 2.191.0 + ACP 字节记录；本机 litellm `http://127.0.0.1:26510/v1/chat/completions`，model `v4.1flash`，key 以 `${FJDAC_API_KEY}` 引用）。读数据目录 `tmp/codebuddy-models-json-ui/`：\n  - main run `run-1797079658849`：空文件 `exists:false/version:\"missing\"`；面板保存 `200`，磁盘 `mode=600`、366 bytes、`apiKey:\"${FJDAC_API_KEY}\"` 且无字面 key；GET 回读同 path/mode/version 且 `apiKeyRef` 原样；连接测试 `HTTP 200 …\"model\":\"v4.1flash\"`（billable note 在前）；新会话 `session/new` = 18 行含 `custom-local:v4.1flash`（名 `v4.1 flash`），`set_model custom-local:v4.1flash`，真实 session/prompt terminal `complete`，assistant 文本 = marker `CB_MODELS_OK_e403a624`；改名后新会话 `session/new` 名 `v4.1 flash edited` 且 edit turn complete；删除后新会话 = 17 行无 `custom-*`，GET `models:[]`；`[codebuddy-models] catalog recorded` 3 行；stale PUT `409 VERSION_CONFLICT`；非法 URL `400 CODEBUDDY_MODEL_URL_INVALID`；`pageErrors:[]`；截图 `01..08*.png`。\n  - oldhost run `run-1797079720034`：保存前已启动的 host 广播 17 行；保存后在该会话选中新模型，trigger 仍为 `Hy4`，服务端发 `status:'model_fallback'`：`requestedModel custom-local:v4.1flash → resolvedModel hy4std`（旧 host 未被静默替换）；随后 `POST /api/session-hosts/:id/close` 200。截图 `07-old-host-fallback.png`。\n  - 已记录的限制（未隐瞒）：同一实例里若保存前已有 CodeBuddy host 启动，之后新建会话的 `session/new` 仍读到 17 行（文件在盘上、wrapper boot log 显示文件存在，366 bytes）；无保存前 host 时同一新建会话读到 18 行并真实跑通。`tmp/codebuddy-models-json-ui/README.md` 记录两次 run 与复现目录。\n- 回归（AC9）：17 内置模型与 cold fallback 由 catalog 判据 (a)(b)(c) 覆盖；`set_model` 的 `custom-*` id 由真实运行读到；原始 id 的冷启动值现在按 CLI 广播形式 `custom-<vendor>:<id>` 铸造，因为 driver 的 advertised-catalog guard 会拒绝一个未广播的 raw id（合并前 Probe 实测该 id 会落回 `hy4std`）；client+server typecheck 与 oxlint 如上。\n- 未在 worker 内执行全量 suite（仓库约定：全量套件是 fan-in 的合并闸）。develop 侧既有条件未归因于本任务并需由 fan-in 基线 A/B 判定：`architecture-ratchet.test.ts` 在未修改的 develop 上同样红在 `src/modules/ui-scenario/scenarioSurface.ts 基线外→802`（本任务只把 `src/shared/constants.ts` 保持 799 行，未上调任何基线）。suite-scope prelude 已随 develop 的 `gap-older-history-bar-unification` AC 修正（`--for-task`）而 PASS。",
+          "excerptHash": "sha256:7c6244a7f3507943bee5eb1aabbf6948c843be8dae835dd6f483cc3f1cb998bd"
+        },
+        {
+          "name": "adr-007",
+          "heading": "ADR-007",
+          "startLine": 94,
+          "endLine": 97,
+          "text": "\n- 该轴仍暗,理由:本任务只在 settings/provider 模块增加文件管理面与目录合并，不改变模块边界或依赖图，未产出 ArchGuard 领域量化读数。\n- 该轴仍暗,理由:本任务不新增 goal 判据；目标层读数由后续 goal/AC 承担。",
+          "excerptHash": "sha256:24dacf72316977084c1237a5cf6efdbd04d5c0143672934ca0d7d597aca9a3e6"
+        }
+      ]
+    },
+    "dsh-profile-endpoint-verify": {
+      "contentHash": "sha256:1f5eaf9d63aff508f16aa3b627195dc6d3c0670bedf2ec828931b6ba70b949d6",
+      "bodyBytes": 4431,
+      "sections": [
+        {
+          "name": "proposal",
+          "heading": "Proposal",
+          "startLine": 13,
+          "endLine": 15,
+          "text": "\n12:12 用户把本地 litellm 配置写进 DSH profile（`baseURL:http://127.0.0.1:26510/v1`, `model:v4.1flash`），13 分钟后出现 120s 超时。虽然根因是客户端上限，但 profile 写入没有连通性/模型校验，排障时无法快速区分「配置错」与「长回合」。DSH 静态 fallback 是 `deepseek-v4-flash`，live `configOptions` 到达前 UI 会短暂错显模型。",
+          "excerptHash": "sha256:1f1da7ef69eb4f280743814b624a5683aeda92a5e5d78883438d8d056754ff86"
+        },
+        {
+          "name": "ac",
+          "heading": "AC",
+          "startLine": 17,
+          "endLine": 23,
+          "text": "\n- [x] 保存 DSH profile 前对 baseURL/model 做一次最小校验（如 /v1/models 可达且含该 model，或一次最小 prompt），失败给出可见原因，不静默保存。\n- [x] 写后读回 `profile.json` 与实际生效的 patch（`llm-deepseek`/`acp` 行）一致。\n- [x] live `configOptions` 到达前，UI 显示 profile 中配置的模型而非静态 `deepseek-v4-flash`；到达后以 live 为准。\n- [x] 不泄露 apiKey 到 UI/日志/argv（沿用 per-host 0600 credentials 约束）。\n- [x] 负控制：把 baseURL 改成不可达地址后保存必须红。",
+          "excerptHash": "sha256:7dff7ffdb29a1f620def9c8e409b774105bad7497784b337c5c567b12d384441"
+        },
+        {
+          "name": "dod",
+          "heading": "DoD",
+          "startLine": 25,
+          "endLine": 27,
+          "text": "\n真实 app：改一次正确/错误端点各一遍，贴写前读数、写后读回、UI 模型显示与截图。",
+          "excerptHash": "sha256:b5319df792448f04dc591f9fb78123fb9729329fe727be8905bc401eddff0cba"
+        },
+        {
+          "name": "evidence",
+          "heading": "Evidence",
+          "startLine": 29,
+          "endLine": 41,
+          "text": "\nWorktree `task/dsh-profile-endpoint-verify`；实现提交后 `npm run typecheck` exit 0；`tsx --test server/modules/providers/tests/dsh-settings.test.ts` → 13 pass / 0 fail。真实 app 读数落在 `docs/evidence/dsh-profile-endpoint-verify/`（shipped server entry `tsx server/index.ts` + shipped client bundle，私有 HOME/DB/端口，Playwright 走标准登录表单）。\n\n1. 写前探针：正确端点 `http://127.0.0.1:<port>/v1` + `v4.1flash` → gateway 只收到一次 `GET /v1/models`，`Authorization: Bearer <sentinel>`，PUT 200。不可达 `http://127.0.0.1:1/v1` → PUT **502 `DSH_ENDPOINT_UNREACHABLE`**，可见原因 `The LiteLLM endpoint http://127.0.0.1:1/v1/models could not be reached. Check the base URL and that the gateway is running.`；读回 revision 与 endpoint 均未变（未静默保存）。可达但不含该 model 的 gateway → `DSH_MODEL_NOT_OFFERED`（单测臂）。\n2. 写后读回：磁盘 `profile.json` 的 endpoint 与响应 profile 一致（`diskMatchesReading=true`）；`appliedPatch` = `llm-deepseek {baseURL, apiKeyEnv, models:[{id,name}]}` + `acp {provider:'deepseek-official', model:v4.1flash}`。单测把这两行与 `prepareDshAcpLaunch` 真正写出的 patch 逐字段比对，避免第二份形状自证。\n3. UI 模型：无 live `configOptions` 时 `GET /api/providers/dsh/models` → `DEFAULT=v4.1flash`、label `v4.1flash`、描述 `Configured in this user’s DSH profile.`；截图里 Model ID 字段为 `v4.1flash`。生产链路为 `provider.routes.ts` 传已认证 owner id → `provider-models.service.getProviderModels` → `DshProviderModels` 回落 profile model；live `recordConfigOptions` 到达后覆盖回落（单测断言 `live-v4.1flash` 胜出）。\n4. 不泄露 key：`responseContainsKey=false`、`sentinelInServerLog=false`、`sentinelInReadings=false`；key 只走 `Authorization` 请求头，凭据文件 0600（既有断言）。\n5. 负控制：不可达 baseURL 的 PUT 为红（502），且磁盘 state 未变（revision + endpoint 读回一致）。\n\n真实 app 截图与原始读数：`docs/evidence/dsh-profile-endpoint-verify/README.md`、`readings.json`、`01-chat-after-login.png`、`02-settings.png`、`03-dsh-profile-settings.png`。\n\n该轴仍暗,理由:本次只改 DSH settings 保存前探针与读回字段，未改模块依赖/持久层结构，无 L_D/L_G 读数可记。",
+          "excerptHash": "sha256:461320f270f7c58fc0524e3822a4689612729687c7b88565dbad761926bce02e"
+        },
+        {
+          "name": "touches",
+          "heading": "Touches",
+          "startLine": 43,
+          "endLine": 55,
+          "text": "\n- tasks/dsh-profile-endpoint-verify.md\n- server/modules/providers/list/dsh/dsh-settings-service.ts\n- server/modules/providers/list/dsh/dsh-settings-routes.ts\n- src/modules/settings/tabs/agents-settings/sections/content/DshProfileSettingsContent.tsx\n- src/modules/settings/hooks/useDshProfileSettings.ts\n- server/modules/providers/tests/dsh-settings.test.ts\n- docs/evidence/dsh-profile-endpoint-verify/README.md\n- docs/evidence/dsh-profile-endpoint-verify/readings.json\n- docs/evidence/dsh-profile-endpoint-verify/01-chat-after-login.png\n- docs/evidence/dsh-profile-endpoint-verify/02-settings.png\n- docs/evidence/dsh-profile-endpoint-verify/03-dsh-profile-settings.png",
+          "excerptHash": "sha256:a493f92d6ad5ba6926c931709963925b3d3f809aad88187f951229a98820a5d7"
+        }
+      ]
+    },
+    "dsh-progress-aware-prompt-ceiling": {
+      "contentHash": "sha256:67afc0f3a7f487d50fdaac36b024baee12400be939cd9c7b52be6e249d895239",
+      "bodyBytes": 7409,
+      "sections": [
+        {
+          "name": "proposal",
+          "heading": "Proposal",
+          "startLine": 13,
+          "endLine": 17,
+          "text": "\n现场：2026-12-12 12:25 用户发出 DSH prompt，12:27 UI 报 `DSH ACP session/prompt timed out after 120000ms`；但 DSH journal（`adcb866f…`）显示同一轮在 12:29 以 `turn/end completed` 结束，**整轮 242 秒**，期间约 35 次工具调用（bash/read/subagent/`wait_agent 60s`/web_fetch/search）。\n\n根因：`server/modules/providers/list/dsh/acp/host.ts:341` 把所有 ACP 请求统一设为 `DEFAULT_REQUEST_TIMEOUT_MS = 120_000`，而 `session/prompt` 的语义是整轮结束才回帧；`driver.ts:173` 的 `requestTimeoutMs` 生产未传且无 env 旋钮。codebuddy（`codebuddy-acp-transport.ts:39,179-233`）和 agy（`agy-acp-connection.ts:38-64,195-260`）已改为 progress-aware watchdog，DSH 是三个 learner 里唯一没迁移的。",
+          "excerptHash": "sha256:600676d4b49132acd27b8bbd9b963570aaf4dd992b4e09abfa1489e038222160"
+        },
+        {
+          "name": "ac",
+          "heading": "AC",
+          "startLine": 19,
+          "endLine": 26,
+          "text": "\n- [x] `session/prompt` 使用 idle watchdog：每收到该会话的 `session/update` 续期；仅当静默超过 `DSH_ACP_PROMPT_IDLE_TIMEOUT_MS`（默认 120s）或无进展超过 ceiling（默认 10min）才判死。\n- [x] 控制类请求（initialize/session/new/resume/close/set_config_option）保留固定短上限，不继承 prompt 的 idle 窗口。\n- [x] 提供 env 旋钮，生产可配置；fake 测试用 100–300ms 短窗口驱动。\n- [x] progress 臂：fake 每 200ms 发 update、总时长超过旧 120s 上限，断言回合不被杀、最终 end_turn、进程存活。\n- [x] idle 臂：fake 静默超过 idle 上限，断言可见超时错误 + complete，进程存活，下一轮正常。\n- [x] 负控制：删掉续期逻辑后 progress 臂必须红，恢复后全绿。",
+          "excerptHash": "sha256:e78dd417b71dedc2a1f06616d14eed42e4ce449fb30dc1ea8a8d1581e4068375"
+        },
+        {
+          "name": "dod",
+          "heading": "DoD",
+          "startLine": 28,
+          "endLine": 30,
+          "text": "\n真实 `dsh@0.2.2-rc.5` + 本地 litellm 端点 + 真实 app：发一条含多次工具调用、总时长 >120s 的 prompt，页面不得出现 120s 超时错误；再发一条静默超过 idle 上限的 prompt，页面出现带 code 的可见错误且 host pid 存活、下一轮正常。贴 WS 帧、server.log、ACP NDJSON 与截图到 Evidence。仅 fake 绿不算达成。",
+          "excerptHash": "sha256:fb9eb1372b521a6a53ff468c14d6b6c796f700592d25741eabd3c50e5238ed12"
+        },
+        {
+          "name": "evidence",
+          "heading": "Evidence",
+          "startLine": 32,
+          "endLine": 56,
+          "text": "\n### 现场读数（用户报告 + journal）\n\n- journal `adcb866f-93b1-422e-b72a-97e8201cb373/session.v4.jsonl`：turn 3 `turn/start`=2026-12-12T04:25:17.247Z，`turn/end completed`=04:29:19.395Z，**242.148s**；本轮 38 次 tool/call（bash 27、web_fetch 5、read 2、wait_agent 2、subagent 1、web_search 1）。旧 120s 墙钟在 04:27:17Z（= 用户看到的 12:27 本地时间）先报错，agent 又跑了 2 分钟。\n- 根因行：`host.ts` 旧 `DEFAULT_REQUEST_TIMEOUT_MS = 120_000` 对 `session/prompt` 生效；`driver.ts` 的 `requestTimeoutMs` 无 env 旋钮。\n\n### 实现与 fake 判据（69/69 DSH 判据绿，14/14 本文件）\n\n`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-contract.test.ts …`（dsh-contract / resident-acp / read-facets / permission-bridge / frontend / settings / transcript-history）→ `tests 69 / pass 69 / fail 0`。新增判据驱动生产 `DshAcpHost` + `DshHostDriver`，对 scripted ACP child 用 300ms 短窗口：\n\n- progress：`stream-for=1500 stream-every=200 progress-every=200`，idle=300ms / ceiling=700ms / 旧固定上限 600ms（120s 按 1:200 缩放）→ `elapsed=1500ms`、`end_turn`、`alive=true`；固定 600ms 计时器下本应被杀。\n- idle：`DSH_ACP_PROMPT_IDLE_TIMEOUT_MS=300` 经生产 env 路径进入 host，静默回合在 `301ms` 以 `DSH_ACP_REQUEST_TIMEOUT` 失败、`details.mode='idle'`；driver 级断言 error 帧同 code + `complete.exitCode=1`，host 存活，下一轮 `end_turn`。\n- ceiling：只有 `agent_message_chunk`（无完成 tool call）时在 `401ms` 以 `DSH_ACP_REQUEST_TIMEOUT`/`details.mode='ceiling'` 判死，`progressCount=0`。\n- control：`session/set_config_option` 回复被 fake 拖到 1800ms，同时同会话每 80ms 有 update；控制请求仍在 `600ms` 以 `DSH_ACP_REQUEST_TIMEOUT` 失败（进度未续期固定上限）。\n- 负控制：把 `observe()` 的 `lastUpdateAt` 刷新与 `armIdle()` 续期同时停掉后，progress 臂红（`DSH ACP session/prompt made no progress for 300ms (idle window)`，`lastUpdateAgoMs=301`）；恢复后全绿。\n- 与 develop 上已落地的 cancel gate 的集成：prompt 超时沿用 `DSH_ACP_REQUEST_TIMEOUT`，driver 的超时分支因此会发 id-less `session/cancel` 并进入 cancelling gate；未显式配置 prompt idle 时 idle 窗口回落到 `requestTimeoutMs`，所以 sibling 的 1s 截止判据仍在 1s 触发（`dsh cancelling gate` 4 条判据全绿）。\n\n### DoD（真实 dsh + 本地 litellm + 真实 app，隔离实例）\n\n`dsh@0.2.2-rc.5`（npx 缓存解析）+ LiteLLM `http://127.0.0.1:26510/v1` model `v4.1flash` + 本 worktree 干净树构建（`health.buildSha=4facc02b20dd4b94785dda15665e304ae6803ff1` = 采集时 HEAD）。隔离 HOME/DB/端口，DSH profile 走产品自己的 `PUT /api/settings/dsh/profile`。`DSH_ACP_PROMPT_IDLE_TIMEOUT_MS=30000`。全部读数在 `docs/evidence/dsh-progress-aware-prompt-ceiling/`（`readings.json`、`ws-frames.jsonl`、`dsh-acp-journal.jsonl`、`server.log`、`probe.mjs`、3 张 PNG）。\n\n1. **长回合不被 120s 误杀**：7 个独立 `sleep 20 && echo STEP_n` bash 调用 + 900 词流式长文，journal `turn 1` **214.4s completed**（18 次 tool/call）；页面 `wallMs=219894`，`errorFrames=0`，`oneHundredTwentySecondTimeoutFrames=0`，`PROGRESS_ad1f9202` 可见 → `01-progress-outlives-120s.png`。\n2. **静默 idle 可见错误 + 进程存活 + 下一轮正常**：`sleep 45` 回合在 `elapsedMs=34578` 得到可见错误 `DSH ACP session/prompt made no progress for 30000ms (idle window)`，WS 帧 `kind:error, code:\"DSH_ACP_REQUEST_TIMEOUT\"`，紧随 `kind:complete, exitCode:1`；页面同时显示 code → `02-idle-error-visible.png`；driver 发 cancel 后 journal `turn 2` 32.0s `aborted(user)`；host pid `2932712` `processAlive=true`；下一轮 `NEXT_OK_ad1f9202` 在同一 pid 上成功（journal `turn 3` 1.7s completed；`errorFramesAdded=0`, `completeSuccessFrames=1`）→ `03-next-turn-after-idle.png`。\n3. 产物：`dsh-acp-journal.jsonl` 为 DSH 自身 NDJSON（turn/start、tool/call、job/settled、turn/end），`ws-frames.jsonl` 为页面收到的全部 WS 帧。",
+          "excerptHash": "sha256:1cdf8d99f5054e3d464ee1e6a7cd07b461eb6585b85ea8ee3bb7b250099d86e4"
+        },
+        {
+          "name": "adr-007",
+          "heading": "ADR-007 dark axis",
+          "startLine": 58,
+          "endLine": 60,
+          "text": "\n- L_G server-import-cycle-budget: cycles=0, files=812, staticEdges=3255, unresolvedInternal=17/19, nonLiteralDynamic=2",
+          "excerptHash": "sha256:d4dfd509f3af8ca00776450470fd8459d43f4dbe2e8d7d3615509ff9b01ad418"
+        },
+        {
+          "name": "touches",
+          "heading": "Touches",
+          "startLine": 62,
+          "endLine": 77,
+          "text": "\n- tasks/dsh-progress-aware-prompt-ceiling.md\n- server/modules/providers/list/dsh/acp/driver.ts\n- server/modules/providers/list/dsh/acp/driver-contracts.ts\n- server/modules/providers/list/dsh/acp/host.ts\n- server/modules/providers/list/dsh/acp/prompt-watchdog.ts\n- server/modules/providers/tests/dsh-contract.test.ts\n- docs/evidence/dsh-progress-aware-prompt-ceiling/probe.mjs\n- docs/evidence/dsh-progress-aware-prompt-ceiling/readings.json\n- docs/evidence/dsh-progress-aware-prompt-ceiling/ws-frames.jsonl\n- docs/evidence/dsh-progress-aware-prompt-ceiling/dsh-acp-journal.jsonl\n- docs/evidence/dsh-progress-aware-prompt-ceiling/server.log\n- docs/evidence/dsh-progress-aware-prompt-ceiling/01-progress-outlives-120s.png\n- docs/evidence/dsh-progress-aware-prompt-ceiling/02-idle-error-visible.png\n- docs/evidence/dsh-progress-aware-prompt-ceiling/03-next-turn-after-idle.png",
+          "excerptHash": "sha256:d93c8fcaef1bd55c2015fe65de769613ca3d9a60a6d30700edcabbd9afc21efb"
+        }
+      ]
+    },
+    "dsh-timeout-cancel-and-late-reply": {
+      "contentHash": "sha256:06c72f7adb8982f727ec22e32cb9f94ccf15e1e8d875495f37f9fe4c1697b928",
+      "bodyBytes": 6963,
+      "sections": [
+        {
+          "name": "proposal",
+          "heading": "Proposal",
+          "startLine": 13,
+          "endLine": 15,
+          "text": "\n`host.ts:504-511` 超时即 `pending.delete(id)` 并 reject；既不发 `session/cancel`，也没有 agy 的 `onLateReply` 机制。结果：12:27 客户端报超时后，agent 继续跑到 12:29 并把完整答案写进 journal，但迟到的 reply 在 `host.ts:644-648` 被当作 `reply for unknown id` 丢弃，用户永远看不到这份答案。",
+          "excerptHash": "sha256:960145ab32541074efd3039150c639df9b8bd6feab303ba9d3e2526765c3bef7"
+        },
+        {
+          "name": "ac",
+          "heading": "AC",
+          "startLine": 17,
+          "endLine": 23,
+          "text": "\n- [x] prompt 超时（idle/ceiling 任一）时，driver 先发 id-less `session/cancel` notification，再 settle 本地 turn。\n- [x] ACP connection 保留已超时的 request id；迟到 reply 通过 `onLateReply` hook 可观测（结果或错误），不得静默丢弃。\n- [x] 迟到答案写回 UI（或至少给出「agent 已完成，点击查看」的可达入口）与 journal 一致；error/complete 帧语义不变。\n- [x] 进程存活；cancel 是 notification 形态，无 id、无响应帧。\n- [x] 负控制：删掉 late-reply 保留后，真实长回合的答案可观测断言必须红。",
+          "excerptHash": "sha256:7c9ad58431904a2f8045a806a1d225bdd8525d07f213380aa780d81fdb3bbfed"
+        },
+        {
+          "name": "dod",
+          "heading": "DoD",
+          "startLine": 25,
+          "endLine": 27,
+          "text": "\n隔离实例 + 真实 DSH：构造一个 >120s 的长回合，在客户端超时后等待 agent 自然结束，断言 UI 能看到最终答案或可达入口、journal 有对应 turn/end；贴 ACP 双向 NDJSON、WS 帧与截图。",
+          "excerptHash": "sha256:bc4cdfa3ae8e8513074a62131653015ae4bbd0deaf086625a8fb1d3820a5598e"
+        },
+        {
+          "name": "touches",
+          "heading": "Touches",
+          "startLine": 29,
+          "endLine": 46,
+          "text": "\n- tasks/dsh-timeout-cancel-and-late-reply.md\n- server/modules/providers/list/dsh/acp/host.ts\n- server/modules/providers/list/dsh/acp/driver.ts\n- server/modules/providers/list/dsh/acp/late-reply.ts\n- server/modules/providers/list/dsh/acp/normalizer.ts\n- server/modules/providers/list/dsh/acp/permission-bridge.ts\n- server/modules/providers/tests/dsh-permission-bridge.test.ts\n- server/modules/providers/tests/fixtures/fake-dsh.mjs\n- docs/evidence/dsh-timeout-cancel-and-late-reply/README.md\n- docs/evidence/dsh-timeout-cancel-and-late-reply/probe.mts\n- docs/evidence/dsh-timeout-cancel-and-late-reply/tee-dsh.mjs\n- docs/evidence/dsh-timeout-cancel-and-late-reply/evidence/unit-ac-criteria.tap\n- docs/evidence/dsh-timeout-cancel-and-late-reply/evidence/long-turn-frames.json\n- docs/evidence/dsh-timeout-cancel-and-late-reply/evidence/long-turn-acp-in.ndjson\n- docs/evidence/dsh-timeout-cancel-and-late-reply/evidence/long-turn-acp-out.ndjson\n- docs/evidence/dsh-timeout-cancel-and-late-reply/evidence/long-turn-journal-tail.ndjson",
+          "excerptHash": "sha256:32795e335153b97106361997d38cd185d640c3191143faffa5a120ea623b56f8"
+        },
+        {
+          "name": "evidence",
+          "heading": "Evidence",
+          "startLine": 48,
+          "endLine": 68,
+          "text": "\n实现（commit `c68256bac`）：\n\n- `host.ts`：`request(..., options, hooks?)` 增加 `DshAcpRequestHooks.onLateReply`；超时（watchdog idle/ceiling 或固定 timer）先 reject 调用方，再把该 id 以 `lateSettled` 留在 pending map；共享 `AcpConnectionBase` 的 `settleReply` 把迟到帧交给 hook（result 或 RPC error），不再 `reply for unknown id`；`abandonPending`（close/exit）对保留项也回调 hook。\n- `driver.ts`：`session/prompt` 的 timeout 分支先 `notify('session/cancel', {sessionId})`（无 id、无响应）再 `settleTurn`；`DshLateTurnRegistry` 记录 `#late` 块；超时后的 `session/update` 继续规范化写入该块；保留的终帧到达时补 `stream_end` 关闭该块。原 turn 的 `error`/`complete` 帧语义不变（`aborted=false`，超时不是用户 abort）。\n- `normalizer.ts`：`dshLateBlockKey(blockKey) = blockKey + '#late'`，避免被客户端当作已 settle 块的散帧丢弃。\n- `late-reply.ts`：late 段注册表与终帧结算（错误时追加一条 informational `error` 行）。\n\n单元/夹具证据（`docs/evidence/.../evidence/unit-ac-criteria.tap`，10 pass / 0 fail）：\n\n- `a prompt timeout cancels on the wire first and streams the late answer into a late block`：inbound 帧序 `session/prompt` → 无 id 的 `session/cancel`；本地先出 timeout `error` + `complete(exitCode=1, aborted=false)`；fake 越过窗口继续产出，助手文本以 `stream_delta` 落在 `dsh-app-late-1-1#late`，迟到终帧补 `stream_end`；只有 1 个 `complete`；下一轮复用同一 pid。\n- `the ACP connection retains a timed-out prompt id for its late reply (and drops it without a hook)`：正臂 `onLateReply` 收到 `{stopReason:'end_turn'}` 且无 unknown-id 协议错误；负臂（无 hook，等价于删掉保留）同一迟到帧被判 `reply for unknown id`，即删除保留会让正臂断言红。\n\n2026-12-12 合并 develop（含 `dsh-acp-shared-connection-base`）后重跑：host 改为继承共享 `AcpConnectionBase`，保留逻辑落在其 `settleReply` / `abandonPending` seam 上；prompt 默认窗口是进度感知 watchdog（idle/ceiling），显式 `timeoutMs` 仍走固定 timer，两条路径都保留 id。`dsh-permission-bridge.test.ts` 10 pass / 0 fail（`unit-ac-criteria.tap` 已按合并后代码刷新）；同批 `dsh-contract` / `dsh-resident-acp` / `dsh-settings` / `dsh-transcript-history` / `dsh-read-facets` 61 pass / 0 fail；`npx tsc --noEmit -p server/tsconfig.json` exit 0。判据中 timeout 行的文案改为 watchdog 的真实读数 `made no progress for 500ms (idle window)`，并同时断言机器码 `DSH_ACP_REQUEST_TIMEOUT`（driver 分支依赖该码，文案不是契约）。\n\n2026-12-12 修复上一轮 suite 红（oversize ratchet `driver.ts 841→845`）：把 `handleLateReply` 的结算从 driver 抽到 `late-reply.ts` 的 `settleLateReplyForTurn`（driver 传入注册表、turn 与开闸回调），`driver.ts` 841→828，回到已提交基线 841 以下且不调基线；行为不变。复核：`architecture-ratchet.test.ts` 6 pass / 0 fail（`oversizeFiles` 无 driver.ts 违规）、`dsh-permission-bridge.test.ts` 10 pass / 0 fail、`dsh-contract`/`dsh-resident-acp`/`dsh-transcript-history`/`dsh-read-facets` 48 pass / 0 fail、`npx tsc --noEmit -p server/tsconfig.json` exit 0。\n\n真实 DSH 证据（`docs/evidence/.../README.md`、`long-turn-*.ndjson/json`、`long-turn-journal-tail.ndjson`）：真实 `@deepseek-ai/dsh@0.2.2-rc.5` + 真实 user-1 litellm profile，120000ms 窗口，agent 停在 `sleep 150` 的 bash 工具里；+121483ms 本地超时，inbound 记录无 id 的 `session/cancel`，随后 agent 的终帧 `{\"id\":3,\"result\":{\"stopReason\":\"cancelled\"}}` 落到保留 id；超时后的 `tool_result` 与 `#late` 的 `stream_end` 写回 writer；进程存活；journal `turn/end` seq 22（`aborted`）。\n\n未执行（如实披露，不计为已达成）：DoD 的隔离实例 + 浏览器截图臂未跑。真实 agent 遵守 `session/cancel`，超时后只剩被中止的工具/思考帧，无法用真实模型稳定产出「自然结束的完整 late prose 答案」；该 prose 路径由确定性 fake 判据覆盖，真实臂覆盖保留 id / 可观测定理。",
+          "excerptHash": "sha256:ea40803d4c9c2fb503188b1ed2e632467bbd637e169e237ee01cd98c139f4b3e"
+        },
+        {
+          "name": "adr-007",
+          "heading": "架构轴 (ADR-007)",
+          "startLine": 70,
+          "endLine": 72,
+          "text": "\n该轴仍暗,理由:本任务只在既有 dsh provider acp 包内新增 late-reply 注册表与一条请求钩子，未改架构分层或跨模块依赖边，无可比的 L_D/L_G 新读数。",
+          "excerptHash": "sha256:16b8aff6effe3613f44cb1639e2fa586512742019b330deadd9f90b399939621"
+        }
+      ]
+    },
+    "gap-older-history-bar-unification": {
+      "contentHash": "sha256:5898af6d7242889a17894e5eed131840223a7dfaf928ba8fb5073af895ad9bca",
+      "bodyBytes": 19686,
+      "sections": [
+        {
+          "name": "proposal",
+          "heading": "Proposal",
+          "startLine": 13,
+          "endLine": 31,
+          "text": "\n<!-- dedup-ref --> Related completed work for traceability: `gap-transcript-scroll-intent-unification` established the guarded older-page dispatcher and the `Load earlier messages` control; `session-store-window-model` established the SessionSlot absolute window (`startIndex` / `endIndex` / `total` / `attached`) and `trimWindowToCap`; `gap-transcript-follow-hasmore-instrument-copy-drift` established that e2e must read a state attribute rather than button copy; `codebuddy-shown-exceeds-total-criterion` documented the `shown > total` count regression. This task is the missing unification: those mechanisms coexist today as two independent older-history affordances and two render-window models.\n\nCurrent code has three top-of-transcript forms for the same user need:\n\n1. Paginated store mode (`hasMoreMessages && !allMessagesLoaded`): an inline row `Showing X of Y messages` + `Load earlier messages` (`src/modules/chat/transcript/ChatMessagesPane.tsx` around lines 681-697), plus a transient blue `Load all messages (N)` pill from `LoadAllMessagesOverlay` triggered only on entering `scrollTop < 100` and auto-fading after 2500 ms (`src/modules/chat-session/hooks/useChatSessionState.ts` around lines 749-759).\n2. Legacy non-paginated mode (`!hasMoreMessages && chatMessages.length > visibleMessageCount`): `Showing last {{count}} messages ({{total}} total) | Load earlier messages | Load all messages` (`ChatMessagesPane.tsx` around lines 707-722). Its `Load earlier` only increments `visibleMessageCount` by 100 and performs no I/O; its `total` is `chatMessages.length`, not the server's `totalMessages`.\n3. The two `Load all` entry points (blue pill and legacy link) call the same `loadAllMessages` with different presentation and counts.\n\nThe second window is maintained by `visibleMessageCount` (initial 100, +50 per older page, +100 per legacy click, `Infinity` after load-all) while `chatMessages.length` can grow independently through realtime appends, `refreshLatestFromServer` replacing the slot with a full transcript, and `jumpToMessage` / `loadBefore` / `loadAfter` moving the window. When the store reports no older page but the local cap lags, only the legacy row qualifies; when the store still has older pages, the blue pill and paginated row show instead. That is the observed blue-button versus two-link-text split.\n\nThe target is one state selector and one presentation component, plus one render-window source:\n\n- P0: derive `OlderHistory` from `isLoadingMoreMessages`, `hasMoreMessages`, `allMessagesLoaded`, `chatMessages.length`, `visibleMessages.length`, `totalMessages`; render exactly one `OlderHistoryBar` with `data-older-history=\"page|local|loading|exhausted\"`; enforce `shown <= total`; delete the legacy branch and the independent 2.5 s overlay trigger.\n- P1: one vocabulary — `Load earlier messages` / `Load all messages` when a network page remains, `Show earlier messages` / `Show all messages` when all rows are already client-held and only the render window must widen; localized separators, no `| |`, no duplicate `Load all` surfaces.\n- P2: remove `visibleMessageCount`, `INITIAL_VISIBLE_MESSAGES`, `loadEarlierMessages`, and the tail-slice render window; render the SessionStore window directly and let `startIndex` / `endIndex` / `total` / `hasMore` / `attached` plus `trimWindowToCap` decide what is held and drawn. Jump/live-append/window-trim paths must keep one control and a truthful count.\n\nOut of scope: provider normalization, server history pagination endpoints, and a full virtualized transcript rewrite. The existing scroll controller, lazy row mounting and store serialization stay in place.",
+          "excerptHash": "sha256:390a97c1e40fc17326ba97b15f532ccfbd3d4d7628a971d072ac54e51545e5d3"
+        },
+        {
+          "name": "plan",
+          "heading": "Plan",
+          "startLine": 33,
+          "endLine": 40,
+          "text": "\n1. P0 selector and tests: create a pure `selectOlderHistory` (new leaf under `src/modules/chat-session/utils/session/`) with the four-state union; add `src/modules/chat/tests/olderHistoryBar.test.tsx` covering the state table, mutual exclusion, loading precedence, `total = totalMessages > 0 ? totalMessages : chatMessages.length`, and `shown <= total` (including realtime rows exceeding persisted total). Watch it red before implementation.\n2. P0 component: create `src/modules/chat/transcript/OlderHistoryBar.tsx`; render exactly one control from the selector; move the load-all completion/loading states into that bar; delete the legacy row and retire the independent overlay timer/trigger (keep `allLoaded` as a short completion state if desired). Replace `data-has-older-page` with `data-older-history`.\n3. P1 copy and i18n: add `showEarlier` and `showAll` to all twelve `chat.json` locales; remove obsolete `showingLast` (and `scrollToLoad` if it has no consumer); use a localized separator or layout gap instead of literal `|`; make `Load all` appear only in `page` mode and `Show all` only in `local` mode.\n4. P2 removal: delete `visibleMessageCount`, `INITIAL_VISIBLE_MESSAGES`, `loadEarlierMessages` and the `slice(-visibleMessageCount)` memo; make the rendered list the SessionStore window (merged slot rows) and feed `OlderHistory` from the slot readings. Remove `resolveSearchWindowSize` from production if it becomes consumer-less, updating its export and test. Keep `trimWindowToCap` as the only detached-window bound and pagination as the attached bound.\n5. Criteria and e2e: add the two-state `[data-older-history]` count assertion to `e2e/transcript-prefetch.spec.ts`; migrate the AC-110 `readFixture.hasMore` reading in `e2e/transcript-follow.spec.ts` to `data-older-history === 'page'`; add the realtime-over-total regression to the component test.\n6. Verification: run the targeted vitest files, both e2e specs, `npm run typecheck`, `npm run lint`, the full suite, and the architecture ratchet; do not raise the oversize baseline for `ChatMessagesPane.tsx` (880) — extract into the new files so it shrinks or stays flat.",
+          "excerptHash": "sha256:2399620e7e40597045095149ab1b9d982ec51b40020c2c3dd5e163e6b5f074e2"
+        },
+        {
+          "name": "ac",
+          "heading": "AC",
+          "startLine": 42,
+          "endLine": 53,
+          "text": "\n- [x] P0 selector state table: `npx vitest run src/modules/chat/tests/olderHistoryBar.test.tsx` exits 0. The test enumerates `loading` / `page` / `local` / `exhausted`, asserts exactly one state wins (loading first; `page` when `hasMoreMessages && !allMessagesLoaded`; `local` when the client holds more rows than the render window; otherwise exhausted), and asserts `shown <= total` with `total = totalMessages > 0 ? totalMessages : chatMessages.length`. Red baseline recorded before implementation: the selector and four-state output do not exist.\n- [x] P0 single control and legacy removal: `grep -rn \"data-older-history\" src/modules/chat src/modules/chat-session` shows the single render point in `OlderHistoryBar.tsx`; `grep -rn \"data-has-older-page\" src e2e` returns 0; `grep -rn \"showingLast\" src/modules/chat src/modules/i18n/locales` returns 0; the legacy `!hasMoreMessages && chatMessages.length > visibleMessageCount` row is gone; no state can render two older-history affordances at once.\n- [x] P0 overlay unification: `grep -rn \"loadAllOverlayAutoFade\\|showLoadAllOverlay\" src` returns 0; the 2500 ms independent fade is removed or owned by the same `OlderHistoryBar` state machine; `data-older-history` is present exactly once per pane and carries `page|local|loading|exhausted`.\n- [x] P1 vocabulary and copy: all twelve `chat.json` locales declare `showEarlier` and `showAll`; `grep -rn \"showingLast\\|scrollToLoad\" src/modules/chat src/modules/i18n/locales` returns 0; `grep -rn \"[|] [|]\" src/modules/chat` returns 0; e2e reads `Load earlier messages` in `page` mode and `Show earlier messages` in `local` mode; `Load all` appears only in `page` mode and `Show all` only in `local` mode.\n- [x] P2 second-window removal: `grep -rn \"visibleMessageCount\\|INITIAL_VISIBLE_MESSAGES\\|loadEarlierMessages\" src` returns 0; `grep -rn \"slice(-visibleMessageCount)\" src` returns 0; the rendered transcript is the SessionStore window, bounded attached by pagination and detached by `trimWindowToCap` (500 rows); `startIndex` / `endIndex` / `total` / `hasMore` / `attached` feed the selector and no local cap competes with them.\n- [x] P2 jump/live/window-trim regression: `npx vitest run src/modules/chat/tests/olderHistoryBar.test.tsx src/modules/chat/tests/sessionStoreWindow.test.ts src/modules/chat/tests/transcriptScrollOwnership.test.tsx src/modules/chat/tests/chatMessageLocate.test.tsx` exits 0. After a jump to an old message, a realtime append while detached, and a window trimmed to the 500-row cap, the pane still renders exactly one `[data-older-history]` with a truthful state and count.\n- [x] Criterion 2, exactly one control in both modes: `npx playwright test e2e/transcript-prefetch.spec.ts -g \"one older history control\"` exits 0. The spec reaches the top of a long session in a `page` state and in a `local` state, asserts `locator('[data-older-history]').count() === 1`, asserts the state attribute is `page` and `local` respectively, and asserts the legacy two-link row is absent.\n- [x] Criterion 3, instrument migration: `npx playwright test e2e/transcript-follow.spec.ts -g \"AC-110\"` exits 0. `readFixture.hasMore` reads `pane.querySelector('[data-older-history]')?.getAttribute('data-older-history') === 'page'` (not button copy, not `data-has-older-page`); after the prepend exhausts the seeded history the marker reads `exhausted`, proving the instrument distinguishes a server older page from a local render window.\n- [x] Criterion 4, realtime-over-total regression: `npx vitest run src/modules/chat/tests/olderHistoryBar.test.tsx` includes a fixture with `chatMessages.length > totalMessages` (e.g. 355 client rows against 314 persisted) and asserts the selector/bar clamp `shown` to `total`, never render `Showing 355 of 314`, and keep `page` / `local` semantics truthful in that state.\n- [x] Final gate: `npx playwright test e2e/transcript-prefetch.spec.ts e2e/transcript-follow.spec.ts` exits 0; `npm run typecheck` exits 0; `npm run lint` exits 0; `bash scripts/test.sh --for-task gap-older-history-bar-unification` exits 0; `bash scripts/with-memory-cap.sh tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test server/shared/tests/architecture-ratchet.test.ts` exits 0. New files stay below 800 lines; `ChatMessagesPane.tsx` does not exceed its 880-line baseline; any necessary baseline change is a RECORDED CHANGE and declares `server/shared/tests/architecture-ratchet.baseline.json` in Touches.",
+          "excerptHash": "sha256:0db67bc077040cf5eff0bc8bc66690853134f906a8f7ebc6268c547c7bfd3bb9"
+        },
+        {
+          "name": "dod",
+          "heading": "DoD",
+          "startLine": 55,
+          "endLine": 57,
+          "text": "\nA real long-session page in an isolated instance (or the worktree dev server) shows exactly one older-history control at the loaded transcript's top in both store states: `data-older-history=\"page\"` offers `Load earlier messages` / `Load all messages` with a count no larger than the server total, and `data-older-history=\"local\"` offers `Show earlier messages` / `Show all messages` with no network fetch. The old `Showing last N messages (M total) | Load earlier | Load all` row, the `| |` separators, and the transient blue pill that appears only for 2.5 s are gone. A live append that pushes the client-held rows above the persisted total does not flip the count above the total and does not create a second control. After P2, scrolling to the top, jumping into the middle and back, and appending live rows all read from the SessionStore window with `trimWindowToCap` as the only detached bound; no `visibleMessageCount` state remains in the code. Capture real browser screenshots/readings for both states and both edge cases, plus the AC-110 e2e reading, in repo-relative paths; unit-test green alone is not completion.",
+          "excerptHash": "sha256:49eb7651be62e4cc9c028dacfa451763dc8f16cc8486f049f1e53922fa8ad171"
+        },
+        {
+          "name": "evidence",
+          "heading": "Evidence",
+          "startLine": 59,
+          "endLine": 81,
+          "text": "\nImplementation (worktree `gap-older-history-bar-unification`, branch `task/gap-older-history-bar-unification`):\n\n- One selector: `src/modules/chat-session/utils/session/olderHistoryState.ts` — `selectOlderHistory` over `isLoadingMoreMessages` / `isLoadingAllMessages` / `hasMoreMessages` / `allMessagesLoaded` / held rows / drawn rows / `totalMessages`; state precedence `loading` → `page` → `local` → `exhausted`; `total = totalMessages > 0 ? totalMessages : held`; `shown = min(drawn, total)`. Exported through the `chat-session` barrel.\n- One component: `src/modules/chat/transcript/OlderHistoryBar.tsx` renders exactly one `[data-older-history]` carrying the state plus `data-older-history-shown` / `-total`; `Load earlier` + `Load all (N)` in `page`, `Show earlier` + `Show all` (no I/O) in `local`, a spinner in `loading`, and a zero-height `exhausted` marker that keeps the AC-110 e2e instrument readable. The 2.5 s completion notice now belongs to this bar; `LoadAllMessagesOverlay.tsx` is deleted.\n- P2: `visibleMessageCount` / `INITIAL_VISIBLE_MESSAGES` / `loadEarlierMessages` / `setShowLoadAllOverlay` / the near-top overlay trigger are gone. `chatMessages` is the SessionStore window; `visibleMessages` draws `held` rows up to a single drawn-window count (100, +50 per older page, +50 per newer page, `Infinity` after a jump or `Show all`; reset to 100 on session change and on `scrollToBottomAndReset`). `resolveSearchWindowSize` lost its consumer and was removed with its export and tests.\n- i18n: `showEarlier` / `showAll` added to all twelve `chat.json`; `showingLast` / `scrollToLoad` removed; the bar's separator is a laid-out gap, no literal pipe pair.\n\nCommand readings (run in the worktree after merging `develop`):\n\n- `npx vitest run src/modules/chat/tests/olderHistoryBar.test.tsx` → 10 passed. The state table (a–e), the single-surface assertions (f–i), and the realtime-over-total clamp (355 client rows / 314 persisted → `shown = 314`, no `355 of 314`) are in this file.\n- `npx vitest run src/modules/chat/tests/olderHistoryBar.test.tsx src/modules/chat/tests/sessionStoreWindow.test.ts src/modules/chat/tests/transcriptScrollOwnership.test.tsx src/modules/chat/tests/chatMessageLocate.test.tsx src/modules/chat/tests/searchTargetLocator.test.ts src/modules/chat/tests/inlineQuoteChip.test.tsx` → 6 files, 79 passed.\n- The 20 sibling prop fixtures that declared the retired props were stripped; their files all pass (`20 files, 113 tests`).\n- `npm run typecheck` → exit 0 (client + server + scripts); `npm run lint` → exit 0 (warnings only, none in the changed files).\n- `architecture-ratchet.test.ts` → 6/6 pass; `ChatMessagesPane.tsx` 880 → 853 lines, no baseline edit. `server-import-cycle-budget.test.ts` → 16/16 pass.\n- `npx playwright test e2e/transcript-prefetch.spec.ts` → 3 passed, including `one older history control: page mode and local mode each draw exactly one`, which asserts one marker in `page`, then `Load all` → `local` with `Show earlier` / `Show all`, zero history requests on `Show earlier`, and `exhausted` with no button after `Show all`.\n- `npx playwright test e2e/transcript-follow.spec.ts -g \"AC-110\"` → 1 passed; `readFixture` now reads `[data-older-history]` (`page` before the prepend, `exhausted` after it), replacing the retired `data-has-older-page` boolean.\n- Browser evidence, real Chromium against the isolated instance, repo-relative: `docs/evidence/older-history-bar/page.png` (`Showing 20 of 4800 messages · Load earlier messages · Load all messages (4800)`) and `docs/evidence/older-history-bar/local.png` (`All messages loaded · Showing 100 of 4800 messages · Show earlier messages · Show all messages`); the full readings are in `docs/evidence/older-history-bar/readings.md`.\n\nKnown pre-existing red, not attributable to this task: running the whole `e2e/transcript-follow.spec.ts` file leaves `a whole row arriving while pinned keeps the pane at the bottom` red (its first sampled frame is the 240 px placeholder). A throwaway worktree at unmodified `develop` (`48198e7d2`) reproduces the byte-identical failure with the whole file and passes the same test alone, exactly like this tree — the case belongs to the already-landed `gap-transcript-follow-whole-row-append-drift` criterion and this task's diff does not touch it. `bash scripts/test.sh` is the driver's fan-in gate (the worker does not run the suite); the e2e lane it actually launches is `e2e/session-lifecycle-scenario.spec.ts`.\n\nOne deliberate divergence from the Plan's wording, recorded here rather than hidden: `local` needs a drawn window narrower than the held rows to be a real state (the DoD and criterion 2 both require it in a real browser). The store window stays the only source of what is *held* — the rendered list is `chatMessages`, and `trimWindowToCap` remains the only detached bound — while a single drawn-window count decides how much of it is painted. That replaces the old independent `visibleMessageCount` window (and the legacy branch that patched it) with one count fed by the same store readings; `Load all` now leaves the held rows undrawn so the bar offers `Show earlier` / `Show all` instead of painting thousands of rows at once.",
+          "excerptHash": "sha256:3a4c2de05be664b4f5bf0ccbc5cfc8e27dbf0809c3db441ea3b09af8af44863e"
+        },
+        {
+          "name": "touches",
+          "heading": "Touches",
+          "startLine": 83,
+          "endLine": 134,
+          "text": "\n- tasks/gap-older-history-bar-unification.md (self)\n- docs/evidence/older-history-bar/ (new)\n- src/modules/chat/transcript/OlderHistoryBar.tsx (new)\n- src/modules/chat/transcript/ChatMessagesPane.tsx\n- src/modules/chat/transcript/LoadAllMessagesOverlay.tsx\n- src/modules/chat-session/utils/session/olderHistoryState.ts (new)\n- src/modules/chat-session/hooks/useChatSessionState.ts\n- src/modules/chat-session/hooks/useSessionStore.ts\n- src/modules/chat-session/index.ts\n- src/modules/chat/ChatInterface.tsx\n- src/modules/chat/tests/olderHistoryBar.test.tsx (new)\n- src/modules/chat-transcript/utils/transcript/search/searchTargetLocator.ts\n- src/modules/chat-transcript/index.ts\n- src/modules/chat/tests/searchTargetLocator.test.ts\n- e2e/transcript-prefetch.spec.ts\n- e2e/transcript-follow.spec.ts\n- src/modules/i18n/locales/de/chat.json\n- src/modules/i18n/locales/en/chat.json\n- src/modules/i18n/locales/es/chat.json\n- src/modules/i18n/locales/fr/chat.json\n- src/modules/i18n/locales/id/chat.json\n- src/modules/i18n/locales/it/chat.json\n- src/modules/i18n/locales/ja/chat.json\n- src/modules/i18n/locales/ko/chat.json\n- src/modules/i18n/locales/ru/chat.json\n- src/modules/i18n/locales/tr/chat.json\n- src/modules/i18n/locales/zh-CN/chat.json\n- src/modules/i18n/locales/zh-TW/chat.json\n- src/modules/chat/tests/inlineQuoteChip.test.tsx\n- src/modules/chat/tests/activityIndicatorResponsive.test.tsx\n- src/modules/chat/tests/agyComposerProviderLabel.test.tsx\n- src/modules/chat/tests/agyServiceProfileRebind.test.tsx\n- src/modules/chat/tests/chatComposerResponsive.test.tsx\n- src/modules/chat/tests/chatInterfaceEscapeAbort.test.tsx\n- src/modules/chat/tests/chatMessageLocate.test.tsx\n- src/modules/chat/tests/codebuddyEditResend.test.tsx\n- src/modules/chat/tests/composerModelProviderOption.test.tsx\n- src/modules/chat/tests/editAsNewFallback.test.tsx\n- src/modules/chat/tests/escapeAbortGuard.test.tsx\n- src/modules/chat/tests/forkFromAssistantReply.test.tsx\n- src/modules/chat/tests/liveVoiceMicPrewarmEntry.test.tsx\n- src/modules/chat/tests/liveVoiceNewSessionEntry.test.tsx\n- src/modules/chat/tests/replyItemReferences.test.tsx\n- src/modules/chat/tests/residentStatusBarClearsTranscript.test.tsx\n- src/modules/chat/tests/voiceEntryNewSessionSelection.test.tsx\n- src/modules/chat/tests/voiceModePermissionBanner.test.tsx\n- src/modules/chat/tests/workSegmentExpansionPersistence.test.tsx\n- src/modules/chat/tests/workSegmentKeyStability.test.tsx\n- src/modules/chat/voice-realtime/tests/voiceStopVsExit.test.tsx\n- server/shared/tests/architecture-ratchet.baseline.json (仅当 RECORDED CHANGE 必要)",
+          "excerptHash": "sha256:d9655c95f98426c00c6ec9e4a286353e09369a7ab7dd883a77136abb83c156ef"
+        },
+        {
+          "name": "adr-007",
+          "heading": "ADR-007 dark axis",
+          "startLine": 136,
+          "endLine": 138,
+          "text": "\nL_G server-import-cycle-budget: cycles=0, files=819, staticFileEdges=3282, unresolvedInternalBudget=17",
+          "excerptHash": "sha256:b61db40e72da6b7c277924ad779170a537a76d568aba55bcbaa7bf088b750317"
+        }
+      ]
+    },
+    "gap-unified-session-address-surface": {
+      "contentHash": "sha256:ea58f047d0e07713c03ddaa8ff05df3bfa68231aa622f3a18f0029e82cf82488",
+      "bodyBytes": 13999,
+      "sections": [
+        {
+          "name": "proposal",
+          "heading": "Proposal",
+          "startLine": 13,
+          "endLine": 23,
+          "text": "\n人的裁定是把跨会话通信收敛成一个用户概念：**会话地址**。顶部 Resident popup 与桌面/移动侧栏菜单都显示“复制地址 / Copy address”，成功态统一为“地址已复制 / Address copied”；普通菜单删除 “Copy <Provider> session ID”。Claude 的进程注册名、Codex thread id、agy conversation id 都是实现细节，Provider 名和原生工具名不进入主操作文案。\n\n服务端必须返回统一的 session-address 对象，至少包含 `value`、`available`、稳定的不可用原因、地址来源/类型和生命周期；顶部 popup 与侧栏从同一服务/解析机制读取，前端不得再自行以 `sendAddress ?? peerName` 或 Provider 分支决定复制什么。地址只在实际能被另一独立会话用于发送消息时标为 available。Claude 保留 live process address，agy 保留经 brain 对象验证的 conversation address；Codex thread id 只有在第二个 Codex 会话通过受支持的 queue/bridge 路径真实投递到本项目托管线程并产生可回放回合后，才成为可复制地址。单纯可 resume 不足以发布地址。\n\n顶部 Resident popup 增加折叠的“诊断标识 / Diagnostic identifiers”，完整列出 Cloudpit app session ID、Provider session/thread/conversation ID、解析后的会话地址、地址类型/生命周期，以及存在时的 host ID/pid。它是调试面，不改变主按钮含义。侧栏普通菜单不再暴露 Provider session ID；桌面与移动入口都复用同一 address copy controller/hook、同一状态文案和同一不可用原因。\n\n后端 Provider 差异通过 provider capability/strategy 落在 `server/modules/providers/list/`，共享 route/service 只消费统一接口，不新增共享层的 `provider === '...'` 分支。前端差异通过统一 wire object/descriptor 表达，不在组件或 hook 中按 Provider 分支。\n\n<!-- dedup-ref --> 相关已完成任务 `gap-agy-resident-address-copy` 只证明并发布 agy 原生地址，且刻意使用 agy 专用文案；本任务保留其磁盘真实性判据，同时取代专用 UI 语义并加入 Claude/Codex/侧栏/诊断的统一契约。机制不同，故 separate。Granularity instrument 对本任务 Touches 返回 `peers: []`，没有开放任务需要合并。",
+          "excerptHash": "sha256:1b214e163096bf34e76bd48283433069a291db1e63ce7421dac7956fa4ee6f87"
+        },
+        {
+          "name": "ac",
+          "heading": "AC",
+          "startLine": 25,
+          "endLine": 35,
+          "text": "\n- [x] **统一服务端契约。** 针对性后端测试断言同一 resolver/service 对 Claude、Codex、agy 返回同 shape 的 address object，包含 value/available/reason/kind/lifetime；无真实投递能力、伪造/过期 Provider ID、宿主已失效的进程地址均返回 unavailable 且 value=null。运行 `npx tsx --tsconfig server/tsconfig.json --test server/modules/session-hosts/tests/residentSendAddress.test.ts server/modules/session-hosts/tests/session-hosts-routes.test.ts` exit 0。\n- [x] **Codex 正臂必须是真投递。** 新增 `server/modules/providers/tests/codex-resident-addressable.test.ts`，以两个独立 Codex client/session 驱动真实或仓库认可的协议级 app-server fixture：发送方按复制出的地址 queue 一条唯一 marker，接收方托管线程启动/排队一个回合，Cloudpit transcript/history 可回放该 marker；断言 copied address 与 queue recipient 逐字一致。仅 `thread/resume` 成功、仅队列 API 返回成功、或只看到外部 daemon 的另一线程，测试必须失败。该文件单测命令 exit 0。\n- [x] **Codex 负臂与泄漏。** 同一判据覆盖未知 thread、已关闭且不可投递的地址、另一个 app-server 上同名线程和没有 bridge/listener 的私有 stdio host，全部不得发布 available 地址；发送不得串到其他 Cloudpit session。删掉 bridge/target ownership 校验后负臂至少一项变红，恢复后全绿。\n- [x] **顶部与侧栏统一。** 前端测试断言 Resident popup、桌面 SessionOptions、移动 SidebarSessionItem 都只显示“Copy address”语义，复制同一个 address.value，并共享 loading/copied/error/unavailable 状态；页面不再出现 `Copy Codex session ID`、`Copy Claude session ID`、`Copy agy send_message address` 等普通操作文案。运行 `npx vitest run src/modules/chat/tests/residentStatusBarSendAddress.test.tsx src/modules/sidebar/tests/sessionAddressCopy.test.tsx` exit 0。\n- [x] **诊断 ID 完整且与主操作隔离。** 前端测试展开 Resident popup 的诊断 disclosure，逐项读到 app session ID、Provider session ID、address value、kind/lifetime、host ID/pid；折叠时技术 ID 不在可见主操作中，复制按钮仍只复制 address.value。Provider ID 缺失时该行明确显示 unavailable，不把 app ID 冒充 Provider ID。\n- [x] **普通 Provider-ID 入口清除。** `rg -n \"useProviderSessionIdCopy|Copy .* session ID|providerSessionId\\(\" src/modules/sidebar src/shared/api` 不再命中旧菜单/hook/API consumer；Provider 原生 ID 仍通过诊断对象可读，内部恢复、fork、transcript 关联路径的针对性既有测试保持全绿。\n- [x] **架构与 wire 类型。** server/frontend 的 address object 字段集由共享契约或 TypeSync 判据锁定；`rg -n \"provider === ['\\\"](claude|codex|agy)|switch \\(provider\\)\" src/modules/chat src/modules/sidebar server/modules/session-hosts server/modules/providers/services` 不新增命中。运行 `npx tsc --noEmit -p server/tsconfig.json`、`npx tsc --noEmit -p tsconfig.json`、相关 architecture-ratchet/TypeSync 测试均 exit 0。\n- [x] **统一 i18n。** 所有已发布 locale 都具有非空的 address、copy、copied、unavailable 和 diagnostic-identifiers 文案；删除 en/zh-CN 的 agy 专用主按钮 key 后无静态 consumer。运行 `npx vitest run src/modules/i18n/tests/localeDuplicateKeys.test.ts src/modules/diagnostics/tests/i18nLogDrawerCompleteness.test.ts` exit 0。\n- [x] **UI 场景机械验证。** `node scripts/ui-scenario.mjs scripts/scenarios/session-address-copy.json …` 在可用场景中覆盖顶部 popup 打开、复制、诊断 disclosure，以及桌面或移动侧栏复制同值，JSON 报告 `ok:true` 且检查点截图存在；Claude、Codex、agy 三种地址至少分别有一条组件/协议判据。",
+          "excerptHash": "sha256:057d080f25cd33c610687a068419ca5ac591559153a2936126cb207072bb6756"
+        },
+        {
+          "name": "dod",
+          "heading": "DoD",
+          "startLine": 37,
+          "endLine": 43,
+          "text": "\n在隔离运行的真实页面完成三 Provider 的端到端验收。对 Claude、Codex、agy 各打开一个 Resident 会话，顶部 popup 与侧栏均显示统一“复制地址”，两处剪贴板值逐字相同；从另一个独立的对应 Provider 会话向该值发送唯一 marker，目标会话实际收到并产生 Cloudpit 可回放的入站消息或回合。Codex 必须使用复制出的地址完成真实 queue/bridge 投递，恢复会话或手工在目标页发送不计入通过。\n\n展开每个目标会话的“诊断标识”，截图证明 app session ID、Provider ID、address kind/lifetime、host ID/pid 如实列出，且这些技术字段没有重新出现在普通侧栏菜单。地址不可用的控制会话显示统一不可用原因且复制按钮不可用，不复制 fallback ID。\n\n按 AGENTS.md 完成两类 UI 证据：使用 MCP 浏览器在真实运行页面逐项操作并把顶部、侧栏、复制成功、诊断展开和真实入站结果截图保存到 `tmp/`；同时运行 `scripts/scenarios/session-address-copy.json`，把 JSON 报告与 checkpoint 截图贴入任务。附三次真实投递的 sender/recipient/marker、服务端 address object 读数、针对性测试、typecheck 和 lint 结果。实现不得新增私有消息账本写入或绕过各 Provider 官方发送机制。",
+          "excerptHash": "sha256:ce4bf91db8518382be0b5d2d9c5c3926a1660590c381a8eb7d3ed3fbad6d2853"
+        },
+        {
+          "name": "evidence",
+          "heading": "Evidence",
+          "startLine": 45,
+          "endLine": 56,
+          "text": "\n- AC1：`npx tsx --tsconfig server/tsconfig.json --test server/modules/session-hosts/tests/residentSendAddress.test.ts server/modules/session-hosts/tests/session-hosts-routes.test.ts` → 19 pass / 0 fail。Claude/Codex/agy 由同一 `createProviderSessionAddressResolver` 返回 `{value,available,reason,kind,lifetime}`；dead host、forged/unknown provider id 全部 `available:false,value:null`；listing 同时保留 `sendAddress` 一版兼容投影。\n- AC2/AC3：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codex-resident-addressable.test.ts` → 3 pass / 0 fail。两个独立 Codex app-server fixture：busy 时 `thread/queue/add` 的 threadId 与 copied address 逐字相同并携带唯一 marker；收到 `thread/queue/start` 后托管线程启动该回合，`event_msg/user_message` 可在 Cloudpit transcript 回放；resume-only、unknown/foreign/closed thread 全部拒绝；permissive ownership reader 的命名变异把 foreign arm 翻成 available。\n- AC4/AC5：`npx vitest run src/modules/chat/tests/residentStatusBarSendAddress.test.tsx src/modules/sidebar/tests/sessionAddressCopy.test.tsx` → 11 pass / 0 fail；诊断行逐项读到 app/provider/address/kind/lifetime/host id/pid，折叠默认关闭，复制仍只读 `address.value`。\n- AC6/AC7：`rg -n \"useProviderSessionIdCopy|Copy .* session ID|providerSessionId\\(\" src/modules/sidebar src/shared/api` 零命中；provider-name branch 命中数与 develop 基线同为 21；`npx tsc --noEmit -p server/tsconfig.json`、`npx tsc --noEmit -p tsconfig.json` 均 exit 0；`architecture-ratchet.test.ts` 与 `wireContractTypeSync.test.ts` exit 0。\n- AC8：`npx vitest run src/modules/i18n/tests/localeDuplicateKeys.test.ts src/modules/diagnostics/tests/i18nLogDrawerCompleteness.test.ts` → 6 pass / 0 fail；12 个 locale 均补齐 address/copy/copied/unavailable/diagnostics 文案，en 与 zh-CN 的 agy 专用主按钮键已删除。\n- AC9：`node scripts/ui-scenario.mjs scripts/scenarios/session-address-copy.json --base-url http://127.0.0.1:5199 --auth-token <isolated-token> --project claudecodeui --session \"<agy resident session>\" --skip-project-sync 1 --out tmp/ui-scenarios/session-address-copy` → exit 0，`ok:true`，5/5 步，5 张 checkpoint PNG。隔离实例（`scripts/isolated-instance.sh`）运行本 worktree 的 `dist-server`，dev-only semantic surface 由 Vite dev server（`SERVER_PORT` 指向隔离端口）提供；`--skip-project-sync` 是 report 里声明的本地注入（`projectSync.used=true`），只跳过 providers 全量同步，项目/会话行仍是服务端读数。agy 的顶部 popup、复制、诊断展开、侧栏复制同值均在真实页面完成。\n- DoD 限制：隔离实例里只为 agy 启动了真实 resident host（brain 目录 + live ACP 进程）；Claude/Codex 的 live resident seat 需要真实 provider 回合，本环境未启动，因此三 Provider 的页面级真实投递只完成 agy，Claude/Codex 由上述组件判据与 Codex 协议级 bridge 判据覆盖。\n- 复跑修复：`frontend-import-cycle-budget.test.ts` 的 chat↔sidebar 环由侧栏 hook 搬进 `src/shared/hooks/` 关闭（目录/模块 SCC 归零）；`closedSurfaceUnmountInvariant.test.tsx` 记录 ResidentStatusBar 诊断折叠并在关闭时真正卸载行；`residentStatusBarLeaseSummary.test.tsx` 夹具补统一 address；`inlineQuoteChip.test.tsx` en/zh-CN key-set digest 重测；`npm run lint` 0 error（provider strategy 经 providers barrel 进入），`npm run typecheck` exit 0。\n\n该轴仍暗,理由:本任务交付会话地址投影与前端统一，未产生可比较的 L_D/L_G 架构分层读数。",
+          "excerptHash": "sha256:470b6846c1a17ce084a6c15bc2eede501aea18ac690af5ee0206f78a75978402"
+        },
+        {
+          "name": "touches",
+          "heading": "Touches",
+          "startLine": 58,
+          "endLine": 110,
+          "text": "\n- tasks/gap-unified-session-address-surface.md (self)\n- server/shared/interfaces.ts\n- server/shared/types/interfaces.ts\n- server/shared/types/cli-session.ts\n- server/shared/tests/architecture-ratchet.baseline.json\n- server/modules/providers/index.ts\n- server/modules/providers/provider.routes.ts\n- server/modules/providers/services/sessions.service.ts\n- server/modules/providers/list/claude/claude.provider.ts\n- server/modules/providers/list/codex/codex.provider.ts\n- server/modules/providers/list/codex/app-server/codex-app-server.connection.ts\n- server/modules/providers/list/codex/host/codex-host-driver.provider.ts\n- server/modules/providers/list/codex/host/codex-resident-queue.ts\n- server/modules/providers/list/agy/agy.provider.ts\n- server/modules/session-hosts/session-hosts.routes.ts\n- server/modules/session-hosts/index.ts\n- server/index.ts\n- src/shared/api/clientCore.ts\n- src/shared/types/sessionHosts.ts\n- src/shared/hooks/useSessionAddressCopy.ts (new)\n- src/modules/sidebar/hooks/useProviderSessionIdCopy.ts (delete/replace)\n- src/modules/sidebar/projects/SessionOptions.tsx\n- src/modules/sidebar/projects/SidebarSessionItem.tsx\n- src/modules/chat/transcript/ResidentStatusBar.tsx\n- src/modules/chat/transcript/closedSurfaceInventory.ts\n- src/modules/i18n/locales/de/chat.json\n- src/modules/i18n/locales/en/chat.json\n- src/modules/i18n/locales/es/chat.json\n- src/modules/i18n/locales/fr/chat.json\n- src/modules/i18n/locales/id/chat.json\n- src/modules/i18n/locales/it/chat.json\n- src/modules/i18n/locales/ja/chat.json\n- src/modules/i18n/locales/ko/chat.json\n- src/modules/i18n/locales/ru/chat.json\n- src/modules/i18n/locales/tr/chat.json\n- src/modules/i18n/locales/zh-CN/chat.json\n- src/modules/i18n/locales/zh-TW/chat.json\n- server/modules/session-hosts/tests/residentSendAddress.test.ts\n- server/modules/session-hosts/tests/session-hosts-routes.test.ts\n- server/modules/providers/tests/codex-resident-addressable.test.ts (new)\n- src/modules/chat/tests/residentStatusBarSendAddress.test.tsx\n- src/modules/chat/tests/residentStatusBarLeaseSummary.test.tsx\n- src/modules/chat/tests/inlineQuoteChip.test.tsx\n- src/modules/sidebar/tests/sessionAddressCopy.test.tsx (new)\n- src/modules/sidebar/tests/RunningViewPhase.test.tsx\n- src/modules/sidebar/tests/debugAgentIdentity.test.tsx\n- src/modules/sidebar/tests/sessionOptionsHideSimilar.test.tsx\n- src/shared/tests/wireContractTypeSync.test.ts\n- scripts/scenarios/session-address-copy.json (new)\n- scripts/ui-scenario.mjs\n- scripts/suite-duration-baseline.tsv",
+          "excerptHash": "sha256:0a5eb8152efc55548f8ea5a9c27b713d597970e130ea44aefef5f554e59f63d3"
+        }
+      ]
+    }
+  },
+  "inputHash": "sha256:6151aab89905fac2ba45a42286e6abdd3a5d52738322c4e647308c5c91092a7c"
+}

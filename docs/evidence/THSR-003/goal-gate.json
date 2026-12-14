@@ -1,0 +1,42 @@
+{
+  "ac": "AC-502",
+  "status": "supported",
+  "supported": true,
+  "reason": "all checks passed",
+  "reasons": [],
+  "evidence": {
+    "taskStoreUnchanged": true,
+    "mechanicalOk": true,
+    "inputComplete": true,
+    "judgmentCount": 4,
+    "stableJudgmentIds": true,
+    "storeMatchesValidation": true,
+    "reportHashMatches": true,
+    "caseCount": 15,
+    "allCasesOk": true,
+    "replayStable": true,
+    "scopeExpiry": {
+      "selected": [
+        "judgment-9f10f56908da920b"
+      ],
+      "excluded": [
+        {
+          "judgmentId": "judgment-1f90b543d4cec2bd",
+          "reason": "expired"
+        },
+        {
+          "judgmentId": "judgment-23f5a3ecf3b62601",
+          "reason": "out-of-scope"
+        }
+      ]
+    },
+    "focusedTests": {
+      "exit": 0,
+      "tail": [
+        "ℹ skipped 1",
+        "ℹ todo 0",
+        "ℹ duration_ms 518.785792"
+      ]
+    }
+  }
+}

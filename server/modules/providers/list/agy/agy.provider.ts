@@ -7,6 +7,7 @@ import { AgyProviderModels } from '@/modules/providers/list/agy/agy-models.provi
 import { AgyShellProvider } from '@/modules/providers/list/agy/agy-shell.provider.js';
 import { AgySkillsProvider } from '@/modules/providers/list/agy/agy-skills.provider.js';
 import { AgyTokenUsageProvider } from '@/modules/providers/list/agy/agy-token-usage.provider.js';
+import { AgyForkProvider } from '@/modules/providers/list/agy/sessions/agy-fork.provider.js';
 import { AgyHostDriver, type AgyHostDriverOptions } from '@/modules/providers/list/agy/host/agy-host-driver.provider.js';
 import { readAgyAvailableCommandsUnion } from '@/modules/providers/list/agy/host/agy-resident-state.js';
 import { AgySessionSynchronizer } from '@/modules/providers/list/agy/sessions/agy-session-synchronizer.provider.js';
@@ -24,6 +25,7 @@ import type {
 import type {
   IProviderAuth,
   IProviderCommands,
+  IProviderFork,
   IProviderHostDriver,
   IProviderMcp,
   IProviderModels,
@@ -133,6 +135,16 @@ export class AgyProvider extends AbstractProvider {
   readonly auth: IProviderAuth = new AgyProviderAuth();
   readonly skills: IProviderSkills = new AgySkillsProvider();
   readonly sessions: IProviderSessions = new AgySessionsProvider();
+  /**
+   * Transcript branching over the private store (AC-506): a new provider
+   * conversation copied from the source's whole store, never ACP `session/fork`.
+   *
+   * Mounting this facet does NOT itself make forking a user-visible capability;
+   * the frontend reads `supportsSessionForking`, which the AC-507 real app
+   * acceptance flipped on after proving the whole path. This face is what that
+   * acceptance (and a direct caller) drives.
+   */
+  readonly fork: IProviderFork = new AgyForkProvider();
   readonly sessionSynchronizer: IProviderSessionSynchronizer = new AgySessionSynchronizer();
   readonly shell: IProviderShell = new AgyShellProvider();
   /**

@@ -1,0 +1,18 @@
+{
+  "schema": "task-history-report-settings/v1",
+  "_comment": "Task-history semantic report settings (THSR stage 2). `provider.kind` is `command`: the generator writes the JSON prompt to the command's stdin and requires a JSON response on stdout, exactly like a model CLI. `provider.id` / `provider.model` are recorded verbatim in the report and run record so the semantic content is attributable. The committed THSR-002 evidence uses the recorded fixture provider for an offline-reproducible run; a production run points `command` at a real model CLI and expects different (model-dependent) semantic prose.",
+  "provider": {
+    "kind": "command",
+    "id": "recorded-fixture",
+    "model": "fixture:task-history-semantic-v1",
+    "command": [
+      "node",
+      "scripts/__fixtures__/task-history/recorded-model/provider.mjs",
+      "--semantics",
+      "scripts/__fixtures__/task-history/recorded-model/semantics.json"
+    ],
+    "timeoutMs": 60000
+  },
+  "batchSize": 4,
+  "maxSectionChars": 4000
+}

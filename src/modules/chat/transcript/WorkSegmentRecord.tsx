@@ -63,6 +63,7 @@ function WorkSegmentRecord({ segment, expanded, onToggle, renderMember }: WorkSe
       data-work-segment-count={title.count}
       data-work-segment-elapsed-ms={title.elapsedMs}
       data-work-segment-running={title.isRunning}
+      data-work-segment-expanded={expanded}
     >
       <button
         type="button"

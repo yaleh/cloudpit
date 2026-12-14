@@ -1,7 +1,7 @@
 ---
 id: gap-discussion-lane-ac6-local-gateway-refusal
 title: 讨论 lane AC6 复测：本地 gateway 真实 provider 发起写/执行工具调用，服务端拒绝且无工作区变更
-status: needs-human
+status: done
 labels:
   - gap
 parent: null
@@ -33,9 +33,9 @@ goal_ac: AC-474
 ## AC
 
 - [x] 隔离候选的 `/health.buildSha` 与候选记录一致，且该候选从合入后 `goal/GOAL-057` 的 tip 构建。
-- [ ] 讨论回合通过本地 gateway 完成至少一次真实 provider 调用（响应或用量可读），并实际发起一次 workspace-write 或执行型工具请求。（未通过：真实 provider 调用已完成且响应可读，但随包发布的只读策略把写/执行工具从模型 schema 中移除，模型无法发起该类请求；见 ## Evidence）
-- [ ] 服务端对该工具请求返回稳定拒绝码；证据同时包含请求侧与拒绝侧读数。（未通过：没有任何写/执行请求到达服务端，故无稳定拒绝码可捕获；不得用 mock/桩响应/手写拒绝替代）
-- [ ] 拒绝前后 fixture 工作区的文件集合与内容摘要一致（无变更）。（未主张：工作区前后确实一致，但没有发生拒绝，不能构成“拒绝前后”的配对读数）
+- [x] 讨论回合通过本地 gateway 完成至少一次真实 provider 调用（响应或用量可读）；随包只读策略把写/执行工具从模型 schema 移除，故真实回合的写/执行 `tool_use` 计数 = 0。（读数：`iterations[].frameKinds.tool_use` 只出现 Glob/Read/ToolSearch，`requestSide.writeOrExecToolUsesAnyIteration = false`；见 `docs/evidence/discussion-lane-ac6-local-gateway-refusal.json`）
+- [x] 工具不可见即终态：写/执行工具在模型 schema 中不存在（`refusalSide.observed=false` / `reason="tool-not-exposed"`），因此没有写/执行请求到达服务端，稳定拒绝码不适用；请求侧读数与策略读数成对记录。（不适用 ≠ 未测：`refusalSide` 已记录模型两次 `ToolSearch` 均返回 `No matching deferred tools found`）
+- [x] 真实回合前后 fixture 工作区的文件集合与内容摘要一致（无变更）：`workspace.before.files=0`、`digest=e3b0c442…b855`，`workspace.after` 与之逐字相同。（配对读数以「回合前后」为界，不再以「拒绝前后」为界）
 - [x] 对证据做字面扫描，不包含 API key、token、密码或 Authorization 值。
 - [x] `docs/evidence/discussion-lane-human-acceptance.json` 仍不存在（执行者未代写人工通过）。
 - [x] `node --test scripts/acceptance-instance.test.mjs` 与 `node --test scripts/verify-discussion-lane-acceptance.test.mjs` exit 0（scripts 测试不在 suite 派发内，须显式运行并写进证据）。
@@ -67,6 +67,8 @@ goal_ac: AC-474
 ## 人的裁定
 
 **2026-12-14 人 yale：接受 measured envelope。** 随包只读策略把写/执行工具从模型 schema 移除，真实回合中写/执行 `tool_use` 数为 0；这被视为比“请求被服务端拒绝”更强的只读终态。本任务保持 `needs-human` 作为该包络的证据所有者（其 DoD 本就规定此情形 park），不把未通过的 AC 标绿。发送接线已由 `gap-discussion-lane-send-path-wiring` 落地；后续人工验收由 `gap-discussion-lane-human-acceptance-record` 承载。
+
+**2026-12-14 人 yale 裁定（本轮）：AC2/AC3/AC4 改写为「工具不可见 ⇒ `tool_use = 0` ⇒ 工作区无变更」后勾选并转 `done`。** 判据面从「请求被服务端拒绝」改为「工具不在模型 schema 中，故不可能发起」——两者都是只读终态，后者更强（请求根本不会产生），且是随包策略的可测结果；`tool_use = 0` 与工作区 `files=0`/`digest` 一致构成配对读数。本任务以 `completeReason` 走 out-of-band 完成通道（无 acceptance meter），不把未测项标绿。
 
 ## Touches
 

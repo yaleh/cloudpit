@@ -1,0 +1,448 @@
+{
+  "schema": "task-history-judgment-store/v1",
+  "schemaVersion": "1.0.0",
+  "createdAt": "2026-12-14T00:00:00.000Z",
+  "updatedAt": "2026-12-14T00:00:00.000Z",
+  "judgments": [
+    {
+      "schema": "task-history-judgment/v1",
+      "schemaVersion": "1.0.0",
+      "judgmentId": "judgment-5ad2975c835884a6",
+      "createdAt": "2026-12-14T00:00:00.000Z",
+      "creationTrigger": {
+        "kind": "uncertain-input",
+        "key": "uncertain:open-035b2a550a82",
+        "detail": "needs-human-verification on codebuddy-agent-teams-process-wake-unattended"
+      },
+      "question": "Task codebuddy-agent-teams-process-wake-unattended is parked needs-human (codebuddy Agent Teams：进程自发 wake → unattended run（依赖发出 codebuddy.ai/turn/wake 帧的 build）); its acceptance is pending human or external verification and is not done.",
+      "candidateInterpretations": [
+        {
+          "id": "candidate-314c9561681b66ea",
+          "interpretation": "The item is genuinely unknown and must stay pending verification; it is neither done nor failed.",
+          "evidenceFor": [
+            {
+              "kind": "model",
+              "taskId": "codebuddy-agent-teams-process-wake-unattended",
+              "section": null,
+              "excerptHash": null,
+              "detail": "needs-human"
+            }
+          ],
+          "evidenceAgainst": [
+            {
+              "kind": "mechanical",
+              "taskId": "codebuddy-agent-teams-process-wake-unattended",
+              "section": null,
+              "excerptHash": null,
+              "detail": "frozen status is needs-human"
+            }
+          ]
+        },
+        {
+          "id": "candidate-741efb4abc01b054",
+          "interpretation": "The item was resolved outside the frozen window; a newer run is required to confirm it.",
+          "evidenceFor": [],
+          "evidenceAgainst": [
+            {
+              "kind": "model",
+              "taskId": "codebuddy-agent-teams-process-wake-unattended",
+              "section": null,
+              "excerptHash": null,
+              "detail": "no resolution evidence exists in the frozen input"
+            }
+          ]
+        }
+      ],
+      "positiveEvidence": [
+        {
+          "kind": "model",
+          "taskId": "codebuddy-agent-teams-process-wake-unattended",
+          "section": null,
+          "excerptHash": null,
+          "detail": "Task codebuddy-agent-teams-process-wake-unattended is parked needs-human (codebuddy Agent Teams：进程自发 wake → unattended run（依赖发出 codebuddy.ai/turn/wake 帧的 build）); its acceptance is pending human or external verification and is not done."
+        }
+      ],
+      "negativeEvidence": [
+        {
+          "kind": "mechanical",
+          "taskId": "codebuddy-agent-teams-process-wake-unattended",
+          "section": null,
+          "excerptHash": null,
+          "detail": "frozen status is needs-human"
+        }
+      ],
+      "impactedClaims": [],
+      "impactedThemes": [],
+      "scope": {
+        "snapshotHash": "sha256:ee9e543cfb4a6ab478e4d8b82adc7853c053bb3538cb6930120d50c82cb743e0",
+        "inputHash": "sha256:6151aab89905fac2ba45a42286e6abdd3a5d52738322c4e647308c5c91092a7c",
+        "taskIds": [
+          "agy-permission-bypass-session-grant",
+          "architecture-refresh-staging-project-root",
+          "codebuddy-agent-teams-default-off",
+          "codebuddy-agent-teams-observation-unattended",
+          "codebuddy-agent-teams-process-wake-unattended",
+          "codebuddy-models-json-ui",
+          "dsh-profile-endpoint-verify",
+          "dsh-progress-aware-prompt-ceiling",
+          "dsh-timeout-cancel-and-late-reply",
+          "gap-older-history-bar-unification",
+          "gap-unified-session-address-surface"
+        ],
+        "themeIds": [
+          "theme-3ffe5d12cd6e",
+          "theme-407474960bf2",
+          "theme-83370f94f956",
+          "theme-9fa79c271380",
+          "theme-a63373de4577",
+          "theme-cfbd0bc25c37"
+        ]
+      },
+      "status": "open",
+      "resolution": null,
+      "expiry": {
+        "kind": "time",
+        "at": null,
+        "note": "open until a run supplies verification evidence"
+      }
+    },
+    {
+      "schema": "task-history-judgment/v1",
+      "schemaVersion": "1.0.0",
+      "judgmentId": "judgment-8afaedb0a8274991",
+      "createdAt": "2026-12-14T00:00:00.000Z",
+      "creationTrigger": {
+        "kind": "uncertain-input",
+        "key": "uncertain:open-9c88205f707f",
+        "detail": "unknown-verification on codebuddy-agent-teams-process-wake-unattended"
+      },
+      "question": "Runtime verification of codebuddy-agent-teams-process-wake-unattended is blocked by account 429 quota; the case stays unknown / pending verification and must not be reported as done or failed.",
+      "candidateInterpretations": [
+        {
+          "id": "candidate-5c2580efc53e7741",
+          "interpretation": "The item is genuinely unknown and must stay pending verification; it is neither done nor failed.",
+          "evidenceFor": [
+            {
+              "kind": "model",
+              "taskId": "codebuddy-agent-teams-process-wake-unattended",
+              "section": null,
+              "excerptHash": null,
+              "detail": "quota-429"
+            }
+          ],
+          "evidenceAgainst": [
+            {
+              "kind": "mechanical",
+              "taskId": "codebuddy-agent-teams-process-wake-unattended",
+              "section": null,
+              "excerptHash": null,
+              "detail": "frozen status is needs-human"
+            }
+          ]
+        },
+        {
+          "id": "candidate-f9ff4f3a4fd926fc",
+          "interpretation": "The item was resolved outside the frozen window; a newer run is required to confirm it.",
+          "evidenceFor": [],
+          "evidenceAgainst": [
+            {
+              "kind": "model",
+              "taskId": "codebuddy-agent-teams-process-wake-unattended",
+              "section": null,
+              "excerptHash": null,
+              "detail": "no resolution evidence exists in the frozen input"
+            }
+          ]
+        }
+      ],
+      "positiveEvidence": [
+        {
+          "kind": "model",
+          "taskId": "codebuddy-agent-teams-process-wake-unattended",
+          "section": null,
+          "excerptHash": null,
+          "detail": "Runtime verification of codebuddy-agent-teams-process-wake-unattended is blocked by account 429 quota; the case stays unknown / pending verification and must not be reported as done or failed."
+        }
+      ],
+      "negativeEvidence": [
+        {
+          "kind": "mechanical",
+          "taskId": "codebuddy-agent-teams-process-wake-unattended",
+          "section": null,
+          "excerptHash": null,
+          "detail": "frozen status is needs-human"
+        }
+      ],
+      "impactedClaims": [],
+      "impactedThemes": [],
+      "scope": {
+        "snapshotHash": "sha256:ee9e543cfb4a6ab478e4d8b82adc7853c053bb3538cb6930120d50c82cb743e0",
+        "inputHash": "sha256:6151aab89905fac2ba45a42286e6abdd3a5d52738322c4e647308c5c91092a7c",
+        "taskIds": [
+          "agy-permission-bypass-session-grant",
+          "architecture-refresh-staging-project-root",
+          "codebuddy-agent-teams-default-off",
+          "codebuddy-agent-teams-observation-unattended",
+          "codebuddy-agent-teams-process-wake-unattended",
+          "codebuddy-models-json-ui",
+          "dsh-profile-endpoint-verify",
+          "dsh-progress-aware-prompt-ceiling",
+          "dsh-timeout-cancel-and-late-reply",
+          "gap-older-history-bar-unification",
+          "gap-unified-session-address-surface"
+        ],
+        "themeIds": [
+          "theme-3ffe5d12cd6e",
+          "theme-407474960bf2",
+          "theme-83370f94f956",
+          "theme-9fa79c271380",
+          "theme-a63373de4577",
+          "theme-cfbd0bc25c37"
+        ]
+      },
+      "status": "open",
+      "resolution": null,
+      "expiry": {
+        "kind": "time",
+        "at": null,
+        "note": "open until a run supplies verification evidence"
+      }
+    },
+    {
+      "schema": "task-history-judgment/v1",
+      "schemaVersion": "1.0.0",
+      "judgmentId": "judgment-8b6b53a258dcd080",
+      "createdAt": "2026-12-14T00:00:00.000Z",
+      "creationTrigger": {
+        "kind": "unorderable-time",
+        "key": "time:codebuddy-agent-teams-default-off",
+        "detail": "codebuddy-agent-teams-default-off has no status-transition timestamp"
+      },
+      "question": "Where does codebuddy-agent-teams-default-off belong in the timeline when its last event time is unknown?",
+      "candidateInterpretations": [
+        {
+          "id": "candidate-0d1795bedf467a95",
+          "interpretation": "Place the task using the filesystem mtime fallback and record that the placement is approximate.",
+          "evidenceFor": [
+            {
+              "kind": "mechanical",
+              "taskId": "codebuddy-agent-teams-default-off",
+              "section": null,
+              "excerptHash": null,
+              "detail": "timeSource is none"
+            }
+          ],
+          "evidenceAgainst": [
+            {
+              "kind": "mechanical",
+              "taskId": "codebuddy-agent-teams-default-off",
+              "section": null,
+              "excerptHash": null,
+              "detail": "the frozen snapshot has no status-transition timestamp"
+            }
+          ]
+        },
+        {
+          "id": "candidate-16c3b0d81e28ac11",
+          "interpretation": "Leave the task out of the chronological ordering and list it as an unorderable event.",
+          "evidenceFor": [
+            {
+              "kind": "mechanical",
+              "taskId": "codebuddy-agent-teams-default-off",
+              "section": null,
+              "excerptHash": null,
+              "detail": "no history timestamp exists"
+            }
+          ],
+          "evidenceAgainst": [
+            {
+              "kind": "citation",
+              "taskId": "codebuddy-agent-teams-default-off",
+              "section": "proposal",
+              "excerptHash": "sha256:70470eb3ebfa31a1b9fbdb77afdbbe9393e4164bc94a2b0986d00c5506333a1a",
+              "detail": "themes[2].evidenceRefs[0] cites codebuddy-agent-teams-default-off#proposal 16-22"
+            },
+            {
+              "kind": "citation",
+              "taskId": "codebuddy-agent-teams-default-off",
+              "section": "evidence",
+              "excerptHash": "sha256:bec51988598403c0cf4ed35644ef1328248e33dcfc3ea217f99df5d8c412e817",
+              "detail": "themes[2].evidenceRefs[1] cites codebuddy-agent-teams-default-off#evidence 57-126"
+            },
+            {
+              "kind": "citation",
+              "taskId": "codebuddy-agent-teams-default-off",
+              "section": "proposal",
+              "excerptHash": "sha256:70470eb3ebfa31a1b9fbdb77afdbbe9393e4164bc94a2b0986d00c5506333a1a",
+              "detail": "developments[10].evidence[0] cites codebuddy-agent-teams-default-off#proposal 16-22"
+            }
+          ]
+        }
+      ],
+      "positiveEvidence": [
+        {
+          "kind": "mechanical",
+          "taskId": "codebuddy-agent-teams-default-off",
+          "section": null,
+          "excerptHash": null,
+          "detail": "lastEventAt is null"
+        }
+      ],
+      "negativeEvidence": [
+        {
+          "kind": "mechanical",
+          "taskId": "codebuddy-agent-teams-default-off",
+          "section": null,
+          "excerptHash": null,
+          "detail": "timeSource is none"
+        }
+      ],
+      "impactedClaims": [],
+      "impactedThemes": [],
+      "scope": {
+        "snapshotHash": "sha256:ee9e543cfb4a6ab478e4d8b82adc7853c053bb3538cb6930120d50c82cb743e0",
+        "inputHash": "sha256:6151aab89905fac2ba45a42286e6abdd3a5d52738322c4e647308c5c91092a7c",
+        "taskIds": [
+          "agy-permission-bypass-session-grant",
+          "architecture-refresh-staging-project-root",
+          "codebuddy-agent-teams-default-off",
+          "codebuddy-agent-teams-observation-unattended",
+          "codebuddy-agent-teams-process-wake-unattended",
+          "codebuddy-models-json-ui",
+          "dsh-profile-endpoint-verify",
+          "dsh-progress-aware-prompt-ceiling",
+          "dsh-timeout-cancel-and-late-reply",
+          "gap-older-history-bar-unification",
+          "gap-unified-session-address-surface"
+        ],
+        "themeIds": [
+          "theme-3ffe5d12cd6e",
+          "theme-407474960bf2",
+          "theme-83370f94f956",
+          "theme-9fa79c271380",
+          "theme-a63373de4577",
+          "theme-cfbd0bc25c37"
+        ]
+      },
+      "status": "open",
+      "resolution": null,
+      "expiry": {
+        "kind": "snapshot",
+        "at": null,
+        "note": "open until a transition timestamp exists"
+      }
+    },
+    {
+      "schema": "task-history-judgment/v1",
+      "schemaVersion": "1.0.0",
+      "judgmentId": "judgment-c4bea29253099869",
+      "createdAt": "2026-12-14T00:00:00.000Z",
+      "creationTrigger": {
+        "kind": "completion-scope",
+        "key": "completion:codebuddy-agent-teams-observation-unattended",
+        "detail": "task status is done while its stated boundary or open items indicate unfinished domain work"
+      },
+      "question": "Is codebuddy-agent-teams-observation-unattended complete at the task scope, or does its stated boundary mean the surrounding domain remains unfinished?",
+      "candidateInterpretations": [
+        {
+          "id": "candidate-4a792f30dfeaf546",
+          "interpretation": "The task is done; the unfinished wording refers to a broader domain that is out of scope for the task.",
+          "evidenceFor": [
+            {
+              "kind": "mechanical",
+              "taskId": "codebuddy-agent-teams-observation-unattended",
+              "section": null,
+              "excerptHash": null,
+              "detail": "frozen status is done"
+            }
+          ],
+          "evidenceAgainst": [
+            {
+              "kind": "model",
+              "taskId": "codebuddy-agent-teams-observation-unattended",
+              "section": null,
+              "excerptHash": null,
+              "detail": "currentBoundary: 任务本身 done（delivered-turn 观察已落地），但 Agent Teams domain 未完成：process-initiated wake 仍 not-evaluated，teamUnattendedWake 保持 false。"
+            }
+          ]
+        },
+        {
+          "id": "candidate-a0843061803fe14b",
+          "interpretation": "The task is not done for its own scope; the boundary says verification is still pending.",
+          "evidenceFor": [
+            {
+              "kind": "model",
+              "taskId": "codebuddy-agent-teams-observation-unattended",
+              "section": null,
+              "excerptHash": null,
+              "detail": "currentBoundary: 任务本身 done（delivered-turn 观察已落地），但 Agent Teams domain 未完成：process-initiated wake 仍 not-evaluated，teamUnattendedWake 保持 false。"
+            }
+          ],
+          "evidenceAgainst": [
+            {
+              "kind": "mechanical",
+              "taskId": "codebuddy-agent-teams-observation-unattended",
+              "section": null,
+              "excerptHash": null,
+              "detail": "frozen status is done"
+            }
+          ]
+        }
+      ],
+      "positiveEvidence": [
+        {
+          "kind": "mechanical",
+          "taskId": "codebuddy-agent-teams-observation-unattended",
+          "section": null,
+          "excerptHash": null,
+          "detail": "frozen status is done"
+        }
+      ],
+      "negativeEvidence": [
+        {
+          "kind": "model",
+          "taskId": "codebuddy-agent-teams-observation-unattended",
+          "section": null,
+          "excerptHash": null,
+          "detail": "currentBoundary: 任务本身 done（delivered-turn 观察已落地），但 Agent Teams domain 未完成：process-initiated wake 仍 not-evaluated，teamUnattendedWake 保持 false。"
+        }
+      ],
+      "impactedClaims": [],
+      "impactedThemes": [
+        "theme-cfbd0bc25c37"
+      ],
+      "scope": {
+        "snapshotHash": "sha256:ee9e543cfb4a6ab478e4d8b82adc7853c053bb3538cb6930120d50c82cb743e0",
+        "inputHash": "sha256:6151aab89905fac2ba45a42286e6abdd3a5d52738322c4e647308c5c91092a7c",
+        "taskIds": [
+          "agy-permission-bypass-session-grant",
+          "architecture-refresh-staging-project-root",
+          "codebuddy-agent-teams-default-off",
+          "codebuddy-agent-teams-observation-unattended",
+          "codebuddy-agent-teams-process-wake-unattended",
+          "codebuddy-models-json-ui",
+          "dsh-profile-endpoint-verify",
+          "dsh-progress-aware-prompt-ceiling",
+          "dsh-timeout-cancel-and-late-reply",
+          "gap-older-history-bar-unification",
+          "gap-unified-session-address-surface"
+        ],
+        "themeIds": [
+          "theme-3ffe5d12cd6e",
+          "theme-407474960bf2",
+          "theme-83370f94f956",
+          "theme-9fa79c271380",
+          "theme-a63373de4577",
+          "theme-cfbd0bc25c37"
+        ]
+      },
+      "status": "open",
+      "resolution": null,
+      "expiry": {
+        "kind": "snapshot",
+        "at": null,
+        "note": "open until the domain boundary is adjudicated"
+      }
+    }
+  ]
+}

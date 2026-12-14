@@ -596,28 +596,26 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // `/token-usage` route and the history page both consume.
     supportsTokenUsage: true,
     supportsEffort: false,
-    // ANY PROMPT IS EDITABLE (Phase 2, 2026-12-13). agy's `session/fork` is a
-    // turn-boundary branch: `AgySessionsProvider.resolveEditAnchor` maps an app
-    // anchor (`agy-user-<stepIndex>`) to the PREVIOUS turn's user step
-    // (`step-<prevStep>`), and `rewindSession` forks there through a short-lived
-    // ACP process, then moves the binding (old id retired) in one transaction.
-    // The forked `transcript_full.jsonl` omits the retained prefix, so the
-    // history reader replays the parent prefix (`session_edit_fork_sources`)
-    // and the child suffix in ONE pass — ids/anchors, turn/block keys, tool
-    // pairing and usage all see a single conversation. The FIRST prompt still
-    // takes the empty-binding path: forking at `step-0` keeps turn 1, it does
-    // not empty the conversation.
+    // ANY PROMPT IS EDITABLE (Phase 2, 2026-12-13). An app anchor
+    // (`agy-user-<stepIndex>`) maps to the turn whose prompt it replaces, and
+    // `rewindSession` rewrites agy's private store through the sole writer and
+    // moves the binding in one transaction. The retained prefix and the child
+    // suffix are replayed in ONE pass — ids/anchors, turn/block keys, tool
+    // pairing and usage all see a single conversation. The FIRST prompt takes
+    // the empty-binding path: it keeps turn 1, it does not empty the
+    // conversation.
     //
-    // VERSION GATE. A build that does not advertise
-    // `initialize.agentCapabilities.sessionCapabilities.fork` answers a non-first
-    // edit `EDIT_NOT_SUPPORTED` before any binding change. A second fork of an
-    // already-forked session is likewise unsupported (one-level projection).
-    // `supportsSessionForking` stays false: that flag is the user-visible branch
-    // control, a separate face from this internal edit path.
+    // VERSION GATE. A build outside the measured storage layout answers
+    // `EDIT_NOT_SUPPORTED` before any binding change. The private-store branch
+    // fork is mounted as its own facet (`AgyForkProvider`, AC-506) and does not
+    // ride this edit path.
     supportsMessageEditing: true,
-    // The ACP verb exists (above), but the app mounts no user-facing `fork`
-    // facet; the edit path is internal and single-level.
-    supportsSessionForking: false,
+    // The provider mounts the private-store branch facet and the REAL acceptance
+    // (AC-507) proved the whole path on agy 1.5.30: a copied store cut at the
+    // anchor turn loads and answers from the retained prefix only, the source
+    // is byte-identical, and no ACP `session/fork` is sent. The user-visible
+    // fork action is therefore offered.
+    supportsSessionForking: true,
     // ACP session/new advertises built-in models only; session/set_model
     // refuses every custom id. The library must not offer what the runtime
     // cannot select (the model service reads this, never a provider id).

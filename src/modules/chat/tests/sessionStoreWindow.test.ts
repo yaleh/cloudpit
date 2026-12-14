@@ -290,6 +290,32 @@ describe('session store window model (AC-212)', () => {
       assert.equal(slot.attached, true);
     });
 
+    it('discards a fetched older page when its live owner predicate is revoked before commit', async () => {
+      const view = await loadTailStore(200, 20);
+      const slot = view.result.current.getSessionSlot('session-1')!;
+      const originalServerMessages = slot.serverMessages;
+      const originalMerged = view.result.current.getMessages('session-1');
+      let releaseResponse!: (response: ReturnType<typeof ok>) => void;
+      sessionMessages.mockImplementationOnce(() => new Promise((resolve) => {
+        releaseResponse = resolve;
+      }));
+      let canCommit = true;
+      const pending = act(async () => {
+        await view.result.current.fetchMore('session-1', {
+          limit: 20,
+          canRequest: () => canCommit,
+        });
+      });
+      await vi.waitFor(() => assert.equal(typeof releaseResponse, 'function'));
+      canCommit = false;
+      releaseResponse(tailPayload(20, 20));
+      await pending;
+
+      assert.equal(slot.serverMessages, originalServerMessages, 'lost ownership must not prepend the stale response');
+      assert.equal(view.result.current.getMessages('session-1'), originalMerged, 'discarding the response must not replace the active projection');
+      assert.deepEqual(renderedIds(view), rangeIds(180, 199));
+    });
+
     it('appendRealtime renders attached realtime rows as before', async () => {
       const view = await loadTailStore(200, 20);
       act(() => {

@@ -35,6 +35,8 @@ export type ChatSessionLifecycleArgs = {
   inFlightFirstPageKeyRef: MutableRef<string | null>;
   allMessagesLoadedRef: MutableRef<boolean>;
   loadAllFinishedTimerRef: MutableRef<ReturnType<typeof setTimeout> | null>;
+  /** Reads the bounded older pages a short fresh attached-latest first open needs. */
+  fillAttachedLatestWindow: (sessionId: string, isStillCurrent: () => boolean) => void;
   setCurrentSessionId: (value: string | null) => void;
   setIsLoadingSessionMessages: (value: boolean) => void;
   setHasMoreMessages: (value: boolean) => void;
@@ -77,6 +79,7 @@ export function createChatSessionLifecycle(args: ChatSessionLifecycleArgs): Chat
     inFlightFirstPageKeyRef,
     allMessagesLoadedRef,
     loadAllFinishedTimerRef,
+    fillAttachedLatestWindow,
     setCurrentSessionId,
     setIsLoadingSessionMessages,
     setHasMoreMessages,
@@ -89,9 +92,7 @@ export function createChatSessionLifecycle(args: ChatSessionLifecycleArgs): Chat
     setLoadAllJustFinished,
   } = args;
 
-  const latestRefreshExecutorRef = hooks.useRef<(sessionId: string) => Promise<boolean | void>>(
-    async () => true,
-  );
+  const latestRefreshExecutorRef = hooks.useRef<(sessionId: string) => Promise<boolean | void>>(async () => true);
   latestRefreshExecutorRef.current = async (sessionId: string) => {
     const result = await sessionStore.refreshLatestFromServer(sessionId, {
       limit: SESSION_MESSAGES_PAGE_SIZE,
@@ -113,12 +114,7 @@ export function createChatSessionLifecycle(args: ChatSessionLifecycleArgs): Chat
   };
 
   const refreshCoordinatorRef = hooks.useRef<ReturnType<typeof createMessageHistoryRefreshCoordinator> | null>(null);
-  if (!refreshCoordinatorRef.current) {
-    refreshCoordinatorRef.current = createMessageHistoryRefreshCoordinator(
-      (sessionId) => latestRefreshExecutorRef.current(sessionId),
-      (sessionId) => isActiveRef.current && activeSessionIdRef.current === sessionId,
-    );
-  }
+  if (!refreshCoordinatorRef.current) refreshCoordinatorRef.current = createMessageHistoryRefreshCoordinator((sessionId) => latestRefreshExecutorRef.current(sessionId), (sessionId) => isActiveRef.current && activeSessionIdRef.current === sessionId);
 
   const requestLatestMessages = hooks.useCallback((sessionId: string, allowNetwork = isActiveRef.current) => {
     if (isJumpActive()) return Promise.resolve();
@@ -223,6 +219,10 @@ export function createChatSessionLifecycle(args: ChatSessionLifecycleArgs): Chat
           setAuthoritativeReading((current) => pickFresherTokenUsage(current, (slot.tokenUsage as Record<string, unknown> | null) ?? null));
         }
       }
+      // Claim the first-open placement phase before the loading flag changes;
+      // the viewport controller must not start its independent settle/follow in
+      // the render that exposes this page.
+      fillAttachedLatestWindow(selectedSessionId, () => isActiveRef.current && activeSessionIdRef.current === selectedSessionId);
       setIsLoadingSessionMessages(false);
     }).catch(() => {
       setIsLoadingSessionMessages(false);

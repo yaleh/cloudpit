@@ -718,7 +718,9 @@ function ChatMessagesPane({
                     anchorId={item.messages[0] ? messageAnchorId(item.messages[0]) : null}
                     initiallyNearViewport={initiallyNearViewport}
                     estimatedHeightPerMessage={pxPerMessage}
-                    messageCount={item.messages.length}
+                    // A collapsed segment draws one compact header, so its
+                    // placeholder is one row tall — not one row per member.
+                    messageCount={expandedSegmentKeys.has(segmentKey) ? item.messages.length : 1}
                   >
                     {/* The scrollbar's drawn length is a share of how much of the
                         conversation the viewport shows, and a collapsed segment

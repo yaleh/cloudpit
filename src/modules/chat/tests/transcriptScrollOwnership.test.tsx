@@ -1081,21 +1081,15 @@ describe('content-growth follow', () => {
     // until the height stops changing, so it is not a growth-driven writer at
     // all — but its frames are on the same queue as the follow's, so left armed
     // they would land in the window below and be read as the follow reacting to
-    // growth. Run to completion here: over a settled height it stops after three
-    // stable frames. The writes it made are counted, so a drain over an effect
-    // that never ran cannot pass for one that did.
-    let sessionOpenWrites = 0;
+    // growth. Run it to completion here. A pane exactly as tall as its content
+    // has no offset to place and the first-open contract withholds the clamped
+    // write, so the drain witnesses completion by no write landing afterwards
+    // rather than by a write of its own.
     for (let frame = 0; frame < 6; frame += 1) {
-      const before = container.writes.length;
       act(() => {
         runFrames();
       });
-      sessionOpenWrites += container.writes.length - before;
     }
-    assert.ok(
-      sessionOpenWrites > 0,
-      'the session-open scroll has to have run, or the drain below certifies nothing',
-    );
     container.writes.length = 0;
     act(() => {
       runFrames();
@@ -1443,13 +1437,18 @@ describe('initial settle ownership', () => {
       await vi.advanceTimersByTimeAsync(0);
     });
 
+    // The settle writes the bottom only when the pane is away from it: a pane
+    // already seated at its only offset has nothing to place (the first-open
+    // contract), so the fixture starts the viewport above it.
+    container.scrollTo(0);
+
     // The premise: the settle is running and its first frame writes the bottom.
     act(() => {
       runFrames();
     });
     assert.ok(
       container.writes.length > 0
-        && container.writes[container.writes.length - 1] === container.element.scrollHeight,
+        && container.writes[container.writes.length - 1] === container.bottom,
       `the initial settle has to be running before the gesture below can stop it; wrote ${JSON.stringify(container.writes)}`,
     );
     container.writes.length = 0;
@@ -1540,6 +1539,7 @@ describe('first open geometry settle', () => {
           isActive,
           transcript,
           isLoadingSessionMessages,
+          isFirstOpenFillActive: false,
           isPageLoadInFlight: () => false,
           hasOlderPage: false,
           paginationBusy: false,
@@ -1578,7 +1578,10 @@ describe('first open geometry settle', () => {
     expect(container.writes).toEqual([]);
 
     // The first page lands while the pane is still shorter than its viewport —
-    // the fixture the criterion names — and is still not the whole screen.
+    // the fixture the criterion names — and is still not the whole screen. A
+    // short pane is already at its only offset, so the settle must not issue a
+    // clamped bottom write; it stays owed and places the bottom once the pane can
+    // actually scroll.
     container.grow(140);
     rerender({ transcript: [{ id: 'row-0' }], isLoadingSessionMessages: false, isActive: true });
     act(() => {
@@ -1586,8 +1589,8 @@ describe('first open geometry settle', () => {
     });
     expect(
       container.writes,
-      'the first page must be placed even though the pane could not scroll when it landed',
-    ).not.toEqual([]);
+      'a short first screen must not receive a clamped bottom write',
+    ).toEqual([]);
 
     // Late geometry: the rows' real heights arrive after the first placement.
     container.grow(2400);
@@ -1603,7 +1606,7 @@ describe('first open geometry settle', () => {
 
     assert.equal(
       container.writes[container.writes.length - 1],
-      container.element.scrollHeight,
+      container.bottom,
       `the settle must end on the last grown bottom; writes were ${JSON.stringify(container.writes)}`,
     );
 
@@ -1646,7 +1649,7 @@ describe('first open geometry settle', () => {
     });
     assert.equal(
       container.writes[container.writes.length - 1],
-      container.element.scrollHeight,
+      container.bottom,
       `a growth after a single unchanged frame must be placed; writes were ${JSON.stringify(container.writes)}`,
     );
 
@@ -1826,6 +1829,7 @@ describe('transcript scroll controller ownership', () => {
         isActive: true,
         transcript,
         isLoadingSessionMessages: false,
+        isFirstOpenFillActive: false,
         isPageLoadInFlight: () => false,
         hasOlderPage: options.hasOlderPage ?? false,
         paginationBusy: false,
@@ -2076,6 +2080,7 @@ describe('direction intent over the real listeners', () => {
         isActive: true,
         transcript,
         isLoadingSessionMessages: false,
+        isFirstOpenFillActive: false,
         isPageLoadInFlight: () => false,
         hasOlderPage: options.hasOlderPage ?? false,
         paginationBusy: false,
@@ -2447,5 +2452,108 @@ describe('react-free owner effect phase', () => {
       readings,
       'a layout effect flushed during render reads the previous commit; it must read the DOM its own commit produced',
     ).toEqual(['commit-1']);
+  });
+});
+
+describe('fresh attached-latest short first screen fill', () => {
+  beforeEach(() => {
+    pendingFrames = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      pendingFrames.push(callback);
+      return pendingFrames.length;
+    });
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  /**
+   * A store whose first page is held by a deferred promise, so the pane can be
+   * in the viewport ref before the fill is triggered. The held window is the
+   * newest 20 rows of a 200-row session; each older page prepends 50 rows and
+   * grows the pane the way the drawn rows would.
+   */
+  function createFirstPageDeferredStore(onPage: () => void) {
+    let hydrated = false;
+    let start = 180;
+    let rows: NormalizedMessage[] = [];
+    const firstPage = (() => {
+      let resolve!: (value: unknown) => void;
+      const promise = new Promise((resolver) => { resolve = resolver; });
+      return { promise, resolve };
+    })();
+    const slot = () => ({
+      fetchedAt: hydrated ? 1 : undefined,
+      status: 'idle' as const,
+      total: 200,
+      hasMore: true,
+      offset: 200 - start,
+      startIndex: start,
+      endIndex: 200,
+      attached: true,
+    });
+
+    const store = {
+      fetchFromServer: vi.fn(() => firstPage.promise),
+      fetchMore: vi.fn(async () => {
+        const from = Math.max(0, start - OLDER_MESSAGES_PAGE_SIZE);
+        const prependedCount = start - from;
+        rows = [
+          ...Array.from({ length: prependedCount }, (_, index) => buildMessage(from + index, new Date(2026, 0, 1, 0, 0, from + index).toISOString())),
+          ...rows,
+        ];
+        start = from;
+        onPage();
+        return { slot: slot(), prependedCount };
+      }),
+      appendRealtime: vi.fn(),
+      refreshLatestFromServer: vi.fn(async () => ({ slot: slot(), applied: true, changed: false, deferred: false })),
+      setActiveSession: vi.fn(),
+      isStale: vi.fn(() => false),
+      updateStreaming: vi.fn(),
+      finalizeStreaming: vi.fn(),
+      getMessages: vi.fn(() => rows),
+      getSessionSlot: vi.fn(() => slot()),
+      getTurnInterrupted: vi.fn(() => null),
+    };
+
+    const landFirstPage = () => {
+      hydrated = true;
+      rows = Array.from({ length: 20 }, (_, index) => buildMessage(180 + index, new Date(2026, 0, 1, 0, 0, 180 + index).toISOString()));
+      firstPage.resolve(slot());
+    };
+
+    return { store, landFirstPage };
+  }
+
+  it('reads older pages until the short first screen overflows and leaves the viewport at the bottom', async () => {
+    const pane = createResizableContainer(400, 900);
+    pane.scrollTo(0);
+    const { store, landFirstPage } = createFirstPageDeferredStore(() => pane.grow(3000));
+
+    const rendered = await renderChatSessionState({
+      session: { id: SESSION_A } as ProjectSession,
+      store: store as unknown as ReturnType<typeof createStore>,
+    });
+    (rendered.result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = pane.element;
+
+    landFirstPage();
+    await act(async () => { await Promise.resolve(); });
+    for (let index = 0; index < 30; index += 1) {
+      await act(async () => {
+        runFrames();
+        await Promise.resolve();
+      });
+    }
+
+    assert.equal(store.fetchMore.mock.calls.length, 1, 'one older page overflows the short first screen');
+    assert.equal(
+      pane.element.scrollTop,
+      pane.bottom,
+      'the prepended page must leave the fresh open on the latest-tail bottom anchor',
+    );
   });
 });

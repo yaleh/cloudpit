@@ -1,0 +1,195 @@
+{
+  "task": "gap-agy-fork-real-acceptance",
+  "goalAc": "AC-507",
+  "runId": "run-1797241558340",
+  "startedAt": "2026-12-14T09:45:58.345Z",
+  "isolated": {
+    "stateRoot": "/data/home/yale/work/claudecodeui-worktrees/gap-ac507-acceptance-build-freshness-rebuild-stale-dist/tmp/agy-fork-real-app-acceptance/run-1797241558340",
+    "port": 4441,
+    "home": "/data/home/yale/work/claudecodeui-worktrees/gap-ac507-acceptance-build-freshness-rebuild-stale-dist/tmp/agy-fork-real-app-acceptance/run-1797241558340/home",
+    "nonProductionPort": true,
+    "operatorStoreUnchanged": true
+  },
+  "external": {
+    "version": "1.5.30",
+    "profile": "tokyo-alpha",
+    "model": "v4.1flash",
+    "reason": "agy 1.5.30; gateway profile tokyo-alpha"
+  },
+  "tokens": {
+    "alphaToken": "ALPHA_f4c0f34f",
+    "betaToken": "BETA_f4c0f34f",
+    "alphaAck": "ACK_A_f4c0f34f",
+    "betaAck": "ACK_B_f4c0f34f"
+  },
+  "screenshots": [
+    "tmp/agy-fork-real-app-acceptance/screenshots/run-1797241558340-r1-two-rounds-with-fork-controls.png",
+    "tmp/agy-fork-real-app-acceptance/screenshots/run-1797241558340-r2-forked-session-first-round-only.png",
+    "tmp/agy-fork-real-app-acceptance/screenshots/run-1797241558340-r3-fork-followup-answers-first-round.png",
+    "tmp/agy-fork-real-app-acceptance/screenshots/run-1797241558340-r4-branch-after-reload.png",
+    "tmp/agy-fork-real-app-acceptance/screenshots/run-1797241558340-r5-second-fork.png"
+  ],
+  "worktreeHead": "e616defdea44944c281475404fb2591b5f6df283",
+  "health": {
+    "status": "ok",
+    "buildSha": "e616defdea44944c281475404fb2591b5f6df283"
+  },
+  "catalog": {
+    "profile": "tokyo-alpha",
+    "model": "v4.1flash",
+    "modelCount": 25
+  },
+  "sourceAppSessionId": "b0bda2d0-dd81-41bd-b548-cc09cebb679f",
+  "sourceModel": {
+    "model": "v4.1flash",
+    "serviceProfileId": "tokyo-alpha"
+  },
+  "source": {
+    "nativeId": "fb7f71d4-5ab8-4caa-9fd2-720af97677dc",
+    "transcript": "tmp/agy-fork-real-app-acceptance/run-1797241558340/home/.gemini/antigravity-cli/brain/fb7f71d4-5ab8-4caa-9fd2-720af97677dc/.system_generated/logs/transcript_full.jsonl",
+    "shaBefore": {
+      "files": {
+        "db": "1232fe87949d7e1eafe9d4120659963ce49747eca35c0e25a86fa55b19ad089a",
+        "full": "953ec23cc8559153bf5906b7df5cc1572e480263b3a5c8a4422ae1bad1b3acf6",
+        "compact": "953ec23cc8559153bf5906b7df5cc1572e480263b3a5c8a4422ae1bad1b3acf6",
+        "fullChunks": "953ec23cc8559153bf5906b7df5cc1572e480263b3a5c8a4422ae1bad1b3acf6",
+        "compactChunks": "953ec23cc8559153bf5906b7df5cc1572e480263b3a5c8a4422ae1bad1b3acf6"
+      },
+      "steps": "0cfe4ff35c78501191a1e33c61dda4ef726ce0d87a3ea50c6fc7a8106b5ad20a",
+      "parentReferences": "fa76d762a05d0106b89d64e614896a6b6a4cef9283646673d7a2734f95b252bd",
+      "genMetadata": "3cacdb06caf4e470370a1787c1d8dd42fe924cec6879b005b96f3474ee0c4445",
+      "summary": "35c92a8d447ee526766024264ad3fc71836c95468f3aa1709d65ac879d42bdba",
+      "fts": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "sourceIsRunning": false,
+    "readings": {
+      "rows": 4,
+      "hasAlpha": true,
+      "hasBeta": true,
+      "genMetadataRows": 2,
+      "parentReferences": [
+        0,
+        2
+      ]
+    },
+    "shaAfter": {
+      "files": {
+        "db": "1232fe87949d7e1eafe9d4120659963ce49747eca35c0e25a86fa55b19ad089a",
+        "full": "953ec23cc8559153bf5906b7df5cc1572e480263b3a5c8a4422ae1bad1b3acf6",
+        "compact": "953ec23cc8559153bf5906b7df5cc1572e480263b3a5c8a4422ae1bad1b3acf6",
+        "fullChunks": "953ec23cc8559153bf5906b7df5cc1572e480263b3a5c8a4422ae1bad1b3acf6",
+        "compactChunks": "953ec23cc8559153bf5906b7df5cc1572e480263b3a5c8a4422ae1bad1b3acf6"
+      },
+      "steps": "0cfe4ff35c78501191a1e33c61dda4ef726ce0d87a3ea50c6fc7a8106b5ad20a",
+      "parentReferences": "fa76d762a05d0106b89d64e614896a6b6a4cef9283646673d7a2734f95b252bd",
+      "genMetadata": "3cacdb06caf4e470370a1787c1d8dd42fe924cec6879b005b96f3474ee0c4445",
+      "summary": "35c92a8d447ee526766024264ad3fc71836c95468f3aa1709d65ac879d42bdba",
+      "fts": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "forkRequest": {
+    "body": {
+      "upToAnchorId": "agy-assistant-1"
+    },
+    "response": {
+      "status": 201,
+      "body": {
+        "success": true,
+        "data": {
+          "sessionId": "c2c78b77-7aa3-4316-8bf6-3e5bd633105c",
+          "provider": "agy",
+          "projectPath": "/data/home/yale/work/claudecodeui-worktrees/gap-ac507-acceptance-build-freshness-rebuild-stale-dist/tmp/agy-fork-real-app-acceptance/run-1797241558340/home/work/agy-fork-acceptance",
+          "sessionName": "Untitled Session",
+          "lifecycleMode": "resident"
+        }
+      }
+    }
+  },
+  "forkedAppSessionId": "c2c78b77-7aa3-4316-8bf6-3e5bd633105c",
+  "followUp": {
+    "answersAlpha": true,
+    "knowsBetaPrompt": false,
+    "knowsBetaAnswer": false
+  },
+  "reload": {
+    "hasFirstTurn": true,
+    "hasFollowUp": true,
+    "hasSecondTurn": false
+  },
+  "branch": {
+    "nativeId": "55de1f8c-db15-4c67-baee-0a452f90d05d",
+    "stepCount": 5,
+    "maxStep": 4,
+    "parentReferences": [
+      0
+    ],
+    "transcriptHasAlpha": true,
+    "transcriptHasBeta": false,
+    "chunksHaveBeta": false,
+    "ftsAlpha": 2,
+    "ftsBeta": 0
+  },
+  "search": {
+    "status": 200,
+    "matched": true,
+    "branchMatched": true
+  },
+  "tokenUsage": {
+    "used": 11611,
+    "total": 200000,
+    "sessionSpend": {
+      "inputTokens": 22989,
+      "outputTokens": 21,
+      "cacheReadTokens": 4096,
+      "totalTokens": 23010
+    },
+    "cumulative": {
+      "inputTokens": 22989,
+      "outputTokens": 21,
+      "cacheReadTokens": 4096,
+      "totalTokens": 23010
+    },
+    "contextOccupancy": {
+      "used": 11611,
+      "total": 200000
+    },
+    "inputTokens": 11600,
+    "outputTokens": 11,
+    "cacheReadTokens": 2048,
+    "lastRequest": {
+      "inputTokens": 11600,
+      "outputTokens": 11,
+      "cacheReadTokens": 2048,
+      "totalTokens": 11611
+    },
+    "observedAt": "2026-12-14T09:46:54Z",
+    "breakdown": {
+      "input": 11600,
+      "output": 11
+    }
+  },
+  "secondFork": {
+    "appSessionId": "ac6a16ff-b170-4499-940d-c62eb8b05fc4",
+    "nativeId": "7849a6de-4780-4b18-9571-afb3313f74e4",
+    "maxStep": 4
+  },
+  "acp": {
+    "frameCount": 91,
+    "methods": [
+      "initialize",
+      "authenticate",
+      "session/new",
+      "session/set_model",
+      "session/prompt",
+      "session/close",
+      "session/load"
+    ],
+    "sessionNew": 4,
+    "sessionLoad": 1,
+    "sessionFork": 0,
+    "argvForkFlags": 0
+  },
+  "survivorsAfterStop": [],
+  "finishedAt": "2026-12-14T09:47:00.503Z",
+  "ok": true
+}

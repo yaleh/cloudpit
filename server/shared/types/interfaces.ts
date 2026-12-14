@@ -550,6 +550,15 @@ export interface IProviderFork {
     title?: string;
     /** The upstream provider id the fork's short-lived app-server must run under. */
     modelProviderId?: string | null;
+    /**
+     * The service profile the source session was selected under.
+     *
+     * A branch that allocated its provider id under the process default would
+     * answer on a different gateway/profile than the conversation it forked
+     * from. Omitted/`null` means the provider's own default, which is what a
+     * session that never chose a profile has always run on.
+     */
+    serviceProfileId?: string | null;
   }): Promise<{ providerSessionId: string; jsonlPath: string }>;
 }
 

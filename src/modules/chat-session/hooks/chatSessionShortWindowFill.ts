@@ -1,12 +1,15 @@
 /**
- * No-gesture newer-content extension for a short detached jump window.
+ * No-gesture content extension for a short transcript window.
  *
  * A jump reads one bounded around-window. Its work rows collapse into a single
  * work segment, so the drawn rows can be shorter than the pane — and a pane with
  * no overflow cannot be scrolled to the window's own bottom, which is the only
- * place the gesture-driven newer read is reached. This runs the same bounded
- * newer pages without a gesture until the transcript overflows or the real tail
- * is attached.
+ * place the gesture-driven newer read is reached. {@link startShortWindowFill}
+ * runs the same bounded newer pages without a gesture until the transcript
+ * overflows or the real tail is attached.
+ *
+ * The fresh-open counterpart (older pages on an attached latest window) lives in
+ * `chatSessionAttachedLatestFill`.
  */
 import type { SessionStore } from '@/modules/chat-session/hooks/useSessionStore';
 import type { MutableRef } from '@/shared/hooks/hookRuntime';

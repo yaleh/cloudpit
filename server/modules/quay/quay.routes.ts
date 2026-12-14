@@ -9,6 +9,7 @@
  * - `GET  /api/quay/last-opened-session`                  — the browser's last-opened pointer.
  * - `GET  /api/quay/:projectId/status`                    — Tier 1, whether `.quay/config.yml` exists.
  * - `GET  /api/quay/:projectId/snapshot`                  — Tier 2, task/goal/ADR/driver counts.
+ * - `GET  /api/quay/:projectId/task-history-report`       — the latest successful semantic report.
  * - `GET  /api/quay/:projectId/lanes`                     — the title bar's lanes-only gantt read.
  * - `GET  /api/quay/:projectId/session-mentions`          — what this session's prose names.
  * - `GET  /api/quay/:projectId/interface-session`         — the fleet's pinned target conversation.
@@ -35,6 +36,11 @@ import type {
   QuayInitiativesService,
 } from './fleet/quay-initiatives.js';
 import type { QuayUriErrorCode } from './read/quay-uri-resolve.js';
+import {
+  createTaskHistoryReportService,
+  type TaskHistoryReportService,
+} from './task-history-report.service.js';
+import { registerTaskHistoryReportRoute } from './task-history-report.routes.js';
 import type { SessionMentionsService } from './session-mentions.service.js';
 import type { SessionTaskChainService } from './session-task-chain.service.js';
 import type { createQuayService } from './service/index.js';
@@ -77,6 +83,11 @@ type QuayRouterDependencies = {
    */
   sessionMentions?: SessionMentionsService;
   /**
+   * The read-only task-history semantic report store (THSR-004). Absent composes the production
+   * service (the project's `.quay/task-history-reports` root); a criterion injects a store root
+   * and clock instead.
+   */
+  taskHistoryReport?: TaskHistoryReportService;  /**
    * The cockpit switch behind the routes that exist only for the cockpit.
    *
    * OPTIONAL so a display-only harness keeps its shape; absent reads the process-wide port
@@ -214,6 +225,7 @@ export function createQuayRouter(dependencies: QuayRouterDependencies): express.
   const initiatives = dependencies.initiatives ?? createQuayInitiatives();
   const counterVoice = dependencies.counterVoice ?? createCounterVoice();
   const cockpitEnabled = dependencies.cockpitEnabled ?? readCockpitEnabled;
+  const taskHistoryReport = dependencies.taskHistoryReport ?? createTaskHistoryReportService();
   const cockpitOnly = requireCockpit(cockpitEnabled);
   const router = express.Router();
 
@@ -401,6 +413,14 @@ export function createQuayRouter(dependencies: QuayRouterDependencies): express.
       return res.json(status);
     }),
   );
+
+  // The Cockpit project view's task-history report (THSR-004); read-only, declared in its own
+  // module so this pinned oversize file carries only the registration.
+  registerTaskHistoryReportRoute(router, {
+    resolveProjectPath: (projectId) => quayService.getQuayStatus(projectId)?.projectPath ?? null,
+    service: taskHistoryReport,
+    cockpitOnly,
+  });
 
   router.get(
     '/:projectId/snapshot',

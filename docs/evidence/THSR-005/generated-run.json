@@ -1,0 +1,30 @@
+{
+  "_source": "run.json from the e2e data directory, absolute temp paths sanitized to <e2e-data-dir> / <worktree>",
+  "schema": "task-history-report-run-store/v1",
+  "runId": "run-20261214T151944Z-42af5b",
+  "projectId": "abc24251-0721-433d-9485-0ca675d356d3",
+  "projectPath": "<e2e-data-dir>/debug-agent-home/thsr-generate",
+  "status": "succeeded",
+  "startedAt": "2026-12-14T15:19:44.121Z",
+  "finishedAt": "2026-12-14T15:19:44.121Z",
+  "generatedAt": "2026-12-14T15:19:44.121Z",
+  "reportFile": "report.json",
+  "judgmentsFile": "judgments.json",
+  "runRecordFile": "run-record.json",
+  "provider": {
+    "id": "e2e-recorded",
+    "kind": "command",
+    "model": "fixture:thsr-generation",
+    "command": [
+      "node",
+      "<e2e-data-dir>/debug-agent-home/thsr-generate/.quay/e2e-provider.mjs",
+      "<worktree>/scripts/__fixtures__/task-history/recorded-model/provider.mjs",
+      "<worktree>/scripts/__fixtures__/task-history/recorded-model/semantics.json",
+      "slow"
+    ]
+  },
+  "snapshotHash": "sha256:1cc45189f96eec2020510c6734ffe96c821ef84b82ca9205123e10668487d6fa",
+  "inputHash": "sha256:4f625c1b1ceec1581ca6bd8f55816cfe7421dda0daf18d4f505dac24f525db64",
+  "reportHash": "sha256:ff6768acdc8febfa8b963bf7492ed8a5ee09ff43fcfd9b385e736ef978f66708",
+  "rawResponseCount": 4
+}

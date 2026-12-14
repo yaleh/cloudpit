@@ -213,7 +213,7 @@ so a re-derive during streaming rebuilds one row, not the whole list.
 
 ### What triggers a fetch
 
-**RULE: nine triggers, one gate. Every one of them hands the store a `canRequest` predicate,
+**RULE: ten triggers, one gate. Every one of them hands the store a `canRequest` predicate,
 and a hidden tab fails it — except export, which is allowed to finish.**
 
 | Trigger | Call | Notes |
@@ -227,6 +227,7 @@ and a hidden tab fails it — except export, which is allowed to finish.**
 | "Load all" clicked | `fetchFromServer(limit: null)` | Also sets `visibleMessageCount = Infinity`. |
 | Search jump, unless the transcript is already fully loaded | `fetchFromServer(limit: null)` | Fetches everything; widens the window only as far as the hit needs. |
 | Export | `loadFullTranscript` → `fetchFromServer(limit: null)` | Does not touch the render window. |
+| Fresh first open drawn shorter than the pane, with older history | `fetchMore(limit: OLDER_MESSAGES_PAGE_SIZE)` | Bounded by `ATTACHED_LATEST_FILL_MAX_PAGES` (8). Only an attached slot with `hasMore`; ends on overflow, the real history beginning, a jump/restore, any user scroll input, or the cap. Pins the latest-tail bottom anchor after every prepend. |
 
 Each of these passes a `canRequest` predicate, and all but one are
 `isActive && activeSessionId === sessionId`; `loadFullTranscript` (export) checks only the
@@ -239,6 +240,33 @@ focus mid-request. What a refusal does depends on the call:
 - `fetchFromServer` returns `null` with the slot left at `status: 'idle'`. The search-jump
   effect recognises that `null` and re-arms itself for when the tab comes back.
 - `fetchMore` returns `prependedCount: 0` and the pager simply does not advance.
+
+### The fresh attached-latest fill
+
+A first open fetches the newest 20 rows. Those rows are grouped before they draw: a run of
+thinking/tool rows collapses into one `WorkSegment`, so a heavy recent turn can leave the pane
+with a handful of drawn rows and `scrollHeight <= clientHeight` even though `hasMore` is true.
+That is not the detached jump case (a jump owns a newer-content fill already) and not the
+first-open geometry settle (that one places the bottom, it does not page). It is its own
+bounded read:
+
+- trigger: only a *fresh* first page (`fetchFromServer` at `offset: 0`), only while the slot is
+  attached, `hasMore` is set and `startIndex > 0`. A re-entry of a hydrated session, a detached
+  window, or a first page that already holds the real beginning does nothing.
+- decision: after the drawn height has held still for a few frames, read one older page
+  (`OLDER_MESSAGES_PAGE_SIZE` rows) and re-measure. A jump, an armed restore (which detaches the
+  reader) or any user scroll input ends the fill and hands the viewport back.
+- stop: an already-scrollable first screen is placed at the latest tail once and leaves older
+  paging to gestures; otherwise the fill ends when a prepend makes the screen scrollable, the
+  prepended page reaches the real history beginning, or `ATTACHED_LATEST_FILL_MAX_PAGES` pages
+  were read. Collapsed work rows never grow the drawn height, so the cap — not the overflow — is
+  what stops that stretch from becoming a full transcript read.
+- anchor: every prepend keeps the viewport on the latest-tail bottom (`placeAtBottom` through
+  the viewport's single writer), so the fresh open stays at the newest message.
+
+The fill deliberately does not raise the initial page size (`SESSION_MESSAGES_PAGE_SIZE`), does
+not touch the ordinary Load Earlier semantics, and does not expand a work segment to manufacture
+height.
 
 ---
 
@@ -341,7 +369,9 @@ before, or fails to chronologically precede it (`History shifted while bridging`
 `fetchMore` has the mirror defence: if the older page it just fetched overlaps the cache,
 reports a different `total`, or does not chronologically precede the rows it would be
 prepended to, it runs one bounded tail refresh and retries the older page once with the
-corrected offset. Two attempts, then it gives up and prepends nothing.
+corrected offset. `canRequest` is checked again after each awaited network response and before
+merging, so a response that arrives after a session or viewport ownership change is discarded.
+Two attempts, then it gives up and prepends nothing.
 
 ---
 
@@ -417,7 +447,7 @@ stateDiagram-v2
     end note
 ```
 
-Four details make this safe rather than jumpy:
+Six details make this safe rather than jumpy:
 
 - **Mounting and measuring are separate states.** `isMounted` says the children are in the
   DOM; it does not say their real geometry exists. A freshly re-mounted `.chat-message`
@@ -438,6 +468,15 @@ Four details make this safe rather than jumpy:
   subtree's own box is observed: the child's `offsetHeight` is not its declared
   `contain-intrinsic-size` fallback and, when the row has been measured before, is at least
   that trusted height. Only then is the new real height written back to the cache.
+- **A collapsed work segment stands in as one row, not one row per member.** Its
+  `LazyMessageRow` gets `messageCount = 1` while collapsed; the member count is for the
+  scrollbar's drawn share (`data-transcript-row-messages`), not for the placeholder. Using the
+  member count reserved 180px for a 35px header and left the rest blank.
+- **A leave records only a real layout.** The capture on the way out accepts the wrapper's
+  height when the subtree's layout was confirmed, or when an unconfirmed height differs from
+  the estimate the wrapper is standing in at. Recording the estimate itself as a measurement
+  made the taller bogus height veto the real, shorter layout on re-entry, so a collapsed row
+  never shrank back.
 - **Zero-sized rects are ignored.** A hidden Chat tab (`display: none`) makes the observer
   report every row as non-intersecting with a `0×0` rect. The observer callback skips those
   entries entirely, so a row keeps both its mounted state and its recorded height; acting on

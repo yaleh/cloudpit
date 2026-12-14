@@ -1,0 +1,14 @@
+{
+  "reading": "tasks/ is byte-identical before and after a generation run",
+  "how": "Copied scripts/__fixtures__/task-history/frozen-10/tasks and events.jsonl into a temp project, ran scripts/task-history-refresh.mjs with the recorded-model provider, and hashed the tasks tree with `find tasks -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum` before and after.",
+  "project": "/tmp/thsr005-evidence-inBfoM/project",
+  "runId": "run-evidence-1",
+  "runStatus": "succeeded",
+  "tasksHashBefore": "f3f57548fb0cc7b7360a0d10a3bd38f9b025eba0f3b9f8baea33adf95ab48e53",
+  "tasksHashAfter": "f3f57548fb0cc7b7360a0d10a3bd38f9b025eba0f3b9f8baea33adf95ab48e53",
+  "equal": true,
+  "alsoAssertedBy": [
+    "scripts/task-history-refresh.test.mjs — hashTree(tasks) before/after the successful install",
+    "e2e/cockpit-task-history-report.spec.ts — hashTree(tasks) before/after the real browser-triggered generation"
+  ]
+}

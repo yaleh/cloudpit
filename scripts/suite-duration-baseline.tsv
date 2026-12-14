@@ -728,3 +728,27 @@
 # (gap-sqlite-wal-busy-timeout-and-online-backup, added 2026-12-14): new criterion file; its own
 # isolated run measured 1815 ms (3/3 pass).
 1815	server/modules/database/tests/connection-pragmas-and-backup.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-private-store-rewrite-core.test.ts
+# (gap-agy-private-store-rewrite-core, added 2026-12-14): the file's own isolated run measured
+# 1741 ms (4/4 pass), so the probe keeps a real reading rather than a placeholder.
+1741	server/modules/providers/tests/agy-private-store-rewrite-core.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-private-store-fork.test.ts
+# (gap-agy-private-store-fork, added 2026-12-14): the file's own isolated run measured
+# 1615 ms (2/2 pass), so the probe keeps a real reading rather than a placeholder.
+1615	server/modules/providers/tests/agy-private-store-fork.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-fork-provider.test.ts
+# (gap-agy-fork-provider, added 2026-12-14): the file's own isolated run measured
+# 4507 ms (8/8 pass), so the probe keeps a real reading rather than a placeholder.
+4507	server/modules/providers/tests/agy-fork-provider.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-fork-real-app-acceptance.test.ts
+# (gap-agy-fork-real-acceptance, added 2026-12-14): the file's own default run (cheap
+# capability arm + the gated real arm skipped) measured 3907 ms; the real arm's own
+# isolated invocation measured 22075 ms and is recorded in the committed evidence.
+# Re-measured 2026-12-14 by gap-ac507-acceptance-build-freshness-rebuild-stale-dist with
+# the new gate-free (build) arm included: 3896 ms, still below the 3907 ms reading, so
+# the line is not re-pinned. A stale-dist rebuild+real invocation measured 62083 ms.
+3907	server/modules/providers/tests/agy-fork-real-app-acceptance.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/quay/tests/task-history-report.refresh.test.ts
+# (THSR-005, added 2026-12-14): the file's own isolated run measured 1046 ms (3/3 pass),
+# so the probe keeps a real reading rather than a placeholder.
+1046	server/modules/quay/tests/task-history-report.refresh.test.ts
