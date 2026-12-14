@@ -1,7 +1,7 @@
 ---
 id: THSR-005
 title: "Cockpit: manual task-history report generation trigger"
-status: ready
+status: done
 labels:
   - feature
   - cockpit
