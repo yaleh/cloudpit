@@ -80,7 +80,7 @@ function protobufStringLeaves(buffer: Buffer): string[] {
 }
 
 /** The distinct response ids a generation-metadata record carries (schema-aware). */
-function responseIds(buffer: Buffer): string[] {
+export function responseIds(buffer: Buffer): string[] {
   const ids = new Set<string>();
   for (const leaf of protobufStringLeaves(buffer)) {
     for (const match of leaf.matchAll(AGY_RESPONSE_ID_PATTERN)) ids.add(match[0]);

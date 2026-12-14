@@ -755,6 +755,12 @@ export const sessionsDb = {
     effort: string | null;
     /** The source's upstream-provider binding; copied so the branch resumes it. */
     modelProviderId?: string | null;
+    /**
+     * The agy service profile the source session was selected under. Written
+     * with the row so the branch's first turn uses the same gateway route the
+     * conversation it copied was running on.
+     */
+    serviceProfileId?: string | null;
     permissionMode: string | null;
     /**
      * Where the copied permission mode came from. A fork did not choose it for
@@ -778,8 +784,8 @@ export const sessionsDb = {
       db.prepare('DELETE FROM sessions WHERE session_id = ? AND session_id <> ?')
         .run(input.providerSessionId, input.sessionId);
       db.prepare(
-        `INSERT INTO sessions (session_id, provider, provider_session_id, custom_name, project_path, jsonl_path, model, effort, model_provider_id, permission_mode, mode_source, lifecycle_mode, forked_from_session_id, isArchived, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`
+        `INSERT INTO sessions (session_id, provider, provider_session_id, custom_name, project_path, jsonl_path, model, effort, model_provider_id, service_profile_id, permission_mode, mode_source, lifecycle_mode, forked_from_session_id, isArchived, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`
       ).run(
         input.sessionId,
         input.provider,
@@ -790,6 +796,7 @@ export const sessionsDb = {
         input.model,
         input.effort,
         input.modelProviderId ?? null,
+        input.serviceProfileId ?? null,
         input.permissionMode,
         input.permissionMode ? (input.modeSource ?? 'inherited') : null,
         resolveDshCreateLifecycleMode(input.provider, input.lifecycleMode),

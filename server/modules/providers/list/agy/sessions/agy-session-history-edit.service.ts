@@ -65,7 +65,7 @@ export type AgyHistoryRewriteService = AgyHistoryEditService & {
 export { resolveAgyHistoryEditRoots, SUPPORTED_AGY_VERSION };
 export type { AgyHistoryEditRoots };
 
-function writeChunkStream(dir: string, buffer: Buffer): void {
+export function writeChunkStream(dir: string, buffer: Buffer): void {
   const chunks = chunkBuffer(buffer);
   fs.mkdirSync(dir, { recursive: true });
   for (const name of fs.readdirSync(dir)) {

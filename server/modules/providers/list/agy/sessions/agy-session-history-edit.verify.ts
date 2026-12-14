@@ -23,7 +23,7 @@ import { verifySearchIndex } from '@/modules/providers/list/agy/sessions/agy-ses
  * integrity, the summary row and FTS. `recover()` runs the same check for an already-committed
  * journal so "complete-after" is a verified state, not a flag.
  */
-export type VerifyOptions = { cut?: RewriteCut; retention?: RewriteRetention; cutStepIndex?: number; maxStep?: number; lastUserStepIndex?: number };
+export type VerifyOptions = { cut?: RewriteCut; retention?: RewriteRetention; cutStepIndex?: number; maxStep?: number; lastUserStepIndex?: number; tailTexts?: string[]; prefixTexts?: string[] };
 
 export function verifyCommitted(paths: Paths, anchorIndex: number, replacement: string, oldText: string, options: VerifyOptions = {}): void {
   const cut = options.cut ?? 'replace-user-step';
@@ -56,5 +56,5 @@ export function verifyCommitted(paths: Paths, anchorIndex: number, replacement: 
     if ((conversation.prepare('select count(*) c from parent_references where idx >= ?').get(cutStepIndex) as { c: number }).c !== 0) fail('AGY_HISTORY_EDIT_VERIFY', 'subagent/reference rows remain in the truncated tail.', 500);
     if ((conversation.prepare('pragma integrity_check').get() as { integrity_check?: string }).integrity_check !== 'ok') fail('AGY_HISTORY_EDIT_VERIFY', 'the edited database fails integrity_check.', 500);
   } finally { conversation.close(); }
-  verifySearchIndex(paths, { full, anchor: anchorIndex, replacement, oldText, cut, retention: options.retention, maxStep, lastUserStepIndex: options.lastUserStepIndex });
+  verifySearchIndex(paths, { full, anchor: anchorIndex, replacement, oldText, cut, retention: options.retention, maxStep, lastUserStepIndex: options.lastUserStepIndex, tailTexts: options.tailTexts, prefixTexts: options.prefixTexts });
 }
