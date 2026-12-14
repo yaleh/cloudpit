@@ -230,11 +230,11 @@ $ git log --all --oneline -S 'transcriptViewportOperationOwner' -- src/
 
 ### AC6 —— 字节纪律
 
-- 任务分支 `git diff --name-only develop..HEAD` 只含 `tasks/gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip.md`（本分支没有代码提交，verification-only；任务记录经 Provider ABI 写进根检出后同步到本分支）：
+- 任务分支相对 develop 没有额外文件（verification-only，无代码提交）；任务记录由 Provider ABI 的 `task_write` 直接写在根检出、并随每次写入 fast-forward 进 `develop`，本分支的同步提交承载同一份记录：
 
 ```
 $ git -C /data/home/yale/work/claudecodeui-worktrees/gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip diff --name-only develop..HEAD
-tasks/gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip.md
+（空输出：任务记录已在 develop 上，分支树与 develop 相同）
 ```
 
 - Provider ABI 的 `task_write` 提交（根检出 `author` 分支 `5300226aa`）stat 只触达任务文件：
