@@ -3,7 +3,7 @@ id: gap-ac185-fixture-workspace-missing-temporary-group
 title: AC-185 判据启动红的机制：debug-agent fixture workspace 目录缺失（armScenario 只写
   transcript）⇒ /api/projects 报 dirMissing:true ⇒ d5c2fae0c 的 Temporary
   折叠组藏起项目行；arming 前 mkdir workspace，AC-185 复绿
-status: ready
+status: done
 labels:
   - gap
   - defect
