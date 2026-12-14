@@ -40,7 +40,7 @@ Received:    6632
 
 **不是本轮主检出未提交 WIP 的假红**
 
-fill 在 `HEAD`/`develop` 已提交（`d40ee6029` 是二者祖先），本轮失败的是夹具前置而不是任何 WIP 专属错误（对照 `gap-ac207-chatinterface-first-open-fill-referenceerror` 那条 `setFirstOpenFillActive is not defined` 的 ReferenceError）。主检出里 plan-02 的未提交 WIP 只加 first-open ownership 协调位，不启用 fill；6632 与「20 行首屏 + 4 行旧页」的几何完全一致，读到的就是 fill 之后的状态。
+<!-- dedup-ref --> fill 在 `HEAD`/`develop` 已提交（`d40ee6029` 是二者祖先），本轮失败的是夹具自身的前提检查而不是任何 WIP 专属错误（这与 `gap-ac207-chatinterface-first-open-fill-referenceerror` 那条 `setFirstOpenFillActive is not defined` 的 ReferenceError 不同）。主检出里 plan-02 的未提交 WIP 只加 first-open ownership 协调位，不启用 fill；6632 与「20 行首屏 + 4 行旧页」的几何完全一致，读到的就是 fill 之后的状态。
 
 **修法（保留保证，只换到达该状态的路径）**
 
