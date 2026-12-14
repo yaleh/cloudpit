@@ -1,7 +1,7 @@
 ---
 id: AC-506
 title: AgyForkProvider 与 anchor collector 接线新 app session（capability 仍 false）
-status: draft
+status: active
 kind: criterion
 goal: GOAL-062
 criterion: "bash -c 'f=server/modules/providers/tests/agy-fork-provider.test.ts;
@@ -13,4 +13,15 @@ expect: AgyProvider 暴露 IProviderFork；forkAnchorId 只盖在每轮最后一
   id、jsonl_path、forked_from_session_id、model/effort/permission/lifecycle/service_profile，不写
   session_edit_fork_sources，源行与源 sha 不变；capability 仍为 false。
 origin: fork 是独立非破坏性动作；provider/anchor/app 行接线与 capability 时序由本 AC 承载。
+activatedAt: 2026-12-14T07:25:29.122Z
+statusLog:
+  - at: 2026-12-14T07:25:29.122Z
+    from: draft
+    to: active
+    actor: goal-cli
+    reason: ""
+fidelity:
+  verdict: not-evaluated
+  reason: no judge configured
+  at: 2026-12-14T07:25:29.122Z
 ---
