@@ -52,6 +52,22 @@ function RecentConversationSkeleton() {
   );
 }
 
+/** How many of a selection a bulk action would refuse to touch, and why. */
+type SelectionProtected = { running: number; liveHost: number };
+
+/** The per-reason skip counts a bulk result carries, in display order. */
+type SkippedByReason = { running: number; liveHost: number; notFound: number; notOwner: number };
+
+function describeSkippedByReason(skippedByReason: SkippedByReason | undefined): string {
+  if (!skippedByReason) return '';
+  const parts: string[] = [];
+  if (skippedByReason.running) parts.push(`running ${skippedByReason.running}`);
+  if (skippedByReason.liveHost) parts.push(`live-host ${skippedByReason.liveHost}`);
+  if (skippedByReason.notFound) parts.push(`not-found ${skippedByReason.notFound}`);
+  if (skippedByReason.notOwner) parts.push(`not-owner ${skippedByReason.notOwner}`);
+  return parts.join(', ');
+}
+
 /** Rendered by SidebarContent in the recents search mode to list recently active sessions across all projects. */
 export default function SidebarRecentConversations({
   conversations,
@@ -76,7 +92,7 @@ export default function SidebarRecentConversations({
   const [olderFacet, setOlderFacet] = useState(false);
   const [providerFacet, setProviderFacet] = useState('');
   const [projectFacet, setProjectFacet] = useState('');
-  const [selection, setSelection] = useState<{ token: string; count: number } | null>(null);
+  const [selection, setSelection] = useState<{ token: string; count: number; protected: SelectionProtected } | null>(null);
   const [bulkMessage, setBulkMessage] = useState<string | null>(null);
 
   if (isLoading && conversations.length === 0) {
@@ -135,7 +151,9 @@ export default function SidebarRecentConversations({
   const createSelection = async () => {
     setBulkMessage(null);
     try {
-      const body = await readApiJson<{ data: { selectionToken: string; count: number } }>(
+      const body = await readApiJson<{
+        data: { selectionToken: string; count: number; protected: SelectionProtected };
+      }>(
         await api.createSessionSelection({
           untitled: untitledFacet || undefined,
           ephemeralProjects: temporaryFacet || undefined,
@@ -144,7 +162,11 @@ export default function SidebarRecentConversations({
           projectId: projectFacet || null,
         }),
       );
-      setSelection({ token: body.data.selectionToken, count: body.data.count });
+      setSelection({
+        token: body.data.selectionToken,
+        count: body.data.count,
+        protected: body.data.protected ?? { running: 0, liveHost: 0 },
+      });
     } catch (failure) {
       setBulkMessage(failure instanceof Error ? failure.message : String(failure));
     }
@@ -153,11 +175,19 @@ export default function SidebarRecentConversations({
   const runBulk = async (action: 'archive' | 'delete') => {
     if (!selection) return;
     try {
-      const body = await readApiJson<{ data: { completed: number; skipped: number } }>(
+      const body = await readApiJson<{
+        data: { completed: number; skipped: number; skippedByReason?: SkippedByReason };
+      }>(
         await api.bulkSessions({ selectionToken: selection.token, action }),
       );
-      setBulkMessage(`${action}: ${body.data.completed} done, ${body.data.skipped} skipped`);
+      const reasons = describeSkippedByReason(body.data.skippedByReason);
+      setBulkMessage(
+        `${action}: ${body.data.completed} done, ${body.data.skipped} skipped${reasons ? ` (${reasons})` : ''}`,
+      );
       setSelection(null);
+      // The rows the action removed are still in the loaded page; re-pull so the
+      // list matches the store instead of leaving deleted rows on screen.
+      onRetry();
     } catch (failure) {
       setBulkMessage(failure instanceof Error ? failure.message : String(failure));
     }
@@ -226,7 +256,15 @@ export default function SidebarRecentConversations({
           {selection ? (
             <>
               <span className="text-[10px] tabular-nums text-muted-foreground" data-testid="selection-count">
-                {selection.count}
+                {t('recent.bulk.selected', {
+                  count: selection.count,
+                  defaultValue: '{{count}} selected',
+                })}
+                {' · '}
+                {t('recent.bulk.protected', {
+                  count: selection.protected.running + selection.protected.liveHost,
+                  defaultValue: '{{count}} protected',
+                })}
               </span>
               <button
                 type="button"
@@ -240,10 +278,25 @@ export default function SidebarRecentConversations({
                 type="button"
                 onClick={() => void runBulk('delete')}
                 data-testid="bulk-delete"
-                className="rounded border border-destructive/40 px-2 py-0.5 text-[10px] text-destructive hover:bg-destructive/10"
+                disabled={selection.protected.running + selection.protected.liveHost >= selection.count}
+                title={
+                  selection.protected.running + selection.protected.liveHost >= selection.count
+                    ? t('recent.bulk.allProtected', {
+                      defaultValue: 'Every selected session is in use (running or served by a live host).',
+                    })
+                    : undefined
+                }
+                className="rounded border border-destructive/40 px-2 py-0.5 text-[10px] text-destructive hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {t('recent.bulk.delete', 'Delete')}
               </button>
+              {selection.protected.running + selection.protected.liveHost >= selection.count ? (
+                <span className="text-[10px] text-muted-foreground" data-testid="selection-all-protected">
+                  {t('recent.bulk.allProtected', {
+                    defaultValue: 'Every selected session is in use (running or served by a live host).',
+                  })}
+                </span>
+              ) : null}
             </>
           ) : null}
           {bulkMessage ? (

@@ -146,8 +146,21 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * a copied provider file; the only-shrinks rule still binds going forward.
  * Measured after the pre-exit `git merge develop`, so the reading is the merged
  * corpus, not a stale one.
+ *
+ * RECORDED CHANGE (2026-12-14, gap-bulk-session-resident-skip-live-host):
+ * re-pinned 100,983 → 101,080. The bulk-session task added the three-arm
+ * behaviour criterion to `bulk-session-maintenance.test.ts` — a dead resident
+ * deleted, a live resident (real `sessionHostManager.openHost` + passive
+ * driver) skipped as `live-host`, a running run skipped as `running` — plus the
+ * `skippedByReason` exact-count arms (`notFound` / `notOwner`) and the
+ * close-the-host positive control that proves protection comes from the process,
+ * not the stored mode. These are new asserts for this path, not a copied
+ * provider file; the only-shrinks rule still binds going forward. Measured after
+ * the pre-exit `git merge develop`, so the reading is the merged corpus.
+ *
  * RECORDED CHANGE (2026-12-14, gap-agy-checkpoint-metadata-rewind):
- * re-pinned 100,983 → 101,097. The task makes agy's retained `gen_metadata`
+ * re-pinned 101,080 → 101,194 after the merge with the bulk-session change
+ * measured both corpora together. The task makes agy's retained `gen_metadata`
  * checkpoint editable through the shipped path. The new asserts decode the
  * generation→step response-id mapping, prove the target/suffix records are
  * pruned while pre-anchor records stay byte-identical, prove a real retained
@@ -159,7 +172,7 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * still binds going forward. Measured after the pre-exit `git merge develop`,
  * so the reading is the merged corpus, not a stale one.
  */
-const PROVIDER_TEST_LOC_BUDGET = 101_097;
+const PROVIDER_TEST_LOC_BUDGET = 101_194;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
