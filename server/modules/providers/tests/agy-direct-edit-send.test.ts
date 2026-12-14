@@ -151,6 +151,15 @@ function referenceIndexes(convDbPath: string): number[] {
   }
 }
 
+function generationRows(convDbPath: string): Array<{ idx: number; data: Buffer }> {
+  const db = new Database(convDbPath, { readonly: true });
+  try {
+    return db.prepare('select idx, data from gen_metadata order by idx').all() as Array<{ idx: number; data: Buffer }>;
+  } finally {
+    db.close();
+  }
+}
+
 test('resolveEditAnchor admits exactly one persisted typed USER_INPUT and never writes', async () => {
   await withStorage({}, async ({ fixture, provider }) => {
     const before = hashStorage(fixture.roots);
@@ -212,6 +221,15 @@ test('rewindSession replaces the anchored turn through the storage transaction a
     // child/reference rows; the pre-target reference survives.
     assert.deepEqual(stepIndexes(fixture.paths.convDb), [0, 1, 2, 3, 4, fixture.anchorStepIndex]);
     assert.deepEqual(referenceIndexes(fixture.paths.convDb), [2], 'pre-target reference retained; tail removed');
+
+    // The gen_metadata checkpoint that retained the anchor prompt is pruned by
+    // the shipped path itself (no test-side deletion): only the pre-anchor
+    // generation records survive and none of them carries the old text.
+    const generations = generationRows(fixture.paths.convDb);
+    assert.deepEqual(generations.map((row) => row.idx), [0, 1], 'pre-anchor generation records survive; target/suffix records are pruned');
+    for (const row of generations) {
+      assert.equal(row.data.includes(Buffer.from(fixture.oldText)), false, `generation row ${row.idx} must not retain the old prompt`);
+    }
 
     // Search is part of success: the old text is unsearchable and the
     // replacement is indexed exactly once.

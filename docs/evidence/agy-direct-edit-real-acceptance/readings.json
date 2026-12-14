@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-13T18:29:24.834Z",
-  "invocationMs": 76543,
+  "generatedAt": "2026-12-14T03:19:25.332Z",
+  "invocationMs": 79096,
   "version": {
     "expected": "1.5.30",
     "admitted": true,
@@ -55,6 +55,11 @@
             "newGlobal": 1,
             "oldScoped": 0,
             "newScoped": 1
+          },
+          "metadata": {
+            "generationCount": 7,
+            "retainsOld": false,
+            "retainsNew": true
           }
         },
         "ui": {
@@ -63,19 +68,23 @@
       },
       "checkpointGate": {
         "mode": "checkpoint",
-        "applied": false,
+        "applied": true,
         "restored": false,
-        "error": {
-          "code": "AGY_HISTORY_EDIT_CHECKPOINT_RETAINED",
-          "message": "the edited prompt is retained in gen_metadata; refusing a guessed metadata mutation."
-        },
-        "changed": [],
-        "unchanged": true,
+        "error": null,
+        "changed": [
+          "brain/8ecd061d-196b-4f50-a6f7-7c1ee22c424e/.system_generated/logs/chunks/transcript/00000000.jsonl",
+          "brain/8ecd061d-196b-4f50-a6f7-7c1ee22c424e/.system_generated/logs/chunks/transcript_full/00000000.jsonl",
+          "brain/8ecd061d-196b-4f50-a6f7-7c1ee22c424e/.system_generated/logs/transcript.jsonl",
+          "brain/8ecd061d-196b-4f50-a6f7-7c1ee22c424e/.system_generated/logs/transcript_full.jsonl",
+          "conversation_summaries.db",
+          "conversations/8ecd061d-196b-4f50-a6f7-7c1ee22c424e.db"
+        ],
+        "unchanged": false,
         "beforeOld": 1,
-        "afterOld": 1,
+        "afterOld": 0,
         "beforeNew": 0,
-        "afterNew": 0,
-        "transactionDir": false
+        "afterNew": 1,
+        "transactionDir": true
       },
       "edit2": {
         "replacementSha256": "b87869e35e04a73a440f4a2563f121defd0960edcbc31970beb6d150bace225d",
@@ -87,7 +96,7 @@
           "maxStep": 23,
           "summaryStepCount": 24,
           "stepsWithOld": 0,
-          "stepsWithNew": 3,
+          "stepsWithNew": 2,
           "references": [],
           "childCount": 0,
           "transcript": {
@@ -110,6 +119,11 @@
             "newGlobal": 1,
             "oldScoped": 0,
             "newScoped": 1
+          },
+          "metadata": {
+            "generationCount": 7,
+            "retainsOld": false,
+            "retainsNew": true
           }
         },
         "ui": {
@@ -120,14 +134,82 @@
     {
       "role": "subagent",
       "anchorStepIndex": 43,
-      "anchorTextSha256": "a9f6520e34424b6b7e020fd78c93f211a8f28c47096944d6eefa0e8cb9c80597",
-      "isolatedBeforeDigest": "853b65ebfa1fdc10600838b85a7f643ddffdcf1d042875bd9de3d2ba30d52218",
-      "isolatedBeforeFiles": 145,
+      "anchorTextSha256": "ef7823ff31088cee7ccb9b8f99c70a8397947d1f6ba6ff7584acdaf384c01638",
+      "isolatedBeforeDigest": "3a8428911e61b673ad3103027fccdf95a70e131abdf02c2784e61e61228e5762",
+      "isolatedBeforeFiles": 170,
       "edit1": {
         "replacementSha256": "77a576bf31c038e9db9971a3b5d086696a05a6573bc0433c076b42f88b9b4df3",
         "storage": {
           "integrity": "ok",
-          "stepCount": 46,
+          "stepCount": 49,
+          "uniqueSteps": true,
+          "increasingSteps": true,
+          "maxStep": 48,
+          "summaryStepCount": 49,
+          "stepsWithOld": 0,
+          "stepsWithNew": 2,
+          "references": [
+            {
+              "idx": 25
+            }
+          ],
+          "childCount": 2,
+          "transcript": {
+            "anchorRows": 1,
+            "anchorCarriesReplacement": 1,
+            "promptEchoSteps": [
+              44
+            ],
+            "oldInRoot": false,
+            "oldInCompact": false,
+            "newInRootRows": 2,
+            "chunkConcatFull": true,
+            "chunkConcatCompact": true,
+            "oldInChunks": false,
+            "summaryHasOld": false,
+            "suffixMarkerAbsent": true
+          },
+          "fts": {
+            "oldGlobal": 0,
+            "newGlobal": 1,
+            "oldScoped": 0,
+            "newScoped": 1
+          },
+          "metadata": {
+            "generationCount": 17,
+            "retainsOld": false,
+            "retainsNew": true
+          }
+        },
+        "ui": {
+          "ack": "ACK-SUB-B1"
+        }
+      },
+      "checkpointGate": {
+        "mode": "checkpoint",
+        "applied": true,
+        "restored": false,
+        "error": null,
+        "changed": [
+          "brain/9a7d3c1e-5b2f-4c8a-9d10-6e5f7a8b9c0d/.system_generated/logs/chunks/transcript/00000000.jsonl",
+          "brain/9a7d3c1e-5b2f-4c8a-9d10-6e5f7a8b9c0d/.system_generated/logs/chunks/transcript_full/00000001.jsonl",
+          "brain/9a7d3c1e-5b2f-4c8a-9d10-6e5f7a8b9c0d/.system_generated/logs/transcript.jsonl",
+          "brain/9a7d3c1e-5b2f-4c8a-9d10-6e5f7a8b9c0d/.system_generated/logs/transcript_full.jsonl",
+          "conversation_summaries.db",
+          "conversations/9a7d3c1e-5b2f-4c8a-9d10-6e5f7a8b9c0d.db"
+        ],
+        "unchanged": false,
+        "beforeOld": 1,
+        "afterOld": 0,
+        "beforeNew": 0,
+        "afterNew": 1,
+        "transactionDir": true
+      },
+      "edit2": {
+        "replacementSha256": "f47a185ac6b1033bb0a1be2fa35bf825e62f4c9b016b13e2b614141d720d8604",
+        "storage": {
+          "integrity": "ok",
+          "stepCount": 47,
           "uniqueSteps": true,
           "increasingSteps": true,
           "maxStep": 46,
@@ -160,65 +242,11 @@
             "newGlobal": 1,
             "oldScoped": 0,
             "newScoped": 1
-          }
-        },
-        "ui": {
-          "ack": "ACK-SUB-B1"
-        }
-      },
-      "checkpointGate": {
-        "mode": "checkpoint",
-        "applied": false,
-        "restored": false,
-        "error": {
-          "code": "AGY_HISTORY_EDIT_CHECKPOINT_RETAINED",
-          "message": "the edited prompt is retained in gen_metadata; refusing a guessed metadata mutation."
-        },
-        "changed": [],
-        "unchanged": true,
-        "beforeOld": 1,
-        "afterOld": 1,
-        "beforeNew": 0,
-        "afterNew": 0,
-        "transactionDir": false
-      },
-      "edit2": {
-        "replacementSha256": "f47a185ac6b1033bb0a1be2fa35bf825e62f4c9b016b13e2b614141d720d8604",
-        "storage": {
-          "integrity": "ok",
-          "stepCount": 46,
-          "uniqueSteps": true,
-          "increasingSteps": true,
-          "maxStep": 46,
-          "summaryStepCount": 47,
-          "stepsWithOld": 0,
-          "stepsWithNew": 3,
-          "references": [
-            {
-              "idx": 25
-            }
-          ],
-          "childCount": 2,
-          "transcript": {
-            "anchorRows": 1,
-            "anchorCarriesReplacement": 1,
-            "promptEchoSteps": [
-              44
-            ],
-            "oldInRoot": false,
-            "oldInCompact": false,
-            "newInRootRows": 2,
-            "chunkConcatFull": true,
-            "chunkConcatCompact": true,
-            "oldInChunks": false,
-            "summaryHasOld": false,
-            "suffixMarkerAbsent": true
           },
-          "fts": {
-            "oldGlobal": 0,
-            "newGlobal": 1,
-            "oldScoped": 0,
-            "newScoped": 1
+          "metadata": {
+            "generationCount": 17,
+            "retainsOld": false,
+            "retainsNew": true
           }
         },
         "ui": {
@@ -263,7 +291,7 @@
       "role": "ordinary",
       "edit1": {
         "found": true,
-        "pid": 1103694,
+        "pid": 3202234,
         "stopReason": "end_turn",
         "modelSet": true,
         "loaded": true,
@@ -271,7 +299,7 @@
       },
       "edit2": {
         "found": true,
-        "pid": 1121268,
+        "pid": 3228122,
         "stopReason": "end_turn",
         "modelSet": true,
         "loaded": true,
@@ -282,7 +310,7 @@
       "role": "subagent",
       "edit1": {
         "found": true,
-        "pid": 1135120,
+        "pid": 3257063,
         "stopReason": "end_turn",
         "modelSet": true,
         "loaded": true,
@@ -290,7 +318,7 @@
       },
       "edit2": {
         "found": true,
-        "pid": 1148680,
+        "pid": 3281098,
         "stopReason": "end_turn",
         "modelSet": true,
         "loaded": true,

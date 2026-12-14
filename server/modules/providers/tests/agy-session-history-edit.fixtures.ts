@@ -62,8 +62,28 @@ function userPayload(text: string): Buffer {
 
 function stepPayload(row: FixtureRow): Buffer {
   if (row.type === 'USER_INPUT') return userPayload(extractTyped(row.content));
-  if (row.type === 'PLANNER_RESPONSE') return pbLengthDelimited(1, pbLengthDelimited(2, Buffer.from(row.content)));
+  if (row.type === 'PLANNER_RESPONSE') {
+    // The measured generation link: the response id lives in the persisted
+    // PLANNER_RESPONSE payload AND in one `gen_metadata` record.
+    return pbLengthDelimited(1, Buffer.concat([
+      pbLengthDelimited(2, Buffer.from(row.content)),
+      pbLengthDelimited(3, Buffer.from(responseId(row.step_index))),
+    ]));
+  }
   return pbLengthDelimited(1, pbLengthDelimited(2, Buffer.from(row.content)));
+}
+
+/** A synthetic measured-shape `resp_<hex>` id for one model generation. */
+function responseId(stepIndex: number): string {
+  return `resp_${String(stepIndex).padStart(2, '0')}${'a1b2c3d4e5f6'.repeat(2)}`;
+}
+
+/** A measured-shape `gen_metadata.data` message carrying response ids and text leaves. */
+function generationRecord(ids: string[], texts: string[] = []): Buffer {
+  return pbLengthDelimited(1, Buffer.concat([
+    ...ids.map((id) => pbLengthDelimited(2, Buffer.from(id))),
+    ...texts.map((text) => pbLengthDelimited(3, Buffer.from(text))),
+  ]));
 }
 
 function extractTyped(content: string): string {
@@ -144,7 +164,32 @@ export function createHistoryEditFixture(options: {
     insertRef.run(2, Buffer.from('reference-before-target'));
     insertRef.run(anchorStepIndex, Buffer.from('reference-in-truncated-tail'));
   }
-  conversation.prepare('insert into gen_metadata (idx, data, size) values (?, ?, ?)').run(0, Buffer.from(options.metadataText ? `generation ${options.metadataText}` : 'generation-metadata'), 0);
+  // Measured generation metadata: one row per model generation carrying its
+  // response id, plus a final context checkpoint that retains every typed
+  // prompt (the real post-turn shape). The generation that follows the anchor
+  // also retains the anchor prompt, so the target/suffix record is exercised.
+  const insertGeneration = conversation.prepare('insert into gen_metadata (idx, data) values (?, ?)');
+  const generations = rows.filter((row) => row.type === 'PLANNER_RESPONSE');
+  let generationIdx = 0;
+  let anchorPromptAttached = false;
+  for (const row of generations) {
+    const texts = !anchorPromptAttached && row.step_index > anchorStepIndex
+      ? ((anchorPromptAttached = true), [oldText])
+      : [];
+    insertGeneration.run(generationIdx, generationRecord([responseId(row.step_index)], texts));
+    generationIdx += 1;
+  }
+  insertGeneration.run(
+    generationIdx,
+    generationRecord(
+      generations.map((row) => responseId(row.step_index)),
+      rows.filter((row) => row.type === 'USER_INPUT').map((row) => extractTyped(row.content)),
+    ),
+  );
+  generationIdx += 1;
+  // An opaque record that retains the prompt but carries no resolvable response
+  // id is the fail-closed arm (the writer must not guess its ownership).
+  if (options.metadataText) insertGeneration.run(generationIdx, Buffer.from(`generation ${options.metadataText}`));
   conversation.prepare('insert into executor_metadata (idx, data) values (?, ?)').run(0, Buffer.from('executor-metadata'));
   conversation.prepare('insert into battle_mode_infos (idx, data) values (?, ?)').run(0, Buffer.from('battle-metadata'));
   conversation.prepare('insert into trajectory_metadata_blob (id, data) values (?, ?)').run('main', Buffer.from('trajectory-metadata'));

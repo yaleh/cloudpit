@@ -13,25 +13,25 @@
  *      (`session/load`, `session/set_model`, `session/prompt` replies, tool
  *      calls) without adding an instrumentation channel to the server.
  *
- * THE TWO SAMPLES. Both are composed from the measured ordinary conversation
- * (`8ecd061d…`, the only small real session on this host with anchors the
- * conservative gate admits) and the measured summaries schema:
+ * THE TWO SAMPLES. Both are REAL copies of measured agy sessions:
  *
- *   · `ordinary` keeps the full transcript and edits anchor step 20.
- *   · `subagent` is a renamed copy whose step 20 row is removed from BOTH
- *     transcript logs (the DB row stays), with measured-shape child summaries
- *     and `parent_references` records added. The removed prompt is why the two
- *     samples cannot collide in the writer's GLOBAL FTS old-text check: after
- *     the ordinary edit, the subagent copy does not contain the edited prompt.
- *     Its first typed prompt is still step 0, so anchor 43 is a later anchor
- *     (the in-place path, not the first-prompt detach).
+ *   · `ordinary` is the measured ordinary conversation (`8ecd061d…`), edited at
+ *     anchor step 20. Its saved checkpoint does not retain step 20, so the FIRST
+ *     edit is the plain path; the real replacement turn appends a checkpoint
+ *     that retains the first replacement, so the SECOND edit exercises the
+ *     schema-aware checkpoint prune through the shipped product path.
+ *   · `subagent` is the measured subagent/checkpoint session (`b6c3712b…`),
+ *     edited at anchor step 43. Its real `gen_metadata` checkpoint RETAINS every
+ *     typed prompt (including step 43), so the FIRST edit already exercises the
+ *     retained-checkpoint prune. Measured-shape child summaries and
+ *     `parent_references` records are added to the minimal summaries index and
+ *     the copied conversation so the criterion can prove the transaction never
+ *     deletes subagent history as a blanket fork bypass.
  *
- * The measured subagent/checkpoint session `b6c3712b…` is NOT editable: its
- * last `gen_metadata` snapshot retains every prompt, and the shipped writer
- * correctly refuses before writing. The criterion keeps it as the fail-closed
- * control (the spec's `checkpointRetained` leg reads that refusal on a copy),
- * while the editable subagent/checkpoint sample is this measured-shape
- * composite. That deviation is recorded in the evidence README.
+ * NO METADATA SURGERY. The criterion never deletes or rewrites `gen_metadata`
+ * between edits: the shipped writer prunes the target/suffix generation records
+ * itself. The only fixture preparation is the same one every sample needs — a
+ * transcript tail cap for the app's bounded page — plus the subagent rows.
  *
  * NOTHING HERE WRITES THE OPERATOR'S STORAGE. The source tree is read only; its
  * per-file SHA-256 values are recorded before the copies are made and the spec
@@ -44,17 +44,20 @@ import path from 'node:path';
 
 import Database from 'better-sqlite3';
 
-/** The measured source conversation both samples are copied from. */
+/** The measured source conversation the ordinary sample is copied from. */
 export const ORDINARY_SOURCE_ID = '8ecd061d-196b-4f50-a6f7-7c1ee22c424e';
 /** The synthetic conversation id the subagent/checkpoint sample is copied under. */
 export const SUBAGENT_SAMPLE_ID = '9a7d3c1e-5b2f-4c8a-9d10-6e5f7a8b9c0d';
-/** The measured subagent/checkpoint parent kept only for the fail-closed leg. */
-export const CHECKPOINT_RETAINED_ID = 'b6c3712b-6422-4f64-8de8-d4a5236e2079';
+/**
+ * The measured subagent/checkpoint parent copied as the `subagent` sample.
+ *
+ * Its real `gen_metadata` checkpoint retains every typed prompt, which is the
+ * shape the shipped writer must now prune instead of refusing.
+ */
+export const CHECKPOINT_SOURCE_ID = 'b6c3712b-6422-4f64-8de8-d4a5236e2079';
 
 export const ORDINARY_ANCHOR_STEP = 20;
 export const SUBAGENT_ANCHOR_STEP = 43;
-/** The row removed from the subagent copy's transcript (and only its transcript). */
-const SUBAGENT_DROPPED_STEP = ORDINARY_ANCHOR_STEP;
 /**
  * The last step index a sample transcript keeps.
  *
@@ -520,13 +523,14 @@ export function seedAgyDirectEditSamples({
     throw new Error(`the measured ordinary agy conversation ${ORDINARY_SOURCE_ID} is not present under the isolated source root`);
   }
 
-  // Copy the ordinary sample unchanged; copy the subagent sample under its own id
-  // and drop the ordinary anchor's transcript row from it.
+  // Copy the ordinary sample unchanged; copy the measured subagent/checkpoint
+  // session under its own id. Both transcripts are then capped to the app's
+  // bounded page (see truncateSampleTranscript) — the DB keeps every measured
+  // step and the real `gen_metadata` shape.
   copyConversation(sourceCliRoot, cliRoot, ORDINARY_SOURCE_ID, ORDINARY_SOURCE_ID);
-  copyConversation(sourceCliRoot, cliRoot, ORDINARY_SOURCE_ID, SUBAGENT_SAMPLE_ID);
+  copyConversation(sourceCliRoot, cliRoot, CHECKPOINT_SOURCE_ID, SUBAGENT_SAMPLE_ID);
   const subagentDb = new Database(path.join(cliRoot, 'conversations', `${SUBAGENT_SAMPLE_ID}.db`));
-  subagentDb.prepare('update trajectory_meta set cascade_id = ? where cascade_id = ?').run(SUBAGENT_SAMPLE_ID, ORDINARY_SOURCE_ID);
-  subagentDb.prepare('delete from steps where idx = ?').run(SUBAGENT_DROPPED_STEP);
+  subagentDb.prepare('update trajectory_meta set cascade_id = ? where cascade_id = ?').run(SUBAGENT_SAMPLE_ID, CHECKPOINT_SOURCE_ID);
   subagentDb.prepare('delete from parent_references where idx >= ?').run(0);
   const insertReference = subagentDb.prepare('insert into parent_references (idx, data) values (?, ?)');
   for (const [index, stop] of SUBAGENT_REFERENCE_STOPS.entries()) {
@@ -547,15 +551,12 @@ export function seedAgyDirectEditSamples({
    * suffix inside one page. The DB keeps its measured rows; the transaction
    * deletes the real suffix at the anchor exactly as before.
    */
-  const truncateSampleTranscript = (conversationId, dropStep) => {
+  const truncateSampleTranscript = (conversationId) => {
     const logs = path.join(cliRoot, 'brain', conversationId, '.system_generated', 'logs');
     for (const file of ['transcript_full.jsonl', 'transcript.jsonl']) {
       const target = path.join(logs, file);
       const kept = fs.readFileSync(target, 'utf8').split('\n').filter(Boolean)
-        .filter((line) => {
-          const step = Number(JSON.parse(line).step_index);
-          return step <= UI_TAIL_STEP && step !== dropStep;
-        });
+        .filter((line) => Number(JSON.parse(line).step_index) <= UI_TAIL_STEP);
       fs.writeFileSync(target, `${kept.join('\n')}${kept.length ? '\n' : ''}`);
     }
     for (const [dirName, file] of [['transcript_full', 'transcript_full.jsonl'], ['transcript', 'transcript.jsonl']]) {
@@ -568,8 +569,8 @@ export function seedAgyDirectEditSamples({
       }
     }
   };
-  truncateSampleTranscript(ORDINARY_SOURCE_ID, null);
-  truncateSampleTranscript(SUBAGENT_SAMPLE_ID, SUBAGENT_DROPPED_STEP);
+  truncateSampleTranscript(ORDINARY_SOURCE_ID);
+  truncateSampleTranscript(SUBAGENT_SAMPLE_ID);
 
   const samples = [
     { role: 'ordinary', conversationId: ORDINARY_SOURCE_ID, anchorStepIndex: ORDINARY_ANCHOR_STEP, workspace },
@@ -634,33 +635,34 @@ export function seedAgyDirectEditSamples({
       const start = text.length > 120 ? 30 : 0;
       return text.slice(start, start + 60).trim();
     };
-    // The pre-turn metadata high-water marks. The criterion removes the rows
-    // agy appends after a replacement turn between two edits, because the
-    // shipped conservative gate correctly refuses to mutate a checkpoint that
-    // retains the anchor. The baseline is what makes that removal exact.
+    // Pre-edit checkpoint reading: does the saved `gen_metadata` already retain
+    // the anchor prompt? The measured subagent/checkpoint sample must answer
+    // true (the shape the shipped writer now prunes); the ordinary sample's
+    // saved checkpoint does not, and its second edit is the retained case.
     const conversation = new Database(path.join(cliRoot, 'conversations', `${sample.conversationId}.db`), { readonly: true, fileMustExist: true });
-    const maxIdx = (table) => Number(conversation.prepare(`select coalesce(max(idx), -1) as m from ${table}`).get().m);
-    const metadataBaseline = {
-      genMetadata: maxIdx('gen_metadata'),
-      executorMetadata: maxIdx('executor_metadata'),
-      battleMode: maxIdx('battle_mode_infos'),
-    };
+    const needle = Buffer.from(anchorText);
+    const checkpointRetainsAnchor = (conversation.prepare('select data from gen_metadata').all())
+      .some((row) => Buffer.isBuffer(row.data) && row.data.includes(needle));
     conversation.close();
     return {
       ...sample,
       anchorText,
       anchorTextSha256: sha256(Buffer.from(anchorText)),
+      checkpointRetainsAnchor,
       prefixMarker: marker(prefixRow),
       prefixMarkerSha256: prefixRow ? sha256(Buffer.from(marker(prefixRow))) : null,
       suffixMarker: marker(suffixRow),
       suffixMarkerSha256: suffixRow ? sha256(Buffer.from(marker(suffixRow))) : null,
       replacements: REPLACEMENTS[sample.role],
       isolatedBeforeHashes: hashSampleStorage(cliRoot, sample.conversationId),
-      metadataBaseline,
       children: sample.role === 'subagent' ? SUBAGENT_CHILDREN.map((child) => child.id) : [],
       referenceStops: sample.role === 'subagent' ? SUBAGENT_REFERENCE_STOPS : [],
     };
   });
+  const measured = sampleMetadata.find((sample) => sample.role === 'subagent');
+  if (!measured?.checkpointRetainsAnchor) {
+    throw new Error('the subagent/checkpoint sample must be a real post-prompt checkpoint that retains the anchor prompt');
+  }
 
   // Control trees. The version gate and the backup/restore leg operate on their
   // own copy of the ordinary sample, so neither disturbs the live acceptance run.
@@ -694,7 +696,6 @@ export function seedAgyDirectEditSamples({
     sourceHashes,
     samples: sampleMetadata,
     controls: { root: controlsRoot, script: controlScript, unsupported: controls.unsupported, restore: controls.restore },
-    checkpointRetained: { conversationId: CHECKPOINT_RETAINED_ID },
     generatedAt: new Date().toISOString(),
   };
   fs.writeFileSync(path.join(dataDir, 'agy-direct-edit-samples.json'), `${JSON.stringify(metadata, null, 2)}\n`);
@@ -728,22 +729,6 @@ export function ftsCount(cliRoot, text, conversationId = null) {
   } finally {
     db.close();
   }
-}
-
-/** Finds the checkpoint-retained parent copy the fail-closed leg reads. */
-export function copyCheckpointRetained(sourceCliRoot, targetCliRoot) {
-  copyConversation(sourceCliRoot, targetCliRoot, CHECKPOINT_RETAINED_ID, CHECKPOINT_RETAINED_ID);
-  const summaries = new Database(path.join(sourceCliRoot, 'conversation_summaries.db'), { readonly: true, fileMustExist: true });
-  try {
-    const row = summaries.prepare('select * from conversation_summaries where conversation_id = ?').get(CHECKPOINT_RETAINED_ID);
-    if (row) {
-      const target = new Database(path.join(targetCliRoot, 'conversation_summaries.db'));
-      try {
-        const columns = Object.keys(row);
-        target.prepare(`insert or replace into conversation_summaries (${columns.map((column) => `"${column}"`).join(',')}) values (${columns.map((column) => `@${column}`).join(',')})`).run(row);
-      } finally { target.close(); }
-    }
-  } finally { summaries.close(); }
 }
 
 /** A tiny measured-shape pb blob helper the checkpoint leg can reuse if needed. */

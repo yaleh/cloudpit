@@ -146,8 +146,20 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * a copied provider file; the only-shrinks rule still binds going forward.
  * Measured after the pre-exit `git merge develop`, so the reading is the merged
  * corpus, not a stale one.
+ * RECORDED CHANGE (2026-12-14, gap-agy-checkpoint-metadata-rewind):
+ * re-pinned 100,983 → 101,097. The task makes agy's retained `gen_metadata`
+ * checkpoint editable through the shipped path. The new asserts decode the
+ * generation→step response-id mapping, prove the target/suffix records are
+ * pruned while pre-anchor records stay byte-identical, prove a real retained
+ * checkpoint is edited without fixture surgery, and prove unresolved/opaque
+ * records still refuse before mutation — in `agy-session-history-edit.test.ts`,
+ * `agy-session-history-edit.fixtures.ts` (the measured generation-record shape)
+ * and `agy-direct-edit-send.test.ts`. These are new real-behaviour asserts for
+ * this provider, not copies of another provider file; the only-shrinks rule
+ * still binds going forward. Measured after the pre-exit `git merge develop`,
+ * so the reading is the merged corpus, not a stale one.
  */
-const PROVIDER_TEST_LOC_BUDGET = 100_983;
+const PROVIDER_TEST_LOC_BUDGET = 101_097;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',

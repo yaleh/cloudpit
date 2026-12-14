@@ -113,9 +113,9 @@ function pbVarint(value: number): Buffer {
 
 const pbKey = (field: number, wire: number): Buffer => pbVarint(field * 8 + wire);
 
-type PbField = { start: number; end: number; field: number; wire: number; sub?: Buffer };
+export type PbField = { start: number; end: number; field: number; wire: number; sub?: Buffer };
 
-function parsePb(buffer: Buffer): PbField[] | null {
+export function parsePb(buffer: Buffer): PbField[] | null {
   const fields: PbField[] = [];
   let at = 0;
   const readVarint = (): number => {
