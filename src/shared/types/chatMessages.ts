@@ -116,6 +116,8 @@ export type ChatMessage = {
    * Claude; it is the anchor "edit this message" and "fork from here" send back.
    */
   transcriptAnchorId?: string;
+  /** Unique viewport continuity ID for this projected row; may include a projection role/ordinal. */
+  transcriptViewportId?: string;
   /**
    * The store row's own id, set on the rendered message when that row came from
    * a read rather than from this client's stream.

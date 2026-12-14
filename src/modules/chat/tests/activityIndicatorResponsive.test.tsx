@@ -617,24 +617,18 @@ test('the pane\'s bottom space no longer depends on the turn', () => {
  * ------------------------------------------------------------------------- */
 
 /**
- * The other half of the placement decision.
+ * The status line is ordinary transcript content for viewport stability.
  *
- * A status line in the flow is not enough on its own: while it sits at the end
- * of the transcript, the reader who is at the bottom must stay there as the line
- * arrives and as its elapsed reading widens, and the reader who has taken the
- * scroll over must not be dragged back by it. The pane answers both by putting
- * the line inside the content column the follow already observes, so its growth
- * is answered by the code that answers every other growth — under the same
- * "the user has not scrolled away" gate. The arm is run at a phone width and at a
- * desktop one, because the line is one surface on both and neither may be the
- * only one the follow answers.
+ * While the line sits at the end of the transcript, its arrival and elapsed-text
+ * widening are non-explicit layout changes: neither may replace the active
+ * semantic reading anchor or silently follow the latest row. The case runs at a
+ * phone and desktop width, with and without the line, and checks both the anchor's
+ * pane-relative coordinate and the absence of programmatic writes.
  *
- * jsdom lays nothing out, so this case cannot measure a row. What it does
- * instead is take the two things the browser would report — the column is taller
- * (declared by the fixture) and the notification that a column resized has
- * arrived — and read what the follow wrote. The line's *presence in the observed
- * column* is pinned by case (b) above, against the pane's own ref wiring; the
- * two together are the claim, and neither is complete alone.
+ * jsdom lays nothing out, so the fixture supplies the row wrapper geometry and
+ * delivers the ResizeObserver notification the browser would send. Case (b) pins
+ * that the actual status line is inside the observed content column; this case
+ * proves that its growth leaves the semantic anchor where the reader left it.
  */
 
 const FOLLOW_SESSION_ID = 'session-a';
@@ -660,6 +654,18 @@ const runFrames = () => {
  * the bottom a write had to hit — recording both is what keeps the assertion
  * "this write landed on the bottom" true for every write and not just the last.
  */
+function addSemanticAnchor(container: HTMLElement, identity: string, offset: number) {
+  const wrapper = document.createElement('div');
+  wrapper.dataset.transcriptViewportId = identity;
+  const contentTop = container.scrollTop + offset;
+  wrapper.getBoundingClientRect = () => {
+    const top = container.getBoundingClientRect().top + contentTop - container.scrollTop;
+    return { top, bottom: top + 40, height: 40 } as DOMRect;
+  };
+  container.appendChild(wrapper);
+  return wrapper;
+}
+
 function createFollowContainer(scrollHeight: number, clientHeight: number) {
   const element = document.createElement('div');
   const writes: Array<{ top: number; bottom: number }> = [];
@@ -827,6 +833,7 @@ describe("the transcript's content-growth follow over the inline status line", (
     );
 
     const container = createFollowContainer(5000, 500);
+    addSemanticAnchor(container.element, 'reading-anchor', 90);
     const content = document.createElement('div');
     document.body.appendChild(content);
 
@@ -907,112 +914,88 @@ describe("the transcript's content-growth follow over the inline status line", (
   /** The status text changing, as the row it belongs to re-renders in place. */
   const ACTIVITY_WIDER: SessionActivity = { ...ACTIVITY, statusText: 'Finalizing' };
 
-  test('growth from the status line reads exactly as growth from any other row', async () => {
+  test('growth from the status line preserves the semantic anchor instead of implicitly following bottom', async () => {
     const readings: string[] = [];
-    const modes = [
-      { name: 'pinned', owns: false, drifts: false, follows: true },
-      { name: 'owned', owns: true, drifts: false, follows: false },
-      { name: 'scrolled up', owns: true, drifts: true, follows: false },
-    ] as const;
 
     for (const width of [MOBILE_WIDTH, WIDE_DESKTOP_WIDTH]) {
-      const byArm: Record<string, Array<{ top: number; bottom: number }>> = {};
+      const byArm: Record<string, { writes: Array<{ top: number; bottom: number }>; anchorTop: number }> = {};
 
-      for (const mode of modes) {
-        for (const withRow of [true, false]) {
-          const armName = `@${width} ${mode.name}, ${withRow ? 'with' : 'without'} the status line`;
-          const { container, content, observer, rowView, result } = await mountFollowArm(withRow, width);
+      for (const withRow of [true, false]) {
+        const armName = `@${width} ${withRow ? 'with' : 'without'} the status line`;
+        const { container, content, observer, rowView } = await mountFollowArm(withRow, width);
+        const anchor = container.element.querySelector<HTMLElement>('[data-transcript-viewport-id="reading-anchor"]');
+        assert.ok(anchor, 'premise: the pane must have a stable semantic reading anchor');
+        const paneTop = container.element.getBoundingClientRect().top;
+        const anchorOffset = () => anchor.getBoundingClientRect().top - paneTop;
+        const originalOffset = anchorOffset();
 
-          if (withRow) {
-            const row = rowView?.container.querySelector<HTMLElement>(DOCK);
-            assert.ok(row, 'premise: the status line must have mounted inside the content column');
-            assert.ok(
-              content.contains(row),
-              'premise: the observed column must contain the status line, or its growth could not reach the follow',
-            );
-          }
-
-          if (mode.drifts) {
-            // A drag that carried the viewport off the bottom; the offset moves and
-            // no write is recorded, exactly as a gesture leaves it.
-            container.scrollTo(container.bottom - 300);
-          }
-          if (mode.owns) {
-            act(() => {
-              result.current.setIsUserScrolledUp(true);
-            });
-          }
-
-          // The line arriving: it is in the column, so the column is taller, and
-          // the browser says so.
-          container.grow(ROW_ARRIVAL_PX);
-          act(() => {
-            observer.emit();
-          });
-          act(() => {
-            runFrames();
-          });
-
-          if (withRow) {
-            const before = rowView?.container.textContent ?? '';
-            act(() => {
-              rowView?.rerender(
-                React.createElement(ActivityIndicator, {
-                  activity: ACTIVITY_WIDER,
-                }),
-              );
-            });
-            const after = rowView?.container.textContent ?? '';
-            assert.notEqual(
-              after,
-              before,
-              `premise: the elapsed reading must have advanced on the row the follow just answered; it still reads "${after}"`,
-            );
-          }
-
-          // ...and the reading widening is growth too, in the same row.
-          container.grow(ELAPSED_WIDENING_PX);
-          act(() => {
-            observer.emit();
-          });
-          act(() => {
-            runFrames();
-          });
-
-          const writes = [...container.writes];
-          byArm[armName] = writes;
-          readings.push(`${armName}: ${writes.length} write(s) ${JSON.stringify(writes.map((write) => write.top))}`);
-
-          if (mode.follows) {
-            assert.ok(
-              writes.length > 0,
-              `a reader at the bottom must be carried down by the status line's growth; readings: ${readings.join(' | ')}`,
-            );
-            const stray = writes.filter((write) => write.top !== write.bottom);
-            assert.deepEqual(
-              stray,
-              [],
-              `every follow write must land on the bottom as it stood when the write was made; readings: ${readings.join(' | ')}`,
-            );
-          } else {
-            assert.deepEqual(
-              writes,
-              [],
-              `a reader who has taken the scroll over must not be moved by the status line — zero programmatic writes; readings: ${readings.join(' | ')}`,
-            );
-          }
+        if (withRow) {
+          const row = rowView?.container.querySelector<HTMLElement>(DOCK);
+          assert.ok(row, 'premise: the status line must have mounted inside the content column');
+          assert.ok(
+            content.contains(row),
+            'premise: the observed column must contain the status line, or its growth could not reach the follow',
+          );
         }
+
+        // The status line arriving (or the equivalent content growth without it)
+        // changes layout below the semantic reader anchor. This is not an explicit
+        // latest request, even when the reader started at the tail.
+        container.grow(ROW_ARRIVAL_PX);
+        act(() => {
+          observer.emit();
+          runFrames();
+        });
+
+        if (withRow) {
+          const before = rowView?.container.textContent ?? '';
+          act(() => {
+            rowView?.rerender(
+              React.createElement(ActivityIndicator, {
+                activity: ACTIVITY_WIDER,
+              }),
+            );
+          });
+          const after = rowView?.container.textContent ?? '';
+          assert.notEqual(
+            after,
+            before,
+            `premise: the elapsed reading must have advanced on the status line; it still reads "${after}"`,
+          );
+        }
+
+        // The elapsed reading widening is additional growth at the tail. The same
+        // semantic row must stay at its pane-relative coordinate without a bottom
+        // follow write, identically whether the changed row is the status line or
+        // an ordinary transcript row.
+        container.grow(ELAPSED_WIDENING_PX);
+        act(() => {
+          observer.emit();
+          runFrames();
+        });
+
+        const writes = [...container.writes];
+        const finalOffset = anchorOffset();
+        byArm[armName] = { writes, anchorTop: finalOffset };
+        readings.push(`${armName}: ${writes.length} write(s), anchor ${originalOffset}px → ${finalOffset}px`);
+        assert.deepEqual(
+          writes,
+          [],
+          `non-explicit tail growth must not silently replace the reading anchor; readings: ${readings.join(' | ')}`,
+        );
+        assert.equal(
+          finalOffset,
+          originalOffset,
+          `the semantic anchor must remain at the same pane-relative coordinate; readings: ${readings.join(' | ')}`,
+        );
+        rowView?.unmount();
       }
 
-      for (const mode of modes) {
-        const withRow = byArm[`@${width} ${mode.name}, with the status line`];
-        const withoutRow = byArm[`@${width} ${mode.name}, without the status line`];
-        assert.deepEqual(
-          withRow,
-          withoutRow,
-          `the status line must not change the follow's reading at ${width}px, ${mode.name}: with it wrote ${JSON.stringify(withRow?.map((write) => write.top))}, without it ${JSON.stringify(withoutRow?.map((write) => write.top))} — ${readings.join(' | ')}`,
-        );
-      }
+      assert.deepEqual(
+        byArm[`@${width} with the status line`],
+        byArm[`@${width} without the status line`],
+        `status-line growth must preserve the same semantic reading at ${width}px; ${readings.join(' | ')}`,
+      );
     }
   });
 });

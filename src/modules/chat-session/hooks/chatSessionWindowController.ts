@@ -15,6 +15,7 @@
 import { applyTurnInterruptedToTranscript } from '@/modules/chat-session/utils/session/history/turnInterruptedRows';
 import { normalizedToChatMessages } from '@/modules/chat-session/hooks/useChatMessages';
 import type { ScrollRestoreState } from '@/modules/chat-session/scroll/transcriptScrollGeometry';
+import type { TranscriptViewportAnchor, TranscriptViewportAuthorization } from '@/modules/chat-session/scroll/transcriptViewportOperationOwner';
 import type { SessionStore } from '@/modules/chat-session/hooks/useSessionStore';
 import type { MutableRef, ReactFreeHooks } from '@/shared/hooks/hookRuntime';
 import type { ChatMessage, Project, ProjectSession } from '@/shared/types';
@@ -46,7 +47,10 @@ export type ChatSessionWindowArgs = {
   allMessagesLoadedRef: MutableRef<boolean>;
   messagesOffsetRef: MutableRef<number>;
   scrollContainerRef: MutableRef<HTMLDivElement | null>;
-  captureReadingPosition: (container?: HTMLDivElement | null) => ScrollRestoreState | null;
+  captureReadingPosition: (container?: HTMLDivElement | null, operationKind?: 'restore' | 'explicit-page' | 'load-all' | null) => ScrollRestoreState | null;
+  beginOperation: (kind: 'prefetch' | 'explicit-page' | 'jump' | 'load-all' | 'bottom', anchor?: TranscriptViewportAnchor | null) => TranscriptViewportAuthorization;
+  isOperationDataCurrent: (authorization: TranscriptViewportAuthorization) => boolean;
+  isOperationViewportCurrent: (authorization: TranscriptViewportAuthorization) => boolean;
   armRestore: (state: ScrollRestoreState | null) => void;
   placeAtBottom: () => void;
   setHasMoreMessages: (value: boolean) => void;
@@ -87,6 +91,9 @@ export function createChatSessionWindow(args: ChatSessionWindowArgs): ChatSessio
     messagesOffsetRef,
     scrollContainerRef,
     captureReadingPosition,
+    beginOperation,
+    isOperationDataCurrent,
+    isOperationViewportCurrent,
     armRestore,
     placeAtBottom,
     setHasMoreMessages,
@@ -127,7 +134,8 @@ export function createChatSessionWindow(args: ChatSessionWindowArgs): ChatSessio
     setIsLoadingAllMessages(true);
 
     const container = scrollContainerRef.current;
-    const scrollRestoreState = container ? captureReadingPosition(container) : null;
+    const scrollRestoreState = container ? captureReadingPosition(container, 'load-all') : null;
+    const viewportAuthorization = scrollRestoreState?.operationAuthorization;
 
     try {
       const slot = await sessionStore.fetchFromServer(requestSessionId, {
@@ -136,6 +144,7 @@ export function createChatSessionWindow(args: ChatSessionWindowArgs): ChatSessio
         canRequest: () => (
           isActiveRef.current
           && activeSessionIdRef.current === requestSessionId
+          && (!viewportAuthorization || isOperationDataCurrent(viewportAuthorization))
         ),
       });
 
@@ -170,12 +179,11 @@ export function createChatSessionWindow(args: ChatSessionWindowArgs): ChatSessio
   }, [isActive, selectedSession, selectedProject, isLoadingAllMessages, currentSessionId, sessionStore]);
 
   /**
-   * Fetches the whole transcript into the store and returns it, without
-   * touching the render window.
+   * Reads the whole transcript for export without replacing the visible store
+   * window or changing its projection.
    *
-   * Export needs every message; the screen does not. Keeping those separate is
-   * why exporting a long conversation no longer silently produces a file
-   * containing only its last page.
+   * Export needs every message; the screen does not. The independent read keeps
+   * a long export from changing what the reader currently sees.
    */
   const loadFullTranscript = hooks.useCallback(async (): Promise<ChatMessage[]> => {
     const sessionId = activeSessionIdRef.current;
@@ -183,14 +191,13 @@ export function createChatSessionWindow(args: ChatSessionWindowArgs): ChatSessio
       return [];
     }
 
-    await sessionStore.fetchFromServer(sessionId, {
-      limit: null,
-      offset: 0,
+    const messages = await sessionStore.readFullTranscript(sessionId, {
       canRequest: () => activeSessionIdRef.current === sessionId,
     });
+    if (!messages) return [];
 
     return applyTurnInterruptedToTranscript(
-      normalizedToChatMessages(sessionStore.getMessages(sessionId)),
+      normalizedToChatMessages(messages),
       sessionStore.getTurnInterrupted(sessionId),
     );
   }, [sessionStore]);
@@ -216,8 +223,18 @@ export function createChatSessionWindow(args: ChatSessionWindowArgs): ChatSessio
     const sessionId = activeSessionIdRef.current;
     const heldSlot = sessionId ? sessionStore.getSessionSlot(sessionId) : undefined;
     if (sessionId && heldSlot && heldSlot.attached === false) {
-      void sessionStore.jumpToLatest(sessionId).then(() => {
-        if (activeSessionIdRef.current === sessionId) placeAtBottom();
+      const operation = beginOperation('bottom', { identity: 'tail', kind: 'tail', offset: 0 });
+      void sessionStore.jumpToLatest(sessionId, {
+        canRequest: () => activeSessionIdRef.current === sessionId
+          && isOperationDataCurrent(operation),
+      }).then(() => {
+        // The tail page may still commit after a wheel/key takeover, but that
+        // request no longer owns the viewport and cannot place it at bottom.
+        if (
+          activeSessionIdRef.current === sessionId
+          && isOperationDataCurrent(operation)
+          && isOperationViewportCurrent(operation)
+        ) placeAtBottom();
       });
     } else {
       placeAtBottom();
@@ -227,7 +244,7 @@ export function createChatSessionWindow(args: ChatSessionWindowArgs): ChatSessio
       setAllMessagesLoaded(false);
       allMessagesLoadedRef.current = false;
     }
-  }, [allMessagesLoaded, placeAtBottom, sessionStore]);
+  }, [allMessagesLoaded, beginOperation, isOperationDataCurrent, isOperationViewportCurrent, placeAtBottom, sessionStore]);
 
   return {
     drawnMessageCount,

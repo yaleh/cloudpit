@@ -16,6 +16,7 @@ import { collapseMonitorEventRows, normalizedToChatMessages } from '@/modules/ch
 import type { SearchTarget } from '@/modules/chat-transcript';
 import type { SessionStore } from '@/modules/chat-session/hooks/useSessionStore';
 import type { MutableRef, ReactFreeHooks } from '@/shared/hooks/hookRuntime';
+import type { TranscriptViewportAuthorization } from '@/modules/chat-session/scroll/transcriptViewportOperationOwner';
 import type { ProjectSession } from '@/shared/types';
 
 /**
@@ -39,7 +40,8 @@ export type ChatSessionJumpArgs = {
   setTotalMessages: (value: number) => void;
   messagesOffsetRef: MutableRef<number>;
   setDrawnMessageCount: (action: number | ((previous: number) => number)) => void;
-  beginJump: () => void;
+  beginJump: (anchorId?: string) => TranscriptViewportAuthorization;
+  isOperationDataCurrent: (authorization: TranscriptViewportAuthorization) => boolean;
   cancelJump: () => void;
   placeJump: (anchorId: string, isStillCurrent: () => boolean) => void;
   /**
@@ -68,6 +70,7 @@ export function createChatSessionJump(args: ChatSessionJumpArgs): ChatSessionJum
     messagesOffsetRef,
     setDrawnMessageCount,
     beginJump,
+    isOperationDataCurrent,
     cancelJump,
     placeJump,
     fillShortWindow,
@@ -100,13 +103,14 @@ export function createChatSessionJump(args: ChatSessionJumpArgs): ChatSessionJum
 
     // A superseding jump takes the viewport from the previous one; the claim
     // lives in the controller, which owns the viewport's intent.
-    beginJump();
+    const authorization = beginJump(anchorId);
     const stillHere = () => isActiveRef.current && activeSessionIdRef.current === sessionId;
 
     try {
       const slot = await sessionStore.loadWindowAround(sessionId, anchorId, {
         before: JUMP_WINDOW_BEFORE,
         after: JUMP_WINDOW_AFTER,
+        canRequest: () => stillHere() && isOperationDataCurrent(authorization),
       });
       if (!stillHere()) {
         cancelJump();
@@ -157,7 +161,7 @@ export function createChatSessionJump(args: ChatSessionJumpArgs): ChatSessionJum
       cancelJump();
       return false;
     }
-  }, [cancelJump, fillShortWindow, placeJump, sessionStore]);
+  }, [cancelJump, fillShortWindow, isOperationDataCurrent, placeJump, sessionStore]);
 
   /**
    * Places a row the store already holds without reading the server.
@@ -170,7 +174,7 @@ export function createChatSessionJump(args: ChatSessionJumpArgs): ChatSessionJum
   const jumpToLoadedMessage = hooks.useCallback((anchorId: string): boolean => {
     const sessionId = activeSessionIdRef.current;
     if (!sessionId || !anchorId) return false;
-    beginJump();
+    beginJump(anchorId);
     const stillHere = () => isActiveRef.current && activeSessionIdRef.current === sessionId;
     placeJump(anchorId, stillHere);
     return true;

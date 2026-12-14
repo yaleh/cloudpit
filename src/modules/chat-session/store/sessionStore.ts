@@ -121,6 +121,9 @@ async function refreshLatestSlotFromServer(
     limit,
     offset: 0,
   });
+  if (!canRequest()) {
+    return { applied: false, changed: false, deferred: true };
+  }
 
   let nextServerMessages: NormalizedMessage[] | null = null;
   let nextHasMore = previousHasMore;
@@ -157,6 +160,9 @@ async function refreshLatestSlotFromServer(
       }
 
       const bridgePage = await requestSessionHistoryPage(sessionId, bridgeRequest);
+      if (!canRequest()) {
+        return { applied: false, changed: false, deferred: true };
+      }
       if (bridgePage.total !== latestPage.total) {
         console.warn(`[SessionStore] History changed while bridging ${sessionId}; retaining cached suffix.`);
         return { applied: false, changed: false, deferred: false };
@@ -308,6 +314,11 @@ export function createSessionStore() {
 
       try {
         const data = await requestSessionHistoryPage(sessionId, requestOptions);
+        if (!canRequest()) {
+          slot.status = 'idle';
+          notify(sessionId);
+          return null;
+        }
         applyTurnInterrupted(slot, data);
         slot.serverMessages = data.messages;
         slot.total = data.total;
@@ -353,6 +364,17 @@ export function createSessionStore() {
   /**
    * Load older (paginated) messages and prepend to serverMessages.
    */
+  /** Reads the complete persisted transcript without mutating the visible session slot. */
+  const readFullTranscript = stable(async (
+    sessionId: string,
+    opts: { canRequest?: CanRequestHistory } = {},
+  ): Promise<NormalizedMessage[] | null> => {
+    const canRequest = opts.canRequest ?? (() => true);
+    if (!canRequest()) return null;
+    const data = await requestSessionHistoryPage(sessionId, { limit: null, offset: 0 });
+    return canRequest() ? data.messages : null;
+  }, []);
+
   const fetchMore = stable(async (
     sessionId: string,
     opts: {
@@ -866,10 +888,12 @@ export function createSessionStore() {
   const loadWindowAround = stable(async (
     sessionId: string,
     id: string,
-    opts: { before?: number; after?: number } = {},
+    opts: { before?: number; after?: number; canRequest?: CanRequestHistory } = {},
   ) => {
     const slot = getSlot(sessionId);
     return enqueueHistoryMutation(slot, async () => {
+      const canRequest = opts.canRequest ?? (() => true);
+      if (!canRequest()) return slot;
       slot.status = 'loading';
       notify(sessionId);
       try {
@@ -878,6 +902,11 @@ export function createSessionStore() {
           before: opts.before,
           after: opts.after,
         });
+        if (!canRequest()) {
+          slot.status = 'idle';
+          notify(sessionId);
+          return slot;
+        }
         const located = page.messages.findIndex((message) => windowIdOf(message) === id);
         applyWindowPage(slot, page, page.startIndex + Math.max(0, located));
         trimWindowToCap(slot);
@@ -965,18 +994,19 @@ export function createSessionStore() {
    */
   const loadBefore = stable(async (
     sessionId: string,
-    opts: { limit?: number } = {},
+    opts: { limit?: number; canRequest?: CanRequestHistory } = {},
   ) => {
     const slot = getSlot(sessionId);
     return enqueueHistoryMutation(slot, async () => {
       const first = slot.serverMessages[0];
-      if (!first || slot.startIndex === 0) return slot;
+      if (!first || slot.startIndex === 0 || (opts.canRequest && !opts.canRequest())) return slot;
       try {
         const page = await requestSessionWindow(sessionId, {
           around: windowIdOf(first),
           before: opts.limit ?? SESSION_MESSAGES_PAGE_SIZE,
           after: 0,
         });
+        if (opts.canRequest && !opts.canRequest()) return slot;
         slot.serverMessages = unionWindowFront(slot.serverMessages, page.messages);
         slot.startIndex = page.startIndex;
         slot.endIndex = slot.startIndex + slot.serverMessages.length;
@@ -1005,18 +1035,19 @@ export function createSessionStore() {
    */
   const loadAfter = stable(async (
     sessionId: string,
-    opts: { limit?: number } = {},
+    opts: { limit?: number; canRequest?: CanRequestHistory } = {},
   ) => {
     const slot = getSlot(sessionId);
     return enqueueHistoryMutation(slot, async () => {
       const last = slot.serverMessages[slot.serverMessages.length - 1];
-      if (!last || slot.endIndex >= slot.total) return slot;
+      if (!last || slot.endIndex >= slot.total || (opts.canRequest && !opts.canRequest())) return slot;
       try {
         const page = await requestSessionWindow(sessionId, {
           around: windowIdOf(last),
           before: 0,
           after: opts.limit ?? SESSION_MESSAGES_PAGE_SIZE,
         });
+        if (opts.canRequest && !opts.canRequest()) return slot;
         slot.serverMessages = unionWindowBack(slot.serverMessages, page.messages);
         slot.total = page.total;
         slot.endIndex = slot.startIndex + slot.serverMessages.length;
@@ -1041,14 +1072,20 @@ export function createSessionStore() {
    * buffer back into the rendered list. The explicit "take me to the end" move,
    * as opposed to {@link loadAfter}, which walks there one page at a time.
    */
-  const jumpToLatest = stable(async (sessionId: string) => {
+  const jumpToLatest = stable(async (
+    sessionId: string,
+    opts: { canRequest?: CanRequestHistory } = {},
+  ) => {
     const slot = getSlot(sessionId);
     return enqueueHistoryMutation(slot, async () => {
+      const canRequest = opts.canRequest ?? (() => true);
+      if (!canRequest()) return slot;
       try {
         const data = await requestSessionHistoryPage(sessionId, {
           limit: SESSION_MESSAGES_PAGE_SIZE,
           offset: 0,
         });
+        if (!canRequest()) return slot;
         slot.serverMessages = data.messages;
         slot.total = data.total;
         slot.hasMore = data.hasMore;
@@ -1125,6 +1162,7 @@ export function createSessionStore() {
 
   return memo(() => ({
     fetchFromServer,
+    readFullTranscript,
     fetchMore,
     appendRealtime,
     truncateAt,
@@ -1159,7 +1197,7 @@ export function createSessionStore() {
       };
     },
   }), [
-    fetchFromServer, fetchMore, appendRealtime, truncateAt, refreshLatestFromServer,
+    fetchFromServer, readFullTranscript, fetchMore, appendRealtime, truncateAt, refreshLatestFromServer,
     setActiveSession, isStale, updateStreaming, finalizeStreaming,
     addResidentPending, applyCommandLifecycle,
     applyDeliveries,

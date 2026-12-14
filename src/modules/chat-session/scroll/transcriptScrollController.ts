@@ -17,6 +17,24 @@ import { transcriptScrollIntentListenersBody } from '@/modules/chat-session/scro
 import type { ScrollRestoreState } from '@/modules/chat-session/scroll/transcriptScrollGeometry';
 import { placeRestoreAndHold } from '@/modules/chat-session/scroll/transcriptRestoreAnchor';
 import { startInitialBottomSettle } from '@/modules/chat-session/scroll/transcriptFirstOpenSettle';
+import {
+  beginViewportOperation,
+  captureViewportAuthorization,
+  createTranscriptViewportOperationOwner,
+  isDataAuthorizationCurrent,
+  settleViewportOperation,
+  settleViewportAuthorization,
+  isViewportAuthorizationCurrent,
+  noteViewportInput,
+  type TranscriptViewportAnchor,
+  type TranscriptViewportAuthorization,
+  updateViewportOperationAnchor,
+} from '@/modules/chat-session/scroll/transcriptViewportOperationOwner';
+import {
+  captureLatestTranscriptSemanticAnchor,
+  captureTranscriptSemanticAnchor,
+  resolveTranscriptSemanticAnchor,
+} from '@/modules/chat-session/scroll/transcriptSemanticAnchor';
 
 /**
  * The transcript viewport's single owner: intent judgement, the DOM listeners
@@ -37,6 +55,52 @@ type TranscriptGeometry = {
   scrollHeight: number;
   clientHeight: number;
 };
+
+/** Adds temporary scroll range only when the preserved anchor lies beyond the pane's current clamp. */
+function preserveSemanticAnchorScrollRange(pane: HTMLElement, requestedTop: number): void {
+  const content = pane.querySelector<HTMLElement>('[data-transcript-content]');
+  if (!content) return;
+  const dataset = content.dataset as DOMStringMap & {
+    transcriptAnchorExtraPaddingBottom?: string;
+  };
+  const currentExtra = Number(dataset.transcriptAnchorExtraPaddingBottom ?? 0);
+  const unadjustedMax = Math.max(0, pane.scrollHeight - pane.clientHeight - currentExtra);
+  const nextExtra = Math.max(0, requestedTop - unadjustedMax);
+  if (Math.abs(nextExtra - currentExtra) < 0.5) return;
+
+  if (nextExtra > 0) {
+    content.style.setProperty('--transcript-anchor-scroll-range', `${nextExtra}px`);
+    dataset.transcriptAnchorExtraPaddingBottom = String(nextExtra);
+  } else {
+    content.style.removeProperty('--transcript-anchor-scroll-range');
+    delete dataset.transcriptAnchorExtraPaddingBottom;
+  }
+}
+
+function clearSemanticAnchorScrollRange(pane: HTMLElement | null): void {
+  const content = pane?.querySelector<HTMLElement>('[data-transcript-content]');
+  if (!content) return;
+  const dataset = content.dataset as DOMStringMap & {
+    transcriptAnchorExtraPaddingBottom?: string;
+  };
+  if (dataset.transcriptAnchorExtraPaddingBottom !== undefined) {
+    content.style.removeProperty('--transcript-anchor-scroll-range');
+    delete dataset.transcriptAnchorExtraPaddingBottom;
+  }
+}
+
+function useJavaScriptAnchorCorrection(pane: HTMLElement): void {
+  if (pane.dataset.transcriptAnchorOverflowValue === undefined) {
+    pane.dataset.transcriptAnchorOverflowValue = pane.style.overflowAnchor;
+  }
+  pane.style.overflowAnchor = 'none';
+}
+
+function restoreNativeAnchorCorrection(pane: HTMLElement | null): void {
+  if (!pane || pane.dataset.transcriptAnchorOverflowValue === undefined) return;
+  pane.style.overflowAnchor = pane.dataset.transcriptAnchorOverflowValue;
+  delete pane.dataset.transcriptAnchorOverflowValue;
+}
 
 /** What the controller needs from the session layer: readings, never a store. */
 export type TranscriptScrollControllerArgs = {
@@ -90,14 +154,20 @@ export type TranscriptScrollController = {
   isJumpActive: () => boolean;
   /** Places the viewport on the bottom and settles the intent as following. */
   placeAtBottom: () => void;
-  /** The deferred, guarded placement a new row asks for. */
+  /** Claims/releases the one-time fresh session-open tail initialization. */
+  beginSessionOpen: () => void;
+  finishSessionOpen: () => void;
+  /** Explicit latest/bottom placement requested by a user action. */
   scrollToBottom: () => void;
   /** The pane's scroll entry: geometry bookkeeping, then the session hook's checks. */
   handleScroll: () => void | Promise<void>;
-  captureReadingPosition: (container?: HTMLDivElement | null) => ScrollRestoreState | null;
+  captureReadingPosition: (container?: HTMLDivElement | null, operationKind?: 'restore' | 'explicit-page' | 'load-all' | null) => ScrollRestoreState | null;
+  beginOperation: (kind: 'prefetch' | 'explicit-page' | 'jump' | 'load-all' | 'bottom', anchor?: TranscriptViewportAnchor | null) => TranscriptViewportAuthorization;
+  isOperationDataCurrent: (authorization: TranscriptViewportAuthorization) => boolean;
+  isOperationViewportCurrent: (authorization: TranscriptViewportAuthorization) => boolean;
   armRestore: (state: ScrollRestoreState | null) => void;
   /** Takes the viewport for a jump, before its window read is issued. */
-  beginJump: () => void;
+  beginJump: (anchorId?: string) => TranscriptViewportAuthorization;
   /** Drops the jump's claim (idempotent). */
   cancelJump: () => void;
   /** Places an already-committed target on the next frame, correcting until it settles. */
@@ -115,20 +185,19 @@ export function transcriptScrollBody(
     transcript,
     isLoadingSessionMessages,
     isFirstOpenFillActive,
-    isPageLoadInFlight,
-    paginationBusy,
     sessionKey,
-    scrollHandlerRef,
     requestOlderPageRef,
   } = args;
 
   // The latest render's arguments, for DOM callbacks that run between commits.
   const argsRef = hooks.useRef(args);
   argsRef.current = args;
+  const viewportOwnerRef = hooks.useRef(createTranscriptViewportOperationOwner(sessionKey ?? ''));
 
   const [isUserScrolledUp, setIsUserScrolledUp] = hooks.useState(false);
 
   const containerRef = hooks.useRef<HTMLDivElement | null>(null);
+  const anchorMaintenanceRef = hooks.useRef({ frame: null as number | null, operationId: null as number | null });
 
   /** Last reported offset (a gesture's direction), last app-placed offset (a
    *  deferred placement's guard), last position (re-activation), last layout. */
@@ -168,6 +237,7 @@ export function transcriptScrollBody(
     echoes: 0,
     followFrame: null as number | null,
     /** When a real input was last seen, for claims that started before it. */
+    inputSequence: 0,
     lastInputAt: 0,
     /**
      * One older-page request per gesture. A real wheel keeps moving the pane
@@ -190,6 +260,7 @@ export function transcriptScrollBody(
    *  loading) — which the row-count effects never see. `pane` is the box it watches. */
   const observerRef = hooks.useRef({
     observer: null as ResizeObserver | null,
+    mutationObserver: null as MutationObserver | null,
     pane: null as HTMLElement | null,
   });
 
@@ -205,12 +276,28 @@ export function transcriptScrollBody(
    * once, reused) keeps the target centred while placeholders swap for content,
    * and its end releases the claim.
    */
+  const jumpAuthorizationRef = hooks.useRef<TranscriptViewportAuthorization | null>(null);
+  const jumpTargetRef = hooks.useRef<string | null>(null);
   const jumpRef = hooks.useRef({
     active: false,
     timer: null as ReturnType<typeof setTimeout> | null,
     frame: null as number | null,
     lock: null as JumpAnchorLock | null,
   });
+
+  const currentSessionKey = sessionKey ?? '';
+  if (viewportOwnerRef.current.sessionKey !== currentSessionKey) {
+    jumpRef.current.lock?.release();
+    jumpRef.current.active = false;
+    restoreRef.current.pending = null;
+    restoreRef.current.initialPending = true;
+    detachedRef.current = false;
+    beginViewportOperation(viewportOwnerRef.current, {
+      sessionKey: currentSessionKey,
+      kind: 'session-open',
+      anchor: { identity: 'tail', kind: 'tail', offset: 0 },
+    });
+  }
 
   /**
    * Places the viewport on the app's behalf and takes the `scroll` that follows:
@@ -219,13 +306,86 @@ export function transcriptScrollBody(
    * nobody consumes — and the offset is read back because the browser clamps.
    */
   const writeScrollTop = hooks.useCallback((container: HTMLElement, next: number) => {
+    const maximum = Math.max(0, container.scrollHeight - container.clientHeight);
+    const requested = Math.max(0, Math.min(next, maximum));
     const previous = container.scrollTop;
-    container.scrollTop = next;
+    if (Math.abs(requested - previous) <= 0.5) return;
+    container.scrollTop = requested;
     const applied = container.scrollTop;
     positionRef.current.lastPlacedTop = applied;
     positionRef.current.lastPlacementAt = performance.now();
     if (applied !== previous) gestureRef.current.echoes += 1;
   }, []);
+
+  const maintainSemanticAnchor = hooks.useCallback(() => {
+    const owner = viewportOwnerRef.current.active;
+    const pane = containerRef.current;
+    if (
+      !argsRef.current.isActive
+      || !owner
+      || !pane
+      || !['stable-anchor', 'user-scroll', 'prefetch', 'explicit-page', 'load-all', 'restore'].includes(owner.kind)
+      || !owner.anchor
+      || (owner.anchor.kind !== 'message' && owner.anchor.kind !== 'work-segment-header')
+    ) return;
+
+    useJavaScriptAnchorCorrection(pane);
+    const authorization = captureViewportAuthorization(owner);
+    const place = () => {
+      const currentPane = containerRef.current;
+      if (!currentPane) return null;
+      const resolved = resolveTranscriptSemanticAnchor(currentPane, {
+        identity: owner.anchor!.identity,
+        kind: owner.anchor!.kind as 'message' | 'work-segment-header',
+        offset: owner.anchor!.offset,
+      });
+      if (resolved.status !== 'resolved') return null;
+      const paneTop = currentPane.getBoundingClientRect().top;
+      const currentOffset = resolved.element.getBoundingClientRect().top - paneTop;
+      const drift = currentOffset - owner.anchor!.offset;
+      if (Math.abs(drift) > 1) {
+        const requestedTop = currentPane.scrollTop + drift;
+        preserveSemanticAnchorScrollRange(currentPane, requestedTop);
+        writeScrollTop(currentPane, requestedTop);
+      }
+      const contentHeight = currentPane.querySelector('[data-transcript-content]')?.getBoundingClientRect().height ?? 0;
+      return {
+        drift: Math.abs(drift),
+        geometry: `${currentPane.scrollHeight}:${currentPane.clientHeight}:${contentHeight}:${resolved.element.getBoundingClientRect().height}`,
+      };
+    };
+
+    const first = place();
+    if (!first) return;
+    if (anchorMaintenanceRef.current.frame !== null) {
+      if (anchorMaintenanceRef.current.operationId === authorization.operationId) return;
+      cancelAnimationFrame(anchorMaintenanceRef.current.frame);
+      anchorMaintenanceRef.current.frame = null;
+    }
+    let frameCount = 0;
+    let stableFrames = 0;
+    let previousGeometry = first.geometry;
+    const hold = () => {
+      if (anchorMaintenanceRef.current.operationId !== authorization.operationId) return;
+      anchorMaintenanceRef.current.frame = null;
+      if (!isViewportAuthorizationCurrent(viewportOwnerRef.current, authorization)) return;
+      const current = place();
+      if (!current) return;
+      stableFrames = current.geometry === previousGeometry && current.drift <= 1
+        ? stableFrames + 1
+        : 0;
+      previousGeometry = current.geometry;
+      frameCount += 1;
+      if (stableFrames >= 3 || frameCount >= 40) return;
+      anchorMaintenanceRef.current.frame = requestAnimationFrame(hold);
+    };
+    anchorMaintenanceRef.current.operationId = authorization.operationId;
+    anchorMaintenanceRef.current.frame = requestAnimationFrame(hold);
+  }, [writeScrollTop]);
+
+  hooks.useLayoutEffect(() => {
+    maintainSemanticAnchor();
+  });
 
   /**
    * Ends the jump's ownership of the viewport. Called when the jump cannot place
@@ -251,11 +411,29 @@ export function transcriptScrollBody(
 
   if (jumpRef.current.lock === null) {
     jumpRef.current.lock = createJumpAnchorLock({
-      writeScrollTop,
+      writeScrollTop: (container, next) => {
+        const authorization = jumpAuthorizationRef.current;
+        if (authorization && isViewportAuthorizationCurrent(viewportOwnerRef.current, authorization)) {
+          writeScrollTop(container, next);
+        }
+      },
       onEnd: () => {
         jumpRef.current.active = false;
         jumpRef.current.timer = null;
         jumpRef.current.frame = null;
+        const authorization = jumpAuthorizationRef.current;
+        const pane = containerRef.current;
+        if (!authorization || !pane || !isViewportAuthorizationCurrent(viewportOwnerRef.current, authorization)) return;
+        const targetId = jumpTargetRef.current;
+        const target = targetId ? findRenderedMessageElementById(pane, targetId) : null;
+        const paneTop = pane.getBoundingClientRect().top;
+        const targetAnchor = target
+          ? { identity: targetId!, kind: 'message' as const, offset: target.getBoundingClientRect().top - paneTop }
+          : captureTranscriptSemanticAnchor(pane);
+        settleViewportAuthorization(viewportOwnerRef.current, authorization, targetAnchor
+          ? { identity: targetAnchor.identity, kind: targetAnchor.kind, offset: targetAnchor.offset }
+          : null);
+        jumpTargetRef.current = null;
       },
     });
   }
@@ -284,6 +462,12 @@ export function transcriptScrollBody(
    */
   const judgeTranscriptGrowth = hooks.useCallback((): { container: HTMLDivElement; bottom: number } | null => {
     const container = containerRef.current;
+    const owner = viewportOwnerRef.current.active;
+    if (owner?.kind === 'session-open') return null;
+    if (owner && ['stable-anchor', 'user-scroll', 'prefetch', 'explicit-page', 'load-all', 'restore'].includes(owner.kind)) {
+      maintainSemanticAnchor();
+      return null;
+    }
     if (!container || !argsRef.current.isActive || argsRef.current.isFirstOpenFillActive) return null;
     // A restore or a jump owns the viewport until it has placed it; a pin
     // written first would land where the user did not ask to be, and the restore
@@ -319,7 +503,7 @@ export function transcriptScrollBody(
     const bottom = container.scrollHeight - container.clientHeight;
     if (Math.abs(container.scrollTop - bottom) <= TRANSCRIPT_FOLLOW_TOLERANCE_PX) return null;
     return { container, bottom };
-  }, []);
+  }, [maintainSemanticAnchor]);
 
   /**
    * Answers a resize the observer delivered, one frame later: the frame is where
@@ -327,6 +511,11 @@ export function transcriptScrollBody(
    * commit-time follow below answers the component's own growth in the commit.
    */
   const followTranscriptGrowth = hooks.useCallback(() => {
+    const currentOwner = viewportOwnerRef.current.active;
+    if (currentOwner && ['stable-anchor', 'user-scroll', 'prefetch', 'explicit-page', 'load-all', 'restore'].includes(currentOwner.kind)) {
+      maintainSemanticAnchor();
+      return;
+    }
     const plan = judgeTranscriptGrowth();
     if (!plan) return;
     if (gestureRef.current.followFrame !== null) return;
@@ -341,7 +530,7 @@ export function transcriptScrollBody(
       if (current.scrollTop < observedTop - TRANSCRIPT_FOLLOW_TOLERANCE_PX) return;
       writeScrollTop(current, current.scrollHeight - current.clientHeight);
     });
-  }, [judgeTranscriptGrowth, writeScrollTop]);
+  }, [judgeTranscriptGrowth, writeScrollTop, maintainSemanticAnchor]);
 
   /**
    * Starts watching the transcript's geometry; React calls it with the content
@@ -354,7 +543,9 @@ export function transcriptScrollBody(
       gesture.followFrame = null;
     }
     observerRef.current.observer?.disconnect();
+    observerRef.current.mutationObserver?.disconnect();
     observerRef.current.observer = null;
+    observerRef.current.mutationObserver = null;
     observerRef.current.pane = null;
     positionRef.current.geometry = null;
 
@@ -363,7 +554,33 @@ export function transcriptScrollBody(
     if (!node || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(followTranscriptGrowth);
     observer.observe(node);
+    node.querySelectorAll<HTMLElement>('[data-transcript-viewport-id], [data-transcript-anchor-members]')
+      .forEach((row) => observer.observe(row));
+    const mutationObserver = typeof MutationObserver === 'undefined' ? null : new MutationObserver((records) => {
+      for (const record of records) {
+        for (const removed of Array.from(record.removedNodes)) {
+          if (!(removed instanceof HTMLElement)) continue;
+          if (removed.matches('[data-transcript-viewport-id], [data-transcript-anchor-members]')) observer.unobserve(removed);
+          removed.querySelectorAll<HTMLElement>('[data-transcript-viewport-id], [data-transcript-anchor-members]')
+            .forEach((row) => observer.unobserve(row));
+        }
+        for (const added of Array.from(record.addedNodes)) {
+          if (!(added instanceof HTMLElement)) continue;
+          if (added.matches('[data-transcript-viewport-id], [data-transcript-anchor-members]')) observer.observe(added);
+          added.querySelectorAll<HTMLElement>('[data-transcript-viewport-id], [data-transcript-anchor-members]')
+            .forEach((row) => observer.observe(row));
+        }
+      }
+      followTranscriptGrowth();
+    });
+    mutationObserver?.observe(node, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['style', 'data-row-layout-state', 'data-row-measured', 'data-transcript-viewport-id', 'data-transcript-anchor-members'],
+    });
     observerRef.current.observer = observer;
+    observerRef.current.mutationObserver = mutationObserver;
   }, [followTranscriptGrowth]);
 
   /**
@@ -415,10 +632,51 @@ export function transcriptScrollBody(
   const placeAtBottom = hooks.useCallback(() => {
     const container = containerRef.current;
     if (!container) return;
+    clearSemanticAnchorScrollRange(container);
+    const active = viewportOwnerRef.current.active;
+    const isFirstOpenPlacement = argsRef.current.isFirstOpenFillActive && active?.kind === 'session-open';
+    const operation = isFirstOpenPlacement
+      ? active
+      : beginViewportOperation(viewportOwnerRef.current, {
+          sessionKey: argsRef.current.sessionKey ?? '',
+          kind: 'bottom',
+          anchor: { identity: 'tail', kind: 'tail', offset: 0 },
+        });
     setIsUserScrolledUp(false);
-    if (container.scrollHeight <= container.clientHeight) return;
-    writeScrollTop(container, container.scrollHeight);
+    if (container.scrollHeight > container.clientHeight
+      && isViewportAuthorizationCurrent(viewportOwnerRef.current, captureViewportAuthorization(operation))) {
+      writeScrollTop(container, container.scrollHeight - container.clientHeight);
+    }
+    if (!isFirstOpenPlacement) {
+      const anchor = captureLatestTranscriptSemanticAnchor(container);
+      settleViewportOperation(viewportOwnerRef.current, operation, anchor
+        ? { identity: anchor.identity, kind: anchor.kind, offset: anchor.offset }
+        : { identity: 'tail', kind: 'bootstrap-unresolved', offset: 0 });
+    }
   }, [writeScrollTop]);
+
+  const beginSessionOpen = hooks.useCallback(() => {
+    const owner = viewportOwnerRef.current.active;
+    if (owner?.kind === 'user-scroll' || owner?.kind === 'jump' || owner?.kind === 'bottom') return;
+    if (owner?.kind === 'session-open') return;
+    beginViewportOperation(viewportOwnerRef.current, {
+      sessionKey: argsRef.current.sessionKey ?? '',
+      kind: 'session-open',
+      anchor: { identity: 'tail', kind: 'tail', offset: 0 },
+    });
+  }, []);
+
+  const finishSessionOpen = hooks.useCallback(() => {
+    const current = viewportOwnerRef.current.active;
+    if (!current || current.kind !== 'session-open') return;
+    restoreRef.current.initialPending = false;
+    const pane = containerRef.current;
+    const anchor = pane ? captureLatestTranscriptSemanticAnchor(pane) : null;
+    settleViewportOperation(viewportOwnerRef.current, current, anchor
+      ? { identity: anchor.identity, kind: anchor.kind, offset: anchor.offset }
+      : { identity: 'tail', kind: 'bootstrap-unresolved', offset: 0 });
+    if (anchor && pane) useJavaScriptAnchorCorrection(pane);
+  }, []);
 
   /**
    * The placement the app defers: armed while following, fired a moment later,
@@ -440,6 +698,30 @@ export function transcriptScrollBody(
     placeAtBottom();
   }, [placeAtBottom]);
 
+  const readSemanticOwnerAnchor = hooks.useCallback(() => {
+    const container = containerRef.current;
+    const anchor = container ? captureTranscriptSemanticAnchor(container) : null;
+    return anchor ? { identity: anchor.identity, kind: anchor.kind, offset: anchor.offset } : null;
+  }, []);
+  const onTrustedInput = hooks.useCallback((kind: 'wheel' | 'touch' | 'key' | 'pointer') => {
+    if (anchorMaintenanceRef.current.frame !== null) {
+      cancelAnimationFrame(anchorMaintenanceRef.current.frame);
+      anchorMaintenanceRef.current.frame = null;
+    }
+    anchorMaintenanceRef.current.operationId = null;
+    const anchor = readSemanticOwnerAnchor();
+    const pane = containerRef.current;
+    if (pane && anchor) useJavaScriptAnchorCorrection(pane);
+    noteViewportInput(viewportOwnerRef.current, kind, anchor);
+  }, [readSemanticOwnerAnchor]);
+  const onUserScrollPosition = hooks.useCallback(() => {
+    updateViewportOperationAnchor(viewportOwnerRef.current, readSemanticOwnerAnchor());
+  }, [readSemanticOwnerAnchor]);
+  const onUserScrollEnd = hooks.useCallback(() => {
+    const active = viewportOwnerRef.current.active;
+    if (!active || active.kind !== 'user-scroll') return;
+    settleViewportOperation(viewportOwnerRef.current, active, readSemanticOwnerAnchor());
+  }, [readSemanticOwnerAnchor]);
   transcriptScrollIntentListenersBody(hooks, {
     containerRef,
     positionRef,
@@ -450,6 +732,9 @@ export function transcriptScrollBody(
     requestOlderPageRef,
     detachedRef,
     setIsUserScrolledUp,
+    onTrustedInput,
+    onUserScrollPosition,
+    onUserScrollEnd,
   });
 
   /**
@@ -467,14 +752,30 @@ export function transcriptScrollBody(
     const container = containerRef.current;
     const pending = restoreRef.current.pending;
     if (pending) {
-      placeRestoreAndHold({
-        pending,
-        container,
-        containerRef,
-        writeScrollTop,
-        lastInputAt: () => gestureRef.current.lastInputAt,
-      });
+      const current = viewportOwnerRef.current.active;
+      if (pending.operationAuthorization && isViewportAuthorizationCurrent(viewportOwnerRef.current, pending.operationAuthorization)) {
+        placeRestoreAndHold({
+          pending,
+          container,
+          containerRef,
+          writeScrollTop,
+          preserveScrollRange: preserveSemanticAnchorScrollRange,
+          inputSequence: () => gestureRef.current.inputSequence,
+          isOperationCurrent: () => Boolean(
+            pending.operationAuthorization
+            && isViewportAuthorizationCurrent(viewportOwnerRef.current, pending.operationAuthorization),
+          ),
+          onSettled: () => {
+            if (!pending.operationAuthorization) return;
+            const anchor = captureTranscriptSemanticAnchor(containerRef.current ?? container);
+            settleViewportAuthorization(viewportOwnerRef.current, pending.operationAuthorization, anchor
+              ? { identity: anchor.identity, kind: anchor.kind, offset: anchor.offset }
+              : null);
+          },
+        });
+      }
       restoreRef.current.pending = null;
+      if (!current || current.kind === 'user-scroll') return;
       // A prepend restore leaves the reader in older history. The follow must
       // not re-seat the bottom underneath it afterwards: an explicit Load
       // Earlier press carries no wheel to have detached already, and the
@@ -487,10 +788,9 @@ export function transcriptScrollBody(
     }
 
     if (becameActive) {
-      writeScrollTop(
-        container,
-        isUserScrolledUp ? positionRef.current.scroll.top : container.scrollHeight,
-      );
+      // Re-entry restores the existing semantic anchor; hidden-tab geometry can
+      // change, so a remembered raw scrollTop is not a durable reading position.
+      maintainSemanticAnchor();
     }
   });
 
@@ -502,6 +802,20 @@ export function transcriptScrollBody(
    */
   const resetViewport = hooks.useCallback(() => {
     releaseJump();
+    if (anchorMaintenanceRef.current.frame !== null) {
+      cancelAnimationFrame(anchorMaintenanceRef.current.frame);
+      anchorMaintenanceRef.current.frame = null;
+    }
+    anchorMaintenanceRef.current.operationId = null;
+    clearSemanticAnchorScrollRange(containerRef.current);
+    restoreNativeAnchorCorrection(containerRef.current);
+    const nextSessionKey = argsRef.current.sessionKey ?? '';
+    restoreRef.current.pending = null;
+    beginViewportOperation(viewportOwnerRef.current, {
+      sessionKey: nextSessionKey,
+      kind: 'session-open',
+      anchor: { identity: 'tail', kind: 'tail', offset: 0 },
+    });
     restoreRef.current.initialPending = true;
     restoreRef.current.pending = null;
     // The offset the previous transcript was placed at is far below anything the
@@ -557,13 +871,17 @@ export function transcriptScrollBody(
       isOwed: () => restoreRef.current.initialPending,
       clear: () => {
         restoreRef.current.initialPending = false;
+        finishSessionOpen();
       },
       shouldYield: () => (
-        detachedRef.current || restoreRef.current.pending !== null || jumpRef.current.active
+        detachedRef.current
+        || restoreRef.current.pending !== null
+        || jumpRef.current.active
+        || viewportOwnerRef.current.active?.kind !== 'session-open'
       ),
       writeScrollTop,
     });
-  }, [transcript.length, isActive, isLoadingSessionMessages, isFirstOpenFillActive, writeScrollTop]);
+  }, [transcript.length, isActive, isLoadingSessionMessages, isFirstOpenFillActive, writeScrollTop, finishSessionOpen]);
 
   // Keeps the position a re-activated tab restores at current. Every render, so
   // the reading survives whatever else moved the pane.
@@ -573,22 +891,6 @@ export function transcriptScrollBody(
     if (!container) return;
     positionRef.current.scroll = { height: container.scrollHeight, top: container.scrollTop };
   });
-
-  /** The deferred pin a growing transcript asks for while the reader is following. */
-  hooks.useEffect(() => {
-    if (!isActive) return;
-    if (!containerRef.current || transcript.length === 0 || isFirstOpenFillActive) return;
-    if (isPageLoadInFlight() || paginationBusy || restoreRef.current.pending) return;
-    if (jumpRef.current.active) return;
-
-    if (!isUserScrolledUp) {
-      setTimeout(() => {
-        if (!detachedRef.current && !argsRef.current.isFirstOpenFillActive) {
-          scrollToBottom();
-        }
-      }, 50);
-    }
-  }, [transcript.length, isActive, isFirstOpenFillActive, paginationBusy, isUserScrolledUp, isPageLoadInFlight, scrollToBottom]);
 
   /**
    * The pane's scroll entry: viewport bookkeeping first, then the session
@@ -646,20 +948,71 @@ export function transcriptScrollBody(
   }, [handleScroll]);
 
   const captureReadingPosition = hooks.useCallback(
-    (container?: HTMLDivElement | null): ScrollRestoreState | null => {
+    (container?: HTMLDivElement | null, operationKind: 'restore' | 'explicit-page' | 'load-all' | null = 'restore'): ScrollRestoreState | null => {
       const node = container ?? containerRef.current;
-      return node ? captureScrollRestoreState(node) : null;
+      if (!node) return null;
+      const semanticAnchor = captureTranscriptSemanticAnchor(node);
+      const anchor = semanticAnchor
+        ? { identity: semanticAnchor.identity, kind: semanticAnchor.kind, offset: semanticAnchor.offset }
+        : null;
+      const current = viewportOwnerRef.current.active;
+      const operation = operationKind === null && current
+        ? current
+        : beginViewportOperation(viewportOwnerRef.current, {
+            sessionKey: argsRef.current.sessionKey ?? '',
+            kind: operationKind ?? 'restore',
+            anchor,
+          });
+      if (operationKind === null && current) updateViewportOperationAnchor(viewportOwnerRef.current, anchor);
+      const active = viewportOwnerRef.current.active ?? operation;
+      return {
+        ...captureScrollRestoreState(node, viewportOwnerRef.current.inputSequence),
+        operationAuthorization: captureViewportAuthorization(active),
+      };
     },
     [],
   );
 
+  const beginOperation = hooks.useCallback((kind: 'prefetch' | 'explicit-page' | 'jump' | 'load-all' | 'bottom', anchor?: TranscriptViewportAnchor | null) => {
+    if (kind === 'jump' || kind === 'bottom') clearSemanticAnchorScrollRange(containerRef.current);
+    const target = anchor ?? readSemanticOwnerAnchor();
+    const operation = beginViewportOperation(viewportOwnerRef.current, {
+      sessionKey: argsRef.current.sessionKey ?? '',
+      kind,
+      anchor: target,
+    });
+    return captureViewportAuthorization(operation);
+  }, [readSemanticOwnerAnchor]);
+  const isOperationDataCurrent = hooks.useCallback((authorization: TranscriptViewportAuthorization) => (
+    isDataAuthorizationCurrent(viewportOwnerRef.current, authorization)
+  ), []);
+  const isOperationViewportCurrent = hooks.useCallback((authorization: TranscriptViewportAuthorization) => (
+    isViewportAuthorizationCurrent(viewportOwnerRef.current, authorization)
+  ), []);
+
   const armRestore = hooks.useCallback((state: ScrollRestoreState | null) => {
-    restoreRef.current.pending = state;
+    if (!state) {
+      restoreRef.current.pending = null;
+      return;
+    }
+    const current = viewportOwnerRef.current.active;
+    if (current && isViewportAuthorizationCurrent(viewportOwnerRef.current, state.operationAuthorization ?? captureViewportAuthorization(current))) {
+      restoreRef.current.pending = state;
+    }
   }, []);
 
   /** Takes the viewport for a jump. A superseding jump abandons the old window first. */
-  const beginJump = hooks.useCallback(() => {
+  const beginJump = hooks.useCallback((anchorId?: string): TranscriptViewportAuthorization => {
+    clearSemanticAnchorScrollRange(containerRef.current);
     jumpRef.current.lock?.release();
+    jumpTargetRef.current = anchorId ?? null;
+    const operation = beginViewportOperation(viewportOwnerRef.current, {
+      sessionKey: argsRef.current.sessionKey ?? '',
+      kind: 'jump',
+      anchor: anchorId ? { identity: anchorId, kind: 'message', offset: 0 } : readSemanticOwnerAnchor(),
+    });
+    const authorization = captureViewportAuthorization(operation);
+    jumpAuthorizationRef.current = authorization;
     jumpRef.current.active = true;
     if (jumpRef.current.timer) {
       clearTimeout(jumpRef.current.timer);
@@ -669,7 +1022,8 @@ export function transcriptScrollBody(
       cancelAnimationFrame(jumpRef.current.frame);
       jumpRef.current.frame = null;
     }
-  }, []);
+    return authorization;
+  }, [readSemanticOwnerAnchor]);
 
   /**
    * Places one transcript row in the viewport on the user's behalf. The target
@@ -682,7 +1036,7 @@ export function transcriptScrollBody(
     const placementDeadline = performance.now() + SEARCH_SCROLL_BUDGET_MS;
     const scrollToRenderedTarget = () => {
       jumpRef.current.frame = null;
-      if (!isStillCurrent()) return releaseJump();
+      if (!isStillCurrent() || !jumpAuthorizationRef.current || !isViewportAuthorizationCurrent(viewportOwnerRef.current, jumpAuthorizationRef.current)) return releaseJump();
       const container = containerRef.current;
       if (!container) return releaseJump();
 
@@ -724,6 +1078,11 @@ export function transcriptScrollBody(
   return {
     containerRef,
     contentRef,
+    beginSessionOpen,
+    finishSessionOpen,
+    beginOperation,
+    isOperationDataCurrent,
+    isOperationViewportCurrent,
     isUserScrolledUp,
     setIsUserScrolledUp,
     isReaderDetached,

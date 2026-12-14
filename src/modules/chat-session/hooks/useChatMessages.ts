@@ -5,7 +5,7 @@
 
 import type { ChatMessage,NormalizedMessage,SubagentActivity } from '@/shared/types';
 import { formatUsageLimitText } from '@/modules/chat-transcript';
-import { isLiveRowId } from '@/modules/chat-transcript';
+import { getIntrinsicMessageKey, isLiveRowId } from '@/modules/chat-transcript';
 
 /**
  * The `ChatMessage.type` of the divider that introduces a turn nobody typed.
@@ -764,6 +764,26 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
       default:
         break;
     }
+
+    const projectedRows = converted.slice(convertedStart);
+    const sourceIdentity = msg.blockKey
+      ?? msg.transcriptAnchorId
+      ?? (isLiveRowId(msg.id) ? msg.id : null)
+      ?? msg.rowid
+      ?? msg.sequence
+      ?? msg.id
+      ?? projectedRows.map((row) => getIntrinsicMessageKey(row)).find(Boolean)
+      ?? `timestamp:${new Date(msg.timestamp).getTime()}`;
+    projectedRows.forEach((row, ordinal) => {
+      const role = row.isTaskNotification
+        ? 'notification'
+        : row.isMonitorEvent
+          ? 'monitor-event'
+          : ordinal > 0 && projectedRows[0]?.isTaskNotification
+            ? 'result'
+            : row.type;
+      row.transcriptViewportId = `${sourceIdentity}:${role}:${ordinal}`;
+    });
 
     projectionCache.set(msg, {
       toolResultSource,

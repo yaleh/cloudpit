@@ -108,7 +108,7 @@ beforeEach(() => {
     if (typeof options.around === 'string') {
       return windowPayload(options.around, options.before ?? 20, options.after ?? 20);
     }
-    return tailPayload(options.limit ?? 20, options.offset ?? 0);
+    return tailPayload(options.limit === null ? HISTORY.length : options.limit ?? 20, options.offset ?? 0);
   });
 });
 
@@ -182,6 +182,121 @@ describe('session store window model (AC-212)', () => {
     assert.deepEqual(renderedIds(view), rangeIds(50, 70));
     assert.equal(view.result.current.getBufferedRealtimeCount('session-1'), 2);
     assert.equal(view.result.current.getSessionSlot('session-1')!.realtimeMessages.length, 2);
+  });
+
+  it('does not commit an around-window response after its data owner is revoked', async () => {
+    const view = await loadTailStore(200, 20);
+    const slot = view.result.current.getSessionSlot('session-1')!;
+    const originalServerMessages = slot.serverMessages;
+    const originalMerged = view.result.current.getMessages('session-1');
+    let releaseResponse!: (response: ReturnType<typeof ok>) => void;
+    sessionMessages.mockImplementationOnce(() => new Promise((resolve) => {
+      releaseResponse = resolve;
+    }));
+    let canCommit = true;
+    const pending = act(async () => {
+      await view.result.current.loadWindowAround('session-1', 'm60', {
+        before: 10,
+        after: 10,
+        canRequest: () => canCommit,
+      });
+    });
+    await vi.waitFor(() => assert.equal(typeof releaseResponse, 'function'));
+    canCommit = false;
+    releaseResponse(windowPayload('m60', 10, 10));
+    await pending;
+
+    assert.equal(slot.serverMessages, originalServerMessages, 'a superseded jump must not replace the held window');
+    assert.equal(view.result.current.getMessages('session-1'), originalMerged);
+    assert.equal(slot.attached, true);
+  });
+
+  it('reads full history for export without replacing the visible session window', async () => {
+    const view = await loadTailStore(200, 20);
+    const slot = view.result.current.getSessionSlot('session-1')!;
+    const originalServerMessages = slot.serverMessages;
+    const originalMerged = view.result.current.getMessages('session-1');
+
+    const exported = { messages: null as NormalizedMessage[] | null };
+    await act(async () => {
+      exported.messages = await view.result.current.readFullTranscript('session-1');
+    });
+
+    assert.ok(exported.messages);
+    assert.deepEqual(exported.messages.map((message) => message.id), rangeIds(0, 199));
+    assert.equal(slot.serverMessages, originalServerMessages, 'export must not replace the pane\'s cached window');
+    assert.equal(view.result.current.getMessages('session-1'), originalMerged);
+  });
+
+  it('does not replace full history after its data owner is revoked', async () => {
+    const view = await loadTailStore(200, 20);
+    const slot = view.result.current.getSessionSlot('session-1')!;
+    const originalServerMessages = slot.serverMessages;
+    const originalMerged = view.result.current.getMessages('session-1');
+    let releaseResponse!: (response: ReturnType<typeof ok>) => void;
+    sessionMessages.mockImplementationOnce(() => new Promise((resolve) => {
+      releaseResponse = resolve;
+    }));
+    let canCommit = true;
+    const pending = act(async () => {
+      await view.result.current.fetchFromServer('session-1', {
+        limit: null,
+        offset: 0,
+        canRequest: () => canCommit,
+      });
+    });
+    await vi.waitFor(() => assert.equal(typeof releaseResponse, 'function'));
+    canCommit = false;
+    releaseResponse(tailPayload(200, 0));
+    await pending;
+
+    assert.equal(slot.serverMessages, originalServerMessages, 'a stale export/history request must not replace current session data');
+    assert.equal(view.result.current.getMessages('session-1'), originalMerged);
+  });
+
+  it('does not commit a latest refresh response after its data owner is revoked', async () => {
+    const view = await loadTailStore(200, 20);
+    const slot = view.result.current.getSessionSlot('session-1')!;
+    const originalServerMessages = slot.serverMessages;
+    const originalMerged = view.result.current.getMessages('session-1');
+    let releaseResponse!: (response: ReturnType<typeof ok>) => void;
+    sessionMessages.mockImplementationOnce(() => new Promise((resolve) => {
+      releaseResponse = resolve;
+    }));
+    let canCommit = true;
+    const pending = act(async () => {
+      await view.result.current.refreshLatestFromServer('session-1', { canRequest: () => canCommit });
+    });
+    await vi.waitFor(() => assert.equal(typeof releaseResponse, 'function'));
+    canCommit = false;
+    releaseResponse(tailPayload(20, 0));
+    await pending;
+
+    assert.equal(slot.serverMessages, originalServerMessages, 'a refresh must not commit after the owner changes');
+    assert.equal(view.result.current.getMessages('session-1'), originalMerged);
+  });
+
+  it('does not commit a latest-page response after its data owner is revoked', async () => {
+    const view = await loadTailStore(200, 20);
+    const slot = view.result.current.getSessionSlot('session-1')!;
+    const originalServerMessages = slot.serverMessages;
+    const originalMerged = view.result.current.getMessages('session-1');
+    let releaseResponse!: (response: ReturnType<typeof ok>) => void;
+    sessionMessages.mockImplementationOnce(() => new Promise((resolve) => {
+      releaseResponse = resolve;
+    }));
+    let canCommit = true;
+    const pending = act(async () => {
+      await view.result.current.jumpToLatest('session-1', { canRequest: () => canCommit });
+    });
+    await vi.waitFor(() => assert.equal(typeof releaseResponse, 'function'));
+    canCommit = false;
+    releaseResponse(tailPayload(20, 0));
+    await pending;
+
+    assert.equal(slot.serverMessages, originalServerMessages, 'a newer viewport owner must reject the stale tail');
+    assert.equal(view.result.current.getMessages('session-1'), originalMerged);
+    assert.equal(slot.attached, true);
   });
 
   it('(c) re-attaches when the window reaches the tail and shows the buffer once, in order', async () => {

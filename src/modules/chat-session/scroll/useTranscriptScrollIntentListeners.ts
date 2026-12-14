@@ -40,7 +40,9 @@ export type TranscriptScrollGestureState = {
   echoes: number;
   followFrame: number | null;
   requestedOlderPage: boolean;
-  /** When the last real input was seen; a restore armed before it yields. */
+  /** Monotone real-input sequence; captured restores yield after any later input. */
+  inputSequence: number;
+  /** Timestamp for diagnostics and existing short-lived placement guards. */
   lastInputAt: number;
 };
 
@@ -58,6 +60,11 @@ export type TranscriptScrollIntentListenerArgs = {
   /** `isUserScrolledUp` for timers and layout effects that run before the state mirror. */
   detachedRef: MutableRef<boolean>;
   setIsUserScrolledUp: (next: boolean) => void;
+  /** Synchronous viewport-owner takeover at the trusted-input capture point. */
+  onTrustedInput: (kind: 'wheel' | 'touch' | 'key' | 'pointer') => void;
+  /** Refresh the stable semantic anchor after the browser applies a user scroll. */
+  onUserScrollPosition: () => void;
+  onUserScrollEnd: () => void;
 };
 
 /**
@@ -79,6 +86,9 @@ export function transcriptScrollIntentListenersBody(
     requestOlderPageRef,
     detachedRef,
     setIsUserScrolledUp,
+    onTrustedInput,
+    onUserScrollPosition,
+    onUserScrollEnd,
   } = args;
 
   /** Opens — and keeps open — the window in which the pane's scrolls count as the user's. */
@@ -89,8 +99,9 @@ export function transcriptScrollIntentListenersBody(
     gesture.timer = setTimeout(() => {
       gesture.timer = null;
       gesture.active = false;
-      // The gesture is over; the next one may ask for another page.
+      // The gesture is over; freeze the final post-default-action semantic anchor.
       gesture.requestedOlderPage = false;
+      onUserScrollEnd();
     }, USER_SCROLL_GESTURE_QUIET_MS);
   }, [gestureRef]);
 
@@ -135,6 +146,7 @@ export function transcriptScrollIntentListenersBody(
       // window until the viewport really stops.
       if (!gesture.active) return;
       noteUserScrollInput();
+      onUserScrollPosition();
       const direction = resolveTranscriptScrollDirection({
         source: 'scroll',
         previousTop,
@@ -166,10 +178,12 @@ export function transcriptScrollIntentListenersBody(
      * hold the viewport still, and waiting for the next frame would let the
      * correction pull the pane back on top of the move.
      */
-    const noteInput = () => {
+    const noteInput = (kind: 'wheel' | 'touch' | 'key' | 'pointer') => {
       gestureRef.current.echoes = 0;
+      onTrustedInput(kind);
       // Stamped so a claim armed before this input (an older-page anchor restore
       // that is still holding its row) can tell the reader has taken over.
+      gestureRef.current.inputSequence += 1;
       gestureRef.current.lastInputAt = performance.now();
       jumpRef.current.lock?.release();
       noteUserScrollInput();
@@ -196,7 +210,7 @@ export function transcriptScrollIntentListenersBody(
       void requestOlderPageRef.current();
     };
     const onWheel = (event: WheelEvent) => {
-      noteInput();
+      noteInput('wheel');
       if (!isOverPane(event)) return;
       // A wheel up is the user reaching for older messages. On a first screen
       // with nothing to scroll the pane raises no scroll at all, so the wheel is
@@ -226,12 +240,12 @@ export function transcriptScrollIntentListenersBody(
     };
     const onTouchStart = (event: Event) => {
       if (!isOverPane(event)) return;
-      noteInput();
+      noteInput('touch');
       touchStartRef.current = readTouchY(event);
     };
     const onTouchMove = (event: Event) => {
       if (!isOverPane(event)) return;
-      noteInput();
+      noteInput('touch');
       const y = readTouchY(event);
       const startY = touchStartRef.current;
       if (y === null || startY === null) return;
@@ -250,7 +264,7 @@ export function transcriptScrollIntentListenersBody(
     // button opens a window in which the browser's own scrolling (a row above
     // the viewport collapsing mid-stream) would be read as the user's.
     const onPointerDown = (event: Event) => {
-      if (isOverPane(event)) noteInput();
+      if (isOverPane(event)) noteInput('pointer');
     };
     /**
      * Records intent from a scroll key, taking the *up* half at the key. A key
@@ -262,7 +276,7 @@ export function transcriptScrollIntentListenersBody(
      */
     const onKeyDown = (event: KeyboardEvent) => {
       if (!TRANSCRIPT_SCROLL_KEYS.includes(event.key)) return;
-      noteInput();
+      noteInput('key');
       const direction = resolveTranscriptScrollDirection({ source: 'key', key: event.key });
       // `isOverPane` is true for the pane itself as well as its descendants,
       // which is what a focused scroller reports as the key's target.

@@ -17,6 +17,8 @@
  *   loadOlderPage -> dispatchOlderPage('control')
  */
 import { OLDER_MESSAGES_PAGE_SIZE, planOlderPagePrefetch } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
+import type { ScrollRestoreState } from '@/modules/chat-session/scroll/transcriptScrollGeometry';
+import type { TranscriptViewportAnchor, TranscriptViewportAuthorization } from '@/modules/chat-session/scroll/transcriptViewportOperationOwner';
 import { INITIAL_DRAWN_MESSAGES } from '@/modules/chat-session/hooks/chatSessionWindowController';
 import { SHORT_WINDOW_FILL_MAX_PAGES, startShortWindowFill } from '@/modules/chat-session/hooks/chatSessionShortWindowFill';
 import { ATTACHED_LATEST_FILL_MAX_PAGES, createAttachedLatestFill } from '@/modules/chat-session/hooks/chatSessionAttachedLatestFill';
@@ -41,6 +43,9 @@ export type ChatSessionScrollArgs = {
   topLoadLockRef: MutableRef<number | null>;
   messagesOffsetRef: MutableRef<number>;
   scrollContainerRef: MutableRef<HTMLDivElement | null>;
+  captureReadingPosition: (container?: HTMLDivElement | null, operationKind?: 'restore' | 'explicit-page' | 'load-all' | null) => ScrollRestoreState | null;
+  beginOperation: (kind: 'prefetch' | 'explicit-page' | 'jump' | 'load-all' | 'bottom', anchor?: TranscriptViewportAnchor | null) => TranscriptViewportAuthorization;
+  isOperationDataCurrent: (authorization: TranscriptViewportAuthorization) => boolean;
   sessionScrollHandlerRef: MutableRef<(
     container: HTMLDivElement,
     gestureRequestedOlderPage?: boolean,
@@ -50,7 +55,7 @@ export type ChatSessionScrollArgs = {
   setHasMoreMessages: (value: boolean) => void;
   setTotalMessages: (value: number) => void;
   setDrawnMessageCount: (action: number | ((previous: number) => number)) => void;
-  loadOlderMessages: (container: HTMLDivElement) => Promise<boolean>;
+  loadOlderMessages: (container: HTMLDivElement, source?: 'proximity' | 'intent' | 'control') => Promise<boolean>;
 };
 
 export type ChatSessionScroll = {
@@ -75,6 +80,9 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
     topLoadLockRef,
     messagesOffsetRef,
     scrollContainerRef,
+    captureReadingPosition,
+    beginOperation,
+    isOperationDataCurrent,
     sessionScrollHandlerRef,
     requestOlderPageRef,
     setHasMoreMessages,
@@ -86,10 +94,17 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
   /** The one newer-page read both entries share; its in-flight guard is the page guard. */
   const readNewerPage = hooks.useCallback(async (sessionId: string): Promise<boolean> => {
     if (isLoadingNewerRef.current) return false;
+    const viewportAuthorization = captureReadingPosition(null, null)?.operationAuthorization
+      ?? beginOperation('prefetch', null);
 
     isLoadingNewerRef.current = true;
     try {
-      await sessionStore.loadAfter(sessionId, { limit: OLDER_MESSAGES_PAGE_SIZE });
+      await sessionStore.loadAfter(sessionId, {
+        limit: OLDER_MESSAGES_PAGE_SIZE,
+        canRequest: () => activeSessionIdRef.current === sessionId
+          && isOperationDataCurrent(viewportAuthorization),
+      });
+      if (!isOperationDataCurrent(viewportAuthorization)) return false;
       const after = sessionStore.getSessionSlot(sessionId);
       if (after) {
         setHasMoreMessages(after.hasMore);
@@ -103,7 +118,7 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
     } finally {
       isLoadingNewerRef.current = false;
     }
-  }, [sessionStore]);
+  }, [activeSessionIdRef, beginOperation, captureReadingPosition, isOperationDataCurrent, sessionStore]);
 
   /**
    * Extends the held window toward its tail while the reader is detached and
@@ -189,7 +204,7 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
     // so reading it afterwards could record the restored position as the armed
     // one and hold the next arrival forever.
     const requestedAt = container.scrollTop;
-    const didLoad = await loadOlderMessages(container);
+    const didLoad = await loadOlderMessages(container, source);
     if (didLoad) topLoadLockRef.current = requestedAt;
     return didLoad;
   }, [isActive, isJumpActive, isLoadingMoreMessages, loadOlderMessages]);

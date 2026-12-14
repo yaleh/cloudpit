@@ -48,8 +48,12 @@ type LazyMessageRowProps = {
   lazyRows: LazyRowObserver | null;
   /** Mirrors the row's `data-message-timestamp`, present even while unmounted. */
   timestamp: ChatMessage['timestamp'] | undefined;
-  /** The row's transcript anchor id, published on the persistent wrapper for jumps. */
+  /** The server-addressable row id used by explicit jumps. */
   anchorId?: string | null;
+  /** Unique projected-row viewport identity, distinct from the server jump id. */
+  viewportId?: string | null;
+  /** Semantic member IDs represented by a collapsed work-segment header. */
+  anchorMembers?: readonly string[];
   /** Tail rows render on first commit; older rows start as placeholders. */
   initiallyNearViewport: boolean;
   /** Running average px per message (0 when nothing is measurable yet). */
@@ -63,6 +67,8 @@ export default function LazyMessageRow({
   lazyRows,
   timestamp,
   anchorId,
+  viewportId,
+  anchorMembers,
   initiallyNearViewport,
   estimatedHeightPerMessage = 0,
   messageCount = 1,
@@ -225,6 +231,8 @@ export default function LazyMessageRow({
       ref={elementRef}
       data-message-timestamp={timestamp || undefined}
       data-message-anchor-id={anchorId || undefined}
+      data-transcript-viewport-id={viewportId || undefined}
+      data-transcript-anchor-members={anchorMembers && anchorMembers.length > 0 ? JSON.stringify(anchorMembers) : undefined}
       data-row-measured={measurementIsTrusted ? 'true' : undefined}
       data-row-layout-state={layoutState}
       style={isMounted

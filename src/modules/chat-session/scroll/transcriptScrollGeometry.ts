@@ -1,3 +1,7 @@
+import { captureTranscriptSemanticAnchor } from '@/modules/chat-session/scroll/transcriptSemanticAnchor';
+import type { TranscriptSemanticAnchor } from '@/modules/chat-session/scroll/transcriptSemanticAnchor';
+import type { TranscriptViewportAuthorization } from '@/modules/chat-session/scroll/transcriptViewportOperationOwner';
+
 /**
  * The transcript viewport's constants and its one pure DOM read.
  *
@@ -54,27 +58,17 @@ export const SCROLL_INTENT_KEYS: readonly string[] = [
  */
 export const SCROLL_UP_INTENT_KEYS: readonly string[] = ['ArrowUp', 'PageUp', 'Home'];
 
-/** The reading position an older-page fetch was armed at, re-applied when it lands. */
+/** The semantic reading anchor an older-page operation must preserve. */
 export type ScrollRestoreState = {
-  height: number;
-  top: number;
-  anchor: HTMLElement | null;
-  anchorOffset: number | null;
+  semanticAnchor: TranscriptSemanticAnchor | null;
+  capturedInputSequence: number;
+  operationAuthorization?: TranscriptViewportAuthorization;
 };
 
-/** Captures the pane's offset and the row at its top edge, for an anchor restore. */
-export function captureScrollRestoreState(container: HTMLDivElement): ScrollRestoreState {
-  const containerBounds = container.getBoundingClientRect();
-  const anchor = Array.from(container.querySelectorAll<HTMLElement>('.chat-message'))
-    .find((element) => element.getBoundingClientRect().bottom >= containerBounds.top)
-    ?? null;
-
+/** Captures the first permanent semantic row wrapper at the pane's visible top. */
+export function captureScrollRestoreState(container: HTMLDivElement, inputSequence = 0): ScrollRestoreState {
   return {
-    height: container.scrollHeight,
-    top: container.scrollTop,
-    anchor,
-    anchorOffset: anchor
-      ? anchor.getBoundingClientRect().top - containerBounds.top
-      : null,
+    semanticAnchor: captureTranscriptSemanticAnchor(container),
+    capturedInputSequence: inputSequence,
   };
 }

@@ -716,6 +716,8 @@ function ChatMessagesPane({
                     lazyRows={lazyRows}
                     timestamp={anchorTimestamp}
                     anchorId={item.messages[0] ? messageAnchorId(item.messages[0]) : null}
+                    anchorMembers={item.messages.map((message) => message.transcriptViewportId).filter((id): id is string => Boolean(id))}
+                    viewportId={item.messages[0]?.transcriptViewportId}
                     initiallyNearViewport={initiallyNearViewport}
                     estimatedHeightPerMessage={pxPerMessage}
                     // A collapsed segment draws one compact header, so its
@@ -767,6 +769,7 @@ function ChatMessagesPane({
                     key={getMessageKey(item)}
                     lazyRows={lazyRows}
                     timestamp={item.timestamp}
+                    viewportId={item.transcriptViewportId}
                     initiallyNearViewport={initiallyNearViewport}
                   >
                     <PendingResidentMessage
@@ -783,6 +786,7 @@ function ChatMessagesPane({
                   lazyRows={lazyRows}
                   timestamp={item.timestamp}
                   anchorId={messageAnchorId(item)}
+                  viewportId={item.transcriptViewportId}
                   initiallyNearViewport={initiallyNearViewport}
                   estimatedHeightPerMessage={pxPerMessage}
                 >

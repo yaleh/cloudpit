@@ -8,6 +8,7 @@ import { SESSION_MESSAGES_PAGE_SIZE } from '@/modules/chat-session/utils/session
 import { createMessageHistoryRefreshCoordinator } from '@/modules/chat-session/utils/session/delivery/messageHistoryRefreshCoordinator';
 import { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/freshness/tokenUsageFreshness';
 import { INITIAL_DRAWN_MESSAGES } from '@/modules/chat-session/hooks/chatSessionWindowController';
+import type { TranscriptViewportAuthorization } from '@/modules/chat-session/scroll/transcriptViewportOperationOwner';
 import type { SessionStore } from '@/modules/chat-session/hooks/useSessionStore';
 import type { MutableRef, ReactFreeHooks } from '@/shared/hooks/hookRuntime';
 import type { ChatReplayCursorMap, Project, ProjectSession, SessionActivityMap } from '@/shared/types';
@@ -26,6 +27,8 @@ export type ChatSessionLifecycleArgs = {
   statusCheckSentAtRef: MutableRef<Map<string, number>>;
   lastSeqRef: MutableRef<ChatReplayCursorMap>;
   sessionStore: SessionStore;
+  captureDataAuthorization: () => TranscriptViewportAuthorization | undefined;
+  isDataAuthorizationCurrent: (authorization: TranscriptViewportAuthorization) => boolean;
   isJumpActive: () => boolean;
   processingSessionsRef: MutableRef<SessionActivityMap | undefined>;
   isActiveRef: MutableRef<boolean>;
@@ -70,6 +73,8 @@ export function createChatSessionLifecycle(args: ChatSessionLifecycleArgs): Chat
     statusCheckSentAtRef,
     lastSeqRef,
     sessionStore,
+    captureDataAuthorization,
+    isDataAuthorizationCurrent,
     isJumpActive,
     processingSessionsRef,
     isActiveRef,
@@ -94,13 +99,16 @@ export function createChatSessionLifecycle(args: ChatSessionLifecycleArgs): Chat
 
   const latestRefreshExecutorRef = hooks.useRef<(sessionId: string) => Promise<boolean | void>>(async () => true);
   latestRefreshExecutorRef.current = async (sessionId: string) => {
+    const authorization = captureDataAuthorization();
     const result = await sessionStore.refreshLatestFromServer(sessionId, {
       limit: SESSION_MESSAGES_PAGE_SIZE,
       canRequest: () => (
         isActiveRef.current
         && activeSessionIdRef.current === sessionId
+        && (!authorization || isDataAuthorizationCurrent(authorization))
       ),
     });
+    if (authorization && !isDataAuthorizationCurrent(authorization)) return false;
     const slot = result.slot;
     if (slot && activeSessionIdRef.current === sessionId) {
       setHasMoreMessages(slot.hasMore);
@@ -203,14 +211,20 @@ export function createChatSessionLifecycle(args: ChatSessionLifecycleArgs): Chat
 
     setIsLoadingSessionMessages(true);
     inFlightFirstPageKeyRef.current = sessionKey;
+    const authorization = captureDataAuthorization();
     sessionStore.fetchFromServer(selectedSessionId, {
       limit: SESSION_MESSAGES_PAGE_SIZE,
       offset: 0,
       canRequest: () => (
         isActiveRef.current
         && activeSessionIdRef.current === selectedSessionId
+        && (!authorization || isDataAuthorizationCurrent(authorization))
       ),
     }).then(slot => {
+      if (authorization && !isDataAuthorizationCurrent(authorization)) {
+        setIsLoadingSessionMessages(false);
+        return;
+      }
       if (slot) {
         setHasMoreMessages(slot.hasMore);
         setTotalMessages(slot.total);
