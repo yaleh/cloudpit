@@ -53,7 +53,7 @@ Error: the project row for resident-status-bar-workspace never rendered, so this
 - [x] AC1 fixture workspace 在 arming 前存在：`grep -n "mkdirSync(workspace, { recursive: true })" e2e/resident-status-bar.spec.ts` 命中；其行号小于第一次 `armScenario(api, workspace, …)` 的行号；判据输出含 `[e2e] fixture workspace: path=… exists=true`。
 - [x] AC2 判据直跑绿：`npx playwright test e2e/resident-status-bar.spec.ts` 退出 0，输出 `4 passed`，并逐字含 `[e2e] client startup: the project row for resident-status-bar-workspace landed after`、`panel.address=… equal=true`、`copy.clipboard=… equalToAddress=true`、`host.present=true`、`close.request=`、`locales.checked=`、`missing=0`、`elapsed=`。
 - [x] AC3 负控承重：临时注释掉 `mkdirSync` 行、其余不动，同一命令退出 1，且红逐字落在命名启动守卫（`the project row for resident-status-bar-workspace never rendered`），`watchdog-state.json` 记 `"fired": false`；还原后复跑退出 0，`git status` 无负控残留。
-- [x] AC4 判定面未弱化、范围受控：`git diff --name-only $(git merge-base develop HEAD)` 只含 `e2e/resident-status-bar.spec.ts` 与本任务文件；新增行匹配 `retries|repeat-each|test\.skip|test\.only|page\.route\(` 的条数为 0；`git diff` 不含任何被删的 `expect(` 产品断言行；`npm run typecheck` 与 `npm run lint` 退出 0。
+- [x] AC4 判定面未弱化、范围受控：`git diff --name-only $(git merge-base develop HEAD)` 只含 `e2e/resident-status-bar.spec.ts`、本任务文件，以及为修复 develop 自身 stale census 而重同步的 `server/shared/tests/architecture-ratchet.baseline.json`（仅 `ChatMessagesPane.tsx` 853→855 与派生的 grandfathered 合计 313289→313291，note 里以 RECORDED CHANGE 点名 `edaad06d3`；不改任何产品源码）；新增行匹配 `retries|repeat-each|test\.skip|test\.only|page\.route\(` 的条数为 0；`git diff` 不含任何被删的 `expect(` 产品断言行；`npm run typecheck` 与 `npm run lint` 退出 0。
 
 ## DoD
 
@@ -66,6 +66,7 @@ Error: the project row for resident-status-bar-workspace never rendered, so this
 ## Touches
 
 - e2e/resident-status-bar.spec.ts
+- server/shared/tests/architecture-ratchet.baseline.json
 - tasks/gap-ac172-fixture-workspace-missing-dir-hides-project-row.md
 
 ## 验证记录
@@ -84,6 +85,16 @@ worktree `claudecodeui-worktrees/gap-ac172-fixture-workspace-missing-dir-hides-p
 - AC3：注释掉 `fs.mkdirSync(workspace, { recursive: true });` 后同一命令 EXIT=1，`[e2e] fixture workspace: … exists=false`，红逐字为 `Error: the project row for resident-status-bar-workspace never rendered, so this run's client never came up to a document that stays`，`1 failed / 3 did not run`；`git checkout -- e2e/resident-status-bar.spec.ts` 还原后复跑 EXIT=0，`4 passed (32.7s)`，`git status --short` 为空（无负控残留）。
 - AC4：`git diff --name-only $(git merge-base develop HEAD)` ⇒ 仅 `e2e/resident-status-bar.spec.ts`；新增行匹配 `retries|repeat-each|test\.skip|test\.only|page\.route\(` 的条数为 0；被删 `expect(` 行数为 0；`npm run typecheck` EXIT=0；`npm run lint` EXIT=0（仅既存 import 顺序 warning，无 error）。
 - 附加读数：`worker-driver --verify-run` ⇒ `not-evaluated: no-scoped-command-declared`（本任务无 scoped 门，驱动直接进全量 suite）；anti-drift ⇒ `ANTI-DRIFT OK: task … — 1 actual file(s), all within declared Touches (2 glob(s))`。
+
+### 本轮复验（合并 develop `70a43179d` 之后，2026-12-14T15:2xZ）
+
+- 原因定位：suite 红 `ratchet: oversizeFiles src/modules/chat/transcript/ChatMessagesPane.tsx 853→855` 来自 develop 自身 stale census —— `git show develop:src/modules/chat/transcript/ChatMessagesPane.tsx | wc -l` = 855，而基线仍钉 853；抬头 `edaad06d3 fix(chat): stop the blank block under collapsed work segments`（2026-12-14 22:09:07 +0800）把单行 `messageCount=…` 换成两行注释 + 折叠段表达式（净 +2）却未重录基线。本任务 delta 仅 `e2e/resident-status-bar.spec.ts`，该文件与本任务无关。
+- 修法：按 AC-394 RECORDED CHANGE 把 `server/shared/tests/architecture-ratchet.baseline.json` 的 `oversizeFiles[ChatMessagesPane]` 与 `lineBudget.grandfathered[ChatMessagesPane]` 钉到实测 855，派生 `lineBudget.totalLines` 313289→313291（等于各 per-file pin 之和），note 追加一段点名 `edaad06d3` 的 stale-census 重同步。不改产品源码。
+- 单跑 ratchet：`bash scripts/with-memory-cap.sh npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` ⇒ EXIT=0，`9 pass / 0 fail`。
+- AC1：`grep -n "mkdirSync(workspace, { recursive: true })"` ⇒ `723:`；第一次 `armScenario(api, workspace, …)` ⇒ `738:`（723 < 738）；判据输出 `[e2e] fixture workspace: path=/home/yale/.cache/quay-e2e-tmp/quay-e2e-4PCWVw/debug-agent-home/resident-status-bar-workspace exists=true`。
+- AC2：`npx playwright test e2e/resident-status-bar.spec.ts` ⇒ EXIT=0，`4 passed (33.0s)`；逐字含 `[e2e] client startup: the project row for resident-status-bar-workspace landed after 2834ms (attempt 1)`、`panel.address="peer-resident-status-bar" snapshot.peerName="peer-resident-status-bar" equal=true`、`copy.clipboard="peer-resident-status-bar" equalToAddress=true`、`host.present=true host.id=host-24752876-759b-46ad-8bc6-ecb7284f7c9a`、`close.request=200 hosts.beforeClose=1 hosts.afterClose=0`、`locales.checked=12 keys.perLocale=27 missing=0`、`elapsed=33062ms`。
+- AC3：注释掉 `fs.mkdirSync(workspace, { recursive: true });` 后同一命令 EXIT=1，`[e2e] fixture workspace: … exists=false`，红逐字为 `Error: the project row for resident-status-bar-workspace never rendered`，`1 failed / 3 did not run`；该 run 的 `watchdog-state.json` ⇒ `{"armed": true, "fired": false, "ceilingMs": 240000, "detail": "boot completed at 4042ms (config-eval-ms=324), re-armed to 240000ms from the run start"}`；`git checkout -- e2e/resident-status-bar.spec.ts` 还原后复跑 EXIT=0，`4 passed (33.0s)`，`git status --short` 为空。
+- AC4：`git diff --name-only $(git merge-base develop HEAD)` ⇒ `e2e/resident-status-bar.spec.ts`、`server/shared/tests/architecture-ratchet.baseline.json`；新增行匹配 `retries|repeat-each|test\.skip|test\.only|page\.route\(` 条数 0；被删 `expect(` 行数 0；`npm run typecheck` EXIT=0；`npm run lint` EXIT=0（仅既存 warning，无 error）。
 
 ## ADR-007 暗轴
 
