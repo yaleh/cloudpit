@@ -93,12 +93,13 @@ function phaseLines(stderr: string): Array<{ runId: string; event: string; tsMs:
 }
 
 // Every stdout line a COMPLETE (non-dry-run) invocation may print: the anchored `__PERFILE__` /
-// `__PERFILE_KIND__` contract rows, the `not ok -` attribution line, the four summary counters,
-// and blank separators. quay's per-file parser matches `__PERFILE__` with an ANCHORED regex and
-// silently drops a row whose shape it does not recognise, so this is the pin that keeps the
-// diagnostic events on stderr.
+// `__PERFILE_KIND__` / `__PERFILE_FAILURE__` contract rows, the `not ok -` attribution line, the four
+// summary counters, and blank separators. quay's per-file parser matches `__PERFILE__` with an
+// ANCHORED regex and silently drops a row whose shape it does not recognise, so this is the pin
+// that keeps the diagnostic events on stderr.
 const PER_FILE_OK_RE = /^__PERFILE__ duration_ms=[0-9.]+ \S.* passed=(?:true|false)(?: end_ms=[0-9]+)?(?: cpu_ms=[0-9.]+)?(?: mem_peak_kb=[0-9.]+)?$/;
 const PER_FILE_KIND_RE = /^__PERFILE_KIND__ file=\S+ kind=(?:infra|assert|unclassified)$/;
+const PER_FILE_FAILURE_RE = /^__PERFILE_FAILURE__ \S+ failure=.+$/;
 const NOT_OK_RE = /^not ok - \S.*$/;
 const COUNTER_RE = /^# (?:tests|pass|fail|cancelled) [0-9]+$/;
 // Pre-existing non-per-file stdout records a red/aborted run prints beside the report.
@@ -111,7 +112,7 @@ function assertCompleteRunStdoutContract(stdout: string, label: string): number 
     if (PER_FILE_OK_RE.test(line)) {
       rows.push(line);
     } else if (
-      PER_FILE_KIND_RE.test(line) || NOT_OK_RE.test(line) || COUNTER_RE.test(line) ||
+      PER_FILE_KIND_RE.test(line) || PER_FILE_FAILURE_RE.test(line) || NOT_OK_RE.test(line) || COUNTER_RE.test(line) ||
       KEPT_LOGS_RE.test(line) || WATCHDOG_TRACE_RE.test(line) || line === ''
     ) {
       continue;
