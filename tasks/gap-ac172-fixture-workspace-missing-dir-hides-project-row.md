@@ -50,10 +50,10 @@ Error: the project row for resident-status-bar-workspace never rendered, so this
 
 ## AC
 
-- [ ] AC1 fixture workspace 在 arming 前存在：`grep -n "mkdirSync(workspace, { recursive: true })" e2e/resident-status-bar.spec.ts` 命中；其行号小于第一次 `armScenario(api, workspace, …)` 的行号；判据输出含 `[e2e] fixture workspace: path=… exists=true`。
-- [ ] AC2 判据直跑绿：`npx playwright test e2e/resident-status-bar.spec.ts` 退出 0，输出 `4 passed`，并逐字含 `[e2e] client startup: the project row for resident-status-bar-workspace landed after`、`panel.address=… equal=true`、`copy.clipboard=… equalToAddress=true`、`host.present=true`、`close.request=`、`locales.checked=`、`missing=0`、`elapsed=`。
-- [ ] AC3 负控承重：临时注释掉 `mkdirSync` 行、其余不动，同一命令退出 1，且红逐字落在命名启动守卫（`the project row for resident-status-bar-workspace never rendered`），`watchdog-state.json` 记 `"fired": false`；还原后复跑退出 0，`git status` 无负控残留。
-- [ ] AC4 判定面未弱化、范围受控：`git diff --name-only $(git merge-base develop HEAD)` 只含 `e2e/resident-status-bar.spec.ts` 与本任务文件；新增行匹配 `retries|repeat-each|test\.skip|test\.only|page\.route\(` 的条数为 0；`git diff` 不含任何被删的 `expect(` 产品断言行；`npm run typecheck` 与 `npm run lint` 退出 0。
+- [x] AC1 fixture workspace 在 arming 前存在：`grep -n "mkdirSync(workspace, { recursive: true })" e2e/resident-status-bar.spec.ts` 命中；其行号小于第一次 `armScenario(api, workspace, …)` 的行号；判据输出含 `[e2e] fixture workspace: path=… exists=true`。
+- [x] AC2 判据直跑绿：`npx playwright test e2e/resident-status-bar.spec.ts` 退出 0，输出 `4 passed`，并逐字含 `[e2e] client startup: the project row for resident-status-bar-workspace landed after`、`panel.address=… equal=true`、`copy.clipboard=… equalToAddress=true`、`host.present=true`、`close.request=`、`locales.checked=`、`missing=0`、`elapsed=`。
+- [x] AC3 负控承重：临时注释掉 `mkdirSync` 行、其余不动，同一命令退出 1，且红逐字落在命名启动守卫（`the project row for resident-status-bar-workspace never rendered`），`watchdog-state.json` 记 `"fired": false`；还原后复跑退出 0，`git status` 无负控残留。
+- [x] AC4 判定面未弱化、范围受控：`git diff --name-only $(git merge-base develop HEAD)` 只含 `e2e/resident-status-bar.spec.ts` 与本任务文件；新增行匹配 `retries|repeat-each|test\.skip|test\.only|page\.route\(` 的条数为 0；`git diff` 不含任何被删的 `expect(` 产品断言行；`npm run typecheck` 与 `npm run lint` 退出 0。
 
 ## DoD
 
@@ -67,3 +67,16 @@ Error: the project row for resident-status-bar-workspace never rendered, so this
 
 - e2e/resident-status-bar.spec.ts
 - tasks/gap-ac172-fixture-workspace-missing-dir-hides-project-row.md
+
+## 验证记录
+
+worktree `claudecodeui-worktrees/gap-ac172-fixture-workspace-missing-dir-hides-project-row`，branch `task/gap-ac172-fixture-workspace-missing-dir-hides-project-row`，实现提交 `4bcd75442`。
+
+- AC1：`grep -n "mkdirSync(workspace, { recursive: true })" e2e/resident-status-bar.spec.ts` ⇒ `723:    fs.mkdirSync(workspace, { recursive: true });`；第一次 `armScenario(api, workspace, …)` 在 `738:`（第二次 `739:`）⇒ 723 < 738。判据输出含 `[e2e] fixture workspace: path=/home/yale/.cache/quay-e2e-tmp/quay-e2e-6xYWxq/debug-agent-home/resident-status-bar-workspace exists=true`。
+- AC2：`npx playwright test e2e/resident-status-bar.spec.ts` ⇒ EXIT=0，`4 passed (33.4s)`（wall 35.1s）；逐字含 `[e2e] client startup: the project row for resident-status-bar-workspace landed after`、`panel.address=` 与 `equal=true`、`copy.clipboard=` 与 `equalToAddress=true`、`host.present=true`、`close.request=`、`locales.checked=12 keys.perLocale=27 missing=0`、`elapsed=33936ms`。
+- AC3：临时注释掉 `fs.mkdirSync(workspace, { recursive: true });` 后同一命令 EXIT=1，`1 failed / 3 did not run`，红逐字为 `Error: the project row for resident-status-bar-workspace never rendered, so this run's client never came up to a document that stays`；该 run 的 `watchdog-state.json` ⇒ `{"armed": true, "fired": false, "ceilingMs": 240000, "detail": "boot completed at 4322ms (config-eval-ms=489), re-armed to 240000ms from the run start"}`。还原（`git checkout --`）后复跑 EXIT=0，`4 passed (32.8s)`，`git status --short` 为空。
+- AC4：`git diff --name-only $(git merge-base develop HEAD)` ⇒ 仅 `e2e/resident-status-bar.spec.ts`；新增 11 行中匹配 `retries|repeat-each|test\.skip|test\.only|page\.route\(` 的条数为 0；`git diff` 无被删的 `expect(` 行（`NO_DELETED_EXPECT`）；`npm run typecheck` EXIT=0；`npm run lint` EXIT=0（仅既存 import 顺序 warning，无 error）。
+
+## ADR-007 暗轴
+
+该轴仍暗,理由:本任务只补 e2e fixture 的启动前置目录，不新增生产代码路径，架构 L_D/L_G 轴无读数。
