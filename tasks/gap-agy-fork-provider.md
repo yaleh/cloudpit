@@ -1,7 +1,7 @@
 ---
 id: gap-agy-fork-provider
 title: AgyForkProvider 与 anchor collector 接线新 app session（capability 保持 false）
-status: ready
+status: done
 labels:
   - gap
   - feature
