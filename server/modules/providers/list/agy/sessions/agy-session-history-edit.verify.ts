@@ -9,8 +9,10 @@ import {
   fail,
   isBuffer,
   readChunks,
+  sha256,
   splitRows,
   stepIndex,
+  type AnyRecord,
   type Paths,
   type RewriteCut,
   type RewriteRetention,
@@ -23,7 +25,12 @@ import { verifySearchIndex } from '@/modules/providers/list/agy/sessions/agy-ses
  * integrity, the summary row and FTS. `recover()` runs the same check for an already-committed
  * journal so "complete-after" is a verified state, not a flag.
  */
-export type VerifyOptions = { cut?: RewriteCut; retention?: RewriteRetention; cutStepIndex?: number; maxStep?: number; lastUserStepIndex?: number; tailTexts?: string[]; prefixTexts?: string[] };
+export type VerifyOptions = {
+  cut?: RewriteCut; retention?: RewriteRetention; cutStepIndex?: number; maxStep?: number;
+  lastUserStepIndex?: number; tailTexts?: string[]; prefixTexts?: string[];
+  /** The fresh-write arm: the exact sha256 of every patched step column, keyed by column. */
+  expectedBufferHashes?: Record<string, string>;
+};
 
 export function verifyCommitted(paths: Paths, anchorIndex: number, replacement: string, oldText: string, options: VerifyOptions = {}): void {
   const cut = options.cut ?? 'replace-user-step';
@@ -46,10 +53,24 @@ export function verifyCommitted(paths: Paths, anchorIndex: number, replacement: 
   const conversation = new Database(paths.convDb, { readonly: true, fileMustExist: true });
   try {
     if (cut === 'replace-user-step') {
-      const steps = conversation.prepare('select idx, step_payload from steps where idx >= ?').all(anchorIndex) as Array<{ idx: number; step_payload: unknown }>;
-      if (steps.length !== 1 || steps[0].idx !== anchorIndex) fail('AGY_HISTORY_EDIT_VERIFY', 'SQLite steps do not agree on the truncated maximum step.', 500);
-      const payload = steps[0].step_payload;
-      if (!isBuffer(payload) || !payload.includes(Buffer.from(replacement)) || payload.includes(Buffer.from(oldText))) fail('AGY_HISTORY_EDIT_VERIFY', 'the replacement step payload is inconsistent.', 500);
+      const steps = conversation.prepare('select * from steps where idx >= ?').all(anchorIndex) as AnyRecord[];
+      if (steps.length !== 1 || Number(steps[0].idx) !== anchorIndex) fail('AGY_HISTORY_EDIT_VERIFY', 'SQLite steps do not agree on the truncated maximum step.', 500);
+      const row = steps[0];
+      if (options.expectedBufferHashes) {
+        // Fresh write: the byte-exact rewrite is the invariant, so a replacement
+        // that contains (or equals) the old prompt is verified by hash, not absence.
+        for (const [column, expectedHash] of Object.entries(options.expectedBufferHashes)) {
+          const written = row[column];
+          if (!isBuffer(written) || sha256(written) !== expectedHash) fail('AGY_HISTORY_EDIT_VERIFY', `the replacement step column ${column} does not match the computed rewrite.`, 500);
+        }
+      } else {
+        // Legacy/already-applied/recover journals carry no hashes: keep the
+        // substring check, but only demand the old text be gone when the
+        // replacement does not legitimately contain it.
+        const payload = row.step_payload;
+        if (!isBuffer(payload) || !payload.includes(Buffer.from(replacement))) fail('AGY_HISTORY_EDIT_VERIFY', 'the replacement step payload is inconsistent.', 500);
+        if (!replacement.includes(oldText) && payload.includes(Buffer.from(oldText))) fail('AGY_HISTORY_EDIT_VERIFY', 'the replacement step payload is inconsistent.', 500);
+      }
     } else if ((conversation.prepare('select count(*) c from steps where idx > ?').get(maxStep) as { c: number }).c !== 0) {
       fail('AGY_HISTORY_EDIT_VERIFY', 'SQLite steps still carry the removed suffix.', 500);
     }

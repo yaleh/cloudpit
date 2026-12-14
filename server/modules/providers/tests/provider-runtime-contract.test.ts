@@ -226,8 +226,14 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * fingerprint, a missing artifact, or an empty HEAD) and the real arm's
  * HEAD-aware evidence-write split. No provider behaviour is copied; the added
  * lines are the freshness meter's own acceptance.
+ * RECORDED CHANGE (2026-12-14, gap-agy-edit-replacement-containment):
+ * re-pinned 103,302 → 103,391. `agy-session-history-edit.test.ts` gained the
+ * containment/equality transaction arms and the `rewriteProtobufText` unit
+ * cases (append / prepend / middle / equality / non-leaf refusal / inert empty
+ * or identical edit). These assert this provider's own edit store behaviour;
+ * no shared helper behaviour is duplicated.
  */
-const PROVIDER_TEST_LOC_BUDGET = 103_302;
+const PROVIDER_TEST_LOC_BUDGET = 103_391;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
