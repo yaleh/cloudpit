@@ -235,6 +235,23 @@ describe('LazyMessageRow', () => {
     expect(wrapper.style.height).toBe('');
   });
 
+  it('confirms a visible subtree whose real height equals its intrinsic fallback', async () => {
+    vi.stubGlobal('IntersectionObserver', StubIntersectionObserver);
+    vi.stubGlobal('getComputedStyle', () => ({ containIntrinsicSize: '240px' }));
+
+    const { container, queryByTestId } = render(<Harness initiallyNearViewport />);
+    const wrapper = container.querySelector('[data-message-timestamp]') as HTMLElement;
+    const child = queryByTestId('row-content') as HTMLElement;
+    Object.defineProperty(child, 'offsetHeight', { value: 240, configurable: true });
+    Object.defineProperty(child, 'checkVisibility', { value: () => true, configurable: true });
+
+    await waitFor(() => {
+      expect(wrapper.getAttribute('data-row-layout-state')).toBe('mounted-confirmed-layout');
+    });
+    expect(rowMeasurementIsTrusted(wrapper)).toBe(true);
+    expect(wrapper.style.height).toBe('');
+  });
+
   it('distinguishes an estimate placeholder from a measured placeholder for the height model', () => {
     vi.stubGlobal('IntersectionObserver', StubIntersectionObserver);
 

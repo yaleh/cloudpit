@@ -126,6 +126,8 @@ export type AttachedLatestFillArgs = {
   isViewportClaimed: () => boolean;
   /** A page read asked for by another path is already on its way. */
   isPageLoadInFlight: () => boolean;
+  /** Owns the fresh-open placement window while the bounded older fill runs. */
+  setFirstOpenFillActive: (active: boolean) => void;
   setHasMoreMessages: (value: boolean) => void;
   setTotalMessages: (value: number) => void;
   messagesOffsetRef: MutableRef<number>;
@@ -149,6 +151,7 @@ export function createAttachedLatestFill(args: AttachedLatestFillArgs) {
     isActiveRef,
     isViewportClaimed,
     isPageLoadInFlight,
+    setFirstOpenFillActive,
     setHasMoreMessages,
     setTotalMessages,
     messagesOffsetRef,
@@ -164,7 +167,11 @@ export function createAttachedLatestFill(args: AttachedLatestFillArgs) {
 
     const result = await sessionStore.fetchMore(sessionId, {
       limit: OLDER_MESSAGES_PAGE_SIZE,
-      canRequest: () => isActiveRef.current && activeSessionIdRef.current === sessionId,
+      canRequest: () => (
+        isActiveRef.current
+        && activeSessionIdRef.current === sessionId
+        && !isViewportClaimed()
+      ),
     });
     setHasMoreMessages(result.slot.hasMore);
     setTotalMessages(result.slot.total);
@@ -176,14 +183,14 @@ export function createAttachedLatestFill(args: AttachedLatestFillArgs) {
 
   return (sessionId: string, isStillCurrent: () => boolean): void => {
     startAttachedLatestFill(
-      { sessionStore, activeSessionIdRef, scrollContainerRef, isViewportClaimed, isPageLoadInFlight, readOlderPage, pinToBottom },
+      { sessionStore, activeSessionIdRef, scrollContainerRef, isViewportClaimed, isPageLoadInFlight, setFirstOpenFillActive, readOlderPage, pinToBottom },
       sessionId,
       isStillCurrent,
     );
   };
 }
 
-export type AttachedLatestFillRunArgs = Pick<AttachedLatestFillArgs, 'sessionStore' | 'activeSessionIdRef' | 'scrollContainerRef' | 'isViewportClaimed' | 'isPageLoadInFlight' | 'pinToBottom'> & { readOlderPage: (sessionId: string) => Promise<boolean> };
+export type AttachedLatestFillRunArgs = Pick<AttachedLatestFillArgs, 'sessionStore' | 'activeSessionIdRef' | 'scrollContainerRef' | 'isViewportClaimed' | 'isPageLoadInFlight' | 'setFirstOpenFillActive' | 'pinToBottom'> & { readOlderPage: (sessionId: string) => Promise<boolean> };
 
 /**
  * Reads older pages until a fresh attached-latest first screen overflows, the
@@ -196,30 +203,72 @@ export type AttachedLatestFillRunArgs = Pick<AttachedLatestFillArgs, 'sessionSto
  * drawn height to settle before the next decision.
  */
 export function startAttachedLatestFill(
-  { sessionStore, activeSessionIdRef, scrollContainerRef, isViewportClaimed, isPageLoadInFlight, readOlderPage, pinToBottom }: AttachedLatestFillRunArgs,
+  { sessionStore, activeSessionIdRef, scrollContainerRef, isViewportClaimed, isPageLoadInFlight, setFirstOpenFillActive, readOlderPage, pinToBottom }: AttachedLatestFillRunArgs,
   sessionId: string,
   isStillCurrent: () => boolean,
 ): void {
   const container = scrollContainerRef.current;
-  if (!container) return;
+  const initialSlot = sessionStore.getSessionSlot(sessionId);
+  if (
+    !container
+    || !initialSlot
+    || initialSlot.attached === false
+    || !initialSlot.hasMore
+    || initialSlot.startIndex === 0
+  ) {
+    return;
+  }
 
+  setFirstOpenFillActive(true);
+  let finished = false;
   let pagesRead = 0;
-  let settledHeight = -1;
+  let pinPending = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    setFirstOpenFillActive(false);
+  };
+  let settledGeometry = '';
   let stableFrames = 0;
+  const visibleSkippedRows = () => {
+    const paneRect = container.getBoundingClientRect();
+    return Array.from(container.querySelectorAll<HTMLElement>('[data-row-layout-state="mounted-pending-layout"]'))
+      .filter((row) => {
+        const rect = row.getBoundingClientRect();
+        if (rect.bottom <= paneRect.top || rect.top >= paneRect.bottom) return false;
+        const child = row.firstElementChild as (HTMLElement & { checkVisibility?: (options?: { contentVisibilityAuto?: boolean }) => boolean }) | null;
+        // A visible subtree whose height equals its intrinsic fallback can remain
+        // pending as measurement provenance, but it is safe geometry for paging.
+        // A CSS-skipped subtree inside the viewport is not yet safe to use.
+        return !child || typeof child.checkVisibility !== 'function'
+          || child.checkVisibility({ contentVisibilityAuto: true }) === false;
+      }).length;
+  };
 
   const step = () => {
-    if (!isStillCurrent() || activeSessionIdRef.current !== sessionId) return;
+    if (!isStillCurrent() || activeSessionIdRef.current !== sessionId) {
+      finish();
+      return;
+    }
     // A jump, a restore or the reader scrolling takes the viewport back.
-    if (isViewportClaimed() || isPageLoadInFlight()) return;
+    if (isViewportClaimed() || isPageLoadInFlight()) {
+      finish();
+      return;
+    }
 
     const slot = sessionStore.getSessionSlot(sessionId);
-    if (!slot || slot.attached === false) return;
-    if (!slot.hasMore || slot.startIndex === 0) return;
+    if (!slot || slot.attached === false || !slot.hasMore || slot.startIndex === 0) {
+      finish();
+      return;
+    }
 
-    // The first screen's real rows can arrive a few frames after the page; its
-    // drawn height is only trusted once it has held still.
-    if (container.scrollHeight !== settledHeight) {
-      settledHeight = container.scrollHeight;
+    // Placeholder overflow is provisional until every visible mounted row has
+    // confirmed its real layout and both pane/content geometry have held steady.
+    const contentHeight = container.querySelector('[data-transcript-content]')?.getBoundingClientRect().height ?? 0;
+    const pendingRows = visibleSkippedRows();
+    const geometry = `${container.scrollHeight}:${container.clientHeight}:${contentHeight}:${pendingRows}`;
+    if (geometry !== settledGeometry || pendingRows > 0) {
+      settledGeometry = geometry;
       stableFrames = 0;
       requestAnimationFrame(step);
       return;
@@ -230,24 +279,47 @@ export function startAttachedLatestFill(
       return;
     }
     stableFrames = 0;
+    if (pinPending) {
+      pinPending = false;
+      pinToBottom();
+      // Let native anchoring and the scroll event caused by this final placement
+      // settle before deciding that the page's geometry is terminal.
+      settledGeometry = '';
+      requestAnimationFrame(step);
+      return;
+    }
 
-    // A scrollable first screen leaves the older pages to the gesture path.
-    if (container.scrollHeight > container.clientHeight) return;
-    if (pagesRead >= ATTACHED_LATEST_FILL_MAX_PAGES) return;
+    // A scrollable first screen needs no older read, but this owner suppressed
+    // the generic initial settle while measuring it. Place the fresh tail once,
+    // then leave further paging to reader gestures.
+    if (container.scrollHeight > container.clientHeight) {
+      if (pagesRead === 0) pinToBottom();
+      finish();
+      return;
+    }
+    if (pagesRead >= ATTACHED_LATEST_FILL_MAX_PAGES) {
+      finish();
+      return;
+    }
 
     pagesRead += 1;
     void readOlderPage(sessionId).then((read) => {
-      if (!read) return;
+      if (!read) {
+        finish();
+        return;
+      }
       // Pin on the frame after the commit that draws the prepended rows: the
       // prepend grows the content above the viewport, and the bottom anchor is
       // the fresh open's reading position.
-      requestAnimationFrame(() => {
-        if (!isStillCurrent() || activeSessionIdRef.current !== sessionId) return;
-        if (isViewportClaimed()) return;
-        pinToBottom();
-        step();
-      });
-    });
+      if (!isStillCurrent() || activeSessionIdRef.current !== sessionId || isViewportClaimed()) {
+        finish();
+        return;
+      }
+      pinPending = true;
+      settledGeometry = '';
+      stableFrames = 0;
+      requestAnimationFrame(step);
+    }).catch(finish);
   };
 
   requestAnimationFrame(step);

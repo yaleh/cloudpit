@@ -1077,13 +1077,8 @@ describe('content-growth follow', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
-    // The session-open scroll to the bottom re-scrolls every animation frame
-    // until the height stops changing, so it is not a growth-driven writer at
-    // all — but its frames are on the same queue as the follow's, so left armed
-    // they would land in the window below and be read as the follow reacting to
-    // growth. Run to completion here: over a settled height it stops after three
-    // stable frames. The writes it made are counted, so a drain over an effect
-    // that never ran cannot pass for one that did.
+    // This fixture has no scroll range, so first-open settle must not write the
+    // clamped bottom. Drain the settle frames before testing the real wheel path.
     let sessionOpenWrites = 0;
     for (let frame = 0; frame < 6; frame += 1) {
       const before = container.writes.length;
@@ -1092,9 +1087,10 @@ describe('content-growth follow', () => {
       });
       sessionOpenWrites += container.writes.length - before;
     }
-    assert.ok(
-      sessionOpenWrites > 0,
-      'the session-open scroll has to have run, or the drain below certifies nothing',
+    assert.equal(
+      sessionOpenWrites,
+      0,
+      'an unscrollable first screen must not receive repeated clamped settle writes',
     );
     container.writes.length = 0;
     act(() => {

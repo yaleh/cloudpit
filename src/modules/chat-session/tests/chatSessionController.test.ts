@@ -200,13 +200,31 @@ function shortPane(scrollHeight: number, clientHeight: number) {
   let height = scrollHeight;
   Object.defineProperty(element, 'scrollHeight', { get: () => height });
   Object.defineProperty(element, 'clientHeight', { get: () => clientHeight });
-  Object.defineProperty(element, 'scrollTop', { value: 0, writable: true });
+  Object.defineProperty(element, 'scrollTop', { value: 0, writable: true, configurable: true });
   const target = document.createElement('div');
   target.setAttribute('data-message-anchor-id', 'm-20');
   target.getBoundingClientRect = () => ({ top: 100, height: 40 } as DOMRect);
   element.getBoundingClientRect = () => ({ top: 0 } as DOMRect);
   element.appendChild(target);
   return { element, grow: (delta: number) => { height += delta; } };
+}
+
+function clampedPane(scrollHeight: number, clientHeight: number) {
+  const element = document.createElement('div');
+  const writes: Array<{ requested: number; applied: number; scrollHeight: number; clientHeight: number }> = [];
+  let height = scrollHeight;
+  let top = Math.max(0, scrollHeight - clientHeight);
+  Object.defineProperty(element, 'scrollHeight', { get: () => height });
+  Object.defineProperty(element, 'clientHeight', { get: () => clientHeight });
+  Object.defineProperty(element, 'scrollTop', {
+    get: () => top,
+    set: (requested: number) => {
+      top = Math.max(0, Math.min(requested, height - clientHeight));
+      writes.push({ requested, applied: top, scrollHeight: height, clientHeight });
+    },
+  });
+  element.getBoundingClientRect = () => ({ top: 0, height: clientHeight } as DOMRect);
+  return { element, writes, grow: (delta: number) => { height += delta; } };
 }
 
 beforeEach(() => {
@@ -355,6 +373,43 @@ async function mountWithPane(store: SessionStore, pane: HTMLElement) {
   return controller;
 }
 
+test('a fresh short attached-latest open does not repeat clamped bottom writes before it can scroll', async () => {
+  const pane = clampedPane(400, 900);
+  const store = attachedFillStore({ total: 200, onPage: () => pane.grow(3000) });
+  const controller = await mountWithPane(store, pane.element);
+  await runFillFrames();
+
+  const clamped = pane.writes.filter((write) => write.scrollHeight <= write.clientHeight);
+  assert.ok(
+    clamped.length <= 1,
+    `the unscrollable first screen should not receive repeated clamped writes; ledger=${JSON.stringify(pane.writes)}`,
+  );
+  assert.equal(store.fetchMore.mock.calls.length, 1);
+  controller.dispose();
+});
+
+test('an in-flight automatic older page receives a live viewport-ownership predicate', async () => {
+  const pane = shortPane(400, 900);
+  const store = attachedFillStore({ total: 200 });
+  let resolvePage!: (result: { slot: typeof slot; prependedCount: number }) => void;
+  let canRequest: (() => boolean) | undefined;
+  store.fetchMore.mockImplementation((_sessionId: string, options: { canRequest?: () => boolean }) => {
+    canRequest = options.canRequest;
+    return new Promise((resolve) => { resolvePage = resolve; });
+  });
+  const controller = await mountWithPane(store, pane.element);
+  await runFillFrames();
+  assert.equal(store.fetchMore.mock.calls.length, 1, 'the short fresh window starts one older page');
+  assert.equal(typeof canRequest, 'function');
+
+  controller.getSnapshot().setIsUserScrolledUp(true);
+  assert.equal(canRequest?.(), false, 'input takeover must revoke the in-flight fill commit predicate');
+  resolvePage({ slot, prependedCount: OLDER_MESSAGES_PAGE_SIZE });
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  assert.equal(store.fetchMore.mock.calls.length, 1, 'takeover must not schedule another automatic page');
+  controller.dispose();
+});
+
 test('a fresh attached-latest first page shorter than the pane reads older pages and keeps the bottom anchor', async () => {
   const pane = shortPane(400, 900);
   const store = attachedFillStore({ total: 200, onPage: () => pane.grow(3000) });
@@ -375,13 +430,24 @@ test('a fresh attached-latest first page shorter than the pane reads older pages
   controller.dispose();
 });
 
-test('a fresh first page that already fills the pane reads no older page', async () => {
+test('a fresh first page that already fills the pane places once at the bottom without reading older pages', async () => {
   const pane = shortPane(4000, 900);
+  let top = 0;
+  const writes: number[] = [];
+  Object.defineProperty(pane.element, 'scrollTop', {
+    get: () => top,
+    set: (requested: number) => {
+      top = Math.min(requested, 4000 - 900);
+      writes.push(requested);
+    },
+  });
   const store = attachedFillStore({ total: 200 });
   const controller = await mountWithPane(store, pane.element);
   await runFillFrames();
 
   assert.equal(store.fetchMore.mock.calls.length, 0, 'a scrollable first screen is left to the gesture path');
+  assert.equal(pane.element.scrollTop, 4000 - 900);
+  assert.equal(writes.length, 1, 'the first-open owner places once after measuring an already-scrollable page');
   controller.dispose();
 });
 

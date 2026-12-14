@@ -612,19 +612,6 @@ const seededTranscriptEndsAt = () => {
 const seededTranscriptRowCount = () =>
   readSeededTranscript().filter((record) => record.type === 'user' || record.type === 'assistant').length;
 
-type PaneFixture = {
-  scrollHeight: number;
-  clientHeight: number;
-  scrollTop: number;
-  gap: number;
-  /** How many message rows are on screen. */
-  rows: number;
-  /** The first row's own timestamp, which is how the row is found again later. */
-  firstStamp: string | null;
-  /** The older-history bar's own state: `page`, `local`, `loading` or `exhausted`. */
-  olderHistory: string | null;
-};
-
 /**
  * Reads the pane's fixture state: geometry, row count, the first row's identity,
  * and the older-history state the transcript itself publishes.
@@ -3517,7 +3504,7 @@ test.describe('transcript follow in a real browser', () => {
     // pane had 1671px of content is the browser's own clamp after the row was re-created.
     const growthFrameGaps = streamWindow
       .filter(({ index }) => growth[index])
-      .map(({ sample, index }) => ({ t: sample.t, gap: Math.round(sample.gap), top: Math.round(sample.scrollTop) }));
+      .map(({ sample }) => ({ t: sample.t, gap: Math.round(sample.gap), top: Math.round(sample.scrollTop) }));
     const maxGrowthFrameGap = growthFrameGaps.length ? Math.max(...growthFrameGaps.map((entry) => entry.gap)) : 0;
     const maxLastRowHeight = Math.max(...samples.map((sample) => sample.lastRowHeight));
 
@@ -3958,38 +3945,11 @@ test.describe('transcript follow in a real browser', () => {
     );
     expect(inputs, 'no hand may have moved the pane before the settle is measured').toEqual([]);
 
-    // The placement writes are the app's, and their call sites identify them.
-    expect(appWrites.length, 'the settle has to have placed the pane').toBeGreaterThan(0);
+    // The pane has no scroll range before or after the first page. It is already
+    // at its only valid offset, so initial settle must not issue clamped writes.
     expect(
-      appWrites.every((write) => (write.caller ?? '').length > 0),
-      `every app write has to carry its call site: ${JSON.stringify(appWrites.slice(0, 3))}`,
-    ).toBe(true);
-    const hydratedIndex = firstOpen.samples.indexOf(hydratedSample!);
-    const settleWindow = firstOpen.samples.slice(Math.max(0, hydratedIndex - 1));
-    const lastGrowthAt = settleWindow.reduce((latest, sample, index) => {
-      const previousSample = index > 0 ? settleWindow[index - 1] : null;
-      const grew = previousSample
-        && (sample.contentHeight !== previousSample.contentHeight
-          || sample.scrollHeight !== previousSample.scrollHeight
-          || sample.clientHeight !== previousSample.clientHeight);
-      return grew ? sample.t : latest;
-    }, hydratedSample!.t);
-    const lastWrite = appWrites[appWrites.length - 1];
-    // The stable window is the last two unchanged frames before the ledger calls
-    // the first screen settled; the last initialization write belongs inside it.
-    // A later growth that opens no gap (the pane is not scrollable here) needs no
-    // write at all, so its timestamp is recorded rather than compared.
-    expect(
-      lastWrite.t,
-      `the last initialization write has to fall inside the stable window (write ${lastWrite.t}, settled ${firstOpen.settledAt}, last growth ${lastGrowthAt})`,
-    ).toBeGreaterThanOrEqual(firstOpen.settledAt! - 64);
-    expect(
-      lastWrite.t,
-      `the last initialization write has to fall inside the stable window (write ${lastWrite.t}, settled ${firstOpen.settledAt})`,
-    ).toBeLessThanOrEqual(firstOpen.settledAt! + 50);
-    expect(
-      appWrites.filter((write) => write.t > firstOpen.settledAt! + 120),
-      'no initialization write may continue past the settled first screen',
+      appWrites,
+      `a non-scrollable first page is already at its bottom and must not receive settle writes: ${JSON.stringify(appWrites)}`,
     ).toEqual([]);
 
     // Requests: one first page (`limit=20&offset=0`) and no older page at all.
@@ -4017,7 +3977,6 @@ test.describe('transcript follow in a real browser', () => {
       settled: { t: firstOpen.settledAt, gap: Math.round(finalSample.gap), scrollTop: Math.round(finalSample.scrollTop) },
       history,
       appWrites: appWrites.map((write) => ({ t: write.t, value: Math.round(write.value ?? 0), caller: write.caller })),
-      lastGrowthAt,
       inputs: inputs.length,
       samples: firstOpen.samples.length,
     })}`);
@@ -4030,6 +3989,13 @@ test.describe('transcript follow in a real browser', () => {
       'the shorter pane has to make the same first page scrollable for the gesture to move it',
     ).toBeGreaterThan(resized.clientHeight);
     await pointAtPane(page);
+    if (resized.gap > AT_BOTTOM_PX) {
+      // The prior leg deliberately opened at a pane taller than the whole first
+      // page. A later viewport resize is a separate user-visible state; return to
+      // the latest edge before testing the upward takeover gesture.
+      await page.mouse.wheel(0, FIRST_OPEN_WHEEL_PX * 4);
+      await waitForSettledPane(page);
+    }
     // At least one real wheel: a pane that merely *settled* above the bottom has
     // not detached the reader, and the growth below would be followed. The wheel
     // is what makes the reading the reader's own claim.
@@ -4202,7 +4168,7 @@ test.describe('transcript follow in a real browser', () => {
     ).toBeGreaterThan(bandSettled.clientHeight);
     expect(
       bandSettled.gap,
-      `the band fixture has to settle at the bottom (gap ${bandSettled.gap}px)`,
+      `the band fixture has to settle at the bottom (gap ${bandSettled.gap}px); geometry=${JSON.stringify(bandSettled)} requests=${JSON.stringify(readOlderPageLedger(bandLedger))} samples=${JSON.stringify(bandLedger.samples.slice(-8))} writes=${JSON.stringify(bandLedger.events.filter((event) => event.kind === 'app-write'))}`,
     ).toBeLessThanOrEqual(AT_BOTTOM_PX);
     expect(
       bandSettled.scrollTop,
@@ -4935,7 +4901,6 @@ test.describe('transcript follow in a real browser', () => {
   const installShortWindowLedger = (page: Page, anchorId: string) =>
     page.evaluate((anchor) => {
       type Request = ShortWindowRequest;
-      type Segment = ShortWindowSegment;
       type Sample = ShortWindowSample;
       const state: { requests: Request[]; samples: Sample[]; running: boolean } = {
         requests: [],
@@ -5290,8 +5255,18 @@ test.describe('transcript follow in a real browser', () => {
     scrollHeight: number;
     clientHeight: number;
     scrollTop: number;
+    contentHeight: number;
     rows: number;
+    rowStates: Record<string, number>;
     segments: { count: number; expanded: boolean; members: number }[];
+  };
+  type AttachedFillWrite = {
+    requested: number;
+    applied: number;
+    scrollHeight: number;
+    clientHeight: number;
+    t: number;
+    stack: string;
   };
   type AttachedFillRequest = {
     limit: number | null;
@@ -5304,7 +5279,7 @@ test.describe('transcript follow in a real browser', () => {
     /** The pane the fill measured when it asked for this older page. */
     preFill: AttachedFillSample | null;
   };
-  type AttachedFillLedger = { requests: AttachedFillRequest[]; samples: AttachedFillSample[] };
+  type AttachedFillLedger = { requests: AttachedFillRequest[]; samples: AttachedFillSample[]; writes: AttachedFillWrite[]; inputs: { type: string; t: number; target: string; inPane: boolean }[]; scrolls: { top: number; sh: number; ch: number; t: number }[] };
 
   /**
    * Records every `/messages` request and one geometry sample per frame from the
@@ -5315,10 +5290,42 @@ test.describe('transcript follow in a real browser', () => {
     page.addInitScript(() => {
       type Sample = AttachedFillSample;
       type Request = AttachedFillRequest;
-      const globalWindow = window as unknown as { __attachedFillLedger?: { requests: Request[]; samples: Sample[]; running: boolean } };
+      type Write = AttachedFillWrite;
+      type Input = { type: string; t: number; target: string; inPane: boolean };
+      const globalWindow = window as unknown as { __attachedFillLedger?: { requests: Request[]; samples: Sample[]; writes: Write[]; inputs: Input[]; scrolls: { top: number; sh: number; ch: number; t: number }[]; running: boolean } };
       if (globalWindow.__attachedFillLedger) return;
-      const state = { requests: [], samples: [], running: true } as { requests: Request[]; samples: Sample[]; running: boolean };
+      const state = { requests: [], samples: [], writes: [], inputs: [], scrolls: [], running: true } as { requests: Request[]; samples: Sample[]; writes: Write[]; inputs: Input[]; scrolls: { top: number; sh: number; ch: number; t: number }[]; running: boolean };
       globalWindow.__attachedFillLedger = state;
+      const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop');
+      if (descriptor?.get && descriptor?.set) {
+        Object.defineProperty(Element.prototype, 'scrollTop', {
+          configurable: true,
+          enumerable: descriptor.enumerable,
+          get: descriptor.get,
+          set(this: Element, requested: number) {
+            const pane = this.classList?.contains('chat-messages-pane') ? this as HTMLElement : null;
+            if (pane) {
+              const t = Math.round(performance.now());
+              state.writes.push({ requested, applied: requested, scrollHeight: pane.scrollHeight, clientHeight: pane.clientHeight, t, stack: (new Error().stack ?? '').split('\n').slice(1, 6).join(' | ') });
+              descriptor.set!.call(this, requested);
+              state.writes[state.writes.length - 1].applied = descriptor.get!.call(this) as number;
+              return;
+            }
+            descriptor.set!.call(this, requested);
+          },
+        });
+      }
+      for (const type of ['wheel', 'touchstart', 'touchmove', 'keydown', 'pointerdown']) {
+        window.addEventListener(type, (event) => {
+          const target = event.target instanceof Element ? event.target : null;
+          const pane = document.querySelector('.chat-messages-pane');
+          state.inputs.push({ type, t: Math.round(performance.now()), target: String(target?.className ?? target?.tagName ?? ''), inPane: Boolean(pane && target && (target === pane || pane.contains(target))) });
+        }, true);
+      }
+      window.addEventListener('scroll', (event) => {
+        const pane = document.querySelector('.chat-messages-pane') as HTMLElement | null;
+        if (pane && event.target === pane) state.scrolls.push({ top: pane.scrollTop, sh: pane.scrollHeight, ch: pane.clientHeight, t: Math.round(performance.now()) });
+      }, true);
 
       const readPane = (): Sample | null => {
         const pane = document.querySelector('.chat-messages-pane') as HTMLElement | null;
@@ -5333,11 +5340,18 @@ test.describe('transcript follow in a real browser', () => {
             members: segment.querySelectorAll('[data-message-timestamp]').length,
           };
         });
+        const rowStates = (Array.from(pane.querySelectorAll('[data-row-layout-state]')) as HTMLElement[]).reduce<Record<string, number>>((counts, row) => {
+          const stateName = row.dataset.rowLayoutState ?? 'missing';
+          counts[stateName] = (counts[stateName] ?? 0) + 1;
+          return counts;
+        }, {});
         return {
           scrollHeight: pane.scrollHeight,
           clientHeight: pane.clientHeight,
           scrollTop: pane.scrollTop,
+          contentHeight: Math.round(pane.querySelector('[data-transcript-content]')?.getBoundingClientRect().height ?? 0),
           rows: pane.querySelectorAll('[data-message-timestamp]').length,
+          rowStates,
           segments,
         };
       };
@@ -5424,14 +5438,40 @@ test.describe('transcript follow in a real browser', () => {
     return readAttachedFillLedger(page);
   };
 
+  const waitForAttachedViewportQuiet = async (page: Page, quietMs = 2_000, budgetMs = 12_000) => {
+    const deadline = Date.now() + budgetMs;
+    let stableSince = Date.now();
+    let previous = await readAttachedFillLedger(page);
+    const signature = (ledger: AttachedFillLedger) => JSON.stringify({
+      sample: ledger.samples.at(-1),
+      writes: ledger.writes.length,
+      inputs: ledger.inputs.length,
+      requests: ledger.requests.length,
+    });
+    let previousSignature = signature(previous);
+    while (Date.now() < deadline) {
+      await page.waitForTimeout(100);
+      const next = await readAttachedFillLedger(page);
+      const nextSignature = signature(next);
+      if (nextSignature !== previousSignature) {
+        stableSince = Date.now();
+        previousSignature = nextSignature;
+      }
+      previous = next;
+      if (Date.now() - stableSince >= quietMs) return previous;
+    }
+    throw new Error(`attached viewport did not remain quiet for ${quietMs}ms: ${JSON.stringify({ writes: previous.writes.slice(-20), inputs: previous.inputs, last: previous.samples.slice(-4), requests: previous.requests })}`);
+  };
+
   test('attached latest short viewport: a short fresh first screen fills with bounded older pages and keeps the bottom', async () => {
     test.setTimeout(120_000);
     await page.setViewportSize(ATTACHED_FILL_VIEWPORT);
     await installAttachedFillLedger(page);
     await openSessionAtRoute(page, ATTACHED_SHORT_WINDOW_SESSION);
     const ledger = await waitForAttachedFillQuiet(page);
-    await stopAttachedFillLedger(page);
     const settled = await waitForSettledPane(page);
+    const quietLedger = await waitForAttachedViewportQuiet(page);
+    await stopAttachedFillLedger(page);
 
     const first = ledger.requests[0];
     expect(first, 'the fresh open must ask for the pinned first page, not a wider one').toMatchObject({
@@ -5442,7 +5482,7 @@ test.describe('transcript follow in a real browser', () => {
     expect(first.hasMore, 'the short first screen must still have older history behind it').toBe(true);
 
     const older = ledger.requests.filter((request) => request.limit === ATTACHED_FILL_PAGE_SIZE);
-    expect(older.length, 'a short first screen with older pages must read at least one older page').toBeGreaterThanOrEqual(1);
+    expect(older.length, `a short first screen with older pages must read at least one older page; requests=${JSON.stringify(ledger.requests)} samples=${JSON.stringify(ledger.samples.slice(0, 8))}`).toBeGreaterThanOrEqual(1);
     expect(older.length, 'the older fill must stay bounded').toBeLessThanOrEqual(ATTACHED_FILL_CAP);
     expect(older.every((request) => request.offset !== null), 'each fill page names its tail offset').toBe(true);
     const offsets = older.map((request) => request.offset as number);
@@ -5474,13 +5514,31 @@ test.describe('transcript follow in a real browser', () => {
       sample.segments.filter((segment) => segment.expanded || segment.members > 0));
     expect(expanded, 'a work segment may never expand to fill the short window').toEqual([]);
 
-    expect(settled.gap, 'the fresh open must keep the latest-tail bottom anchor across every prepend').toBeLessThanOrEqual(2);
+    const repeatedClampedWrites = ledger.writes.filter((write) => write.scrollHeight <= write.clientHeight && write.requested !== write.applied);
+    expect(
+      repeatedClampedWrites.length,
+      `the unscrollable first screen must not receive repeated clamped placements: ${JSON.stringify(repeatedClampedWrites)}`,
+    ).toBeLessThanOrEqual(1);
+    expect(ledger.inputs.filter((input) => input.inPane), 'a fresh-open fill must not require pane-directed user input').toEqual([]);
+    expect(settled.gap, `the fresh open must keep the latest-tail bottom anchor across every prepend; settled=${JSON.stringify(settled)} samples=${JSON.stringify(ledger.samples.slice(-20))} writes=${JSON.stringify(ledger.writes)} scrolls=${JSON.stringify(ledger.scrolls)} requests=${JSON.stringify(ledger.requests)}`).toBeLessThanOrEqual(1);
+    const firstPlacement = ledger.writes[0];
+    expect(firstPlacement, 'the first-open owner must make one deliberate bottom placement').toBeDefined();
+    const postPlacementScrolls = ledger.scrolls.filter((scroll) => scroll.t >= firstPlacement!.t);
+    expect(
+      postPlacementScrolls.every((scroll) => scroll.sh - scroll.top - scroll.ch <= 32),
+      `native row-layout anchoring must keep the latest tail within 32px while lazy rows settle; events=${JSON.stringify(postPlacementScrolls)}`,
+    ).toBe(true);
+    console.log(`attached latest final ledger ${JSON.stringify({ settled, samples: ledger.samples.slice(-20), writes: ledger.writes, scrolls: ledger.scrolls, inputs: ledger.inputs, quietWrites: quietLedger.writes.length })}`);
+    expect(quietLedger.writes.length, 'no app scrollTop writes may occur during the stable two-second quiet window').toBe(ledger.writes.length);
     console.log(`attached latest fill ${JSON.stringify({
       firstPage: { limit: first.limit, offset: first.offset, count: first.count, hasMore: first.hasMore },
       olderPages: older.map((request) => ({ limit: request.limit, offset: request.offset, status: request.status, count: request.count, hasMore: request.hasMore })),
       preFill: preFill && { scrollHeight: preFill.scrollHeight, clientHeight: preFill.clientHeight, rows: preFill.rows, segments: preFill.segments },
       last: last && { scrollHeight: last.scrollHeight, clientHeight: last.clientHeight, scrollTop: last.scrollTop, gap: last.scrollHeight - last.scrollTop - last.clientHeight },
       settledGap: Math.round(settled.gap),
+      clampedWrites: ledger.writes.filter((write) => write.scrollHeight <= write.clientHeight && write.requested !== write.applied),
+      writes: ledger.writes.map(({ requested, applied, scrollHeight, clientHeight, t, stack }) => ({ requested, applied, scrollHeight, clientHeight, t, stack })),
+      scrolls: ledger.scrolls,
     })}`);
   });
 });

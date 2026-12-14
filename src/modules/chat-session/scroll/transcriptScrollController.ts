@@ -86,6 +86,10 @@ export type TranscriptScrollController = {
   isReaderDetached: () => boolean;
   /** A jump currently owns the viewport. */
   isJumpActive: () => boolean;
+  /** Synchronously transfers the first-open placement policy to the bounded fill. */
+  setFirstOpenFillActive: (active: boolean) => void;
+  /** Whether the first-open fill currently owns automatic viewport placements. */
+  isFirstOpenFillActive: () => boolean;
   /** Places the viewport on the bottom and settles the intent as following. */
   placeAtBottom: () => void;
   /** The deferred, guarded placement a new row asks for. */
@@ -124,6 +128,8 @@ export function transcriptScrollBody(
   argsRef.current = args;
 
   const [isUserScrolledUp, setIsUserScrolledUp] = hooks.useState(false);
+  const firstOpenFillActiveRef = hooks.useRef(false);
+  const initialSettleCancelRef = hooks.useRef<(() => void) | null>(null);
 
   const containerRef = hooks.useRef<HTMLDivElement | null>(null);
 
@@ -281,7 +287,12 @@ export function transcriptScrollBody(
    */
   const judgeTranscriptGrowth = hooks.useCallback((): { container: HTMLDivElement; bottom: number } | null => {
     const container = containerRef.current;
-    if (!container || !argsRef.current.isActive) return null;
+    if (
+      !container
+      || !argsRef.current.isActive
+      || argsRef.current.isLoadingSessionMessages
+      || firstOpenFillActiveRef.current
+    ) return null;
     // A restore or a jump owns the viewport until it has placed it; a pin
     // written first would land where the user did not ask to be, and the restore
     // would then read that offset as the position to keep.
@@ -321,6 +332,7 @@ export function transcriptScrollBody(
    * commit-time follow below answers the component's own growth in the commit.
    */
   const followTranscriptGrowth = hooks.useCallback(() => {
+    if (firstOpenFillActiveRef.current) return;
     const plan = judgeTranscriptGrowth();
     if (!plan) return;
     if (gestureRef.current.followFrame !== null) return;
@@ -397,6 +409,7 @@ export function transcriptScrollBody(
    * on the transcript, since a streaming row's growth *is* a change to that list.
    */
   hooks.useLayoutEffect(() => {
+    if (firstOpenFillActiveRef.current) return;
     const plan = judgeTranscriptGrowth();
     if (plan) writeScrollTop(plan.container, plan.bottom);
   }, [judgeTranscriptGrowth, transcript, writeScrollTop]);
@@ -410,6 +423,7 @@ export function transcriptScrollBody(
     const container = containerRef.current;
     if (!container) return;
     setIsUserScrolledUp(false);
+    if (container.scrollHeight <= container.clientHeight) return;
     writeScrollTop(container, container.scrollHeight);
   }, [writeScrollTop]);
 
@@ -538,24 +552,33 @@ export function transcriptScrollBody(
   hooks.useEffect(() => {
     if (!isActive) return;
     const restore = restoreRef.current;
-    if (!restore.initialPending || !containerRef.current || isLoadingSessionMessages) return;
+    if (!restore.initialPending || !containerRef.current || isLoadingSessionMessages || firstOpenFillActiveRef.current) return;
     // Nothing to settle on yet. This stays owed on purpose: an un-hydrated first
     // open commits an empty transcript before its first page lands, and clearing
     // it here would leave the arriving page without any bottom placement.
     if (transcript.length === 0) return;
     if (jumpRef.current.active || restore.pending) return;
 
-    return startInitialBottomSettle({
+    const cancel = startInitialBottomSettle({
       containerRef,
       isOwed: () => restoreRef.current.initialPending,
       clear: () => {
         restoreRef.current.initialPending = false;
+        initialSettleCancelRef.current = null;
       },
       shouldYield: () => (
-        detachedRef.current || restoreRef.current.pending !== null || jumpRef.current.active
+        firstOpenFillActiveRef.current
+        || detachedRef.current
+        || restoreRef.current.pending !== null
+        || jumpRef.current.active
       ),
       writeScrollTop,
     });
+    initialSettleCancelRef.current = cancel;
+    return () => {
+      cancel();
+      if (initialSettleCancelRef.current === cancel) initialSettleCancelRef.current = null;
+    };
   }, [transcript.length, isActive, isLoadingSessionMessages, writeScrollTop]);
 
   // Keeps the position a re-activated tab restores at current. Every render, so
@@ -570,13 +593,13 @@ export function transcriptScrollBody(
   /** The deferred pin a growing transcript asks for while the reader is following. */
   hooks.useEffect(() => {
     if (!isActive) return;
-    if (!containerRef.current || transcript.length === 0) return;
+    if (!containerRef.current || transcript.length === 0 || firstOpenFillActiveRef.current) return;
     if (isPageLoadInFlight() || paginationBusy || restoreRef.current.pending) return;
     if (jumpRef.current.active) return;
 
     if (!isUserScrolledUp) {
       setTimeout(() => {
-        if (!detachedRef.current) {
+        if (!detachedRef.current && !firstOpenFillActiveRef.current) {
           scrollToBottom();
         }
       }, 50);
@@ -713,6 +736,15 @@ export function transcriptScrollBody(
 
   const isReaderDetached = hooks.useCallback(() => detachedRef.current, []);
   const isJumpActive = hooks.useCallback(() => jumpRef.current.active, []);
+  const isFirstOpenFillActive = hooks.useCallback(() => firstOpenFillActiveRef.current, []);
+  const setFirstOpenFillActive = hooks.useCallback((active: boolean) => {
+    firstOpenFillActiveRef.current = active;
+    if (active) {
+      restoreRef.current.initialPending = false;
+      initialSettleCancelRef.current?.();
+      initialSettleCancelRef.current = null;
+    }
+  }, []);
 
   return {
     containerRef,
@@ -721,6 +753,8 @@ export function transcriptScrollBody(
     setIsUserScrolledUp,
     isReaderDetached,
     isJumpActive,
+    isFirstOpenFillActive,
+    setFirstOpenFillActive,
     placeAtBottom,
     scrollToBottom,
     handleScroll,

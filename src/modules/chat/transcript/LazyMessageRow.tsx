@@ -42,13 +42,13 @@ const PENDING_LAYOUT_MAX_FRAMES = 240;
 type VisibilityCheck = (options?: { contentVisibilityAuto?: boolean }) => boolean;
 
 /** Chromium's own report of whether a `content-visibility` subtree is still skipped. */
-function subtreeLayoutIsReady(child: HTMLElement): boolean {
+function subtreeLayoutIsReady(child: HTMLElement): boolean | null {
   const check = (child as HTMLElement & { checkVisibility?: VisibilityCheck }).checkVisibility;
-  if (typeof check !== 'function') return true;
+  if (typeof check !== 'function') return null;
   try {
-    return check.call(child, { contentVisibilityAuto: true }) !== false;
+    return check.call(child, { contentVisibilityAuto: true });
   } catch {
-    return true;
+    return null;
   }
 }
 
@@ -179,10 +179,12 @@ export default function LazyMessageRow({
       // The child, not the held wrapper, is read. A never-measured row has no
       // trusted height, so a box exactly at its own declared fallback is skipped.
       const fallback = intrinsicFallbackPx(child);
-      const atSkippedFallback = fallback !== null
+      const layoutReady = subtreeLayoutIsReady(child);
+      const atSkippedFallback = layoutReady !== true
+        && fallback !== null
         && Math.abs(childHeight - fallback) <= 1
         && (known === null || Math.abs(known - fallback) > 1);
-      const ready = subtreeLayoutIsReady(child)
+      const ready = layoutReady !== false
         && childHeight > 0
         && !atSkippedFallback
         && (known === null || childHeight >= known - 1);

@@ -36,15 +36,20 @@ export function startInitialBottomSettle(args: InitialBottomSettleArgs): () => v
   let lastGeometry: { scrollHeight: number; clientHeight: number } | null = null;
   let stableCount = 0;
   let rafId = 0;
+  let cancelled = false;
 
   const tick = () => {
-    if (!isOwed() || !containerRef.current) return;
+    if (cancelled || !isOwed() || !containerRef.current) return;
     if (shouldYield()) {
       clear();
       return;
     }
     const container = containerRef.current;
-    writeScrollTop(container, container.scrollHeight);
+    // A short pane is already at its only scroll position. Do not issue a
+    // clamped bottom write on every settle frame while rows/pages are arriving.
+    if (container.scrollHeight > container.clientHeight) {
+      writeScrollTop(container, container.scrollHeight);
+    }
     const geometry = {
       scrollHeight: container.scrollHeight,
       clientHeight: container.clientHeight,
@@ -69,6 +74,7 @@ export function startInitialBottomSettle(args: InitialBottomSettleArgs): () => v
 
   rafId = requestAnimationFrame(tick);
   return () => {
+    cancelled = true;
     if (rafId) cancelAnimationFrame(rafId);
   };
 }

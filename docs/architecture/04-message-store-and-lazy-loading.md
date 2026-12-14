@@ -256,8 +256,9 @@ bounded read:
 - decision: after the drawn height has held still for a few frames, read one older page
   (`OLDER_MESSAGES_PAGE_SIZE` rows) and re-measure. A jump, an armed restore (which detaches the
   reader) or any user scroll input ends the fill and hands the viewport back.
-- stop: the first screen overflows (the gesture path owns older pages from there), the
-  prepended page reached the real history beginning, or `ATTACHED_LATEST_FILL_MAX_PAGES` pages
+- stop: an already-scrollable first screen is placed at the latest tail once and leaves older
+  paging to gestures; otherwise the fill ends when a prepend makes the screen scrollable, the
+  prepended page reaches the real history beginning, or `ATTACHED_LATEST_FILL_MAX_PAGES` pages
   were read. Collapsed work rows never grow the drawn height, so the cap — not the overflow — is
   what stops that stretch from becoming a full transcript read.
 - anchor: every prepend keeps the viewport on the latest-tail bottom (`placeAtBottom` through
@@ -368,7 +369,9 @@ before, or fails to chronologically precede it (`History shifted while bridging`
 `fetchMore` has the mirror defence: if the older page it just fetched overlaps the cache,
 reports a different `total`, or does not chronologically precede the rows it would be
 prepended to, it runs one bounded tail refresh and retries the older page once with the
-corrected offset. Two attempts, then it gives up and prepends nothing.
+corrected offset. `canRequest` is checked again after each awaited network response and before
+merging, so a response that arrives after a session or viewport ownership change is discarded.
+Two attempts, then it gives up and prepends nothing.
 
 ---
 
