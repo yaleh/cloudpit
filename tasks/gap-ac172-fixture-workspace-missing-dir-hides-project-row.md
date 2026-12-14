@@ -3,7 +3,7 @@ id: gap-ac172-fixture-workspace-missing-dir-hides-project-row
 title: AC-172 判据的 fixture workspace 未建目录：d5c2fae0c 的 Temporary 分组把 dirMissing
   行藏进默认折叠组，启动守卫在 resident-status-bar-workspace 项目行上红（1 failed / 3 did not
   run）；arming 前 mkdir 并在净检复跑四条用例
-status: todo
+status: ready
 labels:
   - gap
   - defect
