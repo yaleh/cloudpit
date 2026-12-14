@@ -219,8 +219,15 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * `agy-private-store-fork.test.ts`. These are new real-behaviour asserts for
  * this provider's fork path, not copies of another provider file; the
  * only-shrinks rule still binds.
+ * RECORDED CHANGE (2026-12-14, gap-ac507-acceptance-build-freshness-rebuild-stale-dist):
+ * re-pinned 103,169 → 103,302. The AC-507 acceptance gained a gate-free
+ * `(build)` arm covering the dist freshness decision table (reuse only when
+ * both build-info fingerprints name HEAD; rebuild on a stale/missing/corrupt
+ * fingerprint, a missing artifact, or an empty HEAD) and the real arm's
+ * HEAD-aware evidence-write split. No provider behaviour is copied; the added
+ * lines are the freshness meter's own acceptance.
  */
-const PROVIDER_TEST_LOC_BUDGET = 103_169;
+const PROVIDER_TEST_LOC_BUDGET = 103_302;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',

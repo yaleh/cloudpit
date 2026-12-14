@@ -25,10 +25,18 @@
  *   npx tsx --tsconfig server/tsconfig.json --test \
  *     server/modules/providers/tests/agy-fork-real-app-acceptance.test.ts
  *
- * Run the REAL acceptance arm (boots an isolated app, calls the real gateway
- * model, writes screenshots under `tmp/agy-fork-real-app-acceptance/` and the
- * committed evidence at `docs/evidence/gap-agy-fork-real-acceptance.json`):
+ * The REAL acceptance arm is gated by `AGY_FORK_ACCEPTANCE=1`. Its dist is
+ * HEAD-aware: the run reuses `dist` only when both build-info fingerprints name
+ * the current HEAD, and otherwise rebuilds (a stale bundle from an older HEAD
+ * must not be measured as though it were this tree). Every run writes its
+ * evidence under `tmp/agy-fork-real-app-acceptance/<runId>/`; the committed
+ * evidence at `docs/evidence/gap-agy-fork-real-acceptance.json` is only
+ * refreshed when `AGY_FORK_ACCEPTANCE_WRITE_EVIDENCE=1`, so a criterion run
+ * leaves no tracked file modified:
  *   AGY_FORK_ACCEPTANCE=1 npx tsx --tsconfig server/tsconfig.json --test \
+ *     server/modules/providers/tests/agy-fork-real-app-acceptance.test.ts
+ *   AGY_FORK_ACCEPTANCE=1 AGY_FORK_ACCEPTANCE_WRITE_EVIDENCE=1 \
+ *     npx tsx --tsconfig server/tsconfig.json --test \
  *     server/modules/providers/tests/agy-fork-real-app-acceptance.test.ts
  */
 import assert from 'node:assert/strict';
@@ -61,7 +69,7 @@ const {
   conversationPaths,
   resolveAgyHistoryEditRoots,
 } = await import('@/modules/providers/list/agy/sessions/agy-session-history-edit.formats.js');
-const { storageSha } = await import(
+const { sourceIsRunning, storageSha } = await import(
   '@/modules/providers/list/agy/sessions/agy-private-store-fork.js'
 );
 
@@ -74,6 +82,8 @@ const EVIDENCE_PATH = path.join(REPO_ROOT, 'docs/evidence/gap-agy-fork-real-acce
 const NOT_EVALUATED_PATH = path.join(REPO_ROOT, 'tmp', 'agy-fork-real-app-acceptance-not-evaluated.json');
 
 const GATE = process.env.AGY_FORK_ACCEPTANCE === '1';
+/** A criterion run must not rewrite a tracked file; only an explicit refresh does. */
+const WRITE_COMMITTED_EVIDENCE = process.env.AGY_FORK_ACCEPTANCE_WRITE_EVIDENCE === '1';
 const REQUIRED_AGY_VERSION = '1.5.30';
 const GATEWAY_PROFILE = 'tokyo-alpha';
 const GATEWAY_MODEL = 'v4.1flash';
@@ -155,16 +165,76 @@ if (GATE && !EXTERNAL.ok) {
   process.exit(3);
 }
 
-function buildIfMissing(): { server: string; client: string } {
+/** The `gitSha` recorded by a build-info file, or null when absent/unreadable. */
+function readBuildSha(infoPath: string): string | null {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(infoPath, 'utf8')) as { gitSha?: unknown };
+    return typeof parsed?.gitSha === 'string' && parsed.gitSha !== '' ? parsed.gitSha : null;
+  } catch {
+    return null;
+  }
+}
+
+type BuildDecision = { action: 'reuse' | 'rebuild'; reason: string };
+
+/**
+ * The pure build decision: reuse only when both artifacts exist AND both
+ * build-info fingerprints name the current HEAD (a non-empty HEAD). Everything
+ * else rebuilds — a bundle compiled from an older HEAD is never measured as
+ * though it were this tree.
+ */
+function decideBuild(input: {
+  serverEntryExists: boolean;
+  clientIndexExists: boolean;
+  serverSha: string | null;
+  clientSha: string | null;
+  headSha: string;
+}): BuildDecision {
+  const short = (sha: string | null): string => (sha ? sha.slice(0, 7) : 'missing');
+  const stale = `stale dist (server=${short(input.serverSha)}, client=${short(input.clientSha)}, HEAD=${short(input.headSha || null)})`;
+  if (input.headSha === '') {
+    return { action: 'rebuild', reason: 'HEAD is empty; cannot prove the bundle matches this tree' };
+  }
+  if (!input.serverEntryExists) {
+    return { action: 'rebuild', reason: `missing dist-server/server/index.js; ${stale}` };
+  }
+  if (!input.clientIndexExists) {
+    return { action: 'rebuild', reason: `missing dist/index.html; ${stale}` };
+  }
+  if (input.serverSha !== input.headSha || input.clientSha !== input.headSha) {
+    return { action: 'rebuild', reason: stale };
+  }
+  return { action: 'reuse', reason: `dist matches HEAD (${short(input.headSha)})` };
+}
+
+/**
+ * HEAD-aware build: reuse the existing bundle only when its recorded `gitSha`
+ * equals `headSha`; otherwise compile the current tree and assert both
+ * build-info files and both artifacts then name that HEAD.
+ */
+function buildForHead(headSha: string): { server: string; client: string } {
   const serverEntry = path.join(REPO_ROOT, 'dist-server', 'server', 'index.js');
   const clientIndex = path.join(REPO_ROOT, 'dist', 'index.html');
-  if (fs.existsSync(serverEntry) && fs.existsSync(clientIndex)) {
-    return { server: serverEntry, client: clientIndex };
+  const serverInfo = path.join(REPO_ROOT, 'dist-server', 'build-info.json');
+  const clientInfo = path.join(REPO_ROOT, 'dist', 'build-info.json');
+  const decision = decideBuild({
+    serverEntryExists: fs.existsSync(serverEntry),
+    clientIndexExists: fs.existsSync(clientIndex),
+    serverSha: readBuildSha(serverInfo),
+    clientSha: readBuildSha(clientInfo),
+    headSha,
+  });
+  console.log(`agy-fork-real-app-acceptance: ${decision.action}: ${decision.reason}`);
+  if (decision.action === 'rebuild') {
+    const build = spawnSync('npm', ['run', 'build'], { cwd: REPO_ROOT, encoding: 'utf8', timeout: 20 * 60_000, env: process.env });
+    assert.equal(build.status, 0, `npm run build must produce the app bundle for the acceptance run\n${(build.stderr ?? '').slice(-4000)}`);
+    assert.ok(fs.existsSync(serverEntry), 'dist-server/server/index.js after build');
+    assert.ok(fs.existsSync(clientIndex), 'dist/index.html after build');
+    const serverBuiltSha = readBuildSha(serverInfo);
+    const clientBuiltSha = readBuildSha(clientInfo);
+    assert.equal(serverBuiltSha, headSha, `dist-server/build-info.json gitSha ${serverBuiltSha ?? 'missing'} must equal HEAD ${headSha}`);
+    assert.equal(clientBuiltSha, headSha, `dist/build-info.json gitSha ${clientBuiltSha ?? 'missing'} must equal HEAD ${headSha}`);
   }
-  const build = spawnSync('npm', ['run', 'build'], { cwd: REPO_ROOT, encoding: 'utf8', timeout: 20 * 60_000, env: process.env });
-  assert.equal(build.status, 0, `npm run build must produce the app bundle for the acceptance run\n${(build.stderr ?? '').slice(-4000)}`);
-  assert.ok(fs.existsSync(serverEntry), 'dist-server/server/index.js after build');
-  assert.ok(fs.existsSync(clientIndex), 'dist/index.html after build');
   return { server: serverEntry, client: clientIndex };
 }
 
@@ -298,6 +368,7 @@ async function startIsolatedInstance(input: {
   port: number;
   jwtSecret: string;
   agyBinary: string;
+  headSha: string;
 }): Promise<Instance> {
   const { stateRoot, port, jwtSecret } = input;
   const home = path.join(stateRoot, 'home');
@@ -339,7 +410,7 @@ async function startIsolatedInstance(input: {
     CLAUDE_SESSION_SCOPE_SWEEP: 'off',
   };
 
-  const { server: serverEntry } = buildIfMissing();
+  const { server: serverEntry } = buildForHead(input.headSha);
   const logPath = path.join(stateRoot, 'server.log');
   const log = fs.openSync(logPath, 'a');
   const child = spawn(process.execPath, [serverEntry], {
@@ -457,6 +528,50 @@ test('(capability) agy advertises the measured private-store branch facet', () =
 });
 
 // ---------------------------------------------------------------------------
+// (build) The dist freshness decision — no gate, no model call.
+// ---------------------------------------------------------------------------
+test('(build) the dist freshness decision rebuilds a stale or missing bundle', () => {
+  const head = 'a'.repeat(40);
+  const old = 'e4a15c07872bd7d97159524a4423b358ada3570b';
+  const fresh = {
+    serverEntryExists: true,
+    clientIndexExists: true,
+    serverSha: head,
+    clientSha: head,
+    headSha: head,
+  };
+
+  assert.equal(decideBuild(fresh).action, 'reuse', 'both fingerprints match HEAD ⇒ reuse');
+  assert.equal(decideBuild({ ...fresh, serverSha: old }).action, 'rebuild', 'stale server fingerprint ⇒ rebuild');
+  assert.equal(decideBuild({ ...fresh, clientSha: old }).action, 'rebuild', 'stale client fingerprint ⇒ rebuild');
+  assert.equal(decideBuild({ ...fresh, serverSha: null }).action, 'rebuild', 'missing server build-info ⇒ rebuild');
+  assert.equal(decideBuild({ ...fresh, clientSha: null }).action, 'rebuild', 'corrupt client build-info ⇒ rebuild');
+  assert.equal(decideBuild({ ...fresh, serverEntryExists: false }).action, 'rebuild', 'missing server artifact ⇒ rebuild');
+  assert.equal(decideBuild({ ...fresh, clientIndexExists: false }).action, 'rebuild', 'missing client artifact ⇒ rebuild');
+  assert.equal(decideBuild({ ...fresh, headSha: '' }).action, 'rebuild', 'empty HEAD cannot prove freshness ⇒ rebuild');
+
+  const staleReason = decideBuild({ ...fresh, serverSha: old }).reason;
+  assert.match(
+    staleReason,
+    /^stale dist \(server=e4a15c0, client=aaaaaaa, HEAD=aaaaaaa\)$/,
+    'the rebuild reason names both recorded shas and the HEAD',
+  );
+
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-fork-build-info-'));
+  try {
+    fs.writeFileSync(path.join(root, 'ok.json'), JSON.stringify({ gitSha: head, builtAt: 'x' }));
+    fs.writeFileSync(path.join(root, 'corrupt.json'), '{not json');
+    fs.writeFileSync(path.join(root, 'empty.json'), JSON.stringify({ gitSha: '' }));
+    assert.equal(readBuildSha(path.join(root, 'ok.json')), head, 'a build-info gitSha is read verbatim');
+    assert.equal(readBuildSha(path.join(root, 'corrupt.json')), null, 'an unparseable build-info reads as null');
+    assert.equal(readBuildSha(path.join(root, 'empty.json')), null, 'an empty gitSha reads as null');
+    assert.equal(readBuildSha(path.join(root, 'absent.json')), null, 'an absent build-info reads as null');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------------------
 // (real) The isolated real-app acceptance run.
 // ---------------------------------------------------------------------------
 test(
@@ -465,11 +580,14 @@ test(
   async () => {
     assert.ok(EXTERNAL.binary, 'a real agy executable');
     fs.mkdirSync(SCREENSHOT_ROOT, { recursive: true });
-    fs.mkdirSync(path.dirname(EVIDENCE_PATH), { recursive: true });
+    if (WRITE_COMMITTED_EVIDENCE) fs.mkdirSync(path.dirname(EVIDENCE_PATH), { recursive: true });
 
     const runId = `run-${Date.now()}`;
     const stateRoot = path.join(EVIDENCE_ROOT, runId);
     fs.mkdirSync(stateRoot, { recursive: true, mode: 0o700 });
+    /** Per-run evidence; a criterion run never touches the tracked file. */
+    const runEvidencePath = path.join(stateRoot, 'evidence.json');
+    const failedEvidencePath = path.join(stateRoot, 'evidence-failed.json');
     const port = await pickFreePort();
     const jwtSecret = crypto.randomBytes(32).toString('hex');
     const nonce = crypto.randomBytes(4).toString('hex');
@@ -500,10 +618,12 @@ test(
     };
 
     try {
-      instance = await startIsolatedInstance({ stateRoot, port, jwtSecret, agyBinary: EXTERNAL.binary });
-      const baseUrl = instance.baseUrl;
+      // Read the HEAD once, before anything boots: the bundle must be built
+      // from this exact tree, not from whatever dist happened to be lying around.
       const headSha = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: REPO_ROOT, encoding: 'utf8' }).stdout.trim();
       evidence.worktreeHead = headSha;
+      instance = await startIsolatedInstance({ stateRoot, port, jwtSecret, agyBinary: EXTERNAL.binary, headSha });
+      const baseUrl = instance.baseUrl;
       const health = await (await fetch(`${instance.baseUrl}/health`, { signal: AbortSignal.timeout(5_000) })).json() as Frame;
       assert.equal(health.buildSha, headSha, 'the isolated instance runs the worktree HEAD build');
       evidence.health = { status: health.status, buildSha: health.buildSha };
@@ -769,6 +889,16 @@ test(
       const total = Number(usage?.sessionSpend?.totalTokens ?? usage?.used ?? 0);
       assert.ok(Number.isFinite(total) && total > 0, 'the branch token usage is a non-zero reading');
 
+      // The fork service refuses a conversation whose own summary row still
+      // says a run is in progress (RUN_IN_PROGRESS). The source was quiesced to
+      // IDLE before the first fork; the branch's host stayed attached across
+      // the reload, so quiesce it the same way. This is a synchronization
+      // step — the second fork itself must still succeed through the shipped
+      // service.
+      const closeBranchHost = await api(instance.baseUrl, `/api/session-hosts/${forkedAppSessionId}/close`, { method: 'POST', token });
+      assert.ok(closeBranchHost.ok || closeBranchHost.status === 404 || closeBranchHost.status === 409, `close branch host: ${JSON.stringify(closeBranchHost.body)}`);
+      await waitFor(() => !sourceIsRunning(forkedPaths), 'the branch conversation status to leave RUNNING', 30_000);
+
       // Second fork: the branch itself can be forked (the one-level limit is gone).
       const secondFork = await api(instance.baseUrl, `/api/providers/sessions/${forkedAppSessionId}/fork`, {
         method: 'POST', token, body: {},
@@ -825,11 +955,14 @@ test(
 
       evidence.finishedAt = new Date().toISOString();
       evidence.ok = true;
-      fs.writeFileSync(EVIDENCE_PATH, JSON.stringify(evidence, null, 2));
+      fs.writeFileSync(runEvidencePath, JSON.stringify(evidence, null, 2));
+      if (WRITE_COMMITTED_EVIDENCE) fs.writeFileSync(EVIDENCE_PATH, JSON.stringify(evidence, null, 2));
     } catch (error) {
       evidence.ok = false;
       evidence.error = error instanceof Error ? error.message : String(error);
-      fs.writeFileSync(EVIDENCE_PATH, JSON.stringify(evidence, null, 2));
+      // A failure never overwrites the committed evidence: it belongs to the
+      // run's own directory only.
+      fs.writeFileSync(failedEvidencePath, JSON.stringify(evidence, null, 2));
       throw error;
     } finally {
       try { if (browser) await browser.close(); } catch { /* already closed */ }
