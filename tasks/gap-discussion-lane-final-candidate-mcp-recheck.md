@@ -11,6 +11,7 @@ extra:
 depends_on:
   - gap-discussion-lane-fork-row-after-send
   - gap-acceptance-instance-fixture-model-seeding
+  - gap-discussion-lane-direct-load-project-identity
 goal_ac: AC-478
 ---
 ## Proposal
