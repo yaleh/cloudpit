@@ -84,3 +84,11 @@ extra:
 - Tests kept green: `provider-models.service.test.ts` + `provider.routes.test.ts` + `codex-model-provider-option.test.ts` + `codex-provider-model-binding.test.ts` → 61 pass / 0 fail; `wireContractTypeSync.test.ts` + `agyProviderDescriptor.test.ts` + `modelCatalog.test.ts` → 24 pass / 0 fail; `architecture-ratchet.test.ts` → 9 pass / 0 fail (lineBudget total 313291→313195, no baseline raised; the oversize files' comment prose was compacted to keep every reading at or below its pin).
 - Completion record: 本任务只补后端元数据，Claude 运行时零改动；UI 由 Phase 2、测试由 Phase 3 承担。
 该轴仍暗,理由:本任务只补自定义模型 effort 的后端元数据（类型/DB/repository/merge/service/capability/route），未改模块依赖或分层关系，且为守住 architecture-ratchet 行预算只对既有注释做等量压缩，没有可比的 L_D/L_G 新读数。
+
+## Blocker
+
+**2026-12-14T16:31:07.272Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/provider-runtime-contract.test.ts:   AssertionError [ERR_ASSERTION]: provider test LOC 103597 exceeds the 103391-line budget; move shared behaviour into providerRuntimeContract.ts instead of copying a provider file [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/database/tests/migrations-ensure-columns.test.ts,server/modules/database/tests/provider-models.db.integration.test.ts,server/modules/providers/tests/codebuddy-frontend.test.ts,server/modules/providers/tests/dsh-frontend.test.ts,server/modules/database/tests/migrations-ensure-columns.test.ts,server/modules/database/tests/provider-models.db.integration.test.ts,server/modules/providers/tests/codebuddy-frontend.test.ts,server/modules/providers/tests/dsh-frontend.test.ts changed=server/modules/providers/tests/provider-runtime-contract.test.ts]
+- run_id：wk-prod-anchor
+- session_id：ca24a9b3-f0dc-4be9-b071-61104b3adddf
