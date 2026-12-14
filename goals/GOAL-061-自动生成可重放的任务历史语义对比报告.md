@@ -1,7 +1,7 @@
 ---
 id: GOAL-061
 title: 自动生成可重放的任务历史语义对比报告
-status: active
+status: achieved
 kind: goal
 origin: 基于 2026-12-13 的真实 task-history
   语义生成对比实验及本会话确认的自动化实现方案；用户授权创建并激活目标。实现范围：只读获取 Quay task
@@ -13,6 +13,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-14T08:55:48.145Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: all ACs achieved + sufficiency covered"
 ---
 ## 背景
 
