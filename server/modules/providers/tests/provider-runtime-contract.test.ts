@@ -233,7 +233,7 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * or identical edit). These assert this provider's own edit store behaviour;
  * no shared helper behaviour is duplicated.
  * RECORDED CHANGE (2026-12-15, custom-claude-model-effort-phase1-backend):
- * re-pinned 103,391 → 103,601. Adding `effortLevels` to the capability matrix
+ * re-pinned 103,391 → 103,651. Adding `effortLevels` to the capability matrix
  * and `effort_values`/`effort_default` to `provider_models` changed two shapes
  * that existing tests pin field by field, so their fixtures gained exactly the
  * new fields (`codebuddy-frontend.test.ts`, `dsh-frontend.test.ts`, the
@@ -241,11 +241,13 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * and the column list in `provider-models.db.integration.test.ts`). Those are
  * updates to shipped pins for a changed contract, not new provider behaviour or
  * a copied provider file; no shared helper behaviour was duplicated, so the
- * shared-suite rule does not apply. Measured in this worktree after the pre-exit
- * `git merge develop`, so the reading is the merged corpus. The only-shrinks
+ * shared-suite rule does not apply. The pre-exit `git merge develop` was then
+ * re-measured (this branch plus develop at 2f1f17a4f): 103,651 excluding the
+ * ratchet file itself, so 103,601 had been read before the final develop merge
+ * and the budget is corrected to that merged-corpus reading. The only-shrinks
  * rule still binds the corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 103_601;
+const PROVIDER_TEST_LOC_BUDGET = 103_651;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
