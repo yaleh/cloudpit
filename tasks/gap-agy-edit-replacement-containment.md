@@ -74,3 +74,11 @@ depends_on: []
 - 真实 journal 离线重放（只读）：`npx tsx --tsconfig server/tsconfig.json docs/evidence/gap-agy-edit-replacement-containment/replay.mjs` → anchor=679、journal `state=rolled-back`、oldText=364 B、replacementText=1066 B、payload=3936 B；rewrite 非 null 且可 reparse，两个 leaf 均等于 replacement；真实 conversation DB / 两个 transcript / journal 的重放前后 sha256 逐项相同（`byteIdentical=true`），`writerEntryPointsCalled=false`；未调用 `applyEdit`/`rewriteConversation`/`restore`。
 - 脱敏：证据与提交只记录路径、计数与 sha256，未写入 JWT、journal 的 oldText/replacementText 原文。
 - 该轴仍暗,理由:本任务只改 agy 私有存储事务的字节改写不变量,未新增包/模块边界,架构扇出轴无新增读数。
+
+## Blocker
+
+**2026-12-14T15:10:47.903Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat/transcript/ChatMessagesPane.tsx 853→855 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/shared/tests/architecture-ratchet.test.ts]
+- run_id：wk-prod-anchor
+- session_id：f7010f0f-abcd-4094-be8c-90a23355328c
