@@ -222,7 +222,10 @@
     "bulk": {
       "selectAll": "全选当前筛选结果",
       "archive": "归档",
-      "delete": "删除"
+      "delete": "删除",
+      "selected": "已选择 {{count}} 项",
+      "protected": "{{count}} 项受保护",
+      "allProtected": "选中的会话都在使用中（有运行中的对话或活跃宿主），无法删除。"
     }
   },
   "temporary": {
