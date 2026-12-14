@@ -25,6 +25,7 @@ import type { ProjectSession } from '@/shared/types';
 import {
   DISCUSSION_LANE_CHANGED_EVENT,
   fetchDiscussionList,
+  fetchDiscussionSession,
   setDiscussionVisibility,
   type DiscussionLaneItem,
   type DiscussionLaneListView,
@@ -33,14 +34,47 @@ import {
 type SidebarDiscussionCollectionProps = {
   /** The mainline whose discussions this block shows; null renders nothing. */
   selectedSession: ProjectSession | null;
+  /**
+   * Opens a discussion by its APPLICATION session id. Defaults to a real
+   * navigation to `/session/<id>`: the router basename is honoured when the
+   * deployment pinned one.
+   */
+  onOpenDiscussion?: (sessionId: string) => void;
 };
 
-export default function SidebarDiscussionCollection({ selectedSession }: SidebarDiscussionCollectionProps) {
+/** Navigates to a discussion's application-id route (never the provider id). */
+function navigateToDiscussion(sessionId: string): void {
+  if (typeof window === 'undefined') return;
+  const basename = (window as Window & { __ROUTER_BASENAME__?: string }).__ROUTER_BASENAME__ ?? '';
+  window.location.assign(`${basename.replace(/\/+$/, '')}/session/${encodeURIComponent(sessionId)}`);
+}
+
+export default function SidebarDiscussionCollection({ selectedSession, onOpenDiscussion }: SidebarDiscussionCollectionProps) {
   const { t } = useTranslation();
-  const sourceSessionId = selectedSession?.id ?? null;
+  const openDiscussion = onOpenDiscussion ?? navigateToDiscussion;
+  const selectedSessionId = selectedSession?.id ?? null;
+  // While viewing a discussion the selected session's id is the discussion's
+  // APPLICATION id, but its collection belongs to the SOURCE mainline. Resolve
+  // the discussion first, so the block never queries a mainline id that has no
+  // records (which used to make it silently disappear on the discussion page).
+  const [sourceSessionId, setSourceSessionId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(true);
   const [view, setView] = useState<DiscussionLaneListView | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!selectedSessionId) {
+      setSourceSessionId(null);
+      return undefined;
+    }
+    let cancelled = false;
+    void fetchDiscussionSession(selectedSessionId).then((discussion) => {
+      if (!cancelled) setSourceSessionId(discussion?.sourceSessionId ?? selectedSessionId);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedSessionId]);
 
   const refresh = useCallback(async () => {
     if (!sourceSessionId) {
@@ -100,12 +134,20 @@ export default function SidebarDiscussionCollection({ selectedSession }: Sidebar
         className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-left hover:bg-accent/50"
       >
         <MessagesSquare className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
-        <span className="min-w-0 flex-1 truncate text-[12px] text-foreground">
+        {/* The row's identity is the discussion's APPLICATION session id, never
+            the provider-native fork id: navigating by the provider id would open
+            the editable mainline transcript. */}
+        <button
+          type="button"
+          data-discussion-open-route={item.sessionId}
+          onClick={() => openDiscussion(item.sessionId)}
+          className="min-w-0 flex-1 truncate text-left text-[12px] text-foreground hover:underline"
+        >
           {t('discussions.itemTitle', {
             defaultValue: 'Discussion · {{anchor}}',
             anchor: item.anchorId.slice(0, 8),
           })}
-        </span>
+        </button>
         {item.readOnly && (
           <span
             data-discussion-readonly-marker="true"

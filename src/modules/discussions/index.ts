@@ -20,6 +20,7 @@ export {
   DISCUSSION_LANE_CHANGED_EVENT,
   DiscussionLaneContext,
   fetchDiscussionList,
+  fetchDiscussionSession,
   notifyDiscussionsChanged,
   setDiscussionVisibility,
   useDiscussionLane,
