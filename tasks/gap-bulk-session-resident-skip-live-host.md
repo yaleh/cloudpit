@@ -2,7 +2,7 @@
 id: gap-bulk-session-resident-skip-live-host
 title: 批量会话删除对 dead resident 行误报 skip：守卫改为 liveHostForSession + active
   run，选择阶段返回 protected 计数
-status: todo
+status: ready
 labels:
   - gap
 parent: null
