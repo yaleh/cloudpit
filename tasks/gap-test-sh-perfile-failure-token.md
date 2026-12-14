@@ -27,18 +27,35 @@ quay 仓的消费者端已定义 `__PERFILE_FAILURE__ <path> failure=<token>` �
 
 ## AC
 
-- [ ] AC1 真实失败 fixture 的 report 中，失败文件在 `__PERFILE__` / `__PERFILE_KIND__` 之后有且只有一条 `__PERFILE_FAILURE__ <path> failure=<非空 token>`；通过 fixture 一条也没有。判据：`bash scripts/suite-infra-attribution-check.sh`（exit 0，checker 打印实际行）。
-- [ ] AC2 token 是单行、非空、≤300 字符，且等于 first-error 文本剥掉 `<Something>Error|Exception [CODE]: ` 前缀后的逐字内容；checker 对 assert fixture 断言精确 token。判据：`bash scripts/suite-infra-attribution-check.sh`（exit 0）。
-- [ ] AC3 负控（可证伪）：从 `scripts/test.sh` 的副本删掉 `__PERFILE_FAILURE__` 发射行，checker 必须非零退出并逐字点名缺失字段。判据：`bash scripts/suite-infra-attribution-check.sh`（exit 0；checker 内部跑该副本，失败时打印它命中的缺失字段）。
-- [ ] AC4 旧契约不动：`__PERFILE__`、`__PERFILE_KIND__`、`not ok` 三类行形状与计数不变；`grep -cE '^__PERFILE__ .* failure=' <report>` = 0，新行不进入 per-file 记录集。判据：`bash scripts/suite-infra-attribution-check.sh`（exit 0）。
-- [ ] AC5 shell 语法与既有 checker 回归：`bash -n scripts/test.sh` exit 0；`bash scripts/suite-infra-attribution-check.sh` exit 0。判据：`bash -n scripts/test.sh`（exit 0）。
+- [x] AC1 真实失败 fixture 的 report 中，失败文件在 `__PERFILE__` / `__PERFILE_KIND__` 之后有且只有一条 `__PERFILE_FAILURE__ <path> failure=<非空 token>`；通过 fixture 一条也没有。判据：`bash scripts/suite-infra-attribution-check.sh`（exit 0，checker 打印实际行）。
+- [x] AC2 token 是单行、非空、≤300 字符，且等于 first-error 文本剥掉 `<Something>Error|Exception [CODE]: ` 前缀后的逐字内容；checker 对 assert fixture 断言精确 token。判据：`bash scripts/suite-infra-attribution-check.sh`（exit 0）。
+- [x] AC3 负控（可证伪）：从 `scripts/test.sh` 的副本删掉 `__PERFILE_FAILURE__` 发射行，checker 必须非零退出并逐字点名缺失字段。判据：`bash scripts/suite-infra-attribution-check.sh`（exit 0；checker 内部跑该副本，失败时打印它命中的缺失字段）。
+- [x] AC4 旧契约不动：`__PERFILE__`、`__PERFILE_KIND__`、`not ok` 三类行形状与计数不变；`grep -cE '^__PERFILE__ .* failure=' <report>` = 0，新行不进入 per-file 记录集。判据：`bash scripts/suite-infra-attribution-check.sh`（exit 0）。
+- [x] AC5 shell 语法与既有 checker 回归：`bash -n scripts/test.sh` exit 0；`bash scripts/suite-infra-attribution-check.sh` exit 0。判据：`bash -n scripts/test.sh`（exit 0）。
 
 ## DoD
 
 真实落地：在一次真实的 `scripts/test.sh` 失败运行（不是合成字符串）里，失败文件实际打出 `__PERFILE_FAILURE__`，通过文件不打；`scripts/suite-infra-attribution-check.sh` 用真实 fixture 复跑通过，且删行负控能让 checker 非零退出。证据贴出报告里的实际行、`grep -c` 两向计数（失败文件 1 / 通过文件 0）、以及 `__PERFILE__` / `__PERFILE_KIND__` / `not ok` 旧形状的逐字读数。quay 的消费者端不在本任务交付面内；本任务与它解耦。
 
+## 验证记录
+
+- 真实混合运行（`bash scripts/test.sh server/.suite-check/fail.fixture.ts server/.suite-check/pass.fixture.ts`，rc=1）逐字读数：
+  - `__PERFILE__ duration_ms=214 server/.suite-check/fail.fixture.ts passed=false end_ms=1797267281540`
+  - `__PERFILE_KIND__ file=server/.suite-check/fail.fixture.ts kind=assert`
+  - `__PERFILE_FAILURE__ server/.suite-check/fail.fixture.ts failure=Expected values to be strictly equal:`
+  - `__PERFILE__ duration_ms=212 server/.suite-check/pass.fixture.ts passed=true end_ms=1797267281540`
+  - `not ok - server/.suite-check/fail.fixture.ts:   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:`
+- 两向计数：失败文件 `__PERFILE_FAILURE__` = 1；通过文件 = 0；`grep -cE '^__PERFILE__ .* failure=' <report>` = 0。
+- `bash scripts/suite-infra-attribution-check.sh` exit 0（infra/spawn-timeout、infra/worker-death、assert/real-failure、pass/clean-file 与 falsify/always-assert、falsify/no-kind-field、falsify/no-failure-text 全 CHECK OK；assert fixture 精确 token 为 `Expected values to be strictly equal:`；删行负控 exit 1 并点名缺失 `__PERFILE_FAILURE__`）。
+- `bash -n scripts/test.sh` exit 0；`bash scripts/test.sh server/shared/tests/quay-test-script.test.ts` exit 0（complete-run stdout 允许清单已纳入新行）。
+
+## ADR-007 暗轴
+
+该轴仍暗,理由:本任务只改 scripts/ 的 shell 生产端与一个既有测试的 stdout 允许清单，不新增或移动模块/依赖边，架构层读数不适用于 shell 脚本交付面。
+
 ## Touches
 
 - scripts/test.sh
 - scripts/suite-infra-attribution-check.sh
+- server/shared/tests/quay-test-script.test.ts
 - tasks/gap-test-sh-perfile-failure-token.md
