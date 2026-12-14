@@ -22,9 +22,10 @@ import { AppError } from '@/shared/utils.js';
  * hands the private-store copy to AC-505's `forkToNewConversation`. The result
  * is a NEW provider id whose store is self-contained; no ACP verb is sent.
  *
- * CAPABILITY. Mounting this facet does not flip `supportsSessionForking`: that
- * flag is the frontend's gate and opens only after the AC-507 app acceptance.
- * A direct caller (that acceptance) can already drive the provider face.
+ * CAPABILITY. Mounting this facet does not itself flip `supportsSessionForking`;
+ * that flag is the frontend's gate. The AC-507 real app acceptance proved the
+ * whole path and flipped it on, and a direct caller can drive the provider face
+ * the same way.
  *
  * FAILURE IS A REFUSAL, NOT A HALF SESSION. A source with no transcript, an
  * anchor that names no typed turn, a running source and a broken target store

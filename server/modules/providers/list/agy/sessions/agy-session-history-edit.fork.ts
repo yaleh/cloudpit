@@ -111,12 +111,31 @@ function copyConversationStore(sourcePaths: Paths, targetPaths: Paths): void {
   fs.cpSync(path.dirname(sourcePaths.full), targetLogs, { recursive: true });
 }
 
-/** Generation rows that reference a removed step (or a step no persisted payload proves). */
-function pruneGeneration(db: Database.Database, stepOf: Map<string, number | null>, cutStepIndex: number): number[] {
+/**
+ * Generation rows that belong to the removed suffix.
+ *
+ * Two proofs, in order:
+ *  1. the record's retained text names a removed tail prompt — a live agy
+ *     checkpoint consolidates every typed prompt into one record and carries
+ *     no `resp_` ids, so text is the only evidence it covers the suffix, and a
+ *     record carrying tail text can never be prefix-only;
+ *  2. otherwise the record's response ids map to a removed step.
+ *
+ * An unresolvable response id on a record that does NOT name a tail prompt is
+ * still an ambiguity the branch refuses; it is never guessed away.
+ */
+function pruneGeneration(
+  db: Database.Database,
+  stepOf: Map<string, number | null>,
+  cutStepIndex: number,
+  tailTexts: string[],
+): number[] {
+  const needles = tailTexts.map((text) => Buffer.from(text)).filter((needle) => needle.length > 0);
   const doomed: number[] = [];
   for (const row of db.prepare('select idx, data from gen_metadata order by idx').all() as Array<{ idx: number; data: unknown }>) {
     const data = row.data;
     if (!isBuffer(data)) fail('AGY_HISTORY_FORK_UNSUPPORTED', `generation metadata row ${row.idx} is not a blob.`, 422);
+    if (needles.some((needle) => data.includes(needle))) { doomed.push(row.idx); continue; }
     for (const id of responseIds(data)) {
       const step = stepOf.get(id);
       if (step === undefined || step === null) fail('AGY_HISTORY_FORK_UNSUPPORTED', `generation metadata row ${row.idx} references an unresolvable response id; refusing an ambiguous branch.`, 422);
@@ -126,8 +145,50 @@ function pruneGeneration(db: Database.Database, stepOf: Map<string, number | nul
   return doomed;
 }
 
+/**
+ * The trajectory identity agy minted for the freshly allocated target id.
+ *
+ * `session/new` writes `trajectory_meta` (its `cascade_id` IS the provider id)
+ * and a `trajectory_metadata_blob` carrying the target's executor id. Copying
+ * the source database over that file would replace both with the SOURCE's
+ * trajectory/executor, and agy's `session/load` then answers
+ * `trajectory … loaded but executor not found in map` — the branch is not
+ * loadable. These rows are captured before the copy and restored after it, so
+ * the target keeps its own identity while carrying the copied conversation.
+ */
+type TargetIdentity = {
+  trajectoryMeta: AnyRecord[];
+  metadataBlob: Array<{ id: string; data: Buffer }>;
+};
+
+function readTargetIdentity(targetPaths: Paths): TargetIdentity | null {
+  // A hand-supplied target id (a unit fixture) has no allocated database; that
+  // path keeps the pure-copy behavior because it never loads the target.
+  if (!fs.existsSync(targetPaths.convDb)) return null;
+  const db = new Database(targetPaths.convDb, { readonly: true, fileMustExist: true });
+  try {
+    return {
+      trajectoryMeta: db.prepare('select * from trajectory_meta').all() as AnyRecord[],
+      metadataBlob: (db.prepare('select id, data from trajectory_metadata_blob').all() as Array<{ id: string; data: unknown }>)
+        .filter((row) => isBuffer(row.data))
+        .map((row) => ({ id: row.id, data: Buffer.from(row.data as Buffer) })),
+    };
+  } finally { db.close(); }
+}
+
+function restoreTargetIdentity(db: Database.Database, identity: TargetIdentity): void {
+  db.prepare('delete from trajectory_meta').run();
+  const insertMeta = db.prepare('insert into trajectory_meta (trajectory_id, cascade_id, trajectory_type, source) values (?,?,?,?)');
+  for (const row of identity.trajectoryMeta) {
+    insertMeta.run(row.trajectory_id, row.cascade_id, row.trajectory_type, row.source);
+  }
+  db.prepare('delete from trajectory_metadata_blob').run();
+  const insertBlob = db.prepare('insert into trajectory_metadata_blob (id, data) values (?,?)');
+  for (const row of identity.metadataBlob) insertBlob.run(row.id, row.data);
+}
+
 /** Rewrites every mutable surface on the target to the source's retained prefix. */
-function cutTargetStore(sourcePaths: Paths, targetPaths: Paths, cut: TargetCut): { full: Buffer } {
+function cutTargetStore(sourcePaths: Paths, targetPaths: Paths, cut: TargetCut, identity: TargetIdentity | null): { full: Buffer } {
   const full = fs.readFileSync(sourcePaths.full).subarray(0, cut.plan.fullCutByte);
   const compact = fs.readFileSync(sourcePaths.compact).subarray(0, cut.plan.compactCutByte);
   fs.writeFileSync(targetPaths.full, full);
@@ -137,12 +198,13 @@ function cutTargetStore(sourcePaths: Paths, targetPaths: Paths, cut: TargetCut):
   const db = new Database(targetPaths.convDb, { fileMustExist: true });
   try {
     const stepOf = stepResponseIndex(db);
-    const doomed = pruneGeneration(db, stepOf, cut.cutStepIndex);
+    const doomed = pruneGeneration(db, stepOf, cut.cutStepIndex, cut.tailTexts);
     const deleteGeneration = db.prepare('delete from gen_metadata where idx = ?');
     db.transaction(() => {
       db.prepare('delete from steps where idx >= ?').run(cut.cutStepIndex);
       db.prepare('delete from parent_references where idx >= ?').run(cut.cutStepIndex);
       for (const idx of doomed) deleteGeneration.run(idx);
+      if (identity) restoreTargetIdentity(db, identity);
     })();
     try { db.pragma('wal_checkpoint(TRUNCATE)'); } catch { /* not in WAL mode */ }
     if ((db.prepare('pragma integrity_check').get() as { integrity_check?: string }).integrity_check !== 'ok') {
@@ -210,8 +272,10 @@ function seedTargetSummary(sourcePaths: Paths, targetPaths: Paths): void {
 /** Called only for the target id; the source paths are never passed to a mutator. */
 export function materializeFork(input: { sourcePaths: Paths; targetPaths: Paths; anchorStepIndex: number }): TargetCut {
   const cut = planForkCut(input.sourcePaths, input.anchorStepIndex);
+  // Read the allocated target's identity BEFORE the source copy overwrites it.
+  const identity = readTargetIdentity(input.targetPaths);
   copyConversationStore(input.sourcePaths, input.targetPaths);
-  const { full } = cutTargetStore(input.sourcePaths, input.targetPaths, cut);
+  const { full } = cutTargetStore(input.sourcePaths, input.targetPaths, cut, identity);
   assertTargetClear(input.targetPaths, cut.tailTexts, cut.cutStepIndex);
   seedTargetSummary(input.sourcePaths, input.targetPaths);
   writeSearchIndex(input.targetPaths, {

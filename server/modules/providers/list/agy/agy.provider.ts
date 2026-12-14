@@ -139,9 +139,9 @@ export class AgyProvider extends AbstractProvider {
    * Transcript branching over the private store (AC-506): a new provider
    * conversation copied from the source's whole store, never ACP `session/fork`.
    *
-   * Mounting this facet does NOT make forking a user-visible capability — the
-   * frontend reads `supportsSessionForking`, which stays `false` until AC-507's
-   * real app acceptance proves the whole path. This face is what that
+   * Mounting this facet does NOT itself make forking a user-visible capability;
+   * the frontend reads `supportsSessionForking`, which the AC-507 real app
+   * acceptance flipped on after proving the whole path. This face is what that
    * acceptance (and a direct caller) drives.
    */
   readonly fork: IProviderFork = new AgyForkProvider();

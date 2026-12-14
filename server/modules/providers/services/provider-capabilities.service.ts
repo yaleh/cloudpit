@@ -610,10 +610,12 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // fork is mounted as its own facet (`AgyForkProvider`, AC-506) and does not
     // ride this edit path.
     supportsMessageEditing: true,
-    // The provider mounts the private-store branch facet, but the user-visible
-    // fork action stays gated on this capability until AC-507's real app
-    // acceptance proves the whole path.
-    supportsSessionForking: false,
+    // The provider mounts the private-store branch facet and the REAL acceptance
+    // (AC-507) proved the whole path on agy 1.5.30: a copied store cut at the
+    // anchor turn loads and answers from the retained prefix only, the source
+    // is byte-identical, and no ACP `session/fork` is sent. The user-visible
+    // fork action is therefore offered.
+    supportsSessionForking: true,
     // ACP session/new advertises built-in models only; session/set_model
     // refuses every custom id. The library must not offer what the runtime
     // cannot select (the model service reads this, never a provider id).

@@ -328,6 +328,16 @@ export class AgyAcpClient {
   }
 
   /**
+   * EXPERIMENT-ONLY (AC-507): the native ACP `session/fork` verb.
+   *
+   * The product branch path does not use it: agy's fork is a split store, so
+   * the app copies the private store instead (`AgyForkProvider`). The AC-507
+   * real acceptance asserts the product sends zero `session/fork` frames. This
+   * method is retained only for the experiment-only
+   * `agy-edit-fork.service.ts`, which nothing in the product imports.
+   *
+   * @experiment-only
+   *
    * Branches one conversation at a provider step (`step-<n>`).
    *
    * The ONLY shape agy consumes is the nested `_meta.jetbrains.air.fork`

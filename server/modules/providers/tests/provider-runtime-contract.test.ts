@@ -207,8 +207,20 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * `agy-read-facets.test.ts` and the agy `fork` facet in this contract's own
  * fixture table. These are new real-behaviour asserts for this provider, not
  * copies of another provider file; the only-shrinks rule still binds.
+ * RECORDED CHANGE (2026-12-14, gap-agy-fork-real-acceptance): re-pinned
+ * 102,276 → 103,169. The AC-507 real acceptance added the new real-app
+ * criterion `agy-fork-real-app-acceptance.test.ts`: an isolated app boots the
+ * real agy 1.5.30 gateway profile, runs two turns, forks the first answer
+ * through the shipped control, asserts the branch replays only that turn and
+ * answers a follow-up from it, reloads/searches/reads token usage, forks the
+ * branch again, verifies the source store is byte-identical and the product
+ * emits no ACP `session/fork` frame. The branch materializer's generation
+ * prune and target-identity restore are covered there and in the existing
+ * `agy-private-store-fork.test.ts`. These are new real-behaviour asserts for
+ * this provider's fork path, not copies of another provider file; the
+ * only-shrinks rule still binds.
  */
-const PROVIDER_TEST_LOC_BUDGET = 102_276;
+const PROVIDER_TEST_LOC_BUDGET = 103_169;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
@@ -232,7 +244,10 @@ const agyFixture: ProviderRuntimeContractFixture = {
     ],
     capabilities: {
       supportsTokenUsage: true,
-      supportsSessionForking: false,
+      // AC-507's real 1.5.30 acceptance proved the app-owned private-store
+      // branch (copied store, no ACP `session/fork`), so the user-visible fork
+      // is advertised.
+      supportsSessionForking: true,
     },
     // agy reads `~/.gemini/antigravity-cli`; the throwaway home must not hold it.
     forbiddenHomeEntry: '.gemini',
