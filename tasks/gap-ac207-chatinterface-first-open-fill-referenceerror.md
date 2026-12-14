@@ -1,7 +1,7 @@
 ---
 id: gap-ac207-chatinterface-first-open-fill-referenceerror
 title: AC-207 判据复跑红：ChatInterface 因 setFirstOpenFillActive 未定义而崩，密度/搜索读数无从谈起
-status: todo
+status: ready
 labels:
   - gap
   - defect
