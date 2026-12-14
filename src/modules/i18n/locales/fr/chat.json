@@ -490,5 +490,11 @@
     "alwaysAccept": "Toujours accepter",
     "alwaysReject": "Toujours refuser"
   },
-  "messageNotFound": "Aucun message avec cet identifiant n’a été trouvé."
+  "messageNotFound": "Aucun message avec cet identifiant n’a été trouvé.",
+  "modelLibrary": {
+    "effortLevels": "Niveaux de raisonnement",
+    "effortLevelsHint": "Cloudpit enverra ces niveaux ; le respect par l'upstream n'est pas vérifié.",
+    "effortSummary": "Raisonnement : {{levels}}",
+    "useClaudeLevels": "Utiliser les niveaux Claude"
+  }
 }

@@ -617,5 +617,11 @@
     "alwaysAccept": "Always accept",
     "alwaysReject": "Always reject"
   },
-  "messageNotFound": "No message with that id was found."
+  "messageNotFound": "No message with that id was found.",
+  "modelLibrary": {
+    "effortLevels": "Reasoning levels",
+    "effortLevelsHint": "Cloudpit will send these levels; whether the upstream honors them is not verified.",
+    "effortSummary": "Reasoning: {{levels}}",
+    "useClaudeLevels": "Use Claude levels"
+  }
 }

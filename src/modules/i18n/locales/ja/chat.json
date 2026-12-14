@@ -476,5 +476,11 @@
     "alwaysAccept": "常に許可",
     "alwaysReject": "常に拒否"
   },
-  "messageNotFound": "その ID のメッセージは見つかりませんでした。"
+  "messageNotFound": "その ID のメッセージは見つかりませんでした。",
+  "modelLibrary": {
+    "effortLevels": "推論レベル",
+    "effortLevelsHint": "Cloudpit はこれらのレベルを送信しますが、上流が従うかは検証されていません。",
+    "effortSummary": "推論: {{levels}}",
+    "useClaudeLevels": "Claude のレベルを使用"
+  }
 }

@@ -547,5 +547,11 @@
     "alwaysAccept": "總是接受",
     "alwaysReject": "總是拒絕"
   },
-  "messageNotFound": "找不到這則訊息。"
+  "messageNotFound": "找不到這則訊息。",
+  "modelLibrary": {
+    "effortLevels": "推理強度",
+    "effortLevelsHint": "Cloudpit 會傳送這些強度等級；上游是否採用尚未驗證。",
+    "effortSummary": "推理強度：{{levels}}",
+    "useClaudeLevels": "使用 Claude 的等級"
+  }
 }

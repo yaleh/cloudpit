@@ -534,5 +534,11 @@
     "alwaysAccept": "总是接受",
     "alwaysReject": "总是拒绝"
   },
-  "messageNotFound": "没有找到这条消息。"
+  "messageNotFound": "没有找到这条消息。",
+  "modelLibrary": {
+    "effortLevels": "推理强度",
+    "effortLevelsHint": "Cloudpit 会发送这些强度等级；上游是否采纳尚未验证。",
+    "effortSummary": "推理强度：{{levels}}",
+    "useClaudeLevels": "使用 Claude 的等级"
+  }
 }

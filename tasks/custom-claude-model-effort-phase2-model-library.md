@@ -2,7 +2,7 @@
 id: custom-claude-model-effort-phase2-model-library
 title: Claude 自定义模型 effort Phase 2：Model Library 声明 UI（勾选组 / payload / 行摘要 /
   duplicate 预填 / Use Claude levels）
-status: ready
+status: done
 labels:
   - feature
   - ui
