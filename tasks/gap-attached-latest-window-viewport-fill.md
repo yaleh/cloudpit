@@ -1,7 +1,7 @@
 ---
 id: gap-attached-latest-window-viewport-fill
 title: 首开 attached-latest 转写短于视口时有界补载旧页
-status: todo
+status: ready
 labels:
   - gap
   - defect
