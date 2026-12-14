@@ -27,9 +27,9 @@ import Database from 'better-sqlite3';
 import {
   conversationPaths,
   parsePb,
-  rewriteProtobufText,
   sha256,
 } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.formats.js';
+import { rewriteProtobufText } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.protobuf.js';
 
 const CONVERSATION_ID = 'b6c3712b-6422-4f64-8de8-d4a5236e2079';
 const cliRoot = process.env.AGY_CLI_ROOT ?? path.join(os.homedir(), '.gemini', 'antigravity-cli');

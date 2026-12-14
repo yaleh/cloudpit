@@ -29,8 +29,8 @@ import Database from 'better-sqlite3';
 
 import { readAgyConversationSummaries, readAgyConversationSummary } from '@/modules/providers/list/agy/sessions/agy-summaries-db.js';
 import { readAgySessionTranscript } from '@/modules/providers/list/agy/sessions/agy-transcript-reader.js';
-import { createAgySessionHistoryEditService } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.service.js';
-import { parsePb, rewriteProtobufText } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.formats.js';
+import { createAgySessionHistoryEditService, rewriteProtobufText } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.service.js';
+import { parsePb } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.formats.js';
 import {
   createHistoryEditFixture,
   hashStorage,

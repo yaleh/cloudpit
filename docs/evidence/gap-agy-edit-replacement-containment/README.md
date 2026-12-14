@@ -16,15 +16,18 @@ so the refusal came only from the "the old text must not survive" assertion
 
 ## Change
 
-- `agy-session-history-edit.formats.ts`: new `rewriteProtobufText(buffer, from, to)`.
+- `agy-session-history-edit.protobuf.ts`: new `rewriteProtobufText(buffer, from, to)`.
+  Extracted from `formats.ts` (together with `patchBlobColumns`) so both files stay
+  under the 260-line new-file ceiling in `architecture-ratchet.baseline.json`.
   Two-phase sentinel: phase 1 swaps every rewritable wire-2 occurrence for an
   opaque sentinel and strictly refuses if any `from` byte run survives (a copy in a
   non-rewritable position still refuses); phase 2 swaps the sentinel for `to`, which
   may contain or equal `from`. Empty `from` or `from.equals(to)` returns the input
   unchanged; the result must still parse.
-- `agy-session-history-edit.service.ts`: uses `rewriteProtobufText`; containment is
-  never a rejection; empty `oldText` rewrites no payload bytes; every patched blob
-  column records `sha256(rewritten)` in `expectedBufferHashes` for verification.
+- `agy-session-history-edit.service.ts`: uses `patchBlobColumns` (which calls
+  `rewriteProtobufText`); containment is never a rejection; empty `oldText` rewrites
+  no payload bytes; every patched blob column records `sha256(rewritten)` in
+  `expectedBufferHashes` for verification.
 - `agy-session-history-edit.verify.ts`: the fresh-write path compares each patched
   column against `expectedBufferHashes`; the legacy/already-applied/recover path
   keeps the substring check but only demands the old text's absence when
@@ -72,6 +75,21 @@ npx tsx --tsconfig server/tsconfig.json --test \
 Reading: `tests 10 / pass 10 / fail 0`; the ratchet passes at the re-pinned
 103,391 lines (RECORDED CHANGE comment in the contract test records the +89 lines
 of containment acceptance).
+
+### Architecture ratchet (260-line new-file ceiling)
+
+```
+npx tsx --tsconfig server/tsconfig.json --test \
+  server/shared/tests/architecture-ratchet.test.ts
+```
+
+Reading: the `lineBudget` dimension is green — `formats.ts` 257, `service.ts` 254
+and the new `agy-session-history-edit.protobuf.ts` 64 lines are all under the
+260-line new-file ceiling, and the pinned grandfathered total does not rise. The
+only remaining red in this file is the pre-existing develop reading
+`oversizeFiles src/modules/chat/transcript/ChatMessagesPane.tsx 853→855`
+(`edaad06d3` grew the file without moving its baseline), which this task does not
+touch and which is unchanged from develop.
 
 ### Real journal offline replay (read-only)
 

@@ -9,10 +9,8 @@ import {
   chunkBuffer,
   conversationPaths,
   fail,
-  isBuffer,
   readJournal,
   replaceUserRequest,
-  rewriteProtobufText,
   resolveAgyHistoryEditRoots,
   sha256,
   writeJournal,
@@ -26,6 +24,7 @@ import {
   type RewriteResult,
   type RewriteRetention,
 } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.formats.js';
+import { patchBlobColumns } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.protobuf.js';
 import { gateLayout, planCheckpointPrune, verifyMetadataPruned } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.gate.js';
 import { writeSearchIndex } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.search.js';
 import { verifyCommitted } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.verify.js';
@@ -63,6 +62,7 @@ export type AgyHistoryRewriteService = AgyHistoryEditService & {
 };
 
 export { resolveAgyHistoryEditRoots, SUPPORTED_AGY_VERSION };
+export { rewriteProtobufText } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.protobuf.js';
 export type { AgyHistoryEditRoots };
 
 export function writeChunkStream(dir: string, buffer: Buffer): void {
@@ -170,22 +170,12 @@ export function createAgySessionHistoryEditService(deps: AgyHistoryEditDeps = {}
     writeChunkStream(paths.fullChunks, newFull); writeChunkStream(paths.compactChunks, newCompact);
     phase('write:logs');
 
-    const oldBytes = Buffer.from(oldText), newBytes = Buffer.from(replacement);
-    const expectedBufferHashes: Record<string, string> = {};
     const conversation = new Database(paths.convDb);
+    let expectedBufferHashes: Record<string, string> = {};
     try {
       const anchorRow = conversation.prepare('select * from steps where idx = ?').get(request.anchorStepIndex) as AnyRecord;
-      const patched = { ...anchorRow };
-      // The success invariant is "the written bytes equal the computed rewrite".
-      // A replacement that contains or equals the old prompt is a legal edit, so
-      // containment is never used as a rejection; an empty old prompt rewrites nothing.
-      for (const [column, value] of Object.entries(patched)) {
-        if (oldBytes.length === 0 || !isBuffer(value) || !value.includes(oldBytes)) continue;
-        const rewritten = rewriteProtobufText(value, oldBytes, newBytes);
-        if (!rewritten) fail('AGY_HISTORY_EDIT_PROTOBUF', `cannot safely rewrite steps.${column}.`, 422);
-        patched[column] = rewritten;
-        expectedBufferHashes[column] = sha256(rewritten);
-      }
+      const { patched, hashes } = patchBlobColumns(anchorRow, oldText, replacement);
+      expectedBufferHashes = hashes;
       const columns = Object.keys(patched);
       const deleteGeneration = conversation.prepare('delete from gen_metadata where idx = ?');
       conversation.transaction(() => {
