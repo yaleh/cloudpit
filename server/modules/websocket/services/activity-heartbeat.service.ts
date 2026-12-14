@@ -6,6 +6,7 @@ import {
 } from '@/modules/providers/index.js';
 import { BOOT_ID } from '@/modules/websocket/services/activity-protocol.contract.js';
 import { readActivityRevision } from '@/modules/websocket/services/activity-protocol.service.js';
+import { onSocketTeardown } from '@/modules/websocket/services/socket-teardown.service.js';
 import { WS_OPEN_STATE } from '@/modules/websocket/services/websocket-state.service.js';
 
 /**
@@ -168,8 +169,9 @@ const heartbeatsBySocket = new WeakMap<WebSocket, Map<string, () => void>>();
  * beat is armed. A socket that subscribes to the same session twice gets the
  * beat it is already running rather than a second one, so a page that reloads
  * and re-sends `chat.subscribe` does not double its own frame rate. The beat
- * also stops on the socket's own `close`/`error`, so a dead client leaves no
- * timer behind.
+ * also stops through the socket's shared `close`/`error` teardown pair (see
+ * `onSocketTeardown`), so a dead client leaves no timer behind and a socket
+ * joined to many sessions keeps one listener pair rather than one per session.
  *
  * `readTurnInFlight` is the run registry's own `isProcessing` for this session,
  * read on every beat so a run that ends between two beats is reported ended by
@@ -220,12 +222,12 @@ export function attachActivityHeartbeat(
     if (bySession.size === 0) {
       heartbeatsBySocket.delete(ws);
     }
-    ws.off('close', stopBeat);
-    ws.off('error', stopBeat);
+    // The socket's shared close/error pair owns the listener; this only drops
+    // this session's stop from it, leaving every other session's beat alone.
+    detachTeardown();
   }
 
-  ws.on('close', stopBeat);
-  ws.on('error', stopBeat);
+  const detachTeardown = onSocketTeardown(ws, stopBeat);
   bySession.set(sessionId, stopBeat);
 
   return stopBeat;
