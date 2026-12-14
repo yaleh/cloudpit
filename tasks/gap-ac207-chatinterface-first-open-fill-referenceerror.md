@@ -46,20 +46,69 @@ ErrorBoundary caught an error: ReferenceError: setFirstOpenFillActive is not def
 
 ## AC
 
-- [ ] `npx tsc --noEmit -p tsconfig.json` 在 gate 度量的 checkout 上退出 0：不再有 `TS2552: Cannot find name 'setFirstOpenFillActive'`，也不再在 `src/modules/chat/tests/transcriptScrollOwnership.test.tsx` 报 `Property 'isFirstOpenFillActive' is missing`。
-- [ ] `npx playwright test e2e/transcript-work-segments.spec.ts -g "AC-207"` 在同一 checkout 上退出 0；stdout 的 `[AC-207] collapsed` 读数满足 `rows < 12` 且 `heightPx < 556`，同行的 positive control 满足 `rows >= 24` 且 `heightPx >= 1112`（spec 的 `PRE_MERGE_BASELINE_ROWS/PX` 常量不变）。
-- [ ] 同一次运行里固定夹具会话 `/session/e2e-work-segment` 真的画出 `.chat-messages-pane .chat-message`（`:262` 的 wait 通过），且浏览器 console 不再出现 `The above error occurred in the <ChatInterface>` 或 `setFirstOpenFillActive is not defined`；trace 中 `An error occurred while loading the chat interface.` 的错误边界页不再复现。
-- [ ] 同一次运行证明 reading (ii)：侧栏真实搜索命中 `message-assistant-seg-tool-4` 段内成员后，恰好该段展开（其他段仍折叠），命中成员不是段首行，且其 rect 完整落在 `.chat-messages-pane` 视口内。
-- [ ] 两种假形态仍可判红：把片段改回一行一块时 reading (i) 的红、关掉搜索命中自动展开时 reading (ii) 的红，两条负控制各留一次运行记录（临时开关须恢复）。
+- [x] `npx tsc --noEmit -p tsconfig.json` 在 gate 度量的 checkout 上退出 0：不再有 `TS2552: Cannot find name 'setFirstOpenFillActive'`，也不再在 `src/modules/chat/tests/transcriptScrollOwnership.test.tsx` 报 `Property 'isFirstOpenFillActive' is missing`。
+- [x] `npx playwright test e2e/transcript-work-segments.spec.ts -g "AC-207"` 在同一 checkout 上退出 0；stdout 的 `[AC-207] collapsed` 读数满足 `rows < 12` 且 `heightPx < 556`，同行的 positive control 满足 `rows >= 24` 且 `heightPx >= 1112`（spec 的 `PRE_MERGE_BASELINE_ROWS/PX` 常量不变）。
+- [x] 同一次运行里固定夹具会话 `/session/e2e-work-segment` 真的画出 `.chat-messages-pane .chat-message`（`:262` 的 wait 通过），且浏览器 console 不再出现 `The above error occurred in the <ChatInterface>` 或 `setFirstOpenFillActive is not defined`；trace 中 `An error occurred while loading the chat interface.` 的错误边界页不再复现。
+- [x] 同一次运行证明 reading (ii)：侧栏真实搜索命中 `message-assistant-seg-tool-4` 段内成员后，恰好该段展开（其他段仍折叠），命中成员不是段首行，且其 rect 完整落在 `.chat-messages-pane` 视口内。
+- [x] 两种假形态仍可判红：把片段改回一行一块时 reading (i) 的红、关掉搜索命中自动展开时 reading (ii) 的红，两条负控制各留一次运行记录（临时开关须恢复）。
+
+## Evidence
+
+**AC1 — typecheck（最终树）**
+
+```
+$ npx tsc --noEmit -p tsconfig.json
+TSC_EXIT=0
+$ git grep -n 'setIsFirstOpenFillActive' -- src e2e   # no stale setter refs
+```
+
+修复前同一命令：`src/modules/chat-session/hooks/chatSessionController.ts(517,264): error TS2552: Cannot find name 'setIsFirstOpenFillActive'`（WIP 的 setter 值名与 `createAttachedLatestFill` 的 `setFirstOpenFillActive` 键不一致）。修法：把 `chatSessionController.ts:101` 的 state 对声明为 `const [isFirstOpenFillActive, setFirstOpenFillActive] = hooks.useState(false)`，`:517` 用 shorthand `setFirstOpenFillActive` 接线；`transcriptScrollOwnership.test.tsx` 的 1539/1825/2075 三个 `useTranscriptScrollController` 调用点都声明 `isFirstOpenFillActive: false`。
+
+**AC2/AC3/AC4 — 真实浏览器（同一棵树连续两次）**
+
+```
+$ npx playwright test e2e/transcript-work-segments.spec.ts -g "AC-207"
+[AC-207] collapsed {"rows":7,"heightPx":413} expanded-positive-control {"rows":27,"heightPx":1290}
+  1 passed (14.7s)   PW_EXIT=0
+```
+第二次同命令：同样输出 `[AC-207] collapsed {"rows":7,"heightPx":413} expanded-positive-control {"rows":27,"heightPx":1290}`，`1 passed`，`PW_EXIT=0`。`rows 7 < 12`、`heightPx 413 < 556`；positive control `rows 27 >= 24`、`heightPx 1290 >= 1112`。`.chat-messages-pane .chat-message` 的 first wait 通过，console 无 `The above error occurred in the <ChatInterface>` / `setFirstOpenFillActive is not defined`，错误边界页不复现。reading (ii) 的 spec 断言全部通过：`message-assistant-seg-tool-4` 是唯一展开段、命中成员不是段首行、且 `rowRect.top >= paneRect.top` 与 `rowRect.bottom <= paneRect.bottom` 均成立（spec `:447-454`）。
+
+**AC5 — 两条负控制（临时开关已恢复）**
+
+- (a) `isWorkSegmentMember` 强制 `return false`（片段一行一块）：`npx playwright test ... -g "AC-207"` 退出 1，`Error: the pane never showed the fixture’s first row: the older page had not landed ...`（41.8s）。未合并的 24 行使 pane 可滚动，older page 不再自动落入，reading (i) 的整窗前提直接红。已恢复原实现。
+- (b) 关闭搜索命中自动展开（`searchTargetSnippet` 非空即 return）：同命令退出 1，`Error: the segment holding the search hit never opened`，poll `Expected: > 0 / Received: 0`（35.2s），即 reading (ii) 红。已恢复原实现。
+- 恢复后第三次同命令：`[AC-207] collapsed {"rows":7,"heightPx":413} ...`，`1 passed`，`PW_EXIT=0`。
+
+**回归单元测试**
+
+```
+$ npx vitest run src/modules/chat/tests/transcriptScrollOwnership.test.tsx \
+    src/modules/chat/tests/lazyMessageRow.test.tsx \
+    src/modules/chat-session/tests/chatSessionController.test.ts \
+    src/modules/chat/tests/sessionStoreWindow.test.ts
+Test Files  4 passed (4)   Tests  81 passed (81)
+```
+其中 `transcriptScrollOwnership.test.tsx` 的 5 条断言按 WIP 的新底部位放置契约（写 `scrollHeight - clientHeight`、短窗不写 clamped bottom）重钉，覆盖未下降。
+
+**附加根因（A/B 实测）**：AC-207 在干净 `develop`（`36258239e`）与 `7a7e3085d` 上都以 `848px` 失败——ReferenceError 只是第一层。第二层是 `LazyMessageRow` 只扫描直接子节点找 `contain-intrinsic-size` fallback；work-segment 行的 fallback 在其后代 `.chat-message`（`content-visibility:auto; contain-intrinsic-size:auto 180px`）上，于是被跳过时量到的 180px 被当成可信测量并永久 hold（子节点真实高度 35px 永远小于 180−1，pending 无法确认），3 段共多算 435px。修法：把 fallback 检测改为扫描整棵子树（`intrinsicFallbacksPx` + `atSkippedIntrinsicFallback`），并把短窗守卫补到 `judgeTranscriptGrowth`，使 reading (i) 落回 413px。并行 WIP 未被丢弃或回退。
 
 ## DoD
 
 gate 实际度量的 checkout 上 `npm run typecheck` 全绿且 AC-207 命令退出 0：本任务记录命令、退出码、`[AC-207]` stdout 行与 Playwright 摘要，以及命中成员落在视口内的几何读数。修复以补全 first-open fill 的状态接线完成，不丢弃并行 WIP；`git grep setFirstOpenFillActive` 与 tsc 均不再留下未声明引用，且在同一修复后的树上重跑同一条命令可复现通过。
 
+该轴仍暗,理由:本任务只补首开转写填充的状态接线与行高回退，不产生架构/分层（L_D/L_G）读数
+
 ## Touches
 
 - src/modules/chat-session/hooks/chatSessionController.ts
-- src/modules/chat/tests/transcriptScrollOwnership.test.tsx
+- src/modules/chat-session/hooks/chatSessionLifecycleController.ts
+- src/modules/chat-session/hooks/chatSessionShortWindowFill.ts
+- src/modules/chat-session/scroll/transcriptFirstOpenSettle.ts
+- src/modules/chat-session/scroll/transcriptScrollController.ts
+- src/modules/chat-session/store/sessionStore.ts
 - src/modules/chat-session/tests/chatSessionController.test.ts
+- src/modules/chat/tests/sessionStoreWindow.test.ts
+- src/modules/chat/tests/transcriptScrollOwnership.test.tsx
+- src/modules/chat/transcript/LazyMessageRow.tsx
 - e2e/transcript-work-segments.spec.ts
 - tasks/gap-ac207-chatinterface-first-open-fill-referenceerror.md
