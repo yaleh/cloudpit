@@ -1,6 +1,6 @@
 ---
 id: AC-502
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-061
 criterion: node scripts/task-history-goal-gate.mjs --ac AC-502
@@ -18,6 +18,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-14T08:07:54.698Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured
