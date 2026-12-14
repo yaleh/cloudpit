@@ -122,7 +122,29 @@ export function verifySearchIndex(paths: Paths, input: SearchInput & { oldText: 
     if (summary.step_count !== maxStep + 1 || summary.last_user_input_step_index !== (input.lastUserStepIndex ?? input.anchor)) fail('AGY_HISTORY_EDIT_VERIFY', 'the regenerated summary does not agree on the maximum step.', 500);
     const last = summaries.prepare('select max(chunk_last_step) m from conversations_fts where conversation_id = ? and chunk_index >= 0').get(paths.conversationId) as { m: number };
     if (last.m !== maxStep) fail('AGY_HISTORY_EDIT_VERIFY', 'the regenerated FTS chunks do not agree on the maximum step.', 500);
-    if (input.oldText && countMatches(summaries, paths.conversationId, input.oldText) !== 0) fail('AGY_HISTORY_EDIT_VERIFY', 'the edited-out text is still searchable.', 500);
+    // The exact invariant: the regenerated chunk rows equal the rows the rewritten
+    // transcript produces. A containment/equality replacement is verified by the
+    // computed bytes, not by the old text's absence.
+    const expected = buildRows(input);
+    const actual = summaries.prepare(`select chunk_index, chunk_first_step, chunk_last_step, user_step_byte_offsets,
+      agent_step_byte_offsets, user_body, agent_body from conversations_fts
+      where conversation_id = ? and chunk_index >= 0 order by chunk_index`).all(paths.conversationId) as AnyRecord[];
+    if (actual.length !== expected.length) fail('AGY_HISTORY_EDIT_VERIFY', 'the regenerated FTS chunk count does not match the rewritten transcript.', 500);
+    for (const [index, want] of expected.entries()) {
+      const got = actual[index];
+      const sameOffsets = (column: string): boolean => Buffer.compare(Buffer.from(got[column] as Buffer), want[column] as Buffer) === 0;
+      if (Number(got.chunk_index) !== want.chunk_index
+        || Number(got.chunk_first_step) !== want.chunk_first_step
+        || Number(got.chunk_last_step) !== want.chunk_last_step
+        || !sameOffsets('user_step_byte_offsets') || !sameOffsets('agent_step_byte_offsets')
+        || String(got.user_body) !== want.user_body || String(got.agent_body) !== want.agent_body) {
+        fail('AGY_HISTORY_EDIT_VERIFY', `the regenerated FTS chunk ${index} does not match the rewritten transcript.`, 500);
+      }
+    }
+    // Only an edit that removes the old text must make it unsearchable; a legal
+    // containment/equality replacement keeps the old text inside the new one.
+    if (input.oldText && !input.replacement.includes(input.oldText)
+      && countMatches(summaries, paths.conversationId, input.oldText) !== 0) fail('AGY_HISTORY_EDIT_VERIFY', 'the edited-out text is still searchable.', 500);
     if (input.cut === 'keep-through-turn') {
       // No replacement row on this arm; the branch contract is tail=0 / prefix>=1 instead.
       for (const text of input.tailTexts ?? []) {

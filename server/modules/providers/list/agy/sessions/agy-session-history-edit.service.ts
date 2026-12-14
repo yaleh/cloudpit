@@ -9,9 +9,7 @@ import {
   chunkBuffer,
   conversationPaths,
   fail,
-  isBuffer,
   readJournal,
-  replaceProtobuf,
   replaceUserRequest,
   resolveAgyHistoryEditRoots,
   sha256,
@@ -26,6 +24,7 @@ import {
   type RewriteResult,
   type RewriteRetention,
 } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.formats.js';
+import { patchBlobColumns } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.protobuf.js';
 import { gateLayout, planCheckpointPrune, verifyMetadataPruned } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.gate.js';
 import { writeSearchIndex } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.search.js';
 import { verifyCommitted } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.verify.js';
@@ -63,6 +62,7 @@ export type AgyHistoryRewriteService = AgyHistoryEditService & {
 };
 
 export { resolveAgyHistoryEditRoots, SUPPORTED_AGY_VERSION };
+export { rewriteProtobufText } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.protobuf.js';
 export type { AgyHistoryEditRoots };
 
 export function writeChunkStream(dir: string, buffer: Buffer): void {
@@ -170,17 +170,12 @@ export function createAgySessionHistoryEditService(deps: AgyHistoryEditDeps = {}
     writeChunkStream(paths.fullChunks, newFull); writeChunkStream(paths.compactChunks, newCompact);
     phase('write:logs');
 
-    const oldBytes = Buffer.from(oldText), newBytes = Buffer.from(replacement);
     const conversation = new Database(paths.convDb);
+    let expectedBufferHashes: Record<string, string> = {};
     try {
       const anchorRow = conversation.prepare('select * from steps where idx = ?').get(request.anchorStepIndex) as AnyRecord;
-      const patched = { ...anchorRow };
-      for (const [column, value] of Object.entries(patched)) {
-        if (!isBuffer(value) || !value.includes(oldBytes)) continue;
-        const rewritten = replaceProtobuf(value, oldBytes, newBytes);
-        if (!rewritten || rewritten.includes(oldBytes)) fail('AGY_HISTORY_EDIT_PROTOBUF', `cannot safely rewrite steps.${column}.`, 422);
-        patched[column] = rewritten;
-      }
+      const { patched, hashes } = patchBlobColumns(anchorRow, oldText, replacement);
+      expectedBufferHashes = hashes;
       const columns = Object.keys(patched);
       const deleteGeneration = conversation.prepare('delete from gen_metadata where idx = ?');
       conversation.transaction(() => {
@@ -198,7 +193,7 @@ export function createAgySessionHistoryEditService(deps: AgyHistoryEditDeps = {}
     writeSearchIndex(paths, { full: newFull, anchor: request.anchorStepIndex, replacement, cut, retention });
     phase('write:search');
     journal.state = 'verifying'; writeJournal(paths, journal); phase('verifying');
-    verifyCommitted(paths, request.anchorStepIndex, replacement, oldText, { cut });
+    verifyCommitted(paths, request.anchorStepIndex, replacement, oldText, { cut, expectedBufferHashes });
     verifyMetadataPruned(paths, request.anchorStepIndex, oldText);
     journal.state = 'committed'; writeJournal(paths, journal); phase('committed');
     return rewriteResult(paths, request, cut, retention, retainedPrefixSha256, 'applied', gate.plan);
