@@ -1,0 +1,256 @@
+{
+  "schema": "task-history-snapshot/v1",
+  "query": {
+    "generatedAt": "2026-12-14T00:00:00Z",
+    "window": {
+      "from": "2026-12-12T04:00:00.000Z",
+      "to": "2026-12-12T14:00:00.000Z"
+    },
+    "selection": "status-events-window+explicit-dependency-closure",
+    "tasksDir": "scripts/__fixtures__/task-history/frozen-10/tasks",
+    "eventsFile": "scripts/__fixtures__/task-history/frozen-10/events.jsonl",
+    "includeTasksWithoutHistoryByMtime": false
+  },
+  "timeSource": {
+    "primary": "quay-task-status-event.at",
+    "fallback": "task-file-mtime",
+    "perTask": {
+      "agy-permission-bypass-session-grant": "status-event",
+      "architecture-refresh-staging-project-root": "status-event",
+      "codebuddy-agent-teams-default-off": "none",
+      "codebuddy-agent-teams-observation-unattended": "status-event",
+      "codebuddy-agent-teams-process-wake-unattended": "status-event",
+      "codebuddy-models-json-ui": "status-event",
+      "dsh-profile-endpoint-verify": "status-event",
+      "dsh-progress-aware-prompt-ceiling": "status-event",
+      "dsh-timeout-cancel-and-late-reply": "status-event",
+      "gap-older-history-bar-unification": "status-event",
+      "gap-unified-session-address-surface": "status-event"
+    },
+    "missingHistoryTimestamps": [
+      "codebuddy-agent-teams-default-off"
+    ]
+  },
+  "tasks": [
+    {
+      "id": "agy-permission-bypass-session-grant",
+      "title": "agy 常驻默认 bypassPermissions：broker 会话级 auto-allow + descriptor scope + provider-aware 文案",
+      "status": "done",
+      "labels": [
+        "defect",
+        "gap"
+      ],
+      "dependsOn": [],
+      "sourcePath": "agy-permission-bypass-session-grant.md",
+      "contentHash": "sha256:425e1e14e4f62576c06cb3669679b46b8875637c6f9896ad47de68ffcec438b7",
+      "bodyBytes": 21378,
+      "timeSource": "status-event",
+      "lastEventAt": "2026-12-12T08:27:25.697Z",
+      "selection": "status-event"
+    },
+    {
+      "id": "architecture-refresh-staging-project-root",
+      "title": "架构刷新 staging 父级修正：stagingDir 改为项目根下的一级目录，消除 archguard 误标 outsideProjectRoot 导致全部 scope 被丢弃",
+      "status": "done",
+      "labels": [
+        "defect"
+      ],
+      "dependsOn": [],
+      "sourcePath": "architecture-refresh-staging-project-root.md",
+      "contentHash": "sha256:5ff4e898e6ab0bbae0e796cfd561bcdf86375c8da299e863705d9b736344043a",
+      "bodyBytes": 16356,
+      "timeSource": "status-event",
+      "lastEventAt": "2026-12-12T12:57:57.764Z",
+      "selection": "status-event"
+    },
+    {
+      "id": "codebuddy-agent-teams-default-off",
+      "title": "codebuddy Agent Teams 默认关闭：launch env 钉 CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS=0，隔离实验显式 =1",
+      "status": "done",
+      "labels": [
+        "codebuddy",
+        "gap",
+        "safety"
+      ],
+      "dependsOn": [],
+      "sourcePath": "codebuddy-agent-teams-default-off.md",
+      "contentHash": "sha256:99b72f92882fed318c9f815f9440d00d56dcd60bd3306608cd66fd7208a52d8c",
+      "bodyBytes": 9662,
+      "timeSource": "none",
+      "lastEventAt": null,
+      "selection": "dependency-closure"
+    },
+    {
+      "id": "codebuddy-agent-teams-observation-unattended",
+      "title": "codebuddy Agent Teams Phase 1→2：消费 teamUpdate/memberEvent/turn fence，复用 SubagentPanel，实测 delivered-turn wake（进程自发 wake 拆独立任务）",
+      "status": "done",
+      "labels": [
+        "codebuddy",
+        "feature",
+        "gap"
+      ],
+      "dependsOn": [
+        "codebuddy-agent-teams-default-off"
+      ],
+      "sourcePath": "codebuddy-agent-teams-observation-unattended.md",
+      "contentHash": "sha256:bbc55be1cf49122846a31d8f1431eee647eea9844ec199a5e4a2dc3f404c2f94",
+      "bodyBytes": 16920,
+      "timeSource": "status-event",
+      "lastEventAt": "2026-12-12T10:19:13.118Z",
+      "selection": "status-event"
+    },
+    {
+      "id": "codebuddy-agent-teams-process-wake-unattended",
+      "title": "codebuddy Agent Teams：进程自发 wake → unattended run（依赖发出 codebuddy.ai/turn/wake 帧的 build）",
+      "status": "needs-human",
+      "labels": [
+        "codebuddy",
+        "feature",
+        "gap"
+      ],
+      "dependsOn": [
+        "codebuddy-agent-teams-observation-unattended"
+      ],
+      "sourcePath": "codebuddy-agent-teams-process-wake-unattended.md",
+      "contentHash": "sha256:2bf1d5e58cb1db1833a72250e19c08d3bce10999d266a418009988edb8712ab3",
+      "bodyBytes": 5464,
+      "timeSource": "status-event",
+      "lastEventAt": "2026-12-12T09:38:46.331Z",
+      "selection": "status-event"
+    },
+    {
+      "id": "codebuddy-models-json-ui",
+      "title": "CodeBuddy 自定义模型 UI：直接管理 OS 用户级 ~/.codebuddy/models.json（单操作者全局写）",
+      "status": "done",
+      "labels": [
+        "feature"
+      ],
+      "dependsOn": [],
+      "sourcePath": "codebuddy-models-json-ui.md",
+      "contentHash": "sha256:d4e2ee357360e12eba156143a3a82df75c16eb54b46d21de4da56a38e2e159a6",
+      "bodyBytes": 14112,
+      "timeSource": "status-event",
+      "lastEventAt": "2026-12-12T13:03:16.036Z",
+      "selection": "status-event"
+    },
+    {
+      "id": "dsh-profile-endpoint-verify",
+      "title": "DSH profile 端点/模型写前校验与写后读回，避免 litellm 配置错误难定位",
+      "status": "done",
+      "labels": [
+        "dsh",
+        "gap",
+        "usability"
+      ],
+      "dependsOn": [],
+      "sourcePath": "dsh-profile-endpoint-verify.md",
+      "contentHash": "sha256:1f5eaf9d63aff508f16aa3b627195dc6d3c0670bedf2ec828931b6ba70b949d6",
+      "bodyBytes": 4431,
+      "timeSource": "status-event",
+      "lastEventAt": "2026-12-12T07:37:38.612Z",
+      "selection": "status-event"
+    },
+    {
+      "id": "dsh-progress-aware-prompt-ceiling",
+      "title": "DSH ACP session/prompt 改为按进展计量，不再用 120s 墙钟误杀长回合",
+      "status": "done",
+      "labels": [
+        "defect",
+        "dsh",
+        "gap"
+      ],
+      "dependsOn": [],
+      "sourcePath": "dsh-progress-aware-prompt-ceiling.md",
+      "contentHash": "sha256:67afc0f3a7f487d50fdaac36b024baee12400be939cd9c7b52be6e249d895239",
+      "bodyBytes": 7409,
+      "timeSource": "status-event",
+      "lastEventAt": "2026-12-12T07:27:44.422Z",
+      "selection": "status-event"
+    },
+    {
+      "id": "dsh-timeout-cancel-and-late-reply",
+      "title": "DSH 超时先发 session/cancel 并保留迟到 reply，禁止答案静默丢弃",
+      "status": "done",
+      "labels": [
+        "defect",
+        "dsh",
+        "gap"
+      ],
+      "dependsOn": [],
+      "sourcePath": "dsh-timeout-cancel-and-late-reply.md",
+      "contentHash": "sha256:06c72f7adb8982f727ec22e32cb9f94ccf15e1e8d875495f37f9fe4c1697b928",
+      "bodyBytes": 6963,
+      "timeSource": "status-event",
+      "lastEventAt": "2026-12-12T08:13:24.627Z",
+      "selection": "status-event"
+    },
+    {
+      "id": "gap-older-history-bar-unification",
+      "title": "统一 transcript 更早历史为单一 OlderHistoryBar，并移除 visibleMessageCount 第二窗口（P0/P1/P2）",
+      "status": "done",
+      "labels": [
+        "feature",
+        "ui"
+      ],
+      "dependsOn": [],
+      "sourcePath": "gap-older-history-bar-unification.md",
+      "contentHash": "sha256:5898af6d7242889a17894e5eed131840223a7dfaf928ba8fb5073af895ad9bca",
+      "bodyBytes": 19686,
+      "timeSource": "status-event",
+      "lastEventAt": "2026-12-12T13:13:11.300Z",
+      "selection": "status-event"
+    },
+    {
+      "id": "gap-unified-session-address-surface",
+      "title": "统一会话地址：顶部与侧栏复制同一地址、诊断保留完整 ID、Codex 真投递",
+      "status": "done",
+      "labels": [
+        "feature",
+        "gap"
+      ],
+      "dependsOn": [],
+      "sourcePath": "gap-unified-session-address-surface.md",
+      "contentHash": "sha256:ea58f047d0e07713c03ddaa8ff05df3bfa68231aa622f3a18f0029e82cf82488",
+      "bodyBytes": 13999,
+      "timeSource": "status-event",
+      "lastEventAt": "2026-12-12T10:33:55.802Z",
+      "selection": "status-event"
+    }
+  ],
+  "dependencyClosure": {
+    "roots": [
+      "agy-permission-bypass-session-grant",
+      "architecture-refresh-staging-project-root",
+      "codebuddy-agent-teams-observation-unattended",
+      "codebuddy-agent-teams-process-wake-unattended",
+      "codebuddy-models-json-ui",
+      "dsh-profile-endpoint-verify",
+      "dsh-progress-aware-prompt-ceiling",
+      "dsh-timeout-cancel-and-late-reply",
+      "gap-older-history-bar-unification",
+      "gap-unified-session-address-surface"
+    ],
+    "addedByClosure": [
+      "codebuddy-agent-teams-default-off"
+    ],
+    "edges": [
+      {
+        "task": "codebuddy-agent-teams-observation-unattended",
+        "dependsOn": "codebuddy-agent-teams-default-off"
+      },
+      {
+        "task": "codebuddy-agent-teams-process-wake-unattended",
+        "dependsOn": "codebuddy-agent-teams-observation-unattended"
+      }
+    ]
+  },
+  "readErrors": [],
+  "truncation": {
+    "truncated": false,
+    "limit": 100,
+    "rootCandidates": 10,
+    "rootsKept": 10,
+    "rootsOmitted": []
+  },
+  "snapshotHash": "sha256:ee9e543cfb4a6ab478e4d8b82adc7853c053bb3538cb6930120d50c82cb743e0"
+}

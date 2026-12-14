@@ -1,0 +1,72 @@
+{
+  "schema": "task-history-baseline/v1",
+  "snapshotHash": "sha256:ee9e543cfb4a6ab478e4d8b82adc7853c053bb3538cb6930120d50c82cb743e0",
+  "countScope": "root-tasks",
+  "rootTaskCount": 10,
+  "taskCount": 11,
+  "statusCounts": {
+    "done": 9,
+    "needs-human": 1
+  },
+  "labelCounts": {
+    "codebuddy": 2,
+    "defect": 4,
+    "dsh": 3,
+    "feature": 5,
+    "gap": 7,
+    "ui": 1,
+    "usability": 1
+  },
+  "explicitDependencies": [
+    {
+      "task": "codebuddy-agent-teams-observation-unattended",
+      "dependsOn": [
+        "codebuddy-agent-teams-default-off"
+      ]
+    },
+    {
+      "task": "codebuddy-agent-teams-process-wake-unattended",
+      "dependsOn": [
+        "codebuddy-agent-teams-observation-unattended"
+      ]
+    }
+  ],
+  "dependencyEdges": [
+    {
+      "from": "codebuddy-agent-teams-default-off",
+      "to": "codebuddy-agent-teams-observation-unattended"
+    },
+    {
+      "from": "codebuddy-agent-teams-observation-unattended",
+      "to": "codebuddy-agent-teams-process-wake-unattended"
+    }
+  ],
+  "closureTasks": [
+    {
+      "id": "codebuddy-agent-teams-default-off",
+      "status": "done",
+      "selection": "dependency-closure"
+    }
+  ],
+  "timestampSource": {
+    "primary": "quay-task-status-event.at",
+    "fallback": "task-file-mtime",
+    "counts": {
+      "none": 1,
+      "status-event": 10
+    },
+    "missingHistoryTimestamps": [
+      "codebuddy-agent-teams-default-off"
+    ]
+  },
+  "incompleteInput": {
+    "hasReadErrors": false,
+    "readErrorCount": 0,
+    "readErrors": [],
+    "truncated": false,
+    "rootsOmitted": 0,
+    "missingHistoryTimestamps": [
+      "codebuddy-agent-teams-default-off"
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "schema": "task-history-report-config/v1",
+  "window": {
+    "from": "2026-12-12T04:00:00Z",
+    "to": "2026-12-12T14:00:00Z"
+  },
+  "tasksDir": "tasks",
+  "eventsFile": "events.jsonl",
+  "maxTasks": 100,
+  "includeTasksWithoutHistoryByMtime": false
+}
