@@ -302,9 +302,7 @@ function chatSessionBody(
   const sessionScrollHandlerRef = hooks.useRef<(
     container: HTMLDivElement,
     gestureRequestedOlderPage?: boolean,
-  ) => void | Promise<void>>(
-    () => undefined,
-  );
+  ) => void | Promise<void>>(() => undefined);
   /**
    * The controller's direction-intent entry. Assigned below, once the page
    * readers exist, so the controller (built above them) can still call the one

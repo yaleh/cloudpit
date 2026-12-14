@@ -18,6 +18,9 @@
  */
 import { OLDER_MESSAGES_PAGE_SIZE, planOlderPagePrefetch } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
 import { INITIAL_DRAWN_MESSAGES } from '@/modules/chat-session/hooks/chatSessionWindowController';
+import { startShortWindowFill } from '@/modules/chat-session/hooks/chatSessionShortWindowFill';
+
+export { SHORT_WINDOW_FILL_MAX_PAGES } from '@/modules/chat-session/hooks/chatSessionShortWindowFill';
 import type { SessionStore } from '@/modules/chat-session/hooks/useSessionStore';
 import type { MutableRef, ReactFreeHooks } from '@/shared/hooks/hookRuntime';
 import type { Project, ProjectSession } from '@/shared/types';
@@ -51,42 +54,9 @@ export type ChatSessionScrollArgs = {
 
 export type ChatSessionScroll = {
   loadOlderPage: () => void;
-  /**
-   * Extends a short detached jump window toward its tail until the held rows fill
-   * the pane or the window reaches the real conversation tail.
-   *
-   * A jump reads one bounded around-window. Its work rows collapse into a single
-   * work segment, so the drawn rows can be shorter than the pane — and a pane
-   * with no overflow cannot be scrolled to the window's own bottom, which is the
-   * only place the gesture-driven {@link loadNewerMessages} is reached. This is
-   * the no-gesture entry: it reads the same bounded newer pages, one at a time,
-   * until the transcript overflows or the tail is attached. It is what keeps the
-   * blank below a short jump window from hiding the rows that follow it.
-   */
+  /** Extends a short detached jump window until it fills the pane or reaches the tail. */
   fillShortWindow: (sessionId: string, isStillCurrent: () => boolean) => void;
 };
-
-/**
- * How many newer pages one short-window jump may read to fill the pane.
- *
- * Bounded on purpose: the extension exists for a window shorter than the
- * viewport, not to page the whole transcript. A window whose newer rows are all
- * one work segment never grows the drawn height (the segment stays collapsed), so
- * this cap is what stops that pathological stretch from becoming a full read.
- */
-export const SHORT_WINDOW_FILL_MAX_PAGES = 8;
-
-/**
- * How many consecutive frames an overflow must hold before the fill treats the
- * window as scrollable and stops.
- *
- * A jump's placeholders are replaced by real content over a few frames, and a
- * row standing in at its estimated height can briefly overflow a pane the settled
- * rows do not fill. Giving up on the first overflowing frame would leave exactly
- * the blank this fill exists to remove. A window that is really taller than the
- * pane stays overflowing, so this only delays the (correct) stop by a few frames.
- */
-const OVERFLOW_SETTLE_FRAMES = 16;
 
 export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessionScroll {
   const {
@@ -112,15 +82,7 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
     loadOlderMessages,
   } = args;
 
-  /**
-   * Reads one newer page for a detached window and draws the rows it appended.
-   *
-   * The one write both newer-content entries share: the gesture path
-   * ({@link loadNewerMessages}) and the jump's short-window fill
-   * ({@link fillShortWindow}). The jump owns the viewport while it runs, so the
-   * in-flight guard here is the page guard — the two entries cannot issue the
-   * same read twice.
-   */
+  /** The one newer-page read both entries share; its in-flight guard is the page guard. */
   const readNewerPage = hooks.useCallback(async (sessionId: string): Promise<boolean> => {
     if (isLoadingNewerRef.current) return false;
 
@@ -164,51 +126,12 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
     [isActive, isJumpActive, selectedSession, sessionStore, readNewerPage],
   );
 
-  /**
-   * Extends a short detached jump window until its rows fill the pane or the
-   * window reaches the real conversation tail.
-   *
-   * The jump places the viewport on its target and detaches it; a window whose
-   * work rows collapse into one segment can leave the pane with no overflow at
-   * all. With nothing to scroll there is no `scroll` report, so the gesture path
-   * above never runs and the rows after the window stay unreachable. This entry
-   * reads the same bounded newer pages without a gesture, re-measuring after each
-   * commit, and is bounded by {@link SHORT_WINDOW_FILL_MAX_PAGES} so an all-work
-   * stretch (which never grows the collapsed segment) still stops.
-   */
   const fillShortWindow = hooks.useCallback((sessionId: string, isStillCurrent: () => boolean) => {
-    const container = scrollContainerRef.current;
-    if (!container) return;
-    let pagesRead = 0;
-    let overflowFrames = 0;
-
-    const step = () => {
-      if (!isStillCurrent() || activeSessionIdRef.current !== sessionId) return;
-      if (pagesRead >= SHORT_WINDOW_FILL_MAX_PAGES) return;
-      const slot = sessionStore.getSessionSlot(sessionId);
-      // Only a detached window that still has newer rows has anything to read;
-      // an attached one already ends on the real tail.
-      if (!slot || slot.attached !== false || slot.endIndex >= slot.total) return;
-      // An overflowing window can be scrolled to its own bottom, so the fill has
-      // nothing to do — the gesture path owns it from here. A jump's placeholders
-      // can overflow for a few frames before the real rows settle, so the stop is
-      // only taken once the overflow has held.
-      if (container.scrollHeight > container.clientHeight) {
-        overflowFrames += 1;
-        if (overflowFrames >= OVERFLOW_SETTLE_FRAMES) return;
-        requestAnimationFrame(step);
-        return;
-      }
-      overflowFrames = 0;
-
-      pagesRead += 1;
-      void readNewerPage(sessionId).then((read) => {
-        // Measure again only after the commit that draws the appended rows.
-        if (read) requestAnimationFrame(step);
-      });
-    };
-
-    requestAnimationFrame(step);
+    startShortWindowFill(
+      { sessionStore, activeSessionIdRef, scrollContainerRef, readNewerPage },
+      sessionId,
+      isStillCurrent,
+    );
   }, [readNewerPage, sessionStore, scrollContainerRef]);
 
   /**
