@@ -11,6 +11,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import {
   closeConnection,
   initializeDatabase,
+  providerModelsDb,
   sessionProfileBindingDb,
   sessionsDb,
 } from '@/modules/database/index.js';
@@ -212,6 +213,139 @@ test('the active-model answer carries the recorded permission mode, and null bef
     assert.equal(recordedResponse.status, 200);
     assert.equal(recordedPayload.data.sessionId, 'mode-session');
     assert.equal(recordedPayload.data.permissionMode, 'acceptEdits');
+  });
+});
+
+test('custom model effort: null clears, an omitted field preserves, and each structural violation is a 400', async () => {
+  await withProviderServer(async (baseUrl) => {
+    const postModel = (body: Record<string, unknown>) => fetch(`${baseUrl}/api/providers/claude/models`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const patchModel = (recordId: number, body: Record<string, unknown>) => fetch(
+      `${baseUrl}/api/providers/claude/models/${recordId}`,
+      {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+    );
+
+    // Structural arms. The route refuses each before the service sees it, so a
+    // malformed declaration can never be coerced into a plausible one. The
+    // 33-entry arm also proves the length guard is the ROUTE's: those levels are
+    // not in Claude's vocabulary, so the service's message would differ.
+    const invalidArms: Array<{ effort: unknown; message: RegExp }> = [
+      { effort: 'high', message: /effort must be an object or null/ },
+      { effort: ['low'], message: /effort must be an object or null/ },
+      { effort: { values: 'low' }, message: /effort\.values must be an array/ },
+      { effort: { values: [''] }, message: /effort\.values must be non-empty strings/ },
+      { effort: { values: ['low', 3] }, message: /effort\.values must be non-empty strings/ },
+      { effort: { values: ['low', 'low'] }, message: /effort\.values must not contain duplicates/ },
+      {
+        effort: { values: Array.from({ length: 33 }, (_unused, index) => `level-${index}`) },
+        message: /effort\.values must have at most 32 entries/,
+      },
+      { effort: { values: ['low'], default: 'high' }, message: /effort\.default must be one of effort\.values/ },
+    ];
+    const rowsBefore = providerModelsDb.listCustomProviderModels('claude').length;
+    for (const [index, arm] of invalidArms.entries()) {
+      const response = await postModel({
+        model: `Invalid Effort ${index}`,
+        id: `invalid-effort-${index}`,
+        effort: arm.effort,
+      });
+      const payload = await response.json() as { error: { code: string; message: string } };
+      assert.equal(response.status, 400, `arm ${index} must be a 400`);
+      assert.equal(payload.error.code, 'INVALID_MODEL_EFFORT', `arm ${index} uses the route's own code`);
+      assert.match(payload.error.message, arm.message, `arm ${index} names the violated rule`);
+    }
+    assert.equal(
+      providerModelsDb.listCustomProviderModels('claude').length,
+      rowsBefore,
+      'a structurally invalid effort mints no row',
+    );
+
+    // A legal payload reaches the service unchanged and comes back as the
+    // picker shape; the storage boundary keeps the string list.
+    const created = await postModel({
+      model: 'Effort Model',
+      id: 'effort-model',
+      effort: { values: ['low', 'high'], default: 'high' },
+    });
+    const createdPayload = await created.json() as {
+      data: {
+        model: { recordId: number; effort?: { default?: string; values: Array<{ value: string }> } };
+        models: { EFFORT_LEVELS?: string[] };
+      };
+    };
+    assert.equal(created.status, 201);
+    assert.deepEqual(createdPayload.data.model.effort, {
+      default: 'high',
+      values: [{ value: 'low' }, { value: 'high' }],
+    });
+    assert.deepEqual(
+      createdPayload.data.models.EFFORT_LEVELS,
+      ['low', 'medium', 'high', 'xhigh', 'max'],
+      'the create envelope carries the merged catalog vocabulary',
+    );
+    assert.deepEqual(
+      providerModelsDb.findCustomProviderModelByModelId('claude', 'effort-model')?.effort,
+      { values: ['low', 'high'], default: 'high' },
+      'the legal payload was decoded, not re-spelled, at the service boundary',
+    );
+
+    // An edit that omits `effort` keeps the stored declaration.
+    const preserved = await patchModel(createdPayload.data.model.recordId, {
+      model: 'Effort Model Renamed',
+      id: 'effort-model',
+    });
+    const preservedPayload = await preserved.json() as {
+      data: { model: { effort?: { default?: string; values: Array<{ value: string }> } } };
+    };
+    assert.equal(preserved.status, 200);
+    assert.deepEqual(preservedPayload.data.model.effort, {
+      default: 'high',
+      values: [{ value: 'low' }, { value: 'high' }],
+    });
+
+    // `null` clears the declaration.
+    const cleared = await patchModel(createdPayload.data.model.recordId, {
+      model: 'Effort Model Renamed',
+      id: 'effort-model',
+      effort: null,
+    });
+    const clearedPayload = await cleared.json() as {
+      data: { model: { effort?: unknown } };
+    };
+    assert.equal(cleared.status, 200);
+    assert.equal(clearedPayload.data.model.effort, undefined, 'a cleared row omits the field');
+    assert.equal(
+      providerModelsDb.findCustomProviderModelByModelId('claude', 'effort-model')?.effort,
+      null,
+    );
+
+    // An empty `values` array is the same "clear" statement in the other
+    // accepted spelling, so an edit form that submits no selection clears it.
+    const recreated = await postModel({
+      model: 'Effort Model Again',
+      id: 'effort-model-again',
+      effort: { values: ['low'] },
+    });
+    const recreatedPayload = await recreated.json() as { data: { model: { recordId: number } } };
+    const emptied = await patchModel(recreatedPayload.data.model.recordId, {
+      model: 'Effort Model Again',
+      id: 'effort-model-again',
+      effort: { values: [] },
+    });
+    const emptiedPayload = await emptied.json() as { data: { model: { effort?: unknown } } };
+    assert.equal(emptied.status, 200);
+    assert.equal(emptiedPayload.data.model.effort, undefined);
+    assert.equal(
+      providerModelsDb.findCustomProviderModelByModelId('claude', 'effort-model-again')?.effort,
+      null,
+    );
   });
 });
 

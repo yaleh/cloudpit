@@ -12,16 +12,25 @@
  *   bash scripts/optional-deps-preflight.sh   (names it `ENV-MISSING native=better-sqlite3`)
  */
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import http from 'node:http';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
+import { query } from '@anthropic-ai/claude-agent-sdk';
 import { WebSocket } from 'ws';
 
 import { closeConnection, initializeDatabase, providerModelsDb } from '@/modules/database/index.js';
-import { mapCliOptionsToSDK, resolveModelLaunchSpec } from '@/modules/providers/index.js';
+import {
+  mapCliOptionsToSDK,
+  providerModelsService,
+  resolveModelLaunchSpec,
+} from '@/modules/providers/index.js';
 import type { LaunchSpecGuards } from '@/modules/providers/index.js';
 import { handleShellConnection } from '@/modules/websocket/index.js';
 import { applyLaunchSpecEnv } from '@/shared/utils.js';
@@ -246,4 +255,261 @@ test('fake variant: under a lax LaunchSpecGuards the final-env contract above go
     assert.equal(laxFinalEnv.LD_PRELOAD, deniedRowValue('LD_PRELOAD'), 'lax: the leak is real, not assumed');
     assert.throws(() => assertDeniedRowsNeverReachFinalEnv(laxFinalEnv, 'lax'), /leaked/);
   });
+});
+
+/**
+ * Runtime 1 (hermetic): the sealed boundary between the merged catalog and the
+ * SDK options. `mapCliOptionsToSDK` is the one function both the per-run and the
+ * resident Claude launches call, so this is where "the declaration the person
+ * wrote reaches the SDK" has to be readable without spawning anything.
+ */
+test('runtime 1: the SDK options carry effort only for a level the merged catalog declares', async () => {
+  await withFixture(async () => {
+    providerModelsDb.createCustomProviderModel('claude', {
+      id: 'effort-model',
+      model: 'Effort Model',
+      effort: { values: ['low', 'medium', 'high'], default: 'medium' },
+    });
+    const merged = await providerModelsService.getProviderModels('claude');
+    assert.deepEqual(
+      merged.OPTIONS.find((option) => option.value === 'effort-model')?.effort,
+      {
+        default: 'medium',
+        values: [{ value: 'low' }, { value: 'medium' }, { value: 'high' }],
+      },
+      'precondition: the merged catalog publishes the custom declaration',
+    );
+
+    // A declared level lands on the SDK options verbatim.
+    const declared = mapCliOptionsToSDK({
+      model: 'effort-model',
+      effort: 'high',
+      effortModels: merged,
+    });
+    assert.equal(declared.effort, 'high');
+
+    // A level the model does not declare is dropped, not downgraded — the same
+    // answer an undeclared model gives, because the allowed set is the row.
+    const outsideDeclaration = mapCliOptionsToSDK({
+      model: 'effort-model',
+      effort: 'max',
+      effortModels: merged,
+    });
+    assert.equal('effort' in outsideDeclaration, false);
+
+    // A model that declares nothing carries no effort onto the SDK at all.
+    const noDeclaration = mapCliOptionsToSDK({
+      model: 'fjdac',
+      effort: 'high',
+      effortModels: merged,
+    });
+    assert.equal('effort' in noDeclaration, false);
+  });
+});
+
+// --------------------- Runtime 2 (gated live CLI → HTTP) ---------------------
+type RecordedAnthropicRequest = {
+  url: string;
+  headers: http.IncomingHttpHeaders;
+  body: unknown;
+};
+
+/** A minimal valid streaming `/v1/messages` answer, so the CLI finishes its turn. */
+const RECORDED_TURN_STREAM = [
+  ['message_start', {
+    type: 'message_start',
+    message: {
+      id: 'msg_recorded', type: 'message', role: 'assistant', model: 'recorded-model', content: [],
+      stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 },
+    },
+  }],
+  ['content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }],
+  ['content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'ok' } }],
+  ['content_block_stop', { type: 'content_block_stop', index: 0 }],
+  ['message_delta', {
+    type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 1 },
+  }],
+  ['message_stop', { type: 'message_stop' }],
+] as Array<[string, unknown]>;
+const RECORDED_TURN_SSE = RECORDED_TURN_STREAM
+  .map(([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+  .join('');
+
+/**
+ * A local Anthropic-compatible endpoint that records every request body. The
+ * body is the reading — the point of runtime 2 is that the effort the SDK was
+ * handed is visible on the wire, not merely on an object this test built.
+ */
+async function startRecordingAnthropic(): Promise<{
+  requests: RecordedAnthropicRequest[];
+  baseUrl: string;
+  close: () => Promise<void>;
+}> {
+  const requests: RecordedAnthropicRequest[] = [];
+  const server = http.createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk: Buffer) => chunks.push(chunk));
+    req.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('utf8');
+      let body: unknown = raw;
+      if (raw.trim() !== '') {
+        try {
+          body = JSON.parse(raw);
+        } catch {
+          // Keep the raw text; the assertions below would fail clearly on it.
+        }
+      }
+      requests.push({ url: req.url ?? '', headers: { ...req.headers }, body });
+      if ((req.url ?? '').startsWith('/v1/messages')) {
+        res.writeHead(200, { 'content-type': 'text/event-stream' });
+        res.end(RECORDED_TURN_SSE);
+      } else {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end('{}');
+      }
+    });
+  });
+  await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  const { port } = server.address() as AddressInfo;
+  return {
+    requests,
+    baseUrl: `http://127.0.0.1:${port}`,
+    close: () => new Promise<void>((resolve) => {
+      server.close(() => resolve());
+      server.closeAllConnections();
+    }),
+  };
+}
+
+/**
+ * The CLI the app itself launches: the platform binary bundled with the Agent
+ * SDK. Null when this install does not ship one (an unsupported platform), which
+ * is the only condition the live arm skips on.
+ */
+function resolveBundledClaudeBinary(): string | null {
+  const require = createRequire(import.meta.url);
+  const candidates = [`@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}`];
+  if (process.platform === 'linux') {
+    candidates.push(`@anthropic-ai/claude-agent-sdk-linux-${process.arch}-musl`);
+  }
+  for (const packageName of candidates) {
+    try {
+      return require.resolve(`${packageName}/claude`);
+    } catch {
+      // Try the next packaging variant.
+    }
+  }
+  return null;
+}
+
+/** Drives one real turn through the SDK and waits for its `result`. */
+async function runOneRecordedTurn(sdkOptions: Record<string, unknown>): Promise<void> {
+  const controller = new AbortController();
+  const deadline = setTimeout(() => controller.abort(), 60_000);
+  try {
+    const messages = query({
+      prompt: 'Reply with the single word ok.',
+      options: { ...sdkOptions, abortController: controller } as never,
+    });
+    for await (const message of messages) {
+      if ((message as { type?: string }).type === 'result') return;
+    }
+    assert.fail('the CLI turn ended without a result message');
+  } finally {
+    clearTimeout(deadline);
+    controller.abort();
+  }
+}
+
+test('runtime 2 (live, gated): the real CLI sends output_config.effort with adaptive thinking', { timeout: 180_000 }, async (t) => {
+  const binary = resolveBundledClaudeBinary();
+  if (!binary) {
+    t.skip('the bundled Claude CLI is not installed for this platform');
+    return;
+  }
+  const version = spawnSync(binary, ['--version'], { encoding: 'utf8', timeout: 20_000 });
+  if (version.status !== 0) {
+    t.skip(`the bundled Claude CLI did not answer --version (${version.error?.message ?? `exit ${version.status}`})`);
+    return;
+  }
+
+  const recording = await startRecordingAnthropic();
+  const sandbox = await mkdtemp(path.join(os.tmpdir(), 'model-spawn-env-live-'));
+  const workdir = path.join(sandbox, 'work');
+  await mkdir(workdir, { recursive: true });
+
+  try {
+    await withFixture(async () => {
+      providerModelsDb.createCustomProviderModel('claude', {
+        id: 'effort-live-model',
+        model: 'Effort Live Model',
+        effort: { values: ['low', 'high'], default: 'high' },
+      });
+
+      // The whole chain the feature is about: the row's declaration, merged by
+      // the service, validated by the runtime, then sent by the real CLI.
+      const merged = await providerModelsService.getProviderModels('claude');
+      const sdkOptions = mapCliOptionsToSDK({
+        model: 'effort-live-model',
+        effort: 'high',
+        effortModels: merged,
+        cwd: workdir,
+      });
+      assert.equal(sdkOptions.effort, 'high');
+
+      // Never the host's credentials: a throwaway endpoint and token, and the
+      // fixture's host key removed from the child's environment.
+      const env = sdkOptions.env as Env;
+      env.ANTHROPIC_BASE_URL = recording.baseUrl;
+      env.ANTHROPIC_AUTH_TOKEN = 'sk-effort-live-contract';
+      env.CLAUDE_CONFIG_DIR = path.join(sandbox, 'claude-config');
+      delete env.ANTHROPIC_API_KEY;
+      sdkOptions.pathToClaudeCodeExecutable = binary;
+
+      await runOneRecordedTurn(sdkOptions);
+
+      const messages = recording.requests.filter((request) => request.url.startsWith('/v1/messages'));
+      assert.ok(messages.length >= 1, 'the real CLI sent a /v1/messages request to the recorder');
+
+      // The CLI also runs an auxiliary title request with its own model; the
+      // turn is the request whose model is the one the app selected.
+      const turnBodies = messages
+        .map((request) => request.body as {
+          model?: string;
+          output_config?: { effort?: string };
+          thinking?: { type?: string };
+        } | null)
+        .filter((body): body is {
+          model?: string;
+          output_config?: { effort?: string };
+          thinking?: { type?: string };
+        } => body?.model === 'effort-live-model');
+      assert.ok(
+        turnBodies.length >= 1,
+        `the selected model must be the one on the wire; models=${JSON.stringify(messages.map((request) => (request.body as { model?: string } | null)?.model))}`,
+      );
+      const turn = turnBodies[0]!;
+      assert.equal(
+        turn.output_config?.effort,
+        'high',
+        `the selected effort must appear as output_config.effort; body=${JSON.stringify(turn)}`,
+      );
+      assert.equal(
+        turn.thinking?.type,
+        'adaptive',
+        'an effort-selected turn asks for adaptive thinking',
+      );
+      // The fixture's host key is the sentinel a leak would carry; it must never
+      // reach the endpoint (and is never printed by this test).
+      assert.equal(
+        JSON.stringify(recording.requests).includes('sk-host-inherited'),
+        false,
+        'the host ANTHROPIC_API_KEY must not reach the gateway',
+      );
+    });
+  } finally {
+    await recording.close();
+    // The aborted CLI can still flush into the sandbox for a moment.
+    await rm(sandbox, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  }
 });

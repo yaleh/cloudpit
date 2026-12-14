@@ -103,6 +103,7 @@ const createCatalogStore = () => {
         modelId: input.id,
         model: input.model,
         config: input.config ?? null,
+        effort: input.effort ?? null,
         sortOrder: readRows(provider).length,
       };
       rows.set(provider, [...readRows(provider), record]);
@@ -117,7 +118,14 @@ const createCatalogStore = () => {
       if (!existing) {
         return null;
       }
-      const updated = { ...existing, modelId: input.id, model: input.model };
+      // Same three-way contract as the SQL repository: omitted keeps the stored
+      // declaration, `null` clears it, an object replaces it.
+      const updated = {
+        ...existing,
+        modelId: input.id,
+        model: input.model,
+        ...(input.effort === undefined ? {} : { effort: input.effort }),
+      };
       rows.set(provider, readRows(provider).map((record) => (
         record.recordId === recordId ? updated : record
       )));
@@ -198,6 +206,136 @@ test('custom models can be created, edited, and deleted', async () => {
   const removed = await service.deleteCustomModel('claude', recordId);
   assert.equal(removed.model.value, 'claude-my-model-v2');
   assert.equal(removed.models.OPTIONS.some((option) => option.recordId === recordId), false);
+});
+
+test('the merged Claude catalog publishes EFFORT_LEVELS and shapes a custom effort declaration', async () => {
+  const { service } = createTestService();
+
+  // The vocabulary comes from the capability matrix, not from the union of
+  // built-in models: the Model Library renders its choices from here.
+  const before = await service.getProviderModels('claude');
+  assert.deepEqual(before.EFFORT_LEVELS, ['low', 'medium', 'high', 'xhigh', 'max']);
+
+  const created = await service.createCustomModel('claude', {
+    model: 'Effort Claude',
+    id: 'effort-claude',
+    effort: { values: ['low', 'medium', 'high'], default: 'medium' },
+  });
+  // A picker row carries `{ values: [{ value }], default? }`, not the storage
+  // shape `{ values: string[] }` — the client reads entries.
+  assert.deepEqual(created.model.effort, {
+    default: 'medium',
+    values: [{ value: 'low' }, { value: 'medium' }, { value: 'high' }],
+  });
+
+  const merged = await service.getProviderModels('claude');
+  assert.deepEqual(merged.EFFORT_LEVELS, ['low', 'medium', 'high', 'xhigh', 'max']);
+  assert.deepEqual(merged.OPTIONS.at(-1)?.effort, {
+    default: 'medium',
+    values: [{ value: 'low' }, { value: 'medium' }, { value: 'high' }],
+  });
+});
+
+test('Claude accepts each of its five levels and refuses a level outside its vocabulary', async () => {
+  const { service } = createTestService();
+  const five = ['low', 'medium', 'high', 'xhigh', 'max'];
+
+  const created = await service.createCustomModel('claude', {
+    model: 'All Levels',
+    id: 'all-levels',
+    effort: { values: five },
+  });
+  assert.deepEqual(created.model.effort?.values.map((entry) => entry.value), five);
+
+  // `ultracode` is a session-scoped setting, and `minimal` is not a Claude SDK
+  // level: neither may be declared on a custom row.
+  for (const level of ['ultracode', 'minimal']) {
+    await assert.rejects(
+      () => service.createCustomModel('claude', {
+        model: `Bad ${level}`,
+        id: `bad-${level}`,
+        effort: { values: [level] },
+      }),
+      (error) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.code, 'INVALID_MODEL_EFFORT');
+        assert.equal(error.statusCode, 400);
+        assert.deepEqual((error.details as { invalid: string[] }).invalid, [level]);
+        assert.deepEqual(
+          (error.details as { supported: string[] }).supported,
+          five,
+          'the refusal names the vocabulary the caller may use',
+        );
+        return true;
+      },
+    );
+  }
+});
+
+test('providers without effort refuse a custom effort declaration instead of dropping it', async () => {
+  const { service } = createTestService();
+
+  // Cursor accepts custom models but has no effort vocabulary at all.
+  await assert.rejects(
+    () => service.createCustomModel('cursor', {
+      model: 'Cursor Effort',
+      id: 'cursor-effort',
+      effort: { values: ['low'] },
+    }),
+    (error) => error instanceof AppError
+      && error.code === 'MODEL_EFFORT_NOT_SUPPORTED'
+      && error.statusCode === 400,
+  );
+
+  // CodeBuddy and agy cannot host a custom row in the first place, so the write
+  // stops at that refusal; the effort is rejected either way.
+  for (const provider of ['codebuddy', 'agy'] as const) {
+    await assert.rejects(
+      () => service.createCustomModel(provider, {
+        model: 'No Custom Row',
+        id: `${provider}-effort`,
+        effort: { values: ['low'] },
+      }),
+      (error) => error instanceof AppError
+        && error.code === 'MODEL_CUSTOM_UNSUPPORTED'
+        && error.statusCode === 409,
+    );
+  }
+
+  // Their merged catalogs publish no levels, so the Model Library cannot offer
+  // a choice that the service would then refuse.
+  for (const provider of ['cursor', 'codebuddy', 'agy'] as const) {
+    assert.deepEqual((await service.getProviderModels(provider)).EFFORT_LEVELS, []);
+  }
+});
+
+test('a duplicate inherits the source effort when omitted and replaces it when supplied', async () => {
+  const { service } = createTestService();
+  const source = await service.createCustomModel('claude', {
+    model: 'Effort Source',
+    id: 'effort-source',
+    effort: { values: ['low', 'high'], default: 'high' },
+  });
+  const sourceRecordId = source.model.recordId as number;
+
+  // Omitted: the copy carries the source declaration, the same way an omitted
+  // config copies the source secrets server-side.
+  const inherited = await service.duplicateCustomModel('claude', sourceRecordId, {
+    model: 'Effort Copy',
+    id: 'effort-copy',
+  });
+  assert.deepEqual(inherited.model.effort, {
+    default: 'high',
+    values: [{ value: 'low' }, { value: 'high' }],
+  });
+
+  // Supplied: the request wins, so a person may narrow the copy's levels.
+  const replaced = await service.duplicateCustomModel('claude', sourceRecordId, {
+    model: 'Effort Copy 2',
+    id: 'effort-copy-2',
+    effort: { values: ['medium'] },
+  });
+  assert.deepEqual(replaced.model.effort, { values: [{ value: 'medium' }] });
 });
 
 test('duplicate model ids are rejected within one provider', async () => {

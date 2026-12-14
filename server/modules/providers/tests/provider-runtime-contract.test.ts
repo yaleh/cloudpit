@@ -251,8 +251,16 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * shared-suite rule does not apply. The budget is the merged-corpus reading
  * (this branch plus develop) excluding the ratchet file itself. The only-shrinks
  * rule still binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-15, custom-claude-model-effort-phase3-tests):
+ * re-pinned 103,651 → 104,236 (+585). Phase 3 adds the effort readings to
+ * `provider-models.service.test.ts`, `provider.routes.test.ts`,
+ * `model-spawn-env.test.ts` and `session-creation-selection.test.ts` (DB codec,
+ * service vocabulary, route negatives, SDK → wire body). These are new
+ * real-behaviour asserts for the same provider surface, not copies of another
+ * provider file and not shared-helper duplication; the only-shrinks rule still
+ * binds the corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 103_651;
+const PROVIDER_TEST_LOC_BUDGET = 104_236;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
