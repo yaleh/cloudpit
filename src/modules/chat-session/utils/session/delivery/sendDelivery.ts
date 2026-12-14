@@ -9,15 +9,16 @@
  * user's text was already gone.
  *
  * This machine is the missing half — a `sending → delivered | refused | failed`
- * phase around one send. `begin()` arms an ack deadline; `ack()` (any frame the
- * server sends back) settles it delivered; `refuse()` settles a send the server
- * read and answered with a `protocol_error` — the server IS responding, so that
- * must not be reported as an unreachable server; `fail()` settles it failed now
- * (a closed socket or a deadline with no answer); and the deadline firing
- * settles it failed on its own. Time and timers arrive
- * through injected dependencies (defaulting to the globals) exactly as
- * `activityFreshness` does, so a test drives every boundary with a fake clock
- * and no network.
+ * phase around one send. `begin()` arms an ack deadline; `ack()` settles it
+ * delivered (the caller supplies the accepting frame — `useSendDeliveryState`
+ * only calls it for the `chat.send.accepted` frame whose `deliveryId` matches
+ * this send); `refuse()` settles a send the server read and answered with a
+ * `protocol_error` — the server IS responding, so that must not be reported as
+ * an unreachable server; `fail()` settles it failed now (a closed socket or a
+ * deadline with no answer); and the deadline firing settles it failed on its
+ * own. Time and timers arrive through injected dependencies (defaulting to the
+ * globals) exactly as `activityFreshness` does, so a test drives every boundary
+ * with a fake clock and no network.
  *
  * The deadline is a shipped constant ({@link SEND_DELIVERY_TIMEOUT_MS}, 5s).
  * A browser run may shorten it through the per-selection `VITE_` environment
@@ -34,6 +35,33 @@ export const SEND_DELIVERY_TIMEOUT_MS = 5_000;
 
 /** Which per-selection environment variable may shorten the deadline. */
 export const SEND_DELIVERY_TIMEOUT_ENV = 'VITE_SEND_DELIVERY_TIMEOUT_MS';
+
+/**
+ * The server frame that accepts one send, meant to be read together with the
+ * `chat_subscribed` hello's `sendAck` capability.
+ *
+ * A newer server advertises `sendAck: 'chat.send.accepted'` and answers an
+ * accepted send with this frame, carrying the client's own `deliveryId`. The
+ * client settles the send only on the frame whose id matches; a server that does
+ * not advertise it predates correlation and keeps the old heuristic.
+ */
+export const CHAT_SEND_ACCEPTED_KIND = 'chat.send.accepted';
+
+/**
+ * Mints the opaque correlation id for one send.
+ *
+ * Opaque on purpose: the server only echoes it. `crypto.randomUUID` is used when
+ * available (every secure-context browser and Node); the timestamp fallback
+ * exists so a non-secure-context page can still send — it only has to be unique
+ * among a handful of in-flight sends, not globally unguessable.
+ */
+export const mintDeliveryId = (): string => {
+  const cryptoApi = globalThis.crypto;
+  if (cryptoApi && typeof cryptoApi.randomUUID === 'function') {
+    return cryptoApi.randomUUID();
+  }
+  return `send-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+};
 
 /** The lifecycle of one send. */
 export type SendDeliveryPhase = 'idle' | 'sending' | 'delivered' | 'refused' | 'failed';

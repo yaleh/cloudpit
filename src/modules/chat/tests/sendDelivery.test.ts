@@ -332,3 +332,323 @@ describe('the composer send path', () => {
     assert.equal(markUserTurnUndelivered.mock.calls.length, 0, 'a delivered send never withdraws its row');
   });
 });
+
+/**
+ * The correlated acknowledgement contract.
+ *
+ * A server that advertises `sendAck: 'chat.send.accepted'` answers an accepted
+ * send with exactly one frame carrying the client's own `deliveryId`; a refusal
+ * carries the same id. Every other frame the session emits is liveness or
+ * subscription traffic, and settling on one of those is the false-delivery bug
+ * this contract exists to remove. The fallback arm keeps a client facing an
+ * older server (no capability bit) working.
+ *
+ * Each arm here is also the falsifier for "any frame is an ack": restoring that
+ * heuristic makes the heartbeat/upsert arms deliver a send they should have
+ * failed, and the deadline assertion reds.
+ */
+describe('the correlated send acknowledgement', () => {
+  const CAPABLE_HELLO: ServerEvent = {
+    kind: 'chat_subscribed',
+    sessionId: SESSION.id,
+    isProcessing: false,
+    sendAck: 'chat.send.accepted',
+    timestamp: new Date().toISOString(),
+  };
+
+  const createListenerSet = () => {
+    const listeners = new Set<(event: ServerEvent) => void>();
+    const subscribe = (listener: (event: ServerEvent) => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    };
+    return {
+      subscribe,
+      emit(event: ServerEvent) {
+        act(() => {
+          for (const listener of [...listeners]) {
+            listener(event);
+          }
+        });
+      },
+    };
+  };
+
+  /** The delivery id the composer minted for the submit it just made. */
+  const sentDeliveryId = (sendMessage: ReturnType<typeof vi.fn>): string => {
+    const frame = sendMessage.mock.calls.at(-1)?.[0] as { deliveryId?: unknown } | undefined;
+    assert.ok(frame, 'the send must be handed to the socket');
+    assert.equal(typeof frame.deliveryId, 'string', 'chat.send must carry a client deliveryId');
+    return frame.deliveryId as string;
+  };
+
+  test('a heartbeat, a subscribe ack and an upsert never settle a delivery', async () => {
+    vi.useFakeTimers();
+    vi.stubEnv('VITE_SEND_DELIVERY_TIMEOUT_MS', String(THE_DEADLINE_MS));
+    const events = createListenerSet();
+    const sendMessage = vi.fn();
+    const view = renderHook(() => useChatComposerState({
+      ...baseProps(),
+      isConnected: true,
+      subscribe: events.subscribe,
+      sendMessage,
+      onSessionIdle: vi.fn(),
+      markUserTurnUndelivered: vi.fn(),
+      addMessage: () => 'local_1',
+    }));
+
+    events.emit(CAPABLE_HELLO);
+    act(() => {
+      view.result.current.setInput('only the real acceptance may clear me');
+    });
+    await act(async () => {
+      await view.result.current.handleSubmit({ preventDefault: () => undefined } as never);
+    });
+
+    const deliveryId = sentDeliveryId(sendMessage);
+    events.emit({ kind: 'activity.heartbeat', sessionId: SESSION.id, timestamp: new Date().toISOString() });
+    events.emit({ kind: 'chat_subscribed', sessionId: SESSION.id, sendAck: 'chat.send.accepted' });
+    events.emit({ kind: 'session_upserted', sessionId: SESSION.id, timestamp: new Date().toISOString() });
+
+    assert.equal(
+      view.result.current.input,
+      'only the real acceptance may clear me',
+      'liveness and subscription frames prove nothing about this send',
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(THE_DEADLINE_MS);
+    });
+    assert.equal(
+      view.result.current.input,
+      'only the real acceptance may clear me',
+      'with no correlated acceptance the deadline fails the send and the draft stays',
+    );
+    assert.equal(view.result.current.sendFailed, true);
+
+    events.emit({
+      kind: 'chat.send.accepted',
+      sessionId: SESSION.id,
+      runId: 'run-after-settle',
+      deliveryId,
+    });
+    assert.equal(
+      view.result.current.input,
+      'only the real acceptance may clear me',
+      'a late acceptance cannot resurrect a send the deadline already failed',
+    );
+  });
+
+  test('the matching accepted frame settles delivered and clears the draft', async () => {
+    const events = createListenerSet();
+    const sendMessage = vi.fn();
+    const view = renderHook(() => useChatComposerState({
+      ...baseProps(),
+      isConnected: true,
+      subscribe: events.subscribe,
+      sendMessage,
+      onSessionIdle: vi.fn(),
+      markUserTurnUndelivered: vi.fn(),
+      addMessage: () => 'local_1',
+    }));
+
+    events.emit(CAPABLE_HELLO);
+    act(() => {
+      view.result.current.setInput('accepted with the matching id');
+    });
+    await act(async () => {
+      await view.result.current.handleSubmit({ preventDefault: () => undefined } as never);
+    });
+
+    const deliveryId = sentDeliveryId(sendMessage);
+    events.emit({
+      kind: 'chat.send.accepted',
+      sessionId: SESSION.id,
+      runId: 'run-1',
+      deliveryId,
+      timestamp: new Date().toISOString(),
+    });
+
+    assert.equal(view.result.current.input, '', 'the matching acceptance clears the draft');
+    assert.equal(view.result.current.sendFailed, false);
+  });
+
+  test('an accepted frame for another delivery or another session does not settle this send', async () => {
+    vi.useFakeTimers();
+    vi.stubEnv('VITE_SEND_DELIVERY_TIMEOUT_MS', String(THE_DEADLINE_MS));
+    const events = createListenerSet();
+    const sendMessage = vi.fn();
+    const view = renderHook(() => useChatComposerState({
+      ...baseProps(),
+      isConnected: true,
+      subscribe: events.subscribe,
+      sendMessage,
+      onSessionIdle: vi.fn(),
+      markUserTurnUndelivered: vi.fn(),
+      addMessage: () => 'local_1',
+    }));
+
+    events.emit(CAPABLE_HELLO);
+    act(() => {
+      view.result.current.setInput('only MY acceptance counts');
+    });
+    await act(async () => {
+      await view.result.current.handleSubmit({ preventDefault: () => undefined } as never);
+    });
+
+    events.emit({
+      kind: 'chat.send.accepted',
+      sessionId: SESSION.id,
+      runId: 'run-other',
+      deliveryId: 'some-other-send',
+    });
+    events.emit({
+      kind: 'chat.send.accepted',
+      sessionId: 'another-session',
+      runId: 'run-other',
+      deliveryId: 'some-other-send',
+    });
+
+    assert.equal(
+      view.result.current.input,
+      'only MY acceptance counts',
+      'an acceptance addressed to another send or session is not this send’s answer',
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(THE_DEADLINE_MS);
+    });
+    assert.equal(view.result.current.sendFailed, true, 'no correlated acceptance means the deadline fails it');
+  });
+
+  test('a refusal carrying the same deliveryId settles refused, keeps the draft, and never claims an unreachable server', async () => {
+    const events = createListenerSet();
+    const sendMessage = vi.fn();
+    const markUserTurnUndelivered = vi.fn();
+    const onSessionIdle = vi.fn();
+    const view = renderHook(() => useChatComposerState({
+      ...baseProps(),
+      isConnected: true,
+      subscribe: events.subscribe,
+      sendMessage,
+      onSessionIdle,
+      markUserTurnUndelivered,
+      addMessage: () => 'local_1',
+    }));
+
+    events.emit(CAPABLE_HELLO);
+    act(() => {
+      view.result.current.setInput('refused while a run is in progress');
+    });
+    await act(async () => {
+      await view.result.current.handleSubmit({ preventDefault: () => undefined } as never);
+    });
+
+    const deliveryId = sentDeliveryId(sendMessage);
+    events.emit({
+      kind: 'protocol_error',
+      code: 'RUN_IN_PROGRESS',
+      error: 'Session "session-1" already has a run in progress.',
+      sessionId: SESSION.id,
+      deliveryId,
+      timestamp: new Date().toISOString(),
+    });
+
+    assert.equal(
+      view.result.current.sendFailed,
+      false,
+      'a refusal is the server answering; the dock must not say "server not responding"',
+    );
+    assert.equal(view.result.current.input, 'refused while a run is in progress', 'a refused send keeps the draft');
+    assert.equal(onSessionIdle.mock.calls.length, 1, 'the local turn mark is taken back');
+    assert.deepEqual(
+      markUserTurnUndelivered.mock.calls.map((call) => call[0]),
+      ['local_1'],
+      'the optimistic row is withdrawn so a retry re-shows it',
+    );
+  });
+
+  test('a protocol error without this send’s deliveryId does not refuse it', async () => {
+    vi.useFakeTimers();
+    vi.stubEnv('VITE_SEND_DELIVERY_TIMEOUT_MS', String(THE_DEADLINE_MS));
+    const events = createListenerSet();
+    const sendMessage = vi.fn();
+    const view = renderHook(() => useChatComposerState({
+      ...baseProps(),
+      isConnected: true,
+      subscribe: events.subscribe,
+      sendMessage,
+      onSessionIdle: vi.fn(),
+      markUserTurnUndelivered: vi.fn(),
+      addMessage: () => 'local_1',
+    }));
+
+    events.emit(CAPABLE_HELLO);
+    act(() => {
+      view.result.current.setInput('not refused by an unrelated error');
+    });
+    await act(async () => {
+      await view.result.current.handleSubmit({ preventDefault: () => undefined } as never);
+    });
+
+    events.emit({
+      kind: 'protocol_error',
+      code: 'SESSION_ID_REQUIRED',
+      error: 'another request was malformed',
+      sessionId: SESSION.id,
+      deliveryId: 'some-other-request',
+    });
+
+    assert.equal(view.result.current.input, 'not refused by an unrelated error');
+
+    act(() => {
+      vi.advanceTimersByTime(THE_DEADLINE_MS);
+    });
+    assert.equal(
+      view.result.current.sendFailed,
+      true,
+      'the send is still unanswered, so it fails at its own deadline',
+    );
+  });
+
+  test('a hello without the capability falls back to the old heuristic', async () => {
+    const events = createListenerSet();
+    const sendMessage = vi.fn();
+    const view = renderHook(() => useChatComposerState({
+      ...baseProps(),
+      isConnected: true,
+      subscribe: events.subscribe,
+      sendMessage,
+      onSessionIdle: vi.fn(),
+      markUserTurnUndelivered: vi.fn(),
+      addMessage: () => 'local_1',
+    }));
+
+    // An older server: its hello carries no `sendAck`.
+    events.emit({
+      kind: 'chat_subscribed',
+      sessionId: SESSION.id,
+      isProcessing: false,
+      timestamp: new Date().toISOString(),
+    });
+    act(() => {
+      view.result.current.setInput('old server still answers somehow');
+    });
+    await act(async () => {
+      await view.result.current.handleSubmit({ preventDefault: () => undefined } as never);
+    });
+
+    events.emit({
+      kind: 'status',
+      sessionId: SESSION.id,
+      text: 'working',
+      timestamp: new Date().toISOString(),
+    });
+
+    assert.equal(
+      view.result.current.input,
+      '',
+      'without the capability the generic frame keeps its old meaning',
+    );
+  });
+});

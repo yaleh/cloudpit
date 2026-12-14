@@ -7,7 +7,10 @@ import { voiceLexicon } from '@/modules/voice/index.js';
 import { chatRunRegistry } from '@/modules/websocket/services/dispatch/chat-run-registry.service.js';
 import { filterAttachmentsToUploadStore } from '@/modules/websocket/services/dispatch/chat-attachment-filter.service.js';
 import type { ProviderRuntimeGateway } from '@/modules/websocket/services/dispatch/chat-control.contract.js';
-import { sendProtocolError } from '@/modules/websocket/services/websocket-protocol-error.js';
+import {
+  readClientDeliveryId,
+  sendProtocolError,
+} from '@/modules/websocket/services/websocket-protocol-error.js';
 import {
   isImageAttachmentDescriptor,
   normalizeAttachmentDescriptors,
@@ -97,6 +100,13 @@ export async function dispatchRun(
 ): Promise<{ started: boolean; error: string | null }> {
   const provider = session.provider as LLMProvider;
 
+  // The client's correlation id for this send. A dispatch-level refusal is an
+  // answer to THIS send, so it is echoed on the refusal frame the same way the
+  // accepting frame will echo it — a client then knows which of its sends the
+  // error belongs to. Absent for an old client, in which case the refusal keeps
+  // its pre-correlation shape.
+  const clientDeliveryId = readClientDeliveryId(data);
+
   // A session's upstream provider is part of what the provider started its
   // thread with, and it cannot be moved to another one in place (Codex answers
   // `modelProviderMismatch` on the turn; the thread is already bound). The
@@ -120,7 +130,7 @@ export async function dispatchRun(
       const message = error instanceof Error ? error.message : String(error);
       const code = error instanceof AppError ? error.code : 'SESSION_PROVIDER_MISMATCH';
       if (ws) {
-        sendProtocolError(ws, code, message, sessionId);
+        sendProtocolError(ws, code, message, sessionId, clientDeliveryId);
       }
       onRefuse?.({ code, message });
       return { started: false, error: message };
@@ -203,7 +213,7 @@ export async function dispatchRun(
   if (!run) {
     const message = `Session "${sessionId}" already has a run in progress.`;
     if (ws) {
-      sendProtocolError(ws, 'RUN_IN_PROGRESS', message, sessionId);
+      sendProtocolError(ws, 'RUN_IN_PROGRESS', message, sessionId, clientDeliveryId);
     }
     // Reported synchronously, before this function's first `await` below, so a
     // socket front end that translated the verdict itself (the control

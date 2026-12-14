@@ -39,7 +39,7 @@ export { createActivityFreshness } from '@/modules/chat-session/utils/session/fr
 export { createChatSession } from '@/modules/chat-session/utils/session/sessionCreation';
 export { createMessageHistoryRefreshCoordinator } from '@/modules/chat-session/utils/session/delivery/messageHistoryRefreshCoordinator';
 export { createOutlineState } from '@/modules/chat-session/store/sessionOutline';
-export { createSendDelivery } from '@/modules/chat-session/utils/session/delivery/sendDelivery';
+export { createSendDelivery, mintDeliveryId } from '@/modules/chat-session/utils/session/delivery/sendDelivery';
 export { default as PermissionContext } from '@/modules/chat-session/context/PermissionContext';
 export { deriveActivityDockView } from '@/modules/chat-session/utils/session/freshness/activityDockView';
 export { ensureSessionOutline } from '@/modules/chat-session/store/sessionOutline';
@@ -67,7 +67,7 @@ export { selectOlderHistory } from '@/modules/chat-session/utils/session/history
 export { previewOf } from '@/modules/chat-session/store/sessionOutline';
 export { projectInputOutline } from '@/modules/chat-session/store/sessionOutline';
 export { resolveTranscriptScrollDirection } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
-export { readSendDeliveryTimeoutMs } from '@/modules/chat-session/utils/session/delivery/sendDelivery';
+export { CHAT_SEND_ACCEPTED_KIND, readSendDeliveryTimeoutMs } from '@/modules/chat-session/utils/session/delivery/sendDelivery';
 export { readSessionActivityView } from '@/modules/chat-session/hooks/useSessionActivity';
 export { removeOptimisticUserEchoes } from '@/modules/chat-session/utils/session/history/sessionMessageReconciliation';
 export { resetSessionActivityStore } from '@/modules/chat-session/hooks/useSessionActivity';

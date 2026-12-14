@@ -65,11 +65,3 @@ goal_ac: AC-480
 - tasks/gap-discussion-lane-direct-load-project-identity.md
 
 Touches note: the `(new)` entries are present on goal/GOAL-057 and the task worktree but absent from this task-store checkout (develop), so they are tagged `(new)` for the promotion resolve check; this task modifies them on the goal target, it does not create them. `server/http-routes-wiring.ts` is the composition root that supplies the path→project-id lookup; without it the deep-link answer cannot carry the owning project id. `server/shared/tests/architecture-ratchet.baseline.json` carries the RECORDED CHANGE for the 23-line growth of the three grandfathered files (`http-routes-wiring.ts` 432→436, `discussion-lane.service.ts` 424→433, `discussion.routes.ts` 483→493, totalLines 315027→315050) — the growth is the projectId wiring itself, no other pinned entry moves.
-
-## Blocker
-
-**2026-12-14T04:16:00.219Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: __PERFILE__ duration_ms=9381 e2e/session-lifecycle-scenario.spec.ts passed=false end_ms=1797221616217
-- run_id：wk-prod-anchor
-- session_id：ae512c46-d746-4eec-b540-acdf8f022d7f
