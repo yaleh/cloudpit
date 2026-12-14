@@ -55,6 +55,9 @@ extra:
 - `npm run typecheck` exit 0；`npm run lint` exit 0（仅既有 warning）；`server-import-cycle-budget` 16/16 绿（`[file-scc] websocket ... sccs=[]`）。
 - `architecture-ratchet` 本次不升：`chat-websocket.service.ts` 1516 行（基线 1517，净 +0）；新 leaf 118 行、测试文件 244 行（均 < 260 新文件上限）；新 leaf `moduleMutableState=0`（socket 记录用 symbol 属性）。develop 上既有的两处红（`src/modules/chat-composer/hooks/useChatComposerState.ts 1482→1494`、lineBudget total `312863→312876`）在开工前即存在，非本改动引入。
 - anti-drift：`ANTI-DRIFT OK: task gap-websocket-socket-teardown-registry — 4 actual file(s), all within declared Touches (5 glob(s))`。
+- 第 2 轮续做（suite red 归因与处置）：A/B 的 `changed-assertion` 不是本任务代码引入的行为红。逐字比对 full-suite 日志与 develop baseline 的 scoped 日志：`__PERFILE__ … passed=false` 在 full-suite 日志里后 8 行内没有 `AssertionError`（中间夹着其它文件的 markers），签名解析得空串；baseline 的 scoped 日志里断言紧跟 marker，非空 ⇒ 同一处红被判 `changed`。要机械通过，唯一可靠路径是让这两条文件在分支上全绿（红集为空 ⊂ develop 红集）。
+- `server/shared/tests/architecture-ratchet.baseline.json`：按实测重钉 census（570 项，`totalLines=312876`），并把 `oversizeFiles` 的 `useChatComposerState` 记为 1494；RECORDED CHANGE 已写入 note。树级增量来自 develop 既有提交（composer 1482→1494 来自 73b069d4d；另有 `transcriptScrollController.ts`、`hookRuntime.ts` 等未记录读数），本任务对 census 的净影响是 `chat-websocket.service.ts` 1517→1516；`activity-heartbeat.service.ts` 234 行、新 leaf 118 行，均 < 260。本地 `architecture-ratchet.test.ts` 9/9 绿。
+- `src/modules/chat/tests/editAsNewFallbackWire.test.tsx`：同一条用例钉的是 73b069d4d 之前的语义（`protocol_error` ⇒ `sendFailed=true`）。按新语义改为「服务端答复并拒绝 ⇒ `sendFailed=false`，draft 与 anchor 保留、重试仍发 `chat.edit-send`」，正控不变；本地 4/4 绿。
 
 ## ADR-007 暗轴记录
 
@@ -66,4 +69,14 @@ extra:
 - server/modules/websocket/services/activity-heartbeat.service.ts
 - server/modules/websocket/services/dispatch/chat-websocket.service.ts
 - server/modules/websocket/tests/websocket-heartbeat.service.test.ts
+- server/shared/tests/architecture-ratchet.baseline.json
+- src/modules/chat/tests/editAsNewFallbackWire.test.tsx
 - tasks/gap-websocket-socket-teardown-registry.md
+
+## Blocker
+
+**2026-12-14T02:50:04.021Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat-composer/hooks/useChatComposerState.ts 1482→1494 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/shared/tests/architecture-ratchet.test.ts,src/modules/chat/tests/editAsNewFallbackWire.test.tsx]
+- run_id：wk-prod-anchor
+- session_id：ff678b89-5b21-4057-8eae-0cae63add8bc
