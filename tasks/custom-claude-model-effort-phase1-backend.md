@@ -92,3 +92,13 @@ extra:
 - Completion record: 本任务只补后端元数据，Claude 运行时零改动；UI 由 Phase 2、effort 新行为测试由 Phase 3 承担；本轮仅同步契约形状导致的既有 pin 与 LOC 棘轮。
 - Previous exited-not-landed blocker resolved: the suite red was the 4 exact-shape pins plus the provider-test LOC ratchet, all fixed above; no unmerged paths remained.
 该轴仍暗,理由:本任务只补自定义模型 effort 的后端元数据（类型/DB/repository/merge/service/capability/route），未改模块依赖或分层关系，且为守住 architecture-ratchet 行预算只对既有注释做等量压缩，没有可比的 L_D/L_G 新读数。
+
+## Blocker
+
+**2026-12-14T16:44:52.500Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=ff: fan-in-ff-merge: suite 证书 — suite_head..tip 恰为本任务的单个 flip-done 提交（身份判定：仅 M tasks/custom-claude-model-effort-phase1-backend.md）⇒ 判惰性，⛔ 未调分类器
+fan-in-ff-merge: FF FAILED — error: failed to push some refs to '.'; not a fast-forward. Retry record written (attempt 1). Return to 无锁段 step 1 (merge develop again — 必须 merge 不得 rebase, AC75), re-judge the delta (step 2) and re-run.
+fan-in-ff-merge: measure ff_only_locked=false
+- run_id：wk-prod-anchor
+- session_id：61fe5df2-79db-4894-a3df-fe18a4c4ccaf

@@ -9,6 +9,7 @@
  */
 import type { CodebuddyModelsCatalogReading } from '@/shared/ports/codebuddy-models.port.js';
 import type { AnyRecord, ProviderModelOption } from '@/shared/types.js';
+import { isRecord, readOptionalString } from '@/shared/utils.js';
 
 export type CodebuddyAvailableModel = {
   modelId: string;
@@ -18,14 +19,39 @@ export type CodebuddyAvailableModel = {
   meta?: AnyRecord;
 };
 
-const readEffortOptions = (meta: AnyRecord | undefined): string[] => {
-  if (!meta) {
+/**
+ * Reads one model's `_meta.effortOptions`.
+ *
+ * The measured 2.190.0/2.191.x shape is an array of `{ value, name }` objects,
+ * not an array of strings. A string entry is still accepted because an older
+ * capture and a hand-written fixture both used that form; what must not happen
+ * is the old behaviour of filtering every object out and reporting "no effort
+ * metadata" for a model that advertises a full vocabulary.
+ */
+const readEffortOptions = (
+  meta: AnyRecord | undefined,
+): NonNullable<ProviderModelOption['effort']>['values'] => {
+  const raw = meta?.effortOptions;
+  if (!Array.isArray(raw)) {
     return [];
   }
-  const effortOptions = meta.effortOptions;
-  return Array.isArray(effortOptions)
-    ? effortOptions.filter((value): value is string => typeof value === 'string' && value.trim() !== '')
-    : [];
+
+  const values: NonNullable<ProviderModelOption['effort']>['values'] = [];
+  const seen = new Set<string>();
+  for (const entry of raw) {
+    const value = typeof entry === 'string'
+      ? entry.trim()
+      : isRecord(entry)
+        ? (readOptionalString(entry.value) ?? '')
+        : '';
+    if (value === '' || seen.has(value)) {
+      continue;
+    }
+    seen.add(value);
+    const description = isRecord(entry) ? readOptionalString(entry.name) : undefined;
+    values.push(description === undefined ? { value } : { value, description });
+  }
+  return values;
 };
 
 const readContextWindow = (meta: AnyRecord | undefined): number | undefined => {
@@ -49,7 +75,7 @@ export function buildRuntimeModelOptions(
         ? { contextWindow: readContextWindow(model.meta) }
         : {}),
       ...(effortValues.length > 0
-        ? { effort: { values: effortValues.map((value) => ({ value })) } }
+        ? { effort: { values: effortValues } }
         : {}),
     };
   });
