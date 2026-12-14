@@ -30,11 +30,11 @@ goal_ac: AC-477
 
 ## AC
 
-- [ ] 发送（或 `startOrResume`）使 fork 转录落盘后，普通会话列表不含 fork provider id，也不存在指向它的侧栏行；discussion app id 仍是唯一路由。`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/session-synchronizer-exclusions.test.ts server/modules/discussions/tests/discussions-send-path.test.ts` exit 0。
-- [ ] 新增回归用例覆盖“发送后才出现 fork”的时序；负控实测：移除抑制注入时该用例必须红，恢复后绿。
-- [ ] `discussions-routes`、`chat-control-send` 等既有判据全绿；`npm run typecheck` exit 0。
-- [ ] 无新聚合层、无新增目录；两个 synchronizer 入口都跳过 fork 转录。
-- [ ] 若本任务启动过任何隔离实例，退出前已停止并确认 30723/30724/20045 未被复用、无 listener 残留。
+- [x] 发送（或 `startOrResume`）使 fork 转录落盘后，普通会话列表不含 fork provider id，也不存在指向它的侧栏行；discussion app id 仍是唯一路由。`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/session-synchronizer-exclusions.test.ts server/modules/discussions/tests/discussions-send-path.test.ts` exit 0。
+- [x] 新增回归用例覆盖“发送后才出现 fork”的时序；负控实测：移除抑制注入时该用例必须红，恢复后绿。
+- [x] `discussions-routes`、`chat-control-send` 等既有判据全绿；`npm run typecheck` exit 0。
+- [x] 无新聚合层、无新增目录；两个 synchronizer 入口都跳过 fork 转录。
+- [x] 若本任务启动过任何隔离实例，退出前已停止并确认 30723/30724/20045 未被复用、无 listener 残留。
 
 ## DoD
 
