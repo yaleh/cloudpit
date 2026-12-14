@@ -302,9 +302,7 @@ function chatSessionBody(
   const sessionScrollHandlerRef = hooks.useRef<(
     container: HTMLDivElement,
     gestureRequestedOlderPage?: boolean,
-  ) => void | Promise<void>>(
-    () => undefined,
-  );
+  ) => void | Promise<void>>(() => undefined);
   /**
    * The controller's direction-intent entry. Assigned below, once the page
    * readers exist, so the controller (built above them) can still call the one
@@ -489,7 +487,7 @@ function chatSessionBody(
     setDrawnMessageCount: windowController.setDrawnMessageCount,
     loadOlderMessages,
   });
-  const { loadOlderPage } = pagination;
+  const { loadOlderPage, fillShortWindow } = pagination;
 
   const lifecycle = createChatSessionLifecycle({
     hooks,
@@ -582,6 +580,7 @@ function chatSessionBody(
     beginJump,
     cancelJump,
     placeJump,
+    fillShortWindow,
   });
   const { jumpToMessage, jumpToLoadedMessage } = jump;
 

@@ -11,15 +11,19 @@
  *
  * Command -> write path:
  *   loadNewerMessages -> hasMoreMessages, totalMessages, drawnMessageCount
+ *   fillShortWindow -> hasMoreMessages, totalMessages, drawnMessageCount
  *   dispatchOlderPage -> loadOlderMessages (older page + armed position)
  *   handleSessionScroll -> newer-page offer + proximity prefetch
  *   loadOlderPage -> dispatchOlderPage('control')
  */
 import { OLDER_MESSAGES_PAGE_SIZE, planOlderPagePrefetch } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
 import { INITIAL_DRAWN_MESSAGES } from '@/modules/chat-session/hooks/chatSessionWindowController';
+import { SHORT_WINDOW_FILL_MAX_PAGES, startShortWindowFill } from '@/modules/chat-session/hooks/chatSessionShortWindowFill';
 import type { SessionStore } from '@/modules/chat-session/hooks/useSessionStore';
 import type { MutableRef, ReactFreeHooks } from '@/shared/hooks/hookRuntime';
 import type { Project, ProjectSession } from '@/shared/types';
+
+export { SHORT_WINDOW_FILL_MAX_PAGES };
 
 export type ChatSessionScrollArgs = {
   hooks: ReactFreeHooks;
@@ -50,6 +54,8 @@ export type ChatSessionScrollArgs = {
 
 export type ChatSessionScroll = {
   loadOlderPage: () => void;
+  /** Extends a short detached jump window until it fills the pane or reaches the tail. */
+  fillShortWindow: (sessionId: string, isStillCurrent: () => boolean) => void;
 };
 
 export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessionScroll {
@@ -76,6 +82,28 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
     loadOlderMessages,
   } = args;
 
+  /** The one newer-page read both entries share; its in-flight guard is the page guard. */
+  const readNewerPage = hooks.useCallback(async (sessionId: string): Promise<boolean> => {
+    if (isLoadingNewerRef.current) return false;
+
+    isLoadingNewerRef.current = true;
+    try {
+      await sessionStore.loadAfter(sessionId, { limit: OLDER_MESSAGES_PAGE_SIZE });
+      const after = sessionStore.getSessionSlot(sessionId);
+      if (after) {
+        setHasMoreMessages(after.hasMore);
+        setTotalMessages(after.total);
+        messagesOffsetRef.current = after.offset;
+      }
+      // The store window just grew toward its tail; widening the drawn share
+      // by the same page keeps the rows the read appended inside it.
+      setDrawnMessageCount((prev) => prev + OLDER_MESSAGES_PAGE_SIZE);
+      return true;
+    } finally {
+      isLoadingNewerRef.current = false;
+    }
+  }, [sessionStore]);
+
   /**
    * Extends the held window toward its tail while the reader is detached and
    * reaches its bottom.
@@ -92,27 +120,19 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
       const slot = sessionStore.getSessionSlot(selectedSession.id);
       if (!slot || slot.attached !== false) return false;
       if (slot.endIndex >= slot.total) return false;
-      if (isLoadingNewerRef.current) return false;
 
-      isLoadingNewerRef.current = true;
-      try {
-        await sessionStore.loadAfter(selectedSession.id, { limit: OLDER_MESSAGES_PAGE_SIZE });
-        const after = sessionStore.getSessionSlot(selectedSession.id);
-        if (after) {
-          setHasMoreMessages(after.hasMore);
-          setTotalMessages(after.total);
-          messagesOffsetRef.current = after.offset;
-        }
-        // The store window just grew toward its tail; widening the drawn share
-        // by the same page keeps the rows the read appended inside it.
-        setDrawnMessageCount((prev) => prev + OLDER_MESSAGES_PAGE_SIZE);
-        return true;
-      } finally {
-        isLoadingNewerRef.current = false;
-      }
+      return readNewerPage(selectedSession.id);
     },
-    [isActive, isJumpActive, selectedSession, sessionStore],
+    [isActive, isJumpActive, selectedSession, sessionStore, readNewerPage],
   );
+
+  const fillShortWindow = hooks.useCallback((sessionId: string, isStillCurrent: () => boolean) => {
+    startShortWindowFill(
+      { sessionStore, activeSessionIdRef, scrollContainerRef, readNewerPage },
+      sessionId,
+      isStillCurrent,
+    );
+  }, [readNewerPage, sessionStore, scrollContainerRef]);
 
   /**
    * The one older-page dispatcher every entry shares: the proximity prefetch a
@@ -231,5 +251,5 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
     topLoadLockRef.current = null;
   }, [selectedProject?.projectId, selectedSession?.id]);
 
-  return { loadOlderPage };
+  return { loadOlderPage, fillShortWindow };
 }
