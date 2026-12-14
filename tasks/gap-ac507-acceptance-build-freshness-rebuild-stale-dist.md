@@ -2,7 +2,7 @@
 id: gap-ac507-acceptance-build-freshness-rebuild-stale-dist
 title: agy fork 真实验收复用了旧 dist：buildIfMissing 不读 build-info，HEAD 一动即红（AC-507 需
   HEAD-aware 重建 + record timeoutMs）
-status: todo
+status: ready
 labels:
   - gap
   - defect
