@@ -56,6 +56,7 @@ extra:
 
 - server/modules/database/core/index.ts
 - server/modules/cli/asset-migration-store.ts
+- server/modules/cli/index.ts
 - server/modules/database/tests/connection-pragmas-and-backup.test.ts (new)
 - server/modules/cli/tests/asset-migration.service.test.ts
 - server/shared/tests/quay-test-script.test.ts
