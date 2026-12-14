@@ -35,16 +35,26 @@ extra:
 
 ## AC
 
-- [ ] 同一 socket 无论注册多少 stop，`close` 与 `error` 监听各不超过 2 条；12 个 session 的测试读数逐字打印监听计数。
-- [ ] 把注册实现临时改回每 session 各加一对 `close`/`error` 的副本，同一测试必须红（12/12），逐字打印红态读数。
-- [ ] socket `close` 时所有已注册 stop 恰好执行一次，心跳 timer 与 activity feed 订阅全部停止；注销单个 stop 保其余存活。
-- [ ] `attachActivityHeartbeat` / `attachActivityFeed` 路径中不再有 per-session `ws.on('close'|'error')`（`grep` 读数）；heartbeat/feed 既有行为测试仍绿。
-- [ ] `npm run typecheck`、`npm run lint` exit 0；`architecture-ratchet` / `server-import-cycle-budget` 不升（新 leaf 在既有目录，不新增 SCC/目录）。
-- [ ] anti-drift：`node /home/yale/.claude/plugins/cache/quay/quay/0.35.0/scripts/dist/anti-drift-touches-check.js --task gap-websocket-socket-teardown-registry --worktree <wt> --merge-target develop` → `ANTI-DRIFT OK`。
+- [x] 同一 socket 无论注册多少 stop，`close` 与 `error` 监听各不超过 2 条；12 个 session 的测试读数逐字打印监听计数。
+- [x] 把注册实现临时改回每 session 各加一对 `close`/`error` 的副本，同一测试必须红（12/12），逐字打印红态读数。
+- [x] socket `close` 时所有已注册 stop 恰好执行一次，心跳 timer 与 activity feed 订阅全部停止；注销单个 stop 保其余存活。
+- [x] `attachActivityHeartbeat` / `attachActivityFeed` 路径中不再有 per-session `ws.on('close'|'error')`（`grep` 读数）；heartbeat/feed 既有行为测试仍绿。
+- [x] `npm run typecheck`、`npm run lint` exit 0；`architecture-ratchet` / `server-import-cycle-budget` 不升（新 leaf 在既有目录，不新增 SCC/目录）。
+- [x] anti-drift：`node /home/yale/.claude/plugins/cache/quay/quay/0.35.0/scripts/dist/anti-drift-touches-check.js --task gap-websocket-socket-teardown-registry --worktree <wt> --merge-target develop` → `ANTI-DRIFT OK`。
 
 ## DoD
 
 隔离实例上：一个 socket 订阅 12 个 session 后，监听计数 ≤2/≤2，日志无 `MaxListenersExceededWarning`；关闭该 socket 后 12 个各自的 timer/订阅全部停止（读数逐条打印）。证据含正控与「每 session 一条」的反向红态。
+
+## 验证记录
+
+- 正控（worktree 单元 + 真实隔离实例，`websocket-heartbeat.service.test.ts`）：同一 socket 12 个 stop / 12 个 heartbeat / 12 个 feed ⇒ `closeListeners=1 errorListeners=1`；`close`/`error` 后 `stopsExecuted=12`、`clearedTimers=12 liveTimers=0`、`releasedSubscriptions=12 activeSubscriptions=0`、监听计数归 0；注销 `stop-5` 后其余 11 个仍执行（`stops=stop-0..stop-4,stop-6..stop-11`）。
+- 反向红态（临时把 registry 改回每 session 各一对）：同一测试读数 `registrations=12 closeListeners=12 errorListeners=12`，heartbeat/feed 腿同样 12/12，4 条用例红；隔离实例 `maxListenersExceededWarnings=2`。还原后文件 sha256 `750f92cf4aeb2eab9ec09e0305f9eb1533ab2eac4c3240c9ba0ea82df915e8b0` 与红态前一致，6/6 绿。
+- 隔离实例（真实 `tsx server/index.ts`，独立 temp DB/HOME/端口，12 个 session 由单 socket 一次 `chat.subscribe` 订阅）：`sessions=12 subscribedOnOneSocket=12 maxListenersExceededWarnings=0`。
+- greps：`attachActivityHeartbeat` / `attachActivityFeed` 函数体内 `ws.on|ws.off` 命中 0；两处都经 `onSocketTeardown` 注册。
+- `npm run typecheck` exit 0；`npm run lint` exit 0（仅既有 warning）；`server-import-cycle-budget` 16/16 绿（`[file-scc] websocket ... sccs=[]`）。
+- `architecture-ratchet` 本次不升：`chat-websocket.service.ts` 1516 行（基线 1517，净 +0）；新 leaf 118 行、测试文件 244 行（均 < 260 新文件上限）；新 leaf `moduleMutableState=0`（socket 记录用 symbol 属性）。develop 上既有的两处红（`src/modules/chat-composer/hooks/useChatComposerState.ts 1482→1494`、lineBudget total `312863→312876`）在开工前即存在，非本改动引入。
+- anti-drift：`ANTI-DRIFT OK: task gap-websocket-socket-teardown-registry — 4 actual file(s), all within declared Touches (5 glob(s))`。
 
 ## ADR-007 暗轴记录
 
