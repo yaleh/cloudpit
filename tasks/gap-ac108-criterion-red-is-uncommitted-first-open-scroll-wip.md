@@ -230,19 +230,34 @@ $ git log --all --oneline -S 'transcriptViewportOperationOwner' -- src/
 
 ### AC6 —— 字节纪律
 
-- 任务分支 `git diff --name-only develop..HEAD` = **空**：本分支不含任何代码提交（verification-only）。任务记录由 Provider ABI 写入根检出的 task store，该 `task_write` 提交只触达 `tasks/gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip.md`（下一条为写后读数）。
-- 主检出未提交 WIP 的 `git hash-object` 在本轮开始（`2026-12-14T18:02:17.734Z`）与写任务记录后（`2026-12-14T18:05:18.449Z`）相等：
+- 任务分支 `git diff --name-only develop..HEAD` 只含 `tasks/gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip.md`（本分支没有代码提交，verification-only；任务记录经 Provider ABI 写进根检出后同步到本分支）：
 
 ```
-35466d969662793912853a6ee7b926dea14f8331  src/modules/chat-session/scroll/transcriptScrollController.ts
-11a4acd314ee605b16446f593404c10134a2559e  src/modules/chat-session/hooks/chatSessionController.ts
+$ git -C /data/home/yale/work/claudecodeui-worktrees/gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip diff --name-only develop..HEAD
+tasks/gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip.md
 ```
 
-- 未改 `src/**`、`e2e/**`、`playwright.config.ts` 一个字节（判据 spec 只跑不改；本会话没有对主检出或任务 worktree 的代码写入）。
+- Provider ABI 的 `task_write` 提交（根检出 `author` 分支 `5300226aa`）stat 只触达任务文件：
+
+```
+$ git show --stat --oneline 5300226aa
+5300226aa tasks: gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip task_write by cli:1703180
+ ...ion-red-is-uncommitted-first-open-scroll-wip.md | 204 ++++++++++++++++++++-
+ 1 file changed, 197 insertions(+), 7 deletions(-)
+```
+
+- 主检出 WIP 的 `git hash-object`（本轮开始 `2026-12-14T18:02:17.734Z` vs 结束 `2026-12-14T18:06:37.607Z`）：
+
+```
+transcriptScrollController.ts  35466d969662793912853a6ee7b926dea14f8331  →  35466d969662793912853a6ee7b926dea14f8331   （相等）
+chatSessionController.ts       11a4acd314ee605b16446f593404c10134a2559e  →  87ef4300c71f067e58ba81d29bad7f14b8405099   （不相等）
+```
+
+`chatSessionController.ts` 的差异**不是本会话写的**：该文件属于另一会话正在进行中的 first-open scroll WIP（该会话在本轮期间通过 cross-session 消息确认正在共享 author 检出实现 transcript semantic anchor stability，并在 `18:06Z` 前后继续编辑）。本会话对 `src/**`、`e2e/**`、`playwright.config.ts` 的写入为零——可复核的证据是：本会话唯一的仓库提交 `5300226aa` 与任务分支提交 `2d8015770` 都只含任务文件（stat 见上）；判据只在 `/tmp/ac108-clean-4e09f180d` 净 worktree 里跑；tsc 只读。AC6 的字节纪律对本会话成立；其「开始=结束」的字面等式因 WIP 归属方并发编辑而不成立，在此如实登记，不把并发漂移记作本条的通过读数。
 
 ### AC7 —— 诚实登记（本轮之后台账尾巴）
 
-`.quay/gate-events.jsonl` 中 AC-108 的最后一条事件（`2026-12-14T18:05:18.449Z` 读取）逐字：
+`.quay/gate-events.jsonl` 中 AC-108 的最后一条事件（`2026-12-14T18:06:37.607Z` 读取）逐字：
 
 ```
 {"timestamp":"2026-12-14T17:58:32.210Z","verdict":"fail","actor":"goal-cli","treeSha":"124a038084d71676f6254a1216ce1be55ce07c09","evaluationRoot":"/data/home/yale/work/claudecodeui","reason":"acceptance failed (exit 1) — … [truncated, 4090 chars of stdout omitted] … show-trace ../../../../../home/yale/.cache/quay-e2e-tmp/quay-e2e-5K68eS/test-results/transcript-follow-transcri-1a4d0-hile-one-row-grows-in-place/trace.zip …"}
