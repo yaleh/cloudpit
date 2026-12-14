@@ -1,7 +1,7 @@
 ---
 id: gap-discussion-lane-fork-row-after-send
 title: 讨论发送后 fork 会话泄漏为普通侧栏行：把 0357a7484 的 fork 抑制补丁移植到 goal，并加真实发送回归断言
-status: todo
+status: ready
 labels:
   - gap
 parent: null
