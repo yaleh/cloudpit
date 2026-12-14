@@ -2,7 +2,7 @@
 id: custom-claude-model-effort-phase3-tests
 title: Claude 自定义模型 effort Phase 3：测试（DB / service / route / UI / composer /
   runtime sdkOptions 与请求体）
-status: ready
+status: done
 labels:
   - test
   - provider-model
