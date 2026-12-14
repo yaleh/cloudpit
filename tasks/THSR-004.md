@@ -32,3 +32,7 @@ Inspect the existing Cockpit project navigation and report data access patterns.
 ## DoD
 
 Demonstrate the report in the running Cockpit with real project data, including one report-backed evidence navigation and one open judgment. Capture MCP browser screenshots in tmp/ and include them in task evidence. Run the available UI scenario runner and attach its JSON report and checkpoint screenshots. Record stale/failed fallback behavior, run focused frontend/backend tests, and leave Quay task status/data unchanged. No report generation logic or Quay status dashboard rewrite belongs in this stage.
+
+## Touches
+
+- tasks/THSR-004.md
