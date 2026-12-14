@@ -58,3 +58,11 @@ goal_ac: AC-474
 - scripts/acceptance-instance.test.mjs
 - docs/evidence/discussion-lane-acceptance-handoff.md
 - tasks/gap-acceptance-instance-fixture-model-seeding.md
+
+## Blocker
+
+**2026-12-14T03:16:04.504Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-name-live-mirror.test.ts:   AssertionError [ERR_ASSERTION]: the renamed process registers as the user's rung, the one a host-source frame lands as (nameSource="auto") [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the goal/GOAL-057 baseline red set: added=server/modules/providers/tests/claude-resident-name-live-mirror.test.ts,server/modules/providers/tests/claude-resident-name-live-mirror.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：f0989b29-6ee4-4458-8526-6bf84483769a
