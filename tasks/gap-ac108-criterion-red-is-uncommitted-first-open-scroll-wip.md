@@ -248,24 +248,28 @@ $ git show --stat --oneline 5300226aa
  1 file changed, 197 insertions(+), 7 deletions(-)
 ```
 
-- 主检出 WIP 的 `git hash-object`（本轮开始 `2026-12-14T18:02:17.734Z` vs 结束 `2026-12-14T18:06:37.607Z`）：
+- 主检出 WIP 的 `git hash-object` **观察序列**（该 WIP 在归属方并发编辑中，哈希在本轮内持续漂移）：
 
 ```
-transcriptScrollController.ts  35466d969662793912853a6ee7b926dea14f8331  →  35466d969662793912853a6ee7b926dea14f8331   （相等）
-chatSessionController.ts       11a4acd314ee605b16446f593404c10134a2559e  →  87ef4300c71f067e58ba81d29bad7f14b8405099   （不相等）
+transcriptScrollController.ts  35466d969662793912853a6ee7b926dea14f8331  (18:02:17Z)
+                             → 35466d969662793912853a6ee7b926dea14f8331  (18:06:37Z)
+                             → 54660b1d346806a2df0af6d47dae621090de462c  (18:09:08Z)
+chatSessionController.ts       11a4acd314ee605b16446f593404c10134a2559e  (18:02:17Z)
+                             → 87ef4300c71f067e58ba81d29bad7f14b8405099  (18:06:37Z)
+                             → 9789d90695d0a9b1485ddd6e742ea146c7a1efd5  (18:09:08Z; sha256 f67563ca…)
 ```
 
-`chatSessionController.ts` 的差异**不是本会话写的**：该文件属于另一会话正在进行中的 first-open scroll WIP（该会话在本轮期间通过 cross-session 消息确认正在共享 author 检出实现 transcript semantic anchor stability，并在 `18:06Z` 前后继续编辑）。本会话对 `src/**`、`e2e/**`、`playwright.config.ts` 的写入为零——可复核的证据是：本会话的 `task_write` 提交（如 `5300226aa`）与任务分支同步提交（如 `2d8015770`）都只含任务文件（stat 见上）；判据只在 `/tmp/ac108-clean-4e09f180d` 净 worktree 里跑；tsc 只读。AC6 的字节纪律对本会话成立；其「开始=结束」的字面等式因 WIP 归属方并发编辑而不成立，在此如实登记，不把并发漂移记作本条的通过读数。
+`chatSessionController.ts` 与 `transcriptScrollController.ts` 的漂移**不是本会话写的**：这些文件属于另一会话正在进行中的 first-open scroll WIP（该会话在本轮期间通过 cross-session 消息确认正在共享 author 检出实现 transcript semantic anchor stability，并在 `18:06Z` 之后继续编辑）。本会话对 `src/**`、`e2e/**`、`playwright.config.ts` 的写入为零——可复核的证据是：本会话的 `task_write` 提交（如 `5300226aa`）与任务分支同步提交（如 `2d8015770`）都只含任务文件（stat 见上）；判据只在 `/tmp/ac108-clean-4e09f180d` 净 worktree 里跑；tsc 只读。AC6 的字节纪律对本会话成立；「开始=结束」的字面等式因 WIP 归属方并发编辑而不成立，在此如实登记，不把并发漂移记作本条的通过读数。
 
 ### AC7 —— 诚实登记（本轮之后台账尾巴）
 
-`.quay/gate-events.jsonl` 中 AC-108 的最后一条事件（`2026-12-14T18:06:37.607Z` 读取）逐字：
+`.quay/gate-events.jsonl` 中 AC-108 的最后一条事件（`2026-12-14T18:09:08.229Z` 读取；并发 goal-sweep 下该表仍会继续追加）逐字：
 
 ```
-{"timestamp":"2026-12-14T17:58:32.210Z","verdict":"fail","actor":"goal-cli","treeSha":"124a038084d71676f6254a1216ce1be55ce07c09","evaluationRoot":"/data/home/yale/work/claudecodeui","reason":"acceptance failed (exit 1) — … [truncated, 4090 chars of stdout omitted] … show-trace ../../../../../home/yale/.cache/quay-e2e-tmp/quay-e2e-5K68eS/test-results/transcript-follow-transcri-1a4d0-hile-one-row-grows-in-place/trace.zip …"}
+{"id":"a3d0101e-3e55-4e89-88ab-70be17d50f1f","timestamp":"2026-12-14T18:06:44.254Z","verdict":"fail","actor":"goal-cli","treeSha":"78f938644cc52ff6874dc40342cd589fafa96322","evaluationRoot":"/data/home/yale/work/claudecodeui","reason":"acceptance failed (exit 1) — … [truncated, 4098 chars of stdout omitted] … show-trace ../../../../../home/yale/.cache/quay-e2e-tmp/quay-e2e-bO5uUo/test-results/transcript-follow-transcri-1a4d0-hile-one-row-grows-in-place/trace.zip … 1 failed e2e/transcript-follow.spec.ts:3466:3 › transcript follow in a real browser › AC-108 a reply that streams in keeps the pane pinned while one row grows in place"}
 ```
 
-**被提交的 tree 满足 AC-108；台账红来自主检出的未提交 first-open scroll WIP。** 本条不是「AC-108 已通过」：台账尾巴仍是 `fail`（且 `17:58:32Z` 的 tree `124a0380…` 已不是 `0cbeaa6f…`，说明评估树也在随主检出漂移）。净检出的绿只证明 `4e09f180d` 的 tree 本身合格，不替代台账读数。
+**被提交的 tree 满足 AC-108；台账红来自主检出的未提交 first-open scroll WIP。** 本条不是「AC-108 已通过」：台账尾巴仍是 `fail`（`18:06:44.254Z`，tree `78f93864…`，scratch `quay-e2e-bO5uUo`；此前 `17:58:32Z` 的 tree `124a0380…` 也不是 `0cbeaa6f…`），说明评估树随主检出的未提交 WIP 一起漂移。净检出的绿只证明 `4e09f180d` 的 tree 本身合格，不替代台账读数。
 
 #### Remedy（归 WIP 归属方，本条不代改）
 
