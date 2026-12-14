@@ -303,7 +303,7 @@ const assertEffortLevelsSupported = (provider: LLMProvider, effort: CustomProvid
   if (invalid.length === 0) return;
   throw new AppError(
     supported.length === 0 ? `${provider} does not support reasoning effort.` : `${provider} does not accept effort level(s): ${invalid.join(', ')}.`,
-    { code: 'MODEL_EFFORT_NOT_SUPPORTED', statusCode: 400, details: { invalid, supported } },
+    { code: supported.length === 0 ? 'MODEL_EFFORT_NOT_SUPPORTED' : 'INVALID_MODEL_EFFORT', statusCode: 400, details: { invalid, supported } },
   );
 };
 
