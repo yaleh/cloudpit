@@ -3,7 +3,7 @@ id: gap-ac110-fixture-unreachable-after-bounded-first-open-fill
 title: AC-110 判据在 d40ee6029 有界首开补载落地后转红：fill 把 20 行不可滚首屏补到 6632px>5776 并耗尽
   hasMore，夹具的「首屏不可滚 + 还有更早页」前提不再可达；把 case 锚到 fill 旧页读失败的降级路径，重证 wheel prepend 的
   restore 不被跟随抢回
-status: todo
+status: ready
 labels:
   - gap
   - defect
