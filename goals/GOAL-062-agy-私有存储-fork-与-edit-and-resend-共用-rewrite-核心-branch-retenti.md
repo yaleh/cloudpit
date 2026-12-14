@@ -1,7 +1,7 @@
 ---
 id: GOAL-062
 title: agy 私有存储 fork — 与 edit-and-resend 共用 rewrite 核心，branch retention 保留源会话
-status: active
+status: achieved
 kind: goal
 origin: 2026-12-14 本会话基于用户对 agy 重发动作的 subagent 限制说明、现有 private-store edit 事务与旧
   session/fork 死代码的只读核对；用户授权创建并激活 GOAL-062。
@@ -12,6 +12,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-14T16:07:26.319Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: all ACs achieved + sufficiency covered"
 ---
 ## 背景
 
