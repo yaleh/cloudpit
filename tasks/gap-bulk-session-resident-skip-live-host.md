@@ -39,15 +39,15 @@ extra:
 
 ## AC
 
-- [ ] `bulkMaintainSessions` 不再因 `lifecycle_mode === 'resident'` 跳过；`server/modules/providers/tests/bulk-session-maintenance.test.ts` 通过，覆盖三臂：dead resident（无 host）→ 成功 archive/delete；live resident（真实 `sessionHostManager.openHost` + passive driver）→ `skipped` reason `live-host`；active run（`isProcessing` 为真）→ `skipped` reason `running`。
-- [ ] `BulkSessionActionResult.skippedByReason` 返回至少 `running` / `liveHost` / `notFound` / `notOwner` 四个计数；同一测试断言精确计数。
-- [ ] `createSessionSelection` 返回 `protected: { running, liveHost }`，与 bulk 使用同一对判定；同一测试断言选择一个 dead resident + 一个 live resident + 一个 running 行时 protected 计数为 `{running:1, liveHost:1}`。
-- [ ] `SidebarRecentConversations.tsx` 在选择后显示 `N selected · M protected`；`M === N` 时 Delete 禁用并给出原因文案；bulk 结果消息包含 `skippedByReason` 的原因计数；`src/modules/sidebar/tests/recentConversationsBulk.test.tsx` 通过。
-- [ ] `runBulk` 成功后调用 `onRetry()` 重新拉取 recent conversations；同一 UI 测试断言该回调被调用。
-- [ ] 负控制：把 `bulkMaintainSessions` 的 live-host 判定改回 `session.lifecycle_mode === 'resident'` 时，dead-resident 臂必须红；恢复实现后同一测试全绿。
-- [ ] `server/modules/providers/tests/provider-runtime-contract.test.ts` 的 `PROVIDER_TEST_LOC_BUDGET` 按新增测试行重钉到最新实测值（当前 100,983，新增行后同步更新）；`provider test LOC ratchet` 测试通过。
-- [ ] `npm run typecheck` exit 0；上述定向测试全绿；`server/shared/tests/architecture-ratchet.test.ts` 与 `server/shared/tests/server-import-cycle-budget.test.ts` 全绿；`server/shared/tests/architecture-ratchet.baseline.json` 中 `sessions.service.ts` / `SidebarRecentConversations.tsx` 的行数按 RECORDED CHANGE 更新。
-- [ ] 浏览器/隔离实例验收到位：Temporary 选择 359 条 dead resident 时显示 `protected: 0` 且 Delete 真正删除；对 live resident 显示 protected 并在结果中计入 skip。
+- [x] `bulkMaintainSessions` 不再因 `lifecycle_mode === 'resident'` 跳过；`server/modules/providers/tests/bulk-session-maintenance.test.ts` 通过，覆盖三臂：dead resident（无 host）→ 成功 archive/delete；live resident（真实 `sessionHostManager.openHost` + passive driver）→ `skipped` reason `live-host`；active run（`isProcessing` 为真）→ `skipped` reason `running`。
+- [x] `BulkSessionActionResult.skippedByReason` 返回至少 `running` / `liveHost` / `notFound` / `notOwner` 四个计数；同一测试断言精确计数。
+- [x] `createSessionSelection` 返回 `protected: { running, liveHost }`，与 bulk 使用同一对判定；同一测试断言选择一个 dead resident + 一个 live resident + 一个 running 行时 protected 计数为 `{running:1, liveHost:1}`。
+- [x] `SidebarRecentConversations.tsx` 在选择后显示 `N selected · M protected`；`M === N` 时 Delete 禁用并给出原因文案；bulk 结果消息包含 `skippedByReason` 的原因计数；`src/modules/sidebar/tests/recentConversationsBulk.test.tsx` 通过。
+- [x] `runBulk` 成功后调用 `onRetry()` 重新拉取 recent conversations；同一 UI 测试断言该回调被调用。
+- [x] 负控制：把 `bulkMaintainSessions` 的 live-host 判定改回 `session.lifecycle_mode === 'resident'` 时，dead-resident 臂必须红；恢复实现后同一测试全绿。
+- [x] `server/modules/providers/tests/provider-runtime-contract.test.ts` 的 `PROVIDER_TEST_LOC_BUDGET` 按新增测试行重钉到最新实测值（当前 100,983，新增行后同步更新）；`provider test LOC ratchet` 测试通过。
+- [x] `npm run typecheck` exit 0；上述定向测试全绿；`server/shared/tests/architecture-ratchet.test.ts` 与 `server/shared/tests/server-import-cycle-budget.test.ts` 全绿；`server/shared/tests/architecture-ratchet.baseline.json` 中 `sessions.service.ts` / `SidebarRecentConversations.tsx` 的行数按 RECORDED CHANGE 更新。
+- [x] 浏览器/隔离实例验收到位：Temporary 选择 359 条 dead resident 时显示 `protected: 0` 且 Delete 真正删除；对 live resident 显示 protected 并在结果中计入 skip。
 
 ## DoD
 
@@ -73,3 +73,7 @@ extra:
 - src/modules/sidebar/tests/recentConversationsBulk.test.tsx
 - src/modules/i18n/locales/en/sidebar.json
 - src/modules/i18n/locales/zh-CN/sidebar.json
+
+## Dark axis (ADR-007)
+
+该轴仍暗,理由:本任务只把 bulk 守卫从存储的 `lifecycle_mode === 'resident'` 改为 live host / active run 判定并补选择反馈，未新增模块目录或依赖环；architecture-ratchet 与 server-import-cycle-budget 实测 violations=0，无新的 L_D/L_G 读数。
