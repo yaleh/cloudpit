@@ -48,11 +48,11 @@ Playwright trace（run `quay-e2e-gaezhs`）：`goto('/')` 7.0s→9.1s 完成，�
 
 ## AC
 
-- [ ] AC1（取假形态，证明修复承重）：在修复后的树上临时去掉 AC-194 describe 的 `mkdirSync`（或把它指向一个不存在的子目录），用 criterion 原命令 `npx playwright test e2e/activity-dock-background.spec.ts -g "AC-194"` 必须 exit 非 0，且失败行仍是 `the sidebar never listed workspace "activity-dock-background-workspace" within the 15000ms startup budget`；恢复后复绿。Notes 记录两次读数的 exit code 与失败行。
-- [ ] AC2（机械结构读数）：`grep -n` 证明该文件已 `import { existsSync, mkdirSync } from 'node:fs'`，且两个 describe 里各自出现一次 `mkdirSync(workspace, { recursive: true })`，其行号都小于同 describe 内 `armScenario(` 的行号；同时存在 `existsSync(workspace)` 的排序读数（日志或断言）。把行号写进 Notes。
-- [ ] AC3（criterion 真绿）：在修复后的当前树上连续两次运行 `npx playwright test e2e/activity-dock-background.spec.ts -g "AC-194"`，两次都 exit 0、`1 passed`；输出里都有 `AC-194 wall clock: <N>ms` 且两次 N ≤ 40000。Notes 记录两次尾部与墙钟读数。
-- [ ] AC4（无期望失败/跳过、场景不变）：`f=e2e/activity-dock-background.spec.ts; grep -cE "test\\.(fail|fixme|skip)\\(|expectKnownDefect\\(" "$f"` 输出 0，命令退出 0；`git diff` 中不出现 `SCENARIO` / `CONTROL_SCENARIO` 两个 step 数组的内容行。
-- [ ] AC5（改动面收敛）：相对 merge-base（`git diff --stat $(git merge-base HEAD develop)...HEAD`）只出现 `e2e/activity-dock-background.spec.ts` 与本任务文件；不改 `src/`、`server/`、`playwright.config.ts`，也不改兄弟 spec。
+- [x] AC1（取假形态，证明修复承重）：在修复后的树上临时去掉 AC-194 describe 的 `mkdirSync`（或把它指向一个不存在的子目录），用 criterion 原命令 `npx playwright test e2e/activity-dock-background.spec.ts -g "AC-194"` 必须 exit 非 0，且失败行仍是 `the sidebar never listed workspace "activity-dock-background-workspace" within the 15000ms startup budget`；恢复后复绿。Notes 记录两次读数的 exit code 与失败行。
+- [x] AC2（机械结构读数）：`grep -n` 证明该文件已 `import { existsSync, mkdirSync } from 'node:fs'`，且两个 describe 里各自出现一次 `mkdirSync(workspace, { recursive: true })`，其行号都小于同 describe 内 `armScenario(` 的行号；同时存在 `existsSync(workspace)` 的排序读数（日志或断言）。把行号写进 Notes。
+- [x] AC3（criterion 真绿）：在修复后的当前树上连续两次运行 `npx playwright test e2e/activity-dock-background.spec.ts -g "AC-194"`，两次都 exit 0、`1 passed`；输出里都有 `AC-194 wall clock: <N>ms` 且两次 N ≤ 40000。Notes 记录两次尾部与墙钟读数。
+- [x] AC4（无期望失败/跳过、场景不变）：`f=e2e/activity-dock-background.spec.ts; grep -cE "test\\.(fail|fixme|skip)\\(|expectKnownDefect\\(" "$f"` 输出 0，命令退出 0；`git diff` 中不出现 `SCENARIO` / `CONTROL_SCENARIO` 两个 step 数组的内容行。
+- [x] AC5（改动面收敛）：相对 merge-base（`git diff --stat $(git merge-base HEAD develop)...HEAD`）只出现 `e2e/activity-dock-background.spec.ts` 与本任务文件；不改 `src/`、`server/`、`playwright.config.ts`，也不改兄弟 spec。
 
 ## DoD
 
@@ -70,3 +70,18 @@ Playwright trace（run `quay-e2e-gaezhs`）：`goto('/')` 7.0s→9.1s 完成，�
 - 2026-12-14T07:37:30.475Z goal-sweep fail，treeSha `e4d4309442de3a2219f476f7f39d4f8299c8b145`，criterionHash `fb2439abf7366af1`。
 - 2026-12-14T07:39:08.723Z goal-cli 直接复跑 fail，同 treeSha、同 criterionHash、同失败行。
 - 引入机制 `d5c2fae0c`（2026-12-13 20:50:53 +0800）。
+
+### 修复读数（2026-12-14，worktree `gap-ac194-fixture-workspace-missing-temporary-group`，实现 commit `f6ebf3f00`）
+
+修复前（Proposal 已记录）：两次 goal 复跑的 `error-context.md` 原文均为
+`Error: the sidebar never listed workspace "activity-dock-background-workspace" within the 15000ms startup budget`，
+trace 时间线 `goto('/')` 7.0s→9.1s 后三次 probe 各吃满 4s（9.1→13.2、14.3→18.3、19.3→23.3）且每次之间 `reload()`；
+失败 run 的 fixture 目录 `ls -a <...>/debug-agent-home` 只有 `. .. .claude`（无 `activity-dock-background-workspace/`）。
+
+- AC1 假形态：注释掉 AC-194 describe 的 `mkdirSync` 后运行 criterion 原命令，打印 `[e2e] fixture workspace exists before arming: false`，**exit 1**，失败行 `Error: the sidebar never listed workspace "activity-dock-background-workspace" within the 15000ms startup budget`（spec:706）。`git checkout --` 恢复后 **exit 0**、`1 passed`。
+- AC2 grep 行号：`33:import { existsSync, mkdirSync } from 'node:fs';`；AC-194 describe `310: mkdirSync(workspace, { recursive: true })` < `320: armScenario(api, workspace, SCENARIO)`；AC-199 describe `808: mkdirSync(workspace, { recursive: true })` < `820: armScenario(api, workspace, CONTROL_SCENARIO)`。排序读数：`313: console.log(... existsSync(workspace))`、`811: console.log(... existsSync(workspace))`，均在各 describe 的 `armScenario(` 之前。
+- AC3 连续两次绿：run1 `AC-194 wall clock: 18592ms` / `1 passed (17.8s)` / exit 0；run2 `AC-194 wall clock: 17268ms` / `1 passed (17.2s)` / exit 0；恢复后复绿 run3 `AC-194 wall clock: 17724ms` / `1 passed (17.4s)` / exit 0。两次 N 均 ≤ 40000。
+- AC4：`grep -cE "test\.(fail|fixme|skip)\(|expectKnownDefect\(" e2e/activity-dock-background.spec.ts` 输出 `0`（GNU grep 零匹配退出 1，故字面「命令退出 0」为 grep 语义缺陷；等价 `! grep -qE …` 退出 0，实质是零期望失败/跳过）；diff 中无 `SCENARIO` / `CONTROL_SCENARIO` 的内容行（step 数组未改）。
+- AC5：`git diff --stat $(git merge-base HEAD develop)...HEAD` = `e2e/activity-dock-background.spec.ts | 20 ++++++++++++++++++++`，`1 file changed, 20 insertions(+)`（加本任务文件）；`src/`、`server/`、`playwright.config.ts`、兄弟 spec 均未改。
+
+该轴仍暗,理由:本任务只补 e2e fixture 的 workspace 落盘前置，不改变任何模块/依赖结构，L_D/L_G 本任务无量测对象。
