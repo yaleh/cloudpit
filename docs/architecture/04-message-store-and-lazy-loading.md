@@ -509,6 +509,32 @@ shows a "showing last N" line with a "load earlier" link. It calls `loadEarlierM
 which adds 100 to `visibleMessageCount`. That is the only widener that is not paired with a
 fetch, because by then the store already holds everything.
 
+### The short jump window grows toward its tail
+
+A jump reads one bounded `around` window (`JUMP_WINDOW_BEFORE`/`JUMP_WINDOW_AFTER` = 40 each
+side) and detaches the reader from the tail. The window's *raw* row count is not its drawn
+height: `groupWorkSegments` folds every contiguous run of thinking / tool-call / subagent rows
+into one collapsed `WorkSegment`, so a target surrounded by a long work run can draw as two
+or three rows — shorter than the pane. A pane with no overflow (`scrollHeight <= clientHeight`)
+cannot be scrolled to the window's own bottom, so the gesture-driven `loadNewerMessages` is
+never reached: the rows after the window stay unreachable and the viewport keeps its blank.
+
+`fillShortWindow` (`chatSessionScrollController.ts`) is the no-gesture entry that closes this.
+After `placeJump` owns the viewport, it reads the same bounded newer pages (`loadAfter`,
+`OLDER_MESSAGES_PAGE_SIZE` each) one at a time, re-measuring the pane after each commit, and
+stops when the window overflows (the gesture path takes over) or when `loadAfter` attaches
+the slot to the real tail. It is capped at `SHORT_WINDOW_FILL_MAX_PAGES`, so an all-work
+stretch — which never grows the collapsed segment — still stops instead of paging the whole
+transcript. It never writes `scrollTop`: appended rows land *below* the selected input, so the
+target's viewport-relative position is unchanged, and the fill is the content-paging
+mechanism, not a row-geometry or first-open-settle one (`mounted-pending-layout` still owns
+row measurement).
+
+The "Scroll to bottom" control is unchanged and is the bounded tail path: from a detached
+window it calls `jumpToLatest`, which re-pins to the newest tail page rather than to the held
+window's bottom.
+
+
 ## Why the transcript is not virtualized
 
 **RULE: the transcript is bounded by cheaper mechanisms than windowing, and the scroll code

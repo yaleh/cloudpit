@@ -489,7 +489,7 @@ function chatSessionBody(
     setDrawnMessageCount: windowController.setDrawnMessageCount,
     loadOlderMessages,
   });
-  const { loadOlderPage } = pagination;
+  const { loadOlderPage, fillShortWindow } = pagination;
 
   const lifecycle = createChatSessionLifecycle({
     hooks,
@@ -582,6 +582,7 @@ function chatSessionBody(
     beginJump,
     cancelJump,
     placeJump,
+    fillShortWindow,
   });
   const { jumpToMessage, jumpToLoadedMessage } = jump;
 
