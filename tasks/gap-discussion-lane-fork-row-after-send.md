@@ -1,7 +1,7 @@
 ---
 id: gap-discussion-lane-fork-row-after-send
 title: 讨论发送后 fork 会话泄漏为普通侧栏行：把 0357a7484 的 fork 抑制补丁移植到 goal，并加真实发送回归断言
-status: ready
+status: done
 labels:
   - gap
 parent: null
@@ -58,13 +58,3 @@ goal_ac: AC-477
 - server/modules/discussions/tests/discussions-send-path.test.ts
 - server/shared/tests/architecture-ratchet.baseline.json
 - tasks/gap-discussion-lane-fork-row-after-send.md
-
-## Blocker
-
-**2026-12-14T03:40:26.003Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=catch-up-develop: Auto-merging server/modules/providers/tests/provider-runtime-contract.test.ts
-CONFLICT (content): Merge conflict in server/modules/providers/tests/provider-runtime-contract.test.ts
-Automatic merge failed; fix conflicts and then commit the result.
-- run_id：wk-prod-anchor
-- session_id：c573a84e-1aaf-4194-bec7-31c4f8e2a935
