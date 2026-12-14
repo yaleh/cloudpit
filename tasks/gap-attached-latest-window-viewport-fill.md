@@ -42,14 +42,21 @@ extra:
 
 DoD 必须包含真实、隔离 HOME/DB、fresh build/start 的 Cloudpit MCP-browser 迭代证据与至少两次最终连续通过的运行指纹、请求 ledger、几何/锚点/行段读数及 console/network 结果；只有测试绿、计划、或 Playwright 结果不构成完成。不得读写用户真实 home/DB 或引用其 live session ID。
 
+## ADR-007 暗轴
+
+该轴仍暗,理由:本任务只补 fresh attached-latest 首开的有界旧页补载与 bottom-anchor 保持，未改变模块分层或依赖方向，无可测的架构读数。
+
 ## Touches
 
+- src/modules/chat-session/hooks/chatSessionController.ts
 - src/modules/chat-session/hooks/chatSessionLifecycleController.ts
+- src/modules/chat-session/hooks/chatSessionScrollController.ts
 - src/modules/chat-session/hooks/chatSessionShortWindowFill.ts
-- src/modules/chat-session/utils/session/sessionMessagePagination.ts
+- src/modules/chat-session/utils/session/history/sessionMessagePagination.ts
 - src/modules/chat/transcript/WorkSegmentRecord.tsx
 - src/modules/chat-session/tests/chatSessionController.test.ts
 - src/modules/chat/tests/transcriptScrollOwnership.test.tsx
 - e2e/transcript-follow.spec.ts
+- playwright.config.ts
 - docs/architecture/04-message-store-and-lazy-loading.md
 - tasks/gap-attached-latest-window-viewport-fill.md

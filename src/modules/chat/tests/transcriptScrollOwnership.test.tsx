@@ -2449,3 +2449,106 @@ describe('react-free owner effect phase', () => {
     ).toEqual(['commit-1']);
   });
 });
+
+describe('fresh attached-latest short first screen fill', () => {
+  beforeEach(() => {
+    pendingFrames = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      pendingFrames.push(callback);
+      return pendingFrames.length;
+    });
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  /**
+   * A store whose first page is held by a deferred promise, so the pane can be
+   * in the viewport ref before the fill is triggered. The held window is the
+   * newest 20 rows of a 200-row session; each older page prepends 50 rows and
+   * grows the pane the way the drawn rows would.
+   */
+  function createFirstPageDeferredStore(onPage: () => void) {
+    let hydrated = false;
+    let start = 180;
+    let rows: NormalizedMessage[] = [];
+    const firstPage = (() => {
+      let resolve!: (value: unknown) => void;
+      const promise = new Promise((resolver) => { resolve = resolver; });
+      return { promise, resolve };
+    })();
+    const slot = () => ({
+      fetchedAt: hydrated ? 1 : undefined,
+      status: 'idle' as const,
+      total: 200,
+      hasMore: true,
+      offset: 200 - start,
+      startIndex: start,
+      endIndex: 200,
+      attached: true,
+    });
+
+    const store = {
+      fetchFromServer: vi.fn(() => firstPage.promise),
+      fetchMore: vi.fn(async () => {
+        const from = Math.max(0, start - OLDER_MESSAGES_PAGE_SIZE);
+        const prependedCount = start - from;
+        rows = [
+          ...Array.from({ length: prependedCount }, (_, index) => buildMessage(from + index, new Date(2026, 0, 1, 0, 0, from + index).toISOString())),
+          ...rows,
+        ];
+        start = from;
+        onPage();
+        return { slot: slot(), prependedCount };
+      }),
+      appendRealtime: vi.fn(),
+      refreshLatestFromServer: vi.fn(async () => ({ slot: slot(), applied: true, changed: false, deferred: false })),
+      setActiveSession: vi.fn(),
+      isStale: vi.fn(() => false),
+      updateStreaming: vi.fn(),
+      finalizeStreaming: vi.fn(),
+      getMessages: vi.fn(() => rows),
+      getSessionSlot: vi.fn(() => slot()),
+      getTurnInterrupted: vi.fn(() => null),
+    };
+
+    const landFirstPage = () => {
+      hydrated = true;
+      rows = Array.from({ length: 20 }, (_, index) => buildMessage(180 + index, new Date(2026, 0, 1, 0, 0, 180 + index).toISOString()));
+      firstPage.resolve(slot());
+    };
+
+    return { store, landFirstPage };
+  }
+
+  it('reads older pages until the short first screen overflows and leaves the viewport at the bottom', async () => {
+    const pane = createResizableContainer(400, 900);
+    pane.scrollTo(0);
+    const { store, landFirstPage } = createFirstPageDeferredStore(() => pane.grow(3000));
+
+    const rendered = await renderChatSessionState({
+      session: { id: SESSION_A } as ProjectSession,
+      store: store as unknown as ReturnType<typeof createStore>,
+    });
+    (rendered.result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = pane.element;
+
+    landFirstPage();
+    await act(async () => { await Promise.resolve(); });
+    for (let index = 0; index < 30; index += 1) {
+      await act(async () => {
+        runFrames();
+        await Promise.resolve();
+      });
+    }
+
+    assert.equal(store.fetchMore.mock.calls.length, 1, 'one older page overflows the short first screen');
+    assert.equal(
+      pane.element.scrollTop,
+      pane.element.scrollHeight,
+      'the prepended page must leave the fresh open on the latest-tail bottom anchor',
+    );
+  });
+});

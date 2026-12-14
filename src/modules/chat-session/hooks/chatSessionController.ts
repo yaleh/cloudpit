@@ -48,7 +48,7 @@ import {
   createChatSessionWindow,
   INITIAL_DRAWN_MESSAGES,
 } from '@/modules/chat-session/hooks/chatSessionWindowController';
-import { createChatSessionScroll } from '@/modules/chat-session/hooks/chatSessionScrollController';
+import { createChatSessionScroll, createAttachedLatestFill } from '@/modules/chat-session/hooks/chatSessionScrollController';
 import { createChatSessionLifecycle } from '@/modules/chat-session/hooks/chatSessionLifecycleController';
 import { createChatSessionJump } from '@/modules/chat-session/hooks/chatSessionJumpController';
 
@@ -512,6 +512,7 @@ function chatSessionBody(
     inFlightFirstPageKeyRef,
     allMessagesLoadedRef,
     loadAllFinishedTimerRef: windowController.loadAllFinishedTimerRef,
+    fillAttachedLatestWindow: createAttachedLatestFill({ sessionStore, activeSessionIdRef, scrollContainerRef, isActiveRef, isViewportClaimed: () => isReaderDetached() || isJumpActive(), isPageLoadInFlight: () => isLoadingMoreRef.current, setHasMoreMessages, setTotalMessages, messagesOffsetRef, setDrawnMessageCount: windowController.setDrawnMessageCount, pinToBottom: placeAtBottom }),
     setCurrentSessionId,
     setIsLoadingSessionMessages,
     setHasMoreMessages,

@@ -2078,6 +2078,178 @@ const seedShortWindowTranscript = () => {
   );
 };
 
+/** Workspace e2e/transcript-follow.spec.ts's attached-latest short-viewport case opens; its own directory. */
+const ATTACHED_SHORT_WINDOW_WORKSPACE = path.join(dataDir, 'attached-short-window-workspace');
+/** Session id the fresh attached-latest fill criterion addresses. */
+const ATTACHED_SHORT_WINDOW_SESSION_ID = 'e2e-attached-short-window';
+const ATTACHED_SHORT_WINDOW_SESSION_NAME = 'attached-short-window';
+/** Older text turns behind the tail run: enough pages of tall rows to stop the fill. */
+const ATTACHED_SHORT_WINDOW_OLDER_TURNS = 80;
+/** Work rows at the very tail: the newest first page collapses into one short segment. */
+const ATTACHED_SHORT_WINDOW_TAIL_WORK_ROWS = 40;
+
+/**
+ * Seeds the fresh attached-latest short-viewport fixture.
+ *
+ * The newest page (20 rows) is entirely a run of thinking/tool rows, so a fresh
+ * open at a tall viewport draws one collapsed `WorkSegment` — shorter than the
+ * pane, with older pages still behind it and no way to scroll to the gesture
+ * path. The older turns are two-paragraph text rows, so a single bounded older
+ * page is taller than the pane and the fill can stop on overflow. No exact
+ * geometry is assumed: the spec records what the pane actually drew.
+ */
+const seedAttachedShortWindowTranscript = () => {
+  fs.mkdirSync(ATTACHED_SHORT_WINDOW_WORKSPACE, { recursive: true });
+  const transcriptDir = path.join(dataDir, '.claude', 'projects', 'attached-short-window-workspace');
+  fs.mkdirSync(transcriptDir, { recursive: true });
+
+  const startedAt = Date.now();
+  let tick = 0;
+  let parentUuid: string | null = null;
+  const records: Record<string, unknown>[] = [];
+
+  const append = (role: 'user' | 'assistant', part: Record<string, unknown>) => {
+    const uuid = `e2e-attached-short-window-${tick}`;
+    records.push({
+      type: role,
+      uuid,
+      parentUuid,
+      sessionId: ATTACHED_SHORT_WINDOW_SESSION_ID,
+      cwd: ATTACHED_SHORT_WINDOW_WORKSPACE,
+      timestamp: new Date(startedAt + tick * 1_000).toISOString(),
+      message: { role, content: [part] },
+    });
+    parentUuid = uuid;
+    tick += 1;
+  };
+
+  const prompt = (text: string) => append('user', { type: 'text', text });
+  const thinking = (text: string) => append('assistant', { type: 'thinking', thinking: text });
+  const bash = (id: string, command: string) =>
+    append('assistant', { type: 'tool_use', id, name: 'Bash', input: { command } });
+  const say = (text: string) => append('assistant', { type: 'text', text });
+
+  // Older history: tall two-paragraph rows, so one older page fills the pane.
+  for (let turn = 1; turn <= ATTACHED_SHORT_WINDOW_OLDER_TURNS; turn += 1) {
+    prompt(`Attached turn ${turn}. A short prompt from the older history.`);
+    say(`Attached turn ${turn} reply, first paragraph with enough prose to lay a line out.\n\nSecond paragraph of the older reply ${turn}, still one transcript row.`);
+  }
+
+  // The newest page: one run of work rows. It collapses into a single short
+  // record, which is the blank first screen this criterion fills.
+  for (let row = 0; row < ATTACHED_SHORT_WINDOW_TAIL_WORK_ROWS; row += 1) {
+    if (row % 2 === 0) thinking(`Tail work thinking ${row}.`);
+    else bash(`attached-short-window-tool-${row}`, `echo attached-tail-${row}`);
+  }
+
+  records.push({
+    type: 'custom-title',
+    sessionId: ATTACHED_SHORT_WINDOW_SESSION_ID,
+    cwd: ATTACHED_SHORT_WINDOW_WORKSPACE,
+    timestamp: new Date(startedAt + tick * 1_000).toISOString(),
+    customTitle: ATTACHED_SHORT_WINDOW_SESSION_NAME,
+  });
+
+  fs.writeFileSync(
+    path.join(transcriptDir, `${ATTACHED_SHORT_WINDOW_SESSION_ID}.jsonl`),
+    `${records.map((record) => JSON.stringify(record)).join('\n')}\n`,
+    'utf8',
+  );
+};
+
+/**
+ * A tiny session whose first page already holds the whole transcript: the
+ * "real history beginning" control for the attached-latest fill.
+ */
+const seedAttachedHistoryStartTranscript = () => {
+  const workspace = path.join(dataDir, 'attached-history-start-workspace');
+  fs.mkdirSync(workspace, { recursive: true });
+  const transcriptDir = path.join(dataDir, '.claude', 'projects', 'attached-history-start-workspace');
+  fs.mkdirSync(transcriptDir, { recursive: true });
+
+  const startedAt = Date.now();
+  const records: Record<string, unknown>[] = [];
+  let parentUuid: string | null = null;
+  for (let tick = 0; tick < 12; tick += 1) {
+    const role = tick % 2 === 0 ? 'user' : 'assistant';
+    const uuid = `e2e-attached-history-start-${tick}`;
+    records.push({
+      type: role,
+      uuid,
+      parentUuid,
+      sessionId: 'e2e-attached-history-start',
+      cwd: workspace,
+      timestamp: new Date(startedAt + tick * 1_000).toISOString(),
+      message: {
+        role,
+        content: [{
+          type: 'text',
+          text: role === 'user' ? `History start turn ${Math.ceil((tick + 1) / 2)}.` : `History start reply ${Math.ceil((tick + 1) / 2)}.`,
+        }],
+      },
+    });
+    parentUuid = uuid;
+  }
+  records.push({
+    type: 'custom-title',
+    sessionId: 'e2e-attached-history-start',
+    cwd: workspace,
+    timestamp: new Date(startedAt + 12_000).toISOString(),
+    customTitle: 'attached-history-start',
+  });
+  fs.writeFileSync(
+    path.join(transcriptDir, 'e2e-attached-history-start.jsonl'),
+    `${records.map((record) => JSON.stringify(record)).join('\n')}\n`,
+    'utf8',
+  );
+};
+
+/**
+ * A session whose ENTIRE history is one long run of collapsed work rows: its
+ * first page is short and so is every older page as it prepends, so the fill
+ * would run to its cap unless the reader takes the viewport back. That is the
+ * user-takeover control.
+ */
+const seedAttachedStuckFillTranscript = () => {
+  const workspace = path.join(dataDir, 'attached-stuck-fill-workspace');
+  fs.mkdirSync(workspace, { recursive: true });
+  const transcriptDir = path.join(dataDir, '.claude', 'projects', 'attached-stuck-fill-workspace');
+  fs.mkdirSync(transcriptDir, { recursive: true });
+
+  const startedAt = Date.now();
+  const records: Record<string, unknown>[] = [];
+  let parentUuid: string | null = null;
+  // 600 work rows: eight older pages of 50 never reach the beginning.
+  for (let tick = 0; tick < 600; tick += 1) {
+    const uuid = `e2e-attached-stuck-fill-${tick}`;
+    const part = tick % 2 === 0
+      ? { type: 'thinking', thinking: `Stuck-fill thinking ${tick}.` }
+      : { type: 'tool_use', id: `stuck-fill-tool-${tick}`, name: 'Bash', input: { command: `echo stuck-${tick}` } };
+    records.push({
+      type: 'assistant',
+      uuid,
+      parentUuid,
+      sessionId: 'e2e-attached-stuck-fill',
+      cwd: workspace,
+      timestamp: new Date(startedAt + tick * 1_000).toISOString(),
+      message: { role: 'assistant', content: [part] },
+    });
+    parentUuid = uuid;
+  }
+  records.push({
+    type: 'custom-title',
+    sessionId: 'e2e-attached-stuck-fill',
+    cwd: workspace,
+    timestamp: new Date(startedAt + 600_000).toISOString(),
+    customTitle: 'attached-stuck-fill',
+  });
+  fs.writeFileSync(
+    path.join(transcriptDir, 'e2e-attached-stuck-fill.jsonl'),
+    `${records.map((record) => JSON.stringify(record)).join('\n')}\n`,
+    'utf8',
+  );
+};
+
 /** Workspace e2e/ui-visible-context-range.spec.ts opens; its own directory so no other spec's project list picks this session up. */
 const UI_VISIBLE_CONTEXT_WORKSPACE = path.join(dataDir, 'ui-visible-context-workspace');
 /** Session id that spec addresses, and the display name it looks its sidebar row up by. */
@@ -3430,6 +3602,9 @@ if (isDataDirOwner) {
   seedTranscriptJumpTranscript();
   seedTranscriptJumpTallTranscript();
   seedShortWindowTranscript();
+  seedAttachedShortWindowTranscript();
+  seedAttachedHistoryStartTranscript();
+  seedAttachedStuckFillTranscript();
   seedUiVisibleContextTranscript();
   seedVoiceIdentifierWorkspace();
   seedVoiceContinuousWorkspace();

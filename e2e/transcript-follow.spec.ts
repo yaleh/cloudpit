@@ -5274,4 +5274,214 @@ test.describe('transcript follow in a real browser', () => {
       page.off('request', requestListener);
     }
   });
+
+  /* ─────────── fresh attached-latest first screen: older-content fill ─────────── */
+
+  const ATTACHED_SHORT_WINDOW_SESSION = 'e2e-attached-short-window';
+  /** A tall pane, so the newest page's one collapsed work run is shorter than the viewport. */
+  const ATTACHED_FILL_VIEWPORT = { width: 1440, height: 2400 };
+  /** Bounded older fill, mirrored from `ATTACHED_LATEST_FILL_MAX_PAGES` (specs do not import `src/`). */
+  const ATTACHED_FILL_CAP = 8;
+  const ATTACHED_FILL_PAGE_SIZE = 50;
+  /** The first page's size, pinned by `SESSION_MESSAGES_PAGE_SIZE`; the fill must not change it. */
+  const ATTACHED_FIRST_PAGE_SIZE = 20;
+
+  type AttachedFillSample = {
+    scrollHeight: number;
+    clientHeight: number;
+    scrollTop: number;
+    rows: number;
+    segments: { count: number; expanded: boolean; members: number }[];
+  };
+  type AttachedFillRequest = {
+    limit: number | null;
+    offset: number | null;
+    status: number | null;
+    total: number | null;
+    startIndex: number | null;
+    count: number | null;
+    hasMore: boolean | null;
+    /** The pane the fill measured when it asked for this older page. */
+    preFill: AttachedFillSample | null;
+  };
+  type AttachedFillLedger = { requests: AttachedFillRequest[]; samples: AttachedFillSample[] };
+
+  /**
+   * Records every `/messages` request and one geometry sample per frame from the
+   * first document script, so the fresh first open's own fill is captured — a
+   * listener installed after the navigation would miss it.
+   */
+  const installAttachedFillLedger = (page: Page) =>
+    page.addInitScript(() => {
+      type Sample = AttachedFillSample;
+      type Request = AttachedFillRequest;
+      const globalWindow = window as unknown as { __attachedFillLedger?: { requests: Request[]; samples: Sample[]; running: boolean } };
+      if (globalWindow.__attachedFillLedger) return;
+      const state = { requests: [], samples: [], running: true } as { requests: Request[]; samples: Sample[]; running: boolean };
+      globalWindow.__attachedFillLedger = state;
+
+      const readPane = (): Sample | null => {
+        const pane = document.querySelector('.chat-messages-pane') as HTMLElement | null;
+        if (!pane) return null;
+        const segments = (Array.from(pane.querySelectorAll('[data-work-segment-key]')) as HTMLElement[]).map((segment) => {
+          const record = segment.querySelector('[data-work-segment-count]') as HTMLElement | null;
+          const expandedAttribute = record?.getAttribute('data-work-segment-expanded')
+            ?? segment.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded');
+          return {
+            count: Number(segment.getAttribute('data-transcript-row-messages') ?? record?.getAttribute('data-work-segment-count') ?? 0),
+            expanded: expandedAttribute === 'true',
+            members: segment.querySelectorAll('[data-message-timestamp]').length,
+          };
+        });
+        return {
+          scrollHeight: pane.scrollHeight,
+          clientHeight: pane.clientHeight,
+          scrollTop: pane.scrollTop,
+          rows: pane.querySelectorAll('[data-message-timestamp]').length,
+          segments,
+        };
+      };
+
+      const nativeFetch = window.fetch.bind(window);
+      window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        let recorded: Request | null = null;
+        try {
+          const raw = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+          const url = new URL(raw, window.location.origin);
+          if (/\/api\/providers\/sessions\/[^/]+\/messages$/.test(url.pathname)) {
+            const limit = url.searchParams.get('limit');
+            const offset = url.searchParams.get('offset');
+            recorded = {
+              limit: limit === null ? null : Number(limit),
+              offset: offset === null ? null : Number(offset),
+              status: null,
+              total: null,
+              startIndex: null,
+              count: null,
+              hasMore: null,
+              preFill: null,
+            };
+            state.requests.push(recorded);
+            // The measured state the fill decided on is the pane as it stands
+            // when it asks for the older page.
+            if (recorded.limit === 50) recorded.preFill = readPane();
+          }
+        } catch {
+          // Not a URL-shaped fetch; the real one below still runs.
+        }
+        const response = await nativeFetch(input as RequestInfo, init);
+        if (recorded) {
+          recorded.status = response.status;
+          try {
+            const body = await response.clone().json();
+            const data = body?.data ?? body;
+            recorded.total = typeof data?.total === 'number' ? data.total : null;
+            recorded.startIndex = typeof data?.startIndex === 'number' ? data.startIndex : null;
+            recorded.count = Array.isArray(data?.messages) ? data.messages.length : null;
+            recorded.hasMore = typeof data?.hasMore === 'boolean' ? data.hasMore : null;
+          } catch {
+            // A body that is not JSON still has its request recorded above.
+          }
+        }
+        return response;
+      }) as typeof window.fetch;
+
+      const tick = () => {
+        if (!state.running) return;
+        const sample = readPane();
+        if (sample) state.samples.push(sample);
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+
+  const readAttachedFillLedger = (page: Page): Promise<AttachedFillLedger> =>
+    page.evaluate(() =>
+      JSON.parse(JSON.stringify(
+        (window as unknown as { __attachedFillLedger: AttachedFillLedger }).__attachedFillLedger,
+      )) as AttachedFillLedger);
+
+  const stopAttachedFillLedger = (page: Page) =>
+    page.evaluate(() => {
+      (window as unknown as { __attachedFillLedger: { running: boolean } }).__attachedFillLedger.running = false;
+    });
+
+  /** Waits, bounded, for the request ledger to stop growing (the fill has finished). */
+  const waitForAttachedFillQuiet = async (page: Page, quietMs = 900): Promise<AttachedFillLedger> => {
+    let last = -1;
+    let since = Date.now();
+    const deadline = Date.now() + 30_000;
+    while (Date.now() < deadline) {
+      const ledger = await readAttachedFillLedger(page);
+      if (ledger.requests.length !== last) {
+        last = ledger.requests.length;
+        since = Date.now();
+      } else if (Date.now() - since >= quietMs) {
+        return ledger;
+      }
+      await page.waitForTimeout(120);
+    }
+    return readAttachedFillLedger(page);
+  };
+
+  test('attached latest short viewport: a short fresh first screen fills with bounded older pages and keeps the bottom', async () => {
+    test.setTimeout(120_000);
+    await page.setViewportSize(ATTACHED_FILL_VIEWPORT);
+    await installAttachedFillLedger(page);
+    await openSessionAtRoute(page, ATTACHED_SHORT_WINDOW_SESSION);
+    const ledger = await waitForAttachedFillQuiet(page);
+    await stopAttachedFillLedger(page);
+    const settled = await waitForSettledPane(page);
+
+    const first = ledger.requests[0];
+    expect(first, 'the fresh open must ask for the pinned first page, not a wider one').toMatchObject({
+      limit: ATTACHED_FIRST_PAGE_SIZE,
+      offset: 0,
+    });
+    expect(first.count, 'the first page is the pinned 20 rows').toBe(ATTACHED_FIRST_PAGE_SIZE);
+    expect(first.hasMore, 'the short first screen must still have older history behind it').toBe(true);
+
+    const older = ledger.requests.filter((request) => request.limit === ATTACHED_FILL_PAGE_SIZE);
+    expect(older.length, 'a short first screen with older pages must read at least one older page').toBeGreaterThanOrEqual(1);
+    expect(older.length, 'the older fill must stay bounded').toBeLessThanOrEqual(ATTACHED_FILL_CAP);
+    expect(older.every((request) => request.offset !== null), 'each fill page names its tail offset').toBe(true);
+    const offsets = older.map((request) => request.offset as number);
+    for (let index = 1; index < offsets.length; index += 1) {
+      expect(offsets[index], `older pages move backwards in the transcript: ${JSON.stringify(offsets)}`).toBeGreaterThan(offsets[index - 1]);
+    }
+
+    // The premise: when the fill asked for its first older page, the drawn first
+    // screen was shorter than the pane and held the collapsed tail run.
+    const preFill = older[0].preFill;
+    expect(preFill, 'the fill must have measured the drawn pane it decided on').not.toBeNull();
+    expect(
+      preFill!.scrollHeight,
+      `the fresh first screen must not overflow before the fill (${preFill!.scrollHeight} > ${preFill!.clientHeight})`,
+    ).toBeLessThanOrEqual(preFill!.clientHeight);
+    expect(
+      preFill!.segments.some((segment) => segment.count >= ATTACHED_FIRST_PAGE_SIZE),
+      'the short first screen must be the collapsed work run this fixture seeds',
+    ).toBe(true);
+
+    const last = ledger.samples[ledger.samples.length - 1];
+    const endedOnBoundary = older[older.length - 1]?.hasMore === false || older.length === ATTACHED_FILL_CAP;
+    expect(
+      last && (last.scrollHeight > last.clientHeight || endedOnBoundary),
+      `the fill must end on scrollable content, the real history beginning or the cap; last=${JSON.stringify(last)}`,
+    ).toBe(true);
+
+    const expanded = ledger.samples.flatMap((sample) =>
+      sample.segments.filter((segment) => segment.expanded || segment.members > 0));
+    expect(expanded, 'a work segment may never expand to fill the short window').toEqual([]);
+
+    expect(settled.gap, 'the fresh open must keep the latest-tail bottom anchor across every prepend').toBeLessThanOrEqual(2);
+    console.log(`attached latest fill ${JSON.stringify({
+      firstPage: { limit: first.limit, offset: first.offset, count: first.count, hasMore: first.hasMore },
+      olderPages: older.map((request) => ({ limit: request.limit, offset: request.offset, status: request.status, count: request.count, hasMore: request.hasMore })),
+      preFill: preFill && { scrollHeight: preFill.scrollHeight, clientHeight: preFill.clientHeight, rows: preFill.rows, segments: preFill.segments },
+      last: last && { scrollHeight: last.scrollHeight, clientHeight: last.clientHeight, scrollTop: last.scrollTop, gap: last.scrollHeight - last.scrollTop - last.clientHeight },
+      settledGap: Math.round(settled.gap),
+    })}`);
+  });
 });
+

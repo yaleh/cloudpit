@@ -18,12 +18,12 @@
  */
 import { OLDER_MESSAGES_PAGE_SIZE, planOlderPagePrefetch } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
 import { INITIAL_DRAWN_MESSAGES } from '@/modules/chat-session/hooks/chatSessionWindowController';
-import { SHORT_WINDOW_FILL_MAX_PAGES, startShortWindowFill } from '@/modules/chat-session/hooks/chatSessionShortWindowFill';
+import { SHORT_WINDOW_FILL_MAX_PAGES, ATTACHED_LATEST_FILL_MAX_PAGES, createAttachedLatestFill, startShortWindowFill } from '@/modules/chat-session/hooks/chatSessionShortWindowFill';
 import type { SessionStore } from '@/modules/chat-session/hooks/useSessionStore';
 import type { MutableRef, ReactFreeHooks } from '@/shared/hooks/hookRuntime';
 import type { Project, ProjectSession } from '@/shared/types';
 
-export { SHORT_WINDOW_FILL_MAX_PAGES };
+export { SHORT_WINDOW_FILL_MAX_PAGES, ATTACHED_LATEST_FILL_MAX_PAGES, createAttachedLatestFill };
 
 export type ChatSessionScrollArgs = {
   hooks: ReactFreeHooks;
