@@ -13,6 +13,8 @@
       "failed",
       "stale"
     ],
+    "mechanicalSeparated": true,
+    "judgmentCandidateCount": 2,
     "evidenceTaskIds": [
       "task-alpha",
       "task-beta"
@@ -22,7 +24,7 @@
       "tail": [
         "ℹ skipped 0",
         "ℹ todo 0",
-        "ℹ duration_ms 783.609692"
+        "ℹ duration_ms 804.843869"
       ]
     }
   }

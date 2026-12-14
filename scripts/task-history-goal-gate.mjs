@@ -646,6 +646,8 @@ function evaluatePresentationStage() {
   for (const key of ['mechanicalSeparated', 'semanticSeparated', 'provenanceVisible', 'failedPreserved', 'staleVisible', 'judgmentVisible', 'noSessionAssociation']) {
     if (presentation[key] !== true) reasons.push(`presentation evidence ${key} is not true`);
   }
+  evidence.mechanicalSeparated = presentation.mechanicalSeparated === true;
+  evidence.judgmentCandidateCount = presentation.judgmentCandidateCount ?? null;
   const evidenceTaskIds = Array.isArray(presentation.evidenceTaskIds) ? presentation.evidenceTaskIds : [];
   evidence.evidenceTaskIds = evidenceTaskIds;
   if (canonicalJson(evidenceTaskIds) !== canonicalJson(['task-alpha', 'task-beta'])) {

@@ -390,13 +390,19 @@ test('goal gate AC-501 passes against the committed evidence', { skip: GATE_NEST
   assert.equal(verdict.supported, true);
 });
 
-test('goal gate fails closed for a not-evaluated AC', { skip: GATE_NESTED }, () => {
+test('goal gate AC-503 passes against the committed presentation evidence', { skip: GATE_NESTED }, () => {
+  // THSR-004 landed the Cockpit presentation stage, so AC-503 is now an evaluated criterion
+  // rather than the not-evaluated placeholder this arm used to pin. It stays fail-closed on its
+  // own: the stage returns not-evaluated when any UI source or committed evidence document is
+  // absent (asserted by the stage's file precheck, not by deleting the committed evidence here).
   const result = runNode(GATE, ['--ac', 'AC-503', '--json']);
-  assert.equal(result.status, 1);
+  assert.equal(result.status, 0, result.stderr);
   const verdict = JSON.parse(result.stdout);
-  assert.equal(verdict.supported, false);
-  assert.equal(verdict.status, 'not-evaluated');
-  assert.match(verdict.reason, /THSR-004/);
+  assert.equal(verdict.ac, 'AC-503');
+  assert.equal(verdict.supported, true);
+  assert.deepEqual(verdict.evidence.reportStates, ['fresh', 'failed', 'stale']);
+  assert.equal(verdict.evidence.mechanicalSeparated, true);
+  assert.equal(verdict.evidence.judgmentCandidateCount, 2);
 });
 
 test('committed THSR-002 evidence matches a fresh generation', () => {
