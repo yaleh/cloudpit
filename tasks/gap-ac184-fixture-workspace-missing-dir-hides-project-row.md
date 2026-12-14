@@ -72,11 +72,11 @@ Call log:
 
 ## AC
 
-- [ ] AC1 三处夹具工作区都在 `armScenario` 之前建目录，且顺序可机械检：`node -e 'const fs=require("fs");const s=fs.readFileSync("e2e/activity-dock-truthful.spec.ts","utf8");const mk=[...s.matchAll(/mkdirSync\(workspace, \{ recursive: true \}\)/g)].map(m=>m.index);const arm=[...s.matchAll(/armScenario\(api, workspace/g)].map(m=>m.index);if(mk.length!==3||arm.length!==3)process.exit(1);for(let i=0;i<3;i++)if(!(mk[i]<arm[i]))process.exit(1);console.log("mkdir-before-arm ok")'` 退出 0；并把 `grep -n "mkdirSync\|armScenario(api, workspace\|existsSync(workspace)" e2e/activity-dock-truthful.spec.ts` 的逐字行号入档。
-- [ ] AC2 判据物真跑且连续绿（承重）：`npx playwright test e2e/activity-dock-truthful.spec.ts -g "AC-184"` 连续 ≥3 次全部 `EXIT=0`；每次日志须含 `fixture workspace exists before arming: true` 与 `the project row for activity-dock-workspace landed after`，并登记 `dock.wall` / 整跑墙钟。验证：逐次 `echo $?` + 日志切片。
-- [ ] AC3 take-fake 必须红（承重）：只把本任务新增的 3 行 `mkdirSync` 注释掉（其余一字不动），同一判据命令以非零退出，且失败文本逐字含 `the project row for activity-dock-workspace never rendered`；登记变异 diff、逐字失败行、`echo $?`；用反向补丁恢复本任务改动（不要用 `git checkout --` 抹掉任务改动）并复跑判据回到 `EXIT=0`。
-- [ ] AC4 坞的判定面与配置零改动：`git diff -- e2e/activity-dock-truthful.spec.ts | grep -c '^-.*expect('` 为 `0`；`git diff -- playwright.config.ts` 为空；判据命令逐字不变；(i)–(v) 五条读数与 `dock.wall ≤ 20_000` 断言原样；`git diff -- e2e/activity-dock-truthful.spec.ts | grep -cE '^\+.*(retries|\.skip|test\.fail|timeout:)'` 为 `0`。验证：上述命令的逐字输出。
-- [ ] AC5 同文件另两个 debug-agent describe 也补齐：`grep -c "mkdirSync(workspace, { recursive: true })" e2e/activity-dock-truthful.spec.ts` 为 `3`，且 AC1 的顺序检查覆盖到全部 3 对。验证：AC1 命令 + 行号清单。
+- [x] AC1 三处夹具工作区都在 `armScenario` 之前建目录，且顺序可机械检：`node -e 'const fs=require("fs");const s=fs.readFileSync("e2e/activity-dock-truthful.spec.ts","utf8");const mk=[...s.matchAll(/mkdirSync\(workspace, \{ recursive: true \}\)/g)].map(m=>m.index);const arm=[...s.matchAll(/armScenario\(api, workspace/g)].map(m=>m.index);if(mk.length!==3||arm.length!==3)process.exit(1);for(let i=0;i<3;i++)if(!(mk[i]<arm[i]))process.exit(1);console.log("mkdir-before-arm ok")'` 退出 0；并把 `grep -n "mkdirSync\|armScenario(api, workspace\|existsSync(workspace)" e2e/activity-dock-truthful.spec.ts` 的逐字行号入档。
+- [x] AC2 判据物真跑且连续绿（承重）：`npx playwright test e2e/activity-dock-truthful.spec.ts -g "AC-184"` 连续 ≥3 次全部 `EXIT=0`；每次日志须含 `fixture workspace exists before arming: true` 与 `the project row for activity-dock-workspace landed after`，并登记 `dock.wall` / 整跑墙钟。验证：逐次 `echo $?` + 日志切片。
+- [x] AC3 take-fake 必须红（承重）：只把本任务新增的 3 行 `mkdirSync` 注释掉（其余一字不动），同一判据命令以非零退出，且失败文本逐字含 `the project row for activity-dock-workspace never rendered`；登记变异 diff、逐字失败行、`echo $?`；用反向补丁恢复本任务改动（不要用 `git checkout --` 抹掉任务改动）并复跑判据回到 `EXIT=0`。
+- [x] AC4 坞的判定面与配置零改动：`git diff -- e2e/activity-dock-truthful.spec.ts | grep -c '^-.*expect('` 为 `0`；`git diff -- playwright.config.ts` 为空；判据命令逐字不变；(i)–(v) 五条读数与 `dock.wall ≤ 20_000` 断言原样；`git diff -- e2e/activity-dock-truthful.spec.ts | grep -cE '^\+.*(retries|\.skip|test\.fail|timeout:)'` 为 `0`。验证：上述命令的逐字输出。
+- [x] AC5 同文件另两个 debug-agent describe 也补齐：`grep -c "mkdirSync(workspace, { recursive: true })" e2e/activity-dock-truthful.spec.ts` 为 `3`，且 AC1 的顺序检查覆盖到全部 3 对。验证：AC1 命令 + 行号清单。
 
 ## DoD
 
@@ -89,3 +89,13 @@ Call log:
 
 - `tasks/gap-ac184-fixture-workspace-missing-dir-hides-project-row.md`（自触）
 - `e2e/activity-dock-truthful.spec.ts`（三个 debug-agent describe 的 `beforeAll` 在 `armScenario` 前 mkdir 夹具工作区；坞断言零改动）
+
+## Evidence（2026-12-14，worktree `claudecodeui-worktrees/gap-ac184-fixture-workspace-missing-dir-hides-project-row`，commit 2334ba3cb）
+
+- AC1：`mkdir-before-arm ok`，`EXIT=0`。逐字行号：`848 fs.mkdirSync`、`851 console.log existsSync`、`864 armScenario`；`1499`、`1502`、`1533`；`2069`、`2072`、`2082`。
+- AC2：连续 3 次 `npx playwright test e2e/activity-dock-truthful.spec.ts -g "AC-184"` 全部 `EXIT=0`，整跑墙钟 25s / 24s / 25s；`dock.wall=14513ms / 14514ms / 14516ms`；每次日志均含 `fixture workspace exists before arming: true` 与 `the project row for activity-dock-workspace landed after 3365ms / 3135ms / 3174ms (attempt 1, page.goto)`。
+- AC2/DoD 五条读数（三次逐字同形）：`dock.state.before=in-turn`、`dock.state.after=unreachable`、`dock.frozen.samples=["0s","0s"]`（两次相等）、`dock.composer.stop.disabled=true`、`dock.wall` 14513/14514/14516ms（均 ≤ 20000）。
+- AC3（take-fake）：变异 diff 只把 3 行改成 `// MUTATION: fs.mkdirSync(workspace, { recursive: true });`（其余零字节改动）；同一判据 `EXIT=1`，日志 `[e2e] fixture workspace exists before arming: false`，逐字失败行 `Error: the project row for activity-dock-workspace never rendered, so this run's client never came up to a document that stays (the navigation itself failed: page.reload: Timeout 95ms exceeded.`；用 `patch -R -p1` 反向补丁恢复，`diff -q` 与变异前文件 byte-identical，复跑 `EXIT=0`。
+- AC4：`git diff -- e2e/activity-dock-truthful.spec.ts | grep -c '^-.*expect('` = `0`；`git diff -- playwright.config.ts | wc -l` = `0`；`git diff ... | grep -cE '^\+.*(retries|\.skip|test\.fail|timeout:)'` = `0`；判据命令逐字未改。
+- AC5：`grep -c "mkdirSync(workspace, { recursive: true })"` = `3`；AC1 顺序检查覆盖全部 3 对。
+- ADR-007 dark axis：该轴仍暗,理由:本任务只改 `e2e/activity-dock-truthful.spec.ts` 的三个 `beforeAll`（3 行 mkdir + 3 行 console.log），未新增包、目录或模块间依赖边；architecture-ratchet / import-cycle 读数不变，无 L_D/L_G 独立读数可报。
