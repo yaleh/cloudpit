@@ -338,7 +338,6 @@ function chatSessionBody(
     setIsUserScrolledUp,
     isJumpActive,
     isReaderDetached,
-    setFirstOpenFillActive,
     placeAtBottom,
     scrollToBottom,
     captureReadingPosition,

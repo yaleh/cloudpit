@@ -157,8 +157,10 @@ export default function LazyMessageRow({
       // trusted height, so a box exactly at its own declared fallback is skipped.
       // The fallback can belong to a descendant (a work segment's header), so the
       // whole subtree is consulted.
-      const atSkippedFallback = atSkippedIntrinsicFallback(intrinsicFallbacksPx(child), childHeight, known);
-      const ready = subtreeLayoutIsReady(child)
+      const layoutReady = subtreeLayoutIsReady(child);
+      const atSkippedFallback = !layoutReady
+        && atSkippedIntrinsicFallback(intrinsicFallbacksPx(child), childHeight, known);
+      const ready = layoutReady
         && childHeight > 0
         && !atSkippedFallback
         && (known === null || childHeight >= known - 1);

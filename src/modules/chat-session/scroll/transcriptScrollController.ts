@@ -88,10 +88,6 @@ export type TranscriptScrollController = {
   isReaderDetached: () => boolean;
   /** A jump currently owns the viewport. */
   isJumpActive: () => boolean;
-  /** Synchronously transfers the first-open placement policy to the bounded fill. */
-  setFirstOpenFillActive: (active: boolean) => void;
-  /** Whether the first-open fill currently owns automatic viewport placements. */
-  isFirstOpenFillActive: () => boolean;
   /** Places the viewport on the bottom and settles the intent as following. */
   placeAtBottom: () => void;
   /** The deferred, guarded placement a new row asks for. */
@@ -131,8 +127,6 @@ export function transcriptScrollBody(
   argsRef.current = args;
 
   const [isUserScrolledUp, setIsUserScrolledUp] = hooks.useState(false);
-  const firstOpenFillActiveRef = hooks.useRef(false);
-  const initialSettleCancelRef = hooks.useRef<(() => void) | null>(null);
 
   const containerRef = hooks.useRef<HTMLDivElement | null>(null);
 
@@ -333,7 +327,6 @@ export function transcriptScrollBody(
    * commit-time follow below answers the component's own growth in the commit.
    */
   const followTranscriptGrowth = hooks.useCallback(() => {
-    if (firstOpenFillActiveRef.current) return;
     const plan = judgeTranscriptGrowth();
     if (!plan) return;
     if (gestureRef.current.followFrame !== null) return;
@@ -410,7 +403,6 @@ export function transcriptScrollBody(
    * on the transcript, since a streaming row's growth *is* a change to that list.
    */
   hooks.useLayoutEffect(() => {
-    if (firstOpenFillActiveRef.current) return;
     const plan = judgeTranscriptGrowth();
     if (plan) writeScrollTop(plan.container, plan.bottom);
   }, [judgeTranscriptGrowth, transcript, writeScrollTop]);
@@ -560,18 +552,14 @@ export function transcriptScrollBody(
     if (transcript.length === 0) return;
     if (jumpRef.current.active || restore.pending) return;
 
-    const cancel = startInitialBottomSettle({
+    return startInitialBottomSettle({
       containerRef,
       isOwed: () => restoreRef.current.initialPending,
       clear: () => {
         restoreRef.current.initialPending = false;
-        initialSettleCancelRef.current = null;
       },
       shouldYield: () => (
-        firstOpenFillActiveRef.current
-        || detachedRef.current
-        || restoreRef.current.pending !== null
-        || jumpRef.current.active
+        detachedRef.current || restoreRef.current.pending !== null || jumpRef.current.active
       ),
       writeScrollTop,
     });
@@ -732,15 +720,6 @@ export function transcriptScrollBody(
 
   const isReaderDetached = hooks.useCallback(() => detachedRef.current, []);
   const isJumpActive = hooks.useCallback(() => jumpRef.current.active, []);
-  const isFirstOpenFillActive = hooks.useCallback(() => firstOpenFillActiveRef.current, []);
-  const setFirstOpenFillActive = hooks.useCallback((active: boolean) => {
-    firstOpenFillActiveRef.current = active;
-    if (active) {
-      restoreRef.current.initialPending = false;
-      initialSettleCancelRef.current?.();
-      initialSettleCancelRef.current = null;
-    }
-  }, []);
 
   return {
     containerRef,
@@ -749,8 +728,6 @@ export function transcriptScrollBody(
     setIsUserScrolledUp,
     isReaderDetached,
     isJumpActive,
-    isFirstOpenFillActive,
-    setFirstOpenFillActive,
     placeAtBottom,
     scrollToBottom,
     handleScroll,

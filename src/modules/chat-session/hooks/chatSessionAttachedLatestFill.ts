@@ -130,20 +130,31 @@ export function startAttachedLatestFill(
   setFirstOpenFillActive(true);
   let finished = false;
   let pagesRead = 0;
+  let pinPending = false;
   const finish = () => {
     if (finished) return;
     finished = true;
     setFirstOpenFillActive(false);
   };
-  let settledHeight = -1;
+  let settledGeometry = '';
   let stableFrames = 0;
+  const visibleSkippedRows = () => {
+    const paneRect = container.getBoundingClientRect();
+    return Array.from(container.querySelectorAll<HTMLElement>('[data-row-layout-state="mounted-pending-layout"]'))
+      .filter((row) => {
+        const rect = row.getBoundingClientRect();
+        if (rect.bottom <= paneRect.top || rect.top >= paneRect.bottom) return false;
+        const child = row.firstElementChild as (HTMLElement & { checkVisibility?: (options?: { contentVisibilityAuto?: boolean }) => boolean }) | null;
+        return !child || typeof child.checkVisibility !== 'function'
+          || child.checkVisibility({ contentVisibilityAuto: true }) === false;
+      }).length;
+  };
 
   const step = () => {
     if (!isStillCurrent() || activeSessionIdRef.current !== sessionId) {
       finish();
       return;
     }
-    // A jump, a restore or the reader scrolling takes the viewport back.
     if (isViewportClaimed() || isPageLoadInFlight()) {
       finish();
       return;
@@ -155,10 +166,11 @@ export function startAttachedLatestFill(
       return;
     }
 
-    // The first screen's real rows can arrive a few frames after the page; its
-    // drawn height is only trusted once it has held still.
-    if (container.scrollHeight !== settledHeight) {
-      settledHeight = container.scrollHeight;
+    const contentHeight = container.querySelector('[data-transcript-content]')?.getBoundingClientRect().height ?? 0;
+    const pendingRows = visibleSkippedRows();
+    const geometry = `${container.scrollHeight}:${container.clientHeight}:${contentHeight}:${pendingRows}`;
+    if (geometry !== settledGeometry || pendingRows > 0) {
+      settledGeometry = geometry;
       stableFrames = 0;
       requestAnimationFrame(step);
       return;
@@ -169,9 +181,19 @@ export function startAttachedLatestFill(
       return;
     }
     stableFrames = 0;
+    if (pinPending) {
+      pinPending = false;
+      pinToBottom();
+      settledGeometry = '';
+      requestAnimationFrame(step);
+      return;
+    }
 
-    // A scrollable first screen leaves the older pages to the gesture path.
     if (container.scrollHeight > container.clientHeight) {
+      if (pagesRead === 0) {
+        const bottom = container.scrollHeight - container.clientHeight;
+        if (Math.abs(container.scrollTop - bottom) > 1) pinToBottom();
+      }
       finish();
       return;
     }
@@ -186,17 +208,14 @@ export function startAttachedLatestFill(
         finish();
         return;
       }
-      // Pin on the frame after the commit that draws the prepended rows: the
-      // prepend grows the content above the viewport, and the bottom anchor is
-      // the fresh open's reading position.
-      requestAnimationFrame(() => {
-        if (!isStillCurrent() || activeSessionIdRef.current !== sessionId || isViewportClaimed()) {
-          finish();
-          return;
-        }
-        pinToBottom();
-        step();
-      });
+      if (!isStillCurrent() || activeSessionIdRef.current !== sessionId || isViewportClaimed()) {
+        finish();
+        return;
+      }
+      pinPending = true;
+      settledGeometry = '';
+      stableFrames = 0;
+      requestAnimationFrame(step);
     }).catch(finish);
   };
 

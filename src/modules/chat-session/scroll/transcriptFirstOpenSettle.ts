@@ -36,10 +36,9 @@ export function startInitialBottomSettle(args: InitialBottomSettleArgs): () => v
   let lastGeometry: { scrollHeight: number; clientHeight: number } | null = null;
   let stableCount = 0;
   let rafId = 0;
-  let cancelled = false;
 
   const tick = () => {
-    if (cancelled || !isOwed() || !containerRef.current) return;
+    if (!isOwed() || !containerRef.current) return;
     if (shouldYield()) {
       clear();
       return;
@@ -75,7 +74,6 @@ export function startInitialBottomSettle(args: InitialBottomSettleArgs): () => v
 
   rafId = requestAnimationFrame(tick);
   return () => {
-    cancelled = true;
     if (rafId) cancelAnimationFrame(rafId);
   };
 }
