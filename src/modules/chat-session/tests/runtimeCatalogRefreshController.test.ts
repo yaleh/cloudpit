@@ -14,7 +14,7 @@ import {
   createRuntimeCatalogRefreshController,
   RUNTIME_CATALOG_REFRESH_THROTTLE_MS,
   type RuntimeCatalogRefreshReason,
-} from '@/modules/chat-session/utils/session/runtimeCatalogRefreshController';
+} from '@/modules/chat-session/utils/session/freshness/runtimeCatalogRefreshController';
 import type { Clock, LLMProvider } from '@/shared/types';
 
 type Call = { provider: LLMProvider; reason: RuntimeCatalogRefreshReason };

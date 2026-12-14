@@ -7112,19 +7112,19 @@
     },
     {
       "kind": "dead-export",
-      "target": "export:src/modules/chat-session/hooks/sessionOutline.ts#OutlineReadRequest"
+      "target": "export:src/modules/chat-session/store/sessionOutline.ts#OutlineReadRequest"
     },
     {
       "kind": "dead-export",
-      "target": "export:src/modules/chat-session/hooks/transcriptScrollController.ts#TranscriptScrollControllerRuntime"
+      "target": "export:src/modules/chat-session/scroll/transcriptScrollController.ts#TranscriptScrollControllerRuntime"
     },
     {
       "kind": "dead-export",
-      "target": "export:src/modules/chat-session/hooks/transcriptScrollGeometry.ts#SCROLL_INTENT_KEYS"
+      "target": "export:src/modules/chat-session/scroll/transcriptScrollGeometry.ts#SCROLL_INTENT_KEYS"
     },
     {
       "kind": "dead-export",
-      "target": "export:src/modules/chat-session/hooks/transcriptScrollGeometry.ts#SCROLL_UP_INTENT_KEYS"
+      "target": "export:src/modules/chat-session/scroll/transcriptScrollGeometry.ts#SCROLL_UP_INTENT_KEYS"
     },
     {
       "kind": "dead-export",
@@ -7172,39 +7172,39 @@
     },
     {
       "kind": "dead-export",
-      "target": "export:src/modules/chat-session/hooks/useTranscriptScrollController.ts#TranscriptScrollController"
+      "target": "export:src/modules/chat-session/scroll/useTranscriptScrollController.ts#TranscriptScrollController"
     },
     {
       "kind": "dead-export",
-      "target": "export:src/modules/chat-session/hooks/useTranscriptScrollController.ts#TranscriptScrollControllerArgs"
+      "target": "export:src/modules/chat-session/scroll/useTranscriptScrollController.ts#TranscriptScrollControllerArgs"
     },
     {
       "kind": "dead-export",
-      "target": "export:src/modules/chat-session/hooks/useTranscriptScrollIntentListeners.ts#TranscriptScrollGestureState"
+      "target": "export:src/modules/chat-session/scroll/useTranscriptScrollIntentListeners.ts#TranscriptScrollGestureState"
     },
     {
       "kind": "dead-export",
-      "target": "export:src/modules/chat-session/hooks/useTranscriptScrollIntentListeners.ts#TranscriptScrollIntentListenerArgs"
+      "target": "export:src/modules/chat-session/scroll/useTranscriptScrollIntentListeners.ts#TranscriptScrollIntentListenerArgs"
     },
     {
       "kind": "dead-export",
-      "target": "export:src/modules/chat-session/hooks/useTranscriptScrollIntentListeners.ts#TranscriptScrollPositionState"
+      "target": "export:src/modules/chat-session/scroll/useTranscriptScrollIntentListeners.ts#TranscriptScrollPositionState"
     },
     {
       "kind": "dead-export",
-      "target": "export:src/modules/chat-session/utils/session/runtimeCatalogRefreshController.ts#RuntimeCatalogRefreshController"
+      "target": "export:src/modules/chat-session/utils/session/freshness/runtimeCatalogRefreshController.ts#RuntimeCatalogRefreshController"
     },
     {
       "kind": "dead-export",
-      "target": "export:src/modules/chat-session/utils/session/runtimeCatalogRefreshController.ts#RuntimeCatalogRefreshDeps"
+      "target": "export:src/modules/chat-session/utils/session/freshness/runtimeCatalogRefreshController.ts#RuntimeCatalogRefreshDeps"
     },
     {
       "kind": "dead-export",
-      "target": "export:src/modules/chat-session/utils/session/sessionStoreSelectors.ts#SessionSlotReads"
+      "target": "export:src/modules/chat-session/utils/session/history/sessionStoreSelectors.ts#SessionSlotReads"
     },
     {
       "kind": "dead-export",
-      "target": "export:src/modules/chat-session/utils/session/sessionStoreSelectors.ts#SessionStoreSelectors"
+      "target": "export:src/modules/chat-session/utils/session/history/sessionStoreSelectors.ts#SessionStoreSelectors"
     },
     {
       "kind": "dead-export",

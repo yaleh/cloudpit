@@ -199,6 +199,154 @@ export const readCodebuddySessionCwd = (rows: AnyRecord[]): string | null => {
 };
 
 /**
+ * The durable shape of a turn CodeBuddy aborted without a tool call.
+ *
+ * Measured on a real transcript (2026-12-13): an aborted turn is NOT an
+ * unpaired `function_call`; it is one `message` row with `role:"assistant"`,
+ * `status:"incomplete"`, `providerData.skipRun:true` and
+ * `providerData.error.message:"Interrupted by user"`. The row's text is that
+ * sentence, so normalizing it as ordinary assistant prose paints an unfinished
+ * turn as a normal answer — the reading hole this predicate closes.
+ */
+const isCodebuddyIncompleteAssistantTurn = (row: AnyRecord): boolean => {
+  if (row.type !== 'message' || row.role !== 'assistant' || row.status !== 'incomplete') {
+    return false;
+  }
+  const providerData = readObjectRecord(row.providerData) ?? {};
+  if (providerData.skipRun === true) {
+    return true;
+  }
+  const error = readObjectRecord(providerData.error) ?? {};
+  return readOptionalString(error.message) === 'Interrupted by user';
+};
+
+const isCodebuddyUserMessageRow = (row: AnyRecord | undefined): boolean =>
+  Boolean(row && row.type === 'message' && row.role === 'user');
+
+/**
+ * The assistant row each turn may be forked from: its LAST text answer.
+ *
+ * A turn is the rows between two user messages. A turn can hold several
+ * assistant text rows — mid-turn narration before a tool call, then the final
+ * reply — so only the last one is the branch point; anchoring narration would
+ * offer "fork from here" beside a sentence the turn continued past. A turn that
+ * ends in the measured `status:"incomplete"` abort marker produced no answer at
+ * all, so it yields no anchor (the marker itself is a terminal reading, not
+ * prose to branch from).
+ *
+ * While the session is `running` the final turn's answer is still arriving, so
+ * its anchor is withheld — only that window; once idle it is written again.
+ * Completed turns keep their anchors in both readings.
+ */
+export function collectCodebuddyForkAnchorIds(rows: AnyRecord[], running: boolean): Set<string> {
+  const turnAnchors: Array<string | null> = [];
+  let openTurn = false;
+  let current: { id: string | null; incomplete: boolean } = { id: null, incomplete: false };
+
+  const closeTurn = (): void => {
+    if (openTurn) {
+      turnAnchors.push(current.id && !current.incomplete ? current.id : null);
+    }
+  };
+
+  for (const row of rows) {
+    if (isCodebuddyUserMessageRow(row)) {
+      closeTurn();
+      openTurn = true;
+      current = { id: null, incomplete: false };
+      continue;
+    }
+    if (!openTurn || row.type !== 'message' || row.role !== 'assistant') {
+      continue;
+    }
+    if (!readCodebuddyTranscriptMessage(row)) {
+      continue;
+    }
+    current = {
+      id: readOptionalString(row.id) ?? null,
+      incomplete: isCodebuddyIncompleteAssistantTurn(row),
+    };
+  }
+  closeTurn();
+
+  const anchors = new Set<string>();
+  const lastTurnIndex = turnAnchors.length - 1;
+  turnAnchors.forEach((id, index) => {
+    if (!id || (running && index === lastTurnIndex)) {
+      return;
+    }
+    anchors.add(id);
+  });
+  return anchors;
+}
+
+type CodebuddyEditAnchor = { id: string; content: string };
+
+/**
+ * The user prompt an interrupted row should be edited from.
+ *
+ * Walks the row's `parentId` chain — the previous-row link the transcript
+ * writes — to the nearest `role:"user"` message. The chain crosses reasoning
+ * and tool rows, so only a user message stops the walk. A transcript without a
+ * usable chain (an older file, a hand-written fixture) falls back to the
+ * nearest user row before this one in file order, so the address still exists.
+ */
+export const resolveCodebuddyInterruptedEditAnchor = (
+  row: AnyRecord,
+  rows: readonly AnyRecord[] | undefined,
+): CodebuddyEditAnchor | null => {
+  const anchorFrom = (candidate: AnyRecord | undefined): CodebuddyEditAnchor | null => {
+    const id = readOptionalString(candidate?.id);
+    return id ? { id, content: textFromContent(candidate?.content) } : null;
+  };
+  if (!rows || rows.length === 0) {
+    return null;
+  }
+
+  const byId = new Map<string, AnyRecord>();
+  for (const candidate of rows) {
+    const id = readOptionalString(candidate.id);
+    if (id) {
+      byId.set(id, candidate);
+    }
+  }
+
+  let parentId = readOptionalString(row.parentId) ?? null;
+  const visited = new Set<string>();
+  while (parentId && !visited.has(parentId)) {
+    visited.add(parentId);
+    const parent = byId.get(parentId);
+    if (!parent) {
+      break;
+    }
+    if (isCodebuddyUserMessageRow(parent)) {
+      return anchorFrom(parent);
+    }
+    parentId = readOptionalString(parent.parentId) ?? null;
+  }
+
+  const index = rows.indexOf(row);
+  const start = index >= 0 ? index : rows.length;
+  for (let cursor = start - 1; cursor >= 0; cursor -= 1) {
+    if (isCodebuddyUserMessageRow(rows[cursor])) {
+      return anchorFrom(rows[cursor]);
+    }
+  }
+  return null;
+};
+
+/** The rows a single normalization pass may consult to resolve an edit anchor. */
+export type CodebuddyTranscriptRowContext = {
+  /**
+   * The transcript's rows, in file order. An interrupted assistant row is
+   * addressed for editing by walking its `parentId` chain to the nearest user
+   * prompt; without the rows (a single-row `normalizeMessage` call) the marker
+   * carries no `editAnchorId`.
+   */
+  rows?: readonly AnyRecord[];
+};
+
+/**
  * Parses one transcript into the normalized message list.
  *
  * `function_call.arguments` is a JSON STRING (measured), so it is parsed before
@@ -208,6 +356,7 @@ export const readCodebuddySessionCwd = (rows: AnyRecord[]): string | null => {
 export const normalizeCodebuddyTranscriptRow = (
   row: AnyRecord,
   sessionId: string | null,
+  context: CodebuddyTranscriptRowContext = {},
 ): NormalizedMessage[] => {
   const timestamp = normalizeTimestamp(row.timestamp) ?? new Date().toISOString();
   const provider = 'codebuddy' as const;
@@ -216,6 +365,24 @@ export const normalizeCodebuddyTranscriptRow = (
     const prose = readCodebuddyTranscriptMessage(row);
     if (!prose) {
       return [];
+    }
+    // An aborted turn is a terminal marker, not an answer. The anchor is the
+    // user prompt the aborted reply belonged to, resolved from the row's own
+    // `parentId` chain so the client never has to guess it.
+    if (isCodebuddyIncompleteAssistantTurn(row)) {
+      const anchor = resolveCodebuddyInterruptedEditAnchor(row, context.rows);
+      return [createNormalizedMessage({
+        id: readOptionalString(row.id) ?? undefined,
+        sessionId: sessionId ?? '',
+        timestamp,
+        provider,
+        kind: 'text',
+        role: 'assistant',
+        content: prose.text,
+        interrupted: true,
+        interruptedBy: 'user',
+        ...(anchor ? { editAnchorId: anchor.id, editAnchorContent: anchor.content } : {}),
+      })];
     }
     // A user row's own id is the edit/fork address ("replace this message and
     // everything after it"). Assistant rows carry no anchor: an edit is always
@@ -456,6 +623,16 @@ function readCodebuddyInterruptedTurn(
       return { toolUseId: message.toolId, reason: 'transcript-ended-mid-tool-call' };
     }
   }
+  // A plain-text abort leaves no tool call at all: the marker is the
+  // `status:"incomplete"` assistant row. Its `editAnchorId` is the user prompt
+  // an explicit edit replaces, which is what makes the reading actionable
+  // rather than merely descriptive.
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message.kind === 'text' && message.role === 'assistant' && message.interrupted) {
+      return { editAnchorId: message.editAnchorId ?? null, reason: 'turn-ended-incomplete' };
+    }
+  }
   return null;
 }
 
@@ -522,9 +699,24 @@ export class CodebuddySessionsProvider implements IProviderSessions {
     }
     rows = projectSupersededTranscriptRows(rows, sessionTurnSupersessionsDb.listSupersededUserRowIds(sessionId));
 
+    // The row the client's "fork from here" hands back. Only the turn's final
+    // assistant text row carries it; user rows keep only their edit anchor.
+    const forkAnchorIds = collectCodebuddyForkAnchorIds(rows, options.running === true);
+
     const messages: NormalizedMessage[] = [];
     for (const row of rows) {
-      messages.push(...normalizeCodebuddyTranscriptRow(row, sessionId));
+      const rowMessages = normalizeCodebuddyTranscriptRow(row, sessionId, { rows });
+      const anchorId = readOptionalString(row.id);
+      if (anchorId && forkAnchorIds.has(anchorId)) {
+        for (let index = rowMessages.length - 1; index >= 0; index -= 1) {
+          const message = rowMessages[index];
+          if (message.kind === 'text' && message.role === 'assistant') {
+            message.forkAnchorId = anchorId;
+            break;
+          }
+        }
+      }
+      messages.push(...rowMessages);
     }
 
     // Attach each result to its call by callId, so the shared transcript pass

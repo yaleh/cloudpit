@@ -580,8 +580,6 @@ export const PROVIDER_DESCRIPTORS: Record<LLMProvider, ProviderDescriptor> = {
     unsupportedCapabilityNotes: {
       supportsEffort:
         'Not supported: CodeBuddy accepts a reasoning-effort setting, but no reproducible reasoning-token change was measured (2026-12-11).',
-      supportsSessionForking:
-        'Not supported: CodeBuddy ACP answers session/fork with -32601 (method not found); session/resume reopens the same conversation, not a copy.',
       supportsCustomModels:
         'Not supported: CodeBuddy\'s catalog is its own runtime list; set_model echoes any id, but no endpoint registers a custom model.',
     },

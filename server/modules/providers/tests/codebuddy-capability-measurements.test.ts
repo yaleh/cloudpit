@@ -24,9 +24,13 @@
  *       not a measured effect. The arm asserts the absence of the verb, so
  *       flipping the flag without wiring (and without a positive reading) reds.
  *
- *   (c) FORK: ACP `session/fork` answers -32601; `session/resume` returns the
- *       SAME conversation id (resume is not fork). `supportsSessionForking`
- *       stays false.
+ *   (c) FORK: ACP `session/fork` answers -32601 and `session/resume` returns the
+ *       SAME conversation id (resume is not fork) — so the resident verb is still
+ *       not a branch. The measured per-run CLI verb
+ *       (`codebuddy -r <source> --fork-session --session-id <new>`, NO `-p`)
+ *       DOES write a new transcript that ACP `session/load` replays (proposal §3,
+ *       2026-12-13). `supportsSessionForking` is true BECAUSE of that reading,
+ *       and `codebuddy-fork.test.ts` drives the wire/file contract.
  *
  *   (d) CUSTOM MODELS: `session/set_model` (and `set_config_option model`)
  *       echoes an arbitrary id, but the served catalog only contains what
@@ -113,8 +117,8 @@ const CAPABILITY_MEASUREMENTS = {
     reading: 'no reproducible reasoning-token delta in the real thought_level A/B; declaration is not effect',
   },
   supportsSessionForking: {
-    value: false,
-    reading: 'ACP session/fork answers -32601; session/resume keeps the same conversation id',
+    value: true,
+    reading: 'no-p `-r <source> --fork-session --session-id <new>` writes a new transcript ACP session/load replays; ACP session/fork itself is -32601',
   },
   supportsCustomModels: {
     value: false,
@@ -419,10 +423,10 @@ test('(b) supportsEffort stays false: thought_level is declared but not applied'
 });
 
 // ---------------------------------------------------------------------------
-// (c) supportsSessionForking: session/fork is -32601; resume is not fork.
+// (c) supportsSessionForking: the resident verb is not fork; the CLI verb is.
 // ---------------------------------------------------------------------------
 
-test('(c) supportsSessionForking: ACP session/fork answers -32601', async () => {
+test('(c) supportsSessionForking: ACP session/fork is -32601; the no-p CLI fork is measured', async () => {
   const calls: CapturedCall[] = [];
   const connection = new CodebuddyAcpConnection({
     createTransport: () => createFakeTransport({}, calls),
@@ -449,8 +453,8 @@ test('(c) supportsSessionForking: ACP session/fork answers -32601', async () => 
 
     assert.equal(
       providerCapabilitiesService.getProviderCapabilities('codebuddy').supportsSessionForking,
-      false,
-      'resume is not fork; the fork verb is method-not-found',
+      true,
+      'the flag rests on the measured no-p CLI fork, not on this -32601 resident verb',
     );
   } finally {
     await connection.close();
@@ -589,11 +593,11 @@ test('(f) the capability matrix equals the measurement ledger, field by field', 
     assert.ok(measurement.reading.length > 0, `${field} must name the reading behind its value`);
   }
 
-  // Non-vacuity: one claim really flipped by this task, and the three evaluated
+  // Non-vacuity: the fork claim flipped by this task, and the two evaluated
   // rejections remain false. A row changed without its ledger entry reds above.
   assert.equal(capabilities.supportsFiles, true, 'file attachments have a positive reading');
   assert.equal(capabilities.supportsEffort, false);
-  assert.equal(capabilities.supportsSessionForking, false);
+  assert.equal(capabilities.supportsSessionForking, true, 'the no-p CLI fork has a positive reading');
   assert.equal(capabilities.supportsCustomModels, false);
   // The measured live control: image support is untouched by this task.
   assert.equal(capabilities.supportsImages, true);

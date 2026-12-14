@@ -110,8 +110,44 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * landed the read-side task in the meantime (99,124 on its own tree), and
  * 99,272 is the measured corpus AFTER `git merge develop`, so the reading is
  * the merged corpus, not a stale one. The only-shrinks rule still binds.
+ *
+ * RECORDED CHANGE (2026-12-13, gap-agy-direct-edit-storage-transaction):
+ * re-pinned 99,272 → 99,918. The agy direct-edit storage transaction added
+ * three real behaviour test files — the transaction test, the interruption /
+ * recovery test and their synthetic measured-shape fixtures — for private-store
+ * truncation, FTS/search consistency, interruption recovery and subagent prefix
+ * semantics. Those 640 lines are this provider's new write-path asserts, not
+ * copies of another provider file. A further 6 lines extend
+ * `agy-read-facets.test.ts` so its no-per-conversation-DB read invariant is
+ * scoped to the read path (the separately owned writer must open that
+ * database). Measured after the pre-exit `git merge develop`, so the reading is
+ * the merged corpus, not a stale one. The only-shrinks rule still binds.
+ *
+ * RECORDED CHANGE (2026-12-13, gap-codebuddy-incomplete-turn-marker-edit-action):
+ * re-pinned 99,918 → 100,121. The interruption-marker task added the U1 →
+ * M(status:"incomplete") → U2 arm to `codebuddy-read-facets.test.ts` (the
+ * normalize fallback and the fetchHistory reading, running:true withheld) and
+ * to `codebuddy-edit-rewind.test.ts` (the shipped edit preparation driven
+ * through the fake rewind, control `user_message_id`, disk truncation and the
+ * post-reload read) — 203 net lines of new behaviour asserts for this
+ * provider's interruption path, not a copied provider file. Measured AFTER the
+ * pre-exit `git merge develop` (agy's write-path task had landed 99,918), so
+ * the reading is the merged corpus, not a stale one. The only-shrinks rule
+ * still binds the corpus going forward.
+ *
+ * RECORDED CHANGE (2026-12-13, gap-codebuddy-fork-from-assistant-answer):
+ * re-pinned 100,121 → 100,983. The fork task added the real behaviour criterion
+ * `codebuddy-fork.test.ts` (argv/file evidence, anchor cut + ACP replay, the two
+ * exit-0 negative arms, timeout kill, sidecar copy/rewrite, and the
+ * sessionsService row), the per-turn anchor arms in `codebuddy-read-facets.test.ts`,
+ * and the real-app fork arm in `codebuddy-real-app-acceptance.test.ts` (two
+ * rounds, the fork button, a branch-only follow-up, raw ACP replay, argv and
+ * source-sha readings). These are new fork-path asserts for this provider, not
+ * a copied provider file; the only-shrinks rule still binds going forward.
+ * Measured after the pre-exit `git merge develop`, so the reading is the merged
+ * corpus, not a stale one.
  */
-const PROVIDER_TEST_LOC_BUDGET = 99_272;
+const PROVIDER_TEST_LOC_BUDGET = 100_983;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
@@ -182,9 +218,11 @@ const codebuddyFixture: ProviderRuntimeContractFixture = {
       ['sessions', ['normalizeMessage', 'fetchHistory']],
       ['sessionSynchronizer', ['synchronize', 'synchronizeFile']],
       ['shell', ['launchCommand']],
+      ['fork', ['forkSession']],
     ],
     capabilities: {
       supportsCustomModels: false,
+      supportsSessionForking: true,
     },
   },
   expected: {

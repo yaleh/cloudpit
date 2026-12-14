@@ -305,9 +305,18 @@ test('agy: a refused chat.edit-send keeps the draft and the anchor, and the retr
       } as unknown as ServerEvent);
     }
   });
+  // The server ANSWERED and refused the replacement. The dock must not claim an
+  // unreachable server: `sendFailed` stays false and the transcript's own
+  // protocol-error row carries the reason. What the retry needs — the draft and
+  // the replacement anchor — is restored by the `refused` settle.
   await waitFor(() => {
-    assert.equal(result.current.composerState.sendFailed, true);
+    assert.equal(
+      result.current.composerState.editingAnchorId,
+      'agy-user-2',
+      'the refused settle restores the replacement anchor',
+    );
   });
+  assert.equal(result.current.composerState.sendFailed, false, 'a refusal is not a dead server');
   assert.equal(result.current.composerState.input, 'the original question', 'the draft survives the refusal');
   assert.equal(
     result.current.composerState.editingAnchorId,

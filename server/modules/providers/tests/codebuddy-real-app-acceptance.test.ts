@@ -60,11 +60,16 @@ const { providerRegistry } = await import('@/modules/providers/index.js');
 const { resolveCodebuddyTranscriptPath } = await import(
   '@/modules/providers/list/codebuddy/sessions/codebuddy-sessions.js'
 );
+const { CodebuddyAcpConnection } = await import(
+  '@/modules/providers/list/codebuddy/acp/codebuddy-acp-transport.js'
+);
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../..');
 const EVIDENCE_ROOT = path.join(REPO_ROOT, 'tmp', 'codebuddy-real-app-acceptance');
 const SCREENSHOT_ROOT = path.join(EVIDENCE_ROOT, 'screenshots');
+/** The fork arm's committed evidence (Touches: docs/evidence/…). */
+const FORK_EVIDENCE_PATH = path.join(REPO_ROOT, 'docs/evidence/gap-codebuddy-fork-from-assistant-answer.json');
 
 const ACCEPTANCE_OPT_IN = process.env.CODEBUDDY_ACCEPTANCE === '1';
 const AUTH_PRODUCT_FILE = 'Tencent-Cloud.coding-copilot.info';
@@ -215,12 +220,58 @@ function pidAlive(pid: number): boolean {
   }
 }
 
+/**
+ * Reads the REAL ACP `historyReplay` frames of a forked transcript.
+ *
+ * This is the proposal §3 proof shape: a second real `codebuddy --acp` process
+ * `session/load`s the fork's id and replays exactly the rows the cut left. It
+ * returns the raw `session/update` objects (including the `historyReplay`
+ * bracket and its `mode:"history"` offsets), which is what the evidence file
+ * must carry — not a normalized app read.
+ */
+async function readAcpReplay(input: {
+  binary: string;
+  env: NodeJS.ProcessEnv;
+  cwd: string;
+  sessionId: string;
+}): Promise<Frame[]> {
+  const connection = new CodebuddyAcpConnection({
+    launch: { command: input.binary, env: input.env, cwd: input.cwd },
+    requestTimeoutMs: 60_000,
+  });
+  const updates: Frame[] = [];
+  const unsubscribe = connection.onNotification((method, params) => {
+    if (method !== 'session/update' || !params || typeof params !== 'object') return;
+    const update = (params as Frame).update;
+    if (update && typeof update === 'object') updates.push(update as Frame);
+  });
+  try {
+    await connection.initialize();
+    await connection.request('session/load', {
+      sessionId: input.sessionId,
+      cwd: input.cwd,
+      mcpServers: [],
+    });
+    await waitFor(
+      () => updates.some((update) => (update._meta as Frame | undefined)?.['codebuddy.ai/historyReplay'] === 'end'),
+      'the forked transcript’s ACP historyReplay end',
+      60_000,
+    );
+    return updates;
+  } finally {
+    unsubscribe();
+    await connection.close().catch(() => {});
+  }
+}
+
 type Instance = {
   baseUrl: string;
   port: number;
   stateRoot: string;
   home: string;
   databasePath: string;
+  /** The exact environment the isolated server (and its children) run under. */
+  environment: NodeJS.ProcessEnv;
   process: ReturnType<typeof spawn>;
   logPath: string;
   stop: () => Promise<void>;
@@ -233,6 +284,8 @@ async function startIsolatedInstance(input: {
   jwtSecret: string;
   credentialSource: string;
   codebuddyBinary: string;
+  /** A directory prepended to PATH (the fork arm's argv-recording wrapper). */
+  pathPrefix?: string;
 }): Promise<Instance> {
   const { stateRoot, port, jwtSecret } = input;
   const home = path.join(stateRoot, 'home');
@@ -253,6 +306,14 @@ async function startIsolatedInstance(input: {
   fs.writeFileSync(settingsPath, JSON.stringify({ residentRestore: { enabled: false } }));
 
   const binaryDirectory = path.dirname(input.codebuddyBinary);
+  const pathEntries = [
+    ...(input.pathPrefix ? [input.pathPrefix] : []),
+    binaryDirectory,
+    path.dirname(process.execPath),
+    '/usr/local/bin',
+    '/usr/bin',
+    '/bin',
+  ];
   const environment: NodeJS.ProcessEnv = {
     HOME: home,
     CLOUDPIT_HOME: cloudpit,
@@ -266,7 +327,7 @@ async function startIsolatedInstance(input: {
     QUAY_FLEET_HOME: path.join(stateRoot, 'quay-fleet'),
     CODEX_HOME: path.join(home, '.codex'),
     TMPDIR: path.join(stateRoot, 'tmp'),
-    PATH: [binaryDirectory, path.dirname(process.execPath), '/usr/local/bin', '/usr/bin', '/bin'].join(path.delimiter),
+    PATH: pathEntries.join(path.delimiter),
     LANG: 'C.UTF-8',
     LC_ALL: 'C.UTF-8',
     NODE_ENV: 'production',
@@ -315,7 +376,7 @@ async function startIsolatedInstance(input: {
     throw new Error(`${(error as Error).message}\nserver log tail:\n${tail}`);
   }
 
-  return { baseUrl, port, stateRoot, home, databasePath, process: child, logPath, stop };
+  return { baseUrl, port, stateRoot, home, databasePath, environment, process: child, logPath, stop };
 }
 
 async function api(
@@ -918,3 +979,320 @@ test('(d) the real app: allow, reject, resume and refresh on an isolated instanc
     try { if (instance) await instance.stop(); } catch { /* already stopped */ }
   }
 });
+
+// ---------------------------------------------------------------------------
+// (e) The real-app FORK acceptance run (gap-codebuddy-fork-from-assistant-answer).
+// ---------------------------------------------------------------------------
+
+test('(e) the real app: fork the first answer, replay only that turn, and continue from it', { skip: ACCEPTANCE_SKIP_REASON, timeout: 20 * 60_000 }, async () => {
+  assert.ok(EXTERNAL.binary, 'a real codebuddy executable');
+  const credential = readRealCredential();
+  assert.ok(credential, 'the real credential file');
+  fs.mkdirSync(path.dirname(FORK_EVIDENCE_PATH), { recursive: true });
+  fs.mkdirSync(SCREENSHOT_ROOT, { recursive: true });
+
+  const runId = `fork-${Date.now()}`;
+  const stateRoot = path.join(EVIDENCE_ROOT, runId);
+  fs.mkdirSync(stateRoot, { recursive: true, mode: 0o700 });
+  const port = await pickFreePort();
+  const jwtSecret = crypto.randomBytes(32).toString('hex');
+  const nonce = crypto.randomBytes(4).toString('hex');
+  const firstToken = `FORKSEED_${nonce}`;
+  const secondToken = `LATEWORD_${nonce}`;
+  const firstAck = `ACK_${nonce}`;
+  const secondAck = `LATE_${nonce}`;
+
+  // A transparent wrapper is the argv reading: the provider spawns `codebuddy`
+  // from PATH, the wrapper records exactly what it received and execs the real
+  // binary (so nothing else about the run changes).
+  const wrapperDir = path.join(stateRoot, 'bin');
+  fs.mkdirSync(wrapperDir, { recursive: true });
+  const argvLog = path.join(stateRoot, 'codebuddy-argv.log');
+  const wrapperPath = path.join(wrapperDir, 'codebuddy');
+  fs.writeFileSync(wrapperPath, [
+    '#!/usr/bin/env bash',
+    '{',
+    '  for a in "$@"; do printf \'%s\\n\' "$a"; done',
+    "  printf -- '---\\n'",
+    `} >> ${JSON.stringify(argvLog)}`,
+    `exec ${JSON.stringify(EXTERNAL.binary)} "$@"`,
+    '',
+  ].join('\n'));
+  fs.chmodSync(wrapperPath, 0o755);
+
+  const evidence: Frame = {
+    task: 'gap-codebuddy-fork-from-assistant-answer',
+    runId,
+    startedAt: new Date().toISOString(),
+    isolated: { stateRoot, port, home: path.join(stateRoot, 'home'), nonProductionPort: true, credentialCopiedNotMutated: true },
+    external: { binary: EXTERNAL.binary, reason: EXTERNAL.reason },
+    tokens: { firstToken, secondToken, firstAck, secondAck },
+    screenshots: [] as string[],
+  };
+
+  let instance: Instance | null = null;
+  let browser: any = null;
+  const preRunAcpPids = codebuddyAcpPids();
+  evidence.preRunAcpPids = preRunAcpPids;
+  const screenshot = async (page: any, name: string): Promise<void> => {
+    const target = path.join(SCREENSHOT_ROOT, `${runId}-${name}.png`);
+    await page.screenshot({ path: target, fullPage: true });
+    (evidence.screenshots as string[]).push(target);
+  };
+  const sha256 = (filePath: string): string =>
+    crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
+
+  try {
+    instance = await startIsolatedInstance({
+      stateRoot,
+      port,
+      jwtSecret,
+      credentialSource: credential.path,
+      codebuddyBinary: EXTERNAL.binary,
+      pathPrefix: wrapperDir,
+    });
+    const headSha = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: REPO_ROOT, encoding: 'utf8' }).stdout.trim();
+    evidence.worktreeHead = headSha;
+    const health = await (await fetch(`${instance.baseUrl}/health`, { signal: AbortSignal.timeout(5_000) })).json() as Frame;
+    assert.equal(health.buildSha, headSha, 'the isolated instance runs the worktree HEAD build');
+
+    const username = `fork_${nonce}`;
+    const password = crypto.randomBytes(24).toString('base64url');
+    const registered = await api(instance.baseUrl, '/api/auth/register', { method: 'POST', body: { username, password } });
+    assert.equal(registered.status, 200, `register: ${JSON.stringify(registered.body)}`);
+    const token = String(registered.body?.token ?? '');
+    assert.ok(token, 'a login token');
+    assert.equal(
+      (await api(instance.baseUrl, '/api/user/complete-onboarding', { method: 'POST', token })).status,
+      200,
+      'the private user leaves the first-run wizard',
+    );
+    const projectPath = path.join(stateRoot, 'home', 'work', 'cb-fork-acceptance');
+    fs.mkdirSync(projectPath, { recursive: true });
+    assert.equal(
+      (await api(instance.baseUrl, '/api/projects/create-project', {
+        method: 'POST', token, body: { path: projectPath, customName: 'CodeBuddy Fork Acceptance' },
+      })).status,
+      200,
+      'create project',
+    );
+    const created = await api(instance.baseUrl, '/api/providers/sessions', {
+      method: 'POST', token, body: { provider: 'codebuddy', projectPath, lifecycleMode: 'resident' },
+    });
+    assert.equal(created.status, 201, `create session: ${JSON.stringify(created.body)}`);
+    const appSessionId = String(created.body?.data?.sessionId ?? '');
+    evidence.sourceAppSessionId = appSessionId;
+
+    // The paid default model answers 429 when the operator's quota is spent;
+    // the measured free route still runs a real turn, so the acceptance uses it
+    // rather than treating an exhausted quota as a product failure.
+    const FREE_MODEL = 'hy4flash-free';
+    const modelChoice = await api(instance.baseUrl, `/api/providers/codebuddy/sessions/${appSessionId}/active-model`, {
+      method: 'POST', token, body: { model: FREE_MODEL },
+    });
+    assert.equal(modelChoice.status, 200, `select the free model: ${JSON.stringify(modelChoice.body)}`);
+    evidence.model = { selected: FREE_MODEL };
+
+    const { chromium } = await import('playwright');
+    browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+    const context = await browser.newContext({ viewport: { width: 1440, height: 950 } });
+    const page = await context.newPage();
+    let forkRequestBody: unknown = null;
+    let forkResponse: unknown = null;
+    page.on('request', (request: any) => {
+      if (request.method() === 'POST' && request.url().endsWith('/fork')) {
+        try { forkRequestBody = request.postDataJSON(); } catch { forkRequestBody = null; }
+      }
+    });
+    page.on('response', (response: any) => {
+      if (response.request().method() === 'POST' && response.url().endsWith('/fork')) {
+        void response.json().then(
+          (body: unknown) => { forkResponse = { status: response.status(), body }; },
+          () => { forkResponse = { status: response.status() }; },
+        );
+      }
+    });
+    await page.goto(`${instance.baseUrl}/`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+    await page.waitForSelector('#username', { state: 'visible', timeout: 60_000 });
+    await page.fill('#username', username);
+    await page.fill('#password', password);
+    await page.click('button[type="submit"]');
+    await page.waitForFunction(() => !(globalThis as any).document?.querySelector('#username'), { timeout: 60_000 });
+    await page.goto(`${instance.baseUrl}/session/${appSessionId}`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+    const composer = page.locator('textarea[placeholder*="CodeBuddy"]').first();
+    await composer.waitFor({ state: 'visible', timeout: 60_000 });
+
+    const waitForTurnSettled = async (target: any): Promise<void> => {
+      await target.waitForFunction(
+        () => {
+          const dock = (globalThis as any).document?.querySelector('[data-activity-dock]');
+          return !dock || dock.getAttribute('data-activity-state') !== 'in-turn';
+        },
+        undefined,
+        { timeout: 240_000 },
+      );
+    };
+    const typeAndSend = async (text: string): Promise<void> => {
+      await waitForTurnSettled(page);
+      await composer.click();
+      await composer.fill(text);
+      await composer.press('Enter');
+    };
+
+    // Round 1 — a benign phrase the branch will be able to answer from. (An
+    // earlier wording used "secret word"; a safety-refusing model made the
+    // answer non-deterministic, which is a model behaviour, not a fork one.)
+    await typeAndSend(`Please keep this session phrase in mind: ${firstToken}. Reply with exactly: ${firstAck}`);
+    await page.getByText(firstAck, { exact: true }).first().waitFor({ state: 'visible', timeout: 180_000 });
+    await waitForTurnSettled(page);
+
+    // Round 2 — a later phrase the fork must NOT know about.
+    await typeAndSend(`Please also keep this later session phrase in mind: ${secondToken}. Reply with exactly: ${secondAck}`);
+    await page.getByText(secondAck, { exact: true }).first().waitFor({ state: 'visible', timeout: 180_000 });
+    await waitForTurnSettled(page);
+    // The fork control is driven by `forkAnchorId`, which only HISTORY rows
+    // carry — a live-streamed answer has none until the conversation is read
+    // back. A refresh is the person's own way to reach that reading.
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 60_000 });
+    await page.getByText(secondAck, { exact: true }).first().waitFor({ state: 'visible', timeout: 90_000 });
+    await waitForTurnSettled(page);
+    await screenshot(page, 'e1-two-rounds-with-fork-buttons');
+
+    const sourceNative = await api(instance.baseUrl, `/api/providers/sessions/${appSessionId}/provider-id`, { token });
+    const sourceNativeId = String(sourceNative.body?.data?.sessionId ?? '');
+    assert.ok(sourceNativeId, 'the source native id');
+    const projectsRoot = path.join(stateRoot, 'home', '.codebuddy', 'projects');
+    const sourcePath = resolveCodebuddyTranscriptPath(projectsRoot, projectPath, sourceNativeId);
+    await waitFor(() => fs.existsSync(sourcePath), 'the source transcript', 30_000);
+    const sourceShaBefore = sha256(sourcePath);
+    evidence.source = { nativeId: sourceNativeId, path: sourcePath, sha256Before: sourceShaBefore, rows: fs.readFileSync(sourcePath, 'utf8').split('\n').filter(Boolean).length };
+
+    // Two turn-ending answers, two fork controls. Pick the one on ROUND 1's
+    // answer by its text, not by DOM order: the transcript container renders
+    // newest-last visually but the DOM may be reversed, and forking round 2
+    // would keep the whole history (the wrong branch, and a vacuous test).
+    const forkButtons = page.getByRole('button', { name: 'Fork from here' });
+    await waitFor(async () => (await forkButtons.count()) >= 2, 'two fork buttons', 60_000);
+    const firstRoundFork = page
+      .locator('[data-message-style="assistant"]')
+      .filter({ hasText: firstAck })
+      .getByRole('button', { name: 'Fork from here' });
+    await firstRoundFork.first().click();
+    await wait(500);
+    evidence.forkRequestBody = forkRequestBody;
+    evidence.forkResponse = forkResponse;
+    await page.waitForFunction(
+      (sourceId: string) => (globalThis as any).location?.pathname?.startsWith('/session/')
+        && !(globalThis as any).location.pathname.includes(sourceId),
+      appSessionId,
+      { timeout: 60_000 },
+    );
+    const forkedAppSessionId = decodeURIComponent(page.url().split('/session/')[1] ?? '').split(/[?#]/)[0];
+    assert.ok(forkedAppSessionId && forkedAppSessionId !== appSessionId, 'the fork opened a new app session');
+    evidence.forkedAppSessionId = forkedAppSessionId;
+    evidence.forkRequestBody = forkRequestBody;
+    assert.ok(
+      typeof (forkRequestBody as Frame | null)?.upToAnchorId === 'string',
+      'the UI sent the assistant anchor with the fork',
+    );
+
+    // The branch replays round 1 only: its answer is there, round 2's is not.
+    await page.getByText(firstAck, { exact: true }).first().waitFor({ state: 'visible', timeout: 120_000 });
+    const branchTextAfterOpen = await page.locator('body').innerText();
+    assert.ok(!branchTextAfterOpen.includes(secondAck), 'the fork does not replay round 2’s answer');
+    assert.ok(!branchTextAfterOpen.includes(secondToken), 'the fork does not replay round 2’s prompt');
+    await screenshot(page, 'e2-forked-session-first-round-only');
+
+    // Continue in the fork: the only word it can know is round 1's.
+    const forkedComposer = page.locator('textarea[placeholder*="CodeBuddy"]').first();
+    await forkedComposer.waitFor({ state: 'visible', timeout: 60_000 });
+    await waitForTurnSettled(page);
+    await forkedComposer.click();
+    await forkedComposer.fill(`What was the first session phrase I gave you? Reply with only that phrase.`);
+    await forkedComposer.press('Enter');
+    await page.getByText(firstToken, { exact: true }).first().waitFor({ state: 'visible', timeout: 180_000 });
+    await waitForTurnSettled(page);
+    const branchTextAfterPrompt = await page.locator('body').innerText();
+    assert.ok(branchTextAfterPrompt.includes(firstToken), 'the follow-up answers with round 1’s word');
+    assert.ok(!branchTextAfterPrompt.includes(secondToken), 'the follow-up must not know round 2’s word');
+    assert.ok(!branchTextAfterPrompt.includes(secondAck), 'the follow-up must not see round 2’s answer');
+    await screenshot(page, 'e3-fork-followup-answers-first-round');
+
+    const forkedNative = await api(instance.baseUrl, `/api/providers/sessions/${forkedAppSessionId}/provider-id`, { token });
+    const forkedNativeId = String(forkedNative.body?.data?.sessionId ?? '');
+    assert.ok(forkedNativeId, 'the fork’s native id');
+    const forkedPath = resolveCodebuddyTranscriptPath(projectsRoot, projectPath, forkedNativeId);
+    await waitFor(() => fs.existsSync(forkedPath), 'the forked transcript', 30_000);
+    const forkedContent = fs.readFileSync(forkedPath, 'utf8');
+    evidence.forked = {
+      nativeId: forkedNativeId,
+      path: forkedPath,
+      sha256: sha256(forkedPath),
+      rows: forkedContent.split('\n').filter(Boolean).length,
+      cutAtFirstAnswer: forkedContent.includes(firstAck),
+      secondTurnAbsent: !forkedContent.includes(secondAck) && !forkedContent.includes(secondToken),
+    };
+    assert.equal(evidence.forked.secondTurnAbsent, true, 'the on-disk fork ends before round 2');
+
+    // The real ACP replay of the forked id: raw `session/update` frames.
+    const replay = await readAcpReplay({
+      binary: EXTERNAL.binary,
+      env: instance.environment,
+      cwd: projectPath,
+      sessionId: forkedNativeId,
+    });
+    const historyBracket = replay.filter(
+      (update) => (update._meta as Frame | undefined)?.['codebuddy.ai/historyReplay'] !== undefined,
+    );
+    const replayedTexts = replay
+      .filter((update) => update.sessionUpdate === 'agent_message_chunk' || update.sessionUpdate === 'user_message_chunk')
+      .map((update) => String((update.content as Frame)?.text ?? ''));
+    evidence.acpReplay = {
+      frameCount: replay.length,
+      historyBracket,
+      replayedTexts,
+      containsFirstAnswer: replayedTexts.some((text) => text.includes(firstAck)),
+      containsSecondAnswer: replayedTexts.some((text) => text.includes(secondAck) || text.includes(secondToken)),
+    };
+    assert.equal(evidence.acpReplay.containsFirstAnswer, true, 'ACP replays the kept answer');
+    assert.equal(evidence.acpReplay.containsSecondAnswer, false, 'ACP does not replay round 2');
+
+    // The source is byte-identical after the fork and the follow-up.
+    evidence.source.sha256After = sha256(sourcePath);
+    assert.equal(evidence.source.sha256After, sourceShaBefore, 'the source transcript is untouched');
+
+    // The raw argv the provider handed the wrapper: exactly the measured verb.
+    const blocks = fs.readFileSync(argvLog, 'utf8').split('---\n').map((block) => block.split('\n').filter(Boolean));
+    const forkArgv = blocks.find((args) => args.includes('--fork-session')) ?? null;
+    evidence.forkArgv = forkArgv;
+    evidence.forkArgvSourceArgs = forkArgv?.filter((arg) => arg === '--fork-session') ?? [];
+    assert.ok(forkArgv, 'the wrapper observed the fork invocation');
+    assert.deepEqual(
+      forkArgv,
+      ['-r', sourceNativeId, '--fork-session', '--session-id', forkedNativeId],
+      'the real argv is the measured no-p verb',
+    );
+    assert.ok(!forkArgv.includes('-p'), 'the fork argv carries no -p');
+
+    await instance.stop();
+    instance = null;
+    await wait(RESIDUE_WAIT_MS);
+    const postRunAcpPids = codebuddyAcpPids();
+    evidence.postRunAcpPids = postRunAcpPids;
+    evidence.survivorsAfterStop = postRunAcpPids.filter((pid) => !preRunAcpPids.includes(pid));
+    assert.deepEqual(evidence.survivorsAfterStop, [], 'no codebuddy --acp process survives the fork run');
+
+    evidence.finishedAt = new Date().toISOString();
+    evidence.ok = true;
+    fs.writeFileSync(FORK_EVIDENCE_PATH, JSON.stringify(evidence, null, 2));
+  } catch (error) {
+    evidence.ok = false;
+    evidence.error = error instanceof Error ? error.message : String(error);
+    fs.writeFileSync(FORK_EVIDENCE_PATH, JSON.stringify(evidence, null, 2));
+    throw error;
+  } finally {
+    try { if (browser) await browser.close(); } catch { /* already closed */ }
+    try { if (instance) await instance.stop(); } catch { /* already stopped */ }
+  }
+});
+

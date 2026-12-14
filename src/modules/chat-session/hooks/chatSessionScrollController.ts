@@ -15,7 +15,7 @@
  *   handleSessionScroll -> newer-page offer + proximity prefetch
  *   loadOlderPage -> dispatchOlderPage('control')
  */
-import { OLDER_MESSAGES_PAGE_SIZE, planOlderPagePrefetch } from '@/modules/chat-session/utils/session/sessionMessagePagination';
+import { OLDER_MESSAGES_PAGE_SIZE, planOlderPagePrefetch } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
 import { INITIAL_DRAWN_MESSAGES } from '@/modules/chat-session/hooks/chatSessionWindowController';
 import type { SessionStore } from '@/modules/chat-session/hooks/useSessionStore';
 import type { MutableRef, ReactFreeHooks } from '@/shared/hooks/hookRuntime';
@@ -39,6 +39,7 @@ export type ChatSessionScrollArgs = {
   sessionScrollHandlerRef: MutableRef<(
     container: HTMLDivElement,
     gestureRequestedOlderPage?: boolean,
+    programmatic?: boolean,
   ) => void | Promise<void>>;
   requestOlderPageRef: MutableRef<() => void | Promise<void>>;
   setHasMoreMessages: (value: boolean) => void;
@@ -129,6 +130,7 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
     container: HTMLDivElement,
     source: 'proximity' | 'intent' | 'control',
     gestureRequestedOlderPage = false,
+    programmatic = false,
   ): Promise<boolean> => {
     if (!isActive || isJumpActive()) return false;
     if (isLoadingMoreRef.current || isLoadingMoreMessages) return false;
@@ -149,6 +151,8 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
         topLoadLockRef.current = null;
         return false;
       }
+      // The app's own placement may release a held arrival, never start a read.
+      if (programmatic) return false;
       if (prefetchPlan === 'hold') return false;
       // The gesture that caused this report already asked for one page. As it
       // keeps moving the pane after that page lands, its reports would otherwise
@@ -179,15 +183,17 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
   const handleSessionScroll = hooks.useCallback(async (
     container: HTMLDivElement,
     gestureRequestedOlderPage = false,
+    programmatic = false,
   ) => {
     // Detached from the tail, reaching the window's own bottom offers the newer
     // page — the mirror of the older-page prefetch below. The id-anchored read
     // extends the window flush, and when it reaches the newest row the slot
     // re-attaches, folding the rows that arrived behind the reader back in.
+    // The app's own placement never starts a read in either direction.
     const heldSlot = activeSessionIdRef.current
       ? sessionStore.getSessionSlot(activeSessionIdRef.current)
       : undefined;
-    if (heldSlot && heldSlot.attached === false) {
+    if (!programmatic && heldSlot && heldSlot.attached === false) {
       const gapToWindowBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
       if (gapToWindowBottom < 200) {
         await loadNewerMessages();
@@ -195,7 +201,7 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
     }
 
     if (!allMessagesLoadedRef.current) {
-      await dispatchOlderPage(container, 'proximity', gestureRequestedOlderPage);
+      await dispatchOlderPage(container, 'proximity', gestureRequestedOlderPage, programmatic);
     }
   }, [loadNewerMessages, dispatchOlderPage, sessionStore]);
 

@@ -30,6 +30,7 @@ import {
 } from '@/modules/websocket/services/dispatch/chat-control.contract.js';
 import { dispatchRun } from '@/modules/websocket/services/dispatch/chat-run-dispatch.service.js';
 import { chatRunRegistry } from '@/modules/websocket/services/dispatch/chat-run-registry.service.js';
+import { onSocketTeardown } from '@/modules/websocket/services/socket-teardown.service.js';
 import {
   uiClientRegistry,
   type UiClientRegistry,
@@ -462,8 +463,8 @@ function resolveEditPreparation(
     resolveEditAnchor: (sessionId, anchorId) => sessionsService.resolveEditAnchor(sessionId, anchorId),
     providerRewindsForEdit: (sessionId) => sessionsService.providerRewindsForEdit(sessionId),
     isResidentSession: (sessionId) => sessionsDb.getSessionLifecycleMode(sessionId) === 'resident',
-    rewindSessionForEdit: (sessionId, keepThroughId) =>
-      sessionsService.rewindSessionForEdit(sessionId, keepThroughId),
+    rewindSessionForEdit: (sessionId, keepThroughId, replacementText) =>
+      sessionsService.rewindSessionForEdit(sessionId, keepThroughId, replacementText),
     closeHostForEditAndWait,
   });
 }
@@ -632,11 +633,10 @@ async function handleChatEditSend(
     sendProtocolError(ws, 'ANCHOR_REQUIRED', 'chat.edit-send requires the anchorId of the message being replaced.', sessionId);
     return;
   }
-
-  // Read-only: the anchor lookup, the provider's recovery shape and the
-  // session's lifecycle mode decide the whole plan before anything is touched.
+  // Read-only: the lookup and recovery shape decide the plan before any touch.
   const preparation = dependencies.editPreparation;
-  const outcome = await preparation.prepare({ sessionId, provider, anchorId });
+  const replacementText = typeof data.content === 'string' ? data.content : '';
+  const outcome = await preparation.prepare({ sessionId, provider, anchorId, replacementText });
   if (outcome.kind === 'unsupported-provider') {
     sendProtocolError(
       ws,
@@ -1000,7 +1000,7 @@ const activityFeedsBySocket = new WeakMap<WebSocket, Map<string, () => void>>();
  * `activity.snapshot` this hands a joiner is a frame that contract does not
  * carry (see the comment in `handleChatSubscribe`).
  */
-function attachActivityFeed(ws: WebSocket, sessionId: string): void {
+export function attachActivityFeed(ws: WebSocket, sessionId: string): void {
   const bySession = activityFeedsBySocket.get(ws) ?? new Map<string, () => void>();
   activityFeedsBySocket.set(ws, bySession);
   if (bySession.has(sessionId)) {
@@ -1027,12 +1027,11 @@ function attachActivityFeed(ws: WebSocket, sessionId: string): void {
     if (bySession.size === 0) {
       activityFeedsBySocket.delete(ws);
     }
-    ws.off('close', stopFeed);
-    ws.off('error', stopFeed);
+    // Drop only this session's feed from the socket's shared close/error pair.
+    detachTeardown();
   };
 
-  ws.on('close', stopFeed);
-  ws.on('error', stopFeed);
+  const detachTeardown = onSocketTeardown(ws, stopFeed);
   bySession.set(sessionId, stopFeed);
 }
 

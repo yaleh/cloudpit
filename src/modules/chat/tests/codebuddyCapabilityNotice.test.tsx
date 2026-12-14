@@ -1,14 +1,14 @@
 /**
  * A capability the provider does not support is STATED, not only hidden.
  *
- * The capability matrix (`provider-capabilities.service.ts`) answers
- * `supportsSessionForking:false` for codebuddy, so the session menu has no fork
- * item. Before this criterion the item simply vanished, which reads as a bug to
- * someone hunting for it. Now the same menu carries the reason from the
- * provider descriptor, and the reason is not a second way to fork: it renders
- * no button. A provider whose matrix value is `true` (claude) keeps the working
- * fork item and shows no note, so the two arms prove the note is tied to the
- * capability rather than to the menu.
+ * Forking is now a measured capability for codebuddy (`supportsSessionForking`
+ * is true — the per-run no-p CLI branch), so the fork menu draws the working
+ * item and no reason note. The note component is still pinned against a claim
+ * the matrix really answers false (`supportsCustomModels`), so the
+ * demonstration cannot pass by the note never rendering for any capability.
+ * A provider the hook reports forkable (claude) keeps the working fork item and
+ * shows no note, so the two arms prove the note is tied to the capability
+ * rather than to the menu.
  *
  * The menu under test is the shipped `SessionOptions`, reached through the
  * sidebar's barrel exactly as another module reaches it.
@@ -96,15 +96,18 @@ beforeEach(() => {
   state.forkable = [];
 });
 
-test('a non-forkable provider states why, and offers no fork action', async () => {
+test('codebuddy no longer carries a fork reason now that the capability is measured', async () => {
+  // The hook is the menu's only input; a non-forkable reading still hides the
+  // action. What must be gone is the explanation: forking is now supported, so
+  // the descriptor states no reason and the menu must not invent one.
   renderSessionMenu('codebuddy');
 
-  const note = await screen.findByTestId('unsupported-capability-note');
-  assert.match(note.textContent ?? '', /session\/fork/, 'the note must name the unsupported verb');
-  assert.match(note.textContent ?? '', /-32601/, 'the note must carry the measured reason');
-  assert.equal(note.querySelector('button'), null, 'the explanation must not be a second fork trigger');
-
-  assert.equal(screen.queryByText('Fork session'), null, 'no fork action may be offered');
+  assert.equal(
+    screen.queryByTestId('unsupported-capability-note'),
+    null,
+    'a supported fork capability must not carry the unsupported note',
+  );
+  assert.equal(screen.queryByText('Fork session'), null, 'the mocked matrix still reports it non-forkable');
   assert.equal(state.forkCalls, 0);
 });
 
@@ -124,10 +127,10 @@ test('a forkable provider keeps its fork action and shows no note', async () => 
 
 test('the note component itself is provider-data driven and silent for a supported provider', () => {
   const { container, rerender } = render(
-    <UnsupportedCapabilityNote provider="codebuddy" capability="supportsSessionForking" />,
+    <UnsupportedCapabilityNote provider="codebuddy" capability="supportsCustomModels" />,
   );
-  assert.match(container.textContent ?? '', /-32601/);
+  assert.match(container.textContent ?? '', /set_model|registers a custom model/);
 
-  rerender(<UnsupportedCapabilityNote provider="claude" capability="supportsSessionForking" />);
+  rerender(<UnsupportedCapabilityNote provider="claude" capability="supportsCustomModels" />);
   assert.equal(container.querySelector('[data-testid="unsupported-capability-note"]'), null);
 });

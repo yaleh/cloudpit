@@ -288,9 +288,13 @@ export class DshHostDriver
     return applyDshReconfigurePatch(this.conversationDeps(), entry.process, session, patch);
   }
 
-  /** Detaches one conversation without stopping the process. */
-  protected async detachSession(
-    _host: ProcessHost,
+  /**
+   * Ends one conversation: settles its in-flight turn as an error, releases
+   * pending permissions, closes the provider-side session and drops every map
+   * entry that referenced it. Both detach and host-close go through here so the
+   * teardown order stays identical.
+   */
+  protected async settleAndCloseSession(
     session: DshResidentSession,
     message: string,
   ): Promise<void> {
@@ -311,25 +315,22 @@ export class DshHostDriver
     this.lateTurns.clear(session.appSessionId);
   }
 
+  /** Detaches one conversation without stopping the process. */
+  protected async detachSession(
+    _host: ProcessHost,
+    session: DshResidentSession,
+    message: string,
+  ): Promise<void> {
+    await this.settleAndCloseSession(session, message);
+  }
+
   /** Closes one conversation of a host that is going away. */
   protected async closeOneSession(
     _host: ProcessHost,
     session: DshResidentSession,
     message: string,
   ): Promise<void> {
-    const entry = this.hosts.get(session.hostId);
-    this.state.settleTurn(session.appSessionId, {
-      stopReason: null,
-      error: { message },
-    });
-    await this.permissions.settleSession(session.appSessionId);
-    if (entry && session.providerSessionId) {
-      await closeDshProviderSession(entry.process, session.providerSessionId, this.closeRequestMs);
-      this.createdSessionIds.delete(session.providerSessionId);
-    }
-    this.state.remove(session.appSessionId);
-    this.hostIdByAppSession.delete(session.appSessionId);
-    this.lateTurns.clear(session.appSessionId);
+    await this.settleAndCloseSession(session, message);
   }
 
   protected hasHostResources(hostId: string): boolean {

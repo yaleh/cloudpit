@@ -1,4 +1,6 @@
-import { sessionBindingService, sessionProfileBindingDb, sessionsDb } from '@/modules/database/index.js';
+import { execFileSync } from 'node:child_process';
+
+import { sessionBindingService, sessionsDb } from '@/modules/database/index.js';
 import {
   type AgyRowContext,
   normalizeAgyTranscriptRow,
@@ -14,9 +16,10 @@ import {
   readAgyTranscriptMessage,
 } from '@/modules/providers/list/agy/sessions/agy-transcript-format.js';
 import {
-  agyEditForkService,
-  type AgyEditForkService,
-} from '@/modules/providers/list/agy/host/agy-edit-fork.service.js';
+  SUPPORTED_AGY_VERSION,
+  agySessionHistoryEditService,
+  type AgyHistoryEditService,
+} from '@/modules/providers/list/agy/sessions/agy-session-history-edit.service.js';
 import type { IProviderSessions } from '@/shared/interfaces.js';
 import { prepareTranscriptMessages } from '@/shared/message-unification.js';
 import type {
@@ -30,8 +33,6 @@ import { AppError, readObjectRecord, sliceTailPage } from '@/shared/utils.js';
 
 /** The provider id shape a persisted agy prompt row carries. */
 const AGY_USER_ANCHOR = /^agy-user-(\d+)$/;
-/** The provider fork point shape `session/fork` consumes. */
-const AGY_PROVIDER_STEP = /^step-(\d+)$/;
 
 /** Reads the step index out of `agy-user-<n>`. */
 function anchorStepIndex(anchorId: string): number | null {
@@ -43,9 +44,17 @@ function anchorStepIndex(anchorId: string): number | null {
   return Number.isSafeInteger(step) && step >= 0 ? step : null;
 }
 
-/** Injected collaborators; production uses the process-wide edit-fork service. */
+/** The installed agy version; the storage layout is measured for one build. */
+function installedAgyVersion(): string {
+  return execFileSync('agy', ['--version'], { encoding: 'utf8' }).trim().split(/\s+/)[0];
+}
+
+/** Injected collaborators; production uses the process-wide history writer. */
 export type AgySessionsProviderDeps = {
-  editFork?: AgyEditForkService;
+  /** The sole agy private-store writer (T1); every edit lands through it. */
+  historyEdit?: AgyHistoryEditService;
+  /** Installed version probe; the measured storage layout is gated on it. */
+  agyVersion?: () => string;
 };
 
 /**
@@ -61,11 +70,15 @@ export class AgySessionsProvider implements IProviderSessions {
   /** agy's history reader parses the session row's `transcript_full.jsonl`. */
   readonly transcriptFileBacked = true;
 
-  /** The short-lived `session/fork` behind a mid-conversation edit. */
-  private readonly editFork: AgyEditForkService;
+  /** The separately named write owner for an in-place history edit. */
+  private readonly historyEdit: AgyHistoryEditService;
+
+  /** The installed-build probe; a storage layout is only safe for 1.5.30. */
+  private readonly agyVersion: () => string;
 
   constructor(deps: AgySessionsProviderDeps = {}) {
-    this.editFork = deps.editFork ?? agyEditForkService;
+    this.historyEdit = deps.historyEdit ?? agySessionHistoryEditService;
+    this.agyVersion = deps.agyVersion ?? installedAgyVersion;
   }
 
   normalizeMessage(rawMessage: unknown, sessionId: string | null): NormalizedMessage[] {
@@ -86,30 +99,26 @@ export class AgySessionsProvider implements IProviderSessions {
   }
 
   /**
-   * Resolves an agy prompt row to the fork point that replaces it.
+   * Resolves an agy prompt row to the edit anchor the gateway can replace.
    *
    * Every typed prompt is addressable: its row id is `agy-user-<stepIndex>` and
-   * survives a reload, which is exactly what an edit anchor needs. Replacing
-   * the n-th prompt (n > 1) means branching the conversation at the PREVIOUS
-   * turn's user step (`step-<prevStep>`): agy's `session/fork` is a
-   * turn-boundary branch that keeps the whole turn containing the fork point,
-   * so cutting at the previous user step keeps turns 1..n-1 and drops turn n and
-   * everything after it (measured 1.5.30, `docs/proposals/agy-provider-integration.md`
-   * §10.2/§10.3).
+   * survives a reload. The node you see here is the persisted transcript, and
+   * the anchor must resolve to EXACTLY ONE typed `USER_INPUT` row — a malformed
+   * id, an inbound `SYSTEM_MESSAGE` (the other row that draws a user bubble), a
+   * duplicated step, or an id no longer in the transcript is answered
+   * `found:false` and never mutates anything.
    *
-   * The FIRST prompt has nothing to keep, so it answers `resumeThroughId:null`
-   * and takes the detach/`session/new` path (forking at `step-0` would keep turn
-   * 1, not empty the conversation — §10.4).
+   * The FIRST typed prompt keeps the Phase 1 restart path (`resumeThroughId:
+   * null`): nothing precedes it, so the replacement starts the conversation
+   * over with a fresh provider conversation. A later prompt answers the anchor
+   * id itself, which `rewindSession` hands to the storage transaction.
    *
-   * VERSION GATE. A non-first anchor is only answerable when the installed build
-   * advertises `sessionCapabilities.fork`. When it does not, the facet answers
-   * the whole request `null`, which the gateway reports as
-   * `EDIT_NOT_SUPPORTED` rather than starting a run it cannot complete (§10.7).
-   *
-   * A session that was already forked has a ONE-LEVEL projection: its prefix
-   * lives in the parent transcript, and a second fork would have to compose two
-   * parents to render. This build answers such a prompt `null` (unsupported)
-   * instead of writing a projection that would silently lose the older prefix.
+   * VERSION GATE. The in-place transaction is measured against agy 1.5.30's
+   * private layout only. A different installed build, or a session whose history
+   * already lives in a forked parent projection (a two-file rewrite this build
+   * does not claim), answers a LATER anchor `null` — the gateway reports
+   * `EDIT_NOT_SUPPORTED` and starts no run. The first-prompt restart path touches
+   * no private storage and is not gated on the layout.
    */
   async resolveEditAnchor(
     sessionId: string,
@@ -120,130 +129,123 @@ export class AgySessionsProvider implements IProviderSessions {
     if (!jsonlPath || !session?.provider_session_id) {
       return { found: false, resumeThroughId: null };
     }
+    const step = anchorStepIndex(anchorId);
+    if (step === null) {
+      return { found: false, resumeThroughId: null };
+    }
 
+    // Read the live projection: a forked session's prefix lives in the parent,
+    // and the first-prompt restart path below is valid for it too.
     const { messages } = await readAgySessionTranscript(sessionId, jsonlPath, {
       prefixSource: readAgyTranscriptPrefixSource(sessionId),
     });
     // The anchor `fetchHistory` stamps names a typed prompt. An inbound
     // SYSTEM_MESSAGE draws a user row too, so `origin` is what separates a
     // prompt this session's person typed from a message delivered into it.
-    const prompts = messages.filter(
+    const typed = messages.filter(
       (message) =>
         message.kind === 'text'
         && message.role === 'user'
         && message.origin === undefined,
     );
-    const anchorIndex = prompts.findIndex((message) => message.id === anchorId);
-    if (anchorIndex < 0) {
+    const matches = typed.filter((message) => message.id === anchorId);
+    if (matches.length !== 1) {
       return { found: false, resumeThroughId: null };
     }
-
-    if (anchorIndex === 0) {
-      // Nothing is kept: the replacement starts the conversation over.
+    if (typed[0].id === anchorId) {
+      // Nothing is kept and no private storage is touched: the replacement
+      // starts the conversation over. This path is not storage-gated.
       return { found: true, resumeThroughId: null };
     }
 
-    // One-level projection: a second fork needs a composition this build does
-    // not claim, and writing one row would drop the prefix it inherits.
+    // A previously forked session keeps its prefix in the parent transcript.
+    // An in-place edit would have to rewrite two files; this build refuses.
     if (readAgyTranscriptPrefixSource(sessionId)) {
       return null;
     }
 
-    let advertised = false;
+    let installed: string;
     try {
-      advertised = await this.editFork.advertisesFork();
+      installed = this.agyVersion();
     } catch {
-      // A build we cannot even probe cannot be trusted to fork; fail closed as
-      // "unsupported" rather than starting a run that will fail after truncation.
-      advertised = false;
-    }
-    if (!advertised) {
+      // A build we cannot even probe cannot be trusted with a private-store
+      // rewrite; fail closed as unsupported rather than starting a run.
       return null;
     }
-
-    const previousStep = anchorStepIndex(prompts[anchorIndex - 1].id);
-    if (previousStep === null) {
-      return { found: false, resumeThroughId: null };
+    if (installed !== SUPPORTED_AGY_VERSION) {
+      return null;
     }
-    return { found: true, resumeThroughId: `step-${previousStep}` };
+    return { found: true, resumeThroughId: anchorId };
   }
 
   /**
-   * Moves the session onto the branch the edit forks at.
+   * Rewrites agy's private storage so the anchored turn carries the
+   * replacement and everything after it is gone, then leaves the session
+   * bound to the SAME conversation.
    *
    * `keepThroughId === null` is the first-prompt path: nothing survives, so the
    * old conversation is retired and the binding cleared in one transaction and
-   * the next run opens `session/new` (Phase 1).
+   * the next run opens `session/new` (Phase 1, preserved).
    *
-   * Otherwise `keepThroughId` is a provider step id (`step-N`, the previous
-   * turn's user step). A short-lived ACP process forks the conversation there;
-   * ONLY after the fork returns a new provider session id does this method call
-   * `replaceBinding`, which retires the old id and writes the fork source in one
-   * transaction. A fork failure (`-32602`, unknown step, profile/auth failure,
-   * timeout) therefore throws before anything is written, and the old binding
-   * stays exactly as it was.
+   * Otherwise `keepThroughId` is the anchor row id (`agy-user-<step>`). The
+   * transaction is the sole writer from T1: it gates the build/layout, snapshots
+   * every affected file plus a journal, replaces the anchored user step and
+   * truncates the suffix from SQLite, both canonical logs, both byte-chunk
+   * streams and the summary/FTS index, and verifies the exact replacement and
+   * old-text exclusion before committing. A failure restores the journal so the
+   * old state is recoverable; nothing here forks, and nothing falls back to a
+   * plain `chat.send`.
    */
-  async rewindSession(sessionId: string, keepThroughId: string | null): Promise<void> {
+  async rewindSession(
+    sessionId: string,
+    keepThroughId: string | null,
+    replacementText?: string,
+  ): Promise<void> {
+    if (keepThroughId === null) {
+      sessionBindingService.detachForEdit(sessionId);
+      return;
+    }
+
+    const step = anchorStepIndex(keepThroughId);
+    if (step === null) {
+      throw new AppError(
+        `agy can only edit at a typed prompt anchor (agy-user-<step>); "${keepThroughId}" is not one.`,
+        { code: 'EDIT_NOT_SUPPORTED', statusCode: 409 },
+      );
+    }
+    if (typeof replacementText !== 'string' || !replacementText.trim()) {
+      throw new AppError('The replacement message is empty.', {
+        code: 'EDIT_TEXT_REQUIRED',
+        statusCode: 400,
+      });
+    }
+
     const session = sessionsDb.getSessionById(sessionId);
-    if (!session?.provider_session_id) {
+    const conversationId = session?.provider_session_id;
+    if (!conversationId) {
       throw new AppError('This session has not produced a transcript yet.', {
         code: 'EDIT_SOURCE_NOT_READY',
         statusCode: 409,
       });
     }
 
-    if (keepThroughId === null) {
-      sessionBindingService.detachForEdit(sessionId);
-      return;
-    }
-
-    if (!AGY_PROVIDER_STEP.test(keepThroughId)) {
-      throw new AppError(
-        `agy can only fork at a provider step id (step-<n>); "${keepThroughId}" is not one.`,
-        { code: 'EDIT_NOT_SUPPORTED', statusCode: 409 },
-      );
-    }
-
-    if (readAgyTranscriptPrefixSource(sessionId)) {
-      throw new AppError(
-        'This conversation was already forked once; a second fork would need a multi-level transcript projection this build does not implement.',
-        { code: 'EDIT_NOT_SUPPORTED', statusCode: 409 },
-      );
-    }
-
-    const parentJsonlPath = session.jsonl_path;
-    if (!parentJsonlPath) {
-      throw new AppError('This session has no transcript to fork.', {
-        code: 'EDIT_SOURCE_NOT_READY',
-        statusCode: 409,
+    try {
+      this.historyEdit.applyEdit({
+        conversationId,
+        anchorStepIndex: step,
+        replacementText,
       });
+    } catch (error) {
+      // A failed transaction that had already begun leaves its journal behind.
+      // Recover to exactly the pre-edit storage so the old conversation stays
+      // live; a preflight refusal has no journal and recover() reports that.
+      try {
+        this.historyEdit.recover(conversationId);
+      } catch {
+        /* the transaction either wrote nothing or its journal already decided. */
+      }
+      throw error;
     }
-
-    const oldProviderSessionId = session.provider_session_id;
-    const profile = sessionProfileBindingDb.read(sessionId);
-    const fork = await this.editFork.fork({
-      providerSessionId: oldProviderSessionId,
-      projectPath: session.project_path ?? '',
-      forkMessageId: keepThroughId,
-      model: session.model,
-      effort: session.effort,
-      serviceProfileId: profile?.service_profile_id ?? null,
-    });
-
-    // Explicit replacement, not a run observation: retire the pre-edit
-    // conversation, move the id and path, and record the projection source in
-    // one commit.
-    sessionBindingService.replaceBinding({
-      sessionId,
-      providerSessionId: fork.providerSessionId,
-      jsonlPath: fork.transcriptPath,
-      forkSource: {
-        sessionId,
-        parentProviderSessionId: oldProviderSessionId,
-        parentJsonlPath,
-        forkMessageId: keepThroughId,
-      },
-    });
   }
 
   async fetchHistory(

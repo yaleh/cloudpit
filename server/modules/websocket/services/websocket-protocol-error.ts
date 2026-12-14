@@ -30,6 +30,10 @@ export function sendProtocolError(
   error: string,
   sessionId?: string
 ): void {
+  // A refusal is otherwise invisible in the server log: when a client reports a
+  // failed send, this line is what separates "the server refused it" (e.g.
+  // RUN_IN_PROGRESS) from "the frame never reached the server".
+  console.warn('[WS] protocol error', { code, sessionId: sessionId ?? null, error });
   sendJson(ws, {
     kind: 'protocol_error',
     code,

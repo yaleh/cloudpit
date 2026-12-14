@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import React, { useRef } from 'react';
-import { act, render } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 
-import { useLazyRowObserver } from '@/modules/chat-transcript';
-import LazyMessageRow from '@/modules/chat/transcript/LazyMessageRow';
+import { nextPxPerMessage, useLazyRowObserver } from '@/modules/chat-transcript';
+import LazyMessageRow, {
+  ROW_LAYOUT_STATE_ATTRIBUTE,
+  rowMeasurementIsTrusted,
+} from '@/modules/chat/transcript/LazyMessageRow';
 
 /**
  * Drivable IntersectionObserver stand-in: jsdom has none, so these tests
@@ -145,7 +148,7 @@ describe('LazyMessageRow', () => {
     expect(wrapper.style.height).toBe('100px');
   });
 
-  it('unmounts to a placeholder of the measured height and remounts when near again', () => {
+  it('unmounts to a placeholder of the measured height and remounts when near again', async () => {
     vi.stubGlobal('IntersectionObserver', StubIntersectionObserver);
 
     const { queryByTestId } = render(<Harness initiallyNearViewport />);
@@ -153,15 +156,99 @@ describe('LazyMessageRow', () => {
 
     const observer = StubIntersectionObserver.instances[0];
     const wrapper = observer.observed[0] as HTMLElement;
+    const content = queryByTestId('row-content') as HTMLElement;
+    Object.defineProperty(content, 'offsetHeight', { value: 123, configurable: true });
     Object.defineProperty(wrapper, 'offsetHeight', { value: 123, configurable: true });
+    await waitFor(() => {
+      expect(wrapper.getAttribute('data-row-layout-state')).toBe('mounted-confirmed-layout');
+    });
 
     fireIntersection(observer, wrapper, false);
     expect(queryByTestId('row-content')).toBeNull();
     expect(wrapper.style.height).toBe('123px');
 
+    // Re-entering mounts the content, but the wrapper keeps the last trusted
+    // height until the mounted subtree's own layout is confirmed — a fresh
+    // `content-visibility: auto` box is not a measurement.
     fireIntersection(observer, wrapper, true);
     expect(queryByTestId('row-content')).not.toBeNull();
+    // Re-entry creates a fresh content node; give it the real height the layout
+    // would report once the mounted subtree is laid out.
+    Object.defineProperty(queryByTestId('row-content') as HTMLElement, 'offsetHeight', {
+      value: 123,
+      configurable: true,
+    });
+    expect(wrapper.style.height).toBe('123px');
+    expect(wrapper.getAttribute('data-row-layout-state')).toBe('mounted-pending-layout');
+    expect(wrapper.hasAttribute('data-row-measured')).toBe(false);
+
+    await waitFor(() => {
+      expect(wrapper.getAttribute('data-row-layout-state')).toBe('mounted-confirmed-layout');
+    });
     expect(wrapper.style.height).toBe('');
+  });
+
+  it('never publishes a skipped intrinsic height as a measurement or feeds it to the estimator', async () => {
+    vi.stubGlobal('IntersectionObserver', StubIntersectionObserver);
+
+    const { queryByTestId } = render(<Harness initiallyNearViewport />);
+    const observer = StubIntersectionObserver.instances[0];
+    const wrapper = observer.observed[0] as HTMLElement;
+    const content = queryByTestId('row-content') as HTMLElement;
+
+    // Establish the row's real height while its layout is confirmed.
+    Object.defineProperty(content, 'offsetHeight', { value: 500, configurable: true });
+    Object.defineProperty(wrapper, 'offsetHeight', { value: 500, configurable: true });
+    await waitFor(() => {
+      expect(wrapper.getAttribute('data-row-layout-state')).toBe('mounted-confirmed-layout');
+    });
+    expect(wrapper.getAttribute('data-row-measured')).toBe('true');
+
+    // Leaving records that real height and the placeholder is a measurement.
+    fireIntersection(observer, wrapper, false);
+    expect(wrapper.getAttribute('data-row-layout-state')).toBe('measured-placeholder');
+    expect(wrapper.style.height).toBe('500px');
+    expect(rowMeasurementIsTrusted(wrapper)).toBe(true);
+    const trustedPlaceholder = { messages: 1, measured: rowMeasurementIsTrusted(wrapper), height: 500 };
+    expect(nextPxPerMessage(258, [trustedPlaceholder])).toBeCloseTo(258 + 0.25 * (500 - 258), 6);
+
+    // Re-entering with the subtree still at the stylesheet's 240px intrinsic fallback.
+    fireIntersection(observer, wrapper, true);
+    const remounted = queryByTestId('row-content') as HTMLElement;
+    expect(remounted).not.toBeNull();
+    Object.defineProperty(remounted, 'offsetHeight', { value: 240, configurable: true });
+    expect(wrapper.getAttribute('data-row-layout-state')).toBe('mounted-pending-layout');
+    expect(wrapper.hasAttribute('data-row-measured')).toBe(false);
+    expect(wrapper.style.height).toBe('500px');
+
+    // The skipped box is not a measured sample: the running average must not move toward it.
+    const skippedReading = { messages: 1, measured: rowMeasurementIsTrusted(wrapper), height: 240 };
+    expect(skippedReading.measured).toBe(false);
+    expect(nextPxPerMessage(258, [skippedReading])).toBe(258);
+
+    // Only the real layout's confirmation replaces the cached height.
+    Object.defineProperty(remounted, 'offsetHeight', { value: 500, configurable: true });
+    await waitFor(() => {
+      expect(wrapper.getAttribute('data-row-layout-state')).toBe('mounted-confirmed-layout');
+    });
+    expect(rowMeasurementIsTrusted(wrapper)).toBe(true);
+    expect(wrapper.style.height).toBe('');
+  });
+
+  it('distinguishes an estimate placeholder from a measured placeholder for the height model', () => {
+    vi.stubGlobal('IntersectionObserver', StubIntersectionObserver);
+
+    const { container } = render(
+      <Harness initiallyNearViewport={false} estimatedHeightPerMessage={250} messageCount={1} />,
+    );
+    const wrapper = container.querySelector('[data-message-timestamp]') as HTMLElement;
+    Object.defineProperty(wrapper, 'offsetHeight', { value: 250, configurable: true });
+
+    expect(wrapper.getAttribute(ROW_LAYOUT_STATE_ATTRIBUTE)).toBe('unmeasured-estimate');
+    expect(rowMeasurementIsTrusted(wrapper)).toBe(false);
+    // An estimate placeholder is not a measured sample; the model keeps its previous value.
+    const estimate = { messages: 1, measured: rowMeasurementIsTrusted(wrapper), height: wrapper.offsetHeight };
+    expect(nextPxPerMessage(258, [estimate])).toBe(258);
   });
 
   it('ignores the zero-rect non-intersections a hidden tab reports', () => {

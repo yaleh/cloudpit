@@ -12,7 +12,7 @@
  *   jumpToLoadedMessage -> viewport claim (no store read)
  *   search-target effect -> jumpToMessage for the resolved hit
  */
-import { anchorIdOf, resolveSearchTargetAnchorId } from '@/modules/chat-session/hooks/transcriptSearchAnchor';
+import { anchorIdOf, resolveSearchTargetAnchorId } from '@/modules/chat-session/scroll/transcriptSearchAnchor';
 import { collapseMonitorEventRows, normalizedToChatMessages } from '@/modules/chat-session/hooks/useChatMessages';
 import type { SearchTarget } from '@/modules/chat-transcript';
 import type { SessionStore } from '@/modules/chat-session/hooks/useSessionStore';

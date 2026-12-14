@@ -12,6 +12,7 @@ import { CodebuddyMcpProvider } from '@/modules/providers/list/codebuddy/codebud
 import { CodebuddyProviderModels } from '@/modules/providers/list/codebuddy/codebuddy-models.provider.js';
 import { CodebuddySkillsProvider } from '@/modules/providers/list/codebuddy/codebuddy-skills.provider.js';
 import { CodebuddyTokenUsageProvider } from '@/modules/providers/list/codebuddy/codebuddy-token-usage.provider.js';
+import { CodebuddyForkProvider } from '@/modules/providers/list/codebuddy/sessions/codebuddy-fork.provider.js';
 import {
   CodebuddySessionSynchronizer,
   CodebuddySessionsProvider,
@@ -27,6 +28,7 @@ import { readConnectedClientCount } from '@/shared/ports/connected-clients.port.
 import type {
   IProviderAuth,
   IProviderCommands,
+  IProviderFork,
   IProviderHostDriver,
   IProviderMcp,
   IProviderRuntime,
@@ -142,8 +144,9 @@ export type CodebuddyProviderDependencies = {
  * MCP, skills, transcript history, projects-directory synchronizer). M2 mounts
  * the resident ACP host driver: one `codebuddy --acp` process per app session,
  * with the conversation held across turns; M4 flips the capability row's
- * lifecycle to `resident` to match it. `fork` and `rename` stay absent
- * (`session/fork` answers `-32601`, and there is no title write-back reading).
+ * lifecycle to `resident` to match it. `rename` stays absent (there is no title
+ * write-back reading); `fork` is the measured per-run CLI branch
+ * (`codebuddy-fork.provider.ts`), not the resident ACP `session/fork` verb.
  *
  * The capability row declares `resident` as the only mode (proposal §6): the
  * per-run runtime facet below refuses, so declaring it would route a turn to a
@@ -159,6 +162,8 @@ export class CodebuddyProvider extends AbstractProvider {
   readonly sessions: IProviderSessions = new CodebuddySessionsProvider();
   readonly sessionSynchronizer: IProviderSessionSynchronizer = new CodebuddySessionSynchronizer();
   readonly shell: IProviderShell = new CodebuddyShellProvider();
+  /** The measured per-run CLI branch, not ACP `session/fork` (-32601). */
+  readonly fork: IProviderFork = new CodebuddyForkProvider();
   readonly tokenUsage: IProviderTokenUsage = createCodebuddyTokenUsage(this.models);
 
   /**

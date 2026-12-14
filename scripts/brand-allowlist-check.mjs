@@ -166,7 +166,7 @@ export const SCANNED_SURFACES = [
   { glob: 'public/manifest.json', kind: 'json-values' },
   { glob: 'src/modules/i18n/locales/**/*.json', kind: 'locale-values' },
   { glob: 'src/shared/utils.ts', kind: 'code' },
-  { glob: 'src/modules/chat-session/utils/session/pageTitleNotification.ts', kind: 'code' },
+  { glob: 'src/modules/chat-session/utils/session/delivery/pageTitleNotification.ts', kind: 'code' },
   { glob: 'src/modules/auth/AuthLoadingScreen.tsx', kind: 'code' },
   { glob: 'src/modules/auth/AuthScreenLayout.tsx', kind: 'code' },
   { glob: 'src/modules/oauth-consent/OAuthConsentRoute.tsx', kind: 'code' },

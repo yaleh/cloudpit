@@ -4,7 +4,7 @@ import type { LLMProvider } from '@/shared/types';
 import {
   createRuntimeCatalogRefreshController,
   type RuntimeCatalogRefreshReason,
-} from '@/modules/chat-session/utils/session/runtimeCatalogRefreshController';
+} from '@/modules/chat-session/utils/session/freshness/runtimeCatalogRefreshController';
 
 export type RuntimeCatalogRefreshBinding = {
   /** Bounded re-read for the given event reason. */
