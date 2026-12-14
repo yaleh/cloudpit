@@ -1979,6 +1979,105 @@ const seedTranscriptJumpTallTranscript = () => {
   );
 };
 
+/** Workspace e2e/transcript-follow.spec.ts's short-window fill case opens; its own directory. */
+const SHORT_WINDOW_WORKSPACE = path.join(dataDir, 'short-window-workspace');
+/** Session id the short-window fill criterion addresses, and the display name it looks its row up by. */
+const SHORT_WINDOW_SESSION_ID = 'e2e-short-window';
+const SHORT_WINDOW_SESSION_NAME = 'short-window';
+/** Work rows in the middle turn's one collapsed segment — the window the fill has to reach past. */
+const SHORT_WINDOW_SEGMENT_ROWS = 30;
+/**
+ * Plain text turns after the segment, so the newer-content read has readable
+ * rows to reach. Enough that one bounded `loadAfter` page overflows the pane.
+ */
+const SHORT_WINDOW_TAIL_TURNS = 18;
+
+/**
+ * Seeds the short jump window e2e/transcript-follow.spec.ts's fill case measures.
+ *
+ * A jump reads one `around` window (40 rows each side). With a long work run
+ * beside the target, those 40 rows collapse into one `WorkSegment`, so the drawn
+ * window is a handful of rows — shorter than the pane. The fixture is built so
+ * that at least one target (Turn 2, right after the big run) has such a short
+ * window AND newer content behind it: the fill must read newer pages without a
+ * scrollbar until the pane overflows or the real tail is attached. The tail
+ * turns are one-line text rows on purpose, so a single page's worth is taller
+ * than the pane and a bounded fill can stop.
+ *
+ * Seeded here rather than from the spec for the same reason as every fixture
+ * above: the backend scans ~/.claude/projects at boot and only then starts its
+ * watcher with `ignoreInitial`.
+ */
+const seedShortWindowTranscript = () => {
+  fs.mkdirSync(SHORT_WINDOW_WORKSPACE, { recursive: true });
+  const transcriptDir = path.join(dataDir, '.claude', 'projects', 'short-window-workspace');
+  fs.mkdirSync(transcriptDir, { recursive: true });
+
+  const startedAt = Date.now();
+  let tick = 0;
+  let parentUuid: string | null = null;
+  const records: Record<string, unknown>[] = [];
+
+  const append = (role: 'user' | 'assistant', part: Record<string, unknown>) => {
+    const uuid = `e2e-short-window-${tick}`;
+    records.push({
+      type: role,
+      uuid,
+      parentUuid,
+      sessionId: SHORT_WINDOW_SESSION_ID,
+      cwd: SHORT_WINDOW_WORKSPACE,
+      // One second apart, so a row's timestamp names exactly one row.
+      timestamp: new Date(startedAt + tick * 1_000).toISOString(),
+      message: { role, content: [part] },
+    });
+    parentUuid = uuid;
+    tick += 1;
+  };
+
+  const prompt = (text: string) => append('user', { type: 'text', text });
+  const thinking = (text: string) => append('assistant', { type: 'thinking', thinking: text });
+  const bash = (id: string, command: string) =>
+    append('assistant', { type: 'tool_use', id, name: 'Bash', input: { command } });
+  const say = (text: string) => append('assistant', { type: 'text', text });
+
+  // Turn 1 (earliest): a short work run, then a text reply.
+  prompt('Turn 1. Show me the short release notes.');
+  for (let row = 0; row < 12; row += 1) {
+    if (row % 2 === 0) thinking(`Turn 1 thinking ${row}.`);
+    else bash(`short-window-1-tool-${row}`, `echo turn-1-${row}`);
+  }
+  say('Turn 1 reply.');
+
+  // Turn 2 (middle): the target sits right after the big collapsed run.
+  prompt('Turn 2. Now scan the whole directory.');
+  for (let row = 0; row < SHORT_WINDOW_SEGMENT_ROWS; row += 1) {
+    if (row % 2 === 0) thinking(`Turn 2 thinking ${row}.`);
+    else bash(`short-window-2-tool-${row}`, `echo turn-2-${row}`);
+  }
+  say('Turn 2 reply.');
+
+  // Tail: short text turns behind the segment, so the newer-content fill has
+  // readable rows to reach and stops on a bounded page count.
+  for (let turn = 3; turn <= SHORT_WINDOW_TAIL_TURNS; turn += 1) {
+    prompt(`Turn ${turn}. A short prompt for the tail of the short-window fixture.`);
+    say(`Turn ${turn} reply.`);
+  }
+
+  records.push({
+    type: 'custom-title',
+    sessionId: SHORT_WINDOW_SESSION_ID,
+    cwd: SHORT_WINDOW_WORKSPACE,
+    timestamp: new Date(startedAt + tick * 1_000).toISOString(),
+    customTitle: SHORT_WINDOW_SESSION_NAME,
+  });
+
+  fs.writeFileSync(
+    path.join(transcriptDir, `${SHORT_WINDOW_SESSION_ID}.jsonl`),
+    `${records.map((record) => JSON.stringify(record)).join('\n')}\n`,
+    'utf8',
+  );
+};
+
 /** Workspace e2e/ui-visible-context-range.spec.ts opens; its own directory so no other spec's project list picks this session up. */
 const UI_VISIBLE_CONTEXT_WORKSPACE = path.join(dataDir, 'ui-visible-context-workspace');
 /** Session id that spec addresses, and the display name it looks its sidebar row up by. */
@@ -3330,6 +3429,7 @@ if (isDataDirOwner) {
   seedTranscriptFollowTranscript();
   seedTranscriptJumpTranscript();
   seedTranscriptJumpTallTranscript();
+  seedShortWindowTranscript();
   seedUiVisibleContextTranscript();
   seedVoiceIdentifierWorkspace();
   seedVoiceContinuousWorkspace();

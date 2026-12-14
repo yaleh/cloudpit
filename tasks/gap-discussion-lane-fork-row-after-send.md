@@ -57,3 +57,11 @@ goal_ac: AC-477
 - server/modules/discussions/tests/discussions-send-path.test.ts
 - server/shared/tests/architecture-ratchet.baseline.json
 - tasks/gap-discussion-lane-fork-row-after-send.md
+
+## Blocker
+
+**2026-12-14T03:25:56.442Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/provider-runtime-contract.test.ts:   AssertionError [ERR_ASSERTION]: provider test LOC 101088 exceeds the 100983-line budget; move shared behaviour into providerRuntimeContract.ts instead of copying a provider file [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the goal/GOAL-057 baseline red set: added=lint,server/modules/providers/tests/provider-runtime-contract.test.ts,lint,server/modules/providers/tests/provider-runtime-contract.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：335029e7-9d38-4a76-a273-6d733554aab1

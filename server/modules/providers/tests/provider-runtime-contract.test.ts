@@ -146,8 +146,19 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * a copied provider file; the only-shrinks rule still binds going forward.
  * Measured after the pre-exit `git merge develop`, so the reading is the merged
  * corpus, not a stale one.
+ *
+ * RECORDED CHANGE (2026-12-14, gap-bulk-session-resident-skip-live-host):
+ * re-pinned 100,983 → 101,080. The bulk-session task added the three-arm
+ * behaviour criterion to `bulk-session-maintenance.test.ts` — a dead resident
+ * deleted, a live resident (real `sessionHostManager.openHost` + passive
+ * driver) skipped as `live-host`, a running run skipped as `running` — plus the
+ * `skippedByReason` exact-count arms (`notFound` / `notOwner`) and the
+ * close-the-host positive control that proves protection comes from the process,
+ * not the stored mode. These are new asserts for this path, not a copied
+ * provider file; the only-shrinks rule still binds going forward. Measured after
+ * the pre-exit `git merge develop`, so the reading is the merged corpus.
  */
-const PROVIDER_TEST_LOC_BUDGET = 100_983;
+const PROVIDER_TEST_LOC_BUDGET = 101_080;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',

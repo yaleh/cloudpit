@@ -202,6 +202,7 @@ export default function InputOutlineDrawer({
         {isOpen && (
           <div
             className="pointer-events-auto absolute inset-0 z-[9998] bg-background/80 backdrop-blur-sm transition-opacity duration-150 ease-out"
+            data-input-outline-backdrop
             onClick={() => setIsOpen(false)}
           />
         )}

@@ -401,12 +401,42 @@ export type SessionSelectionFilters = {
   projectId?: string | null;
 };
 
+/** The `skipped` total broken down by the guard that produced each skip. */
+export type BulkSessionSkippedByReason = {
+  /** A run is still in flight (the chat-run registry reports processing). */
+  running: number;
+  /** A live process host serves the session right now. */
+  liveHost: number;
+  /** The id has no session row (already deleted, or never existed). */
+  notFound: number;
+  /** The row records a different user than the caller. */
+  notOwner: number;
+};
+
 export type BulkSessionActionResult = {
   action: 'archive' | 'delete';
   results: Array<{ sessionId: string; action: 'archived' | 'deleted' | 'skipped'; reason?: string }>;
   completed: number;
   skipped: number;
+  skippedByReason: BulkSessionSkippedByReason;
 };
+
+/**
+ * The live resources that protect a session from a bulk action, read through
+ * the same pair of judgments the action applies.
+ *
+ * `lifecycle_mode === 'resident'` is a *stored preference*, not a process: a
+ * dead resident row (no run, no live host) is NOT protected, which is what lets
+ * the Temporary cleanup delete the rows the last restart orphaned. Only a run
+ * still owed (`running`) or a host actually serving the session (`live-host`)
+ * stands in the way. `running` wins when both apply so the two readings cannot
+ * double-count one session.
+ */
+function liveSessionProtection(sessionId: string): 'running' | 'live-host' | null {
+  if (isSessionProcessing(sessionId)) return 'running';
+  if (sessionHostManager.liveHostForSession(sessionId) !== null) return 'live-host';
+  return null;
+}
 
 /** Selection tokens are process-local: they name a frozen, server-computed id list. */
 class SessionSelectionStore {
@@ -495,22 +525,41 @@ export const sessionsService = {
    * The browser has usually loaded only the first page. Expanding the facet
    * here, server-side, is what makes "select all matching" mean the whole set
    * rather than the 40 rows in the DOM.
+   *
+   * `protected` is the live half of the same judgment the bulk action applies:
+   * how many of `count` a bulk action would refuse to touch because a run is in
+   * flight or a live host serves them. The browser renders `N selected · M
+   * protected` from it and disables Delete when nothing is actionable. A dead
+   * resident row is not protected — the stored `resident` mode is a preference,
+   * not a process.
    */
   createSessionSelection(
     filters: SessionSelectionFilters,
     dshOwnerUserId?: number,
-  ): { selectionToken: string; count: number } {
+  ): { selectionToken: string; count: number; protected: { running: number; liveHost: number } } {
     const sessionIds = sessionsDb.listSessionIdsForFacets(filters, dshOwnerUserId);
-    return { selectionToken: sessionSelectionStore.register(sessionIds), count: sessionIds.length };
+    let running = 0;
+    let liveHost = 0;
+    for (const sessionId of sessionIds) {
+      const protection = liveSessionProtection(sessionId);
+      if (protection === 'running') running += 1;
+      else if (protection === 'live-host') liveHost += 1;
+    }
+    return {
+      selectionToken: sessionSelectionStore.register(sessionIds),
+      count: sessionIds.length,
+      protected: { running, liveHost },
+    };
   },
 
   /**
    * Archives or deletes many sessions at once.
    *
    * A selection token is the whole-facet form; an explicit id list is the
-   * "these rows" form. Sessions with a run in flight and resident sessions are
-   * skipped by default — a bulk action must not kill a live conversation nor
-   * take away a process the user asked to keep between turns.
+   * "these rows" form. A session with a run in flight (`running`) or a live
+   * host serving it (`live-host`) is skipped — a bulk action must not kill a
+   * live conversation. A stored `resident` mode with no process behind it is
+   * NOT a reason to skip: that row is exactly what cleanup is for.
    */
   async bulkMaintainSessions(
     input: {
@@ -519,7 +568,6 @@ export const sessionsService = {
       action: 'archive' | 'delete';
       deletedFromDisk?: boolean;
       skipRunning?: boolean;
-      skipResident?: boolean;
     },
     dshOwnerUserId?: number,
   ): Promise<BulkSessionActionResult> {
@@ -544,9 +592,16 @@ export const sessionsService = {
     }
 
     const results: BulkSessionActionResult['results'] = [];
+    const skippedByReason: BulkSessionSkippedByReason = {
+      running: 0,
+      liveHost: 0,
+      notFound: 0,
+      notOwner: 0,
+    };
     for (const sessionId of sessionIds) {
       const session = sessionsDb.getSessionById(sessionId);
       if (!session) {
+        skippedByReason.notFound += 1;
         results.push({ sessionId, action: 'skipped', reason: 'session-not-found' });
         continue;
       }
@@ -554,15 +609,21 @@ export const sessionsService = {
       // only actionable by that user; ownerless rows belong to the single-user UI.
       if (dshOwnerUserId !== undefined && session.user_id !== null && session.user_id !== undefined
         && session.user_id !== dshOwnerUserId) {
+        skippedByReason.notOwner += 1;
         results.push({ sessionId, action: 'skipped', reason: 'not-owner' });
         continue;
       }
-      if (input.skipRunning !== false && isSessionProcessing(sessionId)) {
+      // Live resources, not the stored mode: a resident row with no run and no
+      // host is dead and must be deletable (the Temporary cleanup's whole job).
+      const protection = liveSessionProtection(sessionId);
+      if (protection === 'running' && input.skipRunning !== false) {
+        skippedByReason.running += 1;
         results.push({ sessionId, action: 'skipped', reason: 'running' });
         continue;
       }
-      if (input.skipResident !== false && session.lifecycle_mode === 'resident') {
-        results.push({ sessionId, action: 'skipped', reason: 'resident' });
+      if (protection === 'live-host') {
+        skippedByReason.liveHost += 1;
+        results.push({ sessionId, action: 'skipped', reason: 'live-host' });
         continue;
       }
 
@@ -592,6 +653,7 @@ export const sessionsService = {
       results,
       completed: results.length - skipped,
       skipped,
+      skippedByReason,
     };
   },
 
