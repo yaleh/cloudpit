@@ -1,7 +1,7 @@
 ---
 id: gap-agy-fork-real-acceptance
 title: agy fork 真实 app 验收与 capability 翻 true
-status: todo
+status: ready
 labels:
   - gap
   - feature
