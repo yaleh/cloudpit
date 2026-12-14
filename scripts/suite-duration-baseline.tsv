@@ -719,3 +719,7 @@
 # (gap-agy-private-store-rewrite-core, added 2026-12-14): the file's own isolated run measured
 # 1741 ms (4/4 pass), so the probe keeps a real reading rather than a placeholder.
 1741	server/modules/providers/tests/agy-private-store-rewrite-core.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-private-store-fork.test.ts
+# (gap-agy-private-store-fork, added 2026-12-14): the file's own isolated run measured
+# 1615 ms (2/2 pass), so the probe keeps a real reading rather than a placeholder.
+1615	server/modules/providers/tests/agy-private-store-fork.test.ts
