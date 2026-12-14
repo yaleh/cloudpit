@@ -11,8 +11,8 @@ import {
   fail,
   isBuffer,
   readJournal,
-  replaceProtobuf,
   replaceUserRequest,
+  rewriteProtobufText,
   resolveAgyHistoryEditRoots,
   sha256,
   writeJournal,
@@ -171,15 +171,20 @@ export function createAgySessionHistoryEditService(deps: AgyHistoryEditDeps = {}
     phase('write:logs');
 
     const oldBytes = Buffer.from(oldText), newBytes = Buffer.from(replacement);
+    const expectedBufferHashes: Record<string, string> = {};
     const conversation = new Database(paths.convDb);
     try {
       const anchorRow = conversation.prepare('select * from steps where idx = ?').get(request.anchorStepIndex) as AnyRecord;
       const patched = { ...anchorRow };
+      // The success invariant is "the written bytes equal the computed rewrite".
+      // A replacement that contains or equals the old prompt is a legal edit, so
+      // containment is never used as a rejection; an empty old prompt rewrites nothing.
       for (const [column, value] of Object.entries(patched)) {
-        if (!isBuffer(value) || !value.includes(oldBytes)) continue;
-        const rewritten = replaceProtobuf(value, oldBytes, newBytes);
-        if (!rewritten || rewritten.includes(oldBytes)) fail('AGY_HISTORY_EDIT_PROTOBUF', `cannot safely rewrite steps.${column}.`, 422);
+        if (oldBytes.length === 0 || !isBuffer(value) || !value.includes(oldBytes)) continue;
+        const rewritten = rewriteProtobufText(value, oldBytes, newBytes);
+        if (!rewritten) fail('AGY_HISTORY_EDIT_PROTOBUF', `cannot safely rewrite steps.${column}.`, 422);
         patched[column] = rewritten;
+        expectedBufferHashes[column] = sha256(rewritten);
       }
       const columns = Object.keys(patched);
       const deleteGeneration = conversation.prepare('delete from gen_metadata where idx = ?');
@@ -198,7 +203,7 @@ export function createAgySessionHistoryEditService(deps: AgyHistoryEditDeps = {}
     writeSearchIndex(paths, { full: newFull, anchor: request.anchorStepIndex, replacement, cut, retention });
     phase('write:search');
     journal.state = 'verifying'; writeJournal(paths, journal); phase('verifying');
-    verifyCommitted(paths, request.anchorStepIndex, replacement, oldText, { cut });
+    verifyCommitted(paths, request.anchorStepIndex, replacement, oldText, { cut, expectedBufferHashes });
     verifyMetadataPruned(paths, request.anchorStepIndex, oldText);
     journal.state = 'committed'; writeJournal(paths, journal); phase('committed');
     return rewriteResult(paths, request, cut, retention, retainedPrefixSha256, 'applied', gate.plan);

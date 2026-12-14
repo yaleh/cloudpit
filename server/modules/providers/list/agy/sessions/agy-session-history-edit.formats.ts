@@ -209,6 +209,38 @@ export function replaceProtobuf(buffer: Buffer, from: Buffer, to: Buffer): Buffe
   return changed ? Buffer.concat(parts) : buffer;
 }
 
+const SENTINEL_PREFIX = '\u0000agy-history-edit-sentinel-';
+
+/** An opaque byte run guaranteed absent from the payload and both texts. */
+function uniqueSentinel(buffer: Buffer, from: Buffer, to: Buffer): Buffer {
+  for (let counter = 0; ; counter += 1) {
+    const candidate = Buffer.from(`${SENTINEL_PREFIX}${counter}\u0000`);
+    if (!buffer.includes(candidate) && !from.includes(candidate) && !to.includes(candidate)) return candidate;
+  }
+}
+
+/**
+ * Rewrites every occurrence of `from` inside rewritable protobuf string leaves
+ * to `to`, where `to` is allowed to contain (or equal) `from`.
+ *
+ * The success invariant is "the output equals the computable rewrite", never
+ * "the old text disappeared". A two-phase sentinel keeps containment safe:
+ * phase 1 swaps each occurrence for an opaque sentinel and strictly requires
+ * that no `from` byte run survives anywhere (a copy outside a rewritable wire-2
+ * leaf refuses); phase 2 swaps the sentinel for `to`. Returns null when the
+ * bytes cannot be rewritten safely; `from` empty or `from.equals(to)` returns
+ * the input unchanged.
+ */
+export function rewriteProtobufText(buffer: Buffer, from: Buffer, to: Buffer): Buffer | null {
+  if (!from.length || from.equals(to) || !buffer.includes(from)) return buffer;
+  const sentinel = uniqueSentinel(buffer, from, to);
+  const staged = replaceProtobuf(buffer, from, sentinel);
+  if (!staged || staged.includes(from)) return null;
+  const rewritten = replaceProtobuf(staged, sentinel, to);
+  if (!rewritten || rewritten.includes(sentinel)) return null;
+  return parsePb(rewritten) ? rewritten : null;
+}
+
 export function replaceUserRequest(content: string, replacement: string): string {
   return content.includes('<USER_REQUEST>')
     ? content.replace(/<USER_REQUEST>[\s\S]*?<\/USER_REQUEST>/, `<USER_REQUEST>\n${replacement}\n</USER_REQUEST>`)

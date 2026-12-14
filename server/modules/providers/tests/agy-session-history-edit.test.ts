@@ -30,6 +30,7 @@ import Database from 'better-sqlite3';
 import { readAgyConversationSummaries, readAgyConversationSummary } from '@/modules/providers/list/agy/sessions/agy-summaries-db.js';
 import { readAgySessionTranscript } from '@/modules/providers/list/agy/sessions/agy-transcript-reader.js';
 import { createAgySessionHistoryEditService } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.service.js';
+import { parsePb, rewriteProtobufText } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.formats.js';
 import {
   createHistoryEditFixture,
   hashStorage,
@@ -74,18 +75,27 @@ function readGenerationRows(dbPath: string): Array<{ idx: number; data: Buffer }
   } finally { db.close(); }
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function assertTransactionSurfaces(fixture: HistoryEditFixture): void {
   const { conversationId, anchorStepIndex, oldText, replacementText } = fixture;
+  // A containment/equality replacement legitimately keeps the old text inside the
+  // new one; the surfaces are then pinned to the exact replacement, not to absence.
+  const containsOld = replacementText.includes(oldText);
   const full = readFileBytes(fixture.paths.full);
   const compact = readFileBytes(fixture.paths.compact);
   const rows = readTranscriptRows(fixture.paths.full);
   assert.deepEqual(rows.filter((row) => row.step_index > anchorStepIndex), [], 'no transcript row may remain after the anchor');
   const target = rows.filter((row) => row.step_index === anchorStepIndex);
   assert.equal(target.length, 1);
-  assert.match(target[0].content, new RegExp(replacementText));
-  assert.doesNotMatch(target[0].content, new RegExp(oldText));
-  assert.ok(!full.includes(Buffer.from(oldText)), 'the old prompt must be gone from transcript_full');
-  assert.ok(!compact.includes(Buffer.from(oldText)), 'the old prompt must be gone from the compact transcript');
+  assert.match(target[0].content, new RegExp(escapeRegExp(replacementText)));
+  if (!containsOld) assert.doesNotMatch(target[0].content, new RegExp(escapeRegExp(oldText)));
+  if (!containsOld) {
+    assert.ok(!full.includes(Buffer.from(oldText)), 'the old prompt must be gone from transcript_full');
+    assert.ok(!compact.includes(Buffer.from(oldText)), 'the old prompt must be gone from the compact transcript');
+  }
   assert.ok(full.includes(Buffer.from(replacementText)), 'the replacement must be in transcript_full');
   assert.deepEqual(readChunkBytes(fixture.paths.fullChunks), full, 'transcript_full chunks must concatenate to the root log');
   assert.deepEqual(readChunkBytes(fixture.paths.compactChunks), compact, 'compact chunks must concatenate to the root log');
@@ -94,7 +104,7 @@ function assertTransactionSurfaces(fixture: HistoryEditFixture): void {
   assert.equal(stepRows.length, 1);
   assert.equal(stepRows[0].idx, anchorStepIndex);
   assert.ok(stepRows[0].payload.includes(Buffer.from(replacementText)), 'the SQLite step payload must carry the replacement');
-  assert.ok(!stepRows[0].payload.includes(Buffer.from(oldText)), 'the SQLite step payload must not carry the old prompt');
+  if (!containsOld) assert.ok(!stepRows[0].payload.includes(Buffer.from(oldText)), 'the SQLite step payload must not carry the old prompt');
   const db = new Database(fixture.paths.convDb, { readonly: true, fileMustExist: true });
   try {
     assert.equal((db.prepare('pragma integrity_check').get() as { integrity_check: string }).integrity_check, 'ok');
@@ -119,12 +129,34 @@ function assertTransactionSurfaces(fixture: HistoryEditFixture): void {
     assert.equal(header.workspace, 'fixture-workspace');
     assert.equal(header.project, 'CLI Project');
   } finally { summaries.close(); }
-  assert.equal(countMatches(fixture.paths.summariesDb, oldText), 0, 'the old prompt must not be searchable');
+  if (!containsOld) assert.equal(countMatches(fixture.paths.summariesDb, oldText), 0, 'the old prompt must not be searchable');
   assert.equal(countMatches(fixture.paths.summariesDb, replacementText), 1, 'the replacement must be searchable exactly once');
 }
 
 function readFileBytes(filePath: string): Buffer {
   return readFileSync(filePath);
+}
+
+function pbVarint(value: number): Buffer {
+  const bytes: number[] = [];
+  let rest = value;
+  do { let byte = rest & 0x7f; rest = Math.floor(rest / 128); if (rest) byte |= 0x80; bytes.push(byte); } while (rest);
+  return Buffer.from(bytes);
+}
+
+function pbField(field: number, payload: Buffer): Buffer {
+  return Buffer.concat([pbVarint(field * 8 + 2), pbVarint(payload.length), payload]);
+}
+
+/** Every wire-2 string leaf, recursing through nested messages. */
+function pbStringLeaves(buffer: Buffer): string[] {
+  const leaves: string[] = [];
+  for (const field of parsePb(buffer) ?? []) {
+    if (field.wire !== 2 || !field.sub) continue;
+    if (parsePb(field.sub)) leaves.push(...pbStringLeaves(field.sub));
+    else leaves.push(field.sub.toString('utf8'));
+  }
+  return leaves;
 }
 
 test('(AC2/AC3) an ordinary checkpointed fixture truncates every storage surface and agrees on the maximum step', async (t) => {
@@ -300,3 +332,60 @@ test('(AC1) the transcript reader and summaries reader stay read-only; the write
   const readerSource = await readFile(path.join(agyDir, 'sessions/agy-transcript-reader.ts'), 'utf8');
   assert.doesNotMatch(readerSource, /writeFileSync|renameSync|rmSync|appendFileSync|createWriteStream/);
 });
+
+test('(AC1) rewriteProtobufText rewrites append/prepend/middle/equality replacements inside nested leaves', () => {
+  const oldText = 'OLD-MARKER-GAMMA';
+  const oldBytes = Buffer.from(oldText);
+  // The measured shape: two complete string leaves (wire fields 19.2 and 19.3.1).
+  const payload = pbField(19, Buffer.concat([pbField(2, oldBytes), pbField(3, oldBytes)]));
+  for (const replacement of [`${oldText} APPENDED-OMEGA`, `PREPENDED-OMEGA ${oldText}`, `LEFT-OMEGA ${oldText} RIGHT-OMEGA`, oldText]) {
+    const rewritten = rewriteProtobufText(payload, oldBytes, Buffer.from(replacement));
+    assert.ok(rewritten, `the ${replacement} rewrite must succeed`);
+    assert.ok(parsePb(rewritten), 'the rewritten bytes must stay a valid protobuf message');
+    assert.deepEqual(pbStringLeaves(rewritten), [replacement, replacement], 'every affected leaf must equal the replacement');
+  }
+});
+
+test('(AC1) rewriteProtobufText refuses an occurrence outside a rewritable wire-2 leaf', () => {
+  // A wire-1 (fixed64) field carries raw bytes that contain the needle but can
+  // never be rewritten as a string leaf.
+  const fixed64 = Buffer.from('xOLDxxxx');
+  assert.equal(fixed64.length, 8);
+  const onlyFixed = Buffer.concat([Buffer.from([0x29]), fixed64]);
+  assert.ok(onlyFixed.includes(Buffer.from('OLD')), 'the fixture really carries the needle outside a leaf');
+  assert.equal(rewriteProtobufText(onlyFixed, Buffer.from('OLD'), Buffer.from('NEW')), null);
+  // Even when another occurrence IS rewritable, the non-leaf copy still refuses.
+  const mixed = Buffer.concat([pbField(1, Buffer.from('OLD')), Buffer.from([0x29]), fixed64]);
+  assert.equal(rewriteProtobufText(mixed, Buffer.from('OLD'), Buffer.from('NEW')), null);
+});
+
+test('(AC1) rewriteProtobufText returns the input unchanged for an empty or identical edit', () => {
+  const payload = pbField(1, Buffer.from('OLD-MARKER-GAMMA'));
+  assert.equal(rewriteProtobufText(payload, Buffer.alloc(0), Buffer.from('NEW')), payload);
+  assert.deepEqual(rewriteProtobufText(payload, Buffer.from('OLD-MARKER-GAMMA'), Buffer.from('OLD-MARKER-GAMMA')), payload);
+  assert.equal(rewriteProtobufText(payload, Buffer.from('ABSENT-MARKER'), Buffer.from('NEW')), payload);
+});
+
+const CONTAINMENT_VARIANTS: Array<[string, (oldText: string) => string]> = [
+  ['append', (oldText) => `${oldText} APPENDED-OMEGA`],
+  ['prepend', (oldText) => `PREPENDED-OMEGA ${oldText}`],
+  ['middle', (oldText) => `LEFT-OMEGA ${oldText} RIGHT-OMEGA`],
+  ['equality', (oldText) => oldText],
+];
+
+for (const [name, makeReplacement] of CONTAINMENT_VARIANTS) {
+  test(`(AC2/AC3/AC4/AC5) a ${name} replacement that contains the old prompt commits and retries idempotently`, async (t) => {
+    const { fixture, service } = await withFixture(t, { replacementText: makeReplacement('OLD-MARKER-GAMMA') });
+    const request = {
+      conversationId: fixture.conversationId,
+      anchorStepIndex: fixture.anchorStepIndex,
+      replacementText: fixture.replacementText,
+      expectedAnchorText: fixture.oldText,
+    };
+    assert.equal(service.applyEdit(request).status, 'applied');
+    assertTransactionSurfaces(fixture);
+    const committed = hashStorage(fixture.roots);
+    assert.equal(service.applyEdit(request).status, 'already-applied');
+    assert.deepEqual(hashStorage(fixture.roots), committed, 'a repeated containment edit must not write again');
+  });
+}
