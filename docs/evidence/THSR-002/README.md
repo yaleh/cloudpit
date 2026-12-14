@@ -152,11 +152,11 @@ content model-dependent rather than claiming semantic determinism.
 node --test scripts/task-history-report.test.mjs
 ```
 
-Result: **15 tests, 14 pass, 0 fail, 2 skipped in the nested gate run** (the two goal-gate arms
-skip themselves when the gate runs the file) — frozen-manifest-alone, strict schema
-(missing/extra/mis-typed), provenance, themes/developments/open items/comparison, mechanical
-facts, conflict resolution, 429 fixed case, done-vs-domain boundary, replay determinism,
-model-dependent variation, read-only, CLI chain, goal gate.
+Result: **15 tests / 15 pass** (when the goal gate re-runs this file, its two gate
+arms skip themselves, so that nested run is 13 pass + 2 skipped) — frozen-manifest-alone,
+strict schema (missing/extra/mis-typed), provenance, themes/developments/open items/comparison,
+mechanical facts, conflict resolution, 429 fixed case, done-vs-domain boundary, replay
+determinism, model-dependent variation, read-only, CLI chain, goal gate.
 
 ```sh
 npx tsc --noEmit -p scripts/tsconfig.json   # exit 0
