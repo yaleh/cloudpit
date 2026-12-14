@@ -30,11 +30,11 @@ goal_ac: AC-477
 
 ## AC
 
-- [ ] 点击侧栏讨论行导航到 `/session/<app discussion id>`，不是 provider fork id；`npx vitest run src/modules/sidebar/tests/discussionCollectionNavigation.test.tsx` exit 0。
-- [ ] 集合在主线下默认折叠；Open/Return 可逆且调用真实 API（/open、/return 200）；查看讨论页时集合按来源主会话解析，不消失。
-- [ ] 负控：移除导航或改用 fork id 时测试必须红；恢复后绿。
-- [ ] `npm run typecheck` exit 0；`discussionLaneWiring` 与 deep-link 判据全绿。
-- [ ] 无服务残留；不停止、不复用旧实例端口。
+- [x] 点击侧栏讨论行导航到 `/session/<app discussion id>`，不是 provider fork id；`npx vitest run src/modules/sidebar/tests/discussionCollectionNavigation.test.tsx` exit 0。
+- [x] 集合在主线下默认折叠；Open/Return 可逆且调用真实 API（/open、/return 200）；查看讨论页时集合按来源主会话解析，不消失。
+- [x] 负控：移除导航或改用 fork id 时测试必须红；恢复后绿。
+- [x] `npm run typecheck` exit 0；`discussionLaneWiring` 与 deep-link 判据全绿。
+- [x] 无服务残留；不停止、不复用旧实例端口。
 
 ## DoD
 
@@ -51,3 +51,11 @@ goal_ac: AC-477
 - src/modules/sidebar/tests/discussionCollectionNavigation.test.tsx (new)
 - src/modules/discussions/index.ts (new)
 - tasks/gap-discussion-lane-sidebar-row-navigation.md
+
+## 验证记录
+
+- AC1：`npx vitest run src/modules/sidebar/tests/discussionCollectionNavigation.test.tsx` → 4 passed（exit 0）。断言行按钮 `data-discussion-open-route = discussion-app-1` 且 `!= provider-fork-1`；无注入 handler 时 `location.assign` 收到 `/app/session/discussion-app-1`（honor `__ROUTER_BASENAME__`）。
+- AC2：同文件断言主线下 `data-discussion-collapsed="true"` 且未渲染列表；Open → `setVisibility(row, true)`、Return → `setVisibility(row, false)` 且每次重读列表；讨论页 `fetchDiscussionList` 以来源主会话 `mainline-1` 调用，集合不消失。服务端 `/open`、`/return` 路由：`server/modules/discussions/tests/*` + `chat-discussion-send.test.ts` → 37 passed / 0 failed。
+- AC3：负控 A 移除 `data-discussion-open-route` 属性 → 2 failed / 2 passed；负控 B 把属性与 onClick 目标改为 `providerSessionId`（fork id）→ 2 failed / 2 passed；还原后 4 passed。
+- AC4：`npm run typecheck` exit 0；`npx vitest run` `discussionLaneWiring.test.tsx` + `projectsStateDeepLinkTier1.test.tsx` + 本任务测试 → 3 files / 11 tests passed。
+- AC5：未启动任何服务；`ss -ltnp` 在 30723/30724/30725/30726/20045 无 listener；无进程以本 worktree 为 cwd。
