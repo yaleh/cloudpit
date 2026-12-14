@@ -36,11 +36,11 @@ goal_ac: AC-480
 
 ## AC
 
-- [ ] 冷加载 `/session/<app discussion id>` 渲染 Discussion 页（heading、只读横幅、transcript、composer），不是 Fleet overview；`npx vitest run src/modules/project-workspace/tests/projectsStateDeepLinkTier1.test.tsx` exit 0。
-- [ ] `GET /api/providers/sessions/<app id>` 对新讨论返回来源 `project.projectId`；旧记录 `projectId=null` 时客户端按路径回退且页面仍渲染。服务端 + 客户端测试各一。
-- [ ] 负控：移除 projectId 传播或路径回退，深链用例必须红；恢复后绿。
-- [ ] `npm run typecheck` exit 0；既有讨论判据全绿。
-- [ ] 无服务残留；不停止、不复用 30723/30724/30725/20045。
+- [x] 冷加载 `/session/<app discussion id>` 渲染 Discussion 页（heading、只读横幅、transcript、composer），不是 Fleet overview；`npx vitest run src/modules/project-workspace/tests/projectsStateDeepLinkTier1.test.tsx` exit 0。
+- [x] `GET /api/providers/sessions/<app id>` 对新讨论返回来源 `project.projectId`；旧记录 `projectId=null` 时客户端按路径回退且页面仍渲染。服务端 + 客户端测试各一。
+- [x] 负控：移除 projectId 传播或路径回退，深链用例必须红；恢复后绿。
+- [x] `npm run typecheck` exit 0；既有讨论判据全绿。
+- [x] 无服务残留；不停止、不复用 30723/30724/30725/20045。
 
 ## DoD
 
@@ -49,7 +49,7 @@ goal_ac: AC-480
 
 ## ADR-007 暗轴记录
 
-- L_G server import cycles=0（复用既有 `discussion-session.port` 缝，不新增目录边；落地时以 server-import-cycle-budget 实测更新本行）
+- L_G server-import-cycle-budget: cycles=0 (files=908, staticEdges=3702, dynamicEdges=9, sccs=[])；复用既有 `discussion-session.port` 缝，不新增目录边
 
 ## Touches
 
@@ -57,9 +57,10 @@ goal_ac: AC-480
 - server/modules/discussions/discussion.routes.ts (new)
 - server/modules/providers/services/discussion-session-read.service.ts (new)
 - server/shared/ports/discussion-session.port.ts (new)
+- server/http-routes-wiring.ts
 - src/modules/project-workspace/hooks/projectsSelectionController.ts
 - src/modules/project-workspace/tests/projectsStateDeepLinkTier1.test.tsx
 - server/modules/discussions/tests/discussions-routes.test.ts (new)
 - tasks/gap-discussion-lane-direct-load-project-identity.md
 
-Touches note: the `(new)` entries are present on goal/GOAL-057 and the task worktree but absent from this task-store checkout (develop), so they are tagged `(new)` for the promotion resolve check; this task modifies them on the goal target, it does not create them.
+Touches note: the `(new)` entries are present on goal/GOAL-057 and the task worktree but absent from this task-store checkout (develop), so they are tagged `(new)` for the promotion resolve check; this task modifies them on the goal target, it does not create them. `server/http-routes-wiring.ts` is the composition root that supplies the path→project-id lookup; without it the deep-link answer cannot carry the owning project id.
