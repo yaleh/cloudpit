@@ -1,7 +1,7 @@
 ---
 id: AC-478
 title: 人工验收：用户对指定候选版本实际使用并通过，记录 approved=true 与候选 SHA
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-057
 criterion: node -e 'const fs=require("fs");const
@@ -26,6 +26,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-14T16:02:23.412Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured
