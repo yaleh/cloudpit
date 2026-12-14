@@ -1,2 +1,5 @@
 // createCliApplication: used by the CLI executable to obtain the fully wired command application.
 export { createCliApplication } from './cli.module.js';
+// The asset-path store is the SQLite-backed surface other modules (and their criteria)
+// exercise directly; exporting it here keeps cross-module imports on the barrel.
+export { createAppAssetPathStore } from './asset-migration-store.js';

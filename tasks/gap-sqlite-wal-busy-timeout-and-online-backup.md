@@ -1,7 +1,7 @@
 ---
 id: gap-sqlite-wal-busy-timeout-and-online-backup
 title: Make the SQLite connection wait, use WAL, and back up online
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -56,17 +56,10 @@ extra:
 
 - server/modules/database/core/index.ts
 - server/modules/cli/asset-migration-store.ts
+- server/modules/cli/index.ts
 - server/modules/database/tests/connection-pragmas-and-backup.test.ts (new)
 - server/modules/cli/tests/asset-migration.service.test.ts
 - server/shared/tests/quay-test-script.test.ts
 - scripts/suite-duration-baseline.tsv
 - server/shared/tests/architecture-ratchet.baseline.json
 - tasks/gap-sqlite-wal-busy-timeout-and-online-backup.md
-
-## Blocker
-
-**2026-12-14T02:44:02.600Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat-composer/hooks/useChatComposerState.ts 1482→1494 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=lint,src/modules/chat/tests/turnRowGranularity.test.tsx,lint,src/modules/chat/tests/turnRowGranularity.test.tsx changed=server/shared/tests/architecture-ratchet.test.ts,src/modules/chat/tests/editAsNewFallbackWire.test.tsx]
-- run_id：wk-prod-anchor
-- session_id：ae55608c-c488-4dd8-b5b8-a61d01d57603

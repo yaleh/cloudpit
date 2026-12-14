@@ -711,3 +711,7 @@
 # Measured whole-invocation wall (config evaluation + both webServers + onboarding +
 # two samples x two real replacement turns + both controls) is recorded in
 # docs/evidence/agy-direct-edit-real-acceptance/readings.json (`invocationMs`).
+# APPENDED AFTER ROUND 1924: server/modules/database/tests/connection-pragmas-and-backup.test.ts
+# (gap-sqlite-wal-busy-timeout-and-online-backup, added 2026-12-14): new criterion file; its own
+# isolated run measured 1815 ms (3/3 pass).
+1815	server/modules/database/tests/connection-pragmas-and-backup.test.ts
