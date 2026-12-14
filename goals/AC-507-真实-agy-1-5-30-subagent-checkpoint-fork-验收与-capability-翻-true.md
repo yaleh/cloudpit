@@ -1,7 +1,7 @@
 ---
 id: AC-507
 title: 真实 agy 1.5.30 subagent/checkpoint fork 验收与 capability 翻 true
-status: draft
+status: active
 kind: criterion
 goal: GOAL-062
 criterion: "bash -c
@@ -13,4 +13,15 @@ expect: 真实隔离 agy 1.5.30 的 subagent/checkpoint 两轮会话在第一轮
   前后一致；只有以上全部通过后 supportsSessionForking 才翻 true，并同步更新过时注释/descriptor/能力测试；真实 CLI
   或凭据不可用时 exit 3 且目标保持 active。
 origin: 真实 1.5.30 subagent/checkpoint 验收是 capability 翻 true 的唯一依据；缺外部资源时保持 active。
+activatedAt: 2026-12-14T07:25:35.685Z
+statusLog:
+  - at: 2026-12-14T07:25:35.685Z
+    from: draft
+    to: active
+    actor: goal-cli
+    reason: ""
+fidelity:
+  verdict: not-evaluated
+  reason: no judge configured
+  at: 2026-12-14T07:25:35.685Z
 ---
