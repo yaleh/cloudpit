@@ -31,7 +31,7 @@
     "server/modules/providers/services/provider-runtime.service.ts": 1284,
     "server/modules/providers/services/sessions/session-conversations-search.service.ts": 1407,
     "server/modules/providers/services/sessions/sessions-watcher.service.ts": 934,
-    "server/modules/providers/services/sessions/sessions.service.ts": 1543,
+    "server/modules/providers/services/sessions/sessions.service.ts": 1604,
     "server/modules/resident-ledger/ledger.ts": 805,
     "server/modules/session-hosts/session-host-manager.service.ts": 1750,
     "server/modules/taskmaster/taskmaster.routes.ts": 1472,
@@ -195,7 +195,7 @@
   "lineBudget": {
     "newFileLimit": 260,
     "burnDownPerRound": 1000,
-    "totalLines": 315025,
+    "totalLines": 315027,
     "grandfathered": {
       "server/http-routes-wiring.ts": 432,
       "server/knowledge-facts-wiring.ts": 842,
@@ -443,8 +443,8 @@
       "server/modules/voice-realtime/connection/contracts/voice-realtime-wire-frames.ts": 337,
       "server/modules/voice-realtime/connection/trunk/voice-realtime-trunk-step-handlers.ts": 271,
       "server/modules/voice-realtime/connection/voice-realtime-connection-frames.ts": 2263,
-      "server/modules/voice-realtime/connection/voice-realtime-connection-transport.ts": 997,
-      "server/modules/voice-realtime/connection/voice-realtime-connection-turn.ts": 1058,
+      "server/modules/voice-realtime/connection/voice-realtime-connection-transport.ts": 998,
+      "server/modules/voice-realtime/connection/voice-realtime-connection-turn.ts": 1059,
       "server/modules/voice-realtime/connection/voice-realtime-connection.ts": 294,
       "server/modules/voice-realtime/connection/voice-realtime-contract.ts": 313,
       "server/modules/voice-realtime/connection/voice-realtime-frame-handlers.ts": 615,

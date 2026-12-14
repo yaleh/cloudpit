@@ -157,8 +157,18 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * not the stored mode. These are new asserts for this path, not a copied
  * provider file; the only-shrinks rule still binds going forward. Measured after
  * the pre-exit `git merge develop`, so the reading is the merged corpus.
+ *
+ * RECORDED CHANGE (2026-12-14, gap-discussion-lane-fork-row-after-send):
+ * re-pinned 101,080 → 101,185. The task added the send-after-fork regression
+ * arms to `session-synchronizer-exclusions.test.ts` (+105 net): a real send
+ * writes the fork transcript before the scanner runs, and the ordinary session
+ * list must still omit the provider fork id while the discussion app id stays
+ * resolvable; the negative control removes the suppression injection. Those are
+ * new behaviour asserts for this lane, not a copied provider file. Measured
+ * AFTER the pre-exit `git merge develop` on this tree, so the reading is the
+ * merged corpus, not a stale one. The only-shrinks rule still binds.
  */
-const PROVIDER_TEST_LOC_BUDGET = 101_080;
+const PROVIDER_TEST_LOC_BUDGET = 101_185;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',

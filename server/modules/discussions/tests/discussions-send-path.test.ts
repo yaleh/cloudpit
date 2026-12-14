@@ -42,8 +42,7 @@ import {
 } from '@/modules/discussions/discussion-lane.service.js';
 import { createFileDiscussionRecordStore } from '@/modules/discussions/discussion-records.js';
 import { resolveDiscussionSessionIdentity } from '@/modules/discussions/discussion.routes.js';
-import { ClaudeSessionSynchronizer } from '@/modules/providers/list/claude/claude-session-synchronizer.provider.js';
-import { providerRegistry } from '@/modules/providers/index.js';
+import { ClaudeSessionSynchronizer, providerRegistry } from '@/modules/providers/index.js';
 import {
   chatRunRegistry,
   createChatControlService,
