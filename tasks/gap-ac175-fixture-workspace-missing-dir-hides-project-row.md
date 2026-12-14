@@ -3,7 +3,7 @@ id: gap-ac175-fixture-workspace-missing-dir-hides-project-row
 title: AC-175 判据启动红的机制：fixture workspace 目录缺失（armScenario 只写 transcript）⇒
   /api/projects 报 dirMissing:true ⇒ Temporary 折叠组藏起项目行、navigateBounded 14s
   预算耗尽；spec 在 arming 前 mkdir workspace 并保留命名前置，三条用例逐条复绿
-status: todo
+status: ready
 labels:
   - gap
   - defect
