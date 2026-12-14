@@ -741,7 +741,9 @@ test('the loader itself returns env values but only names + endpoint as metadata
 function readSessionRows(fixture) {
   const database = new Database(path.join(fixture.stateDir, 'cloudpit', 'auth.db'), { readonly: true });
   try {
-    return database.prepare('SELECT session_id, model FROM sessions ORDER BY session_id').all();
+    return /** @type {Array<{session_id:string, model:string|null}>} */ (
+      database.prepare('SELECT session_id, model FROM sessions ORDER BY session_id').all()
+    );
   } finally {
     database.close();
   }
@@ -843,11 +845,11 @@ test('seedFixtureSessionModel updates only the named row, is idempotent, and ref
 
     await assert.rejects(
       () => seedFixtureSessionModel({ stateRoot, sessionId: 'missing-session', model: 'v4.1flash-anthropic' }),
-      (error) => error.code === 'fixture-session-row-missing',
+      (/** @type {any} */ error) => error.code === 'fixture-session-row-missing',
     );
     await assert.rejects(
       () => seedFixtureSessionModel({ stateRoot, sessionId: 'fixture-session', model: 'bad;rm -rf' }),
-      (error) => error.code === 'fixture-model-invalid',
+      (/** @type {any} */ error) => error.code === 'fixture-model-invalid',
     );
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
