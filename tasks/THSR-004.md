@@ -1,7 +1,7 @@
 ---
 id: THSR-004
 title: "Cockpit: present task-history semantic reports"
-status: todo
+status: ready
 labels:
   - gap
 parent: null
