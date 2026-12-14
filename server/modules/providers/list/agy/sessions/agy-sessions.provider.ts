@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 
 import { sessionBindingService, sessionsDb } from '@/modules/database/index.js';
+import { collectAgyForkAnchorIds } from '@/modules/providers/list/agy/sessions/agy-fork-anchors.js';
 import {
   type AgyRowContext,
   normalizeAgyTranscriptRow,
@@ -306,6 +307,17 @@ export class AgySessionsProvider implements IProviderSessions {
       const toolResult = toolResultMap.get(message.toolId);
       if (toolResult) {
         message.toolResult = { content: toolResult.content, isError: toolResult.isError };
+      }
+    }
+
+    // Address the branch point: the last assistant text row of every settled
+    // turn, so "fork from this answer" is a field the product reads rather than
+    // a literal a client reconstructs. Running drops the final turn; a turn
+    // whose tool never returned is not an answer to branch from.
+    const forkAnchorIds = collectAgyForkAnchorIds(result.messages, running);
+    for (const message of result.messages) {
+      if (forkAnchorIds.has(message.id)) {
+        message.forkAnchorId = message.id;
       }
     }
 
