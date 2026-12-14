@@ -580,5 +580,11 @@
     "alwaysAccept": "Selalu terima",
     "alwaysReject": "Selalu tolak"
   },
-  "messageNotFound": "Tidak ada pesan dengan id itu."
+  "messageNotFound": "Tidak ada pesan dengan id itu.",
+  "modelLibrary": {
+    "effortLevels": "Tingkat penalaran",
+    "effortLevelsHint": "Cloudpit akan mengirim tingkat ini; apakah upstream menghormatinya belum diverifikasi.",
+    "effortSummary": "Penalaran: {{levels}}",
+    "useClaudeLevels": "Gunakan level Claude"
+  }
 }

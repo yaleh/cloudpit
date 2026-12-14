@@ -503,5 +503,11 @@
     "alwaysAccept": "항상 허용",
     "alwaysReject": "항상 거부"
   },
-  "messageNotFound": "해당 id의 메시지를 찾지 못했습니다."
+  "messageNotFound": "해당 id의 메시지를 찾지 못했습니다.",
+  "modelLibrary": {
+    "effortLevels": "추론 수준",
+    "effortLevelsHint": "Cloudpit이 이 수준을 전송하지만 업스트림이 이를 존중하는지는 검증되지 않았습니다.",
+    "effortSummary": "추론: {{levels}}",
+    "useClaudeLevels": "Claude 수준 사용"
+  }
 }

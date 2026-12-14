@@ -509,5 +509,11 @@
     "alwaysAccept": "Aceptar siempre",
     "alwaysReject": "Rechazar siempre"
   },
-  "messageNotFound": "No se encontró ningún mensaje con ese id."
+  "messageNotFound": "No se encontró ningún mensaje con ese id.",
+  "modelLibrary": {
+    "effortLevels": "Niveles de razonamiento",
+    "effortLevelsHint": "Cloudpit enviará estos niveles; no se ha verificado si el upstream los respeta.",
+    "effortSummary": "Razonamiento: {{levels}}",
+    "useClaudeLevels": "Usar niveles de Claude"
+  }
 }

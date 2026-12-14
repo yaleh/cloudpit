@@ -22,6 +22,7 @@ import ModelEnvEditor, {
 import { PROVIDER_DESCRIPTORS } from '@/shared/constants';
 import type {
   CodexModelProvider,
+  CustomProviderModelInput,
   LLMProvider,
   ModelEnvStatus,
   ProviderModelActions,
@@ -134,6 +135,11 @@ export default function ModelLibraryPanel({
   // The provider descriptor's `modelConfigKind` decides which upstream editor this form draws
   // (`env` rows, a Codex provider picker, or nothing) — a view never branches on a provider id.
   const descriptor = PROVIDER_DESCRIPTORS[selectedProvider];
+  // The shortcut that selects all levels is Claude-only copy. The level list it
+  // selects still comes from the merged catalog's `EFFORT_LEVELS`; this flag
+  // only decides whether the shortcut is offered. `displayName` is the
+  // descriptor's data field, not a provider-id branch.
+  const showsClaudeLevelShortcut = descriptor.displayName === 'Claude';
   // The project Codex provider this model binds to; '' keeps the Codex global default.
   const [codexProviderId, setCodexProviderId] = useState('');
   const [editing, setEditing] = useState<ProviderModelOption | null>(null);
@@ -153,6 +159,10 @@ export default function ModelLibraryPanel({
   const [envRows, setEnvRows] = useState<ModelEnvEditorRow[]>([]);
   const [envDirty, setEnvDirty] = useState(false);
   const [envStatus, setEnvStatus] = useState<ModelEnvStatus>({});
+  // The reasoning levels this form's model declares. Kept in the provider's own
+  // order when sent; an empty selection is a real value (it clears the stored
+  // declaration), so it is not the same as the provider offering no vocabulary.
+  const [effortLevels, setEffortLevels] = useState<string[]>([]);
 
   const envrefNames = envRows
     .filter((row) => row.kind === 'envref' && row.value.trim())
@@ -191,6 +201,11 @@ export default function ModelLibraryPanel({
     () => new Set(options.map((option) => option.value)),
     [options],
   );
+  // The provider's effort vocabulary from the merged catalog. Providers that
+  // cannot select effort publish an empty list, so the fieldset is not drawn
+  // and the payload never carries `effort` — the form learns the vocabulary
+  // from data, never from a provider id.
+  const providerEffortLevels = providerModelCatalog[selectedProvider]?.EFFORT_LEVELS ?? [];
 
   const resetForm = () => {
     setEditing(null);
@@ -200,6 +215,7 @@ export default function ModelLibraryPanel({
     setEnvRows([]);
     setEnvDirty(false);
     setCodexProviderId('');
+    setEffortLevels([]);
     setError(null);
   };
 
@@ -218,6 +234,7 @@ export default function ModelLibraryPanel({
     setEnvRows(toEditorRows(option.config));
     setEnvDirty(false);
     setCodexProviderId(option.config?.codexProviderId ?? '');
+    setEffortLevels(option.effort?.values.map((entry) => entry.value) ?? []);
     setConfirmDeleteRecordId(null);
     setNotice(null);
     setError(null);
@@ -238,6 +255,8 @@ export default function ModelLibraryPanel({
     setEnvRows(toEditorRows(option.config));
     setEnvDirty(false);
     setCodexProviderId(option.config?.codexProviderId ?? '');
+    // The copy inherits the source's declared levels; the person can still edit them.
+    setEffortLevels(option.effort?.values.map((entry) => entry.value) ?? []);
     setConfirmDeleteRecordId(null);
     setNotice(null);
     setError(null);
@@ -266,6 +285,28 @@ export default function ModelLibraryPanel({
   // Rows the request will leave out for an empty value — the user must see them
   // before submitting, or a named variable silently never reaches the server.
   const unsavedEnvKeys = sendsEnvConfig ? getUnsavedEnvRows(envRows).map((row) => row.key.trim()) : [];
+
+  /**
+   * The `effort` field of the request, with Phase 1's three-way semantics:
+   * `undefined` (omitted) when the provider has no effort vocabulary, `null`
+   * when the provider has one but nothing is selected (clear the stored
+   * declaration), and an ordered `{ values }` when levels are selected. A
+   * stored default survives an edit only while it is still one of the values.
+   */
+  const buildEffortInput = (): CustomProviderModelInput['effort'] => {
+    if (providerEffortLevels.length === 0) {
+      return undefined;
+    }
+    const values = providerEffortLevels.filter((level) => effortLevels.includes(level));
+    if (values.length === 0) {
+      return null;
+    }
+    const storedDefault = editing?.effort?.default;
+    return {
+      values,
+      ...(storedDefault !== undefined && values.includes(storedDefault) ? { default: storedDefault } : {}),
+    };
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -300,12 +341,17 @@ export default function ModelLibraryPanel({
         },
       }
       : {};
+    // `undefined` must leave the key out entirely: the server reads its absence
+    // as "keep the stored declaration" and `null` as "clear it".
+    const effortInput = buildEffortInput();
+    const effortPayload = effortInput === undefined ? {} : { effort: effortInput };
     try {
       if (editing) {
         await actions.update(selectedProvider, editing, {
           model: normalizedModel,
           id: normalizedId,
           ...configInput,
+          ...effortPayload,
         });
         setNotice(`${normalizedModel} was updated.`);
       } else if (duplicatingFrom) {
@@ -313,6 +359,7 @@ export default function ModelLibraryPanel({
           model: normalizedModel,
           id: normalizedId,
           ...configInput,
+          ...effortPayload,
         });
         setNotice(tSettings('modelLibrary.duplicate.notice', {
           source: duplicatingFrom.label,
@@ -323,6 +370,7 @@ export default function ModelLibraryPanel({
           model: normalizedModel,
           id: normalizedId,
           ...configInput,
+          ...effortPayload,
         });
         setNotice(`${normalizedModel} was added.`);
       }
@@ -518,6 +566,58 @@ export default function ModelLibraryPanel({
             </div>
           )}
 
+          {providerEffortLevels.length > 0 && (
+            <fieldset
+              className="mt-4 rounded-xl border border-border/70 bg-background/60 p-3"
+              data-testid="model-effort-levels"
+            >
+              <legend className="px-1 text-xs font-semibold text-foreground">
+                {t('chat:modelLibrary.effortLevels')}
+              </legend>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {providerEffortLevels.map((level) => {
+                  const selected = effortLevels.includes(level);
+                  return (
+                    <button
+                      key={level}
+                      type="button"
+                      aria-pressed={selected}
+                      data-effort-level={level}
+                      onClick={() => setEffortLevels((current) => (
+                        selected
+                          ? current.filter((entry) => entry !== level)
+                          : [...current, level]
+                      ))}
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium capitalize transition-colors ${
+                        selected
+                          ? 'border-primary/40 bg-primary/15 text-foreground'
+                          : 'border-border/70 bg-background text-muted-foreground hover:bg-muted/40 hover:text-foreground'
+                      }`}
+                    >
+                      {level}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] leading-4 text-muted-foreground">
+                  {t('chat:modelLibrary.effortLevelsHint')}
+                </p>
+                {showsClaudeLevelShortcut && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setEffortLevels([...providerEffortLevels])}
+                    className="h-7 shrink-0 rounded-lg"
+                  >
+                    {t('chat:modelLibrary.useClaudeLevels')}
+                  </Button>
+                )}
+              </div>
+            </fieldset>
+          )}
+
           {unsavedEnvKeys.length > 0 && (
             <div
               role="status"
@@ -592,6 +692,16 @@ export default function ModelLibraryPanel({
                             <Badge className="rounded-full px-2 py-0 text-[9px]">Custom</Badge>
                           </div>
                           <p className="mt-1 break-all font-mono text-[11px] text-muted-foreground">{option.value}</p>
+                          {option.effort && option.effort.values.length > 0 && (
+                            <p
+                              className="mt-1 text-[11px] text-muted-foreground"
+                              data-testid="model-effort-summary"
+                            >
+                              {t('chat:modelLibrary.effortSummary', {
+                                levels: option.effort.values.map((entry) => entry.value).join(' · '),
+                              })}
+                            </p>
+                          )}
                         </div>
                         {!confirming && (
                           <div className="flex shrink-0 items-center gap-1">
