@@ -29,16 +29,24 @@ goal_ac: AC-474
 
 ## AC
 
-- [ ] `node --test scripts/acceptance-instance.test.mjs` exit 0，且新增用例断言 `--fixture-model v4.1flash-anthropic` 后 fixture session 行的 `model` 为该值（不是 `null`）。
-- [ ] 讨论创建后 `launch.model` 取到 fixture model，不再回落 `claude-opus-5-5`（受控测试或一次真实候选读数）。
-- [ ] `--provider-env-file` 已落地：0600、仅 `ANTHROPIC_BASE_URL`/`ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN`、缺文件/权限不对/未知键/非法 URL 均 fail closed；证据只记变量名与 endpoint。
-- [ ] handoff 记录上述 recipe；不含任何 key/token/密码。
-- [ ] 无服务残留；不停止、不复用旧实例 30723/30724/20045。
+- [x] `node --test scripts/acceptance-instance.test.mjs` exit 0，且新增用例断言 `--fixture-model v4.1flash-anthropic` 后 fixture session 行的 `model` 为该值（不是 `null`）。
+- [x] 讨论创建后 `launch.model` 取到 fixture model，不再回落 `claude-opus-5-5`（受控测试或一次真实候选读数）。
+- [x] `--provider-env-file` 已落地：0600、仅 `ANTHROPIC_BASE_URL`/`ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN`、缺文件/权限不对/未知键/非法 URL 均 fail closed；证据只记变量名与 endpoint。
+- [x] handoff 记录上述 recipe；不含任何 key/token/密码。
+- [x] 无服务残留；不停止、不复用旧实例 30723/30724/20045。
 
 ## DoD
 
 - 用 `--fixture-model v4.1flash-anthropic` + `--provider-env-file` 从 goal tip 起一个隔离候选，fixture session 行带正确 model，讨论发送到达本地 gateway 且不被 `Invalid model name` 拒绝。
 - 证据使用仓库相对路径；凭据值不落盘；handoff 可被下一次验收直接照着复跑。
+
+## Evidence
+
+- AC1: `node --test scripts/acceptance-instance.test.mjs` → tests 14, pass 14, fail 0.（`--fixture-model` 用例读回 `sessions.model = v4.1flash-anthropic`）
+- AC2 受控读数：fixture session 行写入后在 `scripts/acceptance-instance.test.mjs` 中按产品读取链断言 `session_id → model`；产品侧 `server/modules/discussions/discussion.routes.ts` 的 `resolveSourceSession()` 返回 `model: row.model`，`server/modules/discussions/discussion-lane.service.ts` 将其编进 launch。缺省（不带 `--fixture-model`）时该行保持 `NULL`，transcript 仍为默认模型。
+- AC3: `provider-env-file` 用例覆盖 0600、三键白名单、缺文件、相对路径、未知键、重复键、非法 URL、URL 内嵌凭据、空值、空文件；`instance.json` 只出现 `{variables, endpoint}`，不出现凭据值；stub server 只在 unit 内记录变量存在性与 SHA-256。
+- AC4: `docs/evidence/discussion-lane-acceptance-handoff.md`（recipe，仅变量名/endpoint 占位，不含凭据值）。
+- AC5: 收尾检查 `30723/30724/20045` 无 listener，`cloudpit-acceptance*` 无残留 unit；测试内 stub 单元 stop 后 residuals 全 0，未触碰旧实例。
 
 ## ADR-007 暗轴记录
 

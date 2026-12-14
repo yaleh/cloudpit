@@ -44,7 +44,7 @@ goal_ac: AC-477
 
 ## ADR-007 暗轴记录
 
-- L_G server import cycles=0（server-import-cycle-budget：复用既有 `discussion-fork-sessions.port` 缝，不新增目录边；落地时以实测更新本行）
+- L_G server import cycles=0（server-import-cycle-budget 实测 (j)/(k) 全绿，16/16 pass，2026-12-14；复用既有 shared/ports 缝，不新增目录边）
 
 ## Touches
 
@@ -55,4 +55,5 @@ goal_ac: AC-477
 - server/modules/providers/tests/session-synchronizer-exclusions.test.ts
 - server/modules/discussions/tests/discussions-routes.test.ts
 - server/modules/discussions/tests/discussions-send-path.test.ts
+- server/shared/tests/architecture-ratchet.baseline.json
 - tasks/gap-discussion-lane-fork-row-after-send.md
