@@ -61,8 +61,10 @@ goal_ac: AC-474
 
 ## Blocker
 
-**2026-12-14T03:16:04.504Z — worker 未落地（exited-not-landed）**
+**2026-12-14T03:25:54.755Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/modules/providers/tests/claude-resident-name-live-mirror.test.ts:   AssertionError [ERR_ASSERTION]: the renamed process registers as the user's rung, the one a host-source frame lands as (nameSource="auto") [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the goal/GOAL-057 baseline red set: added=server/modules/providers/tests/claude-resident-name-live-mirror.test.ts,server/modules/providers/tests/claude-resident-name-live-mirror.test.ts changed=-]
+- 未落地原因：step=catch-up-develop: Auto-merging server/shared/tests/architecture-ratchet.baseline.json
+CONFLICT (content): Merge conflict in server/shared/tests/architecture-ratchet.baseline.json
+Automatic merge failed; fix conflicts and then commit the result.
 - run_id：wk-prod-anchor
-- session_id：f0989b29-6ee4-4458-8526-6bf84483769a
+- session_id：85ca3419-1177-4483-b963-a3f5120425a6
