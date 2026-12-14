@@ -2,7 +2,7 @@
 id: gap-acceptance-instance-fixture-model-seeding
 title: 验收夹具模型注入：--fixture-model 同时写入 fixture session 行，并移植
   --provider-env-file，避免讨论 launch 回落 claude-opus-5-5
-status: ready
+status: done
 labels:
   - gap
 parent: null
