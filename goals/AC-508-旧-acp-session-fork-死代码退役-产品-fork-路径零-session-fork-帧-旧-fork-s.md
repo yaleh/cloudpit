@@ -2,7 +2,7 @@
 id: AC-508
 title: 旧 ACP session/fork 死代码退役：产品 fork 路径零 session/fork 帧，旧 fork service 移除或标
   experiment-only
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-062
 criterion: "bash -c
@@ -25,6 +25,12 @@ origin: 2026-12-14 用户 yale 采纳
   gap-goal-062-retire-old-acp-session-fork-dead-code-ac 的提案 (a)，授权创建 AC-508 覆盖
   GOAL-062 范围第 6 条末项「清理旧 ACP session/fork 死代码」；criterion/expect 与提案逐字一致。
 activatedAt: 2026-12-14T15:46:57.553Z
+statusLog:
+  - at: 2026-12-14T16:05:35.164Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 timeoutMs: 600000
 branch: false
 phase: pre-merge
