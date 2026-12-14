@@ -2,7 +2,7 @@
 id: gap-agy-edit-replacement-containment
 title: "agy edit-and-resend: accept replacement text that contains or equals the
   old prompt"
-status: todo
+status: ready
 labels:
   - gap
 parent: null
