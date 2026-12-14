@@ -171,8 +171,20 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * this provider, not copies of another provider file; the only-shrinks rule
  * still binds going forward. Measured after the pre-exit `git merge develop`,
  * so the reading is the merged corpus, not a stale one.
+ *
+ * RECORDED CHANGE (2026-12-14, gap-agy-private-store-rewrite-core): re-pinned
+ * 101,194 → 101,413. The extraction added one real criterion file,
+ * `agy-private-store-rewrite-core.test.ts`: byte-for-byte equality of
+ * `rewriteConversation(replace-user-step/in-place)` and `applyEdit` across both
+ * transcripts, both chunk streams, SQLite steps/parent_references/gen_metadata,
+ * summary/FTS and the journal; the `keep-through-turn` cut before the next
+ * turn's first USER_INPUT with the anchor turn retained and no replacement; the
+ * `replace-user-step` cut at the anchor; and the branch arm writing nothing.
+ * These are new real-behaviour asserts for this provider's shared write path,
+ * not copies of another provider file; the only-shrinks rule still binds.
+ * Measured in this worktree before the pre-exit `git merge develop`.
  */
-const PROVIDER_TEST_LOC_BUDGET = 101_194;
+const PROVIDER_TEST_LOC_BUDGET = 101_413;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
