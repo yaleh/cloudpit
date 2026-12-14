@@ -52,12 +52,12 @@ AC-345 上一次 pass 在 `2026-12-13T08:01:49.291Z`（tree `83eb2eebf6b0b151ea8
 
 ## AC
 
-- [ ] AC1（承重）fixture workspace 在 arming 前存在：`grep -n "mkdirSync(workspacePath, { recursive: true })" e2e/voice-realtime-intent-control.spec.ts` 命中，且其行号小于第一次 `armScenario(api, workspacePath, SCENARIO)` 的行号；判据输出逐字含 `[e2e] fixture workspace: path=… exists=true`；该次 run 的 data dir 里 `test -d .../voice-intent-control-workspace` 为真。
-- [ ] AC2（承重）判据直跑绿：在最终 HEAD 上逐字执行 `f=e2e/voice-realtime-intent-control.spec.ts; [ -f "$f" ] || { echo "缺判据文件：$f" >&2; exit 1; }; DASHSCOPE_API_KEY= npx playwright test "$f"` 连续 ≥2 次，每次 exit 0 且输出 `8 passed`；逐次登记墙钟、data dir、`exists=true` 行。
-- [ ] AC3 红先反向读数（承重）：临时注释掉 `mkdirSync` 行、其余不动，同一命令退出 1，红逐字落在 beforeAll 的项目行等待（`beforeAll` hook timeout / `waiting for getByRole('button', { name: /^voice-intent-control-workspace/ })`），不是产品断言；贴出该轮 `error-context.md`，还原后 `git status` 无负控残留。
-- [ ] AC4 判据未弱化、范围受控：`grep -c "^  test(" e2e/voice-realtime-intent-control.spec.ts` = `8`；新增行匹配 `retries|repeat-each|test\\.skip|test\\.only|expect\\.soft` 的条数为 0；`goals/AC-345-…md` 的 `criterion:` / `expect:` / `timeoutMs` 逐字未改；`git diff` 不含任何被删的产品 `expect(` 行；出货命令逐字未改。
-- [ ] AC5 零云调用读数仍成立：用例 1 的三条云读数断言（blanked `DASHSCOPE_API_KEY`、upgrade 无 `authorization`、非 loopback 请求仅两条钉住的 chrome hosts、无非 loopback websocket）在绿跑中全部通过。
-- [ ] AC6 契约面：`npm run lint` exit 0；`npm run typecheck` exit 0；`git diff --name-only $(git merge-base develop HEAD)..HEAD` 全部落在 `## Touches` 内。
+- [x] AC1（承重）fixture workspace 在 arming 前存在：`grep -n "mkdirSync(workspacePath, { recursive: true })" e2e/voice-realtime-intent-control.spec.ts` 命中，且其行号小于第一次 `armScenario(api, workspacePath, SCENARIO)` 的行号；判据输出逐字含 `[e2e] fixture workspace: path=… exists=true`；该次 run 的 data dir 里 `test -d .../voice-intent-control-workspace` 为真。
+- [x] AC2（承重）判据直跑绿：在最终 HEAD 上逐字执行 `f=e2e/voice-realtime-intent-control.spec.ts; [ -f "$f" ] || { echo "缺判据文件：$f" >&2; exit 1; }; DASHSCOPE_API_KEY= npx playwright test "$f"` 连续 ≥2 次，每次 exit 0 且输出 `8 passed`；逐次登记墙钟、data dir、`exists=true` 行。
+- [x] AC3 红先反向读数（承重）：临时注释掉 `mkdirSync` 行、其余不动，同一命令退出 1，红逐字落在 beforeAll 的项目行等待（`beforeAll` hook timeout / `waiting for getByRole('button', { name: /^voice-intent-control-workspace/ })`），不是产品断言；贴出该轮 `error-context.md`，还原后 `git status` 无负控残留。
+- [x] AC4 判据未弱化、范围受控：`grep -c "^  test(" e2e/voice-realtime-intent-control.spec.ts` = `8`；新增行匹配 `retries|repeat-each|test\.skip|test\.only|expect\.soft` 的条数为 0；`goals/AC-345-…md` 的 `criterion:` / `expect:` / `timeoutMs` 逐字未改；`git diff` 不含任何被删的产品 `expect(` 行；出货命令逐字未改。
+- [x] AC5 零云调用读数仍成立：用例 1 的三条云读数断言（blanked `DASHSCOPE_API_KEY`、upgrade 无 `authorization`、非 loopback 请求仅两条钉住的 chrome hosts、无非 loopback websocket）在绿跑中全部通过。
+- [x] AC6 契约面：`npm run lint` exit 0；`npm run typecheck` exit 0；`git diff --name-only $(git merge-base develop HEAD)..HEAD` 全部落在 `## Touches` 内。
 
 ## DoD
 
@@ -67,3 +67,24 @@ AC-345 上一次 pass 在 `2026-12-13T08:01:49.291Z`（tree `83eb2eebf6b0b151ea8
 
 - `e2e/voice-realtime-intent-control.spec.ts`（`beforeAll` 在 `armScenario` 前 mkdir `workspacePath` 并打印存在性；8 个用例与断言不动）
 - `tasks/gap-ac345-intent-control-fixture-workspace-mkdir.md`（自触）
+
+## Evidence
+
+Implementation commit `87a0c5f43`; pre-merge develop merged cleanly ⇒ final HEAD `35125144c6b7c6417f35a32065102209cd6df408`.
+
+ADR-007 dark axis, measured (not prose):
+
+- L_D git numstat against merge-base: addedLines=9 deletedLines=0 files=1
+
+- AC1: `grep -n` on final HEAD reads `893:    fs.mkdirSync(workspacePath, { recursive: true });` and `939:    const seeded = await armScenario(api, workspacePath, SCENARIO);` (893 < 939). Green run prints `[e2e] fixture workspace: path=/home/yale/.cache/quay-e2e-tmp/quay-e2e-LQfeWF/debug-agent-home/voice-intent-control-workspace exists=true`; `test -d` true for data dirs `quay-e2e-GdHcNK`, `quay-e2e-baG7ox`, `quay-e2e-KoL1fk`, `quay-e2e-LQfeWF`, `quay-e2e-58ngTK`.
+- AC2 (final HEAD `35125144c`, consecutive runs, verbatim shipping command):
+  - run 1: data-dir=`/home/yale/.cache/quay-e2e-tmp/quay-e2e-LQfeWF`, wall=1.7m, `8 passed`, `exists=true`, exit 0.
+  - run 2: data-dir=`/home/yale/.cache/quay-e2e-tmp/quay-e2e-58ngTK`, wall=1.6m, `8 passed`, `exists=true`, exit 0.
+  - (pre-merge HEAD `87a0c5f43`: `quay-e2e-GdHcNK` 1.6m 8 passed; `quay-e2e-baG7ox` 1.6m 8 passed; `quay-e2e-KoL1fk` 1.6m 8 passed.)
+- AC3 negative control (only the `mkdirSync` line commented out, everything else untouched), same command exit 1, verbatim:
+  - `"beforeAll" hook timeout of 60000ms exceeded.`
+  - `Error: locator.waitFor: Target page, context or browser has been closed` / `waiting for getByRole('button', { name: /^voice-intent-control-workspace/ }).first() to be visible`
+  - `1 failed` / `7 did not run`; data-dir `quay-e2e-SsmIfw`, `exists=false`; `test-results/voice-realtime-intent-cont-cf03e-s-ahead-of-what-followed-it/error-context.md` carries both lines above. Restored: `git status --porcelain` empty.
+- AC4: `grep -c "^  test("` = 8; added lines matching `retries|repeat-each|test\.skip|test\.only|expect\.soft` = 0; `goals/` untouched; no deleted `expect(` line; shipping command unchanged.
+- AC5: green generic run prints `cloud.dialed=1 cloud.strayHosts=[] cloud.webSockets=[]` with `DASHSCOPE_API_KEY=` blanked; case 1 assertions all passed.
+- AC6: `npm run lint` exit 0 (warnings only, pre-existing); `npm run typecheck` exit 0; `git diff --name-only $(git merge-base develop HEAD)..HEAD` = `e2e/voice-realtime-intent-control.spec.ts` only; `anti-drift-touches-check` ⇒ `ANTI-DRIFT OK … all within declared Touches`; `worker-driver --verify-run` ⇒ `not-evaluated / no-scoped-command-declared` (no scoped command declared for this task, as expected).
