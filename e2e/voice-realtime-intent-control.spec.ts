@@ -885,6 +885,15 @@ test.describe('voice realtime intent control', () => {
     // `DEBUG_AGENT_HOME` and refuses a `projectPath` outside it.
     workspacePath = path.join(fixtureHome, 'voice-intent-control-workspace');
     workspaceName = path.basename(workspacePath);
+    // `/api/projects` marks a project `dirMissing: true` when its stat fails. Since the temporary
+    // project group landed (`d5c2fae0c`) such rows render only inside a DEFAULT-COLLAPSED group, so
+    // `projectRow(...).waitFor({ state: 'visible' })` below never sees them and the beforeAll hook
+    // burns its 60 s budget. Creating the directory keeps the row in the ordinary project list.
+    // The control plane only mkdirs the transcript bucket under this path, never `projectPath` itself.
+    fs.mkdirSync(workspacePath, { recursive: true });
+    // Mechanical reading of the ordering, printed rather than asserted: this line runs BEFORE
+    // `armScenario()` and the first `page.goto('/')` below and reports what is actually on disk.
+    console.log(`[e2e] fixture workspace: path=${workspacePath} exists=${fs.existsSync(workspacePath)}`);
 
     const bootstrap = await request.newContext({ baseURL: clientUrl });
     const token = await createAccount(bootstrap);
