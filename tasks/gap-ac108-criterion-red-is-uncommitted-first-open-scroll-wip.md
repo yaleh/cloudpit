@@ -3,7 +3,7 @@ id: gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip
 title: AC-108 判据红在主检出未提交 first-open scroll WIP 的 ChatInterface 崩溃：在 gate 的 tree
   0cbeaa6f（提交 4e09f180d）净检出直跑 AC-108 全绿（maxGap 0、growthStepsInStream
   22）——verification/attribution，remedy 归 WIP 归属方
-status: todo
+status: ready
 labels:
   - gap
 parent: null
