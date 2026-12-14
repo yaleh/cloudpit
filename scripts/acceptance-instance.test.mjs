@@ -23,14 +23,26 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
+import Database from 'better-sqlite3';
+
+import {
+  FIXTURE_MODEL_PATTERN,
+  FIXTURE_SESSION_MODEL,
+  buildIsolatedEnv,
+  loadProviderEnvFile,
+  seedFixtureSessionModel,
+} from './acceptance-instance.mjs';
+
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = path.join(REPO_ROOT, 'scripts', 'acceptance-instance.mjs');
 
 // ---------------------------- STUB SERVER (runs inside the unit) ----------------------------
 
 const STUB_SERVER_SOURCE = String.raw`
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -41,11 +53,56 @@ const stateRoot = path.dirname(process.env.HOME);
 const projectDir = path.join(stateRoot, 'projects', 'acceptance-fixture-project');
 const claudeProjects = path.join(process.env.HOME, '.claude', 'projects');
 let sessionId = null;
+let transcriptPath = null;
 try {
   const directory = fs.readdirSync(claudeProjects)[0];
   const file = fs.readdirSync(path.join(claudeProjects, directory)).find((entry) => entry.endsWith('.jsonl'));
   sessionId = file ? file.replace(/\.jsonl$/, '') : null;
+  transcriptPath = file ? path.join(claudeProjects, directory, file) : null;
 } catch { sessionId = null; }
+
+// The provider-env injection is observed from INSIDE the unit: the two credential spellings are
+// reduced to a presence flag and a SHA-256, so a leak check elsewhere can still read the file.
+try {
+  fs.writeFileSync(path.join(stateRoot, 'provider-env-dump.json'), JSON.stringify({
+    ANTHROPIC_BASE_URL: process.env.ANTHROPIC_BASE_URL ?? null,
+    hasApiKey: Boolean(process.env.ANTHROPIC_API_KEY),
+    hasAuthToken: Boolean(process.env.ANTHROPIC_AUTH_TOKEN),
+    authTokenSha256: process.env.ANTHROPIC_AUTH_TOKEN
+      ? crypto.createHash('sha256').update(process.env.ANTHROPIC_AUTH_TOKEN).digest('hex')
+      : null,
+  }));
+} catch { /* the observation is best-effort; the ownership manifest is the primary reading */ }
+
+// The product's scanner INSERTs the session row before the API exposes it. This stub reproduces
+// that shape with the real driver (resolved from the repository, not the snapshot — a snapshot
+// carries no node_modules), so the script's model seeding is exercised against a real SQLite row.
+try {
+  const requireRepoModule = createRequire(path.join(${JSON.stringify(REPO_ROOT)}, 'package.json'));
+  const Database = requireRepoModule('better-sqlite3');
+  const cloudpit = path.join(stateRoot, 'cloudpit');
+  fs.mkdirSync(cloudpit, { recursive: true, mode: 0o700 });
+  const database = new Database(path.join(cloudpit, 'auth.db'), { timeout: 5000 });
+  database.exec([
+    'CREATE TABLE IF NOT EXISTS sessions (',
+    '  session_id TEXT NOT NULL PRIMARY KEY,',
+    "  provider TEXT NOT NULL DEFAULT 'claude',",
+    '  provider_session_id TEXT,',
+    '  project_path TEXT,',
+    '  jsonl_path TEXT,',
+    '  model TEXT,',
+    '  effort TEXT,',
+    '  model_provider_id TEXT,',
+    '  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP',
+    ')',
+  ].join('\n'));
+  if (sessionId) {
+    database.prepare(
+      'INSERT OR IGNORE INTO sessions (session_id, provider, provider_session_id, project_path, jsonl_path, model) VALUES (?, ?, ?, ?, ?, ?)',
+    ).run(sessionId, 'claude', sessionId, projectDir, transcriptPath, null);
+  }
+  database.close();
+} catch { /* the database fixture is best-effort; the API still answers from the transcript */ }
 
 let registered = null;
 const port = Number(process.env.SERVER_PORT);
@@ -574,3 +631,225 @@ test('--help exits 0 and a missing command exits non-zero with a named error', (
   assert.equal(parseJson(missing.stdout).error, 'usage');
 });
 
+
+// ---------------------------- PROVIDER ENV INJECTION ----------------------------
+
+/** @param {any} fixture @param {string} body @param {number} [mode] @returns {string} */
+function writeProviderEnv(fixture, body, mode = 0o600) {
+  const file = path.join(fixture.dir, `provider-env-${Date.now()}-${Math.random().toString(16).slice(2)}`);
+  fs.writeFileSync(file, body, { encoding: 'utf8', mode });
+  fs.chmodSync(file, mode);
+  return file;
+}
+
+test('a 0600 provider env file reaches the unit env -i and never its secrets into the manifest', (t) => {
+  const fixture = makeFixture();
+  t.after(() => fs.rmSync(fixture.dir, { recursive: true, force: true }));
+  const secret = 'sk-acceptance-fixture-token';
+  const envFile = writeProviderEnv(fixture, [
+    'ANTHROPIC_BASE_URL=http://127.0.0.1:26510/',
+    `ANTHROPIC_AUTH_TOKEN=${secret}`,
+    '',
+  ].join('\n'));
+
+  const started = runScript(fixture, startArgs(fixture, ['--provider-env-file', envFile]));
+  assert.equal(started.status, 0, `start must accept a 0600 provider env file\nstdout=${started.stdout}\nstderr=${started.stderr}`);
+  const summary = parseJson(started.stdout);
+  assert.deepEqual(summary.providerEnv.variables, ['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN']);
+  assert.equal(summary.providerEnv.endpoint, 'http://127.0.0.1:26510/');
+  assert.equal('ANTHROPIC_AUTH_TOKEN' in summary.env, false, 'the mutable env table must not carry a secret');
+
+  // The ownership manifest records names + endpoint only.
+  const manifestText = fs.readFileSync(path.join(fixture.stateDir, 'instance.json'), 'utf8');
+  assert.equal(manifestText.includes(secret), false, 'instance.json must never carry the credential value');
+  const manifest = JSON.parse(manifestText);
+  assert.deepEqual(manifest.providerEnv.variables, ['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN']);
+  assert.equal(manifest.providerEnv.endpoint, 'http://127.0.0.1:26510/');
+
+  // The unit really received the values: the stub server reduced them to non-secret readings.
+  const dump = JSON.parse(fs.readFileSync(path.join(fixture.stateDir, 'provider-env-dump.json'), 'utf8'));
+  assert.equal(dump.ANTHROPIC_BASE_URL, 'http://127.0.0.1:26510/');
+  assert.equal(dump.hasAuthToken, true);
+  assert.equal(dump.authTokenSha256, spawnSync(process.execPath, ['-e', `process.stdout.write(require('node:crypto').createHash('sha256').update(${JSON.stringify(secret)}).digest('hex'))`], { encoding: 'utf8' }).stdout);
+  assert.equal(dump.hasApiKey, false);
+
+  const stopped = runScript(fixture, ['stop', '--state-dir', fixture.stateDir, '--json']);
+  assert.equal(stopped.status, 0, `stop must succeed\nstdout=${stopped.stdout}\nstderr=${stopped.stderr}`);
+});
+
+test('provider env injection fails closed on every ambiguous shape', (t) => {
+  const cases = [
+    { name: 'unknown key', body: 'ANTHROPIC_BASE_URL=http://127.0.0.1:1/\nEVIL=1\n', mode: 0o600, code: 'provider-env-key-unknown' },
+    { name: 'duplicate key', body: 'ANTHROPIC_BASE_URL=http://127.0.0.1:1/\nANTHROPIC_BASE_URL=http://127.0.0.1:2/\n', mode: 0o600, code: 'provider-env-key-duplicate' },
+    { name: 'invalid url', body: 'ANTHROPIC_BASE_URL=not-a-url\n', mode: 0o600, code: 'provider-env-url-invalid' },
+    { name: 'url credentials', body: 'ANTHROPIC_BASE_URL=http://user:pw@127.0.0.1:1/\n', mode: 0o600, code: 'provider-env-url-credentials' },
+    { name: 'empty value', body: 'ANTHROPIC_AUTH_TOKEN=\n', mode: 0o600, code: 'provider-env-value-invalid' },
+    { name: 'wrong mode', body: 'ANTHROPIC_AUTH_TOKEN=x\n', mode: 0o644, code: 'provider-env-file-mode' },
+    { name: 'empty file', body: '# nothing\n', mode: 0o600, code: 'provider-env-empty' },
+  ];
+  for (const entry of cases) {
+    const fixture = makeFixture();
+    t.after(() => fs.rmSync(fixture.dir, { recursive: true, force: true }));
+    const envFile = writeProviderEnv(fixture, entry.body, entry.mode);
+    const started = runScript(fixture, startArgs(fixture, ['--provider-env-file', envFile]));
+    assert.notEqual(started.status, 0, `${entry.name} must fail closed`);
+    assert.equal(parseJson(started.stdout).error, entry.code, `${entry.name} must name ${entry.code}`);
+  }
+
+  const fixture = makeFixture();
+  t.after(() => fs.rmSync(fixture.dir, { recursive: true, force: true }));
+  const missing = runScript(fixture, startArgs(fixture, ['--provider-env-file', path.join(fixture.dir, 'absent.env')]));
+  assert.notEqual(missing.status, 0);
+  assert.equal(parseJson(missing.stdout).error, 'provider-env-file-missing');
+
+  const relative = runScript(fixture, startArgs(fixture, ['--provider-env-file', 'relative.env']));
+  assert.notEqual(relative.status, 0);
+  assert.equal(parseJson(relative.stdout).error, 'provider-env-file-not-absolute');
+});
+
+test('the loader itself returns env values but only names + endpoint as metadata', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'provider-env-loader-'));
+  try {
+    const file = path.join(dir, 'env');
+    fs.writeFileSync(file, '# comment\nANTHROPIC_BASE_URL=http://127.0.0.1:9/v1\nANTHROPIC_API_KEY=k\n', { mode: 0o600 });
+    fs.chmodSync(file, 0o600);
+    const loaded = loadProviderEnvFile(file);
+    assert.equal(loaded.env.ANTHROPIC_API_KEY, 'k');
+    assert.equal(loaded.endpoint, 'http://127.0.0.1:9/v1');
+    assert.deepEqual(loaded.variables, ['ANTHROPIC_BASE_URL', 'ANTHROPIC_API_KEY']);
+    assert.equal(JSON.stringify({ variables: loaded.variables, endpoint: loaded.endpoint }).includes('"k"'), false);
+
+    // buildIsolatedEnv carries the extra rows into the exact `env -i` entry list.
+    const env = buildIsolatedEnv({
+      stateRoot: path.join(dir, 'state'),
+      port: 1,
+      jwtSecret: 'probe',
+      binaries: { node: process.execPath },
+      extra: loaded.env,
+    });
+    assert.ok(env.entries.includes('ANTHROPIC_BASE_URL=http://127.0.0.1:9/v1'));
+    assert.ok(env.entries.includes('ANTHROPIC_API_KEY=k'));
+    assert.equal('ANTHROPIC_API_KEY' in env.mutable, false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------- FIXTURE MODEL SEEDING ----------------------------
+
+/** @param {any} fixture @returns {Array<{session_id:string, model:string|null}>} */
+function readSessionRows(fixture) {
+  const database = new Database(path.join(fixture.stateDir, 'cloudpit', 'auth.db'), { readonly: true });
+  try {
+    return database.prepare('SELECT session_id, model FROM sessions ORDER BY session_id').all();
+  } finally {
+    database.close();
+  }
+}
+
+/** @param {string} stateRoot @returns {any} */
+function createSessionDatabase(stateRoot) {
+  const cloudpit = path.join(stateRoot, 'cloudpit');
+  fs.mkdirSync(cloudpit, { recursive: true, mode: 0o700 });
+  const database = new Database(path.join(cloudpit, 'auth.db'));
+  database.exec([
+    'CREATE TABLE IF NOT EXISTS sessions (',
+    '  session_id TEXT NOT NULL PRIMARY KEY,',
+    "  provider TEXT NOT NULL DEFAULT 'claude',",
+    '  provider_session_id TEXT,',
+    '  project_path TEXT,',
+    '  jsonl_path TEXT,',
+    '  model TEXT,',
+    '  effort TEXT,',
+    '  model_provider_id TEXT,',
+    '  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP',
+    ')',
+  ].join('\n'));
+  return database;
+}
+
+test('--fixture-model names the transcript model AND seeds the fixture session row', (t) => {
+  const fixture = makeFixture();
+  t.after(() => fs.rmSync(fixture.dir, { recursive: true, force: true }));
+
+  const started = runScript(fixture, startArgs(fixture, ['--fixture-model', 'v4.1flash-anthropic']));
+  assert.equal(started.status, 0, `start must accept a model token\nstdout=${started.stdout}\nstderr=${started.stderr}`);
+  const summary = parseJson(started.stdout);
+  assert.equal(summary.fixture.model, 'v4.1flash-anthropic');
+
+  const transcriptRows = fs.readFileSync(summary.fixture.transcriptPath, 'utf8').trim().split('\n').map((row) => JSON.parse(row));
+  const assistant = transcriptRows.find((row) => row?.message?.role === 'assistant');
+  assert.equal(assistant.message.model, 'v4.1flash-anthropic');
+
+  // The discussion lane compiles launch.model from the SESSION ROW, not the transcript.
+  const sessions = readSessionRows(fixture);
+  assert.equal(sessions.length, 1);
+  assert.equal(sessions[0].session_id, summary.fixture.sessionId);
+  assert.equal(sessions[0].model, 'v4.1flash-anthropic', 'the fixture session row must carry the requested model, not NULL');
+
+  const stopped = runScript(fixture, ['stop', '--state-dir', fixture.stateDir, '--json']);
+  assert.equal(stopped.status, 0, `stop must succeed\nstdout=${stopped.stdout}\nstderr=${stopped.stderr}`);
+});
+
+test('without --fixture-model the fixture session row is left untouched', (t) => {
+  const fixture = makeFixture();
+  t.after(() => fs.rmSync(fixture.dir, { recursive: true, force: true }));
+
+  const started = runScript(fixture, startArgs(fixture));
+  assert.equal(started.status, 0, `start must succeed\nstdout=${started.stdout}\nstderr=${started.stderr}`);
+  const summary = parseJson(started.stdout);
+
+  const transcriptRows = fs.readFileSync(summary.fixture.transcriptPath, 'utf8').trim().split('\n').map((row) => JSON.parse(row));
+  const assistant = transcriptRows.find((row) => row?.message?.role === 'assistant');
+  assert.equal(assistant.message.model, FIXTURE_SESSION_MODEL, 'the transcript keeps its default model');
+
+  const sessions = readSessionRows(fixture);
+  assert.equal(sessions.length, 1);
+  assert.equal(sessions[0].model, null, 'omitting --fixture-model must not write the row');
+
+  const stopped = runScript(fixture, ['stop', '--state-dir', fixture.stateDir, '--json']);
+  assert.equal(stopped.status, 0, `stop must succeed\nstdout=${stopped.stdout}\nstderr=${stopped.stderr}`);
+});
+
+test('seedFixtureSessionModel updates only the named row, is idempotent, and refuses ambiguous input', async () => {
+  assert.equal(FIXTURE_MODEL_PATTERN.test('v4.1flash-anthropic'), true);
+  assert.equal(FIXTURE_MODEL_PATTERN.test('bad;rm -rf'), false);
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fixture-model-seed-'));
+  try {
+    const stateRoot = path.join(dir, 'state');
+    let database = createSessionDatabase(stateRoot);
+    const insert = database.prepare('INSERT INTO sessions (session_id, provider, model) VALUES (?, ?, ?)');
+    insert.run('fixture-session', 'claude', null);
+    insert.run('other-session', 'claude', 'claude-opus-5-5');
+    database.close();
+
+    const first = await seedFixtureSessionModel({ stateRoot, sessionId: 'fixture-session', model: 'v4.1flash-anthropic' });
+    assert.equal(first.previousModel, null);
+    assert.equal(first.model, 'v4.1flash-anthropic');
+    assert.equal(first.changes, 1);
+
+    database = new Database(path.join(stateRoot, 'cloudpit', 'auth.db'), { readonly: true });
+    const rows = database.prepare('SELECT session_id, model FROM sessions ORDER BY session_id').all();
+    database.close();
+    assert.deepEqual(rows, [
+      { session_id: 'fixture-session', model: 'v4.1flash-anthropic' },
+      { session_id: 'other-session', model: 'claude-opus-5-5' },
+    ]);
+
+    // A restart re-runs the same write and observes the value it already wrote.
+    const second = await seedFixtureSessionModel({ stateRoot, sessionId: 'fixture-session', model: 'v4.1flash-anthropic' });
+    assert.equal(second.previousModel, 'v4.1flash-anthropic');
+
+    await assert.rejects(
+      () => seedFixtureSessionModel({ stateRoot, sessionId: 'missing-session', model: 'v4.1flash-anthropic' }),
+      (error) => error.code === 'fixture-session-row-missing',
+    );
+    await assert.rejects(
+      () => seedFixtureSessionModel({ stateRoot, sessionId: 'fixture-session', model: 'bad;rm -rf' }),
+      (error) => error.code === 'fixture-model-invalid',
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
