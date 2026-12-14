@@ -1,11 +1,18 @@
 ---
 id: GOAL-061
 title: 自动生成可重放的任务历史语义对比报告
-status: draft
+status: active
 kind: goal
 origin: 基于 2026-12-13 的真实 task-history
   语义生成对比实验及本会话确认的自动化实现方案；用户授权创建并激活目标。实现范围：只读获取 Quay task
   数据、冻结可重放快照、机械基线、受控结构化语义生成、证据校验/人工裁决队列、Cockpit 展示。
+activatedAt: 2026-12-14T07:25:20.154Z
+statusLog:
+  - at: 2026-12-14T07:25:20.154Z
+    from: draft
+    to: active
+    actor: goal-cli
+    reason: ""
 ---
 ## 背景
 
