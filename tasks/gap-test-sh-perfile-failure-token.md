@@ -2,7 +2,7 @@
 id: gap-test-sh-perfile-failure-token
 title: test.sh 的失败行缺少结构化失败文本：在 __PERFILE__ 之后发射 __PERFILE_FAILURE__ <path>
   failure=<token>，供 fan-in baseline A/B 优先读取
-status: todo
+status: ready
 labels:
   - gap
 parent: null
