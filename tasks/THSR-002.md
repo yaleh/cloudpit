@@ -30,3 +30,7 @@ Define prompt and report schema versions, deterministic task batching, and a glo
 ## DoD
 
 Run the generator on the frozen materials from THSR-001 and attach the JSON report plus raw model output/config provenance. Demonstrate a complete unattended invocation from manifest to report and a replay with the same manifest; record any model-dependent variation rather than claiming semantic determinism. Run focused schema and fixture tests. No task mutation, evidence adjudication subsystem, or Cockpit UI is included.
+
+## Touches
+
+- tasks/THSR-002.md
