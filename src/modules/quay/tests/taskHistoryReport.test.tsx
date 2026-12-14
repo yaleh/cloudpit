@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 
 import { fireEvent, render, waitFor } from '@testing-library/react';
 import React from 'react';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, test, vi } from 'vitest';
 
 import TaskHistoryReport from '@/modules/quay/TaskHistoryReport';
 import type {
@@ -19,8 +19,18 @@ import type {
  * out loud; and the published declaration a scenario reads matches what is drawn.
  */
 
-const apiMock = vi.hoisted(() => ({ quayTaskHistoryReport: vi.fn() }));
-vi.mock('@/shared/api', () => ({ api: { quayTaskHistoryReport: apiMock.quayTaskHistoryReport } }));
+const apiMock = vi.hoisted(() => ({
+  quayTaskHistoryReport: vi.fn(),
+  quayTaskHistoryReportRefresh: vi.fn(),
+  quayTaskHistoryReportGeneration: vi.fn(),
+}));
+vi.mock('@/shared/api', () => ({
+  api: {
+    quayTaskHistoryReport: apiMock.quayTaskHistoryReport,
+    quayTaskHistoryReportRefresh: apiMock.quayTaskHistoryReportRefresh,
+    quayTaskHistoryReportGeneration: apiMock.quayTaskHistoryReportGeneration,
+  },
+}));
 
 const PROJECT_ID = 'cloudpit-project-uuid';
 const FLEET_PROJECT_ID = 'cloudpit';
@@ -120,14 +130,34 @@ function answer(body: unknown, status = 200): Response {
   return { status, json: async () => body } as unknown as Response;
 }
 
-function publish(container: HTMLElement): TaskHistoryReportSummary {
+function publish(container: HTMLElement): TaskHistoryReportSummary & { generation?: { status: string } } {
   const node = container.querySelector('[data-testid="cockpit-task-history-report"]');
   assert.ok(node !== null);
-  return JSON.parse(node.getAttribute('data-cockpit-task-history-report') ?? '{}') as TaskHistoryReportSummary;
+  return JSON.parse(node.getAttribute('data-cockpit-task-history-report') ?? '{}') as
+    TaskHistoryReportSummary & { generation?: { status: string } };
+}
+
+function generation(status: string, overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    status,
+    runId: status === 'idle' ? null : 'run-2026-12-14',
+    startedAt: status === 'idle' ? null : NOW,
+    finishedAt: status === 'running' || status === 'idle' ? null : NOW,
+    code: null,
+    message: null,
+    ...overrides,
+  };
+}
+
+function generationAnswer(body: Record<string, unknown>): Response {
+  return answer({ ok: true, projectId: PROJECT_ID, generation: body });
 }
 
 beforeEach(() => {
   apiMock.quayTaskHistoryReport.mockReset();
+  apiMock.quayTaskHistoryReportRefresh.mockReset();
+  apiMock.quayTaskHistoryReportGeneration.mockReset();
+  apiMock.quayTaskHistoryReportGeneration.mockResolvedValue(generationAnswer(generation('idle')));
 });
 
 test('a fresh report separates Quay mechanical facts from model interpretation and exposes provenance', async () => {
@@ -256,4 +286,88 @@ test('a failed transport read is an error, not a fabricated empty report', async
   await waitFor(() => assert.ok(getByTestId('task-history-placeholder')));
   assert.match(getByTestId('task-history-placeholder').textContent ?? '', /Report unavailable: http-503/);
   assert.equal(publish(container).state, 'error');
+});
+
+test('the primary button reads Generate report with no report and Regenerate when one exists', async () => {
+  apiMock.quayTaskHistoryReport.mockResolvedValue(answer({
+    ok: false, state: 'none', projectId: PROJECT_ID, reason: 'no-report-run', readErrors: [],
+  }));
+  const empty = render(<TaskHistoryReport projectId={PROJECT_ID} fleetProjectId={FLEET_PROJECT_ID} />);
+  await waitFor(() => assert.ok(empty.getByTestId('task-history-unavailable')));
+  assert.equal(empty.getByTestId('task-history-generate').textContent, 'Generate report');
+  empty.unmount();
+
+  apiMock.quayTaskHistoryReport.mockResolvedValue(answer(reading()));
+  const present = render(<TaskHistoryReport projectId={PROJECT_ID} fleetProjectId={FLEET_PROJECT_ID} />);
+  await waitFor(() => assert.ok(present.getByTestId('task-history-generated-at')));
+  assert.equal(present.getByTestId('task-history-generate').textContent, 'Regenerate');
+});
+
+test('click starts one job, disables the button while running, then reloads on success', async () => {
+  apiMock.quayTaskHistoryReport.mockResolvedValue(answer(reading()));
+  apiMock.quayTaskHistoryReportRefresh.mockResolvedValue(answer({
+    ok: true, runId: 'run-2026-12-14', status: 'running', startedAt: NOW,
+  }, 202));
+  const { getByTestId, container } = render(
+    <TaskHistoryReport projectId={PROJECT_ID} fleetProjectId={FLEET_PROJECT_ID} />,
+  );
+  await waitFor(() => assert.ok(getByTestId('task-history-generated-at')));
+  await waitFor(() => assert.ok(apiMock.quayTaskHistoryReportGeneration.mock.calls.length >= 1));
+
+  apiMock.quayTaskHistoryReportGeneration.mockReset();
+  apiMock.quayTaskHistoryReportGeneration
+    .mockResolvedValueOnce(generationAnswer(generation('running')))
+    .mockResolvedValue(generationAnswer(generation('succeeded')));
+
+  fireEvent.click(getByTestId('task-history-generate'));
+  await waitFor(() => assert.equal(getByTestId('task-history-generate').textContent, 'Generating…'));
+  assert.equal((getByTestId('task-history-generate') as HTMLButtonElement).disabled, true);
+  assert.equal(apiMock.quayTaskHistoryReportRefresh.mock.calls.length, 1, 'one click starts one job');
+
+  await waitFor(
+    () => assert.equal((getByTestId('task-history-generate') as HTMLButtonElement).disabled, false),
+    { timeout: 4_000 },
+  );
+  assert.ok(apiMock.quayTaskHistoryReport.mock.calls.length >= 2, 'a terminal job reloads the reading');
+  assert.equal(publish(container).generation?.status, 'succeeded');
+});
+
+test('a failed job names its code/message and keeps the last successful report', async () => {
+  apiMock.quayTaskHistoryReport.mockResolvedValue(answer(reading()));
+  apiMock.quayTaskHistoryReportRefresh.mockResolvedValue(answer({
+    ok: true, runId: 'run-bad', status: 'running', startedAt: NOW,
+  }, 202));
+  apiMock.quayTaskHistoryReportGeneration.mockReset();
+  apiMock.quayTaskHistoryReportGeneration.mockResolvedValue(
+    generationAnswer(generation('failed', { code: 'provider-failed', message: 'provider exited 7' })),
+  );
+  const { getByTestId } = render(<TaskHistoryReport projectId={PROJECT_ID} fleetProjectId={FLEET_PROJECT_ID} />);
+  await waitFor(() => assert.ok(getByTestId('task-history-generated-at')));
+
+  fireEvent.click(getByTestId('task-history-generate'));
+  await waitFor(() => assert.ok(getByTestId('task-history-generation-failure')));
+  const failure = getByTestId('task-history-generation-failure').textContent ?? '';
+  assert.match(failure, /provider-failed/);
+  assert.match(failure, /provider exited 7/);
+  assert.ok(getByTestId('task-history-semantic'), 'the preserved report stays drawn');
+  assert.equal(getByTestId('task-history-generate').textContent, 'Regenerate');
+  assert.equal((getByTestId('task-history-generate') as HTMLButtonElement).disabled, false);
+});
+
+test('a second trigger while a job is in flight is refused and leaves the running state visible', async () => {
+  apiMock.quayTaskHistoryReport.mockResolvedValue(answer(reading()));
+  apiMock.quayTaskHistoryReportRefresh.mockResolvedValue(answer({
+    ok: false, reason: 'generation-in-flight', projectId: PROJECT_ID,
+  }, 409));
+  apiMock.quayTaskHistoryReportGeneration
+    .mockResolvedValueOnce(generationAnswer(generation('idle')))
+    .mockResolvedValue(generationAnswer(generation('running')));
+  const { getByTestId } = render(<TaskHistoryReport projectId={PROJECT_ID} fleetProjectId={FLEET_PROJECT_ID} />);
+  await waitFor(() => assert.ok(getByTestId('task-history-generated-at')));
+
+  fireEvent.click(getByTestId('task-history-generate'));
+  await waitFor(() => assert.equal(getByTestId('task-history-generate').textContent, 'Generating…'));
+  assert.equal(apiMock.quayTaskHistoryReportRefresh.mock.calls.length, 1);
+  assert.equal((getByTestId('task-history-generate') as HTMLButtonElement).disabled, true);
+  assert.equal(getByTestId('cockpit-task-history-report').getAttribute('data-generation-state'), 'running');
 });

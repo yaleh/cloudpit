@@ -355,6 +355,12 @@ export function expectationFailures(expect, reading, previous = {}) {
         if (actual !== expected) fail(key, expected, actual);
         break;
       }
+      case 'taskHistoryReportGenerationStatus': {
+        // THSR-005: the published generation job state (`idle|running|succeeded|failed`).
+        const actual = reading.cockpit?.taskHistoryReport?.generation?.status ?? null;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
       case 'taskHistoryReportMechanicalStatusCounts': {
         const actual = reading.cockpit?.taskHistoryReport?.mechanical?.statusCounts ?? null;
         if (!isRecord(expected) || !sameJson(actual, expected)) fail(key, expected, actual);

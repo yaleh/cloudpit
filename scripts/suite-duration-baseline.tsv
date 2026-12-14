@@ -735,7 +735,7 @@
 # the new gate-free (build) arm included: 3896 ms, still below the 3907 ms reading, so
 # the line is not re-pinned. A stale-dist rebuild+real invocation measured 62083 ms.
 3907	server/modules/providers/tests/agy-fork-real-app-acceptance.test.ts
-# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-fork-retired-acp-session-fork.test.ts
-# (gap-goal-062-retire-old-acp-session-fork-dead-code-ac, added 2026-12-14: a new criterion file; no green ledger round
-# contains it yet). 1700 ms keeps it out of the top-8 slowest probe.
-1700	server/modules/providers/tests/agy-fork-retired-acp-session-fork.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/quay/tests/task-history-report.refresh.test.ts
+# (THSR-005, added 2026-12-14): the file's own isolated run measured 1046 ms (3/3 pass),
+# so the probe keeps a real reading rather than a placeholder.
+1046	server/modules/quay/tests/task-history-report.refresh.test.ts
