@@ -53,6 +53,7 @@ goal_ac: AC-477
 - server/modules/providers/list/claude/claude-session-synchronizer.provider.ts
 - server/shared/ports/discussion-fork-sessions.port.ts (new)
 - server/modules/providers/tests/session-synchronizer-exclusions.test.ts
+- server/modules/providers/tests/provider-runtime-contract.test.ts
 - server/modules/discussions/tests/discussions-routes.test.ts
 - server/modules/discussions/tests/discussions-send-path.test.ts
 - server/shared/tests/architecture-ratchet.baseline.json
