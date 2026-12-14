@@ -1,0 +1,135 @@
+import type { TaskHistoryReportFailure, TaskHistoryReportSummary } from '@/modules/quay/taskHistoryReport';
+import {
+  summarizeTaskHistoryReport,
+  taskEvidenceBoardPath,
+  unavailableTaskHistoryReportSummary,
+} from '@/modules/quay/taskHistoryReport';
+import { useTaskHistoryReport } from '@/modules/quay/useTaskHistoryReport';
+import { TaskHistoryReportReadingBody } from '@/modules/quay/TaskHistoryReportSections';
+
+/**
+ * The Cockpit project view's task-history report surface (THSR-004).
+ *
+ * It is drawn ABOVE the Quay panel: the semantic story (what changed, what is open, what needs a
+ * human ruling) is the primary project view, while Quay remains the authority for live status.
+ * The two are visually separate groups, not one blended list.
+ *
+ * READ-ONLY. The only interaction is focusing an evidence task that the board's own rail already
+ * declares; an evidence ref that is not focusable is a link to the project board. Nothing here
+ * writes a task, a report or a session association.
+ */
+
+function StateBadge({ state }: { state: TaskHistoryReportSummary['state'] }) {
+  const label: Record<TaskHistoryReportSummary['state'], string> = {
+    loading: 'Loading',
+    fresh: 'Fresh',
+    stale: 'Stale',
+    failed: 'Refresh failed',
+    none: 'No report',
+    error: 'Read failed',
+  };
+  const tone = state === 'fresh'
+    ? 'border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
+    : state === 'stale'
+      ? 'border-amber-500/40 text-amber-700 dark:text-amber-300'
+      : state === 'failed' || state === 'error'
+        ? 'border-destructive/40 text-destructive'
+        : 'border-border/60 text-muted-foreground';
+  return (
+    <span className={`rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-wide ${tone}`} data-testid="task-history-state">
+      {label[state]}
+    </span>
+  );
+}
+
+function FailureBanner({ failure, projectId }: { failure: TaskHistoryReportFailure; projectId: string }) {
+  return (
+    <div className="rounded border border-destructive/40 bg-destructive/5 p-2 text-[11px] text-destructive" data-testid="task-history-failure">
+      <p className="font-semibold">The latest generation failed — showing the last successful report.</p>
+      <p className="mt-0.5 font-mono text-[10px]">{failure.code}{failure.at === null ? '' : ` · ${failure.at}`}</p>
+      <p className="mt-0.5">{failure.message}</p>
+      <a className="mt-1 inline-block underline" href={taskEvidenceBoardPath(projectId)}>
+        Live status is authoritative on the Quay board
+      </a>
+    </div>
+  );
+}
+
+export type TaskHistoryReportProps = {
+  projectId: string;
+  fleetProjectId: string | null;
+  focusableUris?: ReadonlySet<string>;
+  onFocusTask?: (uri: string) => void;
+};
+
+/** The surface `CockpitStage`'s board view mounts above `QuayPanel`. */
+export default function TaskHistoryReport({
+  projectId,
+  fleetProjectId,
+  focusableUris,
+  onFocusTask,
+}: TaskHistoryReportProps) {
+  const { status, reading, reason, reload } = useTaskHistoryReport(projectId);
+  const link = { fleetProjectId, projectId, focusableUris, onFocusTask };
+  const summary = reading === null
+    ? unavailableTaskHistoryReportSummary(projectId, status === 'error' ? 'error' : status === 'loading' ? 'loading' : 'none', reason)
+    : reading.ok
+      ? summarizeTaskHistoryReport(reading)
+      : { ...unavailableTaskHistoryReportSummary(projectId, reading.state, reading.reason), reason: reading.reason };
+
+  return (
+    <section
+      className="border-b border-border/40 p-3"
+      data-testid="cockpit-task-history-report"
+      data-report-state={summary.state}
+      data-cockpit-task-history-report={JSON.stringify(summary)}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground">Task history report</h3>
+        <StateBadge state={summary.state} />
+        {reading !== null && reading.ok && (
+          <span className="text-[10px] text-muted-foreground" data-testid="task-history-generated-at">
+            generated {reading.generatedAt} · run <span className="font-mono">{reading.runId}</span>
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={reload}
+          className="ml-auto rounded border border-border/60 px-2 py-0.5 text-[11px] text-foreground hover:bg-muted"
+          data-testid="task-history-reload"
+        >
+          Refresh
+        </button>
+      </div>
+
+      {reading !== null && reading.ok && reading.failure !== null && (
+        <div className="mt-2">
+          <FailureBanner failure={reading.failure} projectId={projectId} />
+        </div>
+      )}
+      {reading !== null && reading.ok && reading.state === 'stale' && (
+        <p className="mt-2 rounded border border-amber-500/40 bg-amber-500/5 p-2 text-[11px] text-amber-700 dark:text-amber-300" data-testid="task-history-stale">
+          Stale report: {Math.round(reading.freshness.ageMs / 3_600_000)}h old, older than the{' '}
+          {Math.round(reading.freshness.maxAgeMs / 3_600_000)}h freshness ceiling.
+        </p>
+      )}
+      {reading === null ? (
+        <p className="mt-2 text-xs text-muted-foreground" data-testid="task-history-placeholder">
+          {status === 'loading'
+            ? 'Reading the task-history report…'
+            : reason === null
+              ? 'No report run for this project yet.'
+              : `Report unavailable: ${reason}`}
+        </p>
+      ) : reading.ok ? (
+        <div className="mt-2">
+          <TaskHistoryReportReadingBody reading={reading} {...link} />
+        </div>
+      ) : (
+        <p className="mt-2 text-xs text-muted-foreground" data-testid="task-history-unavailable">
+          {reading.state === 'none' ? 'No report run for this project yet.' : `Report store unavailable: ${reading.reason}`}
+        </p>
+      )}
+    </section>
+  );
+}

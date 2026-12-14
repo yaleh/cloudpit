@@ -18,8 +18,11 @@
  *   stable judgment ids, scope/expiry filtering and read-only persistence. It fails closed while
  *   the validator, its focused tests or the committed evidence are absent.
  *
- * AC-503 (Cockpit presentation, THSR-004) is not implemented in this stage and is reported as
- * `not-evaluated` — never as passing.
+ * AC-503 criterion: `node scripts/task-history-goal-gate.mjs --ac AC-503`
+ *   Verifies the Cockpit presentation (THSR-004): the UI sources, the real-browser criterion,
+ *   the UI scenario runner's three-board report (fresh → failed refresh → stale), the DOM
+ *   readings the same browser run asserted, and the focused report-store tests. Fails closed
+ *   while any source or committed evidence is absent.
  *
  * The gate is READ-ONLY with respect to the repository: it writes only an optional caller-named
  * `--out` file and temporary directories beneath the OS temp root.
@@ -64,6 +67,13 @@ const SETTINGS_EXAMPLE = path.join(REPO_ROOT, 'config', 'task-history-report.set
 const THSR001 = path.join(REPO_ROOT, 'docs', 'evidence', 'THSR-001');
 const THSR002 = path.join(REPO_ROOT, 'docs', 'evidence', 'THSR-002');
 const THSR003 = path.join(REPO_ROOT, 'docs', 'evidence', 'THSR-003');
+const THSR004 = path.join(REPO_ROOT, 'docs', 'evidence', 'THSR-004');
+const PRESENTATION_SPEC = path.join(REPO_ROOT, 'e2e', 'cockpit-task-history-report.spec.ts');
+const PRESENTATION_SERVICE = path.join(REPO_ROOT, 'server', 'modules', 'quay', 'task-history-report.service.ts');
+const PRESENTATION_ROUTE = path.join(REPO_ROOT, 'server', 'modules', 'quay', 'task-history-report.routes.ts');
+const PRESENTATION_VIEW = path.join(REPO_ROOT, 'src', 'modules', 'quay', 'TaskHistoryReport.tsx');
+const PRESENTATION_CONTRACT = path.join(REPO_ROOT, 'src', 'modules', 'quay', 'taskHistoryReport.ts');
+const PRESENTATION_SERVER_TEST = path.join(REPO_ROOT, 'server', 'modules', 'quay', 'tests', 'task-history-report.test.ts');
 const VALIDATION_CLI = path.join(HERE, 'task-history-validation.mjs');
 const VALIDATION_TEST = path.join(HERE, 'task-history-validation.test.mjs');
 const JUDGMENTS_MODULE = path.join(HERE, 'task-history-judgments.mjs');
@@ -575,6 +585,98 @@ function evaluateClaimStage() {
 }
 
 /**
+ * AC-503: the Cockpit project view presents the latest successful report (THSR-004).
+ *
+ * Fails closed until the UI sources, the real-browser criterion, its two committed evidence
+ * documents and the focused server test are all present and green. The scenario report is the
+ * runner's own JSON (fresh → failed-refresh → stale across three project boards); the
+ * presentation evidence records the DOM readings the same browser run asserted (mechanical vs
+ * semantic sections, provenance, evidence task ids, judgment candidates, failed/stale banners).
+ * @returns {Verdict}
+ */
+function evaluatePresentationStage() {
+  /** @type {string[]} */
+  const reasons = [];
+  /** @type {Record<string, unknown>} */
+  const evidence = {};
+  for (const file of [
+    PRESENTATION_SPEC,
+    PRESENTATION_SERVICE,
+    PRESENTATION_ROUTE,
+    PRESENTATION_VIEW,
+    PRESENTATION_CONTRACT,
+    PRESENTATION_SERVER_TEST,
+    path.join(THSR004, 'README.md'),
+    path.join(THSR004, 'presentation-evidence.json'),
+    path.join(THSR004, 'ui-scenario-report.json'),
+  ]) {
+    if (!fileExists(file)) reasons.push(`missing ${path.relative(REPO_ROOT, file)}`);
+  }
+  if (reasons.length > 0) {
+    return { ac: 'AC-503', status: 'not-evaluated', supported: false, reason: summarize(reasons), reasons, evidence };
+  }
+
+  /** @type {Record<string, unknown>} */
+  let scenario;
+  /** @type {Record<string, unknown>} */
+  let presentation;
+  try {
+    scenario = JSON.parse(fs.readFileSync(path.join(THSR004, 'ui-scenario-report.json'), 'utf8'));
+    presentation = JSON.parse(fs.readFileSync(path.join(THSR004, 'presentation-evidence.json'), 'utf8'));
+  } catch (error) {
+    reasons.push(`could not read presentation evidence: ${error instanceof Error ? error.message : String(error)}`);
+    return { ac: 'AC-503', status: 'failing', supported: false, reason: summarize(reasons), reasons, evidence };
+  }
+
+  // 1. the UI scenario runner's own report: one green run, three checkpoints.
+  evidence.scenarioOk = scenario.ok === true;
+  evidence.failedStep = scenario.failedStep ?? null;
+  const checkpoints = Array.isArray(scenario.checkpoints) ? scenario.checkpoints : [];
+  evidence.checkpointCount = checkpoints.length;
+  if (scenario.ok !== true || scenario.failedStep != null) reasons.push('the UI scenario runner did not finish green');
+  if (checkpoints.length < 3) reasons.push('the UI scenario runner produced fewer than three checkpoint screenshots');
+  const steps = Array.isArray(scenario.steps) ? scenario.steps : [];
+  const states = steps.map((/** @type {any} */ step) => step?.reading?.cockpit?.taskHistoryReport?.state ?? null);
+  evidence.reportStates = states;
+  for (const [index, wanted] of ['fresh', 'failed', 'stale'].entries()) {
+    if (states[index] !== wanted) reasons.push(`scenario step ${index + 1} read report state ${String(states[index])}, expected ${wanted}`);
+  }
+
+  // 2. the real-browser DOM readings: the promises the task's ACs make.
+  for (const key of ['mechanicalSeparated', 'semanticSeparated', 'provenanceVisible', 'failedPreserved', 'staleVisible', 'judgmentVisible', 'noSessionAssociation']) {
+    if (presentation[key] !== true) reasons.push(`presentation evidence ${key} is not true`);
+  }
+  evidence.mechanicalSeparated = presentation.mechanicalSeparated === true;
+  evidence.judgmentCandidateCount = presentation.judgmentCandidateCount ?? null;
+  const evidenceTaskIds = Array.isArray(presentation.evidenceTaskIds) ? presentation.evidenceTaskIds : [];
+  evidence.evidenceTaskIds = evidenceTaskIds;
+  if (canonicalJson(evidenceTaskIds) !== canonicalJson(['task-alpha', 'task-beta'])) {
+    reasons.push('the evidence task ids are not the explicit pair the fixture named');
+  }
+  if (presentation.judgmentCandidateCount !== 2) reasons.push('the open judgment did not draw two candidate readings');
+
+  // 3. focused server tests (the store reader's selection/failure/freshness arms).
+  const tsx = path.join(REPO_ROOT, 'node_modules', '.bin', 'tsx');
+  const run = spawnSync(tsx, ['--tsconfig', 'server/tsconfig.json', '--test', PRESENTATION_SERVER_TEST], {
+    encoding: 'utf8',
+    cwd: REPO_ROOT,
+    timeout: 300000,
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  evidence.focusedTests = { exit: run.status, tail: run.stdout.trim().split('\n').slice(-3) };
+  if (run.status !== 0) reasons.push(`focused presentation tests exited ${String(run.status)}`);
+
+  return {
+    ac: 'AC-503',
+    status: statusFrom(reasons.length === 0 ? 0 : 1, reasons),
+    supported: reasons.length === 0,
+    reason: summarize(reasons),
+    reasons,
+    evidence,
+  };
+}
+
+/**
  * @param {string} ac
  * @param {string} stage
  * @returns {Verdict}
@@ -648,7 +750,7 @@ function main() {
     const snapshotStage = evaluateSnapshotStage();
     const semantic = evaluateSemanticStage();
     const claims = evaluateClaimStage();
-    const cockpit = notEvaluated('AC-503', 'THSR-004 Cockpit presentation');
+    const cockpit = evaluatePresentationStage();
     const allSupported = snapshotStage.supported && semantic.supported && claims.supported && cockpit.supported;
     const reasons = [
       ...snapshotStage.reasons.map((reason) => `AC-500: ${reason}`),
@@ -679,7 +781,7 @@ function main() {
   } else if (parsed.ac === 'AC-502') {
     verdicts = [evaluateClaimStage()];
   } else if (parsed.ac === 'AC-503') {
-    verdicts = [notEvaluated('AC-503', 'THSR-004 Cockpit presentation')];
+    verdicts = [evaluatePresentationStage()];
   } else {
     process.stderr.write(`unknown AC ${parsed.ac}\n${usage()}\n`);
     return 2;

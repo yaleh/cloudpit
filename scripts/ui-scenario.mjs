@@ -313,6 +313,53 @@ export function expectationFailures(expect, reading, previous = {}) {
         if (actual !== expected) fail(key, expected, actual);
         break;
       }
+      case 'taskHistoryReportState': {
+        // The report's OWN declaration (`data-cockpit-task-history-report`), never inferred from
+        // the banner text. `null` means the project view published no report surface at all.
+        const actual = reading.cockpit?.taskHistoryReport?.state ?? null;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'taskHistoryReportStale': {
+        const actual = reading.cockpit?.taskHistoryReport?.stale ?? null;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'taskHistoryReportDevelopmentIds': {
+        const actual = reading.cockpit?.taskHistoryReport?.developmentIds ?? null;
+        if (!Array.isArray(expected) || !sameJson(actual, expected)) fail(key, expected, actual);
+        break;
+      }
+      case 'taskHistoryReportJudgmentIds': {
+        const actual = reading.cockpit?.taskHistoryReport?.judgmentIds ?? null;
+        if (!Array.isArray(expected) || !sameJson(actual, expected)) fail(key, expected, actual);
+        break;
+      }
+      case 'taskHistoryReportCandidateCount': {
+        const actual = reading.cockpit?.taskHistoryReport?.judgmentCandidateCount ?? null;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'taskHistoryReportEvidenceTaskIds': {
+        const actual = reading.cockpit?.taskHistoryReport?.evidenceTaskIds ?? null;
+        if (!Array.isArray(expected) || !sameJson(actual, expected)) fail(key, expected, actual);
+        break;
+      }
+      case 'taskHistoryReportProvenanceModel': {
+        const actual = reading.cockpit?.taskHistoryReport?.provenance?.model ?? null;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'taskHistoryReportFailureCode': {
+        const actual = reading.cockpit?.taskHistoryReport?.failure?.code ?? null;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'taskHistoryReportMechanicalStatusCounts': {
+        const actual = reading.cockpit?.taskHistoryReport?.mechanical?.statusCounts ?? null;
+        if (!isRecord(expected) || !sameJson(actual, expected)) fail(key, expected, actual);
+        break;
+      }
       case 'wallObjectCount': {
         const actual = Array.isArray(reading.cockpit?.wallObjects)
           ? reading.cockpit.wallObjects.length
@@ -1509,6 +1556,49 @@ async function openCockpit(page) {
 }
 
 /**
+ * Opens ONE project's cockpit board directly.
+ *
+ * The address grammar is the product's (`/cockpit?view=board&project=<id>`): `project` may be
+ * the Cloudpit project id or the quay-fleet registry id, exactly like a deep link a person can
+ * paste. The step's `project` (or the run's `--project`) names it. The opener waits until the
+ * project view's task-history report has left `loading`, so the first reading is a settled
+ * report rather than a spinner.
+ *
+ * @param {import('playwright').Page} page
+ * @param {string | undefined} project
+ */
+async function openCockpitBoard(page, project) {
+  if (typeof project !== 'string' || project === '') {
+    throw new Error("the cockpit-board opener needs a project id (step.project or --project)");
+  }
+  if (!page.url().startsWith('http')) {
+    await page.goto('/');
+  }
+  await waitForSurface(page);
+  await page.goto(`/cockpit?view=board&project=${encodeURIComponent(project)}`);
+  await page.locator('[data-testid="cockpit-page"][data-cockpit-view="board"]').first().waitFor({
+    state: 'visible',
+    timeout: PANEL_TIMEOUT_MS,
+  });
+  await page.locator('[data-testid="cockpit-task-history-report"]').first().waitFor({
+    state: 'visible',
+    timeout: PANEL_TIMEOUT_MS,
+  });
+  await page.waitForFunction(
+    () => {
+      // `document` is not in the scripts tsconfig's lib; the page's global is reached through
+      // `globalThis`, the same shape the other in-page waits use.
+      const doc = /** @type {any} */ (globalThis).document;
+      const node = doc?.querySelector('[data-testid="cockpit-task-history-report"]');
+      const state = node?.getAttribute('data-report-state');
+      return typeof state === 'string' && state !== 'loading';
+    },
+    undefined,
+    { timeout: PANEL_TIMEOUT_MS },
+  );
+}
+
+/**
  * Opens the cockpit's cards view.
  *
  * The mode switch is the product's entry into the cockpit — and it is what records the return
@@ -2022,6 +2112,7 @@ async function runScenario(browser, scenario, options) {
             session: () => openSession(page, target, options.authToken),
             'new-session': () => openNewSession(page, target),
             cockpit: () => openCockpit(page),
+            'cockpit-board': () => openCockpitBoard(page, target.project),
             'cockpit-cards': () => openCockpitCards(page),
             settings: () => openSettingsCockpit(page),
             'settings-agents-codex': () => openSettingsAgentsCodex(page),

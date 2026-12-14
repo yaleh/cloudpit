@@ -147,6 +147,7 @@ export default function CockpitPage() {
             focusUri={focusObject?.uri ?? null}
             onFocusObject={(uri) => hub.dispatch({ type: 'focus', uri: uri as QuayObjectUri })}
             boardProjectId={boardProjectId}
+            boardFleetProjectId={boardFleetProjectId}
             boardView={boardView}
             onRefreshBoard={page.refreshBoard}
             wallView={wallView}
