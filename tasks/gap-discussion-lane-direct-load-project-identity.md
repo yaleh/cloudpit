@@ -53,11 +53,13 @@ goal_ac: AC-480
 
 ## Touches
 
-- server/modules/discussions/discussion-lane.service.ts
-- server/modules/discussions/discussion.routes.ts
-- server/modules/providers/services/discussion-session-read.service.ts
-- server/shared/ports/discussion-session.port.ts
+- server/modules/discussions/discussion-lane.service.ts (new)
+- server/modules/discussions/discussion.routes.ts (new)
+- server/modules/providers/services/discussion-session-read.service.ts (new)
+- server/shared/ports/discussion-session.port.ts (new)
 - src/modules/project-workspace/hooks/projectsSelectionController.ts
 - src/modules/project-workspace/tests/projectsStateDeepLinkTier1.test.tsx
-- server/modules/discussions/tests/discussions-routes.test.ts
+- server/modules/discussions/tests/discussions-routes.test.ts (new)
 - tasks/gap-discussion-lane-direct-load-project-identity.md
+
+Touches note: the `(new)` entries are present on goal/GOAL-057 and the task worktree but absent from this task-store checkout (develop), so they are tagged `(new)` for the promotion resolve check; this task modifies them on the goal target, it does not create them.
