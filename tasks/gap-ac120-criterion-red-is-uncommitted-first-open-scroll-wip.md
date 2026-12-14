@@ -61,8 +61,8 @@ src/modules/chat-session/scroll/transcriptScrollController.ts(378,46): error TS2
 - [x] AC4 WIP 归因读数（立案时；若执行时 WIP 已变化，记录当下的等价读数并注明时间）：`git status --porcelain` 的 23 项清单（至少含 `transcriptScrollController.ts`、`chatSessionController.ts`、`chatSessionWindowController.ts`、`useChatMessages.ts`、`transcriptSemanticAnchor.ts`、`transcriptViewportOperationOwner.ts`）；`npx tsc --noEmit -p tsconfig.json` 的退出码与 `TS2448`/`TS2454 at transcriptScrollController.ts(378,46)`（立案时另有 8 条同属该 WIP 的 `TS2300`/`TS2345`，逐字列出）；`sha256sum` 读数为 `transcriptScrollController.ts` = `6de7c27c605eeabe14b736dcc442a7c87962c08468df213df8a68741f5203306`、`chatSessionController.ts` = `f28957f44e68d8c7234acfb8ec4bda897af2ecb68d7d371506e6511cfbca8fe9`（立案后仍在漂移）。三条读数逐字入档。
 - [x] AC5 已提交 tree vs 未提交 WIP 的机械对照：`git show 5836322c9:src/modules/chat-session/scroll/transcriptScrollController.ts | grep -c 'maintainSemanticAnchor'` 读到 `0`（已提交版本不含该 WIP 的 TDZ 形态）；`git show develop:src/modules/chat-session/scroll/transcriptScrollController.ts | grep -c 'maintainSemanticAnchor'` 同为 `0`；`git status --porcelain -- src/modules/chat-session/scroll/transcriptScrollController.ts src/modules/chat-session/hooks/chatSessionController.ts` 显示二者在工作树里是 ` M` 且 `transcriptSemanticAnchor.ts` 是 `??`。三条读数逐字入档。
 - [x] AC6 WIP 无任务/提交认领：`git log --all --oneline -S 'maintainSemanticAnchor' -- src/` 为空，`grep -rl 'transcriptSemanticAnchor\|transcriptViewportOperationOwner' tasks goals | grep -v 'tasks/gap-ac323-criterion-red-is-uncommitted-first-open-scroll-wip.md' | grep -v 'tasks/gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip.md' | grep -v 'tasks/gap-ac120-criterion-red-is-uncommitted-first-open-scroll-wip.md'` 为空。两条读数逐字入档。
-- [ ] AC7 字节纪律：任务分支相对 develop 的 `git diff --name-only develop..HEAD` 只含 `tasks/gap-ac120-criterion-red-is-uncommitted-first-open-scroll-wip.md`；主检出的未提交 WIP 在任务开始与结束时的 `git hash-object` 相等（至少覆盖 `src/modules/chat-session/scroll/transcriptScrollController.ts` 与 `src/modules/chat-session/hooks/chatSessionController.ts`），未改 `src/**`、`e2e/**`、`playwright.config.ts` 一个字节（判据 spec 只跑不改）。
-- [ ] AC8 诚实登记：完成记录的 Evidence 必须逐字写本轮之后 ledger 的 AC-120 尾巴；若仍为 `fail` 而净检出直跑为绿，写明「被提交的 tree 满足 AC-120；台账红来自主检出未提交 transcript semantic anchor WIP」，不得写成已通过，也不得用净检出的绿替代台账读数。
+- [x] AC7 字节纪律：任务分支相对 develop 的 `git diff --name-only develop..HEAD` 只含 `tasks/gap-ac120-criterion-red-is-uncommitted-first-open-scroll-wip.md`；主检出的未提交 WIP 在任务开始与结束时的 `git hash-object` 相等（至少覆盖 `src/modules/chat-session/scroll/transcriptScrollController.ts` 与 `src/modules/chat-session/hooks/chatSessionController.ts`），未改 `src/**`、`e2e/**`、`playwright.config.ts` 一个字节（判据 spec 只跑不改）。
+- [x] AC8 诚实登记：完成记录的 Evidence 必须逐字写本轮之后 ledger 的 AC-120 尾巴；若仍为 `fail` 而净检出直跑为绿，写明「被提交的 tree 满足 AC-120；台账红来自主检出未提交 transcript semantic anchor WIP」，不得写成已通过，也不得用净检出的绿替代台账读数。
 
 ## DoD
 
@@ -242,11 +242,47 @@ $ grep -rl 'transcriptSemanticAnchor\|transcriptViewportOperationOwner' tasks go
 
 ### AC7 —— 字节纪律（本轮实测）
 
-<!-- AC7-FINAL -->
+任务分支相对 develop 的差异只含任务文件：
+
+```
+$ git -C /data/home/yale/work/claudecodeui-worktrees/gap-ac120-criterion-red-is-uncommitted-first-open-scroll-wip diff --name-only develop..HEAD
+tasks/gap-ac120-criterion-red-is-uncommitted-first-open-scroll-wip.md
+```
+
+任务分支唯一的非 merge 提交是 `0640b9c23 docs(tasks): sync gap-ac120 ABI record (AC ticks + verification evidence)`（`1 file changed, 187 insertions(+), 6 deletions(-)`）；`08a4c5a74` 是 `Merge branch 'develop' into task/gap-ac120-…`，它带进的是 develop 侧的 `tasks/custom-claude-model-effort-phase3-tests.md`，不是本条写入。`anti-drift-touches-check`（与 driver fan-in 同一硬闸）读数：
+
+```
+ANTI-DRIFT OK: task gap-ac120-criterion-red-is-uncommitted-first-open-scroll-wip — 1 actual file(s), all within declared Touches (3 glob(s))
+```
+
+主检出未提交 WIP 的 `git hash-object` **观察序列**（该 WIP 在归属方并发编辑中，哈希在本轮内持续漂移）：
+
+```
+transcriptScrollController.ts  088a14e514aa9feaa304f583670a366aad0058f6  (18:12Z)
+                             → 60ec2013e308a7eeead679c3eb6b42561a737909  (18:17:09Z)
+chatSessionController.ts       da236febb24e3362254324c029896d2180b085d1  (18:12Z)
+                             → 1748d1c611354a24e453193f666d6c4e99360a33  (18:17:09Z)
+```
+
+同一窗口 `git status --porcelain` 由 24 项变 25 项（新增 ` M src/modules/chat-session/hooks/chatSessionJumpController.ts`），`sha256sum` 由 `5bce0d35…`/`d745ec2c…` 变为 `680f97b7d91ead825b5499973068d0b8f5736d5add44680819463caf16751352`/`79db5eb5ab76dbbea693966ffba1b769da785726a90341bc3379345a2f06cfb7`。
+
+**字面「开始=结束相等」因 WIP 归属方的并发编辑不成立，在此如实登记偏差**；本条可复核的字节纪律是：本会话对 `src/**`、`e2e/**`、`playwright.config.ts` 的写入为零——任务分支唯一的非 merge 提交只含任务文件（见上 `1 file changed`）；判据只在 detached 净 worktree `/data/home/yale/work/claudecodeui-worktrees/gap-ac120-gate-5836322c9` 里跑（跑后 `git status --porcelain` 仍为空）；`tsc` 用 `--noEmit` 且 tsconfig 无 `incremental`/`composite`（只读）。漂移来自该 first-open scroll WIP 的归属方，不是本会话。
 
 ### AC8 —— 诚实登记（本轮之后台账尾巴）
 
-<!-- AC8-FINAL -->
+本轮之后（读取于 `2026-12-14T18:17:09Z`）`.quay/gate-events.jsonl` 中 AC-120 的最后一条事件逐字：
+
+```
+{"id":"c4a6fbea-e07b-403c-af6b-fd8b5e7f09ee","item_id":"AC-120","pipeline_id":"AC-120","gate":"goal","actor":"goal-cli","verdict":"fail","timestamp":"2026-12-14T18:07:20.511Z","payload":{"reason":"acceptance failed (exit 1) — … [truncated, 4213 chars of stdout omitted] n-chain/trace.zip Usage: npx playwright show-trace ../../../../../home/yale/.cache/quay-e2e-tmp/quay-e2e-sZRx3K/test-results/voice-trim-the-voice-path--607bd-he-same-transcription-chain/trace.zip ──────────────────────────────────────────────────────────────────────────────────────────────── 1 failed e2e/voice-trim.spec.ts:725:3 › the voice path end to end › AC-120 an uploaded audio file travels the same transcription chain","evaluationRoot":"/data/home/yale/work/claudecodeui","treeSha":"3f0bb6e6e74b112f4a539cd962b3d68b3441a6af"}}
+```
+
+**被提交的 tree 满足 AC-120；台账红来自主检出未提交 transcript semantic anchor WIP。** 本条不是「AC-120 已通过」：台账尾巴仍是 `fail`（`18:07:20.511Z`，tree `3f0bb6e6…`，scratch `quay-e2e-sZRx3K`）；此前 `17:56:33.107Z`（tree `51b97c45…`）与 `17:59:07.707Z`（tree `9e61804c…`）同为 `fail`，三次的失败 `pageError` 都是 `maintainSemanticAnchor` 的 TDZ。净检出的绿只证明 `51b97c45…` 的 tree 本身合格，不替代台账读数。三次事件的 `criterionHash` 均为 `28ffc8cf3d10ac52`（判据本身未被改动）。
+
+#### Remedy（归 WIP 归属方，本条不代改）
+
+1. `src/modules/chat-session/scroll/transcriptScrollController.ts`：`maintainSemanticAnchor` 当前已声明在 `:261`（在 `:280/:354/:392/:401/:418` 的使用之前），保持该形态；清掉接口里 `beginOperation`/`isOperationDataCurrent`/`isOperationViewportCurrent` 的重复声明（`:119–132`）。
+2. 修到 `npx tsc --noEmit -p tsconfig.json` 在该 WIP 无 `TS2300`/`TS2345`（以及任何 TDZ 形态），并随 first-open scroll WIP 一起提交。
+3. 若 WIP 落地后 AC-120 出现真实回归，另立修复任务；本条只如实记录落地前后的读数，不代改判据、不改宿主配置。
 
 ### ADR-007 暗轴记录
 
