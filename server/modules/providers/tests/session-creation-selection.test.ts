@@ -134,6 +134,53 @@ test('a new session records the selection the gateway call carried', async () =>
   });
 });
 
+test('the effort the gateway call states is stored with the row and rewritten by active-effort', async () => {
+  await withProviderServer(async (baseUrl, workspacePath) => {
+    // The model declares the level, so the selection is a legal one for this
+    // entry rather than an arbitrary string.
+    providerModelsDb.createCustomProviderModel('claude', {
+      id: CUSTOM_MODEL,
+      model: CUSTOM_MODEL,
+      config: { env: CUSTOM_MODEL_ENV },
+      effort: { values: ['low', 'high'], default: 'high' },
+    });
+
+    const created = await createSession(baseUrl, workspacePath, {
+      initialMessage: 'first turn at the selected effort',
+      model: CUSTOM_MODEL,
+      effort: 'high',
+    });
+    const sessionId = String(created.data.sessionId);
+
+    // The effort is part of the `SessionLaunchSelection` written by the same
+    // insert as the model: a voice or MCP first turn reads it off the row.
+    assert.equal(created.status, 201);
+    assert.equal(created.row?.effort, 'high');
+    const reading = await providerModelsService.resolveSessionModel('claude', { sessionId });
+    assert.deepEqual(
+      { model: reading.model, effort: reading.effort, source: reading.source },
+      { model: CUSTOM_MODEL, effort: 'high', source: 'session' },
+    );
+
+    // A later composer change goes through the active-effort route into the
+    // same column, so the next run reads the new level.
+    const update = await fetch(
+      `${baseUrl}/api/providers/claude/sessions/${sessionId}/active-effort`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ effort: 'low' }),
+      },
+    );
+    assert.equal(update.status, 200);
+    assert.equal(sessionsDb.getSessionById(sessionId)?.effort, 'low');
+    assert.equal(
+      (await providerModelsService.resolveSessionModel('claude', { sessionId })).effort,
+      'low',
+    );
+  });
+});
+
 test('a gateway call records the explicit upstream provider id on the minted row', async () => {
   await withProviderServer(async (baseUrl, workspacePath) => {
     providerModelsDb.createCustomProviderModel('claude', {
