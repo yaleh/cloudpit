@@ -55,12 +55,12 @@ src/modules/chat-session/scroll/transcriptScrollController.ts(378,46): error TS2
 
 ## AC
 
-- [ ] AC1 在 gate 记录的 tree 上直跑 AC-120 判据并全绿：`git worktree add --detach <tmp> 5836322c9`（`git rev-parse HEAD^{tree}` 必须逐字等于 `51b97c457824c5ffe092bb5b6168fcc00eb033af`）、`ln -s /data/home/yale/work/claudecodeui/node_modules <tmp>/node_modules`、`git status --porcelain` 为空，然后 `npx playwright test e2e/voice-trim.spec.ts -g "AC-120"` exit 0；完成记录逐字给出 Playwright 摘要（`1 passed`、用例墙钟）与 stdout 的 `[voice-upload] file=… uploaded=…s bytes=…` 行，以及 `date -u` 的跑动窗口与 worktree 的 `git rev-parse HEAD`。同时记录 `git diff --name-only 5836322c9 b75263cf5 -- src e2e playwright.config.ts scripts server` 为空，说明另一次 fail 的 tree `9e61804c…`（commit `b75263cf5`）源码面相同、同一次净检出直跑覆盖两者。
-- [ ] AC2 失败现场逐字入档：从 `~/.cache/quay-e2e-tmp/quay-e2e-iSjBWQ/test-results/voice-trim-the-voice-path--607bd-he-same-transcription-chain/error-context.md` 抄 `the composer never rendered at /?voiceDebug=1` 与页面快照 `Something went wrong` / `An error occurred while loading the chat interface.`；从该目录 `trace.zip` 的 `pageError` 事件逐字抄 `ReferenceError: Cannot access 'maintainSemanticAnchor' before initialization` 及其 `transcriptScrollBody (…transcriptScrollController.ts:164:46)` / `ChatInterface` 栈；给出 AC-120 的两次 goal gate 事件（`2026-12-14T17:56:33.107Z` goal-sweep tree `51b97c45…`；`17:59:07.707Z` goal-cli tree `9e61804c…`，`evaluationRoot` 为主检出）。若原 scratch 到执行时已被回收/不可复现，按不变量改写并记录当下的等价读数：任何 ChatInterface 挂载期异常 ⇒ `openComposer` 的 composer wait 超时、AC-120 四条断言一条都跑不到。
-- [ ] AC3 401 噪声与真实原因的机械辨析：在 trace 的 `*-trace.network` 里证明 `GET /api/plugins` 与 `GET /api/taskmaster/installation-status` 的 401 请求均不带 authorization 头且发生在 `POST /api/auth/register` 之前，注册后同 URL 请求为 `200 AUTH`；并给出真正失败的 `pageError` 事件属于 `ReferenceError` 而非 401。两条读数逐字入档，避免把 401 噪声当作本判据的失败原因。
-- [ ] AC4 WIP 归因读数（立案时；若执行时 WIP 已变化，记录当下的等价读数并注明时间）：`git status --porcelain` 的 23 项清单（至少含 `transcriptScrollController.ts`、`chatSessionController.ts`、`chatSessionWindowController.ts`、`useChatMessages.ts`、`transcriptSemanticAnchor.ts`、`transcriptViewportOperationOwner.ts`）；`npx tsc --noEmit -p tsconfig.json` 的退出码与 `TS2448`/`TS2454 at transcriptScrollController.ts(378,46)`（立案时另有 8 条同属该 WIP 的 `TS2300`/`TS2345`，逐字列出）；`sha256sum` 读数为 `transcriptScrollController.ts` = `6de7c27c605eeabe14b736dcc442a7c87962c08468df213df8a68741f5203306`、`chatSessionController.ts` = `f28957f44e68d8c7234acfb8ec4bda897af2ecb68d7d371506e6511cfbca8fe9`（立案后仍在漂移）。三条读数逐字入档。
-- [ ] AC5 已提交 tree vs 未提交 WIP 的机械对照：`git show 5836322c9:src/modules/chat-session/scroll/transcriptScrollController.ts | grep -c 'maintainSemanticAnchor'` 读到 `0`（已提交版本不含该 WIP 的 TDZ 形态）；`git show develop:src/modules/chat-session/scroll/transcriptScrollController.ts | grep -c 'maintainSemanticAnchor'` 同为 `0`；`git status --porcelain -- src/modules/chat-session/scroll/transcriptScrollController.ts src/modules/chat-session/hooks/chatSessionController.ts` 显示二者在工作树里是 ` M` 且 `transcriptSemanticAnchor.ts` 是 `??`。三条读数逐字入档。
-- [ ] AC6 WIP 无任务/提交认领：`git log --all --oneline -S 'maintainSemanticAnchor' -- src/` 为空，`grep -rl 'transcriptSemanticAnchor\|transcriptViewportOperationOwner' tasks goals | grep -v 'tasks/gap-ac323-criterion-red-is-uncommitted-first-open-scroll-wip.md' | grep -v 'tasks/gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip.md' | grep -v 'tasks/gap-ac120-criterion-red-is-uncommitted-first-open-scroll-wip.md'` 为空。两条读数逐字入档。
+- [x] AC1 在 gate 记录的 tree 上直跑 AC-120 判据并全绿：`git worktree add --detach <tmp> 5836322c9`（`git rev-parse HEAD^{tree}` 必须逐字等于 `51b97c457824c5ffe092bb5b6168fcc00eb033af`）、`ln -s /data/home/yale/work/claudecodeui/node_modules <tmp>/node_modules`、`git status --porcelain` 为空，然后 `npx playwright test e2e/voice-trim.spec.ts -g "AC-120"` exit 0；完成记录逐字给出 Playwright 摘要（`1 passed`、用例墙钟）与 stdout 的 `[voice-upload] file=… uploaded=…s bytes=…` 行，以及 `date -u` 的跑动窗口与 worktree 的 `git rev-parse HEAD`。同时记录 `git diff --name-only 5836322c9 b75263cf5 -- src e2e playwright.config.ts scripts server` 为空，说明另一次 fail 的 tree `9e61804c…`（commit `b75263cf5`）源码面相同、同一次净检出直跑覆盖两者。
+- [x] AC2 失败现场逐字入档：从 `~/.cache/quay-e2e-tmp/quay-e2e-iSjBWQ/test-results/voice-trim-the-voice-path--607bd-he-same-transcription-chain/error-context.md` 抄 `the composer never rendered at /?voiceDebug=1` 与页面快照 `Something went wrong` / `An error occurred while loading the chat interface.`；从该目录 `trace.zip` 的 `pageError` 事件逐字抄 `ReferenceError: Cannot access 'maintainSemanticAnchor' before initialization` 及其 `transcriptScrollBody (…transcriptScrollController.ts:164:46)` / `ChatInterface` 栈；给出 AC-120 的两次 goal gate 事件（`2026-12-14T17:56:33.107Z` goal-sweep tree `51b97c45…`；`17:59:07.707Z` goal-cli tree `9e61804c…`，`evaluationRoot` 为主检出）。若原 scratch 到执行时已被回收/不可复现，按不变量改写并记录当下的等价读数：任何 ChatInterface 挂载期异常 ⇒ `openComposer` 的 composer wait 超时、AC-120 四条断言一条都跑不到。
+- [x] AC3 401 噪声与真实原因的机械辨析：在 trace 的 `*-trace.network` 里证明 `GET /api/plugins` 与 `GET /api/taskmaster/installation-status` 的 401 请求均不带 authorization 头且发生在 `POST /api/auth/register` 之前，注册后同 URL 请求为 `200 AUTH`；并给出真正失败的 `pageError` 事件属于 `ReferenceError` 而非 401。两条读数逐字入档，避免把 401 噪声当作本判据的失败原因。
+- [x] AC4 WIP 归因读数（立案时；若执行时 WIP 已变化，记录当下的等价读数并注明时间）：`git status --porcelain` 的 23 项清单（至少含 `transcriptScrollController.ts`、`chatSessionController.ts`、`chatSessionWindowController.ts`、`useChatMessages.ts`、`transcriptSemanticAnchor.ts`、`transcriptViewportOperationOwner.ts`）；`npx tsc --noEmit -p tsconfig.json` 的退出码与 `TS2448`/`TS2454 at transcriptScrollController.ts(378,46)`（立案时另有 8 条同属该 WIP 的 `TS2300`/`TS2345`，逐字列出）；`sha256sum` 读数为 `transcriptScrollController.ts` = `6de7c27c605eeabe14b736dcc442a7c87962c08468df213df8a68741f5203306`、`chatSessionController.ts` = `f28957f44e68d8c7234acfb8ec4bda897af2ecb68d7d371506e6511cfbca8fe9`（立案后仍在漂移）。三条读数逐字入档。
+- [x] AC5 已提交 tree vs 未提交 WIP 的机械对照：`git show 5836322c9:src/modules/chat-session/scroll/transcriptScrollController.ts | grep -c 'maintainSemanticAnchor'` 读到 `0`（已提交版本不含该 WIP 的 TDZ 形态）；`git show develop:src/modules/chat-session/scroll/transcriptScrollController.ts | grep -c 'maintainSemanticAnchor'` 同为 `0`；`git status --porcelain -- src/modules/chat-session/scroll/transcriptScrollController.ts src/modules/chat-session/hooks/chatSessionController.ts` 显示二者在工作树里是 ` M` 且 `transcriptSemanticAnchor.ts` 是 `??`。三条读数逐字入档。
+- [x] AC6 WIP 无任务/提交认领：`git log --all --oneline -S 'maintainSemanticAnchor' -- src/` 为空，`grep -rl 'transcriptSemanticAnchor\|transcriptViewportOperationOwner' tasks goals | grep -v 'tasks/gap-ac323-criterion-red-is-uncommitted-first-open-scroll-wip.md' | grep -v 'tasks/gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip.md' | grep -v 'tasks/gap-ac120-criterion-red-is-uncommitted-first-open-scroll-wip.md'` 为空。两条读数逐字入档。
 - [ ] AC7 字节纪律：任务分支相对 develop 的 `git diff --name-only develop..HEAD` 只含 `tasks/gap-ac120-criterion-red-is-uncommitted-first-open-scroll-wip.md`；主检出的未提交 WIP 在任务开始与结束时的 `git hash-object` 相等（至少覆盖 `src/modules/chat-session/scroll/transcriptScrollController.ts` 与 `src/modules/chat-session/hooks/chatSessionController.ts`），未改 `src/**`、`e2e/**`、`playwright.config.ts` 一个字节（判据 spec 只跑不改）。
 - [ ] AC8 诚实登记：完成记录的 Evidence 必须逐字写本轮之后 ledger 的 AC-120 尾巴；若仍为 `fail` 而净检出直跑为绿，写明「被提交的 tree 满足 AC-120；台账红来自主检出未提交 transcript semantic anchor WIP」，不得写成已通过，也不得用净检出的绿替代台账读数。
 
@@ -70,6 +70,187 @@ src/modules/chat-session/scroll/transcriptScrollController.ts(378,46): error TS2
 - 归因段落里的每条读数（`composer never rendered at /?voiceDebug=1`、快照 `An error occurred while loading the chat interface.`、trace 的 `ReferenceError: Cannot access 'maintainSemanticAnchor' before initialization` 及其栈、两次 fail 的 gate 事件与 treeSha、立案时 tsc 的 TS2448/TS2454 + 其余 8 条 WIP 错误、`git status` 23 项与 sha256 漂移、401 噪声辨析、WIP 无任务/提交认领）都能由任何人在同一 checkout 上复核。
 - 完成记录明确写出「被提交的 tree 满足 AC-120；台账红来自主检出的未提交 transcript semantic anchor WIP」，并给出 remedy：该 WIP 的归属方把 `maintainSemanticAnchor` 的声明移到使用之前（或改用函数声明/ref）并随 WIP 提交；若落地后 AC-120 真实回归，另立修复任务。本条不代改。
 - 交付物只动 `tasks/gap-ac120-criterion-red-is-uncommitted-first-open-scroll-wip.md`：主检出的未提交工作树、判据 spec、实现、宿主配置一个字节未动（AC7 的 `git hash-object` 前后相等）。
+
+## Evidence（完成记录 · 净检出直跑 + 归因）
+
+### 净检出（AC-120 判据本体直跑环境）
+
+- gate commit `5836322c9a98e3ef898cfeecf88e03b479488cf7`（`git rev-parse 5836322c9^{tree}` = `51b97c457824c5ffe092bb5b6168fcc00eb033af`，与两次 fail 事件的 treeSha 逐字相同）
+- 净 worktree：`/data/home/yale/work/claudecodeui-worktrees/gap-ac120-gate-5836322c9`（`git worktree add --detach <tmp> 5836322c9`），`node_modules` 符号链接到主检出
+- `git -C <tmp> rev-parse HEAD` = `5836322c9a98e3ef898cfeecf88e03b479488cf7`；`HEAD^{tree}` = `51b97c457824c5ffe092bb5b6168fcc00eb033af`
+- `git -C <tmp> status --porcelain` = 空（0 行）
+- `git diff --name-only 5836322c9 b75263cf5 -- src e2e playwright.config.ts scripts server` = 空（第二次 fail 的 tree `9e61804c19afbdd2e798273d6d4a03ca300ae3e1` 源码面与 `51b97c45…` 逐字相同，同一次净检出直跑覆盖两者）
+- e2e 客户端根快照来自该净检出，不是主检出：`[e2e] client-root=/data/home/yale/work/claudecodeui-worktrees/.gap-ac120-gate-5836322c9-clientroot-cache/f4769d0fb0ce8a56 config-root=/data/home/yale/work/claudecodeui-worktrees/gap-ac120-gate-5836322c9 key=f4769d0fb0ce8a56`
+
+### AC1 —— 判据在 gate 记录的 tree 上直跑 exit 0
+
+跑动窗口（`date -u`）：`START_UTC=2026-12-14T18:11:41Z` → `END_UTC=2026-12-14T18:11:59Z`。命令与退出码：
+
+```
+$ git -C /data/home/yale/work/claudecodeui-worktrees/gap-ac120-gate-5836322c9 rev-parse HEAD
+5836322c9a98e3ef898cfeecf88e03b479488cf7
+$ npx playwright test e2e/voice-trim.spec.ts -g "AC-120"
+EXIT=0
+```
+
+stdout 关键行逐字：
+
+```
+[e2e] data-dir=/home/yale/.cache/quay-e2e-tmp/quay-e2e-yHAEav free-bytes=74472955904 min-free-bytes=1073741824 (candidate /home/yale/.cache/quay-e2e-tmp)
+[e2e] boot: both webServers answered at 3821ms (config-eval-ms=648), re-armed to 240000ms from the run start
+[voice-upload] file=2.600s uploaded=1.500s bytes=48044
+  ✓  1 e2e/voice-trim.spec.ts:725:3 › the voice path end to end › AC-120 an uploaded audio file travels the same transcription chain (4.5s)
+
+  1 passed (16.4s)
+```
+
+⇒ 被提交的 tree `51b97c45…` 本身满足 AC-120：判据真的跑过，`1 passed`，用例墙钟 4.5s，链内 `[voice-upload] file=2.600s uploaded=1.500s bytes=48044` 到达（不是复述 expect，也不是读台账尾巴）。
+
+### AC2 —— 失败现场逐字入档
+
+AC-120 的 goal gate 事件（`.quay/gate-events.jsonl` 逐字；执行时读取）：
+
+```
+{"id":"e3b836b0-6692-45c2-9c78-d527dec94d8b","item_id":"AC-120","pipeline_id":"AC-120","gate":"goal","actor":"goal-sweep","verdict":"fail","timestamp":"2026-12-14T17:56:33.107Z","payload":{"reason":"acceptance failed (exit 1) — … [truncated, 4213 chars of stdout omitted] … 1 failed e2e/voice-trim.spec.ts:725:3 › the voice path end to end › AC-120 an uploaded audio file travels the same transcription chain","criterionHash":"28ffc8cf3d10ac52","evaluationRoot":"/data/home/yale/work/claudecodeui","treeSha":"51b97c457824c5ffe092bb5b6168fcc00eb033af"}}
+{"id":"6d0cc350-2eef-48c2-a4ff-5b9a855d010b","item_id":"AC-120","pipeline_id":"AC-120","gate":"goal","actor":"goal-cli","verdict":"fail","timestamp":"2026-12-14T17:59:07.707Z","payload":{"reason":"acceptance failed (exit 1) — … [truncated, 4214 chars of stdout omitted] … 1 failed e2e/voice-trim.spec.ts:725:3 › the voice path end to end › AC-120 an uploaded audio file travels the same transcription chain","criterionHash":"28ffc8cf3d10ac52","evaluationRoot":"/data/home/yale/work/claudecodeui","treeSha":"9e61804c19afbdd2e798273d6d4a03ca300ae3e1"}}
+```
+
+同表还有第三次 fail（`18:07:20.511Z`，actor `goal-cli`，treeSha `3f0bb6e6e74b112f4a539cd962b3d68b3441a6af`，scratch `quay-e2e-sZRx3K`）；其原文同一行失败签名，`evaluationRoot` 同为 `/data/home/yale/work/claudecodeui`。
+
+失败现场（`~/.cache/quay-e2e-tmp/quay-e2e-iSjBWQ/test-results/voice-trim-the-voice-path--607bd-he-same-transcription-chain/error-context.md`）：
+
+```
+Error: the composer never rendered at /?voiceDebug=1; the page shows: "Cloudpit\nStar\n8\nProjects\nConversations\nCtrl\nK\nattached-history-start-workspace\n1\nattached-short-window-workspace\n1\nattached-stuck-fill-workspace\n1\nfork-anchor-workspace\n1\nmobile-layout-workspace\n1\nmobile-send-key-workspace\n1\nsession-filter-live-workspace\n1\nsession-filter-workspace\n7\nshort-window-wor"
+  console errors: console.error Failed to load resource: the server responded with a status of 401 (Unauthorized) | console.error Failed to load resource: the server responded with a status of 401 (Unauthorized) | console.error Failed to load resource: the server responded with a status of 401 (Unauthorized)
+```
+
+同文件页面快照逐字：
+
+```
+      - heading "Something went wrong" [level=3] [ref=f1e425]
+      - generic [ref=f1e426]:
+        - paragraph [ref=f1e427]: An error occurred while loading the chat interface.
+```
+
+同目录 `trace.zip` 的 `3-trace.trace`（`pageError`）逐字：
+
+```
+{"type":"event","time":16390.842,"class":"BrowserContext","method":"pageError","params":{"error":{"error":{"message":"Cannot access 'maintainSemanticAnchor' before initialization","stack":"ReferenceError: Cannot access 'maintainSemanticAnchor' before initialization\n    at transcriptScrollBody (http://127.0.0.1:28215/src/modules/chat-session/scroll/transcriptScrollController.ts:164:46)\n    at chatSessionBody (http://127.0.0.1:28215/src/modules/chat-session/hooks/chatSessionController.ts:139:28)\n    at renderNow (http://127.0.0.1:28215/src/shared/hooks/hookRuntime.ts:44:20)\n    at createControllerRuntime (http://127.0.0.1:28215/src/shared/hooks/hookRuntime.ts:147:3)\n    at createChatSessionController (http://127.0.0.1:28215/src/modules/chat-session/hooks/chatSessionController.ts:453:10)\n    at useController (http://127.0.0.1:28215/src/shared/hooks/useController.ts:5:29)\n    at useChatSessionState (http://127.0.0.1:28215/src/modules/chat-session/hooks/useChatSessionState.ts:6:10)\n    at ChatInterface (http://127.0.0.1:28215/src/modules/chat/ChatInterface.tsx:189:7)\n    at renderWithHooks (http://127.0.0.1:28215/@fs/home/yale/.cache/quay-e2e-tmp/quay-e2e-iSjBWQ/vite-cache/deps/chunk-JGQLWTRY.js?v=ced46666:11596:26)\n    at updateFunctionComponent (http://127.0.0.1:28215/@fs/home/yale/.cache/quay-e2e-tmp/quay-e2e-iSjBWQ/vite-cache/deps/chunk-JGQLWTRY.js?v=ced46666:14630:28)","name":"ReferenceError"}},"location":{"url":"http://127.0.0.1:28215/src/modules/chat-session/scroll/transcriptScrollController.ts","line":163,"column":45}},"pageId":"page@a77f172eb07fe9ed00debe0253b4d525"}
+```
+
+（`stack` 里是 `164:46`，`location` 里是 `163:45`——同一崩点两种映射。）第一现场 scratch `quay-e2e-1xowdw` 已被 e2e retention 回收（本轮直跑日志：`scanned=23 reclaimable=2 reclaimed=2`），第二现场 `quay-e2e-iSjBWQ` 仍在并被逐字读取；按 AC2 的授权以当下的等价读数入档。
+
+**不变量**：任何 `ChatInterface` 挂载期异常 ⇒ `openComposer` 的 `expect(composer()).toBeVisible({ timeout: 15_000 })` 超时，AC-120 的四条读数（落到识别器上的请求体、composer 文本、链内 `[voice] identifier fidelity` 打印、开关关闭时入口不存在）一条都跑不到。第三次 fail 的 scratch `quay-e2e-sZRx3K` 同样是这个 `ReferenceError`（`transcriptScrollController.ts:164:46`，端口 32359）。
+
+### AC3 —— 401 噪声与真实失败原因的机械辨析
+
+从 `quay-e2e-iSjBWQ/test-results/.../trace.zip` 的 `*-trace.network` 逐条读 `resource-snapshot`：
+
+| 时间 (UTC) | 文件 | 方法 | URL | 状态 | Authorization |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-14T17:58:45.997Z | 1-trace.network | GET | /api/plugins | 401 | 无 |
+| 2026-12-14T17:58:46.021Z | 1-trace.network | GET | /api/taskmaster/installation-status | 401 | 无 |
+| 2026-12-14T17:58:46.541Z | 1-trace.network | POST | /api/auth/register | 200 | 无（注册请求本身不带 token） |
+| 2026-12-14T17:58:49.272Z | 3-trace.network | GET | /api/plugins | 200 | `Bearer eyJhbGciOiJIUzI1NiIsInR…` |
+| 2026-12-14T17:58:49.307Z | 3-trace.network | GET | /api/taskmaster/installation-status | 200 | `Bearer eyJhbGciOiJIUzI1NiIsInR…` |
+
+机械读数：401 请求的请求头名单逐字为 `['Accept','Accept-Encoding','Accept-Language','Connection','Content-Type','Host','Referer','Sec-Fetch-Dest','Sec-Fetch-Mode','Sec-Fetch-Site','User-Agent','sec-ch-ua','sec-ch-ua-mobile','sec-ch-ua-platform']`（**不含** `Authorization`），响应头 `x-auth-error: invalid-token`；它们全部发生在 `POST /api/auth/register`（`17:58:46.541Z`）之前。注册完成后同一 URL 的请求（`17:58:49.272Z` / `17:58:49.307Z`）带 `Authorization: Bearer …` 且为 `200`。真正的失败 `pageError` 是 `ReferenceError: Cannot access 'maintainSemanticAnchor' before initialization`（`16.39s`，见 AC2），不是 401——401 只是注册前的噪声，不是本判据的失败原因。
+
+### AC4 —— WIP 归因读数（执行时 `2026-12-14T18:12Z`）
+
+立案时读数（任务正文）：`git status --porcelain` 23 项；`sha256sum` 的 `transcriptScrollController.ts` = `6de7c27c605eeabe14b736dcc442a7c87962c08468df213df8a68741f5203306`、`chatSessionController.ts` = `f28957f44e68d8c7234acfb8ec4bda897af2ecb68d7d371506e6511cfbca8fe9`；`npx tsc --noEmit -p tsconfig.json` exit 2，含 `transcriptScrollController.ts(378,46): TS2448/TS2454` 与另外 8 条同族错误。
+
+执行时当下读数（WIP 仍在归属方并发编辑中，逐字记录并注明时间）：
+
+```
+$ git status --porcelain | wc -l
+24
+ M docs/evidence/gap-agy-fork-real-acceptance.json
+ M docs/plans/plan-02-transcript-first-open-scroll-stability.md
+ M docs/proposals/proposal-transcript-first-open-scroll-stability.md
+ M src/modules/chat-session/hooks/chatSessionAttachedLatestFill.ts
+ M src/modules/chat-session/hooks/chatSessionController.ts
+ M src/modules/chat-session/hooks/chatSessionScrollController.ts
+ M src/modules/chat-session/hooks/chatSessionWindowController.ts
+ M src/modules/chat-session/hooks/useChatMessages.ts
+ M src/modules/chat-session/scroll/transcriptRestoreAnchor.ts
+ M src/modules/chat-session/scroll/transcriptScrollController.ts
+ M src/modules/chat-session/scroll/transcriptScrollGeometry.ts
+ M src/modules/chat-session/scroll/useTranscriptScrollIntentListeners.ts
+ M src/modules/chat-session/store/sessionStore.ts
+ M src/modules/chat/tests/transcriptScrollOwnership.test.tsx
+ M src/modules/chat/transcript/ChatMessagesPane.tsx
+ M src/modules/chat/transcript/LazyMessageRow.tsx
+ M src/shared/types/chatMessages.ts
+?? prototypes/
+?? src/modules/chat-session/scroll/transcriptSemanticAnchor.ts
+?? src/modules/chat-session/scroll/transcriptViewportOperationOwner.ts
+?? src/modules/chat-session/tests/transcriptSemanticAnchor.test.ts
+?? src/modules/chat-session/tests/transcriptViewportOperationOwner.test.ts
+?? src/modules/chat-session/tests/transcriptViewportTakeover.test.tsx
+?? src/modules/chat/tests/transcriptProjectionIdentity.test.tsx
+
+$ sha256sum src/modules/chat-session/scroll/transcriptScrollController.ts src/modules/chat-session/hooks/chatSessionController.ts
+5bce0d3523919af545b2be65620e3bbb0a817da5f0ee7413d54a9f9cfaf56d0f  src/modules/chat-session/scroll/transcriptScrollController.ts
+d745ec2ca1dd65aa71545ada491841533a2a3c8ad5720eef238d223ee9570a5b  src/modules/chat-session/hooks/chatSessionController.ts
+
+$ git hash-object src/modules/chat-session/scroll/transcriptScrollController.ts src/modules/chat-session/hooks/chatSessionController.ts
+088a14e514aa9feaa304f583670a366aad0058f6
+da236febb24e3362254324c029896d2180b085d1
+```
+
+`npx tsc --noEmit -p tsconfig.json`（`TSC_UTC=2026-12-14T18:12:16Z`）exit 2，8 条逐字：
+
+```
+src/modules/chat-session/hooks/chatSessionController.ts(363,52): error TS2345: Argument of type '{ hooks: ReactFreeHooks; ... }' is not assignable to parameter of type 'ChatSessionWindowArgs'. … is missing the following properties from type 'ChatSessionWindowArgs': beginOperation, isOperationDataCurrent
+src/modules/chat-session/hooks/chatSessionWindowController.ts(225,40): error TS2345: Argument of type '"bottom"' is not assignable to parameter of type '"prefetch" | "explicit-page" | "jump" | "load-all"'.
+src/modules/chat-session/scroll/transcriptScrollController.ts(119,3): error TS2300: Duplicate identifier 'beginOperation'.
+src/modules/chat-session/scroll/transcriptScrollController.ts(120,3): error TS2300: Duplicate identifier 'isOperationDataCurrent'.
+src/modules/chat-session/scroll/transcriptScrollController.ts(121,3): error TS2300: Duplicate identifier 'isOperationViewportCurrent'.
+src/modules/chat-session/scroll/transcriptScrollController.ts(130,3): error TS2300: Duplicate identifier 'beginOperation'.
+src/modules/chat-session/scroll/transcriptScrollController.ts(131,3): error TS2300: Duplicate identifier 'isOperationDataCurrent'.
+src/modules/chat-session/scroll/transcriptScrollController.ts(132,3): error TS2300: Duplicate identifier 'isOperationViewportCurrent'.
+```
+
+与立案时的对照：`transcriptScrollController.ts` 的 sha256 从 `6de7c27c…` 变为 `5bce0d35…`，`chatSessionController.ts` 从 `f28957f4…` 变为 `d745ec2c…`；`status` 由 23 项变 24 项（新增 ` M src/modules/chat-session/hooks/chatSessionAttachedLatestFill.ts`）。TS2448/TS2454 在 `(378,46)` 已不再出现（`maintainSemanticAnchor` 当前声明在 `:261`、使用在 `:280/:354/:392/:401/:418`，声明已在用前）；但 `beginOperation`/`isOperationDataCurrent`/`isOperationViewportCurrent` 的重复声明（`:119–132`）与两条 TS2345 仍在 ⇒ 该 WIP 仍处中间态、`tsc` 仍 exit 2。漂移来自 WIP 归属方的并发编辑，不是本会话（本会话对 `src/**` 的写入为零，见 AC7）。
+
+### AC5 —— 已提交 tree vs 未提交 WIP 的机械对照
+
+```
+$ git show 5836322c9:src/modules/chat-session/scroll/transcriptScrollController.ts | grep -c 'maintainSemanticAnchor'
+0
+$ git show develop:src/modules/chat-session/scroll/transcriptScrollController.ts | grep -c 'maintainSemanticAnchor'
+0
+$ git status --porcelain -- src/modules/chat-session/scroll/transcriptScrollController.ts src/modules/chat-session/hooks/chatSessionController.ts src/modules/chat-session/scroll/transcriptSemanticAnchor.ts
+ M src/modules/chat-session/hooks/chatSessionController.ts
+ M src/modules/chat-session/scroll/transcriptScrollController.ts
+?? src/modules/chat-session/scroll/transcriptSemanticAnchor.ts
+```
+
+⇒ 已提交的 gate tree 与 develop 都不含该符号（TDZ 形态只存在于未提交工作树）；两个源文件在工作树里是 ` M`，新模块是 `??`。
+
+### AC6 —— WIP 无任务/提交认领
+
+```
+$ git log --all --oneline -S 'maintainSemanticAnchor' -- src/
+（空）
+$ grep -rl 'transcriptSemanticAnchor\|transcriptViewportOperationOwner' tasks goals | grep -v 'tasks/gap-ac323-criterion-red-is-uncommitted-first-open-scroll-wip.md' | grep -v 'tasks/gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip.md' | grep -v 'tasks/gap-ac120-criterion-red-is-uncommitted-first-open-scroll-wip.md'
+（空，grep exit 1）
+```
+
+⇒ 该 WIP 没有被任何提交认领，也没有除这三条同型 gap 任务之外的 in-flight 任务认领。
+
+### AC7 —— 字节纪律（本轮实测）
+
+<!-- AC7-FINAL -->
+
+### AC8 —— 诚实登记（本轮之后台账尾巴）
+
+<!-- AC8-FINAL -->
+
+### ADR-007 暗轴记录
+
+该轴仍暗,理由:verification-only 任务只读净检出直跑判据并做归因，未改生产代码结构，无新的 L_D/L_G 架构读数
 
 ## Touches
 
