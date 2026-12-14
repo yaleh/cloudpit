@@ -12,8 +12,14 @@
  *   Verifies structured semantic generation against the frozen experiment manifest and produces
  *   evidence for this AC, failing closed when implementation or evidence is absent.
  *
- * AC-502 (claim validation / judgments, THSR-003) and AC-503 (Cockpit presentation, THSR-004)
- * are not implemented in this stage and are reported as `not-evaluated` — never as passing.
+ * AC-502 criterion: `node scripts/task-history-goal-gate.mjs --ac AC-502`
+ *   Verifies deterministic claim/evidence validation and the open-judgment records (THSR-003):
+ *   schema, task/evidence locators, excerpt hashes, mechanical conflicts, incomplete inputs,
+ *   stable judgment ids, scope/expiry filtering and read-only persistence. It fails closed while
+ *   the validator, its focused tests or the committed evidence are absent.
+ *
+ * AC-503 (Cockpit presentation, THSR-004) is not implemented in this stage and is reported as
+ * `not-evaluated` — never as passing.
  *
  * The gate is READ-ONLY with respect to the repository: it writes only an optional caller-named
  * `--out` file and temporary directories beneath the OS temp root.
@@ -38,6 +44,11 @@ import {
   replayReport,
   validateReport,
 } from './task-history-report.mjs';
+import {
+  createJudgment,
+  mergeJudgmentStores,
+  selectPriorJudgments,
+} from './task-history-judgments.mjs';
 import { canonicalJson } from './task-history-snapshot.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -52,6 +63,13 @@ const SEMANTICS = path.join(HERE, '__fixtures__', 'task-history', 'recorded-mode
 const SETTINGS_EXAMPLE = path.join(REPO_ROOT, 'config', 'task-history-report.settings.example.json');
 const THSR001 = path.join(REPO_ROOT, 'docs', 'evidence', 'THSR-001');
 const THSR002 = path.join(REPO_ROOT, 'docs', 'evidence', 'THSR-002');
+const THSR003 = path.join(REPO_ROOT, 'docs', 'evidence', 'THSR-003');
+const VALIDATION_CLI = path.join(HERE, 'task-history-validation.mjs');
+const VALIDATION_TEST = path.join(HERE, 'task-history-validation.test.mjs');
+const JUDGMENTS_MODULE = path.join(HERE, 'task-history-judgments.mjs');
+const VALIDATION_CASES = path.join(HERE, '__fixtures__', 'task-history', 'validation', 'cases.json');
+/** The frozen `--now` used for every reproducible THSR-003 evidence artifact. */
+export const THSR003_NOW = '2026-12-14T00:00:00.000Z';
 
 /**
  * @typedef {Object} Verdict
@@ -103,13 +121,14 @@ function summarize(reasons) {
 
 /**
  * @param {string} file
+ * @param {Record<string, string>} [extraEnv]
  * @returns {{ status: number|null, stdout: string, stderr: string }}
  */
-function runNodeTest(file) {
+function runNodeTest(file, extraEnv = {}) {
   const result = spawnSync(process.execPath, ['--test', file], {
     encoding: 'utf8',
     cwd: REPO_ROOT,
-    env: { ...process.env, THSR002_GOAL_GATE_ACTIVE: '1' },
+    env: { ...process.env, THSR002_GOAL_GATE_ACTIVE: '1', ...extraEnv },
     timeout: 600000,
     maxBuffer: 64 * 1024 * 1024,
   });
@@ -358,6 +377,204 @@ function evaluateSemanticStage() {
 }
 
 /**
+ * @param {string} dir
+ * @returns {Record<string, string>}
+ */
+function hashTree(dir) {
+  /** @type {Record<string, string>} */
+  const out = {};
+  for (const name of fs.readdirSync(dir).sort()) {
+    const full = path.join(dir, name);
+    if (!fs.statSync(full).isFile()) continue;
+    out[name] = createHash('sha256').update(fs.readFileSync(full)).digest('hex');
+  }
+  return out;
+}
+
+/**
+ * AC-502: deterministic claim/evidence validation and open-judgment records.
+ *
+ * Read-only with respect to Quay: the real `tasks/` tree is hashed before and after the validation
+ * CLI runs, and any byte change is a failing reason.
+ * @returns {Verdict}
+ */
+function evaluateClaimStage() {
+  /** @type {string[]} */
+  const reasons = [];
+  /** @type {Record<string, unknown>} */
+  const evidence = {};
+  for (const file of [
+    VALIDATION_CLI,
+    VALIDATION_TEST,
+    JUDGMENTS_MODULE,
+    VALIDATION_CASES,
+    REPORT_CLI,
+    REPORT_SCHEMA,
+    path.join(THSR002, 'report.json'),
+    path.join(THSR002, 'frozen-input.json'),
+    path.join(THSR003, 'validation-result.json'),
+    path.join(THSR003, 'judgments.json'),
+    path.join(THSR003, 'adversarial-results.json'),
+    path.join(THSR003, 'replay-result.json'),
+    path.join(THSR003, 'README.md'),
+  ]) {
+    if (!fileExists(file)) reasons.push(`missing ${path.relative(REPO_ROOT, file)}`);
+  }
+  if (reasons.length > 0) {
+    return { ac: 'AC-502', status: 'not-evaluated', supported: false, reason: summarize(reasons), reasons, evidence };
+  }
+
+  /** @type {Record<string, unknown>} */
+  let committed;
+  /** @type {Record<string, unknown>} */
+  let judgedStore;
+  /** @type {Record<string, unknown>} */
+  let adversarial;
+  /** @type {Record<string, unknown>} */
+  let committedReplay;
+  try {
+    committed = JSON.parse(fs.readFileSync(path.join(THSR003, 'validation-result.json'), 'utf8'));
+    judgedStore = JSON.parse(fs.readFileSync(path.join(THSR003, 'judgments.json'), 'utf8'));
+    adversarial = JSON.parse(fs.readFileSync(path.join(THSR003, 'adversarial-results.json'), 'utf8'));
+    committedReplay = JSON.parse(fs.readFileSync(path.join(THSR003, 'replay-result.json'), 'utf8'));
+  } catch (error) {
+    reasons.push(`could not read evidence: ${error instanceof Error ? error.message : String(error)}`);
+    return { ac: 'AC-502', status: 'failing', supported: false, reason: summarize(reasons), reasons, evidence };
+  }
+
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'thsr-goal-gate-claims-'));
+  try {
+    const tasksDir = path.join(REPO_ROOT, 'tasks');
+    const before = hashTree(tasksDir);
+    const outPath = path.join(temp, 'validation-result.json');
+    const storePath = path.join(temp, 'judgments.json');
+    const run = spawnSync(process.execPath, [
+      VALIDATION_CLI,
+      'validate',
+      '--input', path.join(THSR002, 'frozen-input.json'),
+      '--report', path.join(THSR002, 'report.json'),
+      '--store', storePath,
+      '--out', outPath,
+      '--now', THSR003_NOW,
+      '--json',
+    ], { encoding: 'utf8', cwd: REPO_ROOT, timeout: 120000, maxBuffer: 64 * 1024 * 1024 });
+    const after = hashTree(tasksDir);
+    evidence.taskStoreUnchanged = canonicalJson(before) === canonicalJson(after);
+    if (!evidence.taskStoreUnchanged) reasons.push('report validation/judgment persistence changed the Quay task store');
+    if (run.status !== 0) reasons.push(`validation CLI exited ${String(run.status)}: ${run.stderr.trim().slice(0, 400)}`);
+
+    if (run.status === 0) {
+      const fresh = /** @type {Record<string, unknown>} */ (JSON.parse(fs.readFileSync(outPath, 'utf8')));
+      evidence.mechanicalOk = fresh.mechanicalOk;
+      evidence.inputComplete = fresh.inputComplete;
+      if (fresh.mechanicalOk !== true) reasons.push('the positive fixture does not validate mechanically');
+      const checks = /** @type {Record<string, { ok: boolean }>} */ (fresh.checks);
+      for (const name of ['schema', 'taskIdentity', 'locator', 'excerptHash', 'mechanicalAgreement', 'snapshotCompleteness']) {
+        if (!isRecord(checks[name]) || checks[name].ok !== true) reasons.push(`mechanical check ${name} did not pass on the positive fixture`);
+      }
+      const freshJudgments = /** @type {Array<Record<string, unknown>>} */ (fresh.judgments);
+      evidence.judgmentCount = freshJudgments.length;
+      if (freshJudgments.length === 0) reasons.push('the positive fixture produced no open judgments');
+      if (freshJudgments.some((judgment) => !Array.isArray(judgment.candidateInterpretations) || judgment.candidateInterpretations.length < 2)) {
+        reasons.push('an open judgment has fewer than two candidate interpretations');
+      }
+      const freshIds = freshJudgments.map((judgment) => String(judgment.judgmentId)).sort();
+      const committedJudgments = /** @type {Array<Record<string, unknown>>} */ (committed.judgments);
+      const committedIds = committedJudgments.map((judgment) => String(judgment.judgmentId)).sort();
+      evidence.stableJudgmentIds = canonicalJson(freshIds) === canonicalJson(committedIds);
+      if (!evidence.stableJudgmentIds) reasons.push('recomputed judgment ids differ from the committed evidence');
+      const storedJudgments = /** @type {Array<Record<string, unknown>>} */ (judgedStore.judgments ?? []);
+      const storedIds = storedJudgments.map((judgment) => String(judgment.judgmentId)).sort();
+      evidence.storeMatchesValidation = canonicalJson(storedIds) === canonicalJson(freshIds);
+      if (!evidence.storeMatchesValidation) reasons.push('the committed judgment store does not match the validator output');
+      evidence.reportHashMatches = committed.reportHash === fresh.reportHash;
+      if (!evidence.reportHashMatches) reasons.push('the committed validation document was produced from a different report hash');
+    }
+
+    // Adversarial suite: every rule must have a passing machine-readable case.
+    const caseResults = /** @type {Array<{ id: string, ok: boolean }>} */ (adversarial.cases);
+    evidence.caseCount = caseResults.length;
+    evidence.allCasesOk = adversarial.allOk === true;
+    if (evidence.allCasesOk !== true) reasons.push('the positive/adversarial case suite did not pass');
+    for (const required of ['schema-invalid', 'unknown-task-id', 'missing-locator', 'modified-excerpt', 'status-conflict', 'dependency-conflict', 'incomplete-truncation', 'ambiguous-theme', 'ownership', 'completion-scope', 'insufficient-evidence', 'evidence-conflict', 'unorderable-time']) {
+      if (!caseResults.some((entry) => entry.id === required && entry.ok === true)) {
+        reasons.push(`adversarial case ${required} is missing or did not pass`);
+      }
+    }
+
+    // Replay: stable ids, and scope/expiry filtering excludes what must not be consumed.
+    evidence.replayStable = committedReplay.stableJudgmentIds === true;
+    if (evidence.replayStable !== true) reasons.push('replay did not reproduce stable judgment ids');
+    const frozen = readFrozenInput(path.join(THSR002, 'frozen-input.json'));
+    const priorScope = {
+      snapshotHash: frozen.snapshot.snapshotHash,
+      taskIds: frozen.snapshot.tasks.map((task) => task.id),
+    };
+    const inScope = createJudgment({
+      createdAt: THSR003_NOW,
+      trigger: { kind: 'unorderable-time', key: 'gate-in-scope', detail: 'in-scope fixture' },
+      question: 'Is the in-scope fixture decision still applicable?',
+      candidates: [
+        { interpretation: 'It applies.', evidenceFor: [], evidenceAgainst: [] },
+        { interpretation: 'It does not apply.', evidenceFor: [], evidenceAgainst: [] },
+      ],
+      scope: { snapshotHash: priorScope.snapshotHash, inputHash: frozen.inputHash, taskIds: priorScope.taskIds, themeIds: [] },
+      expiry: { kind: 'snapshot', at: null, note: 'in-scope fixture' },
+    });
+    const expired = createJudgment({
+      createdAt: THSR003_NOW,
+      trigger: { kind: 'unorderable-time', key: 'gate-expired', detail: 'expired fixture' },
+      question: 'Is the expired fixture decision still applicable?',
+      candidates: [
+        { interpretation: 'It applied once.', evidenceFor: [], evidenceAgainst: [] },
+        { interpretation: 'It still applies.', evidenceFor: [], evidenceAgainst: [] },
+      ],
+      scope: { snapshotHash: priorScope.snapshotHash, inputHash: frozen.inputHash, taskIds: priorScope.taskIds, themeIds: [] },
+      expiry: { kind: 'time', at: '2020-01-01T00:00:00Z', note: 'expired fixture' },
+    });
+    const outOfScope = createJudgment({
+      createdAt: THSR003_NOW,
+      trigger: { kind: 'ownership', key: 'gate-out-of-scope', detail: 'out-of-scope fixture' },
+      question: 'Does the out-of-scope fixture decision apply here?',
+      candidates: [
+        { interpretation: 'It applies elsewhere.', evidenceFor: [], evidenceAgainst: [] },
+        { interpretation: 'It applies here.', evidenceFor: [], evidenceAgainst: [] },
+      ],
+      scope: { snapshotHash: `sha256:${'2'.repeat(64)}`, inputHash: frozen.inputHash, taskIds: ['task-not-in-this-scope'], themeIds: [] },
+      expiry: { kind: 'snapshot', at: null, note: 'out-of-scope fixture' },
+    });
+    const fixtureStore = mergeJudgmentStores(null, [inScope, expired, outOfScope], THSR003_NOW);
+    const prior = selectPriorJudgments(fixtureStore, priorScope, THSR003_NOW);
+    const selectedIds = prior.selected.map((judgment) => judgment.judgmentId);
+    const excludedReasons = prior.excluded.map((entry) => entry.reason);
+    evidence.scopeExpiry = {
+      selected: selectedIds,
+      excluded: prior.excluded,
+    };
+    if (!selectedIds.includes(inScope.judgmentId)) reasons.push('an in-scope, non-expired decision was not selected');
+    if (selectedIds.includes(expired.judgmentId)) reasons.push('an expired decision was consumed on replay');
+    if (selectedIds.includes(outOfScope.judgmentId)) reasons.push('an out-of-scope decision was consumed on replay');
+    if (!excludedReasons.includes('expired')) reasons.push('the expired decision was not reported as excluded');
+    if (!excludedReasons.includes('out-of-scope')) reasons.push('the out-of-scope decision was not reported as excluded');
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+
+  const test = runNodeTest(VALIDATION_TEST, { THSR003_GOAL_GATE_ACTIVE: '1' });
+  evidence.focusedTests = { exit: test.status, tail: test.stdout.trim().split('\n').slice(-3) };
+  if (test.status !== 0) reasons.push(`focused validation tests exited ${String(test.status)}`);
+
+  return {
+    ac: 'AC-502',
+    status: statusFrom(reasons.length === 0 ? 0 : 1, reasons),
+    supported: reasons.length === 0,
+    reason: summarize(reasons),
+    reasons,
+    evidence,
+  };
+}
+
+/**
  * @param {string} ac
  * @param {string} stage
  * @returns {Verdict}
@@ -410,8 +627,7 @@ function parseArgs(argv) {
 /** @returns {string} */
 function usage() {
   return [
-    'usage: node scripts/task-history-goal-gate.mjs [--ac AC-500|AC-501|AC-502|AC-503] [--json] [--out <file>]',
-    '',
+    'usage: node scripts/task-history-goal-gate.mjs [--ac AC-500|AC-501|AC-502|AC-503] [--json] [--out <file>]',    '',
     'No --ac evaluates every active AC; exits 0 only when all are supported.',
   ].join('\n');
 }
@@ -431,7 +647,7 @@ function main() {
   if (parsed.ac === null || parsed.ac === 'AC-500') {
     const snapshotStage = evaluateSnapshotStage();
     const semantic = evaluateSemanticStage();
-    const claims = notEvaluated('AC-502', 'THSR-003 claim validation + judgment records');
+    const claims = evaluateClaimStage();
     const cockpit = notEvaluated('AC-503', 'THSR-004 Cockpit presentation');
     const allSupported = snapshotStage.supported && semantic.supported && claims.supported && cockpit.supported;
     const reasons = [
@@ -461,7 +677,7 @@ function main() {
   } else if (parsed.ac === 'AC-501') {
     verdicts = [evaluateSemanticStage()];
   } else if (parsed.ac === 'AC-502') {
-    verdicts = [notEvaluated('AC-502', 'THSR-003 claim validation + judgment records')];
+    verdicts = [evaluateClaimStage()];
   } else if (parsed.ac === 'AC-503') {
     verdicts = [notEvaluated('AC-503', 'THSR-004 Cockpit presentation')];
   } else {

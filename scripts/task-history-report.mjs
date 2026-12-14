@@ -60,6 +60,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { canonicalJson, parseTaskFrontmatter } from './task-history-snapshot.mjs';
+import { readJudgmentStore, selectPriorJudgments, summarizePriorJudgments } from './task-history-judgments.mjs';
 
 export const REPORT_SCHEMA = 'task-history-semantic-report/v1';
 export const RUN_RECORD_SCHEMA = 'task-history-report-run/v1';
@@ -361,6 +362,7 @@ const SCHEMA_PATH = path.join(MODULE_REPO_ROOT, 'scripts', 'task-history-report.
  * @property {ReportDevelopment[]} developments
  * @property {ReportOpenItem[]} openItems
  * @property {{ mechanicalFactsHash: string, agreements: Array<Record<string, unknown>>, additions: Array<Record<string, unknown>>, conflicts: ComparisonConflict[] }} semanticVsMechanical
+ * @property {Record<string, unknown>} [priorAdjudications]
  * @property {string} reportHash
  */
 
@@ -936,6 +938,8 @@ function sortOpenItems(items) {
  * @param {SynthesisResponse} options.synthesis
  * @param {ProviderConfig} options.provider
  * @param {string} options.generatedAt
+ * @param {Record<string, unknown>} [options.priorAdjudications] already scope/expiry-filtered
+ *   prior decisions from `task-history-validation.mjs prior`; embedded verbatim when present.
  * @returns {SemanticReport}
  */
 export function buildReport(options) {
@@ -1431,6 +1435,9 @@ export function buildReport(options) {
     },
     reportHash: '',
   };
+  if (options.priorAdjudications !== undefined) {
+    report.priorAdjudications = options.priorAdjudications;
+  }
   report.reportHash = reportHashOf(report);
   return report;
 }
@@ -1644,6 +1651,7 @@ export function readSettings(settingsPath) {
  * @property {{ id: string, kind: string, model: string, command: string[] }} provider
  * @property {boolean} modelDependentVariation
  * @property {RunRecordBatch[]} batches
+ * @property {Record<string, unknown>} [priorAdjudications] prior decisions embedded in the report
  * @property {string} reportHash
  * @property {string} reportPath
  */
@@ -1652,9 +1660,10 @@ export function readSettings(settingsPath) {
  * @param {FrozenInput} input
  * @param {ReportSettings} settings
  * @param {string} generatedAt
+ * @param {Record<string, unknown>} [priorAdjudications] optional already-filtered prior decisions
  * @returns {{ report: SemanticReport, runRecord: RunRecord, reportPath: string, runRecordPath: string }}
  */
-export function generateReport(input, settings, generatedAt) {
+export function generateReport(input, settings, generatedAt, priorAdjudications) {
   /** @type {ExtractionResponse[]} */
   const extractions = [];
   /** @type {RunRecordBatch[]} */
@@ -1689,7 +1698,7 @@ export function generateReport(input, settings, generatedAt) {
     responseHash: sha256Text(synthesisResult.raw),
   });
 
-  const report = buildReport({ input, extractions, synthesis, provider: settings.provider, generatedAt });
+  const report = buildReport({ input, extractions, synthesis, provider: settings.provider, generatedAt, priorAdjudications });
   const validation = validateReport(report);
   if (!validation.ok) {
     throw new Error(`generated report is not schema-valid:\n${validation.errors.join('\n')}`);
@@ -1714,6 +1723,9 @@ export function generateReport(input, settings, generatedAt) {
     reportHash: report.reportHash,
     reportPath: '',
   };
+  if (priorAdjudications !== undefined) {
+    runRecord.priorAdjudications = priorAdjudications;
+  }
   return { report, runRecord, reportPath: '', runRecordPath: '' };
 }
 
@@ -1752,6 +1764,7 @@ export function replayReport(input, runRecord) {
       timeoutMs: 0,
     },
     generatedAt: runRecord.generatedAt,
+    priorAdjudications: runRecord.priorAdjudications,
   });
   if (report.reportHash !== runRecord.reportHash) {
     throw new Error(`replayed report hash ${report.reportHash} does not match run record ${runRecord.reportHash}`);
@@ -1777,6 +1790,7 @@ function usage() {
     '  --tasks-dir <dir>     freeze: frozen task directory',
     '  --input <file>        generate/replay: frozen input manifest',
     '  --settings <file>     generate: provider/settings document',
+    '  --judgments <file>    generate: judgment store; only in-scope, non-expired prior decisions are consumed',
     '  --run-record <file>   replay: run record with raw responses',
     '  --report <file>       validate: report document',
     '  --schema <file>       validate: schema override (default: the shipped schema)',
@@ -1867,7 +1881,18 @@ export function main(argv) {
       const generatedAt = typeof nowFlag === 'string' ? nowFlag : new Date().toISOString();
       const input = readFrozenInput(inputPath);
       const settings = readSettings(settingsPath);
-      const result = generateReport(input, settings, generatedAt);
+      const judgmentsFlag = flags.get('judgments');
+      /** @type {Record<string, unknown>|undefined} */
+      let priorAdjudications;
+      if (typeof judgmentsFlag === 'string') {
+        const store = readJudgmentStore(judgmentsFlag);
+        const prior = selectPriorJudgments(store, {
+          snapshotHash: input.snapshot.snapshotHash,
+          taskIds: input.snapshot.tasks.map((task) => task.id),
+        }, generatedAt);
+        priorAdjudications = summarizePriorJudgments(prior);
+      }
+      const result = generateReport(input, settings, generatedAt, priorAdjudications);
       const reportPath = path.join(outDir, 'report.json');
       const runRecordPath = path.join(outDir, 'run-record.json');
       result.runRecord.reportPath = displayPath(reportPath);

@@ -2,7 +2,7 @@
 id: gap-ac194-fixture-workspace-missing-temporary-group
 title: AC-194 判据：debug-agent fixture workspace 未落盘、被侧栏 Temporary 组折叠，beforeAll
   等不到项目行致整轮 exit 1
-status: ready
+status: done
 labels:
   - gap
   - defect
