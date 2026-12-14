@@ -47,7 +47,7 @@ goal_ac: AC-477
 
 ## Touches
 
-- src/modules/sidebar/SidebarDiscussionCollection.tsx
+- src/modules/sidebar/SidebarDiscussionCollection.tsx (new)
 - src/modules/sidebar/tests/discussionCollectionNavigation.test.tsx (new)
-- src/modules/discussions/index.ts
+- src/modules/discussions/index.ts (new)
 - tasks/gap-discussion-lane-sidebar-row-navigation.md
