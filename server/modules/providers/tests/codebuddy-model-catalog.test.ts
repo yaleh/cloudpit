@@ -72,6 +72,9 @@ const { CodebuddyAcpConnection } = await import(
 const { CODEBUDDY_DEFAULT_MODEL, CodebuddyProviderModels } = await import(
   '@/modules/providers/list/codebuddy/codebuddy-models.provider.js'
 );
+const { buildRuntimeModelOptions } = await import(
+  '@/modules/providers/list/codebuddy/codebuddy-model-options.js'
+);
 const { CodebuddyProvider } = await import(
   '@/modules/providers/list/codebuddy/codebuddy.provider.js'
 );
@@ -387,6 +390,49 @@ async function postCodebuddySession(
 
 // ---------------------------
 //--------------- (a) session/new IS RECORDED AND THE ROUTE SERVES IT ------------
+test('the measured `_meta.effortOptions` object shape is parsed into effort values', () => {
+  const options = buildRuntimeModelOptions([
+    {
+      modelId: 'deepseek-v4.1-flash',
+      name: 'DeepSeek V4.1 Flash',
+      meta: {
+        effortOptions: [
+          { value: 'low', name: 'Low' },
+          { value: 'high', name: 'High' },
+          { value: 'max', name: 'Max' },
+        ],
+      },
+    },
+    {
+      modelId: 'hy4std',
+      name: 'Hy4',
+      meta: { effortOptions: [{ value: 'high', name: 'High' }] },
+    },
+    { modelId: 'no-effort', name: 'No effort' },
+    // A legacy/string-shaped capture stays readable; duplicate ids collapse.
+    {
+      modelId: 'legacy',
+      name: 'Legacy',
+      meta: { effortOptions: ['low', { value: 'high', name: 'High' }, 'low'] },
+    },
+  ]);
+
+  assert.deepEqual(options[0]?.effort, {
+    values: [
+      { value: 'low', description: 'Low' },
+      { value: 'high', description: 'High' },
+      { value: 'max', description: 'Max' },
+    ],
+  });
+  assert.deepEqual(options[1]?.effort, {
+    values: [{ value: 'high', description: 'High' }],
+  });
+  assert.equal('effort' in (options[2] ?? {}), false, 'a model without effortOptions carries no effort field');
+  assert.deepEqual(options[3]?.effort, {
+    values: [{ value: 'low' }, { value: 'high', description: 'High' }],
+  });
+});
+
 test('(a) session/new records the runtime catalog the models route serves', async () => {
   const calls: string[] = [];
   const provider = createProvider({ newModels: CATALOG_A }, calls);
@@ -485,11 +531,12 @@ test('(d) a recorded catalog is not a support reading for effort', async () => {
 
   const capabilities = providerCapabilitiesService.getProviderCapabilities('codebuddy');
 
-  // The runtime's per-model `_meta.effortOptions` is now recorded (it
-  // populates the picker), but that is a DECLARATION by the runtime. The real
-  // thought_level A/B found no reproducible reasoning-spend delta, so
-  // `supportsEffort` stays false. Flipping it to true without that reading
-  // reds this assertion.
+  // The runtime's per-model `_meta.effortOptions` is now recorded as catalog
+  // metadata (the measured `{value,name}` objects are parsed), but recording is
+  // a DECLARATION by the runtime. The strict thought_level A/B found no
+  // reproducible reasoning-spend delta, so `supportsEffort` stays false and the
+  // composer does not offer these levels. Flipping it to true without that
+  // reading reds this assertion.
   assert.equal(
     capabilities.supportsEffort,
     false,
