@@ -68,3 +68,11 @@ InputOutline 跳转通过 `loadWindowAround` 读取目标前后各 40 条并将�
 - playwright.config.ts
 - docs/architecture/04-message-store-and-lazy-loading.md
 - tasks/gap-input-outline-short-window-newer-extension.md
+
+## Blocker
+
+**2026-12-14T03:01:24.161Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat-composer/hooks/useChatComposerState.ts 1482→1494 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/shared/tests/architecture-ratchet.test.ts,src/modules/chat/tests/editAsNewFallbackWire.test.tsx]
+- run_id：wk-prod-anchor
+- session_id：04a33553-5e7b-4bae-a174-c0cad941342b
