@@ -1,7 +1,7 @@
 ---
 id: THSR-003
 title: "Task-history report: validate claims and record judgments"
-status: todo
+status: ready
 labels:
   - gap
 parent: null
