@@ -49,11 +49,11 @@ Error: the project row for activity-dock-phase-workspace never rendered, so this
 
 ## AC
 
-- [ ] AC1 前置机械读数：`grep -c "mkdirSync(workspace, { recursive: true })" e2e/activity-dock-truthful.spec.ts` = `3`；phase describe 的 `mkdirSync` 行号小于 `armScenario(api, workspace, PHASE_SCENARIO)` 行号；新增守卫行 `expect(fs.existsSync(workspace)` 命中且含逐字消息 `the phase fixture workspace must exist before arming`。把三组行号写进 Notes。
-- [ ] AC2 判据回绿（承重）：`npx playwright test e2e/activity-dock-truthful.spec.ts -g "AC-187"` 在净检出上连续 ≥3 次全部 `EXIT=0`、`1 passed`；每次日志逐字含 `dock.phase.thinking=` / `dock.phase.tool=` / `dock.stable.samples=` / `dock.stable.phases=` / `dock.phase.writing=` / `dock.afterTurn=absent`，其中 `dock.stable.samples` 是 7 个逐字相等的 `Running Bash`、`dock.stable.phases` 是 7 个 `tool`，`dock.wall` ≤ `25_000`；登记每次整跑墙钟。
-- [ ] AC3 假形态必须红（承重）：仅把坞文案来源改回按已用时间轮换的词表（旧 `ACTION_KEYS[Math.floor(elapsedSeconds / 4) % length]` 形态），其余零改动 ⇒ 同一判据 exit 非 0，失败行逐字含 `the label must not rotate while the phase holds`；反向补丁恢复后 `diff -q` 与变异前 byte-identical，复跑 `EXIT=0`。登记变异 diff、逐字失败行、恢复命令与两次 exit code。
-- [ ] AC4 判定面未弱化：`git diff -- goals/` 为空（`criterion:`/`expect:` 逐字未改）；`npx playwright test e2e/activity-dock-truthful.spec.ts --list` exit 0 且 AC-187 用例标题逐字未变；`git diff $(git merge-base develop HEAD)..HEAD -- e2e/activity-dock-truthful.spec.ts | grep -c '^-.*expect('` = `0`；新增行匹配 `retries|repeat-each|test\.skip|test\.only|page\.route\(` 的条数 = `0`；`dock.wall` 预算仍为 `25_000`。
-- [ ] AC5 静态门与范围：`npm run lint` 退出 0；`npm run typecheck` 退出 0；`git diff --name-only $(git merge-base develop HEAD)..HEAD` 只含 `e2e/activity-dock-truthful.spec.ts` 与本任务文件。
+- [x] AC1 前置机械读数：`grep -c "mkdirSync(workspace, { recursive: true })" e2e/activity-dock-truthful.spec.ts` = `3`；phase describe 的 `mkdirSync` 行号小于 `armScenario(api, workspace, PHASE_SCENARIO)` 行号；新增守卫行 `expect(fs.existsSync(workspace)` 命中且含逐字消息 `the phase fixture workspace must exist before arming`。把三组行号写进 Notes。
+- [x] AC2 判据回绿（承重）：`npx playwright test e2e/activity-dock-truthful.spec.ts -g "AC-187"` 在净检出上连续 ≥3 次全部 `EXIT=0`、`1 passed`；每次日志逐字含 `dock.phase.thinking=` / `dock.phase.tool=` / `dock.stable.samples=` / `dock.stable.phases=` / `dock.phase.writing=` / `dock.afterTurn=absent`，其中 `dock.stable.samples` 是 7 个逐字相等的 `Running Bash`、`dock.stable.phases` 是 7 个 `tool`，`dock.wall` ≤ `25_000`；登记每次整跑墙钟。
+- [x] AC3 假形态必须红（承重）：仅把坞文案来源改回按已用时间轮换的词表（旧 `ACTION_KEYS[Math.floor(elapsedSeconds / 4) % length]` 形态），其余零改动 ⇒ 同一判据 exit 非 0，失败行逐字含 `the label must not rotate while the phase holds`；反向补丁恢复后 `diff -q` 与变异前 byte-identical，复跑 `EXIT=0`。登记变异 diff、逐字失败行、恢复命令与两次 exit code。
+- [x] AC4 判定面未弱化：`git diff -- goals/` 为空（`criterion:`/`expect:` 逐字未改）；`npx playwright test e2e/activity-dock-truthful.spec.ts --list` exit 0 且 AC-187 用例标题逐字未变；`git diff $(git merge-base develop HEAD)..HEAD -- e2e/activity-dock-truthful.spec.ts | grep -c '^-.*expect('` = `0`；新增行匹配 `retries|repeat-each|test\.skip|test\.only|page\.route\(` 的条数 = `0`；`dock.wall` 预算仍为 `25_000`。
+- [x] AC5 静态门与范围：`npm run lint` 退出 0；`npm run typecheck` 退出 0；`git diff --name-only $(git merge-base develop HEAD)..HEAD` 只含 `e2e/activity-dock-truthful.spec.ts` 与本任务文件。
 
 ## DoD
 
@@ -67,3 +67,55 @@ Error: the project row for activity-dock-phase-workspace never rendered, so this
 
 - `tasks/gap-ac187-criterion-red-on-phase-fixture-workspace-missing-dir.md`（自触）
 - `e2e/activity-dock-truthful.spec.ts`（phase describe 的 `beforeAll`：arming 前加 `fs.existsSync(workspace)` 命名前置断言与顺序读数；坞的 (i)–(v) 断言、6 秒窗口与 `dock.wall ≤ 25_000` 零改动）
+
+## Notes
+
+- AC1 三组行号（本分支 HEAD `6585af859`，`e2e/activity-dock-truthful.spec.ts`）：`mkdirSync(workspace, { recursive: true })` 共 3 处（`:848`、`:1503`、`:2077`）；phase describe 的 mkdir 在 `:2077`，`armScenario(api, workspace, PHASE_SCENARIO)` 在 `:2100`（2077 < 2100）；新增命名守卫在 `:2090`，逐字 `expect(fs.existsSync(workspace), \`the phase fixture workspace must exist before arming: ${workspace}\`).toBe(true);`，其前一行是顺序读数 `console.log('[e2e] AC-187 pre-arm guard: ...')`。
+- 前置闸（Plan 0）：兄弟 AC-184/AC-185 的 3 行 mkdir 已随 develop（`3dec21470`）落地，`grep -c` = 3；本条未重写那 3 行。
+
+## Verification
+
+判据命令逐字：`npx playwright test e2e/activity-dock-truthful.spec.ts -g "AC-187"`（worktree `claudecodeui-worktrees/gap-ac187-criterion-red-on-phase-fixture-workspace-missing-dir`，净检出 = 提交 `6585af859` + 无未跟踪改动）。
+
+安静臂（3 次，均 `EXIT=0`、`1 passed`；任务文件之外的改动为 0）：
+- run1 `EXIT=0`，`1 passed (28.9s)`，整跑墙钟约 29s；`dock.phase.thinking={"state":"in-turn","phase":"thinking","label":"Thinking"}`、`dock.phase.tool={"state":"in-turn","phase":"tool","label":"Running Bash"}`、`dock.stable.span=6000ms`、`dock.stable.samples=["Running Bash","Running Bash","Running Bash","Running Bash","Running Bash","Running Bash","Running Bash"]`、`dock.stable.phases=["tool","tool","tool","tool","tool","tool","tool"]`、`dock.phase.writing={"state":"in-turn","phase":"writing","label":"Writing"}`、`dock.afterTurn=absent`、`dock.wall=17915ms`。
+- run2 `EXIT=0`，`1 passed (27.5s)`，命令行墙钟 28s；`dock.wall=17846ms`，其余读数与 run1 逐字相同（samples/phases 同上）。
+- run3 `EXIT=0`，`1 passed (27.3s)`，命令行墙钟 29s；`dock.wall=17793ms`，其余读数逐字相同。
+
+AC4：`git diff -- goals/` 为空；`npx playwright test e2e/activity-dock-truthful.spec.ts --list` `EXIT=0`，AC-187 标题逐字 `AC-187 the dock speaks the real phase: thinking, Bash, writing, idle — and holds still inside a phase`；`git diff 3dec21470..6585af859 -- e2e/activity-dock-truthful.spec.ts | grep -c '^-.*expect('` = `0`；新增行匹配 `retries|repeat-each|test\.skip|test\.only|page\.route\(` = `0`；`toBeLessThanOrEqual(25_000)` 仍在。
+AC5：`npm run lint` `EXIT=0`（仅既有 warning）；`npm run typecheck` `EXIT=0`；`git diff --name-only 3dec21470..6585af859` = 仅 `e2e/activity-dock-truthful.spec.ts`（任务文件由 task_write 在 store 侧提交，不在本分支 diff 内）。
+
+## Evidence
+
+**假形态（承重）** — 临时变异 `src/modules/chat-support/activity/ActivityIndicator.tsx`（未提交；恢复后 `git status` 对该文件为空）。变异 diff：
+
+```diff
+@@
+         defaultValue: PHASE_LABEL_FALLBACKS[dock.phaseLabelKey] ?? dock.phase,
+       });
++  // FALSE FORM (i) — AC-187 mutation: the running word rotates from elapsed time
++  // (the old time-based word table) instead of reading the server-reported phase.
++  const clockWords = [
++    t('claudeStatus.phases.thinking', { defaultValue: 'Thinking' }),
++    t('claudeStatus.phases.tool', { tool: dock.toolName ?? '', defaultValue: 'Running {{tool}}' }),
++    t('claudeStatus.phases.writing', { defaultValue: 'Writing' }),
++  ];
++  const clockWord = clockWords[Math.floor((dock.elapsedSeconds ?? 0) / 4) % clockWords.length];
+   const label = isSendFailed
+@@
+-        : (phaseLabel
++        : (clockWord ?? phaseLabel
+```
+
+逐字失败行（`EXIT=1`，`1 failed`）：`Error: the label must not rotate while the phase holds; readings were ["Running Bash","Running Bash","Running Bash","Running Bash","Writing","Writing","Writing"]`；同次 `dock.phase.tool.label="Running Bash"`、`dock.stable.phases=["tool","tool","tool","tool","tool","tool","tool"]`（前置 (i)(ii) 与阶段断言均绿，红的正是「阶段内不轮换」）。
+- 变异取值说明：`dock.elapsedSeconds` 在 tool 首次读数实测为 `4`，故 `Math.floor(elapsedSeconds / 4)` 命中三词表下标 1（`Running Bash`），6 秒窗口内 elapsedSeconds 走到 `10` ⇒ 下标 2（`Writing`）。若照抄旧 `ACTION_KEYS[Math.floor(elapsedSeconds / 4) % length]` 的六词表，会让 (ii) 的 tool 标签先红（实测 `/5` 时 label=`Thinking`），因此按 AC3 所说的「形态」用三词阶段表承载同一「elapsed/4 轮换」假形态，确保红落在稳定性断言。
+- 恢复命令：`cp /tmp/ac187-worker/ActivityIndicator.pre-mutation.tsx src/modules/chat-support/activity/ActivityIndicator.tsx`；`diff -q` 通过，sha256 恢复为 `e2ca365fa6d2975a5b25738071ed900e0428469160089cb822e3f2dcefe57b95`（与变异前逐字节相同）。恢复后复跑判据 `EXIT=0`、`1 passed (29.4s)`，`dock.wall=17983ms`，samples/phases 与安静臂逐字相同。
+- 第二条臂（阶段来源回本地 `statusText`/本地时钟）：本任务未改动阶段来源实现（`git diff` 仅 e2e 文件），故引用 `gap-activity-dock-phase-truthful` 的历史变异读数，不再重跑。
+
+## 完成记录（红的性质）
+
+本次红是**夹具启动前置回归**：`d5c2fae0c` 的 `TemporaryProjectsGroup`（默认折叠）+ `armDebugAgentScenario` 只写 transcript 不建 `projectPath` ⇒ `/api/projects` 报 `dirMissing:true` ⇒ 项目行永不 mount，启动守卫在 `beforeAll` 就超时。不是阶段真值/轮换的产品回归——修复前产品断言（thinking/tool/writing/idle 与 6 秒稳定性）一条都没跑到。兄弟 AC-184/AC-185 已落地 mkdir 前置；本条补的是 arming 前按名点出缺目录的守卫。
+
+## ADR-007 暗轴
+
+该轴仍暗,理由:本条只新增 e2e 判据的命名前置守卫，不改 src/server 模块依赖图，未采集 archguard 循环读数
