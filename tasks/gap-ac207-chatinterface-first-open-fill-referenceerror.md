@@ -112,3 +112,11 @@ gate 实际度量的 checkout 上 `npm run typecheck` 全绿且 AC-207 命令退
 - src/modules/chat/transcript/LazyMessageRow.tsx
 - e2e/transcript-work-segments.spec.ts
 - tasks/gap-ac207-chatinterface-first-open-fill-referenceerror.md
+
+## Blocker
+
+**2026-12-14T09:23:55.396Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat-session/store/sessionStore.ts 1186→1189 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=lint,server/shared/tests/architecture-ratchet.test.ts,lint,server/shared/tests/architecture-ratchet.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：c1bcbe1c-38d8-4e7b-b8c9-c8beaed0f055
