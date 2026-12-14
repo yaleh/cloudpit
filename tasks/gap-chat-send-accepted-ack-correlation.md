@@ -53,6 +53,7 @@ extra:
 ## Touches
 
 - server/modules/websocket/services/dispatch/chat-websocket.service.ts
+- server/modules/websocket/services/dispatch/chat-run-dispatch.service.ts
 - server/modules/websocket/services/websocket-protocol-error.ts
 - server/modules/websocket/tests/chat-send-accepted-ack.test.ts (new)
 - server/modules/websocket/tests/chat-control-send.test.ts
@@ -60,6 +61,7 @@ extra:
 - server/modules/session-hosts/tests/per-run-frame-scenarios.ts
 - server/modules/session-hosts/tests/session-host-per-run-parity.test.ts
 - src/modules/chat-session/utils/session/delivery/sendDelivery.ts
+- src/modules/chat-session/index.ts
 - src/modules/chat-composer/hooks/send/useSendDeliveryState.ts
 - src/modules/chat-composer/hooks/useChatComposerState.ts
 - src/modules/chat/tests/sendDelivery.test.ts
