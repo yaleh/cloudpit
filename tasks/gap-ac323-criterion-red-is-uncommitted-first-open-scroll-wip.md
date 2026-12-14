@@ -191,11 +191,12 @@ $ git status --porcelain -- src/modules/chat-session/hooks/chatSessionController
 ```
 两次 fail 的 `treeSha` == `git rev-parse e711a66ed^{tree}` == `01d63f197f57ce6464297e861923d3f351789248`；两次 fail 的 `evaluationRoot` 都是主检出 `/data/home/yale/work/claudecodeui`，而运行时实际服务的源码来自该检出**未提交工作树**（上面 AC3 的 ` M` 与 AC2 的 trace 行号即证据）。
 
-台账在本轮立案之后又追加了一条（归因的另一半：gate 度量的是脏工作树，不是被提交的树）：
+台账在本轮立案之后又追加了两条（归因的另一半：gate 度量的是脏工作树，不是被提交的树）：
 ```
 2026-12-14T17:46:06.484Z pass goal-cli   tree a7e6454595eb34c0a6d57aa9a6e013def1219baa
+2026-12-14T17:53:19.204Z fail goal-cli   tree c2a8fe363931c105d4bc34390555189df8312ef0
 ```
-`a7e6454…` ≠ `01d63f19…`：同一条 AC-323 在几十分钟内 `pass → fail → pass` 翻转，而 `e711a66ed^{tree}` 一字未动——翻转只来自主检出工作树（WIP）的编辑。
+`a7e6454…`、`c2a8fe3…` 都 ≠ `01d63f19…`：同一条 AC-323 在几十分钟内 `fail → pass → fail` 翻转，而 `e711a66ed^{tree}` 一字未动——翻转只来自主检出工作树的编辑（两个不同的脏 tree，且都不是被提交的树）。
 
 ### AC5 —— 无归属读数
 
@@ -220,18 +221,25 @@ $ git log --all --oneline -S 'setIsFirstOpenFillActiveState' -- src/
 
 见下方「收尾复核」中逐字抄录的台账尾巴；本轮不把净检出的绿写成台账已通过。
 
-### 收尾复核（task_write 前最后一次直读）
+### 收尾复核（本轮 task_write 后直读）
 
-本轮 `date -u` 读数：开始 `2026-12-14T17:49:50Z`；判据直跑窗口 `2026-12-14T17:50:14Z`–`2026-12-14T17:54:10Z`；最后一次 WIP 哈希读数 `2026-12-14T17:54:21Z`。
-
+- `date -u`：判据直跑窗口 `2026-12-14T17:50:14Z`–`2026-12-14T17:54:10Z`；最后一次读数 `2026-12-14T17:56:04Z`。
 - 主检出 `git hash-object`（AC6，至少覆盖 `chatSessionController.ts`）：
-  - `src/modules/chat-session/hooks/chatSessionController.ts` = `402bc6bf430195a8b75f6054704d376ed78c013c`（开始 `17:49:50Z` 与结束 `17:54:21Z` **相等**）
-  - `src/modules/chat-session/scroll/transcriptScrollController.ts` = `3f26b682fc88a3a9055935e33c91d565d910643a`（开始为 `86c38ae7b9c800df802094a4797df091069c03a8`；该文件在窗口内被**并发的 WIP 作者**继续编辑，故不等——本轮未向主检出的任何 `src/**` 写入）
+  - `src/modules/chat-session/hooks/chatSessionController.ts` = `402bc6bf430195a8b75f6054704d376ed78c013c`（开始 `17:49:50Z` 与结束 `17:56:04Z` **相等**）
+  - `src/modules/chat-session/scroll/transcriptScrollController.ts` = `eaeb51cda8f04932f7b9511c4ae191df7ac6a31b`（开始 `86c38ae7…`；窗口内被并发的 WIP 作者连续编辑到 `3f26b682…` 再 `eaeb51cd…`，故不等——本轮未向主检出写任何字节）
   - `src/modules/chat-session/hooks/chatSessionScrollController.ts` = `e86aa7cb793a5424587c1439daafaca80179b555`（开始与结束相等）
 - 主检出 `git status --porcelain | wc -l` = `21`（未提交 WIP 仍在）。
-- `git diff --name-only develop..HEAD`（本任务 worktree，提交后复核）：只列出 `tasks/gap-ac323-criterion-red-is-uncommitted-first-open-scroll-wip.md`。
-- 台账尾巴（本轮 `task_write` 前最后一次直读，`item_id=AC-323`、`gate=goal`）：与 AC4 段的三条一致（`17:33:43Z fail`、`17:37:46Z fail`、`17:46:06Z pass`，前两条 tree `01d63f19…`、后一条 tree `a7e6454…`）。
-- 结论保持 AC7 的口径：**被提交的树（`e711a66ed` / tree `01d63f19…`）满足 AC-323（三条命令均 exit 0）；台账的 fail 与随后那条 pass 都度量自主检出的未提交 first-open scroll WIP**，不是判据本体退化。
+- AC6 的 `git diff --name-only develop..HEAD`（本任务 worktree）两组读数：
+  - 合并 develop 后、ABI 传播前（`2026-12-14T17:55Z`）：只列出 `tasks/gap-ac323-criterion-red-is-uncommitted-first-open-scroll-wip.md`（唯一一行）。
+  - 收尾复读（`2026-12-14T17:56:04Z`）：**空**——`task_write` 已把本任务的任务文件提交 ff 到 `develop`（`develop` = `author` = `8a3838faa`，即本轮 body 提交）。这是已知的 propagation 形态，不是本任务多改了文件：按分支自己的起点计，`git diff --name-only $(git merge-base develop HEAD)..HEAD`（=`f96736b94..HEAD`）仍**只列出** `tasks/gap-ac323-criterion-red-is-uncommitted-first-open-scroll-wip.md`。本轮未改 `src/**`、`e2e/**`、`playwright.config.ts` 任何文件。
+- 台账尾巴（`2026-12-14T17:56:04Z` 直读，`item_id=AC-323`、`gate=goal`，逐字，最后三条）：
+  ```
+  2026-12-14T17:37:46.286Z fail goal-cli   tree 01d63f197f57ce6464297e861923d3f351789248
+  2026-12-14T17:46:06.484Z pass goal-cli   tree a7e6454595eb34c0a6d57aa9a6e013def1219baa
+  2026-12-14T17:53:19.204Z fail goal-cli   tree c2a8fe363931c105d4bc34390555189df8312ef0
+  ```
+  `17:37:46Z` 的 tree 是 `e711a66ed^{tree}`（被提交的树），`17:46:06Z`/`17:53:19Z` 的 tree（`a7e6454…`/`c2a8fe3…`）都不是——它们来自主检出工作树的两个不同脏状态，而 `e711a66ed^{tree}` 一字未动。
+- 结论（AC7 口径）：**被提交的树（`e711a66ed` / tree `01d63f19…`）满足 AC-323（三条命令均 exit 0）；台账的 fail（17:33/17:37/17:53）与 pass（17:46）都度量自主检出的未提交 first-open scroll WIP**，不是判据本体退化。本轮不把净检出的绿写成台账已通过。
 
 ### Remedy（交该 WIP 的归属方，本任务不代改）
 
