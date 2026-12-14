@@ -2,7 +2,7 @@
 id: custom-claude-model-effort-phase1-backend
 title: Claude 自定义模型 effort Phase 1：后端元数据闭环（类型 / DB / repository / merge /
   service / capability / route）
-status: ready
+status: done
 labels:
   - feature
   - provider-model
