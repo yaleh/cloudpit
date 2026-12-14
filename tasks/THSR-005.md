@@ -32,17 +32,21 @@ Provider boundary: generation is driven by the existing command-provider contrac
 
 ## AC
 
-- [ ] One click on the Task history report panel starts generation for the current project; no URL, CLI invocation or page reload is required. The button reads "Generate report" when no report exists and "Regenerate" when one does, and is disabled while a run is in flight.
-- [ ] `POST /api/quay/:projectId/task-history-report/refresh` is cockpit-gated, returns 202 before generation finishes, and a second request while one is running returns 409 `generation-in-flight` without spawning a second process. A crashed/stale lock is recoverable.
-- [ ] A successful run installs a complete run directory under `<project>/.quay/task-history-reports/<runId>/` (`report.json`, `judgments.json` when produced, `run.json` with `status:"succeeded"`); the panel automatically re-reads and shows the new fresh report with provider/model provenance and working evidence links.
-- [ ] A failed run writes a newer `run.json` with `status:"failed"`, `errorCode` and `errorMessage`; the GET reading reports `failed` beside the preserved successful report, the panel shows the failure code/message and keeps the old report content, and the button becomes enabled again.
-- [ ] With no provider settings configured the job fails closed with `generation-not-configured` surfaced in the UI. With settings configured, the provider command is explicit, its raw response is recorded by the existing run record, and an invalid report is refused before install.
-- [ ] Generation only reads the Quay task store and writes under `.quay/task-history-reports/`; `tasks/` is byte-identical before and after, and no task/goal/session row is written. No task/session association is guessed.
-- [ ] Focused server, script and frontend tests pass; a real browser + real server e2e proves click → running → fresh, failure-preserves-old, and single-flight refusal; `npm run typecheck` and the relevant architecture/cycle ratchets pass.
+- [x] One click on the Task history report panel starts generation for the current project; no URL, CLI invocation or page reload is required. The button reads "Generate report" when no report exists and "Regenerate" when one does, and is disabled while a run is in flight.
+- [x] `POST /api/quay/:projectId/task-history-report/refresh` is cockpit-gated, returns 202 before generation finishes, and a second request while one is running returns 409 `generation-in-flight` without spawning a second process. A crashed/stale lock is recoverable.
+- [x] A successful run installs a complete run directory under `<project>/.quay/task-history-reports/<runId>/` (`report.json`, `judgments.json` when produced, `run.json` with `status:"succeeded"`); the panel automatically re-reads and shows the new fresh report with provider/model provenance and working evidence links.
+- [x] A failed run writes a newer `run.json` with `status:"failed"`, `errorCode` and `errorMessage`; the GET reading reports `failed` beside the preserved successful report, the panel shows the failure code/message and keeps the old report content, and the button becomes enabled again.
+- [x] With no provider settings configured the job fails closed with `generation-not-configured` surfaced in the UI. With settings configured, the provider command is explicit, its raw response is recorded by the existing run record, and an invalid report is refused before install.
+- [x] Generation only reads the Quay task store and writes under `.quay/task-history-reports/`; `tasks/` is byte-identical before and after, and no task/goal/session row is written. No task/session association is guessed.
+- [x] Focused server, script and frontend tests pass; a real browser + real server e2e proves click → running → fresh, failure-preserves-old, and single-flight refusal; `npm run typecheck` and the relevant architecture/cycle ratchets pass.
 
 ## DoD
 
 Demonstrate in a running Cloudpit instance: on a real project board, click Generate, observe the running state, then a fresh report appearing without a page reload; the run directory exists on disk and its provenance names the configured provider/model. Force a provider failure and show the failure banner with the last successful report still visible; click Regenerate again while a run is in flight and show the refusal. Capture MCP browser screenshots (running, fresh, failed-preserved, refusal) under `tmp/` and commit sanitized evidence under `docs/evidence/THSR-005/` with a README naming the exact commands and readings. Run the focused server test, script tests, frontend tests, e2e spec, typecheck and ratchets; record exit codes and pass counts. Prove `tasks/` is byte-identical before/after a generation run. No report schema change, no automatic generation on board open, and no Quay dashboard rewrite in this task.
+
+## ADR-007 dark axis
+
+- L_G server-import-cycle-budget: new-file-cycles=0 (the criterion passed; no file-level cycle outside the committed baseline was introduced)
 
 ## Touches
 
@@ -53,9 +57,11 @@ Demonstrate in a running Cloudpit instance: on a real project board, click Gener
 - scripts/task-history-refresh.mjs (new)
 - scripts/task-history-refresh.test.mjs (new)
 - scripts/task-history-provider.mjs (new)
+- scripts/ui-scenario.mjs
 - config/task-history-report.settings.json (new)
 - server/modules/quay/task-history-report.routes.ts
 - server/modules/quay/task-history-report.refresh.service.ts (new)
+- server/modules/quay/task-history-report.refresh.lock.ts (new)
 - server/modules/quay/tests/task-history-report.refresh.test.ts (new)
 - src/modules/quay/TaskHistoryReport.tsx
 - src/modules/quay/taskHistoryReport.ts

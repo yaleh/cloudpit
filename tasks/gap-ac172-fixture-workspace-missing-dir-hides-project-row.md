@@ -77,6 +77,31 @@ worktree `claudecodeui-worktrees/gap-ac172-fixture-workspace-missing-dir-hides-p
 - AC3：临时注释掉 `fs.mkdirSync(workspace, { recursive: true });` 后同一命令 EXIT=1，`1 failed / 3 did not run`，红逐字为 `Error: the project row for resident-status-bar-workspace never rendered, so this run's client never came up to a document that stays`；该 run 的 `watchdog-state.json` ⇒ `{"armed": true, "fired": false, "ceilingMs": 240000, "detail": "boot completed at 4322ms (config-eval-ms=489), re-armed to 240000ms from the run start"}`。还原（`git checkout --`）后复跑 EXIT=0，`4 passed (32.8s)`，`git status --short` 为空。
 - AC4：`git diff --name-only $(git merge-base develop HEAD)` ⇒ 仅 `e2e/resident-status-bar.spec.ts`；新增 11 行中匹配 `retries|repeat-each|test\.skip|test\.only|page\.route\(` 的条数为 0；`git diff` 无被删的 `expect(` 行（`NO_DELETED_EXPECT`）；`npm run typecheck` EXIT=0；`npm run lint` EXIT=0（仅既存 import 顺序 warning，无 error）。
 
+### 本轮复验（合并 develop `8cb44fddb` 之后，2026-12-14T15:10Z–15:13Z）
+
+- AC1：`grep -n "mkdirSync(workspace, { recursive: true })"` ⇒ `723:`；第一次 `armScenario(api, workspace, …)` ⇒ `738:`（723 < 738）。
+- AC2：`npx playwright test e2e/resident-status-bar.spec.ts` ⇒ EXIT=0，`4 passed (32.6s)`；逐字含 `[e2e] fixture workspace: path=/home/yale/.cache/quay-e2e-tmp/quay-e2e-sXaDww/debug-agent-home/resident-status-bar-workspace exists=true`、`[e2e] client startup: the project row for resident-status-bar-workspace landed after 3040ms (attempt 1)`、`panel.address="peer-resident-status-bar" snapshot.peerName="peer-resident-status-bar" equal=true`、`copy.clipboard="peer-resident-status-bar" equalToAddress=true`、`host.present=true host.id=host-5f3825df-4c8a-4f7b-ba9c-c2f55ab99b1f`、`close.request=200 hosts.beforeClose=1 hosts.afterClose=0`、`locales.checked=12 keys.perLocale=27 missing=0`、`elapsed=33008ms`。
+- AC3：注释掉 `fs.mkdirSync(workspace, { recursive: true });` 后同一命令 EXIT=1，`[e2e] fixture workspace: … exists=false`，红逐字为 `Error: the project row for resident-status-bar-workspace never rendered, so this run's client never came up to a document that stays`，`1 failed / 3 did not run`；`git checkout -- e2e/resident-status-bar.spec.ts` 还原后复跑 EXIT=0，`4 passed (32.7s)`，`git status --short` 为空（无负控残留）。
+- AC4：`git diff --name-only $(git merge-base develop HEAD)` ⇒ 仅 `e2e/resident-status-bar.spec.ts`；新增行匹配 `retries|repeat-each|test\.skip|test\.only|page\.route\(` 的条数为 0；被删 `expect(` 行数为 0；`npm run typecheck` EXIT=0；`npm run lint` EXIT=0（仅既存 import 顺序 warning，无 error）。
+- 附加读数：`worker-driver --verify-run` ⇒ `not-evaluated: no-scoped-command-declared`（本任务无 scoped 门，驱动直接进全量 suite）；anti-drift ⇒ `ANTI-DRIFT OK: task … — 1 actual file(s), all within declared Touches (2 glob(s))`。
+
 ## ADR-007 暗轴
 
 该轴仍暗,理由:本任务只补 e2e fixture 的启动前置目录，不新增生产代码路径，架构 L_D/L_G 轴无读数。
+
+## Blocker
+
+**2026-12-14T15:03:46.339Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat/transcript/ChatMessagesPane.tsx 853→855 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/shared/tests/architecture-ratchet.test.ts]
+- run_id：wk-prod-anchor
+- session_id：8afd5178-30e2-4b49-9387-5023e114efa0
+
+### 2026-12-14T15:14Z — 复验复现：红在 develop 自身，不在本任务 delta
+
+- **直接读数（本轮实测）**：`node --import ./scripts/undici-blocked-ports-preload.mjs --test --test-concurrency=1 server/shared/tests/architecture-ratchet.test.ts` ⇒ EXIT=1，逐字 `ratchet: oversizeFiles src/modules/chat/transcript/ChatMessagesPane.tsx 853→855 — 基线内读数不得上调（此基线只允许下降）`。
+- **归属证据**：`git diff --stat develop HEAD -- server/ src/ shared/` 为空（本任务只改 `e2e/resident-status-bar.spec.ts`，e2e 不在 ratchet 扫描集）；`develop:src/modules/chat/transcript/ChatMessagesPane.tsx` = 855 行，而 `server/shared/tests/architecture-ratchet.baseline.json` 仍钉 853。抬头为 `edaad06d3 fix(chat): stop the blank block under collapsed work segments`（2026-12-14 22:09:07 +0800；把 1 行 `messageCount=…` 换成 2 行注释 + 1 行表达式，净 +2），该提交既未更新基线也未写 RECORDED CHANGE。
+- **为什么 A/B 没判成 develop baseline-red**：全量 suite 日志里该文件的 `__PERFILE__` 行与末尾 TAP `not ok` 断言行相距约 950 行，`parseFailureSignatures` 的 8 行 lookahead 只取到空串；baseline 侧只重跑这一个文件，`__PERFILE__` 后 8 行内就有断言 ⇒ 两侧 marker 签名一个空、一个有字，`compareFailureSignatures` 因此报 `changed-assertion`。这是驱动的签名归类读数，不是本任务引入的红。
+- **为什么本任务不能在本分支修**：AC4 与 Proposal 明确 `git diff` 只许含本 spec + 本任务文件、`不改 src/**、server/**`；基线文件位于 `server/shared/tests/`，把 853 改成 855 会直接证伪 AC4，而执行者不得单方面放宽 AC/DoD。
+- **载体现状**：`.quay/develop-red-set.json`（evaluatedAt 2026-12-14T15:10:47.730Z，develop=`8cb44fddb`）记 `state: reds`、`consecutiveNonClean: 2`、blockedTasks=`[gap-ac172-fixture-workspace-missing-dir-hides-project-row, gap-agy-edit-replacement-containment]`；阈值 `consecutiveNonClean>=3` 或 `ageMinutes>=60`，机械 fan-in 的 `priority.enabled=true` ⇒ 下一次非 clean 求值会自动立 `gap-develop-baseline-fix-<stamp>`。建议修法：要么把 ChatMessagesPane 压回 853 行（等量删行、语义不变），要么按 RECORDED CHANGE 把基线钉到 855 并在 baseline `note` 写明 `edaad06d3`。
+- 本任务四条 AC 在合并 develop 后逐条复验仍成立（见「本轮复验」），落地只差 suite 绿。

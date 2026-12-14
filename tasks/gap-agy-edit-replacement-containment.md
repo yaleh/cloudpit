@@ -42,13 +42,13 @@ depends_on: []
 
 ## AC
 
-- [ ] `rewriteProtobufText` 对 `new = old + suffix`、`prefix + old`、`prefix + old + suffix`、`new == old` 都返回预期字节；受影响 leaf 等于 replacement，结果可被 `parsePb` 解析；`old` 出现在无法重写的非 wire-2 位置时仍返回 null。
-- [ ] `service.ts` 不再用 `rewritten.includes(oldBytes)` 拒绝包含/相等替换；每个被 patch 的 blob 列都记录预期 sha256 并交给 verify；空 oldText 不改写 payload 字节。
-- [ ] `verify.ts` 在 applied 路径按 `expectedBufferHashes` 校验写入列；legacy 路径仅在 replacement 不包含 oldText 时要求旧文本消失；包含/相等编辑的 `already-applied` 与 `recover` 通过。
-- [ ] `search.ts` 按 `buildRows(full)` 精确比较 FTS 行的 span、offsets、user_body、agent_body；仅在 replacement 不包含 oldText 时要求旧文本查询数为 0；包含/相等编辑通过，replacement 仍可搜索。
-- [ ] `agy-session-history-edit.test.ts` 新增 append、prepend、middle、equality、containment 幂等测试；辅助断言已参数化；focused edit/recovery 测试与 `npx tsc --noEmit -p server/tsconfig.json` 通过。
-- [ ] 真实 journal 离线重放完成且只读：使用 journal 的 oldText/replacementText 与真实 step 679 payload，新函数返回合法改写结果，两个 leaf 都等于 replacement；真实 conversation DB、transcript、journal 的重放前后 sha256 完全一致；未调用任何产品写入口。
-- [ ] 真实会话保持可用：journal 仍为 `rolled-back`，conversation DB 与 transcript 未因验证工作发生字节变化；证据已脱敏，不含 JWT 或 journal 原文。
+- [x] `rewriteProtobufText` 对 `new = old + suffix`、`prefix + old`、`prefix + old + suffix`、`new == old` 都返回预期字节；受影响 leaf 等于 replacement，结果可被 `parsePb` 解析；`old` 出现在无法重写的非 wire-2 位置时仍返回 null。
+- [x] `service.ts` 不再用 `rewritten.includes(oldBytes)` 拒绝包含/相等替换；每个被 patch 的 blob 列都记录预期 sha256 并交给 verify；空 oldText 不改写 payload 字节。
+- [x] `verify.ts` 在 applied 路径按 `expectedBufferHashes` 校验写入列；legacy 路径仅在 replacement 不包含 oldText 时要求旧文本消失；包含/相等编辑的 `already-applied` 与 `recover` 通过。
+- [x] `search.ts` 按 `buildRows(full)` 精确比较 FTS 行的 span、offsets、user_body、agent_body；仅在 replacement 不包含 oldText 时要求旧文本查询数为 0；包含/相等编辑通过，replacement 仍可搜索。
+- [x] `agy-session-history-edit.test.ts` 新增 append、prepend、middle、equality、containment 幂等测试；辅助断言已参数化；focused edit/recovery 测试与 `npx tsc --noEmit -p server/tsconfig.json` 通过。
+- [x] 真实 journal 离线重放完成且只读：使用 journal 的 oldText/replacementText 与真实 step 679 payload，新函数返回合法改写结果，两个 leaf 都等于 replacement；真实 conversation DB、transcript、journal 的重放前后 sha256 完全一致；未调用任何产品写入口。
+- [x] 真实会话保持可用：journal 仍为 `rolled-back`，conversation DB 与 transcript 未因验证工作发生字节变化；证据已脱敏，不含 JWT 或 journal 原文。
 
 ## DoD
 
@@ -58,9 +58,29 @@ depends_on: []
 
 - tasks/gap-agy-edit-replacement-containment.md
 - server/modules/providers/list/agy/sessions/agy-session-history-edit.formats.ts
+- server/modules/providers/list/agy/sessions/agy-session-history-edit.protobuf.ts
 - server/modules/providers/list/agy/sessions/agy-session-history-edit.service.ts
 - server/modules/providers/list/agy/sessions/agy-session-history-edit.verify.ts
 - server/modules/providers/list/agy/sessions/agy-session-history-edit.search.ts
 - server/modules/providers/tests/agy-session-history-edit.test.ts
 - server/modules/providers/tests/provider-runtime-contract.test.ts
 - docs/evidence/gap-agy-edit-replacement-containment/README.md
+- docs/evidence/gap-agy-edit-replacement-containment/replay.mjs
+
+## 验证记录
+
+- focused suite：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-session-history-edit.test.ts` → tests=16 pass=16 fail=0（含 append/prepend/middle/equality 四条真实事务臂与三条 `rewriteProtobufText` 单测；相等/包含臂二次 apply 为 `already-applied` 且 `hashStorage` 不变）。
+- typecheck：`npx tsc --noEmit -p server/tsconfig.json` → exit 0，无诊断。
+- provider contract：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-runtime-contract.test.ts` → tests=10 pass=10 fail=0；LOC 棘轮重钉 103,302 → 103,391（RECORDED CHANGE 已注明新增行为）。
+- 真实 journal 离线重放（只读）：`npx tsx --tsconfig server/tsconfig.json docs/evidence/gap-agy-edit-replacement-containment/replay.mjs` → anchor=679、journal `state=rolled-back`、oldText=364 B、replacementText=1066 B、payload=3936 B；rewrite 非 null 且可 reparse，两个 leaf 均等于 replacement；真实 conversation DB / 两个 transcript / journal 的重放前后 sha256 逐项相同（`byteIdentical=true`），`writerEntryPointsCalled=false`；未调用 `applyEdit`/`rewriteConversation`/`restore`。
+- 脱敏：证据与提交只记录路径、计数与 sha256，未写入 JWT、journal 的 oldText/replacementText 原文。
+- architecture ratchet lineBudget：`formats.ts` 257 / `service.ts` 254 / 新 `agy-session-history-edit.protobuf.ts` 64 行均 ≤ 260 新文件上限；grandfathered 总行数未上升。该文件仅剩 develop 既有红（ChatMessagesPane 853→855，本任务未触碰、develop 同样红）。
+- 该轴仍暗,理由:本任务只改 agy 私有存储事务的字节改写不变量,未新增包/模块边界,架构扇出轴无新增读数。
+
+## Blocker
+
+**2026-12-14T15:10:47.903Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat/transcript/ChatMessagesPane.tsx 853→855 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/shared/tests/architecture-ratchet.test.ts]
+- run_id：wk-prod-anchor
+- session_id：f7010f0f-abcd-4094-be8c-90a23355328c
