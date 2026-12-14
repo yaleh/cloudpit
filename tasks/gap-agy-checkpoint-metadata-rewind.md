@@ -1,7 +1,7 @@
 ---
 id: gap-agy-checkpoint-metadata-rewind
 title: Make agy direct history edits work with retained gen_metadata checkpoints
-status: todo
+status: ready
 labels:
   - gap
 parent: null
