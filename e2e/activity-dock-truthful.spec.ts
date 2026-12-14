@@ -840,6 +840,16 @@ test.describe('activity dock truthfulness', () => {
     const workspace = path.join(fixtureHome, 'activity-dock-workspace');
     workspaceName = path.basename(workspace);
 
+    // A debug-agent scenario only writes the transcript; it never creates `projectPath`. Without the
+    // directory `/api/projects` answers `dirMissing: true` and the row is folded into the
+    // DEFAULT-COLLAPSED temporary group (`TemporaryProjectsGroup`), where `projectRow(...)` never
+    // mounts and the startup guard burns its whole budget on an invisible row. Creating it keeps the
+    // row in the ordinary project list (AC-184).
+    fs.mkdirSync(workspace, { recursive: true });
+    // Mechanical reading of the ordering, printed rather than asserted: this line runs BEFORE
+    // `armScenario()` and the first `page.goto('/')` below and reports what is actually on disk.
+    console.log(`[e2e] fixture workspace exists before arming: ${fs.existsSync(workspace)}`);
+
     // The warm-up (see `warmClientStartup` for why it cannot sit inside the measured window) is
     // started here and settled after the control plane's own calls: it shares nothing with them, so
     // running it beside them makes this hook's startup `max(warm, account+arm+start)` rather than
@@ -1483,6 +1493,14 @@ test.describe('activity dock consolidation', () => {
     const workspace = path.join(fixtureHome, 'activity-dock-consolidation-workspace');
     workspaceName = path.basename(workspace);
 
+    // Same mechanism as the AC-184 describe above: the armed workspace directory must exist on disk,
+    // or `/api/projects` answers `dirMissing: true` and the row hides inside the default-collapsed
+    // temporary group, where `projectRow(...)` can never mount (AC-184 / AC5).
+    fs.mkdirSync(workspace, { recursive: true });
+    // Mechanical reading of the ordering, printed rather than asserted: this line runs BEFORE
+    // `armScenario()` and the first `page.goto('/')` below and reports what is actually on disk.
+    console.log(`[e2e] fixture workspace exists before arming: ${fs.existsSync(workspace)}`);
+
     // The submit control's two vocabularies, resolved from the same locale files the app renders
     // from: the words it publishes while a turn runs, and the words it publishes while idle. The
     // idle set has two entries because the Live Voice entry (`6ddb14b9d`) replaced Send on an
@@ -2044,6 +2062,14 @@ test.describe('activity dock phase truthfulness', () => {
 
     const workspace = path.join(fixtureHome, 'activity-dock-phase-workspace');
     workspaceName = path.basename(workspace);
+
+    // Same mechanism as the AC-184 describe above: the armed workspace directory must exist on disk,
+    // or `/api/projects` answers `dirMissing: true` and the row hides inside the default-collapsed
+    // temporary group, where `projectRow(...)` can never mount (AC-184 / AC5).
+    fs.mkdirSync(workspace, { recursive: true });
+    // Mechanical reading of the ordering, printed rather than asserted: this line runs BEFORE
+    // `armScenario()` and the first `page.goto('/')` below and reports what is actually on disk.
+    console.log(`[e2e] fixture workspace exists before arming: ${fs.existsSync(workspace)}`);
 
     // Started before the bootstrap and settled after it — the same overlap the sibling describes make.
     const warm = beginClientWarmUp(clientUrl);

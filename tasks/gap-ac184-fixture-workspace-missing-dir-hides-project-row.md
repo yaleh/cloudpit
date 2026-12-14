@@ -2,7 +2,7 @@
 id: gap-ac184-fixture-workspace-missing-dir-hides-project-row
 title: AC-184 判据红在启动守卫：activity-dock-truthful.spec.ts 未在 armScenario 前 mkdir
   夹具工作区，dirMissing 行落进默认折叠的 TemporaryProjectsGroup ⇒ project row 永不挂载
-status: ready
+status: done
 labels:
   - gap
   - defect
