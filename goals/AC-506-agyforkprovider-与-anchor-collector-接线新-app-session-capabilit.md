@@ -1,7 +1,7 @@
 ---
 id: AC-506
 title: AgyForkProvider 与 anchor collector 接线新 app session（capability 仍 false）
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-062
 criterion: "bash -c 'f=server/modules/providers/tests/agy-fork-provider.test.ts;
@@ -20,6 +20,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-14T08:47:37.933Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured
