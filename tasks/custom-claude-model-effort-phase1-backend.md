@@ -93,13 +93,3 @@ extra:
 - Completion record: 本任务只补后端元数据，Claude 运行时零改动；UI 由 Phase 2、effort 新行为测试由 Phase 3 承担；本轮仅同步契约形状导致的既有 pin 与 LOC 棘轮。
 - Previous exited-not-landed blocker resolved: the suite red was the stale provider-test LOC pin (103,651 measured vs the 103,601 written before the final develop merge). Corrected to the merged-corpus reading; the ratchet test and the four contract-shape pins pass.
 该轴仍暗,理由:本任务只补自定义模型 effort 的后端元数据（类型/DB/repository/merge/service/capability/route），未改模块依赖或分层关系，且为守住 architecture-ratchet 行预算只对既有注释做等量压缩，没有可比的 L_D/L_G 新读数。
-
-## Blocker
-
-**2026-12-14T17:19:49.979Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=merge-develop: Auto-merging server/modules/providers/tests/provider-runtime-contract.test.ts
-CONFLICT (content): Merge conflict in server/modules/providers/tests/provider-runtime-contract.test.ts
-Automatic merge failed; fix conflicts and then commit the result.
-- run_id：wk-prod-anchor
-- session_id：90541825-6cd6-4264-9527-7c0265b08e6d
