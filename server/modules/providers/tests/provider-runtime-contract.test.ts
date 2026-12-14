@@ -232,8 +232,15 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * cases (append / prepend / middle / equality / non-leaf refusal / inert empty
  * or identical edit). These assert this provider's own edit store behaviour;
  * no shared helper behaviour is duplicated.
+ * RECORDED CHANGE (2026-12-15, gap-test-sh-perfile-failure-token):
+ * re-pinned 103,391 → 103,647. develop grew the measured corpus by 256 lines
+ * after the last pin: `agy-fork-retired-acp-session-fork.test.ts` (real-behaviour
+ * acceptance for the retired ACP session/fork path, 36c935d01) plus the
+ * codebuddy model-catalog and capability-measurement arms (341ad4110). These
+ * are new real-behaviour asserts for this provider surface, not copies of
+ * another provider file; the only-shrinks rule still binds.
  */
-const PROVIDER_TEST_LOC_BUDGET = 103_391;
+const PROVIDER_TEST_LOC_BUDGET = 103_647;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
