@@ -109,3 +109,54 @@ test('(d) the composer fallback mirror matches the backend mode list', () => {
     'first paint must show the same modes the capability API reports',
   );
 });
+
+/**
+ * AC-507: the branch capability is offered, and the old native ACP
+ * `session/fork` entry is experiment-only, not a product path.
+ *
+ * The real acceptance (`agy-fork-real-app-acceptance.test.ts`) is the reading
+ * behind the flip; this cheap arm keeps the declaration and the code structure
+ * honest without a model call.
+ */
+test('(e) agy offers the private-store branch and the native session/fork entry is experiment-only', () => {
+  assert.equal(
+    providerCapabilitiesService.getProviderCapabilities('agy').supportsSessionForking,
+    true,
+    'the AC-507 real acceptance flipped the user-visible branch on',
+  );
+
+  const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const target = path.join(dir, entry.name);
+    if (entry.isDirectory()) return entry.name === 'node_modules' ? [] : walk(target);
+    return /\.(ts|tsx)$/.test(entry.name) ? [target] : [];
+  });
+  const productFiles = [...walk(path.join(REPO_ROOT, 'server')), ...walk(path.join(REPO_ROOT, 'src'))];
+  const editForkFile = 'server/modules/providers/list/agy/host/agy-edit-fork.service.ts';
+  const importers = productFiles
+    .filter((file) => !file.endsWith(editForkFile) && !file.includes(`${path.sep}tests${path.sep}`))
+    .filter((file) => /(?:from\s*|import\()\s*['"][^'"]*agy-edit-fork\.service/.test(fs.readFileSync(file, 'utf8')));
+  assert.deepEqual(importers, [], 'no product module may import the experiment-only native fork service');
+
+  const editForkSource = fs.readFileSync(path.join(REPO_ROOT, editForkFile), 'utf8');
+  assert.ok(editForkSource.includes('@experiment-only'), 'the native fork service must be marked experiment-only');
+
+  const clientSource = fs.readFileSync(
+    path.join(REPO_ROOT, 'server/modules/providers/list/agy/acp/agy-acp-client.ts'),
+    'utf8',
+  );
+  const forkDoc = /\/\*\*[\s\S]*?async forkSession\(/.exec(clientSource)?.[0] ?? '';
+  assert.ok(forkDoc.includes('@experiment-only'), 'AgyAcpClient.forkSession must be marked experiment-only');
+
+  // The product branch row is written by the private-store fork; it does not
+  // write the legacy `session_edit_fork_sources` projection.
+  const sessionsService = fs.readFileSync(
+    path.join(REPO_ROOT, 'server/modules/providers/services/sessions/sessions.service.ts'),
+    'utf8',
+  );
+  const forkMethod = /async forkSessionById\([\s\S]*?\n  \},/.exec(sessionsService)?.[0] ?? '';
+  assert.ok(forkMethod.includes('createForkedSession'), 'the fork method creates the app row');
+  assert.ok(
+    !forkMethod.includes('writeSessionEditForkSource'),
+    'the new branch row must not write the legacy session_edit_fork_sources projection',
+  );
+});

@@ -122,3 +122,33 @@ test('(d) codebuddy states a reason for exactly the capabilities the matrix meas
     'the descriptor boolean and its note must agree that custom models are unsupported',
   );
 });
+
+/**
+ * AC-507: the descriptor and the backend matrix agree that the branch is
+ * offered. The matrix is the behavioural source; the descriptor must not keep a
+ * stale "unsupported" note for the field after the real acceptance flipped it on.
+ */
+test('(e) the agy descriptor agrees with the flipped session-fork capability', () => {
+  const descriptor = PROVIDER_DESCRIPTORS.agy;
+  assert.equal(
+    (descriptor.unsupportedCapabilityNotes as Record<string, string> | undefined)?.supportsSessionForking,
+    undefined,
+    'a supported capability must not carry an unsupported-note',
+  );
+
+  const source = readFileSync(
+    path.join(process.cwd(), 'server/modules/providers/services/provider-capabilities.service.ts'),
+    'utf8',
+  );
+  const start = source.indexOf('\n  agy: {');
+  const end = source.indexOf('\n  dsh: {', start + 1) >= 0
+    ? source.indexOf('\n  dsh: {', start + 1)
+    : source.length;
+  assert.ok(start >= 0 && end > start, 'the capability matrix carries an agy row');
+  const agyBlock = source.slice(start, end);
+  assert.match(
+    agyBlock,
+    /\n\s*supportsSessionForking:\s*true,/,
+    'the capability matrix advertises the measured app-owned branch',
+  );
+});
