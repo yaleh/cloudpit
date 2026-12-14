@@ -77,13 +77,3 @@ extra:
 ## Dark axis (ADR-007)
 
 该轴仍暗,理由:本任务只把 bulk 守卫从存储的 `lifecycle_mode === 'resident'` 改为 live host / active run 判定并补选择反馈，未新增模块目录或依赖环；architecture-ratchet 与 server-import-cycle-budget 实测 violations=0，无新的 L_D/L_G 读数。
-
-## Blocker
-
-**2026-12-14T03:07:45.322Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=merge-develop: Auto-merging server/shared/tests/architecture-ratchet.baseline.json
-CONFLICT (content): Merge conflict in server/shared/tests/architecture-ratchet.baseline.json
-Automatic merge failed; fix conflicts and then commit the result.
-- run_id：wk-prod-anchor
-- session_id：c22383c4-e780-416f-8882-d16ab7bdc8c3
