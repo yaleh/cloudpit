@@ -68,6 +68,8 @@ Phase 1 已经在合并 catalog 上提供 `EFFORT_LEVELS`，并让自定义行�
 - 临时进程内 AC 探针（7 个用例，验证后删除，Phase 3 才提交测试）：`zz-phase2-ac-probe.test.tsx` → 7 passed。
 - `npm run typecheck` exit 0；`npm run lint` exit 0；既有 `modelLibraryDuplicate.test.tsx` 5 passed；i18n locale 测试 13 passed。
 - 范围：`git diff --name-only $(git merge-base develop HEAD)` 为 13 个文件，全部在 `## Touches`；无 `server/**`、composer、Claude 运行时改动。
+- 2026-12-15 fan-in 红回归修复（一）：`ModelLibraryPanel.tsx` 的新增声明 UI 压紧 23 行（786→763），把 develop 燃烧后的 `lineBudget` 总行数从 313305 降到 313280（pinned 313291 之下）；`server/shared/tests/architecture-ratchet.test.ts` 9/9 passed。
+- 2026-12-15 fan-in 红回归修复（二）：12 个 locale 新增 `modelLibrary.*` 键后重新测量 `src/modules/chat/tests/inlineQuoteChip.test.tsx` 的 key-set digest（en `4887a54c…`→`8df39cf8…`、zh-CN `d61e59f2…`→`d889bfe1…`），该文件已加入 `## Touches`；5/5 passed。
 
 DoD 完成记录：本任务只做声明 UI；运行时发送由 Phase 1 的元数据与现有 Claude 运行时完成，效果验证由 Phase 3/后续 probe 负责。
 
@@ -90,4 +92,13 @@ DoD 完成记录：本任务只做声明 UI；运行时发送由 Phase 1 的元�
 - src/modules/i18n/locales/tr/chat.json
 - src/modules/i18n/locales/zh-CN/chat.json
 - src/modules/i18n/locales/zh-TW/chat.json
+- src/modules/chat/tests/inlineQuoteChip.test.tsx
 - tasks/custom-claude-model-effort-phase2-model-library.md
+
+## Blocker
+
+**2026-12-14T17:48:35.086Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: lineBudget <total> 313291→313305 — pinned 总行数只降不升 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,src/modules/chat/tests/inlineQuoteChip.test.tsx,server/shared/tests/architecture-ratchet.test.ts,src/modules/chat/tests/inlineQuoteChip.test.tsx changed=-]
+- run_id：wk-prod-anchor
+- session_id：9aa4ac80-b747-4271-ba8b-a4ccff00db9b
