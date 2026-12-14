@@ -183,8 +183,19 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * These are new real-behaviour asserts for this provider's shared write path,
  * not copies of another provider file; the only-shrinks rule still binds.
  * Measured in this worktree before the pre-exit `git merge develop`.
+ *
+ * RECORDED CHANGE (2026-12-14, gap-agy-private-store-fork): re-pinned
+ * 101,413 → 101,642. The branch-fork materializer added one real criterion file,
+ * `agy-private-store-fork.test.ts`, plus generation/child-reference seams in
+ * `agy-session-history-edit.fixtures.ts`: a `session/new`-allocated target id, a
+ * consistent copy of the whole private store, the anchor turn (answer and tool
+ * result) retained while the next turn and tail vanish from both logs, both chunk
+ * streams, steps/parent_references/gen_metadata and summary/FTS; the source's
+ * file and logical fingerprints unchanged; a prefix-only reload; and a second
+ * fork of the target. These are new real-behaviour asserts for this provider's
+ * write path, not copies of another provider file; the only-shrinks rule binds.
  */
-const PROVIDER_TEST_LOC_BUDGET = 101_413;
+const PROVIDER_TEST_LOC_BUDGET = 101_642;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
