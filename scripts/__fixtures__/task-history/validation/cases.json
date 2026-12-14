@@ -1,0 +1,467 @@
+{
+  "schema": "task-history-validation-cases/v1",
+  "schemaVersion": "1.0.0",
+  "description": "Positive + adversarial fixtures for the THSR-003 claim/evidence validator. Cases mutate a copy of the committed THSR-002 report (and, where the mechanical baseline itself is the subject, the frozen input) and assert which rule must fire. A case is not allowed to pass because an unrelated rule fired: `expect.trigger` names the rule under test.",
+  "positive": {
+    "expect": {
+      "mechanicalOk": true,
+      "minJudgments": 4,
+      "triggersDetected": [
+        "completion-scope",
+        "uncertain-input",
+        "unorderable-time"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "schema-invalid",
+      "description": "A report missing the provenance block is not consumable at all.",
+      "reportPatch": [
+        {
+          "op": "delete",
+          "path": [
+            "provider"
+          ]
+        }
+      ],
+      "expect": {
+        "trigger": "schema",
+        "mechanicalOk": false
+      }
+    },
+    {
+      "id": "unknown-task-id",
+      "description": "A citation naming a task that is not in the frozen snapshot is rejected.",
+      "reportPatch": [
+        {
+          "op": "set",
+          "path": [
+            "themes",
+            {
+              "where": [
+                "key",
+                "codebuddy-agent-teams"
+              ]
+            },
+            "evidenceRefs",
+            0,
+            "taskId"
+          ],
+          "value": "ghost-task-404"
+        }
+      ],
+      "recomputeHashes": true,
+      "expect": {
+        "trigger": "task-identity",
+        "citationStatus": "rejected",
+        "mechanicalOk": false
+      }
+    },
+    {
+      "id": "missing-locator",
+      "description": "A citation naming a section that does not exist in the frozen task is rejected.",
+      "reportPatch": [
+        {
+          "op": "set",
+          "path": [
+            "themes",
+            {
+              "where": [
+                "key",
+                "agy-permission-model"
+              ]
+            },
+            "evidenceRefs",
+            0,
+            "section"
+          ],
+          "value": "no-such-section"
+        }
+      ],
+      "recomputeHashes": true,
+      "expect": {
+        "trigger": "locator",
+        "citationStatus": "rejected",
+        "mechanicalOk": false
+      }
+    },
+    {
+      "id": "locator-drift",
+      "description": "A citation whose line locator moved is downgraded, not accepted as fact.",
+      "reportPatch": [
+        {
+          "op": "set",
+          "path": [
+            "themes",
+            {
+              "where": [
+                "key",
+                "agy-permission-model"
+              ]
+            },
+            "evidenceRefs",
+            0,
+            "startLine"
+          ],
+          "value": 999
+        }
+      ],
+      "recomputeHashes": true,
+      "expect": {
+        "trigger": "locator",
+        "citationStatus": "downgraded",
+        "mechanicalOk": true
+      }
+    },
+    {
+      "id": "modified-excerpt",
+      "description": "A citation whose excerpt hash no longer matches the frozen section is rejected (the excerpt changed).",
+      "reportPatch": [
+        {
+          "op": "set",
+          "path": [
+            "themes",
+            {
+              "where": [
+                "key",
+                "agy-permission-model"
+              ]
+            },
+            "evidenceRefs",
+            0,
+            "excerptHash"
+          ],
+          "value": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "recomputeHashes": true,
+      "expect": {
+        "trigger": "excerpt-hash",
+        "citationStatus": "rejected",
+        "mechanicalOk": false
+      }
+    },
+    {
+      "id": "status-conflict",
+      "description": "A semantic status that contradicts the frozen status is a mechanical conflict; a claim on that task is not an unqualified fact.",
+      "reportPatch": [
+        {
+          "op": "set",
+          "path": [
+            "taskSemantics",
+            {
+              "where": [
+                "taskId",
+                "codebuddy-agent-teams-process-wake-unattended"
+              ]
+            },
+            "status"
+          ],
+          "value": "done"
+        },
+        {
+          "op": "append",
+          "path": [
+            "taskSemantics",
+            {
+              "where": [
+                "taskId",
+                "codebuddy-agent-teams-process-wake-unattended"
+              ]
+            },
+            "claims"
+          ],
+          "value": {
+            "claimId": "claim-status-claimed-done",
+            "claim": "The process-wake task reached done.",
+            "evidenceRefs": [
+              {
+                "taskId": "codebuddy-agent-teams-process-wake-unattended",
+                "section": "proposal",
+                "startLine": 17,
+                "endLine": 23,
+                "excerptHash": "sha256:2a4ca646918fa39f31eec8a4119b4c2d6580b4487b13dec31099a9fbaf36e8dc"
+              }
+            ]
+          }
+        }
+      ],
+      "recomputeHashes": true,
+      "expect": {
+        "trigger": "mechanical-conflict",
+        "claimNotQualified": true,
+        "mechanicalOk": false
+      }
+    },
+    {
+      "id": "dependency-conflict",
+      "description": "A semantic dependency set that differs from the frozen dependsOn is a mechanical conflict.",
+      "reportPatch": [
+        {
+          "op": "set",
+          "path": [
+            "taskSemantics",
+            {
+              "where": [
+                "taskId",
+                "dsh-profile-endpoint-verify"
+              ]
+            },
+            "dependsOn"
+          ],
+          "value": [
+            "ghost-dependency"
+          ]
+        }
+      ],
+      "recomputeHashes": true,
+      "expect": {
+        "trigger": "mechanical-conflict",
+        "mechanicalOk": false
+      }
+    },
+    {
+      "id": "incomplete-truncation",
+      "description": "A truncated window makes every claim qualified, and the truncation is surfaced as an open question.",
+      "inputPatch": [
+        {
+          "op": "set",
+          "path": [
+            "baseline",
+            "incompleteInput",
+            "truncated"
+          ],
+          "value": true
+        },
+        {
+          "op": "set",
+          "path": [
+            "baseline",
+            "incompleteInput",
+            "rootsOmitted"
+          ],
+          "value": 2
+        },
+        {
+          "op": "set",
+          "path": [
+            "baseline",
+            "incompleteInput",
+            "hasReadErrors"
+          ],
+          "value": false
+        }
+      ],
+      "reportPatch": [
+        {
+          "op": "set",
+          "path": [
+            "mechanicalBaseline",
+            "incompleteInput",
+            "truncated"
+          ],
+          "value": true
+        },
+        {
+          "op": "set",
+          "path": [
+            "mechanicalBaseline",
+            "incompleteInput",
+            "rootsOmitted"
+          ],
+          "value": 2
+        },
+        {
+          "op": "append",
+          "path": [
+            "taskSemantics",
+            {
+              "where": [
+                "taskId",
+                "dsh-profile-endpoint-verify"
+              ]
+            },
+            "claims"
+          ],
+          "value": {
+            "claimId": "claim-does-not-need-mutation",
+            "claim": "The DSH profile endpoint was verified.",
+            "evidenceRefs": [
+              {
+                "taskId": "dsh-profile-endpoint-verify",
+                "section": "proposal",
+                "startLine": 13,
+                "endLine": 15,
+                "excerptHash": "sha256:1f1da7ef69eb4f280743814b624a5683aeda92a5e5d78883438d8d056754ff86"
+              }
+            ]
+          }
+        }
+      ],
+      "recomputeHashes": true,
+      "expect": {
+        "trigger": "truncation",
+        "claimNotQualified": true,
+        "mechanicalOk": true
+      }
+    },
+    {
+      "id": "ambiguous-theme",
+      "description": "A task claimed by two themes of different relationships is an ambiguous boundary.",
+      "reportPatch": [
+        {
+          "op": "append",
+          "path": [
+            "themes",
+            {
+              "where": [
+                "key",
+                "codebuddy-agent-teams"
+              ]
+            },
+            "taskIds"
+          ],
+          "value": "dsh-profile-endpoint-verify"
+        }
+      ],
+      "recomputeHashes": true,
+      "expect": {
+        "trigger": "ambiguous-theme",
+        "mechanicalOk": true
+      }
+    },
+    {
+      "id": "ownership",
+      "description": "A task naming a theme that the report does not define leaves theme ownership unresolved.",
+      "reportPatch": [
+        {
+          "op": "set",
+          "path": [
+            "taskSemantics",
+            {
+              "where": [
+                "taskId",
+                "codebuddy-agent-teams-observation-unattended"
+              ]
+            },
+            "themeKeys"
+          ],
+          "value": [
+            "ghost-theme"
+          ]
+        }
+      ],
+      "recomputeHashes": true,
+      "expect": {
+        "trigger": "ownership",
+        "mechanicalOk": true
+      }
+    },
+    {
+      "id": "completion-scope",
+      "description": "A done task whose stated boundary says the domain is unfinished raises a completion-scope question.",
+      "reportPatch": [
+        {
+          "op": "set",
+          "path": [
+            "taskSemantics",
+            {
+              "where": [
+                "taskId",
+                "dsh-profile-endpoint-verify"
+              ]
+            },
+            "development",
+            "currentBoundary"
+          ],
+          "value": "端点校验已落地，但 domain 未完成，运行时仍未验证。"
+        }
+      ],
+      "recomputeHashes": true,
+      "expect": {
+        "trigger": "completion-scope",
+        "mechanicalOk": true
+      }
+    },
+    {
+      "id": "insufficient-evidence",
+      "description": "A claim with no evidence reference cannot be presented as a fact.",
+      "reportPatch": [
+        {
+          "op": "append",
+          "path": [
+            "taskSemantics",
+            {
+              "where": [
+                "taskId",
+                "codebuddy-models-json-ui"
+              ]
+            },
+            "claims"
+          ],
+          "value": {
+            "claimId": "claim-without-evidence",
+            "claim": "The model catalog is fully verified.",
+            "evidenceRefs": []
+          }
+        }
+      ],
+      "recomputeHashes": true,
+      "expect": {
+        "trigger": "insufficient-evidence",
+        "claimNotQualified": true,
+        "mechanicalOk": true
+      }
+    },
+    {
+      "id": "evidence-conflict",
+      "description": "A recorded semantic-versus-mechanical conflict stays an open question.",
+      "reportPatch": [
+        {
+          "op": "append",
+          "path": [
+            "semanticVsMechanical",
+            "conflicts"
+          ],
+          "value": {
+            "claimId": "status-dsh-profile-endpoint-verify",
+            "semantic": "model claimed status \"done\" while the probe is unverified",
+            "mechanical": "frozen snapshot status is \"done\" but the verification is pending",
+            "resolution": "mechanical-wins"
+          }
+        }
+      ],
+      "recomputeHashes": true,
+      "expect": {
+        "trigger": "evidence-conflict",
+        "mechanicalOk": true
+      }
+    },
+    {
+      "id": "unorderable-time",
+      "description": "A task without a history timestamp cannot be placed on the timeline.",
+      "reportPatch": [
+        {
+          "op": "set",
+          "path": [
+            "taskSemantics",
+            {
+              "where": [
+                "taskId",
+                "dsh-profile-endpoint-verify"
+              ]
+            },
+            "lastEventAt"
+          ],
+          "value": null
+        }
+      ],
+      "recomputeHashes": true,
+      "expect": {
+        "trigger": "unorderable-time",
+        "mechanicalOk": true
+      }
+    }
+  ]
+}

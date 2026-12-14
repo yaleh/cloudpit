@@ -91,8 +91,7 @@
       "additionalProperties": false,
       "required": ["mechanicalFactsHash", "agreements", "additions", "conflicts"],
       "properties": {
-        "mechanicalFactsHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
-        "agreements": {
+        "mechanicalFactsHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },        "agreements": {
           "type": "array",
           "items": {
             "type": "object",
@@ -124,9 +123,68 @@
         }
       }
     },
+    "priorAdjudications": { "$ref": "#/$defs/priorAdjudications" },
     "reportHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
   },
   "$defs": {
+    "priorAdjudications": {
+      "description": "The in-scope, non-expired prior human judgments this run consumed, plus the ones it excluded. Present only when the caller passed --judgments.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "schemaVersion", "generatedAt", "scope", "selected", "excluded"],
+      "properties": {
+        "schema": { "const": "task-history-prior-judgments/v1" },
+        "schemaVersion": { "type": "string", "minLength": 1 },
+        "generatedAt": { "type": "string", "minLength": 1 },
+        "scope": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["snapshotHash", "taskIds"],
+          "properties": {
+            "snapshotHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+            "taskIds": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+          }
+        },
+        "selected": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["judgmentId", "status", "question", "triggerKind", "impactedClaims", "impactedThemes", "expiry"],
+            "properties": {
+              "judgmentId": { "type": "string", "pattern": "^judgment-[0-9a-f]{16}$" },
+              "status": { "enum": ["open", "resolved", "expired"] },
+              "question": { "type": "string", "minLength": 1 },
+              "triggerKind": { "type": "string", "minLength": 1 },
+              "impactedClaims": { "type": "array", "items": { "type": "string" } },
+              "impactedThemes": { "type": "array", "items": { "type": "string" } },
+              "expiry": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["kind", "at", "note"],
+                "properties": {
+                  "kind": { "enum": ["snapshot", "time"] },
+                  "at": { "type": ["string", "null"] },
+                  "note": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "excluded": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["judgmentId", "reason"],
+            "properties": {
+              "judgmentId": { "type": "string", "pattern": "^judgment-[0-9a-f]{16}$" },
+              "reason": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
     "evidenceRef": {
       "type": "object",
       "additionalProperties": false,
