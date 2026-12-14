@@ -3,7 +3,7 @@ id: gap-ac345-intent-control-fixture-workspace-mkdir
 title: AC-345 判据启动红：voice-realtime-intent-control.spec.ts 的 fixture workspace 从未
   mkdir，d5c2fae0c 的 Temporary 折叠组把 dirMissing 行藏起 ⇒ beforeAll 60s 超时、project row
   永不 visible、7 用例 did not run——补 mkdirSync + 排序读数
-status: ready
+status: done
 labels:
   - gap
   - defect
