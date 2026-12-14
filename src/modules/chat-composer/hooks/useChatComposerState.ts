@@ -976,14 +976,32 @@ export function useChatComposerState({
 
       // Watch this send to its answer. The first frame the server addresses to
       // the session settles it delivered — the composer clears and the marked
-      // turn stands. The deadline with nothing said settles it failed — the
-      // draft stays, the optimistic row is hidden, the local processing mark is
-      // taken back, and the dock reports the failure instead of a turn.
+      // turn stands. A `protocol_error` settles it `refused`: the server ANSWERED
+      // and said no (e.g. `RUN_IN_PROGRESS`), so its own reason is already in
+      // the transcript and the dock must not claim an unreachable server. Only
+      // a closed socket or a deadline with nothing said settles `failed`, where
+      // the draft stays, the optimistic row is hidden, the local processing
+      // mark is taken back, and the dock reports the failure instead of a turn.
       beginDelivery(targetSessionId, (phase) => {
         if (phase === 'delivered') {
           setSendFailed(false);
           undeliveredTurnRef.current = null;
           commitSentComposerState();
+          return;
+        }
+        // The server refused this one but is plainly alive. Keep the draft and
+        // withdraw the optimistic row (so a retry re-shows the same row), but do
+        // not set `sendFailed` — that state's copy says "server not responding".
+        if (phase === 'refused') {
+          setSendFailed(false);
+          onSessionIdle?.(targetSessionId);
+          if (replacingAnchorId) {
+            setEditingAnchorId(replacingAnchorId);
+          }
+          if (optimisticRowId) {
+            markUserTurnUndelivered?.(optimisticRowId);
+            undeliveredTurnRef.current = { id: optimisticRowId, text: currentInput };
+          }
           return;
         }
         setSendFailed(true);

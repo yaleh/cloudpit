@@ -8,10 +8,13 @@
  * still said a turn was running, the six rotating words still turned, and the
  * user's text was already gone.
  *
- * This machine is the missing half — a `sending → delivered | failed` phase
- * around one send. `begin()` arms an ack deadline; `ack()` (any frame the
- * server sends back) settles it delivered; `fail()` settles it failed now; and
- * the deadline firing settles it failed on its own. Time and timers arrive
+ * This machine is the missing half — a `sending → delivered | refused | failed`
+ * phase around one send. `begin()` arms an ack deadline; `ack()` (any frame the
+ * server sends back) settles it delivered; `refuse()` settles a send the server
+ * read and answered with a `protocol_error` — the server IS responding, so that
+ * must not be reported as an unreachable server; `fail()` settles it failed now
+ * (a closed socket or a deadline with no answer); and the deadline firing
+ * settles it failed on its own. Time and timers arrive
  * through injected dependencies (defaulting to the globals) exactly as
  * `activityFreshness` does, so a test drives every boundary with a fake clock
  * and no network.
@@ -33,7 +36,7 @@ export const SEND_DELIVERY_TIMEOUT_MS = 5_000;
 export const SEND_DELIVERY_TIMEOUT_ENV = 'VITE_SEND_DELIVERY_TIMEOUT_MS';
 
 /** The lifecycle of one send. */
-export type SendDeliveryPhase = 'idle' | 'sending' | 'delivered' | 'failed';
+export type SendDeliveryPhase = 'idle' | 'sending' | 'delivered' | 'refused' | 'failed';
 
 /** Timer handle type; follows the repository's `ReturnType<typeof setTimeout>` convention. */
 type TimerHandle = ReturnType<typeof setTimeout>;
@@ -47,8 +50,8 @@ export type SendDeliveryDeps = {
   now?: () => number;
   setTimeout?: (handler: () => void, ms: number) => TimerHandle;
   clearTimeout?: (handle: TimerHandle) => void;
-  /** Called exactly once, when the phase settles to `delivered` or `failed`. */
-  onSettle?: (phase: 'delivered' | 'failed') => void;
+  /** Called exactly once, when the phase settles to `delivered`, `refused` or `failed`. */
+  onSettle?: (phase: 'delivered' | 'refused' | 'failed') => void;
   /** The ack deadline in ms; defaults to the shipped constant, or the env override. */
   timeoutMs?: number;
 };
@@ -59,7 +62,13 @@ export type SendDelivery = {
   begin: () => void;
   /** The server answered: settle delivered. A no-op unless still sending. */
   ack: () => void;
-  /** Settle failed now: the socket is gone, the send was refused, or the caller gave up. */
+  /**
+   * The server answered with a refusal (`protocol_error`): settle `refused`.
+   * The server is responding, so this is not the `failed` state the dock labels
+   * "server not responding". A no-op unless still sending.
+   */
+  refuse: () => void;
+  /** Settle failed now: the socket is gone or the caller gave up. */
   fail: () => void;
   /** The current phase. */
   getPhase: () => SendDeliveryPhase;
@@ -109,7 +118,7 @@ export const createSendDelivery = (deps: SendDeliveryDeps = {}): SendDelivery =>
     }
   };
 
-  const settle = (next: 'delivered' | 'failed') => {
+  const settle = (next: 'delivered' | 'refused' | 'failed') => {
     if (phase !== 'sending') return;
     clearTimer();
     phase = next;
@@ -129,6 +138,7 @@ export const createSendDelivery = (deps: SendDeliveryDeps = {}): SendDelivery =>
   };
 
   const ack = () => settle('delivered');
+  const refuse = () => settle('refused');
   const fail = () => settle('failed');
 
   const getLatencyMs = (): number | null =>
@@ -141,6 +151,7 @@ export const createSendDelivery = (deps: SendDeliveryDeps = {}): SendDelivery =>
   return {
     begin,
     ack,
+    refuse,
     fail,
     getPhase: () => phase,
     getLatencyMs,

@@ -54,9 +54,11 @@ export function useSendDeliveryState({ subscribe }: UseSendDeliveryStateArgs) {
   // The server's answer to the send that is in flight. Any frame it addresses
   // to the session is the acknowledgement — it proves the socket is two-way and
   // the frame the send handed it was received. A `protocol_error` is the other
-  // answer: the server read the send and refused it, so the send failed even
-  // though frames are arriving. Frames for other sessions, and the synthetic
-  // reconnect marker this client mints itself, prove nothing about this send.
+  // answer: the server read the send and REFUSED it (e.g. `RUN_IN_PROGRESS`),
+  // so it settles `refused`, not `failed` — the server is responding, and the
+  // dock must not label a refusal "server not responding". Frames for other
+  // sessions, and the synthetic reconnect marker this client mints itself,
+  // prove nothing about this send.
   useEffect(() => {
     if (!subscribe) {
       return undefined;
@@ -67,7 +69,7 @@ export function useSendDeliveryState({ subscribe }: UseSendDeliveryStateArgs) {
       if (!event.kind || event.kind === 'websocket_reconnected') return;
       if (event.sessionId !== pending.sessionId) return;
       if (event.kind === 'protocol_error') {
-        pending.delivery.fail();
+        pending.delivery.refuse();
         return;
       }
       pending.delivery.ack();
@@ -81,13 +83,13 @@ export function useSendDeliveryState({ subscribe }: UseSendDeliveryStateArgs) {
   /**
    * Starts watching one send to its answer.
    *
-   * The caller keeps what a delivered or failed send means for the composer
-   * (the row, the draft, the processing mark); this hook owns only the machine
-   * and the slot it occupies, so the settle handler is cleared from the slot
-   * before it runs and the next submit can never be resolved by this send's
-   * frame.
+   * The caller keeps what a delivered, refused or failed send means for the
+   * composer (the row, the draft, the processing mark); this hook owns only the
+   * machine and the slot it occupies, so the settle handler is cleared from the
+   * slot before it runs and the next submit can never be resolved by this
+   * send's frame.
    */
-  const beginDelivery = useCallback((sessionId: string, onSettle: (phase: 'delivered' | 'failed') => void) => {
+  const beginDelivery = useCallback((sessionId: string, onSettle: (phase: 'delivered' | 'refused' | 'failed') => void) => {
     const delivery = createSendDelivery({
       onSettle: (phase) => {
         if (pendingDeliveryRef.current?.delivery === delivery) {
