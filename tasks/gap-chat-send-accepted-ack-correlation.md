@@ -34,13 +34,13 @@ extra:
 
 ## AC
 
-- [ ] `chat.send` / `chat.edit-send` 携带客户端 `deliveryId`；服务端在 run 注册成功后恰好发送一条 `chat.send.accepted`（同 `deliveryId`），拒绝时零条，且 `protocol_error` 携带同一 `deliveryId`。
-- [ ] 客户端只认匹配 `deliveryId` 的 `chat.send.accepted` 为 ack；该 session 的 `activity.heartbeat` / `chat_subscribed` / `session_upserted` 不结算投递；把实现改回「任何帧即 ack」的副本必须红。
-- [ ] `chat_subscribed` hello 广告 `sendAck`；缺失该能力位的旧 hello 回退旧启发式，新客户端 + 旧服务端用例绿。
-- [ ] parity 判据：`per-run-frame-scenarios.ts` 的 `projectFrames` 仅排除具名控制帧 `chat.send.accepted`；run 帧序列仍与基线逐帧相等；新增读数「accepted 每次被接受一条、被拒绝零条」；把 accepted 改成广播给所有 session 的变异必须红。
-- [ ] 客户端两条既有行为保持：被拒绝的发送 settle `refused`、保留草稿、不显示 "server not responding"；被接受的发送清空草稿（正控）。
-- [ ] 定向 server/client 测试、`npm run typecheck`、parity 判据全绿；anti-drift 通过。
-- [ ] anti-drift：`node /home/yale/.claude/plugins/cache/quay/quay/0.35.0/scripts/dist/anti-drift-touches-check.js --task gap-chat-send-accepted-ack-correlation --worktree <wt> --merge-target develop` → `ANTI-DRIFT OK`。
+- [x] `chat.send` / `chat.edit-send` 携带客户端 `deliveryId`；服务端在 run 注册成功后恰好发送一条 `chat.send.accepted`（同 `deliveryId`），拒绝时零条，且 `protocol_error` 携带同一 `deliveryId`。
+- [x] 客户端只认匹配 `deliveryId` 的 `chat.send.accepted` 为 ack；该 session 的 `activity.heartbeat` / `chat_subscribed` / `session_upserted` 不结算投递；把实现改回「任何帧即 ack」的副本必须红。
+- [x] `chat_subscribed` hello 广告 `sendAck`；缺失该能力位的旧 hello 回退旧启发式，新客户端 + 旧服务端用例绿。
+- [x] parity 判据：`per-run-frame-scenarios.ts` 的 `projectFrames` 仅排除具名控制帧 `chat.send.accepted`；run 帧序列仍与基线逐帧相等；新增读数「accepted 每次被接受一条、被拒绝零条」；把 accepted 改成广播给所有 session 的变异必须红。
+- [x] 客户端两条既有行为保持：被拒绝的发送 settle `refused`、保留草稿、不显示 "server not responding"；被接受的发送清空草稿（正控）。
+- [x] 定向 server/client 测试、`npm run typecheck`、parity 判据全绿；anti-drift 通过。
+- [x] anti-drift：`node /home/yale/.claude/plugins/cache/quay/quay/0.35.0/scripts/dist/anti-drift-touches-check.js --task gap-chat-send-accepted-ack-correlation --worktree <wt> --merge-target develop` → `ANTI-DRIFT OK`。
 
 ## DoD
 
@@ -53,6 +53,7 @@ extra:
 ## Touches
 
 - server/modules/websocket/services/dispatch/chat-websocket.service.ts
+- server/modules/websocket/services/dispatch/chat-run-dispatch.service.ts
 - server/modules/websocket/services/websocket-protocol-error.ts
 - server/modules/websocket/tests/chat-send-accepted-ack.test.ts (new)
 - server/modules/websocket/tests/chat-control-send.test.ts
@@ -60,9 +61,18 @@ extra:
 - server/modules/session-hosts/tests/per-run-frame-scenarios.ts
 - server/modules/session-hosts/tests/session-host-per-run-parity.test.ts
 - src/modules/chat-session/utils/session/delivery/sendDelivery.ts
+- src/modules/chat-session/index.ts
 - src/modules/chat-composer/hooks/send/useSendDeliveryState.ts
 - src/modules/chat-composer/hooks/useChatComposerState.ts
 - src/modules/chat/tests/sendDelivery.test.ts
 - server/shared/tests/quay-test-script.test.ts
 - scripts/suite-duration-baseline.tsv
 - tasks/gap-chat-send-accepted-ack-correlation.md
+
+## Blocker
+
+**2026-12-14T03:55:55.824Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles server/modules/websocket/services/dispatch/chat-websocket.service.ts 1517→1586 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：156e3458-0f80-462b-b24f-14a27d6ba082

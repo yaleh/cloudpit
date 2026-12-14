@@ -21,7 +21,7 @@ import {
   type Journal,
   type Paths,
 } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.formats.js';
-import { gateLayout, scanRetained } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.gate.js';
+import { gateLayout, planCheckpointPrune, verifyMetadataPruned } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.gate.js';
 import { writeSearchIndex } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.search.js';
 import { verifyCommitted } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.verify.js';
 
@@ -142,12 +142,13 @@ export function createAgySessionHistoryEditService(deps: AgyHistoryEditDeps = {}
     const prior = readJournal(paths);
     if (prior?.state === 'committed' && prior.fingerprint === fingerprint) {
       verifyCommitted(paths, prior.anchorStepIndex, prior.replacementText, prior.oldText);
+      verifyMetadataPruned(paths, prior.anchorStepIndex, prior.oldText);
       return result(paths, request, prior.retainedPrefixSha256, 'already-applied');
     }
     if (prior && prior.state !== 'committed' && prior.state !== 'rolled-back') restoreFiles(paths, prior);
 
     const gate = gateLayout(paths, request.anchorStepIndex, request.expectedAnchorText);
-    scanRetained(paths, gate.typed);
+    const checkpointPlan = planCheckpointPrune(paths, gate.typed, request.anchorStepIndex);
     const full = fs.readFileSync(paths.full);
     const compact = fs.readFileSync(paths.compact);
     const prefix = full.subarray(0, gate.anchor.start);
@@ -186,9 +187,11 @@ export function createAgySessionHistoryEditService(deps: AgyHistoryEditDeps = {}
         patched[column] = rewritten;
       }
       const columns = Object.keys(patched);
+      const deleteGeneration = conversation.prepare('delete from gen_metadata where idx = ?');
       conversation.transaction(() => {
         conversation.prepare('delete from steps where idx >= ?').run(request.anchorStepIndex);
         conversation.prepare('delete from parent_references where idx >= ?').run(request.anchorStepIndex);
+        for (const generationIdx of checkpointPlan.prune) deleteGeneration.run(generationIdx);
         conversation.prepare(`insert into steps (${columns.map((column) => `"${column}"`).join(',')}) values (${columns.map((column) => `@${column}`).join(',')})`).run(patched);
       })();
       const integrity = conversation.prepare('pragma integrity_check').get() as { integrity_check?: string };
@@ -203,6 +206,7 @@ export function createAgySessionHistoryEditService(deps: AgyHistoryEditDeps = {}
     writeJournal(paths, journal);
     phase('verifying');
     verifyCommitted(paths, request.anchorStepIndex, request.replacementText, oldText);
+    verifyMetadataPruned(paths, request.anchorStepIndex, oldText);
     journal.state = 'committed';
     writeJournal(paths, journal);
     phase('committed');
@@ -218,7 +222,10 @@ export function createAgySessionHistoryEditService(deps: AgyHistoryEditDeps = {}
     const journal = readJournal(paths);
     if (!journal) return 'no-journal';
     if (journal.state === 'committed' || journal.state === 'rolled-back') {
-      if (journal.state === 'committed') verifyCommitted(paths, journal.anchorStepIndex, journal.replacementText, journal.oldText);
+      if (journal.state === 'committed') {
+        verifyCommitted(paths, journal.anchorStepIndex, journal.replacementText, journal.oldText);
+        verifyMetadataPruned(paths, journal.anchorStepIndex, journal.oldText);
+      }
       return 'complete-after';
     }
     restoreFiles(paths, journal);

@@ -24,9 +24,15 @@ vi.mock('@/shared/api', async (importOriginal) => {
 
 const { default: SidebarRecentConversations } = await import('@/modules/sidebar/SidebarRecentConversations');
 
-const t = ((key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key) as unknown as TFunction;
+// The real i18next interpolates `{{count}}`; mirror that so the rendered
+// `N selected · M protected` text is what the component actually produces.
+const t = ((key: string, options?: { defaultValue?: string; count?: number }) => {
+  const template = options?.defaultValue ?? key;
+  return options?.count === undefined ? template : template.replace('{{count}}', String(options.count));
+}) as unknown as TFunction;
 const NOW = new Date('2026-08-21T10:00:00.000Z');
 const noop = () => {};
+const onRetry = vi.fn();
 
 const conversation = (
   sessionId: string,
@@ -73,7 +79,7 @@ const renderList = () => render(
     sessionActions={actions}
     onConversationSelect={noop}
     onLoadMore={noop}
-    onRetry={noop}
+    onRetry={onRetry}
     t={t}
   />,
 );
@@ -83,8 +89,18 @@ const rowTitles = (): string[] => screen.getAllByTestId('recent-conversation-row
 
 beforeEach(() => {
   vi.clearAllMocks();
-  createSessionSelection.mockResolvedValue({ json: async () => ({ success: true, data: { selectionToken: 'tok', count: 12 } }) });
-  bulkSessions.mockResolvedValue({ json: async () => ({ success: true, data: { completed: 1, skipped: 0 } }) });
+  createSessionSelection.mockResolvedValue({
+    json: async () => ({
+      success: true,
+      data: { selectionToken: 'tok', count: 12, protected: { running: 1, liveHost: 0 } },
+    }),
+  });
+  bulkSessions.mockResolvedValue({
+    json: async () => ({
+      success: true,
+      data: { completed: 1, skipped: 0, skippedByReason: { running: 0, liveHost: 0, notFound: 0, notOwner: 0 } },
+    }),
+  });
 });
 
 test('AC8: facets narrow the Conversations list and "select all matching" uses a server selection token', async () => {
@@ -96,7 +112,9 @@ test('AC8: facets narrow the Conversations list and "select all matching" uses a
 
   fireEvent.click(screen.getByTestId('select-all-matching'));
   await waitFor(() => expect(createSessionSelection).toHaveBeenCalledWith(expect.objectContaining({ untitled: true })));
-  assert.equal(screen.getByTestId('selection-count').textContent, '12');
+  // AC4: the bar shows both the frozen facet size and how many rows a bulk
+  // action would refuse to touch.
+  assert.equal(screen.getByTestId('selection-count').textContent, '12 selected · 1 protected');
 
   fireEvent.click(screen.getByTestId('bulk-archive'));
   await waitFor(() => expect(bulkSessions).toHaveBeenCalledWith({ selectionToken: 'tok', action: 'archive' }));
@@ -115,4 +133,41 @@ test('AC8: facets narrow the Conversations list and "select all matching" uses a
   assert.deepEqual(rowTitles().map((title) => title.includes('Old chat')), [true]);
   assert.ok(screen.getByTestId('conversation-facet-provider'));
   assert.ok(screen.getByTestId('conversation-facet-project'));
+});
+
+test('AC4/AC5: an all-protected selection disables Delete with a reason; a successful bulk re-pulls the list', async () => {
+  // Three live rows: a running run and two live hosts protect every selected row.
+  createSessionSelection.mockResolvedValueOnce({
+    json: async () => ({
+      success: true,
+      data: { selectionToken: 'tok-live', count: 3, protected: { running: 1, liveHost: 2 } },
+    }),
+  });
+  // The result reports the per-reason skip counts (AC4) — the UI renders them,
+  // not just the bare total.
+  bulkSessions.mockResolvedValueOnce({
+    json: async () => ({
+      success: true,
+      data: { completed: 1, skipped: 2, skippedByReason: { running: 1, liveHost: 1, notFound: 0, notOwner: 0 } },
+    }),
+  });
+  renderList();
+  fireEvent.click(screen.getByTestId('conversation-facet-temporary'));
+  fireEvent.click(screen.getByTestId('select-all-matching'));
+
+  await waitFor(() => expect(screen.getByTestId('selection-count').textContent).toBe('3 selected · 3 protected'));
+  assert.equal(
+    screen.getByTestId('bulk-delete').hasAttribute('disabled'),
+    true,
+    'M === N must disable Delete',
+  );
+  assert.match(screen.getByTestId('selection-all-protected').textContent ?? '', /live host/);
+
+  // Archive still runs; the result message carries the reason counts and the
+  // success path re-pulls the recent conversations (AC5).
+  fireEvent.click(screen.getByTestId('bulk-archive'));
+  await waitFor(() => expect(bulkSessions).toHaveBeenCalledWith({ selectionToken: 'tok-live', action: 'archive' }));
+  await waitFor(() => expect(screen.getByTestId('bulk-result').textContent)
+    .toBe('archive: 1 done, 2 skipped (running 1, live-host 1)'));
+  expect(onRetry).toHaveBeenCalledTimes(1);
 });

@@ -1,7 +1,7 @@
 ---
 id: gap-input-outline-short-window-newer-extension
 title: InputOutline 跳转的短 transcript 窗口应可继续延伸并填补视口
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -22,22 +22,44 @@ InputOutline 跳转通过 `loadWindowAround` 读取目标前后各 40 条并将�
 
 ## AC
 
-- [ ] 真实 Chromium ChatInterface 路由使用稳定、可重复 seed 的 transcript fixture，验证 InputOutline 跳转 earliest、middle、latest 三个 input；至少一个目标周围包含短 around-window 和一个默认折叠、含大量 work rows 的 segment。记录目标 anchor、held-window 边界、可见 rows、pane `scrollTop/scrollHeight/clientHeight` 及历史请求，不使用真实用户 session id。
-- [ ] 当目标 around-window 短于 viewport 且存在较新消息时，显式或自动 newer-content 路径无需 scrollbar 即会请求并延伸；每次请求均记录 session fixture、offset、limit、返回边界和 cap，延伸至足够可读内容填满 pane 或实际 conversation tail，且不能退化为 unbounded/full-transcript read。
-- [ ] 在每次 newer extension 前后测量所选 input row 相对 pane 顶部的 viewport offset，最大漂移不超过 2 CSS px；work segment 在全过程保持 collapsed，测试断言其折叠状态和 DOM 结构未展开，不能通过展开 segment 消除空白。
-- [ ] 正控证明短 held window 且有 newer page 时至少发出一条符合 offset/limit/cap 的 newer request 并新增可见 transcript 内容；负控证明已足以填充 viewport 的 held window 不发起多余 newer request。两臂均记录 request ledger 与 row/window 边界。
-- [ ] 从 detached jump window 按真实 Scroll to bottom 操作后，断言 reader 到达 fixture 标注的真实 conversation latest anchor，而非只到 held-window bottom；若产品改为 newer extension 语义，则断言该路径有界延伸并最终到达同一 latest anchor，按钮状态与 pane 位置一致。
-- [ ] 保留既有 older paging 与 detached-reader ownership：真实向上 paging 仍使用旧页 offset/limit 并将可见 anchor 恢复误差控制在 2 CSS px 内；既有 `mounted-pending-layout` geometry 用例作为独立控制继续通过，并在记录中区分 row geometry 与 around-window 内容读取。
-- [ ] 在短-window fixture 上仅打开再关闭 InputOutline overlay，记录前后 request ledger、row count、transcript content height 和 scrollTop；除 overlay 造成的预期 viewport geometry 变化外，overlay 操作不得触发 transcript history read、改变 rows/content height 或移动阅读位置。
+- [x] 真实 Chromium ChatInterface 路由使用稳定、可重复 seed 的 transcript fixture，验证 InputOutline 跳转 earliest、middle、latest 三个 input；至少一个目标周围包含短 around-window 和一个默认折叠、含大量 work rows 的 segment。记录目标 anchor、held-window 边界、可见 rows、pane `scrollTop/scrollHeight/clientHeight` 及历史请求，不使用真实用户 session id。
+- [x] 当目标 around-window 短于 viewport 且存在较新消息时，显式或自动 newer-content 路径无需 scrollbar 即会请求并延伸；每次请求均记录 session fixture、offset、limit、返回边界和 cap，延伸至足够可读内容填满 pane 或实际 conversation tail，且不能退化为 unbounded/full-transcript read。
+- [x] 在每次 newer extension 前后测量所选 input row 相对 pane 顶部的 viewport offset，最大漂移不超过 2 CSS px；work segment 在全过程保持 collapsed，测试断言其折叠状态和 DOM 结构未展开，不能通过展开 segment 消除空白。
+- [x] 正控证明短 held window 且有 newer page 时至少发出一条符合 offset/limit/cap 的 newer request 并新增可见 transcript 内容；负控证明已足以填充 viewport 的 held window 不发起多余 newer request。两臂均记录 request ledger 与 row/window 边界。
+- [x] 从 detached jump window 按真实 Scroll to bottom 操作后，断言 reader 到达 fixture 标注的真实 conversation latest anchor，而非只到 held-window bottom；若产品改为 newer extension 语义，则断言该路径有界延伸并最终到达同一 latest anchor，按钮状态与 pane 位置一致。
+- [x] 保留既有 older paging 与 detached-reader ownership：真实向上 paging 仍使用旧页 offset/limit 并将可见 anchor 恢复误差控制在 2 CSS px 内；既有 `mounted-pending-layout` geometry 用例作为独立控制继续通过，并在记录中区分 row geometry 与 around-window 内容读取。
+- [x] 在短-window fixture 上仅打开再关闭 InputOutline overlay，记录前后 request ledger、row count、transcript content height 和 scrollTop；除 overlay 造成的预期 viewport geometry 变化外，overlay 操作不得触发 transcript history read、改变 rows/content height 或移动阅读位置。
 
 ## DoD
 
 提交中保留真实 Chromium 路由回归、稳定 fixture、逐请求 bounded pagination ledger、anchor drift 读数和 collapsed-work-segment 断言；earliest/middle/latest jump、Scroll to bottom 到真实 tail、旧页控制及 overlay 无读取控制均可重复运行。实现只扩展短 detached around-window 的 newer-content 路径，不把 row geometry 或 first-open settle 当作加载机制，并记录每次请求 offset/limit 与累计 cap。
 
+## Evidence
+
+真实 Chromium e2e（`e2e/transcript-follow.spec.ts`，隔离 data dir，稳定 seed `e2e-short-window`，view 1440×2400）：
+
+- 三个 InputOutline 跳转（run6）：Turn 1 anchor `e2e-short-window-0`、Turn 2 anchor `e2e-short-window-14`、Turn 18 anchor `e2e-short-window-76`。jump 请求均为 `?around=<anchor>&before=40&after=40`；held-window 返回边界 recorded（Turn 1 startIndex=0/count=41/total=78；Turn 2 startIndex=0/count=55/total=78；Turn 18 startIndex=36/count=42/total=78）。
+- newer-content 填充（run6）：Turn 1 填充 `?around=e2e-short-window-40_0&before=0&after=50`（startIndex=40/count=38/total=78，cap=8）→ 1 页即 attached；Turn 2 填充 `?around=e2e-short-window-54&before=0&after=50`（startIndex=54/count=24/total=78）→ 1 页 attached；两臂 overflow=true（scrollHeight 4178/3822 > 2176）。Turn 18 窗口已到真实 tail（endIndex=total），fillPages=0。
+- anchor drift（run6）：三臂样本漂移均 0 CSS px（≤2）；work segment 每帧 `expanded=false, members=0`（折叠段 12/30 rows 未展开）。
+- 正/负控（run6）：短窗口 positiveFill=1、positiveOverflow=true；viewport-filling 负控 negativeFill=0、negativeOverflow=true。
+- 真实 Scroll to bottom（run7）：`gap=0`，最后一行文本 `Turn 18 reply.` 在 pane 视口内，按钮消失（button count 0）。
+- overlay 无读取（run8）：开/关 InputOutline 前后 rowCount=40、contentHeight=1958、scrollTop=0、scrollHeight=2176 完全一致，期间 `/api/providers/.../messages` 请求数 0。
+- 独立控制（run9/run10）：AC-110 旧页 prepend restore 通过（driftPx=0、gapAfterRestorePx=0）；`mounted-pending-layout` row-geometry 用例单跑通过（26.9s；并行争用下曾假红，单文件复跑绿）。
+- 单测：`chatSessionController.test.ts` 5/5、`transcriptScrollOwnership.test.tsx` 46/46 通过；client `tsc --noEmit -p tsconfig.json` exit 0。
+- 行预算整改（本轮）：fill 机制抽到叶子模块 `chatSessionShortWindowFill.ts`（86 行），`chatSessionScrollController.ts` 回到 255 行（≤260 新文件上限），`chatSessionController.ts` 659 行（≤660 基线）；`architecture-ratchet.test.ts` 9/9 通过。
+
+未把 row geometry / first-open settle 当作加载机制：row-geometry 与 first-open settle 用例仍是独立控制，本任务只新增短 detached around-window 的 newer-content 读取入口。
+
+## ADR-007 暗轴
+
+该轴仍暗,理由:本任务只改短 detached jump window 的 newer-content 填充路径，未触及架构分层/依赖轴，无可测读数。
+
 ## Touches
 
+- src/modules/chat-session/hooks/chatSessionController.ts
 - src/modules/chat-session/hooks/chatSessionJumpController.ts
 - src/modules/chat-session/hooks/chatSessionScrollController.ts
+- src/modules/chat-session/hooks/chatSessionShortWindowFill.ts
 - src/modules/chat-session/hooks/chatSessionWindowController.ts
 - src/modules/chat-support/outline/InputOutlineDrawer.tsx
 - src/modules/chat/ChatInterface.tsx
@@ -45,5 +67,6 @@ InputOutline 跳转通过 `loadWindowAround` 读取目标前后各 40 条并将�
 - src/modules/chat-session/tests/sessionStore.test.ts
 - src/modules/chat/tests/transcriptScrollOwnership.test.tsx
 - e2e/transcript-follow.spec.ts
+- playwright.config.ts
 - docs/architecture/04-message-store-and-lazy-loading.md
 - tasks/gap-input-outline-short-window-newer-extension.md

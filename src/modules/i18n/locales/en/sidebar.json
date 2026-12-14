@@ -180,7 +180,10 @@
     "bulk": {
       "selectAll": "Select all matching",
       "archive": "Archive",
-      "delete": "Delete"
+      "delete": "Delete",
+      "selected": "{{count}} selected",
+      "protected": "{{count}} protected",
+      "allProtected": "Every selected session is in use (running or served by a live host)."
     }
   },
   "temporary": {

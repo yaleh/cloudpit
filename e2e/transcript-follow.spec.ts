@@ -4880,4 +4880,398 @@ test.describe('transcript follow in a real browser', () => {
       page.off('request', requestListener);
     }
   });
+
+  /* ──────────────── short jump window: newer-content fill ──────────────── */
+
+  /**
+   * The seeded transcript whose jump window is shorter than the pane.
+   *
+   * One turn draws a long run of thinking/tool rows, so a jump around a target
+   * next to it collapses those rows into one `WorkSegment` and leaves a drawn
+   * window only a few rows tall — shorter than the pane, with no scrollbar. The
+   * rows after the window are reachable only through the newer-content fill.
+   */
+  const SHORT_WINDOW_SESSION = 'e2e-short-window';
+  /**
+   * A viewport tall enough that the around-window's collapsed rows are shorter
+   * than the pane — the premise of the criterion. At the default 720px the drawn
+   * window already overflows, and the fill would (correctly) have nothing to do.
+   */
+  const SHORT_WINDOW_VIEWPORT = { width: 1440, height: 2400 };
+  /** The bounded fill cap, mirrored from `SHORT_WINDOW_FILL_MAX_PAGES` (hardcoded here: specs do not import `src/`). */
+  const SHORT_WINDOW_FILL_CAP = 8;
+
+  /** Opens the short-window session at the tall viewport, so the held window starts shorter than the pane. */
+  const openShortWindowSession = async (page: Page) => {
+    await page.setViewportSize(SHORT_WINDOW_VIEWPORT);
+    await openSessionAtRoute(page, SHORT_WINDOW_SESSION);
+    await waitForSettledPane(page);
+  };  type ShortWindowRequest = {
+    around: string | null;
+    before: string | null;
+    after: string | null;
+    /** The server's returned boundary, read off the response (AC: offset/limit/returned bounds/cap). */
+    total?: number | null;
+    startIndex?: number | null;
+    count?: number | null;
+    cap?: number;
+  };
+  type ShortWindowSegment = { count: number; expanded: boolean; members: number };
+  type ShortWindowSample = {
+    offset: number | null;
+    scrollHeight: number;
+    clientHeight: number;
+    scrollTop: number;
+    requests: number;
+    segments: ShortWindowSegment[];
+  };
+  type ShortWindowLedger = { requests: ShortWindowRequest[]; samples: ShortWindowSample[] };
+
+  /**
+   * Records every `/messages` request and one geometry sample per frame, anchored
+   * on the selected input row. Installed after the outline names the row and
+   * before its entry is clicked, so the first request it sees is the jump.
+   */
+  const installShortWindowLedger = (page: Page, anchorId: string) =>
+    page.evaluate((anchor) => {
+      type Request = ShortWindowRequest;
+      type Segment = ShortWindowSegment;
+      type Sample = ShortWindowSample;
+      const state: { requests: Request[]; samples: Sample[]; running: boolean } = {
+        requests: [],
+        samples: [],
+        running: true,
+      };
+      (window as unknown as { __shortWindowLedger: typeof state }).__shortWindowLedger = state;
+
+      const nativeFetch = window.fetch.bind(window);
+      window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        let recorded: Request | null = null;
+        try {
+          const raw = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+          const url = new URL(raw, window.location.origin);
+          if (/\/api\/providers\/sessions\/[^/]+\/messages$/.test(url.pathname)) {
+            recorded = {
+              around: url.searchParams.get('around'),
+              before: url.searchParams.get('before'),
+              after: url.searchParams.get('after'),
+              cap: 8,
+            };
+            state.requests.push(recorded);
+          }
+        } catch {
+          // Not a URL-shaped fetch; the real one below still runs.
+        }
+        const response = await nativeFetch(input as RequestInfo, init);
+        if (recorded) {
+          try {
+            const body = await response.clone().json();
+            const data = body?.data ?? body;
+            recorded.total = typeof data?.total === 'number' ? data.total : null;
+            recorded.startIndex = typeof data?.startIndex === 'number' ? data.startIndex : null;
+            recorded.count = Array.isArray(data?.messages) ? data.messages.length : null;
+          } catch {
+            // A body that is not JSON still has its request recorded above.
+          }
+        }
+        return response;
+      }) as typeof window.fetch;
+
+      const tick = () => {
+        if (!state.running) return;
+        const pane = document.querySelector('.chat-messages-pane') as HTMLElement | null;
+        if (pane) {
+          const paneTop = pane.getBoundingClientRect().top;
+          const row = (Array.from(pane.querySelectorAll('[data-message-anchor-id]')) as HTMLElement[])
+            .find((node) => node.getAttribute('data-message-anchor-id') === anchor);
+          const segments = (Array.from(pane.querySelectorAll('[data-work-segment-key]')) as HTMLElement[]).map((segment) => ({
+            count: Number(segment.getAttribute('data-transcript-row-messages')),
+            expanded: segment.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded') === 'true',
+            // Collapsed members are not in the DOM: a non-zero count here means the run was expanded.
+            members: segment.querySelectorAll('[data-message-timestamp]').length,
+          }));
+          state.samples.push({
+            offset: row ? Math.round((row.getBoundingClientRect().top - paneTop) * 100) / 100 : null,
+            scrollHeight: pane.scrollHeight,
+            clientHeight: pane.clientHeight,
+            scrollTop: pane.scrollTop,
+            requests: state.requests.length,
+            segments,
+          });
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }, anchorId);
+
+  const readShortWindowLedger = (page: Page): Promise<ShortWindowLedger> =>
+    page.evaluate(() =>
+      JSON.parse(JSON.stringify(
+        (window as unknown as { __shortWindowLedger: ShortWindowLedger }).__shortWindowLedger,
+      )) as ShortWindowLedger);
+
+  const stopShortWindowLedger = (page: Page) =>
+    page.evaluate(() => {
+      (window as unknown as { __shortWindowLedger: { running: boolean } }).__shortWindowLedger.running = false;
+    });
+
+  /** Waits, bounded, for the request ledger to stop growing (the fill has finished). */
+  const waitForShortWindowQuiet = async (page: Page, quietMs = 900): Promise<ShortWindowLedger> => {
+    let last = -1;
+    let since = Date.now();
+    const deadline = Date.now() + 30_000;
+    while (Date.now() < deadline) {
+      const ledger = await readShortWindowLedger(page);
+      if (ledger.requests.length !== last) {
+        last = ledger.requests.length;
+        since = Date.now();
+      } else if (Date.now() - since >= quietMs) {
+        return ledger;
+      }
+      await page.waitForTimeout(120);
+    }
+    return readShortWindowLedger(page);
+  };
+
+  /** Opens the outline drawer and returns the anchor id of the named input. */
+  const readOutlineAnchor = async (page: Page, label: string): Promise<string> => {
+    const handle = page.locator('[data-input-outline-handle]');
+    await expect(handle).toBeVisible({ timeout: 30_000 });
+    if ((await handle.getAttribute('aria-expanded')) !== 'true') {
+      await handle.click();
+    }
+    const entry = page.locator('[data-input-outline-entry]').filter({ hasText: label }).first();
+    await expect(entry).toBeVisible({ timeout: 30_000 });
+    const anchorId = await entry.getAttribute('data-input-outline-entry');
+    if (!anchorId) throw new Error(`the outline entry for "${label}" carries no anchor id`);
+    return anchorId;
+  };
+
+  const clickOutlineEntry = async (page: Page, label: string) => {
+    await page.locator('[data-input-outline-entry]').filter({ hasText: label }).first().click();
+  };
+
+  /** What the newest extension did to the pane: the newest page's request shape and the drawn height. */
+  const summarizeFill = (ledger: ShortWindowLedger) => {
+    const fillRequests = ledger.requests.filter((request) => request.before === '0');
+    const last = ledger.samples[ledger.samples.length - 1];
+    return {
+      requests: ledger.requests,
+      fillRequests,
+      overflow: last ? last.scrollHeight > last.clientHeight : false,
+      last,
+    };
+  };
+
+  /**
+   * Asserts the selected input held its viewport-relative position once the jump
+   * placed it: every sample after the placement settles must stay within 2px.
+   */
+  const assertAnchorHeld = (ledger: ShortWindowLedger) => {
+    const afterJump = ledger.samples.filter((sample) => sample.offset !== null && sample.requests >= 1);
+    let settledFrom = 0;
+    for (let index = 2; index < afterJump.length; index += 1) {
+      const a = afterJump[index - 2].offset!;
+      const b = afterJump[index - 1].offset!;
+      const c = afterJump[index].offset!;
+      if (Math.abs(b - a) <= 2 && Math.abs(c - b) <= 2) {
+        settledFrom = index - 2;
+        break;
+      }
+    }
+    const settled = afterJump.slice(settledFrom);
+    if (settled.length === 0) throw new Error('the jump never placed its target, so no offset was read');
+    const offsets = settled.map((sample) => sample.offset!);
+    const drift = Math.max(...offsets) - Math.min(...offsets);
+    expect(
+      drift,
+      `the selected input must keep its viewport-relative position during the fill (offsets ${JSON.stringify(offsets)})`,
+    ).toBeLessThanOrEqual(2);
+    return { drift, samples: settled.length };
+  };
+
+  /** Every work-segment sample stays collapsed, with no member row in the DOM. */
+  const assertRunsCollapsed = (ledger: ShortWindowLedger) => {
+    const offenders = ledger.samples.flatMap((sample) =>
+      sample.segments.filter((segment) => segment.count >= 20 && (segment.expanded || segment.members > 0)));
+    expect(offenders, 'a work segment may never expand to fill the short window').toEqual([]);
+  };
+
+  test('short window: earliest, middle and latest jumps extend without a scrollbar and keep the segment collapsed', async () => {
+    test.setTimeout(120_000);
+    const cases = [
+      { label: 'Turn 1.', expectFill: true },
+      { label: 'Turn 2.', expectFill: true },
+      // The newest turn: its around-window already ends on the real tail, so no newer page exists.
+      { label: 'Turn 18.', expectFill: false },
+    ];
+
+    for (const testCase of cases) {
+      await openShortWindowSession(page);
+
+      const anchorId = await readOutlineAnchor(page, testCase.label);
+      await installShortWindowLedger(page, anchorId);
+      await clickOutlineEntry(page, testCase.label);
+      const ledger = await waitForShortWindowQuiet(page);
+      await stopShortWindowLedger(page);
+      await waitForSettledPane(page);
+
+      const { fillRequests, overflow, last } = summarizeFill(ledger);
+      const jumpRequest = ledger.requests[0];
+      expect(jumpRequest, 'the jump must issue one around-window read').toMatchObject({
+        around: anchorId,
+        before: '40',
+        after: '40',
+      });
+      expect(last?.offset, `the jump must place ${testCase.label} in the pane`).not.toBeNull();
+
+      if (testCase.expectFill) {
+        expect(
+          fillRequests.length,
+          `${testCase.label} has a short window with newer rows, so it must read at least one newer page`,
+        ).toBeGreaterThanOrEqual(1);
+        expect(
+          fillRequests.length,
+          'the newer-content fill must stay bounded',
+        ).toBeLessThanOrEqual(SHORT_WINDOW_FILL_CAP);
+        expect(fillRequests.every((request) => Number(request.after) > 0), 'each fill page is one bounded newer read').toBe(true);
+        expect(overflow, `${testCase.label} must fill the pane`).toBe(true);
+      } else {
+        expect(fillRequests, 'a window that already ends on the tail must not read a newer page').toEqual([]);
+      }
+
+      assertRunsCollapsed(ledger);
+      const { drift } = assertAnchorHeld(ledger);
+      console.log(`short window jump ${JSON.stringify({
+        label: testCase.label,
+        anchorId,
+        requests: ledger.requests,
+        fillPages: fillRequests.length,
+        overflow,
+        drift,
+        segments: last?.segments,
+        scrollHeight: last?.scrollHeight,
+        clientHeight: last?.clientHeight,
+      })}`);
+    }
+  });
+
+  test('short window control: a short held window reads a newer page, a viewport-filling one does not', async () => {
+    test.setTimeout(120_000);
+
+    // Positive: the target after the big run has a window shorter than the pane.
+    await openShortWindowSession(page);
+    let anchorId = await readOutlineAnchor(page, 'Turn 2.');
+    await installShortWindowLedger(page, anchorId);
+    await clickOutlineEntry(page, 'Turn 2.');
+    let ledger = await waitForShortWindowQuiet(page);
+    await stopShortWindowLedger(page);
+    const positive = summarizeFill(ledger);
+    expect(positive.fillRequests.length).toBeGreaterThanOrEqual(1);
+    expect(positive.overflow, 'the positive control must grow the pane past its viewport').toBe(true);
+
+    // Negative: a target in the plain-text tail already overflows the pane, so the
+    // gesture path (not the fill) owns it and no newer page is read.
+    await openShortWindowSession(page);
+    anchorId = await readOutlineAnchor(page, 'Turn 10.');
+    await installShortWindowLedger(page, anchorId);
+    await clickOutlineEntry(page, 'Turn 10.');
+    ledger = await waitForShortWindowQuiet(page);
+    await stopShortWindowLedger(page);
+    await waitForSettledPane(page);
+    const negative = summarizeFill(ledger);
+    expect(negative.fillRequests, 'a viewport-filling held window must not read a newer page').toEqual([]);
+    expect(negative.overflow, 'the negative control already overflows the pane').toBe(true);
+
+    console.log(`short window control ${JSON.stringify({
+      positiveFill: positive.fillRequests.length,
+      positiveOverflow: positive.overflow,
+      negativeFill: negative.fillRequests.length,
+      negativeOverflow: negative.overflow,
+    })}`);
+  });
+
+  test('short window: Scroll to bottom reaches the real conversation latest anchor', async () => {
+    test.setTimeout(120_000);
+    await openShortWindowSession(page);
+
+    // Jump into the short window first: the reader is detached, on a window that
+    // does not hold the tail.
+    await readOutlineAnchor(page, 'Turn 2.');
+    await clickOutlineEntry(page, 'Turn 2.');
+    await page.waitForTimeout(1_500);
+    await waitForSettledPane(page);
+
+    const scrollButton = page.locator(SCROLL_BUTTON).first();
+    await expect(scrollButton, 'a detached reader must be offered Scroll to bottom').toBeVisible({ timeout: 10_000 });
+    await scrollButton.click();
+    const settled = await waitForSettledPane(page);
+
+    // The real tail is the fixture's last row, not the held window's bottom.
+    const lastRow = page.locator(`${PANE} .chat-message`).last();
+    await expect(lastRow).toContainText('Turn 18 reply.', { timeout: 10_000 });
+    const lastRowBox = await lastRow.boundingBox();
+    const paneBox = await page.locator(PANE).boundingBox();
+    expect(lastRowBox && paneBox, 'the tail row and the pane must both have a box').toBeTruthy();
+    // The tail row is fully inside the pane's viewport (the content column keeps a
+    // little bottom padding, so its bottom need not equal the pane's exactly).
+    expect(
+      lastRowBox!.y,
+      'the real tail row must be scrolled into view, not left below the pane',
+    ).toBeGreaterThanOrEqual(paneBox!.y - 1);
+    expect(
+      lastRowBox!.y + lastRowBox!.height,
+      'the real tail row must not hang below the pane',
+    ).toBeLessThanOrEqual(paneBox!.y + paneBox!.height + 1);
+    expect(settled.gap, 'the pane must be at its bottom').toBeLessThanOrEqual(AT_BOTTOM_PX);
+    // The button is gone once the reader is following the tail again.
+    await expect(scrollButton).toHaveCount(0);
+    console.log(`short window scroll-to-bottom ${JSON.stringify({ gap: Math.round(settled.gap) })}`);
+  });
+
+  test('short window: opening and closing the outline overlay reads no transcript history', async () => {
+    test.setTimeout(90_000);
+    await openShortWindowSession(page);
+
+    const requests: string[] = [];
+    const requestListener = (request: import('@playwright/test').Request) => {
+      if (/\/api\/providers\/sessions\/[^/]+\/messages/.test(request.url())) {
+        requests.push(request.url());
+      }
+    };
+    page.on('request', requestListener);
+
+    const readPane = () => page.evaluate(() => {
+      const pane = document.querySelector('.chat-messages-pane') as HTMLElement;
+      const content = pane.querySelector('[data-transcript-content]') as HTMLElement | null;
+      return {
+        rowCount: pane.querySelectorAll('[data-message-timestamp]').length,
+        contentHeight: content?.scrollHeight ?? 0,
+        scrollTop: pane.scrollTop,
+        scrollHeight: pane.scrollHeight,
+      };
+    });
+
+    try {
+      const before = await readPane();
+      const handle = page.locator('[data-input-outline-handle]');
+      await expect(handle).toBeVisible({ timeout: 30_000 });
+      await handle.click();
+      await expect(page.locator('[data-input-outline-entry]').first()).toBeVisible({ timeout: 30_000 });
+      // Close by clicking the open backdrop — the ordinary way out of a drawer. (The
+      // handle sits under the backdrop while open, so it is not clickable then.)
+      await page.locator('[data-input-outline-backdrop]').click();
+      await expect(page.locator('[data-input-outline-panel]')).toHaveAttribute('aria-hidden', 'true', { timeout: 10_000 });
+      await page.waitForTimeout(500);
+      const after = await readPane();
+
+      expect(requests, 'opening/closing the outline overlay must not read transcript history').toEqual([]);
+      expect(after.rowCount, 'the overlay must not change the drawn rows').toBe(before.rowCount);
+      expect(Math.abs(after.contentHeight - before.contentHeight), 'the overlay must not change the content height').toBeLessThanOrEqual(1);
+      expect(Math.abs(after.scrollTop - before.scrollTop), 'the overlay must not move the reading position').toBeLessThanOrEqual(1);
+      console.log(`short window overlay ${JSON.stringify({ before, after })}`);
+    } finally {
+      page.off('request', requestListener);
+    }
+  });
 });

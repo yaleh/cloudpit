@@ -11,8 +11,7 @@
  *   jumpToMessage -> store window, totals, drawnMessageCount (+ viewport claim)
  *   jumpToLoadedMessage -> viewport claim (no store read)
  *   search-target effect -> jumpToMessage for the resolved hit
- */
-import { anchorIdOf, resolveSearchTargetAnchorId } from '@/modules/chat-session/scroll/transcriptSearchAnchor';
+ */import { anchorIdOf, resolveSearchTargetAnchorId } from '@/modules/chat-session/scroll/transcriptSearchAnchor';
 import { collapseMonitorEventRows, normalizedToChatMessages } from '@/modules/chat-session/hooks/useChatMessages';
 import type { SearchTarget } from '@/modules/chat-transcript';
 import type { SessionStore } from '@/modules/chat-session/hooks/useSessionStore';
@@ -43,6 +42,12 @@ export type ChatSessionJumpArgs = {
   beginJump: () => void;
   cancelJump: () => void;
   placeJump: (anchorId: string, isStillCurrent: () => boolean) => void;
+  /**
+   * Reads newer pages until a short detached jump window fills the pane or reaches
+   * the real tail. The scroll controller owns the read (and its in-flight guard);
+   * a jump only names the session and how to tell it is still current.
+   */
+  fillShortWindow: (sessionId: string, isStillCurrent: () => boolean) => void;
 };
 
 export type ChatSessionJump = {
@@ -65,6 +70,7 @@ export function createChatSessionJump(args: ChatSessionJumpArgs): ChatSessionJum
     beginJump,
     cancelJump,
     placeJump,
+    fillShortWindow,
   } = args;
 
   /**
@@ -136,6 +142,13 @@ export function createChatSessionJump(args: ChatSessionJumpArgs): ChatSessionJum
       // intent it settles and the correction window that keeps the row centred
       // while the placeholders around it swap for real content.
       placeJump(anchorId, stillHere);
+      // The around-window is bounded, and its work rows collapse into a single
+      // segment: the drawn rows can be shorter than the pane. With no overflow
+      // there is no scroll report, so the gesture-driven newer read never runs
+      // and the rows after the window stay unreachable. Extend the short window
+      // toward its tail (bounded) until the pane is filled or the real tail is
+      // attached, without touching the target's viewport position.
+      fillShortWindow(sessionId, stillHere);
       // Found in the window and the placement is queued: the caller can report
       // the location as performed even though the scroll lands a frame later.
       return true;
@@ -144,7 +157,7 @@ export function createChatSessionJump(args: ChatSessionJumpArgs): ChatSessionJum
       cancelJump();
       return false;
     }
-  }, [cancelJump, placeJump, sessionStore]);
+  }, [cancelJump, fillShortWindow, placeJump, sessionStore]);
 
   /**
    * Places a row the store already holds without reading the server.

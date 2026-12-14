@@ -67,6 +67,13 @@ function readStepRows(dbPath: string, fromStep: number): Array<{ idx: number; pa
   } finally { db.close(); }
 }
 
+function readGenerationRows(dbPath: string): Array<{ idx: number; data: Buffer }> {
+  const db = new Database(dbPath, { readonly: true, fileMustExist: true });
+  try {
+    return db.prepare('select idx, data from gen_metadata order by idx').all() as Array<{ idx: number; data: Buffer }>;
+  } finally { db.close(); }
+}
+
 function assertTransactionSurfaces(fixture: HistoryEditFixture): void {
   const { conversationId, anchorStepIndex, oldText, replacementText } = fixture;
   const full = readFileBytes(fixture.paths.full);
@@ -93,6 +100,12 @@ function assertTransactionSurfaces(fixture: HistoryEditFixture): void {
     assert.equal((db.prepare('pragma integrity_check').get() as { integrity_check: string }).integrity_check, 'ok');
     assert.deepEqual(db.prepare('select idx from steps order by idx').all().map((row) => (row as { idx: number }).idx), [0, 1, 2, 3, 4, anchorStepIndex]);
   } finally { db.close(); }
+
+  // Checkpoint pruning: the target/suffix generation records are gone, the
+  // pre-anchor records survive, and no generation row retains the old prompt.
+  const generations = readGenerationRows(fixture.paths.convDb);
+  assert.deepEqual(generations.map((row) => row.idx), [0, 1], 'pre-anchor generation records survive; target/suffix records are pruned');
+  for (const row of generations) assert.ok(!row.data.includes(Buffer.from(oldText)), `generation row ${row.idx} must not retain the old prompt`);
 
   const summary = readAgyConversationSummary(fixture.paths.summariesDb, conversationId);
   assert.ok(summary);
@@ -137,10 +150,30 @@ test('(AC2/AC3) an ordinary checkpointed fixture truncates every storage surface
   assert.equal(readFileBytes(fixture.paths.full).subarray(0, prefix.length).equals(prefix), true, 'retained-prefix bytes must be unchanged');
   assert.equal(await readFile(projectFile, 'utf8'), 'workspace stays untouched');
 });
+
+test('(AC2) a checkpoint that retains the target prompt is pruned by the shipped path, not fixture surgery', async (t) => {
+  const { fixture, service } = await withFixture(t, {});
+  const before = readGenerationRows(fixture.paths.convDb);
+  assert.ok(
+    before.some((row) => row.data.includes(Buffer.from(fixture.oldText))),
+    'the pre-edit checkpoint must retain the target prompt (the measured post-turn shape)',
+  );
+  const result = service.applyEdit({
+    conversationId: fixture.conversationId,
+    anchorStepIndex: fixture.anchorStepIndex,
+    replacementText: fixture.replacementText,
+    expectedAnchorText: fixture.oldText,
+  });
+  assert.equal(result.status, 'applied');
+  const after = readGenerationRows(fixture.paths.convDb);
+  assert.equal(after.some((row) => row.data.includes(Buffer.from(fixture.oldText))), false, 'the shipped path removed the retained checkpoint');
+  assert.ok(after.length > 0, 'proven pre-anchor generation records remain');
+});
+
 test('(AC5) subagent fixtures keep pre-target references and remove only the truncated tail', async (t) => {
   const { fixture, service } = await withFixture(t, { subagent: true });
   const before = new Database(fixture.paths.convDb, { readonly: true, fileMustExist: true });
-  const genBefore = before.prepare('select idx, data from gen_metadata order by idx').all();
+  const genBefore = before.prepare('select idx, data from gen_metadata order by idx').all() as Array<{ idx: number; data: Buffer }>;
   before.close();
   service.applyEdit({ conversationId: fixture.conversationId, anchorStepIndex: fixture.anchorStepIndex, replacementText: fixture.replacementText });
   assertTransactionSurfaces(fixture);
@@ -150,7 +183,12 @@ test('(AC5) subagent fixtures keep pre-target references and remove only the tru
     assert.deepEqual(refs.map((row) => row.idx), [2], 'the pre-target reference must survive; the tail reference must be removed');
     assert.equal(refs[0].data.toString(), 'reference-before-target');
     assert.equal((after.prepare('select max(idx) m from parent_references').get() as { m: number }).m, 2);
-    assert.deepEqual(after.prepare('select idx, data from gen_metadata order by idx').all(), genBefore, 'protobuf generation metadata must not be guessed at');
+    // The pre-anchor generation records are byte-identical; only the
+    // target/suffix records (the anchor's generation and the context
+    // checkpoint) are pruned. No opaque record is rewritten in place.
+    const genAfter = after.prepare('select idx, data from gen_metadata order by idx').all() as Array<{ idx: number; data: Buffer }>;
+    assert.deepEqual(genAfter.map((row) => row.idx), [0, 1]);
+    assert.deepEqual(genAfter, genBefore.filter((row) => row.idx < 2), 'pre-anchor generation records are unchanged');
     const retained = after.prepare('select step_payload from steps where idx in (0, 3) order by idx').all() as Array<{ step_payload: Buffer }>;
     assert.ok(retained[0].step_payload.includes(Buffer.from('OLD-MARKER-ALPHA')));
     assert.ok(retained[1].step_payload.includes(Buffer.from('KEEP-MARKER-BETA')));
@@ -220,6 +258,19 @@ test('(AC6) a prompt retained in protobuf metadata or a checkpoint step parks wi
     (error: { code?: string }) => error.code === 'AGY_HISTORY_EDIT_CHECKPOINT_RETAINED',
   );
   assert.deepEqual(hashStorage(checkpoint.fixture.roots), checkpointBefore);
+});
+
+test('(AC4) an unresolved generation reference refuses before any byte changes', async (t) => {
+  const { fixture, service } = await withFixture(t, {});
+  const db = new Database(fixture.paths.convDb);
+  db.prepare('update gen_metadata set data = ? where idx = 3').run(Buffer.from('resp_zzzzzzzzzzzzzzzzzzzz'));
+  db.close();
+  const before = hashStorage(fixture.roots);
+  assert.throws(
+    () => service.applyEdit({ conversationId: fixture.conversationId, anchorStepIndex: fixture.anchorStepIndex, replacementText: fixture.replacementText }),
+    (error: { code?: string }) => error.code === 'AGY_HISTORY_EDIT_CHECKPOINT_UNSUPPORTED',
+  );
+  assert.deepEqual(hashStorage(fixture.roots), before, 'an unresolved reference must leave every byte untouched');
 });
 
 test('(AC1) the transcript reader and summaries reader stay read-only; the writer is the sole read-write opener', async (t) => {
