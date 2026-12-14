@@ -34,6 +34,8 @@ test('provider model repository stores custom rows only and maintains session re
       'model_name',
       'sort_order',
       'config_json',
+      'effort_values',
+      'effort_default',
       'created_at',
       'updated_at',
     ]);

@@ -66,6 +66,8 @@ const EXPECTED_CAPABILITIES = {
   supportsPermissionRequests: true,
   supportsTokenUsage: false,
   supportsEffort: true,
+  // The `reasoning_effort` select's measured values (proposal §3.1).
+  effortLevels: ['off', 'low', 'high', 'max'],
   supportsMessageEditing: false,
   supportsSessionForking: false,
   supportsCustomModels: false,
