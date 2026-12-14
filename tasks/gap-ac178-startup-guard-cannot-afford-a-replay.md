@@ -3,7 +3,7 @@ id: gap-ac178-startup-guard-cannot-afford-a-replay
 title: AC-178 判据红是启动守卫预算算不过来：e2e/resident-ui-layout.spec.ts 首跳 8s + 首落点 8s > 14s
   deadline ⇒ attempt 2（page.reload）只剩 631ms 死代码；同一代码树直跑 3/3 绿，按 AC-184/228/266
   先例把重放塞进预算，读数一字不动
-status: ready
+status: done
 labels:
   - gap
   - defect
