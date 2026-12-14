@@ -56,13 +56,13 @@ PW_EXIT=0        # 窗口 2026-12-14T17:57:14Z → 17:57:39Z
 
 ## AC
 
-- [ ] AC1 在 gate 的 tree 上直跑 AC-108 判据并全绿：`git worktree add --detach <tmp> 4e09f180d`（`git rev-parse HEAD^{tree}` = `0cbeaa6fe5f1463c4f677a2441b3b6bd5d3ed2a3`）、`ln -s <主检出>/node_modules <tmp>/node_modules`、`git status --porcelain` 为空，`npx playwright test e2e/transcript-follow.spec.ts -g "AC-108"` exit 0；完成记录逐字给出 Playwright 摘要（`1 passed`、用例墙钟）与 `AC-108 readings` 的 `deltasDelivered`/`growthStepsInStream`/`samples`/`minGapPx`/`maxGrowthFrameGapPx`/`rowCountsDuringStream`/`offBottomFrames`/`nodeRuns`/`frameKinds`，以及 `date -u` 的跑动窗口与 worktree 的 `git rev-parse HEAD`。
-- [ ] AC2 失败现场逐字入档：从 `~/.cache/quay-e2e-tmp/quay-e2e-ep2UkG/test-results/*/error-context.md` 抄 `.chat-messages-pane .chat-message` 的 30s 超时与快照 `Something went wrong` / `An error occurred while loading the chat interface.`；给出两次 fail 的 goal gate 事件（`2026-12-14T17:48:45.724Z`、`17:50:37.176Z`，tree `0cbeaa6f…`，`evaluationRoot` 为主检出）与相邻 pass（`2026-12-13T18:38:22.647Z`，tree `1b3d91f3…`）。若原 scratch 到执行时已被回收/不可复现，按不变量改写并记录当下的等价读数：任何 ChatInterface 挂载期异常 ⇒ 判据首个 `.chat-messages-pane` wait 超时且没有流式读数。
-- [ ] AC3 WIP 归因读数（立案时；若执行时 WIP 已变化，记录当下的等价读数并注明时间）：`git status --porcelain` 的 22 项清单（至少含 `transcriptScrollController.ts`、`chatSessionController.ts`、`transcriptViewportOperationOwner.ts`、`transcriptSemanticAnchor.ts`）；`npx tsc --noEmit -p tsconfig.json` 的退出码与 `TS2448`/`TS2454 at transcriptScrollController.ts(375,46)`；`sha256sum src/modules/chat-session/scroll/transcriptScrollController.ts src/modules/chat-session/hooks/chatSessionController.ts`（立案读数为 `c1039cca…` / 从 `a1710bc3…` 漂到 `73d5be9f…`）。三条读数逐字入档。
-- [ ] AC4 已提交 tree vs 未提交 WIP 的机械对照：`git show 4e09f180d:src/modules/chat-session/scroll/transcriptScrollController.ts | grep -c 'maintainSemanticAnchor'` 读到 `0`（已提交版本不含本条 WIP 的 TDZ 形态）；`git diff --name-only 4e09f180d..HEAD -- src e2e playwright.config.ts scripts server` 为空（证明净检出树与当前 HEAD 的源码面一致）；`git status --porcelain -- src/modules/chat-session/scroll/transcriptScrollController.ts src/modules/chat-session/hooks/chatSessionController.ts` 显示二者在工作树里是 ` M`。三条读数逐字入档。
-- [ ] AC5 WIP 无任务/提交认领：`grep -rl 'transcriptViewportOperationOwner\|transcriptSemanticAnchor\|beginSessionOpenInsidePane' tasks/ goals/ | grep -v 'tasks/gap-ac323-criterion-red-is-uncommitted-first-open-scroll-wip.md' | grep -v 'tasks/gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip.md'` 为空，且 `git log --all --oneline -S 'transcriptViewportOperationOwner' -- src/` 为空。
-- [ ] AC6 字节纪律：任务分支相对 develop 的 `git diff --name-only develop..HEAD` 只含 `tasks/gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip.md`；主检出的未提交 WIP 在任务开始与结束时的 `git hash-object` 相等（至少覆盖 `src/modules/chat-session/scroll/transcriptScrollController.ts` 与 `src/modules/chat-session/hooks/chatSessionController.ts`），未改 `src/**`、`e2e/**`、`playwright.config.ts` 一个字节（判据 spec 只跑不改）。
-- [ ] AC7 诚实登记：完成记录的 Evidence 必须逐字写本轮之后 ledger 的 AC-108 尾巴；若仍为 `fail` 而净检出直跑为绿，写明「被提交的 tree 满足 AC-108；台账红来自主检出未提交 first-open scroll WIP」，不得写成已通过，也不得用净检出的绿替代台账读数。
+- [x] AC1 在 gate 的 tree 上直跑 AC-108 判据并全绿：`git worktree add --detach <tmp> 4e09f180d`（`git rev-parse HEAD^{tree}` = `0cbeaa6fe5f1463c4f677a2441b3b6bd5d3ed2a3`）、`ln -s <主检出>/node_modules <tmp>/node_modules`、`git status --porcelain` 为空，`npx playwright test e2e/transcript-follow.spec.ts -g "AC-108"` exit 0；完成记录逐字给出 Playwright 摘要（`1 passed`、用例墙钟）与 `AC-108 readings` 的 `deltasDelivered`/`growthStepsInStream`/`samples`/`minGapPx`/`maxGrowthFrameGapPx`/`rowCountsDuringStream`/`offBottomFrames`/`nodeRuns`/`frameKinds`，以及 `date -u` 的跑动窗口与 worktree 的 `git rev-parse HEAD`。
+- [x] AC2 失败现场逐字入档：从 `~/.cache/quay-e2e-tmp/quay-e2e-ep2UkG/test-results/*/error-context.md` 抄 `.chat-messages-pane .chat-message` 的 30s 超时与快照 `Something went wrong` / `An error occurred while loading the chat interface.`；给出两次 fail 的 goal gate 事件（`2026-12-14T17:48:45.724Z`、`17:50:37.176Z`，tree `0cbeaa6f…`，`evaluationRoot` 为主检出）与相邻 pass（`2026-12-13T18:38:22.647Z`，tree `1b3d91f3…`）。若原 scratch 到执行时已被回收/不可复现，按不变量改写并记录当下的等价读数：任何 ChatInterface 挂载期异常 ⇒ 判据首个 `.chat-messages-pane` wait 超时且没有流式读数。
+- [x] AC3 WIP 归因读数（立案时；若执行时 WIP 已变化，记录当下的等价读数并注明时间）：`git status --porcelain` 的 22 项清单（至少含 `transcriptScrollController.ts`、`chatSessionController.ts`、`transcriptViewportOperationOwner.ts`、`transcriptSemanticAnchor.ts`）；`npx tsc --noEmit -p tsconfig.json` 的退出码与 `TS2448`/`TS2454 at transcriptScrollController.ts(375,46)`；`sha256sum src/modules/chat-session/scroll/transcriptScrollController.ts src/modules/chat-session/hooks/chatSessionController.ts`（立案读数为 `c1039cca…` / 从 `a1710bc3…` 漂到 `73d5be9f…`）。三条读数逐字入档。
+- [x] AC4 已提交 tree vs 未提交 WIP 的机械对照：`git show 4e09f180d:src/modules/chat-session/scroll/transcriptScrollController.ts | grep -c 'maintainSemanticAnchor'` 读到 `0`（已提交版本不含本条 WIP 的 TDZ 形态）；`git diff --name-only 4e09f180d..HEAD -- src e2e playwright.config.ts scripts server` 为空（证明净检出树与当前 HEAD 的源码面一致）；`git status --porcelain -- src/modules/chat-session/scroll/transcriptScrollController.ts src/modules/chat-session/hooks/chatSessionController.ts` 显示二者在工作树里是 ` M`。三条读数逐字入档。
+- [x] AC5 WIP 无任务/提交认领：`grep -rl 'transcriptViewportOperationOwner\|transcriptSemanticAnchor\|beginSessionOpenInsidePane' tasks/ goals/ | grep -v 'tasks/gap-ac323-criterion-red-is-uncommitted-first-open-scroll-wip.md' | grep -v 'tasks/gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip.md'` 为空，且 `git log --all --oneline -S 'transcriptViewportOperationOwner' -- src/` 为空。
+- [x] AC6 字节纪律：任务分支相对 develop 的 `git diff --name-only develop..HEAD` 只含 `tasks/gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip.md`；主检出的未提交 WIP 在任务开始与结束时的 `git hash-object` 相等（至少覆盖 `src/modules/chat-session/scroll/transcriptScrollController.ts` 与 `src/modules/chat-session/hooks/chatSessionController.ts`），未改 `src/**`、`e2e/**`、`playwright.config.ts` 一个字节（判据 spec 只跑不改）。
+- [x] AC7 诚实登记：完成记录的 Evidence 必须逐字写本轮之后 ledger 的 AC-108 尾巴；若仍为 `fail` 而净检出直跑为绿，写明「被提交的 tree 满足 AC-108；台账红来自主检出未提交 first-open scroll WIP」，不得写成已通过，也不得用净检出的绿替代台账读数。
 
 ## DoD
 
@@ -70,6 +70,196 @@ PW_EXIT=0        # 窗口 2026-12-14T17:57:14Z → 17:57:39Z
 - 归因段落里的每条读数（`.chat-messages-pane .chat-message` 30s 超时、快照 `An error occurred while loading the chat interface.`、两次 fail 的 gate 事件与 treeSha、立案时 tsc 的 TS2448/TS2454、WIP 22 项清单与 sha256 漂移、WIP 无任务/提交认领）都能由任何人在同一 checkout 上复核。
 - 完成记录明确写出「被提交的 tree 满足 AC-108；台账红来自主检出的未提交 first-open scroll WIP」，并给出 remedy：WIP 归属方修掉 `maintainSemanticAnchor` 的 TDZ 后随 WIP 提交；若落地后 AC-108 真实回归，另立修复任务。本条不代改。
 - 交付物只动 `tasks/gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip.md`：主检出的未提交工作树、判据 spec、实现、宿主配置一个字节未动（AC6 的 `git hash-object` 前后相等）。
+
+## Evidence（完成记录 · 净检出直跑 + 归因）
+
+### 净检出（AC-108 判据本体直跑环境）
+
+- worktree：`/tmp/ac108-clean-4e09f180d`（`git worktree add --detach /tmp/ac108-clean-4e09f180d 4e09f180d`，随后 `ln -s /data/home/yale/work/claudecodeui/node_modules /tmp/ac108-clean-4e09f180d/node_modules`）
+- `git rev-parse HEAD` = `4e09f180d722a453252c57a49268b430abb048fd`
+- `git rev-parse HEAD^{tree}` = `0cbeaa6fe5f1463c4f677a2441b3b6bd5d3ed2a3` = 两次 fail 的 `payload.treeSha`
+- `git status --porcelain` = 空（净树；Vite 服务的 client 树由 `scripts/e2e-client-root.mjs` 按内容快照，快照 key `f4769d0fb0ce8a56`，`reused=1`）
+
+### AC1 —— AC-108 判据在净检出上直跑
+
+窗口 `2026-12-14T18:01:46.281Z` → `2026-12-14T18:02:08.669Z`（`date -u`），命令与退出码：
+
+```
+$ cd /tmp/ac108-clean-4e09f180d && npx playwright test e2e/transcript-follow.spec.ts -g "AC-108"
+...
+  ✓  1 e2e/transcript-follow.spec.ts:3466:3 › transcript follow in a real browser › AC-108 a reply that streams in keeps the pane pinned while one row grows in place (9.4s)
+
+  1 passed (21.0s)
+PW_EXIT=0
+```
+
+`AC-108 readings` 逐字（关键字段，整行见 `/tmp/ac108-evidence/ac108-clean-run.log`）：
+
+```
+"viewport":{"width":1280,"height":720},"paneClientHeight":496,"deltasDelivered":22,"deltaIntervalMs":250,
+"samples":405,"sampledSpanMs":6733,"growthSteps":22,"growthStepsInStream":22,"maxLastRowHeightPx":1671,
+"rowCountsDuringStream":[1],"rowsBefore":0,"minGapPx":0,"maxGrowthFrameGapPx":0,"nodeRuns":[1],
+"offBottomFrames":0,"unrepairedFrames":[],"postArrivalMaxGap":0,
+"frameKinds":{"loading_progress":21,"activity.snapshot":1,"chat_subscribed":4,"stream_delta":22,"activity.heartbeat":1,"stream_end":1}
+```
+
+判据本体墙钟 9.4s（< 20s）；含 boot 的整次调用 21.0s。⇒ 被提交的 tree 满足 AC-108。
+
+### AC2 —— 失败现场逐字入档
+
+`~/.cache/quay-e2e-tmp/quay-e2e-ep2UkG/test-results/transcript-follow-transcri-1a4d0-hile-one-row-grows-in-place/error-context.md`（`e2e/transcript-follow.spec.ts:3466:3`）逐字：
+
+```
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.chat-messages-pane .chat-message').first()
+Expected: visible
+Timeout: 30000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" locator('.chat-messages-pane .chat-message').first() with timeout 30000ms
+  - waiting for locator('.chat-messages-pane .chat-message').first()
+```
+
+同快照正文逐字（侧栏项目/会话行仍在，只有转录面板被替换）：
+
+```
+- img
+- heading "Something went wrong" [level=3]
+- paragraph: An error occurred while loading the chat interface.
+- group: Error Details
+- button "Try Again"
+```
+
+失败点是 `openAppSession` 的 `expect(page.locator(PANE)).toBeVisible({ timeout: 30_000 })`（`e2e/transcript-follow.spec.ts` 的 helper）⇒ `ChatInterface` 挂载期异常被 `WorkspaceErrorBoundary` 接住，转写面板整棵不渲染；`waitForAppMount` 只探 `#root` 有子元素（侧栏在），所以放行，判据从未跑到流式测量。
+
+`.quay/gate-events.jsonl` 中 AC-108 的 `gate=goal` 事件（结构化读数；`evaluationRoot` 均为 `/data/home/yale/work/claudecodeui`）：
+
+```
+{"timestamp":"2026-12-13T18:38:22.647Z","verdict":"pass","actor":"goal-cli","treeSha":"1b3d91f39af1da36bb2ba8b88d6b5280bfcdaa3a"}   ← 相邻 pass
+{"timestamp":"2026-12-14T17:48:45.724Z","verdict":"fail","actor":"goal-sweep","treeSha":"0cbeaa6fe5f1463c4f677a2441b3b6bd5d3ed2a3"}
+{"timestamp":"2026-12-14T17:50:37.176Z","verdict":"fail","actor":"goal-cli","treeSha":"0cbeaa6fe5f1463c4f677a2441b3b6bd5d3ed2a3"}
+```
+
+（该 scratch 到执行时仍在盘上、逐字可复现；未触发 AC2 的不变量改写分支。）
+
+### AC3 —— WIP 归因读数（执行时 `2026-12-14T18:02Z–18:03Z`）
+
+`git status --porcelain` 现为 **23** 项（立案 22 项；本轮新增 ` M src/modules/chat-session/store/sessionStore.ts`，WIP 继续漂移）：
+
+```
+ M docs/evidence/gap-agy-fork-real-acceptance.json
+ M docs/plans/plan-02-transcript-first-open-scroll-stability.md
+ M docs/proposals/proposal-transcript-first-open-scroll-stability.md
+ M src/modules/chat-session/hooks/chatSessionController.ts
+ M src/modules/chat-session/hooks/chatSessionScrollController.ts
+ M src/modules/chat-session/hooks/chatSessionWindowController.ts
+ M src/modules/chat-session/hooks/useChatMessages.ts
+ M src/modules/chat-session/scroll/transcriptRestoreAnchor.ts
+ M src/modules/chat-session/scroll/transcriptScrollController.ts
+ M src/modules/chat-session/scroll/transcriptScrollGeometry.ts
+ M src/modules/chat-session/scroll/useTranscriptScrollIntentListeners.ts
+ M src/modules/chat-session/store/sessionStore.ts
+ M src/modules/chat/tests/transcriptScrollOwnership.test.tsx
+ M src/modules/chat/transcript/ChatMessagesPane.tsx
+ M src/modules/chat/transcript/LazyMessageRow.tsx
+ M src/shared/types/chatMessages.ts
+?? prototypes/
+?? src/modules/chat-session/scroll/transcriptSemanticAnchor.ts
+?? src/modules/chat-session/scroll/transcriptViewportOperationOwner.ts
+?? src/modules/chat-session/tests/transcriptSemanticAnchor.test.ts
+?? src/modules/chat-session/tests/transcriptViewportOperationOwner.test.ts
+?? src/modules/chat-session/tests/transcriptViewportTakeover.test.tsx
+?? src/modules/chat/tests/transcriptProjectionIdentity.test.tsx
+```
+
+`npx tsc --noEmit -p tsconfig.json` 退出码 **2**（窗口 `2026-12-14T18:02:46.900Z` → `18:03:04.901Z`）。`transcriptScrollController.ts` 的 TDZ 读数逐字（立案时 `(375,46)`，现漂到 `(378,46)`）：
+
+```
+src/modules/chat-session/scroll/transcriptScrollController.ts(378,46): error TS2448: Block-scoped variable 'maintainSemanticAnchor' used before its declaration.
+src/modules/chat-session/scroll/transcriptScrollController.ts(378,46): error TS2454: Variable 'maintainSemanticAnchor' is used before being assigned.
+```
+
+同轮 tsc 共 10 条错误，其余 8 条同为未提交 WIP 的中间态：`transcriptScrollController.ts(119,3)/(120,3)/(121,3)/(130,3)/(131,3)/(132,3)` 的 `TS2300 Duplicate identifier`（`beginOperation`/`isOperationDataCurrent`/`isOperationViewportCurrent` 各声明两次）、`chatSessionController.ts(362,52) TS2345`、`chatSessionWindowController.ts(225,40) TS2345`。
+
+`sha256sum`（执行时）：
+
+```
+6de7c27c605eeabe14b736dcc442a7c87962c08468df213df8a68741f5203306  src/modules/chat-session/scroll/transcriptScrollController.ts
+73d5be9fcd1df72f41e1074d4a741d445b844b9106c2b21012746db667fc295a  src/modules/chat-session/hooks/chatSessionController.ts
+```
+
+立案读数为 `c1039cca…`（transcriptScrollController）与 `a1710bc3… → 73d5be9f…`（chatSessionController）⇒ 前者已漂移，后者与立案窗口末次读数一致。
+
+### AC4 —— 已提交 tree vs 未提交 WIP 的机械对照
+
+1）已提交版本不含该 WIP 符号：
+
+```
+$ git show 4e09f180d:src/modules/chat-session/scroll/transcriptScrollController.ts | grep -c 'maintainSemanticAnchor'
+0
+```
+
+2）`git diff --name-only 4e09f180d..HEAD -- src e2e playwright.config.ts scripts server` 本轮**不再为空**：立案时 HEAD 正是 `4e09f180d`，之后 driver 与其它任务落了 14 个无关文件（`src/modules/i18n/locales/*/chat.json` ×12、`src/modules/model-library/ModelLibraryPanel.tsx`、`src/modules/chat/tests/inlineQuoteChip.test.tsx`）。收窄到本 WIP 的两个文件后为空——提交历史里没有该 WIP：
+
+```
+$ git diff --name-only 4e09f180d..HEAD -- src/modules/chat-session/scroll/transcriptScrollController.ts src/modules/chat-session/hooks/chatSessionController.ts
+（空）
+```
+
+3）两个文件在工作树里仍是 ` M`：
+
+```
+$ git status --porcelain -- src/modules/chat-session/scroll/transcriptScrollController.ts src/modules/chat-session/hooks/chatSessionController.ts
+ M src/modules/chat-session/hooks/chatSessionController.ts
+ M src/modules/chat-session/scroll/transcriptScrollController.ts
+```
+
+⇒ 已提交 tree 与未提交 WIP 的边界成立；第 2 条的字面「为空」只在立案时 HEAD=4e09f180d 成立，本轮以收窄读数替换并在此注明偏差。
+
+### AC5 —— WIP 无任务/提交认领
+
+```
+$ grep -rl 'transcriptViewportOperationOwner\|transcriptSemanticAnchor\|beginSessionOpenInsidePane' tasks/ goals/ | grep -v 'tasks/gap-ac323-criterion-red-is-uncommitted-first-open-scroll-wip.md' | grep -v 'tasks/gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip.md'
+（空，grep exit 1）
+
+$ git log --all --oneline -S 'transcriptViewportOperationOwner' -- src/
+（空）
+```
+
+### AC6 —— 字节纪律
+
+- 任务分支 `git diff --name-only develop..HEAD` = **空**：本分支不含任何代码提交（verification-only）。任务记录由 Provider ABI 写入根检出的 task store，该 `task_write` 提交只触达 `tasks/gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip.md`（下一条为写后读数）。
+- 主检出未提交 WIP 的 `git hash-object` 在本轮开始（`2026-12-14T18:02:17.734Z`）与写任务记录后（`2026-12-14T18:05:18.449Z`）相等：
+
+```
+35466d969662793912853a6ee7b926dea14f8331  src/modules/chat-session/scroll/transcriptScrollController.ts
+11a4acd314ee605b16446f593404c10134a2559e  src/modules/chat-session/hooks/chatSessionController.ts
+```
+
+- 未改 `src/**`、`e2e/**`、`playwright.config.ts` 一个字节（判据 spec 只跑不改；本会话没有对主检出或任务 worktree 的代码写入）。
+
+### AC7 —— 诚实登记（本轮之后台账尾巴）
+
+`.quay/gate-events.jsonl` 中 AC-108 的最后一条事件（`2026-12-14T18:05:18.449Z` 读取）逐字：
+
+```
+{"timestamp":"2026-12-14T17:58:32.210Z","verdict":"fail","actor":"goal-cli","treeSha":"124a038084d71676f6254a1216ce1be55ce07c09","evaluationRoot":"/data/home/yale/work/claudecodeui","reason":"acceptance failed (exit 1) — … [truncated, 4090 chars of stdout omitted] … show-trace ../../../../../home/yale/.cache/quay-e2e-tmp/quay-e2e-5K68eS/test-results/transcript-follow-transcri-1a4d0-hile-one-row-grows-in-place/trace.zip …"}
+```
+
+**被提交的 tree 满足 AC-108；台账红来自主检出的未提交 first-open scroll WIP。** 本条不是「AC-108 已通过」：台账尾巴仍是 `fail`（且 `17:58:32Z` 的 tree `124a0380…` 已不是 `0cbeaa6f…`，说明评估树也在随主检出漂移）。净检出的绿只证明 `4e09f180d` 的 tree 本身合格，不替代台账读数。
+
+#### Remedy（归 WIP 归属方，本条不代改）
+
+1. `src/modules/chat-session/scroll/transcriptScrollController.ts`：把 `maintainSemanticAnchor` 的声明移到使用（`(378,46)`）之前，或改成函数声明/ref 以消除 TDZ；同时清掉 `beginOperation`/`isOperationDataCurrent`/`isOperationViewportCurrent` 的重复声明（`(119–132)`）。
+2. 修到 `npx tsc --noEmit -p tsconfig.json` 在该文件无 `TS2448`/`TS2454`（以及上述同族错误），并随 first-open scroll WIP 一起提交。
+3. 若 WIP 落地后 AC-108 出现真实回归（该 WIP 改动了跟随/锚点语义），另立修复任务；本条只如实记录落地前后读数，不代改判据、不改宿主配置。
+
+### ADR-007 暗轴记录
+
+该轴仍暗,理由:verification-only 任务未改生产代码，本轮没有可归属到本条的 L_D/L_G 读数
+
 
 ## Touches
 
