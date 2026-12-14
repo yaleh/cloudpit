@@ -2,7 +2,7 @@
 id: gap-ac453-criterion-stale-marker-probe-server-main
 title: AC-453 判据 AC5 探针过期：bootstrap 拆分把 marker 写入方搬到 server/main.ts，判据仍读
   server/index.ts
-status: todo
+status: ready
 labels:
   - gap
   - defect
