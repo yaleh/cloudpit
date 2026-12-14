@@ -58,6 +58,7 @@ depends_on: []
 
 - tasks/gap-agy-edit-replacement-containment.md
 - server/modules/providers/list/agy/sessions/agy-session-history-edit.formats.ts
+- server/modules/providers/list/agy/sessions/agy-session-history-edit.protobuf.ts
 - server/modules/providers/list/agy/sessions/agy-session-history-edit.service.ts
 - server/modules/providers/list/agy/sessions/agy-session-history-edit.verify.ts
 - server/modules/providers/list/agy/sessions/agy-session-history-edit.search.ts
@@ -73,6 +74,7 @@ depends_on: []
 - provider contract：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-runtime-contract.test.ts` → tests=10 pass=10 fail=0；LOC 棘轮重钉 103,302 → 103,391（RECORDED CHANGE 已注明新增行为）。
 - 真实 journal 离线重放（只读）：`npx tsx --tsconfig server/tsconfig.json docs/evidence/gap-agy-edit-replacement-containment/replay.mjs` → anchor=679、journal `state=rolled-back`、oldText=364 B、replacementText=1066 B、payload=3936 B；rewrite 非 null 且可 reparse，两个 leaf 均等于 replacement；真实 conversation DB / 两个 transcript / journal 的重放前后 sha256 逐项相同（`byteIdentical=true`），`writerEntryPointsCalled=false`；未调用 `applyEdit`/`rewriteConversation`/`restore`。
 - 脱敏：证据与提交只记录路径、计数与 sha256，未写入 JWT、journal 的 oldText/replacementText 原文。
+- architecture ratchet lineBudget：`formats.ts` 257 / `service.ts` 254 / 新 `agy-session-history-edit.protobuf.ts` 64 行均 ≤ 260 新文件上限；grandfathered 总行数未上升。该文件仅剩 develop 既有红（ChatMessagesPane 853→855，本任务未触碰、develop 同样红）。
 - 该轴仍暗,理由:本任务只改 agy 私有存储事务的字节改写不变量,未新增包/模块边界,架构扇出轴无新增读数。
 
 ## Blocker
