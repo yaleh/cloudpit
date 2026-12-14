@@ -91,21 +91,20 @@ export default function LazyMessageRow({
       return;
     }
 
-    // Capture while the content is still in the DOM; a never-mounted row's
-    // element is already the placeholder, which must not become a height.
+    // Capture while the content is still in the DOM. A confirmed layout is
+    // always real; an unconfirmed one is real only when its height differs from
+    // the estimate the wrapper is standing in at — otherwise it is that estimate
+    // being recorded as a measurement, and the taller bogus height would veto
+    // the real, shorter layout on re-entry.
     const element = elementRef.current;
-    const knownHeight = measuredHeightRef.current;
-    const child = element?.firstElementChild as HTMLElement | null;
-    if (element && child) {
+    if (element && element.firstElementChild) {
       const height = element.offsetHeight;
-      // Never let a skipped-intrinsic box replace the last trusted height. The
-      // fallback can sit on a descendant (a work segment's header), so the whole
-      // subtree is consulted, not just the direct child.
-      const skipped = atSkippedIntrinsicFallback(intrinsicFallbacksPx(child), height, knownHeight);
-      if (height > 0 && !skipped && (knownHeight === null || height >= knownHeight - 1)) {
+      const placeholder = placeholderHeightRef.current ?? ESTIMATED_ROW_HEIGHT_PX;
+      const realLayout = layoutConfirmedRef.current || Math.abs(height - placeholder) > 1;
+      if (height > 0 && realLayout) {
         measuredHeightRef.current = height;
         setMeasuredHeight(height);
-        setCapturedHeightIsConfirmed(layoutConfirmedRef.current);
+        setCapturedHeightIsConfirmed(true);
       }
     }
     layoutConfirmedRef.current = false;
@@ -160,10 +159,13 @@ export default function LazyMessageRow({
       const layoutReady = subtreeLayoutIsReady(child);
       const atSkippedFallback = !layoutReady
         && atSkippedIntrinsicFallback(intrinsicFallbacksPx(child), childHeight, known);
-      const ready = layoutReady
-        && childHeight > 0
+      // A visible subtree's height is real even when it is shorter than the
+      // last known one: a collapsed work segment is genuinely one compact
+      // header, and holding its former expanded height leaves a blank block.
+      // The known-height floor only guards a subtree whose visibility is unknown.
+      const ready = childHeight > 0
         && !atSkippedFallback
-        && (known === null || childHeight >= known - 1);
+        && (layoutReady || known === null || childHeight >= known - 1);
       if (ready) {
         confirm(childHeight);
         return;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import i18next from 'i18next';
 import React from 'react';
 import { initReactI18next } from 'react-i18next';
@@ -248,7 +248,7 @@ describe('work segment expansion persistence', () => {
     view.unmount();
   });
 
-  test('expansion survives the row leaving the viewport', () => {
+  test('expansion survives the row leaving the viewport', async () => {
     vi.stubGlobal('IntersectionObserver', StubIntersectionObserver);
 
     const view = renderPane();
@@ -305,11 +305,17 @@ describe('work segment expansion persistence', () => {
       SEGMENT_MEMBER_COUNT,
       'the segment must still be expanded after the round trip, with every member mounted again',
     );
-    assert.equal(
-      (wrapper as HTMLElement).style.height,
-      '',
-      'the row must be mounted again rather than left as a placeholder',
-    );
+    // A re-mounted row holds its last real height until the subtree's own
+    // layout is observed; that hold is what keeps the geometry stable. jsdom has
+    // no layout, so give the mounted subtree the height the browser would report.
+    Object.defineProperty(wrapper.firstElementChild as HTMLElement, 'offsetHeight', { value: 123, configurable: true });
+    await waitFor(() => {
+      assert.equal(
+        (wrapper as HTMLElement).style.height,
+        '',
+        'the row must be mounted again rather than left as a placeholder',
+      );
+    });
     view.unmount();
   });
 

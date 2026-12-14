@@ -447,7 +447,7 @@ stateDiagram-v2
     end note
 ```
 
-Four details make this safe rather than jumpy:
+Six details make this safe rather than jumpy:
 
 - **Mounting and measuring are separate states.** `isMounted` says the children are in the
   DOM; it does not say their real geometry exists. A freshly re-mounted `.chat-message`
@@ -468,6 +468,15 @@ Four details make this safe rather than jumpy:
   subtree's own box is observed: the child's `offsetHeight` is not its declared
   `contain-intrinsic-size` fallback and, when the row has been measured before, is at least
   that trusted height. Only then is the new real height written back to the cache.
+- **A collapsed work segment stands in as one row, not one row per member.** Its
+  `LazyMessageRow` gets `messageCount = 1` while collapsed; the member count is for the
+  scrollbar's drawn share (`data-transcript-row-messages`), not for the placeholder. Using the
+  member count reserved 180px for a 35px header and left the rest blank.
+- **A leave records only a real layout.** The capture on the way out accepts the wrapper's
+  height when the subtree's layout was confirmed, or when an unconfirmed height differs from
+  the estimate the wrapper is standing in at. Recording the estimate itself as a measurement
+  made the taller bogus height veto the real, shorter layout on re-entry, so a collapsed row
+  never shrank back.
 - **Zero-sized rects are ignored.** A hidden Chat tab (`display: none`) makes the observer
   report every row as non-intersecting with a `0×0` rect. The observer callback skips those
   entries entirely, so a row keeps both its mounted state and its recorded height; acting on
