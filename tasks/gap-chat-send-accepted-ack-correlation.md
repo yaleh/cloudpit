@@ -54,6 +54,7 @@ extra:
 
 - server/modules/websocket/services/dispatch/chat-websocket.service.ts
 - server/modules/websocket/services/dispatch/chat-run-dispatch.service.ts
+- server/modules/websocket/services/dispatch/chat-task-settlement.ts (new)
 - server/modules/websocket/services/websocket-protocol-error.ts
 - server/modules/websocket/tests/chat-send-accepted-ack.test.ts (new)
 - server/modules/websocket/tests/chat-control-send.test.ts
