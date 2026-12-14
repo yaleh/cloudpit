@@ -199,9 +199,11 @@ export function getConnection(databasePath?: string): Database.Database {
 
   // Read the journal mode back from the live connection: WAL can silently fall
   // back to the rollback journal (e.g. on a filesystem without shared memory),
-  // and the startup log is the one place that degradation is visible.
+  // and the startup log is the one place that degradation is visible. Write it to
+  // stderr: callers that import this module under a subprocess and parse stdout as
+  // JSON must not receive a diagnostic line mixed into their payload.
   const activeJournalMode = instance.pragma('journal_mode', { simple: true });
-  console.log('Database journal mode:', activeJournalMode);
+  console.error('Database journal mode:', activeJournalMode);
 
   // Tighten the main file and the WAL/SHM sidecars the pragmas above create.
   restrictDatabaseFilePermissions(dbPath);

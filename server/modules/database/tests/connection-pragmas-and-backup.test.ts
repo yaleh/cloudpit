@@ -25,7 +25,7 @@ import { Worker } from 'node:worker_threads';
 import Database from 'better-sqlite3';
 
 import { closeConnection, getConnection } from '@/modules/database/index.js';
-import { createAppAssetPathStore } from '../../cli/asset-migration-store.js';
+import { createAppAssetPathStore } from '@/modules/cli/index.js';
 
 const requireFromHere = createRequire(import.meta.url);
 const BETTER_SQLITE3_PATH = requireFromHere.resolve('better-sqlite3');
