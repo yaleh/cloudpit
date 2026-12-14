@@ -61,9 +61,10 @@ goal_ac: AC-480
 - src/modules/project-workspace/hooks/projectsSelectionController.ts
 - src/modules/project-workspace/tests/projectsStateDeepLinkTier1.test.tsx
 - server/modules/discussions/tests/discussions-routes.test.ts (new)
+- server/shared/tests/architecture-ratchet.baseline.json
 - tasks/gap-discussion-lane-direct-load-project-identity.md
 
-Touches note: the `(new)` entries are present on goal/GOAL-057 and the task worktree but absent from this task-store checkout (develop), so they are tagged `(new)` for the promotion resolve check; this task modifies them on the goal target, it does not create them. `server/http-routes-wiring.ts` is the composition root that supplies the path→project-id lookup; without it the deep-link answer cannot carry the owning project id.
+Touches note: the `(new)` entries are present on goal/GOAL-057 and the task worktree but absent from this task-store checkout (develop), so they are tagged `(new)` for the promotion resolve check; this task modifies them on the goal target, it does not create them. `server/http-routes-wiring.ts` is the composition root that supplies the path→project-id lookup; without it the deep-link answer cannot carry the owning project id. `server/shared/tests/architecture-ratchet.baseline.json` carries the RECORDED CHANGE for the 23-line growth of the three grandfathered files (`http-routes-wiring.ts` 432→436, `discussion-lane.service.ts` 424→433, `discussion.routes.ts` 483→493, totalLines 315027→315050) — the growth is the projectId wiring itself, no other pinned entry moves.
 
 ## Blocker
 
