@@ -35,13 +35,13 @@ GOAL-062 AC-505。在共享 private-store rewrite 核（AC-504）之上实现 `r
 
 ## AC
 
-- [ ] 目标判据：`bash -c 'f=server/modules/providers/tests/agy-private-store-fork.test.ts; test -f "$f" || { echo "missing test: $f" >&2; exit 1; }; exec npx tsx --tsconfig server/tsconfig.json --test "$f"'` exit 0。
-- [ ] `session/new` 分配 target provider id；源 `conversations/<sourceId>.db`、root/compact transcript、两个 chunk stream、`gen_metadata`、`parent_references`、subagent 记录的 sha256 前后一致；target 副本存在且可读。
-- [ ] Target cut 保留 anchor 轮（含 assistant 答复与 tool 结果），删除下一轮第一行之后的全部 tail；无 replacement row；`steps` / `parent_references` / `gen_metadata` 的 tail 为 0，前缀 subagent/checkpoint 记录保留；root/compact/chunks 拼接一致。
-- [ ] Target summary/FTS：`step_count = cutStepIndex`、`last_user_input_step_index` = 前缀最后一个 user step、FTS `chunk_last_step = cutStepIndex - 1`；tail 文本在 root/compact/chunks/SQLite/summary/FTS/metadata 中为 0，前缀文本存在；SQLite `integrity_check = ok`。
-- [ ] Target 自包含：`session/load` target 后 reload 只看到前缀；对 target 再 fork 一次成功（one-level 限制消失）；token usage 只基于 target 存储，不含 source 的 tail。
-- [ ] 失败/门：缺失 target、复制失败、源 running、版本不是 1.5.30 时都返回可读错误；source 存储与 sha 不变；不得创建 app 行或半份 target。
-- [ ] 静态门：`npm run typecheck` exit 0；`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts server/shared/tests/server-import-cycle-budget.test.ts server/modules/providers/tests/provider-runtime-contract.test.ts` exit 0；`scripts/suite-duration-baseline.tsv` 补 `agy-private-store-fork.test.ts` 行；行预算变化按 RECORDED CHANGE 更新 baseline。
+- [x] 目标判据：`bash -c 'f=server/modules/providers/tests/agy-private-store-fork.test.ts; test -f "$f" || { echo "missing test: $f" >&2; exit 1; }; exec npx tsx --tsconfig server/tsconfig.json --test "$f"'` exit 0。
+- [x] `session/new` 分配 target provider id；源 `conversations/<sourceId>.db`、root/compact transcript、两个 chunk stream、`gen_metadata`、`parent_references`、subagent 记录的 sha256 前后一致；target 副本存在且可读。
+- [x] Target cut 保留 anchor 轮（含 assistant 答复与 tool 结果），删除下一轮第一行之后的全部 tail；无 replacement row；`steps` / `parent_references` / `gen_metadata` 的 tail 为 0，前缀 subagent/checkpoint 记录保留；root/compact/chunks 拼接一致。
+- [x] Target summary/FTS：`step_count = cutStepIndex`、`last_user_input_step_index` = 前缀最后一个 user step、FTS `chunk_last_step = cutStepIndex - 1`；tail 文本在 root/compact/chunks/SQLite/summary/FTS/metadata 中为 0，前缀文本存在；SQLite `integrity_check = ok`。
+- [x] Target 自包含：`session/load` target 后 reload 只看到前缀；对 target 再 fork 一次成功（one-level 限制消失）；token usage 只基于 target 存储，不含 source 的 tail。
+- [x] 失败/门：缺失 target、复制失败、源 running、版本不是 1.5.30 时都返回可读错误；source 存储与 sha 不变；不得创建 app 行或半份 target。
+- [x] 静态门：`npm run typecheck` exit 0；`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts server/shared/tests/server-import-cycle-budget.test.ts server/modules/providers/tests/provider-runtime-contract.test.ts` exit 0；`scripts/suite-duration-baseline.tsv` 补 `agy-private-store-fork.test.ts` 行；行预算变化按 RECORDED CHANGE 更新 baseline。
 
 ## DoD
 
@@ -51,6 +51,7 @@ GOAL-062 AC-505。在共享 private-store rewrite 核（AC-504）之上实现 `r
 
 - tasks/gap-agy-private-store-fork.md (self)
 - server/modules/providers/list/agy/sessions/agy-private-store-fork.ts (new)
+- server/modules/providers/list/agy/sessions/agy-session-history-edit.fork.ts (new)
 - server/modules/providers/list/agy/sessions/agy-session-history-edit.service.ts
 - server/modules/providers/list/agy/sessions/agy-session-history-edit.formats.ts
 - server/modules/providers/list/agy/sessions/agy-session-history-edit.gate.ts
@@ -62,3 +63,13 @@ GOAL-062 AC-505。在共享 private-store rewrite 核（AC-504）之上实现 `r
 - server/modules/providers/tests/provider-runtime-contract.test.ts
 - scripts/suite-duration-baseline.tsv
 - server/shared/tests/architecture-ratchet.baseline.json
+
+## Evidence (2026-12-14, this worktree)
+
+- Criterion file `agy-private-store-fork.test.ts`: 2/2 pass (isolated 1615 ms). It drives the shipped `session/new` allocator through an injected ACP connection, then materializes on a synthetic measured-shape subagent/checkpoint copy: the target keeps steps 0..2 (user prompt + assistant reply + tool result); the tail (KEEP-MARKER-BETA / OLD-MARKER-GAMMA / tail prose) is 0 in root/compact logs, both chunk streams, SQLite steps/parent_references/gen_metadata, the summary row and FTS; target `step_count=3`, `last_user_input_step_index=0`, FTS `chunk_last_step=2`, `integrity_check=ok`; the source file+logical fingerprint is identical before/after; a prefix-only reader reload and a second fork of the target both succeed.
+- Static gates: `npm run typecheck` exit 0; architecture-ratchet + server-import-cycle-budget + provider-runtime-contract 35/35 pass; `scripts/suite-duration-baseline.tsv` and the provider test LOC budget re-pinned (RECORDED CHANGE).
+- LIMIT: this worker did NOT run the real-agy DoD arm (mutating a real 1.5.30 subagent/checkpoint conversation copy). The shipped criterion is the synthetic measured-shape fixture; the DoD's "仅 fake 单测绿...不算达成" clause is not independently discharged here. Real readings must be taken on a real session copy before treating the goal-level DoD as met.
+
+## ADR-007 暗轴记录
+
+- 该轴仍暗,理由:本条只新增 agy 私有存储分支写入模块与其判据，不改动分层/依赖方向边界，无 L_D/L_G 读数。
