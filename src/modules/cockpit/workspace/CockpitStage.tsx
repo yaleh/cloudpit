@@ -6,7 +6,7 @@ import { api } from '@/shared/api';
 import { useDeviceSettings } from '@/shared/hooks/useDeviceSettings';
 import type { QuayDriverState, QuayFocusableObject, QuayObjectUri } from '@/shared/types';
 import { cn } from '@/shared/utils';
-import { QuayPanel, PulseStrip, formatQuayUri, parseQuayUri } from '@/modules/quay';
+import { QuayPanel, PulseStrip, TaskHistoryReport, formatQuayUri, parseQuayUri } from '@/modules/quay';
 import type { QuayPanelView } from '@/modules/quay';
 import type { DeployStatus } from '@/modules/cockpit/workspace/DeployReadiness';
 import type { CockpitProject, CockpitView } from '@/modules/cockpit/contract/cockpitView';
@@ -67,6 +67,8 @@ export type CockpitStageProps = {
   onFocusObject: (uri: string) => void;
   /** The board view's own reading and re-read seam, handed straight to `QuayPanel`. */
   boardProjectId: string | null;
+  /** The board project's quay-fleet registry id; `null` when it is not registered. */
+  boardFleetProjectId: string | null;
   boardView: QuayPanelView;
   onRefreshBoard: () => void;
   /**
@@ -101,6 +103,7 @@ export default function CockpitStage({
   focusUri,
   onFocusObject,
   boardProjectId,
+  boardFleetProjectId,
   boardView,
   onRefreshBoard,
   wallView,
@@ -186,6 +189,7 @@ export default function CockpitStage({
           focusUri={focusUri}
           onFocusObject={onFocusObject}
           boardProjectId={boardProjectId}
+          boardFleetProjectId={boardFleetProjectId}
           boardView={boardView}
           onRefreshBoard={onRefreshBoard}
         />
@@ -628,6 +632,7 @@ function BoardView({
   focusUri,
   onFocusObject,
   boardProjectId,
+  boardFleetProjectId,
   boardView,
   onRefreshBoard,
 }: {
@@ -635,6 +640,7 @@ function BoardView({
   focusUri: QuayObjectUri | null;
   onFocusObject: (uri: string) => void;
   boardProjectId: string | null;
+  boardFleetProjectId: string | null;
   boardView: QuayPanelView;
   onRefreshBoard: () => void;
 }) {
@@ -650,8 +656,22 @@ function BoardView({
     }
   }
 
+  const focusableUriSet = new Set(focusables.map((object) => object.uri));
+
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="cockpit-board">
+      {/* The semantic report is the project's PRIMARY story surface: recent developments, open
+          items and open human judgments come BEFORE the duplicated Quay dashboard detail. Its
+          mechanical block stays visibly Quay's authority, and the panel below remains the live
+          status surface. */}
+      {boardProjectId !== null && (
+        <TaskHistoryReport
+          projectId={boardProjectId}
+          fleetProjectId={boardFleetProjectId}
+          focusableUris={focusableUriSet}
+          onFocusTask={onFocusObject}
+        />
+      )}
       <div className="border-b border-border/40 p-3" data-cockpit-focusables={JSON.stringify(focusables)}>
         <p className="mb-2 text-[11px] uppercase tracking-wide text-muted-foreground">
           {t('cockpit.inFlight')}

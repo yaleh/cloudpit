@@ -1,0 +1,29 @@
+{
+  "ac": "AC-503",
+  "status": "supported",
+  "supported": true,
+  "reason": "all checks passed",
+  "reasons": [],
+  "evidence": {
+    "scenarioOk": true,
+    "failedStep": null,
+    "checkpointCount": 3,
+    "reportStates": [
+      "fresh",
+      "failed",
+      "stale"
+    ],
+    "evidenceTaskIds": [
+      "task-alpha",
+      "task-beta"
+    ],
+    "focusedTests": {
+      "exit": 0,
+      "tail": [
+        "ℹ skipped 0",
+        "ℹ todo 0",
+        "ℹ duration_ms 756.950757"
+      ]
+    }
+  }
+}

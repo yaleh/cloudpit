@@ -1,4 +1,30 @@
 export { default as QuayPanel, buildQuayInFlightContract } from '@/modules/quay/QuayPanel';
+// The Cockpit project view's primary story surface (THSR-004): the latest successful
+// task-history semantic report, with Quay's mechanical facts kept visibly separate from the
+// model's interpretation. Mounted by the cockpit's board view above `QuayPanel`.
+export { default as TaskHistoryReport } from '@/modules/quay/TaskHistoryReport';
+export type { TaskHistoryReportProps } from '@/modules/quay/TaskHistoryReport';
+export {
+  summarizeTaskHistoryReport,
+  taskEvidenceBoardPath,
+  taskEvidenceQuayUri,
+  unavailableTaskHistoryReportSummary,
+} from '@/modules/quay/taskHistoryReport';
+export type {
+  TaskHistoryReportAnswer,
+  TaskHistoryReportDevelopment,
+  TaskHistoryReportEvidenceRef,
+  TaskHistoryReportFailure,
+  TaskHistoryReportJudgment,
+  TaskHistoryReportJudgmentCandidate,
+  TaskHistoryReportJudgmentEvidence,
+  TaskHistoryReportMechanical,
+  TaskHistoryReportOpenItem,
+  TaskHistoryReportReading,
+  TaskHistoryReportRun,
+  TaskHistoryReportSummary,
+  TaskHistoryReportUnavailable,
+} from '@/modules/quay/taskHistoryReport';
 export { useQuayStatus } from '@/modules/quay/hooks/useQuayStatus';
 export type { QuayPanelView } from '@/modules/quay/hooks/useQuayStatus';
 export { isQuayTabVisible, useEnsureQuayTabVisible } from '@/modules/quay/hooks/useQuayTabVisibility';

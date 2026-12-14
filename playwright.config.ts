@@ -3858,6 +3858,9 @@ const DEBUG_AGENT_SPEC_FILES: readonly string[] = [
   // view and the composer the column is laid out against. The workspace and the scenario are the
   // only fixture channel it uses; the cockpit itself is enabled by the COCKPIT_SPEC_FILES entry.
   'cockpit-column-layout.spec.ts',
+  // The task-history report criterion (THSR-004): three fixture projects under the debug-agent
+  // home, each carrying a real report run store the server reads. No API is stubbed.
+  'cockpit-task-history-report.spec.ts',
   // The in-place confirmation criterion: the same real-session seam (the PC leg opens the column
   // from a session page) plus the cockpit's fixture cards, which the settings block below turns on
   // for this selection only.
@@ -3896,6 +3899,7 @@ const architectureRefreshSelection = selectedSpecFiles().includes('architecture-
  */
 const COCKPIT_SPEC_FILES = [
   'cockpit-column-layout.spec.ts',
+  'cockpit-task-history-report.spec.ts',
   'cockpit-inline-confirm.spec.ts',
   'cockpit-observation-wall.spec.ts',
   'cockpit-phone-narrow.spec.ts',

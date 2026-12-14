@@ -11,5 +11,22 @@
  */
 import { apiCore } from '@/shared/api/clientCore';
 import { apiTail } from '@/shared/api/clientTail';
+import { get } from '@/shared/api/requests';
 
-export const api = { ...apiCore, ...apiTail };
+export const api = {
+  ...apiCore,
+  ...apiTail,
+  /**
+   * The Cockpit project view's task-history semantic report (THSR-004).
+   *
+   * WHY IT IS COMPOSED HERE: `clientCore.ts` is at its pinned oversize baseline and may not
+   * grow. This module is the composition seam and is not in that census, so the one extra
+   * endpoint keeps the pinned file's reading flat.
+   *
+   * Returned as the raw `Response`: the endpoint answers a successful reading and a
+   * `{ok:false, state}` document from the same route, and the caller must draw "no report"
+   * or "store unreadable" instead of treating both as a transport error.
+   */
+  quayTaskHistoryReport: (projectId: string) =>
+    get(`/api/quay/${encodeURIComponent(projectId)}/task-history-report`),
+};

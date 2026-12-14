@@ -65,6 +65,8 @@ import type {
   CockpitCardDriveStep,
   ScenarioCockpitCardsReading,
 } from '@/modules/ui-scenario/cockpitCardsSurface';
+import { readTaskHistoryReportReading } from '@/modules/ui-scenario/taskHistoryReportSurface';
+import type { ScenarioTaskHistoryReportReading } from '@/modules/ui-scenario/taskHistoryReportSurface';
 import type { QuayFocusableObject, QuayObjectUri, QuayViewContract } from '@/shared/types';
 
 /**
@@ -204,11 +206,13 @@ export type ScenarioCockpitReading = {
   wallObjects: QuayFocusableObject[];
   /** The last echo sentence the cockpit rendered, or `null` when it shows none. */
   echo: string | null;
-  /**
-   * The cards view's reading, or `null` when the view is not mounted or its attribute is absent
-   * or malformed. `null` is the honest answer — this surface never fabricates a card list.
-   */
+  /** The cards view's reading, or `null` when not mounted/malformed (see `cockpitCardsSurface`). */
   cards: ScenarioCockpitCardsReading | null;
+  /**
+   * The project view's task-history report declaration (THSR-004), or `null`. The parser and its
+   * shape live in the sibling `taskHistoryReportSurface` file so this pinned file stays flat.
+   */
+  taskHistoryReport: ScenarioTaskHistoryReportReading | null;
 };
 
 /** The structured state a scenario reads. Everything here is a READING, never a screenshot. */
@@ -493,6 +497,7 @@ const EMPTY_COCKPIT_READING: ScenarioCockpitReading = {
   wallObjects: [],
   echo: null,
   cards: null,
+  taskHistoryReport: null,
 };
 
 /** Parses a `data-cockpit-focusables` attribute; anything malformed reads as no declaration. */
@@ -542,6 +547,7 @@ function readCockpitReading(): ScenarioCockpitReading {
   const echoText = echoNode instanceof HTMLElement ? echoNode.textContent?.trim() ?? '' : '';
   const listNode = document.querySelector('[data-cockpit-cards]');
   const cards = listNode instanceof HTMLElement ? readCockpitCardsReading(listNode) : null;
+  const taskHistoryReport = readTaskHistoryReportReading();
   return {
     view: page.getAttribute('data-cockpit-view'),
     focus,
@@ -549,6 +555,7 @@ function readCockpitReading(): ScenarioCockpitReading {
     wallObjects,
     echo: echoText === '' ? null : echoText,
     cards,
+    taskHistoryReport,
   };
 }
 

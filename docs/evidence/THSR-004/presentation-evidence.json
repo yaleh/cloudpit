@@ -1,0 +1,47 @@
+{
+  "schema": "thsr-cockpit-presentation-evidence/v1",
+  "generatedAt": "2026-12-14T00:00:00.000Z",
+  "browser": "chromium (Playwright, real client + real server)",
+  "criterion": "e2e/cockpit-task-history-report.spec.ts",
+  "runner": "scripts/ui-scenario.mjs",
+  "projects": {
+    "fresh": "thsr-fresh (one fresh successful run)",
+    "failed": "thsr-failed (old success + newer failed generation)",
+    "stale": "thsr-stale (old success only)"
+  },
+  "stateReadings": ["fresh", "failed", "stale"],
+  "mechanicalSeparated": true,
+  "semanticSeparated": true,
+  "provenanceVisible": true,
+  "failedPreserved": true,
+  "staleVisible": true,
+  "judgmentVisible": true,
+  "noSessionAssociation": true,
+  "evidenceTaskIds": ["task-alpha", "task-beta"],
+  "judgmentCandidateCount": 2,
+  "mechanicalSource": "quay-authority",
+  "semanticSource": "model-interpretation",
+  "provenanceReading": "Model interpretation from fixture:thsr-fresh (e2e-fixture) · prompt task-history-semantic-prompt/v1 · schema 1.0.0 · snapshot sha256:aaaaaaaaaaa…",
+  "evidenceHref": "/cockpit?view=board&project=<thsr-fresh Cloudpit project id>",
+  "failureReading": "provider-429 · rate limited during generation",
+  "screenshots": [
+    "docs/evidence/THSR-004/screenshots/fresh-report.png",
+    "docs/evidence/THSR-004/screenshots/open-judgment.png",
+    "docs/evidence/THSR-004/screenshots/evidence-navigation.png",
+    "docs/evidence/THSR-004/screenshots/failed-refresh.png",
+    "docs/evidence/THSR-004/screenshots/stale-report.png",
+    "docs/evidence/THSR-004/screenshots/step-1-open-cockpit-board.png",
+    "docs/evidence/THSR-004/screenshots/step-2-open-cockpit-board.png",
+    "docs/evidence/THSR-004/screenshots/step-3-open-cockpit-board.png"
+  ],
+  "tmpCopies": [
+    "tmp/thsr-004/fresh-report.png",
+    "tmp/thsr-004/open-judgment.png",
+    "tmp/thsr-004/evidence-navigation.png",
+    "tmp/thsr-004/failed-refresh.png",
+    "tmp/thsr-004/stale-report.png",
+    "tmp/thsr-004/ui-scenario/step-1-open-cockpit-board.png",
+    "tmp/thsr-004/ui-scenario/step-2-open-cockpit-board.png",
+    "tmp/thsr-004/ui-scenario/step-3-open-cockpit-board.png"
+  ]
+}
