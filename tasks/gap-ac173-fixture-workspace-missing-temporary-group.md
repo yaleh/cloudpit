@@ -47,7 +47,7 @@ Error: the project row for resident-running-view-workspace never rendered, so th
 
 ### 修法（只动 fixture 启动顺序，不改产品语义）
 
-1. `e2e/resident-running-view.spec.ts` 的 `beforeAll` 里，在 `workspace = path.join(fixtureHome, 'resident-running-view-workspace')` 之后、第一次 `armScenario(...)` 之前加 `fs.mkdirSync(workspace, { recursive: true });`（`fs` 已在 `:36` 默认导入），并打印 `[e2e] fixture workspace: path=… exists=${fs.existsSync(workspace)}` 作为顺序证据。
+1. `e2e/resident-running-view.spec.ts` 的 `beforeAll` 里，在 `workspace = path.join(fixtureHome, 'resident-running-view-workspace')` 之后、第一次 `armScenario(...)` 之前加 `fs.mkdirSync(workspace, { recursive: true })`（`fs` 已在 `:36` 默认导入），并打印 `[e2e] fixture workspace: path=… exists=${fs.existsSync(workspace)}` 作为顺序证据。
 2. 保留 `navigateBounded` 里现有的**命名前置**（项目行可见）——未来分组变化仍以命名原因变红，而不是 55s watchdog；**不要**用「展开 Temporary 组」或读 `expandedProjects` 换绿。
 3. `criterion:` 命令、`expect:` 全文、三条用例的所有产品断言（徽标 1 / 两组 1 与 2 / 关闭后宿主关闭且移出 / 假形态 3 必须红）逐字不动；不加 `retries` / `repeat-each` / `skip` / `only` / `page.route(`；不改 `src/**`、`server/**`。
 
@@ -61,11 +61,11 @@ Error: the project row for resident-running-view-workspace never rendered, so th
 
 ## AC
 
-- [ ] AC1 fixture workspace 在 arming 前存在：`grep -n "mkdirSync(workspace, { recursive: true })" e2e/resident-running-view.spec.ts` 命中；其行号小于第一次 `armScenario(api, workspace, …)` 的行号；判据输出含 `[e2e] fixture workspace: path=… exists=true`。
-- [ ] AC2 判据直跑绿：`npx playwright test e2e/resident-running-view.spec.ts` 退出 0，输出 `3 passed`，并逐字含 `hosts.running=1`、`badge.reading=1`、`group.running.count=1`、`group.residentIdle.count=2`、`close.request=200`。
-- [ ] AC3 负控承重：临时注释掉 `mkdirSync` 行、其余不动，同一命令退出 1，且红逐字落在命名启动守卫（`the project row for resident-running-view-workspace never rendered` / `dirMissing`），不是 55s watchdog；还原后复跑退出 0，`git status` 无负控残留。
-- [ ] AC4 假形态臂仍红（承重）：临时把徽标改为计入空闲常驻（`src/modules/sidebar/hooks/useSidebarController.ts` 的 `runningSessionsCount` 改为 live 宿主 binding 数），判据退出非 0 且红落在徽标读数承重断言（`Received: 3` / `the badge counts the sessions with a turn in flight`）；还原后复绿，`git status` 无残留。
-- [ ] AC5 判定面未弱化、范围受控：`git diff --name-only $(git merge-base develop HEAD)` 只含 `e2e/resident-running-view.spec.ts` 与本任务文件；新增行匹配 `retries|repeat-each|test\.skip|test\.only|page\.route\(` 的条数为 0；`git diff` 不含任何被删的 `expect(` 产品断言行；`npm run typecheck` 与 `npm run lint` 退出 0；`npx playwright test --list` 总数与改动前逐字相同。
+- [x] AC1 fixture workspace 在 arming 前存在：`grep -n "mkdirSync(workspace, { recursive: true })" e2e/resident-running-view.spec.ts` 命中；其行号小于第一次 `armScenario(api, workspace, …)` 的行号；判据输出含 `[e2e] fixture workspace: path=… exists=true`。
+- [x] AC2 判据直跑绿：`npx playwright test e2e/resident-running-view.spec.ts` 退出 0，输出 `3 passed`，并逐字含 `hosts.running=1`、`badge.reading=1`、`group.running.count=1`、`group.residentIdle.count=2`、`close.request=200`。
+- [x] AC3 负控承重：临时注释掉 `mkdirSync` 行、其余不动，同一命令退出 1，且红逐字落在命名启动守卫（`the project row for resident-running-view-workspace never rendered` / `dirMissing`），不是 55s watchdog；还原后复跑退出 0，`git status` 无负控残留。
+- [x] AC4 假形态臂仍红（承重）：临时把徽标改为计入空闲常驻（`src/modules/sidebar/hooks/useSidebarController.ts` 的 `runningSessionsCount` 改为 live 宿主 binding 数），判据退出非 0 且红落在徽标读数承重断言（`Received: 3` / `the badge counts the sessions with a turn in flight`）；还原后复绿，`git status` 无残留。
+- [x] AC5 判定面未弱化、范围受控：`git diff --name-only $(git merge-base develop HEAD)` 只含 `e2e/resident-running-view.spec.ts` 与本任务文件；新增行匹配 `retries|repeat-each|test\.skip|test\.only|page\.route\(` 的条数为 0；`git diff` 不含任何被删的 `expect(` 产品断言行；`npm run typecheck` 与 `npm run lint` 退出 0；`npx playwright test --list` 总数与改动前逐字相同。
 
 ## DoD
 
@@ -75,3 +75,7 @@ Error: the project row for resident-running-view-workspace never rendered, so th
 
 - e2e/resident-running-view.spec.ts
 - tasks/gap-ac173-fixture-workspace-missing-temporary-group.md（自触）
+
+## ADR-007
+
+该轴仍暗,理由:e2e spec 的 fixture 启动顺序修复，不改 src/server 的 import 或包关系，L_D/L_G 无读数变化
