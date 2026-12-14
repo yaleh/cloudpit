@@ -1,0 +1,45 @@
+{
+  "ac": "AC-501",
+  "status": "supported",
+  "supported": true,
+  "reason": "all checks passed",
+  "reasons": [],
+  "evidence": {
+    "schemaValid": true,
+    "snapshotHash": "sha256:ee9e543cfb4a6ab478e4d8b82adc7853c053bb3538cb6930120d50c82cb743e0",
+    "provider": {
+      "id": "recorded-fixture",
+      "kind": "command",
+      "model": "fixture:task-history-semantic-v1",
+      "command": [
+        "node",
+        "scripts/__fixtures__/task-history/recorded-model/provider.mjs",
+        "--semantics",
+        "scripts/__fixtures__/task-history/recorded-model/semantics.json"
+      ]
+    },
+    "counts": {
+      "themes": 6,
+      "developments": 11,
+      "openItems": 4,
+      "conflicts": 0
+    },
+    "quotaProbe": {
+      "id": "open-9c88205f707f",
+      "status": "pending-verification"
+    },
+    "domainCompletion": "incomplete",
+    "mechanicalFactsUntouched": true,
+    "reproducedReportHash": "sha256:b58e9f7f9c00bdffa73170cfb47ebbe30411beb0790411b8e77698107db9af52",
+    "committedReportHash": "sha256:b58e9f7f9c00bdffa73170cfb47ebbe30411beb0790411b8e77698107db9af52",
+    "replayByteIdentical": true,
+    "focusedTests": {
+      "exit": 0,
+      "tail": [
+        "ℹ skipped 2",
+        "ℹ todo 0",
+        "ℹ duration_ms 1466.298363"
+      ]
+    }
+  }
+}

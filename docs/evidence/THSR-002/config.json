@@ -1,0 +1,18 @@
+{
+  "schema": "task-history-report-settings/v1",
+  "_comment": "THSR-002 evidence settings. The recorded fixture provider makes the frozen experiment cases reproducible offline; the report and run record still carry the provider/model identity, prompt/schema versions and the raw responses.",
+  "provider": {
+    "kind": "command",
+    "id": "recorded-fixture",
+    "model": "fixture:task-history-semantic-v1",
+    "command": [
+      "node",
+      "scripts/__fixtures__/task-history/recorded-model/provider.mjs",
+      "--semantics",
+      "scripts/__fixtures__/task-history/recorded-model/semantics.json"
+    ],
+    "timeoutMs": 60000
+  },
+  "batchSize": 4,
+  "maxSectionChars": 4000
+}
