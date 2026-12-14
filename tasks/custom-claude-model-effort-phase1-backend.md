@@ -95,10 +95,8 @@ extra:
 
 ## Blocker
 
-**2026-12-14T16:44:52.500Z — worker 未落地（exited-not-landed）**
+**2026-12-14T17:01:47.076Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=ff: fan-in-ff-merge: suite 证书 — suite_head..tip 恰为本任务的单个 flip-done 提交（身份判定：仅 M tasks/custom-claude-model-effort-phase1-backend.md）⇒ 判惰性，⛔ 未调分类器
-fan-in-ff-merge: FF FAILED — error: failed to push some refs to '.'; not a fast-forward. Retry record written (attempt 1). Return to 无锁段 step 1 (merge develop again — 必须 merge 不得 rebase, AC75), re-judge the delta (step 2) and re-run.
-fan-in-ff-merge: measure ff_only_locked=false
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/provider-runtime-contract.test.ts:   AssertionError [ERR_ASSERTION]: provider test LOC 103651 exceeds the 103601-line budget; move shared behaviour into providerRuntimeContract.ts instead of copying a provider file [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts]
 - run_id：wk-prod-anchor
-- session_id：61fe5df2-79db-4894-a3df-fe18a4c4ccaf
+- session_id：9064b2b2-14ec-480b-812f-3c6c93ac1007
