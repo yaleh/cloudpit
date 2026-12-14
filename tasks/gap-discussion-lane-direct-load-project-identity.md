@@ -68,8 +68,8 @@ Touches note: the `(new)` entries are present on goal/GOAL-057 and the task work
 
 ## Blocker
 
-**2026-12-14T04:06:31.703Z — worker 未落地（exited-not-landed）**
+**2026-12-14T04:16:00.219Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: lineBudget <total> 315027→315050 — pinned 总行数只降不升 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the goal/GOAL-057 baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
+- 未落地原因：step=suite: __PERFILE__ duration_ms=9381 e2e/session-lifecycle-scenario.spec.ts passed=false end_ms=1797221616217
 - run_id：wk-prod-anchor
-- session_id：dfe80420-70c0-4642-a408-5b63a165e680
+- session_id：ae512c46-d746-4eec-b540-acdf8f022d7f
