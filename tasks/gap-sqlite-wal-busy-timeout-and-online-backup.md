@@ -1,7 +1,7 @@
 ---
 id: gap-sqlite-wal-busy-timeout-and-online-backup
 title: Make the SQLite connection wait, use WAL, and back up online
-status: ready
+status: done
 labels:
   - gap
   - defect
