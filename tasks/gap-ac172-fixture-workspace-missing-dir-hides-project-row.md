@@ -80,3 +80,11 @@ worktree `claudecodeui-worktrees/gap-ac172-fixture-workspace-missing-dir-hides-p
 ## ADR-007 暗轴
 
 该轴仍暗,理由:本任务只补 e2e fixture 的启动前置目录，不新增生产代码路径，架构 L_D/L_G 轴无读数。
+
+## Blocker
+
+**2026-12-14T15:03:46.339Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat/transcript/ChatMessagesPane.tsx 853→855 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/shared/tests/architecture-ratchet.test.ts]
+- run_id：wk-prod-anchor
+- session_id：8afd5178-30e2-4b49-9387-5023e114efa0
