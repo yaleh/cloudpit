@@ -50,10 +50,10 @@ Error: the project row for resident-busy-send-workspace never rendered, so this 
 
 ## AC
 
-- [ ] AC1 fixture workspace 在 arming 前存在：`grep -n "mkdirSync(workspace, { recursive: true })" e2e/resident-busy-send.spec.ts` 命中；其行号小于第一次 `armScenario(api, workspace, …)` 的行号；判据输出含 `[e2e] fixture workspace: path=… exists=true`。
-- [ ] AC2 判据直跑绿：`npx playwright test e2e/resident-busy-send.spec.ts` 退出 0，输出 `3 passed`，并逐字含 `resident.queuedCard=0`、`resident.row.annotation=Will be handled after this answer finishes`、`ui.withdrawnBeforeEvent=false`、`ui.withdrawnAfterEvent=true`、`row.presentAfter=false`、`turnsAfterWithdraw=0`、`cancelPayloads=1`、`cancelVerdictSource=command_lifecycle`、`afterStarted.withdrawButton=0`、`afterStarted.label=Started processing`、`perRun.queuedCard=1`。
-- [ ] AC3 负控承重：临时注释掉 `mkdirSync` 行、其余不动，同一命令退出 1，且红逐字落在命名启动守卫（`the project row for resident-busy-send-workspace never rendered` / `dirMissing`），不是 55s watchdog；还原后复跑退出 0，`git status` 无负控残留。
-- [ ] AC4 判定面未弱化、范围受控：`git diff --name-only $(git merge-base develop HEAD)` 只含 `e2e/resident-busy-send.spec.ts` 与本任务文件；新增行匹配 `retries|repeat-each|test\.skip|test\.only|page\.route\(` 的条数为 0；`git diff` 不含任何被删的 `expect(` 产品断言行；`npm run typecheck` 与 `npm run lint` 退出 0。
+- [x] AC1 fixture workspace 在 arming 前存在：`grep -n "mkdirSync(workspace, { recursive: true })" e2e/resident-busy-send.spec.ts` 命中；其行号小于第一次 `armScenario(api, workspace, …)` 的行号；判据输出含 `[e2e] fixture workspace: path=… exists=true`。
+- [x] AC2 判据直跑绿：`npx playwright test e2e/resident-busy-send.spec.ts` 退出 0，输出 `3 passed`，并逐字含 `resident.queuedCard=0`、`resident.row.annotation=Will be handled after this answer finishes`、`ui.withdrawnBeforeEvent=false`、`ui.withdrawnAfterEvent=true`、`row.presentAfter=false`、`turnsAfterWithdraw=0`、`cancelPayloads=1`、`cancelVerdictSource=command_lifecycle`、`afterStarted.withdrawButton=0`、`afterStarted.label=Started processing`、`perRun.queuedCard=1`。
+- [x] AC3 负控承重：临时注释掉 `mkdirSync` 行、其余不动，同一命令退出 1，且红逐字落在命名启动守卫（`the project row for resident-busy-send-workspace never rendered` / `dirMissing`），不是 55s watchdog；还原后复跑退出 0，`git status` 无负控残留。
+- [x] AC4 判定面未弱化、范围受控：`git diff --name-only $(git merge-base develop HEAD)` 只含 `e2e/resident-busy-send.spec.ts` 与本任务文件；新增行匹配 `retries|repeat-each|test\.skip|test\.only|page\.route\(` 的条数为 0；`git diff` 不含任何被删的 `expect(` 产品断言行；`npm run typecheck` 与 `npm run lint` 退出 0。
 
 ## DoD
 
@@ -62,6 +62,18 @@ Error: the project row for resident-busy-send-workspace never rendered, so this 
 完成记录须写明：这是 **fixture 启动顺序缺陷**（debug agent 不创建 `projectPath`，`/api/projects` 因此报 `dirMissing:true`，Temporary 分组把它藏进折叠组），不是常驻会话产品回归——三条产品断言在修复前根本没跑到，修复后逐条通过；Temporary 分组的折叠行为是 `d5c2fae0c` 的有意产品语义，不得改产品去迁就 fixture。
 
 ⛔ 不得用展开 Temporary 组、加 `retries`、`repeat-each`、`test.skip`、`test.only`、`page.route(`、放宽/删除任何产品断言来换绿；若 AC2 在净检出上仍稳定红（即判据在产品面为假），停手上报置 `needs-human`，不得把启动红写成产品绿。
+
+## 验证记录
+
+完成记录（2026-12-14）：这是 **fixture 启动顺序缺陷**，不是常驻会话产品回归。debug agent 只创建 transcript 桶、不创建 `projectPath`；`/api/projects` 因此报 `dirMissing:true`，`d5c2fae0c` 的 Temporary 分组又把该行藏进默认折叠组，启动守卫在项目行上耗尽预算，三条产品断言在修复前根本没跑到。修法只在 `beforeAll` 的第一次 `armScenario` 之前创建 workspace，产品语义未动。
+
+- AC1：`grep -n "mkdirSync(workspace, { recursive: true })" e2e/resident-busy-send.spec.ts` ⇒ `807:    fs.mkdirSync(workspace, { recursive: true });`；第一次 `armScenario(api, workspace, …)` 在 `822:`（807 < 822）。判据日志含 `[e2e] fixture workspace: path=/home/yale/.cache/quay-e2e-tmp/quay-e2e-CQShBd/debug-agent-home/resident-busy-send-workspace exists=true`。
+- AC2：`npx playwright test e2e/resident-busy-send.spec.ts` ⇒ EXIT=0，`3 passed (37.9s)`（spec 内 `elapsed=38371ms`）；逐字含 `resident.queuedCard=0`、`resident.row.annotation=Will be handled after this answer finishes`、`ui.withdrawnBeforeEvent=false`、`ui.withdrawnAfterEvent=true`、`row.presentAfter=false`、`turnsAfterWithdraw=0`、`cancelPayloads=1`、`cancelVerdictSource=command_lifecycle`、`afterStarted.withdrawButton=0`、`afterStarted.label=Started processing`、`perRun.queuedCard=1`（各 1 次）。
+- AC3：临时注释 `mkdirSync` 行后同一命令 EXIT=1，红逐字为 `Error: the project row for resident-busy-send-workspace never rendered, so this run's client never came up to a document that stays`，页面上其他 workspace 行都在而本行不在；该轮 `[e2e] fixture workspace: … exists=false`、`watchdog-state.json` 记 `"fired": false`（boot completed at 4070ms）⇒ 不是 55s watchdog。还原后复跑 EXIT=0、`3 passed (36.7s)`、`exists=true`，`git status --short` 为空。
+- AC4：`git diff --name-only $(git merge-base develop HEAD)` ⇒ `e2e/resident-busy-send.spec.ts`（任务文件由 task_write 提交）；新增行匹配 `retries|repeat-each|test\.skip|test\.only|page\.route\(` 条数 0；`git diff` 中被删的 `expect(` 行数 0；`npm run typecheck` EXIT=0、`npm run lint` EXIT=0。
+- GateEvent 原文由 fan-in 在本任务 done 翻转时写入 `.quay/gate-events.jsonl`，此处不预写。
+
+该轴仍暗,理由:本次只改 e2e 启动夹具顺序，未新增 src/server 模块或跨包依赖，架构轴（L_D/L_G）本轮无读数。
 
 ## Touches
 
