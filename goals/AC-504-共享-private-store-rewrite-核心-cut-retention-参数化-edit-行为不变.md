@@ -1,7 +1,7 @@
 ---
 id: AC-504
 title: 共享 private-store rewrite 核心（cut/retention 参数化，edit 行为不变）
-status: draft
+status: active
 kind: criterion
 goal: GOAL-062
 criterion: "bash -c
@@ -14,4 +14,15 @@ expect: 共享 rewrite 核心暴露 replace-user-step/in-place 与 keep-through-
   0。
 origin: 用户确认 fork 与 edit-and-resend 共用 private-store rewrite 核心；本 AC
   只做行为保持的重构与专用测试，不改产品行为。
+activatedAt: 2026-12-14T07:25:16.384Z
+statusLog:
+  - at: 2026-12-14T07:25:16.384Z
+    from: draft
+    to: active
+    actor: goal-cli
+    reason: ""
+fidelity:
+  verdict: not-evaluated
+  reason: no judge configured
+  at: 2026-12-14T07:25:16.384Z
 ---
