@@ -29,3 +29,7 @@ Inspect the current Quay task ABI and native provider capabilities, then impleme
 ## DoD
 
 Provide the real CLI invocation and its output for the frozen 10-task comparison set, including the 9-done/1-needs-human baseline and the Agent Teams explicit dependency edge. Record the repeated snapshot hash and replay result, run focused tests with their exact commands, and preserve all task files byte-for-byte. The stage ships no model provider, semantic output, task-state writer, or Cockpit UI.
+
+## Touches
+
+- tasks/THSR-001.md
