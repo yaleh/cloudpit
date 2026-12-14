@@ -40,8 +40,15 @@ Operate the shipped product path against isolated ordinary and subagent/checkpoi
 - server/modules/providers/tests/agy-session-history-edit-recovery.test.ts
 - server/modules/providers/tests/agy-session-history-edit.fixtures.ts
 - server/modules/providers/tests/agy-direct-edit-send.test.ts
+- server/modules/providers/tests/provider-runtime-contract.test.ts
 - e2e/agy-direct-edit-resend.spec.ts
 - e2e/support/agy-direct-edit-samples.mjs
 - docs/evidence/agy-direct-edit-real-acceptance/README.md
 - docs/evidence/agy-direct-edit-real-acceptance/readings.json
 - scripts/suite-duration-baseline.tsv
+
+## Execution notes
+- Decoder: a `gen_metadata` row is the measured protobuf envelope; its string leaves carry `resp_<id>` tokens, and the same token appears in exactly one `steps` payload. `gen_metadata.idx` is a generation ordinal, NOT a transcript step (measured: row 115 covers steps 280..298). The writer never maps by `idx`.
+- Prune: target/suffix generation records (any referenced step >= anchor, or the record that retains the typed prompt) are deleted inside the same SQLite transaction as the step truncation, so snapshot/journal/restore/recovery cover them. Pre-anchor records stay byte-identical; non-generation surfaces, undecodable/ambiguous records and unresolved response ids still refuse before mutation.
+- Real ACP probe (isolated b6c copy, anchor 43): edit 1 on a retained checkpoint applied and pruned 116→16 generation rows; a fresh `agy acp` `session/load` + `v4.1flash` prompt returned `end_turn`; the real turn appended one checkpoint; edit 2 applied without fixture surgery; the second fresh `session/load` + prompt returned `end_turn`; FTS old=0/new=1; integrity `ok`.
+- 该轴仍暗,理由:本任务只改 agy 私有存储写入器的元数据解码/剪枝,不新增模块或包边界、不改变跨层依赖,archguard 架构轴不适用于本变更。
