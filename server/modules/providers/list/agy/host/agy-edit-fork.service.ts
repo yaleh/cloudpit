@@ -11,6 +11,19 @@ import {
 import { AppError, readObjectRecord } from '@/shared/utils.js';
 
 /**
+ * EXPERIMENT-ONLY (AC-507): the native ACP `session/fork` experiment.
+ *
+ * The PRODUCT fork path is no longer this verb. agy's `session/fork` is a split
+ * store (the child transcript keeps only the suffix; the retained prefix — and
+ * any subagent/checkpoint records — stays in the parent/child private SQLite),
+ * so loading the child cannot rebuild the context. The shipped branch is
+ * `AgyForkProvider` over the app-owned private-store copy (AC-505/AC-506), and
+ * the AC-507 real acceptance proved it never sends `session/fork`. This file is
+ * kept as an experiment-only record of the measured native behavior; nothing in
+ * the product imports it.
+ *
+ * @experiment-only
+ *
  * The short-lived `session/fork` process behind an agy edit-and-resend.
  *
  * WHY A SEPARATE PROCESS. The app's resident driver owns a long-lived `agy acp`

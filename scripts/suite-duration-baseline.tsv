@@ -727,3 +727,8 @@
 # (gap-agy-fork-provider, added 2026-12-14): the file's own isolated run measured
 # 4507 ms (8/8 pass), so the probe keeps a real reading rather than a placeholder.
 4507	server/modules/providers/tests/agy-fork-provider.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-fork-real-app-acceptance.test.ts
+# (gap-agy-fork-real-acceptance, added 2026-12-14): the file's own default run (cheap
+# capability arm + the gated real arm skipped) measured 3907 ms; the real arm's own
+# isolated invocation measured 22075 ms and is recorded in the committed evidence.
+3907	server/modules/providers/tests/agy-fork-real-app-acceptance.test.ts

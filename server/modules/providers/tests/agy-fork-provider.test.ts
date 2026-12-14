@@ -493,10 +493,12 @@ test('(AC4/AC5) a fork becomes a self-contained app row that inherits the whole 
   });
 });
 
-test('(AC5/AC6) capability stays false; the facet—not the flag—is the gate; profile/running refusals write no row', async () => {
+test('(AC5/AC6) capability is true after the real acceptance; the facet—not the flag—is the gate; profile/running refusals write no row', async () => {
   await withDatabase(async ({ dir }) => {
     const capabilities = providerCapabilitiesService.getProviderCapabilities('agy');
-    assert.equal(capabilities.supportsSessionForking, false, 'the user-visible branch action must stay gated');
+    // AC-507's real 1.5.30 acceptance is the reading behind this bit; the
+    // AC-506 facet arm below still proves the bit alone is not the mechanism.
+    assert.equal(capabilities.supportsSessionForking, true, 'the real acceptance flipped the user-visible branch on');
     assert.equal(typeof providerRegistry.resolveProvider('agy').fork?.forkSession, 'function');
 
     // The frontend draws the fork action only from the capability bit.
