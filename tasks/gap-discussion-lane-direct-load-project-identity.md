@@ -61,6 +61,15 @@ goal_ac: AC-480
 - src/modules/project-workspace/hooks/projectsSelectionController.ts
 - src/modules/project-workspace/tests/projectsStateDeepLinkTier1.test.tsx
 - server/modules/discussions/tests/discussions-routes.test.ts (new)
+- server/shared/tests/architecture-ratchet.baseline.json
 - tasks/gap-discussion-lane-direct-load-project-identity.md
 
-Touches note: the `(new)` entries are present on goal/GOAL-057 and the task worktree but absent from this task-store checkout (develop), so they are tagged `(new)` for the promotion resolve check; this task modifies them on the goal target, it does not create them. `server/http-routes-wiring.ts` is the composition root that supplies the path→project-id lookup; without it the deep-link answer cannot carry the owning project id.
+Touches note: the `(new)` entries are present on goal/GOAL-057 and the task worktree but absent from this task-store checkout (develop), so they are tagged `(new)` for the promotion resolve check; this task modifies them on the goal target, it does not create them. `server/http-routes-wiring.ts` is the composition root that supplies the path→project-id lookup; without it the deep-link answer cannot carry the owning project id. `server/shared/tests/architecture-ratchet.baseline.json` carries the RECORDED CHANGE for the 23-line growth of the three grandfathered files (`http-routes-wiring.ts` 432→436, `discussion-lane.service.ts` 424→433, `discussion.routes.ts` 483→493, totalLines 315027→315050) — the growth is the projectId wiring itself, no other pinned entry moves.
+
+## Blocker
+
+**2026-12-14T04:06:31.703Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: lineBudget <total> 315027→315050 — pinned 总行数只降不升 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the goal/GOAL-057 baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：dfe80420-70c0-4642-a408-5b63a165e680
