@@ -42,6 +42,7 @@ import {
 } from '@/modules/discussions/discussion-lane.service.js';
 import { createFileDiscussionRecordStore } from '@/modules/discussions/discussion-records.js';
 import { resolveDiscussionSessionIdentity } from '@/modules/discussions/discussion.routes.js';
+import { ClaudeSessionSynchronizer } from '@/modules/providers/list/claude/claude-session-synchronizer.provider.js';
 import { providerRegistry } from '@/modules/providers/index.js';
 import {
   chatRunRegistry,
@@ -50,6 +51,7 @@ import {
   type ProviderRuntimeGateway,
 } from '@/modules/websocket/index.js';
 import type { IProviderFork } from '@/shared/interfaces.js';
+import { installDiscussionForkSessionPort } from '@/shared/ports/discussion-fork-sessions.port.js';
 import type { DiscussionSessionResolver } from '@/shared/ports/discussion-session.port.js';
 import type { AnyRecord, LLMProvider } from '@/shared/types.js';
 
@@ -81,12 +83,19 @@ function claudeProjectDir(configDir: string, projectPath: string): string {
   return path.join(configDir, 'projects', projectPath.replace(/[^a-zA-Z0-9]/g, '-'));
 }
 
-function transcriptRow(uuid: string, parentUuid: string | null, type: 'user' | 'assistant', text: string): string {
+function transcriptRow(
+  uuid: string,
+  parentUuid: string | null,
+  type: 'user' | 'assistant',
+  text: string,
+  cwd: string,
+): string {
   return JSON.stringify({
     type,
     uuid,
     parentUuid,
     sessionId: SOURCE_SESSION_UUID,
+    cwd,
     timestamp: '2026-01-01T00:00:00.000Z',
     message: { role: type, content: text },
   });
@@ -103,8 +112,8 @@ function makeFixture(): Fixture {
 
   const jsonlPath = path.join(projectDir, `${SOURCE_SESSION_UUID}.jsonl`);
   fs.writeFileSync(jsonlPath, [
-    transcriptRow(ROW_A, null, 'user', 'first question'),
-    transcriptRow(ROW_B, ROW_A, 'assistant', 'first answer'),
+    transcriptRow(ROW_A, null, 'user', 'first question', projectPath),
+    transcriptRow(ROW_B, ROW_A, 'assistant', 'first answer', projectPath),
   ].join('\n') + '\n', 'utf8');
 
   return {
@@ -193,6 +202,8 @@ class ControlledExecutor {
 type Harness = {
   fixture: Fixture;
   lane: ReturnType<typeof createDiscussionLaneService>;
+  laneStore: ReturnType<typeof createFileDiscussionStore>;
+  directory: string;
   laneSeam: DiscussionSessionResolver;
   executor: ControlledExecutor;
   control: ReturnType<typeof createChatControlService>;
@@ -262,6 +273,8 @@ async function withHarness(run: (harness: Harness) => Promise<void>): Promise<vo
     await run({
       fixture,
       lane,
+      laneStore,
+      directory,
       laneSeam,
       executor,
       control,
@@ -409,5 +422,68 @@ test('negative controls: unknown id is not found, a non-owner is forbidden, and 
     say(`[negative-control] policy injection removed -> executed=${JSON.stringify(bare.executed)} digest ${before} -> ${after}`);
     assert.notEqual(after, before, 'without the injected policy the executor does write — the positive arm is falsifiable');
     assert.ok(bare.executed.length > 0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// (e) after a real send, the fork transcript never becomes an ordinary row
+// ---------------------------------------------------------------------------
+test('after a real send the fork transcript stays out of the ordinary session list', async () => {
+  await withHarness(async (harness) => {
+    // A real send: the app id is accepted, startOrResume rebuilds the launch,
+    // and the provider resumes the FORK transcript — the file a scan will see.
+    const sent = await harness.control.send(CALLER, { sessionId: harness.appSessionId, content: 'real send' });
+    assert.equal(sent.ok, true, 'the discussion app id must accept a real send');
+    if (!sent.ok) return;
+    await sent.completion;
+    assert.equal(harness.executor.runCalls[0]?.options.sessionId, harness.forkedProviderSessionId);
+
+    // The composition root installs the lane store's reader; the scanner asks
+    // it before writing a row for any transcript it discovers.
+    const installLaneReader = () => installDiscussionForkSessionPort({
+      listForkSessionIds: async () => new Set(
+        (await harness.laneStore.list()).map((record) => record.forkedProviderSessionId),
+      ),
+    });
+    const synchronizer = new ClaudeSessionSynchronizer({ home: path.join(harness.fixture.root, 'claude-config') });
+    const forkPath = path.join(path.dirname(harness.fixture.jsonlPath), `${harness.forkedProviderSessionId}.jsonl`);
+
+    installLaneReader();
+    try {
+      await synchronizer.synchronize();
+      const forkRows = sessionsDb.getAllSessions().filter(
+        (row) => row.session_id === harness.forkedProviderSessionId
+          || row.provider_session_id === harness.forkedProviderSessionId,
+      );
+      say(`(e) afterSendForkRows=${forkRows.length} appId=${harness.appSessionId}`);
+      assert.equal(forkRows.length, 0, 'the sidebar never lists a discussion fork as an ordinary session');
+      assert.ok(sessionsDb.getSessionByProviderSessionId(SOURCE_SESSION_UUID), 'the mainline transcript is still indexed');
+
+      // The watcher's single-file entry point reaches the same fork.
+      assert.equal(await synchronizer.synchronizeFile(forkPath), null);
+
+      // The app id remains the only route, and it still names the fork internally.
+      const identity = await resolveDiscussionSessionIdentity(harness.appSessionId, { directory: harness.directory });
+      assert.equal(identity?.providerSessionId, harness.forkedProviderSessionId);
+
+      // NEGATIVE CONTROL: without the reader the same post-send scan indexes the
+      // fork, so the green reading above is a real decision, not an absence.
+      installDiscussionForkSessionPort({ listForkSessionIds: async () => new Set() });
+      await synchronizer.synchronize();
+      say(`(e) suppressionRemoved forkRow=${String(sessionsDb.getSessionByProviderSessionId(harness.forkedProviderSessionId) !== null)}`);
+      assert.ok(
+        sessionsDb.getSessionByProviderSessionId(harness.forkedProviderSessionId),
+        'the fork is indexed once the suppression is removed — the positive arm is falsifiable',
+      );
+
+      // Restoring the reader is green again (the negative arm's row is dropped
+      // first, since suppression prevents new rows rather than deleting old ones).
+      sessionsDb.deleteSessionByProviderSessionId(harness.forkedProviderSessionId, 'claude');
+      installLaneReader();
+      await synchronizer.synchronize();
+      assert.equal(sessionsDb.getSessionByProviderSessionId(harness.forkedProviderSessionId), null);
+    } finally {
+      installDiscussionForkSessionPort({ listForkSessionIds: async () => new Set() });
+    }
   });
 });

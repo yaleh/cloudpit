@@ -38,6 +38,7 @@ import { activityStore, createActivityRouter } from './modules/websocket/index.j
 import { oauthClientsDb, oauthGrantsDb, projectsDb, sessionsDb } from './modules/database/index.js';
 import { createDiscussionsModule } from './modules/discussions/index.js';
 import { installDiscussionSessionPort } from '@/shared/ports/discussion-session.port.js';
+import { installDiscussionForkSessionPort } from '@/shared/ports/discussion-fork-sessions.port.js';
 import { readProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
 import { sessionsService } from './modules/providers/index.js';
 import { voiceClientAssetRoutes, voiceRoutes } from './modules/voice/index.js';
@@ -229,12 +230,16 @@ const discussionsModule = createDiscussionsModule({
     getSessionById: sessionsDb.getSessionById,
     getSessionByProviderSessionId: sessionsDb.getSessionByProviderSessionId,
     forkFor: (provider) => readProviderRegistryPort().resolveProvider(provider).fork ?? null,
+    suppressForkSession: (provider, providerSessionId) => {
+        sessionsDb.deleteSessionByProviderSessionId(providerSessionId, provider);
+    },
     databasePath: process.env.DATABASE_PATH,
 });
 installDiscussionSessionPort({
     resolve: discussionsModule.resolveSession,
     startOrResume: discussionsModule.startOrResume,
 });
+installDiscussionForkSessionPort({ listForkSessionIds: discussionsModule.forkSessionIds });
 app.use('/api/discussions', authenticateToken, discussionsModule.router);
 
 // Notices API Routes (protected): the user's active/dismissed 「need to know」 entries and the

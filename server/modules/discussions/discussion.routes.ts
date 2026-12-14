@@ -153,6 +153,8 @@ export type DiscussionsRouterDependencies = {
   records: DiscussionRecordStore;
   /** The app-id → discussion lookup the by-session route exposes. */
   resolveSession?: (sessionId: string) => Promise<DiscussionSessionIdentity | null>;
+  /** Removes an ordinary session row the scanner created for this discussion's fork. */
+  suppressForkSession?: (provider: string, providerSessionId: string) => void;
 };
 
 /** Converts the persisted record into the wire shape. */
@@ -238,7 +240,7 @@ function requireRecord(records: DiscussionRecordStore, id: string): PersistedDis
  * does not derive from the user. The router therefore stays testable without the
  * auth module, exactly like the notices module.
  */
-export function createDiscussionsRouter({ lane, records, resolveSession }: DiscussionsRouterDependencies): Router {
+export function createDiscussionsRouter({ lane, records, resolveSession, suppressForkSession }: DiscussionsRouterDependencies): Router {
   const router = express.Router();
 
   router.post(
@@ -263,6 +265,12 @@ export function createDiscussionsRouter({ lane, records, resolveSession }: Discu
         anchorId: creation.discussion.anchorMessageId,
         forkSessionId: creation.discussion.discussionSessionId,
       });
+
+      // The fork is a transcript the provider's project directory now holds; the
+      // ordinary scanner may have indexed it already (or will on its next pass).
+      // Drop that row so the sidebar never offers the discussion as an editable
+      // mainline session addressed by the provider's id.
+      suppressForkSession?.(creation.discussion.provider, creation.discussion.forkedProviderSessionId);
 
       response.status(201).json({
         discussion: toView(record),
@@ -381,6 +389,17 @@ export type DiscussionsModuleConfig = {
   getSessionByProviderSessionId(providerSessionId: string): DiscussionSessionRow | null;
   /** The provider's fork capability, or null when the provider cannot fork. */
   forkFor(provider: string): IProviderFork | null;
+  /**
+   * Removes any ORDINARY session row the scanner created for a discussion's fork.
+   *
+   * The fork transcript lives in the provider's projects directory, so the
+   * session synchronizer discovers it like any other conversation and indexes a
+   * row that would appear in the sidebar as an editable duplicate. A discussion
+   * is addressed by its application id through the lane record, never by that
+   * row, so the row is suppressed at creation, on every start/resume (a later
+   * scan may have written it), and skipped by later scans.
+   */
+  suppressForkSession?(provider: string, providerSessionId: string): void;
   /** The database path whose directory holds the discussion state. */
   databasePath?: string;
   /** Test seam: override the state directory instead of deriving it. */
@@ -393,12 +412,15 @@ export function createDiscussionsModule(config: DiscussionsModuleConfig): {
   resolveSession: (sessionId: string) => Promise<DiscussionSessionIdentity | null>;
   /** Rebuilds one turn's launch from the record — the send path's read-only source. */
   startOrResume: (discussionId: string) => ReturnType<DiscussionLaneService['startOrResume']>;
+  /** Provider-native fork ids, so an ordinary session scan can skip a discussion's transcript. */
+  forkSessionIds: () => Promise<ReadonlySet<string>>;
 } {
   const directory = config.directory
     ?? resolveDirectoryBesideDatabase(undefined, config.databasePath, DISCUSSION_STATE_DIRECTORY_NAME);
   const resolveSession = (sessionId: string) => resolveDiscussionSessionIdentity(sessionId, { directory });
 
   const records = createFileDiscussionRecordStore({ directory });
+  const store = createFileDiscussionStore(path.join(directory, 'lane.json'));
 
   const lane = createDiscussionLaneService({
     fork: {
@@ -431,12 +453,31 @@ export function createDiscussionsModule(config: DiscussionsModuleConfig): {
       };
     },
     // One durable record per discussion: a later process resumes the same launch.
-    store: createFileDiscussionStore(path.join(directory, 'lane.json')),
+    store,
   });
 
+  const startOrResume = async (discussionId: string) => {
+    const start = await lane.startOrResume(discussionId);
+    // A send appends to the fork transcript, which is exactly the event that
+    // makes a scanner (or the file watcher) reach it again. Suppressing on
+    // every turn keeps that later row out without relying on the creation-time
+    // delete — the fork did not necessarily exist when the discussion was
+    // created, and a scan between two turns may have indexed it.
+    config.suppressForkSession?.(start.discussion.provider, start.discussion.forkedProviderSessionId);
+    return start;
+  };
+
   return {
-    router: createDiscussionsRouter({ lane, records, resolveSession }),
+    router: createDiscussionsRouter({
+      lane,
+      records,
+      resolveSession,
+      suppressForkSession: config.suppressForkSession,
+    }),
     resolveSession,
-    startOrResume: lane.startOrResume,
+    startOrResume,
+    async forkSessionIds() {
+      return new Set((await store.list()).map((record) => record.forkedProviderSessionId));
+    },
   };
 }

@@ -42,7 +42,7 @@ import {
   type DiscussionSourceSession,
 } from '../discussion-lane.service.js';
 import { createFileDiscussionRecordStore } from '../discussion-records.js';
-import { createDiscussionsRouter, resolveDiscussionSessionIdentity } from '../discussion.routes.js';
+import { createDiscussionsRouter, createDiscussionsModule, resolveDiscussionSessionIdentity } from '../discussion.routes.js';
 
 /** The anchor row the lane validates against, and the answer row after it. */
 const USER_ANCHOR = 'u-anchor';
@@ -448,5 +448,77 @@ test('refusals: unknown discussion 404, missing source 400, unknown anchor 409, 
     assert.equal(((await unknownSession.json()) as { code: string }).code, 'DISCUSSION_SOURCE_NOT_FOUND');
   } finally {
     await app.stop();
+  }
+});
+
+test('module composition: fork rows are suppressed at creation and on every turn, and the app id stays the only route', async () => {
+  const directory = path.join(temporaryDirectory, 'module-composition');
+  const sourceRow = {
+    session_id: SOURCE_SESSION_ID,
+    provider: 'claude',
+    provider_session_id: SOURCE_PROVIDER_SESSION_ID,
+    project_path: PROJECT_PATH,
+    jsonl_path: source.jsonlPath,
+    model: null,
+    effort: null,
+    model_provider_id: null,
+  };
+  const suppressed: Array<{ provider: string; providerSessionId: string }> = [];
+  const module = createDiscussionsModule({
+    directory,
+    getSessionById: (sessionId) => (sessionId === SOURCE_SESSION_ID ? sourceRow : null),
+    getSessionByProviderSessionId: (providerSessionId) => (
+      providerSessionId === SOURCE_PROVIDER_SESSION_ID ? sourceRow : null
+    ),
+    forkFor: () => fakeFork,
+    suppressForkSession: (provider, providerSessionId) => {
+      suppressed.push({ provider, providerSessionId });
+    },
+  });
+
+  const app = express();
+  app.use(express.json());
+  app.use('/api/discussions', module.router);
+  app.use(errorHandler);
+  const server = await listen(app);
+  try {
+    const created = await postJson(server.baseUrl, '/api/discussions', {
+      sourceSessionId: SOURCE_SESSION_ID,
+      anchorId: ASSISTANT_ANCHOR,
+    });
+    assert.equal(created.status, 201);
+    const { discussion } = (await created.json()) as { discussion: { id: string; sessionId: string } };
+
+    // The fork's ordinary session row is suppressed the moment the discussion
+    // exists: the sidebar must never offer it as an editable mainline session.
+    assert.deepEqual(suppressed, [{ provider: 'claude', providerSessionId: FORK_PROVIDER_SESSION_ID }]);
+
+    // A later scan reads this index and skips the fork transcript.
+    assert.deepEqual([...(await module.forkSessionIds())], [FORK_PROVIDER_SESSION_ID]);
+
+    // A send runs startOrResume; the transcript changes then, and a scan after
+    // it may create the row again, so that entry point suppresses too.
+    const start = await module.startOrResume(discussion.id);
+    assert.equal(start.launch.providerSessionId, FORK_PROVIDER_SESSION_ID);
+    assert.deepEqual(suppressed, [
+      { provider: 'claude', providerSessionId: FORK_PROVIDER_SESSION_ID },
+      { provider: 'claude', providerSessionId: FORK_PROVIDER_SESSION_ID },
+    ]);
+
+    // The APPLICATION id remains the only route to the discussion; the fork id
+    // never becomes a route identity.
+    const direct = await fetch(
+      `${server.baseUrl}/api/discussions/by-session/${encodeURIComponent(discussion.sessionId)}`,
+    );
+    assert.equal(direct.status, 200);
+    const payload = (await direct.json()) as { session: { sessionId: string; providerSessionId: string } };
+    assert.equal(payload.session.sessionId, discussion.sessionId);
+    assert.equal(payload.session.providerSessionId, FORK_PROVIDER_SESSION_ID);
+    const byFork = await fetch(
+      `${server.baseUrl}/api/discussions/by-session/${encodeURIComponent(FORK_PROVIDER_SESSION_ID)}`,
+    );
+    assert.equal(byFork.status, 404);
+  } finally {
+    await server.stop();
   }
 });
