@@ -69,6 +69,25 @@ export type AppAssetPathStoreOptions = {
 
 const BACKUP_SUFFIX_MARKER = '.bak-asset-migration-';
 
+/** How long a migration connection waits on a held lock before surfacing SQLITE_BUSY. */
+const BUSY_TIMEOUT_MS = 5000;
+/** Open the app DB with the concurrency protection the server's shared connection uses. */
+function openDatabase(databasePath: string, options?: Database.Options): Database.Database {
+  const database = new Database(databasePath, options);
+  database.pragma(`busy_timeout = ${BUSY_TIMEOUT_MS}`);
+  return database;
+}
+/** Snapshot a live DB with VACUUM INTO; a raw file copy misses the committed WAL tail. */
+function backupSqliteDatabase(sourcePath: string, backupPath: string): void {
+  const database = openDatabase(sourcePath, { readonly: true, fileMustExist: true });
+  try {
+    fs.rmSync(backupPath, { force: true }); // VACUUM INTO refuses to overwrite
+    database.exec(`VACUUM INTO '${backupPath.replace(/'/g, "''")}'`);
+  } finally {
+    database.close();
+  }
+}
+
 /** SQLite columns that can hold an attachment path, grouped per table. */
 const SQLITE_DOCUMENT_COLUMNS: Array<{
   table: string;
@@ -127,7 +146,7 @@ export function createAppAssetPathStore(options: AppAssetPathStoreOptions): Asse
       }
       if (!options.databasePath || !fs.existsSync(options.databasePath)) return documents;
 
-      const database = new Database(options.databasePath, {
+      const database = openDatabase(options.databasePath, {
         readonly: true,
         fileMustExist: true,
       });
@@ -176,7 +195,11 @@ export function createAppAssetPathStore(options: AppAssetPathStoreOptions): Asse
       const backupPaths: string[] = [];
       for (const filePath of readableFiles()) {
         const backupPath = `${filePath}${BACKUP_SUFFIX_MARKER}${stamp}`;
-        fs.copyFileSync(filePath, backupPath);
+        if (filePath === options.databasePath) {
+          backupSqliteDatabase(filePath, backupPath);
+        } else {
+          fs.copyFileSync(filePath, backupPath);
+        }
         backupPaths.push(backupPath);
       }
       return backupPaths;
@@ -196,7 +219,7 @@ export function createAppAssetPathStore(options: AppAssetPathStoreOptions): Asse
       if (!options.databasePath) {
         throw new Error('cannot write SQLite documents without a database path');
       }
-      const database = new Database(options.databasePath);
+      const database = openDatabase(options.databasePath);
       try {
         const applyAll = database.transaction(() => {
           for (const update of sqliteUpdates) {
@@ -221,7 +244,16 @@ export function createAppAssetPathStore(options: AppAssetPathStoreOptions): Asse
         if (markerIndex === -1) {
           throw new Error(`not an asset-migration backup path: ${backupPath}`);
         }
-        fs.copyFileSync(backupPath, backupPath.slice(0, markerIndex));
+        const targetPath = backupPath.slice(0, markerIndex);
+        if (targetPath === options.databasePath) {
+          // A live connection keeps the authoritative tail in -wal; copying over it corrupts the DB.
+          for (const suffix of ['-wal', '-shm']) {
+            if (fs.existsSync(targetPath + suffix)) {
+              throw new Error(`refusing to restore over a live database (${targetPath}${suffix} exists); stop the service first`);
+            }
+          }
+        }
+        fs.copyFileSync(backupPath, targetPath);
       }
     },
   };

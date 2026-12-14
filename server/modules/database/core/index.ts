@@ -150,6 +150,15 @@ function restrictDatabaseFilePermissions(dbPath: string): void {
 let instance: Database.Database | null = null;
 
 /**
+ * How long a connection waits on a held lock before surfacing `SQLITE_BUSY`.
+ *
+ * The server, the CLI and the asset-migration command all open this same file.
+ * SQLite's default of 0 makes every concurrent read/write pair fail instantly
+ * with `database is locked`, so the connection must opt into waiting.
+ */
+const DATABASE_BUSY_TIMEOUT_MS = 5000;
+
+/**
  * Returns the shared database connection, creating it on first call.
  *
  * The first invocation:
@@ -174,11 +183,28 @@ export function getConnection(databasePath?: string): Database.Database {
     fs.closeSync(fs.openSync(dbPath, 'a', 0o600));
   }
   instance = new Database(dbPath);
-  restrictDatabaseFilePermissions(dbPath);
+
+  // Concurrent access protection. The default rollback journal makes a writer
+  // take an exclusive lock, so readers block writers and vice versa; WAL lets
+  // readers run during a write. A non-zero busy_timeout makes a writer wait for
+  // a held lock instead of failing immediately with `database is locked`, and
+  // NORMAL is the durability/throughput pairing the WAL documentation advises.
+  instance.pragma('journal_mode = WAL');
+  instance.pragma(`busy_timeout = ${DATABASE_BUSY_TIMEOUT_MS}`);
+  instance.pragma('synchronous = NORMAL');
 
   // app_config must exist immediately — the auth middleware reads
   // the JWT secret at module-load time, before initializeDatabase() runs.
   instance.exec(APP_CONFIG_TABLE_SCHEMA_SQL);
+
+  // Read the journal mode back from the live connection: WAL can silently fall
+  // back to the rollback journal (e.g. on a filesystem without shared memory),
+  // and the startup log is the one place that degradation is visible.
+  const activeJournalMode = instance.pragma('journal_mode', { simple: true });
+  console.log('Database journal mode:', activeJournalMode);
+
+  // Tighten the main file and the WAL/SHM sidecars the pragmas above create.
+  restrictDatabaseFilePermissions(dbPath);
 
   return instance;
 }
