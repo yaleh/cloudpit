@@ -88,7 +88,7 @@ loop:
   # append-only surface. never_relax stays empty; any future entry here must be justified as
   # append-only and non-semantic.
   touches_relax:
-    mode: shadow
+    mode: live
     after_minutes: 30
     max_relaxed_inflight: 2
     shared_files:
