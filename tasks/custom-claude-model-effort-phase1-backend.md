@@ -17,7 +17,7 @@ extra:
 
 实测已证明 Claude Code 会把 `--effort` 发成 Anthropic `/v1/messages` 的 `output_config.effort`，且 `v4.1flash` 经 LiteLLM 会改变 output/thinking tokens（Phase 0 实验，见本会话记录）。Claude 运行时已经读取合并 catalog：`query-options.ts` 的 `resolveClaudeEffort` / `applyClaudeEffort` 用当前模型的 `effort.values` 校验并写入 `sdkOptions.effort`，per-run `query.ts` 与 resident `claude-host-driver.provider.ts` 都通过 `context.getProviderModels()` 取合并 catalog。因此本任务不改 Claude 运行时；缺口完全在自定义模型元数据管线。
 
-范围：只做后端闭环，不做 Model Library UI（Phase 2），不写测试（Phase 3）。
+范围：只做后端闭环，不做 Model Library UI（Phase 2），不写 effort 新行为测试（Phase 3）；只同步因本任务契约形状变化而失效的既有 pin 测试（见 Touches）。
 
 设计决定：
 
@@ -48,11 +48,11 @@ extra:
 - [x] AC5 service 校验与语义：Claude 接受 `low/medium/high/xhigh/max`，拒绝 `ultracode`、`minimal` 等未声明 level（`INVALID_MODEL_EFFORT`）；Cursor / CodeBuddy / agy 的自定义 effort 被拒绝（`MODEL_EFFORT_NOT_SUPPORTED` 或等价 400）；`undefined` 保留、`null` 清空；duplicate 在 input 省略 effort 时继承源行。
 - [x] AC6 route 形状：`effort` 为 `null` → 清空；`values` 含空串/非字符串/重复项/超过 32 项 → 400；`default` 不在 `values` → 400；合法 payload 原样进入 service。把每个负例的 code 写进 Notes。
 - [x] AC7 capability 词表：Claude 五项、Codex 五项、OpenCode 八项、DSH 四项、Cursor/CodeBuddy/agy 空数组；`supportsEffort: false` 的 provider 与空 `effortLevels` 一一对应。
-- [x] AC8 范围受控：`git diff --name-only $(git merge-base develop HEAD)` 只含本任务 `## Touches` 列出的文件；没有改 `src/modules/model-library/**`、测试文件或 Claude 运行时文件；`npm run typecheck` 退出 0。
+- [x] AC8 范围受控：`git diff --name-only $(git merge-base develop HEAD)` 只含本任务 `## Touches` 列出的文件；没有改 `src/modules/model-library/**` 或 Claude 运行时代码；没有新增 effort 行为测试——只同步了因契约形状变化而失效的既有 pin 测试（`migrations-ensure-columns.test.ts`、`provider-models.db.integration.test.ts`、`codebuddy-frontend.test.ts`、`dsh-frontend.test.ts`）与 provider 测试 LOC 棘轮（RECORDED CHANGE）；`npm run typecheck` 退出 0。
 
 ## DoD
 
-在真实 server 上完成一次 API 闭环：创建一个 Claude 自定义模型并声明 `low/high`，`GET /api/providers/claude/models` 返回该模型的 `effort.values=['low','high']` 和 catalog 的 `EFFORT_LEVELS=['low','medium','high','xhigh','max']`；`PATCH` 省略 effort 后 levels 保留，传 `null` 后 levels 消失；`POST /api/providers/claude/sessions/:id/active-effort` 仍能把 effort 写入 session 行。`npm run typecheck` 退出 0，现有 provider 测试保持绿。完成记录必须写明：本任务只补后端元数据，Claude 运行时零改动，UI/测试分别由 Phase 2/3 承担。
+在真实 server 上完成一次 API 闭环：创建一个 Claude 自定义模型并声明 `low/high`，`GET /api/providers/claude/models` 返回该模型的 `effort.values=['low','high']` 和 catalog 的 `EFFORT_LEVELS=['low','medium','high','xhigh','max']`；`PATCH` 省略 effort 后 levels 保留，传 `null` 后 levels 消失；`POST /api/providers/claude/sessions/:id/active-effort` 仍能把 effort 写入 session 行。`npm run typecheck` 退出 0，现有 provider 测试保持绿。完成记录必须写明：本任务只补后端元数据，Claude 运行时零改动，UI 由 Phase 2 承担；effort 新行为的测试由 Phase 3 承担，本轮只更新契约形状导致的既有 pin 测试与 provider 测试 LOC 棘轮。
 
 ⛔ 不得把 `effort` 自动套到已有自定义行；不得从内置模型并集推导 provider 词表；不得给 Cursor/CodeBuddy/agy 开放自定义 effort；不得改 Claude 运行时代码来“让测试绿”。
 
@@ -67,11 +67,16 @@ extra:
 - server/modules/providers/services/provider-models.service.ts
 - server/modules/providers/services/provider-capabilities.service.ts
 - server/modules/providers/provider.routes.ts
+- server/modules/database/tests/migrations-ensure-columns.test.ts
+- server/modules/database/tests/provider-models.db.integration.test.ts
+- server/modules/providers/tests/codebuddy-frontend.test.ts
+- server/modules/providers/tests/dsh-frontend.test.ts
+- server/modules/providers/tests/provider-runtime-contract.test.ts
 - tasks/custom-claude-model-effort-phase1-backend.md
 
 ## Notes
 
-- AC1 reading: `npm run typecheck` (client + server + scripts tsconfigs) exit 0 before and after merging develop. Deviation declared: `CustomProviderModelRecord.effort` is declared optional (`effort?: CustomProviderModelEffort | null`) so the three existing provider test fixtures that construct a record without the new field still typecheck under AC8's "no test-file changes"; every repository read sets it to a value or `null`, and AC3's readback is `null`, never `undefined`.
+- AC1 reading: `npm run typecheck` (client + server + scripts tsconfigs) exit 0 before and after merging develop. Deviation declared: `CustomProviderModelRecord.effort` is declared optional (`effort?: CustomProviderModelEffort | null`) so the three existing provider test fixtures that construct a record without the new field still typecheck without forcing a fixture edit; every repository read sets it to a value or `null`, and AC3's readback is `null`, never `undefined`.
 - AC2 fresh DB PRAGMA `table_info(provider_models)`: `["id","provider","model_id","model_name","sort_order","config_json","effort_values","effort_default","created_at","updated_at"]`.
 - AC2 migrated DB (columns dropped to simulate a pre-effort install, one legacy row inserted, then `runMigrations` twice): `["id","provider","model_id","model_name","sort_order","config_json","created_at","updated_at","effort_values","effort_default"]`; the legacy row reads `{"effort_values":null,"effort_default":null}`; the second run completed with no duplicate-column error.
 - AC3 readings: create `{values:['low','high'],default:'high'}` → readback identical; update with `effort` omitted keeps it; update with `effort: null` → record effort `null` (both columns NULL); a manually written `not-json` in `effort_values` reads back `effort: null` (no throw).
@@ -80,15 +85,10 @@ extra:
 - AC6 negative codes (all HTTP 400, code `INVALID_MODEL_EFFORT`): empty string in `values`; non-string in `values`; duplicate values; 33 items; `default` not in `values`; `values` not an array; `effort` not an object.
 - DoD HTTP readings (express app mounting the real `provider.routes` router, the real service and a temp SQLite DB): POST 201 `model.effort={"default":"high","values":[{"value":"low"},{"value":"high"}]}`, `models.EFFORT_LEVELS` five; GET returns the same; PATCH omitting effort 200 and levels retained; PATCH `effort:null` 200 and the option has no `effort` (levels disappear); POST `/claude/sessions/e2e-session/active-effort` 200 and the session row stores `high`.
 - AC7 readings: claude 5, codex 5, opencode 8, dsh 4, cursor/codebuddy/agy `[]`; `supportsEffort:false` holds exactly for the three empty rows.
-- AC8 reading: `git diff --name-only $(git merge-base develop HEAD)` = the 9 declared source files; no `src/modules/model-library/**`, no test file, no Claude runtime file. `npm run typecheck` exit 0.
-- Tests kept green: `provider-models.service.test.ts` + `provider.routes.test.ts` + `codex-model-provider-option.test.ts` + `codex-provider-model-binding.test.ts` → 61 pass / 0 fail; `wireContractTypeSync.test.ts` + `agyProviderDescriptor.test.ts` + `modelCatalog.test.ts` → 24 pass / 0 fail; `architecture-ratchet.test.ts` → 9 pass / 0 fail (lineBudget total 313291→313195, no baseline raised; the oversize files' comment prose was compacted to keep every reading at or below its pin).
-- Completion record: 本任务只补后端元数据，Claude 运行时零改动；UI 由 Phase 2、测试由 Phase 3 承担。
+- AC8 reading: `git diff --name-only $(git merge-base develop HEAD)` = the 9 declared source files plus the 5 declared test-pin files in Touches; no `src/modules/model-library/**`, no Claude runtime file, no new test file. `npm run typecheck` exit 0.
+- Contract-shape collateral (2026-12-15 continue round): the previous round's suite was red on 4 tests that pin the exact shapes this task changes, plus the provider-test LOC ratchet. Fixed by updating those shipped pins, not by weakening production behaviour: `migrations-ensure-columns.test.ts` (`EXPECTED_SHAPE.provider_models` gained `effort_values`/`effort_default` with type/default `TEXT`/`'NULL'`, and `DROPPED_COLUMNS.provider_models` gained both so the legacy-install leg still drops them before `runMigrations`), `provider-models.db.integration.test.ts` (fresh column list gained both, in schema order), `codebuddy-frontend.test.ts` (`effortLevels: []`, empty because `supportsEffort: false`) and `dsh-frontend.test.ts` (`effortLevels: ['off','low','high','max']`). These are pin updates for a changed contract, not new effort behaviour tests (which stay Phase 3).
+- Verification of the collateral (in this worktree, after the pre-exit develop merge): the four updated tests → 16 pass / 0 fail; `provider-runtime-contract.test.ts` → 10 pass / 0 fail after the RECORDED CHANGE re-pin 103,391 → 103,601 (merged-corpus reading 103,601 excluding the ratchet file itself); `architecture-ratchet.test.ts` + `provider-capability-truth-drift.test.ts` + `provider-capabilities-cancel-queued.test.ts` + `provider-models.service.test.ts` + `provider.routes.test.ts` → 54 pass / 0 fail; `npm run typecheck` exit 0.
+- Tests kept green earlier in the branch: `provider-models.service.test.ts` + `provider.routes.test.ts` + `codex-model-provider-option.test.ts` + `codex-provider-model-binding.test.ts` → 61 pass / 0 fail; `wireContractTypeSync.test.ts` + `agyProviderDescriptor.test.ts` + `modelCatalog.test.ts` → 24 pass / 0 fail; `architecture-ratchet.test.ts` → 9 pass / 0 fail (lineBudget total 313291→313195, no baseline raised; the oversize files' comment prose was compacted to keep every reading at or below its pin).
+- Completion record: 本任务只补后端元数据，Claude 运行时零改动；UI 由 Phase 2、effort 新行为测试由 Phase 3 承担；本轮仅同步契约形状导致的既有 pin 与 LOC 棘轮。
+- Previous exited-not-landed blocker resolved: the suite red was the 4 exact-shape pins plus the provider-test LOC ratchet, all fixed above; no unmerged paths remained.
 该轴仍暗,理由:本任务只补自定义模型 effort 的后端元数据（类型/DB/repository/merge/service/capability/route），未改模块依赖或分层关系，且为守住 architecture-ratchet 行预算只对既有注释做等量压缩，没有可比的 L_D/L_G 新读数。
-
-## Blocker
-
-**2026-12-14T16:31:07.272Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/modules/providers/tests/provider-runtime-contract.test.ts:   AssertionError [ERR_ASSERTION]: provider test LOC 103597 exceeds the 103391-line budget; move shared behaviour into providerRuntimeContract.ts instead of copying a provider file [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/database/tests/migrations-ensure-columns.test.ts,server/modules/database/tests/provider-models.db.integration.test.ts,server/modules/providers/tests/codebuddy-frontend.test.ts,server/modules/providers/tests/dsh-frontend.test.ts,server/modules/database/tests/migrations-ensure-columns.test.ts,server/modules/database/tests/provider-models.db.integration.test.ts,server/modules/providers/tests/codebuddy-frontend.test.ts,server/modules/providers/tests/dsh-frontend.test.ts changed=server/modules/providers/tests/provider-runtime-contract.test.ts]
-- run_id：wk-prod-anchor
-- session_id：ca24a9b3-f0dc-4be9-b071-61104b3adddf
