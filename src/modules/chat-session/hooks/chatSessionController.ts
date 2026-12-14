@@ -98,6 +98,7 @@ function chatSessionBody(
   } = inputs;
   const [currentSessionId, setCurrentSessionId] = hooks.useState<string | null>(selectedSession?.id || null);
   const [isLoadingSessionMessages, setIsLoadingSessionMessages] = hooks.useState(false);
+  const [isFirstOpenFillActive, setFirstOpenFillActive] = hooks.useState(false);
   const [isLoadingMoreMessages, setIsLoadingMoreMessages] = hooks.useState(false);
   const [hasMoreMessages, setHasMoreMessages] = hooks.useState(false);
   const [totalMessages, setTotalMessages] = hooks.useState(0);
@@ -321,6 +322,7 @@ function chatSessionBody(
     isActive,
     transcript: chatMessages,
     isLoadingSessionMessages,
+    isFirstOpenFillActive,
     isPageLoadInFlight,
     hasOlderPage: hasMoreMessages && !allMessagesLoadedRef.current,
     paginationBusy: isLoadingMoreMessages,

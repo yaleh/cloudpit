@@ -380,15 +380,12 @@ export function createSessionStore() {
             limit: opts.limit ?? SESSION_MESSAGES_PAGE_SIZE,
             offset: slot.offset,
           });
-          // The owner may have changed while the network request was in flight.
-          // A late page must not mutate the active slot after its reader took over.
+          // A late page must not mutate a slot whose reader took over mid-flight.
           if (!canRequest()) break;
           const olderMerge = mergeOlderServerPage(cachedMessages, data.messages);
-          const shiftedWhileFetching = (
-            data.total !== expectedTotal
+          const shiftedWhileFetching = data.total !== expectedTotal
             || olderMerge.overlapLength > 0
-            || !olderPagePrecedesCachedHistory(data.messages, cachedMessages)
-          );
+            || !olderPagePrecedesCachedHistory(data.messages, cachedMessages);
 
           if (shiftedWhileFetching) {
             if (attempt > 0 || !canRequest()) break;

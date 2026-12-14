@@ -47,6 +47,8 @@ export type TranscriptScrollControllerArgs = {
   transcript: readonly unknown[];
   /** The first page is still landing; the initial settle waits for it. */
   isLoadingSessionMessages: boolean;
+  /** A fresh attached-latest open currently owns first-open reads and placements. */
+  isFirstOpenFillActive: boolean;
   /** A page read owns the viewport until it lands (the session hook's fetch flag). */
   isPageLoadInFlight: () => boolean;
   /** An older page exists behind the reader's current window. */
@@ -116,6 +118,7 @@ export function transcriptScrollBody(
     isActive,
     transcript,
     isLoadingSessionMessages,
+    isFirstOpenFillActive,
     isPageLoadInFlight,
     paginationBusy,
     sessionKey,
@@ -287,17 +290,15 @@ export function transcriptScrollBody(
    */
   const judgeTranscriptGrowth = hooks.useCallback((): { container: HTMLDivElement; bottom: number } | null => {
     const container = containerRef.current;
-    if (
-      !container
-      || !argsRef.current.isActive
-      || argsRef.current.isLoadingSessionMessages
-      || firstOpenFillActiveRef.current
-    ) return null;
+    if (!container || !argsRef.current.isActive || argsRef.current.isFirstOpenFillActive) return null;
     // A restore or a jump owns the viewport until it has placed it; a pin
     // written first would land where the user did not ask to be, and the restore
     // would then read that offset as the position to keep.
     if (restoreRef.current.pending || jumpRef.current.active) return null;
     if (argsRef.current.isPageLoadInFlight()) return null;
+    // A short pane is already at its only offset; a clamped write would only
+    // re-seat 0 on every growth frame while the first screen is still arriving.
+    if (container.scrollHeight <= container.clientHeight) return null;
 
     const previous = positionRef.current.geometry;
     positionRef.current.geometry = {
@@ -552,7 +553,7 @@ export function transcriptScrollBody(
   hooks.useEffect(() => {
     if (!isActive) return;
     const restore = restoreRef.current;
-    if (!restore.initialPending || !containerRef.current || isLoadingSessionMessages || firstOpenFillActiveRef.current) return;
+    if (!restore.initialPending || !containerRef.current || isLoadingSessionMessages || isFirstOpenFillActive) return;
     // Nothing to settle on yet. This stays owed on purpose: an un-hydrated first
     // open commits an empty transcript before its first page lands, and clearing
     // it here would leave the arriving page without any bottom placement.
@@ -574,12 +575,7 @@ export function transcriptScrollBody(
       ),
       writeScrollTop,
     });
-    initialSettleCancelRef.current = cancel;
-    return () => {
-      cancel();
-      if (initialSettleCancelRef.current === cancel) initialSettleCancelRef.current = null;
-    };
-  }, [transcript.length, isActive, isLoadingSessionMessages, writeScrollTop]);
+  }, [transcript.length, isActive, isLoadingSessionMessages, isFirstOpenFillActive, writeScrollTop]);
 
   // Keeps the position a re-activated tab restores at current. Every render, so
   // the reading survives whatever else moved the pane.
@@ -593,18 +589,18 @@ export function transcriptScrollBody(
   /** The deferred pin a growing transcript asks for while the reader is following. */
   hooks.useEffect(() => {
     if (!isActive) return;
-    if (!containerRef.current || transcript.length === 0 || firstOpenFillActiveRef.current) return;
+    if (!containerRef.current || transcript.length === 0 || isFirstOpenFillActive) return;
     if (isPageLoadInFlight() || paginationBusy || restoreRef.current.pending) return;
     if (jumpRef.current.active) return;
 
     if (!isUserScrolledUp) {
       setTimeout(() => {
-        if (!detachedRef.current && !firstOpenFillActiveRef.current) {
+        if (!detachedRef.current && !argsRef.current.isFirstOpenFillActive) {
           scrollToBottom();
         }
       }, 50);
     }
-  }, [transcript.length, isActive, paginationBusy, isUserScrolledUp, isPageLoadInFlight, scrollToBottom]);
+  }, [transcript.length, isActive, isFirstOpenFillActive, paginationBusy, isUserScrolledUp, isPageLoadInFlight, scrollToBottom]);
 
   /**
    * The pane's scroll entry: viewport bookkeeping first, then the session

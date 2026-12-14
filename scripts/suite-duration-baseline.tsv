@@ -731,4 +731,7 @@
 # (gap-agy-fork-real-acceptance, added 2026-12-14): the file's own default run (cheap
 # capability arm + the gated real arm skipped) measured 3907 ms; the real arm's own
 # isolated invocation measured 22075 ms and is recorded in the committed evidence.
+# Re-measured 2026-12-14 by gap-ac507-acceptance-build-freshness-rebuild-stale-dist with
+# the new gate-free (build) arm included: 3896 ms, still below the 3907 ms reading, so
+# the line is not re-pinned. A stale-dist rebuild+real invocation measured 62083 ms.
 3907	server/modules/providers/tests/agy-fork-real-app-acceptance.test.ts

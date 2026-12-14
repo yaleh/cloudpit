@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { expect, test } from '@playwright/test';
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 
 // AC-106: a transcript sitting at the bottom follows content that grows in place — the last row getting
 // taller with no new row and no store write — while a transcript the user has scrolled away from is left
@@ -567,10 +567,29 @@ const AC110_VIEWPORT = { width: 1440, height: 6000 };
 const AC110_FIRST_PAGE_ROWS = 20;
 /** How long the window under test stays open, in milliseconds. */
 const AC110_SAMPLE_WINDOW_MS = 2_000;
+/** How often the window samples, in milliseconds. */
+const AC110_SAMPLE_INTERVAL_MS = 160;
+/**
+ * How many samples the window takes — a fixed count rather than a wall-clock deadline.
+ *
+ * The criterion asks two consecutive runs for field-identical readings, and a count derived from
+ * `Date.now()` made the number of samples (and the length of every per-sample array) follow the host's
+ * scheduling by one or two. The window is the same ~2s either way; the count is what the reading promises.
+ */
+const AC110_SAMPLE_COUNT = Math.floor(AC110_SAMPLE_WINDOW_MS / AC110_SAMPLE_INTERVAL_MS);
 /** How long the sample waits for a resize that never comes before reading anyway. */
 const AC110_SAMPLE_FALLBACK_MS = 120;
 /** The anchored row's offset may move by at most this, in CSS pixels. */
 const AC110_DRIFT_PX = 2;
+/**
+ * The page size of every *older*-page read — `OLDER_MESSAGES_PAGE_SIZE`, the only widening request the
+ * transcript makes. The first page asks with `SESSION_MESSAGES_PAGE_SIZE` (20) and is never intercepted here:
+ * AC-110's fixture stands on a 20-row first screen, and this case may only change what happens to the read
+ * for the rows *behind* it.
+ */
+const AC110_OLDER_PAGE_LIMIT = 50;
+/** The one endpoint AC-110's ledger watches; every read this app makes of a session's persisted rows. */
+const AC110_OLDER_PAGE_ROUTE = /\/api\/providers\/sessions\/[^/]+\/messages(\?|$)/;
 /** The content column: the pane's last child, the box whose growth the follow watches. */
 const CONTENT_COLUMN = `${PANE} > div:last-child`;
 
@@ -838,6 +857,75 @@ const wheelUntilPrepended = async (page: Page, originalFirst: string, previousRo
     }
   }
   throw new Error('the wheel over the pane never made the transcript prepend an older page');
+};
+
+/** Which side of the wheel an older-page read was made on — the gesture is what separates the two causes. */
+type OlderPageReadPhase = 'before-wheel' | 'after-wheel';
+
+/** One `limit=50` read the page made, and what the route answered it with. */
+type OlderPageRead = {
+  phase: OlderPageReadPhase;
+  status: number;
+  /** Rows the answer carried; 0 for the refused read, because the refusal carries none. */
+  messages: number;
+};
+
+type OlderPageReadLedger = {
+  phase: OlderPageReadPhase;
+  reads: OlderPageRead[];
+};
+
+/**
+ * Intercepts the transcript's *older*-page read, and keeps the ledger of every one the case caused.
+ *
+ * AC-110's fixture is a first screen with nothing to scroll and an older page still behind it. That is also
+ * exactly the state a fresh attached-latest open now fills by itself (the bounded older fill): the fill reads
+ * the older page and pins to the bottom, so the first screen overflows before the wheel is ever sent. The
+ * fixture does not get that default fill taken away — it is real product behaviour with its own case. It stands
+ * on the product's *failure* path instead: while {@link OlderPageReadLedger.phase} is `before-wheel` the fill's
+ * own read is answered `503`, which `sessionStore.fetchMore` catches, and the fill stops on `if (!read) return`
+ * having changed neither the window nor `hasMore`. The first screen therefore stays at 20 rows with nothing to
+ * scroll, and the wheel below is still the only thing that may ask for the page.
+ *
+ * A `5xx` rather than `route.abort()`: `requestfailed` is part of this spec's own evidence surface, and a read
+ * the server *refused* is the degrade path the app has to survive, not a network error the browser has to
+ * report. Only `limit=50` is touched; the first page's `limit=20` always passes through untouched.
+ */
+const installOlderPageReadLedger = async (
+  page: Page,
+  ledger: OlderPageReadLedger,
+): Promise<(route: Route) => Promise<void>> => {
+  const handler = async (route: Route) => {
+    const limit = new URL(route.request().url()).searchParams.get('limit');
+    if (limit !== String(AC110_OLDER_PAGE_LIMIT)) {
+      await route.fallback();
+      return;
+    }
+    if (ledger.phase === 'before-wheel') {
+      ledger.reads.push({ phase: ledger.phase, status: 503, messages: 0 });
+      await route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: false,
+          error: 'e2e: the fresh open\'s bounded older-page read is refused, so the fixture keeps its first screen',
+        }),
+      });
+      return;
+    }
+    // The gesture's own read is served by the real backend and read back, so the ledger records what really
+    // arrived rather than only that the route stopped refusing.
+    const response = await route.fetch();
+    const body = await response.json().catch(() => null) as { data?: { messages?: unknown[] } } | null;
+    ledger.reads.push({
+      phase: ledger.phase,
+      status: response.status(),
+      messages: Array.isArray(body?.data?.messages) ? body.data.messages.length : 0,
+    });
+    await route.fulfill({ response });
+  };
+  await page.route(AC110_OLDER_PAGE_ROUTE, handler);
+  return handler;
 };
 
 /** The offset of a row's top from the pane's top, in CSS pixels — the row's place in the viewport. */
@@ -3156,6 +3244,12 @@ test.describe('transcript follow in a real browser', () => {
     // The app's clock is moved past the transcript's last turn so a row it adds now sorts *after* the
     // seeded ones. It is still running — this fixes the wall clock, not the timers the app waits on.
     await page.clock.setFixedTime(new Date(seededTranscriptEndsAt() + 3_600_000));
+    // Before the document loads: the fresh attached-latest open now fills a short first screen by reading the
+    // older page itself, which would consume the very state this case measures. The route keeps that read
+    // failing until the wheel is about to ask for the page, so the fixture arrives on the fill's real degrade
+    // path instead of the case having the fill switched off.
+    const olderPageReads: OlderPageReadLedger = { phase: 'before-wheel', reads: [] };
+    const serveOlderPages = await installOlderPageReadLedger(page, olderPageReads);
     await page.goto('/');
     // The second navigation of this spec, and the one the startup guard never covered — see
     // `settleSecondDocument` for why an unguarded document here is the criterion's own red.
@@ -3178,6 +3272,16 @@ test.describe('transcript follow in a real browser', () => {
     await waitForSettledPane(page);
     await pointAtPane(page);
 
+    // The state the case stands on has to be the fill's degrade path, not a first screen the fill never tried
+    // to fill. Waiting for the refused read here also pins the ledger's split: everything recorded before the
+    // phase flips below was caused by the open, and everything after it by the wheel.
+    await expect
+      .poll(() => olderPageReads.reads.filter((read) => read.phase === 'before-wheel').length, {
+        message: 'the bounded older fill has to have asked for an older page (and been refused) before the wheel',
+        timeout: 15_000,
+      })
+      .toBeGreaterThan(0);
+
     const fixture = await readFixture(page);
     expect(
       fixture.scrollHeight,
@@ -3193,6 +3297,9 @@ test.describe('transcript follow in a real browser', () => {
 
     // ── the prepend, from a real gesture over the pane and from nothing else ──
     await clearInstruments(page);
+    // From here the endpoint answers as the real server does: this read is the wheel's, and it must arrive as
+    // rows. The fill's own read happened above and was refused; nothing else asks before the gesture.
+    olderPageReads.phase = 'after-wheel';
     const prepended = await wheelUntilPrepended(page, originalFirst!, fixture.rows);
     expect(
       prepended.rows,
@@ -3222,6 +3329,25 @@ test.describe('transcript follow in a real browser', () => {
       'the prepend must be the wheel\'s doing — the criterion forbids reaching the pagination any other way',
     ).toBe(true);
 
+    // ── the arrival path, from the endpoint's own side ──
+    // The green above is only worth the path it arrived by: the open's own read has to have been refused (that
+    // is what kept the first screen short), and the wheel's read has to have been served with the rows. Reading
+    // the ledger keeps "the fill did not fill" from being equally consistent with "the fill never ran".
+    const beforeWheelReads = olderPageReads.reads.filter((read) => read.phase === 'before-wheel');
+    const afterWheelReads = olderPageReads.reads.filter((read) => read.phase === 'after-wheel');
+    expect(
+      beforeWheelReads.length,
+      'the fixture has to stand on the fill\'s refused read; without one the first screen was kept short some other way',
+    ).toBeGreaterThan(0);
+    expect(
+      beforeWheelReads.every((read) => read.status >= 500),
+      `every older-page read before the wheel has to have been refused (${JSON.stringify(beforeWheelReads)})`,
+    ).toBe(true);
+    expect(
+      afterWheelReads.some((read) => read.status === 200 && read.messages > 0),
+      `the wheel's older-page read has to have been served with rows (${JSON.stringify(afterWheelReads)})`,
+    ).toBe(true);
+
     // The restore is a single write, and the settle is what says it has landed;
     // the offset below is read after it, because it is the offset the window under
     // test starts from.
@@ -3246,9 +3372,8 @@ test.describe('transcript follow in a real browser', () => {
 
     // ── the window: ~2s of samples, each after layout and the observers' callbacks ──
     const samples: AnchorSample[] = [await sampleAnchor(page, originalFirst!)];
-    const deadline = Date.now() + AC110_SAMPLE_WINDOW_MS;
-    while (Date.now() < deadline) {
-      await page.waitForTimeout(160);
+    for (let index = 1; index < AC110_SAMPLE_COUNT; index += 1) {
+      await page.waitForTimeout(AC110_SAMPLE_INTERVAL_MS);
       samples.push(await sampleAnchor(page, originalFirst!));
     }
 
@@ -3276,7 +3401,11 @@ test.describe('transcript follow in a real browser', () => {
       scrollHeightBefore: Math.round(fixture.scrollHeight),
       scrollHeightAfterPrepend: Math.round(prepended.scrollHeight),
       paneClientHeight: Math.round(fixture.clientHeight),
-      restoreWrite: gestureReadings.__scrollWrites.map((write) => Math.round(write.value)),
+      // The positions the restore wrote (once each), not one entry per frame: a restore holds its row by
+      // re-writing the same offset on consecutive frames, and that repetition follows the frame clock, not the
+      // behaviour. The set is what the criterion compares across runs.
+      restoreWrite: [...new Set(gestureReadings.__scrollWrites.map((write) => Math.round(write.value)))],
+      wheelInputsBeforePrepend: gestureReadings.__scrollInputs.filter((event) => event.type === 'wheel').length,
       gapAfterRestorePx: Math.round(restored.gap),
       scrollTopAfterRestore: Math.round(restored.scrollTop),
       offset0Px: Math.round(offset0!),
@@ -3288,7 +3417,10 @@ test.describe('transcript follow in a real browser', () => {
       scrollTopRisePx: Math.round((highest - before.scrollTop) * 100) / 100,
       smallestGapPx: Math.round(smallestGap),
       scrollWritesInWindow: readings.__scrollWrites.map((write) => Math.round(write.value)),
-      downwardWritesInWindow: downwardWrites.length,
+      // The array, not only its length: "nothing wrote towards the bottom" is read from the values, and an
+      // empty array is the reading the criterion asks the run to print.
+      downwardWritesInWindow: downwardWrites.map((write) => Math.round(write.value)),
+      olderPageReads: olderPageReads.reads,
     })}`);
 
     expect(
@@ -3308,6 +3440,10 @@ test.describe('transcript follow in a real browser', () => {
       downwardWrites,
       `nothing may write the offset towards the bottom in the window (${JSON.stringify(downwardWrites)})`,
     ).toEqual([]);
+
+    // The route belonged to this case's fixture, not to the file: the cases after it read the real endpoint
+    // with no refusal left installed.
+    await page.unroute(AC110_OLDER_PAGE_ROUTE, serveOlderPages);
 
     // The clock this case fixed belongs to the context, not to the case: `setFixedTime` installs
     // the emulation for every page that follows in this file, and it changes what the cases after

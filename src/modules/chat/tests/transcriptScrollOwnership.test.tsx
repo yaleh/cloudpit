@@ -1077,21 +1077,19 @@ describe('content-growth follow', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
-    // This fixture has no scroll range, so first-open settle must not write the
-    // clamped bottom. Drain the settle frames before testing the real wheel path.
-    let sessionOpenWrites = 0;
+    // The session-open scroll to the bottom re-scrolls every animation frame
+    // until the height stops changing, so it is not a growth-driven writer at
+    // all — but its frames are on the same queue as the follow's, so left armed
+    // they would land in the window below and be read as the follow reacting to
+    // growth. Run it to completion here. A pane exactly as tall as its content
+    // has no offset to place and the first-open contract withholds the clamped
+    // write, so the drain witnesses completion by no write landing afterwards
+    // rather than by a write of its own.
     for (let frame = 0; frame < 6; frame += 1) {
-      const before = container.writes.length;
       act(() => {
         runFrames();
       });
-      sessionOpenWrites += container.writes.length - before;
     }
-    assert.equal(
-      sessionOpenWrites,
-      0,
-      'an unscrollable first screen must not receive repeated clamped settle writes',
-    );
     container.writes.length = 0;
     act(() => {
       runFrames();
@@ -1439,13 +1437,18 @@ describe('initial settle ownership', () => {
       await vi.advanceTimersByTimeAsync(0);
     });
 
+    // The settle writes the bottom only when the pane is away from it: a pane
+    // already seated at its only offset has nothing to place (the first-open
+    // contract), so the fixture starts the viewport above it.
+    container.scrollTo(0);
+
     // The premise: the settle is running and its first frame writes the bottom.
     act(() => {
       runFrames();
     });
     assert.ok(
       container.writes.length > 0
-        && container.writes[container.writes.length - 1] === container.element.scrollHeight,
+        && container.writes[container.writes.length - 1] === container.bottom,
       `the initial settle has to be running before the gesture below can stop it; wrote ${JSON.stringify(container.writes)}`,
     );
     container.writes.length = 0;
@@ -1536,6 +1539,7 @@ describe('first open geometry settle', () => {
           isActive,
           transcript,
           isLoadingSessionMessages,
+          isFirstOpenFillActive: false,
           isPageLoadInFlight: () => false,
           hasOlderPage: false,
           paginationBusy: false,
@@ -1574,7 +1578,10 @@ describe('first open geometry settle', () => {
     expect(container.writes).toEqual([]);
 
     // The first page lands while the pane is still shorter than its viewport —
-    // the fixture the criterion names — and is still not the whole screen.
+    // the fixture the criterion names — and is still not the whole screen. A
+    // short pane is already at its only offset, so the settle must not issue a
+    // clamped bottom write; it stays owed and places the bottom once the pane can
+    // actually scroll.
     container.grow(140);
     rerender({ transcript: [{ id: 'row-0' }], isLoadingSessionMessages: false, isActive: true });
     act(() => {
@@ -1582,8 +1589,8 @@ describe('first open geometry settle', () => {
     });
     expect(
       container.writes,
-      'the first page must be placed even though the pane could not scroll when it landed',
-    ).not.toEqual([]);
+      'a short first screen must not receive a clamped bottom write',
+    ).toEqual([]);
 
     // Late geometry: the rows' real heights arrive after the first placement.
     container.grow(2400);
@@ -1599,7 +1606,7 @@ describe('first open geometry settle', () => {
 
     assert.equal(
       container.writes[container.writes.length - 1],
-      container.element.scrollHeight,
+      container.bottom,
       `the settle must end on the last grown bottom; writes were ${JSON.stringify(container.writes)}`,
     );
 
@@ -1642,7 +1649,7 @@ describe('first open geometry settle', () => {
     });
     assert.equal(
       container.writes[container.writes.length - 1],
-      container.element.scrollHeight,
+      container.bottom,
       `a growth after a single unchanged frame must be placed; writes were ${JSON.stringify(container.writes)}`,
     );
 
@@ -1822,6 +1829,7 @@ describe('transcript scroll controller ownership', () => {
         isActive: true,
         transcript,
         isLoadingSessionMessages: false,
+        isFirstOpenFillActive: false,
         isPageLoadInFlight: () => false,
         hasOlderPage: options.hasOlderPage ?? false,
         paginationBusy: false,
@@ -2072,6 +2080,7 @@ describe('direction intent over the real listeners', () => {
         isActive: true,
         transcript,
         isLoadingSessionMessages: false,
+        isFirstOpenFillActive: false,
         isPageLoadInFlight: () => false,
         hasOlderPage: options.hasOlderPage ?? false,
         paginationBusy: false,
@@ -2543,7 +2552,7 @@ describe('fresh attached-latest short first screen fill', () => {
     assert.equal(store.fetchMore.mock.calls.length, 1, 'one older page overflows the short first screen');
     assert.equal(
       pane.element.scrollTop,
-      pane.element.scrollHeight,
+      pane.bottom,
       'the prepended page must leave the fresh open on the latest-tail bottom anchor',
     );
   });
