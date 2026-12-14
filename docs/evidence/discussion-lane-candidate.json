@@ -1,27 +1,27 @@
 {
   "schemaVersion": 1,
-  "task": "gap-discussion-lane-acceptance-package",
-  "generatedAt": "2026-12-13T12:36:37.482Z",
+  "task": "gap-discussion-lane-final-candidate-mcp-recheck",
+  "generatedAt": "2026-12-14T05:06:30.000Z",
   "ok": true,
   "real": true,
   "candidate": {
-    "sha": "945df4832e45487c12004cc8d6f2d784c93dc82e",
-    "tree": "d0dbaf6fbb28bd66255212de227335cace351fd1",
-    "worktree": "/data/home/yale/work/claudecodeui-wt-gap-discussion-lane-real-entry-anchor",
+    "sha": "d62a7d859d3e6f703105bde8e507ed3289f5ba8b",
+    "tree": "4acf8828e9e707fe362c76de2f67cc126d57a8ca",
+    "worktree": "/data/home/yale/work/claudecodeui-worktrees/gap-discussion-lane-final-candidate-mcp-recheck",
     "clean": true,
     "goalRef": "goal/GOAL-057",
-    "goalSha": "7a1c42d0f3ea719e0021b257cf05e11dc536c1bc"
+    "goalSha": "d62a7d859d3e6f703105bde8e507ed3289f5ba8b"
   },
   "instance": {
-    "unit": "cloudpit-acceptance-6cf62f203a53d292",
-    "url": "http://127.0.0.1:20045",
-    "port": 20045,
-    "buildSha": "945df4832e45487c12004cc8d6f2d784c93dc82e",
-    "candidateSha": "945df4832e45487c12004cc8d6f2d784c93dc82e",
-    "treeSha": "d0dbaf6fbb28bd66255212de227335cace351fd1",
-    "mainPid": 3640861,
-    "invocationId": "a75880428a8d4c8db1170f21f68791e8",
-    "controlGroup": "/user.slice/user-1004.slice/user@1004.service/app.slice/cloudpit-acceptance-6cf62f203a53d292.service",
+    "unit": "cloudpit-acceptance-5879c1dbf57789c5",
+    "url": "http://127.0.0.1:30727",
+    "port": 30727,
+    "buildSha": "d62a7d859d3e6f703105bde8e507ed3289f5ba8b",
+    "candidateSha": "d62a7d859d3e6f703105bde8e507ed3289f5ba8b",
+    "treeSha": "4acf8828e9e707fe362c76de2f67cc126d57a8ca",
+    "mainPid": 2755067,
+    "invocationId": "da0abd4ad7a44c58832e23d0e168153a",
+    "controlGroup": "/user.slice/user-1004.slice/user@1004.service/app.slice/cloudpit-acceptance-5879c1dbf57789c5.service",
     "resources": {
       "memoryMaxBytes": 2147483648,
       "memorySwapMaxBytes": 0,
@@ -30,17 +30,19 @@
     },
     "health": {
       "status": "ok",
-      "buildSha": "945df4832e45487c12004cc8d6f2d784c93dc82e",
-      "checkedAt": "2026-12-13T12:36:35.590Z"
+      "buildSha": "d62a7d859d3e6f703105bde8e507ed3289f5ba8b",
+      "checkedAt": "2026-12-14T05:04:05.549Z"
     },
     "fixture": {
-      "username": "acceptance_64033fd9198b",
-      "projectId": "797834db-94b5-4e29-b397-0e6e7b376a37",
-      "projectDir": "/data/home/yale/work/claudecodeui-wt-gap-discussion-lane-real-entry-anchor/tmp/discussion-acceptance/state/projects/acceptance-fixture-project",
-      "sessionId": "c2ce5117-b6d3-4a46-91f2-11ae2c3a1bc0"
+      "username": "acceptance_ec3eb6fe36cb",
+      "projectId": "369675ad-3f6c-42a5-ba7a-9a3e00d63b16",
+      "projectDir": "/data/home/yale/work/claudecodeui-worktrees/gap-discussion-lane-final-candidate-mcp-recheck/tmp/final-state-3/projects/acceptance-fixture-project",
+      "sessionId": "138ebfc5-4fc9-454e-a2db-e42ad9dba4d7",
+      "model": "v4.1flash-anthropic"
     }
   },
   "browser": {
+    "channel": "chrome-devtools MCP",
     "real": true,
     "loginPassed": true,
     "projectOpened": true,
@@ -48,14 +50,38 @@
     "conversationVisible": true,
     "laneEntryVisible": true,
     "discussionCreated": true,
-    "discussionUrl": "http://127.0.0.1:20045/session/fe2c675e-fbc1-46d0-bd91-982afd374eb2",
-    "collectionVisible": false,
-    "origin": "http://127.0.0.1:20045",
-    "finalUrl": "http://127.0.0.1:20045/session/fe2c675e-fbc1-46d0-bd91-982afd374eb2",
+    "discussionUrl": "http://127.0.0.1:30727/session/2f6f46e7-dfae-4751-86ed-4c3d985d86ea",
+    "collectionVisible": true,
+    "collectionRowOpenRoute": "2f6f46e7-dfae-4751-86ed-4c3d985d86ea",
+    "openReturnReversible": true,
+    "directLoad": {
+      "attempted": true,
+      "fleetOverview": false,
+      "readOnlyBanner": true,
+      "transcriptVisible": true,
+      "composerMounted": true,
+      "editAndResendCount": 0,
+      "route": "/session/2f6f46e7-dfae-4751-86ed-4c3d985d86ea"
+    },
+    "realReply": {
+      "prompt": "Reply with exactly: ACCEPTANCE_OK",
+      "reply": "ACCEPTANCE_OK",
+      "model": "v4.1flash-anthropic",
+      "modelError": null,
+      "pageTitle": "[Done] Discussion"
+    },
+    "forkLeak": {
+      "providerSessionId": "4d7d748a-71dd-4994-83aa-0bd3aa1d8a7a",
+      "visibleInProjectsApi": false,
+      "presentInSessionsTable": false,
+      "sourceSessionListed": true
+    },
+    "origin": "http://127.0.0.1:30727",
+    "finalUrl": "http://127.0.0.1:30727/session/2f6f46e7-dfae-4751-86ed-4c3d985d86ea",
     "routeMocksUsed": false,
     "injectedToken": false,
     "networkOrigins": [
-      "http://127.0.0.1:20045",
+      "http://127.0.0.1:30727",
       "https://fonts.googleapis.com",
       "https://fonts.gstatic.com",
       "https://api.github.com"
@@ -63,24 +89,33 @@
     "productionOriginRequests": 0,
     "screenshots": [
       {
-        "label": "login.png",
-        "path": "docs/evidence/discussion-lane-candidate/login.png",
-        "sha256": "06b7a0f6171a9b1cb50f8e44b7cb408d76000fe0a615d7423d979829d28556f2",
-        "bytes": 69676
+        "label": "final-entry",
+        "path": "tmp/discussion-lane-mcp-acceptance/mcp-final3-entry.png",
+        "sha256": "34ba2a74632d1ba242f967f50cf603da6fcc9e47389ec194eba1e3bb834cb113"
       },
       {
-        "label": "session.png",
-        "path": "docs/evidence/discussion-lane-candidate/session.png",
-        "sha256": "51cf880f598c590e4b71cd36d44e5f884280b6173f51c68af4205f4a8ad7d40f",
-        "bytes": 64046
+        "label": "final-direct-load",
+        "path": "tmp/discussion-lane-mcp-acceptance/mcp-final3-direct-load.png",
+        "sha256": "1b23b4b62204549f36a82887e858daf14e0f4927726be05324b2981f031df362"
       },
       {
-        "label": "discussion-created.png",
-        "path": "docs/evidence/discussion-lane-candidate/discussion-created.png",
-        "sha256": "42d9997ba5d21fd66c188aba3a6a58bc3b993de5ded47e103c2396b704272641",
-        "bytes": 65742
+        "label": "final-sidebar",
+        "path": "tmp/discussion-lane-mcp-acceptance/mcp-final3-sidebar.png",
+        "sha256": "81ed986644aeb592dc2ebfc532cbfec8cf33fab7bf5fbf91ddb184aab2849450"
+      },
+      {
+        "label": "final-real-reply",
+        "path": "tmp/discussion-lane-mcp-acceptance/mcp-final3-real-reply.png",
+        "sha256": "02f69885bf7146e23bc9f2710b028260a0e10ee779ff2a36b598c47e8a36ec50"
       }
-    ]
+    ],
+    "readings": "tmp/discussion-lane-mcp-acceptance/readings-final.json"
+  },
+  "ac6": {
+    "measuredEnvelopeAcceptedBy": "human yale 2026-12-14",
+    "requestRefusalUnsatisfiable": true,
+    "reason": "disallowedTools removes Write/Edit/Bash from the model tool schema; no write request reaches the server",
+    "evidence": "docs/evidence/discussion-lane-ac6-local-gateway-refusal.{json,md}"
   },
   "humanAcceptance": {
     "recordPath": "docs/evidence/discussion-lane-human-acceptance.json",
@@ -93,53 +128,7 @@
     "ownedResidualScopes": 0,
     "ownedResidualListeners": 0,
     "stopped": false,
-    "keptRunning": true
-  },
-  "contentSha256": "f3271aa8bc48003e0787cb7bf4ab696a7b836f00315fd317cbbbfcb8855ce4aa",
-  "scenario": {
-    "name": "discussion-lane-session-route",
-    "ok": true,
-    "stepCount": 4,
-    "failedStep": null,
-    "runner": "scripts/ui-scenario.mjs",
-    "devClientUrl": "http://127.0.0.1:5199",
-    "backendInstanceUrl": "http://127.0.0.1:10495",
-    "backendUnit": "cloudpit-acceptance-eddf3231b1d70c7b",
-    "buildSha": "945df4832e45487c12004cc8d6f2d784c93dc82e",
-    "mainlineSessionId": "df1c9023-4f94-48fa-8ace-1aaf12d6ff15",
-    "discussionSessionId": "efe41ecb-577e-4d80-b93d-756c0638b93b",
-    "appDiscussionIdKept": true,
-    "readings": {
-      "discussionReadOnlyBanner": true,
-      "discussionEditControlCount": 0,
-      "discussionSessionNotFoundCount": 0,
-      "discussionRecordCount": 1,
-      "chatMessageCount": 2,
-      "composerDisabled": false,
-      "composerText": "A follow-up question in the read-only discussion"
-    },
-    "checkpoints": [
-      {
-        "step": 1,
-        "label": "scenario-step-1-open-session",
-        "path": "docs/evidence/discussion-lane-candidate/scenario-step-1-open-session.png",
-        "sha256": "35191550ebc0c1f41acb0395b8eb5a31aab0b8e49d87509828303167867807d8",
-        "size": 62331
-      },
-      {
-        "step": 3,
-        "label": "scenario-step-3-readonly",
-        "path": "docs/evidence/discussion-lane-candidate/scenario-step-3-waitFor-discussion-readonly.png",
-        "sha256": "69c859f6c5990329d29586c61d9b86811d2e2d434b7e06888eb4bcb046f7d8fd",
-        "size": 63762
-      },
-      {
-        "step": 4,
-        "label": "scenario-step-4-composer",
-        "path": "docs/evidence/discussion-lane-candidate/scenario-step-4-drive-chat.type.png",
-        "sha256": "32a19154697cb4896874bccebaa46a768b77b8fdae7d40e489abd1bb7d98112c",
-        "size": 63402
-      }
-    ]
+    "keptRunning": true,
+    "note": "实例为人工验收保留运行；停止命令见 handoff"
   }
 }

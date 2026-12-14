@@ -3,6 +3,39 @@
 > 本文件只做交接，不构成人工通过。`docs/evidence/discussion-lane-human-acceptance.json`
 > 仍由用户在实际使用后亲自写入；执行者不得预填或代写。
 
+## 本次最终候选（2026-12-14）
+
+| 项 | 值 |
+| --- | --- |
+| candidate / build / health SHA | `d62a7d859d3e6f703105bde8e507ed3289f5ba8b` |
+| tree SHA | `4acf8828e9e707fe362c76de2f67cc126d57a8ca` |
+| goal 基线 | `goal/GOAL-057` @ `d62a7d859d3e6f703105bde8e507ed3289f5ba8b`（候选即 goal tip） |
+| 隔离实例 | `http://127.0.0.1:30727`，unit `cloudpit-acceptance-5879c1dbf57789c5` |
+| 实例预算 | MemoryMax=2G、CPUQuota=200%、TasksMax=512 |
+| 测试账号 | `acceptance_ec3eb6fe36cb`（密码见 `tmp/final-state-3/credentials.json`，不写在本文件） |
+| fixture 模型 | `v4.1flash-anthropic`（session 行已写回该值） |
+| provider env | 仅 `ANTHROPIC_BASE_URL`、`ANTHROPIC_API_KEY`；endpoint `http://127.0.0.1:26510/`；不记录值 |
+
+**本轮 MCP 浏览器读数（chrome-devtools MCP，真实 Chromium，无 route mock、无注入 token）：**
+
+- AC3 pass：fixture 主会话 assistant 尾部创建讨论 `2f6f46e7-…`；Discussion 页、只读横幅、transcript、composer 正常，`Edit and resend=0`，无 Fleet overview。
+- AC4 pass：冷刷新同一 app id URL 仍是 Discussion 页，不落 Fleet overview。
+- AC5 pass：Discussions 集合显示一行、READ-ONLY；行导航目标 `data-discussion-open-route=2f6f46e7-…`（app id，不是 fork id）；点击行导航到该 app id；`Open → Return → Open` 可逆。
+- 真实回复 pass：讨论 composer 发送 `Reply with exactly: ACCEPTANCE_OK`，模型返回 `ACCEPTANCE_OK`，模型 `v4.1flash-anthropic`，无 `Invalid model name` 400。
+- fork 抑制 pass：发送后 `/api/projects` 不含 fork provider id `4d7d748a-…`；DB `sessions` 只有来源 session；普通会话列表只有主会话。
+- AC6 维持已裁定的 measured envelope：`disallowedTools` 使写/执行工具对模型不可见，`tool_use=0`；证据见 `docs/evidence/discussion-lane-ac6-local-gateway-refusal.{json,md}`。
+
+截图与结构化读数：`tmp/discussion-lane-mcp-acceptance/mcp-final3-{entry,direct-load,sidebar,real-reply}.png` + `readings-final.json`。
+
+**实例为人工验收保留运行。** 停止：
+
+```bash
+WT=/data/home/yale/work/claudecodeui-worktrees/gap-discussion-lane-final-candidate-mcp-recheck
+node "$WT/scripts/acceptance-instance.mjs" stop --state-dir "$WT/tmp/final-state-3" --json
+```
+
+`docs/evidence/discussion-lane-human-acceptance.json` 仍不存在；AC-478 等待用户本人实际使用并通过。
+
 ## 为什么需要这份 recipe
 
 隔离验收候选要真的发送一个讨论回合，就必须有一个可用的 provider。此前 `--fixture-model`
@@ -77,7 +110,7 @@ node scripts/acceptance-instance.mjs stop --state-dir "$STATE" --json
 
 ## 边界
 
-- 不停止、不复用旧实例端口 `30723` / `30724` / `20045`；验收端口由脚本挑选或显式 `--port`，
+- 不停止、不复用旧实例端口 `30723` / `30724` / `30725` / `30726` / `20045`；验收端口由脚本挑选或显式 `--port`，
   冲突会以命名失败退出，绝不回落到生产配置。
 - 不在证据里写任何 key/token/密码；只记录变量名与 endpoint。
-- 本 handoff 只记录可复跑步骤，不是人工验收通过记录。
+- 本 handoff 只记录可复跑步骤与本次技术读数，不是人工验收通过记录。
