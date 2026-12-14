@@ -7,15 +7,8 @@ import type Database from 'better-sqlite3';
 
 import { AppError } from '@/shared/utils.js';
 
-/**
- * Pure format/layout helpers for the agy private-store history transaction.
- *
- * Measured against agy 1.5.30: `conversation_summaries.db` carries search
- * schema version 3 and a 15-column `conversations_fts`; a conversation's
- * `steps` row is protobuf and its history lives in `transcript_full.jsonl` plus
- * a parallel `transcript.jsonl`, each mirrored by a fixed 102400-byte chunk
- * stream. Nothing here writes: the writer service owns every mutation.
- */
+/** Pure format/layout helpers for the agy private-store history transaction
+ * (measured 1.5.30). Nothing here writes: the writer service owns every mutation. */
 
 export type AgyHistoryEditRoots = { cliRoot: string };
 export type AnyRecord = Record<string, unknown>;
@@ -42,6 +35,31 @@ export type Journal = {
   replacementText: string;
   oldText: string;
   files: Array<{ rel: string; sha256: string }>;
+  /** Present only on non-edit rewrites; the legacy edit journal stays byte-identical. */
+  cut?: RewriteCut;
+  retention?: RewriteRetention;
+};
+
+/** Which side of the anchor the rewrite cuts: replace the anchor row or keep its whole turn. */
+export type RewriteCut = 'replace-user-step' | 'keep-through-turn';
+/** Where the rewritten store lands: in the authored store, or planned for a new branch. */
+export type RewriteRetention = 'in-place' | 'branch';
+/** The computed cut boundary every retention mode shares. */
+export type RewriteCutPlan = {
+  cut: RewriteCut; anchorStepIndex: number; tailStepIndex: number; retainedStepIndex: number;
+  fullCutByte: number; compactCutByte: number; retainedRows: number; replacement: string | null;
+};
+/** One rewrite request; edit-and-resend is replace-user-step + in-place. */
+export type RewriteRequest = {
+  conversationId: string; anchorStepIndex: number; cut?: RewriteCut; retention?: RewriteRetention;
+  replacementText?: string; expectedAnchorText?: string; targetConversationId?: string;
+};
+/** A committed edit or a branch plan (materialized by the fork task). */
+export type RewriteResult = {
+  status: 'applied' | 'already-applied' | 'planned'; cut: RewriteCut; retention: RewriteRetention;
+  conversationId: string; anchorStepIndex: number; stepCount: number; retainedStepIndex: number;
+  retainedPrefixSha256: string; replacementText: string | null; targetConversationId: string | null;
+  transcriptPath: string; backupDir: string; cutPlan: RewriteCutPlan;
 };
 
 export function fail(code: string, message: string, statusCode = 409): never {

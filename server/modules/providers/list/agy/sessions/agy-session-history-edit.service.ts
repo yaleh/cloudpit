@@ -20,21 +20,18 @@ import {
   type AnyRecord,
   type Journal,
   type Paths,
+  type RewriteCut,
+  type RewriteCutPlan,
+  type RewriteRequest,
+  type RewriteResult,
+  type RewriteRetention,
 } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.formats.js';
 import { gateLayout, planCheckpointPrune, verifyMetadataPruned } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.gate.js';
 import { writeSearchIndex } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.search.js';
 import { verifyCommitted } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.verify.js';
 
-/**
- * The ONLY writer of agy's private conversation storage (measured 1.5.30).
- *
- * The read-only reader and summaries-db modules never mutate; every history
- * edit lands here. The transaction gates version/layout, snapshots all affected
- * files plus a journal, rewrites both JSONL logs and their 102400-byte chunk
- * streams, truncates `steps`/`parent_references`, rebuilds the summary and FTS,
- * and verifies before committing. Recovery replays the journal to exactly
- * before or exactly after. Editing chat history never touches project files.
- */
+/** The ONLY writer of agy's private conversation storage (measured 1.5.30). The read-only reader
+ * and summaries-db modules never mutate; every history edit lands here, shared by edit and fork. */
 
 export type AgyHistoryEditRequest = {
   conversationId: string;
@@ -45,33 +42,24 @@ export type AgyHistoryEditRequest = {
   /** Optional exact old typed text; a mismatch refuses before any write. */
   expectedAnchorText?: string;
 };
-
 export type AgyHistoryEditPhase = 'prepared' | 'mutating' | 'write:logs' | 'write:steps' | 'write:search' | 'verifying' | 'committed';
-
-export type AgyHistoryEditResult = {
-  status: 'applied' | 'already-applied';
-  conversationId: string;
-  anchorStepIndex: number;
-  stepCount: number;
-  retainedPrefixSha256: string;
-  transcriptPath: string;
-  backupDir: string;
-};
-
+export type AgyHistoryEditResult = { status: 'applied' | 'already-applied'; conversationId: string; anchorStepIndex: number; stepCount: number; retainedPrefixSha256: string; transcriptPath: string; backupDir: string };
 export type AgyHistoryEditDeps = {
   roots?: AgyHistoryEditRoots;
-  /** Installed agy version; defaults to `agy --version`. */
   version?: () => string;
-  /** Interruption seam: throwing here simulates a crash at that phase. */
   onPhase?: (phase: AgyHistoryEditPhase) => void;
 };
-
 export type RecoveryOutcome = 'no-journal' | 'complete-before' | 'complete-after';
-
+/** Optional cut/retention seam for recovery; legacy journals omit both. */
+export type RewriteOptions = { cut?: RewriteCut; retention?: RewriteRetention };
 export type AgyHistoryEditService = {
   applyEdit(request: AgyHistoryEditRequest): AgyHistoryEditResult;
-  recover(conversationId: string): RecoveryOutcome;
-  restore(conversationId: string): void;
+  recover(conversationId: string, options?: RewriteOptions): RecoveryOutcome;
+  restore(conversationId: string, options?: RewriteOptions): void;
+};
+/** The writer plus the shared core; the base interface stays the provider's minimal dependency. */
+export type AgyHistoryRewriteService = AgyHistoryEditService & {
+  rewriteConversation(request: RewriteRequest): RewriteResult;
 };
 
 export { resolveAgyHistoryEditRoots, SUPPORTED_AGY_VERSION };
@@ -90,11 +78,11 @@ function writeChunkStream(dir: string, buffer: Buffer): void {
   });
 }
 
-export function createAgySessionHistoryEditService(deps: AgyHistoryEditDeps = {}): AgyHistoryEditService {
+export function createAgySessionHistoryEditService(deps: AgyHistoryEditDeps = {}): AgyHistoryRewriteService {
   const roots = deps.roots ?? resolveAgyHistoryEditRoots();
   const version = deps.version ?? (() => execFileSync('agy', ['--version'], { encoding: 'utf8' }).trim().split(/\s+/)[0]);
   const phase = (value: AgyHistoryEditPhase): void => { deps.onPhase?.(value); };
-  return { applyEdit, recover, restore };
+  return { rewriteConversation, applyEdit, recover, restore };
 
   function snapshot(paths: Paths): Journal['files'] {
     const logs = `brain/${paths.conversationId}/.system_generated/logs`;
@@ -134,48 +122,55 @@ export function createAgySessionHistoryEditService(deps: AgyHistoryEditDeps = {}
     }
   }
 
-  function applyEdit(request: AgyHistoryEditRequest): AgyHistoryEditResult {
+  /** The shared rewrite core. `replace-user-step`+`in-place` is the byte-identical edit arm; any
+   * cut+`branch` plans the same boundary without touching the source store (AC-505 materializes). */
+  function rewriteConversation(request: RewriteRequest): RewriteResult {
+    const cut: RewriteCut = request.cut ?? 'replace-user-step';
+    const retention: RewriteRetention = request.retention ?? 'in-place';
     const installed = version();
     if (installed !== SUPPORTED_AGY_VERSION) fail('AGY_HISTORY_EDIT_UNSUPPORTED_VERSION', `agy ${installed} is not the measured storage layout; only ${SUPPORTED_AGY_VERSION} is supported.`);
     const paths = conversationPaths(roots, request.conversationId);
-    const fingerprint = sha256(Buffer.from(`${request.anchorStepIndex}\0${request.replacementText}`));
+    const replacement = cut === 'replace-user-step' ? (request.replacementText ?? null) : null;
+    if (retention === 'branch') {
+      const gate = gateLayout(paths, request.anchorStepIndex, undefined, cut, replacement);
+      const prefix = fs.readFileSync(paths.full).subarray(0, gate.plan.fullCutByte);
+      return rewriteResult(paths, request, cut, retention, sha256(prefix), 'planned', gate.plan);
+    }
+    if (cut !== 'replace-user-step') fail('AGY_HISTORY_EDIT_UNSUPPORTED_CUT', 'keep-through-turn is planned for branch retention only; in-place rewriting lands with fork materialization.', 422);
+    if (typeof replacement !== 'string') fail('AGY_HISTORY_EDIT_REPLACEMENT_REQUIRED', 'replace-user-step requires replacement text.', 400);
+
+    const fingerprint = sha256(Buffer.from(`${request.anchorStepIndex}\0${replacement}`));
     const prior = readJournal(paths);
     if (prior?.state === 'committed' && prior.fingerprint === fingerprint) {
-      verifyCommitted(paths, prior.anchorStepIndex, prior.replacementText, prior.oldText);
+      const plan = gateLayout(paths, request.anchorStepIndex, undefined, cut, replacement).plan;
+      verifyCommitted(paths, prior.anchorStepIndex, prior.replacementText, prior.oldText, { cut });
       verifyMetadataPruned(paths, prior.anchorStepIndex, prior.oldText);
-      return result(paths, request, prior.retainedPrefixSha256, 'already-applied');
+      return rewriteResult(paths, request, cut, retention, prior.retainedPrefixSha256, 'already-applied', plan);
     }
     if (prior && prior.state !== 'committed' && prior.state !== 'rolled-back') restoreFiles(paths, prior);
 
-    const gate = gateLayout(paths, request.anchorStepIndex, request.expectedAnchorText);
-    const checkpointPlan = planCheckpointPrune(paths, gate.typed, request.anchorStepIndex);
-    const full = fs.readFileSync(paths.full);
-    const compact = fs.readFileSync(paths.compact);
+    const gate = gateLayout(paths, request.anchorStepIndex, request.expectedAnchorText, cut, replacement);
+    const checkpointPlan = planCheckpointPrune(paths, gate.typed, request.anchorStepIndex, { cut, boundaryStepIndex: gate.plan.tailStepIndex });
+    const full = fs.readFileSync(paths.full), compact = fs.readFileSync(paths.compact);
     const prefix = full.subarray(0, gate.anchor.start);
     const retainedPrefixSha256 = sha256(prefix);
     const oldText = gate.typed;
     const journal: Journal = {
       conversationId: request.conversationId, anchorStepIndex: request.anchorStepIndex, fingerprint,
-      state: 'prepared', retainedPrefixSha256, replacementText: request.replacementText, oldText, files: snapshot(paths),
+      state: 'prepared', retainedPrefixSha256, replacementText: replacement, oldText, files: snapshot(paths),
     };
-    writeJournal(paths, journal);
-    phase('prepared');
-    journal.state = 'mutating';
-    writeJournal(paths, journal);
-    phase('mutating');
+    writeJournal(paths, journal); phase('prepared');
+    journal.state = 'mutating'; writeJournal(paths, journal); phase('mutating');
 
-    const replacementFull = { ...gate.anchor.row, content: replaceUserRequest(String(gate.anchor.row.content ?? ''), request.replacementText) };
-    const replacementCompact = { ...gate.compactAnchor.row, content: replaceUserRequest(String(gate.compactAnchor.row.content ?? ''), request.replacementText) };
+    const replacementFull = { ...gate.anchor.row, content: replaceUserRequest(String(gate.anchor.row.content ?? ''), replacement) };
+    const replacementCompact = { ...gate.compactAnchor.row, content: replaceUserRequest(String(gate.compactAnchor.row.content ?? ''), replacement) };
     const newFull = Buffer.concat([prefix, Buffer.from(`${JSON.stringify(replacementFull)}\n`)]);
     const newCompact = Buffer.concat([compact.subarray(0, gate.compactAnchor.start), Buffer.from(`${JSON.stringify(replacementCompact)}\n`)]);
-    fs.writeFileSync(paths.full, newFull);
-    fs.writeFileSync(paths.compact, newCompact);
-    writeChunkStream(paths.fullChunks, newFull);
-    writeChunkStream(paths.compactChunks, newCompact);
+    fs.writeFileSync(paths.full, newFull); fs.writeFileSync(paths.compact, newCompact);
+    writeChunkStream(paths.fullChunks, newFull); writeChunkStream(paths.compactChunks, newCompact);
     phase('write:logs');
 
-    const oldBytes = Buffer.from(oldText);
-    const newBytes = Buffer.from(request.replacementText);
+    const oldBytes = Buffer.from(oldText), newBytes = Buffer.from(replacement);
     const conversation = new Database(paths.convDb);
     try {
       const anchorRow = conversation.prepare('select * from steps where idx = ?').get(request.anchorStepIndex) as AnyRecord;
@@ -200,30 +195,40 @@ export function createAgySessionHistoryEditService(deps: AgyHistoryEditDeps = {}
     } finally { conversation.close(); }
     phase('write:steps');
 
-    writeSearchIndex(paths, { full: newFull, anchor: request.anchorStepIndex, replacement: request.replacementText });
+    writeSearchIndex(paths, { full: newFull, anchor: request.anchorStepIndex, replacement, cut, retention });
     phase('write:search');
-    journal.state = 'verifying';
-    writeJournal(paths, journal);
-    phase('verifying');
-    verifyCommitted(paths, request.anchorStepIndex, request.replacementText, oldText);
+    journal.state = 'verifying'; writeJournal(paths, journal); phase('verifying');
+    verifyCommitted(paths, request.anchorStepIndex, replacement, oldText, { cut });
     verifyMetadataPruned(paths, request.anchorStepIndex, oldText);
-    journal.state = 'committed';
-    writeJournal(paths, journal);
-    phase('committed');
-    return result(paths, request, retainedPrefixSha256, 'applied');
+    journal.state = 'committed'; writeJournal(paths, journal); phase('committed');
+    return rewriteResult(paths, request, cut, retention, retainedPrefixSha256, 'applied', gate.plan);
   }
 
-  function result(paths: Paths, request: AgyHistoryEditRequest, retainedPrefixSha256: string, status: 'applied' | 'already-applied'): AgyHistoryEditResult {
-    return { status, conversationId: request.conversationId, anchorStepIndex: request.anchorStepIndex, stepCount: request.anchorStepIndex + 1, retainedPrefixSha256, transcriptPath: paths.full, backupDir: paths.backup };
+  /** Thin wrapper: the edit-and-resend arm is exactly replace-user-step + in-place. */
+  function applyEdit(request: AgyHistoryEditRequest): AgyHistoryEditResult {
+    const result = rewriteConversation({ ...request, cut: 'replace-user-step', retention: 'in-place' });
+    return {
+      status: result.status as 'applied' | 'already-applied', conversationId: result.conversationId, anchorStepIndex: result.anchorStepIndex,
+      stepCount: result.stepCount, retainedPrefixSha256: result.retainedPrefixSha256, transcriptPath: result.transcriptPath, backupDir: result.backupDir,
+    };
   }
 
-  function recover(conversationId: string): RecoveryOutcome {
+  function rewriteResult(paths: Paths, request: RewriteRequest, cut: RewriteCut, retention: RewriteRetention, retainedPrefixSha256: string, status: 'applied' | 'already-applied' | 'planned', plan: RewriteCutPlan): RewriteResult {
+    return {
+      status, cut, retention, conversationId: request.conversationId, anchorStepIndex: request.anchorStepIndex,
+      stepCount: cut === 'replace-user-step' ? request.anchorStepIndex + 1 : plan.retainedStepIndex + 1, retainedStepIndex: plan.retainedStepIndex,
+      retainedPrefixSha256, replacementText: cut === 'replace-user-step' ? (request.replacementText ?? null) : null,
+      targetConversationId: request.targetConversationId ?? null, transcriptPath: paths.full, backupDir: paths.backup, cutPlan: plan,
+    };
+  }
+
+  function recover(conversationId: string, options: RewriteOptions = {}): RecoveryOutcome {
     const paths = conversationPaths(roots, conversationId);
     const journal = readJournal(paths);
     if (!journal) return 'no-journal';
     if (journal.state === 'committed' || journal.state === 'rolled-back') {
       if (journal.state === 'committed') {
-        verifyCommitted(paths, journal.anchorStepIndex, journal.replacementText, journal.oldText);
+        verifyCommitted(paths, journal.anchorStepIndex, journal.replacementText, journal.oldText, { cut: options.cut ?? journal.cut ?? 'replace-user-step' });
         verifyMetadataPruned(paths, journal.anchorStepIndex, journal.oldText);
       }
       return 'complete-after';
@@ -234,10 +239,11 @@ export function createAgySessionHistoryEditService(deps: AgyHistoryEditDeps = {}
     return 'complete-before';
   }
 
-  function restore(conversationId: string): void {
+  function restore(conversationId: string, options: RewriteOptions = {}): void {
     const paths = conversationPaths(roots, conversationId);
     const journal = readJournal(paths);
     if (!journal) fail('AGY_HISTORY_EDIT_NO_JOURNAL', 'there is no edit journal to restore from.', 404);
+    void (options.cut ?? journal.cut); // restored bytes are cut-independent; the seam names the arm.
     restoreFiles(paths, journal);
     journal.state = 'rolled-back';
     writeJournal(paths, journal);
@@ -245,4 +251,9 @@ export function createAgySessionHistoryEditService(deps: AgyHistoryEditDeps = {}
 }
 
 /** The process-wide writer. Nothing else may open agy storage read-write. */
-export const agySessionHistoryEditService: AgyHistoryEditService = createAgySessionHistoryEditService();
+export const agySessionHistoryEditService: AgyHistoryRewriteService = createAgySessionHistoryEditService();
+
+/** The shared core as a direct export; without `deps` it uses the process-wide writer. */
+export function rewriteConversation(request: RewriteRequest, deps?: AgyHistoryEditDeps): RewriteResult {
+  return (deps ? createAgySessionHistoryEditService(deps) : agySessionHistoryEditService).rewriteConversation(request);
+}

@@ -1,7 +1,7 @@
 ---
 id: gap-agy-private-store-fork
 title: agy branch private-store fork 复制源存储到新 provider id 并按 turn 边界截断
-status: todo
+status: ready
 labels:
   - gap
   - feature

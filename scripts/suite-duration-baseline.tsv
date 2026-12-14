@@ -715,3 +715,7 @@
 # (gap-sqlite-wal-busy-timeout-and-online-backup, added 2026-12-14): new criterion file; its own
 # isolated run measured 1815 ms (3/3 pass).
 1815	server/modules/database/tests/connection-pragmas-and-backup.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-private-store-rewrite-core.test.ts
+# (gap-agy-private-store-rewrite-core, added 2026-12-14): the file's own isolated run measured
+# 1741 ms (4/4 pass), so the probe keeps a real reading rather than a placeholder.
+1741	server/modules/providers/tests/agy-private-store-rewrite-core.test.ts

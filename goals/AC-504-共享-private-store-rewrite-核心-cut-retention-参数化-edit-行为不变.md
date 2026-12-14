@@ -1,7 +1,7 @@
 ---
 id: AC-504
 title: 共享 private-store rewrite 核心（cut/retention 参数化，edit 行为不变）
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-062
 criterion: "bash -c
@@ -21,6 +21,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-14T07:56:47.542Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured

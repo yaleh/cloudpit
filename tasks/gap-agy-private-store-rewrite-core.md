@@ -1,7 +1,7 @@
 ---
 id: gap-agy-private-store-rewrite-core
 title: agy private-store rewrite 核心 cut/retention 参数化（edit 行为保持）
-status: ready
+status: done
 labels:
   - gap
   - feature
