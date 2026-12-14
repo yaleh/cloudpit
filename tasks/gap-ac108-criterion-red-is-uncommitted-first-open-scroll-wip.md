@@ -230,14 +230,16 @@ $ git log --all --oneline -S 'transcriptViewportOperationOwner' -- src/
 
 ### AC6 —— 字节纪律
 
-- 任务分支 `git diff --name-only develop..HEAD` 只含 `tasks/gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip.md`（本分支没有代码提交，verification-only；任务记录经 Provider ABI 写进根检出后同步到本分支）：
+- 任务分支相对 develop 没有代码文件差异（verification-only，本会话的提交只触达任务记录）：
 
 ```
-$ git -C /data/home/yale/work/claudecodeui-worktrees/gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip diff --name-only develop..HEAD
-tasks/gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip.md
+$ git -C /data/home/yale/work/claudecodeui-worktrees/gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip diff --name-only develop..HEAD -- . ":!tasks/gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip.md"
+（空）
 ```
 
-- Provider ABI 的 `task_write` 提交（根检出 `author` 分支 `5300226aa`）stat 只触达任务文件：
+任务记录由 Provider ABI 的 `task_write` 写成；任务分支上与根检出上的同名文件承载同一份 ABI 内容，随 fan-in 进入 develop。
+
+- Provider ABI 的 `task_write` 提交 stat 只触达任务文件（示例 `5300226aa`；本轮其余 task_write 提交同形）：
 
 ```
 $ git show --stat --oneline 5300226aa
@@ -253,7 +255,7 @@ transcriptScrollController.ts  35466d969662793912853a6ee7b926dea14f8331  →  35
 chatSessionController.ts       11a4acd314ee605b16446f593404c10134a2559e  →  87ef4300c71f067e58ba81d29bad7f14b8405099   （不相等）
 ```
 
-`chatSessionController.ts` 的差异**不是本会话写的**：该文件属于另一会话正在进行中的 first-open scroll WIP（该会话在本轮期间通过 cross-session 消息确认正在共享 author 检出实现 transcript semantic anchor stability，并在 `18:06Z` 前后继续编辑）。本会话对 `src/**`、`e2e/**`、`playwright.config.ts` 的写入为零——可复核的证据是：本会话唯一的仓库提交 `5300226aa` 与任务分支提交 `2d8015770` 都只含任务文件（stat 见上）；判据只在 `/tmp/ac108-clean-4e09f180d` 净 worktree 里跑；tsc 只读。AC6 的字节纪律对本会话成立；其「开始=结束」的字面等式因 WIP 归属方并发编辑而不成立，在此如实登记，不把并发漂移记作本条的通过读数。
+`chatSessionController.ts` 的差异**不是本会话写的**：该文件属于另一会话正在进行中的 first-open scroll WIP（该会话在本轮期间通过 cross-session 消息确认正在共享 author 检出实现 transcript semantic anchor stability，并在 `18:06Z` 前后继续编辑）。本会话对 `src/**`、`e2e/**`、`playwright.config.ts` 的写入为零——可复核的证据是：本会话的 `task_write` 提交（如 `5300226aa`）与任务分支同步提交（如 `2d8015770`）都只含任务文件（stat 见上）；判据只在 `/tmp/ac108-clean-4e09f180d` 净 worktree 里跑；tsc 只读。AC6 的字节纪律对本会话成立；其「开始=结束」的字面等式因 WIP 归属方并发编辑而不成立，在此如实登记，不把并发漂移记作本条的通过读数。
 
 ### AC7 —— 诚实登记（本轮之后台账尾巴）
 
