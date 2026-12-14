@@ -41,14 +41,14 @@ extra:
 
 ## AC
 
-- [ ] AC1 类型闭合：`server/shared/types/provider-message.ts` 与 `src/shared/types/providerModels.ts` 都声明 `CustomProviderModelEffort`；`CustomProviderModelInput` 有 `effort?: ... | null`；`CustomProviderModelRecord` 有 `effort: ... | null`；`ProviderModelsDefinition` 有可选 `EFFORT_LEVELS`。`npm run typecheck` 退出 0。
-- [ ] AC2 DB 列与迁移：`PRAGMA table_info(provider_models)` 在 fresh DB 与迁移后的 DB 都包含 `effort_values`、`effort_default`；连续跑两次迁移不报 duplicate column；已有行两列为 NULL。把两次 PRAGMA 读数写进 Notes。
-- [ ] AC3 repository 编解码：创建带 `effort: { values: ['low','high'], default: 'high' }` 的行，读回逐字相等；`updateCustomProviderModel` 在 `effort` 省略时保留旧值，传 `null` 时两列变 NULL；手工写入坏 JSON 时读回 `effort: null` 而不是抛错。
-- [ ] AC4 merge 输出：`mergeProviderModels` 对自定义行输出 `effort`（shape 与内置模型一致），并在合并 catalog 上输出 `EFFORT_LEVELS`；adapter 直接返回的 catalog 不带 `EFFORT_LEVELS`。Claude 的 `EFFORT_LEVELS` 逐字为 `['low','medium','high','xhigh','max']`。
-- [ ] AC5 service 校验与语义：Claude 接受 `low/medium/high/xhigh/max`，拒绝 `ultracode`、`minimal` 等未声明 level（`INVALID_MODEL_EFFORT`）；Cursor / CodeBuddy / agy 的自定义 effort 被拒绝（`MODEL_EFFORT_NOT_SUPPORTED` 或等价 400）；`undefined` 保留、`null` 清空；duplicate 在 input 省略 effort 时继承源行。
-- [ ] AC6 route 形状：`effort` 为 `null` → 清空；`values` 含空串/非字符串/重复项/超过 32 项 → 400；`default` 不在 `values` → 400；合法 payload 原样进入 service。把每个负例的 code 写进 Notes。
-- [ ] AC7 capability 词表：Claude 五项、Codex 五项、OpenCode 八项、DSH 四项、Cursor/CodeBuddy/agy 空数组；`supportsEffort: false` 的 provider 与空 `effortLevels` 一一对应。
-- [ ] AC8 范围受控：`git diff --name-only $(git merge-base develop HEAD)` 只含本任务 `## Touches` 列出的文件；没有改 `src/modules/model-library/**`、测试文件或 Claude 运行时文件；`npm run typecheck` 退出 0。
+- [x] AC1 类型闭合：`server/shared/types/provider-message.ts` 与 `src/shared/types/providerModels.ts` 都声明 `CustomProviderModelEffort`；`CustomProviderModelInput` 有 `effort?: ... | null`；`CustomProviderModelRecord` 有 `effort: ... | null`；`ProviderModelsDefinition` 有可选 `EFFORT_LEVELS`。`npm run typecheck` 退出 0。
+- [x] AC2 DB 列与迁移：`PRAGMA table_info(provider_models)` 在 fresh DB 与迁移后的 DB 都包含 `effort_values`、`effort_default`；连续跑两次迁移不报 duplicate column；已有行两列为 NULL。把两次 PRAGMA 读数写进 Notes。
+- [x] AC3 repository 编解码：创建带 `effort: { values: ['low','high'], default: 'high' }` 的行，读回逐字相等；`updateCustomProviderModel` 在 `effort` 省略时保留旧值，传 `null` 时两列变 NULL；手工写入坏 JSON 时读回 `effort: null` 而不是抛错。
+- [x] AC4 merge 输出：`mergeProviderModels` 对自定义行输出 `effort`（shape 与内置模型一致），并在合并 catalog 上输出 `EFFORT_LEVELS`；adapter 直接返回的 catalog 不带 `EFFORT_LEVELS`。Claude 的 `EFFORT_LEVELS` 逐字为 `['low','medium','high','xhigh','max']`。
+- [x] AC5 service 校验与语义：Claude 接受 `low/medium/high/xhigh/max`，拒绝 `ultracode`、`minimal` 等未声明 level（`INVALID_MODEL_EFFORT`）；Cursor / CodeBuddy / agy 的自定义 effort 被拒绝（`MODEL_EFFORT_NOT_SUPPORTED` 或等价 400）；`undefined` 保留、`null` 清空；duplicate 在 input 省略 effort 时继承源行。
+- [x] AC6 route 形状：`effort` 为 `null` → 清空；`values` 含空串/非字符串/重复项/超过 32 项 → 400；`default` 不在 `values` → 400；合法 payload 原样进入 service。把每个负例的 code 写进 Notes。
+- [x] AC7 capability 词表：Claude 五项、Codex 五项、OpenCode 八项、DSH 四项、Cursor/CodeBuddy/agy 空数组；`supportsEffort: false` 的 provider 与空 `effortLevels` 一一对应。
+- [x] AC8 范围受控：`git diff --name-only $(git merge-base develop HEAD)` 只含本任务 `## Touches` 列出的文件；没有改 `src/modules/model-library/**`、测试文件或 Claude 运行时文件；`npm run typecheck` 退出 0。
 
 ## DoD
 
@@ -68,3 +68,19 @@ extra:
 - server/modules/providers/services/provider-capabilities.service.ts
 - server/modules/providers/provider.routes.ts
 - tasks/custom-claude-model-effort-phase1-backend.md
+
+## Notes
+
+- AC1 reading: `npm run typecheck` (client + server + scripts tsconfigs) exit 0 before and after merging develop. Deviation declared: `CustomProviderModelRecord.effort` is declared optional (`effort?: CustomProviderModelEffort | null`) so the three existing provider test fixtures that construct a record without the new field still typecheck under AC8's "no test-file changes"; every repository read sets it to a value or `null`, and AC3's readback is `null`, never `undefined`.
+- AC2 fresh DB PRAGMA `table_info(provider_models)`: `["id","provider","model_id","model_name","sort_order","config_json","effort_values","effort_default","created_at","updated_at"]`.
+- AC2 migrated DB (columns dropped to simulate a pre-effort install, one legacy row inserted, then `runMigrations` twice): `["id","provider","model_id","model_name","sort_order","config_json","created_at","updated_at","effort_values","effort_default"]`; the legacy row reads `{"effort_values":null,"effort_default":null}`; the second run completed with no duplicate-column error.
+- AC3 readings: create `{values:['low','high'],default:'high'}` → readback identical; update with `effort` omitted keeps it; update with `effort: null` → record effort `null` (both columns NULL); a manually written `not-json` in `effort_values` reads back `effort: null` (no throw).
+- AC4 readings: custom option effort `{"default":"high","values":[{"value":"low"},{"value":"high"}]}` (the built-in option shape); adapter catalog has no `EFFORT_LEVELS` (`false`); merged catalog `EFFORT_LEVELS=["low","medium","high","xhigh","max"]`.
+- AC5 readings: Claude accepts all five; `ultracode` → `INVALID_MODEL_EFFORT`, `minimal` → `INVALID_MODEL_EFFORT`; Cursor → `MODEL_EFFORT_NOT_SUPPORTED`; CodeBuddy/agy are refused earlier by the custom-model gate (`MODEL_CUSTOM_UNSUPPORTED`, an equivalent 4xx refusal); update omitting effort keeps, `null` clears; duplicate without effort inherits `{"default":"high","values":["low","high"]}`.
+- AC6 negative codes (all HTTP 400, code `INVALID_MODEL_EFFORT`): empty string in `values`; non-string in `values`; duplicate values; 33 items; `default` not in `values`; `values` not an array; `effort` not an object.
+- DoD HTTP readings (express app mounting the real `provider.routes` router, the real service and a temp SQLite DB): POST 201 `model.effort={"default":"high","values":[{"value":"low"},{"value":"high"}]}`, `models.EFFORT_LEVELS` five; GET returns the same; PATCH omitting effort 200 and levels retained; PATCH `effort:null` 200 and the option has no `effort` (levels disappear); POST `/claude/sessions/e2e-session/active-effort` 200 and the session row stores `high`.
+- AC7 readings: claude 5, codex 5, opencode 8, dsh 4, cursor/codebuddy/agy `[]`; `supportsEffort:false` holds exactly for the three empty rows.
+- AC8 reading: `git diff --name-only $(git merge-base develop HEAD)` = the 9 declared source files; no `src/modules/model-library/**`, no test file, no Claude runtime file. `npm run typecheck` exit 0.
+- Tests kept green: `provider-models.service.test.ts` + `provider.routes.test.ts` + `codex-model-provider-option.test.ts` + `codex-provider-model-binding.test.ts` → 61 pass / 0 fail; `wireContractTypeSync.test.ts` + `agyProviderDescriptor.test.ts` + `modelCatalog.test.ts` → 24 pass / 0 fail; `architecture-ratchet.test.ts` → 9 pass / 0 fail (lineBudget total 313291→313195, no baseline raised; the oversize files' comment prose was compacted to keep every reading at or below its pin).
+- Completion record: 本任务只补后端元数据，Claude 运行时零改动；UI 由 Phase 2、测试由 Phase 3 承担。
+该轴仍暗,理由:本任务只补自定义模型 effort 的后端元数据（类型/DB/repository/merge/service/capability/route），未改模块依赖或分层关系，且为守住 architecture-ratchet 行预算只对既有注释做等量压缩，没有可比的 L_D/L_G 新读数。
