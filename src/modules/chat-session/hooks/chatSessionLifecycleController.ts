@@ -219,11 +219,11 @@ export function createChatSessionLifecycle(args: ChatSessionLifecycleArgs): Chat
           setAuthoritativeReading((current) => pickFresherTokenUsage(current, (slot.tokenUsage as Record<string, unknown> | null) ?? null));
         }
       }
-      setIsLoadingSessionMessages(false);
-      // A fresh first page can draw shorter than the pane with older pages still
-      // behind it; the fill is bounded and no-ops on a taller window or the real
-      // history beginning.
+      // Claim the first-open placement phase before the loading flag changes;
+      // the viewport controller must not start its independent settle/follow in
+      // the render that exposes this page.
       fillAttachedLatestWindow(selectedSessionId, () => isActiveRef.current && activeSessionIdRef.current === selectedSessionId);
+      setIsLoadingSessionMessages(false);
     }).catch(() => {
       setIsLoadingSessionMessages(false);
     }).finally(() => {

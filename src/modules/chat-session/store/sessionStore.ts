@@ -380,6 +380,9 @@ export function createSessionStore() {
             limit: opts.limit ?? SESSION_MESSAGES_PAGE_SIZE,
             offset: slot.offset,
           });
+          // The owner may have changed while the network request was in flight.
+          // A late page must not mutate the active slot after its reader took over.
+          if (!canRequest()) break;
           const olderMerge = mergeOlderServerPage(cachedMessages, data.messages);
           const shiftedWhileFetching = (
             data.total !== expectedTotal

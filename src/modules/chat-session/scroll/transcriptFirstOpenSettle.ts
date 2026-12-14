@@ -44,7 +44,12 @@ export function startInitialBottomSettle(args: InitialBottomSettleArgs): () => v
       return;
     }
     const container = containerRef.current;
-    writeScrollTop(container, container.scrollHeight);
+    const bottom = Math.max(0, container.scrollHeight - container.clientHeight);
+    // A short pane is already at its only scroll position. Do not issue a
+    // clamped bottom write on every settle frame while rows/pages are arriving.
+    if (container.scrollHeight > container.clientHeight && Math.abs(container.scrollTop - bottom) > 0.5) {
+      writeScrollTop(container, bottom);
+    }
     const geometry = {
       scrollHeight: container.scrollHeight,
       clientHeight: container.clientHeight,

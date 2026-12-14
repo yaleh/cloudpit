@@ -63,12 +63,40 @@ function cancelScheduledFrame(handle: number): void {
   else clearTimeout(handle);
 }
 
-/** The declared `contain-intrinsic-size` fallback in px, or `null` when none is declared. */
-function intrinsicFallbackPx(child: HTMLElement): number | null {
-  const computed = getComputedStyle(child).containIntrinsicSize;
-  if (!computed || computed === 'none') return null;
-  const match = /(\d+(?:\.\d+)?)px/.exec(computed);
-  return match ? Number(match[1]) : null;
+/**
+ * The declared `contain-intrinsic-size` fallbacks in px across a subtree, or `[]` when none is declared.
+ *
+ * A row's height can be dominated by a skipped descendant, not only by its own box:
+ * a work-segment row wraps a `.chat-message` header (60px of chrome around it), and
+ * that header — not the wrapper — carries `content-visibility: auto`, so the
+ * wrapper measures the header's fallback while the header's real layout is still
+ * skipped. Walking the subtree is what lets both the pending-layout check and the
+ * leave capture recognise that height as a fallback rather than a measurement.
+ */
+function intrinsicFallbacksPx(root: HTMLElement): number[] {
+  const fallbacks: number[] = [];
+  const visit = (element: Element) => {
+    const computed = getComputedStyle(element).containIntrinsicSize;
+    if (computed && computed !== 'none') {
+      const match = /(\d+(?:\.\d+)?)px/.exec(computed);
+      if (match) fallbacks.push(Number(match[1]));
+    }
+    for (const descendant of Array.from(element.children)) visit(descendant);
+  };
+  visit(root);
+  return fallbacks;
+}
+
+/**
+ * True when `height` is one of the subtree's skipped `content-visibility`
+ * fallbacks rather than a laid-out measurement. A height equal to the fallback is
+ * trusted only when it is also the height already known to be real, so a fully
+ * rendered row that happens to match its fallback is not mistaken for a skipped one.
+ */
+function atSkippedIntrinsicFallback(fallbacks: readonly number[], height: number, knownHeight: number | null): boolean {
+  return fallbacks.some(
+    (fallback) => Math.abs(height - fallback) <= 1 && (knownHeight === null || Math.abs(knownHeight - fallback) > 1),
+  );
 }
 
 type LazyMessageRowProps = {
@@ -122,10 +150,14 @@ export default function LazyMessageRow({
     // element is already the placeholder, which must not become a height.
     const element = elementRef.current;
     const knownHeight = measuredHeightRef.current;
-    if (element && element.firstElementChild) {
+    const child = element?.firstElementChild as HTMLElement | null;
+    if (element && child) {
       const height = element.offsetHeight;
-      // Never let a skipped-intrinsic box replace the last trusted height.
-      if (height > 0 && (knownHeight === null || height >= knownHeight - 1)) {
+      // Never let a skipped-intrinsic box replace the last trusted height. The
+      // fallback can sit on a descendant (a work segment's header), so the whole
+      // subtree is consulted, not just the direct child.
+      const skipped = atSkippedIntrinsicFallback(intrinsicFallbacksPx(child), height, knownHeight);
+      if (height > 0 && !skipped && (knownHeight === null || height >= knownHeight - 1)) {
         measuredHeightRef.current = height;
         setMeasuredHeight(height);
         setCapturedHeightIsConfirmed(layoutConfirmedRef.current);
@@ -178,10 +210,9 @@ export default function LazyMessageRow({
       const childHeight = child.offsetHeight;
       // The child, not the held wrapper, is read. A never-measured row has no
       // trusted height, so a box exactly at its own declared fallback is skipped.
-      const fallback = intrinsicFallbackPx(child);
-      const atSkippedFallback = fallback !== null
-        && Math.abs(childHeight - fallback) <= 1
-        && (known === null || Math.abs(known - fallback) > 1);
+      // The fallback can belong to a descendant (a work segment's header), so the
+      // whole subtree is consulted.
+      const atSkippedFallback = atSkippedIntrinsicFallback(intrinsicFallbacksPx(child), childHeight, known);
       const ready = subtreeLayoutIsReady(child)
         && childHeight > 0
         && !atSkippedFallback
