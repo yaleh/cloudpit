@@ -56,6 +56,20 @@
 # could not be attributed and no worker could be dispatched. The kind is an ADDITIONAL line, not
 # an extra key=value on `__PERFILE__`/`not ok`: quay's per-file parser matches `__PERFILE__` with an
 # anchored regex, so a trailing field would make it silently drop every row it reads today.
+#
+# Every FAILING file additionally gets a THIRD, structured record right after its `__PERFILE_KIND__`
+# line:  `__PERFILE_FAILURE__ <path> failure=<token>`
+# WHY: quay's fan-in baseline A/B compares a task's red against develop's red to decide whether the
+# task changed an assertion or merely inherited a red. It can read this token directly; without it
+# it re-parses the log text, and when the marker path and the `not ok` path disagree about a
+# prefix/normalisation the SAME assertion is read as two different identities and the round is
+# mis-attributed (measured in this repo: six consecutive fan-in rounds, 2026-12-14).
+# The token is the first-error text `record()` already received, normalised for comparison: its
+# first line, trimmed, a leading `<Something>Error|Exception [CODE]: ` prefix stripped (the
+# exception class is the same for every instance of one defect), and truncated to 300 characters.
+# Only failures get the line, and a token that normalises to the empty string is NOT emitted:
+# absent is distinguishable from empty (hard rule). As with `__PERFILE_KIND__`, this is an
+# ADDITIONAL line, never a trailing field on `__PERFILE__` — see the anchored-regex note above.
 set -u
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -849,8 +863,10 @@ trap 'suite_cleanup' EXIT
 # worker-fixable defect from an infrastructure artifact, and quay's policy (ci-red-attribute)
 # makes an infra label an irreversible exemption. So an unknown/absent kind is emitted as
 # kind=unclassified AND makes the run exit non-zero — the field is never silently optional.
+# A failing file also carries the structured failure text (`__PERFILE_FAILURE__ <label>
+# failure=<token>`, see the header and failure_token()); a green file carries neither.
 record() {
-  local label="$1" dur="$2" ok="$3" end="$4" err="${5:-}" kind="${6:-}"
+  local label="$1" dur="$2" ok="$3" end="$4" err="${5:-}" kind="${6:-}" failure
   [ "$dur" -lt 1 ] && dur=1
   echo "__PERFILE__ duration_ms=$dur $label passed=$ok end_ms=$end"
   TOTAL=$((TOTAL + 1))
@@ -861,6 +877,10 @@ record() {
       *) kind="unclassified"; UNCLASSIFIED=$((UNCLASSIFIED + 1)) ;;
     esac
     echo "__PERFILE_KIND__ file=$label kind=$kind"   # __KIND_RECORD__
+    # Structured failure text for quay's fan-in baseline A/B (see the header). Emitted only for a
+    # failure whose recorded first-error text normalises to something non-empty: absent ≠ empty.
+    failure="$(failure_token "$err")"
+    [ -z "$failure" ] || echo "__PERFILE_FAILURE__ $label failure=$failure"   # __FAILURE_RECORD__
   fi
 }
 
@@ -868,6 +888,24 @@ first_error() {
   local line
   line="$(grep -m1 -E 'Error|error|not ok|✗|FAIL|failed' "$1" 2>/dev/null | head -c 300)"
   echo "${line:-see log}"
+}
+
+# failure_token <text> — normalise recorded first-error text into the one-line token quay's
+# `__PERFILE_FAILURE__` consumer compares (mirrors its normalizeFailureText):
+#   * first line only — a token must be a single line to stay on the marker row;
+#   * leading/trailing whitespace trimmed;
+#   * a leading `<Something>Error|Exception [CODE]: ` prefix stripped (e.g.
+#     `AssertionError [ERR_ASSERTION]: 1 !== 2` -> `1 !== 2`, `TypeError: x` -> `x`,
+#     `Error: STACK_TRACE_ERROR` -> `STACK_TRACE_ERROR`): the class is identical for every
+#     instance of one defect and would make two different assertions compare equal;
+#   * truncated to 300 characters (the same bound first_error()/the vitest reader already use).
+# An input of only whitespace normalises to the empty string, and the caller then emits NOTHING.
+failure_token() {
+  local line="${1%%$'\n'*}"
+  line="${line#"${line%%[![:space:]]*}"}"
+  line="${line%"${line##*[![:space:]]}"}"
+  line="$(printf '%s' "$line" | sed -E 's/^([A-Za-z_$][A-Za-z0-9_.$]*)?(Error|Exception)( \[[A-Za-z0-9_.$-]+\])?:[[:space:]]*//')"
+  printf '%s' "${line:0:300}"
 }
 
 # __BEGIN_CLASSIFY__
