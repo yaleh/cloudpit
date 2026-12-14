@@ -39,5 +39,6 @@ agy 的“重发”动作（编辑历史 user message 重发、或 fork）在会
 - AC-505：branch retention 在 subagent/checkpoint 会话上复制源私有存储到新 provider id，按 turn 边界截断 target，源会话不变，前缀 subagent/checkpoint 保留，tail 文本在所有 surface 为 0，target FTS/integrity/reload 通过。
 - AC-506：AgyForkProvider + anchor collector + 新 app session（profile/model/mode）落地；fork 按钮条件满足；capability 仍为 false 直到真实 app 验收。
 - AC-507：真实 agy 1.5.30 隔离 app 的两轮 subagent/checkpoint 会话完成 fork 验收（新会话只含第一轮、追问只基于第一轮、搜索/token/reload/二次 fork、源 sha 不变）；capability 翻 true 并更新过时注释/descriptor/能力测试。
+- AC-508：旧 ACP `session/fork` 死代码退役——产品 fork 路径（`sessionsService.forkSessionById` → `AgyProvider.fork` → private-store branch 核）零 `session/fork` 帧，旧 `agy-edit-fork.service.ts` / `AgyAcpClient.forkSession` 移除或标 experiment-only 且不被产品模块导入；同一测试以 fake ACP 证明帧数为 0，`AgyAcpClient.forkSession` 删除或仅被 experiment-only 模块引用；legacy `session_edit_fork_sources` 读取路径可保留。
 
-四条 AC 同时 achieved 且充分性判官 covered，目标才 achieved；任一红/not-evaluated/超时保持 active。AC-507 依赖真实 agy 与凭据，未具备时保持 active。
+五条 AC 同时 achieved 且充分性判官 covered，目标才 achieved；任一红/not-evaluated/超时保持 active。AC-507 依赖真实 agy 与凭据，未具备时保持 active。
