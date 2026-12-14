@@ -230,10 +230,10 @@ $ git log --all --oneline -S 'transcriptViewportOperationOwner' -- src/
 
 ### AC6 —— 字节纪律
 
-- 任务分支相对 develop 没有代码文件差异（verification-only，本会话的提交只触达任务记录）：
+- 任务分支相对 develop 没有代码文件差异（verification-only；本会话的提交只触达 task store，其它任务记录的并发写入也在 `tasks/` 下，故此处排除整个 `tasks/`）：
 
 ```
-$ git -C /data/home/yale/work/claudecodeui-worktrees/gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip diff --name-only develop..HEAD -- . ":!tasks/gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip.md"
+$ git -C /data/home/yale/work/claudecodeui-worktrees/gap-ac108-criterion-red-is-uncommitted-first-open-scroll-wip diff --name-only develop..HEAD -- . ":!tasks/"
 （空）
 ```
 
