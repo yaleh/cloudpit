@@ -12,6 +12,7 @@ depends_on:
   - gap-discussion-lane-fork-row-after-send
   - gap-acceptance-instance-fixture-model-seeding
   - gap-discussion-lane-direct-load-project-identity
+  - gap-discussion-lane-sidebar-row-navigation
 goal_ac: AC-478
 ---
 ## Proposal
