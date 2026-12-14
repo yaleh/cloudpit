@@ -249,12 +249,9 @@ CREATE TABLE IF NOT EXISTS scan_state (
 export { APP_CONFIG_TABLE_SCHEMA_SQL };
 
 /**
- * Persistent custom-model library used by the Providers module.
- *
- * Only user-created models are stored here. Predefined models remain source-
- * controlled in each provider's `-models.provider.ts` adapter so they can be
- * updated without migrating application data. `model_id` is unique only within
- * a provider because different CLIs can accept the same identifier.
+ * Persistent custom-model library used by the Providers module: only user-created rows;
+ * predefined models stay source-controlled in each provider's adapter. `model_id` is unique
+ * per provider because different CLIs can accept the same identifier.
  */
 export const PROVIDER_MODELS_TABLE_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS provider_models (
@@ -264,6 +261,8 @@ CREATE TABLE IF NOT EXISTS provider_models (
     model_name TEXT NOT NULL,
     sort_order INTEGER NOT NULL DEFAULT 0,
     config_json TEXT,
+    effort_values TEXT DEFAULT NULL,
+    effort_default TEXT DEFAULT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(provider, model_id)

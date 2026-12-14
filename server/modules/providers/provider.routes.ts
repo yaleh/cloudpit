@@ -13,6 +13,7 @@ import { sessionConversationsSearchService } from '@/modules/providers/services/
 import { sessionsService } from '@/modules/providers/services/sessions/index.js';
 import { uiLastOpenedSessionService } from '@/modules/providers/services/sessions/ui-last-opened-session.service.js';
 import type {
+  CustomProviderModelEffort,
   CustomProviderModelInput,
   HostMode,
   ProviderModelConfig,
@@ -486,13 +487,9 @@ const parseSessionEffortPayload = (payload: unknown): string => {
 const HOST_MODES: readonly HostMode[] = ['per-run', 'resident'];
 
 /**
- * Reads an OPTIONAL lifecycle mode from a creation body.
- *
- * Absent (or blank) reads as "the caller stated nothing" and is handed to the
- * service as `undefined`, which is what lets the provider default apply. A
- * value that is present but not a mode is refused here with the transport's own
- * code — the same discipline the dedicated lifecycle route follows — instead of
- * travelling on and being silently dropped by the service.
+ * Reads an OPTIONAL lifecycle mode from a creation body. Absent/blank reads as
+ * `undefined` so the provider default applies; a present non-mode is refused here
+ * with the transport's own code instead of being silently dropped by the service.
  */
 const readOptionalLifecycleMode = (value: unknown): HostMode | undefined => {
   const mode = readOptionalString(value);
@@ -587,6 +584,21 @@ const parseModelConfigPayload = (raw: unknown): ProviderModelConfig | null | und
   };
 };
 
+/** Structural parse of `effort`; provider vocabulary is the service's job; `null`/empty clears. */
+const parseCustomProviderModelEffort = (raw: unknown): CustomProviderModelEffort | null | undefined => {
+  if (raw === undefined || raw === null) return raw;
+  if (typeof raw !== 'object' || Array.isArray(raw)) throw new AppError('effort must be an object or null.', { code: 'INVALID_MODEL_EFFORT', statusCode: 400 });
+  const body = raw as { values?: unknown; default?: unknown };
+  if (!Array.isArray(body.values)) throw new AppError('effort.values must be an array.', { code: 'INVALID_MODEL_EFFORT', statusCode: 400 });
+  if (body.values.length > 32) throw new AppError('effort.values must have at most 32 entries.', { code: 'INVALID_MODEL_EFFORT', statusCode: 400 });
+  if (!body.values.every((value) => typeof value === 'string' && value.trim() !== '')) throw new AppError('effort.values must be non-empty strings.', { code: 'INVALID_MODEL_EFFORT', statusCode: 400 });
+  const values = body.values as string[];
+  if (new Set(values).size !== values.length) throw new AppError('effort.values must not contain duplicates.', { code: 'INVALID_MODEL_EFFORT', statusCode: 400 });
+  if (values.length === 0) return null;
+  if (body.default !== undefined && (typeof body.default !== 'string' || !values.includes(body.default))) throw new AppError('effort.default must be one of effort.values.', { code: 'INVALID_MODEL_EFFORT', statusCode: 400 });
+  return body.default === undefined ? { values } : { values, default: body.default };
+};
+
 const parseCustomProviderModelPayload = (payload: unknown): CustomProviderModelInput => {
   if (!payload || typeof payload !== 'object') {
     throw new AppError('Request body must be an object.', {
@@ -624,7 +636,13 @@ const parseCustomProviderModelPayload = (payload: unknown): CustomProviderModelI
   }
 
   const config = parseModelConfigPayload(body.config);
-  return config === undefined ? { model, id } : { model, id, config };
+  const effort = parseCustomProviderModelEffort(body.effort);
+  return {
+    model,
+    id,
+    ...(config === undefined ? {} : { config }),
+    ...(effort === undefined ? {} : { effort }),
+  };
 };
 
 router.get(
@@ -670,12 +688,9 @@ router.post(
 );
 
 /**
- * Copies a stored custom model into a new one. The body has the same shape as
- * create (`{id, model, config?}`) and the answer is the same envelope, because
- * the copy IS a create — only the stored config it inherits from differs, and
- * that is what the service reads the source row for. Omitting `config` copies
- * the source config whole; supplying it copies only the rows the form sends,
- * with blank secret rows taking the source's values.
+ * Copies a stored custom model into a new one. Same body/envelope as create; the
+ * service reads the source row so an omitted `config` copies it whole (blank secret
+ * rows keep the source value) and an omitted `effort` inherits the source declaration.
  */
 router.post(
   '/:provider/models/:recordId/duplicate',
@@ -710,12 +725,9 @@ router.delete(
 );
 
 /**
- * Reports which model one session is using, plus the reasoning effort and
- * permission mode recorded for it. `requestedModel` lets the client pass the
- * default it would otherwise send, so a session that has not been sent on yet
- * resolves to that instead of the catalog default. `permissionMode` has no
- * such fallback: it is the recorded mode or null, because the client does not
- * persist one and must not invent one.
+ * Reports the model a session uses plus its recorded effort and permission mode.
+ * `requestedModel` is the client's fallback for an unsent session; `permissionMode`
+ * has none — it is the recorded mode or null, never an invented one.
  */
 router.get(
   '/:provider/sessions/:sessionId/active-model',
@@ -784,17 +796,10 @@ router.post(
 );
 
 /**
- * Repairs one resident session left in the pre-provenance `default` posture.
- *
- * The auditable entry for the one row shape that reopens into per-tool
- * approvals nobody asked for: `lifecycle_mode='resident'`, `mode_source='legacy'`
- * and `permission_mode='default'`. The service refuses every other shape (a
- * per-run session, a mode the user really chose), so this route can never
- * overwrite an explicit Always Ask — and the read path itself never repairs,
- * which is what keeps reopening a session free of silent writes.
- *
- * The answer states the before/after readings (`repaired: false` when nothing
- * matched), so an operator can audit exactly what the call changed.
+ * Repairs one resident session left in the pre-provenance `default` posture
+ * (`lifecycle_mode='resident'`, `mode_source='legacy'`, `permission_mode='default'`).
+ * The service refuses every other shape, so this never overwrites an explicit mode,
+ * and the read path never repairs. The answer states the before/after readings.
  */
 router.post(
   '/:provider/sessions/:sessionId/permission-mode-repair',
@@ -814,16 +819,11 @@ router.post(
 );
 
 /**
- * Records the lifecycle-mode preference for one app session.
- *
- * The fourth member of the `/:provider/sessions/:sessionId/...` family, and the
- * only one that can end a process: a mode change is a statement about who owns
- * the session's host, so the service moves any live host out of the way before
- * it stores the new preference. What the route owns is the transport half —
- * which provider, which session, and whether the mode is a mode at all — and
- * the two refusals it can produce on its own are `LIFECYCLE_MODE_UNKNOWN` here
- * and the service's `LIFECYCLE_MODE_NOT_SUPPORTED` / `LIFECYCLE_MODE_HOST_BUSY`,
- * which travel through the application error middleware with their codes.
+ * Records the lifecycle-mode preference for one app session. A mode change can end a
+ * live host, so the service moves it out of the way before storing the preference.
+ * The route validates transport only (`LIFECYCLE_MODE_UNKNOWN`); the service's
+ * `LIFECYCLE_MODE_NOT_SUPPORTED` / `LIFECYCLE_MODE_HOST_BUSY` travel through the
+ * error middleware.
  */
 router.put(
   '/:provider/sessions/:sessionId/lifecycle-mode',

@@ -71,6 +71,8 @@ type ProviderCapabilities = {
   supportsTokenUsage: boolean;
   /** Whether the provider runtime can accept model-level reasoning effort. */
   supportsEffort: boolean;
+  /** Effort levels this runtime accepts (empty exactly when `supportsEffort` is false); merged as `EFFORT_LEVELS`. */
+  effortLevels: string[];
   /**
    * Whether an already-sent message can be replaced, which requires the
    * provider to re-run a conversation truncated at a chosen point.
@@ -160,6 +162,7 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     supportsPermissionRequests: true,
     supportsTokenUsage: true,
     supportsEffort: true,
+    effortLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
     // `resumeSessionAt` re-runs a conversation truncated at a message, and
     // `forkSession` copies a transcript prefix into a new session file.
     supportsMessageEditing: true,
@@ -246,6 +249,7 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     supportsPermissionRequests: false,
     supportsTokenUsage: false,
     supportsEffort: false,
+    effortLevels: [],
     supportsMessageEditing: false,
     supportsSessionForking: false,
     supportsCustomModels: true,
@@ -266,6 +270,7 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     supportsPermissionRequests: false,
     supportsTokenUsage: true,
     supportsEffort: true,
+    effortLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
     // Not from the Codex SDK, which only starts and resumes threads: both ride
     // the same CLI's `app-server` protocol, whose `thread/fork` copies a
     // thread up to a chosen turn. Editing is that fork plus a new prompt,
@@ -342,6 +347,7 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     supportsPermissionRequests: false,
     supportsTokenUsage: true,
     supportsEffort: true,
+    effortLevels: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'thinking'],
     supportsMessageEditing: false,
     supportsSessionForking: false,
     supportsCustomModels: true,
@@ -351,44 +357,35 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
   },
   codebuddy: {
     // M1 mounted the read facets; M2 mounted the resident ACP host driver (one
-    // `codebuddy --acp` process per app session, held across turns). M4 flips
-    // this row's lifecycle: the driver really serves `resident`, and the
-    // per-run runtime facet refuses (there is no measured per-run path whose
-    // exit code can be trusted — unauthenticated `-p` exits 0).
+    // `codebuddy --acp` process per app session). M4 flips the lifecycle: the driver
+    // serves `resident` and the per-run facet refuses (unauthenticated `-p` exits 0,
+    // so no trustworthy per-run path).
     provider: 'codebuddy',
     permissionModes: ['default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions', 'fullAccess'],
     // The resident posture every other resident driver pins (Claude/Codex/agy):
-    // a `codebuddy --acp` process may outlive the page, and nobody would be
-    // there to answer an approval. The composer resolves its first mode from
-    // this value, so a resident turn carries `bypassPermissions` explicitly
-    // while a user who picks "Always Ask" still sends `default` and is obeyed.
+    // a `codebuddy --acp` process may outlive the page and nobody answers an approval.
+    // A user who picks "Always Ask" still sends `default` and is obeyed.
     defaultPermissionMode: 'bypassPermissions',
     // The resident driver pins `CODEBUDDY_RESIDENT_PERMISSION_MODE`
     // (`bypassPermissions`) when a turn states no mode of its own, so a
     // restored session's row records that posture as `inherited`.
     residentPermissionMode: 'bypassPermissions',
-    // Measured three ways (proposal §6): initialize promptCapabilities.image,
-    // 17/17 model _meta.supportsImages, and a real image turn.
+    // Measured three ways (proposal §6): initialize image, 17/17 model _meta, real image turn.
     supportsImages: true,
-    // Measured 2026-12-11 on real CodeBuddy 2.190.0: a `session/prompt`
-    // `resource` block carrying a local text file reached the model (it replied
-    // with a nonce present only inside the block), and a `resource_link` was
-    // delivered as well. The driver now builds those blocks from `files`
-    // (`codebuddy-turn-attachments.ts`); images stay the separate measured path.
+    // Measured 2026-12-11 on real 2.190.0: a local text-file `resource` block reached
+    // the model (nonce) and a `resource_link` was delivered; images stay a separate path.
     supportsFiles: true,
     supportsAbort: true,
     supportsPermissionRequests: true,
     // The transcript carries model-usage/context-usage rows; the usage facet is
     // a later milestone, so this is the protocol fact, not a mounted reader.
     supportsTokenUsage: true,
-    // EVALUATED, NOT SUPPORTED (2026-12-11, real 2.190.0). `session/new`
-    // advertises `thought_level` (high/enabled) and `set_config_option`
-    // round-trips it, but an A/B over identical prompts found no reproducible
-    // reasoning-token delta: deepseek-v4.1-flash high 429/459/400 vs enabled
-    // 488/545/449/403; minimax-m4 high 21/37 vs enabled 24/38. The setting is
-    // accepted, the spend it is supposed to change is not. Stay false until a
-    // reading shows the effect.
+    // EVALUATED, NOT SUPPORTED (2026-12-11, real 2.190.0): `set_config_option`
+    // round-trips `thought_level`, but an A/B found no reproducible reasoning-token
+    // delta (deepseek-v4.1-flash high 429/459/400 vs enabled 488/545/449/403).
+    // Accepted, spend unchanged; stay false until a reading shows the effect.
     supportsEffort: false,
+    effortLevels: [],
     // Edit-and-resend is real: `CodebuddySessionsProvider.resolveEditAnchor`
     // addresses the user row, and `rewindSession` asks the measured stream-json
     // control plane for `{ subtype:"rewind", scope:"Conversation" }
@@ -504,6 +501,7 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // `reasoning_effort` is a measured select in `configOptions`; M2 applies it
     // through `session/set_config_option`.
     supportsEffort: true,
+    effortLevels: ['off', 'low', 'high', 'max'],
     // EVALUATED, NOT SUPPORTED (2026-12-12, real @deepseek-ai/dsh@0.2.2-rc.5).
     // `initialize` advertises sessionCapabilities {close,list,resume} only;
     // `session/load` and `session/fork` both answer -32601 Method not found.
@@ -596,6 +594,7 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // `/token-usage` route and the history page both consume.
     supportsTokenUsage: true,
     supportsEffort: false,
+    effortLevels: [],
     // ANY PROMPT IS EDITABLE (Phase 2, 2026-12-13). An app anchor
     // (`agy-user-<stepIndex>`) maps to the turn whose prompt it replaces, and
     // `rewindSession` rewrites agy's private store through the sole writer and

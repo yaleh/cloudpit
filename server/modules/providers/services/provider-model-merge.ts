@@ -63,6 +63,14 @@ export const toCustomProviderModelOption = (
     recordId: record.recordId,
     isCustom: true,
     config: toPublicConfig(record.config),
+    ...(record.effort
+      ? {
+        effort: {
+          ...(record.effort.default === undefined ? {} : { default: record.effort.default }),
+          values: record.effort.values.map((value) => ({ value })),
+        },
+      }
+      : {}),
   };
 };
 
@@ -83,12 +91,20 @@ const ASSISTANT_LABELS: Record<LLMProvider, { productLabel: string; vendorLabel:
   agy: { productLabel: 'Antigravity', vendorLabel: 'Google' },
 };
 
-/** Merges the provider's predefined catalog with the user's custom rows, adding the assistant labels. */
+/**
+ * Merges the provider's predefined catalog with the user's custom rows, adding
+ * the assistant labels and the provider's effort vocabulary.
+ *
+ * `effortLevels` comes from the capability matrix, never from the union of the
+ * built-in models: discovery can report a narrower set (an OpenCode upstream
+ * exposes fewer levels), and that must not shrink what a custom row may declare.
+ */
 export const mergeProviderModels = (
   provider: LLMProvider,
   predefined: ProviderModelsDefinition,
   custom: CustomProviderModelRecord[],
   providerLabels: ReadonlyMap<string, string>,
+  effortLevels: readonly string[] = [],
 ): ProviderModelsDefinition => {
   return {
     OPTIONS: [
@@ -97,5 +113,6 @@ export const mergeProviderModels = (
     ],
     DEFAULT: predefined.DEFAULT,
     ASSISTANT: { id: provider, ...ASSISTANT_LABELS[provider] },
+    EFFORT_LEVELS: [...effortLevels],
   };
 };

@@ -46,6 +46,19 @@ export type ProviderModelsDefinition = {
   DEFAULT: string;
   /** The assistant (runtime) this catalog belongs to, labelled by the server. */
   ASSISTANT?: { id: LLMProvider; productLabel: string; vendorLabel?: string };
+  /**
+   * The reasoning-effort levels the provider runtime accepts, in its own
+   * vocabulary. Only the merged catalog carries it; the Model Library renders
+   * the choices for a new custom model from here. Empty when the provider
+   * cannot select effort. Mirrors the server's `ProviderModelsDefinition`.
+   */
+  EFFORT_LEVELS?: string[];
+};
+
+/** Reasoning-effort levels a custom model declares; `default` must be one of `values`. */
+export type CustomProviderModelEffort = {
+  values: string[];
+  default?: string;
 };
 
 /** One env row a client submits for a custom model: `value` a literal, `secret` a write-only literal (omit `value` to keep the stored one), `envref` the name of a server env variable in `value`, `unset` removes the variable. */
@@ -82,6 +95,8 @@ export type CustomProviderModelInput = {
   id: string;
   /** `codexProviderId` binds a Codex entry to a project provider; omit it to inherit the Codex default. */
   config?: { env: ProviderModelEnvRowInput[]; codexProviderId?: string } | null;
+  /** Omit to keep the stored effort declaration; `null` clears it. */
+  effort?: CustomProviderModelEffort | null;
 };
 
 /** Mutation callbacks a model menu calls to persist custom provider models. */

@@ -4,6 +4,7 @@ import { providerCapabilitiesService } from '@/modules/providers/services/provid
 import { readProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
 import type { IProvider, IProviderModels } from '@/shared/interfaces.js';
 import type {
+  CustomProviderModelEffort,
   CustomProviderModelInput,
   CustomProviderModelRecord,
   LLMProvider,
@@ -288,21 +289,28 @@ const normalizeCustomModelInput = (
         ? null
         : validateModelConfig(resolveSecretRows(input.config, stored), readRegistry),
     }),
+  ...(input.effort === undefined ? {} : { effort: input.effort }),
 });
 
+/** The effort vocabulary a provider's runtime accepts, from the capability matrix. */
+const effortLevelsFor = (provider: LLMProvider): string[] => providerCapabilitiesService.getProviderCapabilities(provider)?.effortLevels ?? [];
+
+/** Refuses effort levels the provider matrix does not accept (empty = no effort at all). */
+const assertEffortLevelsSupported = (provider: LLMProvider, effort: CustomProviderModelEffort | null | undefined): void => {
+  if (effort === undefined || effort === null) return;
+  const supported = effortLevelsFor(provider);
+  const invalid = effort.values.filter((value) => !supported.includes(value));
+  if (invalid.length === 0) return;
+  throw new AppError(
+    supported.length === 0 ? `${provider} does not support reasoning effort.` : `${provider} does not accept effort level(s): ${invalid.join(', ')}.`,
+    { code: 'MODEL_EFFORT_NOT_SUPPORTED', statusCode: 400, details: { invalid, supported } },
+  );
+};
+
 /**
- * Builds the input a duplicate request persists from the caller's form rows and
- * the source record's config.
- *
- * An omitted `config` means "copy the whole config": the source rows are handed
- * to `resolveSecretRows` with their secret values still in place, so they take
- * its non-empty branch and are stored verbatim. Copying the row objects rather
- * than aliasing them keeps the two records independent.
- *
- * A supplied `config` is the form's rows, unchanged: only its blank secret rows
- * fall back to the source (through the `stored` argument of the create path),
- * a row typed with a new value keeps that value, and a row the form omits is
- * not copied at all.
+ * Builds the input a duplicate request persists. Omitted `config` copies the source
+ * whole (secret values stay in place, rows copied not aliased); a supplied `config` is
+ * the form's rows unchanged, with only blank secret rows falling back to `stored`.
  */
 const withSourceConfig = (
   input: CustomProviderModelInput,
@@ -330,22 +338,11 @@ const isUniqueConstraintError = (error: unknown): boolean => (
 );
 
 /**
- * Creates the provider model application service used by Providers routes,
- * Commands, and provider runtimes.
- *
- * The contract, revised when Codex moved to live discovery:
- *
- * 1. Provider adapters may perform provider-native discovery; the Codex
- *    adapter reads the packaged CLI's app-server `model/list` as its primary
- *    source.
- * 2. Memory caching (TTL + single-flight) belongs to the adapter, never to
- *    this service: the service only merges and validates.
- * 3. Persistence stays custom SQLite rows only; discovery results are never
- *    written to disk.
- * 4. The static `CODEX_PREDEFINED_MODELS` catalog is a fallback and an offline
- *    reference, not the only source.
- *
- * Tests inject a small custom-model store through the same boundary.
+ * Creates the provider model application service used by Providers routes, Commands
+ * and provider runtimes. Contract: adapters may discover provider-natively (Codex
+ * reads the CLI's `model/list`); adapters own TTL caching, this service only merges
+ * and validates; persistence is custom SQLite rows only; `CODEX_PREDEFINED_MODELS` is
+ * an offline fallback. Tests inject a small custom-model store through the same boundary.
  */
 export const createProviderModelsService = (dependencies: ProviderModelsServiceDependencies = {}) => {
   // Read the registry lazily: the shared port is installed by `provider.registry.ts`
@@ -368,14 +365,8 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
   );
 
   /**
-   * Refuses a custom-model write for a provider whose runtime cannot select one.
-   *
-   * The matrix's `supportsCustomModels` is the one statement of this rule; a
-   * provider id branch here would be a second one. agy answers `false` because
-   * its resident-only ACP server advertises built-ins and refuses every custom
-   * id with `Unknown model ID` — persisting such a row would create a picker
-   * entry that fails the turn it is chosen for. Operators can still DELETE a
-   * legacy row, which is the cleanup path and changes no selection.
+   * Refuses a custom-model write when the matrix says the runtime cannot select one
+   * (`supportsCustomModels`); a provider-id branch here would be a second statement.
    */
   const assertCustomModelsSupported = (provider: LLMProvider): void => {
     if (providerCapabilitiesService.getProviderCapabilities(provider)?.supportsCustomModels === false) {
@@ -409,6 +400,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
       predefined,
       mergeableCustomRows(provider),
       readProviderLabels(),
+      effortLevelsFor(provider),
     );
   };
 
@@ -527,6 +519,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
     const predefined = await resolveProvider(provider).models.getSupportedModels();
     const providerLabels = readProviderLabels();
     const normalized = normalizeCustomModelInput(input, stored, readCodexRegistry);
+    assertEffortLevelsSupported(provider, normalized.effort);
     assertModelIdAvailable(provider, predefined, normalized.id);
 
     try {
@@ -538,6 +531,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
           predefined,
           mergeableCustomRows(provider),
           providerLabels,
+          effortLevelsFor(provider),
         ),
       };
     } catch (error) {
@@ -572,7 +566,10 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
   ): Promise<{ model: ProviderModelOption; models: ProviderModelsDefinition }> => {
     assertCustomModelsSupported(provider);
     const source = readCustomModel(provider, recordId);
-    return createCustomModel(provider, withSourceConfig(input, source.config), source.config);
+    const inherited = input.effort === undefined && source.effort != null
+      ? { ...input, effort: source.effort }
+      : input;
+    return createCustomModel(provider, withSourceConfig(inherited, source.config), source.config);
   };
 
   const updateCustomModel = async (
@@ -585,6 +582,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
     const providerLabels = readProviderLabels();
     const existing = readCustomModel(provider, recordId);
     const normalized = normalizeCustomModelInput(input, existing.config, readCodexRegistry);
+    assertEffortLevelsSupported(provider, normalized.effort);
     assertModelIdAvailable(provider, predefined, normalized.id, recordId);
 
     try {
@@ -603,6 +601,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
           predefined,
           mergeableCustomRows(provider),
           providerLabels,
+          effortLevelsFor(provider),
         ),
       };
     } catch (error) {

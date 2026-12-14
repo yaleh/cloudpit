@@ -1125,24 +1125,22 @@ const dropLaunchProfileStructures = (db: Database): void => {
 };
 
 /**
- * Adds `config_json` to `provider_models`: the JSON-serialised per-model
- * config (`{ env: [...] }`); NULL means no override. Databases created before
- * the column existed get it here, new databases get it from the table schema.
+ * Adds `config_json` (NULL = no override); old databases get it here, fresh ones from the schema.
  */
 const addProviderModelConfigColumn = (db: Database): void => {
   ensureColumns(db, 'provider_models', [['config_json', 'TEXT']]);
 };
 
+/** Adds `effort_values`/`effort_default`; after the agy rebuild, which copies an explicit column list. */
+const addProviderModelEffortColumns = (db: Database): void => {
+  ensureColumns(db, 'provider_models', [['effort_values', 'TEXT DEFAULT NULL'], ['effort_default', 'TEXT DEFAULT NULL']]);
+};
+
 /**
- * Widens the `provider_models.provider` CHECK to admit `'agy'`.
- *
- * `CREATE TABLE IF NOT EXISTS` is a no-op against an existing table, so a
- * database created before Antigravity support keeps the old four-provider CHECK
- * and rejects an agy-shaped custom model. SQLite cannot alter a CHECK in place,
- * so this is the documented table-rebuild: create the widened table, copy every
- * row verbatim (ids and `config_json` included) and swap it in. The index is
- * recreated by the caller after the swap; running this on a database that
- * already admits `agy` is a no-op.
+ * Widens the `provider_models.provider` CHECK to admit `'agy'` via the documented
+ * rebuild (SQLite cannot alter a CHECK in place): create the widened table, copy every
+ * row verbatim and swap it in. The caller recreates the index; a table that already
+ * admits `agy` is a no-op.
  */
 const ensureProviderModelsSupportsAgy = (db: Database): void => {
   if (!tableExists(db, 'provider_models')) {
@@ -1288,6 +1286,7 @@ export const runMigrations = (db: Database) => {
     // SQLite cannot widen a CHECK in place, so an existing table is rebuilt
     // before the index below is (re)created.
     ensureProviderModelsSupportsAgy(db);
+    addProviderModelEffortColumns(db);
     db.exec(`
       CREATE INDEX IF NOT EXISTS idx_provider_models_provider_order
       ON provider_models(provider, sort_order, id)
