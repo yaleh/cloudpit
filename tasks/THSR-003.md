@@ -1,7 +1,7 @@
 ---
 id: THSR-003
 title: "Task-history report: validate claims and record judgments"
-status: todo
+status: ready
 labels:
   - gap
 parent: null
@@ -31,3 +31,7 @@ Build validators for report schema, task identity, section/line locator, excerpt
 ## DoD
 
 Run the positive and negative validator suite, attach machine-readable results for each trigger, and demonstrate stable judgment IDs across identical inputs. Show a changed source excerpt invalidates the matching citation and a scope-expired decision is excluded on replay. Verify the Quay task store is byte-for-byte unchanged by report validation and judgment persistence. No Cockpit UI is included.
+
+## Touches
+
+- tasks/THSR-003.md

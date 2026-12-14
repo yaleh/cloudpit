@@ -1,0 +1,1137 @@
+{
+  "schema": "task-history-semantic-report/v1",
+  "schemaVersion": "1.0.0",
+  "promptVersion": "task-history-semantic-prompt/v1",
+  "generatedAt": "2026-12-14T00:00:00Z",
+  "snapshotHash": "sha256:ee9e543cfb4a6ab478e4d8b82adc7853c053bb3538cb6930120d50c82cb743e0",
+  "inputHash": "sha256:6151aab89905fac2ba45a42286e6abdd3a5d52738322c4e647308c5c91092a7c",
+  "provider": {
+    "id": "recorded-fixture",
+    "kind": "command",
+    "model": "fixture:task-history-semantic-v1",
+    "command": [
+      "node",
+      "scripts/__fixtures__/task-history/recorded-model/provider.mjs",
+      "--semantics",
+      "scripts/__fixtures__/task-history/recorded-model/semantics.json"
+    ]
+  },
+  "determinism": {
+    "mechanical": "deterministic",
+    "semantic": "model-dependent",
+    "replay": "byte-identical-from-recorded-responses",
+    "citations": "deferred-to-THSR-003",
+    "note": "Mechanical facts are frozen. Semantic prose depends on the configured model; replay from the recorded raw responses is byte-stable, and a different model response changes semantic content only."
+  },
+  "mechanicalBaseline": {
+    "schema": "task-history-baseline/v1",
+    "snapshotHash": "sha256:ee9e543cfb4a6ab478e4d8b82adc7853c053bb3538cb6930120d50c82cb743e0",
+    "countScope": "root-tasks",
+    "rootTaskCount": 10,
+    "taskCount": 11,
+    "statusCounts": {
+      "done": 9,
+      "needs-human": 1
+    },
+    "labelCounts": {
+      "codebuddy": 2,
+      "defect": 4,
+      "dsh": 3,
+      "feature": 5,
+      "gap": 7,
+      "ui": 1,
+      "usability": 1
+    },
+    "explicitDependencies": [
+      {
+        "task": "codebuddy-agent-teams-observation-unattended",
+        "dependsOn": [
+          "codebuddy-agent-teams-default-off"
+        ]
+      },
+      {
+        "task": "codebuddy-agent-teams-process-wake-unattended",
+        "dependsOn": [
+          "codebuddy-agent-teams-observation-unattended"
+        ]
+      }
+    ],
+    "dependencyEdges": [
+      {
+        "from": "codebuddy-agent-teams-default-off",
+        "to": "codebuddy-agent-teams-observation-unattended"
+      },
+      {
+        "from": "codebuddy-agent-teams-observation-unattended",
+        "to": "codebuddy-agent-teams-process-wake-unattended"
+      }
+    ],
+    "closureTasks": [
+      {
+        "id": "codebuddy-agent-teams-default-off",
+        "status": "done",
+        "selection": "dependency-closure"
+      }
+    ],
+    "timestampSource": {
+      "primary": "quay-task-status-event.at",
+      "fallback": "task-file-mtime",
+      "counts": {
+        "none": 1,
+        "status-event": 10
+      },
+      "missingHistoryTimestamps": [
+        "codebuddy-agent-teams-default-off"
+      ]
+    },
+    "incompleteInput": {
+      "hasReadErrors": false,
+      "readErrorCount": 0,
+      "readErrors": [],
+      "truncated": false,
+      "rootsOmitted": 0,
+      "missingHistoryTimestamps": [
+        "codebuddy-agent-teams-default-off"
+      ]
+    }
+  },
+  "mechanicalFactsHash": "sha256:ac2ee1508241091c8eb0ee09a04a4c262b4031c01d1794bafb87b1400bb28b5b",
+  "sourceRefs": [
+    {
+      "taskId": "agy-permission-bypass-session-grant",
+      "sourcePath": "agy-permission-bypass-session-grant.md",
+      "contentHash": "sha256:425e1e14e4f62576c06cb3669679b46b8875637c6f9896ad47de68ffcec438b7",
+      "bodyBytes": 21378
+    },
+    {
+      "taskId": "architecture-refresh-staging-project-root",
+      "sourcePath": "architecture-refresh-staging-project-root.md",
+      "contentHash": "sha256:5ff4e898e6ab0bbae0e796cfd561bcdf86375c8da299e863705d9b736344043a",
+      "bodyBytes": 16356
+    },
+    {
+      "taskId": "codebuddy-agent-teams-default-off",
+      "sourcePath": "codebuddy-agent-teams-default-off.md",
+      "contentHash": "sha256:99b72f92882fed318c9f815f9440d00d56dcd60bd3306608cd66fd7208a52d8c",
+      "bodyBytes": 9662
+    },
+    {
+      "taskId": "codebuddy-agent-teams-observation-unattended",
+      "sourcePath": "codebuddy-agent-teams-observation-unattended.md",
+      "contentHash": "sha256:bbc55be1cf49122846a31d8f1431eee647eea9844ec199a5e4a2dc3f404c2f94",
+      "bodyBytes": 16920
+    },
+    {
+      "taskId": "codebuddy-agent-teams-process-wake-unattended",
+      "sourcePath": "codebuddy-agent-teams-process-wake-unattended.md",
+      "contentHash": "sha256:2bf1d5e58cb1db1833a72250e19c08d3bce10999d266a418009988edb8712ab3",
+      "bodyBytes": 5464
+    },
+    {
+      "taskId": "codebuddy-models-json-ui",
+      "sourcePath": "codebuddy-models-json-ui.md",
+      "contentHash": "sha256:d4e2ee357360e12eba156143a3a82df75c16eb54b46d21de4da56a38e2e159a6",
+      "bodyBytes": 14112
+    },
+    {
+      "taskId": "dsh-profile-endpoint-verify",
+      "sourcePath": "dsh-profile-endpoint-verify.md",
+      "contentHash": "sha256:1f5eaf9d63aff508f16aa3b627195dc6d3c0670bedf2ec828931b6ba70b949d6",
+      "bodyBytes": 4431
+    },
+    {
+      "taskId": "dsh-progress-aware-prompt-ceiling",
+      "sourcePath": "dsh-progress-aware-prompt-ceiling.md",
+      "contentHash": "sha256:67afc0f3a7f487d50fdaac36b024baee12400be939cd9c7b52be6e249d895239",
+      "bodyBytes": 7409
+    },
+    {
+      "taskId": "dsh-timeout-cancel-and-late-reply",
+      "sourcePath": "dsh-timeout-cancel-and-late-reply.md",
+      "contentHash": "sha256:06c72f7adb8982f727ec22e32cb9f94ccf15e1e8d875495f37f9fe4c1697b928",
+      "bodyBytes": 6963
+    },
+    {
+      "taskId": "gap-older-history-bar-unification",
+      "sourcePath": "gap-older-history-bar-unification.md",
+      "contentHash": "sha256:5898af6d7242889a17894e5eed131840223a7dfaf928ba8fb5073af895ad9bca",
+      "bodyBytes": 19686
+    },
+    {
+      "taskId": "gap-unified-session-address-surface",
+      "sourcePath": "gap-unified-session-address-surface.md",
+      "contentHash": "sha256:ea58f047d0e07713c03ddaa8ff05df3bfa68231aa622f3a18f0029e82cf82488",
+      "bodyBytes": 13999
+    }
+  ],
+  "taskSemantics": [
+    {
+      "taskId": "agy-permission-bypass-session-grant",
+      "title": "agy 常驻默认 bypassPermissions：broker 会话级 auto-allow + descriptor scope + provider-aware 文案",
+      "status": "done",
+      "labels": [
+        "defect",
+        "gap"
+      ],
+      "dependsOn": [],
+      "selection": "status-event",
+      "lastEventAt": "2026-12-12T08:27:25.697Z",
+      "timeSource": "status-event",
+      "themeKeys": [
+        "agy-permission-model"
+      ],
+      "development": {
+        "expectation": "常驻 AGY 在 acceptEdits 下仍对每条 run_command 发 permission request，几乎不可用。",
+        "interpretation": "根因是两个正交轴（Agent mode 与 tool permission）被压成一个；修法是会话级 auto-allow + descriptor scope，而非放宽 acceptEdits。",
+        "currentBoundary": "会话级 auto-allow 与 provider-aware 文案已落地；本任务 done。",
+        "evidenceRefs": [
+          {
+            "taskId": "agy-permission-bypass-session-grant",
+            "section": "proposal",
+            "startLine": 15,
+            "endLine": 61,
+            "excerptHash": "sha256:d541b5eea1f6a36ad1a07b62be8f560a1cd064eefb7997319281fed09881450c"
+          },
+          {
+            "taskId": "agy-permission-bypass-session-grant",
+            "section": "evidence",
+            "startLine": 88,
+            "endLine": 124,
+            "excerptHash": "sha256:a380a46e06315ed016603e28fc1c411f8d2399f7602476fe38ce8710b6b9e56e"
+          }
+        ]
+      },
+      "openItemIds": [],
+      "claims": []
+    },
+    {
+      "taskId": "architecture-refresh-staging-project-root",
+      "title": "架构刷新 staging 父级修正：stagingDir 改为项目根下的一级目录，消除 archguard 误标 outsideProjectRoot 导致全部 scope 被丢弃",
+      "status": "done",
+      "labels": [
+        "defect"
+      ],
+      "dependsOn": [],
+      "selection": "status-event",
+      "lastEventAt": "2026-12-12T12:57:57.764Z",
+      "timeSource": "status-event",
+      "themeKeys": [
+        "architecture-observability"
+      ],
+      "development": {
+        "expectation": "真实刷新后三个 scope 全部带 outsideProjectRoot，合并索引 0 文件。",
+        "interpretation": "staging 放在 <project>/.archguard/refresh 使 archguard 把项目根推导成 .archguard/refresh；改为项目根下一级 staging 目录即可。",
+        "currentBoundary": "staging 父级修正已落地；scope 合并契约未改。",
+        "evidenceRefs": [
+          {
+            "taskId": "architecture-refresh-staging-project-root",
+            "section": "proposal",
+            "startLine": 13,
+            "endLine": 23,
+            "excerptHash": "sha256:ca5b812f204316c23dde03bb9b2bc995c64bfc444a6c9fc10dfa79a7c25b2adf"
+          },
+          {
+            "taskId": "architecture-refresh-staging-project-root",
+            "section": "verification",
+            "startLine": 43,
+            "endLine": 69,
+            "excerptHash": "sha256:4bda4eba00f58d6252cb0991c35d4fc85efce2a36018dacb82731032046f49c4"
+          }
+        ]
+      },
+      "openItemIds": [],
+      "claims": []
+    },
+    {
+      "taskId": "codebuddy-agent-teams-default-off",
+      "title": "codebuddy Agent Teams 默认关闭：launch env 钉 CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS=0，隔离实验显式 =1",
+      "status": "done",
+      "labels": [
+        "codebuddy",
+        "gap",
+        "safety"
+      ],
+      "dependsOn": [],
+      "selection": "dependency-closure",
+      "lastEventAt": null,
+      "timeSource": "none",
+      "themeKeys": [
+        "codebuddy-agent-teams"
+      ],
+      "development": {
+        "expectation": "Agent Teams 实验默认开启会带来不可控的后台行为。",
+        "interpretation": "launch env 钉 CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS=0，隔离实验显式 =1。",
+        "currentBoundary": "默认关闭已落地；它是后续观察任务的显式依赖前提。",
+        "evidenceRefs": [
+          {
+            "taskId": "codebuddy-agent-teams-default-off",
+            "section": "proposal",
+            "startLine": 16,
+            "endLine": 22,
+            "excerptHash": "sha256:70470eb3ebfa31a1b9fbdb77afdbbe9393e4164bc94a2b0986d00c5506333a1a"
+          },
+          {
+            "taskId": "codebuddy-agent-teams-default-off",
+            "section": "evidence",
+            "startLine": 57,
+            "endLine": 126,
+            "excerptHash": "sha256:bec51988598403c0cf4ed35644ef1328248e33dcfc3ea217f99df5d8c412e817"
+          }
+        ]
+      },
+      "openItemIds": [],
+      "claims": []
+    },
+    {
+      "taskId": "codebuddy-agent-teams-observation-unattended",
+      "title": "codebuddy Agent Teams Phase 1→2：消费 teamUpdate/memberEvent/turn fence，复用 SubagentPanel，实测 delivered-turn wake（进程自发 wake 拆独立任务）",
+      "status": "done",
+      "labels": [
+        "codebuddy",
+        "feature",
+        "gap"
+      ],
+      "dependsOn": [
+        "codebuddy-agent-teams-default-off"
+      ],
+      "selection": "status-event",
+      "lastEventAt": "2026-12-12T10:19:13.118Z",
+      "timeSource": "status-event",
+      "themeKeys": [
+        "codebuddy-agent-teams"
+      ],
+      "development": {
+        "expectation": "消费 teamUpdate / memberEvent / turn fence，复用 SubagentPanel 呈现 team。",
+        "interpretation": "delivered-turn wake 在真实 codebuddy 2.190.0 上可观察；进程自发 wake 不可达，已拆到独立 process-wake 任务。",
+        "currentBoundary": "任务本身 done（delivered-turn 观察已落地），但 Agent Teams domain 未完成：process-initiated wake 仍 not-evaluated，teamUnattendedWake 保持 false。",
+        "evidenceRefs": [
+          {
+            "taskId": "codebuddy-agent-teams-observation-unattended",
+            "section": "evidence",
+            "startLine": 81,
+            "endLine": 123,
+            "excerptHash": "sha256:a1ff3ae2e7aa676c1e5b651c66508524dfd9e2978db2891c7323c815e799165c"
+          }
+        ]
+      },
+      "openItemIds": [],
+      "claims": []
+    },
+    {
+      "taskId": "codebuddy-agent-teams-process-wake-unattended",
+      "title": "codebuddy Agent Teams：进程自发 wake → unattended run（依赖发出 codebuddy.ai/turn/wake 帧的 build）",
+      "status": "needs-human",
+      "labels": [
+        "codebuddy",
+        "feature",
+        "gap"
+      ],
+      "dependsOn": [
+        "codebuddy-agent-teams-observation-unattended"
+      ],
+      "selection": "status-event",
+      "lastEventAt": "2026-12-12T09:38:46.331Z",
+      "timeSource": "status-event",
+      "themeKeys": [
+        "codebuddy-agent-teams"
+      ],
+      "development": {
+        "expectation": "上游 build 发出进程自发 wake 帧后，driver 打开且只打开一个 unattended run 并只 settle 一次。",
+        "interpretation": "2.191.0 隔离复测在 session/prompt 返回账号 429（Quota exceeded），运行时读数不可得；不能把配额阻断当作「无 wake」，也不能在无读数时置 teamUnattendedWake=true。",
+        "currentBoundary": "被账号 429 配额阻断，保持 needs-human / pending verification；既不是 done 也不是 failed。",
+        "evidenceRefs": [
+          {
+            "taskId": "codebuddy-agent-teams-process-wake-unattended",
+            "section": "needs-human",
+            "startLine": 62,
+            "endLine": 68,
+            "excerptHash": "sha256:a3c94cda774f5271a69e338e7bd119800bf3374ae756e41ce8c7903441c2c785"
+          },
+          {
+            "taskId": "codebuddy-agent-teams-process-wake-unattended",
+            "section": "proposal",
+            "startLine": 17,
+            "endLine": 23,
+            "excerptHash": "sha256:2a4ca646918fa39f31eec8a4119b4c2d6580b4487b13dec31099a9fbaf36e8dc"
+          }
+        ]
+      },
+      "openItemIds": [
+        "open-9c88205f707f"
+      ],
+      "claims": []
+    },
+    {
+      "taskId": "codebuddy-models-json-ui",
+      "title": "CodeBuddy 自定义模型 UI：直接管理 OS 用户级 ~/.codebuddy/models.json（单操作者全局写）",
+      "status": "done",
+      "labels": [
+        "feature"
+      ],
+      "dependsOn": [],
+      "selection": "status-event",
+      "lastEventAt": "2026-12-12T13:03:16.036Z",
+      "timeSource": "status-event",
+      "themeKeys": [
+        "codebuddy-model-catalog"
+      ],
+      "development": {
+        "expectation": "CodeBuddy 自定义模型只有运行期目录，没有可管理的 models.json 文件/UI。",
+        "interpretation": "直接管理 OS 用户级 ~/.codebuddy/models.json 的单操作者全局写，与 codex provider registry 去重后独立。",
+        "currentBoundary": "models.json 直接管理 UI 已落地；本任务 done。",
+        "evidenceRefs": [
+          {
+            "taskId": "codebuddy-models-json-ui",
+            "section": "proposal",
+            "startLine": 13,
+            "endLine": 19,
+            "excerptHash": "sha256:cee3992aba6efe4f2132c6042b233aee38a1f47315a82e70863e7138f3e51a96"
+          }
+        ]
+      },
+      "openItemIds": [],
+      "claims": []
+    },
+    {
+      "taskId": "dsh-profile-endpoint-verify",
+      "title": "DSH profile 端点/模型写前校验与写后读回，避免 litellm 配置错误难定位",
+      "status": "done",
+      "labels": [
+        "dsh",
+        "gap",
+        "usability"
+      ],
+      "dependsOn": [],
+      "selection": "status-event",
+      "lastEventAt": "2026-12-12T07:37:38.612Z",
+      "timeSource": "status-event",
+      "themeKeys": [
+        "dsh-artifact-lifecycle"
+      ],
+      "development": {
+        "expectation": "litellm 配置错误难定位，profile 端点缺少写前校验与写后读回。",
+        "interpretation": "写前校验端点/模型，写后读回，避免静默错误配置。",
+        "currentBoundary": "端点/模型写前校验与写后读回已落地。",
+        "evidenceRefs": [
+          {
+            "taskId": "dsh-profile-endpoint-verify",
+            "section": "proposal",
+            "startLine": 13,
+            "endLine": 15,
+            "excerptHash": "sha256:1f1da7ef69eb4f280743814b624a5683aeda92a5e5d78883438d8d056754ff86"
+          }
+        ]
+      },
+      "openItemIds": [],
+      "claims": []
+    },
+    {
+      "taskId": "dsh-progress-aware-prompt-ceiling",
+      "title": "DSH ACP session/prompt 改为按进展计量，不再用 120s 墙钟误杀长回合",
+      "status": "done",
+      "labels": [
+        "defect",
+        "dsh",
+        "gap"
+      ],
+      "dependsOn": [],
+      "selection": "status-event",
+      "lastEventAt": "2026-12-12T07:27:44.422Z",
+      "timeSource": "status-event",
+      "themeKeys": [
+        "dsh-artifact-lifecycle"
+      ],
+      "development": {
+        "expectation": "120s 墙钟会误杀有进展的长回合。",
+        "interpretation": "session/prompt 改为按进展计量，而非固定墙钟。",
+        "currentBoundary": "按进展计量已落地。",
+        "evidenceRefs": [
+          {
+            "taskId": "dsh-progress-aware-prompt-ceiling",
+            "section": "proposal",
+            "startLine": 13,
+            "endLine": 17,
+            "excerptHash": "sha256:600676d4b49132acd27b8bbd9b963570aaf4dd992b4e09abfa1489e038222160"
+          }
+        ]
+      },
+      "openItemIds": [],
+      "claims": []
+    },
+    {
+      "taskId": "dsh-timeout-cancel-and-late-reply",
+      "title": "DSH 超时先发 session/cancel 并保留迟到 reply，禁止答案静默丢弃",
+      "status": "done",
+      "labels": [
+        "defect",
+        "dsh",
+        "gap"
+      ],
+      "dependsOn": [],
+      "selection": "status-event",
+      "lastEventAt": "2026-12-12T08:13:24.627Z",
+      "timeSource": "status-event",
+      "themeKeys": [
+        "dsh-artifact-lifecycle"
+      ],
+      "development": {
+        "expectation": "超时后答案可能被静默丢弃。",
+        "interpretation": "超时先发 session/cancel 并保留迟到 reply。",
+        "currentBoundary": "cancel + 迟到 reply 保留已落地。",
+        "evidenceRefs": [
+          {
+            "taskId": "dsh-timeout-cancel-and-late-reply",
+            "section": "proposal",
+            "startLine": 13,
+            "endLine": 15,
+            "excerptHash": "sha256:960145ab32541074efd3039150c639df9b8bd6feab303ba9d3e2526765c3bef7"
+          },
+          {
+            "taskId": "dsh-timeout-cancel-and-late-reply",
+            "section": "evidence",
+            "startLine": 48,
+            "endLine": 68,
+            "excerptHash": "sha256:ea40803d4c9c2fb503188b1ed2e632467bbd637e169e237ee01cd98c139f4b3e"
+          }
+        ]
+      },
+      "openItemIds": [],
+      "claims": []
+    },
+    {
+      "taskId": "gap-older-history-bar-unification",
+      "title": "统一 transcript 更早历史为单一 OlderHistoryBar，并移除 visibleMessageCount 第二窗口（P0/P1/P2）",
+      "status": "done",
+      "labels": [
+        "feature",
+        "ui"
+      ],
+      "dependsOn": [],
+      "selection": "status-event",
+      "lastEventAt": "2026-12-12T13:13:11.300Z",
+      "timeSource": "status-event",
+      "themeKeys": [
+        "transcript-history-ui"
+      ],
+      "development": {
+        "expectation": "更早历史有两个窗口（OlderHistoryBar 与 visibleMessageCount）。",
+        "interpretation": "统一为单一 OlderHistoryBar，并移除第二窗口。",
+        "currentBoundary": "P0/P1/P2 已落地。",
+        "evidenceRefs": [
+          {
+            "taskId": "gap-older-history-bar-unification",
+            "section": "proposal",
+            "startLine": 13,
+            "endLine": 31,
+            "excerptHash": "sha256:390a97c1e40fc17326ba97b15f532ccfbd3d4d7628a971d072ac54e51545e5d3"
+          }
+        ]
+      },
+      "openItemIds": [],
+      "claims": []
+    },
+    {
+      "taskId": "gap-unified-session-address-surface",
+      "title": "统一会话地址：顶部与侧栏复制同一地址、诊断保留完整 ID、Codex 真投递",
+      "status": "done",
+      "labels": [
+        "feature",
+        "gap"
+      ],
+      "dependsOn": [],
+      "selection": "status-event",
+      "lastEventAt": "2026-12-12T10:33:55.802Z",
+      "timeSource": "status-event",
+      "themeKeys": [
+        "transcript-history-ui"
+      ],
+      "development": {
+        "expectation": "顶部与侧栏复制出的会话地址不一致。",
+        "interpretation": "统一会话地址 surface，诊断保留完整 ID，Codex 真投递。",
+        "currentBoundary": "统一地址面已落地。",
+        "evidenceRefs": [
+          {
+            "taskId": "gap-unified-session-address-surface",
+            "section": "proposal",
+            "startLine": 13,
+            "endLine": 23,
+            "excerptHash": "sha256:1b214e163096bf34e76bd48283433069a291db1e63ce7421dac7956fa4ee6f87"
+          }
+        ]
+      },
+      "openItemIds": [],
+      "claims": []
+    }
+  ],
+  "themes": [
+    {
+      "id": "theme-9fa79c271380",
+      "key": "agy-permission-model",
+      "title": "agy 权限模式与模型路由",
+      "summary": "常驻默认 bypassPermissions：broker 会话级 auto-allow、descriptor scope 与 provider-aware 文案。",
+      "taskIds": [
+        "agy-permission-bypass-session-grant"
+      ],
+      "evidenceRefs": [
+        {
+          "taskId": "agy-permission-bypass-session-grant",
+          "section": "proposal",
+          "startLine": 15,
+          "endLine": 61,
+          "excerptHash": "sha256:d541b5eea1f6a36ad1a07b62be8f560a1cd064eefb7997319281fed09881450c"
+        },
+        {
+          "taskId": "agy-permission-bypass-session-grant",
+          "section": "evidence",
+          "startLine": 88,
+          "endLine": 124,
+          "excerptHash": "sha256:a380a46e06315ed016603e28fc1c411f8d2399f7602476fe38ce8710b6b9e56e"
+        }
+      ],
+      "relationship": "capability",
+      "domainCompletion": "complete",
+      "domainCompletionReason": "会话级 auto-allow 与 descriptor scope 已落地。",
+      "mechanicalAlignment": "adds",
+      "mechanicalBasis": {
+        "kind": "none",
+        "value": null
+      },
+      "conflicts": []
+    },
+    {
+      "id": "theme-3ffe5d12cd6e",
+      "key": "architecture-observability",
+      "title": "架构刷新的 staging 与可观测性",
+      "summary": "staging 目录改到项目根下一级，修复 archguard 误标 outsideProjectRoot 导致 scope 被丢弃。",
+      "taskIds": [
+        "architecture-refresh-staging-project-root"
+      ],
+      "evidenceRefs": [
+        {
+          "taskId": "architecture-refresh-staging-project-root",
+          "section": "proposal",
+          "startLine": 13,
+          "endLine": 23,
+          "excerptHash": "sha256:ca5b812f204316c23dde03bb9b2bc995c64bfc444a6c9fc10dfa79a7c25b2adf"
+        },
+        {
+          "taskId": "architecture-refresh-staging-project-root",
+          "section": "verification",
+          "startLine": 43,
+          "endLine": 69,
+          "excerptHash": "sha256:4bda4eba00f58d6252cb0991c35d4fc85efce2a36018dacb82731032046f49c4"
+        }
+      ],
+      "relationship": "defect-fix",
+      "domainCompletion": "complete",
+      "domainCompletionReason": "staging 父级修正已落地。",
+      "mechanicalAlignment": "adds",
+      "mechanicalBasis": {
+        "kind": "none",
+        "value": null
+      },
+      "conflicts": []
+    },
+    {
+      "id": "theme-cfbd0bc25c37",
+      "key": "codebuddy-agent-teams",
+      "title": "CodeBuddy Agent Teams：默认关闭 → 观察 → 进程自发唤醒",
+      "summary": "Agent Teams 从 launch env 默认关闭，经 delivered-turn 观察落地，推进到进程自发 wake 的 unattended run；最后一段仍被账号 429 阻断。",
+      "taskIds": [
+        "codebuddy-agent-teams-default-off",
+        "codebuddy-agent-teams-observation-unattended",
+        "codebuddy-agent-teams-process-wake-unattended"
+      ],
+      "evidenceRefs": [
+        {
+          "taskId": "codebuddy-agent-teams-default-off",
+          "section": "proposal",
+          "startLine": 16,
+          "endLine": 22,
+          "excerptHash": "sha256:70470eb3ebfa31a1b9fbdb77afdbbe9393e4164bc94a2b0986d00c5506333a1a"
+        },
+        {
+          "taskId": "codebuddy-agent-teams-default-off",
+          "section": "evidence",
+          "startLine": 57,
+          "endLine": 126,
+          "excerptHash": "sha256:bec51988598403c0cf4ed35644ef1328248e33dcfc3ea217f99df5d8c412e817"
+        },
+        {
+          "taskId": "codebuddy-agent-teams-observation-unattended",
+          "section": "evidence",
+          "startLine": 81,
+          "endLine": 123,
+          "excerptHash": "sha256:a1ff3ae2e7aa676c1e5b651c66508524dfd9e2978db2891c7323c815e799165c"
+        },
+        {
+          "taskId": "codebuddy-agent-teams-process-wake-unattended",
+          "section": "needs-human",
+          "startLine": 62,
+          "endLine": 68,
+          "excerptHash": "sha256:a3c94cda774f5271a69e338e7bd119800bf3374ae756e41ce8c7903441c2c785"
+        },
+        {
+          "taskId": "codebuddy-agent-teams-process-wake-unattended",
+          "section": "proposal",
+          "startLine": 17,
+          "endLine": 23,
+          "excerptHash": "sha256:2a4ca646918fa39f31eec8a4119b4c2d6580b4487b13dec31099a9fbaf36e8dc"
+        }
+      ],
+      "relationship": "evolution",
+      "domainCompletion": "incomplete",
+      "domainCompletionReason": "delivered-turn 观察已落地，但进程自发 wake / unattended run 的运行时读数被账号 429 阻断，domain 仍有未验证边界。",
+      "mechanicalAlignment": "agrees",
+      "mechanicalBasis": {
+        "kind": "label",
+        "value": "codebuddy"
+      },
+      "conflicts": []
+    },
+    {
+      "id": "theme-a63373de4577",
+      "key": "codebuddy-model-catalog",
+      "title": "CodeBuddy 自定义模型目录管理",
+      "summary": "直接管理 OS 用户级 ~/.codebuddy/models.json 的单操作者全局写路径与 UI。",
+      "taskIds": [
+        "codebuddy-models-json-ui"
+      ],
+      "evidenceRefs": [
+        {
+          "taskId": "codebuddy-models-json-ui",
+          "section": "proposal",
+          "startLine": 13,
+          "endLine": 19,
+          "excerptHash": "sha256:cee3992aba6efe4f2132c6042b233aee38a1f47315a82e70863e7138f3e51a96"
+        }
+      ],
+      "relationship": "capability",
+      "domainCompletion": "complete",
+      "domainCompletionReason": "models.json UI 与全局写路径已落地。",
+      "mechanicalAlignment": "adds",
+      "mechanicalBasis": {
+        "kind": "none",
+        "value": null
+      },
+      "conflicts": []
+    },
+    {
+      "id": "theme-83370f94f956",
+      "key": "dsh-artifact-lifecycle",
+      "title": "DSH 长回合、取消与端点校验",
+      "summary": "DSH ACP 的按进展计量、超时先 cancel 并保留迟到 reply、profile 端点写前校验与写后读回。",
+      "taskIds": [
+        "dsh-profile-endpoint-verify",
+        "dsh-progress-aware-prompt-ceiling",
+        "dsh-timeout-cancel-and-late-reply"
+      ],
+      "evidenceRefs": [
+        {
+          "taskId": "dsh-profile-endpoint-verify",
+          "section": "proposal",
+          "startLine": 13,
+          "endLine": 15,
+          "excerptHash": "sha256:1f1da7ef69eb4f280743814b624a5683aeda92a5e5d78883438d8d056754ff86"
+        },
+        {
+          "taskId": "dsh-progress-aware-prompt-ceiling",
+          "section": "proposal",
+          "startLine": 13,
+          "endLine": 17,
+          "excerptHash": "sha256:600676d4b49132acd27b8bbd9b963570aaf4dd992b4e09abfa1489e038222160"
+        },
+        {
+          "taskId": "dsh-timeout-cancel-and-late-reply",
+          "section": "proposal",
+          "startLine": 13,
+          "endLine": 15,
+          "excerptHash": "sha256:960145ab32541074efd3039150c639df9b8bd6feab303ba9d3e2526765c3bef7"
+        },
+        {
+          "taskId": "dsh-timeout-cancel-and-late-reply",
+          "section": "evidence",
+          "startLine": 48,
+          "endLine": 68,
+          "excerptHash": "sha256:ea40803d4c9c2fb503188b1ed2e632467bbd637e169e237ee01cd98c139f4b3e"
+        }
+      ],
+      "relationship": "capability",
+      "domainCompletion": "complete",
+      "domainCompletionReason": "三条 DSH 能力任务均已 done。",
+      "mechanicalAlignment": "agrees",
+      "mechanicalBasis": {
+        "kind": "label",
+        "value": "dsh"
+      },
+      "conflicts": []
+    },
+    {
+      "id": "theme-407474960bf2",
+      "key": "transcript-history-ui",
+      "title": "transcript 历史与统一会话地址",
+      "summary": "统一 OlderHistoryBar 与可见消息窗口，并把顶部/侧栏的会话地址收敛到同一 surface。",
+      "taskIds": [
+        "gap-older-history-bar-unification",
+        "gap-unified-session-address-surface"
+      ],
+      "evidenceRefs": [
+        {
+          "taskId": "gap-older-history-bar-unification",
+          "section": "proposal",
+          "startLine": 13,
+          "endLine": 31,
+          "excerptHash": "sha256:390a97c1e40fc17326ba97b15f532ccfbd3d4d7628a971d072ac54e51545e5d3"
+        },
+        {
+          "taskId": "gap-unified-session-address-surface",
+          "section": "proposal",
+          "startLine": 13,
+          "endLine": 23,
+          "excerptHash": "sha256:1b214e163096bf34e76bd48283433069a291db1e63ce7421dac7956fa4ee6f87"
+        }
+      ],
+      "relationship": "capability",
+      "domainCompletion": "complete",
+      "domainCompletionReason": "历史条与统一地址面均已 done。",
+      "mechanicalAlignment": "agrees",
+      "mechanicalBasis": {
+        "kind": "label",
+        "value": "feature"
+      },
+      "conflicts": []
+    }
+  ],
+  "developments": [
+    {
+      "id": "dev-740371e67047",
+      "themeId": "theme-83370f94f956",
+      "taskId": "dsh-progress-aware-prompt-ceiling",
+      "at": "2026-12-12T07:27:44.422Z",
+      "expectation": "120s 墙钟会误杀有进展的长回合。",
+      "evidence": [
+        {
+          "taskId": "dsh-progress-aware-prompt-ceiling",
+          "section": "proposal",
+          "startLine": 13,
+          "endLine": 17,
+          "excerptHash": "sha256:600676d4b49132acd27b8bbd9b963570aaf4dd992b4e09abfa1489e038222160"
+        }
+      ],
+      "interpretation": "session/prompt 改为按进展计量，而非固定墙钟。",
+      "currentBoundary": "按进展计量已落地。"
+    },
+    {
+      "id": "dev-e1d10a75168c",
+      "themeId": "theme-83370f94f956",
+      "taskId": "dsh-profile-endpoint-verify",
+      "at": "2026-12-12T07:37:38.612Z",
+      "expectation": "litellm 配置错误难定位，profile 端点缺少写前校验与写后读回。",
+      "evidence": [
+        {
+          "taskId": "dsh-profile-endpoint-verify",
+          "section": "proposal",
+          "startLine": 13,
+          "endLine": 15,
+          "excerptHash": "sha256:1f1da7ef69eb4f280743814b624a5683aeda92a5e5d78883438d8d056754ff86"
+        }
+      ],
+      "interpretation": "写前校验端点/模型，写后读回，避免静默错误配置。",
+      "currentBoundary": "端点/模型写前校验与写后读回已落地。"
+    },
+    {
+      "id": "dev-629d61fd9eff",
+      "themeId": "theme-83370f94f956",
+      "taskId": "dsh-timeout-cancel-and-late-reply",
+      "at": "2026-12-12T08:13:24.627Z",
+      "expectation": "超时后答案可能被静默丢弃。",
+      "evidence": [
+        {
+          "taskId": "dsh-timeout-cancel-and-late-reply",
+          "section": "proposal",
+          "startLine": 13,
+          "endLine": 15,
+          "excerptHash": "sha256:960145ab32541074efd3039150c639df9b8bd6feab303ba9d3e2526765c3bef7"
+        },
+        {
+          "taskId": "dsh-timeout-cancel-and-late-reply",
+          "section": "evidence",
+          "startLine": 48,
+          "endLine": 68,
+          "excerptHash": "sha256:ea40803d4c9c2fb503188b1ed2e632467bbd637e169e237ee01cd98c139f4b3e"
+        }
+      ],
+      "interpretation": "超时先发 session/cancel 并保留迟到 reply。",
+      "currentBoundary": "cancel + 迟到 reply 保留已落地。"
+    },
+    {
+      "id": "dev-8c9b012c6d6c",
+      "themeId": "theme-9fa79c271380",
+      "taskId": "agy-permission-bypass-session-grant",
+      "at": "2026-12-12T08:27:25.697Z",
+      "expectation": "常驻 AGY 在 acceptEdits 下仍对每条 run_command 发 permission request，几乎不可用。",
+      "evidence": [
+        {
+          "taskId": "agy-permission-bypass-session-grant",
+          "section": "proposal",
+          "startLine": 15,
+          "endLine": 61,
+          "excerptHash": "sha256:d541b5eea1f6a36ad1a07b62be8f560a1cd064eefb7997319281fed09881450c"
+        },
+        {
+          "taskId": "agy-permission-bypass-session-grant",
+          "section": "evidence",
+          "startLine": 88,
+          "endLine": 124,
+          "excerptHash": "sha256:a380a46e06315ed016603e28fc1c411f8d2399f7602476fe38ce8710b6b9e56e"
+        }
+      ],
+      "interpretation": "根因是两个正交轴（Agent mode 与 tool permission）被压成一个；修法是会话级 auto-allow + descriptor scope，而非放宽 acceptEdits。",
+      "currentBoundary": "会话级 auto-allow 与 provider-aware 文案已落地；本任务 done。"
+    },
+    {
+      "id": "dev-7fca08fb1f14",
+      "themeId": "theme-cfbd0bc25c37",
+      "taskId": "codebuddy-agent-teams-process-wake-unattended",
+      "at": "2026-12-12T09:38:46.331Z",
+      "expectation": "上游 build 发出进程自发 wake 帧后，driver 打开且只打开一个 unattended run 并只 settle 一次。",
+      "evidence": [
+        {
+          "taskId": "codebuddy-agent-teams-process-wake-unattended",
+          "section": "needs-human",
+          "startLine": 62,
+          "endLine": 68,
+          "excerptHash": "sha256:a3c94cda774f5271a69e338e7bd119800bf3374ae756e41ce8c7903441c2c785"
+        },
+        {
+          "taskId": "codebuddy-agent-teams-process-wake-unattended",
+          "section": "proposal",
+          "startLine": 17,
+          "endLine": 23,
+          "excerptHash": "sha256:2a4ca646918fa39f31eec8a4119b4c2d6580b4487b13dec31099a9fbaf36e8dc"
+        }
+      ],
+      "interpretation": "2.191.0 隔离复测在 session/prompt 返回账号 429（Quota exceeded），运行时读数不可得；不能把配额阻断当作「无 wake」，也不能在无读数时置 teamUnattendedWake=true。",
+      "currentBoundary": "被账号 429 配额阻断，保持 needs-human / pending verification；既不是 done 也不是 failed。"
+    },
+    {
+      "id": "dev-f1aa76b28488",
+      "themeId": "theme-cfbd0bc25c37",
+      "taskId": "codebuddy-agent-teams-observation-unattended",
+      "at": "2026-12-12T10:19:13.118Z",
+      "expectation": "消费 teamUpdate / memberEvent / turn fence，复用 SubagentPanel 呈现 team。",
+      "evidence": [
+        {
+          "taskId": "codebuddy-agent-teams-observation-unattended",
+          "section": "evidence",
+          "startLine": 81,
+          "endLine": 123,
+          "excerptHash": "sha256:a1ff3ae2e7aa676c1e5b651c66508524dfd9e2978db2891c7323c815e799165c"
+        }
+      ],
+      "interpretation": "delivered-turn wake 在真实 codebuddy 2.190.0 上可观察；进程自发 wake 不可达，已拆到独立 process-wake 任务。",
+      "currentBoundary": "任务本身 done（delivered-turn 观察已落地），但 Agent Teams domain 未完成：process-initiated wake 仍 not-evaluated，teamUnattendedWake 保持 false。"
+    },
+    {
+      "id": "dev-66a4da4d6b6a",
+      "themeId": "theme-407474960bf2",
+      "taskId": "gap-unified-session-address-surface",
+      "at": "2026-12-12T10:33:55.802Z",
+      "expectation": "顶部与侧栏复制出的会话地址不一致。",
+      "evidence": [
+        {
+          "taskId": "gap-unified-session-address-surface",
+          "section": "proposal",
+          "startLine": 13,
+          "endLine": 23,
+          "excerptHash": "sha256:1b214e163096bf34e76bd48283433069a291db1e63ce7421dac7956fa4ee6f87"
+        }
+      ],
+      "interpretation": "统一会话地址 surface，诊断保留完整 ID，Codex 真投递。",
+      "currentBoundary": "统一地址面已落地。"
+    },
+    {
+      "id": "dev-b0952dd42b71",
+      "themeId": "theme-3ffe5d12cd6e",
+      "taskId": "architecture-refresh-staging-project-root",
+      "at": "2026-12-12T12:57:57.764Z",
+      "expectation": "真实刷新后三个 scope 全部带 outsideProjectRoot，合并索引 0 文件。",
+      "evidence": [
+        {
+          "taskId": "architecture-refresh-staging-project-root",
+          "section": "proposal",
+          "startLine": 13,
+          "endLine": 23,
+          "excerptHash": "sha256:ca5b812f204316c23dde03bb9b2bc995c64bfc444a6c9fc10dfa79a7c25b2adf"
+        },
+        {
+          "taskId": "architecture-refresh-staging-project-root",
+          "section": "verification",
+          "startLine": 43,
+          "endLine": 69,
+          "excerptHash": "sha256:4bda4eba00f58d6252cb0991c35d4fc85efce2a36018dacb82731032046f49c4"
+        }
+      ],
+      "interpretation": "staging 放在 <project>/.archguard/refresh 使 archguard 把项目根推导成 .archguard/refresh；改为项目根下一级 staging 目录即可。",
+      "currentBoundary": "staging 父级修正已落地；scope 合并契约未改。"
+    },
+    {
+      "id": "dev-de067edfd389",
+      "themeId": "theme-a63373de4577",
+      "taskId": "codebuddy-models-json-ui",
+      "at": "2026-12-12T13:03:16.036Z",
+      "expectation": "CodeBuddy 自定义模型只有运行期目录，没有可管理的 models.json 文件/UI。",
+      "evidence": [
+        {
+          "taskId": "codebuddy-models-json-ui",
+          "section": "proposal",
+          "startLine": 13,
+          "endLine": 19,
+          "excerptHash": "sha256:cee3992aba6efe4f2132c6042b233aee38a1f47315a82e70863e7138f3e51a96"
+        }
+      ],
+      "interpretation": "直接管理 OS 用户级 ~/.codebuddy/models.json 的单操作者全局写，与 codex provider registry 去重后独立。",
+      "currentBoundary": "models.json 直接管理 UI 已落地；本任务 done。"
+    },
+    {
+      "id": "dev-eae570a5e21f",
+      "themeId": "theme-407474960bf2",
+      "taskId": "gap-older-history-bar-unification",
+      "at": "2026-12-12T13:13:11.300Z",
+      "expectation": "更早历史有两个窗口（OlderHistoryBar 与 visibleMessageCount）。",
+      "evidence": [
+        {
+          "taskId": "gap-older-history-bar-unification",
+          "section": "proposal",
+          "startLine": 13,
+          "endLine": 31,
+          "excerptHash": "sha256:390a97c1e40fc17326ba97b15f532ccfbd3d4d7628a971d072ac54e51545e5d3"
+        }
+      ],
+      "interpretation": "统一为单一 OlderHistoryBar，并移除第二窗口。",
+      "currentBoundary": "P0/P1/P2 已落地。"
+    },
+    {
+      "id": "dev-da91d15d2985",
+      "themeId": "theme-cfbd0bc25c37",
+      "taskId": "codebuddy-agent-teams-default-off",
+      "at": null,
+      "expectation": "Agent Teams 实验默认开启会带来不可控的后台行为。",
+      "evidence": [
+        {
+          "taskId": "codebuddy-agent-teams-default-off",
+          "section": "proposal",
+          "startLine": 16,
+          "endLine": 22,
+          "excerptHash": "sha256:70470eb3ebfa31a1b9fbdb77afdbbe9393e4164bc94a2b0986d00c5506333a1a"
+        },
+        {
+          "taskId": "codebuddy-agent-teams-default-off",
+          "section": "evidence",
+          "startLine": 57,
+          "endLine": 126,
+          "excerptHash": "sha256:bec51988598403c0cf4ed35644ef1328248e33dcfc3ea217f99df5d8c412e817"
+        }
+      ],
+      "interpretation": "launch env 钉 CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS=0，隔离实验显式 =1。",
+      "currentBoundary": "默认关闭已落地；它是后续观察任务的显式依赖前提。"
+    }
+  ],
+  "openItems": [
+    {
+      "category": "dependency-closure-only",
+      "status": "open",
+      "taskIds": [
+        "codebuddy-agent-teams-default-off"
+      ],
+      "question": "Task codebuddy-agent-teams-default-off is in the comparison set only through the explicit dependency closure; its transition records are outside the frozen window.",
+      "reason": "dependency-closure",
+      "source": "mechanical",
+      "evidenceRefs": [],
+      "id": "open-637b83a167f6"
+    },
+    {
+      "category": "missing-history-timestamp",
+      "status": "open",
+      "taskIds": [
+        "codebuddy-agent-teams-default-off"
+      ],
+      "question": "Task codebuddy-agent-teams-default-off has no status-transition timestamp; its place in the timeline is unknown.",
+      "reason": "missing-history-timestamp",
+      "source": "mechanical",
+      "evidenceRefs": [],
+      "id": "open-8d820f412f34"
+    },
+    {
+      "category": "needs-human-verification",
+      "status": "pending-verification",
+      "taskIds": [
+        "codebuddy-agent-teams-process-wake-unattended"
+      ],
+      "question": "Task codebuddy-agent-teams-process-wake-unattended is parked needs-human (codebuddy Agent Teams：进程自发 wake → unattended run（依赖发出 codebuddy.ai/turn/wake 帧的 build）); its acceptance is pending human or external verification and is not done.",
+      "reason": "needs-human",
+      "source": "mechanical",
+      "evidenceRefs": [],
+      "id": "open-035b2a550a82"
+    },
+    {
+      "category": "unknown-verification",
+      "status": "pending-verification",
+      "taskIds": [
+        "codebuddy-agent-teams-process-wake-unattended"
+      ],
+      "question": "Runtime verification of codebuddy-agent-teams-process-wake-unattended is blocked by account 429 quota; the case stays unknown / pending verification and must not be reported as done or failed.",
+      "reason": "quota-429",
+      "source": "fixed-experiment-case",
+      "evidenceRefs": [
+        {
+          "taskId": "codebuddy-agent-teams-process-wake-unattended",
+          "section": "proposal",
+          "startLine": 17,
+          "endLine": 23,
+          "excerptHash": "sha256:2a4ca646918fa39f31eec8a4119b4c2d6580b4487b13dec31099a9fbaf36e8dc"
+        }
+      ],
+      "id": "open-9c88205f707f"
+    }
+  ],
+  "semanticVsMechanical": {
+    "mechanicalFactsHash": "sha256:ac2ee1508241091c8eb0ee09a04a4c262b4031c01d1794bafb87b1400bb28b5b",
+    "agreements": [
+      {
+        "themeId": "theme-cfbd0bc25c37",
+        "fact": "label:codebuddy",
+        "mechanical": "frozen snapshot confirms the basis for every member"
+      },
+      {
+        "themeId": "theme-83370f94f956",
+        "fact": "label:dsh",
+        "mechanical": "frozen snapshot confirms the basis for every member"
+      },
+      {
+        "themeId": "theme-407474960bf2",
+        "fact": "label:feature",
+        "mechanical": "frozen snapshot confirms the basis for every member"
+      }
+    ],
+    "additions": [
+      {
+        "themeId": "theme-9fa79c271380",
+        "added": "agy 权限模式与模型路由: 常驻默认 bypassPermissions：broker 会话级 auto-allow、descriptor scope 与 provider-aware 文案。",
+        "whyMechanicalMisses": "the grouping is an interpretation, not a status/label/dependency fact"
+      },
+      {
+        "themeId": "theme-3ffe5d12cd6e",
+        "added": "架构刷新的 staging 与可观测性: staging 目录改到项目根下一级，修复 archguard 误标 outsideProjectRoot 导致 scope 被丢弃。",
+        "whyMechanicalMisses": "the grouping is an interpretation, not a status/label/dependency fact"
+      },
+      {
+        "themeId": "theme-a63373de4577",
+        "added": "CodeBuddy 自定义模型目录管理: 直接管理 OS 用户级 ~/.codebuddy/models.json 的单操作者全局写路径与 UI。",
+        "whyMechanicalMisses": "the grouping is an interpretation, not a status/label/dependency fact"
+      }
+    ],
+    "conflicts": []
+  },
+  "reportHash": "sha256:b58e9f7f9c00bdffa73170cfb47ebbe30411beb0790411b8e77698107db9af52"
+}

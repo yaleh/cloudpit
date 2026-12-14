@@ -1,0 +1,153 @@
+{
+  "schema": "task-history-recorded-semantics/v1",
+  "note": "Recorded semantic content for the frozen 10-task comparison set. The provider fixture replays this deterministically so the generation pipeline is auditable offline; a production run configures kind=command with a real model and the report records that model identity. Semantic prose is model-dependent; the mechanical baseline and the fixed experiment cases below are not.",
+  "themes": {
+    "codebuddy-agent-teams": {
+      "title": "CodeBuddy Agent Teams：默认关闭 → 观察 → 进程自发唤醒",
+      "summary": "Agent Teams 从 launch env 默认关闭，经 delivered-turn 观察落地，推进到进程自发 wake 的 unattended run；最后一段仍被账号 429 阻断。",
+      "relationship": "evolution",
+      "domainCompletion": "incomplete",
+      "domainCompletionReason": "delivered-turn 观察已落地，但进程自发 wake / unattended run 的运行时读数被账号 429 阻断，domain 仍有未验证边界。",
+      "mechanicalBasis": { "kind": "label", "value": "codebuddy" }
+    },
+    "codebuddy-model-catalog": {
+      "title": "CodeBuddy 自定义模型目录管理",
+      "summary": "直接管理 OS 用户级 ~/.codebuddy/models.json 的单操作者全局写路径与 UI。",
+      "relationship": "capability",
+      "domainCompletion": "complete",
+      "domainCompletionReason": "models.json UI 与全局写路径已落地。",
+      "mechanicalBasis": { "kind": "none", "value": null }
+    },
+    "dsh-artifact-lifecycle": {
+      "title": "DSH 长回合、取消与端点校验",
+      "summary": "DSH ACP 的按进展计量、超时先 cancel 并保留迟到 reply、profile 端点写前校验与写后读回。",
+      "relationship": "capability",
+      "domainCompletion": "complete",
+      "domainCompletionReason": "三条 DSH 能力任务均已 done。",
+      "mechanicalBasis": { "kind": "label", "value": "dsh" }
+    },
+    "agy-permission-model": {
+      "title": "agy 权限模式与模型路由",
+      "summary": "常驻默认 bypassPermissions：broker 会话级 auto-allow、descriptor scope 与 provider-aware 文案。",
+      "relationship": "capability",
+      "domainCompletion": "complete",
+      "domainCompletionReason": "会话级 auto-allow 与 descriptor scope 已落地。",
+      "mechanicalBasis": { "kind": "none", "value": null }
+    },
+    "architecture-observability": {
+      "title": "架构刷新的 staging 与可观测性",
+      "summary": "staging 目录改到项目根下一级，修复 archguard 误标 outsideProjectRoot 导致 scope 被丢弃。",
+      "relationship": "defect-fix",
+      "domainCompletion": "complete",
+      "domainCompletionReason": "staging 父级修正已落地。",
+      "mechanicalBasis": { "kind": "none", "value": null }
+    },
+    "transcript-history-ui": {
+      "title": "transcript 历史与统一会话地址",
+      "summary": "统一 OlderHistoryBar 与可见消息窗口，并把顶部/侧栏的会话地址收敛到同一 surface。",
+      "relationship": "capability",
+      "domainCompletion": "complete",
+      "domainCompletionReason": "历史条与统一地址面均已 done。",
+      "mechanicalBasis": { "kind": "label", "value": "feature" }
+    }
+  },
+  "tasks": {
+    "agy-permission-bypass-session-grant": {
+      "themeKey": "agy-permission-model",
+      "expectation": "常驻 AGY 在 acceptEdits 下仍对每条 run_command 发 permission request，几乎不可用。",
+      "interpretation": "根因是两个正交轴（Agent mode 与 tool permission）被压成一个；修法是会话级 auto-allow + descriptor scope，而非放宽 acceptEdits。",
+      "currentBoundary": "会话级 auto-allow 与 provider-aware 文案已落地；本任务 done。",
+      "evidenceSections": ["proposal", "evidence"]
+    },
+    "architecture-refresh-staging-project-root": {
+      "themeKey": "architecture-observability",
+      "expectation": "真实刷新后三个 scope 全部带 outsideProjectRoot，合并索引 0 文件。",
+      "interpretation": "staging 放在 <project>/.archguard/refresh 使 archguard 把项目根推导成 .archguard/refresh；改为项目根下一级 staging 目录即可。",
+      "currentBoundary": "staging 父级修正已落地；scope 合并契约未改。",
+      "evidenceSections": ["proposal", "verification"]
+    },
+    "codebuddy-agent-teams-default-off": {
+      "themeKey": "codebuddy-agent-teams",
+      "expectation": "Agent Teams 实验默认开启会带来不可控的后台行为。",
+      "interpretation": "launch env 钉 CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS=0，隔离实验显式 =1。",
+      "currentBoundary": "默认关闭已落地；它是后续观察任务的显式依赖前提。",
+      "evidenceSections": ["proposal", "evidence"]
+    },
+    "codebuddy-agent-teams-observation-unattended": {
+      "themeKey": "codebuddy-agent-teams",
+      "expectation": "消费 teamUpdate / memberEvent / turn fence，复用 SubagentPanel 呈现 team。",
+      "interpretation": "delivered-turn wake 在真实 codebuddy 2.190.0 上可观察；进程自发 wake 不可达，已拆到独立 process-wake 任务。",
+      "currentBoundary": "任务本身 done（delivered-turn 观察已落地），但 Agent Teams domain 未完成：process-initiated wake 仍 not-evaluated，teamUnattendedWake 保持 false。",
+      "evidenceSections": ["evidence"]
+    },
+    "codebuddy-agent-teams-process-wake-unattended": {
+      "themeKey": "codebuddy-agent-teams",
+      "expectation": "上游 build 发出进程自发 wake 帧后，driver 打开且只打开一个 unattended run 并只 settle 一次。",
+      "interpretation": "2.191.0 隔离复测在 session/prompt 返回账号 429（Quota exceeded），运行时读数不可得；不能把配额阻断当作「无 wake」，也不能在无读数时置 teamUnattendedWake=true。",
+      "currentBoundary": "被账号 429 配额阻断，保持 needs-human / pending verification；既不是 done 也不是 failed。",
+      "evidenceSections": ["needs-human", "proposal"],
+      "openItems": [
+        {
+          "category": "unknown-verification",
+          "status": "pending-verification",
+          "question": "进程自发 wake 是否在上游 codebuddy build 上成立？运行时验证被账号 429 配额阻断，保持 unknown / pending verification。",
+          "reason": "quota-429",
+          "evidenceSections": ["needs-human"]
+        }
+      ]
+    },
+    "codebuddy-models-json-ui": {
+      "themeKey": "codebuddy-model-catalog",
+      "expectation": "CodeBuddy 自定义模型只有运行期目录，没有可管理的 models.json 文件/UI。",
+      "interpretation": "直接管理 OS 用户级 ~/.codebuddy/models.json 的单操作者全局写，与 codex provider registry 去重后独立。",
+      "currentBoundary": "models.json 直接管理 UI 已落地；本任务 done。",
+      "evidenceSections": ["proposal"]
+    },
+    "dsh-profile-endpoint-verify": {
+      "themeKey": "dsh-artifact-lifecycle",
+      "expectation": "litellm 配置错误难定位，profile 端点缺少写前校验与写后读回。",
+      "interpretation": "写前校验端点/模型，写后读回，避免静默错误配置。",
+      "currentBoundary": "端点/模型写前校验与写后读回已落地。",
+      "evidenceSections": ["proposal"]
+    },
+    "dsh-progress-aware-prompt-ceiling": {
+      "themeKey": "dsh-artifact-lifecycle",
+      "expectation": "120s 墙钟会误杀有进展的长回合。",
+      "interpretation": "session/prompt 改为按进展计量，而非固定墙钟。",
+      "currentBoundary": "按进展计量已落地。",
+      "evidenceSections": ["proposal"]
+    },
+    "dsh-timeout-cancel-and-late-reply": {
+      "themeKey": "dsh-artifact-lifecycle",
+      "expectation": "超时后答案可能被静默丢弃。",
+      "interpretation": "超时先发 session/cancel 并保留迟到 reply。",
+      "currentBoundary": "cancel + 迟到 reply 保留已落地。",
+      "evidenceSections": ["proposal", "evidence"]
+    },
+    "gap-older-history-bar-unification": {
+      "themeKey": "transcript-history-ui",
+      "expectation": "更早历史有两个窗口（OlderHistoryBar 与 visibleMessageCount）。",
+      "interpretation": "统一为单一 OlderHistoryBar，并移除第二窗口。",
+      "currentBoundary": "P0/P1/P2 已落地。",
+      "evidenceSections": ["proposal"]
+    },
+    "gap-unified-session-address-surface": {
+      "themeKey": "transcript-history-ui",
+      "expectation": "顶部与侧栏复制出的会话地址不一致。",
+      "interpretation": "统一会话地址 surface，诊断保留完整 ID，Codex 真投递。",
+      "currentBoundary": "统一地址面已落地。",
+      "evidenceSections": ["proposal"]
+    }
+  },
+  "variants": {
+    "b": {
+      "themeSummarySuffix": "（variant B：同一输入的另一种模型措辞；机械事实不变。）",
+      "interpretationSuffix": " [variant B wording]"
+    },
+    "conflict": {
+      "claimStatus": {
+        "codebuddy-agent-teams-process-wake-unattended": "done"
+      }
+    }
+  }
+}
