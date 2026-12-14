@@ -1,7 +1,7 @@
 ---
 id: gap-discussion-lane-sidebar-row-navigation
 title: 讨论侧栏行导航缺失：把 0357a7484 的 app-id 行导航与来源主会话解析移植到 goal
-status: todo
+status: ready
 labels:
   - gap
 parent: null
