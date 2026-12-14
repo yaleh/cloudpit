@@ -93,6 +93,7 @@
 7646	server/modules/voice/tests/voice-config.routes.test.ts
 7585	server/modules/mcp-gateway/tests/mcp-gateway-wiring.test.ts
 7560	server/modules/database/tests/sessions-name-source.integration.test.ts
+7558	server/modules/websocket/tests/chat-send-accepted-ack.test.ts
 7461	server/modules/providers/tests/sessions.service.test.ts
 7340	server/modules/mcp-gateway/tests/mcp-resolve-target.test.ts
 7320	server/modules/mcp-gateway/tests/mcp-audit-route.test.ts

@@ -4,7 +4,6 @@ import { sessionTurnSupersessionsDb, sessionsDb } from '@/modules/database/index
 import {
   providerCapabilitiesService,
   readSessionForegroundToolUseId,
-  readSessionTasks,
   sessionsService,
 } from '@/modules/providers/index.js';
 import type {
@@ -30,6 +29,11 @@ import {
 } from '@/modules/websocket/services/dispatch/chat-control.contract.js';
 import { dispatchRun } from '@/modules/websocket/services/dispatch/chat-run-dispatch.service.js';
 import { chatRunRegistry } from '@/modules/websocket/services/dispatch/chat-run-registry.service.js';
+import {
+  defaultGetTask,
+  TERMINAL_TASK_STATES,
+  waitForTaskSettled,
+} from '@/modules/websocket/services/dispatch/chat-task-settlement.js';
 import { onSocketTeardown } from '@/modules/websocket/services/socket-teardown.service.js';
 import {
   uiClientRegistry,
@@ -44,7 +48,15 @@ import {
   type UiNavigationService,
 } from '@/modules/websocket/services/ui/ui-navigation.service.js';
 import { connectedClients, WS_OPEN_STATE } from '@/modules/websocket/services/websocket-state.service.js';
-import { sendJson, sendProtocolError } from '@/modules/websocket/services/websocket-protocol-error.js';
+import {
+  CHAT_SEND_ACCEPTED_KIND,
+  readClientDeliveryId,
+  readRequestUserId,
+  readRequiredSessionId,
+  sendChatSendAccepted,
+  sendJson,
+  sendProtocolError,
+} from '@/modules/websocket/services/websocket-protocol-error.js';
 import type {
   AnyRecord,
   AuthenticatedWebSocketRequest,
@@ -283,35 +295,6 @@ const DEFAULT_STOP_TASK_CONFIRM_TIMEOUT_MS = 5_000;
 const DEFAULT_STOP_TASK_CONFIRM_POLL_MS = 25;
 
 /**
- * The reducer's terminal states, read here as the set "the task is no longer in
- * flight" that ends the confirmation wait. `running` and `blocked` are the two
- * that do not.
- */
-const TERMINAL_TASK_STATES: ReadonlySet<ActivityTask['state']> = new Set<ActivityTask['state']>([
-  'stopped',
-  'completed',
-  'failed',
-  'ended',
-]);
-
-/**
- * The default task-table reader: one row out of the providers module's own
- * reducer table.
- *
- * It reads `readSessionTasks` — the process-wide singleton the frame forwarder
- * feeds (`forwardNormalizedFrames` → `taskReducer.observe`) — and deliberately
- * does not build a second reducer here. A private instance would be empty for
- * the whole life of the process, so the stop-task verb would answer
- * `unknown-task` for every request against a session whose tasks the dock is
- * already drawing from that same reduction — the control plane and the surface
- * must read one table, or the verb's verdict is about the wrong one.
- */
-function defaultGetTask(sessionId: string, taskId: string): { state: ActivityTask['state'] } | null {
-  const task = readSessionTasks(sessionId).find((candidate) => candidate.taskId === taskId);
-  return task ? { state: task.state } : null;
-}
-
-/**
  * Grants or refuses a control verb access to one session.
  *
  * The single entry the "stop something" verbs share (AC-196's `chat.stop-task`
@@ -471,34 +454,6 @@ function resolveEditPreparation(
 
 
 /**
- * Extracts the authenticated request user id in the formats currently produced
- * by platform and OSS auth code paths.
- */
-function readRequestUserId(
-  request: AuthenticatedWebSocketRequest | undefined
-): string | number | null {
-  const user = request?.user;
-  if (!user) {
-    return null;
-  }
-
-  if (typeof user.id === 'string' || typeof user.id === 'number') {
-    return user.id;
-  }
-
-  if (typeof user.userId === 'string' || typeof user.userId === 'number') {
-    return user.userId;
-  }
-
-  return null;
-}
-
-function readRequiredSessionId(data: AnyRecord): string | null {
-  const sessionId = typeof data.sessionId === 'string' ? data.sessionId.trim() : '';
-  return sessionId.length > 0 ? sessionId : null;
-}
-
-/**
  * Handles `chat.send`: parses the frame, hands the turn to the shared control
  * service and translates the result to the one frame a refusal produces.
  *
@@ -513,9 +468,10 @@ async function handleChatSend(
   data: AnyRecord,
   dependencies: ResolvedChatWebSocketDependencies
 ): Promise<void> {
+  const deliveryId = readClientDeliveryId(data);
   const sessionId = readRequiredSessionId(data);
   if (!sessionId) {
-    sendProtocolError(ws, 'SESSION_ID_REQUIRED', 'chat.send requires a sessionId.');
+    sendProtocolError(ws, 'SESSION_ID_REQUIRED', 'chat.send requires a sessionId.', undefined, deliveryId);
     return;
   }
 
@@ -535,16 +491,25 @@ async function handleChatSend(
       connection: ws,
       onRefuse: (refusal) => {
         refusedSync = true;
-        sendProtocolError(ws, refusal.code, refusal.message, sessionId);
+        sendProtocolError(ws, refusal.code, refusal.message, sessionId, deliveryId);
       },
     },
   );
 
   if (!result.ok) {
     if (!refusedSync) {
-      sendProtocolError(ws, result.code, result.message, sessionId);
+      sendProtocolError(ws, result.code, result.message, sessionId, deliveryId);
     }
     return;
+  }
+
+  // The server took this send. Answer the requesting socket with the one frame
+  // that says so, correlated by the client's own id; `runId` is the turn this
+  // send belongs to (null only for a resident send whose compat window has
+  // closed). A client that stated no id gets no frame — it predates the
+  // correlation and falls back to its own heuristic.
+  if (deliveryId) {
+    sendChatSendAccepted(ws, sessionId, result.runId, deliveryId);
   }
 
   // The handler's own promise is the frame barrier the per-run parity harness
@@ -571,10 +536,11 @@ function resolveSendTarget(
   data: AnyRecord,
   dependencies: ChatWebSocketDependencies,
   frameName: string,
+  deliveryId?: string,
 ): ResolvedSendTarget | null {
   const sessionId = readRequiredSessionId(data);
   if (!sessionId) {
-    sendProtocolError(ws, 'SESSION_ID_REQUIRED', `${frameName} requires a sessionId.`);
+    sendProtocolError(ws, 'SESSION_ID_REQUIRED', `${frameName} requires a sessionId.`, undefined, deliveryId);
     return null;
   }
 
@@ -584,14 +550,15 @@ function resolveSendTarget(
       ws,
       'SESSION_NOT_FOUND',
       `Session "${sessionId}" was not found. Create it via POST /api/providers/sessions first.`,
-      sessionId
+      sessionId,
+      deliveryId,
     );
     return null;
   }
 
   const provider = session.provider as LLMProvider;
   if (!dependencies.runtime.hasRuntime(provider)) {
-    sendProtocolError(ws, 'UNSUPPORTED_PROVIDER', `Provider "${provider}" is not available.`, sessionId);
+    sendProtocolError(ws, 'UNSUPPORTED_PROVIDER', `Provider "${provider}" is not available.`, sessionId, deliveryId);
     return null;
   }
 
@@ -622,7 +589,8 @@ async function handleChatEditSend(
   data: AnyRecord,
   dependencies: ResolvedChatWebSocketDependencies
 ): Promise<void> {
-  const resolved = resolveSendTarget(ws, data, dependencies, 'chat.edit-send');
+  const deliveryId = readClientDeliveryId(data);
+  const resolved = resolveSendTarget(ws, data, dependencies, 'chat.edit-send', deliveryId);
   if (!resolved) {
     return;
   }
@@ -630,7 +598,7 @@ async function handleChatEditSend(
   const { sessionId, session, provider } = resolved;
   const anchorId = typeof data.anchorId === 'string' ? data.anchorId.trim() : '';
   if (!anchorId) {
-    sendProtocolError(ws, 'ANCHOR_REQUIRED', 'chat.edit-send requires the anchorId of the message being replaced.', sessionId);
+    sendProtocolError(ws, 'ANCHOR_REQUIRED', 'chat.edit-send requires the anchorId of the message being replaced.', sessionId, deliveryId);
     return;
   }
   // Read-only: the lookup and recovery shape decide the plan before any touch.
@@ -642,16 +610,17 @@ async function handleChatEditSend(
       ws,
       'EDIT_NOT_SUPPORTED',
       `Provider "${provider}" cannot replace an already-sent message.`,
-      sessionId
+      sessionId,
+      deliveryId,
     );
     return;
   }
   if (outcome.kind === 'anchor-not-found') {
-    sendProtocolError(ws, 'ANCHOR_NOT_FOUND', 'That message is no longer in the transcript.', sessionId);
+    sendProtocolError(ws, 'ANCHOR_NOT_FOUND', 'That message is no longer in the transcript.', sessionId, deliveryId);
     return;
   }
   if (outcome.kind === 'lookup-failed') {
-    sendProtocolError(ws, 'ANCHOR_LOOKUP_FAILED', `Could not read the transcript: ${outcome.message}`, sessionId);
+    sendProtocolError(ws, 'ANCHOR_LOOKUP_FAILED', `Could not read the transcript: ${outcome.message}`, sessionId, deliveryId);
     return;
   }
 
@@ -671,6 +640,14 @@ async function handleChatEditSend(
     preparation.runtimeOptions(plan),
     async (run) => {
       replacementRun = run;
+      // The replacement run is registered: this send is accepted. Answered
+      // before the rewind work below, which can take a while, so the client's ack
+      // deadline measures registration rather than how long the old host takes
+      // to close. The frame goes out once — `beforeRun` is called once per
+      // admitted run.
+      if (deliveryId) {
+        sendChatSendAccepted(ws, sessionId, run.runId, deliveryId);
+      }
       // Admitted. Announce the truncation first (a second tab watching this
       // session has to drop the superseded turns too), then let the preparation
       // close the resident host and replace the provider binding in order.
@@ -704,7 +681,7 @@ async function handleChatEditSend(
   // there. Reported only for a run that was actually admitted, so a busy refusal
   // keeps its own `RUN_IN_PROGRESS` and is not relabelled.
   if (started && runError && plan.mutatesBeforeRun) {
-    sendProtocolError(ws, 'EDIT_REWIND_FAILED', `Could not restart the conversation: ${runError}`, sessionId);
+    sendProtocolError(ws, 'EDIT_REWIND_FAILED', `Could not restart the conversation: ${runError}`, sessionId, deliveryId);
   } else if (started && !runError && replacementRun?.status === 'completed'
       && !replacementRun.writer.hasEmittedErrorFrame) {
     // Explicit intent, recorded only after the replacement finished; nothing else writes it.
@@ -818,49 +795,6 @@ async function handleChatCancelQueued(
     result,
     timestamp: new Date().toISOString(),
   });
-}
-
-/** Waits `ms`, never longer than the caller still has left. */
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(resolve, Math.max(0, ms));
-    (timer as { unref?: () => void }).unref?.();
-  });
-}
-
-/**
- * Waits, within a bound, for the task table to show the named task settled.
- *
- * This is the second of the control verb's two bounds, and the only one that
- * reads the reducer: the first (the driver call) belongs to the runtime gateway
- * and answers whether the request was placed. Reaching a terminal state here —
- * driven by the `task_notification(stopped)` the provider emits, never by this
- * handler — is the confirmation that turns the driver's `requested` into the
- * caller's `requested`; not reaching one inside the bound is `timeout`, and the
- * table is left exactly as it was.
- *
- * A row that has left the table counts as settled: the handler already proved it
- * was there before the call, so a row that is gone is no longer in flight.
- */
-async function waitForTaskSettled(
-  getTask: (sessionId: string, taskId: string) => { state: ActivityTask['state'] } | null,
-  sessionId: string,
-  taskId: string,
-  timeoutMs: number,
-  pollMs: number,
-): Promise<boolean> {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const task = getTask(sessionId, taskId);
-    if (!task || TERMINAL_TASK_STATES.has(task.state)) {
-      return true;
-    }
-    const remaining = deadline - Date.now();
-    if (remaining <= 0) {
-      return false;
-    }
-    await delay(Math.min(pollMs, remaining));
-  }
 }
 
 /**
@@ -1249,6 +1183,11 @@ function handleChatSubscribe(
       isProcessing,
       lastSeq: run?.lastSeq ?? 0,
       pendingPermissions,
+      // The send-acknowledgement capability: a client that reads this knows an
+      // accepted send is answered by exactly one correlated `chat.send.accepted`
+      // frame. A hello without it is an older server, whose client must fall
+      // back to the pre-correlation "any frame for this session" heuristic.
+      sendAck: CHAT_SEND_ACCEPTED_KIND,
       ...activityAnnouncement(sessionId),
       timestamp: new Date().toISOString(),
     };

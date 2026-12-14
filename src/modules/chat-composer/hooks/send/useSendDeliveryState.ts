@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { createSendDelivery } from '@/modules/chat-session';
+import { CHAT_SEND_ACCEPTED_KIND, createSendDelivery } from '@/modules/chat-session';
 import type { SendDelivery } from '@/modules/chat-session';
 import type { ServerEvent } from '@/shared/types';
 
@@ -18,6 +18,8 @@ import type { ServerEvent } from '@/shared/types';
 
 type PendingDelivery = {
   sessionId: string;
+  /** The client-minted id this send travelled with; only the matching answer settles it. */
+  deliveryId: string;
   delivery: SendDelivery;
 };
 
@@ -29,12 +31,43 @@ type UndeliveredTurn = {
 type UseSendDeliveryStateArgs = {
   /**
    * Subscribes to every server frame, so the send path can hear the answer to
-   * the message it just sent. The first frame the server addresses to the
-   * session is the delivery's acknowledgement; silence past the deadline is
-   * the failure.
+   * the message it just sent.
+   *
+   * A server that advertised `sendAck: 'chat.send.accepted'` answers an accepted
+   * send with exactly one correlated frame, and nothing else on the session
+   * settles it: a heartbeat, a subscribe ack or another client's upsert proves
+   * the socket is alive, not that this message was taken. A server whose hello
+   * lacks the capability is an older one, so a generic frame for the session
+   * remains the fallback.
    */
   subscribe?: (listener: (event: ServerEvent) => void) => () => void;
 };
+
+/**
+ * How the connected server answers a send.
+ *
+ * `unknown` is the page before the first `chat_subscribed` hello; it behaves
+ * like `legacy` so a server too old to announce anything still works. `supported`
+ * is a hello that advertised the frame, and only then is the correlated frame
+ * the single source of truth.
+ */
+type SendAckSupport = 'unknown' | 'supported' | 'legacy';
+
+/**
+ * Frames that are never an acknowledgement in any mode.
+ *
+ * A heartbeat is the server proving it is alive, a subscribe ack answers a
+ * subscription, and an upsert announces a session row to every watcher — none of
+ * them says anything about the frame the user just handed the socket. They are
+ * excluded even on the legacy path, because treating them as an ack is the
+ * false-delivery bug this machine exists to fix.
+ */
+const NEVER_AN_ACK_KINDS: readonly string[] = [
+  'activity.heartbeat',
+  'chat_subscribed',
+  'session_upserted',
+];
+
 
 export function useSendDeliveryState({ subscribe }: UseSendDeliveryStateArgs) {
   /**
@@ -50,24 +83,55 @@ export function useSendDeliveryState({ subscribe }: UseSendDeliveryStateArgs) {
   // The optimistic row a failed send left behind, so its retry re-shows the same
   // row instead of adding a second one for the same text.
   const undeliveredTurnRef = useRef<UndeliveredTurn | null>(null);
+  // What the connected server has said it supports. Written on every hello
+  // (never from a provider frame), so a late hello only ever upgrades the
+  // reading from the compatibility default.
+  const sendAckSupportRef = useRef<SendAckSupport>('unknown');
 
-  // The server's answer to the send that is in flight. Any frame it addresses
-  // to the session is the acknowledgement — it proves the socket is two-way and
-  // the frame the send handed it was received. A `protocol_error` is the other
-  // answer: the server read the send and REFUSED it (e.g. `RUN_IN_PROGRESS`),
-  // so it settles `refused`, not `failed` — the server is responding, and the
-  // dock must not label a refusal "server not responding". Frames for other
-  // sessions, and the synthetic reconnect marker this client mints itself,
-  // prove nothing about this send.
+  // The server's answer to the send that is in flight.
+  //
+  // A capable server answers with exactly one `chat.send.accepted` carrying this
+  // send's own `deliveryId`; a refusal is a `protocol_error` carrying the same
+  // id. Anything else the session emits — heartbeats, subscribe acks, upserts,
+  // another tab's run frames — is not an answer to this send and must not settle
+  // it: settling on one of those is what cleared the draft for a send the server
+  // had actually refused.
+  //
+  // A hello with no `sendAck` is an older server, which never sends the
+  // correlated frame; for that case a frame addressed to the session keeps its
+  // old meaning (anything but the never-an-ack kinds), so the page still works.
   useEffect(() => {
     if (!subscribe) {
       return undefined;
     }
     return subscribe((event) => {
+      if (event.kind === 'chat_subscribed') {
+        sendAckSupportRef.current =
+          event.sendAck === CHAT_SEND_ACCEPTED_KIND ? 'supported' : 'legacy';
+        return;
+      }
+
       const pending = pendingDeliveryRef.current;
       if (!pending || pending.delivery.getPhase() !== 'sending') return;
       if (!event.kind || event.kind === 'websocket_reconnected') return;
       if (event.sessionId !== pending.sessionId) return;
+
+      if (NEVER_AN_ACK_KINDS.includes(event.kind)) return;
+
+      const capable = sendAckSupportRef.current === 'supported';
+      if (capable) {
+        const correlated = event.deliveryId === pending.deliveryId;
+        if (event.kind === CHAT_SEND_ACCEPTED_KIND) {
+          if (correlated) pending.delivery.ack();
+          return;
+        }
+        if (event.kind === 'protocol_error' && correlated) {
+          pending.delivery.refuse();
+        }
+        return;
+      }
+
+      // Compatibility path: a server that never advertised the frame.
       if (event.kind === 'protocol_error') {
         pending.delivery.refuse();
         return;
@@ -89,7 +153,11 @@ export function useSendDeliveryState({ subscribe }: UseSendDeliveryStateArgs) {
    * slot before it runs and the next submit can never be resolved by this
    * send's frame.
    */
-  const beginDelivery = useCallback((sessionId: string, onSettle: (phase: 'delivered' | 'refused' | 'failed') => void) => {
+  const beginDelivery = useCallback((
+    sessionId: string,
+    deliveryId: string,
+    onSettle: (phase: 'delivered' | 'refused' | 'failed') => void,
+  ) => {
     const delivery = createSendDelivery({
       onSettle: (phase) => {
         if (pendingDeliveryRef.current?.delivery === delivery) {
@@ -98,7 +166,7 @@ export function useSendDeliveryState({ subscribe }: UseSendDeliveryStateArgs) {
         onSettle(phase);
       },
     });
-    pendingDeliveryRef.current = { sessionId, delivery };
+    pendingDeliveryRef.current = { sessionId, deliveryId, delivery };
     setSendFailed(false);
     delivery.begin();
   }, []);
