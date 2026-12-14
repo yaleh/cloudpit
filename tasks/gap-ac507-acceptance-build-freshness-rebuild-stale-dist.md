@@ -38,7 +38,7 @@ goal_ac: AC-507
    - `rebuild` 时跑现有 `npm run build`（保留 `timeout: 20 * 60_000`），随后断言两份 `build-info.json` 的 `gitSha` 都等于 `headSha` 且两个产物存在；失败消息同时打印 `dist` 与 `HEAD` 两个 sha。
 2. `headSha` 在 `startIsolatedInstance` 之前只读一次并传入；真实臂继续保留 `health.buildSha === headSha` 断言（这是「被测 bundle 就是当前树」的读数，不得删除或弱化）。
 3. 同一文件新增一个**无门、无模型调用**的 `(build)` 测试臂，覆盖决策表：两者都新 ⇒ reuse；server 旧 ⇒ rebuild；client 旧 ⇒ rebuild；任一 `build-info.json` 缺失/损坏 ⇒ rebuild；任一产物缺失 ⇒ rebuild；`headSha` 为空 ⇒ rebuild。
-4. evidence 写入改为：每次运行总是写 `tmp/agy-fork-real-app-acceptance/<runId>/evidence.json`；只有显式 `AGY_FORK_ACCEPTANCE_WRITE_EVIDENCE=1` 时才写受版本控制的 `docs/evidence/gap-agy-fork-real-app-acceptance.json`；失败（含 `ok:false`）只写 tmp（`.../evidence-failed.json`），永不覆盖已提交证据。这样判据运行对 tracked 文件零副作用。
+4. evidence 写入改为：每次运行总是写 `tmp/agy-fork-real-app-acceptance/<runId>/evidence.json`；只有显式 `AGY_FORK_ACCEPTANCE_WRITE_EVIDENCE=1` 时才写受版本控制的 `docs/evidence/gap-agy-fork-real-acceptance.json`；失败（含 `ok:false`）只写 tmp（`.../evidence-failed.json`），永不覆盖已提交证据。这样判据运行对 tracked 文件零副作用。
 5. `goals/AC-507-真实-agy-1-5-30-subagent-checkpoint-fork-验收与-capability-翻-true.md` frontmatter 增加 `timeoutMs: 1800000`（30 分钟）：构建现在在判据内部，默认 60 秒闸会在 `npm run build` 中途 SIGKILL；`criterion:` 命令与 `expect:` 全文逐字不动。若 AC2 实测冷墙（build + 两轮真实会话）超过 1,500,000 ms，按实测 ×1.2 上调并登记读数。
 6. 用 `AGY_FORK_ACCEPTANCE=1 AGY_FORK_ACCEPTANCE_WRITE_EVIDENCE=1` 在任务 worktree 重新采集一次真实验收，提交刷新后的 evidence（`ok:true`、`health.buildSha == worktreeHead`、源 sha before==after、`sessionFork=0`、5 张截图）。
 7. 测试行数增加后重钉 provider test LOC 预算（`provider-runtime-contract.test.ts:223` 的 `PROVIDER_TEST_LOC_BUDGET`），并在 cheap 臂改变实测耗时时重钉 `scripts/suite-duration-baseline.tsv` 的该文件行。
@@ -70,13 +70,13 @@ goal_ac: AC-507
 
 ## AC
 
-- [ ] AC1 决策臂可跑：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-fork-real-app-acceptance.test.ts` exit 0；输出含 `(build) …` 的 pass 与 `(capability) …` 的 pass、`(real) …` 的 `skipped 1`；`grep -c 'function buildIfMissing' <file>` == 0，`grep -c 'function decideBuild' <file>` ≥ 1。
-- [ ] AC2 stale dist 会重建（同一判据、同一产物）：在 task worktree 中，先做一次成功构建并确认两份 `build-info.json` 的 `gitSha == HEAD`；再把两份 `gitSha` 临时改成 `e4a15c07872bd7d97159524a4423b358ada3570b`（保留 `dist-server/server/index.js` 与 `dist/index.html`），运行 AC-507 criterion；断言 exit 0、stdout 含 `stale dist (server=e4a15c0` 与 `HEAD=<当前 HEAD>` 的重建行，运行后两份 `build-info.json` 的 `gitSha == HEAD`。随后第三次运行断言复用行（`reuse`）且 wall 更短；贴三段原始输出与两次 `dist` sha。
-- [ ] AC3 构建决策是承重的（负控制）：临时把 `decideBuild` 的所有分支强制返回 `reuse`（或删掉 stale 判断），在 AC2 的 stale 设置下运行 § AC-507 criterion ⇒ 在 `:508` 红，assert 消息含 `actual: 'e4a15c0…'`、`expected: '<HEAD>'`；还原后同一命令 exit 0。`git diff` 无负控残留。
-- [ ] AC4 AC-507 记录 deadline 已声明且被读回：`grep -n '^timeoutMs: 1800000$' "goals/AC-507-真实-agy-1-5-30-subagent-checkpoint-fork-验收与-capability-翻-true.md"` 命中 1 行；`quay goal get AC-507 --json --store --root <worktree>` 的 `timeoutMs == 1800000`；`git diff <merge-base> -- 'goals/**'` 只有新增该一行；`git diff -U0 <merge-base> -- <该 AC 文件>` 里 `criterion:` 与 `expect:` 行逐字未变。
-- [ ] AC5 判据运行对 tracked 文件零副作用：以默认 env（`AGY_FORK_ACCEPTANCE=1`，不带 `AGY_FORK_ACCEPTANCE_WRITE_EVIDENCE`）跑一次成功 gated 运行后，`git status --porcelain -- docs/evidence/gap-agy-fork-real-acceptance.json` 为空，且 `tmp/agy-fork-real-app-acceptance/<runId>/evidence.json` 存在、`ok:true`；`grep -c 'fs.writeFileSync(EVIDENCE_PATH' <file>` == 1（只在 `WRITE_COMMITTED_EVIDENCE` 分支）。
-- [ ] AC6 真实证据已刷新并提交：`AGY_FORK_ACCEPTANCE=1 AGY_FORK_ACCEPTANCE_WRITE_EVIDENCE=1` 的真实运行 `ok:true`，`health.buildSha == worktreeHead`，`source.shaBefore == source.shaAfter`，`acp.sessionFork == 0`，`acp.argvForkFlags == 0`，`screenshots.length == 5`；`docs/evidence/gap-agy-fork-real-acceptance.json` 已提交进任务分支；实测冷墙（build + 两轮真实会话）< 1,800,000 ms，贴 wall 读数。
-- [ ] AC7 静态门：`npm run typecheck` exit 0；`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-runtime-contract.test.ts server/shared/tests/architecture-ratchet.test.ts server/shared/tests/server-import-cycle-budget.test.ts` exit 0（provider LOC 预算已按新增行数重钉，未超预算）；`scripts/suite-duration-baseline.tsv` 该文件行在实测越界时已重钉并说明。
+- [x] AC1 决策臂可跑：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-fork-real-app-acceptance.test.ts` exit 0；输出含 `(build) …` 的 pass 与 `(capability) …` 的 pass、`(real) …` 的 `skipped 1`；`grep -c 'function buildIfMissing' <file>` == 0，`grep -c 'function decideBuild' <file>` ≥ 1。
+- [x] AC2 stale dist 会重建（同一判据、同一产物）：在 task worktree 中，先做一次成功构建并确认两份 `build-info.json` 的 `gitSha == HEAD`；再把两份 `gitSha` 临时改成 `e4a15c07872bd7d97159524a4423b358ada3570b`（保留 `dist-server/server/index.js` 与 `dist/index.html`），运行 AC-507 criterion；断言 exit 0、stdout 含 `stale dist (server=e4a15c0` 与 `HEAD=<当前 HEAD>` 的重建行，运行后两份 `build-info.json` 的 `gitSha == HEAD`。随后第三次运行断言复用行（`reuse`）且 wall 更短；贴三段原始输出与两次 `dist` sha。
+- [x] AC3 构建决策是承重的（负控制）：临时把 `decideBuild` 的所有分支强制返回 `reuse`（或删掉 stale 判断），在 AC2 的 stale 设置下运行 § AC-507 criterion ⇒ 在 `:508` 红，assert 消息含 `actual: 'e4a15c0…'`、`expected: '<HEAD>'`；还原后同一命令 exit 0。`git diff` 无负控残留。
+- [x] AC4 AC-507 记录 deadline 已声明且被读回：`grep -n '^timeoutMs: 1800000$' "goals/AC-507-真实-agy-1-5-30-subagent-checkpoint-fork-验收与-capability-翻-true.md"` 命中 1 行；`quay goal get AC-507 --json --store --root <worktree>` 的 `timeoutMs == 1800000`；`git diff <merge-base> -- 'goals/**'` 只有新增该一行；`git diff -U0 <merge-base> -- <该 AC 文件>` 里 `criterion:` 与 `expect:` 行逐字未变。
+- [x] AC5 判据运行对 tracked 文件零副作用：以默认 env（`AGY_FORK_ACCEPTANCE=1`，不带 `AGY_FORK_ACCEPTANCE_WRITE_EVIDENCE`）跑一次成功 gated 运行后，`git status --porcelain -- docs/evidence/gap-agy-fork-real-acceptance.json` 为空，且 `tmp/agy-fork-real-app-acceptance/<runId>/evidence.json` 存在、`ok:true`；`grep -c 'fs.writeFileSync(EVIDENCE_PATH' <file>` == 1（只在 `WRITE_COMMITTED_EVIDENCE` 分支）。
+- [x] AC6 真实证据已刷新并提交：`AGY_FORK_ACCEPTANCE=1 AGY_FORK_ACCEPTANCE_WRITE_EVIDENCE=1` 的真实运行 `ok:true`，`health.buildSha == worktreeHead`，`source.shaBefore == source.shaAfter`，`acp.sessionFork == 0`，`acp.argvForkFlags == 0`，`screenshots.length == 5`；`docs/evidence/gap-agy-fork-real-acceptance.json` 已提交进任务分支；实测冷墙（build + 两轮真实会话）< 1,800,000 ms，贴 wall 读数。
+- [x] AC7 静态门：`npm run typecheck` exit 0；`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-runtime-contract.test.ts server/shared/tests/architecture-ratchet.test.ts server/shared/tests/server-import-cycle-budget.test.ts` exit 0（provider LOC 预算已按新增行数重钉，未超预算）；`scripts/suite-duration-baseline.tsv` 该文件行在实测越界时已重钉并说明。
 
 ## DoD
 
@@ -92,3 +92,5 @@ goal_ac: AC-507
 - goals/AC-507-真实-agy-1-5-30-subagent-checkpoint-fork-验收与-capability-翻-true.md（只加 timeoutMs: 1800000，criterion/expect 逐字不动）
 - server/modules/providers/tests/provider-runtime-contract.test.ts（provider test LOC 预算重钉）
 - scripts/suite-duration-baseline.tsv（该文件行按实测重钉）
+
+该轴仍暗,理由:本任务只改 AC-507 的构建量具与证据写入面，未产生 L_D/L_G 架构轴读数。
