@@ -2082,6 +2082,12 @@ test.describe('activity dock phase truthfulness', () => {
     // row in the ordinary list can be told apart from one that folded it into the temporary group
     // purely from the criterion's own output (AC-185).
     console.log(`[e2e] fixture workspace: path=${workspace} exists=${fs.existsSync(workspace)}`);
+    // AC-187: the precondition is named here, not left implicit. If the directory is ever absent at this
+    // point, fail immediately with the reason — rather than spending the start-up budget on a guard that
+    // can only report the symptom ("the project row ... never rendered"). Ordering reading first: this
+    // runs BEFORE `armScenario()` and before any `page.goto('/')` below.
+    console.log(`[e2e] AC-187 pre-arm guard: phase fixture workspace exists=${fs.existsSync(workspace)} path=${workspace}`);
+    expect(fs.existsSync(workspace), `the phase fixture workspace must exist before arming: ${workspace}`).toBe(true);
 
     // Started before the bootstrap and settled after it — the same overlap the sibling describes make.
     const warm = beginClientWarmUp(clientUrl);
