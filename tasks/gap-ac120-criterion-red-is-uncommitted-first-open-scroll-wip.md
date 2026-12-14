@@ -3,7 +3,7 @@ id: gap-ac120-criterion-red-is-uncommitted-first-open-scroll-wip
 title: AC-120 判据红在主检出未提交 transcript semantic anchor WIP（maintainSemanticAnchor
   TDZ / TS2448 ⇒ ChatInterface ErrorBoundary，composer 与上传入口永不渲染）：在 gate tree
   净检出直跑 voice-trim AC-120 证明被提交树仍满足，verification/attribution
-status: todo
+status: ready
 labels:
   - gap
 parent: null
