@@ -44,7 +44,11 @@ import {
   type UiNavigationService,
 } from '@/modules/websocket/services/ui/ui-navigation.service.js';
 import { connectedClients, WS_OPEN_STATE } from '@/modules/websocket/services/websocket-state.service.js';
-import { sendJson, sendProtocolError } from '@/modules/websocket/services/websocket-protocol-error.js';
+import {
+  readClientDeliveryId,
+  sendJson,
+  sendProtocolError,
+} from '@/modules/websocket/services/websocket-protocol-error.js';
 import type {
   AnyRecord,
   AuthenticatedWebSocketRequest,
@@ -499,6 +503,45 @@ function readRequiredSessionId(data: AnyRecord): string | null {
 }
 
 /**
+ * The frame that says "the server took this send", and the capability name a
+ * client reads off the `chat_subscribed` hello to know the frame exists.
+ *
+ * One name for both because they are one contract: a hello advertising
+ * `sendAck: 'chat.send.accepted'` promises that an accepted send is answered by
+ * exactly this frame, correlated by the client's own `deliveryId`. A client that
+ * does not see the capability must fall back to the pre-correlation heuristic.
+ */
+const CHAT_SEND_ACCEPTED_KIND = 'chat.send.accepted';
+
+/**
+ * Writes the accepting frame to the socket that sent the message.
+ *
+ * It goes to that one socket, never to the session's audience: the frame answers
+ * a request, and a second client that happens to be watching the same session
+ * made no such request and holds no `deliveryId` to correlate it by. A
+ * broadcast here would let an unrelated client settle a send it never made.
+ *
+ * The frame is written the instant the run is registered (the control service
+ * resolves at registration; the edit path calls this from `beforeRun`), so the
+ * client's ack deadline means "the server registered this send" rather than
+ * "some frame arrived on this session".
+ */
+function sendChatSendAccepted(
+  ws: WebSocket,
+  sessionId: string,
+  runId: string | null,
+  deliveryId: string,
+): void {
+  sendJson(ws, {
+    kind: CHAT_SEND_ACCEPTED_KIND,
+    sessionId,
+    runId,
+    deliveryId,
+    timestamp: new Date().toISOString(),
+  });
+}
+
+/**
  * Handles `chat.send`: parses the frame, hands the turn to the shared control
  * service and translates the result to the one frame a refusal produces.
  *
@@ -513,9 +556,10 @@ async function handleChatSend(
   data: AnyRecord,
   dependencies: ResolvedChatWebSocketDependencies
 ): Promise<void> {
+  const deliveryId = readClientDeliveryId(data);
   const sessionId = readRequiredSessionId(data);
   if (!sessionId) {
-    sendProtocolError(ws, 'SESSION_ID_REQUIRED', 'chat.send requires a sessionId.');
+    sendProtocolError(ws, 'SESSION_ID_REQUIRED', 'chat.send requires a sessionId.', undefined, deliveryId);
     return;
   }
 
@@ -535,16 +579,25 @@ async function handleChatSend(
       connection: ws,
       onRefuse: (refusal) => {
         refusedSync = true;
-        sendProtocolError(ws, refusal.code, refusal.message, sessionId);
+        sendProtocolError(ws, refusal.code, refusal.message, sessionId, deliveryId);
       },
     },
   );
 
   if (!result.ok) {
     if (!refusedSync) {
-      sendProtocolError(ws, result.code, result.message, sessionId);
+      sendProtocolError(ws, result.code, result.message, sessionId, deliveryId);
     }
     return;
+  }
+
+  // The server took this send. Answer the requesting socket with the one frame
+  // that says so, correlated by the client's own id; `runId` is the turn this
+  // send belongs to (null only for a resident send whose compat window has
+  // closed). A client that stated no id gets no frame — it predates the
+  // correlation and falls back to its own heuristic.
+  if (deliveryId) {
+    sendChatSendAccepted(ws, sessionId, result.runId, deliveryId);
   }
 
   // The handler's own promise is the frame barrier the per-run parity harness
@@ -571,10 +624,11 @@ function resolveSendTarget(
   data: AnyRecord,
   dependencies: ChatWebSocketDependencies,
   frameName: string,
+  deliveryId?: string,
 ): ResolvedSendTarget | null {
   const sessionId = readRequiredSessionId(data);
   if (!sessionId) {
-    sendProtocolError(ws, 'SESSION_ID_REQUIRED', `${frameName} requires a sessionId.`);
+    sendProtocolError(ws, 'SESSION_ID_REQUIRED', `${frameName} requires a sessionId.`, undefined, deliveryId);
     return null;
   }
 
@@ -584,14 +638,15 @@ function resolveSendTarget(
       ws,
       'SESSION_NOT_FOUND',
       `Session "${sessionId}" was not found. Create it via POST /api/providers/sessions first.`,
-      sessionId
+      sessionId,
+      deliveryId,
     );
     return null;
   }
 
   const provider = session.provider as LLMProvider;
   if (!dependencies.runtime.hasRuntime(provider)) {
-    sendProtocolError(ws, 'UNSUPPORTED_PROVIDER', `Provider "${provider}" is not available.`, sessionId);
+    sendProtocolError(ws, 'UNSUPPORTED_PROVIDER', `Provider "${provider}" is not available.`, sessionId, deliveryId);
     return null;
   }
 
@@ -622,7 +677,8 @@ async function handleChatEditSend(
   data: AnyRecord,
   dependencies: ResolvedChatWebSocketDependencies
 ): Promise<void> {
-  const resolved = resolveSendTarget(ws, data, dependencies, 'chat.edit-send');
+  const deliveryId = readClientDeliveryId(data);
+  const resolved = resolveSendTarget(ws, data, dependencies, 'chat.edit-send', deliveryId);
   if (!resolved) {
     return;
   }
@@ -630,7 +686,7 @@ async function handleChatEditSend(
   const { sessionId, session, provider } = resolved;
   const anchorId = typeof data.anchorId === 'string' ? data.anchorId.trim() : '';
   if (!anchorId) {
-    sendProtocolError(ws, 'ANCHOR_REQUIRED', 'chat.edit-send requires the anchorId of the message being replaced.', sessionId);
+    sendProtocolError(ws, 'ANCHOR_REQUIRED', 'chat.edit-send requires the anchorId of the message being replaced.', sessionId, deliveryId);
     return;
   }
   // Read-only: the lookup and recovery shape decide the plan before any touch.
@@ -642,16 +698,17 @@ async function handleChatEditSend(
       ws,
       'EDIT_NOT_SUPPORTED',
       `Provider "${provider}" cannot replace an already-sent message.`,
-      sessionId
+      sessionId,
+      deliveryId,
     );
     return;
   }
   if (outcome.kind === 'anchor-not-found') {
-    sendProtocolError(ws, 'ANCHOR_NOT_FOUND', 'That message is no longer in the transcript.', sessionId);
+    sendProtocolError(ws, 'ANCHOR_NOT_FOUND', 'That message is no longer in the transcript.', sessionId, deliveryId);
     return;
   }
   if (outcome.kind === 'lookup-failed') {
-    sendProtocolError(ws, 'ANCHOR_LOOKUP_FAILED', `Could not read the transcript: ${outcome.message}`, sessionId);
+    sendProtocolError(ws, 'ANCHOR_LOOKUP_FAILED', `Could not read the transcript: ${outcome.message}`, sessionId, deliveryId);
     return;
   }
 
@@ -671,6 +728,14 @@ async function handleChatEditSend(
     preparation.runtimeOptions(plan),
     async (run) => {
       replacementRun = run;
+      // The replacement run is registered: this send is accepted. Answered
+      // before the rewind work below, which can take a while, so the client's ack
+      // deadline measures registration rather than how long the old host takes
+      // to close. The frame goes out once — `beforeRun` is called once per
+      // admitted run.
+      if (deliveryId) {
+        sendChatSendAccepted(ws, sessionId, run.runId, deliveryId);
+      }
       // Admitted. Announce the truncation first (a second tab watching this
       // session has to drop the superseded turns too), then let the preparation
       // close the resident host and replace the provider binding in order.
@@ -704,7 +769,7 @@ async function handleChatEditSend(
   // there. Reported only for a run that was actually admitted, so a busy refusal
   // keeps its own `RUN_IN_PROGRESS` and is not relabelled.
   if (started && runError && plan.mutatesBeforeRun) {
-    sendProtocolError(ws, 'EDIT_REWIND_FAILED', `Could not restart the conversation: ${runError}`, sessionId);
+    sendProtocolError(ws, 'EDIT_REWIND_FAILED', `Could not restart the conversation: ${runError}`, sessionId, deliveryId);
   } else if (started && !runError && replacementRun?.status === 'completed'
       && !replacementRun.writer.hasEmittedErrorFrame) {
     // Explicit intent, recorded only after the replacement finished; nothing else writes it.
@@ -1249,6 +1314,11 @@ function handleChatSubscribe(
       isProcessing,
       lastSeq: run?.lastSeq ?? 0,
       pendingPermissions,
+      // The send-acknowledgement capability: a client that reads this knows an
+      // accepted send is answered by exactly one correlated `chat.send.accepted`
+      // frame. A hello without it is an older server, whose client must fall
+      // back to the pre-correlation "any frame for this session" heuristic.
+      sendAck: CHAT_SEND_ACCEPTED_KIND,
       ...activityAnnouncement(sessionId),
       timestamp: new Date().toISOString(),
     };

@@ -38,6 +38,7 @@ import {
   SCENARIO_IDS,
   UNSTABLE_FRAME_FIELDS,
   compareFrames,
+  deliveryIdFor,
   projectFrames,
   readBaseline,
   runScenario,
@@ -80,9 +81,13 @@ function kindsOf(frames: FrameSequence): string {
 type Reading = {
   provider: ProviderId;
   scenario: ScenarioId;
+  sessionId: string;
   /** Frames exactly as the socket received them, before projection. */
   raw: FrameSequence;
   frames: FrameSequence;
+  /** The sending socket's raw stream, and an unrelated connected socket's. */
+  senderFrames: FrameSequence;
+  eavesdropFrames: FrameSequence;
 };
 
 type HostReading = {
@@ -133,8 +138,11 @@ function readings(): Promise<Reading[]> {
         collected.push({
           provider,
           scenario,
+          sessionId: run.sessionId,
           raw: run.frames,
           frames: projectFrames(run.frames),
+          senderFrames: run.senderFrames,
+          eavesdropFrames: run.eavesdropFrames,
         });
       }
     }
@@ -243,6 +251,89 @@ test('AC2/AC3: sixteen recordings through the real dispatch surface, each non-tr
   // The baseline is read here too so a fixture that lost records fails on the
   // same run that prints the readings, not silently later.
   assert.equal(baseline.records.length, all.length);
+});
+
+test('AC: an accepted send is answered by exactly one correlated frame, and a refused send by none', async () => {
+  const all = await readings();
+
+  for (const provider of PROVIDER_IDS) {
+    for (const scenario of SCENARIO_IDS) {
+      const reading = all.find((r) => r.provider === provider && r.scenario === scenario);
+      assert.ok(reading, `${provider}/${scenario} was never driven`);
+      const accepted = reading.senderFrames.filter((frame) => frame.kind === 'chat.send.accepted');
+
+      // The first send is accepted in every scenario. The busy scenario's second
+      // send is refused, so it contributes no accepting frame.
+      assert.equal(
+        accepted.length,
+        1,
+        `${provider}/${scenario}: the accepted first send must be answered by exactly one ` +
+          `chat.send.accepted (found ${accepted.length}; kinds=${kindsOf(reading.senderFrames)})`,
+      );
+      assert.equal(
+        accepted[0].deliveryId,
+        deliveryIdFor(provider, scenario, 'first'),
+        `${provider}/${scenario}: the accepting frame must carry the send's own delivery id`,
+      );
+      assert.equal(
+        accepted[0].sessionId,
+        reading.sessionId,
+        `${provider}/${scenario}: the accepting frame must name the session it accepts`,
+      );
+      assert.equal(
+        typeof accepted[0].runId,
+        'string',
+        `${provider}/${scenario}: an accepted send names the run it was registered as`,
+      );
+
+      if (scenario === 'busy') {
+        const refusal = reading.senderFrames.find((frame) => frame.kind === 'protocol_error');
+        assert.ok(refusal, `${provider}/busy: the second send must be refused`);
+        assert.equal(refusal.code, 'RUN_IN_PROGRESS', `${provider}/busy: the refusal is a busy refusal`);
+        assert.equal(
+          refusal.deliveryId,
+          deliveryIdFor(provider, scenario, 'second'),
+          `${provider}/busy: the refusal must carry the refused send's own delivery id`,
+        );
+        assert.equal(
+          reading.senderFrames.filter(
+            (frame) => frame.kind === 'chat.send.accepted'
+              && frame.deliveryId === deliveryIdFor(provider, scenario, 'second'),
+          ).length,
+          0,
+          `${provider}/busy: a refused send must never be accepted`,
+        );
+      }
+
+      // The accepting frame is a per-request control frame, excluded by name from
+      // the run-frame comparison — presence in the sender's raw stream and
+      // absence after projection is that exclusion being exercised, not assumed.
+      assert.ok(
+        reading.senderFrames.some((frame) => frame.kind === 'chat.send.accepted'),
+        `${provider}/${scenario}: the sender's raw stream should carry the accepting frame`,
+      );
+      assert.equal(
+        reading.frames.filter((frame) => frame.kind === 'chat.send.accepted').length,
+        0,
+        `${provider}/${scenario}: projectFrames must exclude chat.send.accepted by name`,
+      );
+
+      // Addressed, not broadcast: an unrelated connected socket never receives
+      // the answer to a send it did not make. Broadcasting the accepting frame
+      // would put it here and red this reading.
+      assert.equal(
+        reading.eavesdropFrames.filter((frame) => frame.kind === 'chat.send.accepted').length,
+        0,
+        `${provider}/${scenario}: an accepting frame must reach only the requesting socket`,
+      );
+
+      console.log(
+        `provider=${provider} scenario=${scenario} accepted=1 ` +
+          `deliveryId=${String(accepted[0].deliveryId)} eavesdropAccepted=0 ` +
+          `refused=${reading.senderFrames.filter((frame) => frame.kind === 'protocol_error').length}`,
+      );
+    }
+  }
 });
 
 test('AC4: the session-host layer is on the path, and every sequence matches the baseline', async () => {

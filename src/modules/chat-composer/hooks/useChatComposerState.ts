@@ -13,7 +13,7 @@ import { PROVIDER_PERMISSION_PREFERENCE_KEYS } from '@/shared/constants';
 import { readUserPreference } from '@/shared/settings/userSettings';
 import type { ChatAttachment, ChatMessage, MarkSessionIdle, MarkSessionProcessing, PendingPermissionRequest, PermissionMode, SessionActivityMap, SessionEstablishedContext, Project, ProjectSession, LLMProvider, SessionLifecycleMode, SlashCommand, QueuedDraft, QueuedSendOptions, ServerEvent } from '@/shared/types';
 import { grantClaudeToolPermission } from '@/modules/chat-session';
-import { createChatSession } from '@/modules/chat-session';
+import { createChatSession, mintDeliveryId } from '@/modules/chat-session';
 import { writeDraftText, writeQueuedMessage } from '@/shared/api/chatDrafts';
 import { useAttachmentState, isImageAttachment, uploadAttachmentFiles, type AttachmentMode } from '@/modules/chat-composer/hooks/attachments';
 import { useCommandMenuState } from '@/modules/chat-composer/hooks/menus';
@@ -943,12 +943,19 @@ export function useChatComposerState({
           sendOptions.modelProviderId = firstTurnSelection.modelProviderId ?? null;
         }
       }
+      // The correlation id this send is answered by. Minted here, once per
+      // frame, and carried on both `chat.send` and `chat.edit-send`: the server
+      // echoes it on the accepting frame (and on a refusal), so a frame that
+      // belongs to some other message on the same session can never settle this
+      // one.
+      const deliveryId = mintDeliveryId();
       const sendFrame = {
         // Replacing an already-sent message is its own frame: it changes the
         // shape of the conversation, so it gets validated separately and can
         // report why it was refused.
         type: editingAnchorId ? 'chat.edit-send' : 'chat.send',
         sessionId: targetSessionId,
+        deliveryId,
         ...(editingAnchorId ? { anchorId: editingAnchorId } : {}),
         content: messageContent,
         options: {
@@ -974,15 +981,12 @@ export function useChatComposerState({
       // an ordinary `chat.send` that leaves the original turn in place.
       const replacingAnchorId = editingAnchorId;
 
-      // Watch this send to its answer. The first frame the server addresses to
-      // the session settles it delivered — the composer clears and the marked
-      // turn stands. A `protocol_error` settles it `refused`: the server ANSWERED
-      // and said no (e.g. `RUN_IN_PROGRESS`), so its own reason is already in
-      // the transcript and the dock must not claim an unreachable server. Only
-      // a closed socket or a deadline with nothing said settles `failed`, where
-      // the draft stays, the optimistic row is hidden, the local processing
-      // mark is taken back, and the dock reports the failure instead of a turn.
-      beginDelivery(targetSessionId, (phase) => {
+      // Watch this send to its answer. A server that advertised the capability
+      // answers with the one `chat.send.accepted` carrying this send's own
+      // `deliveryId`; a refusal is a `protocol_error` carrying the same id.
+      // Heartbeats, subscribe acks and upserts for the session never settle a
+      // delivery — that was the false-success path this correlation removed.
+      beginDelivery(targetSessionId, deliveryId, (phase) => {
         if (phase === 'delivered') {
           setSendFailed(false);
           undeliveredTurnRef.current = null;

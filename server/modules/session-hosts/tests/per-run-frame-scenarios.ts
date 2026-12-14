@@ -102,12 +102,22 @@ const PARITY_HEARTBEAT_INTERVAL_MS = 600_000;
  *   as `runId`; `phase`/`toolName` are the turn-phase reading the announcement
  *   later grew (the fields a browser's activity dock renders), which likewise no
  *   pre-announcement baseline frame can carry.
+ * - `sendAck`: the send-acknowledgement capability the `chat_subscribed` hello
+ *   now advertises. The baseline predates it (same source as the activity
+ *   announcement above), and it is a per-build capability statement rather than
+ *   a run frame.
+ * - `deliveryId`: the client-minted correlation id echoed on the accepting frame
+ *   and on a refusal. It is supplied by whichever client drove the scenario, so
+ *   it is unstable in exactly the way `runId` is, and the pre-correlation
+ *   baseline cannot carry it.
  *
  * `kind` and `seq` are never dropped, and no whole frame is ever dropped:
- * frame count and order are compared strictly, one frame at a time. Any further
- * field the four forges turn out not to hold stable is only added here together
- * with the reading that forced it — the recorder refuses to write a baseline it
- * cannot reproduce byte for byte.
+ * frame count and order are compared strictly, one frame at a time. The single
+ * exception is the named control frame in
+ * {@link CONTROL_FRAME_KINDS_EXCLUDED}, which is not part of a run's stream at
+ * all. Any further field the four forges turn out not to hold stable is only
+ * added here together with the reading that forced it — the recorder refuses to
+ * write a baseline it cannot reproduce byte for byte.
  */
 export const UNSTABLE_FRAME_FIELDS = [
   'id',
@@ -119,7 +129,20 @@ export const UNSTABLE_FRAME_FIELDS = [
   'unreachableAfterMs',
   'phase',
   'toolName',
+  'sendAck',
+  'deliveryId',
 ] as const;
+
+/**
+ * Control frames that answer a send request rather than describe the run.
+ *
+ * Named one by one, never filtered by shape: the parity criterion is a
+ * zero-difference claim about the RUN's frame stream, and this frame is a
+ * per-request acknowledgement that did not exist when the baseline was recorded.
+ * An exclusion list that grew by pattern ("anything without a `seq`") would let
+ * a real run frame silently disappear; a named one can only exclude itself.
+ */
+export const CONTROL_FRAME_KINDS_EXCLUDED: readonly string[] = ['chat.send.accepted'];
 
 export function projectFrame(frame: Frame): Frame {
   const projected: Frame = {};
@@ -133,7 +156,9 @@ export function projectFrame(frame: Frame): Frame {
 }
 
 export function projectFrames(frames: FrameSequence): FrameSequence {
-  return frames.map(projectFrame);
+  return frames
+    .filter((frame) => !CONTROL_FRAME_KINDS_EXCLUDED.includes(String(frame.kind)))
+    .map(projectFrame);
 }
 
 // ---------------------------
@@ -564,7 +589,35 @@ export type ScenarioRun = {
   sessionId: string;
   /** Raw frames of the observed socket; for `replay`, of the second socket. */
   frames: FrameSequence;
+  /**
+   * Raw frames of the socket that SENT the scenario's message(s).
+   *
+   * For most scenarios this is the observed socket too. For `replay` it is the
+   * distinct sender, whose stream is where an accepting frame must land.
+   */
+  senderFrames: FrameSequence;
+  /**
+   * Raw frames of an unrelated socket that stayed connected for the whole run
+   * but never subscribed. Nothing a request answers may appear here — a frame
+   * on this socket would mean the answer was broadcast rather than addressed to
+   * its sender.
+   */
+  eavesdropFrames: FrameSequence;
 };
+
+/**
+ * The correlation id one scenario leg's send travels with.
+ *
+ * Deterministic so the criterion can name the exact id it expects echoed back;
+ * the value itself is opaque to the server.
+ */
+export function deliveryIdFor(
+  provider: ProviderId,
+  scenario: ScenarioId,
+  leg: 'first' | 'second',
+): string {
+  return `parity-${provider}-${scenario}-${leg}`;
+}
 
 async function waitFor(
   condition: () => boolean,
@@ -607,6 +660,7 @@ export async function runScenario(
   const forge = createForge(provider, root, gate);
   const socket = createFakeSocket();
   const observer = createFakeSocket();
+  const eavesdrop = createFakeSocket();
 
   closeConnection();
   process.env.DATABASE_PATH = path.join(root, 'parity.db');
@@ -628,6 +682,17 @@ export async function runScenario(
     await forge.install();
 
     const sendFrame = connectSocket(socket, userId);
+    // A second socket that stays registered with the connection set for the
+    // whole run and never subscribes to the session. `connectSocket` drops the
+    // sockets it hands back from `connectedClients` (unrelated broadcasts are
+    // not run frames); this one is re-added on purpose, because the frame a send
+    // is answered with must reach only the socket that sent it. If an accepting
+    // answer were ever fanned out, it would land here and the criterion's
+    // zero-frames reading would go red.
+    connectSocket(eavesdrop, userId);
+    connectedClients.add(eavesdrop as never);
+    const firstDeliveryId = deliveryIdFor(provider, scenario, 'first');
+    const secondDeliveryId = deliveryIdFor(provider, scenario, 'second');
     const inFlight = async () => {
       await waitFor(
         () => socket.frames.some((frame) => JSON.stringify(frame).includes(BARRIER_CONTENT)),
@@ -643,12 +708,12 @@ export async function runScenario(
     };
 
     if (scenario === 'turn') {
-      const send = sendFrame({ type: 'chat.send', sessionId, content: 'parity turn' });
+      const send = sendFrame({ type: 'chat.send', sessionId, deliveryId: firstDeliveryId, content: 'parity turn' });
       await inFlight();
       forge.release();
       await send;
     } else if (scenario === 'abort') {
-      const send = sendFrame({ type: 'chat.send', sessionId, content: 'parity abort' });
+      const send = sendFrame({ type: 'chat.send', sessionId, deliveryId: firstDeliveryId, content: 'parity abort' });
       await inFlight();
       await sendFrame({ type: 'chat.abort', sessionId });
       // The gate is only load-bearing for the in-process forge; a child process
@@ -658,13 +723,13 @@ export async function runScenario(
       }
       await send;
     } else if (scenario === 'busy') {
-      const send = sendFrame({ type: 'chat.send', sessionId, content: 'parity busy first' });
+      const send = sendFrame({ type: 'chat.send', sessionId, deliveryId: firstDeliveryId, content: 'parity busy first' });
       await inFlight();
-      await sendFrame({ type: 'chat.send', sessionId, content: 'parity busy second' });
+      await sendFrame({ type: 'chat.send', sessionId, deliveryId: secondDeliveryId, content: 'parity busy second' });
       forge.release();
       await send;
     } else {
-      const send = sendFrame({ type: 'chat.send', sessionId, content: 'parity replay' });
+      const send = sendFrame({ type: 'chat.send', sessionId, deliveryId: firstDeliveryId, content: 'parity replay' });
       await inFlight();
       const sendOnObserver = connectSocket(observer, userId);
       await sendOnObserver({
@@ -675,7 +740,14 @@ export async function runScenario(
       await send;
     }
 
-    return { provider, scenario, sessionId, frames: observed.frames };
+    return {
+      provider,
+      scenario,
+      sessionId,
+      frames: observed.frames,
+      senderFrames: socket.frames,
+      eavesdropFrames: eavesdrop.frames,
+    };
   } finally {
     forge.uninstall();
     connectedClients.clear();
