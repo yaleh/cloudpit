@@ -1,7 +1,7 @@
 ---
 id: gap-chat-send-accepted-ack-correlation
 title: Correlate a chat send with an explicit accepted frame
-status: todo
+status: ready
 labels:
   - gap
   - defect
