@@ -2,7 +2,7 @@
 id: gap-goal-062-retire-old-acp-session-fork-dead-code-ac
 title: GOAL-062 范围第 6 条末项「清理旧 ACP session/fork 死代码」无在域 AC 覆盖：提议新增 AC-508（旧 ACP
   fork 死代码退役门），交人裁定
-status: todo
+status: needs-human
 labels:
   - gap
 parent: null
