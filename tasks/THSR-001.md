@@ -1,7 +1,7 @@
 ---
 id: THSR-001
 title: "Task-history report: provider snapshot and deterministic baseline"
-status: todo
+status: ready
 labels:
   - gap
 parent: null
