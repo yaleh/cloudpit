@@ -677,16 +677,6 @@ function evaluatePresentationStage() {
 }
 
 /**
- * @param {string} ac
- * @param {string} stage
- * @returns {Verdict}
- */
-function notEvaluated(ac, stage) {
-  const reason = `${ac} has no implementation/evidence in this stage (${stage} pending)`;
-  return { ac, status: 'not-evaluated', supported: false, reason, reasons: [reason], evidence: {} };
-}
-
-/**
  * @param {unknown} value
  * @returns {value is Record<string, unknown>}
  */
