@@ -59,3 +59,11 @@ quay 仓的消费者端已定义 `__PERFILE_FAILURE__ <path> failure=<token>` �
 - scripts/suite-infra-attribution-check.sh
 - server/shared/tests/quay-test-script.test.ts
 - tasks/gap-test-sh-perfile-failure-token.md
+
+## Blocker
+
+**2026-12-14T17:07:23.718Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/provider-runtime-contract.test.ts:   AssertionError [ERR_ASSERTION]: provider test LOC 103647 exceeds the 103391-line budget; move shared behaviour into providerRuntimeContract.ts instead of copying a provider file [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/providers/tests/provider-runtime-contract.test.ts]
+- run_id：wk-prod-anchor
+- session_id：3aa1cf74-6716-4d36-920a-44c771ae7dca
