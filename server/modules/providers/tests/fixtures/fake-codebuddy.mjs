@@ -233,6 +233,71 @@ const recordReading = (row) => {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * The measured no-p fork (`-r <source> --fork-session --session-id <new>`).
+ *
+ * Measured on 2.190.0 (proposal §3): with NO `-p` the CLI writes
+ * `~/.codebuddy/projects/<slug>/<new>.jsonl`, copying the source history and
+ * appending one `session-meta` naming `meta.forkedFrom`. It calls no model and
+ * needs no credential. It does NOT copy the source's `<source>/tool-results/`
+ * sidecar — that is the provider's job.
+ *
+ * Negative arms (each a measured failure shape the provider must refuse):
+ *   · FAKE_CODEBUDDY_FORK_NO_FILE     — exit 0, write nothing
+ *   · FAKE_CODEBUDDY_FORK_EMPTY_FILE  — exit 0, write an empty file
+ *   · FAKE_CODEBUDDY_FORK_STALL       — never exit until signalled (timeout arm)
+ */
+const runFork = () => {
+  const flagValue = (name) => {
+    const index = argv.indexOf(name);
+    return index >= 0 ? argv[index + 1] : undefined;
+  };
+  const source = flagValue('-r') ?? flagValue('--resume');
+  const newId = flagValue('--session-id');
+  recordReading({ kind: 'fork', argv: [...argv], source, newId });
+
+  if (readFlagEnv('FAKE_CODEBUDDY_FORK_STALL')) {
+    if (process.env.FAKE_CODEBUDDY_FORK_PID_FILE) {
+      writeFileSync(process.env.FAKE_CODEBUDDY_FORK_PID_FILE, String(process.pid));
+    }
+    process.on('SIGTERM', () => process.exit(0));
+    setInterval(() => {}, 1_000);
+    return;
+  }
+
+  // Measured noise: with no `-p` the CLI may print the last assistant message.
+  // A provider that parsed stdout instead of the copied FILE could be fooled by
+  // this line, so the criterion's success path has to ignore it.
+  process.stdout.write('LAST ASSISTANT TEXT MUST NOT BE USED\n');
+
+  const sourcePath = findTranscriptForSession(source);
+  if (!sourcePath) {
+    // Measured: a resume whose transcript does not exist is rc=0, empty stdout.
+    process.stderr.write(`No conversation found with session ID: ${source}\n`);
+    return;
+  }
+  if (readFlagEnv('FAKE_CODEBUDDY_FORK_NO_FILE') || !newId) {
+    return;
+  }
+  const target = path.join(path.dirname(sourcePath), `${newId}.jsonl`);
+  if (readFlagEnv('FAKE_CODEBUDDY_FORK_EMPTY_FILE')) {
+    writeFileSync(target, '');
+    return;
+  }
+
+  const sourceBytes = readFileSync(sourcePath, 'utf8');
+  const meta = {
+    type: 'session-meta',
+    sessionId: newId,
+    timestamp: new Date().toISOString(),
+    cwd: process.cwd(),
+    meta: { forkedFrom: source },
+  };
+  const separator = sourceBytes.endsWith('\n') || sourceBytes === '' ? '' : '\n';
+  writeFileSync(target, `${sourceBytes}${separator}${JSON.stringify(meta)}\n`);
+};
+
+
 /** Reads a positive millisecond setting from the environment, else the fallback. */
 const readEnvMs = (name, fallback) => {
   const parsed = Number(process.env[name]);
@@ -1508,6 +1573,10 @@ if (argv.includes('--version') || argv.includes('-v')) {
   process.exit(0);
 } else if (argv.includes('--acp') || argv[0] === 'acp') {
   runAcp();
+} else if (argv.includes('--fork-session') && printIndex < 0) {
+  // The measured per-run fork verb, reached only WITHOUT `-p`; the `-p` branch
+  // below keeps its own (different) fork shape.
+  runFork();
 } else if (printIndex >= 0) {
   runHeadless(argv[printIndex + 1] ?? '');
 } else if (argv.includes('--input-format')) {

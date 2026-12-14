@@ -1495,6 +1495,243 @@ describe('initial settle ownership', () => {
   });
 });
 
+/**
+ * The first-open lifecycle, where an un-hydrated transcript and a re-entered
+ * hydrated one are different: a cold open commits an empty transcript before its
+ * first page lands (and the pane can stay too short to scroll after that page),
+ * so the bottom placement has to stay owed until the rows are really laid out,
+ * while a hydrated session re-entered later must keep its reading position.
+ *
+ * Driven through the controller directly, with the pane attached before the
+ * first passive effect runs — the same order React gives the real component.
+ */
+describe('first open geometry settle', () => {
+  beforeEach(() => {
+    pendingFrames = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      pendingFrames.push(callback);
+      return pendingFrames.length;
+    });
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    FakeResizeObserver.latest = null;
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  type FirstOpenProps = {
+    transcript: unknown[];
+    isLoadingSessionMessages: boolean;
+    isActive: boolean;
+  };
+
+  function renderFirstOpen(
+    container: ReturnType<typeof createResizableContainer>,
+    initial: FirstOpenProps,
+  ) {
+    const scrollHandlerRef = { current: vi.fn() };
+    const requestOlderPageRef = { current: vi.fn() };
+    return renderHook(
+      ({ transcript, isLoadingSessionMessages, isActive }: FirstOpenProps) => {
+        const controller = useTranscriptScrollController({
+          isActive,
+          transcript,
+          isLoadingSessionMessages,
+          isPageLoadInFlight: () => false,
+          hasOlderPage: false,
+          paginationBusy: false,
+          sessionKey: 'project-1:session-a',
+          scrollHandlerRef,
+          requestOlderPageRef,
+        });
+        // The pane and the content column are in the commit before any passive
+        // effect runs, exactly as ChatMessagesPane's refs are.
+        useLayoutEffect(() => {
+          controller.containerRef.current = container.element;
+        });
+        useLayoutEffect(() => {
+          controller.contentRef(container.element);
+        }, []);
+        return controller;
+      },
+      { initialProps: initial },
+    );
+  }
+
+  it('keeps an un-hydrated first open owed through the empty commit and places the bottom when the first page lands', () => {
+    const container = createResizableContainer(360, 500);
+    const { rerender } = renderFirstOpen(container, {
+      transcript: [],
+      isLoadingSessionMessages: false,
+      isActive: true,
+    });
+
+    // The cold open's first commit: the session hook has not asked for the first
+    // page yet, so the transcript is empty. The settle must stay owed rather than
+    // being consumed here, or the arriving page is never placed.
+    act(() => {
+      runFrames();
+    });
+    expect(container.writes).toEqual([]);
+
+    // The first page lands while the pane is still shorter than its viewport —
+    // the fixture the criterion names — and is still not the whole screen.
+    container.grow(140);
+    rerender({ transcript: [{ id: 'row-0' }], isLoadingSessionMessages: false, isActive: true });
+    act(() => {
+      runFrames();
+    });
+    expect(
+      container.writes,
+      'the first page must be placed even though the pane could not scroll when it landed',
+    ).not.toEqual([]);
+
+    // Late geometry: the rows' real heights arrive after the first placement.
+    container.grow(2400);
+    act(() => {
+      runFrames();
+    });
+    act(() => {
+      runFrames();
+    });
+    act(() => {
+      runFrames();
+    });
+
+    assert.equal(
+      container.writes[container.writes.length - 1],
+      container.element.scrollHeight,
+      `the settle must end on the last grown bottom; writes were ${JSON.stringify(container.writes)}`,
+    );
+
+    // The settle is over: no further initialization writes.
+    container.writes.length = 0;
+    act(() => {
+      runFrames();
+    });
+    assert.deepEqual(
+      container.writes,
+      [],
+      `no initialization write may land after the settle completed; got ${JSON.stringify(container.writes)}`,
+    );
+  });
+
+  it('does not finish while the first screen is still growing, and stops only after two unchanged frames', () => {
+    const container = createResizableContainer(360, 500);
+    renderFirstOpen(container, {
+      transcript: [{ id: 'row-0' }],
+      isLoadingSessionMessages: false,
+      isActive: true,
+    });
+
+    act(() => {
+      runFrames();
+    });
+    container.grow(1000);
+    act(() => {
+      runFrames();
+    });
+    act(() => {
+      runFrames();
+    });
+
+    // One unchanged frame is not a settled first screen: this growth must still
+    // be placed, which is only true if the settle did not already finish.
+    container.grow(1000);
+    act(() => {
+      runFrames();
+    });
+    assert.equal(
+      container.writes[container.writes.length - 1],
+      container.element.scrollHeight,
+      `a growth after a single unchanged frame must be placed; writes were ${JSON.stringify(container.writes)}`,
+    );
+
+    act(() => {
+      runFrames();
+    });
+    act(() => {
+      runFrames();
+    });
+    container.writes.length = 0;
+    act(() => {
+      runFrames();
+    });
+    assert.deepEqual(
+      container.writes,
+      [],
+      `two unchanged frames end the settle; got ${JSON.stringify(container.writes)}`,
+    );
+  });
+
+  it('yields to an armed restore instead of writing the bottom over it', () => {
+    const container = createResizableContainer(5000, 500);
+    const { result } = renderFirstOpen(container, {
+      transcript: [{ id: 'row-0' }],
+      isLoadingSessionMessages: false,
+      isActive: true,
+    });
+
+    act(() => {
+      result.current.armRestore({ height: 5000, top: 1200, anchor: null, anchorOffset: null });
+    });
+    act(() => {
+      runFrames();
+    });
+
+    assert.deepEqual(
+      container.writes,
+      [],
+      `an armed restore owns the viewport; the settle wrote ${JSON.stringify(container.writes)}`,
+    );
+  });
+
+  it('restores a hydrated session\'s reading position on re-entry instead of the bottom', () => {
+    const container = createResizableContainer(5000, 500);
+    document.body.appendChild(container.element);
+    try {
+      const { rerender } = renderFirstOpen(container, {
+        transcript: [{ id: 'row-0' }],
+        isLoadingSessionMessages: false,
+        isActive: true,
+      });
+      // Let the first-open settle finish so re-entry cannot be confused with it.
+      for (let frame = 0; frame < 6; frame += 1) {
+        act(() => {
+          runFrames();
+        });
+      }
+      container.writes.length = 0;
+
+      // The reader scrolls up and the gesture is read by the real listener.
+      act(() => {
+        container.element.dispatchEvent(new WheelEvent('wheel', { deltaY: -300, bubbles: true }));
+      });
+      container.scrollTo(1400);
+      act(() => {
+        container.element.dispatchEvent(new Event('scroll'));
+      });
+      // A render mirrors the offset the re-activation restores.
+      rerender({ transcript: [{ id: 'row-0' }], isLoadingSessionMessages: false, isActive: true });
+      // Leave the view, then come back to the same hydrated session.
+      rerender({ transcript: [{ id: 'row-0' }], isLoadingSessionMessages: false, isActive: false });
+      container.writes.length = 0;
+      rerender({ transcript: [{ id: 'row-0' }], isLoadingSessionMessages: false, isActive: true });
+
+      assert.deepEqual(
+        container.writes,
+        [1400],
+        `re-entry must restore the reading offset, not place the bottom; wrote ${JSON.stringify(container.writes)}`,
+      );
+    } finally {
+      container.element.remove();
+    }
+  });
+});
+
 describe('search jump ownership', () => {
   it('does not follow the user into the next session', { timeout: 20_000 }, async () => {
     const messages = new Map<string, NormalizedMessage[]>([
@@ -1630,6 +1867,37 @@ describe('transcript scroll controller ownership', () => {
     expect(container.writes).toEqual([5000 - 500 + 400]);
   });
 
+  it('applies an armed restore on the next commit even when the transcript length did not change', () => {
+    const { result, rerender } = renderController([{ id: 'row-0' }]);
+    const container = createResizableContainer(5000, 500);
+    result.current.containerRef.current = container.element;
+
+    // Let the session-open settle finish, then start from a quiet pane.
+    for (let frame = 0; frame < 6; frame += 1) {
+      act(() => {
+        runFrames();
+      });
+    }
+    container.writes.length = 0;
+
+    const captured = result.current.captureReadingPosition();
+    assert.ok(captured, 'the pane has to yield a reading position');
+
+    // The older page's rows already reached the store in a flush of their own,
+    // so the commit after the read arms the restore changes only pagination
+    // state — the transcript is the same length it was. The restore still has
+    // to be applied: it cannot wait for a length change that already happened.
+    result.current.armRestore(captured);
+    container.grow(400);
+    rerender({ transcript: [{ id: 'row-0' }] });
+
+    assert.deepEqual(
+      container.writes,
+      [captured.top + 400],
+      `the restore must apply on the commit that follows the read; wrote ${JSON.stringify(container.writes)}`,
+    );
+  });
+
   it('places a jump target through the single writer and settles the detach itself', async () => {
     const { result } = renderController();
     const container = createContainer(5000, 500);
@@ -1684,6 +1952,53 @@ describe('transcript scroll controller ownership', () => {
         result.current.scrollToBottom();
       });
       expect(container.writes).toEqual([]);
+    } finally {
+      container.element.remove();
+    }
+  });
+
+  it('marks the app\'s own placement as programmatic so it cannot start an older-page read', () => {
+    const { result, scrollHandler } = renderController([{ id: 'row-0' }]);
+    const container = createResizableContainer(3000, 500);
+    result.current.containerRef.current = container.element;
+    container.writes.length = 0;
+
+    // A placement the app makes itself (the initial settle's own write is the
+    // shape): the report it raises must reach the session layer flagged as
+    // programmatic, where a proximity prefetch is refused.
+    act(() => {
+      result.current.placeAtBottom();
+    });
+    act(() => {
+      void result.current.handleScroll();
+    });
+    expect(scrollHandler).toHaveBeenCalledTimes(1);
+    expect(
+      scrollHandler.mock.calls[0][2],
+      'the app\'s placement must be forwarded as programmatic',
+    ).toBe(true);
+  });
+
+  it('marks a wheel-driven report as real input, not programmatic', () => {
+    const { result, scrollHandler } = renderController([{ id: 'row-0' }]);
+    const container = createResizableContainer(3000, 500);
+    document.body.appendChild(container.element);
+    try {
+      result.current.containerRef.current = container.element;
+
+      act(() => {
+        container.element.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
+      });
+      container.scrollTo(container.bottom - 400);
+      act(() => {
+        void result.current.handleScroll();
+      });
+
+      expect(scrollHandler).toHaveBeenCalledTimes(1);
+      expect(
+        scrollHandler.mock.calls[0][2],
+        'a gesture report must still be able to prefetch older history',
+      ).toBe(false);
     } finally {
       container.element.remove();
     }
@@ -2072,7 +2387,7 @@ describe('viewport ownership boundary', () => {
     readFileSync(new URL(relative, import.meta.url), 'utf8');
 
   it('keeps the store out of the controller and every scrollTop write in it', () => {
-    const controller = readModule('../../chat-session/hooks/transcriptScrollController.ts');
+    const controller = readModule('../../chat-session/scroll/transcriptScrollController.ts');
     const session = readModule('../../chat-session/hooks/chatSessionController.ts');
 
     expect(controller).not.toMatch(/useSessionStore|sessionStore|loadWindowAround|fetchMore/);

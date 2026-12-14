@@ -399,45 +399,67 @@ below the visible area, not 1200 px total.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Placeholder: first commit, row older than the newest 30
-    [*] --> Mounted: first commit, row inside the newest 30
-    Placeholder: no children, fixed 100px estimate, timestamp still addressable
-    MeasuredPlaceholder: no children, fixed height equal to the last measured offsetHeight
-    Mounted: real markdown or tool subtree, no inline height
-    Placeholder --> Mounted: entered the band around the viewport
-    Mounted --> MeasuredPlaceholder: left the band, offsetHeight recorded first
-    MeasuredPlaceholder --> Mounted: entered the band again
-    note right of Mounted
-      A hidden tab reports a zero sized rect for every row.
-      The observer drops those entries, so no transition fires
-      and every recorded height survives.
+    [*] --> UnmeasuredEstimate: first commit, row older than the newest 30
+    [*] --> MountedPending: first commit, row inside the newest 30
+    UnmeasuredEstimate: no children, estimate/100px placeholder, not a measurement
+    MeasuredPlaceholder: no children, fixed height = last trusted real height
+    MountedPending: children in the DOM, real layout not observed yet
+    MountedConfirmed: children in the DOM, real layout observed
+    UnmeasuredEstimate --> MountedPending: entered the band around the viewport
+    MountedPending --> MountedConfirmed: the mounted subtree's own layout observed
+    MountedConfirmed --> MeasuredPlaceholder: left the band, real offsetHeight recorded first
+    MeasuredPlaceholder --> MountedPending: entered the band again
+    note right of MountedPending
+      The wrapper holds the last trusted height while
+      `content-visibility: auto` may still be reporting
+      the stylesheet's contain-intrinsic-size fallback.
+      No measurement is published in this state.
     end note
 ```
 
-Three details make this safe rather than jumpy:
+Four details make this safe rather than jumpy:
 
+- **Mounting and measuring are separate states.** `isMounted` says the children are in the
+  DOM; it does not say their real geometry exists. A freshly re-mounted `.chat-message`
+  carries `content-visibility: auto` with `contain-intrinsic-size: auto 240px`, so on the
+  frame it is inserted Chromium can lay it out at that 240px box rather than the row's real
+  height. `mounted-pending-layout` is that frame family, and it is the only state in which
+  the wrapper and the subtree are deliberately allowed to disagree.
 - **Measure on the way out, not the way in.** `handleNearViewportChange` reads
   `elementRef.current.offsetHeight` while the content is still in the DOM, then flips to the
   placeholder. The placeholder occupies exactly the space the content did, so scrolling back
-  through seen content changes no scroll geometry at all. A measurement of 0 is discarded, so
-  a row that unmounts while it has no box keeps whatever height it had before.
-- **The tail starts mounted.** `initiallyNearViewport` is
-  `index >= rowCount - INITIAL_MOUNTED_TAIL_ROWS`, so the initial scroll-to-bottom measures
-  real heights instead of estimates.
+  through seen content changes no scroll geometry at all. A measurement of 0 is discarded, and
+  a height shorter than the last trusted one is discarded too: that is the skipped intrinsic
+  box, not a re-measurement, so the cache only ever moves to a confirmed real height.
+- **A re-mounted row holds its last trusted height until layout is confirmed.** While
+  `mounted-pending-layout`, the wrapper's inline `height` is the last trusted real height, so
+  neither a tall row collapsing toward the 240px fallback nor a short row growing toward it
+  moves the content column. `mounted-confirmed-layout` is reached only when the mounted
+  subtree's own box is observed: the child's `offsetHeight` is not its declared
+  `contain-intrinsic-size` fallback and, when the row has been measured before, is at least
+  that trusted height. Only then is the new real height written back to the cache.
 - **Zero-sized rects are ignored.** A hidden Chat tab (`display: none`) makes the observer
   report every row as non-intersecting with a `0×0` rect. The observer callback skips those
   entries entirely, so a row keeps both its mounted state and its recorded height; acting on
   them would re-measure the whole transcript on the next activation.
 
+The row publishes this state on its wrapper: `data-row-layout-state` is one of
+`unmeasured-estimate`, `measured-placeholder`, `mounted-pending-layout` or
+`mounted-confirmed-layout`, and `data-row-measured="true"` is present only when the height is
+a trusted measurement (a measured placeholder, or an observed real layout). The transcript's
+height model reads that attribute, not "the row has children" — a CSS skipped
+`contain-intrinsic-size` box is never a measured sample and never moves
+`nextPxPerMessage`/`estimateContent`.
+
 `useLazyRowObserver` returns `null` when `IntersectionObserver` is undefined (jsdom), and
 `LazyMessageRow` treats `lazyRows === null` as "always mounted" — the pre-existing behaviour,
-so component tests are unaffected.
+so component tests are unaffected; there is no mount transition to confirm in that mode.
 
-`src/modules/chat/tests/lazyMessageRow.test.tsx` covers exactly these four behaviours:
-*"starts far rows as an addressable placeholder instead of mounting content"*, *"unmounts to a
-placeholder of the measured height and remounts when near again"*, *"ignores the zero-rect
-non-intersections a hidden tab reports"*, and *"keeps every row mounted where
-IntersectionObserver does not exist"*.
+`src/modules/chat/tests/lazyMessageRow.test.tsx` covers the state machine directly,
+including *"never publishes a skipped intrinsic height as a measurement or feeds it to the
+estimator"* and *"distinguishes an estimate placeholder from a measured placeholder for the
+height model"*, on top of the placeholder/remount/zero-rect/no-observer behaviours it already
+asserted.
 
 This layers on top of CSS containment, not instead of it: `.chat-message` in `src/index.css`
 carries `contain: layout style paint` and `content-visibility: auto` with
@@ -445,6 +467,13 @@ carries `contain: layout style paint` and `content-visibility: auto` with
 rows — which lets a *mounted* off-screen row skip layout, paint and style. Note that
 `.chat-message` is on the row's content, not on `LazyMessageRow`'s wrapper: an unmounted row
 is a bare sized `div`, so it costs nothing to skip either way.
+
+**Scroll ownership is unchanged by this contract.** The scroll controller owns viewport
+intent and the only `scrollTop` writes; a lazy row owns its own geometry and measurement
+provenance. The row does not patch the viewport and does not use `overflow-anchor: none` to
+mask its own reflow — the fix is to keep the row's box stable, not to suppress the browser's
+anchoring. `src/modules/chat/tests/transcriptScrollOwnership.test.tsx` remains the guard for
+that boundary.
 
 ---
 

@@ -25,7 +25,7 @@
 
 import { api } from '@/shared/api';
 import type { MarkSessionIdle, SessionActivityMap, Project, ProjectSession, NormalizedMessage, DiffCalculator, ChatReplayCursorMap } from '@/shared/types';
-import { transcriptScrollBody } from '@/modules/chat-session/hooks/transcriptScrollController';
+import { transcriptScrollBody } from '@/modules/chat-session/scroll/transcriptScrollController';
 import {
   createControllerRuntime,
   type ControllerRuntime,
@@ -33,9 +33,9 @@ import {
   type ReactFreeHooks,
 } from '@/shared/hooks/hookRuntime';
 import type { SessionStore } from '@/modules/chat-session/hooks/useSessionStore';
-import { OLDER_MESSAGES_PAGE_SIZE } from '@/modules/chat-session/utils/session/sessionMessagePagination';
-import { applyTurnInterruptedToTranscript } from '@/modules/chat-session/utils/session/turnInterruptedRows';
-import { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/tokenUsageFreshness';
+import { OLDER_MESSAGES_PAGE_SIZE } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
+import { applyTurnInterruptedToTranscript } from '@/modules/chat-session/utils/session/history/turnInterruptedRows';
+import { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/freshness/tokenUsageFreshness';
 
 import { createCachedDiffCalculator } from '@/modules/chat-transcript';
 import {

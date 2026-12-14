@@ -466,6 +466,14 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
       // The turn-ending reply's fork anchor, carried so a rendered assistant
       // bubble can offer "fork from this answer".
       forkAnchorId: msg.forkAnchorId,
+      // A turn the provider persisted as an interruption rather than an answer
+      // (CodeBuddy's `status:"incomplete"` abort row). The marker and the
+      // prompt an edit replaces travel together, so the affordance never has to
+      // find the anchor in the store's current page.
+      interrupted: msg.interrupted,
+      interruptedBy: msg.interruptedBy,
+      editAnchorId: msg.editAnchorId,
+      editAnchorContent: msg.editAnchorContent,
       compact: msg.compact,
     };
 

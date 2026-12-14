@@ -5,8 +5,8 @@
  *
  *   1. the backend capability row is the proposal §6 matrix, field by field
  *      (the seven `session/new` modes, `supportsImages:true`, the measured
- *      file-attachment reading, and the deliberately-false claims
- *      `supportsCustomModels` / `supportsSessionForking` / `supportsEffort`), and
+ *      file-attachment reading, the deliberate false claims
+ *      `supportsCustomModels` / `supportsEffort`, and the measured fork), and
  *      the lifecycle M2's resident driver made real;
  *   2. the frontend tables that must carry codebuddy for the provider to be
  *      selectable really carry it — `PROVIDER_ORDER`, the descriptor row, the
@@ -77,7 +77,7 @@ const EXPECTED_CAPABILITIES = {
   // The edit path is mounted (anchor + rewind + on-disk truncation); the
   // capability was false until that file rewrite was proven.
   supportsMessageEditing: true,
-  supportsSessionForking: false,
+  supportsSessionForking: true,
   supportsCustomModels: false,
   lifecycleModes: ['resident'],
   defaultLifecycleMode: 'resident',
@@ -110,11 +110,11 @@ test('(a) the capability row is the proposal §6 matrix, field by field', () => 
 
   // The traps stated again as their own assertions, so a future reader cannot
   // "fix" the snapshot by editing a value they did not read the reason for.
-  // `set_model` echoing an id is not acceptance; `--fork-session` is a per-run
-  // CLI verb, not the resident path; `thought_level` is a declaration, not a
-  // measured reasoning-spend effect.
+  // `set_model` echoing an id is not acceptance; `thought_level` is a
+  // declaration, not a measured reasoning-spend effect. Forking is the measured
+  // per-run CLI branch (`CodebuddyProvider.fork`), not the resident ACP verb.
   assert.equal(capabilities.supportsCustomModels, false, 'set_model echoes arbitrary ids — echo is not acceptance');
-  assert.equal(capabilities.supportsSessionForking, false, 'ACP session/fork is -32601; the CLI flag is not the resident path');
+  assert.equal(capabilities.supportsSessionForking, true, 'the no-p `--fork-session` verb writes a real new transcript');
   assert.equal(capabilities.supportsEffort, false, 'thought_level is declared; the A/B found no reproducible spend delta');
   assert.equal(capabilities.supportsFiles, true, 'a session/prompt resource block carried a real file into the model');
   assert.equal(capabilities.supportsImages, true, 'three independent image readings (proposal §2.1, §2.2, §6)');

@@ -1,0 +1,301 @@
+{
+  "generatedAt": "2026-12-13T18:29:24.834Z",
+  "invocationMs": 76543,
+  "version": {
+    "expected": "1.5.30",
+    "admitted": true,
+    "receiptSha256": "c1e867c6561b10d714b3f9b1381274c202f5817c07e6a2e286129858f51a9ce5"
+  },
+  "originals": {
+    "dbSha256": "3b8fc5e06d3eb91e12047dffe65514105a61a1df5c702cad7f6c1660040b6009",
+    "brainFileCount": 150,
+    "unchanged": true
+  },
+  "workspaceSentinel": {
+    "sha256": "773a84581df5bbe00b3beca67e4e1f9bf0ae650bff72d9909ca6044c02053a1e",
+    "unchanged": true
+  },
+  "samples": [
+    {
+      "role": "ordinary",
+      "anchorStepIndex": 20,
+      "anchorTextSha256": "eb6df893f28361221e3d6980ac80ee472d99287059bdaae237174cb2b24efbb0",
+      "isolatedBeforeDigest": "3022d2079718f37bfe054c6274b2f583914d791e63aec03c7839f28d68f0281d",
+      "isolatedBeforeFiles": 145,
+      "edit1": {
+        "replacementSha256": "6a5e0b7a65b1a8af774304b48265fdc37255f997018f7989ea773eae9b87e508",
+        "storage": {
+          "integrity": "ok",
+          "stepCount": 24,
+          "uniqueSteps": true,
+          "increasingSteps": true,
+          "maxStep": 23,
+          "summaryStepCount": 24,
+          "stepsWithOld": 0,
+          "stepsWithNew": 2,
+          "references": [],
+          "childCount": 0,
+          "transcript": {
+            "anchorRows": 1,
+            "anchorCarriesReplacement": 1,
+            "promptEchoSteps": [
+              21
+            ],
+            "oldInRoot": false,
+            "oldInCompact": false,
+            "newInRootRows": 2,
+            "chunkConcatFull": true,
+            "chunkConcatCompact": true,
+            "oldInChunks": false,
+            "summaryHasOld": false,
+            "suffixMarkerAbsent": true
+          },
+          "fts": {
+            "oldGlobal": 0,
+            "newGlobal": 1,
+            "oldScoped": 0,
+            "newScoped": 1
+          }
+        },
+        "ui": {
+          "ack": "ACK-ORD-A1"
+        }
+      },
+      "checkpointGate": {
+        "mode": "checkpoint",
+        "applied": false,
+        "restored": false,
+        "error": {
+          "code": "AGY_HISTORY_EDIT_CHECKPOINT_RETAINED",
+          "message": "the edited prompt is retained in gen_metadata; refusing a guessed metadata mutation."
+        },
+        "changed": [],
+        "unchanged": true,
+        "beforeOld": 1,
+        "afterOld": 1,
+        "beforeNew": 0,
+        "afterNew": 0,
+        "transactionDir": false
+      },
+      "edit2": {
+        "replacementSha256": "b87869e35e04a73a440f4a2563f121defd0960edcbc31970beb6d150bace225d",
+        "storage": {
+          "integrity": "ok",
+          "stepCount": 24,
+          "uniqueSteps": true,
+          "increasingSteps": true,
+          "maxStep": 23,
+          "summaryStepCount": 24,
+          "stepsWithOld": 0,
+          "stepsWithNew": 3,
+          "references": [],
+          "childCount": 0,
+          "transcript": {
+            "anchorRows": 1,
+            "anchorCarriesReplacement": 1,
+            "promptEchoSteps": [
+              21
+            ],
+            "oldInRoot": false,
+            "oldInCompact": false,
+            "newInRootRows": 2,
+            "chunkConcatFull": true,
+            "chunkConcatCompact": true,
+            "oldInChunks": false,
+            "summaryHasOld": false,
+            "suffixMarkerAbsent": true
+          },
+          "fts": {
+            "oldGlobal": 0,
+            "newGlobal": 1,
+            "oldScoped": 0,
+            "newScoped": 1
+          }
+        },
+        "ui": {
+          "ack": "ACK-ORD-A2"
+        }
+      }
+    },
+    {
+      "role": "subagent",
+      "anchorStepIndex": 43,
+      "anchorTextSha256": "a9f6520e34424b6b7e020fd78c93f211a8f28c47096944d6eefa0e8cb9c80597",
+      "isolatedBeforeDigest": "853b65ebfa1fdc10600838b85a7f643ddffdcf1d042875bd9de3d2ba30d52218",
+      "isolatedBeforeFiles": 145,
+      "edit1": {
+        "replacementSha256": "77a576bf31c038e9db9971a3b5d086696a05a6573bc0433c076b42f88b9b4df3",
+        "storage": {
+          "integrity": "ok",
+          "stepCount": 46,
+          "uniqueSteps": true,
+          "increasingSteps": true,
+          "maxStep": 46,
+          "summaryStepCount": 47,
+          "stepsWithOld": 0,
+          "stepsWithNew": 2,
+          "references": [
+            {
+              "idx": 25
+            }
+          ],
+          "childCount": 2,
+          "transcript": {
+            "anchorRows": 1,
+            "anchorCarriesReplacement": 1,
+            "promptEchoSteps": [
+              44
+            ],
+            "oldInRoot": false,
+            "oldInCompact": false,
+            "newInRootRows": 2,
+            "chunkConcatFull": true,
+            "chunkConcatCompact": true,
+            "oldInChunks": false,
+            "summaryHasOld": false,
+            "suffixMarkerAbsent": true
+          },
+          "fts": {
+            "oldGlobal": 0,
+            "newGlobal": 1,
+            "oldScoped": 0,
+            "newScoped": 1
+          }
+        },
+        "ui": {
+          "ack": "ACK-SUB-B1"
+        }
+      },
+      "checkpointGate": {
+        "mode": "checkpoint",
+        "applied": false,
+        "restored": false,
+        "error": {
+          "code": "AGY_HISTORY_EDIT_CHECKPOINT_RETAINED",
+          "message": "the edited prompt is retained in gen_metadata; refusing a guessed metadata mutation."
+        },
+        "changed": [],
+        "unchanged": true,
+        "beforeOld": 1,
+        "afterOld": 1,
+        "beforeNew": 0,
+        "afterNew": 0,
+        "transactionDir": false
+      },
+      "edit2": {
+        "replacementSha256": "f47a185ac6b1033bb0a1be2fa35bf825e62f4c9b016b13e2b614141d720d8604",
+        "storage": {
+          "integrity": "ok",
+          "stepCount": 46,
+          "uniqueSteps": true,
+          "increasingSteps": true,
+          "maxStep": 46,
+          "summaryStepCount": 47,
+          "stepsWithOld": 0,
+          "stepsWithNew": 3,
+          "references": [
+            {
+              "idx": 25
+            }
+          ],
+          "childCount": 2,
+          "transcript": {
+            "anchorRows": 1,
+            "anchorCarriesReplacement": 1,
+            "promptEchoSteps": [
+              44
+            ],
+            "oldInRoot": false,
+            "oldInCompact": false,
+            "newInRootRows": 2,
+            "chunkConcatFull": true,
+            "chunkConcatCompact": true,
+            "oldInChunks": false,
+            "summaryHasOld": false,
+            "suffixMarkerAbsent": true
+          },
+          "fts": {
+            "oldGlobal": 0,
+            "newGlobal": 1,
+            "oldScoped": 0,
+            "newScoped": 1
+          }
+        },
+        "ui": {
+          "ack": "ACK-SUB-B2"
+        }
+      }
+    }
+  ],
+  "controls": {
+    "unsupported": {
+      "mode": "unsupported",
+      "applied": false,
+      "restored": false,
+      "error": {
+        "code": "AGY_HISTORY_EDIT_UNSUPPORTED_VERSION",
+        "message": "agy 1.5.29 is not the measured storage layout; only 1.5.30 is supported."
+      },
+      "changed": [],
+      "unchanged": true,
+      "beforeOld": 1,
+      "afterOld": 1,
+      "beforeNew": 0,
+      "afterNew": 0,
+      "transactionDir": false
+    },
+    "restore": {
+      "mode": "restore",
+      "applied": true,
+      "restored": true,
+      "error": null,
+      "changed": [],
+      "unchanged": true,
+      "beforeOld": 1,
+      "afterOld": 1,
+      "beforeNew": 0,
+      "afterNew": 0,
+      "transactionDir": true
+    }
+  },
+  "acp": [
+    {
+      "role": "ordinary",
+      "edit1": {
+        "found": true,
+        "pid": 1103694,
+        "stopReason": "end_turn",
+        "modelSet": true,
+        "loaded": true,
+        "toolCalls": 0
+      },
+      "edit2": {
+        "found": true,
+        "pid": 1121268,
+        "stopReason": "end_turn",
+        "modelSet": true,
+        "loaded": true,
+        "toolCalls": 0
+      }
+    },
+    {
+      "role": "subagent",
+      "edit1": {
+        "found": true,
+        "pid": 1135120,
+        "stopReason": "end_turn",
+        "modelSet": true,
+        "loaded": true,
+        "toolCalls": 0
+      },
+      "edit2": {
+        "found": true,
+        "pid": 1148680,
+        "stopReason": "end_turn",
+        "modelSet": true,
+        "loaded": true,
+        "toolCalls": 0
+      }
+    }
+  ]
+}

@@ -736,19 +736,14 @@ export interface IProviderSessions {
   ): Promise<{ found: boolean; resumeThroughId: string | null } | null>;
 
   /**
-   * Rewinds the session so `keepThroughId` is the last row of its
-   * conversation, and points the session at whatever provider session now
-   * holds it. `null` keeps nothing: the conversation starts over.
-   *
-   * Implemented only by providers whose runtime cannot resume a transcript
-   * partway and have to branch instead. Codex is one — it has no
-   * resume-at-a-row, so the rewind is a `thread/fork` that leaves the pre-edit
-   * thread on disk and moves the session onto the copy. Providers that can
-   * resume partway leave this undefined, and the anchor is handed to their
-   * runtime as a resume option instead; that is the difference the edit
-   * gateway branches on.
+   * Rewinds provider storage so `keepThroughId` addresses the turn being
+   * replaced (`null` restarts the conversation); `replacementText` is the exact
+   * prompt the replacement run will send, for a provider that stages it on disk.
+   * Implemented by providers that cannot resume partway (Codex's `thread/fork`,
+   * agy's private-store rewrite); its absence means the anchor is a resume
+   * option. A failure must leave the old state recoverable; it is never a send.
    */
-  rewindSession?(sessionId: string, keepThroughId: string | null): Promise<void>;
+  rewindSession?(sessionId: string, keepThroughId: string | null, replacementText?: string): Promise<void>;
 }
 
 // ---------------------------

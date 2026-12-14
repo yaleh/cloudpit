@@ -3,10 +3,10 @@
  * store-based first-page load, and the hidden refresh signal. Composed by
  * `chatSessionController.ts` on the same shared hook runtime.
  */
-import { subscribeTargetFor } from '@/modules/chat-session/utils/session/replayCursor';
-import { SESSION_MESSAGES_PAGE_SIZE } from '@/modules/chat-session/utils/session/sessionMessagePagination';
-import { createMessageHistoryRefreshCoordinator } from '@/modules/chat-session/utils/session/messageHistoryRefreshCoordinator';
-import { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/tokenUsageFreshness';
+import { subscribeTargetFor } from '@/modules/chat-session/utils/session/delivery/replayCursor';
+import { SESSION_MESSAGES_PAGE_SIZE } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
+import { createMessageHistoryRefreshCoordinator } from '@/modules/chat-session/utils/session/delivery/messageHistoryRefreshCoordinator';
+import { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/freshness/tokenUsageFreshness';
 import { INITIAL_DRAWN_MESSAGES } from '@/modules/chat-session/hooks/chatSessionWindowController';
 import type { SessionStore } from '@/modules/chat-session/hooks/useSessionStore';
 import type { MutableRef, ReactFreeHooks } from '@/shared/hooks/hookRuntime';

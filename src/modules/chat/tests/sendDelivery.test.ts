@@ -15,6 +15,8 @@ import { resetUserPreferences } from '@/shared/settings/userSettings';
  * the composer is driven through its real submit path so the wiring is covered
  * too — a closed socket fails the send at once (no local "processing" mark, the
  * draft untouched), an open socket that never answers fails at the deadline,
+ * a server REFUSAL (`protocol_error`, e.g. RUN_IN_PROGRESS) is settled
+ * `refused` — not the `failed` state the dock labels "server not responding" —
  * and an acknowledged send is the positive control that clears the draft: the
  * "failed sends keep the draft" claim is only meaningful if a delivered one
  * still clears it.
@@ -49,7 +51,7 @@ const baseProps = () => ({
 
 const THE_DEADLINE_MS = 1_234;
 
-const injectedDeps = (extra: { timeoutMs?: number; onSettle?: (phase: 'delivered' | 'failed') => void } = {}) => ({
+const injectedDeps = (extra: { timeoutMs?: number; onSettle?: (phase: 'delivered' | 'refused' | 'failed') => void } = {}) => ({
   now: () => Date.now(),
   setTimeout: (handler: () => void, ms: number) => setTimeout(handler, ms),
   clearTimeout: (handle: ReturnType<typeof setTimeout>) => clearTimeout(handle),
@@ -117,6 +119,25 @@ describe('the send-delivery machine', () => {
     });
     assert.equal(delivery.getPhase(), 'delivered', 'a delivered send is never re-failed by its deadline');
     assert.deepEqual(settled, ['delivered'], 'the machine settles exactly once');
+  });
+
+  test('a server refusal settles refused, not failed, and disarms the deadline', () => {
+    vi.useFakeTimers();
+    const settled: Array<'delivered' | 'refused' | 'failed'> = [];
+    const delivery = createSendDelivery(injectedDeps({
+      timeoutMs: THE_DEADLINE_MS,
+      onSettle: (phase) => settled.push(phase),
+    }));
+
+    delivery.begin();
+    delivery.refuse();
+    assert.equal(delivery.getPhase(), 'refused', 'a refusal is the server answering, not a dead server');
+
+    act(() => {
+      vi.advanceTimersByTime(THE_DEADLINE_MS * 3);
+    });
+    assert.equal(delivery.getPhase(), 'refused', 'a refused send is never re-failed by its deadline');
+    assert.deepEqual(settled, ['refused'], 'the machine settles exactly once');
   });
 
   test('the shipped deadline is the default when nothing overrides it', () => {
@@ -207,6 +228,62 @@ describe('the composer send path', () => {
       markUserTurnUndelivered.mock.calls.map((call) => call[0]),
       ['local_1'],
       'the optimistic row the failed send added is withdrawn',
+    );
+  });
+
+  test('a server refusal keeps the draft and never claims an unreachable server', async () => {
+    const listeners = new Set<(event: ServerEvent) => void>();
+    const subscribe = (listener: (event: ServerEvent) => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    };
+    const markUserTurnUndelivered = vi.fn();
+    const onSessionIdle = vi.fn();
+    const view = renderHook(() => useChatComposerState({
+      ...baseProps(),
+      isConnected: true,
+      subscribe,
+      onSessionIdle,
+      markUserTurnUndelivered,
+      addMessage: () => 'local_1',
+    }));
+
+    act(() => {
+      view.result.current.setInput('refused because a turn is already running');
+    });
+    await act(async () => {
+      await view.result.current.handleSubmit({ preventDefault: () => undefined } as never);
+    });
+
+    assert.ok(listeners.size > 0, 'the send path must be listening for the answer it awaits');
+
+    act(() => {
+      for (const listener of [...listeners]) {
+        listener({
+          kind: 'protocol_error',
+          code: 'RUN_IN_PROGRESS',
+          error: 'Session "session-1" already has a run in progress.',
+          sessionId: SESSION.id,
+          timestamp: new Date().toISOString(),
+        });
+      }
+    });
+
+    assert.equal(
+      view.result.current.sendFailed,
+      false,
+      'a refusal is the server ANSWERING; the dock must not say "server not responding"',
+    );
+    assert.equal(
+      view.result.current.input,
+      'refused because a turn is already running',
+      'a refused send keeps the draft in the box',
+    );
+    assert.equal(onSessionIdle.mock.calls.length, 1, 'the local turn mark is taken back');
+    assert.deepEqual(
+      markUserTurnUndelivered.mock.calls.map((call) => call[0]),
+      ['local_1'],
+      'the optimistic row the refused send added is withdrawn so a retry re-shows it',
     );
   });
 

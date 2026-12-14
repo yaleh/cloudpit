@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test, vi } from 'vitest';
 
 import type { NormalizedMessage, Project, ProjectSession } from '@/shared/types';
-import type { SessionStore } from '@/modules/chat-session/hooks/sessionStore';
+import type { SessionStore } from '@/modules/chat-session/store/sessionStore';
 
 const { createChatSessionController } = await import(
   '@/modules/chat-session/hooks/chatSessionController'

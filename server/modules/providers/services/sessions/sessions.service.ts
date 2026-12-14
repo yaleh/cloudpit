@@ -880,11 +880,11 @@ export const sessionsService = {
   },
 
   /**
-   * Rewinds a session on disk so `keepThroughId` is the last row it holds.
+   * Rewinds a session's provider storage; `replacementText` stages the edit.
    *
    * Only call this once the run is admitted — see `providerRewindsForEdit`.
    */
-  async rewindSessionForEdit(sessionId: string, keepThroughId: string | null): Promise<void> {
+  async rewindSessionForEdit(sessionId: string, keepThroughId: string | null, replacementText?: string): Promise<void> {
     const session = sessionsDb.getSessionById(sessionId);
     if (!session) {
       throw new AppError(`Session "${sessionId}" was not found.`, {
@@ -892,9 +892,8 @@ export const sessionsService = {
         statusCode: 404,
       });
     }
-
     const sessions = readProviderRegistryPort().resolveProvider(session.provider as LLMProvider).sessions;
-    await sessions.rewindSession?.(sessionId, keepThroughId);
+    await sessions.rewindSession?.(sessionId, keepThroughId, replacementText);
   },
 
   async fetchHistory(

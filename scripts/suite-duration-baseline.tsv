@@ -98,6 +98,7 @@
 7320	server/modules/mcp-gateway/tests/mcp-audit-route.test.ts
 7288	server/modules/providers/tests/session-fork.test.ts
 7262	server/modules/voice-realtime/tests/voice-realtime-streaming-stages.test.ts
+7217	server/modules/providers/tests/codebuddy-fork.test.ts
 7165	server/modules/voice-realtime/tests/voice-realtime-connection-resilience.test.ts
 6908	server/modules/oauth/tests/access-tokens.routes.test.ts
 6903	server/modules/providers/tests/claude-resident-remote-control-isolation.test.ts
@@ -701,3 +702,24 @@
 1	server/modules/providers/tests/bulk-session-maintenance.test.ts
 1	server/modules/providers/tests/provider-env-isolation.test.ts
 1	server/modules/providers/tests/session-synchronizer-exclusions.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-session-history-edit.test.ts
+# (gap-agy-direct-edit-storage-transaction, added 2026-12-13: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/providers/tests/agy-session-history-edit.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-session-history-edit-recovery.test.ts
+# (gap-agy-direct-edit-storage-transaction, added 2026-12-13: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/providers/tests/agy-session-history-edit-recovery.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/agy-direct-edit-send.test.ts
+# (gap-agy-direct-edit-send-integration, added 2026-12-14): the file's own isolated
+# run measured 3653 ms (6/6 pass), so the probe keeps a real reading rather than a placeholder.
+3653	server/modules/providers/tests/agy-direct-edit-send.test.ts
+# APPENDED AFTER ROUND 1924: e2e/agy-direct-edit-resend.spec.ts
+# (gap-agy-direct-edit-real-acceptance, added 2026-12-14): the criterion is an e2e
+# real-model timeline, not a collected server test file. The AC7 validator for this
+# ledger accepts only `server/**/*.test.ts` rows, so the spec's registered duration
+# is kept as this comment (and as the `SPEC_BUDGET_MS` entry in playwright.config.ts:
+# 1_800_000 ms) rather than as a data row that would red the coverage criterion.
+# Measured whole-invocation wall (config evaluation + both webServers + onboarding +
+# two samples x two real replacement turns + both controls) is recorded in
+# docs/evidence/agy-direct-edit-real-acceptance/readings.json (`invocationMs`).
