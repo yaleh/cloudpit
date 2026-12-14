@@ -405,12 +405,13 @@ test('a detached held window is left to the jump fill, not the attached older fi
   controller.dispose();
 });
 
-test('a reader who takes the viewport back stops the attached fill', async () => {
+test('a reader takeover or an applied restore (both detach the viewport) stops the attached fill', async () => {
   const pane = shortPane(400, 900);
   const store = attachedFillStore({ total: 200 });
   const controller = await mountWithPane(store, pane.element);
-  // The first page landed and the fill is queued; the reader takes the pane
-  // before its first measured decision.
+  // The first page landed and the fill is queued; the viewport is detached
+  // before its first measured decision — the same signal a user scroll and an
+  // applied prepend restore both write.
   controller.getSnapshot().setIsUserScrolledUp(true);
   await runFillFrames();
 
