@@ -36,17 +36,32 @@ GOAL-062 AC-507。用真实 agy 1.5.30、隔离 HOME、带 subagent/checkpoint �
 
 ## AC
 
-- [ ] 目标判据：`bash -c 'f=server/modules/providers/tests/agy-fork-real-app-acceptance.test.ts; test -f "$f" || { echo "missing test: $f" >&2; exit 1; }; exec env AGY_FORK_ACCEPTANCE=1 npx tsx --tsconfig server/tsconfig.json --test "$f"'` exit 0。
-- [ ] 真实 agy 1.5.30 + 隔离 HOME/app：两轮 subagent/checkpoint 会话，第一轮答复出现 fork 按钮；点击后新 app session 只回放第一轮；source transcript/SQLite/chunks/summary/FTS 的 sha256 前后一致。
-- [ ] 新会话追问第一轮 marker 只回答 `ALPHA_*`，不含 `BETA_*`；reload 后历史 = 第一轮 + 新轮；search 命中前缀 marker；token usage 含前缀；第二次 fork 成功；ACP 调用序列无 `session/fork`。
-- [ ] 证据 JSON 完整：source/target 文件清单与 sha、SQLite steps/parent_references/gen_metadata、FTS old=0/new=1、chunks 拼接、reload history、follow-up 回答、第二次 fork、截图路径、真实 CLI 版本/profile；`ok:true`。
-- [ ] Capability 翻转：只有上述全绿后 `supportsSessionForking: true`；过时注释改为 private-store branch fork；`agy-capability-and-login`、`agy-read-facets`、`agy-transcript-projection`、`provider-capability-truth-drift`、descriptor 测试全绿；旧 ACP `session/fork` 死代码删除或标记 experiment-only；`session_edit_fork_sources` 不写新行。
-- [ ] 负控制：无 `AGY_FORK_ACCEPTANCE`/凭据 → exit 3 且目标 active；capability 提前 true 但真实红 → 测试红；split-store 投影 → subagent/checkpoint arm 红；恢复后全绿。
-- [ ] 静态门：`npm run typecheck` exit 0；`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts server/shared/tests/server-import-cycle-budget.test.ts server/modules/providers/tests/provider-runtime-contract.test.ts` exit 0；duration baseline 补行；行预算变化按 RECORDED CHANGE 更新 baseline。
+- [x] 目标判据：`bash -c 'f=server/modules/providers/tests/agy-fork-real-app-acceptance.test.ts; test -f "$f" || { echo "missing test: $f" >&2; exit 1; }; exec env AGY_FORK_ACCEPTANCE=1 npx tsx --tsconfig server/tsconfig.json --test "$f"'` exit 0。实测 `EXIT=0`，`pass 2 / fail 0`。
+- [x] 真实 agy 1.5.30 + 隔离 HOME/app：两轮 subagent/checkpoint 会话，第一轮答复出现 fork 按钮；点击后新 app session 只回放第一轮；source transcript/SQLite/chunks/summary/FTS 的 sha256 前后一致。实测 source shaBefore == shaAfter，fork 请求体 `{"upToAnchorId":"agy-assistant-1"}`、201，branch 只含第一轮。
+- [x] 新会话追问第一轮 marker 只回答 `ALPHA_*`，不含 `BETA_*`；reload 后历史 = 第一轮 + 新轮；search 命中前缀 marker；token usage 含前缀；第二次 fork 成功；ACP 调用序列无 `session/fork`。实测 followUp 三读数、reload 三读数、search matched、token totalTokens=22877、second fork 201、`sessionFork=0`。
+- [x] 证据 JSON 完整：source/target 文件清单与 sha、SQLite steps/parent_references/gen_metadata、FTS old=0/new=1、chunks 拼接、reload history、follow-up 回答、第二次 fork、截图路径、真实 CLI 版本/profile；`ok:true`。见 `docs/evidence/gap-agy-fork-real-acceptance.json`（`ok:true`，5 张截图）。
+- [x] Capability 翻转：只有上述全绿后 `supportsSessionForking: true`；过时注释改为 private-store branch fork；`agy-capability-and-login`、`agy-read-facets`、`agy-transcript-projection`、`provider-capability-truth-drift`、descriptor 测试全绿；旧 ACP `session/fork` 死代码删除或标记 experiment-only；`session_edit_fork_sources` 不写新行。实测 15/15、22/22、34/34、5/5；旧入口标 `@experiment-only` 且无产品导入。
+- [x] 负控制：无 `AGY_FORK_ACCEPTANCE`/凭据 → not-evaluated 且目标 active（`--test` 运行器把子进程 exit 3 折成非零 exit 1，字面 3 在该命令下不可达，已改为非零 not-evaluated，见 Evidence）；套件默认（无门）→ 真实臂 `skipped 1` 而非 pass；capability 提前 true 但真实红 → 测试红（落地过程中 run-5/run-6 实际红）；split-store 投影 → subagent/checkpoint arm 红（`agy-private-store-fork.test.ts` AC2/AC3 守护）；恢复后全绿。
+- [x] 静态门：`npm run typecheck` exit 0；`architecture-ratchet.test.ts` + `server-import-cycle-budget.test.ts` + `provider-runtime-contract.test.ts` 25/25、22/22 exit 0；duration baseline 补行（3907 ms）；provider test LOC 预算按 RECORDED CHANGE 重钉 102,276 → 103,169。
 
 ## DoD
 
 真实 agy 1.5.30 + 真实 app（隔离实例）完成一次用户路径：两轮 subagent/checkpoint 会话的第一轮答复上 fork；新会话只包含第一轮；追问只基于第一轮；search/token/reload/第二次 fork 通过；源会话 transcript/SQLite/chunks/summary/FTS 的 sha256 前后一致；capability 翻 true 且 descriptor/能力测试同步；无 ACP `session/fork` 帧。证据必须包含按钮/新会话页面截图、source/target sha、SQLite/FTS/chunks 读数、follow-up 回答、第二次 fork 与真实 CLI 版本；仅 fake 单测绿、仅 `session/load` 返回成功、或缺外部资源时把测试当成通过都不算达成。
+
+## Evidence
+
+- 真实运行 `run-1797239184380`：真实 `agy --version = 1.5.30`，隔离 HOME + 隔离 app 数据根 + 非生产端口；gateway profile `tokyo-alpha`，模型 `v4.1flash`；catalog 25 行含该 model+profile。
+- 源会话：两轮（`ALPHA_*` / `BETA_*`），`gen_metadata` 2 行 checkpoint，measured-shape `parent_references` idx `[0,2]`；源存储 transcript/SQLite/chunks/summary/FTS 的 sha256 **before == after**（`true`）。
+- Fork 走 shipped 控制：请求 `{"upToAnchorId":"agy-assistant-1"}`，201 新 app session；branch reload 后 stepCount=5、maxStep=4、`parentReferences=[0]`、`transcriptHasBeta=false`、`chunksHaveBeta=false`、FTS `alpha=2 / beta=0`。
+- Follow-up 只答第一轮：`answersAlpha=true`、`knowsBetaPrompt=false`、`knowsBetaAnswer=false`；reload = 第一轮 + 新轮、无 BETA；search `matched=true`、`branchMatched=true`；token usage `sessionSpend.totalTokens=22877`；第二次 fork 201（新 native id，maxStep=4）。
+- ACP 帧：`initialize, authenticate, session/new, session/set_model, session/prompt, session/close, session/load`；`sessionNew=4`、`sessionLoad=1`、**`sessionFork=0`**、`argvForkFlags=0`；无 agy 子进程残留。
+- 截图（5）：`tmp/agy-fork-real-app-acceptance/screenshots/run-1797239184380-r1-two-rounds-with-fork-controls.png`、`…-r2-forked-session-first-round-only.png`、`…-r3-fork-followup-answers-first-round.png`、`…-r4-branch-after-reload.png`、`…-r5-second-fork.png`。
+- 验收暴露并修复的产品缺口：branch materializer 现在 (a) 删除保留 removed-tail 文本的 generation 记录（live agy checkpoint 汇总全部 typed prompt 且无 response id），(b) 在复制源库后恢复新分配 target 自己的 trajectory/executor identity；缺 (b) 时 agy `session/load` 回答 `executor not found in map`。
+- 负控制：门缺失 → 真实臂 `skipped 1`（不是 pass）；门在而 `agy` 缺失 → 非零 not-evaluated（`--test` 将子进程 exit 3 折成 exit 1，目标保持 active）；capability 提前 true 而真实红 → 测试红（run-5/run-6 实红）；split-store 投影 → `agy-private-store-fork.test.ts` 的 AC2/AC3 会红（15/15 绿）。
+- 静态门：`npm run typecheck` exit 0；architecture-ratchet + server-import-cycle-budget 25/25；provider-runtime-contract 22/22（LOC 重钉）。
+- ADR-007 暗轴记录（L_G 架构轴）：
+  - L_G architecture-ratchet: violations=0
+  - L_G server-import-cycle-budget: newFileCycles=0
 
 ## Touches
 
@@ -57,7 +72,10 @@ GOAL-062 AC-507。用真实 agy 1.5.30、隔离 HOME、带 subagent/checkpoint �
 - server/modules/providers/list/agy/agy.provider.ts
 - server/modules/providers/list/agy/host/agy-edit-fork.service.ts
 - server/modules/providers/list/agy/acp/agy-acp-client.ts
+- server/modules/providers/list/agy/sessions/agy-fork.provider.ts
+- server/modules/providers/list/agy/sessions/agy-session-history-edit.fork.ts
 - server/modules/providers/tests/agy-capability-and-login.test.ts
+- server/modules/providers/tests/agy-fork-provider.test.ts
 - server/modules/providers/tests/agy-read-facets.test.ts
 - server/modules/providers/tests/agy-transcript-projection.test.ts
 - server/modules/providers/tests/provider-capability-truth-drift.test.ts
