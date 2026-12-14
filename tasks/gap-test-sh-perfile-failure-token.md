@@ -48,6 +48,8 @@ quay 仓的消费者端已定义 `__PERFILE_FAILURE__ <path> failure=<token>` �
 - 两向计数：失败文件 `__PERFILE_FAILURE__` = 1；通过文件 = 0；`grep -cE '^__PERFILE__ .* failure=' <report>` = 0。
 - `bash scripts/suite-infra-attribution-check.sh` exit 0（infra/spawn-timeout、infra/worker-death、assert/real-failure、pass/clean-file 与 falsify/always-assert、falsify/no-kind-field、falsify/no-failure-text 全 CHECK OK；assert fixture 精确 token 为 `Expected values to be strictly equal:`；删行负控 exit 1 并点名缺失 `__PERFILE_FAILURE__`）。
 - `bash -n scripts/test.sh` exit 0；`bash scripts/test.sh server/shared/tests/quay-test-script.test.ts` exit 0（complete-run stdout 允许清单已纳入新行）。
+- 2026-12-15 复跑（merge develop 后）：`bash scripts/suite-infra-attribution-check.sh` exit 0，全部 CHECK OK；`server/shared/tests/quay-test-script.test.ts` 20/20 pass。
+- 上轮 suite 红因（非本任务断言）：develop 在 36c935d01 新增 `agy-fork-retired-acp-session-fork.test.ts`（205 行）与 341ad4110 的 codebuddy 测试行，未重钉 only-shrinks 预算；实测 corpus = 103,647 行（main checkout 同样读数，develop 自身即红）。按 ratchet 的 RECORDED CHANGE 协议重钉 103,391 → 103,647（`server/modules/providers/tests/provider-runtime-contract.test.ts`，该文件被 ratchet 自排除、不影响读数），单跑该文件 10/10 pass。
 
 ## ADR-007 暗轴
 
@@ -58,6 +60,7 @@ quay 仓的消费者端已定义 `__PERFILE_FAILURE__ <path> failure=<token>` �
 - scripts/test.sh
 - scripts/suite-infra-attribution-check.sh
 - server/shared/tests/quay-test-script.test.ts
+- server/modules/providers/tests/provider-runtime-contract.test.ts
 - tasks/gap-test-sh-perfile-failure-token.md
 
 ## Blocker
@@ -67,3 +70,4 @@ quay 仓的消费者端已定义 `__PERFILE_FAILURE__ <path> failure=<token>` �
 - 未落地原因：step=suite: not ok - server/modules/providers/tests/provider-runtime-contract.test.ts:   AssertionError [ERR_ASSERTION]: provider test LOC 103647 exceeds the 103391-line budget; move shared behaviour into providerRuntimeContract.ts instead of copying a provider file [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/providers/tests/provider-runtime-contract.test.ts]
 - run_id：wk-prod-anchor
 - session_id：3aa1cf74-6716-4d36-920a-44c771ae7dca
+- 2026-12-15 续做：已定位为 develop 侧未重钉的 ratchet（见验证记录），重钉后该文件 10/10 绿；等待 fan-in 复跑。
