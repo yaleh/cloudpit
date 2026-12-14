@@ -2,7 +2,7 @@
 id: gap-ac187-criterion-red-on-phase-fixture-workspace-missing-dir
 title: AC-187 判据红在 phase describe 的夹具工作区缺目录（与在飞 AC-184/AC-185
   同机制）：等前置落地后复跑判据回绿，并在 arming 前加命名前置守卫，让下一次缺目录立刻点名原因
-status: todo
+status: ready
 labels:
   - gap
   - defect
