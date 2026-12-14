@@ -41,7 +41,8 @@ const REPO_ROOT = path.resolve(ELECTRON_DIR, '..', '..');
 const MAIN_SOURCE_PATH = path.join(ELECTRON_DIR, '..', 'main.js');
 const CLOUD_SOURCE_PATH = path.join(ELECTRON_DIR, '..', 'cloud.js');
 const LOCAL_SERVER_SOURCE_PATH = path.join(ELECTRON_DIR, '..', 'localServer.js');
-const SERVER_INDEX_PATH = path.join(REPO_ROOT, 'server', 'index.ts');
+const SERVER_MAIN_PATH = path.join(REPO_ROOT, 'server', 'main.ts');
+const SERVER_BOOTSTRAP_PATH = path.join(REPO_ROOT, 'server', 'index.ts');
 const PACKAGE_JSON_PATH = path.join(REPO_ROOT, 'package.json');
 
 function readPackageJson() {
@@ -232,13 +233,19 @@ test('AC5: readServerMarkerUrl defaults to the ordered SERVER_MARKER_PATHS list'
   );
 });
 
-test('AC5: server/index.ts writes the marker under .cloudpit', () => {
-  const source = readFileSync(SERVER_INDEX_PATH, 'utf8');
+test('AC5: server/main.ts writes the marker under .cloudpit', () => {
+  const source = readFileSync(SERVER_MAIN_PATH, 'utf8');
 
   assert.match(
     source,
     /const LOCAL_SERVER_MARKER_PATH = path\.join\(os\.homedir\(\), '\.cloudpit', 'local-server\.json'\);/,
   );
+
+  // The bootstrap stub (server/index.ts) delegates to main.ts; it must NOT own the
+  // marker write. If a later refactor moves the writer back into the stub — or empties
+  // main.ts — this probe pair fails instead of silently reading a vacated file.
+  const bootstrapSource = readFileSync(SERVER_BOOTSTRAP_PATH, 'utf8');
+  assert.doesNotMatch(bootstrapSource, /LOCAL_SERVER_MARKER_PATH/);
 });
 
 test('AC6: the packaged app metadata still claims both schemes (cloudcli stays for the auth callback)', () => {

@@ -96,8 +96,10 @@ extra:
 
 ## Blocker
 
-**2026-12-14T17:01:47.076Z — worker 未落地（exited-not-landed）— 已于 2026-12-15 解决**
+**2026-12-14T17:19:49.979Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：`provider-runtime-contract.test.ts` 的 provider test LOC 103651 超过预算 103601。根因是预算在最后一次 develop merge 之前读数；merge 后实测 merged corpus 为 103,651，本轮把 RECORDED CHANGE 的预算订正到 103,651 并重跑该测试 10 pass / 0 fail；其余 4 个契约形状 pin 同步更新。无未合并路径。
+- 未落地原因：step=merge-develop: Auto-merging server/modules/providers/tests/provider-runtime-contract.test.ts
+CONFLICT (content): Merge conflict in server/modules/providers/tests/provider-runtime-contract.test.ts
+Automatic merge failed; fix conflicts and then commit the result.
 - run_id：wk-prod-anchor
-- session_id：9064b2b2-14ec-480b-812f-3c6c93ac1007
+- session_id：90541825-6cd6-4264-9527-7c0265b08e6d

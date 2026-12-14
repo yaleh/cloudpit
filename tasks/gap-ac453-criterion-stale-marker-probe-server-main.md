@@ -2,7 +2,7 @@
 id: gap-ac453-criterion-stale-marker-probe-server-main
 title: AC-453 判据 AC5 探针过期：bootstrap 拆分把 marker 写入方搬到 server/main.ts，判据仍读
   server/index.ts
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -44,11 +44,11 @@ goal_ac: AC-453
 
 ## AC
 
-- [ ] AC1 判据转绿：`npx tsx --tsconfig server/tsconfig.json --test electron/tests/cloudpit-desktop-identity.test.mjs` exit 0；输出 `tests 12`、`pass 12`、`fail 0`。
-- [ ] AC2 probe 指向真实写入方：`grep -n "SERVER_MAIN_PATH = path.join(REPO_ROOT, 'server', 'main.ts')" electron/tests/cloudpit-desktop-identity.test.mjs` 命中 1 行；`grep -c "SERVER_INDEX_PATH" electron/tests/cloudpit-desktop-identity.test.mjs` == 0；AC5 的断言正则与修改前逐字相同（`git diff` 中该正则行不出现在 `-` 侧）。
-- [ ] AC3 负控制承重：临时把 `server/main.ts` 的 `path.join(os.homedir(), '.cloudpit', 'local-server.json')` 改成 `'.cloudcli'`，跑判据 ⇒ exit ≠ 0 且失败用例名含 `AC5: server/main.ts writes the marker under .cloudpit`；`git checkout -- server/main.ts` 还原后同一命令 exit 0，且 `git status --porcelain server/main.ts` 为空。贴红/绿两段原始输出。
-- [ ] AC4 stub 守卫生效：判据文件断言 `server/index.ts` 不含 `LOCAL_SERVER_MARKER_PATH`；`grep -c LOCAL_SERVER_MARKER_PATH server/index.ts` == 0；把该守卫复制到临时副本并注入一行假常量时它能红（证明守卫非空转），副本删除后判据仍绿。
-- [ ] AC5 静态门：`npm run typecheck` exit 0（改动只动 `.mjs` 判据，仍须证明没有连带红）。
+- [x] AC1 判据转绿：`npx tsx --tsconfig server/tsconfig.json --test electron/tests/cloudpit-desktop-identity.test.mjs` exit 0；输出 `tests 12`、`pass 12`、`fail 0`。
+- [x] AC2 probe 指向真实写入方：`grep -n "SERVER_MAIN_PATH = path.join(REPO_ROOT, 'server', 'main.ts')" electron/tests/cloudpit-desktop-identity.test.mjs` 命中 1 行；`grep -c "SERVER_INDEX_PATH" electron/tests/cloudpit-desktop-identity.test.mjs` == 0；AC5 的断言正则与修改前逐字相同（`git diff` 中该正则行不出现在 `-` 侧）。
+- [x] AC3 负控制承重：临时把 `server/main.ts` 的 `path.join(os.homedir(), '.cloudpit', 'local-server.json')` 改成 `'.cloudcli'`，跑判据 ⇒ exit ≠ 0 且失败用例名含 `AC5: server/main.ts writes the marker under .cloudpit`；`git checkout -- server/main.ts` 还原后同一命令 exit 0，且 `git status --porcelain server/main.ts` 为空。贴红/绿两段原始输出。
+- [x] AC4 stub 守卫生效：判据文件断言 `server/index.ts` 不含 `LOCAL_SERVER_MARKER_PATH`；`grep -c LOCAL_SERVER_MARKER_PATH server/index.ts` == 0；把该守卫复制到临时副本并注入一行假常量时它能红（证明守卫非空转），副本删除后判据仍绿。
+- [x] AC5 静态门：`npm run typecheck` exit 0（改动只动 `.mjs` 判据，仍须证明没有连带红）。
 
 ## DoD
 
@@ -59,3 +59,19 @@ goal_ac: AC-453
 - `electron/tests/cloudpit-desktop-identity.test.mjs`
 - `server/main.ts`（仅 AC3 负控制临时改动，验证后还原）
 - `tasks/gap-ac453-criterion-stale-marker-probe-server-main.md`
+
+## Evidence
+
+实现提交：`bd975f64d test(electron): point AC-453 marker probe at server/main.ts`（分支 `task/gap-ac453-criterion-stale-marker-probe-server-main`）。与拆分提交 `e177b3b77` 的对应关系：拆分把 `LOCAL_SERVER_MARKER_PATH` 搬进 `server/main.ts`（:274），本修复把 AC5 probe 从被搬空的 `server/index.ts` 改指 `server/main.ts`，并加 stub 守卫；不恢复巨型入口、不回退拆分。
+
+- AC1（绿，exit 0）：`ℹ tests 12 / ℹ pass 12 / ℹ fail 0`，`✔ AC5: server/main.ts writes the marker under .cloudpit`。
+- AC2：`grep -c "SERVER_MAIN_PATH = path.join(REPO_ROOT, 'server', 'main.ts')"` = 1（:44）；`grep -c "SERVER_INDEX_PATH"` = 0；`git diff -U0` 中 AC5 断言正则行只出现在上下文侧，不在 `-` 侧。
+- AC3 负控制红（临时把 :274 的 `.cloudpit` 改为 `.cloudcli`，exit 1）：
+  `✖ AC5: server/main.ts writes the marker under .cloudpit (1.81235ms)` / `ℹ tests 12 / ℹ pass 11 / ℹ fail 1`。
+  还原后绿（exit 0）：`ℹ tests 12 / ℹ pass 12 / ℹ fail 0`；`git status --porcelain server/main.ts` 空。
+- AC4：`grep -c LOCAL_SERVER_MARKER_PATH server/index.ts` = 0；把判据中的守卫（`assert.doesNotMatch(bootstrapSource, /LOCAL_SERVER_MARKER_PATH/)`）复制到临时目录对 `server/index.ts` 副本（追加一行假 `LOCAL_SERVER_MARKER_PATH` 常量）运行 ⇒ `AssertionError ... expected to not match`，exit 1（非空转）；同一守卫对真实 `server/index.ts` ⇒ exit 0；临时副本目录已删除，判据复跑仍 12/12 绿。
+- AC5：`npm run typecheck` exit 0（三份 tsconfig：root / server / scripts）。
+
+## ADR-007 暗轴记录
+
+- 该轴仍暗,理由:改动仅 `electron/tests` 的 `.mjs` 判据文件（加一行守卫），不触及 `server/` 或 `src/` 的模块导入图，L_G 与 develop 同值、本任务不承担该轴。
