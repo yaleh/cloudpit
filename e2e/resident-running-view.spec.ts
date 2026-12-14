@@ -922,6 +922,17 @@ test.describe('resident running view', () => {
     workspace = path.join(fixtureHome, 'resident-running-view-workspace');
     workspaceName = path.basename(workspace);
 
+    // The fixture workspace has to exist before anything is armed. The debug agent writes only the transcript
+    // under its own home (`.claude/projects/<encoded>/`), never the project directory the transcript is
+    // registered under; `/api/projects` stats each project path and answers `dirMissing: true` for one that is
+    // not there. Since `d5c2fae0c` such rows render only inside the default-collapsed `TemporaryProjectsGroup`,
+    // so the project row this run's startup guard waits on would never mount and the run would die in the guard
+    // rather than in the three cases below. This is the fixture's own precondition, not a product behaviour: a
+    // genuinely missing directory being grouped away is intentional product semantics and is not what this spec
+    // is about.
+    fs.mkdirSync(workspace, { recursive: true });
+    console.log(`[e2e] fixture workspace: path=${workspace} exists=${fs.existsSync(workspace)}`);
+
     // The account is created on a context of its own, and every read below runs on a context that carries its
     // token: both faces this file reads — the host listing and the control plane — sit behind `authenticateToken`.
     const bootstrap = await request.newContext({ baseURL: clientUrl });

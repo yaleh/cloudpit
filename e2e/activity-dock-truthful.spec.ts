@@ -849,6 +849,10 @@ test.describe('activity dock truthfulness', () => {
     // Mechanical reading of the ordering, printed rather than asserted: this line runs BEFORE
     // `armScenario()` and the first `page.goto('/')` below and reports what is actually on disk.
     console.log(`[e2e] fixture workspace exists before arming: ${fs.existsSync(workspace)}`);
+    // The reading above only says whether it exists; name the directory too so a run that keeps the
+    // row in the ordinary list can be told apart from one that folded it into the temporary group
+    // purely from the criterion's own output (AC-185).
+    console.log(`[e2e] fixture workspace: path=${workspace} exists=${fs.existsSync(workspace)}`);
 
     // The warm-up (see `warmClientStartup` for why it cannot sit inside the measured window) is
     // started here and settled after the control plane's own calls: it shares nothing with them, so
@@ -1500,6 +1504,10 @@ test.describe('activity dock consolidation', () => {
     // Mechanical reading of the ordering, printed rather than asserted: this line runs BEFORE
     // `armScenario()` and the first `page.goto('/')` below and reports what is actually on disk.
     console.log(`[e2e] fixture workspace exists before arming: ${fs.existsSync(workspace)}`);
+    // The reading above only says whether it exists; name the directory too so a run that keeps the
+    // row in the ordinary list can be told apart from one that folded it into the temporary group
+    // purely from the criterion's own output (AC-185).
+    console.log(`[e2e] fixture workspace: path=${workspace} exists=${fs.existsSync(workspace)}`);
 
     // The submit control's two vocabularies, resolved from the same locale files the app renders
     // from: the words it publishes while a turn runs, and the words it publishes while idle. The
@@ -2070,6 +2078,10 @@ test.describe('activity dock phase truthfulness', () => {
     // Mechanical reading of the ordering, printed rather than asserted: this line runs BEFORE
     // `armScenario()` and the first `page.goto('/')` below and reports what is actually on disk.
     console.log(`[e2e] fixture workspace exists before arming: ${fs.existsSync(workspace)}`);
+    // The reading above only says whether it exists; name the directory too so a run that keeps the
+    // row in the ordinary list can be told apart from one that folded it into the temporary group
+    // purely from the criterion's own output (AC-185).
+    console.log(`[e2e] fixture workspace: path=${workspace} exists=${fs.existsSync(workspace)}`);
 
     // Started before the bootstrap and settled after it — the same overlap the sibling describes make.
     const warm = beginClientWarmUp(clientUrl);
