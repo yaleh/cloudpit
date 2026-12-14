@@ -1,7 +1,7 @@
 ---
 id: gap-websocket-socket-teardown-registry
 title: Bound WebSocket close listeners with a per-socket teardown registry
-status: ready
+status: done
 labels:
   - gap
   - defect
