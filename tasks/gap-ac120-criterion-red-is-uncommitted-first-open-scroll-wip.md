@@ -258,7 +258,7 @@ tasks/gap-ac120-criterion-red-is-uncommitted-first-open-scroll-wip.md
 tasks/gap-ac120-criterion-red-is-uncommitted-first-open-scroll-wip.md
 ```
 
-⇒ 本分支的每条自有提交都只触达任务文件；其余差异全部来自 `Merge branch 'develop' into task/…`。`anti-drift-touches-check`（与 driver fan-in 同一硬闸）读数：任务文件仍在 develop、`develop..HEAD` 为空时为 `ANTI-DRIFT OK: … — 0 actual file(s), all within declared Touches (3 glob(s))`；未追平时为 `1 actual file(s)`（即任务文件本身，已声明）。两次都 exit 0。
+（上表是 `18:19Z` 的读数；其后为修正台账尾巴追加的 `docs(tasks): sync …` 提交同样只改任务文件——每条自有提交的文件清单都只有 `tasks/gap-ac120-criterion-red-is-uncommitted-first-open-scroll-wip.md`，可用同一条 `--first-parent` 命令复核。）⇒ 本分支的每条自有提交都只触达任务文件；其余差异全部来自 `Merge branch 'develop' into task/…`。`anti-drift-touches-check`（与 driver fan-in 同一硬闸）读数：任务文件仍在 develop、`develop..HEAD` 为空时为 `ANTI-DRIFT OK: … — 0 actual file(s), all within declared Touches (3 glob(s))`；未追平时为 `1 actual file(s)`（即任务文件本身，已声明）。两次都 exit 0。
 
 主检出未提交 WIP 的 `git hash-object` **观察序列**（该 WIP 在归属方并发编辑中，哈希在本轮内持续漂移）：
 
